@@ -678,3 +678,14 @@ input.switch::after { content: ""; position: absolute; top: 2px; left: 2px; widt
 input.switch:checked { background: var(--green); }
 input.switch:checked::after { transform: translateX(20px); }
 input.switch:focus { box-shadow: none; }
+
+/* Repas du jour groupés par moment, et liste qui change avec le moment choisi */
+.meal-groups { margin-top: 10px; }
+.meal-group { margin-top: 10px; }
+.meal-group-head { display: flex; align-items: center; gap: 8px; padding: 4px 0 2px; }
+.meal-group-head b { font-size: 13px; font-weight: 750; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.meal-group-head span { flex: 1; font-size: 13px; font-weight: 650; color: var(--muted); }
+.meal-group-head .icon { color: var(--blue); }
+.food-list.swap { animation: fade .3s var(--ease); }
+.chip { transition: background .25s, color .25s, transform .3s var(--spring); }
+.chip:active { transform: scale(.94); }

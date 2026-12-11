@@ -617,22 +617,26 @@ const SNACKS = [
 ];
 
 /* Aliments et plats courants (portion type, valeurs approximatives). */
+// [nom, kcal, protéines, moments conseillés] : P = petit-déj, D = déjeuner, C = collation, S = dîner
 const FOODS = [
-  ['Assiette de pâtes (250 g cuites)', 390, 14], ['Riz (200 g cuit)', 260, 5], ['Pommes de terre (300 g)', 230, 6], ['Lentilles (200 g cuites)', 230, 18],
-  ['Blanc de poulet (150 g)', 165, 35], ['Steak haché 5 % (125 g)', 160, 26], ['Saumon (125 g)', 250, 25], ['Thon en boîte (140 g)', 160, 36],
-  ['2 œufs', 150, 13], ['Omelette 3 œufs', 260, 20], ['Pain (1/4 de baguette)', 250, 8], ['Bol de céréales + lait', 350, 10],
-  ['Flocons d\'avoine (60 g) + lait', 380, 16], ['Whey (1 dose) + lait', 280, 30], ['Lait entier (250 ml)', 160, 8], ['Yaourt nature', 60, 5],
-  ['Fromage blanc (200 g)', 150, 15], ['Fromage (30 g)', 110, 7], ['Banane', 100, 1], ['Pomme', 80, 0], ['Avocat', 240, 3],
-  ['Amandes (30 g)', 180, 6], ['Beurre de cacahuète (2 c. à soupe)', 190, 8], ['Huile d\'olive (1 c. à soupe)', 120, 0],
-  ['Burger fast-food', 550, 28], ['Menu burger + frites', 1000, 32], ['Pizza (moitié)', 650, 28], ['Kebab', 800, 35], ['Sandwich jambon-beurre', 420, 18], ['Sushis (12 pièces)', 500, 20],
+  ['Bol de céréales + lait', 350, 10, 'P'], ['Flocons d\'avoine (60 g) + lait', 380, 16, 'PC'], ['Tartines beurre-confiture (2)', 320, 6, 'P'],
+  ['Croissant', 230, 4, 'P'], ['Jus d\'orange (250 ml)', 110, 2, 'P'], ['Café au lait', 70, 4, 'P'],
+  ['Lait entier (250 ml)', 160, 8, 'PC'], ['Whey (1 dose) + lait', 280, 30, 'PC'],
+  ['Yaourt nature', 60, 5, 'PCS'], ['Fromage blanc (200 g)', 150, 15, 'PCS'], ['Banane', 100, 1, 'PC'], ['Pomme', 80, 0, 'C'],
+  ['Amandes (30 g)', 180, 6, 'C'], ['Beurre de cacahuète (2 c. à soupe)', 190, 8, 'PC'],
+  ['Assiette de pâtes (250 g cuites)', 390, 14, 'DS'], ['Riz (200 g cuit)', 260, 5, 'DS'], ['Pommes de terre (300 g)', 230, 6, 'DS'], ['Lentilles (200 g cuites)', 230, 18, 'DS'],
+  ['Blanc de poulet (150 g)', 165, 35, 'DS'], ['Steak haché 5 % (125 g)', 160, 26, 'DS'], ['Saumon (125 g)', 250, 25, 'DS'], ['Thon en boîte (140 g)', 160, 36, 'DS'],
+  ['Assiette poulet-riz', 520, 42, 'DS'], ['Salade composée', 450, 20, 'DS'], ['Omelette 3 œufs', 260, 20, 'PDS'], ['2 œufs', 150, 13, 'PS'], ['Pain (1/4 de baguette)', 250, 8, 'PDS'], ['Fromage (30 g)', 110, 7, 'DS'], ['Avocat', 240, 3, 'DS'], ['Huile d\'olive (1 c. à soupe)', 120, 0, 'DS'],
+  ['Sandwich jambon-beurre', 420, 18, 'DC'], ['Burger fast-food', 550, 28, 'DS'], ['Menu burger + frites', 1000, 32, 'DS'], ['Pizza (moitié)', 650, 28, 'DS'], ['Kebab', 800, 35, 'DS'], ['Sushis (12 pièces)', 500, 20, 'DS'],
 ];
+const SLOT_CODE = { 'Petit-déj': 'P', 'Déjeuner': 'D', 'Collation': 'C', 'Dîner': 'S' };
 
 /** Repas déjà notés, du plus fréquent au moins fréquent (pour les ajouter en un geste). */
 function recentMeals() {
   const n = new Map();
   for (const day of Object.values(S.meals || {})) for (const m of day) {
-    const k = norm(m.name), e = n.get(k) || { name: m.name, kcal: m.kcal, p: m.p, count: 0 };
-    e.count++; n.set(k, e);
+    const k = norm(m.name), e = n.get(k) || { name: m.name, kcal: m.kcal, p: m.p, count: 0, slots: new Set() };
+    e.count++; if (m.slot) e.slots.add(m.slot); n.set(k, e);
   }
   return [...n.values()].sort((a, b) => b.count - a.count).slice(0, 8);
 }
@@ -640,20 +644,27 @@ const SLOTS = ['Petit-déj', 'Déjeuner', 'Collation', 'Dîner'];
 const slotNow = () => { const h = new Date().getHours(); return h < 11 ? 'Petit-déj' : h < 15 ? 'Déjeuner' : h < 18.5 ? 'Collation' : 'Dîner'; };
 
 function mealListHTML(q = '') {
-  const f = norm(q);
-  const row = (name, kcal, p, tag = '') => `<button class="food-row" data-action="meal-pick" data-name="${esc(name)}" data-kcal="${kcal}" data-p="${p}">
-    <span class="grow"><b>${esc(name)}</b>${tag ? ` <span class="pill">${tag}</span>` : ''}<br><span class="small muted">${kcal} kcal · ${p} g prot.</span></span>${ic('plus')}</button>`;
-  const rec = recentMeals().filter((m) => !f || norm(m.name).includes(f));
-  const foods = FOODS.filter(([n]) => !f || norm(n).includes(f));
-  const snacks = SNACKS.filter((s) => !f || norm(s.n).includes(f));
+  const f = norm(q), slot = UI.mealSlot || slotNow(), code = SLOT_CODE[slot] || '';
+  const row = (name, kcal, p) => `<button class="food-row" data-action="meal-pick" data-name="${esc(name)}" data-kcal="${kcal}" data-p="${p}">
+    <span class="grow"><b>${esc(name)}</b><br><span class="small muted">${kcal} kcal · ${p} g prot.</span></span>${ic('plus')}</button>`;
+  const match = (n) => !f || norm(n).includes(f);
+  // tes repas déjà notés : ceux de ce moment de la journée d'abord
+  const recAll = recentMeals().filter((m) => match(m.name));
+  const rec = recAll.filter((m) => m.slots.has(slot)), recOther = recAll.filter((m) => !m.slots.has(slot));
+  const items = [...FOODS.map(([n, k, p, s]) => ({ n, k, p, s })), ...SNACKS.map((x) => ({ n: x.n, k: x.kcal, p: x.p, s: 'C' }))].filter((x) => match(x.n));
+  const known = new Set(recAll.map((m) => norm(m.name)));
+  // au déjeuner et au dîner, les plats passent avant les petits extras (yaourt, œufs…)
+  const extra = (x) => (code === 'D' || code === 'S') && /[PC]/.test(x.s) ? 1 : 0;
+  const fit = items.filter((x) => x.s.includes(code) && !known.has(norm(x.n))).sort((a, b) => extra(a) - extra(b));
+  const other = [...recOther.map((m) => ({ n: m.name, k: m.kcal, p: m.p })), ...items.filter((x) => !x.s.includes(code) && !known.has(norm(x.n)))];
+  const lower = slot === 'Petit-déj' ? 'le petit-déj' : slot === 'Collation' ? 'la collation' : `le ${slot.toLowerCase()}`;
   const out = [
     rec.length ? `<div class="section-label">Tes repas</div>${rec.map((m) => row(m.name, m.kcal, m.p)).join('')}` : '',
-    foods.length ? `<div class="section-label">Aliments et plats</div>${foods.map(([n, k, p]) => row(n, k, p)).join('')}` : '',
-    snacks.length ? `<div class="section-label">Collations caloriques</div>${snacks.map((s) => row(s.n, s.kcal, s.p)).join('')}` : '',
+    fit.length ? `<div class="section-label">Pour ${lower}</div>${fit.map((x) => row(x.n, x.k, x.p)).join('')}` : '',
+    other.length ? `<div class="section-label">Autres idées</div>${other.map((x) => row(x.n, x.k, x.p)).join('')}` : '',
   ].join('');
   return out || '<p class="empty">Rien trouvé : crée-le ci-dessous.</p>';
 }
-
 function openMealSheet() {
   UI.mealSlot = UI.mealSlot || slotNow();
   $('#sheet-title').textContent = 'Ajouter un repas';
@@ -724,8 +735,14 @@ VIEWS.food = () => {
       </div>
     </div>
     <button class="primary block big with-ic" style="margin-top:16px" data-action="meal-add">${ic('plus')}Ajouter un repas</button>
-    ${meals.length ? `<div style="margin-top:8px">${meals.map((m) => `<div class="list-item meal"><span class="meal-slot">${esc(m.slot || '')}</span><span class="grow"><b>${esc(m.name)}</b><br><span class="small muted">${m.kcal} kcal${m.p ? ` · ${m.p} g prot.` : ''}</span></span>
-      <button class="icon" data-action="meal-del" data-id="${m.id}" aria-label="Supprimer">${ic('x')}</button></div>`).join('')}</div>` : ''}
+    ${meals.length ? `<div class="meal-groups">${[...SLOTS, ''].map((slot) => {
+      const ms = meals.filter((m) => (SLOTS.includes(m.slot) ? m.slot : '') === slot);
+      if (!ms.length) return '';
+      return `<div class="meal-group"><div class="meal-group-head"><b>${slot || 'Autre'}</b><span>${ms.reduce((s, m) => s + m.kcal, 0)} kcal</span>
+          ${slot ? `<button class="icon" data-action="meal-add" data-s="${slot}" aria-label="Ajouter au ${esc(slot)}">${ic('plus')}</button>` : ''}</div>
+        ${ms.map((m) => `<div class="list-item meal"><span class="grow"><b>${esc(m.name)}</b><br><span class="small muted">${m.kcal} kcal${m.p ? ` · ${m.p} g prot.` : ''}</span></span>
+          <button class="icon" data-action="meal-del" data-id="${m.id}" aria-label="Supprimer">${ic('x')}</button></div>`).join('')}</div>`;
+    }).join('')}</div>` : ''}
   </div>
   <div class="card">
     <h2 style="margin-bottom:2px">Pas envie de tout noter ?</h2>
@@ -1602,8 +1619,12 @@ const ACTIONS = {
     streakAfter(sBefore);
   },
   'celeb-close': () => closeCeleb(),
-  'meal-add': () => { UI.mealSlot = slotNow(); openMealSheet(); },
-  'meal-slot': (el) => { UI.mealSlot = el.dataset.s; document.querySelectorAll('.chips .chip').forEach((c) => c.classList.toggle('on', c.dataset.s === UI.mealSlot)); },
+  'meal-add': (el) => { UI.mealSlot = el?.dataset?.s || slotNow(); openMealSheet(); },
+  'meal-slot': (el) => {
+    UI.mealSlot = el.dataset.s; buzz(10);
+    document.querySelectorAll('.chips .chip').forEach((c) => c.classList.toggle('on', c.dataset.s === UI.mealSlot));
+    const l = $('#meal-list'); if (l) { l.innerHTML = mealListHTML($('#meal-q')?.value || ''); l.scrollTop = 0; l.classList.remove('swap'); void l.offsetWidth; l.classList.add('swap'); }
+  },
   'meal-pick': (el) => { closeSheet(); addMeal(el.dataset.name, +el.dataset.kcal, +el.dataset.p); },
   'meal-custom': () => {
     const n = $('#meal-n').value.trim(), k = num($('#meal-k').value), p = num($('#meal-p').value) || 0;
