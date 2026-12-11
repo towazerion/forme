@@ -133,6 +133,7 @@ function showSheet() {
   clearTimeout(closeSheet.t);
   s.classList.remove('closing');
   if (s.hidden) { sheetFrom = document.activeElement; s.hidden = false; s.querySelector?.('.sheet-panel')?.focus?.({ preventScroll: true }); }
+  const body = $('#sheet-body'); if (body) body.scrollTop = 0;   // un nouveau contenu commence en haut
 }
 function closeSheet() {
   const s = $('#sheet');

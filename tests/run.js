@@ -468,6 +468,18 @@ test('Réglages : résumé d\'un exercice, un seul déplié à la fois, objectif
   if (!st.includes('<span>Objectif</span>') || st.includes('<span>Étape</span>')) throw new Error('libellés de l\'objectif de poids');
 });
 
+test('service worker : tous les fichiers mis en cache existent, tous les scripts de la page y sont', () => {
+  const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  const files = JSON.parse(sw.match(/const FILES = (\[[^\]]+\])/)[1].replace(/'/g, '"')).filter((f) => f !== './');
+  expect(files.filter((f) => !fs.existsSync(path.join(root, f))), [], 'fichiers absents :');
+  for (const f of order) if (!files.includes(f)) throw new Error(`${f} n'est pas mis en cache par le service worker`);
+});
+test('corrections d\'affichage gardées : calendrier non rogné, feuille dont seul le contenu défile', () => {
+  const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8');
+  if (!/\.ag \{ overflow: visible;/.test(css)) throw new Error('le calendrier de régularité serait de nouveau rogné');
+  if (!/\.sheet-panel \{ display: flex; flex-direction: column; overflow: hidden; \}/.test(css) || !/#sheet-body \{[^}]*overflow-y: auto/.test(css)) throw new Error('la feuille du bas défilerait de nouveau en entier');
+});
+
 console.log('\nPoids et données');
 test('courbe d\'objectif : interpolation entre deux dates', () => {
   T.S.settings.plan = [{ date: day(10), kg: 66 }, { date: T.addDays(today, 10), kg: 68 }];

@@ -1318,3 +1318,15 @@ html.dark .sum-actions { background: rgba(30, 32, 40, .82); }
 .xacts { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-top: 8px; }
 .xacts button { padding: 8px 6px; font-size: 15px; }
 .ic.flip { transform: rotate(180deg); }
+
+/* =========================================================
+   Corrections v29
+   ========================================================= */
+/* Calendrier de régularité : la case du jour (et son contour) n'est plus rognée à droite */
+.ag { overflow: visible; padding: 18px 2px 2px; }
+/* Feuilles du bas : c'est le contenu qui défile, pas la feuille. Avant, le liseré de la feuille défilait avec le
+   contenu et laissait une barre en travers des longues listes. La poignée et le titre restent visibles. */
+.sheet-panel { display: flex; flex-direction: column; overflow: hidden; }
+.sheet-panel > .sheet-grip, .sheet-panel > h2 { flex-shrink: 0; }
+.sheet-panel > h2 { padding-bottom: 8px; }
+#sheet-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 -20px; padding: 2px 20px 4px; }
