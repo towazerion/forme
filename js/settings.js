@@ -35,8 +35,6 @@ VIEWS.settings = () => {
     </div>
     <div class="switch-row theme-row"><span><b>Thème</b><small>${st.theme === 'auto' || !st.theme ? 'Suit le réglage du téléphone' : st.theme === 'dark' ? 'Toujours sombre' : 'Toujours clair'}</small></span>
       <div class="seg mini portion-mode" role="group" aria-label="Thème">${[['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']].map(([v, l]) => `<button class="${(st.theme || 'auto') === v ? 'on' : ''}" data-action="theme" data-t="${v}">${l}</button>`).join('')}</div></div>
-    <div class="switch-row"><span><b>Accent</b><small>${ACCENTS.find(([k]) => k === (st.accent || 'volt'))?.[1] || 'Volt'}</small></span>
-      <div class="accents" role="group" aria-label="Couleur d'accent">${ACCENTS.map(([k, n, c]) => `<button class="${(st.accent || 'volt') === k ? 'on' : ''}" style="--sw:${c}" data-action="accent" data-a="${k}" aria-label="${n}" aria-pressed="${(st.accent || 'volt') === k}"></button>`).join('')}</div></div>
     <label class="switch-row"><span><b>Sons</b><small>Bip de fin de repos et de record</small></span><input type="checkbox" class="switch" data-setting="sound" ${st.sound ? 'checked' : ''}></label>
     <label class="switch-row"><span><b>Notification</b><small>Fin de repos quand l'app est en arrière-plan</small></span><input type="checkbox" class="switch" data-setting="notif" ${st.notif ? 'checked' : ''}></label>
     <button class="plain block" style="margin-top:10px" data-action="ob-replay">Revoir la présentation</button>
@@ -57,8 +55,7 @@ VIEWS.settings = () => {
     <p class="small muted" style="margin-bottom:12px">Tout reste sur ce téléphone, photos comprises. Sauvegarde de temps en temps : le fichier peut être envoyé sur ton Drive ou par message.${S.lastBackup ? ` Dernière sauvegarde : ${fmtDate(S.lastBackup, { day: 'numeric', month: 'long' })}.` : ''}</p>
     <div class="grid3"><button data-action="export">Sauver</button><button data-action="import">Restaurer</button><button class="danger" data-action="reset">Effacer</button></div>
     <input type="file" id="import-file" accept="application/json,.json" hidden>
-  </div>
-  <div class="app-foot">${logoMark(30)}<span>Forme ${APP_VERSION} · tes données restent sur ce téléphone</span></div>`;
+  </div>`;
 };
 
 /* ---------- Rappels ----------

@@ -133,7 +133,6 @@ function showSheet() {
   clearTimeout(closeSheet.t);
   s.classList.remove('closing');
   if (s.hidden) { sheetFrom = document.activeElement; s.hidden = false; s.querySelector?.('.sheet-panel')?.focus?.({ preventScroll: true }); }
-  const body = $('#sheet-body'); if (body) body.scrollTop = 0;   // un nouveau contenu commence en haut
 }
 function closeSheet() {
   const s = $('#sheet');
@@ -178,27 +177,18 @@ document.addEventListener('pointercancel', endSheetDrag, { passive: true });
 /* ---------- Thème : Auto (suit le téléphone), Clair ou Sombre ----------
    La classe .dark sur <html> active les couleurs sombres de styles.css. Le choix est aussi
    recopié à part (forme.theme) pour que index.html l'applique avant le premier affichage. */
-const THEME_KEY = 'forme.theme', ACCENT_KEY = 'forme.accent';
-const THEME_BG = { light: '#f2f1ed', dark: '#0a0a0b' };
+const THEME_KEY = 'forme.theme';
 const darkQuery = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null;
 function applyTheme(animate = false) {
-  const t = S.settings.theme || 'auto', accent = ACCENTS.some(([k]) => k === S.settings.accent) ? S.settings.accent : 'volt';
+  const t = S.settings.theme || 'auto';
   const dark = t === 'dark' || (t === 'auto' && !!darkQuery?.matches);
   const root = document.documentElement;
   if (!root?.classList) return;
   if (animate) { root.classList.add('theme-fade'); setTimeout(() => root.classList.remove('theme-fade'), 450); }
   root.classList.toggle('dark', dark);
-  if (root.dataset) root.dataset.accent = accent;
-  try { localStorage.setItem(THEME_KEY, t); localStorage.setItem(ACCENT_KEY, accent); } catch (e) { /* ignoré */ }
-  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => { m.removeAttribute('media'); m.content = dark ? THEME_BG.dark : THEME_BG.light; });
+  try { localStorage.setItem(THEME_KEY, t); } catch (e) { /* ignoré */ }
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => { m.removeAttribute('media'); m.content = dark ? '#0d0f14' : '#eef0f4'; });
 }
-/** Couleur d'accent en cours, en valeur fixe (pour les dessins sur canvas, qui ne lisent pas les variables CSS). */
-function cssColor(name, fallback) {
-  try { return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback; } catch (e) { return fallback; }
-}
-const accentHex = () => cssColor('--accent', '#c6f432'), onAccentHex = () => cssColor('--on-accent', '#141a00');
-/** Logo de Forme : un F en trois barres (les séries) et un point (la validation). Barres en couleur du texte, point en accent. */
-const logoMark = (size = 28) => `<svg class="logo-mark" width="${size}" height="${size}" viewBox="96 96 320 320" aria-hidden="true"><g fill="currentColor"><rect x="124" y="110" width="68" height="292" rx="34"/><rect x="214" y="110" width="174" height="68" rx="34"/><rect x="214" y="200" width="118" height="68" rx="34"/></g><circle class="dot" cx="354" cy="368" r="34"/></svg>`;
 darkQuery?.addEventListener?.('change', () => applyTheme(true));
 
 const IC = {

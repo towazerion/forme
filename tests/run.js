@@ -34,7 +34,7 @@ vm.runInContext(`globalThis.T = { get S() { return S; }, set S(v) { S = v; }, UI
   streak, foodStatus, kcalOf, targetAt, dk, addDays, roundTo, KEY, ELITE_LP, validEAN, platesFor, warmupSets, barOf, e1rm, bestE1rm, recovery, tplFatigue, fold, BASE, CIQUAL, FOODS, save, BAK, BAK_DAY, mealListHTML, liftFun, sessionVolume, sessionSets, muscleSets, weekStreak, periodStats, BADGES, earnedBadges, activityGrid,
   MUSCLES, BODY_Z, BADGE_CROP, SIL_TORSO, SIL_ARM, SIL_HEAD, smoothPath, bodyDefs, bodySvg, muscleBadge, muscleColor, CATALOG,
   qrMatrix, qrSvg, rsRemainder, qrFormatBits, packLink, readLink, parseChallenge, parseProfile, challengeValue, challengeState, challengeTitle, challengeLink, addChallenge,
-  monthSpan, social, profileSummary, profileLink, compareRows, handleIncoming, keepFriend, checkChallenges, remindIcs, remindCfg, monthFacts, migrate, fmtMin, xSummary, VIEWS, activityTab, editTplView, APP_VERSION, ACCENTS, logoMark, mascot };`, ctx, { filename: 'export' });
+  monthSpan, social, profileSummary, profileLink, compareRows, handleIncoming, keepFriend, checkChallenges, remindIcs, remindCfg, monthFacts, migrate, fmtMin, xSummary, VIEWS, activityTab, editTplView };`, ctx, { filename: 'export' });
 const T = ctx.T;
 
 /* ---------- Mini-outil de test ---------- */
@@ -466,41 +466,6 @@ test('Réglages : résumé d\'un exercice, un seul déplié à la fois, objectif
   T.S.settings.plan = [{ date: day(10), kg: 66 }, { date: T.addDays(today, 100), kg: 75 }];
   const st = T.VIEWS.settings();
   if (!st.includes('<span>Objectif</span>') || st.includes('<span>Étape</span>')) throw new Error('libellés de l\'objectif de poids');
-});
-
-console.log('\nIdentité');
-test('version : la même dans l\'app et dans le service worker ; tous ses fichiers existent', () => {
-  const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  expect('forme-' + T.APP_VERSION, sw.match(/const VERSION = '([^']+)'/)[1]);
-  const files = JSON.parse(sw.match(/const FILES = (\[[^\]]+\])/)[1].replace(/'/g, '"')).filter((f) => f !== './');
-  const missing = files.filter((f) => !fs.existsSync(path.join(root, f)));
-  expect(missing, [], 'fichiers absents :');
-  for (const f of order) if (!files.includes(f)) throw new Error(`${f} n'est pas mis en cache par le service worker`);
-});
-test('couleurs d\'accent : chacune a ses valeurs claires et sombres, Volt par défaut', () => {
-  const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8');
-  expect([T.defaults().settings.accent, T.ACCENTS[0][0]], ['volt', 'volt']);
-  for (const [k, name, hex] of T.ACCENTS) {
-    if (!name || !/^#[0-9a-f]{6}$/.test(hex)) throw new Error('accent mal décrit : ' + k);
-    if (k === 'volt') { if (!css.includes(`--accent: ${hex}`)) throw new Error('Volt absent des styles'); continue; }
-    if (!css.includes(`html[data-accent="${k}"] { --accent: ${hex};`) || !css.includes(`html.dark[data-accent="${k}"]`)) throw new Error('styles absents pour ' + k);
-  }
-  const st = T.VIEWS.settings();
-  expect([(st.match(/data-action="accent"/g) || []).length, st.includes('class="app-foot"'), st.includes(`Forme ${T.APP_VERSION}`)], [T.ACCENTS.length, true, true]);
-});
-test('logo : même géométrie dans l\'icône, dans l\'app et dans le script des PNG ; icônes du manifeste présentes', () => {
-  const svg = fs.readFileSync(path.join(root, 'icons/icon.svg'), 'utf8'), mark = T.logoMark(), tool = fs.readFileSync(path.join(root, 'tools/icons.js'), 'utf8');
-  for (const shape of ['x="124" y="110" width="68" height="292" rx="34"', 'x="214" y="110" width="174" height="68" rx="34"', 'x="214" y="200" width="118" height="68" rx="34"', 'cx="354" cy="368" r="34"'])
-    if (!svg.includes(shape) || !mark.includes(shape)) throw new Error('forme absente : ' + shape);
-  if (!tool.includes('[124, 110, 68, 292, 34], [214, 110, 174, 68, 34], [214, 200, 118, 68, 34], [320, 334, 68, 68, 34]')) throw new Error('script des PNG désaccordé');
-  if ((svg.match(/fill="#/g) || []).some((f) => f !== 'fill="#') || !/fill="#0c0c0d"/.test(svg) || !/fill="#fff"/.test(svg) || (svg.match(/#[0-9a-f]{3,6}\b/gi) || []).some((c) => !['#0c0c0d', '#fff'].includes(c))) throw new Error('le logo doit rester noir et blanc');
-  const man = JSON.parse(fs.readFileSync(path.join(root, 'manifest.webmanifest'), 'utf8'));
-  for (const ic of man.icons.filter((i) => i.type === 'image/png')) {
-    const buf = fs.readFileSync(path.join(root, ic.src));
-    expect([buf.slice(1, 4).toString(), `${buf.readUInt32BE(16)}x${buf.readUInt32BE(20)}`], ['PNG', ic.sizes], ic.src + ' :');
-  }
-  if (!man.icons.some((i) => i.purpose === 'maskable')) throw new Error('icône adaptative absente');
-  if (!T.mascot().includes('var(--accent')) throw new Error('le bandeau de la mascotte suit la couleur d\'accent');
 });
 
 console.log('\nPoids et données');

@@ -112,7 +112,6 @@ const ACTIONS = {
     if (UI.pendingLink) { const l = UI.pendingLink; UI.pendingLink = null; setTimeout(() => handleIncoming(l, true), 450); }
   },
   theme: (b) => { S.settings.theme = b.dataset.t; save(); applyTheme(true); buzz(8); render(); },
-  accent: (b) => { S.settings.accent = b.dataset.a; save(); applyTheme(true); buzz(8); render(); },
   'remind-day': (b) => { const c = remindCfg(), d = +b.dataset.d; c.days = c.days.includes(d) ? c.days.filter((x) => x !== d) : [...c.days, d].sort(); save(); buzz(8); render(); },
   'remind-ics': () => downloadReminders(),
   'ob-replay': () => { S.onboarded = false; UI.ob = 0; save(); renderOnboard(); },
