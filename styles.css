@@ -795,3 +795,75 @@ button.tinted { background: rgba(47, 107, 255, .11); color: var(--brand); }
 /* Cartes : un peu plus de relief au toucher */
 .card { transition: transform .35s var(--spring), box-shadow .3s; }
 button.card:active, .weight-card:active { transform: scale(.985); }
+
+/* =========================================================
+   Appui : chaque élément touché répond (classe .pressed posée par app.js,
+   :active gardé pour le clavier). Enfoncé vite, relâché avec un léger rebond.
+   ========================================================= */
+button, .task, label.scan-photo {
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  position: relative; isolation: isolate;
+  transition: transform .45s var(--spring), background .2s, color .2s, opacity .2s, box-shadow .3s var(--ease), filter .2s;
+}
+button:active, button.pressed, .task.pressed, label.scan-photo.pressed { transform: scale(.96); filter: brightness(.97); transition-duration: .1s, .1s, .1s, .1s, .1s, .1s; }
+
+/* reflet de lumière qui naît sous le doigt */
+button.primary, button.tinted, .task, .chip, button.choice, .food-row, .step-btn, label.scan-photo { overflow: hidden; }
+button.primary::after, button.tinted::after, .task::after, .chip::after, button.choice::after, .food-row::after, .step-btn::after, label.scan-photo::after {
+  content: ""; position: absolute; z-index: -1; pointer-events: none;
+  left: var(--px, 50%); top: var(--py, 50%); width: 260px; height: 260px; margin: -130px 0 0 -130px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, .55) 0%, rgba(255, 255, 255, 0) 60%);
+  opacity: 0; transform: scale(.2); transition: opacity .5s, transform .6s var(--ease);
+}
+button.tinted::after, .chip:not(.on)::after, button.choice::after, .food-row::after, .step-btn::after, .task::after, label.scan-photo::after {
+  background: radial-gradient(circle, rgba(47, 107, 255, .16) 0%, rgba(47, 107, 255, 0) 60%);
+}
+.pressed::after { opacity: 1 !important; transform: scale(1) !important; transition: opacity .08s, transform .35s var(--ease) !important; }
+
+/* bouton principal : il s'enfonce, la lueur se resserre */
+button.primary.pressed, button.primary:active { transform: scale(.97) translateY(1px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), 0 3px 10px rgba(47, 91, 234, .28); filter: none; }
+/* boutons ronds : un vrai « clic » */
+button.icon.pressed, .step-btn.pressed, button.icon:active, .step-btn:active { transform: scale(.86); }
+.step-btn.pressed { background: #f2f5ff; box-shadow: 0 2px 6px rgba(30, 40, 70, .08); }
+/* puces et choix */
+.chip.pressed, .chip:active { transform: scale(.92); }
+.chip.on { transition: transform .45s var(--spring), background .25s, color .25s, box-shadow .3s; }
+.chip.on:not(.pressed) { animation: pop .4s var(--spring); }
+/* lignes de liste : presque pas de réduction, plutôt un fond qui s'assombrit */
+.food-row.pressed, button.choice.pressed, .meal-tap.pressed, .copy-meal.pressed, button.card.pressed, .weight-card.pressed { transform: scale(.985); filter: none; background-color: rgba(118, 118, 128, .14); }
+/* liens texte : ils pâlissent */
+button.plain.pressed, button.plain:active { transform: scale(.97); opacity: .5; filter: none; }
+/* tâches du jour */
+.task.pressed { transform: scale(.94); }
+.task.ok .task-ic { animation: pop .5s var(--spring); }
+/* onglets : l'icône rebondit */
+.tabs button.pressed, .tabs button:active { transform: scale(.9); filter: none; }
+.tabs button[aria-current=page] .ic { animation: tab-hop .5s var(--spring); }
+@keyframes tab-hop { 40% { transform: translateY(-3px) scale(1.12); } }
+@keyframes pop { 0% { transform: scale(.85); } 60% { transform: scale(1.06); } 100% { transform: scale(1); } }
+/* calendrier : la case grossit sous le doigt */
+.food-month i.pressed { transform: scale(.82); transition: transform .1s; }
+.food-month i { transition: transform .45s var(--spring), background .3s; }
+/* interrupteurs : la pastille s'étire pendant l'appui */
+input.switch:active::after { width: 33px; }
+input.switch:checked:active::after { transform: translateX(14px); }
+input.switch::after { transition: transform .35s var(--spring), width .2s var(--ease); }
+/* désactivé : pas d'appui */
+button:disabled { transform: none !important; filter: none !important; cursor: default; }
+
+/* Clavier : un anneau net, seulement au clavier */
+:focus-visible { outline: 2.5px solid rgba(47, 107, 255, .6); outline-offset: 2px; }
+input:focus-visible, select:focus-visible { outline: none; }
+input:focus, select:focus { border-color: rgba(47, 107, 255, .6); box-shadow: 0 0 0 4px rgba(47, 107, 255, .15); }
+
+/* Anneau des calories : il se remplit depuis la valeur précédente */
+.ring-fg.anim { animation: ring-fill .9s var(--ease) both; }
+@keyframes ring-fill { from { stroke-dashoffset: var(--from); } }
+
+/* Chiffres : largeur fixe, pour qu'ils ne sautent pas pendant le défilement */
+.metric, .ring b, #pv-k, .streak-n, .step-val { font-variant-numeric: tabular-nums; }
+#pv-k { display: inline-block; transition: transform .3s var(--spring); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}

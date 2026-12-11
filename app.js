@@ -926,6 +926,9 @@ VIEWS.food = () => {
   const kPct = Math.min(100, Math.round((kc / st.kcal) * 100)), pPct = Math.min(100, Math.round((pr / st.protein) * 100));
   const R = 52, C = 2 * Math.PI * R;
   const status = foodStatus(day);
+  // valeurs affichées juste avant : l'anneau et les chiffres glissent de l'ancienne à la nouvelle
+  const pf = UI.prevFood?.day === day ? UI.prevFood : { kc: 0, kPct: 0 };
+  UI.prevFood = { day, kc, kPct };
   const dayLabel = day === today ? 'Aujourd\'hui' : day === addDays(today, -1) ? 'Hier' : fmtDate(day, { weekday: 'long', day: 'numeric', month: 'long' });
   return `
   <div class="card">
@@ -935,11 +938,11 @@ VIEWS.food = () => {
     ${day !== today ? '<p class="small muted center" style="margin:-4px 0 10px">Tu complètes un jour passé : tout compte pour ta série et ton rang.</p>' : ''}
     <div class="row nowrap" style="gap:16px">
       <div class="ring ${kc >= st.kcal ? 'full' : ''}"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="${R}" class="ring-bg"/>
-        <circle cx="60" cy="60" r="${R}" class="ring-fg" style="stroke-dasharray:${C};stroke-dashoffset:${C * (1 - kPct / 100)}"/></svg>
-        <div><b>${kc}</b><small>/ ${st.kcal} kcal</small></div></div>
+        <circle cx="60" cy="60" r="${R}" class="ring-fg ${pf.kPct !== kPct ? 'anim' : ''}" style="stroke-dasharray:${C};stroke-dashoffset:${C * (1 - kPct / 100)};--from:${C * (1 - pf.kPct / 100)}"/></svg>
+        <div><b ${pf.kc !== kc ? `data-from="${pf.kc}"` : ''}>${kc}</b><small>/ ${st.kcal} kcal</small></div></div>
       <div class="grow">
         <div class="sub">Reste à manger</div>
-        <div class="metric">${Math.max(0, st.kcal - kc)}<small>kcal</small></div>
+        <div class="metric"><span ${pf.kc !== kc ? `data-from="${Math.max(0, st.kcal - pf.kc)}"` : ''}>${Math.max(0, st.kcal - kc)}</span><small>kcal</small></div>
         <div class="small muted" style="margin-top:8px">Protéines : <b style="color:var(--text)">${pr}</b> / ${st.protein} g</div>
         <div class="bar thin" style="margin-top:6px"><i style="width:${pPct}%;background:var(--blue)"></i></div>
       </div>
@@ -1585,8 +1588,49 @@ function render(scrollTop = false, anim = null) {
   if (!inSession && !UI.rank) AFTER[UI.tab]?.();
   renderTabs();
   document.querySelectorAll('[data-since]').forEach((el) => { el.textContent = fmtDur((Date.now() - +el.dataset.since) / 1000); });
+  countUp();
   if (scrollTop) window.scrollTo(0, 0);
 }
+
+/** Les chiffres qui changent défilent de l'ancienne valeur à la nouvelle (data-from). */
+function countUp(root = document) {
+  const els = [...root.querySelectorAll('[data-from]')];
+  if (!els.length || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const jobs = els.map((el) => ({ el, a: +el.dataset.from, b: +el.textContent }));
+  els.forEach((el) => el.removeAttribute('data-from'));
+  const t0 = performance.now(), D = 650;
+  const step = (t) => {
+    const k = Math.min(1, (t - t0) / D), e = 1 - (1 - k) ** 3;
+    for (const j of jobs) j.el.textContent = Math.round(j.a + (j.b - j.a) * e);
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+/* Appui : un retour visuel net même sur un toucher très bref (l'état :active des mobiles dure
+   souvent moins d'une image). La classe « pressed » reste au moins 120 ms ; un glissement
+   (défilement) l'annule. Le reflet suit le doigt (--px, --py). */
+const PRESS = 'button, .task, label.scan-photo, .food-month i[data-action], [role="button"]';
+let pressEl = null, pressT = 0, pressX = 0, pressY = 0;
+function releasePress(cancel = false) {
+  const el = pressEl; if (!el) return;
+  pressEl = null;
+  const wait = cancel ? 0 : Math.max(0, 120 - (performance.now() - pressT));
+  setTimeout(() => el.classList.remove('pressed'), wait);
+}
+document.addEventListener('pointerdown', (e) => {
+  const el = e.target.closest?.(PRESS);
+  if (!el || el.disabled) return;
+  releasePress(true);
+  pressEl = el; pressT = performance.now(); pressX = e.clientX; pressY = e.clientY;
+  const r = el.getBoundingClientRect();
+  el.style.setProperty('--px', `${e.clientX - r.left}px`); el.style.setProperty('--py', `${e.clientY - r.top}px`);
+  el.classList.add('pressed');
+}, { passive: true });
+document.addEventListener('pointermove', (e) => { if (pressEl && Math.hypot(e.clientX - pressX, e.clientY - pressY) > 10) releasePress(true); }, { passive: true });
+document.addEventListener('pointerup', () => releasePress(), { passive: true });
+document.addEventListener('pointercancel', () => releasePress(true), { passive: true });
+window.addEventListener('scroll', () => releasePress(true), { passive: true });
 
 /* ---------------- Présentation au premier lancement ---------------- */
 const OB = [
