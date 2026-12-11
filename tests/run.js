@@ -29,7 +29,7 @@ const root = path.join(__dirname, '..');
 const order = [...fs.readFileSync(path.join(root, 'index.html'), 'utf8').matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
 for (const f of [...order, 'js/ciqual.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
 vm.runInContext(`globalThis.T = { get S() { return S; }, set S(v) { S = v; }, UI, defaults, load, nextPrescription, stagnation, rankOf, rankKey, nextRank,
-  streak, foodStatus, kcalOf, targetAt, dk, addDays, roundTo, KEY, ELITE_LP, validEAN, platesFor, warmupSets, barOf, e1rm, bestE1rm, recovery, tplFatigue, fold, BASE, CIQUAL, FOODS, save, BAK, BAK_DAY, mealListHTML, liftFun };`, ctx, { filename: 'export' });
+  streak, foodStatus, kcalOf, targetAt, dk, addDays, roundTo, KEY, ELITE_LP, validEAN, platesFor, warmupSets, barOf, e1rm, bestE1rm, recovery, tplFatigue, fold, BASE, CIQUAL, FOODS, save, BAK, BAK_DAY, mealListHTML, liftFun, sessionVolume, sessionSets, muscleSets, weekStreak, periodStats, BADGES, earnedBadges, activityGrid };`, ctx, { filename: 'export' });
 const T = ctx.T;
 
 /* ---------- Mini-outil de test ---------- */
@@ -189,6 +189,42 @@ test('portions : macros cohérentes avec les calories', () => {
 });
 test('tonnage parlant', () => {
   expect([T.liftFun(100), T.liftFun(2500), T.liftFun(6000)], ['', 'soit le poids de 2 voitures', 'soit le poids d\'un éléphant']);
+});
+
+console.log('\nActivité et badges');
+const mkS = (date, results, extra = {}) => ({ id: date + Math.random(), name: 'Push', date, duration: 3000, results, ...extra });
+test('volume et séries d\'une séance (séries passées exclues, reps réelles si raté)', () => {
+  const s = mkS(today, [
+    { name: 'Chest press (prise horizontale)', sets: 3, reps: 10, w: 50, outcome: 'done' },
+    { name: 'Cable pushdown', sets: 3, reps: 12, actual: 8, w: 20, outcome: 'fail' },
+    { name: 'Face pull', sets: 3, reps: 15, w: 10, outcome: 'skip' },
+  ]);
+  expect([T.sessionVolume(s), T.sessionSets(s)], [3 * 10 * 50 + 3 * 8 * 20, 6]);
+});
+test('séries par muscle sur 7 jours (Dos regroupé)', () => {
+  T.S.sessions = [mkS(day(2), [{ name: 'Lat pulldown', sets: 3, reps: 8, w: 50, outcome: 'done' }, { name: 'Rowing assis', sets: 3, reps: 10, w: 40, outcome: 'done' }]),
+    mkS(day(10), [{ name: 'Lat pulldown', sets: 4, reps: 8, w: 50, outcome: 'done' }])];
+  expect(T.muscleSets(day(6)), { 'Dos': 6 });
+});
+test('semaines d\'affilée à l\'objectif', () => {
+  T.S.settings.perWeek = 2;
+  const ws = (n) => T.addDays(T.dk(), -7 * n);
+  T.S.sessions = [mkS(ws(1), []), mkS(T.addDays(ws(1), -1), []), mkS(ws(2), []), mkS(T.addDays(ws(2), -1), []), mkS(ws(4), [])];
+  const n = T.weekStreak();
+  if (n < 1 || n > 2) throw new Error(`attendu 1 ou 2 selon le jour de la semaine, obtenu ${n}`);
+});
+test('badges : premier pas et grosse séance', () => {
+  T.S.sessions = [];
+  expect(T.earnedBadges(), []);
+  T.S.sessions = [mkS(today, [{ name: 'Presse à cuisses', sets: 5, reps: 10, w: 120, outcome: 'done', record: true }])];
+  const e = T.earnedBadges();
+  if (!e.includes('s1') || !e.includes('big') || !e.includes('r1')) throw new Error(e.join(','));
+  if (new Set(T.BADGES.map((b) => b.id)).size !== T.BADGES.length) throw new Error('identifiants en double');
+});
+test('calendrier d\'activité : 18 semaines de 7 jours', () => {
+  T.S.sessions = [mkS(today, [])];
+  const html = T.activityGrid(18);
+  expect([(html.match(/class="ag-col"/g) || []).length, (html.match(/<i /g) || []).length, (html.match(/l1/g) || []).length], [18, 126, 1]);
 });
 
 console.log('\nPoids et données');

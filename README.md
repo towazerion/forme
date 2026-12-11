@@ -97,6 +97,17 @@ Le rang est recalculé depuis l'historique : rien n'est stocké en plus. Les pro
 - Photos mensuelles, avec une comparaison avant / maintenant.
 - Dans l'historique, une séance notée par erreur peut être supprimée (elle sort du rang et de la série ; les charges déjà ajustées restent).
 
+### Progrès (trois onglets)
+- **Activité** : la semaine, un calendrier des 18 dernières semaines, les semaines d'affilée à l'objectif, le bilan du mois comparé au mois d'avant, les badges, et l'historique. Toucher une séance ouvre son détail (durée, séries, tonnage, chaque exercice) avec « Partager » et « Supprimer ».
+- **Force** : récupération par muscle, séries par muscle sur 7 jours comparées à la fourchette conseillée, courbe de force, records, exercices qui stagnent.
+- **Corps** : courbe de poids, mensurations (bras, poitrine, taille, cuisse, une fois par mois, avec une lecture « muscle ou gras ? »), photos.
+
+### Partager une séance
+À la fin d'une séance ou depuis son détail : une image (1080 × 1350) avec le nom, la durée, les séries, le tonnage, les exercices et les records. « Partager » ouvre la feuille de partage du téléphone ; sinon « Enregistrer l'image ». Rien ne part sans ce geste.
+
+### Badges
+15 badges calculés à partir de l'historique (nombre de séances, tonnes soulevées, records, semaines d'affilée…). Ceux gagnés pendant une séance s'affichent sur le bilan de fin.
+
 ### Réglages
 C'est le seul endroit où l'on modifie quelque chose :
 - programme et fourchettes de reps. « + Nouvelle séance » part d'un modèle (Push, Pull, Legs, Upper, Lower, Full body) ou d'une séance vide ; « Ajouter un exercice » ouvre la liste par muscle avec icônes et recherche, avec les charges déjà connues ;
@@ -118,6 +129,7 @@ En plus, l'app garde toute seule une copie de la veille sur le téléphone : si 
   - `foods.js`, `ciqual.js` : aliments ; `rank.js` : rangs ;
   - `core.js` : données et calculs ; `ui.js` : son, minuteur, petits composants ;
   - `home.js`, `nutrition.js`, `session.js`, `progress.js`, `settings.js` : un fichier par écran ;
+  - `stats.js` : chiffres d'activité, séries par muscle, calendrier, badges ; `share.js` : image de séance ;
   - `render.js` : graphiques, rendu, navigation ; `main.js` : actions et démarrage.
 
 ## Lancer en local

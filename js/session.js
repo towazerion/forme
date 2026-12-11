@@ -206,6 +206,7 @@ function nextPrescription(it) {
 function finishSession() {
   const a = S.active;
   const lpBefore = rankState().lp, streakBefore = streak().n;
+  const badgesBefore = earnedBadges();
   const changes = [], records = [], strength = [];
   const results = a.items.filter((it) => it.outcome).map((it) => {
     const p = nextPrescription(it);
@@ -237,7 +238,8 @@ function finishSession() {
   keepAwake(false);
   save();
   const lpAfter = rankState().lp;
-  UI.summary = { name: a.name, changes, records, strength, results, duration: Math.round((Date.now() - a.start) / 1000), next: nextTemplate()?.name, lpBefore, lpAfter };
+  const badges = earnedBadges().filter((id) => !badgesBefore.includes(id));
+  UI.summary = { name: a.name, changes, records, strength, badges, results, duration: Math.round((Date.now() - a.start) / 1000), next: nextTemplate()?.name, lpBefore, lpAfter };
   const promo = rankKey(rankOf(lpAfter)) > rankKey(rankOf(lpBefore));
   if (!promo && records.length) { buzz([60, 60, 60, 60, 120]); beep(880, 0.12); setTimeout(() => beep(1175, 0.12), 130); setTimeout(() => beep(1568, 0.3), 260); }
   else if (!promo) { buzz([40, 50, 80]); beep(784, 0.1, 0.18); setTimeout(() => beep(1047, 0.22, 0.18), 120); }
@@ -300,6 +302,7 @@ function summaryView() {
           <span class="bar rank-bar" style="margin-top:8px"><i class="${first && !promo ? 'grow-bar' : ''}" style="width:${to}%;--from:${Math.min(from, to)}%"></i></span></span>
         <b class="lp-gain">${d >= 0 ? '+' : ''}${d}<small>pts</small></b></button>`;
     })() : ''}
+    ${s.badges?.length ? `<div class="card badge-won">${s.badges.map((id, i) => { const b = BADGES.find((x) => x.id === id); return b ? `<div class="badge-won-row stagger" style="--d:${250 + i * 150}ms"><span class="badge on"><span class="badge-ic">${ic(b.ic)}</span></span><span class="grow"><span class="sub">Badge débloqué</span><b>${esc(b.name)}</b><br><span class="small muted">${esc(b.desc)}</span></span></div>` : ''; }).join('')}</div>` : ''}
     ${s.records?.length ? `<div class="card record-card shine"><h2 class="with-ic" style="margin-bottom:6px">${ic('trophy', 'gold')}Nouveau${s.records.length > 1 ? 'x' : ''} record${s.records.length > 1 ? 's' : ''}</h2>
       ${s.records.map((r, i) => `<div class="list-item stagger" style="--d:${300 + i * 120}ms"><span class="grow">${esc(r.name)}</span><span class="small muted">${kg(r.prev)} → <b style="color:var(--text)">${kg(r.w)} kg</b></span></div>`).join('')}
     </div>` : ''}
@@ -311,6 +314,7 @@ function summaryView() {
       ${s.changes.map((c, i) => `<div class="list-item stagger" style="--d:${500 + i * 90}ms"><span class="grow">${esc(c.name)}</span><span class="${c.up ? 'up' : 'muted'} small with-ic">${c.up ? ic('up') : ''}${esc(c.txt)}</span></div>`).join('') || '<p class="empty">Aucun changement.</p>'}
     </div>
     ${backupDue() ? backupCard() : ''}
+    <button class="tinted block with-ic sum-share" data-action="session-share" data-id="${S.sessions[S.sessions.length - 1]?.id || ''}">${ic('share')}Partager ma séance</button>
     <button class="primary block big" data-action="summary-close">Terminer</button>`;
 }
 

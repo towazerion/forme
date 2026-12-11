@@ -2,49 +2,145 @@
 /* Forme · progress.js : Progrès et photos.
    Les fichiers js/*.js se chargent dans l'ordre d'index.html et partagent leurs variables. */
 
-/* ---------- Progrès ---------- */
+/* ---------- Progrès : trois onglets pour ne pas tout empiler ----------
+   Activité (semaine, calendrier, mois, badges, historique) · Force (récupération, séries par muscle,
+   charges, records) · Corps (poids, mensurations, photos). */
+const PTABS = [['activity', 'Activité'], ['strength', 'Force'], ['body', 'Corps']];
 VIEWS.progress = () => {
+  const tab = PTABS.some(([k]) => k === UI.pTab) ? UI.pTab : 'activity';
+  const seg = `<div class="ptabs" role="tablist" style="--i:${PTABS.findIndex(([k]) => k === tab)}">${PTABS.map(([k, l]) => `<button role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" data-action="ptab" data-t="${k}">${l}</button>`).join('')}</div>`;
+  return seg + `<div class="ptab-body">${tab === 'strength' ? strengthTab() : tab === 'body' ? bodyTab() : activityTab()}</div>`;
+};
+
+function activityTab() {
+  const ws = weekStreak();
+  return `${weekRecap()}
+  <div class="card">
+    <div class="row between" style="margin-bottom:12px"><h2>Activité</h2>${ws ? `<span class="pill green with-ic">${ic('flame')}${ws} sem. d'affilée</span>` : ''}</div>
+    ${activityGrid()}
+    <div class="ag-legend small muted"><span><i></i>repos</span><span><i class="l1"></i>séance</span><span><i class="l2"></i>2 séances</span></div>
+  </div>
+  ${monthCard()}
+  ${badgesCard()}
+  ${historyCard()}`;
+}
+
+function historyCard() {
+  const all = [...S.sessions].reverse(), shown = all.slice(0, UI.histN || 15);
+  return `<div class="card">
+    <h2 style="margin-bottom:6px">Historique</h2>
+    ${shown.length ? shown.map((s) => {
+      const rec = sessionRecords(s), vol = sessionVolume(s);
+      return `<button class="hist-row" data-action="session-open" data-id="${s.id}">
+        <span class="hist-day"><b>${fromKey(s.date).getDate()}</b><small>${fmtDate(s.date, { month: 'short' }).replace('.', '')}</small></span>
+        <span class="grow"><b>${esc(s.name)}</b><br><span class="small muted">${fmtDate(s.date, { weekday: 'long' })} · ${fmtDur(s.duration)}${vol ? ` · ${fmtTons(vol)}` : ''}</span></span>
+        ${rec ? `<span class="pill gold with-ic">${ic('trophy')}${rec}</span>` : ''}${ic('chevR', 'chev')}</button>`;
+    }).join('') : '<p class="empty">Aucune séance pour l\'instant.</p>'}
+    ${all.length > shown.length ? `<button class="plain block" data-action="hist-more">Voir plus (${all.length - shown.length})</button>` : ''}
+  </div>`;
+}
+
+function strengthTab() {
   const prog = progressList();
   const names = [...new Set(S.sessions.flatMap((s) => s.results.filter((r) => r.w).map((r) => r.name)))];
   if (!names.includes(UI.statEx)) UI.statEx = names[0] || '';
-  const icon = { done: ic('check', 'ok'), easy: ic('plus', 'blue'), fail: ic('x', 'warn'), skip: ic('skip', 'dim') };
   const recs = [...new Set(S.sessions.flatMap((s) => s.results.map((r) => r.name)))].map((n) => ({ name: n, w: bestWeight(n) })).filter((r) => r.w).sort((a, b) => b.w - a.w);
-  return `
-  ${weekRecap()}
-  ${recoveryCard()}
+  const stuck = [...new Set(S.templates.filter((t) => t.rotation).flatMap((t) => t.exercises.map((x) => x.name)))].filter((n) => stagnation(n));
+  return `${recoveryCard()}
+  ${muscleVolumeCard()}
   <div class="card">
+    <h2 style="margin-bottom:6px">Charges</h2>
+    ${names.length ? `<select id="stat-ex" aria-label="Exercice">${names.map((n) => `<option ${n === UI.statEx ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
+      ${strengthTiles(UI.statEx)}
+      <canvas class="chart" id="ch-ex" style="margin-top:12px"></canvas>
+      <div class="legend"><span><i style="background:var(--brand)"></i>force max estimée</span><span><i class="dash"></i>charge utilisée</span></div>` : ''}
+    ${prog.length ? `<div class="section-label" style="margin:18px 0 2px">Depuis le début</div>${prog.map((p) => `<div class="list-item"><span class="grow">${esc(p.name)}</span><span class="small muted">${kg(p.from)} → <b style="color:var(--text)">${kg(p.to)} kg</b>${p.to > p.from ? ` <span class="pill green">+${Math.round(((p.to - p.from) / p.from) * 100)} %</span>` : ''}</span></div>`).join('')}`
+      : '<p class="empty">Tes progrès apparaîtront après ta première séance.</p>'}
+  </div>
+  ${stuck.length ? `<div class="card"><h2 style="margin-bottom:6px">À surveiller</h2>
+    ${stuck.map((n) => `<div class="list-item"><span class="grow">${esc(n)}<br><span class="small muted">pas de progrès depuis 4 séances</span></span><span class="pill orange">stagne</span></div>`).join('')}
+    <p class="small muted" style="margin-top:10px">À ta prochaine séance, l'app te proposera d'alléger ou de changer d'exercice. Vérifie aussi ton sommeil et tes calories.</p></div>` : ''}
+  ${recs.length ? `<div class="card"><h2 class="with-ic" style="margin-bottom:6px">${ic('trophy', 'gold')}Records</h2>
+    ${recs.map((r) => `<div class="list-item"><span class="grow">${esc(r.name)}</span><b>${kg(r.w)} kg</b></div>`).join('')}</div>` : ''}`;
+}
+
+function bodyTab() {
+  return `<div class="card">
     <h2>Poids</h2>
     <canvas class="chart" id="ch-weight" style="margin-top:12px"></canvas>
     <div class="legend"><span><i style="background:var(--blue)"></i>ton poids (moy. 7 j)</span><span><i class="dash"></i>objectif</span></div>
   </div>
-  <div class="card">
-    <h2 style="margin-bottom:6px">Charges</h2>
-    ${prog.length ? prog.map((p) => `<div class="list-item"><span class="grow">${esc(p.name)}</span><span class="small muted">${kg(p.from)} → <b style="color:var(--text)">${kg(p.to)} kg</b></span></div>`).join('')
-      : '<p class="empty">Tes progrès apparaîtront après ta première séance.</p>'}
-    ${names.length ? `<select id="stat-ex" style="margin-top:14px">${names.map((n) => `<option ${n === UI.statEx ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
-      ${strengthTiles(UI.statEx)}
-      <canvas class="chart" id="ch-ex" style="margin-top:12px"></canvas>
-      <div class="legend"><span><i style="background:var(--brand)"></i>force max estimée</span><span><i class="dash"></i>charge utilisée</span></div>` : ''}
-  </div>
-  ${(() => {
-    const names = [...new Set(S.templates.filter((t) => t.rotation).flatMap((t) => t.exercises.map((x) => x.name)))];
-    const stuck = names.filter((n) => stagnation(n));
-    return stuck.length ? `<div class="card"><h2 style="margin-bottom:6px">À surveiller</h2>
-      ${stuck.map((n) => `<div class="list-item"><span class="grow">${esc(n)}<br><span class="small muted">pas de progrès depuis 4 séances</span></span><span class="pill orange">stagne</span></div>`).join('')}
-      <p class="small muted" style="margin-top:10px">À ta prochaine séance, l'app te proposera d'alléger ou de changer d'exercice. Vérifie aussi ton sommeil et tes calories.</p></div>` : '';
-  })()}
-  ${recs.length ? `<div class="card"><h2 class="with-ic" style="margin-bottom:6px">${ic('trophy', 'gold')}Records</h2>
-    ${recs.map((r) => `<div class="list-item"><span class="grow">${esc(r.name)}</span><b>${kg(r.w)} kg</b></div>`).join('')}</div>` : ''}
-  ${photosCard()}
-  <div class="card">
-    <h2 style="margin-bottom:6px">Historique</h2>
-    ${S.sessions.length ? S.sessions.slice(-20).reverse().map((s) => `<details class="list-item" style="display:block">
-      <summary class="row nowrap"><span class="grow"><b>${esc(s.name)}</b><br><span class="small muted">${fmtDate(s.date, { weekday: 'long', day: 'numeric', month: 'long' })} · ${fmtDur(s.duration)}</span></span>${ic('chevR', 'chev')}</summary>
-      <div class="small" style="margin-top:8px">${s.results.map((r) => `<div class="row between" style="padding:3px 0"><span class="with-ic">${icon[r.outcome]}${esc(r.name)}</span><span class="muted">${r.sets}×${r.outcome === 'fail' || r.outcome === 'easy' ? `${r.reps} (${r.actual})` : r.reps}${r.w ? ` · ${kg(r.w)} kg` : ''}</span></div>`).join('')}
-        <button class="plain danger-text" data-action="session-del" data-id="${s.id}" style="margin-top:6px;padding-left:0">Supprimer cette séance</button></div>
-    </details>`).join('') : '<p class="empty">Aucune séance pour l\'instant.</p>'}
+  ${typeof measuresCard === 'function' ? measuresCard() : ''}
+  ${photosCard()}`;
+}
+
+/* ---------- Mensurations ----------
+   Une fois par mois : bras, poitrine, taille, cuisse. En prise de masse, c'est ce qui dit si le poids
+   gagné va dans les muscles (bras, poitrine, cuisses qui montent) ou dans le ventre (taille qui monte vite). */
+const MEASURES = [['arm', 'Bras', 'contracté, au plus gros'], ['chest', 'Poitrine', 'sous les aisselles, poumons vides'], ['waist', 'Taille', 'au nombril, ventre relâché'], ['thigh', 'Cuisse', 'au plus gros, debout']];
+const cm = (v) => String(round1(v)).replace('.', ',');
+function measuresCard() {
+  const M = [...(S.measures || [])].sort((a, b) => a.date.localeCompare(b.date));
+  const last = M[M.length - 1], first = M[0];
+  const due = !last || daysBetween(last.date, dk()) >= 28;
+  const sel = MEASURES.some(([k]) => k === UI.mKey) ? UI.mKey : 'arm';
+  const d = (k) => (last && first && last !== first && last[k] != null && first[k] != null ? round1(last[k] - first[k]) : null);
+  // lecture simple pour la prise de masse
+  let read = '';
+  if (M.length >= 2 && d('waist') != null && (d('arm') != null || d('chest') != null)) {
+    const muscle = Math.max(d('arm') ?? -9, d('chest') ?? -9, d('thigh') ?? -9), waist = d('waist');
+    read = waist <= 0.5 && muscle > 0 ? ['good', 'Les mensurations montent sans que la taille bouge : tu prends surtout du muscle.']
+      : waist > 2 && waist > muscle * 1.5 ? ['warn', 'La taille monte plus vite que le reste : tu prends un peu de gras. Baisse légèrement les calories.']
+      : muscle > 0 ? ['info', 'Ça monte partout, à un rythme normal pour une prise de masse.'] : '';
+  }
+  return `<div class="card">
+    <div class="row between" style="margin-bottom:${M.length ? 12 : 6}px"><h2>Mensurations</h2><button class="tinted with-ic" data-action="measure-add">${ic('ruler')}${last ? 'Mesurer' : 'Commencer'}</button></div>
+    ${!M.length ? '<p class="small muted">Un mètre ruban, une fois par mois, le matin : bras, poitrine, taille, cuisse. C\'est le meilleur moyen de savoir si tu prends du muscle ou du gras.</p>' : `
+    <div class="stats measures">${MEASURES.map(([k, l]) => { const v = last[k], dd = d(k); return `<button class="stat ${k === sel ? 'sel' : ''} ${dd > 0 && k !== 'waist' ? 'good' : ''}" data-action="measure-key" data-k="${k}"><b>${v != null ? cm(v) : '–'}<small>cm</small></b><span>${l}${dd != null && dd !== 0 ? ` <span class="${(k === 'waist' ? dd < 0 : dd > 0) ? 'up' : 'muted'}">${dd > 0 ? '+' : ''}${cm(dd)}</span>` : ''}</span></button>`; }).join('')}</div>
+    ${M.length >= 2 ? `<canvas class="chart small-chart" id="ch-measure" style="margin-top:12px"></canvas>` : ''}
+    ${read ? `<div class="hint with-ic ${read[0]}" style="margin-top:12px">${ic(read[0] === 'warn' ? 'info' : 'up', read[0] === 'warn' ? 'warn' : 'ok')}<span>${read[1]}</span></div>` : ''}
+    <p class="small muted" style="margin-top:10px">${due ? `${last ? 'Dernière mesure le ' + fmtDate(last.date, { day: 'numeric', month: 'long' }) + ' : c\'est le moment de remesurer.' : ''}` : `Prochaine mesure vers le ${fmtDate(addDays(last.date, 30), { day: 'numeric', month: 'long' })}.`}</p>`}
   </div>`;
-};
+}
+function openMeasures() {
+  const M = [...(S.measures || [])].sort((a, b) => a.date.localeCompare(b.date)), last = M[M.length - 1] || {};
+  const today = M.find((m) => m.date === dk());
+  $('#sheet-title').textContent = 'Mensurations';
+  $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 12px">En centimètres. Laisse vide ce que tu ne mesures pas.</p>
+    ${MEASURES.map(([k, l, how]) => `<label class="field measure-field"><span><b>${l}</b><small>${how}</small></span>
+      <input type="number" inputmode="decimal" step="0.5" min="10" max="250" data-m="${k}" value="${(today || last)[k] ?? ''}" placeholder="${last[k] != null ? cm(last[k]) : ''}"></label>`).join('')}
+    <button class="primary block" data-action="measure-save" style="margin-top:14px">Enregistrer</button>
+    ${today ? `<button class="plain block danger-text" data-action="measure-del">Supprimer la mesure du jour</button>` : ''}`;
+  showSheet();
+}
+function saveMeasures() {
+  const m = { date: dk() };
+  let any = false;
+  document.querySelectorAll('#sheet-body [data-m]').forEach((i) => { const v = num(i.value); if (v != null && v >= 10 && v <= 250) { m[i.dataset.m] = round1(v); any = true; } });
+  if (!any) { toast('Entre au moins une mesure'); return; }
+  S.measures = (S.measures || []).filter((x) => x.date !== m.date).concat(m);
+  save(); closeSheet(); buzz(20); render(); toast('Mensurations enregistrées');
+}
+
+/* ---------- Détail d'une séance (depuis l'historique) ---------- */
+function openSession(id) {
+  const s = S.sessions.find((x) => x.id === id); if (!s) return;
+  const icon = { done: ic('check', 'ok'), easy: ic('plus', 'blue'), fail: ic('x', 'warn'), skip: ic('skip', 'dim') };
+  const vol = sessionVolume(s);
+  $('#sheet-title').textContent = s.name;
+  $('#sheet-body').innerHTML = `<p class="small muted center" style="margin-top:2px">${fmtDate(s.date, { weekday: 'long', day: 'numeric', month: 'long' })}${s.end ? ` · ${new Date(s.end).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : ''}</p>
+    <div class="stats three" style="margin:14px 0 6px">
+      <div class="stat"><b>${Math.max(1, Math.round((s.duration || 0) / 60))}<small>min</small></b><span>durée</span></div>
+      <div class="stat"><b>${sessionSets(s)}</b><span>séries</span></div>
+      <div class="stat good"><b>${fmtTons(vol).replace(/ (t|kg)$/, '<small>$1</small>')}</b><span>soulevés</span></div>
+    </div>
+    ${s.results.map((r) => `<div class="list-item">${muscleBadge(groupOf(r.name), 28)}<span class="grow"><span class="with-ic">${esc(r.name)}${r.record ? ic('trophy', 'gold') : ''}</span><br>
+      <span class="small muted">${r.outcome === 'skip' ? 'passé' : `${r.sets} × ${r.outcome === 'fail' || r.outcome === 'easy' ? `${r.actual ?? r.reps}` : r.reps}${r.w ? ` · ${kg(r.w)} kg` : ''}`}</span></span>${icon[r.outcome] || ''}</div>`).join('')}
+    <button class="primary block with-ic" data-action="session-share" data-id="${s.id}" style="margin-top:16px">${ic('share')}Partager</button>
+    <button class="plain block danger-text" data-action="session-del" data-id="${s.id}">Supprimer cette séance</button>`;
+  showSheet();
+}
+
 /** Force max estimée d'un exercice : aujourd'hui, et l'écart sur 30 jours. */
 function strengthTiles(name) {
   const now = bestE1rm(name);
@@ -138,8 +234,13 @@ function photosCard() {
 }
 
 AFTER.progress = () => {
-  weightChart('ch-weight');
-  if (UI.statEx) {
+  if ($('#ch-weight')) weightChart('ch-weight');
+  if ($('#ch-measure')) {
+    const k = MEASURES.some(([x]) => x === UI.mKey) ? UI.mKey : 'arm';
+    const M = [...S.measures].sort((a, b) => a.date.localeCompare(b.date)).filter((m) => m[k] != null);
+    chart('ch-measure', { labels: M.map((m) => fmtDate(m.date, { day: 'numeric', month: 'short' })), series: [{ data: M.map((m) => m[k]), color: k === 'waist' ? '--orange' : '--green', width: 2.6 }] });
+  }
+  if (UI.statEx && $('#ch-ex')) {
     const pts = S.sessions.map((s) => ({ date: s.date, r: s.results.find((r) => r.name === UI.statEx && r.w && r.outcome !== 'skip') })).filter((p) => p.r);
     chart('ch-ex', { labels: pts.map((p) => fmtDate(p.date, { day: 'numeric', month: 'numeric' })),
       series: [{ data: pts.map((p) => p.r.w), color: '--faint', dash: true, width: 1.8 }, { data: pts.map((p) => e1rm(p.r)), color: '--brand', width: 2.8 }] });
@@ -155,7 +256,7 @@ function weightChart(id) {
   chart(id, {
     labels: days.map((d) => fmtDate(d, { day: 'numeric', month: 'numeric' })),
     series: [
-      { data: days.map((d) => targetAt(d)), color: 'rgba(60,60,67,.38)', dash: true, dots: false, width: 1.5 },
+      { data: days.map((d) => targetAt(d)), color: '--faint', dash: true, dots: false, width: 1.5 },
       { data: days.map((d) => (d <= today ? avg7(d) : null)), color: '--blue', dots: false, lastDot: true, width: 2.6 },
     ],
   });

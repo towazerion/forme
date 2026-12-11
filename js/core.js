@@ -202,6 +202,7 @@ function defaults() {
     lastBackup: null,
     library: {},    // progression des exercices hors programme (remplacements)
     meals: {},      // { 'AAAA-MM-JJ': [{ id, name, kcal, p, slot }] }
+    measures: [],   // { date, arm, chest, waist, thigh } en cm, une fois par mois environ
     onboarded: false,
   };
 }

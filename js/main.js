@@ -176,10 +176,19 @@ const ACTIONS = {
     const it = curItem(el); if (!it.setsDone) return;
     it.setsDone--; stopTimer(); buzz(15); save(); render(); toast('Série annulée');
   },
+  'measure-add': () => openMeasures(),
+  'measure-save': () => saveMeasures(),
+  'measure-del': () => { S.measures = S.measures.filter((m) => m.date !== dk()); save(); closeSheet(); render(); toast('Mesure supprimée'); },
+  'measure-key': (el) => { UI.mKey = el.dataset.k; render(); },
+  ptab: (el) => { UI.pTab = el.dataset.t; buzz(6); render(true); },
+  'hist-more': () => { UI.histN = (UI.histN || 15) + 30; render(); },
+  'session-open': (el) => openSession(el.dataset.id),
+  'session-share': (el) => shareSession(el.dataset.id),
+  'share-send': () => shareSend(),
   'session-del': (el) => {
     const s = S.sessions.find((x) => x.id === el.dataset.id); if (!s) return;
     if (!confirm(`Supprimer la séance « ${s.name} » du ${fmtDate(s.date, { day: 'numeric', month: 'long' })} ? Elle sort de l'historique, du rang et de la série. Les charges déjà ajustées pour la prochaine fois ne changent pas.`)) return;
-    S.sessions = S.sessions.filter((x) => x !== s); save(); render(); toast('Séance supprimée');
+    S.sessions = S.sessions.filter((x) => x !== s); save(); closeSheet(); render(); toast('Séance supprimée');
   },
   'set-w': (el) => {
     const it = curItem(el);
