@@ -17,6 +17,8 @@ const addDays = (k, n) => { const d = fromKey(k); d.setDate(d.getDate() + n); re
 const daysBetween = (a, b) => Math.round((fromKey(b) - fromKey(a)) / 864e5);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const norm = (s) => String(s || '').trim().toLowerCase();
+/** Pour la recherche : sans accents ni majuscules (« pates » trouve « Pâtes »). */
+const fold = (s) => norm(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe');
 const num = (v) => { if (v === '' || v == null) return null; const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n : null; };
 const round1 = (n) => Math.round(n * 10) / 10;
 const kg = (n) => String(round1(n)).replace('.', ',');
@@ -141,9 +143,9 @@ function newExercise(name) {
 }
 
 function exListHTML(q = '') {
-  const f = norm(q), inTpl = new Set((tplById(UI.editTpl)?.exercises || []).map((x) => norm(x.name)));
+  const f = fold(q), inTpl = new Set((tplById(UI.editTpl)?.exercises || []).map((x) => norm(x.name)));
   const out = Object.entries(CATALOG).map(([g, list]) => {
-    const rows = list.filter(([n]) => !f || norm(n).includes(f) || norm(g).includes(f));
+    const rows = list.filter(([n]) => !f || fold(n).includes(f) || fold(g).includes(f));
     if (!rows.length) return '';
     return `<div class="ex-group"><div class="ex-group-head">${muscleBadge(g, 26)}<b>${g}</b></div>
       ${rows.map(([n]) => { const has = inTpl.has(norm(n)), st = exerciseSetup(n);
@@ -246,9 +248,70 @@ function nextTemplate() {
 
 const weekStart = (k) => { const d = fromKey(k); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return dk(d); };
 
-function warmup(w, inc) {
-  if (!w || w < 20) return null;
-  return [0.5, 0.7, 0.9].map((p) => kg(Math.max(inc, Math.round((w * p) / inc) * inc)));
+/* ---------- Échauffement : 2 ou 3 séries légères, calculées, avant le premier exercice lourd ----------
+   Pour le 1er exercice de la séance, puis pour le 1er exercice de chaque gros muscle (pecs, dos, quadriceps).
+   Elles ne comptent pas dans la progression : elles préparent les articulations (l'épaule en particulier). */
+function warmupSets(it, i, items) {
+  if (!it.w || it.w < 20) return null;
+  const g = groupOf(it.name);
+  const first = i === 0 || (BIG.includes(g) && !items.slice(0, i).some((x) => groupOf(x.name) === g));
+  if (!first) return null;
+  const plan = it.w < 40 ? [[0.5, 8], [0.75, 4]] : [[0.4, 8], [0.6, 5], [0.8, 2]];
+  const bar = BARS[barOf(it.name)]?.w || 0, inc = it.inc || 2.5;
+  const out = [];
+  for (const [p, reps] of plan) {
+    const w = Math.max(bar, inc, roundTo(it.w * p, inc));
+    if (w < it.w && !out.some((x) => x.w === w)) out.push({ w, reps });
+  }
+  return out.length ? out : null;
+}
+
+/* ---------- Disques : quoi mettre de chaque côté de la barre ---------- */
+const PLATES = [25, 20, 15, 10, 5, 2.5, 1.25];
+const kgP = (p) => String(p).replace('.', ',');   // 1,25 reste 1,25 (kg() arrondit au dixième)
+const BARS = {
+  bar: { label: 'Barre olympique', sub: 'barre de 20 kg', w: 20 },
+  ez: { label: 'Barre EZ', sub: 'barre de 10 kg', w: 10 },
+  machine: { label: 'Machine à disques', sub: 'presse, hack squat… (sans barre)', w: 0 },
+  none: { label: 'Pas de disques', sub: 'machine à plaques, haltères, poulie', w: 0 },
+};
+/** Type de charge d'un exercice : réglé par l'utilisateur, sinon deviné d'après le nom. */
+function barOf(name) {
+  const set = S.settings.bars?.[norm(name)];
+  if (set) return set;
+  const n = fold(name);
+  if (/\bez\b/.test(n)) return 'ez';
+  if (/\bbarre\b/.test(n)) return 'bar';
+  if (/presse a cuisses|hack squat|t-bar|mollets a la presse/.test(n)) return 'machine';
+  return 'none';
+}
+/** Disques par côté (du plus lourd au plus léger) et le reste impossible à faire. */
+function platesFor(total, type) {
+  const bar = BARS[type]?.w || 0;
+  const r2 = (v) => Math.round(v * 100) / 100;   // au centième : 1,25 kg doit rester 1,25
+  let side = r2((total - bar) / 2);
+  const list = [];
+  if (side <= 0) return { list, rest: 0, bar, empty: true };
+  for (const p of PLATES) while (side >= p - 1e-9) { list.push(p); side = r2(side - p); }
+  return { list, rest: side < 0.01 ? 0 : side, bar };
+}
+const plateTxt = (w, type) => { const P = platesFor(w, type); return P.empty ? 'barre seule' : P.list.map(kgP).join(' + ') || '–'; };
+function platesHTML(w, type, big = false) {
+  const P = platesFor(w, type);
+  const discs = P.list.map((p) => `<i class="disc d${String(p).replace('.', '_')}" title="${kgP(p)} kg"><b>${kgP(p)}</b></i>`).join('');
+  return `<div class="plates ${big ? 'big' : ''}">
+    <div class="plate-bar">${P.bar ? '<span class="bar-end"></span>' : ''}${discs || '<span class="small muted">barre seule</span>'}</div>
+    <span class="small muted">${P.empty ? '' : `<b class="plate-txt">${P.list.map(kgP).join(' + ')}</b> par côté`}${P.bar ? ` · ${BARS[type].label.toLowerCase()} ${P.bar} kg` : ''}${P.rest > 0 ? ` · manque ${kg(P.rest * 2)} kg` : ''}</span></div>`;
+}
+function openPlates(i) {
+  const it = S.active.items[i], cur = barOf(it.name);
+  $('#sheet-title').textContent = 'Disques';
+  $('#sheet-body').innerHTML = `<p class="small muted center" style="margin-top:4px">${esc(it.name)} · ${kg(it.w)} kg</p>
+    ${cur !== 'none' && it.w ? platesHTML(it.w, cur, true) : ''}
+    <div class="section-label">Avec quoi tu charges ?</div>
+    ${Object.entries(BARS).map(([k, b]) => `<button class="block choice ${k === cur ? 'on' : ''}" data-action="plate-type" data-i="${i}" data-t="${k}"><b>${b.label}</b><span class="small muted">${b.sub}</span></button>`).join('')}
+    <button class="plain block" data-action="sheet-close" style="margin-top:8px">Fermer</button>`;
+  showSheet();
 }
 
 function targetAt(k) {
@@ -288,6 +351,8 @@ const fday = () => (UI.foodDay && UI.foodDay < dk() ? UI.foodDay : dk());
 const mealsOf = (d) => S.meals?.[d] || [];
 const kcalOf = (d) => mealsOf(d).reduce((s, m) => s + (m.kcal || 0), 0);
 const protOf = (d) => mealsOf(d).reduce((s, m) => s + (m.p || 0), 0);
+const carbOf = (d) => mealsOf(d).reduce((s, m) => s + (m.c || 0), 0);
+const fatOf = (d) => mealsOf(d).reduce((s, m) => s + (m.f || 0), 0);
 const kcalToday = () => kcalOf(dk());
 function foodStatus(d) {
   if (S.food[d]) return S.food[d];
@@ -577,6 +642,7 @@ VIEWS.home = () => {
   const mins = nx ? Math.round(nx.exercises.reduce((m, x) => m + x.sets * ((x.rest || 90) + 45), 0) / 60 / 5) * 5 : 0;
   const groups = nx ? [...new Set(nx.exercises.map((x) => groupOf(x.name)).filter(Boolean))] : [];
   const open = !!S.settings.heroOpen;
+  const rec = recovery(), busy = groups.filter((g) => recState(rec, g) !== 'ready');
   const hero = nx ? `
     <div class="card hero fold ${open ? 'open' : ''}" id="hero">
       <button class="fold-head" data-action="hero-toggle" aria-expanded="${open}">
@@ -585,7 +651,8 @@ VIEWS.home = () => {
           <span class="hero-meta">${nx.exercises.length} exercices · ~${mins} min</span></span>
         <span class="fold-chev">${ic('chevR')}</span>
       </button>
-      <div class="hero-muscles">${groups.map((g) => muscleBadge(g, 30)).join('')}</div>
+      <div class="hero-muscles">${groups.map((g) => `<span class="mrec ${recState(rec, g)}">${muscleBadge(g, 30)}</span>`).join('')}</div>
+      ${busy.length ? `<div class="rec-note ${busy.some((g) => recState(rec, g) === 'tired') ? 'tired' : ''}">${ic('history')}<span>${groupsTxt(busy)} encore en récupération : vas-y plus doucement, ou choisis une autre séance.</span></div>` : ''}
       <div class="fold-body"><div>
         <div class="plan-list">${nx.exercises.map((x) => `<div class="plan-row">${muscleBadge(groupOf(x.name))}<span>${esc(x.name)}</span><b>${x.sets}×${x.reps}${x.w ? ` · ${kg(x.w)} kg` : ''}</b></div>`).join('')}</div>
       </div></div>
@@ -616,32 +683,32 @@ const backupCard = () => `<div class="card soft backup-card ${backupUrgent() ? '
 
 /* Collations faciles et caloriques (valeurs approximatives). */
 const SNACKS = [
-  { n: 'Shaker maison', d: '300 ml de lait entier, 40 g de flocons d\'avoine, 1 banane, 1 c. à soupe de beurre de cacahuète (au mixeur)', kcal: 620, p: 24 },
-  { n: 'Fromage blanc gourmand', d: '200 g de fromage blanc, 40 g de granola, 1 c. à soupe de miel', kcal: 420, p: 20 },
-  { n: 'Tartines beurre de cacahuète', d: '2 tranches de pain complet, 2 c. à soupe de beurre de cacahuète, 1 banane', kcal: 520, p: 17 },
-  { n: 'Œufs et pain', d: '3 œufs brouillés, 1 tranche de pain, un peu de fromage râpé', kcal: 430, p: 27 },
-  { n: 'Wrap thon', d: '1 grande tortilla, 1 boîte de thon, 1 c. à soupe de mayonnaise, salade', kcal: 480, p: 32 },
-  { n: 'Poignée d\'oléagineux', d: '40 g d\'amandes ou de noix de cajou, à grignoter', kcal: 240, p: 8 },
-  { n: 'Riz au lait', d: '1 pot de riz au lait (ou semoule au lait)', kcal: 200, p: 6 },
-  { n: 'Huile d\'olive en plus', d: '1 c. à soupe dans tes pâtes, ton riz ou ta salade : le plus facile, ça ne cale pas', kcal: 120, p: 0 },
-  { n: 'Skyr et fruits secs', d: '1 skyr, 30 g de raisins secs ou de dattes', kcal: 240, p: 16 },
-  { n: 'Lait chocolaté', d: '500 ml de lait entier avec du cacao : se boit en 1 minute', kcal: 380, p: 17 },
+  { n: 'Shaker maison', d: '300 ml de lait entier, 40 g de flocons d\'avoine, 1 banane, 1 c. à soupe de beurre de cacahuète (au mixeur)', kcal: 620, p: 24, c: 75, f: 24 },
+  { n: 'Fromage blanc gourmand', d: '200 g de fromage blanc, 40 g de granola, 1 c. à soupe de miel', kcal: 420, p: 20, c: 55, f: 10 },
+  { n: 'Tartines beurre de cacahuète', d: '2 tranches de pain complet, 2 c. à soupe de beurre de cacahuète, 1 banane', kcal: 520, p: 17, c: 60, f: 22 },
+  { n: 'Œufs et pain', d: '3 œufs brouillés, 1 tranche de pain, un peu de fromage râpé', kcal: 430, p: 27, c: 25, f: 25 },
+  { n: 'Wrap thon', d: '1 grande tortilla, 1 boîte de thon, 1 c. à soupe de mayonnaise, salade', kcal: 480, p: 32, c: 40, f: 18 },
+  { n: 'Poignée d\'oléagineux', d: '40 g d\'amandes ou de noix de cajou, à grignoter', kcal: 240, p: 8, c: 8, f: 20 },
+  { n: 'Riz au lait', d: '1 pot de riz au lait (ou semoule au lait)', kcal: 200, p: 6, c: 32, f: 5 },
+  { n: 'Huile d\'olive en plus', d: '1 c. à soupe dans tes pâtes, ton riz ou ta salade : le plus facile, ça ne cale pas', kcal: 120, p: 0, c: 0, f: 13 },
+  { n: 'Skyr et fruits secs', d: '1 skyr, 30 g de raisins secs ou de dattes', kcal: 240, p: 16, c: 40, f: 0 },
+  { n: 'Lait chocolaté', d: '500 ml de lait entier avec du cacao : se boit en 1 minute', kcal: 380, p: 17, c: 45, f: 17 },
 ];
 
 /* Aliments et plats courants (portion type, valeurs approximatives). */
-// [nom, kcal, protéines, moments conseillés] : P = petit-déj, D = déjeuner, C = collation, S = dîner
-// [nom, kcal, protéines, moments (P petit-déj, D déjeuner, C collation, S dîner), grammes (ou ml) d'une portion, unité]
-// Avec un poids, l'aliment se règle aussi au gramme près (riz, pâtes, viande…).
+// [nom, kcal, protéines, glucides, lipides (pour 1 portion), moments (P petit-déj, D déjeuner, C collation, S dîner), grammes (ou ml) d'une portion, unité]
+// Avec un poids, l'aliment se règle aussi au gramme près (riz, pâtes, viande…). La recherche fouille aussi la base BASE (foods.js).
 const FOODS = [
-  ['Bol de céréales + lait', 350, 10, 'P'], ['Flocons d\'avoine + lait', 380, 16, 'PC', 60], ['Tartines beurre-confiture (2)', 320, 6, 'P'],
-  ['Croissant', 230, 4, 'P'], ['Jus d\'orange', 110, 2, 'P', 250, 'ml'], ['Café au lait', 70, 4, 'P'],
-  ['Lait entier', 160, 8, 'PC', 250, 'ml'], ['Whey (1 dose) + lait', 280, 30, 'PC'],
-  ['Yaourt nature', 60, 5, 'PCS'], ['Fromage blanc', 150, 15, 'PCS', 200], ['Banane', 100, 1, 'PC'], ['Pomme', 80, 0, 'C'],
-  ['Amandes', 180, 6, 'C', 30], ['Beurre de cacahuète', 190, 8, 'PC', 32],
-  ['Pâtes cuites', 390, 14, 'DS', 250], ['Riz cuit', 260, 5, 'DS', 200], ['Pommes de terre', 230, 6, 'DS', 300], ['Lentilles cuites', 230, 18, 'DS', 200],
-  ['Blanc de poulet', 165, 35, 'DS', 150], ['Steak haché 5 %', 160, 26, 'DS', 125], ['Saumon', 250, 25, 'DS', 125], ['Thon en boîte', 160, 36, 'DS', 140],
-  ['Assiette poulet-riz', 520, 42, 'DS'], ['Salade composée', 450, 20, 'DS'], ['Omelette 3 œufs', 260, 20, 'PDS'], ['2 œufs', 150, 13, 'PS'], ['Pain', 250, 8, 'PDS', 100], ['Fromage', 110, 7, 'DS', 30], ['Avocat', 240, 3, 'DS'], ['Huile d\'olive (1 c. à soupe)', 120, 0, 'DS'],
-  ['Sandwich jambon-beurre', 420, 18, 'DC'], ['Burger fast-food', 550, 28, 'DS'], ['Menu burger + frites', 1000, 32, 'DS'], ['Pizza (moitié)', 650, 28, 'DS'], ['Kebab', 800, 35, 'DS'], ['Sushis (12 pièces)', 500, 20, 'DS'],
+  ['Bol de céréales + lait', 350, 10, 60, 6, 'P'], ['Flocons d\'avoine + lait', 380, 16, 50, 12, 'PC', 60], ['Tartines beurre-confiture (2)', 320, 6, 45, 13, 'P'],
+  ['Croissant', 230, 4, 26, 12, 'P'], ['Jus d\'orange', 110, 2, 24, 0, 'P', 250, 'ml'], ['Café au lait', 70, 4, 6, 3, 'P'],
+  ['Lait entier', 160, 8, 12, 9, 'PC', 250, 'ml'], ['Whey (1 dose) + lait', 280, 30, 15, 9, 'PC'],
+  ['Yaourt nature', 60, 5, 5, 3, 'PCS'], ['Fromage blanc', 150, 15, 8, 6, 'PCS', 200], ['Banane', 100, 1, 23, 0, 'PC'], ['Pomme', 80, 0, 18, 0, 'C'],
+  ['Amandes', 180, 6, 3, 16, 'C', 30], ['Beurre de cacahuète', 190, 8, 5, 16, 'PC', 32],
+  ['Pâtes cuites', 390, 14, 77, 2, 'DS', 250], ['Riz cuit', 260, 5, 56, 1, 'DS', 200], ['Pommes de terre', 230, 6, 51, 0, 'DS', 300], ['Lentilles cuites', 230, 18, 34, 1, 'DS', 200],
+  ['Blanc de poulet', 165, 35, 0, 4, 'DS', 150], ['Steak haché 5 %', 160, 26, 0, 6, 'DS', 125], ['Saumon', 250, 25, 0, 15, 'DS', 125], ['Thon en boîte', 160, 36, 0, 1, 'DS', 140],
+  ['Assiette poulet-riz', 520, 42, 60, 8, 'DS'], ['Salade composée', 450, 20, 30, 25, 'DS'], ['Omelette 3 œufs', 260, 20, 1, 20, 'PDS'], ['2 œufs', 150, 13, 1, 10, 'PS'],
+  ['Pain', 250, 8, 50, 2, 'PDS', 100], ['Fromage', 110, 7, 0, 9, 'DS', 30], ['Avocat', 240, 3, 2, 22, 'DS'], ['Huile d\'olive (1 c. à soupe)', 120, 0, 0, 13, 'DS'],
+  ['Sandwich jambon-beurre', 420, 18, 50, 16, 'DC'], ['Burger fast-food', 550, 28, 45, 26, 'DS'], ['Menu burger + frites', 1000, 32, 110, 48, 'DS'], ['Pizza (moitié)', 650, 28, 75, 25, 'DS'], ['Kebab', 800, 35, 75, 38, 'DS'], ['Sushis (12 pièces)', 500, 20, 85, 8, 'DS'],
 ];
 const SLOT_CODE = { 'Petit-déj': 'P', 'Déjeuner': 'D', 'Collation': 'C', 'Dîner': 'S' };
 
@@ -649,7 +716,7 @@ const SLOT_CODE = { 'Petit-déj': 'P', 'Déjeuner': 'D', 'Collation': 'C', 'Dîn
 function recentMeals() {
   const n = new Map();
   for (const day of Object.values(S.meals || {})) for (const m of day) {
-    const k = norm(m.name), e = n.get(k) || { name: m.name, kcal: m.bk ?? m.kcal, p: m.bp ?? m.p, g: m.g, u: m.u, count: 0, slots: new Set() };
+    const k = norm(m.name), e = n.get(k) || { name: m.name, kcal: m.bk ?? m.kcal, p: m.bp ?? m.p, c: m.bc, f: m.bf, g: m.g, u: m.u, count: 0, slots: new Set() };
     e.count++; if (m.slot) e.slots.add(m.slot); n.set(k, e);
   }
   return [...n.values()].sort((a, b) => b.count - a.count).slice(0, 8);
@@ -658,20 +725,25 @@ const SLOTS = ['Petit-déj', 'Déjeuner', 'Collation', 'Dîner'];
 const slotNow = () => { const h = new Date().getHours(); return h < 11 ? 'Petit-déj' : h < 15 ? 'Déjeuner' : h < 18.5 ? 'Collation' : 'Dîner'; };
 
 function mealListHTML(q = '') {
-  const f = norm(q), slot = UI.mealSlot || slotNow(), code = SLOT_CODE[slot] || '';
-  const row = (x) => `<button class="food-row" data-action="meal-pick" data-name="${esc(x.n)}" data-kcal="${x.k}" data-p="${x.p}"${x.g ? ` data-g="${x.g}" data-u="${x.u || 'g'}"` : ''}>
+  const f = fold(q), slot = UI.mealSlot || slotNow(), code = SLOT_CODE[slot] || '';
+  const row = (x) => `<button class="food-row" data-action="meal-pick" data-name="${esc(x.n)}" data-kcal="${x.k}" data-p="${x.p}"${x.c != null ? ` data-c="${x.c}" data-f="${x.f}"` : ''}${x.g ? ` data-g="${x.g}" data-u="${x.u || 'g'}"` : ''}>
     <span class="grow"><b>${esc(x.n)}</b><br><span class="small muted">${x.g ? `${x.g} ${x.u || 'g'} · ` : ''}${x.k} kcal · ${Math.round(x.p)} g prot.</span></span>${ic('plus')}</button>`;
-  const fromMeal = (m) => ({ n: m.name, k: m.kcal, p: m.p, g: m.g, u: m.u });
-  const match = (n) => !f || norm(n).includes(f);
+  const fromMeal = (m) => ({ n: m.name, k: m.kcal, p: m.p, c: m.c, f: m.f, g: m.g, u: m.u });
+  const match = (n) => !f || fold(n).includes(f);
   // tes repas déjà notés : ceux de ce moment de la journée d'abord
   const recAll = recentMeals().filter((m) => match(m.name));
   const rec = recAll.filter((m) => m.slots.has(slot)), recOther = recAll.filter((m) => !m.slots.has(slot));
-  const items = [...FOODS.map(([n, k, p, s, g, u]) => ({ n, k, p, s, g, u })), ...SNACKS.map((x) => ({ n: x.n, k: x.kcal, p: x.p, s: 'C' }))].filter((x) => match(x.n));
+  const items = [...FOODS.map(([n, k, p, c, f, s, g, u]) => ({ n, k, p, c, f, s, g, u })), ...SNACKS.map((x) => ({ n: x.n, k: x.kcal, p: x.p, c: x.c, f: x.f, s: 'C' }))].filter((x) => match(x.n));
   const known = new Set(recAll.map((m) => norm(m.name)));
   // au déjeuner et au dîner, les plats passent avant les petits extras (yaourt, œufs…)
   const extra = (x) => (code === 'D' || code === 'S') && /[PC]/.test(x.s) ? 1 : 0;
   const fit = items.filter((x) => x.s.includes(code) && !known.has(norm(x.n))).sort((a, b) => extra(a) - extra(b));
   const other = [...recOther.map(fromMeal), ...items.filter((x) => !x.s.includes(code) && !known.has(norm(x.n)))];
+  // en recherche : la base d'aliments (foods.js), une portion habituelle, réglable au gramme
+  const seen = new Set([...recAll.map((m) => norm(m.name)), ...items.map((x) => norm(x.n))]);
+  const base = !f ? [] : BASE.filter(([n]) => fold(n).includes(f) && !seen.has(norm(n)))
+    .sort((a, b) => (fold(a[0]).startsWith(f) ? 0 : 1) - (fold(b[0]).startsWith(f) ? 0 : 1)).slice(0, 25)
+    .map(([n, k, p, c, fat, g, u]) => ({ n, k: Math.round((k * g) / 100), p: round1((p * g) / 100), c: round1((c * g) / 100), f: round1((fat * g) / 100), g, u }));
   const lower = slot === 'Petit-déj' ? 'le petit-déj' : slot === 'Collation' ? 'la collation' : `le ${slot.toLowerCase()}`;
   // « Comme hier » : refaire le même repas qu'hier à ce moment, en un geste
   const y = f ? [] : mealsOf(addDays(fday(), -1)).filter((m) => m.slot === slot);
@@ -680,6 +752,7 @@ function mealListHTML(q = '') {
     rec.length ? `<div class="section-label">Tes repas</div>${rec.map((m) => row(fromMeal(m))).join('')}` : '',
     fit.length ? `<div class="section-label">Pour ${lower}</div>${fit.map(row).join('')}` : '',
     other.length ? `<div class="section-label">Autres idées</div>${other.map(row).join('')}` : '',
+    base.length ? `<div class="section-label">Aliments</div>${base.map(row).join('')}` : '',
   ].join('');
   return out || '<p class="empty">Rien trouvé : crée-le ci-dessous.</p>';
 }
@@ -795,7 +868,8 @@ async function lookupBarcode(code) {
     if (k100 == null) { scanMsg(`Produit trouvé, mais sans calories renseignées. Ajoute-le en repas perso.`); return; }
     const g = +pr.serving_quantity > 0 && +pr.serving_quantity < 1000 ? Math.round(+pr.serving_quantity) : 100;
     const name = (pr.product_name_fr || pr.product_name || pr.generic_name_fr || 'Produit').trim(), brand = (pr.brands || '').split(',')[0].trim();
-    openPortion({ name: `${name}${brand && !name.toLowerCase().includes(brand.toLowerCase()) ? ` · ${brand}` : ''}`, kcal: Math.round(k100 * g / 100), p: Math.round((n.proteins_100g || 0) * g / 10) / 10, g, unit: 'g', mode: 'g' });
+    openPortion({ name: `${name}${brand && !name.toLowerCase().includes(brand.toLowerCase()) ? ` · ${brand}` : ''}`, kcal: Math.round(k100 * g / 100), p: Math.round((n.proteins_100g || 0) * g / 10) / 10,
+      c: Math.round((n.carbohydrates_100g || 0) * g / 10) / 10, f: Math.round((n.fat_100g || 0) * g / 10) / 10, g, unit: 'g', mode: 'g' });
   } catch (e) {
     scanMsg('Pas de connexion : réessaie dans un instant, ou ajoute-le en repas perso.');
   }
@@ -829,7 +903,8 @@ function addMeals(list) {
   for (const m of list) {
     const q = m.q || 1;
     day.push({ id: uid(), name: m.name, bk: Math.round(m.kcal), bp: round1(m.p || 0), q, kcal: Math.round(m.kcal * q), p: Math.round((m.p || 0) * q), slot: m.slot || UI.mealSlot || slotNow(),
-      ...(m.g ? { g: m.g, u: m.u || 'g', m: m.m || 'q' } : {}) });
+      ...(m.g ? { g: m.g, u: m.u || 'g', m: m.m || 'q' } : {}),
+      ...(m.c != null ? { bc: round1(m.c), bf: round1(m.f || 0), c: Math.round(m.c * q), f: Math.round((m.f || 0) * q) } : {}) });
   }
   save(); render();
   const nowOk = foodStatus(k) === 'ok', added = list.reduce((s, m) => s + Math.round(m.kcal * (m.q || 1)), 0);
@@ -847,16 +922,19 @@ const mealQty = (m) => (m.m === 'g' && m.g ? `${Math.round(m.q * m.g)} ${m.u || 
 const portionGrams = (P) => Math.round(P.q * P.g);
 function portionNums() {
   const P = UI.portion;
-  return { kc: Math.round(P.kcal * P.q), pr: Math.round(P.p * P.q) };
+  return { kc: Math.round(P.kcal * P.q), pr: Math.round(P.p * P.q), cc: P.c != null ? Math.round(P.c * P.q) : null, ff: P.f != null ? Math.round(P.f * P.q) : null };
 }
+/** « 25 g de protéines », ou les 3 macros quand on les connaît. */
+const macroLine = ({ pr, cc, ff }) => (cc == null ? `${pr} g de protéines`
+  : `<i class="mdot p"></i>${pr} g prot. <i class="mdot c"></i>${cc} g gluc. <i class="mdot f"></i>${ff} g lip.`);
 function portionHTML() {
-  const P = UI.portion, { kc, pr } = portionNums(), u = P.unit || 'g', byG = P.mode === 'g' && P.g;
+  const P = UI.portion, N = portionNums(), { kc } = N, u = P.unit || 'g', byG = P.mode === 'g' && P.g;
   const per100 = P.g ? Math.round((P.kcal / P.g) * 100) : 0;
   // repères rapides : en grammes, des quantités rondes autour d'une portion
   const gChips = P.g ? [...new Set([0.5, 1, 1.5, 2].map((f) => Math.max(5, Math.round((P.g * f) / (P.g >= 100 ? 50 : 10)) * (P.g >= 100 ? 50 : 10))))] : [];
   return `<div class="portion">
     <div class="portion-name">${esc(P.name)}</div>
-    <div class="portion-val"><b id="pv-k">${kc}</b><small>kcal</small><span id="pv-p">${pr} g de protéines</span></div>
+    <div class="portion-val"><b id="pv-k">${kc}</b><small>kcal</small><span id="pv-p">${macroLine(N)}</span></div>
     ${P.g ? `<div class="seg mini portion-mode" role="tablist">
       <button class="${byG ? '' : 'on'}" data-action="portion-mode" data-m="q">Portions</button>
       <button class="${byG ? 'on' : ''}" data-action="portion-mode" data-m="g">${u === 'ml' ? 'Millilitres' : 'Grammes'}</button></div>` : ''}
@@ -893,8 +971,8 @@ const refreshPortion = () => { $('#sheet-body').innerHTML = portionHTML(); };
 function typePortionGrams(v) {
   const P = UI.portion, g = Math.min(3000, Math.max(0, num(v) || 0));
   P.q = g / P.g;
-  const { kc, pr } = portionNums();
-  $('#pv-k').textContent = kc; $('#pv-p').textContent = `${pr} g de protéines`;
+  const N = portionNums(), { kc } = N;
+  $('#pv-k').textContent = kc; $('#pv-p').innerHTML = macroLine(N);
   const ok = $('[data-action="portion-ok"]'); if (ok && !P.id) ok.textContent = `Ajouter · ${kc} kcal`;
   document.querySelectorAll('[data-action="portion-gset"]').forEach((c) => c.classList.toggle('on', +c.dataset.g === Math.round(g)));
 }
@@ -945,6 +1023,7 @@ VIEWS.food = () => {
         <div class="metric"><span ${pf.kc !== kc ? `data-from="${Math.max(0, st.kcal - pf.kc)}"` : ''}>${Math.max(0, st.kcal - kc)}</span><small>kcal</small></div>
         <div class="small muted" style="margin-top:8px">Protéines : <b style="color:var(--text)">${pr}</b> / ${st.protein} g</div>
         <div class="bar thin" style="margin-top:6px"><i style="width:${pPct}%;background:var(--blue)"></i></div>
+        ${meals.some((m) => m.c != null) ? `<div class="macro-line"><span><i class="mdot c"></i>Gluc. <b>${carbOf(day)}</b> g</span><span><i class="mdot f"></i>Lip. <b>${fatOf(day)}</b> g</span></div>` : ''}
       </div>
     </div>
     <button class="primary block big with-ic" style="margin-top:16px" data-action="meal-add">${ic('plus')}Ajouter un repas</button>
@@ -984,10 +1063,11 @@ function sessionView() {
   const cards = a.items.map((it, i) => {
     if (i !== openIdx) {
       const badge = { done: `<span class="pill green">${ic('check')}Fait</span>`, easy: `<span class="pill blue">${ic('plus')}${it.actual} reps</span>`, fail: `<span class="pill orange">${ic('x')}${it.actual} reps</span>`, skip: `<span class="pill">${ic('skip')}Passé</span>` }[it.outcome] || '';
-      return `<button class="ex-row ${it.outcome ? 'validated' : ''}" data-action="open-ex" data-i="${i}">
+      return `<button class="ex-row ${it.outcome ? 'validated' : ''} ${UI.justDone === i ? `just-done ${it.outcome}` : ''}" data-action="open-ex" data-i="${i}">
         <span class="grow"><b>${esc(it.name)}</b><br><span class="small muted">${it.sets} × ${it.reps}${it.w ? ` · ${kg(it.w)} kg` : ''}</span></span>${badge}</button>`;
     }
-    const warm = i === 0 && !it.setsDone && !it.outcome ? warmup(it.w, it.inc) : null;
+    const warm = !it.setsDone && !it.outcome ? warmupSets(it, i, a.items) : null;
+    const bt = barOf(it.name), wd = it.warmDone || 0;
     const last = lastResult(it.name);
     const lastTxt = last ? `${{ done: 'Réussi', easy: `Facile (${last.actual} reps)`, fail: `Raté (${last.actual} reps)` }[last.outcome] || ''} : ${last.sets}×${last.reps}${last.w ? ` · ${kg(last.w)} kg` : ''}` : null;
     const dots = [...Array(it.sets)].map((_, k) => `<i class="${k < it.setsDone ? 'on' : ''} ${UI.justSet === i && k === it.setsDone - 1 ? 'just' : ''}"></i>`).join('');
@@ -1006,14 +1086,19 @@ function sessionView() {
         <div><div class="big-num">${it.sets}<small>×</small>${it.reps}</div><div class="sub">séries × reps${it.max > it.min ? ` · ${it.min}-${it.max}` : ''}</div></div>
         <div>${needW
           ? `<button class="tinted" data-action="set-w" data-i="${i}">Choisir la charge</button><div class="sub" style="margin-top:6px">1re fois</div>`
-          : `<button class="big-num as-btn" data-action="set-w" data-i="${i}" aria-label="Changer la charge">${kg(it.w)}<small>kg</small></button><div class="sub">charge</div>`}</div>
+          : `<button class="big-num as-btn" data-action="set-w" data-i="${i}" aria-label="Changer la charge">${kg(it.w)}<small>kg</small></button><div class="sub">charge · <button class="plain mini" data-action="plates" data-i="${i}">disques</button></div>`}</div>
       </div>
+      ${!needW && bt !== 'none' ? platesHTML(it.w, bt) : ''}
       ${lastTxt ? `<div class="hint with-ic last">${ic('history')}<span>La dernière fois : ${lastTxt}</span></div>` : ''}
       ${needW ? '<div class="hint">1re fois : prends une charge qui te laisse 2 à 3 reps en réserve.</div>' : ''}
       ${it.fails && !it.outcome ? '<div class="hint">Raté la dernière fois : si tu rates encore, l\'app allégera la charge.</div>' : ''}
       ${stagnation(it.name) && !it.outcome && !it.setsDone ? `<div class="stuck"><span class="grow"><b>Tu stagnes sur cet exercice</b><br><span class="small">Pas de progrès depuis 4 séances.</span></span>
         <button class="tinted" data-action="stuck" data-i="${i}">Solutions</button></div>` : ''}
-      ${warm ? `<div class="hint">Échauffement : ${warm.join(' · ')} kg (10, 6 et 3 reps)</div>` : ''}
+      ${warm ? `<div class="warm ${wd >= warm.length ? 'done' : ''}">
+        <div class="warm-head">${ic('flame')}<b>Échauffement</b><span class="small muted">${wd >= warm.length ? 'fait, place aux séries' : 'touche chaque série faite · 1 min de repos'}</span></div>
+        ${warm.map((x, k) => `<button class="warm-set ${k < wd ? 'on' : ''}" data-action="warm-set" data-i="${i}" data-k="${k}">
+          <span class="warm-check">${ic('check')}</span><b>${x.reps} ×</b><span class="grow">${kg(x.w)} kg</span>${bt !== 'none' ? `<span class="small muted">${plateTxt(x.w, bt)}</span>` : ''}</button>`).join('')}
+      </div>` : ''}
       ${it.note ? `<div class="note">${esc(it.note)}</div>` : ''}
       <div class="dots">${dots}</div>
       ${it.setsDone && !it.outcome ? `<button class="plain undo-set" data-action="set-undo" data-i="${i}">${ic('history')}Annuler la dernière série</button>` : ''}
@@ -1069,6 +1154,85 @@ function bestWeight(name, sessions = S.sessions) {
 
 const roundTo = (v, inc) => round1(Math.round(v / inc) * inc);
 
+/* ---------- Force max estimée (1RM) ----------
+   Formule d'Epley : charge × (1 + reps / 30). 10 reps à 50 kg ≈ 66,7 kg sur 1 rep.
+   Elle monte si la charge OU les reps montent : c'est la vraie mesure du progrès. */
+const repsOf = (r) => (r.outcome === 'fail' || r.outcome === 'easy' ? (r.actual ?? r.reps) : r.reps);
+const e1rm = (r) => (r && r.w && r.outcome && r.outcome !== 'skip' ? round1(r.w * (1 + repsOf(r) / 30)) : null);
+function bestE1rm(name, sessions = S.sessions) {
+  let best = null;
+  for (const s of sessions) for (const r of s.results) if (norm(r.name) === norm(name)) { const v = e1rm(r); if (v) best = Math.max(best ?? 0, v); }
+  return best;
+}
+
+/* ---------- Récupération des muscles ----------
+   Un muscle travaillé a besoin d'environ 48 h (petits muscles) à 72 h (gros muscles) pour récupérer.
+   tired : moins de la moitié du temps · mid : en récupération · ready : prêt. */
+const BIG_REC = ['Pectoraux', 'Dos (tirage vertical)', 'Dos (tirage horizontal)', 'Quadriceps', 'Ischios', 'Fessiers'];
+const recHours = (g) => (BIG_REC.includes(g) ? 72 : 48);
+/** Moment de fin d'une séance (les anciennes n'ont que la date : on prend 18 h ce jour-là). */
+const sessionEnd = (s) => s.end || new Date(`${s.date}T18:00:00`).getTime();
+function recovery(now = Date.now()) {
+  const out = {};
+  for (const s of S.sessions) {
+    const t = sessionEnd(s);
+    if (now - t > 4 * 86400e3) continue;
+    for (const r of s.results) {
+      if (r.outcome === 'skip') continue;
+      const g = groupOf(r.name);
+      if (g && (!out[g] || out[g].t < t)) out[g] = { t };
+    }
+  }
+  for (const [g, o] of Object.entries(out)) {
+    const h = (now - o.t) / 3600e3, need = recHours(g), pct = Math.min(1, h / need);
+    Object.assign(o, { h, need, left: Math.max(0, Math.ceil(need - h)), state: pct < 0.5 ? 'tired' : pct < 1 ? 'mid' : 'ready' });
+  }
+  return out;
+}
+const recState = (rec, g) => rec[g]?.state || 'ready';
+/** Muscles d'une séance pas encore récupérés. */
+function tplFatigue(t, rec = recovery()) {
+  const groups = [...new Set(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))];
+  const busy = groups.filter((g) => recState(rec, g) !== 'ready');
+  const score = busy.reduce((n, g) => n + (recState(rec, g) === 'tired' ? 2 : 1), 0);
+  return { groups, busy, score };
+}
+const shortGroup = (g) => g.replace(/ \(.*\)/, '').replace('Arrière d\'épaule', 'Arr. d\'épaule');
+/** « Pectoraux, Dos » : noms courts, sans doublon (les deux dos ne font qu'un). */
+const groupsTxt = (gs) => [...new Set(gs.map(shortGroup))].join(', ');
+const leftTxt = (h) => (h >= 24 ? `~${Math.round(h / 24)} j` : `~${h} h`);
+/** Silhouettes face et dos, chaque muscle coloré selon sa récupération. */
+const FACE = { chest: ['Pectoraux'], shoulders: ['Épaules'], arms: ['Biceps'], abs: ['Abdos'], thighs: ['Quadriceps'], calves: ['Mollets'] };
+const BACK = { back: ['Dos (tirage vertical)', 'Dos (tirage horizontal)'], shoulders: ['Arrière d\'épaule'], arms: ['Triceps'], glutes: ['Fessiers'], thighs: ['Ischios'], calves: ['Mollets'] };
+function bodyMap(rec, map, label) {
+  const rank = { ready: 0, mid: 1, tired: 2 };
+  const zones = Object.keys(ZONES).filter((z) => z !== (map === FACE ? 'back' : 'chest') && !(map === FACE && z === 'glutes'));
+  const shapes = zones.map((z) => {
+    const gs = map[z];
+    const st = gs ? gs.map((g) => recState(rec, g)).sort((a, b) => rank[b] - rank[a])[0] : 'none';
+    return `<g class="bz ${gs ? st : 'none'}">${ZONES[z]}</g>`;
+  }).join('');
+  return `<figure class="body-map"><svg viewBox="2 0 20 24" aria-hidden="true">${shapes}</svg><figcaption>${label}</figcaption></figure>`;
+}
+function recoveryCard() {
+  const rec = recovery();
+  // un seul « Dos » (tirage vertical et horizontal), avec le temps de récupération le plus long
+  const merged = {};
+  for (const [g, o] of Object.entries(rec)) {
+    if (o.state === 'ready') continue;
+    const k = shortGroup(g);
+    if (!merged[k] || merged[k][1].left < o.left) merged[k] = [g, o];
+  }
+  const busy = Object.entries(merged).map(([k, v]) => [k, v[1], v[0]]).sort((a, b) => b[1].left - a[1].left);
+  return `<div class="card recovery">
+    <div class="row between" style="margin-bottom:6px"><h2>Récupération</h2><span class="pill ${busy.length ? 'orange' : 'green'}">${busy.length ? `${busy.length} en récup` : 'tout est prêt'}</span></div>
+    <div class="body-maps">${bodyMap(rec, FACE, 'Face')}${bodyMap(rec, BACK, 'Dos')}</div>
+    <div class="legend center"><span><i class="lg-ready"></i>prêt</span><span><i class="lg-mid"></i>en récupération</span><span><i class="lg-tired"></i>fatigué</span></div>
+    ${busy.length ? busy.map(([k, o, g]) => `<div class="list-item">${muscleBadge(g, 28)}<span class="grow">${esc(k)}</span><span class="small muted">prêt dans ${leftTxt(o.left)}</span></div>`).join('')
+      : '<p class="small muted center" style="margin-top:8px">Tous tes muscles ont récupéré : tu peux tout travailler.</p>'}
+  </div>`;
+}
+
 /**
  * Prochaine prescription : double progression.
  * Réussi : +1 rep jusqu'au haut de la fourchette, puis +1 palier de charge et retour au bas de la fourchette.
@@ -1095,10 +1259,12 @@ function nextPrescription(it) {
 function finishSession() {
   const a = S.active;
   const lpBefore = rankState().lp, streakBefore = streak().n;
-  const changes = [], records = [];
+  const changes = [], records = [], strength = [];
   const results = a.items.filter((it) => it.outcome).map((it) => {
     const p = nextPrescription(it);
     let record = false;
+    const was = bestE1rm(it.name), now = e1rm(it);
+    if (was && now && now > was + 0.05) strength.push({ name: it.name, from: was, to: now });
     if (it.outcome !== 'skip') {
       for (const t of S.templates) for (const x of t.exercises) if (norm(x.name) === norm(it.name)) { x.w = p.w; x.reps = p.reps; x.fails = p.fails; }
       // exercices hors programme (remplacements) : on garde leur progression pour la prochaine fois
@@ -1118,41 +1284,84 @@ function finishSession() {
     }
     return { name: it.name, sets: it.sets, reps: it.reps, w: it.w, outcome: it.outcome, actual: it.actual, next: p.kind, record };
   });
-  S.sessions.push({ id: a.id, tplId: a.tplId, name: a.name, date: a.date, duration: Math.round((Date.now() - a.start) / 1000), results });
+  S.sessions.push({ id: a.id, tplId: a.tplId, name: a.name, date: a.date, end: Date.now(), duration: Math.round((Date.now() - a.start) / 1000), results });
   S.active = null;
   stopTimer();
   keepAwake(false);
   save();
   const lpAfter = rankState().lp;
-  UI.summary = { name: a.name, changes, records, duration: Math.round((Date.now() - a.start) / 1000), next: nextTemplate()?.name, lpBefore, lpAfter };
+  UI.summary = { name: a.name, changes, records, strength, results, duration: Math.round((Date.now() - a.start) / 1000), next: nextTemplate()?.name, lpBefore, lpAfter };
   const promo = rankKey(rankOf(lpAfter)) > rankKey(rankOf(lpBefore));
   if (!promo && records.length) { buzz([60, 60, 60, 60, 120]); beep(880, 0.12); setTimeout(() => beep(1175, 0.12), 130); setTimeout(() => beep(1568, 0.3), 260); }
+  else if (!promo) { buzz([40, 50, 80]); beep(784, 0.1, 0.18); setTimeout(() => beep(1047, 0.22, 0.18), 120); }
   render(true, 'zoom');
   // Fêtes après le récap : promotion, puis palier de série
   setTimeout(() => { if (promo) celebrateRank(lpBefore, lpAfter); streakAfter(streakBefore); }, 650);
 }
 
+/* ---------- Récap de fin de séance : la récompense ----------
+   Confettis, chiffres qui défilent (durée, séries, tonnage, points), records et gains de force mis en avant. */
+const LIFT_FUN = [[12000, 'd\'un bus', 'bus'], [5000, 'd\'un éléphant', 'éléphants'], [1200, 'd\'une voiture', 'voitures'], [400, 'd\'un piano à queue', 'pianos à queue'], [180, 'd\'une moto', 'motos']];
+/** « soit le poids de 3 voitures » : le tonnage de la séance rendu parlant. */
+function liftFun(vol) {
+  const o = LIFT_FUN.find(([w]) => vol >= w);
+  if (!o) return '';
+  const n = Math.floor(vol / o[0]);
+  return `soit le poids ${n > 1 ? `de ${n} ${o[2]}` : o[1]}`;
+}
+function confettiHTML(colors, n = 28) {
+  return [...Array(n)].map(() => {
+    const x = Math.round(Math.random() * 100), dl = (Math.random() * 0.6).toFixed(2), du = (1.8 + Math.random() * 1.4).toFixed(2), r = Math.round(Math.random() * 720 - 360);
+    return `<i style="--x:${x}%;--dl:${dl}s;--du:${du}s;--r:${r}deg;--c:${colors[Math.floor(Math.random() * colors.length)]}"></i>`;
+  }).join('');
+}
 function summaryView() {
   const s = UI.summary;
-  return `<div class="card hero" style="text-align:center">
-      <div class="sum-mascot">${mascot(s.records?.length ? 'proud' : 'happy', 110, 'bob')}</div>
+  const res = (s.results || []).filter((r) => r.outcome && r.outcome !== 'skip');
+  const sets = res.reduce((n, r) => n + (r.sets || 0), 0);
+  const vol = Math.round(res.reduce((n, r) => n + (r.w ? r.sets * repsOf(r) * r.w : 0), 0));
+  const d = s.lpAfter != null ? s.lpAfter - s.lpBefore : 0;
+  const strong = s.strength || [];
+  const say = s.records?.length ? 'Nouveau record ! Tu deviens costaud.' : strong.length ? 'Plus fort que la dernière fois !' : res.length ? 'Séance validée. Bien joué !' : 'C\'est noté. À la prochaine !';
+  const first = !s.shown; s.shown = true;   // confettis et défilement : seulement à l'arrivée
+  const cnt = (v) => (first ? `data-from="0"` : '');
+  const tile = (val, unit, label, cls = '', i = 0) => `<div class="stat ${cls}" style="--d:${i * 90}ms"><b><span ${cnt(val)} ${val >= 1000 ? 'data-fmt="sp"' : ''}>${val >= 1000 ? val.toLocaleString('fr-FR') : val}</span><small>${unit}</small></b><span>${label}</span></div>`;
+  return `${first ? `<div class="sum-confetti" aria-hidden="true">${confettiHTML(['#5b9bff', '#2f5bea', '#ffd60a', '#34c759', '#ff9500', '#ffffff'], 36)}</div>` : ''}
+    <div class="card hero sum-hero" style="text-align:center">
+      <div class="sum-glow"></div>
+      <div class="sum-bubble">${say}</div>
+      <div class="sum-mascot">${mascot(s.records?.length || strong.length ? 'proud' : 'happy', 110, 'bob')}</div>
       <div class="hero-title" style="margin-top:10px">${esc(s.name)} terminé</div>
-      <div class="sub">${fmtDur(s.duration)} · prochaine séance : ${esc(s.next || '–')}</div>
+      <div class="sub">prochaine séance : ${esc(s.next || '–')}</div>
+    </div>
+    <div class="card sum-stats">
+      <div class="stats">
+        ${tile(Math.max(1, Math.round(s.duration / 60)), 'min', 'durée', '', 0)}
+        ${tile(sets, '', 'séries', '', 1)}
+        ${tile(vol, 'kg', 'soulevés', 'good', 2)}
+        ${d > 0 || !s.changes.some((c) => c.up) ? tile(d, 'pts', 'gagnés', d > 0 ? 'good' : '', 3) : tile(s.changes.filter((c) => c.up).length, '', 'progrès', 'good', 3)}
+      </div>
+      ${vol ? `<p class="small muted center sum-fun">${liftFun(vol)}</p>` : ''}
     </div>
     ${s.lpAfter != null ? (() => {
-      const a = rankOf(s.lpBefore), b = rankOf(s.lpAfter), promo = rankKey(b) > rankKey(a), d = s.lpAfter - s.lpBefore;
+      const a = rankOf(s.lpBefore), b = rankOf(s.lpAfter), promo = rankKey(b) > rankKey(a);
+      const from = b.span ? Math.round((rankOf(s.lpBefore).lpIn / b.span) * 100) : 100, to = b.span ? Math.round((b.lpIn / b.span) * 100) : 100;
       return `<button class="card rank-gain ${promo ? 'promo' : ''}" data-action="rank-open" style="--rk:${RANK_TIERS[b.t].c[1]}">
         ${emblem(b.t, promo ? 92 : 64, promo ? 'promo-em' : '', b.div)}
         <span class="grow">${promo ? `<span class="sub">Promotion !</span>` : ''}<b class="rank-name sm">${b.label}</b>
           <span class="small muted">${b.span ? `${b.lpIn} / ${b.span} pts` : `${b.lpIn} pts`}</span>
-          <span class="bar rank-bar" style="margin-top:8px"><i style="width:${b.span ? Math.round((b.lpIn / b.span) * 100) : 100}%"></i></span></span>
+          <span class="bar rank-bar" style="margin-top:8px"><i class="${first && !promo ? 'grow-bar' : ''}" style="width:${to}%;--from:${Math.min(from, to)}%"></i></span></span>
         <b class="lp-gain">${d >= 0 ? '+' : ''}${d}<small>pts</small></b></button>`;
     })() : ''}
-    ${s.records?.length ? `<div class="card record-card"><h2 class="with-ic" style="margin-bottom:6px">${ic('trophy', 'gold')}Nouveau${s.records.length > 1 ? 'x' : ''} record${s.records.length > 1 ? 's' : ''}</h2>
-      ${s.records.map((r) => `<div class="list-item"><span class="grow">${esc(r.name)}</span><span class="small muted">${kg(r.prev)} → <b style="color:var(--text)">${kg(r.w)} kg</b></span></div>`).join('')}
+    ${s.records?.length ? `<div class="card record-card shine"><h2 class="with-ic" style="margin-bottom:6px">${ic('trophy', 'gold')}Nouveau${s.records.length > 1 ? 'x' : ''} record${s.records.length > 1 ? 's' : ''}</h2>
+      ${s.records.map((r, i) => `<div class="list-item stagger" style="--d:${300 + i * 120}ms"><span class="grow">${esc(r.name)}</span><span class="small muted">${kg(r.prev)} → <b style="color:var(--text)">${kg(r.w)} kg</b></span></div>`).join('')}
+    </div>` : ''}
+    ${strong.length ? `<div class="card strength-card"><h2 class="with-ic" style="margin-bottom:2px">${ic('up', 'up')}Plus fort qu'avant</h2>
+      <p class="small muted" style="margin-bottom:4px">Ta force max estimée (sur 1 rep) a monté :</p>
+      ${strong.map((x, i) => `<div class="list-item stagger" style="--d:${400 + i * 120}ms"><span class="grow">${esc(x.name)}</span><span class="small"><span class="muted">${kg(x.from)} →</span> <b class="up">${kg(x.to)} kg</b> <span class="pill green">+${kg(round1(x.to - x.from))}</span></span></div>`).join('')}
     </div>` : ''}
     <div class="card"><h2 style="margin-bottom:6px">La prochaine fois</h2>
-      ${s.changes.map((c) => `<div class="list-item"><span class="grow">${esc(c.name)}</span><span class="${c.up ? 'up' : 'muted'} small with-ic">${c.up ? ic('up') : ''}${esc(c.txt)}</span></div>`).join('') || '<p class="empty">Aucun changement.</p>'}
+      ${s.changes.map((c, i) => `<div class="list-item stagger" style="--d:${500 + i * 90}ms"><span class="grow">${esc(c.name)}</span><span class="${c.up ? 'up' : 'muted'} small with-ic">${c.up ? ic('up') : ''}${esc(c.txt)}</span></div>`).join('') || '<p class="empty">Aucun changement.</p>'}
     </div>
     ${backupDue() ? backupCard() : ''}
     <button class="primary block big" data-action="summary-close">Terminer</button>`;
@@ -1240,11 +1449,7 @@ function showCeleb() {
   const el = document.createElement('div');
   el.id = 'celebrate'; el.className = 'celebrate';
   el.style.setProperty('--rk', c.color);
-  const conf = [...Array(28)].map(() => {
-    const x = Math.round(Math.random() * 100), dl = (Math.random() * 0.6).toFixed(2), du = (1.8 + Math.random() * 1.4).toFixed(2), r = Math.round(Math.random() * 720 - 360);
-    const col = c.confetti[Math.floor(Math.random() * c.confetti.length)];
-    return `<i style="--x:${x}%;--dl:${dl}s;--du:${du}s;--r:${r}deg;--c:${col}"></i>`;
-  }).join('');
+  const conf = confettiHTML(c.confetti);
   el.innerHTML = `<div class="cel-rays"></div><div class="cel-confetti">${conf}</div>
     <div class="cel-body">
       <div class="cel-art">${c.art}</div>
@@ -1293,6 +1498,7 @@ VIEWS.progress = () => {
   const recs = [...new Set(S.sessions.flatMap((s) => s.results.map((r) => r.name)))].map((n) => ({ name: n, w: bestWeight(n) })).filter((r) => r.w).sort((a, b) => b.w - a.w);
   return `
   ${weekRecap()}
+  ${recoveryCard()}
   <div class="card">
     <h2>Poids</h2>
     <canvas class="chart" id="ch-weight" style="margin-top:12px"></canvas>
@@ -1303,7 +1509,9 @@ VIEWS.progress = () => {
     ${prog.length ? prog.map((p) => `<div class="list-item"><span class="grow">${esc(p.name)}</span><span class="small muted">${kg(p.from)} → <b style="color:var(--text)">${kg(p.to)} kg</b></span></div>`).join('')
       : '<p class="empty">Tes progrès apparaîtront après ta première séance.</p>'}
     ${names.length ? `<select id="stat-ex" style="margin-top:14px">${names.map((n) => `<option ${n === UI.statEx ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
-      <canvas class="chart" id="ch-ex" style="margin-top:12px"></canvas>` : ''}
+      ${strengthTiles(UI.statEx)}
+      <canvas class="chart" id="ch-ex" style="margin-top:12px"></canvas>
+      <div class="legend"><span><i style="background:var(--brand)"></i>force max estimée</span><span><i class="dash"></i>charge utilisée</span></div>` : ''}
   </div>
   ${(() => {
     const names = [...new Set(S.templates.filter((t) => t.rotation).flatMap((t) => t.exercises.map((x) => x.name)))];
@@ -1324,6 +1532,18 @@ VIEWS.progress = () => {
     </details>`).join('') : '<p class="empty">Aucune séance pour l\'instant.</p>'}
   </div>`;
 };
+/** Force max estimée d'un exercice : aujourd'hui, et l'écart sur 30 jours. */
+function strengthTiles(name) {
+  const now = bestE1rm(name);
+  if (!now) return '';
+  const old = bestE1rm(name, S.sessions.filter((s) => s.date <= addDays(dk(), -30)));
+  const first = bestE1rm(name, S.sessions.slice(0, S.sessions.findIndex((s) => s.results.some((r) => norm(r.name) === norm(name))) + 1));
+  const d = old != null ? round1(now - old) : first != null ? round1(now - first) : null;
+  return `<div class="stats two" style="margin-top:12px">
+    <div class="stat good"><b>${kg(now)}<small>kg</small></b><span>force max estimée (1 rep)</span></div>
+    <div class="stat ${d > 0 ? 'good' : ''}"><b>${d == null ? '–' : `${d >= 0 ? '+' : ''}${kg(d)}`}<small>kg</small></b><span>${old != null ? 'en 30 jours' : 'depuis le début'}</span></div>
+  </div>`;
+}
 /** Récap de la semaine en cours (lundi → aujourd'hui). */
 function weekRecap() {
   const today = dk(), ws = weekStart(today);
@@ -1407,8 +1627,9 @@ function photosCard() {
 AFTER.progress = () => {
   weightChart('ch-weight');
   if (UI.statEx) {
-    const pts = S.sessions.map((s) => ({ date: s.date, r: s.results.find((r) => r.name === UI.statEx && r.w) })).filter((p) => p.r);
-    chart('ch-ex', { labels: pts.map((p) => fmtDate(p.date, { day: 'numeric', month: 'numeric' })), series: [{ data: pts.map((p) => p.r.w), color: '--text' }] });
+    const pts = S.sessions.map((s) => ({ date: s.date, r: s.results.find((r) => r.name === UI.statEx && r.w && r.outcome !== 'skip') })).filter((p) => p.r);
+    chart('ch-ex', { labels: pts.map((p) => fmtDate(p.date, { day: 'numeric', month: 'numeric' })),
+      series: [{ data: pts.map((p) => p.r.w), color: '--faint', dash: true, width: 1.8 }, { data: pts.map((p) => e1rm(p.r)), color: '--brand', width: 2.8 }] });
   }
 };
 
@@ -1555,6 +1776,7 @@ function chart(id, o) {
 function render(scrollTop = false, anim = null) {
   const inSession = !!S.active || !!UI.summary;
   document.body.classList.toggle('in-session', inSession);
+  document.body.dataset.screen = S.active ? 'session' : UI.summary ? 'summary' : UI.rank ? 'rank' : UI.tab;
   if (S.active) {
     $('#subtitle').textContent = 'Séance en cours';
     $('#title').textContent = S.active.name;
@@ -1596,12 +1818,12 @@ function render(scrollTop = false, anim = null) {
 function countUp(root = document) {
   const els = [...root.querySelectorAll('[data-from]')];
   if (!els.length || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const jobs = els.map((el) => ({ el, a: +el.dataset.from, b: +el.textContent }));
+  const jobs = els.map((el) => ({ el, a: +el.dataset.from, b: +el.textContent.replace(/\s/g, ''), sp: el.dataset.fmt === 'sp' }));
   els.forEach((el) => el.removeAttribute('data-from'));
   const t0 = performance.now(), D = 650;
   const step = (t) => {
     const k = Math.min(1, (t - t0) / D), e = 1 - (1 - k) ** 3;
-    for (const j of jobs) j.el.textContent = Math.round(j.a + (j.b - j.a) * e);
+    for (const j of jobs) { const v = Math.round(j.a + (j.b - j.a) * e); j.el.textContent = j.sp ? v.toLocaleString('fr-FR') : v; }
     if (k < 1) requestAnimationFrame(step);
   };
   requestAnimationFrame(step);
@@ -1718,9 +1940,16 @@ const curItem = (el) => S.active.items[+el.dataset.i];
 const ACTIONS = {
   goto: (el) => go(el.dataset.tab),
   start: (el) => { closeSheet(); startSession(el.dataset.tpl); },
-  'other-session': () => openChoices('Quelle séance ?', S.templates.filter((t) => t.exercises.length).map((t) => ({
-    action: 'start', data: { tpl: t.id }, html: `<b>${t.emergency ? ic('zap', 'zap') : ''}${esc(t.name)}</b><span class="small muted">${t.exercises.length} exercices</span>`,
-  }))),
+  'other-session': () => {
+    // la séance qui ménage le mieux les muscles encore fatigués est conseillée
+    const rec = recovery(), list = S.templates.filter((t) => t.exercises.length).map((t) => ({ t, f: tplFatigue(t, rec) }));
+    const best = [...list].sort((a, b) => a.f.score - b.f.score)[0];
+    openChoices('Quelle séance ?', list.map(({ t, f }) => ({
+      action: 'start', data: { tpl: t.id },
+      html: `<b>${t.emergency ? ic('zap', 'zap') : ''}${esc(t.name)}${t === best.t && list.length > 1 ? ' <span class="pill green">conseillée</span>' : ''}</b>
+        <span class="small ${f.busy.length ? 'rec-warn' : 'rec-ok'}">${t.exercises.length} exercices · ${f.busy.length ? `${groupsTxt(f.busy)} en récup` : 'muscles reposés'}</span>`,
+    })));
+  },
 
   'open-ex': (el) => { UI.open = +el.dataset.i; render(); },
 
@@ -1810,11 +2039,22 @@ const ACTIONS = {
       onOk: (v) => { it.w = round1(v); save(); render(); },
     });
   },
+  'warm-set': (el) => {
+    const it = curItem(el), k = +el.dataset.k;
+    it.warmDone = (it.warmDone || 0) > k ? k : k + 1;   // toucher une série faite la décoche
+    buzz(15); save(); render();
+  },
+  plates: (el) => openPlates(+el.dataset.i),
+  'plate-type': (el) => {
+    S.settings.bars = S.settings.bars || {};
+    S.settings.bars[norm(S.active.items[+el.dataset.i].name)] = el.dataset.t;
+    save(); render(); openPlates(+el.dataset.i);
+  },
   outcome: (el) => {
     const it = curItem(el), o = el.dataset.o;
     const commit = (actual = null) => {
       it.outcome = o; it.actual = actual; it.setsDone = it.sets;
-      UI.open = null; stopTimer(); buzz(40); save(); render();
+      UI.open = null; UI.justDone = o === 'skip' ? null : +el.dataset.i; stopTimer(); buzz(40); save(); render(); UI.justDone = null;
       document.querySelector('.ex-open')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       if (o === 'done') toast(`${it.name} : validé`);
     };
@@ -1897,13 +2137,13 @@ const ACTIONS = {
     document.querySelectorAll('.chips .chip').forEach((c) => c.classList.toggle('on', c.dataset.s === UI.mealSlot));
     const l = $('#meal-list'); if (l) { l.innerHTML = mealListHTML($('#meal-q')?.value || ''); l.scrollTop = 0; l.classList.remove('swap'); void l.offsetWidth; l.classList.add('swap'); }
   },
-  'meal-pick': (el) => openPortion({ name: el.dataset.name, kcal: +el.dataset.kcal, p: +el.dataset.p, g: +el.dataset.g || 0, unit: el.dataset.u }),
+  'meal-pick': (el) => openPortion({ name: el.dataset.name, kcal: +el.dataset.kcal, p: +el.dataset.p, c: el.dataset.c != null ? +el.dataset.c : undefined, f: el.dataset.f != null ? +el.dataset.f : undefined, g: +el.dataset.g || 0, unit: el.dataset.u }),
   'meal-back': () => openMealSheet(),
   'scan': () => openScanner(),
   'scan-lookup': () => lookupBarcode($('#scan-code')?.value || ''),
   'meal-edit': (el) => {
     const m = mealsOf(fday()).find((x) => x.id === el.dataset.id); if (!m) return;
-    openPortion({ id: m.id, name: m.name, kcal: m.bk ?? m.kcal, p: m.bp ?? m.p, q: m.q || 1, g: m.g || 0, unit: m.u, mode: m.m });
+    openPortion({ id: m.id, name: m.name, kcal: m.bk ?? m.kcal, p: m.bp ?? m.p, c: m.bc, f: m.bf, q: m.q || 1, g: m.g || 0, unit: m.u, mode: m.m });
   },
   'portion-q': (el) => { UI.portion.q = +el.dataset.q; buzz(10); refreshPortion(); },
   'portion-step': (el) => { UI.portion.q = Math.max(0.5, Math.min(10, Math.round((UI.portion.q + +el.dataset.d) * 2) / 2)); buzz(10); refreshPortion(); },
@@ -1920,17 +2160,18 @@ const ACTIONS = {
     if (!(P.q > 0) || portionNums().kc <= 0) { toast('Indique une quantité'); return; }
     closeSheet();
     const extra = P.g ? { g: P.g, u: P.unit || 'g', m: P.mode } : {};
-    if (!P.id) return addMeal(P.name, P.kcal, P.p, P.q, extra);
+    if (!P.id) return addMeal(P.name, P.kcal, P.p, P.q, { ...extra, c: P.c, f: P.f });
     const k = fday(), m = mealsOf(k).find((x) => x.id === P.id); if (!m) return;
     const before = rankState().lp, sBefore = streak().n, wasOk = foodStatus(k) === 'ok';
-    Object.assign(m, { bk: P.kcal, bp: P.p, q: P.q, kcal: Math.round(P.kcal * P.q), p: Math.round(P.p * P.q), ...extra });
+    Object.assign(m, { bk: P.kcal, bp: P.p, q: P.q, kcal: Math.round(P.kcal * P.q), p: Math.round(P.p * P.q), ...extra,
+      ...(P.c != null ? { bc: P.c, bf: P.f, c: Math.round(P.c * P.q), f: Math.round(P.f * P.q) } : {}) });
     save(); render(); toast(`${m.name} : ${m.kcal} kcal`);
     if (foodStatus(k) === 'ok' && !wasOk) { rankAfter(before); streakAfter(sBefore); }
   },
   'portion-del': () => { const id = UI.portion.id; closeSheet(); const k = fday(); S.meals[k] = mealsOf(k).filter((m) => m.id !== id); save(); render(); toast('Repas supprimé'); },
   'meal-copy': (el) => {
     const from = mealsOf(addDays(fday(), -1)).filter((m) => m.slot === el.dataset.s);
-    closeSheet(); addMeals(from.map((m) => ({ name: m.name, kcal: m.bk ?? m.kcal, p: m.bp ?? m.p, q: m.q || 1, slot: m.slot, g: m.g, u: m.u, m: m.m })));
+    closeSheet(); addMeals(from.map((m) => ({ name: m.name, kcal: m.bk ?? m.kcal, p: m.bp ?? m.p, c: m.bc, f: m.bf, q: m.q || 1, slot: m.slot, g: m.g, u: m.u, m: m.m })));
   },  'meal-custom': () => {
     const n = $('#meal-n').value.trim(), k = num($('#meal-k').value), p = num($('#meal-p').value) || 0;
     if (!n || !k) { toast('Indique au moins un nom et les calories'); return; }

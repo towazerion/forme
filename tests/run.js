@@ -25,10 +25,10 @@ ctx.window = ctx; ctx.globalThis = ctx; ctx.addEventListener = () => {}; ctx.rem
 vm.createContext(ctx);
 
 const root = path.join(__dirname, '..');
-const src = ['rank.js', 'app.js'].map((f) => fs.readFileSync(path.join(root, f), 'utf8')).join('\n;\n');
+const src = ['foods.js', 'rank.js', 'app.js'].map((f) => fs.readFileSync(path.join(root, f), 'utf8')).join('\n;\n');
 vm.runInContext(`${src}
 ;globalThis.T = { get S() { return S; }, set S(v) { S = v; }, UI, defaults, load, nextPrescription, stagnation, rankOf, rankKey, nextRank,
-  streak, foodStatus, kcalOf, targetAt, dk, addDays, roundTo, KEY, ELITE_LP, validEAN };`, ctx, { filename: 'forme' });
+  streak, foodStatus, kcalOf, targetAt, dk, addDays, roundTo, KEY, ELITE_LP, validEAN, platesFor, warmupSets, barOf, e1rm, bestE1rm, recovery, tplFatigue, fold, BASE, FOODS, mealListHTML, liftFun };`, ctx, { filename: 'forme' });
 const T = ctx.T;
 
 /* ---------- Mini-outil de test ---------- */
@@ -117,6 +117,70 @@ console.log('\nCode-barres');
 test('clé de contrôle : vrais codes acceptés, erreurs de lecture écartées', () => {
   expect(['3017620422003', '5449000000996', '96385074', '036000291452'].map(T.validEAN), [true, true, true, true]);
   expect(['3017620422004', '301762042200', '12345', 'abc'].map(T.validEAN), [false, false, false, false]);
+});
+
+console.log('\nÉchauffement et disques');
+test('disques : 100 kg à la barre = 25 + 15 par côté', () => {
+  expect(T.platesFor(100, 'bar').list, [25, 15]);
+  expect([T.platesFor(62.5, 'bar').list, T.platesFor(62.5, 'bar').rest], [[20, 1.25], 0]);
+  expect([T.platesFor(67.5, 'machine').list, T.platesFor(67.5, 'machine').rest], [[25, 5, 2.5, 1.25], 0]);
+  expect(T.platesFor(61, 'bar').rest, 0.5);
+  expect(T.platesFor(20, 'bar').empty, true);
+  expect(T.platesFor(140, 'machine').list, [25, 25, 20]);
+});
+test('disques : type deviné d\'après le nom', () => {
+  expect(['Hip thrust barre', 'Barre au front (EZ)', 'Presse à cuisses', 'Lat pulldown'].map(T.barOf), ['bar', 'ez', 'machine', 'none']);
+});
+test('échauffement : 3 séries légères au 1er exercice lourd, rien en dessous de 20 kg', () => {
+  const items = [{ name: 'Chest press (prise horizontale)', w: 60, inc: 2.5 }, { name: 'Développé incliné machine', w: 50, inc: 2.5 }, { name: 'Lat pulldown', w: 15, inc: 2.5 }];
+  expect(T.warmupSets(items[0], 0, items), [{ w: 25, reps: 8 }, { w: 35, reps: 5 }, { w: 47.5, reps: 2 }]);
+  expect(T.warmupSets(items[1], 1, items), null);   // les pecs sont déjà chauds
+  expect(T.warmupSets(items[2], 2, items), null);   // trop léger
+});
+
+console.log('\nForce et récupération');
+test('force max estimée (Epley)', () => {
+  expect(T.e1rm({ w: 60, reps: 10, outcome: 'done' }), 80);
+  expect(T.e1rm({ w: 60, reps: 10, actual: 7, outcome: 'fail' }), 74);
+  expect(T.e1rm({ w: 60, reps: 10, outcome: 'skip' }), null);
+});
+test('récupération : pecs fatigués juste après, prêts 3 jours plus tard', () => {
+  const end = Date.now() - 10 * 3600e3;
+  T.S.sessions = [{ date: day(0), end, name: 'Push', results: [{ name: 'Chest press (prise horizontale)', w: 50, reps: 10, outcome: 'done' }, { name: 'Cable pushdown', w: 20, reps: 12, outcome: 'done' }] }];
+  const r = T.recovery();
+  expect([r['Pectoraux'].state, r['Triceps'].state], ['tired', 'tired']);
+  const later = T.recovery(end + 40 * 3600e3);
+  expect([later['Pectoraux'].state, later['Triceps'].state], ['mid', 'mid']);
+  const after = T.recovery(end + 73 * 3600e3);
+  expect([after['Pectoraux'].state, after['Triceps'].state], ['ready', 'ready']);
+  const push = T.S.templates.find((t) => t.id === 'push'), legs = T.S.templates.find((t) => t.id === 'legs');
+  if (!(T.tplFatigue(legs).score < T.tplFatigue(push).score)) throw new Error('Legs devrait être conseillée après un Push');
+});
+
+console.log('\nAliments');
+test('recherche sans accents', () => {
+  expect(T.fold('Pâtes Crème Œuf'), 'pates creme oeuf');
+  T.UI.mealSlot = 'Dîner';
+  const html = T.mealListHTML('pates');
+  if (!html.includes('Pâtes cuites') || !html.includes('Pâtes complètes cuites')) throw new Error('« pates » ne trouve pas les pâtes');
+});
+test('base d\'aliments : valeurs cohérentes (kcal ≈ 4 × prot. + 4 × gluc. + 9 × lip.)', () => {
+  const bad = T.BASE.filter(([n, k, p, c, f, g]) => {
+    if (![k, p, c, f, g].every((v) => typeof v === 'number' && v >= 0) || !g) return true;
+    const calc = 4 * p + 4 * c + 9 * f;
+    return k > 20 && Math.abs(calc - k) / k > 0.3 && !/bière|vin/i.test(n);   // l'alcool apporte des calories à part
+  }).map(([n]) => n);
+  expect(bad, []);
+  const names = T.BASE.map(([n]) => n);
+  expect(names.length, new Set(names).size, 'doublons :');
+  if (names.length < 150) throw new Error(`seulement ${names.length} aliments`);
+});
+test('portions : macros cohérentes avec les calories', () => {
+  const bad = T.FOODS.filter(([n, k, p, c, f]) => Math.abs(4 * p + 4 * c + 9 * f - k) / k > 0.35).map(([n]) => n);
+  expect(bad, []);
+});
+test('tonnage parlant', () => {
+  expect([T.liftFun(100), T.liftFun(2500), T.liftFun(6000)], ['', 'soit le poids de 2 voitures', 'soit le poids d\'un éléphant']);
 });
 
 console.log('\nPoids et données');

@@ -1,9 +1,9 @@
 // Service worker : l'app s'ouvre tout de suite depuis le téléphone, même avec un mauvais réseau.
 // Une nouvelle version (VERSION changée) se télécharge en arrière-plan, puis l'app propose « Mettre à jour ».
 // Incrémenter VERSION à chaque mise à jour des fichiers.
-const VERSION = 'forme-v19';
+const VERSION = 'forme-v20';
 const FONTS = 'forme-fonts';
-const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'rank.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
+const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'rank.js', 'foods.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
   // cache: 'reload' : on prend les fichiers frais sur le serveur, pas une vieille copie du navigateur

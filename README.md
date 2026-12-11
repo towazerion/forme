@@ -18,7 +18,8 @@ L'app dit quoi faire, l'utilisateur valide. Pendant l'entraînement, on ne saisi
 - Un rappel de sauvegarde si la dernière date de plus de 14 jours.
 
 ### Nutrition (onglet séparé)
-- Les repas du jour : anneau de calories, reste à manger, protéines. « Ajouter un repas » propose tes repas fréquents, une liste d'aliments et plats courants (avec recherche) et les collations ; on peut aussi saisir un repas perso.
+- Les repas du jour : anneau de calories, reste à manger, protéines, glucides et lipides. « Ajouter un repas » propose tes repas fréquents, une liste d'aliments et plats courants et les collations ; on peut aussi saisir un repas perso.
+- La recherche (sans accents : « pates » trouve « Pâtes ») fouille aussi une base d'environ 170 aliments courants intégrée à l'app (`foods.js`, marche hors ligne, valeurs moyennes pour 100 g).
 - Chaque aliment se règle en portions (½, 1, 1½…) ; ceux qui se pèsent (riz, pâtes, viande, produits scannés…) se règlent aussi en grammes : ± 10 g, des raccourcis (100, 200, 300 g…) ou la quantité tapée au clavier. Les calories s'affichent en direct. Toucher un repas du jour permet de corriger sa quantité ou de le supprimer.
 - Un repas perso peut recevoir son poids, pour le régler ensuite en grammes.
 - « Comme hier » refait en un geste le même repas qu'hier au même moment.
@@ -37,6 +38,9 @@ L'app dit quoi faire, l'utilisateur valide. Pendant l'entraînement, on ne saisi
 ### Séance
 - Un exercice à la fois, avec le rappel de « la dernière fois ».
 - « Série n terminée » lance le repos. « Annuler la dernière série » corrige un appui de trop.
+- Échauffement calculé avant le 1er exercice lourd et le 1er exercice de chaque gros muscle (2 à 3 séries légères à cocher, hors progression).
+- Disques : pour un exercice à la barre ou une machine à disques, l'app dessine les disques à mettre de chaque côté. Le type de charge se règle avec « disques » sous la charge (deviné d'après le nom sinon).
+- À la fin : confettis, durée, séries, tonnage soulevé, points, records et gains de force mis en avant.
 - L'écran reste allumé (Wake Lock).
 - Une notification optionnelle signale la fin du repos quand l'app est en arrière-plan.
 
@@ -88,7 +92,8 @@ Le rang est recalculé depuis l'historique : rien n'est stocké en plus. Les pro
 ### Progrès
 - Récap de la semaine.
 - Poids comparé à la courbe cible (moyenne sur 7 jours).
-- Charges, records, historique.
+- Récupération des muscles (silhouettes face et dos) : 48 h pour les petits muscles, 72 h pour les gros. L'accueil prévient si la prochaine séance touche des muscles pas encore récupérés, et « Faire une autre séance » conseille celle qui les ménage.
+- Charges, force max estimée sur 1 rep (formule d'Epley), records, historique.
 - Photos mensuelles, avec une comparaison avant / maintenant.
 - Dans l'historique, une séance notée par erreur peut être supprimée (elle sort du rang et de la série ; les charges déjà ajustées restent).
 
