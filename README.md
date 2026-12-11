@@ -19,7 +19,7 @@ L'app dit quoi faire, l'utilisateur valide. Pendant l'entraînement, on ne saisi
 
 ### Nutrition (onglet séparé)
 - Les repas du jour : anneau de calories, reste à manger, protéines, glucides et lipides. « Ajouter un repas » propose tes repas fréquents, une liste d'aliments et plats courants et les collations ; on peut aussi saisir un repas perso.
-- La recherche (sans accents : « pates » trouve « Pâtes ») fouille aussi une base d'environ 170 aliments courants intégrée à l'app (`foods.js`, marche hors ligne, valeurs moyennes pour 100 g).
+- La recherche (sans accents : « pates » trouve « Pâtes ») fouille aussi la table officielle **Ciqual 2025** de l'Anses, intégrée à l'app (`foods.js`, marche hors ligne) : 171 aliments courants avec un nom court et une portion habituelle, puis les ~3 100 autres aliments de la table (pour 100 g). Source : Anses, Table de composition nutritionnelle des aliments Ciqual 2025, licence ouverte Etalab (https://ciqual.anses.fr). Quelques produits absents de la table (whey, caséine, gainer, skyr, barre protéinée…) gardent des valeurs moyennes du commerce.
 - Chaque aliment se règle en portions (½, 1, 1½…) ; ceux qui se pèsent (riz, pâtes, viande, produits scannés…) se règlent aussi en grammes : ± 10 g, des raccourcis (100, 200, 300 g…) ou la quantité tapée au clavier. Les calories s'affichent en direct. Toucher un repas du jour permet de corriger sa quantité ou de le supprimer.
 - Un repas perso peut recevoir son poids, pour le régler ensuite en grammes.
 - « Comme hier » refait en un geste le même repas qu'hier au même moment.

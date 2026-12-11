@@ -697,7 +697,7 @@ const SNACKS = [
 
 /* Aliments et plats courants (portion type, valeurs approximatives). */
 // [nom, kcal, protéines, glucides, lipides (pour 1 portion), moments (P petit-déj, D déjeuner, C collation, S dîner), grammes (ou ml) d'une portion, unité]
-// Avec un poids, l'aliment se règle aussi au gramme près (riz, pâtes, viande…). La recherche fouille aussi la base BASE (foods.js).
+// Avec un poids, l'aliment se règle aussi au gramme près (riz, pâtes, viande…). La recherche fouille aussi BASE puis CIQUAL (foods.js, Anses Ciqual 2025).
 const FOODS = [
   ['Bol de céréales + lait', 350, 10, 60, 6, 'P'], ['Flocons d\'avoine + lait', 380, 16, 50, 12, 'PC', 60], ['Tartines beurre-confiture (2)', 320, 6, 45, 13, 'P'],
   ['Croissant', 230, 4, 26, 12, 'P'], ['Jus d\'orange', 110, 2, 24, 0, 'P', 250, 'ml'], ['Café au lait', 70, 4, 6, 3, 'P'],
@@ -744,6 +744,13 @@ function mealListHTML(q = '') {
   const base = !f ? [] : BASE.filter(([n]) => fold(n).includes(f) && !seen.has(norm(n)))
     .sort((a, b) => (fold(a[0]).startsWith(f) ? 0 : 1) - (fold(b[0]).startsWith(f) ? 0 : 1)).slice(0, 25)
     .map(([n, k, p, c, fat, g, u]) => ({ n, k: Math.round((k * g) / 100), p: round1((p * g) / 100), c: round1((c * g) / 100), f: round1((fat * g) / 100), g, u }));
+  // puis le reste de la table Ciqual (noms officiels, 100 g proposés) : tous les mots tapés doivent y être
+  const words = f.split(/\s+/).filter(Boolean);
+  const ciq = !f || base.length >= 25 ? [] : (typeof CIQUAL === 'undefined' ? [] : CIQUAL)
+    .filter(([n]) => { const x = fold(n); return words.every((w) => x.includes(w)); })
+    .sort((a, b) => (fold(a[0]).startsWith(f) ? 0 : 1) - (fold(b[0]).startsWith(f) ? 0 : 1) || a[0].length - b[0].length)
+    .slice(0, 25 - base.length)
+    .map(([n, k, p, c, fat]) => ({ n, k, p, c, f: fat, g: 100 }));
   const lower = slot === 'Petit-déj' ? 'le petit-déj' : slot === 'Collation' ? 'la collation' : `le ${slot.toLowerCase()}`;
   // « Comme hier » : refaire le même repas qu'hier à ce moment, en un geste
   const y = f ? [] : mealsOf(addDays(fday(), -1)).filter((m) => m.slot === slot);
@@ -753,6 +760,7 @@ function mealListHTML(q = '') {
     fit.length ? `<div class="section-label">Pour ${lower}</div>${fit.map(row).join('')}` : '',
     other.length ? `<div class="section-label">Autres idées</div>${other.map(row).join('')}` : '',
     base.length ? `<div class="section-label">Aliments</div>${base.map(row).join('')}` : '',
+    ciq.length ? `<div class="section-label">Table Ciqual · pour 100 g</div>${ciq.map(row).join('')}` : '',
   ].join('');
   return out || '<p class="empty">Rien trouvé : crée-le ci-dessous.</p>';
 }

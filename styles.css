@@ -987,8 +987,8 @@ button.choice.on { box-shadow: inset 0 0 0 2px var(--brand), var(--shadow); }
    Fonds : une teinte légère et un motif discret par écran
    ========================================================= */
 .backdrop::after { content: ""; position: absolute; inset: 0; pointer-events: none;
-  background-image: radial-gradient(rgba(60, 70, 110, .13) 1px, transparent 1.4px); background-size: 22px 22px;
-  -webkit-mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, .5) 35%, transparent 70%); mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, .5) 35%, transparent 70%); }
+  background-image: radial-gradient(rgba(60, 70, 110, .06) 1px, transparent 1.4px); background-size: 22px 22px;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, .4) 25%, transparent 55%); mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, .4) 25%, transparent 55%); }
 .backdrop i { transition: background 1.2s var(--ease), opacity 1.2s; }
 body[data-screen="food"] .backdrop .b1 { background: radial-gradient(circle, #ffd8a8 0%, transparent 65%); }
 body[data-screen="food"] .backdrop .b2 { background: radial-gradient(circle, #ffe3c2 0%, transparent 65%); }

@@ -28,7 +28,7 @@ const root = path.join(__dirname, '..');
 const src = ['foods.js', 'rank.js', 'app.js'].map((f) => fs.readFileSync(path.join(root, f), 'utf8')).join('\n;\n');
 vm.runInContext(`${src}
 ;globalThis.T = { get S() { return S; }, set S(v) { S = v; }, UI, defaults, load, nextPrescription, stagnation, rankOf, rankKey, nextRank,
-  streak, foodStatus, kcalOf, targetAt, dk, addDays, roundTo, KEY, ELITE_LP, validEAN, platesFor, warmupSets, barOf, e1rm, bestE1rm, recovery, tplFatigue, fold, BASE, FOODS, mealListHTML, liftFun };`, ctx, { filename: 'forme' });
+  streak, foodStatus, kcalOf, targetAt, dk, addDays, roundTo, KEY, ELITE_LP, validEAN, platesFor, warmupSets, barOf, e1rm, bestE1rm, recovery, tplFatigue, fold, BASE, CIQUAL, FOODS, mealListHTML, liftFun };`, ctx, { filename: 'forme' });
 const T = ctx.T;
 
 /* ---------- Mini-outil de test ---------- */
@@ -174,6 +174,13 @@ test('base d\'aliments : valeurs cohérentes (kcal ≈ 4 × prot. + 4 × gluc. +
   const names = T.BASE.map(([n]) => n);
   expect(names.length, new Set(names).size, 'doublons :');
   if (names.length < 150) throw new Error(`seulement ${names.length} aliments`);
+});
+test('table Ciqual : chargée et trouvée par la recherche', () => {
+  if (T.CIQUAL.length < 3000) throw new Error(`seulement ${T.CIQUAL.length} aliments Ciqual`);
+  if (!T.CIQUAL.every(([n, k, p, c, f]) => n && [k, p, c, f].every((v) => typeof v === 'number' && v >= 0))) throw new Error('valeur invalide');
+  T.UI.mealSlot = 'Dîner';
+  const html = T.mealListHTML('lentille corail');
+  if (!html.includes('Table Ciqual') || !html.includes('Lentille corail')) throw new Error('« lentille corail » introuvable');
 });
 test('portions : macros cohérentes avec les calories', () => {
   const bad = T.FOODS.filter(([n, k, p, c, f]) => Math.abs(4 * p + 4 * c + 9 * f - k) / k > 0.35).map(([n]) => n);
