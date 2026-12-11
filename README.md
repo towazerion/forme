@@ -60,7 +60,7 @@ Une promotion ouvre un écran plein de fête (ancien → nouvel emblème, confet
 
 Badge en haut de l'accueil ; un appui ouvre l'écran Rang.
 
-**Rangs :** Fer, Bronze, Argent, Or, Platine, Émeraude, Diamant, chacun avec 4 divisions (IV → I) de 100 PL. Puis Maître (2800 PL), Grand Maître (3300) et Challenger (3900). Chaque rang a un emblème SVG original.
+**Rangs :** Bronze, Argent, Or, Platine et Diamant, chacun avec 3 niveaux (III → I) de 100 points. Puis Élite, à 1500 points. Chaque rang a sa médaille SVG originale (ruban, lauriers dès Argent, médaille à 8 pans pour Platine, gemme pour Diamant, gemme couronnée pour Élite).
 
 **Points gagnés :**
 - séance : +20 (une par jour) ;

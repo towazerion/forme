@@ -509,6 +509,31 @@ const TITLES = { home: 'Salut', food: 'Nutrition', progress: 'Progrès', setting
 const VIEWS = {}, AFTER = {};
 
 /* ---------- Accueil ---------- */
+/* Mascotte « Kettle » (même dessin que l'icône), avec une humeur : happy, proud, wink. */
+let mascN = 0;
+function mascot(mood = 'happy', size = 120, cls = '') {
+  const id = `ma${++mascN}`;
+  const eyes = mood === 'proud'
+    ? '<path d="M200 302 Q214 284 228 302 M284 302 Q298 284 312 302" fill="none" stroke="#1d1d1f" stroke-width="10" stroke-linecap="round"/>'
+    : mood === 'wink'
+      ? '<ellipse cx="214" cy="300" rx="15" ry="19" fill="#1d1d1f"/><circle cx="219" cy="293" r="5.5" fill="#fff"/><path d="M284 302 Q298 290 312 302" fill="none" stroke="#1d1d1f" stroke-width="10" stroke-linecap="round"/>'
+      : '<ellipse cx="214" cy="300" rx="15" ry="19" fill="#1d1d1f"/><ellipse cx="298" cy="300" rx="15" ry="19" fill="#1d1d1f"/><circle cx="219" cy="293" r="5.5" fill="#fff"/><circle cx="303" cy="293" r="5.5" fill="#fff"/>';
+  const mouth = mood === 'proud' ? '<path d="M228 332 Q256 372 284 332 Z" fill="#1d1d1f"/><path d="M240 348 Q256 360 272 348" fill="#ff8a9b"/>' : '<path d="M232 336 Q256 362 280 336" fill="none" stroke="#1d1d1f" stroke-width="10" stroke-linecap="round"/>';
+  return `<svg class="mascot ${cls}" width="${size}" height="${size}" viewBox="100 110 330 345" aria-hidden="true">
+    <defs><linearGradient id="${id}b" x1="0" y1="0" x2=".4" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#d9e2f4"/></linearGradient>
+      <clipPath id="${id}c"><circle cx="256" cy="304" r="124"/></clipPath></defs>
+    <ellipse cx="256" cy="438" rx="100" ry="12" fill="#1d2b5a" opacity=".16"/>
+    <path d="M180 236 C172 128 340 128 332 236" fill="none" stroke="#2f5bea" stroke-opacity=".45" stroke-width="50" stroke-linecap="round"/>
+    <path d="M180 236 C172 128 340 128 332 236" fill="none" stroke="#e8eef9" stroke-width="40" stroke-linecap="round"/>
+    <circle cx="256" cy="304" r="124" fill="url(#${id}b)" stroke="#2f5bea" stroke-opacity=".18" stroke-width="4"/>
+    <g clip-path="url(#${id}c)"><rect x="120" y="222" width="272" height="34" fill="#ff5a5f"/><rect x="120" y="222" width="272" height="8" fill="#fff" opacity=".25"/></g>
+    <path d="M374 240 l40 -18 l-8 28 z M374 246 l34 18 l-28 10 z" fill="#ff5a5f"/>
+    ${eyes}
+    <ellipse cx="184" cy="340" rx="17" ry="10" fill="#ff8a9b" opacity=".55"/><ellipse cx="328" cy="340" rx="17" ry="10" fill="#ff8a9b" opacity=".55"/>
+    ${mouth}
+  </svg>`;
+}
+
 VIEWS.home = () => {
   const today = dk();
   const nx = nextTemplate();
@@ -522,11 +547,10 @@ VIEWS.home = () => {
   const W = weightStatus();
   const gained = W.now != null && W.start ? W.now - W.start.kg : 0;
   const toGo = W.final && W.start ? W.final.kg - W.start.kg : 0;
-  const prog = progressList().slice(0, 3);
   const st = streak();
   const sessionToday = done.has(today), foodToday = foodStatus(today), weighed = !!W.today;
 
-  // 1. Série + les 3 choses à faire aujourd'hui
+  // 1. Aujourd'hui : série, les 3 choses du jour, la semaine
   const task = (ok, icon, label, sub, action, extra = '') => `<button class="task ${ok ? 'ok' : ''}" ${action ? `data-action="${action}"` : 'disabled'} ${extra}>
     <span class="task-ic">${ic(ok ? 'check' : icon)}</span><b>${label}</b><small>${sub}</small></button>`;
   const streakCard = `<div class="card streak-card ${st.todayOn ? 'lit' : ''}">
@@ -536,40 +560,43 @@ VIEWS.home = () => {
         <div class="small muted">${st.todayOn ? 'Série validée aujourd\'hui' : st.n ? 'Valide une séance ou tes calories pour la garder' : 'Séance ou calories atteintes : ta série démarre'}${st.best > st.n ? ` · record ${st.best}` : ''}</div></div>
     </div>
     <div class="tasks">
-      ${task(sessionToday, 'dumbbell', 'Séance', sessionToday ? 'faite' : 'à faire', sessionToday ? '' : 'scroll-hero')}
-      ${task(foodToday === 'ok', 'food', 'Calories', foodToday === 'ok' ? 'atteintes' : `${kcalToday()} / ${S.settings.kcal}`, 'goto', 'data-tab="food"')}
+      ${task(sessionToday, 'dumbbell', 'Séance', sessionToday ? 'faite' : 'à faire', sessionToday ? '' : 'hero-open')}
+      ${task(foodToday === 'ok', 'food', 'Calories', foodToday === 'ok' ? 'atteintes' : `${kcalToday()} / ${S.settings.kcal}`, 'meal-add')}
       ${task(weighed, 'scale', 'Pesée', weighed ? `${kg(W.today.kg)} kg` : 'à faire', 'weigh')}
     </div>
+    <div class="week-strip"><span class="small muted">Semaine</span><div class="week mini">${week}</div><span class="pill ${nWeek >= S.settings.perWeek ? 'green' : ''}">${nWeek}/${S.settings.perWeek}</span></div>
   </div>`;
 
-  // 2. Prochaine séance, compacte, avec la semaine en bas
+  // 2. Prochaine séance : repliée (nom, durée, muscles, Démarrer), dépliable pour voir les exercices
   const mins = nx ? Math.round(nx.exercises.reduce((m, x) => m + x.sets * ((x.rest || 90) + 45), 0) / 60 / 5) * 5 : 0;
-  const shown = nx ? nx.exercises.slice(0, 4) : [];
+  const groups = nx ? [...new Set(nx.exercises.map((x) => groupOf(x.name)).filter(Boolean))] : [];
+  const open = !!S.settings.heroOpen;
   const hero = nx ? `
-    <div class="card hero" id="hero">
-      <div class="row between"><div class="sub">${sessionToday ? 'Séance du jour faite · prochaine' : 'Prochaine séance'}</div><span class="pill">${nx.exercises.length} exos · ~${mins} min</span></div>
-      <div class="hero-title">${esc(nx.name)}</div>
-      <div class="plan-list">${shown.map((x) => `<div class="plan-row">${muscleBadge(groupOf(x.name))}<span>${esc(x.name)}</span><b>${x.sets}×${x.reps}${x.w ? ` · ${kg(x.w)} kg` : ''}</b></div>`).join('')}
-        ${nx.exercises.length > shown.length ? `<div class="plan-more">+ ${nx.exercises.length - shown.length} autre${nx.exercises.length - shown.length > 1 ? 's' : ''} exercice${nx.exercises.length - shown.length > 1 ? 's' : ''}</div>` : ''}</div>
+    <div class="card hero fold ${open ? 'open' : ''}" id="hero">
+      <button class="fold-head" data-action="hero-toggle" aria-expanded="${open}">
+        <span class="grow"><span class="sub">${sessionToday ? 'Séance du jour faite · prochaine' : 'Prochaine séance'}</span>
+          <span class="hero-title">${esc(nx.name)}</span>
+          <span class="hero-meta">${nx.exercises.length} exercices · ~${mins} min</span></span>
+        <span class="fold-chev">${ic('chevR')}</span>
+      </button>
+      <div class="hero-muscles">${groups.map((g) => muscleBadge(g, 30)).join('')}</div>
+      <div class="fold-body"><div>
+        <div class="plan-list">${nx.exercises.map((x) => `<div class="plan-row">${muscleBadge(groupOf(x.name))}<span>${esc(x.name)}</span><b>${x.sets}×${x.reps}${x.w ? ` · ${kg(x.w)} kg` : ''}</b></div>`).join('')}</div>
+      </div></div>
       <button class="primary block big with-ic" data-action="start" data-tpl="${nx.id}">${ic('play')}Démarrer</button>
-      <button class="plain block" data-action="other-session" style="margin-top:8px">Faire une autre séance</button>
-      <div class="week-strip"><span class="small muted">Cette semaine</span><div class="week mini">${week}</div><span class="pill ${nWeek >= S.settings.perWeek ? 'green' : ''}">${nWeek}/${S.settings.perWeek}</span></div>
-    </div>` : `<div class="card"><p class="empty">Aucune séance dans le programme.</p><button class="tinted block" style="margin-top:10px" data-action="goto" data-tab="settings">Créer mon programme</button></div>`;
+      <button class="plain block" data-action="other-session" style="margin-top:6px">Faire une autre séance</button>
+    </div>` : `<div class="card empty-card">${mascot('wink', 96)}<p class="empty" style="margin-top:6px">Aucune séance dans ton programme.</p><button class="tinted block" style="margin-top:10px" data-action="goto" data-tab="settings">Créer mon programme</button></div>`;
 
-  return `${streakCard}${hero}
-  <div class="card">
-    <div class="row between"><div><div class="sub">Prise de masse</div><div class="metric">${W.now != null ? kg(W.now) : '–'}<small>kg</small></div></div>
+  // 3. Poids : une ligne, la barre, l'écart
+  return `${hero}${streakCard}
+  <button class="card weight-card" data-action="goto" data-tab="progress">
+    <div class="row between nowrap"><div><div class="sub">Poids</div><div class="metric">${W.now != null ? kg(W.now) : '–'}<small>kg</small></div></div>
       <div style="text-align:right"><div class="sub">Objectif</div><div class="metric dim">${W.final ? kg(W.final.kg) : '–'}<small>kg</small></div></div></div>
     <div style="margin:12px 0 6px">${bar(gained, toGo)}</div>
     <div class="row between small muted"><span>${gained >= 0 ? '+' : ''}${kg(gained)} kg sur ${kg(toGo)}</span>
       <span style="color:${W.gap == null ? 'inherit' : W.gap >= -0.2 ? 'var(--green-ink)' : 'var(--orange-ink)'}">${W.gap == null ? '' : W.gap >= -0.2 ? 'dans les temps' : `${kg(-W.gap)} kg de retard`}</span></div>
-    ${nutritionAdvice() ? '<button class="plain block" style="margin-top:8px" data-action="goto" data-tab="food">Voir le conseil nutrition</button>' : ''}
-  </div>
-  ${prog.length ? `<div class="card">
-    <div class="row between" style="margin-bottom:6px"><h2>Tes progrès</h2><button class="plain" data-action="goto" data-tab="progress">Tout voir</button></div>
-    ${prog.map((p) => `<div class="list-item"><span class="grow">${esc(p.name)}</span><span class="small muted">${kg(p.from)} → <b style="color:var(--text)">${kg(p.to)} kg</b></span>${p.to > p.from ? `<span class="pill green">+${Math.round(((p.to - p.from) / p.from) * 100)} %</span>` : ''}</div>`).join('')}
-  </div>` : ''}
-  ${backupDue() ? `<div class="card soft row nowrap">${ic('shield', 'big-ic')}<div class="grow"><b>Sauvegarde tes données</b><br><span class="small muted">${S.lastBackup ? `Dernière sauvegarde le ${fmtDate(S.lastBackup, { day: 'numeric', month: 'long' })}` : 'Aucune sauvegarde pour l\'instant'}</span></div>
+    ${nutritionAdvice() ? `<div class="note info" style="margin-top:10px">${ic('bulb')}Un conseil nutrition t'attend dans l'onglet Nutrition.</div>` : ''}
+  </button>  ${backupDue() ? `<div class="card soft row nowrap">${ic('shield', 'big-ic')}<div class="grow"><b>Sauvegarde tes données</b><br><span class="small muted">${S.lastBackup ? `Dernière sauvegarde le ${fmtDate(S.lastBackup, { day: 'numeric', month: 'long' })}` : 'Aucune sauvegarde pour l\'instant'}</span></div>
     <button class="tinted" data-action="export">Sauver</button></div>` : ''}`;
 };
 
@@ -877,7 +904,7 @@ function finishSession() {
 function summaryView() {
   const s = UI.summary;
   return `<div class="card hero" style="text-align:center">
-      <div class="done-mark">${ic('check')}</div>
+      <div class="sum-mascot">${mascot(s.records?.length ? 'proud' : 'happy', 110, 'bob')}</div>
       <div class="hero-title" style="margin-top:10px">${esc(s.name)} terminé</div>
       <div class="sub">${fmtDur(s.duration)} · prochaine séance : ${esc(s.next || '–')}</div>
     </div>
@@ -886,9 +913,9 @@ function summaryView() {
       return `<button class="card rank-gain ${promo ? 'promo' : ''}" data-action="rank-open" style="--rk:${RANK_TIERS[b.t].c[1]}">
         ${emblem(b.t, promo ? 92 : 64, promo ? 'promo-em' : '')}
         <span class="grow">${promo ? `<span class="sub">Promotion !</span>` : ''}<b class="rank-name sm">${b.label}</b>
-          <span class="small muted">${b.span ? `${b.lpIn} / ${b.span} PL` : `${b.lpIn} PL`}</span>
+          <span class="small muted">${b.span ? `${b.lpIn} / ${b.span} pts` : `${b.lpIn} pts`}</span>
           <span class="bar rank-bar" style="margin-top:8px"><i style="width:${b.span ? Math.round((b.lpIn / b.span) * 100) : 100}%"></i></span></span>
-        <b class="lp-gain">${d >= 0 ? '+' : ''}${d}<small>PL</small></b></button>`;
+        <b class="lp-gain">${d >= 0 ? '+' : ''}${d}<small>pts</small></b></button>`;
     })() : ''}
     ${s.records?.length ? `<div class="card record-card"><h2 class="with-ic" style="margin-bottom:6px">${ic('trophy', 'gold')}Nouveau${s.records.length > 1 ? 'x' : ''} record${s.records.length > 1 ? 's' : ''}</h2>
       ${s.records.map((r) => `<div class="list-item"><span class="grow">${esc(r.name)}</span><span class="small muted">${kg(r.prev)} → <b style="color:var(--text)">${kg(r.w)} kg</b></span></div>`).join('')}
@@ -904,10 +931,10 @@ function rankView(R) {
   const r = rankOf(R.lp), peak = rankOf(R.peak);
   const left = daysBetween(dk(), R.end);
   const pct = r.span ? Math.round((r.lpIn / r.span) * 100) : 100;
-  const nextLabel = r.apex ? (r.t < 9 ? RANK_TIERS[r.t + 1].name : null) : (r.div === 'I' ? (r.t < 6 ? `${RANK_TIERS[r.t + 1].name} IV` : 'Maître') : `${r.name} ${ROMAN[ROMAN.indexOf(r.div) + 1]}`);
+  const nextLabel = nextRank(r);
   const sign = (p) => (p > 0 ? `+${p}` : `${p}`);
   const ev = [...(R.ev || [])].reverse().slice(0, 14);
-  const ladder = RANK_TIERS.map((x, i) => `<div class="rung ${i === r.t ? 'cur' : i > r.t ? 'locked' : ''}">${emblem(i, 52)}<span>${x.name}</span></div>`).join('');
+  const ladder = RANK_TIERS.map((x, i) => `<div class="rung ${i === r.t ? 'cur' : i > r.t ? 'locked' : ''}">${emblem(i, 46)}<span>${x.name}</span></div>`).join('');
   const rules = [
     ['Séance validée', PTS.session, '1 par jour'], ['Exercice qui progresse', PTS.progress, 'reps ou charge'], ['Record battu', PTS.record, ''],
     ['Semaine complète', PTS.weekFull, `${S.settings.perWeek} séances`], ['Séance manquée dans la semaine', PTS.weekMiss, 'compté le dimanche'],
@@ -918,18 +945,18 @@ function rankView(R) {
   <div class="card rank-hero tier-${r.t}" style="--rk:${RANK_TIERS[r.t].c[1]}">
     <div class="rank-emblem">${emblem(r.t, 168, 'float')}</div>
     <div class="rank-name">${r.label}</div>
-    <div class="sub">${r.span ? `${r.lpIn} / ${r.span} PL` : `${r.lpIn} PL`}${nextLabel ? ` · prochain : ${nextLabel}` : ''}</div>
+    <div class="sub">${r.span ? `${r.lpIn} / ${r.span} pts` : `${r.lpIn} pts`}${nextLabel ? ` · prochain : ${nextLabel}` : ''}</div>
     <div class="bar rank-bar" style="margin:14px 0 4px"><i style="width:${pct}%"></i></div>
     <div class="row between small muted" style="margin-top:10px"><span>Saison ${R.n} · encore ${left} jour${left > 1 ? 's' : ''}</span><span>Meilleur : ${peak.label}</span></div>
   </div>
   <div class="card">
     <h2 style="margin-bottom:12px">Les rangs</h2>
     <div class="ladder">${ladder}</div>
-    <p class="small muted" style="margin-top:10px">Fer à Diamant : 4 divisions (IV → I) de 100 PL. Puis Maître, Grand Maître et Challenger.</p>
+    <p class="small muted" style="margin-top:10px">Bronze, Argent, Or, Platine et Diamant : 3 niveaux (III → I) de 100 points chacun. Puis Élite, à 1500 points.</p>
   </div>
   <div class="card">
     <h2 style="margin-bottom:6px">Derniers points</h2>
-    ${ev.length ? ev.map((e) => `<div class="list-item"><span class="grow">${esc(e.label)}<br><span class="small muted">${fmtDate(e.date)}</span></span><b class="${e.pts >= 0 ? 'lp-up' : 'lp-down'}">${sign(e.pts)} PL</b></div>`).join('')
+    ${ev.length ? ev.map((e) => `<div class="list-item"><span class="grow">${esc(e.label)}<br><span class="small muted">${fmtDate(e.date)}</span></span><b class="${e.pts >= 0 ? 'lp-up' : 'lp-down'}">${sign(e.pts)} pts</b></div>`).join('')
       : '<p class="empty">Valide ta première séance pour gagner des points.</p>'}
   </div>
   <div class="card">
@@ -948,7 +975,7 @@ function rankAfter(beforeLp) {
   const a = rankOf(beforeLp), b = rankOf(after);
   if (rankKey(b) > rankKey(a)) celebrateRank(beforeLp, after);
   else if (rankKey(b) < rankKey(a)) toast(`Rétrogradé : ${b.label}`);
-  else toast(`${d > 0 ? '+' : ''}${d} PL`);
+  else toast(`${d > 0 ? '+' : ''}${d} pts`);
 }
 
 /* ---------- Série (streak) ----------
@@ -1006,7 +1033,7 @@ function closeCeleb() {
 }
 function celebrateRank(fromLp, toLp) {
   const a = rankOf(fromLp), b = rankOf(toLp), newTier = b.t > a.t;
-  const next = b.apex ? (b.t < 9 ? RANK_TIERS[b.t + 1].name : null) : (b.div === 'I' ? (b.t < 6 ? `${RANK_TIERS[b.t + 1].name} IV` : 'Maître') : `${b.name} ${ROMAN[ROMAN.indexOf(b.div) + 1]}`);
+  const next = nextRank(b);
   celebrate({
     color: RANK_TIERS[b.t].c[1], confetti: [RANK_TIERS[b.t].c[0], RANK_TIERS[b.t].c[1], '#ffffff', '#ffd60a'],
     art: newTier ? `<div class="cel-swap"><div class="em-out">${emblem(a.t, 170)}</div><div class="em-in">${emblem(b.t, 190)}</div></div>` : `<div class="em-in solo">${emblem(b.t, 190)}</div>`,
@@ -1196,11 +1223,10 @@ VIEWS.settings = () => {
   <div class="card">
     <label class="field" style="margin-bottom:10px"><span>Prénom ou pseudo</span><input maxlength="20" data-setting="name" value="${esc(st.name || '')}"></label>
     <div class="grid2">
-      <label class="field"><span>Séances par semaine</span><input type="number" inputmode="numeric" data-setting="perWeek" value="${st.perWeek}"></label>
-      <label class="field"><span>Sons</span><select data-setting="sound"><option value="1" ${st.sound ? 'selected' : ''}>Activés</option><option value="0" ${st.sound ? '' : 'selected'}>Coupés</option></select></label>
+      <label class="field" style="grid-column:1/-1"><span>Séances par semaine</span><input type="number" inputmode="numeric" data-setting="perWeek" value="${st.perWeek}"></label>
     </div>
-    <label class="field" style="margin-top:10px"><span>Notification de fin de repos (app en arrière-plan)</span>
-      <select data-setting="notif"><option value="1" ${st.notif ? 'selected' : ''}>Activée</option><option value="0" ${st.notif ? '' : 'selected'}>Coupée</option></select></label>
+    <label class="switch-row"><span><b>Sons</b><small>Bip de fin de repos et de record</small></span><input type="checkbox" class="switch" data-setting="sound" ${st.sound ? 'checked' : ''}></label>
+    <label class="switch-row"><span><b>Notification</b><small>Fin de repos quand l'app est en arrière-plan</small></span><input type="checkbox" class="switch" data-setting="notif" ${st.notif ? 'checked' : ''}></label>
     <button class="plain block" style="margin-top:10px" data-action="ob-replay">Revoir la présentation</button>
   </div>
   <div class="section-label">Données</div>
@@ -1317,7 +1343,7 @@ function render(scrollTop = false, anim = null) {
   // Badge de rang en haut de l'accueil
   const badge = $('#rank-badge');
   badge.hidden = inSession || UI.rank || UI.tab !== 'home';
-  if (!badge.hidden) { const r = rankOf(rankState().lp); badge.innerHTML = `${emblem(r.t, 46)}<span><b>${r.label}</b><small>${r.lpIn} PL</small></span>`; }
+  if (!badge.hidden) { const r = rankOf(rankState().lp); badge.innerHTML = `${emblem(r.t, 46)}<span><b>${r.label}</b><small>${r.lpIn} pts</small></span>`; }
   const v = $('#view');
   v.className = '';
   if (anim) {
@@ -1334,14 +1360,14 @@ function render(scrollTop = false, anim = null) {
 
 /* ---------------- Présentation au premier lancement ---------------- */
 const OB = [
-  { art: () => '<img src="icons/icon.svg" alt="" class="ob-icon">', t: 'Ton coach de salle', p: 'À chaque séance, Forme te dit quoi faire : exercices, séries, reps et charge. Toi, tu t\'entraînes et tu valides.' },
+  { art: () => mascot('happy', 150, 'bob'), t: 'Salut, moi c\'est Kettle', p: 'Ton coach de salle. À chaque séance, je te dis quoi faire : exercices, séries, reps et charge. Toi, tu t\'entraînes et tu valides.' },
   { art: () => `<div class="ob-outcomes">${[['check', 'Fait'], ['x', 'Raté'], ['plus', 'Facile'], ['skip', 'Passer']].map(([i, l]) => `<span>${ic(i)}${l}</span>`).join('')}</div>`,
     t: 'Pendant la séance', p: 'Valide chaque série : le repos se lance tout seul. À la fin de l\'exercice, dis comment ça s\'est passé. L\'écran reste allumé.' },
   { art: () => `<div class="ob-prog"><b>8</b>${ic('chevR')}<b>9</b>${ic('chevR')}<b>10</b>${ic('chevR')}<b class="up">+2,5 kg</b></div>`,
     t: 'Une progression automatique', p: 'Réussi : une rep de plus, puis la charge monte. Raté deux fois : l\'app allège pour repartir. Tu n\'as rien à calculer.' },
-  { art: () => `<div class="ob-ranks">${emblem(1, 64)}${emblem(3, 84)}${emblem(6, 64)}</div>`,
-    t: 'Monte en rang', p: 'Séances, progrès, calories et pesées te font gagner des points. Des saisons de 3 mois, de Fer à Challenger.' },
-  { art: () => '', t: 'Ton profil', p: 'Pour te saluer et régler ton objectif de prise de masse. Tout se change dans Réglages.', name: true },
+  { art: () => `<div class="ob-ranks">${emblem(1, 64)}${emblem(2, 84)}${emblem(5, 64)}</div>`,
+    t: 'Monte en rang', p: 'Séances, progrès, calories et pesées te font gagner des points. Des saisons de 3 mois, de Bronze à Élite.' },
+  { art: () => mascot('wink', 84), t: 'Ton profil', p: 'Pour te saluer et régler ton objectif de prise de masse. Tout se change dans Réglages.', name: true },
 ];
 
 function profileFields() {
@@ -1589,7 +1615,8 @@ const ACTIONS = {
     S.meals[k] = mealsOf(k).filter((m) => m.id !== el.dataset.id);
     save(); render(); toast('Repas supprimé');
   },
-  'scroll-hero': () => $('#hero')?.scrollIntoView({ behavior: 'smooth', block: 'center' }),
+  'hero-toggle': () => { S.settings.heroOpen = !S.settings.heroOpen; save(); const h = $('#hero'); h?.classList.toggle('open', S.settings.heroOpen); h?.querySelector('.fold-head')?.setAttribute('aria-expanded', S.settings.heroOpen); buzz(10); },
+  'hero-open': () => { if (!S.settings.heroOpen) ACTIONS['hero-toggle'](); $('#hero')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
   'rank-open': () => { closeSheet(); UI.summary = null; UI.tab = 'home'; UI.rank = true; render(true, 'fwd'); },
   'rank-close': () => { UI.rank = false; render(true, 'back'); },
   'kcal-up': () => { S.settings.kcal += 200; S.settings.kcalSince = dk(); save(); render(); toast(`Nouvel objectif : ${S.settings.kcal} kcal`); },
@@ -1672,17 +1699,18 @@ document.addEventListener('change', (ev) => {
     return save();
   }
   if (t.dataset.setting) {
-    const k = t.dataset.setting;
-    if (k === 'notif' && t.value === '1') {
-      if (!('Notification' in window)) { toast('Notifications non disponibles ici'); t.value = '0'; return; }
+    const k = t.dataset.setting, val = t.type === 'checkbox' ? (t.checked ? '1' : '0') : t.value;
+    const off = () => { if (t.type === 'checkbox') t.checked = false; else t.value = '0'; };
+    if (k === 'notif' && val === '1') {
+      if (!('Notification' in window)) { toast('Notifications non disponibles ici'); off(); return; }
       Notification.requestPermission().then((p) => {
         S.settings.notif = p === 'granted'; save();
-        if (p !== 'granted') { t.value = '0'; toast('Notifications refusées par le téléphone'); }
+        if (p !== 'granted') { off(); toast('Notifications refusées par le téléphone'); }
       });
       return;
     }
     if (k === 'name') { S.settings.name = t.value.trim(); return save(); }
-    S.settings[k] = k === 'sound' || k === 'notif' ? t.value === '1' : Math.max(1, num(t.value) || 1);
+    S.settings[k] = k === 'sound' || k === 'notif' ? val === '1' : Math.max(1, num(val) || 1);
     if (k === 'kcal') S.settings.kcalSince = dk();
     return save();
   }
