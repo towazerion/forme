@@ -1199,3 +1199,28 @@ button.plain.danger-text, .danger-text { color: var(--red); }
 .hint.good { background: rgba(52, 199, 89, .12); } .hint.warn { background: rgba(255, 149, 0, .13); }
 .badge-won-row .sub { display: block; font-size: 12.5px; font-weight: 650; color: var(--orange-ink); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 1px; }
 html.dark .badge-won-row .sub { color: #ffb340; }
+
+/* =========================================================
+   Anatomie (icônes de muscles et carte de récupération)
+   ========================================================= */
+:root { --body: #dfe3ea; --body-skin: #e9ecf1; --body-on: var(--brand); --mb-bg: #f2f4f8; }
+html.dark { --body: #4a4f5c; --body-skin: #363a45; --body-on: #7aa5ff; --mb-bg: #1c1f27; }
+.mbadge { background: var(--mb-bg); box-shadow: inset 0 0 0 1px var(--hair); border-radius: 28%; overflow: hidden; }
+html.dark .mbadge { background: var(--mb-bg); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07); }
+.mbadge svg { width: 100%; height: 100%; }
+.mbadge polygon { fill: var(--body); }
+.mbadge .skin { fill: var(--body-skin); }
+.mbadge polygon.on { fill: var(--body-on); }
+.mbadge.none svg { width: 60%; height: 60%; }
+.mbadge.none .mb-ic { fill: none; stroke: var(--faint); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.body-maps { gap: 34px; margin: 10px 0 4px; }
+.body-map svg { width: auto; height: 190px; overflow: visible; }
+.body-map polygon { fill: var(--body); transition: fill .4s; }
+.body-map .skin, .body-map polygon.off { fill: var(--body-skin); }
+.body-map polygon.ready { fill: #34c759; } .body-map polygon.mid { fill: #ff9f0a; } .body-map polygon.tired { fill: #ff453a; animation: pulse-red 1.8s ease-in-out infinite; }
+html.dark .body-map polygon.ready { fill: #30b453; }
+.body-map figcaption { margin-top: 8px; letter-spacing: .02em; }
+.lg-ready { background: #34c759; } .lg-mid { background: #ff9f0a; } .lg-tired { background: #ff453a; }
+.ag-col i[role=button] { cursor: pointer; transition: transform .15s var(--ease); }
+.ag-col i[role=button]:active { transform: scale(1.35); }

@@ -181,6 +181,7 @@ const ACTIONS = {
   'measure-del': () => { S.measures = S.measures.filter((m) => m.date !== dk()); save(); closeSheet(); render(); toast('Mesure supprimée'); },
   'measure-key': (el) => { UI.mKey = el.dataset.k; render(); },
   ptab: (el) => { UI.pTab = el.dataset.t; buzz(6); render(true); },
+  more: (el) => { UI[el.dataset.k] = !UI[el.dataset.k]; render(); },
   'hist-more': () => { UI.histN = (UI.histN || 15) + 30; render(); },
   'session-open': (el) => openSession(el.dataset.id),
   'session-share': (el) => shareSession(el.dataset.id),

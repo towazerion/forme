@@ -14,12 +14,13 @@ VIEWS.progress = () => {
 
 function activityTab() {
   const ws = weekStreak();
-  return `${weekRecap()}
-  <div class="card">
-    <div class="row between" style="margin-bottom:12px"><h2>Activité</h2>${ws ? `<span class="pill green with-ic">${ic('flame')}${ws} sem. d'affilée</span>` : ''}</div>
+  // le calendrier d'abord : c'est la vue la plus parlante (régularité d'un coup d'œil)
+  return `<div class="card">
+    <div class="row between" style="margin-bottom:12px"><h2>Régularité</h2>${ws ? `<span class="pill green with-ic">${ic('flame')}${ws} sem. d'affilée</span>` : ''}</div>
     ${activityGrid()}
     <div class="ag-legend small muted"><span><i></i>repos</span><span><i class="l1"></i>séance</span><span><i class="l2"></i>2 séances</span></div>
   </div>
+  ${weekRecap()}
   ${monthCard()}
   ${badgesCard()}
   ${historyCard()}`;
@@ -54,14 +55,16 @@ function strengthTab() {
       ${strengthTiles(UI.statEx)}
       <canvas class="chart" id="ch-ex" style="margin-top:12px"></canvas>
       <div class="legend"><span><i style="background:var(--brand)"></i>force max estimée</span><span><i class="dash"></i>charge utilisée</span></div>` : ''}
-    ${prog.length ? `<div class="section-label" style="margin:18px 0 2px">Depuis le début</div>${prog.map((p) => `<div class="list-item"><span class="grow">${esc(p.name)}</span><span class="small muted">${kg(p.from)} → <b style="color:var(--text)">${kg(p.to)} kg</b>${p.to > p.from ? ` <span class="pill green">+${Math.round(((p.to - p.from) / p.from) * 100)} %</span>` : ''}</span></div>`).join('')}`
+    ${prog.length ? `<div class="section-label" style="margin:18px 0 2px">Depuis le début</div>${(UI.allProg ? prog : prog.slice(0, 5)).map((p) => `<div class="list-item"><span class="grow">${esc(p.name)}</span><span class="small muted">${kg(p.from)} → <b style="color:var(--text)">${kg(p.to)} kg</b>${p.to > p.from ? ` <span class="pill green">+${Math.round(((p.to - p.from) / p.from) * 100)} %</span>` : ''}</span></div>`).join('')}
+      ${prog.length > 5 ? `<button class="plain block" data-action="more" data-k="allProg">${UI.allProg ? 'Voir moins' : `Voir les ${prog.length} exercices`}</button>` : ''}`
       : '<p class="empty">Tes progrès apparaîtront après ta première séance.</p>'}
   </div>
+  ${recs.length ? `<div class="card"><h2 class="with-ic" style="margin-bottom:6px">${ic('trophy', 'gold')}Records</h2>
+    ${(UI.allRecs ? recs : recs.slice(0, 5)).map((r) => `<div class="list-item">${muscleBadge(groupOf(r.name), 28)}<span class="grow">${esc(r.name)}</span><b>${kg(r.w)} kg</b></div>`).join('')}
+    ${recs.length > 5 ? `<button class="plain block" data-action="more" data-k="allRecs">${UI.allRecs ? 'Voir moins' : `Voir les ${recs.length} records`}</button>` : ''}</div>` : ''}
   ${stuck.length ? `<div class="card"><h2 style="margin-bottom:6px">À surveiller</h2>
     ${stuck.map((n) => `<div class="list-item"><span class="grow">${esc(n)}<br><span class="small muted">pas de progrès depuis 4 séances</span></span><span class="pill orange">stagne</span></div>`).join('')}
-    <p class="small muted" style="margin-top:10px">À ta prochaine séance, l'app te proposera d'alléger ou de changer d'exercice. Vérifie aussi ton sommeil et tes calories.</p></div>` : ''}
-  ${recs.length ? `<div class="card"><h2 class="with-ic" style="margin-bottom:6px">${ic('trophy', 'gold')}Records</h2>
-    ${recs.map((r) => `<div class="list-item"><span class="grow">${esc(r.name)}</span><b>${kg(r.w)} kg</b></div>`).join('')}</div>` : ''}`;
+    <p class="small muted" style="margin-top:10px">À ta prochaine séance, l'app te proposera d'alléger ou de changer d'exercice. Vérifie aussi ton sommeil et tes calories.</p></div>` : ''}`;
 }
 
 function bodyTab() {

@@ -64,15 +64,18 @@ function muscleVolumeCard() {
 /* ---------- Calendrier d'activité (style « contributions ») ---------- */
 function activityGrid(weeks = 18) {
   const today = dk(), start = addDays(weekStart(today), -7 * (weeks - 1));
-  const byDay = {};
-  for (const s of S.sessions) byDay[s.date] = (byDay[s.date] || 0) + 1;
+  const byDay = {}, idOf = {};
+  for (const s of S.sessions) { byDay[s.date] = (byDay[s.date] || 0) + 1; idOf[s.date] = s.id; }
   const cols = [];
   for (let w = 0; w < weeks; w++) {
     const days = [];
     for (let d = 0; d < 7; d++) {
       const k = addDays(start, w * 7 + d);
       const n = byDay[k] || 0;
-      days.push(`<i class="${k > today ? 'fut' : n ? (n > 1 ? 'l2' : 'l1') : ''}${k === today ? ' today' : ''}" title="${fmtDate(k, { day: 'numeric', month: 'short' })}${n ? ` · ${n} séance${n > 1 ? 's' : ''}` : ''}"></i>`);
+      const cls = `${k > today ? 'fut' : n ? (n > 1 ? 'l2' : 'l1') : ''}${k === today ? ' today' : ''}`;
+      const tip = `${fmtDate(k, { weekday: 'long', day: 'numeric', month: 'long' })}${n ? ` · ${n} séance${n > 1 ? 's' : ''}` : ''}`;
+      // un jour avec séance s'ouvre d'un geste sur son détail
+      days.push(n ? `<i role="button" tabindex="0" class="${cls}" data-action="session-open" data-id="${idOf[k]}" aria-label="${tip}"></i>` : `<i class="${cls}" title="${tip}"></i>`);
     }
     const first = addDays(start, w * 7);
     const label = (w === 0 || first.slice(8) <= '07') && w < weeks - 2 ? fmtDate(first, { month: 'short' }).replace('.', '') : '';

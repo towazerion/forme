@@ -88,41 +88,62 @@ const CATALOG = {
   'Fessiers': [['Hip thrust machine', 8, 10, 12, 5], ['Hip thrust barre', 8, 10, 12, 5], ['Abducteurs machine', 12, 15, 20, 5], ['Glute bridge', 10, 12, 15, 2.5]],
   'Mollets': [['Mollets (machine)', 12, 15, 20, 5], ['Mollets à la presse', 12, 15, 20, 5], ['Mollets assis', 12, 15, 20, 5]],
 };
-/* Icône de muscle : petite silhouette avec la zone travaillée en couleur. */
+/* ---------- Anatomie ----------
+   Une silhouette de face et une de dos, découpées en vraies zones musculaires.
+   On ne dessine que la moitié gauche ; la droite est son reflet exact (symétrie parfaite).
+   Repère : 100 × 214, axe du corps en x = 50. */
 const MUSCLES = {
-  'Pectoraux': { c: '#ff5a5f', z: ['chest'] },
-  'Épaules': { c: '#ff9f1c', z: ['shoulders'] },
-  'Triceps': { c: '#f4b400', z: ['arms'] },
-  'Dos (tirage vertical)': { c: '#3a86ff', z: ['back'] },
-  'Dos (tirage horizontal)': { c: '#2667cc', z: ['back'] },
-  'Arrière d\'épaule': { c: '#e8590c', z: ['shoulders'] },
-  'Biceps': { c: '#7b4dff', z: ['arms'] },
-  'Abdos': { c: '#12b886', z: ['abs'] },
-  'Quadriceps': { c: '#20c997', z: ['thighs'] },
-  'Ischios': { c: '#1098ad', z: ['thighs'] },
-  'Fessiers': { c: '#e64980', z: ['glutes'] },
-  'Mollets': { c: '#868e96', z: ['calves'] },
+  'Pectoraux': { v: 'f', z: ['chest'] },
+  'Épaules': { v: 'f', z: ['delt'] },
+  'Triceps': { v: 'b', z: ['tri'] },
+  'Dos (tirage vertical)': { v: 'b', z: ['lats'] },
+  'Dos (tirage horizontal)': { v: 'b', z: ['traps', 'lats'] },
+  'Arrière d\'épaule': { v: 'b', z: ['delt'] },
+  'Biceps': { v: 'f', z: ['bi'] },
+  'Abdos': { v: 'f', z: ['abs', 'obl'] },
+  'Quadriceps': { v: 'f', z: ['quads'] },
+  'Ischios': { v: 'b', z: ['hams'] },
+  'Fessiers': { v: 'b', z: ['glutes'] },
+  'Mollets': { v: 'b', z: ['calves'] },
 };
-const ZONES = {
-  head: '<circle cx="12" cy="3" r="2"/>',
-  shoulders: '<ellipse cx="7.4" cy="6.9" rx="1.7" ry="1.3"/><ellipse cx="16.6" cy="6.9" rx="1.7" ry="1.3"/>',
-  chest: '<path d="M8.9 6.3h6.2c.5 0 .8.4.7.9l-.4 2.4c-.1.4-.4.6-.8.6H9.4c-.4 0-.7-.2-.8-.6l-.4-2.4c-.1-.5.2-.9.7-.9z"/>',
-  back: '<path d="M8.6 6.2h6.8l.3 4.8-1.6 2H9.9l-1.6-2z"/>',
-  arms: '<rect x="5.2" y="8.4" width="2" height="4" rx="1"/><rect x="16.8" y="8.4" width="2" height="4" rx="1"/>',
-  forearms: '<rect x="4.9" y="12.7" width="1.6" height="3.4" rx=".8"/><rect x="17.5" y="12.7" width="1.6" height="3.4" rx=".8"/>',
-  abs: '<rect x="10" y="10.4" width="4" height="3.4" rx="1"/>',
-  glutes: '<path d="M8.9 14h6.2l.3 1.8H8.6z"/>',
-  thighs: '<rect x="8.8" y="16.1" width="2.9" height="4" rx="1.2"/><rect x="12.3" y="16.1" width="2.9" height="4" rx="1.2"/>',
-  calves: '<rect x="9.1" y="20.5" width="2.3" height="3" rx="1"/><rect x="12.6" y="20.5" width="2.3" height="3" rx="1"/>',
+/* Contour (moitié gauche) : tronc + jambe d'un seul trait, bras à part. */
+const SIL_TORSO = 'M50.6 22H46.2C46.2 24.8 45.8 27 44.9 28.6C41.2 30 36.4 31 32.2 32.4C27.2 34.2 25 38.6 25.2 43.8C25.4 47.8 27.1 50.8 30.2 52C31.1 53.2 31.6 55.2 31.8 58C32.2 66 33.8 74 34.6 82C34.8 88 33.4 94 32.6 100C31.4 112 31.6 130 33.4 146C34 152 34.2 156 34.4 160C33.2 168 33.4 178 35 188C35.8 194 36.4 198 36.6 202C35 205 34.6 208 36 209.6H45.8C46.8 208 46.6 205 45.6 202C45.8 196 46.2 190 46.4 184C47 176 46.8 168 46 162C46.6 156 47.2 152 47.6 148C48.4 136 49.2 120 49.6 108L50.6 104Z';
+const SIL_ARM = 'M28 46C29 52 28.5 60 27.5 68C27.1 72 26.7 75 26.3 78C26.1 86 25.3 94 24.1 102C23.9 104 23.9 106 24.1 108C24.7 111 24.3 116 22.5 119C21.1 121 18.9 120.6 18.5 118C18.1 114 18.5 110 19.1 107.4C18.5 100 17.9 92 18.7 84C19.1 80 19.5 78 19.9 76C19.1 68 19.5 58 21.5 48C22.5 44 25.5 43 28 46Z';
+/* Zones : polygones simples, découpés par le contour. Ils se partagent le plan sans se chevaucher. */
+const ARM_Z = { delt: '20,24 37,28 35,40 30.5,52 10,50', fore: '10,77 30,77 30,106 10,106', hand: '10,106 30,106 30,125 10,125' };
+const BODY_Z = {
+  f: { neck: '36,8 50,8 50,28 37,28', ...ARM_Z, bi: '10,50 30.5,52 30,77 10,77',
+    chest: '37,28 50,28 50,58.5 42,61.5 33,57 30.5,52 35,40', abs: '42,61.5 50,61 50,99 42,97',
+    obl: '30.5,52 33,57 42,61.5 42,97 30.5,100', quads: '30.5,100 42,97 50,99 50,157 20,157 20,128 30.5,128',
+    shin: '20,157 50,157 50,201 20,201', foot: '20,201 50,201 50,215 20,215' },
+  b: { traps: '44,8 50,8 50,58 44,47 35,40 37,28', ...ARM_Z, tri: '10,50 30.5,52 30,77 10,77',
+    lats: '30.5,52 35,40 44,47 48,60 41,74 36,90 30.5,90', low: '48,60 50,58 50,96 34,98 30.5,98 30.5,90 36,90 41,74',
+    glutes: '30.5,98 34,98 50,96 50,124 30.5,124', hams: '30.5,124 50,124 50,157 20,157 20,128 30.5,128',
+    calves: '20,157 50,157 50,193 20,193', ankle: '20,193 50,193 50,201 20,201', foot: '20,201 50,201 50,215 20,215' },
 };
+const BODY_SKIN = ['neck', 'hand', 'foot', 'ankle'];
+const BODY_LINES = { f: '<path d="M42 70.5H50M42 79.5H50M42 88.5H50"/>', b: '' };
+let bodyN = 0;
+/** Silhouette d'une vue ; cls(zone) donne la classe de chaque zone (« on », « tired »…). */
+function bodySvg(view, cls, viewBox = '12 0 76 214') {
+  const id = `bd${++bodyN}`, M = 'matrix(-1 0 0 1 100 0)';
+  const Z = BODY_Z[view];
+  const half = Object.entries(Z).map(([z, p]) => `<polygon class="bz-${z} ${BODY_SKIN.includes(z) ? 'skin' : cls(z) || ''}" points="${p}"/>`).join('');
+  const cuts = Object.entries(Z).filter(([z]) => !BODY_SKIN.includes(z)).map(([, p]) => `<polygon points="${p}"/>`).join('') + BODY_LINES[view];
+  // un clipPath n'accepte pas de groupe : la transformation va sur chaque forme
+  const sil = [SIL_TORSO, SIL_ARM].map((d) => `<path d="${d}"/><path d="${d}" transform="${M}"/>`).join('');
+  return `<svg viewBox="${viewBox}" aria-hidden="true"><defs>
+    <clipPath id="${id}c">${sil}</clipPath>
+    <mask id="${id}m" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="216"><rect width="100" height="216" fill="#fff"/><g fill="none" stroke="#000" stroke-width="1.5" stroke-linejoin="round">${cuts}<g transform="${M}">${cuts}</g></g></mask></defs>
+    <ellipse class="skin" cx="50" cy="12.6" rx="7.8" ry="10"/>
+    <g mask="url(#${id}m)"><g clip-path="url(#${id}c)">${half}<g transform="${M}">${half}</g></g></g></svg>`;
+}
+/* Cadrage des petites icônes : haut du corps, tronc, jambes ou bas des jambes. */
+const BADGE_CROP = { 'Abdos': '4 22 92 92', 'Quadriceps': '4 86 92 92', 'Ischios': '4 86 92 92', 'Fessiers': '4 74 92 92', 'Mollets': '4 116 92 92' };
 function muscleBadge(group, size = 30) {
   const m = MUSCLES[group];
-  if (!m) return `<span class="mbadge" style="--mc:#8e8e93;width:${size}px;height:${size}px"><svg viewBox="0 0 24 24">${IC.dumbbell}</svg></span>`;
-  // dos et pectoraux occupent la même zone du torse : on n'en dessine qu'un
-  const skip = m.z.includes('back') ? 'chest' : 'back';
-  const base = Object.entries(ZONES).filter(([z]) => z !== skip && !m.z.includes(z)).map(([, d]) => d).join('');
-  return `<span class="mbadge" style="--mc:${m.c};width:${size}px;height:${size}px" title="${esc(group)}"><svg viewBox="0 0 24 24" aria-hidden="true">
-    <g class="mb-base">${base}</g><g class="mb-hot">${m.z.map((z) => ZONES[z]).join('')}</g></svg></span>`;
+  if (!m) return `<span class="mbadge none" style="width:${size}px;height:${size}px"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="mb-ic">${IC.dumbbell}</g></svg></span>`;
+  return `<span class="mbadge" style="width:${size}px;height:${size}px" title="${esc(group)}">${bodySvg(m.v, (z) => (m.z.includes(z) ? 'on' : ''), BADGE_CROP[group] || '4 2 92 92')}</span>`;
 }
 
 const groupOf = (name) => Object.keys(CATALOG).find((g) => CATALOG[g].some(([n]) => norm(n) === norm(name))) || null;

@@ -148,18 +148,16 @@ const shortGroup = (g) => g.replace(/ \(.*\)/, '').replace('Arrière d\'épaule'
 /** « Pectoraux, Dos » : noms courts, sans doublon (les deux dos ne font qu'un). */
 const groupsTxt = (gs) => [...new Set(gs.map(shortGroup))].join(', ');
 const leftTxt = (h) => (h >= 24 ? `~${Math.round(h / 24)} j` : `~${h} h`);
-/** Silhouettes face et dos, chaque muscle coloré selon sa récupération. */
-const FACE = { chest: ['Pectoraux'], shoulders: ['Épaules'], arms: ['Biceps'], abs: ['Abdos'], thighs: ['Quadriceps'], calves: ['Mollets'] };
-const BACK = { back: ['Dos (tirage vertical)', 'Dos (tirage horizontal)'], shoulders: ['Arrière d\'épaule'], arms: ['Triceps'], glutes: ['Fessiers'], thighs: ['Ischios'], calves: ['Mollets'] };
-function bodyMap(rec, map, label) {
+/** Silhouettes face et dos : chaque zone prend l'état de récupération du muscle qui la couvre. */
+function bodyMap(rec, view, label) {
   const rank = { ready: 0, mid: 1, tired: 2 };
-  const zones = Object.keys(ZONES).filter((z) => z !== (map === FACE ? 'back' : 'chest') && !(map === FACE && z === 'glutes'));
-  const shapes = zones.map((z) => {
-    const gs = map[z];
-    const st = gs ? gs.map((g) => recState(rec, g)).sort((a, b) => rank[b] - rank[a])[0] : 'none';
-    return `<g class="bz ${gs ? st : 'none'}">${ZONES[z]}</g>`;
-  }).join('');
-  return `<figure class="body-map"><svg viewBox="2 0 20 24" aria-hidden="true">${shapes}</svg><figcaption>${label}</figcaption></figure>`;
+  const groupsOf = (z) => Object.keys(MUSCLES).filter((g) => MUSCLES[g].v === view && MUSCLES[g].z.includes(z));
+  const cls = (z) => {
+    const gs = groupsOf(z);
+    if (!gs.length) return 'off';
+    return gs.map((g) => recState(rec, g)).sort((a, b) => rank[b] - rank[a])[0];
+  };
+  return `<figure class="body-map">${bodySvg(view, cls)}<figcaption>${label}</figcaption></figure>`;
 }
 function recoveryCard() {
   const rec = recovery();
@@ -173,7 +171,7 @@ function recoveryCard() {
   const busy = Object.entries(merged).map(([k, v]) => [k, v[1], v[0]]).sort((a, b) => b[1].left - a[1].left);
   return `<div class="card recovery">
     <div class="row between" style="margin-bottom:6px"><h2>Récupération</h2><span class="pill ${busy.length ? 'orange' : 'green'}">${busy.length ? `${busy.length} en récup` : 'tout est prêt'}</span></div>
-    <div class="body-maps">${bodyMap(rec, FACE, 'Face')}${bodyMap(rec, BACK, 'Dos')}</div>
+    <div class="body-maps">${bodyMap(rec, 'f', 'Face')}${bodyMap(rec, 'b', 'Dos')}</div>
     <div class="legend center"><span><i class="lg-ready"></i>prêt</span><span><i class="lg-mid"></i>en récupération</span><span><i class="lg-tired"></i>fatigué</span></div>
     ${busy.length ? busy.map(([k, o, g]) => `<div class="list-item">${muscleBadge(g, 28)}<span class="grow">${esc(k)}</span><span class="small muted">prêt dans ${leftTxt(o.left)}</span></div>`).join('')
       : '<p class="small muted center" style="margin-top:8px">Tous tes muscles ont récupéré : tu peux tout travailler.</p>'}
