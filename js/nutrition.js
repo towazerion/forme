@@ -1,0 +1,302 @@
+'use strict';
+/* Forme · nutrition.js : Nutrition : scanner, quantités au gramme, suivi du jour.
+   Les fichiers js/*.js se chargent dans l'ordre d'index.html et partagent leurs variables. */
+
+/* ---------- Scanner un code-barres (Open Food Facts) ----------
+   La caméra lit le code (BarcodeDetector de Chrome Android). Seul le code-barres est envoyé à
+   Open Food Facts, base ouverte et gratuite, pour obtenir calories et protéines.
+   Fiabilité : image HD, mise au point continue, léger zoom, lecture limitée à la zone visée,
+   code accepté seulement si sa clé de contrôle est bonne et qu'il est lu deux fois de suite.
+   En secours : une photo (mise au point de l'appareil photo) ou les chiffres tapés. */
+const SCAN = { stream: null, timer: null, last: '', det: null };
+function stopScan() {
+  clearInterval(SCAN.timer); SCAN.timer = null; SCAN.last = '';
+  SCAN.stream?.getTracks().forEach((t) => t.stop()); SCAN.stream = null;
+}
+/** Clé de contrôle EAN-13 / EAN-8 / UPC-A : écarte les lectures fausses. */
+function validEAN(code) {
+  if (!/^(\d{8}|\d{12}|\d{13})$/.test(code)) return false;
+  const d = code.split('').map(Number), check = d.pop();
+  const sum = d.reverse().reduce((s, n, i) => s + n * (i % 2 ? 1 : 3), 0);
+  return (10 - (sum % 10)) % 10 === check;
+}
+async function scanDetector() {
+  if (SCAN.det) return SCAN.det;
+  if (!('BarcodeDetector' in window)) return null;
+  const want = ['ean_13', 'ean_8', 'upc_a', 'upc_e'];
+  const have = await BarcodeDetector.getSupportedFormats?.().catch(() => want) || want;
+  const formats = want.filter((f) => have.includes(f));
+  if (!formats.length) return null;
+  SCAN.det = new BarcodeDetector({ formats });
+  return SCAN.det;
+}
+function scanMsg(t) { const m = $('#scan-msg'); if (m) m.textContent = t; }
+/** Un code lu : on vérifie, puis on cherche le produit. */
+function scanHit(raw, sure = false) {
+  const code = String(raw).replace(/\D/g, '');
+  if (!validEAN(code)) return false;
+  if (!sure && SCAN.last !== code) { SCAN.last = code; return false; } // le même code deux fois de suite
+  stopScan(); buzz(40); if (S.settings.sound !== false) beep(1200, 0.08);
+  lookupBarcode(code);
+  return true;
+}
+async function openScanner() {
+  const det = await scanDetector();
+  const cam = !!(det && navigator.mediaDevices?.getUserMedia);
+  $('#sheet-title').textContent = 'Scanner un produit';
+  $('#sheet-body').innerHTML = `
+    ${cam ? '<div class="scan-view"><video id="scan-video" playsinline muted></video><i class="scan-frame"></i></div>' : ''}
+    <p class="small muted center" id="scan-msg">${cam ? 'Démarrage de la caméra…' : 'La lecture en direct n\'est pas disponible ici : prends le code en photo ou tape les chiffres.'}</p>
+    ${det ? `<label class="tinted block scan-photo">${ic('camera')}Prendre le code en photo<input id="scan-file" type="file" accept="image/*" capture="environment" hidden></label>` : ''}
+    <div class="row nowrap" style="gap:8px;margin-top:10px"><input id="scan-code" class="grow" inputmode="numeric" placeholder="Chiffres sous le code-barres" autocomplete="off">
+      <button class="tinted" data-action="scan-lookup">Chercher</button></div>
+    <button class="plain block" data-action="meal-back" style="margin-top:6px">Retour à la liste</button>`;
+  showSheet();
+  $('#scan-file')?.addEventListener('change', (e) => scanPhoto(e.target.files?.[0]));
+  if (!cam) return;
+  try {
+    SCAN.stream = await navigator.mediaDevices.getUserMedia({ audio: false,
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+    const v = $('#scan-video'); if (!v) return stopScan();
+    v.srcObject = SCAN.stream; await v.play();
+    // mise au point continue et léger zoom si le téléphone le permet (un code-barres est petit)
+    const track = SCAN.stream.getVideoTracks()[0], caps = track.getCapabilities?.() || {}, adv = {};
+    if (caps.focusMode?.includes('continuous')) adv.focusMode = 'continuous';
+    if (caps.zoom) adv.zoom = Math.min(caps.zoom.max, Math.max(caps.zoom.min, 1.6));
+    if (Object.keys(adv).length) await track.applyConstraints({ advanced: [adv] }).catch(() => {});
+    scanMsg('Vise le code-barres, à 10–15 cm, bien éclairé');
+    // on lit seulement la bande du milieu, agrandie : plus rapide et plus fiable
+    const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
+    let busy = false, tries = 0;
+    SCAN.timer = setInterval(async () => {
+      if (busy || !SCAN.stream || v.readyState < 2 || !v.videoWidth) return;
+      busy = true;
+      try {
+        const W = v.videoWidth, H = v.videoHeight, cw = Math.round(W * 0.8), ch = Math.round(H * 0.45);
+        cv.width = cw; cv.height = ch;
+        cx.drawImage(v, (W - cw) / 2, (H - ch) / 2, cw, ch, 0, 0, cw, ch);
+        let codes = await det.detect(cv).catch(() => []);
+        if (!codes.length && ++tries % 3 === 0) codes = await det.detect(v).catch(() => []); // image entière, de temps en temps
+        for (const c of codes) if (scanHit(c.rawValue)) return;
+        if (tries === 40) scanMsg('Toujours rien ? Rapproche-toi, ou prends le code en photo.');
+      } finally { busy = false; }
+    }, 180);
+  } catch (e) {
+    stopScan();
+    scanMsg(e?.name === 'NotAllowedError' ? 'Caméra refusée : autorise-la dans les réglages du site, ou prends le code en photo.' : 'Caméra indisponible : prends le code en photo ou tape les chiffres.');
+  }
+}
+/** Secours : une photo nette (mise au point de l'appareil photo), lue en entier. */
+async function scanPhoto(file) {
+  if (!file) return;
+  stopScan(); scanMsg('Lecture de la photo…');
+  try {
+    const det = await scanDetector(), img = await createImageBitmap(file);
+    const codes = await det.detect(img);
+    for (const c of codes) if (scanHit(c.rawValue, true)) return;
+    scanMsg(codes.length ? 'Code illisible : reprends la photo plus près, ou tape les chiffres.' : 'Aucun code trouvé : cadre-le bien au centre, ou tape les chiffres.');
+  } catch (e) { scanMsg('Photo illisible : tape les chiffres sous le code-barres.'); }
+}
+async function lookupBarcode(code) {
+  code = String(code).replace(/\D/g, '');
+  if (code.length === 12) code = `0${code}`; // UPC-A → EAN-13
+  if (code.length < 8) { toast('Code-barres incomplet'); return; }
+  if (!$('#scan-msg')) openScanner();
+  const field = $('#scan-code'); if (field) field.value = code;
+  scanMsg(`Code ${code} lu · recherche du produit…`);
+  try {
+    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name_fr,product_name,generic_name_fr,brands,nutriments,serving_quantity`);
+    const d = await r.json();
+    const pr = d.product, n = pr?.nutriments || {};
+    const kj = n['energy-kj_100g'] ?? n.energy_100g;
+    const k100 = n['energy-kcal_100g'] ?? (kj != null ? kj / 4.184 : null);
+    if (d.status !== 1 || !pr) { scanMsg(`Code ${code} lu, mais produit absent d'Open Food Facts. Ajoute-le en repas perso.`); return; }
+    if (k100 == null) { scanMsg(`Produit trouvé, mais sans calories renseignées. Ajoute-le en repas perso.`); return; }
+    const g = +pr.serving_quantity > 0 && +pr.serving_quantity < 1000 ? Math.round(+pr.serving_quantity) : 100;
+    const name = (pr.product_name_fr || pr.product_name || pr.generic_name_fr || 'Produit').trim(), brand = (pr.brands || '').split(',')[0].trim();
+    openPortion({ name: `${name}${brand && !name.toLowerCase().includes(brand.toLowerCase()) ? ` · ${brand}` : ''}`, kcal: Math.round(k100 * g / 100), p: Math.round((n.proteins_100g || 0) * g / 10) / 10,
+      c: Math.round((n.carbohydrates_100g || 0) * g / 10) / 10, f: Math.round((n.fat_100g || 0) * g / 10) / 10, g, unit: 'g', mode: 'g' });
+  } catch (e) {
+    scanMsg('Pas de connexion : réessaie dans un instant, ou ajoute-le en repas perso.');
+  }
+}
+function openMealSheet() {
+  stopScan();
+  UI.mealSlot = UI.mealSlot || slotNow();
+  $('#sheet-title').textContent = 'Ajouter un repas';
+  $('#sheet-body').innerHTML = `
+    <div class="chips" style="margin-top:10px">${SLOTS.map((s) => `<button class="chip ${s === UI.mealSlot ? 'on' : ''}" data-action="meal-slot" data-s="${s}">${s}</button>`).join('')}</div>
+    <div class="row nowrap" style="gap:8px;margin-top:10px"><input id="meal-q" class="grow" type="search" placeholder="Rechercher (pâtes, poulet…)" autocomplete="off">
+      <button class="icon scan-btn" data-action="scan" aria-label="Scanner un code-barres">${ic('barcode')}</button></div>
+    <div id="meal-list" class="food-list">${mealListHTML()}</div>
+    <div class="section-label">Repas perso</div>
+    <div class="custom-meal">
+      <input id="meal-n" placeholder="Nom (ex. : pâtes bolognaise)" maxlength="40">
+      <div class="grid2" style="margin-top:8px"><label class="field"><span>Calories</span><input id="meal-k" type="number" inputmode="numeric" placeholder="kcal"></label>
+        <label class="field"><span>Protéines (g)</span><input id="meal-p" type="number" inputmode="numeric" placeholder="g"></label></div>
+      <label class="field" style="margin-top:8px"><span>Poids de cette portion (facultatif : pour régler en grammes ensuite)</span><input id="meal-g" type="number" inputmode="numeric" placeholder="g"></label>
+      <button class="tinted block" style="margin-top:10px" data-action="meal-custom">Ajouter ce repas</button>
+    </div>
+    <button class="plain block" data-action="sheet-close" style="margin-top:6px">Fermer</button>`;
+  showSheet();
+}
+
+/** Ajoute un ou plusieurs repas du jour (q = nombre de portions), avec fête si l'objectif est atteint. */
+function addMeals(list) {
+  const k = fday(), before = rankState().lp, sBefore = streak().n, wasOk = foodStatus(k) === 'ok';
+  S.meals = S.meals || {};
+  const day = (S.meals[k] = S.meals[k] || []);
+  for (const m of list) {
+    const q = m.q || 1;
+    day.push({ id: uid(), name: m.name, bk: Math.round(m.kcal), bp: round1(m.p || 0), q, kcal: Math.round(m.kcal * q), p: Math.round((m.p || 0) * q), slot: m.slot || UI.mealSlot || slotNow(),
+      ...(m.g ? { g: m.g, u: m.u || 'g', m: m.m || 'q' } : {}),
+      ...(m.c != null ? { bc: round1(m.c), bf: round1(m.f || 0), c: Math.round(m.c * q), f: Math.round((m.f || 0) * q) } : {}) });
+  }
+  save(); render();
+  const nowOk = foodStatus(k) === 'ok', added = list.reduce((s, m) => s + Math.round(m.kcal * (m.q || 1)), 0);
+  if (nowOk && !wasOk) toast('Objectif calories atteint !');
+  else toast(list.length > 1 ? `${list.length} aliments : +${added} kcal` : `${list[0].name} : +${added} kcal`);
+  if (nowOk && !wasOk) { rankAfter(before); streakAfter(sBefore); }
+}
+const addMeal = (name, kcal, p, q = 1, extra = {}) => addMeals([{ name, kcal, p, q, ...extra }]);
+
+/* ---------- Quantité d'un aliment : en portions, ou au gramme près ----------
+   P = { name, kcal, p (pour 1 portion), g (grammes d'une portion, si connu), unit ('g' ou 'ml'), mode ('q' ou 'g'), q (nb de portions) }.
+   En grammes, q = grammes / g : tout le reste du calcul ne change pas. */
+const fmtQ = (q) => (q === 0.5 ? '½' : q === 1.5 ? '1½' : q === 2.5 ? '2½' : String(round1(q)).replace('.', ','));
+const mealQty = (m) => (m.m === 'g' && m.g ? `${Math.round(m.q * m.g)} ${m.u || 'g'}` : m.q && m.q !== 1 ? `× ${fmtQ(m.q)}` : '');
+const portionGrams = (P) => Math.round(P.q * P.g);
+function portionNums() {
+  const P = UI.portion;
+  return { kc: Math.round(P.kcal * P.q), pr: Math.round(P.p * P.q), cc: P.c != null ? Math.round(P.c * P.q) : null, ff: P.f != null ? Math.round(P.f * P.q) : null };
+}
+/** « 25 g de protéines », ou les 3 macros quand on les connaît. */
+const macroLine = ({ pr, cc, ff }) => (cc == null ? `${pr} g de protéines`
+  : `<i class="mdot p"></i>${pr} g prot. <i class="mdot c"></i>${cc} g gluc. <i class="mdot f"></i>${ff} g lip.`);
+function portionHTML() {
+  const P = UI.portion, N = portionNums(), { kc } = N, u = P.unit || 'g', byG = P.mode === 'g' && P.g;
+  const per100 = P.g ? Math.round((P.kcal / P.g) * 100) : 0;
+  // repères rapides : en grammes, des quantités rondes autour d'une portion
+  const gChips = P.g ? [...new Set([0.5, 1, 1.5, 2].map((f) => Math.max(5, Math.round((P.g * f) / (P.g >= 100 ? 50 : 10)) * (P.g >= 100 ? 50 : 10))))] : [];
+  return `<div class="portion">
+    <div class="portion-name">${esc(P.name)}</div>
+    <div class="portion-val"><b id="pv-k">${kc}</b><small>kcal</small><span id="pv-p">${macroLine(N)}</span></div>
+    ${P.g ? `<div class="seg mini portion-mode" role="tablist">
+      <button class="${byG ? '' : 'on'}" data-action="portion-mode" data-m="q">Portions</button>
+      <button class="${byG ? 'on' : ''}" data-action="portion-mode" data-m="g">${u === 'ml' ? 'Millilitres' : 'Grammes'}</button></div>` : ''}
+    ${byG ? `
+    <div class="stepper-row">
+      <button class="step-btn" data-action="portion-g" data-d="-10" aria-label="Moins 10">${ic('minus')}</button>
+      <label class="portion-q grams"><input id="portion-g" type="number" inputmode="numeric" min="1" max="3000" value="${portionGrams(P)}" aria-label="Quantité en ${u}"><small>${u} · touche pour taper</small></label>
+      <button class="step-btn" data-action="portion-g" data-d="10" aria-label="Plus 10">${ic('plus')}</button>
+    </div>
+    <div class="chips center">${gChips.map((g) => `<button class="chip ${portionGrams(P) === g ? 'on' : ''}" data-action="portion-gset" data-g="${g}">${g} ${u}</button>`).join('')}</div>
+    <p class="small muted center" style="margin-top:8px">100 ${u} = ${per100} kcal</p>` : `
+    <div class="stepper-row">
+      <button class="step-btn" data-action="portion-step" data-d="-0.5" aria-label="Moins">${ic('minus')}</button>
+      <div class="portion-q"><b>${fmtQ(P.q)}</b><small>portion${P.q > 1 ? 's' : ''}${P.g ? ` · ${portionGrams(P)} ${u}` : ''}</small></div>
+      <button class="step-btn" data-action="portion-step" data-d="0.5" aria-label="Plus">${ic('plus')}</button>
+    </div>
+    <div class="chips center">${[0.5, 1, 1.5, 2, 3].map((q) => `<button class="chip ${P.q === q ? 'on' : ''}" data-action="portion-q" data-q="${q}">${fmtQ(q)}</button>`).join('')}</div>
+    <p class="small muted center" style="margin-top:8px">1 portion = ${P.g ? `${P.g} ${u} · ` : ''}${P.kcal} kcal</p>`}
+    <button class="primary block big" data-action="portion-ok" style="margin-top:10px">${P.id ? 'Enregistrer' : `Ajouter · ${kc} kcal`}</button>
+    ${P.id ? '<button class="plain block danger-text" data-action="portion-del" style="margin-top:6px">Supprimer ce repas</button>' : '<button class="plain block" data-action="meal-back" style="margin-top:6px">Retour à la liste</button>'}
+  </div>`;
+}
+function openPortion(P) {
+  stopScan();
+  UI.portion = { q: 1, ...P };
+  if (!UI.portion.g) UI.portion.mode = 'q';
+  else if (!UI.portion.mode) UI.portion.mode = 'g'; // un aliment qui se pèse : en grammes d'abord
+  $('#sheet-title').textContent = P.id ? 'Modifier la quantité' : 'Quelle quantité ?';
+  $('#sheet-body').innerHTML = portionHTML();
+  showSheet();
+}
+const refreshPortion = () => { $('#sheet-body').innerHTML = portionHTML(); };
+/** Pendant la saisie au clavier : on met à jour les chiffres sans redessiner (le clavier reste ouvert). */
+function typePortionGrams(v) {
+  const P = UI.portion, g = Math.min(3000, Math.max(0, num(v) || 0));
+  P.q = g / P.g;
+  const N = portionNums(), { kc } = N;
+  $('#pv-k').textContent = kc; $('#pv-p').innerHTML = macroLine(N);
+  const ok = $('[data-action="portion-ok"]'); if (ok && !P.id) ok.textContent = `Ajouter · ${kc} kcal`;
+  document.querySelectorAll('[data-action="portion-gset"]').forEach((c) => c.classList.toggle('on', +c.dataset.g === Math.round(g)));
+}
+
+function snacksCard(v) {
+  const need = v === 'mid' || v === 'no';
+  // 4 idées qui changent chaque jour
+  const seed = daysBetween('2026-01-01', dk());
+  const pick = [...Array(4)].map((_, i) => SNACKS[(seed * 3 + i * 7) % SNACKS.length]).filter((x, i, a) => a.indexOf(x) === i);
+  return `<div class="card ${need ? 'snacks-need' : ''}">
+    <h2 class="with-ic" style="margin-bottom:4px">${ic('bulb', 'gold')}${need ? 'Il te manque des calories ?' : 'Idées pour atteindre tes calories'}</h2>
+    <p class="small muted" style="margin-bottom:4px">${need ? 'Une de ces collations avant de dormir suffit souvent.' : 'Des collations faciles, qui calent peu. Elles changent chaque jour.'}</p>
+    ${pick.map((s) => `<div class="list-item snack"><span class="grow"><b>${esc(s.n)}</b><br><span class="small muted">${esc(s.d)}</span></span>
+      <span class="snack-kcal"><b>${s.kcal}</b><small>kcal</small><small>${s.p} g prot.</small></span>
+      <button class="icon add-snack" data-action="meal-pick" data-name="${esc(s.n)}" data-kcal="${s.kcal}" data-p="${s.p}" aria-label="Ajouter ${esc(s.n)}">${ic('plus')}</button></div>`).join('')}
+  </div>`;
+}
+
+/* ---------- Nutrition : un seul geste par jour, et un conseil quand la courbe le justifie ---------- */
+VIEWS.food = () => {
+  const today = dk(), day = fday(), v = S.food[day], F = foodWeek(), adv = nutritionAdvice(), st = S.settings;
+  const opt = (key, label, icon) => `<button class="${v === key ? `on ${key}` : ''}" data-action="food" data-v="${key}">${ic(icon)}<span>${label}</span></button>`;
+  // 4 dernières semaines, du lundi au dimanche
+  const ws = addDays(weekStart(today), -21);
+  const month = [...Array(28)].map((_, i) => { const d = addDays(ws, i); return `<i class="${d > today ? 'future' : foodStatus(d) || ''} ${d === today ? 'today' : ''} ${d === day ? 'sel' : ''}" ${d <= today ? `data-action="food-day" data-d="${d}" role="button" tabindex="0" aria-label="${+d.slice(8)}/${d.slice(5, 7)}${foodStatus(d) ? ` : ${{ ok: 'objectif atteint', mid: 'presque', no: 'raté' }[foodStatus(d)] || ''}` : ''}"` : ''}></i>`; }).join('');
+  const last28 = [...Array(28)].map((_, i) => foodStatus(addDays(today, -i))).filter(Boolean);
+  const ok28 = last28.filter((x) => x === 'ok').length;
+  const meals = mealsOf(day), kc = kcalOf(day), pr = protOf(day);
+  const kPct = Math.min(100, Math.round((kc / st.kcal) * 100)), pPct = Math.min(100, Math.round((pr / st.protein) * 100));
+  const R = 52, C = 2 * Math.PI * R;
+  const status = foodStatus(day);
+  // valeurs affichées juste avant : l'anneau et les chiffres glissent de l'ancienne à la nouvelle
+  const pf = UI.prevFood?.day === day ? UI.prevFood : { kc: 0, kPct: 0 };
+  UI.prevFood = { day, kc, kPct };
+  const dayLabel = day === today ? 'Aujourd\'hui' : day === addDays(today, -1) ? 'Hier' : fmtDate(day, { weekday: 'long', day: 'numeric', month: 'long' });
+  return `
+  <div class="card">
+    <div class="day-nav"><button class="icon" data-action="food-day" data-d="${addDays(day, -1)}" aria-label="Jour précédent">${ic('chevL')}</button>
+      <b>${dayLabel}</b>
+      <button class="icon" data-action="food-day" data-d="${addDays(day, 1)}" ${day >= today ? 'disabled' : ''} aria-label="Jour suivant">${ic('chevR')}</button></div>
+    ${day !== today ? '<p class="small muted center" style="margin:-4px 0 10px">Tu complètes un jour passé : tout compte pour ta série et ton rang.</p>' : ''}
+    <div class="row nowrap" style="gap:16px">
+      <div class="ring ${kc >= st.kcal ? 'full' : ''}"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="${R}" class="ring-bg"/>
+        <circle cx="60" cy="60" r="${R}" class="ring-fg ${pf.kPct !== kPct ? 'anim' : ''}" style="stroke-dasharray:${C};stroke-dashoffset:${C * (1 - kPct / 100)};--from:${C * (1 - pf.kPct / 100)}"/></svg>
+        <div><b ${pf.kc !== kc ? `data-from="${pf.kc}"` : ''}>${kc}</b><small>/ ${st.kcal} kcal</small></div></div>
+      <div class="grow">
+        <div class="sub">Reste à manger</div>
+        <div class="metric"><span ${pf.kc !== kc ? `data-from="${Math.max(0, st.kcal - pf.kc)}"` : ''}>${Math.max(0, st.kcal - kc)}</span><small>kcal</small></div>
+        <div class="small muted" style="margin-top:8px">Protéines : <b style="color:var(--text)">${pr}</b> / ${st.protein} g</div>
+        <div class="bar thin" style="margin-top:6px"><i style="width:${pPct}%;background:var(--blue)"></i></div>
+        ${meals.some((m) => m.c != null) ? `<div class="macro-line"><span><i class="mdot c"></i>Gluc. <b>${carbOf(day)}</b> g</span><span><i class="mdot f"></i>Lip. <b>${fatOf(day)}</b> g</span></div>` : ''}
+      </div>
+    </div>
+    <button class="primary block big with-ic" style="margin-top:16px" data-action="meal-add">${ic('plus')}Ajouter un repas</button>
+    ${meals.length ? `<div class="meal-groups">${[...SLOTS, ''].map((slot) => {
+      const ms = meals.filter((m) => (SLOTS.includes(m.slot) ? m.slot : '') === slot);
+      if (!ms.length) return '';
+      return `<div class="meal-group"><div class="meal-group-head"><b>${slot || 'Autre'}</b><span>${ms.reduce((s, m) => s + m.kcal, 0)} kcal</span>
+          ${slot ? `<button class="icon" data-action="meal-add" data-s="${slot}" aria-label="Ajouter au ${esc(slot)}">${ic('plus')}</button>` : ''}</div>
+        ${ms.map((m) => `<div class="list-item meal"><button class="meal-tap grow" data-action="meal-edit" data-id="${m.id}"><b>${esc(m.name)}</b>${mealQty(m) ? ` <span class="pill">${mealQty(m)}</span>` : ''}<br><span class="small muted">${m.kcal} kcal${m.p ? ` · ${m.p} g prot.` : ''}</span></button>
+          <button class="icon" data-action="meal-del" data-id="${m.id}" aria-label="Supprimer">${ic('x')}</button></div>`).join('')}</div>`;
+    }).join('')}</div>` : ''}
+  </div>
+  <div class="card">
+    <h2 style="margin-bottom:2px">Pas envie de tout noter ?</h2>
+    <p class="small muted" style="margin-bottom:10px">Dis juste comment s'est passée ta journée.${!v && status ? ` D'après tes repas : ${{ ok: 'atteint', mid: 'presque' }[status] || ''}.` : ''}</p>
+    <div class="seg">${opt('ok', 'Atteint', 'check')}${opt('mid', 'Presque', 'minus')}${opt('no', 'Non', 'x')}</div>
+  </div>
+  ${snacksCard(v || status)}
+  ${adv ? `<div class="card"><h2 style="margin-bottom:4px">Conseil</h2><div class="note ${adv.tone}">${esc(adv.text)}</div>
+    ${adv.action ? `<button class="tinted block" style="margin-top:10px" data-action="${adv.action}">${esc(adv.label)}</button>` : ''}</div>` : ''}
+  <div class="card">
+    <div class="row between" style="margin-bottom:12px"><h2>7 derniers jours</h2><span class="pill ${F.ok >= 6 ? 'green' : ''}">${F.ok} / 7</span></div>
+    <div class="food-week">${F.days.map((d, i) => `<div><i class="${F.vals[i] || ''}"></i><span>${DAYS[fromKey(d).getDay()][0]}</span></div>`).join('')}</div>
+  </div>
+  <div class="card">
+    <div class="row between" style="margin-bottom:12px"><h2>4 semaines</h2><span class="small muted">${last28.length ? `objectif atteint ${ok28} jour${ok28 > 1 ? 's' : ''} sur ${last28.length} notés` : 'rien de noté'}</span></div>
+    <div class="food-month">${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((x) => `<span>${x}</span>`).join('')}${month}</div>
+    <div class="legend" style="margin-top:12px"><span><i style="background:var(--green)"></i>atteint</span><span><i style="background:var(--orange)"></i>presque</span><span><i style="background:#aeaeb2"></i>non</span></div>
+  </div>`;
+};

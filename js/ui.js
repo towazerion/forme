@@ -1,0 +1,175 @@
+'use strict';
+/* Forme · ui.js : Son, vibrations, minuteur de repos, petits composants (icônes, feuilles, mascotte).
+   Les fichiers js/*.js se chargent dans l'ordre d'index.html et partagent leurs variables. */
+
+/* =========================================================
+   Son, vibrations, minuteur de repos
+   ========================================================= */
+
+let audio;
+function beep(freq = 880, dur = 0.15, vol = 0.25) {
+  if (!S.settings.sound) return;
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.frequency.value = freq; o.type = 'sine';
+    g.gain.setValueAtTime(vol, audio.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + dur);
+    o.connect(g).connect(audio.destination);
+    o.start(); o.stop(audio.currentTime + dur);
+  } catch (e) { /* pas de son */ }
+}
+const buzz = (p) => { try { navigator.vibrate?.(p); } catch (e) { /* ignoré */ } };
+
+const T = { on: false, end: 0, label: '', lastSec: null };
+
+function startRest(sec, label) { Object.assign(T, { on: true, end: Date.now() + sec * 1000, label, lastSec: null }); updateTimer(); }
+function stopTimer() { T.on = false; updateTimer(); }
+
+function updateTimer() {
+  const el = $('#timerbar');
+  if (!T.on) { el.hidden = true; document.body.classList.remove('has-timer'); return; }
+  const left = Math.ceil((T.end - Date.now()) / 1000);
+  if (left <= 0) {
+    // Si l'app était cachée trop longtemps, on ne sonne pas en retard au retour.
+    if (document.visibilityState === 'visible' && left > -5) {
+      beep(1000, 0.2); setTimeout(() => beep(1300, 0.4), 220); buzz([200, 100, 200]);
+      toast('Repos terminé : série suivante');
+    }
+    stopTimer();
+    return;
+  }
+  if (left <= 3 && left !== T.lastSec) { beep(660, 0.08, 0.15); T.lastSec = left; }
+  el.hidden = false;
+  document.body.classList.add('has-timer');
+  el.classList.toggle('ending', left <= 3);
+  $('#tb-label').textContent = T.label;
+  $('#tb-time').textContent = fmtDur(left);
+}
+
+/* Écran allumé pendant la séance (Wake Lock), redemandé quand on revient sur l'app. */
+let wakeLock = null;
+async function keepAwake(on) {
+  try {
+    if (on && 'wakeLock' in navigator && !wakeLock && document.visibilityState === 'visible') {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => { wakeLock = null; });
+    } else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch (e) { wakeLock = null; }
+}
+
+/* Si l'app passe en arrière-plan pendant un repos : notification (avec vibration) à la fin du repos. */
+let bgTimer = null;
+document.addEventListener('visibilitychange', () => {
+  clearTimeout(bgTimer);
+  if (document.visibilityState === 'visible') {
+    if (S.active) keepAwake(true);
+    updateTimer();
+    return;
+  }
+  if (T.on && S.settings.notif && 'Notification' in window && Notification.permission === 'granted') {
+    bgTimer = setTimeout(() => {
+      navigator.serviceWorker?.ready.then((reg) => reg.showNotification('Repos terminé', {
+        body: 'Série suivante !', tag: 'forme-rest', renotify: true, vibrate: [200, 100, 200, 100, 200], icon: 'icons/icon-192.png', badge: 'icons/icon-192.png',
+      })).catch(() => {});
+    }, Math.max(0, T.end - Date.now()));
+  }
+});
+
+setInterval(() => {
+  updateTimer();
+  document.querySelectorAll('[data-since]').forEach((el) => { el.textContent = fmtDur((Date.now() - +el.dataset.since) / 1000); });
+}, 250);
+
+/* =========================================================
+   Petits composants
+   ========================================================= */
+
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toast._h);
+  toast._h = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+const bar = (value, goal) => `<div class="bar"><i style="width:${goal ? Math.max(0, Math.min(100, (value / goal) * 100)) : 0}%"></i></div>`;
+
+/** Feuille du bas avec un sélecteur − valeur + */
+const SH = { value: 0, step: 1, min: 0, max: 999, unit: '', onOk: null };
+function openStepper({ title, sub = '', value, step = 1, min = 0, max = 999, unit = '', ok = 'Valider', onOk, extra = '' }) {
+  Object.assign(SH, { value, step, min, max, unit, onOk });
+  $('#sheet-title').textContent = title;
+  $('#sheet-body').innerHTML = `${sub ? `<p class="muted" style="margin:6px 0 0">${esc(sub)}</p>` : ''}
+    <div class="stepper">
+      <button class="step-btn" data-action="step" data-d="-1" aria-label="Moins">${ic('minus')}</button>
+      <div class="step-val"><span id="step-val"></span><small>${esc(unit)}</small></div>
+      <button class="step-btn" data-action="step" data-d="1" aria-label="Plus">${ic('plus')}</button>
+    </div>
+    ${extra}
+    <button class="primary block big" data-action="sheet-ok">${esc(ok)}</button>
+    <button class="plain block" data-action="sheet-close" style="margin-top:6px">Annuler</button>`;
+  renderStep();
+  showSheet();
+}
+function renderStep(bump = false) {
+  const el = $('#step-val');
+  el.textContent = SH.step < 1 ? kg(SH.value) : String(SH.value);
+  if (bump) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+}
+function openChoices(title, items) {
+  $('#sheet-title').textContent = title;
+  $('#sheet-body').innerHTML = items.map((it) => `<button class="block choice" data-action="${it.action}" ${Object.entries(it.data || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')}>${it.html}</button>`).join('') +
+    '<button class="plain block" data-action="sheet-close" style="margin-top:6px">Annuler</button>';
+  showSheet();
+}
+function showSheet() {
+  const s = $('#sheet');
+  clearTimeout(closeSheet.t);
+  s.classList.remove('closing');
+  s.hidden = false;
+}
+function closeSheet() {
+  const s = $('#sheet');
+  stopScan();
+  if (s.hidden) return;
+  s.classList.add('closing');
+  clearTimeout(closeSheet.t);
+  closeSheet.t = setTimeout(() => { s.hidden = true; s.classList.remove('closing'); }, 240);
+}
+
+/* =========================================================
+   Vues
+   ========================================================= */
+
+/* Icônes au trait (style Lucide, 24×24) */
+const IC = {
+  home: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  progress: '<path d="M22 7 13.5 15.5 8.5 10.5 2 17"/><path d="M16 7h6v6"/>',
+  food: '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>',
+  settings: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+  minus: '<path d="M5 12h14"/>',
+  skip: '<path d="m6 17 5-5-5-5"/><path d="m13 17 5-5-5-5"/>',
+  up: '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
+  chevR: '<path d="m9 18 6-6-6-6"/>',
+  chevL: '<path d="m15 18-6-6 6-6"/>',
+  zap: '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
+  trophy: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
+  history: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
+  barcode: '<path d="M3 5v14"/><path d="M8 5v14"/><path d="M12 5v14"/><path d="M17 5v14"/><path d="M21 5v14"/>',
+  camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>',
+  shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
+  flame: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
+  dumbbell: '<path d="M14.4 14.4 9.6 9.6"/><path d="M18.66 21.51a2 2 0 1 1-2.83-2.82l-1.77 1.76a2 2 0 1 1-2.83-2.82l6.37-6.37a2 2 0 1 1 2.83 2.82l-1.77 1.77a2 2 0 1 1 2.83 2.83z"/><path d="m21.5 21.5-1.4-1.4"/><path d="M3.9 3.9 2.5 2.5"/><path d="M6.4 12.77a2 2 0 1 1-2.83-2.83l1.77-1.77a2 2 0 1 1-2.83-2.82l2.83-2.83a2 2 0 1 1 2.82 2.83l1.77-1.77a2 2 0 1 1 2.83 2.83z"/>',
+  swap: '<path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/>',
+  bulb: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',
+  play: '<path d="M6 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L7.5 3.64A1 1 0 0 0 6 4.5z"/>',
+  scale: '<path d="M12 3v18"/><path d="m19 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M3 7h1a17 17 0 0 0 8-2 17 17 0 0 0 8 2h1"/><path d="m5 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M7 21h10"/>',
+};
+const ic = (name, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${IC[name]}</svg>`;
+const TABS = [['home', 'Accueil'], ['food', 'Nutrition'], ['progress', 'Progrès'], ['settings', 'Réglages']];
+const TITLES = { home: 'Salut', food: 'Nutrition', progress: 'Progrès', settings: 'Réglages' };
+const VIEWS = {}, AFTER = {};

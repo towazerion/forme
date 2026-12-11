@@ -25,10 +25,11 @@ ctx.window = ctx; ctx.globalThis = ctx; ctx.addEventListener = () => {}; ctx.rem
 vm.createContext(ctx);
 
 const root = path.join(__dirname, '..');
-const src = ['foods.js', 'rank.js', 'app.js'].map((f) => fs.readFileSync(path.join(root, f), 'utf8')).join('\n;\n');
-vm.runInContext(`${src}
-;globalThis.T = { get S() { return S; }, set S(v) { S = v; }, UI, defaults, load, nextPrescription, stagnation, rankOf, rankKey, nextRank,
-  streak, foodStatus, kcalOf, targetAt, dk, addDays, roundTo, KEY, ELITE_LP, validEAN, platesFor, warmupSets, barOf, e1rm, bestE1rm, recovery, tplFatigue, fold, BASE, CIQUAL, FOODS, mealListHTML, liftFun };`, ctx, { filename: 'forme' });
+// Chaque fichier tourne comme un <script> séparé, dans l'ordre d'index.html (comme dans le navigateur).
+const order = [...fs.readFileSync(path.join(root, 'index.html'), 'utf8').matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
+for (const f of [...order, 'js/ciqual.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
+vm.runInContext(`globalThis.T = { get S() { return S; }, set S(v) { S = v; }, UI, defaults, load, nextPrescription, stagnation, rankOf, rankKey, nextRank,
+  streak, foodStatus, kcalOf, targetAt, dk, addDays, roundTo, KEY, ELITE_LP, validEAN, platesFor, warmupSets, barOf, e1rm, bestE1rm, recovery, tplFatigue, fold, BASE, CIQUAL, FOODS, save, BAK, BAK_DAY, mealListHTML, liftFun };`, ctx, { filename: 'export' });
 const T = ctx.T;
 
 /* ---------- Mini-outil de test ---------- */
@@ -200,6 +201,17 @@ test('anciennes données : complétées sans perte', () => {
   T.S = old; ctx.localStorage.setItem(T.KEY, JSON.stringify(old));
   const d = T.load();
   expect([d.settings.name, d.settings.kcal, d.sessions.length, d.weights.length, typeof d.meals, typeof d.library, d.onboarded], ['X', 2800, 1, 1, 'object', 'object', true]);
+});
+test('copie de secours : faite une fois par jour, reprise si la donnée est abîmée', () => {
+  const ls = ctx.localStorage;
+  ls.removeItem(T.BAK); ls.removeItem(T.BAK_DAY);
+  T.S = T.load(); T.S.settings.name = 'Hier'; ls.setItem(T.KEY, JSON.stringify(T.S));
+  T.S.settings.name = 'Aujourd\'hui'; T.save();
+  expect(JSON.parse(ls.getItem(T.BAK)).settings.name, 'Hier');
+  T.S.settings.name = 'Plus tard'; T.save();
+  expect(JSON.parse(ls.getItem(T.BAK)).settings.name, 'Hier', 'une seule copie par jour :');
+  ls.setItem(T.KEY, '{"settings": {"na');   // écriture coupée
+  expect(T.load().settings.name, 'Hier');
 });
 test('les valeurs par défaut ne contiennent rien de perso', () => {
   const d = T.defaults();

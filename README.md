@@ -19,7 +19,7 @@ L'app dit quoi faire, l'utilisateur valide. Pendant l'entraînement, on ne saisi
 
 ### Nutrition (onglet séparé)
 - Les repas du jour : anneau de calories, reste à manger, protéines, glucides et lipides. « Ajouter un repas » propose tes repas fréquents, une liste d'aliments et plats courants et les collations ; on peut aussi saisir un repas perso.
-- La recherche (sans accents : « pates » trouve « Pâtes ») fouille aussi la table officielle **Ciqual 2025** de l'Anses, intégrée à l'app (`foods.js`, marche hors ligne) : 171 aliments courants avec un nom court et une portion habituelle, puis les ~3 100 autres aliments de la table (pour 100 g). Source : Anses, Table de composition nutritionnelle des aliments Ciqual 2025, licence ouverte Etalab (https://ciqual.anses.fr). Quelques produits absents de la table (whey, caséine, gainer, skyr, barre protéinée…) gardent des valeurs moyennes du commerce.
+- La recherche (sans accents : « pates » trouve « Pâtes ») fouille aussi la table officielle **Ciqual 2025** de l'Anses, intégrée à l'app (`js/foods.js` et `js/ciqual.js`, marche hors ligne ; la grande table ne se charge qu'à la première recherche) : 171 aliments courants avec un nom court et une portion habituelle, puis les ~3 100 autres aliments de la table (pour 100 g). Source : Anses, Table de composition nutritionnelle des aliments Ciqual 2025, licence ouverte Etalab (https://ciqual.anses.fr). Quelques produits absents de la table (whey, caséine, gainer, skyr, barre protéinée…) gardent des valeurs moyennes du commerce.
 - Chaque aliment se règle en portions (½, 1, 1½…) ; ceux qui se pèsent (riz, pâtes, viande, produits scannés…) se règlent aussi en grammes : ± 10 g, des raccourcis (100, 200, 300 g…) ou la quantité tapée au clavier. Les calories s'affichent en direct. Toucher un repas du jour permet de corriger sa quantité ou de le supprimer.
 - Un repas perso peut recevoir son poids, pour le régler ensuite en grammes.
 - « Comme hier » refait en un geste le même repas qu'hier au même moment.
@@ -66,7 +66,7 @@ Chaque exercice a une fourchette de reps (min–max).
 
 La nouvelle prescription s'applique à tous les exercices du même nom. Les records (meilleure charge réussie) sont signalés en fin de séance.
 
-### Rang (`rank.js`)
+### Rang (`js/rank.js`)
 Une promotion ouvre un écran plein de fête (ancien → nouvel emblème, confettis, prochain objectif).
 
 Badge en haut de l'accueil ; un appui ouvre l'écran Rang.
@@ -105,6 +105,21 @@ C'est le seul endroit où l'on modifie quelque chose :
 - sons et notification ;
 - sauvegarde, restauration et effacement. La sauvegarde est un fichier JSON, photos comprises, partageable vers Drive.
 
+En plus, l'app garde toute seule une copie de la veille sur le téléphone : si les données deviennent illisibles (écriture coupée, batterie à plat), elle repart de cette copie.
+
+### Apparence
+- Thème clair ou sombre, selon le réglage du téléphone.
+- Police Inter intégrée à l'app (licence SIL OFL) : même rendu hors ligne, aucun appel à Google.
+- Textes contrastés, boutons d'au moins ~44 px sous le doigt, boutons-icônes nommés pour les lecteurs d'écran.
+
+## Fichiers
+- `index.html`, `styles.css`, `sw.js` (hors ligne et mises à jour), `fonts/`, `icons/`.
+- `js/` : chargés dans l'ordre d'`index.html`, ils partagent leurs variables.
+  - `foods.js`, `ciqual.js` : aliments ; `rank.js` : rangs ;
+  - `core.js` : données et calculs ; `ui.js` : son, minuteur, petits composants ;
+  - `home.js`, `nutrition.js`, `session.js`, `progress.js`, `settings.js` : un fichier par écran ;
+  - `render.js` : graphiques, rendu, navigation ; `main.js` : actions et démarrage.
+
 ## Lancer en local
 ```
 python -m http.server 5173 --directory forme
@@ -115,7 +130,7 @@ puis ouvrir http://localhost:5173.
 ```
 node tests/run.js
 ```
-Vérifie la progression, les rangs, la série, les calories et la lecture des anciennes données. À lancer avant chaque mise en ligne.
+Vérifie la progression, les rangs, la série, les calories, les disques, l'échauffement, la récupération, les aliments, la copie de secours et la lecture des anciennes données. Chaque fichier de `js/` y tourne séparément, comme dans le navigateur. À lancer avant chaque mise en ligne.
 
 ## Installer sur Android (GitHub Pages)
 1. Mettre le dépôt sur GitHub, puis Settings > Pages > « Deploy from a branch », branche `main`, dossier `/ (root)`.

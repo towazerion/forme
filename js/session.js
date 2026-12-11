@@ -1,0 +1,437 @@
+'use strict';
+/* Forme · session.js : Séance guidée, force max, récupération, récap de fin de séance, rang, série, fêtes.
+   Les fichiers js/*.js se chargent dans l'ordre d'index.html et partagent leurs variables. */
+
+/* ---------- Séance guidée ---------- */
+function sessionView() {
+  const a = S.active;
+  const openIdx = UI.open ?? a.items.findIndex((it) => !it.outcome);
+  const doneN = a.items.filter((it) => it.outcome).length;
+  const cards = a.items.map((it, i) => {
+    if (i !== openIdx) {
+      const badge = { done: `<span class="pill green">${ic('check')}Fait</span>`, easy: `<span class="pill blue">${ic('plus')}${it.actual} reps</span>`, fail: `<span class="pill orange">${ic('x')}${it.actual} reps</span>`, skip: `<span class="pill">${ic('skip')}Passé</span>` }[it.outcome] || '';
+      return `<button class="ex-row ${it.outcome ? 'validated' : ''} ${UI.justDone === i ? `just-done ${it.outcome}` : ''}" data-action="open-ex" data-i="${i}">
+        <span class="grow"><b>${esc(it.name)}</b><br><span class="small muted">${it.sets} × ${it.reps}${it.w ? ` · ${kg(it.w)} kg` : ''}</span></span>${badge}</button>`;
+    }
+    const warm = !it.setsDone && !it.outcome ? warmupSets(it, i, a.items) : null;
+    const bt = barOf(it.name), wd = it.warmDone || 0;
+    const last = lastResult(it.name);
+    const lastTxt = last ? `${{ done: 'Réussi', easy: `Facile (${last.actual} reps)`, fail: `Raté (${last.actual} reps)` }[last.outcome] || ''} : ${last.sets}×${last.reps}${last.w ? ` · ${kg(last.w)} kg` : ''}` : null;
+    const dots = [...Array(it.sets)].map((_, k) => `<i class="${k < it.setsDone ? 'on' : ''} ${UI.justSet === i && k === it.setsDone - 1 ? 'just' : ''}"></i>`).join('');
+    const pop = UI.lastOpen !== i;
+    UI.lastOpen = i;
+    const needW = it.w == null;
+    const primary = it.setsDone < it.sets
+      ? `<button class="primary block big" data-action="set-done" data-i="${i}" ${needW ? 'disabled' : ''}>Série ${it.setsDone + 1} terminée</button>`
+      : `<button class="primary block big" data-action="outcome" data-o="done" data-i="${i}">${ic('check')}Exercice réussi</button>`;
+    return `<div class="card ex-open ${pop ? 'pop' : ''}">
+      <div class="row between"><span class="sub">Exercice ${i + 1} / ${a.items.length}</span>${it.outcome ? '<span class="pill">modification</span>' : ''}</div>
+      <h2 class="ex-name">${esc(it.name)}</h2>
+      ${!it.outcome && !it.setsDone ? `<button class="plain swap" data-action="swap" data-i="${i}">${ic('swap')}Machine prise ? Remplacer</button>` : ''}
+      ${it.orig ? `<div class="sub" style="margin-top:2px">remplace ${esc(it.orig)}</div>` : ''}
+      <div class="target">
+        <div><div class="big-num">${it.sets}<small>×</small>${it.reps}</div><div class="sub">séries × reps${it.max > it.min ? ` · ${it.min}-${it.max}` : ''}</div></div>
+        <div>${needW
+          ? `<button class="tinted" data-action="set-w" data-i="${i}">Choisir la charge</button><div class="sub" style="margin-top:6px">1re fois</div>`
+          : `<button class="big-num as-btn" data-action="set-w" data-i="${i}" aria-label="Changer la charge">${kg(it.w)}<small>kg</small></button><div class="sub">charge · <button class="plain mini" data-action="plates" data-i="${i}">disques</button></div>`}</div>
+      </div>
+      ${!needW && bt !== 'none' ? platesHTML(it.w, bt) : ''}
+      ${lastTxt ? `<div class="hint with-ic last">${ic('history')}<span>La dernière fois : ${lastTxt}</span></div>` : ''}
+      ${needW ? '<div class="hint">1re fois : prends une charge qui te laisse 2 à 3 reps en réserve.</div>' : ''}
+      ${it.fails && !it.outcome ? '<div class="hint">Raté la dernière fois : si tu rates encore, l\'app allégera la charge.</div>' : ''}
+      ${stagnation(it.name) && !it.outcome && !it.setsDone ? `<div class="stuck"><span class="grow"><b>Tu stagnes sur cet exercice</b><br><span class="small">Pas de progrès depuis 4 séances.</span></span>
+        <button class="tinted" data-action="stuck" data-i="${i}">Solutions</button></div>` : ''}
+      ${warm ? `<div class="warm ${wd >= warm.length ? 'done' : ''}">
+        <div class="warm-head">${ic('flame')}<b>Échauffement</b><span class="small muted">${wd >= warm.length ? 'fait, place aux séries' : 'touche chaque série faite · 1 min de repos'}</span></div>
+        ${warm.map((x, k) => `<button class="warm-set ${k < wd ? 'on' : ''}" data-action="warm-set" data-i="${i}" data-k="${k}">
+          <span class="warm-check">${ic('check')}</span><b>${x.reps} ×</b><span class="grow">${kg(x.w)} kg</span>${bt !== 'none' ? `<span class="small muted">${plateTxt(x.w, bt)}</span>` : ''}</button>`).join('')}
+      </div>` : ''}
+      ${it.note ? `<div class="note">${esc(it.note)}</div>` : ''}
+      <div class="dots">${dots}</div>
+      ${it.setsDone && !it.outcome ? `<button class="plain undo-set" data-action="set-undo" data-i="${i}">${ic('history')}Annuler la dernière série</button>` : ''}
+      ${primary}
+      <div class="${it.setsDone < it.sets ? 'grid4' : 'grid3'} outcomes" style="margin-top:10px">
+        ${it.setsDone < it.sets ? `<button data-action="outcome" data-o="done" data-i="${i}">${ic('check')}<span>Fait</span></button>` : ''}
+        <button data-action="outcome" data-o="fail" data-i="${i}">${ic('x')}<span>Raté</span></button>
+        <button data-action="outcome" data-o="easy" data-i="${i}">${ic('plus')}<span>Facile</span></button>
+        <button data-action="outcome" data-o="skip" data-i="${i}">${ic('skip')}<span>Passer</span></button>
+      </div>
+    </div>`;
+  }).join('');
+  const all = doneN === a.items.length;
+  return `
+    <div class="row between session-head">
+      <div><div class="sub">${doneN} / ${a.items.length} exercices</div><div class="chrono" data-since="${a.start}"></div></div>
+      <button class="icon" data-action="quit" aria-label="Quitter la séance">${ic('x')}</button>
+    </div>
+    ${bar(doneN, a.items.length)}
+    <div style="margin-top:14px">${cards}</div>
+    <button class="${all ? 'primary' : ''} block big" style="margin-top:6px" data-action="finish" ${doneN ? '' : 'disabled'}>Valider la séance</button>`;
+}
+
+function startSession(tplId) {
+  const t = tplById(tplId);
+  if (!t || !t.exercises.length) return;
+  S.active = {
+    id: uid(), tplId: t.id, name: t.name, date: dk(), start: Date.now(),
+    items: t.exercises.map((x) => ({ name: x.name, sets: x.sets, reps: x.reps, min: x.min ?? x.reps, max: x.max ?? x.reps, fails: x.fails || 0,
+      w: x.w, inc: x.inc, rest: x.rest, note: x.note, setsDone: 0, outcome: null, actual: null })),
+  };
+  UI.open = null; UI.lastOpen = null;
+  save();
+  render(true, 'up');
+  keepAwake(true);
+}
+
+/** Dernier résultat enregistré pour un exercice. */
+function lastResult(name) {
+  for (let i = S.sessions.length - 1; i >= 0; i--) {
+    const r = S.sessions[i].results.find((x) => norm(x.name) === norm(name) && x.outcome !== 'skip');
+    if (r) return { ...r, date: S.sessions[i].date };
+  }
+  return null;
+}
+
+/** Meilleure charge réussie (Fait ou Facile) pour un exercice. */
+function bestWeight(name, sessions = S.sessions) {
+  let best = null;
+  for (const s of sessions) for (const r of s.results) if (norm(r.name) === norm(name) && r.w && (r.outcome === 'done' || r.outcome === 'easy')) best = Math.max(best ?? 0, r.w);
+  return best;
+}
+
+const roundTo = (v, inc) => round1(Math.round(v / inc) * inc);
+
+/* ---------- Force max estimée (1RM) ----------
+   Formule d'Epley : charge × (1 + reps / 30). 10 reps à 50 kg ≈ 66,7 kg sur 1 rep.
+   Elle monte si la charge OU les reps montent : c'est la vraie mesure du progrès. */
+const repsOf = (r) => (r.outcome === 'fail' || r.outcome === 'easy' ? (r.actual ?? r.reps) : r.reps);
+const e1rm = (r) => (r && r.w && r.outcome && r.outcome !== 'skip' ? round1(r.w * (1 + repsOf(r) / 30)) : null);
+function bestE1rm(name, sessions = S.sessions) {
+  let best = null;
+  for (const s of sessions) for (const r of s.results) if (norm(r.name) === norm(name)) { const v = e1rm(r); if (v) best = Math.max(best ?? 0, v); }
+  return best;
+}
+
+/* ---------- Récupération des muscles ----------
+   Un muscle travaillé a besoin d'environ 48 h (petits muscles) à 72 h (gros muscles) pour récupérer.
+   tired : moins de la moitié du temps · mid : en récupération · ready : prêt. */
+const BIG_REC = ['Pectoraux', 'Dos (tirage vertical)', 'Dos (tirage horizontal)', 'Quadriceps', 'Ischios', 'Fessiers'];
+const recHours = (g) => (BIG_REC.includes(g) ? 72 : 48);
+/** Moment de fin d'une séance (les anciennes n'ont que la date : on prend 18 h ce jour-là). */
+const sessionEnd = (s) => s.end || new Date(`${s.date}T18:00:00`).getTime();
+function recovery(now = Date.now()) {
+  const out = {};
+  for (const s of S.sessions) {
+    const t = sessionEnd(s);
+    if (now - t > 4 * 86400e3) continue;
+    for (const r of s.results) {
+      if (r.outcome === 'skip') continue;
+      const g = groupOf(r.name);
+      if (g && (!out[g] || out[g].t < t)) out[g] = { t };
+    }
+  }
+  for (const [g, o] of Object.entries(out)) {
+    const h = (now - o.t) / 3600e3, need = recHours(g), pct = Math.min(1, h / need);
+    Object.assign(o, { h, need, left: Math.max(0, Math.ceil(need - h)), state: pct < 0.5 ? 'tired' : pct < 1 ? 'mid' : 'ready' });
+  }
+  return out;
+}
+const recState = (rec, g) => rec[g]?.state || 'ready';
+/** Muscles d'une séance pas encore récupérés. */
+function tplFatigue(t, rec = recovery()) {
+  const groups = [...new Set(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))];
+  const busy = groups.filter((g) => recState(rec, g) !== 'ready');
+  const score = busy.reduce((n, g) => n + (recState(rec, g) === 'tired' ? 2 : 1), 0);
+  return { groups, busy, score };
+}
+const shortGroup = (g) => g.replace(/ \(.*\)/, '').replace('Arrière d\'épaule', 'Arr. d\'épaule');
+/** « Pectoraux, Dos » : noms courts, sans doublon (les deux dos ne font qu'un). */
+const groupsTxt = (gs) => [...new Set(gs.map(shortGroup))].join(', ');
+const leftTxt = (h) => (h >= 24 ? `~${Math.round(h / 24)} j` : `~${h} h`);
+/** Silhouettes face et dos, chaque muscle coloré selon sa récupération. */
+const FACE = { chest: ['Pectoraux'], shoulders: ['Épaules'], arms: ['Biceps'], abs: ['Abdos'], thighs: ['Quadriceps'], calves: ['Mollets'] };
+const BACK = { back: ['Dos (tirage vertical)', 'Dos (tirage horizontal)'], shoulders: ['Arrière d\'épaule'], arms: ['Triceps'], glutes: ['Fessiers'], thighs: ['Ischios'], calves: ['Mollets'] };
+function bodyMap(rec, map, label) {
+  const rank = { ready: 0, mid: 1, tired: 2 };
+  const zones = Object.keys(ZONES).filter((z) => z !== (map === FACE ? 'back' : 'chest') && !(map === FACE && z === 'glutes'));
+  const shapes = zones.map((z) => {
+    const gs = map[z];
+    const st = gs ? gs.map((g) => recState(rec, g)).sort((a, b) => rank[b] - rank[a])[0] : 'none';
+    return `<g class="bz ${gs ? st : 'none'}">${ZONES[z]}</g>`;
+  }).join('');
+  return `<figure class="body-map"><svg viewBox="2 0 20 24" aria-hidden="true">${shapes}</svg><figcaption>${label}</figcaption></figure>`;
+}
+function recoveryCard() {
+  const rec = recovery();
+  // un seul « Dos » (tirage vertical et horizontal), avec le temps de récupération le plus long
+  const merged = {};
+  for (const [g, o] of Object.entries(rec)) {
+    if (o.state === 'ready') continue;
+    const k = shortGroup(g);
+    if (!merged[k] || merged[k][1].left < o.left) merged[k] = [g, o];
+  }
+  const busy = Object.entries(merged).map(([k, v]) => [k, v[1], v[0]]).sort((a, b) => b[1].left - a[1].left);
+  return `<div class="card recovery">
+    <div class="row between" style="margin-bottom:6px"><h2>Récupération</h2><span class="pill ${busy.length ? 'orange' : 'green'}">${busy.length ? `${busy.length} en récup` : 'tout est prêt'}</span></div>
+    <div class="body-maps">${bodyMap(rec, FACE, 'Face')}${bodyMap(rec, BACK, 'Dos')}</div>
+    <div class="legend center"><span><i class="lg-ready"></i>prêt</span><span><i class="lg-mid"></i>en récupération</span><span><i class="lg-tired"></i>fatigué</span></div>
+    ${busy.length ? busy.map(([k, o, g]) => `<div class="list-item">${muscleBadge(g, 28)}<span class="grow">${esc(k)}</span><span class="small muted">prêt dans ${leftTxt(o.left)}</span></div>`).join('')
+      : '<p class="small muted center" style="margin-top:8px">Tous tes muscles ont récupéré : tu peux tout travailler.</p>'}
+  </div>`;
+}
+
+/**
+ * Prochaine prescription : double progression.
+ * Réussi : +1 rep jusqu'au haut de la fourchette, puis +1 palier de charge et retour au bas de la fourchette.
+ * Facile : on saute directement au nombre de reps réussi (et on monte la charge si on dépasse le haut).
+ * Raté : on retente ; au 2e échec d'affilée, on allège d'environ 10 % pour repartir.
+ */
+function nextPrescription(it) {
+  const p = { w: it.w, reps: it.reps, fails: it.fails || 0, kind: 'same' };
+  const lo = it.min ?? it.reps, hi = it.max ?? it.reps;
+  if (it.outcome === 'done' || it.outcome === 'easy') {
+    p.fails = 0;
+    const got = it.outcome === 'easy' ? Math.max(it.reps + 1, it.actual ?? it.reps) : it.reps + 1;
+    if (got > hi && it.w) { p.w = round1(it.w + it.inc); p.reps = lo; p.kind = 'weight'; }
+    else if (got > hi) { p.reps = hi; p.kind = 'max'; }  // sans charge : on reste au max, à toi de monter la poulie
+    else { p.reps = got; p.kind = 'reps'; }
+  } else if (it.outcome === 'fail') {
+    p.fails += 1;
+    if (p.fails >= 2 && it.w) { p.w = Math.max(it.inc, roundTo(it.w * 0.9, it.inc)); p.reps = lo; p.fails = 0; p.kind = 'deload'; }
+    else p.kind = 'retry';
+  }
+  return p;
+}
+
+function finishSession() {
+  const a = S.active;
+  const lpBefore = rankState().lp, streakBefore = streak().n;
+  const changes = [], records = [], strength = [];
+  const results = a.items.filter((it) => it.outcome).map((it) => {
+    const p = nextPrescription(it);
+    let record = false;
+    const was = bestE1rm(it.name), now = e1rm(it);
+    if (was && now && now > was + 0.05) strength.push({ name: it.name, from: was, to: now });
+    if (it.outcome !== 'skip') {
+      for (const t of S.templates) for (const x of t.exercises) if (norm(x.name) === norm(it.name)) { x.w = p.w; x.reps = p.reps; x.fails = p.fails; }
+      // exercices hors programme (remplacements) : on garde leur progression pour la prochaine fois
+      S.library = S.library || {};
+      S.library[norm(it.name)] = { w: p.w, reps: p.reps, min: it.min, max: it.max, inc: it.inc, fails: p.fails };
+      const txt = {
+        weight: `${kg(it.w)} → ${kg(p.w)} kg · ${p.reps} reps`,
+        reps: `${it.reps} → ${p.reps} reps`,
+        max: `haut de fourchette : monte la charge`,
+        deload: `on allège : ${kg(it.w)} → ${kg(p.w)} kg`,
+        retry: `on retente ${it.w ? `${kg(it.w)} kg` : `${it.reps} reps`}`,
+        same: 'inchangé',
+      }[p.kind];
+      changes.push({ name: it.name, txt, up: p.kind === 'weight' || p.kind === 'reps' });
+      const prev = bestWeight(it.name);
+      if ((it.outcome === 'done' || it.outcome === 'easy') && it.w && prev != null && it.w > prev) { record = true; records.push({ name: it.name, w: it.w, prev }); }
+    }
+    return { name: it.name, sets: it.sets, reps: it.reps, w: it.w, outcome: it.outcome, actual: it.actual, next: p.kind, record };
+  });
+  S.sessions.push({ id: a.id, tplId: a.tplId, name: a.name, date: a.date, end: Date.now(), duration: Math.round((Date.now() - a.start) / 1000), results });
+  S.active = null;
+  stopTimer();
+  keepAwake(false);
+  save();
+  const lpAfter = rankState().lp;
+  UI.summary = { name: a.name, changes, records, strength, results, duration: Math.round((Date.now() - a.start) / 1000), next: nextTemplate()?.name, lpBefore, lpAfter };
+  const promo = rankKey(rankOf(lpAfter)) > rankKey(rankOf(lpBefore));
+  if (!promo && records.length) { buzz([60, 60, 60, 60, 120]); beep(880, 0.12); setTimeout(() => beep(1175, 0.12), 130); setTimeout(() => beep(1568, 0.3), 260); }
+  else if (!promo) { buzz([40, 50, 80]); beep(784, 0.1, 0.18); setTimeout(() => beep(1047, 0.22, 0.18), 120); }
+  render(true, 'zoom');
+  // Fêtes après le récap : promotion, puis palier de série
+  setTimeout(() => { if (promo) celebrateRank(lpBefore, lpAfter); streakAfter(streakBefore); }, 650);
+}
+
+/* ---------- Récap de fin de séance : la récompense ----------
+   Confettis, chiffres qui défilent (durée, séries, tonnage, points), records et gains de force mis en avant. */
+const LIFT_FUN = [[12000, 'd\'un bus', 'bus'], [5000, 'd\'un éléphant', 'éléphants'], [1200, 'd\'une voiture', 'voitures'], [400, 'd\'un piano à queue', 'pianos à queue'], [180, 'd\'une moto', 'motos']];
+/** « soit le poids de 3 voitures » : le tonnage de la séance rendu parlant. */
+function liftFun(vol) {
+  const o = LIFT_FUN.find(([w]) => vol >= w);
+  if (!o) return '';
+  const n = Math.floor(vol / o[0]);
+  return `soit le poids ${n > 1 ? `de ${n} ${o[2]}` : o[1]}`;
+}
+function confettiHTML(colors, n = 28) {
+  return [...Array(n)].map(() => {
+    const x = Math.round(Math.random() * 100), dl = (Math.random() * 0.6).toFixed(2), du = (1.8 + Math.random() * 1.4).toFixed(2), r = Math.round(Math.random() * 720 - 360);
+    return `<i style="--x:${x}%;--dl:${dl}s;--du:${du}s;--r:${r}deg;--c:${colors[Math.floor(Math.random() * colors.length)]}"></i>`;
+  }).join('');
+}
+function summaryView() {
+  const s = UI.summary;
+  const res = (s.results || []).filter((r) => r.outcome && r.outcome !== 'skip');
+  const sets = res.reduce((n, r) => n + (r.sets || 0), 0);
+  const vol = Math.round(res.reduce((n, r) => n + (r.w ? r.sets * repsOf(r) * r.w : 0), 0));
+  const d = s.lpAfter != null ? s.lpAfter - s.lpBefore : 0;
+  const strong = s.strength || [];
+  const say = s.records?.length ? 'Nouveau record ! Tu deviens costaud.' : strong.length ? 'Plus fort que la dernière fois !' : res.length ? 'Séance validée. Bien joué !' : 'C\'est noté. À la prochaine !';
+  const first = !s.shown; s.shown = true;   // confettis et défilement : seulement à l'arrivée
+  const cnt = (v) => (first ? `data-from="0"` : '');
+  const tile = (val, unit, label, cls = '', i = 0) => `<div class="stat ${cls}" style="--d:${i * 90}ms"><b><span ${cnt(val)} ${val >= 1000 ? 'data-fmt="sp"' : ''}>${val >= 1000 ? val.toLocaleString('fr-FR') : val}</span><small>${unit}</small></b><span>${label}</span></div>`;
+  return `${first ? `<div class="sum-confetti" aria-hidden="true">${confettiHTML(['#5b9bff', '#2f5bea', '#ffd60a', '#34c759', '#ff9500', '#ffffff'], 36)}</div>` : ''}
+    <div class="card hero sum-hero" style="text-align:center">
+      <div class="sum-glow"></div>
+      <div class="sum-bubble">${say}</div>
+      <div class="sum-mascot">${mascot(s.records?.length || strong.length ? 'proud' : 'happy', 110, 'bob')}</div>
+      <div class="hero-title" style="margin-top:10px">${esc(s.name)} terminé</div>
+      <div class="sub">prochaine séance : ${esc(s.next || '–')}</div>
+    </div>
+    <div class="card sum-stats">
+      <div class="stats">
+        ${tile(Math.max(1, Math.round(s.duration / 60)), 'min', 'durée', '', 0)}
+        ${tile(sets, '', 'séries', '', 1)}
+        ${tile(vol, 'kg', 'soulevés', 'good', 2)}
+        ${d > 0 || !s.changes.some((c) => c.up) ? tile(d, 'pts', 'gagnés', d > 0 ? 'good' : '', 3) : tile(s.changes.filter((c) => c.up).length, '', 'progrès', 'good', 3)}
+      </div>
+      ${vol ? `<p class="small muted center sum-fun">${liftFun(vol)}</p>` : ''}
+    </div>
+    ${s.lpAfter != null ? (() => {
+      const a = rankOf(s.lpBefore), b = rankOf(s.lpAfter), promo = rankKey(b) > rankKey(a);
+      const from = b.span ? Math.round((rankOf(s.lpBefore).lpIn / b.span) * 100) : 100, to = b.span ? Math.round((b.lpIn / b.span) * 100) : 100;
+      return `<button class="card rank-gain ${promo ? 'promo' : ''}" data-action="rank-open" style="--rk:${RANK_TIERS[b.t].c[1]}">
+        ${emblem(b.t, promo ? 92 : 64, promo ? 'promo-em' : '', b.div)}
+        <span class="grow">${promo ? `<span class="sub">Promotion !</span>` : ''}<b class="rank-name sm">${b.label}</b>
+          <span class="small muted">${b.span ? `${b.lpIn} / ${b.span} pts` : `${b.lpIn} pts`}</span>
+          <span class="bar rank-bar" style="margin-top:8px"><i class="${first && !promo ? 'grow-bar' : ''}" style="width:${to}%;--from:${Math.min(from, to)}%"></i></span></span>
+        <b class="lp-gain">${d >= 0 ? '+' : ''}${d}<small>pts</small></b></button>`;
+    })() : ''}
+    ${s.records?.length ? `<div class="card record-card shine"><h2 class="with-ic" style="margin-bottom:6px">${ic('trophy', 'gold')}Nouveau${s.records.length > 1 ? 'x' : ''} record${s.records.length > 1 ? 's' : ''}</h2>
+      ${s.records.map((r, i) => `<div class="list-item stagger" style="--d:${300 + i * 120}ms"><span class="grow">${esc(r.name)}</span><span class="small muted">${kg(r.prev)} → <b style="color:var(--text)">${kg(r.w)} kg</b></span></div>`).join('')}
+    </div>` : ''}
+    ${strong.length ? `<div class="card strength-card"><h2 class="with-ic" style="margin-bottom:2px">${ic('up', 'up')}Plus fort qu'avant</h2>
+      <p class="small muted" style="margin-bottom:4px">Ta force max estimée (sur 1 rep) a monté :</p>
+      ${strong.map((x, i) => `<div class="list-item stagger" style="--d:${400 + i * 120}ms"><span class="grow">${esc(x.name)}</span><span class="small"><span class="muted">${kg(x.from)} →</span> <b class="up">${kg(x.to)} kg</b> <span class="pill green">+${kg(round1(x.to - x.from))}</span></span></div>`).join('')}
+    </div>` : ''}
+    <div class="card"><h2 style="margin-bottom:6px">La prochaine fois</h2>
+      ${s.changes.map((c, i) => `<div class="list-item stagger" style="--d:${500 + i * 90}ms"><span class="grow">${esc(c.name)}</span><span class="${c.up ? 'up' : 'muted'} small with-ic">${c.up ? ic('up') : ''}${esc(c.txt)}</span></div>`).join('') || '<p class="empty">Aucun changement.</p>'}
+    </div>
+    ${backupDue() ? backupCard() : ''}
+    <button class="primary block big" data-action="summary-close">Terminer</button>`;
+}
+
+/* ---------- Rang ---------- */
+function rankView(R) {
+  const r = rankOf(R.lp), peak = rankOf(R.peak);
+  const left = daysBetween(dk(), R.end);
+  const pct = r.span ? Math.round((r.lpIn / r.span) * 100) : 100;
+  const nextLabel = nextRank(r);
+  const sign = (p) => (p > 0 ? `+${p}` : `${p}`);
+  const ev = [...(R.ev || [])].reverse().slice(0, 14);
+  const ladder = RANK_TIERS.map((x, i) => `<div class="rung ${i === r.t ? 'cur' : i > r.t ? 'locked' : ''}">${emblem(i, 46)}<span>${x.name}</span></div>`).join('');
+  const rules = [
+    ['Séance validée', PTS.session, '1 par jour'], ['Exercice qui progresse', PTS.progress, 'reps ou charge'], ['Record battu', PTS.record, ''],
+    ['Semaine complète', PTS.weekFull, `${S.settings.perWeek} séances`], ['Séance manquée dans la semaine', PTS.weekMiss, 'compté le dimanche'],
+    ['Calories atteintes', PTS.kcalOk, ''], ['Calories presque', PTS.kcalMid, ''], ['Calories manquées', PTS.kcalNo, ''], ['Pesée', PTS.weigh, ''],
+  ];
+  return `
+  <button class="plain" data-action="rank-close" style="margin:0 0 10px 0">${ic('chevL')}Accueil</button>
+  <div class="card rank-hero tier-${r.t}" style="--rk:${RANK_TIERS[r.t].c[1]}">
+    <div class="rank-emblem">${emblem(r.t, 168, 'float', r.div)}</div>
+    <div class="rank-name">${r.label}</div>
+    <div class="sub">${r.span ? `${r.lpIn} / ${r.span} pts` : `${r.lpIn} pts`}${nextLabel ? ` · prochain : ${nextLabel}` : ''}</div>
+    <div class="bar rank-bar" style="margin:14px 0 4px"><i style="width:${pct}%"></i></div>
+    <div class="row between small muted" style="margin-top:10px"><span>Saison ${R.n} · encore ${left} jour${left > 1 ? 's' : ''}</span><span>Meilleur : ${peak.label}</span></div>
+  </div>
+  <div class="card">
+    <h2 style="margin-bottom:12px">Les rangs</h2>
+    <div class="ladder">${ladder}</div>
+    <p class="small muted" style="margin-top:10px">Bronze, Argent, Or, Platine et Diamant : 3 niveaux (III → I) de 100 points chacun. Puis Élite, à 1500 points.</p>
+  </div>
+  <div class="card">
+    <h2 style="margin-bottom:6px">Derniers points</h2>
+    ${ev.length ? ev.map((e) => `<div class="list-item"><span class="grow">${esc(e.label)}<br><span class="small muted">${fmtDate(e.date)}</span></span><b class="${e.pts >= 0 ? 'lp-up' : 'lp-down'}">${sign(e.pts)} pts</b></div>`).join('')
+      : '<p class="empty">Valide ta première séance pour gagner des points.</p>'}
+  </div>
+  <div class="card">
+    <h2 style="margin-bottom:6px">Comment gagner des points</h2>
+    ${rules.map(([l, p, n]) => `<div class="list-item"><span class="grow">${l}${n ? `<br><span class="small muted">${n}</span>` : ''}</span><b class="${p >= 0 ? 'lp-up' : 'lp-down'}">${sign(p)}</b></div>`).join('')}
+    <p class="small muted" style="margin-top:10px">Saisons de 3 mois. À la fin d'une saison, tu gardes 40 % de tes points et un badge de ton meilleur rang.</p>
+  </div>
+  ${R.past.length ? `<div class="card"><h2 style="margin-bottom:6px">Saisons passées</h2>
+    ${R.past.slice().reverse().map((p) => { const b = rankOf(p.peak); return `<div class="list-item">${emblem(b.t, 40)}<span class="grow"><b>Saison ${p.n}</b><br><span class="small muted">meilleur rang : ${b.label}</span></span></div>`; }).join('')}</div>` : ''}`;
+}
+
+/** Après un gain ou une perte (calories, pesée) : petit message, et écran de fête si promotion. */
+function rankAfter(beforeLp) {
+  const after = rankState().lp, d = after - beforeLp;
+  if (!d) return;
+  const a = rankOf(beforeLp), b = rankOf(after);
+  if (rankKey(b) > rankKey(a)) celebrateRank(beforeLp, after);
+  else if (rankKey(b) < rankKey(a)) toast(`Rétrogradé : ${b.label}`);
+  else toast(`${d > 0 ? '+' : ''}${d} pts`);
+}
+
+/* ---------- Série (streak) ----------
+   Un jour compte s'il y a une séance validée OU des calories atteintes :
+   les jours de repos, c'est l'assiette qui fait la prise de masse. */
+const STREAK_STEPS = [3, 7, 14, 30, 50, 100, 200, 365];
+function activeDays() {
+  return new Set([...S.sessions.map((s) => s.date), ...Object.entries(foodMap()).filter(([, v]) => v === 'ok').map(([k]) => k)]);
+}
+function streak(today = dk()) {
+  const on = activeDays();
+  const todayOn = on.has(today);
+  let n = 0;
+  for (let d = todayOn ? today : addDays(today, -1); on.has(d); d = addDays(d, -1)) n++;
+  let best = 0, run = 0, prev = null;
+  for (const d of [...on].sort()) { run = prev && addDays(prev, 1) === d ? run + 1 : 1; best = Math.max(best, run); prev = d; }
+  return { n, todayOn, best };
+}
+function streakAfter(before) {
+  const s = streak();
+  if (s.n > before && STREAK_STEPS.includes(s.n)) celebrateStreak(s.n);
+}
+
+/* ---------- Écran de fête (promotion, palier de série) ---------- */
+const CELEB = [];
+function celebrate(c) { CELEB.push(c); if (CELEB.length === 1) showCeleb(); }
+function showCeleb() {
+  const c = CELEB[0];
+  if (!c) return;
+  const el = document.createElement('div');
+  el.id = 'celebrate'; el.className = 'celebrate';
+  el.style.setProperty('--rk', c.color);
+  const conf = confettiHTML(c.confetti);
+  el.innerHTML = `<div class="cel-rays"></div><div class="cel-confetti">${conf}</div>
+    <div class="cel-body">
+      <div class="cel-art">${c.art}</div>
+      <div class="cel-eyebrow">${c.eyebrow}</div>
+      <div class="cel-title">${c.title}</div>
+      <div class="cel-sub">${c.sub}</div>
+      <button class="primary block big" data-action="celeb-close">Continuer</button>
+    </div>`;
+  document.body.appendChild(el);
+  buzz([70, 60, 70, 60, 220]);
+  [659, 784, 1047, 1568].forEach((f, i) => setTimeout(() => beep(f, i === 3 ? 0.45 : 0.12, 0.22), 250 + i * 130));
+}
+function closeCeleb() {
+  const el = $('#celebrate');
+  if (!el) return;
+  el.classList.add('closing');
+  setTimeout(() => { el.remove(); CELEB.shift(); if (CELEB.length) showCeleb(); }, 320);
+}
+function celebrateRank(fromLp, toLp) {
+  const a = rankOf(fromLp), b = rankOf(toLp), newTier = b.t > a.t;
+  const next = nextRank(b);
+  celebrate({
+    color: RANK_TIERS[b.t].c[1], confetti: [RANK_TIERS[b.t].c[0], RANK_TIERS[b.t].c[1], '#ffffff', '#ffd60a'],
+    art: newTier ? `<div class="cel-swap"><div class="em-out">${emblem(a.t, 170, '', a.div)}</div><div class="em-in">${emblem(b.t, 190, '', b.div)}</div></div>` : `<div class="em-in solo">${emblem(b.t, 190, '', b.div)}</div>`,
+    eyebrow: newTier ? 'Nouveau rang' : 'Promotion',
+    title: b.label,
+    sub: `${a.label} → ${b.label}${next ? `<br>Prochain objectif : ${next}` : '<br>Tu es tout en haut.'}`,
+  });
+}
+function celebrateStreak(n) {
+  celebrate({
+    color: '#ff9500', confetti: ['#ff9500', '#ffcc00', '#ff3b30', '#ffffff'],
+    art: `<div class="cel-flame">${ic('flame')}</div>`,
+    eyebrow: 'Série',
+    title: `${n} jours d'affilée`,
+    sub: n >= 30 ? 'Une vraie habitude est née. Continue comme ça.' : 'Séance ou calories, chaque jour compte. Continue demain !',
+  });
+}
