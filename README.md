@@ -99,7 +99,7 @@ Le rang est recalculé depuis l'historique : rien n'est stocké en plus. Les pro
 
 ### Progrès (trois onglets)
 - **Activité** : la semaine, un calendrier des 18 dernières semaines, les semaines d'affilée à l'objectif, le bilan du mois comparé au mois d'avant, les badges, et l'historique. Toucher une séance ouvre son détail (durée, séries, tonnage, chaque exercice) avec « Partager » et « Supprimer ».
-- **Force** : récupération par muscle, séries par muscle sur 7 jours comparées à la fourchette conseillée, courbe de force, records, exercices qui stagnent.
+- **Muscles** : récupération par muscle, séries par muscle sur 7 jours comparées à la fourchette conseillée, courbe de force, records, exercices qui stagnent.
 - **Corps** : courbe de poids, mensurations (bras, poitrine, taille, cuisse, une fois par mois, avec une lecture « muscle ou gras ? »), photos.
 
 ### Partager une séance

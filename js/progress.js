@@ -3,9 +3,9 @@
    Les fichiers js/*.js se chargent dans l'ordre d'index.html et partagent leurs variables. */
 
 /* ---------- Progrès : trois onglets pour ne pas tout empiler ----------
-   Activité (semaine, calendrier, mois, badges, historique) · Force (récupération, séries par muscle,
+   Activité (semaine, calendrier, mois, badges, historique) · Muscles (récupération, séries par muscle,
    charges, records) · Corps (poids, mensurations, photos). */
-const PTABS = [['activity', 'Activité'], ['strength', 'Force'], ['body', 'Corps']];
+const PTABS = [['activity', 'Activité'], ['strength', 'Muscles'], ['body', 'Corps']];
 VIEWS.progress = () => {
   const tab = PTABS.some(([k]) => k === UI.pTab) ? UI.pTab : 'activity';
   const seg = `<div class="ptabs" role="tablist" style="--i:${PTABS.findIndex(([k]) => k === tab)}">${PTABS.map(([k, l]) => `<button role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" data-action="ptab" data-t="${k}">${l}</button>`).join('')}</div>`;
