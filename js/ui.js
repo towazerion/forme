@@ -21,9 +21,11 @@ function beep(freq = 880, dur = 0.15, vol = 0.25) {
 }
 const buzz = (p) => { try { navigator.vibrate?.(p); } catch (e) { /* ignoré */ } };
 
-const T = { on: false, end: 0, label: '', lastSec: null };
+const T = { on: false, end: 0, total: 0, label: '', lastSec: null };
 
-function startRest(sec, label) { Object.assign(T, { on: true, end: Date.now() + sec * 1000, label, lastSec: null }); updateTimer(); }
+function startRest(sec, label) { Object.assign(T, { on: true, end: Date.now() + sec * 1000, total: sec * 1000, label, lastSec: null }); updateTimer(); }
+/** ± 15 s : la barre de progression suit (le total change avec la fin). */
+function shiftTimer(sec) { if (!T.on) return; T.end += sec * 1000; T.total = Math.max(1000, T.total + sec * 1000); buzz(8); updateTimer(); }
 function stopTimer() { T.on = false; updateTimer(); }
 
 function updateTimer() {
@@ -39,12 +41,13 @@ function updateTimer() {
     stopTimer();
     return;
   }
-  if (left <= 3 && left !== T.lastSec) { beep(660, 0.08, 0.15); T.lastSec = left; }
+  if (left <= 3 && left !== T.lastSec) { beep(660, 0.08, 0.15); buzz(12); T.lastSec = left; }   // 3, 2, 1 : au son et au poignet
   el.hidden = false;
   document.body.classList.add('has-timer');
   el.classList.toggle('ending', left <= 3);
   $('#tb-label').textContent = T.label;
   $('#tb-time').textContent = fmtDur(left);
+  $('#tb-prog')?.style.setProperty('--p', Math.max(0, Math.min(1, 1 - (T.end - Date.now()) / (T.total || 1))).toFixed(3));
 }
 
 /* Écran allumé pendant la séance (Wake Lock), redemandé quand on revient sur l'app. */
@@ -190,6 +193,10 @@ const IC = {
   swap: '<path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/>',
   bulb: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',
   play: '<path d="M6 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L7.5 3.64A1 1 0 0 0 6 4.5z"/>',
+  flag: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/>',
+  copy: '<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+  calendar: '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
+  bell: '<path d="M10.27 21a2 2 0 0 0 3.46 0"/><path d="M3.26 15.33A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.67C19.41 13.96 18 12.5 18 8A6 6 0 0 0 6 8c0 4.5-1.41 5.96-2.74 7.33"/>',
   scale: '<path d="M12 3v18"/><path d="m19 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M3 7h1a17 17 0 0 0 8-2 17 17 0 0 0 8 2h1"/><path d="m5 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M7 21h10"/>',
 };
 const ic = (name, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${IC[name]}</svg>`;

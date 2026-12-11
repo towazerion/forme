@@ -48,7 +48,7 @@ function muscleVolumeCard() {
     const n = sets[g] || 0, [lo, hi] = MUSCLE_RANGE[g];
     const st = n === 0 ? 'none' : n < lo ? 'low' : n > hi ? 'high' : 'ok';
     const full = Object.keys(MUSCLES).find((m) => shortGroup(m) === g);
-    return `<div class="mv-row ${st}">${muscleBadge(full, 26)}<span class="mv-name">${esc(g)}</span>
+    return `<div class="mv-row ${st}" style="--mc:${muscleColor(full)}">${muscleBadge(full, 26)}<span class="mv-name">${esc(g)}</span>
       <span class="mv-bar"><i class="mv-zone" style="left:${(lo / max) * 100}%;width:${((hi - lo) / max) * 100}%"></i><i class="mv-fill" style="width:${(n / max) * 100}%"></i></span>
       <b class="mv-n">${n}</b></div>`;
   };
@@ -122,6 +122,7 @@ function monthCard() {
       <div class="stat ${a.rec ? 'good' : ''}"><b>${a.rec}</b><span>records</span></div>
     </div>
     ${total ? `<p class="small muted center" style="margin-top:12px">Depuis le début : ${total} séance${total > 1 ? 's' : ''} · ${fmtTons(allVol)} soulevés</p>` : ''}
+    ${a.n ? `<button class="plain block with-ic" data-action="month-card" style="margin-top:6px">${ic('share')}Partager le bilan du mois</button>` : ''}
   </div>`;
 }
 

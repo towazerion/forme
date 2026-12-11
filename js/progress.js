@@ -2,14 +2,14 @@
 /* Forme · progress.js : Progrès et photos.
    Les fichiers js/*.js se chargent dans l'ordre d'index.html et partagent leurs variables. */
 
-/* ---------- Progrès : trois onglets pour ne pas tout empiler ----------
+/* ---------- Progrès : quatre onglets pour ne pas tout empiler ----------
    Activité (semaine, calendrier, mois, badges, historique) · Muscles (récupération, séries par muscle,
-   charges, records) · Corps (poids, mensurations, photos). */
-const PTABS = [['activity', 'Activité'], ['strength', 'Muscles'], ['body', 'Corps']];
+   charges, records) · Corps (poids, mensurations, photos) · Amis (défis, comparaison, images à partager : social.js). */
+const PTABS = [['activity', 'Activité'], ['strength', 'Muscles'], ['body', 'Corps'], ['friends', 'Amis']];
 VIEWS.progress = () => {
   const tab = PTABS.some(([k]) => k === UI.pTab) ? UI.pTab : 'activity';
   const seg = `<div class="ptabs" role="tablist" style="--i:${PTABS.findIndex(([k]) => k === tab)}">${PTABS.map(([k, l]) => `<button role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" data-action="ptab" data-t="${k}">${l}</button>`).join('')}</div>`;
-  return seg + `<div class="ptab-body">${tab === 'strength' ? strengthTab() : tab === 'body' ? bodyTab() : activityTab()}</div>`;
+  return seg + `<div class="ptab-body">${tab === 'strength' ? strengthTab() : tab === 'body' ? bodyTab() : tab === 'friends' ? friendsTab() : activityTab()}</div>`;
 };
 
 function activityTab() {

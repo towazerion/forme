@@ -33,9 +33,11 @@
       <div id="tb-time" class="tb-time">0:00</div>
     </div>
     <div class="tb-actions">
-      <button data-action="timer-add" data-sec="15" aria-label="Ajouter 15 secondes">+15 s</button>
+      <button data-action="timer-add" data-sec="-15" aria-label="Retirer 15 secondes">−15</button>
+      <button data-action="timer-add" data-sec="15" aria-label="Ajouter 15 secondes">+15</button>
       <button data-action="timer-stop">Passer</button>
     </div>
+    <i class="tb-prog" id="tb-prog" aria-hidden="true"></i>
   </div>
 
   <!-- Feuille du bas (choix rapides) -->
@@ -63,6 +65,8 @@
   <script src="js/stats.js"></script>
   <script src="js/progress.js"></script>
   <script src="js/share.js"></script>
+  <script src="js/qr.js"></script>
+  <script src="js/social.js"></script>
   <script src="js/settings.js"></script>
   <script src="js/render.js"></script>
   <script src="js/main.js"></script>

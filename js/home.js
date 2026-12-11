@@ -60,6 +60,7 @@ VIEWS.home = () => {
       ${task(weighed, 'scale', 'Pesée', weighed ? `${kg(W.today.kg)} kg` : 'à faire', 'weigh', 't-weigh')}
     </div>
     <div class="week-strip"><span class="small muted">Semaine</span><div class="week mini">${week}</div><span class="pill ${nWeek >= S.settings.perWeek ? 'green' : ''}">${nWeek}/${S.settings.perWeek}</span></div>
+    ${challengeLine()}
   </div>`;
 
   // 2. Prochaine séance : repliée (nom, durée, muscles, Démarrer), dépliable pour voir les exercices

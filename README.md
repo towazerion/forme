@@ -5,6 +5,7 @@ Mascotte : Kettle, un petit kettlebell avec son bandeau (`icons/icon.svg`, fonct
 App web mobile installable (PWA) pour Android, sans dépendance ni serveur.
 - Données : sur l'appareil (localStorage, clé `forme.v3`).
 - Photos : dans IndexedDB (base `forme`).
+- Partie sociale sans compte ni serveur : défis et comparaison entre amis par lien ou QR code (voir « Amis »).
 - Contexte personnel : [../docs/physique_context.md](../docs/physique_context.md).
 
 ## Principe
@@ -38,6 +39,7 @@ L'app dit quoi faire, l'utilisateur valide. Pendant l'entraînement, on ne saisi
 ### Séance
 - Un exercice à la fois, avec le rappel de « la dernière fois ».
 - « Série n terminée » lance le repos. « Annuler la dernière série » corrige un appui de trop.
+- Minuteur de repos : un fil de progression, « −15 » et « +15 » secondes, « Passer » ; bip et vibration sur les 3 dernières secondes.
 - Échauffement calculé avant le 1er exercice lourd et le 1er exercice de chaque gros muscle (2 à 3 séries légères à cocher, hors progression).
 - Disques : pour un exercice à la barre ou une machine à disques, l'app dessine les disques à mettre de chaque côté. Le type de charge se règle avec « disques » sous la charge (deviné d'après le nom sinon).
 - À la fin : confettis, durée, séries, tonnage soulevé, points, records et gains de force mis en avant.
@@ -97,10 +99,22 @@ Le rang est recalculé depuis l'historique : rien n'est stocké en plus. Les pro
 - Photos mensuelles, avec une comparaison avant / maintenant.
 - Dans l'historique, une séance notée par erreur peut être supprimée (elle sort du rang et de la série ; les charges déjà ajustées restent).
 
-### Progrès (trois onglets)
+### Progrès (quatre onglets)
 - **Activité** : d'abord le calendrier de régularité des 18 dernières semaines (toucher un jour ouvre la séance), puis la semaine, les semaines d'affilée à l'objectif, le bilan du mois comparé au mois d'avant, les badges, et l'historique. Toucher une séance ouvre son détail (durée, séries, tonnage, chaque exercice) avec « Partager » et « Supprimer ».
 - **Muscles** : récupération par muscle sur une silhouette anatomique face et dos, séries par muscle sur 7 jours comparées à la fourchette conseillée, courbe de force, records (les 5 meilleurs, puis « Voir les … »), exercices qui stagnent.
 - **Corps** : courbe de poids, mensurations (bras, poitrine, taille, cuisse, une fois par mois, avec une lecture « muscle ou gras ? »), photos.
+- **Amis** : défis, comparaison avec un ami, images à partager (voir ci-dessous).
+
+### Muscles : couleurs et silhouette (`js/core.js`)
+- **Une couleur par groupe musculaire**, rangée par famille : pousser en tons chauds (pectoraux rouge, épaules orange, triceps ambre), tirer en tons froids (dos bleu et indigo, biceps violet), jambes en verts et bleu-vert, fessiers rose. Les teintes sont des variables CSS (`--m-pecs`…), avec une version claire et une version sombre. On les retrouve dans les icônes, les listes et le graphique « Séries par muscle ». La carte de récupération garde ses couleurs d'état (prêt, en récupération, fatigué).
+- **Silhouette anatomique** face et dos : chaque muscle est une forme fermée aux courbes lisses, calculée à partir de repères anatomiques (`smoothPath` : la courbe passe par les repères). Seule la moitié gauche est décrite, la droite est son reflet exact. Les formes se superposent comme les vrais muscles et portent toutes le même liseré : les séparations sont régulières. Les deux silhouettes ne sont dessinées qu'une fois dans la page (`bodyDefs`) ; chaque icône y renvoie et ne fait que poser ses couleurs (variables `--z-…`), ce qui garde l'affichage léger.
+
+### Amis : défis, comparaison, partage (`js/social.js`, `js/qr.js`)
+Tout marche **sans compte ni serveur**. Ce qui s'échange tient dans un lien (ou un QR code dessiné par l'app) que l'on envoie soi-même.
+- **Défis** : « 12 séances en décembre », « 30 tonnes en 30 jours », « +10 % de force sur un exercice ». Deux gestes pour en créer un (un modèle, puis l'objectif). Un défi sert aussi d'objectif mensuel personnel. « Inviter un ami » donne un lien : il l'ouvre, le défi s'ajoute chez lui. Chacun calcule son score sur son téléphone, à partir de ses propres séances ; le classement se met à jour quand on se renvoie le lien (il contient le défi et le score du moment, rien d'autre). Un défi en cours apparaît en une ligne sur l'accueil ; un défi réussi est fêté.
+- **Comparaison** : « Mon résumé » donne un lien qui contient seulement des totaux (points de rang, séances, régularité, tonnage, records, badges, force max estimée de 6 exercices). **Jamais** le détail des séances, le poids du corps, les repas, les mensurations ni les photos. L'ami l'ouvre et voit la comparaison ; il peut le garder dans ses amis et renvoyer le sien.
+- **Carte profil** et **bilan du mois** : deux images (1080 × 1350) dans le style de l'image de séance. Carte profil : rang, chiffres, régularité sur 16 semaines, meilleurs records, badges. Bilan du mois : chiffres, calendrier du mois, faits marquants.
+- Un lien reçu ouvre l'app (ou se colle dans Progrès › Amis). Son contenu voyage après le « # » de l'adresse : il n'est pas envoyé au serveur qui héberge l'app. Tout ce qui vient d'un lien est vérifié et borné avant d'entrer dans les données.
 
 ### Partager une séance
 À la fin d'une séance ou depuis son détail : une image (1080 × 1350) avec le nom, la durée, les séries, le tonnage, les exercices et les records. « Partager » ouvre la feuille de partage du téléphone ; sinon « Enregistrer l'image ». Rien ne part sans ce geste.
@@ -114,6 +128,7 @@ C'est le seul endroit où l'on modifie quelque chose :
 - objectif de poids ;
 - calories et protéines ;
 - thème (Auto, Clair, Sombre), sons et notification ;
+- rappels : jours de séance, heure, pesée du matin. Sans serveur, une app web ne peut pas programmer de notification quand elle est fermée : « Ajouter à mon agenda » crée un fichier d'agenda (.ics), et c'est l'agenda du téléphone qui prévient ;
 - sauvegarde, restauration et effacement. La sauvegarde est un fichier JSON, photos comprises, partageable vers Drive.
 
 En plus, l'app garde toute seule une copie de la veille sur le téléphone : si les données deviennent illisibles (écriture coupée, batterie à plat), elle repart de cette copie.
@@ -129,7 +144,8 @@ En plus, l'app garde toute seule une copie de la veille sur le téléphone : si 
   - `foods.js`, `ciqual.js` : aliments ; `rank.js` : rangs ;
   - `core.js` : données et calculs ; `ui.js` : son, minuteur, petits composants ;
   - `home.js`, `nutrition.js`, `session.js`, `progress.js`, `settings.js` : un fichier par écran ;
-  - `stats.js` : chiffres d'activité, séries par muscle, calendrier, badges ; `share.js` : image de séance ;
+  - `stats.js` : chiffres d'activité, séries par muscle, calendrier, badges ; `share.js` : images à partager (séance, carte profil, bilan du mois) ;
+  - `qr.js` : QR code (norme ISO 18004, sans dépendance) ; `social.js` : défis, comparaison, liens (données dans `S.social`) ;
   - `render.js` : graphiques, rendu, navigation ; `main.js` : actions et démarrage.
 
 ## Lancer en local
@@ -138,11 +154,13 @@ python -m http.server 5173 --directory forme
 ```
 puis ouvrir http://localhost:5173.
 
+Astuce : après une modification, l'ancien code peut rester servi par le service worker ou le cache du navigateur. Désinscrire le service worker, vider les caches, puis recharger.
+
 ## Tests
 ```
 node tests/run.js
 ```
-Vérifie la progression, les rangs, la série, les calories, les disques, l'échauffement, la récupération, les aliments, la copie de secours et la lecture des anciennes données. Chaque fichier de `js/` y tourne séparément, comme dans le navigateur. À lancer avant chaque mise en ligne.
+Vérifie la progression, les rangs, la série, les calories, les disques, l'échauffement, la récupération, les aliments, l'anatomie et ses couleurs, le QR code (relu par un décodeur de contrôle écrit à part), les liens, les défis, le résumé de profil, les rappels, la copie de secours et la lecture des anciennes données. Chaque fichier de `js/` y tourne séparément, comme dans le navigateur. À lancer avant chaque mise en ligne.
 
 ## Installer sur Android (GitHub Pages)
 1. Mettre le dépôt sur GitHub, puis Settings > Pages > « Deploy from a branch », branche `main`, dossier `/ (root)`.

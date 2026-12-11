@@ -467,13 +467,8 @@ button.plain.swap .ic { width: 16px; height: 16px; margin-right: 6px; }
 .week.mini .dot.today { box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px rgba(0, 122, 255, .55); }
 
 /* Icônes de muscles */
-.mbadge { display: inline-grid; place-items: center; flex-shrink: 0; border-radius: 30%;
-  background: color-mix(in srgb, var(--mc) 14%, #fff); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mc) 22%, transparent); }
-.mbadge svg { width: 82%; height: 82%; }
-.mbadge .mb-base { fill: color-mix(in srgb, var(--mc) 16%, #c7c7cc); }
-.mbadge .mb-hot { fill: var(--mc); }
-.mbadge > svg > path { fill: none; stroke: var(--mc); stroke-width: 2; }
-.badges { display: flex; gap: 4px; margin-top: 6px; flex-wrap: wrap; }
+.mbadge { display: inline-grid; place-items: center; flex-shrink: 0; }
+.mrow { display: flex; gap: 4px; margin-top: 6px; flex-wrap: wrap; }
 .card .row.nowrap > .mbadge + input { margin-left: 2px; }
 
 /* Listes de choix (repas, exercices) */
@@ -923,15 +918,9 @@ button.choice.on { box-shadow: inset 0 0 0 2px var(--brand), var(--shadow); }
 .rec-ok { color: var(--green-ink); } .rec-warn { color: var(--orange-ink); }
 .body-maps { display: flex; justify-content: center; gap: 28px; margin: 6px 0 2px; }
 .body-map { margin: 0; text-align: center; }
-.body-map svg { width: 92px; height: 112px; }
 .body-map figcaption { font-size: 12px; font-weight: 650; color: var(--muted); margin-top: 2px; }
-.bz { transition: fill .4s; }
-.bz.none { fill: #d6d9e0; } .bz.ready { fill: #5fd38d; } .bz.mid { fill: #ffb340; } .bz.tired { fill: #ff6259; }
-.bz.tired { animation: pulse-red 1.8s ease-in-out infinite; }
-@keyframes pulse-red { 50% { opacity: .65; } }
 .legend.center { justify-content: center; }
 .legend i.lg-ready, .legend i.lg-mid, .legend i.lg-tired { width: 10px; height: 10px; border-radius: 50%; }
-.lg-ready { background: #5fd38d; } .lg-mid { background: #ffb340; } .lg-tired { background: #ff6259; }
 
 /* Force max */
 .stats.two { grid-template-columns: 1fr 1fr; }
@@ -1074,7 +1063,6 @@ button.plain.mini::before { inset: -2px -10px -12px; }   /* sous le gros chiffre
   html.dark .warm-set.on { background: rgba(255, 255, 255, .03); }
   html.dark .record-card { background: linear-gradient(160deg, rgba(255, 204, 0, .16), rgba(44, 47, 58, .5)); }
   html.dark .rank-gain.promo { background: linear-gradient(150deg, color-mix(in srgb, var(--rk) 30%, transparent), rgba(44, 47, 58, .5)); }
-  html.dark .mbadge, html.dark .muscle-badge { background: color-mix(in srgb, var(--mc) 22%, #1c1e26); }
   html.dark input.switch { background: #3a3a3c; }
   html.dark .pill.blue, html.dark .note.info { color: #64a8ff; }
   html.dark .task.t-sess .task-ic { color: #6e9bff; }
@@ -1087,8 +1075,6 @@ button.plain.mini::before { inset: -2px -10px -12px; }   /* sous le gros chiffre
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
     html.dark .card, html.dark .ex-row, html.dark .tabs, html.dark .timerbar, html.dark .sheet-panel, html.dark .toast { background: rgba(30, 32, 40, .96); }
   }
-  html.dark .bz.none { fill: #4a4d57; }
-  html.dark .mbadge .mb-base { fill: color-mix(in srgb, var(--mc) 22%, #5a5d66); }
   /* reflets du verre : discrets la nuit (le blanc à 70 % faisait une bande grise en haut des cartes) */
   html.dark .card::before, html.dark .ex-row::before, html.dark .tabs::before, html.dark .sheet-panel::before {
     background: radial-gradient(120% 60% at 0% 0%, rgba(255, 255, 255, .06), rgba(255, 255, 255, 0) 55%); }
@@ -1102,8 +1088,6 @@ button.plain.mini::before { inset: -2px -10px -12px; }   /* sous le gros chiffre
   html.dark .task.ok .task-ic { background: #1f9d55; color: #fff; box-shadow: 0 4px 12px rgba(48, 209, 88, .3); }
   html.dark .task.t-food .task-ic { color: #ffa53d; }
   html.dark .streak-card .flame { color: var(--muted); }
-  html.dark .mbadge { background: color-mix(in srgb, var(--mc) 26%, #22252e); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mc) 45%, transparent); }
-  html.dark .mbadge .mb-base { fill: color-mix(in srgb, var(--mc) 20%, #8b8f9a); }
   /* textes qui avaient un gris foncé fixe */
   html.dark .plan-row > span:not(.mbadge) { color: rgba(235, 235, 245, .86); }
   html.dark .metric.dim { color: rgba(235, 235, 245, .55); }
@@ -1146,11 +1130,11 @@ html.theme-fade, html.theme-fade body, html.theme-fade .card, html.theme-fade .t
 .mv-row { display: grid; grid-template-columns: 26px 92px 1fr 26px; align-items: center; gap: 10px; padding: 6px 0; }
 .mv-name { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mv-bar { position: relative; height: 10px; border-radius: 99px; background: var(--fill-2); overflow: hidden; }
-.mv-zone { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--green) 22%, transparent); }
-.mv-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; background: var(--faint); transition: width .6s var(--ease); }
-.mv-row.ok .mv-fill { background: var(--green); } .mv-row.high .mv-fill { background: var(--orange); } .mv-row.low .mv-fill { background: color-mix(in srgb, var(--brand) 70%, transparent); }
+.mv-zone { position: absolute; top: 0; bottom: 0; border-radius: 99px; background: color-mix(in srgb, var(--mc) 20%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mc) 30%, transparent); }
+.mv-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; background: var(--mc); transition: width .6s var(--ease); }
 .mv-n { text-align: right; font-variant-numeric: tabular-nums; }
-.mv-row.none .mv-n { color: var(--faint); }
+.mv-row.none .mv-n, .mv-row.low .mv-n { color: var(--faint); }
+.mv-row.high .mv-n { color: var(--orange-ink); }
 
 .badges { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px 6px; }
 .badge { display: flex; flex-direction: column; align-items: center; gap: 5px; text-align: center; }
@@ -1203,24 +1187,85 @@ html.dark .badge-won-row .sub { color: #ffb340; }
 /* =========================================================
    Anatomie (icônes de muscles et carte de récupération)
    ========================================================= */
-:root { --body: #dfe3ea; --body-skin: #e9ecf1; --body-on: var(--brand); --mb-bg: #f2f4f8; }
-html.dark { --body: #4a4f5c; --body-skin: #363a45; --body-on: #7aa5ff; --mb-bg: #1c1f27; }
-.mbadge { background: var(--mb-bg); box-shadow: inset 0 0 0 1px var(--hair); border-radius: 28%; overflow: hidden; }
-html.dark .mbadge { background: var(--mb-bg); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07); }
+/* Une couleur par groupe musculaire, rangée par famille : pousser en tons chauds, tirer en tons froids,
+   jambes en verts. Chaque teinte a sa version claire et sa version sombre (contraste ≥ 3:1 sur la pastille).
+   La couleur n'est jamais seule : le nom du muscle et sa place sur la silhouette l'accompagnent toujours. */
+:root { --body: #c9cfda; --body-skin: #e3e7ee; --mb-bg: #f2f4f8;
+  --m-pecs: #e03e52; --m-delts: #e06100; --m-rdelt: #b5653a; --m-tri: #b98200; --m-abs: #6a9a12; --m-quads: #2f9e44;
+  --m-hams: #0b9a8d; --m-calves: #1296b8; --m-lats: #2f7bf0; --m-back: #4c5fe0; --m-bi: #8b5cf6; --m-glutes: #d6409f;
+  --rec-ready: #34c759; --rec-mid: #ff9f0a; --rec-tired: #ff453a; }
+html.dark { --body: #596070; --body-skin: #383d49; --mb-bg: #1c1f27;
+  --m-pecs: #f2616f; --m-delts: #ee8236; --m-rdelt: #cf8a62; --m-tri: #d4a020; --m-abs: #8db534; --m-quads: #45b862;
+  --m-hams: #27b3a3; --m-calves: #33aacf; --m-lats: #5c9dff; --m-back: #7d8cff; --m-bi: #a488f7; --m-glutes: #e668aa;
+  --rec-ready: #30b453; }
+.bodyfig { display: block; }
+.mbadge { --body: color-mix(in srgb, var(--mc, #8e94a3) 16%, #c4cad6); --body-skin: color-mix(in srgb, var(--mc, #8e94a3) 7%, #e6e9f0);
+  background: color-mix(in srgb, var(--mc, transparent) 12%, var(--mb-bg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mc, var(--faint)) 22%, transparent);
+  border-radius: 28%; overflow: hidden; }
+html.dark .mbadge { --body: color-mix(in srgb, var(--mc, #8e94a3) 18%, #596070); --body-skin: color-mix(in srgb, var(--mc, #8e94a3) 10%, #353a46);
+  background: color-mix(in srgb, var(--mc, transparent) 16%, var(--mb-bg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mc, #fff) 30%, transparent); }
 .mbadge svg { width: 100%; height: 100%; }
-.mbadge polygon { fill: var(--body); }
-.mbadge .skin { fill: var(--body-skin); }
-.mbadge polygon.on { fill: var(--body-on); }
 .mbadge.none svg { width: 60%; height: 60%; }
 .mbadge.none .mb-ic { fill: none; stroke: var(--faint); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
-.body-maps { gap: 34px; margin: 10px 0 4px; }
-.body-map svg { width: auto; height: 190px; overflow: visible; }
-.body-map polygon { fill: var(--body); transition: fill .4s; }
-.body-map .skin, .body-map polygon.off { fill: var(--body-skin); }
-.body-map polygon.ready { fill: #34c759; } .body-map polygon.mid { fill: #ff9f0a; } .body-map polygon.tired { fill: #ff453a; animation: pulse-red 1.8s ease-in-out infinite; }
-html.dark .body-map polygon.ready { fill: #30b453; }
+.body-maps { gap: 30px; margin: 10px 0 4px; }
+.body-map svg { width: auto; height: 236px; }
 .body-map figcaption { margin-top: 8px; letter-spacing: .02em; }
-.lg-ready { background: #34c759; } .lg-mid { background: #ff9f0a; } .lg-tired { background: #ff453a; }
+.lg-ready { background: var(--rec-ready); } .lg-mid { background: var(--rec-mid); } .lg-tired { background: var(--rec-tired); }
 .ag-col i[role=button] { cursor: pointer; transition: transform .15s var(--ease); }
 .ag-col i[role=button]:active { transform: scale(1.35); }
+
+/* =========================================================
+   Progrès › Amis : défis, classement, comparaison, QR code
+   ========================================================= */
+.ptabs { grid-template-columns: repeat(4, 1fr); }
+.ptabs button { font-size: 14px; padding: 0 4px; }
+.ch-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 0; padding: 12px 0; text-align: left; background: none; box-shadow: none;
+  border-radius: 0; border-bottom: 1px solid var(--hair); font-weight: 500; }
+.ch-row:last-of-type { border-bottom: 0; }
+.ch-row .grow { display: grid; gap: 4px; min-width: 0; }
+.ch-row b { font-weight: 680; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ch-row .bar { margin-top: 3px; }
+.ch-ic { width: 44px; height: 44px; flex-shrink: 0; border-radius: 15px; display: grid; place-items: center; background: rgba(47, 107, 255, .11); color: var(--brand); }
+.ch-ic .ic { width: 22px; height: 22px; margin: 0; }
+.ch-row.won .ch-ic { background: linear-gradient(150deg, #ffd15c, #ff9500); color: #fff; box-shadow: 0 6px 16px rgba(255, 149, 0, .3); }
+.ch-row.won .bar i, .ch-hero.won .bar i { background: var(--green); }
+.ch-row.lost { opacity: .62; }
+.ch-line { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin-top: 12px; padding: 8px 12px; border-radius: 14px; background: var(--fill-2);
+  box-shadow: none; font-size: 14px; font-weight: 600; text-align: left; }
+.ch-line .ic { width: 16px; height: 16px; margin: 0; flex-shrink: 0; color: var(--brand); }
+.ch-line .grow { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ch-line b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ch-hero { text-align: center; padding: 18px 16px; margin: 14px 0 6px; border-radius: 20px; background: var(--fill-2); }
+.ch-hero.won { background: linear-gradient(160deg, rgba(255, 209, 92, .32), var(--fill-2)); }
+.ch-num { font-size: 40px; font-weight: 780; letter-spacing: -.02em; line-height: 1.1; margin-bottom: 12px; font-variant-numeric: tabular-nums; }
+.ch-num small { font-size: 18px; font-weight: 650; color: var(--muted); }
+.lead-n { width: 28px; height: 28px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; background: var(--fill); font-weight: 700; font-size: 13.5px; }
+.lead.me .lead-n { background: var(--brand-grad); color: #fff; }
+.ch-invite { text-align: center; padding: 6px 0 12px; }
+.ch-invite h3 { font-size: 24px; font-weight: 780; letter-spacing: -.02em; margin: 2px 0 6px; }
+.ch-invite p { margin: 6px 0 0; }
+.cel-flame.ch-won { color: #fff; background: linear-gradient(160deg, #5b9bff, #2f5bea); box-shadow: 0 18px 50px rgba(47, 91, 234, .5); }
+.qr-box { width: min(230px, 68%); margin: 10px auto 0; padding: 8px; border-radius: 20px; background: #fff; box-shadow: var(--shadow); }
+.qr { display: block; width: 100%; height: auto; }
+.link-raw { width: 100%; margin-top: 10px; font-size: 12px; word-break: break-all; }
+.cmp-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; text-align: center; margin: 12px 0 10px; }
+.cmp-head > div { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
+.cmp-head b { font-size: 16px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmp-vs { font-weight: 700; font-size: 13.5px; color: var(--muted); }
+.cmp-vs small { font-size: 22px; font-weight: 780; color: var(--text); font-variant-numeric: tabular-nums; }
+.cmp-row { display: grid; grid-template-columns: 1fr minmax(0, 1.5fr) 1fr; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--hair); text-align: center; }
+.cmp-row:last-child { border-bottom: 0; }
+.cmp-row span { font-size: 13.5px; font-weight: 550; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.cmp-row b { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--muted); }
+.cmp-row b.win { font-weight: 780; color: var(--green-ink); }
+.share-btns button { padding: 0 8px; font-size: 15px; white-space: nowrap; }
+/* Minuteur : fil de progression, boutons compacts */
+.timerbar { overflow: hidden; }
+.tb-prog { position: absolute; left: 0; bottom: 0; height: 3px; width: calc(var(--p, 0) * 100%); background: var(--brand-grad); border-radius: 0 3px 3px 0; transition: width .25s linear; }
+.tb-actions button { padding: 0 12px; font-variant-numeric: tabular-nums; }
+/* Rappels : jours de la semaine */
+.chips.days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.chips.days .chip { padding: 0; min-height: 40px; font-size: 13px; justify-content: center; text-align: center; }
+/* Thème sombre : les choix des feuilles du bas gardaient un fond blanc (texte clair illisible) */
+html.dark button.choice, html.dark .choice { background: var(--surface); }

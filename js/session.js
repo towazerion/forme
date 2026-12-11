@@ -148,16 +148,15 @@ const shortGroup = (g) => g.replace(/ \(.*\)/, '').replace('Arrière d\'épaule'
 /** « Pectoraux, Dos » : noms courts, sans doublon (les deux dos ne font qu'un). */
 const groupsTxt = (gs) => [...new Set(gs.map(shortGroup))].join(', ');
 const leftTxt = (h) => (h >= 24 ? `~${Math.round(h / 24)} j` : `~${h} h`);
-/** Silhouettes face et dos : chaque zone prend l'état de récupération du muscle qui la couvre. */
+/** Silhouettes face et dos : chaque zone prend l'état de récupération du muscle qui la couvre (le plus fatigué l'emporte). */
 function bodyMap(rec, view, label) {
-  const rank = { ready: 0, mid: 1, tired: 2 };
-  const groupsOf = (z) => Object.keys(MUSCLES).filter((g) => MUSCLES[g].v === view && MUSCLES[g].z.includes(z));
-  const cls = (z) => {
-    const gs = groupsOf(z);
-    if (!gs.length) return 'off';
-    return gs.map((g) => recState(rec, g)).sort((a, b) => rank[b] - rank[a])[0];
-  };
-  return `<figure class="body-map">${bodySvg(view, cls)}<figcaption>${label}</figcaption></figure>`;
+  const rank = { ready: 0, mid: 1, tired: 2 }, colors = {};
+  for (const [g, m] of Object.entries(MUSCLES)) for (const z of m[view] || []) {
+    const st = recState(rec, g);
+    if (!colors[z] || rank[st] > rank[colors[z]]) colors[z] = st;
+  }
+  for (const z of Object.keys(colors)) colors[z] = `var(--rec-${colors[z]})`;
+  return `<figure class="body-map">${bodySvg(view, colors)}<figcaption>${label}</figcaption></figure>`;
 }
 function recoveryCard() {
   const rec = recovery();
@@ -243,7 +242,7 @@ function finishSession() {
   else if (!promo) { buzz([40, 50, 80]); beep(784, 0.1, 0.18); setTimeout(() => beep(1047, 0.22, 0.18), 120); }
   render(true, 'zoom');
   // Fêtes après le récap : promotion, puis palier de série
-  setTimeout(() => { if (promo) celebrateRank(lpBefore, lpAfter); streakAfter(streakBefore); }, 650);
+  setTimeout(() => { if (promo) celebrateRank(lpBefore, lpAfter); streakAfter(streakBefore); checkChallenges(); }, 650);
 }
 
 /* ---------- Récap de fin de séance : la récompense ----------
@@ -338,6 +337,7 @@ function rankView(R) {
     <div class="sub">${r.span ? `${r.lpIn} / ${r.span} pts` : `${r.lpIn} pts`}${nextLabel ? ` · prochain : ${nextLabel}` : ''}</div>
     <div class="bar rank-bar" style="margin:14px 0 4px"><i style="width:${pct}%"></i></div>
     <div class="row between small muted" style="margin-top:10px"><span>Saison ${R.n} · encore ${left} jour${left > 1 ? 's' : ''}</span><span>Meilleur : ${peak.label}</span></div>
+    <button class="tinted block with-ic" data-action="profile-card" style="margin-top:14px">${ic('share')}Partager ma carte profil</button>
   </div>
   <div class="card">
     <h2 style="margin-bottom:12px">Les rangs</h2>

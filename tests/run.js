@@ -1,4 +1,4 @@
-// Tests de la logique de Forme : progression, rangs, série, calories, migration des données.
+// Tests de la logique de Forme : progression, rangs, série, calories, anatomie, QR code, défis et liens, migration des données.
 // Lancer avant chaque mise en ligne :  node tests/run.js
 // L'app est chargée dans un faux navigateur minimal : seuls les calculs sont testés, pas l'affichage.
 'use strict';
@@ -20,6 +20,8 @@ const ctx = {
   localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) },
   document: stub, navigator: {}, location: { protocol: 'file:', reload() {} }, indexedDB: stub, matchMedia: () => ({ matches: false }),
   confirm: () => true, alert: () => {}, fetch: () => Promise.reject(new Error('hors ligne')),
+  TextEncoder, TextDecoder, btoa, atob, Uint8Array,
+  getComputedStyle: () => ({ getPropertyValue: () => '' }), scrollTo: () => {}, performance: { now: () => 0 },
 };
 ctx.window = ctx; ctx.globalThis = ctx; ctx.addEventListener = () => {}; ctx.removeEventListener = () => {};
 vm.createContext(ctx);
@@ -29,7 +31,10 @@ const root = path.join(__dirname, '..');
 const order = [...fs.readFileSync(path.join(root, 'index.html'), 'utf8').matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
 for (const f of [...order, 'js/ciqual.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
 vm.runInContext(`globalThis.T = { get S() { return S; }, set S(v) { S = v; }, UI, defaults, load, nextPrescription, stagnation, rankOf, rankKey, nextRank,
-  streak, foodStatus, kcalOf, targetAt, dk, addDays, roundTo, KEY, ELITE_LP, validEAN, platesFor, warmupSets, barOf, e1rm, bestE1rm, recovery, tplFatigue, fold, BASE, CIQUAL, FOODS, save, BAK, BAK_DAY, mealListHTML, liftFun, sessionVolume, sessionSets, muscleSets, weekStreak, periodStats, BADGES, earnedBadges, activityGrid };`, ctx, { filename: 'export' });
+  streak, foodStatus, kcalOf, targetAt, dk, addDays, roundTo, KEY, ELITE_LP, validEAN, platesFor, warmupSets, barOf, e1rm, bestE1rm, recovery, tplFatigue, fold, BASE, CIQUAL, FOODS, save, BAK, BAK_DAY, mealListHTML, liftFun, sessionVolume, sessionSets, muscleSets, weekStreak, periodStats, BADGES, earnedBadges, activityGrid,
+  MUSCLES, BODY_Z, BADGE_CROP, SIL_TORSO, SIL_ARM, SIL_HEAD, smoothPath, bodyDefs, bodySvg, muscleBadge, muscleColor, CATALOG,
+  qrMatrix, qrSvg, rsRemainder, qrFormatBits, packLink, readLink, parseChallenge, parseProfile, challengeValue, challengeState, challengeTitle, challengeLink, addChallenge,
+  monthSpan, social, profileSummary, profileLink, compareRows, handleIncoming, keepFriend, checkChallenges, remindIcs, remindCfg, monthFacts, migrate };`, ctx, { filename: 'export' });
 const T = ctx.T;
 
 /* ---------- Mini-outil de test ---------- */
@@ -227,6 +232,212 @@ test('calendrier d\'activité : 18 semaines de 7 jours', () => {
   expect([(html.match(/class="ag-col"/g) || []).length, (html.match(/<i /g) || []).length, (html.match(/l1/g) || []).length], [18, 126, 1]);
 });
 
+
+console.log('\nAnatomie et couleurs');
+test('chaque groupe musculaire a sa couleur (claire et sombre), son icône et ses zones', () => {
+  const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8');
+  const light = css.slice(css.indexOf(':root { --body:'), css.indexOf('html.dark { --body:')), dark = css.slice(css.indexOf('html.dark { --body:'));
+  expect(Object.keys(T.MUSCLES).sort(), Object.keys(T.CATALOG).sort(), 'groupes :');
+  const cols = new Set();
+  for (const [g, m] of Object.entries(T.MUSCLES)) {
+    for (const part of [light, dark]) if (!new RegExp(`--m-${m.c}: #[0-9a-f]{6}`).test(part)) throw new Error(`couleur --m-${m.c} absente`);
+    cols.add(m.c);
+    if (!T.BADGE_CROP[g]) throw new Error(`cadrage absent : ${g}`);
+    if (!(m[m.v] || []).length) throw new Error(`${g} : aucune zone dans sa vue`);
+    for (const v of ['f', 'b']) for (const z of m[v] || []) if (!(T.BODY_Z[v].body[z] || T.BODY_Z[v].arm[z])) throw new Error(`zone inconnue ${v}.${z} (${g})`);
+    if (!T.muscleBadge(g).includes(`--mc:var(--m-${m.c})`)) throw new Error(`icône sans couleur : ${g}`);
+  }
+  expect(cols.size, 12, 'une couleur par groupe :');
+});
+test('silhouette : courbes fermées et lisses, moitié gauche seulement (la droite est son reflet)', () => {
+  const shapes = [T.SIL_TORSO, T.SIL_ARM, ...['f', 'b'].flatMap((v) => [...Object.values(T.BODY_Z[v].body), ...Object.values(T.BODY_Z[v].arm)])];
+  for (const sp of shapes) {
+    const d = T.smoothPath(sp);
+    if (!/^M[\d. ]+([CL][\d. -]+)+Z$/.test(d) || /NaN|undefined/.test(d)) throw new Error('tracé invalide : ' + d.slice(0, 60));
+    const xs = sp.trim().split(/\s+/).map((p) => parseFloat(p));
+    if (Math.max(...xs) > 51 || Math.min(...xs) < 8) throw new Error('repère hors de la moitié gauche : ' + sp.slice(0, 40));
+  }
+  // un angle vif des deux côtés donne un segment droit ; sinon une courbe
+  expect(T.smoothPath('0,0! 10,0! 10,10!'), 'M0 0L10 0L10 10L0 0Z');
+  if (!T.smoothPath('0,0 10,0 10,10 0,10').includes('C')) throw new Error('pas de courbe');
+  // la tête est entière et symétrique par rapport à l'axe x = 50
+  const head = T.SIL_HEAD.split(' ').map((p) => p.split(',').map(Number));
+  for (const [x, y] of head) if (!head.some(([a, b]) => Math.abs(a - (100 - x)) < 1e-9 && b === y)) throw new Error('tête non symétrique');
+  const defs = T.bodyDefs();
+  expect([(defs.match(/id="bd-f"/g) || []).length, (defs.match(/id="bd-b"/g) || []).length, (defs.match(/matrix\(-1 0 0 1 100 0\)/g) || []).length], [1, 1, 2]);
+  if (!T.bodySvg('f', { chest: 'red' }).includes('--z-chest:red')) throw new Error('couleur de zone absente');
+});
+
+console.log('\nQR code');
+/* Décodeur de contrôle, écrit à part de l'encodeur, avec les tables de la norme recopiées en dur. */
+const QA = { 1: [], 2: [6, 18], 3: [6, 22], 4: [6, 26], 5: [6, 30], 6: [6, 34], 7: [6, 22, 38], 8: [6, 24, 42], 9: [6, 26, 46], 10: [6, 28, 50], 11: [6, 30, 54], 12: [6, 32, 58], 13: [6, 34, 62], 14: [6, 26, 46, 66], 15: [6, 26, 48, 70], 16: [6, 26, 50, 74] };
+const QDATA = [19, 34, 55, 80, 108, 136, 156, 194, 232, 274, 324, 370, 428, 461, 523, 589];
+const QBLOCKS = [[1, 7], [1, 10], [1, 15], [1, 20], [1, 26], [2, 18], [2, 20], [2, 24], [2, 30], [4, 18], [4, 20], [4, 24], [4, 26], [4, 30], [6, 22], [6, 24]];
+const QFORMAT = ['111011111000100', '111001011110011', '111110110101010', '111100010011101', '110011000101111', '110001100011000', '110110001000001', '110100101110110'];
+const QVERSION = { 7: '000111110010010100', 8: '001000010110111100', 9: '001001101010011001', 10: '001010010011010011' };
+const QMASK = [(i, j) => (i + j) % 2 === 0, (i) => i % 2 === 0, (i, j) => j % 3 === 0, (i, j) => (i + j) % 3 === 0, (i, j) => (Math.floor(i / 2) + Math.floor(j / 3)) % 2 === 0,
+  (i, j) => ((i * j) % 2) + ((i * j) % 3) === 0, (i, j) => (((i * j) % 2) + ((i * j) % 3)) % 2 === 0, (i, j) => (((i + j) % 2) + ((i * j) % 3)) % 2 === 0];
+function qrDecode(M) {
+  const n = M.length, ver = (n - 17) / 4;
+  if (!QA[ver]) throw new Error('taille ' + n);
+  const finder = (r, c) => { for (let i = 0; i < 7; i++) for (let j = 0; j < 7; j++) { const d = Math.max(Math.abs(i - 3), Math.abs(j - 3)); if (M[r + i][c + j] !== (d !== 2 ? 1 : 0)) throw new Error('grand carré'); } };
+  finder(0, 0); finder(0, n - 7); finder(n - 7, 0);
+  for (let i = 8; i < n - 8; i++) if (M[6][i] !== (i % 2 ? 0 : 1) || M[i][6] !== (i % 2 ? 0 : 1)) throw new Error('synchronisation');
+  if (M[n - 8][8] !== 1) throw new Error('case noire');
+  const fmt = [[8, 0], [8, 1], [8, 2], [8, 3], [8, 4], [8, 5], [8, 7], [8, 8], [7, 8], [5, 8], [4, 8], [3, 8], [2, 8], [1, 8], [0, 8]].map(([r, c]) => M[r][c]).join('');
+  const mask = QFORMAT.indexOf(fmt);
+  if (mask < 0) throw new Error('format ' + fmt);
+  const fmt2 = [[n - 1, 8], [n - 2, 8], [n - 3, 8], [n - 4, 8], [n - 5, 8], [n - 6, 8], [n - 7, 8], [8, n - 8], [8, n - 7], [8, n - 6], [8, n - 5], [8, n - 4], [8, n - 3], [8, n - 2], [8, n - 1]].map(([r, c]) => M[r][c]).join('');
+  if (fmt2 !== fmt) throw new Error('2e copie du format');
+  const F = [...Array(n)].map(() => Array(n).fill(false));
+  const box = (r0, c0, r1, c1) => { for (let r = Math.max(0, r0); r <= Math.min(n - 1, r1); r++) for (let c = Math.max(0, c0); c <= Math.min(n - 1, c1); c++) F[r][c] = true; };
+  box(0, 0, 8, 8); box(0, n - 8, 8, n - 1); box(n - 8, 0, n - 1, 8); box(6, 0, 6, n - 1); box(0, 6, n - 1, 6);
+  const A = QA[ver], last = A[A.length - 1];
+  for (const r of A) for (const c of A) {
+    if ((r === 6 && c === 6) || (r === 6 && c === last) || (r === last && c === 6)) continue;
+    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) if (M[r + i][c + j] !== (Math.max(Math.abs(i), Math.abs(j)) !== 1 ? 1 : 0)) throw new Error('carré d\'alignement');
+    box(r - 2, c - 2, r + 2, c + 2);
+  }
+  if (ver >= 7) {
+    box(0, n - 11, 5, n - 9); box(n - 11, 0, n - 9, 5);
+    let v1 = '', v2 = '';   // version : 18 bits, bit de poids fort d'abord, en deux copies
+    for (let i = 17; i >= 0; i--) { v1 += M[Math.floor(i / 3)][n - 11 + (i % 3)]; v2 += M[n - 11 + (i % 3)][Math.floor(i / 3)]; }
+    if (QVERSION[ver] && (v1 !== QVERSION[ver] || v2 !== QVERSION[ver])) throw new Error('bits de version ' + v1);
+  }
+  const bits = [];
+  let up = true;
+  for (let c = n - 1; c > 0; c -= 2) {
+    if (c === 6) c--;
+    for (let k = 0; k < n; k++) { const r = up ? n - 1 - k : k; for (const cc of [c, c - 1]) if (!F[r][cc]) bits.push(M[r][cc] ^ (QMASK[mask](r, cc) ? 1 : 0)); }
+    up = !up;
+  }
+  const [nb, ecl] = QBLOCKS[ver - 1], nData = QDATA[ver - 1], total = nData + nb * ecl;
+  if (Math.floor(bits.length / 8) !== total) throw new Error(`octets ${bits.length / 8} ≠ ${total}`);
+  const cw = [];
+  for (let i = 0; i < total; i++) cw.push(parseInt(bits.slice(i * 8, i * 8 + 8).join(''), 2));
+  const short = Math.floor(nData / nb), nLong = nData % nb, blocks = [...Array(nb)].map(() => ({ d: [], e: [] }));
+  let p = 0;
+  for (let i = 0; i < short + 1; i++) for (let b = 0; b < nb; b++) if (i < short || b >= nb - nLong) blocks[b].d.push(cw[p++]);
+  for (let i = 0; i < ecl; i++) for (let b = 0; b < nb; b++) blocks[b].e.push(cw[p++]);
+  for (const b of blocks) if ([...T.rsRemainder(b.d, ecl)].join() !== b.e.join()) throw new Error('correction d\'erreurs');
+  const db = blocks.flatMap((b) => b.d).flatMap((x) => [...Array(8)].map((_, i) => (x >>> (7 - i)) & 1));
+  const take = (o, l) => parseInt(db.slice(o, o + l).join(''), 2);
+  if (take(0, 4) !== 4) throw new Error('mode');
+  const lb = ver < 10 ? 8 : 16, len = take(4, lb), out = [];
+  for (let i = 0; i < len; i++) out.push(take(4 + lb + i * 8, 8));
+  return { text: Buffer.from(out).toString('utf8'), ver };
+}
+test('correction d\'erreurs et bits de format conformes à la norme', () => {
+  expect([...T.rsRemainder([32, 91, 11, 120, 209, 114, 220, 77, 67, 64, 236, 17, 236, 17, 236, 17], 10)], [196, 35, 39, 119, 235, 215, 231, 226, 93, 23]);
+  expect([0, 1, 2, 3, 4, 5, 6, 7].map((m) => T.qrFormatBits(m).toString(2).padStart(15, '0')), QFORMAT);
+});
+test('un lien encodé se relit à l\'identique (toutes tailles, accents compris)', () => {
+  const base = 'https://exemple.github.io/forme/#d=éà€' + 'AbC-_09'.repeat(90);
+  const seen = new Set();
+  for (const len of [1, 12, 17, 30, 55, 80, 110, 150, 190, 230, 270, 320, 370, 420, 460, 520, 580]) {
+    const txt = base.slice(0, len), r = qrDecode(T.qrMatrix(txt).map((row) => [...row]));
+    if (r.text !== txt) throw new Error(`relecture différente à ${len} caractères`);
+    seen.add(r.ver);
+  }
+  if (seen.size < 12) throw new Error(`seulement ${seen.size} versions testées`);
+  expect(T.qrMatrix('x'.repeat(900)), null, 'texte trop long :');
+  if (!T.qrSvg('https://exemple.github.io/forme/#d=abc').startsWith('<svg class="qr"')) throw new Error('svg');
+});
+
+console.log('\nDéfis, liens et résumé');
+const mkSet = (date, name, w, reps = 10, extra = {}) => mkS(date, [{ name, sets: 3, reps, w, outcome: 'done', ...extra }]);
+test('lien : aller-retour, accents gardés, contenu abîmé ou piégé refusé', () => {
+  const arr = [1, 'abc123', 's', 12, '2026-12-01', '2026-12-31', '12 séances en décembre', '', 'pid001', 'Léa', 4];
+  const link = T.packLink('d', arr);
+  expect(T.readLink(link), { kind: 'd', data: arr });
+  expect(T.readLink('Regarde : https://exemple.org/forme/' + link + ' !').data[9], 'Léa');
+  expect([T.readLink(''), T.readLink('https://exemple.org/#d=%%%'), T.readLink('#x=abcdefghij'), T.readLink(T.packLink('d', [2, 'x']))], [null, null, null, null]);
+  const bad = (i, v) => { const a = [...arr]; a[i] = v; return T.parseChallenge(a); };
+  expect([bad(2, 'z'), bad(3, 'beaucoup'), bad(4, '2026-13-45'), bad(5, '2026-11-01'), bad(5, '2029-01-01'), bad(1, '../etc'), bad(6, '')], [null, null, null, null, null, null, null]);
+  const P = bad(6, '<img src=x onerror=alert(1)>Défi' + 'x'.repeat(200));
+  if (/[<>]/.test(P.c.n) || P.c.n.length > 60) throw new Error('titre non nettoyé : ' + P.c.n);
+  expect(bad(9, '<b>Sam</b>').peer.n, 'bSam/b');
+});
+test('score d\'un défi : séances (une par jour), tonnes, % de force', () => {
+  T.S.sessions = [mkSet(day(20), 'Lat pulldown', 50), mkSet(day(5), 'Lat pulldown', 50), mkSet(day(5), 'Lat pulldown', 50), mkSet(day(2), 'Lat pulldown', 55, 10), mkSet(day(40), 'Lat pulldown', 60)];
+  T.S.sessions.sort((a, b) => a.date.localeCompare(b.date));
+  const c = (t, g, x = '') => ({ t, g, s: day(10), e: T.addDays(today, 10), x });
+  expect(T.challengeValue(c('s', 5)), 2, 'séances :');
+  expect(T.challengeValue(c('v', 5)), 4.7, 'tonnes :');   // 2 × 1500 + 1650 kg
+  // force : le meilleur d'avant le défi est 60 kg × 10 → 80 ; pendant : 55 × 10 → 73,3 : pas de gain
+  expect(T.challengeValue(c('l', 10, 'Lat pulldown')), 0, 'force sans gain :');
+  T.S.sessions.push(mkSet(today, 'Lat pulldown', 66, 10));   // 88 → +10 %
+  expect(T.challengeValue(c('l', 10, 'Lat pulldown')), 10, 'force :');
+  const st = T.challengeState(c('l', 10, 'Lat pulldown'));
+  expect([st.won, st.pct, st.left, st.over, st.soon], [true, 1, 10, false, false]);
+  expect(T.challengeState({ t: 's', g: 3, s: T.addDays(today, 2), e: T.addDays(today, 9) }).soon, true);
+  expect(T.challengeState({ t: 's', g: 3, s: day(30), e: day(9) }).over, true);
+});
+test('titre et période d\'un défi', () => {
+  expect(T.challengeTitle('s', 12, '2026-12-01', '2026-12-31'), '12 séances en décembre');
+  expect(T.challengeTitle('v', 30, '2026-12-11', '2027-01-09'), '30 tonnes en 30 jours');
+  expect(T.challengeTitle('l', 10, '2026-12-11', '2027-01-21', 'Chest press'), '+10 % sur Chest press');
+  expect(T.challengeTitle('s', 18, '2026-12-11', '2027-01-21'), '18 séances en 6 semaines');
+  expect(T.monthSpan('2026-12-11'), { s: '2026-12-01', e: '2026-12-31' });
+  expect(T.monthSpan('2026-12-27'), { s: '2026-12-27', e: '2027-01-25' }, 'fin de mois : 30 jours glissants');
+});
+test('défi reçu deux fois : le score de l\'ami est mis à jour, sans doublon', () => {
+  const c = T.addChallenge('s', 12, day(5), T.addDays(today, 20));
+  const from = (v) => T.packLink('d', [1, c.id, c.t, c.g, c.s, c.e, c.n, '', 'ami001', 'Sam', v]);
+  T.handleIncoming(from(3)); T.handleIncoming(from(7));
+  expect([T.social().challenges.length, T.social().challenges[0].peers.ami001.v, T.social().challenges[0].peers.ami001.n], [1, 7, 'Sam']);
+  // mon propre lien ne m'ajoute pas comme ami de moi-même
+  T.handleIncoming(T.challengeLink(c));
+  expect(Object.keys(T.social().challenges[0].peers), ['ami001']);
+  expect(T.readLink(T.challengeLink(c)).data.slice(1, 6), [c.id, 's', 12, c.s, c.e]);
+});
+test('défi réussi : marqué une seule fois', () => {
+  T.S.sessions = [mkSet(day(1), 'Lat pulldown', 50), mkSet(today, 'Lat pulldown', 50)];
+  const c = T.addChallenge('s', 2, day(3), T.addDays(today, 3));
+  expect([!!T.checkChallenges(), c.done, T.checkChallenges()], [true, today, null]);
+});
+test('résumé de profil : des totaux seulement, jamais les données brutes', () => {
+  T.S.settings.name = 'Alex';
+  T.S.sessions = [mkSet(day(3), 'Lat pulldown', 50, 10, { record: true }), mkSet(day(40), 'Presse à cuisses', 120)];
+  T.S.weights = [{ date: today, kg: 71.3 }]; T.S.measures = [{ date: today, waist: 80 }]; T.S.meals = { [today]: [{ name: 'Riz', kcal: 400 }] };
+  const p = T.profileSummary(), link = T.profileLink(p), raw = JSON.stringify(T.readLink(link).data);
+  expect(Object.keys(p).sort(), ['bd', 'd', 'lp', 'm28', 'n', 'pid', 'rec', 'top', 'total', 'vol', 'ws']);
+  expect([p.total, p.m28, p.rec, p.vol, p.top[0]], [2, 1, 1, 5.1, ['Presse à cuisses', 160]]);
+  for (const secret of ['71.3', 'Riz', 'waist', day(3), day(40)]) if (raw.includes(secret)) throw new Error('donnée brute dans le lien : ' + secret);
+  const back = T.parseProfile(T.readLink(link).data);
+  expect([back.n, back.total, back.top.length, back.pid], ['Alex', 2, 2, p.pid]);
+  expect(T.parseProfile([1, 'ok12', '<i>Zoé</i>', 1e12, -5, 'x', 2, 3, 4, 5, today, [['A'.repeat(99), 50], ['B', 'lourd'], 'n\'importe quoi']]),
+    { pid: 'ok12', n: 'iZoé/i', lp: 100000, total: 0, m28: 0, ws: 2, vol: 3, rec: 4, bd: 5, d: today, top: [['A'.repeat(60), 50]] });
+  expect(T.parseProfile([1, 'ok12', 'Zoé', 1, 1, 1, 1, 1, 1, 1, 'hier', []]), null);
+});
+test('comparaison : qui mène, ligne par ligne ; un ami gardé est remplacé, pas doublé', () => {
+  const me = { lp: 300, m28: 12, ws: 4, total: 40, vol: 90.5, rec: 6, bd: 5 }, fr = { lp: 250, m28: 14, ws: 4, total: 80, vol: 120, rec: 6, bd: 7 };
+  const rows = T.compareRows(me, fr);
+  expect([rows.filter((r) => r[1] > r[2]).length, rows.filter((r) => r[1] < r[2]).length, rows[4][3]], [1, 4, '90,5 t']);
+  const f = (lp) => ({ pid: 'ami001', n: 'Sam', lp, total: 1, m28: 1, ws: 0, vol: 1, rec: 0, bd: 0, d: today, top: [] });
+  T.keepFriend(f(100)); T.keepFriend(f(180));
+  expect([T.social().friends.length, T.social().friends[0].lp], [1, 180]);
+});
+test('bilan du mois : chiffres et meilleure progression', () => {
+  const ms = today.slice(0, 8) + '01';
+  T.S.sessions = [mkSet(T.addDays(ms, -10), 'Lat pulldown', 50), mkSet(ms, 'Lat pulldown', 55), mkSet(ms, 'Rowing assis', 40)].sort((a, b) => a.date.localeCompare(b.date));
+  const M = T.monthFacts(today);
+  expect([M.st.n, M.days.size, M.gain, M.prev.n], [2, 1, { n: 'Lat pulldown', p: 10 }, 1]);
+});
+
+console.log('\nRappels');
+test('fichier d\'agenda : jours choisis, prochaine date, pesée en option', () => {
+  const now = new Date(2026, 11, 11, 12, 0, 0);   // vendredi 11 décembre 2026
+  const ics = T.remindIcs({ days: [1, 3, 6], time: '18:30', weigh: 'weekly' }, 'https://exemple.org/forme/', now);
+  for (const line of ['BEGIN:VCALENDAR', 'RRULE:FREQ=WEEKLY;BYDAY=MO,WE,SA', 'DTSTART:20261212T183000', 'RRULE:FREQ=WEEKLY;BYDAY=MO', 'DTSTART:20261214T073000', 'URL:https://exemple.org/forme/', 'END:VCALENDAR'])
+    if (!ics.split('\r\n').includes(line)) throw new Error('ligne absente : ' + line);
+  expect((ics.match(/BEGIN:VEVENT/g) || []).length, 2);
+  expect((T.remindIcs({ days: [5], time: '07:00', weigh: '' }, '', now).match(/BEGIN:VEVENT|DTSTART:20261211T070000/g) || []).length, 2, 'aujourd\'hui compte :');
+  expect((T.remindIcs({ days: [], time: '07:00', weigh: '' }, '', now).match(/BEGIN:VEVENT/g) || []).length, 0);
+  T.S.settings.perWeek = 4; delete T.S.settings.remind;
+  expect(T.remindCfg(), { days: [1, 2, 4, 5], time: '18:00', weigh: '' });
+});
+
 console.log('\nPoids et données');
 test('courbe d\'objectif : interpolation entre deux dates', () => {
   T.S.settings.plan = [{ date: day(10), kg: 66 }, { date: T.addDays(today, 10), kg: 68 }];
@@ -237,6 +448,18 @@ test('anciennes données : complétées sans perte', () => {
   T.S = old; ctx.localStorage.setItem(T.KEY, JSON.stringify(old));
   const d = T.load();
   expect([d.settings.name, d.settings.kcal, d.sessions.length, d.weights.length, typeof d.meals, typeof d.library, d.onboarded], ['X', 2800, 1, 1, 'object', 'object', true]);
+  // données d'avant la v27 : pas de partie sociale, ni de mensurations
+  expect([Array.isArray(d.social.challenges), Array.isArray(d.social.friends), /^[a-z0-9]{4,20}$/.test(d.social.pid), Array.isArray(d.measures)], [true, true, true, true]);
+});
+test('données sociales : gardées telles quelles au chargement, réparées si abîmées', () => {
+  const base = T.defaults();
+  const keep = { ...base, social: { pid: 'moi123', challenges: [{ id: 'c1', t: 's', g: 3, s: day(2), e: today, n: 'Test', peers: {} }], friends: [{ pid: 'ami001', n: 'Sam', lp: 10 }] } };
+  ctx.localStorage.setItem(T.KEY, JSON.stringify(keep));
+  const d = T.load();
+  expect([d.social.pid, d.social.challenges.length, d.social.friends[0].n], ['moi123', 1, 'Sam']);
+  ctx.localStorage.setItem(T.KEY, JSON.stringify({ ...base, social: 'cassé' }));
+  T.S = T.load();
+  expect([T.social().challenges, T.social().friends, typeof T.social().pid], [[], [], 'string']);
 });
 test('copie de secours : faite une fois par jour, reprise si la donnée est abîmée', () => {
   const ls = ctx.localStorage;

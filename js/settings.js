@@ -11,7 +11,7 @@ VIEWS.settings = () => {
   <div class="card list">
     ${S.templates.map((t) => `<button class="ex-row" data-action="edit-tpl" data-id="${t.id}"><span class="grow"><b>${t.emergency ? ic('zap', 'zap') : ''}${esc(t.name)}</b><br>
       <span class="small muted">${t.exercises.length ? `${t.exercises.length} exercices` : 'à construire'}${t.rotation ? ' · rotation' : t.emergency ? ' · secours' : ''}</span>
-      <span class="badges">${[...new Set(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))].map((g) => muscleBadge(g, 22)).join('')}</span></span>${ic('chevR', 'chev')}</button>`).join('')}
+      <span class="mrow">${[...new Set(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))].map((g) => muscleBadge(g, 22)).join('')}</span></span>${ic('chevR', 'chev')}</button>`).join('')}
     <button class="plain block" data-action="t-add" style="margin-top:8px">+ Nouvelle séance</button>
   </div>
   <div class="section-label">Objectif de poids</div>
@@ -39,6 +39,17 @@ VIEWS.settings = () => {
     <label class="switch-row"><span><b>Notification</b><small>Fin de repos quand l'app est en arrière-plan</small></span><input type="checkbox" class="switch" data-setting="notif" ${st.notif ? 'checked' : ''}></label>
     <button class="plain block" style="margin-top:10px" data-action="ob-replay">Revoir la présentation</button>
   </div>
+  <div class="section-label">Rappels</div>
+  <div class="card">
+    <p class="small muted" style="margin-bottom:12px">Forme n'a pas de serveur pour t'envoyer des notifications : c'est ton agenda qui te préviendra, même app fermée. Choisis tes jours, puis ajoute le rappel à ton agenda.</p>
+    <div class="chips days" role="group" aria-label="Jours de séance">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<button class="chip ${remindCfg().days.includes(d) ? 'on' : ''}" data-action="remind-day" data-d="${d}" aria-label="${DAYS[d]}">${DAYS[d].slice(0, 3)}</button>`).join('')}</div>
+    <div class="grid2" style="margin-top:12px">
+      <label class="field"><span>Heure du rappel</span><input type="time" data-remind="time" value="${esc(remindCfg().time)}"></label>
+      <label class="field"><span>Pesée du matin (7 h 30)</span><select data-remind="weigh">${[['', 'Pas de rappel'], ['daily', 'Tous les jours'], ['weekly', 'Le lundi']].map(([v, l]) => `<option value="${v}" ${remindCfg().weigh === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    </div>
+    <button class="tinted block with-ic" style="margin-top:12px" data-action="remind-ics">${ic('calendar')}Ajouter à mon agenda</button>
+    <p class="small muted" style="margin-top:10px">Pour changer ou arrêter un rappel, modifie-le dans ton agenda.</p>
+  </div>
   <div class="section-label">Données</div>
   <div class="card">
     <p class="small muted" style="margin-bottom:12px">Tout reste sur ce téléphone, photos comprises. Sauvegarde de temps en temps : le fichier peut être envoyé sur ton Drive ou par message.${S.lastBackup ? ` Dernière sauvegarde : ${fmtDate(S.lastBackup, { day: 'numeric', month: 'long' })}.` : ''}</p>
@@ -46,6 +57,44 @@ VIEWS.settings = () => {
     <input type="file" id="import-file" accept="application/json,.json" hidden>
   </div>`;
 };
+
+/* ---------- Rappels ----------
+   Sans serveur, une app web ne peut pas programmer une notification quand elle est fermée.
+   L'agenda du téléphone, lui, le fait très bien : on lui donne un fichier .ics (événements répétés chaque semaine). */
+const REMIND_DAYS = { 1: [1], 2: [1, 4], 3: [1, 3, 5], 4: [1, 2, 4, 5], 5: [1, 2, 3, 5, 6], 6: [1, 2, 3, 4, 5, 6], 7: [0, 1, 2, 3, 4, 5, 6] };
+/** Réglage des rappels ; proposé d'après le nombre de séances par semaine tant qu'on n'a rien choisi. */
+function remindCfg() {
+  const st = S.settings;
+  if (!st.remind || !Array.isArray(st.remind.days)) st.remind = { days: [...(REMIND_DAYS[Math.min(7, Math.max(1, st.perWeek || 3))])], time: '18:00', weigh: '' };
+  if (!/^\d\d:\d\d$/.test(st.remind.time || '')) st.remind.time = '18:00';
+  return st.remind;
+}
+/** Fichier d'agenda (iCalendar) : séances les jours choisis, et pesée du matin si demandée. */
+function remindIcs(cfg, link = '', now = new Date()) {
+  const BY = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+  const stamp = now.toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+  const event = (id, title, desc, days, time, mins) => {
+    if (!days.length) return [];
+    const d = new Date(now);   // première fois : le prochain jour choisi (aujourd'hui compris)
+    for (let i = 0; i < 7 && !days.includes(d.getDay()); i++) d.setDate(d.getDate() + 1);
+    return ['BEGIN:VEVENT', `UID:${id}@forme`, `DTSTAMP:${stamp}`, `DTSTART:${d.getFullYear()}${z2(d.getMonth() + 1)}${z2(d.getDate())}T${time.replace(':', '')}00`, `DURATION:PT${mins}M`,
+      `RRULE:FREQ=WEEKLY;BYDAY=${days.map((x) => BY[x]).join(',')}`, `SUMMARY:${title}`, `DESCRIPTION:${desc}`, ...(link ? [`URL:${link}`] : []),
+      'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${title}`, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT'];
+  };
+  const weigh = cfg.weigh === 'daily' ? [0, 1, 2, 3, 4, 5, 6] : cfg.weigh === 'weekly' ? [1] : [];
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Forme//Rappels//FR', 'CALSCALE:GREGORIAN',
+    ...event('seance', 'Séance Forme', 'Ta séance est prête : ouvre Forme.', cfg.days, cfg.time, 60),
+    ...event('pesee', 'Pesée du matin', 'À jeun. Note ton poids dans Forme.', weigh, '07:30', 5),
+    'END:VCALENDAR'].join('\r\n') + '\r\n';
+}
+function downloadReminders() {
+  const cfg = remindCfg();
+  if (!cfg.days.length && !cfg.weigh) { toast('Choisis au moins un jour'); return; }
+  const blob = new Blob([remindIcs(cfg, appUrl())], { type: 'text/calendar' }), a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'forme-rappels.ics'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast('Ouvre le fichier : ton agenda ajoute les rappels');
+}
 
 function editTplView(t) {
   if (!t) { UI.editTpl = null; return VIEWS.settings(); }

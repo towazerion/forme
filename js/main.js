@@ -107,8 +107,12 @@ const ACTIONS = {
     if (n) S.settings.name = n;
     if ($('#ob-kg')) applyProfile(num($('#ob-kg').value), num($('#ob-goal').value), +$('#ob-months').value);
     S.onboarded = true; UI.ob = 0; save(); render(); renderOnboard();
+    // l'app a été ouverte par un lien de défi ou de résumé : on le reprend après la présentation
+    if (UI.pendingLink) { const l = UI.pendingLink; UI.pendingLink = null; setTimeout(() => handleIncoming(l, true), 450); }
   },
   theme: (b) => { S.settings.theme = b.dataset.t; save(); applyTheme(true); buzz(8); render(); },
+  'remind-day': (b) => { const c = remindCfg(), d = +b.dataset.d; c.days = c.days.includes(d) ? c.days.filter((x) => x !== d) : [...c.days, d].sort(); save(); buzz(8); render(); },
+  'remind-ics': () => downloadReminders(),
   'ob-replay': () => { S.onboarded = false; UI.ob = 0; save(); renderOnboard(); },
 
   // Remplacer un exercice : alternatives du même groupe musculaire
@@ -166,7 +170,7 @@ const ACTIONS = {
     const it = curItem(el);
     it.setsDone = Math.min(it.sets, it.setsDone + 1);
     buzz(30);
-    if (it.setsDone < it.sets) startRest(it.rest, `Repos · série ${it.setsDone + 1}/${it.sets} ensuite`);
+    if (it.setsDone < it.sets) startRest(it.rest, `Série ${it.setsDone + 1}/${it.sets} ensuite`);
     else stopTimer();
     UI.justSet = +el.dataset.i;
     save(); render();
@@ -254,11 +258,11 @@ const ACTIONS = {
   step: (el) => { SH.value = round1(Math.min(SH.max, Math.max(SH.min, SH.value + +el.dataset.d * SH.step))); renderStep(true); },
   'sheet-ok': () => { const fn = SH.onOk; closeSheet(); fn?.(SH.value); },
   'sheet-close': () => closeSheet(),
-  'timer-add': (el) => { T.end += +el.dataset.sec * 1000; updateTimer(); },
+  'timer-add': (el) => shiftTimer(+el.dataset.sec),
   'timer-stop': () => stopTimer(),
 
   'edit-tpl': (el) => { UI.editTpl = el.dataset.id || null; render(true, UI.editTpl ? 'fwd' : 'back'); },
-  't-add': () => openChoices('Nouvelle séance', [...Object.entries(MODELS).map(([n, list]) => ({ action: 't-model', data: { m: n }, html: `<b>${esc(n)}</b><span class="badges">${[...new Set(list.map(groupOf))].map((g) => muscleBadge(g, 22)).join('')}</span>` })),
+  't-add': () => openChoices('Nouvelle séance', [...Object.entries(MODELS).map(([n, list]) => ({ action: 't-model', data: { m: n }, html: `<b>${esc(n)}</b><span class="mrow">${[...new Set(list.map(groupOf))].map((g) => muscleBadge(g, 22)).join('')}</span>` })),
     { action: 't-model', data: { m: '' }, html: '<b>Séance vide</b><span class="small muted">Tu choisis tes exercices un par un</span>' }]),
   't-model': (el) => {
     const m = el.dataset.m, id = uid();
@@ -386,6 +390,8 @@ const ACTIONS = {
   },
 };
 
+Object.assign(ACTIONS, ACTIONS_SOCIAL);   // défis, amis, liens (social.js)
+
 document.addEventListener('click', (ev) => {
   const el = ev.target.closest('[data-action]');
   if (!el || el.disabled) return;
@@ -427,6 +433,7 @@ document.addEventListener('change', (ev) => {
     p[t.dataset.pf] = t.dataset.pf === 'kg' ? num(t.value) : t.value;
     return save();
   }
+  if (t.dataset.remind) { remindCfg()[t.dataset.remind] = t.value; save(); return; }
   if (t.dataset.setting) {
     const k = t.dataset.setting, val = t.type === 'checkbox' ? (t.checked ? '1' : '0') : t.value;
     const off = () => { if (t.type === 'checkbox') t.checked = false; else t.value = '0'; };
@@ -492,6 +499,9 @@ applyTheme();
 render(false, 'zoom');
 renderOnboard();
 if (RESTORED) { save(); toast('Données récupérées depuis la copie de secours'); }
+// Lien de défi ou de résumé d'un ami : à l'ouverture, ou quand l'app est déjà ouverte
+incomingFromUrl();
+window.addEventListener('hashchange', incomingFromUrl);
 if (S.active) keepAwake(true);
 loadPhotos().then(() => { if (PHOTOS.length && UI.tab === 'progress' && !S.active) render(); });
 // Demande au navigateur de ne pas effacer les données de l'app pour faire de la place.
