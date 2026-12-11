@@ -21,7 +21,7 @@ L'app dit quoi faire, l'utilisateur valide. Pendant l'entraînement, on ne saisi
 - Les repas du jour : anneau de calories, reste à manger, protéines. « Ajouter un repas » propose tes repas fréquents, une liste d'aliments et plats courants (avec recherche) et les collations ; on peut aussi saisir un repas perso.
 - Chaque aliment se choisit en portions (× ½ à × 10, par quarts) ; toucher un repas du jour permet de corriger sa quantité ou de le supprimer.
 - « Comme hier » refait en un geste le même repas qu'hier au même moment.
-- Scanner un code-barres (icône à côté de la recherche) : calories et protéines viennent d'Open Food Facts (seul le code-barres est envoyé). Sans caméra compatible, on tape les chiffres.
+- Scanner un code-barres (icône à côté de la recherche) : calories et protéines viennent d'Open Food Facts (seul le code-barres est envoyé). Le code n'est accepté que si sa clé de contrôle est bonne et qu'il est lu deux fois de suite. En secours : « Prendre le code en photo » (plus net) ou taper les chiffres.
 - Les flèches en haut (ou une case du calendrier) permettent de compléter un jour passé ; la pesée propose aussi Hier et Avant-hier.
 - Les repas suffisent : à 100 % de l'objectif, le jour compte « atteint » (85 % = presque).
 - Ou le bilan rapide en un geste (Atteint / Presque / Non), qui prime sur les repas.

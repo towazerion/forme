@@ -28,7 +28,7 @@ const root = path.join(__dirname, '..');
 const src = ['rank.js', 'app.js'].map((f) => fs.readFileSync(path.join(root, f), 'utf8')).join('\n;\n');
 vm.runInContext(`${src}
 ;globalThis.T = { get S() { return S; }, set S(v) { S = v; }, UI, defaults, load, nextPrescription, stagnation, rankOf, rankKey, nextRank,
-  streak, foodStatus, kcalOf, targetAt, dk, addDays, roundTo, KEY, ELITE_LP };`, ctx, { filename: 'forme' });
+  streak, foodStatus, kcalOf, targetAt, dk, addDays, roundTo, KEY, ELITE_LP, validEAN };`, ctx, { filename: 'forme' });
 const T = ctx.T;
 
 /* ---------- Mini-outil de test ---------- */
@@ -111,6 +111,12 @@ test('repas : 100 % = atteint, 85 % = presque, en dessous = non (jour passé)', 
 test('le bilan rapide prime sur les repas', () => {
   T.S.meals = { [day(1)]: [{ kcal: 500 }] }; T.S.food[day(1)] = 'ok';
   expect(T.foodStatus(day(1)), 'ok');
+});
+
+console.log('\nCode-barres');
+test('clé de contrôle : vrais codes acceptés, erreurs de lecture écartées', () => {
+  expect(['3017620422003', '5449000000996', '96385074', '036000291452'].map(T.validEAN), [true, true, true, true]);
+  expect(['3017620422004', '301762042200', '12345', 'abc'].map(T.validEAN), [false, false, false, false]);
 });
 
 console.log('\nPoids et données');

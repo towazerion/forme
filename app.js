@@ -681,53 +681,119 @@ function mealListHTML(q = '') {
 }
 /* ---------- Scanner un code-barres (Open Food Facts) ----------
    La caméra lit le code (BarcodeDetector de Chrome Android). Seul le code-barres est envoyé à
-   Open Food Facts, base ouverte et gratuite, pour obtenir calories et protéines. */
-const SCAN = { stream: null, timer: null };
+   Open Food Facts, base ouverte et gratuite, pour obtenir calories et protéines.
+   Fiabilité : image HD, mise au point continue, léger zoom, lecture limitée à la zone visée,
+   code accepté seulement si sa clé de contrôle est bonne et qu'il est lu deux fois de suite.
+   En secours : une photo (mise au point de l'appareil photo) ou les chiffres tapés. */
+const SCAN = { stream: null, timer: null, last: '', det: null };
 function stopScan() {
-  clearInterval(SCAN.timer); SCAN.timer = null;
+  clearInterval(SCAN.timer); SCAN.timer = null; SCAN.last = '';
   SCAN.stream?.getTracks().forEach((t) => t.stop()); SCAN.stream = null;
 }
+/** Clé de contrôle EAN-13 / EAN-8 / UPC-A : écarte les lectures fausses. */
+function validEAN(code) {
+  if (!/^(\d{8}|\d{12}|\d{13})$/.test(code)) return false;
+  const d = code.split('').map(Number), check = d.pop();
+  const sum = d.reverse().reduce((s, n, i) => s + n * (i % 2 ? 1 : 3), 0);
+  return (10 - (sum % 10)) % 10 === check;
+}
+async function scanDetector() {
+  if (SCAN.det) return SCAN.det;
+  if (!('BarcodeDetector' in window)) return null;
+  const want = ['ean_13', 'ean_8', 'upc_a', 'upc_e'];
+  const have = await BarcodeDetector.getSupportedFormats?.().catch(() => want) || want;
+  const formats = want.filter((f) => have.includes(f));
+  if (!formats.length) return null;
+  SCAN.det = new BarcodeDetector({ formats });
+  return SCAN.det;
+}
+function scanMsg(t) { const m = $('#scan-msg'); if (m) m.textContent = t; }
+/** Un code lu : on vérifie, puis on cherche le produit. */
+function scanHit(raw, sure = false) {
+  const code = String(raw).replace(/\D/g, '');
+  if (!validEAN(code)) return false;
+  if (!sure && SCAN.last !== code) { SCAN.last = code; return false; } // le même code deux fois de suite
+  stopScan(); buzz(40); if (S.settings.sound !== false) beep(1200, 0.08);
+  lookupBarcode(code);
+  return true;
+}
 async function openScanner() {
-  const can = 'BarcodeDetector' in window && navigator.mediaDevices?.getUserMedia;
+  const det = await scanDetector();
+  const cam = !!(det && navigator.mediaDevices?.getUserMedia);
   $('#sheet-title').textContent = 'Scanner un produit';
   $('#sheet-body').innerHTML = `
-    ${can ? '<div class="scan-view"><video id="scan-video" playsinline muted></video><i class="scan-frame"></i></div><p class="small muted center" id="scan-msg">Vise le code-barres du produit</p>'
-      : '<p class="small muted center" style="margin-top:8px">Le scanner n\'est pas disponible sur cet appareil : tape les chiffres sous le code-barres.</p>'}
-    <div class="row nowrap" style="gap:8px;margin-top:10px"><input id="scan-code" class="grow" inputmode="numeric" placeholder="Code-barres (ex. 3017620422003)" autocomplete="off">
+    ${cam ? '<div class="scan-view"><video id="scan-video" playsinline muted></video><i class="scan-frame"></i></div>' : ''}
+    <p class="small muted center" id="scan-msg">${cam ? 'Démarrage de la caméra…' : 'La lecture en direct n\'est pas disponible ici : prends le code en photo ou tape les chiffres.'}</p>
+    ${det ? `<label class="tinted block scan-photo">${ic('camera')}Prendre le code en photo<input id="scan-file" type="file" accept="image/*" capture="environment" hidden></label>` : ''}
+    <div class="row nowrap" style="gap:8px;margin-top:10px"><input id="scan-code" class="grow" inputmode="numeric" placeholder="Chiffres sous le code-barres" autocomplete="off">
       <button class="tinted" data-action="scan-lookup">Chercher</button></div>
     <button class="plain block" data-action="meal-back" style="margin-top:6px">Retour à la liste</button>`;
   showSheet();
-  if (!can) return;
+  $('#scan-file')?.addEventListener('change', (e) => scanPhoto(e.target.files?.[0]));
+  if (!cam) return;
   try {
-    const det = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] });
-    SCAN.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+    SCAN.stream = await navigator.mediaDevices.getUserMedia({ audio: false,
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
     const v = $('#scan-video'); if (!v) return stopScan();
     v.srcObject = SCAN.stream; await v.play();
+    // mise au point continue et léger zoom si le téléphone le permet (un code-barres est petit)
+    const track = SCAN.stream.getVideoTracks()[0], caps = track.getCapabilities?.() || {}, adv = {};
+    if (caps.focusMode?.includes('continuous')) adv.focusMode = 'continuous';
+    if (caps.zoom) adv.zoom = Math.min(caps.zoom.max, Math.max(caps.zoom.min, 1.6));
+    if (Object.keys(adv).length) await track.applyConstraints({ advanced: [adv] }).catch(() => {});
+    scanMsg('Vise le code-barres, à 10–15 cm, bien éclairé');
+    // on lit seulement la bande du milieu, agrandie : plus rapide et plus fiable
+    const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
+    let busy = false, tries = 0;
     SCAN.timer = setInterval(async () => {
-      if (!SCAN.stream || v.readyState < 2) return;
-      const hit = (await det.detect(v).catch(() => []))[0];
-      if (hit?.rawValue) { stopScan(); buzz(40); lookupBarcode(hit.rawValue); }
-    }, 250);
+      if (busy || !SCAN.stream || v.readyState < 2 || !v.videoWidth) return;
+      busy = true;
+      try {
+        const W = v.videoWidth, H = v.videoHeight, cw = Math.round(W * 0.8), ch = Math.round(H * 0.45);
+        cv.width = cw; cv.height = ch;
+        cx.drawImage(v, (W - cw) / 2, (H - ch) / 2, cw, ch, 0, 0, cw, ch);
+        let codes = await det.detect(cv).catch(() => []);
+        if (!codes.length && ++tries % 3 === 0) codes = await det.detect(v).catch(() => []); // image entière, de temps en temps
+        for (const c of codes) if (scanHit(c.rawValue)) return;
+        if (tries === 40) scanMsg('Toujours rien ? Rapproche-toi, ou prends le code en photo.');
+      } finally { busy = false; }
+    }, 180);
   } catch (e) {
     stopScan();
-    const m = $('#scan-msg'); if (m) m.textContent = 'Caméra refusée ou indisponible : tape le code ci-dessous.';
+    scanMsg(e?.name === 'NotAllowedError' ? 'Caméra refusée : autorise-la dans les réglages du site, ou prends le code en photo.' : 'Caméra indisponible : prends le code en photo ou tape les chiffres.');
   }
+}
+/** Secours : une photo nette (mise au point de l'appareil photo), lue en entier. */
+async function scanPhoto(file) {
+  if (!file) return;
+  stopScan(); scanMsg('Lecture de la photo…');
+  try {
+    const det = await scanDetector(), img = await createImageBitmap(file);
+    const codes = await det.detect(img);
+    for (const c of codes) if (scanHit(c.rawValue, true)) return;
+    scanMsg(codes.length ? 'Code illisible : reprends la photo plus près, ou tape les chiffres.' : 'Aucun code trouvé : cadre-le bien au centre, ou tape les chiffres.');
+  } catch (e) { scanMsg('Photo illisible : tape les chiffres sous le code-barres.'); }
 }
 async function lookupBarcode(code) {
   code = String(code).replace(/\D/g, '');
+  if (code.length === 12) code = `0${code}`; // UPC-A → EAN-13
   if (code.length < 8) { toast('Code-barres incomplet'); return; }
-  const m = $('#scan-msg'); if (m) m.textContent = 'Recherche du produit…';
+  if (!$('#scan-msg')) openScanner();
+  const field = $('#scan-code'); if (field) field.value = code;
+  scanMsg(`Code ${code} lu · recherche du produit…`);
   try {
-    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name_fr,product_name,brands,nutriments,serving_quantity`);
+    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name_fr,product_name,generic_name_fr,brands,nutriments,serving_quantity`);
     const d = await r.json();
     const pr = d.product, n = pr?.nutriments || {};
-    const k100 = n['energy-kcal_100g'] ?? (n.energy_100g != null ? n.energy_100g / 4.184 : null);
-    if (d.status !== 1 || k100 == null) { toast('Produit inconnu : ajoute-le en repas perso'); openMealSheet(); if ($('#meal-n')) $('#meal-n').focus(); return; }
+    const kj = n['energy-kj_100g'] ?? n.energy_100g;
+    const k100 = n['energy-kcal_100g'] ?? (kj != null ? kj / 4.184 : null);
+    if (d.status !== 1 || !pr) { scanMsg(`Code ${code} lu, mais produit absent d'Open Food Facts. Ajoute-le en repas perso.`); return; }
+    if (k100 == null) { scanMsg(`Produit trouvé, mais sans calories renseignées. Ajoute-le en repas perso.`); return; }
     const g = +pr.serving_quantity > 0 && +pr.serving_quantity < 1000 ? Math.round(+pr.serving_quantity) : 100;
-    const name = (pr.product_name_fr || pr.product_name || 'Produit').trim(), brand = (pr.brands || '').split(',')[0].trim();
-    openPortion({ name: `${name}${brand && !name.toLowerCase().includes(brand.toLowerCase()) ? ` · ${brand}` : ''} (${g} g)`, kcal: Math.round(k100 * g / 100), p: Math.round((n.proteins_100g || 0) * g / 10) / 10 * 1, unit: `${g} g` });
+    const name = (pr.product_name_fr || pr.product_name || pr.generic_name_fr || 'Produit').trim(), brand = (pr.brands || '').split(',')[0].trim();
+    openPortion({ name: `${name}${brand && !name.toLowerCase().includes(brand.toLowerCase()) ? ` · ${brand}` : ''} (${g} g)`, kcal: Math.round(k100 * g / 100), p: Math.round((n.proteins_100g || 0) * g / 10) / 10, unit: `${g} g` });
   } catch (e) {
-    toast('Pas de connexion : réessaie ou ajoute-le en repas perso');
+    scanMsg('Pas de connexion : réessaie dans un instant, ou ajoute-le en repas perso.');
   }
 }
 function openMealSheet() {
