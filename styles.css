@@ -746,3 +746,52 @@ body.in-session .update-bar { bottom: calc(env(safe-area-inset-bottom) + 18px); 
 .scan-photo { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; cursor: pointer; }
 .scan-photo .ic { width: 18px; height: 18px; margin: 0; }
 #scan-msg { min-height: 2.6em; margin: 8px 0 0; }
+
+/* Quantité : portions ou grammes */
+.portion-mode { display: inline-flex; gap: 2px; margin: 14px auto 0; padding: 3px; border-radius: 99px; background: var(--fill); }
+.portion-mode button { min-height: 0; padding: 8px 18px; border-radius: 99px; font-size: 14px; font-weight: 650; background: transparent; color: var(--muted); box-shadow: none; transition: background .25s var(--ease), color .25s; }
+.portion-mode button.on { background: #fff; color: var(--text); box-shadow: 0 2px 8px rgba(0, 0, 0, .1); transform: none; }
+.portion-q.grams { display: flex; flex-direction: column; align-items: center; cursor: text; }
+.portion-q.grams input { width: 120px; padding: 4px 0; border: 0; border-bottom: 2px dashed var(--hair); border-radius: 0; background: transparent; text-align: center;
+  font: 750 30px/1.1 var(--font); letter-spacing: -.03em; color: var(--text); font-variant-numeric: tabular-nums; -moz-appearance: textfield; }
+.portion-q.grams input:focus { outline: none; border-bottom-color: var(--blue); }
+.portion-q.grams input::-webkit-outer-spin-button, .portion-q.grams input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.portion-q.grams small { margin-top: 4px; }
+
+/* =========================================================
+   Identité : le bleu du logo (Kettle) comme couleur d'action
+   ========================================================= */
+:root {
+  --brand: #2f6bff;
+  --brand-grad: linear-gradient(180deg, #5b9bff 0%, #2f5bea 100%);
+  --brand-glow: 0 8px 22px rgba(47, 91, 234, .32), 0 2px 6px rgba(47, 91, 234, .2);
+}
+button.primary { background: var(--brand-grad); color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), var(--brand-glow); }
+button.primary:active { background: linear-gradient(180deg, #4a88f0, #2850d4); transform: scale(.98); }
+button.primary:disabled { background: var(--fill); color: var(--faint); box-shadow: none; }
+button.tinted { background: rgba(47, 107, 255, .11); color: var(--brand); }
+.chip.on { background: var(--brand-grad); color: #fff; box-shadow: 0 4px 12px rgba(47, 91, 234, .28); }
+.bar > i { background: linear-gradient(90deg, #5b9bff, #2f5bea); }
+.week .dot.done { background: var(--brand-grad); box-shadow: 0 4px 12px rgba(47, 91, 234, .3); }
+.tabs button[aria-current=page] .ic { stroke: var(--brand); }
+.portion-mode button.on { color: var(--brand); }
+
+/* Carte « Prochaine séance » : un léger voile bleu, pour qu'elle ressorte */
+.card.hero { background: linear-gradient(165deg, rgba(91, 155, 255, .16) 0%, rgba(255, 255, 255, .5) 42%, var(--glass) 100%); }
+
+/* Les 3 choses du jour : une couleur chacune */
+.task.t-sess .task-ic { color: #2f5bea; }
+.task.t-food .task-ic { color: #e07800; }
+.task.t-weigh .task-ic { color: #1f9d55; }
+.task.t-sess:not(.ok) { background: linear-gradient(160deg, rgba(91, 155, 255, .13), var(--fill-2)); }
+.task.t-food:not(.ok) { background: linear-gradient(160deg, rgba(255, 170, 60, .14), var(--fill-2)); }
+.task.t-weigh:not(.ok) { background: linear-gradient(160deg, rgba(52, 199, 89, .12), var(--fill-2)); }
+.task.ok .task-ic { color: #fff; }
+.task-bar { display: block; align-self: stretch; height: 4px; margin-top: 6px; border-radius: 99px; background: rgba(224, 120, 0, .15); overflow: hidden; }
+.task-bar > i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #ffb340, #ff8a00); transition: width .6s var(--ease); }
+.task { transition: transform .3s var(--spring); }
+.task:active { transform: scale(.96); }
+
+/* Cartes : un peu plus de relief au toucher */
+.card { transition: transform .35s var(--spring), box-shadow .3s; }
+button.card:active, .weight-card:active { transform: scale(.985); }
