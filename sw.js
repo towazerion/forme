@@ -1,12 +1,17 @@
-// Service worker : met l'app en cache pour qu'elle fonctionne hors ligne.
+// Service worker : l'app s'ouvre tout de suite depuis le téléphone, même avec un mauvais réseau.
+// Une nouvelle version (VERSION changée) se télécharge en arrière-plan, puis l'app propose « Mettre à jour ».
 // Incrémenter VERSION à chaque mise à jour des fichiers.
-const VERSION = 'forme-v15';
+const VERSION = 'forme-v16';
 const FONTS = 'forme-fonts';
 const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'rank.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // cache: 'reload' : on prend les fichiers frais sur le serveur, pas une vieille copie du navigateur
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))));
 });
+
+// La page demande d'appliquer la nouvelle version (bouton « Mettre à jour »).
+self.addEventListener('message', (e) => { if (e.data === 'skip') self.skipWaiting(); });
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== FONTS).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
@@ -29,10 +34,10 @@ self.addEventListener('fetch', (e) => {
   }
   if (url.origin !== self.location.origin) return;
 
-  // Fichiers de l'app : réseau d'abord (pour recevoir les mises à jour), cache si hors ligne.
+  // Fichiers de l'app : la version enregistrée d'abord (ouverture instantanée), le réseau sinon.
   e.respondWith(
-    fetch(e.request, { cache: 'no-cache' })
-      .then((res) => { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(e.request, copy)); return res; })
-      .catch(() => caches.match(e.request).then((r) => r || caches.match('index.html')))
+    caches.open(VERSION).then((c) => c.match(e.request, { ignoreSearch: true }).then((hit) => hit
+      || fetch(e.request).then((res) => { if (res.ok) c.put(e.request, res.clone()); return res; })
+        .catch(() => c.match('./')))),
   );
 });

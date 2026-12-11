@@ -21,6 +21,8 @@ L'app dit quoi faire, l'utilisateur valide. Pendant l'entraînement, on ne saisi
 - Les repas du jour : anneau de calories, reste à manger, protéines. « Ajouter un repas » propose tes repas fréquents, une liste d'aliments et plats courants (avec recherche) et les collations ; on peut aussi saisir un repas perso.
 - Chaque aliment se choisit en portions (× ½ à × 10, par quarts) ; toucher un repas du jour permet de corriger sa quantité ou de le supprimer.
 - « Comme hier » refait en un geste le même repas qu'hier au même moment.
+- Scanner un code-barres (icône à côté de la recherche) : calories et protéines viennent d'Open Food Facts (seul le code-barres est envoyé). Sans caméra compatible, on tape les chiffres.
+- Les flèches en haut (ou une case du calendrier) permettent de compléter un jour passé ; la pesée propose aussi Hier et Avant-hier.
 - Les repas suffisent : à 100 % de l'objectif, le jour compte « atteint » (85 % = presque).
 - Ou le bilan rapide en un geste (Atteint / Presque / Non), qui prime sur les repas.
 - 4 idées de collations caloriques par jour, mises en avant quand le jour est noté « Presque » ou « Non ».
@@ -103,13 +105,21 @@ python -m http.server 5173 --directory forme
 ```
 puis ouvrir http://localhost:5173.
 
+## Tests
+```
+node tests/run.js
+```
+Vérifie la progression, les rangs, la série, les calories et la lecture des anciennes données. À lancer avant chaque mise en ligne.
+
 ## Installer sur Android (GitHub Pages)
 1. Mettre le dépôt sur GitHub, puis Settings > Pages > « Deploy from a branch », branche `main`, dossier `/ (root)`.
 2. Ouvrir `https://<pseudo>.github.io/forme/` dans Chrome sur le téléphone.
 3. Menu ⋮ > « Installer l'application ».
 
 ## Mettre à jour sans perdre ses données
-- Incrémenter `VERSION` dans `sw.js`, puis `git commit` et `git push`. Le téléphone charge la nouvelle version à la prochaine ouverture avec internet.
+- Incrémenter `VERSION` dans `sw.js`, puis `git commit` et `git push`.
+- L'app s'ouvre toujours tout de suite depuis le téléphone (même avec un réseau faible) ; la nouvelle version se télécharge en arrière-plan, puis une barre « Nouvelle version prête » propose de l'appliquer.
+- Rappel de sauvegarde chaque semaine (en haut de l'accueil, en orange, après 2 semaines) et à la fin des séances.
 - Les données restent sur le téléphone, liées à l'adresse : ne jamais changer l'adresse du site.
 - Ne pas désinstaller l'app ni vider les données de Chrome sans une sauvegarde (Réglages > Sauver).
 - Toute nouvelle version doit savoir lire les anciennes données (voir `migrate()` et `load()`).

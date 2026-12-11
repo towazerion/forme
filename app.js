@@ -283,6 +283,8 @@ function weightStatus() {
 /* ---------- Repas : total du jour, et statut des calories ----------
    Le statut d'un jour vient du bilan rapide (Atteint / Presque / Non) s'il est donné,
    sinon des repas notés : ≥ 100 % = atteint, ≥ 85 % = presque, en dessous = non (une fois la journée passée). */
+/** Jour affiché dans Nutrition (aujourd'hui par défaut, ou un jour passé à compléter). */
+const fday = () => (UI.foodDay && UI.foodDay < dk() ? UI.foodDay : dk());
 const mealsOf = (d) => S.meals?.[d] || [];
 const kcalOf = (d) => mealsOf(d).reduce((s, m) => s + (m.kcal || 0), 0);
 const protOf = (d) => mealsOf(d).reduce((s, m) => s + (m.p || 0), 0);
@@ -434,7 +436,7 @@ const bar = (value, goal) => `<div class="bar"><i style="width:${goal ? Math.max
 
 /** Feuille du bas avec un sélecteur − valeur + */
 const SH = { value: 0, step: 1, min: 0, max: 999, unit: '', onOk: null };
-function openStepper({ title, sub = '', value, step = 1, min = 0, max = 999, unit = '', ok = 'Valider', onOk }) {
+function openStepper({ title, sub = '', value, step = 1, min = 0, max = 999, unit = '', ok = 'Valider', onOk, extra = '' }) {
   Object.assign(SH, { value, step, min, max, unit, onOk });
   $('#sheet-title').textContent = title;
   $('#sheet-body').innerHTML = `${sub ? `<p class="muted" style="margin:6px 0 0">${esc(sub)}</p>` : ''}
@@ -443,6 +445,7 @@ function openStepper({ title, sub = '', value, step = 1, min = 0, max = 999, uni
       <div class="step-val"><span id="step-val"></span><small>${esc(unit)}</small></div>
       <button class="step-btn" data-action="step" data-d="1" aria-label="Plus">${ic('plus')}</button>
     </div>
+    ${extra}
     <button class="primary block big" data-action="sheet-ok">${esc(ok)}</button>
     <button class="plain block" data-action="sheet-close" style="margin-top:6px">Annuler</button>`;
   renderStep();
@@ -467,6 +470,7 @@ function showSheet() {
 }
 function closeSheet() {
   const s = $('#sheet');
+  stopScan();
   if (s.hidden) return;
   s.classList.add('closing');
   clearTimeout(closeSheet.t);
@@ -494,6 +498,7 @@ const IC = {
   zap: '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
   trophy: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
   history: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
+  barcode: '<path d="M3 5v14"/><path d="M8 5v14"/><path d="M12 5v14"/><path d="M17 5v14"/><path d="M21 5v14"/>',
   camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>',
   shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
   flame: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
@@ -588,7 +593,7 @@ VIEWS.home = () => {
     </div>` : `<div class="card empty-card">${mascot('wink', 96)}<p class="empty" style="margin-top:6px">Aucune séance dans ton programme.</p><button class="tinted block" style="margin-top:10px" data-action="goto" data-tab="settings">Créer mon programme</button></div>`;
 
   // 3. Poids : une ligne, la barre, l'écart
-  return `${hero}${streakCard}
+  return `${backupUrgent() ? backupCard() : ''}${hero}${streakCard}
   <button class="card weight-card" data-action="goto" data-tab="progress">
     <div class="row between nowrap"><div><div class="sub">Poids</div><div class="metric">${W.now != null ? kg(W.now) : '–'}<small>kg</small></div></div>
       <div style="text-align:right"><div class="sub">Objectif</div><div class="metric dim">${W.final ? kg(W.final.kg) : '–'}<small>kg</small></div></div></div>
@@ -596,11 +601,17 @@ VIEWS.home = () => {
     <div class="row between small muted"><span>${gained >= 0 ? '+' : ''}${kg(gained)} kg sur ${kg(toGo)}</span>
       <span style="color:${W.gap == null ? 'inherit' : W.gap >= -0.2 ? 'var(--green-ink)' : 'var(--orange-ink)'}">${W.gap == null ? '' : W.gap >= -0.2 ? 'dans les temps' : `${kg(-W.gap)} kg de retard`}</span></div>
     ${nutritionAdvice() ? `<div class="note info" style="margin-top:10px">${ic('bulb')}Un conseil nutrition t'attend dans l'onglet Nutrition.</div>` : ''}
-  </button>  ${backupDue() ? `<div class="card soft row nowrap">${ic('shield', 'big-ic')}<div class="grow"><b>Sauvegarde tes données</b><br><span class="small muted">${S.lastBackup ? `Dernière sauvegarde le ${fmtDate(S.lastBackup, { day: 'numeric', month: 'long' })}` : 'Aucune sauvegarde pour l\'instant'}</span></div>
-    <button class="tinted" data-action="export">Sauver</button></div>` : ''}`;
+  </button>
+  ${backupDue() && !backupUrgent() ? backupCard() : ''}`;
 };
 
-const backupDue = () => S.sessions.length >= 3 && (!S.lastBackup || daysBetween(S.lastBackup, dk()) >= 14);
+/* Sauvegarde : rappel chaque semaine, en haut de l'accueil (et en orange) au-delà de 2 semaines. */
+const backupAge = () => (S.lastBackup ? daysBetween(S.lastBackup, dk()) : Infinity);
+const backupDue = () => S.sessions.length >= 2 && backupAge() >= 7;
+const backupUrgent = () => backupDue() && (backupAge() >= 14 || (!S.lastBackup && S.sessions.length >= 6));
+const backupCard = () => `<div class="card soft backup-card ${backupUrgent() ? 'urgent' : ''} row nowrap">${ic('shield', 'big-ic')}<div class="grow"><b>Sauvegarde tes données</b><br>
+    <span class="small muted">${S.lastBackup ? `Dernière sauvegarde il y a ${backupAge()} jours` : 'Aucune sauvegarde pour l\'instant'} · tout est sur ce téléphone</span></div>
+    <button class="tinted" data-action="export">Sauver</button></div>`;
 
 /* Collations faciles et caloriques (valeurs approximatives). */
 const SNACKS = [
@@ -659,8 +670,8 @@ function mealListHTML(q = '') {
   const other = [...recOther.map((m) => ({ n: m.name, k: m.kcal, p: m.p })), ...items.filter((x) => !x.s.includes(code) && !known.has(norm(x.n)))];
   const lower = slot === 'Petit-déj' ? 'le petit-déj' : slot === 'Collation' ? 'la collation' : `le ${slot.toLowerCase()}`;
   // « Comme hier » : refaire le même repas qu'hier à ce moment, en un geste
-  const y = f ? [] : mealsOf(addDays(dk(), -1)).filter((m) => m.slot === slot);
-  const copy = y.length ? `<button class="copy-meal" data-action="meal-copy" data-s="${slot}">${ic('history')}<span class="grow"><b>Comme hier</b><br><span class="small muted">${esc(y.map((m) => m.name).join(' + '))} · ${y.reduce((s, m) => s + m.kcal, 0)} kcal</span></span>${ic('plus')}</button>` : '';
+  const y = f ? [] : mealsOf(addDays(fday(), -1)).filter((m) => m.slot === slot);
+  const copy = y.length ? `<button class="copy-meal" data-action="meal-copy" data-s="${slot}">${ic('history')}<span class="grow"><b>${fday() === dk() ? 'Comme hier' : 'Comme la veille'}</b><br><span class="small muted">${esc(y.map((m) => m.name).join(' + '))} · ${y.reduce((s, m) => s + m.kcal, 0)} kcal</span></span>${ic('plus')}</button>` : '';
   const out = copy + [
     rec.length ? `<div class="section-label">Tes repas</div>${rec.map((m) => row(m.name, m.kcal, m.p)).join('')}` : '',
     fit.length ? `<div class="section-label">Pour ${lower}</div>${fit.map((x) => row(x.n, x.k, x.p)).join('')}` : '',
@@ -668,12 +679,65 @@ function mealListHTML(q = '') {
   ].join('');
   return out || '<p class="empty">Rien trouvé : crée-le ci-dessous.</p>';
 }
+/* ---------- Scanner un code-barres (Open Food Facts) ----------
+   La caméra lit le code (BarcodeDetector de Chrome Android). Seul le code-barres est envoyé à
+   Open Food Facts, base ouverte et gratuite, pour obtenir calories et protéines. */
+const SCAN = { stream: null, timer: null };
+function stopScan() {
+  clearInterval(SCAN.timer); SCAN.timer = null;
+  SCAN.stream?.getTracks().forEach((t) => t.stop()); SCAN.stream = null;
+}
+async function openScanner() {
+  const can = 'BarcodeDetector' in window && navigator.mediaDevices?.getUserMedia;
+  $('#sheet-title').textContent = 'Scanner un produit';
+  $('#sheet-body').innerHTML = `
+    ${can ? '<div class="scan-view"><video id="scan-video" playsinline muted></video><i class="scan-frame"></i></div><p class="small muted center" id="scan-msg">Vise le code-barres du produit</p>'
+      : '<p class="small muted center" style="margin-top:8px">Le scanner n\'est pas disponible sur cet appareil : tape les chiffres sous le code-barres.</p>'}
+    <div class="row nowrap" style="gap:8px;margin-top:10px"><input id="scan-code" class="grow" inputmode="numeric" placeholder="Code-barres (ex. 3017620422003)" autocomplete="off">
+      <button class="tinted" data-action="scan-lookup">Chercher</button></div>
+    <button class="plain block" data-action="meal-back" style="margin-top:6px">Retour à la liste</button>`;
+  showSheet();
+  if (!can) return;
+  try {
+    const det = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] });
+    SCAN.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+    const v = $('#scan-video'); if (!v) return stopScan();
+    v.srcObject = SCAN.stream; await v.play();
+    SCAN.timer = setInterval(async () => {
+      if (!SCAN.stream || v.readyState < 2) return;
+      const hit = (await det.detect(v).catch(() => []))[0];
+      if (hit?.rawValue) { stopScan(); buzz(40); lookupBarcode(hit.rawValue); }
+    }, 250);
+  } catch (e) {
+    stopScan();
+    const m = $('#scan-msg'); if (m) m.textContent = 'Caméra refusée ou indisponible : tape le code ci-dessous.';
+  }
+}
+async function lookupBarcode(code) {
+  code = String(code).replace(/\D/g, '');
+  if (code.length < 8) { toast('Code-barres incomplet'); return; }
+  const m = $('#scan-msg'); if (m) m.textContent = 'Recherche du produit…';
+  try {
+    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name_fr,product_name,brands,nutriments,serving_quantity`);
+    const d = await r.json();
+    const pr = d.product, n = pr?.nutriments || {};
+    const k100 = n['energy-kcal_100g'] ?? (n.energy_100g != null ? n.energy_100g / 4.184 : null);
+    if (d.status !== 1 || k100 == null) { toast('Produit inconnu : ajoute-le en repas perso'); openMealSheet(); if ($('#meal-n')) $('#meal-n').focus(); return; }
+    const g = +pr.serving_quantity > 0 && +pr.serving_quantity < 1000 ? Math.round(+pr.serving_quantity) : 100;
+    const name = (pr.product_name_fr || pr.product_name || 'Produit').trim(), brand = (pr.brands || '').split(',')[0].trim();
+    openPortion({ name: `${name}${brand && !name.toLowerCase().includes(brand.toLowerCase()) ? ` · ${brand}` : ''} (${g} g)`, kcal: Math.round(k100 * g / 100), p: Math.round((n.proteins_100g || 0) * g / 10) / 10 * 1, unit: `${g} g` });
+  } catch (e) {
+    toast('Pas de connexion : réessaie ou ajoute-le en repas perso');
+  }
+}
 function openMealSheet() {
+  stopScan();
   UI.mealSlot = UI.mealSlot || slotNow();
   $('#sheet-title').textContent = 'Ajouter un repas';
   $('#sheet-body').innerHTML = `
     <div class="chips" style="margin-top:10px">${SLOTS.map((s) => `<button class="chip ${s === UI.mealSlot ? 'on' : ''}" data-action="meal-slot" data-s="${s}">${s}</button>`).join('')}</div>
-    <input id="meal-q" type="search" placeholder="Rechercher (pâtes, poulet, whey…)" autocomplete="off" style="margin-top:10px">
+    <div class="row nowrap" style="gap:8px;margin-top:10px"><input id="meal-q" class="grow" type="search" placeholder="Rechercher (pâtes, poulet…)" autocomplete="off">
+      <button class="icon scan-btn" data-action="scan" aria-label="Scanner un code-barres">${ic('barcode')}</button></div>
     <div id="meal-list" class="food-list">${mealListHTML()}</div>
     <div class="section-label">Repas perso</div>
     <div class="custom-meal">
@@ -688,7 +752,7 @@ function openMealSheet() {
 
 /** Ajoute un ou plusieurs repas du jour (q = nombre de portions), avec fête si l'objectif est atteint. */
 function addMeals(list) {
-  const k = dk(), before = rankState().lp, sBefore = streak().n, wasOk = foodStatus(k) === 'ok';
+  const k = fday(), before = rankState().lp, sBefore = streak().n, wasOk = foodStatus(k) === 'ok';
   S.meals = S.meals || {};
   const day = (S.meals[k] = S.meals[k] || []);
   for (const m of list) {
@@ -716,12 +780,13 @@ function portionHTML() {
       <button class="step-btn" data-action="portion-step" data-d="0.25" aria-label="Plus">${ic('plus')}</button>
     </div>
     <div class="chips center">${[0.5, 1, 1.5, 2, 3].map((q) => `<button class="chip ${P.q === q ? 'on' : ''}" data-action="portion-q" data-q="${q}">× ${fmtQ(q)}</button>`).join('')}</div>
-    <p class="small muted center" style="margin-top:8px">1 portion = ${P.kcal} kcal</p>
+    <p class="small muted center" style="margin-top:8px">1 portion = ${P.unit ? `${esc(P.unit)} · ` : ''}${P.kcal} kcal</p>
     <button class="primary block big" data-action="portion-ok" style="margin-top:10px">${P.id ? 'Enregistrer' : 'Ajouter'}</button>
     ${P.id ? '<button class="plain block danger-text" data-action="portion-del" style="margin-top:6px">Supprimer ce repas</button>' : '<button class="plain block" data-action="meal-back" style="margin-top:6px">Retour à la liste</button>'}
   </div>`;
 }
 function openPortion(P) {
+  stopScan();
   UI.portion = { q: 1, ...P };
   $('#sheet-title').textContent = P.id ? 'Modifier la quantité' : 'Quelle quantité ?';
   $('#sheet-body').innerHTML = portionHTML();
@@ -745,19 +810,24 @@ function snacksCard(v) {
 
 /* ---------- Nutrition : un seul geste par jour, et un conseil quand la courbe le justifie ---------- */
 VIEWS.food = () => {
-  const today = dk(), v = S.food[today], F = foodWeek(), adv = nutritionAdvice(), st = S.settings;
+  const today = dk(), day = fday(), v = S.food[day], F = foodWeek(), adv = nutritionAdvice(), st = S.settings;
   const opt = (key, label, icon) => `<button class="${v === key ? `on ${key}` : ''}" data-action="food" data-v="${key}">${ic(icon)}<span>${label}</span></button>`;
   // 4 dernières semaines, du lundi au dimanche
   const ws = addDays(weekStart(today), -21);
-  const month = [...Array(28)].map((_, i) => { const d = addDays(ws, i); return `<i class="${d > today ? 'future' : foodStatus(d) || ''} ${d === today ? 'today' : ''}"></i>`; }).join('');
+  const month = [...Array(28)].map((_, i) => { const d = addDays(ws, i); return `<i class="${d > today ? 'future' : foodStatus(d) || ''} ${d === today ? 'today' : ''} ${d === day ? 'sel' : ''}" ${d <= today ? `data-action="food-day" data-d="${d}"` : ''}></i>`; }).join('');
   const last28 = [...Array(28)].map((_, i) => foodStatus(addDays(today, -i))).filter(Boolean);
   const ok28 = last28.filter((x) => x === 'ok').length;
-  const meals = mealsOf(today), kc = kcalOf(today), pr = protOf(today);
+  const meals = mealsOf(day), kc = kcalOf(day), pr = protOf(day);
   const kPct = Math.min(100, Math.round((kc / st.kcal) * 100)), pPct = Math.min(100, Math.round((pr / st.protein) * 100));
   const R = 52, C = 2 * Math.PI * R;
-  const status = foodStatus(today);
+  const status = foodStatus(day);
+  const dayLabel = day === today ? 'Aujourd\'hui' : day === addDays(today, -1) ? 'Hier' : fmtDate(day, { weekday: 'long', day: 'numeric', month: 'long' });
   return `
   <div class="card">
+    <div class="day-nav"><button class="icon" data-action="food-day" data-d="${addDays(day, -1)}" aria-label="Jour précédent">${ic('chevL')}</button>
+      <b>${dayLabel}</b>
+      <button class="icon" data-action="food-day" data-d="${addDays(day, 1)}" ${day >= today ? 'disabled' : ''} aria-label="Jour suivant">${ic('chevR')}</button></div>
+    ${day !== today ? '<p class="small muted center" style="margin:-4px 0 10px">Tu complètes un jour passé : tout compte pour ta série et ton rang.</p>' : ''}
     <div class="row nowrap" style="gap:16px">
       <div class="ring ${kc >= st.kcal ? 'full' : ''}"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="${R}" class="ring-bg"/>
         <circle cx="60" cy="60" r="${R}" class="ring-fg" style="stroke-dasharray:${C};stroke-dashoffset:${C * (1 - kPct / 100)}"/></svg>
@@ -976,6 +1046,7 @@ function summaryView() {
     <div class="card"><h2 style="margin-bottom:6px">La prochaine fois</h2>
       ${s.changes.map((c) => `<div class="list-item"><span class="grow">${esc(c.name)}</span><span class="${c.up ? 'up' : 'muted'} small with-ic">${c.up ? ic('up') : ''}${esc(c.txt)}</span></div>`).join('') || '<p class="empty">Aucun changement.</p>'}
     </div>
+    ${backupDue() ? backupCard() : ''}
     <button class="primary block big" data-action="summary-close">Terminer</button>`;
 }
 
@@ -1486,6 +1557,7 @@ const TAB_ORDER = TABS.map(([id]) => id);
 function go(tab) {
   if (tab === UI.tab && !UI.editTpl && !UI.rank) return;
   const dir = TAB_ORDER.indexOf(tab) >= TAB_ORDER.indexOf(UI.tab) ? 'fwd' : 'back';
+  if (tab === 'food' && UI.tab !== 'food') UI.foodDay = null;
   UI.tab = tab; UI.editTpl = null; UI.rank = false;
   render(true, dir);
 }
@@ -1616,17 +1688,21 @@ const ACTIONS = {
 
   weigh: () => {
     const W = weightStatus();
+    UI.weighDay = dk();
+    const days = [0, 1, 2].map((i) => addDays(dk(), -i));
     openStepper({
-      title: 'Pesée du jour', sub: 'Le matin, à jeun', value: W.today?.kg ?? [...S.weights].sort((a, b) => a.date.localeCompare(b.date)).pop()?.kg ?? S.settings.plan[0]?.kg ?? 70,
+      title: 'Pesée', sub: 'Le matin, à jeun', value: W.today?.kg ?? [...S.weights].sort((a, b) => a.date.localeCompare(b.date)).pop()?.kg ?? S.settings.plan[0]?.kg ?? 70,
       step: 0.1, min: 30, max: 200, unit: 'kg', ok: 'Enregistrer',
+      extra: `<div class="chips center" style="margin:-4px 0 14px">${days.map((d, i) => `<button class="chip ${i ? '' : 'on'}" data-action="weigh-day" data-d="${d}">${['Aujourd\'hui', 'Hier', 'Avant-hier'][i]}</button>`).join('')}</div>`,
       onOk: (v) => {
-        const before = rankState().lp;
-        S.weights = S.weights.filter((w) => w.date !== dk()); S.weights.push({ date: dk(), kg: round1(v) }); save(); render();
+        const before = rankState().lp, d = UI.weighDay || dk();
+        S.weights = S.weights.filter((w) => w.date !== d); S.weights.push({ date: d, kg: round1(v) }); save(); render();
         if (rankState().lp === before) toast('Pesée enregistrée'); else rankAfter(before);
       },
     });
   },
 
+  'weigh-day': (el) => { UI.weighDay = el.dataset.d; document.querySelectorAll('[data-action="weigh-day"]').forEach((c) => c.classList.toggle('on', c === el)); const w = S.weights.find((x) => x.date === UI.weighDay); if (w) { SH.value = w.kg; renderStep(true); } },
   step: (el) => { SH.value = round1(Math.min(SH.max, Math.max(SH.min, SH.value + +el.dataset.d * SH.step))); renderStep(true); },
   'sheet-ok': () => { const fn = SH.onOk; closeSheet(); fn?.(SH.value); },
   'sheet-close': () => closeSheet(),
@@ -1658,14 +1734,15 @@ const ACTIONS = {
   'x-up': (el) => { const a = tplById(UI.editTpl).exercises, i = +el.dataset.i; [a[i - 1], a[i]] = [a[i], a[i - 1]]; save(); render(); },
 
   food: (el) => {
-    const k = dk(), v = el.dataset.v, before = rankState().lp, sBefore = streak().n;
+    const k = fday(), v = el.dataset.v, before = rankState().lp, sBefore = streak().n;
     if (S.food[k] === v) delete S.food[k]; else S.food[k] = v;
     buzz(20); save(); render();
     rankAfter(before);
     streakAfter(sBefore);
   },
   'celeb-close': () => closeCeleb(),
-  'meal-add': (el) => { UI.mealSlot = el?.dataset?.s || slotNow(); openMealSheet(); },
+  'meal-add': (el) => { if (UI.tab !== 'food') UI.foodDay = null; UI.mealSlot = el?.dataset?.s || slotNow(); openMealSheet(); },
+  'food-day': (el) => { const d = el.dataset.d; if (!d || d > dk()) return; UI.foodDay = d === dk() ? null : d; buzz(10); render(false, d < (UI.lastFoodDay || dk()) ? 'back' : 'fwd'); UI.lastFoodDay = d; },
   'meal-slot': (el) => {
     UI.mealSlot = el.dataset.s; buzz(10);
     document.querySelectorAll('.chips .chip').forEach((c) => c.classList.toggle('on', c.dataset.s === UI.mealSlot));
@@ -1673,8 +1750,10 @@ const ACTIONS = {
   },
   'meal-pick': (el) => openPortion({ name: el.dataset.name, kcal: +el.dataset.kcal, p: +el.dataset.p }),
   'meal-back': () => openMealSheet(),
+  'scan': () => openScanner(),
+  'scan-lookup': () => lookupBarcode($('#scan-code')?.value || ''),
   'meal-edit': (el) => {
-    const m = mealsOf(dk()).find((x) => x.id === el.dataset.id); if (!m) return;
+    const m = mealsOf(fday()).find((x) => x.id === el.dataset.id); if (!m) return;
     openPortion({ id: m.id, name: m.name, kcal: m.bk ?? m.kcal, p: m.bp ?? m.p, q: m.q || 1 });
   },
   'portion-q': (el) => { UI.portion.q = +el.dataset.q; buzz(10); refreshPortion(); },
@@ -1682,15 +1761,15 @@ const ACTIONS = {
   'portion-ok': () => {
     const P = UI.portion; closeSheet();
     if (!P.id) return addMeal(P.name, P.kcal, P.p, P.q);
-    const k = dk(), m = mealsOf(k).find((x) => x.id === P.id); if (!m) return;
+    const k = fday(), m = mealsOf(k).find((x) => x.id === P.id); if (!m) return;
     const before = rankState().lp, sBefore = streak().n, wasOk = foodStatus(k) === 'ok';
     Object.assign(m, { bk: P.kcal, bp: P.p, q: P.q, kcal: Math.round(P.kcal * P.q), p: Math.round(P.p * P.q) });
     save(); render(); toast(`${m.name} : ${m.kcal} kcal`);
     if (foodStatus(k) === 'ok' && !wasOk) { rankAfter(before); streakAfter(sBefore); }
   },
-  'portion-del': () => { const id = UI.portion.id; closeSheet(); const k = dk(); S.meals[k] = mealsOf(k).filter((m) => m.id !== id); save(); render(); toast('Repas supprimé'); },
+  'portion-del': () => { const id = UI.portion.id; closeSheet(); const k = fday(); S.meals[k] = mealsOf(k).filter((m) => m.id !== id); save(); render(); toast('Repas supprimé'); },
   'meal-copy': (el) => {
-    const from = mealsOf(addDays(dk(), -1)).filter((m) => m.slot === el.dataset.s);
+    const from = mealsOf(addDays(fday(), -1)).filter((m) => m.slot === el.dataset.s);
     closeSheet(); addMeals(from.map((m) => ({ name: m.name, kcal: m.bk ?? m.kcal, p: m.bp ?? m.p, q: m.q || 1, slot: m.slot })));
   },  'meal-custom': () => {
     const n = $('#meal-n').value.trim(), k = num($('#meal-k').value), p = num($('#meal-p').value) || 0;
@@ -1840,4 +1919,28 @@ if (S.active) keepAwake(true);
 loadPhotos().then(() => { if (PHOTOS.length && UI.tab === 'progress' && !S.active) render(); });
 // Demande au navigateur de ne pas effacer les données de l'app pour faire de la place.
 navigator.storage?.persist?.().catch(() => {});
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+/* Mises à jour : l'app s'ouvre depuis le téléphone ; quand une nouvelle version est téléchargée,
+   une barre propose « Mettre à jour » (on ne recharge jamais l'app sans le demander). */
+function showUpdate(worker) {
+  if ($('#update')) return;
+  const el = document.createElement('div');
+  el.id = 'update'; el.className = 'update-bar';
+  el.innerHTML = `<span>${ic('zap')}Nouvelle version prête</span><button class="primary">Mettre à jour</button>`;
+  el.querySelector('button').onclick = () => {
+    let done = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (!done) { done = true; location.reload(); } });
+    worker.postMessage('skip');
+    el.querySelector('button').textContent = '…';
+  };
+  document.body.appendChild(el);
+}
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('sw.js').then((reg) => {
+    const watch = (w) => w && w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) showUpdate(w); });
+    if (reg.waiting && navigator.serviceWorker.controller) showUpdate(reg.waiting);
+    watch(reg.installing);
+    reg.addEventListener('updatefound', () => watch(reg.installing));
+    // revérifier quand on revient sur l'app (elle reste souvent ouverte des jours)
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+  }).catch(() => {});
+}
