@@ -17,7 +17,7 @@ VIEWS.settings = () => {
   <div class="section-label">Objectif de poids</div>
   <div class="card">
     ${st.plan.map((p, i) => `<div class="grid2" style="margin-bottom:8px">
-      <label class="field"><span>${['Départ', 'Étape', 'Objectif'][i] || 'Point'}</span><input type="date" data-plan="${i}" data-pf="date" value="${p.date}"></label>
+      <label class="field"><span>${i === 0 ? 'Départ' : i === st.plan.length - 1 ? 'Objectif' : 'Étape'}</span><input type="date" data-plan="${i}" data-pf="date" value="${p.date}"></label>
       <label class="field"><span>kg</span><input type="number" inputmode="decimal" step="0.1" data-plan="${i}" data-pf="kg" value="${p.kg}"></label></div>`).join('')}
   </div>
   <div class="section-label">Nutrition</div>
@@ -96,24 +96,33 @@ function downloadReminders() {
   toast('Ouvre le fichier : ton agenda ajoute les rappels');
 }
 
+/** Résumé d'un exercice du programme : « 3 × 6-10 reps · 50 kg · repos 120 s ». */
+const xSummary = (x) => `${x.sets} × ${x.min === x.max ? x.reps : `${x.min}-${x.max}`} reps${x.w ? ` · ${kg(x.w)} kg` : ''} · repos ${x.rest} s`;
+/* Édition d'une séance : chaque exercice tient sur une ligne (nom + résumé) ; on le touche pour le déplier et le régler. */
 function editTplView(t) {
   if (!t) { UI.editTpl = null; return VIEWS.settings(); }
   const f = (x, k, label, attrs = 'type="number" inputmode="decimal"') => `<label class="field"><span>${label}</span><input ${attrs} value="${x[k] ?? ''}" data-xid="${x.id}" data-xf="${k}"></label>`;
+  const n = t.exercises.length;
   return `
   <button class="plain" data-action="edit-tpl" data-id="" style="margin:0 0 10px 0">${ic('chevL')}Réglages</button>
   <div class="card">
     <label class="field"><span>Nom de la séance</span><input value="${esc(t.name)}" data-tid="${t.id}" data-tf="name"></label>
-    <label class="row nowrap small" style="margin-top:12px"><input type="checkbox" data-tid="${t.id}" data-tf="rotation" ${t.rotation ? 'checked' : ''}> Dans la rotation</label>
+    <label class="switch-row" style="margin-top:8px"><span><b>Dans la rotation</b><small>Proposée à son tour sur l'accueil</small></span><input type="checkbox" class="switch" data-tid="${t.id}" data-tf="rotation" ${t.rotation ? 'checked' : ''}></label>
   </div>
-  ${t.exercises.map((x, i) => `<div class="card">
-    <div class="row nowrap">${muscleBadge(groupOf(x.name), 34)}<input class="grow" value="${esc(x.name)}" data-xid="${x.id}" data-xf="name" style="font-weight:650" aria-label="Nom">
-      <button class="icon" data-action="x-up" data-i="${i}" ${i ? '' : 'disabled'} aria-label="Monter">${ic('up')}</button>
-      <button class="icon danger" data-action="x-del" data-i="${i}" aria-label="Supprimer">${ic('x')}</button></div>
-    <div class="grid3" style="margin-top:10px">${f(x, 'sets', 'Séries', 'type="number" inputmode="numeric"')}${f(x, 'w', 'Charge (kg)')}${f(x, 'inc', 'Palier (kg)')}
-      ${f(x, 'min', 'Reps min', 'type="number" inputmode="numeric"')}${f(x, 'reps', 'Reps visées', 'type="number" inputmode="numeric"')}${f(x, 'max', 'Reps max', 'type="number" inputmode="numeric"')}
-      ${f(x, 'rest', 'Repos (s)', 'type="number" inputmode="numeric"')}</div>
-    <input style="margin-top:10px" value="${esc(x.note)}" placeholder="Note (optionnelle)" data-xid="${x.id}" data-xf="note">
-  </div>`).join('')}
+  ${n ? `<div class="section-label">${n} exercice${n > 1 ? 's' : ''} · touche pour régler</div>` : ''}
+  ${t.exercises.map((x, i) => { const open = UI.openX === x.id; return `<div class="card xcard ${open ? 'open' : ''}">
+    <button class="xhead" data-action="x-open" data-id="${x.id}" aria-expanded="${open}">${muscleBadge(groupOf(x.name), 36)}<span class="grow"><b>${esc(x.name)}</b><br><span class="small muted">${xSummary(x)}</span></span>${ic('chevR', 'chev')}</button>
+    ${open ? `<div class="xbody">
+      <label class="field"><span>Nom</span><input value="${esc(x.name)}" data-xid="${x.id}" data-xf="name" style="font-weight:650"></label>
+      <div class="grid3" style="margin-top:10px">${f(x, 'sets', 'Séries', 'type="number" inputmode="numeric"')}${f(x, 'w', 'Charge (kg)')}${f(x, 'inc', 'Palier (kg)')}
+        ${f(x, 'min', 'Reps min', 'type="number" inputmode="numeric"')}${f(x, 'reps', 'Reps visées', 'type="number" inputmode="numeric"')}${f(x, 'max', 'Reps max', 'type="number" inputmode="numeric"')}
+        ${f(x, 'rest', 'Repos (s)', 'type="number" inputmode="numeric"')}</div>
+      <input style="margin-top:10px" value="${esc(x.note)}" placeholder="Note (optionnelle)" data-xid="${x.id}" data-xf="note" aria-label="Note">
+      <div class="xacts"><button class="plain with-ic" data-action="x-up" data-i="${i}" ${i ? '' : 'disabled'}>${ic('up')}Monter</button>
+        <button class="plain with-ic" data-action="x-down" data-i="${i}" ${i < n - 1 ? '' : 'disabled'}>${ic('up', 'flip')}Descendre</button>
+        <button class="plain danger-text" data-action="x-del" data-i="${i}">Retirer</button></div>
+    </div>` : ''}
+  </div>`; }).join('')}
   <button class="primary block big with-ic" data-action="x-add">${ic('plus')}Ajouter un exercice</button>
   <button class="block danger" style="margin-top:10px" data-action="t-del">Supprimer cette séance</button>`;
 }

@@ -74,7 +74,8 @@ function renderTabs() {
 
 const TAB_ORDER = TABS.map(([id]) => id);
 function go(tab) {
-  if (tab === UI.tab && !UI.editTpl && !UI.rank) return;
+  // toucher l'onglet où l'on est déjà : retour en haut de l'écran
+  if (tab === UI.tab && !UI.editTpl && !UI.rank) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
   const dir = TAB_ORDER.indexOf(tab) >= TAB_ORDER.indexOf(UI.tab) ? 'fwd' : 'back';
   if (tab === 'food' && UI.tab !== 'food') UI.foodDay = null;
   UI.tab = tab; UI.editTpl = null; UI.rank = false;
@@ -86,7 +87,7 @@ function go(tab) {
 const curItem = (el) => S.active.items[+el.dataset.i];
 
 const ACTIONS = {
-  goto: (el) => go(el.dataset.tab),
+  goto: (el) => { if (el.dataset.p) UI.pTab = el.dataset.p; go(el.dataset.tab); },
   start: (el) => { closeSheet(); startSession(el.dataset.tpl); },
   'other-session': () => {
     // la séance qui ménage le mieux les muscles encore fatigués est conseillée
@@ -186,7 +187,7 @@ const ACTIONS = {
   'measure-key': (el) => { UI.mKey = el.dataset.k; render(); },
   ptab: (el) => { UI.pTab = el.dataset.t; buzz(6); render(true); },
   more: (el) => { UI[el.dataset.k] = !UI[el.dataset.k]; render(); },
-  'hist-more': () => { UI.histN = (UI.histN || 15) + 30; render(); },
+  'hist-more': () => { UI.histN = (UI.histN || 6) + 20; render(); },
   'session-open': (el) => openSession(el.dataset.id),
   'session-share': (el) => shareSession(el.dataset.id),
   'share-send': () => shareSend(),
@@ -261,7 +262,7 @@ const ACTIONS = {
   'timer-add': (el) => shiftTimer(+el.dataset.sec),
   'timer-stop': () => stopTimer(),
 
-  'edit-tpl': (el) => { UI.editTpl = el.dataset.id || null; render(true, UI.editTpl ? 'fwd' : 'back'); },
+  'edit-tpl': (el) => { UI.editTpl = el.dataset.id || null; UI.openX = null; render(true, UI.editTpl ? 'fwd' : 'back'); },
   't-add': () => openChoices('Nouvelle séance', [...Object.entries(MODELS).map(([n, list]) => ({ action: 't-model', data: { m: n }, html: `<b>${esc(n)}</b><span class="mrow">${[...new Set(list.map(groupOf))].map((g) => muscleBadge(g, 22)).join('')}</span>` })),
     { action: 't-model', data: { m: '' }, html: '<b>Séance vide</b><span class="small muted">Tu choisis tes exercices un par un</span>' }]),
   't-model': (el) => {
@@ -278,12 +279,15 @@ const ACTIONS = {
   'x-add': () => openExPicker(),
   'x-pick': (el) => {
     const t = tplById(UI.editTpl); if (!t) return;
-    t.exercises.push(el.dataset.name ? newExercise(el.dataset.name) : E('Nouvel exercice', 3, [8, 10, 12], null, 2.5, 90));
+    const nx = el.dataset.name ? newExercise(el.dataset.name) : E('Nouvel exercice', 3, [8, 10, 12], null, 2.5, 90);
+    t.exercises.push(nx); UI.openX = nx.id;   // déplié : on vérifie ses réglages tout de suite
     closeSheet(); save(); render(); toast(el.dataset.name ? `${el.dataset.name} ajouté` : 'Exercice ajouté : renomme-le');
     setTimeout(() => document.querySelector('#view .card:last-of-type')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
   },
   'x-del': (el) => { const a = tplById(UI.editTpl).exercises; if (confirm(`Retirer « ${a[+el.dataset.i].name} » ?`)) { a.splice(+el.dataset.i, 1); save(); render(); } },
-  'x-up': (el) => { const a = tplById(UI.editTpl).exercises, i = +el.dataset.i; [a[i - 1], a[i]] = [a[i], a[i - 1]]; save(); render(); },
+  'x-up': (el) => { const a = tplById(UI.editTpl).exercises, i = +el.dataset.i; if (i < 1) return; [a[i - 1], a[i]] = [a[i], a[i - 1]]; save(); buzz(8); render(); },
+  'x-down': (el) => { const a = tplById(UI.editTpl).exercises, i = +el.dataset.i; if (i >= a.length - 1) return; [a[i + 1], a[i]] = [a[i], a[i + 1]]; save(); buzz(8); render(); },
+  'x-open': (el) => { UI.openX = UI.openX === el.dataset.id ? null : el.dataset.id; buzz(6); render(); },
 
   food: (el) => {
     const k = fday(), v = el.dataset.v, before = rankState().lp, sBefore = streak().n;
@@ -302,6 +306,7 @@ const ACTIONS = {
   },
   'meal-pick': (el) => openPortion({ name: el.dataset.name, kcal: +el.dataset.kcal, p: +el.dataset.p, c: el.dataset.c != null ? +el.dataset.c : undefined, f: el.dataset.f != null ? +el.dataset.f : undefined, g: +el.dataset.g || 0, unit: el.dataset.u }),
   'meal-back': () => openMealSheet(),
+  'meal-custom-open': () => openCustomMeal($('#meal-q')?.value.trim() || ''),
   'scan': () => openScanner(),
   'scan-lookup': () => lookupBarcode($('#scan-code')?.value || ''),
   'meal-edit': (el) => {
@@ -420,6 +425,9 @@ document.addEventListener('change', (ev) => {
     else if (f === 'w') x.w = num(t.value);
     else if (f === 'inc') x.inc = Math.max(0.5, num(t.value) || 2.5);
     else x[f] = t.value.trim();
+    // l'en-tête de la ligne suit, sans redessiner l'écran (le champ suivant garde le focus)
+    const head = t.closest?.('.xcard')?.querySelector('.xhead');
+    if (head) { head.querySelector('b').textContent = x.name; head.querySelector('.small').textContent = xSummary(x); }
     return save();
   }
   if (t.dataset.tid) {
@@ -489,6 +497,42 @@ if (typeof MutationObserver === 'function') {
 document.addEventListener('keydown', (e) => {
   const el = e.target.closest?.('[role="button"][data-action]');
   if (el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); el.click(); }
+});
+
+/* ---------- Bouton Retour d'Android (et Échap au clavier) ----------
+   Retour ferme d'abord ce qui est ouvert (feuille, fête, rang, édition d'une séance), puis ramène à l'accueil ;
+   l'app ne se quitte que depuis l'accueil. Pour cela une entrée « garde » est posée dans l'historique tant qu'il y a
+   quelque chose à fermer : Retour la consomme, on ferme, et on la repose s'il reste autre chose. */
+function backTarget() {
+  if (!$('#sheet').hidden) return () => closeSheet();
+  if ($('#celebrate')) return () => closeCeleb();
+  if ($('#onboard')) return null;
+  if (S.active) return () => ACTIONS.quit();   // en séance : on demande avant de quitter
+  if (UI.summary) return () => ACTIONS['summary-close']();
+  if (UI.rank) return () => ACTIONS['rank-close']();
+  if (UI.editTpl) return () => { UI.editTpl = null; render(true, 'back'); };
+  if (UI.tab !== 'home') return () => go('home');
+  return null;
+}
+const NAV = { skip: 0 };
+const hasGuard = () => { try { return !!history.state?.formeGuard; } catch (e) { return false; } };
+/** Pose ou retire la garde selon qu'il y a quelque chose à fermer. */
+function syncBack() {
+  try {
+    const need = !!backTarget();
+    if (need && !hasGuard()) history.pushState({ formeGuard: 1 }, '');
+    else if (!need && hasGuard()) { NAV.skip++; history.back(); }
+  } catch (e) { /* historique indisponible */ }
+}
+document.addEventListener('click', () => setTimeout(syncBack, 0));
+window.addEventListener('popstate', () => {
+  if (NAV.skip) { NAV.skip--; return; }
+  const fn = backTarget();
+  if (fn) { fn(); setTimeout(syncBack, 0); }
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  if (!$('#sheet').hidden) closeSheet(); else if ($('#celebrate')) closeCeleb();
 });
 
 let rz;

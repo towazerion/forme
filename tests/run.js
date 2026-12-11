@@ -34,7 +34,7 @@ vm.runInContext(`globalThis.T = { get S() { return S; }, set S(v) { S = v; }, UI
   streak, foodStatus, kcalOf, targetAt, dk, addDays, roundTo, KEY, ELITE_LP, validEAN, platesFor, warmupSets, barOf, e1rm, bestE1rm, recovery, tplFatigue, fold, BASE, CIQUAL, FOODS, save, BAK, BAK_DAY, mealListHTML, liftFun, sessionVolume, sessionSets, muscleSets, weekStreak, periodStats, BADGES, earnedBadges, activityGrid,
   MUSCLES, BODY_Z, BADGE_CROP, SIL_TORSO, SIL_ARM, SIL_HEAD, smoothPath, bodyDefs, bodySvg, muscleBadge, muscleColor, CATALOG,
   qrMatrix, qrSvg, rsRemainder, qrFormatBits, packLink, readLink, parseChallenge, parseProfile, challengeValue, challengeState, challengeTitle, challengeLink, addChallenge,
-  monthSpan, social, profileSummary, profileLink, compareRows, handleIncoming, keepFriend, checkChallenges, remindIcs, remindCfg, monthFacts, migrate };`, ctx, { filename: 'export' });
+  monthSpan, social, profileSummary, profileLink, compareRows, handleIncoming, keepFriend, checkChallenges, remindIcs, remindCfg, monthFacts, migrate, fmtMin, xSummary, VIEWS, activityTab, editTplView };`, ctx, { filename: 'export' });
 const T = ctx.T;
 
 /* ---------- Mini-outil de test ---------- */
@@ -436,6 +436,36 @@ test('fichier d\'agenda : jours choisis, prochaine date, pesée en option', () =
   expect((T.remindIcs({ days: [], time: '07:00', weigh: '' }, '', now).match(/BEGIN:VEVENT/g) || []).length, 0);
   T.S.settings.perWeek = 4; delete T.S.settings.remind;
   expect(T.remindCfg(), { days: [1, 2, 4, 5], time: '18:00', weigh: '' });
+});
+
+console.log('\nAffichage');
+test('durées parlantes', () => {
+  expect([0, 59, 3320, 3600, 3900, 7260].map(T.fmtMin), ['1 min', '1 min', '55 min', '1 h 00', '1 h 05', '2 h 01']);
+});
+test('Progrès sans séance : un mot d\'accueil, pas un mur de zéros', () => {
+  const html = T.activityTab();
+  if (!html.includes('empty-hero') || html.includes('Cette semaine') || !html.includes('Badges')) throw new Error('écran vide inattendu');
+  T.S.sessions = [mkS(today, [])];
+  const full = T.activityTab();
+  if (full.includes('empty-hero') || !full.includes('Cette semaine') || !full.includes('Historique')) throw new Error('écran rempli inattendu');
+});
+test('Nutrition : une ligne par repas, sans croix de suppression ; une seule carte de suivi', () => {
+  T.S.meals = { [today]: [{ id: 'm1', name: 'Riz <b>', kcal: 260, p: 5, slot: 'Déjeuner' }] };
+  const html = T.VIEWS.food();
+  if (!html.includes('class="meal-row"') || html.includes('meal-del') || html.includes('7 derniers jours') || !html.includes('Riz &lt;b&gt;')) throw new Error('lignes de repas');
+  if (!html.includes('/ 7 cette semaine')) throw new Error('suivi de la semaine absent');
+});
+test('Réglages : résumé d\'un exercice, un seul déplié à la fois, objectif bien nommé', () => {
+  expect(T.xSummary({ sets: 3, min: 6, reps: 8, max: 10, w: 52.5, rest: 120 }), '3 × 6-10 reps · 52,5 kg · repos 120 s');
+  expect(T.xSummary({ sets: 2, min: 12, reps: 12, max: 12, w: null, rest: 60 }), '2 × 12 reps · repos 60 s');
+  const t = T.S.templates[0];
+  T.UI.openX = t.exercises[1].id;
+  const html = T.editTplView(t);
+  expect([(html.match(/class="xbody"/g) || []).length, (html.match(/class="xhead"/g) || []).length], [1, t.exercises.length]);
+  T.UI.openX = null; T.UI.editTpl = null;
+  T.S.settings.plan = [{ date: day(10), kg: 66 }, { date: T.addDays(today, 100), kg: 75 }];
+  const st = T.VIEWS.settings();
+  if (!st.includes('<span>Objectif</span>') || st.includes('<span>Étape</span>')) throw new Error('libellés de l\'objectif de poids');
 });
 
 console.log('\nPoids et données');

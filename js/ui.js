@@ -126,11 +126,13 @@ function openChoices(title, items) {
     '<button class="plain block" data-action="sheet-close" style="margin-top:6px">Annuler</button>';
   showSheet();
 }
+/* La feuille prend le focus à l'ouverture (clavier, lecteur d'écran) et le rend à la fermeture. */
+let sheetFrom = null;
 function showSheet() {
   const s = $('#sheet');
   clearTimeout(closeSheet.t);
   s.classList.remove('closing');
-  s.hidden = false;
+  if (s.hidden) { sheetFrom = document.activeElement; s.hidden = false; s.querySelector?.('.sheet-panel')?.focus?.({ preventScroll: true }); }
 }
 function closeSheet() {
   const s = $('#sheet');
@@ -138,8 +140,34 @@ function closeSheet() {
   if (s.hidden) return;
   s.classList.add('closing');
   clearTimeout(closeSheet.t);
-  closeSheet.t = setTimeout(() => { s.hidden = true; s.classList.remove('closing'); }, 240);
+  closeSheet.t = setTimeout(() => {
+    s.hidden = true; s.classList.remove('closing');
+    const p = s.querySelector?.('.sheet-panel'); if (p?.style) p.style.transform = '';
+    if (sheetFrom?.isConnected) sheetFrom.focus?.({ preventScroll: true });
+    sheetFrom = null;
+  }, 240);
 }
+/* Tirer la feuille vers le bas (par la poignée ou le titre) la ferme ; relâchée avant, elle remonte. */
+let sheetDrag = null;
+document.addEventListener('pointerdown', (e) => {
+  const head = e.target.closest?.('.sheet-grip, #sheet-title');
+  if (head) sheetDrag = { y: e.clientY, dy: 0, panel: head.closest('.sheet-panel') };
+}, { passive: true });
+document.addEventListener('pointermove', (e) => {
+  if (!sheetDrag) return;
+  sheetDrag.dy = Math.max(0, e.clientY - sheetDrag.y);
+  sheetDrag.panel.style.transition = 'none';
+  sheetDrag.panel.style.transform = `translateY(${sheetDrag.dy}px)`;
+}, { passive: true });
+function endSheetDrag() {
+  if (!sheetDrag) return;
+  const { panel, dy } = sheetDrag;
+  sheetDrag = null;
+  panel.style.transition = '';
+  if (dy > 90) { buzz(8); closeSheet(); } else panel.style.transform = '';
+}
+document.addEventListener('pointerup', endSheetDrag, { passive: true });
+document.addEventListener('pointercancel', endSheetDrag, { passive: true });
 
 /* =========================================================
    Vues

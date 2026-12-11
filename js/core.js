@@ -25,6 +25,8 @@ const num = (v) => { if (v === '' || v == null) return null; const n = parseFloa
 const round1 = (n) => Math.round(n * 10) / 10;
 const kg = (n) => String(round1(n)).replace('.', ',');
 const fmtDate = (k, opts = { weekday: 'short', day: 'numeric', month: 'short' }) => fromKey(k).toLocaleDateString('fr-FR', opts);
+/** Durée parlante : « 55 min », « 1 h 05 ». */
+const fmtMin = (sec) => { const m = Math.max(1, Math.round((sec || 0) / 60)); return m >= 60 ? `${Math.floor(m / 60)} h ${z2(m % 60)}` : `${m} min`; };
 const fmtDur = (sec) => { sec = Math.max(0, Math.round(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60; return h ? `${h}:${z2(m)}:${z2(s)}` : `${m}:${z2(s)}`; };
 
 /* ---------------- Programme de départ : Push / Pull / Legs, surtout des machines ---------------- */

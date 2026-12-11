@@ -56,8 +56,10 @@ body {
   padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 32px);
   -webkit-tap-highlight-color: transparent;
   min-height: 100vh;
-  overflow-x: hidden;
 }
+/* « overflow-x: hidden » sur body en ferait une zone de défilement : les éléments « sticky » (onglets de Progrès,
+   barre du bilan) ne colleraient plus. « clip » suffit ; « hidden » reste le secours des vieux navigateurs. */
+@supports not (overflow: clip) { body { overflow-x: hidden; } }
 body.in-session { padding-bottom: calc(env(safe-area-inset-bottom) + 28px); }
 
 /* Fond : dégradé gris perle + halos pastel flous qui dérivent lentement */
@@ -1269,3 +1271,50 @@ html.dark .mbadge { --body: color-mix(in srgb, var(--mc, #8e94a3) 18%, #596070);
 .chips.days .chip { padding: 0; min-height: 40px; font-size: 13px; justify-content: center; text-align: center; }
 /* Thème sombre : les choix des feuilles du bas gardaient un fond blanc (texte clair illisible) */
 html.dark button.choice, html.dark .choice { background: var(--surface); }
+
+/* =========================================================
+   Passe UX (v28)
+   ========================================================= */
+/* Repas du jour : une ligne = un repas ; on la touche pour corriger ou supprimer */
+.meal-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 54px; padding: 9px 0; text-align: left; background: none; box-shadow: none; border-radius: 0;
+  border-top: 1px solid var(--hair); font-weight: 500; }
+.meal-row b { font-weight: 650; }
+.meal-row .grow { line-height: 1.3; }
+.meal-kcal { font-size: 17px; font-weight: 720; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.meal-kcal small { margin-left: 3px; font-size: 12px; font-weight: 600; letter-spacing: 0; color: var(--muted); }
+.meal-row .chev { width: 16px; height: 16px; }
+.meal-row.pressed { background-color: var(--fill-2); }
+.meal-group-head { padding: 8px 0 6px; }
+.meal-group-head .icon { width: 36px; min-height: 36px; background: rgba(47, 107, 255, .1); box-shadow: none; color: var(--brand); }
+html.dark .meal-group-head .icon { background: rgba(10, 132, 255, .18); color: #7ab8ff; }
+.food-list.meals { max-height: 50vh; }
+/* Badges : pas de mot coupé au hasard */
+.badge-name { hyphens: manual; overflow-wrap: normal; }
+/* Bilan de séance : « Terminer » reste sous le pouce */
+.sum-actions { position: sticky; bottom: calc(env(safe-area-inset-bottom) + 10px); z-index: 6; display: flex; gap: 10px; align-items: stretch; padding: 10px; margin: 8px -4px 0;
+  border-radius: 28px; background: var(--glass-strong); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--glass-hi), 0 16px 40px rgba(30, 40, 60, .18); }
+.sum-actions button { margin: 0; min-height: 54px; }
+.sum-actions .tinted { padding: 0 16px; }
+html.dark .sum-actions { background: rgba(30, 32, 40, .82); }
+/* Feuille du bas : on peut la tirer par la poignée ou le titre */
+.sheet-panel { transition: transform .28s var(--ease); outline: none; }
+.sheet-grip { position: relative; cursor: grab; touch-action: none; }
+.sheet-grip::after { content: ""; position: absolute; inset: -16px -90px -12px; }
+#sheet-title { touch-action: none; }
+.sum-stats .stat b small { min-height: 1.25em; }
+/* Écran vide accueillant (Progrès sans séance) */
+.empty-hero { text-align: center; padding: 22px 18px; }
+.empty-hero h2 { margin: 8px 0 4px; }
+.empty-hero p { margin: 0 auto 14px; max-width: 30ch; }
+/* Présentation : « Passer » en haut à droite (une règle générale des boutons le ramenait dans le flux) */
+.ob-card button.ob-skip { position: absolute; }
+/* Édition d'une séance : un exercice par ligne, déplié à la demande */
+.xcard { padding: 12px 16px; margin-bottom: 10px; }
+.xhead { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 0; text-align: left; background: none; box-shadow: none; border-radius: 0; font-weight: 500; }
+.xhead b { font-weight: 680; }
+.xhead .grow { line-height: 1.3; }
+.xcard.open .xhead .chev { transform: rotate(90deg); }
+.xbody { margin-top: 12px; padding-top: 14px; border-top: 1px solid var(--hair); animation: ptab-in .3s var(--ease); }
+.xacts { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-top: 8px; }
+.xacts button { padding: 8px 6px; font-size: 15px; }
+.ic.flip { transform: rotate(180deg); }

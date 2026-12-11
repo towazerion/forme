@@ -14,6 +14,11 @@ VIEWS.progress = () => {
 
 function activityTab() {
   const ws = weekStreak();
+  // nouvel utilisateur : un mot d'accueil plutôt qu'un mur de zéros (les badges montrent déjà ce qui l'attend)
+  if (!S.sessions.length) return `<div class="card empty-hero">${mascot('happy', 96)}<h2>Ton activité s'affichera ici</h2>
+    <p class="small muted">Régularité, bilan de la semaine et du mois, historique : tout se remplit dès ta première séance.</p>
+    <button class="primary block with-ic" data-action="goto" data-tab="home">${ic('play')}Voir ma séance du jour</button></div>
+  ${badgesCard()}`;
   // le calendrier d'abord : c'est la vue la plus parlante (régularité d'un coup d'œil)
   return `<div class="card">
     <div class="row between" style="margin-bottom:12px"><h2>Régularité</h2>${ws ? `<span class="pill green with-ic">${ic('flame')}${ws} sem. d'affilée</span>` : ''}</div>
@@ -27,14 +32,14 @@ function activityTab() {
 }
 
 function historyCard() {
-  const all = [...S.sessions].reverse(), shown = all.slice(0, UI.histN || 15);
+  const all = [...S.sessions].reverse(), shown = all.slice(0, UI.histN || 6);
   return `<div class="card">
     <h2 style="margin-bottom:6px">Historique</h2>
     ${shown.length ? shown.map((s) => {
       const rec = sessionRecords(s), vol = sessionVolume(s);
       return `<button class="hist-row" data-action="session-open" data-id="${s.id}">
         <span class="hist-day"><b>${fromKey(s.date).getDate()}</b><small>${fmtDate(s.date, { month: 'short' }).replace('.', '')}</small></span>
-        <span class="grow"><b>${esc(s.name)}</b><br><span class="small muted">${fmtDate(s.date, { weekday: 'long' })} · ${fmtDur(s.duration)}${vol ? ` · ${fmtTons(vol)}` : ''}</span></span>
+        <span class="grow"><b>${esc(s.name)}</b><br><span class="small muted">${fmtDate(s.date, { weekday: 'long' })} · ${fmtMin(s.duration)}${vol ? ` · ${fmtTons(vol)}` : ''}</span></span>
         ${rec ? `<span class="pill gold with-ic">${ic('trophy')}${rec}</span>` : ''}${ic('chevR', 'chev')}</button>`;
     }).join('') : '<p class="empty">Aucune séance pour l\'instant.</p>'}
     ${all.length > shown.length ? `<button class="plain block" data-action="hist-more">Voir plus (${all.length - shown.length})</button>` : ''}

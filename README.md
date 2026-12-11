@@ -22,14 +22,15 @@ L'app dit quoi faire, l'utilisateur valide. Pendant l'entraînement, on ne saisi
 - Les repas du jour : anneau de calories, reste à manger, protéines, glucides et lipides. « Ajouter un repas » propose tes repas fréquents, une liste d'aliments et plats courants et les collations ; on peut aussi saisir un repas perso.
 - La recherche (sans accents : « pates » trouve « Pâtes ») fouille aussi la table officielle **Ciqual 2025** de l'Anses, intégrée à l'app (`js/foods.js` et `js/ciqual.js`, marche hors ligne ; la grande table ne se charge qu'à la première recherche) : 171 aliments courants avec un nom court et une portion habituelle, puis les ~3 100 autres aliments de la table (pour 100 g). Source : Anses, Table de composition nutritionnelle des aliments Ciqual 2025, licence ouverte Etalab (https://ciqual.anses.fr). Quelques produits absents de la table (whey, caséine, gainer, skyr, barre protéinée…) gardent des valeurs moyennes du commerce.
 - Chaque aliment se règle en portions (½, 1, 1½…) ; ceux qui se pèsent (riz, pâtes, viande, produits scannés…) se règlent aussi en grammes : ± 10 g, des raccourcis (100, 200, 300 g…) ou la quantité tapée au clavier. Les calories s'affichent en direct. Toucher un repas du jour permet de corriger sa quantité ou de le supprimer.
-- Un repas perso peut recevoir son poids, pour le régler ensuite en grammes.
+- « Créer un repas perso » ouvre un petit formulaire (le nom reprend la recherche en cours). Un repas perso peut recevoir son poids, pour le régler ensuite en grammes.
+- Les repas du jour tiennent chacun sur une ligne (nom, protéines, calories) ; on touche la ligne pour corriger ou supprimer.
 - « Comme hier » refait en un geste le même repas qu'hier au même moment.
 - Scanner un code-barres (icône à côté de la recherche) : calories et protéines viennent d'Open Food Facts (seul le code-barres est envoyé). Le code n'est accepté que si sa clé de contrôle est bonne et qu'il est lu deux fois de suite. En secours : « Prendre le code en photo » (plus net) ou taper les chiffres.
 - Les flèches en haut (ou une case du calendrier) permettent de compléter un jour passé ; la pesée propose aussi Hier et Avant-hier.
 - Les repas suffisent : à 100 % de l'objectif, le jour compte « atteint » (85 % = presque).
 - Ou le bilan rapide en un geste (Atteint / Presque / Non), qui prime sur les repas.
 - 4 idées de collations caloriques par jour, mises en avant quand le jour est noté « Presque » ou « Non ».
-- Les 7 derniers jours, puis un calendrier sur 4 semaines.
+- Une seule carte de suivi : le calendrier des 4 dernières semaines, avec le score des 7 derniers jours.
 - Un conseil automatique :
   - sous la courbe 2 semaines malgré les calories → +200 kcal ;
   - calories rarement atteintes → viser la régularité ;
@@ -42,7 +43,7 @@ L'app dit quoi faire, l'utilisateur valide. Pendant l'entraînement, on ne saisi
 - Minuteur de repos : un fil de progression, « −15 » et « +15 » secondes, « Passer » ; bip et vibration sur les 3 dernières secondes.
 - Échauffement calculé avant le 1er exercice lourd et le 1er exercice de chaque gros muscle (2 à 3 séries légères à cocher, hors progression).
 - Disques : pour un exercice à la barre ou une machine à disques, l'app dessine les disques à mettre de chaque côté. Le type de charge se règle avec « disques » sous la charge (deviné d'après le nom sinon).
-- À la fin : confettis, durée, séries, tonnage soulevé, points, records et gains de force mis en avant.
+- À la fin : confettis, durée, séries, tonnage soulevé, points, records et gains de force mis en avant. « Partager » et « Terminer » restent en bas de l'écran pendant qu'on fait défiler le bilan.
 - L'écran reste allumé (Wake Lock).
 - Une notification optionnelle signale la fin du repos quand l'app est en arrière-plan.
 
@@ -124,7 +125,7 @@ Tout marche **sans compte ni serveur**. Ce qui s'échange tient dans un lien (ou
 
 ### Réglages
 C'est le seul endroit où l'on modifie quelque chose :
-- programme et fourchettes de reps. « + Nouvelle séance » part d'un modèle (Push, Pull, Legs, Upper, Lower, Full body) ou d'une séance vide ; « Ajouter un exercice » ouvre la liste par muscle avec icônes et recherche, avec les charges déjà connues ;
+- programme et fourchettes de reps. Dans une séance, chaque exercice tient sur une ligne (nom et résumé) ; on le touche pour le déplier, le régler, le monter, le descendre ou le retirer. « + Nouvelle séance » part d'un modèle (Push, Pull, Legs, Upper, Lower, Full body) ou d'une séance vide ; « Ajouter un exercice » ouvre la liste par muscle avec icônes et recherche, avec les charges déjà connues ;
 - objectif de poids ;
 - calories et protéines ;
 - thème (Auto, Clair, Sombre), sons et notification ;
@@ -132,6 +133,12 @@ C'est le seul endroit où l'on modifie quelque chose :
 - sauvegarde, restauration et effacement. La sauvegarde est un fichier JSON, photos comprises, partageable vers Drive.
 
 En plus, l'app garde toute seule une copie de la veille sur le téléphone : si les données deviennent illisibles (écriture coupée, batterie à plat), elle repart de cette copie.
+
+### Navigation et gestes
+- **Bouton Retour d'Android** : il ferme d'abord ce qui est ouvert (feuille du bas, écran de fête, rang, édition d'une séance), puis ramène à l'accueil. L'app ne se quitte que depuis l'accueil. En séance, Retour demande avant de quitter. Échap fait de même au clavier.
+- **Feuilles du bas** : on peut les tirer vers le bas par la poignée ou le titre pour les fermer. Elles prennent le focus à l'ouverture et le rendent à la fermeture (clavier, lecteur d'écran).
+- Toucher l'onglet où l'on est déjà remonte en haut de l'écran. Les onglets de Progrès restent visibles pendant le défilement.
+- Un nouvel utilisateur voit un mot d'accueil dans Progrès plutôt que des tableaux vides. La carte Poids de l'accueil ouvre directement Progrès › Corps.
 
 ### Apparence
 - Thème clair ou sombre : « Auto » suit le réglage du téléphone, ou on le force dans Réglages > Général > Thème.

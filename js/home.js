@@ -87,7 +87,7 @@ VIEWS.home = () => {
 
   // 3. Poids : une ligne, la barre, l'écart
   return `${backupUrgent() ? backupCard() : ''}${hero}${streakCard}
-  <button class="card weight-card" data-action="goto" data-tab="progress">
+  <button class="card weight-card" data-action="goto" data-tab="progress" data-p="body" aria-label="Poids : voir ma courbe">
     <div class="row between nowrap"><div><div class="sub">Poids</div><div class="metric">${W.now != null ? kg(W.now) : '–'}<small>kg</small></div></div>
       <div style="text-align:right"><div class="sub">Objectif</div><div class="metric dim">${W.final ? kg(W.final.kg) : '–'}<small>kg</small></div></div></div>
     <div style="margin:12px 0 6px">${bar(gained, toGo)}</div>
@@ -188,7 +188,7 @@ function mealListHTML(q = '') {
     base.length ? `<div class="section-label">Aliments</div>${base.map(row).join('')}` : '',
     ciq.length ? `<div class="section-label">Table Ciqual · pour 100 g</div>${ciq.map(row).join('')}` : '',
   ].join('');
-  return out || '<p class="empty">Rien trouvé : crée-le ci-dessous.</p>';
+  return out || '<p class="empty">Rien trouvé. Crée-le avec « Créer un repas perso ».</p>';
 }
 /** Les ~3 100 aliments Ciqual (ciqual.js, 200 Ko) ne servent qu'en recherche : on les charge à la
     première recherche, pas à l'ouverture. Une fois chargés, la recherche en cours se relance. */

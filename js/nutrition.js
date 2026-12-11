@@ -128,16 +128,23 @@ function openMealSheet() {
     <div class="chips" style="margin-top:10px">${SLOTS.map((s) => `<button class="chip ${s === UI.mealSlot ? 'on' : ''}" data-action="meal-slot" data-s="${s}">${s}</button>`).join('')}</div>
     <div class="row nowrap" style="gap:8px;margin-top:10px"><input id="meal-q" class="grow" type="search" placeholder="Rechercher (pâtes, poulet…)" autocomplete="off">
       <button class="icon scan-btn" data-action="scan" aria-label="Scanner un code-barres">${ic('barcode')}</button></div>
-    <div id="meal-list" class="food-list">${mealListHTML()}</div>
-    <div class="section-label">Repas perso</div>
-    <div class="custom-meal">
-      <input id="meal-n" placeholder="Nom (ex. : pâtes bolognaise)" maxlength="40">
+    <div id="meal-list" class="food-list meals">${mealListHTML()}</div>
+    <button class="tinted block with-ic" data-action="meal-custom-open" style="margin-top:10px">${ic('plus')}Créer un repas perso</button>
+    <button class="plain block" data-action="sheet-close" style="margin-top:6px">Fermer</button>`;
+  showSheet();
+}
+
+/** Repas perso : un nom et des calories suffisent. Le nom reprend ce qu'on vient de chercher. */
+function openCustomMeal(name = '') {
+  $('#sheet-title').textContent = 'Repas perso';
+  $('#sheet-body').innerHTML = `<div class="custom-meal" style="margin-top:10px">
+      <input id="meal-n" placeholder="Nom (ex. : pâtes bolognaise)" maxlength="40" value="${esc(name)}" aria-label="Nom du repas">
       <div class="grid2" style="margin-top:8px"><label class="field"><span>Calories</span><input id="meal-k" type="number" inputmode="numeric" placeholder="kcal"></label>
         <label class="field"><span>Protéines (g)</span><input id="meal-p" type="number" inputmode="numeric" placeholder="g"></label></div>
       <label class="field" style="margin-top:8px"><span>Poids de cette portion (facultatif : pour régler en grammes ensuite)</span><input id="meal-g" type="number" inputmode="numeric" placeholder="g"></label>
-      <button class="tinted block" style="margin-top:10px" data-action="meal-custom">Ajouter ce repas</button>
     </div>
-    <button class="plain block" data-action="sheet-close" style="margin-top:6px">Fermer</button>`;
+    <button class="primary block big" style="margin-top:12px" data-action="meal-custom">Ajouter ce repas</button>
+    <button class="plain block" data-action="meal-back" style="margin-top:6px">Retour à la liste</button>`;
   showSheet();
 }
 
@@ -278,8 +285,8 @@ VIEWS.food = () => {
       if (!ms.length) return '';
       return `<div class="meal-group"><div class="meal-group-head"><b>${slot || 'Autre'}</b><span>${ms.reduce((s, m) => s + m.kcal, 0)} kcal</span>
           ${slot ? `<button class="icon" data-action="meal-add" data-s="${slot}" aria-label="Ajouter au ${esc(slot)}">${ic('plus')}</button>` : ''}</div>
-        ${ms.map((m) => `<div class="list-item meal"><button class="meal-tap grow" data-action="meal-edit" data-id="${m.id}"><b>${esc(m.name)}</b>${mealQty(m) ? ` <span class="pill">${mealQty(m)}</span>` : ''}<br><span class="small muted">${m.kcal} kcal${m.p ? ` · ${m.p} g prot.` : ''}</span></button>
-          <button class="icon" data-action="meal-del" data-id="${m.id}" aria-label="Supprimer">${ic('x')}</button></div>`).join('')}</div>`;
+        ${ms.map((m) => `<button class="meal-row" data-action="meal-edit" data-id="${m.id}" aria-label="${esc(m.name)}, ${m.kcal} kcal : modifier ou supprimer"><span class="grow"><b>${esc(m.name)}</b>${mealQty(m) ? ` <span class="pill">${mealQty(m)}</span>` : ''}${m.p ? `<br><span class="small muted">${m.p} g de protéines</span>` : ''}</span>
+          <span class="meal-kcal">${m.kcal}<small>kcal</small></span>${ic('chevR', 'chev')}</button>`).join('')}</div>`;
     }).join('')}</div>` : ''}
   </div>
   <div class="card">
@@ -291,11 +298,8 @@ VIEWS.food = () => {
   ${adv ? `<div class="card"><h2 style="margin-bottom:4px">Conseil</h2><div class="note ${adv.tone}">${esc(adv.text)}</div>
     ${adv.action ? `<button class="tinted block" style="margin-top:10px" data-action="${adv.action}">${esc(adv.label)}</button>` : ''}</div>` : ''}
   <div class="card">
-    <div class="row between" style="margin-bottom:12px"><h2>7 derniers jours</h2><span class="pill ${F.ok >= 6 ? 'green' : ''}">${F.ok} / 7</span></div>
-    <div class="food-week">${F.days.map((d, i) => `<div><i class="${F.vals[i] || ''}"></i><span>${DAYS[fromKey(d).getDay()][0]}</span></div>`).join('')}</div>
-  </div>
-  <div class="card">
-    <div class="row between" style="margin-bottom:12px"><h2>4 semaines</h2><span class="small muted">${last28.length ? `objectif atteint ${ok28} jour${ok28 > 1 ? 's' : ''} sur ${last28.length} notés` : 'rien de noté'}</span></div>
+    <div class="row between" style="margin-bottom:4px"><h2>Tes calories</h2><span class="pill ${F.ok >= 6 ? 'green' : ''}">${F.ok} / 7 cette semaine</span></div>
+    <p class="small muted" style="margin-bottom:12px">${last28.length ? `Sur 4 semaines : objectif atteint ${ok28} jour${ok28 > 1 ? 's' : ''} sur ${last28.length} notés. Touche un jour pour le compléter.` : 'Rien de noté pour l\'instant. Touche un jour passé pour le compléter.'}</p>
     <div class="food-month">${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((x) => `<span>${x}</span>`).join('')}${month}</div>
     <div class="legend" style="margin-top:12px"><span><i style="background:var(--green)"></i>atteint</span><span><i style="background:var(--orange)"></i>presque</span><span><i style="background:#aeaeb2"></i>non</span></div>
   </div>`;

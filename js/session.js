@@ -311,8 +311,8 @@ function summaryView() {
       ${s.changes.map((c, i) => `<div class="list-item stagger" style="--d:${500 + i * 90}ms"><span class="grow">${esc(c.name)}</span><span class="${c.up ? 'up' : 'muted'} small with-ic">${c.up ? ic('up') : ''}${esc(c.txt)}</span></div>`).join('') || '<p class="empty">Aucun changement.</p>'}
     </div>
     ${backupDue() ? backupCard() : ''}
-    <button class="tinted block with-ic sum-share" data-action="session-share" data-id="${S.sessions[S.sessions.length - 1]?.id || ''}">${ic('share')}Partager ma séance</button>
-    <button class="primary block big" data-action="summary-close">Terminer</button>`;
+    <div class="sum-actions"><button class="tinted with-ic" data-action="session-share" data-id="${S.sessions[S.sessions.length - 1]?.id || ''}">${ic('share')}Partager</button>
+      <button class="primary big grow" data-action="summary-close">Terminer</button></div>`;
 }
 
 /* ---------- Rang ---------- */

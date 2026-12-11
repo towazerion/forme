@@ -138,7 +138,7 @@ const BADGES = [
   { id: 't100', ic: 'up', name: '100 tonnes', desc: '100 t soulevées au total', v: () => S.sessions.reduce((t, s) => t + sessionVolume(s), 0) / 1000, goal: 100 },
   { id: 't500', ic: 'up', name: 'Demi-millier', desc: '500 t soulevées au total', v: () => S.sessions.reduce((t, s) => t + sessionVolume(s), 0) / 1000, goal: 500 },
   { id: 'r1', ic: 'trophy', name: 'Premier record', desc: 'Bats un record', v: () => S.sessions.reduce((t, s) => t + sessionRecords(s), 0), goal: 1 },
-  { id: 'r25', ic: 'trophy', name: 'Collectionneur', desc: '25 records battus', v: () => S.sessions.reduce((t, s) => t + sessionRecords(s), 0), goal: 25 },
+  { id: 'r25', ic: 'trophy', name: 'Chasseur', desc: '25 records battus', v: () => S.sessions.reduce((t, s) => t + sessionRecords(s), 0), goal: 25 },
   { id: 'w4', ic: 'flame', name: 'Un mois carré', desc: '4 semaines d\'affilée à ton objectif', v: () => weekStreak(), goal: 4 },
   { id: 'w12', ic: 'flame', name: 'Trimestre de fer', desc: '12 semaines d\'affilée à ton objectif', v: () => weekStreak(), goal: 12 },
   { id: 'big', ic: 'zap', name: 'Grosse séance', desc: '5 t soulevées en une séance', v: () => Math.max(0, ...S.sessions.map(sessionVolume)) / 1000, goal: 5 },
