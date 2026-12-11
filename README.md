@@ -98,10 +98,14 @@ python -m http.server 5173 --directory forme
 ```
 puis ouvrir http://localhost:5173.
 
-## Installer sur Android
-Il faut du HTTPS :
-1. Héberger `forme/` (GitHub Pages, Netlify…).
-2. L'ouvrir dans Chrome.
+## Installer sur Android (GitHub Pages)
+1. Mettre le dépôt sur GitHub, puis Settings > Pages > « Deploy from a branch », branche `main`, dossier `/ (root)`.
+2. Ouvrir `https://<pseudo>.github.io/forme/` dans Chrome sur le téléphone.
 3. Menu ⋮ > « Installer l'application ».
 
-Après une mise à jour des fichiers, incrémenter `VERSION` dans `sw.js`.
+## Mettre à jour sans perdre ses données
+- Incrémenter `VERSION` dans `sw.js`, puis `git commit` et `git push`. Le téléphone charge la nouvelle version à la prochaine ouverture avec internet.
+- Les données restent sur le téléphone, liées à l'adresse : ne jamais changer l'adresse du site.
+- Ne pas désinstaller l'app ni vider les données de Chrome sans une sauvegarde (Réglages > Sauver).
+- Toute nouvelle version doit savoir lire les anciennes données (voir `migrate()` et `load()`).
+- Aucune donnée personnelle dans le code : tout se règle à la présentation ou dans Réglages.
