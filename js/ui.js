@@ -143,6 +143,23 @@ function closeSheet() {
    ========================================================= */
 
 /* Icônes au trait (style Lucide, 24×24) */
+/* ---------- Thème : Auto (suit le téléphone), Clair ou Sombre ----------
+   La classe .dark sur <html> active les couleurs sombres de styles.css. Le choix est aussi
+   recopié à part (forme.theme) pour que index.html l'applique avant le premier affichage. */
+const THEME_KEY = 'forme.theme';
+const darkQuery = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null;
+function applyTheme(animate = false) {
+  const t = S.settings.theme || 'auto';
+  const dark = t === 'dark' || (t === 'auto' && !!darkQuery?.matches);
+  const root = document.documentElement;
+  if (!root?.classList) return;
+  if (animate) { root.classList.add('theme-fade'); setTimeout(() => root.classList.remove('theme-fade'), 450); }
+  root.classList.toggle('dark', dark);
+  try { localStorage.setItem(THEME_KEY, t); } catch (e) { /* ignoré */ }
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => { m.removeAttribute('media'); m.content = dark ? '#0d0f14' : '#eef0f4'; });
+}
+darkQuery?.addEventListener?.('change', () => applyTheme(true));
+
 const IC = {
   home: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   progress: '<path d="M22 7 13.5 15.5 8.5 10.5 2 17"/><path d="M16 7h6v6"/>',

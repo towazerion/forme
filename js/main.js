@@ -108,6 +108,7 @@ const ACTIONS = {
     if ($('#ob-kg')) applyProfile(num($('#ob-kg').value), num($('#ob-goal').value), +$('#ob-months').value);
     S.onboarded = true; UI.ob = 0; save(); render(); renderOnboard();
   },
+  theme: (b) => { S.settings.theme = b.dataset.t; save(); applyTheme(true); buzz(8); render(); },
   'ob-replay': () => { S.onboarded = false; UI.ob = 0; save(); renderOnboard(); },
 
   // Remplacer un exercice : alternatives du même groupe musculaire
@@ -477,6 +478,7 @@ let rz;
 window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => !S.active && AFTER[UI.tab]?.(), 150); });
 
 /* ---------------- Démarrage ---------------- */
+applyTheme();
 render(false, 'zoom');
 renderOnboard();
 if (RESTORED) { save(); toast('Données récupérées depuis la copie de secours'); }

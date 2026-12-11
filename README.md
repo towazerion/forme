@@ -102,13 +102,13 @@ C'est le seul endroit où l'on modifie quelque chose :
 - programme et fourchettes de reps. « + Nouvelle séance » part d'un modèle (Push, Pull, Legs, Upper, Lower, Full body) ou d'une séance vide ; « Ajouter un exercice » ouvre la liste par muscle avec icônes et recherche, avec les charges déjà connues ;
 - objectif de poids ;
 - calories et protéines ;
-- sons et notification ;
+- thème (Auto, Clair, Sombre), sons et notification ;
 - sauvegarde, restauration et effacement. La sauvegarde est un fichier JSON, photos comprises, partageable vers Drive.
 
 En plus, l'app garde toute seule une copie de la veille sur le téléphone : si les données deviennent illisibles (écriture coupée, batterie à plat), elle repart de cette copie.
 
 ### Apparence
-- Thème clair ou sombre, selon le réglage du téléphone.
+- Thème clair ou sombre : « Auto » suit le réglage du téléphone, ou on le force dans Réglages > Général > Thème.
 - Police Inter intégrée à l'app (licence SIL OFL) : même rendu hors ligne, aucun appel à Google.
 - Textes contrastés, boutons d'au moins ~44 px sous le doigt, boutons-icônes nommés pour les lecteurs d'écran.
 

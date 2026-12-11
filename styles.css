@@ -1032,8 +1032,8 @@ button.plain.mini::before { inset: -2px -10px -12px; }   /* sous le gros chiffre
    Thème sombre : suit le réglage du téléphone (mode sombre).
    Même « verre », sur fond nuit ; halos et motif atténués.
    ========================================================= */
-@media (prefers-color-scheme: dark) {
-  :root {
+/* Activé par la classe .dark sur <html> : réglage « Sombre », ou « Auto » quand le téléphone est en mode sombre (voir applyTheme). */
+  html.dark {
     --bg: #0d0f14;
     --text: #f2f2f7;
     --muted: rgba(235, 235, 245, .7);
@@ -1056,58 +1056,64 @@ button.plain.mini::before { inset: -2px -10px -12px; }   /* sous le gros chiffre
     --red: #ff6961;
     color-scheme: dark;
   }
-  .backdrop { background: radial-gradient(120% 80% at 50% 0%, #1a1d26 0%, #0f1117 55%, #0a0b10 100%); }
-  .backdrop i { opacity: .22; }
-  .backdrop .b4 { opacity: .16; }
-  .backdrop::after { background-image: radial-gradient(rgba(255, 255, 255, .05) 1px, transparent 1.4px); }
-  .card::after, .ex-row::after, .tabs::after, .sheet-panel::after {
+  html.dark .backdrop { background: radial-gradient(120% 80% at 50% 0%, #1a1d26 0%, #0f1117 55%, #0a0b10 100%); }
+  html.dark .backdrop i { opacity: .22; }
+  html.dark .backdrop .b4 { opacity: .16; }
+  html.dark .backdrop::after { background-image: radial-gradient(rgba(255, 255, 255, .05) 1px, transparent 1.4px); }
+  html.dark .card::after, html.dark .ex-row::after, html.dark .tabs::after, html.dark .sheet-panel::after {
     background: linear-gradient(140deg, rgba(255, 255, 255, .2), rgba(255, 255, 255, .04) 40%, rgba(0, 0, 0, .2) 70%, rgba(255, 255, 255, .1)); }
-  .card.hero { background: linear-gradient(165deg, rgba(10, 132, 255, .18) 0%, rgba(44, 47, 58, .6) 42%, var(--glass) 100%); }
-  .sheet-panel { background: rgba(30, 32, 40, .88); }
-  .sheet-backdrop { background: rgba(0, 0, 0, .5); }
-  input:focus, select:focus { background: var(--surface); }
-  .tab-ind { background: rgba(255, 255, 255, .14); box-shadow: 0 2px 10px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .12); }
-  .step-btn, .task-ic, .food-row, .portion-mode button.on, .sum-bubble, .sum-bubble::after { background: var(--surface); }
-  .step-btn.pressed { background: #2e3240; }
-  .rung.cur { background: rgba(255, 255, 255, .1); }
-  .warm-set { background: rgba(255, 255, 255, .06); }
-  .warm-set.on { background: rgba(255, 255, 255, .03); }
-  .record-card { background: linear-gradient(160deg, rgba(255, 204, 0, .16), rgba(44, 47, 58, .5)); }
-  .rank-gain.promo { background: linear-gradient(150deg, color-mix(in srgb, var(--rk) 30%, transparent), rgba(44, 47, 58, .5)); }
-  .mbadge, .muscle-badge { background: color-mix(in srgb, var(--mc) 22%, #1c1e26); }
-  input.switch { background: #3a3a3c; }
-  .pill.blue, .note.info { color: #64a8ff; }
-  .task.t-sess .task-ic { color: #6e9bff; }
-  .task.t-weigh .task-ic { color: #30d158; }
-  .week .dot.today, .food-month i.today { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px rgba(10, 132, 255, .7); }
-  .week.mini .dot.today { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px rgba(10, 132, 255, .7); }
-  .food-month i.sel { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text); }
-  .food-month i.no { background: #636366; }
-  .d2_5 { background: #55555a; }
+  html.dark .card.hero { background: linear-gradient(165deg, rgba(10, 132, 255, .18) 0%, rgba(44, 47, 58, .6) 42%, var(--glass) 100%); }
+  html.dark .sheet-panel { background: rgba(30, 32, 40, .88); }
+  html.dark .sheet-backdrop { background: rgba(0, 0, 0, .5); }
+  html.dark input:focus, html.dark select:focus { background: var(--surface); }
+  html.dark .tab-ind { background: rgba(255, 255, 255, .14); box-shadow: 0 2px 10px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .12); }
+  html.dark .step-btn, html.dark .task-ic, html.dark .food-row, html.dark .portion-mode button.on, html.dark .sum-bubble, html.dark .sum-bubble::after { background: var(--surface); }
+  html.dark .step-btn.pressed { background: #2e3240; }
+  html.dark .rung.cur { background: rgba(255, 255, 255, .1); }
+  html.dark .warm-set { background: rgba(255, 255, 255, .06); }
+  html.dark .warm-set.on { background: rgba(255, 255, 255, .03); }
+  html.dark .record-card { background: linear-gradient(160deg, rgba(255, 204, 0, .16), rgba(44, 47, 58, .5)); }
+  html.dark .rank-gain.promo { background: linear-gradient(150deg, color-mix(in srgb, var(--rk) 30%, transparent), rgba(44, 47, 58, .5)); }
+  html.dark .mbadge, html.dark .muscle-badge { background: color-mix(in srgb, var(--mc) 22%, #1c1e26); }
+  html.dark input.switch { background: #3a3a3c; }
+  html.dark .pill.blue, html.dark .note.info { color: #64a8ff; }
+  html.dark .task.t-sess .task-ic { color: #6e9bff; }
+  html.dark .task.t-weigh .task-ic { color: #30d158; }
+  html.dark .week .dot.today, html.dark .food-month i.today { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px rgba(10, 132, 255, .7); }
+  html.dark .week.mini .dot.today { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px rgba(10, 132, 255, .7); }
+  html.dark .food-month i.sel { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text); }
+  html.dark .food-month i.no { background: #636366; }
+  html.dark .d2_5 { background: #55555a; }
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    .card, .ex-row, .tabs, .timerbar, .sheet-panel, .toast { background: rgba(30, 32, 40, .96); }
+    html.dark .card, html.dark .ex-row, html.dark .tabs, html.dark .timerbar, html.dark .sheet-panel, html.dark .toast { background: rgba(30, 32, 40, .96); }
   }
-  .bz.none { fill: #4a4d57; }
-  .mbadge .mb-base { fill: color-mix(in srgb, var(--mc) 22%, #5a5d66); }
+  html.dark .bz.none { fill: #4a4d57; }
+  html.dark .mbadge .mb-base { fill: color-mix(in srgb, var(--mc) 22%, #5a5d66); }
   /* reflets du verre : discrets la nuit (le blanc à 70 % faisait une bande grise en haut des cartes) */
-  .card::before, .ex-row::before, .tabs::before, .sheet-panel::before {
+  html.dark .card::before, html.dark .ex-row::before, html.dark .tabs::before, html.dark .sheet-panel::before {
     background: radial-gradient(120% 60% at 0% 0%, rgba(255, 255, 255, .06), rgba(255, 255, 255, 0) 55%); }
-  .rank-hero::before { background: radial-gradient(70% 55% at 50% 30%, color-mix(in srgb, var(--rk) 30%, transparent), transparent 70%); }
-  button.primary::after, button.tinted::after, .task::after, .chip::after, button.choice::after, .food-row::after, .step-btn::after, label.scan-photo::after {
+  html.dark .rank-hero::before { background: radial-gradient(70% 55% at 50% 30%, color-mix(in srgb, var(--rk) 30%, transparent), transparent 70%); }
+  html.dark button.primary::after, html.dark button.tinted::after, html.dark .task::after, html.dark .chip::after, html.dark button.choice::after, html.dark .food-row::after, html.dark .step-btn::after, html.dark label.scan-photo::after {
     background: radial-gradient(circle, rgba(255, 255, 255, .12) 0%, rgba(255, 255, 255, 0) 60%); }
-  .card::after, .ex-row::after, .tabs::after, .sheet-panel::after {
+  html.dark .card::after, html.dark .ex-row::after, html.dark .tabs::after, html.dark .sheet-panel::after {
     background: linear-gradient(140deg, rgba(255, 255, 255, .14), rgba(255, 255, 255, .03) 40%, rgba(255, 255, 255, .02) 70%, rgba(255, 255, 255, .07)); }
-  .food-row.pressed, button.choice.pressed { background-color: rgba(255, 255, 255, .08); }
+  html.dark .food-row.pressed, html.dark button.choice.pressed { background-color: rgba(255, 255, 255, .08); }
   /* icônes : toujours un contraste net avec leur pastille */
-  .task.ok .task-ic { background: #1f9d55; color: #fff; box-shadow: 0 4px 12px rgba(48, 209, 88, .3); }
-  .task.t-food .task-ic { color: #ffa53d; }
-  .streak-card .flame { color: var(--muted); }
-  .mbadge { background: color-mix(in srgb, var(--mc) 26%, #22252e); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mc) 45%, transparent); }
-  .mbadge .mb-base { fill: color-mix(in srgb, var(--mc) 20%, #8b8f9a); }
+  html.dark .task.ok .task-ic { background: #1f9d55; color: #fff; box-shadow: 0 4px 12px rgba(48, 209, 88, .3); }
+  html.dark .task.t-food .task-ic { color: #ffa53d; }
+  html.dark .streak-card .flame { color: var(--muted); }
+  html.dark .mbadge { background: color-mix(in srgb, var(--mc) 26%, #22252e); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mc) 45%, transparent); }
+  html.dark .mbadge .mb-base { fill: color-mix(in srgb, var(--mc) 20%, #8b8f9a); }
   /* textes qui avaient un gris foncé fixe */
-  .plan-row > span:not(.mbadge) { color: rgba(235, 235, 245, .86); }
-  .metric.dim { color: rgba(235, 235, 245, .55); }
-  button.tinted { background: rgba(10, 132, 255, .18); color: #7ab8ff; }
+  html.dark .plan-row > span:not(.mbadge) { color: rgba(235, 235, 245, .86); }
+  html.dark .metric.dim { color: rgba(235, 235, 245, .55); }
+  html.dark button.tinted { background: rgba(10, 132, 255, .18); color: #7ab8ff; }
   /* teintes d'écran : mêmes couleurs, très atténuées */
-  body[data-screen] .backdrop i { opacity: .18; }
-}
+  html.dark body[data-screen] .backdrop i { opacity: .18; }
+
+
+/* Choix du thème dans Réglages */
+.theme-row { padding-bottom: 8px; }
+.theme-row .portion-mode { margin: 0; flex-shrink: 0; }
+.theme-row .portion-mode button { padding: 7px 12px; font-size: 13.5px; }
+html.theme-fade, html.theme-fade body, html.theme-fade .card, html.theme-fade .tabs, html.theme-fade .backdrop { transition: background-color .4s, color .4s; }
