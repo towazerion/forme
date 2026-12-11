@@ -1,6 +1,7 @@
 # Forme : coach de salle
 
-Mascotte : Kettle, un petit kettlebell avec son bandeau (`icons/icon.svg`, fonction `mascot()`).
+Logo : un F en trois barres (les séries) et un point (la validation), noir et blanc (`icons/icon.svg`, fonction `logoMark()`).
+Mascotte : Kettle, un petit kettlebell au bandeau de la couleur d'accent (fonction `mascot()`). C'est le coach qui parle dans la présentation et le bilan de séance.
 
 App web mobile installable (PWA) pour Android, sans dépendance ni serveur.
 - Données : sur l'appareil (localStorage, clé `forme.v3`).
@@ -128,7 +129,7 @@ C'est le seul endroit où l'on modifie quelque chose :
 - programme et fourchettes de reps. Dans une séance, chaque exercice tient sur une ligne (nom et résumé) ; on le touche pour le déplier, le régler, le monter, le descendre ou le retirer. « + Nouvelle séance » part d'un modèle (Push, Pull, Legs, Upper, Lower, Full body) ou d'une séance vide ; « Ajouter un exercice » ouvre la liste par muscle avec icônes et recherche, avec les charges déjà connues ;
 - objectif de poids ;
 - calories et protéines ;
-- thème (Auto, Clair, Sombre), sons et notification ;
+- thème (Auto, Clair, Sombre), couleur d'accent, sons et notification ;
 - rappels : jours de séance, heure, pesée du matin. Sans serveur, une app web ne peut pas programmer de notification quand elle est fermée : « Ajouter à mon agenda » crée un fichier d'agenda (.ics), et c'est l'agenda du téléphone qui prévient ;
 - sauvegarde, restauration et effacement. La sauvegarde est un fichier JSON, photos comprises, partageable vers Drive.
 
@@ -140,13 +141,20 @@ En plus, l'app garde toute seule une copie de la veille sur le téléphone : si 
 - Toucher l'onglet où l'on est déjà remonte en haut de l'écran. Les onglets de Progrès restent visibles pendant le défilement.
 - Un nouvel utilisateur voit un mot d'accueil dans Progrès plutôt que des tableaux vides. La carte Poids de l'accueil ouvre directement Progrès › Corps.
 
+### Identité visuelle « Encre »
+- **Papier, encre, une couleur d'accent.** Fond papier uni, cartes pleines au bord fin (plus de verre flou ni de halos pastel : c'est aussi plus léger à afficher). L'encre porte l'action en thème clair ; en thème sombre, c'est l'accent.
+- **Trois repères en encre dans les deux thèmes** : la carte « Prochaine séance » (avec « Démarrer » en accent), la barre d'onglets et le minuteur de repos. On sait toujours où est l'action du moment.
+- **Couleur d'accent au choix** dans Réglages > Général : Volt (par défaut), Azur, Corail ou Lilas. Elle sert de surlignage (trait sous les titres et les chiffres clés), d'état actif, et colore le bandeau de Kettle et les images à partager. Les couleurs d'état (vert, orange, rouge) et les couleurs des muscles ne changent pas.
+- **Logo** : géométrie exacte (barres d'épaisseur 68 aux bouts ronds, espacées de 22, sur une grille de 512). `node tools/icons.js` refabrique les icônes PNG (192, 512 et l'icône adaptative Android) sans dépendance ; à relancer si le logo change.
+- Les valeurs sont des variables CSS regroupées à la fin de `styles.css` (bloc « Identité v29 ») : `--bg`, `--surface`, `--ink`, `--accent`, `--accent-ui`, `--primary-bg`…
+
 ### Apparence
 - Thème clair ou sombre : « Auto » suit le réglage du téléphone, ou on le force dans Réglages > Général > Thème.
 - Police Inter intégrée à l'app (licence SIL OFL) : même rendu hors ligne, aucun appel à Google.
 - Textes contrastés, boutons d'au moins ~44 px sous le doigt, boutons-icônes nommés pour les lecteurs d'écran.
 
 ## Fichiers
-- `index.html`, `styles.css`, `sw.js` (hors ligne et mises à jour), `fonts/`, `icons/`.
+- `index.html`, `styles.css`, `sw.js` (hors ligne et mises à jour), `fonts/`, `icons/`, `tools/icons.js` (fabrique les icônes PNG).
 - `js/` : chargés dans l'ordre d'`index.html`, ils partagent leurs variables.
   - `foods.js`, `ciqual.js` : aliments ; `rank.js` : rangs ;
   - `core.js` : données et calculs ; `ui.js` : son, minuteur, petits composants ;
@@ -167,7 +175,7 @@ Astuce : après une modification, l'ancien code peut rester servi par le service
 ```
 node tests/run.js
 ```
-Vérifie la progression, les rangs, la série, les calories, les disques, l'échauffement, la récupération, les aliments, l'anatomie et ses couleurs, le QR code (relu par un décodeur de contrôle écrit à part), les liens, les défis, le résumé de profil, les rappels, la copie de secours et la lecture des anciennes données. Chaque fichier de `js/` y tourne séparément, comme dans le navigateur. À lancer avant chaque mise en ligne.
+Vérifie la progression, les rangs, la série, les calories, les disques, l'échauffement, la récupération, les aliments, l'anatomie et ses couleurs, le QR code (relu par un décodeur de contrôle écrit à part), les liens, les défis, le résumé de profil, les rappels, l'identité (version, couleurs d'accent, logo, fichiers mis en cache), la copie de secours et la lecture des anciennes données. Chaque fichier de `js/` y tourne séparément, comme dans le navigateur. À lancer avant chaque mise en ligne.
 
 ## Installer sur Android (GitHub Pages)
 1. Mettre le dépôt sur GitHub, puis Settings > Pages > « Deploy from a branch », branche `main`, dossier `/ (root)`.
@@ -175,7 +183,7 @@ Vérifie la progression, les rangs, la série, les calories, les disques, l'éch
 3. Menu ⋮ > « Installer l'application ».
 
 ## Mettre à jour sans perdre ses données
-- Incrémenter `VERSION` dans `sw.js`, puis `git commit` et `git push`.
+- Incrémenter `VERSION` dans `sw.js` et `APP_VERSION` dans `js/core.js` (un test vérifie qu'ils concordent), puis `git commit` et `git push`.
 - L'app s'ouvre toujours tout de suite depuis le téléphone (même avec un réseau faible) ; la nouvelle version se télécharge en arrière-plan, puis une barre « Nouvelle version prête » propose de l'appliquer.
 - Rappel de sauvegarde chaque semaine (en haut de l'accueil, en orange, après 2 semaines) et à la fin des séances.
 - Les données restent sur le téléphone, liées à l'adresse : ne jamais changer l'adresse du site.

@@ -8,6 +8,9 @@
    ========================================================= */
 
 const KEY = 'forme.v3';
+const APP_VERSION = 'v29';   // même numéro que VERSION dans sw.js (vérifié par les tests)
+/* Couleurs d'accent proposées dans Réglages : [clé, nom, teinte]. Les valeurs complètes sont dans styles.css (html[data-accent]). */
+const ACCENTS = [['volt', 'Volt', '#c6f432'], ['azur', 'Azur', '#2a63f0'], ['corail', 'Corail', '#d63a14'], ['lilas', 'Lilas', '#6c58ee']];
 const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 const $ = (s) => document.querySelector(s);
@@ -275,7 +278,7 @@ function stagnation(name) {
 function defaults() {
   return {
     settings: {
-      name: '', perWeek: 4, sound: true, notif: false, theme: 'auto',
+      name: '', perWeek: 4, sound: true, notif: false, theme: 'auto', accent: 'volt',
       kcal: 3000, protein: 150, kcalSince: dk(), seasonStart: dk(),
       plan: [{ date: dk(), kg: 70 }, { date: addDays(dk(), 182), kg: 75 }],   // remplacé à la présentation
     },

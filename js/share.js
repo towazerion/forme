@@ -10,6 +10,8 @@ function svgImage(svg) {
   return new Promise((res) => {
     const img = new Image();
     img.onload = () => res(img); img.onerror = () => res(null);
+    // une image SVG isolée ne lit pas les variables CSS de la page : on y met la couleur d'accent en dur
+    svg = svg.replace(/var\(--accent[^)]*\)/g, accentHex());
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.includes('xmlns') ? svg : svg.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"'));
   });
 }
@@ -24,7 +26,7 @@ function fitText(g, t, max) {
   return t + '…';
 }
 
-/** Toile 1080 × 1350 avec le fond de la marque (nuit bleutée, halos, points) : base de toutes les images à partager. */
+/** Toile 1080 × 1350 aux couleurs de l'app (encre, halo et repères à la couleur d'accent) : base de toutes les images à partager. */
 async function shareCanvas() {
   const W = 1080, H = 1350, c = document.createElement('canvas');
   c.width = W; c.height = H;
@@ -32,17 +34,19 @@ async function shareCanvas() {
   try { await document.fonts?.load?.('800 40px Inter'); } catch (e) { /* police système */ }
   const F = (w, px) => `${w} ${px}px Inter, system-ui, sans-serif`;
   const bg = g.createLinearGradient(0, 0, W, H);
-  bg.addColorStop(0, '#0f1b3d'); bg.addColorStop(.55, '#142a6b'); bg.addColorStop(1, '#2f5bea');
+  const A = accentHex(), onA = onAccentHex(), alpha = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; };
+  const tint = (a) => (/^#[0-9a-f]{6}$/i.test(A) ? alpha(A, a) : `rgba(198,244,50,${a})`);
+  bg.addColorStop(0, '#0c0c0d'); bg.addColorStop(.6, '#151517'); bg.addColorStop(1, '#242427');
   g.fillStyle = bg; g.fillRect(0, 0, W, H);
   const halo = (x, y, r, col) => { const h = g.createRadialGradient(x, y, 0, x, y, r); h.addColorStop(0, col); h.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = h; g.fillRect(0, 0, W, H); };
-  halo(900, 160, 520, 'rgba(91,155,255,.45)'); halo(120, 1250, 600, 'rgba(255,214,10,.16)');
+  halo(900, 160, 520, tint(.2)); halo(120, 1250, 600, tint(.08));
   g.fillStyle = 'rgba(255,255,255,.06)';
   for (let y = 30; y < 520; y += 34) for (let x = 30; x < W; x += 34) { g.beginPath(); g.arc(x, y, 2, 0, 7); g.fill(); }
   /** En-tête : petite ligne, grand titre, trait jaune. */
   const head = (eyebrow, title, max = 640) => {
     g.fillStyle = 'rgba(255,255,255,.7)'; g.font = F(700, 34); g.fillText(eyebrow.toUpperCase(), 80, 130);
     g.fillStyle = '#fff'; g.font = F(800, 120); g.fillText(fitText(g, title, max), 72, 260);
-    g.fillStyle = '#ffd60a'; roundRect(g, 80, 292, 120, 12, 6); g.fill();
+    g.fillStyle = A; roundRect(g, 80, 292, 120, 14, 7); g.fill();
   };
   /** Rangée de tuiles chiffrées : [valeur, unité, libellé]. */
   const tiles = (stats, y, h = 200) => {
@@ -61,17 +65,23 @@ async function shareCanvas() {
   };
   const box = (y, h) => { g.fillStyle = 'rgba(255,255,255,.08)'; roundRect(g, 80, y, W - 160, h, 36); g.fill(); };
   const sign = () => {
-    g.fillStyle = 'rgba(255,255,255,.9)'; g.font = F(800, 44); g.fillText('Forme', 80, H - 70);
+    // le logo (F en trois barres et un point d'accent), puis le nom
+    const k = 44 / 292, ox = 80 - 124 * k, oy = H - 70 - 40 - 110 * k + 6;
+    g.fillStyle = '#fff';
+    for (const [x, y, w, h] of [[124, 110, 68, 292], [214, 110, 174, 68], [214, 200, 118, 68]]) { roundRect(g, ox + x * k, oy + y * k, w * k, h * k, 34 * k); g.fill(); }
+    g.fillStyle = A; g.beginPath(); g.arc(ox + 354 * k, oy + 368 * k, 34 * k, 0, 7); g.fill();
+    const x0 = 80 + 280 * k + 16;
+    g.fillStyle = 'rgba(255,255,255,.92)'; g.font = F(800, 44); g.fillText('Forme', x0, H - 70);
     const fw = g.measureText('Forme').width;
-    g.fillStyle = 'rgba(255,255,255,.55)'; g.font = F(600, 30); g.fillText('· ton coach de salle', 80 + fw + 16, H - 72);
+    g.fillStyle = 'rgba(255,255,255,.55)'; g.font = F(600, 30); g.fillText('· ton coach de salle', x0 + fw + 16, H - 72);
   };
   const blob = () => new Promise((res) => c.toBlob((b) => res(b), 'image/png'));
-  return { W, H, g, F, head, tiles, box, sign, blob };
+  return { W, H, g, F, A, onA, head, tiles, box, sign, blob };
 }
 const tonsParts = (kgs) => (kgs >= 1000 ? [String(round1(kgs / 1000)).replace('.', ','), 't'] : [`${Math.round(kgs)}`, 'kg']);
 
 async function sessionImage(s) {
-  const { W, H, g, F, head, tiles, sign, blob } = await shareCanvas();
+  const { W, H, g, F, A, head, tiles, sign, blob } = await shareCanvas();
   const recs = s.results.filter((r) => r.record);
   const vol = sessionVolume(s), sets = sessionSets(s), min = Math.max(1, Math.round((s.duration || 0) / 60));
 
@@ -92,7 +102,7 @@ async function sessionImage(s) {
   g.fillStyle = 'rgba(255,255,255,.08)'; roundRect(g, 80, y - 40, W - 160, 60 + list.length * ROW, 36); g.fill();
   y += 22;
   for (const r of list) {
-    g.fillStyle = r.record ? '#ffd60a' : '#fff'; g.font = F(650, 38);
+    g.fillStyle = r.record ? A : '#fff'; g.font = F(650, 38);
     g.fillText(fitText(g, (r.record ? '★ ' : '') + r.name, 560), 120, y);
     const right = `${r.sets} × ${r.outcome === 'fail' || r.outcome === 'easy' ? (r.actual ?? r.reps) : r.reps}${r.w ? `  ·  ${kg(r.w)} kg` : ''}`;
     g.fillStyle = 'rgba(255,255,255,.75)'; g.font = F(600, 34);
@@ -117,7 +127,7 @@ async function sessionImage(s) {
 
 /* ---------- Carte profil : rang, chiffres, régularité, meilleurs records, badges ---------- */
 async function profileImage() {
-  const { W, g, F, head, tiles, box, sign, blob } = await shareCanvas();
+  const { W, g, F, A, head, tiles, box, sign, blob } = await shareCanvas();
   const R = rankState(), r = rankOf(R.lp), all = S.sessions;
   head(`Profil · saison ${R.n}`, S.settings.name || 'Mon profil', 600);
   const em = await svgImage(emblem(r.t, 320, '', r.div));
@@ -136,14 +146,14 @@ async function profileImage() {
   for (let w = 0; w < weeks; w++) for (let d = 0; d < 7; d++) {
     const k = addDays(start, w * 7 + d);
     if (k > today) continue;
-    g.fillStyle = days.has(k) ? '#ffd60a' : 'rgba(255,255,255,.12)';
+    g.fillStyle = days.has(k) ? A : 'rgba(255,255,255,.12)';
     roundRect(g, x0 + w * (cell + gap), y0 + 10 + d * (cell + gap), cell, cell, 10); g.fill();
   }
   // meilleurs records
   const best = [...new Set(all.flatMap((s) => s.results.map((x) => x.name)))].map((n) => ({ n, w: bestWeight(n) })).filter((x) => x.w).sort((a, b) => b.w - a.w).slice(0, 2);
   let y = 1158;
   for (const b of best) {
-    g.fillStyle = '#ffd60a'; g.font = F(650, 36); g.fillText(fitText(g, `★ ${b.n}`, 640), 84, y);
+    g.fillStyle = A; g.font = F(650, 36); g.fillText(fitText(g, `★ ${b.n}`, 640), 84, y);
     g.fillStyle = '#fff'; g.font = F(800, 38); const t = `${kg(b.w)} kg`; g.fillText(t, W - 84 - g.measureText(t).width, y);
     y += 54;
   }
@@ -174,7 +184,7 @@ function monthFacts(day = dk()) {
   return { ms, end, to, st, prev, gain, big, days: new Set(ss.map((s) => s.date)), full: to === end };
 }
 async function monthImage(day) {
-  const { W, g, F, head, tiles, box, sign, blob } = await shareCanvas();
+  const { W, g, F, A, onA, head, tiles, box, sign, blob } = await shareCanvas();
   const M = monthFacts(day), name = fromKey(M.ms).toLocaleDateString('fr-FR', { month: 'long' });
   head(`Bilan ${M.full ? 'du mois' : 'en cours'} · ${fromKey(M.ms).getFullYear()}`, name[0].toUpperCase() + name.slice(1));
   const m = await svgImage(mascot(M.st.rec ? 'proud' : 'happy', 300));
@@ -190,9 +200,9 @@ async function monthImage(day) {
   ['L', 'M', 'M', 'J', 'V', 'S', 'D'].forEach((l, i) => { const x = 80 + gx + i * (cell + gx) + cell / 2; g.fillText(l, x - g.measureText(l).width / 2, top + 48); });
   for (let d = 1; d <= n; d++) {
     const i = first + d - 1, x = 80 + gx + (i % 7) * (cell + gx), y = top + 66 + Math.floor(i / 7) * (cell + gy), k = `${M.ms.slice(0, 8)}${z2(d)}`, on = M.days.has(k);
-    g.fillStyle = on ? '#ffd60a' : k > M.to ? 'rgba(255,255,255,.05)' : 'rgba(255,255,255,.12)';
+    g.fillStyle = on ? A : k > M.to ? 'rgba(255,255,255,.05)' : 'rgba(255,255,255,.12)';
     g.beginPath(); g.arc(x + cell / 2, y + cell / 2, cell / 2 - 3, 0, 7); g.fill();
-    g.fillStyle = on ? '#3d2500' : 'rgba(255,255,255,.6)'; g.font = F(on ? 800 : 600, 26);
+    g.fillStyle = on ? onA : 'rgba(255,255,255,.6)'; g.font = F(on ? 800 : 600, 26);
     const t = `${d}`; g.fillText(t, x + cell / 2 - g.measureText(t).width / 2, y + cell / 2 + 10);
   }
   // faits marquants
@@ -203,7 +213,7 @@ async function monthImage(day) {
   let y = top + 70 + rows * (cell + gy) + 16 + 58;
   for (const f of facts.slice(0, 3)) {
     if (y > 1240) break;
-    g.fillStyle = f.startsWith('★') ? '#ffd60a' : '#fff'; g.font = F(650, 34); g.fillText(fitText(g, f, W - 168), 84, y); y += 52;
+    g.fillStyle = f.startsWith('★') ? A : '#fff'; g.font = F(650, 34); g.fillText(fitText(g, f, W - 168), 84, y); y += 52;
   }
   sign();
   return blob();

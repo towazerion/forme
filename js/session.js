@@ -50,6 +50,7 @@ function sessionView() {
       <div class="dots">${dots}</div>
       ${it.setsDone && !it.outcome ? `<button class="plain undo-set" data-action="set-undo" data-i="${i}">${ic('history')}Annuler la dernière série</button>` : ''}
       ${primary}
+      <div class="outcome-cap">${it.setsDone < it.sets ? 'ou note tout l\'exercice d\'un coup' : 'ça ne s\'est pas passé comme prévu ?'}</div>
       <div class="${it.setsDone < it.sets ? 'grid4' : 'grid3'} outcomes" style="margin-top:10px">
         ${it.setsDone < it.sets ? `<button data-action="outcome" data-o="done" data-i="${i}">${ic('check')}<span>Fait</span></button>` : ''}
         <button data-action="outcome" data-o="fail" data-i="${i}">${ic('x')}<span>Raté</span></button>
@@ -272,7 +273,7 @@ function summaryView() {
   const first = !s.shown; s.shown = true;   // confettis et défilement : seulement à l'arrivée
   const cnt = (v) => (first ? `data-from="0"` : '');
   const tile = (val, unit, label, cls = '', i = 0) => `<div class="stat ${cls}" style="--d:${i * 90}ms"><b><span ${cnt(val)} ${val >= 1000 ? 'data-fmt="sp"' : ''}>${val >= 1000 ? val.toLocaleString('fr-FR') : val}</span><small>${unit}</small></b><span>${label}</span></div>`;
-  return `${first ? `<div class="sum-confetti" aria-hidden="true">${confettiHTML(['#5b9bff', '#2f5bea', '#ffd60a', '#34c759', '#ff9500', '#ffffff'], 36)}</div>` : ''}
+  return `${first ? `<div class="sum-confetti" aria-hidden="true">${confettiHTML([accentHex(), '#0f0f10', '#ffd60a', '#34c759', '#ff9500', '#ffffff'], 36)}</div>` : ''}
     <div class="card hero sum-hero" style="text-align:center">
       <div class="sum-glow"></div>
       <div class="sum-bubble">${say}</div>

@@ -3,7 +3,7 @@
    Les fichiers js/*.js se chargent dans l'ordre d'index.html et partagent leurs variables. */
 
 /* ---------- Accueil ---------- */
-/* Mascotte « Kettle » (même dessin que l'icône), avec une humeur : happy, proud, wink. */
+/* Mascotte « Kettle », le coach : un petit kettlebell au bandeau de la couleur d'accent. Humeurs : happy, proud, wink. */
 let mascN = 0;
 function mascot(mood = 'happy', size = 120, cls = '') {
   const id = `ma${++mascN}`;
@@ -14,14 +14,14 @@ function mascot(mood = 'happy', size = 120, cls = '') {
       : '<ellipse cx="214" cy="300" rx="15" ry="19" fill="#1d1d1f"/><ellipse cx="298" cy="300" rx="15" ry="19" fill="#1d1d1f"/><circle cx="219" cy="293" r="5.5" fill="#fff"/><circle cx="303" cy="293" r="5.5" fill="#fff"/>';
   const mouth = mood === 'proud' ? '<path d="M228 332 Q256 372 284 332 Z" fill="#1d1d1f"/><path d="M240 348 Q256 360 272 348" fill="#ff8a9b"/>' : '<path d="M232 336 Q256 362 280 336" fill="none" stroke="#1d1d1f" stroke-width="10" stroke-linecap="round"/>';
   return `<svg class="mascot ${cls}" width="${size}" height="${size}" viewBox="100 110 330 345" aria-hidden="true">
-    <defs><linearGradient id="${id}b" x1="0" y1="0" x2=".4" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#d9e2f4"/></linearGradient>
+    <defs><linearGradient id="${id}b" x1="0" y1="0" x2=".4" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#dddcd7"/></linearGradient>
       <clipPath id="${id}c"><circle cx="256" cy="304" r="124"/></clipPath></defs>
-    <ellipse cx="256" cy="438" rx="100" ry="12" fill="#1d2b5a" opacity=".16"/>
-    <path d="M180 236 C172 128 340 128 332 236" fill="none" stroke="#2f5bea" stroke-opacity=".45" stroke-width="50" stroke-linecap="round"/>
-    <path d="M180 236 C172 128 340 128 332 236" fill="none" stroke="#e8eef9" stroke-width="40" stroke-linecap="round"/>
-    <circle cx="256" cy="304" r="124" fill="url(#${id}b)" stroke="#2f5bea" stroke-opacity=".18" stroke-width="4"/>
-    <g clip-path="url(#${id}c)"><rect x="120" y="222" width="272" height="34" fill="#ff5a5f"/><rect x="120" y="222" width="272" height="8" fill="#fff" opacity=".25"/></g>
-    <path d="M374 240 l40 -18 l-8 28 z M374 246 l34 18 l-28 10 z" fill="#ff5a5f"/>
+    <ellipse cx="256" cy="438" rx="100" ry="12" fill="#000" opacity=".16"/>
+    <path d="M180 236 C172 128 340 128 332 236" fill="none" stroke="#0f0f10" stroke-opacity=".3" stroke-width="50" stroke-linecap="round"/>
+    <path d="M180 236 C172 128 340 128 332 236" fill="none" stroke="#ecebe7" stroke-width="40" stroke-linecap="round"/>
+    <circle cx="256" cy="304" r="124" fill="url(#${id}b)" stroke="#0f0f10" stroke-opacity=".14" stroke-width="4"/>
+    <g clip-path="url(#${id}c)"><rect x="120" y="222" width="272" height="34" fill="var(--accent, #c6f432)"/><rect x="120" y="250" width="272" height="6" fill="#0f0f10" opacity=".16"/></g>
+    <path d="M374 240 l40 -18 l-8 28 z M374 246 l34 18 l-28 10 z" fill="var(--accent, #c6f432)"/>
     ${eyes}
     <ellipse cx="184" cy="340" rx="17" ry="10" fill="#ff8a9b" opacity=".55"/><ellipse cx="328" cy="340" rx="17" ry="10" fill="#ff8a9b" opacity=".55"/>
     ${mouth}
@@ -51,7 +51,7 @@ VIEWS.home = () => {
   const streakCard = `<div class="card streak-card ${st.todayOn ? 'lit' : ''}">
     <div class="row nowrap" style="gap:14px">
       <div class="flame">${ic('flame')}</div>
-      <div class="grow"><div class="streak-n">${st.n}<small> jour${st.n > 1 ? 's' : ''} d'affilée</small></div>
+      <div class="grow"><div class="streak-n"><span class="hl">${st.n}</span><small> jour${st.n > 1 ? 's' : ''} d'affilée</small></div>
         <div class="small muted">${st.todayOn ? 'Série validée aujourd\'hui' : st.n ? 'Valide une séance ou tes calories pour la garder' : 'Séance ou calories atteintes : ta série démarre'}${st.best > st.n ? ` · record ${st.best}` : ''}</div></div>
     </div>
     <div class="tasks">

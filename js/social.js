@@ -105,7 +105,7 @@ function checkChallenges() {
   }
   if (won) {
     save();
-    celebrate({ color: '#2f6bff', confetti: ['#5b9bff', '#2f5bea', '#ffd60a', '#ffffff'], art: `<div class="cel-flame ch-won">${ic('flag')}</div>`,
+    celebrate({ color: accentHex(), confetti: [accentHex(), '#0f0f10', '#ffd60a', '#ffffff'], art: `<div class="cel-flame ch-won">${ic('flag')}</div>`,
       eyebrow: 'Défi réussi', title: esc(won.n), sub: Object.keys(won.peers || {}).length ? 'Envoie ton score à tes amis depuis Progrès › Amis.' : 'Objectif atteint. Tu peux en lancer un autre.' });
   }
   return won;
