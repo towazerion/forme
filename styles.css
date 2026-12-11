@@ -454,7 +454,8 @@ button.plain.swap .ic { width: 16px; height: 16px; margin-right: 6px; }
 .task b { font-size: 14px; font-weight: 680; }
 .task small { font-size: 12px; color: var(--muted); font-weight: 550; white-space: nowrap; }
 .task.ok { background: rgba(52, 199, 89, .12); }
-.task.ok .task-ic { background: var(--green); color: #fff; }
+.task.ok .task-ic { background: #1f9d55; color: #fff; }
+.task.ok .task-ic .ic { stroke-width: 2.6; }
 .task.ok small { color: var(--green-ink); }
 .plan-more { padding: 10px 0 2px; border-top: 1px solid var(--hair); font-size: 14px; color: var(--muted); font-weight: 600; }
 .plan-list { margin-bottom: 14px; }
@@ -1050,7 +1051,9 @@ button.plain.mini::before { inset: -2px -10px -12px; }   /* sous le gros chiffre
     --surface: #24262e;
     --green-ink: #30d158;
     --orange-ink: #ff9f0a;
-    --blue: #0a84ff;
+    --blue: #3d9bff;
+    --brand: #6e9bff;
+    --red: #ff6961;
     color-scheme: dark;
   }
   .backdrop { background: radial-gradient(120% 80% at 50% 0%, #1a1d26 0%, #0f1117 55%, #0a0b10 100%); }
@@ -1095,6 +1098,16 @@ button.plain.mini::before { inset: -2px -10px -12px; }   /* sous le gros chiffre
   .card::after, .ex-row::after, .tabs::after, .sheet-panel::after {
     background: linear-gradient(140deg, rgba(255, 255, 255, .14), rgba(255, 255, 255, .03) 40%, rgba(255, 255, 255, .02) 70%, rgba(255, 255, 255, .07)); }
   .food-row.pressed, button.choice.pressed { background-color: rgba(255, 255, 255, .08); }
+  /* icônes : toujours un contraste net avec leur pastille */
+  .task.ok .task-ic { background: #1f9d55; color: #fff; box-shadow: 0 4px 12px rgba(48, 209, 88, .3); }
+  .task.t-food .task-ic { color: #ffa53d; }
+  .streak-card .flame { color: var(--muted); }
+  .mbadge { background: color-mix(in srgb, var(--mc) 26%, #22252e); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mc) 45%, transparent); }
+  .mbadge .mb-base { fill: color-mix(in srgb, var(--mc) 20%, #8b8f9a); }
+  /* textes qui avaient un gris foncé fixe */
+  .plan-row > span:not(.mbadge) { color: rgba(235, 235, 245, .86); }
+  .metric.dim { color: rgba(235, 235, 245, .55); }
+  button.tinted { background: rgba(10, 132, 255, .18); color: #7ab8ff; }
   /* teintes d'écran : mêmes couleurs, très atténuées */
   body[data-screen] .backdrop i { opacity: .18; }
 }
