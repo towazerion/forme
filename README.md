@@ -1,0 +1,107 @@
+# Forme : coach de salle
+
+App web mobile installable (PWA) pour Android, sans dépendance ni serveur.
+- Données : sur l'appareil (localStorage, clé `forme.v3`).
+- Photos : dans IndexedDB (base `forme`).
+- Contexte personnel : [../docs/physique_context.md](../docs/physique_context.md).
+
+## Principe
+L'app dit quoi faire, l'utilisateur valide. Pendant l'entraînement, on ne saisit rien, sauf la charge d'un exercice jamais fait.
+
+### Accueil
+- La série (streak) : un jour compte s'il y a une séance validée ou les calories atteintes. Paliers fêtés à 3, 7, 14, 30, 50, 100, 200 et 365 jours.
+- Les 3 choses du jour : séance, calories, pesée (cochées quand c'est fait).
+- La prochaine séance en compact : icône du muscle, 4 premiers exercices, durée estimée, et la semaine en bas.
+- La progression du poids vers l'objectif. Un lien mène au conseil nutrition quand il y en a un.
+- Un rappel de sauvegarde si la dernière date de plus de 14 jours.
+
+### Nutrition (onglet séparé)
+- Les repas du jour : anneau de calories, reste à manger, protéines. « Ajouter un repas » propose tes repas fréquents, une liste d'aliments et plats courants (avec recherche) et les collations ; on peut aussi saisir un repas perso.
+- Les repas suffisent : à 100 % de l'objectif, le jour compte « atteint » (85 % = presque).
+- Ou le bilan rapide en un geste (Atteint / Presque / Non), qui prime sur les repas.
+- 4 idées de collations caloriques par jour, mises en avant quand le jour est noté « Presque » ou « Non ».
+- Les 7 derniers jours, puis un calendrier sur 4 semaines.
+- Un conseil automatique :
+  - sous la courbe 2 semaines malgré les calories → +200 kcal ;
+  - calories rarement atteintes → viser la régularité ;
+  - prise trop rapide → −150 kcal.
+  On ne propose pas de changer l'objectif plus d'une fois toutes les 2 semaines.
+
+### Séance
+- Un exercice à la fois, avec le rappel de « la dernière fois ».
+- « Série n terminée » lance le repos.
+- L'écran reste allumé (Wake Lock).
+- Une notification optionnelle signale la fin du repos quand l'app est en arrière-plan.
+
+### Remplacer un exercice
+Machine prise ou absente : le bouton « Remplacer » propose des équivalents du même groupe musculaire (catalogue `CATALOG`). Deux portées possibles :
+- **aujourd'hui seulement** : la progression de l'exercice de remplacement est gardée dans `S.library` pour la fois suivante ;
+- **pour toutes les séances** : l'exercice est remplacé dans le programme.
+
+### Stagnation
+Un exercice stagne quand il n'a battu aucune meilleure performance (charge × (1 + reps/30)) sur ses 4 dernières séances.
+- **En séance**, un encadré propose : alléger d'environ 10 % et repartir, changer d'exercice, ou continuer.
+- **Dans Progrès**, une carte « À surveiller » liste les exercices concernés.
+
+### Présentation
+Au premier lancement : 5 écrans de présentation, puis le choix du prénom. On peut les revoir depuis Réglages.
+
+### Progression (double progression)
+Chaque exercice a une fourchette de reps (min–max).
+- **Fait** : +1 rep. Au-delà du max : +1 palier de charge et retour au min.
+- **Facile** : on passe directement aux reps réussies, avec la même règle de charge.
+- **Raté** : on retente. Au 2e échec d'affilée, la charge baisse d'environ 10 % et on repart au min.
+- **Passer** : inchangé.
+
+La nouvelle prescription s'applique à tous les exercices du même nom. Les records (meilleure charge réussie) sont signalés en fin de séance.
+
+### Rang (`rank.js`)
+Une promotion ouvre un écran plein de fête (ancien → nouvel emblème, confettis, prochain objectif).
+
+Badge en haut de l'accueil ; un appui ouvre l'écran Rang.
+
+**Rangs :** Fer, Bronze, Argent, Or, Platine, Émeraude, Diamant, chacun avec 4 divisions (IV → I) de 100 PL. Puis Maître (2800 PL), Grand Maître (3300) et Challenger (3900). Chaque rang a un emblème SVG original.
+
+**Points gagnés :**
+- séance : +20 (une par jour) ;
+- progression : +3 par exercice ;
+- record : +10 ;
+- semaine complète : +25 ;
+- calories atteintes : +5, presque : +2 ;
+- pesée : +2.
+
+**Points perdus :**
+- séance manquée dans la semaine : −15 ;
+- calories manquées : −5.
+
+**Saisons :** 3 mois, à partir de `settings.seasonStart`. À la fin d'une saison, on garde 40 % des points et un badge du meilleur rang.
+
+Le rang est recalculé depuis l'historique : rien n'est stocké en plus. Les promotions sont fêtées en fin de séance.
+
+### Progrès
+- Récap de la semaine.
+- Poids comparé à la courbe cible (moyenne sur 7 jours).
+- Charges, records, historique.
+- Photos mensuelles, avec une comparaison avant / maintenant.
+
+### Réglages
+C'est le seul endroit où l'on modifie quelque chose :
+- programme et fourchettes de reps. « + Nouvelle séance » part d'un modèle (Push, Pull, Legs, Upper, Lower, Full body) ou d'une séance vide ; « Ajouter un exercice » ouvre la liste par muscle avec icônes et recherche, avec les charges déjà connues ;
+- objectif de poids ;
+- calories et protéines ;
+- sons et notification ;
+- sauvegarde, restauration et effacement. La sauvegarde est un fichier JSON, photos comprises, partageable vers Drive.
+
+## Lancer en local
+```
+python -m http.server 5173 --directory forme
+```
+puis ouvrir http://localhost:5173.
+
+## Installer sur Android
+Il faut du HTTPS :
+1. Héberger `forme/` (GitHub Pages, Netlify…).
+2. L'ouvrir dans Chrome.
+3. Menu ⋮ > « Installer l'application ».
+
+Après une mise à jour des fichiers, incrémenter `VERSION` dans `sw.js`.

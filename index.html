@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#eef0f4">
+  <meta name="description" content="Ton coach de salle : il te dit quoi faire, tu valides.">
+  <title>Forme</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..800&display=swap">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Fond : halos flous qui dérivent lentement, sous un léger grain -->
+  <div class="backdrop" aria-hidden="true"><i class="b1"></i><i class="b2"></i><i class="b3"></i><i class="b4"></i></div>
+
+  <header class="topbar" id="topbar">
+    <div id="subtitle" class="eyebrow"></div>
+    <h1 id="title">Forme</h1>
+    <button id="rank-badge" class="rank-badge" data-action="rank-open" aria-label="Voir mon rang" hidden></button>
+  </header>
+
+  <main id="view" tabindex="-1"></main>
+
+  <!-- Minuteur de repos -->
+  <div id="timerbar" class="timerbar" hidden>
+    <div>
+      <div id="tb-label" class="tb-label">Repos</div>
+      <div id="tb-time" class="tb-time">0:00</div>
+    </div>
+    <div class="tb-actions">
+      <button data-action="timer-add" data-sec="15" aria-label="Ajouter 15 secondes">+15 s</button>
+      <button data-action="timer-stop">Passer</button>
+    </div>
+  </div>
+
+  <!-- Feuille du bas (choix rapides) -->
+  <div id="sheet" class="sheet" hidden>
+    <div class="sheet-backdrop" data-action="sheet-close"></div>
+    <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+      <div class="sheet-grip"></div>
+      <h2 id="sheet-title"></h2>
+      <div id="sheet-body"></div>
+    </div>
+  </div>
+
+  <nav class="tabs" id="tabs" aria-label="Navigation principale"></nav>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <input type="file" id="photo-file" accept="image/*" hidden>
+  <script src="rank.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
