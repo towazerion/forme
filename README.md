@@ -1,5 +1,7 @@
 # Forme : coach de salle
 
+Mascotte : Kettle, un petit kettlebell avec son bandeau (`icons/icon.svg`, fonction `mascot()`).
+
 App web mobile installable (PWA) pour Android, sans dépendance ni serveur.
 - Données : sur l'appareil (localStorage, clé `forme.v3`).
 - Photos : dans IndexedDB (base `forme`).
@@ -9,10 +11,10 @@ App web mobile installable (PWA) pour Android, sans dépendance ni serveur.
 L'app dit quoi faire, l'utilisateur valide. Pendant l'entraînement, on ne saisit rien, sauf la charge d'un exercice jamais fait.
 
 ### Accueil
+- La prochaine séance, repliée : nom, durée estimée, muscles travaillés et Démarrer. Un geste la déplie pour voir tous les exercices (l'app s'en souvient).
 - La série (streak) : un jour compte s'il y a une séance validée ou les calories atteintes. Paliers fêtés à 3, 7, 14, 30, 50, 100, 200 et 365 jours.
-- Les 3 choses du jour : séance, calories, pesée (cochées quand c'est fait).
-- La prochaine séance en compact : icône du muscle, 4 premiers exercices, durée estimée, et la semaine en bas.
-- La progression du poids vers l'objectif. Un lien mène au conseil nutrition quand il y en a un.
+- Les 3 choses du jour : séance (déplie la séance), calories (ouvre l'ajout de repas), pesée. Puis la semaine en points.
+- Le poids vers l'objectif ; un geste ouvre Progrès. Les progrès par exercice sont dans Progrès.
 - Un rappel de sauvegarde si la dernière date de plus de 14 jours.
 
 ### Nutrition (onglet séparé)
