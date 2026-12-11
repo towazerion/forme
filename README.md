@@ -19,6 +19,8 @@ L'app dit quoi faire, l'utilisateur valide. Pendant l'entraînement, on ne saisi
 
 ### Nutrition (onglet séparé)
 - Les repas du jour : anneau de calories, reste à manger, protéines. « Ajouter un repas » propose tes repas fréquents, une liste d'aliments et plats courants (avec recherche) et les collations ; on peut aussi saisir un repas perso.
+- Chaque aliment se choisit en portions (× ½ à × 10, par quarts) ; toucher un repas du jour permet de corriger sa quantité ou de le supprimer.
+- « Comme hier » refait en un geste le même repas qu'hier au même moment.
 - Les repas suffisent : à 100 % de l'objectif, le jour compte « atteint » (85 % = presque).
 - Ou le bilan rapide en un geste (Atteint / Presque / Non), qui prime sur les repas.
 - 4 idées de collations caloriques par jour, mises en avant quand le jour est noté « Presque » ou « Non ».
@@ -31,7 +33,7 @@ L'app dit quoi faire, l'utilisateur valide. Pendant l'entraînement, on ne saisi
 
 ### Séance
 - Un exercice à la fois, avec le rappel de « la dernière fois ».
-- « Série n terminée » lance le repos.
+- « Série n terminée » lance le repos. « Annuler la dernière série » corrige un appui de trop.
 - L'écran reste allumé (Wake Lock).
 - Une notification optionnelle signale la fin du repos quand l'app est en arrière-plan.
 
@@ -62,7 +64,7 @@ Une promotion ouvre un écran plein de fête (ancien → nouvel emblème, confet
 
 Badge en haut de l'accueil ; un appui ouvre l'écran Rang.
 
-**Rangs :** Bronze, Argent, Or, Platine et Diamant, chacun avec 3 niveaux (III → I) de 100 points. Puis Élite, à 1500 points. Chaque rang a sa médaille SVG originale (ruban, lauriers dès Argent, médaille à 8 pans pour Platine, gemme pour Diamant, gemme couronnée pour Élite).
+**Rangs :** Bronze, Argent, Or, Platine et Diamant, chacun avec 3 niveaux (III → I) de 100 points. Puis Élite, à 1500 points. Chaque rang a son emblème SVG original : bouclier (Bronze), ailé (Argent), couronné (Or), gemme ailée (Platine), gemme couronnée (Diamant), grand bouclier royal avec rayons (Élite). Des chevrons sous l'emblème indiquent le niveau (III, II, I).
 
 **Points gagnés :**
 - séance : +20 (une par jour) ;
@@ -85,6 +87,7 @@ Le rang est recalculé depuis l'historique : rien n'est stocké en plus. Les pro
 - Poids comparé à la courbe cible (moyenne sur 7 jours).
 - Charges, records, historique.
 - Photos mensuelles, avec une comparaison avant / maintenant.
+- Dans l'historique, une séance notée par erreur peut être supprimée (elle sort du rang et de la série ; les charges déjà ajustées restent).
 
 ### Réglages
 C'est le seul endroit où l'on modifie quelque chose :

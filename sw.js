@@ -1,6 +1,6 @@
 // Service worker : met l'app en cache pour qu'elle fonctionne hors ligne.
 // Incrémenter VERSION à chaque mise à jour des fichiers.
-const VERSION = 'forme-v14';
+const VERSION = 'forme-v15';
 const FONTS = 'forme-fonts';
 const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'rank.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 

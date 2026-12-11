@@ -108,49 +108,73 @@ function nextRank(r) {
 /* ---------------- Emblèmes (SVG originaux, un par rang) ---------------- */
 
 let embN = 0;
-/* Médaille : ruban + corps qui s'enrichit avec le rang.
-   Bronze : médaille ronde · Argent : + lauriers · Or : + étoile dorée et lauriers pleins
-   Platine : médaille à 8 pans · Diamant : gemme taillée · Élite : gemme couronnée avec rayons */
-function emblem(t, size = 96, cls = '') {
-  const id = `em${++embN}`;
+/* Emblèmes : bouclier puis gemme, avec ailes et couronne qui grandissent avec le rang.
+   Bronze : bouclier · Argent : + ailes · Or : + couronne · Platine : gemme ailée
+   Diamant : gemme ailée couronnée · Élite : grand bouclier couronné, ailes déployées et rayons.
+   div (III, II, I) : 1 à 3 chevrons sous l'emblème. */
+const EMB = [
+  { body: 'shield', wings: 0, crown: 0 },
+  { body: 'shield', wings: 1, crown: 0 },
+  { body: 'shield', wings: 2, crown: 1 },
+  { body: 'gem',    wings: 2, crown: 0, halo: 1 },
+  { body: 'gem',    wings: 3, crown: 1, halo: 1 },
+  { body: 'royal',  wings: 3, crown: 2, halo: 1, rays: 1 },
+];
+function emblem(t, size = 96, cls = '', div = '') {
+  const id = `em${++embN}`, E = EMB[t] || EMB[0];
   const [hi, mid, lo] = RANK_TIERS[t].c;
-  const ribbon = `<path d="M34 8 L46 8 L56 44 L44 44 Z" fill="${lo}" opacity=".9"/><path d="M66 8 L54 8 L44 44 L56 44 Z" fill="${mid}"/>
-    <path d="M34 8 L46 8 L48 14 L36 14 Z M66 8 L54 8 L52 14 L64 14 Z" fill="#fff" opacity=".25"/>`;
-  const cx = 50, cy = 60;
-  const poly = (n, r, rot = 0) => [...Array(n)].map((_, i) => { const a = rot + (i * 2 * Math.PI) / n; return `${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`; }).join(' ');
-  let body, inner;
-  if (t <= 2) { body = `<circle cx="${cx}" cy="${cy}" r="27"/>`; inner = `<circle cx="${cx}" cy="${cy}" r="20"/>`; }
-  else if (t === 3) { body = `<polygon points="${poly(8, 29, Math.PI / 8)}"/>`; inner = `<polygon points="${poly(8, 21, Math.PI / 8)}"/>`; }
-  else { const g = (s) => `<polygon points="${cx - 24 * s},${cy - 10 * s} ${cx - 12 * s},${cy - 24 * s} ${cx + 12 * s},${cy - 24 * s} ${cx + 24 * s},${cy - 10 * s} ${cx},${cy + 28 * s}"/>`; body = g(1.08); inner = g(0.72); }
-  const fill = (el, f, extra = '') => el.replace('/>', ` fill="${f}" ${extra}/>`);
-  const leaf = (side, i) => {
-    // feuilles posées le long du bord, légèrement inclinées vers le haut, comme une couronne de laurier
-    const phi = -45 + i * 24, R = 33;
-    const th = side === 'L' ? 180 - phi : phi;
-    const x = cx + R * Math.cos(th * Math.PI / 180), y = cy + R * Math.sin(th * Math.PI / 180);
-    const rot = th + (side === 'L' ? -25 : 25);
-    return `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="2.7" ry="6.4" transform="rotate(${rot.toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})" fill="${t >= 2 ? `url(#${id}b)` : mid}" stroke="${lo}" stroke-width=".5" stroke-opacity=".5"/>`;
-  };  const laurel = t >= 1 && t <= 3 ? ['L', 'R'].map((s) => [0, 1, 2, 3, 4].slice(0, t === 1 ? 3 : 5).map((i) => leaf(s, i)).join('')).join('') : '';
-  const star = (r, f) => `<polygon points="${[...Array(10)].map((_, i) => { const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? r * 0.45 : r; return `${(cx + rr * Math.cos(a)).toFixed(1)},${(cy + rr * Math.sin(a)).toFixed(1)}`; }).join(' ')}" fill="${f}" stroke="${lo}" stroke-width=".8"/>`;
-  const facets = t >= 4 ? `<path d="M${cx - 26} ${cy - 11} H${cx + 26} M${cx - 13} ${cy - 26} L${cx - 6} ${cy - 11} L${cx} ${cy + 30} L${cx + 6} ${cy - 11} L${cx + 13} ${cy - 26}" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1"/>` : '';
-  const center = t >= 4 ? facets : star(t === 0 ? 9 : t === 1 ? 10 : 12, t === 2 ? '#fff6c9' : `url(#${id}g)`);
-  const crown = t === ELITE ? `<path d="M37 34 L41 22 L46 29 L50 18 L54 29 L59 22 L63 34 Z" fill="#ffd34d" stroke="#8a5a08" stroke-width="1"/><circle cx="50" cy="19" r="2" fill="#fff6c9"/>` : '';
-  const rays = t >= 4 ? `<g opacity="${t === ELITE ? .6 : .35}">${[...Array(12)].map((_, i) => { const a1 = (i * Math.PI) / 6 - 0.07, a2 = a1 + 0.14; return `<path d="M${cx} ${cy} L${cx + 48 * Math.cos(a1)} ${cy + 48 * Math.sin(a1)} L${cx + 48 * Math.cos(a2)} ${cy + 48 * Math.sin(a2)} Z" fill="${hi}"/>`; }).join('')}</g>` : '';
-  return `<svg class="emblem ${cls}" width="${size}" height="${size}" viewBox="0 0 100 100" aria-hidden="true">
+  const big = E.wings >= 3;
+  const body = {
+    shield: 'M50 16 L76 25 V49 C76 66 65 78 50 86 C35 78 24 66 24 49 V25 Z',
+    gem: 'M50 12 L77 28 V62 L50 88 L23 62 V28 Z',
+    royal: 'M50 12 L60 21 L78 23 V50 C78 68 66 80 50 90 C34 80 22 68 22 50 V23 L40 21 Z',
+  }[E.body];
+  const inner = {
+    shield: 'M50 25 L68 31 V49 C68 61 61 70 50 76 C39 70 32 61 32 49 V31 Z',
+    gem: 'M50 23 L67 33 V57 L50 76 L33 57 V33 Z',
+    royal: 'M50 23 L57 30 L69 31 V50 C69 63 61 71 50 78 C39 71 31 63 31 50 V31 L43 30 Z',
+  }[E.body];
+  const wing = (side) => {
+    const x = (v) => (side === 'L' ? v : 100 - v);
+    let p = '';
+    for (let i = 0; i < E.wings; i++) {
+      const o = i * (big ? 9 : 7.5), len = (big ? 31 : 24) - i * 5;
+      p += `<path d="M${x(30)} ${44 + o * 0.6} C ${x(30 - len * 0.5)} ${40 + o}, ${x(30 - len)} ${30 + o}, ${x(30 - len)} ${18 + o * 1.1} C ${x(30 - len * 0.55)} ${28 + o}, ${x(26)} ${32 + o * 0.8}, ${x(30)} ${34 + o * 0.7} Z" fill="url(#${id}w)" stroke="${lo}" stroke-opacity=".4" stroke-width=".8"/>`;
+    }
+    return p;
+  };
+  const cy = E.crown === 2 ? 2 : 7;
+  const crown = E.crown
+    ? `<path d="M37 ${cy + 11} L41 ${cy} L46 ${cy + 7} L50 ${cy - 2} L54 ${cy + 7} L59 ${cy} L63 ${cy + 11} Z" fill="url(#${id}c)" stroke="#8a5a08" stroke-width="1" stroke-linejoin="round"/>
+       <circle cx="50" cy="${cy}" r="2.1" fill="#fff6c9"/><circle cx="41" cy="${cy + 1.5}" r="1.3" fill="#fff6c9"/><circle cx="59" cy="${cy + 1.5}" r="1.3" fill="#fff6c9"/>` : '';
+  const rays = E.rays
+    ? `<g opacity=".55">${[...Array(12)].map((_, i) => { const a = (i * Math.PI) / 6; return `<path d="M50 50 L${(50 + 50 * Math.cos(a - 0.08)).toFixed(1)} ${(50 + 50 * Math.sin(a - 0.08)).toFixed(1)} L${(50 + 50 * Math.cos(a + 0.08)).toFixed(1)} ${(50 + 50 * Math.sin(a + 0.08)).toFixed(1)} Z" fill="${hi}"/>`; }).join('')}</g>` : '';
+  const k = t; // la pierre centrale grossit avec le rang
+  const gem = E.body === 'shield'
+    ? `<circle cx="50" cy="50" r="${7 + k}" fill="url(#${id}g)" stroke="${lo}" stroke-width="1"/><circle cx="${47 - k * 0.3}" cy="${47 - k * 0.3}" r="${2 + k * 0.3}" fill="#fff" opacity=".7"/>`
+    : `<path d="M50 ${37 - k} L${61 + k} 50 L50 ${63 + k} L${39 - k} 50 Z" fill="url(#${id}g)" stroke="${lo}" stroke-width="1"/>
+       <path d="M50 ${37 - k} L50 ${63 + k} M${39 - k} 50 L${61 + k} 50" stroke="#fff" stroke-opacity=".5" stroke-width=".8"/>`;
+  const n = { III: 1, II: 2, I: 3 }[div] || 0;
+  const chevrons = n ? [...Array(n)].map((_, i) => { const y = 90 + i * 4.2; return `<path d="M42 ${y} L50 ${y + 3.6} L58 ${y}" fill="none" stroke="${mid}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`; }).join('') : '';
+  return `<svg class="emblem ${cls}" width="${size}" height="${size}" viewBox="-4 -4 108 ${n ? 116 : 108}" aria-hidden="true">
     <defs>
-      <linearGradient id="${id}b" x1="0" y1="0" x2=".3" y2="1"><stop offset="0" stop-color="${hi}"/><stop offset=".55" stop-color="${mid}"/><stop offset="1" stop-color="${lo}"/></linearGradient>
-      <linearGradient id="${id}i" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${mid}"/><stop offset="1" stop-color="${hi}"/></linearGradient>
-      <radialGradient id="${id}g" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".4" stop-color="${hi}"/><stop offset="1" stop-color="${mid}"/></radialGradient>
-      <linearGradient id="${id}s" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".7"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient>
+      <linearGradient id="${id}b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${hi}"/><stop offset=".55" stop-color="${mid}"/><stop offset="1" stop-color="${lo}"/></linearGradient>
+      <linearGradient id="${id}i" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${lo}"/><stop offset="1" stop-color="${mid}"/></linearGradient>
+      <linearGradient id="${id}w" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${hi}"/><stop offset="1" stop-color="${mid}"/></linearGradient>
+      <linearGradient id="${id}c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2a8"/><stop offset="1" stop-color="#e2a925"/></linearGradient>
+      <radialGradient id="${id}g" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="${hi}"/><stop offset="1" stop-color="${mid}"/></radialGradient>
+      <radialGradient id="${id}h" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="${mid}" stop-opacity=".5"/><stop offset="1" stop-color="${mid}" stop-opacity="0"/></radialGradient>
+      <linearGradient id="${id}s" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient>
     </defs>
+    ${E.halo ? `<circle cx="50" cy="52" r="50" fill="url(#${id}h)"/>` : ''}
     ${rays}
-    ${t === ELITE ? '' : ribbon}
-    ${laurel}
-    ${fill(body, `url(#${id}b)`, `stroke="${lo}" stroke-width="1.4" stroke-linejoin="round"`)}
-    ${fill(inner, `url(#${id}i)`, 'opacity=".85"')}
-    ${fill(inner, 'none', `stroke="${hi}" stroke-opacity=".8" stroke-width="1.1"`)}
-    ${center}
+    ${wing('L')}${wing('R')}
+    <path d="${body}" fill="url(#${id}b)" stroke="${lo}" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="${inner}" fill="url(#${id}i)" opacity=".9"/>
+    <path d="${inner}" fill="none" stroke="${hi}" stroke-opacity=".75" stroke-width="1.2"/>
+    ${gem}
     ${crown}
-    ${fill(body, `url(#${id}s)`)}
+    <path d="${body}" fill="url(#${id}s)"/>
+    ${chevrons}
   </svg>`;
 }
