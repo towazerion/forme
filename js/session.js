@@ -50,10 +50,10 @@ function sessionView() {
       <div class="dots">${dots}</div>
       ${it.setsDone && !it.outcome ? `<button class="plain undo-set" data-action="set-undo" data-i="${i}">${ic('history')}Annuler la dernière série</button>` : ''}
       ${primary}
-      <div class="${it.setsDone < it.sets ? 'grid4' : 'grid3'} outcomes" style="margin-top:10px">
-        ${it.setsDone < it.sets ? `<button data-action="outcome" data-o="done" data-i="${i}">${ic('check')}<span>Fait</span></button>` : ''}
+      <div class="outcomes ${it.setsDone < it.sets ? 'n4' : 'n3'}">
+        ${it.setsDone < it.sets ? `<button data-action="outcome" data-o="done" data-i="${i}">${ic('check')}<span>Tout fait</span></button>` : ''}
+        <button data-action="outcome" data-o="easy" data-i="${i}">${ic('plus')}<span>Trop facile</span></button>
         <button data-action="outcome" data-o="fail" data-i="${i}">${ic('x')}<span>Raté</span></button>
-        <button data-action="outcome" data-o="easy" data-i="${i}">${ic('plus')}<span>Facile</span></button>
         <button data-action="outcome" data-o="skip" data-i="${i}">${ic('skip')}<span>Passer</span></button>
       </div>
     </div>`;

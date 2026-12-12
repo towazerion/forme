@@ -70,19 +70,19 @@ VIEWS.home = () => {
   const rec = recovery(), busy = groups.filter((g) => recState(rec, g) !== 'ready');
   const hero = nx ? `
     <div class="card hero fold ${open ? 'open' : ''}" id="hero">
+      <div class="hero-obj" id="hero-obj"></div>
       <button class="fold-head" data-action="hero-toggle" aria-expanded="${open}">
         <span class="grow"><span class="sub">${sessionToday ? 'Séance du jour faite · prochaine' : 'Prochaine séance'}</span>
           <span class="hero-title">${esc(nx.name)}</span>
-          <span class="hero-meta">${nx.exercises.length} exercices · ~${mins} min</span></span>
-        <span class="fold-chev">${ic('chevR')}</span>
+          <span class="hero-meta">${nx.exercises.length} exercices · ~${mins} min<span class="fold-chev">${ic('chevR')}</span></span></span>
       </button>
       <div class="hero-muscles">${groups.map((g) => `<span class="mrec ${recState(rec, g)}">${muscleBadge(g, 30)}</span>`).join('')}</div>
       ${busy.length ? `<div class="rec-note ${busy.some((g) => recState(rec, g) === 'tired') ? 'tired' : ''}">${ic('history')}<span>${groupsTxt(busy)} encore en récupération : vas-y plus doucement, ou choisis une autre séance.</span></div>` : ''}
       <div class="fold-body"><div>
         <div class="plan-list">${nx.exercises.map((x) => `<div class="plan-row">${muscleBadge(groupOf(x.name))}<span>${esc(x.name)}</span><b>${x.sets}×${x.reps}${x.w ? ` · ${kg(x.w)} kg` : ''}</b></div>`).join('')}</div>
       </div></div>
-      <button class="primary block big with-ic" data-action="start" data-tpl="${nx.id}">${ic('play')}Démarrer</button>
-      <button class="plain block" data-action="other-session" style="margin-top:6px">Faire une autre séance</button>
+      <div class="hero-go"><button class="primary big with-ic" data-action="start" data-tpl="${nx.id}">${ic('play')}Démarrer</button>
+        <button class="hero-other" data-action="other-session">${ic('swap')}<span>Autre<br>séance</span></button></div>
     </div>` : `<div class="card empty-card">${mascot('wink', 96)}<p class="empty" style="margin-top:6px">Aucune séance dans ton programme.</p><button class="tinted block" style="margin-top:10px" data-action="goto" data-tab="settings">Créer mon programme</button></div>`;
 
   // 3. Poids : une ligne, la barre, l'écart

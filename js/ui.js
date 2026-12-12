@@ -188,7 +188,7 @@ function applyTheme(animate = false) {
   if (animate) { root.classList.add('theme-fade'); setTimeout(() => root.classList.remove('theme-fade'), 450); }
   root.classList.toggle('dark', dark);
   try { localStorage.setItem(THEME_KEY, t); } catch (e) { /* ignoré */ }
-  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => { m.removeAttribute('media'); m.content = dark ? '#0d0f14' : '#eef0f4'; });
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => { m.removeAttribute('media'); m.content = dark ? '#050506' : '#f4f3f7'; });
 }
 darkQuery?.addEventListener?.('change', () => applyTheme(true));
 

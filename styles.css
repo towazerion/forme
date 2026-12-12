@@ -1330,3 +1330,135 @@ html.dark .sum-actions { background: rgba(30, 32, 40, .82); }
 .sheet-panel > .sheet-grip, .sheet-panel > h2 { flex-shrink: 0; }
 .sheet-panel > h2 { padding-bottom: 8px; }
 #sheet-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 -20px; padding: 2px 20px 4px; }
+
+/* =========================================================
+   Aurore (v30) : du verre posé sur une aurore vivante.
+   Le fond (js/fx.js) prend les couleurs des muscles de la séance ; l'interface reste noir et blanc,
+   la couleur ne sert qu'à dire quelle séance c'est. Couche finale : elle remplace couleurs et verre
+   des couches précédentes sans toucher à la mise en page.
+   ========================================================= */
+:root {
+  --a1: #ff5d73; --a2: #ff9a3d; --a3: #ffc247;          /* lumière du moment, posée par fx.js */
+  --bg: #f4f3f7; --text: #15131b; --muted: rgba(21, 19, 27, .68); --faint: rgba(21, 19, 27, .46); --hair: rgba(21, 19, 27, .08);
+  --glass: rgba(255, 255, 255, .46); --glass-strong: rgba(255, 255, 255, .64);
+  --glass-hi: inset 0 1px 1px #fff, inset 0 0 24px rgba(255, 255, 255, .35);
+  --shadow: 0 26px 50px -30px rgba(60, 40, 90, .38), 0 2px 6px rgba(60, 40, 90, .05);
+  --fill: rgba(21, 19, 27, .06); --fill-2: rgba(255, 255, 255, .5);
+  --blur: blur(30px) saturate(170%) brightness(1.03);
+  --ink: #15131b; --ink-on: #fff; --brand: #15131b; --brand-grad: linear-gradient(180deg, #2c2935, #15131b);
+  --accent-grad: linear-gradient(90deg, var(--a2), var(--a1));
+  --glow: color-mix(in srgb, var(--a1) 70%, transparent);
+  --sheen: rgba(255, 255, 255, .6);
+  --veil: linear-gradient(100deg, rgba(255, 255, 255, .55) 0%, rgba(255, 255, 255, .22) 60%, rgba(255, 255, 255, 0) 100%);
+  --rim: linear-gradient(150deg, #fff, rgba(255, 255, 255, .55) 38%, rgba(190, 180, 210, .3) 72%, rgba(255, 255, 255, .95));
+  --r-lg: 30px;
+}
+html.dark {
+  --bg: #050506; --text: #fbfaff; --muted: rgba(245, 242, 255, .72); --faint: rgba(245, 242, 255, .46); --hair: rgba(255, 255, 255, .1);
+  --glass: rgba(255, 255, 255, .06); --glass-strong: rgba(255, 255, 255, .09);
+  --glass-hi: inset 0 1px 0 rgba(255, 255, 255, .1), inset 0 0 26px rgba(255, 255, 255, .025);
+  --shadow: 0 30px 60px -30px rgba(0, 0, 0, .9);
+  --fill: rgba(255, 255, 255, .08); --fill-2: rgba(255, 255, 255, .06);
+  --blur: blur(30px) saturate(190%) brightness(1.04); --surface: #1b1a21;
+  --ink: #fff; --ink-on: #0b0a10; --brand: #fff; --brand-grad: linear-gradient(180deg, #fff, #e9e6f2);
+  --sheen: rgba(255, 255, 255, .12);
+  --veil: linear-gradient(100deg, rgba(5, 5, 6, .5) 0%, rgba(5, 5, 6, .2) 58%, rgba(5, 5, 6, 0) 100%);
+  --rim: linear-gradient(150deg, rgba(255, 255, 255, .5), rgba(255, 255, 255, .08) 30%, rgba(255, 255, 255, .03) 64%, rgba(255, 255, 255, .26));
+}
+
+/* Fond : l'aurore (canvas) remplace les halos CSS quand WebGL est là */
+.fx-bg { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: -2; display: none; pointer-events: none; }
+@supports (height: 100lvh) { .fx-bg { height: 100lvh; } }
+body.fx-on .fx-bg { display: block; }
+body.fx-on .backdrop { display: none; }
+.backdrop, html.dark .backdrop { background: var(--bg); }
+.backdrop .b1, body[data-screen] .backdrop .b1 { background: radial-gradient(circle, var(--a1) 0%, transparent 65%); opacity: .5; }
+.backdrop .b2, body[data-screen] .backdrop .b2 { background: radial-gradient(circle, var(--a2) 0%, transparent 65%); opacity: .45; }
+.backdrop .b3, body[data-screen] .backdrop .b3 { background: radial-gradient(circle, var(--a3) 0%, transparent 65%); opacity: .3; }
+.backdrop .b4, body[data-screen] .backdrop .b4 { opacity: 0; }
+html.dark .backdrop i, html.dark body[data-screen] .backdrop i { opacity: .4; }
+body::before { opacity: .25; }
+
+/* Verre : plus transparent, liseré net, reflet qui suit le doigt (--mx, --my posés par fx.js) */
+.card::after, .ex-row::after, .tabs::after, .sheet-panel::after,
+html.dark .card::after, html.dark .ex-row::after, html.dark .tabs::after, html.dark .sheet-panel::after { background: var(--rim); }
+.card::before, html.dark .card::before {
+  background: radial-gradient(280px circle at var(--mx, 12%) var(--my, -25%), var(--sheen), transparent 62%); }
+.ex-row::before, .tabs::before, .sheet-panel::before, html.dark .ex-row::before, html.dark .tabs::before, html.dark .sheet-panel::before {
+  background: radial-gradient(120% 60% at 0% 0%, var(--sheen), transparent 55%); }
+.sheet-panel { background: rgba(255, 255, 255, .82); }
+html.dark .sheet-panel { background: rgba(22, 21, 28, .88); }
+.timerbar { background: var(--glass-strong); }
+html.dark .timerbar { background: rgba(28, 26, 34, .62); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .card, .ex-row, .tabs, .timerbar, .sheet-panel, .toast { background: rgba(255, 255, 255, .95); }
+  html.dark .card, html.dark .ex-row, html.dark .tabs, html.dark .timerbar, html.dark .sheet-panel, html.dark .toast { background: rgba(24, 23, 30, .96); }
+}
+
+/* Boutons : noir en clair, blanc en sombre, une lueur aux couleurs du moment */
+button.primary, html.dark button.primary { background: var(--ink); color: var(--ink-on); box-shadow: 0 16px 30px -14px var(--glow), inset 0 1px 0 rgba(255, 255, 255, .2); }
+button.primary:active, button.primary.pressed { background: var(--ink); box-shadow: 0 6px 14px -8px var(--glow), inset 0 1px 0 rgba(255, 255, 255, .2); }
+button.primary:disabled { background: var(--fill); color: var(--faint); box-shadow: none; }
+button.tinted, html.dark button.tinted { background: var(--fill); color: var(--text); box-shadow: inset 0 0 0 1px var(--hair); }
+button.plain { color: var(--text); opacity: .8; }
+.chip.on { background: var(--ink); color: var(--ink-on); box-shadow: 0 6px 16px -8px var(--glow); }
+.portion-mode button.on { color: var(--text); }
+:focus-visible { outline-color: color-mix(in srgb, var(--text) 60%, transparent); }
+input:focus, select:focus, html.dark input:focus, html.dark select:focus { border-color: color-mix(in srgb, var(--text) 40%, transparent); box-shadow: 0 0 0 4px var(--fill); }
+button.primary::after, html.dark button.primary::after { background: radial-gradient(circle, color-mix(in srgb, var(--ink-on) 30%, transparent) 0%, transparent 60%); }
+button.tinted::after, .chip:not(.on)::after, button.choice::after, .food-row::after, .step-btn::after, .task::after, label.scan-photo::after {
+  background: radial-gradient(circle, color-mix(in srgb, var(--a1) 22%, transparent) 0%, transparent 60%); }
+
+/* Barres, points, onglets */
+.bar > i, .tb-prog { background: var(--accent-grad); }
+.week .dot.done { background: var(--ink); box-shadow: none; }
+.week .dot.today, html.dark .week .dot.today, .week.mini .dot.today, html.dark .week.mini .dot.today { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--ink); }
+.dots i.on { background: var(--accent-grad); box-shadow: 0 2px 10px var(--glow); }
+.tab-ind, html.dark .tab-ind { background: var(--ink); box-shadow: 0 8px 18px -8px var(--glow); }
+.tabs button[aria-current=page] { color: var(--ink-on); }
+.tabs button[aria-current=page] .ic, html.dark .tabs button[aria-current=page] .ic { stroke: var(--ink-on); }
+.metric.dim, html.dark .metric.dim { color: var(--faint); }
+.plan-row > span:not(.mbadge), html.dark .plan-row > span:not(.mbadge) { color: var(--text); opacity: .86; }
+
+/* Prochaine séance : la carte s'éclaire, l'objet en verre se tourne du doigt */
+.card.hero, html.dark .card.hero { background: var(--veil), var(--glass); }
+.hero-title { font-size: 46px; letter-spacing: -.055em; line-height: 1.02; }
+.fold .hero-title { margin: 4px 0 4px; }
+.hero-meta { display: inline-flex; align-items: center; gap: 6px; }
+.hero-meta .fold-chev { width: 24px; height: 24px; background: var(--fill); }
+.hero-meta .fold-chev .ic { width: 14px; height: 14px; }
+.hero-obj { position: absolute; right: -10px; top: -6px; width: 150px; height: 150px; z-index: 3; pointer-events: none; }
+.hero-obj canvas { display: block; width: 100%; height: 100%; pointer-events: auto; touch-action: none; cursor: grab;
+  filter: drop-shadow(0 16px 20px rgba(60, 30, 50, .22)); animation: fade .6s var(--ease); }
+html.dark .hero-obj canvas { filter: drop-shadow(0 16px 22px rgba(0, 0, 0, .5)); }
+.hero-obj canvas.grab { cursor: grabbing; }
+.card.hero.has-obj .fold-head { padding-right: 116px; }
+.hero-muscles .mrec { border-radius: 30%; box-shadow: 0 0 0 1px var(--hair); }
+.hero-go { display: flex; gap: 8px; margin-top: 16px; }
+.hero-go .primary { flex: 1; margin: 0; }
+.hero-other { flex: none; display: flex; align-items: center; gap: 7px; min-height: 58px; padding: 0 15px; border-radius: 18px; font-size: 13.5px; font-weight: 660; line-height: 1.15; text-align: left;
+  background: var(--glass); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: inset 0 0 0 1px var(--hair); }
+.hero-other .ic { width: 17px; height: 17px; margin: 0; }
+
+/* Séance : l'exercice ouvert est éclairé, les issues sont écrites en toutes lettres */
+.ex-open, html.dark .ex-open { background: var(--veil), var(--glass); }
+.ex-name { font-size: 27px; letter-spacing: -.04em; }
+.target > div { background: var(--fill-2); box-shadow: inset 0 0 0 1px var(--hair); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+html.dark .target > div { background: rgba(10, 9, 14, .3); }
+.big-num { font-size: 48px; }
+.outcomes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.outcomes.n3 > :first-child { grid-column: 1 / -1; }
+.outcomes button { flex-direction: row; justify-content: center; gap: 7px; min-height: 46px; padding: 0 10px; font-size: 14px; border-radius: 99px;
+  background: var(--fill-2); box-shadow: inset 0 0 0 1px var(--hair); }
+html.dark .outcomes button { background: rgba(255, 255, 255, .07); }
+.outcomes .ic { width: 16px; height: 16px; opacity: .8; }
+.ex-row { border-radius: 22px; }
+.chrono { font-size: 28px; font-weight: 700; letter-spacing: -.03em; }
+.tb-time { font-size: 38px; letter-spacing: -.05em; }
+
+/* Tâches du jour : verre, l'anneau de couleur reste */
+.task:not(.ok), html.dark .task:not(.ok) { box-shadow: inset 0 0 0 1px var(--hair); }
+
+@media (prefers-reduced-motion: reduce) { .hero-obj canvas { animation: none; } }
+/* textes blancs posés sur --brand-grad : il devient blanc en sombre, le texte suit l'encre */
+.ptabs button.on, a.primary.share-dl, .lead.me .lead-n, html.dark .ptabs button.on { background: var(--ink); color: var(--ink-on); box-shadow: 0 6px 16px -8px var(--glow); }

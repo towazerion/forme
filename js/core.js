@@ -275,7 +275,7 @@ function stagnation(name) {
 function defaults() {
   return {
     settings: {
-      name: '', perWeek: 4, sound: true, notif: false, theme: 'auto',
+      name: '', perWeek: 4, sound: true, notif: false, theme: 'auto', fx: true,
       kcal: 3000, protein: 150, kcalSince: dk(), seasonStart: dk(),
       plan: [{ date: dk(), kg: 70 }, { date: addDays(dk(), 182), kg: 75 }],   // remplacé à la présentation
     },

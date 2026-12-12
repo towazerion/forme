@@ -34,7 +34,7 @@ vm.runInContext(`globalThis.T = { get S() { return S; }, set S(v) { S = v; }, UI
   streak, foodStatus, kcalOf, targetAt, dk, addDays, roundTo, KEY, ELITE_LP, validEAN, platesFor, warmupSets, barOf, e1rm, bestE1rm, recovery, tplFatigue, fold, BASE, CIQUAL, FOODS, save, BAK, BAK_DAY, mealListHTML, liftFun, sessionVolume, sessionSets, muscleSets, weekStreak, periodStats, BADGES, earnedBadges, activityGrid,
   MUSCLES, BODY_Z, BADGE_CROP, SIL_TORSO, SIL_ARM, SIL_HEAD, smoothPath, bodyDefs, bodySvg, muscleBadge, muscleColor, CATALOG,
   qrMatrix, qrSvg, rsRemainder, qrFormatBits, packLink, readLink, parseChallenge, parseProfile, challengeValue, challengeState, challengeTitle, challengeLink, addChallenge,
-  monthSpan, social, profileSummary, profileLink, compareRows, handleIncoming, keepFriend, checkChallenges, remindIcs, remindCfg, monthFacts, migrate, fmtMin, xSummary, VIEWS, activityTab, editTplView };`, ctx, { filename: 'export' });
+  monthSpan, social, profileSummary, profileLink, compareRows, handleIncoming, keepFriend, checkChallenges, remindIcs, remindCfg, monthFacts, migrate, fmtMin, xSummary, VIEWS, activityTab, editTplView, auraOf, objOf, AURA, FX };`, ctx, { filename: 'export' });
 const T = ctx.T;
 
 /* ---------- Mini-outil de test ---------- */
@@ -517,6 +517,29 @@ test('copie de secours : faite une fois par jour, reprise si la donnée est abî
 test('les valeurs par défaut ne contiennent rien de perso', () => {
   const d = T.defaults();
   expect([d.settings.name, d.weights.length, d.templates.flatMap((t) => t.exercises).every((x) => x.w == null)], ['', 0, true]);
+});
+
+console.log('\nAmbiance (fond animé)');
+test('objet en verre : haltère pour pousser, kettlebell pour tirer, disque pour les jambes', () => {
+  expect([T.objOf(['Pectoraux', 'Épaules', 'Triceps']), T.objOf(['Dos (tirage vertical)', 'Biceps']), T.objOf(['Quadriceps', 'Ischios', 'Mollets']), T.objOf([])],
+    ['haltere', 'kettle', 'disque', 'haltere']);
+  expect(T.objOf(['Pectoraux', 'Dos (tirage vertical)']), 'haltere', 'séance mixte à égalité');
+});
+test('couleurs de l\'aurore : celles des muscles, complétées à 3, jamais de jaune sur fond noir', () => {
+  const c = T.auraOf(['Pectoraux', 'Triceps'], true);
+  expect([c.length, c[0], c[1]], [3, T.AURA.pecs[1], '#b45bff']);
+  expect(new Set(T.auraOf(['Pectoraux', 'Pectoraux', 'Épaules'], false)).size, 3, 'sans doublon');
+  expect(T.auraOf(['Inconnu'], false).length, 3);
+});
+test('fond animé : actif par défaut, et pour les anciennes données sans ce réglage', () => {
+  expect(T.defaults().settings.fx, true);
+  const old = T.defaults(); delete old.settings.fx;
+  ctx.localStorage.setItem(T.KEY, JSON.stringify(old));
+  expect(T.load().settings.fx, true);
+  ctx.localStorage.removeItem(T.KEY);
+});
+test('sans navigateur ni WebGL, le module de fond ne casse rien', () => {
+  expect([T.FX.ok, T.FX.aurora(), T.FX.glass()], [false, null, null]);
 });
 
 console.log(`\n${pass} réussi${pass > 1 ? 's' : ''}, ${fail} échoué${fail > 1 ? 's' : ''}\n`);

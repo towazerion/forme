@@ -100,6 +100,7 @@ function render(scrollTop = false, anim = null) {
   renderTabs();
   document.querySelectorAll('[data-since]').forEach((el) => { el.textContent = fmtDur((Date.now() - +el.dataset.since) / 1000); });
   countUp();
+  ambient();
   if (scrollTop) window.scrollTo(0, 0);
 }
 

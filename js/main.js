@@ -454,6 +454,7 @@ document.addEventListener('change', (ev) => {
       return;
     }
     if (k === 'name') { S.settings.name = t.value.trim(); return save(); }
+    if (k === 'fx') { S.settings.fx = val === '1'; save(); return ambient(); }
     S.settings[k] = k === 'sound' || k === 'notif' ? val === '1' : Math.max(1, num(val) || 1);
     if (k === 'kcal') S.settings.kcalSince = dk();
     return save();

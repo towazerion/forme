@@ -1,6 +1,6 @@
 # Forme : coach de salle
 
-Mascotte : Kettle, un petit kettlebell avec son bandeau (`icons/icon.svg`, fonction `mascot()`).
+Logo : « Ogive », le chevron du haut s'enroule en anneau de progression et le second monte dessous, en verre (`icons/`, rendu Blender). Mascotte des écrans vides : Kettle, un petit kettlebell avec son bandeau (fonction `mascot()`).
 
 App web mobile installable (PWA) pour Android, sans dépendance ni serveur.
 - Données : sur l'appareil (localStorage, clé `forme.v3`).
@@ -12,7 +12,7 @@ App web mobile installable (PWA) pour Android, sans dépendance ni serveur.
 L'app dit quoi faire, l'utilisateur valide. Pendant l'entraînement, on ne saisit rien, sauf la charge d'un exercice jamais fait.
 
 ### Accueil
-- La prochaine séance, repliée : nom, durée estimée, muscles travaillés et Démarrer. Un geste la déplie pour voir tous les exercices (l'app s'en souvient).
+- La prochaine séance, repliée : nom, durée estimée, muscles travaillés, « Démarrer » et « Autre séance » côte à côte. Un geste la déplie pour voir tous les exercices (l'app s'en souvient). Son objet en verre 3D (haltère pour pousser, kettlebell pour tirer, disque pour les jambes) se tourne du doigt.
 - La série (streak) : un jour compte s'il y a une séance validée ou les calories atteintes. Paliers fêtés à 3, 7, 14, 30, 50, 100, 200 et 365 jours.
 - Les 3 choses du jour : séance (déplie la séance), calories (ouvre l'ajout de repas), pesée. Puis la semaine en points.
 - Le poids vers l'objectif ; un geste ouvre Progrès. Les progrès par exercice sont dans Progrès.
@@ -38,7 +38,7 @@ L'app dit quoi faire, l'utilisateur valide. Pendant l'entraînement, on ne saisi
   On ne propose pas de changer l'objectif plus d'une fois toutes les 2 semaines.
 
 ### Séance
-- Un exercice à la fois, avec le rappel de « la dernière fois ».
+- Un exercice à la fois, avec le rappel de « la dernière fois ». Les issues sont écrites en toutes lettres : « Tout fait », « Trop facile », « Raté », « Passer ».
 - « Série n terminée » lance le repos. « Annuler la dernière série » corrige un appui de trop.
 - Minuteur de repos : un fil de progression, « −15 » et « +15 » secondes, « Passer » ; bip et vibration sur les 3 dernières secondes.
 - Échauffement calculé avant le 1er exercice lourd et le 1er exercice de chaque gros muscle (2 à 3 séries légères à cocher, hors progression).
@@ -128,7 +128,7 @@ C'est le seul endroit où l'on modifie quelque chose :
 - programme et fourchettes de reps. Dans une séance, chaque exercice tient sur une ligne (nom et résumé) ; on le touche pour le déplier, le régler, le monter, le descendre ou le retirer. « + Nouvelle séance » part d'un modèle (Push, Pull, Legs, Upper, Lower, Full body) ou d'une séance vide ; « Ajouter un exercice » ouvre la liste par muscle avec icônes et recherche, avec les charges déjà connues ;
 - objectif de poids ;
 - calories et protéines ;
-- thème (Auto, Clair, Sombre), sons et notification ;
+- thème (Auto, Clair, Sombre), fond animé, sons et notification ;
 - rappels : jours de séance, heure, pesée du matin. Sans serveur, une app web ne peut pas programmer de notification quand elle est fermée : « Ajouter à mon agenda » crée un fichier d'agenda (.ics), et c'est l'agenda du téléphone qui prévient ;
 - sauvegarde, restauration et effacement. La sauvegarde est un fichier JSON, photos comprises, partageable vers Drive.
 
@@ -141,6 +141,8 @@ En plus, l'app garde toute seule une copie de la veille sur le téléphone : si 
 - Un nouvel utilisateur voit un mot d'accueil dans Progrès plutôt que des tableaux vides. La carte Poids de l'accueil ouvre directement Progrès › Corps.
 
 ### Apparence
+- Identité « Aurore » : des cartes en verre dépoli posées sur une aurore qui bouge lentement. L'aurore prend les couleurs des muscles de la séance (accueil : la prochaine séance ; en séance : l'exercice en cours), et respire pendant le repos. Le reste de l'interface reste noir et blanc : la couleur dit seulement quelle séance c'est. Le reflet des cartes suit le doigt ; toucher le fond fait partir une onde de lumière.
+- Fond animé et objets 3D en WebGL (`js/fx.js`, sans bibliothèque) : une seule boucle d'animation, à 30 images par seconde pour le fond, en pause hors écran et app cachée. Il se fige si le téléphone demande moins d'animations, se coupe dans Réglages > Général > Fond animé, et sans WebGL l'app garde des halos en CSS.
 - Thème clair ou sombre : « Auto » suit le réglage du téléphone, ou on le force dans Réglages > Général > Thème.
 - Police Inter intégrée à l'app (licence SIL OFL) : même rendu hors ligne, aucun appel à Google.
 - Textes contrastés, boutons d'au moins ~44 px sous le doigt, boutons-icônes nommés pour les lecteurs d'écran.
@@ -153,6 +155,7 @@ En plus, l'app garde toute seule une copie de la veille sur le téléphone : si 
   - `home.js`, `nutrition.js`, `session.js`, `progress.js`, `settings.js` : un fichier par écran ;
   - `stats.js` : chiffres d'activité, séries par muscle, calendrier, badges ; `share.js` : images à partager (séance, carte profil, bilan du mois) ;
   - `qr.js` : QR code (norme ISO 18004, sans dépendance) ; `social.js` : défis, comparaison, liens (données dans `S.social`) ;
+  - `fx.js` : fond animé « aurore » et objets en verre 3D (WebGL), et le choix de leurs couleurs selon l'écran ;
   - `render.js` : graphiques, rendu, navigation ; `main.js` : actions et démarrage.
 
 ## Lancer en local
