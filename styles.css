@@ -1003,10 +1003,10 @@ body[data-screen="rank"] .backdrop .b2 { background: radial-gradient(circle, #ff
 /* Titres de section : un petit trait de couleur selon l'écran */
 .topbar h1 { position: relative; }
 .topbar h1::after { content: ""; display: block; width: 34px; height: 4px; margin-top: 6px; border-radius: 2px; background: var(--brand-grad); opacity: .85; transition: background .6s; }
-body[data-screen="food"] .topbar h1::after { background: linear-gradient(90deg, #ffb340, #ff8a00); }
-body[data-screen="progress"] .topbar h1::after { background: linear-gradient(90deg, #5fd38d, #20a35a); }
-body[data-screen="settings"] .topbar h1::after { background: linear-gradient(90deg, #a5a8c8, #7d80a8); }
-body[data-screen="session"] .topbar h1::after, body[data-screen="summary"] .topbar h1::after { background: linear-gradient(90deg, #ffd60a, #ff9500); }
+.topbar[data-screen="food"] h1::after { background: linear-gradient(90deg, #ffb340, #ff8a00); }
+.topbar[data-screen="progress"] h1::after { background: linear-gradient(90deg, #5fd38d, #20a35a); }
+.topbar[data-screen="settings"] h1::after { background: linear-gradient(90deg, #a5a8c8, #7d80a8); }
+.topbar[data-screen="session"] h1::after, .topbar[data-screen="summary"] h1::after { background: linear-gradient(90deg, #ffd60a, #ff9500); }
 .plate-txt { color: var(--text); font-weight: 680; }
 .sum-stats .stat b span { font-size: inherit; color: inherit; font-weight: inherit; }
 .macro-line { gap: 12px; } .macro-line span { white-space: nowrap; }
@@ -1687,3 +1687,9 @@ main { touch-action: pan-y; }
 .app-version { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; }
 .app-version button { min-height: 38px; padding: 0 14px; font-size: 13px; display: inline-flex; align-items: center; gap: 6px; border-radius: 99px; }
 .app-version button .ic { width: 15px; height: 15px; margin: 0; }
+
+/* 0.4.1 : glissements fluides — pas d'animations d'entrée pendant un changement d'onglet (badge, calendrier,
+   anneaux…), la barre sous le titre ne change plus de couleur en fondu (elle suit sa page) */
+body.no-intro #view *, body.no-intro #topbar *, .page-peek *, .page-out * { animation: none !important; transition: none !important; }
+.topbar h1::after { transition: none; }
+.page-peek .rank-badge { position: absolute; }

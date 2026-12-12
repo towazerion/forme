@@ -491,6 +491,22 @@ function objOf(groups) {
 }
 const tplGroups = (t) => (t ? [...new Set(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))] : []);
 
+/** Couleurs, foyer et intensité de l'aurore pour un écran (aussi pour l'aperçu de l'onglet voisin). */
+function ambientFor(scr, dark) {
+  let cols, focus = 0.86, energy = 0.32, groups = [];
+  if (scr === 'session' && S.active) {
+    const a = S.active, i = UI.open ?? a.items.findIndex((it) => !it.outcome);
+    groups = [...new Set(a.items.slice(Math.max(0, i)).concat(a.items).map((x) => groupOf(x.name)).filter(Boolean))];
+    cols = auraOf(groups, dark); focus = 0.66; energy = 0.55;
+  } else if (scr === 'home') {
+    groups = tplGroups(nextTemplate());
+    cols = auraOf(groups, dark); focus = 0.78; energy = 0.62;
+  } else if (scr === 'summary' && UI.summary) {
+    groups = [...new Set((UI.summary.results || []).map((r) => groupOf(r.name)).filter(Boolean))];
+    cols = auraOf(groups, dark, AURA_SCREEN.summary[dark ? 1 : 0]); focus = 0.74; energy = 0.6;
+  } else cols = (AURA_SCREEN[scr] || AURA_SCREEN.settings)[dark ? 1 : 0];
+  return { cols, focus, energy, groups };
+}
 const AMB = { bg: null, key: '', objs: {} };
 /** Place un objet en verre dans chaque élément [data-glass] (data-shape, data-c1/data-c2, data-spin facultatifs).
     Le canvas de chaque clé est gardé et replacé à chaque affichage : un seul contexte WebGL par objet. */
@@ -525,19 +541,7 @@ function ambient() {
   document.body.classList.toggle('fx-on', on && !!AMB.bg);
   if (!on) { if (AMB.bg) AMB.bg.energy = 0; return; }
   const dark = document.documentElement.classList.contains('dark');
-  const scr = document.body.dataset.screen || 'home';
-  let cols, focus = 0.86, energy = 0.32, groups = [];
-  if (scr === 'session' && S.active) {
-    const a = S.active, i = UI.open ?? a.items.findIndex((it) => !it.outcome);
-    groups = [...new Set(a.items.slice(Math.max(0, i)).concat(a.items).map((x) => groupOf(x.name)).filter(Boolean))];
-    cols = auraOf(groups, dark); focus = 0.66; energy = 0.55;
-  } else if (scr === 'home') {
-    groups = tplGroups(nextTemplate());
-    cols = auraOf(groups, dark); focus = 0.78; energy = 0.62;
-  } else if (scr === 'summary' && UI.summary) {
-    groups = [...new Set((UI.summary.results || []).map((r) => groupOf(r.name)).filter(Boolean))];
-    cols = auraOf(groups, dark, AURA_SCREEN.summary[dark ? 1 : 0]); focus = 0.74; energy = 0.6;
-  } else cols = (AURA_SCREEN[scr] || AURA_SCREEN.settings)[dark ? 1 : 0];
+  const { cols, focus, energy, groups } = ambientFor(document.body.dataset.screen || 'home', dark);
   const root = document.documentElement.style;
   root.setProperty('--a1', cols[0]); root.setProperty('--a2', cols[1]); root.setProperty('--a3', cols[2]);
   // fond

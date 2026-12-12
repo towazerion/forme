@@ -64,10 +64,15 @@ function chart(id, o) {
 /** anim : 'fwd' | 'back' (glissement latéral), 'up' (entrée en séance), 'zoom' ; null = simple mise à jour */
 function render(scrollTop = false, anim = null) {
   // changement d'écran latéral : l'ancien écran glisse hors champ pendant que le nouveau arrive (comme des pages)
-  if ((anim === 'fwd' || anim === 'back') && !reducedMotion()) pageOut(anim);
+  const lateral = anim === 'fwd' || anim === 'back';
+  if (lateral && !reducedMotion()) pageOut(anim);
+  // pendant un glissement (ou à l'arrivée d'un balayage) : pas d'animations d'entrée en plus, tout est déjà là
+  if (lateral || quietNext) quiet();
+  quietNext = false;
   const inSession = !!S.active || !!UI.summary;
   document.body.classList.toggle('in-session', inSession);
   document.body.dataset.screen = S.active ? 'session' : UI.summary ? 'summary' : UI.rank ? 'rank' : UI.tab;
+  $('#topbar').dataset.screen = document.body.dataset.screen;   // la barre sous le titre garde la couleur de SON écran
   if (S.active) {
     $('#subtitle').textContent = 'Séance en cours';
     $('#title').textContent = S.active.name;
@@ -152,30 +157,58 @@ window.addEventListener('scroll', () => releasePress(true), { passive: true });
    ========================================================= */
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** Copie figée de l'écran qui s'en va : elle glisse hors champ (à gauche si on avance, à droite si on recule). */
-function pageOut(dir) {
+let quietNext = false, quietT = 0;
+function quiet() {
+  document.body.classList.add('no-intro');
+  clearTimeout(quietT); quietT = setTimeout(() => document.body.classList.remove('no-intro'), 700);
+}
+/** Couleurs du moment, figées sur une copie de page (sinon elle prendrait celles du nouvel écran en partant). */
+const COLOR_VARS = ['--a1', '--a2', '--a3', '--glow', '--accent-grad', '--btn1', '--btn2'];
+function freezeColors(el, cols) {
+  const cs = getComputedStyle(document.documentElement);
+  COLOR_VARS.forEach((v) => el.style.setProperty(v, cs.getPropertyValue(v)));
+  if (cols) {   // aperçu d'un autre écran : ses couleurs à lui
+    ['--a1', '--a2', '--a3'].forEach((v, i) => el.style.setProperty(v, cols[i]));
+    el.style.setProperty('--glow', `color-mix(in srgb, ${cols[0]} 70%, transparent)`);
+    el.style.setProperty('--accent-grad', `linear-gradient(90deg, ${cols[1]}, ${cols[0]})`);
+  }
+}
+/** Copie figée de l'écran qui s'en va : elle glisse hors champ (à gauche si on avance, à droite si on recule).
+    from : position de départ en px (balayage en cours) ; sinon animation complète. */
+function pageOut(dir, from = null, dur = 0.44) {
   document.querySelectorAll('.page-out').forEach((e) => e.remove());
   const tb = $('#topbar'), v = $('#view');
   if (!tb || !v || !v.firstChild) return;
   const out = document.createElement('div');
-  out.className = `page-out ${dir}`;
+  out.className = from == null ? `page-out ${dir}` : 'page-out';
   out.setAttribute('aria-hidden', 'true');
   out.style.top = `${-window.scrollY}px`;
+  freezeColors(out);
   const ct = tb.cloneNode(true), cv = v.cloneNode(true);
   [ct, cv, ...ct.querySelectorAll('[id]'), ...cv.querySelectorAll('[id]')].forEach((e) => e.removeAttribute('id'));
   cv.querySelectorAll('canvas').forEach((c) => c.remove());
   cv.className = ''; ct.classList.remove('anim', 'page-fwd', 'page-back');
   out.append(ct, cv);
   document.body.appendChild(out);
-  out.addEventListener('animationend', () => out.remove(), { once: true });
-  setTimeout(() => out.remove(), 1500);   // au cas où l'animation ne se termine pas (onglet caché)
+  const done = () => out.remove();
+  if (from == null) out.addEventListener('animationend', done, { once: true });
+  else {
+    out.style.transform = `translate3d(${from}px,0,0)`;
+    void out.offsetWidth;
+    out.style.transition = `transform ${dur}s cubic-bezier(.22,.8,.24,1)`;
+    out.style.transform = `translate3d(${dir === 'fwd' ? -window.innerWidth : window.innerWidth}px,0,0)`;
+    out.addEventListener('transitionend', done, { once: true });
+  }
+  setTimeout(done, 1500);   // au cas où l'animation ne se termine pas (onglet caché)
 }
 
 /** En-tête d'un onglet (comme render) pour l'aperçu qui suit le doigt. */
 function pageHead(tab) {
   const sub = tab === 'home' ? new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) : '';
   const title = tab === 'home' ? `Salut ${S.settings.name || ''}`.trim() : TITLES[tab];
-  return `<header class="topbar"><div class="eyebrow">${esc(sub)}</div><h1>${esc(title)}</h1></header>`;
+  let badge = '';
+  if (tab === 'home') { const r = rankOf(rankState().lp); badge = `<span class="rank-badge">${emblem(r.t, 46)}<span><b>${r.label}</b><small>${r.lpIn} pts</small></span></span>`; }
+  return `<header class="topbar" data-screen="${tab}"><div class="eyebrow">${esc(sub)}</div><h1>${esc(title)}</h1>${badge}</header>`;
 }
 
 const SW = { x0: 0, y0: 0, t0: 0, dx: 0, lock: null, peek: null, to: null, w: 0, busy: false };
@@ -183,6 +216,18 @@ function swipeAllowed(target) {
   if (SW.busy || S.active || UI.summary || UI.rank || UI.editTpl || !S.onboarded) return false;
   if (!$('#sheet')?.hidden || document.getElementById('celebrate') || document.getElementById('onboard')) return false;
   return !target.closest?.('input, select, textarea, canvas, .rank-spin, .glass-obj, .tabs, [data-noswipe], .sheet');
+}
+function makePeek(tab) {
+  const p = document.createElement('div');
+  p.className = 'page-peek'; p.setAttribute('aria-hidden', 'true');
+  p.innerHTML = pageHead(tab) + `<main>${VIEWS[tab]()}</main>`;
+  freezeColors(p, typeof ambientFor === 'function' ? ambientFor(tab, document.documentElement.classList.contains('dark')).cols : null);
+  document.body.appendChild(p);
+  AFTER[tab]?.();   // graphiques dessinés dans l'aperçu : la page qui arrive est déjà complète
+  // l'objet en verre de l'accueil existe déjà : on le prête à l'aperçu
+  const slot = p.querySelector('[data-glass="hero"]'), o = typeof AMB !== 'undefined' && AMB.objs.hero;
+  if (slot && o) { slot.appendChild(o.cv); slot.classList.add('has-gl'); }
+  return p;
 }
 function swipeMove(dx) {
   const tb = $('#topbar'), v = $('#view');
@@ -192,28 +237,37 @@ function swipeMove(dx) {
   if (SW.peek) SW.peek.style.transform = `translate3d(${(dx < 0 ? SW.w : -SW.w) + x}px,0,0)`;
 }
 function swipeEnd(commit) {
-  const tb = $('#topbar'), v = $('#view'), peek = SW.peek, to = SW.to, dir = SW.dx < 0 ? -1 : 1;
-  const ease = 'transform .3s cubic-bezier(.22,.8,.24,1)';
+  const tb = $('#topbar'), v = $('#view'), peek = SW.peek, to = SW.to, dir = SW.dx < 0 ? -1 : 1, W = SW.w;
+  const ease = 'cubic-bezier(.22,.8,.24,1)';
   SW.busy = true;
-  [tb, v, peek].forEach((e) => { if (e) e.style.transition = ease; });
   if (commit && to) {
-    tb.style.transform = v.style.transform = `translate3d(${dir * SW.w}px,0,0)`;
-    if (peek) peek.style.transform = 'translate3d(0,0,0)';
-  } else {
-    tb.style.transform = v.style.transform = 'translate3d(0,0,0)';
-    if (peek) peek.style.transform = `translate3d(${dir < 0 ? SW.w : -SW.w}px,0,0)`;
+    const x = SW.dx, left = Math.max(0.16, Math.min(0.34, (1 - Math.abs(x) / W) * 0.4));   // le reste du trajet, à vitesse constante
+    pageOut(dir < 0 ? 'fwd' : 'back', x, left);     // l'ancienne page continue depuis le doigt
+    [tb, v].forEach((e) => { e.style.transition = ''; e.style.transform = ''; });
+    buzz(8);
+    if (to === 'food') UI.foodDay = null;
+    UI.tab = to; UI.editTpl = null; UI.rank = false;
+    quietNext = true;
+    render(true, null);                              // la vraie page, construite tout de suite…
+    peek?.remove();
+    const start = (dir < 0 ? W : -W) + x;            // …placée là où était l'aperçu
+    [tb, v].forEach((e) => { e.style.transform = `translate3d(${start}px,0,0)`; });
+    void v.offsetWidth;
+    [tb, v].forEach((e) => { e.style.transition = `transform ${left}s ${ease}`; e.style.transform = 'translate3d(0,0,0)'; });
+    setTimeout(() => { [tb, v].forEach((e) => { e.style.transition = ''; e.style.transform = ''; }); Object.assign(SW, { peek: null, to: null, lock: null, dx: 0, busy: false }); }, left * 1000 + 40);
+    return;
   }
+  [tb, v, peek].forEach((e) => { if (e) e.style.transition = `transform .28s ${ease}`; });
+  tb.style.transform = v.style.transform = 'translate3d(0,0,0)';
+  if (peek) peek.style.transform = `translate3d(${dir < 0 ? W : -W}px,0,0)`;
   setTimeout(() => {
     [tb, v].forEach((e) => { e.style.transition = ''; e.style.transform = ''; });
-    if (commit && to) {
-      buzz(8);
-      if (to === 'food') UI.foodDay = null;
-      UI.tab = to; UI.editTpl = null; UI.rank = false;
-      render(true, null);
-    }
+    // l'objet en verre prêté à l'aperçu revient à sa place
+    const o = typeof AMB !== 'undefined' && AMB.objs.hero, slot = document.querySelector('#view [data-glass="hero"]');
+    if (o && slot && o.cv.parentNode !== slot) slot.appendChild(o.cv);
     peek?.remove();
     Object.assign(SW, { peek: null, to: null, lock: null, dx: 0, busy: false });
-  }, 310);
+  }, 290);
 }
 if (typeof document !== 'undefined' && document.addEventListener) {
   document.addEventListener('touchstart', (e) => {
@@ -231,12 +285,7 @@ if (typeof document !== 'undefined' && document.addEventListener) {
       releasePress(true);
       const i = TAB_ORDER.indexOf(UI.tab), j = i + (dx < 0 ? 1 : -1);
       SW.to = TAB_ORDER[j] || null;
-      if (SW.to) {
-        const p = document.createElement('div');
-        p.className = 'page-peek'; p.setAttribute('aria-hidden', 'true');
-        p.innerHTML = pageHead(SW.to) + `<main>${VIEWS[SW.to]()}</main>`;
-        document.body.appendChild(p); SW.peek = p;
-      }
+      if (SW.to) SW.peek = makePeek(SW.to);
     }
     if (SW.lock !== 'x') return;
     e.preventDefault();
@@ -244,7 +293,7 @@ if (typeof document !== 'undefined' && document.addEventListener) {
     const side = dx < 0 ? 1 : -1, want = TAB_ORDER[TAB_ORDER.indexOf(UI.tab) + side] || null;
     if (want !== SW.to) {
       SW.peek?.remove(); SW.peek = null; SW.to = want;
-      if (want) { const p = document.createElement('div'); p.className = 'page-peek'; p.setAttribute('aria-hidden', 'true'); p.innerHTML = pageHead(want) + `<main>${VIEWS[want]()}</main>`; document.body.appendChild(p); SW.peek = p; }
+      if (want) SW.peek = makePeek(want);
     }
     SW.dx = dx; swipeMove(dx);
   }, { passive: false });
