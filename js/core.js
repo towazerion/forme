@@ -338,7 +338,7 @@ function save() {
     localStorage.setItem(KEY, JSON.stringify(S));
   } catch (e) {
     // mémoire du navigateur pleine : on prévient au lieu de perdre la saisie en silence
-    if (typeof toast === 'function') toast('Mémoire pleine : exporte une sauvegarde dans Réglages');
+    if (typeof toast === 'function') toast('Mémoire pleine : exporte une sauvegarde dans Profil › Réglages › Données');
   }
 }
 

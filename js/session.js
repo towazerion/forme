@@ -24,29 +24,39 @@ function sessionView() {
     const primary = it.setsDone < it.sets
       ? `<button class="primary block big" data-action="set-done" data-i="${i}" ${needW ? 'disabled' : ''}>Série ${it.setsDone + 1} terminée</button>`
       : `<button class="primary block big" data-action="outcome" data-o="done" data-i="${i}">${ic('check')}Exercice réussi</button>`;
+    // en haut, ce qui sert à chaque série ; le reste (échauffement, disques, dernière fois, remplacer) dans « Détails »
+    const warmLeft = warm && wd < warm.length;
+    const peek = [warm ? `échauffement ${Math.min(wd, warm.length)}/${warm.length}` : '', last ? `dernière fois ${last.sets}×${last.reps}${last.w ? ` · ${kg(last.w)} kg` : ''}` : '', !needW && bt !== 'none' ? 'disques' : ''].filter(Boolean);
+    const canSwap = !it.outcome && !it.setsDone;
+    const det = UI.exDetails;
+    const details = peek.length || canSwap || it.fails ? `<div class="ex-det ${det ? 'open' : ''}">
+      <button class="ex-det-h" data-action="ex-details" aria-expanded="${!!det}"><span class="grow"><b>Détails</b><small class="${warmLeft ? 'warm-left' : ''}">${peek.join(' · ') || 'remplacer l\'exercice'}</small></span>${ic('chevR', 'chev')}</button>
+      ${det ? `<div class="ex-det-b">
+        ${canSwap ? `<button class="plain swap" data-action="swap" data-i="${i}">${ic('swap')}Machine prise ? Remplacer</button>` : ''}
+        ${!needW && bt !== 'none' ? platesHTML(it.w, bt) : ''}
+        ${lastTxt ? `<div class="hint with-ic last">${ic('history')}<span>La dernière fois : ${lastTxt}</span></div>` : ''}
+        ${it.fails && !it.outcome ? '<div class="hint">Raté la dernière fois : si tu rates encore, l\'app allégera la charge.</div>' : ''}
+        ${warm ? `<div class="warm ${wd >= warm.length ? 'done' : ''}">
+          <div class="warm-head">${ic('flame')}<b>Échauffement</b><span class="small muted">${wd >= warm.length ? 'fait, place aux séries' : 'touche chaque série faite · 1 min de repos'}</span></div>
+          ${warm.map((x, k) => `<button class="warm-set ${k < wd ? 'on' : ''}" data-action="warm-set" data-i="${i}" data-k="${k}">
+            <span class="warm-check">${ic('check')}</span><b>${x.reps} ×</b><span class="grow">${kg(x.w)} kg</span>${bt !== 'none' ? `<span class="small muted">${plateTxt(x.w, bt)}</span>` : ''}</button>`).join('')}
+        </div>` : ''}
+      </div>` : ''}
+    </div>` : '';
     return `<div class="card ex-open ${pop ? 'pop' : ''}">
       <div class="row between"><span class="sub">Exercice ${i + 1} / ${a.items.length}</span>${it.outcome ? '<span class="pill">modification</span>' : ''}</div>
       <h2 class="ex-name">${esc(it.name)}</h2>
-      ${!it.outcome && !it.setsDone ? `<button class="plain swap" data-action="swap" data-i="${i}">${ic('swap')}Machine prise ? Remplacer</button>` : ''}
-      ${it.orig ? `<div class="sub" style="margin-top:2px">remplace ${esc(it.orig)}</div>` : ''}
+      ${it.orig ? `<div class="sub" style="margin:-10px 0 12px">remplace ${esc(it.orig)}</div>` : ''}
+      ${it.note ? `<div class="note ex-note">${esc(it.note)}</div>` : ''}
       <div class="target">
         <div><div class="big-num">${it.sets}<small>×</small>${it.reps}</div><div class="sub">séries × reps${it.max > it.min ? ` · ${it.min}-${it.max}` : ''}</div></div>
         <div>${needW
           ? `<button class="tinted" data-action="set-w" data-i="${i}">Choisir la charge</button><div class="sub" style="margin-top:6px">1re fois</div>`
           : `<button class="big-num as-btn" data-action="set-w" data-i="${i}" aria-label="Changer la charge">${kg(it.w)}<small>kg</small></button><div class="sub">charge · <button class="plain mini" data-action="plates" data-i="${i}">disques</button></div>`}</div>
       </div>
-      ${!needW && bt !== 'none' ? platesHTML(it.w, bt) : ''}
-      ${lastTxt ? `<div class="hint with-ic last">${ic('history')}<span>La dernière fois : ${lastTxt}</span></div>` : ''}
       ${needW ? '<div class="hint">1re fois : prends une charge qui te laisse 2 à 3 reps en réserve.</div>' : ''}
-      ${it.fails && !it.outcome ? '<div class="hint">Raté la dernière fois : si tu rates encore, l\'app allégera la charge.</div>' : ''}
       ${stagnation(it.name) && !it.outcome && !it.setsDone ? `<div class="stuck"><span class="grow"><b>Tu stagnes sur cet exercice</b><br><span class="small">Pas de progrès depuis 4 séances.</span></span>
         <button class="tinted" data-action="stuck" data-i="${i}">Solutions</button></div>` : ''}
-      ${warm ? `<div class="warm ${wd >= warm.length ? 'done' : ''}">
-        <div class="warm-head">${ic('flame')}<b>Échauffement</b><span class="small muted">${wd >= warm.length ? 'fait, place aux séries' : 'touche chaque série faite · 1 min de repos'}</span></div>
-        ${warm.map((x, k) => `<button class="warm-set ${k < wd ? 'on' : ''}" data-action="warm-set" data-i="${i}" data-k="${k}">
-          <span class="warm-check">${ic('check')}</span><b>${x.reps} ×</b><span class="grow">${kg(x.w)} kg</span>${bt !== 'none' ? `<span class="small muted">${plateTxt(x.w, bt)}</span>` : ''}</button>`).join('')}
-      </div>` : ''}
-      ${it.note ? `<div class="note">${esc(it.note)}</div>` : ''}
       <div class="dots">${dots}</div>
       ${it.setsDone && !it.outcome ? `<button class="plain undo-set" data-action="set-undo" data-i="${i}">${ic('history')}Annuler la dernière série</button>` : ''}
       ${primary}
@@ -56,6 +66,7 @@ function sessionView() {
         <button data-action="outcome" data-o="fail" data-i="${i}">${ic('x')}<span>Raté</span></button>
         <button data-action="outcome" data-o="skip" data-i="${i}">${ic('skip')}<span>Passer</span></button>
       </div>
+      ${details}
     </div>`;
   }).join('');
   const all = doneN === a.items.length;

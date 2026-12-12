@@ -444,7 +444,7 @@ test('durées parlantes', () => {
 });
 test('Progrès sans séance : un mot d\'accueil, pas un mur de zéros', () => {
   const html = T.activityTab();
-  if (!html.includes('empty-hero') || html.includes('Cette semaine') || !html.includes('Badges')) throw new Error('écran vide inattendu');
+  if (!html.includes('empty-hero') || html.includes('Cette semaine') || html.includes('Badges')) throw new Error('écran vide inattendu');
   T.S.sessions = [mkS(today, [])];
   const full = T.activityTab();
   if (full.includes('empty-hero') || !full.includes('Cette semaine') || !full.includes('Historique')) throw new Error('écran rempli inattendu');
@@ -464,8 +464,19 @@ test('Réglages : résumé d\'un exercice, un seul déplié à la fois, objectif
   expect([(html.match(/class="xbody"/g) || []).length, (html.match(/class="xhead"/g) || []).length], [1, t.exercises.length]);
   T.UI.openX = null; T.UI.editTpl = null;
   T.S.settings.plan = [{ date: day(10), kg: 66 }, { date: T.addDays(today, 100), kg: 75 }];
+  T.UI.setOpen = 'goal';
   const st = T.VIEWS.settings();
+  T.UI.setOpen = null;
   if (!st.includes('<span>Objectif</span>') || st.includes('<span>Étape</span>')) throw new Error('libellés de l\'objectif de poids');
+});
+test('Profil : rang, badges, amis et programme visibles, réglages repliés (un seul ouvert)', () => {
+  T.UI.setOpen = null;
+  const html = T.VIEWS.settings();
+  for (const w of ['profile-card', 'Badges', 'id="friends"', 'Défis', 'Programme', 'set-groups']) if (!html.includes(w)) throw new Error('manque ' + w);
+  expect((html.match(/class="set-b"/g) || []).length, 0, 'tout replié');
+  T.UI.setOpen = 'remind';
+  expect((T.VIEWS.settings().match(/class="set-b"/g) || []).length, 1, 'un seul ouvert');
+  T.UI.setOpen = null;
 });
 
 test('service worker : tous les fichiers mis en cache existent, tous les scripts de la page y sont', () => {

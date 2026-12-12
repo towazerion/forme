@@ -17,28 +17,25 @@ VIEWS.home = () => {
     return `<div><div class="d">${DAYS[fromKey(k).getDay()][0]}</div><div class="dot ${done.has(k) ? 'done' : ''} ${k === today ? 'today' : ''}"></div></div>`;
   }).join('');
   const W = weightStatus();
-  const gained = W.now != null && W.start ? W.now - W.start.kg : 0;
-  const toGo = W.final && W.start ? W.final.kg - W.start.kg : 0;
   const st = streak();
   const sessionToday = done.has(today), foodToday = foodStatus(today), weighed = !!W.today;
 
-  // 1. Aujourd'hui : série, les 3 choses du jour, la semaine
-  const task = (ok, icon, label, sub, action, cls = '', more = '') => `<button class="task ${cls} ${ok ? 'ok' : ''}" ${action ? `data-action="${action}"` : 'disabled'}>
-    <span class="task-ic">${ic(ok ? 'check' : icon)}</span><b>${label}</b><small>${sub}</small>${more}</button>`;
+  // 1. Aujourd'hui : la série sur une ligne, les 3 choses du jour en anneaux, la semaine
   const kPct = Math.min(100, Math.round((kcalToday() / S.settings.kcal) * 100));
-  const streakCard = `<div class="card streak-card ${st.todayOn ? 'lit' : ''}">
-    <div class="row nowrap" style="gap:14px">
-      <div class="flame">${ic('flame')}</div>
-      <div class="grow"><div class="streak-n">${st.n}<small> jour${st.n > 1 ? 's' : ''} d'affilée</small></div>
-        <div class="small muted">${st.todayOn ? 'Série validée aujourd\'hui' : st.n ? 'Valide une séance ou tes calories pour la garder' : 'Séance ou calories atteintes : ta série démarre'}${st.best > st.n ? ` · record ${st.best}` : ''}</div></div>
+  const task = (ok, icon, label, sub, action, cls, p) => `<button class="tk ${cls} ${ok ? 'ok' : ''}" ${action ? `data-action="${action}"` : 'disabled'}>
+    <span class="tk-ring" style="--p:${ok ? 100 : p}">${ic(ok ? 'check' : icon)}</span><b>${label}</b><small>${sub}</small></button>`;
+  const streakCard = `<div class="card today-card ${st.todayOn ? 'lit' : ''}">
+    <div class="today-h"><span class="sub">Aujourd'hui</span>
+      <span class="streak-line ${st.n ? 'on' : ''}">${ic('flame')}${st.n ? `${st.n} jour${st.n > 1 ? 's' : ''} d'affilée` : 'Lance ta série'}${st.best > st.n ? `<small> · record ${st.best}</small>` : ''}</span></div>
+    <div class="tks">
+      ${task(sessionToday, 'dumbbell', 'Séance', sessionToday ? 'faite' : 'à faire', sessionToday ? '' : 'hero-open', 't-sess', 0)}
+      ${task(foodToday === 'ok', 'food', 'Calories', foodToday === 'ok' ? 'atteintes' : `${kcalToday()} / ${S.settings.kcal}`, 'meal-add', 't-food', kPct)}
+      ${task(weighed, 'scale', 'Pesée', weighed ? `${kg(W.today.kg)} kg` : W.now != null ? `objectif ${W.final ? kg(W.final.kg) : '–'} kg` : 'à faire', 'weigh', 't-weigh', 0)}
     </div>
-    <div class="tasks">
-      ${task(sessionToday, 'dumbbell', 'Séance', sessionToday ? 'faite' : 'à faire', sessionToday ? '' : 'hero-open', 't-sess')}
-      ${task(foodToday === 'ok', 'food', 'Calories', foodToday === 'ok' ? 'atteintes' : `${kcalToday()} / ${S.settings.kcal}`, 'meal-add', 't-food', foodToday === 'ok' ? '' : `<i class="task-bar"><i style="width:${kPct}%"></i></i>`)}
-      ${task(weighed, 'scale', 'Pesée', weighed ? `${kg(W.today.kg)} kg` : 'à faire', 'weigh', 't-weigh')}
-    </div>
-    <div class="week-strip"><span class="small muted">Semaine</span><div class="week mini">${week}</div><span class="pill ${nWeek >= S.settings.perWeek ? 'green' : ''}">${nWeek}/${S.settings.perWeek}</span></div>
+    <div class="week-strip"><div class="week mini">${week}</div><span class="pill ${nWeek >= S.settings.perWeek ? 'green' : ''}">${nWeek}/${S.settings.perWeek}</span></div>
+    ${!st.todayOn ? `<p class="today-hint">${st.n ? 'Une séance ou tes calories aujourd\'hui gardent ta série.' : 'Une séance ou tes calories atteintes : ta série démarre.'}</p>` : ''}
     ${challengeLine()}
+    ${nutritionAdvice() ? `<button class="today-hint link" data-action="goto" data-tab="food">${ic('bulb')}Un conseil nutrition t'attend</button>` : ''}
   </div>`;
 
   // 2. Prochaine séance : repliée (nom, durée, muscles, Démarrer), dépliable pour voir les exercices
@@ -63,16 +60,8 @@ VIEWS.home = () => {
         <button class="hero-other" data-action="other-session">${ic('swap')}<span>Autre<br>séance</span></button></div>
     </div>` : `<div class="card empty-card">${glassSlot('empty', 'empty-obj')}<p class="empty" style="margin-top:6px">Aucune séance dans ton programme.</p><button class="tinted block" style="margin-top:10px" data-action="goto" data-tab="settings">Créer mon programme</button></div>`;
 
-  // 3. Poids : une ligne, la barre, l'écart
+  // le poids détaillé est dans Progrès › Corps ; ici, seulement l'essentiel (anneau « Pesée »)
   return `${backupUrgent() ? backupCard() : ''}${hero}${streakCard}
-  <button class="card weight-card" data-action="goto" data-tab="progress" data-p="body" aria-label="Poids : voir ma courbe">
-    <div class="row between nowrap"><div><div class="sub">Poids</div><div class="metric">${W.now != null ? kg(W.now) : '–'}<small>kg</small></div></div>
-      <div style="text-align:right"><div class="sub">Objectif</div><div class="metric dim">${W.final ? kg(W.final.kg) : '–'}<small>kg</small></div></div></div>
-    <div style="margin:12px 0 6px">${bar(gained, toGo)}</div>
-    <div class="row between small muted"><span>${gained >= 0 ? '+' : ''}${kg(gained)} kg sur ${kg(toGo)}</span>
-      <span style="color:${W.gap == null ? 'inherit' : W.gap >= -0.2 ? 'var(--green-ink)' : 'var(--orange-ink)'}">${W.gap == null ? '' : W.gap >= -0.2 ? 'dans les temps' : `${kg(-W.gap)} kg de retard`}</span></div>
-    ${nutritionAdvice() ? `<div class="note info" style="margin-top:10px">${ic('bulb')}Un conseil nutrition t'attend dans l'onglet Nutrition.</div>` : ''}
-  </button>
   ${backupDue() && !backupUrgent() ? backupCard() : ''}`;
 };
 

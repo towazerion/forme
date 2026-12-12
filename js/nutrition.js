@@ -235,9 +235,8 @@ function snacksCard(v) {
   // 4 idées qui changent chaque jour
   const seed = daysBetween('2026-01-01', dk());
   const pick = [...Array(4)].map((_, i) => SNACKS[(seed * 3 + i * 7) % SNACKS.length]).filter((x, i, a) => a.indexOf(x) === i);
-  return `<div class="card ${need ? 'snacks-need' : ''}">
-    <h2 class="with-ic" style="margin-bottom:4px">${ic('bulb', 'gold')}${need ? 'Il te manque des calories ?' : 'Idées pour atteindre tes calories'}</h2>
-    <p class="small muted" style="margin-bottom:4px">${need ? 'Une de ces collations avant de dormir suffit souvent.' : 'Des collations faciles, qui calent peu. Elles changent chaque jour.'}</p>
+  return `<div class="snacks">
+    <p class="small muted center" style="margin:4px 0 6px">${need ? 'Une de ces collations avant de dormir suffit souvent.' : 'Des collations faciles, qui calent peu. Elles changent chaque jour.'}</p>
     ${pick.map((s) => `<div class="list-item snack"><span class="grow"><b>${esc(s.n)}</b><br><span class="small muted">${esc(s.d)}</span></span>
       <span class="snack-kcal"><b>${s.kcal}</b><small>kcal</small><small>${s.p} g prot.</small></span>
       <button class="icon add-snack" data-action="meal-pick" data-name="${esc(s.n)}" data-kcal="${s.kcal}" data-p="${s.p}" aria-label="Ajouter ${esc(s.n)}">${ic('plus')}</button></div>`).join('')}
@@ -288,13 +287,10 @@ VIEWS.food = () => {
         ${ms.map((m) => `<button class="meal-row" data-action="meal-edit" data-id="${m.id}" aria-label="${esc(m.name)}, ${m.kcal} kcal : modifier ou supprimer"><span class="grow"><b>${esc(m.name)}</b>${mealQty(m) ? ` <span class="pill">${mealQty(m)}</span>` : ''}${m.p ? `<br><span class="small muted">${m.p} g de protéines</span>` : ''}</span>
           <span class="meal-kcal">${m.kcal}<small>kcal</small></span>${ic('chevR', 'chev')}</button>`).join('')}</div>`;
     }).join('')}</div>` : ''}
+    <div class="quick-rate"><span class="small muted">Sans tout noter, ta journée${!v && status ? ` <span class="nowrap">(repas : ${{ ok: 'atteint', mid: 'presque' }[status] || ''})</span>` : ''} :</span>
+      <div class="seg mini">${opt('ok', 'Atteint', 'check')}${opt('mid', 'Presque', 'minus')}${opt('no', 'Non', 'x')}</div></div>
+    <button class="snack-btn ${v === 'mid' || v === 'no' || status === 'mid' ? 'need' : ''}" data-action="snacks-open">${ic('bulb')}<span class="grow">${v === 'mid' || v === 'no' || status === 'mid' ? 'Il te manque des calories ? Idées de collations' : 'Idées de collations pour atteindre tes calories'}</span>${ic('chevR', 'chev')}</button>
   </div>
-  <div class="card">
-    <h2 style="margin-bottom:2px">Pas envie de tout noter ?</h2>
-    <p class="small muted" style="margin-bottom:10px">Dis juste comment s'est passée ta journée.${!v && status ? ` D'après tes repas : ${{ ok: 'atteint', mid: 'presque' }[status] || ''}.` : ''}</p>
-    <div class="seg">${opt('ok', 'Atteint', 'check')}${opt('mid', 'Presque', 'minus')}${opt('no', 'Non', 'x')}</div>
-  </div>
-  ${snacksCard(v || status)}
   ${adv ? `<div class="card"><h2 style="margin-bottom:4px">Conseil</h2><div class="note ${adv.tone}">${esc(adv.text)}</div>
     ${adv.action ? `<button class="tinted block" style="margin-top:10px" data-action="${adv.action}">${esc(adv.label)}</button>` : ''}</div>` : ''}
   <div class="card">
@@ -304,3 +300,11 @@ VIEWS.food = () => {
     <div class="legend" style="margin-top:12px"><span><i style="background:var(--green)"></i>atteint</span><span><i style="background:var(--orange)"></i>presque</span><span><i style="background:#aeaeb2"></i>non</span></div>
   </div>`;
 };
+
+/** Idées de collations dans une feuille du bas (au lieu d'une grande carte dans la page). */
+function openSnacks() {
+  const v = S.food[fday()] || foodStatus(fday());
+  $('#sheet-title').textContent = v === 'mid' || v === 'no' ? 'Il te manque des calories ?' : 'Idées de collations';
+  $('#sheet-body').innerHTML = snacksCard(v);
+  showSheet();
+}

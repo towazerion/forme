@@ -1504,3 +1504,78 @@ html.dark .cel-rays { opacity: .35; }
 /* texte discret : au moins 3:1 même sur l'aurore la plus vive (calculé : 3,6:1 en clair, 3,4:1 en sombre) */
 :root { --faint: rgba(21, 19, 27, .53); }
 html.dark { --faint: rgba(245, 242, 255, .53); }
+
+/* =========================================================
+   v34 : réorganisation des écrans (Profil, carte « Aujourd'hui », Nutrition et séance resserrées)
+   ========================================================= */
+/* Accueil : carte « Aujourd'hui » */
+.today-card { padding: 16px 16px 14px; }
+.today-h { display: flex; justify-content: space-between; align-items: center; margin: 0 2px 12px; }
+.streak-line { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 680; color: var(--muted); }
+.streak-line .ic { width: 16px; height: 16px; margin: 0; }
+.streak-line.on { color: var(--text); }
+.streak-line.on .ic { color: #ff8a3d; }
+.today-card.lit .streak-line .ic { fill: rgba(255, 138, 61, .35); }
+.streak-line small { font-weight: 600; color: var(--muted); }
+.tks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.tk { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 1px; padding: 6px 2px 4px; min-height: 0; background: none; box-shadow: none; border-radius: 20px; color: var(--text); }
+.tk:disabled { opacity: 1; }
+.tk .tk-ring { --p: 0; --c: #2f6bea; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; margin-bottom: 7px; position: relative; color: var(--c); }
+.tk .tk-ring::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--c) calc(var(--p) * 1%), var(--fill) 0);
+  -webkit-mask: radial-gradient(circle, transparent 22px, #000 22.6px); mask: radial-gradient(circle, transparent 22px, #000 22.6px); }
+.tk .tk-ring .ic { position: relative; width: 21px; height: 21px; margin: 0; }
+.tk.ok .tk-ring { color: #fff; }
+.tk.ok .tk-ring::before { -webkit-mask: none; mask: none; background: var(--c); box-shadow: 0 6px 16px -6px var(--c); }
+.tk b { font-size: 13.5px; font-weight: 680; }
+.tk small { font-size: 12px; font-weight: 580; color: var(--muted); }
+.tk.t-sess .tk-ring { --c: #2f6bea; } .tk.t-food .tk-ring { --c: #ea7a12; } .tk.t-weigh .tk-ring { --c: #1f9d57; }
+html.dark .tk.t-sess .tk-ring { --c: #7da8ff; } html.dark .tk.t-food .tk-ring { --c: #ff9a52; } html.dark .tk.t-weigh .tk-ring { --c: #4fd08a; }
+html.dark .tk.ok .tk-ring { color: #0b0a10; }
+.today-card .week-strip { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--hair); }
+.today-card .week-strip .week { flex: 1; }
+.today-hint { display: flex; align-items: center; gap: 7px; margin: 10px 2px 0; font-size: 13px; color: var(--muted); }
+button.today-hint { width: 100%; min-height: 0; padding: 8px 0 0; background: none; box-shadow: none; font-weight: 620; color: var(--text); }
+.today-hint .ic { width: 16px; height: 16px; margin: 0; color: #e0a100; }
+
+/* Profil */
+.profile-card { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; color: inherit; font: inherit; padding: 16px; }
+.profile-card .emblem { width: 66px; height: 66px; flex: none; }
+.profile-card .grow { display: flex; flex-direction: column; gap: 4px; }
+.p-rank { font-size: 24px; font-weight: 750; letter-spacing: -.035em; line-height: 1.1; }
+.profile-card .bar { height: 6px; margin: 4px 0 2px; }
+.profile-card .chev, .set-h .chev { width: 18px; height: 18px; color: var(--faint); flex: none; margin: 0; }
+.set-groups { padding: 4px 16px; }
+.set-g + .set-g { border-top: 1px solid var(--hair); }
+.set-h { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 0; padding: 14px 0; text-align: left; background: none; box-shadow: none; color: var(--text); border-radius: 0; }
+.set-h > .ic:first-child { width: 20px; height: 20px; margin: 0; color: var(--muted); flex: none; }
+.set-h .grow { display: flex; flex-direction: column; }
+.set-h b { font-weight: 660; }
+.set-h small { font-size: 12.5px; font-weight: 560; color: var(--muted); }
+.set-g .chev { transition: transform .35s var(--spring); }
+.set-g.open .chev { transform: rotate(90deg); }
+.set-b { padding: 2px 0 16px; animation: fade .3s var(--ease); }
+
+/* Nutrition : notation rapide en ligne, idées de collations en feuille */
+.quick-rate { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--hair); }
+.quick-rate .seg.mini { display: flex; gap: 4px; margin: 0; }
+.quick-rate .seg.mini button { min-height: 36px; padding: 0 10px; font-size: 12.5px; flex-direction: row; gap: 5px; }
+.quick-rate .seg.mini .ic { width: 14px; height: 14px; margin: 0; }
+.snack-btn { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 10px; min-height: 48px; padding: 0 14px; text-align: left; font-size: 14px; font-weight: 640;
+  background: var(--fill-2); box-shadow: inset 0 0 0 1px var(--hair); border-radius: 16px; }
+.snack-btn > .ic:first-child { width: 18px; height: 18px; margin: 0; color: #e0a100; }
+.snack-btn .chev { width: 16px; height: 16px; margin: 0; color: var(--faint); }
+.snack-btn.need { box-shadow: inset 0 0 0 1.5px rgba(255, 149, 0, .55); }
+.nowrap { white-space: nowrap; }
+
+/* Séance : ligne « Détails » repliable */
+.ex-note { margin: -8px 0 12px; }
+.ex-det { margin-top: 12px; border-top: 1px solid var(--hair); }
+.ex-det-h { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 0; padding: 12px 2px 2px; text-align: left; background: none; box-shadow: none; color: var(--text); }
+.ex-det-h .grow { display: flex; flex-direction: column; }
+.ex-det-h b { font-weight: 660; font-size: 14px; }
+.ex-det-h small { font-size: 12.5px; color: var(--muted); font-weight: 560; }
+.ex-det-h small.warm-left { color: var(--orange-ink); }
+.ex-det-h .chev { width: 16px; height: 16px; margin: 0; color: var(--faint); transition: transform .35s var(--spring); }
+.ex-det.open .ex-det-h .chev { transform: rotate(90deg); }
+.ex-det-b { padding-top: 6px; animation: fade .3s var(--ease); }
+.ex-det-b .swap { margin: 4px 0 6px; }

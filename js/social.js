@@ -164,7 +164,7 @@ function openNewChallenge() {
 function pickChallenge(t, g, s, e, x = '') {
   const cfg = { s: { step: 1, min: 1, max: 60, unit: 'séances', sub: chPeriodTxt(s, e) }, v: { step: 1, min: 1, max: 500, unit: 'tonnes', sub: chPeriodTxt(s, e) }, l: { step: 1, min: 2, max: 50, unit: '% de force', sub: `${x} · ${chPeriodTxt(s, e)}` } }[t];
   openStepper({ title: 'Ton objectif', value: g, ok: 'Créer le défi', ...cfg,
-    onOk: (v) => { const c = addChallenge(t, v, s, e, x); UI.tab = 'progress'; UI.pTab = 'friends'; render(); openChallenge(c.id); toast('Défi créé'); } });
+    onOk: (v) => { const c = addChallenge(t, v, s, e, x); UI.tab = 'settings'; UI.editTpl = null; render(); openChallenge(c.id); toast('Défi créé'); } });
 }
 const chPeriodTxt = (s, e) => `du ${fmtDate(s, { day: 'numeric', month: 'long' })} au ${fmtDate(e, { day: 'numeric', month: 'long' })}`;
 
@@ -245,7 +245,7 @@ function handleIncoming(text, quiet = false) {
     const { c, peer } = P, have = o.challenges.find((x) => x.id === c.id);
     if (have) {
       if (peer && peer.pid !== o.pid) { have.peers = have.peers || {}; have.peers[peer.pid] = { n: peer.n, v: peer.v, at: dk() }; save(); toast(`Score de ${peer.n} mis à jour`); }
-      UI.tab = 'progress'; UI.pTab = 'friends'; if (!S.active) render(); openChallenge(have.id);
+      UI.tab = 'settings'; UI.editTpl = null; if (!S.active) render(); openChallenge(have.id);
       return true;
     }
     if (c.e < dk()) { toast('Ce défi est déjà terminé'); return false; }
@@ -331,7 +331,7 @@ function friendsTab() {
 
 /* Actions de cet écran ; main.js les ajoute à la carte ACTIONS. */
 const ACTIONS_SOCIAL = {
-  'friends-open': () => { UI.tab = 'progress'; UI.pTab = 'friends'; UI.rank = false; render(true, 'fwd'); },
+  'friends-open': () => { UI.tab = 'settings'; UI.editTpl = null; UI.rank = false; render(true, 'fwd'); requestAnimationFrame(() => $('#friends')?.scrollIntoView({ block: 'start' })); },
   'ch-new': () => openNewChallenge(),
   'ch-pick': (el) => pickChallenge(el.dataset.t, +el.dataset.g, el.dataset.s, el.dataset.e),
   'ch-lift': () => openChoices('Sur quel exercice ?', (UI.chLifts || []).map((n) => ({ action: 'ch-lift-pick', data: { x: n }, html: `<b>${esc(n)}</b><span class="small muted">force max estimée : ${kg(bestE1rm(n))} kg</span>` }))),
@@ -354,7 +354,7 @@ const ACTIONS_SOCIAL = {
       o.challenges.push({ ...P.c, by: P.peer?.n || '', mine: false, peers: P.peer && P.peer.pid !== o.pid ? { [P.peer.pid]: { n: P.peer.n, v: P.peer.v, at: dk() } } : {}, at: dk() });
       save();
     }
-    UI.incoming = null; closeSheet(); UI.tab = 'progress'; UI.pTab = 'friends';
+    UI.incoming = null; closeSheet(); UI.tab = 'settings'; UI.editTpl = null;
     if (!S.active) render(true); toast('Défi relevé. À toi de jouer !'); buzz([30, 40, 60]);
   },
   'profile-link': () => openShareLink({ title: 'Envoyer mon résumé', url: profileLink(), text: `Mon résumé Forme : on compare ?`,

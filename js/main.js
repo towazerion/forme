@@ -10,7 +10,7 @@ const OB = [
   { art: () => `${glassSlot('ob', 'ob-obj', 'data-shape="haltere" data-c1="#ff5d73" data-c2="#ff9a3d" data-spin="2.5"')}
       <div class="ob-outcomes">${[['check', 'Série faite'], ['plus', 'Trop facile'], ['x', 'Raté']].map(([i, l]) => `<span>${ic(i)}${l}</span>`).join('')}</div>`,
     t: 'Tu valides, l\'app s\'adapte', p: 'Le repos se lance tout seul après chaque série. Selon tes réponses, les reps puis la charge montent, ou l\'app allège : rien à calculer. Séances et progrès te font monter en rang.' },
-  { art: () => '', t: 'Ton profil', p: 'Pour te saluer et régler ton objectif de poids. Tout se change ensuite dans Réglages.', name: true },
+  { art: () => '', t: 'Ton profil', p: 'Pour te saluer et régler ton objectif de poids. Tout se change ensuite dans l\'onglet Profil.', name: true },
 ];
 
 function profileFields() {
@@ -64,7 +64,7 @@ function renderTabs() {
   const nav = $('#tabs');
   if (!nav.dataset.ready) {
     nav.innerHTML = '<span class="tab-ind" aria-hidden="true"></span>' + TABS.map(([id, label]) => `<button data-action="goto" data-tab="${id}">
-      ${ic(id)}<span>${label}</span></button>`).join('');
+      ${ic(id === 'settings' ? 'user' : id)}<span>${label}</span></button>`).join('');
     nav.dataset.ready = '1';
   }
   nav.style.setProperty('--i', TABS.findIndex(([id]) => id === UI.tab));
@@ -186,6 +186,9 @@ const ACTIONS = {
   'measure-del': () => { S.measures = S.measures.filter((m) => m.date !== dk()); save(); closeSheet(); render(); toast('Mesure supprimée'); },
   'measure-key': (el) => { UI.mKey = el.dataset.k; render(); },
   ptab: (el) => { UI.pTab = el.dataset.t; buzz(6); render(true); },
+  'snacks-open': () => openSnacks(),
+  'ex-details': () => { UI.exDetails = !UI.exDetails; buzz(6); render(); },
+  'set-open': (el) => { UI.setOpen = UI.setOpen === el.dataset.k ? null : el.dataset.k; buzz(6); render(); },
   more: (el) => { UI[el.dataset.k] = !UI[el.dataset.k]; render(); },
   'hist-more': () => { UI.histN = (UI.histN || 6) + 20; render(); },
   'session-open': (el) => openSession(el.dataset.id),

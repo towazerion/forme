@@ -14,12 +14,12 @@ L'app dit quoi faire, l'utilisateur valide. Pendant l'entraînement, on ne saisi
 ### Accueil
 - La prochaine séance, repliée : nom, durée estimée, muscles travaillés, « Démarrer » et « Autre séance » côte à côte. Un geste la déplie pour voir tous les exercices (l'app s'en souvient). Son objet en verre 3D (haltère pour pousser, kettlebell pour tirer, disque pour les jambes) se tourne du doigt.
 - La série (streak) : un jour compte s'il y a une séance validée ou les calories atteintes. Paliers fêtés à 3, 7, 14, 30, 50, 100, 200 et 365 jours.
-- Les 3 choses du jour : séance (déplie la séance), calories (ouvre l'ajout de repas), pesée. Puis la semaine en points.
-- Le poids vers l'objectif ; un geste ouvre Progrès. Les progrès par exercice sont dans Progrès.
+- Une seule carte « Aujourd'hui » : la série sur une ligne, les 3 choses du jour en anneaux (séance, calories, pesée ; chacun ouvre son action), puis la semaine en points.
+- Le poids détaillé (objectif, « dans les temps ») est dans Progrès › Corps ; l'accueil n'en montre que la pesée du jour.
 - Un rappel de sauvegarde si la dernière date de plus de 14 jours.
 
 ### Nutrition (onglet séparé)
-- Les repas du jour : anneau de calories, reste à manger, protéines, glucides et lipides. « Ajouter un repas » propose tes repas fréquents, une liste d'aliments et plats courants et les collations ; on peut aussi saisir un repas perso.
+- Les repas du jour : anneau de calories, reste à manger, protéines, glucides et lipides. Dans la même carte : noter sa journée sans tout détailler (Atteint, Presque, Non) et les idées de collations, qui s'ouvrent dans une feuille du bas. « Ajouter un repas » propose tes repas fréquents, une liste d'aliments et plats courants et les collations ; on peut aussi saisir un repas perso.
 - La recherche (sans accents : « pates » trouve « Pâtes ») fouille aussi la table officielle **Ciqual 2025** de l'Anses, intégrée à l'app (`js/foods.js` et `js/ciqual.js`, marche hors ligne ; la grande table ne se charge qu'à la première recherche) : 171 aliments courants avec un nom court et une portion habituelle, puis les ~3 100 autres aliments de la table (pour 100 g). Source : Anses, Table de composition nutritionnelle des aliments Ciqual 2025, licence ouverte Etalab (https://ciqual.anses.fr). Quelques produits absents de la table (whey, caséine, gainer, skyr, barre protéinée…) gardent des valeurs moyennes du commerce.
 - Chaque aliment se règle en portions (½, 1, 1½…) ; ceux qui se pèsent (riz, pâtes, viande, produits scannés…) se règlent aussi en grammes : ± 10 g, des raccourcis (100, 200, 300 g…) ou la quantité tapée au clavier. Les calories s'affichent en direct. Toucher un repas du jour permet de corriger sa quantité ou de le supprimer.
 - « Créer un repas perso » ouvre un petit formulaire (le nom reprend la recherche en cours). Un repas perso peut recevoir son poids, pour le régler ensuite en grammes.
@@ -38,7 +38,7 @@ L'app dit quoi faire, l'utilisateur valide. Pendant l'entraînement, on ne saisi
   On ne propose pas de changer l'objectif plus d'une fois toutes les 2 semaines.
 
 ### Séance
-- Un exercice à la fois, avec le rappel de « la dernière fois ». Les issues sont écrites en toutes lettres : « Tout fait », « Trop facile », « Raté », « Passer ».
+- Un exercice à la fois. En haut, ce qui sert à chaque série : l'objectif, le gros bouton, les issues. Échauffement, disques, « la dernière fois » et « remplacer » sont dans une ligne « Détails » qui les résume (l'échauffement restant s'affiche en orange). Les issues sont écrites en toutes lettres : « Tout fait », « Trop facile », « Raté », « Passer ».
 - « Série n terminée » lance le repos. « Annuler la dernière série » corrige un appui de trop.
 - Minuteur de repos : un fil de progression, « −15 » et « +15 » secondes, « Passer » ; bip et vibration sur les 3 dernières secondes.
 - Échauffement calculé avant le 1er exercice lourd et le 1er exercice de chaque gros muscle (2 à 3 séries légères à cocher, hors progression).
@@ -58,7 +58,7 @@ Un exercice stagne quand il n'a battu aucune meilleure performance (charge × (1
 - **Dans Progrès**, une carte « À surveiller » liste les exercices concernés.
 
 ### Présentation
-Trois étapes au premier lancement : ce que fait l'app (logo), comment on s'en sert (« Série faite », « Trop facile », « Raté » et la progression automatique, avec l'haltère en verre à faire tourner), puis le profil (prénom, poids, objectif). « Passer » est toujours là ; on la revoit depuis Réglages.
+Trois étapes au premier lancement : ce que fait l'app (logo), comment on s'en sert (« Série faite », « Trop facile », « Raté » et la progression automatique, avec l'haltère en verre à faire tourner), puis le profil (prénom, poids, objectif). « Passer » est toujours là ; on la revoit depuis Profil › Réglages › Général.
 
 ### Progression (double progression)
 Chaque exercice a une fourchette de reps (min–max).
@@ -100,11 +100,10 @@ Le rang est recalculé depuis l'historique : rien n'est stocké en plus. Les pro
 - Photos mensuelles, avec une comparaison avant / maintenant.
 - Dans l'historique, une séance notée par erreur peut être supprimée (elle sort du rang et de la série ; les charges déjà ajustées restent).
 
-### Progrès (quatre onglets)
-- **Activité** : d'abord le calendrier de régularité des 18 dernières semaines (toucher un jour ouvre la séance), puis la semaine, les semaines d'affilée à l'objectif, le bilan du mois comparé au mois d'avant, les badges, et l'historique. Toucher une séance ouvre son détail (durée, séries, tonnage, chaque exercice) avec « Partager » et « Supprimer ».
+### Progrès (trois onglets)
+- **Activité** : d'abord le calendrier de régularité des 18 dernières semaines (toucher un jour ouvre la séance), puis la semaine, les semaines d'affilée à l'objectif, le bilan du mois comparé au mois d'avant et l'historique. Toucher une séance ouvre son détail (durée, séries, tonnage, chaque exercice) avec « Partager » et « Supprimer ».
 - **Muscles** : récupération par muscle sur une silhouette anatomique face et dos, séries par muscle sur 7 jours comparées à la fourchette conseillée, courbe de force, records (les 5 meilleurs, puis « Voir les … »), exercices qui stagnent.
-- **Corps** : courbe de poids, mensurations (bras, poitrine, taille, cuisse, une fois par mois, avec une lecture « muscle ou gras ? »), photos.
-- **Amis** : défis, comparaison avec un ami, images à partager (voir ci-dessous).
+- **Corps** : poids actuel et objectif (« dans les temps » ou retard) avec « Me peser », courbe de poids, mensurations (bras, poitrine, taille, cuisse, une fois par mois, avec une lecture « muscle ou gras ? »), photos.
 
 ### Muscles : couleurs et silhouette (`js/core.js`)
 - **Une couleur par groupe musculaire**, rangée par famille : pousser en tons chauds (pectoraux rouge, épaules orange, triceps ambre), tirer en tons froids (dos bleu et indigo, biceps violet), jambes en verts et bleu-vert, fessiers rose. Les teintes sont des variables CSS (`--m-pecs`…), avec une version claire et une version sombre. On les retrouve dans les icônes, les listes et le graphique « Séries par muscle ». La carte de récupération garde ses couleurs d'état (prêt, en récupération, fatigué).
@@ -115,7 +114,7 @@ Tout marche **sans compte ni serveur**. Ce qui s'échange tient dans un lien (ou
 - **Défis** : « 12 séances en décembre », « 30 tonnes en 30 jours », « +10 % de force sur un exercice ». Deux gestes pour en créer un (un modèle, puis l'objectif). Un défi sert aussi d'objectif mensuel personnel. « Inviter un ami » donne un lien : il l'ouvre, le défi s'ajoute chez lui. Chacun calcule son score sur son téléphone, à partir de ses propres séances ; le classement se met à jour quand on se renvoie le lien (il contient le défi et le score du moment, rien d'autre). Un défi en cours apparaît en une ligne sur l'accueil ; un défi réussi est fêté.
 - **Comparaison** : « Mon résumé » donne un lien qui contient seulement des totaux (points de rang, séances, régularité, tonnage, records, badges, force max estimée de 6 exercices). **Jamais** le détail des séances, le poids du corps, les repas, les mensurations ni les photos. L'ami l'ouvre et voit la comparaison ; il peut le garder dans ses amis et renvoyer le sien.
 - **Carte profil** et **bilan du mois** : deux images (1080 × 1350) dans le style de l'image de séance. Carte profil : rang, chiffres, régularité sur 16 semaines, meilleurs records, badges. Bilan du mois : chiffres, calendrier du mois, faits marquants.
-- Un lien reçu ouvre l'app (ou se colle dans Progrès › Amis). Son contenu voyage après le « # » de l'adresse : il n'est pas envoyé au serveur qui héberge l'app. Tout ce qui vient d'un lien est vérifié et borné avant d'entrer dans les données.
+- Un lien reçu ouvre l'app (ou se colle dans Profil › Amis et défis). Son contenu voyage après le « # » de l'adresse : il n'est pas envoyé au serveur qui héberge l'app. Tout ce qui vient d'un lien est vérifié et borné avant d'entrer dans les données.
 
 ### Partager une séance
 À la fin d'une séance ou depuis son détail : une image (1080 × 1350) avec le nom, la durée, les séries, le tonnage, les exercices et les records. « Partager » ouvre la feuille de partage du téléphone ; sinon « Enregistrer l'image ». Rien ne part sans ce geste.
@@ -123,7 +122,9 @@ Tout marche **sans compte ni serveur**. Ce qui s'échange tient dans un lien (ou
 ### Badges
 15 badges calculés à partir de l'historique (nombre de séances, tonnes soulevées, records, semaines d'affilée…). Ceux gagnés pendant une séance s'affichent sur le bilan de fin.
 
-### Réglages
+### Profil (ancien onglet Réglages)
+En haut, ce qui se partage et se compare : le rang (il ouvre l'écran du rang), les badges, puis « Amis et défis ». En dessous, le programme, puis les réglages rangés par thème et repliés (Objectif et nutrition, Général, Rappels, Données ; un seul ouvert à la fois, chacun résumé sur sa ligne).
+
 C'est le seul endroit où l'on modifie quelque chose :
 - programme et fourchettes de reps. Dans une séance, chaque exercice tient sur une ligne (nom et résumé) ; on le touche pour le déplier, le régler, le monter, le descendre ou le retirer. « + Nouvelle séance » part d'un modèle (Push, Pull, Legs, Upper, Lower, Full body) ou d'une séance vide ; « Ajouter un exercice » ouvre la liste par muscle avec icônes et recherche, avec les charges déjà connues ;
 - objectif de poids ;
@@ -142,8 +143,8 @@ En plus, l'app garde toute seule une copie de la veille sur le téléphone : si 
 
 ### Apparence
 - Identité « Aurore » : des cartes en verre dépoli posées sur une aurore qui bouge lentement. L'aurore prend les couleurs des muscles de la séance (accueil : la prochaine séance ; en séance : l'exercice en cours), et respire pendant le repos. Le reste de l'interface reste noir et blanc : la couleur dit seulement quelle séance c'est. Le fond reste discret, derrière le contenu ; le reflet des cartes suit le doigt.
-- Fond animé et objets 3D en WebGL (`js/fx.js`, sans bibliothèque) : une seule boucle d'animation, à 30 images par seconde pour le fond, en pause hors écran et app cachée. Il se fige si le téléphone demande moins d'animations, se coupe dans Réglages > Général > Fond animé, et sans WebGL l'app garde des halos en CSS.
-- Thème clair ou sombre : « Auto » suit le réglage du téléphone, ou on le force dans Réglages > Général > Thème.
+- Fond animé et objets 3D en WebGL (`js/fx.js`, sans bibliothèque) : une seule boucle d'animation, à 30 images par seconde pour le fond, en pause hors écran et app cachée. Il se fige si le téléphone demande moins d'animations, se coupe dans Profil › Réglages › Général › Fond animé, et sans WebGL l'app garde des halos en CSS.
+- Thème clair ou sombre : « Auto » suit le réglage du téléphone, ou on le force dans Profil › Réglages › Général › Thème.
 - Police Inter intégrée à l'app (licence SIL OFL) : même rendu hors ligne, aucun appel à Google.
 - Textes contrastés, boutons d'au moins ~44 px sous le doigt, boutons-icônes nommés pour les lecteurs d'écran.
 
@@ -182,6 +183,6 @@ Vérifie la progression, les rangs, la série, les calories, les disques, l'éch
 - L'app s'ouvre toujours tout de suite depuis le téléphone (même avec un réseau faible) ; la nouvelle version se télécharge en arrière-plan, puis une barre « Nouvelle version prête » propose de l'appliquer.
 - Rappel de sauvegarde chaque semaine (en haut de l'accueil, en orange, après 2 semaines) et à la fin des séances.
 - Les données restent sur le téléphone, liées à l'adresse : ne jamais changer l'adresse du site.
-- Ne pas désinstaller l'app ni vider les données de Chrome sans une sauvegarde (Réglages > Sauver).
+- Ne pas désinstaller l'app ni vider les données de Chrome sans une sauvegarde (Profil › Réglages › Données › Sauver).
 - Toute nouvelle version doit savoir lire les anciennes données (voir `migrate()` et `load()`).
-- Aucune donnée personnelle dans le code : tout se règle à la présentation ou dans Réglages.
+- Aucune donnée personnelle dans le code : tout se règle à la présentation ou dans Profil.

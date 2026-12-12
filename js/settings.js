@@ -6,7 +6,47 @@
 VIEWS.settings = () => {
   const st = S.settings;
   if (UI.editTpl) return editTplView(tplById(UI.editTpl));
+  const R = rankState(), r = rankOf(R.lp), sk = streak();
+  const pct = r.span ? Math.round((r.lpIn / r.span) * 100) : 100;
+  const plan = [...st.plan].sort((x, y) => x.date.localeCompare(y.date));
+  // réglages rangés par thème, repliés : on n'ouvre que celui dont on a besoin
+  const group = (k, icon, title, summary, body) => { const open = UI.setOpen === k; return `<div class="set-g ${open ? 'open' : ''}">
+    <button class="set-h" data-action="set-open" data-k="${k}" aria-expanded="${open}">${ic(icon)}<span class="grow"><b>${title}</b><small>${summary}</small></span>${ic('chevR', 'chev')}</button>
+    ${open ? `<div class="set-b">${body}</div>` : ''}</div>`; };
+  const goal = `${st.plan.map((p, i) => `<div class="grid2" style="margin-bottom:8px">
+      <label class="field"><span>${i === 0 ? 'Départ' : i === st.plan.length - 1 ? 'Objectif' : 'Étape'}</span><input type="date" data-plan="${i}" data-pf="date" value="${p.date}"></label>
+      <label class="field"><span>kg</span><input type="number" inputmode="decimal" step="0.1" data-plan="${i}" data-pf="kg" value="${p.kg}"></label></div>`).join('')}
+    <div class="grid2" style="margin-top:6px">
+      <label class="field"><span>Calories / jour</span><input type="number" inputmode="numeric" step="50" data-setting="kcal" value="${st.kcal}"></label>
+      <label class="field"><span>Protéines (g)</span><input type="number" inputmode="numeric" step="5" data-setting="protein" value="${st.protein}"></label>
+    </div>`;
+  const general = `<label class="field" style="margin-bottom:10px"><span>Prénom ou pseudo</span><input maxlength="20" data-setting="name" value="${esc(st.name || '')}"></label>
+    <label class="field"><span>Séances par semaine</span><input type="number" inputmode="numeric" data-setting="perWeek" value="${st.perWeek}"></label>
+    <div class="switch-row theme-row"><span><b>Thème</b><small>${st.theme === 'auto' || !st.theme ? 'Suit le réglage du téléphone' : st.theme === 'dark' ? 'Toujours sombre' : 'Toujours clair'}</small></span>
+      <div class="seg mini portion-mode" role="group" aria-label="Thème">${[['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']].map(([v, l]) => `<button class="${(st.theme || 'auto') === v ? 'on' : ''}" data-action="theme" data-t="${v}">${l}</button>`).join('')}</div></div>
+    <label class="switch-row"><span><b>Fond animé</b><small>Aurore et objet en 3D ; coupe-le pour économiser la batterie</small></span><input type="checkbox" class="switch" data-setting="fx" ${st.fx !== false ? 'checked' : ''}></label>
+    <label class="switch-row"><span><b>Sons</b><small>Bip de fin de repos et de record</small></span><input type="checkbox" class="switch" data-setting="sound" ${st.sound ? 'checked' : ''}></label>
+    <label class="switch-row"><span><b>Notification</b><small>Fin de repos quand l'app est en arrière-plan</small></span><input type="checkbox" class="switch" data-setting="notif" ${st.notif ? 'checked' : ''}></label>
+    <button class="plain block" style="margin-top:10px" data-action="ob-replay">Revoir la présentation</button>`;
+  const remind = `<p class="small muted" style="margin-bottom:12px">Forme n'a pas de serveur pour t'envoyer des notifications : c'est ton agenda qui te préviendra, même app fermée. Choisis tes jours, puis ajoute le rappel à ton agenda.</p>
+    <div class="chips days" role="group" aria-label="Jours de séance">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<button class="chip ${remindCfg().days.includes(d) ? 'on' : ''}" data-action="remind-day" data-d="${d}" aria-label="${DAYS[d]}">${DAYS[d].slice(0, 3)}</button>`).join('')}</div>
+    <div class="grid2" style="margin-top:12px">
+      <label class="field"><span>Heure du rappel</span><input type="time" data-remind="time" value="${esc(remindCfg().time)}"></label>
+      <label class="field"><span>Pesée du matin (7 h 30)</span><select data-remind="weigh">${[['', 'Pas de rappel'], ['daily', 'Tous les jours'], ['weekly', 'Le lundi']].map(([v, l]) => `<option value="${v}" ${remindCfg().weigh === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    </div>
+    <button class="tinted block with-ic" style="margin-top:12px" data-action="remind-ics">${ic('calendar')}Ajouter à mon agenda</button>
+    <p class="small muted" style="margin-top:10px">Pour changer ou arrêter un rappel, modifie-le dans ton agenda.</p>`;
+  const data = `<p class="small muted" style="margin-bottom:12px">Tout reste sur ce téléphone, photos comprises. Sauvegarde de temps en temps : le fichier peut être envoyé sur ton Drive ou par message.</p>
+    <div class="grid3"><button data-action="export">Sauver</button><button data-action="import">Restaurer</button><button class="danger" data-action="reset">Effacer</button></div>`;
+  const nDays = remindCfg().days.length;
   return `
+  <button class="card profile-card" data-action="rank-open" aria-label="Voir mon rang">${emblem(r.t, 66, '', r.div)}
+    <span class="grow"><span class="sub">Ton rang · saison ${R.n}</span><b class="p-rank">${r.label}</b>
+      <span class="bar"><i style="width:${pct}%"></i></span>
+      <span class="small muted">${r.span ? `${r.lpIn} / ${r.span} pts` : `${r.lpIn} pts`} · ${sk.n} jour${sk.n > 1 ? 's' : ''} d'affilée</span></span>${ic('chevR', 'chev')}</button>
+  ${badgesCard()}
+  <div class="section-label" id="friends">Amis et défis</div>
+  ${friendsTab()}
   <div class="section-label">Programme</div>
   <div class="card list">
     ${S.templates.map((t) => `<button class="ex-row" data-action="edit-tpl" data-id="${t.id}"><span class="grow"><b>${t.emergency ? ic('zap', 'zap') : ''}${esc(t.name)}</b><br>
@@ -14,49 +54,14 @@ VIEWS.settings = () => {
       <span class="mrow">${[...new Set(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))].map((g) => muscleBadge(g, 22)).join('')}</span></span>${ic('chevR', 'chev')}</button>`).join('')}
     <button class="plain block" data-action="t-add" style="margin-top:8px">+ Nouvelle séance</button>
   </div>
-  <div class="section-label">Objectif de poids</div>
-  <div class="card">
-    ${st.plan.map((p, i) => `<div class="grid2" style="margin-bottom:8px">
-      <label class="field"><span>${i === 0 ? 'Départ' : i === st.plan.length - 1 ? 'Objectif' : 'Étape'}</span><input type="date" data-plan="${i}" data-pf="date" value="${p.date}"></label>
-      <label class="field"><span>kg</span><input type="number" inputmode="decimal" step="0.1" data-plan="${i}" data-pf="kg" value="${p.kg}"></label></div>`).join('')}
+  <div class="section-label">Réglages</div>
+  <div class="card list set-groups">
+    ${group('goal', 'target', 'Objectif et nutrition', `${kg(plan[0]?.kg)} → ${kg(plan[plan.length - 1]?.kg)} kg · ${st.kcal} kcal`, goal)}
+    ${group('general', 'settings', 'Général', `${esc(st.name || 'Sans prénom')} · ${st.perWeek} séances / sem.`, general)}
+    ${group('remind', 'bell', 'Rappels', nDays ? `${nDays} jour${nDays > 1 ? 's' : ''} · ${esc(remindCfg().time)}` : 'aucun jour choisi', remind)}
+    ${group('data', 'database', 'Données', S.lastBackup ? `sauvegardé le ${fmtDate(S.lastBackup, { day: 'numeric', month: 'long' })}` : 'jamais sauvegardé', data)}
   </div>
-  <div class="section-label">Nutrition</div>
-  <div class="card">
-    <div class="grid2">
-      <label class="field"><span>Calories / jour</span><input type="number" inputmode="numeric" step="50" data-setting="kcal" value="${st.kcal}"></label>
-      <label class="field"><span>Protéines (g)</span><input type="number" inputmode="numeric" step="5" data-setting="protein" value="${st.protein}"></label>
-    </div>
-  </div>
-  <div class="section-label">Général</div>
-  <div class="card">
-    <label class="field" style="margin-bottom:10px"><span>Prénom ou pseudo</span><input maxlength="20" data-setting="name" value="${esc(st.name || '')}"></label>
-    <div class="grid2">
-      <label class="field" style="grid-column:1/-1"><span>Séances par semaine</span><input type="number" inputmode="numeric" data-setting="perWeek" value="${st.perWeek}"></label>
-    </div>
-    <div class="switch-row theme-row"><span><b>Thème</b><small>${st.theme === 'auto' || !st.theme ? 'Suit le réglage du téléphone' : st.theme === 'dark' ? 'Toujours sombre' : 'Toujours clair'}</small></span>
-      <div class="seg mini portion-mode" role="group" aria-label="Thème">${[['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']].map(([v, l]) => `<button class="${(st.theme || 'auto') === v ? 'on' : ''}" data-action="theme" data-t="${v}">${l}</button>`).join('')}</div></div>
-    <label class="switch-row"><span><b>Fond animé</b><small>Aurore et objet en 3D ; coupe-le pour économiser la batterie</small></span><input type="checkbox" class="switch" data-setting="fx" ${st.fx !== false ? 'checked' : ''}></label>
-    <label class="switch-row"><span><b>Sons</b><small>Bip de fin de repos et de record</small></span><input type="checkbox" class="switch" data-setting="sound" ${st.sound ? 'checked' : ''}></label>
-    <label class="switch-row"><span><b>Notification</b><small>Fin de repos quand l'app est en arrière-plan</small></span><input type="checkbox" class="switch" data-setting="notif" ${st.notif ? 'checked' : ''}></label>
-    <button class="plain block" style="margin-top:10px" data-action="ob-replay">Revoir la présentation</button>
-  </div>
-  <div class="section-label">Rappels</div>
-  <div class="card">
-    <p class="small muted" style="margin-bottom:12px">Forme n'a pas de serveur pour t'envoyer des notifications : c'est ton agenda qui te préviendra, même app fermée. Choisis tes jours, puis ajoute le rappel à ton agenda.</p>
-    <div class="chips days" role="group" aria-label="Jours de séance">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<button class="chip ${remindCfg().days.includes(d) ? 'on' : ''}" data-action="remind-day" data-d="${d}" aria-label="${DAYS[d]}">${DAYS[d].slice(0, 3)}</button>`).join('')}</div>
-    <div class="grid2" style="margin-top:12px">
-      <label class="field"><span>Heure du rappel</span><input type="time" data-remind="time" value="${esc(remindCfg().time)}"></label>
-      <label class="field"><span>Pesée du matin (7 h 30)</span><select data-remind="weigh">${[['', 'Pas de rappel'], ['daily', 'Tous les jours'], ['weekly', 'Le lundi']].map(([v, l]) => `<option value="${v}" ${remindCfg().weigh === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-    </div>
-    <button class="tinted block with-ic" style="margin-top:12px" data-action="remind-ics">${ic('calendar')}Ajouter à mon agenda</button>
-    <p class="small muted" style="margin-top:10px">Pour changer ou arrêter un rappel, modifie-le dans ton agenda.</p>
-  </div>
-  <div class="section-label">Données</div>
-  <div class="card">
-    <p class="small muted" style="margin-bottom:12px">Tout reste sur ce téléphone, photos comprises. Sauvegarde de temps en temps : le fichier peut être envoyé sur ton Drive ou par message.${S.lastBackup ? ` Dernière sauvegarde : ${fmtDate(S.lastBackup, { day: 'numeric', month: 'long' })}.` : ''}</p>
-    <div class="grid3"><button data-action="export">Sauver</button><button data-action="import">Restaurer</button><button class="danger" data-action="reset">Effacer</button></div>
-    <input type="file" id="import-file" accept="application/json,.json" hidden>
-  </div>`;
+  <input type="file" id="import-file" accept="application/json,.json" hidden>`;
 };
 
 /* ---------- Rappels ----------
@@ -105,7 +110,7 @@ function editTplView(t) {
   const f = (x, k, label, attrs = 'type="number" inputmode="decimal"') => `<label class="field"><span>${label}</span><input ${attrs} value="${x[k] ?? ''}" data-xid="${x.id}" data-xf="${k}"></label>`;
   const n = t.exercises.length;
   return `
-  <button class="plain" data-action="edit-tpl" data-id="" style="margin:0 0 10px 0">${ic('chevL')}Réglages</button>
+  <button class="plain" data-action="edit-tpl" data-id="" style="margin:0 0 10px 0">${ic('chevL')}Profil</button>
   <div class="card">
     <label class="field"><span>Nom de la séance</span><input value="${esc(t.name)}" data-tid="${t.id}" data-tf="name"></label>
     <label class="switch-row" style="margin-top:8px"><span><b>Dans la rotation</b><small>Proposée à son tour sur l'accueil</small></span><input type="checkbox" class="switch" data-tid="${t.id}" data-tf="rotation" ${t.rotation ? 'checked' : ''}></label>

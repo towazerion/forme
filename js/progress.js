@@ -2,14 +2,14 @@
 /* Forme · progress.js : Progrès et photos.
    Les fichiers js/*.js se chargent dans l'ordre d'index.html et partagent leurs variables. */
 
-/* ---------- Progrès : quatre onglets pour ne pas tout empiler ----------
-   Activité (semaine, calendrier, mois, badges, historique) · Muscles (récupération, séries par muscle,
-   charges, records) · Corps (poids, mensurations, photos) · Amis (défis, comparaison, images à partager : social.js). */
-const PTABS = [['activity', 'Activité'], ['strength', 'Muscles'], ['body', 'Corps'], ['friends', 'Amis']];
+/* ---------- Progrès : trois onglets pour ne pas tout empiler ----------
+   Activité (calendrier, semaine, mois, historique) · Muscles (récupération, séries par muscle, charges, records)
+   · Corps (poids, mensurations, photos). Rang, badges, amis et défis sont dans Profil. */
+const PTABS = [['activity', 'Activité'], ['strength', 'Muscles'], ['body', 'Corps']];
 VIEWS.progress = () => {
   const tab = PTABS.some(([k]) => k === UI.pTab) ? UI.pTab : 'activity';
   const seg = `<div class="ptabs" role="tablist" style="--i:${PTABS.findIndex(([k]) => k === tab)}">${PTABS.map(([k, l]) => `<button role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" data-action="ptab" data-t="${k}">${l}</button>`).join('')}</div>`;
-  return seg + `<div class="ptab-body">${tab === 'strength' ? strengthTab() : tab === 'body' ? bodyTab() : tab === 'friends' ? friendsTab() : activityTab()}</div>`;
+  return seg + `<div class="ptab-body">${tab === 'strength' ? strengthTab() : tab === 'body' ? bodyTab() : activityTab()}</div>`;
 };
 
 function activityTab() {
@@ -17,8 +17,7 @@ function activityTab() {
   // nouvel utilisateur : un mot d'accueil plutôt qu'un mur de zéros (les badges montrent déjà ce qui l'attend)
   if (!S.sessions.length) return `<div class="card empty-hero">${glassSlot('empty', 'empty-obj')}<h2>Ton activité s'affichera ici</h2>
     <p class="small muted">Régularité, bilan de la semaine et du mois, historique : tout se remplit dès ta première séance.</p>
-    <button class="primary block with-ic" data-action="goto" data-tab="home">${ic('play')}Voir ma séance du jour</button></div>
-  ${badgesCard()}`;
+    <button class="primary block with-ic" data-action="goto" data-tab="home">${ic('play')}Voir ma séance du jour</button></div>`;
   // le calendrier d'abord : c'est la vue la plus parlante (régularité d'un coup d'œil)
   return `<div class="card">
     <div class="row between" style="margin-bottom:12px"><h2>Régularité</h2>${ws ? `<span class="pill green with-ic">${ic('flame')}${ws} sem. d'affilée</span>` : ''}</div>
@@ -27,7 +26,6 @@ function activityTab() {
   </div>
   ${weekRecap()}
   ${monthCard()}
-  ${badgesCard()}
   ${historyCard()}`;
 }
 
@@ -73,9 +71,17 @@ function strengthTab() {
 }
 
 function bodyTab() {
+  // résumé du poids (venu de l'accueil) : où j'en suis, l'objectif, et si je suis dans les temps
+  const W = weightStatus();
+  const gained = W.now != null && W.start ? W.now - W.start.kg : 0, toGo = W.final && W.start ? W.final.kg - W.start.kg : 0;
   return `<div class="card">
-    <h2>Poids</h2>
-    <canvas class="chart" id="ch-weight" style="margin-top:12px"></canvas>
+    <div class="row between nowrap"><div><div class="sub">Poids</div><div class="metric">${W.now != null ? kg(W.now) : '–'}<small>kg</small></div></div>
+      <div style="text-align:right"><div class="sub">Objectif</div><div class="metric dim">${W.final ? kg(W.final.kg) : '–'}<small>kg</small></div></div></div>
+    <div style="margin:12px 0 6px">${bar(gained, toGo)}</div>
+    <div class="row between small muted"><span>${gained >= 0 ? '+' : ''}${kg(gained)} kg sur ${kg(toGo)}</span>
+      <span style="color:${W.gap == null ? 'inherit' : W.gap >= -0.2 ? 'var(--green-ink)' : 'var(--orange-ink)'}">${W.gap == null ? '' : W.gap >= -0.2 ? 'dans les temps' : `${kg(-W.gap)} kg de retard`}</span></div>
+    <button class="tinted block with-ic" style="margin-top:12px" data-action="weigh">${ic('scale')}${W.today ? 'Corriger la pesée du jour' : 'Me peser'}</button>
+    <canvas class="chart" id="ch-weight" style="margin-top:16px"></canvas>
     <div class="legend"><span><i style="background:var(--blue)"></i>ton poids (moy. 7 j)</span><span><i class="dash"></i>objectif</span></div>
   </div>
   ${typeof measuresCard === 'function' ? measuresCard() : ''}
