@@ -136,7 +136,7 @@ C'est le seul endroit où l'on modifie quelque chose :
 En plus, l'app garde toute seule une copie de la veille sur le téléphone : si les données deviennent illisibles (écriture coupée, batterie à plat), elle repart de cette copie.
 
 ### Navigation et gestes
-- **Changer d'onglet** : les pages glissent latéralement, dans le sens du déplacement (vers la gauche quand on avance d'Accueil vers Profil, vers la droite quand on recule). Un grand balayage horizontal du doigt passe à l'onglet voisin : la page suit le doigt et l'onglet suivant apparaît à côté ; au-delà d'un quart d'écran (ou d'un geste rapide), on change d'onglet, sinon tout revient. Aux extrémités, la page résiste. Pas de balayage pendant une séance ni sur les objets 3D, curseurs et champs.
+- **Changer d'onglet** : la nouvelle page arrive en glissant, dans le sens du déplacement. Un balayage horizontal du doigt fait exactement comme un appui sur l'onglet voisin (vers la gauche : onglet suivant ; vers la droite : onglet précédent). Pas de balayage pendant une séance ni sur les objets 3D, curseurs et champs.
 - Chaque onglet garde sa page : en y revenant, on la retrouve telle qu'on l'a laissée (même défilement, graphiques et objets 3D déjà là), sans reconstruction. Elle n'est refaite que si les données ont changé entre-temps (`DATA_V`, incrémenté par `save()`) ou si le jour a changé.
 - Chaque page porte ses couleurs (boutons, barres, calendrier) dès sa construction ; seul le fond change en douceur.
 - **Bouton Retour d'Android** : il ferme d'abord ce qui est ouvert (feuille du bas, écran de fête, rang, édition d'une séance), puis ramène à l'accueil. L'app ne se quitte que depuis l'accueil. En séance, Retour demande avant de quitter. Échap fait de même au clavier.
