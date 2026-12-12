@@ -137,7 +137,8 @@ En plus, l'app garde toute seule une copie de la veille sur le téléphone : si 
 
 ### Navigation et gestes
 - **Changer d'onglet** : les pages glissent latéralement, dans le sens du déplacement (vers la gauche quand on avance d'Accueil vers Profil, vers la droite quand on recule). Un grand balayage horizontal du doigt passe à l'onglet voisin : la page suit le doigt et l'onglet suivant apparaît à côté ; au-delà d'un quart d'écran (ou d'un geste rapide), on change d'onglet, sinon tout revient. Aux extrémités, la page résiste. Pas de balayage pendant une séance ni sur les objets 3D, curseurs et champs.
-- Les couleurs du moment (fond, boutons, lueurs) changent en fondu au même rythme que le glissement.
+- Chaque onglet garde sa page : en y revenant, on la retrouve telle qu'on l'a laissée (même défilement, graphiques et objets 3D déjà là), sans reconstruction. Elle n'est refaite que si les données ont changé entre-temps (`DATA_V`, incrémenté par `save()`) ou si le jour a changé.
+- Chaque page porte ses couleurs (boutons, barres, calendrier) dès sa construction ; seul le fond change en douceur.
 - **Bouton Retour d'Android** : il ferme d'abord ce qui est ouvert (feuille du bas, écran de fête, rang, édition d'une séance), puis ramène à l'accueil. L'app ne se quitte que depuis l'accueil. En séance, Retour demande avant de quitter. Échap fait de même au clavier.
 - **Feuilles du bas** : on peut les tirer vers le bas par la poignée ou le titre pour les fermer. Elles prennent le focus à l'ouverture et le rendent à la fermeture (clavier, lecteur d'écran).
 - Toucher l'onglet où l'on est déjà remonte en haut de l'écran. Les onglets de Progrès restent visibles pendant le défilement.

@@ -61,11 +61,24 @@ function chart(id, o) {
    Rendu et navigation
    ========================================================= */
 
+/* Pages d'onglet gardées en mémoire : en changeant d'onglet, on retrouve la page telle qu'on l'a laissée
+   (même défilement, graphiques et objets 3D déjà là). Elle n'est reconstruite que si les données ont changé
+   (save() incrémente DATA_V) ou si le jour a changé. */
+const PAGES = {}, SCROLL = {};
+let LAST = { key: null, v: -1, day: '' };
+const pageKey = () => (!S.active && !UI.summary && !UI.rank ? UI.tab + (UI.editTpl ? `:${UI.editTpl}` : '') : null);
+const pageValid = (k) => { const c = k && PAGES[k]; return !!c && c.v === DATA_V && c.day === dk() && c.nodes.length > 0; };
+
 /** anim : 'fwd' | 'back' (glissement latéral), 'up' (entrée en séance), 'zoom' ; null = simple mise à jour */
 function render(scrollTop = false, anim = null) {
-  // changement d'écran latéral : l'ancien écran glisse hors champ pendant que le nouveau arrive (comme des pages)
+  const v = $('#view'), key = pageKey(), leaving = LAST.key !== key;
+  if (leaving && LAST.key) SCROLL[LAST.key] = window.scrollY;
+  // changement d'écran latéral : la page qui s'en va glisse hors champ (c'est la vraie page, pas une copie)
   const lateral = anim === 'fwd' || anim === 'back';
-  if (lateral && !reducedMotion()) pageOut(anim);
+  let gone = null;
+  if (lateral && !reducedMotion()) gone = pageOut(anim);
+  else if (leaving && LAST.key) { gone = [...v.childNodes]; gone.forEach((n) => n.remove()); }
+  if (leaving && LAST.key && gone && gone.length) PAGES[LAST.key] = { nodes: gone, v: LAST.v, day: LAST.day };
   // pendant un glissement (ou à l'arrivée d'un balayage) : pas d'animations d'entrée en plus, tout est déjà là
   if (lateral || quietNext) quiet();
   quietNext = false;
@@ -76,31 +89,34 @@ function render(scrollTop = false, anim = null) {
   // chaque page a ses couleurs dès sa construction (boutons, barres, calendrier) : rien ne change de couleur sous les yeux
   if (typeof ambientFor === 'function') {
     const cols = ambientFor(document.body.dataset.screen, document.documentElement.classList.contains('dark')).cols;
-    [$('#view'), $('#topbar')].forEach((el) => pageColors(el, cols));
+    [v, $('#topbar')].forEach((el) => pageColors(el, cols));
   }
+  let reused = false;
   if (S.active) {
     $('#subtitle').textContent = 'Séance en cours';
     $('#title').textContent = S.active.name;
-    $('#view').innerHTML = sessionView();
+    v.innerHTML = sessionView();
   } else if (UI.summary) {
     $('#subtitle').textContent = 'Bravo';
     $('#title').textContent = 'Séance validée';
-    $('#view').innerHTML = summaryView();
+    v.innerHTML = summaryView();
   } else if (UI.rank) {
     const R = rankState();
     $('#subtitle').textContent = `Saison ${R.n}`;
     $('#title').textContent = 'Ton rang';
-    $('#view').innerHTML = rankView(R);
+    v.innerHTML = rankView(R);
   } else {
     $('#subtitle').textContent = UI.tab === 'home' ? new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) : '';
     $('#title').textContent = UI.tab === 'home' ? `Salut ${S.settings.name || ''}`.trim() : TITLES[UI.tab];
-    $('#view').innerHTML = VIEWS[UI.tab]();
+    if (leaving && pageValid(key)) { v.replaceChildren(...PAGES[key].nodes); reused = true; }
+    else v.innerHTML = VIEWS[UI.tab]();
   }
-  // Badge de rang en haut de l'accueil
+  if (key) delete PAGES[key];
+  LAST = { key, v: DATA_V, day: dk() };
+  // Badge de rang en haut de l'accueil (recréé seulement s'il change : pas d'image qui clignote)
   const badge = $('#rank-badge');
   badge.hidden = inSession || UI.rank || UI.tab !== 'home';
-  if (!badge.hidden) { const r = rankOf(rankState().lp); badge.innerHTML = `${emblem(r.t, 46)}<span><b>${r.label}</b><small>${r.lpIn} pts</small></span>`; }
-  const v = $('#view');
+  if (!badge.hidden) { const r = rankOf(rankState().lp), html = `${emblem(r.t, 46)}<span><b>${r.label}</b><small>${r.lpIn} pts</small></span>`; if (badge.dataset.html !== html) { badge.innerHTML = html; badge.dataset.html = html; } }
   v.className = '';
   if (anim) {
     void v.offsetWidth; // relance l'animation
@@ -108,13 +124,15 @@ function render(scrollTop = false, anim = null) {
     const tb = $('#topbar');
     tb.classList.remove('anim', 'page-fwd', 'page-back'); void tb.offsetWidth; tb.classList.add('anim', `page-${anim}`);
   }
-  if (!inSession && !UI.rank) AFTER[UI.tab]?.();
+  if (!inSession && !UI.rank && !reused) AFTER[UI.tab]?.();
   renderTabs();
   document.querySelectorAll('[data-since]').forEach((el) => { el.textContent = fmtDur((Date.now() - +el.dataset.since) / 1000); });
-  countUp();
+  if (!reused) countUp();
   ambient();
   mountSpin();
-  if (scrollTop) window.scrollTo(0, 0);
+  // en changeant d'onglet, on retrouve son défilement ; sinon (nouvel écran) on remonte en haut
+  if (leaving && key && SCROLL[key] != null) window.scrollTo(0, SCROLL[key]);
+  else if (scrollTop) window.scrollTo(0, 0);
 }
 
 /** Les chiffres qui changent défilent de l'ancienne valeur à la nouvelle (data-from). */
@@ -180,25 +198,22 @@ const freezeColors = (el, cols) => { if (cols) pageColors(el, cols); };
 function pageOut(dir, from = null, dur = 0.44) {
   document.querySelectorAll('.page-out').forEach((e) => e.remove());
   const tb = $('#topbar'), v = $('#view');
-  if (!tb || !v || !v.firstChild) return;
+  if (!tb || !v || !v.firstChild) return null;
   const out = document.createElement('div');
   out.className = from == null ? `page-out ${dir}` : 'page-out';
   out.setAttribute('aria-hidden', 'true');
   out.style.top = `${-window.scrollY}px`;
-  const ct = tb.cloneNode(true), cv = v.cloneNode(true);
-  // les dessins partent avec la page : graphiques recopiés, objet en verre déplacé tel quel (il reviendra s'il le faut)
-  const src = [...v.querySelectorAll('canvas')], dst = [...cv.querySelectorAll('canvas')];
-  dst.forEach((c, i) => {
-    const o = src[i];
-    if (!o) return c.remove();
-    if (o.closest('[data-glass], .rank-spin')) { c.replaceWith(o); return; }
-    try { c.width = o.width; c.height = o.height; c.getContext('2d').drawImage(o, 0, 0); } catch (e) { c.remove(); }
-  });
-  [ct, cv, ...ct.querySelectorAll('[id]'), ...cv.querySelectorAll('[id]')].forEach((e) => e.removeAttribute('id'));
-  cv.className = ''; ct.classList.remove('anim', 'page-fwd', 'page-back');
-  out.append(ct, cv);
+  const ct = tb.cloneNode(true);
+  [ct, ...ct.querySelectorAll('[id]')].forEach((e) => e.removeAttribute('id'));
+  ct.classList.remove('anim', 'page-fwd', 'page-back');
+  // la vraie page part avec ses dessins (graphiques, objets 3D) ; elle sera gardée pour un retour sans reconstruction
+  const mv = document.createElement('main');
+  ['--a1', '--a2', '--a3', '--glow', '--accent-grad'].forEach((p) => mv.style.setProperty(p, v.style.getPropertyValue(p)));
+  const nodes = [...v.childNodes];
+  mv.append(...nodes);
+  out.append(ct, mv);
   document.body.appendChild(out);
-  const done = () => out.remove();
+  const done = () => { if (out.isConnected) out.remove(); };
   if (from == null) out.addEventListener('animationend', done, { once: true });
   else {
     out.style.transform = `translate3d(${from}px,0,0)`;
@@ -208,6 +223,7 @@ function pageOut(dir, from = null, dur = 0.44) {
     out.addEventListener('transitionend', done, { once: true });
   }
   setTimeout(done, 1500);   // au cas où l'animation ne se termine pas (onglet caché)
+  return nodes;
 }
 
 /** En-tête d'un onglet (comme render) pour l'aperçu qui suit le doigt. */
@@ -228,10 +244,15 @@ function swipeAllowed(target) {
 function makePeek(tab) {
   const p = document.createElement('div');
   p.className = 'page-peek'; p.setAttribute('aria-hidden', 'true');
-  p.innerHTML = pageHead(tab) + `<main>${VIEWS[tab]()}</main>`;
+  const kept = pageValid(tab);
+  p.innerHTML = pageHead(tab) + '<main></main>';
+  const m = p.querySelector('main');
+  if (kept) m.append(...PAGES[tab].nodes);
+  else { m.innerHTML = VIEWS[tab](); PAGES[tab] = { nodes: [...m.childNodes], v: DATA_V, day: dk() }; }   // construite une fois, réutilisée à l'arrivée
   freezeColors(p, typeof ambientFor === 'function' ? ambientFor(tab, document.documentElement.classList.contains('dark')).cols : null);
+  p.style.top = `${-(SCROLL[tab] || 0)}px`;   // l'onglet voisin tel qu'on l'a laissé, au même défilement
   document.body.appendChild(p);
-  AFTER[tab]?.();   // graphiques dessinés dans l'aperçu : la page qui arrive est déjà complète
+  if (!kept) AFTER[tab]?.();   // graphiques dessinés dans l'aperçu : la page qui arrive est déjà complète
   // l'objet en verre de l'accueil existe déjà : on le prête à l'aperçu
   const slot = p.querySelector('[data-glass="hero"]'), o = typeof AMB !== 'undefined' && AMB.objs.hero;
   if (slot && o) { slot.appendChild(o.cv); slot.classList.add('has-gl'); }
@@ -250,7 +271,8 @@ function swipeEnd(commit) {
   SW.busy = true;
   if (commit && to) {
     const x = SW.dx, left = Math.max(0.16, Math.min(0.34, (1 - Math.abs(x) / W) * 0.4));   // le reste du trajet, à vitesse constante
-    pageOut(dir < 0 ? 'fwd' : 'back', x, left);     // l'ancienne page continue depuis le doigt
+    const gone = pageOut(dir < 0 ? 'fwd' : 'back', x, left);     // l'ancienne page continue depuis le doigt
+    if (gone && LAST.key) { PAGES[LAST.key] = { nodes: gone, v: LAST.v, day: LAST.day }; SCROLL[LAST.key] = window.scrollY; }
     [tb, v].forEach((e) => { e.style.transition = ''; e.style.transform = ''; });
     buzz(8);
     if (to === 'food') UI.foodDay = null;

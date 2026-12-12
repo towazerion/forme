@@ -9,7 +9,7 @@
 
 const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne, avec VERSION dans sw.js). */
-const APP_VERSION = '0.4.2';
+const APP_VERSION = '0.4.3';
 const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 const $ = (s) => document.querySelector(s);
@@ -331,7 +331,10 @@ function load() {
 }
 
 let S = load();
+/** Compteur de modifications : une page d'onglet gardée en mémoire n'est réutilisée que si rien n'a changé depuis. */
+let DATA_V = 0;
 function save() {
+  DATA_V++;
   try {
     if (localStorage.getItem(BAK_DAY) !== dk()) {
       const prev = localStorage.getItem(KEY);
