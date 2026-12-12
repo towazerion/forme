@@ -635,6 +635,22 @@ test('programme : pour chaque lieu, niveau et rythme, des séances complètes qu
   }
   expect(n, 180);
 });
+test('chaque choix du démarrage change ce qu\'il doit (calories, séries, exercices, séances)', () => {
+  const base = { ...T.defaultProfile(), goal: 'muscle', sex: 'm', age: 28, height: 178, level: 'new', equip: 'gym', days: 3, minutes: 45 }, W = 72;
+  const plan = (p) => T.buildProgram(p).filter((x) => x.rotation), names = (p) => new Set(plan(p).flatMap((x) => x.exercises.map((e) => e.name)));
+  const nut = (p, r = null) => T.nutritionFor(p, W, r).kcal;
+  expect(new Set(['muscle', 'fat', 'fit', 'strength'].map((g) => nut({ ...base, goal: g }))).size, 4, 'objectif → calories');
+  expect(Math.max(...plan({ ...base, level: 'adv' }).flatMap((x) => x.exercises.map((e) => e.sets))), 4, 'confirmé → 4 séries');
+  expect(Math.max(...plan(base).flatMap((x) => x.exercises.map((e) => e.sets))) <= 3, true, 'débutant → ≤ 3 séries');
+  expect([...names({ ...base, level: 'adv' })].some((n) => /barre/i.test(n)) && ![...names(base)].some((n) => /squat barre|couché barre/i.test(n)), true, 'niveau → exercices');
+  expect([...names(base)].every((n) => T.catalogOf(n).equip !== 'w'), true, 'salle, débutant : pas d\'exercice au poids du corps');
+  expect([...names({ ...base, equip: 'home' })].every((n) => 'dwe'.includes(T.catalogOf(n).equip)), true, 'maison → matériel maison');
+  expect([2, 3, 4, 5, 6].map((d) => plan({ ...base, days: d }).length), [2, 3, 4, 5, 6], 'jours → séances');
+  const cnt = (m) => plan({ ...base, minutes: m })[0].exercises.length;
+  expect(cnt(30) < cnt(45) && cnt(45) <= cnt(75), true, 'durée → exercices');
+  expect(nut({ ...base, sex: 'f' }) < nut(base) && nut({ ...base, age: 55 }) < nut(base) && nut({ ...base, height: 165 }) < nut(base) && nut({ ...base, days: 6 }) > nut({ ...base, days: 2 }), true, 'sexe, âge, taille, jours → calories');
+  expect(nut({ ...base, goal: 'fat' }, -1) > nut({ ...base, goal: 'fat' }, -2), true, 'rythme de poids → calories');
+});
 test('programme : force = séries courtes sur les gros mouvements ; débutant = pas de mouvements difficiles', () => {
   const st = T.buildProgram({ ...T.defaultProfile(), goal: 'strength', equip: 'gym', level: 'adv', days: 4, minutes: 60 });
   const comp = st.flatMap((t) => t.exercises).filter((x) => !x.bw && ['hpush', 'vpush', 'hpull', 'vpull', 'squat', 'hinge', 'lunge'].includes(T.catalogOf(x.name).pattern));

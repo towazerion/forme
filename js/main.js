@@ -53,7 +53,9 @@ function obStepHTML(step, d) {
   const end = addDays(dk(), Math.round(d.months * 30.4));
   return `<div class="ob-plan">
     <div class="ob-sec"><div class="ob-lab">${tpls.length} séances · ${esc(EQUIPS[d.equip].name.toLowerCase())}</div>
-      ${tpls.map((t) => `<div class="ob-tpl"><span class="grow"><b>${esc(t.name)}</b><small>${t.exercises.length} exercices · ~${tplMinutes(t.exercises)} min</small></span><span class="mrow">${[...new Set(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))].slice(0, 5).map((gr) => muscleBadge(gr, 22)).join('')}</span></div>`).join('')}</div>
+      ${tpls.map((t, i) => `<button class="ob-tpl ${d.openTpl === i ? 'open' : ''}" data-action="ob-tpl" data-i="${i}"><span class="grow"><b>${esc(t.name)}</b><small>${t.exercises.length} exercices · ~${tplMinutes(t.exercises)} min</small></span><span class="mrow">${[...new Set(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))].slice(0, 4).map((gr) => muscleBadge(gr, 22)).join('')}</span>${ic('chevR', 'chev')}</button>
+        ${d.openTpl === i ? `<div class="ob-exs">${t.exercises.map((x) => `<div><span class="grow">${esc(x.name)}</span><b>${x.sets} × ${x.min === x.max ? x.reps : `${x.min}-${x.max}`}${x.bw ? '' : ' <small>kg</small>'}</b></div>`).join('')}</div>` : ''}`).join('')}
+      <p class="ob-note">${esc(LEVELS[d.level].name)} : ${d.level === 'adv' ? '3 à 4 séries, barres et haltères d\'abord' : d.level === 'mid' ? '3 séries' : d.equip === 'gym' ? '2 à 3 séries, machines et mouvements simples' : '2 à 3 séries, mouvements simples'} · ${d.minutes} min → ${tpls[0]?.exercises.length || 0} exercices par séance${d.goal === 'strength' ? ' · force : 4-6 reps et 150 s de repos sur les gros mouvements' : ''}. Touche une séance pour voir ses exercices.</p></div>
     ${n ? `<div class="ob-sec"><div class="ob-lab">Nutrition · ${esc(g.short.toLowerCase())}</div>
       <div class="ob-tiles"><div><b>${n.kcal}</b><small>kcal / jour</small></div><div><b>${n.protein} g</b><small>protéines</small></div><div><b>${n.tdee}</b><small>dépense estimée</small></div></div></div>
     <div class="ob-sec"><div class="ob-lab">Objectif de poids</div>
@@ -162,6 +164,7 @@ const ACTIONS = {
   },
   'ob-back': () => { obRead(UI.obP); UI.ob = Math.max(0, (UI.ob || 0) - 1); renderOnboard(); },
   'ob-set': (b) => { const d = UI.obP, k = b.dataset.k, v = b.dataset.v; obRead(d); d[k] = ['days', 'minutes', 'months'].includes(k) ? +v : v; if (k !== 'months') d.goalKg = null; buzz(6); renderOnboard(true); },
+  'ob-tpl': (b) => { const d = UI.obP; d.openTpl = d.openTpl === +b.dataset.i ? null : +b.dataset.i; buzz(6); renderOnboard(true); },
   'ob-goalkg': (b) => { const d = UI.obP; d.goalKg = round1((d.goalKg ?? d.weight) + +b.dataset.d); buzz(6); renderOnboard(true); },
   'ob-end': () => obFinish(true),
   'ob-skip': () => { UI.obP = obDraft(); obFinish(true); toast('Programme de départ créé : tout se règle dans Profil'); },

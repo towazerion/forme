@@ -1790,3 +1790,16 @@ body.no-intro #view *, body.no-intro #topbar *, .page-peek *, .page-out * { anim
 .hero-title.long { font-size: 34px; letter-spacing: -.045em; }
 /* mise à jour d'un choix dans le démarrage : la carte ne rejoue pas son entrée */
 .ob-card.ob-soft, .ob-card.ob-soft .ob-slide { animation: none; }
+/* récap du démarrage : séances dépliables */
+button.ob-tpl { width: 100%; min-height: 0; background: none; box-shadow: none; border-radius: 0; text-align: left; color: var(--text); }
+.ob-tpl .chev { width: 16px; height: 16px; margin: 0; color: var(--faint); flex: none; transition: transform .3s var(--spring); }
+.ob-tpl.open .chev { transform: rotate(90deg); }
+.ob-exs { padding: 2px 0 8px 4px; font-size: 13px; }
+.ob-exs > div { display: flex; gap: 10px; padding: 4px 0; color: var(--muted); }
+.ob-exs b { font-weight: 620; color: var(--text); white-space: nowrap; }
+.ob-exs b small { font-size: 11px; font-weight: 500; color: var(--faint); }
+.ob-exs .grow { min-width: 0; }
+/* les 4 durées sur une ligne */
+.ob-chips.center .chip, .ob-chips.center button { padding-left: 6px; padding-right: 6px; flex: 1 1 0; min-width: 0; justify-content: center; white-space: nowrap; font-size: 13px; }
+.ob-tpl .grow small { white-space: nowrap; }
+.ob-chips.center { flex-wrap: nowrap; }

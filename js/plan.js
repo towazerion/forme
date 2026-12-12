@@ -89,8 +89,8 @@ function candidates(pattern, group, p) {
   const list = (CATALOG[group] || []).filter((c) => allow.includes(c[5]));
   const byPat = list.filter((c) => c[6] === pattern);
   const pool = byPat.length ? byPat : list.filter((c) => (pattern === 'iso' ? true : COMPOUND.includes(c[6])));
-  // débutant : machines et poids du corps d'abord (technique simple) ; confirmé : barres et haltères d'abord
-  const pref = p.level === 'adv' ? 'bdmgwe' : p.level === 'mid' ? 'mdbgwe' : 'mdwgbe';
+  // débutant : machines et haltères d'abord (technique simple) ; confirmé : barres d'abord. En salle, le poids du corps vient en dernier.
+  const pref = p.level === 'adv' ? 'bdmgwe' : 'mdbgwe';
   const hard = /sauté|pistol|nordic|déclinées|front squat|soulevé de terre$/i;
   let out = pool.length ? pool : list;
   if (p.level === 'new') { const easy = out.filter((c) => !hard.test(c[0])); if (easy.length) out = easy; }   // débutant : pas de mouvements techniques
