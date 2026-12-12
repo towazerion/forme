@@ -1,6 +1,6 @@
 # Forme : coach de salle
 
-Logo : « Ogive », le chevron du haut s'enroule en anneau de progression et le second monte dessous, en verre (`icons/`, rendu Blender). Mascotte : « Lumi », un galet pêche aux grands yeux, qui guide le démarrage et félicite au bilan (modèle 3D temps réel `icons/lumi.bin` depuis `forme-refs/blender/mascotte.py`, et version dessinée `lumi()` dans `js/home.js`). Les écrans vides et le bilan montrent aussi l'objet en verre 3D de la séance.
+Icône de l'app : Lumi en pixel art (32×32, 5 couleurs) sur une carte de verre claire aux lueurs Aurore (`icons/app-*.png`, `icons/app-icon.svg`). Logo : « Ogive », le chevron du haut s'enroule en anneau de progression et le second monte dessous, en verre (`icons/icon.svg`, rendu Blender ; sert dans les partages et les écrans vides). Mascotte : « Lumi », un galet pêche aux grands yeux, qui guide le démarrage et félicite au bilan (modèle 3D temps réel `icons/lumi.bin` depuis `forme-refs/blender/mascotte.py`, et version dessinée `lumi()` dans `js/home.js`). Les écrans vides et le bilan montrent aussi l'objet en verre 3D de la séance.
 
 App web mobile installable (PWA) pour Android, sans dépendance ni serveur.
 - Données : sur l'appareil (localStorage, clé `forme.v3`).

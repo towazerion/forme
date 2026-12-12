@@ -73,7 +73,7 @@ document.addEventListener('visibilitychange', () => {
   if (T.on && S.settings.notif && 'Notification' in window && Notification.permission === 'granted') {
     bgTimer = setTimeout(() => {
       navigator.serviceWorker?.ready.then((reg) => reg.showNotification('Repos terminé', {
-        body: 'Série suivante !', tag: 'forme-rest', renotify: true, vibrate: [200, 100, 200, 100, 200], icon: 'icons/icon-192.png', badge: 'icons/icon-192.png',
+        body: 'Série suivante !', tag: 'forme-rest', renotify: true, vibrate: [200, 100, 200, 100, 200], icon: 'icons/app-192.png', badge: 'icons/app-192.png',
       })).catch(() => {});
     }, Math.max(0, T.end - Date.now()));
   }
