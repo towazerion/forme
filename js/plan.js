@@ -30,14 +30,19 @@ function bmr(p, weight) {
   const base = 10 * weight + 6.25 * p.height - 5 * p.age;
   return p.sex === 'm' ? base + 5 : p.sex === 'f' ? base - 161 : base - 78;
 }
-function nutritionFor(p, weight) {
+/** rate (facultatif) : kg par mois visés ; les calories suivent alors ce rythme plutôt que l'écart standard de l'objectif. */
+function nutritionFor(p, weight, rate = null) {
   const g = GOALS[p.goal] || GOALS.muscle;
   const b = bmr(p, weight);
   // sans âge/taille : repères simples par kilo (comme avant), sinon dépense estimée
   const tdee = b ? b * (1.35 + 0.06 * Math.min(6, p.days || 3)) : weight * (g.dir > 0 ? 40 : g.dir < 0 ? 30 : 34);
   let kcal = tdee * (1 + g.kcal);
-  if (g.dir > 0) kcal = Math.max(kcal, tdee + 250);          // un vrai surplus, même petit gabarit
-  if (g.dir < 0) kcal = Math.max(kcal, tdee - 600, b ? b * 1.1 : 1200);   // jamais sous le métabolisme de base
+  if (rate != null && g.dir !== 0) {
+    // perdre : ~7 700 kcal par kilo de gras ; prendre : ~300 kcal de surplus par 0,5 kg/mois (le muscle se construit lentement)
+    kcal = g.dir < 0 ? tdee - Math.abs(rate) * 7700 / 30.4 : tdee + Math.max(200, Math.abs(rate) * 600);
+  }
+  if (g.dir > 0) kcal = Math.min(Math.max(kcal, tdee + 250), tdee + 700);          // un vrai surplus, même petit gabarit, sans excès
+  if (g.dir < 0) kcal = Math.max(kcal, tdee - 750, b ? b * 1.1 : 1200);   // jamais sous le métabolisme de base
   return { kcal: roundTo(kcal, 50), protein: roundTo(weight * g.prot, 5), tdee: Math.round(tdee), bmr: b ? Math.round(b) : null };
 }
 /** Objectif de poids proposé : rythme réaliste selon l'objectif et le niveau, sur « months » mois. */
@@ -239,10 +244,11 @@ function applyPlan(p, weight, goalKg, months, { keepProgram = false } = {}) {
   S.settings.perWeek = p.days;
   if (weight) {
     S.weights = S.weights.filter((w) => w.date !== k).concat({ date: k, kg: weight });
-    const n = nutritionFor(p, weight);
+    const target = goalKg || weightGoalFor(p, weight, months).kg;
+    const n = nutritionFor(p, weight, round1((target - weight) / (months || 6)));
     S.settings.kcal = n.kcal; S.settings.protein = n.protein; S.settings.kcalSince = k;
     const end = addDays(k, Math.round((months || 6) * 30.4));
-    S.settings.plan = [{ date: k, kg: weight }, { date: end, kg: goalKg || weightGoalFor(p, weight, months).kg }];
+    S.settings.plan = [{ date: k, kg: weight }, { date: end, kg: target }];
   }
   if (!keepProgram) {
     // les charges déjà connues (ancien programme, remplacements) sont reprises exercice par exercice

@@ -45,9 +45,11 @@ function obStepHTML(step, d) {
   // plan : le récap de ce qui sera créé
   const pf = { ...d }, w = d.weight;
   const tpls = buildProgram(pf).filter((t) => t.rotation);
-  const n = w ? nutritionFor(pf, w) : null, g = GOALS[d.goal];
+  const g = GOALS[d.goal];
   const wg = w ? weightGoalFor(pf, w, d.months) : null;
   if (w && d.goalKg == null) d.goalKg = wg.kg;
+  const rate = w ? round1((d.goalKg - w) / d.months) : null;   // kg par mois réellement visés
+  const n = w ? nutritionFor(pf, w, rate) : null;
   const end = addDays(dk(), Math.round(d.months * 30.4));
   return `<div class="ob-plan">
     <div class="ob-sec"><div class="ob-lab">${tpls.length} séances · ${esc(EQUIPS[d.equip].name.toLowerCase())}</div>
@@ -58,7 +60,7 @@ function obStepHTML(step, d) {
       <div class="ob-goal"><span class="ob-kg">${kg(w)}<small>kg</small></span><span class="ob-arrow">${ic('chevR')}</span>
         <span class="ob-step"><button class="icon" data-action="ob-goalkg" data-d="-0.5" aria-label="Moins">${ic('minus')}</button><b>${kg(d.goalKg)}<small>kg</small></b><button class="icon" data-action="ob-goalkg" data-d="0.5" aria-label="Plus">${ic('plus')}</button></span></div>
       <div class="chips ob-chips center">${[3, 6, 9, 12].map((m) => `<button class="chip ${d.months === m ? 'on' : ''}" data-action="ob-set" data-k="months" data-v="${m}">${m} mois</button>`).join('')}</div>
-      <p class="ob-note">${g.dir === 0 ? 'Rester autour de ce poids.' : `${wg.rate > 0 ? '+' : ''}${kg(wg.rate)} kg par mois : un rythme ${g.dir < 0 ? 'qui préserve le muscle' : 'qui limite le gras'}. Arrivée vers le ${fmtDate(end, { day: 'numeric', month: 'long' })}.`}</p></div>`
+      <p class="ob-note">${g.dir === 0 ? 'Rester autour de ce poids.' : `${rate > 0 ? '+' : ''}${kg(rate)} kg par mois${Math.abs(rate) > Math.abs(wg.rate) + 0.05 ? (g.dir < 0 ? ' : plus vite que conseillé, tu risques de perdre du muscle' : ' : plus vite que conseillé, tu prendras aussi du gras') : g.dir < 0 ? ' : un rythme qui préserve le muscle' : ' : un rythme qui limite le gras'}. Arrivée vers le ${fmtDate(end, { day: 'numeric', month: 'long' })}. Les calories suivent ce rythme.`}</p></div>`
     : '<p class="ob-note">Sans ton poids, je garde les calories actuelles : tu pourras les régler dans Profil.</p>'}
   </div>`;
 }
@@ -71,8 +73,10 @@ function obRead(d) {
   if (d.height != null && (d.height < 120 || d.height > 230)) d.height = null;
   if (d.weight != null && (d.weight < 30 || d.weight > 250)) d.weight = null;
 }
-function renderOnboard() {
+/** soft : mise à jour d'un choix dans l'étape en cours (pas d'animation d'entrée, le défilement reste). */
+function renderOnboard(soft = false) {
   let el = $('#onboard');
+  const prevCard = el?.querySelector('.ob-card'), keepScroll = soft && prevCard ? prevCard.scrollTop : 0;
   if (S.onboarded && !UI.obOpen) { if (el) { el.classList.add('closing'); setTimeout(() => el.remove(), 350); } return; }
   if (!el) { el = document.createElement('div'); el.id = 'onboard'; el.className = 'onboard'; document.body.appendChild(el); UI.ob = UI.ob || 0; }
   UI.obP = UI.obP || obDraft();
@@ -90,8 +94,9 @@ function renderOnboard() {
     <div class="ob-dots">${OB_STEPS.slice(1).map((_, i) => `<i class="${i + 1 === k ? 'on' : i + 1 < k ? 'done' : ''}"></i>`).join('')}</div>
     <button class="primary block big" data-action="${last ? 'ob-end' : 'ob-next'}">${step === 'hello' ? 'On y va' : last ? 'C\'est parti' : 'Suivant'}</button>
   </div>`;
+  if (soft) { const card = el.querySelector('.ob-card'); card.classList.add('ob-soft'); card.scrollTop = keepScroll; }
   if (step === 'hello') mountLumi(el);
-  if (typeof countUp === 'function') countUp(el);
+  if (!soft && typeof countUp === 'function') countUp(el);
 }
 /** Termine le parcours : applique le plan (sauf si on n'a rien changé en revoyant), puis ferme. */
 function obFinish(apply) {
@@ -156,8 +161,8 @@ const ACTIONS = {
     UI.ob = (UI.ob || 0) + 1; buzz(6); renderOnboard();
   },
   'ob-back': () => { obRead(UI.obP); UI.ob = Math.max(0, (UI.ob || 0) - 1); renderOnboard(); },
-  'ob-set': (b) => { const d = UI.obP, k = b.dataset.k, v = b.dataset.v; obRead(d); d[k] = ['days', 'minutes', 'months'].includes(k) ? +v : v; if (k !== 'months') d.goalKg = null; buzz(6); renderOnboard(); },
-  'ob-goalkg': (b) => { const d = UI.obP; d.goalKg = round1((d.goalKg ?? d.weight) + +b.dataset.d); buzz(6); renderOnboard(); },
+  'ob-set': (b) => { const d = UI.obP, k = b.dataset.k, v = b.dataset.v; obRead(d); d[k] = ['days', 'minutes', 'months'].includes(k) ? +v : v; if (k !== 'months') d.goalKg = null; buzz(6); renderOnboard(true); },
+  'ob-goalkg': (b) => { const d = UI.obP; d.goalKg = round1((d.goalKg ?? d.weight) + +b.dataset.d); buzz(6); renderOnboard(true); },
   'ob-end': () => obFinish(true),
   'ob-skip': () => { UI.obP = obDraft(); obFinish(true); toast('Programme de départ créé : tout se règle dans Profil'); },
   'ob-close': () => { UI.ob = 0; UI.obP = null; UI.obOpen = false; renderOnboard(); },

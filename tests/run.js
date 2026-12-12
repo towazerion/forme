@@ -649,6 +649,10 @@ test('nutrition : surplus en prise de muscle, déficit borné en sèche, protéi
   expect([m.kcal > m.tdee + 240, f.kcal < f.tdee, f.kcal >= f.bmr * 1.1, Math.abs(k.kcal - k.tdee) <= 25], [true, true, true, true]);
   expect([m.protein, f.protein, k.protein], [140, 155, 110]);
   expect(T.nutritionFor({ ...T.defaultProfile(), goal: 'muscle' }, 70).kcal, 3150, 'sans âge ni taille : repère par kilo');
+  // les calories suivent le rythme de poids choisi : plus on veut perdre vite, moins on mange ; bornes gardées
+  const slow = T.nutritionFor({ ...p, goal: 'fat' }, 70, -1), fast = T.nutritionFor({ ...p, goal: 'fat' }, 70, -3);
+  expect([slow.kcal > fast.kcal, slow.kcal, fast.kcal >= Math.round(fast.bmr * 1.1)], [true, 2450, true]);
+  expect([T.nutritionFor({ ...p, goal: 'muscle' }, 70, 0.5).kcal, T.nutritionFor({ ...p, goal: 'muscle' }, 70, 1.5).kcal], [3000, 3400]);   // surplus plafonné à +700
 });
 test('objectif de poids : jamais plus de ~0,5 % par semaine en sèche, stable en forme', () => {
   expect(T.weightGoalFor({ ...T.defaultProfile(), goal: 'fat', level: 'new' }, 60, 6).rate, -1.3);
