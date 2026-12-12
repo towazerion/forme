@@ -27,7 +27,8 @@ L'app dit quoi faire, l'utilisateur valide. Pendant l'entraînement, on ne saisi
 - « Comme hier » refait en un geste le même repas qu'hier au même moment.
 - Scanner un code-barres (icône à côté de la recherche) : calories et protéines viennent d'Open Food Facts (seul le code-barres est envoyé). Le code n'est accepté que si sa clé de contrôle est bonne et qu'il est lu deux fois de suite. En secours : « Prendre le code en photo » (plus net) ou taper les chiffres.
 - Les flèches en haut (ou une case du calendrier) permettent de compléter un jour passé ; la pesée propose aussi Hier et Avant-hier.
-- Les repas suffisent : à 100 % de l'objectif, le jour compte « atteint » (85 % = presque).
+- **Sport en plus du programme** (bouton « Sport », à côté de « Ajouter un repas ») : foot, course, vélo, natation, randonnée… On choisit le sport, la durée (raccourcis de 15 min à 2 h) et l'intensité (tranquille, normal, intense) ; l'app estime la dépense nette, (MET − 1) × poids × durée, avec les MET du Compendium des activités physiques. On peut aussi taper le chiffre de sa montre. Cette dépense s'ajoute à l'objectif de calories **de ce jour-là seulement** (anneau, « reste à manger », accueil, statut atteint/presque). Données dans `S.activities`.
+- Les repas suffisent : à 100 % de l'objectif du jour, le jour compte « atteint » (85 % = presque).
 - Ou le bilan rapide en un geste (Atteint / Presque / Non), qui prime sur les repas.
 - 4 idées de collations caloriques par jour, mises en avant quand le jour est noté « Presque » ou « Non ».
 - Une seule carte de suivi : le calendrier des 4 dernières semaines, avec le score des 7 derniers jours.
@@ -62,12 +63,13 @@ Un exercice stagne quand il n'a battu aucune meilleure performance (charge × (1
 - **Dans Progrès**, une carte « À surveiller » liste les exercices concernés.
 
 ### Démarrage guidé (`js/main.js`, `js/plan.js`)
-Au premier lancement, Lumi pose cinq questions et construit tout : objectif (prendre du muscle, perdre du gras, rester en forme, gagner en force), toi (prénom, sexe, âge, taille, poids ; seul le poids est obligatoire), niveau (débutant, intermédiaire, confirmé), matériel (salle, maison avec haltères et élastiques, poids du corps), rythme (2 à 6 séances, 30 à 75 min). Le récap montre les séances créées, les calories et protéines, et l'objectif de poids proposé (réglable au demi-kilo, sur 3 à 12 mois), puis « C'est parti ». « Passer » crée un programme de départ avec les réponses par défaut. On relance le même parcours, pré-rempli, depuis Profil › Réglages › Objectif et nutrition › « Refaire mon programme » (les charges déjà connues sont reprises exercice par exercice).
+Au premier lancement, Lumi pose cinq questions et construit tout : objectif (prendre du muscle, perdre du gras, rester en forme, gagner en force), toi (prénom, sexe, âge, taille, poids ; seul le poids est obligatoire), niveau (débutant, intermédiaire, confirmé), matériel (salle, maison avec haltères et élastiques, poids du corps), rythme (2 à 6 séances, 30 à 75 min, et la journée hors sport : plutôt assis, souvent debout, physique). Le récap montre les séances créées, les calories et protéines, et l'objectif de poids proposé (réglable au demi-kilo, sur 3 à 12 mois), puis « C'est parti ». « Passer » crée un programme de départ avec les réponses par défaut. On relance le même parcours, pré-rempli, depuis Profil › Réglages › Objectif et nutrition › « Refaire mon programme » (les charges déjà connues sont reprises exercice par exercice).
 
 Ce que le plan calcule :
-- **Programme** : la trame dépend des jours (2–3 : full body A/B/C, ou Push/Pull/Legs à partir d'intermédiaire ; 4 : haut/bas ×2 ; 5 : haut, bas, push, pull, legs ; 6 : push/pull/legs ×2), plus une séance « Express (20 min) » de secours. Chaque séance est une liste de créneaux (schéma de mouvement + muscle) ; l'exercice vient du catalogue, filtré par le matériel, machines d'abord pour un débutant, barres d'abord pour un confirmé, sans mouvements techniques pour un débutant. Le nombre d'exercices suit la durée disponible. Force : 4-6 reps et 150 s de repos sur les gros mouvements ; forme : fourchettes un peu plus hautes ; confirmé : 4 séries sur les gros mouvements.
-- **Nutrition** : métabolisme de base (Mifflin-St Jeor) × facteur d'activité selon les séances, puis +12 % (muscle), −18 % borné (sèche, jamais sous 1,1 × le métabolisme), 0 (forme), +6 % (force). Protéines : 2,0 / 2,2 / 1,6 / 1,8 g par kg. Sans âge ni taille : repère par kilo.
-- **Objectif de poids** : rythme réaliste selon l'objectif et le niveau (muscle : +0,4 à +1 kg/mois ; sèche : au plus ~0,5 % du poids par semaine ; forme : stable).
+- **Programme** : la trame dépend des jours (2–3 : full body A/B/C, ou Push/Pull/Legs à partir d'intermédiaire ; 4 : haut/bas ×2 ; 5 : haut, bas, push, pull, legs ; 6 : push/pull/legs ×2), plus une séance « Express (20 min) » de secours. Chaque séance est une liste de créneaux (schéma de mouvement + muscle) ; l'exercice vient du catalogue, filtré par le matériel, machines d'abord pour un débutant, barres d'abord pour un confirmé. Le nombre d'exercices suit la durée disponible. Force : 4-6 reps et 150 s de repos sur les gros mouvements ; forme : fourchettes un peu plus hautes ; confirmé : 4 séries sur les gros mouvements.
+- **Difficulté, niveau et âge** (`LV`, `JOINT`, `capacityOf` dans `js/core.js`) : chaque exercice a une difficulté (1 accessible, 2 intermédiaire, 3 exigeant). Un débutant ne reçoit que du niveau 1, un intermédiaire jusqu'au 2, un confirmé tout ; à partir de 60 ans, jamais au-delà du 2. Les mouvements durs pour les articulations (sauts, pompes piquées, dips, soulevé de terre, développé militaire barre…) sont écartés à partir de 60 ans, et dès 45 ans pour un débutant. Après 55 ans : 2 reps de plus par série (charges plus légères), 15 s de repos en plus, force en 6-8 reps, et une charge de départ plus prudente. Exemple : un débutant de 55 ans au poids du corps commence par des squats sur chaise, des pompes surélevées ou sur les genoux et un développé épaules à l'élastique, pas par des pompes piquées.
+- **Nutrition** : dépense = métabolisme de base (Mifflin-St Jeor) × activité de la journée (1,4 assis, 1,55 debout, 1,75 physique) + dépense des séances de muscu (MET 4,5, moyenne par jour). Puis l'objectif : muscle +350 kcal par kg/mois visé (entre +150 et +500), sèche −7 700 kcal par kg (au plus −750, jamais sous 1,1 × le métabolisme), forme 0, force selon le rythme. Protéines : 2,0 / 2,2 / 1,6 / 1,8 g par kg. Sans âge ni taille : ~31 kcal/kg. Le récap et Profil expliquent le calcul en une phrase.
+- **Objectif de poids** : rythme réaliste selon l'objectif, le niveau, l'âge et le sexe (muscle : +0,4 à +1 kg/mois, ×0,8 après 40 ans, ×0,6 après 55 ans, ×0,6 pour une femme ; sèche : au plus ~0,5 % du poids par semaine ; forme : stable).
 
 Les écrans suivent l'objectif : lecture du poids (« dans les temps », « au-dessus du plan », « stable »), conseils nutrition (monter ou baisser les calories dans le bon sens), idées de collations seulement quand il faut manger plus.
 
@@ -77,6 +79,9 @@ Chaque exercice a une fourchette de reps (min–max).
 - **Facile** : on passe directement aux reps réussies, avec la même règle de charge.
 - **Raté** : on retente. Au 2e échec d'affilée, la charge baisse d'environ 10 % et on repart au min.
 - **Passer** : inchangé.
+
+### Variantes plus faciles ou plus dures (`CHAINS`, `variantOf`, `js/core.js`)
+Les exercices d'un même mouvement sont rangés du plus facile au plus dur (pompes contre un mur → surélevées → sur les genoux → pompes → déclinées ; squat sur chaise → squat → squat bulgare → pistol ; presse → goblet squat → squat barre → front squat…). En séance, avant la 1re série, « Plus facile » et « Plus dur » passent à la variante voisine que le matériel permet, pour aujourd'hui ou pour toutes les séances. L'app la propose d'elle-même après un échec (plus facile) ou quand un exercice au poids du corps est en haut de sa fourchette (plus dur).
 
 La nouvelle prescription s'applique à tous les exercices du même nom. Les records (meilleure charge réussie) sont signalés en fin de séance.
 
@@ -134,13 +139,17 @@ Tout marche **sans compte ni serveur**. Ce qui s'échange tient dans un lien (ou
 15 badges calculés à partir de l'historique (nombre de séances, tonnes soulevées, records, semaines d'affilée…). Ceux gagnés pendant une séance s'affichent sur le bilan de fin.
 
 ### Profil (ancien onglet Réglages)
-En haut, ce qui se partage et se compare : le rang (il ouvre l'écran du rang), les badges, puis « Amis et défis ». En dessous, le programme, puis les réglages rangés par thème et repliés (Objectif et nutrition, Général, Rappels, Données ; un seul ouvert à la fois, chacun résumé sur sa ligne).
+De haut en bas :
+- **Toi** : Lumi, ton prénom, ton objectif et ton niveau ; le rang (il ouvre l'écran du rang) ; trois chiffres (séances, jours d'affilée, badges : un appui déplie les 15 badges).
+- **Mon plan** : l'objectif en 4 puces, les chiffres (calories, protéines, poids visé et sa date), le calcul expliqué, et un bouton pour appliquer le calcul conseillé quand l'objectif de calories s'en écarte de 100 kcal ou plus ; la journée hors sport (assis, debout, physique) ; « Refaire mon programme ».
+- **Programme**, puis **Amis et défis** en une seule carte (défis, amis, carte profil, bilan du mois, « J'ai un lien »).
+- **Réglages** repliés (Objectif à la main, Général, Rappels, Données ; un seul ouvert à la fois, chacun résumé sur sa ligne).
 
 C'est le seul endroit où l'on modifie quelque chose :
 - programme et fourchettes de reps. Dans une séance, chaque exercice tient sur une ligne (nom et résumé) ; on le touche pour le déplier, le régler, le monter, le descendre ou le retirer. « + Nouvelle séance » part d'un modèle (Push, Pull, Legs, Upper, Lower, Full body) ou d'une séance vide ; « Ajouter un exercice » ouvre la liste par muscle avec icônes et recherche, avec les charges déjà connues ;
 - objectif de poids ;
 - calories et protéines ;
-- objectif (4 puces : changer d'objectif recalcule calories, protéines et objectif de poids pour le poids actuel, le programme reste), profil et « Refaire mon programme » ;
+- objectif (4 puces : changer d'objectif recalcule calories, protéines et objectif de poids pour le poids actuel, le programme reste), activité de la journée, profil et « Refaire mon programme » ;
 - thème (Auto, Clair, Sombre), fond animé, sons et notification ;
 - rappels : jours de séance, heure, pesée du matin. Sans serveur, une app web ne peut pas programmer de notification quand elle est fermée : « Ajouter à mon agenda » crée un fichier d'agenda (.ics), et c'est l'agenda du téléphone qui prévient ;
 - sauvegarde, restauration et effacement. La sauvegarde est un fichier JSON, photos comprises, partageable vers Drive.

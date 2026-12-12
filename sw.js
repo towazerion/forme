@@ -1,7 +1,7 @@
 // Service worker : l'app s'ouvre tout de suite depuis le téléphone, même avec un mauvais réseau.
 // Une nouvelle version (VERSION changée) se télécharge en arrière-plan, puis l'app propose « Mettre à jour ».
 // À chaque mise en ligne : monter APP_VERSION dans js/core.js (0.4.0 → 0.4.1…) et reprendre le même numéro ici.
-const VERSION = 'forme-0.5.7';   // même numéro que APP_VERSION (js/core.js)
+const VERSION = 'forme-0.6.0';   // même numéro que APP_VERSION (js/core.js)
 const FONTS = 'forme-fonts';
 const FILES = ['./', 'index.html', 'styles.css', 'js/foods.js', 'js/rank.js', 'js/core.js', 'js/ui.js', 'js/home.js', 'js/nutrition.js', 'js/session.js', 'js/stats.js', 'js/plan.js', 'js/progress.js', 'js/share.js', 'js/qr.js', 'js/social.js', 'js/settings.js', 'js/fx.js', 'js/render.js', 'js/main.js', 'js/ciqual.js', 'manifest.webmanifest', 'fonts/inter-latin.woff2', 'icons/icon.svg', 'icons/app-icon.svg', 'icons/app-192.png', 'icons/app-512.png', 'icons/rangs/bronze.webp', 'icons/rangs/argent.webp', 'icons/rangs/or.webp', 'icons/rangs/platine.webp', 'icons/rangs/diamant.webp', 'icons/rangs/elite.webp', 'icons/rangs/bronze.bin', 'icons/rangs/argent.bin', 'icons/rangs/or.bin', 'icons/rangs/platine.bin', 'icons/rangs/diamant.bin', 'icons/rangs/elite.bin', 'icons/lumi.bin'];
 

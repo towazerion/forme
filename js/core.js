@@ -9,7 +9,7 @@
 
 const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne, avec VERSION dans sw.js). */
-const APP_VERSION = '0.5.7';
+const APP_VERSION = '0.6.0';
 const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 const $ = (s) => document.querySelector(s);
@@ -90,12 +90,14 @@ const CATALOG = {
     ['Développé couché barre', 5, 6, 8, 2.5, 'b', 'hpush'], ['Développé incliné barre', 6, 8, 10, 2.5, 'b', 'hpush'],
     ['Développé couché haltères', 6, 8, 10, 2, 'd', 'hpush'], ['Développé incliné haltères', 8, 10, 12, 2, 'd', 'hpush'], ['Écarté haltères', 10, 12, 15, 2, 'd', 'iso'],
     ['Pompes', 8, 12, 20, 0, 'w', 'hpush', 'bw'], ['Pompes surélevées (mains sur un support)', 8, 12, 20, 0, 'w', 'hpush', 'bw'], ['Pompes déclinées (pieds surélevés)', 6, 10, 15, 0, 'w', 'hpush', 'bw'],
+    ['Pompes sur les genoux', 8, 12, 20, 0, 'w', 'hpush', 'bw'], ['Pompes contre un mur', 10, 15, 25, 0, 'w', 'hpush', 'bw'],
     ['Dips (barres parallèles)', 6, 8, 12, 0, 'g', 'hpush', 'bw'],
   ],
   'Épaules': [
     ['Machine shoulder press', 8, 10, 12, 2.5, 'm', 'vpush'], ['Développé militaire haltères', 8, 10, 12, 2, 'd', 'vpush'], ['Développé militaire barre', 5, 6, 8, 2.5, 'b', 'vpush'], ['Développé Arnold', 8, 10, 12, 2, 'd', 'vpush'],
     ['Cable lateral raise', 12, 15, 20, 1, 'm', 'iso'], ['Élévations latérales machine', 12, 15, 20, 2.5, 'm', 'iso'], ['Dumbbell lateral raise', 10, 12, 15, 1, 'd', 'iso'], ['Élévations frontales haltères', 10, 12, 15, 1, 'd', 'iso'],
-    ['Élévations latérales élastique', 12, 15, 20, 0, 'e', 'iso', 'bw'], ['Pompes piquées (pike push-up)', 6, 10, 15, 0, 'w', 'vpush', 'bw'],
+    ['Élévations latérales élastique', 12, 15, 20, 0, 'e', 'iso', 'bw'], ['Développé épaules élastique', 10, 12, 15, 0, 'e', 'vpush', 'bw'],
+    ['Pompes piquées mains surélevées', 6, 10, 15, 0, 'w', 'vpush', 'bw'], ['Pompes piquées (pike push-up)', 6, 10, 15, 0, 'w', 'vpush', 'bw'], ['Pompes piquées pieds surélevés', 5, 8, 12, 0, 'w', 'vpush', 'bw'],
   ],
   'Triceps': [
     ['Cable pushdown', 10, 12, 15, 2.5, 'm', 'iso'], ['Overhead cable extension', 10, 12, 15, 2.5, 'm', 'iso'], ['Dips machine', 8, 10, 12, 5, 'm', 'iso'], ['Barre au front (EZ)', 8, 10, 12, 2.5, 'b', 'iso'],
@@ -124,6 +126,7 @@ const CATALOG = {
     ['Abdominal machine', 10, 12, 15, 2.5, 'm', 'core'], ['Crunch poulie', 10, 12, 15, 2.5, 'm', 'core'], ['Relevés de jambes', 10, 12, 15, 0, 'g', 'core', 'bw'],
     ['Crunch', 12, 15, 20, 0, 'w', 'core', 'bw'], ['Relevés de genoux allongé', 12, 15, 20, 0, 'w', 'core', 'bw'], ['Dead bug', 10, 12, 15, 0, 'w', 'core', 'bw'],
     ['Planche (secondes)', 30, 45, 60, 0, 'w', 'core', 'bw'], ['Gainage latéral (secondes)', 20, 30, 45, 0, 'w', 'core', 'bw'],
+    ['Planche sur les genoux (secondes)', 20, 30, 45, 0, 'w', 'core', 'bw'], ['Gainage latéral sur les genoux (secondes)', 15, 20, 30, 0, 'w', 'core', 'bw'],
   ],
   'Quadriceps': [
     ['Presse à cuisses', 8, 10, 12, 5, 'm', 'squat'], ['Hack squat machine', 8, 10, 12, 5, 'm', 'squat'], ['Leg extension', 10, 12, 15, 2.5, 'm', 'iso'],
@@ -131,11 +134,13 @@ const CATALOG = {
     ['Fentes haltères', 8, 10, 12, 2, 'd', 'lunge'], ['Fentes bulgares', 8, 10, 12, 2, 'd', 'lunge'], ['Step-up haltères', 8, 10, 12, 2, 'd', 'lunge'],
     ['Squat poids du corps', 12, 15, 20, 0, 'w', 'squat', 'bw'], ['Squat sauté', 8, 10, 15, 0, 'w', 'squat', 'bw'], ['Fentes marchées (poids du corps)', 10, 12, 15, 0, 'w', 'lunge', 'bw'],
     ['Squat bulgare (poids du corps)', 8, 10, 15, 0, 'w', 'lunge', 'bw'], ['Pistol squat assisté', 4, 6, 10, 0, 'w', 'squat', 'bw'],
+    ['Squat sur chaise (assis-debout)', 10, 12, 15, 0, 'w', 'squat', 'bw'], ['Fentes arrière avec appui', 8, 10, 12, 0, 'w', 'lunge', 'bw'],
   ],
   'Ischios': [
     ['Leg curl', 10, 12, 15, 2.5, 'm', 'iso'], ['Leg curl assis', 10, 12, 15, 2.5, 'm', 'iso'],
     ['Soulevé de terre roumain haltères', 8, 10, 12, 2, 'd', 'hinge'], ['Soulevé de terre roumain barre', 6, 8, 10, 2.5, 'b', 'hinge'], ['Soulevé de terre', 4, 5, 6, 2.5, 'b', 'hinge'], ['Good morning barre', 8, 10, 12, 2.5, 'b', 'hinge'],
     ['Soulevé de terre roumain une jambe (poids du corps)', 8, 10, 12, 0, 'w', 'hinge', 'bw'], ['Nordic curl', 4, 6, 8, 0, 'w', 'iso', 'bw'],
+    ['Good morning poids du corps', 12, 15, 20, 0, 'w', 'hinge', 'bw'],
   ],
   'Fessiers': [
     ['Hip thrust machine', 8, 10, 12, 5, 'm', 'hinge'], ['Hip thrust barre', 8, 10, 12, 5, 'b', 'hinge'], ['Hip thrust haltère', 10, 12, 15, 2, 'd', 'hinge'],
@@ -148,9 +153,76 @@ const CATALOG = {
   ],
 };
 /** Fiche catalogue d'un exercice (nom exact ou approché), ou null. */
-const catalogOf = (name) => { for (const [g, list] of Object.entries(CATALOG)) { const c = list.find(([n]) => norm(n) === norm(name)); if (c) return { g, name: c[0], min: c[1], reps: c[2], max: c[3], inc: c[4], equip: c[5], pattern: c[6], bw: c[7] === 'bw' }; } return null; };
+const catalogOf = (name) => { for (const [g, list] of Object.entries(CATALOG)) { const c = list.find(([n]) => norm(n) === norm(name)); if (c) return { g, name: c[0], min: c[1], reps: c[2], max: c[3], inc: c[4], equip: c[5], pattern: c[6], bw: c[7] === 'bw', lv: lvOf(c) }; } return null; };
 /** Matériel disponible selon le lieu d'entraînement (profil) : les codes du catalogue autorisés. */
 const EQUIP_SETS = { gym: 'mbdwg', home: 'dwe', bw: 'we' };
+
+/* ---------- Difficulté des exercices ----------
+   1 accessible (débutant, reprise) · 2 intermédiaire · 3 exigeant (force, technique ou équilibre).
+   Par défaut : machines, poulies et élastiques 1 ; haltères 1 en isolation, 2 sinon ; barres 2 ; agrès de salle 3 ; poids du corps 2. */
+const LV = {
+  'Pompes contre un mur': 1, 'Pompes surélevées (mains sur un support)': 1, 'Pompes sur les genoux': 1, 'Pompes': 2, 'Pompes déclinées (pieds surélevés)': 2, 'Good morning poids du corps': 1,
+  'Pompes piquées mains surélevées': 2, 'Pompes piquées (pike push-up)': 3, 'Pompes piquées pieds surélevés': 3, 'Pompes prise serrée': 2, 'Dips sur banc': 2,
+  'Squat sur chaise (assis-debout)': 1, 'Squat poids du corps': 1, 'Fentes arrière avec appui': 1, 'Fentes marchées (poids du corps)': 2, 'Squat bulgare (poids du corps)': 2,
+  'Squat sauté': 3, 'Pistol squat assisté': 3, 'Nordic curl': 3, 'Soulevé de terre roumain une jambe (poids du corps)': 2,
+  'Glute bridge': 1, 'Pont fessier une jambe': 2, 'Mollets debout (poids du corps)': 1, 'Mollets une jambe (poids du corps)': 2,
+  'Dead bug': 1, 'Relevés de genoux allongé': 1, 'Crunch': 1, 'Planche sur les genoux (secondes)': 1, 'Planche (secondes)': 1, 'Gainage latéral sur les genoux (secondes)': 1, 'Gainage latéral (secondes)': 2,
+  'Rowing inversé (sous une table ou une barre)': 2,
+  'Développé couché haltères': 1, 'Développé militaire haltères': 1, 'Rowing haltère un bras': 1, 'Goblet squat': 1, 'Step-up haltères': 1, 'Hip thrust haltère': 1,
+  'Fentes haltères': 2, 'Fentes bulgares': 2, 'Soulevé de terre roumain haltères': 1, 'Développé Arnold': 2,
+  'Front squat': 3, 'Soulevé de terre': 3, 'Good morning barre': 3, 'Développé militaire barre': 3, 'Relevés de jambes': 3,
+  'Tractions assistées': 1, 'Dips machine': 1,
+};
+const lvOf = (c) => LV[c[0]] ?? ({ m: 1, e: 1, b: 2, g: 3, w: 2 }[c[5]] ?? (c[6] === 'iso' || c[6] === 'calf' ? 1 : 2));
+/* Articulations : sauts, appuis tête en bas, épaules en extension forcée, dos chargé en flexion. Écartés d'un programme
+   à partir de 60 ans, et dès 45 ans pour un débutant ; restent possibles à la main (Remplacer, Profil). */
+const JOINT = new Set(['Squat sauté', 'Pistol squat assisté', 'Nordic curl', 'Dips (barres parallèles)', 'Dips sur banc', 'Pompes piquées (pike push-up)', 'Pompes piquées pieds surélevés',
+  'Pompes déclinées (pieds surélevés)', 'Good morning barre', 'Soulevé de terre', 'Relevés de jambes', 'Barre au front (EZ)', 'Développé militaire barre', 'Front squat', 'Extension triceps haltère nuque']);
+/** Difficulté maximale d'un profil, et s'il faut ménager les articulations. */
+function capacityOf(p) {
+  let cap = { new: 1, mid: 2, adv: 3 }[p.level] || 1;
+  if (p.age >= 60) cap = Math.min(cap, 2);
+  return { cap, gentle: p.age >= 60 || (p.age >= 45 && p.level === 'new') };
+}
+
+/* ---------- Variantes : du plus facile au plus dur, pour un même mouvement ----------
+   En séance, « Plus facile » et « Plus dur » passent à la variante voisine que le matériel permet. */
+const CHAINS = [
+  ['Pompes contre un mur', 'Pompes surélevées (mains sur un support)', 'Pompes sur les genoux', 'Pompes', 'Pompes déclinées (pieds surélevés)'],
+  ['Développé épaules élastique', 'Pompes piquées mains surélevées', 'Pompes piquées (pike push-up)', 'Pompes piquées pieds surélevés'],
+  ['Squat sur chaise (assis-debout)', 'Squat poids du corps', 'Squat bulgare (poids du corps)', 'Pistol squat assisté'],
+  ['Fentes arrière avec appui', 'Fentes marchées (poids du corps)'],
+  ['Glute bridge', 'Pont fessier une jambe'],
+  ['Good morning poids du corps', 'Soulevé de terre roumain une jambe (poids du corps)'],
+  ['Rowing élastique', 'Rowing inversé (sous une table ou une barre)'],
+  ['Tirage vertical élastique', 'Tractions assistées', 'Tractions'],
+  ['Dead bug', 'Relevés de genoux allongé', 'Relevés de jambes'],
+  ['Planche sur les genoux (secondes)', 'Planche (secondes)'],
+  ['Gainage latéral sur les genoux (secondes)', 'Gainage latéral (secondes)'],
+  ['Mollets debout (poids du corps)', 'Mollets une jambe (poids du corps)'],
+  ['Extension triceps élastique', 'Dips sur banc', 'Pompes prise serrée'],
+  ['Chest press (prise horizontale)', 'Développé couché haltères', 'Développé couché barre'],
+  ['Développé incliné machine', 'Développé incliné haltères', 'Développé incliné barre'],
+  ['Machine shoulder press', 'Développé militaire haltères', 'Développé militaire barre'],
+  ['Lat pulldown', 'Tractions'],
+  ['Rowing machine appui pectoral', 'Rowing haltère un bras', 'Rowing barre buste penché'],
+  ['Presse à cuisses', 'Goblet squat', 'Squat barre', 'Front squat'],
+  ['Hip thrust haltère', 'Hip thrust barre'],
+  ['Soulevé de terre roumain haltères', 'Soulevé de terre roumain barre', 'Soulevé de terre'],
+  ['Step-up haltères', 'Fentes haltères', 'Fentes bulgares'],
+  ['Dips machine', 'Dips (barres parallèles)'],
+];
+/** Variante voisine (dir −1 plus facile, +1 plus dure) que le matériel du profil permet, ou null. */
+function variantOf(name, dir, equip = (typeof profileOf === 'function' ? profileOf().equip : 'gym')) {
+  const allow = EQUIP_SETS[equip] || EQUIP_SETS.gym;
+  for (const chain of CHAINS) {
+    const i = chain.findIndex((n) => norm(n) === norm(name));
+    if (i < 0) continue;
+    for (let j = i + dir; j >= 0 && j < chain.length; j += dir) { const c = catalogOf(chain[j]); if (c && allow.includes(c.equip)) return c.name; }
+    return null;
+  }
+  return null;
+}
 /* ---------- Anatomie ----------
    Une silhouette de face et une de dos. Chaque muscle est une forme fermée aux courbes lisses,
    construite à partir de repères anatomiques (épaule, coude, crête iliaque…) : la courbe passe par
@@ -351,6 +423,7 @@ function defaults() {
     library: {},    // progression des exercices hors programme (remplacements)
     meals: {},      // { 'AAAA-MM-JJ': [{ id, name, kcal, p, slot }] }
     measures: [],   // { date, arm, chest, waist, thigh } en cm, une fois par mois environ
+    activities: {}, // { 'AAAA-MM-JJ': [{ id, sport, name, min, int, kcal, own }] } : sports en plus du programme
     social: { pid: uid(), challenges: [], friends: [] },   // défis et résumés d'amis reçus par lien (voir social.js)
     onboarded: false,
   };
@@ -386,7 +459,7 @@ function load() {
     if (d) {
       const base = defaults();
       // données d'une version précédente : pas besoin de la présentation
-      return migrate({ ...base, ...d, settings: { ...base.settings, ...(d.settings || {}) }, food: d.food || {}, library: d.library || {}, meals: d.meals || {}, measures: Array.isArray(d.measures) ? d.measures : [],
+      return migrate({ ...base, ...d, settings: { ...base.settings, ...(d.settings || {}) }, food: d.food || {}, library: d.library || {}, meals: d.meals || {}, activities: d.activities && typeof d.activities === 'object' ? d.activities : {}, measures: Array.isArray(d.measures) ? d.measures : [],
         social: { ...base.social, ...(d.social && typeof d.social === 'object' ? d.social : {}) }, onboarded: d.onboarded ?? true });
     }
   } catch (e) { /* illisible : valeurs par défaut */ }
@@ -545,11 +618,35 @@ const protOf = (d) => mealsOf(d).reduce((s, m) => s + (m.p || 0), 0);
 const carbOf = (d) => mealsOf(d).reduce((s, m) => s + (m.c || 0), 0);
 const fatOf = (d) => mealsOf(d).reduce((s, m) => s + (m.f || 0), 0);
 const kcalToday = () => kcalOf(dk());
+
+/* ---------- Activités en plus du programme (foot, course, vélo…) ----------
+   Notées jour par jour, elles s'ajoutent à l'objectif de calories de ce jour-là. Dépense nette :
+   (MET − 1) × poids × durée, MET tirés du Compendium des activités physiques, × l'intensité ressentie.
+   On peut aussi taper le chiffre d'une montre : il est pris tel quel. */
+const SPORTS = [
+  ['walk', 'Marche rapide', 4.3, 'steps'], ['run', 'Course à pied', 9.8, 'steps'], ['bike', 'Vélo', 7.5, 'bike'], ['swim', 'Natation', 7, 'waves'],
+  ['foot', 'Football', 7, 'ball'], ['basket', 'Basket, hand, volley', 6.5, 'ball'], ['racket', 'Tennis, padel, badminton', 6.5, 'ball'], ['fight', 'Sport de combat', 9, 'zap'],
+  ['hike', 'Randonnée', 6, 'steps'], ['climb', 'Escalade', 7.5, 'up'], ['dance', 'Danse', 5.5, 'heart'], ['yoga', 'Yoga, pilates, étirements', 2.8, 'heart'],
+  ['cardio', 'Cardio, HIIT, rameur', 8, 'flame'], ['ski', 'Ski, glisse', 7, 'up'], ['work', 'Travaux, jardinage, déménagement', 4.5, 'dumbbell'],
+];
+const SPORT = Object.fromEntries(SPORTS.map(([k, name, met, icon]) => [k, { k, name, met, icon }]));
+const INTENSITY = { easy: { name: 'Tranquille', f: 0.75 }, mid: { name: 'Normal', f: 1 }, hard: { name: 'Intense', f: 1.25 } };
+const actsOf = (d) => S.activities?.[d] || [];
+const actKcalOf = (d) => actsOf(d).reduce((s, a) => s + (a.kcal || 0), 0);
+/** Calories d'une activité : MET × intensité, au poids actuel. */
+function sportKcal(sport, minutes, intensity = 'mid', bodyKg = weightStatus().now || S.settings.plan?.[0]?.kg || 70) {
+  const s = SPORT[sport] || SPORT.cardio;
+  return metKcalNet(s.met * (INTENSITY[intensity]?.f || 1), bodyKg, minutes);
+}
+const metKcalNet = (met, bodyKg, minutes) => Math.max(0, Math.round((met - 1) * bodyKg * minutes / 60));
+/** Objectif de calories d'un jour : la base + ce que les activités en plus ont brûlé. */
+const kcalGoalOf = (d) => S.settings.kcal + actKcalOf(d);
+
 function foodStatus(d) {
   if (S.food[d]) return S.food[d];
   const ms = mealsOf(d);
   if (!ms.length) return null;
-  const r = kcalOf(d) / S.settings.kcal;
+  const r = kcalOf(d) / kcalGoalOf(d);
   if (r >= 1) return 'ok';
   if (r >= 0.85) return 'mid';
   return d < dk() ? 'no' : null;

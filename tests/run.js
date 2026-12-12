@@ -34,7 +34,7 @@ vm.runInContext(`globalThis.T = { get S() { return S; }, set S(v) { S = v; }, UI
   streak, foodStatus, kcalOf, targetAt, dk, addDays, roundTo, KEY, ELITE_LP, validEAN, platesFor, warmupSets, barOf, e1rm, bestE1rm, recovery, tplFatigue, fold, BASE, CIQUAL, FOODS, save, BAK, BAK_DAY, mealListHTML, liftFun, sessionVolume, sessionSets, muscleSets, weekStreak, periodStats, BADGES, earnedBadges, activityGrid,
   MUSCLES, BODY_Z, BADGE_CROP, SIL_TORSO, SIL_ARM, SIL_HEAD, smoothPath, bodyDefs, bodySvg, muscleBadge, muscleColor, CATALOG,
   qrMatrix, qrSvg, rsRemainder, qrFormatBits, packLink, readLink, parseChallenge, parseProfile, challengeValue, challengeState, challengeTitle, challengeLink, addChallenge,
-  monthSpan, social, profileSummary, profileLink, compareRows, handleIncoming, keepFriend, checkChallenges, remindIcs, remindCfg, monthFacts, migrate, fmtMin, xSummary, VIEWS, activityTab, editTplView, auraOf, objOf, AURA, FX, OB_STEPS, obDraft, obStepHTML, obFinish, lumi, suggestWeight, CUES, weightTxt, nutritionAdvice, emblem, emblemSrc, APP_VERSION, GOALS, EQUIP_SETS, catalogOf, buildProgram, nutritionFor, weightGoalFor, applyPlan, profileOf, defaultProfile, tplMinutes };`, ctx, { filename: 'export' });
+  monthSpan, social, profileSummary, profileLink, compareRows, handleIncoming, keepFriend, checkChallenges, remindIcs, remindCfg, monthFacts, migrate, fmtMin, xSummary, VIEWS, activityTab, editTplView, auraOf, objOf, AURA, FX, OB_STEPS, obDraft, obStepHTML, obFinish, lumi, suggestWeight, CUES, weightTxt, nutritionAdvice, emblem, emblemSrc, APP_VERSION, GOALS, EQUIP_SETS, catalogOf, buildProgram, nutritionFor, weightGoalFor, applyPlan, profileOf, defaultProfile, tplMinutes, JOINT, CHAINS, variantOf, sportKcal, kcalGoalOf, actKcalOf, advisedNutrition, kcalWhy };`, ctx, { filename: 'export' });
 const T = ctx.T;
 
 /* ---------- Mini-outil de test ---------- */
@@ -469,10 +469,12 @@ test('Réglages : résumé d\'un exercice, un seul déplié à la fois, objectif
   T.UI.setOpen = null;
   if (!st.includes('<span>Objectif</span>') || st.includes('<span>Étape</span>')) throw new Error('libellés de l\'objectif de poids');
 });
-test('Profil : rang, badges, amis et programme visibles, réglages repliés (un seul ouvert)', () => {
-  T.UI.setOpen = null;
+test('Profil : identité et rang, mon plan, programme, amis visibles ; badges dépliables ; réglages repliés (un seul ouvert)', () => {
+  T.UI.setOpen = null; T.UI.badgesAll = false;
   const html = T.VIEWS.settings();
-  for (const w of ['profile-card', 'Badges', 'id="friends"', 'Défis', 'Programme', 'set-groups']) if (!html.includes(w)) throw new Error('manque ' + w);
+  for (const w of ['me-card', 'rank-open', 'badgesAll', 'plan-card', 'goal-set', 'daily-set', 'ob-replay', 'id="friends"', 'Défis', 'link-paste', 'Programme', 'set-groups']) if (!html.includes(w)) throw new Error('manque ' + w);
+  expect(html.includes('class="badges"'), false, 'badges repliés');
+  T.UI.badgesAll = true; expect(T.VIEWS.settings().includes('class="badges"'), true, 'badges dépliés'); T.UI.badgesAll = false;
   expect((html.match(/class="set-b"/g) || []).length, 0, 'tout replié');
   T.UI.setOpen = 'remind';
   expect((T.VIEWS.settings().match(/class="set-b"/g) || []).length, 1, 'un seul ouvert');
@@ -661,14 +663,37 @@ test('programme : force = séries courtes sur les gros mouvements ; débutant = 
 test('nutrition : surplus en prise de muscle, déficit borné en sèche, protéines par kilo', () => {
   const p = { ...T.defaultProfile(), sex: 'm', age: 25, height: 178, days: 4 };
   const m = T.nutritionFor({ ...p, goal: 'muscle' }, 70), f = T.nutritionFor({ ...p, goal: 'fat' }, 70), k = T.nutritionFor({ ...p, goal: 'fit' }, 70);
-  expect([m.bmr, m.tdee], [1693, 2691]);
-  expect([m.kcal > m.tdee + 240, f.kcal < f.tdee, f.kcal >= f.bmr * 1.1, Math.abs(k.kcal - k.tdee) <= 25], [true, true, true, true]);
+  // 1693 × 1,4 (vie assise) + 4 séances de 45 min (~184 kcal nettes chacune) réparties sur 7 jours
+  expect([m.bmr, m.tdee, m.train], [1693, 2475, 105]);
+  expect([m.kcal >= m.tdee + 150, m.kcal <= m.tdee + 500, f.kcal < f.tdee, f.kcal >= f.bmr * 1.1, Math.abs(k.kcal - k.tdee) <= 25], [true, true, true, true, true]);
   expect([m.protein, f.protein, k.protein], [140, 155, 110]);
-  expect(T.nutritionFor({ ...T.defaultProfile(), goal: 'muscle' }, 70).kcal, 3150, 'sans âge ni taille : repère par kilo');
+  // sans âge ni taille : ~31 kcal/kg + séances, puis +10 % (avant : 40 kcal/kg déjà « en prise », +12 % en plus)
+  expect(T.nutritionFor({ ...T.defaultProfile(), goal: 'muscle' }, 70).kcal, 2450, 'sans âge ni taille : repère par kilo');
   // les calories suivent le rythme de poids choisi : plus on veut perdre vite, moins on mange ; bornes gardées
   const slow = T.nutritionFor({ ...p, goal: 'fat' }, 70, -1), fast = T.nutritionFor({ ...p, goal: 'fat' }, 70, -3);
-  expect([slow.kcal > fast.kcal, slow.kcal, fast.kcal >= Math.round(fast.bmr * 1.1)], [true, 2450, true]);
-  expect([T.nutritionFor({ ...p, goal: 'muscle' }, 70, 0.5).kcal, T.nutritionFor({ ...p, goal: 'muscle' }, 70, 1.5).kcal], [3000, 3400]);   // surplus plafonné à +700
+  expect([slow.kcal > fast.kcal, slow.kcal, fast.kcal >= Math.round(fast.bmr * 1.1)], [true, 2200, true]);
+  expect([T.nutritionFor({ ...p, goal: 'muscle' }, 70, 0.5).kcal, T.nutritionFor({ ...p, goal: 'muscle' }, 70, 1.5).kcal], [2650, 2950]);   // surplus plafonné à +500
+  // une journée debout ou physique dépense plus
+  expect(T.nutritionFor({ ...p, goal: 'fit', daily: 'active' }, 70).kcal > T.nutritionFor({ ...p, goal: 'fit', daily: 'mixed' }, 70).kcal && T.nutritionFor({ ...p, goal: 'fit', daily: 'mixed' }, 70).kcal > k.kcal, true, 'activité de la journée');
+});
+test('objectif de poids : la prise de muscle ralentit avec l\'âge et chez une femme', () => {
+  const p = { ...T.defaultProfile(), goal: 'muscle', level: 'new' };
+  expect([T.weightGoalFor({ ...p, age: 25 }, 70, 6).rate, T.weightGoalFor({ ...p, age: 45 }, 70, 6).rate, T.weightGoalFor({ ...p, age: 58 }, 70, 6).rate, T.weightGoalFor({ ...p, age: 25, sex: 'f' }, 60, 6).rate], [1, 0.8, 0.6, 0.6]);
+});
+test('programme : un débutant de 55 ans n\'a ni pompes piquées, ni sauts, ni mouvements durs', () => {
+  for (const equip of ['bw', 'home', 'gym']) {
+    const names = T.buildProgram({ ...T.defaultProfile(), goal: 'fit', sex: 'f', age: 55, level: 'new', equip, days: 3, minutes: 45 }).flatMap((t) => t.exercises.map((x) => x.name));
+    const bad = names.filter((n) => T.JOINT.has(n) || T.catalogOf(n).lv > 1);
+    expect(bad, [], `${equip} : exercices trop durs`);
+  }
+  // un confirmé de 30 ans garde des mouvements exigeants
+  const adv = T.buildProgram({ ...T.defaultProfile(), goal: 'muscle', age: 30, level: 'adv', equip: 'bw', days: 3, minutes: 60 }).flatMap((t) => t.exercises);
+  expect(adv.some((x) => T.catalogOf(x.name).lv >= 2), true, 'confirmé : du niveau');
+});
+test('variantes : plus facile ou plus dur, selon le matériel', () => {
+  expect([T.variantOf('Pompes', -1, 'bw'), T.variantOf('Pompes', 1, 'bw'), T.variantOf('Pompes contre un mur', -1, 'bw')], ['Pompes sur les genoux', 'Pompes déclinées (pieds surélevés)', null]);
+  expect([T.variantOf('Goblet squat', 1, 'home'), T.variantOf('Goblet squat', 1, 'gym'), T.variantOf('Tirage vertical élastique', 1, 'bw')], [null, 'Squat barre', null]);
+  for (const chain of T.CHAINS) for (const n of chain) if (!T.catalogOf(n)) throw new Error(`${n} : hors catalogue`);
 });
 test('objectif de poids : jamais plus de ~0,5 % par semaine en sèche, stable en forme', () => {
   expect(T.weightGoalFor({ ...T.defaultProfile(), goal: 'fat', level: 'new' }, 60, 6).rate, -1.3);
@@ -685,6 +710,24 @@ test('appliquer le plan : programme, calories, objectif et pesée ; les charges 
   const cp = S.templates.flatMap((t) => t.exercises).find((x) => x.name === 'Chest press (prise horizontale)');
   expect(cp && cp.w, 55, 'charge reprise');
   expect(S.settings.kcal > 1800 && S.settings.kcal < 2600, true);
+});
+test("activités en plus : elles relèvent l'objectif du jour, et seulement ce jour-là", () => {
+  T.S.settings.kcal = 2500; T.S.weights = [{ date: today, kg: 80 }];
+  expect(T.sportKcal('foot', 90, 'mid', 80), 720, '90 min de foot à 80 kg : (7 − 1) × 80 × 1,5');
+  expect(T.sportKcal('run', 30, 'hard', 80) > T.sportKcal('run', 30, 'easy', 80), true, 'intensité');
+  T.S.meals = { [today]: [{ id: 'a', name: 'x', kcal: 2600, p: 100 }], [day(1)]: [{ id: 'b', name: 'y', kcal: 2600, p: 100 }] };
+  expect(T.foodStatus(today), 'ok', 'sans sport : atteint');
+  T.S.activities = { [today]: [{ id: 's', sport: 'foot', name: 'Football', min: 90, int: 'mid', kcal: 720 }] };
+  expect([T.kcalGoalOf(today), T.actKcalOf(today), T.foodStatus(today), T.kcalGoalOf(day(1)), T.foodStatus(day(1))], [3220, 720, null, 2500, 'ok']);
+  // anciennes données sans activités : rien ne casse
+  const old = T.defaults(); delete old.activities; store.set(T.KEY, JSON.stringify(old));
+  expect(typeof T.load().activities, 'object');
+});
+test("calories conseillées : recalculées depuis le poids actuel et l'objectif en cours, avec l'explication", () => {
+  T.applyPlan({ ...T.defaultProfile(), goal: 'muscle', sex: 'm', age: 30, height: 180, level: 'mid', equip: 'gym', days: 4, minutes: 60 }, 78, null, 6);
+  const n = T.advisedNutrition();
+  expect([n.kcal > n.tdee, Math.abs(n.kcal - T.S.settings.kcal) <= 50], [true, true]);
+  expect(/au repos × 1,4 \(plutôt assis\)/.test(T.kcalWhy(n, T.GOALS.muscle)), true);
 });
 test('anciennes données : objectif « muscle » par défaut, exercices sans charge marqués', () => {
   const old = T.defaults(); delete old.settings.goal;

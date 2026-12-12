@@ -28,6 +28,13 @@ function sessionView() {
     const warmLeft = warm && wd < warm.length;
     const peek = [warm ? `échauffement ${Math.min(wd, warm.length)}/${warm.length}` : '', last ? `dernière fois ${last.sets}×${last.reps}${last.w ? ` · ${kg(last.w)} kg` : ''}` : '', !needW && bt !== 'none' ? 'disques' : ''].filter(Boolean);
     const canSwap = !it.outcome && !it.setsDone;
+    // variantes voisines : plus facile ou plus dure, selon le ressenti (et conseillées après un échec ou en haut de fourchette)
+    const easier = canSwap ? variantOf(it.name, -1) : null, harder = canSwap ? variantOf(it.name, 1) : null;
+    const lastTop = last && it.bw && (last.outcome === 'easy' || (last.outcome === 'done' && last.reps >= it.max));
+    const vHint = canSwap && it.fails && easier ? `<div class="hint var-hint">${ic('info')}<span class="grow">Raté la dernière fois : la variante plus facile peut t'aider à progresser.</span><button class="tinted" data-action="variant" data-i="${i}" data-d="-1">${esc(easier)}</button></div>`
+      : canSwap && lastTop && harder ? `<div class="hint var-hint">${ic('up')}<span class="grow">Tu es en haut de ta fourchette : prêt pour plus dur ?</span><button class="tinted" data-action="variant" data-i="${i}" data-d="1">${esc(harder)}</button></div>` : '';
+    const variants = easier || harder ? `<div class="variants">${easier ? `<button class="plain with-ic" data-action="variant" data-i="${i}" data-d="-1">${ic('up', 'flip')}Plus facile</button>` : '<span></span>'}
+      ${harder ? `<button class="plain with-ic" data-action="variant" data-i="${i}" data-d="1">${ic('up')}Plus dur</button>` : ''}</div>` : '';
     const det = UI.exDetails;
     const details = peek.length || canSwap || it.fails ? `<div class="ex-det ${det ? 'open' : ''}">
       <button class="ex-det-h" data-action="ex-details" aria-expanded="${!!det}"><span class="grow"><b>Détails</b><small class="${warmLeft ? 'warm-left' : ''}">${peek.join(' · ') || 'remplacer l\'exercice'}</small></span>${ic('chevR', 'chev')}</button>
@@ -55,6 +62,7 @@ function sessionView() {
           : it.bw && !it.w ? `<div class="big-num bw-mark">${ic('user')}</div><div class="sub">poids du corps${/secondes/i.test(it.name) ? ' · en secondes' : ''}</div>`
           : `<button class="big-num as-btn" data-action="set-w" data-i="${i}" aria-label="Changer la charge">${kg(it.w)}<small>kg</small></button><div class="sub">charge · <button class="plain mini" data-action="plates" data-i="${i}">disques</button></div>`}</div>
       </div>
+      ${vHint}
       ${needW ? `<div class="hint">1re fois : prends une charge qui te laisse 2 à 3 reps en réserve.${suggestWeight(it.name) ? ` Suggestion : <b>${kg(suggestWeight(it.name))} kg</b>.` : ''}</div>` : ''}
       ${stagnation(it.name) && !it.outcome && !it.setsDone ? `<div class="stuck"><span class="grow"><b>Tu stagnes sur cet exercice</b><br><span class="small">Pas de progrès depuis 4 séances.</span></span>
         <button class="tinted" data-action="stuck" data-i="${i}">Solutions</button></div>` : ''}
@@ -67,6 +75,7 @@ function sessionView() {
         <button data-action="outcome" data-o="fail" data-i="${i}">${ic('x')}<span>Raté</span></button>
         <button data-action="outcome" data-o="skip" data-i="${i}">${ic('skip')}<span>Passer</span></button>
       </div>
+      ${variants}
       ${details}
     </div>`;
   }).join('');

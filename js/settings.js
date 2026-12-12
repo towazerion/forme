@@ -14,11 +14,8 @@ VIEWS.settings = () => {
     <button class="set-h" data-action="set-open" data-k="${k}" aria-expanded="${open}">${ic(icon)}<span class="grow"><b>${title}</b><small>${summary}</small></span>${ic('chevR', 'chev')}</button>
     ${open ? `<div class="set-b">${body}</div>` : ''}</div>`; };
   const pf = profileOf(), G = GOALS[pf.goal] || GOALS.muscle;
-  const goal = `<div class="chips goal-chips">${Object.entries(GOALS).map(([k, g]) => `<button class="chip ${pf.goal === k ? 'on' : ''}" data-action="goal-set" data-g="${k}">${ic(g.icon)}${g.short}</button>`).join('')}</div>
-    <p class="small muted" style="margin:8px 0 12px">${esc(G.desc)}</p>
-    <div class="prof-line"><span class="grow"><b>${esc(LEVELS[pf.level]?.name || 'Débutant')} · ${esc(EQUIPS[pf.equip]?.name || 'Salle')}</b><small>${pf.days} séances / sem. · ${pf.minutes} min${pf.age ? ` · ${pf.age} ans` : ''}${pf.height ? ` · ${pf.height} cm` : ''}</small></span>
-      <button class="tinted" data-action="ob-replay">Refaire mon programme</button></div>
-    <div class="section-label" style="margin:14px 0 6px">Poids</div>
+  // réglages fins de l'objectif (à la main) : dates et poids du plan, calories et protéines
+  const goal = `<p class="small muted" style="margin-bottom:10px">Pour régler toi-même le plan. Le plus simple reste « Refaire mon programme ».</p>
     ${st.plan.map((p, i) => `<div class="grid2" style="margin-bottom:8px">
       <label class="field"><span>${i === 0 ? 'Départ' : i === st.plan.length - 1 ? 'Objectif' : 'Étape'}</span><input type="date" data-plan="${i}" data-pf="date" value="${p.date}"></label>
       <label class="field"><span>kg</span><input type="number" inputmode="decimal" step="0.1" data-plan="${i}" data-pf="kg" value="${p.kg}"></label></div>`).join('')}
@@ -26,6 +23,25 @@ VIEWS.settings = () => {
       <label class="field"><span>Calories / jour</span><input type="number" inputmode="numeric" step="50" data-setting="kcal" value="${st.kcal}"></label>
       <label class="field"><span>Protéines (g)</span><input type="number" inputmode="numeric" step="5" data-setting="protein" value="${st.protein}"></label>
     </div>`;
+  // Mon plan : l'objectif, les chiffres du jour, le calcul conseillé, l'activité de la journée
+  const adv = advisedNutrition(pf), end = plan[plan.length - 1];
+  const off = adv && Math.abs(adv.kcal - st.kcal) >= 100;
+  const planCard = `<div class="card plan-card">
+    <div class="chips goal-chips">${Object.entries(GOALS).map(([k, g]) => `<button class="chip ${pf.goal === k ? 'on' : ''}" data-action="goal-set" data-g="${k}">${ic(g.icon)}${g.short}</button>`).join('')}</div>
+    <p class="small muted" style="margin:8px 0 12px">${esc(G.desc)}</p>
+    <div class="plan-tiles">
+      <div><b>${st.kcal.toLocaleString('fr-FR')}</b><small>kcal / jour</small></div>
+      <div><b>${st.protein} g</b><small>protéines</small></div>
+      <div><b>${end ? kg(end.kg) : '–'}<i>kg</i></b><small>${end ? `vers le ${fmtDate(end.date, { day: 'numeric', month: 'short' })}` : 'objectif'}</small></div>
+    </div>
+    ${adv ? `<div class="note ${off ? 'warn' : 'info'} plan-why">${off ? `<b>Calcul conseillé : ${adv.kcal.toLocaleString('fr-FR')} kcal</b> (${adv.kcal > st.kcal ? '+' : '−'}${Math.abs(adv.kcal - st.kcal).toLocaleString('fr-FR')} par rapport à ton objectif actuel). ` : ''}${esc(kcalWhy(adv, G))}</div>
+      ${off ? `<button class="tinted block" style="margin-top:8px" data-action="kcal-advised">Appliquer ${adv.kcal.toLocaleString('fr-FR')} kcal · ${adv.protein} g</button>` : ''}` : ''}
+    <div class="plan-lab">Ta journée, hors sport</div>
+    <div class="seg mini portion-mode daily-seg" role="group" aria-label="Activité de la journée">${Object.entries(DAILY).map(([k, d]) => `<button class="${(pf.daily || 'sit') === k ? 'on' : ''}" data-action="daily-set" data-v="${k}">${d.short}</button>`).join('')}</div>
+    <p class="small muted" style="margin-top:6px">Foot, course, vélo… : note-les le jour même dans Nutrition › Sport, ils s'ajoutent aux calories de ce jour-là.</p>
+    <div class="prof-line plan-prof"><span class="grow"><b>${esc(LEVELS[pf.level]?.name || 'Débutant')} · ${esc(EQUIPS[pf.equip]?.name || 'Salle')}</b><small>${pf.days} séances / sem. · ${pf.minutes} min${pf.age ? ` · ${pf.age} ans` : ''}${pf.height ? ` · ${pf.height} cm` : ''}</small></span></div>
+    <button class="tinted block with-ic" data-action="ob-replay" style="margin-top:8px">${ic('history')}Refaire mon programme</button>
+  </div>`;
   const general = `<label class="field" style="margin-bottom:10px"><span>Prénom ou pseudo</span><input maxlength="20" data-setting="name" value="${esc(st.name || '')}"></label>
     <label class="field"><span>Séances par semaine</span><input type="number" inputmode="numeric" data-setting="perWeek" value="${st.perWeek}"></label>
     <div class="switch-row theme-row"><span><b>Thème</b><small>${st.theme === 'auto' || !st.theme ? 'Suit le réglage du téléphone' : st.theme === 'dark' ? 'Toujours sombre' : 'Toujours clair'}</small></span>
@@ -45,14 +61,24 @@ VIEWS.settings = () => {
   const data = `<p class="small muted" style="margin-bottom:12px">Tout reste sur ce téléphone, photos comprises. Sauvegarde de temps en temps : le fichier peut être envoyé sur ton Drive ou par message.</p>
     <div class="grid3"><button data-action="export">Sauver</button><button data-action="import">Restaurer</button><button class="danger" data-action="reset">Effacer</button></div>`;
   const nDays = remindCfg().days.length;
+  const nSess = S.sessions.length, bDone = BADGES.filter(badgeDone).length;
   return `
-  <button class="card profile-card" data-action="rank-open" aria-label="Voir mon rang">${emblem(r.t, 66, '', r.div)}
-    <span class="grow"><span class="sub">Ton rang · saison ${R.n}</span><b class="p-rank">${r.label}</b>
-      <span class="bar"><i style="width:${pct}%"></i></span>
-      <span class="small muted">${r.span ? `${r.lpIn} / ${r.span} pts` : `${r.lpIn} pts`} · ${sk.n} jour${sk.n > 1 ? 's' : ''} d'affilée</span></span>${ic('chevR', 'chev')}</button>
-  ${badgesCard()}
-  <div class="section-label" id="friends">Amis et défis</div>
-  ${friendsTab()}
+  <div class="card me-card">
+    <div class="me-top"><span class="me-lumi">${lumi('happy', 58)}</span>
+      <span class="grow"><b class="me-name">${esc(st.name || 'Toi')}</b><small>${esc(G.name)} · ${esc(LEVELS[pf.level]?.name || 'Débutant')}</small></span></div>
+    <button class="me-rank" data-action="rank-open" aria-label="Voir mon rang">${emblem(r.t, 52, '', r.div)}
+      <span class="grow"><span class="sub">Rang · saison ${R.n}</span><b class="p-rank">${r.label}</b>
+        <span class="bar"><i style="width:${pct}%"></i></span>
+        <span class="small muted">${r.span ? `${r.lpIn} / ${r.span} pts` : `${r.lpIn} pts`}</span></span>${ic('chevR', 'chev')}</button>
+    <div class="me-stats">
+      <div><b>${nSess}</b><small>séance${nSess > 1 ? 's' : ''}</small></div>
+      <div><b>${sk.n}</b><small>jour${sk.n > 1 ? 's' : ''} d'affilée</small></div>
+      <button data-action="more" data-k="badgesAll" aria-expanded="${!!UI.badgesAll}"><b>${bDone}<i>/${BADGES.length}</i></b><small>badges ${ic('chevR', UI.badgesAll ? 'chev open' : 'chev')}</small></button>
+    </div>
+  </div>
+  ${UI.badgesAll ? badgesCard() : ''}
+  <div class="section-label">Mon plan</div>
+  ${planCard}
   <div class="section-label">Programme</div>
   <div class="card list">
     ${S.templates.map((t) => `<button class="ex-row" data-action="edit-tpl" data-id="${t.id}"><span class="grow"><b>${t.emergency ? ic('zap', 'zap') : ''}${esc(t.name)}</b><br>
@@ -60,9 +86,11 @@ VIEWS.settings = () => {
       <span class="mrow">${[...new Set(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))].map((g) => muscleBadge(g, 22)).join('')}</span></span>${ic('chevR', 'chev')}</button>`).join('')}
     <button class="plain block" data-action="t-add" style="margin-top:8px">+ Nouvelle séance</button>
   </div>
+  <div class="section-label" id="friends">Amis et défis</div>
+  ${friendsTab()}
   <div class="section-label">Réglages</div>
   <div class="card list set-groups">
-    ${group('goal', 'target', 'Objectif et nutrition', `${G.short} · ${kg(plan[0]?.kg)} → ${kg(plan[plan.length - 1]?.kg)} kg · ${st.kcal} kcal`, goal)}
+    ${group('goal', 'target', 'Objectif à la main', `${kg(plan[0]?.kg)} → ${kg(plan[plan.length - 1]?.kg)} kg · ${st.kcal} kcal · ${st.protein} g`, goal)}
     ${group('general', 'settings', 'Général', `${esc(st.name || 'Sans prénom')} · ${st.perWeek} séances / sem.`, general)}
     ${group('remind', 'bell', 'Rappels', nDays ? `${nDays} jour${nDays > 1 ? 's' : ''} · ${esc(remindCfg().time)}` : 'aucun jour choisi', remind)}
     ${group('data', 'database', 'Données', S.lastBackup ? `sauvegardé le ${fmtDate(S.lastBackup, { day: 'numeric', month: 'long' })}` : 'jamais sauvegardé', data)}

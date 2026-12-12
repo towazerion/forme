@@ -44,7 +44,7 @@ VIEWS.home = () => {
   const sessionToday = done.has(today), foodToday = foodStatus(today), weighed = !!W.today;
 
   // 1. Aujourd'hui : la série sur une ligne, les 3 choses du jour en anneaux, la semaine
-  const kPct = Math.min(100, Math.round((kcalToday() / S.settings.kcal) * 100));
+  const kGoal = kcalGoalOf(today), kPct = Math.min(100, Math.round((kcalToday() / kGoal) * 100));
   const task = (ok, icon, label, sub, action, cls, p) => `<button class="tk ${cls} ${ok ? 'ok' : ''}" ${action ? `data-action="${action}"` : 'disabled'}>
     <span class="tk-ring" style="--p:${ok ? 100 : p}">${ic(ok ? 'check' : icon)}</span><b>${label}</b><small>${sub}</small></button>`;
   const streakCard = `<div class="card today-card ${st.todayOn ? 'lit' : ''}">
@@ -57,7 +57,7 @@ VIEWS.home = () => {
     <div class="today-h"><span class="sub">Aujourd'hui</span></div>
     <div class="tks">
       ${task(sessionToday, 'dumbbell', 'Séance', sessionToday ? 'faite' : 'à faire', sessionToday ? '' : 'hero-open', 't-sess', 0)}
-      ${task(foodToday === 'ok', 'food', 'Calories', foodToday === 'ok' ? 'atteintes' : `${kcalToday()} / ${S.settings.kcal}`, 'meal-add', 't-food', kPct)}
+      ${task(foodToday === 'ok', 'food', 'Calories', foodToday === 'ok' ? 'atteintes' : `${kcalToday()} / ${kGoal}`, 'meal-add', 't-food', kPct)}
       ${task(weighed, 'scale', 'Pesée', weighed ? `${kg(W.today.kg)} kg` : W.now != null ? `objectif ${W.final ? kg(W.final.kg) : '–'} kg` : 'à faire', 'weigh', 't-weigh', 0)}
     </div>
     <div class="week-strip"><div class="week mini">${week}</div><span class="pill ${nWeek >= S.settings.perWeek ? 'green' : ''}">${nWeek}/${S.settings.perWeek}</span></div>

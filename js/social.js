@@ -307,32 +307,37 @@ function friendsTab() {
   const o = social(), today = dk();
   const active = activeChallenges(), past = o.challenges.filter((c) => c.e < today).sort((a, b) => b.e.localeCompare(a.e)).slice(0, 5);
   const fr = [...o.friends].sort((a, b) => b.lp - a.lp);
-  return `<div class="card">
-    <div class="row between" style="margin-bottom:${active.length ? 8 : 6}px"><h2>Défis</h2><button class="tinted with-ic" data-action="ch-new">${ic('plus')}Nouveau</button></div>
-    ${active.length ? active.map(challengeRow).join('') : '<p class="small muted">Fixe-toi un objectif (« 12 séances en décembre », « +10 % sur un exercice ») et, si tu veux, envoie-le à un ami : le défi s\'ajoute chez lui par un simple lien. Sans compte, sans serveur.</p>'}
-    ${past.length ? `<div class="section-label" style="margin-top:16px">Terminés</div>${past.map(challengeRow).join('')}` : ''}
-  </div>
-  <div class="card">
-    <div class="row between" style="margin-bottom:6px"><h2>Amis</h2><button class="tinted with-ic" data-action="profile-link">${ic('share')}Mon résumé</button></div>
-    ${fr.length ? fr.map((f) => { const r = rankOf(f.lp); return `<button class="hist-row" data-action="friend-open" data-id="${f.pid}">${emblem(r.t, 44)}
-      <span class="grow"><b>${esc(f.n)}</b><br><span class="small muted">${r.label} · ${f.m28} séance${f.m28 > 1 ? 's' : ''} en 28 j · vu le ${fmtDate(f.d, { day: 'numeric', month: 'short' })}</span></span>${ic('chevR', 'chev')}</button>`; }).join('')
-      : '<p class="small muted">Envoie ton résumé à un ami et demande-lui le sien : vous comparez rang, régularité et records. Le résumé ne contient que des totaux, jamais tes séances en détail, ton poids ni tes photos.</p>'}
-  </div>
-  <div class="card">
-    <h2 style="margin-bottom:10px">À partager</h2>
-    <div class="grid2 share-btns"><button class="with-ic" data-action="profile-card">${ic('trophy')}Carte profil</button><button class="with-ic" data-action="month-card">${ic('calendar')}Bilan du mois</button></div>
-    <p class="small muted" style="margin-top:10px">Une image à envoyer ou à publier. Rien ne part sans ton geste.</p>
-  </div>
-  <div class="card">
-    <label class="field"><span>Tu as reçu un lien ou un code ?</span>
-      <div class="row nowrap" style="gap:8px"><input id="link-in" class="grow" placeholder="Colle-le ici" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="tinted" data-action="link-open">Ouvrir</button></div></label>
+  // une seule carte : défis, amis, puis les partages ; les explications longues ne s'affichent que tant qu'il n'y a rien
+  const empty = !active.length && !fr.length && !past.length;
+  return `<div class="card social-card">
+    <div class="soc-h"><span class="grow"><b>Défis</b><small>${active.length ? `${active.length} en cours` : 'aucun en cours'}</small></span><button class="tinted with-ic" data-action="ch-new">${ic('plus')}Nouveau</button></div>
+    ${active.map(challengeRow).join('')}
+    ${past.length ? `<button class="plain mini soc-more" data-action="more" data-k="pastCh">${UI.pastCh ? 'Masquer' : 'Voir'} les défis terminés (${past.length})</button>${UI.pastCh ? past.map(challengeRow).join('') : ''}` : ''}
+    <div class="soc-h"><span class="grow"><b>Amis</b><small>${fr.length ? `${fr.length} ami${fr.length > 1 ? 's' : ''}` : 'compare-toi avec un ami'}</small></span><button class="tinted with-ic" data-action="profile-link">${ic('share')}Mon résumé</button></div>
+    ${fr.map((f) => { const r = rankOf(f.lp); return `<button class="hist-row" data-action="friend-open" data-id="${f.pid}">${emblem(r.t, 44)}
+      <span class="grow"><b>${esc(f.n)}</b><br><span class="small muted">${r.label} · ${f.m28} séance${f.m28 > 1 ? 's' : ''} en 28 j · vu le ${fmtDate(f.d, { day: 'numeric', month: 'short' })}</span></span>${ic('chevR', 'chev')}</button>`; }).join('')}
+    ${empty ? '<p class="small muted soc-note">Lance un défi (« 12 séances en décembre ») ou envoie ton résumé : tout passe par un simple lien, sans compte ni serveur. Le résumé ne contient que des totaux, jamais tes séances en détail, ton poids ni tes photos.</p>' : ''}
+    <div class="soc-share">
+      <button class="with-ic" data-action="profile-card">${ic('trophy')}Carte profil</button>
+      <button class="with-ic" data-action="month-card">${ic('calendar')}Bilan du mois</button>
+      <button class="with-ic" data-action="link-paste">${ic('copy')}J'ai un lien</button>
+    </div>
   </div>`;
+}
+/** Coller un lien reçu (défi, résumé d'un ami) : dans une feuille du bas plutôt qu'un champ permanent. */
+function openLinkPaste() {
+  $('#sheet-title').textContent = 'Tu as reçu un lien ?';
+  $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:4px 0 12px">Un défi ou le résumé d'un ami : colle le lien ou le code ici.</p>
+    <div class="row nowrap" style="gap:8px"><input id="link-in" class="grow" placeholder="Colle-le ici" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="tinted" data-action="link-open">Ouvrir</button></div>
+    <button class="plain block" data-action="sheet-close" style="margin-top:8px">Fermer</button>`;
+  showSheet();
 }
 
 /* Actions de cet écran ; main.js les ajoute à la carte ACTIONS. */
 const ACTIONS_SOCIAL = {
   'friends-open': () => { UI.tab = 'settings'; UI.editTpl = null; UI.rank = false; render(true, 'fwd'); requestAnimationFrame(() => $('#friends')?.scrollIntoView({ block: 'start' })); },
   'ch-new': () => openNewChallenge(),
+  'link-paste': () => openLinkPaste(),
   'ch-pick': (el) => pickChallenge(el.dataset.t, +el.dataset.g, el.dataset.s, el.dataset.e),
   'ch-lift': () => openChoices('Sur quel exercice ?', (UI.chLifts || []).map((n) => ({ action: 'ch-lift-pick', data: { x: n }, html: `<b>${esc(n)}</b><span class="small muted">force max estimée : ${kg(bestE1rm(n))} kg</span>` }))),
   'ch-lift-pick': (el) => pickChallenge('l', 10, dk(), addDays(dk(), 41), el.dataset.x),

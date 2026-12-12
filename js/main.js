@@ -11,7 +11,7 @@ const OB_STEPS = ['hello', 'goal', 'you', 'level', 'equip', 'rhythm', 'plan'];
 function obDraft() {
   const p = profileOf(), last = [...S.weights].sort((a, b) => a.date.localeCompare(b.date)).pop();
   return { name: S.settings.name || '', goal: p.goal, sex: p.sex, age: p.age, height: p.height, weight: last?.kg ?? null,
-    level: p.level, equip: p.equip, days: p.days, minutes: p.minutes, goalKg: null, months: 6 };
+    level: p.level, equip: p.equip, days: p.days, minutes: p.minutes, daily: p.daily || 'sit', goalKg: null, months: 6 };
 }
 const obSay = {
   hello: 'Salut, moi c\'est Lumi ! Réponds à 5 questions : je te prépare un programme et une nutrition à ta mesure, prêts à l\'emploi.',
@@ -41,7 +41,10 @@ function obStepHTML(step, d) {
   if (step === 'rhythm') return `<div class="ob-form">
       <div class="ob-lab">Séances par semaine</div><div class="chips ob-chips">${[2, 3, 4, 5, 6].map((n) => `<button class="chip ${d.days === n ? 'on' : ''}" data-action="ob-set" data-k="days" data-v="${n}">${n}</button>`).join('')}</div>
       <div class="ob-lab">Temps par séance</div><div class="chips ob-chips">${[30, 45, 60, 75].map((n) => `<button class="chip ${d.minutes === n ? 'on' : ''}" data-action="ob-set" data-k="minutes" data-v="${n}">${n} min</button>`).join('')}</div>
-      <p class="ob-note">${d.days <= 3 ? 'Des séances complètes : tout le corps à chaque fois.' : d.days === 4 ? 'Haut et bas du corps en alternance.' : d.days === 5 ? 'Haut, bas, puis pousser, tirer, jambes.' : 'Pousser, tirer, jambes, deux fois.'}</p></div>`;
+      <p class="ob-note">${d.days <= 3 ? 'Des séances complètes : tout le corps à chaque fois.' : d.days === 4 ? 'Haut et bas du corps en alternance.' : d.days === 5 ? 'Haut, bas, puis pousser, tirer, jambes.' : 'Pousser, tirer, jambes, deux fois.'}</p>
+      <div class="ob-lab">Ta journée, hors sport</div>
+      <div class="ob-list compact">${Object.entries(DAILY).map(([k, l]) => obChoice('daily', k, d.daily, `<span class="grow"><b>${l.name}</b><small>${l.sub}</small></span>`)).join('')}</div>
+      <p class="ob-note">Tes autres sports (foot, course, vélo…) se notent le jour même dans Nutrition : ils s'ajoutent à tes calories de ce jour-là.</p></div>`;
   // plan : le récap de ce qui sera créé
   const pf = { ...d }, w = d.weight;
   const tpls = buildProgram(pf).filter((t) => t.rotation);
@@ -57,7 +60,8 @@ function obStepHTML(step, d) {
         ${d.openTpl === i ? `<div class="ob-exs">${t.exercises.map((x) => `<div><span class="grow">${esc(x.name)}</span><b>${x.sets} × ${x.min === x.max ? x.reps : `${x.min}-${x.max}`}${x.bw ? '' : ' <small>kg</small>'}</b></div>`).join('')}</div>` : ''}`).join('')}
       <p class="ob-note">${esc(LEVELS[d.level].name)} : ${d.level === 'adv' ? '3 à 4 séries, barres et haltères d\'abord' : d.level === 'mid' ? '3 séries' : d.equip === 'gym' ? '2 à 3 séries, machines et mouvements simples' : '2 à 3 séries, mouvements simples'} · ${d.minutes} min → ${tpls[0]?.exercises.length || 0} exercices par séance${d.goal === 'strength' ? ' · force : 4-6 reps et 150 s de repos sur les gros mouvements' : ''}. Touche une séance pour voir ses exercices.</p></div>
     ${n ? `<div class="ob-sec"><div class="ob-lab">Nutrition · ${esc(g.short.toLowerCase())}</div>
-      <div class="ob-tiles"><div><b>${n.kcal}</b><small>kcal / jour</small></div><div><b>${n.protein} g</b><small>protéines</small></div><div><b>${n.tdee}</b><small>dépense estimée</small></div></div></div>
+      <div class="ob-tiles"><div><b>${n.kcal}</b><small>kcal / jour</small></div><div><b>${n.protein} g</b><small>protéines</small></div><div><b>${n.tdee}</b><small>dépense estimée</small></div></div>
+      <p class="ob-note">${kcalWhy(n, g)}</p></div>
     <div class="ob-sec"><div class="ob-lab">Objectif de poids</div>
       <div class="ob-goal"><span class="ob-kg">${kg(w)}<small>kg</small></span><span class="ob-arrow">${ic('chevR')}</span>
         <span class="ob-step"><button class="icon" data-action="ob-goalkg" data-d="-0.5" aria-label="Moins">${ic('minus')}</button><b>${kg(d.goalKg)}<small>kg</small></b><button class="icon" data-action="ob-goalkg" data-d="0.5" aria-label="Plus">${ic('plus')}</button></span></div>
@@ -105,7 +109,7 @@ function obFinish(apply) {
   const d = UI.obP || obDraft();
   obRead(d);
   if (d.name) S.settings.name = d.name;
-  if (apply) applyPlan({ goal: d.goal, sex: d.sex, age: d.age, height: d.height, level: d.level, equip: d.equip, days: d.days, minutes: d.minutes }, d.weight, d.goalKg, d.months, { keepProgram: false });
+  if (apply) applyPlan({ goal: d.goal, sex: d.sex, age: d.age, height: d.height, level: d.level, equip: d.equip, days: d.days, minutes: d.minutes, daily: d.daily }, d.weight, d.goalKg, d.months, { keepProgram: false });
   const first = !S.onboarded;
   S.onboarded = true; UI.ob = 0; UI.obP = null; UI.obOpen = false;
   save(); render(true); renderOnboard();
@@ -200,10 +204,10 @@ const ACTIONS = {
     const orig = it.orig || it.name;
     const apply = (forever) => {
       const st = exerciseSetup(name);
-      Object.assign(it, { name, w: st.w, reps: st.reps, min: st.min, max: st.max, inc: st.inc, fails: st.fails, bw: !!st.bw, note: '', orig: norm(name) === norm(orig) ? null : orig });
+      Object.assign(it, { name, w: st.w, reps: st.reps, min: st.min, max: st.max, inc: st.inc, fails: st.fails, bw: !!st.bw, note: cueOf(name), orig: norm(name) === norm(orig) ? null : orig });
       if (forever && it.orig) {
         const t = tplById(S.active.tplId), x = t?.exercises.find((e) => norm(e.name) === norm(orig));
-        if (x) Object.assign(x, { name, w: st.w, reps: st.reps, min: st.min, max: st.max, inc: st.inc, fails: st.fails, note: '' });
+        if (x) { Object.assign(x, { name, w: st.w, reps: st.reps, min: st.min, max: st.max, inc: st.inc, fails: st.fails, note: cueOf(name) }); if (st.bw) x.bw = true; else delete x.bw; }
         it.orig = null;
       }
       closeSheet(); save(); UI.lastOpen = null; render();
@@ -215,6 +219,11 @@ const ACTIONS = {
       { action: 'swap-scope', data: { f: 0 }, html: '<b>Seulement aujourd\'hui</b><span class="small muted">La prochaine fois, l\'exercice prévu revient</span>' },
       { action: 'swap-scope', data: { f: 1 }, html: '<b>Pour les prochaines séances aussi</b><span class="small muted">Remplace l\'exercice dans le programme</span>' },
     ]);
+  },
+  // variante plus facile (−1) ou plus dure (+1) du même mouvement, avec le même choix de portée que Remplacer
+  variant: (el) => {
+    const i = +el.dataset.i, name = variantOf(S.active.items[i].name, +el.dataset.d);
+    if (name) ACTIONS['swap-pick']({ dataset: { i, name } });
   },
   'swap-scope': (el) => { UI.swapApply?.(el.dataset.f === '1'); UI.swapApply = null; },
 
@@ -253,6 +262,24 @@ const ACTIONS = {
   'measure-key': (el) => { UI.mKey = el.dataset.k; render(); },
   ptab: (el) => { UI.pTab = el.dataset.t; buzz(6); render(true); },
   'snacks-open': () => openSnacks(),
+  // Activités en plus du programme (Nutrition)
+  'act-add': () => openActivity(),
+  'act-edit': (el) => { const a = actsOf(fday()).find((x) => x.id === el.dataset.id); if (a) openActivity(a); },
+  'act-sport': (el) => { UI.act.sport = el.dataset.s; buzz(8); refreshActivity(); },
+  'act-min': (el) => { UI.act.min = +el.dataset.m; buzz(8); refreshActivity(); },
+  'act-step': (el) => { UI.act.min = Math.max(5, Math.min(600, (UI.act.min || 0) + +el.dataset.d)); buzz(8); refreshActivity(); },
+  'act-int': (el) => { UI.act.int = el.dataset.v; buzz(8); refreshActivity(); },
+  'act-ok': () => saveActivity(),
+  'act-del': () => { const id = UI.act?.id, k = fday(); closeSheet(); S.activities[k] = actsOf(k).filter((a) => a.id !== id); if (!S.activities[k].length) delete S.activities[k]; save(); render(); toast('Activité supprimée'); },
+  // calories conseillées recalculées (Profil › Objectif et nutrition)
+  'kcal-advised': () => {
+    const n = advisedNutrition(); if (!n) { toast('Pèse-toi d\'abord : le calcul part de ton poids'); return; }
+    S.settings.kcal = n.kcal; S.settings.protein = n.protein; S.settings.kcalSince = dk(); save(); buzz(8); render();
+    toast(`Nouvel objectif : ${n.kcal.toLocaleString('fr-FR')} kcal · ${n.protein} g de protéines`);
+  },
+  'daily-set': (b) => {
+    S.settings.profile = { ...(S.settings.profile || {}), daily: b.dataset.v }; save(); buzz(8); render();
+  },
   'force-update': (el) => forceUpdate(el),
   'ex-details': () => { UI.exDetails = !UI.exDetails; buzz(6); render(); },
   'set-open': (el) => { UI.setOpen = UI.setOpen === el.dataset.k ? null : el.dataset.k; buzz(6); render(); },
@@ -479,11 +506,16 @@ document.addEventListener('input', (ev) => {
   if (ev.target.id === 'meal-q') $('#meal-list').innerHTML = mealListHTML(ev.target.value);
   if (ev.target.id === 'ex-q') $('#ex-list').innerHTML = exListHTML(ev.target.value);
   if (ev.target.id === 'portion-g') typePortionGrams(ev.target.value);
+  if (ev.target.id === 'act-own' && UI.act) {
+    UI.act.own = Math.min(3000, Math.max(0, num(ev.target.value) || 0));
+    const kc = actKcal(UI.act); $('#act-k').textContent = kc; const k2 = $('#act-k2'); if (k2) k2.textContent = kc;
+  }
 });
 
 // Modifications : uniquement dans Réglages
 document.addEventListener('change', (ev) => {
   const t = ev.target;
+  if (t.id === 'act-own-on' && UI.act) { UI.act.own = t.checked ? actKcal(UI.act) : null; refreshActivity(); if (t.checked) $('#act-own')?.select(); return; }
   if (t.dataset.xid) {
     const x = S.templates.flatMap((tp) => tp.exercises).find((e) => e.id === t.dataset.xid);
     const f = t.dataset.xf;

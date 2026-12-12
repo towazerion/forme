@@ -7,7 +7,7 @@
 // dir : sens attendu du poids (+1 monte, −1 descend, 0 stable) · kcal : écart par rapport à la dépense ·
 // prot : g de protéines par kg · rate : kg par mois selon le niveau [débutant, intermédiaire, confirmé]
 const GOALS = {
-  muscle: { name: 'Prendre du muscle', short: 'Muscle', icon: 'dumbbell', dir: 1, kcal: 0.12, prot: 2.0, rate: [1.0, 0.7, 0.4],
+  muscle: { name: 'Prendre du muscle', short: 'Muscle', icon: 'dumbbell', dir: 1, kcal: 0.1, prot: 2.0, rate: [1.0, 0.7, 0.4],
     desc: 'Un léger surplus de calories, des charges qui montent, du repos : tu construis.' },
   fat: { name: 'Perdre du gras', short: 'Sèche', icon: 'flame', dir: -1, kcal: -0.18, prot: 2.2, rate: [-1.6, -1.6, -1.2],
     desc: 'Un déficit raisonnable et beaucoup de protéines pour garder le muscle en perdant le gras.' },
@@ -17,40 +17,72 @@ const GOALS = {
     desc: 'Des séries plus courtes et plus lourdes sur les gros mouvements, des repos plus longs.' },
 };
 const LEVELS = { new: { name: 'Débutant', sub: 'moins de 6 mois de muscu' }, mid: { name: 'Intermédiaire', sub: '6 mois à 2 ans' }, adv: { name: 'Confirmé', sub: 'plus de 2 ans, régulier' } };
+/* Activité de la journée hors sport (travail, trajets) : le gros de la dépense, avant les séances.
+   pal : multiplie le métabolisme de base. Repères FAO/OMS : 1,4 assis la plupart du temps, 1,55 debout, 1,75 physique. */
+const DAILY = { sit: { name: 'Plutôt assis', short: 'Assis', sub: 'bureau, études, voiture', pal: 1.4 }, mixed: { name: 'Souvent debout', short: 'Debout', sub: 'commerce, enseignement, marche', pal: 1.55 }, active: { name: 'Physique', short: 'Physique', sub: 'chantier, manutention, soins', pal: 1.75 } };
 const EQUIPS = { gym: { name: 'Salle de sport', sub: 'machines, poulies, barres, haltères' }, home: { name: 'À la maison', sub: 'haltères, banc, élastiques' }, bw: { name: 'Poids du corps', sub: 'sans matériel, ou juste un élastique' } };
 
 /** Profil par défaut (tout est modifiable dans Profil). */
-const defaultProfile = () => ({ goal: 'muscle', sex: null, age: null, height: null, level: 'new', equip: 'gym', days: 3, minutes: 45 });
+const defaultProfile = () => ({ goal: 'muscle', sex: null, age: null, height: null, level: 'new', equip: 'gym', days: 3, minutes: 45, daily: 'sit' });
 const profileOf = () => ({ ...defaultProfile(), days: Math.min(6, Math.max(2, S.settings.perWeek || 3)), ...(S.settings.profile || {}), goal: S.settings.goal || S.settings.profile?.goal || 'muscle' });
 
 /* ---------- Nutrition : dépense estimée, calories cibles, protéines ----------
-   Métabolisme de base (Mifflin-St Jeor), × un facteur d'activité qui monte avec les séances, puis l'écart de l'objectif. */
+   Dépense = métabolisme de base (Mifflin-St Jeor) × activité de la journée (DAILY), + la dépense des séances
+   de muscu du programme (moyenne par jour). Les autres sports se notent jour par jour (Nutrition › Activité) :
+   ils s'ajoutent à l'objectif du jour, ils ne sont donc pas comptés ici. Puis l'écart de l'objectif.
+   Repères : prise de muscle +5 à +15 % (moins on est avancé, plus le surplus peut servir), sèche ~0,5 % du poids par semaine. */
 function bmr(p, weight) {
   if (!weight || !p.height || !p.age) return null;
   const base = 10 * weight + 6.25 * p.height - 5 * p.age;
   return p.sex === 'm' ? base + 5 : p.sex === 'f' ? base - 161 : base - 78;
 }
+const LIFT_MET = 4.5;   // musculation, séance à plusieurs exercices avec repos (Compendium des activités physiques)
+/** Dépense moyenne par jour des séances du programme. */
+const trainingKcal = (p, weight) => Math.round(metKcalNet(LIFT_MET, weight, p.minutes || 45) * Math.min(7, p.days || 3) / 7);
 /** rate (facultatif) : kg par mois visés ; les calories suivent alors ce rythme plutôt que l'écart standard de l'objectif. */
 function nutritionFor(p, weight, rate = null) {
   const g = GOALS[p.goal] || GOALS.muscle;
-  const b = bmr(p, weight);
-  // sans âge/taille : repères simples par kilo (comme avant), sinon dépense estimée
-  const tdee = b ? b * (1.35 + 0.06 * Math.min(6, p.days || 3)) : weight * (g.dir > 0 ? 40 : g.dir < 0 ? 30 : 34);
+  const b = bmr(p, weight), pal = (DAILY[p.daily] || DAILY.sit).pal, train = trainingKcal(p, weight);
+  // sans âge ni taille : repère d'entretien par kilo (~ 31 kcal/kg pour une vie assise), ajusté à l'activité
+  const tdee = (b ? b * pal : weight * 31 * pal / DAILY.sit.pal) + train;
   let kcal = tdee * (1 + g.kcal);
   if (rate != null && g.dir !== 0) {
-    // perdre : ~7 700 kcal par kilo de gras ; prendre : ~300 kcal de surplus par 0,5 kg/mois (le muscle se construit lentement)
-    kcal = g.dir < 0 ? tdee - Math.abs(rate) * 7700 / 30.4 : tdee + Math.max(200, Math.abs(rate) * 600);
+    // perdre : ~7 700 kcal par kilo de gras · prendre : ~350 kcal par jour pour 1 kg par mois (muscle et un peu de gras)
+    kcal = g.dir < 0 ? tdee - Math.abs(rate) * 7700 / 30.4 : tdee + Math.abs(rate) * 350;
   }
-  if (g.dir > 0) kcal = Math.min(Math.max(kcal, tdee + 250), tdee + 700);          // un vrai surplus, même petit gabarit, sans excès
-  if (g.dir < 0) kcal = Math.max(kcal, tdee - 750, b ? b * 1.1 : 1200);   // jamais sous le métabolisme de base
-  return { kcal: roundTo(kcal, 50), protein: roundTo(weight * g.prot, 5), tdee: Math.round(tdee), bmr: b ? Math.round(b) : null };
+  if (g.dir > 0) kcal = Math.min(Math.max(kcal, tdee + 150), tdee + 500);   // un vrai surplus, sans en faire du gras
+  const floor = b ? b * 1.1 : 1200;
+  if (g.dir < 0) kcal = Math.max(kcal, tdee - 750, floor);    // jamais sous le métabolisme de base
+  kcal = roundTo(kcal, 50);
+  if (g.dir < 0 && kcal < floor) kcal += 50;                  // l'arrondi ne doit pas passer sous le plancher
+  return { kcal, protein: roundTo(weight * g.prot, 5), tdee: Math.round(tdee), bmr: b ? Math.round(b) : null, train, pal };
 }
-/** Objectif de poids proposé : rythme réaliste selon l'objectif et le niveau, sur « months » mois. */
+/** Objectif de poids proposé : rythme réaliste selon l'objectif, le niveau, l'âge et le sexe, sur « months » mois. */
 function weightGoalFor(p, weight, months = 6) {
   const g = GOALS[p.goal] || GOALS.muscle, li = { new: 0, mid: 1, adv: 2 }[p.level] || 0;
   let rate = g.rate[li];
+  if (g.dir > 0) {
+    // le muscle se construit plus lentement avec l'âge, et environ deux fois moins vite en kilos chez une femme
+    if (p.age >= 55) rate *= 0.6; else if (p.age >= 40) rate *= 0.8;
+    if (p.sex === 'f') rate *= 0.6;
+  }
   if (g.dir < 0) rate = Math.max(rate, -weight * 0.005 * 4.33);   // au plus ~0,5 % du poids par semaine (le muscle reste)
   return { kg: round1(weight + rate * months), months, rate: round1(rate) };
+}
+/** Le calcul en une phrase : « 1 690 au repos × 1,4 (journée assise) + 105 pour tes séances = 2 475 ; +275 pour prendre du muscle ». */
+function kcalWhy(n, g = GOALS[profileOf().goal] || GOALS.muscle) {
+  const sp = (v) => Math.round(v).toLocaleString('fr-FR'), d = Math.round((n.kcal - n.tdee) / 10) * 10;
+  const day = Object.values(DAILY).find((x) => x.pal === n.pal);
+  const base = n.bmr ? `${sp(n.bmr)} kcal au repos × ${String(n.pal).replace('.', ',')} (${(day?.name || '').toLowerCase()})` : `${sp(n.tdee - n.train)} kcal (repère par kilo)`;
+  return `Dépense : ${base} + ${sp(n.train)} pour tes séances = ${sp(n.tdee)} kcal. ${Math.abs(d) < 50 ? 'Tu manges ce que tu dépenses.' : `${d > 0 ? '+' : '−'}${sp(Math.abs(d))} kcal pour ${g.dir > 0 ? (g === GOALS.strength ? 'gagner en force' : 'construire du muscle') : 'perdre du gras'}.`}`;
+}
+/** Calories conseillées aujourd'hui, avec le profil, le poids actuel et l'objectif de poids en cours. */
+function advisedNutrition(p = profileOf()) {
+  const W = weightStatus(), plan = [...S.settings.plan].sort((a, b) => a.date.localeCompare(b.date));
+  if (!W.now) return null;
+  const end = plan[plan.length - 1], months = end ? Math.max(1, daysBetween(dk(), end.date) / 30.4) : 6;
+  const rate = end && end.date > dk() ? round1((end.kg - W.now) / months) : null;
+  return nutritionFor(p, W.now, rate);
 }
 
 /* ---------- Programme : la trame par nombre de jours, puis les exercices qui vont avec le matériel ----------
@@ -83,32 +115,42 @@ const PSLOTS = {
 };
 const COMPOUND = ['hpush', 'vpush', 'hpull', 'vpull', 'squat', 'hinge', 'lunge'];
 
-/** Candidats du catalogue pour un créneau, du plus adapté au moins adapté (niveau et matériel). */
+/** Candidats du catalogue pour un créneau, du plus adapté au moins adapté (niveau, âge et matériel). */
 function candidates(pattern, group, p) {
   const allow = EQUIP_SETS[p.equip] || EQUIP_SETS.gym;
   const list = (CATALOG[group] || []).filter((c) => allow.includes(c[5]));
   const byPat = list.filter((c) => c[6] === pattern);
   const pool = byPat.length ? byPat : list.filter((c) => (pattern === 'iso' ? true : COMPOUND.includes(c[6])));
-  // débutant : machines et haltères d'abord (technique simple) ; confirmé : barres d'abord. En salle, le poids du corps vient en dernier.
-  const pref = p.level === 'adv' ? 'bdmgwe' : 'mdbgwe';
-  const hard = /sauté|pistol|nordic|déclinées|front squat|soulevé de terre$/i;
   let out = pool.length ? pool : list;
-  if (p.level === 'new') { const easy = out.filter((c) => !hard.test(c[0])); if (easy.length) out = easy; }   // débutant : pas de mouvements techniques
-  return out.slice().sort((a, b) => pref.indexOf(a[5]) - pref.indexOf(b[5]));
+  // en salle, le poids du corps et l'élastique seulement s'il n'y a rien d'autre
+  if (p.equip === 'gym') { const kit = out.filter((c) => !'we'.includes(c[5])); if (kit.length) out = kit; }
+  // à la portée du niveau (et de l'âge) ; si rien ne convient, le plus accessible qui existe
+  const { cap, gentle } = capacityOf(p);
+  if (gentle) { const soft = out.filter((c) => !JOINT.has(c[0])); if (soft.length) out = soft; }
+  const fit = out.filter((c) => lvOf(c) <= cap);
+  if (fit.length) out = fit;
+  else { const min = Math.min(...out.map(lvOf)); out = out.filter((c) => lvOf(c) === min); }
+  // débutant : machines et haltères d'abord (technique simple) ; confirmé : barres d'abord. En salle, le poids du corps vient en dernier.
+  // À matériel égal : le plus accessible d'abord pour un débutant, l'ordre du catalogue sinon.
+  const pref = p.level === 'adv' ? 'bdmgwe' : 'mdbgwe';
+  return out.slice().sort((a, b) => pref.indexOf(a[5]) - pref.indexOf(b[5]) || (p.level === 'new' ? lvOf(a) - lvOf(b) : p.level === 'mid' ? lvOf(b) - lvOf(a) : 0));
 }
 
 /** Un exercice de programme pour un créneau, réglé selon l'objectif et le niveau. */
 function slotExercise([pattern, group, variant], p, used) {
-  const cands = candidates(pattern, group, p).filter((c) => !used.has(norm(c[0])));
-  if (!cands.length) return null;
-  const c = cands[Math.min(variant, cands.length - 1)];
+  // la variante vise un rang de la liste complète (A : le 1er, B : le 2e) ; s'il est déjà pris, le suivant libre
+  const all = candidates(pattern, group, p), free = (c) => !used.has(norm(c[0]));
+  const c = all.slice(Math.min(variant, all.length - 1)).find(free) || all.find(free);
+  if (!c) return null;
   used.add(norm(c[0]));
   const compound = COMPOUND.includes(c[6]), bw = c[7] === 'bw';
   let [min, reps, max] = [c[1], c[2], c[3]], inc = c[4] || 2.5;
-  if (p.goal === 'strength' && compound && !bw) { [min, reps, max] = [4, 5, 6]; inc = Math.max(inc, 2.5); }
-  if (p.goal === 'fit' && !bw) { min += 2; reps += 2; max += 2; }
+  const older = p.age >= 55;
+  // force : séries courtes sur les gros mouvements (6-8 au lieu de 4-6 après 55 ans ou pour un débutant de 45 ans et plus)
+  if (p.goal === 'strength' && compound && !bw) { [min, reps, max] = older || capacityOf(p).gentle ? [6, 7, 8] : [4, 5, 6]; inc = Math.max(inc, 2.5); }
+  else if ((p.goal === 'fit' || older) && !bw) { min += 2; reps += 2; max += 2; }   // charges plus légères, plus de reps : plus doux pour les articulations
   const sets = p.level === 'adv' ? (compound ? 4 : 3) : p.level === 'mid' ? 3 : compound ? 3 : 2;
-  const rest = p.goal === 'strength' && compound ? 150 : compound ? 120 : c[6] === 'core' || c[6] === 'calf' ? 60 : 75;
+  const rest = (p.goal === 'strength' && compound ? 150 : compound ? 120 : c[6] === 'core' || c[6] === 'calf' ? 60 : 75) + (older ? 15 : 0);
   const x = E(c[0], sets, [min, reps, max], null, inc, rest, cueOf(c[0]));
   if (bw) x.bw = true;
   return x;
@@ -160,6 +202,15 @@ const CUES = {
   'Cable lateral raise': 'Léger : monte le coude jusqu\'à l\'épaule, pas plus. Si ça tire dans l\'épaule : passe.',
   'Dumbbell lateral raise': 'Coudes légèrement fléchis, monte jusqu\'à l\'horizontale, descends lentement.',
   'Pompes piquées (pike push-up)': 'Fesses hautes en V inversé, la tête descend vers le sol entre les mains.',
+  'Pompes piquées mains surélevées': 'Mains sur un banc ou une marche, fesses hautes : la tête descend devant le support.',
+  'Pompes piquées pieds surélevés': 'Pieds sur un banc, hanches au-dessus des épaules : la tête descend entre les mains.',
+  'Développé épaules élastique': 'Debout sur l\'élastique, mains à hauteur d\'épaules, pousse vers le plafond sans cambrer.',
+  'Pompes sur les genoux': 'Genoux au sol, corps droit des genoux à la tête, poitrine vers le sol.',
+  'Pompes contre un mur': 'Mains sur le mur à hauteur d\'épaules, un grand pas en arrière, corps droit : la poitrine vient vers le mur.',
+  'Squat sur chaise (assis-debout)': 'Assieds-toi doucement sur la chaise et relève-toi sans t\'aider des mains, pieds à plat.',
+  'Fentes arrière avec appui': 'Une main sur un dossier ou un mur, recule une jambe et descends le genou vers le sol, buste droit.',
+  'Planche sur les genoux (secondes)': 'Coudes sous les épaules, genoux au sol, corps droit des genoux à la tête.',
+  'Gainage latéral sur les genoux (secondes)': 'Coude sous l\'épaule, genoux pliés au sol, monte les hanches et garde-les alignées.',
   'Cable pushdown': 'Coudes collés au corps, seul l\'avant-bras bouge.',
   'Overhead cable extension': 'Coudes vers l\'avant, étire bien le triceps en bas.',
   'Dips sur banc': 'Mains au bord du banc, descends jusqu\'à 90° au coude, jambes tendues pour durcir.',
@@ -213,6 +264,7 @@ const CUES = {
   'Mollets (machine)': 'Amplitude complète : étire bien en bas, monte sur la pointe.',
   'Mollets à la presse': 'Talons dans le vide, amplitude complète.',
   'Mollets debout (poids du corps)': 'Sur une marche, talons dans le vide, 1 s en haut.',
+  'Good morning poids du corps': 'Mains sur les hanches, genoux souples : pousse les fesses en arrière, dos plat, jusqu\'à sentir l\'arrière des cuisses.',
 };
 const cueOf = (name) => CUES[name] || '';
 
@@ -232,6 +284,7 @@ function suggestWeight(name, p = profileOf(), bodyweight = weightStatus().now) {
   if (/pec deck|ecarte poulie|abducteurs|abdominal machine|mollets/.test(n)) r = Math.max(r, 0.3);
   r *= { new: 1, mid: 1.35, adv: 1.7 }[p.level] || 1;
   if (p.sex === 'f') r *= 0.75;
+  if (p.age >= 65) r *= 0.7; else if (p.age >= 50) r *= 0.85;   // on démarre plus prudemment : tendons et articulations s'adaptent moins vite
   const bar = BARS[barOf(name)]?.w || 0, inc = c.inc || 2.5;
   return Math.max(bar, inc, roundTo(bodyweight * r, inc));
 }
@@ -239,7 +292,7 @@ function suggestWeight(name, p = profileOf(), bodyweight = weightStatus().now) {
 /** Applique un profil complet : programme, nutrition, objectif de poids, pesée du jour. */
 function applyPlan(p, weight, goalKg, months, { keepProgram = false } = {}) {
   const k = dk();
-  S.settings.profile = { goal: p.goal, sex: p.sex, age: p.age, height: p.height, level: p.level, equip: p.equip, days: p.days, minutes: p.minutes, builtAt: k };
+  S.settings.profile = { goal: p.goal, sex: p.sex, age: p.age, height: p.height, level: p.level, equip: p.equip, days: p.days, minutes: p.minutes, daily: p.daily || 'sit', builtAt: k };
   S.settings.goal = p.goal;
   S.settings.perWeek = p.days;
   if (weight) {

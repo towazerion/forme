@@ -230,6 +230,62 @@ function typePortionGrams(v) {
   document.querySelectorAll('[data-action="portion-gset"]').forEach((c) => c.classList.toggle('on', +c.dataset.g === Math.round(g)));
 }
 
+/* ---------- Activités en plus du programme ----------
+   Un sport, une durée, une intensité : l'app estime la dépense (ou on tape le chiffre de sa montre).
+   Elle s'ajoute à l'objectif de calories du jour affiché. */
+const fmtActMin = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${z2(m % 60)}` : ''}`);
+const actKcal = (A) => (A.own != null ? Math.max(0, Math.round(A.own)) : sportKcal(A.sport, A.min, A.int));
+function activityHTML() {
+  const A = UI.act, kc = actKcal(A), own = A.own != null;
+  return `<div class="act-sheet">
+    <div class="act-grid" role="group" aria-label="Activité">${SPORTS.map(([k, name, , icon]) => `<button class="act-sport ${A.sport === k ? 'on' : ''}" data-action="act-sport" data-s="${k}" aria-pressed="${A.sport === k}">${ic(icon)}<span>${esc(name)}</span></button>`).join('')}</div>
+    <div class="section-label" style="margin:14px 0 6px">Durée</div>
+    <div class="stepper-row">
+      <button class="step-btn" data-action="act-step" data-d="-5" aria-label="Moins 5 minutes">${ic('minus')}</button>
+      <div class="portion-q"><b>${fmtActMin(A.min)}</b><small>de ${esc(SPORT[A.sport]?.name.toLowerCase() || 'sport')}</small></div>
+      <button class="step-btn" data-action="act-step" data-d="5" aria-label="Plus 5 minutes">${ic('plus')}</button>
+    </div>
+    <div class="chips center">${[15, 30, 45, 60, 90, 120].map((m) => `<button class="chip ${A.min === m ? 'on' : ''}" data-action="act-min" data-m="${m}">${fmtActMin(m)}</button>`).join('')}</div>
+    <div class="section-label" style="margin:14px 0 6px">Intensité</div>
+    <div class="seg mini portion-mode daily-seg" role="group" aria-label="Intensité">${Object.entries(INTENSITY).map(([k, x]) => `<button class="${A.int === k ? 'on' : ''}" data-action="act-int" data-v="${k}">${x.name}</button>`).join('')}</div>
+    <label class="switch-row" style="margin-top:12px"><span><b>J'ai le chiffre de ma montre</b><small>Les montres comptent souvent large : si tu hésites, garde l'estimation</small></span><input type="checkbox" class="switch" id="act-own-on" ${own ? 'checked' : ''}></label>
+    ${own ? `<label class="field" style="margin-top:6px"><span>Calories dépensées (activité seule)</span><input id="act-own" type="number" inputmode="numeric" min="0" max="3000" value="${A.own || ''}" placeholder="kcal"></label>` : ''}
+    <div class="act-total"><b id="act-k">${kc}</b><small>kcal en plus aujourd'hui</small></div>
+    <button class="primary block big" data-action="act-ok">${A.id ? 'Enregistrer' : `Ajouter · <span id="act-k2">${kc}</span> kcal`}</button>
+    ${A.id ? '<button class="plain block danger-text" data-action="act-del" style="margin-top:6px">Supprimer cette activité</button>' : '<button class="plain block" data-action="sheet-close" style="margin-top:6px">Fermer</button>'}
+  </div>`;
+}
+function openActivity(a = null) {
+  const last = [...Object.keys(S.activities || {})].sort().reverse().map((d) => actsOf(d).at(-1)).find(Boolean);
+  UI.act = a ? { id: a.id, sport: a.sport, min: a.min, int: a.int || 'mid', own: a.own ? a.kcal : null }
+    : { sport: last?.sport || 'run', min: last?.min || 45, int: 'mid', own: null };   // reprend le dernier sport noté
+  $('#sheet-title').textContent = a ? 'Modifier l\'activité' : 'Activité en plus';
+  $('#sheet-body').innerHTML = activityHTML();
+  showSheet();
+}
+const refreshActivity = () => { const y = $('#sheet-body')?.scrollTop; $('#sheet-body').innerHTML = activityHTML(); if (y) $('#sheet-body').scrollTop = y; };
+/** Enregistre l'activité du jour affiché, puis met à jour l'objectif du jour. */
+function saveActivity() {
+  const A = UI.act, kc = actKcal(A), k = fday();
+  if (!(A.min > 0) && A.own == null) { toast('Indique une durée'); return; }
+  if (!kc) { toast('Indique les calories'); return; }
+  S.activities = S.activities || {};
+  const day = (S.activities[k] = actsOf(k).slice());
+  const rec = { id: A.id || uid(), sport: A.sport, name: SPORT[A.sport]?.name || 'Sport', min: A.min, int: A.int, kcal: kc, ...(A.own != null ? { own: true } : {}) };
+  const i = day.findIndex((x) => x.id === rec.id);
+  if (i >= 0) day[i] = rec; else day.push(rec);
+  closeSheet(); save(); render();
+  toast(`${rec.name} : objectif du jour ${kcalGoalOf(k).toLocaleString('fr-FR')} kcal`);
+}
+function activitiesBlock(day) {
+  const acts = actsOf(day);
+  if (!acts.length) return '';
+  return `<div class="meal-group act-group"><div class="meal-group-head"><b>Activités en plus</b><span>+${actKcalOf(day)} kcal</span>
+      <button class="icon" data-action="act-add" aria-label="Ajouter une activité">${ic('plus')}</button></div>
+    ${acts.map((a) => `<button class="meal-row" data-action="act-edit" data-id="${a.id}" aria-label="${esc(a.name)}, ${a.kcal} kcal : modifier ou supprimer"><span class="grow"><b>${esc(a.name)}</b><br><span class="small muted">${fmtActMin(a.min)}${a.own ? ' · chiffre de la montre' : ` · ${(INTENSITY[a.int]?.name || 'Normal').toLowerCase()}`}</span></span>
+      <span class="meal-kcal act-kcal">+${a.kcal}<small>kcal</small></span>${ic('chevR', 'chev')}</button>`).join('')}</div>`;
+}
+
 function snacksCard(v) {
   const need = v === 'mid' || v === 'no';
   // 4 idées qui changent chaque jour
@@ -252,8 +308,8 @@ VIEWS.food = () => {
   const month = [...Array(28)].map((_, i) => { const d = addDays(ws, i); return `<i class="${d > today ? 'future' : foodStatus(d) || ''} ${d === today ? 'today' : ''} ${d === day ? 'sel' : ''}" ${d <= today ? `data-action="food-day" data-d="${d}" role="button" tabindex="0" aria-label="${+d.slice(8)}/${d.slice(5, 7)}${foodStatus(d) ? ` : ${{ ok: 'objectif atteint', mid: 'presque', no: 'raté' }[foodStatus(d)] || ''}` : ''}"` : ''}></i>`; }).join('');
   const last28 = [...Array(28)].map((_, i) => foodStatus(addDays(today, -i))).filter(Boolean);
   const ok28 = last28.filter((x) => x === 'ok').length;
-  const meals = mealsOf(day), kc = kcalOf(day), pr = protOf(day);
-  const kPct = Math.min(100, Math.round((kc / st.kcal) * 100)), pPct = Math.min(100, Math.round((pr / st.protein) * 100));
+  const meals = mealsOf(day), kc = kcalOf(day), pr = protOf(day), goal = kcalGoalOf(day), extra = actKcalOf(day);
+  const kPct = Math.min(100, Math.round((kc / goal) * 100)), pPct = Math.min(100, Math.round((pr / st.protein) * 100));
   const R = 52, C = 2 * Math.PI * R;
   const status = foodStatus(day);
   // valeurs affichées juste avant : l'anneau et les chiffres glissent de l'ancienne à la nouvelle
@@ -267,18 +323,23 @@ VIEWS.food = () => {
       <button class="icon" data-action="food-day" data-d="${addDays(day, 1)}" ${day >= today ? 'disabled' : ''} aria-label="Jour suivant">${ic('chevR')}</button></div>
     ${day !== today ? '<p class="small muted center" style="margin:-4px 0 10px">Tu complètes un jour passé : tout compte pour ta série et ton rang.</p>' : ''}
     <div class="row nowrap" style="gap:16px">
-      <div class="ring ${kc >= st.kcal ? 'full' : ''}"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="${R}" class="ring-bg"/>
+      <div class="ring ${kc >= goal ? 'full' : ''}"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="${R}" class="ring-bg"/>
         <circle cx="60" cy="60" r="${R}" class="ring-fg ${pf.kPct !== kPct ? 'anim' : ''}" style="stroke-dasharray:${C};stroke-dashoffset:${C * (1 - kPct / 100)};--from:${C * (1 - pf.kPct / 100)}"/></svg>
-        <div><b ${pf.kc !== kc ? `data-from="${pf.kc}"` : ''}>${kc}</b><small>/ ${st.kcal} kcal</small></div></div>
+        <div><b ${pf.kc !== kc ? `data-from="${pf.kc}"` : ''}>${kc}</b><small>/ ${goal} kcal</small></div></div>
       <div class="grow">
         <div class="sub">Reste à manger</div>
-        <div class="metric"><span ${pf.kc !== kc ? `data-from="${Math.max(0, st.kcal - pf.kc)}"` : ''}>${Math.max(0, st.kcal - kc)}</span><small>kcal</small></div>
+        <div class="metric"><span ${pf.kc !== kc ? `data-from="${Math.max(0, goal - pf.kc)}"` : ''}>${Math.max(0, goal - kc)}</span><small>kcal</small></div>
         <div class="small muted" style="margin-top:8px">Protéines : <b style="color:var(--text)">${pr}</b> / ${st.protein} g</div>
         <div class="bar thin" style="margin-top:6px"><i style="width:${pPct}%;background:var(--blue)"></i></div>
         ${meals.some((m) => m.c != null) ? `<div class="macro-line"><span><i class="mdot c"></i>Gluc. <b>${carbOf(day)}</b> g</span><span><i class="mdot f"></i>Lip. <b>${fatOf(day)}</b> g</span></div>` : ''}
       </div>
     </div>
-    <button class="primary block big with-ic" style="margin-top:16px" data-action="meal-add">${ic('plus')}Ajouter un repas</button>
+    ${extra ? `<p class="small muted act-line">${ic('activity')}<span>Objectif du jour : ${st.kcal.toLocaleString('fr-FR')} + <b>${extra}</b> kcal d'activité</span></p>` : ''}
+    <div class="food-acts">
+      <button class="primary big with-ic grow" data-action="meal-add">${ic('plus')}Ajouter un repas</button>
+      <button class="tinted big with-ic act-btn" data-action="act-add" aria-label="Ajouter une activité sportive en plus du programme">${ic('activity')}Sport</button>
+    </div>
+    ${activitiesBlock(day)}
     ${meals.length ? `<div class="meal-groups">${[...SLOTS, ''].map((slot) => {
       const ms = meals.filter((m) => (SLOTS.includes(m.slot) ? m.slot : '') === slot);
       if (!ms.length) return '';
