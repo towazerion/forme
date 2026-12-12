@@ -78,8 +78,8 @@ function bodyTab() {
     <div class="row between nowrap"><div><div class="sub">Poids</div><div class="metric">${W.now != null ? kg(W.now) : '–'}<small>kg</small></div></div>
       <div style="text-align:right"><div class="sub">Objectif</div><div class="metric dim">${W.final ? kg(W.final.kg) : '–'}<small>kg</small></div></div></div>
     <div style="margin:12px 0 6px">${bar(gained, toGo)}</div>
-    <div class="row between small muted"><span>${gained >= 0 ? '+' : ''}${kg(gained)} kg sur ${kg(toGo)}</span>
-      <span style="color:${W.gap == null ? 'inherit' : W.gap >= -0.2 ? 'var(--green-ink)' : 'var(--orange-ink)'}">${W.gap == null ? '' : W.gap >= -0.2 ? 'dans les temps' : `${kg(-W.gap)} kg de retard`}</span></div>
+    <div class="row between small muted"><span>${toGo ? `${gained >= 0 ? '+' : ''}${kg(gained)} kg sur ${toGo > 0 ? '+' : ''}${kg(toGo)}` : `${gained >= 0 ? '+' : ''}${kg(gained)} kg depuis le départ`}</span>
+      <span style="color:${{ good: 'var(--green-ink)', warn: 'var(--orange-ink)' }[weightTxt(W).tone] || 'inherit'}">${weightTxt(W).text}</span></div>
     <button class="tinted block with-ic" style="margin-top:12px" data-action="weigh">${ic('scale')}${W.today ? 'Corriger la pesée du jour' : 'Me peser'}</button>
     <canvas class="chart" id="ch-weight" style="margin-top:16px"></canvas>
     <div class="legend"><span><i style="background:var(--blue)"></i>ton poids (moy. 7 j)</span><span><i class="dash"></i>objectif</span></div>
@@ -105,7 +105,7 @@ function measuresCard() {
     const muscle = Math.max(d('arm') ?? -9, d('chest') ?? -9, d('thigh') ?? -9), waist = d('waist');
     read = waist <= 0.5 && muscle > 0 ? ['good', 'Les mensurations montent sans que la taille bouge : tu prends surtout du muscle.']
       : waist > 2 && waist > muscle * 1.5 ? ['warn', 'La taille monte plus vite que le reste : tu prends un peu de gras. Baisse légèrement les calories.']
-      : muscle > 0 ? ['info', 'Ça monte partout, à un rythme normal pour une prise de masse.'] : '';
+      : muscle > 0 ? ['info', (S.settings.goal === 'fat' ? 'Les mensurations montent : si la taille suit, revois les calories.' : 'Ça monte partout, à un rythme normal pour une prise de muscle.')] : waist < -0.5 && muscle >= -0.3 ? ['good', 'La taille descend et les bras tiennent : tu perds du gras, pas du muscle.'] : '';
   }
   return `<div class="card">
     <div class="row between" style="margin-bottom:${M.length ? 12 : 6}px"><h2>Mensurations</h2><button class="tinted with-ic" data-action="measure-add">${ic('ruler')}${last ? 'Mesurer' : 'Commencer'}</button></div>

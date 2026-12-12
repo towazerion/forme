@@ -13,7 +13,13 @@ VIEWS.settings = () => {
   const group = (k, icon, title, summary, body) => { const open = UI.setOpen === k; return `<div class="set-g ${open ? 'open' : ''}">
     <button class="set-h" data-action="set-open" data-k="${k}" aria-expanded="${open}">${ic(icon)}<span class="grow"><b>${title}</b><small>${summary}</small></span>${ic('chevR', 'chev')}</button>
     ${open ? `<div class="set-b">${body}</div>` : ''}</div>`; };
-  const goal = `${st.plan.map((p, i) => `<div class="grid2" style="margin-bottom:8px">
+  const pf = profileOf(), G = GOALS[pf.goal] || GOALS.muscle;
+  const goal = `<div class="chips goal-chips">${Object.entries(GOALS).map(([k, g]) => `<button class="chip ${pf.goal === k ? 'on' : ''}" data-action="goal-set" data-g="${k}">${ic(g.icon)}${g.short}</button>`).join('')}</div>
+    <p class="small muted" style="margin:8px 0 12px">${esc(G.desc)}</p>
+    <div class="prof-line"><span class="grow"><b>${esc(LEVELS[pf.level]?.name || 'Débutant')} · ${esc(EQUIPS[pf.equip]?.name || 'Salle')}</b><small>${pf.days} séances / sem. · ${pf.minutes} min${pf.age ? ` · ${pf.age} ans` : ''}${pf.height ? ` · ${pf.height} cm` : ''}</small></span>
+      <button class="tinted" data-action="ob-replay">Refaire mon programme</button></div>
+    <div class="section-label" style="margin:14px 0 6px">Poids</div>
+    ${st.plan.map((p, i) => `<div class="grid2" style="margin-bottom:8px">
       <label class="field"><span>${i === 0 ? 'Départ' : i === st.plan.length - 1 ? 'Objectif' : 'Étape'}</span><input type="date" data-plan="${i}" data-pf="date" value="${p.date}"></label>
       <label class="field"><span>kg</span><input type="number" inputmode="decimal" step="0.1" data-plan="${i}" data-pf="kg" value="${p.kg}"></label></div>`).join('')}
     <div class="grid2" style="margin-top:6px">
@@ -27,7 +33,7 @@ VIEWS.settings = () => {
     <label class="switch-row"><span><b>Fond animé</b><small>Aurore et objet en 3D ; coupe-le pour économiser la batterie</small></span><input type="checkbox" class="switch" data-setting="fx" ${st.fx !== false ? 'checked' : ''}></label>
     <label class="switch-row"><span><b>Sons</b><small>Bip de fin de repos et de record</small></span><input type="checkbox" class="switch" data-setting="sound" ${st.sound ? 'checked' : ''}></label>
     <label class="switch-row"><span><b>Notification</b><small>Fin de repos quand l'app est en arrière-plan</small></span><input type="checkbox" class="switch" data-setting="notif" ${st.notif ? 'checked' : ''}></label>
-    <button class="plain block" style="margin-top:10px" data-action="ob-replay">Revoir la présentation</button>`;
+`;
   const remind = `<p class="small muted" style="margin-bottom:12px">Forme n'a pas de serveur pour t'envoyer des notifications : c'est ton agenda qui te préviendra, même app fermée. Choisis tes jours, puis ajoute le rappel à ton agenda.</p>
     <div class="chips days" role="group" aria-label="Jours de séance">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<button class="chip ${remindCfg().days.includes(d) ? 'on' : ''}" data-action="remind-day" data-d="${d}" aria-label="${DAYS[d]}">${DAYS[d].slice(0, 3)}</button>`).join('')}</div>
     <div class="grid2" style="margin-top:12px">
@@ -56,7 +62,7 @@ VIEWS.settings = () => {
   </div>
   <div class="section-label">Réglages</div>
   <div class="card list set-groups">
-    ${group('goal', 'target', 'Objectif et nutrition', `${kg(plan[0]?.kg)} → ${kg(plan[plan.length - 1]?.kg)} kg · ${st.kcal} kcal`, goal)}
+    ${group('goal', 'target', 'Objectif et nutrition', `${G.short} · ${kg(plan[0]?.kg)} → ${kg(plan[plan.length - 1]?.kg)} kg · ${st.kcal} kcal`, goal)}
     ${group('general', 'settings', 'Général', `${esc(st.name || 'Sans prénom')} · ${st.perWeek} séances / sem.`, general)}
     ${group('remind', 'bell', 'Rappels', nDays ? `${nDays} jour${nDays > 1 ? 's' : ''} · ${esc(remindCfg().time)}` : 'aucun jour choisi', remind)}
     ${group('data', 'database', 'Données', S.lastBackup ? `sauvegardé le ${fmtDate(S.lastBackup, { day: 'numeric', month: 'long' })}` : 'jamais sauvegardé', data)}

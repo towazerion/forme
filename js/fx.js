@@ -351,9 +351,11 @@ void main(){
      Triangles exportés de Blender (icons/rangs/<rang>.bin), métal éclairé par un studio, gemme lumineuse.
      Se fait tourner librement au doigt (deux axes), avec de l'élan ; tourne doucement seul sinon. */
   const VS_MESH = `attribute vec3 aP; attribute vec3 aN; attribute float aM;
-uniform mat3 uR; uniform float uAsp, uDist, uF, uScale; varying vec3 vN, vV; varying float vM;
+uniform mat3 uR; uniform float uAsp, uDist, uF, uScale, uBlink, uEyeY; varying vec3 vN, vV; varying float vM;
 void main(){
-  vec3 p = uR * (aP * 1.6) * uScale; vN = uR * aN; vM = aM;
+  vec3 a = aP * 1.6;
+  if (aM > 3.5 && aM < 4.5) a.y = uEyeY + (a.y - uEyeY) * (1. - uBlink);   /* yeux : clignement = écrasement vertical */
+  vec3 p = uR * a * uScale; vN = uR * aN; vM = aM;
   vec3 eye = vec3(0., 0., uDist); vV = normalize(p - eye);
   float z = uDist - p.z, n = uDist - 2.2, f = uDist + 2.2;
   gl_Position = vec4(p.x * uF / uAsp, p.y * uF, ((z - n) / (f - n) * 2. - 1.) * z, z);
@@ -374,7 +376,14 @@ void main(){
   vec3 v = normalize(vV), r = reflect(v, n);
   float fr = pow(1. - clamp(dot(-v, n), 0., 1.), 5.);
   vec3 col;
-  if (vM > 1.5) {
+  if (vM > 2.5) {                                   /* mascotte : matière douce (corps, joues) et yeux brillants */
+    vec3 L = normalize(vec3(-.45, .7, .6));
+    float wrap = clamp((dot(n, L) + .55) / 1.55, 0., 1.);
+    vec3 base = vM > 4.5 ? uG : vM > 3.5 ? vec3(.07, .06, .09) : uC1;
+    col = base * (.42 + .68 * wrap) + base * uC2 * .25 * (1. - wrap);
+    if (vM > 3.5 && vM < 4.5) col += pow(max(dot(r, L), 0.), 60.) * .9 + pow(max(dot(r, normalize(vec3(.6, .3, .7))), 0.), 24.) * .25;
+    else { col += pow(max(dot(r, L), 0.), 18.) * .08; col += pow(1. - clamp(dot(-v, n), 0., 1.), 3.) * uC2 * .35; }
+  } else if (vM > 1.5) {
     col = uG * (1.15 + .5 * fr) + env(r) * .35 * (.3 + fr) + pow(max(dot(r, normalize(vec3(-.5, .62, .6))), 0.), 80.) * 1.4;
   } else {
     vec3 base = vM < .5 ? uC1 : uC2;
@@ -392,10 +401,11 @@ void main(){
     const pr = gl.createProgram(); gl.attachShader(pr, vs); gl.attachShader(pr, fs); gl.linkProgram(pr);
     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return null;
     gl.useProgram(pr);
-    const U = {}; ['uR', 'uAsp', 'uDist', 'uF', 'uScale', 'uC1', 'uC2', 'uG'].forEach((n) => { U[n] = gl.getUniformLocation(pr, n); });
+    const U = {}; ['uR', 'uAsp', 'uDist', 'uF', 'uScale', 'uC1', 'uC2', 'uG', 'uBlink', 'uEyeY'].forEach((n) => { U[n] = gl.getUniformLocation(pr, n); });
     const A = { p: gl.getAttribLocation(pr, 'aP'), n: gl.getAttribLocation(pr, 'aN'), m: gl.getAttribLocation(pr, 'aM') };
-    const s = { yaw: -0.35, pitch: 0.12, vy: 0.5, vp: 0, drag: false, lx: 0, ly: 0, lt: 0, n: 0, big: false, ready: false, pop: 0, cols: o.colors.map(hex) };
-    const IDLE = 0.45;
+    const soft = o.kind === 'mascot';   // la mascotte se balance et revient de face ; les emblèmes tournent
+    const s = { yaw: soft ? 0 : -0.35, pitch: soft ? 0.04 : 0.12, vy: soft ? 0 : 0.5, vp: 0, drag: false, lx: 0, ly: 0, lt: 0, n: 0, big: false, ready: false, pop: 0, cols: o.colors.map(hex), t: Math.random() * 9, blink: 0, nextBlink: 2 + Math.random() * 3 };
+    const IDLE = soft ? 0 : 0.45;
     canvas.style.touchAction = 'none';
     canvas.addEventListener('pointerdown', (e) => { s.drag = true; s.lx = e.clientX; s.ly = e.clientY; s.lt = performance.now(); canvas.setPointerCapture(e.pointerId); canvas.classList.add('grab'); e.stopPropagation(); kick(); });
     canvas.addEventListener('pointermove', (e) => {
@@ -421,14 +431,26 @@ void main(){
       o.onready?.();
     }).catch(() => o.onfail?.());
     const it = {
+      set colors(list) { s.cols = list.map(hex); it.dirty = true; kick(); },
       frame(dt) {
         if (!s.ready) return false;
         let more = false;
         const idle = reduced ? 0 : IDLE;
+        if (!reduced) s.t += dt;
+        if (soft) {   // clignement toutes les 2 à 5 s, deux fois de temps en temps
+          s.nextBlink -= dt;
+          if (s.nextBlink <= 0) { s.blink = 0.001; s.nextBlink = 2 + Math.random() * 3 + (Math.random() < 0.25 ? -1.7 : 0); }
+          if (s.blink > 0) { s.blink += dt / 0.11; if (s.blink >= 2) s.blink = 0; more = true; }
+        }
         if (!s.drag) {
           s.yaw += s.vy * dt; s.pitch += s.vp * dt;
-          s.vy += (idle - s.vy) * Math.min(1, dt * 1.4); s.vp *= Math.exp(-dt * 3.5);
-          s.pitch += (0.12 - s.pitch) * Math.min(1, dt * 1.2);
+          if (soft) {   // ressort vers la position de face, qui se balance doucement
+            const ty = reduced ? 0 : Math.sin(s.t * 0.9) * 0.22, tp = reduced ? 0.04 : 0.04 + Math.sin(s.t * 1.7) * 0.03;
+            s.vy += ((ty - s.yaw) * 6 - s.vy * 3) * dt; s.vp += ((tp - s.pitch) * 6 - s.vp * 3) * dt;
+          } else {
+            s.vy += (idle - s.vy) * Math.min(1, dt * 1.4); s.vp *= Math.exp(-dt * 3.5);
+            s.pitch += (0.12 - s.pitch) * Math.min(1, dt * 1.2);
+          }
           if (Math.abs(s.vy - idle) > 0.004 || Math.abs(s.vp) > 0.004 || Math.abs(0.12 - s.pitch) > 0.002) more = true;
         } else more = true;
         if (!reduced) more = true;
@@ -438,8 +460,10 @@ void main(){
         fit(canvas, gl, 1, 2);
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
         const k = s.pop, sc = 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2);
-        gl.uniformMatrix3fv(U.uR, false, rot(s.yaw, s.pitch, 0));
-        gl.uniform1f(U.uAsp, canvas.width / canvas.height); gl.uniform1f(U.uDist, 5.2); gl.uniform1f(U.uF, 3.4); gl.uniform1f(U.uScale, 1.55 * sc);
+        gl.uniformMatrix3fv(U.uR, false, rot(s.yaw, s.pitch, soft && !reduced ? Math.sin(s.t * 1.3) * 0.04 : 0));
+        gl.uniform1f(U.uBlink, s.blink > 0 ? Math.sin(Math.min(1, s.blink / 2) * Math.PI) * 0.92 : 0); gl.uniform1f(U.uEyeY, (o.eyeY ?? 0.12) * 1.6);
+        if (soft && !reduced) { const bob = Math.sin(s.t * 1.6) * 0.012; gl.uniform1f(U.uScale, (o.scale || 1.55) * sc * (1 + bob)); } else gl.uniform1f(U.uScale, (o.scale || 1.55) * sc);
+        gl.uniform1f(U.uAsp, canvas.width / canvas.height); gl.uniform1f(U.uDist, 5.2); gl.uniform1f(U.uF, 3.4);
         gl.uniform3fv(U.uC1, s.cols[0]); gl.uniform3fv(U.uC2, s.cols[1]); gl.uniform3fv(U.uG, s.cols[2]);
         gl.drawElements(gl.TRIANGLES, s.n, s.big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, 0);
         return more;
@@ -581,6 +605,20 @@ if (FX.ok && typeof MutationObserver === 'function') {
 /* =========================================================
    Emblème en vraie 3D sur l'écran du rang (modèle icons/rangs/<rang>.bin, temps réel)
    ========================================================= */
+/** Mascotte en 3D temps réel : chaque élément [data-lumi] reçoit Lumi (un seul modèle, replacé si l'élément change). */
+const LUMI = { cv: null, fx: null };
+const LUMI_COLORS = ['#ff9a7a', '#ff5d8f', '#ff6f8a'];   // corps, teinte des ombres, joues
+function mountLumi(root = document) {
+  if (!FX.ok || S.settings.fx === false) return;
+  const slot = root.querySelector('[data-lumi]');
+  if (!slot) return;
+  if (!LUMI.cv) {
+    LUMI.cv = document.createElement('canvas'); LUMI.cv.setAttribute('aria-hidden', 'true');
+    slot.appendChild(LUMI.cv);
+    LUMI.fx = FX.mesh(LUMI.cv, { url: 'icons/lumi.bin', colors: LUMI_COLORS, kind: 'mascot', scale: 1.9, eyeY: 0.12, onready: () => LUMI.cv.closest('[data-lumi]')?.classList.add('has-gl'), onfail: () => { LUMI.cv.remove(); LUMI.cv = null; } });
+    if (!LUMI.fx) { LUMI.cv.remove(); LUMI.cv = null; }
+  } else if (LUMI.cv.parentNode !== slot) { slot.appendChild(LUMI.cv); slot.classList.add('has-gl'); }
+}
 function mountSpin() {
   if (!FX.ok) return;
   const box = document.querySelector('.rank-spin');

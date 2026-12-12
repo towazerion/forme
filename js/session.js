@@ -20,7 +20,7 @@ function sessionView() {
     const dots = [...Array(it.sets)].map((_, k) => `<i class="${k < it.setsDone ? 'on' : ''} ${UI.justSet === i && k === it.setsDone - 1 ? 'just' : ''}"></i>`).join('');
     const pop = UI.lastOpen !== i;
     UI.lastOpen = i;
-    const needW = it.w == null;
+    const needW = it.w == null && !it.bw;
     const primary = it.setsDone < it.sets
       ? `<button class="primary block big" data-action="set-done" data-i="${i}" ${needW ? 'disabled' : ''}>Série ${it.setsDone + 1} terminée</button>`
       : `<button class="primary block big" data-action="outcome" data-o="done" data-i="${i}">${ic('check')}Exercice réussi</button>`;
@@ -52,6 +52,7 @@ function sessionView() {
         <div><div class="big-num">${it.sets}<small>×</small>${it.reps}</div><div class="sub">séries × reps${it.max > it.min ? ` · ${it.min}-${it.max}` : ''}</div></div>
         <div>${needW
           ? `<button class="tinted" data-action="set-w" data-i="${i}">Choisir la charge</button><div class="sub" style="margin-top:6px">1re fois</div>`
+          : it.bw && !it.w ? `<div class="big-num bw-mark">${ic('user')}</div><div class="sub">poids du corps${/secondes/i.test(it.name) ? ' · en secondes' : ''}</div>`
           : `<button class="big-num as-btn" data-action="set-w" data-i="${i}" aria-label="Changer la charge">${kg(it.w)}<small>kg</small></button><div class="sub">charge · <button class="plain mini" data-action="plates" data-i="${i}">disques</button></div>`}</div>
       </div>
       ${needW ? '<div class="hint">1re fois : prends une charge qui te laisse 2 à 3 reps en réserve.</div>' : ''}
@@ -86,7 +87,7 @@ function startSession(tplId) {
   S.active = {
     id: uid(), tplId: t.id, name: t.name, date: dk(), start: Date.now(),
     items: t.exercises.map((x) => ({ name: x.name, sets: x.sets, reps: x.reps, min: x.min ?? x.reps, max: x.max ?? x.reps, fails: x.fails || 0,
-      w: x.w, inc: x.inc, rest: x.rest, note: x.note, setsDone: 0, outcome: null, actual: null })),
+      w: x.w, inc: x.inc, rest: x.rest, note: x.note, bw: !!x.bw, setsDone: 0, outcome: null, actual: null })),
   };
   UI.open = null; UI.lastOpen = null;
   save();
@@ -201,6 +202,7 @@ function nextPrescription(it) {
     p.fails = 0;
     const got = it.outcome === 'easy' ? Math.max(it.reps + 1, it.actual ?? it.reps) : it.reps + 1;
     if (got > hi && it.w) { p.w = round1(it.w + it.inc); p.reps = lo; p.kind = 'weight'; }
+    else if (got > hi && it.bw) { const cap = hi >= 30 ? 120 : 30, step = hi >= 30 ? 10 : 2; p.min = Math.min(cap - (hi - lo), lo + step); p.max = Math.min(cap, hi + step); p.reps = p.min; p.kind = 'range'; }  // poids du corps : la fourchette monte
     else if (got > hi) { p.reps = hi; p.kind = 'max'; }  // sans charge : on reste au max, à toi de monter la poulie
     else { p.reps = got; p.kind = 'reps'; }
   } else if (it.outcome === 'fail') {
@@ -222,19 +224,20 @@ function finishSession() {
     const was = bestE1rm(it.name), now = e1rm(it);
     if (was && now && now > was + 0.05) strength.push({ name: it.name, from: was, to: now });
     if (it.outcome !== 'skip') {
-      for (const t of S.templates) for (const x of t.exercises) if (norm(x.name) === norm(it.name)) { x.w = p.w; x.reps = p.reps; x.fails = p.fails; }
+      for (const t of S.templates) for (const x of t.exercises) if (norm(x.name) === norm(it.name)) { x.w = p.w; x.reps = p.reps; x.fails = p.fails; if (p.max) { x.min = p.min; x.max = p.max; } }
       // exercices hors programme (remplacements) : on garde leur progression pour la prochaine fois
       S.library = S.library || {};
-      S.library[norm(it.name)] = { w: p.w, reps: p.reps, min: it.min, max: it.max, inc: it.inc, fails: p.fails };
+      S.library[norm(it.name)] = { w: p.w, reps: p.reps, min: p.min ?? it.min, max: p.max ?? it.max, inc: it.inc, fails: p.fails, bw: !!it.bw };
       const txt = {
         weight: `${kg(it.w)} → ${kg(p.w)} kg · ${p.reps} reps`,
         reps: `${it.reps} → ${p.reps} reps`,
         max: `haut de fourchette : monte la charge`,
+        range: `fourchette relevée : ${p.min}-${p.max} reps`,
         deload: `on allège : ${kg(it.w)} → ${kg(p.w)} kg`,
         retry: `on retente ${it.w ? `${kg(it.w)} kg` : `${it.reps} reps`}`,
         same: 'inchangé',
       }[p.kind];
-      changes.push({ name: it.name, txt, up: p.kind === 'weight' || p.kind === 'reps' });
+      changes.push({ name: it.name, txt, up: p.kind === 'weight' || p.kind === 'reps' || p.kind === 'range' });
       const prev = bestWeight(it.name);
       if ((it.outcome === 'done' || it.outcome === 'easy') && it.w && prev != null && it.w > prev) { record = true; records.push({ name: it.name, w: it.w, prev }); }
     }
@@ -286,7 +289,7 @@ function summaryView() {
   return `${first ? `<div class="sum-confetti" aria-hidden="true">${confettiHTML(['#5b9bff', '#2f5bea', '#ffd60a', '#34c759', '#ff9500', '#ffffff'], 36)}</div>` : ''}
     <div class="card hero sum-hero" style="text-align:center">
       <div class="sum-glow"></div>
-      <div class="sum-bubble">${say}</div>
+      <div class="sum-say">${lumi(s.records?.length || strong.length ? 'cheer' : 'happy', 54, 'bob')}<div class="sum-bubble">${say}</div></div>
       ${glassSlot('sum', 'sum-obj', 'data-spin="9"')}
       <div class="hero-title" style="margin-top:10px">${esc(s.name)} terminé</div>
       <div class="sub">prochaine séance : ${esc(s.next || '–')}</div>

@@ -34,7 +34,7 @@ vm.runInContext(`globalThis.T = { get S() { return S; }, set S(v) { S = v; }, UI
   streak, foodStatus, kcalOf, targetAt, dk, addDays, roundTo, KEY, ELITE_LP, validEAN, platesFor, warmupSets, barOf, e1rm, bestE1rm, recovery, tplFatigue, fold, BASE, CIQUAL, FOODS, save, BAK, BAK_DAY, mealListHTML, liftFun, sessionVolume, sessionSets, muscleSets, weekStreak, periodStats, BADGES, earnedBadges, activityGrid,
   MUSCLES, BODY_Z, BADGE_CROP, SIL_TORSO, SIL_ARM, SIL_HEAD, smoothPath, bodyDefs, bodySvg, muscleBadge, muscleColor, CATALOG,
   qrMatrix, qrSvg, rsRemainder, qrFormatBits, packLink, readLink, parseChallenge, parseProfile, challengeValue, challengeState, challengeTitle, challengeLink, addChallenge,
-  monthSpan, social, profileSummary, profileLink, compareRows, handleIncoming, keepFriend, checkChallenges, remindIcs, remindCfg, monthFacts, migrate, fmtMin, xSummary, VIEWS, activityTab, editTplView, auraOf, objOf, AURA, FX, OB, emblem, emblemSrc, APP_VERSION };`, ctx, { filename: 'export' });
+  monthSpan, social, profileSummary, profileLink, compareRows, handleIncoming, keepFriend, checkChallenges, remindIcs, remindCfg, monthFacts, migrate, fmtMin, xSummary, VIEWS, activityTab, editTplView, auraOf, objOf, AURA, FX, OB_STEPS, obDraft, obStepHTML, obFinish, lumi, weightTxt, nutritionAdvice, emblem, emblemSrc, APP_VERSION, GOALS, EQUIP_SETS, catalogOf, buildProgram, nutritionFor, weightGoalFor, applyPlan, profileOf, defaultProfile, tplMinutes };`, ctx, { filename: 'export' });
 const T = ctx.T;
 
 /* ---------- Mini-outil de test ---------- */
@@ -549,10 +549,32 @@ test('fond animé : actif par défaut, et pour les anciennes données sans ce r�
   expect(T.load().settings.fx, true);
   ctx.localStorage.removeItem(T.KEY);
 });
-test('présentation : 3 étapes, le profil en dernier, les issues de séance aux mêmes noms que dans l\'app', () => {
-  expect([T.OB.length, !!T.OB[2].name], [3, true]);
-  const art = T.OB[1].art();
-  expect(['Série faite', 'Trop facile', 'Raté'].every((w) => art.includes(w)), true);
+test('démarrage guidé : 7 étapes, les 4 objectifs proposés, un récap qui construit programme et nutrition', () => {
+  expect(T.OB_STEPS, ['hello', 'goal', 'you', 'level', 'equip', 'rhythm', 'plan']);
+  const d = T.obDraft();
+  expect([d.goal, d.equip, d.days, d.minutes], ['muscle', 'gym', 4, 45]);   // jours : l'ancien réglage « séances par semaine »
+  const goal = T.obStepHTML('goal', d);
+  expect(Object.values(T.GOALS).every((g) => goal.includes(g.name)), true);
+  Object.assign(d, { weight: 72, age: 28, height: 180, sex: 'm', goal: 'fat', equip: 'home', days: 4, minutes: 45 });
+  const plan = T.obStepHTML('plan', d);
+  expect([plan.includes('4 séances'), plan.includes('kcal / jour'), plan.includes('protéines'), d.goalKg != null && d.goalKg < 72], [true, true, true, true]);
+  T.UI.obP = d; T.S.onboarded = false;
+  T.obFinish(true);
+  expect([T.S.onboarded, T.S.settings.goal, T.S.settings.profile.equip, T.S.templates.filter((t) => t.rotation).length, T.S.weights.length], [true, 'fat', 'home', 4, 1]);
+  expect(T.S.templates.flatMap((t) => t.exercises).every((x) => 'dwe'.includes(T.catalogOf(x.name).equip)), true, 'que du matériel maison');
+});
+test('Lumi (SVG) : quatre humeurs, yeux fermés en clin d\'œil et en fête', () => {
+  for (const m of ['happy', 'wink', 'cheer', 'think']) if (!T.lumi(m, 80).includes('<svg class="lumi')) throw new Error(m);
+  expect([(T.lumi('happy').match(/<ellipse[^>]+fill="#1a1620"/g) || []).length, (T.lumi('wink').match(/<ellipse[^>]+fill="#1a1620"/g) || []).length, (T.lumi('cheer').match(/<ellipse[^>]+fill="#1a1620"/g) || []).length], [2, 1, 0]);
+});
+test('poids : lecture selon le sens de l\'objectif (monter, descendre, rester stable)', () => {
+  const W = (dir, gap) => T.weightTxt({ dir, gap });
+  expect([W(1, -1).text, W(1, 0).text, W(-1, 1.2).text, W(-1, -0.5).text, W(0, 0.3).text, W(0, 2).text],
+    ['1 kg de retard', 'dans les temps', '1,2 kg au-dessus du plan', 'dans les temps', 'stable', '+2 kg par rapport au plan']);
+  // en sèche, le poids qui reste haut → conseil de baisser les calories
+  T.S.settings.plan = [{ date: day(30), kg: 80 }, { date: T.addDays(today, 150), kg: 74 }]; T.S.settings.kcalSince = day(20); T.S.settings.goal = 'fat';
+  T.S.weights = [...Array(14)].map((_, i) => ({ date: day(13 - i), kg: 80 }));
+  expect(T.nutritionAdvice()?.action, 'kcal-down');
 });
 test('emblèmes : une image par rang, 1 à 3 chevrons de niveau', () => {
   expect([T.emblemSrc(0), T.emblemSrc(5), T.emblemSrc(9)], ['icons/rangs/bronze.webp', 'icons/rangs/elite.webp', 'icons/rangs/bronze.webp']);
@@ -566,6 +588,76 @@ test('version de l\'app : au format majeure.mineure.correctif, affichée dans le
 });
 test('sans navigateur ni WebGL, le module de fond ne casse rien', () => {
   expect([T.FX.ok, T.FX.aurora(), T.FX.glass()], [false, null, null]);
+});
+
+console.log('\nProfil et programme (plan.js)');
+test('catalogue : chaque exercice a un matériel et un schéma connus, les sans-charge sont marqués', () => {
+  const all = Object.values(T.CATALOG).flat();
+  const bad = all.filter((c) => !'mbdwge'.includes(c[5]) || !['hpush', 'vpush', 'hpull', 'vpull', 'squat', 'hinge', 'lunge', 'iso', 'core', 'calf'].includes(c[6]));
+  expect(bad.map((c) => c[0]), []);
+  expect(all.filter((c) => c[4] === 0 && c[7] !== 'bw').map((c) => c[0]), [], 'palier 0 sans drapeau bw');
+  expect(all.length >= 90, true, 'au moins 90 exercices');
+  expect([T.catalogOf('Pompes').bw, T.catalogOf('Lat pulldown').bw, T.catalogOf('inconnu')], [true, false, null]);
+});
+test('programme : pour chaque lieu, niveau et rythme, des séances complètes qui tiennent dans le temps', () => {
+  let n = 0;
+  for (const equip of ['gym', 'home', 'bw']) for (const level of ['new', 'mid', 'adv']) for (const days of [2, 3, 4, 5, 6]) for (const minutes of [30, 45, 60, 75]) {
+    const p = { ...T.defaultProfile(), goal: 'muscle', equip, level, days, minutes };
+    const tpls = T.buildProgram(p);
+    const rot = tpls.filter((t) => t.rotation);
+    expect(rot.length, days, `${equip}/${level}/${days}j : nombre de séances`);
+    for (const t of tpls) {
+      if (t.exercises.length < 3) throw new Error(`${equip}/${level}/${days}j/${minutes}min ${t.name} : ${t.exercises.length} exercices`);
+      const names = t.exercises.map((x) => x.name);
+      if (new Set(names).size !== names.length) throw new Error(`${t.name} : doublon`);
+      for (const x of t.exercises) {
+        const c = T.catalogOf(x.name);
+        if (!c) throw new Error(`${x.name} hors catalogue`);
+        if (!T.EQUIP_SETS[equip].includes(c.equip)) throw new Error(`${equip} : ${x.name} demande du matériel ${c.equip}`);
+        if (c.bw !== !!x.bw) throw new Error(`${x.name} : drapeau poids du corps`);
+      }
+      if (t.rotation && T.tplMinutes(t.exercises) > minutes + 4) throw new Error(`${t.name} : ${T.tplMinutes(t.exercises)} min pour ${minutes}`);
+    }
+    n++;
+  }
+  expect(n, 180);
+});
+test('programme : force = séries courtes sur les gros mouvements ; débutant = pas de mouvements difficiles', () => {
+  const st = T.buildProgram({ ...T.defaultProfile(), goal: 'strength', equip: 'gym', level: 'adv', days: 4, minutes: 60 });
+  const comp = st.flatMap((t) => t.exercises).filter((x) => !x.bw && ['hpush', 'vpush', 'hpull', 'vpull', 'squat', 'hinge', 'lunge'].includes(T.catalogOf(x.name).pattern));
+  expect(comp.every((x) => x.max === 6 && x.rest === 150), true);
+  const nw = T.buildProgram({ ...T.defaultProfile(), goal: 'muscle', equip: 'bw', level: 'new', days: 3, minutes: 45 });
+  expect(nw.flatMap((t) => t.exercises).some((x) => /pistol|sauté|nordic/i.test(x.name)), false);
+});
+test('nutrition : surplus en prise de muscle, déficit borné en sèche, protéines par kilo', () => {
+  const p = { ...T.defaultProfile(), sex: 'm', age: 25, height: 178, days: 4 };
+  const m = T.nutritionFor({ ...p, goal: 'muscle' }, 70), f = T.nutritionFor({ ...p, goal: 'fat' }, 70), k = T.nutritionFor({ ...p, goal: 'fit' }, 70);
+  expect([m.bmr, m.tdee], [1693, 2691]);
+  expect([m.kcal > m.tdee + 240, f.kcal < f.tdee, f.kcal >= f.bmr * 1.1, Math.abs(k.kcal - k.tdee) <= 25], [true, true, true, true]);
+  expect([m.protein, f.protein, k.protein], [140, 155, 110]);
+  expect(T.nutritionFor({ ...T.defaultProfile(), goal: 'muscle' }, 70).kcal, 3150, 'sans âge ni taille : repère par kilo');
+});
+test('objectif de poids : jamais plus de ~0,5 % par semaine en sèche, stable en forme', () => {
+  expect(T.weightGoalFor({ ...T.defaultProfile(), goal: 'fat', level: 'new' }, 60, 6).rate, -1.3);
+  expect(T.weightGoalFor({ ...T.defaultProfile(), goal: 'fat', level: 'new' }, 95, 6).rate, -1.6);
+  expect(T.weightGoalFor({ ...T.defaultProfile(), goal: 'fit' }, 70, 6).kg, 70);
+  expect(T.weightGoalFor({ ...T.defaultProfile(), goal: 'muscle', level: 'new' }, 66, 6).kg, 72);
+});
+test('appliquer le plan : programme, calories, objectif et pesée ; les charges connues sont reprises', () => {
+  T.S.templates[0].exercises[0].w = 55;   // Chest press (prise horizontale) déjà connue
+  T.applyPlan({ ...T.defaultProfile(), goal: 'muscle', sex: 'f', age: 30, height: 165, level: 'mid', equip: 'gym', days: 4, minutes: 60 }, 60, 64, 6);
+  const S = T.S;
+  expect([S.settings.goal, S.settings.perWeek, S.settings.profile.level, S.weights.length, S.settings.plan[1].kg], ['muscle', 4, 'mid', 1, 64]);
+  expect(S.templates.filter((t) => t.rotation).length, 4);
+  const cp = S.templates.flatMap((t) => t.exercises).find((x) => x.name === 'Chest press (prise horizontale)');
+  expect(cp && cp.w, 55, 'charge reprise');
+  expect(S.settings.kcal > 1800 && S.settings.kcal < 2600, true);
+});
+test('anciennes données : objectif « muscle » par défaut, exercices sans charge marqués', () => {
+  const old = T.defaults(); delete old.settings.goal;
+  old.templates[0].exercises.push({ id: 'x', name: 'Pompes', sets: 3, min: 8, reps: 12, max: 20, w: null, inc: 0, rest: 60, note: '', fails: 0 });
+  const d = T.migrate(old);
+  expect([d.settings.goal, d.templates[0].exercises.at(-1).bw, !!d.templates[0].exercises[0].bw], ['muscle', true, false]);
 });
 
 console.log(`\n${pass} réussi${pass > 1 ? 's' : ''}, ${fail} échoué${fail > 1 ? 's' : ''}\n`);

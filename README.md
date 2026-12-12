@@ -1,6 +1,6 @@
 # Forme : coach de salle
 
-Logo : « Ogive », le chevron du haut s'enroule en anneau de progression et le second monte dessous, en verre (`icons/`, rendu Blender). Les écrans vides, le bilan et la présentation montrent l'objet en verre 3D de la séance (ou le logo sans WebGL).
+Logo : « Ogive », le chevron du haut s'enroule en anneau de progression et le second monte dessous, en verre (`icons/`, rendu Blender). Mascotte : « Lumi », un galet pêche aux grands yeux, qui guide le démarrage et félicite au bilan (modèle 3D temps réel `icons/lumi.bin` depuis `forme-refs/blender/mascotte.py`, et version dessinée `lumi()` dans `js/home.js`). Les écrans vides et le bilan montrent aussi l'objet en verre 3D de la séance.
 
 App web mobile installable (PWA) pour Android, sans dépendance ni serveur.
 - Données : sur l'appareil (localStorage, clé `forme.v3`).
@@ -47,6 +47,9 @@ L'app dit quoi faire, l'utilisateur valide. Pendant l'entraînement, on ne saisi
 - L'écran reste allumé (Wake Lock).
 - Une notification optionnelle signale la fin du repos quand l'app est en arrière-plan.
 
+### Catalogue d'exercices (`CATALOG`, `js/core.js`)
+Une centaine d'exercices classés par muscle, chacun avec sa fourchette de reps, son palier, son matériel (machine ou poulie, barre, haltères, poids du corps, agrès de salle, élastique) et son schéma de mouvement (pousser/tirer horizontal ou vertical, squat, charnière, fente, isolation, gainage, mollets). Les exercices sans charge (pompes, tractions, gainage, élastiques) sont marqués `bw` : pas de charge à choisir, et la fourchette de reps monte de 2 quand on dépasse le haut (gainages : +10 s).
+
 ### Remplacer un exercice
 Machine prise ou absente : le bouton « Remplacer » propose des équivalents du même groupe musculaire (catalogue `CATALOG`). Deux portées possibles :
 - **aujourd'hui seulement** : la progression de l'exercice de remplacement est gardée dans `S.library` pour la fois suivante ;
@@ -57,8 +60,15 @@ Un exercice stagne quand il n'a battu aucune meilleure performance (charge × (1
 - **En séance**, un encadré propose : alléger d'environ 10 % et repartir, changer d'exercice, ou continuer.
 - **Dans Progrès**, une carte « À surveiller » liste les exercices concernés.
 
-### Présentation
-Trois étapes au premier lancement : ce que fait l'app (logo), comment on s'en sert (« Série faite », « Trop facile », « Raté » et la progression automatique, avec l'haltère en verre à faire tourner), puis le profil (prénom, poids, objectif). « Passer » est toujours là ; on la revoit depuis Profil › Réglages › Général.
+### Démarrage guidé (`js/main.js`, `js/plan.js`)
+Au premier lancement, Lumi pose cinq questions et construit tout : objectif (prendre du muscle, perdre du gras, rester en forme, gagner en force), toi (prénom, sexe, âge, taille, poids ; seul le poids est obligatoire), niveau (débutant, intermédiaire, confirmé), matériel (salle, maison avec haltères et élastiques, poids du corps), rythme (2 à 6 séances, 30 à 75 min). Le récap montre les séances créées, les calories et protéines, et l'objectif de poids proposé (réglable au demi-kilo, sur 3 à 12 mois), puis « C'est parti ». « Passer » crée un programme de départ avec les réponses par défaut. On relance le même parcours, pré-rempli, depuis Profil › Réglages › Objectif et nutrition › « Refaire mon programme » (les charges déjà connues sont reprises exercice par exercice).
+
+Ce que le plan calcule :
+- **Programme** : la trame dépend des jours (2–3 : full body A/B/C, ou Push/Pull/Legs à partir d'intermédiaire ; 4 : haut/bas ×2 ; 5 : haut, bas, push, pull, legs ; 6 : push/pull/legs ×2), plus une séance « Express (20 min) » de secours. Chaque séance est une liste de créneaux (schéma de mouvement + muscle) ; l'exercice vient du catalogue, filtré par le matériel, machines d'abord pour un débutant, barres d'abord pour un confirmé, sans mouvements techniques pour un débutant. Le nombre d'exercices suit la durée disponible. Force : 4-6 reps et 150 s de repos sur les gros mouvements ; forme : fourchettes un peu plus hautes ; confirmé : 4 séries sur les gros mouvements.
+- **Nutrition** : métabolisme de base (Mifflin-St Jeor) × facteur d'activité selon les séances, puis +12 % (muscle), −18 % borné (sèche, jamais sous 1,1 × le métabolisme), 0 (forme), +6 % (force). Protéines : 2,0 / 2,2 / 1,6 / 1,8 g par kg. Sans âge ni taille : repère par kilo.
+- **Objectif de poids** : rythme réaliste selon l'objectif et le niveau (muscle : +0,4 à +1 kg/mois ; sèche : au plus ~0,5 % du poids par semaine ; forme : stable).
+
+Les écrans suivent l'objectif : lecture du poids (« dans les temps », « au-dessus du plan », « stable »), conseils nutrition (monter ou baisser les calories dans le bon sens), idées de collations seulement quand il faut manger plus.
 
 ### Progression (double progression)
 Chaque exercice a une fourchette de reps (min–max).
@@ -129,6 +139,7 @@ C'est le seul endroit où l'on modifie quelque chose :
 - programme et fourchettes de reps. Dans une séance, chaque exercice tient sur une ligne (nom et résumé) ; on le touche pour le déplier, le régler, le monter, le descendre ou le retirer. « + Nouvelle séance » part d'un modèle (Push, Pull, Legs, Upper, Lower, Full body) ou d'une séance vide ; « Ajouter un exercice » ouvre la liste par muscle avec icônes et recherche, avec les charges déjà connues ;
 - objectif de poids ;
 - calories et protéines ;
+- objectif (4 puces : changer d'objectif recalcule calories, protéines et objectif de poids pour le poids actuel, le programme reste), profil et « Refaire mon programme » ;
 - thème (Auto, Clair, Sombre), fond animé, sons et notification ;
 - rappels : jours de séance, heure, pesée du matin. Sans serveur, une app web ne peut pas programmer de notification quand elle est fermée : « Ajouter à mon agenda » crée un fichier d'agenda (.ics), et c'est l'agenda du téléphone qui prévient ;
 - sauvegarde, restauration et effacement. La sauvegarde est un fichier JSON, photos comprises, partageable vers Drive.
@@ -157,6 +168,7 @@ En plus, l'app garde toute seule une copie de la veille sur le téléphone : si 
   - `foods.js`, `ciqual.js` : aliments ; `rank.js` : rangs ;
   - `core.js` : données et calculs ; `ui.js` : son, minuteur, petits composants ;
   - `home.js`, `nutrition.js`, `session.js`, `progress.js`, `settings.js` : un fichier par écran ;
+  - `plan.js` : objectifs, profil, et ce qu'on en construit (programme, nutrition, objectif de poids) ;
   - `stats.js` : chiffres d'activité, séries par muscle, calendrier, badges ; `share.js` : images à partager (séance, carte profil, bilan du mois) ;
   - `qr.js` : QR code (norme ISO 18004, sans dépendance) ; `social.js` : défis, comparaison, liens (données dans `S.social`) ;
   - `fx.js` : fond animé « aurore » et objets en verre 3D (WebGL), et le choix de leurs couleurs selon l'écran ;

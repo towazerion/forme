@@ -3,6 +3,29 @@
    Les fichiers js/*.js se chargent dans l'ordre d'index.html et partagent leurs variables. */
 
 /* ---------- Accueil ---------- */
+/* Mascotte « Lumi » (version dessinée, pour les petites tailles et sans WebGL ; la 3D est dans js/fx.js).
+   mood : happy (yeux ronds), wink (clin d'œil), cheer (bras levés), think (regard de côté). cls : bob (flotte). */
+function lumi(mood = 'happy', size = 96, cls = '') {
+  const eye = (cx, closed) => (closed
+    ? `<path d="M${cx - 6} 53 Q${cx} 46 ${cx + 6} 53" fill="none" stroke="#1a1620" stroke-width="3.2" stroke-linecap="round"/>`
+    : `<ellipse cx="${cx + (mood === 'think' ? 2 : 0)}" cy="52" rx="6.2" ry="8.4" fill="#1a1620"/><circle cx="${cx + 2 + (mood === 'think' ? 2 : 0)}" cy="48.5" r="2" fill="#fff" opacity=".85"/>`);
+  const arm = (x, up) => `<ellipse class="lm-arm" cx="${x}" cy="${up ? 50 : 68}" rx="7" ry="12" transform="rotate(${up ? (x < 60 ? -150 : 150) : (x < 60 ? 14 : -14)} ${x} ${up ? 58 : 60})"/>`;
+  const cheer = mood === 'cheer';
+  return `<svg class="lumi ${cls}" width="${size}" height="${size}" viewBox="0 0 120 120" aria-hidden="true">
+    <defs><linearGradient id="lmb" x1="0" y1="0" x2=".3" y2="1"><stop offset="0" stop-color="#ffb094"/><stop offset="1" stop-color="#ff7f63"/></linearGradient></defs>
+    <ellipse cx="60" cy="109" rx="30" ry="5" fill="#000" opacity=".12"/>
+    <g class="lm-body">
+      <ellipse cx="44" cy="101" rx="13" ry="6.5" fill="#ff8f70"/><ellipse cx="76" cy="101" rx="13" ry="6.5" fill="#ff8f70"/>
+      ${arm(22, cheer)}${arm(98, cheer)}
+      <rect x="24" y="22" width="72" height="78" rx="25" fill="url(#lmb)"/>
+      <rect x="24" y="22" width="72" height="78" rx="25" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1.5"/>
+      <g class="lm-eyes">${eye(47, cheer)}${eye(73, cheer || mood === 'wink')}</g>
+      <ellipse cx="38" cy="65" rx="6" ry="4" fill="#ff6f8a" opacity=".75"/><ellipse cx="82" cy="65" rx="6" ry="4" fill="#ff6f8a" opacity=".75"/>
+      ${cheer ? '<path d="M53 72 Q60 79 67 72" fill="none" stroke="#1a1620" stroke-width="2.6" stroke-linecap="round"/>' : ''}
+    </g>
+  </svg>`;
+}
+
 /** Emplacement d'objet en verre 3D (js/fx.js) ; sans WebGL, le logo s'affiche à la place. */
 const glassSlot = (key, cls = '', attrs = '') => `<div class="glass-obj ${cls}" data-glass="${key}" ${attrs}><img class="glass-fb" src="icons/icon.svg" alt=""></div>`;
 
@@ -71,8 +94,8 @@ VIEWS.home = () => {
     <div class="row between nowrap"><div><div class="sub">Poids</div><div class="metric">${W.now != null ? kg(W.now) : '–'}<small>kg</small></div></div>
       <div style="text-align:right"><div class="sub">Objectif</div><div class="metric dim">${W.final ? kg(W.final.kg) : '–'}<small>kg</small></div></div></div>
     <div style="margin:12px 0 6px">${bar(gained, toGo)}</div>
-    <div class="row between small muted"><span>${gained >= 0 ? '+' : ''}${kg(gained)} kg sur ${kg(toGo)}</span>
-      <span style="color:${W.gap == null ? 'inherit' : W.gap >= -0.2 ? 'var(--green-ink)' : 'var(--orange-ink)'}">${W.gap == null ? '' : W.gap >= -0.2 ? 'dans les temps' : `${kg(-W.gap)} kg de retard`}</span></div>
+    <div class="row between small muted"><span>${toGo ? `${gained >= 0 ? '+' : ''}${kg(gained)} kg sur ${toGo > 0 ? '+' : ''}${kg(toGo)}` : `${gained >= 0 ? '+' : ''}${kg(gained)} kg depuis le départ`}</span>
+      <span style="color:${{ good: 'var(--green-ink)', warn: 'var(--orange-ink)' }[weightTxt(W).tone] || 'inherit'}">${weightTxt(W).text}</span></div>
     ${nutritionAdvice() ? `<div class="note info" style="margin-top:10px">${ic('bulb')}Un conseil nutrition t'attend dans l'onglet Nutrition.</div>` : ''}
   </button>
   ${backupDue() && !backupUrgent() ? backupCard() : ''}`;

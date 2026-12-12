@@ -9,7 +9,7 @@
 
 const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne, avec VERSION dans sw.js). */
-const APP_VERSION = '0.4.5';
+const APP_VERSION = '0.5.0';
 const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 const $ = (s) => document.querySelector(s);
@@ -76,22 +76,81 @@ function defaultTemplates() {
   ];
 }
 
-/* ---------------- Exercices équivalents (pour remplacer une machine prise ou absente) ---------------- */
-// groupe : [nom, reps min, reps visées, reps max, palier (kg)]
+/* ---------------- Catalogue d'exercices ----------------
+   groupe : [nom, reps min, reps visées, reps max, palier (kg), matériel, schéma, options]
+   matériel : m machine ou poulie (salle) · b barre (salle) · d haltères (salle, maison) · w poids du corps (partout)
+              g poids du corps sur agrès de salle (barre de traction, barres parallèles) · e élastique (maison, sans matériel)
+   schéma : hpush pousser horizontal · vpush pousser vertical · hpull tirer horizontal · vpull tirer vertical
+            squat · hinge (charnière de hanche) · lunge (fente) · iso (isolation) · core (gainage) · calf (mollets)
+   options : 'bw' = sans charge (la progression se fait sur les reps). Sert à remplacer un exercice et à construire un programme. */
 const CATALOG = {
-  'Pectoraux': [['Chest press (prise horizontale)', 6, 8, 10, 2.5], ['Converging chest press', 8, 10, 12, 2.5], ['Développé couché haltères', 6, 8, 10, 2], ['Développé incliné machine', 8, 10, 12, 2.5], ['Pec deck (butterfly)', 10, 12, 15, 2.5], ['Écarté poulie vis-à-vis', 10, 12, 15, 2.5]],
-  'Épaules': [['Machine shoulder press', 8, 10, 12, 2.5], ['Développé militaire haltères', 8, 10, 12, 2], ['Cable lateral raise', 12, 15, 20, 1], ['Élévations latérales machine', 12, 15, 20, 2.5], ['Dumbbell lateral raise', 10, 12, 15, 1]],
-  'Triceps': [['Cable pushdown', 10, 12, 15, 2.5], ['Overhead cable extension', 10, 12, 15, 2.5], ['Dips machine', 8, 10, 12, 5], ['Barre au front (EZ)', 8, 10, 12, 2.5]],
-  'Dos (tirage vertical)': [['Lat pulldown', 6, 8, 10, 2.5], ['Tirage prise serrée', 8, 10, 12, 2.5], ['Tractions assistées', 6, 8, 10, 5]],
-  'Dos (tirage horizontal)': [['Rowing assis', 8, 10, 12, 2.5], ['Rowing machine appui pectoral', 8, 10, 12, 2.5], ['Rowing haltère un bras', 8, 10, 12, 2], ['Rowing T-bar', 8, 10, 12, 2.5]],
-  'Arrière d\'épaule': [['Face pull', 12, 15, 20, 2.5], ['Oiseau machine (reverse pec deck)', 12, 15, 20, 2.5]],
-  'Biceps': [['Curl biceps haltère', 8, 10, 12, 2], ['Curl marteau', 8, 10, 12, 2], ['Curl poulie', 10, 12, 15, 2.5], ['Curl pupitre machine', 8, 10, 12, 2.5]],
-  'Abdos': [['Abdominal machine', 10, 12, 15, 2.5], ['Crunch poulie', 10, 12, 15, 2.5], ['Relevés de jambes', 10, 12, 15, 1]],
-  'Quadriceps': [['Presse à cuisses', 8, 10, 12, 5], ['Hack squat machine', 8, 10, 12, 5], ['Leg extension', 10, 12, 15, 2.5], ['Goblet squat', 8, 10, 12, 2]],
-  'Ischios': [['Leg curl', 10, 12, 15, 2.5], ['Leg curl assis', 10, 12, 15, 2.5], ['Soulevé de terre roumain haltères', 8, 10, 12, 2]],
-  'Fessiers': [['Hip thrust machine', 8, 10, 12, 5], ['Hip thrust barre', 8, 10, 12, 5], ['Abducteurs machine', 12, 15, 20, 5], ['Glute bridge', 10, 12, 15, 2.5]],
-  'Mollets': [['Mollets (machine)', 12, 15, 20, 5], ['Mollets à la presse', 12, 15, 20, 5], ['Mollets assis', 12, 15, 20, 5]],
+  'Pectoraux': [
+    ['Chest press (prise horizontale)', 6, 8, 10, 2.5, 'm', 'hpush'], ['Converging chest press', 8, 10, 12, 2.5, 'm', 'hpush'], ['Développé incliné machine', 8, 10, 12, 2.5, 'm', 'hpush'],
+    ['Pec deck (butterfly)', 10, 12, 15, 2.5, 'm', 'iso'], ['Écarté poulie vis-à-vis', 10, 12, 15, 2.5, 'm', 'iso'],
+    ['Développé couché barre', 5, 6, 8, 2.5, 'b', 'hpush'], ['Développé incliné barre', 6, 8, 10, 2.5, 'b', 'hpush'],
+    ['Développé couché haltères', 6, 8, 10, 2, 'd', 'hpush'], ['Développé incliné haltères', 8, 10, 12, 2, 'd', 'hpush'], ['Écarté haltères', 10, 12, 15, 2, 'd', 'iso'],
+    ['Pompes', 8, 12, 20, 0, 'w', 'hpush', 'bw'], ['Pompes surélevées (mains sur un support)', 8, 12, 20, 0, 'w', 'hpush', 'bw'], ['Pompes déclinées (pieds surélevés)', 6, 10, 15, 0, 'w', 'hpush', 'bw'],
+    ['Dips (barres parallèles)', 6, 8, 12, 0, 'g', 'hpush', 'bw'],
+  ],
+  'Épaules': [
+    ['Machine shoulder press', 8, 10, 12, 2.5, 'm', 'vpush'], ['Développé militaire haltères', 8, 10, 12, 2, 'd', 'vpush'], ['Développé militaire barre', 5, 6, 8, 2.5, 'b', 'vpush'], ['Développé Arnold', 8, 10, 12, 2, 'd', 'vpush'],
+    ['Cable lateral raise', 12, 15, 20, 1, 'm', 'iso'], ['Élévations latérales machine', 12, 15, 20, 2.5, 'm', 'iso'], ['Dumbbell lateral raise', 10, 12, 15, 1, 'd', 'iso'], ['Élévations frontales haltères', 10, 12, 15, 1, 'd', 'iso'],
+    ['Élévations latérales élastique', 12, 15, 20, 0, 'e', 'iso', 'bw'], ['Pompes piquées (pike push-up)', 6, 10, 15, 0, 'w', 'vpush', 'bw'],
+  ],
+  'Triceps': [
+    ['Cable pushdown', 10, 12, 15, 2.5, 'm', 'iso'], ['Overhead cable extension', 10, 12, 15, 2.5, 'm', 'iso'], ['Dips machine', 8, 10, 12, 5, 'm', 'iso'], ['Barre au front (EZ)', 8, 10, 12, 2.5, 'b', 'iso'],
+    ['Extension triceps haltère nuque', 10, 12, 15, 2, 'd', 'iso'], ['Kickback haltère', 12, 15, 20, 1, 'd', 'iso'],
+    ['Dips sur banc', 8, 12, 20, 0, 'w', 'iso', 'bw'], ['Pompes prise serrée', 8, 12, 15, 0, 'w', 'iso', 'bw'], ['Extension triceps élastique', 12, 15, 20, 0, 'e', 'iso', 'bw'],
+  ],
+  'Dos (tirage vertical)': [
+    ['Lat pulldown', 6, 8, 10, 2.5, 'm', 'vpull'], ['Tirage prise serrée', 8, 10, 12, 2.5, 'm', 'vpull'], ['Tractions assistées', 6, 8, 10, 5, 'm', 'vpull'],
+    ['Tractions', 4, 6, 10, 0, 'g', 'vpull', 'bw'], ['Tractions prise neutre', 4, 6, 10, 0, 'g', 'vpull', 'bw'],
+    ['Pullover poulie haute', 10, 12, 15, 2.5, 'm', 'iso'], ['Pullover haltère', 10, 12, 15, 2, 'd', 'iso'], ['Tirage vertical élastique', 10, 12, 15, 0, 'e', 'vpull', 'bw'],
+  ],
+  'Dos (tirage horizontal)': [
+    ['Rowing assis', 8, 10, 12, 2.5, 'm', 'hpull'], ['Rowing machine appui pectoral', 8, 10, 12, 2.5, 'm', 'hpull'], ['Rowing haltère un bras', 8, 10, 12, 2, 'd', 'hpull'], ['Rowing T-bar', 8, 10, 12, 2.5, 'b', 'hpull'],
+    ['Rowing barre buste penché', 6, 8, 10, 2.5, 'b', 'hpull'], ['Rowing haltères buste penché', 8, 10, 12, 2, 'd', 'hpull'],
+    ['Rowing inversé (sous une table ou une barre)', 6, 10, 15, 0, 'w', 'hpull', 'bw'], ['Rowing élastique', 10, 12, 15, 0, 'e', 'hpull', 'bw'],
+  ],
+  'Arrière d\'épaule': [
+    ['Face pull', 12, 15, 20, 2.5, 'm', 'iso'], ['Oiseau machine (reverse pec deck)', 12, 15, 20, 2.5, 'm', 'iso'], ['Oiseau haltères', 12, 15, 20, 1, 'd', 'iso'], ['Face pull élastique', 12, 15, 20, 0, 'e', 'iso', 'bw'],
+  ],
+  'Biceps': [
+    ['Curl biceps haltère', 8, 10, 12, 2, 'd', 'iso'], ['Curl marteau', 8, 10, 12, 2, 'd', 'iso'], ['Curl poulie', 10, 12, 15, 2.5, 'm', 'iso'], ['Curl pupitre machine', 8, 10, 12, 2.5, 'm', 'iso'],
+    ['Curl barre EZ', 8, 10, 12, 2.5, 'b', 'iso'], ['Curl incliné haltères', 8, 10, 12, 2, 'd', 'iso'], ['Curl concentré', 10, 12, 15, 2, 'd', 'iso'],
+    ['Curl élastique', 12, 15, 20, 0, 'e', 'iso', 'bw'], ['Tractions supination (chin-up)', 4, 6, 10, 0, 'g', 'vpull', 'bw'],
+  ],
+  'Abdos': [
+    ['Abdominal machine', 10, 12, 15, 2.5, 'm', 'core'], ['Crunch poulie', 10, 12, 15, 2.5, 'm', 'core'], ['Relevés de jambes', 10, 12, 15, 0, 'g', 'core', 'bw'],
+    ['Crunch', 12, 15, 20, 0, 'w', 'core', 'bw'], ['Relevés de genoux allongé', 12, 15, 20, 0, 'w', 'core', 'bw'], ['Dead bug', 10, 12, 15, 0, 'w', 'core', 'bw'],
+    ['Planche (secondes)', 30, 45, 60, 0, 'w', 'core', 'bw'], ['Gainage latéral (secondes)', 20, 30, 45, 0, 'w', 'core', 'bw'],
+  ],
+  'Quadriceps': [
+    ['Presse à cuisses', 8, 10, 12, 5, 'm', 'squat'], ['Hack squat machine', 8, 10, 12, 5, 'm', 'squat'], ['Leg extension', 10, 12, 15, 2.5, 'm', 'iso'],
+    ['Squat barre', 5, 6, 8, 2.5, 'b', 'squat'], ['Front squat', 6, 8, 10, 2.5, 'b', 'squat'], ['Goblet squat', 8, 10, 12, 2, 'd', 'squat'],
+    ['Fentes haltères', 8, 10, 12, 2, 'd', 'lunge'], ['Fentes bulgares', 8, 10, 12, 2, 'd', 'lunge'], ['Step-up haltères', 8, 10, 12, 2, 'd', 'lunge'],
+    ['Squat poids du corps', 12, 15, 20, 0, 'w', 'squat', 'bw'], ['Squat sauté', 8, 10, 15, 0, 'w', 'squat', 'bw'], ['Fentes marchées (poids du corps)', 10, 12, 15, 0, 'w', 'lunge', 'bw'],
+    ['Squat bulgare (poids du corps)', 8, 10, 15, 0, 'w', 'lunge', 'bw'], ['Pistol squat assisté', 4, 6, 10, 0, 'w', 'squat', 'bw'],
+  ],
+  'Ischios': [
+    ['Leg curl', 10, 12, 15, 2.5, 'm', 'iso'], ['Leg curl assis', 10, 12, 15, 2.5, 'm', 'iso'],
+    ['Soulevé de terre roumain haltères', 8, 10, 12, 2, 'd', 'hinge'], ['Soulevé de terre roumain barre', 6, 8, 10, 2.5, 'b', 'hinge'], ['Soulevé de terre', 4, 5, 6, 2.5, 'b', 'hinge'], ['Good morning barre', 8, 10, 12, 2.5, 'b', 'hinge'],
+    ['Soulevé de terre roumain une jambe (poids du corps)', 8, 10, 12, 0, 'w', 'hinge', 'bw'], ['Nordic curl', 4, 6, 8, 0, 'w', 'iso', 'bw'],
+  ],
+  'Fessiers': [
+    ['Hip thrust machine', 8, 10, 12, 5, 'm', 'hinge'], ['Hip thrust barre', 8, 10, 12, 5, 'b', 'hinge'], ['Hip thrust haltère', 10, 12, 15, 2, 'd', 'hinge'],
+    ['Abducteurs machine', 12, 15, 20, 5, 'm', 'iso'], ['Kickback poulie', 12, 15, 20, 2.5, 'm', 'iso'],
+    ['Glute bridge', 12, 15, 20, 0, 'w', 'hinge', 'bw'], ['Pont fessier une jambe', 10, 12, 15, 0, 'w', 'hinge', 'bw'], ['Abductions élastique', 15, 20, 25, 0, 'e', 'iso', 'bw'],
+  ],
+  'Mollets': [
+    ['Mollets (machine)', 12, 15, 20, 5, 'm', 'calf'], ['Mollets à la presse', 12, 15, 20, 5, 'm', 'calf'], ['Mollets assis', 12, 15, 20, 5, 'm', 'calf'],
+    ['Mollets debout haltères', 12, 15, 20, 2, 'd', 'calf'], ['Mollets debout (poids du corps)', 15, 20, 25, 0, 'w', 'calf', 'bw'], ['Mollets une jambe (poids du corps)', 12, 15, 20, 0, 'w', 'calf', 'bw'],
+  ],
 };
+/** Fiche catalogue d'un exercice (nom exact ou approché), ou null. */
+const catalogOf = (name) => { for (const [g, list] of Object.entries(CATALOG)) { const c = list.find(([n]) => norm(n) === norm(name)); if (c) return { g, name: c[0], min: c[1], reps: c[2], max: c[3], inc: c[4], equip: c[5], pattern: c[6], bw: c[7] === 'bw' }; } return null; };
+/** Matériel disponible selon le lieu d'entraînement (profil) : les codes du catalogue autorisés. */
+const EQUIP_SETS = { gym: 'mbdwg', home: 'dwe', bw: 'we' };
 /* ---------- Anatomie ----------
    Une silhouette de face et une de dos. Chaque muscle est une forme fermée aux courbes lisses,
    construite à partir de repères anatomiques (épaule, coude, crête iliaque…) : la courbe passe par
@@ -222,13 +281,15 @@ const MODELS = {
   'Upper (haut du corps)': ['Chest press (prise horizontale)', 'Lat pulldown', 'Machine shoulder press', 'Rowing assis', 'Curl biceps haltère', 'Cable pushdown'],
   'Lower (bas du corps)': ['Presse à cuisses', 'Leg curl', 'Leg extension', 'Hip thrust machine', 'Mollets (machine)', 'Abdominal machine'],
   'Full body': ['Presse à cuisses', 'Chest press (prise horizontale)', 'Lat pulldown', 'Machine shoulder press', 'Leg curl', 'Abdominal machine'],
+  'Maison (haltères)': ['Goblet squat', 'Développé couché haltères', 'Rowing haltère un bras', 'Développé militaire haltères', 'Soulevé de terre roumain haltères', 'Curl biceps haltère'],
+  'Poids du corps': ['Squat poids du corps', 'Pompes', 'Rowing inversé (sous une table ou une barre)', 'Fentes marchées (poids du corps)', 'Pompes piquées (pike push-up)', 'Planche (secondes)'],
 };
 const BIG = ['Pectoraux', 'Dos (tirage vertical)', 'Dos (tirage horizontal)', 'Quadriceps'];
 
 /** Nouvel exercice de programme, avec les réglages connus (charge déjà utilisée, sinon catalogue). */
 function newExercise(name) {
   const st = exerciseSetup(name), g = groupOf(name);
-  return { id: uid(), name, sets: 3, min: st.min, reps: st.reps, max: st.max, w: st.w, inc: st.inc, rest: BIG.includes(g) ? 120 : 75, note: '', fails: st.fails || 0 };
+  return { id: uid(), name, sets: 3, min: st.min, reps: st.reps, max: st.max, w: st.w, inc: st.inc, rest: BIG.includes(g) ? 120 : 75, note: '', fails: st.fails || 0, ...(st.bw ? { bw: true } : {}) };
 }
 
 function exListHTML(q = '') {
@@ -256,9 +317,9 @@ function openExPicker() {
 /** Réglages connus pour un exercice (programme actuel, sinon catalogue). */
 function exerciseSetup(name) {
   const known = S.templates.flatMap((t) => t.exercises).find((x) => norm(x.name) === norm(name)) || S.library?.[norm(name)];
-  if (known) return { w: known.w, reps: known.reps, min: known.min, max: known.max, inc: known.inc, fails: known.fails || 0 };
-  const c = Object.values(CATALOG).flat().find(([n]) => norm(n) === norm(name));
-  return c ? { w: null, min: c[1], reps: c[2], max: c[3], inc: c[4], fails: 0 } : { w: null, min: 8, reps: 10, max: 12, inc: 2.5, fails: 0 };
+  if (known) return { w: known.w, reps: known.reps, min: known.min, max: known.max, inc: known.inc, fails: known.fails || 0, bw: !!known.bw || !!catalogOf(name)?.bw };
+  const c = catalogOf(name);
+  return c ? { w: null, min: c.min, reps: c.reps, max: c.max, inc: c.inc || 2.5, fails: 0, bw: c.bw } : { w: null, min: 8, reps: 10, max: 12, inc: 2.5, fails: 0 };
 }
 
 /**
@@ -303,8 +364,10 @@ function migrate(d) {
       if (x.min == null) x.min = Math.max(1, x.reps - 2);
       if (x.max == null) x.max = x.reps + 2;
       if (x.fails == null) x.fails = 0;
+      if (x.bw == null && catalogOf(x.name)?.bw) x.bw = true;   // exercices au poids du corps : pas de charge à choisir
     }
   }
+  if (!d.settings.goal) d.settings.goal = 'muscle';   // les anciens profils étaient tous en prise de masse
   return d;
 }
 
@@ -453,9 +516,22 @@ function weightStatus() {
   const prev = avg7(addDays(k, -7));
   const t = targetAt(k);
   const cur = avg7(k), tPrev = targetAt(addDays(k, -7));
-  const behind = cur != null && prev != null && cur < t - 0.2 && prev < tPrev - 0.2;
-  const ahead = cur != null && prev != null && cur > t + 0.8 && prev > tPrev + 0.8;
-  return { now, target: t, gap: now != null && t != null ? now - t : null, behind, ahead, start: plan[0], final: plan[plan.length - 1], today: S.weights.find((w) => w.date === k) };
+  // sens de l'objectif : +1 le poids doit monter, −1 descendre, 0 rester stable
+  const dir = plan.length >= 2 ? Math.sign(round1(plan[plan.length - 1].kg - plan[0].kg)) : 1;
+  const d = (a, b) => (a != null && b != null ? (a - b) * (dir || 1) : null);
+  const behind = dir !== 0 && d(cur, t) != null && d(cur, t) < -0.2 && d(prev, tPrev) < -0.2;
+  const ahead = dir !== 0 && d(cur, t) != null && d(cur, t) > 0.8 && d(prev, tPrev) > 0.8;
+  const drift = dir === 0 && cur != null && prev != null && Math.abs(cur - t) > 1.5 && Math.abs(prev - tPrev) > 1.5;
+  return { now, target: t, gap: now != null && t != null ? now - t : null, dir, behind, ahead, drift, start: plan[0], final: plan[plan.length - 1], today: S.weights.find((w) => w.date === k) };
+}
+/** Lecture du poids par rapport au plan : « dans les temps », « 0,8 kg de retard », « stable »… et sa couleur. */
+function weightTxt(W) {
+  if (W.gap == null) return { text: '', tone: '' };
+  const g = round1(W.gap);
+  if (W.dir === 0) return Math.abs(g) <= 1 ? { text: 'stable', tone: 'good' } : { text: `${g > 0 ? '+' : ''}${kg(g)} kg par rapport au plan`, tone: 'warn' };
+  const on = g * W.dir >= -0.2;
+  if (on) return { text: g * W.dir > 1 ? (W.dir > 0 ? 'en avance' : 'plus vite que prévu') : 'dans les temps', tone: g * W.dir > 1 && W.dir < 0 ? 'warn' : 'good' };
+  return { text: W.dir > 0 ? `${kg(-g)} kg de retard` : `${kg(g)} kg au-dessus du plan`, tone: 'warn' };
 }
 
 /* ---------- Repas : total du jour, et statut des calories ----------
@@ -499,11 +575,19 @@ function foodWeek(k = dk()) {
 function nutritionAdvice() {
   const W = weightStatus(), F = foodWeek(), st = S.settings;
   const settled = daysBetween(st.kcalSince || '2000-01-01', dk()) >= 14;
-  if (W.behind) {
-    if (F.logged >= 4 && F.ok < 5) return { tone: 'warn', text: `Tu es sous la courbe, mais tu n'as atteint tes ${st.kcal} kcal que ${F.ok} jour${F.ok > 1 ? 's' : ''} sur 7. Avant d'augmenter, vise la régularité.` };
-    if (settled) return { tone: 'warn', text: `Sous la courbe depuis 2 semaines malgré tes calories : passe à ${st.kcal + 200} kcal. Par exemple un grand verre de lait entier et 40 g de flocons d'avoine en plus.`, action: 'kcal-up', label: `Passer à ${st.kcal + 200} kcal` };
+  const up = { action: 'kcal-up', label: `Passer à ${st.kcal + 200} kcal` }, down = { action: 'kcal-down', label: `Passer à ${st.kcal - 150} kcal` };
+  if (W.dir > 0) {   // le poids doit monter
+    if (W.behind) {
+      if (F.logged >= 4 && F.ok < 5) return { tone: 'warn', text: `Tu es sous la courbe, mais tu n'as atteint tes ${st.kcal} kcal que ${F.ok} jour${F.ok > 1 ? 's' : ''} sur 7. Avant d'augmenter, vise la régularité.` };
+      if (settled) return { tone: 'warn', text: `Sous la courbe depuis 2 semaines malgré tes calories : passe à ${st.kcal + 200} kcal. Par exemple un grand verre de lait entier et 40 g de flocons d'avoine en plus.`, ...up };
+    }
+    if (W.ahead && settled) return { tone: 'info', text: `Tu prends un peu vite, ce qui ajoute surtout du gras : passe à ${st.kcal - 150} kcal.`, ...down };
+  } else if (W.dir < 0) {   // le poids doit descendre
+    if (W.behind && settled) return { tone: 'warn', text: `Le poids ne descend pas comme prévu depuis 2 semaines : passe à ${st.kcal - 150} kcal, en gardant les protéines.`, ...down };
+    if (W.ahead && settled) return { tone: 'info', text: `Tu perds plus vite que prévu : au-delà, tu perds aussi du muscle. Remonte à ${st.kcal + 200} kcal.`, ...up };
+  } else if (W.drift && settled) {
+    return W.gap > 0 ? { tone: 'info', text: `Le poids monte doucement : passe à ${st.kcal - 150} kcal pour rester stable.`, ...down } : { tone: 'info', text: `Le poids descend doucement : passe à ${st.kcal + 200} kcal pour rester stable.`, ...up };
   }
-  if (W.ahead && settled) return { tone: 'info', text: `Tu prends un peu vite, ce qui ajoute surtout du gras : passe à ${st.kcal - 150} kcal.`, action: 'kcal-down', label: `Passer à ${st.kcal - 150} kcal` };
   return null;
 }
 
