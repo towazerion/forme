@@ -203,29 +203,26 @@ float map(vec3 p){ p.y -= uBob; p = uRot * p; return shape(p / uScale) * uScale;
 vec3 nor(vec3 p){ vec2 e = vec2(.0012, -.0012);
   return normalize(e.xyy * map(p + e.xyy) + e.yyx * map(p + e.yyx) + e.yxy * map(p + e.yxy) + e.xxx * map(p + e.xxx)); }
 vec3 env(vec3 d){
-  /* studio : surtout sombre (ou blanc en clair), des boîtes à lumière nettes, et derrière l'objet
-     un fond coloré à cannelures que la réfraction tord : c'est ce qui fait lire « verre » */
+  /* studio doux : fond clair (ou nuit), dégradé lisse aux couleurs de la séance derrière l'objet,
+     une grande boîte à lumière, des liserés fins. Pas de rayures : elles faisaient « chrome ». */
   float dk = uDark;
-  vec3 grad = mix(uC2, uC1, smoothstep(-.7, .7, d.x + d.y * .4));
-  vec3 c = mix(vec3(.95, .945, .96), vec3(.008), dk);
-  float back = smoothstep(-.15, -.6, d.z);
-  float flute = .66 + .34 * sin(d.x * 30. + d.y * 4.);
-  c = mix(c, mix(mix(vec3(1.), grad, .42), grad * 1.05 + .04, dk) * flute, back * mix(.75, 1., dk));
-  c += smoothstep(.8, .86, dot(d, normalize(vec3(-.55, .62, .55)))) * mix(1.1, 4., dk);
-  c += smoothstep(.93, .97, dot(d, normalize(vec3(.35, .3, .88)))) * mix(.5, 1.6, dk);
-  c += mix(uC2, vec3(1.), .5) * smoothstep(.05, .015, abs(d.x - .76)) * step(-.3, d.y) * mix(.6, 3., dk);
-  c += mix(uC1, vec3(1.), .5) * smoothstep(.05, .015, abs(d.x + .82)) * mix(.5, 2.4, dk);
-  c += smoothstep(.9, .96, d.y) * mix(.6, 2., dk);
-  c += uC1 * smoothstep(-.55, -.9, d.y) * .6 * dk;
-  if (dk < .5) {
-    c *= 1. - .78 * smoothstep(.07, .02, abs(d.x + .42)) - .6 * smoothstep(.06, .015, abs(d.x - .3) + max(d.z, 0.));
-    c *= mix(1., .55, smoothstep(-.25, -.7, d.y));
-  }
+  vec3 grad = mix(uC2, uC1, smoothstep(-.8, .8, d.x + d.y * .5));
+  vec3 c = mix(vec3(.97, .965, .98), vec3(.012, .011, .016), dk);
+  float back = smoothstep(.1, -.7, d.z);
+  c = mix(c, mix(mix(vec3(1.), grad, .38), grad * .42 + .02, dk), back * mix(.75, .9, dk));
+  c *= mix(mix(.62, 1., smoothstep(-.7, .15, d.y)), 1., dk);
+  c += smoothstep(.72, .9, dot(d, normalize(vec3(-.55, .62, .55)))) * mix(.6, 2.6, dk);
+  c += smoothstep(.06, .02, abs(d.x - .78)) * step(-.3, d.y) * mix(.35, 1.6, dk) * mix(uC2, vec3(1.), .6);
+  c += smoothstep(.05, .015, abs(d.x + .84)) * mix(.25, 1.3, dk) * mix(uC1, vec3(1.), .6);
+  c += smoothstep(.9, .98, d.y) * mix(.3, 1.4, dk);
+  if (dk < .5) c *= 1. - .22 * smoothstep(.28, 0., abs(d.x + .55)) * smoothstep(-.2, .3, -d.z);
   return c;
 }
+float gAlpha = 1.;
 vec3 shade(vec3 p, vec3 rd){
   vec3 n = nor(p);
   float fr = .04 + .96 * pow(1. - clamp(dot(-rd, n), 0., 1.), 5.);
+  fr = mix(fr, fr * .7, 1. - uDark);   /* en clair, moins de reflet : on voit à travers */
   vec3 rf = reflect(rd, n);
   vec3 refl = env(rf);
   vec3 ri = refract(rd, n, 1. / 1.47);
@@ -240,9 +237,15 @@ vec3 shade(vec3 p, vec3 rd){
   o = refract(ri, ne, 1.51); if (dot(o, o) < .001) o = reflect(ri, ne); tr.b = env(o).b;
   vec3 tint = mix(uC2, uC1, .5 + .5 * n.y);
   float th = 1. - exp(-s * 1.5);
-  tr = mix(tr, tr * (.55 + tint * .7) + tint * (uDark > .5 ? .1 : .03), th * (uDark > .5 ? .55 : .35));
+  tr = mix(tr, tr * (.62 + tint * .5) + tint * (uDark > .5 ? .08 : .04), th * (uDark > .5 ? .5 : .3));
   vec3 col = mix(tr, refl, fr);
-  col += pow(max(dot(rf, normalize(vec3(-.5, .7, .55))), 0.), 120.) * 2.;
+  /* bords : en clair le verre s'assombrit sur la tranche, en sombre il s'allume */
+  float edge = pow(1. - clamp(dot(-rd, n), 0., 1.), 2.5);
+  col = uDark > .5 ? col + edge * .35 * mix(tint, vec3(1.), .5) : col * (1. - .38 * edge);
+  float spec = pow(max(dot(rf, normalize(vec3(-.5, .7, .55))), 0.), 120.);
+  col += spec * 2.;
+  /* vrai verre : le centre laisse voir la carte derrière, les bords et les reflets restent pleins */
+  gAlpha = clamp(mix(uDark > .5 ? .62 : .5, 1., edge * 1.4) + spec + th * .25, 0., 1.);
   col += pow(max(dot(rf, normalize(vec3(.7, .2, .6))), 0.), 60.) * .6 * mix(uC2, vec3(1.), .5);
   return col;
 }
@@ -271,6 +274,7 @@ void main(){
   vec3 col = shade(p, rd);
   vec3 k = max(col - .8, 0.);
   col = min(col, .8) + .2 * (1. - exp(-k / .2));
+  a *= gAlpha;
   gl_FragColor = vec4(col * a, a);
 }`;
 
