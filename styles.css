@@ -1580,24 +1580,18 @@ button.today-hint { width: 100%; min-height: 0; padding: 8px 0 0; background: no
 .ex-det-b { padding-top: 6px; animation: fade .3s var(--ease); }
 .ex-det-b .swap { margin: 4px 0 6px; }
 
-/* v35 : la série en vedette, des anneaux et chiffres clés plus grands */
-.streak-hero { display: flex; align-items: center; gap: 14px; padding: 2px 2px 14px; margin-bottom: 12px; border-bottom: 1px solid var(--hair); }
-.flame-b { width: 56px; height: 56px; flex: none; border-radius: 18px; display: grid; place-items: center; color: var(--faint); background: var(--fill); }
-.flame-b .ic { width: 30px; height: 30px; margin: 0; }
-.streak-hero.on .flame-b { color: #fff; background: linear-gradient(160deg, #ffc35c, #ff7a1a 60%, #ff3d5a); box-shadow: 0 12px 26px -10px rgba(255, 110, 30, .7), inset 0 1px 0 rgba(255, 255, 255, .45); }
-.today-card.lit .flame-b .ic { fill: rgba(255, 255, 255, .35); animation: flicker 2s ease-in-out infinite; }
+/* v35 : la série un peu mise en valeur, à la taille des autres éléments (anneaux et chiffres comme avant) */
+.streak-hero { display: flex; align-items: center; gap: 11px; padding: 0 2px 12px; margin-bottom: 10px; border-bottom: 1px solid var(--hair); }
+.flame-b { width: 38px; height: 38px; flex: none; border-radius: 12px; display: grid; place-items: center; color: var(--faint); background: var(--fill); }
+.flame-b .ic { width: 20px; height: 20px; margin: 0; }
+.streak-hero.on .flame-b { color: #fff; background: linear-gradient(160deg, #ffc35c, #ff7a1a 60%, #ff3d5a); box-shadow: 0 8px 18px -8px rgba(255, 110, 30, .65), inset 0 1px 0 rgba(255, 255, 255, .45); }
+.today-card.lit .flame-b .ic { fill: rgba(255, 255, 255, .35); }
 .streak-hero .grow { display: flex; flex-direction: column; min-width: 0; }
-.streak-n { font-size: 34px; font-weight: 780; letter-spacing: -.05em; line-height: 1.02; }
-.streak-n small { font-size: 15px; font-weight: 650; letter-spacing: -.01em; color: var(--muted); }
-.streak-sub { font-size: 13px; font-weight: 560; color: var(--muted); margin-top: 2px; }
+.streak-n { font-size: 19px; font-weight: 740; letter-spacing: -.03em; line-height: 1.15; }
+.streak-n small { font-size: 13.5px; font-weight: 640; letter-spacing: -.01em; color: var(--muted); }
+.streak-sub { font-size: 12.5px; font-weight: 560; color: var(--muted); margin-top: 1px; }
 .today-card.lit .streak-sub { color: var(--green-ink); font-weight: 640; }
-.streak-best { display: flex; flex-direction: column; align-items: center; padding: 6px 10px; border-radius: 14px; background: var(--fill); line-height: 1.1; }
-.streak-best b { font-size: 18px; font-weight: 740; }
-.streak-best small { font-size: 11px; font-weight: 620; color: var(--muted); }
+.streak-best { display: flex; flex-direction: column; align-items: center; padding: 4px 9px; border-radius: 12px; background: var(--fill); line-height: 1.1; }
+.streak-best b { font-size: 15px; font-weight: 720; }
+.streak-best small { font-size: 10.5px; font-weight: 620; color: var(--muted); }
 .today-card .today-h { margin-bottom: 10px; }
-.tk .tk-ring { width: 60px; height: 60px; }
-.tk .tk-ring::before { -webkit-mask: radial-gradient(circle, transparent 25px, #000 25.6px); mask: radial-gradient(circle, transparent 25px, #000 25.6px); }
-.tk .tk-ring .ic { width: 24px; height: 24px; }
-.tk b { font-size: 14.5px; }
-.tk small { font-size: 12.5px; }
-.weight-card .metric { font-size: 36px; }
