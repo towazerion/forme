@@ -470,3 +470,41 @@ if (FX.ok && typeof MutationObserver === 'function') {
     c.style.setProperty('--mx', `${e.clientX - r.left}px`); c.style.setProperty('--my', `${e.clientY - r.top}px`);
   }, { passive: true });
 }
+
+/* =========================================================
+   Emblème qui tourne (écran du rang) : 36 vues rendues dans Blender, rangées en grille 6 × 6
+   dans icons/rangs/tour-<rang>.webp. Il tourne lentement tout seul et se fait pivoter du doigt.
+   ========================================================= */
+const SPIN = { el: null, f: 0, v: 0, raf: 0, last: 0, drag: false, lx: 0 };
+function mountSpin() {
+  if (typeof Image !== 'function') return;
+  const box = typeof document !== 'undefined' && document.querySelector('.rank-spin');
+  if (!box || box.dataset.ready) return;
+  box.dataset.ready = '1';
+  const img = new Image();
+  img.onload = () => {
+    if (!box.isConnected) return;
+    const sp = document.createElement('div');
+    sp.className = 'spin-sprite';
+    sp.style.backgroundImage = `url(${img.src})`;
+    box.prepend(sp);
+    box.classList.add('spinning');
+    Object.assign(SPIN, { el: sp, f: 0, v: 0 });
+    const reduce = (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) || S.settings.fx === false;
+    const draw = () => { const k = ((Math.round(SPIN.f) % 36) + 36) % 36; sp.style.backgroundPosition = `${(k % 6) * 20}% ${Math.floor(k / 6) * 20}%`; };
+    const tick = (now) => {
+      if (!sp.isConnected) { SPIN.raf = 0; return; }
+      const dt = Math.min(0.05, (now - (SPIN.last || now)) / 1000); SPIN.last = now;
+      if (!SPIN.drag) { SPIN.f += (SPIN.v + (reduce ? 0 : 6)) * dt; SPIN.v *= Math.exp(-dt * 2.5); }
+      draw();
+      SPIN.raf = document.hidden ? 0 : requestAnimationFrame(tick);
+    };
+    box.addEventListener('pointerdown', (e) => { SPIN.drag = true; SPIN.lx = e.clientX; box.setPointerCapture(e.pointerId); });
+    box.addEventListener('pointermove', (e) => { if (!SPIN.drag) return; const dx = e.clientX - SPIN.lx; SPIN.lx = e.clientX; SPIN.f -= dx / 7; SPIN.v = -dx * 4; draw(); });
+    const up = () => { SPIN.drag = false; };
+    box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && !SPIN.raf && sp.isConnected) { SPIN.last = 0; SPIN.raf = requestAnimationFrame(tick); } });
+    draw(); SPIN.last = 0; cancelAnimationFrame(SPIN.raf); SPIN.raf = requestAnimationFrame(tick);
+  };
+  img.src = `icons/rangs/tour-${box.dataset.spin}.webp`;
+}

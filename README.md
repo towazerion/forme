@@ -74,7 +74,7 @@ Une promotion ouvre un écran plein de fête (ancien → nouvel emblème, confet
 
 Badge en haut de l'accueil ; un appui ouvre l'écran Rang.
 
-**Rangs :** Bronze, Argent, Or, Platine et Diamant, chacun avec 3 niveaux (III → I) de 100 points. Puis Élite, à 1500 points. Chaque rang a son emblème SVG original : bouclier (Bronze), ailé (Argent), couronné (Or), gemme ailée (Platine), gemme couronnée (Diamant), grand bouclier royal avec rayons (Élite). Des chevrons sous l'emblème indiquent le niveau (III, II, I).
+**Rangs :** Bronze, Argent, Or, Platine et Diamant, chacun avec 3 niveaux (III → I) de 100 points. Puis Élite, à 1500 points. Chaque rang a son emblème, rendu en 3D dans Blender : un blason ailé en métal avec, au centre, le chevron du logo en gemme lumineuse. Les ornements se multiplient d'un rang à l'autre (Bronze : une paire de lames ; Argent : + aile en V ; Or : + couronne ; Platine : + lames et gemmes ; Diamant : + pointe ; Élite : + anneau doré). Des chevrons sous l'emblème indiquent le niveau (III, II, I). Images de face dans `icons/rangs/<rang>.webp` ; sur l'écran du rang, l'emblème tourne lentement et se fait pivoter du doigt (36 vues dans `icons/rangs/tour-<rang>.webp`, chargées seulement pour ton rang). Sources des rendus : `forme-refs/blender/rangs.py` et `rangs_blender.py`, hors du dépôt.
 
 **Points gagnés :**
 - séance : +20 (une par jour) ;

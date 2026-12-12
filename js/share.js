@@ -124,7 +124,7 @@ async function profileImage() {
   const { W, g, F, head, tiles, box, sign, blob } = await shareCanvas();
   const R = rankState(), r = rankOf(R.lp), all = S.sessions;
   head(`Profil · saison ${R.n}`, S.settings.name || 'Mon profil', 600);
-  const em = await svgImage(emblem(r.t, 320, '', r.div));
+  const em = await new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = emblemSrc(r.t); });
   if (em) g.drawImage(em, W - 372, 36, 300, r.div ? 322 : 300);
   g.fillStyle = '#fff'; g.font = F(800, 40);
   const lbl = `${r.label} · ${r.lpIn} pts`; g.fillText(lbl, W - 222 - g.measureText(lbl).width / 2, 392);

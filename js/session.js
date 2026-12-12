@@ -343,7 +343,7 @@ function rankView(R) {
   return `
   <button class="plain" data-action="rank-close" style="margin:0 0 10px 0">${ic('chevL')}Accueil</button>
   <div class="card rank-hero tier-${r.t}" style="--rk:${RANK_TIERS[r.t].c[1]}">
-    <div class="rank-emblem">${emblem(r.t, 168, 'float', r.div)}</div>
+    <div class="rank-emblem"><div class="rank-spin" data-spin="${RANK_IMG[r.t]}" aria-label="Emblème ${r.label} : fais-le tourner du doigt" role="img">${emblem(r.t, 210, '', r.div)}</div></div>
     <div class="rank-name">${r.label}</div>
     <div class="sub">${r.span ? `${r.lpIn} / ${r.span} pts` : `${r.lpIn} pts`}${nextLabel ? ` · prochain : ${nextLabel}` : ''}</div>
     <div class="bar rank-bar" style="margin:14px 0 4px"><i style="width:${pct}%"></i></div>

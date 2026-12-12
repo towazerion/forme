@@ -101,6 +101,7 @@ function render(scrollTop = false, anim = null) {
   document.querySelectorAll('[data-since]').forEach((el) => { el.textContent = fmtDur((Date.now() - +el.dataset.since) / 1000); });
   countUp();
   ambient();
+  mountSpin();
   if (scrollTop) window.scrollTo(0, 0);
 }
 
