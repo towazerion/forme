@@ -61,6 +61,7 @@ VIEWS.settings = () => {
     ${group('remind', 'bell', 'Rappels', nDays ? `${nDays} jour${nDays > 1 ? 's' : ''} · ${esc(remindCfg().time)}` : 'aucun jour choisi', remind)}
     ${group('data', 'database', 'Données', S.lastBackup ? `sauvegardé le ${fmtDate(S.lastBackup, { day: 'numeric', month: 'long' })}` : 'jamais sauvegardé', data)}
   </div>
+  <div class="app-version"><span>Forme v${APP_VERSION}</span><button class="tinted" data-action="force-update">${ic('history')}Mettre à jour</button></div>
   <input type="file" id="import-file" accept="application/json,.json" hidden>`;
 };
 

@@ -187,6 +187,7 @@ const ACTIONS = {
   'measure-key': (el) => { UI.mKey = el.dataset.k; render(); },
   ptab: (el) => { UI.pTab = el.dataset.t; buzz(6); render(true); },
   'snacks-open': () => openSnacks(),
+  'force-update': (el) => forceUpdate(el),
   'ex-details': () => { UI.exDetails = !UI.exDetails; buzz(6); render(); },
   'set-open': (el) => { UI.setOpen = UI.setOpen === el.dataset.k ? null : el.dataset.k; buzz(6); render(); },
   more: (el) => { UI[el.dataset.k] = !UI[el.dataset.k]; render(); },
@@ -568,6 +569,26 @@ function showUpdate(worker) {
     el.querySelector('button').textContent = '…';
   };
   document.body.appendChild(el);
+}
+/** Bouton « Mettre à jour » du Profil : va chercher la dernière version tout de suite et l'installe ;
+    si l'app est déjà à jour, le dit. */
+async function forceUpdate(btn) {
+  if (!('serviceWorker' in navigator) || !location.protocol.startsWith('http')) { location.reload(); return; }
+  btn.disabled = true; btn.textContent = 'Recherche…';
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    if (reg) await reg.update();
+    const w = reg && (reg.waiting || reg.installing);
+    if (w) {
+      btn.textContent = 'Installation…';
+      const apply = () => { navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true }); w.postMessage('skip'); };
+      if (w.state === 'installed') apply(); else w.addEventListener('statechange', () => { if (w.state === 'installed') apply(); });
+      setTimeout(() => location.reload(), 10000);   // filet : on recharge quoi qu'il arrive
+      return;
+    }
+    toast(`Forme est à jour (v${APP_VERSION})`);
+  } catch (e) { toast('Pas de connexion : réessaie plus tard'); }
+  btn.disabled = false; btn.textContent = 'Mettre à jour';
 }
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   navigator.serviceWorker.register('sw.js').then((reg) => {

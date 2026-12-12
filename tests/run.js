@@ -34,7 +34,7 @@ vm.runInContext(`globalThis.T = { get S() { return S; }, set S(v) { S = v; }, UI
   streak, foodStatus, kcalOf, targetAt, dk, addDays, roundTo, KEY, ELITE_LP, validEAN, platesFor, warmupSets, barOf, e1rm, bestE1rm, recovery, tplFatigue, fold, BASE, CIQUAL, FOODS, save, BAK, BAK_DAY, mealListHTML, liftFun, sessionVolume, sessionSets, muscleSets, weekStreak, periodStats, BADGES, earnedBadges, activityGrid,
   MUSCLES, BODY_Z, BADGE_CROP, SIL_TORSO, SIL_ARM, SIL_HEAD, smoothPath, bodyDefs, bodySvg, muscleBadge, muscleColor, CATALOG,
   qrMatrix, qrSvg, rsRemainder, qrFormatBits, packLink, readLink, parseChallenge, parseProfile, challengeValue, challengeState, challengeTitle, challengeLink, addChallenge,
-  monthSpan, social, profileSummary, profileLink, compareRows, handleIncoming, keepFriend, checkChallenges, remindIcs, remindCfg, monthFacts, migrate, fmtMin, xSummary, VIEWS, activityTab, editTplView, auraOf, objOf, AURA, FX, OB, emblem, emblemSrc };`, ctx, { filename: 'export' });
+  monthSpan, social, profileSummary, profileLink, compareRows, handleIncoming, keepFriend, checkChallenges, remindIcs, remindCfg, monthFacts, migrate, fmtMin, xSummary, VIEWS, activityTab, editTplView, auraOf, objOf, AURA, FX, OB, emblem, emblemSrc, APP_VERSION };`, ctx, { filename: 'export' });
 const T = ctx.T;
 
 /* ---------- Mini-outil de test ---------- */
@@ -559,6 +559,10 @@ test('emblèmes : une image par rang, 1 à 3 chevrons de niveau', () => {
   const e = T.emblem(2, 64, 'x', 'II');
   expect([e.includes('icons/rangs/or.webp'), (e.match(/<path/g) || []).length, e.includes('--es:64px')], [true, 2, true]);
   expect((T.emblem(5, 40).match(/<path/g) || []).length, 0, 'Élite sans niveau');
+});
+test('version de l\'app : au format majeure.mineure.correctif, affichée dans le Profil', () => {
+  if (!/^\d+\.\d+\.\d+$/.test(T.APP_VERSION)) throw new Error('format ' + T.APP_VERSION);
+  if (!T.VIEWS.settings().includes(`Forme v${T.APP_VERSION}`)) throw new Error('absente du Profil');
 });
 test('sans navigateur ni WebGL, le module de fond ne casse rien', () => {
   expect([T.FX.ok, T.FX.aurora(), T.FX.glass()], [false, null, null]);

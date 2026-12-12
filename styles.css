@@ -1683,3 +1683,7 @@ main { touch-action: pan-y; }
 .rank-spin { touch-action: none; }
 .rank-spin > canvas { position: absolute; inset: -12%; width: 124%; height: 124%; cursor: grab; filter: drop-shadow(0 16px 24px color-mix(in srgb, var(--rk) 45%, transparent)); animation: fade .5s var(--ease); }
 .rank-spin > canvas.grab { cursor: grabbing; }
+.app-version { margin: 18px 0 4px; text-align: center; font-size: 12.5px; font-weight: 600; color: var(--faint); letter-spacing: .01em; }
+.app-version { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; }
+.app-version button { min-height: 38px; padding: 0 14px; font-size: 13px; display: inline-flex; align-items: center; gap: 6px; border-radius: 99px; }
+.app-version button .ic { width: 15px; height: 15px; margin: 0; }

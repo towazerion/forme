@@ -180,6 +180,9 @@ Vérifie la progression, les rangs, la série, les calories, les disques, l'éch
 2. Ouvrir `https://<pseudo>.github.io/forme/` dans Chrome sur le téléphone.
 3. Menu ⋮ > « Installer l'application ».
 
+## Version
+La version s'affiche en bas de l'onglet Profil (« Forme v0.4.0 »), avec un bouton « Mettre à jour » qui va chercher la dernière version tout de suite et l'installe (ou dit que l'app est déjà à jour). Elle suit le format majeure.mineure.correctif : `APP_VERSION` dans `js/core.js`, et le même numéro dans `VERSION` de `sw.js` (c'est ce changement qui déclenche « Nouvelle version prête » sur les téléphones). Correctif (0.4.1) pour une petite correction, mineure (0.5.0) pour une nouveauté visible.
+
 ## Mettre à jour sans perdre ses données
 - Incrémenter `VERSION` dans `sw.js`, puis `git commit` et `git push`.
 - L'app s'ouvre toujours tout de suite depuis le téléphone (même avec un réseau faible) ; la nouvelle version se télécharge en arrière-plan, puis une barre « Nouvelle version prête » propose de l'appliquer.
