@@ -38,6 +38,7 @@ L'app dit quoi faire, l'utilisateur valide. Pendant l'entraînement, on ne saisi
   On ne propose pas de changer l'objectif plus d'une fois toutes les 2 semaines.
 
 ### Séance
+- Première fois sur un exercice avec charge : l'app suggère une charge de départ prudente (fraction du poids de corps selon le mouvement, le matériel et le niveau ; haltères : par main), à ajuster. Les exercices au poids du corps n'en demandent pas.
 - Un exercice à la fois. En haut, ce qui sert à chaque série : l'objectif, le gros bouton, les issues. Échauffement, disques, « la dernière fois » et « remplacer » sont dans une ligne « Détails » qui les résume (l'échauffement restant s'affiche en orange). Les issues sont écrites en toutes lettres : « Tout fait », « Trop facile », « Raté », « Passer ».
 - « Série n terminée » lance le repos. « Annuler la dernière série » corrige un appui de trop.
 - Minuteur de repos : un fil de progression, « −15 » et « +15 » secondes, « Passer » ; bip et vibration sur les 3 dernières secondes.

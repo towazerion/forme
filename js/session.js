@@ -55,7 +55,7 @@ function sessionView() {
           : it.bw && !it.w ? `<div class="big-num bw-mark">${ic('user')}</div><div class="sub">poids du corps${/secondes/i.test(it.name) ? ' · en secondes' : ''}</div>`
           : `<button class="big-num as-btn" data-action="set-w" data-i="${i}" aria-label="Changer la charge">${kg(it.w)}<small>kg</small></button><div class="sub">charge · <button class="plain mini" data-action="plates" data-i="${i}">disques</button></div>`}</div>
       </div>
-      ${needW ? '<div class="hint">1re fois : prends une charge qui te laisse 2 à 3 reps en réserve.</div>' : ''}
+      ${needW ? `<div class="hint">1re fois : prends une charge qui te laisse 2 à 3 reps en réserve.${suggestWeight(it.name) ? ` Suggestion : <b>${kg(suggestWeight(it.name))} kg</b>.` : ''}</div>` : ''}
       ${stagnation(it.name) && !it.outcome && !it.setsDone ? `<div class="stuck"><span class="grow"><b>Tu stagnes sur cet exercice</b><br><span class="small">Pas de progrès depuis 4 séances.</span></span>
         <button class="tinted" data-action="stuck" data-i="${i}">Solutions</button></div>` : ''}
       <div class="dots">${dots}</div>

@@ -134,6 +134,26 @@ function buildProgram(p) {
   return out;
 }
 
+/* ---------- Charge de départ suggérée ----------
+   Pour une première fois sur un exercice : une fraction prudente du poids de corps, selon le mouvement et le
+   matériel (haltères : par main), ajustée au niveau. Le but est de laisser 2 à 3 reps en réserve, pas de tester. */
+const START_RATIO = { hpush: { m: 0.45, b: 0.4, d: 0.12 }, vpush: { m: 0.3, b: 0.3, d: 0.08 }, hpull: { m: 0.45, b: 0.35, d: 0.15 }, vpull: { m: 0.5 },
+  squat: { m: 0.8, b: 0.5, d: 0.15 }, hinge: { m: 0.6, b: 0.5, d: 0.15 }, lunge: { d: 0.1 }, calf: { m: 0.5, d: 0.12 }, core: { m: 0.3 },
+  iso: { m: 0.2, b: 0.2, d: 0.06 } };
+function suggestWeight(name, p = profileOf(), bodyweight = weightStatus().now) {
+  const c = catalogOf(name);
+  if (!c || c.bw || !bodyweight) return null;
+  let r = START_RATIO[c.pattern]?.[c.equip] ?? START_RATIO.iso[c.equip] ?? 0.1;
+  const n = fold(name);
+  if (/hack squat/.test(n)) r = 0.5; if (/leg extension|leg curl/.test(n)) r = 0.3; if (/hip thrust/.test(n)) r = 0.6;
+  if (/lateral raise|elevations laterales|frontales|oiseau|kickback/.test(n)) r = c.equip === 'd' ? 0.04 : 0.1;
+  if (/pec deck|ecarte poulie|abducteurs|abdominal machine|mollets/.test(n)) r = Math.max(r, 0.3);
+  r *= { new: 1, mid: 1.35, adv: 1.7 }[p.level] || 1;
+  if (p.sex === 'f') r *= 0.75;
+  const bar = BARS[barOf(name)]?.w || 0, inc = c.inc || 2.5;
+  return Math.max(bar, inc, roundTo(bodyweight * r, inc));
+}
+
 /** Applique un profil complet : programme, nutrition, objectif de poids, pesée du jour. */
 function applyPlan(p, weight, goalKg, months, { keepProgram = false } = {}) {
   const k = dk();

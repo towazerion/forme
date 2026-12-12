@@ -261,7 +261,7 @@ const ACTIONS = {
   'set-w': (el) => {
     const it = curItem(el);
     openStepper({
-      title: it.name, sub: 'Charge utilisée', value: it.w ?? 10, step: it.inc || 1, min: 0, max: 400, unit: 'kg',
+      title: it.name, sub: it.w == null ? 'Première fois : la charge proposée laisse 2 à 3 reps en réserve. Ajuste si besoin.' : 'Charge utilisée', value: it.w ?? suggestWeight(it.name) ?? 10, step: it.inc || 1, min: 0, max: 400, unit: 'kg',
       onOk: (v) => { it.w = round1(v); save(); render(); },
     });
   },
