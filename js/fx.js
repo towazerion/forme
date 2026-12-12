@@ -113,7 +113,8 @@ vec4 glow(vec2 p){
   return vec4(uDark > .5 ? add * .75 : hue, amt);
 }
 vec3 paint(vec4 L){
-  if (uDark > .5) return vec3(.018, .017, .022) + L.rgb + L.a * 0. ;
+  /* sombre : lumière plus douce et un peu désaturée, pour rester derrière le contenu */
+  if (uDark > .5) { vec3 c = L.rgb * .55; return vec3(.018, .017, .022) + mix(c, vec3(dot(c, vec3(.333))), .22); }
   return mix(vec3(.957, .952, .968), mix(L.rgb, vec3(1.), .25), min(L.a, 1.) * .42);
 }
 vec3 scene(vec2 p){ return paint(glow(p)); }

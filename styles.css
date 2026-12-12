@@ -1595,3 +1595,17 @@ button.today-hint { width: 100%; min-height: 0; padding: 8px 0 0; background: no
 .streak-best b { font-size: 15px; font-weight: 720; }
 .streak-best small { font-size: 10.5px; font-weight: 620; color: var(--muted); }
 .today-card .today-h { margin-bottom: 10px; }
+
+/* v37 : boutons principaux et calendrier en couleur (celles du moment : muscles de la séance,
+   ou la couleur de l'écran), assombries juste ce qu'il faut pour un texte blanc lisible */
+:root { --btn1: color-mix(in srgb, var(--a1) 66%, #2a0838); --btn2: color-mix(in srgb, var(--a2) 62%, #2a0838); }
+button.primary, html.dark button.primary, a.primary.share-dl {
+  background: linear-gradient(135deg, var(--btn1), var(--btn2)); color: #fff;
+  box-shadow: 0 14px 28px -14px var(--glow), inset 0 1px 0 rgba(255, 255, 255, .28), inset 0 -8px 16px rgba(0, 0, 0, .12); }
+button.primary:active, button.primary.pressed { background: linear-gradient(135deg, var(--btn1), var(--btn2)); filter: brightness(.94); }
+button.primary:disabled { background: var(--fill); color: var(--faint); box-shadow: none; }
+button.primary::after, html.dark button.primary::after { background: radial-gradient(circle, rgba(255, 255, 255, .3) 0%, transparent 60%); }
+.ag-col i.l1, .ag-legend i.l1 { background: color-mix(in srgb, var(--a1) 55%, transparent); }
+.ag-col i.l2, .ag-legend i.l2 { background: var(--a1); }
+.week .dot.done, html.dark .week .dot.done { background: var(--a1); box-shadow: 0 3px 10px -3px var(--glow); }
+button.primary:not(:disabled), a.primary.share-dl { text-shadow: 0 1px 2px rgba(30, 0, 40, .35); }
