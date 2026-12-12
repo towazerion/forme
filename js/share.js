@@ -75,6 +75,7 @@ async function shareCanvas() {
 const tonsParts = (kgs) => (kgs >= 1000 ? [String(round1(kgs / 1000)).replace('.', ','), 't'] : [`${Math.round(kgs)}`, 'kg']);
 
 async function sessionImage(s) {
+  if (s.cardio) return cardioImage(s);
   const { W, H, g, F, head, tiles, sign, blob } = await shareCanvas();
   const recs = s.results.filter((r) => r.record);
   const vol = sessionVolume(s), sets = sessionSets(s), min = Math.max(1, Math.round((s.duration || 0) / 60));
@@ -115,6 +116,32 @@ async function sessionImage(s) {
     const t = `🏆  ${recs.length} nouveau${recs.length > 1 ? 'x' : ''} record${recs.length > 1 ? 's' : ''}`;
     g.fillText(t, (W - g.measureText(t).width) / 2, by + 62);
   }
+  sign();
+  return blob();
+}
+
+/* ---------- Séance cardio : durée, calories, distance, le ruban des blocs et le parcours ---------- */
+async function cardioImage(s) {
+  const { W, H, g, F, head, tiles, box, sign, blob } = await shareCanvas();
+  const c = s.cardio, T = trackOf(c.track), min = Math.max(1, Math.round((s.duration || 0) / 60));
+  head(fmtDate(s.date, { weekday: 'long', day: 'numeric', month: 'long' }), s.name);
+  const m = await logoImage();
+  if (m) g.drawImage(m, W - 360, 60, 290, 290);
+  tiles([[`${min}`, 'min', 'd\'effort'], [`${c.kcal}`, 'kcal', 'brûlées'], c.km ? [kg(c.km), 'km', paceTxt(c.act, s.duration, c.km) || 'distance'] : [`${c.stage + 1}`, `/${c.n || T.stages.length}`, 'palier']], 380);
+  // le ruban de la séance, aux couleurs de l'intensité
+  const blocks = trackBlocks(c.track, c.stage), tot = blocksSec(blocks), cols = ['#34c759', '#ff9500', '#ff3b30'];
+  box(640, 420);
+  g.fillStyle = '#fff'; g.font = F(750, 44); g.fillText(fitText(g, T.name, W - 260), 120, 712);
+  g.fillStyle = 'rgba(255,255,255,.75)'; g.font = F(600, 34); g.fillText(fitText(g, stageTxt(c.track, c.stage), W - 260), 120, 764);
+  let x = 120;
+  const bw = W - 240;
+  for (const b of blocks) { const w = Math.max(3, (b.s / tot) * bw - 4); g.fillStyle = cols[b.i]; roundRect(g, x, 812, w, 54, 10); g.fill(); x += (b.s / tot) * bw; }
+  // palier dans le parcours
+  const n = c.n || T.stages.length;
+  g.fillStyle = 'rgba(255,255,255,.75)'; g.font = F(600, 32); g.fillText(`Palier ${c.stage + 1} sur ${n}${c.up ? ' · validé !' : ''}`, 120, 938);
+  for (let i = 0; i < n; i++) { g.fillStyle = i <= c.stage ? '#ffd60a' : 'rgba(255,255,255,.18)'; roundRect(g, 120 + i * ((W - 240) / n), 966, (W - 240) / n - 8, 18, 9); g.fill(); }
+  const feel = { easy: 'Facile', ok: 'Bien', hard: 'Trop dur' }[c.feel];
+  if (feel) { g.fillStyle = 'rgba(255,255,255,.6)'; g.font = F(600, 30); g.fillText(`Ressenti : ${feel}`, 120, 1030); }
   sign();
   return blob();
 }

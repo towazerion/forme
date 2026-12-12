@@ -496,6 +496,7 @@ const AURA_SCREEN = {
   settings: [['#9a7bff', '#6d8bff', '#c97bff'], ['#8f6bff', '#5c7cff', '#c86bff']],
   rank: [['#ffc247', '#ff9a3d', '#ff5d73'], ['#ffb020', '#ff8a2a', '#ff4d6d']],
   summary: [['#ffc247', '#34c46e', '#ff5d73'], ['#ffb020', '#2fc46a', '#ff4d6d']],
+  cardio: [['#ff5d73', '#2bb5dc', '#ff9a3d'], ['#ff4d6d', '#1fb0d8', '#ff8a2a']],   // le souffle : corail, ciel, orange
 };
 /** Jusqu'à 3 couleurs d'aurore pour une liste de groupes (les premiers comptent le plus). */
 function auraOf(groups, dark, fallback) {
@@ -518,7 +519,11 @@ const tplGroups = (t) => (t ? [...new Set(t.exercises.map((x) => groupOf(x.name)
 /** Couleurs, foyer et intensité de l'aurore pour un écran (aussi pour l'aperçu de l'onglet voisin). */
 function ambientFor(scr, dark) {
   let cols, focus = 0.86, energy = 0.32, groups = [];
-  if (scr === 'session' && S.active) {
+  if (scr === 'session' && S.active?.kind === 'cardio') {
+    cols = AURA_SCREEN.cardio[dark ? 1 : 0]; focus = 0.66; energy = S.active.run && !S.active.run.pause && !S.active.ended ? 0.7 : 0.5;
+  } else if ((scr === 'home' && nextTemplate()?.cardio) || (scr === 'summary' && UI.summary?.kind === 'cardio')) {
+    cols = AURA_SCREEN.cardio[dark ? 1 : 0]; focus = 0.76; energy = 0.6;
+  } else if (scr === 'session' && S.active) {
     const a = S.active, i = UI.open ?? a.items.findIndex((it) => !it.outcome);
     groups = [...new Set(a.items.slice(Math.max(0, i)).concat(a.items).map((x) => groupOf(x.name)).filter(Boolean))];
     cols = auraOf(groups, dark); focus = 0.66; energy = 0.55;

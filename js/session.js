@@ -4,6 +4,7 @@
 
 /* ---------- Séance guidée ---------- */
 function sessionView() {
+  if (S.active.kind === 'cardio') return cardioView();
   const a = S.active;
   const openIdx = UI.open ?? a.items.findIndex((it) => !it.outcome);
   const doneN = a.items.filter((it) => it.outcome).length;
@@ -92,6 +93,7 @@ function sessionView() {
 
 function startSession(tplId) {
   const t = tplById(tplId);
+  if (isCardio(t)) { startCardio(t); return; }
   if (!t || !t.exercises.length) return;
   S.active = {
     id: uid(), tplId: t.id, name: t.name, date: dk(), start: Date.now(),
@@ -145,14 +147,14 @@ function recovery(now = Date.now()) {
   for (const s of S.sessions) {
     const t = sessionEnd(s);
     if (now - t > 4 * 86400e3) continue;
-    for (const r of s.results) {
-      if (r.outcome === 'skip') continue;
-      const g = groupOf(r.name);
-      if (g && (!out[g] || out[g].t < t)) out[g] = { t };
-    }
+    // on garde, pour chaque muscle, la séance qui le libère le plus tard
+    const mark = (g, need) => { if (g && (!out[g] || out[g].t + out[g].need * 3600e3 < t + need * 3600e3)) out[g] = { t, need }; };
+    for (const r of s.results) if (r.outcome !== 'skip') { const g = groupOf(r.name); mark(g, recHours(g)); }
+    // course et corde : les jambes encaissent les chocs (24 h, 36 h avec du fractionné intense)
+    if (s.cardio) for (const g of cardioGroups(s.cardio.track)) mark(g, s.cardio.vig ? 36 : 24);
   }
   for (const [g, o] of Object.entries(out)) {
-    const h = (now - o.t) / 3600e3, need = recHours(g), pct = Math.min(1, h / need);
+    const h = (now - o.t) / 3600e3, need = o.need, pct = Math.min(1, h / need);
     Object.assign(o, { h, need, left: Math.max(0, Math.ceil(need - h)), state: pct < 0.5 ? 'tired' : pct < 1 ? 'mid' : 'ready' });
   }
   return out;
@@ -160,7 +162,7 @@ function recovery(now = Date.now()) {
 const recState = (rec, g) => rec[g]?.state || 'ready';
 /** Muscles d'une séance pas encore récupérés. */
 function tplFatigue(t, rec = recovery()) {
-  const groups = [...new Set(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))];
+  const groups = isCardio(t) ? cardioGroups(t.cardio.track) : [...new Set(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))];
   const busy = groups.filter((g) => recState(rec, g) !== 'ready');
   const score = busy.reduce((n, g) => n + (recState(rec, g) === 'tired' ? 2 : 1), 0);
   return { groups, busy, score };
@@ -286,6 +288,7 @@ function confettiHTML(colors, n = 28) {
 }
 function summaryView() {
   const s = UI.summary;
+  if (s.kind === 'cardio') { const first = !s.shown; s.shown = true; return cardioSummaryView(s, first); }
   const res = (s.results || []).filter((r) => r.outcome && r.outcome !== 'skip');
   const sets = res.reduce((n, r) => n + (r.sets || 0), 0);
   const vol = Math.round(res.reduce((n, r) => n + (r.w ? r.sets * repsOf(r) * r.w : 0), 0));
@@ -312,17 +315,8 @@ function summaryView() {
       </div>
       ${vol ? `<p class="small muted center sum-fun">${liftFun(vol)}</p>` : ''}
     </div>
-    ${s.lpAfter != null ? (() => {
-      const a = rankOf(s.lpBefore), b = rankOf(s.lpAfter), promo = rankKey(b) > rankKey(a);
-      const from = b.span ? Math.round((rankOf(s.lpBefore).lpIn / b.span) * 100) : 100, to = b.span ? Math.round((b.lpIn / b.span) * 100) : 100;
-      return `<button class="card rank-gain ${promo ? 'promo' : ''}" data-action="rank-open" style="--rk:${RANK_TIERS[b.t].c[1]}">
-        ${emblem(b.t, promo ? 92 : 64, promo ? 'promo-em' : '', b.div)}
-        <span class="grow">${promo ? `<span class="sub">Promotion !</span>` : ''}<b class="rank-name sm">${b.label}</b>
-          <span class="small muted">${b.span ? `${b.lpIn} / ${b.span} pts` : `${b.lpIn} pts`}</span>
-          <span class="bar rank-bar" style="margin-top:8px"><i class="${first && !promo ? 'grow-bar' : ''}" style="width:${to}%;--from:${Math.min(from, to)}%"></i></span></span>
-        <b class="lp-gain">${d >= 0 ? '+' : ''}${d}<small>pts</small></b></button>`;
-    })() : ''}
-    ${s.badges?.length ? `<div class="card badge-won">${s.badges.map((id, i) => { const b = BADGES.find((x) => x.id === id); return b ? `<div class="badge-won-row stagger" style="--d:${250 + i * 150}ms"><span class="badge on"><span class="badge-ic">${ic(b.ic)}</span></span><span class="grow"><span class="sub">Badge débloqué</span><b>${esc(b.name)}</b><br><span class="small muted">${esc(b.desc)}</span></span></div>` : ''; }).join('')}</div>` : ''}
+    ${rankGainHTML(s, first)}
+    ${badgesWonHTML(s)}
     ${s.records?.length ? `<div class="card record-card shine"><h2 class="with-ic" style="margin-bottom:6px">${ic('trophy', 'gold')}Nouveau${s.records.length > 1 ? 'x' : ''} record${s.records.length > 1 ? 's' : ''}</h2>
       ${s.records.map((r, i) => `<div class="list-item stagger" style="--d:${300 + i * 120}ms"><span class="grow">${esc(r.name)}</span><span class="small muted">${kg(r.prev)} → <b style="color:var(--text)">${kg(r.w)} kg</b></span></div>`).join('')}
     </div>` : ''}
@@ -336,6 +330,26 @@ function summaryView() {
     ${backupDue() ? backupCard() : ''}
     <div class="sum-actions"><button class="tinted with-ic" data-action="session-share" data-id="${S.sessions[S.sessions.length - 1]?.id || ''}">${ic('share')}Partager</button>
       <button class="primary big grow" data-action="summary-close">Terminer</button></div>`;
+}
+
+
+/** Points de rang gagnés (et promotion) : commun aux récaps muscu et cardio. */
+function rankGainHTML(s, first) {
+  const d = s.lpAfter != null ? s.lpAfter - s.lpBefore : 0;
+  return `${s.lpAfter != null ? (() => {
+      const a = rankOf(s.lpBefore), b = rankOf(s.lpAfter), promo = rankKey(b) > rankKey(a);
+      const from = b.span ? Math.round((rankOf(s.lpBefore).lpIn / b.span) * 100) : 100, to = b.span ? Math.round((b.lpIn / b.span) * 100) : 100;
+      return `<button class="card rank-gain ${promo ? 'promo' : ''}" data-action="rank-open" style="--rk:${RANK_TIERS[b.t].c[1]}">
+        ${emblem(b.t, promo ? 92 : 64, promo ? 'promo-em' : '', b.div)}
+        <span class="grow">${promo ? `<span class="sub">Promotion !</span>` : ''}<b class="rank-name sm">${b.label}</b>
+          <span class="small muted">${b.span ? `${b.lpIn} / ${b.span} pts` : `${b.lpIn} pts`}</span>
+          <span class="bar rank-bar" style="margin-top:8px"><i class="${first && !promo ? 'grow-bar' : ''}" style="width:${to}%;--from:${Math.min(from, to)}%"></i></span></span>
+        <b class="lp-gain">${d >= 0 ? '+' : ''}${d}<small>pts</small></b></button>`;
+    })() : ''}`;
+}
+/** Badges débloqués pendant la séance. */
+function badgesWonHTML(s) {
+  return `${s.badges?.length ? `<div class="card badge-won">${s.badges.map((id, i) => { const b = BADGES.find((x) => x.id === id); return b ? `<div class="badge-won-row stagger" style="--d:${250 + i * 150}ms"><span class="badge on"><span class="badge-ic">${ic(b.ic)}</span></span><span class="grow"><span class="sub">Badge débloqué</span><b>${esc(b.name)}</b><br><span class="small muted">${esc(b.desc)}</span></span></div>` : ''; }).join('')}</div>` : ''}`;
 }
 
 /* ---------- Rang ---------- */

@@ -65,8 +65,10 @@ VIEWS.home = () => {
   </div>`;
 
   // 2. Prochaine séance : repliée (nom, durée, muscles, Démarrer), dépliable pour voir les exercices
-  const mins = nx ? Math.round(nx.exercises.reduce((m, x) => m + x.sets * ((x.rest || 90) + 45), 0) / 60 / 5) * 5 : 0;
-  const groups = nx ? [...new Set(nx.exercises.map((x) => groupOf(x.name)).filter(Boolean))] : [];
+  // séance cardio : le parcours, le palier et son ruban à la place des muscles
+  const cd = nx?.cardio, T = cd ? trackOf(cd.track) : null;
+  const mins = !nx ? 0 : cd ? tplDuration(nx) : Math.round(tplDuration(nx) / 5) * 5;
+  const groups = !nx ? [] : cd ? cardioGroups(cd.track) : [...new Set(nx.exercises.map((x) => groupOf(x.name)).filter(Boolean))];
   const open = !!S.settings.heroOpen;
   const rec = recovery(), busy = groups.filter((g) => recState(rec, g) !== 'ready');
   const hero = nx ? `
@@ -75,12 +77,14 @@ VIEWS.home = () => {
       <button class="fold-head" data-action="hero-toggle" aria-expanded="${open}">
         <span class="grow"><span class="sub">${sessionToday ? 'Séance du jour faite · prochaine' : 'Prochaine séance'}</span>
           <span class="hero-title ${nx.name.length > 9 ? 'long' : ''}">${esc(nx.name)}</span>
-          <span class="hero-meta">${nx.exercises.length} exercices · ~${mins} min<span class="fold-chev">${ic('chevR')}</span></span></span>
+          <span class="hero-meta">${cd ? `${CARDIO[T.act].name} · ${stageLabel(cd)} · ${mins} min` : `${nx.exercises.length} exercices · ~${mins} min`}<span class="fold-chev">${ic('chevR')}</span></span></span>
       </button>
-      <div class="hero-muscles">${groups.map((g) => `<span class="mrec ${recState(rec, g)}">${muscleBadge(g, 30)}</span>`).join('')}</div>
-      ${busy.length ? `<div class="rec-note ${busy.some((g) => recState(rec, g) === 'tired') ? 'tired' : ''}">${ic('history')}<span>${groupsTxt(busy)} encore en récupération : vas-y plus doucement, ou choisis une autre séance.</span></div>` : ''}
+      ${cd ? `<div class="hero-cardio"><span class="cd-ic">${ic(CARDIO[T.act].icon)}</span><span class="grow"><b>${esc(stageTxt(cd.track, cd.stage))}</b>${timelineHTML(trackBlocks(cd.track, cd.stage))}</span></div>`
+        : `<div class="hero-muscles">${groups.map((g) => `<span class="mrec ${recState(rec, g)}">${muscleBadge(g, 30)}</span>`).join('')}</div>`}
+      ${busy.length ? `<div class="rec-note ${busy.some((g) => recState(rec, g) === 'tired') ? 'tired' : ''}">${ic('history')}<span>${cd ? 'Jambes encore fatiguées : garde une allure facile aujourd\'hui, ou choisis une autre séance.' : `${groupsTxt(busy)} encore en récupération : vas-y plus doucement, ou choisis une autre séance.`}</span></div>` : ''}
       <div class="fold-body"><div>
-        <div class="plan-list">${nx.exercises.map((x) => `<div class="plan-row">${muscleBadge(groupOf(x.name))}<span>${esc(x.name)}</span><b>${x.sets}×${x.reps}${x.w ? ` · ${kg(x.w)} kg` : ''}</b></div>`).join('')}</div>
+        ${cd ? `<div class="cd-rows">${stageRows(cd.track, cd.stage)}</div>`
+          : `<div class="plan-list">${nx.exercises.map((x) => `<div class="plan-row">${muscleBadge(groupOf(x.name))}<span>${esc(x.name)}</span><b>${x.sets}×${x.reps}${x.w ? ` · ${kg(x.w)} kg` : ''}</b></div>`).join('')}</div>`}
       </div></div>
       <div class="hero-go"><button class="primary big with-ic" data-action="start" data-tpl="${nx.id}">${ic('play')}Démarrer</button>
         <button class="hero-other" data-action="other-session">${ic('swap')}<span>Autre<br>séance</span></button></div>

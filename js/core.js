@@ -9,7 +9,7 @@
 
 const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne, avec VERSION dans sw.js). */
-const APP_VERSION = '0.6.0';
+const APP_VERSION = '0.7.0';
 const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 const $ = (s) => document.querySelector(s);
@@ -410,12 +410,12 @@ function stagnation(name) {
 function defaults() {
   return {
     settings: {
-      name: '', perWeek: 4, sound: true, notif: false, theme: 'auto', fx: true,
+      name: '', perWeek: 4, sound: true, voice: true, notif: false, theme: 'auto', fx: true,
       kcal: 3000, protein: 150, kcalSince: dk(), seasonStart: dk(),
       plan: [{ date: dk(), kg: 70 }, { date: addDays(dk(), 182), kg: 75 }],   // remplacé à la présentation
     },
     templates: defaultTemplates(),
-    sessions: [],   // { id, tplId, name, date, duration, results:[{ name, sets, reps, w, outcome, actual, next, record }] }
+    sessions: [],   // { id, tplId, name, date, duration, results:[{ name, sets, reps, w, outcome, actual, next, record }], cardio?: { track, stage, feel, kcal, km, mod, vig, up } }
     active: null,   // séance en cours
     weights: [],
     food: {},       // { 'AAAA-MM-JJ': 'ok' | 'mid' | 'no' } : calories atteintes ?
@@ -432,7 +432,8 @@ function defaults() {
 /** Complète les anciennes données (versions précédentes de l'app). */
 function migrate(d) {
   for (const t of d.templates) {
-    if (t.id === 'legs' && !t.exercises.length) t.exercises = defaultLegs();
+    if (!Array.isArray(t.exercises)) t.exercises = [];   // séance cardio : un parcours, pas d'exercices
+    if (t.id === 'legs' && !t.exercises.length && !t.cardio) t.exercises = defaultLegs();
     for (const x of t.exercises) {
       if (x.min == null) x.min = Math.max(1, x.reps - 2);
       if (x.max == null) x.max = x.reps + 2;
@@ -490,7 +491,7 @@ const UI = { tab: 'home', open: null, summary: null, statEx: '', editTpl: null, 
 const tplById = (id) => S.templates.find((t) => t.id === id);
 
 function nextTemplate() {
-  const rot = S.templates.filter((t) => t.rotation && t.exercises.length);
+  const rot = S.templates.filter((t) => t.rotation && tplReady(t));
   if (!rot.length) return null;
   const last = [...S.sessions].reverse().find((s) => rot.some((t) => t.id === s.tplId));
   if (!last) return rot[0];

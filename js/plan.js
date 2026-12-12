@@ -23,12 +23,12 @@ const DAILY = { sit: { name: 'Plutôt assis', short: 'Assis', sub: 'bureau, étu
 const EQUIPS = { gym: { name: 'Salle de sport', sub: 'machines, poulies, barres, haltères' }, home: { name: 'À la maison', sub: 'haltères, banc, élastiques' }, bw: { name: 'Poids du corps', sub: 'sans matériel, ou juste un élastique' } };
 
 /** Profil par défaut (tout est modifiable dans Profil). */
-const defaultProfile = () => ({ goal: 'muscle', sex: null, age: null, height: null, level: 'new', equip: 'gym', days: 3, minutes: 45, daily: 'sit' });
+const defaultProfile = () => ({ goal: 'muscle', sex: null, age: null, height: null, level: 'new', equip: 'gym', days: 3, minutes: 45, daily: 'sit', cardio: 'none', cardioAct: 'walk', cardioLv: 0, cardioDays: 1 });
 const profileOf = () => ({ ...defaultProfile(), days: Math.min(6, Math.max(2, S.settings.perWeek || 3)), ...(S.settings.profile || {}), goal: S.settings.goal || S.settings.profile?.goal || 'muscle' });
 
 /* ---------- Nutrition : dépense estimée, calories cibles, protéines ----------
    Dépense = métabolisme de base (Mifflin-St Jeor) × activité de la journée (DAILY), + la dépense des séances
-   de muscu du programme (moyenne par jour). Les autres sports se notent jour par jour (Nutrition › Activité) :
+   du programme, muscu et cardio (moyenne par jour). Les autres sports se notent jour par jour (Nutrition › Activité) :
    ils s'ajoutent à l'objectif du jour, ils ne sont donc pas comptés ici. Puis l'écart de l'objectif.
    Repères : prise de muscle +5 à +15 % (moins on est avancé, plus le surplus peut servir), sèche ~0,5 % du poids par semaine. */
 function bmr(p, weight) {
@@ -37,8 +37,18 @@ function bmr(p, weight) {
   return p.sex === 'm' ? base + 5 : p.sex === 'f' ? base - 161 : base - 78;
 }
 const LIFT_MET = 4.5;   // musculation, séance à plusieurs exercices avec repos (Compendium des activités physiques)
-/** Dépense moyenne par jour des séances du programme. */
-const trainingKcal = (p, weight) => Math.round(metKcalNet(LIFT_MET, weight, p.minutes || 45) * Math.min(7, p.days || 3) / 7);
+/** Séances d'une semaine type : muscu (nombre, durée) et parcours cardio. */
+function planMix(p) {
+  const sp = cardioSplit(p), cardio = cardioPlan(p);
+  if (p.cardio === 'main') return { lift: sp.renfo, liftMin: Math.min(30, p.minutes || 45), cardio };
+  return { lift: Math.min(7, p.days || 3), liftMin: p.minutes || 45, cardio };
+}
+/** Dépense moyenne par jour des séances du programme (muscu et cardio). */
+function trainingKcal(p, weight) {
+  const m = planMix(p);
+  const week = metKcalNet(LIFT_MET, weight, m.liftMin) * m.lift + m.cardio.reduce((t, c) => t + cardioKcalAvg(c, weight), 0);
+  return Math.round(week / 7);
+}
 /** rate (facultatif) : kg par mois visés ; les calories suivent alors ce rythme plutôt que l'écart standard de l'objectif. */
 function nutritionFor(p, weight, rate = null) {
   const g = GOALS[p.goal] || GOALS.muscle;
@@ -158,15 +168,15 @@ function slotExercise([pattern, group, variant], p, used) {
 /** Durée estimée d'une séance (minutes), comme sur l'accueil. */
 const tplMinutes = (exs) => Math.round(exs.reduce((m, x) => m + x.sets * ((x.rest || 90) + 45), 0) / 60);
 
-/** Les séances d'un profil : trame selon les jours, exercices qui tiennent dans la durée, plus une séance express de secours. */
+/** Les séances d'un profil : trame selon les jours, exercices qui tiennent dans la durée, le cardio choisi
+    (réparti entre les séances de muscu), plus une séance express de secours. */
 function buildProgram(p) {
   const key = p.days === 3 && p.level !== 'new' ? '3x' : Math.min(6, Math.max(2, p.days || 3));
   const split = SPLITS[key] || SPLITS[3];
-  const minutes = p.minutes || 45;
-  const make = (name, slotKey, rotation = true) => {
-    const used = new Set(), exs = [];
+  const make = (name, slotKey, rotation = true, pp = p) => {
+    const used = new Set(), exs = [], minutes = pp.minutes || 45;
     for (const slot of PSLOTS[slotKey]) {
-      const x = slotExercise(slot, p, used);
+      const x = slotExercise(slot, pp, used);
       if (!x) continue;
       if (exs.length >= 3 && tplMinutes([...exs, x]) > minutes + 4) break;
       exs.push(x);
@@ -174,7 +184,14 @@ function buildProgram(p) {
     }
     return { id: uid(), name, rotation, exercises: exs, emergency: !rotation };
   };
-  const out = split.map(([name, slotKey]) => make(name, slotKey));
+  const cardio = cardioPlan(p).map(cardioTemplate);
+  let out;
+  if (p.cardio === 'main') {
+    // surtout du cardio : 0 à 2 séances de renforcement de 30 min, tout le corps, pour garder le muscle
+    const n = cardioSplit(p).renfo, q = { ...p, minutes: Math.min(30, p.minutes || 45) };
+    const renfo = ['fullA', 'fullB'].slice(0, n).map((k, i) => make(n > 1 ? `Renfo ${'AB'[i]}` : 'Renfo', k, true, q));
+    out = interleave(cardio, renfo);
+  } else out = interleave(split.map(([name, slotKey]) => make(name, slotKey)), cardio);
   const ex = make('Express (20 min)', 'express', false);
   ex.exercises = ex.exercises.slice(0, 4).map((x) => ({ ...x, sets: 2 }));
   out.push(ex);
@@ -292,9 +309,10 @@ function suggestWeight(name, p = profileOf(), bodyweight = weightStatus().now) {
 /** Applique un profil complet : programme, nutrition, objectif de poids, pesée du jour. */
 function applyPlan(p, weight, goalKg, months, { keepProgram = false } = {}) {
   const k = dk();
-  S.settings.profile = { goal: p.goal, sex: p.sex, age: p.age, height: p.height, level: p.level, equip: p.equip, days: p.days, minutes: p.minutes, daily: p.daily || 'sit', builtAt: k };
+  S.settings.profile = { goal: p.goal, sex: p.sex, age: p.age, height: p.height, level: p.level, equip: p.equip, days: p.days, minutes: p.minutes, daily: p.daily || 'sit',
+    cardio: p.cardio || 'none', cardioAct: p.cardioAct || 'walk', cardioLv: p.cardioLv ?? 0, cardioDays: p.cardioDays || 1, builtAt: k };
   S.settings.goal = p.goal;
-  S.settings.perWeek = p.days;
+  S.settings.perWeek = Math.min(7, p.days + (p.cardio === 'add' ? cardioSplit(p).cardio : 0));
   if (weight) {
     S.weights = S.weights.filter((w) => w.date !== k).concat({ date: k, kg: weight });
     const target = goalKg || weightGoalFor(p, weight, months).kg;
@@ -309,6 +327,9 @@ function applyPlan(p, weight, goalKg, months, { keepProgram = false } = {}) {
     for (const x of S.templates.flatMap((t) => t.exercises)) if (x.w != null || !known.has(norm(x.name))) known.set(norm(x.name), x);
     const next = buildProgram(p);
     for (const t of next) t.exercises = t.exercises.map((x) => { const o = known.get(norm(x.name)); return o && o.w != null ? { ...x, w: o.w, reps: o.reps, min: o.min, max: o.max, fails: o.fails || 0 } : x; });
+    // parcours cardio déjà commencés : on garde le palier atteint (s'il est plus loin)
+    const was = new Map(S.templates.filter((t) => t.cardio).map((t) => [t.cardio.track, t.cardio]));
+    for (const t of next) if (t.cardio && was.has(t.cardio.track)) { const o = was.get(t.cardio.track); if (o.stage > t.cardio.stage) Object.assign(t.cardio, { stage: Math.min(o.stage, t.cardio.top ?? o.stage), ok: o.ok || 0, bad: o.bad || 0 }); }
     S.templates = next;
   }
   if (!S.settings.seasonStart) S.settings.seasonStart = k;

@@ -117,7 +117,7 @@ function monthCard() {
     <div class="row between" style="margin-bottom:12px"><h2>${name[0].toUpperCase() + name.slice(1)}</h2><span class="small muted">vs ${fromKey(prevStart).toLocaleDateString('fr-FR', { month: 'long' })} à date</span></div>
     <div class="stats">
       <div class="stat"><b>${a.n}</b><span>séances ${delta(a.n, b.n)}</span></div>
-      <div class="stat"><b>${a.min >= 60 ? `${Math.floor(a.min / 60)}<small>h</small>${z2(a.min % 60)}` : `${a.min}<small>min</small>`}</b><span>à la salle ${delta(a.min, b.min)}</span></div>
+      <div class="stat"><b>${a.min >= 60 ? `${Math.floor(a.min / 60)}<small>h</small>${z2(a.min % 60)}` : `${a.min}<small>min</small>`}</b><span>d'entraînement ${delta(a.min, b.min)}</span></div>
       <div class="stat good"><b>${fmtTons(a.vol).replace(/ (t|kg)$/, '<small>$1</small>')}</b><span>soulevés ${delta(a.vol, b.vol)}</span></div>
       <div class="stat ${a.rec ? 'good' : ''}"><b>${a.rec}</b><span>records</span></div>
     </div>
@@ -142,6 +142,10 @@ const BADGES = [
   { id: 'w4', ic: 'flame', name: 'Un mois carré', desc: '4 semaines d\'affilée à ton objectif', v: () => weekStreak(), goal: 4 },
   { id: 'w12', ic: 'flame', name: 'Trimestre de fer', desc: '12 semaines d\'affilée à ton objectif', v: () => weekStreak(), goal: 12 },
   { id: 'big', ic: 'zap', name: 'Grosse séance', desc: '5 t soulevées en une séance', v: () => Math.max(0, ...S.sessions.map(sessionVolume)) / 1000, goal: 5 },
+  { id: 'c1', ic: 'heart', name: 'Premier souffle', desc: 'Termine ta première séance de cardio', v: () => S.sessions.filter((s) => s.cardio).length, goal: 1 },
+  { id: 'c10h', ic: 'heart', name: 'Dix heures de cardio', desc: '10 h de séances cardio au total', v: () => S.sessions.reduce((t, s) => t + (s.cardio ? s.duration || 0 : 0), 0) / 3600, goal: 10 },
+  { id: 'who', ic: 'activity', name: 'Cœur en forme', desc: '150 min d\'effort soutenu en 7 jours (repère de l\'OMS)', v: () => bestHeartWeek(), goal: WHO_MIN },
+  { id: 'ctop', ic: 'flag', name: 'Au sommet', desc: 'Valide le dernier palier d\'un parcours cardio', v: () => (S.sessions.some((s) => s.cardio?.next === 'top' || (s.cardio?.up && s.cardio.stage + 2 >= (s.cardio.n || 99))) ? 1 : 0), goal: 1 },
   { id: 'early', ic: 'sun', name: 'Lève-tôt', desc: 'Une séance finie avant 9 h', v: () => (S.sessions.some((s) => s.end && new Date(s.end).getHours() < 9) ? 1 : 0), goal: 1 },
   { id: 'night', ic: 'moon', name: 'Oiseau de nuit', desc: 'Une séance finie après 21 h', v: () => (S.sessions.some((s) => s.end && new Date(s.end).getHours() >= 21) ? 1 : 0), goal: 1 },
 ];

@@ -51,7 +51,8 @@ function seasonEvents(s, today = dk()) {
     if (!inS(ss.date) || seenDay.has(ss.date)) continue;
     seenDay.add(ss.date);
     ev.push({ date: ss.date, pts: PTS.session, label: `Séance ${ss.name}`, kind: 'session' });
-    const ups = ss.results.filter((r) => r.next === 'weight' || r.next === 'reps' || r.next === 'range').length;
+    // progrès : une charge ou des reps en plus en muscu, un palier validé en cardio
+    const ups = ss.results.filter((r) => r.next === 'weight' || r.next === 'reps' || r.next === 'range').length + (ss.cardio?.up ? 1 : 0);
     if (ups) ev.push({ date: ss.date, pts: ups * PTS.progress, label: `${ups} progression${ups > 1 ? 's' : ''}`, kind: 'progress' });
     const recs = ss.results.filter((r) => r.record).length;
     if (recs) ev.push({ date: ss.date, pts: recs * PTS.record, label: `${recs} record${recs > 1 ? 's' : ''}`, kind: 'record' });

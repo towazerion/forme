@@ -34,7 +34,9 @@ vm.runInContext(`globalThis.T = { get S() { return S; }, set S(v) { S = v; }, UI
   streak, foodStatus, kcalOf, targetAt, dk, addDays, roundTo, KEY, ELITE_LP, validEAN, platesFor, warmupSets, barOf, e1rm, bestE1rm, recovery, tplFatigue, fold, BASE, CIQUAL, FOODS, save, BAK, BAK_DAY, mealListHTML, liftFun, sessionVolume, sessionSets, muscleSets, weekStreak, periodStats, BADGES, earnedBadges, activityGrid,
   MUSCLES, BODY_Z, BADGE_CROP, SIL_TORSO, SIL_ARM, SIL_HEAD, smoothPath, bodyDefs, bodySvg, muscleBadge, muscleColor, CATALOG,
   qrMatrix, qrSvg, rsRemainder, qrFormatBits, packLink, readLink, parseChallenge, parseProfile, challengeValue, challengeState, challengeTitle, challengeLink, addChallenge,
-  monthSpan, social, profileSummary, profileLink, compareRows, handleIncoming, keepFriend, checkChallenges, remindIcs, remindCfg, monthFacts, migrate, fmtMin, xSummary, VIEWS, activityTab, editTplView, auraOf, objOf, AURA, FX, OB_STEPS, obDraft, obStepHTML, obFinish, lumi, suggestWeight, CUES, weightTxt, nutritionAdvice, emblem, emblemSrc, APP_VERSION, GOALS, EQUIP_SETS, catalogOf, buildProgram, nutritionFor, weightGoalFor, applyPlan, profileOf, defaultProfile, tplMinutes, JOINT, CHAINS, variantOf, sportKcal, kcalGoalOf, actKcalOf, advisedNutrition, kcalWhy };`, ctx, { filename: 'export' });
+  monthSpan, social, profileSummary, profileLink, compareRows, handleIncoming, keepFriend, checkChallenges, remindIcs, remindCfg, monthFacts, migrate, fmtMin, xSummary, VIEWS, activityTab, editTplView, auraOf, objOf, AURA, FX, OB_STEPS, obDraft, obStepHTML, obFinish, lumi, suggestWeight, CUES, weightTxt, nutritionAdvice, emblem, emblemSrc, APP_VERSION, GOALS, EQUIP_SETS, catalogOf, buildProgram, nutritionFor, weightGoalFor, applyPlan, profileOf, defaultProfile, tplMinutes, JOINT, CHAINS, variantOf, sportKcal, kcalGoalOf, actKcalOf, advisedNutrition, kcalWhy,
+  TRACKS, CARDIO, trackBlocks, blocksSec, stageTxt, stageMinutes, nextStage, cardioPlan, cardioSplit, interleave, trainingKcal, heartMinutes, bestHeartWeek, startSession, startCardio,
+  cdStop, finishCardio, cdRaw, sessionView, summaryView, tplReady, cardioCard, editCardioView, setTrack, topStage, startStage, blocksKcal, rankState, seasonEvents, seasonList };`, ctx, { filename: 'export' });
 const T = ctx.T;
 
 /* ---------- Mini-outil de test ---------- */
@@ -551,13 +553,13 @@ test('fond animé : actif par défaut, et pour les anciennes données sans ce r�
   expect(T.load().settings.fx, true);
   ctx.localStorage.removeItem(T.KEY);
 });
-test('démarrage guidé : 7 étapes, les 4 objectifs proposés, un récap qui construit programme et nutrition', () => {
-  expect(T.OB_STEPS, ['hello', 'goal', 'you', 'level', 'equip', 'rhythm', 'plan']);
+test('démarrage guidé : 8 étapes, les 4 objectifs proposés, un récap qui construit programme et nutrition', () => {
+  expect(T.OB_STEPS, ['hello', 'goal', 'you', 'level', 'equip', 'cardio', 'rhythm', 'plan']);
   const d = T.obDraft();
   expect([d.goal, d.equip, d.days, d.minutes], ['muscle', 'gym', 4, 45]);   // jours : l'ancien réglage « séances par semaine »
   const goal = T.obStepHTML('goal', d);
   expect(Object.values(T.GOALS).every((g) => goal.includes(g.name)), true);
-  Object.assign(d, { weight: 72, age: 28, height: 180, sex: 'm', goal: 'fat', equip: 'home', days: 4, minutes: 45 });
+  Object.assign(d, { weight: 72, age: 28, height: 180, sex: 'm', goal: 'fat', equip: 'home', days: 4, minutes: 45, cardio: 'none' });
   const plan = T.obStepHTML('plan', d);
   expect([plan.includes('4 séances'), plan.includes('kcal / jour'), plan.includes('protéines'), d.goalKg != null && d.goalKg < 72], [true, true, true, true]);
   T.UI.obP = d; T.S.onboarded = false;
@@ -734,6 +736,147 @@ test('anciennes données : objectif « muscle » par défaut, exercices sans cha
   old.templates[0].exercises.push({ id: 'x', name: 'Pompes', sets: 3, min: 8, reps: 12, max: 20, w: null, inc: 0, rest: 60, note: '', fails: 0 });
   const d = T.migrate(old);
   expect([d.settings.goal, d.templates[0].exercises.at(-1).bw, !!d.templates[0].exercises[0].bw], ['muscle', true, false]);
+});
+
+console.log('\nCardio (cardio.js)');
+const prof = (o = {}) => ({ ...T.defaultProfile(), sex: 'm', age: 30, height: 178, level: 'new', equip: 'gym', days: 3, minutes: 45, ...o });
+test('parcours : des paliers qui montent, des blocs cohérents (échauffement, effort, retour au calme)', () => {
+  for (const [k, t] of Object.entries(T.TRACKS)) {
+    const mins = t.stages.map((_, i) => T.stageMinutes(k, i));
+    const b = T.trackBlocks(k, 0);
+    expect([b[0].k, b.at(-1).k, b.every((x) => x.s > 0 && x.i >= 0 && x.i <= 2 && x.l)], ['warm', 'cool', true], k);
+    // endurance : la durée monte · fractionné : le temps d'effort monte (la séance peut raccourcir quand les efforts s'allongent)
+    // « de zéro » : la séance garde ~30 min, c'est la course d'une traite qui est le but
+    const work = t.stages.map((_, i) => T.trackBlocks(k, i).filter((x) => x.k === 'on' || x.k === 'main').reduce((n, x) => n + x.s, 0));
+    if (t.type === 'endu') expect(mins.every((m, i) => !i || m > mins[i - 1]), true, `${k} : la durée monte`);
+    else if (k !== 'run0') expect(work.every((w, i) => !i || w >= work[i - 1]), true, `${k} : l'effort monte`);
+  }
+  expect(T.stageTxt('run0', 0), '8 × (1 min course lente + 1 min 30 marche)');
+  expect(T.stageTxt('run0', 13), '30 min de course lente');
+  expect(T.stageTxt('ellip', 2), "25 min d'elliptique soutenu");
+  expect(T.trackBlocks('run0', 0).filter((x) => x.k === 'on').length, 8);
+  expect(T.trackBlocks('run0', 0).filter((x) => x.k === 'off').length, 7, 'pas de récupération après le dernier effort');
+});
+test('progression : 2 séances « Bien » valident un palier, « Facile » tout de suite, « Trop dur » deux fois redescend', () => {
+  let c = { track: 'walk', stage: 2, ok: 0, bad: 0 };
+  const a = T.nextStage(c, 'ok'); expect([a.kind, a.stage, a.ok], ['again', 2, 1]);
+  const b = T.nextStage({ ...c, ok: a.ok }, 'ok'); expect([b.kind, b.stage, b.ok], ['up', 3, 0]);
+  expect([T.nextStage(c, 'easy').kind, T.nextStage(c, 'easy').stage], ['up', 3]);
+  const h1 = T.nextStage(c, 'hard'); expect([h1.kind, h1.stage, h1.bad], ['retry', 2, 1]);
+  const h2 = T.nextStage({ ...c, bad: 1 }, 'hard'); expect([h2.kind, h2.stage], ['down', 1]);
+  expect(T.nextStage(c, 'easy', false).kind, 'retry', 'arrêtée avant la fin : on refait');
+  expect(T.nextStage({ track: 'walk', stage: 4, top: 4 }, 'easy').kind, 'top', 'le temps par séance borne le parcours');
+});
+test('programme : cardio en complément, réparti entre les séances de muscu', () => {
+  const p = prof({ goal: 'fat', cardio: 'add', cardioAct: 'walk', cardioLv: 1, cardioDays: 2, days: 3 });
+  const rot = T.buildProgram(p).filter((t) => t.rotation);
+  expect(rot.length, 5);
+  expect(rot.map((t) => (t.cardio ? 'C' : 'M')).join(''), 'MCMCM');
+  expect(rot.filter((t) => t.cardio).map((t) => t.cardio.track), ['walk', 'walk-int'], 'une endurance, un fractionné');
+  expect(rot.every(T.tplReady), true);
+  T.applyPlan(p, 80, null, 6);
+  expect([T.S.settings.perWeek, T.S.settings.profile.cardio, T.S.settings.profile.cardioDays], [5, 'add', 2]);
+});
+test('programme : surtout du cardio, avec du renforcement ; « de zéro » pour qui ne court pas encore', () => {
+  const p = prof({ goal: 'fat', cardio: 'main', cardioAct: 'run', cardioLv: 0, days: 4 });
+  const rot = T.buildProgram(p).filter((t) => t.rotation);
+  expect([rot.length, rot.filter((t) => t.cardio).length, rot.filter((t) => !t.cardio).length], [4, 3, 1]);
+  expect(rot.filter((t) => t.cardio).every((t) => t.cardio.track === 'run0' && t.cardio.stage === 0), true);
+  expect(rot.find((t) => !t.cardio).name, 'Renfo');
+  expect(T.tplMinutes(rot.find((t) => !t.cardio).exercises) <= 35, true, 'renfo court');
+  expect(T.cardioSplit({ cardio: 'main', days: 2 }), { cardio: 2, renfo: 0 });
+  expect(T.cardioSplit({ cardio: 'main', days: 6 }), { cardio: 4, renfo: 2 });
+});
+test('programme : à 60 ans, pas de fractionné intense (sauf la marche), départ doux', () => {
+  const p = prof({ age: 62, cardio: 'add', cardioAct: 'bike', cardioLv: 2, cardioDays: 2 });
+  const c = T.cardioPlan(p);
+  expect(c.map((x) => x.track), ['bike', 'bike']);
+  expect(c.every((x) => x.stage <= 1), true);
+  expect(T.cardioPlan({ ...p, cardioAct: 'walk' }).map((x) => x.track), ['walk', 'walk-int']);
+  expect(T.cardioPlan({ ...p, cardioLv: 0, cardioAct: 'walk' }).map((x) => x.track), ['walk', 'walk'], 'qui reprend : pas de fractionné');
+});
+test('le temps par séance limite le parcours (sauf « de zéro à 30 min »)', () => {
+  const t30 = T.topStage('walk', prof({ minutes: 30 })), t60 = T.topStage('walk', prof({ minutes: 60 }));
+  expect([T.stageMinutes('walk', t30) <= 35, t60 > t30, T.topStage('run0', prof({ minutes: 30 }))], [true, true, 13]);
+});
+test('mélange des séances : régulier', () => {
+  expect(T.interleave(['A', 'B', 'C'], ['X', 'Y']).join(''), 'AXBYC');
+  expect(T.interleave(['A', 'B', 'C'], ['X']).join(''), 'ABXC');
+  expect(T.interleave(['A', 'B'], ['X', 'Y']).join(''), 'AXBY');
+  expect(T.interleave([], ['X', 'Y']).join(''), 'XY');
+});
+test('calories : le cardio du programme compte dans la dépense ; sans cardio, rien ne change', () => {
+  const base = prof({ goal: 'muscle', days: 4, minutes: 60 });
+  expect(T.trainingKcal(base, 78), 156, 'comme avant : 3,5 MET nets × 78 kg × 1 h × 4 / 7');
+  const withC = T.trainingKcal({ ...base, cardio: 'add', cardioAct: 'run', cardioLv: 2, cardioDays: 2 }, 78);
+  expect(withC > 156 + 50, true);
+  const n0 = T.nutritionFor(base, 78), n1 = T.nutritionFor({ ...base, cardio: 'add', cardioAct: 'walk', cardioLv: 1, cardioDays: 2 }, 78);
+  expect(n1.tdee > n0.tdee, true);
+});
+test('séance cardio guidée : démarrer, finir, ressenti, palier suivant pour toutes les séances du parcours', () => {
+  T.applyPlan(prof({ goal: 'fat', cardio: 'main', cardioAct: 'run', cardioLv: 0, days: 4 }), 80, null, 6);
+  const tpl = T.S.templates.find((t) => t.cardio);
+  T.startSession(tpl.id);
+  expect([T.S.active.kind, T.S.active.blocks.length > 3, T.S.active.run], ['cardio', true, null]);
+  expect(T.sessionView().includes('Lancer le chrono'), true);
+  const total = T.blocksSec(T.S.active.blocks);
+  T.S.active.run = { t0: Date.now() - total * 1000, paused: 0, pause: null, skip: 0 };   // toute la séance faite
+  T.cdStop(false);
+  expect([T.S.active.ended, T.S.active.early], [true, false]);
+  expect(T.sessionView().includes('Comment c\'était'), true);
+  T.S.active.feel = 'easy'; T.S.active.km = 3.2;
+  T.finishCardio();
+  const s = T.S.sessions.at(-1);
+  expect([!!s.cardio, s.cardio.full, s.cardio.up, s.cardio.km, s.cardio.kcal > 100, s.results.length], [true, true, true, 3.2, true, 0]);
+  expect(T.S.templates.filter((t) => t.cardio).every((t) => t.cardio.stage === 1), true, 'les 3 séances du parcours montent ensemble');
+  expect(T.S.active, null);
+  expect([T.UI.summary.kind, T.summaryView().includes('Ton parcours')], ['cardio', true]);
+});
+test('séance cardio arrêtée avant la fin : enregistrée, palier refait', () => {
+  T.applyPlan(prof({ cardio: 'add', cardioAct: 'walk', cardioLv: 0, cardioDays: 1 }), 80, null, 6);
+  const tpl = T.S.templates.find((t) => t.cardio);
+  T.startSession(tpl.id);
+  T.S.active.run = { t0: Date.now() - 300e3, paused: 0, pause: null, skip: 0 };
+  T.cdStop(true);
+  T.S.active.feel = 'ok';
+  T.finishCardio();
+  const s = T.S.sessions.at(-1);
+  expect([s.cardio.full, s.cardio.next, tpl.cardio.stage, Math.round(s.duration / 60)], [false, 'retry', 0, 5]);
+});
+test('récupération : la course fatigue les jambes 24 h, la marche rien', () => {
+  const now = Date.now();
+  T.S.sessions = [{ id: 'r', date: T.dk(), end: now - 6 * 3600e3, duration: 1800, results: [], cardio: { track: 'run', act: 'run', stage: 0, mod: 30, vig: 0 } }];
+  const rec = T.recovery(now);
+  expect([rec.Quadriceps?.state, rec.Mollets?.need], ['tired', 24]);
+  T.S.sessions[0].cardio.track = 'walk';
+  expect(Object.keys(T.recovery(now)).length, 0);
+});
+test("cœur en forme : minutes soutenues sur 7 jours (repère de l'OMS), sports notés compris", () => {
+  T.S.sessions = [{ id: 'a', date: T.dk(), duration: 2400, results: [], cardio: { track: 'walk', mod: 35, vig: 0 } },
+    { id: 'b', date: day(3), duration: 1800, results: [], cardio: { track: 'run-int', mod: 0, vig: 10 } },
+    { id: 'c', date: day(9), duration: 1800, results: [], cardio: { track: 'walk', mod: 40, vig: 0 } }];
+  T.S.activities = { [day(1)]: [{ sport: 'foot', min: 60, int: 'mid', kcal: 400 }, { sport: 'yoga', min: 60, int: 'mid', kcal: 100 }] };
+  expect(T.heartMinutes(), 35 + 20 + 60);
+  expect(T.bestHeartWeek() >= 115, true);
+  expect(T.cardioCard().includes('Cardio'), true);
+});
+test('rang et défis : un palier validé compte comme un progrès ; défi « minutes de cardio »', () => {
+  T.S.sessions = [{ id: 'a', name: 'Marche', date: T.dk(), duration: 1800, results: [], cardio: { track: 'walk', up: true, mod: 25 } }];
+  const ev = T.seasonEvents(T.seasonList().at(-1));
+  expect(ev.some((e) => e.kind === 'progress'), true);
+  const c = T.addChallenge('c', 120, day(5), T.dk());
+  expect([T.challengeValue(c), T.challengeTitle('c', 120, day(5), T.dk()).includes('min de cardio')], [30, true]);
+  expect(T.parseChallenge(T.readLink(T.challengeLink(c)).data) != null, true);
+});
+test('édition : changer d\'activité garde la place dans le parcours ; anciennes données sans cardio intactes', () => {
+  const t = { id: 't', name: 'Marche rapide', rotation: true, exercises: [], cardio: { track: 'walk', stage: 9, ok: 1, bad: 0 } };
+  T.setTrack(t, 'bike');
+  expect([t.cardio.track, t.cardio.stage, t.name, t.cardio.ok], ['bike', 8, 'Vélo : endurance', 0]);
+  T.S.templates.push(t); T.UI.editTpl = 't';
+  expect(T.editCardioView(t).includes('Palier 9 / 9'), true);
+  const old = T.defaults(); old.templates.push({ id: 'z', name: 'Cardio', rotation: true, cardio: { track: 'walk', stage: 0 } });
+  const d = T.migrate(old);
+  expect(Array.isArray(d.templates.at(-1).exercises), true);
 });
 
 console.log(`\n${pass} réussi${pass > 1 ? 's' : ''}, ${fail} échoué${fail > 1 ? 's' : ''}\n`);

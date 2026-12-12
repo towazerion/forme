@@ -39,7 +39,8 @@ VIEWS.settings = () => {
     <div class="plan-lab">Ta journée, hors sport</div>
     <div class="seg mini portion-mode daily-seg" role="group" aria-label="Activité de la journée">${Object.entries(DAILY).map(([k, d]) => `<button class="${(pf.daily || 'sit') === k ? 'on' : ''}" data-action="daily-set" data-v="${k}">${d.short}</button>`).join('')}</div>
     <p class="small muted" style="margin-top:6px">Foot, course, vélo… : note-les le jour même dans Nutrition › Sport, ils s'ajoutent aux calories de ce jour-là.</p>
-    <div class="prof-line plan-prof"><span class="grow"><b>${esc(LEVELS[pf.level]?.name || 'Débutant')} · ${esc(EQUIPS[pf.equip]?.name || 'Salle')}</b><small>${pf.days} séances / sem. · ${pf.minutes} min${pf.age ? ` · ${pf.age} ans` : ''}${pf.height ? ` · ${pf.height} cm` : ''}</small></span></div>
+    <div class="prof-line plan-prof"><span class="grow"><b>${esc(LEVELS[pf.level]?.name || 'Débutant')} · ${esc(EQUIPS[pf.equip]?.name || 'Salle')}</b><small>${st.perWeek} séances / sem. · ${pf.minutes} min${pf.age ? ` · ${pf.age} ans` : ''}${pf.height ? ` · ${pf.height} cm` : ''}</small>
+      ${pf.cardio && pf.cardio !== 'none' ? `<small>${pf.cardio === 'main' ? 'Surtout du cardio' : 'Cardio en complément'} : ${esc((CARDIO[pf.cardioAct] || CARDIO.walk).name.toLowerCase())}</small>` : ''}</span></div>
     <button class="tinted block with-ic" data-action="ob-replay" style="margin-top:8px">${ic('history')}Refaire mon programme</button>
   </div>`;
   const general = `<label class="field" style="margin-bottom:10px"><span>Prénom ou pseudo</span><input maxlength="20" data-setting="name" value="${esc(st.name || '')}"></label>
@@ -48,7 +49,8 @@ VIEWS.settings = () => {
       <div class="seg mini portion-mode" role="group" aria-label="Thème">${[['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']].map(([v, l]) => `<button class="${(st.theme || 'auto') === v ? 'on' : ''}" data-action="theme" data-t="${v}">${l}</button>`).join('')}</div></div>
     <label class="switch-row"><span><b>Fond animé</b><small>Aurore et objet en 3D ; coupe-le pour économiser la batterie</small></span><input type="checkbox" class="switch" data-setting="fx" ${st.fx !== false ? 'checked' : ''}></label>
     <label class="switch-row"><span><b>Sons</b><small>Bip de fin de repos et de record</small></span><input type="checkbox" class="switch" data-setting="sound" ${st.sound ? 'checked' : ''}></label>
-    <label class="switch-row"><span><b>Notification</b><small>Fin de repos quand l'app est en arrière-plan</small></span><input type="checkbox" class="switch" data-setting="notif" ${st.notif ? 'checked' : ''}></label>
+    <label class="switch-row"><span><b>Voix pendant le cardio</b><small>Annonce chaque bloc (« Course lente, 2 minutes ») ; avec les sons</small></span><input type="checkbox" class="switch" data-setting="voice" ${st.voice !== false ? 'checked' : ''}></label>
+    <label class="switch-row"><span><b>Notification</b><small>Fin de repos et changement de bloc cardio quand l'app est en arrière-plan</small></span><input type="checkbox" class="switch" data-setting="notif" ${st.notif ? 'checked' : ''}></label>
 `;
   const remind = `<p class="small muted" style="margin-bottom:12px">Forme n'a pas de serveur pour t'envoyer des notifications : c'est ton agenda qui te préviendra, même app fermée. Choisis tes jours, puis ajoute le rappel à ton agenda.</p>
     <div class="chips days" role="group" aria-label="Jours de séance">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<button class="chip ${remindCfg().days.includes(d) ? 'on' : ''}" data-action="remind-day" data-d="${d}" aria-label="${DAYS[d]}">${DAYS[d].slice(0, 3)}</button>`).join('')}</div>
@@ -82,8 +84,8 @@ VIEWS.settings = () => {
   <div class="section-label">Programme</div>
   <div class="card list">
     ${S.templates.map((t) => `<button class="ex-row" data-action="edit-tpl" data-id="${t.id}"><span class="grow"><b>${t.emergency ? ic('zap', 'zap') : ''}${esc(t.name)}</b><br>
-      <span class="small muted">${t.exercises.length ? `${t.exercises.length} exercices` : 'à construire'}${t.rotation ? ' · rotation' : t.emergency ? ' · secours' : ''}</span>
-      <span class="mrow">${[...new Set(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))].map((g) => muscleBadge(g, 22)).join('')}</span></span>${ic('chevR', 'chev')}</button>`).join('')}
+      <span class="small muted">${t.cardio ? `cardio · ${stageLabel(t.cardio)} · ${tplDuration(t)} min` : t.exercises.length ? `${t.exercises.length} exercices` : 'à construire'}${t.rotation ? ' · rotation' : t.emergency ? ' · secours' : ''}</span>
+      ${t.cardio ? `<span class="mrow"><span class="cd-ic sm">${ic(CARDIO[trackOf(t.cardio.track).act].icon)}</span></span>` : `<span class="mrow">${[...new Set(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))].map((g) => muscleBadge(g, 22)).join('')}</span>`}</span>${ic('chevR', 'chev')}</button>`).join('')}
     <button class="plain block" data-action="t-add" style="margin-top:8px">+ Nouvelle séance</button>
   </div>
   <div class="section-label" id="friends">Amis et défis</div>
@@ -142,6 +144,7 @@ const xSummary = (x) => `${x.sets} × ${x.min === x.max ? x.reps : `${x.min}-${x
 /* Édition d'une séance : chaque exercice tient sur une ligne (nom + résumé) ; on le touche pour le déplier et le régler. */
 function editTplView(t) {
   if (!t) { UI.editTpl = null; return VIEWS.settings(); }
+  if (t.cardio) return editCardioView(t);
   const f = (x, k, label, attrs = 'type="number" inputmode="decimal"') => `<label class="field"><span>${label}</span><input ${attrs} value="${x[k] ?? ''}" data-xid="${x.id}" data-xf="${k}"></label>`;
   const n = t.exercises.length;
   return `

@@ -237,7 +237,9 @@ const fmtActMin = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60
 const actKcal = (A) => (A.own != null ? Math.max(0, Math.round(A.own)) : sportKcal(A.sport, A.min, A.int));
 function activityHTML() {
   const A = UI.act, kc = actKcal(A), own = A.own != null;
+  const hasCardio = S.templates.some((t) => t.cardio && t.rotation);
   return `<div class="act-sheet">
+    ${hasCardio ? `<p class="small muted act-cardio-note">${ic('info')}Tes séances cardio du programme sont déjà comptées dans ton objectif : note ici seulement le sport en plus.</p>` : ''}
     <div class="act-grid" role="group" aria-label="Activité">${SPORTS.map(([k, name, , icon]) => `<button class="act-sport ${A.sport === k ? 'on' : ''}" data-action="act-sport" data-s="${k}" aria-pressed="${A.sport === k}">${ic(icon)}<span>${esc(name)}</span></button>`).join('')}</div>
     <div class="section-label" style="margin:14px 0 6px">Durée</div>
     <div class="stepper-row">

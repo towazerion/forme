@@ -36,11 +36,12 @@ const myName = () => S.settings.name || 'Un ami';
 
 /* =========================================================
    Défis
-   Trois sortes : s = nombre de séances, v = tonnes soulevées, l = % de force gagnée sur un exercice.
+   Quatre sortes : s = nombre de séances, v = tonnes soulevées, l = % de force gagnée sur un exercice,
+   c = minutes de cardio (séances cardio et sports notés dans Nutrition, hors yoga et travaux).
    Chacun calcule son score chez lui, à partir de ses propres séances ; le classement se met à jour
    quand un ami renvoie son lien (qui contient le défi et son score du moment).
    ========================================================= */
-const CH_TYPES = { s: { ic: 'dumbbell', unit: 'séances' }, v: { ic: 'up', unit: 't' }, l: { ic: 'trophy', unit: '%' } };
+const CH_TYPES = { s: { ic: 'dumbbell', unit: 'séances' }, v: { ic: 'up', unit: 't' }, l: { ic: 'trophy', unit: '%' }, c: { ic: 'heart', unit: 'min' } };
 
 /** Point de départ d'un défi de force : meilleure force max estimée avant le défi (sinon la 1re séance du défi). */
 function challengeBase(c) {
@@ -54,6 +55,11 @@ function challengeValue(c) {
   const ss = S.sessions.filter((s) => s.date >= c.s && s.date <= c.e);
   if (c.t === 's') return new Set(ss.map((s) => s.date)).size;   // une séance par jour, comme pour le rang
   if (c.t === 'v') return round1(ss.reduce((t, s) => t + sessionVolume(s), 0) / 1000);
+  if (c.t === 'c') {
+    let m = ss.reduce((t, s) => t + (s.cardio ? (s.duration || 0) / 60 : 0), 0);
+    for (const [d, list] of Object.entries(S.activities || {})) if (d >= c.s && d <= c.e && Array.isArray(list)) for (const x of list) if (!['yoga', 'work'].includes(x.sport)) m += x.min || 0;
+    return Math.round(m);
+  }
   const base = challengeBase(c), now = bestE1rm(c.x, ss);
   return base && now ? Math.max(0, round1(((now - base) / base) * 100)) : 0;
 }
@@ -61,8 +67,8 @@ function challengeState(c, today = dk()) {
   const v = challengeValue(c);
   return { v, pct: Math.max(0, Math.min(1, v / c.g)), won: v >= c.g, soon: today < c.s, over: today > c.e, left: Math.max(0, daysBetween(today, c.e)) };
 }
-const chVal = (c, v) => (c.t === 's' ? `${v}` : c.t === 'v' ? `${kg(v)} t` : `+${kg(v)} %`);
-const chGoal = (c) => (c.t === 's' ? `${c.g} séances` : c.t === 'v' ? `${kg(c.g)} t` : `+${kg(c.g)} %`);
+const chVal = (c, v) => (c.t === 's' ? `${v}` : c.t === 'v' ? `${kg(v)} t` : c.t === 'c' ? `${v} min` : `+${kg(v)} %`);
+const chGoal = (c) => (c.t === 's' ? `${c.g} séances` : c.t === 'v' ? `${kg(c.g)} t` : c.t === 'c' ? `${c.g} min` : `+${kg(c.g)} %`);
 const chPeriod = (c) => `${fmtDate(c.s, { day: 'numeric', month: 'short' })} → ${fmtDate(c.e, { day: 'numeric', month: 'short' })}`;
 function chWhen(c, st = challengeState(c)) {
   if (st.soon) return `commence le ${fmtDate(c.s, { day: 'numeric', month: 'long' })}`;
@@ -86,6 +92,7 @@ function challengeTitle(t, g, s, e, x) {
   const span = month ? `en ${fromKey(s).toLocaleDateString('fr-FR', { month: 'long' })}` : d % 7 === 0 && d <= 84 ? `en ${d / 7} semaines` : `en ${d} jours`;
   if (t === 's') return `${g} séances ${span}`;
   if (t === 'v') return `${kg(g)} tonnes ${span}`;
+  if (t === 'c') return `${g} min de cardio ${span}`;
   return `+${kg(g)} % sur ${x}`;
 }
 function addChallenge(t, g, s, e, x = '') {
@@ -125,7 +132,7 @@ function challengeLine() {
   const c = activeChallenges().filter((x) => dk() >= x.s)[0];
   if (!c) return '';
   const st = challengeState(c);
-  return `<button class="ch-line" data-action="friends-open">${ic(st.won ? 'check' : 'flag')}<span class="grow">${esc(c.n)}</span><b>${c.t === 's' ? `${st.v} / ${c.g}` : c.t === 'v' ? `${kg(st.v)} / ${kg(c.g)} t` : `+${kg(st.v)} / ${kg(c.g)} %`}</b></button>`;
+  return `<button class="ch-line" data-action="friends-open">${ic(st.won ? 'check' : 'flag')}<span class="grow">${esc(c.n)}</span><b>${c.t === 's' ? `${st.v} / ${c.g}` : c.t === 'v' ? `${kg(st.v)} / ${kg(c.g)} t` : c.t === 'c' ? `${st.v} / ${c.g} min` : `+${kg(st.v)} / ${kg(c.g)} %`}</b></button>`;
 }
 function openChallenge(id) {
   const c = social().challenges.find((x) => x.id === id); if (!c) return;
@@ -153,16 +160,18 @@ function openNewChallenge() {
   const m = monthSpan(), per = S.settings.perWeek || 3, days = daysBetween(m.s, m.e) + 1;
   const gS = Math.max(1, Math.round((per * days) / 7));
   const vol30 = periodStats(addDays(dk(), -29), dk()).vol / 1000, gV = Math.max(5, Math.round(vol30 * 1.1) || 20);
+  const gC = Math.max(60, Math.round((WHO_MIN * days) / 7 / 30) * 30);
   const lifts = [...new Set(S.templates.filter((t) => t.rotation).flatMap((t) => t.exercises.map((x) => x.name)))].filter((n) => bestE1rm(n)).slice(0, 12);
   openChoices('Nouveau défi', [
     { action: 'ch-pick', data: { t: 's', g: gS, s: m.s, e: m.e }, html: `<b>${challengeTitle('s', gS, m.s, m.e)}</b><span class="small muted">La régularité d'abord : une séance par jour compte</span>` },
     { action: 'ch-pick', data: { t: 'v', g: gV, s: dk(), e: addDays(dk(), 29) }, html: `<b>${challengeTitle('v', gV, dk(), addDays(dk(), 29))}</b><span class="small muted">Le total soulevé (séries × reps × charge)</span>` },
+    { action: 'ch-pick', data: { t: 'c', g: gC, s: m.s, e: m.e }, html: `<b>${challengeTitle('c', gC, m.s, m.e)}</b><span class="small muted">Séances cardio et sports notés : le repère santé est de 150 min par semaine</span>` },
     ...(lifts.length ? [{ action: 'ch-lift', html: '<b>+10 % de force sur un exercice</b><span class="small muted">En 6 semaines, chacun par rapport à son propre niveau</span>' }] : []),
   ]);
   UI.chLifts = lifts;
 }
 function pickChallenge(t, g, s, e, x = '') {
-  const cfg = { s: { step: 1, min: 1, max: 60, unit: 'séances', sub: chPeriodTxt(s, e) }, v: { step: 1, min: 1, max: 500, unit: 'tonnes', sub: chPeriodTxt(s, e) }, l: { step: 1, min: 2, max: 50, unit: '% de force', sub: `${x} · ${chPeriodTxt(s, e)}` } }[t];
+  const cfg = { s: { step: 1, min: 1, max: 60, unit: 'séances', sub: chPeriodTxt(s, e) }, v: { step: 1, min: 1, max: 500, unit: 'tonnes', sub: chPeriodTxt(s, e) }, l: { step: 1, min: 2, max: 50, unit: '% de force', sub: `${x} · ${chPeriodTxt(s, e)}` }, c: { step: 30, min: 30, max: 6000, unit: 'min de cardio', sub: chPeriodTxt(s, e) } }[t];
   openStepper({ title: 'Ton objectif', value: g, ok: 'Créer le défi', ...cfg,
     onOk: (v) => { const c = addChallenge(t, v, s, e, x); UI.tab = 'settings'; UI.editTpl = null; render(); openChallenge(c.id); toast('Défi créé'); } });
 }

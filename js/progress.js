@@ -25,6 +25,7 @@ function activityTab() {
     <div class="ag-legend small muted"><span><i></i>repos</span><span><i class="l1"></i>séance</span><span><i class="l2"></i>2 séances</span></div>
   </div>
   ${weekRecap()}
+  ${cardioCard()}
   ${monthCard()}
   ${historyCard()}`;
 }
@@ -37,8 +38,8 @@ function historyCard() {
       const rec = sessionRecords(s), vol = sessionVolume(s);
       return `<button class="hist-row" data-action="session-open" data-id="${s.id}">
         <span class="hist-day"><b>${fromKey(s.date).getDate()}</b><small>${fmtDate(s.date, { month: 'short' }).replace('.', '')}</small></span>
-        <span class="grow"><b>${esc(s.name)}</b><br><span class="small muted">${fmtDate(s.date, { weekday: 'long' })} · ${fmtMin(s.duration)}${vol ? ` · ${fmtTons(vol)}` : ''}</span></span>
-        ${rec ? `<span class="pill gold with-ic">${ic('trophy')}${rec}</span>` : ''}${ic('chevR', 'chev')}</button>`;
+        <span class="grow"><b>${esc(s.name)}</b><br><span class="small muted">${fmtDate(s.date, { weekday: 'long' })} · ${fmtMin(s.duration)}${vol ? ` · ${fmtTons(vol)}` : ''}${s.cardio ? ` · ${s.cardio.km ? `${kg(s.cardio.km)} km · ` : ''}${s.cardio.kcal} kcal` : ''}</span></span>
+        ${rec ? `<span class="pill gold with-ic">${ic('trophy')}${rec}</span>` : ''}${s.cardio?.up ? `<span class="pill green with-ic">${ic('up')}palier</span>` : ''}${ic('chevR', 'chev')}</button>`;
     }).join('') : '<p class="empty">Aucune séance pour l\'instant.</p>'}
     ${all.length > shown.length ? `<button class="plain block" data-action="hist-more">Voir plus (${all.length - shown.length})</button>` : ''}
   </div>`;
@@ -139,7 +140,8 @@ function saveMeasures() {
 /* ---------- Détail d'une séance (depuis l'historique) ---------- */
 function openSession(id) {
   const s = S.sessions.find((x) => x.id === id); if (!s) return;
-  const icon = { done: ic('check', 'ok'), easy: ic('plus', 'blue'), fail: ic('x', 'warn'), skip: ic('skip', 'dim') };
+  if (s.cardio) { openCardioSession(s); return; }
+  const icon ={ done: ic('check', 'ok'), easy: ic('plus', 'blue'), fail: ic('x', 'warn'), skip: ic('skip', 'dim') };
   const vol = sessionVolume(s);
   $('#sheet-title').textContent = s.name;
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin-top:2px">${fmtDate(s.date, { weekday: 'long', day: 'numeric', month: 'long' })}${s.end ? ` · ${new Date(s.end).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : ''}</p>
@@ -150,6 +152,24 @@ function openSession(id) {
     </div>
     ${s.results.map((r) => `<div class="list-item">${muscleBadge(groupOf(r.name), 28)}<span class="grow"><span class="with-ic">${esc(r.name)}${r.record ? ic('trophy', 'gold') : ''}</span><br>
       <span class="small muted">${r.outcome === 'skip' ? 'passé' : `${r.sets} × ${r.outcome === 'fail' || r.outcome === 'easy' ? `${r.actual ?? r.reps}` : r.reps}${r.w ? ` · ${kg(r.w)} kg` : ''}`}</span></span>${icon[r.outcome] || ''}</div>`).join('')}
+    <button class="primary block with-ic" data-action="session-share" data-id="${s.id}" style="margin-top:16px">${ic('share')}Partager</button>
+    <button class="plain block danger-text" data-action="session-del" data-id="${s.id}">Supprimer cette séance</button>`;
+  showSheet();
+}
+
+/** Détail d'une séance cardio : durée, calories, distance, parcours, palier et ressenti. */
+function openCardioSession(s) {
+  const c = s.cardio, T = trackOf(c.track), pace = paceTxt(c.act, s.duration, c.km);
+  const feel = { easy: 'Facile', ok: 'Bien', hard: 'Trop dur' }[c.feel] || '–';
+  $('#sheet-title').textContent = s.name;
+  $('#sheet-body').innerHTML = `<p class="small muted center" style="margin-top:2px">${fmtDate(s.date, { weekday: 'long', day: 'numeric', month: 'long' })}${s.end ? ` · ${new Date(s.end).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : ''}</p>
+    <div class="stats three" style="margin:14px 0 6px">
+      <div class="stat"><b>${Math.max(1, Math.round((s.duration || 0) / 60))}<small>min</small></b><span>d'effort</span></div>
+      <div class="stat good"><b>${c.kcal}<small>kcal</small></b><span>brûlées</span></div>
+      ${c.km ? `<div class="stat"><b>${kg(c.km)}<small>km</small></b><span>${pace || 'distance'}</span></div>` : `<div class="stat"><b>${(c.mod || 0) + (c.vig || 0)}<small>min</small></b><span>soutenues</span></div>`}
+    </div>
+    <div class="list-item"><span class="cd-ic sm">${ic(CARDIO[c.act]?.icon || 'heart')}</span><span class="grow"><b>${esc(T.name)}</b><br><span class="small muted">palier ${c.stage + 1} / ${c.n || T.stages.length} · ${esc(stageTxt(c.track, c.stage))}</span></span></div>
+    <div class="list-item"><span class="grow">Ressenti</span><b>${feel}${c.full ? '' : ' · arrêtée avant la fin'}</b></div>
     <button class="primary block with-ic" data-action="session-share" data-id="${s.id}" style="margin-top:16px">${ic('share')}Partager</button>
     <button class="plain block danger-text" data-action="session-del" data-id="${s.id}">Supprimer cette séance</button>`;
   showSheet();
@@ -172,7 +192,7 @@ function weekRecap() {
   const today = dk(), ws = weekStart(today);
   const ss = S.sessions.filter((s) => s.date >= ws);
   const res = ss.flatMap((s) => s.results);
-  const ups = res.filter((r) => r.next === 'weight' || r.next === 'reps' || r.next === 'range').length;
+  const ups = res.filter((r) => r.next === 'weight' || r.next === 'reps' || r.next === 'range').length + ss.filter((s) => s.cardio?.up).length;
   const recs = res.filter((r) => r.record).length;
   const a = avg7(today), b = avg7(addDays(today, -7));
   const dW = a != null && b != null ? a - b : null;
