@@ -141,7 +141,7 @@ En plus, l'app garde toute seule une copie de la veille sur le téléphone : si 
 - Un nouvel utilisateur voit un mot d'accueil dans Progrès plutôt que des tableaux vides. La carte Poids de l'accueil ouvre directement Progrès › Corps.
 
 ### Apparence
-- Identité « Aurore » : des cartes en verre dépoli posées sur une aurore qui bouge lentement. L'aurore prend les couleurs des muscles de la séance (accueil : la prochaine séance ; en séance : l'exercice en cours), et respire pendant le repos. Le reste de l'interface reste noir et blanc : la couleur dit seulement quelle séance c'est. Le reflet des cartes suit le doigt ; toucher le fond fait partir une onde de lumière.
+- Identité « Aurore » : des cartes en verre dépoli posées sur une aurore qui bouge lentement. L'aurore prend les couleurs des muscles de la séance (accueil : la prochaine séance ; en séance : l'exercice en cours), et respire pendant le repos. Le reste de l'interface reste noir et blanc : la couleur dit seulement quelle séance c'est. Le fond reste discret, derrière le contenu ; le reflet des cartes suit le doigt.
 - Fond animé et objets 3D en WebGL (`js/fx.js`, sans bibliothèque) : une seule boucle d'animation, à 30 images par seconde pour le fond, en pause hors écran et app cachée. Il se fige si le téléphone demande moins d'animations, se coupe dans Réglages > Général > Fond animé, et sans WebGL l'app garde des halos en CSS.
 - Thème clair ou sombre : « Auto » suit le réglage du téléphone, ou on le force dans Réglages > Général > Thème.
 - Police Inter intégrée à l'app (licence SIL OFL) : même rendu hors ligne, aucun appel à Google.

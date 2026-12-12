@@ -82,11 +82,11 @@ const FX = (() => {
   }
   function setColors(cs, list) { cs.from = cs.cur.map((c) => c.slice()); cs.to = list.map(hex); cs.k = 0; }
 
-  /* ======================= Fond : aurore + bulles de verre ======================= */
+  /* ======================= Fond : aurore ======================= */
   const FS_AURORA = `precision highp float;
 varying vec2 vUv;
 uniform vec2 uRes; uniform float uTime, uDark, uFocus, uEnergy;
-uniform vec3 uC1, uC2, uC3; uniform vec2 uPtr; uniform vec3 uTap;
+uniform vec3 uC1, uC2, uC3; uniform vec2 uPtr;
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float noise(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3. - 2. * f);
   return mix(mix(h21(i), h21(i + vec2(1., 0.)), u.x), mix(h21(i + vec2(0., 1.)), h21(i + vec2(1., 1.)), u.x), u.y); }
@@ -106,52 +106,21 @@ vec4 glow(vec2 p){
   float cur = .58 + .42 * sin(q.x * 24. + w.y * 7. + t * .3);
   float calm = mix(.42, 1., smoothstep(.97, .8, p.y));          /* en-tête plus calme : le texte reste lisible */
   float a1 = 1. - exp(-g1 * cur * 2.1), a2 = 1. - exp(-g2 * cur * 2.1), a3 = 1. - exp(-g3 * cur * 2.);
-  float rip = 0.;
-  float age = uTime - uTap.z;
-  if (age < 2.5) {
-    float d = length(p - vec2((uTap.x - .5) * uRes.x / uRes.y, uTap.y));
-    rip = exp(-pow((d - age * .42) * 15., 2.)) * exp(-age * 1.7);
-  }
   float k = calm * uEnergy;
   vec3 add = (uC1 * a1 + uC2 * a2 + uC3 * a3) * k;               /* les couleurs s'additionnent : jamais de brun */
   float amt = clamp((a1 + a2 + a3) * k, 0., 1.);
   vec3 hue = add / max((a1 + a2 + a3) * k, 1e-4);
-  return vec4(uDark > .5 ? add * .92 : hue, amt + rip * .45);
+  return vec4(uDark > .5 ? add * .75 : hue, amt);
 }
 vec3 paint(vec4 L){
   if (uDark > .5) return vec3(.018, .017, .022) + L.rgb + L.a * 0. ;
-  return mix(vec3(.957, .952, .968), mix(L.rgb, vec3(1.), .2), min(L.a, 1.) * .56);
+  return mix(vec3(.957, .952, .968), mix(L.rgb, vec3(1.), .25), min(L.a, 1.) * .42);
 }
 vec3 scene(vec2 p){ return paint(glow(p)); }
 void main(){
   float asp = uRes.x / uRes.y;
   vec2 p = vec2((vUv.x - .5) * asp, vUv.y);
   vec3 col = scene(p);
-  float px = 1.6 / uRes.y;
-  for (int i = 0; i < 2; i++) {
-    float fi = float(i);
-    float ph = fract(.15 + fi * .52 + uTime * mix(.011, .016, fi));
-    float life = smoothstep(0., .12, ph) * smoothstep(1., .86, ph);
-    float R = mix(.052, .034, fi) * (.55 + .45 * life);
-    vec2 oc = vec2(mix(-.13, .14, fi) * asp / .45 + .02 * sin(uTime * .3 + fi * 3.), .1 + .7 * ph);
-    oc += (uPtr - .5) * vec2(.035, .025) * (1. + fi);
-    vec2 dv = (p - oc) / R;
-    float d = length(dv);
-    if (d < 1. + px / R) {
-      float z = sqrt(max(0., 1. - d * d));
-      vec3 n = vec3(dv, z);
-      vec3 rc = vec3(scene(oc - dv * R * 1.25).r, scene(oc - dv * R * 1.35).g, scene(oc - dv * R * 1.45).b);
-      float fr = pow(1. - z, 3.);
-      vec3 b = rc * (uDark > .5 ? 1.25 : 1.02) + fr * (uDark > .5 ? .32 : .2);
-      b += pow(max(dot(n, normalize(vec3(-.45, .55, .7))), 0.), 70.) * .95;
-      b += pow(max(dot(n, normalize(vec3(.6, -.5, .45))), 0.), 30.) * .18;
-      float rim = smoothstep(.8, 1., d);
-      b = uDark > .5 ? b + rim * .1 : mix(b, b * .84, rim);
-      float a = (1. - smoothstep(1. - px / R, 1. + px / R, d)) * life;
-      if (uDark > .5) a *= smoothstep(.04, .45, glow(oc).a);   /* en sombre, une bulle sans lumière derrière ferait un trou noir */
-      col = mix(col, b, a);
-    }
-  }
   col += (h21(gl_FragCoord.xy + fract(uTime) * 61.) - .5) / 200.;
   gl_FragColor = vec4(col, 1.);
 }`;
@@ -162,7 +131,7 @@ void main(){
     const { gl, U } = P;
     const host = o.host || canvas.parentElement;
     const s = { t: o.seed ?? Math.random() * 40, cs: colors(o.colors), dark: o.dark ? 1 : 0, focus: o.focus ?? 0.72, focusT: o.focus ?? 0.72,
-      ptr: [0.5, 0.5], ptrT: [0.5, 0.5], tap: [0.5, 0.5, -9], acc: 1, breathe: !!o.breathe, energy: 1, level: o.energy ?? 1, levelT: o.energy ?? 1 };
+      ptr: [0.5, 0.5], ptrT: [0.5, 0.5], acc: 1, breathe: !!o.breathe, energy: 1, level: o.energy ?? 1, levelT: o.energy ?? 1 };
     const win = host === window;
     const rel = (e) => {
       const r = win ? { left: 0, top: 0, width: innerWidth, height: innerHeight } : host.getBoundingClientRect();
@@ -170,7 +139,6 @@ void main(){
     };
     host.addEventListener('pointermove', (e) => { s.ptrT = rel(e); kick(); }, { passive: true });
     (win ? document.documentElement : host).addEventListener('pointerleave', () => { s.ptrT = [0.5, 0.5]; kick(); });
-    host.addEventListener('pointerdown', (e) => { if (!reduced) { s.tap = [...rel(e), s.t]; kick(); } }, { passive: true });
     const it = {
       set colors(list) { setColors(s.cs, list); kick(); },
       set focus(v) { s.focusT = v; kick(); },
@@ -197,7 +165,7 @@ void main(){
         gl.uniform2f(U.uRes, canvas.width, canvas.height);
         gl.uniform1f(U.uTime, s.t); gl.uniform1f(U.uDark, s.dark); gl.uniform1f(U.uFocus, s.focus); gl.uniform1f(U.uEnergy, s.energy);
         gl.uniform3fv(U.uC1, c1); gl.uniform3fv(U.uC2, c2); gl.uniform3fv(U.uC3, c3);
-        gl.uniform2f(U.uPtr, s.ptr[0], s.ptr[1]); gl.uniform3f(U.uTap, s.tap[0], s.tap[1], s.tap[2]);
+        gl.uniform2f(U.uPtr, s.ptr[0], s.ptr[1]);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         return more;
       },
@@ -424,14 +392,14 @@ function ambient() {
   if (!on) { if (AMB.bg) AMB.bg.energy = 0; return; }
   const dark = document.documentElement.classList.contains('dark');
   const scr = document.body.dataset.screen || 'home';
-  let cols, focus = 0.84, energy = 0.55, groups = [];
+  let cols, focus = 0.86, energy = 0.32, groups = [];
   if (scr === 'session' && S.active) {
     const a = S.active, i = UI.open ?? a.items.findIndex((it) => !it.outcome);
     groups = [...new Set(a.items.slice(Math.max(0, i)).concat(a.items).map((x) => groupOf(x.name)).filter(Boolean))];
-    cols = auraOf(groups, dark); focus = 0.64; energy = 0.95;
+    cols = auraOf(groups, dark); focus = 0.66; energy = 0.55;
   } else if (scr === 'home') {
     groups = tplGroups(nextTemplate());
-    cols = auraOf(groups, dark); focus = 0.76; energy = 1;
+    cols = auraOf(groups, dark); focus = 0.78; energy = 0.62;
   } else cols = (AURA_SCREEN[scr] || AURA_SCREEN.settings)[dark ? 1 : 0];
   const root = document.documentElement.style;
   root.setProperty('--a1', cols[0]); root.setProperty('--a2', cols[1]); root.setProperty('--a3', cols[2]);
