@@ -47,7 +47,7 @@ const FX = (() => {
   /* ---------- une seule boucle pour tous les effets, en pause hors écran ---------- */
   const items = new Set();
   const DOM = typeof IntersectionObserver === 'function' && typeof ResizeObserver === 'function' && typeof requestAnimationFrame === 'function';
-  if (!DOM) return { aurora: () => null, glass: () => null, reduced: true, ok: false };
+  if (!DOM) return { aurora: () => null, glass: () => null, mesh: () => null, reduced: true, ok: false };
   const rq = matchMedia('(prefers-reduced-motion: reduce)');
   let reduced = rq.matches;
   rq.addEventListener?.('change', () => { reduced = rq.matches; items.forEach((it) => { it.dirty = true; }); kick(); });
@@ -75,7 +75,7 @@ const FX = (() => {
   function colors(list) { return { cur: list.map(hex), from: null, to: null, k: 1 }; }
   function stepColors(cs, dt) {
     if (cs.k >= 1) return false;
-    cs.k = Math.min(1, cs.k + dt / 0.8);
+    cs.k = Math.min(1, cs.k + dt / 0.45);
     const e = ease(cs.k);
     cs.cur = cs.to.map((c, i) => lerp3(cs.from[i], c, e));
     return true;
@@ -114,7 +114,7 @@ vec4 glow(vec2 p){
 }
 vec3 paint(vec4 L){
   /* sombre : lumière plus douce et un peu désaturée, pour rester derrière le contenu */
-  if (uDark > .5) { vec3 c = L.rgb * .55; return vec3(.018, .017, .022) + mix(c, vec3(dot(c, vec3(.333))), .22); }
+  if (uDark > .5) { vec3 c = L.rgb * .36; return vec3(.018, .017, .022) + mix(c, vec3(dot(c, vec3(.333))), .32); }
   return mix(vec3(.957, .952, .968), mix(L.rgb, vec3(1.), .25), min(L.a, 1.) * .42);
 }
 vec3 scene(vec2 p){ return paint(glow(p)); }
@@ -148,7 +148,7 @@ void main(){
       set dark(v) { s.dark = v ? 1 : 0; it.dirty = true; kick(); },
       frame(dt) {
         let more = stepColors(s.cs, dt);
-        const kk = 1 - Math.exp(-dt * 2.2);
+        const kk = 1 - Math.exp(-dt * 7);
         if (Math.abs(s.focusT - s.focus) + Math.abs(s.levelT - s.level) > 0.002) more = true;
         s.focus += (s.focusT - s.focus) * kk; s.level += (s.levelT - s.level) * kk;
         const k = 1 - Math.exp(-dt * 2.5);
@@ -159,7 +159,8 @@ void main(){
         s.energy = s.level * (s.breathe && !reduced ? 0.86 + 0.14 * Math.sin(s.t * 1.1) : 1);
         s.acc += dt;
         if (!more && !it.dirty) return false;
-        if (s.acc < 1 / 30 && !it.dirty) return true;       // 30 images/s suffisent pour un fond flou
+        const moving = s.cs.k < 1 || Math.abs(s.focusT - s.focus) + Math.abs(s.levelT - s.level) > 0.01;
+        if (s.acc < (moving ? 0 : 1 / 30) && !it.dirty) return true;       // 30 images/s suffisent pour un fond flou immobile
         s.acc = 0; it.dirty = false;
         fit(canvas, gl, o.scale || 0.5, 2);
         const [c1, c2, c3] = s.cs.cur;
@@ -346,8 +347,109 @@ void main(){
     return add(it, canvas);
   }
 
+  /* ======================= Modèle 3D (emblèmes de rang) =======================
+     Triangles exportés de Blender (icons/rangs/<rang>.bin), métal éclairé par un studio, gemme lumineuse.
+     Se fait tourner librement au doigt (deux axes), avec de l'élan ; tourne doucement seul sinon. */
+  const VS_MESH = `attribute vec3 aP; attribute vec3 aN; attribute float aM;
+uniform mat3 uR; uniform float uAsp, uDist, uF, uScale; varying vec3 vN, vV; varying float vM;
+void main(){
+  vec3 p = uR * (aP * 1.6) * uScale; vN = uR * aN; vM = aM;
+  vec3 eye = vec3(0., 0., uDist); vV = normalize(p - eye);
+  float z = uDist - p.z, n = uDist - 2.2, f = uDist + 2.2;
+  gl_Position = vec4(p.x * uF / uAsp, p.y * uF, ((z - n) / (f - n) * 2. - 1.) * z, z);
+}`;
+  const FS_MESH = `precision highp float;
+varying vec3 vN, vV; varying float vM; uniform vec3 uC1, uC2, uG;
+vec3 env(vec3 d){
+  vec3 c = mix(vec3(.1, .1, .12), vec3(.42, .42, .46), smoothstep(-.6, .8, d.y));
+  c += smoothstep(.6, .9, dot(d, normalize(vec3(-.5, .62, .6)))) * 3.6;
+  c += smoothstep(.07, .0, abs(d.x - .74)) * step(-.25, d.y) * 1.8;
+  c += smoothstep(.07, .0, abs(d.x + .8)) * 1.4 * mix(uG, vec3(1.), .3);
+  c += smoothstep(.85, .97, d.y) * 1.6;
+  c += smoothstep(.1, .95, d.z) * .3;
+  return c;
+}
+void main(){
+  vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
+  vec3 v = normalize(vV), r = reflect(v, n);
+  float fr = pow(1. - clamp(dot(-v, n), 0., 1.), 5.);
+  vec3 col;
+  if (vM > 1.5) {
+    col = uG * (1.15 + .5 * fr) + env(r) * .35 * (.3 + fr) + pow(max(dot(r, normalize(vec3(-.5, .62, .6))), 0.), 80.) * 1.4;
+  } else {
+    vec3 base = vM < .5 ? uC1 : uC2;
+    col = base * (env(r) * mix(.85, 1.2, fr) + .06) + mix(base, vec3(1.), .6) * pow(max(dot(r, normalize(vec3(-.5, .62, .6))), 0.), 60.) * .9;
+  }
+  vec3 k = max(col - .82, 0.); col = min(col, .82) + .18 * (1. - exp(-k / .18));
+  gl_FragColor = vec4(col, 1.);
+}`;
+  function mesh(canvas, o) {
+    const gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: true, depth: true, powerPreference: 'low-power' });
+    if (!gl) return null;
+    const sh = (t, src) => { const x = gl.createShader(t); gl.shaderSource(x, src); gl.compileShader(x); return gl.getShaderParameter(x, gl.COMPILE_STATUS) ? x : (console.info('FX mesh', gl.getShaderInfoLog(x)), null); };
+    const vs = sh(gl.VERTEX_SHADER, VS_MESH), fs = sh(gl.FRAGMENT_SHADER, FS_MESH);
+    if (!vs || !fs) return null;
+    const pr = gl.createProgram(); gl.attachShader(pr, vs); gl.attachShader(pr, fs); gl.linkProgram(pr);
+    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return null;
+    gl.useProgram(pr);
+    const U = {}; ['uR', 'uAsp', 'uDist', 'uF', 'uScale', 'uC1', 'uC2', 'uG'].forEach((n) => { U[n] = gl.getUniformLocation(pr, n); });
+    const A = { p: gl.getAttribLocation(pr, 'aP'), n: gl.getAttribLocation(pr, 'aN'), m: gl.getAttribLocation(pr, 'aM') };
+    const s = { yaw: -0.35, pitch: 0.12, vy: 0.5, vp: 0, drag: false, lx: 0, ly: 0, lt: 0, n: 0, big: false, ready: false, pop: 0, cols: o.colors.map(hex) };
+    const IDLE = 0.45;
+    canvas.style.touchAction = 'none';
+    canvas.addEventListener('pointerdown', (e) => { s.drag = true; s.lx = e.clientX; s.ly = e.clientY; s.lt = performance.now(); canvas.setPointerCapture(e.pointerId); canvas.classList.add('grab'); e.stopPropagation(); kick(); });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!s.drag) return;
+      const now = performance.now(), dtm = Math.max(8, now - s.lt) / 1000, dx = e.clientX - s.lx, dy = e.clientY - s.ly;
+      s.yaw += dx * 0.012; s.pitch = Math.max(-1.3, Math.min(1.3, s.pitch + dy * 0.012));
+      s.vy = (dx * 0.012) / dtm; s.vp = (dy * 0.012) / dtm; s.lx = e.clientX; s.ly = e.clientY; s.lt = now; it.dirty = true; kick();
+    });
+    const up = () => { s.drag = false; canvas.classList.remove('grab'); kick(); };
+    canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+    fetch(o.url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status))).then((buf) => {
+      const dv = new DataView(buf), nv = dv.getUint32(0, true), ni = dv.getUint32(4, true);
+      s.big = nv > 65535;
+      if (s.big && !gl.getExtension('OES_element_index_uint')) throw new Error('index 32 bits');
+      const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(buf, 8, nv * 10), gl.STATIC_DRAW);
+      const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, s.big ? new Uint32Array(buf.slice(8 + nv * 10)) : new Uint16Array(buf.slice(8 + nv * 10, 8 + nv * 10 + ni * 2)), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(A.p); gl.vertexAttribPointer(A.p, 3, gl.SHORT, true, 10, 0);
+      gl.enableVertexAttribArray(A.n); gl.vertexAttribPointer(A.n, 3, gl.BYTE, true, 10, 6);
+      gl.enableVertexAttribArray(A.m); gl.vertexAttribPointer(A.m, 1, gl.UNSIGNED_BYTE, false, 10, 9);
+      gl.enable(gl.DEPTH_TEST); gl.clearColor(0, 0, 0, 0);
+      s.n = ni; s.ready = true; it.dirty = true; kick();
+      o.onready?.();
+    }).catch(() => o.onfail?.());
+    const it = {
+      frame(dt) {
+        if (!s.ready) return false;
+        let more = false;
+        const idle = reduced ? 0 : IDLE;
+        if (!s.drag) {
+          s.yaw += s.vy * dt; s.pitch += s.vp * dt;
+          s.vy += (idle - s.vy) * Math.min(1, dt * 1.4); s.vp *= Math.exp(-dt * 3.5);
+          s.pitch += (0.12 - s.pitch) * Math.min(1, dt * 1.2);
+          if (Math.abs(s.vy - idle) > 0.004 || Math.abs(s.vp) > 0.004 || Math.abs(0.12 - s.pitch) > 0.002) more = true;
+        } else more = true;
+        if (!reduced) more = true;
+        if (s.pop < 1) { s.pop = Math.min(1, s.pop + dt / 0.6); more = true; }
+        if (!more && !it.dirty) return false;
+        it.dirty = false;
+        fit(canvas, gl, 1, 2);
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        const k = s.pop, sc = 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2);
+        gl.uniformMatrix3fv(U.uR, false, rot(s.yaw, s.pitch, 0));
+        gl.uniform1f(U.uAsp, canvas.width / canvas.height); gl.uniform1f(U.uDist, 5.2); gl.uniform1f(U.uF, 3.4); gl.uniform1f(U.uScale, 1.55 * sc);
+        gl.uniform3fv(U.uC1, s.cols[0]); gl.uniform3fv(U.uC2, s.cols[1]); gl.uniform3fv(U.uG, s.cols[2]);
+        gl.drawElements(gl.TRIANGLES, s.n, s.big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, 0);
+        return more;
+      },
+    };
+    return add(it, canvas);
+  }
+
   return {
-    aurora, glass, ok: true,
+    aurora, glass, mesh, ok: true,
     get reduced() { return reduced; },
     set reduced(v) { reduced = !!v; items.forEach((it) => { it.dirty = true; }); kick(); },
   };
@@ -471,40 +573,20 @@ if (FX.ok && typeof MutationObserver === 'function') {
   }, { passive: true });
 }
 
+
 /* =========================================================
-   Emblème qui tourne (écran du rang) : 36 vues rendues dans Blender, rangées en grille 6 × 6
-   dans icons/rangs/tour-<rang>.webp. Il tourne lentement tout seul et se fait pivoter du doigt.
+   Emblème en vraie 3D sur l'écran du rang (modèle icons/rangs/<rang>.bin, temps réel)
    ========================================================= */
-const SPIN = { el: null, f: 0, v: 0, raf: 0, last: 0, drag: false, lx: 0 };
 function mountSpin() {
-  if (typeof Image !== 'function') return;
-  const box = typeof document !== 'undefined' && document.querySelector('.rank-spin');
+  if (!FX.ok) return;
+  const box = document.querySelector('.rank-spin');
   if (!box || box.dataset.ready) return;
   box.dataset.ready = '1';
-  const img = new Image();
-  img.onload = () => {
-    if (!box.isConnected) return;
-    const sp = document.createElement('div');
-    sp.className = 'spin-sprite';
-    sp.style.backgroundImage = `url(${img.src})`;
-    box.prepend(sp);
-    box.classList.add('spinning');
-    Object.assign(SPIN, { el: sp, f: 0, v: 0 });
-    const reduce = (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) || S.settings.fx === false;
-    const draw = () => { const k = ((Math.round(SPIN.f) % 36) + 36) % 36; sp.style.backgroundPosition = `${(k % 6) * 20}% ${Math.floor(k / 6) * 20}%`; };
-    const tick = (now) => {
-      if (!sp.isConnected) { SPIN.raf = 0; return; }
-      const dt = Math.min(0.05, (now - (SPIN.last || now)) / 1000); SPIN.last = now;
-      if (!SPIN.drag) { SPIN.f += (SPIN.v + (reduce ? 0 : 6)) * dt; SPIN.v *= Math.exp(-dt * 2.5); }
-      draw();
-      SPIN.raf = document.hidden ? 0 : requestAnimationFrame(tick);
-    };
-    box.addEventListener('pointerdown', (e) => { SPIN.drag = true; SPIN.lx = e.clientX; box.setPointerCapture(e.pointerId); });
-    box.addEventListener('pointermove', (e) => { if (!SPIN.drag) return; const dx = e.clientX - SPIN.lx; SPIN.lx = e.clientX; SPIN.f -= dx / 7; SPIN.v = -dx * 4; draw(); });
-    const up = () => { SPIN.drag = false; };
-    box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden && !SPIN.raf && sp.isConnected) { SPIN.last = 0; SPIN.raf = requestAnimationFrame(tick); } });
-    draw(); SPIN.last = 0; cancelAnimationFrame(SPIN.raf); SPIN.raf = requestAnimationFrame(tick);
-  };
-  img.src = `icons/rangs/tour-${box.dataset.spin}.webp`;
+  const t = +box.dataset.tier || 0;
+  const cv = document.createElement('canvas');
+  cv.setAttribute('aria-hidden', 'true');
+  box.prepend(cv);
+  const m = FX.mesh(cv, { url: `icons/rangs/${RANK_IMG[t]}.bin`, colors: RANK_3D[t],
+    onready: () => box.classList.add('spinning'), onfail: () => cv.remove() });
+  if (!m) cv.remove();
 }

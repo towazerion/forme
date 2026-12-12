@@ -1632,3 +1632,54 @@ button.primary:disabled, html.dark button.primary:disabled { background: var(--f
   filter: drop-shadow(0 14px 22px color-mix(in srgb, var(--rk) 45%, transparent)); }
 .rank-spin.spinning .emblem > img { visibility: hidden; }
 .rank-spin .emblem { pointer-events: none; }
+
+/* =========================================================
+   v40 : pages qui glissent latéralement (selon le sens), balayage au doigt entre onglets, micro-animations
+   ========================================================= */
+:root { --pager: cubic-bezier(.22, .8, .24, 1); }
+main { touch-action: pan-y; }
+.page-out { position: fixed; left: 0; right: 0; z-index: 2; pointer-events: none; will-change: transform; }
+.page-out.fwd { animation: page-out-l .44s var(--pager) forwards; }
+.page-out.back { animation: page-out-r .44s var(--pager) forwards; }
+@keyframes page-out-l { to { transform: translate3d(-100%, 0, 0); } }
+@keyframes page-out-r { to { transform: translate3d(100%, 0, 0); } }
+@keyframes page-in-r { from { transform: translate3d(100%, 0, 0); } }
+@keyframes page-in-l { from { transform: translate3d(-100%, 0, 0); } }
+#view.enter-fwd, .topbar.page-fwd { animation: page-in-r .44s var(--pager) both; }
+#view.enter-back, .topbar.page-back { animation: page-in-l .44s var(--pager) both; }
+.topbar.page-fwd h1, .topbar.page-fwd .eyebrow, .topbar.page-back h1, .topbar.page-back .eyebrow { animation: none; }
+/* la page entière glisse : pas de cascade de cartes en plus */
+#view.enter-fwd > *, #view.enter-back > *, #view.enter-fwd > div > *, #view.enter-back > div > * { animation: none; }
+/* aperçu de l'onglet voisin pendant le balayage */
+.page-peek { position: fixed; left: 0; right: 0; top: 0; z-index: 2; pointer-events: none; will-change: transform; padding-bottom: 120px; }
+.page-peek .glass-fb { display: none; }
+#view, #topbar { will-change: auto; }
+
+/* Micro-animations : les anneaux du jour se remplissent, les jours de la semaine apparaissent un à un */
+@property --p { syntax: '<number>'; inherits: true; initial-value: 0; }
+@keyframes ring-fill { from { --p: 0; } }
+#view.enter .tk-ring::before, #view.enter-fwd .tk-ring::before, #view.enter-back .tk-ring::before { animation: ring-fill 1s var(--ease) .15s both; }
+@keyframes dot-in { from { transform: scale(0); } 70% { transform: scale(1.25); } }
+#view.enter .week .dot.done, #view.enter-fwd .week .dot.done, #view.enter-back .week .dot.done { animation: dot-in .5s var(--spring) both; }
+#view .week > div:nth-child(2) .dot { animation-delay: .04s; } #view .week > div:nth-child(3) .dot { animation-delay: .08s; }
+#view .week > div:nth-child(4) .dot { animation-delay: .12s; } #view .week > div:nth-child(5) .dot { animation-delay: .16s; }
+#view .week > div:nth-child(6) .dot { animation-delay: .2s; } #view .week > div:nth-child(7) .dot { animation-delay: .24s; }
+/* la flamme de la série respire doucement quand elle est allumée */
+.streak-hero.on .flame-b { animation: flame-breathe 2.6s ease-in-out infinite; }
+@keyframes flame-breathe { 50% { box-shadow: 0 10px 24px -6px rgba(255, 110, 30, .85), inset 0 1px 0 rgba(255, 255, 255, .45); transform: scale(1.04); } }
+/* lignes de réglages et de détails : la flèche tourne, le contenu descend */
+.set-b, .ex-det-b { animation: drop-in .32s var(--ease) both; }
+@keyframes drop-in { from { opacity: 0; transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) {
+  .page-out { display: none; }
+  #view.enter-fwd, #view.enter-back, .topbar.page-fwd, .topbar.page-back, .streak-hero.on .flame-b { animation: none; }
+}
+/* les couleurs du moment (boutons, lueurs, barres) changent en fondu, au même rythme que le fond et le glissement de page */
+@property --a1 { syntax: '<color>'; inherits: true; initial-value: #ff5d73; }
+@property --a2 { syntax: '<color>'; inherits: true; initial-value: #ff9a3d; }
+@property --a3 { syntax: '<color>'; inherits: true; initial-value: #ffc247; }
+:root { transition: --a1 .45s var(--pager), --a2 .45s var(--pager), --a3 .45s var(--pager); }
+/* emblème en vraie 3D (remplace la suite d'images) */
+.rank-spin { touch-action: none; }
+.rank-spin > canvas { position: absolute; inset: -12%; width: 124%; height: 124%; cursor: grab; filter: drop-shadow(0 16px 24px color-mix(in srgb, var(--rk) 45%, transparent)); animation: fade .5s var(--ease); }
+.rank-spin > canvas.grab { cursor: grabbing; }

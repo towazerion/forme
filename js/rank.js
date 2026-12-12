@@ -112,6 +112,8 @@ function nextRank(r) {
    et un tour complet (36 vues) dans icons/rangs/tour-<rang>.webp pour l'écran du rang (js/fx.js).
    div (III, II, I) : 1 à 3 chevrons sous l'emblème. */
 const RANK_IMG = ['bronze', 'argent', 'or', 'platine', 'diamant', 'elite'];
+/** Teintes du modèle 3D (écran du rang) : métal principal, métal secondaire, gemme. */
+const RANK_3D = [['#c9794a', '#8a532f', '#ff9a4a'], ['#d6dde6', '#98a4b4', '#a6d4ff'], ['#f7cd66', '#c4943a', '#ffe27a'], ['#7fd8cd', '#4a9c98', '#8ffff0'], ['#a4b2ff', '#6d73c8', '#b7e3ff'], ['#c69aff', '#f3cf78', '#ff8ce0']];
 const emblemSrc = (t) => `icons/rangs/${RANK_IMG[t] || RANK_IMG[0]}.webp`;
 function emblem(t, size = 96, cls = '', div = '') {
   const mid = (RANK_TIERS[t] || RANK_TIERS[0]).c[1];

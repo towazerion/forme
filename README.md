@@ -74,7 +74,7 @@ Une promotion ouvre un écran plein de fête (ancien → nouvel emblème, confet
 
 Badge en haut de l'accueil ; un appui ouvre l'écran Rang.
 
-**Rangs :** Bronze, Argent, Or, Platine et Diamant, chacun avec 3 niveaux (III → I) de 100 points. Puis Élite, à 1500 points. Chaque rang a son emblème, rendu en 3D dans Blender : un blason ailé en métal avec, au centre, le chevron du logo en gemme lumineuse. Les ornements se multiplient d'un rang à l'autre (Bronze : une paire de lames ; Argent : + aile en V ; Or : + couronne ; Platine : + lames et gemmes ; Diamant : + pointe ; Élite : + anneau doré). Des chevrons sous l'emblème indiquent le niveau (III, II, I). Images de face dans `icons/rangs/<rang>.webp` ; sur l'écran du rang, l'emblème tourne lentement et se fait pivoter du doigt (36 vues dans `icons/rangs/tour-<rang>.webp`, chargées seulement pour ton rang). Sources des rendus : `forme-refs/blender/rangs.py` et `rangs_blender.py`, hors du dépôt.
+**Rangs :** Bronze, Argent, Or, Platine et Diamant, chacun avec 3 niveaux (III → I) de 100 points. Puis Élite, à 1500 points. Chaque rang a son emblème, rendu en 3D dans Blender : un blason ailé en métal avec, au centre, le chevron du logo en gemme lumineuse. Les ornements se multiplient d'un rang à l'autre (Bronze : une paire de lames ; Argent : + aile en V ; Or : + couronne ; Platine : + lames et gemmes ; Diamant : + pointe ; Élite : + anneau doré). Des chevrons sous l'emblème indiquent le niveau (III, II, I). Images de face dans `icons/rangs/<rang>.webp`. Sur l'écran du rang, l'emblème est un vrai modèle 3D affiché en temps réel (`icons/rangs/<rang>.bin`, 19 à 83 Ko, triangles exportés de Blender, métal éclairé en studio et gemme lumineuse) : il tourne doucement seul et se fait pivoter librement du doigt, avec de l'élan. Sources : `forme-refs/blender/rangs.py`, `rangs_blender.py` (rendus) et `rangs_export.py` (modèles), hors du dépôt.
 
 **Points gagnés :**
 - séance : +20 (une par jour) ;
@@ -136,6 +136,8 @@ C'est le seul endroit où l'on modifie quelque chose :
 En plus, l'app garde toute seule une copie de la veille sur le téléphone : si les données deviennent illisibles (écriture coupée, batterie à plat), elle repart de cette copie.
 
 ### Navigation et gestes
+- **Changer d'onglet** : les pages glissent latéralement, dans le sens du déplacement (vers la gauche quand on avance d'Accueil vers Profil, vers la droite quand on recule). Un grand balayage horizontal du doigt passe à l'onglet voisin : la page suit le doigt et l'onglet suivant apparaît à côté ; au-delà d'un quart d'écran (ou d'un geste rapide), on change d'onglet, sinon tout revient. Aux extrémités, la page résiste. Pas de balayage pendant une séance ni sur les objets 3D, curseurs et champs.
+- Les couleurs du moment (fond, boutons, lueurs) changent en fondu au même rythme que le glissement.
 - **Bouton Retour d'Android** : il ferme d'abord ce qui est ouvert (feuille du bas, écran de fête, rang, édition d'une séance), puis ramène à l'accueil. L'app ne se quitte que depuis l'accueil. En séance, Retour demande avant de quitter. Échap fait de même au clavier.
 - **Feuilles du bas** : on peut les tirer vers le bas par la poignée ou le titre pour les fermer. Elles prennent le focus à l'ouverture et le rendent à la fermeture (clavier, lecteur d'écran).
 - Toucher l'onglet où l'on est déjà remonte en haut de l'écran. Les onglets de Progrès restent visibles pendant le défilement.

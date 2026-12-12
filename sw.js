@@ -1,9 +1,9 @@
 // Service worker : l'app s'ouvre tout de suite depuis le téléphone, même avec un mauvais réseau.
 // Une nouvelle version (VERSION changée) se télécharge en arrière-plan, puis l'app propose « Mettre à jour ».
 // Incrémenter VERSION à chaque mise à jour des fichiers.
-const VERSION = 'forme-v39';
+const VERSION = 'forme-v40';
 const FONTS = 'forme-fonts';
-const FILES = ['./', 'index.html', 'styles.css', 'js/foods.js', 'js/rank.js', 'js/core.js', 'js/ui.js', 'js/home.js', 'js/nutrition.js', 'js/session.js', 'js/stats.js', 'js/progress.js', 'js/share.js', 'js/qr.js', 'js/social.js', 'js/settings.js', 'js/fx.js', 'js/render.js', 'js/main.js', 'js/ciqual.js', 'manifest.webmanifest', 'fonts/inter-latin.woff2', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/rangs/bronze.webp', 'icons/rangs/argent.webp', 'icons/rangs/or.webp', 'icons/rangs/platine.webp', 'icons/rangs/diamant.webp', 'icons/rangs/elite.webp'];
+const FILES = ['./', 'index.html', 'styles.css', 'js/foods.js', 'js/rank.js', 'js/core.js', 'js/ui.js', 'js/home.js', 'js/nutrition.js', 'js/session.js', 'js/stats.js', 'js/progress.js', 'js/share.js', 'js/qr.js', 'js/social.js', 'js/settings.js', 'js/fx.js', 'js/render.js', 'js/main.js', 'js/ciqual.js', 'manifest.webmanifest', 'fonts/inter-latin.woff2', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/rangs/bronze.webp', 'icons/rangs/argent.webp', 'icons/rangs/or.webp', 'icons/rangs/platine.webp', 'icons/rangs/diamant.webp', 'icons/rangs/elite.webp', 'icons/rangs/bronze.bin', 'icons/rangs/argent.bin', 'icons/rangs/or.bin', 'icons/rangs/platine.bin', 'icons/rangs/diamant.bin', 'icons/rangs/elite.bin'];
 
 self.addEventListener('install', (e) => {
   // cache: 'reload' : on prend les fichiers frais sur le serveur, pas une vieille copie du navigateur
