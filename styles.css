@@ -1693,3 +1693,14 @@ main { touch-action: pan-y; }
 body.no-intro #view *, body.no-intro #topbar *, .page-peek *, .page-out * { animation: none !important; transition: none !important; }
 .topbar h1::after { transition: none; }
 .page-peek .rank-badge { position: absolute; }
+
+/* 0.4.5 : changement d'onglet sans « rechargement ».
+   La page arrive en un court glissement avec fondu (plus d'écran vide), et rien à l'intérieur ne s'anime :
+   avant, les animations coupées pendant 0,7 s repartaient de zéro ensuite (les cartes et le badge repassaient
+   par un fondu, comme si la page se rechargeait). Ces règles restent actives jusqu'à l'écran suivant. */
+@keyframes view-in-r { from { opacity: 0; transform: translate3d(22%, 0, 0); } }
+@keyframes view-in-l { from { opacity: 0; transform: translate3d(-22%, 0, 0); } }
+#view.enter-fwd, .topbar.page-fwd { animation: view-in-r .3s var(--pager) both; }
+#view.enter-back, .topbar.page-back { animation: view-in-l .3s var(--pager) both; }
+#view.enter-fwd *, #view.enter-back *, .topbar.page-fwd *, .topbar.page-back * { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { #view.enter-fwd, #view.enter-back, .topbar.page-fwd, .topbar.page-back { animation: none; } }

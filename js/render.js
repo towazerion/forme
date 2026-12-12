@@ -77,9 +77,6 @@ function render(scrollTop = false, anim = null) {
   let gone = null;
   if (leaving && LAST.key) { gone = [...v.childNodes]; gone.forEach((n) => n.remove()); }
   if (leaving && LAST.key && gone && gone.length) PAGES[LAST.key] = { nodes: gone, v: LAST.v, day: LAST.day };
-  // pendant un glissement (ou à l'arrivée d'un balayage) : pas d'animations d'entrée en plus, tout est déjà là
-  if (lateral || quietNext) quiet();
-  quietNext = false;
   const inSession = !!S.active || !!UI.summary;
   document.body.classList.toggle('in-session', inSession);
   document.body.dataset.screen = S.active ? 'session' : UI.summary ? 'summary' : UI.rank ? 'rank' : UI.tab;
@@ -177,11 +174,6 @@ window.addEventListener('scroll', () => releasePress(true), { passive: true });
    Pages : couleurs par page, et balayage au doigt d'un onglet à l'autre
    ========================================================= */
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-let quietNext = false, quietT = 0;
-function quiet() {
-  document.body.classList.add('no-intro');
-  clearTimeout(quietT); quietT = setTimeout(() => document.body.classList.remove('no-intro'), 700);
-}
 /** Couleurs d'une page, posées sur la page elle-même (la copie qui s'en va et l'aperçu gardent donc les leurs). */
 function pageColors(el, cols) {
   if (!el || !cols) return;
