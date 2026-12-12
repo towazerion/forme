@@ -1,6 +1,6 @@
 # Forme : coach de salle
 
-Logo : « Ogive », le chevron du haut s'enroule en anneau de progression et le second monte dessous, en verre (`icons/`, rendu Blender). Mascotte des écrans vides : Kettle, un petit kettlebell avec son bandeau (fonction `mascot()`).
+Logo : « Ogive », le chevron du haut s'enroule en anneau de progression et le second monte dessous, en verre (`icons/`, rendu Blender). Les écrans vides, le bilan et la présentation montrent l'objet en verre 3D de la séance (ou le logo sans WebGL).
 
 App web mobile installable (PWA) pour Android, sans dépendance ni serveur.
 - Données : sur l'appareil (localStorage, clé `forme.v3`).
@@ -58,7 +58,7 @@ Un exercice stagne quand il n'a battu aucune meilleure performance (charge × (1
 - **Dans Progrès**, une carte « À surveiller » liste les exercices concernés.
 
 ### Présentation
-Au premier lancement : 5 écrans de présentation, puis le choix du prénom. On peut les revoir depuis Réglages.
+Trois étapes au premier lancement : ce que fait l'app (logo), comment on s'en sert (« Série faite », « Trop facile », « Raté » et la progression automatique, avec l'haltère en verre à faire tourner), puis le profil (prénom, poids, objectif). « Passer » est toujours là ; on la revoit depuis Réglages.
 
 ### Progression (double progression)
 Chaque exercice a une fourchette de reps (min–max).

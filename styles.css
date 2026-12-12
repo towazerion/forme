@@ -1471,3 +1471,36 @@ html.dark .tab-ind { background: rgba(255, 255, 255, .15); box-shadow: inset 0 0
 /* Fond plus discret : reflet des cartes adouci */
 :root { --sheen: rgba(255, 255, 255, .42); }
 html.dark { --sheen: rgba(255, 255, 255, .07); }
+
+/* =========================================================
+   v33 : objets en verre partout où il y avait la mascotte, présentation et fêtes en sombre
+   ========================================================= */
+.glass-obj { position: relative; display: grid; place-items: center; }
+.glass-obj > canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; animation: fade .6s var(--ease);
+  filter: drop-shadow(0 16px 20px rgba(60, 30, 50, .22)); }
+html.dark .glass-obj > canvas { filter: drop-shadow(0 16px 22px rgba(0, 0, 0, .5)); }
+.glass-obj > canvas.grab { cursor: grabbing; }
+.glass-fb { display: block; }
+.glass-obj.has-gl > .glass-fb { display: none; }
+img.glass-fb, .ob-logo, .logo-mark { border-radius: 24%; box-shadow: 0 14px 30px -12px rgba(60, 20, 70, .45); }
+.hero-obj > .glass-fb { display: none; }
+.empty-obj { width: 132px; height: 132px; margin: -6px auto 2px; }
+.empty-obj > img.glass-fb { width: 84px; height: 84px; }
+.sum-obj { width: 170px; height: 170px; margin: -4px auto -6px; }
+.sum-obj > img.glass-fb { width: 96px; height: 96px; }
+.ob-obj { width: 150px; height: 150px; margin: -10px auto 6px; }
+.ob-obj > img.glass-fb { width: 84px; height: 84px; }
+.ob-art { flex-direction: column; min-height: 0; }
+.ob-art:empty { display: none; }
+.ob-outcomes { grid-template-columns: repeat(3, 1fr); }
+.ob-logo { margin: 4px 0 2px; }
+.sum-bubble, html.dark .sum-bubble { background: var(--glass); box-shadow: inset 0 0 0 1px var(--hair); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.sum-bubble::after, html.dark .sum-bubble::after { display: none; }
+html.dark .onboard { background: rgba(5, 5, 6, .55); }
+html.dark .celebrate { background: radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--rk) 34%, #050506) 0%, rgba(5, 5, 6, .97) 62%); }
+html.dark .cel-eyebrow { color: color-mix(in srgb, var(--rk) 70%, #fff); }
+html.dark .cel-rays { opacity: .35; }
+.hero-obj.glass-obj { position: absolute; display: block; }
+/* texte discret : au moins 3:1 même sur l'aurore la plus vive (calculé : 3,6:1 en clair, 3,4:1 en sombre) */
+:root { --faint: rgba(21, 19, 27, .53); }
+html.dark { --faint: rgba(245, 242, 255, .53); }

@@ -112,7 +112,7 @@ function countUp(root = document) {
   els.forEach((el) => el.removeAttribute('data-from'));
   const t0 = performance.now(), D = 650;
   const step = (t) => {
-    const k = Math.min(1, (t - t0) / D), e = 1 - (1 - k) ** 3;
+    const k = Math.max(0, Math.min(1, (t - t0) / D)), e = 1 - (1 - k) ** 3;   // le 1er instant peut précéder t0 : pas de valeur négative
     for (const j of jobs) { const v = Math.round(j.a + (j.b - j.a) * e); j.el.textContent = j.sp ? v.toLocaleString('fr-FR') : v; }
     if (k < 1) requestAnimationFrame(step);
   };

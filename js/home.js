@@ -3,30 +3,8 @@
    Les fichiers js/*.js se chargent dans l'ordre d'index.html et partagent leurs variables. */
 
 /* ---------- Accueil ---------- */
-/* Mascotte « Kettle » (même dessin que l'icône), avec une humeur : happy, proud, wink. */
-let mascN = 0;
-function mascot(mood = 'happy', size = 120, cls = '') {
-  const id = `ma${++mascN}`;
-  const eyes = mood === 'proud'
-    ? '<path d="M200 302 Q214 284 228 302 M284 302 Q298 284 312 302" fill="none" stroke="#1d1d1f" stroke-width="10" stroke-linecap="round"/>'
-    : mood === 'wink'
-      ? '<ellipse cx="214" cy="300" rx="15" ry="19" fill="#1d1d1f"/><circle cx="219" cy="293" r="5.5" fill="#fff"/><path d="M284 302 Q298 290 312 302" fill="none" stroke="#1d1d1f" stroke-width="10" stroke-linecap="round"/>'
-      : '<ellipse cx="214" cy="300" rx="15" ry="19" fill="#1d1d1f"/><ellipse cx="298" cy="300" rx="15" ry="19" fill="#1d1d1f"/><circle cx="219" cy="293" r="5.5" fill="#fff"/><circle cx="303" cy="293" r="5.5" fill="#fff"/>';
-  const mouth = mood === 'proud' ? '<path d="M228 332 Q256 372 284 332 Z" fill="#1d1d1f"/><path d="M240 348 Q256 360 272 348" fill="#ff8a9b"/>' : '<path d="M232 336 Q256 362 280 336" fill="none" stroke="#1d1d1f" stroke-width="10" stroke-linecap="round"/>';
-  return `<svg class="mascot ${cls}" width="${size}" height="${size}" viewBox="100 110 330 345" aria-hidden="true">
-    <defs><linearGradient id="${id}b" x1="0" y1="0" x2=".4" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#d9e2f4"/></linearGradient>
-      <clipPath id="${id}c"><circle cx="256" cy="304" r="124"/></clipPath></defs>
-    <ellipse cx="256" cy="438" rx="100" ry="12" fill="#1d2b5a" opacity=".16"/>
-    <path d="M180 236 C172 128 340 128 332 236" fill="none" stroke="#2f5bea" stroke-opacity=".45" stroke-width="50" stroke-linecap="round"/>
-    <path d="M180 236 C172 128 340 128 332 236" fill="none" stroke="#e8eef9" stroke-width="40" stroke-linecap="round"/>
-    <circle cx="256" cy="304" r="124" fill="url(#${id}b)" stroke="#2f5bea" stroke-opacity=".18" stroke-width="4"/>
-    <g clip-path="url(#${id}c)"><rect x="120" y="222" width="272" height="34" fill="#ff5a5f"/><rect x="120" y="222" width="272" height="8" fill="#fff" opacity=".25"/></g>
-    <path d="M374 240 l40 -18 l-8 28 z M374 246 l34 18 l-28 10 z" fill="#ff5a5f"/>
-    ${eyes}
-    <ellipse cx="184" cy="340" rx="17" ry="10" fill="#ff8a9b" opacity=".55"/><ellipse cx="328" cy="340" rx="17" ry="10" fill="#ff8a9b" opacity=".55"/>
-    ${mouth}
-  </svg>`;
-}
+/** Emplacement d'objet en verre 3D (js/fx.js) ; sans WebGL, le logo s'affiche à la place. */
+const glassSlot = (key, cls = '', attrs = '') => `<div class="glass-obj ${cls}" data-glass="${key}" ${attrs}><img class="glass-fb" src="icons/icon.svg" alt=""></div>`;
 
 VIEWS.home = () => {
   const today = dk();
@@ -70,7 +48,7 @@ VIEWS.home = () => {
   const rec = recovery(), busy = groups.filter((g) => recState(rec, g) !== 'ready');
   const hero = nx ? `
     <div class="card hero fold ${open ? 'open' : ''}" id="hero">
-      <div class="hero-obj" id="hero-obj"></div>
+      <div class="hero-obj glass-obj" data-glass="hero"></div>
       <button class="fold-head" data-action="hero-toggle" aria-expanded="${open}">
         <span class="grow"><span class="sub">${sessionToday ? 'Séance du jour faite · prochaine' : 'Prochaine séance'}</span>
           <span class="hero-title">${esc(nx.name)}</span>
@@ -83,7 +61,7 @@ VIEWS.home = () => {
       </div></div>
       <div class="hero-go"><button class="primary big with-ic" data-action="start" data-tpl="${nx.id}">${ic('play')}Démarrer</button>
         <button class="hero-other" data-action="other-session">${ic('swap')}<span>Autre<br>séance</span></button></div>
-    </div>` : `<div class="card empty-card">${mascot('wink', 96)}<p class="empty" style="margin-top:6px">Aucune séance dans ton programme.</p><button class="tinted block" style="margin-top:10px" data-action="goto" data-tab="settings">Créer mon programme</button></div>`;
+    </div>` : `<div class="card empty-card">${glassSlot('empty', 'empty-obj')}<p class="empty" style="margin-top:6px">Aucune séance dans ton programme.</p><button class="tinted block" style="margin-top:10px" data-action="goto" data-tab="settings">Créer mon programme</button></div>`;
 
   // 3. Poids : une ligne, la barre, l'écart
   return `${backupUrgent() ? backupCard() : ''}${hero}${streakCard}

@@ -276,7 +276,7 @@ function summaryView() {
     <div class="card hero sum-hero" style="text-align:center">
       <div class="sum-glow"></div>
       <div class="sum-bubble">${say}</div>
-      <div class="sum-mascot">${mascot(s.records?.length || strong.length ? 'proud' : 'happy', 110, 'bob')}</div>
+      ${glassSlot('sum', 'sum-obj', 'data-spin="9"')}
       <div class="hero-title" style="margin-top:10px">${esc(s.name)} terminé</div>
       <div class="sub">prochaine séance : ${esc(s.next || '–')}</div>
     </div>

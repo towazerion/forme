@@ -179,6 +179,7 @@ varying vec2 vUv;
 uniform vec2 uRes; uniform mat3 uRot; uniform vec3 uC1, uC2; uniform float uDark, uShape, uScale, uBob;
 float cylX(vec3 p, float r, float h, float rr){ vec2 d = vec2(length(p.yz) - r + rr, abs(p.x) - h + rr); return min(max(d.x, d.y), 0.) + length(max(d, 0.)) - rr; }
 float torZ(vec3 p, float R, float r){ vec2 q = vec2(length(p.xy) - R, p.z); return length(q) - r; }
+float smin(float a, float b, float k){ float h = clamp(.5 + .5 * (b - a) / k, 0., 1.); return mix(b, a, h) - k * h * (1. - h); }
 float shape(vec3 p){
   if (uShape < .5) {                                   /* haltère */
     vec3 q = vec3(abs(p.x), p.y, p.z);
@@ -187,12 +188,11 @@ float shape(vec3 p){
     d = min(d, cylX(q - vec3(.745, 0., 0.), .37, .075, .035));
     return min(d, cylX(q - vec3(.93, 0., 0.), .13, .05, .02));
   }
-  if (uShape < 1.5) {                                  /* kettlebell */
-    vec3 b = p - vec3(0., -.2, 0.);
-    float d = (length(vec3(b.x, b.y / .92, b.z)) - .6) * .92;
-    d = min(d, cylX(vec3(p.y + .75, p.x, p.z), .34, .035, .02));
-    vec3 h = p - vec3(0., .4, 0.); h.x /= 1.2; h.y /= .88;
-    return min(d, torZ(h, .36, .1) * .88);
+  if (uShape < 1.5) {                                  /* kettlebell : boule à fond plat, anse fondue dans la boule */
+    float ball = max(length(p - vec3(0., -.2, 0.)) - .6, -.72 - p.y);
+    vec3 h = p - vec3(0., .3, 0.); h.x /= 1.18;
+    float handle = torZ(h, .34, .088) * .85;
+    return smin(ball, handle, .08);
   }
   float rim = torZ(p, .76, .14);                        /* disque */
   float disk = cylX(p.zyx, .76, .06, .02);
@@ -209,7 +209,7 @@ vec3 env(vec3 d){
   vec3 grad = mix(uC2, uC1, smoothstep(-.8, .8, d.x + d.y * .5));
   vec3 c = mix(vec3(.97, .965, .98), vec3(.012, .011, .016), dk);
   float back = smoothstep(.1, -.7, d.z);
-  c = mix(c, mix(mix(vec3(1.), grad, .38), grad * .42 + .02, dk), back * mix(.75, .9, dk));
+  c = mix(c, mix(mix(vec3(1.), grad, .38), mix(grad, vec3(1.), .18) * .62 + .03, dk), back * mix(.75, .9, dk));
   c *= mix(mix(.62, 1., smoothstep(-.7, .15, d.y)), 1., dk);
   c += smoothstep(.72, .9, dot(d, normalize(vec3(-.55, .62, .55)))) * mix(.6, 2.6, dk);
   c += smoothstep(.06, .02, abs(d.x - .78)) * step(-.3, d.y) * mix(.35, 1.6, dk) * mix(uC2, vec3(1.), .6);
@@ -241,7 +241,7 @@ vec3 shade(vec3 p, vec3 rd){
   vec3 col = mix(tr, refl, fr);
   /* bords : en clair le verre s'assombrit sur la tranche, en sombre il s'allume */
   float edge = pow(1. - clamp(dot(-rd, n), 0., 1.), 2.5);
-  col = uDark > .5 ? col + edge * .35 * mix(tint, vec3(1.), .5) : col * (1. - .38 * edge);
+  col = uDark > .5 ? col + edge * .5 * mix(tint, vec3(1.), .55) : col * (1. - .38 * edge);
   float spec = pow(max(dot(rf, normalize(vec3(-.5, .7, .55))), 0.), 120.);
   col += spec * 2.;
   /* vrai verre : le centre laisse voir la carte derrière, les bords et les reflets restent pleins */
@@ -293,7 +293,7 @@ void main(){
     const { gl, U } = P;
     const IDLE = 0.42;
     const s = { cs: colors(o.colors), dark: o.dark ? 1 : 0, shape: SHAPES[o.shape] || 0, t: Math.random() * 10,
-      yaw: o.yaw ?? 0.5, pitch: o.pitch ?? 0.32, roll: o.roll ?? -0.62, vy: IDLE, vp: 0, drag: false, lx: 0, ly: 0, lt: 0, pop: 1, acc: 1 };
+      yaw: o.yaw ?? 0.5, pitch: o.pitch ?? 0.32, roll: o.roll ?? -0.62, vy: o.spin ?? IDLE, vp: 0, drag: false, lx: 0, ly: 0, lt: 0, pop: 1, acc: 1 };
     canvas.style.touchAction = 'none';
     canvas.addEventListener('pointerdown', (e) => {
       s.drag = true; s.lx = e.clientX; s.ly = e.clientY; s.lt = performance.now();
@@ -314,6 +314,7 @@ void main(){
       set colors(list) { setColors(s.cs, list); kick(); },
       set shape(name) { const v = SHAPES[name] || 0; if (v !== s.shape) { s.shape = v; s.pop = 0; } it.dirty = true; kick(); },
       set dark(v) { s.dark = v ? 1 : 0; it.dirty = true; kick(); },
+      spin(v) { s.vy = v; kick(); },
       frame(dt) {
         let more = stepColors(s.cs, dt);
         const idle = reduced ? 0 : IDLE;
@@ -387,7 +388,33 @@ function objOf(groups) {
 }
 const tplGroups = (t) => (t ? [...new Set(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))] : []);
 
-const AMB = { bg: null, obj: null, objCanvas: null, key: '' };
+const AMB = { bg: null, key: '', objs: {} };
+/** Place un objet en verre dans chaque élément [data-glass] (data-shape, data-c1/data-c2, data-spin facultatifs).
+    Le canvas de chaque clé est gardé et replacé à chaque affichage : un seul contexte WebGL par objet. */
+function mountGlass(root, cols, dark, shape) {
+  if (!FX.ok || S.settings.fx === false) return;
+  root.querySelectorAll('[data-glass]').forEach((slot) => {
+    const key = slot.dataset.glass;
+    let o = AMB.objs[key];
+    const c = slot.dataset.c1 ? [slot.dataset.c1, slot.dataset.c2 || slot.dataset.c1] : cols;
+    const sh = slot.dataset.shape || shape;
+    if (!o) {
+      const cv = document.createElement('canvas');
+      cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'Objet en verre : fais-le tourner du doigt');
+      slot.appendChild(cv);
+      const fx = FX.glass(cv, { colors: c, dark, shape: sh, spin: slot.dataset.spin ? +slot.dataset.spin : undefined });
+      if (!fx) { slot.classList.add('no-gl'); return; }
+      o = AMB.objs[key] = { cv, fx, slot };
+    } else {
+      slot.appendChild(o.cv);
+      o.fx.colors = c; o.fx.dark = dark; o.fx.shape = sh;
+      if (slot.dataset.spin && o.slot !== slot) o.fx.spin(+slot.dataset.spin);
+      o.slot = slot;
+    }
+    slot.classList.add('has-gl');
+    slot.closest('.hero')?.classList.add('has-obj');
+  });
+}
 /** Appelée après chaque affichage (render) et à chaque changement de thème ou de minuteur. */
 function ambient() {
   if (!FX.ok || typeof document === 'undefined' || !document.body) return;
@@ -404,6 +431,9 @@ function ambient() {
   } else if (scr === 'home') {
     groups = tplGroups(nextTemplate());
     cols = auraOf(groups, dark); focus = 0.78; energy = 0.62;
+  } else if (scr === 'summary' && UI.summary) {
+    groups = [...new Set((UI.summary.results || []).map((r) => groupOf(r.name)).filter(Boolean))];
+    cols = auraOf(groups, dark, AURA_SCREEN.summary[dark ? 1 : 0]); focus = 0.74; energy = 0.6;
   } else cols = (AURA_SCREEN[scr] || AURA_SCREEN.settings)[dark ? 1 : 0];
   const root = document.documentElement.style;
   root.setProperty('--a1', cols[0]); root.setProperty('--a2', cols[1]); root.setProperty('--a3', cols[2]);
@@ -419,19 +449,8 @@ function ambient() {
   if (key !== AMB.key) { AMB.bg.colors = cols; AMB.key = key; }
   AMB.bg.dark = dark; AMB.bg.focus = focus; AMB.bg.energy = energy;
   AMB.bg.breathe = document.body.classList.contains('has-timer');
-  // objet en verre dans la carte « Prochaine séance » (le même canvas est replacé à chaque affichage)
-  const slot = document.getElementById('hero-obj');
-  if (slot) {
-    if (!AMB.objCanvas) {
-      AMB.objCanvas = document.createElement('canvas');
-      AMB.objCanvas.setAttribute('aria-label', 'Objet en verre : fais-le tourner du doigt');
-      AMB.objCanvas.setAttribute('role', 'img');
-    }
-    slot.appendChild(AMB.objCanvas);
-    if (!AMB.obj) AMB.obj = FX.glass(AMB.objCanvas, { colors: cols, dark, shape: objOf(groups) });
-    if (AMB.obj) { AMB.obj.colors = cols; AMB.obj.dark = dark; AMB.obj.shape = objOf(groups); slot.closest('.hero')?.classList.add('has-obj'); }
-    else slot.remove();
-  }
+  mountGlass(document, cols, dark, objOf(groups));
+
 }
 if (FX.ok && typeof MutationObserver === 'function') {
   // thème (classe .dark) et minuteur de repos (classe .has-timer) : l'ambiance suit sans attendre un affichage

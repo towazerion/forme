@@ -251,7 +251,7 @@ function handleIncoming(text, quiet = false) {
     if (c.e < dk()) { toast('Ce défi est déjà terminé'); return false; }
     UI.incoming = P;
     $('#sheet-title').textContent = 'Défi reçu';
-    $('#sheet-body').innerHTML = `<div class="ch-invite">${mascot('wink', 84)}
+    $('#sheet-body').innerHTML = `<div class="ch-invite"><img class="logo-mark" src="icons/icon.svg" alt="" width="84" height="84">
       <p class="muted">${peer ? `<b>${esc(peer.n)}</b> te lance un défi` : 'Un défi pour toi'}</p>
       <h3>${esc(c.n)}</h3>
       <p class="small muted">${chPeriodTxt(c.s, c.e)}${peer && peer.v ? `<br>${esc(peer.n)} en est à ${chVal(c, peer.v)}` : ''}</p></div>

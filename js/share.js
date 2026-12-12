@@ -6,6 +6,10 @@
 const SHARE = { blob: null, url: '' };
 
 /** Charge une image SVG (mascotte) pour la dessiner sur le canvas. */
+/** Logo de l'app (icons/icon.svg) pour les images à partager. */
+function logoImage() {
+  return new Promise((res) => { const img = new Image(); img.onload = () => res(img); img.onerror = () => res(null); img.src = 'icons/icon.svg'; });
+}
 function svgImage(svg) {
   return new Promise((res) => {
     const img = new Image();
@@ -78,7 +82,7 @@ async function sessionImage(s) {
   head(fmtDate(s.date, { weekday: 'long', day: 'numeric', month: 'long' }), s.name);
 
   // mascotte
-  const m = await svgImage(mascot(recs.length ? 'proud' : 'happy', 300));
+  const m = await logoImage();
   if (m) g.drawImage(m, W - 360, 60, 290, 290);
 
   // chiffres
@@ -177,7 +181,7 @@ async function monthImage(day) {
   const { W, g, F, head, tiles, box, sign, blob } = await shareCanvas();
   const M = monthFacts(day), name = fromKey(M.ms).toLocaleDateString('fr-FR', { month: 'long' });
   head(`Bilan ${M.full ? 'du mois' : 'en cours'} · ${fromKey(M.ms).getFullYear()}`, name[0].toUpperCase() + name.slice(1));
-  const m = await svgImage(mascot(M.st.rec ? 'proud' : 'happy', 300));
+  const m = await logoImage();
   if (m) g.drawImage(m, W - 360, 60, 290, 290);
   const h = M.st.min >= 60 ? [`${Math.floor(M.st.min / 60)}`, `h${z2(M.st.min % 60)}`] : [`${M.st.min}`, 'min'];
   tiles([[`${M.st.n}`, '', 'séances'], [...h, 'à la salle'], [...tonsParts(M.st.vol), 'soulevés'], [`${M.st.rec}`, '', 'records']], 380, 180);

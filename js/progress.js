@@ -15,7 +15,7 @@ VIEWS.progress = () => {
 function activityTab() {
   const ws = weekStreak();
   // nouvel utilisateur : un mot d'accueil plutôt qu'un mur de zéros (les badges montrent déjà ce qui l'attend)
-  if (!S.sessions.length) return `<div class="card empty-hero">${mascot('happy', 96)}<h2>Ton activité s'affichera ici</h2>
+  if (!S.sessions.length) return `<div class="card empty-hero">${glassSlot('empty', 'empty-obj')}<h2>Ton activité s'affichera ici</h2>
     <p class="small muted">Régularité, bilan de la semaine et du mois, historique : tout se remplit dès ta première séance.</p>
     <button class="primary block with-ic" data-action="goto" data-tab="home">${ic('play')}Voir ma séance du jour</button></div>
   ${badgesCard()}`;

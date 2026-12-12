@@ -3,15 +3,14 @@
    Les fichiers js/*.js se chargent dans l'ordre d'index.html et partagent leurs variables. */
 
 /* ---------------- Présentation au premier lancement ---------------- */
+/* Trois étapes : ce que fait l'app, comment on s'en sert, le profil. */
 const OB = [
-  { art: () => mascot('happy', 150, 'bob'), t: 'Salut, moi c\'est Kettle', p: 'Ton coach de salle. À chaque séance, je te dis quoi faire : exercices, séries, reps et charge. Toi, tu t\'entraînes et tu valides.' },
-  { art: () => `<div class="ob-outcomes">${[['check', 'Fait'], ['x', 'Raté'], ['plus', 'Facile'], ['skip', 'Passer']].map(([i, l]) => `<span>${ic(i)}${l}</span>`).join('')}</div>`,
-    t: 'Pendant la séance', p: 'Valide chaque série : le repos se lance tout seul. À la fin de l\'exercice, dis comment ça s\'est passé. L\'écran reste allumé.' },
-  { art: () => `<div class="ob-prog"><b>8</b>${ic('chevR')}<b>9</b>${ic('chevR')}<b>10</b>${ic('chevR')}<b class="up">+2,5 kg</b></div>`,
-    t: 'Une progression automatique', p: 'Réussi : une rep de plus, puis la charge monte. Raté deux fois : l\'app allège pour repartir. Tu n\'as rien à calculer.' },
-  { art: () => `<div class="ob-ranks">${emblem(1, 64)}${emblem(2, 84)}${emblem(5, 64)}</div>`,
-    t: 'Monte en rang', p: 'Séances, progrès, calories et pesées te font gagner des points. Des saisons de 3 mois, de Bronze à Élite.' },
-  { art: () => mascot('wink', 84), t: 'Ton profil', p: 'Pour te saluer et régler ton objectif de prise de masse. Tout se change dans Réglages.', name: true },
+  { art: () => '<img class="ob-logo" src="icons/icon.svg" alt="" width="112" height="112">', t: 'Bienvenue sur Forme',
+    p: 'Ton coach de salle. À chaque séance, l\'app te dit quoi faire : exercices, séries, reps et charge. Toi, tu t\'entraînes et tu valides.' },
+  { art: () => `${glassSlot('ob', 'ob-obj', 'data-shape="haltere" data-c1="#ff5d73" data-c2="#ff9a3d" data-spin="2.5"')}
+      <div class="ob-outcomes">${[['check', 'Série faite'], ['plus', 'Trop facile'], ['x', 'Raté']].map(([i, l]) => `<span>${ic(i)}${l}</span>`).join('')}</div>`,
+    t: 'Tu valides, l\'app s\'adapte', p: 'Le repos se lance tout seul après chaque série. Selon tes réponses, les reps puis la charge montent, ou l\'app allège : rien à calculer. Séances et progrès te font monter en rang.' },
+  { art: () => '', t: 'Ton profil', p: 'Pour te saluer et régler ton objectif de poids. Tout se change ensuite dans Réglages.', name: true },
 ];
 
 function profileFields() {
@@ -57,6 +56,7 @@ function renderOnboard() {
     <div class="ob-dots">${OB.map((_, i) => `<i class="${i === k ? 'on' : ''}"></i>`).join('')}</div>
     <button class="primary block big" data-action="${last ? 'ob-end' : 'ob-next'}">${last ? 'C\'est parti' : 'Suivant'}</button>
   </div>`;
+  mountGlass(el, ['#ff5d73', '#ff9a3d'], document.documentElement.classList.contains('dark'), 'haltere');
 }
 
 /** Barre d'onglets construite une fois : l'indicateur glisse d'un onglet à l'autre. */
