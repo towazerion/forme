@@ -119,5 +119,5 @@ function emblem(t, size = 96, cls = '', div = '') {
   const mid = (RANK_TIERS[t] || RANK_TIERS[0]).c[1];
   const n = { III: 1, II: 2, I: 3 }[div] || 0;
   const chev = n ? `<svg class="em-div" viewBox="0 0 24 ${5 + n * 5}" aria-hidden="true">${[...Array(n)].map((_, i) => `<path d="M5 ${2.5 + i * 5} L12 ${6.5 + i * 5} L19 ${2.5 + i * 5}" fill="none" stroke="${mid}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}</svg>` : '';
-  return `<span class="emblem ${cls}" style="--es:${size}px" data-tier="${t}" aria-hidden="true"><img src="${emblemSrc(t)}" alt="" width="${size}" height="${size}" decoding="async" draggable="false">${chev}</span>`;
+  return `<span class="emblem ${cls}" style="--es:${size}px" data-tier="${t}" aria-hidden="true"><img src="${emblemSrc(t)}" alt="" width="${size}" height="${size}" draggable="false">${chev}</span>`;
 }

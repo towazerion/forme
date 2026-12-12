@@ -1678,7 +1678,7 @@ main { touch-action: pan-y; }
 @property --a1 { syntax: '<color>'; inherits: true; initial-value: #ff5d73; }
 @property --a2 { syntax: '<color>'; inherits: true; initial-value: #ff9a3d; }
 @property --a3 { syntax: '<color>'; inherits: true; initial-value: #ffc247; }
-:root { transition: --a1 .45s var(--pager), --a2 .45s var(--pager), --a3 .45s var(--pager); }
+/* (0.4.2) plus de fondu des couleurs : chaque page porte les siennes, seul le fond change en douceur */
 /* emblème en vraie 3D (remplace la suite d'images) */
 .rank-spin { touch-action: none; }
 .rank-spin > canvas { position: absolute; inset: -12%; width: 124%; height: 124%; cursor: grab; filter: drop-shadow(0 16px 24px color-mix(in srgb, var(--rk) 45%, transparent)); animation: fade .5s var(--ease); }

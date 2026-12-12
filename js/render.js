@@ -73,6 +73,11 @@ function render(scrollTop = false, anim = null) {
   document.body.classList.toggle('in-session', inSession);
   document.body.dataset.screen = S.active ? 'session' : UI.summary ? 'summary' : UI.rank ? 'rank' : UI.tab;
   $('#topbar').dataset.screen = document.body.dataset.screen;   // la barre sous le titre garde la couleur de SON écran
+  // chaque page a ses couleurs dès sa construction (boutons, barres, calendrier) : rien ne change de couleur sous les yeux
+  if (typeof ambientFor === 'function') {
+    const cols = ambientFor(document.body.dataset.screen, document.documentElement.classList.contains('dark')).cols;
+    [$('#view'), $('#topbar')].forEach((el) => pageColors(el, cols));
+  }
   if (S.active) {
     $('#subtitle').textContent = 'Séance en cours';
     $('#title').textContent = S.active.name;
@@ -162,17 +167,14 @@ function quiet() {
   document.body.classList.add('no-intro');
   clearTimeout(quietT); quietT = setTimeout(() => document.body.classList.remove('no-intro'), 700);
 }
-/** Couleurs du moment, figées sur une copie de page (sinon elle prendrait celles du nouvel écran en partant). */
-const COLOR_VARS = ['--a1', '--a2', '--a3', '--glow', '--accent-grad', '--btn1', '--btn2'];
-function freezeColors(el, cols) {
-  const cs = getComputedStyle(document.documentElement);
-  COLOR_VARS.forEach((v) => el.style.setProperty(v, cs.getPropertyValue(v)));
-  if (cols) {   // aperçu d'un autre écran : ses couleurs à lui
-    ['--a1', '--a2', '--a3'].forEach((v, i) => el.style.setProperty(v, cols[i]));
-    el.style.setProperty('--glow', `color-mix(in srgb, ${cols[0]} 70%, transparent)`);
-    el.style.setProperty('--accent-grad', `linear-gradient(90deg, ${cols[1]}, ${cols[0]})`);
-  }
+/** Couleurs d'une page, posées sur la page elle-même (la copie qui s'en va et l'aperçu gardent donc les leurs). */
+function pageColors(el, cols) {
+  if (!el || !cols) return;
+  ['--a1', '--a2', '--a3'].forEach((v, i) => el.style.setProperty(v, cols[i]));
+  el.style.setProperty('--glow', `color-mix(in srgb, ${cols[0]} 70%, transparent)`);
+  el.style.setProperty('--accent-grad', `linear-gradient(90deg, ${cols[1]}, ${cols[0]})`);
 }
+const freezeColors = (el, cols) => { if (cols) pageColors(el, cols); };
 /** Copie figée de l'écran qui s'en va : elle glisse hors champ (à gauche si on avance, à droite si on recule).
     from : position de départ en px (balayage en cours) ; sinon animation complète. */
 function pageOut(dir, from = null, dur = 0.44) {
@@ -183,10 +185,16 @@ function pageOut(dir, from = null, dur = 0.44) {
   out.className = from == null ? `page-out ${dir}` : 'page-out';
   out.setAttribute('aria-hidden', 'true');
   out.style.top = `${-window.scrollY}px`;
-  freezeColors(out);
   const ct = tb.cloneNode(true), cv = v.cloneNode(true);
+  // les dessins partent avec la page : graphiques recopiés, objet en verre déplacé tel quel (il reviendra s'il le faut)
+  const src = [...v.querySelectorAll('canvas')], dst = [...cv.querySelectorAll('canvas')];
+  dst.forEach((c, i) => {
+    const o = src[i];
+    if (!o) return c.remove();
+    if (o.closest('[data-glass], .rank-spin')) { c.replaceWith(o); return; }
+    try { c.width = o.width; c.height = o.height; c.getContext('2d').drawImage(o, 0, 0); } catch (e) { c.remove(); }
+  });
   [ct, cv, ...ct.querySelectorAll('[id]'), ...cv.querySelectorAll('[id]')].forEach((e) => e.removeAttribute('id'));
-  cv.querySelectorAll('canvas').forEach((c) => c.remove());
   cv.className = ''; ct.classList.remove('anim', 'page-fwd', 'page-back');
   out.append(ct, cv);
   document.body.appendChild(out);
