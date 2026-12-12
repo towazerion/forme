@@ -34,7 +34,7 @@ vm.runInContext(`globalThis.T = { get S() { return S; }, set S(v) { S = v; }, UI
   streak, foodStatus, kcalOf, targetAt, dk, addDays, roundTo, KEY, ELITE_LP, validEAN, platesFor, warmupSets, barOf, e1rm, bestE1rm, recovery, tplFatigue, fold, BASE, CIQUAL, FOODS, save, BAK, BAK_DAY, mealListHTML, liftFun, sessionVolume, sessionSets, muscleSets, weekStreak, periodStats, BADGES, earnedBadges, activityGrid,
   MUSCLES, BODY_Z, BADGE_CROP, SIL_TORSO, SIL_ARM, SIL_HEAD, smoothPath, bodyDefs, bodySvg, muscleBadge, muscleColor, CATALOG,
   qrMatrix, qrSvg, rsRemainder, qrFormatBits, packLink, readLink, parseChallenge, parseProfile, challengeValue, challengeState, challengeTitle, challengeLink, addChallenge,
-  monthSpan, social, profileSummary, profileLink, compareRows, handleIncoming, keepFriend, checkChallenges, remindIcs, remindCfg, monthFacts, migrate, fmtMin, xSummary, VIEWS, activityTab, editTplView, auraOf, objOf, AURA, FX, OB_STEPS, obDraft, obStepHTML, obFinish, lumi, suggestWeight, weightTxt, nutritionAdvice, emblem, emblemSrc, APP_VERSION, GOALS, EQUIP_SETS, catalogOf, buildProgram, nutritionFor, weightGoalFor, applyPlan, profileOf, defaultProfile, tplMinutes };`, ctx, { filename: 'export' });
+  monthSpan, social, profileSummary, profileLink, compareRows, handleIncoming, keepFriend, checkChallenges, remindIcs, remindCfg, monthFacts, migrate, fmtMin, xSummary, VIEWS, activityTab, editTplView, auraOf, objOf, AURA, FX, OB_STEPS, obDraft, obStepHTML, obFinish, lumi, suggestWeight, CUES, weightTxt, nutritionAdvice, emblem, emblemSrc, APP_VERSION, GOALS, EQUIP_SETS, catalogOf, buildProgram, nutritionFor, weightGoalFor, applyPlan, profileOf, defaultProfile, tplMinutes };`, ctx, { filename: 'export' });
 const T = ctx.T;
 
 /* ---------- Mini-outil de test ---------- */
@@ -569,6 +569,12 @@ test('charge de départ suggérée : prudente, par mouvement et matériel, monte
   expect(T.suggestWeight('Développé couché barre', p, 50), 20, 'jamais sous la barre');
   expect(T.suggestWeight('Chest press (prise horizontale)', { ...p, level: 'adv' }, 70) > 50, true);
   expect([T.suggestWeight('Pompes', p, 70), T.suggestWeight('Chest press (prise horizontale)', p, null)], [null, null]);
+});
+test('consignes techniques : chaque consigne vise un exercice du catalogue, et les séances créées en portent', () => {
+  const bad = Object.keys(T.CUES).filter((n) => !T.catalogOf(n));
+  expect(bad, [], 'consigne sans exercice');
+  const tpls = T.buildProgram({ ...T.defaultProfile(), equip: 'gym', level: 'new', days: 3, minutes: 45 });
+  expect(tpls.flatMap((t) => t.exercises).filter((x) => x.note).length >= 10, true);
 });
 test('Lumi (SVG) : quatre humeurs, yeux fermés en clin d\'œil et en fête', () => {
   for (const m of ['happy', 'wink', 'cheer', 'think']) if (!T.lumi(m, 80).includes('<svg class="lumi')) throw new Error(m);

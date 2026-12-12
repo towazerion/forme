@@ -1786,3 +1786,5 @@ body.no-intro #view *, body.no-intro #topbar *, .page-peek *, .page-out * { anim
 .ob-say p { flex: 1; min-width: 0; }
 .sum-say { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 10px; }
 .sum-say .sum-bubble { margin-bottom: 0; text-align: left; border-radius: 16px 16px 16px 4px; }
+/* noms de séance longs (« Full body A ») : un cran plus petit pour tenir sur une ligne */
+.hero-title.long { font-size: 34px; letter-spacing: -.045em; }

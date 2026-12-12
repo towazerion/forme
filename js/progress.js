@@ -172,7 +172,7 @@ function weekRecap() {
   const today = dk(), ws = weekStart(today);
   const ss = S.sessions.filter((s) => s.date >= ws);
   const res = ss.flatMap((s) => s.results);
-  const ups = res.filter((r) => r.next === 'weight' || r.next === 'reps').length;
+  const ups = res.filter((r) => r.next === 'weight' || r.next === 'reps' || r.next === 'range').length;
   const recs = res.filter((r) => r.record).length;
   const a = avg7(today), b = avg7(addDays(today, -7));
   const dW = a != null && b != null ? a - b : null;

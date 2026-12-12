@@ -9,7 +9,7 @@
 
 const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne, avec VERSION dans sw.js). */
-const APP_VERSION = '0.5.1';
+const APP_VERSION = '0.5.2';
 const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 const $ = (s) => document.querySelector(s);
@@ -289,7 +289,7 @@ const BIG = ['Pectoraux', 'Dos (tirage vertical)', 'Dos (tirage horizontal)', 'Q
 /** Nouvel exercice de programme, avec les réglages connus (charge déjà utilisée, sinon catalogue). */
 function newExercise(name) {
   const st = exerciseSetup(name), g = groupOf(name);
-  return { id: uid(), name, sets: 3, min: st.min, reps: st.reps, max: st.max, w: st.w, inc: st.inc, rest: BIG.includes(g) ? 120 : 75, note: '', fails: st.fails || 0, ...(st.bw ? { bw: true } : {}) };
+  return { id: uid(), name, sets: 3, min: st.min, reps: st.reps, max: st.max, w: st.w, inc: st.inc, rest: BIG.includes(g) ? 120 : 75, note: typeof cueOf === 'function' ? cueOf(name) : '', fails: st.fails || 0, ...(st.bw ? { bw: true } : {}) };
 }
 
 function exListHTML(q = '') {

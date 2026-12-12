@@ -74,7 +74,7 @@ VIEWS.home = () => {
       <div class="hero-obj glass-obj" data-glass="hero"></div>
       <button class="fold-head" data-action="hero-toggle" aria-expanded="${open}">
         <span class="grow"><span class="sub">${sessionToday ? 'Séance du jour faite · prochaine' : 'Prochaine séance'}</span>
-          <span class="hero-title">${esc(nx.name)}</span>
+          <span class="hero-title ${nx.name.length > 9 ? 'long' : ''}">${esc(nx.name)}</span>
           <span class="hero-meta">${nx.exercises.length} exercices · ~${mins} min<span class="fold-chev">${ic('chevR')}</span></span></span>
       </button>
       <div class="hero-muscles">${groups.map((g) => `<span class="mrec ${recState(rec, g)}">${muscleBadge(g, 30)}</span>`).join('')}</div>

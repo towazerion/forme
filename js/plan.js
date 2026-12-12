@@ -104,7 +104,7 @@ function slotExercise([pattern, group, variant], p, used) {
   if (p.goal === 'fit' && !bw) { min += 2; reps += 2; max += 2; }
   const sets = p.level === 'adv' ? (compound ? 4 : 3) : p.level === 'mid' ? 3 : compound ? 3 : 2;
   const rest = p.goal === 'strength' && compound ? 150 : compound ? 120 : c[6] === 'core' || c[6] === 'calf' ? 60 : 75;
-  const x = E(c[0], sets, [min, reps, max], null, inc, rest);
+  const x = E(c[0], sets, [min, reps, max], null, inc, rest, cueOf(c[0]));
   if (bw) x.bw = true;
   return x;
 }
@@ -133,6 +133,83 @@ function buildProgram(p) {
   out.push(ex);
   return out;
 }
+
+/* ---------- Consignes techniques ----------
+   Une phrase par exercice courant, affichée sur la carte pendant la séance (note de l'exercice créé par le programme). */
+const CUES = {
+  'Chest press (prise horizontale)': 'Omoplates serrées, poignées à hauteur de poitrine, descends en contrôlant.',
+  'Converging chest press': 'Pousse en serrant les coudes vers l\'avant, sans verrouiller.',
+  'Développé incliné machine': 'Dos plaqué, poignées au niveau du haut des pectoraux.',
+  'Développé couché barre': 'Omoplates serrées, pieds au sol, la barre touche le bas des pectoraux. Demande une parade si tu charges.',
+  'Développé incliné barre': 'Banc à 30°, la barre descend vers la clavicule.',
+  'Développé couché haltères': 'Coudes à 45° du corps, descends jusqu\'à sentir l\'étirement, remonte sans cogner les haltères.',
+  'Développé incliné haltères': 'Banc à 30°, haltères au niveau des épaules en bas.',
+  'Pompes': 'Corps gainé en planche, mains sous les épaules, poitrine au sol.',
+  'Pompes surélevées (mains sur un support)': 'Plus le support est haut, plus c\'est facile : choisis celui qui te laisse 2 reps en réserve.',
+  'Pompes déclinées (pieds surélevés)': 'Pieds sur un banc, corps bien droit : cible le haut des pectoraux.',
+  'Dips (barres parallèles)': 'Penche-toi légèrement en avant, descends jusqu\'à l\'épaule sous le coude.',
+  'Machine shoulder press': 'Dos plaqué, poignées à hauteur d\'oreilles, pousse sans cambrer.',
+  'Développé militaire haltères': 'Assis dos droit, haltères à hauteur d\'oreilles, monte sans cogner en haut.',
+  'Développé militaire barre': 'Fessiers et abdos serrés, la barre passe devant le visage, tête qui avance sous la barre.',
+  'Développé Arnold': 'Paumes vers toi en bas, tourne les poignets en montant.',
+  'Cable lateral raise': 'Léger : monte le coude jusqu\'à l\'épaule, pas plus. Si ça tire dans l\'épaule : passe.',
+  'Dumbbell lateral raise': 'Coudes légèrement fléchis, monte jusqu\'à l\'horizontale, descends lentement.',
+  'Pompes piquées (pike push-up)': 'Fesses hautes en V inversé, la tête descend vers le sol entre les mains.',
+  'Cable pushdown': 'Coudes collés au corps, seul l\'avant-bras bouge.',
+  'Overhead cable extension': 'Coudes vers l\'avant, étire bien le triceps en bas.',
+  'Dips sur banc': 'Mains au bord du banc, descends jusqu\'à 90° au coude, jambes tendues pour durcir.',
+  'Barre au front (EZ)': 'Coudes fixes pointés au plafond, la barre descend vers le front.',
+  'Lat pulldown': 'Buste légèrement en arrière, tire la barre vers le haut de la poitrine en sortant la poitrine.',
+  'Tirage prise serrée': 'Coudes vers le bas et l\'arrière, poitrine sortie.',
+  'Tractions assistées': 'Départ bras tendus, menton au-dessus de la barre, descente contrôlée.',
+  'Tractions': 'Départ bras tendus, poitrine vers la barre, descente contrôlée.',
+  'Tirage vertical élastique': 'Élastique accroché en hauteur, tire les coudes vers les hanches.',
+  'Rowing assis': 'Dos droit, tire vers le nombril en serrant les omoplates.',
+  'Rowing machine appui pectoral': 'Poitrine collée au support : seul le dos travaille.',
+  'Rowing haltère un bras': 'Main et genou sur le banc, dos plat, tire le coude vers la hanche.',
+  'Rowing barre buste penché': 'Buste à 45°, dos plat, tire vers le bas du ventre.',
+  'Rowing inversé (sous une table ou une barre)': 'Corps droit comme une planche, tire la poitrine vers la barre. Pieds surélevés pour durcir.',
+  'Rowing élastique': 'Assis jambes tendues, élastique autour des pieds, tire vers le nombril.',
+  'Face pull': 'Léger : tire vers le visage en écartant les mains, coudes hauts.',
+  'Oiseau haltères': 'Buste penché, dos plat, monte les coudes sur les côtés sans élan.',
+  'Curl biceps haltère': 'Coudes fixes le long du corps, descends complètement.',
+  'Curl marteau': 'Paumes face à face, coudes fixes.',
+  'Curl barre EZ': 'Coudes fixes, pas d\'élan du dos.',
+  'Curl incliné haltères': 'Banc à 45°, bras pendants : étirement maximal en bas.',
+  'Curl élastique': 'Debout sur l\'élastique, coudes fixes.',
+  'Abdominal machine': 'Enroule le buste, expire en bas.',
+  'Crunch': 'Bas du dos au sol, enroule les épaules, expire en haut.',
+  'Planche (secondes)': 'Coudes sous les épaules, fessiers serrés, pas de creux dans le dos.',
+  'Gainage latéral (secondes)': 'Coude sous l\'épaule, hanches hautes et alignées.',
+  'Dead bug': 'Bas du dos plaqué au sol, bras et jambe opposés qui s\'éloignent lentement.',
+  'Relevés de genoux allongé': 'Mains sous les fesses, bas du dos au sol, genoux vers la poitrine.',
+  'Presse à cuisses': 'Pieds largeur d\'épaules, descends jusqu\'à ~90°, ne verrouille pas les genoux en haut.',
+  'Hack squat machine': 'Dos plaqué, pieds un peu en avant, descends jusqu\'à 90°.',
+  'Leg extension': 'Monte en contrôlant, marque 1 s en haut.',
+  'Squat barre': 'Barre sur les trapèzes, pieds largeur d\'épaules, descends cuisses au moins parallèles, dos neutre.',
+  'Goblet squat': 'Haltère contre la poitrine, coudes entre les genoux en bas, talons au sol.',
+  'Fentes haltères': 'Grand pas, genou arrière vers le sol, buste droit.',
+  'Fentes bulgares': 'Pied arrière sur le banc, descends droit, le genou avant au-dessus du pied.',
+  'Squat poids du corps': 'Pieds largeur d\'épaules, descends cuisses parallèles, talons au sol, dos droit.',
+  'Fentes marchées (poids du corps)': 'Grands pas, genou arrière vers le sol, buste droit.',
+  'Squat bulgare (poids du corps)': 'Pied arrière sur une chaise, descends droit.',
+  'Step-up haltères': 'Pousse sur la jambe du dessus, ne te lance pas avec l\'autre.',
+  'Leg curl': 'Ramène le talon vers la fesse en contrôlant la descente.',
+  'Leg curl assis': 'Bassin plaqué, descente lente.',
+  'Soulevé de terre roumain haltères': 'Jambes presque tendues, haltères le long des cuisses, pousse les fesses en arrière, dos plat, remonte en serrant les fessiers.',
+  'Soulevé de terre roumain barre': 'Barre le long des cuisses, fesses en arrière, dos plat, remonte en serrant les fessiers.',
+  'Soulevé de terre': 'Barre contre les tibias, dos plat, pousse le sol avec les jambes. Technique d\'abord.',
+  'Soulevé de terre roumain une jambe (poids du corps)': 'Jambe libre en arrière, buste qui bascule en avant, dos plat, main vers le sol.',
+  'Hip thrust machine': 'Menton rentré, pousse avec les talons, serre les fessiers en haut 1 s.',
+  'Hip thrust barre': 'Haut du dos sur le banc, menton rentré, serre les fessiers en haut 1 s.',
+  'Glute bridge': 'Allongé genoux pliés, pousse les hanches vers le haut, serre 1 s.',
+  'Pont fessier une jambe': 'Une jambe tendue, pousse avec le talon au sol, hanches alignées.',
+  'Abducteurs machine': 'Buste penché en avant pour mieux sentir les fessiers.',
+  'Mollets (machine)': 'Amplitude complète : étire bien en bas, monte sur la pointe.',
+  'Mollets à la presse': 'Talons dans le vide, amplitude complète.',
+  'Mollets debout (poids du corps)': 'Sur une marche, talons dans le vide, 1 s en haut.',
+};
+const cueOf = (name) => CUES[name] || '';
 
 /* ---------- Charge de départ suggérée ----------
    Pour une première fois sur un exercice : une fraction prudente du poids de corps, selon le mouvement et le
