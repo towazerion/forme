@@ -14,8 +14,8 @@ L'app dit quoi faire, l'utilisateur valide. Pendant l'entraînement, on ne saisi
 ### Accueil
 - La prochaine séance, repliée : nom, durée estimée, muscles travaillés, « Démarrer » et « Autre séance » côte à côte. Un geste la déplie pour voir tous les exercices (l'app s'en souvient). Son objet en verre 3D (haltère pour pousser, kettlebell pour tirer, disque pour les jambes) se tourne du doigt.
 - La série (streak) : un jour compte s'il y a une séance validée ou les calories atteintes. Paliers fêtés à 3, 7, 14, 30, 50, 100, 200 et 365 jours.
-- Une seule carte « Aujourd'hui » : la série sur une ligne, les 3 choses du jour en anneaux (séance, calories, pesée ; chacun ouvre son action), puis la semaine en points.
-- Le poids détaillé (objectif, « dans les temps ») est dans Progrès › Corps ; l'accueil n'en montre que la pesée du jour.
+- Une carte « Aujourd'hui » : la série en vedette (flamme, nombre de jours, record), les 3 choses du jour en anneaux (séance, calories, pesée ; chacun ouvre son action), puis la semaine en points.
+- En bas, le poids vers l'objectif (« dans les temps » ou retard) ; un geste ouvre Progrès › Corps.
 - Un rappel de sauvegarde si la dernière date de plus de 14 jours.
 
 ### Nutrition (onglet séparé)
