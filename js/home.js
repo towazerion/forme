@@ -82,6 +82,7 @@ VIEWS.home = () => {
       ${cd ? `<div class="hero-cardio"><span class="cd-ic">${ic(CARDIO[T.act].icon)}</span><span class="grow"><b>${esc(stageTxt(cd.track, cd.stage))}</b>${timelineHTML(trackBlocks(cd.track, cd.stage))}</span></div>`
         : `<div class="hero-muscles">${groups.map((g) => `<span class="mrec ${recState(rec, g)}">${muscleBadge(g, 30)}</span>`).join('')}</div>`}
       ${busy.length ? `<div class="rec-note ${busy.some((g) => recState(rec, g) === 'tired') ? 'tired' : ''}">${ic('history')}<span>${cd ? 'Jambes encore fatiguées : garde une allure facile aujourd\'hui, ou choisis une autre séance.' : `${groupsTxt(busy)} encore en récupération : vas-y plus doucement, ou choisis une autre séance.`}</span></div>` : ''}
+      ${!cd && !sessionToday && cycleRough(today) ? `<div class="soft-offer">${ic('heart')}<span class="grow">Journée difficile notée. La version douce garde le rythme : une série de moins, charges gardées.</span><button class="tinted" data-action="start-soft" data-tpl="${nx.id}">Version douce</button></div>` : ''}
       <div class="fold-body"><div>
         ${cd ? `<div class="cd-rows">${stageRows(cd.track, cd.stage)}</div>`
           : `<div class="plan-list">${nx.exercises.map((x) => `<div class="plan-row">${muscleBadge(groupOf(x.name))}<span>${esc(x.name)}</span><b>${x.sets}×${x.reps}${x.w ? ` · ${kg(x.w)} kg` : ''}</b></div>`).join('')}</div>`}
@@ -93,7 +94,7 @@ VIEWS.home = () => {
   // 3. Poids : une ligne, la barre, l'écart ; un geste ouvre Progrès › Corps
   const gained = W.now != null && W.start ? W.now - W.start.kg : 0;
   const toGo = W.final && W.start ? W.final.kg - W.start.kg : 0;
-  return `${backupUrgent() ? backupCard() : ''}${hero}${streakCard}
+  return `${backupUrgent() ? backupCard() : ''}${hero}${streakCard}${cycleCard()}
   <button class="card weight-card" data-action="goto" data-tab="progress" data-p="body" aria-label="Poids : voir ma courbe">
     <div class="row between nowrap"><div><div class="sub">Poids</div><div class="metric">${W.now != null ? kg(W.now) : '–'}<small>kg</small></div></div>
       <div style="text-align:right"><div class="sub">Objectif</div><div class="metric dim">${W.final ? kg(W.final.kg) : '–'}<small>kg</small></div></div></div>

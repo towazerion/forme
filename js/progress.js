@@ -84,7 +84,9 @@ function bodyTab() {
     <button class="tinted block with-ic" style="margin-top:12px" data-action="weigh">${ic('scale')}${W.today ? 'Corriger la pesée du jour' : 'Me peser'}</button>
     <canvas class="chart" id="ch-weight" style="margin-top:16px"></canvas>
     <div class="legend"><span><i style="background:var(--blue)"></i>ton poids (moy. 7 j)</span><span><i class="dash"></i>objectif</span></div>
+    ${cycleWater() ? `<p class="note info cy-water">${ic('drop')}<span>Jours de rétention d'eau (avant et au début des règles) : le poids peut monter sans que ce soit du gras.</span></p>` : ''}
   </div>
+  ${cycleTracks() ? `<button class="card cy-link" data-action="cycle-open">${ic('drop', 'big-ic')}<span class="grow"><b>Mon cycle</b><small>${(() => { const U = cycleUsual(), C = cycleDay(); return C && !C.hormonal ? `${PHASES[C.phase].name} · jour ${C.day} · cycle de ${U.len} j${U.n ? '' : ' (réglage)'}` : `${U.known} règles notées`; })()}</small></span>${ic('chevR', 'chev')}</button>` : ''}
   ${typeof measuresCard === 'function' ? measuresCard() : ''}
   ${photosCard()}`;
 }

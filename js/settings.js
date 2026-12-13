@@ -94,6 +94,7 @@ VIEWS.settings = () => {
   <div class="card list set-groups">
     ${group('goal', 'target', 'Objectif à la main', `${kg(plan[0]?.kg)} → ${kg(plan[plan.length - 1]?.kg)} kg · ${st.kcal} kcal · ${st.protein} g`, goal)}
     ${group('general', 'settings', 'Général', `${esc(st.name || 'Sans prénom')} · ${st.perWeek} séances / sem.`, general)}
+    ${group('cycle', 'drop', 'Cycle menstruel', esc(cycleSummary()), cycleSettingsHTML())}
     ${group('remind', 'bell', 'Rappels', nDays ? `${nDays} jour${nDays > 1 ? 's' : ''} · ${esc(remindCfg().time)}` : 'aucun jour choisi', remind)}
     ${group('data', 'database', 'Données', S.lastBackup ? `sauvegardé le ${fmtDate(S.lastBackup, { day: 'numeric', month: 'long' })}` : 'jamais sauvegardé', data)}
   </div>

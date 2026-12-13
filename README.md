@@ -59,6 +59,19 @@ Marche, course à pied, vélo, vélo elliptique, rameur et corde à sauter, guid
 - **Récupération** : une séance qui porte (course, corde, marche…) fatigue les jambes 24 h (36 h avec du fractionné intense), ce que l'accueil et le choix de séance prennent en compte.
 - **Cœur en forme** (Progrès › Activité) : minutes d'effort sur 7 jours face au repère de l'OMS de 150 min (une minute intense compte double), avec le palier de chaque parcours.
 
+### Cycle menstruel (`js/cycle.js`)
+Proposé au démarrage si « Femme » (règles naturelles, contraception hormonale, ménopause, ou plus tard), et pour tout le monde dans Profil › Réglages › Cycle menstruel.
+
+**Le parti pris, d'après les études** : pas de programme calé sur la phase (« cycle syncing »). Les méta-analyses ne trouvent pas d'effet fiable de la phase sur la force ni sur ses progrès, et conseillent d'adapter à chaque femme (McNulty 2020, Colenso-Semple 2023). Forme adapte donc au **ressenti du jour** et met en avant ce qui est solide.
+- **Suivi** : « Règles aujourd'hui » / « Fin des règles » en un geste sur l'accueil ; ressenti du jour (énergie 1 à 5, saignements, 10 symptômes). Cycle habituel = médiane des 6 derniers cycles (le réglage sert tant que moins de 2 cycles sont notés). Phases estimées : règles, folliculaire, ovulation (≈ 13 jours avant les règles suivantes ; phase lutéale de 12,4 ± 2,4 j, Bull 2019), lutéale, avant les règles, retard. Toujours présentées comme des **estimations** : ni contraception ni outil de fertilité.
+- **Séance** : jour difficile noté (énergie ≤ 2, douleur qui arrête, ou 2 symptômes physiques) → « Version douce » sur l'accueil : une série de moins par exercice, charges et reps gardées. Un jour avec des symptômes, un échec ne compte pas pour l'allègement (on retente sans baisser).
+- **Assiette** (carte dans Nutrition) : fer pendant les règles (repère Anses 11 mg/j, 16 mg si règles abondantes ; vitamine C avec le fer végétal), faim d'avant les règles expliquée (≈ +170 kcal/j en moyenne, Tucker 2025) sans changer l'objectif, calcium contre les symptômes prémenstruels (1 200 mg/j, Thys-Jacobs 1998), conseils contre les crampes (activité : Cochrane 2019 ; gingembre : petit effet). Aliments repères et quantités par portion : table Ciqual 2025 (`CY_FOODS`, codes Ciqual en commentaire).
+- **Balance** : pendant la rétention d'eau (avant et au début des règles, pic le 1er jour : White 2011), Forme ne propose pas de baisser les calories, et le dit dans Progrès › Corps.
+- **Signaux de santé** (invitation à consulter, jamais un diagnostic) : plus de règles depuis 3 mois (et alors plus aucun déficit proposé : REDs, consensus CIO 2023), retard de plus de 7 jours, cycles hors 24-38 j (21-45 j chez les ados, FIGO / ACOG), cycles irréguliers au-delà de 7 à 9 jours d'écart, règles de plus de 8 jours, règles abondantes ou douleurs fortes répétées, moral très bas avant les règles (TDPM).
+- **Contraception hormonale** : pas de phases (effet sur la performance minime, Elliott-Sale 2020) ; saignements et ressenti seulement. **Ménopause** : conseils muscu lourde et impacts pour les os (LIFTMOR), protéines ≥ 1,2 g/kg, calcium.
+- **« Comprendre mon cycle »** : ce que disent les études, idées reçues, et la liste des sources.
+- **Confidentialité** : données de santé dans `S.cycle`, sur le téléphone seulement ; jamais dans les liens, images, résumé ni mode en ligne (testé). « Effacer les données du cycle » dans les réglages.
+
 ### Catalogue d'exercices (`CATALOG`, `js/core.js`)
 Une centaine d'exercices classés par muscle, chacun avec sa fourchette de reps, son palier, son matériel (machine ou poulie, barre, haltères, poids du corps, agrès de salle, élastique) et son schéma de mouvement (pousser/tirer horizontal ou vertical, squat, charnière, fente, isolation, gainage, mollets). Les exercices sans charge (pompes, tractions, gainage, élastiques) sont marqués `bw` : pas de charge à choisir, et la fourchette de reps monte de 2 quand on dépasse le haut (gainages : +10 s).
 
@@ -191,6 +204,7 @@ En plus, l'app garde toute seule une copie de la veille sur le téléphone : si 
   - `foods.js`, `ciqual.js` : aliments ; `rank.js` : rangs ;
   - `core.js` : données et calculs ; `ui.js` : son, minuteur, petits composants ;
   - `home.js`, `nutrition.js`, `session.js`, `cardio.js` (séances de cardio : paliers, chrono guidé, bilan), `progress.js`, `settings.js` : un fichier par écran ;
+  - `cycle.js` : cycle menstruel (suivi, phases estimées, ressenti, signaux de santé, conseils séance et assiette, sources) ;
   - `plan.js` : objectifs, profil, et ce qu'on en construit (programme, nutrition, objectif de poids) ;
   - `stats.js` : chiffres d'activité, séries par muscle, calendrier, badges ; `share.js` : images à partager (séance, carte profil, bilan du mois) ;
   - `qr.js` : QR code (norme ISO 18004, sans dépendance) ; `social.js` : défis, comparaison, liens (données dans `S.social`) ;
@@ -210,7 +224,7 @@ Astuce : après une modification, l'ancien code peut rester servi par le service
 ```
 node tests/run.js
 ```
-Vérifie la progression, les rangs, la série, les calories, les disques, l'échauffement, la récupération, le cardio (paliers, progression, calories, minutes OMS, planification), les aliments, l'anatomie et ses couleurs, le QR code (relu par un décodeur de contrôle écrit à part), les liens, les défis, le résumé de profil, les rappels, la copie de secours et la lecture des anciennes données. Chaque fichier de `js/` y tourne séparément, comme dans le navigateur. À lancer avant chaque mise en ligne.
+Vérifie la progression, les rangs, la série, les calories, les disques, l'échauffement, la récupération, le cardio (paliers, progression, calories, minutes OMS, planification), le cycle menstruel (phases, signaux de santé, séance douce, balance, confidentialité), les aliments, l'anatomie et ses couleurs, le QR code (relu par un décodeur de contrôle écrit à part), les liens, les défis, le résumé de profil, les rappels, la copie de secours et la lecture des anciennes données. Chaque fichier de `js/` y tourne séparément, comme dans le navigateur. À lancer avant chaque mise en ligne.
 
 ## Installer sur Android (GitHub Pages)
 1. Mettre le dépôt sur GitHub, puis Settings > Pages > « Deploy from a branch », branche `main`, dossier `/ (root)`.

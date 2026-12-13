@@ -9,7 +9,7 @@
 
 const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne, avec VERSION dans sw.js). */
-const APP_VERSION = '0.7.1';
+const APP_VERSION = '0.8.0';
 const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 const $ = (s) => document.querySelector(s);
@@ -425,6 +425,7 @@ function defaults() {
     measures: [],   // { date, arm, chest, waist, thigh } en cm, une fois par mois environ
     activities: {}, // { 'AAAA-MM-JJ': [{ id, sport, name, min, int, kcal, own }] } : sports en plus du programme
     social: { pid: uid(), challenges: [], friends: [] },   // défis et résumés d'amis reçus par lien (voir social.js)
+    cycle: { on: false },   // cycle menstruel (voir cycle.js) : { on, mode, len, plen, periods: [{ s, e }], log: { 'AAAA-MM-JJ': { flow, sym, en } } }
     onboarded: false,
   };
 }
@@ -461,7 +462,7 @@ function load() {
       const base = defaults();
       // données d'une version précédente : pas besoin de la présentation
       return migrate({ ...base, ...d, settings: { ...base.settings, ...(d.settings || {}) }, food: d.food || {}, library: d.library || {}, meals: d.meals || {}, activities: d.activities && typeof d.activities === 'object' ? d.activities : {}, measures: Array.isArray(d.measures) ? d.measures : [],
-        social: { ...base.social, ...(d.social && typeof d.social === 'object' ? d.social : {}) }, onboarded: d.onboarded ?? true });
+        social: { ...base.social, ...(d.social && typeof d.social === 'object' ? d.social : {}) }, cycle: d.cycle && typeof d.cycle === 'object' ? d.cycle : { on: false }, onboarded: d.onboarded ?? true });
     }
   } catch (e) { /* illisible : valeurs par défaut */ }
   return defaults();
@@ -671,6 +672,13 @@ function foodWeek(k = dk()) {
  * On ne propose de changer l'objectif qu'au plus une fois toutes les 2 semaines.
  */
 function nutritionAdvice() {
+  // cycle (js/cycle.js) : plus de règles depuis 3 mois = jamais de déficit proposé ; rétention d'eau = on ne juge pas la balance
+  if (typeof cycleRedFlag === 'function' && cycleRedFlag()) return { tone: 'warn', text: 'Pas de règles depuis plus de 3 mois : parles-en à un médecin. Manger trop peu pour ce que l\'on dépense est une cause fréquente chez les sportives. Forme ne te proposera pas de baisser tes calories.', action: 'cycle-open', label: 'Voir mon cycle' };
+  const adv = nutritionAdviceBase();
+  if (adv?.action === 'kcal-down' && typeof cycleWater === 'function' && cycleWater()) return { tone: 'info', text: 'Ton poids monte, mais tu es dans les jours de rétention d\'eau (avant et au début des règles) : ce n\'est pas du gras. On refait le point après tes règles.' };
+  return adv;
+}
+function nutritionAdviceBase() {
   const W = weightStatus(), F = foodWeek(), st = S.settings;
   const settled = daysBetween(st.kcalSince || '2000-01-01', dk()) >= 14;
   const up = { action: 'kcal-up', label: `Passer à ${st.kcal + 200} kcal` }, down = { action: 'kcal-down', label: `Passer à ${st.kcal - 150} kcal` };

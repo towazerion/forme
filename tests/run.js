@@ -38,7 +38,9 @@ vm.runInContext(`globalThis.T = { get S() { return S; }, set S(v) { S = v; }, UI
   TRACKS, CARDIO, trackBlocks, blocksSec, stageTxt, stageMinutes, nextStage, cardioPlan, cardioSplit, interleave, trainingKcal, heartMinutes, bestHeartWeek, startSession, startCardio,
   cdStop, finishCardio, cdRaw, sessionView, summaryView, tplReady, cardioCard, editCardioView, setTrack, topStage, startStage, blocksKcal, rankState, seasonEvents, seasonList,
   CLOUD, CLOUD_STORE, SUMMARY_KEYS, cloudOn, cloudBoot, cloudSummary, cloudState, cloudUser, cloudQueue, cloudFlush, cloudSendCode, cloudVerify, cloudToken, cloudRpc,
-  cloudSignOut, cloudFriendList, cloudSessionEvent, cloudPushChallenge, cloudMsg, CloudError };`, ctx, { filename: 'export' });
+  cloudSignOut, cloudFriendList, cloudSessionEvent, cloudPushChallenge, cloudMsg, CloudError,
+  CY, PHASES, cyc, cycleOn, cyPeriods, cycleLens, cycleUsual, cycleDay, periodStart, periodEnd, cycleLog, cycleRough, cycleGentle, cycleWater, cycleAlerts, cycleRedFlag,
+  cyTop, cycleFoodTips, cycleTrainTip, cycleCard, cycleFoodCard, nutritionAdvice, finishSession };`, ctx, { filename: 'export' });
 const T = ctx.T;
 
 /* ---------- Mini-outil de test ---------- */
@@ -879,6 +881,98 @@ test('édition : changer d\'activité garde la place dans le parcours ; ancienne
   const old = T.defaults(); old.templates.push({ id: 'z', name: 'Cardio', rotation: true, cardio: { track: 'walk', stage: 0 } });
   const d = T.migrate(old);
   expect(Array.isArray(d.templates.at(-1).exercises), true);
+});
+
+console.log('\nCycle menstruel');
+// cycles de 28 jours, règles de 5 jours ; le dernier a commencé il y a n jours
+const cycOn = (lastAgo, { len = 28, plen = 5, n = 3, mode = 'natural' } = {}) => {
+  const periods = [];
+  for (let i = n; i >= 0; i--) { const s0 = day(lastAgo + i * len); periods.push({ s: s0, e: i ? T.addDays(s0, plen - 1) : null }); }
+  T.S.cycle = { on: true, mode, periods, log: {} };
+};
+test('phases estimées au fil du cycle (ovulation ≈ 13 j avant les règles suivantes)', () => {
+  const at = (ago) => { cycOn(ago); return T.cycleDay().phase; };
+  expect([at(1), at(7), at(14), at(19), at(25), at(31)], ['menses', 'follicular', 'ovulation', 'luteal', 'pms', 'late']);
+  cycOn(10); const C = T.cycleDay();
+  expect([C.day, C.U.len, C.U.regular, C.conf, C.ovDay, C.next], [11, 28, true, 'ok', 15, T.addDays(day(10), 28)]);
+});
+test('cycle habituel : médiane des vrais cycles, sinon le réglage ; estimation peu sûre au début', () => {
+  T.S.cycle = { on: true, mode: 'natural', len: 31, periods: [{ s: day(3) }], log: {} };
+  expect([T.cycleUsual().len, T.cycleDay().conf], [31, 'low']);
+  T.S.cycle.periods = [{ s: day(93), e: day(89) }, { s: day(63), e: day(58) }, { s: day(33), e: day(29) }, { s: day(3) }];
+  expect([T.cycleUsual().len, T.cycleUsual().plen, T.cycleDay().conf], [30, 5, 'ok']);
+});
+test('contraception hormonale : pas de phases, seulement les saignements', () => {
+  cycOn(2, { mode: 'hormonal' });
+  const C = T.cycleDay();
+  expect([C.hormonal, C.phase], [true, 'menses']);
+  cycOn(12, { mode: 'hormonal' });
+  expect([T.cycleDay().phase, T.cycleWater()], [null, false]);
+});
+test('saisie : un 2e appui le lendemain ne crée pas de nouvelles règles ; les précédentes sont closes', () => {
+  T.S.cycle = { on: true, mode: 'natural', periods: [{ s: day(30), e: null }], log: {} };
+  expect(T.periodStart(day(1)), true);
+  expect([T.periodStart(T.dk()), T.cyc().periods.length, T.cyc().periods[0].e], [false, 2, T.addDays(day(30), 4)]);
+  T.periodEnd(T.dk());
+  expect(T.cyc().periods[1].e, T.dk());
+});
+test('signaux de santé : 3 mois sans règles, retard, cycles hors norme, règles longues, douleurs', () => {
+  T.S.settings.profile = { ...T.defaultProfile(), age: 30 };
+  T.S.cycle = { on: true, mode: 'natural', periods: [{ s: day(125), e: day(121) }, { s: day(95), e: day(91) }], log: {} };
+  expect([T.cycleAlerts().map((a) => a.id), T.cycleRedFlag()], [['amen'], true]);
+  cycOn(37); expect(T.cycleAlerts().map((a) => a.id), ['late']);
+  cycOn(3, { len: 21 }); expect(T.cycleAlerts().map((a) => a.id), ['range']);
+  T.S.settings.profile.age = 16; expect(T.cycleAlerts().map((a) => a.id), []);   // 21 j : habituel les premières années
+  T.S.settings.profile.age = 30;
+  T.S.cycle = { on: true, mode: 'natural', periods: [{ s: day(40), e: day(30) }, { s: day(5), e: null }], log: {} };
+  expect(T.cycleAlerts().map((a) => a.id), ['long']);
+  cycOn(3); for (const p of T.cyc().periods) T.cyc().log[p.s] = { sym: ['pain'] };
+  expect(T.cycleAlerts().some((a) => a.id === 'pain'), true);
+  T.S.cycle.on = false; expect(T.cycleAlerts(), []);
+});
+test('ressenti : jour difficile = séance douce ; un échec ce jour-là ne fait pas baisser la charge', () => {
+  cycOn(20);
+  T.cycleLog(T.dk(), { en: 4, sym: ['bloat'] });
+  expect([T.cycleRough(), T.cycleGentle()], [false, true]);
+  T.cycleLog(T.dk(), { en: 2 });
+  expect(T.cycleRough(), true);
+  expect(T.nextPrescription(ex({ outcome: 'fail', fails: 1, gentle: true })).kind, 'gentle');
+  expect(T.nextPrescription(ex({ outcome: 'fail', fails: 1 })).kind, 'deload');
+  expect(T.nextPrescription(ex({ outcome: 'done', soft: true })), { w: 50, reps: 10, fails: 0, kind: 'soft' });
+  T.startSession(T.S.templates[0].id, { soft: true });
+  expect([T.S.active.soft, T.S.active.items[0].sets], [true, Math.max(1, T.S.templates[0].exercises[0].sets - 1)]);
+  T.S.active = null;
+  T.cycleLog(T.dk(), { en: 0, sym: [] });
+  expect(T.S.cycle.log[T.dk()], undefined);
+});
+test('balance : pas de baisse de calories pendant la rétention d\'eau ; jamais de déficit sans règles', () => {
+  const base = ctx.nutritionAdviceBase;
+  ctx.nutritionAdviceBase = () => ({ tone: 'warn', text: 'x', action: 'kcal-down', label: 'y' });
+  cycOn(26); expect([T.cycleWater(), T.nutritionAdvice().action], [true, undefined]);
+  cycOn(10); expect([T.cycleWater(), T.nutritionAdvice().action], [false, 'kcal-down']);
+  T.S.cycle = { on: true, mode: 'natural', periods: [{ s: day(100), e: day(96) }], log: {} };
+  expect(T.nutritionAdvice().action, 'cycle-open');
+  ctx.nutritionAdviceBase = base;
+});
+test('assiette : fer pendant les règles (Ciqual), calcium avant les règles, ménopause', () => {
+  expect(T.cyTop('fe', 1)[0].n, 'Boudin noir');
+  cycOn(1); expect(T.cycleFoodTips()[0].key, 'fe');
+  cycOn(25); expect(T.cycleFoodTips().map((t) => t.t), ['Faim d\'avant les règles', 'Calcium']);
+  T.S.cycle.mode = 'meno'; expect(T.cycleFoodTips().length, 2);
+  expect(T.cycleTrainTip().length > 20, true);
+  T.S.cycle.on = false; expect([T.cycleFoodTips(), T.cycleCard(), T.cycleFoodCard()], [[], '', '']);
+});
+test('confidentialité : le cycle ne sort jamais dans le résumé, les liens ni le mode en ligne', () => {
+  cycOn(4); T.cycleLog(T.dk(), { sym: ['cramps'], flow: 3 });
+  const out = JSON.stringify([T.profileSummary(), T.cloudSummary()]) + T.profileLink();
+  expect(/cycle|period|flow|cramps|menses/i.test(out), false);
+});
+test('anciennes données sans cycle : lues sans erreur, suivi coupé', () => {
+  const old = T.defaults(); delete old.cycle;
+  store.set(T.KEY, JSON.stringify(old));
+  const d = T.load();
+  T.S = d;
+  expect([typeof d.cycle, T.cycleOn(), T.cycleDay(), T.cycleCard()], ['object', false, null, '']);
 });
 
 console.log('\nMode en ligne (Supabase, en préparation)');

@@ -1,0 +1,530 @@
+'use strict';
+/* Forme · cycle.js : cycle menstruel. Suivi des règles, phases estimées, ressenti du jour, signaux de santé,
+   et ce qu'on en fait pour l'entraînement et l'assiette.
+
+   Le parti pris, d'après les études (sources en bas de fichier et dans le README) :
+   · L'app NE programme PAS les séances selon la phase. Les méta-analyses ne trouvent pas d'effet fiable de la phase
+     sur la force ni sur ses progrès ; elles conseillent d'adapter à la personne. On adapte donc au RESSENTI noté
+     le jour même : séance douce proposée, et un échec un jour de symptômes ne fait pas baisser les charges.
+   · Les calories ne changent pas selon la phase (hausse du métabolisme faible et incertaine) ; on explique la faim
+     d'avant les règles, et on ne juge pas la balance pendant la rétention d'eau.
+   · Ce qui est solide est mis en avant : le fer (pertes de sang), l'activité contre les douleurs de règles,
+     les signaux qui méritent un médecin (plus de règles, cycles hors norme, règles très longues ou très douloureuses),
+     et l'énergie insuffisante (REDs) : plus de règles = plus de déficit calorique proposé.
+   · Les phases et l'ovulation sont des ESTIMATIONS au calendrier : jamais une méthode de contraception ni de fertilité.
+   · Données de santé : elles restent sur le téléphone. Jamais dans les liens, les images, le résumé ni le mode en ligne.
+   Les fichiers js/*.js se chargent dans l'ordre d'index.html et partagent leurs variables. */
+
+/* ---------- Repères (FIGO 2018, Bull 2019, ACOG) ---------- */
+const CY = {
+  len: 28, plen: 5,          // valeurs de départ, remplacées par les cycles notés
+  luteal: 13,                // phase lutéale : 12,4 ± 2,4 jours en moyenne (Bull 2019) : l'ovulation ≈ 13 j avant les règles suivantes
+  normMin: 24, normMax: 38,  // FIGO 2018 : cycle habituel de 24 à 38 jours
+  teenMin: 21, teenMax: 45,  // premières années après les premières règles (ACOG)
+  bleedMax: 8,               // règles de plus de 8 jours : à signaler (FIGO)
+  amen: 90,                  // plus de règles depuis 3 mois : aménorrhée (à voir avec un médecin)
+};
+const CY_MODES = {
+  natural: { name: 'Règles naturelles', sub: 'Sans contraception hormonale (ou cuivre, préservatif…)' },
+  hormonal: { name: 'Contraception hormonale', sub: 'Pilule, implant, stérilet hormonal, anneau, patch…' },
+  meno: { name: 'Ménopause', sub: 'Plus de règles depuis au moins un an, ou en cours' },
+  pause: { name: 'Pas de règles en ce moment', sub: 'Grossesse, allaitement, autre raison' },
+};
+const CY_FLOW = ['Aucun', 'Léger', 'Moyen', 'Abondant'];
+const CY_SYM = [
+  ['cramps', 'Crampes'], ['pain', 'Douleur qui m\'arrête'], ['fatigue', 'Fatigue'], ['bloat', 'Ballonnements'],
+  ['head', 'Maux de tête'], ['back', 'Mal de dos'], ['breast', 'Seins sensibles'], ['crave', 'Fringales'],
+  ['mood', 'Moral en baisse'], ['sleep', 'Mal dormi'],
+];
+const CY_ENERGY = ['', 'Épuisée', 'Basse', 'Normale', 'Bonne', 'Au top'];
+
+/** Phases : couleur, nom, et ce qu'on en dit (court, honnête). */
+const PHASES = {
+  menses: { name: 'Règles', color: '#ff5d8f', ic: 'drop',
+    body: 'Hormones au plus bas. Le fer part avec le sang : c\'est le moment d\'y penser dans l\'assiette.',
+    train: ['Bouger aide souvent contre les crampes : la marche, le vélo léger ou ta séance habituelle, à ton rythme.', 'Certaines se sentent moins en forme les premiers jours, d\'autres non : fie-toi à ton ressenti du jour.'],
+    food: 'iron' },
+  follicular: { name: 'Phase folliculaire', color: '#5b9bff', ic: 'up',
+    body: 'Les œstrogènes remontent après les règles. Beaucoup se sentent pleines d\'énergie, sans que ce soit une règle.',
+    train: ['Tu te sens en forme ? Bonne occasion de tenter une charge de plus : la progression suit ton ressenti, pas le calendrier.', 'Ton programme reste le même toute la phase : les études ne montrent pas d\'effet fiable de la phase sur les progrès.'],
+    food: 'base' },
+  ovulation: { name: 'Ovulation (estimée)', color: '#ffb020', ic: 'sun',
+    body: 'Pic d\'œstrogènes vers le milieu du cycle. Date estimée au calendrier : elle varie d\'un cycle à l\'autre.',
+    train: ['Rien à changer à l\'entraînement : continue comme prévu.', 'Échauffe-toi bien avant les sauts et les sprints, comme toujours.'],
+    food: 'base' },
+  luteal: { name: 'Phase lutéale', color: '#8b5cf6', ic: 'moon',
+    body: 'La progestérone monte : la température du corps grimpe d\'environ 0,3 à 0,7 °C et la faim augmente souvent un peu.',
+    train: ['Il peut faire plus chaud pendant l\'effort : bois davantage, surtout en cardio.', 'Une séance paraît plus dure ? Note ton ressenti : l\'app t\'en tiendra compte.'],
+    food: 'luteal' },
+  pms: { name: 'Avant les règles', color: '#d6409f', ic: 'moon',
+    body: 'Les hormones redescendent. Fatigue, ballonnements, moral en dent de scie ou sommeil moins bon sont fréquents.',
+    train: ['Pas en forme ? La version douce de ta séance garde le rythme sans forcer.', 'Le poids peut monter d\'un coup avec la rétention d\'eau : ce n\'est pas du gras.'],
+    food: 'pms' },
+  late: { name: 'Règles attendues', color: '#d6409f', ic: 'clock',
+    body: 'Tes règles devraient arriver. Un retard de quelques jours est fréquent (stress, fatigue, voyage, alimentation).',
+    train: ['Continue ton programme normalement.', 'Le poids peut monter avec la rétention d\'eau : ce n\'est pas du gras.'],
+    food: 'pms' },
+};
+
+/* ---------- Données : S.cycle ---------- */
+function cyc() {
+  if (!S.cycle || typeof S.cycle !== 'object') S.cycle = {};
+  const c = S.cycle;
+  if (!Array.isArray(c.periods)) c.periods = [];
+  if (!c.log || typeof c.log !== 'object') c.log = {};
+  if (!CY_MODES[c.mode]) c.mode = 'natural';
+  return c;
+}
+const cycleOn = () => !!S.cycle?.on;
+/** Suivi des règles possible (cycle naturel ou saignements sous contraception). */
+const cycleTracks = () => cycleOn() && (cyc().mode === 'natural' || cyc().mode === 'hormonal');
+const cyAge = () => profileOf().age || null;
+
+/** Règles notées, de la plus ancienne à la plus récente ; une règle sans fin depuis trop longtemps est close d'office. */
+function cyPeriods() {
+  const c = cyc(), plen = c.plen || CY.plen;
+  return [...c.periods].filter((p) => isDayKey(p.s)).sort((a, b) => a.s.localeCompare(b.s))
+    .map((p) => ({ s: p.s, e: isDayKey(p.e) && p.e >= p.s ? p.e : null, open: !p.e, end: isDayKey(p.e) && p.e >= p.s ? p.e : addDays(p.s, plen - 1) }));
+}
+const isDayKey = (k) => typeof k === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(k);
+const median = (a) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+
+/** Durées des cycles notés (entre deux débuts de règles). */
+function cycleLens(P = cyPeriods()) {
+  const out = [];
+  for (let i = 1; i < P.length; i++) out.push(daysBetween(P[i - 1].s, P[i].s));
+  return out;
+}
+/** Mon cycle habituel : durée et règles (médiane des 6 derniers), régularité. */
+function cycleUsual() {
+  const c = cyc(), P = cyPeriods();
+  const lens = cycleLens(P).filter((n) => n >= 15 && n <= 60).slice(-6);   // au-delà de 60 j : probablement des règles non notées
+  const closed = P.filter((p) => p.e).map((p) => daysBetween(p.s, p.e) + 1).filter((n) => n >= 1 && n <= 15).slice(-6);
+  const len = lens.length ? Math.round(median(lens)) : c.len || CY.len;
+  const plen = closed.length ? Math.round(median(closed)) : c.plen || CY.plen;
+  const spread = lens.length >= 2 ? Math.max(...lens) - Math.min(...lens) : null;
+  const age = cyAge(), varMax = age && (age <= 25 || age >= 42) ? 9 : 7;   // FIGO : écart normal jusqu'à 7 à 9 jours selon l'âge
+  return { len, plen, n: lens.length, lens, spread, varMax, regular: spread == null ? null : spread <= varMax, known: P.length };
+}
+
+/**
+ * Où j'en suis à une date : jour du cycle, phase estimée, prochaines règles, ovulation estimée.
+ * null si le suivi est coupé, ou si aucune règle n'est notée. En contraception hormonale : seulement les saignements.
+ */
+function cycleDay(k = dk()) {
+  if (!cycleTracks()) return null;
+  const P = cyPeriods().filter((p) => p.s <= k);
+  const last = P[P.length - 1];
+  if (!last) return null;
+  const U = cycleUsual(), day = daysBetween(last.s, k) + 1;
+  // règles en cours sans fin notée : saignement les jours habituels, puis seulement si un flux est noté (jusqu'à 10 j)
+  const flowNear = (cyLogOf(k)?.flow || 0) > 0 || (cyLogOf(addDays(k, -1))?.flow || 0) > 0;
+  const bleeding = last.open ? day <= U.plen || (day <= 10 && flowNear) : k <= last.e;
+  if (cyc().mode === 'hormonal') return { day, start: last.s, bleeding, phase: bleeding ? 'menses' : null, hormonal: true, U };
+  const ovDay = Math.max(U.plen + 2, U.len - CY.luteal);
+  const next = addDays(last.s, U.len);
+  let phase;
+  if (bleeding) phase = 'menses';
+  else if (day > U.len) phase = 'late';
+  else if (day >= U.len - 4) phase = 'pms';
+  else if (day > ovDay + 1) phase = 'luteal';
+  else if (day >= ovDay - 2) phase = 'ovulation';
+  else phase = 'follicular';
+  const conf = U.n >= 2 && U.regular !== false ? 'ok' : 'low';
+  return { day, start: last.s, next, late: Math.max(0, day - U.len), ov: addDays(last.s, ovDay - 1), ovDay, phase, bleeding, conf, U };
+}
+
+/* ---------- Saisie ---------- */
+/** Début des règles (aujourd'hui par défaut). Les règles précédentes encore ouvertes sont closes la veille au plus tard. */
+function periodStart(k = dk()) {
+  const c = cyc();
+  if (c.periods.some((p) => p.s === k)) return false;
+  // un début noté dans des règles déjà en cours (deux jours de suite) : on garde le premier
+  if (c.periods.some((p) => p.s < k && (p.e || addDays(p.s, 9)) >= k && daysBetween(p.s, k) < 3)) return false;
+  for (const p of c.periods) if (!p.e && p.s < k) p.e = addDays(p.s, Math.min((c.plen || CY.plen) - 1, daysBetween(p.s, k) - 1));
+  c.periods.push({ s: k, e: null });
+  c.periods.sort((a, b) => a.s.localeCompare(b.s));
+  c.periods = c.periods.slice(-36);
+  const L = cyc().log[k] = { ...(c.log[k] || {}) }; if (!L.flow) L.flow = 2;
+  save();
+  return true;
+}
+/** Fin des règles : le dernier jour de saignement. */
+function periodEnd(k = dk()) {
+  const p = [...cyc().periods].filter((x) => x.s <= k).sort((a, b) => a.s.localeCompare(b.s)).pop();
+  if (!p) return false;
+  p.e = k >= p.s ? k : p.s; save();
+  return true;
+}
+function periodDel(s) { const c = cyc(); c.periods = c.periods.filter((p) => p.s !== s); save(); }
+/** Ressenti d'un jour : flux (0-3), symptômes, énergie (1-5). */
+function cycleLog(k, patch) {
+  const c = cyc(), L = { ...(c.log[k] || {}), ...patch };
+  if (Array.isArray(L.sym)) L.sym = L.sym.filter((s) => CY_SYM.some(([id]) => id === s));
+  if (!L.flow && !(L.sym || []).length && !L.en) delete c.log[k]; else c.log[k] = L;
+  // le journal ne garde qu'un an
+  const old = addDays(dk(), -400);
+  for (const d of Object.keys(c.log)) if (d < old) delete c.log[d];
+  save();
+}
+const cyLogOf = (k) => S.cycle?.log?.[k] || null;
+
+/** Jour difficile : énergie basse, douleur qui arrête, ou plusieurs symptômes. Base de la séance douce. */
+function cycleRough(k = dk()) {
+  if (!cycleOn()) return false;
+  const L = cyLogOf(k);
+  if (!L) return false;
+  const sym = L.sym || [];
+  return (L.en && L.en <= 2) || sym.includes('pain') || sym.filter((s) => ['cramps', 'fatigue', 'head', 'back', 'sleep'].includes(s)).length >= 2;
+}
+/** Jour avec des symptômes notés : un échec ce jour-là ne fait pas baisser la charge. */
+function cycleGentle(k = dk()) {
+  if (!cycleOn()) return false;
+  const L = cyLogOf(k);
+  return !!L && ((L.en && L.en <= 2) || (L.sym || []).length > 0);
+}
+/** Rétention d'eau probable (avant et au début des règles, pic le 1er jour : White 2011) : la balance ne dit rien du gras. */
+function cycleWater(k = dk()) {
+  const C = cycleDay(k);
+  if (!C || C.hormonal) return false;
+  return C.phase === 'pms' || C.phase === 'late' || (C.phase === 'menses' && C.day <= 3);
+}
+
+/* ---------- Signaux de santé (jamais un diagnostic : une invitation à en parler) ---------- */
+function cycleAlerts(k = dk()) {
+  if (!cycleTracks()) return [];
+  const out = [], c = cyc(), P = cyPeriods(), U = cycleUsual(), age = cyAge(), teen = age && age < 18;
+  const last = P[P.length - 1];
+  if (!last) return out;
+  const since = daysBetween(last.s, k);
+  const deficit = (GOALS[S.settings.goal] || GOALS.muscle).dir < 0;
+  if (c.mode === 'natural') {
+    if (since >= CY.amen) out.push({ id: 'amen', tone: 'warn', title: `Pas de règles depuis ${since} jours`,
+      text: `Trois mois sans règles mérite un rendez-vous chez ton médecin ou ta gynécologue. Une cause fréquente chez les sportives : ne pas manger assez pour ce que l'on dépense (on parle de REDs). Grossesse, stress, thyroïde ou ovaires polykystiques sont d'autres pistes.${deficit ? ' En attendant, Forme ne te proposera plus de baisser tes calories.' : ''}` });
+    else if (U.n >= 1 && since + 1 > U.len + 7) out.push({ id: 'late', tone: 'info', title: `Règles en retard de ${since + 1 - U.len} jours`,
+      text: 'Un retard est fréquent (stress, fatigue, voyage, alimentation, entraînement plus dur). Si une grossesse est possible, un test lève le doute. Au-delà de 3 mois sans règles, parles-en à un médecin.' });
+    const recent = cycleLens(P).slice(-3), m = recent.length >= 3 ? median(recent) : null;
+    const lo = teen ? CY.teenMin : CY.normMin, hi = teen ? CY.teenMax : CY.normMax;
+    if (m != null && (m < lo || m > hi)) out.push({ id: 'range', tone: 'warn', title: `Cycles ${m < lo ? 'courts' : 'longs'} : ${Math.round(m)} jours`,
+      text: `Un cycle dure d'habitude de ${lo} à ${hi} jours${teen ? ' les premières années' : ''}. Plusieurs cycles en dehors de cette plage, c'est à signaler à un médecin : souvent rien de grave, mais ça se vérifie.` });
+    if (U.n >= 4 && U.regular === false && !teen) out.push({ id: 'irregular', tone: 'info', title: 'Cycles irréguliers',
+      text: `Tes cycles varient de ${U.spread} jours (jusqu'à ${U.varMax} jours reste habituel à ton âge). Les dates prévues sont donc moins sûres.${age && age >= 42 ? ' Après 40 ans, des cycles qui changent peuvent annoncer la périménopause : ton médecin peut t\'en parler.' : ' Si ça dure, parles-en à un médecin.'}` });
+  }
+  const done = P.filter((p) => p.e);
+  const lastDone = done[done.length - 1];
+  if (lastDone && daysBetween(lastDone.s, lastDone.e) + 1 > CY.bleedMax) out.push({ id: 'long', tone: 'warn', title: `Règles de ${daysBetween(lastDone.s, lastDone.e) + 1} jours`,
+    text: 'Des règles de plus de 8 jours sont à signaler à un médecin. Pense aussi au fer : un manque fatigue et essouffle à l\'effort.' });
+  const periodDays = (p) => { const out2 = []; for (let d = p.s; d <= p.end; d = addDays(d, 1)) out2.push(d); return out2; };
+  const lastPs = P.slice(-3);
+  const heavy = lastPs.filter((p) => periodDays(p).filter((d) => cyLogOf(d)?.flow === 3).length >= 3).length;
+  if (heavy >= 2) out.push({ id: 'heavy', tone: 'info', title: 'Règles abondantes',
+    text: 'Si tes règles te gênent (protections changées très souvent, débordements, caillots, grosse fatigue), parles-en à un médecin : ça se soigne, et une prise de sang peut vérifier ton fer.' });
+  const painful = lastPs.filter((p) => periodDays(p).some((d) => (cyLogOf(d)?.sym || []).includes('pain'))).length;
+  if (painful >= 2) out.push({ id: 'pain', tone: 'warn', title: 'Douleurs de règles fortes',
+    text: 'Avoir mal au point de devoir s\'arrêter n\'est pas « normal » : parles-en à un médecin. Ça se traite, et ça peut révéler une endométriose.' });
+  if (c.mode === 'natural' && U.n >= 2) {
+    const moodCycles = P.slice(-3).filter((p, i, a) => { const start = addDays(p.s, -7); return Object.entries(c.log).some(([d, L]) => d >= start && d < p.s && (L.sym || []).includes('mood')); }).length;
+    if (moodCycles >= 2) out.push({ id: 'mood', tone: 'info', title: 'Moral en baisse avant les règles',
+      text: 'C\'est fréquent. Quand ça pèse vraiment sur ta vie (tristesse, irritabilité, anxiété fortes), il existe une forme plus sévère, le trouble dysphorique prémenstruel : il se soigne, parles-en à un médecin.' });
+  }
+  return out;
+}
+/** Signal qui interdit de proposer un déficit : plus de règles (énergie insuffisante possible). */
+const cycleRedFlag = (k = dk()) => cycleAlerts(k).some((a) => a.id === 'amen');
+
+/* ---------- Assiette : aliments repères (Ciqual 2025, Anses), par portion ----------
+   [nom, portion (g ou ml), libellé de la portion, fer, magnésium, calcium (mg / 100 g), oméga-3 EPA+DHA (g / 100 g), vitamine C (mg / 100 g)] */
+const CY_FOODS = [
+  ['Boudin noir', 100, '1 portion', 22.8, 8.5, 27.2, 0, 0],                  // 8704
+  ['Foie de volaille', 100, '1 portion', 12, 24, 6.6, 0, 0],                 // 40109
+  ['Moules', 150, '1 assiette', 3.99, 66.6, 59.4, 0.51, 5.87],               // 10013
+  ['Lentilles', 200, '1 assiette', 2.45, 33.9, 39.3, 0, 0],                  // 20360
+  ['Haricots rouges', 200, '1 assiette', 2.3, 39, 55, 0, 0],                 // 20503
+  ['Épinards cuits', 200, '1 assiette', 2.14, 54.4, 140, 0, 0],              // 20027
+  ['Bavette de bœuf', 125, '1 pièce', 3.38, 24.8, 0, 0, 0],                  // 6211
+  ['Steak haché 5 %', 125, '1 steak', 2.83, 22, 7, 0, 0],                    // 6251
+  ['Tofu', 150, '1 portion', 2.4, 100, 100, 0, 0],                           // 20904
+  ['Pois chiches', 200, '1 assiette', 1.3, 44, 72, 0, 0],                    // 20507
+  ['Graines de courge', 30, '1 poignée', 8.82, 592, 46, 0, 0],               // 15064
+  ['Flocons d\'avoine', 60, '1 bol', 3.8, 101, 52, 0, 0],                    // 32140
+  ['Chocolat noir 70 %', 20, '2 carrés', 11, 200, 62, 0, 0],                 // 31074
+  ['Amandes', 30, '1 poignée', 3.4, 270, 260, 0, 0],                         // 15000
+  ['Quinoa', 180, '1 assiette', 1.6, 71, 23, 0, 0],                          // 9341
+  ['Pain complet', 100, '4 tranches', 2, 54.2, 83.2, 0, 0],                  // 7110
+  ['Œufs', 100, '2 œufs', 1.72, 14, 41, 0, 0],                               // 22010
+  ['Sardines à l\'huile', 100, '1 boîte', 1.97, 38.5, 333, 1.67, 0],         // 26034
+  ['Maquereau', 100, '1 filet', 1.57, 28.5, 12.8, 2.14, 0],                  // 26019
+  ['Saumon', 125, '1 pavé', 0.36, 28.4, 10.2, 2.02, 0],                      // 25996
+  ['Thon au naturel', 100, '1 boîte', 0.76, 24, 6.26, 1.07, 0],              // 26039
+  ['Yaourt nature', 125, '1 pot', 0, 12.4, 137, 0, 0],                       // 19593
+  ['Fromage blanc', 200, '1 bol', 0, 11.9, 131, 0, 0],                       // 19646
+  ['Comté', 30, '1 portion', 0.49, 43.7, 907, 0, 0],                         // 12110
+  ['Lait demi-écrémé', 250, '1 grand verre', 0.04, 10.7, 121, 0, 0],        // 19033
+  ['Eau riche en calcium (type Hépar)', 1000, '1 litre', 0, 11.9, 54.9, 0, 0],   // 76022
+  ['Poivron rouge cru', 100, '1/2 poivron', 0.21, 8.2, 4.8, 0, 121],         // 20087
+  ['Kiwi', 75, '1 kiwi', 0.16, 12, 29, 0, 81.9],                             // 13021
+  ['Orange', 150, '1 orange', 0.57, 15, 66, 0, 47.5],                        // 13034
+  ['Fraises', 150, '1 bol', 0.19, 12, 18, 0, 54],                            // 13014
+];
+const CY_NUT = { fe: 3, mg: 4, ca: 5, o3: 6, vc: 7 };
+/** Les meilleurs aliments pour un nutriment, par portion : [{ n, por, v }]. */
+function cyTop(key, n = 5) {
+  const i = CY_NUT[key];
+  return CY_FOODS.map((f) => ({ n: f[0], por: f[2], v: f[i] * f[1] / 100 })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v).slice(0, n);
+}
+const cyAmt = (key, v) => (key === 'o3' ? `${String(round1(v)).replace('.', ',')} g` : `${v >= 10 ? Math.round(v) : String(round1(v)).replace('.', ',')} mg`);
+
+/** Conseils d'assiette du jour selon la phase et les symptômes notés : [{ t: titre, p: texte, key?: nutriment }]. */
+function cycleFoodTips(k = dk()) {
+  if (!cycleOn()) return [];
+  const c = cyc(), C = cycleDay(k), L = cyLogOf(k) || {}, sym = L.sym || [];
+  const out = [];
+  if (c.mode === 'meno') {
+    out.push({ t: 'Protéines', p: 'Avec l\'âge, le muscle en demande davantage : vise au moins 1,2 g par kilo et par jour, réparti sur les repas.' });
+    out.push({ t: 'Calcium et vitamine D', p: 'Repère courant après la ménopause : environ 1 000 à 1 200 mg de calcium par jour, surtout par l\'alimentation. La vitamine D se voit avec ton médecin.', key: 'ca' });
+    return out;
+  }
+  if (!C) return out;
+  const ph = C.phase;
+  if (ph === 'menses' || L.flow) out.push({ t: 'Fer', p: `Les règles font perdre du fer. Repère Anses : 11 mg par jour, 16 mg si tes règles sont abondantes. Le fer de la viande, du poisson et du boudin passe le mieux ; celui des légumineuses passe mieux avec de la vitamine C dans le même repas (poivron, kiwi, agrumes). Thé et café plutôt à distance des repas.`, key: 'fe' });
+  if (sym.includes('cramps') || sym.includes('pain')) out.push({ t: 'Contre les crampes', p: 'Ce qui a le plus de preuves : bouger (marche, vélo, séance légère). La chaleur sur le ventre soulage beaucoup de femmes. Le gingembre a un petit effet dans quelques études. Si la douleur t\'arrête, parles-en à un médecin.' });
+  if (ph === 'luteal' || ph === 'pms' || ph === 'late' || sym.includes('crave')) out.push({ t: 'Faim d\'avant les règles', p: 'Manger un peu plus avant les règles est fréquent : en moyenne environ 170 kcal de plus par jour dans les études. Des collations riches en protéines et en fibres calent mieux (fromage blanc et fruit, œufs, pois chiches grillés, une poignée d\'amandes).' });
+  if (ph === 'pms' || ph === 'late' || sym.includes('bloat') || sym.includes('mood')) out.push({ t: 'Calcium', p: 'Dans un grand essai, 1 200 mg de calcium par jour ont réduit les symptômes d\'avant les règles (ballonnements, humeur, fringales). Les laitages et certaines eaux minérales en apportent beaucoup.', key: 'ca' });
+  if ((ph === 'pms' || ph === 'late') && (sym.includes('bloat') || sym.includes('breast'))) out.push({ t: 'Ballonnements', p: 'Moins de sel, d\'alcool et de café peut aider (conseil courant, peu étudié). Boire assez reste utile : la rétention d\'eau n\'empêche pas de boire.' });
+  if (ph === 'luteal') out.push({ t: 'Protéines', p: 'Rien à changer : vise tes protéines tous les jours. Certains experts conseillent d\'être plutôt dans le haut de ta fourchette en phase lutéale.' });
+  if (!out.length) out.push({ t: 'Oméga-3', p: 'Deux portions de poisson par semaine, dont un poisson gras (sardine, maquereau, saumon) : bon pour le cœur, et un léger effet possible sur les douleurs de règles.', key: 'o3' });
+  return out;
+}
+
+/** Conseil d'entraînement du jour (une phrase), selon le ressenti noté puis la phase. */
+function cycleTrainTip(k = dk()) {
+  if (!cycleOn()) return '';
+  const c = cyc();
+  if (c.mode === 'meno') {
+    const T = ['Muscu lourde et sauts réguliers protègent les os : dans l\'étude LIFTMOR, ils ont fait monter la densité osseuse après la ménopause.', 'Charges lourdes bien tenues (5 répétitions difficiles) : ce sont elles qui entretiennent le mieux muscle et os.', 'Bouffées de chaleur pendant l\'effort ? Salle aérée, eau fraîche, tenue légère.'];
+    return T[daysBetween('2026-01-01', k) % T.length];
+  }
+  if (c.mode === 'pause') return 'Grossesse ou allaitement : demande à ta sage-femme ou à ton médecin quels efforts sont adaptés. Forme n\'a pas encore de programme dédié.';
+  if (cycleRough(k)) return 'Journée difficile notée : la version douce de ta séance retire une série par exercice et garde tes charges. Même 20 minutes comptent.';
+  const C = cycleDay(k);
+  if (!C) return '';
+  if (C.hormonal) return 'Sous contraception hormonale, pas de phases à suivre : l\'effet sur la performance est minime. Note juste tes jours difficiles.';
+  const T = PHASES[C.phase].train;
+  return T[C.day % T.length];
+}
+
+/* =========================================================
+   Affichage
+   ========================================================= */
+/** Anneau du cycle : les phases en arcs, un point sur le jour. */
+function cycleRing(C, size = 76) {
+  const U = C.U, len = Math.max(U.len, C.day), R = 30, L = 2 * Math.PI * R;
+  const seg = (from, to, color) => {
+    if (to < from) return '';
+    const a = (from - 1) / len, b = to / len;
+    return `<circle cx="38" cy="38" r="${R}" stroke="${color}" stroke-dasharray="${Math.max(0.1, (b - a) * L - 2)} ${L}" stroke-dashoffset="${-a * L}"/>`;
+  };
+  const ov = C.ovDay || Math.max(U.plen + 2, U.len - CY.luteal);
+  const parts = C.hormonal ? seg(1, U.plen, PHASES.menses.color) + seg(U.plen + 1, len, 'var(--fill)')
+    : seg(1, U.plen, PHASES.menses.color) + seg(U.plen + 1, ov - 3, PHASES.follicular.color) + seg(ov - 2, ov + 1, PHASES.ovulation.color)
+      + seg(ov + 2, U.len - 5, PHASES.luteal.color) + seg(U.len - 4, U.len, PHASES.pms.color) + (len > U.len ? seg(U.len + 1, len, PHASES.late.color) : '');
+  const ang = ((Math.min(C.day, len) - 0.5) / len) * 2 * Math.PI - Math.PI / 2;
+  return `<svg class="cy-ring" width="${size}" height="${size}" viewBox="0 0 76 76" aria-hidden="true">
+    <circle cx="38" cy="38" r="${R}" class="cy-track"/><g transform="rotate(-90 38 38)">${parts}</g>
+    <circle class="cy-dot" cx="${(38 + R * Math.cos(ang)).toFixed(1)}" cy="${(38 + R * Math.sin(ang)).toFixed(1)}" r="5.5"/>
+    <text x="38" y="36" class="cy-n">${C.day}</text><text x="38" y="49" class="cy-u">jour</text></svg>`;
+}
+
+/** Carte de l'accueil. */
+function cycleCard() {
+  if (!cycleOn()) return '';
+  const c = cyc(), today = dk();
+  if (c.mode === 'meno' || c.mode === 'pause') {
+    return `<div class="card cycle-card"><div class="cy-top"><span class="cy-badge">${ic(c.mode === 'meno' ? 'heart' : 'info')}</span>
+      <span class="grow"><span class="sub">${esc(CY_MODES[c.mode].name)}</span><span class="cy-tip">${esc(cycleTrainTip(today))}</span></span></div>
+      <button class="plain cy-more" data-action="cycle-learn">${ic('bulb')}Comprendre</button></div>`;
+  }
+  const C = cycleDay(today), L = cyLogOf(today), alerts = cycleAlerts(today);
+  const P = cyPeriods(), last = P[P.length - 1], open = last && last.open && daysBetween(last.s, today) < 10;
+  const feel = L ? [L.en ? `énergie ${CY_ENERGY[L.en].toLowerCase()}` : '', ...(L.sym || []).map((s) => CY_SYM.find(([id]) => id === s)?.[1])].filter(Boolean).slice(0, 3).join(' · ') : '';
+  const ph = C && C.phase ? PHASES[C.phase] : null;
+  return `<div class="card cycle-card" style="--cy:${ph ? ph.color : 'var(--muted)'}">
+    <div class="cy-top">
+      ${C ? cycleRing(C) : `<span class="cy-badge">${ic('drop')}</span>`}
+      <span class="grow"><span class="sub">${C ? (C.hormonal ? 'Contraception hormonale' : ph ? ph.name : '') : 'Ton cycle'}${C && !C.hormonal && C.conf === 'low' && C.phase !== 'menses' ? ' <span class="pill">estimé</span>' : ''}</span>
+        <b class="cy-head">${!C ? 'Note le début de tes prochaines règles' : C.phase === 'menses' ? `Jour ${C.day} des règles` : C.hormonal ? `Jour ${C.day} depuis les derniers saignements` : C.phase === 'late' ? `Règles attendues depuis ${C.late} jour${C.late > 1 ? 's' : ''}` : `Règles dans ~${daysBetween(today, C.next)} jour${daysBetween(today, C.next) > 1 ? 's' : ''}`}</b>
+        <span class="cy-tip">${esc((cycleRough(today) && ph ? ph.body : cycleTrainTip(today)) || (ph ? ph.body : 'Les phases s\'afficheront ici, avec des conseils adaptés.'))}</span></span>
+    </div>
+    ${feel ? `<p class="cy-feel">${ic('check')}<span>Aujourd'hui : ${esc(feel)}</span></p>` : ''}
+    ${alerts[0] ? `<button class="cy-alert ${alerts[0].tone}" data-action="cycle-open">${ic('info')}<span class="grow">${esc(alerts[0].title)}</span>${ic('chevR', 'chev')}</button>` : ''}
+    <div class="cy-acts">
+      <button class="tinted with-ic" data-action="${open ? 'period-end' : 'period-start'}">${ic('drop')}${open ? 'Fin des règles' : 'Règles aujourd\'hui'}</button>
+      <button class="tinted with-ic" data-action="cycle-checkin">${ic(L ? 'check' : 'plus')}${L ? 'Mon ressenti' : 'Comment je me sens'}</button>
+      <button class="icon cy-go" data-action="cycle-open" aria-label="Voir mon cycle">${ic('chevR')}</button>
+    </div>
+  </div>`;
+}
+
+/** Feuille « Comment je me sens » : flux, symptômes, énergie (pour aujourd'hui). */
+function openCheckin(k = dk()) {
+  const L = cyLogOf(k) || {};
+  UI.cyDraft = { k, flow: L.flow || 0, sym: [...(L.sym || [])], en: L.en || 0 };
+  renderCheckin();
+  showSheet();
+}
+function renderCheckin() {
+  const d = UI.cyDraft, C = cycleDay(d.k);
+  $('#sheet-title').textContent = d.k === dk() ? 'Comment je me sens' : fmtDate(d.k, { weekday: 'long', day: 'numeric', month: 'long' });
+  $('#sheet-body').innerHTML = `<p class="small muted" style="margin:2px 0 12px">Quelques touches suffisent. Ça sert à adapter ta séance du jour et à repérer ce qui revient d'un cycle à l'autre. Rien ne quitte ton téléphone.</p>
+    <div class="section-label" style="margin-top:4px">Énergie</div>
+    <div class="cy-energy" role="group" aria-label="Énergie">${CY_ENERGY.slice(1).map((l, i) => `<button class="${d.en === i + 1 ? 'on' : ''}" data-action="cy-en" data-v="${i + 1}"><b>${i + 1}</b><small>${l}</small></button>`).join('')}</div>
+    ${cycleTracks() ? `<div class="section-label">Saignements</div>
+    <div class="seg mini portion-mode cy-flow" role="group" aria-label="Saignements">${CY_FLOW.map((l, i) => `<button class="${d.flow === i ? 'on' : ''}" data-action="cy-flow" data-v="${i}">${l}</button>`).join('')}</div>` : ''}
+    <div class="section-label">Symptômes</div>
+    <div class="chips cy-syms">${CY_SYM.map(([id, l]) => `<button class="chip ${d.sym.includes(id) ? 'on' : ''}" data-action="cy-sym" data-v="${id}">${l}</button>`).join('')}</div>
+    ${C && C.phase !== 'menses' && d.flow > 0 && cyc().mode === 'natural' ? '<p class="small muted" style="margin-top:10px">Des saignements hors des règles prévues ? Si ce sont tes règles, touche « Règles aujourd\'hui » sur l\'accueil. Des saignements entre les règles qui reviennent sont à signaler à un médecin.</p>' : ''}
+    <button class="primary block big" data-action="cy-save" style="margin-top:16px">Enregistrer</button>`;
+}
+
+/** Feuille « Mon cycle » : où j'en suis, cycles passés, signaux, réglages rapides. */
+function openCycle() {
+  const today = dk(), C = cycleDay(today), U = cycleUsual(), P = cyPeriods(), alerts = cycleAlerts(today), c = cyc();
+  const lens = cycleLens(P);
+  const rows = P.slice(-6).reverse().map((p, i, a) => {
+    const idx = P.indexOf(p), len = idx < P.length - 1 ? lens[idx] : null, pl = daysBetween(p.s, p.end) + 1;
+    return `<div class="cy-row"><span class="grow"><b>${fmtDate(p.s, { day: 'numeric', month: 'long' })}</b><small>${p.open && idx === P.length - 1 ? 'en cours' : `règles ${pl} j${p.e ? '' : ' (estimé)'}`}${len ? ` · cycle de ${len} j` : idx === P.length - 1 ? ' · cycle en cours' : ''}</small></span>
+      ${len ? `<span class="cy-bar" style="--w:${Math.min(100, Math.round(len / 45 * 100))}%;--p:${Math.round(pl / Math.max(len, 1) * 100)}%"></span>` : ''}
+      <button class="icon" data-action="period-del" data-s="${p.s}" aria-label="Supprimer les règles du ${fmtDate(p.s, { day: 'numeric', month: 'long' })}">${ic('x')}</button></div>`;
+  }).join('');
+  $('#sheet-title').textContent = 'Mon cycle';
+  $('#sheet-body').innerHTML = `
+    ${C && !C.hormonal ? `<div class="cy-now" style="--cy:${PHASES[C.phase].color}">${cycleRing(C, 92)}<div class="grow"><b>${PHASES[C.phase].name}</b>
+      <p class="small muted">${esc(PHASES[C.phase].body)}</p>
+      <p class="small">Prochaines règles vers le <b>${fmtDate(C.next, { day: 'numeric', month: 'long' })}</b>${C.conf === 'low' ? ' (estimation : il faut 2 ou 3 cycles notés pour qu\'elle s\'affine)' : ''}.</p></div></div>` : ''}
+    ${alerts.map((a) => `<div class="note ${a.tone} cy-note"><b>${esc(a.title)}</b><br>${esc(a.text)}</div>`).join('')}
+    ${c.mode === 'natural' ? `<div class="cy-stats"><div><b>${U.len} j</b><small>cycle${U.n ? ' (médiane)' : ' (réglage)'}</small></div><div><b>${U.plen} j</b><small>règles</small></div>
+      <div><b>${U.regular == null ? '–' : U.regular ? 'oui' : 'non'}</b><small>régulier</small></div></div>` : ''}
+    <div class="section-label">Règles notées</div>
+    ${rows || '<p class="small muted">Aucune pour l\'instant.</p>'}
+    <div class="cy-add"><label class="field grow"><span>Ajouter un début de règles passé</span><input type="date" id="cy-past" max="${today}" min="${addDays(today, -400)}"></label>
+      <button class="tinted" data-action="period-past">Ajouter</button></div>
+    ${C && !C.hormonal ? `<p class="small muted" style="margin-top:12px">Phases et ovulation sont estimées au calendrier (ovulation vers le jour ${C.ovDay}). Le vrai jour varie d'un cycle à l'autre : <b>ce n'est ni une contraception ni un outil de fertilité.</b></p>` : ''}
+    <button class="tinted block with-ic" data-action="cycle-learn" style="margin-top:12px">${ic('bulb')}Comprendre mon cycle</button>
+    <button class="plain block" data-action="goto-cycle-settings" style="margin-top:4px">Réglages du cycle</button>`;
+  showSheet();
+}
+
+/** Ce que dit la science, en clair, avec les sources. */
+const CY_LEARN = [
+  ['Les phases, en bref', 'Règles (jours 1 à 5 environ), phase folliculaire (les œstrogènes remontent), ovulation vers le milieu du cycle, phase lutéale (la progestérone domine), puis les jours d\'avant les règles. Un cycle dure d\'habitude de 24 à 38 jours, et seule une femme sur huit a vraiment un cycle de 28 jours. L\'ovulation arrive en moyenne 12 à 13 jours avant les règles suivantes, mais ça varie : les dates de l\'app sont des estimations.'],
+  ['Muscu : faut-il s\'entraîner selon sa phase ?', 'Non, d\'après les études actuelles. La plus grande méta-analyse (78 études) ne trouve qu\'une baisse minime et incertaine en tout début de cycle, et conclut qu\'il faut adapter à chaque femme plutôt que suivre des règles générales. Une revue de 2023 ne trouve aucun effet de la phase sur la force ni sur les progrès. Forme garde donc ton programme et s\'adapte à ton ressenti du jour.'],
+  ['Cardio et chaleur', 'En phase lutéale, la température du corps monte d\'environ 0,3 à 0,7 °C. Les performances d\'endurance ne changent pas de façon nette, mais l\'effort peut paraître plus chaud : bois davantage.'],
+  ['Calories et faim', 'Le métabolisme au repos monte un peu en phase lutéale, peu et de façon incertaine. On mange en moyenne environ 170 kcal de plus par jour à cette période. Forme ne change donc pas ton objectif, mais t\'aide à placer des collations qui calent.'],
+  ['La balance', 'La rétention d\'eau culmine autour du premier jour des règles. Une hausse soudaine du poids à ce moment-là n\'est pas du gras : Forme ne te propose pas de baisser tes calories pendant ces jours.'],
+  ['Le fer', 'Les règles font perdre du fer, et le manque est fréquent chez les sportives (fatigue, essoufflement). Repère Anses : 11 mg par jour, 16 mg en cas de règles abondantes. Le fer animal passe mieux ; la vitamine C aide le fer végétal. En cas de fatigue durable, une prise de sang (ferritine) le vérifie.'],
+  ['Douleurs de règles', 'L\'activité physique réduit la douleur des règles (revue Cochrane, 9 essais). Le gingembre a un petit effet. Une douleur qui t\'empêche de vivre normalement mérite un médecin (l\'endométriose existe et se soigne).'],
+  ['Avant les règles', 'Dans un grand essai, 1 200 mg de calcium par jour ont réduit les symptômes d\'avant les règles. Moins de sel, de café et d\'alcool est un conseil courant mais peu étudié. Un moral très bas avant chaque règle peut être un trouble dysphorique prémenstruel (environ 3 % des femmes) : il se soigne.'],
+  ['Énergie insuffisante (REDs)', 'Ne pas manger assez pour ce qu\'on dépense peut faire disparaître les règles, et fragiliser les os et la santé. Des règles qui s\'arrêtent 3 mois sont un signal d\'alarme : Forme arrête alors de proposer un déficit et t\'invite à consulter.'],
+  ['Contraception hormonale', 'Pilule, implant ou stérilet hormonal remplacent le cycle naturel : les phases ne s\'appliquent pas, et les saignements sous pilule ne sont pas de vraies règles. L\'effet sur la performance est minime, semaine de pause comprise.'],
+  ['Ménopause', 'C\'est le moment où la muscu compte le plus : charges lourdes et sauts entretiennent os et muscles (dans l\'essai LIFTMOR, la densité osseuse du dos a gagné 2,9 % en 8 mois). Protéines : au moins 1,2 g par kilo. Calcium et vitamine D : à voir avec ton médecin.'],
+  ['Idées reçues', '« Cycle syncing » (caler sport et repas sur sa phase) et « seed cycling » (manger des graines selon la phase) : aucune étude sérieuse ne les soutient.'],
+  ['Tes données', 'Ton cycle est une donnée de santé : il reste sur ce téléphone. Il n\'apparaît jamais dans les liens, les images partagées, ton résumé, ni dans le futur mode en ligne. Tu peux tout effacer dans Profil › Réglages › Cycle.'],
+];
+const CY_SOURCES = [
+  'McNulty et al. 2020, Sports Medicine : phase du cycle et performance (méta-analyse, 78 études)',
+  'Colenso-Semple et al. 2023, Frontiers in Sports and Active Living : pas d\'effet de la phase sur la force ni sur les progrès',
+  'Elliott-Sale et al. 2020, Sports Medicine : contraception orale et performance',
+  'Munro et al. 2018 (FIGO), Int J Gynecol Obstet : repères d\'un cycle normal',
+  'Bull et al. 2019, npj Digital Medicine : 612 613 cycles, phase lutéale de 12,4 jours en moyenne',
+  'Baker et al. 2020, Temperature : température du corps selon la phase',
+  'Benton et al. 2020, PLoS One : métabolisme de repos selon la phase',
+  'Tucker et al. 2025, Nutrition Reviews : apports caloriques selon la phase',
+  'White et al. 2011, Obstet Gynecol Int : rétention d\'eau sur un an (765 cycles)',
+  'Anses 2021 : références nutritionnelles en fer ; table Ciqual 2025 (valeurs des aliments)',
+  'Armour et al. 2019, Cochrane : activité physique et douleurs de règles',
+  'Pattanittum et al. 2016, Cochrane : compléments et douleurs de règles',
+  'Thys-Jacobs et al. 1998, Am J Obstet Gynecol : calcium et syndrome prémenstruel',
+  'Reilly et al. 2024, J Affect Disord : fréquence du trouble dysphorique prémenstruel',
+  'Mountjoy et al. 2023, consensus du CIO : déficit énergétique relatif dans le sport (REDs)',
+  'Watson et al. 2018, J Bone Miner Res : essai LIFTMOR (muscu et os après la ménopause)',
+  'Sims et al. 2023, ISSN : nutrition et entraînement chez la femme',
+];
+function openLearn() {
+  $('#sheet-title').textContent = 'Comprendre mon cycle';
+  $('#sheet-body').innerHTML = `<p class="small muted" style="margin:2px 0 8px">Ce que disent les études, sans le marketing. Forme ne remplace pas un médecin.</p>
+    ${CY_LEARN.map(([t, p]) => `<details class="cy-learn"><summary>${esc(t)}${ic('chevR', 'chev')}</summary><p>${esc(p)}</p></details>`).join('')}
+    <details class="cy-learn"><summary>Sources${ic('chevR', 'chev')}</summary><ul class="cy-src">${CY_SOURCES.map((s) => `<li>${esc(s)}</li>`).join('')}</ul></details>
+    <button class="plain block" data-action="sheet-close" style="margin-top:8px">Fermer</button>`;
+  showSheet();
+}
+
+/** Carte de Nutrition : les aliments repères du jour. */
+function cycleFoodCard(k = dk()) {
+  const tips = cycleFoodTips(k);
+  if (!tips.length) return '';
+  const C = cycleDay(k);
+  return `<div class="card cy-food">
+    <div class="row between" style="margin-bottom:4px"><h2>${cyc().mode === 'meno' ? 'Ménopause et assiette' : 'Ton cycle et ton assiette'}</h2>${C && C.phase ? `<span class="pill" style="color:${PHASES[C.phase].color}">${esc(PHASES[C.phase].name)}</span>` : ''}</div>
+    ${tips.slice(0, 3).map((t) => `<div class="cy-ft"><b>${esc(t.t)}</b><p class="small muted">${esc(t.p)}</p>
+      ${t.key ? `<div class="cy-foods">${cyTop(t.key, 5).map((f) => `<span><b>${esc(f.n)}</b><small>${esc(f.por)} · ${cyAmt(t.key, f.v)}</small></span>`).join('')}</div>` : ''}
+      ${t.key === 'fe' ? `<div class="cy-foods vc"><span class="cy-lab">+ vitamine C</span>${cyTop('vc', 3).map((f) => `<span><b>${esc(f.n)}</b><small>${esc(f.por)} · ${cyAmt('vc', f.v)}</small></span>`).join('')}</div>` : ''}</div>`).join('')}
+    <p class="small muted cy-srcline">Valeurs : table Ciqual 2025 (Anses), par portion.</p>
+  </div>`;
+}
+
+/** Réglages du cycle (Profil › Réglages). */
+function cycleSettingsHTML() {
+  const c = cyc(), on = cycleOn();
+  return `<p class="small muted" style="margin-bottom:10px">Forme tient compte de ton cycle pour ta séance du jour et ton assiette, et repère ce qui mérite un médecin. Les données restent sur ce téléphone.</p>
+    <label class="switch-row"><span><b>Suivre mon cycle</b><small>${on ? esc(CY_MODES[c.mode].name) : 'Désactivé'}</small></span><input type="checkbox" class="switch" data-cycle="on" ${on ? 'checked' : ''}></label>
+    ${on ? `<div class="ob-list compact cy-modes">${Object.entries(CY_MODES).map(([k, m]) => `<button class="ob-choice ${c.mode === k ? 'on' : ''}" data-action="cycle-mode" data-v="${k}"><span class="grow"><b>${m.name}</b><small>${m.sub}</small></span>${c.mode === k ? `<span class="ob-tick">${ic('check')}</span>` : ''}</button>`).join('')}</div>
+      ${c.mode === 'natural' ? `<div class="grid2" style="margin-top:10px">
+        <label class="field"><span>Cycle habituel (jours)</span><input type="number" inputmode="numeric" min="15" max="60" data-cycle="len" value="${c.len || CY.len}"></label>
+        <label class="field"><span>Règles (jours)</span><input type="number" inputmode="numeric" min="1" max="12" data-cycle="plen" value="${c.plen || CY.plen}"></label></div>
+        <p class="small muted" style="margin-top:6px">Utilisés tant que moins de 2 cycles sont notés ; ensuite, Forme se base sur tes vrais cycles.</p>` : ''}
+      <div class="grid2" style="margin-top:12px"><button class="tinted" data-action="cycle-open">Mon cycle</button><button class="tinted" data-action="cycle-learn">Comprendre</button></div>
+      <button class="plain block danger-text" data-action="cycle-wipe" style="margin-top:6px">Effacer les données du cycle</button>` : ''}`;
+}
+const cycleSummary = () => (cycleOn() ? CY_MODES[cyc().mode].name : 'désactivé');
+
+/* ---------- Actions ---------- */
+const ACTIONS_CYCLE = {
+  'period-start': () => {
+    const C = cycleDay();
+    if (!periodStart(dk())) { toast('Déjà noté'); return; }
+    buzz(8); render();
+    toast(C && C.phase === 'follicular' && C.day < 12 ? 'Noté. Règles rapprochées : si ça se répète, parles-en à un médecin' : 'Règles notées. Pense au fer cette semaine');
+  },
+  'period-end': () => { periodEnd(dk()); buzz(8); render(); toast('Fin des règles notée'); },
+  'period-past': () => {
+    const v = $('#cy-past')?.value;
+    if (!isDayKey(v) || v > dk()) { toast('Choisis une date'); return; }
+    if (!periodStart(v)) { toast('Déjà noté'); return; }
+    const p = cyc().periods.find((x) => x.s === v);
+    if (p && v < dk()) { const next = cyc().periods.find((x) => x.s > v); p.e = addDays(v, Math.min((cyc().plen || CY.plen) - 1, next ? daysBetween(v, next.s) - 1 : 99, daysBetween(v, dk()))); delete cyc().log[v]; save(); }
+    openCycle(); render();
+  },
+  'period-del': (el) => { if (!confirm('Supprimer ces règles ?')) return; periodDel(el.dataset.s); openCycle(); render(); },
+  'cycle-checkin': () => openCheckin(),
+  'cy-en': (el) => { const d = UI.cyDraft; d.en = d.en === +el.dataset.v ? 0 : +el.dataset.v; buzz(6); renderCheckin(); },
+  'cy-flow': (el) => { UI.cyDraft.flow = +el.dataset.v; buzz(6); renderCheckin(); },
+  'cy-sym': (el) => { const d = UI.cyDraft, v = el.dataset.v; d.sym = d.sym.includes(v) ? d.sym.filter((x) => x !== v) : [...d.sym, v]; buzz(6); renderCheckin(); },
+  'cy-save': () => {
+    const d = UI.cyDraft;
+    cycleLog(d.k, { flow: d.flow, sym: d.sym, en: d.en });
+    // saignements notés sans règles en cours : on propose de noter le début
+    const C = cycleDay(d.k), P = cyPeriods(), last = P[P.length - 1];
+    if (d.flow >= 2 && cycleTracks() && (!last || daysBetween(last.end, d.k) > 3) && cyc().mode === 'natural' && d.k === dk() && confirm('Ce sont tes règles ? Noter leur début aujourd\'hui')) periodStart(d.k);
+    closeSheet(); render();
+    toast(cycleRough(d.k) ? 'Noté. Une version douce de ta séance t\'attend' : 'Ressenti noté');
+  },
+  'cycle-open': () => openCycle(),
+  'cycle-learn': () => openLearn(),
+  'cycle-mode': (el) => { cyc().mode = el.dataset.v; save(); render(); },
+  'cycle-wipe': () => {
+    if (!confirm('Effacer toutes les données du cycle (règles, ressentis) ? Action irréversible.')) return;
+    S.cycle = { on: false }; save(); render(); toast('Données du cycle effacées');
+  },
+  'goto-cycle-settings': () => { closeSheet(); UI.setOpen = 'cycle'; UI.editTpl = null; go('settings'); },
+  'start-soft': (el) => { closeSheet(); startSession(el.dataset.tpl, { soft: true }); },
+};

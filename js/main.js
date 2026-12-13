@@ -13,7 +13,9 @@ function obDraft() {
   return { name: S.settings.name || '', goal: p.goal, sex: p.sex, age: p.age, height: p.height, weight: last?.kg ?? null,
     level: p.level, equip: p.equip, days: p.days, minutes: p.minutes, daily: p.daily || 'sit', goalKg: null, months: 6,
     // jamais choisi : rien par défaut, le choix est proposé selon l'objectif (voir obCardio)
-    cardio: S.settings.profile?.cardio || null, cardioAct: p.cardioAct || 'walk', cardioLv: p.cardioLv ?? 0, cardioDays: p.cardioDays || 1 };
+    cardio: S.settings.profile?.cardio || null, cardioAct: p.cardioAct || 'walk', cardioLv: p.cardioLv ?? 0, cardioDays: p.cardioDays || 1,
+    // cycle menstruel (js/cycle.js) : proposé si « Femme » ; null = pas encore répondu
+    cycle: S.cycle?.on ? S.cycle.mode || 'natural' : S.cycle?.asked ? 'off' : null, lastPeriod: cyPeriods().slice(-1)[0]?.s || '' };
 }
 const obSay = {
   hello: 'Salut, moi c\'est Lumi ! Réponds à 6 questions : je te prépare un programme et une nutrition à ta mesure, prêts à l\'emploi.',
@@ -42,7 +44,11 @@ function obStepHTML(step, d) {
         <label class="field"><span>Taille</span><input id="ob-height" type="number" inputmode="numeric" min="120" max="230" placeholder="cm" value="${d.height ?? ''}"></label>
         <label class="field"><span>Poids</span><input id="ob-weight" type="number" inputmode="decimal" step="0.1" min="30" max="250" placeholder="kg" value="${d.weight ?? ''}"></label>
       </div>
-      <p class="ob-note">Le sexe, l'âge et la taille affinent le calcul des calories ; tu peux les laisser vides.</p></div>`;
+      <p class="ob-note">Le sexe, l'âge et la taille affinent le calcul des calories ; tu peux les laisser vides.</p>
+      ${d.sex === 'f' ? `<div class="ob-lab">Ton cycle</div>
+      <div class="chips ob-chips">${[['natural', 'Règles naturelles'], ['hormonal', 'Contraception hormonale'], ['meno', 'Ménopause'], ['off', 'Pas maintenant']].map(([v, l]) => `<button class="chip ${d.cycle === v ? 'on' : ''}" data-action="ob-set" data-k="cycle" data-v="${v}">${l}</button>`).join('')}</div>
+      ${d.cycle === 'natural' || d.cycle === 'hormonal' ? `<label class="field ob-period"><span>Début de tes dernières règles (si tu t'en souviens)</span><input id="ob-period" type="date" max="${dk()}" min="${addDays(dk(), -90)}" value="${esc(d.lastPeriod || '')}"></label>` : ''}
+      <p class="ob-note">${d.cycle && d.cycle !== 'off' ? 'Forme adaptera ta séance à ton ressenti, t\'aidera pour le fer et l\'assiette, et te signalera ce qui mérite un médecin. Données de santé : elles ne quittent jamais ton téléphone.' : 'Facultatif : Forme peut tenir compte de ton cycle (séance du jour, assiette, signaux de santé). Modifiable dans Profil.'}</p>` : ''}</div>`;
   if (step === 'level') return `<div class="ob-list">${Object.entries(LEVELS).map(([k, l]) => obChoice('level', k, d.level, `<span class="grow"><b>${l.name}</b><small>${l.sub}</small></span>`)).join('')}</div>`;
   if (step === 'equip') return `<div class="ob-list">${Object.entries(EQUIPS).map(([k, l]) => obChoice('equip', k, d.equip, `<span class="grow"><b>${l.name}</b><small>${l.sub}</small></span>`)).join('')}</div>`;
   if (step === 'cardio') {
@@ -101,6 +107,7 @@ function obRead(d) {
   const has = (id) => { const el = $(`#${id}`); return el && typeof el.value === 'string' ? el : null; };
   const v = (id) => num(has(id)?.value);
   if (has('ob-name')) d.name = has('ob-name').value.trim();
+  if (has('ob-period')) d.lastPeriod = has('ob-period').value;
   if (has('ob-age')) { d.age = v('ob-age'); d.height = v('ob-height'); d.weight = v('ob-weight'); }
   if (d.age != null && (d.age < 12 || d.age > 99)) d.age = null;
   if (d.height != null && (d.height < 120 || d.height > 230)) d.height = null;
@@ -137,6 +144,13 @@ function obFinish(apply) {
   obRead(d);
   if (d.name) S.settings.name = d.name;
   if (apply) applyPlan(obProfile(d), d.weight, d.goalKg, d.months, { keepProgram: false });
+  if (d.sex === 'f' && d.cycle) {   // cycle menstruel : réglé à la présentation (js/cycle.js)
+    const c = cyc(); c.asked = true; c.on = d.cycle !== 'off';
+    if (c.on) c.mode = d.cycle;
+    if (c.on && /^\d{4}-\d{2}-\d{2}$/.test(d.lastPeriod || '') && d.lastPeriod <= dk() && !c.periods.some((p) => p.s === d.lastPeriod)) {
+      c.periods.push({ s: d.lastPeriod, e: daysBetween(d.lastPeriod, dk()) >= (c.plen || CY.plen) ? addDays(d.lastPeriod, (c.plen || CY.plen) - 1) : null });
+    }
+  }
   const first = !S.onboarded;
   S.onboarded = true; UI.ob = 0; UI.obP = null; UI.obOpen = false;
   save(); render(true); renderOnboard();
@@ -549,6 +563,7 @@ const ACTIONS = {
 };
 
 Object.assign(ACTIONS, ACTIONS_SOCIAL);   // défis, amis, liens (social.js)
+Object.assign(ACTIONS, ACTIONS_CYCLE);    // cycle menstruel (cycle.js)
 
 document.addEventListener('click', (ev) => {
   const el = ev.target.closest('[data-action]');
@@ -601,6 +616,14 @@ document.addEventListener('change', (ev) => {
     return save();
   }
   if (t.dataset.remind) { remindCfg()[t.dataset.remind] = t.value; save(); return; }
+  if (t.dataset.cycle) {   // réglages du cycle (Profil › Réglages › Cycle)
+    const c = cyc(), k = t.dataset.cycle;
+    if (k === 'on') { c.on = t.checked; c.asked = true; save(); return render(); }
+    const v = parseInt(t.value, 10);
+    if (k === 'len' && v >= 15 && v <= 60) c.len = v;
+    if (k === 'plen' && v >= 1 && v <= 12) c.plen = v;
+    return save();
+  }
   if (t.dataset.setting) {
     const k = t.dataset.setting, val = t.type === 'checkbox' ? (t.checked ? '1' : '0') : t.value;
     const off = () => { if (t.type === 'checkbox') t.checked = false; else t.value = '0'; };

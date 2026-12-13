@@ -2008,3 +2008,90 @@ html.dark { --e0-ink: #4cd964; --e1-ink: #ffb340; --e2-ink: #ff6961; }
 .ob-exs .cd-line { margin: 4px 0 2px; }
 .act-cardio-note { display: flex; gap: 6px; align-items: flex-start; margin: 0 0 10px; }
 .act-cardio-note .ic { flex: none; margin: 1px 0 0; }
+
+/* =========================================================
+   Cycle menstruel (js/cycle.js)
+   ========================================================= */
+.cycle-card { --cy: var(--muted); }
+.cy-top { display: flex; gap: 14px; align-items: center; }
+.cy-top .sub { display: flex; align-items: center; gap: 6px; color: var(--cy); font-weight: 700; }
+.cy-top .sub .pill { padding: 2px 8px; font-size: 11px; }
+.cy-head { display: block; font-size: 17px; font-weight: 720; letter-spacing: -.02em; margin: 2px 0 3px; }
+.cy-tip { display: block; font-size: 13px; line-height: 1.38; color: var(--muted); }
+.cy-ring { flex: none; overflow: visible; }
+.cy-ring circle { fill: none; stroke-width: 7; stroke-linecap: round; }
+.cy-ring .cy-track { stroke: var(--fill); }
+.cy-ring .cy-dot { fill: var(--cy); stroke: var(--bg); stroke-width: 3; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .25)); }
+.cy-ring text { text-anchor: middle; fill: var(--text); font-family: var(--font); }
+.cy-ring .cy-n { font-size: 19px; font-weight: 760; letter-spacing: -.04em; }
+.cy-ring .cy-u { font-size: 9.5px; font-weight: 650; fill: var(--muted); }
+.cy-badge { flex: none; width: 52px; height: 52px; border-radius: 18px; display: grid; place-items: center; background: color-mix(in srgb, #ff5d8f 14%, transparent); color: #ff5d8f; }
+.cy-badge .ic { width: 24px; height: 24px; margin: 0; }
+.cy-feel { display: flex; align-items: center; gap: 6px; margin: 12px 0 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+.cy-feel .ic { width: 15px; height: 15px; margin: 0; color: var(--green); flex: none; }
+.cy-alert { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 12px; padding: 10px 12px; border-radius: 14px; font-size: 13.5px; font-weight: 650; text-align: left;
+  color: #0062cc; background: rgba(0, 122, 255, .08); }
+.cy-alert.warn { color: var(--orange-ink); background: rgba(255, 149, 0, .11); }
+.cy-alert .ic { width: 16px; height: 16px; margin: 0; flex: none; }
+html.dark .cy-alert { color: #6fb1ff; } html.dark .cy-alert.warn { color: #ffb35c; }
+.cy-acts { display: flex; gap: 8px; margin-top: 14px; }
+.cy-acts .tinted { flex: 1; min-width: 0; font-size: 14px; padding-left: 8px; padding-right: 8px; white-space: nowrap; }
+.cy-acts .tinted .ic { width: 16px; height: 16px; }
+.cy-acts .cy-go { flex: none; }
+.cy-energy { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.cy-energy button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 9px 2px; border-radius: 14px; background: var(--fill); }
+.cy-energy b { font-size: 17px; font-weight: 760; }
+.cy-energy small { font-size: 11px; color: var(--muted); font-weight: 600; }
+.cy-energy button.on { background: var(--ink, var(--text)); color: var(--ink-on, #fff); }
+.cy-energy button.on small { color: inherit; opacity: .8; }
+.cy-flow { width: 100%; }
+.cy-flow button { flex: 1; }
+.cy-now { display: flex; gap: 14px; align-items: center; margin: 4px 0 6px; }
+.cy-now b { font-size: 17px; color: var(--cy); }
+.cy-now p { margin: 4px 0 0; line-height: 1.4; }
+.cy-note { line-height: 1.42; }
+.cy-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+.cy-stats div { padding: 10px 6px; border-radius: 14px; background: var(--fill); text-align: center; }
+.cy-stats b { display: block; font-size: 17px; font-weight: 760; }
+.cy-stats small { font-size: 11.5px; color: var(--muted); font-weight: 600; }
+.cy-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--hair); }
+.cy-row b { display: block; font-size: 14.5px; }
+.cy-row small { font-size: 12.5px; color: var(--muted); }
+.cy-row .icon { flex: none; width: 34px; height: 34px; min-height: 0; }
+.cy-bar { flex: none; width: 70px; height: 8px; border-radius: 9px; background: var(--fill); position: relative; overflow: hidden; }
+.cy-bar::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--w); border-radius: 9px; background: color-mix(in srgb, #8b5cf6 45%, transparent); }
+.cy-bar::after { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(var(--w) * var(--p) / 100%); min-width: 6px; border-radius: 9px; background: #ff5d8f; }
+.cy-add { display: flex; gap: 8px; align-items: flex-end; margin-top: 12px; }
+.cy-learn { border-bottom: 1px solid var(--hair); }
+.cy-learn summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 0; font-weight: 680; font-size: 15px; cursor: pointer; }
+.cy-learn summary::-webkit-details-marker { display: none; }
+.cy-learn summary .chev { transition: transform .25s var(--ease); color: var(--faint); }
+.cy-learn[open] summary .chev { transform: rotate(90deg); }
+.cy-learn p { margin: 0 0 12px; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.cy-src { margin: 0 0 12px; padding-left: 18px; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+.cy-food h2 { font-size: 18px; }
+.cy-ft { padding: 10px 0; border-top: 1px solid var(--hair); }
+.cy-ft:first-of-type { border-top: 0; }
+.cy-ft > b { font-size: 15px; }
+.cy-ft p { margin: 3px 0 0; line-height: 1.42; }
+.cy-foods { display: flex; gap: 6px; overflow-x: auto; margin: 9px -4px 0; padding: 0 4px 2px; scrollbar-width: none; }
+.cy-foods::-webkit-scrollbar { display: none; }
+.cy-foods span { flex: none; display: flex; flex-direction: column; padding: 7px 11px; border-radius: 13px; background: var(--fill); }
+.cy-foods span b { font-size: 13px; white-space: nowrap; }
+.cy-foods span small { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.cy-foods .cy-lab { justify-content: center; background: none; padding-left: 2px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.cy-srcline { margin: 8px 0 0; font-size: 11.5px; }
+.cy-link { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; color: inherit; font: inherit; }
+.cy-link b { display: block; }
+.cy-link small { font-size: 13px; color: var(--muted); }
+.cy-link .big-ic { color: #ff5d8f; }
+.soft-offer { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 10px 12px; border-radius: 14px; font-size: 13px; font-weight: 550; line-height: 1.35;
+  background: color-mix(in srgb, #ff5d8f 11%, transparent); }
+.soft-offer > .ic { width: 16px; height: 16px; margin: 0; color: #ff5d8f; flex: none; }
+.soft-offer .tinted { flex: none; font-size: 13.5px; padding: 8px 12px; min-height: 0; }
+.soft-note { display: flex; gap: 8px; align-items: flex-start; margin: 12px 0 0; padding: 10px 12px; border-radius: 14px; font-size: 13px; line-height: 1.38; background: color-mix(in srgb, #ff5d8f 11%, transparent); }
+.soft-note .ic { width: 16px; height: 16px; margin: 1px 0 0; color: #ff5d8f; flex: none; }
+.cy-modes { margin-top: 10px; }
+.ob-period { margin-top: 10px; }
+.cy-water { display: flex; gap: 8px; align-items: flex-start; }
+.cy-water .ic { width: 16px; height: 16px; margin: 1px 0 0; flex: none; }

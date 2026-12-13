@@ -87,17 +87,19 @@ function sessionView() {
       <button class="icon" data-action="quit" aria-label="Quitter la séance">${ic('x')}</button>
     </div>
     ${bar(doneN, a.items.length)}
+    ${a.soft ? `<p class="soft-note">${ic('heart')}<span>Version douce : une série de moins, charges gardées. Écoute-toi, arrête-toi si ça ne va pas.</span></p>` : ''}
     <div style="margin-top:14px">${cards}</div>
     <button class="${all ? 'primary' : ''} block big" style="margin-top:6px" data-action="finish" ${doneN ? '' : 'disabled'}>Valider la séance</button>`;
 }
 
-function startSession(tplId) {
+/** soft : version douce (jour difficile noté, js/cycle.js) : une série de moins par exercice, charges gardées. */
+function startSession(tplId, { soft = false } = {}) {
   const t = tplById(tplId);
   if (isCardio(t)) { startCardio(t); return; }
   if (!t || !t.exercises.length) return;
   S.active = {
-    id: uid(), tplId: t.id, name: t.name, date: dk(), start: Date.now(),
-    items: t.exercises.map((x) => ({ name: x.name, sets: x.sets, reps: x.reps, min: x.min ?? x.reps, max: x.max ?? x.reps, fails: x.fails || 0,
+    id: uid(), tplId: t.id, name: t.name, date: dk(), start: Date.now(), soft,
+    items: t.exercises.map((x) => ({ name: x.name, sets: soft ? Math.max(1, x.sets - 1) : x.sets, reps: x.reps, min: x.min ?? x.reps, max: x.max ?? x.reps, fails: x.fails || 0,
       w: x.w, inc: x.inc, rest: x.rest, note: x.note, bw: !!x.bw, setsDone: 0, outcome: null, actual: null })),
   };
   UI.open = null; UI.lastOpen = null;
@@ -205,10 +207,14 @@ function recoveryCard() {
  * Réussi : +1 rep jusqu'au haut de la fourchette, puis +1 palier de charge et retour au bas de la fourchette.
  * Facile : on saute directement au nombre de reps réussi (et on monte la charge si on dépasse le haut).
  * Raté : on retente ; au 2e échec d'affilée, on allège d'environ 10 % pour repartir.
+ * Séance douce (it.soft) : rien ne bouge, c'est une séance d'entretien.
+ * Jour difficile noté (it.gentle : symptômes, énergie basse) : un échec ne compte pas pour l'allègement.
  */
 function nextPrescription(it) {
   const p = { w: it.w, reps: it.reps, fails: it.fails || 0, kind: 'same' };
   const lo = it.min ?? it.reps, hi = it.max ?? it.reps;
+  if (it.soft && it.outcome !== 'skip') { p.kind = 'soft'; return p; }
+  if (it.gentle && it.outcome === 'fail') { p.kind = 'gentle'; return p; }
   if (it.outcome === 'done' || it.outcome === 'easy') {
     p.fails = 0;
     const got = it.outcome === 'easy' ? Math.max(it.reps + 1, it.actual ?? it.reps) : it.reps + 1;
@@ -229,8 +235,9 @@ function finishSession() {
   const lpBefore = rankState().lp, streakBefore = streak().n;
   const badgesBefore = earnedBadges();
   const changes = [], records = [], strength = [];
+  const gentle = cycleGentle(a.date);   // jour difficile noté : un échec ne fait pas baisser la charge (js/cycle.js)
   const results = a.items.filter((it) => it.outcome).map((it) => {
-    const p = nextPrescription(it);
+    const p = nextPrescription({ ...it, soft: !!a.soft, gentle });
     let record = false;
     const was = bestE1rm(it.name), now = e1rm(it);
     if (was && now && now > was + 0.05) strength.push({ name: it.name, from: was, to: now });
@@ -246,6 +253,8 @@ function finishSession() {
         range: `fourchette relevée : ${p.min}-${p.max} reps`,
         deload: `on allège : ${kg(it.w)} → ${kg(p.w)} kg`,
         retry: `on retente ${it.w ? `${kg(it.w)} kg` : `${it.reps} reps`}`,
+        soft: 'séance douce : inchangé',
+        gentle: 'jour difficile : on retente, sans alléger',
         same: 'inchangé',
       }[p.kind];
       changes.push({ name: it.name, txt, up: p.kind === 'weight' || p.kind === 'reps' || p.kind === 'range' });
@@ -254,7 +263,7 @@ function finishSession() {
     }
     return { name: it.name, sets: it.sets, reps: it.reps, w: it.w, outcome: it.outcome, actual: it.actual, next: p.kind, record };
   });
-  S.sessions.push({ id: a.id, tplId: a.tplId, name: a.name, date: a.date, end: Date.now(), duration: Math.round((Date.now() - a.start) / 1000), results });
+  S.sessions.push({ id: a.id, tplId: a.tplId, name: a.name, date: a.date, end: Date.now(), duration: Math.round((Date.now() - a.start) / 1000), results, ...(a.soft ? { soft: true } : {}) });
   S.active = null;
   stopTimer();
   keepAwake(false);
