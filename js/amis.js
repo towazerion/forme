@@ -147,14 +147,35 @@ function minPerKm(min, km) {
 const FEED_BUCKET = 'feed';
 const feedPhotoPath = (uid, u) => `${uid}/${String(u || '').slice(0, 24)}.jpg`;
 const FEED_IMG = new Map();   // chemin → adresse locale de l'image (objectURL), pour ne pas la retélécharger
+/* Les photos du fil sont gardées sur le téléphone (cache « forme-feed ») : chaque photo n'est téléchargée qu'une fois,
+   au lieu d'une fois par ouverture de l'app. C'est ce qui coûte le plus en bande passante côté serveur. */
+const FEED_CACHE = 'forme-feed', FEED_KEEP = 80;
+const feedCacheKey = (path) => `/feed-photo/${path}`;
+async function feedPhotoBlob(path) {
+  const box = typeof caches !== 'undefined' ? await caches.open(FEED_CACHE).catch(() => null) : null;
+  const hit = box && (await box.match(feedCacheKey(path)).catch(() => null));
+  if (hit) return hit.blob();
+  const blob = await cloudFetch(`/storage/v1/object/authenticated/${FEED_BUCKET}/${path}`, { blob: true });
+  if (box) box.put(feedCacheKey(path), new Response(blob, { headers: { 'Content-Type': 'image/jpeg' } })).catch(() => {});
+  return blob;
+}
+/** Garde seulement les photos des séances encore dans le fil (80 au plus). */
+async function feedCachePrune(keepPaths) {
+  if (typeof caches === 'undefined') return;
+  const box = await caches.open(FEED_CACHE).catch(() => null); if (!box) return;
+  const keep = new Set([...keepPaths].slice(0, FEED_KEEP).map(feedCacheKey));
+  for (const req of await box.keys()) if (!keep.has(new URL(req.url).pathname)) box.delete(req);
+}
 async function loadFeedPhotos(root = document) {
   for (const el of root.querySelectorAll('.am-photo[data-ph]:not(.ready)')) {
     const path = el.dataset.ph;
     try {
-      if (!FEED_IMG.has(path)) FEED_IMG.set(path, URL.createObjectURL(await cloudFetch(`/storage/v1/object/authenticated/${FEED_BUCKET}/${path}`, { blob: true })));
+      if (!FEED_IMG.has(path)) FEED_IMG.set(path, URL.createObjectURL(await feedPhotoBlob(path)));
       el.style.backgroundImage = `url("${FEED_IMG.get(path)}")`; el.classList.add('ready');
     } catch (e) { el.classList.add('gone'); }
   }
+  const c = cloudCache();
+  if (c?.feed) feedCachePrune(c.feed.filter((e) => e.data?.ph).map((e) => feedPhotoPath(e.user_id, e.data.u))).catch(() => {});
 }
 /** Photo prise sur l'écran de fin de séance : envoyée, puis la ligne du fil est marquée « avec photo ». */
 async function addSessionPhoto(file, u) {

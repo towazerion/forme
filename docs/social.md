@@ -63,6 +63,34 @@ Tout ce qui touche aux amis, au fil, aux défis et au compte : ce qui existe, o�
 
 Résumé (`cloudSummary()` dans `js/cloud.js`) : `pw` séances prévues par semaine, `wk` séances faites (semaine en cours puis les 9 d'avant), `w0` lundi de la semaine en cours. Un ami avec une version plus ancienne n'envoie pas `wk` : il n'apparaît ni dans les séries ni dans le classement jusqu'à sa mise à jour.
 
+## Jusqu'où tient l'architecture (mesuré le 13 décembre 2026)
+
+Mesures (`backupParts()` sur des comptes de synthèse, 4 séances par semaine) :
+
+| Compte | Sauvegarde brute | Compressée (estimation réaliste) |
+|---|---|---|
+| 3 mois, sans repas notés | 47 Ko | ~10 Ko |
+| 1 an, repas notés | 290 Ko | ~60–100 Ko |
+| 1 an, repas + cycle | 310 Ko | ~60–100 Ko |
+| 3 ans, repas + cycle | 920 Ko | ~200–300 Ko |
+
+Photos : 1280 px (progression) ou 1080 px (séance), JPEG. ~50 Ko pour une image lisse, **~150–300 Ko pour une vraie photo de téléphone** (estimation, à vérifier sur de vraies photos).
+
+Seuils (offre gratuite Supabase : 500 Mo de base, 1 Go de fichiers, ~5 Go de bande passante par mois ; à revérifier sur la page des tarifs) :
+
+- **Bande passante** : la première limite. Avant la v0.9.4, chaque photo du fil était retéléchargée à chaque ouverture de l'app (jusqu'à ~50 Mo par mois et par utilisateur actif, soit **~100 utilisateurs**). Depuis, les photos sont gardées sur le téléphone (cache « forme-feed », 80 au plus) : chacune n'est téléchargée qu'une fois par ami.
+- **Fichiers (1 Go)** : environ 3 à 5 Mo par utilisateur qui met des photos (progression + séances des 90 derniers jours, si les photos orphelines sont nettoyées), soit **~300 à 500 utilisateurs actifs avec photos**. Sans nettoyage, ça grossit sans fin.
+- **Base (500 Mo)** : ~100 Ko par compte d'un an, soit **~3 000 à 5 000 comptes**.
+- Connexions : 50 000 utilisateurs actifs par mois, loin devant.
+
+Offre payante (~25 $ par mois + l'usage) : **~10 000 à 50 000 utilisateurs actifs** sans changer de code.
+
+Au-delà (~50 000 à 100 000) :
+1. Sauvegarde par morceaux (n'envoyer que ce qui a changé) au lieu de la sauvegarde entière.
+2. Miniatures pour le fil, réseau de diffusion (CDN), nettoyage des photos orphelines.
+3. Fil préparé à l'avance au lieu d'être reconstruit à chaque ouverture.
+4. Remontée des plantages, suivi des coûts.
+
 ## Fichiers
 
 - `js/amis.js` : l'onglet (séries, classement, fil, photos de séance).
@@ -79,7 +107,7 @@ Résumé (`cloudSummary()` dans `js/cloud.js`) : `pw` séances prévues par sema
 3. **Bilan du mois et de l'année** partageable (façon « Year in Sport ») : une partie des calculs existe (`monthFacts`).
 4. **Lancer une série à deux** de façon explicite (invitation, comme Duolingo) si les séries automatiques avec tout le monde font trop de bruit.
 5. **Notifications** (demande d'ami, réaction, série en danger) : demande un service de notifications push.
-6. **Photos de séance orphelines** : quand le serveur efface une ligne du fil après 90 jours, sa photo reste dans l'espace « feed ». Prévoir un nettoyage (fonction planifiée côté Supabase, ou à l'envoi suivant).
+6. **Photos de séance orphelines** (à faire avant ~300 utilisateurs avec photos, voir les seuils plus haut) : quand le serveur efface une ligne du fil après 90 jours, sa photo reste dans l'espace « feed ». Prévoir un nettoyage (fonction planifiée côté Supabase, ou à l'envoi suivant).
 7. **E-mail** : connexion par code (domaine + Resend), puis compte obligatoire (`CLOUD.required = true`).
 8. **Sign in with Apple** au moment de la sortie sur l'App Store.
 
