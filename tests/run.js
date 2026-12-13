@@ -36,7 +36,9 @@ vm.runInContext(`globalThis.T = { get S() { return S; }, set S(v) { S = v; }, UI
   qrMatrix, qrSvg, rsRemainder, qrFormatBits, packLink, readLink, parseChallenge, parseProfile, challengeValue, challengeState, challengeTitle, challengeLink, addChallenge,
   monthSpan, social, profileSummary, profileLink, compareRows, handleIncoming, keepFriend, checkChallenges, remindIcs, remindCfg, monthFacts, migrate, fmtMin, xSummary, VIEWS, activityTab, editTplView, auraOf, objOf, AURA, FX, OB_STEPS, obDraft, obStepHTML, obFinish, lumi, suggestWeight, CUES, weightTxt, nutritionAdvice, emblem, emblemSrc, APP_VERSION, GOALS, EQUIP_SETS, catalogOf, buildProgram, nutritionFor, weightGoalFor, applyPlan, profileOf, defaultProfile, tplMinutes, JOINT, CHAINS, variantOf, sportKcal, kcalGoalOf, actKcalOf, advisedNutrition, kcalWhy,
   TRACKS, CARDIO, trackBlocks, blocksSec, stageTxt, stageMinutes, nextStage, cardioPlan, cardioSplit, interleave, trainingKcal, heartMinutes, bestHeartWeek, startSession, startCardio,
-  cdStop, finishCardio, cdRaw, sessionView, summaryView, tplReady, cardioCard, editCardioView, setTrack, topStage, startStage, blocksKcal, rankState, seasonEvents, seasonList };`, ctx, { filename: 'export' });
+  cdStop, finishCardio, cdRaw, sessionView, summaryView, tplReady, cardioCard, editCardioView, setTrack, topStage, startStage, blocksKcal, rankState, seasonEvents, seasonList,
+  CLOUD, CLOUD_STORE, SUMMARY_KEYS, cloudOn, cloudBoot, cloudSummary, cloudState, cloudUser, cloudQueue, cloudFlush, cloudSendCode, cloudVerify, cloudToken, cloudRpc,
+  cloudSignOut, cloudFriendList, cloudSessionEvent, cloudPushChallenge, cloudMsg, CloudError };`, ctx, { filename: 'export' });
 const T = ctx.T;
 
 /* ---------- Mini-outil de test ---------- */
@@ -879,5 +881,125 @@ test('édition : changer d\'activité garde la place dans le parcours ; ancienne
   expect(Array.isArray(d.templates.at(-1).exercises), true);
 });
 
-console.log(`\n${pass} réussi${pass > 1 ? 's' : ''}, ${fail} échoué${fail > 1 ? 's' : ''}\n`);
-process.exit(fail ? 1 : 0);
+console.log('\nMode en ligne (Supabase, en préparation)');
+const sql = fs.readFileSync(path.join(root, 'supabase/schema.sql'), 'utf8');
+const cloudReset = () => { T.CLOUD.url = ''; T.CLOUD.key = ''; store.delete(T.CLOUD_STORE); ctx.fetch = () => Promise.reject(new Error('hors ligne')); };
+test('hors configuration : rien ne part, rien n\'est écrit', () => {
+  cloudReset();
+  let calls = 0; ctx.fetch = () => { calls++; return Promise.reject(new Error('x')); };
+  expect([T.cloudOn(), T.cloudBoot(), T.cloudUser(), T.cloudQueue('put_summary', {}), calls, store.has(T.CLOUD_STORE)], [false, false, null, false, 0, false]);
+});
+test('résumé envoyé : seulement des totaux, même liste que put_summary dans schema.sql', () => {
+  const keys = /put_summary[\s\S]*?array\[([^\]]+)\]/.exec(sql)[1].match(/'([a-z0-9]+)'/g).map((k) => k.slice(1, -1));
+  expect(keys, [...T.SUMMARY_KEYS]);
+  T.S.settings.name = 'Léa';
+  const sum = T.cloudSummary();
+  expect(Object.keys(sum).every((k) => T.SUMMARY_KEYS.includes(k)) && !('n' in sum) && !('pid' in sum), true);
+});
+test('schéma : règles d\'accès sur chaque table, fonctions sûres, droits d\'appel cohérents', () => {
+  const tables = [...sql.matchAll(/create table if not exists public\.(\w+)/g)].map((m) => m[1]);
+  for (const t of tables) if (!sql.includes(`alter table public.${t} enable row level security`)) throw new Error(`RLS manquante : ${t}`);
+  const fns = [...sql.matchAll(/create or replace function public\.(\w+)\(([^)]*)\)[^$]*?as \$\$/g)];
+  for (const m of fns) if (!/set search_path = ''/.test(m[0])) throw new Error(`search_path manquant : ${m[1]}`);
+  const granted = /grant execute on function([\s\S]*?)to authenticated/.exec(sql)[1].match(/public\.(\w+)\(/g).map((x) => x.slice(7, -1));
+  const defined = new Set(fns.map((m) => m[1]));
+  for (const g of granted) if (!defined.has(g)) throw new Error(`fonction inconnue dans grant : ${g}`);
+  expect([tables.length, granted.includes('new_code'), /create policy[^;]*for (insert|update|delete)/.test(sql)], [9, false, false]);
+});
+test('amis : statut vu de mon côté, demandes reçues en premier', () => {
+  const list = T.cloudFriendList('me',
+    [{ a: 'me', b: 'x', status: 'accepted' }, { a: 'y', b: 'me', status: 'pending' }, { a: 'me', b: 'z', status: 'pending' }],
+    [{ id: 'x', name: 'Zoé', code: 'AAAA2222' }, { id: 'y', name: 'Yan' }, { id: 'z', name: 'Al' }],
+    [{ user_id: 'x', data: { lp: 120 }, updated_at: 't' }]);
+  expect(list.map((f) => [f.name, f.status, f.sum && f.sum.lp]), [['Yan', 'received', null], ['Zoé', 'friend', 120], ['Al', 'sent', null]]);
+});
+test('ligne de fil : nom de séance et totaux, jamais les charges', () => {
+  const s = { name: 'Push', duration: 3000, results: [{ name: 'Chest press', w: 50, reps: 10, sets: 3, outcome: 'done', record: true }] };
+  const ev = T.cloudSessionEvent(s);
+  expect([ev.kind, ev.data.n, ev.data.min, ev.data.rec, JSON.stringify(ev).includes('Chest')], ['session', 'Push', 50, 1, false]);
+  expect(T.cloudSessionEvent({ name: 'Marche', duration: 1800, results: [], cardio: { km: 2.46 } }).data, { n: 'Marche', min: 30, km: 2.5 });
+});
+
+/* Tests asynchrones : un faux serveur Supabase répond aux requêtes. */
+const atests = [];
+const atest = (name, fn) => atests.push([name, fn]);
+function fakeServer(routes) {
+  const log = [];
+  ctx.fetch = async (url, opt = {}) => {
+    const u = String(url).replace('https://p.supabase.co', ''), body = opt.body ? JSON.parse(opt.body) : null;
+    log.push({ u, body, h: opt.headers });
+    const r = Object.entries(routes).find(([k]) => u.startsWith(k));
+    if (!r) return { ok: false, status: 404, text: async () => '{"message":"not found"}' };
+    const out = await r[1](body, u);
+    if (out instanceof Error) throw out;
+    const [status, data] = Array.isArray(out) ? out : [200, out];
+    return { ok: status < 300, status, text: async () => (data == null ? '' : JSON.stringify(data)) };
+  };
+  return log;
+}
+const cloudConf = () => { cloudReset(); T.CLOUD.url = 'https://p.supabase.co/'; T.CLOUD.key = 'cle-publique'; };
+const tok = (n = 1, exp = 3600) => ({ access_token: `acc${n}`, refresh_token: `ref${n}`, expires_in: exp, user: { id: 'u1', email: 'lea@exemple.fr' } });
+
+atest('connexion par code : session rangée à part, profil créé, résumé envoyé', async () => {
+  cloudConf(); T.S.settings.name = 'Léa';
+  const log = fakeServer({ '/auth/v1/otp': () => ({}), '/auth/v1/verify': () => tok(), '/rest/v1/rpc/set_profile': (b) => ({ id: 'u1', name: b.p_name, code: 'ABCD2345' }), '/rest/v1/rpc/put_summary': () => [204, null] });
+  await T.cloudSendCode(' Lea@Exemple.fr ');
+  const p = await T.cloudVerify('lea@exemple.fr', '123 456');
+  await T.cloudFlush();
+  expect([p.code, T.cloudUser().id, log[1].body.token, log[0].body.email], ['ABCD2345', 'u1', '123456', 'lea@exemple.fr']);
+  expect([log[2].h.Authorization, log[2].h.apikey, log.some((l) => l.u === '/rest/v1/rpc/put_summary'), T.cloudState().queue.length], ['Bearer acc1', 'cle-publique', true, 0]);
+  T.save();
+  expect([store.get(T.KEY).includes('acc1'), store.get(T.KEY).includes('ref1')], [false, false]);
+});
+atest('jeton expiré : renouvelé une seule fois ; refusé : déconnexion propre', async () => {
+  cloudConf();
+  store.set(T.CLOUD_STORE, JSON.stringify({ session: { access: 'old', refresh: 'ref1', exp: Date.now() - 1000, user: { id: 'u1' } }, queue: [] }));
+  let refreshes = 0;
+  const log = fakeServer({ '/auth/v1/token': () => { refreshes++; return { access_token: 'acc2', refresh_token: 'ref2', expires_in: 3600 }; }, '/rest/v1/rpc/': () => [204, null] });
+  await Promise.all([T.cloudRpc('a'), T.cloudRpc('b')]);
+  expect([refreshes, log.filter((l) => l.u.startsWith('/rest')).map((l) => l.h.Authorization), T.cloudUser().id], [1, ['Bearer acc2', 'Bearer acc2'], 'u1']);
+  const st = T.cloudState(); st.session.exp = 0; store.set(T.CLOUD_STORE, JSON.stringify(st));
+  fakeServer({ '/auth/v1/token': () => [400, { error: 'invalid_grant' }] });
+  let err = null; try { await T.cloudRpc('a'); } catch (e) { err = e.code; }
+  expect([err, T.cloudUser()], ['not_signed_in', null]);
+});
+atest('file d\'envoi : gardée sans réseau, une même clé remplace, refus définitif retiré', async () => {
+  cloudConf();
+  store.set(T.CLOUD_STORE, JSON.stringify({ session: { access: 'a', refresh: 'r', exp: Date.now() + 3600e3, user: { id: 'u1' } }, queue: [] }));
+  ctx.fetch = () => Promise.reject(new Error('hors ligne'));
+  T.cloudQueue('put_summary', { p_data: { lp: 1 } }, 'summary');
+  T.cloudQueue('post_event', { p_kind: 'session' });
+  T.cloudQueue('put_summary', { p_data: { lp: 2 } }, 'summary');
+  await T.cloudFlush();
+  expect(T.cloudState().queue.map((q) => [q.fn, q.args.p_data && q.args.p_data.lp]), [['post_event', undefined], ['put_summary', 2]]);
+  const sent = [];
+  fakeServer({ '/rest/v1/rpc/post_event': () => [400, { message: 'too_many' }], '/rest/v1/rpc/put_summary': (b) => { sent.push(b.p_data.lp); return [204, null]; } });
+  expect([await T.cloudFlush(), sent, T.cloudState().queue.length], [1, [2], 0]);
+  fakeServer({ '/rest/v1/rpc/': () => [503, null] });
+  T.cloudQueue('put_summary', { p_data: { lp: 3 } }, 'summary');
+  await T.cloudFlush();
+  expect(T.cloudState().queue.length, 1);
+  await T.cloudSignOut();
+  expect([T.cloudUser(), T.cloudState().queue.length], [null, 0]);
+});
+atest('erreurs du serveur traduites en français', async () => {
+  cloudConf();
+  store.set(T.CLOUD_STORE, JSON.stringify({ session: { access: 'a', refresh: 'r', exp: Date.now() + 3600e3, user: { id: 'u1' } }, queue: [] }));
+  fakeServer({ '/rest/v1/rpc/request_friend': () => [400, { code: 'P0001', message: 'unknown_code' }], '/auth/v1/verify': () => [403, { error_code: 'otp_expired', msg: 'Token has expired or is invalid' }] });
+  const codes = [];
+  try { await T.cloudRpc('request_friend', { p_code: 'X' }); } catch (e) { codes.push(T.cloudMsg(e)); }
+  try { await T.cloudVerify('a@b.fr', '000000'); } catch (e) { codes.push(T.cloudMsg(e)); }
+  ctx.fetch = () => Promise.reject(new TypeError('Failed to fetch'));
+  try { await T.cloudRpc('x'); } catch (e) { codes.push(T.cloudMsg(e)); }
+  expect(codes, ['Aucun profil ni guilde avec ce code.', 'Code incorrect ou expiré.', 'Pas de réseau. Réessaie dans un moment.']);
+});
+
+(async () => {
+  for (const [name, fn] of atests) {
+    T.S = T.defaults(); T.S.onboarded = true;
+    try { await fn(); pass++; console.log(`  ✓ ${name}`); } catch (e) { fail++; console.log(`  ✗ ${name}\n      ${e.message}`); }
+  }
+  cloudReset();
+  console.log(`\n${pass} réussi${pass > 1 ? 's' : ''}, ${fail} échoué${fail > 1 ? 's' : ''}\n`);
+  process.exit(fail ? 1 : 0);
+})();

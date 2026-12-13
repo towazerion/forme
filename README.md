@@ -142,6 +142,9 @@ Tout marche **sans compte ni serveur**. Ce qui s'échange tient dans un lien (ou
 - **Carte profil** et **bilan du mois** : deux images (1080 × 1350) dans le style de l'image de séance. Carte profil : rang, chiffres, régularité sur 16 semaines, meilleurs records, badges. Bilan du mois : chiffres, calendrier du mois, faits marquants.
 - Un lien reçu ouvre l'app (ou se colle dans Profil › Amis et défis). Son contenu voyage après le « # » de l'adresse : il n'est pas envoyé au serveur qui héberge l'app. Tout ce qui vient d'un lien est vérifié et borné avant d'entrer dans les données.
 
+### Mode en ligne, en préparation (`js/cloud.js`, `supabase/`)
+Base de données Supabase pour les comptes, les amis, le fil, les défis et les guildes. Le schéma et le module de connexion sont prêts et testés, mais **inactifs** tant que le projet Supabase n'est pas configuré : rien ne part du téléphone. Connexion par code reçu par e-mail ; jetons et file d'envoi rangés à part (`forme.cloud`), jamais dans les sauvegardes. Mise en route et liste de ce qui est partagé : `supabase/README.md`.
+
 ### Partager une séance
 À la fin d'une séance ou depuis son détail : une image (1080 × 1350) avec le nom, la durée, les séries, le tonnage, les exercices et les records (pour le cardio : durée, calories, distance, la frise de la séance et le palier). « Partager » ouvre la feuille de partage du téléphone ; sinon « Enregistrer l'image ». Rien ne part sans ce geste.
 
@@ -191,6 +194,7 @@ En plus, l'app garde toute seule une copie de la veille sur le téléphone : si 
   - `plan.js` : objectifs, profil, et ce qu'on en construit (programme, nutrition, objectif de poids) ;
   - `stats.js` : chiffres d'activité, séries par muscle, calendrier, badges ; `share.js` : images à partager (séance, carte profil, bilan du mois) ;
   - `qr.js` : QR code (norme ISO 18004, sans dépendance) ; `social.js` : défis, comparaison, liens (données dans `S.social`) ;
+  - `cloud.js` : mode en ligne Supabase (inactif sans configuration) ; schéma de la base dans `supabase/schema.sql` ;
   - `fx.js` : fond animé « aurore » et objets en verre 3D (WebGL), et le choix de leurs couleurs selon l'écran ;
   - `render.js` : graphiques, rendu, navigation ; `main.js` : actions et démarrage.
 

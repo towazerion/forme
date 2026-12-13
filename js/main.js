@@ -710,6 +710,8 @@ if (S.active) keepAwake(true);
 loadPhotos().then(() => { if (PHOTOS.length && UI.tab === 'progress' && !S.active) render(); });
 // Demande au navigateur de ne pas effacer les données de l'app pour faire de la place.
 navigator.storage?.persist?.().catch(() => {});
+// Mode en ligne (js/cloud.js) : ne fait rien tant que le projet Supabase n'est pas configuré.
+cloudBoot();
 /* Mises à jour : l'app s'ouvre depuis le téléphone ; quand une nouvelle version est téléchargée,
    une barre propose « Mettre à jour » (on ne recharge jamais l'app sans le demander). */
 function showUpdate(worker) {

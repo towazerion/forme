@@ -1,0 +1,427 @@
+-- Forme · schéma Supabase : comptes, amis, fil, défis, guildes.
+-- À coller dans Supabase › SQL Editor › New query, puis « Run ». Rejouable sans risque (rien n'est effacé).
+--
+-- Principe de sécurité :
+--   · LIRE : chacun ne voit que ce que les règles (RLS) lui permettent : lui-même, ses amis, les membres de ses guildes
+--     et de ses défis. Personne ne peut parcourir la liste des inscrits.
+--   · ÉCRIRE : jamais directement dans les tables. Tout passe par des fonctions (« rpc ») qui vérifient qui appelle,
+--     bornent les valeurs et limitent les abus.
+--   · Ce qui est envoyé : un prénom, un code ami, des totaux (rang, séances, tonnage…), des lignes de fil courtes.
+--     Jamais le détail des séances, le poids du corps, les repas, les mensurations ni les photos.
+
+/* =========================================================
+   Tables
+   ========================================================= */
+
+create table if not exists public.profiles (
+  id uuid primary key references auth.users (id) on delete cascade,
+  name text not null check (char_length(name) between 1 and 20 and name !~ '[<>[:cntrl:]]'),
+  code text not null unique check (code ~ '^[A-HJ-NP-Z2-9]{8}$'),        -- code ami (sans I, O, 0, 1)
+  created_at timestamptz not null default now()
+);
+
+-- Résumé chiffré, le même que celui des liens « Mon résumé » (sans le prénom, qui est dans profiles).
+create table if not exists public.summaries (
+  user_id uuid primary key references public.profiles (id) on delete cascade,
+  data jsonb not null check (jsonb_typeof(data) = 'object'),
+  updated_at timestamptz not null default now()
+);
+
+-- a demande, b accepte. Une seule ligne par paire, quel que soit le sens.
+create table if not exists public.friendships (
+  a uuid not null references public.profiles (id) on delete cascade,
+  b uuid not null references public.profiles (id) on delete cascade,
+  status text not null default 'pending' check (status in ('pending', 'accepted')),
+  created_at timestamptz not null default now(),
+  primary key (a, b),
+  check (a <> b)
+);
+create unique index if not exists friendships_pair on public.friendships (least(a, b), greatest(a, b));
+create index if not exists friendships_b on public.friendships (b);
+
+-- Fil d'activité vu par les amis.
+create table if not exists public.feed (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  kind text not null check (kind in ('session', 'cardio', 'record', 'badge', 'rank', 'challenge')),
+  data jsonb not null default '{}' check (jsonb_typeof(data) = 'object' and pg_column_size(data) < 1000),
+  created_at timestamptz not null default now()
+);
+create index if not exists feed_user_time on public.feed (user_id, created_at desc);
+
+-- Défis : mêmes champs que dans l'app (js/social.js) : t type, g objectif, s début, e fin, n titre, x exercice.
+create table if not exists public.challenges (
+  id text primary key check (id ~ '^[a-z0-9]{4,20}$'),
+  owner uuid references public.profiles (id) on delete set null,
+  t text not null check (t in ('s', 'v', 'l', 'c')),
+  g numeric not null check (g between 0.5 and 100000),
+  s date not null,
+  e date not null check (e >= s and e - s <= 400),
+  n text not null check (char_length(n) between 1 and 60 and n !~ '[<>[:cntrl:]]'),
+  x text not null default '' check (char_length(x) <= 60 and x !~ '[<>[:cntrl:]]'),
+  created_at timestamptz not null default now()
+);
+create table if not exists public.challenge_members (
+  challenge_id text not null references public.challenges (id) on delete cascade,
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  value numeric not null default 0 check (value between 0 and 100000),
+  updated_at timestamptz not null default now(),
+  primary key (challenge_id, user_id)
+);
+create index if not exists challenge_members_user on public.challenge_members (user_id);
+
+-- Guildes : un nom, un code d'invitation, 30 membres au plus.
+create table if not exists public.guilds (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (char_length(name) between 3 and 30 and name !~ '[<>[:cntrl:]]'),
+  code text not null unique check (code ~ '^[A-HJ-NP-Z2-9]{8}$'),
+  owner uuid references public.profiles (id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create table if not exists public.guild_members (
+  guild_id uuid not null references public.guilds (id) on delete cascade,
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  role text not null default 'member' check (role in ('owner', 'member')),
+  joined_at timestamptz not null default now(),
+  primary key (guild_id, user_id)
+);
+create index if not exists guild_members_user on public.guild_members (user_id);
+
+-- Signalements (prénom ou nom de guilde déplacé) : écrits par l'app, lus seulement depuis le tableau de bord Supabase.
+create table if not exists public.reports (
+  id bigint generated always as identity primary key,
+  reporter uuid references public.profiles (id) on delete set null,
+  target uuid references public.profiles (id) on delete cascade,
+  guild uuid references public.guilds (id) on delete cascade,
+  reason text not null default '' check (char_length(reason) <= 200),
+  created_at timestamptz not null default now()
+);
+
+alter table public.profiles enable row level security;
+alter table public.summaries enable row level security;
+alter table public.friendships enable row level security;
+alter table public.feed enable row level security;
+alter table public.challenges enable row level security;
+alter table public.challenge_members enable row level security;
+alter table public.guilds enable row level security;
+alter table public.guild_members enable row level security;
+alter table public.reports enable row level security;
+
+/* =========================================================
+   Qui voit qui (toujours par rapport à la personne connectée)
+   ========================================================= */
+
+create or replace function public.new_code() returns text
+language sql volatile set search_path = '' as $$
+  select string_agg(substr('ABCDEFGHJKLMNPQRSTUVWXYZ23456789', 1 + floor(random() * 32)::int, 1), '')
+  from generate_series(1, 8)
+$$;
+
+create or replace function public.is_friend(other uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.friendships f where f.status = 'accepted'
+    and ((f.a = auth.uid() and f.b = other) or (f.a = other and f.b = auth.uid())))
+$$;
+
+create or replace function public.in_guild(g uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.guild_members m where m.guild_id = g and m.user_id = auth.uid())
+$$;
+
+create or replace function public.shares_guild(other uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.guild_members m1 join public.guild_members m2 on m1.guild_id = m2.guild_id
+    where m1.user_id = auth.uid() and m2.user_id = other)
+$$;
+
+create or replace function public.in_challenge(c text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.challenge_members m where m.challenge_id = c and m.user_id = auth.uid())
+$$;
+
+create or replace function public.shares_challenge(other uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.challenge_members m1 join public.challenge_members m2 on m1.challenge_id = m2.challenge_id
+    where m1.user_id = auth.uid() and m2.user_id = other)
+$$;
+
+-- Prénom visible : moi, mes amis, les demandes en cours (dans les deux sens), mes guildes, mes défis.
+create or replace function public.can_see_profile(other uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select other = auth.uid()
+    or exists (select 1 from public.friendships f where (f.a = auth.uid() and f.b = other) or (f.a = other and f.b = auth.uid()))
+    or public.shares_guild(other) or public.shares_challenge(other)
+$$;
+
+-- Résumé chiffré visible : moi, mes amis, mes guildes (pour le classement de guilde).
+create or replace function public.can_see_summary(other uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select other = auth.uid() or public.is_friend(other) or public.shares_guild(other)
+$$;
+
+/* =========================================================
+   Règles de lecture (aucune règle d'écriture : on écrit par les fonctions plus bas)
+   ========================================================= */
+
+drop policy if exists "lire profils" on public.profiles;
+create policy "lire profils" on public.profiles for select to authenticated using (public.can_see_profile(id));
+
+drop policy if exists "lire résumés" on public.summaries;
+create policy "lire résumés" on public.summaries for select to authenticated using (public.can_see_summary(user_id));
+
+drop policy if exists "lire mes liens d'amitié" on public.friendships;
+create policy "lire mes liens d'amitié" on public.friendships for select to authenticated using (auth.uid() in (a, b));
+
+drop policy if exists "lire le fil de mes amis" on public.feed;
+create policy "lire le fil de mes amis" on public.feed for select to authenticated using (user_id = auth.uid() or public.is_friend(user_id));
+
+drop policy if exists "lire mes défis" on public.challenges;
+create policy "lire mes défis" on public.challenges for select to authenticated using (owner = auth.uid() or public.in_challenge(id));
+
+drop policy if exists "lire les scores de mes défis" on public.challenge_members;
+create policy "lire les scores de mes défis" on public.challenge_members for select to authenticated using (public.in_challenge(challenge_id));
+
+drop policy if exists "lire mes guildes" on public.guilds;
+create policy "lire mes guildes" on public.guilds for select to authenticated using (public.in_guild(id));
+
+drop policy if exists "lire les membres de mes guildes" on public.guild_members;
+create policy "lire les membres de mes guildes" on public.guild_members for select to authenticated using (public.in_guild(guild_id));
+
+-- Lecture seule pour les comptes connectés, rien pour les visiteurs anonymes.
+revoke all on public.profiles, public.summaries, public.friendships, public.feed, public.challenges,
+  public.challenge_members, public.guilds, public.guild_members, public.reports from anon, authenticated;
+grant select on public.profiles, public.summaries, public.friendships, public.feed, public.challenges,
+  public.challenge_members, public.guilds, public.guild_members to authenticated;
+
+/* =========================================================
+   Fonctions d'écriture (appelées par js/cloud.js). Les erreurs sont des codes courts que l'app traduit.
+   ========================================================= */
+
+create or replace function public.me() returns uuid
+language plpgsql stable set search_path = '' as $$
+begin
+  if auth.uid() is null then raise exception 'not_signed_in'; end if;
+  return auth.uid();
+end $$;
+
+-- Crée mon profil (avec un code ami) ou change mon prénom.
+create or replace function public.set_profile(p_name text) returns public.profiles
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); r public.profiles;
+begin
+  p_name := btrim(coalesce(p_name, ''));
+  if char_length(p_name) not between 1 and 20 or p_name ~ '[<>[:cntrl:]]' then raise exception 'bad_name'; end if;
+  update public.profiles set name = p_name where id = me;
+  while not found loop
+    begin
+      insert into public.profiles (id, name, code) values (me, p_name, public.new_code());
+    exception when unique_violation then null;   -- code déjà pris (très rare) : on en tire un autre
+    end;
+    perform 1 from public.profiles where id = me;
+  end loop;
+  select * into r from public.profiles where id = me;
+  return r;
+end $$;
+
+-- Mon résumé chiffré. Seules ces clés sont gardées : même liste que SUMMARY_KEYS dans js/cloud.js.
+create or replace function public.put_summary(p_data jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); clean jsonb;
+begin
+  if not exists (select 1 from public.profiles where id = me) then raise exception 'no_profile'; end if;
+  if jsonb_typeof(p_data) is distinct from 'object' then raise exception 'bad_data'; end if;
+  select coalesce(jsonb_object_agg(key, value), '{}'::jsonb) into clean from jsonb_each(p_data)
+    where key = any (array['lp', 'total', 'm28', 'ws', 'vol', 'rec', 'bd', 'top']);
+  if pg_column_size(clean) > 4000 then raise exception 'too_big'; end if;
+  insert into public.summaries (user_id, data, updated_at) values (me, clean, now())
+    on conflict (user_id) do update set data = excluded.data, updated_at = now();
+end $$;
+
+-- Demande d'ami par code. Si l'autre m'avait déjà demandé, on devient amis tout de suite. Renvoie son prénom.
+create or replace function public.request_friend(p_code text) returns text
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); other uuid; other_name text;
+begin
+  select id, name into other, other_name from public.profiles where code = upper(btrim(coalesce(p_code, '')));
+  if other is null then raise exception 'unknown_code'; end if;
+  if other = me then raise exception 'own_code'; end if;
+  update public.friendships set status = 'accepted' where a = other and b = me;
+  if found then return other_name; end if;
+  if (select count(*) from public.friendships where a = me and status = 'pending') >= 30 then raise exception 'too_many'; end if;
+  if (select count(*) from public.friendships where me in (a, b)) >= 200 then raise exception 'too_many'; end if;
+  insert into public.friendships (a, b) values (me, other) on conflict do nothing;
+  return other_name;
+end $$;
+
+create or replace function public.respond_friend(p_other uuid, p_accept boolean) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me();
+begin
+  if p_accept then
+    update public.friendships set status = 'accepted' where a = p_other and b = me and status = 'pending';
+  else
+    delete from public.friendships where a = p_other and b = me and status = 'pending';
+  end if;
+end $$;
+
+-- Retirer un ami, ou annuler une demande envoyée.
+create or replace function public.remove_friend(p_other uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me();
+begin
+  delete from public.friendships where (a = me and b = p_other) or (a = p_other and b = me);
+end $$;
+
+-- Une ligne de fil. 30 par jour au plus ; les miennes de plus de 90 jours partent au passage.
+create or replace function public.post_event(p_kind text, p_data jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me();
+begin
+  if (select count(*) from public.feed where user_id = me and created_at > now() - interval '1 day') >= 30 then raise exception 'too_many'; end if;
+  delete from public.feed where user_id = me and created_at < now() - interval '90 days';
+  insert into public.feed (user_id, kind, data) values (me, p_kind, coalesce(p_data, '{}'::jsonb));
+end $$;
+
+-- Défis : je crée (ou je reprends) un défi de l'app et j'y entre.
+create or replace function public.put_challenge(p_id text, p_t text, p_g numeric, p_s date, p_e date, p_n text, p_x text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me();
+begin
+  if (select count(*) from public.challenge_members where user_id = me) >= 50 then raise exception 'too_many'; end if;
+  insert into public.challenges (id, owner, t, g, s, e, n, x) values (p_id, me, p_t, p_g, p_s, p_e, btrim(p_n), btrim(coalesce(p_x, '')))
+    on conflict (id) do nothing;
+  if not exists (select 1 from public.challenges where id = p_id and (owner = me or public.is_friend(owner))) then raise exception 'not_allowed'; end if;
+  insert into public.challenge_members (challenge_id, user_id) values (p_id, me) on conflict do nothing;
+end $$;
+
+-- Rejoindre le défi d'un ami (il faut être ami avec celui qui l'a lancé).
+create or replace function public.join_challenge(p_id text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); c public.challenges;
+begin
+  select * into c from public.challenges where id = p_id;
+  if c.id is null then raise exception 'unknown_challenge'; end if;
+  if c.e < current_date then raise exception 'challenge_over'; end if;
+  if c.owner is distinct from me and not public.is_friend(c.owner) then raise exception 'not_allowed'; end if;
+  if (select count(*) from public.challenge_members where challenge_id = p_id) >= 50 then raise exception 'full'; end if;
+  insert into public.challenge_members (challenge_id, user_id) values (p_id, me) on conflict do nothing;
+end $$;
+
+create or replace function public.set_score(p_id text, p_value numeric) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me();
+begin
+  update public.challenge_members set value = least(greatest(coalesce(p_value, 0), 0), 100000), updated_at = now()
+    where challenge_id = p_id and user_id = me;
+end $$;
+
+create or replace function public.leave_challenge(p_id text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me();
+begin
+  delete from public.challenge_members where challenge_id = p_id and user_id = me;
+  delete from public.challenges c where c.id = p_id and not exists (select 1 from public.challenge_members m where m.challenge_id = p_id);
+end $$;
+
+-- Guildes : 5 par personne, 30 membres par guilde.
+create or replace function public.create_guild(p_name text) returns public.guilds
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); g public.guilds;
+begin
+  if not exists (select 1 from public.profiles where id = me) then raise exception 'no_profile'; end if;
+  if (select count(*) from public.guild_members where user_id = me) >= 5 then raise exception 'too_many'; end if;
+  p_name := btrim(coalesce(p_name, ''));
+  if char_length(p_name) not between 3 and 30 or p_name ~ '[<>[:cntrl:]]' then raise exception 'bad_name'; end if;
+  while g.id is null loop
+    begin
+      insert into public.guilds (name, code, owner) values (p_name, public.new_code(), me) returning * into g;
+    exception when unique_violation then null;
+    end;
+  end loop;
+  insert into public.guild_members (guild_id, user_id, role) values (g.id, me, 'owner');
+  return g;
+end $$;
+
+create or replace function public.join_guild(p_code text) returns public.guilds
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); g public.guilds;
+begin
+  if not exists (select 1 from public.profiles where id = me) then raise exception 'no_profile'; end if;
+  select * into g from public.guilds where code = upper(btrim(coalesce(p_code, '')));
+  if g.id is null then raise exception 'unknown_code'; end if;
+  if exists (select 1 from public.guild_members where guild_id = g.id and user_id = me) then return g; end if;
+  if (select count(*) from public.guild_members where user_id = me) >= 5 then raise exception 'too_many'; end if;
+  if (select count(*) from public.guild_members where guild_id = g.id) >= 30 then raise exception 'full'; end if;
+  insert into public.guild_members (guild_id, user_id) values (g.id, me);
+  return g;
+end $$;
+
+-- Quitter. Si le chef part, le plus ancien membre prend sa place ; la guilde vide disparaît.
+create or replace function public.leave_guild(p_id uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); next_owner uuid;
+begin
+  delete from public.guild_members where guild_id = p_id and user_id = me;
+  if exists (select 1 from public.guilds where id = p_id and owner = me) then
+    select user_id into next_owner from public.guild_members where guild_id = p_id order by joined_at limit 1;
+    if next_owner is null then
+      delete from public.guilds where id = p_id;
+    else
+      update public.guilds set owner = next_owner where id = p_id;
+      update public.guild_members set role = 'owner' where guild_id = p_id and user_id = next_owner;
+    end if;
+  end if;
+end $$;
+
+create or replace function public.kick_member(p_guild uuid, p_user uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me();
+begin
+  if not exists (select 1 from public.guilds where id = p_guild and owner = me) then raise exception 'not_allowed'; end if;
+  if p_user = me then raise exception 'not_allowed'; end if;
+  delete from public.guild_members where guild_id = p_guild and user_id = p_user;
+end $$;
+
+create or replace function public.rename_guild(p_guild uuid, p_name text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me();
+begin
+  p_name := btrim(coalesce(p_name, ''));
+  if char_length(p_name) not between 3 and 30 or p_name ~ '[<>[:cntrl:]]' then raise exception 'bad_name'; end if;
+  update public.guilds set name = p_name where id = p_guild and owner = me;
+  if not found then raise exception 'not_allowed'; end if;
+end $$;
+
+create or replace function public.report(p_target uuid, p_guild uuid, p_reason text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me();
+begin
+  if (select count(*) from public.reports where reporter = me and created_at > now() - interval '1 day') >= 10 then raise exception 'too_many'; end if;
+  insert into public.reports (reporter, target, guild, reason) values (me, p_target, p_guild, left(coalesce(p_reason, ''), 200));
+end $$;
+
+-- Supprimer mon compte et tout ce qui s'y rattache (exigé par le RGPD). Mes guildes passent d'abord à un autre membre.
+create or replace function public.delete_me() returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); g uuid;
+begin
+  for g in select guild_id from public.guild_members where user_id = me loop
+    perform public.leave_guild(g);
+  end loop;
+  delete from auth.users where id = me;
+end $$;
+
+/* =========================================================
+   Droits d'appel : seulement les comptes connectés, seulement ces fonctions.
+   ========================================================= */
+revoke execute on all functions in schema public from public, anon, authenticated;
+grant execute on function
+  public.is_friend(uuid), public.in_guild(uuid), public.shares_guild(uuid), public.in_challenge(text),
+  public.shares_challenge(uuid), public.can_see_profile(uuid), public.can_see_summary(uuid), public.me(),
+  public.set_profile(text), public.put_summary(jsonb), public.request_friend(text), public.respond_friend(uuid, boolean),
+  public.remove_friend(uuid), public.post_event(text, jsonb),
+  public.put_challenge(text, text, numeric, date, date, text, text), public.join_challenge(text), public.set_score(text, numeric),
+  public.leave_challenge(text), public.create_guild(text), public.join_guild(text), public.leave_guild(uuid),
+  public.kick_member(uuid, uuid), public.rename_guild(uuid, text), public.report(uuid, uuid, text), public.delete_me()
+to authenticated;
+-- new_code() reste interne (appelée par les fonctions ci-dessus, qui tournent avec les droits du propriétaire).
