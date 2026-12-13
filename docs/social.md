@@ -20,13 +20,22 @@ Tout ce qui touche aux amis, au fil, aux défis et au compte : ce qui existe, o�
 - Projet Google Cloud « Forme » (écran de consentement publié). Supabase : projet en Europe, offre gratuite.
 - Page de confidentialité : `confidentialite.html` (liée depuis l'écran de compte et Profil › Compte).
 
+### Clubs (`js/clubs.ts`, v0.9.9)
+Clubs privés, sur invitation (lien `#c=CODE`, QR code ou code à 8 caractères) : la salle, les collègues, la famille. 30 membres au plus, 5 clubs par personne. Pas d'annuaire ni de clubs publics, pas de texte libre (rien à modérer).
+- **Objectif de la semaine** calculé tout seul : `round(0,8 × somme des séances prévues par membre)` ; jauge colorée par membre (moi en corail, les autres dans l'ordre d'arrivée). Calcul : `clubWeek()`.
+- **Série du club** : semaines d'affilée avec l'objectif atteint (la semaine en cours compte dès qu'elle l'est) ; alerte les 3 derniers jours si elle est en danger.
+- **Régularité de la semaine** (faites sur prévues, jamais les charges), séances des 4 dernières semaines à tous, **fil du club** (séances et cardio des membres, réaction « Bravo »).
+- **Réglages** : renommer, couleur, changer le code (créateur) ; voir les membres, retirer (créateur), signaler ; quitter (le plus ancien membre devient créateur, le club vide disparaît).
+- Serveur : `create_guild`, `join_guild`, `leave_guild`, `kick_member`, `rename_guild`, `set_guild_color`, `new_guild_code` ; le fil et les réactions s'ouvrent aux membres d'un même club (`shares_guild`).
+
 ### Onglet « Amis » (`js/amis.ts`)
-5e onglet de la barre du bas. Deux parties : **Fil** et **Défis** (les guildes viendront en 3e).
+5e onglet de la barre du bas. Trois parties : **Fil**, **Clubs** et **Défis**.
 
 - **Séries à deux** : semaines d'affilée où les deux amis ont fait leurs séances prévues. Automatique avec chaque ami (pas d'invitation à envoyer). La semaine en cours compte dès qu'elle est bouclée. Carte cerclée d'orange quand la série est en danger (2 derniers jours de la semaine, pas encore bouclée). Calcul : `duoStreak()`.
 - **Classement de la semaine** : séances faites sur prévues, remis à zéro le lundi. Calcul : `weekBoard()`.
 - **Fil** : une carte par séance avec nom, muscles travaillés (silhouettes), durée, séries, records, bandeau « Nouveau record · <exercice> », photo facultative, réactions, qui a réagi, badge « Avec <ami> » si deux amis ont fini à moins de 2 h d'écart (`togetherWith()`).
 - **Réactions toutes faites** : Bravo, Costaud, En feu (`CHEERS` dans `js/friends.ts` ; les clés `bravo`, `force`, `feu` sont fixées par le serveur). Toucher la même réaction la retire.
+- **Le Fil ne montre que mes amis et moi** : le serveur renvoie aussi les séances des membres de mes clubs, rangées à part (`gfeed` dans le cache, `cloudRefresh()`).
 - **Tes amis** : rang, dernière séance, « Motiver » après 3 jours sans séance (une relance par jour au plus), Inviter / J'ai un code / Mon code.
 - **Défis** : défis des amis à rejoindre, mes défis (en ligne ou par lien), carte profil, bilan du mois, « J'ai un lien ».
 - Sans compte, l'onglet montre l'invitation à créer un compte et les défis par lien.
@@ -59,13 +68,13 @@ Tout ce qui touche aux amis, au fil, aux défis et au compte : ce qui existe, o�
 | Table / espace | Contenu | Qui lit |
 |---|---|---|
 | `profiles` | pseudo, code ami | moi, mes amis, ceux avec qui j'ai une demande, membres de mes défis/guildes |
-| `summaries` | résumé : `lp, total, m28, ws, rec, bd, last, pw, wk, w0` | moi, mes amis |
+| `summaries` | résumé : `lp, total, m28, ws, rec, bd, last, pw, wk, w0` | moi, mes amis, membres de mes clubs |
 | `friendships` | demandes et amitiés | les deux personnes |
-| `feed` | lignes du fil (`data` : `n, min, sets, rec, g, rn, km, ph, u`) | moi, mes amis ; effacées après 90 jours |
-| `cheers` | réactions | auteur, destinataire, amis du destinataire |
+| `feed` | lignes du fil (`data` : `n, min, sets, rec, g, rn, km, ph, u`) | moi, mes amis, membres de mes clubs ; effacées après 90 jours |
+| `cheers` | réactions | auteur, destinataire, amis et membres des clubs du destinataire |
 | `nudges` | relances « Je t'attends » | les deux personnes ; 30 jours |
 | `challenges`, `challenge_members` | défis et scores | membres, amis du créateur |
-| `guilds`, `guild_members` | guildes (pas encore à l'écran) | membres |
+| `guilds`, `guild_members` | clubs (nom, code, créateur, couleur 0 à 5) et leurs membres | membres |
 | `blocks`, `reports` | blocages, signalements | moi (blocages) ; personne (signalements, lus dans le tableau de bord) |
 | `backups` | sauvegarde du téléphone | moi |
 | espace `photos` | photos de progression | moi |
@@ -117,7 +126,7 @@ Au-delà (~50 000 à 100 000) :
 ## À faire, dans l'ordre envisagé
 
 1. **Commentaires** (demandé, plus tard) : texte court sous une séance. Avant : modération (signalement d'un commentaire, filtre de mots, limite par jour), règles d'âge, suppression par l'auteur de la séance.
-2. **Guildes** (= clubs Strava : salle, collègues) : fil commun, défi de groupe, total de la guilde. La base est prête (`guilds`, `guild_members`, fonctions `create_guild`, `join_guild`…) ; il manque les écrans (3e partie de l'onglet).
+2. **Défi du club** (prévu dans la maquette, pas encore fait) : un défi lancé pour tout le club, membres inscrits d'office. Demande une colonne `guild` sur `challenges` et sa règle de lecture.
 3. **Bilan du mois et de l'année** partageable (façon « Year in Sport ») : une partie des calculs existe (`monthFacts`).
 4. **Lancer une série à deux** de façon explicite (invitation, comme Duolingo) si les séries automatiques avec tout le monde font trop de bruit.
 5. **Notifications** (demande d'ami, réaction, série en danger) : demande un service de notifications push.

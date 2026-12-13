@@ -1231,7 +1231,7 @@ atest('erreurs du serveur traduites en français', async () => {
   try { await T.cloudVerify('a@b.fr', '000000'); } catch (e) { codes.push(T.cloudMsg(e)); }
   ctx.fetch = () => Promise.reject(new TypeError('Failed to fetch'));
   try { await T.cloudRpc('x'); } catch (e) { codes.push(T.cloudMsg(e)); }
-  expect(codes, ['Aucun profil ni guilde avec ce code.', 'Code incorrect ou expiré.', 'Pas de réseau. Réessaie dans un moment.']);
+  expect(codes, ['Aucun profil ni club avec ce code.', 'Code incorrect ou expiré.', 'Pas de réseau. Réessaie dans un moment.']);
 });
 
 /* ---------- Sauvegarde en ligne et social v1 ---------- */
@@ -1615,6 +1615,48 @@ atest('onglet Amis : classement, séries, fil enrichi ; rien de privé', async (
   expect(/kg|poids/i.test(html.replace(/km/g, '')), false, 'ni charge ni poids');
   cloudReset();
   expect(T.VIEWS.friends().includes('Défis'), true, 'sans compte : défis par lien');
+});
+test('club : objectif à 8 séances sur 10 de celles prévues, série, danger en fin de semaine', () => {
+  const m = (pw, wk) => ({ w: { pw, wk } });
+  const ms = [m(3, [2, 3, 3, 0, 3]), m(4, [1, 4, 4, 4, 4]), m(3, [3, 3, 2, 3, 3]), { w: null }];   // le dernier : ancienne version, compte pour rien
+  const w = T.clubWeek(ms, '2026-12-12');   // samedi : il reste 2 jours
+  expect([w.goal, w.done, w.n, w.now, w.need, w.left, w.danger], [8, 6, 2, false, 2, 2, true]);
+  expect(T.clubWeek(ms, '2026-12-08').danger, false, 'mardi : pas encore');
+  const fin = T.clubWeek([m(3, [3, 3, 3]), m(4, [4, 4, 4])], '2026-12-13');
+  expect([fin.goal, fin.n, fin.now], [6, 3, true], 'semaine en cours atteinte : elle compte dans la série');
+  expect(T.clubWeek([], '2026-12-12').goal, 1);
+});
+atest('clubs : le fil des membres reste dans le club, l\'onglet Fil garde amis et moi', async () => {
+  cloudConf(); signedIn({ profile: { name: 'Léa', code: 'ABCD2345' } }); T.S.settings.perWeek = 3;
+  const me = T.cloudUser().id, now = new Date().toISOString();
+  const rows = {
+    friendships: [{ a: me, b: 'u2', status: 'accepted' }], profiles: [{ id: me, name: 'Léa' }, { id: 'u2', name: 'Tom' }, { id: 'u9', name: 'Jade' }],
+    summaries: [{ user_id: 'u9', data: { pw: 3, wk: [2], w0: T.weekStart(T.dk()), m28: 9 } }],
+    feed: [{ id: 1, user_id: 'u2', kind: 'session', data: { n: 'Legs' }, created_at: now }, { id: 2, user_id: 'u9', kind: 'session', data: { n: 'Push', min: 52, sets: 18 }, created_at: now },
+      { id: 3, user_id: 'u9', kind: 'badge', data: {}, created_at: now }],
+    guilds: [{ id: 'g1', name: 'La team du soir', code: 'CLUB2345', owner: 'u9', color: 4 }],
+    guild_members: [{ guild_id: 'g1', user_id: 'u9', role: 'owner' }, { guild_id: 'g1', user_id: me, role: 'member' }],
+  };
+  fakeServer({ '/rest/v1/': (b, u) => [200, rows[u.slice(9).split('?')[0]] || []] });
+  const c = await T.cloudRefresh();
+  expect([c.feed.map((e) => e.id), c.gfeed.map((e) => e.id), c.sums.u9.m28], [[1], [1, 2], 9], 'Jade (club, pas amie) seulement dans les clubs');
+  const [club] = T.myClubs(c);
+  expect([club.ms.map((x) => x.name).sort(), club.wk.goal, T.clubFeed(club.g, c).map((e) => e.id)], [['Jade', 'Toi'], 5, [2]]);
+  T.UI.amisTab = 'clubs'; T.UI.club = null;
+  const list = T.VIEWS.friends();
+  expect(['Tes clubs', 'La team du soir', 'séances cette semaine', 'club-open'].map((x) => list.includes(x)), [true, true, true, true]);
+  T.UI.club = 'g1';
+  const page = T.VIEWS.friends();
+  expect(['Objectif de la semaine', 'créé par Jade', 'Jade · Push', 'Régularité de la semaine', 'club-invite', 'fr-cheer'].map((x) => page.includes(x)), Array(6).fill(true));
+  expect([/\d\s*kg/i.test(page), page.includes('Legs')], [false, false], 'ni charges, ni le fil des amis');
+  T.UI.club = 'disparu'; expect(T.VIEWS.friends().includes('Tes clubs'), true, 'club quitté : retour à la liste');
+  T.UI.club = null; T.UI.amisTab = 'feed';
+});
+atest('lien de club : sans compte, le code attend la connexion ; avec, on rejoint', async () => {
+  cloudConf(); store.delete(T.CLOUD_STORE);
+  expect(T.handleIncoming('https://x.fr/forme/#c=club2345'), true);
+  expect(T.cloudState().clubInvite, 'CLUB2345');
+  expect(T.clubLink('CLUB2345').endsWith('#c=CLUB2345'), true);
 });
 atest('temps écoulé en français', async () => {
   const n = Date.parse('2026-12-13T12:00:00Z');

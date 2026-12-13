@@ -22,6 +22,7 @@ import './cloud.ts';
 import './merge.ts';
 import './sync.ts';
 import './errors.ts';
+import './clubs.ts';
 import './friends.ts';
 import './amis.ts';
 import './settings.ts';

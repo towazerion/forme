@@ -1,5 +1,6 @@
 import { WHO_MIN } from './consts.ts';
 import { cloudPushChallenge, cloudQueue, cloudUser } from './cloud.ts';
+import { onlineClubInvite } from './clubs.ts';
 import { $, S, UI, addDays, daysBetween, dk, esc, fmtDate, fromKey, kg, norm, round1, save, uid } from './core.ts';
 import { onlineInvite, teamTotal } from './friends.ts';
 import { go } from './main.ts';
@@ -266,6 +267,8 @@ export function keepFriend(fr) {
 export function handleIncoming(text, quiet = false) {
   const inv = /(?:^|[#?&\s])f=([A-Za-z0-9]{8})(?![A-Za-z0-9])/.exec(String(text || ''));
   if (inv) { onlineInvite(inv[1]); return true; }   // invitation d'un ami (js/friends.ts)
+  const club = /(?:^|[#?&\s])c=([A-Za-z0-9]{8})(?![A-Za-z0-9])/.exec(String(text || ''));
+  if (club) { onlineClubInvite(club[1]); return true; }   // invitation dans un club (js/clubs.ts)
   const L = readLink(text);
   if (!L) { if (!quiet) toast('Lien non reconnu'); return false; }
   const o = social();
@@ -303,7 +306,7 @@ export function handleIncoming(text, quiet = false) {
 export function incomingFromUrl() {
   let h = '';
   try { h = location.hash || ''; } catch (e) { return; }
-  if (!/^#[dpf]=/.test(h)) return;
+  if (!/^#[dpfc]=/.test(h)) return;
   try { history.replaceState(null, '', appUrl()); } catch (e) { /* ignoré */ }
   if (!S.onboarded) { UI.pendingLink = h; return; }   // d'abord la présentation ; le lien est repris juste après
   handleIncoming(h, true);

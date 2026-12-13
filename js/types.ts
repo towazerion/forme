@@ -7,6 +7,8 @@ export interface UiState {
   allProg?: any;
   allRecs?: any;
   amisTab?: any;
+  club?: string | null;
+  clubColor?: number | null;
   badgesAll?: any;
   chLifts?: any;
   cyDraft?: any;

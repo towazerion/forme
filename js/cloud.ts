@@ -70,7 +70,7 @@ export const CLOUD_MSG = {
   bad_code: 'Code incorrect ou expiré.',
   bad_name: 'Ce nom n\'est pas accepté.',
   no_profile: 'Choisis d\'abord ton prénom.',
-  unknown_code: 'Aucun profil ni guilde avec ce code.',
+  unknown_code: 'Aucun profil ni club avec ce code.',
   own_code: 'C\'est ton propre code.',
   too_many: 'Limite atteinte. Réessaie plus tard.',
   full: 'C\'est complet.',
@@ -312,24 +312,35 @@ export const cloudMembers = () => cloudGet('challenge_members', 'select=challeng
 export async function cloudRefresh() {
   const me = cloudUser()?.id;
   if (!me) throw new CloudError(401, 'not_signed_in');
-  const [links, people, sums, feed, cheers, nudges, chs, members] = await Promise.all([
+  const [links, people, sums, feed, cheers, nudges, chs, members, guilds, gm] = await Promise.all([
     cloudGet('friendships', 'select=a,b,status,created_at'),
     cloudGet('profiles', 'select=id,name,code'),
     cloudGet('summaries', 'select=user_id,data,updated_at'),
-    cloudFeed(60), cloudCheers(), cloudNudges(), cloudChallenges(), cloudMembers(),
+    cloudFeed(120), cloudCheers(), cloudNudges(), cloudChallenges(), cloudMembers(),
+    cloudGuilds().catch(() => []), cloudGuildMembers().catch(() => []),
   ]);
-  const cache = { friends: cloudFriendList(me, links, people, sums), names: Object.fromEntries((people || []).map((p) => [p.id, p.name])),
+  const friends = cloudFriendList(me, links, people, sums);
+  // le serveur montre aussi le fil des membres de mes clubs : l'onglet Fil garde mes amis et moi, les clubs ont le leur
+  const mine = new Set<any>([me, ...friends.filter((f) => f.status === 'friend').map((f) => f.id)]);
+  const all = feed || [];
+  const cache = { friends, names: Object.fromEntries((people || []).map((p) => [p.id, p.name])),
     me: (people || []).find((p) => p.id === me) || cloudState().profile || null,
-    feed: feed || [], cheers: cheers || [], nudges: nudges || [], challenges: chs || [], members: members || [], at: Date.now() };
+    feed: all.filter((e) => mine.has(e.user_id)), cheers: cheers || [], nudges: nudges || [], challenges: chs || [], members: members || [],
+    guilds: guilds || [], gmembers: gm || [], gfeed: all.filter((e) => ['session', 'cardio'].includes(e.kind)).slice(0, 80),
+    sums: Object.fromEntries((sums || []).map((x) => [x.user_id, x.data])), at: Date.now() };
   const o = cloudState(); o.cache = cache; if (cache.me) o.profile = cache.me; cloudPut(o);
   return cache;
 }
 export const cloudCache = () => cloudState().cache || null;
 
-/* Guildes */
-export const cloudGuilds = () => cloudGet('guilds', 'select=id,name,code,owner,created_at&order=created_at');
-export const cloudGuildMembers = (id) => cloudGet('guild_members', `select=user_id,role,joined_at&guild_id=eq.${encodeURIComponent(id)}&order=joined_at`);
+/* Clubs (« guilds » côté serveur) : seulement ceux dont je suis membre, et leurs membres */
+export const cloudGuilds = () => cloudGet('guilds', 'select=id,name,code,owner,color,created_at&order=created_at');
+export const cloudGuildMembers = () => cloudGet('guild_members', 'select=guild_id,user_id,role,joined_at&order=joined_at&limit=500');
 export const cloudCreateGuild = (name) => cloudRpc('create_guild', { p_name: String(name || '').trim() });
+export const cloudRenameGuild = (id, name) => cloudRpc('rename_guild', { p_guild: id, p_name: String(name || '').trim() });
+export const cloudGuildColor = (id, color) => cloudRpc('set_guild_color', { p_guild: id, p_color: color | 0 });
+export const cloudGuildCode = (id) => cloudRpc('new_guild_code', { p_guild: id });
+export const cloudKick = (id, user) => cloudRpc('kick_member', { p_guild: id, p_user: user });
 export const cloudJoinGuild = (code) => cloudRpc('join_guild', { p_code: String(code || '').trim().toUpperCase() });
 export const cloudLeaveGuild = (id) => cloudRpc('leave_guild', { p_id: id });
 export const cloudReport = (target, guild = null, reason = '') => cloudRpc('report', { p_target: target, p_guild: guild, p_reason: String(reason).slice(0, 200) });

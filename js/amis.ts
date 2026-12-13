@@ -1,5 +1,6 @@
 import { AFTER, VIEWS } from './consts.ts';
 import { CloudError, cloudCache, cloudFetch, cloudFlush, cloudOn, cloudPut, cloudRpc, cloudState, cloudUser } from './cloud.ts';
+import { clubsTabHTML } from './clubs.ts';
 import { S, UI, addDays, daysBetween, dk, esc, kg, muscleBadge, weekStart } from './core.ts';
 import { CHEERS, agoTxt, friendChallenges, friendRow, friendsOnly, nameOf, onlineCard } from './friends.ts';
 import { go } from './main.ts';
@@ -252,16 +253,17 @@ export function amisFeedHTML() {
 }
 VIEWS.friends = () => {
   if (!cloudOn() || !cloudUser()) return `${onlineCard()}<div class="section-label">Défis et résumés par lien</div>${friendsTab()}`;
-  const t = UI.amisTab === 'challenges' ? 'challenges' : 'feed', c = cloudCache();
-  const seg = `<div class="am-seg" role="tablist">${[['feed', 'Fil'], ['challenges', 'Défis']].map(([k, l]) => `<button role="tab" class="${t === k ? 'on' : ''}" aria-selected="${t === k}" data-action="am-tab" data-k="${k}">${l}</button>`).join('')}</div>`;
+  const t = ['challenges', 'clubs'].includes(UI.amisTab) ? UI.amisTab : 'feed', c = cloudCache();
+  const seg = `<div class="am-seg" role="tablist">${[['feed', 'Fil'], ['clubs', 'Clubs'], ['challenges', 'Défis']].map(([k, l]) => `<button role="tab" class="${t === k ? 'on' : ''}" aria-selected="${t === k}" data-action="am-tab" data-k="${k}">${l}</button>`).join('')}</div>`;
   if (t === 'feed') return seg + amisFeedHTML();
+  if (t === 'clubs') return (UI.club ? '' : seg) + clubsTabHTML(c);
   const open = c ? friendChallenges(c, cloudUser().id) : '';
   return `${seg}${open ? `<div class="card social-card">${open}</div>` : ''}<div class="section-label">Tes défis</div>${friendsTab()}`;
 };
 AFTER.friends = () => { if (cloudUser()) loadFeedPhotos(); };
 
 export const ACTIONS_AMIS = {
-  'am-tab': (el) => { UI.amisTab = el.dataset.k; if (UI.tab !== 'friends') { go('friends'); return; } render(); window.scrollTo({ top: 0 }); },
+  'am-tab': (el) => { UI.amisTab = el.dataset.k; UI.club = null; if (UI.tab !== 'friends') { go('friends'); return; } render(); window.scrollTo({ top: 0 }); },
   'sum-photo-del': async () => {
     const s = UI.summary; if (!s) return;
     s.photo = null; render();

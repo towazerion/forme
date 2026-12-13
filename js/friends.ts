@@ -1,5 +1,5 @@
 import { amisFeedHTML, dropSessionPhoto, sumPhotoHTML } from './amis.ts';
-import { CLOUD, cleanEmail, cloudAddFriend, cloudAnswerFriend, cloudBlock, cloudBoot, cloudCache, cloudCheer, cloudDeleteAccount, cloudGoogle, cloudJoinChallenge, cloudMsg, cloudNonce, cloudNudge, cloudOn, cloudPostSession, cloudPushScores, cloudPushSummary, cloudPut, cloudRefresh, cloudRemoveFriend, cloudReport, cloudRpc, cloudSendCode, cloudSignOut, cloudState, cloudUnpost, cloudUser, cloudVerify, validEmail } from './cloud.ts';
+import { CLOUD, cleanEmail, cloudAddFriend, cloudAnswerFriend, cloudBlock, cloudBoot, cloudCache, cloudCheer, cloudDeleteAccount, cloudGoogle, cloudJoinChallenge, cloudJoinGuild, cloudMsg, cloudNonce, cloudNudge, cloudOn, cloudPostSession, cloudPushScores, cloudPushSummary, cloudPut, cloudRefresh, cloudRemoveFriend, cloudReport, cloudRpc, cloudSendCode, cloudSignOut, cloudState, cloudUnpost, cloudUser, cloudVerify, validEmail } from './cloud.ts';
 import { $, S, UI, daysBetween, defaults, dk, esc, fmtDate, forgetLocal, round1, save, setS } from './core.ts';
 import { cyc } from './cycle.ts';
 import { mountLumi } from './fx.ts';
@@ -301,6 +301,11 @@ export async function signInDone() {
     const code = o.invite; delete o.invite; cloudPut(o);
     try { const name = await cloudAddFriend(code); await cloudRpc('set_inviter', { p_code: code }); toast(`Demande envoyée à ${name}`); } catch (e) { /* code périmé : tant pis */ }
   }
+  const o2 = cloudState();
+  if (o2.clubInvite) {   // lien de club ouvert avant d'avoir un compte
+    const code = o2.clubInvite; delete o2.clubInvite; cloudPut(o2);
+    try { const g = await cloudJoinGuild(code); toast(`Bienvenue dans « ${g.name} »`); UI.amisTab = 'clubs'; UI.club = g.id; } catch (e) { toast(cloudMsg(e)); }
+  }
   await onlineSync(true);
   render(true);
   if (!S.onboarded) { UI.ob = Math.max(UI.ob || 0, 1); renderOnboard(); if (r === 'saved') toast('Aucune sauvegarde sur ce compte : termine la présentation'); return; }
@@ -510,7 +515,7 @@ export const ACTIONS_FRIENDS = {
     const prev = c.cheers.slice();
     const had = c.cheers.find((x) => x.event_id === id && x.from_user === me);
     c.cheers = c.cheers.filter((x) => !(x.event_id === id && x.from_user === me));
-    if (!had || had.kind !== k) c.cheers.unshift({ event_id: id, from_user: me, to_user: c.feed.find((e) => e.id === id)?.user_id, kind: k, created_at: new Date().toISOString() });
+    if (!had || had.kind !== k) c.cheers.unshift({ event_id: id, from_user: me, to_user: [...c.feed, ...(c.gfeed || [])].find((e) => e.id === id)?.user_id, kind: k, created_at: new Date().toISOString() });
     const o = cloudState(); o.cache = c; cloudPut(o); buzz(10); render();
     try { await cloudCheer(id, k); } catch (e) { const o2 = cloudState(); o2.cache.cheers = prev; cloudPut(o2); render(); toast(cloudMsg(e)); }
   },

@@ -86,6 +86,8 @@ create table if not exists public.guild_members (
   primary key (guild_id, user_id)
 );
 create index if not exists guild_members_user on public.guild_members (user_id);
+-- Clubs (v0.9.9, les guildes à l'écran) : une couleur parmi 6 (0 à 5), choisie par le créateur.
+alter table public.guilds add column if not exists color smallint not null default 0 check (color between 0 and 5);
 
 -- Signalements (prénom ou nom de guilde déplacé) : écrits par l'app, lus seulement depuis le tableau de bord Supabase.
 create table if not exists public.reports (
@@ -173,7 +175,8 @@ drop policy if exists "lire mes liens d'amitié" on public.friendships;
 create policy "lire mes liens d'amitié" on public.friendships for select to authenticated using (auth.uid() in (a, b));
 
 drop policy if exists "lire le fil de mes amis" on public.feed;
-create policy "lire le fil de mes amis" on public.feed for select to authenticated using (user_id = auth.uid() or public.is_friend(user_id));
+create policy "lire le fil de mes amis" on public.feed for select to authenticated
+  using (user_id = auth.uid() or public.is_friend(user_id) or public.shares_guild(user_id));   -- amis, et membres de mes clubs
 
 drop policy if exists "lire mes défis" on public.challenges;
 create policy "lire mes défis" on public.challenges for select to authenticated using (owner = auth.uid() or public.in_challenge(id) or public.is_friend(owner));
@@ -399,6 +402,31 @@ begin
   if not found then raise exception 'not_allowed'; end if;
 end $$;
 
+-- Clubs : couleur, et nouveau code d'invitation (l'ancien ne marche plus). Seulement le créateur.
+create or replace function public.set_guild_color(p_guild uuid, p_color int) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me();
+begin
+  if p_color is null or p_color not between 0 and 5 then raise exception 'bad_data'; end if;
+  update public.guilds set color = p_color where id = p_guild and owner = me;
+  if not found then raise exception 'not_allowed'; end if;
+end $$;
+
+create or replace function public.new_guild_code(p_guild uuid) returns text
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); c text;
+begin
+  if not exists (select 1 from public.guilds where id = p_guild and owner = me) then raise exception 'not_allowed'; end if;
+  loop
+    begin
+      c := public.new_code();
+      update public.guilds set code = c where id = p_guild;
+      return c;
+    exception when unique_violation then null;
+    end;
+  end loop;
+end $$;
+
 create or replace function public.report(p_target uuid, p_guild uuid, p_reason text) returns void
 language plpgsql security definer set search_path = '' as $$
 declare me uuid := public.me();
@@ -475,7 +503,7 @@ drop policy if exists "lire ma sauvegarde" on public.backups;
 create policy "lire ma sauvegarde" on public.backups for select to authenticated using (user_id = auth.uid());
 drop policy if exists "lire les encouragements" on public.cheers;
 create policy "lire les encouragements" on public.cheers for select to authenticated
-  using (to_user = auth.uid() or from_user = auth.uid() or public.is_friend(to_user));
+  using (to_user = auth.uid() or from_user = auth.uid() or public.is_friend(to_user) or public.shares_guild(to_user));
 drop policy if exists "lire mes relances" on public.nudges;
 create policy "lire mes relances" on public.nudges for select to authenticated using (auth.uid() in (to_user, from_user));
 drop policy if exists "lire mes blocages" on public.blocks;
@@ -560,14 +588,14 @@ begin
     where user_id = me and data ->> 'u' = left(coalesce(p_u, ''), 24);
 end $$;
 
--- Encourager (ou retirer son encouragement si on touche le même). Seulement sur le fil d'un ami.
+-- Encourager (ou retirer son encouragement si on touche le même). Seulement sur le fil d'un ami ou d'un membre de mes clubs.
 create or replace function public.cheer(p_event bigint, p_kind text) returns text
 language plpgsql security definer set search_path = '' as $$
 declare me uuid := public.me(); owner uuid; was text;
 begin
   select user_id into owner from public.feed where id = p_event;
   if owner is null then raise exception 'not_allowed'; end if;
-  if owner = me or not public.is_friend(owner) then raise exception 'not_allowed'; end if;
+  if owner = me or not (public.is_friend(owner) or public.shares_guild(owner)) then raise exception 'not_allowed'; end if;
   if p_kind not in ('bravo', 'force', 'feu') then raise exception 'bad_data'; end if;
   select kind into was from public.cheers where event_id = p_event and from_user = me;
   if was = p_kind then
@@ -630,7 +658,7 @@ grant execute on function
   public.remove_friend(uuid), public.post_event(text, jsonb),
   public.put_challenge(text, text, numeric, date, date, text, text, boolean), public.join_challenge(text), public.set_score(text, numeric),
   public.leave_challenge(text), public.create_guild(text), public.join_guild(text), public.leave_guild(uuid),
-  public.kick_member(uuid, uuid), public.rename_guild(uuid, text), public.report(uuid, uuid, text), public.delete_me(),
+  public.kick_member(uuid, uuid), public.rename_guild(uuid, text), public.set_guild_color(uuid, int), public.new_guild_code(uuid), public.report(uuid, uuid, text), public.delete_me(),
   public.put_backup(jsonb, text, text), public.delete_event(text), public.cheer(bigint, text), public.nudge(uuid),
   public.block_user(uuid), public.unblock_user(uuid), public.set_inviter(text), public.set_event_photo(text, boolean),
   public.put_backup_if(jsonb, text, text, timestamptz)
