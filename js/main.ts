@@ -1,8 +1,8 @@
 import { AFTER, TABS, TAB_ORDER } from './consts.ts';
 import { ACTIONS_AMIS, addSessionPhoto } from './amis.ts';
 import { CARDIO, CARDIO_LV, CARDIO_MODES, TRACKS, cardioPlan, cardioSplit, cardioTemplate, cdGo, cdPause, cdSkip, cdStop, clampStage, finishCardio, setTrack, stageLabel, stageMinutes, stageTxt, startStage, timelineHTML, tplDuration, tplReady, trackBlocks, trackOf } from './cardio.ts';
-import { CLOUD, CloudError, cloudMsg, cloudOn, cloudState } from './cloud.ts';
-import { $, APP_VERSION, BAK, BAK_DAY, CATALOG, E, KEY, MODELS, RESTORED, S, UI, actsOf, addDays, capacityOf, daysBetween, defaults, dk, esc, exListHTML, exerciseSetup, fday, fmtDate, foodStatus, groupOf, kg, load, mealsOf, muscleBadge, newExercise, norm, num, openExPicker, openPlates, round1, save, setS, tplById, uid, variantOf, weightStatus } from './core.ts';
+import { CLOUD, CloudError, cloudMsg, cloudOn, cloudState, cloudUser } from './cloud.ts';
+import { $, APP_VERSION, CATALOG, E, KEY, MODELS, RESTORED, S, UI, actsOf, addDays, capacityOf, daysBetween, defaults, dk, esc, exListHTML, exerciseSetup, fday, fmtDate, foodStatus, forgetLocal, groupOf, kg, load, mealsOf, muscleBadge, newExercise, norm, num, openExPicker, openPlates, round1, save, setS, tplById, uid, variantOf, weightStatus } from './core.ts';
 import { ACTIONS_CYCLE, CY, cyPeriods, cyc } from './cycle.ts';
 import { ACTIONS_FRIENDS, accountChange, gateNeeded, onlineBoot } from './friends.ts';
 import { ambient, mountLumi } from './fx.ts';
@@ -17,7 +17,7 @@ import { closeCeleb, finishSession, groupsTxt, rankAfter, recovery, roundTo, sta
 import { downloadReminders, remindCfg, xSummary } from './settings.ts';
 import { shareSend, shareSession } from './share.ts';
 import { ACTIONS_SOCIAL, handleIncoming, incomingFromUrl } from './social.ts';
-import { photoForget, photoSync } from './sync.ts';
+import { cloudWipeData, photoForget, photoSync } from './sync.ts';
 import { SH, applyTheme, buzz, closeSheet, ic, keepAwake, openChoices, openStepper, renderStep, shiftTimer, showSheet, startRest, stopTimer, toast } from './ui.ts';
 import type { Ev } from './types.ts';
 
@@ -593,9 +593,10 @@ export const ACTIONS = {
   },
   import: () => $('#import-file').click(),
   reset: async () => {
-    if (!confirm('Effacer TOUTES tes données, photos comprises ? Action irréversible.')) return;
-    localStorage.removeItem(BAK); localStorage.removeItem(BAK_DAY);   // la copie de secours part aussi
-    setS(defaults()); save(); await PDB.clear().catch(() => {}); setPhotos([]); UI.tab = 'home'; render(true); renderOnboard(); toast('Données effacées');
+    const acct = !!cloudUser();
+    if (!confirm(acct ? 'Effacer TOUTES tes données, photos comprises, sur ce téléphone ET sur ton compte (tes autres appareils aussi) ? Action irréversible. Ton compte et tes amis restent.' : 'Effacer TOUTES tes données, photos comprises ? Action irréversible.')) return;
+    if (acct) { try { await cloudWipeData(); } catch (e) { toast(`Connexion nécessaire pour effacer aussi ton compte (${cloudMsg(e)})`); return; } }
+    forgetLocal(); setS(defaults()); save(); await PDB.clear().catch(() => {}); setPhotos([]); UI.tab = 'home'; render(true); renderOnboard(); toast('Données effacées');
   },
 };
 
@@ -671,272 +672,143 @@ export async function forceUpdate(btn) {
 /** Démarrage de l'app : appelé par js/app.ts une fois tous les modules chargés. */
 export function boot() {
   Object.assign(ACTIONS, ACTIONS_SOCIAL, ACTIONS_FRIENDS, ACTIONS_AMIS);
-     // défis, liens (social.ts) ; amis en ligne, compte (friends.ts) ; onglet Amis (amis.ts)
-
+  // défis, liens (social.ts) ; amis en ligne, compte (friends.ts) ; onglet Amis (amis.ts)
   Object.assign(ACTIONS, ACTIONS_CYCLE, ACTIONS_MAMA);
   document.addEventListener('click', (ev: Ev) => {
-
     const el = ev.target.closest<HTMLInputElement>('[data-action]');
-
     if (!el || el.disabled) return;
-
     const fn = ACTIONS[el.dataset.action];
-
     if (fn) { ev.preventDefault(); fn(el); }
-
   });
   // Recherche en direct (repas, exercices)
-
   document.addEventListener('input', (ev: Ev) => {
-
     if (ev.target.id === 'meal-q') $('#meal-list').innerHTML = mealListHTML(ev.target.value);
-
     if (ev.target.id === 'ex-q') $('#ex-list').innerHTML = exListHTML(ev.target.value);
-
     if (ev.target.id === 'portion-g') typePortionGrams(ev.target.value);
-
     if (ev.target.id === 'cd-km' && S.active?.kind === 'cardio') { const v = num(ev.target.value); S.active.km = v != null && v > 0 && v < 300 ? v : null; save(); }
-
     if (ev.target.id === 'act-own' && UI.act) {
-
       UI.act.own = Math.min(3000, Math.max(0, num(ev.target.value) || 0));
-
       const kc = actKcal(UI.act); $('#act-k').textContent = kc; const k2 = $('#act-k2'); if (k2) k2.textContent = kc;
-
     }
-
   });
   // Modifications : uniquement dans Réglages
-
   document.addEventListener('change', (ev: Ev) => {
-
     const t = ev.target;
-
     if (t.id === 'act-own-on' && UI.act) { UI.act.own = t.checked ? actKcal(UI.act) : null; refreshActivity(); if (t.checked) $('#act-own')?.select(); return; }
-
     if (t.dataset.xid) {
-
       const x = S.templates.flatMap((tp) => tp.exercises).find((e) => e.id === t.dataset.xid);
-
       const f = t.dataset.xf;
-
       if (['sets', 'reps', 'rest', 'min', 'max'].includes(f)) {
-
         x[f] = Math.max(f === 'rest' ? 0 : 1, parseInt(t.value, 10) || 0);
-
         if (f === 'min' && x.max < x.min) x.max = x.min;
-
         if (f === 'max' && x.min > x.max) x.min = x.max;
-
       }
-
       else if (f === 'w') x.w = num(t.value);
-
       else if (f === 'inc') x.inc = Math.max(0.5, num(t.value) || 2.5);
-
       else x[f] = t.value.trim();
-
       // l'en-tête de la ligne suit, sans redessiner l'écran (le champ suivant garde le focus)
-
       const head = t.closest?.('.xcard')?.querySelector<HTMLInputElement>('.xhead');
-
       if (head) { head.querySelector<HTMLInputElement>('b').textContent = x.name; head.querySelector<HTMLInputElement>('.small').textContent = xSummary(x); }
-
       return save();
-
     }
-
     if (t.dataset.tid) {
-
       const tp = tplById(t.dataset.tid);
-
       if (t.dataset.tf === 'name') tp.name = t.value.trim() || 'Séance';
-
       if (t.dataset.tf === 'rotation') tp.rotation = t.checked;
-
       return save();
-
     }
-
     if (t.dataset.plan !== undefined) {
-
       const p = S.settings.plan[+t.dataset.plan];
-
       p[t.dataset.pf] = t.dataset.pf === 'kg' ? num(t.value) : t.value;
-
       return save();
-
     }
-
     if (t.dataset.remind) { remindCfg()[t.dataset.remind] = t.value; save(); return; }
-
     if (t.dataset.cloud) return accountChange(t);   // compte en ligne (js/friends.ts)
-
     if (t.dataset.mama) return mamaChange(t);   // grossesse, post-partum (js/mama.ts)
-
     if (t.dataset.cycle) {   // réglages du cycle (Profil › Réglages › Cycle)
-
       const c = cyc(), k = t.dataset.cycle;
-
       if (k === 'on') { c.on = t.checked; c.asked = true; save(); return render(); }
-
       const v = parseInt(t.value, 10);
-
       if (k === 'len' && v >= 15 && v <= 60) c.len = v;
-
       if (k === 'plen' && v >= 1 && v <= 12) c.plen = v;
-
       return save();
-
     }
-
     if (t.dataset.setting) {
-
       const k = t.dataset.setting, val = t.type === 'checkbox' ? (t.checked ? '1' : '0') : t.value;
-
       const off = () => { if (t.type === 'checkbox') t.checked = false; else t.value = '0'; };
-
       if (k === 'notif' && val === '1') {
-
         if (!('Notification' in window)) { toast('Notifications non disponibles ici'); off(); return; }
-
         Notification.requestPermission().then((p) => {
-
           S.settings.notif = p === 'granted'; save();
-
           if (p !== 'granted') { off(); toast('Notifications refusées par le téléphone'); }
-
         });
-
         return;
-
       }
-
       if (k === 'name') { S.settings.name = t.value.trim(); return save(); }
-
       if (k === 'fx') { S.settings.fx = val === '1'; save(); return ambient(); }
-
       S.settings[k] = k === 'sound' || k === 'notif' || k === 'voice' ? val === '1' : Math.max(1, num(val) || 1);
-
       if (k === 'kcal') S.settings.kcalSince = dk();
-
       return save();
-
     }
-
     if (t.id === 'sum-photo-file') {
-
       const f = t.files[0], s = UI.summary;
-
       t.value = '';
-
       if (!f || !s?.posted) return;
-
       s.photoBusy = true; render();
-
       addSessionPhoto(f, s.posted).then((data) => { s.photo = data; toast('Photo ajoutée à ta séance'); })
-
         .catch((e) => toast(e instanceof CloudError ? cloudMsg(e) : 'Impossible de lire cette photo'))
-
         .finally(() => { s.photoBusy = false; render(); });
-
       return;
-
     }
-
     if (t.id === 'photo-file') {
-
       const f = t.files[0];
-
       t.value = '';
-
       if (!f) return;
-
       compressPhoto(f).then(async (data) => {
-
         await PDB.put({ id: uid(), date: dk(), data });
-
         await loadPhotos(); render(); toast('Photo ajoutée');
-
         photoSync();
-
       }).catch(() => toast('Impossible de lire cette photo'));
-
       return;
-
     }
-
     if (t.id === 'stat-ex') { UI.statEx = t.value; render(); }
-
     if (t.id === 'import-file') {
-
       const f = t.files[0];
-
       if (!f) return;
-
       f.text().then(async (txt) => {
-
         const d = JSON.parse(txt);
-
         if (!d || !Array.isArray(d.templates) || !Array.isArray(d.sessions)) throw new Error('format');
-
-        if (!confirm('Remplacer les données actuelles par celles du fichier ?')) return;
-
+        if (!confirm(cloudUser() ? 'Remplacer tes données par celles du fichier, sur ce téléphone et sur ton compte ?' : 'Remplacer les données actuelles par celles du fichier ?')) return;
         const photos = Array.isArray(d.photos) ? d.photos : null;
-
         delete d.photos;
-
         localStorage.setItem(KEY, JSON.stringify(d));
-
         setS(load()); save();
-
         if (photos) { await PDB.clear(); for (const p of photos) if (p?.id && p.data) await PDB.put(p); await loadPhotos(); }
-
         render(true); toast('Données restaurées');
-
       }).catch(() => toast('Fichier invalide'));
-
       t.value = '';
-
     }
-
   });
   // Lecteur d'écran : les choix à bascule (segments, pastilles, options) annoncent s'ils sont sélectionnés.
-
   if (typeof MutationObserver === 'function') {
-
     let raf = 0;
-
     const sync = () => { raf = 0; document.querySelectorAll<HTMLInputElement>('.seg button, button.chip, button.choice').forEach((b) => b.setAttribute('aria-pressed', String(b.classList.contains('on')))); };
-
     new MutationObserver(() => { if (!raf) raf = requestAnimationFrame(sync); }).observe(document.body, { childList: true, subtree: true });
-
   }
   // Clavier : les éléments qui ne sont pas de vrais boutons (cases du calendrier) se déclenchent aussi avec Entrée ou Espace.
-
   document.addEventListener('keydown', (e: Ev) => {
-
     const el = e.target.closest?.<HTMLElement>('[role="button"][data-action]');
-
     if (el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); el.click(); }
-
   });
   document.addEventListener('click', () => setTimeout(syncBack, 0));
   window.addEventListener('popstate', () => {
-
     if (NAV.skip) { NAV.skip--; return; }
-
     const fn = backTarget();
-
     if (fn) { fn(); setTimeout(syncBack, 0); }
-
   });
   document.addEventListener('keydown', (e: Ev) => {
-
     if (e.key !== 'Escape') return;
-
     if (!$('#sheet').hidden) closeSheet(); else if ($('#celebrate')) closeCeleb();
-
   });
   window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => !S.active && AFTER[UI.tab]?.(), 150); });
   applyTheme();
@@ -944,35 +816,23 @@ export function boot() {
   renderOnboard();
   if (RESTORED) { save(); toast('Données récupérées depuis la copie de secours'); }
   // Lien de défi ou de résumé d'un ami : à l'ouverture, ou quand l'app est déjà ouverte
-
   incomingFromUrl();
   window.addEventListener('hashchange', incomingFromUrl);
   if (S.active) keepAwake(true);
   loadPhotos().then(() => { if (PHOTOS.length && UI.tab === 'progress' && !S.active) render(); });
   // Demande au navigateur de ne pas effacer les données de l'app pour faire de la place.
-
   navigator.storage?.persist?.().catch(() => {});
   // Mode en ligne (js/cloud.ts, friends.ts) : ne fait rien tant que le projet Supabase n'est pas configuré.
-
   onlineBoot();
   // pas de service worker en développement (vite) : il garderait d'anciennes versions des fichiers
   if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !import.meta.env?.DEV) {
-
     navigator.serviceWorker.register('sw.js').then((reg) => {
-
       const watch = (w) => w && w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) showUpdate(w); });
-
       if (reg.waiting && navigator.serviceWorker.controller) showUpdate(reg.waiting);
-
       watch(reg.installing);
-
       reg.addEventListener('updatefound', () => watch(reg.installing));
-
       // revérifier quand on revient sur l'app (elle reste souvent ouverte des jours)
-
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
-
     }).catch(() => {});
-
   }
 }

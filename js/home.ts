@@ -125,7 +125,7 @@ export const onlineSaved = () => !!(cloudUser() && cloudState().backupAt && Date
 export const backupDue = () => S.sessions.length >= 2 && backupAge() >= 7 && !onlineSaved();
 export const backupUrgent = () => backupDue() && (backupAge() >= 14 || (!S.lastBackup && S.sessions.length >= 6));
 export const backupCard = () => `<div class="card soft backup-card ${backupUrgent() ? 'urgent' : ''} row nowrap">${ic('shield', 'big-ic')}<div class="grow"><b>Sauvegarde tes données</b><br>
-    <span class="small muted">${S.lastBackup ? `Dernière sauvegarde il y a ${backupAge()} jours` : 'Aucune sauvegarde pour l\'instant'} · tout est sur ce téléphone</span></div>
+    <span class="small muted">${cloudUser() ? 'La synchronisation avec ton compte ne passe plus depuis une semaine : garde une copie en fichier' : `${S.lastBackup ? `Dernier export il y a ${backupAge()} jours` : 'Aucune copie pour l\'instant'} · sans compte, tout est sur ce téléphone`}</span></div>
     <button class="tinted" data-action="export">Sauver</button></div>`;
 
 /* Collations faciles et caloriques (valeurs approximatives). */

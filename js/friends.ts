@@ -1,6 +1,6 @@
 import { amisFeedHTML, dropSessionPhoto, sumPhotoHTML } from './amis.ts';
 import { CLOUD, cleanEmail, cloudAddFriend, cloudAnswerFriend, cloudBlock, cloudBoot, cloudCache, cloudCheer, cloudDeleteAccount, cloudGoogle, cloudJoinChallenge, cloudMsg, cloudNonce, cloudNudge, cloudOn, cloudPostSession, cloudPushScores, cloudPushSummary, cloudPut, cloudRefresh, cloudRemoveFriend, cloudReport, cloudRpc, cloudSendCode, cloudSignOut, cloudState, cloudUnpost, cloudUser, cloudVerify, validEmail } from './cloud.ts';
-import { $, S, UI, daysBetween, defaults, dk, esc, fmtDate, round1, save, setS } from './core.ts';
+import { $, S, UI, daysBetween, defaults, dk, esc, fmtDate, forgetLocal, round1, save, setS } from './core.ts';
 import { cyc } from './cycle.ts';
 import { mountLumi } from './fx.ts';
 import { lumi } from './home.ts';
@@ -9,7 +9,7 @@ import { PDB, setPhotos } from './progress.ts';
 import { emblem, rankOf } from './rank.ts';
 import { render } from './render.ts';
 import { CH_TYPES, appUrl, cleanStr, isDay, myName, openShareLink, social } from './social.ts';
-import { backupCount, backupNow, backupSoon, forgetVault, hasSecret, healthOk, healthToAsk, phoneIsEmpty, photoSync, restoreBackup, syncAfterSignIn, unlockVault } from './sync.ts';
+import { backupNow, backupSoon, clearBase, forgetVault, hasSecret, healthOk, healthToAsk, phoneIsEmpty, photoSync, restoreBackup, setOnSynced, syncAfterSignIn, unlockVault } from './sync.ts';
 import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
 
 /* Forme · friends.ts : le social en ligne (compte facultatif).
@@ -305,7 +305,7 @@ export async function signInDone() {
   render(true);
   if (!S.onboarded) { UI.ob = Math.max(UI.ob || 0, 1); renderOnboard(); if (r === 'saved') toast('Aucune sauvegarde sur ce compte : termine la présentation'); return; }
   renderOnboard();
-  if (r && r.ask) return openRestoreChoice(r.ask);
+  if (r === 'merged') toast('Ce téléphone et ton compte sont réunis');
   if (r === 'restored') toast('Tes données sont revenues');
   if (r === 'restored-locked') return openUnlock(true);
   healthAskSoon();
@@ -321,17 +321,6 @@ export function openOtherPhone(b) {
     <button class="plain block" data-action="gate-cancel" style="margin-top:8px">Annuler</button>`;
   showSheet(); $('#sheet').classList.add('top');
 }
-/** Ce téléphone a déjà des données, et une sauvegarde en ligne existe aussi : on demande laquelle garder. */
-export function openRestoreChoice(b) {
-  UI.restore = b;
-  $('#sheet-title').textContent = 'Une sauvegarde existe déjà';
-  $('#sheet-body').innerHTML = `<p class="small muted" style="margin:4px 0 12px">Ton compte a une sauvegarde du ${fmtDate(String(b.updated_at).slice(0, 10), { day: 'numeric', month: 'long' })} (${backupCount(b.data)} séance${backupCount(b.data) > 1 ? 's' : ''}). Ce téléphone a aussi ses données (${S.sessions.length} séance${S.sessions.length > 1 ? 's' : ''}).</p>
-    <button class="primary block" data-action="rs-cloud">Reprendre la sauvegarde en ligne</button>
-    <button class="tinted block" data-action="rs-phone" style="margin-top:8px">Garder ce téléphone</button>
-    <p class="small muted" style="margin-top:12px">« Reprendre » remplace les données de ce téléphone (une copie reste dans Réglages › Données). « Garder » remplace la sauvegarde en ligne.</p>`;
-  showSheet();
-}
-
 /* ---------- Cycle et grossesse dans la sauvegarde : accord explicite (données de santé, RGPD art. 9) ---------- */
 export function healthAskSoon() {
   if (!healthToAsk() || S.active || UI.healthAsked) return;
@@ -371,7 +360,13 @@ export function openUnlock(fromRestore = false) {
 export function accountSummary() {
   if (!cloudUser()) return 'non connecté';
   const o = cloudState();
-  return o.backupAt ? `sauvegardé ${agoTxt(o.backupAt)}` : esc(cloudUser().email || 'connecté');
+  const at = o.syncAt || o.backupAt;
+  return at ? `synchronisé ${agoTxt(at)}` : esc(cloudUser().email || 'connecté');
+}
+/** État de la synchronisation, avec un bouton pour la lancer tout de suite. */
+export function syncLine() {
+  const o = cloudState(), at = o.syncAt || o.backupAt;
+  return `<div class="acc-line" style="margin-top:8px"><span class="grow"><b>Synchronisation</b><small class="muted">${at ? agoTxt(at) : 'pas encore faite'}${o.backupErr ? ` · ${esc(cloudMsg({ code: o.backupErr }))}` : ''}</small></span><button class="tinted mini" data-action="acc-backup">Synchroniser</button></div>`;
 }
 export function accountHTML() {
   if (!cloudUser()) return `<p class="small muted" style="margin-bottom:10px">Un compte sauvegarde tes données et te permet de t'entraîner avec tes amis. Sans compte, tout reste sur ce téléphone.</p>
@@ -383,8 +378,8 @@ export function accountHTML() {
     <div class="acc-line"><span class="small muted">Code ami</span><b class="mono">${esc(p.code || '…')}</b></div>
     <label class="switch-row" style="margin-top:8px"><span><b>Partager mes séances</b><small>Nom, durée, séries et records. Jamais les charges.</small></span><input type="checkbox" class="switch" data-cloud="share" ${shareOn() ? 'checked' : ''}></label>
     <label class="switch-row" style="margin-top:8px"><span><b>Proposer une photo après la séance</b><small>Facultative, vue seulement par tes amis.</small></span><input type="checkbox" class="switch" data-cloud="photo" ${S.settings.feedPhoto !== false ? 'checked' : ''}></label>
-    <div class="acc-line" style="margin-top:8px"><span class="grow"><b>Sauvegarde en ligne</b><small class="muted">${o.backupAt ? `dernière ${agoTxt(o.backupAt)}` : 'pas encore faite'}${o.backupErr ? ` · ${esc(cloudMsg({ code: o.backupErr }))}` : ''}</small></span><button class="tinted mini" data-action="acc-backup">Sauvegarder</button></div>
-    <p class="small muted">Tout est sauvegardé sur un serveur en Europe, photos comprises, et revient si tu changes de téléphone.</p>
+    ${syncLine()}
+    <p class="small muted">Tes données vivent sur ton compte (serveur en Europe), photos comprises : chaque appareil connecté voit les mêmes. Détail dans Réglages › Données.</p>
     ${hasSecret() || healthOk() !== null ? `<label class="switch-row" style="margin-top:8px"><span><b>Sauvegarder mon cycle</b><small>Données de santé : jamais montrées à tes amis.</small></span><input type="checkbox" class="switch" data-cloud="health" ${healthOk() ? 'checked' : ''}></label>` : ''}
     ${o.vaultLocked ? '<button class="tinted block" data-action="rc-enter" style="margin-top:8px">Entrer mon ancien code de récupération</button>' : ''}
     <a class="small acc-privacy" href="confidentialite.html" target="_blank" rel="noopener">Règles de confidentialité</a>
@@ -441,7 +436,7 @@ export const ACTIONS_FRIENDS = {
   },
   'gate-wipe': async () => {
     const b = UI.otherBackup; UI.otherBackup = null; UI.gateHold = false; UI.gate = null; UI.signin = null; closeSheet();
-    setS(defaults()); await PDB.clear().catch(() => {}); setPhotos([]); UI.tab = 'home';
+    forgetLocal(); setS(defaults()); await PDB.clear().catch(() => {}); setPhotos([]); UI.tab = 'home';
     if (b) { const r = await restoreBackup(b); claimPhone(); render(true); renderOnboard(); toast('Tes données sont revenues'); if (r.locked) openUnlock(true); return; }
     claimPhone(); save(); UI.ob = 1; render(true); renderOnboard();
   },
@@ -453,8 +448,6 @@ export const ACTIONS_FRIENDS = {
     try { const p = await cloudVerify(UI.signin.email, code, UI.signin.name); if (!S.settings.name && (UI.signin.name || p?.name)) { S.settings.name = UI.signin.name || p.name; save(); } await signInDone(); }
     catch (e) { toast(cloudMsg(e)); busy(el, false); }
   },
-  'rs-cloud': async () => { const b = UI.restore; if (!b) return; closeSheet(); const r = await restoreBackup(b); UI.restore = null; claimPhone(); await PDB.clear().catch(() => {}); setPhotos([]); photoSync().then(() => render()); render(true); toast('Sauvegarde reprise'); if (r.locked) openUnlock(true); },
-  'rs-phone': () => { UI.restore = null; closeSheet(); backupNow(); photoSync(); toast('Ce téléphone sera la sauvegarde'); healthAskSoon(); },
   'rc-enter': () => openUnlock(),
   'health-yes': () => { closeSheet(); setHealth(true); render(); },
   'health-no': () => { closeSheet(); setHealth(false); render(); },
@@ -534,34 +527,57 @@ export const ACTIONS_FRIENDS = {
       await onlineSync(true); render();
     } catch (e) { toast(cloudMsg(e)); busy(el, false); }
   },
-  'acc-backup': async (el) => { busy(el); const ok = await backupNow(); toast(ok ? 'Sauvegardé' : cloudMsg({ code: cloudState().backupErr })); render(); },
-  // Le compte est obligatoire : se déconnecter ramène à l'écran de connexion. On sauvegarde d'abord, sinon on reste connecté.
-  'acc-out': async (el) => {
-    if (!confirm('Te déconnecter ? Tes données sont sauvegardées d\'abord. Il faudra te reconnecter pour utiliser Forme.')) return;
-    busy(el);
-    if (S.onboarded && !(await backupNow())) { busy(el, false); toast(`Sauvegarde impossible (${cloudMsg({ code: cloudState().backupErr })}) : reste connecté pour ne rien perdre`); return; }
-    await cloudSignOut(); UI.gate = { step: 'old' }; closeSheet(); render(true); toast('Déconnecté');
-  },
+  'acc-backup': async (el) => { busy(el); const ok = await backupNow(); photoSync(); toast(ok ? 'Synchronisé' : cloudMsg({ code: cloudState().backupErr })); render(); },
+  // Se déconnecter : on synchronise d'abord (sinon on reste connecté), puis on choisit de garder ou non une copie ici.
+  'acc-out': () => openSignOut(),
+  'out-keep': (el) => signOutNow(el, false),
+  'out-wipe': (el) => signOutNow(el, true),
   // Supprimer le compte efface aussi ce téléphone : sans compte, Forme ne s'utilise pas.
   'acc-del': async () => {
     if (!confirm('Supprimer ton compte ? Ta sauvegarde en ligne, tes amis, ton activité et les données de ce téléphone seront effacés définitivement. Exporte-les avant (Données › Sauver) si tu veux les garder.')) return;
     try {
       await cloudDeleteAccount();
-      setS(defaults()); save(); await PDB.clear().catch(() => {}); setPhotos([]); UI.tab = 'home'; UI.gate = { step: 'new' }; UI.ob = 0;
+      forgetLocal(); clearBase(); setS(defaults()); save(); await PDB.clear().catch(() => {}); setPhotos([]); UI.tab = 'home'; UI.gate = { step: 'new' }; UI.ob = 0;
       closeSheet(); render(true); toast('Compte supprimé');
     } catch (e) { toast(cloudMsg(e)); }
   },
 };
 
+/** Déconnexion : les données sont sur le compte ; une copie peut rester sur ce téléphone, ou en être retirée. */
+export function openSignOut() {
+  $('#sheet-title').textContent = 'Me déconnecter';
+  $('#sheet-body').innerHTML = `<p class="small muted" style="margin:4px 0 12px">Tes données sont sur ton compte : tu les retrouveras en te reconnectant, ici ou sur un autre appareil.</p>
+    <button class="primary block" data-action="out-keep">Garder une copie sur ce téléphone</button>
+    <button class="tinted block danger-text" data-action="out-wipe" style="margin-top:8px">Retirer mes données de ce téléphone</button>
+    <p class="small muted" style="margin-top:12px">Retire-les si ce téléphone est prêté, partagé ou vendu. Ton compte, lui, garde tout.</p>
+    <button class="plain block" data-action="sheet-close" style="margin-top:4px">Annuler</button>`;
+  showSheet();
+}
+export async function signOutNow(el, wipe) {
+  busy(el);
+  if (S.onboarded && !(await backupNow())) { busy(el, false); toast(`Synchronisation impossible (${cloudMsg({ code: cloudState().backupErr })}) : reste connecté pour ne rien perdre`); return; }
+  if (wipe) await photoSync();   // les photos d'ici sont en ligne avant de les retirer
+  await cloudSignOut();
+  if (wipe) {
+    forgetLocal(); setS(defaults()); await PDB.clear().catch(() => {}); setPhotos([]); clearBase(); UI.tab = 'home'; UI.ob = 0;
+    save();
+  }
+  UI.gate = { step: 'old' }; closeSheet(); render(true); toast(wipe ? 'Déconnecté, données retirées de ce téléphone' : 'Déconnecté');
+}
+
 /* Démarrage : session reprise, fil rafraîchi, et de nouveau au retour dans l'app. */
 export function onlineBoot() {
   if (!cloudBoot()) return false;
   try {
+    // au retour dans l'app : on relit le compte (un autre appareil a pu changer quelque chose) ; en partant : on envoie
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') backupNow();
-      else onlineSync();
+      else { backupNow(); onlineSync(); }
     });
+    addEventListener('online', () => backupNow());
   } catch (e) { /* hors navigateur */ }
-  if (cloudUser()) { onlineSync(true); backupSoon(5000); }
+  // une fusion a changé ce téléphone : on redessine, sauf au milieu d'une séance ou d'une feuille ouverte
+  setOnSynced(() => { if (!S.active && !UI.summary && $('#sheet')?.hidden !== false) render(); });
+  if (cloudUser()) { onlineSync(true); backupSoon(1500); }
   return true;
 }

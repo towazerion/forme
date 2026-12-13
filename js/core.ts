@@ -12,12 +12,13 @@ import type { State, UiState } from './types.ts';
 
 /* =========================================================
    Forme : ton coach de salle. Il te dit quoi faire, tu valides.
-   Les données restent sur l'appareil (localStorage).
+   Les données sont dans le téléphone (localStorage) ; avec un compte, elles sont aussi sur le compte et se
+   synchronisent entre appareils (sync.ts, merge.ts).
    ========================================================= */
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.9.6';
+export const APP_VERSION = '0.9.7';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -477,6 +478,11 @@ export function hydrate(d) {
   // données d'une version précédente : pas besoin de la présentation
   return migrate({ ...base, ...d, settings: { ...base.settings, ...(d.settings || {}) }, food: d.food || {}, library: d.library || {}, meals: d.meals || {}, activities: d.activities && typeof d.activities === 'object' ? d.activities : {}, measures: Array.isArray(d.measures) ? d.measures : [],
     social: { ...base.social, ...(d.social && typeof d.social === 'object' ? d.social : {}) }, cycle: d.cycle && typeof d.cycle === 'object' ? d.cycle : { on: false }, onboarded: d.onboarded ?? true });
+}
+
+/** Avant d'effacer : la donnée principale et toutes ses copies partent (sinon save() recopierait l'ancienne en secours). */
+export function forgetLocal() {
+  try { for (const k of [KEY, BAK, BAK_DAY, KEY + '.avant']) localStorage.removeItem(k); } catch (e) { /* rien */ }
 }
 
 export let S: State = load();

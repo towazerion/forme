@@ -1,3 +1,4 @@
+import { cloudUser } from './cloud.ts';
 import { $, S, UI, addDays, daysBetween, dk, esc, fmtDate, round1, save } from './core.ts';
 import { go } from './main.ts';
 import { MAMA_DANGER, POST_SYM, PREG_SYM, mamaCard, mamaEnter, mamaFoodTips, mamaOn, mamaRough, mamaSettingsHTML, mamaSyms, mamaTip, openMama, openMamaLearn } from './mama.ts';
@@ -443,7 +444,7 @@ export const CY_LEARN = [
   ['Contraception hormonale', 'Pilule, implant ou stérilet hormonal remplacent le cycle naturel : les phases ne s\'appliquent pas, et les saignements sous pilule ne sont pas de vraies règles. L\'effet sur la performance est minime, semaine de pause comprise.'],
   ['Ménopause', 'C\'est le moment où la muscu compte le plus : charges lourdes et sauts entretiennent os et muscles (dans l\'essai LIFTMOR, la densité osseuse du dos a gagné 2,9 % en 8 mois). Protéines : au moins 1,2 g par kilo. Calcium et vitamine D : à voir avec ton médecin.'],
   ['Idées reçues', '« Cycle syncing » (caler sport et repas sur sa phase) et « seed cycling » (manger des graines selon la phase) : aucune étude sérieuse ne les soutient.'],
-  ['Tes données', 'Ton cycle est une donnée de santé : il reste sur ce téléphone. Il n\'apparaît jamais dans les liens, les images partagées, ton résumé, ni dans le futur mode en ligne. Tu peux tout effacer dans Profil › Réglages › Cycle.'],
+  ['Tes données', 'Ton cycle est une donnée de santé. Il n\'apparaît jamais dans les liens, les images partagées, ton résumé, ni chez tes amis. Il n\'est sauvegardé sur ton compte qu\'avec ton accord (Profil › Réglages › Compte) ; sinon il reste sur ce téléphone. Tu peux tout effacer dans Profil › Réglages › Cycle.'],
 ];
 export const CY_SOURCES = [
   'McNulty et al. 2020, Sports Medicine : phase du cycle et performance (méta-analyse, 78 études)',
@@ -490,7 +491,7 @@ export function cycleFoodCard(k = dk()) {
 /** Réglages du cycle (Profil › Réglages). */
 export function cycleSettingsHTML() {
   const c = cyc(), on = cycleOn();
-  return `<p class="small muted" style="margin-bottom:10px">Forme tient compte de ton cycle pour ta séance du jour et ton assiette, et repère ce qui mérite un médecin. Les données restent sur ce téléphone.</p>
+  return `<p class="small muted" style="margin-bottom:10px">Forme tient compte de ton cycle pour ta séance du jour et ton assiette, et repère ce qui mérite un médecin. ${healthWhere()}</p>
     <label class="switch-row"><span><b>Suivre mon cycle</b><small>${on ? esc(CY_MODES[c.mode].name) : 'Désactivé'}</small></span><input type="checkbox" class="switch" data-cycle="on" ${on ? 'checked' : ''}></label>
     ${on ? `<div class="ob-list compact cy-modes">${Object.entries<any>(CY_MODES).map(([k, m]) => `<button class="ob-choice ${c.mode === k ? 'on' : ''}" data-action="cycle-mode" data-v="${k}"><span class="grow"><b>${m.name}</b><small>${m.sub}</small></span>${c.mode === k ? `<span class="ob-tick">${ic('check')}</span>` : ''}</button>`).join('')}</div>
       ${c.mode === 'natural' ? `<div class="grid2" style="margin-top:10px">
@@ -502,6 +503,13 @@ export function cycleSettingsHTML() {
       <button class="plain block danger-text" data-action="cycle-wipe" style="margin-top:6px">Effacer les données du cycle</button>` : ''}`;
 }
 export const cycleSummary = () => (cycleOn() ? CY_MODES[cyc().mode].name : 'désactivé');
+
+/** Où sont les données de santé (cycle, grossesse) : sur le compte seulement avec l'accord. */
+export function healthWhere() {
+  if (!cloudUser()) return 'Les données restent sur ce téléphone.';
+  if (S.settings.healthCloud === true) return 'Données de santé : sauvegardées sur ton compte avec ton accord, jamais montrées à tes amis.';
+  return 'Données de santé : elles restent sur ce téléphone tant que tu n\'acceptes pas de les sauvegarder sur ton compte.';
+}
 
 /* ---------- Actions ---------- */
 /** Pour « Annuler » : remet les règles notées comme avant l'appui. */

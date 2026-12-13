@@ -1233,6 +1233,19 @@ atest('erreurs du serveur traduites en français', async () => {
 
 /* ---------- Sauvegarde en ligne et social v1 ---------- */
 const signedIn = (extra = {}) => store.set(T.CLOUD_STORE, JSON.stringify({ session: { access: 'a', refresh: 'r', exp: Date.now() + 3600e3, user: { id: 'me', email: 'moi@x.fr' } }, queue: [], ...extra }));
+/** Faux serveur de sauvegarde qui garde ce qu'on lui envoie (une ligne par compte, comme Supabase). */
+function backupServer(row = null) {
+  const srv = { row, puts: 0, n: 0 };
+  fakeServer({
+    '/rest/v1/backups': () => [200, srv.row ? [srv.row] : []],
+    '/rest/v1/rpc/put_backup': (b) => { srv.puts++; srv.row = { data: JSON.parse(JSON.stringify(b.p_data)), vault: b.p_vault === null ? (srv.row?.vault ?? null) : b.p_vault, app: b.p_app, updated_at: `2026-12-13T10:00:${String(++srv.n).padStart(2, '0')}Z` }; return [200, srv.row.updated_at]; },
+  });
+  return srv;
+}
+/** Deux appareils : chacun son stockage (localStorage) et son état S ; le serveur est commun. */
+const deviceOf = () => ({ store: new Map(store), S: T.S });
+function useDevice(d) { store.clear(); for (const [k, v] of d.store) store.set(k, v); T.S = d.S; }
+const sess = (id, date = today) => ({ id, name: id, date, results: [] });
 atest('code de récupération : 32 caractères lisibles, relu malgré tirets et minuscules', async () => {
   const c = T.rcNew(), back = T.rcDecode(T.rcShow(c).toLowerCase());
   expect([c.length, /^[A-HJ-NP-Z2-9]+$/.test(c), T.rcShow(c).split('-').length, T.rcEncode(back)], [32, true, 8, c]);
@@ -1249,7 +1262,7 @@ atest('sauvegarde : le cycle ne part qu\'avec l\'accord, la séance en cours jam
   T.S.cycle = { on: true, mode: 'natural', log: { [today]: { flow: 2 } } }; T.S.active = { id: 'x' }; T.S.sessions = [{ id: 's1', date: today, results: [] }];
   delete T.S.settings.healthCloud;
   let body = null;
-  fakeServer({ '/rest/v1/rpc/put_backup': (b) => { body = b; return [200, '2026-12-13T10:00:00Z']; } });
+  fakeServer({ '/rest/v1/backups': () => [200, []], '/rest/v1/rpc/put_backup': (b) => { body = b; return [200, '2026-12-13T10:00:00Z']; } });
   expect([T.healthOk(), T.healthToAsk()], [null, true], 'pas encore demandé');
   expect(await T.backupNow(), true);
   expect(['cycle' in body.p_data, 'active' in body.p_data, body.p_data.sessions.length, body.p_vault, T.cloudState().backupAt], [false, false, 1, null, '2026-12-13T10:00:00Z'], 'sans réponse : rien de santé, ancien bloc gardé');
@@ -1272,8 +1285,10 @@ atest('ancienne sauvegarde chiffrée (v0.9.0) : relue avec le code, jamais écra
   const code = T.rcNew(), vault = await T.vaultSeal({ cycle: { on: true, mode: 'natural', len: 30 } }, code);
   const data = { ...T.defaults(), onboarded: true, sessions: [{ id: 's1', date: today, results: [] }] };
   delete data.cycle;
+  const srv = backupServer({ data, vault, app: '0.9.0', updated_at: '2026-12-12T10:00:00Z' });
   const sent = [];
-  fakeServer({ '/rest/v1/backups': () => [200, [{ data, vault, app: '0.9.0', updated_at: '2026-12-12T10:00:00Z' }]], '/rest/v1/rpc/put_backup': (b) => { sent.push(b.p_vault); return [200, 't']; } });
+  const put = ctx.fetch;
+  ctx.fetch = async (u, o) => { if (String(u).includes('put_backup')) sent.push(JSON.parse(o.body).p_vault); return put(u, o); };
   T.S = T.defaults();
   expect(await T.syncAfterSignIn(), 'restored-locked');
   T.S.settings.healthCloud = true; await T.backupNow();
@@ -1313,17 +1328,120 @@ atest('déconnexion : l\'ancien code et l\'état de la sauvegarde partent avec l
   const o = T.cloudState();
   expect([o.rc, o.rcAck, o.backupAt, o.session, o.invite], [undefined, undefined, undefined, undefined, 'ABCD2345']);
 });
-atest('compte avec données des deux côtés : on demande ; sans sauvegarde : on envoie', async () => {
-  cloudConf(); signedIn();
-  T.S.sessions = [{ id: 'local', date: today, results: [] }];
-  fakeServer({ '/rest/v1/backups': () => [200, [{ data: { sessions: [1, 2] }, vault: null, updated_at: 't' }]] });
-  const r = await T.syncAfterSignIn();
-  expect([!!r.ask, T.S.sessions[0].id], [true, 'local']);
-  let put = 0;
-  fakeServer({ '/rest/v1/backups': () => [200, []], '/rest/v1/rpc/put_backup': () => { put++; return [200, 't']; } });
+atest('compte avec données des deux côtés : réunies sans rien perdre ; sans sauvegarde : on envoie', async () => {
+  cloudConf(); signedIn(); store.delete(T.baseKey());
+  T.S.onboarded = true; T.S.sessions = [sess('local')];
+  const srv = backupServer({ data: { ...T.defaults(), onboarded: true, sessions: [sess('compte', '2026-01-02')] }, vault: null, updated_at: 't' });
+  expect(await T.syncAfterSignIn(), 'merged');
+  expect([T.S.sessions.map((x) => x.id), srv.row.data.sessions.map((x) => x.id), !!store.get(T.KEY + '.avant')], [['compte', 'local'], ['compte', 'local'], true]);
+  const srv2 = backupServer();
   expect(await T.syncAfterSignIn(), 'saved');
-  await new Promise((ok) => setImmediate(ok));
-  expect(put, 1);
+  expect(srv2.puts, 1);
+});
+test('fusion : changement d\'un seul côté gardé, suppression sans trace, modification jamais perdue', () => {
+  const B = { sessions: [sess('a'), sess('b')], settings: { kcal: 2000, name: 'Léa' }, meals: { d1: [{ id: 'm1', kcal: 100 }] } };
+  const L = { sessions: [sess('a'), sess('b'), sess('l')], settings: { kcal: 2200, name: 'Léa' }, meals: { d1: [{ id: 'm1', kcal: 100 }, { id: 'm2', kcal: 50 }] } };
+  const R = { sessions: [sess('b'), sess('r')], settings: { kcal: 2000, name: 'Léa B.' }, meals: { d1: [{ id: 'm1', kcal: 120 }] } };
+  const m = T.merge3(B, L, R);
+  expect(m.sessions.map((x) => x.id), ['b', 'r', 'l'], 'a supprimée là-bas, l et r ajoutées (r après b, comme sur le compte)');
+  expect([m.settings.kcal, m.settings.name], [2200, 'Léa B.'], 'chaque réglage de son côté');
+  expect(m.meals.d1, [{ id: 'm1', kcal: 120 }, { id: 'm2', kcal: 50 }]);
+  // supprimée d'un côté, modifiée de l'autre : on garde la modification
+  const m2 = T.merge3({ x: [sess('a')] }, { x: [] }, { x: [{ ...sess('a'), name: 'changée' }] });
+  expect(m2.x.map((y) => y.name), ['changée']);
+  // vrai conflit : ce téléphone gagne ; sans base, le compte gagne
+  expect([T.merge3({ v: 1 }, { v: 2 }, { v: 3 }).v, T.merge3(undefined, { v: 2 }, { v: 3 }, 'remote').v], [2, 3]);
+  // sans base, deux programmes ne se mélangent pas ; les séances, si
+  const t = T.merge3(undefined, { templates: [{ id: 'p1' }], sessions: [sess('x')] }, { templates: [{ id: 'p2' }], sessions: [sess('y')] }, 'remote');
+  expect([t.templates.map((x) => x.id), t.sessions.map((x) => x.id).sort()], [['p2'], ['x', 'y']]);
+  // pesées : une par jour, triées
+  expect(T.merge3([], [{ date: '2026-01-03', kg: 70 }], [{ date: '2026-01-01', kg: 71 }], 'local', 'weights'), [{ date: '2026-01-01', kg: 71 }, { date: '2026-01-03', kg: 70 }]);
+});
+atest('deux appareils : séances des deux côtés réunies, suppression et réglage propagés, rien d\'écrasé', async () => {
+  cloudConf(); signedIn(); store.delete(T.baseKey());
+  const srv = backupServer();
+  // appareil A : une séance, synchronisé
+  T.S = { ...T.defaults(), onboarded: true, sessions: [sess('a1', '2026-12-01')] };
+  expect(await T.backupNow(), true);
+  const A = deviceOf();
+  // appareil B : nouveau téléphone, tout revient
+  store.delete(T.baseKey()); T.S = T.defaults();
+  expect(await T.syncAfterSignIn(), 'restored');
+  // B supprime a1 et ajoute b1
+  T.S.sessions = [sess('b1', '2026-12-03')];
+  await T.backupNow();
+  const B = deviceOf();
+  // A, resté hors ligne, ajoute a2 et change ses calories, puis se synchronise
+  useDevice(A);
+  T.S.sessions.push(sess('a2', '2026-12-02')); T.S.settings.kcal = 2500;
+  await T.backupNow();
+  expect([T.S.sessions.map((x) => x.id), T.S.settings.kcal], [['a2', 'b1'], 2500], 'A : a1 supprimée par B, b1 reçue, a2 gardée');
+  A.S = T.S; A.store = new Map(store);
+  // B se synchronise à son tour
+  useDevice(B);
+  await T.backupNow();
+  expect([T.S.sessions.map((x) => x.id), T.S.settings.kcal], [['a2', 'b1'], 2500], 'B voit la même chose');
+  expect(srv.row.data.sessions.map((x) => x.id), ['a2', 'b1']);
+  // plus rien à envoyer : la synchronisation suivante ne réécrit pas le compte
+  const n = srv.puts; await T.backupNow();
+  expect(srv.puts, n);
+});
+atest('synchronisation : séance en cours et cycle sans accord restent sur le téléphone ; téléphone vidé = reprise, pas suppression', async () => {
+  cloudConf(); signedIn(); store.delete(T.baseKey());
+  const srv = backupServer();
+  T.S = { ...T.defaults(), onboarded: true, sessions: [sess('s1')], active: { id: 'en-cours' }, cycle: { on: true, mode: 'natural', len: 29 } };
+  delete T.S.settings.healthCloud;
+  await T.backupNow();
+  expect(['active' in srv.row.data, 'cycle' in srv.row.data], [false, false]);
+  // le compte change ailleurs (nouvelle séance) : le cycle et la séance en cours d'ici ne bougent pas
+  srv.row = { ...srv.row, data: { ...srv.row.data, sessions: [sess('s1'), sess('s2')] }, updated_at: 'ailleurs' };
+  await T.backupNow();
+  expect([T.S.sessions.length, T.S.cycle.len, T.S.active.id], [2, 29, 'en-cours']);
+  // données du navigateur effacées (base restée) : on reprend le compte au lieu de tout supprimer en ligne
+  T.S = { ...T.defaults(), onboarded: true };
+  await T.backupNow();
+  expect([T.S.sessions.length, srv.row.data.sessions.length], [2, 2]);
+});
+atest('photos : supprimée sur un autre appareil = retirée ici (pas renvoyée)', async () => {
+  cloudConf(); signedIn();
+  const db = new Map();
+  T.PDB.all = async () => [...db.values()]; T.PDB.put = async (p) => { db.set(p.id, p); }; T.PDB.del = async (id) => { db.delete(id); };
+  const jpg = 'data:image/jpeg;base64,' + Buffer.from('x').toString('base64');
+  db.set('p1', { id: 'p1', date: '2026-11-01', data: jpg }); db.set('p2', { id: 'p2', date: '2026-11-02', data: jpg });
+  await T.loadPhotos();
+  const remote = new Map();
+  fakeServer({
+    '/storage/v1/object/list/photos': (b) => [200, [...remote.keys()].filter((k) => k.startsWith(b.prefix)).map((k) => ({ name: k.slice(b.prefix.length) }))],
+    '/storage/v1/object/photos/': (b, u) => { remote.set(u.split('/photos/')[1], b); return [200, {}]; },
+    '/storage/v1/object/photos': (b) => { b.prefixes.forEach((k) => remote.delete(k)); return [200, []]; },
+  });
+  await T.photoSync();
+  expect([...remote.keys()].sort(), ['me/2026-11-01_p1.jpg', 'me/2026-11-02_p2.jpg']);
+  remote.delete('me/2026-11-01_p1.jpg');   // supprimée depuis un autre appareil
+  await T.photoSync();
+  expect([[...db.keys()], [...remote.keys()]], [['p2'], ['me/2026-11-02_p2.jpg']]);
+});
+atest('« Effacer » sans compte : plus aucune copie des anciennes données (ni la copie de secours du jour)', async () => {
+  store.delete(T.CLOUD_STORE);
+  T.PDB.clear = async () => {};
+  T.S = { ...T.defaults(), onboarded: true, sessions: [sess('SEANCE-EFFACEE')] }; T.save();
+  store.delete(T.BAK_DAY);   // pas encore de copie de secours aujourd'hui : c'est le cas où save() l'aurait recopiée
+  await T.ACTIONS.reset();
+  const left = [T.KEY, T.BAK].map((k) => store.get(k) || '').join('');
+  expect([T.S.sessions.length, left.includes('SEANCE-EFFACEE')], [0, false]);
+});
+atest('déconnexion « retirer de ce téléphone » : données, copies et base effacées ; « garder » : tout reste', async () => {
+  cloudConf(); signedIn(); store.delete(T.baseKey());
+  T.PDB.clear = async () => {}; T.PDB.all = async () => [];
+  backupServer();
+  fakeServer({ ...{}, '/rest/v1/backups': () => [200, []], '/rest/v1/rpc/put_backup': () => [200, 't'], '/storage/v1/object/list/photos': () => [200, []], '/auth/v1/logout': () => [204, null] });
+  T.S = { ...T.defaults(), onboarded: true, sessions: [sess('SEANCE-A-RETIRER')] }; T.save();
+  await T.signOutNow(null, false);
+  expect([T.cloudUser(), T.S.sessions.length], [null, 1], 'garder');
+  signedIn();
+  await T.signOutNow(null, true);
+  const left = [T.KEY, T.BAK, T.KEY + '.avant', T.baseKey()].map((k) => store.get(k) || '').join('');
+  expect([T.cloudUser(), T.S.sessions.length, left.includes('SEANCE-A-RETIRER')], [null, 0, false], 'retirer');
 });
 atest('compte obligatoire : écran tant qu\'on n\'est pas connecté ; téléphone d\'un autre compte jamais mélangé', async () => {
   cloudConf();

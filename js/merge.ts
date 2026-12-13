@@ -1,0 +1,114 @@
+/* Forme · merge.ts : réunir les données de ce téléphone et celles du compte, sans rien perdre ni ressusciter.
+
+   Fusion « à trois » : on compare ce téléphone (local) et le compte (remote) à leur dernier état commun (base,
+   celui de la dernière synchronisation réussie). Pour chaque donnée :
+   · changée d'un seul côté → on prend ce changement (ajout, modification ou suppression) ;
+   · changée des deux côtés → on descend dans le détail (une séance, un repas, un réglage à la fois) ;
+   · vraiment la même donnée modifiée des deux côtés → `prefer` décide (ce téléphone d'habitude ; le compte la
+     toute première fois, quand il n'y a pas de base).
+   Les listes d'éléments (séances, repas, pesées, règles…) sont réunies élément par élément grâce à leur clé
+   (id, ou la date pour les pesées et les mesures) : une séance faite sur chaque appareil, et les deux restent.
+   Une suppression n'a pas besoin de trace : l'élément était dans la base, il manque d'un côté, il part.
+   Module pur (aucun accès au téléphone ni au réseau) : testé dans tests/run.js.
+   Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
+
+type Side = 'local' | 'remote';
+
+/** Listes dont la clé n'est pas un id : une pesée ou une mesure par jour, des règles par date de début. */
+const PATH_KEYS: Record<string, string> = { weights: 'date', measures: 'date', 'cycle.periods': 's' };
+/** Listes à garder dans l'ordre des dates après la fusion (deux appareils ont pu ajouter chacun les leurs). */
+const SORT_BY: Record<string, string> = { sessions: 'date', weights: 'date', measures: 'date', 'cycle.periods': 's' };
+
+/** Sans base, ces listes ne se réunissent pas élément par élément (deux programmes différents ne font pas un programme). */
+const WHOLE_WITHOUT_BASE = ['templates'];
+
+const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+/** Égalité profonde (l'ordre des clés d'un objet ne compte pas). */
+export function same(a, b): boolean {
+  if (a === b) return true;
+  if (Array.isArray(a)) return Array.isArray(b) && a.length === b.length && a.every((x, i) => same(x, b[i]));
+  if (isObj(a)) {
+    if (!isObj(b)) return false;
+    const ka = Object.keys(a).filter((k) => a[k] !== undefined), kb = Object.keys(b).filter((k) => b[k] !== undefined);
+    return ka.length === kb.length && ka.every((k) => same(a[k], b[k]));
+  }
+  return false;
+}
+
+/** Clé qui identifie les éléments d'une liste, ou null : la liste se traite alors d'un bloc (ex. la courbe d'objectif). */
+export function listKey(path: string, ...lists: any[][]): string | null {
+  const all = lists.filter(Array.isArray).flat();
+  if (!all.length) return null;
+  const cands = PATH_KEYS[path] ? [PATH_KEYS[path]] : ['id', 'pid'];
+  for (const k of cands) {
+    if (!all.every((x) => isObj(x) && (typeof x[k] === 'string' || typeof x[k] === 'number'))) continue;
+    // une clé en double dans une même liste : on ne sait pas apparier, on garde la liste d'un bloc
+    if (lists.every((l) => !Array.isArray(l) || new Set(l.map((x) => x[k])).size === l.length)) return k;
+  }
+  return null;
+}
+
+/** Fusion de trois versions d'une même donnée. base peut manquer (première synchronisation). */
+export function merge3(base, local, remote, prefer: Side = 'local', path = '') {
+  if (same(local, remote)) return local;
+  // le programme, sans passé commun (première synchronisation) : on n'en mélange pas deux, on en garde un
+  if (base === undefined && WHOLE_WITHOUT_BASE.includes(path)) return prefer === 'local' ? local : remote;
+  if (base !== undefined && same(base, local)) return remote;
+  if (base !== undefined && same(base, remote)) return local;
+  if (isObj(local) && isObj(remote)) return mergeObj(isObj(base) ? base : undefined, local, remote, prefer, path);
+  if (Array.isArray(local) && Array.isArray(remote)) {
+    const k = listKey(path, Array.isArray(base) ? base : [], local, remote);
+    if (k) return mergeList(Array.isArray(base) ? base : undefined, local, remote, k, prefer, path);
+  }
+  // la même valeur changée des deux côtés : un seul gagnant
+  return prefer === 'local' ? local : remote;
+}
+
+/** Une entrée présente d'un côté seulement : ajout (on garde), ou suppression (on retire, sauf si l'autre côté l'a modifiée). */
+function oneSide(inBase: boolean, b, v) {
+  if (!inBase) return { keep: true, v };            // ajoutée de ce côté
+  if (same(b, v)) return { keep: false };            // supprimée de l'autre côté, pas touchée ici : elle part
+  return { keep: true, v };                          // supprimée là-bas mais modifiée ici : on ne perd pas la modification
+}
+
+function mergeObj(base, local, remote, prefer: Side, path: string) {
+  const out = {};
+  const keys = new Set([...Object.keys(local), ...Object.keys(remote)]);
+  for (const k of keys) {
+    const p = path ? `${path}.${k}` : k;
+    const inL = local[k] !== undefined, inR = remote[k] !== undefined, inB = !!base && base[k] !== undefined;
+    if (inL && inR) { out[k] = merge3(inB ? base[k] : undefined, local[k], remote[k], prefer, p); continue; }
+    const r = oneSide(inB, inB ? base[k] : undefined, inL ? local[k] : remote[k]);
+    if (r.keep) out[k] = r.v;
+  }
+  return out;
+}
+
+function mergeList(base, local: any[], remote: any[], key: string, prefer: Side, path: string) {
+  const id = (x) => String(x[key]);
+  const B = new Map<string, any>((base || []).map((x) => [id(x), x]));
+  const L = new Map<string, any>(local.map((x) => [id(x), x]));
+  const R = new Map<string, any>(remote.map((x) => [id(x), x]));
+  const pick = (k: string) => {
+    const inL = L.has(k), inR = R.has(k), inB = B.has(k);
+    if (inL && inR) return { keep: true, v: merge3(inB ? B.get(k) : undefined, L.get(k), R.get(k), prefer, path) };
+    return oneSide(inB, B.get(k), inL ? L.get(k) : R.get(k));
+  };
+  // ordre : celui de ce téléphone ; un élément venu du compte se place juste après celui qui le précède là-bas
+  const order: string[] = local.map(id);
+  let prev: string | null = null;
+  for (const x of remote) {
+    const k = id(x);
+    if (!L.has(k)) {
+      const at = prev === null ? -1 : order.indexOf(prev);
+      order.splice(at + 1, 0, k);
+    }
+    prev = k;
+  }
+  const out = [];
+  for (const k of order) { const r = pick(k); if (r.keep) out.push(r.v); }
+  const by = SORT_BY[path];
+  if (by) out.sort((a, b) => String(a[by] ?? '').localeCompare(String(b[by] ?? '')));   // tri stable : même jour, même ordre
+  return out;
+}

@@ -1,15 +1,16 @@
 import { VIEWS } from './consts.ts';
 import { CARDIO, editCardioView, stageLabel, tplDuration, trackOf } from './cardio.ts';
-import { cloudOn } from './cloud.ts';
+import { cloudOn, cloudState, cloudUser } from './cloud.ts';
 import { APP_VERSION, DAYS, S, UI, esc, fmtDate, groupOf, kg, muscleBadge, tplById, z2 } from './core.ts';
 import { cycleSettingsHTML, cycleSummary } from './cycle.ts';
-import { accountHTML, accountSummary } from './friends.ts';
+import { accountHTML, accountSummary, agoTxt, syncLine } from './friends.ts';
 import { lumi } from './home.ts';
 import { DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, kcalWhy, profileOf } from './plan.ts';
 import { emblem, rankOf, rankState } from './rank.ts';
 import { streak } from './session.ts';
 import { appUrl } from './social.ts';
 import { BADGES, badgeDone, badgesCard } from './stats.ts';
+import { hasSecret } from './sync.ts';
 import { ic, toast } from './ui.ts';
 
 /* Forme · settings.ts : Réglages.
@@ -73,8 +74,7 @@ VIEWS.settings = () => {
     </div>
     <button class="tinted block with-ic" style="margin-top:12px" data-action="remind-ics">${ic('calendar')}Ajouter à mon agenda</button>
     <p class="small muted" style="margin-top:10px">Pour changer ou arrêter un rappel, modifie-le dans ton agenda.</p>`;
-  const data = `<p class="small muted" style="margin-bottom:12px">Tout reste sur ce téléphone, photos comprises. Sauvegarde de temps en temps : le fichier peut être envoyé sur ton Drive ou par message.</p>
-    <div class="grid3"><button data-action="export">Sauver</button><button data-action="import">Restaurer</button><button class="danger" data-action="reset">Effacer</button></div>`;
+  const data = dataHTML();
   const nDays = remindCfg().days.length;
   const nSess = S.sessions.length, bDone = BADGES.filter(badgeDone).length;
   return `
@@ -108,7 +108,7 @@ VIEWS.settings = () => {
     ${group('cycle', 'drop', 'Cycle menstruel', esc(cycleSummary()), cycleSettingsHTML())}
     ${cloudOn() ? group('account', 'users', 'Compte et sauvegarde', accountSummary(), accountHTML()) : ''}
     ${group('remind', 'bell', 'Rappels', nDays ? `${nDays} jour${nDays > 1 ? 's' : ''} · ${esc(remindCfg().time)}` : 'aucun jour choisi', remind)}
-    ${group('data', 'database', 'Données', S.lastBackup ? `sauvegardé le ${fmtDate(S.lastBackup, { day: 'numeric', month: 'long' })}` : 'jamais sauvegardé', data)}
+    ${group('data', 'database', 'Données', dataSummary(), data)}
   </div>
   <div class="app-version"><span>Forme v${APP_VERSION}</span><button class="tinted" data-action="force-update">${ic('history')}Mettre à jour</button></div>
   <input type="file" id="import-file" accept="application/json,.json" hidden>`;
@@ -119,6 +119,29 @@ VIEWS.settings = () => {
    L'agenda du téléphone, lui, le fait très bien : on lui donne un fichier .ics (événements répétés chaque semaine). */
 export const REMIND_DAYS = { 1: [1], 2: [1, 4], 3: [1, 3, 5], 4: [1, 2, 4, 5], 5: [1, 2, 3, 5, 6], 6: [1, 2, 3, 4, 5, 6], 7: [0, 1, 2, 3, 4, 5, 6] };
 /** Réglage des rappels ; proposé d'après le nombre de séances par semaine tant qu'on n'a rien choisi. */
+/* ---------- Réglages › Données : où est quoi, sans ambiguïté ---------- */
+export function dataSummary() {
+  if (cloudUser()) { const o = cloudState(), at = o.syncAt || o.backupAt; return at ? `sur ton compte · ${agoTxt(at)}` : 'sur ton compte'; }
+  return S.lastBackup ? `sur ce téléphone · exporté le ${fmtDate(S.lastBackup, { day: 'numeric', month: 'long' })}` : 'sur ce téléphone · jamais exporté';
+}
+export function dataHTML() {
+  const file = `<p class="small muted" style="margin:14px 0 8px">Fichier : une copie complète (photos comprises), à garder où tu veux. Importer un fichier remplace les données${cloudUser() ? ', ici et sur ton compte' : ''}.</p>
+    <div class="grid3"><button data-action="export">Exporter</button><button data-action="import">Importer</button><button class="danger" data-action="reset">Effacer</button></div>`;
+  if (!cloudUser()) {
+    return `<p class="small muted" style="margin-bottom:12px">Sans compte, tout reste sur ce téléphone, photos comprises : rien n'est envoyé. Si tu le perds ou changes de téléphone, seul un fichier exporté permet de tout retrouver.</p>
+      ${cloudOn() ? '<button class="tinted block" data-action="fr-signin">Créer un compte : tout sera sauvegardé</button>' : ''}${file}`;
+  }
+  const cy = hasSecret(), ok = S.settings.healthCloud === true;
+  const online = ['Séances, programme et charges', 'Nutrition et repas', 'Pesées et mensurations', 'Sports en plus', 'Photos de progression', 'Réglages'];
+  if (cy && ok) online.push('Cycle et grossesse (avec ton accord)');
+  const here = ['La séance en cours, jusqu\'à ce que tu la valides'];
+  if (cy && !ok) here.push('Ton cycle : tu n\'as pas accepté de le sauvegarder (Réglages › Compte)');
+  const li = (xs) => `<ul class="data-list">${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
+  return `<p class="small muted" style="margin-bottom:12px">Tes données vivent sur ton compte. Ce téléphone en garde une copie pour s'ouvrir tout de suite et marcher sans réseau ; chaque appareil connecté voit les mêmes données.</p>
+    <div class="data-where"><b>Sur ton compte</b>${li(online)}<b>Seulement sur ce téléphone</b>${li(here)}</div>
+    ${syncLine()}${file}`;
+}
+
 export function remindCfg() {
   const st = S.settings;
   if (!st.remind || !Array.isArray(st.remind.days)) st.remind = { days: [...(REMIND_DAYS[Math.min(7, Math.max(1, st.perWeek || 3))])], time: '18:00', weigh: '' };

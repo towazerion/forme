@@ -2275,3 +2275,9 @@ span.am-chip { cursor: default; }
 .sum-photo-add.busy { opacity: .6; pointer-events: none; }
 .sum-photo { margin-top: 10px; text-align: center; }
 .sum-photo .am-photo { margin-top: 0; }
+
+/* v0.9.7 : Réglages › Données, où sont les données */
+.data-where { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 16px; background: var(--fill); }
+.data-where > b { font-size: 14px; }
+.data-where > b:not(:first-child) { margin-top: 8px; }
+.data-list { margin: 0; padding-left: 18px; font-size: 13.5px; color: var(--muted); line-height: 1.45; }

@@ -39,8 +39,15 @@ Tout ce qui touche aux amis, au fil, aux défis et au compte : ce qui existe, o�
 ### Accueil
 - Une ligne discrète, la plus utile : demande d'ami, relance reçue, encouragement reçu, amis entraînés aujourd'hui (`onlineHomeLine()`). Sans compte, après 2 séances : « Entraîne-toi avec un ami ».
 
-### Sauvegarde (liée au compte)
-- Tout part dans la sauvegarde en ligne (`js/sync.ts`). Cycle et grossesse seulement avec l'accord explicite (`S.settings.healthCloud`). Photos de progression dans l'espace privé « photos ».
+### Données et synchronisation (liées au compte, v0.9.7)
+- Avec un compte, **le compte est la référence** ; chaque appareil en garde une copie (ouverture immédiate, hors ligne). Sans compte, tout reste sur le téléphone et rien n'est envoyé.
+- Synchronisation dans les deux sens (`backupNow()` dans `js/sync.ts`) : à l'ouverture, au retour dans l'app, au retour du réseau, 20 s après une modification, en quittant l'app. Une petite requête (`updated_at`) suffit quand rien n'a changé ailleurs.
+- **Fusion à trois** (`js/merge.ts`) : ce téléphone, le compte, et leur dernier état commun (« base », `forme.v3.base`). Changé d'un seul côté → on prend ce changement ; listes (séances, repas, pesées, règles, photos…) réunies élément par élément ; suppression propagée sans trace ; modifiée d'un côté et supprimée de l'autre → la modification reste ; vrai conflit sur une même valeur → ce téléphone gagne (le compte gagne à la toute première synchronisation, et le programme n'est jamais mélangé avec un autre).
+- Garde-fous : téléphone vidé (données du navigateur effacées) = reprise du compte, jamais « tout supprimer » ; modification pendant l'échange = on recommence ; première connexion avec des données des deux côtés = réunies (copie de ce téléphone gardée dans `forme.v3.avant`).
+- Restent sur le téléphone (`LOCAL_ONLY`) : séance en cours, date du dernier export, compte propriétaire. Cycle et grossesse : sur le compte seulement avec l'accord explicite (`S.settings.healthCloud`), sinon hors fusion.
+- Photos de progression (espace privé « photos ») : mêmes règles, grâce à la liste des photos connues des deux côtés (`photoKnown`).
+- Déconnexion : garder une copie ici, ou la retirer (téléphone prêté ou vendu). « Effacer » avec un compte efface aussi le compte (`cloudWipeData`), « Importer » remplace les deux.
+- Limite connue : deux appareils qui écrivent dans la même seconde peuvent perdre la dernière modification de l'un (pas de verrou côté serveur). À corriger avec une écriture conditionnelle (`put_backup` qui refuse si `updated_at` a changé) si ça arrive.
 
 ## Où sont les données (Supabase, `supabase/schema.sql`)
 
@@ -96,7 +103,8 @@ Au-delà (~50 000 à 100 000) :
 - `js/amis.ts` : l'onglet (séries, classement, fil, photos de séance).
 - `js/friends.ts` : actions (encourager, motiver, inviter, accepter…), écran de connexion, compte, ligne de l'accueil, accord santé.
 - `js/cloud.ts` : requêtes Supabase, file d'envoi hors ligne, résumé, ligne du fil.
-- `js/sync.ts` : sauvegarde et photos de progression.
+- `js/sync.ts` : synchronisation avec le compte et photos de progression.
+- `js/merge.ts` : fusion à trois (pure, testée).
 - `js/social.ts` : défis et résumés par lien (sans compte ni serveur).
 - `supabase/schema.sql` + `supabase/README.md` : base, règles d'accès, installation.
 

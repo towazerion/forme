@@ -19,6 +19,7 @@ import './share.ts';
 import './qr.ts';
 import './social.ts';
 import './cloud.ts';
+import './merge.ts';
 import './sync.ts';
 import './friends.ts';
 import './amis.ts';

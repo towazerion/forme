@@ -1,5 +1,5 @@
 import { $, S, UI, addDays, daysBetween, dk, esc, fmtDate, kg, round1, save, weightStatus } from './core.ts';
-import { cyLogOf, cyc, cycleOn } from './cycle.ts';
+import { cyLogOf, cyc, cycleOn, healthWhere } from './cycle.ts';
 import { GOALS, nutritionFor, profileOf } from './plan.ts';
 import { render } from './render.ts';
 import { roundTo } from './session.ts';
@@ -396,7 +396,7 @@ export function openMamaDate() {
   const G = cyc().mode === 'preg', P = G ? pregOf() : postOf();
   UI.mamaBreast = !!postOf().breast;
   $('#sheet-title').textContent = G ? 'Ta grossesse' : 'Bienvenue au bébé';
-  $('#sheet-body').innerHTML = `<p class="small muted" style="margin:2px 0 12px">${G ? 'Forme adapte tes séances semaine par semaine, tes calories et ton assiette. Données de santé : elles restent sur ton téléphone.' : 'Forme passe en reprise progressive : périnée d\'abord, puis la muscu en douceur. Données de santé : elles restent sur ton téléphone.'}</p>
+  $('#sheet-body').innerHTML = `<p class="small muted" style="margin:2px 0 12px">${G ? 'Forme adapte tes séances semaine par semaine, tes calories et ton assiette.' : 'Forme passe en reprise progressive : périnée d\'abord, puis la muscu en douceur.'} ${healthWhere()}</p>
     <label class="field"><span>${G ? 'Date prévue de l\'accouchement (sur l\'échographie)' : 'Date de l\'accouchement'}</span><input type="date" id="mama-date" ${G ? `min="${dk()}" max="${addDays(dk(), PREG_DAYS)}"` : `max="${dk()}" min="${addDays(dk(), -730)}"`} value="${esc((G ? P.due : P.birth) || '')}"></label>
     ${G ? '' : `<div class="section-label">Tu allaites ?</div><div class="seg mini portion-mode" role="group" aria-label="Allaitement"><button class="${UI.mamaBreast ? 'on' : ''}" data-action="mama-breast" data-v="1">Oui</button><button class="${UI.mamaBreast ? '' : 'on'}" data-action="mama-breast" data-v="0">Non</button></div>`}
     <p class="small muted" style="margin-top:10px">${G ? 'Avant de t\'entraîner, demande l\'accord de ta sage-femme ou de ton médecin.' : 'Césarienne, feu vert de la consultation postnatale : dans Profil › Réglages › Cycle menstruel.'}</p>

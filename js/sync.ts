@@ -1,8 +1,16 @@
 import { CloudError, cloudFetch, cloudGet, cloudPut, cloudRpc, cloudState, cloudUser } from './cloud.ts';
-import { APP_VERSION, KEY, S, hydrate, save, setS } from './core.ts';
+import { APP_VERSION, DATA_V, KEY, S, defaults, hydrate, save, setS } from './core.ts';
+import { merge3, same } from './merge.ts';
 import { PDB, PHOTOS, loadPhotos } from './progress.ts';
 
-/* Forme · sync.ts : sauvegarde en ligne du téléphone, avec un compte. Tout revient sur un nouveau téléphone, sans code.
+/* Forme · sync.ts : avec un compte, les données vivent sur le compte ; chaque téléphone en garde une copie (ouverture
+   immédiate, hors ligne). Tout revient sur un nouveau téléphone, sans code, et plusieurs appareils restent d'accord.
+   · Synchronisation dans les deux sens (syncNow) : à l'ouverture, au retour dans l'app, 20 s après une modification.
+     Si le compte a changé depuis la dernière fois (autre appareil), on le relit et on réunit les deux versions
+     élément par élément (merge.ts), puis on renvoie le résultat. Rien n'est écrasé en bloc.
+   · « base » (localStorage forme.v3.base) : le dernier état commun au compte et à ce téléphone, qui permet de savoir
+     de quel côté vient chaque changement.
+   · Restent sur le téléphone : la séance en cours, la date du dernier export, le compte propriétaire (LOCAL_ONLY).
    · Entraînement, nutrition, réglages : envoyés tels quels, protégés par le serveur (Supabase, en Europe).
    · Cycle, grossesse et post-partum (S.cycle) : données de santé, donc envoyées seulement avec l'accord explicite
      de la personne (S.settings.healthCloud : true oui, false non, absent pas encore demandé). Sans accord, elles restent
@@ -14,6 +22,8 @@ import { PDB, PHOTOS, loadPhotos } from './progress.ts';
 
 export const VAULT_KEYS = ['cycle'];     // données de santé : seulement avec l'accord (healthCloud)
 export const BACKUP_SKIP = ['active'];   // séance en cours : inutile en ligne
+/** Ce qui n'a de sens que sur ce téléphone : jamais envoyé, jamais remplacé par le compte. */
+export const LOCAL_ONLY = ['active', 'owner', 'lastBackup'];
 
 /* ---------- Ancien code de récupération (v0.9.0–0.9.1), gardé pour relire les sauvegardes chiffrées : 20 octets au hasard → 32 caractères (sans I, O, 0, 1), par groupes de 4 ---------- */
 export const RC_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -85,26 +95,92 @@ export const healthOk = () => (typeof S.settings.healthCloud === 'boolean' ? S.s
 export const healthToAsk = () => !!cloudUser() && hasSecret() && healthOk() === null;
 
 export let backupTimer = 0, backupBusy = null;
-/** Après chaque modification : une sauvegarde 20 s plus tard (les modifications rapprochées n'en font qu'une). */
+/** Après chaque modification : une synchronisation 20 s plus tard (les modifications rapprochées n'en font qu'une). */
 export function backupSoon(ms = 20000) {
   if (!cloudUser() || cloudState().restoring) return;
   clearTimeout(backupTimer);
   backupTimer = setTimeout(() => backupNow(), ms);
 }
-/** Envoie la sauvegarde maintenant. Sans réseau : on réessaiera à la prochaine modification ou au retour du réseau. */
+
+/* ---------- Dernier état commun (base) ---------- */
+// fonction et pas constante : core.ts (qui définit KEY) importe ce module, KEY n'existe pas encore à son chargement
+export const baseKey = () => KEY + '.base';
+export function readBase(uid) {
+  try { const b = JSON.parse(localStorage.getItem(baseKey()) || 'null'); return b && b.uid === uid && b.data ? b : null; } catch (e) { return null; }
+}
+export function writeBase(uid, at, data) {
+  try { localStorage.setItem(baseKey(), JSON.stringify({ uid, at, data })); }
+  catch (e) { try { localStorage.removeItem(baseKey()); } catch (e2) { /* rien */ } }   // mémoire pleine : sans base, la fusion garde tout (rien ne se perd)
+}
+export function clearBase() { try { localStorage.removeItem(baseKey()); } catch (e) { /* rien */ } }
+
+/** Ce qui se synchronise : tout, sauf ce qui n'a de sens que sur ce téléphone. */
+export function syncable(d) {
+  const o: any = {};
+  for (const [k, v] of Object.entries<any>(d || {})) if (!LOCAL_ONLY.includes(k) && v !== undefined) o[k] = v;
+  return o;
+}
+/** Ce qui part en ligne : le cycle seulement avec l'accord (donnée de santé). */
+export function sendable(d) {
+  const o = { ...d };
+  if (o.settings?.healthCloud !== true) delete o.cycle;
+  return o;
+}
+/** Le compte n'a encore rien d'important. */
+const thin = (d) => !backupCount(d) && !(d?.weights || []).length && !Object.keys(d?.meals || {}).length;
+
+/** Applique au téléphone le résultat d'une fusion (sans toucher à ce qui reste sur le téléphone). */
+export let onSynced: (() => void) | null = null;
+export function setOnSynced(fn) { onSynced = fn; }
+function applyMerged(m) {
+  const cycle = m.settings?.healthCloud === true ? (m.cycle || { on: false }) : S.cycle;
+  setS(hydrate({ ...m, cycle, active: S.active, owner: S.owner, lastBackup: S.lastBackup }));
+  save();
+  onSynced?.();
+}
+
+/** Synchronise maintenant (le nom reste backupNow : appelé partout). Sans réseau : on réessaiera plus tard. */
 export function backupNow() {
   if (!cloudUser() || cloudState().restoring || !S.onboarded) return Promise.resolve(false);   // pas l'état vide d'une présentation en cours
   if (backupBusy) return backupBusy;
   clearTimeout(backupTimer);
   backupBusy = (async () => {
-    const { plain }: { plain: any } = backupParts();
-    const ok = healthOk();
-    if (ok) plain.cycle = S.cycle;
-    // ancien bloc chiffré en ligne : on le remplace par le cycle en clair (accord), on l'efface (refus), on n'y touche
-    // pas tant que la question n'a pas été posée, ni si ce téléphone n'a pas pu l'ouvrir (on perdrait l'ancien suivi)
-    const vault = ok === null || (ok && cloudState().vaultLocked) ? null : '';
-    const at = await cloudRpc('put_backup', { p_data: plain, p_vault: vault, p_app: APP_VERSION });
-    const o = cloudState(); o.backupAt = typeof at === 'string' ? at : new Date().toISOString(); o.backupErr = ''; cloudPut(o);
+    const uid = cloudUser().id, v0 = DATA_V;
+    const head = (await cloudGet('backups', 'select=updated_at'))[0] || null;
+    let base = readBase(uid);
+    // téléphone vidé (données du navigateur effacées, app réinstallée) alors que la base parle de séances :
+    // ce n'est pas « tout supprimer », c'est un téléphone neuf → on reprend le compte sans rien effacer
+    if (base && phoneIsEmpty() && !thin(base.data)) base = null;
+    const local = syncable(S);
+    let merged = local, online = base ? base.data : null;
+    if (head && head.updated_at !== base?.at) {
+      // le compte a changé depuis la dernière fois (autre appareil) : on le relit et on réunit
+      const b = await cloudBackup();
+      online = syncable(b?.data || {});
+      // sans accord pour le cycle, ni ici ni sur le compte : il reste hors de la fusion (et sur ce téléphone)
+      const consent = local.settings?.healthCloud === true || online.settings?.healthCloud === true;
+      const noCy = (d) => { if (!d || consent) return d; const c = { ...d }; delete c.cycle; return c; };
+      merged = merge3(noCy(base?.data), noCy(local), noCy(online), base ? 'local' : 'remote');
+      if (!consent && local.cycle !== undefined) merged.cycle = local.cycle;
+      if (!same(merged, local)) {
+        if (DATA_V !== v0) { backupSoon(1500); return false; }   // modifié pendant l'échange : on recommence dans un instant
+        applyMerged(merged);
+        merged = syncable(S);
+      }
+    }
+    const out = sendable(merged);
+    const o = cloudState();
+    let at = head?.updated_at;
+    if (!head || !same(out, online)) {
+      const ok = typeof out.settings?.healthCloud === 'boolean' ? out.settings.healthCloud : null;
+      // ancien bloc chiffré en ligne : remplacé par le cycle en clair (accord), effacé (refus), laissé tel quel tant que
+      // la question n'a pas été posée, ni si ce téléphone n'a pas pu l'ouvrir (on perdrait l'ancien suivi)
+      const vault = ok === null || (ok && o.vaultLocked) ? null : '';
+      const r = await cloudRpc('put_backup', { p_data: out, p_vault: vault, p_app: APP_VERSION });
+      at = typeof r === 'string' ? r : new Date().toISOString();
+    }
+    writeBase(uid, at, out);
+    const n = cloudState(); n.backupAt = at || new Date().toISOString(); n.syncAt = new Date().toISOString(); n.backupErr = ''; cloudPut(n);
     return true;
   })().catch((e) => { const o = cloudState(); o.backupErr = e.code || 'error'; cloudPut(o); return false; })
     .finally(() => { backupBusy = null; });
@@ -132,6 +208,8 @@ export async function restoreBackup(b, code = cloudState().rc) {
   o.restoring = false; o.vaultLocked = locked; if (locked) delete o.rc; else if (code) { o.rc = code; o.rcAck = true; }
   o.backupAt = b.updated_at; cloudPut(o);
   save();
+  const id = cloudUser()?.id;
+  if (id) writeBase(id, b.updated_at, syncable(b.data || {}));   // le téléphone et le compte sont maintenant pareils
   return { locked };
 }
 /** Code de récupération tapé sur un nouveau téléphone : ouvre le bloc chiffré et rend le suivi du cycle. */
@@ -187,21 +265,50 @@ export function photoForget(p) {
   photoRemove([path]).catch(() => { const o = cloudState(); o.photoDel = [...new Set<any>([...(o.photoDel || []), path])]; cloudPut(o); });
 }
 export let photoBusy = null;
-/** Envoie les photos qui manquent en ligne, rapatrie celles qui manquent ici. Renvoie le nombre de photos reçues. */
+/** Photos présentes à la fois ici et en ligne à la dernière synchronisation (par compte) : sert à reconnaître
+    une photo supprimée sur un autre appareil (on la retire ici, au lieu de la renvoyer). */
+export function photoKnown(uid) { const k = cloudState().photoKnown; return new Set<any>(k && k.uid === uid ? k.ids : []); }
+/** Envoie les photos nouvelles, rapatrie celles d'un autre appareil, applique les suppressions des deux côtés.
+    Renvoie le nombre de photos changées ici. */
 export function photoSync() {
   if (!cloudUser()) return Promise.resolve(0);
   if (photoBusy) return photoBusy;
   photoBusy = (async () => {
+    const uid = cloudUser().id;
     const o = cloudState();
     if (o.photoDel?.length) { await photoRemove(o.photoDel); const n = cloudState(); n.photoDel = []; cloudPut(n); }
-    const remote = await photoList(), here = new Set<any>(PHOTOS.map((p) => p.id)), there = new Set<any>(remote.map((p) => p.id));
-    for (const p of PHOTOS) if (!there.has(p.id)) await photoUp(p);
-    let got = 0;
-    for (const p of remote) if (!here.has(p.id)) { await PDB.put(await photoDown(p)); got++; }
-    if (got) await loadPhotos();
-    return got;
+    const remote = await photoList();
+    // plus aucune photo ici alors qu'il y en avait (téléphone vidé, app réinstallée) : téléphone neuf, on reprend tout
+    const known = PHOTOS.length ? photoKnown(uid) : new Set<any>();
+    const here = new Set<any>(PHOTOS.map((p) => p.id)), there = new Set<any>(remote.map((p) => p.id));
+    let changed = 0;
+    for (const p of PHOTOS) {
+      if (there.has(p.id)) continue;
+      if (known.has(p.id)) { await PDB.del(p.id); changed++; }   // supprimée sur un autre appareil
+      else await photoUp(p);                                      // nouvelle ici
+    }
+    const gone = [];
+    for (const p of remote) {
+      if (here.has(p.id)) continue;
+      if (known.has(p.id)) gone.push(photoPath(p));               // supprimée ici (hors ligne à ce moment-là)
+      else { await PDB.put(await photoDown(p)); changed++; }      // prise sur un autre appareil
+    }
+    await photoRemove(gone);
+    if (changed) await loadPhotos();
+    const n = cloudState(); n.photoKnown = { uid, ids: PHOTOS.map((p) => p.id) }; cloudPut(n);
+    return changed;
   })().catch(() => 0).finally(() => { photoBusy = null; });
   return photoBusy;
+}
+/** « Effacer » avec un compte : le compte est vidé lui aussi (sauvegarde remise à neuf, photos retirées). */
+export async function cloudWipeData() {
+  const uid = cloudUser().id;
+  await photoWipe();
+  const fresh = sendable(syncable(defaults()));
+  const r = await cloudRpc('put_backup', { p_data: fresh, p_vault: '', p_app: APP_VERSION });
+  const at = typeof r === 'string' ? r : new Date().toISOString();
+  writeBase(uid, at, fresh);
+  const o = cloudState(); o.photoKnown = { uid, ids: [] }; o.photoDel = []; o.backupAt = at; cloudPut(o);
 }
 /** Avant de supprimer le compte : ses photos en ligne d'abord (la base ne peut pas vider l'espace de fichiers). */
 export async function photoWipe() {
@@ -214,7 +321,10 @@ export async function syncAfterSignIn() {
   const b = await cloudBackup();
   const id = cloudUser()?.id;
   if (S.owner && id && S.owner !== id && !phoneIsEmpty()) return { other: true, backup: b };   // données d'un autre compte : on ne mélange pas
-  if (!b) { backupNow(); return 'saved'; }
+  if (!b) { await backupNow(); return 'saved'; }
   if (phoneIsEmpty()) { const r = await restoreBackup(b); return r.locked ? 'restored-locked' : 'restored'; }
-  return { ask: b };
+  // ce téléphone et le compte ont chacun des données : on les réunit (une copie de ce téléphone reste à part)
+  try { localStorage.setItem(KEY + '.avant', JSON.stringify(S)); } catch (e) { /* stockage plein : tant pis pour la copie */ }
+  await backupNow();
+  return 'merged';
 }
