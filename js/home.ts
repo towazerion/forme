@@ -10,11 +10,11 @@ import { groupsTxt, recState, recovery, streak } from './session.ts';
 import { challengeLine } from './social.ts';
 import { bar, ic } from './ui.ts';
 
-/* Forme · home.js : Écran d'accueil et liste d'aliments à ajouter.
-   Les fichiers js/*.js se chargent dans l'ordre d'index.html et partagent leurs variables. */
+/* Forme · home.ts : Écran d'accueil et liste d'aliments à ajouter.
+   Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
 
 /* ---------- Accueil ---------- */
-/* Mascotte « Lumi » (version dessinée, pour les petites tailles et sans WebGL ; la 3D est dans js/fx.js).
+/* Mascotte « Lumi » (version dessinée, pour les petites tailles et sans WebGL ; la 3D est dans js/fx.ts).
    mood : happy (yeux ronds), wink (clin d'œil), cheer (bras levés), think (regard de côté). cls : bob (flotte). */
 export function lumi(mood = 'happy', size = 96, cls = '') {
   const eye = (cx, closed) => (closed
@@ -37,13 +37,13 @@ export function lumi(mood = 'happy', size = 96, cls = '') {
   </svg>`;
 }
 
-/** Emplacement d'objet en verre 3D (js/fx.js) ; sans WebGL, le logo s'affiche à la place. */
+/** Emplacement d'objet en verre 3D (js/fx.ts) ; sans WebGL, le logo s'affiche à la place. */
 export const glassSlot = (key, cls = '', attrs = '') => `<div class="glass-obj ${cls}" data-glass="${key}" ${attrs}><img class="glass-fb" src="icons/icon.svg" alt=""></div>`;
 
 VIEWS.home = () => {
   const today = dk();
   const nx = nextTemplate();
-  const done = new Set(S.sessions.map((s) => s.date));
+  const done = new Set<any>(S.sessions.map((s) => s.date));
   const ws = weekStart(today);
   const nWeek = S.sessions.filter((s) => s.date >= ws).length;
   const week = [...Array(7)].map((_, i) => {
@@ -80,7 +80,7 @@ VIEWS.home = () => {
   // séance cardio : le parcours, le palier et son ruban à la place des muscles
   const cd = nx?.cardio, T = cd ? trackOf(cd.track) : null;
   const mins = !nx ? 0 : cd ? tplDuration(nx) : Math.round(tplDuration(nx) / 5) * 5;
-  const groups = !nx ? [] : cd ? cardioGroups(cd.track) : [...new Set(nx.exercises.map((x) => groupOf(x.name)).filter(Boolean))];
+  const groups = !nx ? [] : cd ? cardioGroups(cd.track) : [...new Set<any>(nx.exercises.map((x) => groupOf(x.name)).filter(Boolean))];
   const open = !!S.settings.heroOpen;
   const rec = recovery(), busy = groups.filter((g) => recState(rec, g) !== 'ready');
   const hero = nx ? `
@@ -120,7 +120,7 @@ VIEWS.home = () => {
 
 /* Sauvegarde : rappel chaque semaine, en haut de l'accueil (et en orange) au-delà de 2 semaines. */
 export const backupAge = () => (S.lastBackup ? daysBetween(S.lastBackup, dk()) : Infinity);
-// avec un compte, la sauvegarde en ligne (sync.js) remplace le rappel d'export
+// avec un compte, la sauvegarde en ligne (sync.ts) remplace le rappel d'export
 export const onlineSaved = () => !!(cloudUser() && cloudState().backupAt && Date.now() - Date.parse(cloudState().backupAt) < 7 * 864e5);
 export const backupDue = () => S.sessions.length >= 2 && backupAge() >= 7 && !onlineSaved();
 export const backupUrgent = () => backupDue() && (backupAge() >= 14 || (!S.lastBackup && S.sessions.length >= 6));
@@ -144,8 +144,8 @@ export const SNACKS = [
 
 /* Aliments et plats courants (portion type, valeurs approximatives). */
 // [nom, kcal, protéines, glucides, lipides (pour 1 portion), moments (P petit-déj, D déjeuner, C collation, S dîner), grammes (ou ml) d'une portion, unité]
-// Avec un poids, l'aliment se règle aussi au gramme près (riz, pâtes, viande…). La recherche fouille aussi BASE puis CIQUAL (foods.js, Anses Ciqual 2025).
-export const FOODS = [
+// Avec un poids, l'aliment se règle aussi au gramme près (riz, pâtes, viande…). La recherche fouille aussi BASE puis CIQUAL (foods.ts, Anses Ciqual 2025).
+export const FOODS: any[][] = [
   ['Bol de céréales + lait', 350, 10, 60, 6, 'P'], ['Flocons d\'avoine + lait', 380, 16, 50, 12, 'PC', 60], ['Tartines beurre-confiture (2)', 320, 6, 45, 13, 'P'],
   ['Croissant', 230, 4, 26, 12, 'P'], ['Jus d\'orange', 110, 2, 24, 0, 'P', 250, 'ml'], ['Café au lait', 70, 4, 6, 3, 'P'],
   ['Lait entier', 160, 8, 12, 9, 'PC', 250, 'ml'], ['Whey (1 dose) + lait', 280, 30, 15, 9, 'PC'],
@@ -161,9 +161,9 @@ export const SLOT_CODE = { 'Petit-déj': 'P', 'Déjeuner': 'D', 'Collation': 'C'
 
 /** Repas déjà notés, du plus fréquent au moins fréquent (pour les ajouter en un geste). */
 export function recentMeals() {
-  const n = new Map();
-  for (const day of Object.values(S.meals || {})) for (const m of day) {
-    const k = norm(m.name), e = n.get(k) || { name: m.name, kcal: m.bk ?? m.kcal, p: m.bp ?? m.p, c: m.bc, f: m.bf, g: m.g, u: m.u, count: 0, slots: new Set() };
+  const n = new Map<any, any>();
+  for (const day of Object.values<any>(S.meals || {})) for (const m of day) {
+    const k = norm(m.name), e = n.get(k) || { name: m.name, kcal: m.bk ?? m.kcal, p: m.bp ?? m.p, c: m.bc, f: m.bf, g: m.g, u: m.u, count: 0, slots: new Set<any>() };
     e.count++; if (m.slot) e.slots.add(m.slot); n.set(k, e);
   }
   return [...n.values()].sort((a, b) => b.count - a.count).slice(0, 8);
@@ -181,13 +181,13 @@ export function mealListHTML(q = '') {
   const recAll = recentMeals().filter((m) => match(m.name));
   const rec = recAll.filter((m) => m.slots.has(slot)), recOther = recAll.filter((m) => !m.slots.has(slot));
   const items = [...FOODS.map(([n, k, p, c, f, s, g, u]) => ({ n, k, p, c, f, s, g, u })), ...SNACKS.map((x) => ({ n: x.n, k: x.kcal, p: x.p, c: x.c, f: x.f, s: 'C' }))].filter((x) => match(x.n));
-  const known = new Set(recAll.map((m) => norm(m.name)));
+  const known = new Set<any>(recAll.map((m) => norm(m.name)));
   // au déjeuner et au dîner, les plats passent avant les petits extras (yaourt, œufs…)
   const extra = (x) => (code === 'D' || code === 'S') && /[PC]/.test(x.s) ? 1 : 0;
   const fit = items.filter((x) => x.s.includes(code) && !known.has(norm(x.n))).sort((a, b) => extra(a) - extra(b));
   const other = [...recOther.map(fromMeal), ...items.filter((x) => !x.s.includes(code) && !known.has(norm(x.n)))];
-  // en recherche : la base d'aliments (foods.js), une portion habituelle, réglable au gramme
-  const seen = new Set([...recAll.map((m) => norm(m.name)), ...items.map((x) => norm(x.n))]);
+  // en recherche : la base d'aliments (foods.ts), une portion habituelle, réglable au gramme
+  const seen = new Set<any>([...recAll.map((m) => norm(m.name)), ...items.map((x) => norm(x.n))]);
   const base = !f ? [] : BASE.filter(([n]) => fold(n).includes(f) && !seen.has(norm(n)))
     .sort((a, b) => (fold(a[0]).startsWith(f) ? 0 : 1) - (fold(b[0]).startsWith(f) ? 0 : 1)).slice(0, 25)
     .map(([n, k, p, c, fat, g, u]) => ({ n, k: Math.round((k * g) / 100), p: round1((p * g) / 100), c: round1((c * g) / 100), f: round1((fat * g) / 100), g, u }));
@@ -212,7 +212,7 @@ export function mealListHTML(q = '') {
   ].join('');
   return out || '<p class="empty">Rien trouvé. Crée-le avec « Créer un repas perso ».</p>';
 }
-/** Les ~3 100 aliments Ciqual (ciqual.js, 200 Ko) ne servent qu'en recherche : on les charge à la
+/** Les ~3 100 aliments Ciqual (ciqual.ts, 200 Ko) ne servent qu'en recherche : on les charge à la
     première recherche, pas à l'ouverture. Une fois chargés, la recherche en cours se relance. */
 export let ciqualLoading = false;
 let ciqualRows = null;

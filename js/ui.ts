@@ -1,9 +1,10 @@
 import { cardioTick } from './cardio.ts';
 import { $, S, esc, fmtDur, kg } from './core.ts';
 import { stopScan } from './nutrition.ts';
+import type { Ev } from './types.ts';
 
-/* Forme · ui.js : Son, vibrations, minuteur de repos, petits composants (icônes, feuilles, mascotte).
-   Les fichiers js/*.js se chargent dans l'ordre d'index.html et partagent leurs variables. */
+/* Forme · ui.ts : Son, vibrations, minuteur de repos, petits composants (icônes, feuilles, mascotte).
+   Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
 
 /* =========================================================
    Son, vibrations, minuteur de repos
@@ -85,19 +86,20 @@ document.addEventListener('visibilitychange', () => {
 setInterval(() => {
   updateTimer();
   if (typeof cardioTick === 'function') cardioTick();
-  document.querySelectorAll('[data-since]').forEach((el) => { el.textContent = fmtDur((Date.now() - +el.dataset.since) / 1000); });
+  document.querySelectorAll<HTMLInputElement>('[data-since]').forEach((el) => { el.textContent = fmtDur((Date.now() - +el.dataset.since) / 1000); });
 }, 250);
 
 /* =========================================================
    Petits composants
    ========================================================= */
 
+let toastTimer = 0;
 export function toast(msg) {
   const t = $('#toast');
   t.textContent = msg;
   t.classList.add('show');
-  clearTimeout(toast._h);
-  toast._h = setTimeout(() => t.classList.remove('show'), 2600);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
 }
 
 export const bar = (value, goal) => `<div class="bar"><i style="width:${goal ? Math.max(0, Math.min(100, (value / goal) * 100)) : 0}%"></i></div>`;
@@ -126,15 +128,16 @@ export function renderStep(bump = false) {
 }
 export function openChoices(title, items) {
   $('#sheet-title').textContent = title;
-  $('#sheet-body').innerHTML = items.map((it) => `<button class="block choice" data-action="${it.action}" ${Object.entries(it.data || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')}>${it.html}</button>`).join('') +
+  $('#sheet-body').innerHTML = items.map((it) => `<button class="block choice" data-action="${it.action}" ${Object.entries<any>(it.data || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')}>${it.html}</button>`).join('') +
     '<button class="plain block" data-action="sheet-close" style="margin-top:6px">Annuler</button>';
   showSheet();
 }
 /* La feuille prend le focus à l'ouverture (clavier, lecteur d'écran) et le rend à la fermeture. */
 export let sheetFrom = null;
+let sheetTimer = 0;
 export function showSheet() {
   const s = $('#sheet');
-  clearTimeout(closeSheet.t);
+  clearTimeout(sheetTimer);
   s.classList.remove('closing');
   if (s.hidden) { sheetFrom = document.activeElement; s.hidden = false; s.querySelector?.('.sheet-panel')?.focus?.({ preventScroll: true }); }
   const body = $('#sheet-body'); if (body) body.scrollTop = 0;   // un nouveau contenu commence en haut
@@ -144,8 +147,8 @@ export function closeSheet() {
   stopScan();
   if (s.hidden) return;
   s.classList.add('closing');
-  clearTimeout(closeSheet.t);
-  closeSheet.t = setTimeout(() => {
+  clearTimeout(sheetTimer);
+  sheetTimer = setTimeout(() => {
     s.hidden = true; s.classList.remove('closing', 'top');
     const p = s.querySelector?.('.sheet-panel'); if (p?.style) p.style.transform = '';
     if (sheetFrom?.isConnected) sheetFrom.focus?.({ preventScroll: true });
@@ -154,11 +157,11 @@ export function closeSheet() {
 }
 /* Tirer la feuille vers le bas (par la poignée ou le titre) la ferme ; relâchée avant, elle remonte. */
 export let sheetDrag = null;
-document.addEventListener('pointerdown', (e) => {
+document.addEventListener('pointerdown', (e: Ev) => {
   const head = e.target.closest?.('.sheet-grip, #sheet-title');
-  if (head) sheetDrag = { y: e.clientY, dy: 0, panel: head.closest('.sheet-panel') };
+  if (head) sheetDrag = { y: e.clientY, dy: 0, panel: head.closest<HTMLInputElement>('.sheet-panel') };
 }, { passive: true });
-document.addEventListener('pointermove', (e) => {
+document.addEventListener('pointermove', (e: Ev) => {
   if (!sheetDrag) return;
   sheetDrag.dy = Math.max(0, e.clientY - sheetDrag.y);
   sheetDrag.panel.style.transition = 'none';
@@ -192,7 +195,7 @@ export function applyTheme(animate = false) {
   if (animate) { root.classList.add('theme-fade'); setTimeout(() => root.classList.remove('theme-fade'), 450); }
   root.classList.toggle('dark', dark);
   try { localStorage.setItem(THEME_KEY, t); } catch (e) { /* ignoré */ }
-  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => { m.removeAttribute('media'); m.content = dark ? '#050506' : '#f4f3f7'; });
+  document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => { m.removeAttribute('media'); m.content = dark ? '#050506' : '#f4f3f7'; });
 }
 darkQuery?.addEventListener?.('change', () => applyTheme(true));
 

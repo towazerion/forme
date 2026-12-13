@@ -8,7 +8,7 @@ import { S, addDays, dk, foodMap, fromKey, weekStart } from './core.ts';
    - Saisons de 3 mois : à la fin, on garde 40 % de ses points et un badge du meilleur rang atteint.
    - 5 rangs (Bronze → Diamant) de 3 niveaux (III → I), puis Élite.
    Le rang est recalculé à partir de l'historique : rien de plus à stocker.
-   Chargé avant app.js ; les fonctions utilisent ses outils (dk, addDays, S…) au moment de l'appel.
+   Chargé avant app.ts ; les fonctions utilisent ses outils (dk, addDays, S…) au moment de l'appel.
    ========================================================= */
 
 export const RANK_TIERS = [
@@ -47,7 +47,7 @@ export function seasonList(upto = dk()) {
 export function seasonEvents(s, today = dk()) {
   const ev = [];
   const inS = (d) => d >= s.start && d < s.end && d <= today;
-  const seenDay = new Set();
+  const seenDay = new Set<any>();
   for (const ss of S.sessions) {
     if (!inS(ss.date) || seenDay.has(ss.date)) continue;
     seenDay.add(ss.date);
@@ -58,7 +58,7 @@ export function seasonEvents(s, today = dk()) {
     const recs = ss.results.filter((r) => r.record).length;
     if (recs) ev.push({ date: ss.date, pts: recs * PTS.record, label: `${recs} record${recs > 1 ? 's' : ''}`, kind: 'record' });
   }
-  for (const [d, v] of Object.entries(foodMap())) {
+  for (const [d, v] of Object.entries<any>(foodMap())) {
     if (!inS(d)) continue;
     ev.push({ date: d, pts: { ok: PTS.kcalOk, mid: PTS.kcalMid, no: PTS.kcalNo }[v], label: { ok: 'Calories atteintes', mid: 'Calories presque', no: 'Calories manquées' }[v], kind: 'food' });
   }
@@ -67,7 +67,7 @@ export function seasonEvents(s, today = dk()) {
   for (let ws = weekStart(s.start); ws < s.end; ws = addDays(ws, 7)) {
     const we = addDays(ws, 6);
     if (ws < s.start || addDays(ws, 7) > s.end || we >= today) continue;
-    const n = new Set(S.sessions.filter((x) => x.date >= ws && x.date <= we).map((x) => x.date)).size;
+    const n = new Set<any>(S.sessions.filter((x) => x.date >= ws && x.date <= we).map((x) => x.date)).size;
     const goal = S.settings.perWeek;
     ev.push(n >= goal
       ? { date: we, pts: PTS.weekFull, label: `Semaine complète (${n}/${goal})`, kind: 'week' }
@@ -111,7 +111,7 @@ export function nextRank(r) {
    Blasons ailés en métal avec, au centre, le chevron du logo Forme en gemme. Les ornements se multiplient
    d'un rang à l'autre (Bronze : une paire de lames · Argent : + aile en V · Or : + couronne · Platine : + lames
    et gemmes · Diamant : + pointe · Élite : + anneau doré). Images de face dans icons/rangs/<rang>.webp,
-   et un tour complet (36 vues) dans icons/rangs/tour-<rang>.webp pour l'écran du rang (js/fx.js).
+   et un tour complet (36 vues) dans icons/rangs/tour-<rang>.webp pour l'écran du rang (js/fx.ts).
    div (III, II, I) : 1 à 3 chevrons sous l'emblème. */
 export const RANK_IMG = ['bronze', 'argent', 'or', 'platine', 'diamant', 'elite'];
 /** Teintes du modèle 3D (écran du rang) : métal principal, métal secondaire, gemme. */

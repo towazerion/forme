@@ -6,7 +6,7 @@
 export const WHO_MIN = 150;
 
 /** Écran de chaque onglet (VIEWS.home…) et ce qu'il faut faire juste après son affichage (AFTER). Remplis par chaque module. */
-export const VIEWS = {}, AFTER = {};
+export const VIEWS: Record<string, () => string> = {}, AFTER: Record<string, () => void> = {};
 
 /** Onglets de la barre du bas, dans l'ordre, et titre de chaque écran. */
 export const TABS = [['home', 'Accueil'], ['food', 'Nutrition'], ['progress', 'Progrès'], ['friends', 'Amis'], ['settings', 'Profil']];

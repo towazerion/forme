@@ -11,8 +11,8 @@ import { checkChallenges } from './social.ts';
 import { BADGES, earnedBadges } from './stats.ts';
 import { bar, beep, buzz, ic, keepAwake, stopTimer, toast } from './ui.ts';
 
-/* Forme · session.js : Séance guidée, force max, récupération, récap de fin de séance, rang, série, fêtes.
-   Les fichiers js/*.js se chargent dans l'ordre d'index.html et partagent leurs variables. */
+/* Forme · session.ts : Séance guidée, force max, récupération, récap de fin de séance, rang, série, fêtes.
+   Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
 
 /* ---------- Séance guidée ---------- */
 export function sessionView() {
@@ -106,12 +106,12 @@ export function sessionView() {
     <button class="${all ? 'primary' : ''} block big" style="margin-top:6px" data-action="finish" ${doneN ? '' : 'disabled'}>Valider la séance</button>`;
 }
 
-/** soft : version douce (jour difficile noté, js/cycle.js) : une série de moins par exercice, charges gardées. */
+/** soft : version douce (jour difficile noté, js/cycle.ts) : une série de moins par exercice, charges gardées. */
 export function startSession(tplId, { soft = false } = {}) {
   const t = tplById(tplId);
   if (isCardio(t)) { startCardio(t); return; }
   if (!t || !t.exercises.length) return;
-  // après l'accouchement (js/mama.js) : une série de moins jusqu'à 12 semaines ; 1re séance à 70 % des charges d'avant
+  // après l'accouchement (js/mama.ts) : une série de moins jusqu'à 12 semaines ; 1re séance à 70 % des charges d'avant
   const mama = !soft && mamaSoft(), reset = mamaReset(), fewer = soft || mama;
   S.active = {
     id: uid(), tplId: t.id, name: t.name, date: dk(), start: Date.now(), soft, mama, reset,
@@ -171,7 +171,7 @@ export function recovery(now = Date.now()) {
     // course et corde : les jambes encaissent les chocs (24 h, 36 h avec du fractionné intense)
     if (s.cardio) for (const g of cardioGroups(s.cardio.track)) mark(g, s.cardio.vig ? 36 : 24);
   }
-  for (const [g, o] of Object.entries(out)) {
+  for (const o of Object.values<any>(out)) {
     const h = (now - o.t) / 3600e3, need = o.need, pct = Math.min(1, h / need);
     Object.assign(o, { h, need, left: Math.max(0, Math.ceil(need - h)), state: pct < 0.5 ? 'tired' : pct < 1 ? 'mid' : 'ready' });
   }
@@ -180,19 +180,19 @@ export function recovery(now = Date.now()) {
 export const recState = (rec, g) => rec[g]?.state || 'ready';
 /** Muscles d'une séance pas encore récupérés. */
 export function tplFatigue(t, rec = recovery()) {
-  const groups = isCardio(t) ? cardioGroups(t.cardio.track) : [...new Set(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))];
+  const groups = isCardio(t) ? cardioGroups(t.cardio.track) : [...new Set<any>(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))];
   const busy = groups.filter((g) => recState(rec, g) !== 'ready');
   const score = busy.reduce((n, g) => n + (recState(rec, g) === 'tired' ? 2 : 1), 0);
   return { groups, busy, score };
 }
 export const shortGroup = (g) => g.replace(/ \(.*\)/, '').replace('Arrière d\'épaule', 'Arr. d\'épaule');
 /** « Pectoraux, Dos » : noms courts, sans doublon (les deux dos ne font qu'un). */
-export const groupsTxt = (gs) => [...new Set(gs.map(shortGroup))].join(', ');
+export const groupsTxt = (gs) => [...new Set<any>(gs.map(shortGroup))].join(', ');
 export const leftTxt = (h) => (h >= 24 ? `~${Math.round(h / 24)} j` : `~${h} h`);
 /** Silhouettes face et dos : chaque zone prend l'état de récupération du muscle qui la couvre (le plus fatigué l'emporte). */
 export function bodyMap(rec, view, label) {
   const rank = { ready: 0, mid: 1, tired: 2 }, colors = {};
-  for (const [g, m] of Object.entries(MUSCLES)) for (const z of m[view] || []) {
+  for (const [g, m] of Object.entries<any>(MUSCLES)) for (const z of m[view] || []) {
     const st = recState(rec, g);
     if (!colors[z] || rank[st] > rank[colors[z]]) colors[z] = st;
   }
@@ -203,12 +203,12 @@ export function recoveryCard() {
   const rec = recovery();
   // un seul « Dos » (tirage vertical et horizontal), avec le temps de récupération le plus long
   const merged = {};
-  for (const [g, o] of Object.entries(rec)) {
+  for (const [g, o] of Object.entries<any>(rec)) {
     if (o.state === 'ready') continue;
     const k = shortGroup(g);
     if (!merged[k] || merged[k][1].left < o.left) merged[k] = [g, o];
   }
-  const busy = Object.entries(merged).map(([k, v]) => [k, v[1], v[0]]).sort((a, b) => b[1].left - a[1].left);
+  const busy = Object.entries<any>(merged).map(([k, v]) => [k, v[1], v[0]]).sort((a, b) => b[1].left - a[1].left);
   return `<div class="card recovery">
     <div class="row between" style="margin-bottom:6px"><h2>Récupération</h2><span class="pill ${busy.length ? 'orange' : 'green'}">${busy.length ? `${busy.length} en récup` : 'tout est prêt'}</span></div>
     <div class="body-maps">${bodyMap(rec, 'f', 'Face')}${bodyMap(rec, 'b', 'Dos')}</div>
@@ -227,7 +227,7 @@ export function recoveryCard() {
  * Jour difficile noté (it.gentle : symptômes, énergie basse) : un échec ne compte pas pour l'allègement.
  */
 export function nextPrescription(it) {
-  const p = { w: it.w, reps: it.reps, fails: it.fails || 0, kind: 'same' };
+  const p: any = { w: it.w, reps: it.reps, fails: it.fails || 0, kind: 'same' };
   const lo = it.min ?? it.reps, hi = it.max ?? it.reps;
   if (it.soft && it.outcome !== 'skip') { p.kind = 'soft'; return p; }
   if (it.gentle && it.outcome === 'fail') { p.kind = 'gentle'; return p; }
@@ -252,8 +252,8 @@ export function finishSession() {
   const lpBefore = rankState().lp, streakBefore = streak().n;
   const badgesBefore = earnedBadges();
   const changes = [], records = [], strength = [];
-  const gentle = cycleGentle(a.date);   // jour difficile noté : un échec ne fait pas baisser la charge (js/cycle.js)
-  const hold = mamaHold(a.date);        // grossesse : plus de charge en plus (js/mama.js)
+  const gentle = cycleGentle(a.date);   // jour difficile noté : un échec ne fait pas baisser la charge (js/cycle.ts)
+  const hold = mamaHold(a.date);        // grossesse : plus de charge en plus (js/mama.ts)
   if (a.reset) postOf().reset = true;
   const results = a.items.filter((it) => it.outcome).map((it) => {
     const p = nextPrescription({ ...it, soft: !!a.soft, gentle, hold });
@@ -291,7 +291,7 @@ export function finishSession() {
   const lpAfter = rankState().lp;
   const badges = earnedBadges().filter((id) => !badgesBefore.includes(id));
   UI.summary = { name: a.name, changes, records, strength, badges, results, duration: Math.round((Date.now() - a.start) / 1000), next: nextTemplate()?.name, lpBefore, lpAfter };
-  onlineAfterSession(S.sessions[S.sessions.length - 1]);   // amis, défis en ligne (js/friends.js)
+  onlineAfterSession(S.sessions[S.sessions.length - 1]);   // amis, défis en ligne (js/friends.ts)
   const promo = rankKey(rankOf(lpAfter)) > rankKey(rankOf(lpBefore));
   if (!promo && records.length) { buzz([60, 60, 60, 60, 120]); beep(880, 0.12); setTimeout(() => beep(1175, 0.12), 130); setTimeout(() => beep(1568, 0.3), 260); }
   else if (!promo) { buzz([40, 50, 80]); beep(784, 0.1, 0.18); setTimeout(() => beep(1047, 0.22, 0.18), 120); }
@@ -302,7 +302,7 @@ export function finishSession() {
 
 /* ---------- Récap de fin de séance : la récompense ----------
    Confettis, chiffres qui défilent (durée, séries, tonnage, points), records et gains de force mis en avant. */
-export const LIFT_FUN = [[12000, 'd\'un bus', 'bus'], [5000, 'd\'un éléphant', 'éléphants'], [1200, 'd\'une voiture', 'voitures'], [400, 'd\'un piano à queue', 'pianos à queue'], [180, 'd\'une moto', 'motos']];
+export const LIFT_FUN: any[][] = [[12000, 'd\'un bus', 'bus'], [5000, 'd\'un éléphant', 'éléphants'], [1200, 'd\'une voiture', 'voitures'], [400, 'd\'un piano à queue', 'pianos à queue'], [180, 'd\'une moto', 'motos']];
 /** « soit le poids de 3 voitures » : le tonnage de la séance rendu parlant. */
 export function liftFun(vol) {
   const o = LIFT_FUN.find(([w]) => vol >= w);
@@ -392,7 +392,7 @@ export function rankView(R) {
   const sign = (p) => (p > 0 ? `+${p}` : `${p}`);
   const ev = [...(R.ev || [])].reverse().slice(0, 14);
   const ladder = RANK_TIERS.map((x, i) => `<div class="rung ${i === r.t ? 'cur' : i > r.t ? 'locked' : ''}">${emblem(i, 46)}<span>${x.name}</span></div>`).join('');
-  const rules = [
+  const rules: any[][] = [
     ['Séance validée', PTS.session, '1 par jour'], ['Exercice qui progresse', PTS.progress, 'reps ou charge'], ['Record battu', PTS.record, ''],
     ['Semaine complète', PTS.weekFull, `${S.settings.perWeek} séances`], ['Séance manquée dans la semaine', PTS.weekMiss, 'compté le dimanche'],
     ['Calories atteintes', PTS.kcalOk, ''], ['Calories presque', PTS.kcalMid, ''], ['Calories manquées', PTS.kcalNo, ''], ['Pesée', PTS.weigh, ''],
@@ -441,7 +441,7 @@ export function rankAfter(beforeLp) {
    les jours de repos, c'est l'assiette qui fait la prise de masse. */
 export const STREAK_STEPS = [3, 7, 14, 30, 50, 100, 200, 365];
 export function activeDays() {
-  return new Set([...S.sessions.map((s) => s.date), ...Object.entries(foodMap()).filter(([, v]) => v === 'ok').map(([k]) => k)]);
+  return new Set<any>([...S.sessions.map((s) => s.date), ...Object.entries<any>(foodMap()).filter(([, v]) => v === 'ok').map(([k]) => k)]);
 }
 export function streak(today = dk()) {
   const on = activeDays();

@@ -5,17 +5,23 @@
 const VERSION = 'forme-dev';
 const FONTS = 'forme-fonts';
 const FILES = ['./'];
+// Plusieurs copies de l'app peuvent vivre sur le même site (/forme/ et la version de test /forme/next/) :
+// chacune a ses propres caches (nom suffixé par son dossier) et ne touche jamais à ceux de l'autre.
+const SCOPE = new URL(self.registration.scope).pathname;
+const CACHE = `${VERSION}@${SCOPE}`;
+const OLD = /^forme-\d+\.\d+\.\d+$/;   // caches des versions d'avant (sans dossier) : ceux de /forme/
 
 self.addEventListener('install', (e) => {
   // cache: 'reload' : on prend les fichiers frais sur le serveur, pas une vieille copie du navigateur
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))));
 });
 
 // La page demande d'appliquer la nouvelle version (bouton « Mettre à jour »).
 self.addEventListener('message', (e) => { if (e.data === 'skip') self.skipWaiting(); });
 
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== FONTS && k !== 'forme-feed').map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  const mine = (k) => k.endsWith(`@${SCOPE}`) || (OLD.test(k) && !/\/next\/$/.test(SCOPE));
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE && mine(k)).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 // Toucher la notification de fin de repos ramène sur l'app.
@@ -33,11 +39,11 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(caches.open(FONTS).then((c) => c.match(e.request).then((hit) => hit || fetch(e.request).then((res) => { c.put(e.request, res.clone()); return res; }))));
     return;
   }
-  if (url.origin !== self.location.origin) return;
+  if (url.origin !== self.location.origin || !url.pathname.startsWith(SCOPE)) return;   // pas les fichiers d'une autre copie de l'app
 
   // Fichiers de l'app : la version enregistrée d'abord (ouverture instantanée), le réseau sinon.
   e.respondWith(
-    caches.open(VERSION).then((c) => c.match(e.request, { ignoreSearch: true }).then((hit) => hit
+    caches.open(CACHE).then((c) => c.match(e.request, { ignoreSearch: true }).then((hit) => hit
       || fetch(e.request).then((res) => { if (res.ok) c.put(e.request, res.clone()); return res; })
         .catch(() => c.match('./')))),
   );

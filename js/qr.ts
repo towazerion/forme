@@ -1,7 +1,7 @@
-/* Forme · qr.js : QR code dessiné par l'app elle-même (aucune dépendance, aucun service en ligne).
+/* Forme · qr.ts : QR code dessiné par l'app elle-même (aucune dépendance, aucun service en ligne).
    Norme ISO/IEC 18004 : mode octets, correction d'erreurs de niveau L, versions 1 à 20 (jusqu'à ~850 caractères).
    Sert à montrer un défi ou un résumé à un ami qui le scanne avec son téléphone.
-   Les fichiers js/*.js se chargent dans l'ordre d'index.html et partagent leurs variables. */
+   Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
 
 // Par version (1 à 20), au niveau L : octets de correction par bloc, et nombre de blocs.
 export const QR_ECC = [7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28];

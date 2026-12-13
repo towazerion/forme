@@ -10,11 +10,11 @@ import { cleanStr, friendsTab, isDay, myName } from './social.ts';
 import { dataUrlBlob } from './sync.ts';
 import { ic } from './ui.ts';
 
-/* Forme · amis.js : l'onglet « Amis » (fil, séries à deux, classement de la semaine, photos de séance).
-   Les données viennent du cache de cloudRefresh() (js/cloud.js) ; les actions (encourager, motiver, inviter…)
-   restent dans js/friends.js. Règle de toujours : jamais une charge, un poids, un repas ni le cycle.
+/* Forme · amis.ts : l'onglet « Amis » (fil, séries à deux, classement de la semaine, photos de séance).
+   Les données viennent du cache de cloudRefresh() (js/cloud.ts) ; les actions (encourager, motiver, inviter…)
+   restent dans js/friends.ts. Règle de toujours : jamais une charge, un poids, un repas ni le cycle.
    Tout le social est décrit dans docs/social.md.
-   Les fichiers js/*.js se chargent dans l'ordre d'index.html et partagent leurs variables. */
+   Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
 
 export const FRIEND_WEEKS = 10;          // semaines d'historique envoyées dans le résumé (séries à deux)
 export const TOGETHER_MS = 2 * 3600e3;   // deux séances finies à moins de 2 h d'écart : « entraînés ensemble »
@@ -52,7 +52,7 @@ export function duoStreak(a, b, today = dk()) {
 export function weekBoard(c = cloudCache(), today = dk()) {
   if (!c || !cloudUser()) return [];
   const me = myWeeks();
-  const rows = [{ id: cloudUser().id, name: 'Toi', me: true, done: me.wk[0], goal: me.pw }];
+  const rows: any[] = [{ id: cloudUser().id, name: 'Toi', me: true, done: me.wk[0], goal: me.pw }];
   for (const f of friendsOnly(c)) { const w = weeksOf(f.sum, today); if (w) rows.push({ id: f.id, name: f.name, done: w.wk[0], goal: w.pw }); }
   return rows.map((r) => ({ ...r, ratio: Math.min(1, r.done / r.goal) }))
     .sort((x, y) => y.ratio - x.ratio || y.done - x.done || (x.me ? -1 : y.me ? 1 : x.name.localeCompare(y.name, 'fr')));
@@ -115,14 +115,14 @@ export function postCard(e, c, me) {
       ${mine ? '' : '<button class="tinted mini" data-action="am-tab" data-k="challenges">Voir</button>'}</div>`;
   }
   const cheers = c.cheers.filter((x) => x.event_id === e.id), my = cheers.find((x) => x.from_user === me)?.kind;
-  const groups = [...new Set((Array.isArray(d.g) ? d.g : []).map(String))].slice(0, 4);
+  const groups = [...new Set<any>((Array.isArray(d.g) ? d.g : []).map(String))].slice(0, 4);
   const stats = e.kind === 'cardio'
     ? [[`${d.min || 0} min`, 'durée'], ...(d.km ? [[`${kg(d.km)} km`, 'distance'], [minPerKm(d.min, d.km), 'min/km']] : [])]
     : [[`${d.min || 0} min`, 'durée'], [d.sets || 0, 'séries'], [d.rec || 0, `record${d.rec > 1 ? 's' : ''}`]];
   const rn = (Array.isArray(d.rn) ? d.rn : []).map((x) => cleanStr(x, 60)).filter(Boolean);
   const along = togetherWith(e, c);
   const said = reactedTxt(cheers, c, me);
-  const react = Object.entries(CHEERS).map(([k, x]) => {
+  const react = Object.entries<any>(CHEERS).map(([k, x]) => {
     const n = cheers.filter((y) => y.kind === k).length;
     return mine ? (n ? `<span class="am-chip">${ic(x.ic)}${x.label} <small>${n}</small></span>` : '')
       : `<button class="am-chip ${my === k ? 'on' : ''}" data-action="fr-cheer" data-id="${e.id}" data-k="${k}" aria-pressed="${my === k}">${ic(x.ic)}${x.label}${n ? ` <small>${n}</small>` : ''}</button>`;
@@ -131,7 +131,7 @@ export function postCard(e, c, me) {
     <div class="am-post-h">${avatar(e.user_id, who, mine)}<span class="grow"><b>${mine ? 'Toi' : esc(who)}</b><small>${agoTxt(e.created_at)}</small></span>
       ${along ? `<span class="am-together">${ic('users')}Avec ${esc(along === 'Toi' ? 'toi' : along)}</span>` : ''}</div>
     <h3>${esc(d.n || (e.kind === 'cardio' ? 'Cardio' : 'Séance'))}</h3>
-    ${groups.length ? `<div class="am-mus">${groups.map((g) => muscleBadge(g, 26)).join('')}<small>${esc([...new Set(groups.map(shortGroup))].join(' · '))}</small></div>` : ''}
+    ${groups.length ? `<div class="am-mus">${groups.map((g) => muscleBadge(g, 26)).join('')}<small>${esc([...new Set<any>(groups.map(shortGroup))].join(' · '))}</small></div>` : ''}
     <div class="am-stats">${stats.map(([v, l]) => `<div><b>${v}</b><small>${l}</small></div>`).join('')}</div>
     ${rn.length ? `<div class="am-rec">${ic('trophy')}<span><b>Nouveau record</b> · ${esc(rn[0])}${rn.length > 1 ? ` et ${rn.length - 1} autre${rn.length > 2 ? 's' : ''}` : ''}</span></div>` : ''}
     ${d.ph ? `<div class="am-photo" data-ph="${esc(feedPhotoPath(e.user_id, d.u))}" role="img" aria-label="Photo de la séance de ${esc(mine ? 'toi' : who)}"></div>` : ''}
@@ -142,7 +142,7 @@ export function postCard(e, c, me) {
 }
 /** « Tom a réagi », « Tom et Léa ont réagi », « Tom et toi avez réagi », « Tu as réagi ». */
 export function reactedTxt(cheers, c, me) {
-  const others = [...new Set(cheers.filter((x) => x.from_user !== me).map((x) => nameOf(x.from_user, c)))], mine = cheers.some((x) => x.from_user === me);
+  const others = [...new Set<any>(cheers.filter((x) => x.from_user !== me).map((x) => nameOf(x.from_user, c)))], mine = cheers.some((x) => x.from_user === me);
   if (!others.length) return mine ? 'Tu as réagi' : '';
   const list = others.length > 2 ? [others[0], others[1], `${others.length - 2} autre${others.length > 3 ? 's' : ''}`] : others;
   if (mine) return `${esc(list.join(', '))} et toi avez réagi`;
@@ -157,7 +157,7 @@ export function minPerKm(min, km) {
 /* ---------- Photos de séance : espace « feed », lisible par mes amis seulement (supabase/schema.sql) ---------- */
 export const FEED_BUCKET = 'feed';
 export const feedPhotoPath = (uid, u) => `${uid}/${String(u || '').slice(0, 24)}.jpg`;
-export const FEED_IMG = new Map();   // chemin → adresse locale de l'image (objectURL), pour ne pas la retélécharger
+export const FEED_IMG = new Map<any, any>();   // chemin → adresse locale de l'image (objectURL), pour ne pas la retélécharger
 /* Les photos du fil sont gardées sur le téléphone (cache « forme-feed ») : chaque photo n'est téléchargée qu'une fois,
    au lieu d'une fois par ouverture de l'app. C'est ce qui coûte le plus en bande passante côté serveur. */
 export const FEED_CACHE = 'forme-feed', FEED_KEEP = 80;
@@ -174,11 +174,11 @@ export async function feedPhotoBlob(path) {
 export async function feedCachePrune(keepPaths) {
   if (typeof caches === 'undefined') return;
   const box = await caches.open(FEED_CACHE).catch(() => null); if (!box) return;
-  const keep = new Set([...keepPaths].slice(0, FEED_KEEP).map(feedCacheKey));
+  const keep = new Set<any>([...keepPaths].slice(0, FEED_KEEP).map(feedCacheKey));
   for (const req of await box.keys()) if (!keep.has(new URL(req.url).pathname)) box.delete(req);
 }
 export async function loadFeedPhotos(root = document) {
-  for (const el of root.querySelectorAll('.am-photo[data-ph]:not(.ready)')) {
+  for (const el of root.querySelectorAll<HTMLInputElement>('.am-photo[data-ph]:not(.ready)')) {
     const path = el.dataset.ph;
     try {
       if (!FEED_IMG.has(path)) FEED_IMG.set(path, URL.createObjectURL(await feedPhotoBlob(path)));
@@ -227,7 +227,7 @@ export function sumPhotoHTML() {
 /* ---------- L'onglet ---------- */
 export function friendsListCard(c, me) {
   const fr = friendsOnly(c), sent = c.friends.filter((f) => f.status === 'sent');
-  const nudgedToday = new Set(c.nudges.filter((n) => n.from_user === me && Date.now() - Date.parse(n.created_at) < 20 * 3600e3).map((n) => n.to_user));
+  const nudgedToday = new Set<any>(c.nudges.filter((n) => n.from_user === me && Date.now() - Date.parse(n.created_at) < 20 * 3600e3).map((n) => n.to_user));
   return `<div class="section-label">Tes amis</div>
     <div class="card social-card">
       ${fr.length ? fr.map((f) => friendRow(f, nudgedToday.has(f.id))).join('') : '<p class="small muted soc-note">Invite un ami : vous verrez vos séances, vous vous encouragerez, et vos séries à deux pourront commencer.</p>'}

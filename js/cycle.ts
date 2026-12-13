@@ -6,7 +6,7 @@ import { render } from './render.ts';
 import { startSession } from './session.ts';
 import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
 
-/* Forme · cycle.js : cycle menstruel. Suivi des règles, phases estimées, ressenti du jour, signaux de santé,
+/* Forme · cycle.ts : cycle menstruel. Suivi des règles, phases estimées, ressenti du jour, signaux de santé,
    et ce qu'on en fait pour l'entraînement et l'assiette.
 
    Le parti pris, d'après les études (sources en bas de fichier et dans le README) :
@@ -20,7 +20,7 @@ import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
      et l'énergie insuffisante (REDs) : plus de règles = plus de déficit calorique proposé.
    · Les phases et l'ovulation sont des ESTIMATIONS au calendrier : jamais une méthode de contraception ni de fertilité.
    · Données de santé : elles restent sur le téléphone. Jamais dans les liens, les images, le résumé ni le mode en ligne.
-   Les fichiers js/*.js se chargent dans l'ordre d'index.html et partagent leurs variables. */
+   Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
 
 /* ---------- Repères (FIGO 2018, Bull 2019, ACOG) ---------- */
 export const CY = {
@@ -77,7 +77,7 @@ export const PHASES = {
 
 /* ---------- Données : S.cycle ---------- */
 export function cyc() {
-  if (!S.cycle || typeof S.cycle !== 'object') S.cycle = {};
+  if (!S.cycle || typeof S.cycle !== 'object') S.cycle = { on: false };
   const c = S.cycle;
   if (!Array.isArray(c.periods)) c.periods = [];
   if (!c.log || typeof c.log !== 'object') c.log = {};
@@ -233,7 +233,7 @@ export function cycleAlerts(k = dk()) {
   if (painful >= 2) out.push({ id: 'pain', tone: 'warn', title: 'Douleurs de règles fortes',
     text: 'Avoir mal au point de devoir s\'arrêter n\'est pas « normal » : parles-en à un médecin. Ça se traite, et ça peut révéler une endométriose.' });
   if (c.mode === 'natural' && U.n >= 2) {
-    const moodCycles = P.slice(-3).filter((p, i, a) => { const start = addDays(p.s, -7); return Object.entries(c.log).some(([d, L]) => d >= start && d < p.s && (L.sym || []).includes('mood')); }).length;
+    const moodCycles = P.slice(-3).filter((p, i, a) => { const start = addDays(p.s, -7); return Object.entries<any>(c.log).some(([d, L]) => d >= start && d < p.s && (L.sym || []).includes('mood')); }).length;
     if (moodCycles >= 2) out.push({ id: 'mood', tone: 'info', title: 'Moral en baisse avant les règles',
       text: 'C\'est fréquent. Quand ça pèse vraiment sur ta vie (tristesse, irritabilité, anxiété fortes), il existe une forme plus sévère, le trouble dysphorique prémenstruel : il se soigne, parles-en à un médecin.' });
   }
@@ -244,7 +244,7 @@ export const cycleRedFlag = (k = dk()) => cycleAlerts(k).some((a) => a.id === 'a
 
 /* ---------- Assiette : aliments repères (Ciqual 2025, Anses), par portion ----------
    [nom, portion (g ou ml), libellé de la portion, fer, magnésium, calcium (mg / 100 g), oméga-3 EPA+DHA (g / 100 g), vitamine C (mg / 100 g)] */
-export const CY_FOODS = [
+export const CY_FOODS: any[][] = [
   ['Boudin noir', 100, '1 portion', 22.8, 8.5, 27.2, 0, 0],                  // 8704
   ['Foie de volaille', 100, '1 portion', 12, 24, 6.6, 0, 0],                 // 40109
   ['Moules', 150, '1 assiette', 3.99, 66.6, 59.4, 0.51, 5.87],               // 10013
@@ -492,7 +492,7 @@ export function cycleSettingsHTML() {
   const c = cyc(), on = cycleOn();
   return `<p class="small muted" style="margin-bottom:10px">Forme tient compte de ton cycle pour ta séance du jour et ton assiette, et repère ce qui mérite un médecin. Les données restent sur ce téléphone.</p>
     <label class="switch-row"><span><b>Suivre mon cycle</b><small>${on ? esc(CY_MODES[c.mode].name) : 'Désactivé'}</small></span><input type="checkbox" class="switch" data-cycle="on" ${on ? 'checked' : ''}></label>
-    ${on ? `<div class="ob-list compact cy-modes">${Object.entries(CY_MODES).map(([k, m]) => `<button class="ob-choice ${c.mode === k ? 'on' : ''}" data-action="cycle-mode" data-v="${k}"><span class="grow"><b>${m.name}</b><small>${m.sub}</small></span>${c.mode === k ? `<span class="ob-tick">${ic('check')}</span>` : ''}</button>`).join('')}</div>
+    ${on ? `<div class="ob-list compact cy-modes">${Object.entries<any>(CY_MODES).map(([k, m]) => `<button class="ob-choice ${c.mode === k ? 'on' : ''}" data-action="cycle-mode" data-v="${k}"><span class="grow"><b>${m.name}</b><small>${m.sub}</small></span>${c.mode === k ? `<span class="ob-tick">${ic('check')}</span>` : ''}</button>`).join('')}</div>
       ${c.mode === 'natural' ? `<div class="grid2" style="margin-top:10px">
         <label class="field"><span>Cycle habituel (jours)</span><input type="number" inputmode="numeric" min="15" max="60" data-cycle="len" value="${c.len || CY.len}"></label>
         <label class="field"><span>Règles (jours)</span><input type="number" inputmode="numeric" min="1" max="12" data-cycle="plen" value="${c.plen || CY.plen}"></label></div>
@@ -529,7 +529,7 @@ export const ACTIONS_CYCLE = {
     const d = UI.cyDraft;
     cycleLog(d.k, { flow: d.flow, sym: d.sym, en: d.en });
     // saignements notés sans règles en cours : on propose de noter le début
-    const C = cycleDay(d.k), P = cyPeriods(), last = P[P.length - 1];
+    const P = cyPeriods(), last = P[P.length - 1];
     if (d.flow >= 2 && cycleTracks() && (!last || daysBetween(last.end, d.k) > 3) && cyc().mode === 'natural' && d.k === dk() && confirm('Ce sont tes règles ? Noter leur début aujourd\'hui')) periodStart(d.k);
     closeSheet(); render();
     toast(cycleRough(d.k) ? 'Noté. Une version douce de ta séance t\'attend' : 'Ressenti noté');

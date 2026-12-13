@@ -5,9 +5,10 @@ import { cueOf, profileOf } from './plan.ts';
 import { roundTo } from './session.ts';
 import { backupSoon } from './sync.ts';
 import { IC, ic, showSheet, toast } from './ui.ts';
+import type { State, UiState } from './types.ts';
 
-/* Forme · core.js : Données, programme de départ, calculs (progression, échauffement, disques, repas).
-   Les fichiers js/*.js se chargent dans l'ordre d'index.html et partagent leurs variables. */
+/* Forme · core.ts : Données, programme de départ, calculs (progression, échauffement, disques, repas).
+   Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
 
 /* =========================================================
    Forme : ton coach de salle. Il te dit quoi faire, tu valides.
@@ -15,17 +16,18 @@ import { IC, ic, showSheet, toast } from './ui.ts';
    ========================================================= */
 
 export const KEY = 'forme.v3';
-/** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne, avec VERSION dans sw.js). */
-export const APP_VERSION = '0.9.4';
+/** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
+export const APP_VERSION = '0.9.5';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
-export const $ = (s) => document.querySelector(s);
+/** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
+export const $ = (s: string): any => document.querySelector(s);
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const z2 = (n) => String(n).padStart(2, '0');
 export const dk = (d = new Date()) => `${d.getFullYear()}-${z2(d.getMonth() + 1)}-${z2(d.getDate())}`;
 export const fromKey = (k) => new Date(k + 'T12:00:00');
 export const addDays = (k, n) => { const d = fromKey(k); d.setDate(d.getDate() + n); return dk(d); };
-export const daysBetween = (a, b) => Math.round((fromKey(b) - fromKey(a)) / 864e5);
+export const daysBetween = (a, b) => Math.round((fromKey(b).getTime() - fromKey(a).getTime()) / 864e5);
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 export const norm = (s) => String(s || '').trim().toLowerCase();
 /** Pour la recherche : sans accents ni majuscules (« pates » trouve « Pâtes »). */
@@ -33,7 +35,7 @@ export const fold = (s) => norm(s).normalize('NFD').replace(/[\u0300-\u036f]/g, 
 export const num = (v) => { if (v === '' || v == null) return null; const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n : null; };
 export const round1 = (n) => Math.round(n * 10) / 10;
 export const kg = (n) => String(round1(n)).replace('.', ',');
-export const fmtDate = (k, opts = { weekday: 'short', day: 'numeric', month: 'short' }) => fromKey(k).toLocaleDateString('fr-FR', opts);
+export const fmtDate = (k, opts: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short' }) => fromKey(k).toLocaleDateString('fr-FR', opts);
 /** Durée parlante : « 55 min », « 1 h 05 ». */
 export const fmtMin = (sec) => { const m = Math.max(1, Math.round((sec || 0) / 60)); return m >= 60 ? `${Math.floor(m / 60)} h ${z2(m % 60)}` : `${m} min`; };
 export const fmtDur = (sec) => { sec = Math.max(0, Math.round(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60; return h ? `${h}:${z2(m)}:${z2(s)}` : `${m}:${z2(s)}`; };
@@ -160,7 +162,7 @@ export const CATALOG = {
   ],
 };
 /** Fiche catalogue d'un exercice (nom exact ou approché), ou null. */
-export const catalogOf = (name) => { for (const [g, list] of Object.entries(CATALOG)) { const c = list.find(([n]) => norm(n) === norm(name)); if (c) return { g, name: c[0], min: c[1], reps: c[2], max: c[3], inc: c[4], equip: c[5], pattern: c[6], bw: c[7] === 'bw', lv: lvOf(c) }; } return null; };
+export const catalogOf = (name) => { for (const [g, list] of Object.entries<any>(CATALOG)) { const c = list.find(([n]) => norm(n) === norm(name)); if (c) return { g, name: c[0], min: c[1], reps: c[2], max: c[3], inc: c[4], equip: c[5], pattern: c[6], bw: c[7] === 'bw', lv: lvOf(c) }; } return null; };
 /** Matériel disponible selon le lieu d'entraînement (profil) : les codes du catalogue autorisés. */
 export const EQUIP_SETS = { gym: 'mbdwg', home: 'dwe', bw: 'we' };
 
@@ -183,7 +185,7 @@ export const LV = {
 export const lvOf = (c) => LV[c[0]] ?? ({ m: 1, e: 1, b: 2, g: 3, w: 2 }[c[5]] ?? (c[6] === 'iso' || c[6] === 'calf' ? 1 : 2));
 /* Articulations : sauts, appuis tête en bas, épaules en extension forcée, dos chargé en flexion. Écartés d'un programme
    à partir de 60 ans, et dès 45 ans pour un débutant ; restent possibles à la main (Remplacer, Profil). */
-export const JOINT = new Set(['Squat sauté', 'Pistol squat assisté', 'Nordic curl', 'Dips (barres parallèles)', 'Dips sur banc', 'Pompes piquées (pike push-up)', 'Pompes piquées pieds surélevés',
+export const JOINT = new Set<any>(['Squat sauté', 'Pistol squat assisté', 'Nordic curl', 'Dips (barres parallèles)', 'Dips sur banc', 'Pompes piquées (pike push-up)', 'Pompes piquées pieds surélevés',
   'Pompes déclinées (pieds surélevés)', 'Good morning barre', 'Soulevé de terre', 'Relevés de jambes', 'Barre au front (EZ)', 'Développé militaire barre', 'Front squat', 'Extension triceps haltère nuque']);
 /** Difficulté maximale d'un profil, et s'il faut ménager les articulations. */
 export function capacityOf(p) {
@@ -326,8 +328,8 @@ export function bodyDefs() {
   const view = (v) => {
     const Z = BODY_Z[v];
     return `<g id="bd-${v}h"><path d="${torso}" ${skin}/><path d="${arm}" ${skin}/>
-      <g clip-path="url(#bd-ct)">${Object.entries(Z.body).map(zone).join('')}${line(Z.lines)}</g>
-      <g clip-path="url(#bd-ca)">${Object.entries(Z.arm).map(zone).join('')}${line(Z.armLines)}</g></g>
+      <g clip-path="url(#bd-ct)">${Object.entries<any>(Z.body).map(zone).join('')}${line(Z.lines)}</g>
+      <g clip-path="url(#bd-ca)">${Object.entries<any>(Z.arm).map(zone).join('')}${line(Z.armLines)}</g></g>
       <g id="bd-${v}"><rect x="49.4" y="24" width="1.2" height="90" ${skin}/><use href="#bd-${v}h"/><use href="#bd-${v}h" transform="${BODY_MIRROR}"/><path d="${smoothPath(SIL_HEAD)}" ${skin}/></g>`;
   };
   return `<svg id="body-defs" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -337,7 +339,7 @@ export const BODY_VB = '11 1 78 215';
 /** Silhouette d'une vue ; colors = { zone: couleur CSS } pour les zones à colorer (les autres restent neutres). */
 export function bodySvg(view, colors = {}, viewBox = BODY_VB) {
   if (!document.getElementById?.('body-defs')?.id) document.body?.insertAdjacentHTML?.('afterbegin', bodyDefs());
-  const style = Object.entries(colors).map(([z, c]) => `--z-${z}:${c}`).join(';');
+  const style = Object.entries<any>(colors).map(([z, c]) => `--z-${z}:${c}`).join(';');
   return `<svg class="bodyfig" viewBox="${viewBox}" style="${style}" aria-hidden="true"><use href="#bd-${view}"/></svg>`;
 }
 /* Cadrage des petites icônes : on zoome sur la région du muscle pour qu'il reste lisible à 28 px. */
@@ -372,8 +374,8 @@ export function newExercise(name) {
 }
 
 export function exListHTML(q = '') {
-  const f = fold(q), inTpl = new Set((tplById(UI.editTpl)?.exercises || []).map((x) => norm(x.name)));
-  const out = Object.entries(CATALOG).map(([g, list]) => {
+  const f = fold(q), inTpl = new Set<any>((tplById(UI.editTpl)?.exercises || []).map((x) => norm(x.name)));
+  const out = Object.entries<any>(CATALOG).map(([g, list]) => {
     const rows = list.filter(([n]) => !f || fold(n).includes(f) || fold(g).includes(f));
     if (!rows.length) return '';
     return `<div class="ex-group"><div class="ex-group-head">${muscleBadge(g, 26)}<b>${g}</b></div>
@@ -431,8 +433,8 @@ export function defaults() {
     meals: {},      // { 'AAAA-MM-JJ': [{ id, name, kcal, p, slot }] }
     measures: [],   // { date, arm, chest, waist, thigh } en cm, une fois par mois environ
     activities: {}, // { 'AAAA-MM-JJ': [{ id, sport, name, min, int, kcal, own }] } : sports en plus du programme
-    social: { pid: uid(), challenges: [], friends: [] },   // défis et résumés d'amis reçus par lien (voir social.js)
-    cycle: { on: false },   // cycle menstruel (voir cycle.js) : { on, mode, len, plen, periods: [{ s, e }], log: { 'AAAA-MM-JJ': { flow, sym, en } } }
+    social: { pid: uid(), challenges: [], friends: [] },   // défis et résumés d'amis reçus par lien (voir social.ts)
+    cycle: { on: false },   // cycle menstruel (voir cycle.ts) : { on, mode, len, plen, periods: [{ s, e }], log: { 'AAAA-MM-JJ': { flow, sym, en } } }
     onboarded: false,
   };
 }
@@ -477,7 +479,7 @@ export function hydrate(d) {
     social: { ...base.social, ...(d.social && typeof d.social === 'object' ? d.social : {}) }, cycle: d.cycle && typeof d.cycle === 'object' ? d.cycle : { on: false }, onboarded: d.onboarded ?? true });
 }
 
-export let S = load();
+export let S: State = load();
 /** Remplace tout l'état (nouvelle installation, sauvegarde reprise, données effacées). */
 export function setS(v) { S = v; }
 /** Compteur de modifications : une page d'onglet gardée en mémoire n'est réutilisée que si rien n'a changé depuis. */
@@ -490,14 +492,14 @@ export function save() {
       if (prev && readStore(KEY)) { localStorage.setItem(BAK, prev); localStorage.setItem(BAK_DAY, dk()); }
     }
     localStorage.setItem(KEY, JSON.stringify(S));
-    if (typeof backupSoon === 'function') backupSoon();   // sauvegarde en ligne, si un compte est connecté (sync.js)
+    if (typeof backupSoon === 'function') backupSoon();   // sauvegarde en ligne, si un compte est connecté (sync.ts)
   } catch (e) {
     // mémoire du navigateur pleine : on prévient au lieu de perdre la saisie en silence
     if (typeof toast === 'function') toast('Mémoire pleine : exporte une sauvegarde dans Profil › Réglages › Données');
   }
 }
 
-export const UI = { tab: 'home', open: null, summary: null, statEx: '', editTpl: null, lastOpen: null, justSet: null, rank: false };
+export const UI: UiState = { tab: 'home', open: null, summary: null, statEx: '', editTpl: null, lastOpen: null, justSet: null, rank: false };
 
 /* ---------------- Calculs ---------------- */
 
@@ -574,7 +576,7 @@ export function openPlates(i) {
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin-top:4px">${esc(it.name)} · ${kg(it.w)} kg</p>
     ${cur !== 'none' && it.w ? platesHTML(it.w, cur, true) : ''}
     <div class="section-label">Avec quoi tu charges ?</div>
-    ${Object.entries(BARS).map(([k, b]) => `<button class="block choice ${k === cur ? 'on' : ''}" data-action="plate-type" data-i="${i}" data-t="${k}"><b>${b.label}</b><span class="small muted">${b.sub}</span></button>`).join('')}
+    ${Object.entries<any>(BARS).map(([k, b]) => `<button class="block choice ${k === cur ? 'on' : ''}" data-action="plate-type" data-i="${i}" data-t="${k}"><b>${b.label}</b><span class="small muted">${b.sub}</span></button>`).join('')}
     <button class="plain block" data-action="sheet-close" style="margin-top:8px">Fermer</button>`;
   showSheet();
 }
@@ -643,8 +645,8 @@ export const SPORTS = [
   ['hike', 'Randonnée', 6, 'steps'], ['climb', 'Escalade', 7.5, 'up'], ['dance', 'Danse', 5.5, 'heart'], ['yoga', 'Yoga, pilates, étirements', 2.8, 'heart'],
   ['cardio', 'Cardio, HIIT, rameur', 8, 'flame'], ['ski', 'Ski, glisse', 7, 'up'], ['work', 'Travaux, jardinage, déménagement', 4.5, 'dumbbell'],
 ];
-export const SPORT = Object.fromEntries(SPORTS.map(([k, name, met, icon]) => [k, { k, name, met, icon }]));
-export const INTENSITY = { easy: { name: 'Tranquille', f: 0.75 }, mid: { name: 'Normal', f: 1 }, hard: { name: 'Intense', f: 1.25 } };
+export const SPORT: Record<string, any> = Object.fromEntries(SPORTS.map(([k, name, met, icon]) => [k, { k, name, met, icon }]));
+export const INTENSITY: Record<string, { name: string; f: number }> = { easy: { name: 'Tranquille', f: 0.75 }, mid: { name: 'Normal', f: 1 }, hard: { name: 'Intense', f: 1.25 } };
 export const actsOf = (d) => S.activities?.[d] || [];
 export const actKcalOf = (d) => actsOf(d).reduce((s, a) => s + (a.kcal || 0), 0);
 /** Calories d'une activité : MET × intensité, au poids actuel. */
@@ -654,7 +656,7 @@ export function sportKcal(sport, minutes, intensity = 'mid', bodyKg = weightStat
 }
 export const metKcalNet = (met, bodyKg, minutes) => Math.max(0, Math.round((met - 1) * bodyKg * minutes / 60));
 /** Objectif de calories d'un jour : la base + ce que les activités en plus ont brûlé. */
-export const kcalGoalOf = (d) => (typeof mamaKcal === 'function' ? mamaKcal(d) ?? S.settings.kcal : S.settings.kcal) + actKcalOf(d);   // grossesse, allaitement : js/mama.js
+export const kcalGoalOf = (d) => (typeof mamaKcal === 'function' ? mamaKcal(d) ?? S.settings.kcal : S.settings.kcal) + actKcalOf(d);   // grossesse, allaitement : js/mama.ts
 
 export function foodStatus(d) {
   if (S.food[d]) return S.food[d];
@@ -668,7 +670,7 @@ export function foodStatus(d) {
 /** Tous les jours avec un statut calories : { date: 'ok' | 'mid' | 'no' } */
 export function foodMap() {
   const out = {};
-  for (const d of new Set([...Object.keys(S.food), ...Object.keys(S.meals || {})])) { const v = foodStatus(d); if (v) out[d] = v; }
+  for (const d of new Set<any>([...Object.keys(S.food), ...Object.keys(S.meals || {})])) { const v = foodStatus(d); if (v) out[d] = v; }
   return out;
 }
 
@@ -684,16 +686,16 @@ export function foodWeek(k = dk()) {
  * On ne propose de changer l'objectif qu'au plus une fois toutes les 2 semaines.
  */
 export function nutritionAdvice(base = nutritionAdviceBase) {
-  // cycle (js/cycle.js) : plus de règles depuis 3 mois = jamais de déficit proposé ; rétention d'eau = on ne juge pas la balance
+  // cycle (js/cycle.ts) : plus de règles depuis 3 mois = jamais de déficit proposé ; rétention d'eau = on ne juge pas la balance
   if (typeof cycleRedFlag === 'function' && cycleRedFlag()) return { tone: 'warn', text: 'Pas de règles depuis plus de 3 mois : parles-en à un médecin. Manger trop peu pour ce que l\'on dépense est une cause fréquente chez les sportives. Forme ne te proposera pas de baisser tes calories.', action: 'cycle-open', label: 'Voir mon cycle' };
-  // grossesse, début du post-partum, allaitement : calories fixées par js/mama.js, pas de conseil fondé sur la balance
+  // grossesse, début du post-partum, allaitement : calories fixées par js/mama.ts, pas de conseil fondé sur la balance
   if (typeof mamaKcal === 'function' && mamaKcal(dk()) != null) {
     const g = pregGain();
     if (g && g.gained > g.hi + 1) return { tone: 'info', text: `Ta prise de poids (${kg(g.gained)} kg) est au-dessus du repère à ce terme (${kg(g.lo)} à ${kg(g.hi)} kg). Parles-en à ta sage-femme : pas de régime pendant la grossesse.` };
     if (g && g.gained < g.lo - 1) return { tone: 'info', text: `Ta prise de poids (${kg(g.gained)} kg) est sous le repère à ce terme (${kg(g.lo)} à ${kg(g.hi)} kg). Parles-en à ta sage-femme, et vérifie que tu manges assez pour ton activité.` };
     return null;
   }
-  const adv = base();
+  const adv: any = base();
   if (adv?.action === 'kcal-down' && typeof cycleWater === 'function' && cycleWater()) return { tone: 'info', text: 'Ton poids monte, mais tu es dans les jours de rétention d\'eau (avant et au début des règles) : ce n\'est pas du gras. On refait le point après tes règles.' };
   return adv;
 }
@@ -718,9 +720,9 @@ export function nutritionAdviceBase() {
 
 /** Évolution de chaque exercice : charge de la 1re séance → charge prescrite aujourd'hui. */
 export function progressList() {
-  const first = new Map();
+  const first = new Map<any, any>();
   for (const s of S.sessions) for (const r of s.results) if (r.w && !first.has(norm(r.name))) first.set(norm(r.name), r.w);
-  const seen = new Set(), out = [];
+  const seen = new Set<any>(), out = [];
   for (const t of S.templates) for (const x of t.exercises) {
     const n = norm(x.name);
     if (seen.has(n) || !first.has(n) || !x.w) continue;

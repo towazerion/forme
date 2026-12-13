@@ -4,9 +4,9 @@ import { MUSCLES, S, addDays, daysBetween, dk, esc, fmtDate, fromKey, groupOf, m
 import { repsOf, shortGroup } from './session.ts';
 import { ic } from './ui.ts';
 
-/* Forme · stats.js : chiffres d'activité (volume, séries par muscle, calendrier, mois, badges).
+/* Forme · stats.ts : chiffres d'activité (volume, séries par muscle, calendrier, mois, badges).
    Uniquement des calculs à partir des séances enregistrées : rien n'est stocké en plus.
-   Les fichiers js/*.js se chargent dans l'ordre d'index.html et partagent leurs variables. */
+   Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
 
 export const counted = (r) => r.outcome && r.outcome !== 'skip';
 /** Séries réellement faites dans une séance. */
@@ -39,14 +39,14 @@ export function muscleSets(from, to = dk()) {
 }
 /** Groupes travaillés par le programme (pour montrer aussi ceux à 0). */
 export function programGroups() {
-  const set = new Set();
+  const set = new Set<any>();
   for (const t of S.templates) if (t.rotation) for (const x of t.exercises) { const g = groupOf(x.name); if (g) set.add(shortGroup(g)); }
   return Object.keys(MUSCLE_RANGE).filter((k) => set.has(k));
 }
 export function muscleVolumeCard() {
   const from = addDays(dk(), -6);
   const sets = muscleSets(from);
-  const groups = [...new Set([...programGroups(), ...Object.keys(sets)])].filter((g) => MUSCLE_RANGE[g]);
+  const groups = [...new Set<any>([...programGroups(), ...Object.keys(sets)])].filter((g) => MUSCLE_RANGE[g]);
   if (!groups.length) return '';
   const max = Math.max(22, ...groups.map((g) => sets[g] || 0));
   const row = (g) => {

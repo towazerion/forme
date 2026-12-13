@@ -6,13 +6,14 @@ import { go, renderTabs } from './main.ts';
 import { emblem, rankOf, rankState } from './rank.ts';
 import { rankView, sessionView, summaryView } from './session.ts';
 import { buzz } from './ui.ts';
+import type { Ev } from './types.ts';
 
-/* Forme · render.js : Graphiques, rendu et navigation entre les écrans.
-   Les fichiers js/*.js se chargent dans l'ordre d'index.html et partagent leurs variables. */
+/* Forme · render.ts : Graphiques, rendu et navigation entre les écrans.
+   Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
 
 /* ---------- Graphiques (canvas, sans dépendance) ---------- */
 export function chart(id, o) {
-  const c = document.getElementById(id);
+  const c = document.getElementById(id) as HTMLCanvasElement;
   if (!c) return;
   const css = getComputedStyle(document.documentElement);
   const col = (v) => (v.startsWith('--') ? css.getPropertyValue(v).trim() : v);
@@ -79,10 +80,9 @@ export const pageValid = (k) => { const c = k && PAGES[k]; return !!c && c.v ===
 
 /** anim : 'fwd' | 'back' (glissement latéral), 'up' (entrée en séance), 'zoom' ; null = simple mise à jour */
 export function render(scrollTop = false, anim = null) {
-  if (typeof syncGate === 'function') syncGate();   // compte obligatoire : écran de connexion par-dessus (friends.js)
+  if (typeof syncGate === 'function') syncGate();   // compte obligatoire : écran de connexion par-dessus (friends.ts)
   const v = $('#view'), key = pageKey(), leaving = LAST.key !== key;
   if (leaving && LAST.key) SCROLL[LAST.key] = window.scrollY;
-  const lateral = anim === 'fwd' || anim === 'back';
   let gone = null;
   if (leaving && LAST.key) { gone = [...v.childNodes]; gone.forEach((n) => n.remove()); }
   if (leaving && LAST.key && gone && gone.length) PAGES[LAST.key] = { nodes: gone, v: LAST.v, day: LAST.day };
@@ -130,7 +130,7 @@ export function render(scrollTop = false, anim = null) {
   }
   if (!inSession && !UI.rank && !reused) AFTER[UI.tab]?.();
   renderTabs();
-  document.querySelectorAll('[data-since]').forEach((el) => { el.textContent = fmtDur((Date.now() - +el.dataset.since) / 1000); });
+  document.querySelectorAll<HTMLInputElement>('[data-since]').forEach((el) => { el.textContent = fmtDur((Date.now() - +el.dataset.since) / 1000); });
   if (!reused) countUp();
   ambient();
   mountSpin();
@@ -141,14 +141,14 @@ export function render(scrollTop = false, anim = null) {
 
 /** Les chiffres qui changent défilent de l'ancienne valeur à la nouvelle (data-from). */
 export function countUp(root = document) {
-  const els = [...root.querySelectorAll('[data-from]')];
+  const els = [...root.querySelectorAll<HTMLInputElement>('[data-from]')];
   if (!els.length || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const jobs = els.map((el) => ({ el, a: +el.dataset.from, b: +el.textContent.replace(/\s/g, ''), sp: el.dataset.fmt === 'sp' }));
   els.forEach((el) => el.removeAttribute('data-from'));
   const t0 = performance.now(), D = 650;
   const step = (t) => {
     const k = Math.max(0, Math.min(1, (t - t0) / D)), e = 1 - (1 - k) ** 3;   // le 1er instant peut précéder t0 : pas de valeur négative
-    for (const j of jobs) { const v = Math.round(j.a + (j.b - j.a) * e); j.el.textContent = j.sp ? v.toLocaleString('fr-FR') : v; }
+    for (const j of jobs) { const v = Math.round(j.a + (j.b - j.a) * e); j.el.textContent = j.sp ? v.toLocaleString('fr-FR') : String(v); }
     if (k < 1) requestAnimationFrame(step);
   };
   requestAnimationFrame(step);
@@ -165,8 +165,8 @@ export function releasePress(cancel = false) {
   const wait = cancel ? 0 : Math.max(0, 120 - (performance.now() - pressT));
   setTimeout(() => el.classList.remove('pressed'), wait);
 }
-document.addEventListener('pointerdown', (e) => {
-  const el = e.target.closest?.(PRESS);
+document.addEventListener('pointerdown', (e: Ev) => {
+  const el = e.target.closest?.<HTMLButtonElement>(PRESS);
   if (!el || el.disabled) return;
   releasePress(true);
   pressEl = el; pressT = performance.now(); pressX = e.clientX; pressY = e.clientY;
@@ -174,7 +174,7 @@ document.addEventListener('pointerdown', (e) => {
   el.style.setProperty('--px', `${e.clientX - r.left}px`); el.style.setProperty('--py', `${e.clientY - r.top}px`);
   el.classList.add('pressed');
 }, { passive: true });
-document.addEventListener('pointermove', (e) => { if (pressEl && Math.hypot(e.clientX - pressX, e.clientY - pressY) > 10) releasePress(true); }, { passive: true });
+document.addEventListener('pointermove', (e: Ev) => { if (pressEl && Math.hypot(e.clientX - pressX, e.clientY - pressY) > 10) releasePress(true); }, { passive: true });
 document.addEventListener('pointerup', () => releasePress(), { passive: true });
 document.addEventListener('pointercancel', () => releasePress(true), { passive: true });
 window.addEventListener('scroll', () => releasePress(true), { passive: true });
@@ -182,7 +182,6 @@ window.addEventListener('scroll', () => releasePress(true), { passive: true });
 /* =========================================================
    Pages : couleurs par page, et balayage au doigt d'un onglet à l'autre
    ========================================================= */
-export const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Couleurs d'une page, posées sur la page elle-même (la copie qui s'en va et l'aperçu gardent donc les leurs). */
 export function pageColors(el, cols) {
   if (!el || !cols) return;
@@ -213,13 +212,13 @@ export function inHScroll(el) {
   return false;
 }
 if (typeof document !== 'undefined' && document.addEventListener) {
-  document.addEventListener('touchstart', (e) => {
+  document.addEventListener('touchstart', (e: Ev) => {
     SW.ok = e.touches.length === 1 && swipeAllowed(e.target);
     if (!SW.ok) return;
     const t = e.touches[0];
     Object.assign(SW, { x0: t.clientX, y0: t.clientY, t0: performance.now() });
   }, { passive: true });
-  document.addEventListener('touchend', (e) => {
+  document.addEventListener('touchend', (e: Ev) => {
     if (!SW.ok || e.changedTouches.length !== 1) return;
     SW.ok = false;
     const t = e.changedTouches[0], dx = t.clientX - SW.x0, dy = t.clientY - SW.y0;

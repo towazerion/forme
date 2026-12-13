@@ -19,13 +19,14 @@ import { shareSend, shareSession } from './share.ts';
 import { ACTIONS_SOCIAL, handleIncoming, incomingFromUrl } from './social.ts';
 import { photoForget, photoSync } from './sync.ts';
 import { SH, applyTheme, buzz, closeSheet, ic, keepAwake, openChoices, openStepper, renderStep, shiftTimer, showSheet, startRest, stopTimer, toast } from './ui.ts';
+import type { Ev } from './types.ts';
 
-/* Forme · main.js : Présentation, actions (data-action) et démarrage de l'app.
-   Les fichiers js/*.js se chargent dans l'ordre d'index.html et partagent leurs variables. */
+/* Forme · main.ts : Présentation, actions (data-action) et démarrage de l'app.
+   Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
 
 /* ---------------- Démarrage guidé ----------------
    Lumi pose 6 questions (objectif, toi, niveau, matériel, cardio, rythme) et construit le programme, les calories,
-   les protéines et l'objectif de poids (js/plan.js). On relance le même parcours depuis Profil
+   les protéines et l'objectif de poids (js/plan.ts). On relance le même parcours depuis Profil
    (« Refaire mon programme ») : les réponses sont pré-remplies. */
 export const OB_STEPS = ['hello', 'goal', 'you', 'level', 'equip', 'cardio', 'rhythm', 'plan'];
 /** Brouillon des réponses, pré-rempli avec ce qu'on sait déjà. */
@@ -35,7 +36,7 @@ export function obDraft() {
     level: p.level, equip: p.equip, days: p.days, minutes: p.minutes, daily: p.daily || 'sit', goalKg: null, months: 6,
     // jamais choisi : rien par défaut, le choix est proposé selon l'objectif (voir obCardio)
     cardio: S.settings.profile?.cardio || null, cardioAct: p.cardioAct || 'walk', cardioLv: p.cardioLv ?? 0, cardioDays: p.cardioDays || 1,
-    // cycle menstruel (js/cycle.js) : proposé si « Femme » ; null = pas encore répondu
+    // cycle menstruel (js/cycle.ts) : proposé si « Femme » ; null = pas encore répondu
     cycle: S.cycle?.on ? S.cycle.mode || 'natural' : S.cycle?.asked ? 'off' : null, lastPeriod: cyPeriods().slice(-1)[0]?.s || '',
     plen: S.cycle?.plen || CY.plen, len: S.cycle?.len || CY.len };
 }
@@ -56,7 +57,7 @@ export const obProfile = (d) => ({ goal: d.goal, sex: d.sex, age: d.age, height:
 export function obChoice(key, val, cur, html) { return `<button class="ob-choice ${cur === val ? 'on' : ''}" data-action="ob-set" data-k="${key}" data-v="${esc(val)}">${html}${cur === val ? `<span class="ob-tick">${ic('check')}</span>` : ''}</button>`; }
 export function obStepHTML(step, d) {
   if (step === 'hello') return `<div class="ob-hello"><div class="ob-lumi" data-lumi>${lumi('happy', 150, 'bob')}</div></div>`;
-  if (step === 'goal') return `<div class="ob-grid">${Object.entries(GOALS).map(([k, g]) => obChoice('goal', k, d.goal, `<span class="ob-ic">${ic(g.icon)}</span><b>${g.name}</b>`)).join('')}</div>
+  if (step === 'goal') return `<div class="ob-grid">${Object.entries<any>(GOALS).map(([k, g]) => obChoice('goal', k, d.goal, `<span class="ob-ic">${ic(g.icon)}</span><b>${g.name}</b>`)).join('')}</div>
     <p class="ob-note">${esc(GOALS[d.goal].desc)}</p>`;
   if (step === 'you') return `<div class="ob-form">
       <input id="ob-name" maxlength="20" placeholder="Ton prénom ou pseudo" value="${esc(d.name)}" autocomplete="nickname">
@@ -77,16 +78,16 @@ export function obStepHTML(step, d) {
         <div><span>Cycle habituel</span><span class="ob-step"><button class="icon" data-action="ob-cy" data-k="len" data-d="-1" aria-label="Un jour de moins">${ic('minus')}</button><b>${d.len}<small> j</small></b><button class="icon" data-action="ob-cy" data-k="len" data-d="1" aria-label="Un jour de plus">${ic('plus')}</button></span></div>
       </div><p class="ob-note">Une estimation suffit : Forme apprend ensuite de tes vrais cycles.</p>` : ''}
       <p class="ob-note">${d.cycle && d.cycle !== 'off' ? 'Forme adaptera ta séance à ton ressenti, t\'aidera pour le fer et l\'assiette, et te signalera ce qui mérite un médecin. Données de santé : elles ne quittent jamais ton téléphone.' : 'Facultatif : Forme peut tenir compte de ton cycle (séance du jour, assiette, signaux de santé). Modifiable dans Profil.'}</p>` : ''}</div>`;
-  if (step === 'level') return `<div class="ob-list">${Object.entries(LEVELS).map(([k, l]) => obChoice('level', k, d.level, `<span class="grow"><b>${l.name}</b><small>${l.sub}</small></span>`)).join('')}</div>`;
-  if (step === 'equip') return `<div class="ob-list">${Object.entries(EQUIPS).map(([k, l]) => obChoice('equip', k, d.equip, `<span class="grow"><b>${l.name}</b><small>${l.sub}</small></span>`)).join('')}</div>`;
+  if (step === 'level') return `<div class="ob-list">${Object.entries<any>(LEVELS).map(([k, l]) => obChoice('level', k, d.level, `<span class="grow"><b>${l.name}</b><small>${l.sub}</small></span>`)).join('')}</div>`;
+  if (step === 'equip') return `<div class="ob-list">${Object.entries<any>(EQUIPS).map(([k, l]) => obChoice('equip', k, d.equip, `<span class="grow"><b>${l.name}</b><small>${l.sub}</small></span>`)).join('')}</div>`;
   if (step === 'cardio') {
     const mode = obCardio(d), act = CARDIO[d.cardioAct] ? d.cardioAct : 'walk', pf = obProfile(d);
     const plan = cardioPlan(pf), gentle = capacityOf(pf).gentle;
     return `<div class="ob-form">
-      <div class="ob-list compact">${Object.entries(CARDIO_MODES).map(([k, m]) => obChoice('cardio', k, mode, `<span class="grow"><b>${m.name}</b><small>${m.sub}</small></span>`)).join('')}</div>
+      <div class="ob-list compact">${Object.entries<any>(CARDIO_MODES).map(([k, m]) => obChoice('cardio', k, mode, `<span class="grow"><b>${m.name}</b><small>${m.sub}</small></span>`)).join('')}</div>
       ${mode === 'none' ? '<p class="ob-note">Tu pourras en ajouter plus tard : Profil › Programme › Nouvelle séance › Cardio.</p>' : `
       <div class="ob-lab">Ton activité</div>
-      <div class="ob-acts">${Object.entries(CARDIO).map(([k, a]) => `<button class="ob-act ${act === k ? 'on' : ''}" data-action="ob-set" data-k="cardioAct" data-v="${k}">${ic(a.icon)}<b>${esc(a.name)}</b><small>${esc(a.sub)}</small></button>`).join('')}</div>
+      <div class="ob-acts">${Object.entries<any>(CARDIO).map(([k, a]) => `<button class="ob-act ${act === k ? 'on' : ''}" data-action="ob-set" data-k="cardioAct" data-v="${k}">${ic(a.icon)}<b>${esc(a.name)}</b><small>${esc(a.sub)}</small></button>`).join('')}</div>
       <div class="ob-lab">Ta forme en cardio</div>
       <div class="ob-list compact">${CARDIO_LV.map((l, i) => obChoice('cardioLv', String(i), String(d.cardioLv ?? 0), `<span class="grow"><b>${l.name}</b><small>${l.sub}</small></span>`)).join('')}</div>
       ${mode === 'add' ? `<div class="ob-lab">Séances de cardio par semaine</div><div class="chips ob-chips">${[1, 2].map((n) => `<button class="chip ${(d.cardioDays || 1) === n ? 'on' : ''}" data-action="ob-set" data-k="cardioDays" data-v="${n}">${n}</button>`).join('')}</div>` : ''}
@@ -101,7 +102,7 @@ export function obStepHTML(step, d) {
       <p class="ob-note">${mode === 'main' ? `${sp.cardio} séance${sp.cardio > 1 ? 's' : ''} de cardio${sp.renfo ? ` et ${sp.renfo} de renforcement (30 min, tout le corps) pour garder ton muscle` : ''}.`
         : `${d.days <= 3 ? 'Des séances complètes : tout le corps à chaque fois.' : d.days === 4 ? 'Haut et bas du corps en alternance.' : d.days === 5 ? 'Haut, bas, puis pousser, tirer, jambes.' : 'Pousser, tirer, jambes, deux fois.'}${mode === 'add' ? ` Plus ${sp.cardio} séance${sp.cardio > 1 ? 's' : ''} de cardio : ${d.days + sp.cardio} par semaine en tout.` : ''}`}${mode !== 'none' ? ' Le temps par séance limite aussi la durée du cardio.' : ''}</p>
       <div class="ob-lab">Ta journée, hors sport</div>
-      <div class="ob-list compact">${Object.entries(DAILY).map(([k, l]) => obChoice('daily', k, d.daily, `<span class="grow"><b>${l.name}</b><small>${l.sub}</small></span>`)).join('')}</div>
+      <div class="ob-list compact">${Object.entries<any>(DAILY).map(([k, l]) => obChoice('daily', k, d.daily, `<span class="grow"><b>${l.name}</b><small>${l.sub}</small></span>`)).join('')}</div>
       <p class="ob-note">Tes autres sports (foot, course, vélo…) se notent le jour même dans Nutrition : ils s'ajoutent à tes calories de ce jour-là.</p></div>`;
   }
   // plan : le récap de ce qui sera créé
@@ -117,7 +118,7 @@ export function obStepHTML(step, d) {
     <div class="ob-sec"><div class="ob-lab">${tpls.length} séances par semaine · ${esc(EQUIPS[d.equip].name.toLowerCase())}</div>
       ${tpls.map((t, i) => (t.cardio ? `<button class="ob-tpl ${d.openTpl === i ? 'open' : ''}" data-action="ob-tpl" data-i="${i}"><span class="grow"><b>${esc(t.name)}</b><small>cardio · ${stageLabel(t.cardio)} · ${tplDuration(t)} min</small></span><span class="mrow"><span class="cd-ic sm">${ic(CARDIO[trackOf(t.cardio.track).act].icon)}</span></span>${ic('chevR', 'chev')}</button>
         ${d.openTpl === i ? `<div class="ob-exs"><div><span class="grow">${esc(stageTxt(t.cardio.track, t.cardio.stage))}</span></div>${timelineHTML(trackBlocks(t.cardio.track, t.cardio.stage))}</div>` : ''}`
-        : `<button class="ob-tpl ${d.openTpl === i ? 'open' : ''}" data-action="ob-tpl" data-i="${i}"><span class="grow"><b>${esc(t.name)}</b><small>${t.exercises.length} exercices · ~${tplMinutes(t.exercises)} min</small></span><span class="mrow">${[...new Set(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))].slice(0, 4).map((gr) => muscleBadge(gr, 22)).join('')}</span>${ic('chevR', 'chev')}</button>
+        : `<button class="ob-tpl ${d.openTpl === i ? 'open' : ''}" data-action="ob-tpl" data-i="${i}"><span class="grow"><b>${esc(t.name)}</b><small>${t.exercises.length} exercices · ~${tplMinutes(t.exercises)} min</small></span><span class="mrow">${[...new Set<any>(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))].slice(0, 4).map((gr) => muscleBadge(gr, 22)).join('')}</span>${ic('chevR', 'chev')}</button>
         ${d.openTpl === i ? `<div class="ob-exs">${t.exercises.map((x) => `<div><span class="grow">${esc(x.name)}</span><b>${x.sets} × ${x.min === x.max ? x.reps : `${x.min}-${x.max}`}${x.bw ? '' : ' <small>kg</small>'}</b></div>`).join('')}</div>` : ''}`)).join('')}
       ${tpls.some((t) => !t.cardio) ? `<p class="ob-note">${esc(LEVELS[d.level].name)} : ${d.level === 'adv' ? '3 à 4 séries, barres et haltères d\'abord' : d.level === 'mid' ? '3 séries' : d.equip === 'gym' ? '2 à 3 séries, machines et mouvements simples' : '2 à 3 séries, mouvements simples'} · ${tpls.find((t) => !t.cardio).exercises.length} exercices par séance${d.goal === 'strength' ? ' · force : 4-6 reps et 150 s de repos sur les gros mouvements' : ''}. Touche une séance pour la voir.</p>` : '<p class="ob-note">Touche une séance pour la voir.</p>'}</div>
     ${n ? `<div class="ob-sec"><div class="ob-lab">Nutrition · ${esc(g.short.toLowerCase())}</div>
@@ -147,7 +148,7 @@ export function obRead(d) {
 export function renderOnboard(soft = false) {
   let el = $('#onboard');
   const prevCard = el?.querySelector('.ob-card'), keepScroll = soft && prevCard ? prevCard.scrollTop : 0;
-  if ((S.onboarded && !UI.obOpen) || gateNeeded()) { if (el) { el.classList.add('closing'); setTimeout(() => el.remove(), 350); } return; }   // compte d'abord (friends.js)
+  if ((S.onboarded && !UI.obOpen) || gateNeeded()) { if (el) { el.classList.add('closing'); setTimeout(() => el.remove(), 350); } return; }   // compte d'abord (friends.ts)
   if (!el) { el = document.createElement('div'); el.id = 'onboard'; el.className = 'onboard'; document.body.appendChild(el); UI.ob = UI.ob || 0; }
   UI.obP = UI.obP || obDraft();
   const k = UI.ob || 0, step = OB_STEPS[k], last = k === OB_STEPS.length - 1, d = UI.obP;
@@ -174,7 +175,7 @@ export function obFinish(apply) {
   obRead(d);
   if (d.name) S.settings.name = d.name;
   if (apply) applyPlan(obProfile(d), d.weight, d.goalKg, d.months, { keepProgram: false });
-  if (d.sex === 'f' && d.cycle) {   // cycle menstruel : réglé à la présentation (js/cycle.js)
+  if (d.sex === 'f' && d.cycle) {   // cycle menstruel : réglé à la présentation (js/cycle.ts)
     const c = cyc(); c.asked = true; c.on = d.cycle !== 'off';
     if (c.on) c.mode = d.cycle;
     if (c.on && d.cycle === 'natural') { c.plen = d.plen || CY.plen; c.len = d.len || CY.len; }
@@ -267,7 +268,7 @@ export const ACTIONS = {
     const i = +el.dataset.i, it = S.active.items[i];
     const name = it.orig || it.name, g = groupOf(name);
     const groups = g ? [g] : Object.keys(CATALOG);
-    const inSession = new Set(S.active.items.map((x) => norm(x.name)));
+    const inSession = new Set<any>(S.active.items.map((x) => norm(x.name)));
     const items = groups.flatMap((gr) => CATALOG[gr].filter(([n]) => !inSession.has(norm(n)) && norm(n) !== norm(name)).map(([n]) => {
       const st = exerciseSetup(n);
       return { action: 'swap-pick', data: { i, name: n }, html: `<b>${esc(n)}</b><span class="small muted">${g ? '' : `${gr} · `}${st.w ? `${kg(st.w)} kg` : st.bw ? 'poids du corps' : 'charge à choisir'}</span>` };
@@ -392,7 +393,7 @@ export const ACTIONS = {
     const commit = (actual = null) => {
       it.outcome = o; it.actual = actual; it.setsDone = it.sets;
       UI.open = null; UI.justDone = o === 'skip' ? null : +el.dataset.i; stopTimer(); buzz(40); save(); render(); UI.justDone = null;
-      document.querySelector('.ex-open')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      document.querySelector<HTMLInputElement>('.ex-open')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       if (o === 'done') toast(`${it.name} : validé`);
     };
     if (it.w == null && o !== 'skip') { toast('Choisis d\'abord la charge'); return; }
@@ -448,7 +449,7 @@ export const ACTIONS = {
     });
   },
 
-  'weigh-day': (el) => { UI.weighDay = el.dataset.d; document.querySelectorAll('[data-action="weigh-day"]').forEach((c) => c.classList.toggle('on', c === el)); const w = S.weights.find((x) => x.date === UI.weighDay); if (w) { SH.value = w.kg; renderStep(true); } },
+  'weigh-day': (el) => { UI.weighDay = el.dataset.d; document.querySelectorAll<HTMLInputElement>('[data-action="weigh-day"]').forEach((c) => c.classList.toggle('on', c === el)); const w = S.weights.find((x) => x.date === UI.weighDay); if (w) { SH.value = w.kg; renderStep(true); } },
   step: (el) => { SH.value = round1(Math.min(SH.max, Math.max(SH.min, SH.value + +el.dataset.d * SH.step))); renderStep(true); },
   'sheet-ok': () => { const fn = SH.onOk; closeSheet(); fn?.(SH.value); },
   'sheet-close': () => closeSheet(),
@@ -456,7 +457,7 @@ export const ACTIONS = {
   'timer-stop': () => stopTimer(),
 
   'edit-tpl': (el) => { UI.editTpl = el.dataset.id || null; UI.openX = null; render(true, UI.editTpl ? 'fwd' : 'back'); },
-  't-add': () => openChoices('Nouvelle séance', [...Object.entries(MODELS).map(([n, list]) => ({ action: 't-model', data: { m: n }, html: `<b>${esc(n)}</b><span class="mrow">${[...new Set(list.map(groupOf))].map((g) => muscleBadge(g, 22)).join('')}</span>` })),
+  't-add': () => openChoices('Nouvelle séance', [...Object.entries<any>(MODELS).map(([n, list]) => ({ action: 't-model', data: { m: n }, html: `<b>${esc(n)}</b><span class="mrow">${[...new Set<any>(list.map(groupOf))].map((g) => muscleBadge(g, 22)).join('')}</span>` })),
     { action: 't-cardio', html: `<b>${ic('heart', 'cd-ic-in')}Séance cardio</b><span class="small muted">Marche, course, vélo, elliptique, rameur ou corde, par paliers</span>` },
     { action: 't-model', data: { m: '' }, html: '<b>Séance vide</b><span class="small muted">Tu choisis tes exercices un par un</span>' }]),
   't-cardio': () => {
@@ -483,7 +484,7 @@ export const ACTIONS = {
     const nx = el.dataset.name ? newExercise(el.dataset.name) : E('Nouvel exercice', 3, [8, 10, 12], null, 2.5, 90);
     t.exercises.push(nx); UI.openX = nx.id;   // déplié : on vérifie ses réglages tout de suite
     closeSheet(); save(); render(); toast(el.dataset.name ? `${el.dataset.name} ajouté` : 'Exercice ajouté : renomme-le');
-    setTimeout(() => document.querySelector('#view .card:last-of-type')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
+    setTimeout(() => document.querySelector<HTMLInputElement>('#view .card:last-of-type')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
   },
   'x-del': (el) => { const a = tplById(UI.editTpl).exercises; if (confirm(`Retirer « ${a[+el.dataset.i].name} » ?`)) { a.splice(+el.dataset.i, 1); save(); render(); } },
   'x-up': (el) => { const a = tplById(UI.editTpl).exercises, i = +el.dataset.i; if (i < 1) return; [a[i - 1], a[i]] = [a[i], a[i - 1]]; save(); buzz(8); render(); },
@@ -502,7 +503,7 @@ export const ACTIONS = {
   'food-day': (el) => { const d = el.dataset.d; if (!d || d > dk()) return; UI.foodDay = d === dk() ? null : d; buzz(10); render(false, d < (UI.lastFoodDay || dk()) ? 'back' : 'fwd'); UI.lastFoodDay = d; },
   'meal-slot': (el) => {
     UI.mealSlot = el.dataset.s; buzz(10);
-    document.querySelectorAll('.chips .chip').forEach((c) => c.classList.toggle('on', c.dataset.s === UI.mealSlot));
+    document.querySelectorAll<HTMLInputElement>('.chips .chip').forEach((c) => c.classList.toggle('on', c.dataset.s === UI.mealSlot));
     const l = $('#meal-list'); if (l) { l.innerHTML = mealListHTML($('#meal-q')?.value || ''); l.scrollTop = 0; l.classList.remove('swap'); void l.offsetWidth; l.classList.add('swap'); }
   },
   'meal-pick': (el) => openPortion({ name: el.dataset.name, kcal: +el.dataset.kcal, p: +el.dataset.p, c: el.dataset.c != null ? +el.dataset.c : undefined, f: el.dataset.f != null ? +el.dataset.f : undefined, g: +el.dataset.g || 0, unit: el.dataset.u }),
@@ -598,7 +599,7 @@ export const ACTIONS = {
   },
 };
 
-    // cycle menstruel (cycle.js), grossesse et post-partum (mama.js)
+    // cycle menstruel (cycle.ts), grossesse et post-partum (mama.ts)
 
 /* ---------- Bouton Retour d'Android (et Échap au clavier) ----------
    Retour ferme d'abord ce qui est ouvert (feuille, fête, rang, édition d'une séance), puis ramène à l'accueil ;
@@ -638,11 +639,11 @@ export function showUpdate(worker) {
   const el = document.createElement('div');
   el.id = 'update'; el.className = 'update-bar';
   el.innerHTML = `<span>${ic('zap')}Nouvelle version prête</span><button class="primary">Mettre à jour</button>`;
-  el.querySelector('button').onclick = () => {
+  el.querySelector<HTMLInputElement>('button').onclick = () => {
     let done = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (!done) { done = true; location.reload(); } });
     worker.postMessage('skip');
-    el.querySelector('button').textContent = '…';
+    el.querySelector<HTMLInputElement>('button').textContent = '…';
   };
   document.body.appendChild(el);
 }
@@ -670,12 +671,12 @@ export async function forceUpdate(btn) {
 /** Démarrage de l'app : appelé par js/app.ts une fois tous les modules chargés. */
 export function boot() {
   Object.assign(ACTIONS, ACTIONS_SOCIAL, ACTIONS_FRIENDS, ACTIONS_AMIS);
-     // défis, liens (social.js) ; amis en ligne, compte (friends.js) ; onglet Amis (amis.js)
+     // défis, liens (social.ts) ; amis en ligne, compte (friends.ts) ; onglet Amis (amis.ts)
 
   Object.assign(ACTIONS, ACTIONS_CYCLE, ACTIONS_MAMA);
-  document.addEventListener('click', (ev) => {
+  document.addEventListener('click', (ev: Ev) => {
 
-    const el = ev.target.closest('[data-action]');
+    const el = ev.target.closest<HTMLInputElement>('[data-action]');
 
     if (!el || el.disabled) return;
 
@@ -686,7 +687,7 @@ export function boot() {
   });
   // Recherche en direct (repas, exercices)
 
-  document.addEventListener('input', (ev) => {
+  document.addEventListener('input', (ev: Ev) => {
 
     if (ev.target.id === 'meal-q') $('#meal-list').innerHTML = mealListHTML(ev.target.value);
 
@@ -707,7 +708,7 @@ export function boot() {
   });
   // Modifications : uniquement dans Réglages
 
-  document.addEventListener('change', (ev) => {
+  document.addEventListener('change', (ev: Ev) => {
 
     const t = ev.target;
 
@@ -737,9 +738,9 @@ export function boot() {
 
       // l'en-tête de la ligne suit, sans redessiner l'écran (le champ suivant garde le focus)
 
-      const head = t.closest?.('.xcard')?.querySelector('.xhead');
+      const head = t.closest?.('.xcard')?.querySelector<HTMLInputElement>('.xhead');
 
-      if (head) { head.querySelector('b').textContent = x.name; head.querySelector('.small').textContent = xSummary(x); }
+      if (head) { head.querySelector<HTMLInputElement>('b').textContent = x.name; head.querySelector<HTMLInputElement>('.small').textContent = xSummary(x); }
 
       return save();
 
@@ -769,9 +770,9 @@ export function boot() {
 
     if (t.dataset.remind) { remindCfg()[t.dataset.remind] = t.value; save(); return; }
 
-    if (t.dataset.cloud) return accountChange(t);   // compte en ligne (js/friends.js)
+    if (t.dataset.cloud) return accountChange(t);   // compte en ligne (js/friends.ts)
 
-    if (t.dataset.mama) return mamaChange(t);   // grossesse, post-partum (js/mama.js)
+    if (t.dataset.mama) return mamaChange(t);   // grossesse, post-partum (js/mama.ts)
 
     if (t.dataset.cycle) {   // réglages du cycle (Profil › Réglages › Cycle)
 
@@ -906,16 +907,16 @@ export function boot() {
 
     let raf = 0;
 
-    const sync = () => { raf = 0; document.querySelectorAll('.seg button, button.chip, button.choice').forEach((b) => b.setAttribute('aria-pressed', b.classList.contains('on'))); };
+    const sync = () => { raf = 0; document.querySelectorAll<HTMLInputElement>('.seg button, button.chip, button.choice').forEach((b) => b.setAttribute('aria-pressed', String(b.classList.contains('on')))); };
 
     new MutationObserver(() => { if (!raf) raf = requestAnimationFrame(sync); }).observe(document.body, { childList: true, subtree: true });
 
   }
   // Clavier : les éléments qui ne sont pas de vrais boutons (cases du calendrier) se déclenchent aussi avec Entrée ou Espace.
 
-  document.addEventListener('keydown', (e) => {
+  document.addEventListener('keydown', (e: Ev) => {
 
-    const el = e.target.closest?.('[role="button"][data-action]');
+    const el = e.target.closest?.<HTMLElement>('[role="button"][data-action]');
 
     if (el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); el.click(); }
 
@@ -930,7 +931,7 @@ export function boot() {
     if (fn) { fn(); setTimeout(syncBack, 0); }
 
   });
-  document.addEventListener('keydown', (e) => {
+  document.addEventListener('keydown', (e: Ev) => {
 
     if (e.key !== 'Escape') return;
 
@@ -951,7 +952,7 @@ export function boot() {
   // Demande au navigateur de ne pas effacer les données de l'app pour faire de la place.
 
   navigator.storage?.persist?.().catch(() => {});
-  // Mode en ligne (js/cloud.js, friends.js) : ne fait rien tant que le projet Supabase n'est pas configuré.
+  // Mode en ligne (js/cloud.ts, friends.ts) : ne fait rien tant que le projet Supabase n'est pas configuré.
 
   onlineBoot();
   // pas de service worker en développement (vite) : il garderait d'anciennes versions des fichiers

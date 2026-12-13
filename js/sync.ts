@@ -2,7 +2,7 @@ import { CloudError, cloudFetch, cloudGet, cloudPut, cloudRpc, cloudState, cloud
 import { APP_VERSION, KEY, S, hydrate, save, setS } from './core.ts';
 import { PDB, PHOTOS, loadPhotos } from './progress.ts';
 
-/* Forme · sync.js : sauvegarde en ligne du téléphone, avec un compte. Tout revient sur un nouveau téléphone, sans code.
+/* Forme · sync.ts : sauvegarde en ligne du téléphone, avec un compte. Tout revient sur un nouveau téléphone, sans code.
    · Entraînement, nutrition, réglages : envoyés tels quels, protégés par le serveur (Supabase, en Europe).
    · Cycle, grossesse et post-partum (S.cycle) : données de santé, donc envoyées seulement avec l'accord explicite
      de la personne (S.settings.healthCloud : true oui, false non, absent pas encore demandé). Sans accord, elles restent
@@ -10,7 +10,7 @@ import { PDB, PHOTOS, loadPhotos } from './progress.ts';
    · Photos de progression : dans l'espace de fichiers privé du compte (Supabase Storage, dossier = identifiant du compte).
    · Jusqu'à la v0.9.1, le cycle partait chiffré avec un code de récupération (« vault ») : on sait encore le relire
      pour ceux qui l'ont, mais on ne chiffre plus rien.
-   Les fichiers js/*.js se chargent dans l'ordre d'index.html et partagent leurs variables. */
+   Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
 
 export const VAULT_KEYS = ['cycle'];     // données de santé : seulement avec l'accord (healthCloud)
 export const BACKUP_SKIP = ['active'];   // séance en cours : inutile en ligne
@@ -68,12 +68,12 @@ export async function vaultOpen(str, code) {
 /* ---------- Ce qui part ---------- */
 /** Y a-t-il quelque chose de sensible à protéger ? (cycle suivi, ou déjà noté une fois) */
 export function hasSecret(d = S) {
-  const c = d.cycle || {};
+  const c: any = d.cycle || {};
   return !!(c.on || c.mode || (c.periods || []).length || Object.keys(c.log || {}).length || c.preg?.due || c.post?.birth);
 }
 export function backupParts(d = S) {
   const plain = {}, secret = {};
-  for (const [k, v] of Object.entries(d)) {
+  for (const [k, v] of Object.entries<any>(d)) {
     if (BACKUP_SKIP.includes(k)) continue;
     (VAULT_KEYS.includes(k) ? secret : plain)[k] = v;
   }
@@ -97,7 +97,7 @@ export function backupNow() {
   if (backupBusy) return backupBusy;
   clearTimeout(backupTimer);
   backupBusy = (async () => {
-    const { plain } = backupParts();
+    const { plain }: { plain: any } = backupParts();
     const ok = healthOk();
     if (ok) plain.cycle = S.cycle;
     // ancien bloc chiffré en ligne : on le remplace par le cycle en clair (accord), on l'efface (refus), on n'y touche
@@ -184,7 +184,7 @@ export function photoRemove(paths) {
 export function photoForget(p) {
   if (!cloudUser() || !p) return;
   const path = photoPath(p);
-  photoRemove([path]).catch(() => { const o = cloudState(); o.photoDel = [...new Set([...(o.photoDel || []), path])]; cloudPut(o); });
+  photoRemove([path]).catch(() => { const o = cloudState(); o.photoDel = [...new Set<any>([...(o.photoDel || []), path])]; cloudPut(o); });
 }
 export let photoBusy = null;
 /** Envoie les photos qui manquent en ligne, rapatrie celles qui manquent ici. Renvoie le nombre de photos reçues. */
@@ -194,7 +194,7 @@ export function photoSync() {
   photoBusy = (async () => {
     const o = cloudState();
     if (o.photoDel?.length) { await photoRemove(o.photoDel); const n = cloudState(); n.photoDel = []; cloudPut(n); }
-    const remote = await photoList(), here = new Set(PHOTOS.map((p) => p.id)), there = new Set(remote.map((p) => p.id));
+    const remote = await photoList(), here = new Set<any>(PHOTOS.map((p) => p.id)), there = new Set<any>(remote.map((p) => p.id));
     for (const p of PHOTOS) if (!there.has(p.id)) await photoUp(p);
     let got = 0;
     for (const p of remote) if (!here.has(p.id)) { await PDB.put(await photoDown(p)); got++; }

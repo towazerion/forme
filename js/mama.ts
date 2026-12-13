@@ -5,8 +5,8 @@ import { render } from './render.ts';
 import { roundTo } from './session.ts';
 import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
 
-/* Forme · mama.js : grossesse et après l'accouchement (post-partum).
-   Deux modes du suivi du cycle (js/cycle.js, S.cycle.mode) : 'preg' (enceinte) et 'post' (après l'accouchement).
+/* Forme · mama.ts : grossesse et après l'accouchement (post-partum).
+   Deux modes du suivi du cycle (js/cycle.ts, S.cycle.mode) : 'preg' (enceinte) et 'post' (après l'accouchement).
    Données : S.cycle.preg = { due: terme prévu (AAAA-MM-JJ) } · S.cycle.post = { birth, csec, breast, ok, reset } ·
    S.cycle.pf = { jour: true } (exercices du périnée faits). Tout reste sur le téléphone, comme le reste du cycle.
 
@@ -296,7 +296,7 @@ export function openSigns() {
 }
 export function openMama() {
   const G = pregInfo(), I = postInfo(), gain = pregGain();
-  const stages = I ? Object.entries(POST_STAGES).filter(([k]) => k !== 'done').map(([k, s]) => `<div class="mama-stage ${I.stage === k ? 'on' : ''}"><b>${esc(s.name)}</b><small>${k === 'rest' ? '0 à 6 semaines, jusqu\'au feu vert' : k === 'rebuild' ? '6 à 12 semaines' : 'à partir de 12 semaines'}</small></div>`).join('') : '';
+  const stages = I ? Object.entries<any>(POST_STAGES).filter(([k]) => k !== 'done').map(([k, s]) => `<div class="mama-stage ${I.stage === k ? 'on' : ''}"><b>${esc(s.name)}</b><small>${k === 'rest' ? '0 à 6 semaines, jusqu\'au feu vert' : k === 'rebuild' ? '6 à 12 semaines' : 'à partir de 12 semaines'}</small></div>`).join('') : '';
   $('#sheet-title').textContent = G ? 'Ma grossesse' : 'Après l\'accouchement';
   $('#sheet-body').innerHTML = `
     ${G && G.due ? `<div class="cy-stats"><div><b>${G.sa}<small> SA</small></b><span>${G.d ? `+ ${G.d} j` : 'pile'}</span></div><div><b>${G.tri}<small>${G.tri === 1 ? 'er' : 'e'}</small></b><span>trimestre</span></div><div><b>${fmtDate(G.due, { day: 'numeric', month: 'short' })}</b><span>terme prévu</span></div></div>` : ''}
@@ -407,7 +407,7 @@ export function openMamaDate() {
 export const ACTIONS_MAMA = {
   'mama-switch': (el) => mamaSwitch(el.dataset.v),
   'mama-born': () => mamaSwitch('post', { born: true }),
-  'mama-breast': (el) => { UI.mamaBreast = el.dataset.v === '1'; document.querySelectorAll('[data-action="mama-breast"]').forEach((b) => b.classList.toggle('on', b === el)); buzz(6); },
+  'mama-breast': (el) => { UI.mamaBreast = el.dataset.v === '1'; document.querySelectorAll<HTMLInputElement>('[data-action="mama-breast"]').forEach((b) => b.classList.toggle('on', b === el)); buzz(6); },
   'mama-date-save': () => {
     const G = cyc().mode === 'preg', v = $('#mama-date')?.value;
     if (/^\d{4}-\d{2}-\d{2}$/.test(v || '')) { if (G) pregOf().due = v; else postOf().birth = v; }

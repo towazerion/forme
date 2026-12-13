@@ -1,6 +1,6 @@
 import { amisFeedHTML, dropSessionPhoto, sumPhotoHTML } from './amis.ts';
 import { CLOUD, cleanEmail, cloudAddFriend, cloudAnswerFriend, cloudBlock, cloudBoot, cloudCache, cloudCheer, cloudDeleteAccount, cloudGoogle, cloudJoinChallenge, cloudMsg, cloudNonce, cloudNudge, cloudOn, cloudPostSession, cloudPushScores, cloudPushSummary, cloudPut, cloudRefresh, cloudRemoveFriend, cloudReport, cloudRpc, cloudSendCode, cloudSignOut, cloudState, cloudUnpost, cloudUser, cloudVerify, validEmail } from './cloud.ts';
-import { $, S, UI, daysBetween, defaults, dk, esc, fmtDate, kg, round1, save, setS } from './core.ts';
+import { $, S, UI, daysBetween, defaults, dk, esc, fmtDate, round1, save, setS } from './core.ts';
 import { cyc } from './cycle.ts';
 import { mountLumi } from './fx.ts';
 import { lumi } from './home.ts';
@@ -12,14 +12,14 @@ import { CH_TYPES, appUrl, cleanStr, isDay, myName, openShareLink, social } from
 import { backupCount, backupNow, backupSoon, forgetVault, hasSecret, healthOk, healthToAsk, phoneIsEmpty, photoSync, restoreBackup, syncAfterSignIn, unlockVault } from './sync.ts';
 import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
 
-/* Forme · friends.js : le social en ligne (compte facultatif).
-   · Connexion par code e-mail, pseudo, sauvegarde automatique (sync.js).
+/* Forme · friends.ts : le social en ligne (compte facultatif).
+   · Connexion par code e-mail, pseudo, sauvegarde automatique (sync.ts).
    · Amis : invitation par lien ou QR, code à 8 caractères ; accepter, retirer, bloquer.
    · Activité des amis : nom de la séance, durée, séries, records. Jamais les charges, le poids, les repas, le cycle.
    · Encouragements en un geste (pas de texte libre), relance « Motiver » une fois par jour.
    · Défis en ligne : scores à jour tout seuls, défis d'équipe (on additionne).
-   Le compte est obligatoire (écran de connexion plus bas) ; seul un CLOUD non réglé dans cloud.js garde l'app 100 % locale (tests, développement).
-   Les fichiers js/*.js se chargent dans l'ordre d'index.html et partagent leurs variables. */
+   Le compte est obligatoire (écran de connexion plus bas) ; seul un CLOUD non réglé dans cloud.ts garde l'app 100 % locale (tests, développement).
+   Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
 
 export const CHEERS = { bravo: { ic: 'heart', label: 'Bravo' }, force: { ic: 'zap', label: 'Costaud' }, feu: { ic: 'flame', label: 'En feu' } };   // clés fixées par le serveur
 export const NUDGE_DAYS = 3;   // « Motiver » apparaît après 3 jours sans séance
@@ -70,7 +70,7 @@ export function syncChallenges(c) {
   }
 }
 /** Score total d'un défi d'équipe : le mien + celui des autres membres. */
-export const teamTotal = (c, mine) => round1(mine + Object.values(c.peers || {}).reduce((t, p) => t + (+p.v || 0), 0));
+export const teamTotal = (c, mine) => round1(mine + Object.values<any>(c.peers || {}).reduce((t, p) => t + (+p.v || 0), 0));
 
 /* =========================================================
    Après une séance : résumé, scores, et la ligne de fil (si le partage est activé)
@@ -109,12 +109,12 @@ export function onlineHomeLine() {
   const nud = c.nudges.filter((n) => n.to_user === me && Date.parse(n.created_at) > seen);
   const chs = c.cheers.filter((x) => x.to_user === me && Date.parse(x.created_at) > seen);
   const today = dk(), fr = friendsOnly(c);
-  const trained = [...new Set(c.feed.filter((e) => e.user_id !== me && String(e.created_at).slice(0, 10) === today && ['session', 'cardio'].includes(e.kind)).map((e) => e.user_id))].map((id) => nameOf(id, c));
+  const trained = [...new Set<any>(c.feed.filter((e) => e.user_id !== me && String(e.created_at).slice(0, 10) === today && ['session', 'cardio'].includes(e.kind)).map((e) => e.user_id))].map((id) => nameOf(id, c));
   const names = (arr) => (arr.length === 1 ? arr[0] : arr.length === 2 ? `${arr[0]} et ${arr[1]}` : `${arr[0]}, ${arr[1]} et ${arr.length - 2} autre${arr.length > 3 ? 's' : ''}`);
   let txt = '', icn = 'users';
   if (req.length) { txt = req.length === 1 ? `${esc(req[0].name)} veut être ton ami` : `${req.length} demandes d'amis`; icn = 'user'; }
-  else if (nud.length) { txt = `${esc(names([...new Set(nud.map((n) => nameOf(n.from_user, c)))]))} t'attend pour ta prochaine séance`; icn = 'bell'; }
-  else if (chs.length) { txt = `${esc(names([...new Set(chs.map((x) => nameOf(x.from_user, c)))]))} t'encourage`; icn = 'heart'; }
+  else if (nud.length) { txt = `${esc(names([...new Set<any>(nud.map((n) => nameOf(n.from_user, c)))]))} t'attend pour ta prochaine séance`; icn = 'bell'; }
+  else if (chs.length) { txt = `${esc(names([...new Set<any>(chs.map((x) => nameOf(x.from_user, c)))]))} t'encourage`; icn = 'heart'; }
   else if (trained.length) txt = `${esc(names(trained))} ${trained.length > 1 ? 'se sont entraînés' : 's\'est entraîné'} aujourd'hui`;
   else if (!fr.length && !req.length) return `<button class="ch-line soc-line" data-action="friends-open">${ic('users')}<span class="grow">Entraîne-toi avec un ami</span>${ic('chevR', 'chev')}</button>`;
   else return '';
@@ -135,20 +135,6 @@ export function onlineCard() {
   }
   return amisFeedHTML();
 }
-export function feedRow(e, c, me) {
-  const d = e.data || {}, mine = e.user_id === me, who = nameOf(e.user_id, c);
-  const cheers = c.cheers.filter((x) => x.event_id === e.id), my = cheers.find((x) => x.from_user === me)?.kind;
-  let what = '';
-  if (e.kind === 'challenge') what = `a lancé le défi <b>${esc(d.n || '')}</b>`;
-  else what = `<b>${esc(d.n || 'Séance')}</b> · ${d.min || 0} min${d.km ? ` · ${kg(d.km)} km` : ''}${d.sets ? ` · ${d.sets} séries` : ''}${d.rec ? ` · ${d.rec} record${d.rec > 1 ? 's' : ''}` : ''}`;
-  const counts = Object.keys(CHEERS).map((k) => [k, cheers.filter((x) => x.kind === k).length]);
-  const btns = mine
-    ? (cheers.length ? `<span class="fd-got small muted">${counts.filter(([, n]) => n).map(([k, n]) => `${ic(CHEERS[k].ic)}${n}`).join(' ')}</span>` : '')
-    : Object.entries(CHEERS).map(([k, x]) => { const n = counts.find((y) => y[0] === k)[1]; return `<button class="fd-cheer ${my === k ? 'on' : ''}" data-action="fr-cheer" data-id="${e.id}" data-k="${k}" aria-pressed="${my === k}" aria-label="${x.label}${n ? ` (${n})` : ''}">${ic(x.ic)}${n ? `<small>${n}</small>` : ''}</button>`; }).join('');
-  return `<div class="fd-row"><span class="fr-av ${mine ? 'me' : ''}">${esc(who[0].toUpperCase())}</span>
-    <span class="grow"><span class="fd-who"><b>${esc(who)}</b> <span class="small muted">${agoTxt(e.created_at)}</span></span><span class="small">${what}</span></span>
-    <span class="fd-acts">${btns}</span></div>`;
-}
 export function friendRow(f, nudged) {
   const s = f.sum || {}, r = rankOf(+s.lp || 0), idle = idleDays(f);
   const last = idle == null ? 'pas encore de séance' : idle === 0 ? 'entraîné aujourd\'hui' : idle === 1 ? 'dernière séance hier' : `dernière séance il y a ${idle} jours`;
@@ -158,7 +144,7 @@ export function friendRow(f, nudged) {
 }
 /** Défis lancés par mes amis que je n'ai pas encore rejoints. */
 export function friendChallenges(c, me) {
-  const mine = new Set(social().challenges.map((x) => x.id));
+  const mine = new Set<any>(social().challenges.map((x) => x.id));
   const open = c.challenges.filter((x) => x.owner !== me && !mine.has(x.id) && x.e >= dk() && c.friends.some((f) => f.id === x.owner && f.status === 'friend'));
   if (!open.length) return '';
   return `<div class="soc-sub">Défis de tes amis</div>${open.map((x) => `<div class="fr-row"><span class="ch-ic">${ic(x.team ? 'users' : CH_TYPES[x.t]?.ic || 'flag')}</span>
@@ -256,7 +242,7 @@ export const GOOGLE = { loading: null, nonce: '' };
 export function loadGoogle() {
   if (window.google?.accounts?.id) return Promise.resolve(window.google);
   if (!GOOGLE.loading) {
-    GOOGLE.loading = new Promise((ok, ko) => {
+    GOOGLE.loading = new Promise<any>((ok, ko) => {
       const sc = document.createElement('script');
       sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true;
       sc.onload = () => (window.google?.accounts?.id ? ok(window.google) : ko(new Error('gsi')));
@@ -405,7 +391,7 @@ export function accountHTML() {
     <button class="plain block" data-action="acc-out" style="margin-top:8px">Me déconnecter</button>
     <button class="plain block danger-text" data-action="acc-del">Supprimer mon compte</button>`;
 }
-/** Champ ou interrupteur du groupe Compte (main.js renvoie ici les « change » avec data-cloud). */
+/** Champ ou interrupteur du groupe Compte (main.ts renvoie ici les « change » avec data-cloud). */
 export async function accountChange(t) {
   if (t.dataset.cloud === 'health') { setHealth(t.checked); return; }
   if (t.dataset.cloud === 'photo') { S.settings.feedPhoto = t.checked; save(); return; }
@@ -430,7 +416,7 @@ export async function onlineInvite(code) {
 }
 
 /* =========================================================
-   Actions (main.js les ajoute à la carte ACTIONS)
+   Actions (main.ts les ajoute à la carte ACTIONS)
    ========================================================= */
 export const busy = (el, on = true) => { if (el) { el.disabled = on; el.classList.toggle('busy', on); } };
 export const ACTIONS_FRIENDS = {

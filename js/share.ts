@@ -5,23 +5,15 @@ import { bestE1rm, bestWeight } from './session.ts';
 import { BADGES, badgeDone, fmtTons, monthStart, periodStats, sessionRecords, sessionSets, sessionVolume, weekStreak } from './stats.ts';
 import { ic, showSheet } from './ui.ts';
 
-/* Forme · share.js : images à partager (séance, carte profil, bilan du mois), dessinées sur un canvas.
+/* Forme · share.ts : images à partager (séance, carte profil, bilan du mois), dessinées sur un canvas.
    Aucune donnée ne part tant que l'utilisateur ne choisit pas lui-même où partager.
-   Les fichiers js/*.js se chargent dans l'ordre d'index.html et partagent leurs variables. */
+   Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
 
-export const SHARE = { blob: null, url: '' };
+export const SHARE: { blob: Blob | null; url: string; name?: string; text?: string } = { blob: null, url: '' };
 
-/** Charge une image SVG (mascotte) pour la dessiner sur le canvas. */
 /** Logo de l'app (icons/icon.svg) pour les images à partager. */
 export function logoImage() {
-  return new Promise((res) => { const img = new Image(); img.onload = () => res(img); img.onerror = () => res(null); img.src = 'icons/icon.svg'; });
-}
-export function svgImage(svg) {
-  return new Promise((res) => {
-    const img = new Image();
-    img.onload = () => res(img); img.onerror = () => res(null);
-    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.includes('xmlns') ? svg : svg.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"'));
-  });
+  return new Promise<any>((res) => { const img = new Image(); img.onload = () => res(img); img.onerror = () => res(null); img.src = 'icons/icon.svg'; });
 }
 export function roundRect(g, x, y, w, h, r) {
   g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
@@ -75,7 +67,7 @@ export async function shareCanvas() {
     const fw = g.measureText('Forme').width;
     g.fillStyle = 'rgba(255,255,255,.55)'; g.font = F(600, 30); g.fillText('· ton coach de salle', 80 + fw + 16, H - 72);
   };
-  const blob = () => new Promise((res) => c.toBlob((b) => res(b), 'image/png'));
+  const blob = () => new Promise<any>((res) => c.toBlob((b) => res(b), 'image/png'));
   return { W, H, g, F, head, tiles, box, sign, blob };
 }
 export const tonsParts = (kgs) => (kgs >= 1000 ? [String(round1(kgs / 1000)).replace('.', ','), 't'] : [`${Math.round(kgs)}`, 'kg']);
@@ -128,7 +120,7 @@ export async function sessionImage(s) {
 
 /* ---------- Séance cardio : durée, calories, distance, le ruban des blocs et le parcours ---------- */
 export async function cardioImage(s) {
-  const { W, H, g, F, head, tiles, box, sign, blob } = await shareCanvas();
+  const { W, g, F, head, tiles, box, sign, blob } = await shareCanvas();
   const c = s.cardio, T = trackOf(c.track), min = Math.max(1, Math.round((s.duration || 0) / 60));
   head(fmtDate(s.date, { weekday: 'long', day: 'numeric', month: 'long' }), s.name);
   const m = await logoImage();
@@ -157,7 +149,7 @@ export async function profileImage() {
   const { W, g, F, head, tiles, box, sign, blob } = await shareCanvas();
   const R = rankState(), r = rankOf(R.lp), all = S.sessions;
   head(`Profil · saison ${R.n}`, S.settings.name || 'Mon profil', 600);
-  const em = await new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = emblemSrc(r.t); });
+  const em = await new Promise<any>((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = emblemSrc(r.t); });
   if (em) g.drawImage(em, W - 372, 36, 300, r.div ? 322 : 300);
   g.fillStyle = '#fff'; g.font = F(800, 40);
   const lbl = `${r.label} · ${r.lpIn} pts`; g.fillText(lbl, W - 222 - g.measureText(lbl).width / 2, 392);
@@ -169,7 +161,7 @@ export async function profileImage() {
   const weeks = 16, cell = 44, gap = 10, x0 = 80 + (W - 160 - (weeks * cell + (weeks - 1) * gap)) / 2, y0 = 700;
   box(640, 7 * (cell + gap) + 70 - gap + 30);
   g.fillStyle = 'rgba(255,255,255,.7)'; g.font = F(700, 28); g.fillText('RÉGULARITÉ · 16 SEMAINES', 120, 686);
-  const today = dk(), start = addDays(weekStart(today), -7 * (weeks - 1)), days = new Set(all.map((s) => s.date));
+  const today = dk(), start = addDays(weekStart(today), -7 * (weeks - 1)), days = new Set<any>(all.map((s) => s.date));
   for (let w = 0; w < weeks; w++) for (let d = 0; d < 7; d++) {
     const k = addDays(start, w * 7 + d);
     if (k > today) continue;
@@ -177,7 +169,7 @@ export async function profileImage() {
     roundRect(g, x0 + w * (cell + gap), y0 + 10 + d * (cell + gap), cell, cell, 10); g.fill();
   }
   // meilleurs records
-  const best = [...new Set(all.flatMap((s) => s.results.map((x) => x.name)))].map((n) => ({ n, w: bestWeight(n) })).filter((x) => x.w).sort((a, b) => b.w - a.w).slice(0, 2);
+  const best = [...new Set<any>(all.flatMap((s) => s.results.map((x) => x.name)))].map((n) => ({ n, w: bestWeight(n) })).filter((x) => x.w).sort((a, b) => b.w - a.w).slice(0, 2);
   let y = 1158;
   for (const b of best) {
     g.fillStyle = '#ffd60a'; g.font = F(650, 36); g.fillText(fitText(g, `★ ${b.n}`, 640), 84, y);
@@ -203,12 +195,12 @@ export function monthFacts(day = dk()) {
   const prevEnd = addDays(ms, -1), prev = periodStats(monthStart(prevEnd), prevEnd);
   // l'exercice qui a le plus progressé dans le mois (force max estimée)
   let gain = null;
-  for (const n of new Set(ss.flatMap((s) => s.results.map((r) => r.name)))) {
+  for (const n of new Set<any>(ss.flatMap((s) => s.results.map((r) => r.name)))) {
     const before = bestE1rm(n, S.sessions.filter((s) => s.date < ms)), now = bestE1rm(n, ss);
     if (before && now && now > before) { const p = Math.round(((now - before) / before) * 100); if (p > 0 && (!gain || p > gain.p)) gain = { n, p }; }
   }
   const big = ss.length ? ss.reduce((a, b) => (sessionVolume(b) > sessionVolume(a) ? b : a)) : null;
-  return { ms, end, to, st, prev, gain, big, days: new Set(ss.map((s) => s.date)), full: to === end };
+  return { ms, end, to, st, prev, gain, big, days: new Set<any>(ss.map((s) => s.date)), full: to === end };
 }
 export async function monthImage(day) {
   const { W, g, F, head, tiles, box, sign, blob } = await shareCanvas();

@@ -618,7 +618,7 @@ test('sans navigateur ni WebGL, le module de fond ne casse rien', () => {
   expect([T.FX.ok, T.FX.aurora(), T.FX.glass()], [false, null, null]);
 });
 
-console.log('\nProfil et programme (plan.js)');
+console.log('\nProfil et programme (plan.ts)');
 test('catalogue : chaque exercice a un matériel et un schéma connus, les sans-charge sont marqués', () => {
   const all = Object.values(T.CATALOG).flat();
   const bad = all.filter((c) => !'mbdwge'.includes(c[5]) || !['hpush', 'vpush', 'hpull', 'vpull', 'squat', 'hinge', 'lunge', 'iso', 'core', 'calf'].includes(c[6]));
@@ -749,7 +749,7 @@ test('anciennes données : objectif « muscle » par défaut, exercices sans cha
   expect([d.settings.goal, d.templates[0].exercises.at(-1).bw, !!d.templates[0].exercises[0].bw], ['muscle', true, false]);
 });
 
-console.log('\nCardio (cardio.js)');
+console.log('\nCardio (cardio.ts)');
 const prof = (o = {}) => ({ ...T.defaultProfile(), sex: 'm', age: 30, height: 178, level: 'new', equip: 'gym', days: 3, minutes: 45, ...o });
 test('parcours : des paliers qui montent, des blocs cohérents (échauffement, effort, retour au calme)', () => {
   for (const [k, t] of Object.entries(T.TRACKS)) {

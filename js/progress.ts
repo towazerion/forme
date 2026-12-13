@@ -10,8 +10,8 @@ import { bestE1rm, bestWeight, e1rm, recoveryCard } from './session.ts';
 import { activityGrid, fmtTons, monthCard, muscleVolumeCard, sessionRecords, sessionSets, sessionVolume, weekStreak } from './stats.ts';
 import { bar, buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
 
-/* Forme · progress.js : Progrès et photos.
-   Les fichiers js/*.js se chargent dans l'ordre d'index.html et partagent leurs variables. */
+/* Forme · progress.ts : Progrès et photos.
+   Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
 
 /* ---------- Progrès : trois onglets pour ne pas tout empiler ----------
    Activité (calendrier, semaine, mois, historique) · Muscles (récupération, séries par muscle, charges, records)
@@ -58,10 +58,10 @@ export function historyCard() {
 
 export function strengthTab() {
   const prog = progressList();
-  const names = [...new Set(S.sessions.flatMap((s) => s.results.filter((r) => r.w).map((r) => r.name)))];
+  const names = [...new Set<any>(S.sessions.flatMap((s) => s.results.filter((r) => r.w).map((r) => r.name)))];
   if (!names.includes(UI.statEx)) UI.statEx = names[0] || '';
-  const recs = [...new Set(S.sessions.flatMap((s) => s.results.map((r) => r.name)))].map((n) => ({ name: n, w: bestWeight(n) })).filter((r) => r.w).sort((a, b) => b.w - a.w);
-  const stuck = [...new Set(S.templates.filter((t) => t.rotation).flatMap((t) => t.exercises.map((x) => x.name)))].filter((n) => stagnation(n));
+  const recs = [...new Set<any>(S.sessions.flatMap((s) => s.results.map((r) => r.name)))].map((n) => ({ name: n, w: bestWeight(n) })).filter((r) => r.w).sort((a, b) => b.w - a.w);
+  const stuck = [...new Set<any>(S.templates.filter((t) => t.rotation).flatMap((t) => t.exercises.map((x) => x.name)))].filter((n) => stagnation(n));
   return `${recoveryCard()}
   ${muscleVolumeCard()}
   <div class="card">
@@ -115,7 +115,7 @@ export function measuresCard() {
   const sel = MEASURES.some(([k]) => k === UI.mKey) ? UI.mKey : 'arm';
   const d = (k) => (last && first && last !== first && last[k] != null && first[k] != null ? round1(last[k] - first[k]) : null);
   // lecture simple pour la prise de masse
-  let read = '';
+  let read: any = '';
   if (M.length >= 2 && d('waist') != null && (d('arm') != null || d('chest') != null)) {
     const muscle = Math.max(d('arm') ?? -9, d('chest') ?? -9, d('thigh') ?? -9), waist = d('waist');
     read = waist <= 0.5 && muscle > 0 ? ['good', 'Les mensurations montent sans que la taille bouge : tu prends surtout du muscle.']
@@ -145,7 +145,7 @@ export function openMeasures() {
 export function saveMeasures() {
   const m = { date: dk() };
   let any = false;
-  document.querySelectorAll('#sheet-body [data-m]').forEach((i) => { const v = num(i.value); if (v != null && v >= 10 && v <= 250) { m[i.dataset.m] = round1(v); any = true; } });
+  document.querySelectorAll<HTMLInputElement>('#sheet-body [data-m]').forEach((i) => { const v = num(i.value); if (v != null && v >= 10 && v <= 250) { m[i.dataset.m] = round1(v); any = true; } });
   if (!any) { toast('Entre au moins une mesure'); return; }
   S.measures = (S.measures || []).filter((x) => x.date !== m.date).concat(m);
   save(); closeSheet(); buzz(20); render(); toast('Mensurations enregistrées');
@@ -230,7 +230,7 @@ export let PHOTOS = [];
 export function setPhotos(v) { PHOTOS = v; }
 export const PDB = {
   open() {
-    return (this.p ??= new Promise((res, rej) => {
+    return (this.p ??= new Promise<any>((res, rej) => {
       const r = indexedDB.open('forme', 1);
       r.onupgradeneeded = () => r.result.createObjectStore('photos', { keyPath: 'id' });
       r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
@@ -238,7 +238,7 @@ export const PDB = {
   },
   async run(mode, fn) {
     const db = await this.open();
-    return new Promise((res, rej) => {
+    return new Promise<any>((res, rej) => {
       const tx = db.transaction('photos', mode); const req = fn(tx.objectStore('photos'));
       tx.oncomplete = () => res(req?.result); tx.onerror = () => rej(tx.error);
     });
@@ -254,7 +254,7 @@ export async function loadPhotos() {
 
 /** Réduit la photo (1280 px max, JPEG) pour qu'elle prenne peu de place. */
 export function compressPhoto(file, max = 1280, q = 0.82) {
-  return new Promise((res, rej) => {
+  return new Promise<any>((res, rej) => {
     const url = URL.createObjectURL(file), img = new Image();
     img.onload = () => {
       const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));

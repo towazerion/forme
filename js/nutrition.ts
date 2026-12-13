@@ -7,9 +7,10 @@ import { rankState } from './rank.ts';
 import { render } from './render.ts';
 import { rankAfter, streak, streakAfter } from './session.ts';
 import { beep, buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
+import type { Ev } from './types.ts';
 
-/* Forme · nutrition.js : Nutrition : scanner, quantités au gramme, suivi du jour.
-   Les fichiers js/*.js se chargent dans l'ordre d'index.html et partagent leurs variables. */
+/* Forme · nutrition.ts : Nutrition : scanner, quantités au gramme, suivi du jour.
+   Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
 
 /* ---------- Scanner un code-barres (Open Food Facts) ----------
    La caméra lit le code (BarcodeDetector de Chrome Android). Seul le code-barres est envoyé à
@@ -61,7 +62,7 @@ export async function openScanner() {
       <button class="tinted" data-action="scan-lookup">Chercher</button></div>
     <button class="plain block" data-action="meal-back" style="margin-top:6px">Retour à la liste</button>`;
   showSheet();
-  $('#scan-file')?.addEventListener('change', (e) => scanPhoto(e.target.files?.[0]));
+  $('#scan-file')?.addEventListener('change', (e: Ev) => scanPhoto(e.target.files?.[0]));
   if (!cam) return;
   try {
     SCAN.stream = await navigator.mediaDevices.getUserMedia({ audio: false,
@@ -69,7 +70,7 @@ export async function openScanner() {
     const v = $('#scan-video'); if (!v) return stopScan();
     v.srcObject = SCAN.stream; await v.play();
     // mise au point continue et léger zoom si le téléphone le permet (un code-barres est petit)
-    const track = SCAN.stream.getVideoTracks()[0], caps = track.getCapabilities?.() || {}, adv = {};
+    const track = SCAN.stream.getVideoTracks()[0], caps: any = track.getCapabilities?.() || {}, adv: any = {};
     if (caps.focusMode?.includes('continuous')) adv.focusMode = 'continuous';
     if (caps.zoom) adv.zoom = Math.min(caps.zoom.max, Math.max(caps.zoom.min, 1.6));
     if (Object.keys(adv).length) await track.applyConstraints({ advanced: [adv] }).catch(() => {});
@@ -193,7 +194,7 @@ export function portionHTML() {
   const P = UI.portion, N = portionNums(), { kc } = N, u = P.unit || 'g', byG = P.mode === 'g' && P.g;
   const per100 = P.g ? Math.round((P.kcal / P.g) * 100) : 0;
   // repères rapides : en grammes, des quantités rondes autour d'une portion
-  const gChips = P.g ? [...new Set([0.5, 1, 1.5, 2].map((f) => Math.max(5, Math.round((P.g * f) / (P.g >= 100 ? 50 : 10)) * (P.g >= 100 ? 50 : 10))))] : [];
+  const gChips = P.g ? [...new Set<any>([0.5, 1, 1.5, 2].map((f) => Math.max(5, Math.round((P.g * f) / (P.g >= 100 ? 50 : 10)) * (P.g >= 100 ? 50 : 10))))] : [];
   return `<div class="portion">
     <div class="portion-name">${esc(P.name)}</div>
     <div class="portion-val"><b id="pv-k">${kc}</b><small>kcal</small><span id="pv-p">${macroLine(N)}</span></div>
@@ -236,7 +237,7 @@ export function typePortionGrams(v) {
   const N = portionNums(), { kc } = N;
   $('#pv-k').textContent = kc; $('#pv-p').innerHTML = macroLine(N);
   const ok = $('[data-action="portion-ok"]'); if (ok && !P.id) ok.textContent = `Ajouter · ${kc} kcal`;
-  document.querySelectorAll('[data-action="portion-gset"]').forEach((c) => c.classList.toggle('on', +c.dataset.g === Math.round(g)));
+  document.querySelectorAll<HTMLInputElement>('[data-action="portion-gset"]').forEach((c) => c.classList.toggle('on', +c.dataset.g === Math.round(g)));
 }
 
 /* ---------- Activités en plus du programme ----------
@@ -258,7 +259,7 @@ export function activityHTML() {
     </div>
     <div class="chips center">${[15, 30, 45, 60, 90, 120].map((m) => `<button class="chip ${A.min === m ? 'on' : ''}" data-action="act-min" data-m="${m}">${fmtActMin(m)}</button>`).join('')}</div>
     <div class="section-label" style="margin:14px 0 6px">Intensité</div>
-    <div class="seg mini portion-mode daily-seg" role="group" aria-label="Intensité">${Object.entries(INTENSITY).map(([k, x]) => `<button class="${A.int === k ? 'on' : ''}" data-action="act-int" data-v="${k}">${x.name}</button>`).join('')}</div>
+    <div class="seg mini portion-mode daily-seg" role="group" aria-label="Intensité">${Object.entries<any>(INTENSITY).map(([k, x]) => `<button class="${A.int === k ? 'on' : ''}" data-action="act-int" data-v="${k}">${x.name}</button>`).join('')}</div>
     <label class="switch-row" style="margin-top:12px"><span><b>J'ai le chiffre de ma montre</b><small>Les montres comptent souvent large : si tu hésites, garde l'estimation</small></span><input type="checkbox" class="switch" id="act-own-on" ${own ? 'checked' : ''}></label>
     ${own ? `<label class="field" style="margin-top:6px"><span>Calories dépensées (activité seule)</span><input id="act-own" type="number" inputmode="numeric" min="0" max="3000" value="${A.own || ''}" placeholder="kcal"></label>` : ''}
     <div class="act-total"><b id="act-k">${kc}</b><small>kcal en plus aujourd'hui</small></div>

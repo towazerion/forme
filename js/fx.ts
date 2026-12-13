@@ -1,7 +1,8 @@
 import { MUSCLES, S, UI, groupOf, nextTemplate } from './core.ts';
 import { RANK_3D, RANK_IMG } from './rank.ts';
+import type { Ev } from './types.ts';
 
-/* Forme · fx.js : fond animé « aurore » et objets 3D en verre (WebGL 1, aucune dépendance, aucun service externe).
+/* Forme · fx.ts : fond animé « aurore » et objets 3D en verre (WebGL 1, aucune dépendance, aucun service externe).
    FX.aurora(canvas, options) et FX.glass(canvas, options) renvoient null si WebGL est absent : l'app garde alors
    son fond en CSS. Une seule boucle d'animation, en pause hors écran, quand l'app est cachée ou si l'appareil
    demande moins d'animations. La seconde partie (« Ambiance ») choisit les couleurs selon l'écran et la séance. */
@@ -31,7 +32,7 @@ export const FX = (() => {
     const loc = gl.getAttribLocation(p, 'a');
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    const U = {};
+    const U: Record<string, WebGLUniformLocation> = {};
     for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) {
       const u = gl.getActiveUniform(p, i);
       U[u.name] = gl.getUniformLocation(p, u.name);
@@ -47,7 +48,7 @@ export const FX = (() => {
   }
 
   /* ---------- une seule boucle pour tous les effets, en pause hors écran ---------- */
-  const items = new Set();
+  const items = new Set<any>();
   const DOM = typeof IntersectionObserver === 'function' && typeof ResizeObserver === 'function' && typeof requestAnimationFrame === 'function';
   if (!DOM) return { aurora: () => null, glass: () => null, mesh: () => null, reduced: true, ok: false };
   const rq = matchMedia('(prefers-reduced-motion: reduce)');
@@ -69,7 +70,7 @@ export const FX = (() => {
   function add(it, canvas) {
     canvas.__fx = it; it.visible = true; it.dirty = true;
     items.add(it); io.observe(canvas); ro.observe(canvas);
-    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); items.delete(it); canvas.dispatchEvent(new Event('fx-lost', { bubbles: true })); });
+    canvas.addEventListener('webglcontextlost', (e: Ev) => { e.preventDefault(); items.delete(it); canvas.dispatchEvent(new Event('fx-lost', { bubbles: true })); });
     kick();
     return it;
   }
@@ -140,9 +141,9 @@ void main(){
       const r = win ? { left: 0, top: 0, width: innerWidth, height: innerHeight } : host.getBoundingClientRect();
       return [(e.clientX - r.left) / r.width, 1 - (e.clientY - r.top) / r.height];
     };
-    host.addEventListener('pointermove', (e) => { s.ptrT = rel(e); kick(); }, { passive: true });
+    host.addEventListener('pointermove', (e: Ev) => { s.ptrT = rel(e); kick(); }, { passive: true });
     (win ? document.documentElement : host).addEventListener('pointerleave', () => { s.ptrT = [0.5, 0.5]; kick(); });
-    const it = {
+    const it: any = {
       set colors(list) { setColors(s.cs, list); kick(); },
       set focus(v) { s.focusT = v; kick(); },
       set energy(v) { s.levelT = v; kick(); },
@@ -299,11 +300,11 @@ void main(){
     const s = { cs: colors(o.colors), dark: o.dark ? 1 : 0, shape: SHAPES[o.shape] || 0, t: Math.random() * 10,
       yaw: o.yaw ?? 0.5, pitch: o.pitch ?? 0.32, roll: o.roll ?? -0.62, vy: o.spin ?? IDLE, vp: 0, drag: false, lx: 0, ly: 0, lt: 0, pop: 1, acc: 1 };
     canvas.style.touchAction = 'none';
-    canvas.addEventListener('pointerdown', (e) => {
+    canvas.addEventListener('pointerdown', (e: Ev) => {
       s.drag = true; s.lx = e.clientX; s.ly = e.clientY; s.lt = performance.now();
       canvas.setPointerCapture(e.pointerId); canvas.classList.add('grab'); e.stopPropagation(); kick();
     });
-    canvas.addEventListener('pointermove', (e) => {
+    canvas.addEventListener('pointermove', (e: Ev) => {
       if (!s.drag) return;
       const now = performance.now(), dtm = Math.max(8, now - s.lt) / 1000;
       const dx = e.clientX - s.lx, dy = e.clientY - s.ly;
@@ -314,7 +315,7 @@ void main(){
     const up = () => { s.drag = false; canvas.classList.remove('grab'); kick(); };
     canvas.addEventListener('pointerup', up);
     canvas.addEventListener('pointercancel', up);
-    const it = {
+    const it: any = {
       set colors(list) { setColors(s.cs, list); kick(); },
       set shape(name) { const v = SHAPES[name] || 0; if (v !== s.shape) { s.shape = v; s.pop = 0; } it.dirty = true; kick(); },
       set dark(v) { s.dark = v ? 1 : 0; it.dirty = true; kick(); },
@@ -403,14 +404,14 @@ void main(){
     const pr = gl.createProgram(); gl.attachShader(pr, vs); gl.attachShader(pr, fs); gl.linkProgram(pr);
     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return null;
     gl.useProgram(pr);
-    const U = {}; ['uR', 'uAsp', 'uDist', 'uF', 'uScale', 'uC1', 'uC2', 'uG', 'uBlink', 'uEyeY'].forEach((n) => { U[n] = gl.getUniformLocation(pr, n); });
+    const U: Record<string, WebGLUniformLocation> = {}; ['uR', 'uAsp', 'uDist', 'uF', 'uScale', 'uC1', 'uC2', 'uG', 'uBlink', 'uEyeY'].forEach((n) => { U[n] = gl.getUniformLocation(pr, n); });
     const A = { p: gl.getAttribLocation(pr, 'aP'), n: gl.getAttribLocation(pr, 'aN'), m: gl.getAttribLocation(pr, 'aM') };
     const soft = o.kind === 'mascot';   // la mascotte se balance et revient de face ; les emblèmes tournent
     const s = { yaw: soft ? 0 : -0.35, pitch: soft ? 0.04 : 0.12, vy: soft ? 0 : 0.5, vp: 0, drag: false, lx: 0, ly: 0, lt: 0, n: 0, big: false, ready: false, pop: 0, cols: o.colors.map(hex), t: Math.random() * 9, blink: 0, nextBlink: 2 + Math.random() * 3 };
     const IDLE = soft ? 0 : 0.45;
     canvas.style.touchAction = 'none';
-    canvas.addEventListener('pointerdown', (e) => { s.drag = true; s.lx = e.clientX; s.ly = e.clientY; s.lt = performance.now(); canvas.setPointerCapture(e.pointerId); canvas.classList.add('grab'); e.stopPropagation(); kick(); });
-    canvas.addEventListener('pointermove', (e) => {
+    canvas.addEventListener('pointerdown', (e: Ev) => { s.drag = true; s.lx = e.clientX; s.ly = e.clientY; s.lt = performance.now(); canvas.setPointerCapture(e.pointerId); canvas.classList.add('grab'); e.stopPropagation(); kick(); });
+    canvas.addEventListener('pointermove', (e: Ev) => {
       if (!s.drag) return;
       const now = performance.now(), dtm = Math.max(8, now - s.lt) / 1000, dx = e.clientX - s.lx, dy = e.clientY - s.ly;
       s.yaw += dx * 0.012; s.pitch = Math.max(-1.3, Math.min(1.3, s.pitch + dy * 0.012));
@@ -432,7 +433,7 @@ void main(){
       s.n = ni; s.ready = true; it.dirty = true; kick();
       o.onready?.();
     }).catch(() => o.onfail?.());
-    const it = {
+    const it: any = {
       set colors(list) { s.cols = list.map(hex); it.dirty = true; kick(); },
       frame(dt) {
         if (!s.ready) return false;
@@ -501,7 +502,7 @@ export const AURA_SCREEN = {
   cardio: [['#ff5d73', '#2bb5dc', '#ff9a3d'], ['#ff4d6d', '#1fb0d8', '#ff8a2a']],   // le souffle : corail, ciel, orange
 };
 /** Jusqu'à 3 couleurs d'aurore pour une liste de groupes (les premiers comptent le plus). */
-export function auraOf(groups, dark, fallback) {
+export function auraOf(groups, dark, fallback?) {
   const out = [];
   for (const g of groups) { const m = MUSCLES[g]; const c = m && AURA[m.c] && AURA[m.c][dark ? 1 : 0]; if (c && !out.includes(c)) out.push(c); }
   const fb = fallback || AURA_SCREEN.home[dark ? 1 : 0];
@@ -516,7 +517,7 @@ export function objOf(groups) {
   const best = ['pull', 'legs'].reduce((a, b) => (n[b] > n[a] ? b : a), 'push');   // à égalité : haltère
   return { push: 'haltere', pull: 'kettle', legs: 'disque' }[best];
 }
-export const tplGroups = (t) => (t ? [...new Set(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))] : []);
+export const tplGroups = (t) => (t ? [...new Set<any>(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))] : []);
 
 /** Couleurs, foyer et intensité de l'aurore pour un écran (aussi pour l'aperçu de l'onglet voisin). */
 export function ambientFor(scr, dark) {
@@ -527,13 +528,13 @@ export function ambientFor(scr, dark) {
     cols = AURA_SCREEN.cardio[dark ? 1 : 0]; focus = 0.76; energy = 0.6;
   } else if (scr === 'session' && S.active) {
     const a = S.active, i = UI.open ?? a.items.findIndex((it) => !it.outcome);
-    groups = [...new Set(a.items.slice(Math.max(0, i)).concat(a.items).map((x) => groupOf(x.name)).filter(Boolean))];
+    groups = [...new Set<any>(a.items.slice(Math.max(0, i)).concat(a.items).map((x) => groupOf(x.name)).filter(Boolean))];
     cols = auraOf(groups, dark); focus = 0.66; energy = 0.55;
   } else if (scr === 'home') {
     groups = tplGroups(nextTemplate());
     cols = auraOf(groups, dark); focus = 0.78; energy = 0.62;
   } else if (scr === 'summary' && UI.summary) {
-    groups = [...new Set((UI.summary.results || []).map((r) => groupOf(r.name)).filter(Boolean))];
+    groups = [...new Set<any>((UI.summary.results || []).map((r) => groupOf(r.name)).filter(Boolean))];
     cols = auraOf(groups, dark, AURA_SCREEN.summary[dark ? 1 : 0]); focus = 0.74; energy = 0.6;
   } else cols = (AURA_SCREEN[scr] || AURA_SCREEN.settings)[dark ? 1 : 0];
   return { cols, focus, energy, groups };
@@ -600,8 +601,8 @@ if (FX.ok && typeof MutationObserver === 'function') {
   mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
   mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
   // reflet des cartes qui suit le doigt
-  document.addEventListener('pointermove', (e) => {
-    const c = e.target.closest?.('.card');
+  document.addEventListener('pointermove', (e: Ev) => {
+    const c = e.target.closest?.<HTMLElement>('.card');
     if (!c) return;
     const r = c.getBoundingClientRect();
     c.style.setProperty('--mx', `${e.clientX - r.left}px`); c.style.setProperty('--my', `${e.clientY - r.top}px`);
@@ -617,7 +618,7 @@ export const LUMI = { cv: null, fx: null };
 export const LUMI_COLORS = ['#ff9a7a', '#ff5d8f', '#ff6f8a'];   // corps, teinte des ombres, joues
 export function mountLumi(root = document) {
   if (!FX.ok || S.settings.fx === false) return;
-  const slot = root.querySelector('[data-lumi]');
+  const slot = root.querySelector<HTMLInputElement>('[data-lumi]');
   if (!slot) return;
   if (!LUMI.cv) {
     LUMI.cv = document.createElement('canvas'); LUMI.cv.setAttribute('aria-hidden', 'true');
@@ -628,7 +629,7 @@ export function mountLumi(root = document) {
 }
 export function mountSpin() {
   if (!FX.ok) return;
-  const box = document.querySelector('.rank-spin');
+  const box = document.querySelector<HTMLInputElement>('.rank-spin');
   if (!box || box.dataset.ready) return;
   box.dataset.ready = '1';
   const t = +box.dataset.tier || 0;

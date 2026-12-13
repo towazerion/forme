@@ -10,12 +10,12 @@ import { checkChallenges } from './social.ts';
 import { earnedBadges } from './stats.ts';
 import { beep, buzz, ic, keepAwake, stopTimer } from './ui.ts';
 
-/* Forme · cardio.js : le cardio, construit comme la muscu.
+/* Forme · cardio.ts : le cardio, construit comme la muscu.
    Une séance cardio suit un parcours (marche, course, vélo, elliptique, rameur, corde) fait de paliers :
    la durée monte, puis l'intensité. Après chaque séance, Facile, Bien ou Trop dur règle le palier suivant,
    comme Tout fait, Trop facile ou Raté règlent la charge en muscu.
    L'intensité se règle au ressenti (test de la parole) : pas besoin de cardiofréquencemètre.
-   Les fichiers js/*.js se chargent dans l'ordre d'index.html et partagent leurs variables. */
+   Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
 
 /* ---------- Intensités : le test de la parole ---------- */
 export const EFFORT = [
@@ -210,7 +210,7 @@ export function cardioKcalAvg(c, bodyKg) {
 /** Mélange l'une dans l'autre deux listes de séances, la seconde répartie au mieux (A, X, B, Y, C). */
 export function interleave(a, b) {
   if (!b.length) return [...a];
-  const n = a.length + b.length, at = new Set(b.map((_, k) => Math.floor(((k + 0.5) * n) / b.length)));
+  const n = a.length + b.length, at = new Set<any>(b.map((_, k) => Math.floor(((k + 0.5) * n) / b.length)));
   const out = [];
   let i = 0, j = 0;
   for (let k = 0; k < n; k++) out.push((at.has(k) && j < b.length) || i >= a.length ? b[j++] : a[i++]);
@@ -233,7 +233,7 @@ export function startCardio(t) {
 }
 /** Secondes d'effort réellement faites (hors pauses), et position dans la séance (blocs passés compris). */
 export const cdRaw = (a, now = Date.now()) => (a.run ? Math.max(0, ((a.run.pause || now) - a.run.t0 - a.run.paused) / 1000) : 0);
-export const cdPos = (a, now) => cdRaw(a, now) + (a.run?.skip || 0);
+export const cdPos = (a, now?) => cdRaw(a, now) + (a.run?.skip || 0);
 export function cdAt(a, pos) {
   let t = 0;
   for (let i = 0; i < a.blocks.length; i++) {
@@ -295,7 +295,7 @@ export function cdStop(early) {
   if (!early) { buzz([60, 60, 60, 60, 160]); beep(880, 0.12); setTimeout(() => beep(1175, 0.12), 130); setTimeout(() => beep(1568, 0.3), 260); say('Séance terminée. Bravo !'); }
   save(); render(true);
 }
-/** Appelé 4 fois par seconde (ui.js) : met à jour le chrono sans redessiner, et annonce chaque nouveau bloc. */
+/** Appelé 4 fois par seconde (ui.ts) : met à jour le chrono sans redessiner, et annonce chaque nouveau bloc. */
 export function cardioTick() {
   const a = S.active;
   if (!a || a.kind !== 'cardio' || !a.run || a.ended) return;
@@ -475,7 +475,7 @@ export function cardioSummaryView(s, first) {
 export function heartMinutes(from = addDays(dk(), -6), to = dk()) {
   let m = 0;
   for (const s of S.sessions) if (s.cardio && s.date >= from && s.date <= to) m += (s.cardio.mod || 0) + 2 * (s.cardio.vig || 0);
-  for (const [d, list] of Object.entries(S.activities || {})) {
+  for (const [d, list] of Object.entries<any>(S.activities || {})) {
     if (d < from || d > to || !Array.isArray(list)) continue;
     for (const x of list) if (!['yoga', 'work'].includes(x.sport)) m += (x.min || 0) * (x.int === 'hard' ? 2 : 1);
   }
@@ -483,7 +483,7 @@ export function heartMinutes(from = addDays(dk(), -6), to = dk()) {
 }
 /** Meilleure semaine glissante (pour le badge) : chaque jour d'effort sert de fin de fenêtre. */
 export function bestHeartWeek() {
-  const days = new Set([...S.sessions.filter((s) => s.cardio).map((s) => s.date), ...Object.keys(S.activities || {})]);
+  const days = new Set<any>([...S.sessions.filter((s) => s.cardio).map((s) => s.date), ...Object.keys(S.activities || {})]);
   let best = 0;
   for (const d of days) best = Math.max(best, heartMinutes(addDays(d, -6), d));
   return best;
@@ -492,7 +492,7 @@ export const heartBar = (m) => `<div class="heart-row"><span class="heart-ic">${
     <span class="small muted">${m >= WHO_MIN ? `<b class="up">${m} min</b> : repère de l'OMS atteint (${WHO_MIN} min d'effort soutenu par semaine)` : `<b>${m} / ${WHO_MIN} min</b> d'effort soutenu · le repère de l'OMS pour le cœur`}</span></span></div>`;
 /** Carte du cardio dans Progrès › Activité : la semaine, les parcours en cours, le mois. */
 export function cardioCard() {
-  const tracks = [...new Map(S.templates.filter((t) => t.cardio).map((t) => [t.cardio.track, t.cardio])).values()];
+  const tracks = [...new Map<any, any>(S.templates.filter((t) => t.cardio).map((t) => [t.cardio.track, t.cardio])).values()];
   const ms = `${dk().slice(0, 7)}-01`, month = S.sessions.filter((s) => s.cardio && s.date >= ms);
   if (!tracks.length && !S.sessions.some((s) => s.cardio) && !Object.keys(S.activities || {}).length) return '';
   const min = Math.round(month.reduce((t, s) => t + (s.duration || 0), 0) / 60), km = round1(month.reduce((t, s) => t + (s.cardio.km || 0), 0));
@@ -508,7 +508,7 @@ export function cardioCard() {
 /* ---------- Édition d'une séance cardio (Profil › Programme) ---------- */
 export function editCardioView(t) {
   const c = t.cardio, T = trackOf(c.track), n = T.stages.length, s = clampStage(c.track, c.stage);
-  const acts = Object.entries(CARDIO), types = Object.keys(TRACKS).filter((k) => TRACKS[k].act === T.act);
+  const acts = Object.entries<any>(CARDIO), types = Object.keys(TRACKS).filter((k) => TRACKS[k].act === T.act);
   return `
   <button class="plain" data-action="edit-tpl" data-id="" style="margin:0 0 10px 0">${ic('chevL')}Profil</button>
   <div class="card">

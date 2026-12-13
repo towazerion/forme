@@ -2,9 +2,9 @@ import { cardioKcalAvg, cardioPlan, cardioSplit, cardioTemplate, interleave } fr
 import { BARS, CATALOG, E, EQUIP_SETS, JOINT, S, addDays, barOf, capacityOf, catalogOf, daysBetween, dk, fold, lvOf, metKcalNet, norm, round1, uid, weightStatus } from './core.ts';
 import { roundTo } from './session.ts';
 
-/* Forme · plan.js : le profil (objectif, corps, niveau, matériel, rythme) et ce qu'on en construit :
+/* Forme · plan.ts : le profil (objectif, corps, niveau, matériel, rythme) et ce qu'on en construit :
    le programme, les calories et protéines, l'objectif de poids. Utilisé au premier lancement et par
-   « Refaire mon programme » dans Profil. Les fichiers js/*.js partagent leurs variables. */
+   « Refaire mon programme » dans Profil. Module ES (point d'entrée : js/app.ts). */
 
 /* ---------- Objectifs ---------- */
 // dir : sens attendu du poids (+1 monte, −1 descend, 0 stable) · kcal : écart par rapport à la dépense ·
@@ -85,7 +85,7 @@ export function weightGoalFor(p, weight, months = 6) {
 /** Le calcul en une phrase : « 1 690 au repos × 1,4 (journée assise) + 105 pour tes séances = 2 475 ; +275 pour prendre du muscle ». */
 export function kcalWhy(n, g = GOALS[profileOf().goal] || GOALS.muscle) {
   const sp = (v) => Math.round(v).toLocaleString('fr-FR'), d = Math.round((n.kcal - n.tdee) / 10) * 10;
-  const day = Object.values(DAILY).find((x) => x.pal === n.pal);
+  const day = Object.values<any>(DAILY).find((x) => x.pal === n.pal);
   const base = n.bmr ? `${sp(n.bmr)} kcal au repos × ${String(n.pal).replace('.', ',')} (${(day?.name || '').toLowerCase()})` : `${sp(n.tdee - n.train)} kcal (repère par kilo)`;
   return `Dépense : ${base} + ${sp(n.train)} pour tes séances = ${sp(n.tdee)} kcal. ${Math.abs(d) < 50 ? 'Tu manges ce que tu dépenses.' : `${d > 0 ? '+' : '−'}${sp(Math.abs(d))} kcal pour ${g.dir > 0 ? (g === GOALS.strength ? 'gagner en force' : 'construire du muscle') : 'perdre du gras'}.`}`;
 }
@@ -164,7 +164,7 @@ export function slotExercise([pattern, group, variant], p, used) {
   else if ((p.goal === 'fit' || older) && !bw) { min += 2; reps += 2; max += 2; }   // charges plus légères, plus de reps : plus doux pour les articulations
   const sets = p.level === 'adv' ? (compound ? 4 : 3) : p.level === 'mid' ? 3 : compound ? 3 : 2;
   const rest = (p.goal === 'strength' && compound ? 150 : compound ? 120 : c[6] === 'core' || c[6] === 'calf' ? 60 : 75) + (older ? 15 : 0);
-  const x = E(c[0], sets, [min, reps, max], null, inc, rest, cueOf(c[0]));
+  const x: any = E(c[0], sets, [min, reps, max], null, inc, rest, cueOf(c[0]));
   if (bw) x.bw = true;
   return x;
 }
@@ -177,7 +177,7 @@ export function buildProgram(p) {
   const key = p.days === 3 && p.level !== 'new' ? '3x' : Math.min(6, Math.max(2, p.days || 3));
   const split = SPLITS[key] || SPLITS[3];
   const make = (name, slotKey, rotation = true, pp = p) => {
-    const used = new Set(), exs = [], minutes = pp.minutes || 45;
+    const used = new Set<any>(), exs = [], minutes = pp.minutes || 45;
     for (const slot of PSLOTS[slotKey]) {
       const x = slotExercise(slot, pp, used);
       if (!x) continue;
@@ -326,12 +326,12 @@ export function applyPlan(p, weight, goalKg, months, { keepProgram = false } = {
   }
   if (!keepProgram) {
     // les charges déjà connues (ancien programme, remplacements) sont reprises exercice par exercice
-    const known = new Map();
+    const known = new Map<any, any>();
     for (const x of S.templates.flatMap((t) => t.exercises)) if (x.w != null || !known.has(norm(x.name))) known.set(norm(x.name), x);
     const next = buildProgram(p);
     for (const t of next) t.exercises = t.exercises.map((x) => { const o = known.get(norm(x.name)); return o && o.w != null ? { ...x, w: o.w, reps: o.reps, min: o.min, max: o.max, fails: o.fails || 0 } : x; });
     // parcours cardio déjà commencés : on garde le palier atteint (s'il est plus loin)
-    const was = new Map(S.templates.filter((t) => t.cardio).map((t) => [t.cardio.track, t.cardio]));
+    const was = new Map<any, any>(S.templates.filter((t) => t.cardio).map((t) => [t.cardio.track, t.cardio]));
     for (const t of next) if (t.cardio && was.has(t.cardio.track)) { const o = was.get(t.cardio.track); if (o.stage > t.cardio.stage) Object.assign(t.cardio, { stage: Math.min(o.stage, t.cardio.top ?? o.stage), ok: o.ok || 0, bad: o.bad || 0 }); }
     S.templates = next;
   }

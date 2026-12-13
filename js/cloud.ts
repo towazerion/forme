@@ -3,8 +3,9 @@ import { S, addDays, dk, groupOf, round1, uid, weekStart } from './core.ts';
 import { challengeValue, cleanStr, myName, profileSummary, social } from './social.ts';
 import { sessionRecords, sessionSets } from './stats.ts';
 import { photoWipe } from './sync.ts';
+import type { CloudOpts } from './types.ts';
 
-/* Forme · cloud.js : comptes et social en ligne (Supabase) : la connexion au serveur. Les écrans sont dans friends.js, la sauvegarde dans sync.js.
+/* Forme · cloud.ts : comptes et social en ligne (Supabase) : la connexion au serveur. Les écrans sont dans friends.ts, la sauvegarde dans sync.ts.
    Tant que CLOUD.url et CLOUD.key sont vides, rien ne part du téléphone : l'app reste 100 % locale.
    Pas de bibliothèque : on parle directement aux API de Supabase (Auth et REST) avec fetch. Ça marche pareil
    dans le navigateur et, plus tard, dans l'app emballée par Capacitor.
@@ -13,7 +14,7 @@ import { photoWipe } from './sync.ts';
    donc jamais dans les sauvegardes ni les exports.
    Côté serveur : supabase/schema.sql (lecture limitée par des règles, écriture seulement par des fonctions qui vérifient).
    Mise en route : supabase/README.md.
-   Les fichiers js/*.js se chargent dans l'ordre d'index.html et partagent leurs variables. */
+   Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
 
 /** Adresse du projet et clé publique (« anon » ou « publishable ») : Supabase › Project Settings › API.
     Elles sont publiques par nature : la sécurité vient des règles du schéma, pas du secret de la clé. */
@@ -34,8 +35,8 @@ export const cloudOn = () => !!(CLOUD.url && CLOUD.key);
     Le serveur n'accepte de toute façon que les clés de put_summary (supabase/schema.sql). */
 export const SUMMARY_KEYS = ['lp', 'total', 'm28', 'ws', 'rec', 'bd', 'last', 'pw', 'wk', 'w0'];
 // pw : séances prévues par semaine ; wk : séances faites, semaine en cours puis les 9 d'avant ; w0 : lundi de la semaine en cours
-// (séries à deux et classement de la semaine, js/amis.js)
-export function cloudSummary(p = profileSummary()) {
+// (séries à deux et classement de la semaine, js/amis.ts)
+export function cloudSummary(p: any = profileSummary()) {
   const o = {};
   p = { ...p, pw: S.settings.perWeek || 3, wk: weekCounts(), w0: weekStart(dk()) };
   for (const k of SUMMARY_KEYS) if (p[k] !== undefined) o[k] = p[k];
@@ -56,7 +57,9 @@ export const cloudUser = () => (cloudOn() && cloudState().session?.user?.id ? cl
 
 /* ---------- Erreurs : un code court, traduit pour l'écran ---------- */
 export class CloudError extends Error {
-  constructor(status, code, msg) { super(msg || code); this.status = status; this.code = code; }
+  status: number;
+  code: string;
+  constructor(status, code, msg?) { super(msg || code); this.status = status; this.code = code; }
 }
 export const CLOUD_MSG = {
   cloud_off: 'Le mode en ligne n\'est pas encore ouvert.',
@@ -93,7 +96,7 @@ export function cloudCode(status, data) {
 }
 
 /* ---------- Requêtes ---------- */
-export async function cloudFetch(path, { method = 'GET', body, raw, blob = false, auth = true, headers = {} } = {}) {   // raw : fichier à envoyer ; blob : fichier à recevoir
+export async function cloudFetch(path: string, { method = 'GET', body, raw, blob = false, auth = true, headers = {} }: CloudOpts = {}) {   // raw : fichier à envoyer ; blob : fichier à recevoir
   if (!cloudOn()) throw new CloudError(0, 'cloud_off');
   const bearer = auth ? await cloudToken() : CLOUD.key;
   let res;
@@ -141,7 +144,7 @@ export async function cloudFinishSignIn(d, name, fallback = '') {
   return p;
 }
 /* ---------- Connexion avec Google ----------
-   Bouton officiel de Google (Google Identity Services, chargé par friends.js) : il s'ouvre dans l'app, sans redirection,
+   Bouton officiel de Google (Google Identity Services, chargé par friends.ts) : il s'ouvre dans l'app, sans redirection,
    ce qui marche aussi dans l'app installée sur l'écran d'accueil. Google renvoie un jeton signé (JWT) que Supabase
    vérifie et échange contre une session. Le « nonce » empêche de rejouer un jeton volé : Google reçoit son empreinte,
    Supabase la valeur d'origine. */
@@ -251,7 +254,7 @@ export function cloudSessionEvent(s) {
   const min = Math.max(1, Math.round((s.duration || 0) / 60)), u = String(s.id || '').slice(0, 24);
   if (s.cardio) return { kind: 'cardio', data: { n: cleanStr(s.name, 40), min, km: s.cardio.km ? round1(s.cardio.km) : undefined, u } };
   const done = s.results.filter((r) => r.outcome !== 'skip');
-  const g = [...new Set((done.length ? done : s.results).map((r) => groupOf(r.name)).filter(Boolean))].slice(0, 4);
+  const g = [...new Set<any>((done.length ? done : s.results).map((r) => groupOf(r.name)).filter(Boolean))].slice(0, 4);
   const rn = s.results.filter((r) => r.record).map((r) => cleanStr(r.name, 60)).slice(0, 3);
   return { kind: 'session', data: { n: cleanStr(s.name, 40), min, sets: sessionSets(s), rec: sessionRecords(s), g, rn: rn.length ? rn : undefined, u } };
 }
@@ -280,32 +283,18 @@ export function cloudPushScores() {
 /* ---------- Ce que l'app lit ---------- */
 /** Amis et demandes, avec leurs résumés : [{ id, name, code, status: 'friend' | 'sent' | 'received', sum, at }]. */
 export function cloudFriendList(me, links, people, sums) {
-  const who = new Map((people || []).map((p) => [p.id, p])), sum = new Map((sums || []).map((s) => [s.user_id, s]));
+  const who = new Map<any, any>((people || []).map((p) => [p.id, p])), sum = new Map<any, any>((sums || []).map((s) => [s.user_id, s]));
   return (links || []).map((l) => {
     const other = l.a === me ? l.b : l.a, p = who.get(other) || {}, s = sum.get(other);
     const status = l.status === 'accepted' ? 'friend' : l.a === me ? 'sent' : 'received';
     return { id: other, name: p.name || 'Un ami', code: p.code || '', status, sum: s ? s.data : null, at: s ? s.updated_at : null };
   }).sort((x, y) => ['received', 'friend', 'sent'].indexOf(x.status) - ['received', 'friend', 'sent'].indexOf(y.status) || x.name.localeCompare(y.name, 'fr'));
 }
-export async function cloudFriends() {
-  const me = cloudUser()?.id;
-  if (!me) throw new CloudError(401, 'not_signed_in');
-  const [links, people, sums] = await Promise.all([
-    cloudGet('friendships', 'select=a,b,status,created_at'),
-    cloudGet('profiles', 'select=id,name,code'),
-    cloudGet('summaries', 'select=user_id,data,updated_at'),
-  ]);
-  const list = cloudFriendList(me, links, people, sums);
-  const o = cloudState(); o.cache = { ...(o.cache || {}), friends: list, at: Date.now() }; cloudPut(o);
-  return list;
-}
 export const cloudAddFriend = (code) => cloudRpc('request_friend', { p_code: String(code || '').trim().toUpperCase() });
 export const cloudAnswerFriend = (id, yes) => cloudRpc('respond_friend', { p_other: id, p_accept: !!yes });
 export const cloudRemoveFriend = (id) => cloudRpc('remove_friend', { p_other: id });
 /** Fil des amis (et le mien), du plus récent au plus ancien. */
 export const cloudFeed = (limit = 50) => cloudGet('feed', `select=id,user_id,kind,data,created_at&order=created_at.desc&limit=${Math.min(200, Math.max(1, limit | 0))}`);
-/** Classement d'un défi : [{ user_id, value, updated_at }], du meilleur au moins bon. */
-export const cloudBoard = (id) => cloudGet('challenge_members', `select=user_id,value,updated_at&challenge_id=eq.${encodeURIComponent(id)}&order=value.desc`);
 export const cloudJoinChallenge = (id) => cloudRpc('join_challenge', { p_id: id });
 /** Encouragements visibles : reçus, donnés, et ceux des autres sur le fil de mes amis. */
 export const cloudCheers = () => cloudGet('cheers', 'select=event_id,from_user,to_user,kind,created_at&order=created_at.desc&limit=500');
