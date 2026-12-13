@@ -7,6 +7,7 @@ import { ACTIONS_CLUBS } from './clubs.ts';
 import { $, APP_VERSION, CATALOG, E, KEY, MODELS, RESTORED, S, UI, actsOf, addDays, capacityOf, daysBetween, defaults, dk, esc, exListHTML, exerciseSetup, fday, fmtDate, foodStatus, forgetLocal, groupOf, kg, load, mealsOf, muscleBadge, newExercise, norm, num, openExPicker, openPlates, round1, save, setS, tplById, uid, variantOf, weightStatus } from './core.ts';
 import { ACTIONS_CYCLE, CY, cyPeriods, cyc } from './cycle.ts';
 import { errorsBoot } from './errors.ts';
+import { ACTIONS_FEEDLIFE } from './feedlife.ts';
 import { ACTIONS_FRIENDS, accountChange, gateNeeded, onlineBoot } from './friends.ts';
 import { ambient, mountLumi } from './fx.ts';
 import { lumi, mealListHTML, slotNow } from './home.ts';
@@ -683,7 +684,7 @@ export async function forceUpdate(btn) {
 /** Démarrage de l'app : appelé par js/app.ts une fois tous les modules chargés. */
 export function boot() {
   errorsBoot();   // erreurs non prévues : envoyées pour qu'on les corrige (errors.ts)
-  Object.assign(ACTIONS, ACTIONS_SOCIAL, ACTIONS_FRIENDS, ACTIONS_AMIS, ACTIONS_CLUBS, ACTIONS_CARDS);
+  Object.assign(ACTIONS, ACTIONS_SOCIAL, ACTIONS_FRIENDS, ACTIONS_AMIS, ACTIONS_CLUBS, ACTIONS_CARDS, ACTIONS_FEEDLIFE);
   // défis, liens (social.ts) ; amis en ligne, compte (friends.ts) ; onglet Amis (amis.ts)
   Object.assign(ACTIONS, ACTIONS_CYCLE, ACTIONS_MAMA);
   document.addEventListener('click', (ev: Ev) => {

@@ -1,8 +1,9 @@
 import { AFTER, VIEWS } from './consts.ts';
 import { CloudError, cloudCache, cloudFetch, cloudFlush, cloudOn, cloudPut, cloudRpc, cloudState, cloudUser } from './cloud.ts';
 import { clubsTabHTML } from './clubs.ts';
-import { S, UI, addDays, daysBetween, dk, esc, kg, muscleBadge, weekStart } from './core.ts';
-import { CHEERS, agoTxt, duelHTML, friendChallenges, friendRow, friendsOnly, nameOf, onlineCard, recruitHTML } from './friends.ts';
+import { S, UI, addDays, daysBetween, dk, esc, kg, weekStart } from './core.ts';
+import { commentsHTML, momentCard, reactBar, visChip, workedFigure } from './feedlife.ts';
+import { agoTxt, duelHTML, friendChallenges, friendRow, friendsOnly, nameOf, onlineCard, recruitHTML } from './friends.ts';
 import { go } from './main.ts';
 import { compressPhoto } from './progress.ts';
 import { render } from './render.ts';
@@ -115,29 +116,26 @@ export function postCard(e, c, me) {
     return `<div class="card am-mini">${ic('flag')}<span class="grow"><b>${mine ? 'Tu as' : `${esc(who)} a`} lancé « ${esc(d.n || 'un défi')} »</b><small>${agoTxt(e.created_at)}</small></span>
       ${mine ? '' : '<button class="tinted mini" data-action="am-tab" data-k="challenges">Voir</button>'}</div>`;
   }
-  const cheers = c.cheers.filter((x) => x.event_id === e.id), my = cheers.find((x) => x.from_user === me)?.kind;
+  if (e.kind === 'rank' || e.kind === 'badge') return momentCard(e, c, me);
   const groups = [...new Set<any>((Array.isArray(d.g) ? d.g : []).map(String))].slice(0, 4);
   const stats = e.kind === 'cardio'
     ? [[`${d.min || 0} min`, 'durée'], ...(d.km ? [[`${kg(d.km)} km`, 'distance'], [minPerKm(d.min, d.km), 'min/km']] : [])]
     : [[`${d.min || 0} min`, 'durée'], [d.sets || 0, 'séries'], [d.rec || 0, `record${d.rec > 1 ? 's' : ''}`]];
   const rn = (Array.isArray(d.rn) ? d.rn : []).map((x) => cleanStr(x, 60)).filter(Boolean);
   const along = togetherWith(e, c);
-  const said = reactedTxt(cheers, c, me);
-  const react = Object.entries<any>(CHEERS).map(([k, x]) => {
-    const n = cheers.filter((y) => y.kind === k).length;
-    return mine ? (n ? `<span class="am-chip">${ic(x.ic)}${x.label} <small>${n}</small></span>` : '')
-      : `<button class="am-chip ${my === k ? 'on' : ''}" data-action="fr-cheer" data-id="${e.id}" data-k="${k}" aria-pressed="${my === k}">${ic(x.ic)}${x.label}${n ? ` <small>${n}</small>` : ''}</button>`;
-  }).join('');
-  return `<article class="card am-post">
+  const fig = groups.length ? workedFigure(groups) : '';
+  const ex = (Array.isArray(d.ex) ? d.ex : []).filter((x) => typeof x === 'string');
+  return `<article class="card am-post" id="post-${e.id}">
     <div class="am-post-h">${avatar(e.user_id, who, mine)}<span class="grow"><b>${mine ? 'Toi' : esc(who)}</b><small>${agoTxt(e.created_at)}</small></span>
-      ${along ? `<span class="am-together">${ic('users')}Avec ${esc(along === 'Toi' ? 'toi' : along)}</span>` : ''}</div>
-    <h3>${esc(d.n || (e.kind === 'cardio' ? 'Cardio' : 'Séance'))}</h3>
-    ${groups.length ? `<div class="am-mus">${groups.map((g) => muscleBadge(g, 26)).join('')}<small>${esc([...new Set<any>(groups.map(shortGroup))].join(' · '))}</small></div>` : ''}
+      ${along ? `<span class="am-together">${ic('users')}Avec ${esc(along === 'Toi' ? 'toi' : along)}</span>` : ''}${mine && d.u ? visChip(e) : ''}</div>
+    <div class="am-head${fig ? ' with-fig' : ''}"><div class="grow"><h3>${esc(d.n || (e.kind === 'cardio' ? 'Cardio' : 'Séance'))}</h3>
+    ${groups.length ? `<div class="am-mus"><small>${esc([...new Set<any>(groups.map(shortGroup))].join(' · '))}</small></div>` : ''}</div>${fig}</div>
     <div class="am-stats">${stats.map(([v, l]) => `<div><b>${v}</b><small>${l}</small></div>`).join('')}</div>
     ${rn.length ? `<div class="am-rec">${ic('trophy')}<span><b>Nouveau record</b> · ${esc(rn[0])}${rn.length > 1 ? ` et ${rn.length - 1} autre${rn.length > 2 ? 's' : ''}` : ''}</span></div>` : ''}
     ${d.ph ? `<div class="am-photo" data-ph="${esc(feedPhotoPath(e.user_id, d.u))}" role="img" aria-label="Photo de la séance de ${esc(mine ? 'toi' : who)}"></div>` : ''}
-    ${react ? `<div class="am-react">${react}</div>` : ''}
-    ${said ? `<div class="am-said">${said}</div>` : ''}
+    ${!mine && e.kind === 'session' && ex.length ? `<button class="tinted mini with-ic am-do" data-action="post-do" data-id="${e.id}">${ic('play')}Faire cette séance</button>` : ''}
+    ${reactBar(e, c, me)}
+    ${commentsHTML(e, c, me)}
     ${mine && d.u ? `<button class="plain mini am-unpost" data-action="fr-unpost" data-id="${esc(d.u)}">Retirer du fil</button>` : ''}
   </article>`;
 }
@@ -228,7 +226,7 @@ export function sumPhotoHTML() {
 /* ---------- L'onglet ---------- */
 export function friendsListCard(c, me) {
   const fr = friendsOnly(c), sent = c.friends.filter((f) => f.status === 'sent');
-  const nudgedToday = new Set<any>(c.nudges.filter((n) => n.from_user === me && Date.now() - Date.parse(n.created_at) < 20 * 3600e3).map((n) => n.to_user));
+  const nudgedToday = new Set<any>(c.nudges.filter((n) => n.kind !== 'duo' && n.from_user === me && Date.now() - Date.parse(n.created_at) < 20 * 3600e3).map((n) => n.to_user));
   return `<div class="section-label">Tes amis</div>
     <div class="card social-card">
       ${fr.length ? fr.map((f) => friendRow(f, nudgedToday.has(f.id))).join('') : '<p class="small muted soc-note">Invite un ami : vous verrez vos séances, vous vous encouragerez, et vos séries à deux pourront commencer.</p>'}
@@ -241,7 +239,7 @@ export function amisFeedHTML() {
   { const o = cloudState(); o.seenAt = new Date().toISOString(); cloudPut(o); }   // vu : la ligne de l'accueil se tait
   if (!c) return '<div class="card social-card"><p class="small muted center">Chargement de tes amis…</p></div>';
   const req = c.friends.filter((f) => f.status === 'received');
-  const feed = c.feed.filter((e) => ['session', 'cardio', 'challenge'].includes(e.kind));
+  const feed = c.feed.filter((e) => ['session', 'cardio', 'challenge', 'rank', 'badge'].includes(e.kind));
   const shown = feed.slice(0, UI.feedAll ? 40 : 8);
   return `${req.length ? `<div class="card social-card">${req.map((f) => `<div class="fr-row req">${avatar(f.id, f.name)}<span class="grow"><b>${esc(f.name)}</b><small>veut être ton ami</small></span>
       <button class="primary mini" data-action="fr-accept" data-id="${f.id}">Accepter</button><button class="plain mini" data-action="fr-refuse" data-id="${f.id}" aria-label="Refuser la demande de ${esc(f.name)}">${ic('x')}</button></div>`).join('')}</div>` : ''}

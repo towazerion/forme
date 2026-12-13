@@ -247,9 +247,11 @@ begin
   if not exists (select 1 from public.profiles where id = me) then raise exception 'no_profile'; end if;
   if jsonb_typeof(p_data) is distinct from 'object' then raise exception 'bad_data'; end if;
   select coalesce(jsonb_object_agg(key, value), '{}'::jsonb) into clean from jsonb_each(p_data)
-    where key = any (array['lp', 'total', 'm28', 'ws', 'rec', 'bd', 'last', 'pw', 'wk', 'w0']);
+    where key = any (array['lp', 'total', 'm28', 'ws', 'rec', 'bd', 'last', 'pw', 'wk', 'w0', 'bl']);
   -- wk : séances par semaine (10 semaines au plus), pour les séries à deux et le classement de la semaine
   if clean ? 'wk' and (jsonb_typeof(clean -> 'wk') is distinct from 'array' or jsonb_array_length(clean -> 'wk') > 10) then clean := clean - 'wk'; end if;
+  -- bl : badges gagnés (v0.9.16, 40 au plus), pour la fiche ami
+  if clean ? 'bl' and (jsonb_typeof(clean -> 'bl') is distinct from 'array' or jsonb_array_length(clean -> 'bl') > 40) then clean := clean - 'bl'; end if;
   if pg_column_size(clean) > 4000 then raise exception 'too_big'; end if;
   insert into public.summaries (user_id, data, updated_at) values (me, clean, now())
     on conflict (user_id) do update set data = excluded.data, updated_at = now();
@@ -773,3 +775,124 @@ $$;
 revoke execute on function public.invite_preview(text, text), public.invite_count() from public, anon, authenticated;
 grant execute on function public.invite_preview(text, text) to anon, authenticated;
 grant execute on function public.invite_count() to authenticated;
+
+-- =========================================================
+-- v0.9.16 : la vie du fil. Commentaires, séance à deux proposée, badges dans le résumé.
+-- =========================================================
+-- Commentaires : texte court (140 caractères) sous une ligne du fil. Lus par ceux qui voient la ligne (amis et membres
+-- d'un même club que son auteur). Supprimables par leur auteur et par l'auteur de la ligne ; signalables (report).
+create table if not exists public.comments (
+  id bigint generated always as identity primary key,
+  event_id bigint not null references public.feed (id) on delete cascade,
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  to_user uuid not null references public.profiles (id) on delete cascade,   -- l'auteur de la ligne du fil
+  body text not null check (char_length(body) between 1 and 140 and body !~ '[<>[:cntrl:]]'),
+  created_at timestamptz not null default now()
+);
+create index if not exists comments_event on public.comments (event_id, created_at);
+create index if not exists comments_to on public.comments (to_user, created_at desc);
+alter table public.comments enable row level security;
+drop policy if exists "lire les commentaires" on public.comments;
+create policy "lire les commentaires" on public.comments for select to authenticated
+  using (user_id = auth.uid() or to_user = auth.uid() or public.is_friend(to_user) or public.shares_guild(to_user));
+
+create or replace function public.add_comment(p_event bigint, p_body text) returns bigint
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); owner uuid; txt text; new_id bigint;
+begin
+  select user_id into owner from public.feed where id = p_event;
+  if owner is null then raise exception 'not_allowed'; end if;
+  if owner <> me and not (public.is_friend(owner) or public.shares_guild(owner)) then raise exception 'not_allowed'; end if;
+  if exists (select 1 from public.blocks where (a = me and b = owner) or (a = owner and b = me)) then raise exception 'not_allowed'; end if;
+  txt := btrim(regexp_replace(coalesce(p_body, ''), '\s+', ' ', 'g'));
+  if char_length(txt) not between 1 and 140 or txt ~ '[<>[:cntrl:]]' then raise exception 'bad_data'; end if;
+  if (select count(*) from public.comments where user_id = me and created_at > now() - interval '1 day') >= 50 then raise exception 'too_many'; end if;
+  if (select count(*) from public.comments where event_id = p_event) >= 100 then raise exception 'too_many'; end if;
+  insert into public.comments (event_id, user_id, to_user, body) values (p_event, me, owner, txt) returning id into new_id;
+  return new_id;
+end $$;
+
+create or replace function public.delete_comment(p_id bigint) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me();
+begin
+  delete from public.comments where id = p_id and (user_id = me or to_user = me);
+end $$;
+
+-- Séance à deux : « On s'entraîne ensemble ? » avec le nom de la séance et ses exercices (sans charges). Une par jour et par ami.
+alter table public.nudges add column if not exists kind text not null default 'nudge' check (kind in ('nudge', 'duo'));
+alter table public.nudges add column if not exists data jsonb not null default '{}' check (jsonb_typeof(data) = 'object' and pg_column_size(data) < 1000);
+create or replace function public.duo_invite(p_other uuid, p_data jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); clean jsonb;
+begin
+  if not public.is_friend(p_other) then raise exception 'not_allowed'; end if;
+  if exists (select 1 from public.nudges where from_user = me and to_user = p_other and kind = 'duo' and created_at > now() - interval '20 hours') then raise exception 'too_many'; end if;
+  if jsonb_typeof(p_data) is distinct from 'object' then raise exception 'bad_data'; end if;
+  select coalesce(jsonb_object_agg(key, value), '{}'::jsonb) into clean from jsonb_each(p_data) where key = any (array['n', 'ex']);
+  if pg_column_size(clean) >= 1000 then raise exception 'too_big'; end if;
+  delete from public.nudges where created_at < now() - interval '30 days' and (from_user = me or to_user = me);
+  insert into public.nudges (from_user, to_user, kind, data) values (me, p_other, 'duo', clean);
+end $$;
+
+revoke execute on function public.add_comment(bigint, text), public.delete_comment(bigint), public.duo_invite(uuid, jsonb) from public, anon, authenticated;
+grant execute on function public.add_comment(bigint, text), public.delete_comment(bigint), public.duo_invite(uuid, jsonb) to authenticated;
+
+-- Visibilité par ligne du fil (v0.9.16) : data.v = 'a' (amis et clubs, par défaut), 'f' (amis seulement), 'm' (moi seulement).
+create or replace function public.sees_event(p_user uuid, p_data jsonb) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select p_user = auth.uid() or (coalesce(p_data ->> 'v', 'a') <> 'm'
+    and (public.is_friend(p_user) or (coalesce(p_data ->> 'v', 'a') = 'a' and public.shares_guild(p_user))))
+$$;
+drop policy if exists "lire le fil de mes amis" on public.feed;
+create policy "lire le fil de mes amis" on public.feed for select to authenticated using (public.sees_event(user_id, data));
+
+create or replace function public.set_event_vis(p_u text, p_v text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me();
+begin
+  if p_v not in ('a', 'f', 'm') then raise exception 'bad_data'; end if;
+  update public.feed set data = data || jsonb_build_object('v', p_v) where user_id = me and data ->> 'u' = left(coalesce(p_u, ''), 24);
+end $$;
+
+-- Encourager et commenter : seulement une ligne que je vois.
+create or replace function public.cheer(p_event bigint, p_kind text) returns text
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); owner uuid; d jsonb; was text;
+begin
+  select user_id, data into owner, d from public.feed where id = p_event;
+  if owner is null or owner = me or not public.sees_event(owner, d) then raise exception 'not_allowed'; end if;
+  if p_kind not in ('bravo', 'force', 'feu') then raise exception 'bad_data'; end if;
+  select kind into was from public.cheers where event_id = p_event and from_user = me;
+  if was = p_kind then
+    delete from public.cheers where event_id = p_event and from_user = me;
+    return null;
+  end if;
+  if (select count(*) from public.cheers where from_user = me and created_at > now() - interval '1 day') >= 200 then raise exception 'too_many'; end if;
+  insert into public.cheers (event_id, from_user, to_user, kind) values (p_event, me, owner, p_kind)
+    on conflict (event_id, from_user) do update set kind = excluded.kind, created_at = now();
+  return p_kind;
+end $$;
+
+create or replace function public.add_comment(p_event bigint, p_body text) returns bigint
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); owner uuid; d jsonb; txt text; new_id bigint;
+begin
+  select user_id, data into owner, d from public.feed where id = p_event;
+  if owner is null or not public.sees_event(owner, d) then raise exception 'not_allowed'; end if;
+  if exists (select 1 from public.blocks where (a = me and b = owner) or (a = owner and b = me)) then raise exception 'not_allowed'; end if;
+  txt := btrim(regexp_replace(coalesce(p_body, ''), '\s+', ' ', 'g'));
+  if char_length(txt) not between 1 and 140 or txt ~ '[<>[:cntrl:]]' then raise exception 'bad_data'; end if;
+  if (select count(*) from public.comments where user_id = me and created_at > now() - interval '1 day') >= 50 then raise exception 'too_many'; end if;
+  if (select count(*) from public.comments where event_id = p_event) >= 100 then raise exception 'too_many'; end if;
+  insert into public.comments (event_id, user_id, to_user, body) values (p_event, me, owner, txt) returning id into new_id;
+  return new_id;
+end $$;
+
+-- Les commentaires suivent la ligne : on les lit seulement si on voit la ligne.
+drop policy if exists "lire les commentaires" on public.comments;
+create policy "lire les commentaires" on public.comments for select to authenticated
+  using (exists (select 1 from public.feed f where f.id = event_id and public.sees_event(f.user_id, f.data)));
+
+revoke execute on function public.sees_event(uuid, jsonb), public.set_event_vis(text, text) from public, anon, authenticated;
+grant execute on function public.sees_event(uuid, jsonb), public.set_event_vis(text, text), public.cheer(bigint, text) to authenticated;

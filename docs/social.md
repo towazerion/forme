@@ -36,6 +36,16 @@ Clubs privés, sur invitation (lien `#c=CODE`, QR code ou code à 8 caractères)
 - **Modèles de défis** : 4 tuiles en haut de Défis (séances du mois, duel, cardio, en équipe).
 - **Duel de la semaine** : un défi de type `p` à deux (x = l'ami défié), chacun en % de **son** programme de la semaine (une séance par jour, 100 % au plus). Gagné à la fin de la semaine si on fait mieux ; égalité possible. Seul l'ami défié peut le rejoindre (`join_challenge`). Proposé le week-end : il porte sur la semaine suivante. Jamais dans le fil. Badge **Duelliste** au premier duel gagné.
 
+### La vie du fil (`js/feedlife.ts`, v0.9.16)
+- **Commentaires** sous chaque ligne (séance ou moment) : 140 caractères, lus par ceux qui voient la ligne. Je supprime les miens et ceux de mes lignes ; je signale ceux des autres (ils disparaissent de mon fil). Pas de `<` ni `>`, 50 par jour, 100 par ligne, impossible avec quelqu'un que j'ai bloqué.
+- **Cloche** en haut de l'accueil et d'Amis : demandes d'amis, réactions et commentaires sur mes lignes, « Je t'attends », propositions de séance à deux et de duel. Pastille = nouveautés depuis la dernière ouverture (`notifSeen`). Pas de notification push.
+- **Visibilité** de chaque ligne : Amis et clubs (par défaut), Amis, Moi. Réglage des nouvelles séances dans Profil › Compte ; une puce sur mes lignes change celle d'une séance. Côté serveur : `data.v`, `sees_event()` dans la règle de lecture du fil, des réactions et des commentaires.
+- **Silhouettes** face et dos sur chaque séance, muscles travaillés en couleur.
+- **Faire cette séance** sur la séance d'un ami : mêmes exercices (`data.ex`, sans charges), avec mes charges connues ; hors programme (le programme ne change pas, mais la progression des exercices communs avance).
+- **Séance à deux** depuis la fiche ami (« S'entraîner ensemble ») : l'ami reçoit le nom de la séance et ses exercices, et la lance d'un geste (cloche ou accueil). Une par jour et par ami.
+- **Fiche ami** : régularité des 10 dernières semaines, trophées (badges), « Proposer un duel », « S'entraîner ensemble ».
+- **Moments** (choix explicite, Profil › Compte, coupé par défaut) : nouveau rang et séries de semaines publiés dans le fil.
+
 ### Onglet « Amis » (`js/amis.ts`)
 5e onglet de la barre du bas. Trois parties : **Fil**, **Clubs** et **Défis**.
 
@@ -76,11 +86,12 @@ Clubs privés, sur invitation (lien `#c=CODE`, QR code ou code à 8 caractères)
 | Table / espace | Contenu | Qui lit |
 |---|---|---|
 | `profiles` | pseudo, code ami | moi, mes amis, ceux avec qui j'ai une demande, membres de mes défis/guildes |
-| `summaries` | résumé : `lp, total, m28, ws, rec, bd, last, pw, wk, w0` | moi, mes amis, membres de mes clubs |
+| `summaries` | résumé : `lp, total, m28, ws, rec, bd, last, pw, wk, w0, bl` (badges, v0.9.16) | moi, mes amis, membres de mes clubs |
 | `friendships` | demandes et amitiés | les deux personnes |
-| `feed` | lignes du fil (`data` : `n, min, sets, rec, g, rn, km, ph, u`) | moi, mes amis, membres de mes clubs ; effacées après 90 jours |
+| `feed` | lignes du fil (`data` : `n, min, sets, rec, g, rn, ex, km, ph, u, v` ; moments : `lp` ou `s`) | selon `v` (`sees_event`) : `a` amis et clubs, `f` amis, `m` moi ; effacées après 90 jours |
+| `comments` | commentaires (140 caractères, pas de `<` `>`) | ceux qui voient la ligne ; 50 par jour, 100 par ligne |
 | `cheers` | réactions | auteur, destinataire, amis et membres des clubs du destinataire |
-| `nudges` | relances « Je t'attends » | les deux personnes ; 30 jours |
+| `nudges` | relances « Je t'attends » et propositions de séance à deux (`kind = 'duo'`, `data` : `n, ex`) | les deux personnes ; 30 jours |
 | `challenges`, `challenge_members` | défis et scores (`guild` : défi du club) | membres, amis du créateur, membres du club |
 | `guilds`, `guild_members` | clubs (nom, code, créateur, couleur 0 à 5) et leurs membres | membres |
 | `blocks`, `reports` | blocages, signalements | moi (blocages) ; personne (signalements, lus dans le tableau de bord) |
@@ -88,7 +99,7 @@ Clubs privés, sur invitation (lien `#c=CODE`, QR code ou code à 8 caractères)
 | espace `photos` | photos de progression | moi |
 | espace `feed` | photos de séance | moi, mes amis |
 
-Écritures : uniquement par des fonctions (`put_summary`, `post_event`, `set_event_photo`, `cheer`, `nudge`, `request_friend`…), jamais en direct sur les tables. Les tests (`tests/run.js`) vérifient ces règles sur `schema.sql`.
+Écritures : uniquement par des fonctions (`put_summary`, `post_event`, `set_event_photo`, `set_event_vis`, `cheer`, `add_comment`, `delete_comment`, `nudge`, `duo_invite`, `request_friend`…), jamais en direct sur les tables. Les tests (`tests/run.js`) vérifient ces règles sur `schema.sql`.
 
 Résumé (`cloudSummary()` dans `js/cloud.ts`) : `pw` séances prévues par semaine, `wk` séances faites (semaine en cours puis les 9 d'avant), `w0` lundi de la semaine en cours. Un ami avec une version plus ancienne n'envoie pas `wk` : il n'apparaît ni dans les séries ni dans le classement jusqu'à sa mise à jour.
 
@@ -131,14 +142,16 @@ Au-delà (~50 000 à 100 000) :
 - `js/social.ts` : défis et résumés par lien (sans compte ni serveur).
 - `js/cards.ts` (v0.9.14) : cartes à partager (séance, défi, promotion, série, bilan du mois) en story, carré ou sur photo, avec QR code d'invitation ; charges masquées par défaut.
 - `js/qr.ts` : QR codes dessinés par l'app.
+- `js/feedlife.ts` (v0.9.16) : commentaires, cloche, fiche ami enrichie, séance à deux, « Faire cette séance », moments, visibilité.
 - `supabase/schema.sql` + `supabase/README.md` : base, règles d'accès, installation.
 
 ## À faire, dans l'ordre envisagé
 
-1. **Commentaires** (demandé, plus tard) : texte court sous une séance. Avant : modération (signalement d'un commentaire, filtre de mots, limite par jour), règles d'âge, suppression par l'auteur de la séance.
+1. **Modération des commentaires** : filtre de mots et règles d'âge avant la sortie publique (le signalement, la limite par jour et la suppression par l'auteur de la séance existent depuis v0.9.16).
 3. **Bilan de l'année** partageable (façon « Year in Sport ») ; le bilan du mois est une carte depuis v0.9.14.
 4. **Lancer une série à deux** de façon explicite (invitation, comme Duolingo) si les séries automatiques avec tout le monde font trop de bruit.
-5. **Notifications** (demande d'ami, réaction, série en danger) : demande un service de notifications push.
+5. **Notifications push** (la cloche dans l'app existe depuis v0.9.16) : demande un service de notifications push.
+9. **Photo d'une séance passée en « Moi »** : la ligne disparaît chez les amis, mais la photo reste lisible par eux à son adresse (impossible à deviner). Aligner la règle de l'espace « feed » sur `sees_event` si besoin.
 6. **Photos de séance orphelines** (à faire avant ~300 utilisateurs avec photos, voir les seuils plus haut) : quand le serveur efface une ligne du fil après 90 jours, sa photo reste dans l'espace « feed ». Prévoir un nettoyage (fonction planifiée côté Supabase, ou à l'envoi suivant).
 7. **E-mail** : connexion par code (domaine + Resend), puis compte obligatoire (`CLOUD.required = true`).
 8. **Sign in with Apple** au moment de la sortie sur l'App Store.

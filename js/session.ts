@@ -1,6 +1,7 @@
 import { cardioGroups, cardioSummaryView, cardioView, isCardio, startCardio } from './cardio.ts';
 import { $, MUSCLES, S, UI, addDays, barOf, bodySvg, dk, esc, fmtDate, groupOf, kg, muscleBadge, nextTemplate, norm, plateTxt, platesHTML, round1, save, stagnation, tplById, uid, variantOf, warmupSets, weekStart } from './core.ts';
 import { cycleGentle } from './cycle.ts';
+import { postMoment } from './feedlife.ts';
 import { onlineAfterSession, onlineSumLine } from './friends.ts';
 import { backupCard, backupDue, glassSlot, lumi } from './home.ts';
 import { mamaHold, mamaNote, mamaReset, mamaSoft, postOf, pregInfo } from './mama.ts';
@@ -106,9 +107,10 @@ export function sessionView() {
     <button class="${all ? 'primary' : ''} block big" style="margin-top:6px" data-action="finish" ${doneN ? '' : 'disabled'}>Valider la séance</button>`;
 }
 
-/** soft : version douce (jour difficile noté, js/cycle.ts) : une série de moins par exercice, charges gardées. */
-export function startSession(tplId, { soft = false } = {}) {
-  const t = tplById(tplId);
+/** soft : version douce (jour difficile noté, js/cycle.ts) : une série de moins par exercice, charges gardées.
+    tpl : séance hors programme (« Faire cette séance » d'un ami, séance à deux : js/feedlife.ts). */
+export function startSession(tplId, { soft = false, tpl = null }: any = {}) {
+  const t = tpl || tplById(tplId);
   if (isCardio(t)) { startCardio(t); return; }
   if (!t || !t.exercises.length) return;
   // après l'accouchement (js/mama.ts) : une série de moins jusqu'à 12 semaines ; 1re séance à 70 % des charges d'avant
@@ -473,7 +475,7 @@ export function streakAfter(before) {
 
 /* ---------- Écran de fête (promotion, palier de série) ---------- */
 export const CELEB = [];
-export function celebrate(c) { CELEB.push(c); if (CELEB.length === 1) showCeleb(); }
+export function celebrate(c) { if (c.share) postMoment(c.share); CELEB.push(c); if (CELEB.length === 1) showCeleb(); }   // moments publiés si choisi (js/feedlife.ts)
 export function showCeleb() {
   const c = CELEB[0];
   if (!c) return;

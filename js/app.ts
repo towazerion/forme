@@ -18,6 +18,7 @@ import './progress.ts';
 import './share.ts';
 import './qr.ts';
 import './cards.ts';
+import './feedlife.ts';
 import './social.ts';
 import './cloud.ts';
 import './merge.ts';

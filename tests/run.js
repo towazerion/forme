@@ -1152,7 +1152,7 @@ test('schéma : règles d\'accès sur chaque table, fonctions sûres, droits d\'
   const pol = [...sql.matchAll(/create policy[^;]*;/g)].map((m) => m[0]);
   const storagePol = pol.filter((x) => / on storage\.objects /.test(x));
   // tables de l'app : jamais d'écriture directe (tout passe par les fonctions) ; photos : seulement dans son propre dossier
-  expect([tables.length, granted.includes('new_code'), pol.some((x) => !storagePol.includes(x) && /for (insert|update|delete)/.test(x))], [14, false, false]);
+  expect([tables.length, granted.includes('new_code'), pol.some((x) => !storagePol.includes(x) && /for (insert|update|delete)/.test(x))], [15, false, false]);
   // sans compte, on ne peut appeler que deux fonctions : envoyer une erreur, et l'aperçu d'une invitation ; personne ne lit les erreurs par l'API
   const anon = [...sql.matchAll(/grant execute on function ([^;]*?) to anon/g)].map((m) => m[1].trim());
   expect([anon, pol.some((x) => /app_errors/.test(x)), /revoke all on public\.app_errors from anon, authenticated/.test(sql)], [['public.log_error(text, text, text, text, text)', 'public.invite_preview(text, text)'], false, true]);
@@ -1177,7 +1177,10 @@ test('ligne de fil : nom de séance et totaux, jamais les charges', () => {
   expect([ev.kind, ev.data.n, ev.data.min, ev.data.rec, ev.data.rn], ['session', 'Push', 50, 1, ['Chest press']], 'le nom de l\'exercice battu, pas sa charge');
   expect(JSON.stringify(ev).includes('50') && !JSON.stringify(ev).match(/"w"|kg/), true);
   expect([ev.data.sets, 't' in ev.data, 'w' in ev.data], [3, false, false], 'séries, sans tonnage ni charge');
-  expect(T.cloudSessionEvent({ id: 'abc', name: 'Marche', duration: 1800, results: [], cardio: { km: 2.46 } }).data, { n: 'Marche', min: 30, km: 2.5, u: 'abc' });
+  expect(T.cloudSessionEvent({ id: 'abc', name: 'Marche', duration: 1800, results: [], cardio: { km: 2.46 } }).data, { n: 'Marche', min: 30, km: 2.5, u: 'abc', v: 'a' });
+  expect([ev.data.ex, ev.data.v], [['Chest press'], 'a'], 'les exercices pour « Faire cette séance », sans charge ; visible amis et clubs par défaut');
+  T.S.settings.feedVis = 'f';
+  expect(T.cloudSessionEvent(s).data.v, 'f', 'amis seulement si choisi :');
 });
 
 
@@ -1782,6 +1785,77 @@ test('invitation : lien du club avec l\'invitant, relu à l\'identique', () => {
 test('modèles de défis : quatre tuiles, le duel seulement avec un compte', () => {
   const h = T.chTemplatesHTML();
   expect([(h.match(/class="ch-tile"/g) || []).length, h.includes('duel-new')], [4, false]);
+});
+
+/* ---------- v0.9.16 : la vie du fil ---------- */
+const lifeCache = () => {
+  cloudConf();
+  const o = T.cloudState(); o.session = { user: { id: 'u1' } };
+  o.cache = { friends: [{ id: 'u2', name: 'Tom', status: 'friend', sum: { wk: [2, 3, 3, 1, 0, 3, 3, 3, 3, 3], pw: 3, w0: T.weekStart(T.dk()), bl: ['s1', 's10', 'inconnu'] } }],
+    names: { u1: 'Léa', u2: 'Tom' }, feed: [
+      { id: 7, user_id: 'u1', kind: 'session', data: { n: 'Push', min: 50, sets: 12, rec: 0, g: ['Pectoraux'], u: 's7' }, created_at: '2026-12-13T09:00:00Z' },
+      { id: 8, user_id: 'u2', kind: 'session', data: { n: 'Pull', min: 45, sets: 10, rec: 1, g: ['Dos (tirage vertical)'], ex: ['Lat pulldown', 'Curl biceps haltère'], u: 's8', v: 'f' }, created_at: '2026-12-13T10:00:00Z' },
+      { id: 9, user_id: 'u2', kind: 'rank', data: { lp: 900, u: 'rk900' }, created_at: '2026-12-13T11:00:00Z' }],
+    cheers: [{ event_id: 7, from_user: 'u2', to_user: 'u1', kind: 'bravo', created_at: '2026-12-13T10:30:00Z' }],
+    comments: [{ id: 1, event_id: 7, user_id: 'u2', to_user: 'u1', body: 'Bien joué <b>', created_at: '2026-12-13T10:31:00Z' }, { id: 2, event_id: 8, user_id: 'u1', to_user: 'u2', body: 'Top', created_at: '2026-12-13T10:40:00Z' }],
+    nudges: [{ id: 5, from_user: 'u2', to_user: 'u1', kind: 'duo', data: { n: 'Legs', ex: ['Presse à cuisses'] }, created_at: new Date().toISOString() }],
+    challenges: [], members: [], guilds: [], gmembers: [], gfeed: [], sums: {}, invited: 0 };
+  T.cloudPut(o);
+  return T.cloudCache();
+};
+test('commentaires : échappés, je supprime les miens et ceux de ma ligne, je signale ceux des autres', () => {
+  const c = lifeCache();
+  const mine = T.commentsHTML(c.feed[0], c, 'u1');
+  expect([mine.includes('&lt;b&gt;'), mine.includes('<b>Bien'), mine.includes('cm-del')], [true, false, true], 'sur ma ligne :');
+  const his = T.commentsHTML(c.feed[1], c, 'u1');
+  expect(his.includes('cm-del') && !his.includes('cm-report'), true, 'mon commentaire chez Tom :');
+  const o = T.cloudState(); o.cache.comments.push({ id: 3, event_id: 8, user_id: 'u2', to_user: 'u2', body: 'Merci', created_at: '2026-12-13T10:41:00Z' }); T.cloudPut(o);
+  expect(T.commentsHTML(T.cloudCache().feed[1], T.cloudCache(), 'u1').includes('cm-report'), true, 'celui de Tom chez Tom :');
+  const o2 = T.cloudState(); o2.cmHidden = [3]; T.cloudPut(o2);
+  expect(T.commentsOf(8).map((x) => x.id), [2], 'signalé : caché');
+  cloudReset();
+});
+test('notifications : réactions, commentaires, séance à deux ; lues une fois la cloche ouverte', () => {
+  lifeCache();
+  const n = T.notifs();
+  expect(n.map((x) => x.ic).sort(), ['chat', 'heart', 'users'].sort());
+  expect(n.find((x) => x.ic === 'users').act, 'duo-go');
+  expect(T.unreadCount(n), 3);
+  const o = T.cloudState(); o.notifSeen = new Date(Date.now() + 1000).toISOString(); T.cloudPut(o);
+  expect(T.unreadCount(), 0);
+  cloudReset();
+});
+test('fil : silhouettes, « Faire cette séance » chez un ami, moments, visibilité de mes lignes', () => {
+  const c = lifeCache();
+  const his = T.postCard(c.feed[1], c, 'u1'), mine = T.postCard(c.feed[0], c, 'u1'), mo = T.postCard(c.feed[2], c, 'u1');
+  expect([his.includes('post-do'), mine.includes('post-do'), his.includes('am-fig')], [true, false, true]);
+  expect([mine.includes('post-vis'), his.includes('post-vis')], [true, false], 'visibilité sur mes lignes seulement :');
+  expect(mo.includes('am-moment') && mo.includes('passe'), true);
+  expect([T.visOf(c.feed[1]), T.visOf(c.feed[0])], ['f', 'a']);
+  cloudReset();
+});
+test('fiche ami : régularité, trophées connus, duel et séance à deux', () => {
+  const c = lifeCache();
+  const h = T.friendExtrasHTML(c.friends[0]);
+  expect([(h.match(/<i style/g) || []).length, (h.match(/fr-tro-i/g) || []).length, h.includes('fr-duel'), h.includes('duo-open')], [10, 2, true, true]);
+  expect(T.duoData({ name: 'Push', exercises: [{ name: 'Chest press', w: 60 }] }), { n: 'Push', ex: ['Chest press'] }, 'sans charge :');
+  cloudReset();
+});
+test('« Faire cette séance » : hors programme, avec mes charges connues', () => {
+  const n = T.S.templates.length;
+  T.S.library = { [T.norm('Tirage spécial')]: { w: 47.5, reps: 10, min: 8, max: 12, inc: 2.5 } };
+  expect(T.startNamed('Pull de Tom', ['Tirage spécial', 'Curl biceps haltère']), true);
+  expect([T.S.active.name, T.S.active.items.length, T.S.active.items[0].w, T.S.templates.length, T.S.active.tplId.startsWith('x-')], ['Pull de Tom', 2, 47.5, n, true]);
+  T.S.active = null;
+  expect(T.startNamed('Vide', []), false);
+});
+test('moments : rien ne part sans le choix explicite', () => {
+  lifeCache();
+  expect(T.postMoment({ kind: 'rank', lp: 900 }), false, 'par défaut :');
+  T.S.settings.postMoments = true;
+  expect(!!T.postMoment({ kind: 'rank', lp: 900 }), true, 'choisi :');
+  expect(T.cloudState().queue.some((q) => q.fn === 'post_event' || JSON.stringify(q).includes('"p_kind":"rank"')), true);
+  cloudReset();
 });
 
 (async () => {

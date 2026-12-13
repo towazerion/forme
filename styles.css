@@ -2409,3 +2409,74 @@ button.card.duel { display: block; width: 100%; text-align: center; padding: 16p
 .inv-title { font-size: 22px; letter-spacing: -.02em; line-height: 1.15; }
 .inv-ch { width: 100%; display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding: 12px 14px; border-radius: 16px; background: var(--fill); --c1: #ffb27a; --c2: #ff6b6b; }
 .inv-ch b { font-size: 15px; }
+
+/* =========================================================
+   v0.9.16 : la vie du fil (js/feedlife.ts)
+   ========================================================= */
+/* Cloche en haut de l'accueil et d'Amis */
+.notif-bell { position: absolute; right: 16px; bottom: 16px; width: 46px; height: 46px; min-height: 0; padding: 0; border-radius: 50%; display: grid; place-items: center;
+  background: var(--glass-strong); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--glass-hi), var(--shadow); animation: pop-in .5s var(--spring) both .1s; }
+.notif-bell .ic { width: 21px; height: 21px; margin: 0; }
+.notif-bell .bell-n { position: absolute; top: -2px; right: -3px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 99px; background: linear-gradient(135deg, #ff6b6b, #e8456f);
+  color: #fff; font-size: 11px; font-weight: 800; display: grid; place-items: center; box-shadow: 0 0 0 2px var(--bg, #000); }
+.nt-list { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; }
+.nt-row { display: flex; align-items: center; gap: 10px; padding: 10px 6px; border-radius: 16px; }
+.nt-row.new { background: rgba(47, 107, 255, .08); }
+.nt-ic { width: 36px; height: 36px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; background: var(--fill-2); }
+.nt-ic .ic { width: 17px; height: 17px; margin: 0; }
+.nt-row.new .nt-ic { background: rgba(47, 107, 255, .16); color: var(--brand); }
+.nt-txt { text-align: left; min-height: 0; padding: 0; background: none; box-shadow: none; display: flex; flex-direction: column; gap: 2px; font-weight: 500; font-size: 14px; line-height: 1.3; }
+.nt-txt small { color: var(--muted); font-size: 12px; }
+.nt-empty { text-align: center; padding: 26px 10px 10px; }
+.nt-empty .ic { width: 34px; height: 34px; opacity: .4; }
+
+/* Ligne du fil : silhouettes des muscles, visibilité, « Faire cette séance » */
+.am-head { display: flex; align-items: center; gap: 10px; }
+.am-head .grow { min-width: 0; }
+.am-fig { display: flex; gap: 2px; flex-shrink: 0; height: 84px; padding: 4px 8px; border-radius: 18px; background: var(--fill-2); }
+.am-fig .bodyfig { height: 100%; width: auto; }
+.am-vis-chip { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; min-height: 0; padding: 4px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 650;
+  color: var(--muted); background: var(--fill-2); box-shadow: none; }
+.am-vis-chip .ic { width: 12px; height: 12px; margin: 0; }
+.am-do { margin-top: 10px; }
+.am-foot { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.am-foot .am-said { margin: 0; min-width: 0; }
+.am-foot .am-cm { flex-shrink: 0; min-height: 30px; padding: 4px 11px; }
+.am-moment .am-mo { display: flex; align-items: center; gap: 12px; }
+.am-moment .am-mo .grow { min-width: 0; }
+.am-moment .am-mo b { display: block; font-size: 15.5px; letter-spacing: -.01em; }
+.am-moment .am-mo small { color: var(--muted); font-size: 12px; }
+.am-mo-fl { width: 54px; height: 54px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; color: #fff; background: radial-gradient(circle at 35% 30%, #ffcc00, #ff9500 55%, #ff3b30); box-shadow: 0 8px 20px rgba(255, 120, 0, .35); }
+.am-mo-fl .ic { width: 26px; height: 26px; margin: 0; }
+
+/* Commentaires */
+.cm { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line, rgba(127, 127, 127, .16)); display: flex; flex-direction: column; gap: 6px; }
+.cm-row { display: flex; align-items: flex-start; gap: 8px; }
+.cm-row .am-av { width: 26px; height: 26px; font-size: 11px; }
+.cm-row p { margin: 0; min-width: 0; font-size: 13.5px; line-height: 1.35; overflow-wrap: anywhere; padding: 6px 10px; border-radius: 14px; background: var(--fill-2); }
+.cm-row p small { color: var(--muted); font-size: 11px; white-space: nowrap; }
+.cm-x { min-height: 0; width: 28px; height: 28px; padding: 0; display: grid; place-items: center; flex-shrink: 0; background: none; box-shadow: none; color: var(--muted); }
+.cm-x .ic { width: 14px; height: 14px; margin: 0; }
+.cm-more { align-self: flex-start; }
+.cm-form { display: flex; gap: 6px; align-items: center; margin: 2px 0 0; }
+.cm-in { flex: 1; min-width: 0; min-height: 40px; border-radius: 999px; padding: 8px 14px; font-size: 14px; }
+.cm-send { width: 40px; height: 40px; min-height: 0; padding: 0; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; }
+.cm-send .ic { width: 17px; height: 17px; margin: 0; }
+
+/* Fiche ami */
+.fr-reg { display: flex; align-items: flex-end; gap: 5px; height: 64px; padding: 8px 10px; border-radius: 18px; background: var(--fill-2); }
+.fr-reg i { flex: 1; height: max(4px, var(--h)); border-radius: 5px; background: rgba(127, 127, 140, .35); }
+.fr-reg i.full { background: linear-gradient(180deg, #ff8f6b, #e8456f); box-shadow: 0 4px 10px rgba(232, 69, 111, .25); }
+.nt-row .primary.mini { font-size: 13px; padding: 7px 12px; flex-shrink: 0; }
+.fr-reg-l { display: flex; justify-content: space-between; margin-top: 4px; font-size: 11px; }
+.fr-tro { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.fr-tro-i { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+.fr-tro-i .badge-ic { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(135deg, #ffd60a, #ff9f0a); color: #fff; box-shadow: 0 6px 14px rgba(255, 159, 10, .3); }
+.fr-tro-i .badge-ic .ic { width: 20px; height: 20px; margin: 0; }
+.fr-tro-i small { font-size: 11px; line-height: 1.2; color: var(--muted); }
+.fr-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+.fr-acts button { font-size: 13.5px; }
+
+.acc-vis { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+.acc-vis > span { display: flex; flex-direction: column; }
+.acc-vis small { color: var(--muted); font-size: 12.5px; }

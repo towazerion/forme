@@ -1,7 +1,8 @@
 import { feedPhotoWipe, weekCounts } from './amis.ts';
 import { S, addDays, dk, groupOf, round1, uid, weekStart } from './core.ts';
+import { defaultVis } from './feedlife.ts';
 import { challengeValue, cleanStr, myName, profileSummary, social } from './social.ts';
-import { sessionRecords, sessionSets } from './stats.ts';
+import { earnedBadges, sessionRecords, sessionSets } from './stats.ts';
 import { photoWipe } from './sync.ts';
 import type { CloudOpts } from './types.ts';
 
@@ -33,12 +34,12 @@ export const cloudOn = () => !!(CLOUD.url && CLOUD.key);
 /** Ce qui part pour le résumé vu par les amis : rang, régularité, records, badges, date de la dernière séance.
     Aucune charge (ni tonnage, ni force max) : celles-là ne partent que dans un lien « Mon résumé » envoyé soi-même.
     Le serveur n'accepte de toute façon que les clés de put_summary (supabase/schema.sql). */
-export const SUMMARY_KEYS = ['lp', 'total', 'm28', 'ws', 'rec', 'bd', 'last', 'pw', 'wk', 'w0'];
+export const SUMMARY_KEYS = ['lp', 'total', 'm28', 'ws', 'rec', 'bd', 'last', 'pw', 'wk', 'w0', 'bl'];
 // pw : séances prévues par semaine ; wk : séances faites, semaine en cours puis les 9 d'avant ; w0 : lundi de la semaine en cours
-// (séries à deux et classement de la semaine, js/amis.ts)
+// (séries à deux et classement de la semaine, js/amis.ts) ; bl : badges gagnés, pour la fiche ami (v0.9.16)
 export function cloudSummary(p: any = profileSummary()) {
   const o = {};
-  p = { ...p, pw: S.settings.perWeek || 3, wk: weekCounts(), w0: weekStart(dk()) };
+  p = { ...p, pw: S.settings.perWeek || 3, wk: weekCounts(), w0: weekStart(dk()), bl: earnedBadges().slice(0, 40) };
   for (const k of SUMMARY_KEYS) if (p[k] !== undefined) o[k] = p[k];
   return o;
 }
@@ -256,11 +257,14 @@ export const cloudPushSummary = () => cloudQueue('put_summary', { p_data: cloudS
 export function cloudSessionEvent(s) {
   if (!s) return null;
   const min = Math.max(1, Math.round((s.duration || 0) / 60)), u = String(s.id || '').slice(0, 24);
-  if (s.cardio) return { kind: 'cardio', data: { n: cleanStr(s.name, 40), min, km: s.cardio.km ? round1(s.cardio.km) : undefined, u } };
+  const v = defaultVis();   // qui voit la ligne (js/feedlife.ts)
+  if (s.cardio) return { kind: 'cardio', data: { n: cleanStr(s.name, 40), min, km: s.cardio.km ? round1(s.cardio.km) : undefined, u, v } };
   const done = s.results.filter((r) => r.outcome !== 'skip');
   const g = [...new Set<any>((done.length ? done : s.results).map((r) => groupOf(r.name)).filter(Boolean))].slice(0, 4);
   const rn = s.results.filter((r) => r.record).map((r) => cleanStr(r.name, 60)).slice(0, 3);
-  return { kind: 'session', data: { n: cleanStr(s.name, 40), min, sets: sessionSets(s), rec: sessionRecords(s), g, rn: rn.length ? rn : undefined, u } };
+  // ex : noms des exercices faits (sans charges), pour « Faire cette séance » chez un ami
+  const ex = [...new Set<any>(done.map((r) => cleanStr(r.name, 32)).filter(Boolean))].slice(0, 8);
+  return { kind: 'session', data: { n: cleanStr(s.name, 40), min, sets: sessionSets(s), rec: sessionRecords(s), g, rn: rn.length ? rn : undefined, ex: ex.length ? ex : undefined, u, v } };
 }
 export function cloudPostSession(s) {
   const ev = cloudSessionEvent(s);
@@ -291,7 +295,7 @@ export function cloudFriendList(me, links, people, sums) {
   return (links || []).map((l) => {
     const other = l.a === me ? l.b : l.a, p = who.get(other) || {}, s = sum.get(other);
     const status = l.status === 'accepted' ? 'friend' : l.a === me ? 'sent' : 'received';
-    return { id: other, name: p.name || 'Un ami', code: p.code || '', status, sum: s ? s.data : null, at: s ? s.updated_at : null };
+    return { id: other, name: p.name || 'Un ami', code: p.code || '', status, sum: s ? s.data : null, at: s ? s.updated_at : null, since: l.created_at || null };
   }).sort((x, y) => ['received', 'friend', 'sent'].indexOf(x.status) - ['received', 'friend', 'sent'].indexOf(y.status) || x.name.localeCompare(y.name, 'fr'));
 }
 export const cloudAddFriend = (code) => cloudRpc('request_friend', { p_code: String(code || '').trim().toUpperCase() });
@@ -304,7 +308,9 @@ export const cloudJoinChallenge = (id) => cloudRpc('join_challenge', { p_id: id 
 export const cloudCheers = () => cloudGet('cheers', 'select=event_id,from_user,to_user,kind,created_at&order=created_at.desc&limit=500');
 export const cloudCheer = (eventId, kind) => cloudRpc('cheer', { p_event: eventId, p_kind: kind });
 /** Relances reçues et envoyées (30 derniers jours au plus, nettoyées par le serveur). */
-export const cloudNudges = () => cloudGet('nudges', 'select=id,from_user,to_user,created_at&order=created_at.desc&limit=100');
+export const cloudNudges = () => cloudGet('nudges', 'select=id,from_user,to_user,kind,data,created_at&order=created_at.desc&limit=100');
+/** Commentaires des lignes du fil que je vois (v0.9.16). */
+export const cloudComments = () => cloudGet('comments', 'select=id,event_id,user_id,to_user,body,created_at&order=created_at.desc&limit=500');
 export const cloudNudge = (id) => cloudRpc('nudge', { p_other: id });
 export const cloudBlock = (id) => cloudRpc('block_user', { p_other: id });
 /** Défis en ligne que je peux voir : les miens, ceux où je suis, ceux lancés par mes amis. */
@@ -315,12 +321,12 @@ export const cloudMembers = () => cloudGet('challenge_members', 'select=challeng
 export async function cloudRefresh() {
   const me = cloudUser()?.id;
   if (!me) throw new CloudError(401, 'not_signed_in');
-  const [links, people, sums, feed, cheers, nudges, chs, members, guilds, gm] = await Promise.all([
+  const [links, people, sums, feed, cheers, nudges, chs, members, guilds, gm, comments] = await Promise.all([
     cloudGet('friendships', 'select=a,b,status,created_at'),
     cloudGet('profiles', 'select=id,name,code'),
     cloudGet('summaries', 'select=user_id,data,updated_at'),
     cloudFeed(120), cloudCheers(), cloudNudges(), cloudChallenges(), cloudMembers(),
-    cloudGuilds().catch(() => []), cloudGuildMembers().catch(() => []),
+    cloudGuilds().catch(() => []), cloudGuildMembers().catch(() => []), cloudComments().catch(() => []),
   ]);
   const invited = await cloudRpc('invite_count').catch(() => null);   // parrainage (badge Recruteur)
   const friends = cloudFriendList(me, links, people, sums);
@@ -330,7 +336,7 @@ export async function cloudRefresh() {
   const cache = { friends, names: Object.fromEntries((people || []).map((p) => [p.id, p.name])),
     me: (people || []).find((p) => p.id === me) || cloudState().profile || null,
     feed: all.filter((e) => mine.has(e.user_id)), cheers: cheers || [], nudges: nudges || [], challenges: chs || [], members: members || [],
-    guilds: guilds || [], gmembers: gm || [], gfeed: all.filter((e) => ['session', 'cardio'].includes(e.kind)).slice(0, 80),
+    guilds: guilds || [], gmembers: gm || [], comments: comments || [], gfeed: all.filter((e) => ['session', 'cardio'].includes(e.kind)).slice(0, 80),
     sums: Object.fromEntries((sums || []).map((x) => [x.user_id, x.data])), invited: typeof invited === 'number' ? invited : cloudState().cache?.invited || 0, at: Date.now() };
   const o = cloudState(); o.cache = cache; if (cache.me) o.profile = cache.me; cloudPut(o);
   return cache;

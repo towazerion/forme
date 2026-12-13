@@ -39,6 +39,7 @@ export interface UiState {
   pTab?: any;
   pastCh?: any;
   pendingLink?: any;
+  cmOpen?: number | null;   // ligne du fil dont les commentaires sont ouverts (js/feedlife.ts)
   invPrev?: any;   // aperçu d'une invitation reçue avant d'avoir un compte (js/friends.ts)
   portion?: any;
   prevFood?: any;
@@ -130,6 +131,8 @@ export interface Settings {
   shareKg?: boolean;     // cartes à partager : montrer les charges (non par défaut)
   shareLink?: boolean;   // cartes à partager : QR code et lien d'invitation (oui par défaut)       // partager ses séances avec ses amis
   socialHide?: boolean;
+  feedVis?: 'a' | 'f';
+  postMoments?: boolean;
 }
 /** Cycle menstruel, grossesse, post-partum (js/cycle.ts, js/mama.ts). */
 export interface Cycle {

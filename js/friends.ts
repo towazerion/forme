@@ -2,6 +2,7 @@ import { AV_COLORS, amisFeedHTML, avatar, dropSessionPhoto, sumPhotoHTML } from 
 import { CLOUD, cleanEmail, cloudAddFriend, cloudAnswerFriend, cloudBlock, cloudBoot, cloudCache, cloudCheer, cloudDeleteAccount, cloudGoogle, cloudInvitePreview, cloudJoinChallenge, cloudJoinGuild, cloudMsg, cloudNonce, cloudNudge, cloudOn, cloudPostSession, cloudPushScores, cloudPushSummary, cloudPut, cloudQueue, cloudRefresh, cloudRemoveFriend, cloudReport, cloudRpc, cloudSendCode, cloudSignOut, cloudState, cloudUnpost, cloudUser, cloudVerify, validEmail } from './cloud.ts';
 import { $, S, UI, addDays, daysBetween, defaults, dk, esc, fmtDate, forgetLocal, fromKey, round1, save, setS, weekStart } from './core.ts';
 import { cyc } from './cycle.ts';
+import { defaultVis, duoInvites, friendExtrasHTML, momentsOn } from './feedlife.ts';
 import { mountLumi } from './fx.ts';
 import { lumi } from './home.ts';
 import { renderOnboard } from './main.ts';
@@ -120,12 +121,14 @@ export function onlineHomeLine() {
   if (!c) return '';
   const me = cloudUser().id, seen = Date.parse(cloudState().seenAt || 0) || 0;
   const req = c.friends.filter((f) => f.status === 'received');
-  const nud = c.nudges.filter((n) => n.to_user === me && Date.parse(n.created_at) > seen);
+  const nud = c.nudges.filter((n) => n.kind !== 'duo' && n.to_user === me && Date.parse(n.created_at) > seen);
   const chs = c.cheers.filter((x) => x.to_user === me && Date.parse(x.created_at) > seen);
   const today = dk(), fr = friendsOnly(c);
   const trained = [...new Set<any>(c.feed.filter((e) => e.user_id !== me && String(e.created_at).slice(0, 10) === today && ['session', 'cardio'].includes(e.kind)).map((e) => e.user_id))].map((id) => nameOf(id, c));
   const names = (arr) => (arr.length === 1 ? arr[0] : arr.length === 2 ? `${arr[0]} et ${arr[1]}` : `${arr[0]}, ${arr[1]} et ${arr.length - 2} autre${arr.length > 3 ? 's' : ''}`);
   let txt = '', icn = 'users';
+  const duo = duoInvites(c, me)[0];
+  if (duo && Date.parse(duo.created_at) > seen) return `<button class="ch-line soc-line" data-action="duo-go" data-id="${duo.id}">${ic('users')}<span class="grow">${esc(nameOf(duo.from_user, c))} te propose « ${esc(duo.data?.n || 'sa séance')} » ensemble</span>${ic('chevR', 'chev')}</button>`;
   if (req.length) { txt = req.length === 1 ? `${esc(req[0].name)} veut être ton ami` : `${req.length} demandes d'amis`; icn = 'user'; }
   else if (nud.length) { txt = `${esc(names([...new Set<any>(nud.map((n) => nameOf(n.from_user, c)))]))} t'attend pour ta prochaine séance`; icn = 'bell'; }
   else if (chs.length) { txt = `${esc(names([...new Set<any>(chs.map((x) => nameOf(x.from_user, c)))]))} t'encourage`; icn = 'heart'; }
@@ -206,6 +209,7 @@ export function openFriend(id) {
   $('#sheet-body').innerHTML = `<div class="fr-card">${emblem(r.t, 84, '', r.div)}<b>${r.label}</b><span class="small muted">${idle == null ? 'pas encore de séance' : idle === 0 ? 'entraîné aujourd\'hui' : `dernière séance ${idle === 1 ? 'hier' : `il y a ${idle} jours`}`}</span></div>
     <div class="me-stats fr-stats"><div><b>${+s.m28 || 0}</b><small>séances en 28 j</small></div><div><b>${+s.ws || 0}</b><small>semaines d'affilée</small></div><div><b>${+s.rec || 0}</b><small>records</small></div></div>
     <div class="me-stats fr-stats"><div><b>${+s.total || 0}</b><small>séances au total</small></div><div><b>${+s.bd || 0}</b><small>badges</small></div></div>
+    ${friendExtrasHTML(f)}
     <p class="small muted" style="margin:12px 0">Seuls ces totaux sont partagés entre amis : jamais les charges, le poids, les repas ni le cycle.</p>
     <button class="plain block" data-action="fr-remove" data-id="${f.id}">Retirer de mes amis</button>
     <button class="plain block danger-text" data-action="fr-block" data-id="${f.id}">Bloquer et signaler</button>`;
@@ -481,6 +485,9 @@ export function accountHTML() {
     <label class="field" style="margin-top:8px"><span>Pseudo (visible par tes amis)</span><input data-cloud="name" maxlength="20" value="${esc(p.name || '')}"></label>
     <div class="acc-line"><span class="small muted">Code ami</span><b class="mono">${esc(p.code || '…')}</b></div>
     <label class="switch-row" style="margin-top:8px"><span><b>Partager mes séances</b><small>Nom, durée, séries et records. Jamais les charges.</small></span><input type="checkbox" class="switch" data-cloud="share" ${shareOn() ? 'checked' : ''}></label>
+    <div class="acc-vis"><span><b>Qui voit tes nouvelles séances</b><small>Chacune peut aussi passer en « Moi » depuis le fil.</small></span>
+      <div class="seg mini portion-mode" role="group" aria-label="Qui voit tes nouvelles séances">${[['a', 'Amis et clubs'], ['f', 'Amis']].map(([k, l]) => `<button class="${defaultVis() === k ? 'on' : ''}" aria-pressed="${defaultVis() === k}" data-action="acc-vis" data-k="${k}">${l}</button>`).join('')}</div></div>
+    <label class="switch-row" style="margin-top:8px"><span><b>Publier mes moments</b><small>Nouveau rang, séries de semaines : une ligne dans le fil de tes amis.</small></span><input type="checkbox" class="switch" data-cloud="moments" ${momentsOn() ? 'checked' : ''}></label>
     <label class="switch-row" style="margin-top:8px"><span><b>Proposer une photo après la séance</b><small>Facultative, vue seulement par tes amis.</small></span><input type="checkbox" class="switch" data-cloud="photo" ${S.settings.feedPhoto !== false ? 'checked' : ''}></label>
     ${syncLine()}
     <p class="small muted">Tes données vivent sur ton compte (serveur en Europe), photos comprises : chaque appareil connecté voit les mêmes. Détail dans Réglages › Données.</p>
@@ -494,6 +501,7 @@ export function accountHTML() {
 export async function accountChange(t) {
   if (t.dataset.cloud === 'health') { setHealth(t.checked); return; }
   if (t.dataset.cloud === 'photo') { S.settings.feedPhoto = t.checked; save(); return; }
+  if (t.dataset.cloud === 'moments') { S.settings.postMoments = t.checked; save(); toast(t.checked ? 'Tes moments seront publiés' : 'Tes moments restent pour toi'); return; }
   if (t.dataset.cloud === 'share') { S.settings.share = t.checked; save(); toast(t.checked ? 'Tes séances seront partagées' : 'Tes séances restent pour toi'); return; }
   if (t.dataset.cloud === 'name') {
     const n = cleanStr(t.value, 20);
@@ -531,6 +539,7 @@ export const ACTIONS_FRIENDS = {
     closeSheet(); render(); toast(`Duel proposé à ${nameOf(el.dataset.id)}`); buzz([30, 40, 60]);
   },
   'duel-no': (el) => { const o = social(); o.chLeft = o.chLeft || {}; o.chLeft[el.dataset.id] = dk(); save(); render(); },
+  'acc-vis': (el) => { S.settings.feedVis = el.dataset.k === 'f' ? 'f' : 'a'; save(); render(); },
   'fr-signin': () => openSignIn(),
   'si-back': () => openSignIn('email'),
   'gate-retry': () => renderGate(),

@@ -1,5 +1,6 @@
 import { AFTER, TAB_ORDER, TITLES, VIEWS } from './consts.ts';
 import { $, DATA_V, S, UI, dk, fmtDur, kg } from './core.ts';
+import { syncBell } from './feedlife.ts';
 import { syncGate } from './friends.ts';
 import { ambient, ambientFor, mountSpin } from './fx.ts';
 import { go, renderTabs } from './main.ts';
@@ -119,6 +120,7 @@ export function render(scrollTop = false, anim = null) {
   LAST = { key, v: DATA_V, day: dk() };
   // Badge de rang en haut de l'accueil (recréé seulement s'il change : pas d'image qui clignote)
   const badge = $('#rank-badge');
+  syncBell();   // cloche des notifications (js/feedlife.ts)
   badge.hidden = true;   // v0.9.11 : le rang est une pastille dans la carte du jour (js/home.ts)
   if (!badge.hidden) { const r = rankOf(rankState().lp), html = `${emblem(r.t, 46)}<span><b>${r.label}</b><small>${r.lpIn} pts</small></span>`; if (badge.dataset.html !== html) { badge.innerHTML = html; badge.dataset.html = html; } }
   v.className = '';
