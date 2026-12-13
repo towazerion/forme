@@ -1726,6 +1726,32 @@ atest('temps écoulé en français', async () => {
     ['à l\'instant', 'il y a 40 min', 'il y a 5 h', 'hier', 'il y a 3 jours']);
 });
 
+console.log('\nCartes à partager');
+atest('carte de séance : sans les charges par défaut, avec si demandé', async () => {
+  const s = { id: 'c1', date: '2026-12-11', name: 'Push', duration: 3120, results: [{ name: 'Développé couché', sets: 3, reps: 8, w: 80, outcome: 'done', record: true }, { name: 'Dips', sets: 3, reps: 10, w: 0, outcome: 'done' }] };
+  T.S.sessions.push(s);
+  let m = await T.sessionContent(s);
+  expect(m.stats.map((x) => x[2]), ['durée', 'séries', 'exercices']);
+  expect(m.gold.includes('kg'), false, 'record sans kilos :');
+  expect(JSON.stringify(m).includes('80'), false, 'aucune charge :');
+  T.S.settings.shareKg = true;
+  m = await T.sessionContent(s);
+  expect(m.stats[2][2], 'soulevés');
+  expect(m.gold.includes('80 kg'), true, 'record avec kilos :');
+});
+atest('carte : lien d\'invitation sans compte, lien du défi, QR dessiné', async () => {
+  expect(T.myInvite().title, 'Essaie Forme');
+  let n = 0;
+  const g = { fillRect: () => { n++; }, set fillStyle(v) {} };
+  expect(T.drawQR(g, 'https://exemple.github.io/forme/#f=ABCD2345', 0, 0, 200), true);
+  if (n < 100) throw new Error(`QR presque vide (${n} cases)`);
+  expect(T.drawQR(g, 'x'.repeat(900), 0, 0, 200), false, 'trop long :');
+  const c = T.addChallenge('s', 12, '2026-12-01', '2026-12-31', '');
+  const m = await T.challengeContent(T.social().challenges[0]);
+  expect(typeof m.panel, 'function');
+  expect(m.title, T.social().challenges[0].n);
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;

@@ -1160,6 +1160,21 @@ html.theme-fade, html.theme-fade body, html.theme-fade .card, html.theme-fade .t
 .stats.three { grid-template-columns: repeat(3, 1fr); }
 
 .share-preview { display: block; width: 100%; max-width: 330px; margin: 8px auto 14px; border-radius: 18px; box-shadow: 0 14px 40px rgba(0, 0, 0, .25); }
+/* Cartes à partager (js/cards.ts) : formats, aperçu, options */
+.share-fmt { margin-bottom: 12px; }
+.share-stage { display: grid; place-items: center; min-height: 300px; transition: opacity .2s; }
+.share-stage.fmt-story .share-preview, .share-stage.fmt-photo .share-preview { max-width: 250px; }
+.share-stage.fmt-square .share-preview { max-width: 320px; }
+.share-stage.busy { opacity: .45; }
+.share-stage .share-preview { margin: 4px auto 14px; border-radius: 22px; box-shadow: 0 22px 50px -18px rgba(0, 0, 0, .65); }
+.share-ph { display: flex; flex-direction: column; align-items: center; gap: 12px; max-width: 260px; padding: 40px 20px; text-align: center; color: var(--muted); font-size: 14.5px; border: 1.5px dashed var(--sep); border-radius: 22px; }
+.share-ph span { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: var(--fill); color: var(--text); }
+.share-ph .ic { width: 26px; height: 26px; margin: 0; }
+.share-pick { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 13px; margin-bottom: 8px; border-radius: 16px; background: var(--fill); font-weight: 650; cursor: pointer; }
+.share-pick .ic { width: 20px; height: 20px; margin: 0; }
+.share-opts { margin-top: 14px; }
+.share-opts .switch-row + .switch-row { margin-top: 8px; }
+.cel-share { margin-top: 6px; color: #fff; }
 .share-wait { padding: 60px 0; text-align: center; color: var(--muted); animation: pulse-soft 1.2s ease-in-out infinite; }
 @keyframes pulse-soft { 50% { opacity: .45; } }
 a.block.share-dl { display: block; text-align: center; padding: 14px; font-weight: 650; text-decoration: none; border-radius: 16px; margin-top: 8px; }

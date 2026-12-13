@@ -145,3 +145,14 @@ export function qrSvg(text) {
   M.forEach((row, y) => row.forEach((v, x) => { if (v) d += `M${x} ${y}h1v1h-1z`; }));
   return `<svg class="qr" viewBox="-4 -4 ${n + 8} ${n + 8}" role="img" aria-label="QR code du lien" shape-rendering="crispEdges"><rect x="-4" y="-4" width="${n + 8}" height="${n + 8}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
 }
+
+/** QR code dessiné sur un canvas 2D (cartes à partager) : carré de côté s, marge blanche de 2 modules (la carte autour est claire). */
+export function drawQR(g, text, x, y, s, dark = '#000', light = '#fff') {
+  const M = qrMatrix(text);
+  if (!M) return false;
+  const k = s / (M.length + 4);
+  g.fillStyle = light; g.fillRect(x, y, s, s);
+  g.fillStyle = dark;
+  M.forEach((row, j) => row.forEach((v, i) => { if (v) g.fillRect(Math.floor(x + (i + 2) * k), Math.floor(y + (j + 2) * k), Math.ceil(k), Math.ceil(k)); }));
+  return true;
+}

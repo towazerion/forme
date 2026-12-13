@@ -488,6 +488,7 @@ export function showCeleb() {
       <div class="cel-title">${c.title}</div>
       <div class="cel-sub">${c.sub}</div>
       <button class="primary block big" data-action="celeb-close">Continuer</button>
+      ${c.share ? `<button class="plain block with-ic cel-share" data-action="celeb-share">${ic('share')}Partager</button>` : ''}
     </div>`;
   document.body.appendChild(el);
   buzz([70, 60, 70, 60, 220]);
@@ -505,7 +506,7 @@ export function celebrateRank(fromLp, toLp) {
   celebrate({
     color: RANK_TIERS[b.t].c[1], confetti: [RANK_TIERS[b.t].c[0], RANK_TIERS[b.t].c[1], '#ffffff', '#ffd60a'],
     art: newTier ? `<div class="cel-swap"><div class="em-out">${emblem(a.t, 170, '', a.div)}</div><div class="em-in">${emblem(b.t, 190, '', b.div)}</div></div>` : `<div class="em-in solo">${emblem(b.t, 190, '', b.div)}</div>`,
-    eyebrow: newTier ? 'Nouveau rang' : 'Promotion',
+    eyebrow: newTier ? 'Nouveau rang' : 'Promotion', share: { kind: 'rank', lp: toLp, newTier },
     title: b.label,
     sub: `${a.label} → ${b.label}${next ? `<br>Prochain objectif : ${next}` : '<br>Tu es tout en haut.'}`,
   });
@@ -514,7 +515,7 @@ export function celebrateStreak(n) {
   celebrate({
     color: '#ff9500', confetti: ['#ff9500', '#ffcc00', '#ff3b30', '#ffffff'],
     art: `<div class="cel-flame">${ic('flame')}</div>`,
-    eyebrow: 'Série',
+    eyebrow: 'Série', share: { kind: 'streak', n },
     title: `${n} semaines d'affilée`,
     sub: n >= 12 ? 'Une vraie habitude est née. Continue comme ça.' : 'Toutes tes séances prévues, semaine après semaine. Continue !',
   });

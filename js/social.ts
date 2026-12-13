@@ -1,5 +1,6 @@
 import { WHO_MIN } from './consts.ts';
-import { cloudPushChallenge, cloudPut, cloudQueue, cloudState, cloudUser } from './cloud.ts';
+import { openCard } from './cards.ts';
+import { cloudCache, cloudPushChallenge, cloudPut, cloudQueue, cloudState, cloudUser } from './cloud.ts';
 import { onlineClubInvite } from './clubs.ts';
 import { $, S, UI, addDays, daysBetween, dk, esc, fmtDate, fromKey, kg, norm, round1, save, uid } from './core.ts';
 import { onlineInvite, teamTotal } from './friends.ts';
@@ -166,7 +167,7 @@ export function openChallenge(id) {
     <div class="section-label">${c.team ? 'Contributions' : 'Classement'}</div>
     ${board.map((p, i) => `<div class="list-item lead ${p.me ? 'me' : ''}"><span class="lead-n">${i + 1}</span><span class="grow"><b>${esc(p.n)}</b>${p.at ? `<br><span class="small muted">score du ${fmtDate(p.at, { day: 'numeric', month: 'short' })}</span>` : ''}</span><b>${chVal(c, p.v)}</b></div>`).join('')}
     <p class="small muted" style="margin:10px 0 14px">${note}</p>
-    ${st.over || (c.online && board.length > 1) ? '' : `<button class="primary block with-ic" data-action="ch-share" data-id="${c.id}">${ic('share')}${c.online ? 'Envoyer le lien à quelqu\'un d\'autre' : board.length > 1 ? 'Envoyer mon score' : 'Inviter un ami'}</button>`}
+    ${st.over && !st.won ? '' : `<button class="primary block with-ic" data-action="ch-share" data-id="${c.id}">${ic('share')}${st.won ? 'Partager la victoire' : 'Partager le défi'}</button>`}
     <button class="plain block danger-text" data-action="ch-del" data-id="${c.id}">${c.online && !c.mine ? 'Quitter ce défi' : 'Supprimer ce défi'}</button>`;
   showSheet();
 }
@@ -386,8 +387,8 @@ export const ACTIONS_SOCIAL = {
   'ch-open': (el) => openChallenge(el.dataset.id),
   'ch-share': (el) => {
     const c = social().challenges.find((x) => x.id === el.dataset.id); if (!c) return;
-    openShareLink({ title: 'Envoyer le défi', url: challengeLink(c), text: `${myName()} te lance un défi sur Forme : ${c.n}`,
-      note: 'Le lien contient le défi et ton score du moment, rien d\'autre. Ton ami l\'ouvre : le défi s\'ajoute chez lui.' });
+    const g = c.guild ? (cloudCache()?.guilds || []).find((x) => x.id === c.guild) : null;
+    openCard('challenge', g ? { ...c, clubCode: g.code, clubName: g.name } : c, c.n);
   },
   'ch-del': (el) => {
     const o = social(), c = o.challenges.find((x) => x.id === el.dataset.id); if (!c) return;

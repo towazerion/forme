@@ -125,7 +125,9 @@ export interface Settings {
   healthCloud?: boolean; // accord pour sauvegarder le cycle en ligne (null = jamais demandé)
   bars?: any;
   feedPhoto?: boolean;   // proposer une photo de séance pour le fil
-  share?: boolean;       // partager ses séances avec ses amis
+  share?: boolean;
+  shareKg?: boolean;     // cartes à partager : montrer les charges (non par défaut)
+  shareLink?: boolean;   // cartes à partager : QR code et lien d'invitation (oui par défaut)       // partager ses séances avec ses amis
   socialHide?: boolean;
 }
 /** Cycle menstruel, grossesse, post-partum (js/cycle.ts, js/mama.ts). */

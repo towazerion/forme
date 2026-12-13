@@ -1,6 +1,7 @@
 import { AFTER, TABS, TAB_ORDER } from './consts.ts';
 import { ACTIONS_AMIS, addSessionPhoto } from './amis.ts';
 import { CARDIO, CARDIO_LV, CARDIO_MODES, TRACKS, cardioPlan, cardioSplit, cardioTemplate, cdGo, cdPause, cdSkip, cdStop, clampStage, finishCardio, setTrack, stageLabel, stageMinutes, stageTxt, startStage, timelineHTML, tplDuration, tplReady, trackBlocks, trackOf } from './cardio.ts';
+import { ACTIONS_CARDS, cardChange, openCard } from './cards.ts';
 import { CLOUD, CloudError, cloudMsg, cloudOn, cloudState, cloudUser } from './cloud.ts';
 import { ACTIONS_CLUBS } from './clubs.ts';
 import { $, APP_VERSION, CATALOG, E, KEY, MODELS, RESTORED, S, UI, actsOf, addDays, capacityOf, daysBetween, defaults, dk, esc, exListHTML, exerciseSetup, fday, fmtDate, foodStatus, forgetLocal, groupOf, kg, load, mealsOf, muscleBadge, newExercise, norm, num, openExPicker, openPlates, round1, save, setS, tplById, uid, variantOf, weightStatus } from './core.ts';
@@ -15,7 +16,7 @@ import { DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, applyPlan, buildProgram
 import { PDB, PHOTOS, compressPhoto, loadPhotos, openMeasures, openSession, saveMeasures, setPhotos } from './progress.ts';
 import { rankPauses, rankState } from './rank.ts';
 import { countUp, render } from './render.ts';
-import { closeCeleb, finishSession, groupsTxt, rankAfter, recovery, roundTo, startSession, streak, streakAfter, tplFatigue } from './session.ts';
+import { CELEB, closeCeleb, finishSession, groupsTxt, rankAfter, recovery, roundTo, startSession, streak, streakAfter, tplFatigue } from './session.ts';
 import { downloadReminders, remindCfg, xSummary } from './settings.ts';
 import { shareSend, shareSession } from './share.ts';
 import { ACTIONS_SOCIAL, handleIncoming, incomingFromUrl } from './social.ts';
@@ -501,6 +502,7 @@ export const ACTIONS = {
     streakAfter(sBefore);
   },
   'celeb-close': () => closeCeleb(),
+  'celeb-share': () => { const sh = CELEB[0]?.share; closeCeleb(); if (sh) openCard('moment', sh, sh.kind === 'rank' ? 'Partager ta promotion' : 'Partager ta série'); },
   'meal-add': (el) => { if (UI.tab !== 'food') UI.foodDay = null; UI.mealSlot = el?.dataset?.s || slotNow(); openMealSheet(); },
   'food-day': (el) => { const d = el.dataset.d; if (!d || d > dk()) return; UI.foodDay = d === dk() ? null : d; buzz(10); render(false, d < (UI.lastFoodDay || dk()) ? 'back' : 'fwd'); UI.lastFoodDay = d; },
   'meal-slot': (el) => {
@@ -681,7 +683,7 @@ export async function forceUpdate(btn) {
 /** Démarrage de l'app : appelé par js/app.ts une fois tous les modules chargés. */
 export function boot() {
   errorsBoot();   // erreurs non prévues : envoyées pour qu'on les corrige (errors.ts)
-  Object.assign(ACTIONS, ACTIONS_SOCIAL, ACTIONS_FRIENDS, ACTIONS_AMIS, ACTIONS_CLUBS);
+  Object.assign(ACTIONS, ACTIONS_SOCIAL, ACTIONS_FRIENDS, ACTIONS_AMIS, ACTIONS_CLUBS, ACTIONS_CARDS);
   // défis, liens (social.ts) ; amis en ligne, compte (friends.ts) ; onglet Amis (amis.ts)
   Object.assign(ACTIONS, ACTIONS_CYCLE, ACTIONS_MAMA);
   document.addEventListener('click', (ev: Ev) => {
@@ -733,6 +735,7 @@ export function boot() {
       return save();
     }
     if (t.dataset.remind) { remindCfg()[t.dataset.remind] = t.value; save(); return; }
+    if (t.dataset.card) return cardChange(t);   // feuille de partage des cartes (js/cards.ts)
     if (t.dataset.cloud) return accountChange(t);   // compte en ligne (js/friends.ts)
     if (t.dataset.mama) return mamaChange(t);   // grossesse, post-partum (js/mama.ts)
     if (t.dataset.cycle) {   // réglages du cycle (Profil › Réglages › Cycle)

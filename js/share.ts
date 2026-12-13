@@ -1,8 +1,8 @@
-import { blocksSec, paceTxt, stageTxt, trackBlocks, trackOf } from './cardio.ts';
-import { $, S, addDays, dk, esc, fmtDate, fold, fromKey, kg, round1, weekStart, z2 } from './core.ts';
+import { openCard } from './cards.ts';
+import { $, S, addDays, dk, esc, fold, fromKey, kg, round1, weekStart } from './core.ts';
 import { emblemSrc, rankOf, rankState } from './rank.ts';
 import { bestE1rm, bestWeight } from './session.ts';
-import { BADGES, badgeDone, fmtTons, monthStart, periodStats, sessionRecords, sessionSets, sessionVolume, weekStreak } from './stats.ts';
+import { BADGES, badgeDone, monthStart, periodStats, sessionRecords, sessionVolume, weekStreak } from './stats.ts';
 import { ic, showSheet } from './ui.ts';
 
 /* Forme · share.ts : images à partager (séance, carte profil, bilan du mois), dessinées sur un canvas.
@@ -72,78 +72,6 @@ export async function shareCanvas() {
 }
 export const tonsParts = (kgs) => (kgs >= 1000 ? [String(round1(kgs / 1000)).replace('.', ','), 't'] : [`${Math.round(kgs)}`, 'kg']);
 
-export async function sessionImage(s) {
-  if (s.cardio) return cardioImage(s);
-  const { W, H, g, F, head, tiles, sign, blob } = await shareCanvas();
-  const recs = s.results.filter((r) => r.record);
-  const vol = sessionVolume(s), sets = sessionSets(s), min = Math.max(1, Math.round((s.duration || 0) / 60));
-
-  head(fmtDate(s.date, { weekday: 'long', day: 'numeric', month: 'long' }), s.name);
-
-  // mascotte
-  const m = await logoImage();
-  if (m) g.drawImage(m, W - 360, 60, 290, 290);
-
-  // chiffres
-  tiles([[`${min}`, 'min', 'durée'], [`${sets}`, '', 'séries'], [...tonsParts(vol), 'soulevés']], 380);
-
-  // exercices
-  const ROW = 66;
-  let y = 640;
-  const list = s.results.filter((r) => r.outcome !== 'skip').slice(0, 7);
-  const boxEnd = y - 40 + 60 + list.length * ROW;
-  g.fillStyle = 'rgba(255,255,255,.08)'; roundRect(g, 80, y - 40, W - 160, 60 + list.length * ROW, 36); g.fill();
-  y += 22;
-  for (const r of list) {
-    g.fillStyle = r.record ? '#ffd60a' : '#fff'; g.font = F(650, 38);
-    g.fillText(fitText(g, (r.record ? '★ ' : '') + r.name, 560), 120, y);
-    const right = `${r.sets} × ${r.outcome === 'fail' || r.outcome === 'easy' ? (r.actual ?? r.reps) : r.reps}${r.w ? `  ·  ${kg(r.w)} kg` : ''}`;
-    g.fillStyle = 'rgba(255,255,255,.75)'; g.font = F(600, 34);
-    g.fillText(right, W - 120 - g.measureText(right).width, y);
-    y += ROW;
-  }
-  if (s.results.filter((r) => r.outcome !== 'skip').length > list.length) { g.fillStyle = 'rgba(255,255,255,.55)'; g.font = F(600, 30); g.fillText(`+ ${s.results.length - list.length} autres`, 120, y - 10); }
-
-  // bandeau records
-  if (recs.length) {
-    const by = Math.min(H - 220, boxEnd + 34);
-    const gold = g.createLinearGradient(80, by, W - 80, by);
-    gold.addColorStop(0, '#ffd15c'); gold.addColorStop(1, '#ff9500');
-    g.fillStyle = gold; roundRect(g, 80, by, W - 160, 96, 48); g.fill();
-    g.fillStyle = '#3d2500'; g.font = F(800, 40);
-    const t = `🏆  ${recs.length} nouveau${recs.length > 1 ? 'x' : ''} record${recs.length > 1 ? 's' : ''}`;
-    g.fillText(t, (W - g.measureText(t).width) / 2, by + 62);
-  }
-  sign();
-  return blob();
-}
-
-/* ---------- Séance cardio : durée, calories, distance, le ruban des blocs et le parcours ---------- */
-export async function cardioImage(s) {
-  const { W, g, F, head, tiles, box, sign, blob } = await shareCanvas();
-  const c = s.cardio, T = trackOf(c.track), min = Math.max(1, Math.round((s.duration || 0) / 60));
-  head(fmtDate(s.date, { weekday: 'long', day: 'numeric', month: 'long' }), s.name);
-  const m = await logoImage();
-  if (m) g.drawImage(m, W - 360, 60, 290, 290);
-  tiles([[`${min}`, 'min', 'd\'effort'], [`${c.kcal}`, 'kcal', 'brûlées'], c.km ? [kg(c.km), 'km', paceTxt(c.act, s.duration, c.km) || 'distance'] : [`${c.stage + 1}`, `/${c.n || T.stages.length}`, 'palier']], 380);
-  // le ruban de la séance, aux couleurs de l'intensité
-  const blocks = trackBlocks(c.track, c.stage), tot = blocksSec(blocks), cols = ['#34c759', '#ff9500', '#ff3b30'];
-  box(640, 420);
-  g.fillStyle = '#fff'; g.font = F(750, 44); g.fillText(fitText(g, T.name, W - 260), 120, 712);
-  g.fillStyle = 'rgba(255,255,255,.75)'; g.font = F(600, 34); g.fillText(fitText(g, stageTxt(c.track, c.stage), W - 260), 120, 764);
-  let x = 120;
-  const bw = W - 240;
-  for (const b of blocks) { const w = Math.max(3, (b.s / tot) * bw - 4); g.fillStyle = cols[b.i]; roundRect(g, x, 812, w, 54, 10); g.fill(); x += (b.s / tot) * bw; }
-  // palier dans le parcours
-  const n = c.n || T.stages.length;
-  g.fillStyle = 'rgba(255,255,255,.75)'; g.font = F(600, 32); g.fillText(`Palier ${c.stage + 1} sur ${n}${c.up ? ' · validé !' : ''}`, 120, 938);
-  for (let i = 0; i < n; i++) { g.fillStyle = i <= c.stage ? '#ffd60a' : 'rgba(255,255,255,.18)'; roundRect(g, 120 + i * ((W - 240) / n), 966, (W - 240) / n - 8, 18, 9); g.fill(); }
-  const feel = { easy: 'Facile', ok: 'Bien', hard: 'Trop dur' }[c.feel];
-  if (feel) { g.fillStyle = 'rgba(255,255,255,.6)'; g.font = F(600, 30); g.fillText(`Ressenti : ${feel}`, 120, 1030); }
-  sign();
-  return blob();
-}
-
 /* ---------- Carte profil : rang, chiffres, régularité, meilleurs records, badges ---------- */
 export async function profileImage() {
   const { W, g, F, head, tiles, box, sign, blob } = await shareCanvas();
@@ -202,42 +130,6 @@ export function monthFacts(day = dk()) {
   const big = ss.length ? ss.reduce((a, b) => (sessionVolume(b) > sessionVolume(a) ? b : a)) : null;
   return { ms, end, to, st, prev, gain, big, days: new Set<any>(ss.map((s) => s.date)), full: to === end };
 }
-export async function monthImage(day) {
-  const { W, g, F, head, tiles, box, sign, blob } = await shareCanvas();
-  const M = monthFacts(day), name = fromKey(M.ms).toLocaleDateString('fr-FR', { month: 'long' });
-  head(`Bilan ${M.full ? 'du mois' : 'en cours'} · ${fromKey(M.ms).getFullYear()}`, name[0].toUpperCase() + name.slice(1));
-  const m = await logoImage();
-  if (m) g.drawImage(m, W - 360, 60, 290, 290);
-  const h = M.st.min >= 60 ? [`${Math.floor(M.st.min / 60)}`, `h${z2(M.st.min % 60)}`] : [`${M.st.min}`, 'min'];
-  tiles([[`${M.st.n}`, '', 'séances'], [...h, 'à la salle'], [...tonsParts(M.st.vol), 'soulevés'], [`${M.st.rec}`, '', 'records']], 380, 180);
-
-  // calendrier du mois : une pastille par jour, pleine les jours de séance
-  const first = (fromKey(M.ms).getDay() + 6) % 7, n = +M.end.slice(8), rows = Math.ceil((first + n) / 7);
-  const cell = 66, gx = (W - 160 - 7 * cell) / 8, gy = 10, top = 600;
-  box(top, 70 + rows * (cell + gy) + 16);
-  g.font = F(700, 26); g.fillStyle = 'rgba(255,255,255,.6)';
-  ['L', 'M', 'M', 'J', 'V', 'S', 'D'].forEach((l, i) => { const x = 80 + gx + i * (cell + gx) + cell / 2; g.fillText(l, x - g.measureText(l).width / 2, top + 48); });
-  for (let d = 1; d <= n; d++) {
-    const i = first + d - 1, x = 80 + gx + (i % 7) * (cell + gx), y = top + 66 + Math.floor(i / 7) * (cell + gy), k = `${M.ms.slice(0, 8)}${z2(d)}`, on = M.days.has(k);
-    g.fillStyle = on ? '#ffd60a' : k > M.to ? 'rgba(255,255,255,.05)' : 'rgba(255,255,255,.12)';
-    g.beginPath(); g.arc(x + cell / 2, y + cell / 2, cell / 2 - 3, 0, 7); g.fill();
-    g.fillStyle = on ? '#3d2500' : 'rgba(255,255,255,.6)'; g.font = F(on ? 800 : 600, 26);
-    const t = `${d}`; g.fillText(t, x + cell / 2 - g.measureText(t).width / 2, y + cell / 2 + 10);
-  }
-  // faits marquants
-  const facts = [];
-  if (M.prev.n && M.full) { const p = Math.round(((M.st.n - M.prev.n) / M.prev.n) * 100); facts.push(p > 0 ? `▲ ${p} % de séances en plus que le mois d'avant` : p === 0 ? 'Autant de séances que le mois d\'avant' : `${M.st.n} séances, contre ${M.prev.n} le mois d'avant`); }
-  if (M.gain) facts.push(`★ +${M.gain.p} % de force sur ${M.gain.n}`);
-  if (M.big && sessionVolume(M.big)) facts.push(`Plus grosse séance : ${fmtTons(sessionVolume(M.big))} (${M.big.name})`);
-  let y = top + 70 + rows * (cell + gy) + 16 + 58;
-  for (const f of facts.slice(0, 3)) {
-    if (y > 1240) break;
-    g.fillStyle = f.startsWith('★') ? '#ffd60a' : '#fff'; g.font = F(650, 34); g.fillText(fitText(g, f, W - 168), 84, y); y += 52;
-  }
-  sign();
-  return blob();
-}
-
 /** Aperçu de l'image, puis « Partager » (feuille de partage du téléphone) ou « Enregistrer ». */
 export async function openShareImage(title, make, file, alt, text) {
   $('#sheet-title').textContent = title;
@@ -257,12 +149,12 @@ export const slug = (t) => fold(t).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g,
 export function shareSession(id) {
   const s = S.sessions.find((x) => x.id === id) || S.sessions[S.sessions.length - 1];
   if (!s) return;
-  return openShareImage('Partager ta séance', () => sessionImage(s), `forme-${s.date}-${slug(s.name)}.png`, `Image de la séance ${s.name}`, 'Séance terminée avec Forme 💪');
+  return openCard('session', s, 'Partager ta séance');
 }
 export const shareProfile = () => openShareImage('Ta carte profil', profileImage, `forme-profil-${dk()}.png`, 'Carte profil : rang, séances, records et régularité', 'Mon profil Forme 💪');
 export function shareMonth(day = dk()) {
   const name = fromKey(monthStart(day)).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
-  return openShareImage(`Bilan de ${name}`, () => monthImage(day), `forme-bilan-${monthStart(day).slice(0, 7)}.png`, `Bilan de ${name}`, `Mon bilan de ${name} sur Forme 💪`);
+  return openCard('month', day, `Bilan de ${name}`);
 }
 export async function shareSend() {
   if (!SHARE.blob) return;

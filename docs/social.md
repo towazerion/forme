@@ -122,12 +122,14 @@ Au-delà (~50 000 à 100 000) :
 - `js/merge.ts` : fusion à trois (pure, testée).
 - `js/errors.ts` : rapports d'erreur.
 - `js/social.ts` : défis et résumés par lien (sans compte ni serveur).
+- `js/cards.ts` (v0.9.14) : cartes à partager (séance, défi, promotion, série, bilan du mois) en story, carré ou sur photo, avec QR code d'invitation ; charges masquées par défaut.
+- `js/qr.ts` : QR codes dessinés par l'app.
 - `supabase/schema.sql` + `supabase/README.md` : base, règles d'accès, installation.
 
 ## À faire, dans l'ordre envisagé
 
 1. **Commentaires** (demandé, plus tard) : texte court sous une séance. Avant : modération (signalement d'un commentaire, filtre de mots, limite par jour), règles d'âge, suppression par l'auteur de la séance.
-3. **Bilan du mois et de l'année** partageable (façon « Year in Sport ») : une partie des calculs existe (`monthFacts`).
+3. **Bilan de l'année** partageable (façon « Year in Sport ») ; le bilan du mois est une carte depuis v0.9.14.
 4. **Lancer une série à deux** de façon explicite (invitation, comme Duolingo) si les séries automatiques avec tout le monde font trop de bruit.
 5. **Notifications** (demande d'ami, réaction, série en danger) : demande un service de notifications push.
 6. **Photos de séance orphelines** (à faire avant ~300 utilisateurs avec photos, voir les seuils plus haut) : quand le serveur efface une ligne du fil après 90 jours, sa photo reste dans l'espace « feed ». Prévoir un nettoyage (fonction planifiée côté Supabase, ou à l'envoi suivant).
