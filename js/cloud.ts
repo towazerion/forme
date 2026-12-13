@@ -118,6 +118,8 @@ export async function cloudFetch(path: string, { method = 'GET', body, raw, blob
 }
 /** Appelle une fonction d'écriture du schéma (put_summary, request_friend…). */
 export const cloudRpc = (fn, args = {}) => cloudFetch(`/rest/v1/rpc/${fn}`, { method: 'POST', body: args });
+/** Aperçu d'une invitation (sans compte) : prénom de l'invitant, ou club (nom, membres, défi en cours). */
+export const cloudInvitePreview = (kind, code) => cloudFetch('/rest/v1/rpc/invite_preview', { method: 'POST', body: { p_kind: kind, p_code: code }, auth: false });
 /** Lit une table (les règles du schéma ne renvoient que ce qu'on a le droit de voir). */
 export const cloudGet = (table, query = 'select=*') => cloudFetch(`/rest/v1/${table}?${query}`);
 
@@ -320,6 +322,7 @@ export async function cloudRefresh() {
     cloudFeed(120), cloudCheers(), cloudNudges(), cloudChallenges(), cloudMembers(),
     cloudGuilds().catch(() => []), cloudGuildMembers().catch(() => []),
   ]);
+  const invited = await cloudRpc('invite_count').catch(() => null);   // parrainage (badge Recruteur)
   const friends = cloudFriendList(me, links, people, sums);
   // le serveur montre aussi le fil des membres de mes clubs : l'onglet Fil garde mes amis et moi, les clubs ont le leur
   const mine = new Set<any>([me, ...friends.filter((f) => f.status === 'friend').map((f) => f.id)]);
@@ -328,7 +331,7 @@ export async function cloudRefresh() {
     me: (people || []).find((p) => p.id === me) || cloudState().profile || null,
     feed: all.filter((e) => mine.has(e.user_id)), cheers: cheers || [], nudges: nudges || [], challenges: chs || [], members: members || [],
     guilds: guilds || [], gmembers: gm || [], gfeed: all.filter((e) => ['session', 'cardio'].includes(e.kind)).slice(0, 80),
-    sums: Object.fromEntries((sums || []).map((x) => [x.user_id, x.data])), at: Date.now() };
+    sums: Object.fromEntries((sums || []).map((x) => [x.user_id, x.data])), invited: typeof invited === 'number' ? invited : cloudState().cache?.invited || 0, at: Date.now() };
   const o = cloudState(); o.cache = cache; if (cache.me) o.profile = cache.me; cloudPut(o);
   return cache;
 }

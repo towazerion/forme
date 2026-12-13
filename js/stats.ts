@@ -1,7 +1,9 @@
 import { WHO_MIN } from './consts.ts';
 import { bestHeartWeek } from './cardio.ts';
+import { cloudCache } from './cloud.ts';
 import { MUSCLES, S, addDays, daysBetween, dk, esc, fmtDate, fromKey, groupOf, muscleBadge, muscleColor, round1, weekStart, z2 } from './core.ts';
 import { repsOf, shortGroup, streak } from './session.ts';
+import { social } from './social.ts';
 import { ic } from './ui.ts';
 
 /* Forme · stats.ts : chiffres d'activité (volume, séries par muscle, calendrier, mois, badges).
@@ -144,6 +146,8 @@ export const BADGES = [
   { id: 'who', ic: 'activity', name: 'Cœur en forme', desc: '150 min d\'effort soutenu en 7 jours (repère de l\'OMS)', v: () => bestHeartWeek(), goal: WHO_MIN },
   { id: 'ctop', ic: 'flag', name: 'Au sommet', desc: 'Valide le dernier palier d\'un parcours cardio', v: () => (S.sessions.some((s) => s.cardio?.next === 'top' || (s.cardio?.up && s.cardio.stage + 2 >= (s.cardio.n || 99))) ? 1 : 0), goal: 1 },
   { id: 'early', ic: 'sun', name: 'Lève-tôt', desc: 'Une séance finie avant 9 h', v: () => (S.sessions.some((s) => s.end && new Date(s.end).getHours() < 9) ? 1 : 0), goal: 1 },
+  { id: 'inv3', ic: 'users', name: 'Recruteur', desc: '3 personnes inscrites avec ton lien d\'invitation', v: () => +(cloudCache()?.invited || 0), goal: 3 },
+  { id: 'duel1', ic: 'swords', name: 'Duelliste', desc: 'Gagne un duel de la semaine', v: () => social().challenges.filter((c) => c.t === 'p' && c.done).length, goal: 1 },
   { id: 'night', ic: 'moon', name: 'Oiseau de nuit', desc: 'Une séance finie après 21 h', v: () => (S.sessions.some((s) => s.end && new Date(s.end).getHours() >= 21) ? 1 : 0), goal: 1 },
 ];
 export const badgeDone = (b) => b.v() >= b.goal;

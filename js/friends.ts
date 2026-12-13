@@ -1,6 +1,6 @@
-import { amisFeedHTML, dropSessionPhoto, sumPhotoHTML } from './amis.ts';
-import { CLOUD, cleanEmail, cloudAddFriend, cloudAnswerFriend, cloudBlock, cloudBoot, cloudCache, cloudCheer, cloudDeleteAccount, cloudGoogle, cloudJoinChallenge, cloudJoinGuild, cloudMsg, cloudNonce, cloudNudge, cloudOn, cloudPostSession, cloudPushScores, cloudPushSummary, cloudPut, cloudQueue, cloudRefresh, cloudRemoveFriend, cloudReport, cloudRpc, cloudSendCode, cloudSignOut, cloudState, cloudUnpost, cloudUser, cloudVerify, validEmail } from './cloud.ts';
-import { $, S, UI, daysBetween, defaults, dk, esc, fmtDate, forgetLocal, round1, save, setS } from './core.ts';
+import { AV_COLORS, amisFeedHTML, avatar, dropSessionPhoto, sumPhotoHTML } from './amis.ts';
+import { CLOUD, cleanEmail, cloudAddFriend, cloudAnswerFriend, cloudBlock, cloudBoot, cloudCache, cloudCheer, cloudDeleteAccount, cloudGoogle, cloudInvitePreview, cloudJoinChallenge, cloudJoinGuild, cloudMsg, cloudNonce, cloudNudge, cloudOn, cloudPostSession, cloudPushScores, cloudPushSummary, cloudPut, cloudQueue, cloudRefresh, cloudRemoveFriend, cloudReport, cloudRpc, cloudSendCode, cloudSignOut, cloudState, cloudUnpost, cloudUser, cloudVerify, validEmail } from './cloud.ts';
+import { $, S, UI, addDays, daysBetween, defaults, dk, esc, fmtDate, forgetLocal, fromKey, round1, save, setS, weekStart } from './core.ts';
 import { cyc } from './cycle.ts';
 import { mountLumi } from './fx.ts';
 import { lumi } from './home.ts';
@@ -8,9 +8,9 @@ import { renderOnboard } from './main.ts';
 import { PDB, setPhotos } from './progress.ts';
 import { emblem, rankOf } from './rank.ts';
 import { render } from './render.ts';
-import { CH_TYPES, appUrl, cleanStr, isDay, myName, openShareLink, social } from './social.ts';
+import { CH_TYPES, activeDuel, addChallenge, appUrl, chGoal, chPeriodTxt, chVal, challengeState, cleanStr, isDay, myName, openShareLink, parseChallenge, readLink, social } from './social.ts';
 import { backupNow, backupSoon, clearBase, forgetVault, hasSecret, healthOk, healthToAsk, phoneIsEmpty, photoSync, restoreBackup, setOnSynced, syncAfterSignIn, unlockVault } from './sync.ts';
-import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
+import { buzz, closeSheet, ic, openChoices, showSheet, toast } from './ui.ts';
 
 /* Forme · friends.ts : le social en ligne (compte facultatif).
    · Connexion par code e-mail, pseudo, sauvegarde automatique (sync.ts).
@@ -159,11 +159,43 @@ export function friendRow(f, nudged) {
 /** Défis lancés par mes amis que je n'ai pas encore rejoints. */
 export function friendChallenges(c, me) {
   const mine = new Set<any>(social().challenges.map((x) => x.id));
-  const open = c.challenges.filter((x) => !x.guild && x.owner !== me && !mine.has(x.id) && x.e >= dk() && c.friends.some((f) => f.id === x.owner && f.status === 'friend'));
+  const open = c.challenges.filter((x) => !x.guild && x.t !== 'p' && x.owner !== me && !mine.has(x.id) && x.e >= dk() && c.friends.some((f) => f.id === x.owner && f.status === 'friend'));
   if (!open.length) return '';
   return `<div class="soc-sub">Défis de tes amis</div>${open.map((x) => `<div class="fr-row"><span class="ch-ic">${ic(x.team ? 'users' : CH_TYPES[x.t]?.ic || 'flag')}</span>
     <span class="grow"><b>${esc(x.n)}</b><small>par ${esc(nameOf(x.owner, c))} · ${x.team ? 'en équipe · ' : ''}jusqu'au ${fmtDate(x.e, { day: 'numeric', month: 'short' })}</small></span>
     <button class="primary mini" data-action="fr-join" data-id="${esc(x.id)}">Rejoindre</button></div>`).join('')}`;
+}
+/* ---------- Duel de la semaine (v0.9.15) : 1 contre 1, chacun en % de son propre programme ---------- */
+export const RECRUIT = 3;   // badge « Recruteur » : 3 amis inscrits avec mon lien
+export function duelProposals(c, me) {
+  const left = social().chLeft || {}, mine = new Set<any>(social().challenges.map((x) => x.id));
+  return (c?.challenges || []).filter((x) => x.t === 'p' && x.x === me && x.owner !== me && x.e >= dk() && !mine.has(x.id) && !left[x.id]
+    && (c.friends || []).some((f) => f.id === x.owner && f.status === 'friend'));
+}
+export function duelHTML(c, me) {
+  const d = activeDuel();
+  const props = duelProposals(c, me).map((x) => `<div class="fr-row req">${avatar(x.owner, nameOf(x.owner, c))}<span class="grow"><b>${esc(nameOf(x.owner, c))}</b><small>te propose un duel · du ${fmtDate(x.s, { day: 'numeric' })} au ${fmtDate(x.e, { day: 'numeric', month: 'short' })}</small></span>
+      <button class="primary mini" data-action="fr-join" data-id="${esc(x.id)}">Accepter</button><button class="plain mini" data-action="duel-no" data-id="${esc(x.id)}" aria-label="Refuser le duel">${ic('x')}</button></div>`).join('');
+  if (!d) return props ? `<div class="section-label">Duel de la semaine</div><div class="card social-card">${props}</div>` : '';
+  const st: any = challengeState(d), oid = d.mine ? d.x : Object.keys(d.peers || {})[0] || 'x', oname = d.mine ? nameOf(d.x, c) : d.by || 'Ton ami';
+  const waiting = !Object.keys(d.peers || {}).length, total = Math.max(1, st.v + st.other);
+  const line = st.soon ? `Commence lundi ${fmtDate(d.s, { day: 'numeric', month: 'long' })}.` : waiting ? `En attente de ${esc(oname)}.` : st.over ? (st.won ? 'Gagné, bravo !' : st.tie ? 'Égalité : bravo à vous deux.' : `${esc(oname)} l'emporte cette fois.`)
+    : `En % de vos programmes : chacun a ses chances. ${st.left ? `Encore ${st.left} jour${st.left > 1 ? 's' : ''}.` : 'Dernier jour.'}`;
+  return `<div class="section-label">Duel de la semaine</div>
+    <button class="card duel" data-action="ch-open" data-id="${esc(d.id)}">
+      <span class="duel-vs"><span class="side">${avatar(me, myName(), true)}<b>${st.v} %</b><small>Toi</small></span><span class="vs">VS</span>
+        <span class="side">${avatar(oid, oname)}<b>${waiting ? '…' : `${st.other} %`}</b><small>${esc(oname)}</small></span></span>
+      <span class="duel-bar" aria-hidden="true"><i style="width:${(st.v / total) * 100}%"></i><u style="width:${waiting ? 0 : (st.other / total) * 100}%"></u></span>
+      <span class="small muted duel-line">${line}</span></button>
+    ${props ? `<div class="card social-card">${props}</div>` : ''}`;
+}
+/** Parrainage : combien de personnes ont créé leur compte avec mon lien. */
+export function recruitHTML(c) {
+  const n = +(c?.invited || 0), left = Math.max(0, RECRUIT - n);
+  return `<div class="section-label">Grâce à toi</div>
+    <div class="card recruit"><span class="recruit-n">${n}</span><span class="grow"><b>${n ? `${n > 1 ? 'personnes ont' : 'personne a'} rejoint Forme avec ton lien` : 'Invite tes amis sur Forme'}</b>
+      <small>${left ? `Encore ${left} pour le badge Recruteur` : 'Badge Recruteur gagné, merci !'}</small></span>
+      <button class="tinted mini with-ic" data-action="fr-invite">${ic('share')}Inviter</button></div>`;
 }
 /** Carte d'un ami : régularité, rang, records, badges. Ni charges, ni poids, ni repas, ni cycle. */
 export function openFriend(id) {
@@ -210,9 +242,11 @@ export function gateHTML() {
   }
   const ways = signInWays();
   const old = ways.email && g.step === 'old';
-  const title = old ? 'Content de te revoir' : legacy ? 'Forme passe aux comptes' : 'Salut, moi c\'est Lumi';
+  const pv = invitePreviewName();
+  const title = old ? 'Content de te revoir' : legacy ? 'Forme passe aux comptes' : pv != null ? (pv ? `Rejoins ${pv}` : 'Crée ton compte') : 'Salut, moi c\'est Lumi';
   const text = old ? 'Entre ton e-mail : un code arrive, et tes données reviennent sur ce téléphone.'
     : legacy ? `Crée ton compte pour continuer : ${n ? `tes ${n} séance${n > 1 ? 's' : ''} ${n > 1 ? 'sont sauvegardées' : 'est sauvegardée'}` : 'tes données sont sauvegardées'}, et tu peux t'entraîner avec tes amis.`
+    : pv != null ? 'Crée ton compte en 30 secondes, puis je te prépare un programme et une nutrition à ta mesure.'
     : inv ? 'Un ami t\'invite ! Crée ton compte, puis je te prépare un programme et une nutrition à ta mesure.'
     : 'Crée ton compte, puis je te prépare un programme et une nutrition à ta mesure.';
   if (!ways.email) {   // Google seul (en attendant l'envoi d'e-mails)
@@ -243,11 +277,61 @@ export function renderGate() {
   if (!el) { el = document.createElement('div'); el.id = 'gate'; el.className = 'onboard gate'; document.body.appendChild(el); }
   const step = UI.gate?.step || 'new';
   el.innerHTML = `<div class="ob-card card gate-card gate-${step}" role="dialog" aria-modal="true" aria-labelledby="gate-title">
-    ${step === 'code' ? '' : `<div class="gate-lumi" data-lumi>${lumi('happy', 96, 'bob')}</div>`}
+    ${step === 'code' ? '' : invitePreviewHTML() || `<div class="gate-lumi" data-lumi>${lumi('happy', 96, 'bob')}</div>`}
     <div class="ob-slide" key="${step}">${gateHTML()}</div></div>`;
   if (typeof mountLumi === 'function') mountLumi(el);
   if (step === 'code') setTimeout(() => $('#si-code')?.focus(), 250);
   else mountGoogle();
+}
+
+/* ---------- Invitation reçue avant d'avoir un compte : qui invite, et à quoi (v0.9.15) ----------
+   Ami (#f=) et club (#c=) : aperçu lu sur le serveur sans compte (prénom, club, défi en cours, rien d'autre).
+   Défi par lien (#d=) : tout est dans le lien. */
+export function inviteKey() {
+  const o = cloudState();
+  if (o.clubInvite) return { kind: 'c', code: o.clubInvite, by: o.clubInviter || '' };
+  if (o.invite) return { kind: 'f', code: o.invite, by: '' };
+  const L = UI.pendingLink ? readLink(UI.pendingLink) : null;
+  const P = L?.kind === 'd' ? parseChallenge(L.data) : null;
+  return P ? { kind: 'd', P } : null;
+}
+/** Prénom de l'invitant pour le titre (« Rejoins Léa »), '' s'il n'est pas (encore) connu, null sans invitation. */
+export function invitePreviewName() {
+  const k: any = inviteKey();
+  if (!k) return null;
+  if (k.kind === 'd') return k.P.peer?.n || '';
+  const P = UI.invPrev;
+  return P?.key === `${k.kind}:${k.code}:${k.by}` ? (k.kind === 'f' ? P.r?.name : P.by?.name) || '' : '';
+}
+export function invitePreviewHTML() {
+  const k: any = inviteKey();
+  if (!k) return '';
+  const box = (avs, lead, title, sub, extra = '') => `<div class="inv-prev"><div class="inv-avs">${avs}</div><small>${lead}</small><b class="inv-title">${title}</b>${sub ? `<small>${sub}</small>` : ''}${extra}</div>`;
+  const gauge = (v, g) => { const n = 10, f = Math.round(Math.max(0, Math.min(1, v / g)) * n); return `<div class="cl-gauge" aria-hidden="true">${[...Array(n)].map((_, i) => `<i class="${i < f ? 'f' : ''}"></i>`).join('')}</div>`; };
+  if (k.kind === 'd') {
+    const { c, peer } = k.P;
+    return box(peer ? avatar(`p-${peer.pid}`, peer.n) : `<span class="inv-ic">${ic('flag')}</span>`, peer ? `${esc(peer.n)} te lance un défi` : 'Un défi pour toi', esc(c.n),
+      `${chPeriodTxt(c.s, c.e)}${peer?.v ? ` · ${esc(peer.n)} en est à ${chVal(c, peer.v)}` : ''}`);
+  }
+  const key = `${k.kind}:${k.code}:${k.by}`;
+  if (UI.invPrev?.key !== key) {
+    UI.invPrev = { key, r: null, by: null, done: false };
+    Promise.all([cloudInvitePreview(k.kind, k.code).catch(() => null), k.by ? cloudInvitePreview('f', k.by).catch(() => null) : null])
+      .then(([r, by]) => { if (UI.invPrev?.key !== key) return; UI.invPrev = { key, r, by, done: true }; if ($('#gate') && !$('#si-email')?.value && !$('#si-name')?.value) renderGate(); });
+  }
+  const P = UI.invPrev;
+  if (!P.done) return '<div class="inv-prev wait"><div class="inv-avs"><span class="am-av"></span></div><small>Invitation…</small></div>';
+  if (k.kind === 'f') {
+    if (!P.r?.name) return '';
+    return box(avatar(`f-${k.code}`, P.r.name), `${esc(P.r.name)} t'invite sur Forme`, 'Entraînez-vous ensemble', 'Vous verrez vos séances, vous vous encouragerez, et vos séries à deux commenceront.');
+  }
+  const g = P.r;
+  if (!g?.name) return '';
+  const col = AV_COLORS[Math.min(AV_COLORS.length - 1, Math.max(0, +g.color || 0))], ch = g.ch;
+  const avs = `<span class="am-av" style="--a1:${col[0]};--a2:${col[1]}" aria-hidden="true">${esc([...g.name][0].toUpperCase())}</span>${P.by?.name ? avatar(`f-${k.by}`, P.by.name) : ''}`;
+  const left = ch ? Math.max(0, daysBetween(dk(), ch.e)) : 0;
+  return box(avs, P.by?.name ? `${esc(P.by.name)} t'invite dans le club` : 'Invitation dans le club', esc(g.name), `${g.members} membre${g.members > 1 ? 's' : ''}`,
+    ch ? `<div class="inv-ch"><b>${esc(ch.n)}</b>${gauge(+ch.v, +ch.g)}<small>${chVal({ t: ch.t }, round1(+ch.v))} / ${chGoal({ t: ch.t, g: +ch.g })} · encore ${left} jour${left > 1 ? 's' : ''}</small></div>` : '');
 }
 
 /* ---------- Bouton « Continuer avec Google » ----------
@@ -317,8 +401,9 @@ export async function signInDone() {
   }
   const o2 = cloudState();
   if (o2.clubInvite) {   // lien de club ouvert avant d'avoir un compte
-    const code = o2.clubInvite; delete o2.clubInvite; cloudPut(o2);
+    const code = o2.clubInvite, by = o2.clubInviter; delete o2.clubInvite; delete o2.clubInviter; cloudPut(o2);
     try { const g = await cloudJoinGuild(code); toast(`Bienvenue dans « ${g.name} »`); UI.amisTab = 'clubs'; UI.club = g.id; } catch (e) { toast(cloudMsg(e)); }
+    if (by) cloudRpc('set_inviter', { p_code: by }).catch(() => {});   // parrainage
   }
   await onlineSync(true);
   render(true);
@@ -434,6 +519,18 @@ export async function onlineInvite(code) {
    ========================================================= */
 export const busy = (el, on = true) => { if (el) { el.disabled = on; el.classList.toggle('busy', on); } };
 export const ACTIONS_FRIENDS = {
+  'duel-new': () => {
+    const c = cloudCache(), fr = friendsOnly(c);
+    if (activeDuel()) { toast('Un duel est déjà en cours cette semaine'); return; }
+    if (!fr.length) { toast('Ajoute d\'abord un ami'); return; }
+    openChoices('Proposer un duel', fr.map((f) => ({ action: 'duel-pick', data: { id: f.id }, html: `<span class="row nowrap" style="gap:10px;align-items:center">${avatar(f.id, f.name)}<span><b>${esc(f.name)}</b><br><span class="small muted">chacun en % de son programme, jusqu'à dimanche</span></span></span>` })));
+  },
+  'duel-pick': (el) => {
+    const t = dk(), wd = (fromKey(t).getDay() + 6) % 7, s = wd >= 5 ? addDays(weekStart(t), 7) : weekStart(t);   // le week-end : la semaine suivante
+    addChallenge('p', 100, s, addDays(s, 6), el.dataset.id);
+    closeSheet(); render(); toast(`Duel proposé à ${nameOf(el.dataset.id)}`); buzz([30, 40, 60]);
+  },
+  'duel-no': (el) => { const o = social(); o.chLeft = o.chLeft || {}; o.chLeft[el.dataset.id] = dk(); save(); render(); },
   'fr-signin': () => openSignIn(),
   'si-back': () => openSignIn('email'),
   'gate-retry': () => renderGate(),

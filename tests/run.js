@@ -1153,9 +1153,12 @@ test('schéma : règles d\'accès sur chaque table, fonctions sûres, droits d\'
   const storagePol = pol.filter((x) => / on storage\.objects /.test(x));
   // tables de l'app : jamais d'écriture directe (tout passe par les fonctions) ; photos : seulement dans son propre dossier
   expect([tables.length, granted.includes('new_code'), pol.some((x) => !storagePol.includes(x) && /for (insert|update|delete)/.test(x))], [14, false, false]);
-  // sans compte, on ne peut appeler qu'une fonction : envoyer une erreur ; et personne ne lit les erreurs par l'API
+  // sans compte, on ne peut appeler que deux fonctions : envoyer une erreur, et l'aperçu d'une invitation ; personne ne lit les erreurs par l'API
   const anon = [...sql.matchAll(/grant execute on function ([^;]*?) to anon/g)].map((m) => m[1].trim());
-  expect([anon, pol.some((x) => /app_errors/.test(x)), /revoke all on public\.app_errors from anon, authenticated/.test(sql)], [['public.log_error(text, text, text, text, text)'], false, true]);
+  expect([anon, pol.some((x) => /app_errors/.test(x)), /revoke all on public\.app_errors from anon, authenticated/.test(sql)], [['public.log_error(text, text, text, text, text)', 'public.invite_preview(text, text)'], false, true]);
+  // l'aperçu d'invitation ne lit que le prénom (profil), le nom, la couleur et le nombre de membres (club), et le défi en cours
+  const prev = /function public\.invite_preview[\s\S]*?end \$\$;/.exec(sql)[0];
+  expect([/jsonb_build_object\('name', name\) into r from public\.profiles/.test(prev), /invited_by|created_at, |data|summar|feed|backups/.test(prev)], [true, false]);
   const own = /bucket_id = '(photos|feed)' and \(?\(storage\.foldername\(name\)\)\[1\] = \(select auth\.uid\(\)\)::text/;
   // photos : seulement les miennes ; fil : écrire les miennes, lire aussi celles de mes amis (et de personne d'autre)
   expect([storagePol.length, storagePol.every((x) => own.test(x) && /to authenticated/.test(x)),
@@ -1750,6 +1753,35 @@ atest('carte : lien d\'invitation sans compte, lien du défi, QR dessiné', asyn
   const m = await T.challengeContent(T.social().challenges[0]);
   expect(typeof m.panel, 'function');
   expect(m.title, T.social().challenges[0].n);
+});
+
+console.log('\nDuel, modèles, invitations');
+test('duel : en % de son programme, 100 au plus, gagné seulement à la fin', () => {
+  T.S.settings.perWeek = 3;
+  const c = { id: 'duel1', t: 'p', g: 100, s: '2026-12-07', e: '2026-12-13', n: 'Duel', x: 'u2', peers: { u2: { n: 'Tom', v: 50 } } };
+  T.S.sessions.push({ id: 'a', date: '2026-12-08', name: 'A', results: [] }, { id: 'b', date: '2026-12-08', name: 'B', results: [] }, { id: 'c', date: '2026-12-10', name: 'C', results: [] });
+  expect(T.challengeValue(c), 67, 'deux jours de séance sur 3 prévus :');
+  let st = T.challengeState(c, '2026-12-12');
+  expect([st.v, st.other, st.won, st.over], [67, 50, false, false]);
+  T.S.sessions.push({ id: 'd', date: '2026-12-11', name: 'D', results: [] }, { id: 'e', date: '2026-12-12', name: 'E', results: [] });
+  st = T.challengeState(c, '2026-12-14');
+  expect([st.v, st.won, st.tie], [100, true, false], 'plafonné à 100 % :');
+  c.peers.u2.v = 100;
+  expect(T.challengeState(c, '2026-12-14').tie, true, 'égalité :');
+  expect(T.parseChallenge([1, 'abcd1234', 'p', 100, '2026-12-07', '2026-12-13', 'Duel', 'u2', 'pid12345', 'Tom', 50]), null, 'pas de duel par lien :');
+});
+test('invitation : lien du club avec l\'invitant, relu à l\'identique', () => {
+  cloudConf(); store.delete(T.CLOUD_STORE);
+  expect(T.handleIncoming('https://x.fr/forme/#c=CLUB2345~LEAA2345'), true);
+  expect([T.cloudState().clubInvite, T.cloudState().clubInviter], ['CLUB2345', 'LEAA2345']);
+  expect(T.inviteKey(), { kind: 'c', code: 'CLUB2345', by: 'LEAA2345' });
+  expect(T.handleIncoming('https://x.fr/forme/#c=CLUB2346'), true);
+  expect(T.cloudState().clubInviter, undefined, 'sans invitant :');
+  store.delete(T.CLOUD_STORE); T.UI.gateOpen = false; T.UI.gate = null; document.getElementById('gate')?.remove?.();
+});
+test('modèles de défis : quatre tuiles, le duel seulement avec un compte', () => {
+  const h = T.chTemplatesHTML();
+  expect([(h.match(/class="ch-tile"/g) || []).length, h.includes('duel-new')], [4, false]);
 });
 
 (async () => {

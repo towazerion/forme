@@ -23,7 +23,8 @@ export const ME_COLOR = ['#ff8f6b', '#e8456f'];
 export const memberAv = (m) => `<span class="am-av" style="--a1:${m.col[0]};--a2:${m.col[1]}" aria-hidden="true">${esc(([...(m.me ? myName() || 'Moi' : m.name)][0] || '?').toUpperCase())}</span>`;
 export const clubColor = (g) => AV_COLORS[Math.min(AV_COLORS.length - 1, Math.max(0, +g?.color || 0))];
 export const colorVars = (c) => `--c1:${c[0]};--c2:${c[1]}`;
-export const clubLink = (code) => `${appUrl()}#${CLUB_LINK}=${code}`;
+// …#c=CODE~MONCODE : le club, et qui invite (pour l'aperçu sans compte et le parrainage)
+export const clubLink = (code) => { const my = cloudState().profile?.code; return `${appUrl()}#${CLUB_LINK}=${code}${my ? `~${my}` : ''}`; };
 
 /** Membres d'un club, avec leurs semaines (moi : mes vraies séances ; les autres : leur résumé en ligne). */
 export function clubMembers(g, c = cloudCache(), me = cloudUser()?.id, today = dk()) {
@@ -194,11 +195,11 @@ export async function openClubAfterJoin(g) {
   if (UI.tab !== 'friends') go('friends'); else render(true);
 }
 /** Lien d'invitation reçu (#c=CODE) : rejoindre, ou d'abord se connecter (repris après la connexion). */
-export async function onlineClubInvite(code) {
-  code = String(code || '').trim().toUpperCase();
+export async function onlineClubInvite(code, by = '') {
+  code = String(code || '').trim().toUpperCase(); by = String(by || '').trim().toUpperCase();
   if (!isFriendCode(code)) { toast('Lien non reconnu'); return false; }
   if (!cloudOn()) { toast('Le mode en ligne n\'est pas encore ouvert'); return false; }
-  if (!cloudUser()) { const o = cloudState(); o.clubInvite = code; cloudPut(o); openSignIn(); return true; }
+  if (!cloudUser()) { const o = cloudState(); o.clubInvite = code; if (isFriendCode(by)) o.clubInviter = by; else delete o.clubInviter; cloudPut(o); openSignIn(); return true; }
   try { const g = await cloudJoinGuild(code); toast(`Bienvenue dans « ${g.name} »`); buzz([30, 40, 60]); await openClubAfterJoin(g); return true; }
   catch (e) { toast(cloudMsg(e)); return false; }
 }

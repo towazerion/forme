@@ -3,7 +3,7 @@ import { openCard } from './cards.ts';
 import { cloudCache, cloudPushChallenge, cloudPut, cloudQueue, cloudState, cloudUser } from './cloud.ts';
 import { onlineClubInvite } from './clubs.ts';
 import { $, S, UI, addDays, daysBetween, dk, esc, fmtDate, fromKey, kg, norm, round1, save, uid } from './core.ts';
-import { onlineInvite, teamTotal } from './friends.ts';
+import { nameOf, onlineInvite, teamTotal } from './friends.ts';
 import { go } from './main.ts';
 import { qrSvg } from './qr.ts';
 import { emblem, rankOf, rankState } from './rank.ts';
@@ -55,7 +55,7 @@ export const myName = () => S.settings.name || 'Un ami';
    Chacun calcule son score chez lui, à partir de ses propres séances ; le classement se met à jour
    quand un ami renvoie son lien (qui contient le défi et son score du moment).
    ========================================================= */
-export const CH_TYPES = { s: { ic: 'dumbbell', unit: 'séances' }, v: { ic: 'up', unit: 't' }, l: { ic: 'trophy', unit: '%' }, c: { ic: 'heart', unit: 'min' } };
+export const CH_TYPES = { s: { ic: 'dumbbell', unit: 'séances' }, v: { ic: 'up', unit: 't' }, l: { ic: 'trophy', unit: '%' }, c: { ic: 'heart', unit: 'min' }, p: { ic: 'swords', unit: '%' } };
 
 /** Point de départ d'un défi de force : meilleure force max estimée avant le défi (sinon la 1re séance du défi). */
 export function challengeBase(c) {
@@ -67,6 +67,7 @@ export function challengeBase(c) {
 /** Mon score sur un défi. */
 export function challengeValue(c) {
   const ss = S.sessions.filter((s) => s.date >= c.s && s.date <= c.e);
+  if (c.t === 'p') return duelPct(ss);   // duel : la part de MON programme de la semaine faite (100 % au plus)
   if (c.t === 's') return new Set<any>(ss.map((s) => s.date)).size;   // une séance par jour, comme pour le rang
   if (c.t === 'v') return round1(ss.reduce((t, s) => t + sessionVolume(s), 0) / 1000);
   if (c.t === 'c') {
@@ -79,16 +80,27 @@ export function challengeValue(c) {
 }
 export function challengeState(c, today = dk()) {
   const mine = challengeValue(c), v = c.team ? teamTotal(c, mine) : mine;   // défi d'équipe : on additionne (js/friends.ts)
+  if (c.t === 'p') {   // duel : gagné à la fin de la semaine si je fais mieux que l'autre (en % de nos programmes)
+    const other = Math.max(0, ...Object.values<any>(c.peers || {}).map((p) => +p.v || 0)), over = today > c.e;
+    return { v, other, pct: Math.min(1, v / 100), won: over && v > other, tie: over && v === other, soon: today < c.s, over, left: Math.max(0, daysBetween(today, c.e)) };
+  }
   return { v, pct: Math.max(0, Math.min(1, v / c.g)), won: v >= c.g, soon: today < c.s, over: today > c.e, left: Math.max(0, daysBetween(today, c.e)) };
 }
-export const chVal = (c, v) => (c.t === 's' ? `${v}` : c.t === 'v' ? `${kg(v)} t` : c.t === 'c' ? `${v} min` : `+${kg(v)} %`);
-export const chGoal = (c) => (c.t === 's' ? `${c.g} séances` : c.t === 'v' ? `${kg(c.g)} t` : c.t === 'c' ? `${c.g} min` : `+${kg(c.g)} %`);
+export const chVal = (c, v) => (c.t === 'p' ? `${v} %` : c.t === 's' ? `${v}` : c.t === 'v' ? `${kg(v)} t` : c.t === 'c' ? `${v} min` : `+${kg(v)} %`);
+export const chGoal = (c) => (c.t === 'p' ? 'ton programme' : c.t === 's' ? `${c.g} séances` : c.t === 'v' ? `${kg(c.g)} t` : c.t === 'c' ? `${c.g} min` : `+${kg(c.g)} %`);
 export const chPeriod = (c) => `${fmtDate(c.s, { day: 'numeric', month: 'short' })} → ${fmtDate(c.e, { day: 'numeric', month: 'short' })}`;
 export function chWhen(c, st = challengeState(c)) {
   if (st.soon) return `commence le ${fmtDate(c.s, { day: 'numeric', month: 'long' })}`;
   if (st.over) return st.won ? 'réussi' : 'terminé';
   return st.left === 0 ? 'dernier jour' : `encore ${st.left} jour${st.left > 1 ? 's' : ''}`;
 }
+/** Duel : séances (une par jour) de la semaine ÷ séances prévues par semaine, en %, 100 au plus. */
+export function duelPct(ss) {
+  const per = Math.max(1, S.settings.perWeek || 3);
+  return Math.min(100, Math.round((new Set<any>(ss.map((s) => s.date)).size / per) * 100));
+}
+/** Mon duel de la semaine en cours (ou à venir), s'il y en a un. */
+export const activeDuel = (today = dk()) => social().challenges.find((c) => c.t === 'p' && c.e >= today) || null;
 export const activeChallenges = () => social().challenges.filter((c) => dk() <= c.e).sort((a, b) => a.e.localeCompare(b.e));
 
 /** Défi → contenu du lien : [1, id, type, objectif, début, fin, titre, exercice, qui envoie (id, prénom), son score]. */
@@ -96,7 +108,7 @@ export const challengeLink = (c) => packLink('d', [1, c.id, c.t, c.g, c.s, c.e, 
 export function parseChallenge(d) {
   const [, id, t, g, s, e, n, x, pid, name, v] = d;
   const c = { id, t, g: cleanNum(g, 0.5, 100000), s, e, n: cleanStr(n, 60), x: cleanStr(x, 60) };
-  if (!isId(id) || !CH_TYPES[t] || c.g == null || !isDay(s) || !isDay(e) || e < s || daysBetween(s, e) > 400 || !c.n || (t === 'l' && !c.x)) return null;
+  if (!isId(id) || !CH_TYPES[t] || t === 'p' || c.g == null || !isDay(s) || !isDay(e) || e < s || daysBetween(s, e) > 400 || !c.n || (t === 'l' && !c.x)) return null;
   const peer = isId(pid) ? { pid, n: cleanStr(name, 20) || 'Un ami', v: cleanNum(v, 0, 100000) ?? 0 } : null;
   return { c, peer };
 }
@@ -107,15 +119,16 @@ export function challengeTitle(t, g, s, e, x?) {
   if (t === 's') return `${g} séances ${span}`;
   if (t === 'v') return `${kg(g)} tonnes ${span}`;
   if (t === 'c') return `${g} min de cardio ${span}`;
+  if (t === 'p') return 'Duel de la semaine';
   return `+${kg(g)} % sur ${x}`;
 }
 export function addChallenge(t, g, s, e, x = '', team = false, guild = '') {
   const title = challengeTitle(t, g, s, e, x);
-  const c: any = { id: uid(), t, g, s, e, x, n: guild ? `${title} à vous tous` : team ? `${title} en équipe` : title, by: '', mine: true, peers: {}, at: dk() };
+  const c: any = { id: uid(), t, g, s, e, x, n: t === 'p' ? `Duel · ${cleanStr(myName(), 20)} contre ${cleanStr(nameOf(x), 20)}` : guild ? `${title} à vous tous` : team ? `${title} en équipe` : title, by: '', mine: true, peers: {}, at: dk() };
   if (team || guild) c.team = true;
   if (guild) c.guild = guild;   // défi du club (js/clubs.ts) : les membres y sont inscrits d'office
   // avec un compte : le défi part en ligne, mes amis le voient et peuvent le rejoindre (défi du club : seulement le club)
-  if (cloudUser()) { c.online = true; cloudPushChallenge(c); if (!guild) cloudQueue('post_event', { p_kind: 'challenge', p_data: { n: cleanStr(c.n, 60), id: c.id } }); }
+  if (cloudUser()) { c.online = true; cloudPushChallenge(c); if (!guild && t !== 'p') cloudQueue('post_event', { p_kind: 'challenge', p_data: { n: cleanStr(c.n, 60), id: c.id } }); }
   social().challenges.push(c);
   save();
   return c;
@@ -132,7 +145,7 @@ export function checkChallenges() {
   if (won) {
     save();
     celebrate({ color: '#2f6bff', confetti: ['#5b9bff', '#2f5bea', '#ffd60a', '#ffffff'], art: `<div class="cel-flame ch-won">${ic('flag')}</div>`,
-      eyebrow: 'Défi réussi', title: esc(won.n), sub: Object.keys(won.peers || {}).length ? 'Envoie ton score à tes amis depuis Progrès › Amis.' : 'Objectif atteint. Tu peux en lancer un autre.' });
+      eyebrow: won.t === 'p' ? 'Duel gagné' : 'Défi réussi', title: esc(won.n), sub: won.t === 'p' ? `${challengeState(won).v} % de ton programme, contre ${challengeState(won).other} %. Bien joué !` : Object.keys(won.peers || {}).length ? 'Envoie ton score à tes amis depuis Progrès › Amis.' : 'Objectif atteint. Tu peux en lancer un autre.' });
   }
   return won;
 }
@@ -143,7 +156,7 @@ export function challengeRow(c) {
   return `<button class="ch-row ${st.won ? 'won' : ''} ${st.over && !st.won ? 'lost' : ''}" data-action="ch-open" data-id="${c.id}">
     <span class="ch-ic">${ic(st.won ? 'check' : c.team ? 'users' : CH_TYPES[c.t].ic)}</span>
     <span class="grow"><b>${esc(c.n)}</b>
-      <span class="small muted">${chVal(c, st.v)} / ${chGoal(c)} · ${chWhen(c, st)}${peers ? ` · ${peers} ami${peers > 1 ? 's' : ''}` : ''}</span>
+      <span class="small muted">${c.t === 'p' ? `Toi ${st.v} % · ${peers ? `${st.other} %` : 'en attente'}` : `${chVal(c, st.v)} / ${chGoal(c)}`} · ${chWhen(c, st)}${peers && c.t !== 'p' ? ` · ${peers} ami${peers > 1 ? 's' : ''}` : ''}</span>
       <span class="bar"><i style="width:${Math.round(st.pct * 100)}%"></i></span></span>${ic('chevR', 'chev')}</button>`;
 }
 /** Une ligne discrète sur l'accueil, seulement s'il y a un défi en cours. */
@@ -151,7 +164,7 @@ export function challengeLine() {
   const c = activeChallenges().filter((x) => dk() >= x.s)[0];
   if (!c) return '';
   const st = challengeState(c);
-  return `<button class="ch-line" data-action="friends-open">${ic(st.won ? 'check' : 'flag')}<span class="grow">${esc(c.n)}</span><b>${c.t === 's' ? `${st.v} / ${c.g}` : c.t === 'v' ? `${kg(st.v)} / ${kg(c.g)} t` : c.t === 'c' ? `${st.v} / ${c.g} min` : `+${kg(st.v)} / ${kg(c.g)} %`}</b></button>`;
+  return `<button class="ch-line" data-action="friends-open">${ic(st.won ? 'check' : 'flag')}<span class="grow">${esc(c.n)}</span><b>${c.t === 'p' ? `${st.v} % · ${st.other} %` : c.t === 's' ? `${st.v} / ${c.g}` : c.t === 'v' ? `${kg(st.v)} / ${kg(c.g)} t` : c.t === 'c' ? `${st.v} / ${c.g} min` : `+${kg(st.v)} / ${kg(c.g)} %`}</b></button>`;
 }
 export function openChallenge(id) {
   const c = social().challenges.find((x) => x.id === id); if (!c) return;
@@ -191,6 +204,18 @@ export function openNewChallenge() {
     ...(lifts.length ? [{ action: 'ch-lift', html: '<b>+10 % de force sur un exercice</b><span class="small muted">En 6 semaines, chacun par rapport à son propre niveau</span>' }] : []),
   ]);
   UI.chLifts = lifts;
+}
+/** Modèles de défis, en tuiles, en haut de l'onglet Défis : un geste puis l'objectif (le duel : un ami). */
+export function chTemplatesHTML() {
+  const m = monthSpan(), per = S.settings.perWeek || 3, days = daysBetween(m.s, m.e) + 1, on = !!cloudUser();
+  const gS = Math.max(1, Math.round((per * days) / 7)), gC = Math.max(60, Math.round((WHO_MIN * days) / 7 / 30) * 30);
+  const tiles = [
+    { action: 'ch-pick', data: { t: 's', g: gS, s: m.s, e: m.e }, ic: 'flag', b: challengeTitle('s', gS, m.s, m.e), sub: on ? 'Seul ou avec tes amis' : 'Par lien, sans compte' },
+    on ? { action: 'duel-new', ic: 'swords', b: 'Duel de la semaine', sub: '1 contre 1, en % de vos programmes' } : { action: 'ch-new', ic: 'up', b: 'Tonnage du mois', sub: 'Le total soulevé' },
+    { action: 'ch-pick', data: { t: 'c', g: gC, s: m.s, e: m.e }, ic: 'heart', b: challengeTitle('c', gC, m.s, m.e), sub: 'Cardio et sports notés' },
+    on ? { action: 'ch-pick', data: { t: 's', g: gS * 3, s: m.s, e: m.e, team: 1 }, ic: 'users', b: `${challengeTitle('s', gS * 3, m.s, m.e)} en équipe`, sub: 'On additionne vos séances' } : { action: 'ch-new', ic: 'trophy', b: '+10 % de force', sub: 'En 6 semaines' },
+  ];
+  return `<div class="ch-tpl">${tiles.map((x) => `<button class="ch-tile" data-action="${x.action}" ${Object.entries<any>(x.data || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')}>${ic(x.ic)}<b>${esc(x.b)}</b><small>${esc(x.sub)}</small></button>`).join('')}</div>`;
 }
 export function pickChallenge(t, g, s, e, x = '', team = false, guild = '') {
   const cfg = { s: { step: 1, min: 1, max: team || guild ? 2000 : 60, unit: 'séances', sub: chPeriodTxt(s, e) }, v: { step: 1, min: 1, max: 500, unit: 'tonnes', sub: chPeriodTxt(s, e) }, l: { step: 1, min: 2, max: 50, unit: '% de force', sub: `${x} · ${chPeriodTxt(s, e)}` }, c: { step: 30, min: 30, max: 6000, unit: 'min de cardio', sub: chPeriodTxt(s, e) } }[t];
@@ -277,8 +302,8 @@ export function keepFriend(fr) {
 export function handleIncoming(text, quiet = false) {
   const inv = /(?:^|[#?&\s])f=([A-Za-z0-9]{8})(?![A-Za-z0-9])/.exec(String(text || ''));
   if (inv) { onlineInvite(inv[1]); return true; }   // invitation d'un ami (js/friends.ts)
-  const club = /(?:^|[#?&\s])c=([A-Za-z0-9]{8})(?![A-Za-z0-9])/.exec(String(text || ''));
-  if (club) { onlineClubInvite(club[1]); return true; }   // invitation dans un club (js/clubs.ts)
+  const club = /(?:^|[#?&\s])c=([A-Za-z0-9]{8})(?:~([A-Za-z0-9]{8}))?(?![A-Za-z0-9])/.exec(String(text || ''));
+  if (club) { onlineClubInvite(club[1], club[2]); return true; }   // invitation dans un club (js/clubs.ts)
   const L = readLink(text);
   if (!L) { if (!quiet) toast('Lien non reconnu'); return false; }
   const o = social();

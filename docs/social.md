@@ -29,6 +29,13 @@ Clubs privés, sur invitation (lien `#c=CODE`, QR code ou code à 8 caractères)
 - **Réglages** : renommer, couleur, changer le code (créateur) ; voir les membres, retirer (créateur), signaler ; quitter (le plus ancien membre devient créateur, le club vide disparaît).
 - Serveur : `create_guild`, `join_guild`, `leave_guild`, `kick_member`, `rename_guild`, `set_guild_color`, `new_guild_code` ; le fil et les réactions s'ouvrent aux membres d'un même club (`shares_guild`).
 
+### Accueil des invités, parrainage, duel (v0.9.15)
+- **Aperçu d'invitation** : qui ouvre un lien sans compte voit, sur l'écran de compte, qui l'invite et à quoi (« Léa t'invite dans le club … · 6 membres », le défi du club et sa jauge ; ou le défi reçu par lien). Lu sur le serveur sans compte par `invite_preview` : seulement le prénom, le nom du club, sa couleur, le nombre de membres et le défi en cours. Les codes (8 caractères parmi 32) ne se devinent pas.
+- **Lien de club** : `#c=CODE~CODEAMI` (le club, et qui invite). Après l'inscription, l'invitant est noté (`set_inviter`) comme pour `#f=`.
+- **Parrainage** : « Grâce à toi » dans Défis (nombre de comptes créés avec mon lien, `invite_count`), badge **Recruteur** à 3.
+- **Modèles de défis** : 4 tuiles en haut de Défis (séances du mois, duel, cardio, en équipe).
+- **Duel de la semaine** : un défi de type `p` à deux (x = l'ami défié), chacun en % de **son** programme de la semaine (une séance par jour, 100 % au plus). Gagné à la fin de la semaine si on fait mieux ; égalité possible. Seul l'ami défié peut le rejoindre (`join_challenge`). Proposé le week-end : il porte sur la semaine suivante. Jamais dans le fil. Badge **Duelliste** au premier duel gagné.
+
 ### Onglet « Amis » (`js/amis.ts`)
 5e onglet de la barre du bas. Trois parties : **Fil**, **Clubs** et **Défis**.
 

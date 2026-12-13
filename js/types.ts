@@ -39,6 +39,7 @@ export interface UiState {
   pTab?: any;
   pastCh?: any;
   pendingLink?: any;
+  invPrev?: any;   // aperçu d'une invitation reçue avant d'avoir un compte (js/friends.ts)
   portion?: any;
   prevFood?: any;
   rank?: any;

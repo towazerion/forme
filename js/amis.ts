@@ -2,12 +2,12 @@ import { AFTER, VIEWS } from './consts.ts';
 import { CloudError, cloudCache, cloudFetch, cloudFlush, cloudOn, cloudPut, cloudRpc, cloudState, cloudUser } from './cloud.ts';
 import { clubsTabHTML } from './clubs.ts';
 import { S, UI, addDays, daysBetween, dk, esc, kg, muscleBadge, weekStart } from './core.ts';
-import { CHEERS, agoTxt, friendChallenges, friendRow, friendsOnly, nameOf, onlineCard } from './friends.ts';
+import { CHEERS, agoTxt, duelHTML, friendChallenges, friendRow, friendsOnly, nameOf, onlineCard, recruitHTML } from './friends.ts';
 import { go } from './main.ts';
 import { compressPhoto } from './progress.ts';
 import { render } from './render.ts';
 import { shortGroup } from './session.ts';
-import { cleanStr, friendsTab, isDay, myName } from './social.ts';
+import { chTemplatesHTML, cleanStr, friendsTab, isDay, myName } from './social.ts';
 import { dataUrlBlob } from './sync.ts';
 import { ic } from './ui.ts';
 
@@ -252,13 +252,13 @@ export function amisFeedHTML() {
     ${friendsListCard(c, me)}`;
 }
 VIEWS.friends = () => {
-  if (!cloudOn() || !cloudUser()) return `${onlineCard()}<div class="section-label">Défis et résumés par lien</div>${friendsTab()}`;
+  if (!cloudOn() || !cloudUser()) return `${onlineCard()}<div class="section-label">Lancer un défi</div>${chTemplatesHTML()}<div class="section-label">Défis et résumés par lien</div>${friendsTab()}`;
   const t = ['challenges', 'clubs'].includes(UI.amisTab) ? UI.amisTab : 'feed', c = cloudCache();
   const seg = `<div class="am-seg" role="tablist">${[['feed', 'Fil'], ['clubs', 'Clubs'], ['challenges', 'Défis']].map(([k, l]) => `<button role="tab" class="${t === k ? 'on' : ''}" aria-selected="${t === k}" data-action="am-tab" data-k="${k}">${l}</button>`).join('')}</div>`;
   if (t === 'feed') return seg + amisFeedHTML();
   if (t === 'clubs') return (UI.club ? '' : seg) + clubsTabHTML(c);
   const open = c ? friendChallenges(c, cloudUser().id) : '';
-  return `${seg}${open ? `<div class="card social-card">${open}</div>` : ''}<div class="section-label">Tes défis</div>${friendsTab()}`;
+  return `${seg}${duelHTML(c, cloudUser().id)}<div class="section-label">Lancer un défi</div>${chTemplatesHTML()}${open ? `<div class="card social-card">${open}</div>` : ''}<div class="section-label">Tes défis</div>${friendsTab()}${recruitHTML(c)}`;
 };
 AFTER.friends = () => { if (cloudUser()) loadFeedPhotos(); };
 

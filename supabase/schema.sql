@@ -332,6 +332,9 @@ begin
   if c.id is null then raise exception 'unknown_challenge'; end if;
   if c.e < current_date then raise exception 'challenge_over'; end if;
   if c.owner is distinct from me and not public.is_friend(c.owner) and not (c.guild is not null and public.in_guild(c.guild)) then raise exception 'not_allowed'; end if;
+  -- un duel (v0.9.15) : seulement l'ami défié, et à deux
+  if c.t = 'p' and c.owner is distinct from me and c.x is distinct from me::text then raise exception 'not_allowed'; end if;
+  if c.t = 'p' and (select count(*) from public.challenge_members where challenge_id = p_id and user_id <> me) >= 2 then raise exception 'full'; end if;
   if (select count(*) from public.challenge_members where challenge_id = p_id) >= 50 then raise exception 'full'; end if;
   insert into public.challenge_members (challenge_id, user_id) values (p_id, me) on conflict do nothing;
 end $$;
@@ -730,3 +733,43 @@ create policy "fil : remplacer les miennes" on storage.objects for update to aut
   with check (bucket_id = 'feed' and (storage.foldername(name))[1] = (select auth.uid())::text);
 create policy "fil : supprimer les miennes" on storage.objects for delete to authenticated
   using (bucket_id = 'feed' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
+-- =========================================================
+-- v0.9.15 : accueil des invités, parrainage, duel de la semaine.
+-- =========================================================
+-- Duel de la semaine : un défi de type « p » (pour-cent du programme), x = l'ami défié. Deux personnes au plus.
+alter table public.challenges drop constraint if exists challenges_t_check;
+alter table public.challenges add constraint challenges_t_check check (t in ('s', 'v', 'l', 'c', 'p'));
+
+-- Aperçu d'une invitation, lisible sans compte : le prénom de l'invitant ; pour un club, son nom, sa couleur, le nombre
+-- de membres et le défi en cours (titre, objectif, total). Rien d'autre. Les codes (8 caractères parmi 32) ne se devinent pas.
+create or replace function public.invite_preview(p_kind text, p_code text) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare c text := upper(btrim(coalesce(p_code, ''))); r jsonb; gid uuid;
+begin
+  if c !~ '^[A-HJ-NP-Z2-9]{8}$' then return null; end if;
+  if p_kind = 'f' then
+    select jsonb_build_object('name', name) into r from public.profiles where code = c;
+    return r;
+  end if;
+  if p_kind = 'c' then
+    select id, jsonb_build_object('name', name, 'color', color) into gid, r from public.guilds where code = c;
+    if gid is null then return null; end if;
+    r := r || jsonb_build_object('members', (select count(*) from public.guild_members where guild_id = gid));
+    r := r || coalesce((select jsonb_build_object('ch', jsonb_build_object('n', ch.n, 't', ch.t, 'g', ch.g, 'e', ch.e,
+        'v', coalesce((select sum(m.value) from public.challenge_members m where m.challenge_id = ch.id), 0)))
+      from public.challenges ch where ch.guild = gid and ch.e >= current_date order by ch.created_at desc limit 1), '{}'::jsonb);
+    return r;
+  end if;
+  return null;
+end $$;
+
+-- Combien de personnes ont créé leur compte avec mon lien (badge « Recruteur »).
+create or replace function public.invite_count() returns integer
+language sql stable security definer set search_path = '' as $$
+  select count(*)::integer from public.profiles where invited_by = public.me();
+$$;
+
+revoke execute on function public.invite_preview(text, text), public.invite_count() from public, anon, authenticated;
+grant execute on function public.invite_preview(text, text) to anon, authenticated;
+grant execute on function public.invite_count() to authenticated;
