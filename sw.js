@@ -40,6 +40,7 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   if (url.origin !== self.location.origin || !url.pathname.startsWith(SCOPE)) return;   // pas les fichiers d'une autre copie de l'app
+  if (url.pathname.startsWith(`${SCOPE}next/`)) return;   // l'ancienne adresse de test (elle se nettoie toute seule : public/next/)
 
   // Fichiers de l'app : la version enregistrée d'abord (ouverture instantanée), le réseau sinon.
   e.respondWith(

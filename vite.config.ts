@@ -20,7 +20,7 @@ function serviceWorker(): Plugin {
         }
       };
       walk(dist);
-      const list = ['./', ...files.filter((f) => f !== 'sw.js' && !f.endsWith('.map')).sort()];
+      const list = ['./', ...files.filter((f) => f !== 'sw.js' && !f.endsWith('.map') && !f.startsWith('next/')).sort()];
       const version = fs.readFileSync('js/core.ts', 'utf8').match(/APP_VERSION = '([^']+)'/)?.[1];
       if (!version) throw new Error('APP_VERSION introuvable dans js/core.ts');
       const sw = fs.readFileSync('sw.js', 'utf8')
