@@ -1,0 +1,29 @@
+// Point d'entrée : charge les modules dans le même ordre que les anciens <script> d'index.html.
+// L'ordre compte : chaque module exécute son code de premier niveau à l'import.
+import { boot } from './main.ts';
+import './consts.ts';
+import './foods.ts';
+import './rank.ts';
+import './core.ts';
+import './ui.ts';
+import './home.ts';
+import './nutrition.ts';
+import './session.ts';
+import './cardio.ts';
+import './cycle.ts';
+import './mama.ts';
+import './stats.ts';
+import './plan.ts';
+import './progress.ts';
+import './share.ts';
+import './qr.ts';
+import './social.ts';
+import './cloud.ts';
+import './sync.ts';
+import './friends.ts';
+import './amis.ts';
+import './settings.ts';
+import './fx.ts';
+import './render.ts';
+
+boot();

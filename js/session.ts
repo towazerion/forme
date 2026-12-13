@@ -1,9 +1,21 @@
-'use strict';
+import { cardioGroups, cardioSummaryView, cardioView, isCardio, startCardio } from './cardio.ts';
+import { $, MUSCLES, S, UI, addDays, barOf, bodySvg, daysBetween, dk, esc, fmtDate, foodMap, groupOf, kg, muscleBadge, nextTemplate, norm, plateTxt, platesHTML, round1, save, stagnation, tplById, uid, variantOf, warmupSets } from './core.ts';
+import { cycleGentle } from './cycle.ts';
+import { onlineAfterSession, onlineSumLine } from './friends.ts';
+import { backupCard, backupDue, glassSlot, lumi } from './home.ts';
+import { mamaHold, mamaNote, mamaReset, mamaSoft, postOf, pregInfo } from './mama.ts';
+import { suggestWeight } from './plan.ts';
+import { PTS, RANK_TIERS, emblem, nextRank, rankKey, rankOf, rankState } from './rank.ts';
+import { render } from './render.ts';
+import { checkChallenges } from './social.ts';
+import { BADGES, earnedBadges } from './stats.ts';
+import { bar, beep, buzz, ic, keepAwake, stopTimer, toast } from './ui.ts';
+
 /* Forme · session.js : Séance guidée, force max, récupération, récap de fin de séance, rang, série, fêtes.
    Les fichiers js/*.js se chargent dans l'ordre d'index.html et partagent leurs variables. */
 
 /* ---------- Séance guidée ---------- */
-function sessionView() {
+export function sessionView() {
   if (S.active.kind === 'cardio') return cardioView();
   const a = S.active;
   const openIdx = UI.open ?? a.items.findIndex((it) => !it.outcome);
@@ -95,7 +107,7 @@ function sessionView() {
 }
 
 /** soft : version douce (jour difficile noté, js/cycle.js) : une série de moins par exercice, charges gardées. */
-function startSession(tplId, { soft = false } = {}) {
+export function startSession(tplId, { soft = false } = {}) {
   const t = tplById(tplId);
   if (isCardio(t)) { startCardio(t); return; }
   if (!t || !t.exercises.length) return;
@@ -113,7 +125,7 @@ function startSession(tplId, { soft = false } = {}) {
 }
 
 /** Dernier résultat enregistré pour un exercice. */
-function lastResult(name) {
+export function lastResult(name) {
   for (let i = S.sessions.length - 1; i >= 0; i--) {
     const r = S.sessions[i].results.find((x) => norm(x.name) === norm(name) && x.outcome !== 'skip');
     if (r) return { ...r, date: S.sessions[i].date };
@@ -122,20 +134,20 @@ function lastResult(name) {
 }
 
 /** Meilleure charge réussie (Fait ou Facile) pour un exercice. */
-function bestWeight(name, sessions = S.sessions) {
+export function bestWeight(name, sessions = S.sessions) {
   let best = null;
   for (const s of sessions) for (const r of s.results) if (norm(r.name) === norm(name) && r.w && (r.outcome === 'done' || r.outcome === 'easy')) best = Math.max(best ?? 0, r.w);
   return best;
 }
 
-const roundTo = (v, inc) => round1(Math.round(v / inc) * inc);
+export const roundTo = (v, inc) => round1(Math.round(v / inc) * inc);
 
 /* ---------- Force max estimée (1RM) ----------
    Formule d'Epley : charge × (1 + reps / 30). 10 reps à 50 kg ≈ 66,7 kg sur 1 rep.
    Elle monte si la charge OU les reps montent : c'est la vraie mesure du progrès. */
-const repsOf = (r) => (r.outcome === 'fail' || r.outcome === 'easy' ? (r.actual ?? r.reps) : r.reps);
-const e1rm = (r) => (r && r.w && r.outcome && r.outcome !== 'skip' ? round1(r.w * (1 + repsOf(r) / 30)) : null);
-function bestE1rm(name, sessions = S.sessions) {
+export const repsOf = (r) => (r.outcome === 'fail' || r.outcome === 'easy' ? (r.actual ?? r.reps) : r.reps);
+export const e1rm = (r) => (r && r.w && r.outcome && r.outcome !== 'skip' ? round1(r.w * (1 + repsOf(r) / 30)) : null);
+export function bestE1rm(name, sessions = S.sessions) {
   let best = null;
   for (const s of sessions) for (const r of s.results) if (norm(r.name) === norm(name)) { const v = e1rm(r); if (v) best = Math.max(best ?? 0, v); }
   return best;
@@ -144,11 +156,11 @@ function bestE1rm(name, sessions = S.sessions) {
 /* ---------- Récupération des muscles ----------
    Un muscle travaillé a besoin d'environ 48 h (petits muscles) à 72 h (gros muscles) pour récupérer.
    tired : moins de la moitié du temps · mid : en récupération · ready : prêt. */
-const BIG_REC = ['Pectoraux', 'Dos (tirage vertical)', 'Dos (tirage horizontal)', 'Quadriceps', 'Ischios', 'Fessiers'];
-const recHours = (g) => (BIG_REC.includes(g) ? 72 : 48);
+export const BIG_REC = ['Pectoraux', 'Dos (tirage vertical)', 'Dos (tirage horizontal)', 'Quadriceps', 'Ischios', 'Fessiers'];
+export const recHours = (g) => (BIG_REC.includes(g) ? 72 : 48);
 /** Moment de fin d'une séance (les anciennes n'ont que la date : on prend 18 h ce jour-là). */
-const sessionEnd = (s) => s.end || new Date(`${s.date}T18:00:00`).getTime();
-function recovery(now = Date.now()) {
+export const sessionEnd = (s) => s.end || new Date(`${s.date}T18:00:00`).getTime();
+export function recovery(now = Date.now()) {
   const out = {};
   for (const s of S.sessions) {
     const t = sessionEnd(s);
@@ -165,20 +177,20 @@ function recovery(now = Date.now()) {
   }
   return out;
 }
-const recState = (rec, g) => rec[g]?.state || 'ready';
+export const recState = (rec, g) => rec[g]?.state || 'ready';
 /** Muscles d'une séance pas encore récupérés. */
-function tplFatigue(t, rec = recovery()) {
+export function tplFatigue(t, rec = recovery()) {
   const groups = isCardio(t) ? cardioGroups(t.cardio.track) : [...new Set(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))];
   const busy = groups.filter((g) => recState(rec, g) !== 'ready');
   const score = busy.reduce((n, g) => n + (recState(rec, g) === 'tired' ? 2 : 1), 0);
   return { groups, busy, score };
 }
-const shortGroup = (g) => g.replace(/ \(.*\)/, '').replace('Arrière d\'épaule', 'Arr. d\'épaule');
+export const shortGroup = (g) => g.replace(/ \(.*\)/, '').replace('Arrière d\'épaule', 'Arr. d\'épaule');
 /** « Pectoraux, Dos » : noms courts, sans doublon (les deux dos ne font qu'un). */
-const groupsTxt = (gs) => [...new Set(gs.map(shortGroup))].join(', ');
-const leftTxt = (h) => (h >= 24 ? `~${Math.round(h / 24)} j` : `~${h} h`);
+export const groupsTxt = (gs) => [...new Set(gs.map(shortGroup))].join(', ');
+export const leftTxt = (h) => (h >= 24 ? `~${Math.round(h / 24)} j` : `~${h} h`);
 /** Silhouettes face et dos : chaque zone prend l'état de récupération du muscle qui la couvre (le plus fatigué l'emporte). */
-function bodyMap(rec, view, label) {
+export function bodyMap(rec, view, label) {
   const rank = { ready: 0, mid: 1, tired: 2 }, colors = {};
   for (const [g, m] of Object.entries(MUSCLES)) for (const z of m[view] || []) {
     const st = recState(rec, g);
@@ -187,7 +199,7 @@ function bodyMap(rec, view, label) {
   for (const z of Object.keys(colors)) colors[z] = `var(--rec-${colors[z]})`;
   return `<figure class="body-map">${bodySvg(view, colors)}<figcaption>${label}</figcaption></figure>`;
 }
-function recoveryCard() {
+export function recoveryCard() {
   const rec = recovery();
   // un seul « Dos » (tirage vertical et horizontal), avec le temps de récupération le plus long
   const merged = {};
@@ -214,7 +226,7 @@ function recoveryCard() {
  * Séance douce (it.soft) : rien ne bouge, c'est une séance d'entretien.
  * Jour difficile noté (it.gentle : symptômes, énergie basse) : un échec ne compte pas pour l'allègement.
  */
-function nextPrescription(it) {
+export function nextPrescription(it) {
   const p = { w: it.w, reps: it.reps, fails: it.fails || 0, kind: 'same' };
   const lo = it.min ?? it.reps, hi = it.max ?? it.reps;
   if (it.soft && it.outcome !== 'skip') { p.kind = 'soft'; return p; }
@@ -235,7 +247,7 @@ function nextPrescription(it) {
   return p;
 }
 
-function finishSession() {
+export function finishSession() {
   const a = S.active;
   const lpBefore = rankState().lp, streakBefore = streak().n;
   const badgesBefore = earnedBadges();
@@ -290,21 +302,21 @@ function finishSession() {
 
 /* ---------- Récap de fin de séance : la récompense ----------
    Confettis, chiffres qui défilent (durée, séries, tonnage, points), records et gains de force mis en avant. */
-const LIFT_FUN = [[12000, 'd\'un bus', 'bus'], [5000, 'd\'un éléphant', 'éléphants'], [1200, 'd\'une voiture', 'voitures'], [400, 'd\'un piano à queue', 'pianos à queue'], [180, 'd\'une moto', 'motos']];
+export const LIFT_FUN = [[12000, 'd\'un bus', 'bus'], [5000, 'd\'un éléphant', 'éléphants'], [1200, 'd\'une voiture', 'voitures'], [400, 'd\'un piano à queue', 'pianos à queue'], [180, 'd\'une moto', 'motos']];
 /** « soit le poids de 3 voitures » : le tonnage de la séance rendu parlant. */
-function liftFun(vol) {
+export function liftFun(vol) {
   const o = LIFT_FUN.find(([w]) => vol >= w);
   if (!o) return '';
   const n = Math.floor(vol / o[0]);
   return `soit le poids ${n > 1 ? `de ${n} ${o[2]}` : o[1]}`;
 }
-function confettiHTML(colors, n = 28) {
+export function confettiHTML(colors, n = 28) {
   return [...Array(n)].map(() => {
     const x = Math.round(Math.random() * 100), dl = (Math.random() * 0.6).toFixed(2), du = (1.8 + Math.random() * 1.4).toFixed(2), r = Math.round(Math.random() * 720 - 360);
     return `<i style="--x:${x}%;--dl:${dl}s;--du:${du}s;--r:${r}deg;--c:${colors[Math.floor(Math.random() * colors.length)]}"></i>`;
   }).join('');
 }
-function summaryView() {
+export function summaryView() {
   const s = UI.summary;
   if (s.kind === 'cardio') { const first = !s.shown; s.shown = true; return cardioSummaryView(s, first); }
   const res = (s.results || []).filter((r) => r.outcome && r.outcome !== 'skip');
@@ -353,7 +365,7 @@ function summaryView() {
 
 
 /** Points de rang gagnés (et promotion) : commun aux récaps muscu et cardio. */
-function rankGainHTML(s, first) {
+export function rankGainHTML(s, first) {
   const d = s.lpAfter != null ? s.lpAfter - s.lpBefore : 0;
   return `${s.lpAfter != null ? (() => {
       const a = rankOf(s.lpBefore), b = rankOf(s.lpAfter), promo = rankKey(b) > rankKey(a);
@@ -367,12 +379,12 @@ function rankGainHTML(s, first) {
     })() : ''}`;
 }
 /** Badges débloqués pendant la séance. */
-function badgesWonHTML(s) {
+export function badgesWonHTML(s) {
   return `${s.badges?.length ? `<div class="card badge-won">${s.badges.map((id, i) => { const b = BADGES.find((x) => x.id === id); return b ? `<div class="badge-won-row stagger" style="--d:${250 + i * 150}ms"><span class="badge on"><span class="badge-ic">${ic(b.ic)}</span></span><span class="grow"><span class="sub">Badge débloqué</span><b>${esc(b.name)}</b><br><span class="small muted">${esc(b.desc)}</span></span></div>` : ''; }).join('')}</div>` : ''}`;
 }
 
 /* ---------- Rang ---------- */
-function rankView(R) {
+export function rankView(R) {
   const r = rankOf(R.lp), peak = rankOf(R.peak);
   const left = daysBetween(dk(), R.end);
   const pct = r.span ? Math.round((r.lpIn / r.span) * 100) : 100;
@@ -415,7 +427,7 @@ function rankView(R) {
 }
 
 /** Après un gain ou une perte (calories, pesée) : petit message, et écran de fête si promotion. */
-function rankAfter(beforeLp) {
+export function rankAfter(beforeLp) {
   const after = rankState().lp, d = after - beforeLp;
   if (!d) return;
   const a = rankOf(beforeLp), b = rankOf(after);
@@ -427,11 +439,11 @@ function rankAfter(beforeLp) {
 /* ---------- Série (streak) ----------
    Un jour compte s'il y a une séance validée OU des calories atteintes :
    les jours de repos, c'est l'assiette qui fait la prise de masse. */
-const STREAK_STEPS = [3, 7, 14, 30, 50, 100, 200, 365];
-function activeDays() {
+export const STREAK_STEPS = [3, 7, 14, 30, 50, 100, 200, 365];
+export function activeDays() {
   return new Set([...S.sessions.map((s) => s.date), ...Object.entries(foodMap()).filter(([, v]) => v === 'ok').map(([k]) => k)]);
 }
-function streak(today = dk()) {
+export function streak(today = dk()) {
   const on = activeDays();
   const todayOn = on.has(today);
   let n = 0;
@@ -440,15 +452,15 @@ function streak(today = dk()) {
   for (const d of [...on].sort()) { run = prev && addDays(prev, 1) === d ? run + 1 : 1; best = Math.max(best, run); prev = d; }
   return { n, todayOn, best };
 }
-function streakAfter(before) {
+export function streakAfter(before) {
   const s = streak();
   if (s.n > before && STREAK_STEPS.includes(s.n)) celebrateStreak(s.n);
 }
 
 /* ---------- Écran de fête (promotion, palier de série) ---------- */
-const CELEB = [];
-function celebrate(c) { CELEB.push(c); if (CELEB.length === 1) showCeleb(); }
-function showCeleb() {
+export const CELEB = [];
+export function celebrate(c) { CELEB.push(c); if (CELEB.length === 1) showCeleb(); }
+export function showCeleb() {
   const c = CELEB[0];
   if (!c) return;
   const el = document.createElement('div');
@@ -467,13 +479,13 @@ function showCeleb() {
   buzz([70, 60, 70, 60, 220]);
   [659, 784, 1047, 1568].forEach((f, i) => setTimeout(() => beep(f, i === 3 ? 0.45 : 0.12, 0.22), 250 + i * 130));
 }
-function closeCeleb() {
+export function closeCeleb() {
   const el = $('#celebrate');
   if (!el) return;
   el.classList.add('closing');
   setTimeout(() => { el.remove(); CELEB.shift(); if (CELEB.length) showCeleb(); }, 320);
 }
-function celebrateRank(fromLp, toLp) {
+export function celebrateRank(fromLp, toLp) {
   const a = rankOf(fromLp), b = rankOf(toLp), newTier = b.t > a.t;
   const next = nextRank(b);
   celebrate({
@@ -484,7 +496,7 @@ function celebrateRank(fromLp, toLp) {
     sub: `${a.label} → ${b.label}${next ? `<br>Prochain objectif : ${next}` : '<br>Tu es tout en haut.'}`,
   });
 }
-function celebrateStreak(n) {
+export function celebrateStreak(n) {
   celebrate({
     color: '#ff9500', confetti: ['#ff9500', '#ffcc00', '#ff3b30', '#ffffff'],
     art: `<div class="cel-flame">${ic('flame')}</div>`,

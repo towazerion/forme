@@ -4,7 +4,7 @@
 // BASE : aliments courants, nom court et portion habituelle [nom, kcal, prot., gluc., lip., portion, unité?].
 //   Valeurs Ciqual, sauf ces produits absents de la table (valeurs moyennes du commerce) : Corn flakes, Granola, Skyr, Whey (poudre), Caséine (poudre), Gainer (poudre), Barre protéinée, Poulet curry et riz.
 // Le reste de la table est dans ciqual.js, chargé seulement à la première recherche.
-const BASE = [
+export const BASE = [
   ["Riz blanc cuit",155,3.1,33.2,0.7,200],
   ["Riz complet cuit",187,3.9,37.6,1.8,200],
   ["Riz basmati cuit",148,3.0,32.9,0.4,200],

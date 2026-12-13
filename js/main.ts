@@ -1,4 +1,25 @@
-'use strict';
+import { AFTER, TABS, TAB_ORDER } from './consts.ts';
+import { ACTIONS_AMIS, addSessionPhoto } from './amis.ts';
+import { CARDIO, CARDIO_LV, CARDIO_MODES, TRACKS, cardioPlan, cardioSplit, cardioTemplate, cdGo, cdPause, cdSkip, cdStop, clampStage, finishCardio, setTrack, stageLabel, stageMinutes, stageTxt, startStage, timelineHTML, tplDuration, tplReady, trackBlocks, trackOf } from './cardio.ts';
+import { CLOUD, CloudError, cloudMsg, cloudOn, cloudState } from './cloud.ts';
+import { $, APP_VERSION, BAK, BAK_DAY, CATALOG, E, KEY, MODELS, RESTORED, S, UI, actsOf, addDays, capacityOf, daysBetween, defaults, dk, esc, exListHTML, exerciseSetup, fday, fmtDate, foodStatus, groupOf, kg, load, mealsOf, muscleBadge, newExercise, norm, num, openExPicker, openPlates, round1, save, setS, tplById, uid, variantOf, weightStatus } from './core.ts';
+import { ACTIONS_CYCLE, CY, cyPeriods, cyc } from './cycle.ts';
+import { ACTIONS_FRIENDS, accountChange, gateNeeded, onlineBoot } from './friends.ts';
+import { ambient, mountLumi } from './fx.ts';
+import { lumi, mealListHTML, slotNow } from './home.ts';
+import { ACTIONS_MAMA, mamaChange, mamaEnter, postOf, pregOf } from './mama.ts';
+import { actKcal, addMeal, addMeals, lookupBarcode, openActivity, openCustomMeal, openMealSheet, openPortion, openScanner, openSnacks, portionGrams, portionNums, refreshActivity, refreshPortion, saveActivity, typePortionGrams } from './nutrition.ts';
+import { DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, applyPlan, buildProgram, cueOf, kcalWhy, nutritionFor, profileOf, suggestWeight, tplMinutes, weightGoalFor } from './plan.ts';
+import { PDB, PHOTOS, compressPhoto, loadPhotos, openMeasures, openSession, saveMeasures, setPhotos } from './progress.ts';
+import { rankState } from './rank.ts';
+import { countUp, render } from './render.ts';
+import { closeCeleb, finishSession, groupsTxt, rankAfter, recovery, roundTo, startSession, streak, streakAfter, tplFatigue } from './session.ts';
+import { downloadReminders, remindCfg, xSummary } from './settings.ts';
+import { shareSend, shareSession } from './share.ts';
+import { ACTIONS_SOCIAL, handleIncoming, incomingFromUrl } from './social.ts';
+import { photoForget, photoSync } from './sync.ts';
+import { SH, applyTheme, buzz, closeSheet, ic, keepAwake, openChoices, openStepper, renderStep, shiftTimer, showSheet, startRest, stopTimer, toast } from './ui.ts';
+
 /* Forme · main.js : Présentation, actions (data-action) et démarrage de l'app.
    Les fichiers js/*.js se chargent dans l'ordre d'index.html et partagent leurs variables. */
 
@@ -6,9 +27,9 @@
    Lumi pose 6 questions (objectif, toi, niveau, matériel, cardio, rythme) et construit le programme, les calories,
    les protéines et l'objectif de poids (js/plan.js). On relance le même parcours depuis Profil
    (« Refaire mon programme ») : les réponses sont pré-remplies. */
-const OB_STEPS = ['hello', 'goal', 'you', 'level', 'equip', 'cardio', 'rhythm', 'plan'];
+export const OB_STEPS = ['hello', 'goal', 'you', 'level', 'equip', 'cardio', 'rhythm', 'plan'];
 /** Brouillon des réponses, pré-rempli avec ce qu'on sait déjà. */
-function obDraft() {
+export function obDraft() {
   const p = profileOf(), last = [...S.weights].sort((a, b) => a.date.localeCompare(b.date)).pop();
   return { name: S.settings.name || '', goal: p.goal, sex: p.sex, age: p.age, height: p.height, weight: last?.kg ?? null,
     level: p.level, equip: p.equip, days: p.days, minutes: p.minutes, daily: p.daily || 'sit', goalKg: null, months: 6,
@@ -18,7 +39,7 @@ function obDraft() {
     cycle: S.cycle?.on ? S.cycle.mode || 'natural' : S.cycle?.asked ? 'off' : null, lastPeriod: cyPeriods().slice(-1)[0]?.s || '',
     plen: S.cycle?.plen || CY.plen, len: S.cycle?.len || CY.len };
 }
-const obSay = {
+export const obSay = {
   hello: 'Salut, moi c\'est Lumi ! Réponds à 6 questions : je te prépare un programme et une nutrition à ta mesure, prêts à l\'emploi.',
   goal: 'On commence par le plus important : qu\'est-ce que tu veux ?',
   you: 'Quelques repères pour calculer tes calories et ton objectif de poids. Rien ne quitte ton téléphone.',
@@ -29,11 +50,11 @@ const obSay = {
   plan: 'Voilà ton plan ! Tout se modifie ensuite dans Profil.',
 };
 /** Place du cardio : celle choisie, sinon une proposition selon l'objectif (perdre du gras ou rester en forme : en complément). */
-const obCardio = (d) => d.cardio || (d.goal === 'fat' || d.goal === 'fit' ? 'add' : 'none');
-const obProfile = (d) => ({ goal: d.goal, sex: d.sex, age: d.age, height: d.height, level: d.level, equip: d.equip, days: d.days, minutes: d.minutes, daily: d.daily,
+export const obCardio = (d) => d.cardio || (d.goal === 'fat' || d.goal === 'fit' ? 'add' : 'none');
+export const obProfile = (d) => ({ goal: d.goal, sex: d.sex, age: d.age, height: d.height, level: d.level, equip: d.equip, days: d.days, minutes: d.minutes, daily: d.daily,
   cardio: obCardio(d), cardioAct: d.cardioAct, cardioLv: d.cardioLv, cardioDays: d.cardioDays });
-function obChoice(key, val, cur, html) { return `<button class="ob-choice ${cur === val ? 'on' : ''}" data-action="ob-set" data-k="${key}" data-v="${esc(val)}">${html}${cur === val ? `<span class="ob-tick">${ic('check')}</span>` : ''}</button>`; }
-function obStepHTML(step, d) {
+export function obChoice(key, val, cur, html) { return `<button class="ob-choice ${cur === val ? 'on' : ''}" data-action="ob-set" data-k="${key}" data-v="${esc(val)}">${html}${cur === val ? `<span class="ob-tick">${ic('check')}</span>` : ''}</button>`; }
+export function obStepHTML(step, d) {
   if (step === 'hello') return `<div class="ob-hello"><div class="ob-lumi" data-lumi>${lumi('happy', 150, 'bob')}</div></div>`;
   if (step === 'goal') return `<div class="ob-grid">${Object.entries(GOALS).map(([k, g]) => obChoice('goal', k, d.goal, `<span class="ob-ic">${ic(g.icon)}</span><b>${g.name}</b>`)).join('')}</div>
     <p class="ob-note">${esc(GOALS[d.goal].desc)}</p>`;
@@ -110,7 +131,7 @@ function obStepHTML(step, d) {
     : '<p class="ob-note">Sans ton poids, je garde les calories actuelles : tu pourras les régler dans Profil.</p>'}
   </div>`;
 }
-function obRead(d) {
+export function obRead(d) {
   const has = (id) => { const el = $(`#${id}`); return el && typeof el.value === 'string' ? el : null; };
   const v = (id) => num(has(id)?.value);
   if (has('ob-name')) d.name = has('ob-name').value.trim();
@@ -123,7 +144,7 @@ function obRead(d) {
   if (d.weight != null && (d.weight < 30 || d.weight > 250)) d.weight = null;
 }
 /** soft : mise à jour d'un choix dans l'étape en cours (pas d'animation d'entrée, le défilement reste). */
-function renderOnboard(soft = false) {
+export function renderOnboard(soft = false) {
   let el = $('#onboard');
   const prevCard = el?.querySelector('.ob-card'), keepScroll = soft && prevCard ? prevCard.scrollTop : 0;
   if ((S.onboarded && !UI.obOpen) || gateNeeded()) { if (el) { el.classList.add('closing'); setTimeout(() => el.remove(), 350); } return; }   // compte d'abord (friends.js)
@@ -148,7 +169,7 @@ function renderOnboard(soft = false) {
   if (!soft && typeof countUp === 'function') countUp(el);
 }
 /** Termine le parcours : applique le plan (sauf si on n'a rien changé en revoyant), puis ferme. */
-function obFinish(apply) {
+export function obFinish(apply) {
   const d = UI.obP || obDraft();
   obRead(d);
   if (d.name) S.settings.name = d.name;
@@ -172,7 +193,7 @@ function obFinish(apply) {
 }
 
 /** Barre d'onglets construite une fois : l'indicateur glisse d'un onglet à l'autre. */
-function renderTabs() {
+export function renderTabs() {
   const nav = $('#tabs');
   if (!nav.dataset.ready) {
     nav.innerHTML = '<span class="tab-ind" aria-hidden="true"></span>' + TABS.map(([id, label]) => `<button data-action="goto" data-tab="${id}">
@@ -184,8 +205,7 @@ function renderTabs() {
   nav.querySelectorAll('button').forEach((b) => (b.dataset.tab === UI.tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
 }
 
-const TAB_ORDER = TABS.map(([id]) => id);
-function go(tab) {
+export function go(tab) {
   // toucher l'onglet où l'on est déjà : retour en haut de l'écran
   if (tab === UI.tab && !UI.editTpl && !UI.rank) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
   const dir = TAB_ORDER.indexOf(tab) >= TAB_ORDER.indexOf(UI.tab) ? 'fwd' : 'back';
@@ -196,9 +216,9 @@ function go(tab) {
 
 /* ---------------- Actions ---------------- */
 
-const curItem = (el) => S.active.items[+el.dataset.i];
+export const curItem = (el) => S.active.items[+el.dataset.i];
 
-const ACTIONS = {
+export const ACTIONS = {
   goto: (el) => { if (el.dataset.p) UI.pTab = el.dataset.p; go(el.dataset.tab); },
   start: (el) => { closeSheet(); startSession(el.dataset.tpl); },
   'other-session': () => {
@@ -574,148 +594,17 @@ const ACTIONS = {
   reset: async () => {
     if (!confirm('Effacer TOUTES tes données, photos comprises ? Action irréversible.')) return;
     localStorage.removeItem(BAK); localStorage.removeItem(BAK_DAY);   // la copie de secours part aussi
-    S = defaults(); save(); await PDB.clear().catch(() => {}); PHOTOS = []; UI.tab = 'home'; render(true); renderOnboard(); toast('Données effacées');
+    setS(defaults()); save(); await PDB.clear().catch(() => {}); setPhotos([]); UI.tab = 'home'; render(true); renderOnboard(); toast('Données effacées');
   },
 };
 
-Object.assign(ACTIONS, ACTIONS_SOCIAL, ACTIONS_FRIENDS, ACTIONS_AMIS);   // défis, liens (social.js) ; amis en ligne, compte (friends.js) ; onglet Amis (amis.js)
-Object.assign(ACTIONS, ACTIONS_CYCLE, ACTIONS_MAMA);    // cycle menstruel (cycle.js), grossesse et post-partum (mama.js)
-
-document.addEventListener('click', (ev) => {
-  const el = ev.target.closest('[data-action]');
-  if (!el || el.disabled) return;
-  const fn = ACTIONS[el.dataset.action];
-  if (fn) { ev.preventDefault(); fn(el); }
-});
-
-// Recherche en direct (repas, exercices)
-document.addEventListener('input', (ev) => {
-  if (ev.target.id === 'meal-q') $('#meal-list').innerHTML = mealListHTML(ev.target.value);
-  if (ev.target.id === 'ex-q') $('#ex-list').innerHTML = exListHTML(ev.target.value);
-  if (ev.target.id === 'portion-g') typePortionGrams(ev.target.value);
-  if (ev.target.id === 'cd-km' && S.active?.kind === 'cardio') { const v = num(ev.target.value); S.active.km = v != null && v > 0 && v < 300 ? v : null; save(); }
-  if (ev.target.id === 'act-own' && UI.act) {
-    UI.act.own = Math.min(3000, Math.max(0, num(ev.target.value) || 0));
-    const kc = actKcal(UI.act); $('#act-k').textContent = kc; const k2 = $('#act-k2'); if (k2) k2.textContent = kc;
-  }
-});
-
-// Modifications : uniquement dans Réglages
-document.addEventListener('change', (ev) => {
-  const t = ev.target;
-  if (t.id === 'act-own-on' && UI.act) { UI.act.own = t.checked ? actKcal(UI.act) : null; refreshActivity(); if (t.checked) $('#act-own')?.select(); return; }
-  if (t.dataset.xid) {
-    const x = S.templates.flatMap((tp) => tp.exercises).find((e) => e.id === t.dataset.xid);
-    const f = t.dataset.xf;
-    if (['sets', 'reps', 'rest', 'min', 'max'].includes(f)) {
-      x[f] = Math.max(f === 'rest' ? 0 : 1, parseInt(t.value, 10) || 0);
-      if (f === 'min' && x.max < x.min) x.max = x.min;
-      if (f === 'max' && x.min > x.max) x.min = x.max;
-    }
-    else if (f === 'w') x.w = num(t.value);
-    else if (f === 'inc') x.inc = Math.max(0.5, num(t.value) || 2.5);
-    else x[f] = t.value.trim();
-    // l'en-tête de la ligne suit, sans redessiner l'écran (le champ suivant garde le focus)
-    const head = t.closest?.('.xcard')?.querySelector('.xhead');
-    if (head) { head.querySelector('b').textContent = x.name; head.querySelector('.small').textContent = xSummary(x); }
-    return save();
-  }
-  if (t.dataset.tid) {
-    const tp = tplById(t.dataset.tid);
-    if (t.dataset.tf === 'name') tp.name = t.value.trim() || 'Séance';
-    if (t.dataset.tf === 'rotation') tp.rotation = t.checked;
-    return save();
-  }
-  if (t.dataset.plan !== undefined) {
-    const p = S.settings.plan[+t.dataset.plan];
-    p[t.dataset.pf] = t.dataset.pf === 'kg' ? num(t.value) : t.value;
-    return save();
-  }
-  if (t.dataset.remind) { remindCfg()[t.dataset.remind] = t.value; save(); return; }
-  if (t.dataset.cloud) return accountChange(t);   // compte en ligne (js/friends.js)
-  if (t.dataset.mama) return mamaChange(t);   // grossesse, post-partum (js/mama.js)
-  if (t.dataset.cycle) {   // réglages du cycle (Profil › Réglages › Cycle)
-    const c = cyc(), k = t.dataset.cycle;
-    if (k === 'on') { c.on = t.checked; c.asked = true; save(); return render(); }
-    const v = parseInt(t.value, 10);
-    if (k === 'len' && v >= 15 && v <= 60) c.len = v;
-    if (k === 'plen' && v >= 1 && v <= 12) c.plen = v;
-    return save();
-  }
-  if (t.dataset.setting) {
-    const k = t.dataset.setting, val = t.type === 'checkbox' ? (t.checked ? '1' : '0') : t.value;
-    const off = () => { if (t.type === 'checkbox') t.checked = false; else t.value = '0'; };
-    if (k === 'notif' && val === '1') {
-      if (!('Notification' in window)) { toast('Notifications non disponibles ici'); off(); return; }
-      Notification.requestPermission().then((p) => {
-        S.settings.notif = p === 'granted'; save();
-        if (p !== 'granted') { off(); toast('Notifications refusées par le téléphone'); }
-      });
-      return;
-    }
-    if (k === 'name') { S.settings.name = t.value.trim(); return save(); }
-    if (k === 'fx') { S.settings.fx = val === '1'; save(); return ambient(); }
-    S.settings[k] = k === 'sound' || k === 'notif' || k === 'voice' ? val === '1' : Math.max(1, num(val) || 1);
-    if (k === 'kcal') S.settings.kcalSince = dk();
-    return save();
-  }
-  if (t.id === 'sum-photo-file') {
-    const f = t.files[0], s = UI.summary;
-    t.value = '';
-    if (!f || !s?.posted) return;
-    s.photoBusy = true; render();
-    addSessionPhoto(f, s.posted).then((data) => { s.photo = data; toast('Photo ajoutée à ta séance'); })
-      .catch((e) => toast(e instanceof CloudError ? cloudMsg(e) : 'Impossible de lire cette photo'))
-      .finally(() => { s.photoBusy = false; render(); });
-    return;
-  }
-  if (t.id === 'photo-file') {
-    const f = t.files[0];
-    t.value = '';
-    if (!f) return;
-    compressPhoto(f).then(async (data) => {
-      await PDB.put({ id: uid(), date: dk(), data });
-      await loadPhotos(); render(); toast('Photo ajoutée');
-      photoSync();
-    }).catch(() => toast('Impossible de lire cette photo'));
-    return;
-  }
-  if (t.id === 'stat-ex') { UI.statEx = t.value; render(); }
-  if (t.id === 'import-file') {
-    const f = t.files[0];
-    if (!f) return;
-    f.text().then(async (txt) => {
-      const d = JSON.parse(txt);
-      if (!d || !Array.isArray(d.templates) || !Array.isArray(d.sessions)) throw new Error('format');
-      if (!confirm('Remplacer les données actuelles par celles du fichier ?')) return;
-      const photos = Array.isArray(d.photos) ? d.photos : null;
-      delete d.photos;
-      localStorage.setItem(KEY, JSON.stringify(d));
-      S = load(); save();
-      if (photos) { await PDB.clear(); for (const p of photos) if (p?.id && p.data) await PDB.put(p); await loadPhotos(); }
-      render(true); toast('Données restaurées');
-    }).catch(() => toast('Fichier invalide'));
-    t.value = '';
-  }
-});
-
-// Lecteur d'écran : les choix à bascule (segments, pastilles, options) annoncent s'ils sont sélectionnés.
-if (typeof MutationObserver === 'function') {
-  let raf = 0;
-  const sync = () => { raf = 0; document.querySelectorAll('.seg button, button.chip, button.choice').forEach((b) => b.setAttribute('aria-pressed', b.classList.contains('on'))); };
-  new MutationObserver(() => { if (!raf) raf = requestAnimationFrame(sync); }).observe(document.body, { childList: true, subtree: true });
-}
-// Clavier : les éléments qui ne sont pas de vrais boutons (cases du calendrier) se déclenchent aussi avec Entrée ou Espace.
-document.addEventListener('keydown', (e) => {
-  const el = e.target.closest?.('[role="button"][data-action]');
-  if (el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); el.click(); }
-});
+    // cycle menstruel (cycle.js), grossesse et post-partum (mama.js)
 
 /* ---------- Bouton Retour d'Android (et Échap au clavier) ----------
    Retour ferme d'abord ce qui est ouvert (feuille, fête, rang, édition d'une séance), puis ramène à l'accueil ;
    l'app ne se quitte que depuis l'accueil. Pour cela une entrée « garde » est posée dans l'historique tant qu'il y a
    quelque chose à fermer : Retour la consomme, on ferme, et on la repose s'il reste autre chose. */
-function backTarget() {
+export function backTarget() {
   if (!$('#sheet').hidden) return () => closeSheet();
   if ($('#celebrate')) return () => closeCeleb();
   if ($('#gate') && UI.gateOpen && cloudState().skip && !CLOUD.required) return () => ACTIONS['gate-skip']();
@@ -727,47 +616,24 @@ function backTarget() {
   if (UI.tab !== 'home') return () => go('home');
   return null;
 }
-const NAV = { skip: 0 };
-const hasGuard = () => { try { return !!history.state?.formeGuard; } catch (e) { return false; } };
+export const NAV = { skip: 0 };
+export const hasGuard = () => { try { return !!history.state?.formeGuard; } catch (e) { return false; } };
 /** Pose ou retire la garde selon qu'il y a quelque chose à fermer. */
-function syncBack() {
+export function syncBack() {
   try {
     const need = !!backTarget();
     if (need && !hasGuard()) history.pushState({ formeGuard: 1 }, '');
     else if (!need && hasGuard()) { NAV.skip++; history.back(); }
   } catch (e) { /* historique indisponible */ }
 }
-document.addEventListener('click', () => setTimeout(syncBack, 0));
-window.addEventListener('popstate', () => {
-  if (NAV.skip) { NAV.skip--; return; }
-  const fn = backTarget();
-  if (fn) { fn(); setTimeout(syncBack, 0); }
-});
-document.addEventListener('keydown', (e) => {
-  if (e.key !== 'Escape') return;
-  if (!$('#sheet').hidden) closeSheet(); else if ($('#celebrate')) closeCeleb();
-});
 
-let rz;
-window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => !S.active && AFTER[UI.tab]?.(), 150); });
+export let rz;
 
 /* ---------------- Démarrage ---------------- */
-applyTheme();
-render(false, 'zoom');
-renderOnboard();
-if (RESTORED) { save(); toast('Données récupérées depuis la copie de secours'); }
-// Lien de défi ou de résumé d'un ami : à l'ouverture, ou quand l'app est déjà ouverte
-incomingFromUrl();
-window.addEventListener('hashchange', incomingFromUrl);
-if (S.active) keepAwake(true);
-loadPhotos().then(() => { if (PHOTOS.length && UI.tab === 'progress' && !S.active) render(); });
-// Demande au navigateur de ne pas effacer les données de l'app pour faire de la place.
-navigator.storage?.persist?.().catch(() => {});
-// Mode en ligne (js/cloud.js, friends.js) : ne fait rien tant que le projet Supabase n'est pas configuré.
-onlineBoot();
+
 /* Mises à jour : l'app s'ouvre depuis le téléphone ; quand une nouvelle version est téléchargée,
    une barre propose « Mettre à jour » (on ne recharge jamais l'app sans le demander). */
-function showUpdate(worker) {
+export function showUpdate(worker) {
   if ($('#update')) return;
   const el = document.createElement('div');
   el.id = 'update'; el.className = 'update-bar';
@@ -782,7 +648,7 @@ function showUpdate(worker) {
 }
 /** Bouton « Mettre à jour » du Profil : va chercher la dernière version tout de suite et l'installe ;
     si l'app est déjà à jour, le dit. */
-async function forceUpdate(btn) {
+export async function forceUpdate(btn) {
   if (!('serviceWorker' in navigator) || !location.protocol.startsWith('http')) { location.reload(); return; }
   btn.disabled = true; btn.textContent = 'Recherche…';
   try {
@@ -800,13 +666,312 @@ async function forceUpdate(btn) {
   } catch (e) { toast('Pas de connexion : réessaie plus tard'); }
   btn.disabled = false; btn.textContent = 'Mettre à jour';
 }
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  navigator.serviceWorker.register('sw.js').then((reg) => {
-    const watch = (w) => w && w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) showUpdate(w); });
-    if (reg.waiting && navigator.serviceWorker.controller) showUpdate(reg.waiting);
-    watch(reg.installing);
-    reg.addEventListener('updatefound', () => watch(reg.installing));
-    // revérifier quand on revient sur l'app (elle reste souvent ouverte des jours)
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
-  }).catch(() => {});
+
+/** Démarrage de l'app : appelé par js/app.ts une fois tous les modules chargés. */
+export function boot() {
+  Object.assign(ACTIONS, ACTIONS_SOCIAL, ACTIONS_FRIENDS, ACTIONS_AMIS);
+     // défis, liens (social.js) ; amis en ligne, compte (friends.js) ; onglet Amis (amis.js)
+
+  Object.assign(ACTIONS, ACTIONS_CYCLE, ACTIONS_MAMA);
+  document.addEventListener('click', (ev) => {
+
+    const el = ev.target.closest('[data-action]');
+
+    if (!el || el.disabled) return;
+
+    const fn = ACTIONS[el.dataset.action];
+
+    if (fn) { ev.preventDefault(); fn(el); }
+
+  });
+  // Recherche en direct (repas, exercices)
+
+  document.addEventListener('input', (ev) => {
+
+    if (ev.target.id === 'meal-q') $('#meal-list').innerHTML = mealListHTML(ev.target.value);
+
+    if (ev.target.id === 'ex-q') $('#ex-list').innerHTML = exListHTML(ev.target.value);
+
+    if (ev.target.id === 'portion-g') typePortionGrams(ev.target.value);
+
+    if (ev.target.id === 'cd-km' && S.active?.kind === 'cardio') { const v = num(ev.target.value); S.active.km = v != null && v > 0 && v < 300 ? v : null; save(); }
+
+    if (ev.target.id === 'act-own' && UI.act) {
+
+      UI.act.own = Math.min(3000, Math.max(0, num(ev.target.value) || 0));
+
+      const kc = actKcal(UI.act); $('#act-k').textContent = kc; const k2 = $('#act-k2'); if (k2) k2.textContent = kc;
+
+    }
+
+  });
+  // Modifications : uniquement dans Réglages
+
+  document.addEventListener('change', (ev) => {
+
+    const t = ev.target;
+
+    if (t.id === 'act-own-on' && UI.act) { UI.act.own = t.checked ? actKcal(UI.act) : null; refreshActivity(); if (t.checked) $('#act-own')?.select(); return; }
+
+    if (t.dataset.xid) {
+
+      const x = S.templates.flatMap((tp) => tp.exercises).find((e) => e.id === t.dataset.xid);
+
+      const f = t.dataset.xf;
+
+      if (['sets', 'reps', 'rest', 'min', 'max'].includes(f)) {
+
+        x[f] = Math.max(f === 'rest' ? 0 : 1, parseInt(t.value, 10) || 0);
+
+        if (f === 'min' && x.max < x.min) x.max = x.min;
+
+        if (f === 'max' && x.min > x.max) x.min = x.max;
+
+      }
+
+      else if (f === 'w') x.w = num(t.value);
+
+      else if (f === 'inc') x.inc = Math.max(0.5, num(t.value) || 2.5);
+
+      else x[f] = t.value.trim();
+
+      // l'en-tête de la ligne suit, sans redessiner l'écran (le champ suivant garde le focus)
+
+      const head = t.closest?.('.xcard')?.querySelector('.xhead');
+
+      if (head) { head.querySelector('b').textContent = x.name; head.querySelector('.small').textContent = xSummary(x); }
+
+      return save();
+
+    }
+
+    if (t.dataset.tid) {
+
+      const tp = tplById(t.dataset.tid);
+
+      if (t.dataset.tf === 'name') tp.name = t.value.trim() || 'Séance';
+
+      if (t.dataset.tf === 'rotation') tp.rotation = t.checked;
+
+      return save();
+
+    }
+
+    if (t.dataset.plan !== undefined) {
+
+      const p = S.settings.plan[+t.dataset.plan];
+
+      p[t.dataset.pf] = t.dataset.pf === 'kg' ? num(t.value) : t.value;
+
+      return save();
+
+    }
+
+    if (t.dataset.remind) { remindCfg()[t.dataset.remind] = t.value; save(); return; }
+
+    if (t.dataset.cloud) return accountChange(t);   // compte en ligne (js/friends.js)
+
+    if (t.dataset.mama) return mamaChange(t);   // grossesse, post-partum (js/mama.js)
+
+    if (t.dataset.cycle) {   // réglages du cycle (Profil › Réglages › Cycle)
+
+      const c = cyc(), k = t.dataset.cycle;
+
+      if (k === 'on') { c.on = t.checked; c.asked = true; save(); return render(); }
+
+      const v = parseInt(t.value, 10);
+
+      if (k === 'len' && v >= 15 && v <= 60) c.len = v;
+
+      if (k === 'plen' && v >= 1 && v <= 12) c.plen = v;
+
+      return save();
+
+    }
+
+    if (t.dataset.setting) {
+
+      const k = t.dataset.setting, val = t.type === 'checkbox' ? (t.checked ? '1' : '0') : t.value;
+
+      const off = () => { if (t.type === 'checkbox') t.checked = false; else t.value = '0'; };
+
+      if (k === 'notif' && val === '1') {
+
+        if (!('Notification' in window)) { toast('Notifications non disponibles ici'); off(); return; }
+
+        Notification.requestPermission().then((p) => {
+
+          S.settings.notif = p === 'granted'; save();
+
+          if (p !== 'granted') { off(); toast('Notifications refusées par le téléphone'); }
+
+        });
+
+        return;
+
+      }
+
+      if (k === 'name') { S.settings.name = t.value.trim(); return save(); }
+
+      if (k === 'fx') { S.settings.fx = val === '1'; save(); return ambient(); }
+
+      S.settings[k] = k === 'sound' || k === 'notif' || k === 'voice' ? val === '1' : Math.max(1, num(val) || 1);
+
+      if (k === 'kcal') S.settings.kcalSince = dk();
+
+      return save();
+
+    }
+
+    if (t.id === 'sum-photo-file') {
+
+      const f = t.files[0], s = UI.summary;
+
+      t.value = '';
+
+      if (!f || !s?.posted) return;
+
+      s.photoBusy = true; render();
+
+      addSessionPhoto(f, s.posted).then((data) => { s.photo = data; toast('Photo ajoutée à ta séance'); })
+
+        .catch((e) => toast(e instanceof CloudError ? cloudMsg(e) : 'Impossible de lire cette photo'))
+
+        .finally(() => { s.photoBusy = false; render(); });
+
+      return;
+
+    }
+
+    if (t.id === 'photo-file') {
+
+      const f = t.files[0];
+
+      t.value = '';
+
+      if (!f) return;
+
+      compressPhoto(f).then(async (data) => {
+
+        await PDB.put({ id: uid(), date: dk(), data });
+
+        await loadPhotos(); render(); toast('Photo ajoutée');
+
+        photoSync();
+
+      }).catch(() => toast('Impossible de lire cette photo'));
+
+      return;
+
+    }
+
+    if (t.id === 'stat-ex') { UI.statEx = t.value; render(); }
+
+    if (t.id === 'import-file') {
+
+      const f = t.files[0];
+
+      if (!f) return;
+
+      f.text().then(async (txt) => {
+
+        const d = JSON.parse(txt);
+
+        if (!d || !Array.isArray(d.templates) || !Array.isArray(d.sessions)) throw new Error('format');
+
+        if (!confirm('Remplacer les données actuelles par celles du fichier ?')) return;
+
+        const photos = Array.isArray(d.photos) ? d.photos : null;
+
+        delete d.photos;
+
+        localStorage.setItem(KEY, JSON.stringify(d));
+
+        setS(load()); save();
+
+        if (photos) { await PDB.clear(); for (const p of photos) if (p?.id && p.data) await PDB.put(p); await loadPhotos(); }
+
+        render(true); toast('Données restaurées');
+
+      }).catch(() => toast('Fichier invalide'));
+
+      t.value = '';
+
+    }
+
+  });
+  // Lecteur d'écran : les choix à bascule (segments, pastilles, options) annoncent s'ils sont sélectionnés.
+
+  if (typeof MutationObserver === 'function') {
+
+    let raf = 0;
+
+    const sync = () => { raf = 0; document.querySelectorAll('.seg button, button.chip, button.choice').forEach((b) => b.setAttribute('aria-pressed', b.classList.contains('on'))); };
+
+    new MutationObserver(() => { if (!raf) raf = requestAnimationFrame(sync); }).observe(document.body, { childList: true, subtree: true });
+
+  }
+  // Clavier : les éléments qui ne sont pas de vrais boutons (cases du calendrier) se déclenchent aussi avec Entrée ou Espace.
+
+  document.addEventListener('keydown', (e) => {
+
+    const el = e.target.closest?.('[role="button"][data-action]');
+
+    if (el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); el.click(); }
+
+  });
+  document.addEventListener('click', () => setTimeout(syncBack, 0));
+  window.addEventListener('popstate', () => {
+
+    if (NAV.skip) { NAV.skip--; return; }
+
+    const fn = backTarget();
+
+    if (fn) { fn(); setTimeout(syncBack, 0); }
+
+  });
+  document.addEventListener('keydown', (e) => {
+
+    if (e.key !== 'Escape') return;
+
+    if (!$('#sheet').hidden) closeSheet(); else if ($('#celebrate')) closeCeleb();
+
+  });
+  window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => !S.active && AFTER[UI.tab]?.(), 150); });
+  applyTheme();
+  render(false, 'zoom');
+  renderOnboard();
+  if (RESTORED) { save(); toast('Données récupérées depuis la copie de secours'); }
+  // Lien de défi ou de résumé d'un ami : à l'ouverture, ou quand l'app est déjà ouverte
+
+  incomingFromUrl();
+  window.addEventListener('hashchange', incomingFromUrl);
+  if (S.active) keepAwake(true);
+  loadPhotos().then(() => { if (PHOTOS.length && UI.tab === 'progress' && !S.active) render(); });
+  // Demande au navigateur de ne pas effacer les données de l'app pour faire de la place.
+
+  navigator.storage?.persist?.().catch(() => {});
+  // Mode en ligne (js/cloud.js, friends.js) : ne fait rien tant que le projet Supabase n'est pas configuré.
+
+  onlineBoot();
+  // pas de service worker en développement (vite) : il garderait d'anciennes versions des fichiers
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !import.meta.env?.DEV) {
+
+    navigator.serviceWorker.register('sw.js').then((reg) => {
+
+      const watch = (w) => w && w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) showUpdate(w); });
+
+      if (reg.waiting && navigator.serviceWorker.controller) showUpdate(reg.waiting);
+
+      watch(reg.installing);
+
+      reg.addEventListener('updatefound', () => watch(reg.installing));
+
+      // revérifier quand on revient sur l'app (elle reste souvent ouverte des jours)
+
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+
+    }).catch(() => {});
+
+  }
 }

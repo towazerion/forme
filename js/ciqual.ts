@@ -1,6 +1,6 @@
 // Table Ciqual 2025 (Anses, licence ouverte Etalab), hors aliments courants de foods.js.
 // [nom, kcal, prot., gluc., lip.] pour 100 g. Chargée à la première recherche d'aliment (voir loadCiqual dans app.js).
-const CIQUAL = [
+export const CIQUAL = [
   ["Abat, cuit (aliment moyen)",159,27.4,2.2,4.6],
   ["Abondance",393,27.1,0,31.6],
   ["Abricot au sirop (sans précision sur léger ou classique), appertisé, égoutté (aliment moyen)",68,0.6,15.5,0],

@@ -1,4 +1,17 @@
-'use strict';
+import { VIEWS } from './consts.ts';
+import { CARDIO, editCardioView, stageLabel, tplDuration, trackOf } from './cardio.ts';
+import { cloudOn } from './cloud.ts';
+import { APP_VERSION, DAYS, S, UI, esc, fmtDate, groupOf, kg, muscleBadge, tplById, z2 } from './core.ts';
+import { cycleSettingsHTML, cycleSummary } from './cycle.ts';
+import { accountHTML, accountSummary } from './friends.ts';
+import { lumi } from './home.ts';
+import { DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, kcalWhy, profileOf } from './plan.ts';
+import { emblem, rankOf, rankState } from './rank.ts';
+import { streak } from './session.ts';
+import { appUrl } from './social.ts';
+import { BADGES, badgeDone, badgesCard } from './stats.ts';
+import { ic, toast } from './ui.ts';
+
 /* Forme · settings.js : Réglages.
    Les fichiers js/*.js se chargent dans l'ordre d'index.html et partagent leurs variables. */
 
@@ -104,16 +117,16 @@ VIEWS.settings = () => {
 /* ---------- Rappels ----------
    Sans serveur, une app web ne peut pas programmer une notification quand elle est fermée.
    L'agenda du téléphone, lui, le fait très bien : on lui donne un fichier .ics (événements répétés chaque semaine). */
-const REMIND_DAYS = { 1: [1], 2: [1, 4], 3: [1, 3, 5], 4: [1, 2, 4, 5], 5: [1, 2, 3, 5, 6], 6: [1, 2, 3, 4, 5, 6], 7: [0, 1, 2, 3, 4, 5, 6] };
+export const REMIND_DAYS = { 1: [1], 2: [1, 4], 3: [1, 3, 5], 4: [1, 2, 4, 5], 5: [1, 2, 3, 5, 6], 6: [1, 2, 3, 4, 5, 6], 7: [0, 1, 2, 3, 4, 5, 6] };
 /** Réglage des rappels ; proposé d'après le nombre de séances par semaine tant qu'on n'a rien choisi. */
-function remindCfg() {
+export function remindCfg() {
   const st = S.settings;
   if (!st.remind || !Array.isArray(st.remind.days)) st.remind = { days: [...(REMIND_DAYS[Math.min(7, Math.max(1, st.perWeek || 3))])], time: '18:00', weigh: '' };
   if (!/^\d\d:\d\d$/.test(st.remind.time || '')) st.remind.time = '18:00';
   return st.remind;
 }
 /** Fichier d'agenda (iCalendar) : séances les jours choisis, et pesée du matin si demandée. */
-function remindIcs(cfg, link = '', now = new Date()) {
+export function remindIcs(cfg, link = '', now = new Date()) {
   const BY = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
   const stamp = now.toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
   const event = (id, title, desc, days, time, mins) => {
@@ -130,7 +143,7 @@ function remindIcs(cfg, link = '', now = new Date()) {
     ...event('pesee', 'Pesée du matin', 'À jeun. Note ton poids dans Forme.', weigh, '07:30', 5),
     'END:VCALENDAR'].join('\r\n') + '\r\n';
 }
-function downloadReminders() {
+export function downloadReminders() {
   const cfg = remindCfg();
   if (!cfg.days.length && !cfg.weigh) { toast('Choisis au moins un jour'); return; }
   const blob = new Blob([remindIcs(cfg, appUrl())], { type: 'text/calendar' }), a = document.createElement('a');
@@ -140,9 +153,9 @@ function downloadReminders() {
 }
 
 /** Résumé d'un exercice du programme : « 3 × 6-10 reps · 50 kg · repos 120 s ». */
-const xSummary = (x) => `${x.sets} × ${x.min === x.max ? x.reps : `${x.min}-${x.max}`} reps${x.w ? ` · ${kg(x.w)} kg` : ''} · repos ${x.rest} s`;
+export const xSummary = (x) => `${x.sets} × ${x.min === x.max ? x.reps : `${x.min}-${x.max}`} reps${x.w ? ` · ${kg(x.w)} kg` : ''} · repos ${x.rest} s`;
 /* Édition d'une séance : chaque exercice tient sur une ligne (nom + résumé) ; on le touche pour le déplier et le régler. */
-function editTplView(t) {
+export function editTplView(t) {
   if (!t) { UI.editTpl = null; return VIEWS.settings(); }
   if (t.cardio) return editCardioView(t);
   const f = (x, k, label, attrs = 'type="number" inputmode="decimal"') => `<label class="field"><span>${label}</span><input ${attrs} value="${x[k] ?? ''}" data-xid="${x.id}" data-xf="${k}"></label>`;

@@ -1,9 +1,17 @@
-'use strict';
+import { AFTER, TAB_ORDER, TITLES, VIEWS } from './consts.ts';
+import { $, DATA_V, S, UI, dk, fmtDur, kg } from './core.ts';
+import { syncGate } from './friends.ts';
+import { ambient, ambientFor, mountSpin } from './fx.ts';
+import { go, renderTabs } from './main.ts';
+import { emblem, rankOf, rankState } from './rank.ts';
+import { rankView, sessionView, summaryView } from './session.ts';
+import { buzz } from './ui.ts';
+
 /* Forme · render.js : Graphiques, rendu et navigation entre les écrans.
    Les fichiers js/*.js se chargent dans l'ordre d'index.html et partagent leurs variables. */
 
 /* ---------- Graphiques (canvas, sans dépendance) ---------- */
-function chart(id, o) {
+export function chart(id, o) {
   const c = document.getElementById(id);
   if (!c) return;
   const css = getComputedStyle(document.documentElement);
@@ -64,13 +72,13 @@ function chart(id, o) {
 /* Pages d'onglet gardées en mémoire : en changeant d'onglet, on retrouve la page telle qu'on l'a laissée
    (même défilement, graphiques et objets 3D déjà là). Elle n'est reconstruite que si les données ont changé
    (save() incrémente DATA_V) ou si le jour a changé. */
-const PAGES = {}, SCROLL = {};
-let LAST = { key: null, v: -1, day: '' };
-const pageKey = () => (!S.active && !UI.summary && !UI.rank ? UI.tab + (UI.editTpl ? `:${UI.editTpl}` : '') : null);
-const pageValid = (k) => { const c = k && PAGES[k]; return !!c && c.v === DATA_V && c.day === dk() && c.nodes.length > 0; };
+export const PAGES = {}, SCROLL = {};
+export let LAST = { key: null, v: -1, day: '' };
+export const pageKey = () => (!S.active && !UI.summary && !UI.rank ? UI.tab + (UI.editTpl ? `:${UI.editTpl}` : '') : null);
+export const pageValid = (k) => { const c = k && PAGES[k]; return !!c && c.v === DATA_V && c.day === dk() && c.nodes.length > 0; };
 
 /** anim : 'fwd' | 'back' (glissement latéral), 'up' (entrée en séance), 'zoom' ; null = simple mise à jour */
-function render(scrollTop = false, anim = null) {
+export function render(scrollTop = false, anim = null) {
   if (typeof syncGate === 'function') syncGate();   // compte obligatoire : écran de connexion par-dessus (friends.js)
   const v = $('#view'), key = pageKey(), leaving = LAST.key !== key;
   if (leaving && LAST.key) SCROLL[LAST.key] = window.scrollY;
@@ -132,7 +140,7 @@ function render(scrollTop = false, anim = null) {
 }
 
 /** Les chiffres qui changent défilent de l'ancienne valeur à la nouvelle (data-from). */
-function countUp(root = document) {
+export function countUp(root = document) {
   const els = [...root.querySelectorAll('[data-from]')];
   if (!els.length || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const jobs = els.map((el) => ({ el, a: +el.dataset.from, b: +el.textContent.replace(/\s/g, ''), sp: el.dataset.fmt === 'sp' }));
@@ -149,9 +157,9 @@ function countUp(root = document) {
 /* Appui : un retour visuel net même sur un toucher très bref (l'état :active des mobiles dure
    souvent moins d'une image). La classe « pressed » reste au moins 120 ms ; un glissement
    (défilement) l'annule. Le reflet suit le doigt (--px, --py). */
-const PRESS = 'button, .task, label.scan-photo, .food-month i[data-action], [role="button"]';
-let pressEl = null, pressT = 0, pressX = 0, pressY = 0;
-function releasePress(cancel = false) {
+export const PRESS = 'button, .task, label.scan-photo, .food-month i[data-action], [role="button"]';
+export let pressEl = null, pressT = 0, pressX = 0, pressY = 0;
+export function releasePress(cancel = false) {
   const el = pressEl; if (!el) return;
   pressEl = null;
   const wait = cancel ? 0 : Math.max(0, 120 - (performance.now() - pressT));
@@ -174,9 +182,9 @@ window.addEventListener('scroll', () => releasePress(true), { passive: true });
 /* =========================================================
    Pages : couleurs par page, et balayage au doigt d'un onglet à l'autre
    ========================================================= */
-const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Couleurs d'une page, posées sur la page elle-même (la copie qui s'en va et l'aperçu gardent donc les leurs). */
-function pageColors(el, cols) {
+export function pageColors(el, cols) {
   if (!el || !cols) return;
   ['--a1', '--a2', '--a3'].forEach((v, i) => el.style.setProperty(v, cols[i]));
   el.style.setProperty('--glow', `color-mix(in srgb, ${cols[0]} 70%, transparent)`);
@@ -187,15 +195,15 @@ function pageColors(el, cols) {
 
 /** Balayage horizontal : fait exactement comme un appui sur le bouton de l'onglet voisin
     (vers la gauche : onglet suivant, vers la droite : onglet précédent). */
-const SW = { x0: 0, y0: 0, t0: 0, ok: false };
-function swipeAllowed(target) {
+export const SW = { x0: 0, y0: 0, t0: 0, ok: false };
+export function swipeAllowed(target) {
   if (S.active || UI.summary || UI.rank || UI.editTpl || !S.onboarded) return false;
   if (!$('#sheet')?.hidden || document.getElementById('celebrate') || document.getElementById('onboard')) return false;
   if (target.closest?.('input, select, textarea, canvas, .rank-spin, .glass-obj, .tabs, [data-noswipe], .sheet')) return false;
   return !inHScroll(target);
 }
 /** Le doigt est-il sur une rangée qui défile horizontalement (aliments, puces…) ? Alors le geste la fait défiler, sans changer d'onglet. */
-function inHScroll(el) {
+export function inHScroll(el) {
   for (let n = el; n && n.nodeType === 1 && n !== document.body; n = n.parentElement) {
     if (n.scrollWidth > n.clientWidth + 2) {
       const ox = getComputedStyle(n).overflowX;

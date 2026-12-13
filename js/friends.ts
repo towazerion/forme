@@ -1,4 +1,17 @@
-'use strict';
+import { amisFeedHTML, dropSessionPhoto, sumPhotoHTML } from './amis.ts';
+import { CLOUD, cleanEmail, cloudAddFriend, cloudAnswerFriend, cloudBlock, cloudBoot, cloudCache, cloudCheer, cloudDeleteAccount, cloudGoogle, cloudJoinChallenge, cloudMsg, cloudNonce, cloudNudge, cloudOn, cloudPostSession, cloudPushScores, cloudPushSummary, cloudPut, cloudRefresh, cloudRemoveFriend, cloudReport, cloudRpc, cloudSendCode, cloudSignOut, cloudState, cloudUnpost, cloudUser, cloudVerify, validEmail } from './cloud.ts';
+import { $, S, UI, daysBetween, defaults, dk, esc, fmtDate, kg, round1, save, setS } from './core.ts';
+import { cyc } from './cycle.ts';
+import { mountLumi } from './fx.ts';
+import { lumi } from './home.ts';
+import { renderOnboard } from './main.ts';
+import { PDB, setPhotos } from './progress.ts';
+import { emblem, rankOf } from './rank.ts';
+import { render } from './render.ts';
+import { CH_TYPES, appUrl, cleanStr, isDay, myName, openShareLink, social } from './social.ts';
+import { backupCount, backupNow, backupSoon, forgetVault, hasSecret, healthOk, healthToAsk, phoneIsEmpty, photoSync, restoreBackup, syncAfterSignIn, unlockVault } from './sync.ts';
+import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
+
 /* Forme · friends.js : le social en ligne (compte facultatif).
    · Connexion par code e-mail, pseudo, sauvegarde automatique (sync.js).
    · Amis : invitation par lien ou QR, code à 8 caractères ; accepter, retirer, bloquer.
@@ -8,14 +21,14 @@
    Le compte est obligatoire (écran de connexion plus bas) ; seul un CLOUD non réglé dans cloud.js garde l'app 100 % locale (tests, développement).
    Les fichiers js/*.js se chargent dans l'ordre d'index.html et partagent leurs variables. */
 
-const CHEERS = { bravo: { ic: 'heart', label: 'Bravo' }, force: { ic: 'zap', label: 'Costaud' }, feu: { ic: 'flame', label: 'En feu' } };   // clés fixées par le serveur
-const NUDGE_DAYS = 3;   // « Motiver » apparaît après 3 jours sans séance
+export const CHEERS = { bravo: { ic: 'heart', label: 'Bravo' }, force: { ic: 'zap', label: 'Costaud' }, feu: { ic: 'flame', label: 'En feu' } };   // clés fixées par le serveur
+export const NUDGE_DAYS = 3;   // « Motiver » apparaît après 3 jours sans séance
 
 /* ---------- Petits outils ---------- */
-const isFriendCode = (s) => /^[A-HJ-NP-Z2-9]{8}$/.test(String(s || '').trim().toUpperCase());
-const inviteLink = (code) => `${appUrl()}#f=${code}`;
-const shareOn = () => S.settings.share !== false;
-function agoTxt(iso, now = Date.now()) {
+export const isFriendCode = (s) => /^[A-HJ-NP-Z2-9]{8}$/.test(String(s || '').trim().toUpperCase());
+export const inviteLink = (code) => `${appUrl()}#f=${code}`;
+export const shareOn = () => S.settings.share !== false;
+export function agoTxt(iso, now = Date.now()) {
   const t = typeof iso === 'number' ? iso : Date.parse(iso);
   if (!t) return '';
   const m = Math.max(0, Math.round((now - t) / 60000));
@@ -27,13 +40,13 @@ function agoTxt(iso, now = Date.now()) {
   return d === 1 ? 'hier' : d < 7 ? `il y a ${d} jours` : `le ${new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}`;
 }
 /** Jours depuis la dernière séance d'un ami (d'après son résumé), ou null. */
-const idleDays = (f) => (f?.sum?.last && isDay(f.sum.last) ? daysBetween(f.sum.last, dk()) : null);
-const nameOf = (id, c = cloudCache()) => (id === cloudUser()?.id ? 'Toi' : c?.names?.[id] || 'Un ami');
-const friendsOnly = (c = cloudCache()) => (c?.friends || []).filter((f) => f.status === 'friend');
+export const idleDays = (f) => (f?.sum?.last && isDay(f.sum.last) ? daysBetween(f.sum.last, dk()) : null);
+export const nameOf = (id, c = cloudCache()) => (id === cloudUser()?.id ? 'Toi' : c?.names?.[id] || 'Un ami');
+export const friendsOnly = (c = cloudCache()) => (c?.friends || []).filter((f) => f.status === 'friend');
 
 /* ---------- Rafraîchir : au démarrage, au retour dans l'app (2 min au plus souvent), après une action ---------- */
-let onlineBusy = null, onlineLast = 0;
-function onlineSync(force = false) {
+export let onlineBusy = null, onlineLast = 0;
+export function onlineSync(force = false) {
   if (!cloudUser()) return Promise.resolve(null);
   if (onlineBusy) return onlineBusy;
   if (!force && Date.now() - onlineLast < 120e3) return Promise.resolve(cloudCache());
@@ -46,7 +59,7 @@ function onlineSync(force = false) {
   return onlineBusy;
 }
 /** Défis en ligne déjà présents chez moi : on garde leur liste de membres à jour (scores des autres). */
-function syncChallenges(c) {
+export function syncChallenges(c) {
   if (!c) return;
   const me = cloudUser()?.id;
   for (const x of social().challenges) {
@@ -57,19 +70,19 @@ function syncChallenges(c) {
   }
 }
 /** Score total d'un défi d'équipe : le mien + celui des autres membres. */
-const teamTotal = (c, mine) => round1(mine + Object.values(c.peers || {}).reduce((t, p) => t + (+p.v || 0), 0));
+export const teamTotal = (c, mine) => round1(mine + Object.values(c.peers || {}).reduce((t, p) => t + (+p.v || 0), 0));
 
 /* =========================================================
    Après une séance : résumé, scores, et la ligne de fil (si le partage est activé)
    ========================================================= */
-function onlineAfterSession(s) {
+export function onlineAfterSession(s) {
   if (!cloudUser() || !s) return;
   cloudPushSummary();
   cloudPushScores();
   if (shareOn()) { cloudPostSession(s); if (UI.summary) UI.summary.posted = s.id; }
 }
 /** Ligne du récap : « Partagée avec tes amis · Ne pas partager ». */
-function onlineSumLine() {
+export function onlineSumLine() {
   const s = UI.summary;
   if (!cloudUser() || !s) return '';
   if (s.unposted) return `<p class="small muted center sum-shared">${ic('lock')}Séance gardée pour toi.</p>`;
@@ -84,11 +97,11 @@ function onlineSumLine() {
    Accueil : une seule ligne, la plus utile
    ========================================================= */
 /** Sans compte : un seul appel discret sur l'accueil, une fois quelques séances faites. */
-function onlineHomeInvite() {
+export function onlineHomeInvite() {
   if (!cloudOn() || cloudUser() || CLOUD.required || !(CLOUD.google || CLOUD.email) || S.sessions.length < 2 || S.settings.socialHide) return '';
   return `<button class="ch-line soc-line" data-action="fr-signin">${ic('users')}<span class="grow">Entraîne-toi avec un ami</span>${ic('chevR', 'chev')}</button>`;
 }
-function onlineHomeLine() {
+export function onlineHomeLine() {
   const c = cloudUser() && cloudCache();
   if (!c) return '';
   const me = cloudUser().id, seen = Date.parse(cloudState().seenAt || 0) || 0;
@@ -110,7 +123,7 @@ function onlineHomeLine() {
 /* =========================================================
    Profil › Amis et défis (en ligne)
    ========================================================= */
-function onlineCard() {
+export function onlineCard() {
   if (!cloudOn()) return '';
   if (!cloudUser()) {
     return `<div class="card social-card soc-join">
@@ -122,7 +135,7 @@ function onlineCard() {
   }
   return amisFeedHTML();
 }
-function feedRow(e, c, me) {
+export function feedRow(e, c, me) {
   const d = e.data || {}, mine = e.user_id === me, who = nameOf(e.user_id, c);
   const cheers = c.cheers.filter((x) => x.event_id === e.id), my = cheers.find((x) => x.from_user === me)?.kind;
   let what = '';
@@ -136,7 +149,7 @@ function feedRow(e, c, me) {
     <span class="grow"><span class="fd-who"><b>${esc(who)}</b> <span class="small muted">${agoTxt(e.created_at)}</span></span><span class="small">${what}</span></span>
     <span class="fd-acts">${btns}</span></div>`;
 }
-function friendRow(f, nudged) {
+export function friendRow(f, nudged) {
   const s = f.sum || {}, r = rankOf(+s.lp || 0), idle = idleDays(f);
   const last = idle == null ? 'pas encore de séance' : idle === 0 ? 'entraîné aujourd\'hui' : idle === 1 ? 'dernière séance hier' : `dernière séance il y a ${idle} jours`;
   const canNudge = idle == null || idle >= NUDGE_DAYS;
@@ -144,7 +157,7 @@ function friendRow(f, nudged) {
     ${canNudge ? `<button class="${nudged ? 'plain' : 'tinted'} mini" data-action="fr-nudge" data-id="${f.id}" ${nudged ? 'disabled' : ''}>${nudged ? 'Motivé' : 'Motiver'}</button>` : ''}</div>`;
 }
 /** Défis lancés par mes amis que je n'ai pas encore rejoints. */
-function friendChallenges(c, me) {
+export function friendChallenges(c, me) {
   const mine = new Set(social().challenges.map((x) => x.id));
   const open = c.challenges.filter((x) => x.owner !== me && !mine.has(x.id) && x.e >= dk() && c.friends.some((f) => f.id === x.owner && f.status === 'friend'));
   if (!open.length) return '';
@@ -153,7 +166,7 @@ function friendChallenges(c, me) {
     <button class="primary mini" data-action="fr-join" data-id="${esc(x.id)}">Rejoindre</button></div>`).join('')}`;
 }
 /** Carte d'un ami : régularité, rang, records, badges. Ni charges, ni poids, ni repas, ni cycle. */
-function openFriend(id) {
+export function openFriend(id) {
   const c = cloudCache(), f = c?.friends.find((x) => x.id === id);
   if (!f) return;
   const s = f.sum || {}, r = rankOf(+s.lp || 0), idle = idleDays(f);
@@ -172,20 +185,20 @@ function openFriend(id) {
    ========================================================= */
 /* Le compte est obligatoire : tant qu'on n'est pas connecté, cet écran couvre l'app (au premier lancement,
    après une déconnexion, ou pour les anciens utilisateurs qui n'en avaient pas). La présentation vient après. */
-const signInWays = () => ({ google: !!CLOUD.google, email: !!CLOUD.email });
+export const signInWays = () => ({ google: !!CLOUD.google, email: !!CLOUD.email });
 // sans aucun moyen de connexion réglé (Google ni e-mail), l'app reste utilisable : on ne bloque jamais sans issue
 // Compte facultatif (CLOUD.required faux) : l'écran vient d'office une fois ; « Continuer sans compte » le range,
 // et on le rouvre depuis Profil (UI.gateOpen).
-const gateNeeded = () => cloudOn() && (!!CLOUD.google || !!CLOUD.email) && !cloudUser()
+export const gateNeeded = () => cloudOn() && (!!CLOUD.google || !!CLOUD.email) && !cloudUser()
   && (CLOUD.required || UI.gateOpen || !cloudState().skip);
-function openSignIn(step = 'email') {
+export function openSignIn(step = 'email') {
   if (!cloudUser()) UI.gateOpen = true;
   UI.gate = UI.gate || { step: 'new' };
   if (step === 'code') UI.gate.step = 'code';
   else if (UI.gate.step === 'code') UI.gate.step = UI.gate.prev || 'new';
   renderGate();
 }
-function gateHTML() {
+export function gateHTML() {
   const g = UI.gate || (UI.gate = { step: 'new' }), si = UI.signin || {}, inv = cloudState().invite;
   const n = S.sessions.length, legacy = S.onboarded && !phoneIsEmpty();
   if (g.step === 'code') {
@@ -220,12 +233,12 @@ function gateHTML() {
     <p class="small muted gate-fine">Pas de mot de passe : un code à 6 chiffres arrive par e-mail. Tes charges, ton poids, tes repas et ton cycle ne sont jamais montrés à tes amis. <a href="confidentialite.html" target="_blank" rel="noopener">Confidentialité</a></p>`;
 }
 /** Compte facultatif : on peut passer (ou refermer l'écran si on l'a rouvert soi-même). */
-function gateSkipHTML() {
+export function gateSkipHTML() {
   if (CLOUD.required) return '';
   return UI.gateOpen && cloudState().skip ? '<button class="plain block gate-alt" data-action="gate-skip">Plus tard</button>'
     : '<button class="plain block gate-alt gate-skip" data-action="gate-skip">Continuer sans compte</button>';
 }
-function renderGate() {
+export function renderGate() {
   let el = $('#gate');
   if (!el) { el = document.createElement('div'); el.id = 'gate'; el.className = 'onboard gate'; document.body.appendChild(el); }
   const step = UI.gate?.step || 'new';
@@ -239,8 +252,8 @@ function renderGate() {
 
 /* ---------- Bouton « Continuer avec Google » ----------
    Le script de Google n'est chargé que sur l'écran de compte, et seulement si CLOUD.google est réglé. */
-const GOOGLE = { loading: null, nonce: '' };
-function loadGoogle() {
+export const GOOGLE = { loading: null, nonce: '' };
+export function loadGoogle() {
   if (window.google?.accounts?.id) return Promise.resolve(window.google);
   if (!GOOGLE.loading) {
     GOOGLE.loading = new Promise((ok, ko) => {
@@ -253,7 +266,7 @@ function loadGoogle() {
   }
   return GOOGLE.loading;
 }
-async function mountGoogle() {
+export async function mountGoogle() {
   const box = $('#g-btn');
   if (!box || !CLOUD.google) return;
   try {
@@ -269,7 +282,7 @@ async function mountGoogle() {
       <button class="tinted block" data-action="gate-retry">Réessayer</button></div>`;
   }
 }
-async function googleDone(resp) {
+export async function googleDone(resp) {
   if (!resp?.credential) return;
   const typed = UI.gate?.step === 'new' ? cleanStr($('#si-name')?.value, 20) : '';
   $('#gate .gate-card')?.classList.add('busy');
@@ -280,7 +293,7 @@ async function googleDone(resp) {
   } catch (e) { toast(cloudMsg(e)); $('#gate .gate-card')?.classList.remove('busy'); mountGoogle(); }
 }
 /** Appelé à chaque rendu : l'écran apparaît dès qu'on n'est plus connecté, et part une fois connecté. */
-function syncGate() {
+export function syncGate() {
   let el = $('#gate');
   if (gateNeeded() || UI.gateHold) {
     if (el && el.classList.contains('closing')) { el.remove(); el = null; }   // il partait juste : on le remet
@@ -288,7 +301,7 @@ function syncGate() {
   }
   else if (el && !el.classList.contains('closing')) { el.classList.add('closing'); setTimeout(() => el.remove(), 320); }
 }
-async function signInDone() {
+export async function signInDone() {
   closeSheet();
   toast('Connecté');
   let r = null;
@@ -312,9 +325,9 @@ async function signInDone() {
   healthAskSoon();
 }
 /** Ce téléphone appartient désormais au compte connecté (sert à repérer un autre compte à la prochaine connexion). */
-function claimPhone() { const id = cloudUser()?.id; if (id && S.owner !== id) { S.owner = id; save(); } }
+export function claimPhone() { const id = cloudUser()?.id; if (id && S.owner !== id) { S.owner = id; save(); } }
 /** Ce téléphone contient les données d'un autre compte : on ne les mélange jamais au sien. */
-function openOtherPhone(b) {
+export function openOtherPhone(b) {
   UI.otherBackup = b;
   $('#sheet-title').textContent = 'Un autre compte';
   $('#sheet-body').innerHTML = `<p class="small muted" style="margin:4px 0 12px">Ce téléphone contient les données d'un autre compte Forme. Pour continuer avec le tien, elles seront retirées de ce téléphone (y compris ses photos). La sauvegarde en ligne de l'autre compte ne bouge pas.</p>
@@ -323,7 +336,7 @@ function openOtherPhone(b) {
   showSheet(); $('#sheet').classList.add('top');
 }
 /** Ce téléphone a déjà des données, et une sauvegarde en ligne existe aussi : on demande laquelle garder. */
-function openRestoreChoice(b) {
+export function openRestoreChoice(b) {
   UI.restore = b;
   $('#sheet-title').textContent = 'Une sauvegarde existe déjà';
   $('#sheet-body').innerHTML = `<p class="small muted" style="margin:4px 0 12px">Ton compte a une sauvegarde du ${fmtDate(String(b.updated_at).slice(0, 10), { day: 'numeric', month: 'long' })} (${backupCount(b.data)} séance${backupCount(b.data) > 1 ? 's' : ''}). Ce téléphone a aussi ses données (${S.sessions.length} séance${S.sessions.length > 1 ? 's' : ''}).</p>
@@ -334,11 +347,11 @@ function openRestoreChoice(b) {
 }
 
 /* ---------- Cycle et grossesse dans la sauvegarde : accord explicite (données de santé, RGPD art. 9) ---------- */
-function healthAskSoon() {
+export function healthAskSoon() {
   if (!healthToAsk() || S.active || UI.healthAsked) return;
   setTimeout(() => { if (healthToAsk() && !S.active && $('#sheet')?.hidden !== false && !$('#gate') && !$('#onboard')) openHealthAsk(); }, 600);
 }
-function openHealthAsk() {
+export function openHealthAsk() {
   UI.healthAsked = true;   // une fois par ouverture de l'app au plus : « Plus tard » ne harcèle pas
   $('#sheet-title').textContent = 'Sauvegarder ton cycle ?';
   $('#sheet-body').innerHTML = `<p class="small muted" style="margin:4px 0 12px">Ton suivi du cycle${cyc().mode === 'preg' || cyc().mode === 'post' ? ', de grossesse et de post-partum' : ''} peut rejoindre ta sauvegarde en ligne, pour le retrouver si tu changes de téléphone.</p>
@@ -349,14 +362,14 @@ function openHealthAsk() {
     <a class="small acc-privacy" href="confidentialite.html" target="_blank" rel="noopener">Règles de confidentialité</a>`;
   showSheet();
 }
-function setHealth(on) {
+export function setHealth(on) {
   S.settings.healthCloud = on; save();
   backupNow();
   toast(on ? 'Ton cycle sera sauvegardé' : 'Ton cycle reste sur ce téléphone');
 }
 
 /* ---------- Ancienne sauvegarde chiffrée (v0.9.0–0.9.1) : entrer son code pour la rouvrir ---------- */
-function openUnlock(fromRestore = false) {
+export function openUnlock(fromRestore = false) {
   $('#sheet-title').textContent = 'Ton suivi du cycle';
   $('#sheet-body').innerHTML = `<p class="small muted" style="margin:4px 0 12px">${fromRestore ? 'Tes données sont revenues. ' : ''}Ton suivi du cycle et de grossesse est chiffré : entre ton code de récupération pour le retrouver.</p>
     <input id="rc-in" class="rc-in" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" aria-label="Code de récupération">
@@ -369,12 +382,12 @@ function openUnlock(fromRestore = false) {
 /* =========================================================
    Réglages › Compte
    ========================================================= */
-function accountSummary() {
+export function accountSummary() {
   if (!cloudUser()) return 'non connecté';
   const o = cloudState();
   return o.backupAt ? `sauvegardé ${agoTxt(o.backupAt)}` : esc(cloudUser().email || 'connecté');
 }
-function accountHTML() {
+export function accountHTML() {
   if (!cloudUser()) return `<p class="small muted" style="margin-bottom:10px">Un compte sauvegarde tes données et te permet de t'entraîner avec tes amis. Sans compte, tout reste sur ce téléphone.</p>
     <button class="primary block" data-action="fr-signin">Créer mon compte ou me connecter</button>
     <a class="small acc-privacy" href="confidentialite.html" target="_blank" rel="noopener">Règles de confidentialité</a>`;
@@ -393,7 +406,7 @@ function accountHTML() {
     <button class="plain block danger-text" data-action="acc-del">Supprimer mon compte</button>`;
 }
 /** Champ ou interrupteur du groupe Compte (main.js renvoie ici les « change » avec data-cloud). */
-async function accountChange(t) {
+export async function accountChange(t) {
   if (t.dataset.cloud === 'health') { setHealth(t.checked); return; }
   if (t.dataset.cloud === 'photo') { S.settings.feedPhoto = t.checked; save(); return; }
   if (t.dataset.cloud === 'share') { S.settings.share = t.checked; save(); toast(t.checked ? 'Tes séances seront partagées' : 'Tes séances restent pour toi'); return; }
@@ -407,7 +420,7 @@ async function accountChange(t) {
 /* =========================================================
    Lien d'invitation reçu (#f=CODE)
    ========================================================= */
-async function onlineInvite(code) {
+export async function onlineInvite(code) {
   code = String(code || '').trim().toUpperCase();
   if (!isFriendCode(code)) { toast('Lien non reconnu'); return false; }
   if (!cloudOn()) { toast('Le mode en ligne n\'est pas encore ouvert'); return false; }
@@ -419,8 +432,8 @@ async function onlineInvite(code) {
 /* =========================================================
    Actions (main.js les ajoute à la carte ACTIONS)
    ========================================================= */
-const busy = (el, on = true) => { if (el) { el.disabled = on; el.classList.toggle('busy', on); } };
-const ACTIONS_FRIENDS = {
+export const busy = (el, on = true) => { if (el) { el.disabled = on; el.classList.toggle('busy', on); } };
+export const ACTIONS_FRIENDS = {
   'fr-signin': () => openSignIn(),
   'si-back': () => openSignIn('email'),
   'gate-retry': () => renderGate(),
@@ -442,7 +455,7 @@ const ACTIONS_FRIENDS = {
   },
   'gate-wipe': async () => {
     const b = UI.otherBackup; UI.otherBackup = null; UI.gateHold = false; UI.gate = null; UI.signin = null; closeSheet();
-    S = defaults(); await PDB.clear().catch(() => {}); PHOTOS = []; UI.tab = 'home';
+    setS(defaults()); await PDB.clear().catch(() => {}); setPhotos([]); UI.tab = 'home';
     if (b) { const r = await restoreBackup(b); claimPhone(); render(true); renderOnboard(); toast('Tes données sont revenues'); if (r.locked) openUnlock(true); return; }
     claimPhone(); save(); UI.ob = 1; render(true); renderOnboard();
   },
@@ -454,7 +467,7 @@ const ACTIONS_FRIENDS = {
     try { const p = await cloudVerify(UI.signin.email, code, UI.signin.name); if (!S.settings.name && (UI.signin.name || p?.name)) { S.settings.name = UI.signin.name || p.name; save(); } await signInDone(); }
     catch (e) { toast(cloudMsg(e)); busy(el, false); }
   },
-  'rs-cloud': async () => { const b = UI.restore; if (!b) return; closeSheet(); const r = await restoreBackup(b); UI.restore = null; claimPhone(); await PDB.clear().catch(() => {}); PHOTOS = []; photoSync().then(() => render()); render(true); toast('Sauvegarde reprise'); if (r.locked) openUnlock(true); },
+  'rs-cloud': async () => { const b = UI.restore; if (!b) return; closeSheet(); const r = await restoreBackup(b); UI.restore = null; claimPhone(); await PDB.clear().catch(() => {}); setPhotos([]); photoSync().then(() => render()); render(true); toast('Sauvegarde reprise'); if (r.locked) openUnlock(true); },
   'rs-phone': () => { UI.restore = null; closeSheet(); backupNow(); photoSync(); toast('Ce téléphone sera la sauvegarde'); healthAskSoon(); },
   'rc-enter': () => openUnlock(),
   'health-yes': () => { closeSheet(); setHealth(true); render(); },
@@ -548,14 +561,14 @@ const ACTIONS_FRIENDS = {
     if (!confirm('Supprimer ton compte ? Ta sauvegarde en ligne, tes amis, ton activité et les données de ce téléphone seront effacés définitivement. Exporte-les avant (Données › Sauver) si tu veux les garder.')) return;
     try {
       await cloudDeleteAccount();
-      S = defaults(); save(); await PDB.clear().catch(() => {}); PHOTOS = []; UI.tab = 'home'; UI.gate = { step: 'new' }; UI.ob = 0;
+      setS(defaults()); save(); await PDB.clear().catch(() => {}); setPhotos([]); UI.tab = 'home'; UI.gate = { step: 'new' }; UI.ob = 0;
       closeSheet(); render(true); toast('Compte supprimé');
     } catch (e) { toast(cloudMsg(e)); }
   },
 };
 
 /* Démarrage : session reprise, fil rafraîchi, et de nouveau au retour dans l'app. */
-function onlineBoot() {
+export function onlineBoot() {
   if (!cloudBoot()) return false;
   try {
     document.addEventListener('visibilitychange', () => {

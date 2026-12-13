@@ -1,32 +1,43 @@
-'use strict';
+import { AFTER, VIEWS } from './consts.ts';
+import { CloudError, cloudCache, cloudFetch, cloudFlush, cloudOn, cloudPut, cloudRpc, cloudState, cloudUser } from './cloud.ts';
+import { S, UI, addDays, daysBetween, dk, esc, kg, muscleBadge, weekStart } from './core.ts';
+import { CHEERS, agoTxt, friendChallenges, friendRow, friendsOnly, nameOf, onlineCard } from './friends.ts';
+import { go } from './main.ts';
+import { compressPhoto } from './progress.ts';
+import { render } from './render.ts';
+import { shortGroup } from './session.ts';
+import { cleanStr, friendsTab, isDay, myName } from './social.ts';
+import { dataUrlBlob } from './sync.ts';
+import { ic } from './ui.ts';
+
 /* Forme · amis.js : l'onglet « Amis » (fil, séries à deux, classement de la semaine, photos de séance).
    Les données viennent du cache de cloudRefresh() (js/cloud.js) ; les actions (encourager, motiver, inviter…)
    restent dans js/friends.js. Règle de toujours : jamais une charge, un poids, un repas ni le cycle.
    Tout le social est décrit dans docs/social.md.
    Les fichiers js/*.js se chargent dans l'ordre d'index.html et partagent leurs variables. */
 
-const FRIEND_WEEKS = 10;          // semaines d'historique envoyées dans le résumé (séries à deux)
-const TOGETHER_MS = 2 * 3600e3;   // deux séances finies à moins de 2 h d'écart : « entraînés ensemble »
+export const FRIEND_WEEKS = 10;          // semaines d'historique envoyées dans le résumé (séries à deux)
+export const TOGETHER_MS = 2 * 3600e3;   // deux séances finies à moins de 2 h d'écart : « entraînés ensemble »
 
 /* ---------- Semaines : séances faites, de la semaine en cours (0) aux précédentes ---------- */
-function weekCounts(n = FRIEND_WEEKS, sessions = S.sessions, today = dk()) {
+export function weekCounts(n = FRIEND_WEEKS, sessions = S.sessions, today = dk()) {
   const w0 = weekStart(today);
   return [...Array(n)].map((_, i) => { const a = addDays(w0, -7 * i), b = addDays(a, 7); return sessions.filter((s) => s.date >= a && s.date < b).length; });
 }
 /** Semaines d'un résumé reçu, recalées sur la semaine en cours (un résumé de la semaine dernière est décalé d'un cran).
     null si l'ami a une version de l'app qui n'envoie pas encore ces chiffres. */
-function weeksOf(sum, today = dk()) {
+export function weeksOf(sum, today = dk()) {
   if (!sum || !Array.isArray(sum.wk) || !isDay(sum.w0)) return null;
   const shift = Math.round(daysBetween(sum.w0, weekStart(today)) / 7);
   if (shift < 0) return null;
   const wk = [...Array(shift).fill(0), ...sum.wk.map((v) => Math.max(0, +v || 0))].slice(0, FRIEND_WEEKS);
   return { wk, pw: Math.min(14, Math.max(1, +sum.pw || 3)) };
 }
-const myWeeks = () => ({ wk: weekCounts(), pw: S.settings.perWeek || 3 });
+export const myWeeks = () => ({ wk: weekCounts(), pw: S.settings.perWeek || 3 });
 
 /** Série à deux : semaines d'affilée où chacun a fait ses séances prévues (la semaine en cours compte dès que c'est fait).
     danger : la série tient, mais la semaine en cours n'est pas encore bouclée et il reste 2 jours ou moins. */
-function duoStreak(a, b, today = dk()) {
+export function duoStreak(a, b, today = dk()) {
   if (!a || !b) return null;
   const ok = (i) => a.wk[i] >= a.pw && b.wk[i] >= b.pw;
   let n = 0;
@@ -38,7 +49,7 @@ function duoStreak(a, b, today = dk()) {
 }
 
 /** Classement de la semaine : séances faites sur prévues (la régularité, jamais les charges). */
-function weekBoard(c = cloudCache(), today = dk()) {
+export function weekBoard(c = cloudCache(), today = dk()) {
   if (!c || !cloudUser()) return [];
   const me = myWeeks();
   const rows = [{ id: cloudUser().id, name: 'Toi', me: true, done: me.wk[0], goal: me.pw }];
@@ -48,16 +59,16 @@ function weekBoard(c = cloudCache(), today = dk()) {
 }
 
 /* ---------- Petits morceaux ---------- */
-const AV_COLORS = [['#4fc3a1', '#1f8f75'], ['#6aa8ff', '#3561d6'], ['#ffb44d', '#e07a10'], ['#c58bff', '#8a4fe0'], ['#ff7aa8', '#d63f78'], ['#5fd0e6', '#2a92b8']];
-function avatar(id, name, me = false) {
+export const AV_COLORS = [['#4fc3a1', '#1f8f75'], ['#6aa8ff', '#3561d6'], ['#ffb44d', '#e07a10'], ['#c58bff', '#8a4fe0'], ['#ff7aa8', '#d63f78'], ['#5fd0e6', '#2a92b8']];
+export function avatar(id, name, me = false) {
   const n = [...String(id || name || '')].reduce((t, ch) => t + ch.charCodeAt(0), 0), c = AV_COLORS[n % AV_COLORS.length];
   const letter = esc(((me ? myName() || name : name) || '?')[0].toUpperCase());
   return `<span class="am-av ${me ? 'me' : ''}" ${me ? '' : `style="--a1:${c[0]};--a2:${c[1]}"`} aria-hidden="true">${letter}</span>`;
 }
-const weekDots = (wk, pw) => `<span class="am-week" aria-hidden="true">${[...Array(Math.min(6, FRIEND_WEEKS))].map((_, i) => { const w = 5 - i; return `<i class="${w === 0 ? (wk[0] >= pw ? 'y' : 'h') : wk[w] >= pw ? 'y' : ''}"></i>`; }).join('')}</span>`;
+export const weekDots = (wk, pw) => `<span class="am-week" aria-hidden="true">${[...Array(Math.min(6, FRIEND_WEEKS))].map((_, i) => { const w = 5 - i; return `<i class="${w === 0 ? (wk[0] >= pw ? 'y' : 'h') : wk[w] >= pw ? 'y' : ''}"></i>`; }).join('')}</span>`;
 
 /* ---------- Séries à deux ---------- */
-function duoStrip(c, me) {
+export function duoStrip(c, me) {
   const mine = myWeeks();
   const duos = friendsOnly(c).map((f) => ({ f, d: duoStreak(mine, weeksOf(f.sum)) })).filter((x) => x.d)
     .sort((x, y) => y.d.n - x.d.n || (y.d.danger ? 1 : 0) - (x.d.danger ? 1 : 0) || x.f.name.localeCompare(y.f.name, 'fr'));
@@ -78,7 +89,7 @@ function duoStrip(c, me) {
 }
 
 /* ---------- Classement de la semaine ---------- */
-function boardCard(c) {
+export function boardCard(c) {
   const rows = weekBoard(c);
   if (rows.length < 2) return '';
   const left = 7 - daysBetween(weekStart(dk()), dk());
@@ -91,13 +102,13 @@ function boardCard(c) {
 
 /* ---------- Fil ---------- */
 /** Ami qui a fini une séance à moins de 2 h de celle-ci (et pas la même personne). */
-function togetherWith(e, c) {
+export function togetherWith(e, c) {
   if (!['session', 'cardio'].includes(e.kind)) return null;
   const t = Date.parse(e.created_at);
   const o = c.feed.find((x) => x.user_id !== e.user_id && ['session', 'cardio'].includes(x.kind) && Math.abs(Date.parse(x.created_at) - t) < TOGETHER_MS);
   return o ? nameOf(o.user_id, c) : null;
 }
-function postCard(e, c, me) {
+export function postCard(e, c, me) {
   const d = e.data || {}, mine = e.user_id === me, who = nameOf(e.user_id, c);
   if (e.kind === 'challenge') {
     return `<div class="card am-mini">${ic('flag')}<span class="grow"><b>${mine ? 'Tu as' : `${esc(who)} a`} lancé « ${esc(d.n || 'un défi')} »</b><small>${agoTxt(e.created_at)}</small></span>
@@ -130,28 +141,28 @@ function postCard(e, c, me) {
   </article>`;
 }
 /** « Tom a réagi », « Tom et Léa ont réagi », « Tom et toi avez réagi », « Tu as réagi ». */
-function reactedTxt(cheers, c, me) {
+export function reactedTxt(cheers, c, me) {
   const others = [...new Set(cheers.filter((x) => x.from_user !== me).map((x) => nameOf(x.from_user, c)))], mine = cheers.some((x) => x.from_user === me);
   if (!others.length) return mine ? 'Tu as réagi' : '';
   const list = others.length > 2 ? [others[0], others[1], `${others.length - 2} autre${others.length > 3 ? 's' : ''}`] : others;
   if (mine) return `${esc(list.join(', '))} et toi avez réagi`;
   return `${esc(list.length > 1 ? `${list.slice(0, -1).join(', ')} et ${list[list.length - 1]}` : list[0])} ${list.length > 1 ? 'ont' : 'a'} réagi`;
 }
-function minPerKm(min, km) {
+export function minPerKm(min, km) {
   if (!km) return '–';
   const p = (min || 0) / km, m = Math.floor(p), s = Math.round((p - m) * 60);
   return `${m}:${String(s === 60 ? 0 : s).padStart(2, '0')}`;
 }
 
 /* ---------- Photos de séance : espace « feed », lisible par mes amis seulement (supabase/schema.sql) ---------- */
-const FEED_BUCKET = 'feed';
-const feedPhotoPath = (uid, u) => `${uid}/${String(u || '').slice(0, 24)}.jpg`;
-const FEED_IMG = new Map();   // chemin → adresse locale de l'image (objectURL), pour ne pas la retélécharger
+export const FEED_BUCKET = 'feed';
+export const feedPhotoPath = (uid, u) => `${uid}/${String(u || '').slice(0, 24)}.jpg`;
+export const FEED_IMG = new Map();   // chemin → adresse locale de l'image (objectURL), pour ne pas la retélécharger
 /* Les photos du fil sont gardées sur le téléphone (cache « forme-feed ») : chaque photo n'est téléchargée qu'une fois,
    au lieu d'une fois par ouverture de l'app. C'est ce qui coûte le plus en bande passante côté serveur. */
-const FEED_CACHE = 'forme-feed', FEED_KEEP = 80;
-const feedCacheKey = (path) => `/feed-photo/${path}`;
-async function feedPhotoBlob(path) {
+export const FEED_CACHE = 'forme-feed', FEED_KEEP = 80;
+export const feedCacheKey = (path) => `/feed-photo/${path}`;
+export async function feedPhotoBlob(path) {
   const box = typeof caches !== 'undefined' ? await caches.open(FEED_CACHE).catch(() => null) : null;
   const hit = box && (await box.match(feedCacheKey(path)).catch(() => null));
   if (hit) return hit.blob();
@@ -160,13 +171,13 @@ async function feedPhotoBlob(path) {
   return blob;
 }
 /** Garde seulement les photos des séances encore dans le fil (80 au plus). */
-async function feedCachePrune(keepPaths) {
+export async function feedCachePrune(keepPaths) {
   if (typeof caches === 'undefined') return;
   const box = await caches.open(FEED_CACHE).catch(() => null); if (!box) return;
   const keep = new Set([...keepPaths].slice(0, FEED_KEEP).map(feedCacheKey));
   for (const req of await box.keys()) if (!keep.has(new URL(req.url).pathname)) box.delete(req);
 }
-async function loadFeedPhotos(root = document) {
+export async function loadFeedPhotos(root = document) {
   for (const el of root.querySelectorAll('.am-photo[data-ph]:not(.ready)')) {
     const path = el.dataset.ph;
     try {
@@ -178,7 +189,7 @@ async function loadFeedPhotos(root = document) {
   if (c?.feed) feedCachePrune(c.feed.filter((e) => e.data?.ph).map((e) => feedPhotoPath(e.user_id, e.data.u))).catch(() => {});
 }
 /** Photo prise sur l'écran de fin de séance : envoyée, puis la ligne du fil est marquée « avec photo ». */
-async function addSessionPhoto(file, u) {
+export async function addSessionPhoto(file, u) {
   const data = await compressPhoto(file, 1080, 0.8);
   const me = cloudUser()?.id;
   if (!me || !u) throw new CloudError(401, 'not_signed_in');
@@ -189,14 +200,14 @@ async function addSessionPhoto(file, u) {
   return data;
 }
 /** Retirer la photo d'une séance (ou la séance du fil) : le fichier part aussi. */
-function dropSessionPhoto(u) {
+export function dropSessionPhoto(u) {
   const me = cloudUser()?.id;
   if (!me || !u) return Promise.resolve();
   FEED_IMG.delete(feedPhotoPath(me, u));
   return cloudFetch(`/storage/v1/object/${FEED_BUCKET}`, { method: 'DELETE', body: { prefixes: [feedPhotoPath(me, u)] } }).catch(() => {});
 }
 /** Suppression du compte : toutes mes photos de séance. */
-async function feedPhotoWipe() {
+export async function feedPhotoWipe() {
   const me = cloudUser()?.id;
   if (!me) return;
   const r = await cloudFetch(`/storage/v1/object/list/${FEED_BUCKET}`, { method: 'POST', body: { prefix: me + '/', limit: 1000, offset: 0 } }).catch(() => []);
@@ -204,7 +215,7 @@ async function feedPhotoWipe() {
   if (paths.length) await cloudFetch(`/storage/v1/object/${FEED_BUCKET}`, { method: 'DELETE', body: { prefixes: paths } });
 }
 /** Bloc photo de l'écran de fin de séance (proposé par défaut ; « Proposer une photo » dans Profil › Compte). */
-function sumPhotoHTML() {
+export function sumPhotoHTML() {
   const s = UI.summary;
   if (!cloudUser() || !s || !s.posted || s.unposted || S.settings.feedPhoto === false) return '';
   if (s.photo) return `<div class="sum-photo"><div class="am-photo ready" style="background-image:url('${s.photo}')"></div>
@@ -214,7 +225,7 @@ function sumPhotoHTML() {
 }
 
 /* ---------- L'onglet ---------- */
-function friendsListCard(c, me) {
+export function friendsListCard(c, me) {
   const fr = friendsOnly(c), sent = c.friends.filter((f) => f.status === 'sent');
   const nudgedToday = new Set(c.nudges.filter((n) => n.from_user === me && Date.now() - Date.parse(n.created_at) < 20 * 3600e3).map((n) => n.to_user));
   return `<div class="section-label">Tes amis</div>
@@ -224,7 +235,7 @@ function friendsListCard(c, me) {
       <div class="soc-share three"><button class="with-ic" data-action="fr-invite">${ic('share')}Inviter</button><button class="with-ic" data-action="fr-add">${ic('plus')}J'ai un code</button><button class="with-ic" data-action="fr-mycode">${ic('user')}Mon code</button></div>
     </div>`;
 }
-function amisFeedHTML() {
+export function amisFeedHTML() {
   const c = cloudCache(), me = cloudUser().id;
   { const o = cloudState(); o.seenAt = new Date().toISOString(); cloudPut(o); }   // vu : la ligne de l'accueil se tait
   if (!c) return '<div class="card social-card"><p class="small muted center">Chargement de tes amis…</p></div>';
@@ -249,7 +260,7 @@ VIEWS.friends = () => {
 };
 AFTER.friends = () => { if (cloudUser()) loadFeedPhotos(); };
 
-const ACTIONS_AMIS = {
+export const ACTIONS_AMIS = {
   'am-tab': (el) => { UI.amisTab = el.dataset.k; if (UI.tab !== 'friends') { go('friends'); return; } render(); window.scrollTo({ top: 0 }); },
   'sum-photo-del': async () => {
     const s = UI.summary; if (!s) return;

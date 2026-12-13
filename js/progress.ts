@@ -1,18 +1,29 @@
-'use strict';
+import { AFTER, VIEWS } from './consts.ts';
+import { CARDIO, cardioCard, paceTxt, stageTxt, trackOf } from './cardio.ts';
+import { cloudUser } from './cloud.ts';
+import { $, S, UI, addDays, avg7, daysBetween, dk, esc, fmtDate, fmtMin, foodStatus, fromKey, groupOf, kg, muscleBadge, norm, num, progressList, round1, save, stagnation, targetAt, weekStart, weightStatus, weightTxt } from './core.ts';
+import { PHASES, cycleDay, cycleTracks, cycleUsual, cycleWater } from './cycle.ts';
+import { glassSlot } from './home.ts';
+import { mamaGainNote } from './mama.ts';
+import { chart, render } from './render.ts';
+import { bestE1rm, bestWeight, e1rm, recoveryCard } from './session.ts';
+import { activityGrid, fmtTons, monthCard, muscleVolumeCard, sessionRecords, sessionSets, sessionVolume, weekStreak } from './stats.ts';
+import { bar, buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
+
 /* Forme · progress.js : Progrès et photos.
    Les fichiers js/*.js se chargent dans l'ordre d'index.html et partagent leurs variables. */
 
 /* ---------- Progrès : trois onglets pour ne pas tout empiler ----------
    Activité (calendrier, semaine, mois, historique) · Muscles (récupération, séries par muscle, charges, records)
    · Corps (poids, mensurations, photos). Rang, badges, amis et défis sont dans Profil. */
-const PTABS = [['activity', 'Activité'], ['strength', 'Muscles'], ['body', 'Corps']];
+export const PTABS = [['activity', 'Activité'], ['strength', 'Muscles'], ['body', 'Corps']];
 VIEWS.progress = () => {
   const tab = PTABS.some(([k]) => k === UI.pTab) ? UI.pTab : 'activity';
   const seg = `<div class="ptabs" role="tablist" style="--i:${PTABS.findIndex(([k]) => k === tab)}">${PTABS.map(([k, l]) => `<button role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" data-action="ptab" data-t="${k}">${l}</button>`).join('')}</div>`;
   return seg + `<div class="ptab-body">${tab === 'strength' ? strengthTab() : tab === 'body' ? bodyTab() : activityTab()}</div>`;
 };
 
-function activityTab() {
+export function activityTab() {
   const ws = weekStreak();
   // nouvel utilisateur : un mot d'accueil plutôt qu'un mur de zéros (les badges montrent déjà ce qui l'attend)
   if (!S.sessions.length) return `<div class="card empty-hero">${glassSlot('empty', 'empty-obj')}<h2>Ton activité s'affichera ici</h2>
@@ -30,7 +41,7 @@ function activityTab() {
   ${historyCard()}`;
 }
 
-function historyCard() {
+export function historyCard() {
   const all = [...S.sessions].reverse(), shown = all.slice(0, UI.histN || 6);
   return `<div class="card">
     <h2 style="margin-bottom:6px">Historique</h2>
@@ -45,7 +56,7 @@ function historyCard() {
   </div>`;
 }
 
-function strengthTab() {
+export function strengthTab() {
   const prog = progressList();
   const names = [...new Set(S.sessions.flatMap((s) => s.results.filter((r) => r.w).map((r) => r.name)))];
   if (!names.includes(UI.statEx)) UI.statEx = names[0] || '';
@@ -71,7 +82,7 @@ function strengthTab() {
     <p class="small muted" style="margin-top:10px">À ta prochaine séance, l'app te proposera d'alléger ou de changer d'exercice. Vérifie aussi ton sommeil et tes calories.</p></div>` : ''}`;
 }
 
-function bodyTab() {
+export function bodyTab() {
   // résumé du poids (venu de l'accueil) : où j'en suis, l'objectif, et si je suis dans les temps
   const W = weightStatus();
   const gained = W.now != null && W.start ? W.now - W.start.kg : 0, toGo = W.final && W.start ? W.final.kg - W.start.kg : 0;
@@ -95,9 +106,9 @@ function bodyTab() {
 /* ---------- Mensurations ----------
    Une fois par mois : bras, poitrine, taille, cuisse. En prise de masse, c'est ce qui dit si le poids
    gagné va dans les muscles (bras, poitrine, cuisses qui montent) ou dans le ventre (taille qui monte vite). */
-const MEASURES = [['arm', 'Bras', 'contracté, au plus gros'], ['chest', 'Poitrine', 'sous les aisselles, poumons vides'], ['waist', 'Taille', 'au nombril, ventre relâché'], ['thigh', 'Cuisse', 'au plus gros, debout']];
-const cm = (v) => String(round1(v)).replace('.', ',');
-function measuresCard() {
+export const MEASURES = [['arm', 'Bras', 'contracté, au plus gros'], ['chest', 'Poitrine', 'sous les aisselles, poumons vides'], ['waist', 'Taille', 'au nombril, ventre relâché'], ['thigh', 'Cuisse', 'au plus gros, debout']];
+export const cm = (v) => String(round1(v)).replace('.', ',');
+export function measuresCard() {
   const M = [...(S.measures || [])].sort((a, b) => a.date.localeCompare(b.date));
   const last = M[M.length - 1], first = M[0];
   const due = !last || daysBetween(last.date, dk()) >= 28;
@@ -120,7 +131,7 @@ function measuresCard() {
     <p class="small muted" style="margin-top:10px">${due ? `${last ? 'Dernière mesure le ' + fmtDate(last.date, { day: 'numeric', month: 'long' }) + ' : c\'est le moment de remesurer.' : ''}` : `Prochaine mesure vers le ${fmtDate(addDays(last.date, 30), { day: 'numeric', month: 'long' })}.`}</p>`}
   </div>`;
 }
-function openMeasures() {
+export function openMeasures() {
   const M = [...(S.measures || [])].sort((a, b) => a.date.localeCompare(b.date)), last = M[M.length - 1] || {};
   const today = M.find((m) => m.date === dk());
   $('#sheet-title').textContent = 'Mensurations';
@@ -131,7 +142,7 @@ function openMeasures() {
     ${today ? `<button class="plain block danger-text" data-action="measure-del">Supprimer la mesure du jour</button>` : ''}`;
   showSheet();
 }
-function saveMeasures() {
+export function saveMeasures() {
   const m = { date: dk() };
   let any = false;
   document.querySelectorAll('#sheet-body [data-m]').forEach((i) => { const v = num(i.value); if (v != null && v >= 10 && v <= 250) { m[i.dataset.m] = round1(v); any = true; } });
@@ -141,7 +152,7 @@ function saveMeasures() {
 }
 
 /* ---------- Détail d'une séance (depuis l'historique) ---------- */
-function openSession(id) {
+export function openSession(id) {
   const s = S.sessions.find((x) => x.id === id); if (!s) return;
   if (s.cardio) { openCardioSession(s); return; }
   const icon ={ done: ic('check', 'ok'), easy: ic('plus', 'blue'), fail: ic('x', 'warn'), skip: ic('skip', 'dim') };
@@ -161,7 +172,7 @@ function openSession(id) {
 }
 
 /** Détail d'une séance cardio : durée, calories, distance, parcours, palier et ressenti. */
-function openCardioSession(s) {
+export function openCardioSession(s) {
   const c = s.cardio, T = trackOf(c.track), pace = paceTxt(c.act, s.duration, c.km);
   const feel = { easy: 'Facile', ok: 'Bien', hard: 'Trop dur' }[c.feel] || '–';
   $('#sheet-title').textContent = s.name;
@@ -179,7 +190,7 @@ function openCardioSession(s) {
 }
 
 /** Force max estimée d'un exercice : aujourd'hui, et l'écart sur 30 jours. */
-function strengthTiles(name) {
+export function strengthTiles(name) {
   const now = bestE1rm(name);
   if (!now) return '';
   const old = bestE1rm(name, S.sessions.filter((s) => s.date <= addDays(dk(), -30)));
@@ -191,7 +202,7 @@ function strengthTiles(name) {
   </div>`;
 }
 /** Récap de la semaine en cours (lundi → aujourd'hui). */
-function weekRecap() {
+export function weekRecap() {
   const today = dk(), ws = weekStart(today);
   const ss = S.sessions.filter((s) => s.date >= ws);
   const res = ss.flatMap((s) => s.results);
@@ -215,8 +226,9 @@ function weekRecap() {
 }
 
 /* ---------- Photos (stockées sur le téléphone, dans IndexedDB) ---------- */
-let PHOTOS = [];
-const PDB = {
+export let PHOTOS = [];
+export function setPhotos(v) { PHOTOS = v; }
+export const PDB = {
   open() {
     return (this.p ??= new Promise((res, rej) => {
       const r = indexedDB.open('forme', 1);
@@ -236,12 +248,12 @@ const PDB = {
   del(id) { return this.run('readwrite', (s) => s.delete(id)); },
   clear() { return this.run('readwrite', (s) => s.clear()); },
 };
-async function loadPhotos() {
+export async function loadPhotos() {
   try { PHOTOS = ((await PDB.all()) || []).sort((a, b) => a.date.localeCompare(b.date)); } catch (e) { PHOTOS = []; }
 }
 
 /** Réduit la photo (1280 px max, JPEG) pour qu'elle prenne peu de place. */
-function compressPhoto(file, max = 1280, q = 0.82) {
+export function compressPhoto(file, max = 1280, q = 0.82) {
   return new Promise((res, rej) => {
     const url = URL.createObjectURL(file), img = new Image();
     img.onload = () => {
@@ -257,7 +269,7 @@ function compressPhoto(file, max = 1280, q = 0.82) {
   });
 }
 
-function photosCard() {
+export function photosCard() {
   const month = dk().slice(0, 7);
   const thisMonth = PHOTOS.some((p) => p.date.startsWith(month));
   const first = PHOTOS[0], last = PHOTOS[PHOTOS.length - 1];
@@ -284,7 +296,7 @@ AFTER.progress = () => {
   }
 };
 
-function weightChart(id) {
+export function weightChart(id) {
   const today = dk();
   const W = weightStatus();
   const start = S.weights.length ? S.weights.reduce((m, w) => (w.date < m ? w.date : m), today) : today;

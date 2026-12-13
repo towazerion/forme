@@ -1,10 +1,9 @@
 // Tests de la logique de Forme : progression, rangs, série, calories, anatomie, QR code, défis et liens, migration des données.
 // Lancer avant chaque mise en ligne :  node tests/run.js
 // L'app est chargée dans un faux navigateur minimal : seuls les calculs sont testés, pas l'affichage.
-'use strict';
-const fs = require('fs');
-const path = require('path');
-const vm = require('vm');
+import fs from 'fs';
+import path from 'path';
+import { pathToFileURL } from 'url';
 
 /* ---------- Faux navigateur : tout objet DOM est un « bouchon » qui accepte tout ---------- */
 const stub = new Proxy(function () {}, {
@@ -14,37 +13,31 @@ const stub = new Proxy(function () {}, {
   construct: () => stub,
 });
 const store = new Map();
-const ctx = {
-  console, setTimeout: () => 0, clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {},
-  requestAnimationFrame: () => 0, Intl, Date, Math, JSON, Promise, Set, Map,
+// Les modules lisent ces noms comme des globales du navigateur : on les pose sur globalThis avant de les importer.
+const ctx = globalThis;
+const fake = {
+  setTimeout: () => 0, clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {}, requestAnimationFrame: () => 0,
   localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) },
   document: stub, navigator: {}, location: { protocol: 'file:', reload() {} }, indexedDB: stub, matchMedia: () => ({ matches: false }),
   confirm: () => true, alert: () => {}, fetch: () => Promise.reject(new Error('hors ligne')),
-  TextEncoder, TextDecoder, btoa, atob, Uint8Array, Blob, crypto: globalThis.crypto,
   getComputedStyle: () => ({ getPropertyValue: () => '' }), scrollTo: () => {}, performance: { now: () => 0 },
+  window: globalThis, addEventListener: () => {}, removeEventListener: () => {},
 };
-ctx.window = ctx; ctx.globalThis = ctx; ctx.addEventListener = () => {}; ctx.removeEventListener = () => {};
-vm.createContext(ctx);
+for (const [k, v] of Object.entries(fake)) Object.defineProperty(globalThis, k, { value: v, writable: true, configurable: true });
 
-const root = path.join(__dirname, '..');
-// Chaque fichier tourne comme un <script> séparé, dans l'ordre d'index.html (comme dans le navigateur).
-const order = [...fs.readFileSync(path.join(root, 'index.html'), 'utf8').matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
-for (const f of [...order, 'js/ciqual.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
-vm.runInContext(`globalThis.T = { get S() { return S; }, set S(v) { S = v; }, UI, defaults, load, nextPrescription, stagnation, rankOf, rankKey, nextRank,
-  streak, foodStatus, kcalOf, targetAt, dk, addDays, roundTo, KEY, ELITE_LP, validEAN, platesFor, warmupSets, barOf, e1rm, bestE1rm, recovery, tplFatigue, fold, BASE, CIQUAL, FOODS, save, BAK, BAK_DAY, mealListHTML, liftFun, sessionVolume, sessionSets, muscleSets, weekStreak, periodStats, BADGES, earnedBadges, activityGrid,
-  MUSCLES, BODY_Z, BADGE_CROP, SIL_TORSO, SIL_ARM, SIL_HEAD, smoothPath, bodyDefs, bodySvg, muscleBadge, muscleColor, CATALOG,
-  qrMatrix, qrSvg, rsRemainder, qrFormatBits, packLink, readLink, parseChallenge, parseProfile, challengeValue, challengeState, challengeTitle, challengeLink, addChallenge,
-  monthSpan, social, profileSummary, profileLink, compareRows, handleIncoming, keepFriend, checkChallenges, remindIcs, remindCfg, monthFacts, migrate, fmtMin, xSummary, VIEWS, activityTab, editTplView, auraOf, objOf, AURA, FX, OB_STEPS, obDraft, obStepHTML, obFinish, lumi, suggestWeight, CUES, weightTxt, nutritionAdvice, emblem, emblemSrc, APP_VERSION, GOALS, EQUIP_SETS, catalogOf, buildProgram, nutritionFor, weightGoalFor, applyPlan, profileOf, defaultProfile, tplMinutes, JOINT, CHAINS, variantOf, sportKcal, kcalGoalOf, actKcalOf, advisedNutrition, kcalWhy,
-  TRACKS, CARDIO, trackBlocks, blocksSec, stageTxt, stageMinutes, nextStage, cardioPlan, cardioSplit, interleave, trainingKcal, heartMinutes, bestHeartWeek, startSession, startCardio,
-  cdStop, finishCardio, cdRaw, sessionView, summaryView, tplReady, cardioCard, editCardioView, setTrack, topStage, startStage, blocksKcal, rankState, seasonEvents, seasonList,
-  rcEncode, rcDecode, rcNew, rcShow, vaultSeal, vaultOpen, hasSecret, weekCounts, weeksOf, duoStreak, weekBoard, togetherWith, postCard, VIEWS, healthOk, healthToAsk, photoSync, photoForget, photoPath, dataUrlBlob, blobDataUrl, PDB, backupParts, backupNow, restoreBackup, unlockVault, forgetVault, syncAfterSignIn, hydrate, gateNeeded, cloudGoogle, cloudNonce, googleName,
-  cloudUnpost, cloudPostSession, cloudRefresh, cloudCache, teamTotal, onlineHomeLine, onlineSumLine, onlineAfterSession, onlineInvite, isFriendCode, agoTxt, accountHTML, onlineCard,
-  CLOUD, CLOUD_STORE, SUMMARY_KEYS, cloudOn, cloudBoot, cloudSummary, cloudState, cloudUser, cloudQueue, cloudFlush, cloudSendCode, cloudVerify, cloudToken, cloudRpc,
-  cloudSignOut, cloudFriendList, cloudSessionEvent, cloudPushChallenge, cloudMsg, CloudError,
-  CY, PHASES, cyc, cycleOn, cyPeriods, cycleLens, cycleUsual, cycleDay, periodStart, periodEnd, cycleLog, cycleRough, cycleGentle, cycleWater, cycleAlerts, cycleRedFlag,
-  cyTop, cycleFoodTips, cycleTrainTip, cycleCard, cycleFoodCard, nutritionAdvice, finishSession,
-  pregInfo, postInfo, pregOf, postOf, mamaOn, mamaSoft, mamaHold, mamaReset, mamaNote, mamaKcal, pregGain, mamaFoodTips, mamaRough, mamaDanger, mamaCard, mamaEnter, kcalGoalOf, nutritionFor, profileOf, swipeAllowed };`, ctx, { filename: 'export' });
-const T = ctx.T;
+const root = path.join(import.meta.dirname, '..');
+// Mêmes modules, dans le même ordre que js/app.ts (l'ordre d'exécution du navigateur), puis la table Ciqual.
+const order = [...fs.readFileSync(path.join(root, 'js/app.ts'), 'utf8').matchAll(/^import (?:\{[^}]*\} from )?'\.\/(\w+)\.ts'/gm)].map((m) => m[1]).concat('ciqual');
+const mods = [];
+for (const f of order) mods.push([f, await import(pathToFileURL(path.join(root, 'js', f + '.ts')).href)]);
+const M = Object.fromEntries(mods);
+M.home.useCiqual(M.ciqual.CIQUAL);
+M.main.boot();   // comme dans le navigateur (js/app.ts)
+// T : tout ce que les modules exportent. T.S lit et remplace l'état de l'app (core.ts).
+const T = new Proxy({}, {
+  get: (t, k) => { if (k === 'S') return M.core.S; for (const [, m] of mods) if (k in m) return m[k]; return undefined; },
+  set: (t, k, v) => { if (k === 'S') { M.core.setS(v); return true; } throw new Error(`T.${String(k)} ne peut pas être remplacé`); },
+});
 
 /* ---------- Mini-outil de test ---------- */
 let pass = 0, fail = 0;
@@ -491,11 +484,21 @@ test('Profil : identité et rang, mon plan, programme, amis visibles ; badges d�
   T.UI.setOpen = null;
 });
 
-test('service worker : tous les fichiers mis en cache existent, tous les scripts de la page y sont', () => {
+test('service worker : la construction peut écrire la version et la liste des fichiers ; les fichiers cités par le code existent', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  const files = JSON.parse(sw.match(/const FILES = (\[[^\]]+\])/)[1].replace(/'/g, '"')).filter((f) => f !== './');
-  expect(files.filter((f) => !fs.existsSync(path.join(root, f))), [], 'fichiers absents :');
-  for (const f of order) if (!files.includes(f)) throw new Error(`${f} n'est pas mis en cache par le service worker`);
+  if (!/const VERSION = '[^']*';/.test(sw) || !/const FILES = \[[^\]]*\];/.test(sw)) throw new Error('vite.config.ts ne trouverait plus VERSION ou FILES dans sw.js');
+  // icônes, emblèmes et Lumi sont chargés par leur nom depuis le code : ils doivent être dans public/
+  const src = fs.readdirSync(path.join(root, 'js')).map((f) => fs.readFileSync(path.join(root, 'js', f), 'utf8')).join('\n');
+  const named = [...new Set([...src.matchAll(/['"`](icons\/[\w./-]+\.(?:png|svg|webp|bin))['"`]/g)].map((m) => m[1]))];
+  expect(named.filter((f) => !fs.existsSync(path.join(root, 'public', f))), [], 'fichiers absents de public/ :');
+  for (const t of ['bronze', 'argent', 'or', 'platine', 'diamant', 'elite']) for (const x of ['webp', 'bin']) if (!fs.existsSync(path.join(root, 'public/icons/rangs', `${t}.${x}`))) throw new Error(`emblème ${t}.${x} absent`);
+  // après « npm run build » : tout ce que le service worker met en cache existe dans dist/
+  const built = path.join(root, 'dist/sw.js');
+  if (fs.existsSync(built)) {
+    const files = JSON.parse(fs.readFileSync(built, 'utf8').match(/const FILES = (\[[^\]]*\])/)[1]).filter((f) => f !== './');
+    expect(files.filter((f) => !fs.existsSync(path.join(root, 'dist', f))), [], 'dist/ : fichiers absents :');
+    if (!files.some((f) => /^assets\/index-.*\.js$/.test(f))) throw new Error('le code de l\'app n\'est pas mis en cache');
+  }
 });
 test('corrections d\'affichage gardées : calendrier non rogné, feuille dont seul le contenu défile', () => {
   const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8');
@@ -950,13 +953,11 @@ test('ressenti : jour difficile = séance douce ; un échec ce jour-là ne fait 
   expect(T.S.cycle.log[T.dk()], undefined);
 });
 test('balance : pas de baisse de calories pendant la rétention d\'eau ; jamais de déficit sans règles', () => {
-  const base = ctx.nutritionAdviceBase;
-  ctx.nutritionAdviceBase = () => ({ tone: 'warn', text: 'x', action: 'kcal-down', label: 'y' });
-  cycOn(26); expect([T.cycleWater(), T.nutritionAdvice().action], [true, undefined]);
-  cycOn(10); expect([T.cycleWater(), T.nutritionAdvice().action], [false, 'kcal-down']);
+  const down = () => ({ tone: 'warn', text: 'x', action: 'kcal-down', label: 'y' });
+  cycOn(26); expect([T.cycleWater(), T.nutritionAdvice(down).action], [true, undefined]);
+  cycOn(10); expect([T.cycleWater(), T.nutritionAdvice(down).action], [false, 'kcal-down']);
   T.S.cycle = { on: true, mode: 'natural', periods: [{ s: day(100), e: day(96) }], log: {} };
-  expect(T.nutritionAdvice().action, 'cycle-open');
-  ctx.nutritionAdviceBase = base;
+  expect(T.nutritionAdvice(down).action, 'cycle-open');
 });
 test('assiette : fer pendant les règles (Ciqual), calcium avant les règles, ménopause', () => {
   expect(T.cyTop('fe', 1)[0].n, 'Boudin noir');
@@ -1059,15 +1060,14 @@ test('passage en grossesse : poids actuel retenu comme poids d\'avant ; rien ne 
   expect(/preg|post|due|birth|grossesse/i.test(out), false);
 });
 test('raccourcis : retard → mode grossesse ; « Bébé est né » dès 37 SA → post-partum daté du jour', () => {
-  ctx.showSheet = () => {};
   T.S.weights = [{ date: T.dk(), kg: 63 }];
   cycOn(37);
   expect(T.cycleAlerts()[0].id, 'late');
-  ctx.mamaSwitch('preg');
+  T.mamaSwitch('preg');
   expect([T.cyc().mode, T.pregOf().w0, T.cyc().periods.length > 0], ['preg', 63, true]);
   pregAt(36, { w0: 58 }); expect(/Bébé est né/.test(T.mamaCard()), false);
   pregAt(37, { w0: 58 }); expect(/Bébé est né/.test(T.mamaCard()), true);
-  ctx.mamaSwitch('post', { born: true });
+  T.mamaSwitch('post', { born: true });
   expect([T.cyc().mode, T.postOf().birth, T.postOf().w0, T.postInfo().stage], ['post', T.dk(), 58, 'rest']);
 });
 test('balayage : pas de changement d\'onglet depuis une rangée qui défile', () => {
@@ -1077,9 +1077,9 @@ test('balayage : pas de changement d\'onglet depuis une rangée qui défile', ()
   ctx.getComputedStyle = (n) => ({ overflowX: n === row ? 'auto' : 'visible' });
   const st = { a: T.S.active, o: T.S.onboarded };
   T.S.active = null; T.S.onboarded = true;
-  expect(ctx.inHScroll(kid), true);
+  expect(T.inHScroll(kid), true);
   row.scrollWidth = 300;
-  expect(ctx.inHScroll(kid), false);
+  expect(T.inHScroll(kid), false);
   ctx.getComputedStyle = gcs; T.S.active = st.a; T.S.onboarded = st.o;
 });
 
@@ -1278,7 +1278,7 @@ atest('photos : envoyées, rapatriées, supprimées des deux côtés', async () 
   T.PDB.all = async () => [...db.values()]; T.PDB.put = async (p) => { db.set(p.id, p); }; T.PDB.del = async (id) => { db.delete(id); };
   const jpg = 'data:image/jpeg;base64,' + Buffer.from('photo-ici').toString('base64');
   db.set('p1', { id: 'p1', date: '2026-11-01', data: jpg });
-  await vm.runInContext('loadPhotos()', ctx);
+  await T.loadPhotos();
   const up = [], del = [];
   const remote = new Map([['me/2026-12-01_p2.jpg', T.dataUrlBlob('data:image/jpeg;base64,' + Buffer.from('autre').toString('base64'))]]);
   fakeServer({
@@ -1429,7 +1429,7 @@ atest('écrans : compte et amis s\'affichent sans erreur, rien sans configuratio
 });
 atest('onglet Amis : classement, séries, fil enrichi ; rien de privé', async () => {
   cloudConf();
-  const today = T.dk(), mon = vm.runInContext('weekStart(dk())', ctx);
+  const today = T.dk(), mon = T.weekStart(T.dk());
   T.S.sessions = []; T.S.settings.perWeek = 3;
   signedIn({ profile: { name: 'Léa', code: 'ABCD2345' }, cache: {
     friends: [{ id: 'u2', name: 'Tom', status: 'friend', sum: { lp: 50, last: today, pw: 2, wk: [2, 2, 2], w0: mon } }, { id: 'u3', name: 'Max', status: 'friend', sum: { lp: 5 } }],

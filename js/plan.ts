@@ -1,4 +1,7 @@
-'use strict';
+import { cardioKcalAvg, cardioPlan, cardioSplit, cardioTemplate, interleave } from './cardio.ts';
+import { BARS, CATALOG, E, EQUIP_SETS, JOINT, S, addDays, barOf, capacityOf, catalogOf, daysBetween, dk, fold, lvOf, metKcalNet, norm, round1, uid, weightStatus } from './core.ts';
+import { roundTo } from './session.ts';
+
 /* Forme · plan.js : le profil (objectif, corps, niveau, matériel, rythme) et ce qu'on en construit :
    le programme, les calories et protéines, l'objectif de poids. Utilisé au premier lancement et par
    « Refaire mon programme » dans Profil. Les fichiers js/*.js partagent leurs variables. */
@@ -6,7 +9,7 @@
 /* ---------- Objectifs ---------- */
 // dir : sens attendu du poids (+1 monte, −1 descend, 0 stable) · kcal : écart par rapport à la dépense ·
 // prot : g de protéines par kg · rate : kg par mois selon le niveau [débutant, intermédiaire, confirmé]
-const GOALS = {
+export const GOALS = {
   muscle: { name: 'Prendre du muscle', short: 'Muscle', icon: 'dumbbell', dir: 1, kcal: 0.1, prot: 2.0, rate: [1.0, 0.7, 0.4],
     desc: 'Un léger surplus de calories, des charges qui montent, du repos : tu construis.' },
   fat: { name: 'Perdre du gras', short: 'Sèche', icon: 'flame', dir: -1, kcal: -0.18, prot: 2.2, rate: [-1.6, -1.6, -1.2],
@@ -16,41 +19,41 @@ const GOALS = {
   strength: { name: 'Gagner en force', short: 'Force', icon: 'up', dir: 1, kcal: 0.06, prot: 1.8, rate: [0.5, 0.3, 0.2],
     desc: 'Des séries plus courtes et plus lourdes sur les gros mouvements, des repos plus longs.' },
 };
-const LEVELS = { new: { name: 'Débutant', sub: 'moins de 6 mois de muscu' }, mid: { name: 'Intermédiaire', sub: '6 mois à 2 ans' }, adv: { name: 'Confirmé', sub: 'plus de 2 ans, régulier' } };
+export const LEVELS = { new: { name: 'Débutant', sub: 'moins de 6 mois de muscu' }, mid: { name: 'Intermédiaire', sub: '6 mois à 2 ans' }, adv: { name: 'Confirmé', sub: 'plus de 2 ans, régulier' } };
 /* Activité de la journée hors sport (travail, trajets) : le gros de la dépense, avant les séances.
    pal : multiplie le métabolisme de base. Repères FAO/OMS : 1,4 assis la plupart du temps, 1,55 debout, 1,75 physique. */
-const DAILY = { sit: { name: 'Plutôt assis', short: 'Assis', sub: 'bureau, études, voiture', pal: 1.4 }, mixed: { name: 'Souvent debout', short: 'Debout', sub: 'commerce, enseignement, marche', pal: 1.55 }, active: { name: 'Physique', short: 'Physique', sub: 'chantier, manutention, soins', pal: 1.75 } };
-const EQUIPS = { gym: { name: 'Salle de sport', sub: 'machines, poulies, barres, haltères' }, home: { name: 'À la maison', sub: 'haltères, banc, élastiques' }, bw: { name: 'Poids du corps', sub: 'sans matériel, ou juste un élastique' } };
+export const DAILY = { sit: { name: 'Plutôt assis', short: 'Assis', sub: 'bureau, études, voiture', pal: 1.4 }, mixed: { name: 'Souvent debout', short: 'Debout', sub: 'commerce, enseignement, marche', pal: 1.55 }, active: { name: 'Physique', short: 'Physique', sub: 'chantier, manutention, soins', pal: 1.75 } };
+export const EQUIPS = { gym: { name: 'Salle de sport', sub: 'machines, poulies, barres, haltères' }, home: { name: 'À la maison', sub: 'haltères, banc, élastiques' }, bw: { name: 'Poids du corps', sub: 'sans matériel, ou juste un élastique' } };
 
 /** Profil par défaut (tout est modifiable dans Profil). */
-const defaultProfile = () => ({ goal: 'muscle', sex: null, age: null, height: null, level: 'new', equip: 'gym', days: 3, minutes: 45, daily: 'sit', cardio: 'none', cardioAct: 'walk', cardioLv: 0, cardioDays: 1 });
-const profileOf = () => ({ ...defaultProfile(), days: Math.min(6, Math.max(2, S.settings.perWeek || 3)), ...(S.settings.profile || {}), goal: S.settings.goal || S.settings.profile?.goal || 'muscle' });
+export const defaultProfile = () => ({ goal: 'muscle', sex: null, age: null, height: null, level: 'new', equip: 'gym', days: 3, minutes: 45, daily: 'sit', cardio: 'none', cardioAct: 'walk', cardioLv: 0, cardioDays: 1 });
+export const profileOf = () => ({ ...defaultProfile(), days: Math.min(6, Math.max(2, S.settings.perWeek || 3)), ...(S.settings.profile || {}), goal: S.settings.goal || S.settings.profile?.goal || 'muscle' });
 
 /* ---------- Nutrition : dépense estimée, calories cibles, protéines ----------
    Dépense = métabolisme de base (Mifflin-St Jeor) × activité de la journée (DAILY), + la dépense des séances
    du programme, muscu et cardio (moyenne par jour). Les autres sports se notent jour par jour (Nutrition › Activité) :
    ils s'ajoutent à l'objectif du jour, ils ne sont donc pas comptés ici. Puis l'écart de l'objectif.
    Repères : prise de muscle +5 à +15 % (moins on est avancé, plus le surplus peut servir), sèche ~0,5 % du poids par semaine. */
-function bmr(p, weight) {
+export function bmr(p, weight) {
   if (!weight || !p.height || !p.age) return null;
   const base = 10 * weight + 6.25 * p.height - 5 * p.age;
   return p.sex === 'm' ? base + 5 : p.sex === 'f' ? base - 161 : base - 78;
 }
-const LIFT_MET = 4.5;   // musculation, séance à plusieurs exercices avec repos (Compendium des activités physiques)
+export const LIFT_MET = 4.5;   // musculation, séance à plusieurs exercices avec repos (Compendium des activités physiques)
 /** Séances d'une semaine type : muscu (nombre, durée) et parcours cardio. */
-function planMix(p) {
+export function planMix(p) {
   const sp = cardioSplit(p), cardio = cardioPlan(p);
   if (p.cardio === 'main') return { lift: sp.renfo, liftMin: Math.min(30, p.minutes || 45), cardio };
   return { lift: Math.min(7, p.days || 3), liftMin: p.minutes || 45, cardio };
 }
 /** Dépense moyenne par jour des séances du programme (muscu et cardio). */
-function trainingKcal(p, weight) {
+export function trainingKcal(p, weight) {
   const m = planMix(p);
   const week = metKcalNet(LIFT_MET, weight, m.liftMin) * m.lift + m.cardio.reduce((t, c) => t + cardioKcalAvg(c, weight), 0);
   return Math.round(week / 7);
 }
 /** rate (facultatif) : kg par mois visés ; les calories suivent alors ce rythme plutôt que l'écart standard de l'objectif. */
-function nutritionFor(p, weight, rate = null) {
+export function nutritionFor(p, weight, rate = null) {
   const g = GOALS[p.goal] || GOALS.muscle;
   const b = bmr(p, weight), pal = (DAILY[p.daily] || DAILY.sit).pal, train = trainingKcal(p, weight);
   // sans âge ni taille : repère d'entretien par kilo (~ 31 kcal/kg pour une vie assise), ajusté à l'activité
@@ -68,7 +71,7 @@ function nutritionFor(p, weight, rate = null) {
   return { kcal, protein: roundTo(weight * g.prot, 5), tdee: Math.round(tdee), bmr: b ? Math.round(b) : null, train, pal };
 }
 /** Objectif de poids proposé : rythme réaliste selon l'objectif, le niveau, l'âge et le sexe, sur « months » mois. */
-function weightGoalFor(p, weight, months = 6) {
+export function weightGoalFor(p, weight, months = 6) {
   const g = GOALS[p.goal] || GOALS.muscle, li = { new: 0, mid: 1, adv: 2 }[p.level] || 0;
   let rate = g.rate[li];
   if (g.dir > 0) {
@@ -80,14 +83,14 @@ function weightGoalFor(p, weight, months = 6) {
   return { kg: round1(weight + rate * months), months, rate: round1(rate) };
 }
 /** Le calcul en une phrase : « 1 690 au repos × 1,4 (journée assise) + 105 pour tes séances = 2 475 ; +275 pour prendre du muscle ». */
-function kcalWhy(n, g = GOALS[profileOf().goal] || GOALS.muscle) {
+export function kcalWhy(n, g = GOALS[profileOf().goal] || GOALS.muscle) {
   const sp = (v) => Math.round(v).toLocaleString('fr-FR'), d = Math.round((n.kcal - n.tdee) / 10) * 10;
   const day = Object.values(DAILY).find((x) => x.pal === n.pal);
   const base = n.bmr ? `${sp(n.bmr)} kcal au repos × ${String(n.pal).replace('.', ',')} (${(day?.name || '').toLowerCase()})` : `${sp(n.tdee - n.train)} kcal (repère par kilo)`;
   return `Dépense : ${base} + ${sp(n.train)} pour tes séances = ${sp(n.tdee)} kcal. ${Math.abs(d) < 50 ? 'Tu manges ce que tu dépenses.' : `${d > 0 ? '+' : '−'}${sp(Math.abs(d))} kcal pour ${g.dir > 0 ? (g === GOALS.strength ? 'gagner en force' : 'construire du muscle') : 'perdre du gras'}.`}`;
 }
 /** Calories conseillées aujourd'hui, avec le profil, le poids actuel et l'objectif de poids en cours. */
-function advisedNutrition(p = profileOf()) {
+export function advisedNutrition(p = profileOf()) {
   const W = weightStatus(), plan = [...S.settings.plan].sort((a, b) => a.date.localeCompare(b.date));
   if (!W.now) return null;
   const end = plan[plan.length - 1], months = end ? Math.max(1, daysBetween(dk(), end.date) / 30.4) : 6;
@@ -98,7 +101,7 @@ function advisedNutrition(p = profileOf()) {
 /* ---------- Programme : la trame par nombre de jours, puis les exercices qui vont avec le matériel ----------
    Chaque séance est une liste de « créneaux » (schéma + groupe). Les premiers créneaux sont les plus
    importants : si le temps manque, on retire les derniers. */
-const SPLITS = {
+export const SPLITS = {
   2: [['Full body A', 'fullA'], ['Full body B', 'fullB']],
   3: [['Full body A', 'fullA'], ['Full body B', 'fullB'], ['Full body C', 'fullC']],
   '3x': [['Push', 'push'], ['Pull', 'pull'], ['Legs', 'legs']],
@@ -107,7 +110,7 @@ const SPLITS = {
   6: [['Push A', 'push'], ['Pull A', 'pull'], ['Legs A', 'legs'], ['Push B', 'pushB'], ['Pull B', 'pullB'], ['Legs B', 'legsB']],
 };
 // [schéma, groupe, variante] · variante : 0 premier choix, 1 second (pour varier entre A et B)
-const PSLOTS = {
+export const PSLOTS = {
   push: [['hpush', 'Pectoraux', 0], ['vpush', 'Épaules', 0], ['hpush', 'Pectoraux', 1], ['iso', 'Épaules', 0], ['iso', 'Triceps', 0], ['iso', 'Triceps', 1], ['core', 'Abdos', 0]],
   pushB: [['hpush', 'Pectoraux', 1], ['vpush', 'Épaules', 1], ['iso', 'Pectoraux', 0], ['iso', 'Épaules', 1], ['iso', 'Triceps', 1], ['iso', 'Arrière d\'épaule', 0], ['core', 'Abdos', 1]],
   pull: [['vpull', 'Dos (tirage vertical)', 0], ['hpull', 'Dos (tirage horizontal)', 0], ['iso', 'Arrière d\'épaule', 0], ['iso', 'Biceps', 0], ['iso', 'Biceps', 1], ['core', 'Abdos', 0], ['hpull', 'Dos (tirage horizontal)', 1]],
@@ -123,10 +126,10 @@ const PSLOTS = {
   fullC: [['squat', 'Quadriceps', 1], ['vpush', 'Épaules', 1], ['vpull', 'Dos (tirage vertical)', 1], ['hinge', 'Fessiers', 0], ['hpull', 'Dos (tirage horizontal)', 1], ['iso', 'Biceps', 1], ['calf', 'Mollets', 1], ['core', 'Abdos', 0]],
   express: [['squat', 'Quadriceps', 0], ['hpush', 'Pectoraux', 0], ['hpull', 'Dos (tirage horizontal)', 0], ['vpush', 'Épaules', 0], ['core', 'Abdos', 0]],
 };
-const COMPOUND = ['hpush', 'vpush', 'hpull', 'vpull', 'squat', 'hinge', 'lunge'];
+export const COMPOUND = ['hpush', 'vpush', 'hpull', 'vpull', 'squat', 'hinge', 'lunge'];
 
 /** Candidats du catalogue pour un créneau, du plus adapté au moins adapté (niveau, âge et matériel). */
-function candidates(pattern, group, p) {
+export function candidates(pattern, group, p) {
   const allow = EQUIP_SETS[p.equip] || EQUIP_SETS.gym;
   const list = (CATALOG[group] || []).filter((c) => allow.includes(c[5]));
   const byPat = list.filter((c) => c[6] === pattern);
@@ -147,7 +150,7 @@ function candidates(pattern, group, p) {
 }
 
 /** Un exercice de programme pour un créneau, réglé selon l'objectif et le niveau. */
-function slotExercise([pattern, group, variant], p, used) {
+export function slotExercise([pattern, group, variant], p, used) {
   // la variante vise un rang de la liste complète (A : le 1er, B : le 2e) ; s'il est déjà pris, le suivant libre
   const all = candidates(pattern, group, p), free = (c) => !used.has(norm(c[0]));
   const c = all.slice(Math.min(variant, all.length - 1)).find(free) || all.find(free);
@@ -166,11 +169,11 @@ function slotExercise([pattern, group, variant], p, used) {
   return x;
 }
 /** Durée estimée d'une séance (minutes), comme sur l'accueil. */
-const tplMinutes = (exs) => Math.round(exs.reduce((m, x) => m + x.sets * ((x.rest || 90) + 45), 0) / 60);
+export const tplMinutes = (exs) => Math.round(exs.reduce((m, x) => m + x.sets * ((x.rest || 90) + 45), 0) / 60);
 
 /** Les séances d'un profil : trame selon les jours, exercices qui tiennent dans la durée, le cardio choisi
     (réparti entre les séances de muscu), plus une séance express de secours. */
-function buildProgram(p) {
+export function buildProgram(p) {
   const key = p.days === 3 && p.level !== 'new' ? '3x' : Math.min(6, Math.max(2, p.days || 3));
   const split = SPLITS[key] || SPLITS[3];
   const make = (name, slotKey, rotation = true, pp = p) => {
@@ -200,7 +203,7 @@ function buildProgram(p) {
 
 /* ---------- Consignes techniques ----------
    Une phrase par exercice courant, affichée sur la carte pendant la séance (note de l'exercice créé par le programme). */
-const CUES = {
+export const CUES = {
   'Chest press (prise horizontale)': 'Omoplates serrées, poignées à hauteur de poitrine, descends en contrôlant.',
   'Converging chest press': 'Pousse en serrant les coudes vers l\'avant, sans verrouiller.',
   'Développé incliné machine': 'Dos plaqué, poignées au niveau du haut des pectoraux.',
@@ -283,15 +286,15 @@ const CUES = {
   'Mollets debout (poids du corps)': 'Sur une marche, talons dans le vide, 1 s en haut.',
   'Good morning poids du corps': 'Mains sur les hanches, genoux souples : pousse les fesses en arrière, dos plat, jusqu\'à sentir l\'arrière des cuisses.',
 };
-const cueOf = (name) => CUES[name] || '';
+export const cueOf = (name) => CUES[name] || '';
 
 /* ---------- Charge de départ suggérée ----------
    Pour une première fois sur un exercice : une fraction prudente du poids de corps, selon le mouvement et le
    matériel (haltères : par main), ajustée au niveau. Le but est de laisser 2 à 3 reps en réserve, pas de tester. */
-const START_RATIO = { hpush: { m: 0.45, b: 0.4, d: 0.12 }, vpush: { m: 0.3, b: 0.3, d: 0.08 }, hpull: { m: 0.45, b: 0.35, d: 0.15 }, vpull: { m: 0.5 },
+export const START_RATIO = { hpush: { m: 0.45, b: 0.4, d: 0.12 }, vpush: { m: 0.3, b: 0.3, d: 0.08 }, hpull: { m: 0.45, b: 0.35, d: 0.15 }, vpull: { m: 0.5 },
   squat: { m: 0.8, b: 0.5, d: 0.15 }, hinge: { m: 0.6, b: 0.5, d: 0.15 }, lunge: { d: 0.1 }, calf: { m: 0.5, d: 0.12 }, core: { m: 0.3 },
   iso: { m: 0.2, b: 0.2, d: 0.06 } };
-function suggestWeight(name, p = profileOf(), bodyweight = weightStatus().now) {
+export function suggestWeight(name, p = profileOf(), bodyweight = weightStatus().now) {
   const c = catalogOf(name);
   if (!c || c.bw || !bodyweight) return null;
   let r = START_RATIO[c.pattern]?.[c.equip] ?? START_RATIO.iso[c.equip] ?? 0.1;
@@ -307,7 +310,7 @@ function suggestWeight(name, p = profileOf(), bodyweight = weightStatus().now) {
 }
 
 /** Applique un profil complet : programme, nutrition, objectif de poids, pesée du jour. */
-function applyPlan(p, weight, goalKg, months, { keepProgram = false } = {}) {
+export function applyPlan(p, weight, goalKg, months, { keepProgram = false } = {}) {
   const k = dk();
   S.settings.profile = { goal: p.goal, sex: p.sex, age: p.age, height: p.height, level: p.level, equip: p.equip, days: p.days, minutes: p.minutes, daily: p.daily || 'sit',
     cardio: p.cardio || 'none', cardioAct: p.cardioAct || 'walk', cardioLv: p.cardioLv ?? 0, cardioDays: p.cardioDays || 1, builtAt: k };

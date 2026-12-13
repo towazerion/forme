@@ -1,4 +1,11 @@
-'use strict';
+import { tplReady } from './cardio.ts';
+import { cycleRedFlag, cycleWater } from './cycle.ts';
+import { mamaKcal, pregGain } from './mama.ts';
+import { cueOf, profileOf } from './plan.ts';
+import { roundTo } from './session.ts';
+import { backupSoon } from './sync.ts';
+import { IC, ic, showSheet, toast } from './ui.ts';
+
 /* Forme · core.js : Données, programme de départ, calculs (progression, échauffement, disques, repas).
    Les fichiers js/*.js se chargent dans l'ordre d'index.html et partagent leurs variables. */
 
@@ -7,37 +14,37 @@
    Les données restent sur l'appareil (localStorage).
    ========================================================= */
 
-const KEY = 'forme.v3';
+export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne, avec VERSION dans sw.js). */
-const APP_VERSION = '0.9.4';
-const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
+export const APP_VERSION = '0.9.4';
+export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
-const $ = (s) => document.querySelector(s);
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const z2 = (n) => String(n).padStart(2, '0');
-const dk = (d = new Date()) => `${d.getFullYear()}-${z2(d.getMonth() + 1)}-${z2(d.getDate())}`;
-const fromKey = (k) => new Date(k + 'T12:00:00');
-const addDays = (k, n) => { const d = fromKey(k); d.setDate(d.getDate() + n); return dk(d); };
-const daysBetween = (a, b) => Math.round((fromKey(b) - fromKey(a)) / 864e5);
-const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-const norm = (s) => String(s || '').trim().toLowerCase();
+export const $ = (s) => document.querySelector(s);
+export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export const z2 = (n) => String(n).padStart(2, '0');
+export const dk = (d = new Date()) => `${d.getFullYear()}-${z2(d.getMonth() + 1)}-${z2(d.getDate())}`;
+export const fromKey = (k) => new Date(k + 'T12:00:00');
+export const addDays = (k, n) => { const d = fromKey(k); d.setDate(d.getDate() + n); return dk(d); };
+export const daysBetween = (a, b) => Math.round((fromKey(b) - fromKey(a)) / 864e5);
+export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+export const norm = (s) => String(s || '').trim().toLowerCase();
 /** Pour la recherche : sans accents ni majuscules (« pates » trouve « Pâtes »). */
-const fold = (s) => norm(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe');
-const num = (v) => { if (v === '' || v == null) return null; const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n : null; };
-const round1 = (n) => Math.round(n * 10) / 10;
-const kg = (n) => String(round1(n)).replace('.', ',');
-const fmtDate = (k, opts = { weekday: 'short', day: 'numeric', month: 'short' }) => fromKey(k).toLocaleDateString('fr-FR', opts);
+export const fold = (s) => norm(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe');
+export const num = (v) => { if (v === '' || v == null) return null; const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n : null; };
+export const round1 = (n) => Math.round(n * 10) / 10;
+export const kg = (n) => String(round1(n)).replace('.', ',');
+export const fmtDate = (k, opts = { weekday: 'short', day: 'numeric', month: 'short' }) => fromKey(k).toLocaleDateString('fr-FR', opts);
 /** Durée parlante : « 55 min », « 1 h 05 ». */
-const fmtMin = (sec) => { const m = Math.max(1, Math.round((sec || 0) / 60)); return m >= 60 ? `${Math.floor(m / 60)} h ${z2(m % 60)}` : `${m} min`; };
-const fmtDur = (sec) => { sec = Math.max(0, Math.round(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60; return h ? `${h}:${z2(m)}:${z2(s)}` : `${m}:${z2(s)}`; };
+export const fmtMin = (sec) => { const m = Math.max(1, Math.round((sec || 0) / 60)); return m >= 60 ? `${Math.floor(m / 60)} h ${z2(m % 60)}` : `${m} min`; };
+export const fmtDur = (sec) => { sec = Math.max(0, Math.round(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60; return h ? `${h}:${z2(m)}:${z2(s)}` : `${m}:${z2(s)}`; };
 
 /* ---------------- Programme de départ : Push / Pull / Legs, surtout des machines ---------------- */
 
 // name, séries, [reps min, reps actuelles, reps max], charge (kg, null = à choisir à la 1re séance), palier, repos (s), note
 // Double progression : on monte les reps jusqu'au max de la fourchette, puis la charge (et on repart au min).
-const E = (name, sets, [min, reps, max], w, inc, rest, note = '') => ({ id: uid(), name, sets, min, reps, max, w, inc, rest, note, fails: 0 });
+export const E = (name, sets, [min, reps, max], w, inc, rest, note = '') => ({ id: uid(), name, sets, min, reps, max, w, inc, rest, note, fails: 0 });
 
-function defaultLegs() {
+export function defaultLegs() {
   // Que des machines guidées : technique simple et sûre.
   return [
     E('Presse à cuisses', 3, [8, 10, 12], null, 5, 120, 'Pieds largeur d\'épaules, descends jusqu\'à ~90°, ne verrouille pas les genoux en haut.'),
@@ -48,7 +55,7 @@ function defaultLegs() {
   ];
 }
 
-function defaultTemplates() {
+export function defaultTemplates() {
   const push = [
     E('Chest press (prise horizontale)', 3, [6, 8, 10], null, 2.5, 120),
     E('Converging chest press', 3, [8, 10, 12], null, 2.5, 90),
@@ -83,7 +90,7 @@ function defaultTemplates() {
    schéma : hpush pousser horizontal · vpush pousser vertical · hpull tirer horizontal · vpull tirer vertical
             squat · hinge (charnière de hanche) · lunge (fente) · iso (isolation) · core (gainage) · calf (mollets)
    options : 'bw' = sans charge (la progression se fait sur les reps). Sert à remplacer un exercice et à construire un programme. */
-const CATALOG = {
+export const CATALOG = {
   'Pectoraux': [
     ['Chest press (prise horizontale)', 6, 8, 10, 2.5, 'm', 'hpush'], ['Converging chest press', 8, 10, 12, 2.5, 'm', 'hpush'], ['Développé incliné machine', 8, 10, 12, 2.5, 'm', 'hpush'],
     ['Pec deck (butterfly)', 10, 12, 15, 2.5, 'm', 'iso'], ['Écarté poulie vis-à-vis', 10, 12, 15, 2.5, 'm', 'iso'],
@@ -153,14 +160,14 @@ const CATALOG = {
   ],
 };
 /** Fiche catalogue d'un exercice (nom exact ou approché), ou null. */
-const catalogOf = (name) => { for (const [g, list] of Object.entries(CATALOG)) { const c = list.find(([n]) => norm(n) === norm(name)); if (c) return { g, name: c[0], min: c[1], reps: c[2], max: c[3], inc: c[4], equip: c[5], pattern: c[6], bw: c[7] === 'bw', lv: lvOf(c) }; } return null; };
+export const catalogOf = (name) => { for (const [g, list] of Object.entries(CATALOG)) { const c = list.find(([n]) => norm(n) === norm(name)); if (c) return { g, name: c[0], min: c[1], reps: c[2], max: c[3], inc: c[4], equip: c[5], pattern: c[6], bw: c[7] === 'bw', lv: lvOf(c) }; } return null; };
 /** Matériel disponible selon le lieu d'entraînement (profil) : les codes du catalogue autorisés. */
-const EQUIP_SETS = { gym: 'mbdwg', home: 'dwe', bw: 'we' };
+export const EQUIP_SETS = { gym: 'mbdwg', home: 'dwe', bw: 'we' };
 
 /* ---------- Difficulté des exercices ----------
    1 accessible (débutant, reprise) · 2 intermédiaire · 3 exigeant (force, technique ou équilibre).
    Par défaut : machines, poulies et élastiques 1 ; haltères 1 en isolation, 2 sinon ; barres 2 ; agrès de salle 3 ; poids du corps 2. */
-const LV = {
+export const LV = {
   'Pompes contre un mur': 1, 'Pompes surélevées (mains sur un support)': 1, 'Pompes sur les genoux': 1, 'Pompes': 2, 'Pompes déclinées (pieds surélevés)': 2, 'Good morning poids du corps': 1,
   'Pompes piquées mains surélevées': 2, 'Pompes piquées (pike push-up)': 3, 'Pompes piquées pieds surélevés': 3, 'Pompes prise serrée': 2, 'Dips sur banc': 2,
   'Squat sur chaise (assis-debout)': 1, 'Squat poids du corps': 1, 'Fentes arrière avec appui': 1, 'Fentes marchées (poids du corps)': 2, 'Squat bulgare (poids du corps)': 2,
@@ -173,13 +180,13 @@ const LV = {
   'Front squat': 3, 'Soulevé de terre': 3, 'Good morning barre': 3, 'Développé militaire barre': 3, 'Relevés de jambes': 3,
   'Tractions assistées': 1, 'Dips machine': 1,
 };
-const lvOf = (c) => LV[c[0]] ?? ({ m: 1, e: 1, b: 2, g: 3, w: 2 }[c[5]] ?? (c[6] === 'iso' || c[6] === 'calf' ? 1 : 2));
+export const lvOf = (c) => LV[c[0]] ?? ({ m: 1, e: 1, b: 2, g: 3, w: 2 }[c[5]] ?? (c[6] === 'iso' || c[6] === 'calf' ? 1 : 2));
 /* Articulations : sauts, appuis tête en bas, épaules en extension forcée, dos chargé en flexion. Écartés d'un programme
    à partir de 60 ans, et dès 45 ans pour un débutant ; restent possibles à la main (Remplacer, Profil). */
-const JOINT = new Set(['Squat sauté', 'Pistol squat assisté', 'Nordic curl', 'Dips (barres parallèles)', 'Dips sur banc', 'Pompes piquées (pike push-up)', 'Pompes piquées pieds surélevés',
+export const JOINT = new Set(['Squat sauté', 'Pistol squat assisté', 'Nordic curl', 'Dips (barres parallèles)', 'Dips sur banc', 'Pompes piquées (pike push-up)', 'Pompes piquées pieds surélevés',
   'Pompes déclinées (pieds surélevés)', 'Good morning barre', 'Soulevé de terre', 'Relevés de jambes', 'Barre au front (EZ)', 'Développé militaire barre', 'Front squat', 'Extension triceps haltère nuque']);
 /** Difficulté maximale d'un profil, et s'il faut ménager les articulations. */
-function capacityOf(p) {
+export function capacityOf(p) {
   let cap = { new: 1, mid: 2, adv: 3 }[p.level] || 1;
   if (p.age >= 60) cap = Math.min(cap, 2);
   return { cap, gentle: p.age >= 60 || (p.age >= 45 && p.level === 'new') };
@@ -187,7 +194,7 @@ function capacityOf(p) {
 
 /* ---------- Variantes : du plus facile au plus dur, pour un même mouvement ----------
    En séance, « Plus facile » et « Plus dur » passent à la variante voisine que le matériel permet. */
-const CHAINS = [
+export const CHAINS = [
   ['Pompes contre un mur', 'Pompes surélevées (mains sur un support)', 'Pompes sur les genoux', 'Pompes', 'Pompes déclinées (pieds surélevés)'],
   ['Développé épaules élastique', 'Pompes piquées mains surélevées', 'Pompes piquées (pike push-up)', 'Pompes piquées pieds surélevés'],
   ['Squat sur chaise (assis-debout)', 'Squat poids du corps', 'Squat bulgare (poids du corps)', 'Pistol squat assisté'],
@@ -213,7 +220,7 @@ const CHAINS = [
   ['Dips machine', 'Dips (barres parallèles)'],
 ];
 /** Variante voisine (dir −1 plus facile, +1 plus dure) que le matériel du profil permet, ou null. */
-function variantOf(name, dir, equip = (typeof profileOf === 'function' ? profileOf().equip : 'gym')) {
+export function variantOf(name, dir, equip = (typeof profileOf === 'function' ? profileOf().equip : 'gym')) {
   const allow = EQUIP_SETS[equip] || EQUIP_SETS.gym;
   for (const chain of CHAINS) {
     const i = chain.findIndex((n) => norm(n) === norm(name));
@@ -232,7 +239,7 @@ function variantOf(name, dir, equip = (typeof profileOf === 'function' ? profile
    même épaisseur. Repère : 100 de large, axe du corps en x = 50, du sommet du crâne (y = 4) aux pieds (y = 213).
    Proportions : environ 8 têtes de haut, épaules à 3 largeurs de tête, coude à la taille, poignet à l'entrejambe. */
 // c : couleur du groupe (variables --m-… de styles.css) · v : vue de l'icône · f, b : zones allumées de face et de dos
-const MUSCLES = {
+export const MUSCLES = {
   'Pectoraux': { c: 'pecs', v: 'f', f: ['chest'] },
   'Épaules': { c: 'delts', v: 'f', f: ['delt'] },
   'Triceps': { c: 'tri', v: 'b', b: ['tri'] },
@@ -247,12 +254,12 @@ const MUSCLES = {
   'Mollets': { c: 'calves', v: 'b', b: ['calves', 'sol'], f: ['calves'] },
 };
 /** Couleur d'un groupe musculaire (valeur CSS : s'adapte au thème clair ou sombre). */
-const muscleColor = (group) => (MUSCLES[group] ? `var(--m-${MUSCLES[group].c})` : 'var(--faint)');
+export const muscleColor = (group) => (MUSCLES[group] ? `var(--m-${MUSCLES[group].c})` : 'var(--faint)');
 
 /** Courbe fermée et lisse passant par des repères « x,y ». Un repère suivi de « ! » est un angle vif.
     En chaque repère la tangente suit ses deux voisins ; les poignées valent un tiers du segment,
     ce qui donne des arcs réguliers, sans bosse ni boucle. */
-function smoothPath(spec) {
+export function smoothPath(spec) {
   const P = spec.trim().split(/\s+/).map((t) => { const c = t.endsWith('!'), [x, y] = (c ? t.slice(0, -1) : t).split(',').map(Number); return { x, y, c }; });
   const n = P.length, r = (v) => Math.round(v * 100) / 100;
   const tan = (i) => { const a = P[(i - 1 + n) % n], b = P[(i + 1) % n], l = Math.hypot(b.x - a.x, b.y - a.y) || 1; return [(b.x - a.x) / l, (b.y - a.y) / l]; };
@@ -268,14 +275,14 @@ function smoothPath(spec) {
 }
 
 /* Contours (moitié gauche) : tronc et jambe d'un seul trait, bras à part ; la tête est entière. */
-const SIL_HEAD = '50,4 44.2,6.2 41,12 41.2,19 43.2,25.5 46.6,29.6 50,30.8 53.4,29.6 56.8,25.5 58.8,19 59,12 55.8,6.2';
-const SIL_TORSO = '50,24! 44.3,24! 44.1,30.5 42.6,34.4 38,37.2 32,40.2 28,47! 30.3,57! 30.9,63 32.6,72 34.6,81 35.3,88 34.4,95 32.4,103 30.9,112 30.4,122 31.3,134 33.2,145 35,154 35.4,160 33.9,168 33.7,176 35,187 37.6,198.5 37.9,203 35.7,208 35.5,211.5 38,213.4 43.5,213.4 45.6,211 45.2,206 44.6,201 44.9,195 46.4,183 47,173 46.8,164 46.2,157 46.4,150 47.6,138 49,126 49.8,116! 50,115!';
-const SIL_ARM = '35,41! 30,39.4 25.6,41 22.6,45 21.6,51 22,58 21.6,65 20.9,73 20,80 19,86 17.9,93 17,101 16.2,108 15.7,113 14.5,118 14,124 14.6,130 16.4,133.6 18.6,132 20.2,126 20.9,119 21,113.5 22.6,106 24.6,97 26.4,89.5 27.7,83 29,75 30.1,66 30.5,60 30.3,57! 32,48!';
+export const SIL_HEAD = '50,4 44.2,6.2 41,12 41.2,19 43.2,25.5 46.6,29.6 50,30.8 53.4,29.6 56.8,25.5 58.8,19 59,12 55.8,6.2';
+export const SIL_TORSO = '50,24! 44.3,24! 44.1,30.5 42.6,34.4 38,37.2 32,40.2 28,47! 30.3,57! 30.9,63 32.6,72 34.6,81 35.3,88 34.4,95 32.4,103 30.9,112 30.4,122 31.3,134 33.2,145 35,154 35.4,160 33.9,168 33.7,176 35,187 37.6,198.5 37.9,203 35.7,208 35.5,211.5 38,213.4 43.5,213.4 45.6,211 45.2,206 44.6,201 44.9,195 46.4,183 47,173 46.8,164 46.2,157 46.4,150 47.6,138 49,126 49.8,116! 50,115!';
+export const SIL_ARM = '35,41! 30,39.4 25.6,41 22.6,45 21.6,51 22,58 21.6,65 20.9,73 20,80 19,86 17.9,93 17,101 16.2,108 15.7,113 14.5,118 14,124 14.6,130 16.4,133.6 18.6,132 20.2,126 20.9,119 21,113.5 22.6,106 24.6,97 26.4,89.5 27.7,83 29,75 30.1,66 30.5,60 30.3,57! 32,48!';
 /* Muscles, dans l'ordre où ils se superposent. Chaque forme déborde du contour là où elle le touche
    (le contour la découpe) ; « arm » : formes du bras, découpées par le contour du bras. */
-const ARM_DELT = '34.5,41.5! 30,37.5 24.5,39 20.5,44.5 19.5,52 20,59 22.2,63.5 24.4,65.5! 27.2,60 29.6,54 31.6,48 33.4,43.6';
-const ARM_FORE = '17,80 22,82 28.5,81 28.4,88 26.6,97 24.6,106 22.6,113.2 21.6,114.6! 14.6,114! 14.2,108 15,101 15.9,93';
-const BODY_Z = {
+export const ARM_DELT = '34.5,41.5! 30,37.5 24.5,39 20.5,44.5 19.5,52 20,59 22.2,63.5 24.4,65.5! 27.2,60 29.6,54 31.6,48 33.4,43.6';
+export const ARM_FORE = '17,80 22,82 28.5,81 28.4,88 26.6,97 24.6,106 22.6,113.2 21.6,114.6! 14.6,114! 14.2,108 15,101 15.9,93';
+export const BODY_Z = {
   f: {
     body: {
       obl: '44,61! 37,63 31,60 28.6,62 29.8,72 31.8,81 32.8,88 31.8,95 30,101! 34.5,102 40.5,106.5 46.4,112!',
@@ -309,10 +316,10 @@ const BODY_Z = {
     armLines: 'M25.4 63C25 70 24.2 77 23.4 84M23.6 88.5Q20.6 98 18.4 112',
   },
 };
-const BODY_MIRROR = 'matrix(-1 0 0 1 100 0)';
+export const BODY_MIRROR = 'matrix(-1 0 0 1 100 0)';
 /** Les deux silhouettes, définies une seule fois dans la page ; chaque dessin y renvoie par <use>.
     La couleur d'une zone vient d'une variable CSS (--z-chest…) posée sur le dessin qui l'utilise. */
-function bodyDefs() {
+export function bodyDefs() {
   const zone = ([z, p]) => `<path d="${smoothPath(p)}" style="fill:var(--z-${z},var(--body));stroke:var(--body-skin);stroke-width:1.1;stroke-linejoin:round"/>`;
   const line = (d) => `<path d="${d}" style="fill:none;stroke:var(--body-skin);stroke-width:.9;stroke-linecap:round"/>`;
   const torso = smoothPath(SIL_TORSO), arm = smoothPath(SIL_ARM), skin = 'style="fill:var(--body-skin)"';
@@ -326,27 +333,27 @@ function bodyDefs() {
   return `<svg id="body-defs" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
     <clipPath id="bd-ct"><path d="${torso}"/></clipPath><clipPath id="bd-ca"><path d="${arm}"/></clipPath>${view('f')}${view('b')}</defs></svg>`;
 }
-const BODY_VB = '11 1 78 215';
+export const BODY_VB = '11 1 78 215';
 /** Silhouette d'une vue ; colors = { zone: couleur CSS } pour les zones à colorer (les autres restent neutres). */
-function bodySvg(view, colors = {}, viewBox = BODY_VB) {
+export function bodySvg(view, colors = {}, viewBox = BODY_VB) {
   if (!document.getElementById?.('body-defs')?.id) document.body?.insertAdjacentHTML?.('afterbegin', bodyDefs());
   const style = Object.entries(colors).map(([z, c]) => `--z-${z}:${c}`).join(';');
   return `<svg class="bodyfig" viewBox="${viewBox}" style="${style}" aria-hidden="true"><use href="#bd-${view}"/></svg>`;
 }
 /* Cadrage des petites icônes : on zoome sur la région du muscle pour qu'il reste lisible à 28 px. */
-const BADGE_CROP = { 'Pectoraux': '19 22 62 62', 'Épaules': '19 20 62 62', 'Triceps': '19 28 62 62', 'Biceps': '19 30 62 62',
+export const BADGE_CROP = { 'Pectoraux': '19 22 62 62', 'Épaules': '19 20 62 62', 'Triceps': '19 28 62 62', 'Biceps': '19 30 62 62',
   'Dos (tirage vertical)': '17 30 66 66', 'Dos (tirage horizontal)': '17 24 66 66', 'Arrière d\'épaule': '19 20 62 62',
   'Abdos': '22 56 56 56', 'Quadriceps': '21 98 58 58', 'Ischios': '21 104 58 58', 'Fessiers': '21 84 58 58', 'Mollets': '24 146 52 52' };
-function muscleBadge(group, size = 30) {
+export function muscleBadge(group, size = 30) {
   const m = MUSCLES[group];
   if (!m) return `<span class="mbadge none" style="width:${size}px;height:${size}px"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="mb-ic">${IC.dumbbell}</g></svg></span>`;
   return `<span class="mbadge" style="width:${size}px;height:${size}px;--mc:${muscleColor(group)}" title="${esc(group)}">${bodySvg(m.v, Object.fromEntries(m[m.v].map((z) => [z, 'var(--mc)'])), BADGE_CROP[group])}</span>`;
 }
 
-const groupOf = (name) => Object.keys(CATALOG).find((g) => CATALOG[g].some(([n]) => norm(n) === norm(name))) || null;
+export const groupOf = (name) => Object.keys(CATALOG).find((g) => CATALOG[g].some(([n]) => norm(n) === norm(name))) || null;
 
 /* Modèles de séances, pour créer un programme en un geste. */
-const MODELS = {
+export const MODELS = {
   'Push': ['Chest press (prise horizontale)', 'Développé incliné machine', 'Machine shoulder press', 'Cable lateral raise', 'Cable pushdown', 'Overhead cable extension'],
   'Pull': ['Lat pulldown', 'Rowing assis', 'Face pull', 'Curl biceps haltère', 'Curl marteau', 'Abdominal machine'],
   'Legs': ['Presse à cuisses', 'Leg extension', 'Leg curl', 'Hip thrust machine', 'Mollets (machine)'],
@@ -356,15 +363,15 @@ const MODELS = {
   'Maison (haltères)': ['Goblet squat', 'Développé couché haltères', 'Rowing haltère un bras', 'Développé militaire haltères', 'Soulevé de terre roumain haltères', 'Curl biceps haltère'],
   'Poids du corps': ['Squat poids du corps', 'Pompes', 'Rowing inversé (sous une table ou une barre)', 'Fentes marchées (poids du corps)', 'Pompes piquées (pike push-up)', 'Planche (secondes)'],
 };
-const BIG = ['Pectoraux', 'Dos (tirage vertical)', 'Dos (tirage horizontal)', 'Quadriceps'];
+export const BIG = ['Pectoraux', 'Dos (tirage vertical)', 'Dos (tirage horizontal)', 'Quadriceps'];
 
 /** Nouvel exercice de programme, avec les réglages connus (charge déjà utilisée, sinon catalogue). */
-function newExercise(name) {
+export function newExercise(name) {
   const st = exerciseSetup(name), g = groupOf(name);
   return { id: uid(), name, sets: 3, min: st.min, reps: st.reps, max: st.max, w: st.w, inc: st.inc, rest: BIG.includes(g) ? 120 : 75, note: typeof cueOf === 'function' ? cueOf(name) : '', fails: st.fails || 0, ...(st.bw ? { bw: true } : {}) };
 }
 
-function exListHTML(q = '') {
+export function exListHTML(q = '') {
   const f = fold(q), inTpl = new Set((tplById(UI.editTpl)?.exercises || []).map((x) => norm(x.name)));
   const out = Object.entries(CATALOG).map(([g, list]) => {
     const rows = list.filter(([n]) => !f || fold(n).includes(f) || fold(g).includes(f));
@@ -376,7 +383,7 @@ function exListHTML(q = '') {
   }).join('');
   return out || '<p class="empty">Aucun exercice trouvé.</p>';
 }
-function openExPicker() {
+export function openExPicker() {
   $('#sheet-title').textContent = 'Ajouter un exercice';
   $('#sheet-body').innerHTML = `
     <input id="ex-q" type="search" placeholder="Rechercher (presse, curl, dos…)" autocomplete="off" style="margin-top:10px">
@@ -387,7 +394,7 @@ function openExPicker() {
 }
 
 /** Réglages connus pour un exercice (programme actuel, sinon catalogue). */
-function exerciseSetup(name) {
+export function exerciseSetup(name) {
   const known = S.templates.flatMap((t) => t.exercises).find((x) => norm(x.name) === norm(name)) || S.library?.[norm(name)];
   if (known) return { w: known.w, reps: known.reps, min: known.min, max: known.max, inc: known.inc, fails: known.fails || 0, bw: !!known.bw || !!catalogOf(name)?.bw };
   const c = catalogOf(name);
@@ -398,7 +405,7 @@ function exerciseSetup(name) {
  * Stagnation : aucune meilleure performance sur les 4 dernières séances de l'exercice.
  * Performance = charge × (1 + reps / 30) : monte si la charge OU les reps montent.
  */
-function stagnation(name) {
+export function stagnation(name) {
   const res = S.sessions.flatMap((s) => s.results.filter((r) => norm(r.name) === norm(name) && r.outcome !== 'skip'));
   if (res.length < 5) return null;
   const score = (r) => { const reps = r.outcome === 'fail' || r.outcome === 'easy' ? (r.actual ?? r.reps) : r.reps; return (r.w || 1) * (1 + reps / 30); };
@@ -407,7 +414,7 @@ function stagnation(name) {
   return recent <= before + 1e-9 ? { since: 4 } : null;
 }
 
-function defaults() {
+export function defaults() {
   return {
     settings: {
       name: '', perWeek: 4, sound: true, voice: true, notif: false, theme: 'auto', fx: true,
@@ -431,7 +438,7 @@ function defaults() {
 }
 
 /** Complète les anciennes données (versions précédentes de l'app). */
-function migrate(d) {
+export function migrate(d) {
   for (const t of d.templates) {
     if (!Array.isArray(t.exercises)) t.exercises = [];   // séance cardio : un parcours, pas d'exercices
     if (t.id === 'legs' && !t.exercises.length && !t.cardio) t.exercises = defaultLegs();
@@ -449,12 +456,12 @@ function migrate(d) {
 /* Copie de secours : une fois par jour, avant la première sauvegarde, l'état de la veille est recopié
    à part (KEY.bak). Si la donnée principale devient illisible (écriture coupée, batterie à plat),
    l'app repart de cette copie au lieu de tout perdre. */
-const BAK = KEY + '.bak', BAK_DAY = KEY + '.bakday';
-function readStore(k) {
+export const BAK = KEY + '.bak', BAK_DAY = KEY + '.bakday';
+export function readStore(k) {
   try { const d = JSON.parse(localStorage.getItem(k)); return d && typeof d === 'object' ? d : null; } catch (e) { return null; }
 }
-let RESTORED = false;
-function load() {
+export let RESTORED = false;
+export function load() {
   try {
     let d = readStore(KEY);
     if (!d) { d = readStore(BAK); if (d) RESTORED = true; }
@@ -463,17 +470,19 @@ function load() {
   return defaults();
 }
 /** Données lues (téléphone, fichier ou sauvegarde en ligne) → état complet, aux formats de cette version. */
-function hydrate(d) {
+export function hydrate(d) {
   const base = defaults();
   // données d'une version précédente : pas besoin de la présentation
   return migrate({ ...base, ...d, settings: { ...base.settings, ...(d.settings || {}) }, food: d.food || {}, library: d.library || {}, meals: d.meals || {}, activities: d.activities && typeof d.activities === 'object' ? d.activities : {}, measures: Array.isArray(d.measures) ? d.measures : [],
     social: { ...base.social, ...(d.social && typeof d.social === 'object' ? d.social : {}) }, cycle: d.cycle && typeof d.cycle === 'object' ? d.cycle : { on: false }, onboarded: d.onboarded ?? true });
 }
 
-let S = load();
+export let S = load();
+/** Remplace tout l'état (nouvelle installation, sauvegarde reprise, données effacées). */
+export function setS(v) { S = v; }
 /** Compteur de modifications : une page d'onglet gardée en mémoire n'est réutilisée que si rien n'a changé depuis. */
-let DATA_V = 0;
-function save() {
+export let DATA_V = 0;
+export function save() {
   DATA_V++;
   try {
     if (localStorage.getItem(BAK_DAY) !== dk()) {
@@ -488,13 +497,13 @@ function save() {
   }
 }
 
-const UI = { tab: 'home', open: null, summary: null, statEx: '', editTpl: null, lastOpen: null, justSet: null, rank: false };
+export const UI = { tab: 'home', open: null, summary: null, statEx: '', editTpl: null, lastOpen: null, justSet: null, rank: false };
 
 /* ---------------- Calculs ---------------- */
 
-const tplById = (id) => S.templates.find((t) => t.id === id);
+export const tplById = (id) => S.templates.find((t) => t.id === id);
 
-function nextTemplate() {
+export function nextTemplate() {
   const rot = S.templates.filter((t) => t.rotation && tplReady(t));
   if (!rot.length) return null;
   const last = [...S.sessions].reverse().find((s) => rot.some((t) => t.id === s.tplId));
@@ -502,12 +511,12 @@ function nextTemplate() {
   return rot[(rot.findIndex((t) => t.id === last.tplId) + 1) % rot.length];
 }
 
-const weekStart = (k) => { const d = fromKey(k); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return dk(d); };
+export const weekStart = (k) => { const d = fromKey(k); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return dk(d); };
 
 /* ---------- Échauffement : 2 ou 3 séries légères, calculées, avant le premier exercice lourd ----------
    Pour le 1er exercice de la séance, puis pour le 1er exercice de chaque gros muscle (pecs, dos, quadriceps).
    Elles ne comptent pas dans la progression : elles préparent les articulations (l'épaule en particulier). */
-function warmupSets(it, i, items) {
+export function warmupSets(it, i, items) {
   if (!it.w || it.w < 20) return null;
   const g = groupOf(it.name);
   const first = i === 0 || (BIG.includes(g) && !items.slice(0, i).some((x) => groupOf(x.name) === g));
@@ -523,16 +532,16 @@ function warmupSets(it, i, items) {
 }
 
 /* ---------- Disques : quoi mettre de chaque côté de la barre ---------- */
-const PLATES = [25, 20, 15, 10, 5, 2.5, 1.25];
-const kgP = (p) => String(p).replace('.', ',');   // 1,25 reste 1,25 (kg() arrondit au dixième)
-const BARS = {
+export const PLATES = [25, 20, 15, 10, 5, 2.5, 1.25];
+export const kgP = (p) => String(p).replace('.', ',');   // 1,25 reste 1,25 (kg() arrondit au dixième)
+export const BARS = {
   bar: { label: 'Barre olympique', sub: 'barre de 20 kg', w: 20 },
   ez: { label: 'Barre EZ', sub: 'barre de 10 kg', w: 10 },
   machine: { label: 'Machine à disques', sub: 'presse, hack squat… (sans barre)', w: 0 },
   none: { label: 'Pas de disques', sub: 'machine à plaques, haltères, poulie', w: 0 },
 };
 /** Type de charge d'un exercice : réglé par l'utilisateur, sinon deviné d'après le nom. */
-function barOf(name) {
+export function barOf(name) {
   const set = S.settings.bars?.[norm(name)];
   if (set) return set;
   const n = fold(name);
@@ -542,7 +551,7 @@ function barOf(name) {
   return 'none';
 }
 /** Disques par côté (du plus lourd au plus léger) et le reste impossible à faire. */
-function platesFor(total, type) {
+export function platesFor(total, type) {
   const bar = BARS[type]?.w || 0;
   const r2 = (v) => Math.round(v * 100) / 100;   // au centième : 1,25 kg doit rester 1,25
   let side = r2((total - bar) / 2);
@@ -551,15 +560,15 @@ function platesFor(total, type) {
   for (const p of PLATES) while (side >= p - 1e-9) { list.push(p); side = r2(side - p); }
   return { list, rest: side < 0.01 ? 0 : side, bar };
 }
-const plateTxt = (w, type) => { const P = platesFor(w, type); return P.empty ? 'barre seule' : P.list.map(kgP).join(' + ') || '–'; };
-function platesHTML(w, type, big = false) {
+export const plateTxt = (w, type) => { const P = platesFor(w, type); return P.empty ? 'barre seule' : P.list.map(kgP).join(' + ') || '–'; };
+export function platesHTML(w, type, big = false) {
   const P = platesFor(w, type);
   const discs = P.list.map((p) => `<i class="disc d${String(p).replace('.', '_')}" title="${kgP(p)} kg"><b>${kgP(p)}</b></i>`).join('');
   return `<div class="plates ${big ? 'big' : ''}">
     <div class="plate-bar">${P.bar ? '<span class="bar-end"></span>' : ''}${discs || '<span class="small muted">barre seule</span>'}</div>
     <span class="small muted">${P.empty ? '' : `<b class="plate-txt">${P.list.map(kgP).join(' + ')}</b> par côté`}${P.bar ? ` · ${BARS[type].label.toLowerCase()} ${P.bar} kg` : ''}${P.rest > 0 ? ` · manque ${kg(P.rest * 2)} kg` : ''}</span></div>`;
 }
-function openPlates(i) {
+export function openPlates(i) {
   const it = S.active.items[i], cur = barOf(it.name);
   $('#sheet-title').textContent = 'Disques';
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin-top:4px">${esc(it.name)} · ${kg(it.w)} kg</p>
@@ -570,7 +579,7 @@ function openPlates(i) {
   showSheet();
 }
 
-function targetAt(k) {
+export function targetAt(k) {
   const p = [...S.settings.plan].filter((x) => x.date && x.kg).sort((a, b) => a.date.localeCompare(b.date));
   if (!p.length) return null;
   if (k <= p[0].date) return p[0].kg;
@@ -581,13 +590,13 @@ function targetAt(k) {
   return p[p.length - 1].kg;
 }
 
-function avg7(k) {
+export function avg7(k) {
   const from = addDays(k, -6);
   const v = S.weights.filter((w) => w.date >= from && w.date <= k).map((w) => w.kg);
   return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
 }
 
-function weightStatus() {
+export function weightStatus() {
   const k = dk();
   const plan = [...S.settings.plan].sort((a, b) => a.date.localeCompare(b.date));
   const now = avg7(k) ?? [...S.weights].sort((a, b) => a.date.localeCompare(b.date)).pop()?.kg ?? null;
@@ -603,7 +612,7 @@ function weightStatus() {
   return { now, target: t, gap: now != null && t != null ? now - t : null, dir, behind, ahead, drift, start: plan[0], final: plan[plan.length - 1], today: S.weights.find((w) => w.date === k) };
 }
 /** Lecture du poids par rapport au plan : « dans les temps », « 0,8 kg de retard », « stable »… et sa couleur. */
-function weightTxt(W) {
+export function weightTxt(W) {
   if (W.gap == null) return { text: '', tone: '' };
   const g = round1(W.gap);
   if (W.dir === 0) return Math.abs(g) <= 1 ? { text: 'stable', tone: 'good' } : { text: `${g > 0 ? '+' : ''}${kg(g)} kg par rapport au plan`, tone: 'warn' };
@@ -616,38 +625,38 @@ function weightTxt(W) {
    Le statut d'un jour vient du bilan rapide (Atteint / Presque / Non) s'il est donné,
    sinon des repas notés : ≥ 100 % = atteint, ≥ 85 % = presque, en dessous = non (une fois la journée passée). */
 /** Jour affiché dans Nutrition (aujourd'hui par défaut, ou un jour passé à compléter). */
-const fday = () => (UI.foodDay && UI.foodDay < dk() ? UI.foodDay : dk());
-const mealsOf = (d) => S.meals?.[d] || [];
-const kcalOf = (d) => mealsOf(d).reduce((s, m) => s + (m.kcal || 0), 0);
-const protOf = (d) => mealsOf(d).reduce((s, m) => s + (m.p || 0), 0);
-const carbOf = (d) => mealsOf(d).reduce((s, m) => s + (m.c || 0), 0);
-const fatOf = (d) => mealsOf(d).reduce((s, m) => s + (m.f || 0), 0);
-const kcalToday = () => kcalOf(dk());
+export const fday = () => (UI.foodDay && UI.foodDay < dk() ? UI.foodDay : dk());
+export const mealsOf = (d) => S.meals?.[d] || [];
+export const kcalOf = (d) => mealsOf(d).reduce((s, m) => s + (m.kcal || 0), 0);
+export const protOf = (d) => mealsOf(d).reduce((s, m) => s + (m.p || 0), 0);
+export const carbOf = (d) => mealsOf(d).reduce((s, m) => s + (m.c || 0), 0);
+export const fatOf = (d) => mealsOf(d).reduce((s, m) => s + (m.f || 0), 0);
+export const kcalToday = () => kcalOf(dk());
 
 /* ---------- Activités en plus du programme (foot, course, vélo…) ----------
    Notées jour par jour, elles s'ajoutent à l'objectif de calories de ce jour-là. Dépense nette :
    (MET − 1) × poids × durée, MET tirés du Compendium des activités physiques, × l'intensité ressentie.
    On peut aussi taper le chiffre d'une montre : il est pris tel quel. */
-const SPORTS = [
+export const SPORTS = [
   ['walk', 'Marche rapide', 4.3, 'steps'], ['run', 'Course à pied', 9.8, 'steps'], ['bike', 'Vélo', 7.5, 'bike'], ['swim', 'Natation', 7, 'waves'],
   ['foot', 'Football', 7, 'ball'], ['basket', 'Basket, hand, volley', 6.5, 'ball'], ['racket', 'Tennis, padel, badminton', 6.5, 'ball'], ['fight', 'Sport de combat', 9, 'zap'],
   ['hike', 'Randonnée', 6, 'steps'], ['climb', 'Escalade', 7.5, 'up'], ['dance', 'Danse', 5.5, 'heart'], ['yoga', 'Yoga, pilates, étirements', 2.8, 'heart'],
   ['cardio', 'Cardio, HIIT, rameur', 8, 'flame'], ['ski', 'Ski, glisse', 7, 'up'], ['work', 'Travaux, jardinage, déménagement', 4.5, 'dumbbell'],
 ];
-const SPORT = Object.fromEntries(SPORTS.map(([k, name, met, icon]) => [k, { k, name, met, icon }]));
-const INTENSITY = { easy: { name: 'Tranquille', f: 0.75 }, mid: { name: 'Normal', f: 1 }, hard: { name: 'Intense', f: 1.25 } };
-const actsOf = (d) => S.activities?.[d] || [];
-const actKcalOf = (d) => actsOf(d).reduce((s, a) => s + (a.kcal || 0), 0);
+export const SPORT = Object.fromEntries(SPORTS.map(([k, name, met, icon]) => [k, { k, name, met, icon }]));
+export const INTENSITY = { easy: { name: 'Tranquille', f: 0.75 }, mid: { name: 'Normal', f: 1 }, hard: { name: 'Intense', f: 1.25 } };
+export const actsOf = (d) => S.activities?.[d] || [];
+export const actKcalOf = (d) => actsOf(d).reduce((s, a) => s + (a.kcal || 0), 0);
 /** Calories d'une activité : MET × intensité, au poids actuel. */
-function sportKcal(sport, minutes, intensity = 'mid', bodyKg = weightStatus().now || S.settings.plan?.[0]?.kg || 70) {
+export function sportKcal(sport, minutes, intensity = 'mid', bodyKg = weightStatus().now || S.settings.plan?.[0]?.kg || 70) {
   const s = SPORT[sport] || SPORT.cardio;
   return metKcalNet(s.met * (INTENSITY[intensity]?.f || 1), bodyKg, minutes);
 }
-const metKcalNet = (met, bodyKg, minutes) => Math.max(0, Math.round((met - 1) * bodyKg * minutes / 60));
+export const metKcalNet = (met, bodyKg, minutes) => Math.max(0, Math.round((met - 1) * bodyKg * minutes / 60));
 /** Objectif de calories d'un jour : la base + ce que les activités en plus ont brûlé. */
-const kcalGoalOf = (d) => (typeof mamaKcal === 'function' ? mamaKcal(d) ?? S.settings.kcal : S.settings.kcal) + actKcalOf(d);   // grossesse, allaitement : js/mama.js
+export const kcalGoalOf = (d) => (typeof mamaKcal === 'function' ? mamaKcal(d) ?? S.settings.kcal : S.settings.kcal) + actKcalOf(d);   // grossesse, allaitement : js/mama.js
 
-function foodStatus(d) {
+export function foodStatus(d) {
   if (S.food[d]) return S.food[d];
   const ms = mealsOf(d);
   if (!ms.length) return null;
@@ -657,14 +666,14 @@ function foodStatus(d) {
   return d < dk() ? 'no' : null;
 }
 /** Tous les jours avec un statut calories : { date: 'ok' | 'mid' | 'no' } */
-function foodMap() {
+export function foodMap() {
   const out = {};
   for (const d of new Set([...Object.keys(S.food), ...Object.keys(S.meals || {})])) { const v = foodStatus(d); if (v) out[d] = v; }
   return out;
 }
 
 /** Bilan calories des 7 derniers jours (aujourd'hui inclus). */
-function foodWeek(k = dk()) {
+export function foodWeek(k = dk()) {
   const days = [...Array(7)].map((_, i) => addDays(k, i - 6));
   const vals = days.map((d) => foodStatus(d));
   return { days, vals, ok: vals.filter((v) => v === 'ok').length, logged: vals.filter(Boolean).length };
@@ -674,7 +683,7 @@ function foodWeek(k = dk()) {
  * Conseil nutrition automatique, d'après la courbe de poids et la régularité des calories.
  * On ne propose de changer l'objectif qu'au plus une fois toutes les 2 semaines.
  */
-function nutritionAdvice() {
+export function nutritionAdvice(base = nutritionAdviceBase) {
   // cycle (js/cycle.js) : plus de règles depuis 3 mois = jamais de déficit proposé ; rétention d'eau = on ne juge pas la balance
   if (typeof cycleRedFlag === 'function' && cycleRedFlag()) return { tone: 'warn', text: 'Pas de règles depuis plus de 3 mois : parles-en à un médecin. Manger trop peu pour ce que l\'on dépense est une cause fréquente chez les sportives. Forme ne te proposera pas de baisser tes calories.', action: 'cycle-open', label: 'Voir mon cycle' };
   // grossesse, début du post-partum, allaitement : calories fixées par js/mama.js, pas de conseil fondé sur la balance
@@ -684,11 +693,11 @@ function nutritionAdvice() {
     if (g && g.gained < g.lo - 1) return { tone: 'info', text: `Ta prise de poids (${kg(g.gained)} kg) est sous le repère à ce terme (${kg(g.lo)} à ${kg(g.hi)} kg). Parles-en à ta sage-femme, et vérifie que tu manges assez pour ton activité.` };
     return null;
   }
-  const adv = nutritionAdviceBase();
+  const adv = base();
   if (adv?.action === 'kcal-down' && typeof cycleWater === 'function' && cycleWater()) return { tone: 'info', text: 'Ton poids monte, mais tu es dans les jours de rétention d\'eau (avant et au début des règles) : ce n\'est pas du gras. On refait le point après tes règles.' };
   return adv;
 }
-function nutritionAdviceBase() {
+export function nutritionAdviceBase() {
   const W = weightStatus(), F = foodWeek(), st = S.settings;
   const settled = daysBetween(st.kcalSince || '2000-01-01', dk()) >= 14;
   const up = { action: 'kcal-up', label: `Passer à ${st.kcal + 200} kcal` }, down = { action: 'kcal-down', label: `Passer à ${st.kcal - 150} kcal` };
@@ -708,7 +717,7 @@ function nutritionAdviceBase() {
 }
 
 /** Évolution de chaque exercice : charge de la 1re séance → charge prescrite aujourd'hui. */
-function progressList() {
+export function progressList() {
   const first = new Map();
   for (const s of S.sessions) for (const r of s.results) if (r.w && !first.has(norm(r.name))) first.set(norm(r.name), r.w);
   const seen = new Set(), out = [];

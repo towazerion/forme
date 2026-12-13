@@ -1,4 +1,9 @@
-'use strict';
+import { feedPhotoWipe, weekCounts } from './amis.ts';
+import { S, addDays, dk, groupOf, round1, uid, weekStart } from './core.ts';
+import { challengeValue, cleanStr, myName, profileSummary, social } from './social.ts';
+import { sessionRecords, sessionSets } from './stats.ts';
+import { photoWipe } from './sync.ts';
+
 /* Forme · cloud.js : comptes et social en ligne (Supabase) : la connexion au serveur. Les écrans sont dans friends.js, la sauvegarde dans sync.js.
    Tant que CLOUD.url et CLOUD.key sont vides, rien ne part du téléphone : l'app reste 100 % locale.
    Pas de bibliothèque : on parle directement aux API de Supabase (Auth et REST) avec fetch. Ça marche pareil
@@ -12,7 +17,7 @@
 
 /** Adresse du projet et clé publique (« anon » ou « publishable ») : Supabase › Project Settings › API.
     Elles sont publiques par nature : la sécurité vient des règles du schéma, pas du secret de la clé. */
-const CLOUD = { url: 'https://oqdaseaorgoovhmfyvpz.supabase.co', key: 'sb_publishable_iwXBjA2jBN4RSPFJe_J8vg_9Gduyy-k',
+export const CLOUD = { url: 'https://oqdaseaorgoovhmfyvpz.supabase.co', key: 'sb_publishable_iwXBjA2jBN4RSPFJe_J8vg_9Gduyy-k',
   // Connexion Google : identifiant client OAuth « Application Web » (Google Cloud › Identifiants), public lui aussi.
   // Vide : le bouton Google n'apparaît pas.
   google: '931958091302-dipbi9m0tdj4uk5al696utkmldtf4snb.apps.googleusercontent.com',
@@ -21,16 +26,16 @@ const CLOUD = { url: 'https://oqdaseaorgoovhmfyvpz.supabase.co', key: 'sb_publis
   // Compte obligatoire ? Pour l'instant non (les testeurs sans compte Google ne sont pas bloqués) : l'écran de connexion
   // propose « Continuer sans compte », et seules les fonctions en ligne (amis, sauvegarde) demandent un compte.
   required: false };
-const CLOUD_STORE = 'forme.cloud';
-const cloudOn = () => !!(CLOUD.url && CLOUD.key);
+export const CLOUD_STORE = 'forme.cloud';
+export const cloudOn = () => !!(CLOUD.url && CLOUD.key);
 
 /** Ce qui part pour le résumé vu par les amis : rang, régularité, records, badges, date de la dernière séance.
     Aucune charge (ni tonnage, ni force max) : celles-là ne partent que dans un lien « Mon résumé » envoyé soi-même.
     Le serveur n'accepte de toute façon que les clés de put_summary (supabase/schema.sql). */
-const SUMMARY_KEYS = ['lp', 'total', 'm28', 'ws', 'rec', 'bd', 'last', 'pw', 'wk', 'w0'];
+export const SUMMARY_KEYS = ['lp', 'total', 'm28', 'ws', 'rec', 'bd', 'last', 'pw', 'wk', 'w0'];
 // pw : séances prévues par semaine ; wk : séances faites, semaine en cours puis les 9 d'avant ; w0 : lundi de la semaine en cours
 // (séries à deux et classement de la semaine, js/amis.js)
-function cloudSummary(p = profileSummary()) {
+export function cloudSummary(p = profileSummary()) {
   const o = {};
   p = { ...p, pw: S.settings.perWeek || 3, wk: weekCounts(), w0: weekStart(dk()) };
   for (const k of SUMMARY_KEYS) if (p[k] !== undefined) o[k] = p[k];
@@ -38,22 +43,22 @@ function cloudSummary(p = profileSummary()) {
 }
 
 /* ---------- État local : session, file d'envoi, dernières données reçues ---------- */
-function cloudState() {
+export function cloudState() {
   let o = null;
   try { o = JSON.parse(localStorage.getItem(CLOUD_STORE)); } catch (e) { /* illisible : on repart de zéro */ }
   if (!o || typeof o !== 'object') o = {};
   if (!Array.isArray(o.queue)) o.queue = [];
   return o;
 }
-function cloudPut(o) { try { localStorage.setItem(CLOUD_STORE, JSON.stringify(o)); } catch (e) { /* stockage plein */ } }
+export function cloudPut(o) { try { localStorage.setItem(CLOUD_STORE, JSON.stringify(o)); } catch (e) { /* stockage plein */ } }
 /** Compte connecté sur ce téléphone : { id, email } ou null. */
-const cloudUser = () => (cloudOn() && cloudState().session?.user?.id ? cloudState().session.user : null);
+export const cloudUser = () => (cloudOn() && cloudState().session?.user?.id ? cloudState().session.user : null);
 
 /* ---------- Erreurs : un code court, traduit pour l'écran ---------- */
-class CloudError extends Error {
+export class CloudError extends Error {
   constructor(status, code, msg) { super(msg || code); this.status = status; this.code = code; }
 }
-const CLOUD_MSG = {
+export const CLOUD_MSG = {
   cloud_off: 'Le mode en ligne n\'est pas encore ouvert.',
   offline: 'Pas de réseau. Réessaie dans un moment.',
   not_signed_in: 'Connecte-toi d\'abord.',
@@ -75,8 +80,8 @@ const CLOUD_MSG = {
   google_off: 'La connexion Google n\'est pas encore ouverte : utilise ton e-mail.',
   google_fail: 'Connexion Google impossible. Réessaie, ou utilise ton e-mail.',
 };
-const cloudMsg = (e) => CLOUD_MSG[e?.code] || 'Le serveur ne répond pas comme prévu.';
-function cloudCode(status, data) {
+export const cloudMsg = (e) => CLOUD_MSG[e?.code] || 'Le serveur ne répond pas comme prévu.';
+export function cloudCode(status, data) {
   const m = String((data && (data.message || data.msg || data.error_description || data.error_code || data.error)) || '');
   if (/^[a-z_]{3,30}$/.test(m) && CLOUD_MSG[m]) return m;                              // erreur levée par schema.sql
   if (status === 429 || /rate.?limit/i.test(m)) return 'rate_limit';
@@ -88,7 +93,7 @@ function cloudCode(status, data) {
 }
 
 /* ---------- Requêtes ---------- */
-async function cloudFetch(path, { method = 'GET', body, raw, blob = false, auth = true, headers = {} } = {}) {   // raw : fichier à envoyer ; blob : fichier à recevoir
+export async function cloudFetch(path, { method = 'GET', body, raw, blob = false, auth = true, headers = {} } = {}) {   // raw : fichier à envoyer ; blob : fichier à recevoir
   if (!cloudOn()) throw new CloudError(0, 'cloud_off');
   const bearer = auth ? await cloudToken() : CLOUD.key;
   let res;
@@ -107,27 +112,27 @@ async function cloudFetch(path, { method = 'GET', body, raw, blob = false, auth 
   return data;
 }
 /** Appelle une fonction d'écriture du schéma (put_summary, request_friend…). */
-const cloudRpc = (fn, args = {}) => cloudFetch(`/rest/v1/rpc/${fn}`, { method: 'POST', body: args });
+export const cloudRpc = (fn, args = {}) => cloudFetch(`/rest/v1/rpc/${fn}`, { method: 'POST', body: args });
 /** Lit une table (les règles du schéma ne renvoient que ce qu'on a le droit de voir). */
-const cloudGet = (table, query = 'select=*') => cloudFetch(`/rest/v1/${table}?${query}`);
+export const cloudGet = (table, query = 'select=*') => cloudFetch(`/rest/v1/${table}?${query}`);
 
 /* ---------- Connexion par code e-mail ---------- */
-const cleanEmail = (s) => String(s || '').trim().toLowerCase();
-const validEmail = (s) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail(s));
+export const cleanEmail = (s) => String(s || '').trim().toLowerCase();
+export const validEmail = (s) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail(s));
 
 /** 1re étape : Supabase envoie un code à 6 chiffres (le compte est créé s'il n'existe pas). */
-function cloudSendCode(email) {
+export function cloudSendCode(email) {
   if (!validEmail(email)) return Promise.reject(new CloudError(0, 'bad_email'));
   return cloudFetch('/auth/v1/otp', { method: 'POST', body: { email: cleanEmail(email), create_user: true }, auth: false });
 }
 /** 2e étape : le code tapé ouvre la session, puis le profil est créé (ou son prénom mis à jour). */
-async function cloudVerify(email, code, name = myName()) {   // name null : se reconnecter sans changer de pseudo
+export async function cloudVerify(email, code, name = myName()) {   // name null : se reconnecter sans changer de pseudo
   const d = await cloudFetch('/auth/v1/verify', { method: 'POST', body: { type: 'email', email: cleanEmail(email), token: String(code || '').replace(/\D/g, '') }, auth: false });
   return cloudFinishSignIn(d, name);
 }
 /** Session ouverte (code e-mail ou Google) : on la range, puis le profil est repris, ou créé s'il n'existe pas.
     name : pseudo à imposer. null : garder celui du compte ; s'il n'y en a pas encore, prendre fallback. */
-async function cloudFinishSignIn(d, name, fallback = '') {
+export async function cloudFinishSignIn(d, name, fallback = '') {
   cloudSaveSession(d);
   const known = name ? null : (await cloudGet('profiles', `select=id,name,code&id=eq.${cloudUser().id}`).catch(() => []))[0];
   const p = known || await cloudRpc('set_profile', { p_name: cleanStr(name || fallback || myName() || 'Moi', 20) || 'Moi' });
@@ -140,13 +145,13 @@ async function cloudFinishSignIn(d, name, fallback = '') {
    ce qui marche aussi dans l'app installée sur l'écran d'accueil. Google renvoie un jeton signé (JWT) que Supabase
    vérifie et échange contre une session. Le « nonce » empêche de rejouer un jeton volé : Google reçoit son empreinte,
    Supabase la valeur d'origine. */
-async function cloudNonce() {
+export async function cloudNonce() {
   const raw = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
   const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw)));
   return { raw, hashed: Array.from(h, (b) => b.toString(16).padStart(2, '0')).join('') };
 }
 /** Prénom inscrit dans le jeton Google (pour proposer un pseudo à un nouveau compte). Rien d'autre n'en est lu. */
-function googleName(jwt) {
+export function googleName(jwt) {
   try {
     const b = String(jwt).split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
     const p = JSON.parse(decodeURIComponent(escape(atob(b + '='.repeat((4 - b.length % 4) % 4)))));
@@ -154,11 +159,11 @@ function googleName(jwt) {
   } catch (e) { return ''; }
 }
 /** typed : pseudo tapé sur l'écran de compte (sinon le prénom Google). Un compte existant garde toujours le sien. */
-async function cloudGoogle(idToken, nonce, typed = '') {
+export async function cloudGoogle(idToken, nonce, typed = '') {
   const d = await cloudFetch('/auth/v1/token?grant_type=id_token', { method: 'POST', body: { provider: 'google', id_token: idToken, nonce }, auth: false });
   return cloudFinishSignIn(d, null, typed || googleName(idToken));
 }
-function cloudSaveSession(d, prev = null) {
+export function cloudSaveSession(d, prev = null) {
   if (!d || !d.access_token || !d.refresh_token) throw new CloudError(0, 'bad_code');
   const o = cloudState();
   const user = d.user ? { id: d.user.id, email: d.user.email } : prev?.user || null;
@@ -167,8 +172,8 @@ function cloudSaveSession(d, prev = null) {
   return o.session;
 }
 /** Jeton valide pour la prochaine requête ; renouvelé une minute avant son expiration (une seule fois à la fois). */
-let cloudRefreshing = null;
-async function cloudToken() {
+export let cloudRefreshing = null;
+export async function cloudToken() {
   const s = cloudState().session;
   if (!s) throw new CloudError(401, 'not_signed_in');
   if (Date.now() < s.exp - 60e3) return s.access;
@@ -184,18 +189,18 @@ async function cloudToken() {
 }
 /** Oublie la session sur ce téléphone, et tout ce qui appartenait à ce compte : file d'envoi, code de récupération
     (un autre compte connecté ensuite ne doit jamais chiffrer avec), état de la sauvegarde. */
-function cloudForget() {
+export function cloudForget() {
   const o = cloudState();
   for (const k of ['session', 'profile', 'cache', 'rc', 'rcAck', 'vaultLocked', 'backupAt', 'backupErr', 'seenAt', 'sharedOnce', 'restoring', 'photoDel']) delete o[k];
   o.queue = [];
   cloudPut(o);
 }
-async function cloudSignOut() {
+export async function cloudSignOut() {
   try { await cloudFetch('/auth/v1/logout', { method: 'POST' }); } catch (e) { /* hors ligne : on oublie quand même */ }
   cloudForget();
 }
 /** Supprime le compte et tout ce qui est en ligne (RGPD). Les données du téléphone restent. */
-async function cloudDeleteAccount() {
+export async function cloudDeleteAccount() {
   await photoWipe();
   await feedPhotoWipe();
   await cloudRpc('delete_me');
@@ -205,7 +210,7 @@ async function cloudDeleteAccount() {
 /* ---------- File d'envoi : ce qui peut attendre le réseau (résumé, scores, fil) ----------
    Gardée dans forme.cloud, envoyée dès que possible, dans l'ordre. Une même clé remplace l'envoi précédent
    (inutile d'envoyer trois résumés de suite). Un refus définitif du serveur retire l'envoi ; une panne le garde. */
-function cloudQueue(fn, args, key = '') {
+export function cloudQueue(fn, args, key = '') {
   if (!cloudUser()) return false;
   const o = cloudState();
   if (key) o.queue = o.queue.filter((q) => q.key !== key);
@@ -215,8 +220,8 @@ function cloudQueue(fn, args, key = '') {
   cloudFlush();
   return true;
 }
-let cloudFlushing = null;
-function cloudFlush() {
+export let cloudFlushing = null;
+export function cloudFlush() {
   if (!cloudUser()) return Promise.resolve(0);
   if (cloudFlushing) return cloudFlushing;
   cloudFlushing = (async () => {
@@ -237,11 +242,11 @@ function cloudFlush() {
 }
 
 /* ---------- Ce que l'app envoie ---------- */
-const cloudPushSummary = () => cloudQueue('put_summary', { p_data: cloudSummary() }, 'summary');
+export const cloudPushSummary = () => cloudQueue('put_summary', { p_data: cloudSummary() }, 'summary');
 
 /** Ligne de fil après une séance : son nom, sa durée, le nombre de séries et de records. Jamais les charges
     ni le détail des exercices. « u » : l'identifiant de la séance sur le téléphone (pour pouvoir la retirer). */
-function cloudSessionEvent(s) {
+export function cloudSessionEvent(s) {
   if (!s) return null;
   const min = Math.max(1, Math.round((s.duration || 0) / 60)), u = String(s.id || '').slice(0, 24);
   if (s.cardio) return { kind: 'cardio', data: { n: cleanStr(s.name, 40), min, km: s.cardio.km ? round1(s.cardio.km) : undefined, u } };
@@ -250,12 +255,12 @@ function cloudSessionEvent(s) {
   const rn = s.results.filter((r) => r.record).map((r) => cleanStr(r.name, 60)).slice(0, 3);
   return { kind: 'session', data: { n: cleanStr(s.name, 40), min, sets: sessionSets(s), rec: sessionRecords(s), g, rn: rn.length ? rn : undefined, u } };
 }
-function cloudPostSession(s) {
+export function cloudPostSession(s) {
   const ev = cloudSessionEvent(s);
   return ev ? cloudQueue('post_event', { p_kind: ev.kind, p_data: ev.data }, `ev:${ev.data.u}`) : false;
 }
 /** « Ne pas partager » : encore dans la file → on l'en retire ; déjà parti → on demande au serveur de l'effacer. */
-function cloudUnpost(id) {
+export function cloudUnpost(id) {
   const o = cloudState(), key = `ev:${String(id).slice(0, 24)}`, before = o.queue.length;
   o.queue = o.queue.filter((q) => q.key !== key);
   cloudPut(o);
@@ -263,18 +268,18 @@ function cloudUnpost(id) {
   return cloudQueue('delete_event', { p_u: String(id).slice(0, 24) }, `del:${key}`);
 }
 /** Défis : le défi lui-même (une fois), puis mon score (remplacé à chaque envoi). */
-function cloudPushChallenge(c) {
+export function cloudPushChallenge(c) {
   if (!cloudQueue('put_challenge', { p_id: c.id, p_t: c.t, p_g: c.g, p_s: c.s, p_e: c.e, p_n: c.n, p_x: c.x || '', p_team: !!c.team }, `ch:${c.id}`)) return false;
   return cloudQueue('set_score', { p_id: c.id, p_value: challengeValue(c) }, `score:${c.id}`);
 }
 /** Mes scores de défis en ligne, après une séance (seulement les défis déjà envoyés). */
-function cloudPushScores() {
+export function cloudPushScores() {
   for (const c of social().challenges) if (c.online && dk() <= addDays(c.e, 1)) cloudQueue('set_score', { p_id: c.id, p_value: challengeValue(c) }, `score:${c.id}`);
 }
 
 /* ---------- Ce que l'app lit ---------- */
 /** Amis et demandes, avec leurs résumés : [{ id, name, code, status: 'friend' | 'sent' | 'received', sum, at }]. */
-function cloudFriendList(me, links, people, sums) {
+export function cloudFriendList(me, links, people, sums) {
   const who = new Map((people || []).map((p) => [p.id, p])), sum = new Map((sums || []).map((s) => [s.user_id, s]));
   return (links || []).map((l) => {
     const other = l.a === me ? l.b : l.a, p = who.get(other) || {}, s = sum.get(other);
@@ -282,7 +287,7 @@ function cloudFriendList(me, links, people, sums) {
     return { id: other, name: p.name || 'Un ami', code: p.code || '', status, sum: s ? s.data : null, at: s ? s.updated_at : null };
   }).sort((x, y) => ['received', 'friend', 'sent'].indexOf(x.status) - ['received', 'friend', 'sent'].indexOf(y.status) || x.name.localeCompare(y.name, 'fr'));
 }
-async function cloudFriends() {
+export async function cloudFriends() {
   const me = cloudUser()?.id;
   if (!me) throw new CloudError(401, 'not_signed_in');
   const [links, people, sums] = await Promise.all([
@@ -294,27 +299,27 @@ async function cloudFriends() {
   const o = cloudState(); o.cache = { ...(o.cache || {}), friends: list, at: Date.now() }; cloudPut(o);
   return list;
 }
-const cloudAddFriend = (code) => cloudRpc('request_friend', { p_code: String(code || '').trim().toUpperCase() });
-const cloudAnswerFriend = (id, yes) => cloudRpc('respond_friend', { p_other: id, p_accept: !!yes });
-const cloudRemoveFriend = (id) => cloudRpc('remove_friend', { p_other: id });
+export const cloudAddFriend = (code) => cloudRpc('request_friend', { p_code: String(code || '').trim().toUpperCase() });
+export const cloudAnswerFriend = (id, yes) => cloudRpc('respond_friend', { p_other: id, p_accept: !!yes });
+export const cloudRemoveFriend = (id) => cloudRpc('remove_friend', { p_other: id });
 /** Fil des amis (et le mien), du plus récent au plus ancien. */
-const cloudFeed = (limit = 50) => cloudGet('feed', `select=id,user_id,kind,data,created_at&order=created_at.desc&limit=${Math.min(200, Math.max(1, limit | 0))}`);
+export const cloudFeed = (limit = 50) => cloudGet('feed', `select=id,user_id,kind,data,created_at&order=created_at.desc&limit=${Math.min(200, Math.max(1, limit | 0))}`);
 /** Classement d'un défi : [{ user_id, value, updated_at }], du meilleur au moins bon. */
-const cloudBoard = (id) => cloudGet('challenge_members', `select=user_id,value,updated_at&challenge_id=eq.${encodeURIComponent(id)}&order=value.desc`);
-const cloudJoinChallenge = (id) => cloudRpc('join_challenge', { p_id: id });
+export const cloudBoard = (id) => cloudGet('challenge_members', `select=user_id,value,updated_at&challenge_id=eq.${encodeURIComponent(id)}&order=value.desc`);
+export const cloudJoinChallenge = (id) => cloudRpc('join_challenge', { p_id: id });
 /** Encouragements visibles : reçus, donnés, et ceux des autres sur le fil de mes amis. */
-const cloudCheers = () => cloudGet('cheers', 'select=event_id,from_user,to_user,kind,created_at&order=created_at.desc&limit=500');
-const cloudCheer = (eventId, kind) => cloudRpc('cheer', { p_event: eventId, p_kind: kind });
+export const cloudCheers = () => cloudGet('cheers', 'select=event_id,from_user,to_user,kind,created_at&order=created_at.desc&limit=500');
+export const cloudCheer = (eventId, kind) => cloudRpc('cheer', { p_event: eventId, p_kind: kind });
 /** Relances reçues et envoyées (30 derniers jours au plus, nettoyées par le serveur). */
-const cloudNudges = () => cloudGet('nudges', 'select=id,from_user,to_user,created_at&order=created_at.desc&limit=100');
-const cloudNudge = (id) => cloudRpc('nudge', { p_other: id });
-const cloudBlock = (id) => cloudRpc('block_user', { p_other: id });
+export const cloudNudges = () => cloudGet('nudges', 'select=id,from_user,to_user,created_at&order=created_at.desc&limit=100');
+export const cloudNudge = (id) => cloudRpc('nudge', { p_other: id });
+export const cloudBlock = (id) => cloudRpc('block_user', { p_other: id });
 /** Défis en ligne que je peux voir : les miens, ceux où je suis, ceux lancés par mes amis. */
-const cloudChallenges = () => cloudGet('challenges', 'select=id,owner,t,g,s,e,n,x,team,created_at&order=e.desc&limit=100');
-const cloudMembers = () => cloudGet('challenge_members', 'select=challenge_id,user_id,value,updated_at&limit=1000');
+export const cloudChallenges = () => cloudGet('challenges', 'select=id,owner,t,g,s,e,n,x,team,created_at&order=e.desc&limit=100');
+export const cloudMembers = () => cloudGet('challenge_members', 'select=challenge_id,user_id,value,updated_at&limit=1000');
 
 /** Tout ce que l'écran Amis montre, en une fois, gardé en cache pour l'affichage hors ligne. */
-async function cloudRefresh() {
+export async function cloudRefresh() {
   const me = cloudUser()?.id;
   if (!me) throw new CloudError(401, 'not_signed_in');
   const [links, people, sums, feed, cheers, nudges, chs, members] = await Promise.all([
@@ -329,18 +334,18 @@ async function cloudRefresh() {
   const o = cloudState(); o.cache = cache; if (cache.me) o.profile = cache.me; cloudPut(o);
   return cache;
 }
-const cloudCache = () => cloudState().cache || null;
+export const cloudCache = () => cloudState().cache || null;
 
 /* Guildes */
-const cloudGuilds = () => cloudGet('guilds', 'select=id,name,code,owner,created_at&order=created_at');
-const cloudGuildMembers = (id) => cloudGet('guild_members', `select=user_id,role,joined_at&guild_id=eq.${encodeURIComponent(id)}&order=joined_at`);
-const cloudCreateGuild = (name) => cloudRpc('create_guild', { p_name: String(name || '').trim() });
-const cloudJoinGuild = (code) => cloudRpc('join_guild', { p_code: String(code || '').trim().toUpperCase() });
-const cloudLeaveGuild = (id) => cloudRpc('leave_guild', { p_id: id });
-const cloudReport = (target, guild = null, reason = '') => cloudRpc('report', { p_target: target, p_guild: guild, p_reason: String(reason).slice(0, 200) });
+export const cloudGuilds = () => cloudGet('guilds', 'select=id,name,code,owner,created_at&order=created_at');
+export const cloudGuildMembers = (id) => cloudGet('guild_members', `select=user_id,role,joined_at&guild_id=eq.${encodeURIComponent(id)}&order=joined_at`);
+export const cloudCreateGuild = (name) => cloudRpc('create_guild', { p_name: String(name || '').trim() });
+export const cloudJoinGuild = (code) => cloudRpc('join_guild', { p_code: String(code || '').trim().toUpperCase() });
+export const cloudLeaveGuild = (id) => cloudRpc('leave_guild', { p_id: id });
+export const cloudReport = (target, guild = null, reason = '') => cloudRpc('report', { p_target: target, p_guild: guild, p_reason: String(reason).slice(0, 200) });
 
 /* ---------- Démarrage : envoie ce qui attendait, et de nouveau quand le réseau revient ---------- */
-function cloudBoot() {
+export function cloudBoot() {
   if (!cloudOn()) return false;
   try { addEventListener('online', () => cloudFlush()); } catch (e) { /* hors navigateur */ }
   if (cloudUser()) cloudPushSummary();

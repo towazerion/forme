@@ -1,22 +1,21 @@
-'use strict';
 /* Forme · qr.js : QR code dessiné par l'app elle-même (aucune dépendance, aucun service en ligne).
    Norme ISO/IEC 18004 : mode octets, correction d'erreurs de niveau L, versions 1 à 20 (jusqu'à ~850 caractères).
    Sert à montrer un défi ou un résumé à un ami qui le scanne avec son téléphone.
    Les fichiers js/*.js se chargent dans l'ordre d'index.html et partagent leurs variables. */
 
 // Par version (1 à 20), au niveau L : octets de correction par bloc, et nombre de blocs.
-const QR_ECC = [7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28];
-const QR_BLOCKS = [1, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 4, 4, 4, 6, 6, 6, 6, 7, 8];
-const QR_MAX = 20;
+export const QR_ECC = [7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28];
+export const QR_BLOCKS = [1, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 4, 4, 4, 6, 6, 6, 6, 7, 8];
+export const QR_MAX = 20;
 /** Nombre de cases qui portent des données (hors repères) pour une version. */
-function qrRawBits(v) {
+export function qrRawBits(v) {
   let r = (16 * v + 128) * v + 64;
   if (v >= 2) { const n = Math.floor(v / 7) + 2; r -= (25 * n - 10) * n - 55; if (v >= 7) r -= 36; }
   return r;
 }
-const qrDataBytes = (v) => Math.floor(qrRawBits(v) / 8) - QR_ECC[v - 1] * QR_BLOCKS[v - 1];
+export const qrDataBytes = (v) => Math.floor(qrRawBits(v) / 8) - QR_ECC[v - 1] * QR_BLOCKS[v - 1];
 /** Centres des petits repères d'alignement. */
-function qrAlign(v) {
+export function qrAlign(v) {
   if (v === 1) return [];
   const n = Math.floor(v / 7) + 2, step = Math.ceil((v * 4 + 4) / (n * 2 - 2)) * 2, out = [6];
   for (let pos = v * 4 + 10; out.length < n; pos -= step) out.splice(1, 0, pos);
@@ -24,12 +23,12 @@ function qrAlign(v) {
 }
 
 /* Correction d'erreurs Reed-Solomon, dans le corps fini GF(256) de polynôme 0x11D. */
-function gfMul(x, y) {
+export function gfMul(x, y) {
   let z = 0;
   for (let i = 7; i >= 0; i--) { z = (z << 1) ^ ((z >>> 7) * 0x11d); z ^= ((y >>> i) & 1) * x; }
   return z;
 }
-function rsRemainder(data, degree) {
+export function rsRemainder(data, degree) {
   const div = Array(degree).fill(0); div[degree - 1] = 1;
   let root = 1;
   for (let i = 0; i < degree; i++) {
@@ -41,16 +40,16 @@ function rsRemainder(data, degree) {
   return res;
 }
 /** Les 15 bits de format (niveau L + numéro de masque), protégés par un code BCH. */
-function qrFormatBits(mask) {
+export function qrFormatBits(mask) {
   const d = (1 << 3) | mask;
   let rem = d;
   for (let i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
   return ((d << 10) | rem) ^ 0x5412;
 }
-const QR_MASKS = [(x, y) => (x + y) % 2, (x, y) => y % 2, (x) => x % 3, (x, y) => (x + y) % 3, (x, y) => (Math.floor(x / 3) + Math.floor(y / 2)) % 2,
+export const QR_MASKS = [(x, y) => (x + y) % 2, (x, y) => y % 2, (x) => x % 3, (x, y) => (x + y) % 3, (x, y) => (Math.floor(x / 3) + Math.floor(y / 2)) % 2,
   (x, y) => ((x * y) % 2) + ((x * y) % 3), (x, y) => (((x * y) % 2) + ((x * y) % 3)) % 2, (x, y) => (((x + y) % 2) + ((x * y) % 3)) % 2];
 /** Note un masque : moins il y a de longues lignes, de pavés unis et de déséquilibre noir/blanc, plus il se lit bien. */
-function qrPenalty(M) {
+export function qrPenalty(M) {
   const n = M.length;
   let p = 0, dark = 0;
   for (let a = 0; a < n; a++) for (const line of [M[a], M.map((r) => r[a])]) {
@@ -65,7 +64,7 @@ function qrPenalty(M) {
 }
 
 /** Matrice du QR code (1 = case noire), ou null si le texte est trop long. */
-function qrMatrix(text) {
+export function qrMatrix(text) {
   const bytes = [...new TextEncoder().encode(String(text))];
   const need = (v) => 4 + (v < 10 ? 8 : 16) + bytes.length * 8;
   let ver = 1;
@@ -138,7 +137,7 @@ function qrMatrix(text) {
 }
 
 /** QR code en SVG : toujours noir sur blanc (même en thème sombre), avec sa marge blanche réglementaire. */
-function qrSvg(text) {
+export function qrSvg(text) {
   const M = qrMatrix(text);
   if (!M) return '';
   const n = M.length;

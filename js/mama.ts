@@ -1,4 +1,10 @@
-'use strict';
+import { $, S, UI, addDays, daysBetween, dk, esc, fmtDate, kg, round1, save, weightStatus } from './core.ts';
+import { cyLogOf, cyc, cycleOn } from './cycle.ts';
+import { GOALS, nutritionFor, profileOf } from './plan.ts';
+import { render } from './render.ts';
+import { roundTo } from './session.ts';
+import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
+
 /* Forme · mama.js : grossesse et après l'accouchement (post-partum).
    Deux modes du suivi du cycle (js/cycle.js, S.cycle.mode) : 'preg' (enceinte) et 'post' (après l'accouchement).
    Données : S.cycle.preg = { due: terme prévu (AAAA-MM-JJ) } · S.cycle.post = { birth, csec, breast, ok, reset } ·
@@ -15,16 +21,16 @@
      (charges d'avant × 0,7 à la première séance, une série de moins), sauts et course pas avant 12 semaines.
      Allaitement : supplément de calories, perte de poids lente seulement. */
 
-const MAMA_MODES = ['preg', 'post'];
-const PREG_DAYS = 280;   // terme : 40 semaines d'aménorrhée (SA) après le début des dernières règles
+export const MAMA_MODES = ['preg', 'post'];
+export const PREG_DAYS = 280;   // terme : 40 semaines d'aménorrhée (SA) après le début des dernières règles
 
 /* ---------- Données ---------- */
-const mamaOn = () => cycleOn() && MAMA_MODES.includes(cyc().mode);
-const pregOf = () => { const c = cyc(); if (!c.preg || typeof c.preg !== 'object') c.preg = {}; return c.preg; };
-const postOf = () => { const c = cyc(); if (!c.post || typeof c.post !== 'object') c.post = {}; return c.post; };
+export const mamaOn = () => cycleOn() && MAMA_MODES.includes(cyc().mode);
+export const pregOf = () => { const c = cyc(); if (!c.preg || typeof c.preg !== 'object') c.preg = {}; return c.preg; };
+export const postOf = () => { const c = cyc(); if (!c.post || typeof c.post !== 'object') c.post = {}; return c.post; };
 
 /** Grossesse au jour k : semaines d'aménorrhée (SA), trimestre, jours restants. null sans terme connu. */
-function pregInfo(k = dk()) {
+export function pregInfo(k = dk()) {
   if (!cycleOn() || cyc().mode !== 'preg') return null;
   const due = pregOf().due;
   if (!due) return { due: null };
@@ -38,7 +44,7 @@ function pregInfo(k = dk()) {
 /** Après l'accouchement : semaines depuis la naissance et étape de reprise.
     rest : avant 6 semaines, ou tant que la consultation postnatale n'a pas donné le feu vert · rebuild : muscu reprise,
     pas encore d'impacts · run : à partir de 12 semaines, course et sauts possibles si aucun symptôme · done : après 1 an. */
-function postInfo(k = dk()) {
+export function postInfo(k = dk()) {
   if (!cycleOn() || cyc().mode !== 'post') return null;
   const P = postOf();
   if (!P.birth) return { birth: null };
@@ -47,7 +53,7 @@ function postInfo(k = dk()) {
   return { birth: P.birth, days, wk, stage, csec: !!P.csec, breast: !!P.breast, ok: !!P.ok };
 }
 
-const POST_STAGES = {
+export const POST_STAGES = {
   rest: { name: 'Récupération', body: 'Les premières semaines : repos, marche qui s\'allonge peu à peu, respiration et périnée. La muscu attend le feu vert de la consultation postnatale (vers 6 à 8 semaines).' },
   rebuild: { name: 'Reprise en douceur', body: 'Muscu reprise avec des charges plus légères qui remontent séance après séance. Pas encore de course ni de sauts : le périnée se renforce d\'abord.' },
   run: { name: 'Retour aux impacts', body: 'Course et sauts possibles, progressivement, si tu n\'as ni fuites, ni sensation de pesanteur, ni douleur. Sinon, un ou une kiné spécialisée en périnée t\'aidera.' },
@@ -56,26 +62,26 @@ const POST_STAGES = {
 
 /* ---------- Séance ---------- */
 /** La séance du jour passe-t-elle en version douce d'office ? Après l'accouchement, tant que les impacts ne sont pas repris. */
-function mamaSoft(k = dk()) {
+export function mamaSoft(k = dk()) {
   const I = postInfo(k);
   return !!(I && I.birth && (I.stage === 'rest' || I.stage === 'rebuild'));
 }
 /** Pendant la grossesse (et avant le feu vert postnatal) : les charges ne montent plus. */
-function mamaHold(k = dk()) {
+export function mamaHold(k = dk()) {
   const G = pregInfo(k);
   if (G) return true;
   const I = postInfo(k);
   return !!(I && I.birth && I.stage === 'rest');
 }
 /** Première séance après la naissance : on repart à 70 % des charges d'avant (une seule fois). */
-function mamaReset(k = dk()) {
+export function mamaReset(k = dk()) {
   const I = postInfo(k);
   return !!(I && I.birth && !postOf().reset && I.stage !== 'done');
 }
 
 /* Exercices à adapter. Repères : OMS 2020 (pas d'exercice sur le dos après le 1er trimestre ; sports avec risque de
    chute), recommandation canadienne 2019, et le bon sens du ventre qui grossit (équilibre, abdos en flexion). */
-const MAMA_FLAGS = [
+export const MAMA_FLAGS = [
   { re: /couché|barre au front|écarté haltères|pullover haltère|dead bug|allongé|glute bridge|pont fessier|floor press/i, preg: 13,
     txt: 'Sur le dos : à partir du 2e trimestre, fais-le sur un banc incliné (30 à 45°), assise ou sur le côté. Arrête si la tête tourne.' },
   { re: /crunch|relevés de jambes|abdominal machine|sit-up|v-up|russian twist/i, preg: 14, post: 'rebuild',
@@ -88,7 +94,7 @@ const MAMA_FLAGS = [
     txt: 'Charge lourde : garde 2 ou 3 répétitions en réserve, souffle pendant l\'effort, ne bloque pas ta respiration.' },
 ];
 /** Conseil pour un exercice selon la grossesse ou le post-partum (ou ''). */
-function mamaNote(name, k = dk()) {
+export function mamaNote(name, k = dk()) {
   const G = pregInfo(k), I = postInfo(k);
   for (const f of MAMA_FLAGS) {
     if (!f.re.test(name)) continue;
@@ -102,9 +108,9 @@ function mamaNote(name, k = dk()) {
    Grossesse : besoins d'avant + supplément par trimestre (IOM 2005/2009 : 0, +340, +452 kcal/j ; l'EFSA donne
    +70, +260, +500). Allaitement : +330 kcal/j les 6 premiers mois, +400 ensuite (IOM : le lait coûte ~500 kcal, une
    partie vient des réserves de la grossesse). Pas de déficit pendant la grossesse ni les 6 premières semaines. */
-const PREG_KCAL = [0, 0, 340, 452];
+export const PREG_KCAL = [0, 0, 340, 452];
 /** Calories du jour imposées par la grossesse ou l'allaitement (null : l'objectif habituel s'applique). */
-function mamaKcal(k = dk()) {
+export function mamaKcal(k = dk()) {
   if (!mamaOn()) return null;
   const G = pregInfo(k), I = postInfo(k);
   const w0 = (G ? pregOf().w0 : postOf().w0) || weightStatus().now || S.settings.plan?.[0]?.kg;
@@ -120,14 +126,14 @@ function mamaKcal(k = dk()) {
 
 /* Prise de poids pendant la grossesse : repères IOM 2009 selon l'IMC d'avant la grossesse.
    tot : prise totale conseillée (kg) · wk : prise par semaine aux 2e et 3e trimestres (kg) · 1er trimestre : 0,5 à 2 kg. */
-const PREG_GAIN = [
+export const PREG_GAIN = [
   { max: 18.5, name: 'IMC sous 18,5', tot: [12.5, 18], wk: [0.44, 0.58] },
   { max: 25, name: 'IMC de 18,5 à 25', tot: [11.5, 16], wk: [0.35, 0.5] },
   { max: 30, name: 'IMC de 25 à 30', tot: [7, 11.5], wk: [0.23, 0.33] },
   { max: Infinity, name: 'IMC de 30 ou plus', tot: [5, 9], wk: [0.17, 0.27] },
 ];
 /** Où en est la prise de poids : { gained, lo, hi, band } au jour k (null si poids ou taille inconnus). */
-function pregGain(k = dk()) {
+export function pregGain(k = dk()) {
   const G = pregInfo(k), P = pregOf(), h = profileOf().height;
   if (!G || G.sa == null || !P.w0 || !h) return null;
   const now = weightStatus().now;
@@ -139,7 +145,7 @@ function pregGain(k = dk()) {
 }
 
 /** Conseils assiette du jour (même forme que cycleFoodTips : t titre, p texte, key aliments repères). */
-function mamaFoodTips(k = dk()) {
+export function mamaFoodTips(k = dk()) {
   const G = pregInfo(k), I = postInfo(k), out = [];
   if (G && G.sa != null) {
     if (G.tri === 1) out.push({ t: 'Acide folique', p: 'Un comprimé de 400 µg par jour, idéalement dès le projet de grossesse et jusqu\'à la fin du 3e mois : il protège contre certaines malformations. Les légumes verts en apportent aussi.' });
@@ -155,7 +161,7 @@ function mamaFoodTips(k = dk()) {
 }
 
 /* ---------- Signes d'alerte ---------- */
-const PREG_STOP = [
+export const PREG_STOP = [
   'Saignements ou perte de liquide par le vagin',
   'Contractions régulières et douloureuses',
   'Essoufflement avant même l\'effort, douleur dans la poitrine',
@@ -164,7 +170,7 @@ const PREG_STOP = [
   'Douleur ou gonflement d\'un mollet',
   'Bébé qui bouge moins que d\'habitude',
 ];
-const POST_SEE = [
+export const POST_SEE = [
   'Saignements qui augmentent, caillots, fièvre ou cicatrice rouge et douloureuse : appelle la maternité',
   'Fuites d\'urine ou de selles, ou besoin pressant difficile à retenir',
   'Sensation de pesanteur ou de boule dans le vagin',
@@ -174,25 +180,25 @@ const POST_SEE = [
   'Tristesse, angoisse ou épuisement qui durent plus de 2 semaines',
 ];
 /** Symptômes graves notés dans le ressenti du jour : arrêter et appeler. */
-const MAMA_DANGER = ['bleed', 'fluid', 'contract', 'vision', 'calf', 'fever'];
+export const MAMA_DANGER = ['bleed', 'fluid', 'contract', 'vision', 'calf', 'fever'];
 
 /* ---------- Ressenti du jour : symptômes propres à la grossesse et au post-partum ---------- */
-const PREG_SYM = [
+export const PREG_SYM = [
   ['nausea', 'Nausées'], ['fatigue', 'Fatigue'], ['back', 'Mal de dos'], ['pelvis', 'Douleur au bassin'], ['legs', 'Jambes lourdes'],
   ['breath', 'Essoufflée'], ['sleep', 'Mal dormi'], ['mood', 'Moral en baisse'],
   ['bleed', 'Saignements'], ['fluid', 'Perte de liquide'], ['contract', 'Contractions'], ['vision', 'Maux de tête forts, vue trouble'], ['calf', 'Mollet gonflé ou douloureux'],
 ];
-const POST_SYM = [
+export const POST_SYM = [
   ['fatigue', 'Fatigue'], ['sleep', 'Mal dormi'], ['leak', 'Fuites urinaires'], ['heavy', 'Pesanteur'], ['scar', 'Douleur cicatrice'],
   ['back', 'Mal de dos'], ['mood', 'Moral en baisse'], ['bleed', 'Saignements qui augmentent'], ['fever', 'Fièvre'],
 ];
-const mamaSyms = () => (cyc().mode === 'preg' ? PREG_SYM : POST_SYM);
-function mamaDanger(k = dk()) {
+export const mamaSyms = () => (cyc().mode === 'preg' ? PREG_SYM : POST_SYM);
+export function mamaDanger(k = dk()) {
   if (!mamaOn()) return false;
   return (cyLogOf(k)?.sym || []).some((s) => MAMA_DANGER.includes(s));
 }
 /** Jour difficile (même rôle que cycleRough) : énergie basse ou 2 gênes physiques. */
-function mamaRough(k = dk()) {
+export function mamaRough(k = dk()) {
   const L = cyLogOf(k);
   if (!L) return false;
   const sym = L.sym || [];
@@ -200,12 +206,12 @@ function mamaRough(k = dk()) {
 }
 
 /* ---------- Conseil du jour ---------- */
-const PREG_TIPS = {
+export const PREG_TIPS = {
   1: ['Fatigue et nausées sont fréquentes ce trimestre : une séance plus courte vaut mieux que rien.', 'Tu dois pouvoir parler (mais pas chanter) pendant l\'effort. Charges gardées, pas de record à battre.', 'Exercices du périnée : quelques minutes par jour réduisent les fuites urinaires en fin de grossesse et après.'],
   2: ['Souvent le trimestre le plus confortable pour s\'entraîner. Plus d\'exercices allongée sur le dos : banc incliné, assise ou sur le côté.', 'Bois, aère la salle, évite la chaleur : la température du corps ne doit pas trop monter.', 'Le ventre change l\'équilibre : machines et haltères plutôt que mouvements instables.'],
   3: ['Séances plus courtes, charges un peu plus légères si besoin : le but est de rester active jusqu\'au bout.', 'Gêne au bassin ? Évite les fentes larges et les mouvements sur une jambe.', 'Marche, vélo d\'appartement, natation : excellents jusqu\'à l\'accouchement si tout va bien.'],
 };
-function mamaTip(k = dk()) {
+export function mamaTip(k = dk()) {
   const G = pregInfo(k), I = postInfo(k), day = daysBetween('2024-01-01', k);
   if (G) {
     if (!G.due) return 'Indique ta date prévue d\'accouchement pour un suivi semaine par semaine.';
@@ -223,14 +229,14 @@ function mamaTip(k = dk()) {
 }
 
 /* ---------- Carte de l'accueil ---------- */
-function mamaRing(pct, label, sub, color) {
+export function mamaRing(pct, label, sub, color) {
   const r = 30, L = 2 * Math.PI * r;
   return `<svg class="cy-ring" viewBox="0 0 76 76" width="76" height="76" aria-hidden="true">
     <circle cx="38" cy="38" r="${r}" class="cy-track"/>
     <circle cx="38" cy="38" r="${r}" stroke="${color}" stroke-dasharray="${(L * Math.min(1, Math.max(0.02, pct))).toFixed(1)} ${L.toFixed(1)}" transform="rotate(-90 38 38)"/>
     <text x="38" y="36" class="cy-n">${label}</text><text x="38" y="49" class="cy-u">${sub}</text></svg>`;
 }
-function mamaCard() {
+export function mamaCard() {
   if (!mamaOn()) return '';
   const today = dk(), G = pregInfo(today), I = postInfo(today), L = cyLogOf(today), pf = cyc().pf?.[today];
   const color = G ? '#a78bfa' : '#f0abfc';
@@ -263,13 +269,13 @@ function mamaCard() {
 }
 
 /* ---------- Feuilles ---------- */
-const PF_STEPS = [
+export const PF_STEPS = [
   ['Repère les bons muscles', 'Ceux qui retiennent l\'urine et les gaz. Fesses, cuisses et ventre restent détendus, tu respires normalement.'],
   ['Contractions longues', 'Serre et remonte vers l\'intérieur 5 à 10 secondes, relâche autant de temps. 10 fois.'],
   ['Contractions rapides', 'Serre fort 1 seconde, relâche. 10 fois.'],
   ['Trois fois par jour', 'Couchée, assise ou debout. Les études montrent un effet après quelques semaines de pratique régulière.'],
 ];
-function openPelvic() {
+export function openPelvic() {
   const P = postInfo();
   $('#sheet-title').textContent = 'Exercices du périnée';
   $('#sheet-body').innerHTML = `<p class="small muted" style="margin:2px 0 10px">Commencés pendant la grossesse, ils réduisent nettement les fuites urinaires de fin de grossesse (risque divisé par 2,5) et des mois qui suivent (revue Cochrane 2020).${P ? ' Après l\'accouchement, reprends-les dès que tu peux. Fuites, pesanteur ou gêne : parles-en à ta sage-femme ou ton médecin, une rééducation avec une sage-femme ou un ou une kiné peut être prescrite.' : ''}</p>
@@ -278,7 +284,7 @@ function openPelvic() {
     <button class="primary block big" data-action="mama-pf-done" style="margin-top:14px">${cyc().pf?.[dk()] ? 'Fait aujourd\'hui ✓' : 'C\'est fait pour aujourd\'hui'}</button>`;
   showSheet();
 }
-function openSigns() {
+export function openSigns() {
   const G = cyc().mode === 'preg';
   $('#sheet-title').textContent = G ? 'Quand arrêter' : 'Quand consulter';
   $('#sheet-body').innerHTML = `<p class="small muted" style="margin:2px 0 10px">${G ? 'Arrête l\'effort et appelle ta maternité, ta sage-femme ou ton médecin si tu as :' : 'Parles-en à ta sage-femme, ton médecin ou un ou une kiné si tu as :'}</p>
@@ -288,7 +294,7 @@ function openSigns() {
     <button class="plain block" data-action="sheet-close" style="margin-top:8px">Fermer</button>`;
   showSheet();
 }
-function openMama() {
+export function openMama() {
   const G = pregInfo(), I = postInfo(), gain = pregGain();
   const stages = I ? Object.entries(POST_STAGES).filter(([k]) => k !== 'done').map(([k, s]) => `<div class="mama-stage ${I.stage === k ? 'on' : ''}"><b>${esc(s.name)}</b><small>${k === 'rest' ? '0 à 6 semaines, jusqu\'au feu vert' : k === 'rebuild' ? '6 à 12 semaines' : 'à partir de 12 semaines'}</small></div>`).join('') : '';
   $('#sheet-title').textContent = G ? 'Ma grossesse' : 'Après l\'accouchement';
@@ -302,7 +308,7 @@ function openMama() {
   showSheet();
 }
 
-const MAMA_LEARN = [
+export const MAMA_LEARN = [
   ['Bouger enceinte : recommandé', 'Sans complication, l\'activité physique pendant la grossesse est recommandée : au moins 150 minutes d\'effort modéré par semaine, réparties sur au moins 3 jours. Dans les essais, elle réduit d\'environ 40 % le risque de diabète gestationnel, d\'hypertension et de pré-éclampsie, et aussi la dépression pendant la grossesse et la prise de poids excessive, sans lien avec fausse couche ou prématurité. On peut commencer même sans avoir été sportive avant, en douceur.'],
   ['Et la muscu ?', 'Elle fait partie des recommandations. Garde des charges que tu maîtrises, 2 ou 3 répétitions en réserve, et souffle pendant l\'effort sans bloquer ta respiration. Pas de record à battre : Forme n\'augmente plus les charges. Si tu soulevais lourd avant, continuer à un niveau proche est possible avec l\'accord de ta sage-femme.'],
   ['Sur le dos', 'Allongée sur le dos, le poids du bébé peut comprimer une grosse veine et faire baisser la tension (tête qui tourne, malaise). L\'OMS conseille de ne plus faire d\'exercices sur le dos après le 1er trimestre : banc incliné, assise ou sur le côté.'],
@@ -314,7 +320,7 @@ const MAMA_LEARN = [
   ['Allaitement et sport', 'Le sport ne réduit ni la quantité ni la qualité du lait et ne gêne pas la croissance du bébé. Allaiter ou tirer son lait avant la séance est plus confortable. Une perte de poids lente (jusqu\'à environ 0,5 kg par semaine) ne gêne pas l\'allaitement.'],
   ['Le moral', 'Le baby blues des premiers jours passe en une à deux semaines. Une tristesse, une angoisse, une culpabilité ou un épuisement qui durent plus longtemps peuvent être une dépression post-partum : elle touche environ une mère sur cinq et se soigne. Parles-en à ta sage-femme ou ton médecin. Idées noires : 3114.'],
 ];
-const MAMA_SOURCES = [
+export const MAMA_SOURCES = [
   'ACOG Committee Opinion 804, 2020 : activité physique pendant la grossesse et le post-partum',
   'Mottola et al. 2019, Br J Sports Med : recommandation canadienne sur l\'activité physique pendant la grossesse (et contre-indications)',
   'Davenport et al. 2018, Br J Sports Med : activité physique et diabète gestationnel, hypertension, pré-éclampsie, dépression',
@@ -330,7 +336,7 @@ const MAMA_SOURCES = [
   'UK Chief Medical Officers 2019 : activité physique pendant la grossesse et après l\'accouchement',
   'Lovelady et al. 2000, N Engl J Med : perte de poids et allaitement',
 ];
-function openMamaLearn() {
+export function openMamaLearn() {
   $('#sheet-title').textContent = cyc().mode === 'preg' ? 'Grossesse et sport' : 'Après l\'accouchement';
   $('#sheet-body').innerHTML = `<p class="small muted" style="margin:2px 0 8px">Ce que disent les recommandations officielles. Forme ne remplace pas ta sage-femme ni ton médecin.</p>
     ${MAMA_LEARN.map(([t, p]) => `<details class="cy-learn"><summary>${esc(t)}${ic('chevR', 'chev')}</summary><p>${esc(p)}</p></details>`).join('')}
@@ -340,7 +346,7 @@ function openMamaLearn() {
 }
 
 /* ---------- Réglages (dans le groupe Cycle menstruel) ---------- */
-function mamaSettingsHTML() {
+export function mamaSettingsHTML() {
   const c = cyc();
   if (c.mode === 'preg') {
     const P = pregOf();
@@ -362,7 +368,7 @@ function mamaSettingsHTML() {
   return '';
 }
 /** Changement d'un réglage grossesse / post-partum (data-mama). */
-function mamaChange(el) {
+export function mamaChange(el) {
   const k = el.dataset.mama, P = cyc().mode === 'preg' ? pregOf() : postOf();
   if (el.type === 'checkbox') P[k] = el.checked;
   else if (k === 'w0') { const v = parseFloat(String(el.value).replace(',', '.')); if (v >= 30 && v <= 250) P.w0 = round1(v); else delete P.w0; }
@@ -370,7 +376,7 @@ function mamaChange(el) {
   save(); render();
 }
 /** Passage en mode grossesse ou post-partum : on note le poids actuel comme poids d'avant, s'il manque. */
-function mamaEnter(mode) {
+export function mamaEnter(mode) {
   const now = weightStatus().now;
   if (mode === 'preg' && !pregOf().w0 && now) pregOf().w0 = round1(now);
   if (mode === 'post' && !postOf().w0) postOf().w0 = pregOf().w0 || (now ? round1(now) : undefined);
@@ -378,7 +384,7 @@ function mamaEnter(mode) {
 }
 
 /** Passer en grossesse ou en post-partum depuis l'accueil ou la fiche « Mon cycle », puis demander la date. */
-function mamaSwitch(mode, { born = false } = {}) {
+export function mamaSwitch(mode, { born = false } = {}) {
   const c = cyc();
   c.on = true; c.asked = true; c.mode = mode;
   mamaEnter(mode);
@@ -386,7 +392,7 @@ function mamaSwitch(mode, { born = false } = {}) {
   save(); render();
   openMamaDate();
 }
-function openMamaDate() {
+export function openMamaDate() {
   const G = cyc().mode === 'preg', P = G ? pregOf() : postOf();
   UI.mamaBreast = !!postOf().breast;
   $('#sheet-title').textContent = G ? 'Ta grossesse' : 'Bienvenue au bébé';
@@ -398,7 +404,7 @@ function openMamaDate() {
   showSheet();
 }
 
-const ACTIONS_MAMA = {
+export const ACTIONS_MAMA = {
   'mama-switch': (el) => mamaSwitch(el.dataset.v),
   'mama-born': () => mamaSwitch('post', { born: true }),
   'mama-breast': (el) => { UI.mamaBreast = el.dataset.v === '1'; document.querySelectorAll('[data-action="mama-breast"]').forEach((b) => b.classList.toggle('on', b === el)); buzz(6); },
@@ -423,7 +429,7 @@ const ACTIONS_MAMA = {
 };
 
 /** Carte poids de l'accueil pendant la grossesse : la prise de poids et son repère, sans objectif. */
-function mamaWeightCard() {
+export function mamaWeightCard() {
   const W = weightStatus(), g = pregGain();
   return `<button class="card weight-card" data-action="goto" data-tab="progress" data-p="body" aria-label="Poids : voir ma courbe">
     <div class="row between nowrap"><div><div class="sub">Poids</div><div class="metric">${W.now != null ? kg(W.now) : '–'}<small>kg</small></div></div>
@@ -432,7 +438,7 @@ function mamaWeightCard() {
   </button>`;
 }
 /** Note sous la courbe de poids (Progrès › Corps). */
-function mamaGainNote() {
+export function mamaGainNote() {
   const g = pregGain();
   if (!pregInfo()?.due) return '';
   return `<p class="note info cy-water">${ic('heart')}<span>${g ? `Grossesse : ${g.gained >= 0 ? '+' : ''}${kg(g.gained)} kg depuis le début, repère à ce terme ${kg(g.lo)} à ${kg(g.hi)} kg. La ligne d'objectif ne s'applique pas pendant la grossesse.` : 'Grossesse : la ligne d\'objectif ne s\'applique pas. Indique ton poids d\'avant dans les réglages pour voir ta prise de poids.'}</span></p>`;

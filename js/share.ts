@@ -1,35 +1,41 @@
-'use strict';
+import { blocksSec, paceTxt, stageTxt, trackBlocks, trackOf } from './cardio.ts';
+import { $, S, addDays, dk, esc, fmtDate, fold, fromKey, kg, round1, weekStart, z2 } from './core.ts';
+import { emblemSrc, rankOf, rankState } from './rank.ts';
+import { bestE1rm, bestWeight } from './session.ts';
+import { BADGES, badgeDone, fmtTons, monthStart, periodStats, sessionRecords, sessionSets, sessionVolume, weekStreak } from './stats.ts';
+import { ic, showSheet } from './ui.ts';
+
 /* Forme · share.js : images à partager (séance, carte profil, bilan du mois), dessinées sur un canvas.
    Aucune donnée ne part tant que l'utilisateur ne choisit pas lui-même où partager.
    Les fichiers js/*.js se chargent dans l'ordre d'index.html et partagent leurs variables. */
 
-const SHARE = { blob: null, url: '' };
+export const SHARE = { blob: null, url: '' };
 
 /** Charge une image SVG (mascotte) pour la dessiner sur le canvas. */
 /** Logo de l'app (icons/icon.svg) pour les images à partager. */
-function logoImage() {
+export function logoImage() {
   return new Promise((res) => { const img = new Image(); img.onload = () => res(img); img.onerror = () => res(null); img.src = 'icons/icon.svg'; });
 }
-function svgImage(svg) {
+export function svgImage(svg) {
   return new Promise((res) => {
     const img = new Image();
     img.onload = () => res(img); img.onerror = () => res(null);
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.includes('xmlns') ? svg : svg.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"'));
   });
 }
-function roundRect(g, x, y, w, h, r) {
+export function roundRect(g, x, y, w, h, r) {
   g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
   g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
 }
 /** Coupe un texte trop long avec « … ». */
-function fitText(g, t, max) {
+export function fitText(g, t, max) {
   if (g.measureText(t).width <= max) return t;
   while (t.length > 1 && g.measureText(t + '…').width > max) t = t.slice(0, -1);
   return t + '…';
 }
 
 /** Toile 1080 × 1350 avec le fond de la marque (nuit bleutée, halos, points) : base de toutes les images à partager. */
-async function shareCanvas() {
+export async function shareCanvas() {
   const W = 1080, H = 1350, c = document.createElement('canvas');
   c.width = W; c.height = H;
   const g = c.getContext('2d');
@@ -72,9 +78,9 @@ async function shareCanvas() {
   const blob = () => new Promise((res) => c.toBlob((b) => res(b), 'image/png'));
   return { W, H, g, F, head, tiles, box, sign, blob };
 }
-const tonsParts = (kgs) => (kgs >= 1000 ? [String(round1(kgs / 1000)).replace('.', ','), 't'] : [`${Math.round(kgs)}`, 'kg']);
+export const tonsParts = (kgs) => (kgs >= 1000 ? [String(round1(kgs / 1000)).replace('.', ','), 't'] : [`${Math.round(kgs)}`, 'kg']);
 
-async function sessionImage(s) {
+export async function sessionImage(s) {
   if (s.cardio) return cardioImage(s);
   const { W, H, g, F, head, tiles, sign, blob } = await shareCanvas();
   const recs = s.results.filter((r) => r.record);
@@ -121,7 +127,7 @@ async function sessionImage(s) {
 }
 
 /* ---------- Séance cardio : durée, calories, distance, le ruban des blocs et le parcours ---------- */
-async function cardioImage(s) {
+export async function cardioImage(s) {
   const { W, H, g, F, head, tiles, box, sign, blob } = await shareCanvas();
   const c = s.cardio, T = trackOf(c.track), min = Math.max(1, Math.round((s.duration || 0) / 60));
   head(fmtDate(s.date, { weekday: 'long', day: 'numeric', month: 'long' }), s.name);
@@ -147,7 +153,7 @@ async function cardioImage(s) {
 }
 
 /* ---------- Carte profil : rang, chiffres, régularité, meilleurs records, badges ---------- */
-async function profileImage() {
+export async function profileImage() {
   const { W, g, F, head, tiles, box, sign, blob } = await shareCanvas();
   const R = rankState(), r = rankOf(R.lp), all = S.sessions;
   head(`Profil · saison ${R.n}`, S.settings.name || 'Mon profil', 600);
@@ -190,7 +196,7 @@ async function profileImage() {
 }
 
 /* ---------- Bilan du mois : chiffres, calendrier du mois, faits marquants ---------- */
-function monthFacts(day = dk()) {
+export function monthFacts(day = dk()) {
   const ms = monthStart(day), end = dk(new Date(fromKey(ms).getFullYear(), fromKey(ms).getMonth() + 1, 0, 12));
   const to = end < dk() ? end : dk(), st = periodStats(ms, to);
   const ss = S.sessions.filter((s) => s.date >= ms && s.date <= to);
@@ -204,7 +210,7 @@ function monthFacts(day = dk()) {
   const big = ss.length ? ss.reduce((a, b) => (sessionVolume(b) > sessionVolume(a) ? b : a)) : null;
   return { ms, end, to, st, prev, gain, big, days: new Set(ss.map((s) => s.date)), full: to === end };
 }
-async function monthImage(day) {
+export async function monthImage(day) {
   const { W, g, F, head, tiles, box, sign, blob } = await shareCanvas();
   const M = monthFacts(day), name = fromKey(M.ms).toLocaleDateString('fr-FR', { month: 'long' });
   head(`Bilan ${M.full ? 'du mois' : 'en cours'} · ${fromKey(M.ms).getFullYear()}`, name[0].toUpperCase() + name.slice(1));
@@ -241,7 +247,7 @@ async function monthImage(day) {
 }
 
 /** Aperçu de l'image, puis « Partager » (feuille de partage du téléphone) ou « Enregistrer ». */
-async function openShareImage(title, make, file, alt, text) {
+export async function openShareImage(title, make, file, alt, text) {
   $('#sheet-title').textContent = title;
   $('#sheet-body').innerHTML = '<div class="share-wait">Préparation de l\'image…</div>';
   showSheet();
@@ -255,18 +261,18 @@ async function openShareImage(title, make, file, alt, text) {
     ${canShare ? `<button class="primary block with-ic" data-action="share-send">${ic('share')}Partager</button>` : ''}
     <a class="${canShare ? 'plain' : 'primary'} block share-dl" href="${SHARE.url}" download="${file}">Enregistrer l'image</a>`;
 }
-const slug = (t) => fold(t).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-function shareSession(id) {
+export const slug = (t) => fold(t).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+export function shareSession(id) {
   const s = S.sessions.find((x) => x.id === id) || S.sessions[S.sessions.length - 1];
   if (!s) return;
   return openShareImage('Partager ta séance', () => sessionImage(s), `forme-${s.date}-${slug(s.name)}.png`, `Image de la séance ${s.name}`, 'Séance terminée avec Forme 💪');
 }
-const shareProfile = () => openShareImage('Ta carte profil', profileImage, `forme-profil-${dk()}.png`, 'Carte profil : rang, séances, records et régularité', 'Mon profil Forme 💪');
-function shareMonth(day = dk()) {
+export const shareProfile = () => openShareImage('Ta carte profil', profileImage, `forme-profil-${dk()}.png`, 'Carte profil : rang, séances, records et régularité', 'Mon profil Forme 💪');
+export function shareMonth(day = dk()) {
   const name = fromKey(monthStart(day)).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
   return openShareImage(`Bilan de ${name}`, () => monthImage(day), `forme-bilan-${monthStart(day).slice(0, 7)}.png`, `Bilan de ${name}`, `Mon bilan de ${name} sur Forme 💪`);
 }
-async function shareSend() {
+export async function shareSend() {
   if (!SHARE.blob) return;
   const file = new File([SHARE.blob], SHARE.name, { type: 'image/png' });
   try { await navigator.share({ files: [file], text: SHARE.text || 'Séance terminée avec Forme 💪' }); }

@@ -1,0 +1,14 @@
+// Constantes partagées sans dépendance : un module « feuille », chargé avant tous les autres.
+// Y mettre ce qu'un module lit dès son chargement (au premier niveau) et qui est défini ailleurs,
+// pour éviter les erreurs d'ordre de chargement entre modules qui s'importent mutuellement.
+
+/** Repère de l'OMS : 150 min d'effort soutenu par semaine. */
+export const WHO_MIN = 150;
+
+/** Écran de chaque onglet (VIEWS.home…) et ce qu'il faut faire juste après son affichage (AFTER). Remplis par chaque module. */
+export const VIEWS = {}, AFTER = {};
+
+/** Onglets de la barre du bas, dans l'ordre, et titre de chaque écran. */
+export const TABS = [['home', 'Accueil'], ['food', 'Nutrition'], ['progress', 'Progrès'], ['friends', 'Amis'], ['settings', 'Profil']];
+export const TITLES = { home: 'Salut', food: 'Nutrition', progress: 'Progrès', friends: 'Amis', settings: 'Profil' };
+export const TAB_ORDER = TABS.map(([id]) => id);

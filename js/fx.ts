@@ -1,9 +1,11 @@
-'use strict';
+import { MUSCLES, S, UI, groupOf, nextTemplate } from './core.ts';
+import { RANK_3D, RANK_IMG } from './rank.ts';
+
 /* Forme · fx.js : fond animé « aurore » et objets 3D en verre (WebGL 1, aucune dépendance, aucun service externe).
    FX.aurora(canvas, options) et FX.glass(canvas, options) renvoient null si WebGL est absent : l'app garde alors
    son fond en CSS. Une seule boucle d'animation, en pause hors écran, quand l'app est cachée ou si l'appareil
    demande moins d'animations. La seconde partie (« Ambiance ») choisit les couleurs selon l'écran et la séance. */
-const FX = (() => {
+export const FX = (() => {
   const VS = 'attribute vec2 a;varying vec2 vUv;void main(){vUv=a*.5+.5;gl_Position=vec4(a,0.,1.);}';
   const hex = (h) => { h = h.replace('#', ''); return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255); };
   const lerp3 = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
@@ -484,12 +486,12 @@ void main(){
    ========================================================= */
 /* Couleurs vives de l'aurore pour chaque groupe musculaire [clair, sombre]. Différentes des pastilles :
    ici c'est de la lumière. En sombre, les jaunes deviennent violets (un orange peu lumineux vire au brun). */
-const AURA = {
+export const AURA = {
   pecs: ['#ff5d73', '#ff4d6d'], delts: ['#ff9a3d', '#ff8a2a'], rdelt: ['#ff8f6b', '#ff7a59'], tri: ['#ffc247', '#b45bff'],
   abs: ['#b5d94a', '#b9e04a'], quads: ['#34c46e', '#2fc46a'], hams: ['#22bfae', '#19c2b0'], glutes: ['#ff66b5', '#ff4fa8'],
   calves: ['#2bb5dc', '#1fb0d8'], lats: ['#4d8dff', '#3d8bff'], back: ['#7a7bff', '#6b6bff'], bi: ['#9a7bff', '#8f6bff'],
 };
-const AURA_SCREEN = {
+export const AURA_SCREEN = {
   home: [['#7a7bff', '#ff5d8f', '#4d8dff'], ['#6b6bff', '#ff4d8a', '#3d8bff']],
   food: [['#ff9a3d', '#ff5d73', '#ffc247'], ['#ff8a2a', '#ff4d6d', '#b45bff']],
   progress: [['#34c46e', '#2bb5dc', '#b5d94a'], ['#2fc46a', '#1fb0d8', '#b9e04a']],
@@ -499,7 +501,7 @@ const AURA_SCREEN = {
   cardio: [['#ff5d73', '#2bb5dc', '#ff9a3d'], ['#ff4d6d', '#1fb0d8', '#ff8a2a']],   // le souffle : corail, ciel, orange
 };
 /** Jusqu'à 3 couleurs d'aurore pour une liste de groupes (les premiers comptent le plus). */
-function auraOf(groups, dark, fallback) {
+export function auraOf(groups, dark, fallback) {
   const out = [];
   for (const g of groups) { const m = MUSCLES[g]; const c = m && AURA[m.c] && AURA[m.c][dark ? 1 : 0]; if (c && !out.includes(c)) out.push(c); }
   const fb = fallback || AURA_SCREEN.home[dark ? 1 : 0];
@@ -507,17 +509,17 @@ function auraOf(groups, dark, fallback) {
   return out.slice(0, 3);
 }
 /** Objet en verre d'une séance : haltère (pousser ou mixte), kettlebell (tirer), disque (jambes). */
-function objOf(groups) {
+export function objOf(groups) {
   const fam = { pecs: 'push', delts: 'push', tri: 'push', lats: 'pull', back: 'pull', bi: 'pull', rdelt: 'pull', quads: 'legs', hams: 'legs', glutes: 'legs', calves: 'legs' };
   const n = { push: 0, pull: 0, legs: 0 };
   for (const g of groups) { const f = fam[MUSCLES[g]?.c]; if (f) n[f]++; }
   const best = ['pull', 'legs'].reduce((a, b) => (n[b] > n[a] ? b : a), 'push');   // à égalité : haltère
   return { push: 'haltere', pull: 'kettle', legs: 'disque' }[best];
 }
-const tplGroups = (t) => (t ? [...new Set(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))] : []);
+export const tplGroups = (t) => (t ? [...new Set(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))] : []);
 
 /** Couleurs, foyer et intensité de l'aurore pour un écran (aussi pour l'aperçu de l'onglet voisin). */
-function ambientFor(scr, dark) {
+export function ambientFor(scr, dark) {
   let cols, focus = 0.86, energy = 0.32, groups = [];
   if (scr === 'session' && S.active?.kind === 'cardio') {
     cols = AURA_SCREEN.cardio[dark ? 1 : 0]; focus = 0.66; energy = S.active.run && !S.active.run.pause && !S.active.ended ? 0.7 : 0.5;
@@ -536,10 +538,10 @@ function ambientFor(scr, dark) {
   } else cols = (AURA_SCREEN[scr] || AURA_SCREEN.settings)[dark ? 1 : 0];
   return { cols, focus, energy, groups };
 }
-const AMB = { bg: null, key: '', objs: {} };
+export const AMB = { bg: null, key: '', objs: {} };
 /** Place un objet en verre dans chaque élément [data-glass] (data-shape, data-c1/data-c2, data-spin facultatifs).
     Le canvas de chaque clé est gardé et replacé à chaque affichage : un seul contexte WebGL par objet. */
-function mountGlass(root, cols, dark, shape) {
+export function mountGlass(root, cols, dark, shape) {
   if (!FX.ok || S.settings.fx === false) return;
   root.querySelectorAll('[data-glass]').forEach((slot) => {
     const key = slot.dataset.glass;
@@ -564,7 +566,7 @@ function mountGlass(root, cols, dark, shape) {
   });
 }
 /** Appelée après chaque affichage (render) et à chaque changement de thème ou de minuteur. */
-function ambient() {
+export function ambient() {
   if (!FX.ok || typeof document === 'undefined' || !document.body) return;
   const on = S.settings.fx !== false;
   document.body.classList.toggle('fx-on', on && !!AMB.bg);
@@ -611,9 +613,9 @@ if (FX.ok && typeof MutationObserver === 'function') {
    Emblème en vraie 3D sur l'écran du rang (modèle icons/rangs/<rang>.bin, temps réel)
    ========================================================= */
 /** Mascotte en 3D temps réel : chaque élément [data-lumi] reçoit Lumi (un seul modèle, replacé si l'élément change). */
-const LUMI = { cv: null, fx: null };
-const LUMI_COLORS = ['#ff9a7a', '#ff5d8f', '#ff6f8a'];   // corps, teinte des ombres, joues
-function mountLumi(root = document) {
+export const LUMI = { cv: null, fx: null };
+export const LUMI_COLORS = ['#ff9a7a', '#ff5d8f', '#ff6f8a'];   // corps, teinte des ombres, joues
+export function mountLumi(root = document) {
   if (!FX.ok || S.settings.fx === false) return;
   const slot = root.querySelector('[data-lumi]');
   if (!slot) return;
@@ -624,7 +626,7 @@ function mountLumi(root = document) {
     if (!LUMI.fx) { LUMI.cv.remove(); LUMI.cv = null; }
   } else if (LUMI.cv.parentNode !== slot) { slot.appendChild(LUMI.cv); slot.classList.add('has-gl'); }
 }
-function mountSpin() {
+export function mountSpin() {
   if (!FX.ok) return;
   const box = document.querySelector('.rank-spin');
   if (!box || box.dataset.ready) return;

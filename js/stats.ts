@@ -1,24 +1,29 @@
-'use strict';
+import { WHO_MIN } from './consts.ts';
+import { bestHeartWeek } from './cardio.ts';
+import { MUSCLES, S, addDays, daysBetween, dk, esc, fmtDate, fromKey, groupOf, muscleBadge, muscleColor, round1, weekStart, z2 } from './core.ts';
+import { repsOf, shortGroup } from './session.ts';
+import { ic } from './ui.ts';
+
 /* Forme · stats.js : chiffres d'activité (volume, séries par muscle, calendrier, mois, badges).
    Uniquement des calculs à partir des séances enregistrées : rien n'est stocké en plus.
    Les fichiers js/*.js se chargent dans l'ordre d'index.html et partagent leurs variables. */
 
-const counted = (r) => r.outcome && r.outcome !== 'skip';
+export const counted = (r) => r.outcome && r.outcome !== 'skip';
 /** Séries réellement faites dans une séance. */
-const sessionSets = (s) => s.results.filter(counted).reduce((n, r) => n + (r.sets || 0), 0);
+export const sessionSets = (s) => s.results.filter(counted).reduce((n, r) => n + (r.sets || 0), 0);
 /** Tonnage : séries × reps × charge, en kg. */
-const sessionVolume = (s) => Math.round(s.results.filter(counted).reduce((n, r) => n + (r.w ? r.sets * repsOf(r) * r.w : 0), 0));
-const sessionRecords = (s) => s.results.filter((r) => r.record).length;
-const fmtTons = (kgs) => (kgs >= 1000 ? `${String(round1(kgs / 1000)).replace('.', ',')} t` : `${kgs} kg`);
+export const sessionVolume = (s) => Math.round(s.results.filter(counted).reduce((n, r) => n + (r.w ? r.sets * repsOf(r) * r.w : 0), 0));
+export const sessionRecords = (s) => s.results.filter((r) => r.record).length;
+export const fmtTons = (kgs) => (kgs >= 1000 ? `${String(round1(kgs / 1000)).replace('.', ',')} t` : `${kgs} kg`);
 
 /* ---------- Séries par muscle sur 7 jours glissants ----------
    Repères courants en musculation : ~10 à 20 séries par semaine pour un gros muscle,
    ~6 à 12 pour un petit. En dessous, il progresse lentement ; au-dessus, il récupère mal. */
-const MUSCLE_RANGE = {
+export const MUSCLE_RANGE = {
   'Pectoraux': [10, 20], 'Dos': [10, 20], 'Quadriceps': [8, 18], 'Ischios': [6, 14], 'Fessiers': [6, 16],
   'Épaules': [8, 16], 'Biceps': [6, 14], 'Triceps': [6, 14], 'Arr. d\'épaule': [4, 12], 'Abdos': [4, 12], 'Mollets': [6, 14],
 };
-function muscleSets(from, to = dk()) {
+export function muscleSets(from, to = dk()) {
   const out = {};
   for (const s of S.sessions) {
     if (s.date < from || s.date > to) continue;
@@ -33,12 +38,12 @@ function muscleSets(from, to = dk()) {
   return out;
 }
 /** Groupes travaillés par le programme (pour montrer aussi ceux à 0). */
-function programGroups() {
+export function programGroups() {
   const set = new Set();
   for (const t of S.templates) if (t.rotation) for (const x of t.exercises) { const g = groupOf(x.name); if (g) set.add(shortGroup(g)); }
   return Object.keys(MUSCLE_RANGE).filter((k) => set.has(k));
 }
-function muscleVolumeCard() {
+export function muscleVolumeCard() {
   const from = addDays(dk(), -6);
   const sets = muscleSets(from);
   const groups = [...new Set([...programGroups(), ...Object.keys(sets)])].filter((g) => MUSCLE_RANGE[g]);
@@ -62,7 +67,7 @@ function muscleVolumeCard() {
 }
 
 /* ---------- Calendrier d'activité (style « contributions ») ---------- */
-function activityGrid(weeks = 18) {
+export function activityGrid(weeks = 18) {
   const today = dk(), start = addDays(weekStart(today), -7 * (weeks - 1));
   const byDay = {}, idOf = {};
   for (const s of S.sessions) { byDay[s.date] = (byDay[s.date] || 0) + 1; idOf[s.date] = s.id; }
@@ -84,7 +89,7 @@ function activityGrid(weeks = 18) {
   return `<div class="ag" role="img" aria-label="Séances des ${weeks} dernières semaines">${cols.join('')}</div>`;
 }
 /** Semaines d'affilée où l'objectif de séances est atteint (la semaine en cours compte si déjà atteinte). */
-function weekStreak() {
+export function weekStreak() {
   const per = S.settings.perWeek || 3;
   let ws = weekStart(dk()), n = 0;
   const count = (w) => S.sessions.filter((s) => s.date >= w && s.date < addDays(w, 7)).length;
@@ -95,7 +100,7 @@ function weekStreak() {
 }
 
 /* ---------- Chiffres d'une période ---------- */
-function periodStats(from, to) {
+export function periodStats(from, to) {
   const ss = S.sessions.filter((s) => s.date >= from && s.date <= to);
   return {
     n: ss.length,
@@ -105,8 +110,8 @@ function periodStats(from, to) {
     rec: ss.reduce((t, s) => t + sessionRecords(s), 0),
   };
 }
-const monthStart = (k = dk()) => `${k.slice(0, 7)}-01`;
-function monthCard() {
+export const monthStart = (k = dk()) => `${k.slice(0, 7)}-01`;
+export function monthCard() {
   const today = dk(), ms = monthStart(today);
   const prevStart = monthStart(addDays(ms, -1)), prevSame = addDays(prevStart, daysBetween(ms, today));
   const a = periodStats(ms, today), b = periodStats(prevStart, [prevSame, addDays(ms, -1)].sort()[0]);
@@ -128,7 +133,7 @@ function monthCard() {
 
 /* ---------- Badges ----------
    Calculés à partir de l'historique (rien à stocker) ; ceux gagnés pendant une séance sont fêtés à la fin. */
-const BADGES = [
+export const BADGES = [
   { id: 's1', ic: 'zap', name: 'Premier pas', desc: 'Termine ta première séance', v: () => S.sessions.length, goal: 1 },
   { id: 's10', ic: 'dumbbell', name: 'Habitué', desc: '10 séances', v: () => S.sessions.length, goal: 10 },
   { id: 's25', ic: 'dumbbell', name: 'Pilier de la salle', desc: '25 séances', v: () => S.sessions.length, goal: 25 },
@@ -149,9 +154,9 @@ const BADGES = [
   { id: 'early', ic: 'sun', name: 'Lève-tôt', desc: 'Une séance finie avant 9 h', v: () => (S.sessions.some((s) => s.end && new Date(s.end).getHours() < 9) ? 1 : 0), goal: 1 },
   { id: 'night', ic: 'moon', name: 'Oiseau de nuit', desc: 'Une séance finie après 21 h', v: () => (S.sessions.some((s) => s.end && new Date(s.end).getHours() >= 21) ? 1 : 0), goal: 1 },
 ];
-const badgeDone = (b) => b.v() >= b.goal;
-const earnedBadges = () => BADGES.filter(badgeDone).map((b) => b.id);
-function badgesCard() {
+export const badgeDone = (b) => b.v() >= b.goal;
+export const earnedBadges = () => BADGES.filter(badgeDone).map((b) => b.id);
+export function badgesCard() {
   const done = BADGES.filter(badgeDone);
   // le prochain à débloquer : celui dont on est le plus proche
   const next = BADGES.filter((b) => !badgeDone(b)).map((b) => ({ b, p: Math.min(1, b.v() / b.goal) })).sort((x, y) => y.p - x.p)[0];

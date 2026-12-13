@@ -1,4 +1,13 @@
-'use strict';
+import { VIEWS } from './consts.ts';
+import { $, INTENSITY, S, SPORT, SPORTS, UI, actKcalOf, actsOf, addDays, carbOf, daysBetween, dk, esc, fatOf, fday, fmtDate, foodStatus, foodWeek, kcalGoalOf, kcalOf, mealsOf, num, nutritionAdvice, protOf, round1, save, sportKcal, uid, weekStart, z2 } from './core.ts';
+import { cycleFoodCard } from './cycle.ts';
+import { SLOTS, SNACKS, mealListHTML, slotNow } from './home.ts';
+import { GOALS } from './plan.ts';
+import { rankState } from './rank.ts';
+import { render } from './render.ts';
+import { rankAfter, streak, streakAfter } from './session.ts';
+import { beep, buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
+
 /* Forme · nutrition.js : Nutrition : scanner, quantités au gramme, suivi du jour.
    Les fichiers js/*.js se chargent dans l'ordre d'index.html et partagent leurs variables. */
 
@@ -8,19 +17,19 @@
    Fiabilité : image HD, mise au point continue, léger zoom, lecture limitée à la zone visée,
    code accepté seulement si sa clé de contrôle est bonne et qu'il est lu deux fois de suite.
    En secours : une photo (mise au point de l'appareil photo) ou les chiffres tapés. */
-const SCAN = { stream: null, timer: null, last: '', det: null };
-function stopScan() {
+export const SCAN = { stream: null, timer: null, last: '', det: null };
+export function stopScan() {
   clearInterval(SCAN.timer); SCAN.timer = null; SCAN.last = '';
   SCAN.stream?.getTracks().forEach((t) => t.stop()); SCAN.stream = null;
 }
 /** Clé de contrôle EAN-13 / EAN-8 / UPC-A : écarte les lectures fausses. */
-function validEAN(code) {
+export function validEAN(code) {
   if (!/^(\d{8}|\d{12}|\d{13})$/.test(code)) return false;
   const d = code.split('').map(Number), check = d.pop();
   const sum = d.reverse().reduce((s, n, i) => s + n * (i % 2 ? 1 : 3), 0);
   return (10 - (sum % 10)) % 10 === check;
 }
-async function scanDetector() {
+export async function scanDetector() {
   if (SCAN.det) return SCAN.det;
   if (!('BarcodeDetector' in window)) return null;
   const want = ['ean_13', 'ean_8', 'upc_a', 'upc_e'];
@@ -30,9 +39,9 @@ async function scanDetector() {
   SCAN.det = new BarcodeDetector({ formats });
   return SCAN.det;
 }
-function scanMsg(t) { const m = $('#scan-msg'); if (m) m.textContent = t; }
+export function scanMsg(t) { const m = $('#scan-msg'); if (m) m.textContent = t; }
 /** Un code lu : on vérifie, puis on cherche le produit. */
-function scanHit(raw, sure = false) {
+export function scanHit(raw, sure = false) {
   const code = String(raw).replace(/\D/g, '');
   if (!validEAN(code)) return false;
   if (!sure && SCAN.last !== code) { SCAN.last = code; return false; } // le même code deux fois de suite
@@ -40,7 +49,7 @@ function scanHit(raw, sure = false) {
   lookupBarcode(code);
   return true;
 }
-async function openScanner() {
+export async function openScanner() {
   const det = await scanDetector();
   const cam = !!(det && navigator.mediaDevices?.getUserMedia);
   $('#sheet-title').textContent = 'Scanner un produit';
@@ -87,7 +96,7 @@ async function openScanner() {
   }
 }
 /** Secours : une photo nette (mise au point de l'appareil photo), lue en entier. */
-async function scanPhoto(file) {
+export async function scanPhoto(file) {
   if (!file) return;
   stopScan(); scanMsg('Lecture de la photo…');
   try {
@@ -97,7 +106,7 @@ async function scanPhoto(file) {
     scanMsg(codes.length ? 'Code illisible : reprends la photo plus près, ou tape les chiffres.' : 'Aucun code trouvé : cadre-le bien au centre, ou tape les chiffres.');
   } catch (e) { scanMsg('Photo illisible : tape les chiffres sous le code-barres.'); }
 }
-async function lookupBarcode(code) {
+export async function lookupBarcode(code) {
   code = String(code).replace(/\D/g, '');
   if (code.length === 12) code = `0${code}`; // UPC-A → EAN-13
   if (code.length < 8) { toast('Code-barres incomplet'); return; }
@@ -120,7 +129,7 @@ async function lookupBarcode(code) {
     scanMsg('Pas de connexion : réessaie dans un instant, ou ajoute-le en repas perso.');
   }
 }
-function openMealSheet() {
+export function openMealSheet() {
   stopScan();
   UI.mealSlot = UI.mealSlot || slotNow();
   $('#sheet-title').textContent = 'Ajouter un repas';
@@ -135,7 +144,7 @@ function openMealSheet() {
 }
 
 /** Repas perso : un nom et des calories suffisent. Le nom reprend ce qu'on vient de chercher. */
-function openCustomMeal(name = '') {
+export function openCustomMeal(name = '') {
   $('#sheet-title').textContent = 'Repas perso';
   $('#sheet-body').innerHTML = `<div class="custom-meal" style="margin-top:10px">
       <input id="meal-n" placeholder="Nom (ex. : pâtes bolognaise)" maxlength="40" value="${esc(name)}" aria-label="Nom du repas">
@@ -149,7 +158,7 @@ function openCustomMeal(name = '') {
 }
 
 /** Ajoute un ou plusieurs repas du jour (q = nombre de portions), avec fête si l'objectif est atteint. */
-function addMeals(list) {
+export function addMeals(list) {
   const k = fday(), before = rankState().lp, sBefore = streak().n, wasOk = foodStatus(k) === 'ok';
   S.meals = S.meals || {};
   const day = (S.meals[k] = S.meals[k] || []);
@@ -165,22 +174,22 @@ function addMeals(list) {
   else toast(list.length > 1 ? `${list.length} aliments : +${added} kcal` : `${list[0].name} : +${added} kcal`);
   if (nowOk && !wasOk) { rankAfter(before); streakAfter(sBefore); }
 }
-const addMeal = (name, kcal, p, q = 1, extra = {}) => addMeals([{ name, kcal, p, q, ...extra }]);
+export const addMeal = (name, kcal, p, q = 1, extra = {}) => addMeals([{ name, kcal, p, q, ...extra }]);
 
 /* ---------- Quantité d'un aliment : en portions, ou au gramme près ----------
    P = { name, kcal, p (pour 1 portion), g (grammes d'une portion, si connu), unit ('g' ou 'ml'), mode ('q' ou 'g'), q (nb de portions) }.
    En grammes, q = grammes / g : tout le reste du calcul ne change pas. */
-const fmtQ = (q) => (q === 0.5 ? '½' : q === 1.5 ? '1½' : q === 2.5 ? '2½' : String(round1(q)).replace('.', ','));
-const mealQty = (m) => (m.m === 'g' && m.g ? `${Math.round(m.q * m.g)} ${m.u || 'g'}` : m.q && m.q !== 1 ? `× ${fmtQ(m.q)}` : '');
-const portionGrams = (P) => Math.round(P.q * P.g);
-function portionNums() {
+export const fmtQ = (q) => (q === 0.5 ? '½' : q === 1.5 ? '1½' : q === 2.5 ? '2½' : String(round1(q)).replace('.', ','));
+export const mealQty = (m) => (m.m === 'g' && m.g ? `${Math.round(m.q * m.g)} ${m.u || 'g'}` : m.q && m.q !== 1 ? `× ${fmtQ(m.q)}` : '');
+export const portionGrams = (P) => Math.round(P.q * P.g);
+export function portionNums() {
   const P = UI.portion;
   return { kc: Math.round(P.kcal * P.q), pr: Math.round(P.p * P.q), cc: P.c != null ? Math.round(P.c * P.q) : null, ff: P.f != null ? Math.round(P.f * P.q) : null };
 }
 /** « 25 g de protéines », ou les 3 macros quand on les connaît. */
-const macroLine = ({ pr, cc, ff }) => (cc == null ? `${pr} g de protéines`
+export const macroLine = ({ pr, cc, ff }) => (cc == null ? `${pr} g de protéines`
   : `<i class="mdot p"></i>${pr} g prot. <i class="mdot c"></i>${cc} g gluc. <i class="mdot f"></i>${ff} g lip.`);
-function portionHTML() {
+export function portionHTML() {
   const P = UI.portion, N = portionNums(), { kc } = N, u = P.unit || 'g', byG = P.mode === 'g' && P.g;
   const per100 = P.g ? Math.round((P.kcal / P.g) * 100) : 0;
   // repères rapides : en grammes, des quantités rondes autour d'une portion
@@ -210,7 +219,7 @@ function portionHTML() {
     ${P.id ? '<button class="plain block danger-text" data-action="portion-del" style="margin-top:6px">Supprimer ce repas</button>' : '<button class="plain block" data-action="meal-back" style="margin-top:6px">Retour à la liste</button>'}
   </div>`;
 }
-function openPortion(P) {
+export function openPortion(P) {
   stopScan();
   UI.portion = { q: 1, ...P };
   if (!UI.portion.g) UI.portion.mode = 'q';
@@ -219,9 +228,9 @@ function openPortion(P) {
   $('#sheet-body').innerHTML = portionHTML();
   showSheet();
 }
-const refreshPortion = () => { $('#sheet-body').innerHTML = portionHTML(); };
+export const refreshPortion = () => { $('#sheet-body').innerHTML = portionHTML(); };
 /** Pendant la saisie au clavier : on met à jour les chiffres sans redessiner (le clavier reste ouvert). */
-function typePortionGrams(v) {
+export function typePortionGrams(v) {
   const P = UI.portion, g = Math.min(3000, Math.max(0, num(v) || 0));
   P.q = g / P.g;
   const N = portionNums(), { kc } = N;
@@ -233,9 +242,9 @@ function typePortionGrams(v) {
 /* ---------- Activités en plus du programme ----------
    Un sport, une durée, une intensité : l'app estime la dépense (ou on tape le chiffre de sa montre).
    Elle s'ajoute à l'objectif de calories du jour affiché. */
-const fmtActMin = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${z2(m % 60)}` : ''}`);
-const actKcal = (A) => (A.own != null ? Math.max(0, Math.round(A.own)) : sportKcal(A.sport, A.min, A.int));
-function activityHTML() {
+export const fmtActMin = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${z2(m % 60)}` : ''}`);
+export const actKcal = (A) => (A.own != null ? Math.max(0, Math.round(A.own)) : sportKcal(A.sport, A.min, A.int));
+export function activityHTML() {
   const A = UI.act, kc = actKcal(A), own = A.own != null;
   const hasCardio = S.templates.some((t) => t.cardio && t.rotation);
   return `<div class="act-sheet">
@@ -257,7 +266,7 @@ function activityHTML() {
     ${A.id ? '<button class="plain block danger-text" data-action="act-del" style="margin-top:6px">Supprimer cette activité</button>' : '<button class="plain block" data-action="sheet-close" style="margin-top:6px">Fermer</button>'}
   </div>`;
 }
-function openActivity(a = null) {
+export function openActivity(a = null) {
   const last = [...Object.keys(S.activities || {})].sort().reverse().map((d) => actsOf(d).at(-1)).find(Boolean);
   UI.act = a ? { id: a.id, sport: a.sport, min: a.min, int: a.int || 'mid', own: a.own ? a.kcal : null }
     : { sport: last?.sport || 'run', min: last?.min || 45, int: 'mid', own: null };   // reprend le dernier sport noté
@@ -265,9 +274,9 @@ function openActivity(a = null) {
   $('#sheet-body').innerHTML = activityHTML();
   showSheet();
 }
-const refreshActivity = () => { const y = $('#sheet-body')?.scrollTop; $('#sheet-body').innerHTML = activityHTML(); if (y) $('#sheet-body').scrollTop = y; };
+export const refreshActivity = () => { const y = $('#sheet-body')?.scrollTop; $('#sheet-body').innerHTML = activityHTML(); if (y) $('#sheet-body').scrollTop = y; };
 /** Enregistre l'activité du jour affiché, puis met à jour l'objectif du jour. */
-function saveActivity() {
+export function saveActivity() {
   const A = UI.act, kc = actKcal(A), k = fday();
   if (!(A.min > 0) && A.own == null) { toast('Indique une durée'); return; }
   if (!kc) { toast('Indique les calories'); return; }
@@ -279,7 +288,7 @@ function saveActivity() {
   closeSheet(); save(); render();
   toast(`${rec.name} : objectif du jour ${kcalGoalOf(k).toLocaleString('fr-FR')} kcal`);
 }
-function activitiesBlock(day) {
+export function activitiesBlock(day) {
   const acts = actsOf(day);
   if (!acts.length) return '';
   return `<div class="meal-group act-group"><div class="meal-group-head"><b>Activités en plus</b><span>+${actKcalOf(day)} kcal</span>
@@ -288,7 +297,7 @@ function activitiesBlock(day) {
       <span class="meal-kcal act-kcal">+${a.kcal}<small>kcal</small></span>${ic('chevR', 'chev')}</button>`).join('')}</div>`;
 }
 
-function snacksCard(v) {
+export function snacksCard(v) {
   const need = v === 'mid' || v === 'no';
   // 4 idées qui changent chaque jour
   const seed = daysBetween('2026-01-01', dk());
@@ -367,7 +376,7 @@ VIEWS.food = () => {
 };
 
 /** Idées de collations dans une feuille du bas (au lieu d'une grande carte dans la page). */
-function openSnacks() {
+export function openSnacks() {
   const v = S.food[fday()] || foodStatus(fday());
   $('#sheet-title').textContent = v === 'mid' || v === 'no' ? 'Il te manque des calories ?' : 'Idées de collations';
   $('#sheet-body').innerHTML = snacksCard(v);

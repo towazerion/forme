@@ -1,4 +1,7 @@
-'use strict';
+import { cardioTick } from './cardio.ts';
+import { $, S, esc, fmtDur, kg } from './core.ts';
+import { stopScan } from './nutrition.ts';
+
 /* Forme · ui.js : Son, vibrations, minuteur de repos, petits composants (icônes, feuilles, mascotte).
    Les fichiers js/*.js se chargent dans l'ordre d'index.html et partagent leurs variables. */
 
@@ -6,8 +9,8 @@
    Son, vibrations, minuteur de repos
    ========================================================= */
 
-let audio;
-function beep(freq = 880, dur = 0.15, vol = 0.25) {
+export let audio;
+export function beep(freq = 880, dur = 0.15, vol = 0.25) {
   if (!S.settings.sound) return;
   try {
     audio = audio || new (window.AudioContext || window.webkitAudioContext)();
@@ -19,16 +22,16 @@ function beep(freq = 880, dur = 0.15, vol = 0.25) {
     o.start(); o.stop(audio.currentTime + dur);
   } catch (e) { /* pas de son */ }
 }
-const buzz = (p) => { try { navigator.vibrate?.(p); } catch (e) { /* ignoré */ } };
+export const buzz = (p) => { try { navigator.vibrate?.(p); } catch (e) { /* ignoré */ } };
 
-const T = { on: false, end: 0, total: 0, label: '', lastSec: null };
+export const T = { on: false, end: 0, total: 0, label: '', lastSec: null };
 
-function startRest(sec, label) { Object.assign(T, { on: true, end: Date.now() + sec * 1000, total: sec * 1000, label, lastSec: null }); updateTimer(); }
+export function startRest(sec, label) { Object.assign(T, { on: true, end: Date.now() + sec * 1000, total: sec * 1000, label, lastSec: null }); updateTimer(); }
 /** ± 15 s : la barre de progression suit (le total change avec la fin). */
-function shiftTimer(sec) { if (!T.on) return; T.end += sec * 1000; T.total = Math.max(1000, T.total + sec * 1000); buzz(8); updateTimer(); }
-function stopTimer() { T.on = false; updateTimer(); }
+export function shiftTimer(sec) { if (!T.on) return; T.end += sec * 1000; T.total = Math.max(1000, T.total + sec * 1000); buzz(8); updateTimer(); }
+export function stopTimer() { T.on = false; updateTimer(); }
 
-function updateTimer() {
+export function updateTimer() {
   const el = $('#timerbar');
   if (!T.on) { el.hidden = true; document.body.classList.remove('has-timer'); return; }
   const left = Math.ceil((T.end - Date.now()) / 1000);
@@ -51,8 +54,8 @@ function updateTimer() {
 }
 
 /* Écran allumé pendant la séance (Wake Lock), redemandé quand on revient sur l'app. */
-let wakeLock = null;
-async function keepAwake(on) {
+export let wakeLock = null;
+export async function keepAwake(on) {
   try {
     if (on && 'wakeLock' in navigator && !wakeLock && document.visibilityState === 'visible') {
       wakeLock = await navigator.wakeLock.request('screen');
@@ -62,7 +65,7 @@ async function keepAwake(on) {
 }
 
 /* Si l'app passe en arrière-plan pendant un repos : notification (avec vibration) à la fin du repos. */
-let bgTimer = null;
+export let bgTimer = null;
 document.addEventListener('visibilitychange', () => {
   clearTimeout(bgTimer);
   if (document.visibilityState === 'visible') {
@@ -89,7 +92,7 @@ setInterval(() => {
    Petits composants
    ========================================================= */
 
-function toast(msg) {
+export function toast(msg) {
   const t = $('#toast');
   t.textContent = msg;
   t.classList.add('show');
@@ -97,11 +100,11 @@ function toast(msg) {
   toast._h = setTimeout(() => t.classList.remove('show'), 2600);
 }
 
-const bar = (value, goal) => `<div class="bar"><i style="width:${goal ? Math.max(0, Math.min(100, (value / goal) * 100)) : 0}%"></i></div>`;
+export const bar = (value, goal) => `<div class="bar"><i style="width:${goal ? Math.max(0, Math.min(100, (value / goal) * 100)) : 0}%"></i></div>`;
 
 /** Feuille du bas avec un sélecteur − valeur + */
-const SH = { value: 0, step: 1, min: 0, max: 999, unit: '', onOk: null };
-function openStepper({ title, sub = '', value, step = 1, min = 0, max = 999, unit = '', ok = 'Valider', onOk, extra = '' }) {
+export const SH = { value: 0, step: 1, min: 0, max: 999, unit: '', onOk: null };
+export function openStepper({ title, sub = '', value, step = 1, min = 0, max = 999, unit = '', ok = 'Valider', onOk, extra = '' }) {
   Object.assign(SH, { value, step, min, max, unit, onOk });
   $('#sheet-title').textContent = title;
   $('#sheet-body').innerHTML = `${sub ? `<p class="muted" style="margin:6px 0 0">${esc(sub)}</p>` : ''}
@@ -116,27 +119,27 @@ function openStepper({ title, sub = '', value, step = 1, min = 0, max = 999, uni
   renderStep();
   showSheet();
 }
-function renderStep(bump = false) {
+export function renderStep(bump = false) {
   const el = $('#step-val');
   el.textContent = SH.step < 1 ? kg(SH.value) : String(SH.value);
   if (bump) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
 }
-function openChoices(title, items) {
+export function openChoices(title, items) {
   $('#sheet-title').textContent = title;
   $('#sheet-body').innerHTML = items.map((it) => `<button class="block choice" data-action="${it.action}" ${Object.entries(it.data || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')}>${it.html}</button>`).join('') +
     '<button class="plain block" data-action="sheet-close" style="margin-top:6px">Annuler</button>';
   showSheet();
 }
 /* La feuille prend le focus à l'ouverture (clavier, lecteur d'écran) et le rend à la fermeture. */
-let sheetFrom = null;
-function showSheet() {
+export let sheetFrom = null;
+export function showSheet() {
   const s = $('#sheet');
   clearTimeout(closeSheet.t);
   s.classList.remove('closing');
   if (s.hidden) { sheetFrom = document.activeElement; s.hidden = false; s.querySelector?.('.sheet-panel')?.focus?.({ preventScroll: true }); }
   const body = $('#sheet-body'); if (body) body.scrollTop = 0;   // un nouveau contenu commence en haut
 }
-function closeSheet() {
+export function closeSheet() {
   const s = $('#sheet');
   stopScan();
   if (s.hidden) return;
@@ -150,7 +153,7 @@ function closeSheet() {
   }, 240);
 }
 /* Tirer la feuille vers le bas (par la poignée ou le titre) la ferme ; relâchée avant, elle remonte. */
-let sheetDrag = null;
+export let sheetDrag = null;
 document.addEventListener('pointerdown', (e) => {
   const head = e.target.closest?.('.sheet-grip, #sheet-title');
   if (head) sheetDrag = { y: e.clientY, dy: 0, panel: head.closest('.sheet-panel') };
@@ -161,7 +164,7 @@ document.addEventListener('pointermove', (e) => {
   sheetDrag.panel.style.transition = 'none';
   sheetDrag.panel.style.transform = `translateY(${sheetDrag.dy}px)`;
 }, { passive: true });
-function endSheetDrag() {
+export function endSheetDrag() {
   if (!sheetDrag) return;
   const { panel, dy } = sheetDrag;
   sheetDrag = null;
@@ -179,9 +182,9 @@ document.addEventListener('pointercancel', endSheetDrag, { passive: true });
 /* ---------- Thème : Auto (suit le téléphone), Clair ou Sombre ----------
    La classe .dark sur <html> active les couleurs sombres de styles.css. Le choix est aussi
    recopié à part (forme.theme) pour que index.html l'applique avant le premier affichage. */
-const THEME_KEY = 'forme.theme';
-const darkQuery = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null;
-function applyTheme(animate = false) {
+export const THEME_KEY = 'forme.theme';
+export const darkQuery = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null;
+export function applyTheme(animate = false) {
   const t = S.settings.theme || 'auto';
   const dark = t === 'dark' || (t === 'auto' && !!darkQuery?.matches);
   const root = document.documentElement;
@@ -193,7 +196,7 @@ function applyTheme(animate = false) {
 }
 darkQuery?.addEventListener?.('change', () => applyTheme(true));
 
-const IC = {
+export const IC = {
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
   database: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
@@ -242,8 +245,5 @@ const IC = {
   lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   scale: '<path d="M12 3v18"/><path d="m19 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M3 7h1a17 17 0 0 0 8-2 17 17 0 0 0 8 2h1"/><path d="m5 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M7 21h10"/>',
 };
-const ic = (name, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${IC[name]}</svg>`;
+export const ic = (name, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${IC[name]}</svg>`;
 /* L'onglet « settings » s'appelle Profil : rang, badges, amis, programme, puis réglages repliés. */
-const TABS = [['home', 'Accueil'], ['food', 'Nutrition'], ['progress', 'Progrès'], ['friends', 'Amis'], ['settings', 'Profil']];
-const TITLES = { home: 'Salut', food: 'Nutrition', progress: 'Progrès', friends: 'Amis', settings: 'Profil' };
-const VIEWS = {}, AFTER = {};

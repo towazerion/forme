@@ -1,11 +1,22 @@
-'use strict';
+import { VIEWS } from './consts.ts';
+import { CARDIO, cardioGroups, stageLabel, stageRows, stageTxt, timelineHTML, tplDuration, trackBlocks, trackOf } from './cardio.ts';
+import { cloudState, cloudUser } from './cloud.ts';
+import { $, DAYS, S, UI, addDays, daysBetween, dk, esc, fday, fold, foodStatus, fromKey, groupOf, kcalGoalOf, kcalToday, kg, mealsOf, muscleBadge, nextTemplate, norm, nutritionAdvice, round1, weekStart, weightStatus, weightTxt } from './core.ts';
+import { cycleCard, cycleRough } from './cycle.ts';
+import { BASE } from './foods.ts';
+import { onlineHomeInvite, onlineHomeLine } from './friends.ts';
+import { mamaSoft, mamaWeightCard, pregInfo } from './mama.ts';
+import { groupsTxt, recState, recovery, streak } from './session.ts';
+import { challengeLine } from './social.ts';
+import { bar, ic } from './ui.ts';
+
 /* Forme · home.js : Écran d'accueil et liste d'aliments à ajouter.
    Les fichiers js/*.js se chargent dans l'ordre d'index.html et partagent leurs variables. */
 
 /* ---------- Accueil ---------- */
 /* Mascotte « Lumi » (version dessinée, pour les petites tailles et sans WebGL ; la 3D est dans js/fx.js).
    mood : happy (yeux ronds), wink (clin d'œil), cheer (bras levés), think (regard de côté). cls : bob (flotte). */
-function lumi(mood = 'happy', size = 96, cls = '') {
+export function lumi(mood = 'happy', size = 96, cls = '') {
   const eye = (cx, closed) => (closed
     ? `<path d="M${cx - 6} 53 Q${cx} 46 ${cx + 6} 53" fill="none" stroke="#1a1620" stroke-width="3.2" stroke-linecap="round"/>`
     : `<ellipse cx="${cx + (mood === 'think' ? 2 : 0)}" cy="52" rx="6.2" ry="8.4" fill="#1a1620"/><circle cx="${cx + 2 + (mood === 'think' ? 2 : 0)}" cy="48.5" r="2" fill="#fff" opacity=".85"/>`);
@@ -27,7 +38,7 @@ function lumi(mood = 'happy', size = 96, cls = '') {
 }
 
 /** Emplacement d'objet en verre 3D (js/fx.js) ; sans WebGL, le logo s'affiche à la place. */
-const glassSlot = (key, cls = '', attrs = '') => `<div class="glass-obj ${cls}" data-glass="${key}" ${attrs}><img class="glass-fb" src="icons/icon.svg" alt=""></div>`;
+export const glassSlot = (key, cls = '', attrs = '') => `<div class="glass-obj ${cls}" data-glass="${key}" ${attrs}><img class="glass-fb" src="icons/icon.svg" alt=""></div>`;
 
 VIEWS.home = () => {
   const today = dk();
@@ -108,17 +119,17 @@ VIEWS.home = () => {
 };
 
 /* Sauvegarde : rappel chaque semaine, en haut de l'accueil (et en orange) au-delà de 2 semaines. */
-const backupAge = () => (S.lastBackup ? daysBetween(S.lastBackup, dk()) : Infinity);
+export const backupAge = () => (S.lastBackup ? daysBetween(S.lastBackup, dk()) : Infinity);
 // avec un compte, la sauvegarde en ligne (sync.js) remplace le rappel d'export
-const onlineSaved = () => !!(cloudUser() && cloudState().backupAt && Date.now() - Date.parse(cloudState().backupAt) < 7 * 864e5);
-const backupDue = () => S.sessions.length >= 2 && backupAge() >= 7 && !onlineSaved();
-const backupUrgent = () => backupDue() && (backupAge() >= 14 || (!S.lastBackup && S.sessions.length >= 6));
-const backupCard = () => `<div class="card soft backup-card ${backupUrgent() ? 'urgent' : ''} row nowrap">${ic('shield', 'big-ic')}<div class="grow"><b>Sauvegarde tes données</b><br>
+export const onlineSaved = () => !!(cloudUser() && cloudState().backupAt && Date.now() - Date.parse(cloudState().backupAt) < 7 * 864e5);
+export const backupDue = () => S.sessions.length >= 2 && backupAge() >= 7 && !onlineSaved();
+export const backupUrgent = () => backupDue() && (backupAge() >= 14 || (!S.lastBackup && S.sessions.length >= 6));
+export const backupCard = () => `<div class="card soft backup-card ${backupUrgent() ? 'urgent' : ''} row nowrap">${ic('shield', 'big-ic')}<div class="grow"><b>Sauvegarde tes données</b><br>
     <span class="small muted">${S.lastBackup ? `Dernière sauvegarde il y a ${backupAge()} jours` : 'Aucune sauvegarde pour l\'instant'} · tout est sur ce téléphone</span></div>
     <button class="tinted" data-action="export">Sauver</button></div>`;
 
 /* Collations faciles et caloriques (valeurs approximatives). */
-const SNACKS = [
+export const SNACKS = [
   { n: 'Shaker maison', d: '300 ml de lait entier, 40 g de flocons d\'avoine, 1 banane, 1 c. à soupe de beurre de cacahuète (au mixeur)', kcal: 620, p: 24, c: 75, f: 24 },
   { n: 'Fromage blanc gourmand', d: '200 g de fromage blanc, 40 g de granola, 1 c. à soupe de miel', kcal: 420, p: 20, c: 55, f: 10 },
   { n: 'Tartines beurre de cacahuète', d: '2 tranches de pain complet, 2 c. à soupe de beurre de cacahuète, 1 banane', kcal: 520, p: 17, c: 60, f: 22 },
@@ -134,7 +145,7 @@ const SNACKS = [
 /* Aliments et plats courants (portion type, valeurs approximatives). */
 // [nom, kcal, protéines, glucides, lipides (pour 1 portion), moments (P petit-déj, D déjeuner, C collation, S dîner), grammes (ou ml) d'une portion, unité]
 // Avec un poids, l'aliment se règle aussi au gramme près (riz, pâtes, viande…). La recherche fouille aussi BASE puis CIQUAL (foods.js, Anses Ciqual 2025).
-const FOODS = [
+export const FOODS = [
   ['Bol de céréales + lait', 350, 10, 60, 6, 'P'], ['Flocons d\'avoine + lait', 380, 16, 50, 12, 'PC', 60], ['Tartines beurre-confiture (2)', 320, 6, 45, 13, 'P'],
   ['Croissant', 230, 4, 26, 12, 'P'], ['Jus d\'orange', 110, 2, 24, 0, 'P', 250, 'ml'], ['Café au lait', 70, 4, 6, 3, 'P'],
   ['Lait entier', 160, 8, 12, 9, 'PC', 250, 'ml'], ['Whey (1 dose) + lait', 280, 30, 15, 9, 'PC'],
@@ -146,10 +157,10 @@ const FOODS = [
   ['Pain', 250, 8, 50, 2, 'PDS', 100], ['Fromage', 110, 7, 0, 9, 'DS', 30], ['Avocat', 240, 3, 2, 22, 'DS'], ['Huile d\'olive (1 c. à soupe)', 120, 0, 0, 13, 'DS'],
   ['Sandwich jambon-beurre', 420, 18, 50, 16, 'DC'], ['Burger fast-food', 550, 28, 45, 26, 'DS'], ['Menu burger + frites', 1000, 32, 110, 48, 'DS'], ['Pizza (moitié)', 650, 28, 75, 25, 'DS'], ['Kebab', 800, 35, 75, 38, 'DS'], ['Sushis (12 pièces)', 500, 20, 85, 8, 'DS'],
 ];
-const SLOT_CODE = { 'Petit-déj': 'P', 'Déjeuner': 'D', 'Collation': 'C', 'Dîner': 'S' };
+export const SLOT_CODE = { 'Petit-déj': 'P', 'Déjeuner': 'D', 'Collation': 'C', 'Dîner': 'S' };
 
 /** Repas déjà notés, du plus fréquent au moins fréquent (pour les ajouter en un geste). */
-function recentMeals() {
+export function recentMeals() {
   const n = new Map();
   for (const day of Object.values(S.meals || {})) for (const m of day) {
     const k = norm(m.name), e = n.get(k) || { name: m.name, kcal: m.bk ?? m.kcal, p: m.bp ?? m.p, c: m.bc, f: m.bf, g: m.g, u: m.u, count: 0, slots: new Set() };
@@ -157,10 +168,10 @@ function recentMeals() {
   }
   return [...n.values()].sort((a, b) => b.count - a.count).slice(0, 8);
 }
-const SLOTS = ['Petit-déj', 'Déjeuner', 'Collation', 'Dîner'];
-const slotNow = () => { const h = new Date().getHours(); return h < 11 ? 'Petit-déj' : h < 15 ? 'Déjeuner' : h < 18.5 ? 'Collation' : 'Dîner'; };
+export const SLOTS = ['Petit-déj', 'Déjeuner', 'Collation', 'Dîner'];
+export const slotNow = () => { const h = new Date().getHours(); return h < 11 ? 'Petit-déj' : h < 15 ? 'Déjeuner' : h < 18.5 ? 'Collation' : 'Dîner'; };
 
-function mealListHTML(q = '') {
+export function mealListHTML(q = '') {
   const f = fold(q), slot = UI.mealSlot || slotNow(), code = SLOT_CODE[slot] || '';
   const row = (x) => `<button class="food-row" data-action="meal-pick" data-name="${esc(x.n)}" data-kcal="${x.k}" data-p="${x.p}"${x.c != null ? ` data-c="${x.c}" data-f="${x.f}"` : ''}${x.g ? ` data-g="${x.g}" data-u="${x.u || 'g'}"` : ''}>
     <span class="grow"><b>${esc(x.n)}</b><br><span class="small muted">${x.g ? `${x.g} ${x.u || 'g'} · ` : ''}${x.k} kcal · ${Math.round(x.p)} g prot.</span></span>${ic('plus')}</button>`;
@@ -182,8 +193,8 @@ function mealListHTML(q = '') {
     .map(([n, k, p, c, fat, g, u]) => ({ n, k: Math.round((k * g) / 100), p: round1((p * g) / 100), c: round1((c * g) / 100), f: round1((fat * g) / 100), g, u }));
   // puis le reste de la table Ciqual (noms officiels, 100 g proposés) : tous les mots tapés doivent y être
   const words = f.split(/\s+/).filter(Boolean);
-  if (f && typeof CIQUAL === 'undefined') loadCiqual();
-  const ciq = !f || base.length >= 25 ? [] : (typeof CIQUAL === 'undefined' ? [] : CIQUAL)
+  if (f && !ciqualRows) loadCiqual();
+  const ciq = !f || base.length >= 25 ? [] : (ciqualRows || [])
     .filter(([n]) => { const x = fold(n); return words.every((w) => x.includes(w)); })
     .sort((a, b) => (fold(a[0]).startsWith(f) ? 0 : 1) - (fold(b[0]).startsWith(f) ? 0 : 1) || a[0].length - b[0].length)
     .slice(0, 25 - base.length)
@@ -203,13 +214,16 @@ function mealListHTML(q = '') {
 }
 /** Les ~3 100 aliments Ciqual (ciqual.js, 200 Ko) ne servent qu'en recherche : on les charge à la
     première recherche, pas à l'ouverture. Une fois chargés, la recherche en cours se relance. */
-let ciqualLoading = false;
-function loadCiqual() {
-  if (ciqualLoading || typeof document.createElement !== 'function') return;
+export let ciqualLoading = false;
+let ciqualRows = null;
+/** Donne la table une fois chargée (aussi utilisé par les tests). */
+export function useCiqual(rows) { ciqualRows = rows; }
+export function loadCiqual() {
+  if (ciqualLoading) return;
   ciqualLoading = true;
-  const sc = document.createElement('script');
-  sc.src = 'js/ciqual.js';
-  sc.onload = () => { const q = $('#meal-q'); if (q && q.value.trim()) q.dispatchEvent(new Event('input', { bubbles: true })); };
-  sc.onerror = () => { ciqualLoading = false; };
-  document.head.appendChild(sc);
+  import('./ciqual.ts').then((m) => {
+    useCiqual(m.CIQUAL);
+    const q = typeof document.querySelector === 'function' && $('#meal-q');
+    if (q && q.value.trim()) q.dispatchEvent(new Event('input', { bubbles: true }));
+  }, () => { ciqualLoading = false; });
 }
