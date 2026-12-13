@@ -4,7 +4,7 @@
 // FILES = tous les fichiers produits. Ne rien changer ici à la main.
 const VERSION = 'forme-0.9.5';
 const FONTS = 'forme-fonts';
-const FILES = ["./","assets/ciqual-DRJunT51.js","assets/index-DFNZBUkS.css","assets/index-keZ4l5C5.js","confidentialite.html","fonts/inter-latin.woff2","icons/app-192.png","icons/app-512.png","icons/app-icon.svg","icons/icon.svg","icons/lumi.bin","icons/rangs/argent.bin","icons/rangs/argent.webp","icons/rangs/bronze.bin","icons/rangs/bronze.webp","icons/rangs/diamant.bin","icons/rangs/diamant.webp","icons/rangs/elite.bin","icons/rangs/elite.webp","icons/rangs/or.bin","icons/rangs/or.webp","icons/rangs/platine.bin","icons/rangs/platine.webp","index.html","manifest.webmanifest"];
+const FILES = ["./","assets/ciqual-DRJunT51.js","assets/index-D9XIQYHd.css","assets/index-sy7Zuzjt.js","confidentialite.html","fonts/inter-latin.woff2","icons/app-192.png","icons/app-512.png","icons/app-icon.svg","icons/icon.svg","icons/lumi.bin","icons/rangs/argent.bin","icons/rangs/argent.webp","icons/rangs/bronze.bin","icons/rangs/bronze.webp","icons/rangs/diamant.bin","icons/rangs/diamant.webp","icons/rangs/elite.bin","icons/rangs/elite.webp","icons/rangs/or.bin","icons/rangs/or.webp","icons/rangs/platine.bin","icons/rangs/platine.webp","index.html","manifest.webmanifest"];
 // Plusieurs copies de l'app peuvent vivre sur le même site (/forme/ et la version de test /forme/next/) :
 // chacune a ses propres caches (nom suffixé par son dossier) et ne touche jamais à ceux de l'autre.
 const SCOPE = new URL(self.registration.scope).pathname;
