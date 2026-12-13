@@ -1,0 +1,542 @@
+import { WHO_MIN } from './consts.ts';
+import { S, UI, addDays, capacityOf, dk, esc, fmtDur, fmtMin, kg, metKcalNet, nextTemplate, round1, save, tplById, uid, weightStatus, z2 } from './core.ts';
+import { onlineAfterSession, onlineSumLine } from './friends.ts';
+import { backupCard, backupDue, glassSlot, lumi } from './home.ts';
+import { profileOf } from './plan.ts';
+import { rankKey, rankOf, rankState } from './rank.ts';
+import { render } from './render.ts';
+import { badgesWonHTML, celebrateRank, confettiHTML, rankGainHTML, streak, streakAfter } from './session.ts';
+import { checkChallenges } from './social.ts';
+import { earnedBadges } from './stats.ts';
+import { beep, buzz, ic, keepAwake, stopTimer } from './ui.ts';
+
+/* Forme · cardio.ts : le cardio, construit comme la muscu.
+   Une séance cardio suit un parcours (marche, course, vélo, elliptique, rameur, corde) fait de paliers :
+   la durée monte, puis l'intensité. Après chaque séance, Facile, Bien ou Trop dur règle le palier suivant,
+   comme Tout fait, Trop facile ou Raté règlent la charge en muscu.
+   L'intensité se règle au ressenti (test de la parole) : pas besoin de cardiofréquencemètre.
+   Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
+
+/* ---------- Intensités : le test de la parole ---------- */
+export const EFFORT = [
+  { name: 'Tranquille', talk: 'Tu parles en phrases complètes.' },
+  { name: 'Soutenu', talk: 'Tu parles encore, par phrases courtes.' },
+  { name: 'Intense', talk: 'Quelques mots seulement.' },
+];
+
+/* ---------- Activités ----------
+   met : dépense selon l'intensité [tranquille, soutenu, intense] (Compendium des activités physiques) ·
+   impact : chocs à chaque pas ou saut (récupération des jambes, prudence avec l'âge) ·
+   machine : il faut l'appareil · km : la distance a un sens. */
+export const CARDIO = {
+  walk: { name: 'Marche', icon: 'steps', met: [3, 4.3, 6], km: true, sub: 'dehors ou sur tapis' },
+  run: { name: 'Course à pied', icon: 'zap', met: [3.5, 8.3, 10.5], km: true, impact: true, sub: 'de zéro, ou pour progresser' },
+  bike: { name: 'Vélo', icon: 'bike', met: [4, 6.8, 9], km: true, sub: 'dehors ou d\'appartement' },
+  ellip: { name: 'Vélo elliptique', icon: 'activity', met: [4, 5.5, 7.5], machine: true, sub: 'doux pour les articulations' },
+  row: { name: 'Rameur', icon: 'waves', met: [3.5, 7, 8.5], machine: true, sub: 'jambes, dos et bras' },
+  rope: { name: 'Corde à sauter', icon: 'heart', met: [2.5, 8.8, 11.8], impact: true, sub: 'court et intense, chez soi' },
+};
+/** Place du cardio dans le programme. */
+export const CARDIO_MODES = {
+  none: { name: 'Pas de cardio', sub: 'Que de la muscu' },
+  add: { name: 'En complément', sub: '1 ou 2 séances de cardio en plus de la muscu' },
+  main: { name: 'Surtout du cardio', sub: 'Le cardio d\'abord, avec un peu de renforcement' },
+};
+/** Forme de départ en cardio : décide du premier palier. */
+export const CARDIO_LV = [
+  { name: 'Je reprends à zéro', sub: 'peu ou pas d\'effort depuis longtemps' },
+  { name: 'Je bouge un peu', sub: 'marche, vélo ou sport de temps en temps' },
+  { name: 'Je suis endurant', sub: '30 min d\'effort sans souci' },
+];
+
+/* ---------- Parcours et paliers ----------
+   Un palier est soit un bloc continu (m minutes), soit des intervalles (r fois : on secondes d'effort, off de récupération).
+   Chaque séance commence par un échauffement et finit par un retour au calme (warm, cool, en minutes).
+   L : ce qu'on fait pendant chaque bloc · I : son intensité (0 tranquille, 1 soutenu, 2 intense). */
+export const st = (m) => ({ m });
+export const iv = (r, on, off) => ({ r, on, off });
+export const TRACKS = {
+  walk: { act: 'walk', name: 'Marche rapide', type: 'endu', warm: 3, cool: 2, I: { main: 1 },
+    L: { warm: 'Marche tranquille', main: 'Marche rapide', cool: 'Marche tranquille' },
+    cue: 'Le pas allongé, les bras qui balancent : tu dois pouvoir parler, mais plus chanter.',
+    stages: [15, 20, 25, 30, 35, 40, 45, 50, 55, 60].map(st) },
+  'walk-int': { act: 'walk', name: 'Marche en accélérations', type: 'int', warm: 5, cool: 5, I: { on: 2, off: 1 },
+    L: { warm: 'Marche tranquille', on: 'Marche très rapide ou en côte', off: 'Marche rapide', cool: 'Marche tranquille' },
+    cue: 'Sur les accélérations : aussi vite que possible sans courir, ou une côte, un escalier.',
+    stages: [iv(4, 120, 180), iv(5, 120, 180), iv(6, 120, 180), iv(6, 180, 120), iv(7, 180, 120), iv(8, 180, 120), iv(7, 240, 120), iv(8, 240, 120)] },
+  run0: { act: 'run', name: 'Course : de zéro à 30 min', type: 'int', warm: 5, cool: 5, I: { on: 1, off: 0, main: 1 },
+    L: { warm: 'Marche rapide', on: 'Course lente', off: 'Marche', main: 'Course lente', cool: 'Marche' },
+    cue: 'Cours lentement, assez pour pouvoir parler. Essoufflé ? Ralentis encore, mais continue.',
+    stages: [iv(8, 60, 90), iv(8, 90, 90), iv(6, 120, 90), iv(5, 180, 90), iv(4, 240, 90), iv(3, 300, 120), iv(3, 360, 90), iv(2, 480, 120), iv(2, 600, 120), iv(2, 720, 90), st(18), st(22), st(26), st(30)] },
+  run: { act: 'run', name: 'Course : endurance', type: 'endu', warm: 5, cool: 5, I: { main: 1 },
+    L: { warm: 'Marche rapide puis trot', main: 'Course facile', cool: 'Marche' },
+    cue: 'Allure de conversation : c\'est elle qui construit l\'endurance. Pas de chrono à battre.',
+    stages: [20, 25, 30, 35, 40, 45, 50, 55, 60].map(st) },
+  'run-int': { act: 'run', name: 'Course : fractionné', type: 'int', warm: 10, cool: 5, I: { on: 2, off: 0 },
+    L: { warm: 'Footing tranquille', on: 'Course rapide', off: 'Trot ou marche', cool: 'Marche' },
+    cue: 'Rapide, pas un sprint : la dernière accélération doit ressembler à la première.',
+    stages: [iv(6, 60, 60), iv(8, 60, 60), iv(10, 60, 60), iv(5, 120, 60), iv(6, 120, 60), iv(8, 120, 60), iv(6, 180, 90), iv(7, 180, 90), iv(6, 240, 120)] },
+  rope: { act: 'rope', name: 'Corde à sauter', type: 'int', warm: 3, cool: 3, I: { on: 1, off: 0 },
+    L: { warm: 'Marche sur place, petits sauts', on: 'Sauts', off: 'Marche sur place', cool: 'Marche et étirements doux' },
+    cue: 'Petits sauts sur l\'avant du pied, coudes près du corps : ce sont les poignets qui font tourner la corde.',
+    stages: [iv(8, 20, 40), iv(8, 30, 30), iv(10, 30, 30), iv(8, 45, 30), iv(10, 45, 30), iv(8, 60, 30), iv(10, 60, 30), iv(8, 90, 30), iv(6, 120, 30), iv(8, 120, 30)] },
+};
+// Vélo, elliptique, rameur : même trame (endurance, puis fractionné), consignes propres à chaque machine.
+for (const [k, verb, cue] of [
+  ['bike', 'Pédalage', 'Selle à hauteur de hanche : la jambe presque tendue en bas. Une résistance qui te laisse parler.'],
+  ['ellip', 'Elliptique', 'Dos droit, pousse et tire aussi avec les bras ; les talons restent sur les pédales.'],
+  ['row', 'Rameur', 'Jambes, puis buste, puis bras ; au retour, l\'inverse. La force vient des jambes, pas du dos.'],
+]) {
+  TRACKS[k] = { act: k, name: `${CARDIO[k].name} : endurance`, type: 'endu', warm: 3, cool: 2, I: { main: 1 },
+    L: { warm: `${verb} tranquille`, main: `${verb} soutenu`, cool: `${verb} tranquille` }, cue,
+    stages: [15, 20, 25, 30, 35, 40, 45, 50, 60].map(st) };
+  TRACKS[`${k}-int`] = { act: k, name: `${CARDIO[k].name} : fractionné`, type: 'int', warm: 5, cool: 5, I: { on: 2, off: 0 },
+    L: { warm: `${verb} tranquille`, on: `${verb} intense`, off: `${verb} tranquille`, cool: `${verb} tranquille` },
+    cue: 'Sur l\'effort, monte la résistance ou la cadence jusqu\'à ne plus dire que quelques mots. Récupère vraiment entre deux.',
+    stages: [iv(5, 60, 120), iv(6, 60, 120), iv(8, 60, 120), iv(6, 120, 120), iv(8, 120, 120), iv(6, 180, 120), iv(7, 180, 120), iv(6, 240, 120), iv(7, 240, 120)] };
+}
+export const trackOf = (key) => TRACKS[key] || TRACKS.walk;
+export const clampStage = (key, n) => Math.max(0, Math.min(trackOf(key).stages.length - 1, Math.round(n) || 0));
+export const intensities = (T) => ({ warm: 0, main: 1, on: 1, off: 0, cool: 0, ...T.I });
+
+/** Les blocs d'une séance : { k (warm, main, on, off, cool), s (secondes), l (quoi faire), i (intensité) }. */
+export function trackBlocks(key, stage) {
+  const T = trackOf(key), s = T.stages[clampStage(key, stage)], I = intensities(T), out = [];
+  const add = (k, sec, l) => out.push({ k, s: sec, l, i: I[k] });
+  if (T.warm) add('warm', T.warm * 60, T.L.warm);
+  if (s.m) add('main', s.m * 60, T.L.main);
+  else for (let n = 0; n < s.r; n++) { add('on', s.on, T.L.on); if (n < s.r - 1) add('off', s.off, T.L.off); }
+  if (T.cool) add('cool', T.cool * 60, T.L.cool);
+  return out;
+}
+export const blocksSec = (blocks) => blocks.reduce((t, b) => t + b.s, 0);
+export const stageMinutes = (key, stage) => Math.round(blocksSec(trackBlocks(key, stage)) / 60);
+/** « 1 min 30 », « 45 s », « 5 min ». */
+export const fmtSec = (s) => (s < 60 ? `${s} s` : s % 60 ? `${Math.floor(s / 60)} min ${z2(s % 60)}` : `${s / 60} min`);
+export const sayDur = (s) => (s < 60 ? `${s} secondes` : `${Math.floor(s / 60)} minute${s >= 120 ? 's' : ''}${s % 60 ? ` ${s % 60}` : ''}`);
+export const lc = (s) => s.charAt(0).toLowerCase() + s.slice(1);
+export const de = (s) => (/^[aeiouyéèh]/i.test(s) ? `d'${lc(s)}` : `de ${lc(s)}`);
+/** Le palier en une ligne : « 30 min de marche rapide », « 8 × (1 min course lente + 1 min 30 marche) ». */
+export function stageTxt(key, stage) {
+  const T = trackOf(key), s = T.stages[clampStage(key, stage)];
+  return s.m ? `${s.m} min ${de(T.L.main)}` : `${s.r} × (${fmtSec(s.on)} ${lc(T.L.on)} + ${fmtSec(s.off)} ${lc(T.L.off)})`;
+}
+/** Calories d'une liste de blocs au poids donné (dépense nette, comme pour les autres sports). */
+export const blocksKcal = (blocks, act, bodyKg) => blocks.reduce((t, b) => t + metKcalNet((CARDIO[act] || CARDIO.walk).met[b.i], bodyKg, b.s / 60), 0);
+/** Minutes d'effort soutenu et intense (repère de l'OMS : 150 min soutenues par semaine, une minute intense compte double). */
+export const effortMin = (blocks, frac = 1) => ({
+  mod: Math.round(blocks.filter((b) => b.i === 1).reduce((t, b) => t + b.s, 0) * frac / 60),
+  vig: Math.round(blocks.filter((b) => b.i === 2).reduce((t, b) => t + b.s, 0) * frac / 60),
+});
+/** Muscles sollicités par un parcours à impact (pour la récupération) : rien pour la marche, le vélo, l'elliptique ou le rameur. */
+export const cardioGroups = (key) => { const T = trackOf(key); return !CARDIO[T.act]?.impact ? [] : T.act === 'run' ? ['Quadriceps', 'Ischios', 'Mollets'] : ['Mollets', 'Quadriceps']; };
+
+export const isCardio = (t) => !!t?.cardio;
+/** Une séance qu'on peut lancer : un parcours cardio, ou au moins un exercice. */
+export const tplReady = (t) => !!t && (isCardio(t) || t.exercises.length > 0);
+/** Durée prévue d'une séance (minutes), muscu ou cardio. */
+export const tplDuration = (t) => (isCardio(t) ? stageMinutes(t.cardio.track, t.cardio.stage) : Math.round(t.exercises.reduce((m, x) => m + x.sets * ((x.rest || 90) + 45), 0) / 60));
+/** « Palier 3 / 14 ». */
+export const stageLabel = (c) => `palier ${clampStage(c.track, c.stage) + 1} / ${trackOf(c.track).stages.length}`;
+
+/* ---------- Progression ----------
+   Bien : le palier est validé à la 2e séance « Bien » (pas de saut trop rapide : ~10 % de plus par semaine au plus).
+   Facile : palier suivant tout de suite. Trop dur, ou séance arrêtée avant la fin : on refait le palier ;
+   au 2e échec d'affilée, on redescend d'un palier. top : dernier palier permis (le temps par séance limite la durée). */
+export function nextStage(c, feel, full = true) {
+  const last = Math.min(trackOf(c.track).stages.length - 1, c.top ?? Infinity);
+  const o = { stage: clampStage(c.track, c.stage), ok: c.ok || 0, bad: c.bad || 0, kind: 'again' };
+  if (!full || feel === 'hard') {
+    o.ok = 0; o.bad++;
+    if (o.bad >= 2 && o.stage > 0) { o.stage--; o.bad = 0; o.kind = 'down'; } else o.kind = 'retry';
+  } else if (feel === 'easy' || o.ok + 1 >= 2) {
+    o.ok = 0; o.bad = 0;
+    if (o.stage < last) { o.stage++; o.kind = 'up'; } else o.kind = 'top';
+  } else { o.ok++; o.bad = 0; }
+  return o;
+}
+/** La suite expliquée : « Palier 4 : 5 × (3 min course lente + 1 min 30 marche) ». */
+export function nextStageTxt(track, o) {
+  const p = `palier ${o.stage + 1}`;
+  return { up: `Palier suivant (${o.stage + 1}) : ${stageTxt(track, o.stage)}`, again: 'Encore une séance « Bien » à ce palier pour le valider', retry: 'On refait ce palier : pas de souci, c\'est normal',
+    down: `On revient au ${p}, plus accessible`, top: 'Dernier palier atteint : va un peu plus vite à effort égal, ou essaie le fractionné' }[o.kind];
+}
+
+/* ---------- Le cardio d'un profil ----------
+   none : rien · add : 1 ou 2 séances en plus de la muscu · main : surtout du cardio, avec 0 à 2 séances de renforcement.
+   Au plus une séance intense par semaine ; pas de fractionné pour qui reprend à zéro ni, sauf la marche, après 60 ans. */
+export function cardioSplit(p) {
+  const d = Math.min(6, Math.max(2, p.days || 3));
+  if (p.cardio === 'main') { const renfo = d >= 5 ? 2 : d >= 3 ? 1 : 0; return { cardio: d - renfo, renfo }; }
+  return { cardio: p.cardio === 'add' ? Math.min(2, Math.max(1, p.cardioDays || 1)) : 0, renfo: 0 };
+}
+/** Dernier palier permis : la séance doit tenir dans le temps choisi (sauf « de zéro à 30 min », dont c'est le but). */
+export function topStage(key, p) {
+  const T = trackOf(key), n = T.stages.length;
+  if (key === 'run0') return n - 1;
+  const max = (p.minutes || 45) + 5;
+  let top = 0;
+  for (let i = 0; i < n; i++) if (stageMinutes(key, i) <= max) top = i;
+  return Math.max(2, top);
+}
+export function startStage(key, lv, p) {
+  const n = trackOf(key).stages.length;
+  let s = key === 'run0' ? [0, 2, 5][lv] : Math.round([0, 0.3, 0.5][lv] * (n - 1));
+  if (capacityOf(p).gentle) s = Math.min(s, 1);
+  return Math.min(s ?? 0, topStage(key, p));
+}
+export function cardioPlan(p) {
+  const n = cardioSplit(p).cardio;
+  if (!n) return [];
+  const act = CARDIO[p.cardioAct] ? p.cardioAct : 'walk', lv = Math.min(2, Math.max(0, p.cardioLv ?? 0)), gentle = capacityOf(p).gentle;
+  const base = act === 'run' && lv < 2 ? 'run0' : act;
+  const out = [];
+  for (let k = 0; k < n; k++) {
+    let key = base;
+    // la 2e séance de la semaine en fractionné, si la forme le permet
+    if (k === 1 && TRACKS[`${act}-int`] && base !== 'run0' && lv >= 1 && (!gentle || act === 'walk')) key = `${act}-int`;
+    out.push({ track: key, stage: startStage(key, lv, p), ok: 0, bad: 0, top: topStage(key, p) });
+  }
+  return out;
+}
+export const cardioTemplate = (c) => ({ id: uid(), name: trackOf(c.track).name, rotation: true, exercises: [], cardio: { ...c } });
+/** Dépense moyenne d'une séance d'un parcours sur les prochains paliers (la séance s'allonge en progressant). */
+export function cardioKcalAvg(c, bodyKg) {
+  const top = Math.min(c.top ?? Infinity, trackOf(c.track).stages.length - 1), to = Math.min(top, c.stage + 4);
+  let t = 0;
+  for (let s = c.stage; s <= to; s++) t += blocksKcal(trackBlocks(c.track, s), trackOf(c.track).act, bodyKg);
+  return t / (to - c.stage + 1);
+}
+/** Mélange l'une dans l'autre deux listes de séances, la seconde répartie au mieux (A, X, B, Y, C). */
+export function interleave(a, b) {
+  if (!b.length) return [...a];
+  const n = a.length + b.length, at = new Set<any>(b.map((_, k) => Math.floor(((k + 0.5) * n) / b.length)));
+  const out = [];
+  let i = 0, j = 0;
+  for (let k = 0; k < n; k++) out.push((at.has(k) && j < b.length) || i >= a.length ? b[j++] : a[i++]);
+  return out;
+}
+
+/* =========================================================
+   Séance cardio guidée : un chrono par blocs, des bips, une vibration et une voix à chaque changement
+   ========================================================= */
+export const CD = { bi: null, beep: null, min1: null };
+export function startCardio(t) {
+  const c = t.cardio, stage = clampStage(c.track, c.stage);
+  S.active = { id: uid(), tplId: t.id, name: t.name, date: dk(), start: Date.now(), kind: 'cardio', track: c.track, stage, blocks: trackBlocks(c.track, stage),
+    items: [], run: null, ended: false, early: false, feel: null, km: null };
+  CD.bi = null;
+  UI.open = null;
+  save();
+  render(true, 'up');
+  keepAwake(true);
+}
+/** Secondes d'effort réellement faites (hors pauses), et position dans la séance (blocs passés compris). */
+export const cdRaw = (a, now = Date.now()) => (a.run ? Math.max(0, ((a.run.pause || now) - a.run.t0 - a.run.paused) / 1000) : 0);
+export const cdPos = (a, now?) => cdRaw(a, now) + (a.run?.skip || 0);
+export function cdAt(a, pos) {
+  let t = 0;
+  for (let i = 0; i < a.blocks.length; i++) {
+    if (pos < t + a.blocks[i].s) return { i, left: t + a.blocks[i].s - pos, into: pos - t };
+    t += a.blocks[i].s;
+  }
+  return { i: a.blocks.length, left: 0, into: 0 };
+}
+/** Voix (synthèse du téléphone, hors ligne) : seulement si les sons et les annonces sont activés. */
+export function say(txt) {
+  if (!S.settings.sound || S.settings.voice === false) return;
+  try {
+    const sp = window.speechSynthesis;
+    if (!sp || typeof SpeechSynthesisUtterance !== 'function') return;
+    sp.cancel();
+    const u = new SpeechSynthesisUtterance(txt);
+    u.lang = 'fr-FR'; u.rate = 1.05;
+    sp.speak(u);
+  } catch (e) { /* pas de voix */ }
+}
+export function cdAnnounce(a, i) {
+  const b = a.blocks[i];
+  if (!b) return;
+  beep(1000, 0.18); setTimeout(() => beep(1300, 0.3), 200); buzz([180, 90, 180]);
+  say(`${b.l}, ${sayDur(b.s)}. ${b.i ? EFFORT[b.i].name : ''}`);
+}
+export const cdGo = () => {
+  const a = S.active;
+  if (!a || a.run) return;
+  a.run = { t0: Date.now(), paused: 0, pause: null, skip: 0 };
+  CD.bi = 0; CD.beep = null; CD.min1 = null;
+  cdAnnounce(a, 0);
+  save(); render();
+};
+export function cdPause() {
+  const a = S.active;
+  if (!a?.run || a.ended) return;
+  if (a.run.pause) { a.run.paused += Date.now() - a.run.pause; a.run.pause = null; say('C\'est reparti'); }
+  else { a.run.pause = Date.now(); say('Pause'); }
+  buzz(10); save(); render();
+}
+export function cdSkip() {
+  const a = S.active;
+  if (!a?.run || a.ended || a.run.pause) return;
+  a.run.skip += cdAt(a, cdPos(a)).left + 0.01;
+  save(); cardioTick();
+}
+/** Séance complète : tout l'effort fait (le retour au calme peut être écourté), sans avoir sauté l'essentiel. */
+export function cdFull(a) {
+  const total = blocksSec(a.blocks), cool = a.blocks.at(-1)?.k === 'cool' ? a.blocks.at(-1).s : 0, work = total - cool;
+  return cdPos(a) >= work - 5 && cdRaw(a) >= 0.8 * work;
+}
+/** Fin de séance : au bout des blocs, ou plus tôt (early) depuis Quitter. */
+export function cdStop(early) {
+  const a = S.active;
+  if (!a || a.ended) return;
+  if (a.run && !a.run.pause) a.run.pause = Date.now();
+  a.ended = true; a.early = !!early || !a.run;
+  if (!early) { buzz([60, 60, 60, 60, 160]); beep(880, 0.12); setTimeout(() => beep(1175, 0.12), 130); setTimeout(() => beep(1568, 0.3), 260); say('Séance terminée. Bravo !'); }
+  save(); render(true);
+}
+/** Appelé 4 fois par seconde (ui.ts) : met à jour le chrono sans redessiner, et annonce chaque nouveau bloc. */
+export function cardioTick() {
+  const a = S.active;
+  if (!a || a.kind !== 'cardio' || !a.run || a.ended) return;
+  const pos = cdPos(a), at = cdAt(a, pos);
+  if (at.i >= a.blocks.length) { cdStop(false); return; }
+  if (CD.bi !== at.i) {
+    const first = CD.bi == null;   // on revient sur l'app : on reprend sans annoncer
+    CD.bi = at.i; CD.beep = null; CD.min1 = null;
+    if (!first && !a.run.pause) cdAnnounce(a, at.i);
+    render();
+    return;
+  }
+  if (a.run.pause) return;
+  const left = Math.ceil(at.left), b = a.blocks[at.i];
+  if (left <= 3 && left >= 1 && left !== CD.beep) { CD.beep = left; beep(660, 0.08, 0.15); buzz(12); }
+  if (b.s >= 300 && left === 60 && CD.min1 !== at.i) { CD.min1 = at.i; say('Encore une minute'); }
+  const el = (id) => document.getElementById?.(id);
+  const t = el('cd-time'); if (t) t.textContent = fmtDur(left);
+  el('cd-ring')?.style.setProperty('--p', Math.min(1, at.into / b.s).toFixed(3));
+  const total = blocksSec(a.blocks), mk = el('cd-mark'); if (mk) mk.style.left = `${Math.min(100, (pos / total) * 100).toFixed(2)}%`;
+  const l = el('cd-left'); if (l) l.textContent = fmtDur(total - pos);
+}
+// L'app passe en arrière-plan pendant un bloc : notification (avec vibration) au changement suivant.
+export let cdBg = null;
+if (typeof document.addEventListener === 'function') document.addEventListener('visibilitychange', () => {
+  clearTimeout(cdBg);
+  const a = S.active;
+  if (document.visibilityState === 'visible' || a?.kind !== 'cardio' || !a.run || a.run.pause || a.ended) return;
+  if (!S.settings.notif || !('Notification' in window) || Notification.permission !== 'granted') return;
+  const at = cdAt(a, cdPos(a)), nb = a.blocks[at.i + 1];
+  cdBg = setTimeout(() => navigator.serviceWorker?.ready.then((reg) => reg.showNotification(nb ? nb.l : 'Séance terminée', {
+    body: nb ? `${EFFORT[nb.i].name} · ${fmtSec(nb.s)}` : 'Bravo ! Dis-moi comment c\'était.', tag: 'forme-cardio', renotify: true,
+    vibrate: [200, 100, 200], icon: 'icons/app-192.png', badge: 'icons/app-192.png' })).catch(() => {}), Math.max(0, at.left * 1000));
+});
+
+/* ---------- Affichage ---------- */
+/** La séance en un ruban : un segment par bloc, coloré selon l'intensité (et un repère pendant la séance). */
+export function timelineHTML(blocks, pos = null) {
+  const tot = blocksSec(blocks) || 1;
+  return `<div class="cd-line" aria-hidden="true">${blocks.map((b) => `<i class="e${b.i}" style="flex-grow:${b.s}"></i>`).join('')}${pos != null ? `<b class="cd-mark" id="cd-mark" style="left:${Math.min(100, (pos / tot) * 100).toFixed(2)}%"></b>` : ''}</div>`;
+}
+/** Le palier en 3 lignes : échauffement, corps de séance, retour au calme. */
+export function stageRows(key, stage) {
+  const T = trackOf(key), s = T.stages[clampStage(key, stage)], I = intensities(T);
+  const row = (when, what, dur, i) => `<div class="cd-row"><i class="cd-dot e${i}"></i><span class="grow"><b>${esc(what)}</b><small>${esc(when)}</small></span><span class="cd-dur">${dur}</span></div>`;
+  return [T.warm ? row('Échauffement', T.L.warm, `${T.warm} min`, I.warm) : '',
+    s.m ? row(`${EFFORT[I.main].name} · ${lc(EFFORT[I.main].talk.replace('.', ''))}`, T.L.main, `${s.m} min`, I.main)
+      : row(`${s.r} fois, puis ${lc(T.L.off)} ${fmtSec(s.off)} entre deux`, `${T.L.on} · ${EFFORT[I.on].name.toLowerCase()}`, `${s.r} × ${fmtSec(s.on)}`, I.on),
+    T.cool ? row('Retour au calme', T.L.cool, `${T.cool} min`, 0) : ''].join('');
+}
+export const effortLegend = () => `<div class="cd-legend">${EFFORT.map((e, i) => `<div><i class="cd-dot e${i}"></i><b>${e.name}</b><span>${e.talk}</span></div>`).join('')}</div>`;
+
+export function cardioView() {
+  const a = S.active, T = trackOf(a.track), act = CARDIO[T.act], total = blocksSec(a.blocks);
+  const raw = cdRaw(a), paused = !!a.run?.pause;
+  const head = `<div class="row between session-head">
+      <div><div class="sub">${esc(act.name)} · ${stageLabel({ track: a.track, stage: a.stage })}</div>
+        <div class="chrono" ${a.run && !paused && !a.ended ? `data-since="${a.run.t0 + a.run.paused}"` : ''}>${fmtDur(raw)}</div></div>
+      <button class="icon" data-action="quit" aria-label="Quitter la séance">${ic('x')}</button></div>`;
+  if (!a.run && !a.ended) {
+    const warn = act.impact && capacityOf(profileOf()).gentle;
+    return `${head}<div class="card cd-card cd-intro">
+      <div class="cd-act"><span class="cd-ic">${ic(act.icon)}</span><span class="grow"><b>${esc(T.name)}</b><small>${esc(stageTxt(a.track, a.stage))} · ${Math.round(total / 60)} min en tout</small></span></div>
+      ${timelineHTML(a.blocks)}
+      <div class="cd-rows">${stageRows(a.track, a.stage)}</div>
+      ${effortLegend()}
+      ${T.cue ? `<div class="note ex-note">${esc(T.cue)}</div>` : ''}
+      ${warn ? `<div class="note warn">Sport à impact : démarre tout doucement. Une gêne aux genoux ou aux chevilles ? Passe au vélo ou à l'elliptique.</div>` : ''}
+      <button class="primary block big with-ic" data-action="cd-go">${ic('play')}Lancer le chrono</button>
+      <p class="small muted center cd-help">Un bip, une vibration${S.settings.sound && S.settings.voice !== false ? ' et une voix' : ''} annoncent chaque changement. L'écran reste allumé.</p>
+    </div>`;
+  }
+  if (a.ended) {
+    const frac = total ? Math.min(1, raw / total) : 0, kc = Math.round(blocksKcal(a.blocks, T.act, weightStatus().now || 70) * frac);
+    const feel = [['easy', 'up', 'Facile', 'J\'aurais pu en faire plus'], ['ok', 'check', 'Bien', 'Dur, mais j\'ai tenu'], ['hard', 'x', 'Trop dur', 'J\'ai dû ralentir ou m\'arrêter']];
+    const c = tplById(a.tplId)?.cardio || { track: a.track, stage: a.stage };
+    const full = cdFull(a), nx = a.feel ? nextStage({ ...c, stage: a.stage }, a.feel, full) : null;
+    return `${head}<div class="card cd-card cd-end">
+      <div class="cd-say">${lumi(full ? 'cheer' : 'happy', 60, 'bob')}<div><b>${full ? 'Séance terminée !' : 'Séance arrêtée'}</b><small>${fmtMin(raw)} d'effort · ~${kc} kcal</small></div></div>
+      <h2>Comment c'était ?</h2>
+      <div class="cd-feel">${feel.map(([k, i, n, sub]) => `<button class="${a.feel === k ? 'on' : ''} f-${k}" data-action="cd-feel" data-f="${k}">${ic(i)}<b>${n}</b><small>${sub}</small></button>`).join('')}</div>
+      ${nx ? `<p class="small cd-next-txt">${ic(nx.kind === 'up' ? 'up' : 'history')}<span>${esc(nextStageTxt(a.track, nx))}</span></p>` : `<p class="small muted">${!full ? 'Arrêtée avant la fin : le palier sera refait, c\'est normal.' : 'Ta réponse règle le palier de la prochaine fois.'}</p>`}
+      ${act.km ? `<label class="field cd-km"><span>Distance (facultatif)</span><input id="cd-km" type="number" inputmode="decimal" step="0.1" min="0" max="300" placeholder="km" value="${a.km ?? ''}"></label>` : ''}
+      <button class="primary block big" data-action="finish" ${a.feel ? '' : 'disabled'}>Valider la séance</button>
+    </div>`;
+  }
+  const pos = cdPos(a), at = cdAt(a, pos), b = a.blocks[Math.min(at.i, a.blocks.length - 1)], nb = a.blocks[at.i + 1];
+  CD.bi = at.i;
+  return `${head}<div class="card cd-card cd-run e${b.i} ${paused ? 'paused' : ''}">
+    <div class="row between"><span class="sub">Bloc ${at.i + 1} / ${a.blocks.length}</span><span class="pill cd-pill e${b.i}">${EFFORT[b.i].name}</span></div>
+    <h2 class="cd-label">${esc(b.l)}</h2>
+    <div class="cd-ring" id="cd-ring" style="--p:${Math.min(1, at.into / b.s).toFixed(3)}"><div><span class="cd-time" id="cd-time">${fmtDur(Math.ceil(at.left))}</span><small>${paused ? 'en pause' : 'dans ce bloc'}</small></div></div>
+    <p class="cd-talk">${ic('info')}<span>${EFFORT[b.i].talk}</span></p>
+    <div class="cd-next">${nb ? `Ensuite : <b>${esc(nb.l)}</b> · ${fmtSec(nb.s)}` : '<b>Dernier bloc !</b>'}</div>
+    ${timelineHTML(a.blocks, pos)}
+    <div class="row between small muted cd-tot"><span>${esc(stageTxt(a.track, a.stage))}</span><span>reste <b id="cd-left">${fmtDur(total - pos)}</b></span></div>
+    <div class="cd-ctrl"><button class="${paused ? 'primary' : 'tinted'} big with-ic" data-action="cd-pause">${paused ? `${ic('play')}Reprendre` : `${ic('pause')}Pause`}</button>
+      <button class="plain with-ic" data-action="cd-skip" ${paused ? 'disabled' : ''}>${ic('skip')}Bloc suivant</button></div>
+  </div>`;
+}
+
+/** Enregistre la séance cardio : palier suivant pour toutes les séances du même parcours, puis le récap. */
+export function finishCardio() {
+  const a = S.active, T = trackOf(a.track);
+  const lpBefore = rankState().lp, streakBefore = streak().n, badgesBefore = earnedBadges();
+  const raw = Math.round(cdRaw(a)), total = blocksSec(a.blocks), frac = total ? Math.min(1, raw / total) : 0;
+  const full = cdFull(a), bodyKg = weightStatus().now || 70;
+  const kcal = Math.round(blocksKcal(a.blocks, T.act, bodyKg) * frac);
+  const c = tplById(a.tplId)?.cardio || { track: a.track, stage: a.stage, ok: 0, bad: 0 };
+  const nx = nextStage({ ...c, stage: a.stage }, a.feel || 'ok', full);
+  for (const t of S.templates) if (t.cardio?.track === a.track) Object.assign(t.cardio, { stage: Math.min(nx.stage, t.cardio.top ?? Infinity), ok: nx.ok, bad: nx.bad });
+  const km = a.km > 0 ? round1(a.km) : null;
+  S.sessions.push({ id: a.id, tplId: a.tplId, name: a.name, date: a.date, end: Date.now(), duration: raw, results: [],
+    cardio: { track: a.track, act: T.act, stage: a.stage, n: T.stages.length, feel: a.feel || 'ok', full, kcal, km, ...effortMin(a.blocks, frac), next: nx.kind, up: nx.kind === 'up' } });
+  S.active = null;
+  stopTimer(); keepAwake(false);
+  save();
+  const lpAfter = rankState().lp;
+  const badges = earnedBadges().filter((id) => !badgesBefore.includes(id));
+  UI.summary = { kind: 'cardio', name: a.name, track: a.track, stage: a.stage, duration: raw, kcal, km, feel: a.feel, full, nx,
+    badges, results: [], changes: [], records: [], strength: [], next: nextTemplate()?.name, lpBefore, lpAfter };
+  onlineAfterSession(S.sessions[S.sessions.length - 1]);
+  const promo = rankKey(rankOf(lpAfter)) > rankKey(rankOf(lpBefore));
+  if (!promo) { buzz([40, 50, 80]); beep(784, 0.1, 0.18); setTimeout(() => beep(1047, 0.22, 0.18), 120); }
+  render(true, 'zoom');
+  setTimeout(() => { if (promo) celebrateRank(lpBefore, lpAfter); streakAfter(streakBefore); checkChallenges(); }, 650);
+}
+
+/** Allure de course ou de marche (min/km), vitesse à vélo. */
+export function paceTxt(act, sec, km) {
+  if (!km || !sec) return '';
+  if (act === 'bike') return `${kg(round1(km / (sec / 3600)))} km/h`;
+  const p = sec / km;
+  return `${Math.floor(p / 60)}:${z2(Math.round(p % 60))} /km`;
+}
+export function cardioSummaryView(s, first) {
+  const T = trackOf(s.track), n = T.stages.length, nx = s.nx, d = s.lpAfter != null ? s.lpAfter - s.lpBefore : 0;
+  const say = nx.kind === 'up' ? 'Palier validé : tu progresses !' : nx.kind === 'top' ? 'Tout en haut du parcours. Respect.' : s.full ? 'Séance faite. Bien joué !' : 'Chaque minute compte. À la prochaine !';
+  // seuls les nombres entiers défilent à l'arrivée (« 2,1 » km reste tel quel)
+  const tile = (val, unit, label, cls = '', i = 0) => `<div class="stat ${cls}" style="--d:${i * 90}ms"><b><span ${first && Number.isInteger(val) ? 'data-from="0"' : ''}>${val}</span><small>${unit}</small></b><span>${label}</span></div>`;
+  const pace = paceTxt(T.act, s.duration, s.km);
+  const hm = heartMinutes();
+  return `${first ? `<div class="sum-confetti" aria-hidden="true">${confettiHTML(['#ff5d73', '#2bb5dc', '#ffd60a', '#34c759', '#ff9500', '#ffffff'], 30)}</div>` : ''}
+    <div class="card hero sum-hero" style="text-align:center">
+      <div class="sum-glow"></div>
+      <div class="sum-say">${lumi(nx.kind === 'up' || nx.kind === 'top' ? 'cheer' : 'happy', 54, 'bob')}<div class="sum-bubble">${say}</div></div>
+      ${glassSlot('sum', 'sum-obj', 'data-spin="9"')}
+      <div class="hero-title ${s.name.length > 12 ? 'long' : ''}" style="margin-top:10px">${esc(s.name)}</div>
+      <div class="sub">séance terminée · prochaine : ${esc(s.next || '–')}</div>
+    </div>
+    <div class="card sum-stats">
+      <div class="stats">
+        ${tile(Math.max(1, Math.round(s.duration / 60)), 'min', 'd\'effort', '', 0)}
+        ${tile(s.kcal, 'kcal', 'brûlées', 'good', 1)}
+        ${s.km ? tile(kg(s.km), 'km', pace || 'distance', '', 2) : tile(s.stage + 1, `/${n}`, 'palier', '', 2)}
+        ${tile(d, 'pts', 'gagnés', d > 0 ? 'good' : '', 3)}
+      </div>
+      <p class="small muted center sum-fun">Déjà compté dans ton objectif de calories : rien à noter dans Nutrition.</p>
+    </div>
+    ${rankGainHTML(s, first)}
+    ${badgesWonHTML(s)}
+    <div class="card"><h2 style="margin-bottom:8px">Ton parcours</h2>
+      <div class="cd-stages">${T.stages.map((_, i) => `<i class="${i < nx.stage ? 'done' : i === nx.stage ? 'now' : ''}"></i>`).join('')}</div>
+      <div class="list-item stagger" style="--d:400ms"><span class="grow"><b>${esc(T.name)}</b><br><span class="small muted">${esc(nextStageTxt(s.track, nx))}</span></span>${nx.kind === 'up' ? `<span class="pill green">${ic('up')}palier ${nx.stage + 1}</span>` : ''}</div>
+    </div>
+    <div class="card"><div class="row between" style="margin-bottom:8px"><h2>Cœur en forme</h2><span class="small muted">7 derniers jours</span></div>
+      ${heartBar(hm)}</div>
+    ${onlineSumLine()}
+    ${backupDue() ? backupCard() : ''}
+    <div class="sum-actions"><button class="tinted with-ic" data-action="session-share" data-id="${S.sessions[S.sessions.length - 1]?.id || ''}">${ic('share')}Partager</button>
+      <button class="primary big grow" data-action="summary-close">Terminer</button></div>`;
+}
+
+/* ---------- Cœur en forme : le repère de l'OMS ----------
+   150 minutes d'effort soutenu par semaine (ou 75 d'intense) : une minute intense compte double.
+   Comptent les séances cardio (blocs soutenus et intenses) et les sports notés dans Nutrition (sauf yoga et travaux). */
+export function heartMinutes(from = addDays(dk(), -6), to = dk()) {
+  let m = 0;
+  for (const s of S.sessions) if (s.cardio && s.date >= from && s.date <= to) m += (s.cardio.mod || 0) + 2 * (s.cardio.vig || 0);
+  for (const [d, list] of Object.entries<any>(S.activities || {})) {
+    if (d < from || d > to || !Array.isArray(list)) continue;
+    for (const x of list) if (!['yoga', 'work'].includes(x.sport)) m += (x.min || 0) * (x.int === 'hard' ? 2 : 1);
+  }
+  return Math.round(m);
+}
+/** Meilleure semaine glissante (pour le badge) : chaque jour d'effort sert de fin de fenêtre. */
+export function bestHeartWeek() {
+  const days = new Set<any>([...S.sessions.filter((s) => s.cardio).map((s) => s.date), ...Object.keys(S.activities || {})]);
+  let best = 0;
+  for (const d of days) best = Math.max(best, heartMinutes(addDays(d, -6), d));
+  return best;
+}
+export const heartBar = (m) => `<div class="heart-row"><span class="heart-ic">${ic('heart')}</span><span class="grow"><span class="bar heart-bar"><i style="width:${Math.min(100, (m / WHO_MIN) * 100)}%"></i></span>
+    <span class="small muted">${m >= WHO_MIN ? `<b class="up">${m} min</b> : repère de l'OMS atteint (${WHO_MIN} min d'effort soutenu par semaine)` : `<b>${m} / ${WHO_MIN} min</b> d'effort soutenu · le repère de l'OMS pour le cœur`}</span></span></div>`;
+/** Carte du cardio dans Progrès › Activité : la semaine, les parcours en cours, le mois. */
+export function cardioCard() {
+  const tracks = [...new Map<any, any>(S.templates.filter((t) => t.cardio).map((t) => [t.cardio.track, t.cardio])).values()];
+  const ms = `${dk().slice(0, 7)}-01`, month = S.sessions.filter((s) => s.cardio && s.date >= ms);
+  if (!tracks.length && !S.sessions.some((s) => s.cardio) && !Object.keys(S.activities || {}).length) return '';
+  const min = Math.round(month.reduce((t, s) => t + (s.duration || 0), 0) / 60), km = round1(month.reduce((t, s) => t + (s.cardio.km || 0), 0));
+  return `<div class="card">
+    <div class="row between" style="margin-bottom:10px"><h2>Cardio</h2><span class="small muted">7 derniers jours</span></div>
+    ${heartBar(heartMinutes())}
+    ${tracks.map((c) => { const T = trackOf(c.track), n = T.stages.length, s = clampStage(c.track, c.stage); return `<div class="cd-track"><span class="cd-ic sm">${ic(CARDIO[T.act].icon)}</span>
+      <span class="grow"><b>${esc(T.name)}</b><span class="bar"><i style="width:${Math.round(((s + 1) / n) * 100)}%"></i></span><small>palier ${s + 1} / ${n} · ${esc(stageTxt(c.track, s))}</small></span></div>`; }).join('')}
+    ${month.length ? `<p class="small muted center" style="margin-top:10px">Ce mois-ci : ${month.length} séance${month.length > 1 ? 's' : ''} de cardio · ${fmtMin(min * 60)}${km ? ` · ${kg(km)} km` : ''}</p>` : ''}
+  </div>`;
+}
+
+/* ---------- Édition d'une séance cardio (Profil › Programme) ---------- */
+export function editCardioView(t) {
+  const c = t.cardio, T = trackOf(c.track), n = T.stages.length, s = clampStage(c.track, c.stage);
+  const acts = Object.entries<any>(CARDIO), types = Object.keys(TRACKS).filter((k) => TRACKS[k].act === T.act);
+  return `
+  <button class="plain" data-action="edit-tpl" data-id="" style="margin:0 0 10px 0">${ic('chevL')}Profil</button>
+  <div class="card">
+    <label class="field"><span>Nom de la séance</span><input value="${esc(t.name)}" data-tid="${t.id}" data-tf="name"></label>
+    <label class="switch-row" style="margin-top:8px"><span><b>Dans la rotation</b><small>Proposée à son tour sur l'accueil</small></span><input type="checkbox" class="switch" data-tid="${t.id}" data-tf="rotation" ${t.rotation ? 'checked' : ''}></label>
+  </div>
+  <div class="section-label">Activité</div>
+  <div class="card">
+    <div class="cd-acts">${acts.map(([k, a]) => `<button class="${T.act === k ? 'on' : ''}" data-action="cd-act" data-v="${k}">${ic(a.icon)}<span>${esc(a.name)}</span></button>`).join('')}</div>
+    ${types.length > 1 ? `<div class="seg mini portion-mode cd-type" role="group" aria-label="Type de séance">${types.map((k) => `<button class="${k === c.track ? 'on' : ''}" data-action="cd-track" data-v="${k}">${esc(TRACKS[k].type === 'endu' ? 'Endurance' : k === 'run0' ? 'De zéro' : 'Fractionné')}</button>`).join('')}</div>` : ''}
+    <p class="small muted" style="margin-top:8px">${esc(T.cue)}</p>
+  </div>
+  <div class="section-label">Palier</div>
+  <div class="card">
+    <div class="cd-stepper"><button class="icon" data-action="cd-stage" data-d="-1" ${s ? '' : 'disabled'} aria-label="Palier plus facile">${ic('minus')}</button>
+      <span class="grow center"><b>Palier ${s + 1} / ${n}</b><small>${esc(stageTxt(c.track, s))} · ${stageMinutes(c.track, s)} min</small></span>
+      <button class="icon" data-action="cd-stage" data-d="1" ${s < n - 1 ? '' : 'disabled'} aria-label="Palier plus dur">${ic('plus')}</button></div>
+    ${timelineHTML(trackBlocks(c.track, s))}
+    <div class="cd-rows">${stageRows(c.track, s)}</div>
+    <p class="small muted" style="margin-top:8px">L'app monte d'un palier après 2 séances « Bien » (ou une « Facile »), et le refait si c'était trop dur. Change-le ici si besoin.</p>
+  </div>
+  <button class="block danger" style="margin-top:10px" data-action="t-del">Supprimer cette séance</button>`;
+}
+/** Change le parcours d'une séance en gardant à peu près la même place (en proportion). */
+export function setTrack(t, key) {
+  const c = t.cardio, from = trackOf(c.track), to = trackOf(key);
+  const ratio = from.stages.length > 1 ? clampStage(c.track, c.stage) / (from.stages.length - 1) : 0;
+  const oldName = from.name;
+  c.track = key; c.stage = Math.round(ratio * (to.stages.length - 1)); c.ok = 0; c.bad = 0; c.top = undefined;
+  if (t.name === oldName) t.name = to.name;
+}

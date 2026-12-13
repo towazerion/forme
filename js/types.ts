@@ -1,0 +1,157 @@
+// Types partagés de l'app. Les annotations disparaissent à la construction : aucun effet sur le code produit.
+
+/** État de l'interface (écran ouvert, brouillons, feuilles…), jamais sauvegardé. */
+export interface UiState {
+  tab: string;
+  act?: any;
+  allProg?: any;
+  allRecs?: any;
+  amisTab?: any;
+  badgesAll?: any;
+  chLifts?: any;
+  cyDraft?: any;
+  editTpl?: any;
+  exDetails?: any;
+  feedAll?: any;
+  foodDay?: any;
+  friendView?: any;
+  gate?: any;
+  gateHold?: any;
+  gateOpen?: any;
+  healthAsked?: any;
+  histN?: any;
+  incoming?: any;
+  justDone?: any;
+  justSet?: any;
+  lastFoodDay?: any;
+  lastOpen?: any;
+  mKey?: any;
+  mamaBreast?: any;
+  mealSlot?: any;
+  ob?: any;
+  obOpen?: any;
+  obP?: any;
+  open?: any;
+  openX?: any;
+  otherBackup?: any;
+  pTab?: any;
+  pastCh?: any;
+  pendingLink?: any;
+  portion?: any;
+  prevFood?: any;
+  rank?: any;
+  restore?: any;
+  setOpen?: any;
+  shareLink?: any;
+  signin?: any;
+  statEx?: any;
+  summary?: any;
+  swapApply?: any;
+  weighDay?: any;
+}
+
+/** Événement du DOM tel que l'app l'utilise : la cible est un champ ou un élément HTML (value, checked, dataset…). */
+export type Ev = KeyboardEvent & PointerEvent & TouchEvent & { target: HTMLInputElement };
+
+/** Options d'un appel au serveur (js/cloud.ts) : body = JSON envoyé, raw = fichier envoyé, blob = fichier reçu. */
+export interface CloudOpts {
+  method?: string;
+  body?: unknown;
+  raw?: Blob;
+  blob?: boolean;
+  auth?: boolean;
+  headers?: Record<string, string>;
+}
+
+/* ---------- Données sauvegardées (S, localStorage « forme.v3 » et sauvegarde en ligne) ---------- */
+
+/** Un exercice d'une séance type : fourchette de répétitions, charge, progression. */
+export interface Exercise {
+  id: string;
+  name: string;
+  sets: number;
+  min: number;
+  reps: number;
+  max: number;
+  w: number | null;      // charge en kg (null = à trouver à la première séance)
+  inc: number;           // pas de progression en kg
+  rest: number;          // repos en secondes
+  note: string;
+  fails: number;         // échecs d'affilée (allègement après deux)
+  bw?: boolean;          // au poids du corps
+  [k: string]: any;
+}
+/** Une séance type du programme (muscu ou parcours cardio). */
+export interface Template {
+  id: string;
+  name: string;
+  rotation?: boolean;
+  exercises: Exercise[];
+  cardio?: any;          // parcours cardio : { track, stage, top… } (js/cardio.ts)
+  emergency?: boolean;
+  [k: string]: any;
+}
+/** Une séance faite. */
+export interface Session {
+  id: string;
+  tplId?: string;
+  name: string;
+  date: string;          // AAAA-MM-JJ
+  duration?: number;     // secondes
+  results: any[];        // { name, sets, reps, w, outcome, actual, next, record }
+  cardio?: any;          // { track, stage, feel, kcal, km, mod, vig, up }
+  [k: string]: any;
+}
+export interface Settings {
+  name: string;
+  perWeek: number;
+  sound: boolean;
+  voice: boolean;
+  notif: boolean;
+  theme: string;
+  fx: boolean;
+  kcal: number;
+  protein: number;
+  kcalSince: string;
+  seasonStart: string;
+  plan: { date: string; kg: number }[];   // courbe d'objectif de poids
+  profile?: any;         // réponses de la présentation (js/plan.ts)
+  goal?: string;
+  remind?: any;          // rappel d'entraînement (agenda)
+  heroOpen?: boolean;
+  healthCloud?: boolean; // accord pour sauvegarder le cycle en ligne (null = jamais demandé)
+  bars?: any;
+  feedPhoto?: boolean;   // proposer une photo de séance pour le fil
+  share?: boolean;       // partager ses séances avec ses amis
+  socialHide?: boolean;
+}
+/** Cycle menstruel, grossesse, post-partum (js/cycle.ts, js/mama.ts). */
+export interface Cycle {
+  on: boolean;
+  mode?: string;         // 'natural' | 'pill' | … | 'preg' | 'post'
+  len?: number;
+  plen?: number;
+  pf?: any;
+  periods?: { s: string; e?: string }[];
+  log?: Record<string, { flow?: number; sym?: string[]; en?: number }>;
+  asked?: boolean;
+  preg?: any;
+  post?: any;
+}
+export interface State {
+  settings: Settings;
+  templates: Template[];
+  sessions: Session[];
+  active: any;                                   // séance en cours
+  weights: { date: string; kg: number }[];
+  food: Record<string, 'ok' | 'mid' | 'no'>;
+  lastBackup: string | null;
+  library: Record<string, any>;
+  meals: Record<string, any[]>;
+  measures: any[];
+  activities: Record<string, any[]>;
+  social: { pid: string; challenges: any[]; friends: any[] };
+  cycle: Cycle;
+  onboarded: boolean;
+  owner?: string;                                // compte auquel ces données appartiennent
+}

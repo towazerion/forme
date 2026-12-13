@@ -1,10 +1,10 @@
 # Mode en ligne : mise en route Supabase
 
-Le projet est branché (`CLOUD` dans `js/cloud.js`). L'app s'ouvre sur l'écran de connexion ; pour l'instant on peut continuer sans compte (`CLOUD.required`), seules les fonctions en ligne en demandent un.
+Le projet est branché (`CLOUD` dans `js/cloud.ts`). L'app s'ouvre sur l'écran de connexion ; pour l'instant on peut continuer sans compte (`CLOUD.required`), seules les fonctions en ligne en demandent un.
 
 ## Ce qui est prêt
 - `supabase/schema.sql` : tables, règles d'accès, fonctions d'écriture. Vérifié sur Postgres (PGlite) : amis, fil, encouragements, relances, blocage, défis d'équipe, sauvegarde, suppression de compte, accès interdits. **Rejouer le fichier entier après chaque mise à jour** : il n'efface rien.
-- `js/cloud.js` (connexion, file d'envoi), `js/sync.js` (sauvegarde, chiffrement), `js/friends.js` (écrans). Testés dans `tests/run.js`.
+- `js/cloud.ts` (connexion, file d'envoi), `js/sync.ts` (sauvegarde, chiffrement), `js/friends.ts` (écrans). Testés dans `tests/run.js`.
 - Pas encore d'écran pour les guildes (le schéma les prévoit).
 
 ## Ce qui part en ligne, et rien d'autre
@@ -35,7 +35,7 @@ Jamais montré aux amis : les charges, le tonnage, le poids du corps, les repas,
    <p>{{ .Token }}</p>
    <p>Il expire dans une heure. Si tu n'as rien demandé, ignore ce message.</p>
    ```
-5. **Project Settings › API** : copier **Project URL** et la clé **anon / publishable** dans `js/cloud.js` :
+5. **Project Settings › API** : copier **Project URL** et la clé **anon / publishable** dans `js/cloud.ts` :
    ```js
    const CLOUD = { url: 'https://xxxx.supabase.co', key: 'eyJ…' };
    ```
@@ -48,7 +48,7 @@ Jamais montré aux amis : les charges, le tonnage, le poids du corps, les repas,
    - Google Cloud Console › API et services › **Écran de consentement OAuth** : type Externe, nom « Forme », adresse de contact ;
    - **Identifiants › Créer › ID client OAuth › Application Web** ; Origines JavaScript autorisées : `https://towazerion.github.io` (et `http://localhost:5173` pour les essais) ;
    - Supabase › **Authentication › Sign In / Providers › Google** : activer, coller l'ID client et le code secret (le code secret ne va jamais dans l'app) ;
-   - mettre l'ID client dans `js/cloud.js` (`CLOUD.google`) : il est public, comme la clé anon.
+   - mettre l'ID client dans `js/cloud.ts` (`CLOUD.google`) : il est public, comme la clé anon.
    Le bouton est celui de Google (Google Identity Services) : il s'ouvre dans l'app, sans redirection, donc il marche aussi dans l'app installée. Le script de Google n'est chargé que sur l'écran de compte.
 
 ## À savoir

@@ -15,18 +15,18 @@ Tout ce qui touche aux amis, au fil, aux défis et au compte : ce qui existe, o�
 ## Ce qui existe (v0.9.3)
 
 ### Compte
-- Connexion **Google seule** pour l'instant (`CLOUD.google` dans `js/cloud.js`). L'e-mail (code à 6 chiffres) est codé mais éteint (`CLOUD.email = false`) : il faut un service d'envoi (Gmail ou un domaine + Resend).
+- Connexion **Google seule** pour l'instant (`CLOUD.google` dans `js/cloud.ts`). L'e-mail (code à 6 chiffres) est codé mais éteint (`CLOUD.email = false`) : il faut un service d'envoi (Gmail ou un domaine + Resend).
 - Compte **facultatif** pour l'instant (`CLOUD.required = false`) : « Continuer sans compte » sur l'écran de connexion. À remettre à `true` quand l'e-mail marchera.
 - Projet Google Cloud « Forme » (écran de consentement publié). Supabase : projet en Europe, offre gratuite.
 - Page de confidentialité : `confidentialite.html` (liée depuis l'écran de compte et Profil › Compte).
 
-### Onglet « Amis » (`js/amis.js`)
+### Onglet « Amis » (`js/amis.ts`)
 5e onglet de la barre du bas. Deux parties : **Fil** et **Défis** (les guildes viendront en 3e).
 
 - **Séries à deux** : semaines d'affilée où les deux amis ont fait leurs séances prévues. Automatique avec chaque ami (pas d'invitation à envoyer). La semaine en cours compte dès qu'elle est bouclée. Carte cerclée d'orange quand la série est en danger (2 derniers jours de la semaine, pas encore bouclée). Calcul : `duoStreak()`.
 - **Classement de la semaine** : séances faites sur prévues, remis à zéro le lundi. Calcul : `weekBoard()`.
 - **Fil** : une carte par séance avec nom, muscles travaillés (silhouettes), durée, séries, records, bandeau « Nouveau record · <exercice> », photo facultative, réactions, qui a réagi, badge « Avec <ami> » si deux amis ont fini à moins de 2 h d'écart (`togetherWith()`).
-- **Réactions toutes faites** : Bravo, Costaud, En feu (`CHEERS` dans `js/friends.js` ; les clés `bravo`, `force`, `feu` sont fixées par le serveur). Toucher la même réaction la retire.
+- **Réactions toutes faites** : Bravo, Costaud, En feu (`CHEERS` dans `js/friends.ts` ; les clés `bravo`, `force`, `feu` sont fixées par le serveur). Toucher la même réaction la retire.
 - **Tes amis** : rang, dernière séance, « Motiver » après 3 jours sans séance (une relance par jour au plus), Inviter / J'ai un code / Mon code.
 - **Défis** : défis des amis à rejoindre, mes défis (en ligne ou par lien), carte profil, bilan du mois, « J'ai un lien ».
 - Sans compte, l'onglet montre l'invitation à créer un compte et les défis par lien.
@@ -40,7 +40,7 @@ Tout ce qui touche aux amis, au fil, aux défis et au compte : ce qui existe, o�
 - Une ligne discrète, la plus utile : demande d'ami, relance reçue, encouragement reçu, amis entraînés aujourd'hui (`onlineHomeLine()`). Sans compte, après 2 séances : « Entraîne-toi avec un ami ».
 
 ### Sauvegarde (liée au compte)
-- Tout part dans la sauvegarde en ligne (`js/sync.js`). Cycle et grossesse seulement avec l'accord explicite (`S.settings.healthCloud`). Photos de progression dans l'espace privé « photos ».
+- Tout part dans la sauvegarde en ligne (`js/sync.ts`). Cycle et grossesse seulement avec l'accord explicite (`S.settings.healthCloud`). Photos de progression dans l'espace privé « photos ».
 
 ## Où sont les données (Supabase, `supabase/schema.sql`)
 
@@ -61,7 +61,7 @@ Tout ce qui touche aux amis, au fil, aux défis et au compte : ce qui existe, o�
 
 Écritures : uniquement par des fonctions (`put_summary`, `post_event`, `set_event_photo`, `cheer`, `nudge`, `request_friend`…), jamais en direct sur les tables. Les tests (`tests/run.js`) vérifient ces règles sur `schema.sql`.
 
-Résumé (`cloudSummary()` dans `js/cloud.js`) : `pw` séances prévues par semaine, `wk` séances faites (semaine en cours puis les 9 d'avant), `w0` lundi de la semaine en cours. Un ami avec une version plus ancienne n'envoie pas `wk` : il n'apparaît ni dans les séries ni dans le classement jusqu'à sa mise à jour.
+Résumé (`cloudSummary()` dans `js/cloud.ts`) : `pw` séances prévues par semaine, `wk` séances faites (semaine en cours puis les 9 d'avant), `w0` lundi de la semaine en cours. Un ami avec une version plus ancienne n'envoie pas `wk` : il n'apparaît ni dans les séries ni dans le classement jusqu'à sa mise à jour.
 
 ## Jusqu'où tient l'architecture (mesuré le 13 décembre 2026)
 
@@ -93,11 +93,11 @@ Au-delà (~50 000 à 100 000) :
 
 ## Fichiers
 
-- `js/amis.js` : l'onglet (séries, classement, fil, photos de séance).
-- `js/friends.js` : actions (encourager, motiver, inviter, accepter…), écran de connexion, compte, ligne de l'accueil, accord santé.
-- `js/cloud.js` : requêtes Supabase, file d'envoi hors ligne, résumé, ligne du fil.
-- `js/sync.js` : sauvegarde et photos de progression.
-- `js/social.js` : défis et résumés par lien (sans compte ni serveur).
+- `js/amis.ts` : l'onglet (séries, classement, fil, photos de séance).
+- `js/friends.ts` : actions (encourager, motiver, inviter, accepter…), écran de connexion, compte, ligne de l'accueil, accord santé.
+- `js/cloud.ts` : requêtes Supabase, file d'envoi hors ligne, résumé, ligne du fil.
+- `js/sync.ts` : sauvegarde et photos de progression.
+- `js/social.ts` : défis et résumés par lien (sans compte ni serveur).
 - `supabase/schema.sql` + `supabase/README.md` : base, règles d'accès, installation.
 
 ## À faire, dans l'ordre envisagé

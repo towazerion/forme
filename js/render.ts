@@ -1,0 +1,231 @@
+import { AFTER, TAB_ORDER, TITLES, VIEWS } from './consts.ts';
+import { $, DATA_V, S, UI, dk, fmtDur, kg } from './core.ts';
+import { syncGate } from './friends.ts';
+import { ambient, ambientFor, mountSpin } from './fx.ts';
+import { go, renderTabs } from './main.ts';
+import { emblem, rankOf, rankState } from './rank.ts';
+import { rankView, sessionView, summaryView } from './session.ts';
+import { buzz } from './ui.ts';
+import type { Ev } from './types.ts';
+
+/* Forme · render.ts : Graphiques, rendu et navigation entre les écrans.
+   Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
+
+/* ---------- Graphiques (canvas, sans dépendance) ---------- */
+export function chart(id, o) {
+  const c = document.getElementById(id) as HTMLCanvasElement;
+  if (!c) return;
+  const css = getComputedStyle(document.documentElement);
+  const col = (v) => (v.startsWith('--') ? css.getPropertyValue(v).trim() : v);
+  const dpr = window.devicePixelRatio || 1;
+  const W = c.clientWidth, H = c.clientHeight;
+  c.width = W * dpr; c.height = H * dpr;
+  const g = c.getContext('2d');
+  g.scale(dpr, dpr);
+  const font = (s) => `500 ${s}px -apple-system, system-ui, Roboto, sans-serif`;
+  const vals = o.series.flatMap((s) => s.data).filter((v) => v != null);
+  if (!o.labels.length || !vals.length) {
+    g.fillStyle = col('--muted'); g.textAlign = 'center'; g.font = font(14);
+    g.fillText('Pas encore de données', W / 2, H / 2);
+    return;
+  }
+  const pad = { l: 38, r: 6, t: 10, b: 22 };
+  let min = Math.min(...vals), max = Math.max(...vals);
+  if (min === max) { min -= 1; max += 1; }
+  const sp = max - min; min -= sp * 0.12; max += sp * 0.12;
+  const iw = W - pad.l - pad.r, ih = H - pad.t - pad.b, band = iw / o.labels.length;
+  const Xp = (i) => pad.l + band * (i + 0.5);
+  const Yp = (v) => pad.t + ih - ((v - min) / (max - min)) * ih;
+
+  g.font = font(11); g.lineWidth = 1; g.strokeStyle = col('--grid'); g.fillStyle = col('--muted');
+  g.textAlign = 'right'; g.textBaseline = 'middle';
+  for (let i = 0; i <= 3; i++) {
+    const v = min + ((max - min) * i) / 3, y = Yp(v);
+    g.beginPath(); g.moveTo(pad.l, y); g.lineTo(W - pad.r, y); g.stroke();
+    g.fillText(kg(v), pad.l - 8, y);
+  }
+  g.textAlign = 'center'; g.textBaseline = 'top';
+  const every = Math.ceil(o.labels.length / Math.max(1, Math.floor(iw / 46)));
+  o.labels.forEach((l, i) => {
+    if ((o.labels.length - 1 - i) % every !== 0) return;
+    const half = g.measureText(l).width / 2;
+    g.fillText(l, Math.min(Math.max(Xp(i), pad.l + half), W - half - 1), H - pad.b + 7);
+  });
+  for (const s of o.series) {
+    g.strokeStyle = g.fillStyle = col(s.color); g.lineWidth = s.width || 2.4; g.lineJoin = g.lineCap = 'round';
+    if (s.dash) g.setLineDash([5, 5]);
+    g.beginPath();
+    let on = false;
+    s.data.forEach((v, i) => { if (v == null) { on = false; return; } if (!on) { g.moveTo(Xp(i), Yp(v)); on = true; } else g.lineTo(Xp(i), Yp(v)); });
+    g.stroke(); g.setLineDash([]);
+    if (s.dots !== false) s.data.forEach((v, i) => { if (v == null) return; g.beginPath(); g.arc(Xp(i), Yp(v), 3.4, 0, Math.PI * 2); g.fill(); });
+    if (s.lastDot) {
+      const i = s.data.findLastIndex((v) => v != null);
+      if (i >= 0) { g.beginPath(); g.arc(Xp(i), Yp(s.data[i]), 4.5, 0, Math.PI * 2); g.fill(); }
+    }
+  }
+}
+
+/* =========================================================
+   Rendu et navigation
+   ========================================================= */
+
+/* Pages d'onglet gardées en mémoire : en changeant d'onglet, on retrouve la page telle qu'on l'a laissée
+   (même défilement, graphiques et objets 3D déjà là). Elle n'est reconstruite que si les données ont changé
+   (save() incrémente DATA_V) ou si le jour a changé. */
+export const PAGES = {}, SCROLL = {};
+export let LAST = { key: null, v: -1, day: '' };
+export const pageKey = () => (!S.active && !UI.summary && !UI.rank ? UI.tab + (UI.editTpl ? `:${UI.editTpl}` : '') : null);
+export const pageValid = (k) => { const c = k && PAGES[k]; return !!c && c.v === DATA_V && c.day === dk() && c.nodes.length > 0; };
+
+/** anim : 'fwd' | 'back' (glissement latéral), 'up' (entrée en séance), 'zoom' ; null = simple mise à jour */
+export function render(scrollTop = false, anim = null) {
+  if (typeof syncGate === 'function') syncGate();   // compte obligatoire : écran de connexion par-dessus (friends.ts)
+  const v = $('#view'), key = pageKey(), leaving = LAST.key !== key;
+  if (leaving && LAST.key) SCROLL[LAST.key] = window.scrollY;
+  let gone = null;
+  if (leaving && LAST.key) { gone = [...v.childNodes]; gone.forEach((n) => n.remove()); }
+  if (leaving && LAST.key && gone && gone.length) PAGES[LAST.key] = { nodes: gone, v: LAST.v, day: LAST.day };
+  const inSession = !!S.active || !!UI.summary;
+  document.body.classList.toggle('in-session', inSession);
+  document.body.dataset.screen = S.active ? 'session' : UI.summary ? 'summary' : UI.rank ? 'rank' : UI.tab;
+  $('#topbar').dataset.screen = document.body.dataset.screen;   // la barre sous le titre garde la couleur de SON écran
+  // chaque page a ses couleurs dès sa construction (boutons, barres, calendrier) : rien ne change de couleur sous les yeux
+  if (typeof ambientFor === 'function') {
+    const cols = ambientFor(document.body.dataset.screen, document.documentElement.classList.contains('dark')).cols;
+    [v, $('#topbar')].forEach((el) => pageColors(el, cols));
+  }
+  let reused = false;
+  if (S.active) {
+    $('#subtitle').textContent = 'Séance en cours';
+    $('#title').textContent = S.active.name;
+    v.innerHTML = sessionView();
+  } else if (UI.summary) {
+    $('#subtitle').textContent = 'Bravo';
+    $('#title').textContent = 'Séance validée';
+    v.innerHTML = summaryView();
+  } else if (UI.rank) {
+    const R = rankState();
+    $('#subtitle').textContent = `Saison ${R.n}`;
+    $('#title').textContent = 'Ton rang';
+    v.innerHTML = rankView(R);
+  } else {
+    $('#subtitle').textContent = UI.tab === 'home' ? new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) : '';
+    $('#title').textContent = UI.tab === 'home' ? `Salut ${S.settings.name || ''}`.trim() : TITLES[UI.tab];
+    if (leaving && pageValid(key)) { v.replaceChildren(...PAGES[key].nodes); reused = true; }
+    else v.innerHTML = VIEWS[UI.tab]();
+  }
+  if (key) delete PAGES[key];
+  LAST = { key, v: DATA_V, day: dk() };
+  // Badge de rang en haut de l'accueil (recréé seulement s'il change : pas d'image qui clignote)
+  const badge = $('#rank-badge');
+  badge.hidden = inSession || UI.rank || UI.tab !== 'home';
+  if (!badge.hidden) { const r = rankOf(rankState().lp), html = `${emblem(r.t, 46)}<span><b>${r.label}</b><small>${r.lpIn} pts</small></span>`; if (badge.dataset.html !== html) { badge.innerHTML = html; badge.dataset.html = html; } }
+  v.className = '';
+  if (anim) {
+    void v.offsetWidth; // relance l'animation
+    v.classList.add('enter', `enter-${anim}`);
+    const tb = $('#topbar');
+    tb.classList.remove('anim', 'page-fwd', 'page-back'); void tb.offsetWidth; tb.classList.add('anim', `page-${anim}`);
+  }
+  if (!inSession && !UI.rank && !reused) AFTER[UI.tab]?.();
+  renderTabs();
+  document.querySelectorAll<HTMLInputElement>('[data-since]').forEach((el) => { el.textContent = fmtDur((Date.now() - +el.dataset.since) / 1000); });
+  if (!reused) countUp();
+  ambient();
+  mountSpin();
+  // en changeant d'onglet, on retrouve son défilement ; sinon (nouvel écran) on remonte en haut
+  if (leaving && key && SCROLL[key] != null) window.scrollTo(0, SCROLL[key]);
+  else if (scrollTop) window.scrollTo(0, 0);
+}
+
+/** Les chiffres qui changent défilent de l'ancienne valeur à la nouvelle (data-from). */
+export function countUp(root = document) {
+  const els = [...root.querySelectorAll<HTMLInputElement>('[data-from]')];
+  if (!els.length || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const jobs = els.map((el) => ({ el, a: +el.dataset.from, b: +el.textContent.replace(/\s/g, ''), sp: el.dataset.fmt === 'sp' }));
+  els.forEach((el) => el.removeAttribute('data-from'));
+  const t0 = performance.now(), D = 650;
+  const step = (t) => {
+    const k = Math.max(0, Math.min(1, (t - t0) / D)), e = 1 - (1 - k) ** 3;   // le 1er instant peut précéder t0 : pas de valeur négative
+    for (const j of jobs) { const v = Math.round(j.a + (j.b - j.a) * e); j.el.textContent = j.sp ? v.toLocaleString('fr-FR') : String(v); }
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+/* Appui : un retour visuel net même sur un toucher très bref (l'état :active des mobiles dure
+   souvent moins d'une image). La classe « pressed » reste au moins 120 ms ; un glissement
+   (défilement) l'annule. Le reflet suit le doigt (--px, --py). */
+export const PRESS = 'button, .task, label.scan-photo, .food-month i[data-action], [role="button"]';
+export let pressEl = null, pressT = 0, pressX = 0, pressY = 0;
+export function releasePress(cancel = false) {
+  const el = pressEl; if (!el) return;
+  pressEl = null;
+  const wait = cancel ? 0 : Math.max(0, 120 - (performance.now() - pressT));
+  setTimeout(() => el.classList.remove('pressed'), wait);
+}
+document.addEventListener('pointerdown', (e: Ev) => {
+  const el = e.target.closest?.<HTMLButtonElement>(PRESS);
+  if (!el || el.disabled) return;
+  releasePress(true);
+  pressEl = el; pressT = performance.now(); pressX = e.clientX; pressY = e.clientY;
+  const r = el.getBoundingClientRect();
+  el.style.setProperty('--px', `${e.clientX - r.left}px`); el.style.setProperty('--py', `${e.clientY - r.top}px`);
+  el.classList.add('pressed');
+}, { passive: true });
+document.addEventListener('pointermove', (e: Ev) => { if (pressEl && Math.hypot(e.clientX - pressX, e.clientY - pressY) > 10) releasePress(true); }, { passive: true });
+document.addEventListener('pointerup', () => releasePress(), { passive: true });
+document.addEventListener('pointercancel', () => releasePress(true), { passive: true });
+window.addEventListener('scroll', () => releasePress(true), { passive: true });
+
+/* =========================================================
+   Pages : couleurs par page, et balayage au doigt d'un onglet à l'autre
+   ========================================================= */
+/** Couleurs d'une page, posées sur la page elle-même (la copie qui s'en va et l'aperçu gardent donc les leurs). */
+export function pageColors(el, cols) {
+  if (!el || !cols) return;
+  ['--a1', '--a2', '--a3'].forEach((v, i) => el.style.setProperty(v, cols[i]));
+  el.style.setProperty('--glow', `color-mix(in srgb, ${cols[0]} 70%, transparent)`);
+  el.style.setProperty('--accent-grad', `linear-gradient(90deg, ${cols[1]}, ${cols[0]})`);
+}
+/** Copie figée de l'écran qui s'en va : elle glisse hors champ (à gauche si on avance, à droite si on recule).
+    from : position de départ en px (balayage en cours) ; sinon animation complète. */
+
+/** Balayage horizontal : fait exactement comme un appui sur le bouton de l'onglet voisin
+    (vers la gauche : onglet suivant, vers la droite : onglet précédent). */
+export const SW = { x0: 0, y0: 0, t0: 0, ok: false };
+export function swipeAllowed(target) {
+  if (S.active || UI.summary || UI.rank || UI.editTpl || !S.onboarded) return false;
+  if (!$('#sheet')?.hidden || document.getElementById('celebrate') || document.getElementById('onboard')) return false;
+  if (target.closest?.('input, select, textarea, canvas, .rank-spin, .glass-obj, .tabs, [data-noswipe], .sheet')) return false;
+  return !inHScroll(target);
+}
+/** Le doigt est-il sur une rangée qui défile horizontalement (aliments, puces…) ? Alors le geste la fait défiler, sans changer d'onglet. */
+export function inHScroll(el) {
+  for (let n = el; n && n.nodeType === 1 && n !== document.body; n = n.parentElement) {
+    if (n.scrollWidth > n.clientWidth + 2) {
+      const ox = getComputedStyle(n).overflowX;
+      if (ox === 'auto' || ox === 'scroll') return true;
+    }
+  }
+  return false;
+}
+if (typeof document !== 'undefined' && document.addEventListener) {
+  document.addEventListener('touchstart', (e: Ev) => {
+    SW.ok = e.touches.length === 1 && swipeAllowed(e.target);
+    if (!SW.ok) return;
+    const t = e.touches[0];
+    Object.assign(SW, { x0: t.clientX, y0: t.clientY, t0: performance.now() });
+  }, { passive: true });
+  document.addEventListener('touchend', (e: Ev) => {
+    if (!SW.ok || e.changedTouches.length !== 1) return;
+    SW.ok = false;
+    const t = e.changedTouches[0], dx = t.clientX - SW.x0, dy = t.clientY - SW.y0;
+    const fast = Math.abs(dx) / Math.max(1, performance.now() - SW.t0) > 0.35;
+    if (Math.abs(dx) < (fast ? 50 : 90) || Math.abs(dx) < Math.abs(dy) * 1.5) return;   // geste trop court ou plutôt vertical
+    const to = TAB_ORDER[TAB_ORDER.indexOf(UI.tab) + (dx < 0 ? 1 : -1)];
+    if (to) { releasePress(true); buzz(6); go(to); }
+  }, { passive: true });
+  document.addEventListener('touchcancel', () => { SW.ok = false; }, { passive: true });
+}

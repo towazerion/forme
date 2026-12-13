@@ -1,0 +1,412 @@
+import { WHO_MIN } from './consts.ts';
+import { cloudPushChallenge, cloudQueue, cloudUser } from './cloud.ts';
+import { $, S, UI, addDays, daysBetween, dk, esc, fmtDate, fromKey, kg, norm, round1, save, uid } from './core.ts';
+import { onlineInvite, teamTotal } from './friends.ts';
+import { go } from './main.ts';
+import { qrSvg } from './qr.ts';
+import { emblem, rankOf, rankState } from './rank.ts';
+import { render } from './render.ts';
+import { bestE1rm, celebrate, e1rm } from './session.ts';
+import { shareMonth, shareProfile } from './share.ts';
+import { earnedBadges, monthStart, periodStats, sessionRecords, sessionVolume, weekStreak } from './stats.ts';
+import { buzz, closeSheet, ic, openChoices, openStepper, showSheet, toast } from './ui.ts';
+
+/* Forme · social.ts : défis entre amis par lien, comparaison avec un ami, liens et QR codes.
+   Aucun serveur, aucun compte. Un défi ou un résumé tient dans un lien (ou un QR code) que l'on envoie soi-même,
+   par le moyen de son choix. Le lien ne contient jamais les données brutes (séances, poids, repas, mensurations,
+   photos) : seulement le défi et un score, ou un résumé chiffré du profil.
+   Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
+
+/* ---------- Liens ----------
+   Le contenu voyage après le « # » de l'adresse : cette partie n'est jamais envoyée au serveur qui héberge l'app. */
+export const b64uEnc = (str) => btoa(String.fromCharCode(...new TextEncoder().encode(str))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+export const b64uDec = (s) => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)));
+export const appUrl = () => { try { return location.href.split('#')[0].split('?')[0]; } catch (e) { return ''; } };
+export const packLink = (kind, arr) => `${appUrl()}#${kind}=${b64uEnc(JSON.stringify(arr))}`;
+/** Lit un lien ou un code reçu : { kind: 'd' (défi) | 'p' (profil), data } ou null. */
+export function readLink(text) {
+  const m = /(?:^|[#?&\s])([dp])=([A-Za-z0-9_-]{8,4000})/.exec(String(text || '').trim());
+  if (!m) return null;
+  try { const data = JSON.parse(b64uDec(m[2])); return Array.isArray(data) && data[0] === 1 ? { kind: m[1], data } : null; } catch (e) { return null; }
+}
+/* Tout ce qui vient d'un lien est vérifié et borné avant d'entrer dans les données. */
+export const cleanStr = (s, max) => String(s ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, max);
+export const cleanNum = (v, min, max) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : null);
+export const isDay = (k) => typeof k === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(k) && !Number.isNaN(fromKey(k).getTime());
+export const isId = (s) => typeof s === 'string' && /^[a-z0-9]{4,20}$/.test(s);
+
+/** Données sociales : identifiant anonyme de ce téléphone, défis, amis (leurs résumés). */
+export function social() {
+  if (!S.social || typeof S.social !== 'object') S.social = {} as typeof S.social;   // complété juste après
+  const o = S.social;
+  if (!isId(o.pid)) o.pid = uid();
+  if (!Array.isArray(o.challenges)) o.challenges = [];
+  if (!Array.isArray(o.friends)) o.friends = [];
+  return o;
+}
+export const myName = () => S.settings.name || 'Un ami';
+
+/* =========================================================
+   Défis
+   Quatre sortes : s = nombre de séances, v = tonnes soulevées, l = % de force gagnée sur un exercice,
+   c = minutes de cardio (séances cardio et sports notés dans Nutrition, hors yoga et travaux).
+   Chacun calcule son score chez lui, à partir de ses propres séances ; le classement se met à jour
+   quand un ami renvoie son lien (qui contient le défi et son score du moment).
+   ========================================================= */
+export const CH_TYPES = { s: { ic: 'dumbbell', unit: 'séances' }, v: { ic: 'up', unit: 't' }, l: { ic: 'trophy', unit: '%' }, c: { ic: 'heart', unit: 'min' } };
+
+/** Point de départ d'un défi de force : meilleure force max estimée avant le défi (sinon la 1re séance du défi). */
+export function challengeBase(c) {
+  const before = bestE1rm(c.x, S.sessions.filter((s) => s.date < c.s));
+  if (before) return before;
+  for (const s of S.sessions) if (s.date >= c.s && s.date <= c.e) { const v = e1rm(s.results.find((r) => norm(r.name) === norm(c.x))); if (v) return v; }
+  return null;
+}
+/** Mon score sur un défi. */
+export function challengeValue(c) {
+  const ss = S.sessions.filter((s) => s.date >= c.s && s.date <= c.e);
+  if (c.t === 's') return new Set<any>(ss.map((s) => s.date)).size;   // une séance par jour, comme pour le rang
+  if (c.t === 'v') return round1(ss.reduce((t, s) => t + sessionVolume(s), 0) / 1000);
+  if (c.t === 'c') {
+    let m = ss.reduce((t, s) => t + (s.cardio ? (s.duration || 0) / 60 : 0), 0);
+    for (const [d, list] of Object.entries<any>(S.activities || {})) if (d >= c.s && d <= c.e && Array.isArray(list)) for (const x of list) if (!['yoga', 'work'].includes(x.sport)) m += x.min || 0;
+    return Math.round(m);
+  }
+  const base = challengeBase(c), now = bestE1rm(c.x, ss);
+  return base && now ? Math.max(0, round1(((now - base) / base) * 100)) : 0;
+}
+export function challengeState(c, today = dk()) {
+  const mine = challengeValue(c), v = c.team ? teamTotal(c, mine) : mine;   // défi d'équipe : on additionne (js/friends.ts)
+  return { v, pct: Math.max(0, Math.min(1, v / c.g)), won: v >= c.g, soon: today < c.s, over: today > c.e, left: Math.max(0, daysBetween(today, c.e)) };
+}
+export const chVal = (c, v) => (c.t === 's' ? `${v}` : c.t === 'v' ? `${kg(v)} t` : c.t === 'c' ? `${v} min` : `+${kg(v)} %`);
+export const chGoal = (c) => (c.t === 's' ? `${c.g} séances` : c.t === 'v' ? `${kg(c.g)} t` : c.t === 'c' ? `${c.g} min` : `+${kg(c.g)} %`);
+export const chPeriod = (c) => `${fmtDate(c.s, { day: 'numeric', month: 'short' })} → ${fmtDate(c.e, { day: 'numeric', month: 'short' })}`;
+export function chWhen(c, st = challengeState(c)) {
+  if (st.soon) return `commence le ${fmtDate(c.s, { day: 'numeric', month: 'long' })}`;
+  if (st.over) return st.won ? 'réussi' : 'terminé';
+  return st.left === 0 ? 'dernier jour' : `encore ${st.left} jour${st.left > 1 ? 's' : ''}`;
+}
+export const activeChallenges = () => social().challenges.filter((c) => dk() <= c.e).sort((a, b) => a.e.localeCompare(b.e));
+
+/** Défi → contenu du lien : [1, id, type, objectif, début, fin, titre, exercice, qui envoie (id, prénom), son score]. */
+export const challengeLink = (c) => packLink('d', [1, c.id, c.t, c.g, c.s, c.e, c.n, c.x || '', social().pid, myName(), challengeValue(c)]);
+export function parseChallenge(d) {
+  const [, id, t, g, s, e, n, x, pid, name, v] = d;
+  const c = { id, t, g: cleanNum(g, 0.5, 100000), s, e, n: cleanStr(n, 60), x: cleanStr(x, 60) };
+  if (!isId(id) || !CH_TYPES[t] || c.g == null || !isDay(s) || !isDay(e) || e < s || daysBetween(s, e) > 400 || !c.n || (t === 'l' && !c.x)) return null;
+  const peer = isId(pid) ? { pid, n: cleanStr(name, 20) || 'Un ami', v: cleanNum(v, 0, 100000) ?? 0 } : null;
+  return { c, peer };
+}
+/** Titre automatique d'un défi. */
+export function challengeTitle(t, g, s, e, x?) {
+  const d = daysBetween(s, e) + 1, month = s.slice(8) === '01' && addDays(e, 1).slice(8) === '01';
+  const span = month ? `en ${fromKey(s).toLocaleDateString('fr-FR', { month: 'long' })}` : d % 7 === 0 && d <= 84 ? `en ${d / 7} semaines` : `en ${d} jours`;
+  if (t === 's') return `${g} séances ${span}`;
+  if (t === 'v') return `${kg(g)} tonnes ${span}`;
+  if (t === 'c') return `${g} min de cardio ${span}`;
+  return `+${kg(g)} % sur ${x}`;
+}
+export function addChallenge(t, g, s, e, x = '', team = false) {
+  const c: any = { id: uid(), t, g, s, e, x, n: team ? `${challengeTitle(t, g, s, e, x)} en équipe` : challengeTitle(t, g, s, e, x), by: '', mine: true, peers: {}, at: dk() };
+  if (team) c.team = true;
+  // avec un compte : le défi part en ligne, mes amis le voient et peuvent le rejoindre
+  if (cloudUser()) { c.online = true; cloudPushChallenge(c); cloudQueue('post_event', { p_kind: 'challenge', p_data: { n: cleanStr(c.n, 60), id: c.id } }); }
+  social().challenges.push(c);
+  save();
+  return c;
+}
+
+/** Marque (et fête) les défis réussis ; à appeler après une séance. */
+export function checkChallenges() {
+  let won = null;
+  for (const c of social().challenges) {
+    if (c.done || dk() < c.s) continue;
+    const st = challengeState(c);
+    if (st.won) { c.done = dk(); won = c; }
+  }
+  if (won) {
+    save();
+    celebrate({ color: '#2f6bff', confetti: ['#5b9bff', '#2f5bea', '#ffd60a', '#ffffff'], art: `<div class="cel-flame ch-won">${ic('flag')}</div>`,
+      eyebrow: 'Défi réussi', title: esc(won.n), sub: Object.keys(won.peers || {}).length ? 'Envoie ton score à tes amis depuis Progrès › Amis.' : 'Objectif atteint. Tu peux en lancer un autre.' });
+  }
+  return won;
+}
+
+/* ---------- Défis : affichage ---------- */
+export function challengeRow(c) {
+  const st = challengeState(c), peers = Object.keys(c.peers || {}).length;
+  return `<button class="ch-row ${st.won ? 'won' : ''} ${st.over && !st.won ? 'lost' : ''}" data-action="ch-open" data-id="${c.id}">
+    <span class="ch-ic">${ic(st.won ? 'check' : c.team ? 'users' : CH_TYPES[c.t].ic)}</span>
+    <span class="grow"><b>${esc(c.n)}</b>
+      <span class="small muted">${chVal(c, st.v)} / ${chGoal(c)} · ${chWhen(c, st)}${peers ? ` · ${peers} ami${peers > 1 ? 's' : ''}` : ''}</span>
+      <span class="bar"><i style="width:${Math.round(st.pct * 100)}%"></i></span></span>${ic('chevR', 'chev')}</button>`;
+}
+/** Une ligne discrète sur l'accueil, seulement s'il y a un défi en cours. */
+export function challengeLine() {
+  const c = activeChallenges().filter((x) => dk() >= x.s)[0];
+  if (!c) return '';
+  const st = challengeState(c);
+  return `<button class="ch-line" data-action="friends-open">${ic(st.won ? 'check' : 'flag')}<span class="grow">${esc(c.n)}</span><b>${c.t === 's' ? `${st.v} / ${c.g}` : c.t === 'v' ? `${kg(st.v)} / ${kg(c.g)} t` : c.t === 'c' ? `${st.v} / ${c.g} min` : `+${kg(st.v)} / ${kg(c.g)} %`}</b></button>`;
+}
+export function openChallenge(id) {
+  const c = social().challenges.find((x) => x.id === id); if (!c) return;
+  const st = challengeState(c), mine = challengeValue(c);
+  const board = [{ n: 'Toi', v: mine, me: true }, ...Object.values<any>(c.peers || {})].sort((a, b) => b.v - a.v);
+  const note = c.online ? (board.length > 1 ? `Les scores se mettent à jour tout seuls après chaque séance.${c.team ? ' En équipe, on additionne : chaque séance compte pour tous.' : ''}` : 'Tes amis le voient dans Profil › Amis et peuvent le rejoindre. Les scores se mettent à jour tout seuls.')
+    : board.length > 1 ? 'Chacun calcule son score sur son téléphone. Pour mettre le classement à jour, renvoyez-vous le lien.' : 'Envoie le lien à un ami : le défi s\'ajoute chez lui, avec ton score. Quand il te renvoie le sien, le classement se met à jour.';
+  $('#sheet-title').textContent = c.n;
+  $('#sheet-body').innerHTML = `<p class="small muted center" style="margin-top:2px">${chPeriod(c)} · ${chWhen(c, st)}${c.by ? ` · lancé par ${esc(c.by)}` : ''}</p>
+    <div class="ch-hero ${st.won ? 'won' : ''}"><div class="ch-num">${chVal(c, st.v)}<small> / ${chGoal(c)}</small></div>
+      <span class="bar"><i style="width:${Math.round(st.pct * 100)}%"></i></span>
+      ${c.t === 'l' ? `<p class="small muted" style="margin-top:8px">${challengeBase(c) ? `Départ : ${kg(challengeBase(c))} kg de force max estimée sur ${esc(c.x)}.` : `Fais une séance avec ${esc(c.x)} pour fixer ton point de départ.`}</p>` : ''}</div>
+    <div class="section-label">${c.team ? 'Contributions' : 'Classement'}</div>
+    ${board.map((p, i) => `<div class="list-item lead ${p.me ? 'me' : ''}"><span class="lead-n">${i + 1}</span><span class="grow"><b>${esc(p.n)}</b>${p.at ? `<br><span class="small muted">score du ${fmtDate(p.at, { day: 'numeric', month: 'short' })}</span>` : ''}</span><b>${chVal(c, p.v)}</b></div>`).join('')}
+    <p class="small muted" style="margin:10px 0 14px">${note}</p>
+    ${st.over || (c.online && board.length > 1) ? '' : `<button class="primary block with-ic" data-action="ch-share" data-id="${c.id}">${ic('share')}${c.online ? 'Envoyer le lien à quelqu\'un d\'autre' : board.length > 1 ? 'Envoyer mon score' : 'Inviter un ami'}</button>`}
+    <button class="plain block danger-text" data-action="ch-del" data-id="${c.id}">${c.online && !c.mine ? 'Quitter ce défi' : 'Supprimer ce défi'}</button>`;
+  showSheet();
+}
+
+/* ---------- Défis : création en deux gestes (un modèle, puis l'objectif) ---------- */
+export function monthSpan(today = dk()) {
+  const d = fromKey(today), end = dk(new Date(d.getFullYear(), d.getMonth() + 1, 0, 12));
+  return daysBetween(today, end) >= 9 ? { s: `${today.slice(0, 8)}01`, e: end } : { s: today, e: addDays(today, 29) };
+}
+export function openNewChallenge() {
+  const m = monthSpan(), per = S.settings.perWeek || 3, days = daysBetween(m.s, m.e) + 1;
+  const gS = Math.max(1, Math.round((per * days) / 7));
+  const vol30 = periodStats(addDays(dk(), -29), dk()).vol / 1000, gV = Math.max(5, Math.round(vol30 * 1.1) || 20);
+  const gC = Math.max(60, Math.round((WHO_MIN * days) / 7 / 30) * 30);
+  const lifts = [...new Set<any>(S.templates.filter((t) => t.rotation).flatMap((t) => t.exercises.map((x) => x.name)))].filter((n) => bestE1rm(n)).slice(0, 12);
+  openChoices('Nouveau défi', [
+    { action: 'ch-pick', data: { t: 's', g: gS, s: m.s, e: m.e }, html: `<b>${challengeTitle('s', gS, m.s, m.e)}</b><span class="small muted">La régularité d'abord : une séance par jour compte</span>` },
+    { action: 'ch-pick', data: { t: 'v', g: gV, s: dk(), e: addDays(dk(), 29) }, html: `<b>${challengeTitle('v', gV, dk(), addDays(dk(), 29))}</b><span class="small muted">Le total soulevé (séries × reps × charge)</span>` },
+    { action: 'ch-pick', data: { t: 'c', g: gC, s: m.s, e: m.e }, html: `<b>${challengeTitle('c', gC, m.s, m.e)}</b><span class="small muted">Séances cardio et sports notés : le repère santé est de 150 min par semaine</span>` },
+    ...(cloudUser() ? [{ action: 'ch-pick', data: { t: 's', g: gS * 3, s: m.s, e: m.e, team: 1 }, html: `<b>${challengeTitle('s', gS * 3, m.s, m.e)} en équipe</b><span class="small muted">Avec tes amis, on additionne : chaque séance de chacun compte pour tous</span>` }] : []),
+    ...(lifts.length ? [{ action: 'ch-lift', html: '<b>+10 % de force sur un exercice</b><span class="small muted">En 6 semaines, chacun par rapport à son propre niveau</span>' }] : []),
+  ]);
+  UI.chLifts = lifts;
+}
+export function pickChallenge(t, g, s, e, x = '', team = false) {
+  const cfg = { s: { step: 1, min: 1, max: 60, unit: 'séances', sub: chPeriodTxt(s, e) }, v: { step: 1, min: 1, max: 500, unit: 'tonnes', sub: chPeriodTxt(s, e) }, l: { step: 1, min: 2, max: 50, unit: '% de force', sub: `${x} · ${chPeriodTxt(s, e)}` }, c: { step: 30, min: 30, max: 6000, unit: 'min de cardio', sub: chPeriodTxt(s, e) } }[t];
+  openStepper({ title: 'Ton objectif', value: g, ok: 'Créer le défi', ...cfg,
+    onOk: (v) => { const c = addChallenge(t, v, s, e, x, team); UI.tab = 'settings'; UI.editTpl = null; render(); openChallenge(c.id); toast('Défi créé'); } });
+}
+export const chPeriodTxt = (s, e) => `du ${fmtDate(s, { day: 'numeric', month: 'long' })} au ${fmtDate(e, { day: 'numeric', month: 'long' })}`;
+
+/* =========================================================
+   Résumé de profil et comparaison avec un ami
+   Le résumé ne contient que des totaux : rang, nombre de séances, régularité, tonnage, records,
+   et la force max estimée de quelques exercices. Jamais le détail des séances, le poids du corps,
+   les repas, les mensurations ni les photos.
+   ========================================================= */
+export function profileSummary() {
+  const today = dk(), all = S.sessions;
+  const names = [...new Set<any>(all.flatMap((s) => s.results.filter((r) => r.w && r.outcome !== 'skip').map((r) => r.name)))];
+  const top = names.map((n) => [n, bestE1rm(n)]).filter((x) => x[1]).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  return { pid: social().pid, n: myName(), lp: rankState().lp, total: all.length, m28: all.filter((s) => s.date > addDays(today, -28)).length,
+    ws: weekStreak(), vol: round1(all.reduce((t, s) => t + sessionVolume(s), 0) / 1000), rec: all.reduce((t, s) => t + sessionRecords(s), 0), bd: earnedBadges().length, d: today, top,
+    last: all.reduce((m, s) => (s.date > m ? s.date : m), '') || undefined };
+}
+export const profileLink = (p = profileSummary()) => packLink('p', [1, p.pid, p.n, p.lp, p.total, p.m28, p.ws, p.vol, p.rec, p.bd, p.d, p.top]);
+export function parseProfile(d) {
+  const [, pid, n, lp, total, m28, ws, vol, rec, bd, day, top] = d;
+  if (!isId(pid) || !isDay(day)) return null;
+  const num0 = (v, max) => cleanNum(v, 0, max) ?? 0;
+  return { pid, n: cleanStr(n, 20) || 'Un ami', lp: Math.round(num0(lp, 100000)), total: Math.round(num0(total, 100000)), m28: Math.round(num0(m28, 200)), ws: Math.round(num0(ws, 5000)),
+    vol: num0(vol, 1e7), rec: Math.round(num0(rec, 100000)), bd: Math.round(num0(bd, 100)), d: day,
+    top: (Array.isArray(top) ? top : []).slice(0, 8).map((x) => (Array.isArray(x) ? [cleanStr(x[0], 60), cleanNum(x[1], 0, 2000)] : [])).filter((x) => x[0] && x[1]) };
+}
+/** Lignes de la comparaison : [libellé, ma valeur, la sienne, texte de la mienne, texte de la sienne]. */
+export function compareRows(me, fr) {
+  const t = (v) => `${kg(v)} t`;
+  return [
+    ['Points de rang', me.lp, fr.lp, `${me.lp}`, `${fr.lp}`],
+    ['Séances (28 jours)', me.m28, fr.m28, `${me.m28}`, `${fr.m28}`],
+    ['Semaines d\'affilée', me.ws, fr.ws, `${me.ws}`, `${fr.ws}`],
+    ['Séances au total', me.total, fr.total, `${me.total}`, `${fr.total}`],
+    ['Tonnes soulevées', me.vol, fr.vol, t(me.vol), t(fr.vol)],
+    ['Records battus', me.rec, fr.rec, `${me.rec}`, `${fr.rec}`],
+    ['Badges', me.bd, fr.bd, `${me.bd}`, `${fr.bd}`],
+  ];
+}
+export function openCompare(fr, isNew = false) {
+  const me = profileSummary(), rows = compareRows(me, fr);
+  const mine = new Map<any, any>(me.top.map(([n, v]) => [norm(n), v]));
+  // exercices en commun d'abord (même nom), puis ses autres exercices
+  const lifts = [...fr.top].sort((a, b) => (mine.has(norm(b[0])) ? 1 : 0) - (mine.has(norm(a[0])) ? 1 : 0)).slice(0, 6);
+  const rm = rankOf(me.lp), rf = rankOf(fr.lp);
+  const cell = (txt, win) => `<b class="${win ? 'win' : ''}">${txt}</b>`;
+  const known = social().friends.some((f) => f.pid === fr.pid);
+  const wins = rows.filter((r) => r[1] > r[2]).length, losses = rows.filter((r) => r[1] < r[2]).length;
+  $('#sheet-title').textContent = `Toi et ${fr.n}`;
+  $('#sheet-body').innerHTML = `<p class="small muted center" style="margin-top:2px">Résumé du ${fmtDate(fr.d, { day: 'numeric', month: 'long' })}</p>
+    <div class="cmp-head"><div>${emblem(rm.t, 76, '', rm.div)}<b>Toi</b><span class="small muted">${rm.label}</span></div>
+      <div class="cmp-vs">${wins > losses ? 'Tu mènes' : wins < losses ? `${esc(fr.n)} mène` : 'Égalité'}<small>${wins} – ${losses}</small></div>
+      <div>${emblem(rf.t, 76, '', rf.div)}<b>${esc(fr.n)}</b><span class="small muted">${rf.label}</span></div></div>
+    <div class="cmp" role="list">${rows.map(([l, a, b, ta, tb]) => `<div class="cmp-row" role="listitem" aria-label="${l} : toi ${ta}, ${esc(fr.n)} ${tb}">${cell(ta, a > b)}<span>${l}</span>${cell(tb, b > a)}</div>`).join('')}</div>
+    ${lifts.length ? `<div class="section-label">Force max estimée (1 rep)</div><div class="cmp">${lifts.map(([n, v]) => { const m = mine.get(norm(n)); return `<div class="cmp-row">${cell(m ? `${kg(m)} kg` : '–', m > v)}<span>${esc(n)}</span>${cell(`${kg(v)} kg`, m && v > m)}</div>`; }).join('')}</div>` : ''}
+    <p class="small muted" style="margin:12px 0">Seul ce résumé a été partagé : ni le détail des séances, ni le poids, ni les photos.</p>
+    ${isNew && !known ? `<button class="primary block" data-action="friend-keep">Garder ${esc(fr.n)} dans mes amis</button>` : ''}
+    <button class="${isNew && !known ? 'tinted' : 'primary'} block with-ic" data-action="profile-link" style="margin-top:8px">${ic('share')}Lui envoyer mon résumé</button>
+    ${known ? `<button class="plain block danger-text" data-action="friend-del" data-id="${fr.pid}">Retirer de mes amis</button>` : ''}`;
+  UI.friendView = fr;
+  showSheet();
+}
+export function keepFriend(fr) {
+  const o = social();
+  o.friends = o.friends.filter((f) => f.pid !== fr.pid).concat(fr).slice(-30);
+  save();
+}
+
+/* =========================================================
+   Lien reçu (à l'ouverture de l'app, ou collé dans Progrès › Amis)
+   ========================================================= */
+export function handleIncoming(text, quiet = false) {
+  const inv = /(?:^|[#?&\s])f=([A-Za-z0-9]{8})(?![A-Za-z0-9])/.exec(String(text || ''));
+  if (inv) { onlineInvite(inv[1]); return true; }   // invitation d'un ami (js/friends.ts)
+  const L = readLink(text);
+  if (!L) { if (!quiet) toast('Lien non reconnu'); return false; }
+  const o = social();
+  if (L.kind === 'd') {
+    const P = parseChallenge(L.data);
+    if (!P) { toast('Défi illisible'); return false; }
+    const { c, peer } = P, have = o.challenges.find((x) => x.id === c.id);
+    if (have) {
+      if (peer && peer.pid !== o.pid) { have.peers = have.peers || {}; have.peers[peer.pid] = { n: peer.n, v: peer.v, at: dk() }; save(); toast(`Score de ${peer.n} mis à jour`); }
+      UI.tab = 'settings'; UI.editTpl = null; if (!S.active) render(); openChallenge(have.id);
+      return true;
+    }
+    if (c.e < dk()) { toast('Ce défi est déjà terminé'); return false; }
+    UI.incoming = P;
+    $('#sheet-title').textContent = 'Défi reçu';
+    $('#sheet-body').innerHTML = `<div class="ch-invite"><img class="logo-mark" src="icons/icon.svg" alt="" width="84" height="84">
+      <p class="muted">${peer ? `<b>${esc(peer.n)}</b> te lance un défi` : 'Un défi pour toi'}</p>
+      <h3>${esc(c.n)}</h3>
+      <p class="small muted">${chPeriodTxt(c.s, c.e)}${peer && peer.v ? `<br>${esc(peer.n)} en est à ${chVal(c, peer.v)}` : ''}</p></div>
+      <p class="small muted" style="margin:0 0 14px">Ton score sera calculé sur ce téléphone, à partir de tes propres séances. Rien n'est envoyé tant que tu ne partages pas toi-même ton lien.</p>
+      <button class="primary block big" data-action="ch-accept">Relever le défi</button>
+      <button class="plain block" data-action="sheet-close" style="margin-top:6px">Non merci</button>`;
+    showSheet();
+    return true;
+  }
+  const fr = parseProfile(L.data);
+  if (!fr) { toast('Résumé illisible'); return false; }
+  if (fr.pid === o.pid) { toast('C\'est ton propre lien'); return false; }
+  const known = o.friends.some((f) => f.pid === fr.pid);
+  if (known) { keepFriend(fr); toast(`Résumé de ${fr.n} mis à jour`); if (!S.active && UI.tab === 'progress') render(); }
+  openCompare(fr, !known);
+  return true;
+}
+/** Au démarrage : un lien de défi ou de résumé a ouvert l'app. L'adresse est nettoyée aussitôt. */
+export function incomingFromUrl() {
+  let h = '';
+  try { h = location.hash || ''; } catch (e) { return; }
+  if (!/^#[dpf]=/.test(h)) return;
+  try { history.replaceState(null, '', appUrl()); } catch (e) { /* ignoré */ }
+  if (!S.onboarded) { UI.pendingLink = h; return; }   // d'abord la présentation ; le lien est repris juste après
+  handleIncoming(h, true);
+}
+
+/* ---------- Envoyer un lien : feuille de partage du téléphone, copie, ou QR code à scanner ---------- */
+export function openShareLink({ title, url, text, note }) {
+  UI.shareLink = { url, text };
+  const qr = qrSvg(url);
+  $('#sheet-title').textContent = title;
+  $('#sheet-body').innerHTML = `${qr ? `<div class="qr-box">${qr}</div><p class="small muted center" style="margin:8px 0 14px">À côté de toi ? Ton ami scanne ce code avec l'appareil photo.</p>` : ''}
+    ${navigator.share ? `<button class="primary block with-ic" data-action="link-share">${ic('share')}Envoyer le lien</button>` : ''}
+    <button class="${navigator.share ? 'tinted' : 'primary'} block with-ic" data-action="link-copy" style="margin-top:8px">${ic('copy')}Copier le lien</button>
+    <p class="small muted" style="margin-top:12px">${note}</p>`;
+  showSheet();
+}
+export async function copyLink() {
+  const L = UI.shareLink; if (!L) return;
+  try { await navigator.clipboard.writeText(L.url); toast('Lien copié'); }
+  catch (e) {
+    // presse-papiers refusé : on montre le lien pour le copier à la main
+    $('#sheet-body').insertAdjacentHTML('beforeend', `<textarea class="link-raw" readonly rows="4" aria-label="Lien à copier">${esc(L.url)}</textarea>`);
+    $('#sheet-body .link-raw')?.select?.();
+  }
+}
+
+/* =========================================================
+   Progrès › Amis
+   ========================================================= */
+export function friendsTab() {
+  const o = social(), today = dk();
+  const active = activeChallenges(), past = o.challenges.filter((c) => c.e < today).sort((a, b) => b.e.localeCompare(a.e)).slice(0, 5);
+  const fr = [...o.friends].sort((a, b) => b.lp - a.lp);
+  // une seule carte : défis, amis, puis les partages ; les explications longues ne s'affichent que tant qu'il n'y a rien
+  const empty = !active.length && !fr.length && !past.length;
+  return `<div class="card social-card">
+    <div class="soc-h"><span class="grow"><b>Défis</b><small>${active.length ? `${active.length} en cours` : 'aucun en cours'}</small></span><button class="tinted with-ic" data-action="ch-new">${ic('plus')}Nouveau</button></div>
+    ${active.map(challengeRow).join('')}
+    ${past.length ? `<button class="plain mini soc-more" data-action="more" data-k="pastCh">${UI.pastCh ? 'Masquer' : 'Voir'} les défis terminés (${past.length})</button>${UI.pastCh ? past.map(challengeRow).join('') : ''}` : ''}
+    ${cloudUser() && !fr.length ? '' : `<div class="soc-h"><span class="grow"><b>${cloudUser() ? 'Résumés reçus par lien' : 'Amis'}</b><small>${fr.length ? `${fr.length} ami${fr.length > 1 ? 's' : ''}` : 'compare-toi avec un ami'}</small></span><button class="tinted with-ic" data-action="profile-link">${ic('share')}Mon résumé</button></div>`}
+    ${fr.map((f) => { const r = rankOf(f.lp); return `<button class="hist-row" data-action="friend-open" data-id="${f.pid}">${emblem(r.t, 44)}
+      <span class="grow"><b>${esc(f.n)}</b><br><span class="small muted">${r.label} · ${f.m28} séance${f.m28 > 1 ? 's' : ''} en 28 j · vu le ${fmtDate(f.d, { day: 'numeric', month: 'short' })}</span></span>${ic('chevR', 'chev')}</button>`; }).join('')}
+    ${empty && !cloudUser() ? '<p class="small muted soc-note">Lance un défi (« 12 séances en décembre ») ou envoie ton résumé : tout passe par un simple lien, sans compte ni serveur. Le résumé ne contient que des totaux, jamais tes séances en détail, ton poids ni tes photos.</p>' : ''}
+    <div class="soc-share">
+      <button class="with-ic" data-action="profile-card">${ic('trophy')}Carte profil</button>
+      <button class="with-ic" data-action="month-card">${ic('calendar')}Bilan du mois</button>
+      <button class="with-ic" data-action="link-paste">${ic('copy')}J'ai un lien</button>
+    </div>
+  </div>`;
+}
+/** Coller un lien reçu (défi, résumé d'un ami) : dans une feuille du bas plutôt qu'un champ permanent. */
+export function openLinkPaste() {
+  $('#sheet-title').textContent = 'Tu as reçu un lien ?';
+  $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:4px 0 12px">Un défi ou le résumé d'un ami : colle le lien ou le code ici.</p>
+    <div class="row nowrap" style="gap:8px"><input id="link-in" class="grow" placeholder="Colle-le ici" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="tinted" data-action="link-open">Ouvrir</button></div>
+    <button class="plain block" data-action="sheet-close" style="margin-top:8px">Fermer</button>`;
+  showSheet();
+}
+
+/* Actions de cet écran ; main.ts les ajoute à la carte ACTIONS. */
+export const ACTIONS_SOCIAL = {
+  'friends-open': (el) => { if (el?.dataset?.k) UI.amisTab = el.dataset.k; UI.editTpl = null; UI.rank = false; if (UI.tab === 'friends') render(true); else go('friends'); },
+  'ch-new': () => openNewChallenge(),
+  'link-paste': () => openLinkPaste(),
+  'ch-pick': (el) => pickChallenge(el.dataset.t, +el.dataset.g, el.dataset.s, el.dataset.e, '', el.dataset.team === '1'),
+  'ch-lift': () => openChoices('Sur quel exercice ?', (UI.chLifts || []).map((n) => ({ action: 'ch-lift-pick', data: { x: n }, html: `<b>${esc(n)}</b><span class="small muted">force max estimée : ${kg(bestE1rm(n))} kg</span>` }))),
+  'ch-lift-pick': (el) => pickChallenge('l', 10, dk(), addDays(dk(), 41), el.dataset.x),
+  'ch-open': (el) => openChallenge(el.dataset.id),
+  'ch-share': (el) => {
+    const c = social().challenges.find((x) => x.id === el.dataset.id); if (!c) return;
+    openShareLink({ title: 'Envoyer le défi', url: challengeLink(c), text: `${myName()} te lance un défi sur Forme : ${c.n}`,
+      note: 'Le lien contient le défi et ton score du moment, rien d\'autre. Ton ami l\'ouvre : le défi s\'ajoute chez lui.' });
+  },
+  'ch-del': (el) => {
+    const o = social(), c = o.challenges.find((x) => x.id === el.dataset.id); if (!c) return;
+    if (!confirm(`${c.online && !c.mine ? 'Quitter' : 'Supprimer'} le défi « ${c.n} » ? Tes séances ne changent pas.`)) return;
+    if (c.online) cloudQueue('leave_challenge', { p_id: c.id }, `ch:${c.id}`);   // je quitte le défi en ligne (il disparaît s'il est vide)
+    o.challenges = o.challenges.filter((x) => x !== c); save(); closeSheet(); render(); toast('Défi supprimé');
+  },
+  'ch-accept': () => {
+    const P = UI.incoming; if (!P) return;
+    const o = social();
+    if (!o.challenges.some((x) => x.id === P.c.id)) {
+      o.challenges.push({ ...P.c, by: P.peer?.n || '', mine: false, peers: P.peer && P.peer.pid !== o.pid ? { [P.peer.pid]: { n: P.peer.n, v: P.peer.v, at: dk() } } : {}, at: dk() });
+      save();
+    }
+    UI.incoming = null; closeSheet(); UI.tab = 'settings'; UI.editTpl = null;
+    if (!S.active) render(true); toast('Défi relevé. À toi de jouer !'); buzz([30, 40, 60]);
+  },
+  'profile-link': () => openShareLink({ title: 'Envoyer mon résumé', url: profileLink(), text: `Mon résumé Forme : on compare ?`,
+    note: 'Le lien contient un résumé : rang, nombre de séances, régularité, tonnage, records et ta force max sur quelques exercices. Jamais le détail de tes séances, ton poids, tes repas ni tes photos.' }),
+  'friend-open': (el) => { const f = social().friends.find((x) => x.pid === el.dataset.id); if (f) openCompare(f); },
+  'friend-keep': () => { const f = UI.friendView; if (!f) return; keepFriend(f); closeSheet(); render(); toast(`${f.n} ajouté à tes amis`); },
+  'friend-del': (el) => { const o = social(); o.friends = o.friends.filter((f) => f.pid !== el.dataset.id); save(); closeSheet(); render(); toast('Ami retiré'); },
+  'link-share': async () => { const L = UI.shareLink; if (!L) return; try { await navigator.share({ text: L.text, url: L.url }); } catch (e) { /* partage annulé */ } },
+  'link-copy': () => copyLink(),
+  'link-open': () => { const v = $('#link-in')?.value || ''; if (!v.trim()) { toast('Colle d\'abord le lien reçu'); return; } handleIncoming(v); },
+  'profile-card': () => shareProfile(),
+  'month-card': () => {
+    const today = dk(), prev = addDays(monthStart(today), -1);
+    if (+today.slice(8) > 7 || !periodStats(monthStart(prev), prev).n) return shareMonth(today);
+    const name = (k) => fromKey(k).toLocaleDateString('fr-FR', { month: 'long' });
+    openChoices('Quel mois ?', [{ action: 'month-pick', data: { d: prev }, html: `<b>${name(prev)}</b><span class="small muted">le mois complet</span>` }, { action: 'month-pick', data: { d: today }, html: `<b>${name(today)}</b><span class="small muted">en cours</span>` }]);
+  },
+  'month-pick': (el) => shareMonth(el.dataset.d),
+};

@@ -1,6 +1,6 @@
 # Forme : coach de salle
 
-Icône de l'app : Lumi en pixel art (32×32, 5 couleurs) sur un fond clair dépoli aux lueurs Aurore (`icons/app-*.png`, `icons/app-icon.svg`). Logo : « Ogive », le chevron du haut s'enroule en anneau de progression et le second monte dessous, en verre (`icons/icon.svg`, rendu Blender ; sert dans les partages et les écrans vides). Mascotte : « Lumi », un galet pêche aux grands yeux, qui guide le démarrage et félicite au bilan (modèle 3D temps réel `icons/lumi.bin` depuis `forme-refs/blender/mascotte.py`, et version dessinée `lumi()` dans `js/home.js`). Les écrans vides et le bilan montrent aussi l'objet en verre 3D de la séance.
+Icône de l'app : Lumi en pixel art (32×32, 5 couleurs) sur un fond clair dépoli aux lueurs Aurore (`icons/app-*.png`, `icons/app-icon.svg`). Logo : « Ogive », le chevron du haut s'enroule en anneau de progression et le second monte dessous, en verre (`icons/icon.svg`, rendu Blender ; sert dans les partages et les écrans vides). Mascotte : « Lumi », un galet pêche aux grands yeux, qui guide le démarrage et félicite au bilan (modèle 3D temps réel `icons/lumi.bin` depuis `forme-refs/blender/mascotte.py`, et version dessinée `lumi()` dans `js/home.ts`). Les écrans vides et le bilan montrent aussi l'objet en verre 3D de la séance.
 
 App web mobile installable (PWA) pour Android, sans dépendance ni serveur.
 - Données : sur l'appareil (localStorage, clé `forme.v3`).
@@ -20,7 +20,7 @@ L'app dit quoi faire, l'utilisateur valide. Pendant l'entraînement, on ne saisi
 
 ### Nutrition (onglet séparé)
 - Les repas du jour : anneau de calories, reste à manger, protéines, glucides et lipides. Dans la même carte : noter sa journée sans tout détailler (Atteint, Presque, Non) et les idées de collations, qui s'ouvrent dans une feuille du bas. « Ajouter un repas » propose tes repas fréquents, une liste d'aliments et plats courants et les collations ; on peut aussi saisir un repas perso.
-- La recherche (sans accents : « pates » trouve « Pâtes ») fouille aussi la table officielle **Ciqual 2025** de l'Anses, intégrée à l'app (`js/foods.js` et `js/ciqual.js`, marche hors ligne ; la grande table ne se charge qu'à la première recherche) : 171 aliments courants avec un nom court et une portion habituelle, puis les ~3 100 autres aliments de la table (pour 100 g). Source : Anses, Table de composition nutritionnelle des aliments Ciqual 2025, licence ouverte Etalab (https://ciqual.anses.fr). Quelques produits absents de la table (whey, caséine, gainer, skyr, barre protéinée…) gardent des valeurs moyennes du commerce.
+- La recherche (sans accents : « pates » trouve « Pâtes ») fouille aussi la table officielle **Ciqual 2025** de l'Anses, intégrée à l'app (`js/foods.ts` et `js/ciqual.ts`, marche hors ligne ; la grande table ne se charge qu'à la première recherche) : 171 aliments courants avec un nom court et une portion habituelle, puis les ~3 100 autres aliments de la table (pour 100 g). Source : Anses, Table de composition nutritionnelle des aliments Ciqual 2025, licence ouverte Etalab (https://ciqual.anses.fr). Quelques produits absents de la table (whey, caséine, gainer, skyr, barre protéinée…) gardent des valeurs moyennes du commerce.
 - Chaque aliment se règle en portions (½, 1, 1½…) ; ceux qui se pèsent (riz, pâtes, viande, produits scannés…) se règlent aussi en grammes : ± 10 g, des raccourcis (100, 200, 300 g…) ou la quantité tapée au clavier. Les calories s'affichent en direct. Toucher un repas du jour permet de corriger sa quantité ou de le supprimer.
 - « Créer un repas perso » ouvre un petit formulaire (le nom reprend la recherche en cours). Un repas perso peut recevoir son poids, pour le régler ensuite en grammes.
 - Les repas du jour tiennent chacun sur une ligne (nom, protéines, calories) ; on touche la ligne pour corriger ou supprimer.
@@ -49,7 +49,7 @@ L'app dit quoi faire, l'utilisateur valide. Pendant l'entraînement, on ne saisi
 - L'écran reste allumé (Wake Lock).
 - Une notification optionnelle signale la fin du repos quand l'app est en arrière-plan.
 
-### Cardio (`js/cardio.js`)
+### Cardio (`js/cardio.ts`)
 Marche, course à pied, vélo, vélo elliptique, rameur et corde à sauter, guidés comme la muscu.
 - **Paliers** : chaque séance suit un parcours (`TRACKS`) de paliers, échauffement et retour au calme compris. Un palier est soit continu (« 20 min de marche rapide »), soit fractionné (« 8 × (1 min course rapide + 1 min trot) »). « Course à pied » pour un débutant suit un programme de zéro à 30 min de course (14 paliers). Les séances du même parcours partagent leur progression.
 - **Effort** : trois niveaux jugés au test de la parole (tranquille : phrases complètes ; soutenu : phrases courtes ; intense : quelques mots). Pas de fractionné pour « je reprends à zéro », ni après 60 ans (sauf la marche).
@@ -59,7 +59,7 @@ Marche, course à pied, vélo, vélo elliptique, rameur et corde à sauter, guid
 - **Récupération** : une séance qui porte (course, corde, marche…) fatigue les jambes 24 h (36 h avec du fractionné intense), ce que l'accueil et le choix de séance prennent en compte.
 - **Cœur en forme** (Progrès › Activité) : minutes d'effort sur 7 jours face au repère de l'OMS de 150 min (une minute intense compte double), avec le palier de chaque parcours.
 
-### Cycle menstruel (`js/cycle.js`)
+### Cycle menstruel (`js/cycle.ts`)
 Proposé au démarrage si « Femme » (règles naturelles, contraception hormonale, ménopause, ou plus tard), et pour tout le monde dans Profil › Réglages › Cycle menstruel.
 
 **Le parti pris, d'après les études** : pas de programme calé sur la phase (« cycle syncing »). Les méta-analyses ne trouvent pas d'effet fiable de la phase sur la force ni sur ses progrès, et conseillent d'adapter à chaque femme (McNulty 2020, Colenso-Semple 2023). Forme adapte donc au **ressenti du jour** et met en avant ce qui est solide.
@@ -72,7 +72,7 @@ Proposé au démarrage si « Femme » (règles naturelles, contraception hormona
 - **« Comprendre mon cycle »** : ce que disent les études, idées reçues, et la liste des sources.
 - **Confidentialité** : données de santé dans `S.cycle`, sur le téléphone seulement ; jamais dans les liens, images, résumé ni mode en ligne (testé). « Effacer les données du cycle » dans les réglages.
 
-### Grossesse et après l'accouchement (`js/mama.js`)
+### Grossesse et après l'accouchement (`js/mama.ts`)
 Deux modes du suivi du cycle : « Enceinte » (terme prévu) et « Après l'accouchement » (date, césarienne, allaitement, feu vert de la consultation postnatale). Proposés au démarrage (« Enceinte », « Jeune maman ») et dans Profil › Réglages › Cycle menstruel.
 - **Grossesse** : semaines d'aménorrhée et trimestre sur l'accueil, conseil du trimestre, rappel de l'accord médical (contre-indications de la recommandation canadienne 2019 dans « Quand arrêter »). Le programme continue : **la charge ne monte plus** (les répétitions peuvent encore monter), et un conseil s'affiche sur les exercices à adapter : sur le dos dès le 2e trimestre (OMS 2020), abdos en flexion et sauts dès 14 SA, à plat ventre, charges lourdes (pas d'apnée). Rappel « tu dois pouvoir parler, pas chanter » et lien « Quand arrêter » à chaque séance (signes ACOG / canadiens).
 - **Calories** : jamais de déficit ; besoins d'avant la grossesse + 0, 340, 452 kcal/j selon le trimestre (IOM ; EFSA : +70, +260, +500). Prise de poids comparée aux repères IOM 2009 selon l'IMC d'avant (carte poids de l'accueil, Progrès › Corps), sans objectif de poids ; un écart renvoie vers la sage-femme, jamais vers un régime.
@@ -82,7 +82,7 @@ Deux modes du suivi du cycle : « Enceinte » (terme prévu) et « Après l'acco
 - **Ressenti** : symptômes propres (nausées, bassin, jambes lourdes, fuites, cicatrice…) ; un signe grave (saignements, perte de liquide, contractions, vue trouble, mollet gonflé, fièvre) affiche « arrête le sport et appelle ».
 - Données dans `S.cycle.preg` / `S.cycle.post` / `S.cycle.pf`, jamais partagées (testé).
 
-### Catalogue d'exercices (`CATALOG`, `js/core.js`)
+### Catalogue d'exercices (`CATALOG`, `js/core.ts`)
 Une centaine d'exercices classés par muscle, chacun avec sa fourchette de reps, son palier, son matériel (machine ou poulie, barre, haltères, poids du corps, agrès de salle, élastique) et son schéma de mouvement (pousser/tirer horizontal ou vertical, squat, charnière, fente, isolation, gainage, mollets). Les exercices sans charge (pompes, tractions, gainage, élastiques) sont marqués `bw` : pas de charge à choisir, et la fourchette de reps monte de 2 quand on dépasse le haut (gainages : +10 s).
 
 ### Remplacer un exercice
@@ -95,12 +95,12 @@ Un exercice stagne quand il n'a battu aucune meilleure performance (charge × (1
 - **En séance**, un encadré propose : alléger d'environ 10 % et repartir, changer d'exercice, ou continuer.
 - **Dans Progrès**, une carte « À surveiller » liste les exercices concernés.
 
-### Démarrage guidé (`js/main.js`, `js/plan.js`)
+### Démarrage guidé (`js/main.ts`, `js/plan.ts`)
 Au premier lancement, Lumi pose six questions et construit tout : objectif (prendre du muscle, perdre du gras, rester en forme, gagner en force), toi (prénom, sexe, âge, taille, poids ; seul le poids est obligatoire), niveau (débutant, intermédiaire, confirmé), matériel (salle, maison avec haltères et élastiques, poids du corps), cardio (pas de cardio, en complément avec 1 ou 2 séances par semaine, ou surtout du cardio avec un peu de renforcement ; l'activité ; la forme en cardio), rythme (2 à 6 séances, 30 à 75 min, et la journée hors sport : plutôt assis, souvent debout, physique). Le récap montre les séances créées, les calories et protéines, et l'objectif de poids proposé (réglable au demi-kilo, sur 3 à 12 mois), puis « C'est parti ». « Passer » crée un programme de départ avec les réponses par défaut. On relance le même parcours, pré-rempli, depuis Profil › Réglages › Objectif et nutrition › « Refaire mon programme » (les charges déjà connues sont reprises exercice par exercice).
 
 Ce que le plan calcule :
 - **Programme** : la trame dépend des jours (2–3 : full body A/B/C, ou Push/Pull/Legs à partir d'intermédiaire ; 4 : haut/bas ×2 ; 5 : haut, bas, push, pull, legs ; 6 : push/pull/legs ×2), plus une séance « Express (20 min) » de secours. Les séances de cardio s'intercalent entre celles de muscu ; en mode « surtout du cardio », la muscu se réduit à 0 à 2 séances « Renfo » de 30 min. Au plus une séance intense par semaine. Chaque séance est une liste de créneaux (schéma de mouvement + muscle) ; l'exercice vient du catalogue, filtré par le matériel, machines d'abord pour un débutant, barres d'abord pour un confirmé. Le nombre d'exercices suit la durée disponible. Force : 4-6 reps et 150 s de repos sur les gros mouvements ; forme : fourchettes un peu plus hautes ; confirmé : 4 séries sur les gros mouvements.
-- **Difficulté, niveau et âge** (`LV`, `JOINT`, `capacityOf` dans `js/core.js`) : chaque exercice a une difficulté (1 accessible, 2 intermédiaire, 3 exigeant). Un débutant ne reçoit que du niveau 1, un intermédiaire jusqu'au 2, un confirmé tout ; à partir de 60 ans, jamais au-delà du 2. Les mouvements durs pour les articulations (sauts, pompes piquées, dips, soulevé de terre, développé militaire barre…) sont écartés à partir de 60 ans, et dès 45 ans pour un débutant. Après 55 ans : 2 reps de plus par série (charges plus légères), 15 s de repos en plus, force en 6-8 reps, et une charge de départ plus prudente. Exemple : un débutant de 55 ans au poids du corps commence par des squats sur chaise, des pompes surélevées ou sur les genoux et un développé épaules à l'élastique, pas par des pompes piquées.
+- **Difficulté, niveau et âge** (`LV`, `JOINT`, `capacityOf` dans `js/core.ts`) : chaque exercice a une difficulté (1 accessible, 2 intermédiaire, 3 exigeant). Un débutant ne reçoit que du niveau 1, un intermédiaire jusqu'au 2, un confirmé tout ; à partir de 60 ans, jamais au-delà du 2. Les mouvements durs pour les articulations (sauts, pompes piquées, dips, soulevé de terre, développé militaire barre…) sont écartés à partir de 60 ans, et dès 45 ans pour un débutant. Après 55 ans : 2 reps de plus par série (charges plus légères), 15 s de repos en plus, force en 6-8 reps, et une charge de départ plus prudente. Exemple : un débutant de 55 ans au poids du corps commence par des squats sur chaise, des pompes surélevées ou sur les genoux et un développé épaules à l'élastique, pas par des pompes piquées.
 - **Nutrition** : dépense = métabolisme de base (Mifflin-St Jeor) × activité de la journée (1,4 assis, 1,55 debout, 1,75 physique) + dépense des séances de muscu (MET 4,5) et de cardio (MET de l'activité), en moyenne par jour. Puis l'objectif : muscle +350 kcal par kg/mois visé (entre +150 et +500), sèche −7 700 kcal par kg (au plus −750, jamais sous 1,1 × le métabolisme), forme 0, force selon le rythme. Protéines : 2,0 / 2,2 / 1,6 / 1,8 g par kg. Sans âge ni taille : ~31 kcal/kg. Le récap et Profil expliquent le calcul en une phrase.
 - **Objectif de poids** : rythme réaliste selon l'objectif, le niveau, l'âge et le sexe (muscle : +0,4 à +1 kg/mois, ×0,8 après 40 ans, ×0,6 après 55 ans, ×0,6 pour une femme ; sèche : au plus ~0,5 % du poids par semaine ; forme : stable).
 
@@ -113,12 +113,12 @@ Chaque exercice a une fourchette de reps (min–max).
 - **Raté** : on retente. Au 2e échec d'affilée, la charge baisse d'environ 10 % et on repart au min.
 - **Passer** : inchangé.
 
-### Variantes plus faciles ou plus dures (`CHAINS`, `variantOf`, `js/core.js`)
+### Variantes plus faciles ou plus dures (`CHAINS`, `variantOf`, `js/core.ts`)
 Les exercices d'un même mouvement sont rangés du plus facile au plus dur (pompes contre un mur → surélevées → sur les genoux → pompes → déclinées ; squat sur chaise → squat → squat bulgare → pistol ; presse → goblet squat → squat barre → front squat…). En séance, avant la 1re série, « Plus facile » et « Plus dur » passent à la variante voisine que le matériel permet, pour aujourd'hui ou pour toutes les séances. L'app la propose d'elle-même après un échec (plus facile) ou quand un exercice au poids du corps est en haut de sa fourchette (plus dur).
 
 La nouvelle prescription s'applique à tous les exercices du même nom. Les records (meilleure charge réussie) sont signalés en fin de séance.
 
-### Rang (`js/rank.js`)
+### Rang (`js/rank.ts`)
 Une promotion ouvre un écran plein de fête (ancien → nouvel emblème, confettis, prochain objectif).
 
 Badge en haut de l'accueil ; un appui ouvre l'écran Rang.
@@ -154,19 +154,19 @@ Le rang est recalculé depuis l'historique : rien n'est stocké en plus. Les pro
 - **Muscles** : récupération par muscle sur une silhouette anatomique face et dos, séries par muscle sur 7 jours comparées à la fourchette conseillée, courbe de force, records (les 5 meilleurs, puis « Voir les … »), exercices qui stagnent.
 - **Corps** : poids actuel et objectif (« dans les temps » ou retard) avec « Me peser », courbe de poids, mensurations (bras, poitrine, taille, cuisse, une fois par mois, avec une lecture « muscle ou gras ? »), photos.
 
-### Muscles : couleurs et silhouette (`js/core.js`)
+### Muscles : couleurs et silhouette (`js/core.ts`)
 - **Une couleur par groupe musculaire**, rangée par famille : pousser en tons chauds (pectoraux rouge, épaules orange, triceps ambre), tirer en tons froids (dos bleu et indigo, biceps violet), jambes en verts et bleu-vert, fessiers rose. Les teintes sont des variables CSS (`--m-pecs`…), avec une version claire et une version sombre. On les retrouve dans les icônes, les listes et le graphique « Séries par muscle ». La carte de récupération garde ses couleurs d'état (prêt, en récupération, fatigué).
 - **Silhouette anatomique** face et dos : chaque muscle est une forme fermée aux courbes lisses, calculée à partir de repères anatomiques (`smoothPath` : la courbe passe par les repères). Seule la moitié gauche est décrite, la droite est son reflet exact. Les formes se superposent comme les vrais muscles et portent toutes le même liseré : les séparations sont régulières. Les deux silhouettes ne sont dessinées qu'une fois dans la page (`bodyDefs`) ; chaque icône y renvoie et ne fait que poser ses couleurs (variables `--z-…`), ce qui garde l'affichage léger.
 
-### Amis : défis, comparaison, partage (`js/social.js`, `js/qr.js`)
+### Amis : défis, comparaison, partage (`js/social.ts`, `js/qr.ts`)
 Tout marche **sans compte ni serveur**. Ce qui s'échange tient dans un lien (ou un QR code dessiné par l'app) que l'on envoie soi-même.
 - **Défis** : « 12 séances en décembre », « 30 tonnes en 30 jours », « +10 % de force sur un exercice », « 600 min de cardio en un mois ». Deux gestes pour en créer un (un modèle, puis l'objectif). Un défi sert aussi d'objectif mensuel personnel. « Inviter un ami » donne un lien : il l'ouvre, le défi s'ajoute chez lui. Chacun calcule son score sur son téléphone, à partir de ses propres séances ; le classement se met à jour quand on se renvoie le lien (il contient le défi et le score du moment, rien d'autre). Un défi en cours apparaît en une ligne sur l'accueil ; un défi réussi est fêté.
 - **Comparaison** : « Mon résumé » donne un lien qui contient seulement des totaux (points de rang, séances, régularité, tonnage, records, badges, force max estimée de 6 exercices). **Jamais** le détail des séances, le poids du corps, les repas, les mensurations ni les photos. L'ami l'ouvre et voit la comparaison ; il peut le garder dans ses amis et renvoyer le sien.
 - **Carte profil** et **bilan du mois** : deux images (1080 × 1350) dans le style de l'image de séance. Carte profil : rang, chiffres, régularité sur 16 semaines, meilleurs records, badges. Bilan du mois : chiffres, calendrier du mois, faits marquants.
 - Un lien reçu ouvre l'app (ou se colle dans Profil › Amis et défis). Son contenu voyage après le « # » de l'adresse : il n'est pas envoyé au serveur qui héberge l'app. Tout ce qui vient d'un lien est vérifié et borné avant d'entrer dans les données.
 
-### Amis en ligne et sauvegarde (`js/friends.js`, `js/sync.js`, `js/cloud.js`, `supabase/`)
-Compte proposé dès le premier écran (Supabase, serveur en Europe) ; pour l'instant on peut « Continuer sans compte » (`CLOUD.required` dans `js/cloud.js`) : seules les fonctions en ligne en ont besoin. Il se crée avec un code reçu par e-mail ou avec Google (bouton officiel de Google, chargé seulement sur cet écran). Les données restent aussi sur le téléphone : l'app marche hors ligne une fois connecté. Se déconnecter sauvegarde d'abord ; un autre compte qui se connecte sur le même téléphone ne voit jamais les données du précédent.
+### Amis en ligne et sauvegarde (`js/friends.ts`, `js/sync.ts`, `js/cloud.ts`, `supabase/`)
+Compte proposé dès le premier écran (Supabase, serveur en Europe) ; pour l'instant on peut « Continuer sans compte » (`CLOUD.required` dans `js/cloud.ts`) : seules les fonctions en ligne en ont besoin. Il se crée avec un code reçu par e-mail ou avec Google (bouton officiel de Google, chargé seulement sur cet écran). Les données restent aussi sur le téléphone : l'app marche hors ligne une fois connecté. Se déconnecter sauvegarde d'abord ; un autre compte qui se connecte sur le même téléphone ne voit jamais les données du précédent.
 - **Connexion** par code à 6 chiffres reçu par e-mail, pseudo visible par les amis. Aussi depuis le premier écran (« J'ai déjà un compte ») pour retrouver ses données sur un nouveau téléphone.
 - **Amis** : lien d'invitation (`#f=CODE`) ou QR, code ami à 8 caractères ; accepter, refuser, retirer, bloquer et signaler.
 - **Activité** : nom de la séance, durée, séries et records, avec encouragements en un geste (Bravo, Force, En feu ; pas de texte libre). « Ne pas partager » sur le récap ; partage désactivable dans Profil › Réglages › Compte.
@@ -211,50 +211,57 @@ En plus, l'app garde toute seule une copie de la veille sur le téléphone : si 
 
 ### Apparence
 - Identité « Aurore » : des cartes en verre dépoli posées sur une aurore qui bouge lentement. L'aurore prend les couleurs des muscles de la séance (accueil : la prochaine séance ; en séance : l'exercice en cours), et respire pendant le repos. Les boutons principaux sont en verre teinté de ces mêmes couleurs (translucide en sombre, plus opaque en clair pour qu'un texte blanc reste lisible) ; le calendrier de régularité et les jours de séance de la semaine les reprennent aussi ; le reste de l'interface reste neutre. En sombre, l'aurore est adoucie et un peu désaturée. Le fond reste discret, derrière le contenu ; le reflet des cartes suit le doigt.
-- Fond animé et objets 3D en WebGL (`js/fx.js`, sans bibliothèque) : une seule boucle d'animation, à 30 images par seconde pour le fond, en pause hors écran et app cachée. Il se fige si le téléphone demande moins d'animations, se coupe dans Profil › Réglages › Général › Fond animé, et sans WebGL l'app garde des halos en CSS.
+- Fond animé et objets 3D en WebGL (`js/fx.ts`, sans bibliothèque) : une seule boucle d'animation, à 30 images par seconde pour le fond, en pause hors écran et app cachée. Il se fige si le téléphone demande moins d'animations, se coupe dans Profil › Réglages › Général › Fond animé, et sans WebGL l'app garde des halos en CSS.
 - Thème clair ou sombre : « Auto » suit le réglage du téléphone, ou on le force dans Profil › Réglages › Général › Thème.
 - Police Inter intégrée à l'app (licence SIL OFL) : même rendu hors ligne, aucun appel à Google.
 - Textes contrastés, boutons d'au moins ~44 px sous le doigt, boutons-icônes nommés pour les lecteurs d'écran.
 
 ## Fichiers
-- `index.html`, `styles.css`, `sw.js` (hors ligne et mises à jour), `fonts/`, `icons/`.
-- `js/` : chargés dans l'ordre d'`index.html`, ils partagent leurs variables.
-  - `foods.js`, `ciqual.js` : aliments ; `rank.js` : rangs ;
-  - `core.js` : données et calculs ; `ui.js` : son, minuteur, petits composants ;
-  - `home.js`, `nutrition.js`, `session.js`, `cardio.js` (séances de cardio : paliers, chrono guidé, bilan), `progress.js`, `settings.js` : un fichier par écran ;
-  - `cycle.js` : cycle menstruel (suivi, phases estimées, ressenti, signaux de santé, conseils séance et assiette, sources) ;
-  - `mama.js` : grossesse et après l'accouchement (semaines, séances adaptées, calories, prise de poids, périnée, signes d'alerte, sources) ;
-  - `plan.js` : objectifs, profil, et ce qu'on en construit (programme, nutrition, objectif de poids) ;
-  - `stats.js` : chiffres d'activité, séries par muscle, calendrier, badges ; `share.js` : images à partager (séance, carte profil, bilan du mois) ;
-  - `qr.js` : QR code (norme ISO 18004, sans dépendance) ; `social.js` : défis, comparaison, liens (données dans `S.social`) ;
-  - `cloud.js` : connexion au serveur Supabase ; `sync.js` : sauvegarde en ligne et chiffrement ; `friends.js` : écrans des amis, du compte et des défis en ligne ; schéma de la base dans `supabase/schema.sql` ;
-  - `fx.js` : fond animé « aurore » et objets en verre 3D (WebGL), et le choix de leurs couleurs selon l'écran ;
-  - `render.js` : graphiques, rendu, navigation ; `main.js` : actions et démarrage.
+- `index.html`, `styles.css`, `sw.js` (hors ligne et mises à jour ; sa version et sa liste de fichiers sont écrites à la construction).
+- `public/` : copié tel quel (icônes, police, manifeste, page de confidentialité).
+- `js/` : modules TypeScript. Chacun importe ce qu'il utilise ; point d'entrée `js/app.ts`, démarrage `boot()` dans `main.ts`.
+  - `consts.ts` : constantes et registres lus au chargement des modules (onglets, `VIEWS`, `AFTER`) ; `types.ts`, `globals.d.ts` : types ;
+  - `foods.ts`, `ciqual.ts` (chargé à la première recherche) : aliments ; `rank.ts` : rangs ;
+  - `core.ts` : données et calculs ; `ui.ts` : son, minuteur, petits composants ;
+  - `home.ts`, `nutrition.ts`, `session.ts`, `cardio.ts` (séances de cardio : paliers, chrono guidé, bilan), `progress.ts`, `settings.ts` : un fichier par écran ;
+  - `cycle.ts` : cycle menstruel (suivi, phases estimées, ressenti, signaux de santé, conseils séance et assiette, sources) ;
+  - `mama.ts` : grossesse et après l'accouchement (semaines, séances adaptées, calories, prise de poids, périnée, signes d'alerte, sources) ;
+  - `plan.ts` : objectifs, profil, et ce qu'on en construit (programme, nutrition, objectif de poids) ;
+  - `stats.ts` : chiffres d'activité, séries par muscle, calendrier, badges ; `share.ts` : images à partager (séance, carte profil, bilan du mois) ;
+  - `qr.ts` : QR code (norme ISO 18004, sans dépendance) ; `social.ts` : défis, comparaison, liens (données dans `S.social`) ;
+  - `cloud.ts` : connexion au serveur Supabase ; `sync.ts` : sauvegarde en ligne ; `friends.ts` : actions des amis, compte ; `amis.ts` : onglet Amis ; schéma de la base dans `supabase/schema.sql` (tout le social : `docs/social.md`) ;
+  - `fx.ts` : fond animé « aurore » et objets en verre 3D (WebGL), et le choix de leurs couleurs selon l'écran ;
+  - `render.ts` : graphiques, rendu, navigation ; `main.ts` : actions et démarrage.
+- `tools/fix-imports.mjs` : recalcule les imports entre modules après un déplacement de code.
 
 ## Lancer en local
 ```
-python -m http.server 5173 --directory forme
+npm install
+npm run dev
 ```
-puis ouvrir http://localhost:5173.
-
-Astuce : après une modification, l'ancien code peut rester servi par le service worker ou le cache du navigateur. Désinscrire le service worker, vider les caches, puis recharger.
+puis ouvrir l'adresse affichée. Pas de service worker en développement : chaque modification s'affiche tout de suite.
 
 ## Tests
 ```
-node tests/run.js
+npm test
 ```
-Vérifie la progression, les rangs, la série, les calories, les disques, l'échauffement, la récupération, le cardio (paliers, progression, calories, minutes OMS, planification), le cycle menstruel (phases, signaux de santé, séance douce, balance, confidentialité), la grossesse et le post-partum (trimestres, étapes, charges, calories, repères de poids), les aliments, l'anatomie et ses couleurs, le QR code (relu par un décodeur de contrôle écrit à part), les liens, les défis, le résumé de profil, les rappels, la copie de secours et la lecture des anciennes données. Chaque fichier de `js/` y tourne séparément, comme dans le navigateur. À lancer avant chaque mise en ligne.
+Lance le vérificateur TypeScript, puis les tests (`tests/run.js`) : la progression, les rangs, la série, les calories, les disques, l'échauffement, la récupération, le cardio (paliers, progression, calories, minutes OMS, planification), le cycle menstruel (phases, signaux de santé, séance douce, balance, confidentialité), la grossesse et le post-partum (trimestres, étapes, charges, calories, repères de poids), les aliments, l'anatomie et ses couleurs, le QR code (relu par un décodeur de contrôle écrit à part), les liens, les défis, le résumé de profil, les rappels, la copie de secours, la lecture des anciennes données, et la partie en ligne (serveur simulé). Les tests importent directement les modules `.ts` (Node lit TypeScript). À lancer avant chaque mise en ligne.
+
+## Construire
+```
+npm run build
+```
+Produit `dist/` : le code regroupé et allégé, `sw.js` avec la version de l'app et la liste de tous les fichiers. C'est `dist/` qui est publié.
 
 ## Installer sur Android (GitHub Pages)
-1. Mettre le dépôt sur GitHub, puis Settings > Pages > « Deploy from a branch », branche `main`, dossier `/ (root)`.
-2. Ouvrir `https://<pseudo>.github.io/forme/` dans Chrome sur le téléphone.
-3. Menu ⋮ > « Installer l'application ».
+1. Ouvrir `https://<pseudo>.github.io/forme/` dans Chrome sur le téléphone.
+2. Menu ⋮ > « Installer l'application ».
 
 ## Version
-La version s'affiche en bas de l'onglet Profil (« Forme v0.4.0 »), avec un bouton « Mettre à jour » qui va chercher la dernière version tout de suite et l'installe (ou dit que l'app est déjà à jour). Elle suit le format majeure.mineure.correctif : `APP_VERSION` dans `js/core.js`, et le même numéro dans `VERSION` de `sw.js` (c'est ce changement qui déclenche « Nouvelle version prête » sur les téléphones). Correctif (0.4.1) pour une petite correction, mineure (0.5.0) pour une nouveauté visible.
+La version s'affiche en bas de l'onglet Profil (« Forme v0.4.0 »), avec un bouton « Mettre à jour » qui va chercher la dernière version tout de suite et l'installe (ou dit que l'app est déjà à jour). Elle suit le format majeure.mineure.correctif : `APP_VERSION` dans `js/core.ts` ; la construction reprend ce numéro dans le service worker (c'est ce changement qui déclenche « Nouvelle version prête » sur les téléphones). Correctif (0.4.1) pour une petite correction, mineure (0.5.0) pour une nouveauté visible.
 
 ## Mettre à jour sans perdre ses données
-- Incrémenter `VERSION` dans `sw.js`, puis `git commit` et `git push`.
+- Monter `APP_VERSION` dans `js/core.ts`, lancer `npm test`, construire, puis publier `dist/`.
 - L'app s'ouvre toujours tout de suite depuis le téléphone (même avec un réseau faible) ; la nouvelle version se télécharge en arrière-plan, puis une barre « Nouvelle version prête » propose de l'appliquer.
 - Rappel de sauvegarde chaque semaine (en haut de l'accueil, en orange, après 2 semaines) et à la fin des séances.
 - Les données restent sur le téléphone, liées à l'adresse : ne jamais changer l'adresse du site.

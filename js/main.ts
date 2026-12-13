@@ -1,0 +1,978 @@
+import { AFTER, TABS, TAB_ORDER } from './consts.ts';
+import { ACTIONS_AMIS, addSessionPhoto } from './amis.ts';
+import { CARDIO, CARDIO_LV, CARDIO_MODES, TRACKS, cardioPlan, cardioSplit, cardioTemplate, cdGo, cdPause, cdSkip, cdStop, clampStage, finishCardio, setTrack, stageLabel, stageMinutes, stageTxt, startStage, timelineHTML, tplDuration, tplReady, trackBlocks, trackOf } from './cardio.ts';
+import { CLOUD, CloudError, cloudMsg, cloudOn, cloudState } from './cloud.ts';
+import { $, APP_VERSION, BAK, BAK_DAY, CATALOG, E, KEY, MODELS, RESTORED, S, UI, actsOf, addDays, capacityOf, daysBetween, defaults, dk, esc, exListHTML, exerciseSetup, fday, fmtDate, foodStatus, groupOf, kg, load, mealsOf, muscleBadge, newExercise, norm, num, openExPicker, openPlates, round1, save, setS, tplById, uid, variantOf, weightStatus } from './core.ts';
+import { ACTIONS_CYCLE, CY, cyPeriods, cyc } from './cycle.ts';
+import { ACTIONS_FRIENDS, accountChange, gateNeeded, onlineBoot } from './friends.ts';
+import { ambient, mountLumi } from './fx.ts';
+import { lumi, mealListHTML, slotNow } from './home.ts';
+import { ACTIONS_MAMA, mamaChange, mamaEnter, postOf, pregOf } from './mama.ts';
+import { actKcal, addMeal, addMeals, lookupBarcode, openActivity, openCustomMeal, openMealSheet, openPortion, openScanner, openSnacks, portionGrams, portionNums, refreshActivity, refreshPortion, saveActivity, typePortionGrams } from './nutrition.ts';
+import { DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, applyPlan, buildProgram, cueOf, kcalWhy, nutritionFor, profileOf, suggestWeight, tplMinutes, weightGoalFor } from './plan.ts';
+import { PDB, PHOTOS, compressPhoto, loadPhotos, openMeasures, openSession, saveMeasures, setPhotos } from './progress.ts';
+import { rankState } from './rank.ts';
+import { countUp, render } from './render.ts';
+import { closeCeleb, finishSession, groupsTxt, rankAfter, recovery, roundTo, startSession, streak, streakAfter, tplFatigue } from './session.ts';
+import { downloadReminders, remindCfg, xSummary } from './settings.ts';
+import { shareSend, shareSession } from './share.ts';
+import { ACTIONS_SOCIAL, handleIncoming, incomingFromUrl } from './social.ts';
+import { photoForget, photoSync } from './sync.ts';
+import { SH, applyTheme, buzz, closeSheet, ic, keepAwake, openChoices, openStepper, renderStep, shiftTimer, showSheet, startRest, stopTimer, toast } from './ui.ts';
+import type { Ev } from './types.ts';
+
+/* Forme · main.ts : Présentation, actions (data-action) et démarrage de l'app.
+   Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
+
+/* ---------------- Démarrage guidé ----------------
+   Lumi pose 6 questions (objectif, toi, niveau, matériel, cardio, rythme) et construit le programme, les calories,
+   les protéines et l'objectif de poids (js/plan.ts). On relance le même parcours depuis Profil
+   (« Refaire mon programme ») : les réponses sont pré-remplies. */
+export const OB_STEPS = ['hello', 'goal', 'you', 'level', 'equip', 'cardio', 'rhythm', 'plan'];
+/** Brouillon des réponses, pré-rempli avec ce qu'on sait déjà. */
+export function obDraft() {
+  const p = profileOf(), last = [...S.weights].sort((a, b) => a.date.localeCompare(b.date)).pop();
+  return { name: S.settings.name || '', goal: p.goal, sex: p.sex, age: p.age, height: p.height, weight: last?.kg ?? null,
+    level: p.level, equip: p.equip, days: p.days, minutes: p.minutes, daily: p.daily || 'sit', goalKg: null, months: 6,
+    // jamais choisi : rien par défaut, le choix est proposé selon l'objectif (voir obCardio)
+    cardio: S.settings.profile?.cardio || null, cardioAct: p.cardioAct || 'walk', cardioLv: p.cardioLv ?? 0, cardioDays: p.cardioDays || 1,
+    // cycle menstruel (js/cycle.ts) : proposé si « Femme » ; null = pas encore répondu
+    cycle: S.cycle?.on ? S.cycle.mode || 'natural' : S.cycle?.asked ? 'off' : null, lastPeriod: cyPeriods().slice(-1)[0]?.s || '',
+    plen: S.cycle?.plen || CY.plen, len: S.cycle?.len || CY.len };
+}
+export const obSay = {
+  hello: 'Salut, moi c\'est Lumi ! Réponds à 6 questions : je te prépare un programme et une nutrition à ta mesure, prêts à l\'emploi.',
+  goal: 'On commence par le plus important : qu\'est-ce que tu veux ?',
+  you: 'Quelques repères pour calculer tes calories et ton objectif de poids. Rien ne quitte ton téléphone.',
+  level: 'Pour choisir des exercices à ta portée et le bon nombre de séries.',
+  equip: 'Je ne te proposerai que des exercices que tu peux vraiment faire.',
+  cardio: 'Le cardio complète la muscu : le cœur, le souffle, et des calories en plus. Quelle place lui donner ?',
+  rhythm: 'Sois réaliste : un rythme tenu vaut mieux qu\'un rythme rêvé.',
+  plan: 'Voilà ton plan ! Tout se modifie ensuite dans Profil.',
+};
+/** Place du cardio : celle choisie, sinon une proposition selon l'objectif (perdre du gras ou rester en forme : en complément). */
+export const obCardio = (d) => d.cardio || (d.goal === 'fat' || d.goal === 'fit' ? 'add' : 'none');
+export const obProfile = (d) => ({ goal: d.goal, sex: d.sex, age: d.age, height: d.height, level: d.level, equip: d.equip, days: d.days, minutes: d.minutes, daily: d.daily,
+  cardio: obCardio(d), cardioAct: d.cardioAct, cardioLv: d.cardioLv, cardioDays: d.cardioDays });
+export function obChoice(key, val, cur, html) { return `<button class="ob-choice ${cur === val ? 'on' : ''}" data-action="ob-set" data-k="${key}" data-v="${esc(val)}">${html}${cur === val ? `<span class="ob-tick">${ic('check')}</span>` : ''}</button>`; }
+export function obStepHTML(step, d) {
+  if (step === 'hello') return `<div class="ob-hello"><div class="ob-lumi" data-lumi>${lumi('happy', 150, 'bob')}</div></div>`;
+  if (step === 'goal') return `<div class="ob-grid">${Object.entries<any>(GOALS).map(([k, g]) => obChoice('goal', k, d.goal, `<span class="ob-ic">${ic(g.icon)}</span><b>${g.name}</b>`)).join('')}</div>
+    <p class="ob-note">${esc(GOALS[d.goal].desc)}</p>`;
+  if (step === 'you') return `<div class="ob-form">
+      <input id="ob-name" maxlength="20" placeholder="Ton prénom ou pseudo" value="${esc(d.name)}" autocomplete="nickname">
+      <div class="seg mini portion-mode ob-seg" role="group" aria-label="Sexe">${[['m', 'Homme'], ['f', 'Femme'], ['x', 'Autre']].map(([v, l]) => `<button class="${d.sex === v ? 'on' : ''}" data-action="ob-set" data-k="sex" data-v="${v}">${l}</button>`).join('')}</div>
+      <div class="grid3">
+        <label class="field"><span>Âge</span><input id="ob-age" type="number" inputmode="numeric" min="12" max="99" placeholder="ans" value="${d.age ?? ''}"></label>
+        <label class="field"><span>Taille</span><input id="ob-height" type="number" inputmode="numeric" min="120" max="230" placeholder="cm" value="${d.height ?? ''}"></label>
+        <label class="field"><span>Poids</span><input id="ob-weight" type="number" inputmode="decimal" step="0.1" min="30" max="250" placeholder="kg" value="${d.weight ?? ''}"></label>
+      </div>
+      <p class="ob-note">Le sexe, l'âge et la taille affinent le calcul des calories ; tu peux les laisser vides.</p>
+      ${d.sex === 'f' ? `<div class="ob-lab">Ton cycle</div>
+      <div class="chips ob-chips">${[['natural', 'Règles naturelles'], ['hormonal', 'Contraception hormonale'], ['preg', 'Enceinte'], ['post', 'Jeune maman'], ['meno', 'Ménopause'], ['off', 'Pas maintenant']].map(([v, l]) => `<button class="chip ${d.cycle === v ? 'on' : ''}" data-action="ob-set" data-k="cycle" data-v="${v}">${l}</button>`).join('')}</div>
+      ${d.cycle === 'natural' || d.cycle === 'hormonal' ? `<label class="field ob-period"><span>Début de tes dernières règles (si tu t'en souviens)</span><input id="ob-period" type="date" max="${dk()}" min="${addDays(dk(), -90)}" value="${esc(d.lastPeriod || '')}"></label>` : ''}
+      ${d.cycle === 'preg' ? `<label class="field ob-period"><span>Date prévue de l'accouchement</span><input id="ob-due" type="date" min="${dk()}" max="${addDays(dk(), 280)}" value="${esc(d.due || '')}"></label>` : ''}
+      ${d.cycle === 'post' ? `<label class="field ob-period"><span>Date de l'accouchement</span><input id="ob-birth" type="date" max="${dk()}" min="${addDays(dk(), -730)}" value="${esc(d.birth || '')}"></label>` : ''}
+      ${d.cycle === 'natural' ? `<div class="ob-cy-steps">
+        <div><span>Durée des règles</span><span class="ob-step"><button class="icon" data-action="ob-cy" data-k="plen" data-d="-1" aria-label="Un jour de moins">${ic('minus')}</button><b>${d.plen}<small> j</small></b><button class="icon" data-action="ob-cy" data-k="plen" data-d="1" aria-label="Un jour de plus">${ic('plus')}</button></span></div>
+        <div><span>Cycle habituel</span><span class="ob-step"><button class="icon" data-action="ob-cy" data-k="len" data-d="-1" aria-label="Un jour de moins">${ic('minus')}</button><b>${d.len}<small> j</small></b><button class="icon" data-action="ob-cy" data-k="len" data-d="1" aria-label="Un jour de plus">${ic('plus')}</button></span></div>
+      </div><p class="ob-note">Une estimation suffit : Forme apprend ensuite de tes vrais cycles.</p>` : ''}
+      <p class="ob-note">${d.cycle && d.cycle !== 'off' ? 'Forme adaptera ta séance à ton ressenti, t\'aidera pour le fer et l\'assiette, et te signalera ce qui mérite un médecin. Données de santé : elles ne quittent jamais ton téléphone.' : 'Facultatif : Forme peut tenir compte de ton cycle (séance du jour, assiette, signaux de santé). Modifiable dans Profil.'}</p>` : ''}</div>`;
+  if (step === 'level') return `<div class="ob-list">${Object.entries<any>(LEVELS).map(([k, l]) => obChoice('level', k, d.level, `<span class="grow"><b>${l.name}</b><small>${l.sub}</small></span>`)).join('')}</div>`;
+  if (step === 'equip') return `<div class="ob-list">${Object.entries<any>(EQUIPS).map(([k, l]) => obChoice('equip', k, d.equip, `<span class="grow"><b>${l.name}</b><small>${l.sub}</small></span>`)).join('')}</div>`;
+  if (step === 'cardio') {
+    const mode = obCardio(d), act = CARDIO[d.cardioAct] ? d.cardioAct : 'walk', pf = obProfile(d);
+    const plan = cardioPlan(pf), gentle = capacityOf(pf).gentle;
+    return `<div class="ob-form">
+      <div class="ob-list compact">${Object.entries<any>(CARDIO_MODES).map(([k, m]) => obChoice('cardio', k, mode, `<span class="grow"><b>${m.name}</b><small>${m.sub}</small></span>`)).join('')}</div>
+      ${mode === 'none' ? '<p class="ob-note">Tu pourras en ajouter plus tard : Profil › Programme › Nouvelle séance › Cardio.</p>' : `
+      <div class="ob-lab">Ton activité</div>
+      <div class="ob-acts">${Object.entries<any>(CARDIO).map(([k, a]) => `<button class="ob-act ${act === k ? 'on' : ''}" data-action="ob-set" data-k="cardioAct" data-v="${k}">${ic(a.icon)}<b>${esc(a.name)}</b><small>${esc(a.sub)}</small></button>`).join('')}</div>
+      <div class="ob-lab">Ta forme en cardio</div>
+      <div class="ob-list compact">${CARDIO_LV.map((l, i) => obChoice('cardioLv', String(i), String(d.cardioLv ?? 0), `<span class="grow"><b>${l.name}</b><small>${l.sub}</small></span>`)).join('')}</div>
+      ${mode === 'add' ? `<div class="ob-lab">Séances de cardio par semaine</div><div class="chips ob-chips">${[1, 2].map((n) => `<button class="chip ${(d.cardioDays || 1) === n ? 'on' : ''}" data-action="ob-set" data-k="cardioDays" data-v="${n}">${n}</button>`).join('')}</div>` : ''}
+      <p class="ob-note">${plan.length ? `${plan.map((c) => `${esc(trackOf(c.track).name)} (${stageMinutes(c.track, c.stage)} min)`).join(' · ')}. ` : ''}La durée monte palier par palier, à ton rythme : tu dis si c'était facile ou trop dur.${CARDIO[act].machine ? ' Il faut la machine : à la salle, ou chez toi.' : ''}${CARDIO[act].impact && gentle ? ' Sport à impact : on commence tout doucement.' : ''}</p>`}
+    </div>`;
+  }
+  if (step === 'rhythm') {
+    const mode = obCardio(d), sp = cardioSplit(obProfile(d));
+    return `<div class="ob-form">
+      <div class="ob-lab">${mode === 'main' ? 'Séances par semaine (cardio et renfo)' : mode === 'add' ? 'Séances de muscu par semaine' : 'Séances par semaine'}</div><div class="chips ob-chips">${[2, 3, 4, 5, 6].map((n) => `<button class="chip ${d.days === n ? 'on' : ''}" data-action="ob-set" data-k="days" data-v="${n}">${n}</button>`).join('')}</div>
+      <div class="ob-lab">Temps par séance</div><div class="chips ob-chips">${[30, 45, 60, 75].map((n) => `<button class="chip ${d.minutes === n ? 'on' : ''}" data-action="ob-set" data-k="minutes" data-v="${n}">${n} min</button>`).join('')}</div>
+      <p class="ob-note">${mode === 'main' ? `${sp.cardio} séance${sp.cardio > 1 ? 's' : ''} de cardio${sp.renfo ? ` et ${sp.renfo} de renforcement (30 min, tout le corps) pour garder ton muscle` : ''}.`
+        : `${d.days <= 3 ? 'Des séances complètes : tout le corps à chaque fois.' : d.days === 4 ? 'Haut et bas du corps en alternance.' : d.days === 5 ? 'Haut, bas, puis pousser, tirer, jambes.' : 'Pousser, tirer, jambes, deux fois.'}${mode === 'add' ? ` Plus ${sp.cardio} séance${sp.cardio > 1 ? 's' : ''} de cardio : ${d.days + sp.cardio} par semaine en tout.` : ''}`}${mode !== 'none' ? ' Le temps par séance limite aussi la durée du cardio.' : ''}</p>
+      <div class="ob-lab">Ta journée, hors sport</div>
+      <div class="ob-list compact">${Object.entries<any>(DAILY).map(([k, l]) => obChoice('daily', k, d.daily, `<span class="grow"><b>${l.name}</b><small>${l.sub}</small></span>`)).join('')}</div>
+      <p class="ob-note">Tes autres sports (foot, course, vélo…) se notent le jour même dans Nutrition : ils s'ajoutent à tes calories de ce jour-là.</p></div>`;
+  }
+  // plan : le récap de ce qui sera créé
+  const pf = obProfile(d), w = d.weight;
+  const tpls = buildProgram(pf).filter((t) => t.rotation);
+  const g = GOALS[d.goal];
+  const wg = w ? weightGoalFor(pf, w, d.months) : null;
+  if (w && d.goalKg == null) d.goalKg = wg.kg;
+  const rate = w ? round1((d.goalKg - w) / d.months) : null;   // kg par mois réellement visés
+  const n = w ? nutritionFor(pf, w, rate) : null;
+  const end = addDays(dk(), Math.round(d.months * 30.4));
+  return `<div class="ob-plan">
+    <div class="ob-sec"><div class="ob-lab">${tpls.length} séances par semaine · ${esc(EQUIPS[d.equip].name.toLowerCase())}</div>
+      ${tpls.map((t, i) => (t.cardio ? `<button class="ob-tpl ${d.openTpl === i ? 'open' : ''}" data-action="ob-tpl" data-i="${i}"><span class="grow"><b>${esc(t.name)}</b><small>cardio · ${stageLabel(t.cardio)} · ${tplDuration(t)} min</small></span><span class="mrow"><span class="cd-ic sm">${ic(CARDIO[trackOf(t.cardio.track).act].icon)}</span></span>${ic('chevR', 'chev')}</button>
+        ${d.openTpl === i ? `<div class="ob-exs"><div><span class="grow">${esc(stageTxt(t.cardio.track, t.cardio.stage))}</span></div>${timelineHTML(trackBlocks(t.cardio.track, t.cardio.stage))}</div>` : ''}`
+        : `<button class="ob-tpl ${d.openTpl === i ? 'open' : ''}" data-action="ob-tpl" data-i="${i}"><span class="grow"><b>${esc(t.name)}</b><small>${t.exercises.length} exercices · ~${tplMinutes(t.exercises)} min</small></span><span class="mrow">${[...new Set<any>(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))].slice(0, 4).map((gr) => muscleBadge(gr, 22)).join('')}</span>${ic('chevR', 'chev')}</button>
+        ${d.openTpl === i ? `<div class="ob-exs">${t.exercises.map((x) => `<div><span class="grow">${esc(x.name)}</span><b>${x.sets} × ${x.min === x.max ? x.reps : `${x.min}-${x.max}`}${x.bw ? '' : ' <small>kg</small>'}</b></div>`).join('')}</div>` : ''}`)).join('')}
+      ${tpls.some((t) => !t.cardio) ? `<p class="ob-note">${esc(LEVELS[d.level].name)} : ${d.level === 'adv' ? '3 à 4 séries, barres et haltères d\'abord' : d.level === 'mid' ? '3 séries' : d.equip === 'gym' ? '2 à 3 séries, machines et mouvements simples' : '2 à 3 séries, mouvements simples'} · ${tpls.find((t) => !t.cardio).exercises.length} exercices par séance${d.goal === 'strength' ? ' · force : 4-6 reps et 150 s de repos sur les gros mouvements' : ''}. Touche une séance pour la voir.</p>` : '<p class="ob-note">Touche une séance pour la voir.</p>'}</div>
+    ${n ? `<div class="ob-sec"><div class="ob-lab">Nutrition · ${esc(g.short.toLowerCase())}</div>
+      <div class="ob-tiles"><div><b>${n.kcal}</b><small>kcal / jour</small></div><div><b>${n.protein} g</b><small>protéines</small></div><div><b>${n.tdee}</b><small>dépense estimée</small></div></div>
+      <p class="ob-note">${kcalWhy(n, g)}</p></div>
+    <div class="ob-sec"><div class="ob-lab">Objectif de poids</div>
+      <div class="ob-goal"><span class="ob-kg">${kg(w)}<small>kg</small></span><span class="ob-arrow">${ic('chevR')}</span>
+        <span class="ob-step"><button class="icon" data-action="ob-goalkg" data-d="-0.5" aria-label="Moins">${ic('minus')}</button><b>${kg(d.goalKg)}<small>kg</small></b><button class="icon" data-action="ob-goalkg" data-d="0.5" aria-label="Plus">${ic('plus')}</button></span></div>
+      <div class="chips ob-chips center">${[3, 6, 9, 12].map((m) => `<button class="chip ${d.months === m ? 'on' : ''}" data-action="ob-set" data-k="months" data-v="${m}">${m} mois</button>`).join('')}</div>
+      <p class="ob-note">${g.dir === 0 ? 'Rester autour de ce poids.' : `${rate > 0 ? '+' : ''}${kg(rate)} kg par mois${Math.abs(rate) > Math.abs(wg.rate) + 0.05 ? (g.dir < 0 ? ' : plus vite que conseillé, tu risques de perdre du muscle' : ' : plus vite que conseillé, tu prendras aussi du gras') : g.dir < 0 ? ' : un rythme qui préserve le muscle' : ' : un rythme qui limite le gras'}. Arrivée vers le ${fmtDate(end, { day: 'numeric', month: 'long' })}. Les calories suivent ce rythme.`}</p></div>`
+    : '<p class="ob-note">Sans ton poids, je garde les calories actuelles : tu pourras les régler dans Profil.</p>'}
+  </div>`;
+}
+export function obRead(d) {
+  const has = (id) => { const el = $(`#${id}`); return el && typeof el.value === 'string' ? el : null; };
+  const v = (id) => num(has(id)?.value);
+  if (has('ob-name')) d.name = has('ob-name').value.trim();
+  if (has('ob-period')) d.lastPeriod = has('ob-period').value;
+  if (has('ob-due')) d.due = has('ob-due').value;
+  if (has('ob-birth')) d.birth = has('ob-birth').value;
+  if (has('ob-age')) { d.age = v('ob-age'); d.height = v('ob-height'); d.weight = v('ob-weight'); }
+  if (d.age != null && (d.age < 12 || d.age > 99)) d.age = null;
+  if (d.height != null && (d.height < 120 || d.height > 230)) d.height = null;
+  if (d.weight != null && (d.weight < 30 || d.weight > 250)) d.weight = null;
+}
+/** soft : mise à jour d'un choix dans l'étape en cours (pas d'animation d'entrée, le défilement reste). */
+export function renderOnboard(soft = false) {
+  let el = $('#onboard');
+  const prevCard = el?.querySelector('.ob-card'), keepScroll = soft && prevCard ? prevCard.scrollTop : 0;
+  if ((S.onboarded && !UI.obOpen) || gateNeeded()) { if (el) { el.classList.add('closing'); setTimeout(() => el.remove(), 350); } return; }   // compte d'abord (friends.ts)
+  if (!el) { el = document.createElement('div'); el.id = 'onboard'; el.className = 'onboard'; document.body.appendChild(el); UI.ob = UI.ob || 0; }
+  UI.obP = UI.obP || obDraft();
+  const k = UI.ob || 0, step = OB_STEPS[k], last = k === OB_STEPS.length - 1, d = UI.obP;
+  const title = { hello: 'Bienvenue sur Forme', goal: 'Ton objectif', you: 'Toi', level: 'Ton niveau', equip: 'Ton matériel', cardio: 'Le cardio', rhythm: 'Ton rythme', plan: 'Ton plan' }[step];
+  el.innerHTML = `<div class="ob-card card ob-step-${step}" role="dialog" aria-modal="true" aria-labelledby="ob-title">
+    ${k > (cloudOn() ? 1 : 0) ? `<button class="plain ob-back" data-action="ob-back">${ic('chevL')}Retour</button>` : ''}
+    ${(step === 'hello' || (k === 1 && !S.onboarded)) && !UI.obOpen ? '<button class="plain ob-skip" data-action="ob-skip">Passer</button>' : UI.obOpen ? '<button class="plain ob-skip" data-action="ob-close">Fermer</button>' : ''}
+    <div class="ob-slide" key="${k}">
+      ${step !== 'hello' ? `<div class="ob-say">${lumi(step === 'plan' ? 'cheer' : step === 'goal' ? 'think' : 'happy', 56)}<p>${esc(obSay[step])}</p></div>` : ''}
+      <h2 class="ob-title" id="ob-title">${step === 'hello' ? 'Salut, moi c\'est Lumi' : title}</h2>
+      ${step === 'hello' ? `<p class="ob-text">${esc(obSay.hello)}</p>` : ''}
+      ${obStepHTML(step, d)}
+    </div>
+    <div class="ob-dots">${OB_STEPS.slice(1).map((_, i) => `<i class="${i + 1 === k ? 'on' : i + 1 < k ? 'done' : ''}"></i>`).join('')}</div>
+    <button class="primary block big" data-action="${last ? 'ob-end' : 'ob-next'}">${step === 'hello' ? 'On y va' : last ? 'C\'est parti' : 'Suivant'}</button>
+  </div>`;
+  if (soft) { const card = el.querySelector('.ob-card'); card.classList.add('ob-soft'); card.scrollTop = keepScroll; }
+  if (step === 'hello') mountLumi(el);
+  if (!soft && typeof countUp === 'function') countUp(el);
+}
+/** Termine le parcours : applique le plan (sauf si on n'a rien changé en revoyant), puis ferme. */
+export function obFinish(apply) {
+  const d = UI.obP || obDraft();
+  obRead(d);
+  if (d.name) S.settings.name = d.name;
+  if (apply) applyPlan(obProfile(d), d.weight, d.goalKg, d.months, { keepProgram: false });
+  if (d.sex === 'f' && d.cycle) {   // cycle menstruel : réglé à la présentation (js/cycle.ts)
+    const c = cyc(); c.asked = true; c.on = d.cycle !== 'off';
+    if (c.on) c.mode = d.cycle;
+    if (c.on && d.cycle === 'natural') { c.plen = d.plen || CY.plen; c.len = d.len || CY.len; }
+    if (c.on && d.cycle === 'preg' && /^\d{4}-\d{2}-\d{2}$/.test(d.due || '')) pregOf().due = d.due;
+    if (c.on && d.cycle === 'post' && /^\d{4}-\d{2}-\d{2}$/.test(d.birth || '')) postOf().birth = d.birth;
+    if (c.on) mamaEnter(d.cycle);
+    if (c.on && /^\d{4}-\d{2}-\d{2}$/.test(d.lastPeriod || '') && d.lastPeriod <= dk() && !c.periods.some((p) => p.s === d.lastPeriod)) {
+      c.periods.push({ s: d.lastPeriod, e: daysBetween(d.lastPeriod, dk()) >= (c.plen || CY.plen) ? addDays(d.lastPeriod, (c.plen || CY.plen) - 1) : null });
+    }
+  }
+  const first = !S.onboarded;
+  S.onboarded = true; UI.ob = 0; UI.obP = null; UI.obOpen = false;
+  save(); render(true); renderOnboard();
+  if (apply) toast(first ? `Programme prêt, ${S.settings.name || 'bienvenue'} !` : 'Programme et nutrition refaits');
+  if (UI.pendingLink) { const l = UI.pendingLink; UI.pendingLink = null; setTimeout(() => handleIncoming(l, true), 450); }
+}
+
+/** Barre d'onglets construite une fois : l'indicateur glisse d'un onglet à l'autre. */
+export function renderTabs() {
+  const nav = $('#tabs');
+  if (!nav.dataset.ready) {
+    nav.innerHTML = '<span class="tab-ind" aria-hidden="true"></span>' + TABS.map(([id, label]) => `<button data-action="goto" data-tab="${id}">
+      ${ic(id === 'settings' ? 'user' : id === 'friends' ? 'users' : id)}<span>${label}</span></button>`).join('');
+    nav.dataset.ready = '1';
+  }
+  nav.style.setProperty('--i', TABS.findIndex(([id]) => id === UI.tab));
+  nav.style.setProperty('--n', TABS.length);
+  nav.querySelectorAll('button').forEach((b) => (b.dataset.tab === UI.tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
+}
+
+export function go(tab) {
+  // toucher l'onglet où l'on est déjà : retour en haut de l'écran
+  if (tab === UI.tab && !UI.editTpl && !UI.rank) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  const dir = TAB_ORDER.indexOf(tab) >= TAB_ORDER.indexOf(UI.tab) ? 'fwd' : 'back';
+  if (tab === 'food' && UI.tab !== 'food') UI.foodDay = null;
+  UI.tab = tab; UI.editTpl = null; UI.rank = false;
+  render(true, dir);
+}
+
+/* ---------------- Actions ---------------- */
+
+export const curItem = (el) => S.active.items[+el.dataset.i];
+
+export const ACTIONS = {
+  goto: (el) => { if (el.dataset.p) UI.pTab = el.dataset.p; go(el.dataset.tab); },
+  start: (el) => { closeSheet(); startSession(el.dataset.tpl); },
+  'other-session': () => {
+    // la séance qui ménage le mieux les muscles encore fatigués est conseillée
+    const rec = recovery(), list = S.templates.filter(tplReady).map((t) => ({ t, f: tplFatigue(t, rec) }));
+    const best = [...list].sort((a, b) => a.f.score - b.f.score)[0];
+    openChoices('Quelle séance ?', list.map(({ t, f }) => ({
+      action: 'start', data: { tpl: t.id },
+      html: `<b>${t.emergency ? ic('zap', 'zap') : t.cardio ? ic(CARDIO[trackOf(t.cardio.track).act].icon, 'cd-ic-in') : ''}${esc(t.name)}${t === best.t && list.length > 1 ? ' <span class="pill green">conseillée</span>' : ''}</b>
+        <span class="small ${f.busy.length ? 'rec-warn' : 'rec-ok'}">${t.cardio ? `cardio · ${stageLabel(t.cardio)} · ${tplDuration(t)} min${f.busy.length ? ' · jambes fatiguées' : ''}` : `${t.exercises.length} exercices · ${f.busy.length ? `${groupsTxt(f.busy)} en récup` : 'muscles reposés'}`}</span>`,
+    })));
+  },
+
+  'open-ex': (el) => { UI.open = +el.dataset.i; render(); },
+
+  'ob-next': () => {
+    const d = UI.obP; obRead(d);
+    if (OB_STEPS[UI.ob || 0] === 'you' && d.weight == null) { toast('Indique ton poids : il sert à tout le reste'); $('#ob-weight')?.focus(); return; }
+    if (OB_STEPS[UI.ob || 0] === 'rhythm') d.goalKg = null;   // le récap recalcule l'objectif proposé
+    if (OB_STEPS[UI.ob || 0] === 'cardio') d.cardio = obCardio(d);   // la proposition devient un choix
+    UI.ob = (UI.ob || 0) + 1; buzz(6); renderOnboard();
+  },
+  'ob-back': () => { obRead(UI.obP); UI.ob = Math.max(0, (UI.ob || 0) - 1); renderOnboard(); },
+  'ob-set': (b) => { const d = UI.obP, k = b.dataset.k, v = b.dataset.v; obRead(d); d[k] = ['days', 'minutes', 'months', 'cardioLv', 'cardioDays'].includes(k) ? +v : v; if (k !== 'months') d.goalKg = null; buzz(6); renderOnboard(true); },
+  'ob-cy': (b) => { const d = UI.obP, k = b.dataset.k; obRead(d); d[k] = Math.min(k === 'plen' ? 10 : 45, Math.max(k === 'plen' ? 2 : 20, (d[k] || CY[k]) + +b.dataset.d)); buzz(6); renderOnboard(true); },
+  'ob-tpl': (b) => { const d = UI.obP; d.openTpl = d.openTpl === +b.dataset.i ? null : +b.dataset.i; buzz(6); renderOnboard(true); },
+  'ob-goalkg': (b) => { const d = UI.obP; d.goalKg = round1((d.goalKg ?? d.weight) + +b.dataset.d); buzz(6); renderOnboard(true); },
+  'ob-end': () => obFinish(true),
+  'ob-skip': () => { UI.obP = obDraft(); obFinish(true); toast('Programme de départ créé : tout se règle dans Profil'); },
+  'ob-close': () => { UI.ob = 0; UI.obP = null; UI.obOpen = false; renderOnboard(); },
+  theme: (b) => { S.settings.theme = b.dataset.t; save(); applyTheme(true); buzz(8); render(); },
+  'remind-day': (b) => { const c = remindCfg(), d = +b.dataset.d; c.days = c.days.includes(d) ? c.days.filter((x) => x !== d) : [...c.days, d].sort(); save(); buzz(8); render(); },
+  'remind-ics': () => downloadReminders(),
+  'ob-replay': () => { UI.obOpen = true; UI.ob = 1; UI.obP = obDraft(); renderOnboard(); },
+  // changer d'objectif depuis Profil : calories et protéines recalculées pour le poids actuel, le programme reste
+  'goal-set': (b) => {
+    S.settings.goal = b.dataset.g; S.settings.profile = { ...(S.settings.profile || {}), goal: b.dataset.g };
+    const W = weightStatus(), p = profileOf();
+    if (W.now) { const n = nutritionFor(p, W.now); S.settings.kcal = n.kcal; S.settings.protein = n.protein; S.settings.kcalSince = dk();
+      const wg = weightGoalFor(p, W.now, 6); S.settings.plan = [{ date: dk(), kg: round1(W.now) }, { date: addDays(dk(), 183), kg: wg.kg }]; }
+    save(); buzz(8); render(); toast(`Objectif : ${GOALS[b.dataset.g].name.toLowerCase()}${W.now ? ` · ${S.settings.kcal} kcal` : ''}`);
+  },
+
+  // Remplacer un exercice : alternatives du même groupe musculaire
+  swap: (el) => {
+    const i = +el.dataset.i, it = S.active.items[i];
+    const name = it.orig || it.name, g = groupOf(name);
+    const groups = g ? [g] : Object.keys(CATALOG);
+    const inSession = new Set<any>(S.active.items.map((x) => norm(x.name)));
+    const items = groups.flatMap((gr) => CATALOG[gr].filter(([n]) => !inSession.has(norm(n)) && norm(n) !== norm(name)).map(([n]) => {
+      const st = exerciseSetup(n);
+      return { action: 'swap-pick', data: { i, name: n }, html: `<b>${esc(n)}</b><span class="small muted">${g ? '' : `${gr} · `}${st.w ? `${kg(st.w)} kg` : st.bw ? 'poids du corps' : 'charge à choisir'}</span>` };
+    }));
+    if (it.orig) items.unshift({ action: 'swap-pick', data: { i, name: it.orig }, html: `<b>Revenir à ${esc(it.orig)}</b><span class="small muted">exercice prévu</span>` });
+    openChoices(g ? `Remplacer (${g.toLowerCase()})` : 'Remplacer par', items);
+  },
+  'swap-pick': (el) => {
+    const i = +el.dataset.i, it = S.active.items[i], name = el.dataset.name;
+    const orig = it.orig || it.name;
+    const apply = (forever) => {
+      const st = exerciseSetup(name);
+      Object.assign(it, { name, w: st.w, reps: st.reps, min: st.min, max: st.max, inc: st.inc, fails: st.fails, bw: !!st.bw, note: cueOf(name), orig: norm(name) === norm(orig) ? null : orig });
+      if (forever && it.orig) {
+        const t = tplById(S.active.tplId), x = t?.exercises.find((e) => norm(e.name) === norm(orig));
+        if (x) { Object.assign(x, { name, w: st.w, reps: st.reps, min: st.min, max: st.max, inc: st.inc, fails: st.fails, note: cueOf(name) }); if (st.bw) x.bw = true; else delete x.bw; }
+        it.orig = null;
+      }
+      closeSheet(); save(); UI.lastOpen = null; render();
+      toast(forever ? 'Programme mis à jour' : 'Remplacé pour aujourd\'hui');
+    };
+    if (norm(name) === norm(orig)) return apply(false);
+    UI.swapApply = apply;
+    openChoices(`${name}`, [
+      { action: 'swap-scope', data: { f: 0 }, html: '<b>Seulement aujourd\'hui</b><span class="small muted">La prochaine fois, l\'exercice prévu revient</span>' },
+      { action: 'swap-scope', data: { f: 1 }, html: '<b>Pour les prochaines séances aussi</b><span class="small muted">Remplace l\'exercice dans le programme</span>' },
+    ]);
+  },
+  // variante plus facile (−1) ou plus dure (+1) du même mouvement, avec le même choix de portée que Remplacer
+  variant: (el) => {
+    const i = +el.dataset.i, name = variantOf(S.active.items[i].name, +el.dataset.d);
+    if (name) ACTIONS['swap-pick']({ dataset: { i, name } });
+  },
+  'swap-scope': (el) => { UI.swapApply?.(el.dataset.f === '1'); UI.swapApply = null; },
+
+  // Stagnation : propositions
+  stuck: (el) => {
+    const i = +el.dataset.i, it = S.active.items[i];
+    const light = it.w ? Math.max(it.inc, roundTo(it.w * 0.9, it.inc)) : null;
+    openChoices('Débloquer la progression', [
+      ...(light ? [{ action: 'stuck-light', data: { i }, html: `<b>Alléger et repartir</b><span class="small muted">${kg(it.w)} → ${kg(light)} kg, ${it.min} reps, puis on remonte</span>` }] : []),
+      { action: 'swap', data: { i }, html: '<b>Changer d\'exercice</b><span class="small muted">Une variante relance souvent la progression</span>' },
+      { action: 'sheet-close', html: '<b>Continuer comme prévu</b><span class="small muted">Sommeil et calories jouent beaucoup : vérifie-les</span>' },
+    ]);
+  },
+  'stuck-light': (el) => {
+    const it = S.active.items[+el.dataset.i];
+    it.w = Math.max(it.inc, roundTo(it.w * 0.9, it.inc)); it.reps = it.min; it.fails = 0;
+    closeSheet(); save(); render(); toast('Charge allégée pour repartir');
+  },
+  'set-done': (el) => {
+    const it = curItem(el);
+    it.setsDone = Math.min(it.sets, it.setsDone + 1);
+    buzz(30);
+    if (it.setsDone < it.sets) startRest(it.rest, `Série ${it.setsDone + 1}/${it.sets} ensuite`);
+    else stopTimer();
+    UI.justSet = +el.dataset.i;
+    save(); render();
+    UI.justSet = null;
+  },
+  'set-undo': (el) => {
+    const it = curItem(el); if (!it.setsDone) return;
+    it.setsDone--; stopTimer(); buzz(15); save(); render(); toast('Série annulée');
+  },
+  'measure-add': () => openMeasures(),
+  'measure-save': () => saveMeasures(),
+  'measure-del': () => { S.measures = S.measures.filter((m) => m.date !== dk()); save(); closeSheet(); render(); toast('Mesure supprimée'); },
+  'measure-key': (el) => { UI.mKey = el.dataset.k; render(); },
+  ptab: (el) => { UI.pTab = el.dataset.t; buzz(6); render(true); },
+  'snacks-open': () => openSnacks(),
+  // Activités en plus du programme (Nutrition)
+  'act-add': () => openActivity(),
+  'act-edit': (el) => { const a = actsOf(fday()).find((x) => x.id === el.dataset.id); if (a) openActivity(a); },
+  'act-sport': (el) => { UI.act.sport = el.dataset.s; buzz(8); refreshActivity(); },
+  'act-min': (el) => { UI.act.min = +el.dataset.m; buzz(8); refreshActivity(); },
+  'act-step': (el) => { UI.act.min = Math.max(5, Math.min(600, (UI.act.min || 0) + +el.dataset.d)); buzz(8); refreshActivity(); },
+  'act-int': (el) => { UI.act.int = el.dataset.v; buzz(8); refreshActivity(); },
+  'act-ok': () => saveActivity(),
+  'act-del': () => { const id = UI.act?.id, k = fday(); closeSheet(); S.activities[k] = actsOf(k).filter((a) => a.id !== id); if (!S.activities[k].length) delete S.activities[k]; save(); render(); toast('Activité supprimée'); },
+  // calories conseillées recalculées (Profil › Objectif et nutrition)
+  'kcal-advised': () => {
+    const n = advisedNutrition(); if (!n) { toast('Pèse-toi d\'abord : le calcul part de ton poids'); return; }
+    S.settings.kcal = n.kcal; S.settings.protein = n.protein; S.settings.kcalSince = dk(); save(); buzz(8); render();
+    toast(`Nouvel objectif : ${n.kcal.toLocaleString('fr-FR')} kcal · ${n.protein} g de protéines`);
+  },
+  'daily-set': (b) => {
+    S.settings.profile = { ...(S.settings.profile || {}), daily: b.dataset.v }; save(); buzz(8); render();
+  },
+  'force-update': (el) => forceUpdate(el),
+  'ex-details': () => { UI.exDetails = !UI.exDetails; buzz(6); render(); },
+  'set-open': (el) => { UI.setOpen = UI.setOpen === el.dataset.k ? null : el.dataset.k; buzz(6); render(); },
+  more: (el) => { UI[el.dataset.k] = !UI[el.dataset.k]; render(); },
+  'hist-more': () => { UI.histN = (UI.histN || 6) + 20; render(); },
+  'session-open': (el) => openSession(el.dataset.id),
+  'session-share': (el) => shareSession(el.dataset.id),
+  'share-send': () => shareSend(),
+  'session-del': (el) => {
+    const s = S.sessions.find((x) => x.id === el.dataset.id); if (!s) return;
+    if (!confirm(`Supprimer la séance « ${s.name} » du ${fmtDate(s.date, { day: 'numeric', month: 'long' })} ? Elle sort de l'historique, du rang et de la série. Les charges déjà ajustées pour la prochaine fois ne changent pas.`)) return;
+    S.sessions = S.sessions.filter((x) => x !== s); save(); closeSheet(); render(); toast('Séance supprimée');
+  },
+  'set-w': (el) => {
+    const it = curItem(el);
+    openStepper({
+      title: it.name, sub: it.w == null ? 'Première fois : la charge proposée laisse 2 à 3 reps en réserve. Ajuste si besoin.' : 'Charge utilisée', value: it.w ?? suggestWeight(it.name) ?? 10, step: it.inc || 1, min: 0, max: 400, unit: 'kg',
+      onOk: (v) => { it.w = round1(v); save(); render(); },
+    });
+  },
+  'warm-set': (el) => {
+    const it = curItem(el), k = +el.dataset.k;
+    it.warmDone = (it.warmDone || 0) > k ? k : k + 1;   // toucher une série faite la décoche
+    buzz(15); save(); render();
+  },
+  plates: (el) => openPlates(+el.dataset.i),
+  'plate-type': (el) => {
+    S.settings.bars = S.settings.bars || {};
+    S.settings.bars[norm(S.active.items[+el.dataset.i].name)] = el.dataset.t;
+    save(); render(); openPlates(+el.dataset.i);
+  },
+  outcome: (el) => {
+    const it = curItem(el), o = el.dataset.o;
+    const commit = (actual = null) => {
+      it.outcome = o; it.actual = actual; it.setsDone = it.sets;
+      UI.open = null; UI.justDone = o === 'skip' ? null : +el.dataset.i; stopTimer(); buzz(40); save(); render(); UI.justDone = null;
+      document.querySelector<HTMLInputElement>('.ex-open')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (o === 'done') toast(`${it.name} : validé`);
+    };
+    if (it.w == null && o !== 'skip') { toast('Choisis d\'abord la charge'); return; }
+    if (o === 'fail') return openStepper({ title: 'Combien de reps à ta série la plus dure ?', sub: `Objectif : ${it.reps} reps`, value: Math.max(0, it.reps - 2), min: 0, max: it.reps - 1, unit: 'reps', onOk: commit });
+    if (o === 'easy') return openStepper({ title: 'Combien de reps tu as pu faire ?', sub: `Objectif : ${it.reps} reps`, value: it.reps + 2, min: it.reps + 1, max: 100, unit: 'reps', onOk: commit });
+    commit();
+  },
+  quit: () => (S.active?.kind === 'cardio' ? openChoices('Quitter la séance ?', [
+    ...(S.active.run && !S.active.ended ? [{ action: 'cd-stop', html: '<b>Terminer maintenant</b><span class="small muted">Ce qui est fait est enregistré</span>' }] : []),
+    { action: 'abandon', html: '<b style="color:var(--red)">Abandonner</b><span class="small muted">Rien n\'est enregistré</span>' },
+  ]) : openChoices('Quitter la séance ?', [
+    { action: 'finish', html: '<b>Valider ce qui est fait</b><span class="small muted">Les exercices non validés sont ignorés</span>' },
+    { action: 'abandon', html: '<b style="color:var(--red)">Abandonner</b><span class="small muted">Rien n\'est enregistré</span>' },
+  ])),
+  abandon: () => { closeSheet(); S.active = null; stopTimer(); keepAwake(false); save(); render(true, 'zoom'); },
+  finish: () => {
+    closeSheet();
+    if (S.active?.kind === 'cardio') {
+      if (!S.active.ended) { cdStop(true); return; }
+      if (!S.active.feel) { toast('Dis-moi d\'abord comment c\'était'); return; }
+      finishCardio(); return;
+    }
+    if (!S.active.items.some((it) => it.outcome)) { toast('Valide au moins un exercice'); return; }
+    finishSession();
+  },
+  // Séance cardio guidée
+  'cd-go': () => cdGo(),
+  'cd-pause': () => cdPause(),
+  'cd-skip': () => cdSkip(),
+  'cd-stop': () => { closeSheet(); cdStop(true); },
+  'cd-feel': (b) => { S.active.feel = b.dataset.f; buzz(8); save(); render(); },
+  // Édition d'une séance cardio
+  'cd-act': (b) => { const t = tplById(UI.editTpl), act = b.dataset.v; if (!t?.cardio || trackOf(t.cardio.track).act === act) return;
+    const same = trackOf(t.cardio.track).type, key = Object.keys(TRACKS).find((k) => TRACKS[k].act === act && TRACKS[k].type === same && k !== 'run0') || act;
+    setTrack(t, key); buzz(8); save(); render(); },
+  'cd-track': (b) => { const t = tplById(UI.editTpl); if (!t?.cardio) return; setTrack(t, b.dataset.v); buzz(8); save(); render(); },
+  'cd-stage': (b) => { const c = tplById(UI.editTpl)?.cardio; if (!c) return; c.stage = clampStage(c.track, c.stage + +b.dataset.d); c.ok = 0; c.bad = 0; if (c.top != null && c.stage > c.top) c.top = c.stage; buzz(8); save(); render(); },
+  'summary-close': () => { UI.summary = null; UI.tab = 'home'; render(true, 'zoom'); },
+
+  weigh: () => {
+    const W = weightStatus();
+    UI.weighDay = dk();
+    const days = [0, 1, 2].map((i) => addDays(dk(), -i));
+    openStepper({
+      title: 'Pesée', sub: 'Le matin, à jeun', value: W.today?.kg ?? [...S.weights].sort((a, b) => a.date.localeCompare(b.date)).pop()?.kg ?? S.settings.plan[0]?.kg ?? 70,
+      step: 0.1, min: 30, max: 200, unit: 'kg', ok: 'Enregistrer',
+      extra: `<div class="chips center" style="margin:-4px 0 14px">${days.map((d, i) => `<button class="chip ${i ? '' : 'on'}" data-action="weigh-day" data-d="${d}">${['Aujourd\'hui', 'Hier', 'Avant-hier'][i]}</button>`).join('')}</div>`,
+      onOk: (v) => {
+        const before = rankState().lp, d = UI.weighDay || dk();
+        S.weights = S.weights.filter((w) => w.date !== d); S.weights.push({ date: d, kg: round1(v) }); save(); render();
+        if (rankState().lp === before) toast('Pesée enregistrée'); else rankAfter(before);
+      },
+    });
+  },
+
+  'weigh-day': (el) => { UI.weighDay = el.dataset.d; document.querySelectorAll<HTMLInputElement>('[data-action="weigh-day"]').forEach((c) => c.classList.toggle('on', c === el)); const w = S.weights.find((x) => x.date === UI.weighDay); if (w) { SH.value = w.kg; renderStep(true); } },
+  step: (el) => { SH.value = round1(Math.min(SH.max, Math.max(SH.min, SH.value + +el.dataset.d * SH.step))); renderStep(true); },
+  'sheet-ok': () => { const fn = SH.onOk; closeSheet(); fn?.(SH.value); },
+  'sheet-close': () => closeSheet(),
+  'timer-add': (el) => shiftTimer(+el.dataset.sec),
+  'timer-stop': () => stopTimer(),
+
+  'edit-tpl': (el) => { UI.editTpl = el.dataset.id || null; UI.openX = null; render(true, UI.editTpl ? 'fwd' : 'back'); },
+  't-add': () => openChoices('Nouvelle séance', [...Object.entries<any>(MODELS).map(([n, list]) => ({ action: 't-model', data: { m: n }, html: `<b>${esc(n)}</b><span class="mrow">${[...new Set<any>(list.map(groupOf))].map((g) => muscleBadge(g, 22)).join('')}</span>` })),
+    { action: 't-cardio', html: `<b>${ic('heart', 'cd-ic-in')}Séance cardio</b><span class="small muted">Marche, course, vélo, elliptique, rameur ou corde, par paliers</span>` },
+    { action: 't-model', data: { m: '' }, html: '<b>Séance vide</b><span class="small muted">Tu choisis tes exercices un par un</span>' }]),
+  't-cardio': () => {
+    const p = profileOf(), act = CARDIO[p.cardioAct] ? p.cardioAct : 'walk', lv = p.cardioLv ?? 0, key = act === 'run' && lv < 2 ? 'run0' : act;
+    const t = cardioTemplate({ track: key, stage: startStage(key, lv, p), ok: 0, bad: 0 });
+    const ex = S.templates.findIndex((x) => x.emergency);   // avant la séance express
+    if (ex >= 0) S.templates.splice(ex, 0, t); else S.templates.push(t);
+    closeSheet(); save(); UI.editTpl = t.id; render(true, 'fwd'); toast('Séance cardio créée : choisis ton activité');
+  },
+  't-model': (el) => {
+    const m = el.dataset.m, id = uid();
+    const exercises = (MODELS[m] || []).map((n) => newExercise(n));
+    S.templates.push({ id, name: m || 'Nouvelle séance', rotation: !!m, exercises });
+    closeSheet(); save(); UI.editTpl = id; render(true, 'fwd'); toast(m ? `Séance ${m} créée : ajuste-la si besoin` : 'Séance créée');
+  },
+  't-del': () => {
+    const t = tplById(UI.editTpl);
+    if (!confirm(`Supprimer la séance « ${t.name} » ? L'historique est conservé.`)) return;
+    S.templates = S.templates.filter((x) => x !== t); UI.editTpl = null; save(); render(true, 'back');
+  },
+  'x-add': () => openExPicker(),
+  'x-pick': (el) => {
+    const t = tplById(UI.editTpl); if (!t) return;
+    const nx = el.dataset.name ? newExercise(el.dataset.name) : E('Nouvel exercice', 3, [8, 10, 12], null, 2.5, 90);
+    t.exercises.push(nx); UI.openX = nx.id;   // déplié : on vérifie ses réglages tout de suite
+    closeSheet(); save(); render(); toast(el.dataset.name ? `${el.dataset.name} ajouté` : 'Exercice ajouté : renomme-le');
+    setTimeout(() => document.querySelector<HTMLInputElement>('#view .card:last-of-type')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
+  },
+  'x-del': (el) => { const a = tplById(UI.editTpl).exercises; if (confirm(`Retirer « ${a[+el.dataset.i].name} » ?`)) { a.splice(+el.dataset.i, 1); save(); render(); } },
+  'x-up': (el) => { const a = tplById(UI.editTpl).exercises, i = +el.dataset.i; if (i < 1) return; [a[i - 1], a[i]] = [a[i], a[i - 1]]; save(); buzz(8); render(); },
+  'x-down': (el) => { const a = tplById(UI.editTpl).exercises, i = +el.dataset.i; if (i >= a.length - 1) return; [a[i + 1], a[i]] = [a[i], a[i + 1]]; save(); buzz(8); render(); },
+  'x-open': (el) => { UI.openX = UI.openX === el.dataset.id ? null : el.dataset.id; buzz(6); render(); },
+
+  food: (el) => {
+    const k = fday(), v = el.dataset.v, before = rankState().lp, sBefore = streak().n;
+    if (S.food[k] === v) delete S.food[k]; else S.food[k] = v;
+    buzz(20); save(); render();
+    rankAfter(before);
+    streakAfter(sBefore);
+  },
+  'celeb-close': () => closeCeleb(),
+  'meal-add': (el) => { if (UI.tab !== 'food') UI.foodDay = null; UI.mealSlot = el?.dataset?.s || slotNow(); openMealSheet(); },
+  'food-day': (el) => { const d = el.dataset.d; if (!d || d > dk()) return; UI.foodDay = d === dk() ? null : d; buzz(10); render(false, d < (UI.lastFoodDay || dk()) ? 'back' : 'fwd'); UI.lastFoodDay = d; },
+  'meal-slot': (el) => {
+    UI.mealSlot = el.dataset.s; buzz(10);
+    document.querySelectorAll<HTMLInputElement>('.chips .chip').forEach((c) => c.classList.toggle('on', c.dataset.s === UI.mealSlot));
+    const l = $('#meal-list'); if (l) { l.innerHTML = mealListHTML($('#meal-q')?.value || ''); l.scrollTop = 0; l.classList.remove('swap'); void l.offsetWidth; l.classList.add('swap'); }
+  },
+  'meal-pick': (el) => openPortion({ name: el.dataset.name, kcal: +el.dataset.kcal, p: +el.dataset.p, c: el.dataset.c != null ? +el.dataset.c : undefined, f: el.dataset.f != null ? +el.dataset.f : undefined, g: +el.dataset.g || 0, unit: el.dataset.u }),
+  'meal-back': () => openMealSheet(),
+  'meal-custom-open': () => openCustomMeal($('#meal-q')?.value.trim() || ''),
+  'scan': () => openScanner(),
+  'scan-lookup': () => lookupBarcode($('#scan-code')?.value || ''),
+  'meal-edit': (el) => {
+    const m = mealsOf(fday()).find((x) => x.id === el.dataset.id); if (!m) return;
+    openPortion({ id: m.id, name: m.name, kcal: m.bk ?? m.kcal, p: m.bp ?? m.p, c: m.bc, f: m.bf, q: m.q || 1, g: m.g || 0, unit: m.u, mode: m.m });
+  },
+  'portion-q': (el) => { UI.portion.q = +el.dataset.q; buzz(10); refreshPortion(); },
+  'portion-step': (el) => { UI.portion.q = Math.max(0.5, Math.min(10, Math.round((UI.portion.q + +el.dataset.d) * 2) / 2)); buzz(10); refreshPortion(); },
+  'portion-mode': (el) => {
+    const P = UI.portion; if (P.mode === el.dataset.m) return;
+    P.mode = el.dataset.m;
+    if (P.mode === 'q') P.q = Math.max(0.5, Math.round(P.q * 2) / 2); // retour aux portions : la demi-portion la plus proche
+    buzz(10); refreshPortion();
+  },
+  'portion-g': (el) => { const P = UI.portion, g = Math.max(5, Math.min(3000, Math.round((portionGrams(P) + +el.dataset.d) / 5) * 5)); P.q = g / P.g; buzz(10); refreshPortion(); },
+  'portion-gset': (el) => { UI.portion.q = +el.dataset.g / UI.portion.g; buzz(10); refreshPortion(); },
+  'portion-ok': () => {
+    const P = UI.portion;
+    if (!(P.q > 0) || portionNums().kc <= 0) { toast('Indique une quantité'); return; }
+    closeSheet();
+    const extra = P.g ? { g: P.g, u: P.unit || 'g', m: P.mode } : {};
+    if (!P.id) return addMeal(P.name, P.kcal, P.p, P.q, { ...extra, c: P.c, f: P.f });
+    const k = fday(), m = mealsOf(k).find((x) => x.id === P.id); if (!m) return;
+    const before = rankState().lp, sBefore = streak().n, wasOk = foodStatus(k) === 'ok';
+    Object.assign(m, { bk: P.kcal, bp: P.p, q: P.q, kcal: Math.round(P.kcal * P.q), p: Math.round(P.p * P.q), ...extra,
+      ...(P.c != null ? { bc: P.c, bf: P.f, c: Math.round(P.c * P.q), f: Math.round(P.f * P.q) } : {}) });
+    save(); render(); toast(`${m.name} : ${m.kcal} kcal`);
+    if (foodStatus(k) === 'ok' && !wasOk) { rankAfter(before); streakAfter(sBefore); }
+  },
+  'portion-del': () => { const id = UI.portion.id; closeSheet(); const k = fday(); S.meals[k] = mealsOf(k).filter((m) => m.id !== id); save(); render(); toast('Repas supprimé'); },
+  'meal-copy': (el) => {
+    const from = mealsOf(addDays(fday(), -1)).filter((m) => m.slot === el.dataset.s);
+    closeSheet(); addMeals(from.map((m) => ({ name: m.name, kcal: m.bk ?? m.kcal, p: m.bp ?? m.p, c: m.bc, f: m.bf, q: m.q || 1, slot: m.slot, g: m.g, u: m.u, m: m.m })));
+  },  'meal-custom': () => {
+    const n = $('#meal-n').value.trim(), k = num($('#meal-k').value), p = num($('#meal-p').value) || 0;
+    if (!n || !k) { toast('Indique au moins un nom et les calories'); return; }
+    const g = Math.round(num($('#meal-g')?.value) || 0);
+    closeSheet(); addMeal(n, k, p, 1, g ? { g, u: 'g', m: 'q' } : {});
+  },
+  'meal-del': (el) => {
+    const k = fday();
+    S.meals[k] = mealsOf(k).filter((m) => m.id !== el.dataset.id);
+    save(); render(); toast('Repas supprimé');
+  },
+  'hero-toggle': () => { S.settings.heroOpen = !S.settings.heroOpen; save(); const h = $('#hero'); h?.classList.toggle('open', S.settings.heroOpen); h?.querySelector('.fold-head')?.setAttribute('aria-expanded', S.settings.heroOpen); buzz(10); },
+  'hero-open': () => { if (!S.settings.heroOpen) ACTIONS['hero-toggle'](); $('#hero')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
+  'rank-open': () => { closeSheet(); UI.summary = null; UI.tab = 'home'; UI.rank = true; render(true, 'fwd'); },
+  'rank-close': () => { UI.rank = false; render(true, 'back'); },
+  'kcal-up': () => { S.settings.kcal += 200; S.settings.kcalSince = dk(); save(); render(); toast(`Nouvel objectif : ${S.settings.kcal} kcal`); },
+  'kcal-down': () => { S.settings.kcal -= 150; S.settings.kcalSince = dk(); save(); render(); toast(`Nouvel objectif : ${S.settings.kcal} kcal`); },
+
+  'photo-add': () => $('#photo-file').click(),
+  'photo-open': (el) => {
+    const p = PHOTOS.find((x) => x.id === el.dataset.id);
+    if (!p) return;
+    $('#sheet-title').textContent = fmtDate(p.date, { day: 'numeric', month: 'long', year: 'numeric' });
+    $('#sheet-body').innerHTML = `<img class="photo-big" src="${p.data}" alt="">
+      <button class="block danger" data-action="photo-del" data-id="${p.id}">Supprimer la photo</button>
+      <button class="plain block" data-action="sheet-close" style="margin-top:6px">Fermer</button>`;
+    showSheet();
+  },
+  'photo-del': async (el) => {
+    if (!confirm('Supprimer cette photo ?')) return;
+    const gone = PHOTOS.find((x) => x.id === el.dataset.id);
+    closeSheet(); await PDB.del(el.dataset.id); await loadPhotos(); render(); toast('Photo supprimée');
+    photoForget(gone);
+  },
+
+  export: async () => {
+    const name = `forme-sauvegarde-${dk()}.json`;
+    const blob = new Blob([JSON.stringify({ ...S, photos: PHOTOS })], { type: 'application/json' });
+    const file = new File([blob], name, { type: 'application/json' });
+    try {
+      if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: 'Sauvegarde Forme' });
+      else {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = name; a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      }
+      S.lastBackup = dk(); save(); render(); toast('Sauvegarde créée');
+    } catch (e) { /* partage annulé */ }
+  },
+  import: () => $('#import-file').click(),
+  reset: async () => {
+    if (!confirm('Effacer TOUTES tes données, photos comprises ? Action irréversible.')) return;
+    localStorage.removeItem(BAK); localStorage.removeItem(BAK_DAY);   // la copie de secours part aussi
+    setS(defaults()); save(); await PDB.clear().catch(() => {}); setPhotos([]); UI.tab = 'home'; render(true); renderOnboard(); toast('Données effacées');
+  },
+};
+
+    // cycle menstruel (cycle.ts), grossesse et post-partum (mama.ts)
+
+/* ---------- Bouton Retour d'Android (et Échap au clavier) ----------
+   Retour ferme d'abord ce qui est ouvert (feuille, fête, rang, édition d'une séance), puis ramène à l'accueil ;
+   l'app ne se quitte que depuis l'accueil. Pour cela une entrée « garde » est posée dans l'historique tant qu'il y a
+   quelque chose à fermer : Retour la consomme, on ferme, et on la repose s'il reste autre chose. */
+export function backTarget() {
+  if (!$('#sheet').hidden) return () => closeSheet();
+  if ($('#celebrate')) return () => closeCeleb();
+  if ($('#gate') && UI.gateOpen && cloudState().skip && !CLOUD.required) return () => ACTIONS['gate-skip']();
+  if ($('#onboard') || $('#gate')) return null;
+  if (S.active) return () => ACTIONS.quit();   // en séance : on demande avant de quitter
+  if (UI.summary) return () => ACTIONS['summary-close']();
+  if (UI.rank) return () => ACTIONS['rank-close']();
+  if (UI.editTpl) return () => { UI.editTpl = null; render(true, 'back'); };
+  if (UI.tab !== 'home') return () => go('home');
+  return null;
+}
+export const NAV = { skip: 0 };
+export const hasGuard = () => { try { return !!history.state?.formeGuard; } catch (e) { return false; } };
+/** Pose ou retire la garde selon qu'il y a quelque chose à fermer. */
+export function syncBack() {
+  try {
+    const need = !!backTarget();
+    if (need && !hasGuard()) history.pushState({ formeGuard: 1 }, '');
+    else if (!need && hasGuard()) { NAV.skip++; history.back(); }
+  } catch (e) { /* historique indisponible */ }
+}
+
+export let rz;
+
+/* ---------------- Démarrage ---------------- */
+
+/* Mises à jour : l'app s'ouvre depuis le téléphone ; quand une nouvelle version est téléchargée,
+   une barre propose « Mettre à jour » (on ne recharge jamais l'app sans le demander). */
+export function showUpdate(worker) {
+  if ($('#update')) return;
+  const el = document.createElement('div');
+  el.id = 'update'; el.className = 'update-bar';
+  el.innerHTML = `<span>${ic('zap')}Nouvelle version prête</span><button class="primary">Mettre à jour</button>`;
+  el.querySelector<HTMLInputElement>('button').onclick = () => {
+    let done = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (!done) { done = true; location.reload(); } });
+    worker.postMessage('skip');
+    el.querySelector<HTMLInputElement>('button').textContent = '…';
+  };
+  document.body.appendChild(el);
+}
+/** Bouton « Mettre à jour » du Profil : va chercher la dernière version tout de suite et l'installe ;
+    si l'app est déjà à jour, le dit. */
+export async function forceUpdate(btn) {
+  if (!('serviceWorker' in navigator) || !location.protocol.startsWith('http')) { location.reload(); return; }
+  btn.disabled = true; btn.textContent = 'Recherche…';
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    if (reg) await reg.update();
+    const w = reg && (reg.waiting || reg.installing);
+    if (w) {
+      btn.textContent = 'Installation…';
+      const apply = () => { navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true }); w.postMessage('skip'); };
+      if (w.state === 'installed') apply(); else w.addEventListener('statechange', () => { if (w.state === 'installed') apply(); });
+      setTimeout(() => location.reload(), 10000);   // filet : on recharge quoi qu'il arrive
+      return;
+    }
+    toast(`Forme est à jour (v${APP_VERSION})`);
+  } catch (e) { toast('Pas de connexion : réessaie plus tard'); }
+  btn.disabled = false; btn.textContent = 'Mettre à jour';
+}
+
+/** Démarrage de l'app : appelé par js/app.ts une fois tous les modules chargés. */
+export function boot() {
+  Object.assign(ACTIONS, ACTIONS_SOCIAL, ACTIONS_FRIENDS, ACTIONS_AMIS);
+     // défis, liens (social.ts) ; amis en ligne, compte (friends.ts) ; onglet Amis (amis.ts)
+
+  Object.assign(ACTIONS, ACTIONS_CYCLE, ACTIONS_MAMA);
+  document.addEventListener('click', (ev: Ev) => {
+
+    const el = ev.target.closest<HTMLInputElement>('[data-action]');
+
+    if (!el || el.disabled) return;
+
+    const fn = ACTIONS[el.dataset.action];
+
+    if (fn) { ev.preventDefault(); fn(el); }
+
+  });
+  // Recherche en direct (repas, exercices)
+
+  document.addEventListener('input', (ev: Ev) => {
+
+    if (ev.target.id === 'meal-q') $('#meal-list').innerHTML = mealListHTML(ev.target.value);
+
+    if (ev.target.id === 'ex-q') $('#ex-list').innerHTML = exListHTML(ev.target.value);
+
+    if (ev.target.id === 'portion-g') typePortionGrams(ev.target.value);
+
+    if (ev.target.id === 'cd-km' && S.active?.kind === 'cardio') { const v = num(ev.target.value); S.active.km = v != null && v > 0 && v < 300 ? v : null; save(); }
+
+    if (ev.target.id === 'act-own' && UI.act) {
+
+      UI.act.own = Math.min(3000, Math.max(0, num(ev.target.value) || 0));
+
+      const kc = actKcal(UI.act); $('#act-k').textContent = kc; const k2 = $('#act-k2'); if (k2) k2.textContent = kc;
+
+    }
+
+  });
+  // Modifications : uniquement dans Réglages
+
+  document.addEventListener('change', (ev: Ev) => {
+
+    const t = ev.target;
+
+    if (t.id === 'act-own-on' && UI.act) { UI.act.own = t.checked ? actKcal(UI.act) : null; refreshActivity(); if (t.checked) $('#act-own')?.select(); return; }
+
+    if (t.dataset.xid) {
+
+      const x = S.templates.flatMap((tp) => tp.exercises).find((e) => e.id === t.dataset.xid);
+
+      const f = t.dataset.xf;
+
+      if (['sets', 'reps', 'rest', 'min', 'max'].includes(f)) {
+
+        x[f] = Math.max(f === 'rest' ? 0 : 1, parseInt(t.value, 10) || 0);
+
+        if (f === 'min' && x.max < x.min) x.max = x.min;
+
+        if (f === 'max' && x.min > x.max) x.min = x.max;
+
+      }
+
+      else if (f === 'w') x.w = num(t.value);
+
+      else if (f === 'inc') x.inc = Math.max(0.5, num(t.value) || 2.5);
+
+      else x[f] = t.value.trim();
+
+      // l'en-tête de la ligne suit, sans redessiner l'écran (le champ suivant garde le focus)
+
+      const head = t.closest?.('.xcard')?.querySelector<HTMLInputElement>('.xhead');
+
+      if (head) { head.querySelector<HTMLInputElement>('b').textContent = x.name; head.querySelector<HTMLInputElement>('.small').textContent = xSummary(x); }
+
+      return save();
+
+    }
+
+    if (t.dataset.tid) {
+
+      const tp = tplById(t.dataset.tid);
+
+      if (t.dataset.tf === 'name') tp.name = t.value.trim() || 'Séance';
+
+      if (t.dataset.tf === 'rotation') tp.rotation = t.checked;
+
+      return save();
+
+    }
+
+    if (t.dataset.plan !== undefined) {
+
+      const p = S.settings.plan[+t.dataset.plan];
+
+      p[t.dataset.pf] = t.dataset.pf === 'kg' ? num(t.value) : t.value;
+
+      return save();
+
+    }
+
+    if (t.dataset.remind) { remindCfg()[t.dataset.remind] = t.value; save(); return; }
+
+    if (t.dataset.cloud) return accountChange(t);   // compte en ligne (js/friends.ts)
+
+    if (t.dataset.mama) return mamaChange(t);   // grossesse, post-partum (js/mama.ts)
+
+    if (t.dataset.cycle) {   // réglages du cycle (Profil › Réglages › Cycle)
+
+      const c = cyc(), k = t.dataset.cycle;
+
+      if (k === 'on') { c.on = t.checked; c.asked = true; save(); return render(); }
+
+      const v = parseInt(t.value, 10);
+
+      if (k === 'len' && v >= 15 && v <= 60) c.len = v;
+
+      if (k === 'plen' && v >= 1 && v <= 12) c.plen = v;
+
+      return save();
+
+    }
+
+    if (t.dataset.setting) {
+
+      const k = t.dataset.setting, val = t.type === 'checkbox' ? (t.checked ? '1' : '0') : t.value;
+
+      const off = () => { if (t.type === 'checkbox') t.checked = false; else t.value = '0'; };
+
+      if (k === 'notif' && val === '1') {
+
+        if (!('Notification' in window)) { toast('Notifications non disponibles ici'); off(); return; }
+
+        Notification.requestPermission().then((p) => {
+
+          S.settings.notif = p === 'granted'; save();
+
+          if (p !== 'granted') { off(); toast('Notifications refusées par le téléphone'); }
+
+        });
+
+        return;
+
+      }
+
+      if (k === 'name') { S.settings.name = t.value.trim(); return save(); }
+
+      if (k === 'fx') { S.settings.fx = val === '1'; save(); return ambient(); }
+
+      S.settings[k] = k === 'sound' || k === 'notif' || k === 'voice' ? val === '1' : Math.max(1, num(val) || 1);
+
+      if (k === 'kcal') S.settings.kcalSince = dk();
+
+      return save();
+
+    }
+
+    if (t.id === 'sum-photo-file') {
+
+      const f = t.files[0], s = UI.summary;
+
+      t.value = '';
+
+      if (!f || !s?.posted) return;
+
+      s.photoBusy = true; render();
+
+      addSessionPhoto(f, s.posted).then((data) => { s.photo = data; toast('Photo ajoutée à ta séance'); })
+
+        .catch((e) => toast(e instanceof CloudError ? cloudMsg(e) : 'Impossible de lire cette photo'))
+
+        .finally(() => { s.photoBusy = false; render(); });
+
+      return;
+
+    }
+
+    if (t.id === 'photo-file') {
+
+      const f = t.files[0];
+
+      t.value = '';
+
+      if (!f) return;
+
+      compressPhoto(f).then(async (data) => {
+
+        await PDB.put({ id: uid(), date: dk(), data });
+
+        await loadPhotos(); render(); toast('Photo ajoutée');
+
+        photoSync();
+
+      }).catch(() => toast('Impossible de lire cette photo'));
+
+      return;
+
+    }
+
+    if (t.id === 'stat-ex') { UI.statEx = t.value; render(); }
+
+    if (t.id === 'import-file') {
+
+      const f = t.files[0];
+
+      if (!f) return;
+
+      f.text().then(async (txt) => {
+
+        const d = JSON.parse(txt);
+
+        if (!d || !Array.isArray(d.templates) || !Array.isArray(d.sessions)) throw new Error('format');
+
+        if (!confirm('Remplacer les données actuelles par celles du fichier ?')) return;
+
+        const photos = Array.isArray(d.photos) ? d.photos : null;
+
+        delete d.photos;
+
+        localStorage.setItem(KEY, JSON.stringify(d));
+
+        setS(load()); save();
+
+        if (photos) { await PDB.clear(); for (const p of photos) if (p?.id && p.data) await PDB.put(p); await loadPhotos(); }
+
+        render(true); toast('Données restaurées');
+
+      }).catch(() => toast('Fichier invalide'));
+
+      t.value = '';
+
+    }
+
+  });
+  // Lecteur d'écran : les choix à bascule (segments, pastilles, options) annoncent s'ils sont sélectionnés.
+
+  if (typeof MutationObserver === 'function') {
+
+    let raf = 0;
+
+    const sync = () => { raf = 0; document.querySelectorAll<HTMLInputElement>('.seg button, button.chip, button.choice').forEach((b) => b.setAttribute('aria-pressed', String(b.classList.contains('on')))); };
+
+    new MutationObserver(() => { if (!raf) raf = requestAnimationFrame(sync); }).observe(document.body, { childList: true, subtree: true });
+
+  }
+  // Clavier : les éléments qui ne sont pas de vrais boutons (cases du calendrier) se déclenchent aussi avec Entrée ou Espace.
+
+  document.addEventListener('keydown', (e: Ev) => {
+
+    const el = e.target.closest?.<HTMLElement>('[role="button"][data-action]');
+
+    if (el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); el.click(); }
+
+  });
+  document.addEventListener('click', () => setTimeout(syncBack, 0));
+  window.addEventListener('popstate', () => {
+
+    if (NAV.skip) { NAV.skip--; return; }
+
+    const fn = backTarget();
+
+    if (fn) { fn(); setTimeout(syncBack, 0); }
+
+  });
+  document.addEventListener('keydown', (e: Ev) => {
+
+    if (e.key !== 'Escape') return;
+
+    if (!$('#sheet').hidden) closeSheet(); else if ($('#celebrate')) closeCeleb();
+
+  });
+  window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => !S.active && AFTER[UI.tab]?.(), 150); });
+  applyTheme();
+  render(false, 'zoom');
+  renderOnboard();
+  if (RESTORED) { save(); toast('Données récupérées depuis la copie de secours'); }
+  // Lien de défi ou de résumé d'un ami : à l'ouverture, ou quand l'app est déjà ouverte
+
+  incomingFromUrl();
+  window.addEventListener('hashchange', incomingFromUrl);
+  if (S.active) keepAwake(true);
+  loadPhotos().then(() => { if (PHOTOS.length && UI.tab === 'progress' && !S.active) render(); });
+  // Demande au navigateur de ne pas effacer les données de l'app pour faire de la place.
+
+  navigator.storage?.persist?.().catch(() => {});
+  // Mode en ligne (js/cloud.ts, friends.ts) : ne fait rien tant que le projet Supabase n'est pas configuré.
+
+  onlineBoot();
+  // pas de service worker en développement (vite) : il garderait d'anciennes versions des fichiers
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !import.meta.env?.DEV) {
+
+    navigator.serviceWorker.register('sw.js').then((reg) => {
+
+      const watch = (w) => w && w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) showUpdate(w); });
+
+      if (reg.waiting && navigator.serviceWorker.controller) showUpdate(reg.waiting);
+
+      watch(reg.installing);
+
+      reg.addEventListener('updatefound', () => watch(reg.installing));
+
+      // revérifier quand on revient sur l'app (elle reste souvent ouverte des jours)
+
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+
+    }).catch(() => {});
+
+  }
+}

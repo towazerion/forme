@@ -8,10 +8,10 @@
   <script>try { var t = localStorage.getItem('forme.theme') || 'auto'; if (t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches)) { document.documentElement.classList.add('dark'); document.querySelector('meta[name=theme-color]').content = '#050506'; } } catch (e) {}</script>
   <meta name="description" content="Ton coach de salle : il te dit quoi faire, tu valides.">
   <title>Forme</title>
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icons/app-icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="icons/app-192.png">
-  <link rel="preload" href="fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/app-icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/app-192.png">
+  <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -56,29 +56,6 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <input type="file" id="photo-file" accept="image/*" hidden>
-  <script src="js/foods.js"></script>
-  <script src="js/rank.js"></script>
-  <script src="js/core.js"></script>
-  <script src="js/ui.js"></script>
-  <script src="js/home.js"></script>
-  <script src="js/nutrition.js"></script>
-  <script src="js/session.js"></script>
-  <script src="js/cardio.js"></script>
-  <script src="js/cycle.js"></script>
-  <script src="js/mama.js"></script>
-  <script src="js/stats.js"></script>
-  <script src="js/plan.js"></script>
-  <script src="js/progress.js"></script>
-  <script src="js/share.js"></script>
-  <script src="js/qr.js"></script>
-  <script src="js/social.js"></script>
-  <script src="js/cloud.js"></script>
-  <script src="js/sync.js"></script>
-  <script src="js/friends.js"></script>
-  <script src="js/amis.js"></script>
-  <script src="js/settings.js"></script>
-  <script src="js/fx.js"></script>
-  <script src="js/render.js"></script>
-  <script src="js/main.js"></script>
+  <script type="module" src="/js/app.ts"></script>
 </body>
 </html>
