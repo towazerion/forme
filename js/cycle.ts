@@ -371,7 +371,7 @@ export function cycleCard() {
     ${feel ? `<p class="cy-feel">${ic('check')}<span>Aujourd'hui : ${esc(feel)}</span></p>` : ''}
     ${alerts[0] ? `<button class="cy-alert ${alerts[0].tone}" data-action="cycle-open">${ic('info')}<span class="grow">${esc(alerts[0].title)}</span>${ic('chevR', 'chev')}</button>` : ''}
     <div class="cy-acts">
-      <button class="tinted with-ic" data-action="${open ? 'period-end' : 'period-start'}" aria-label="${open ? 'Noter la fin des règles aujourd\'hui' : 'Noter le début des règles aujourd\'hui'}">${ic('drop')}${open ? 'Fin des règles' : 'Mes règles'}</button>
+      <button class="tinted with-ic" data-action="${open ? 'period-end' : 'period-start'}" aria-label="${open ? 'Noter la fin des règles aujourd\'hui' : 'Noter le début des règles aujourd\'hui'}">${ic('drop')}${open ? 'Règles finies' : 'J\'ai mes règles'}</button>
       <button class="tinted with-ic" data-action="cycle-checkin" aria-label="Noter mon ressenti du jour">${ic(L ? 'check' : 'plus')}Ressenti</button>
       <button class="icon cy-go" data-action="cycle-open" aria-label="Voir mon cycle">${ic('chevR')}</button>
     </div>
@@ -395,7 +395,7 @@ export function renderCheckin() {
     <div class="seg mini portion-mode cy-flow" role="group" aria-label="Saignements">${CY_FLOW.map((l, i) => `<button class="${d.flow === i ? 'on' : ''}" data-action="cy-flow" data-v="${i}">${l}</button>`).join('')}</div>` : ''}
     <div class="section-label">Symptômes</div>
     <div class="chips cy-syms">${(mamaOn() ? mamaSyms() : CY_SYM).map(([id, l]) => `<button class="chip ${d.sym.includes(id) ? 'on' : ''}" data-action="cy-sym" data-v="${id}">${l}</button>`).join('')}</div>
-    ${C && C.phase !== 'menses' && d.flow > 0 && cyc().mode === 'natural' ? '<p class="small muted" style="margin-top:10px">Des saignements hors des règles prévues ? Si ce sont tes règles, touche « Règles aujourd\'hui » sur l\'accueil. Des saignements entre les règles qui reviennent sont à signaler à un médecin.</p>' : ''}
+    ${C && C.phase !== 'menses' && d.flow > 0 && cyc().mode === 'natural' ? '<p class="small muted" style="margin-top:10px">Des saignements hors des règles prévues ? Si ce sont tes règles, touche « J\'ai mes règles » sur l\'accueil. Des saignements entre les règles qui reviennent sont à signaler à un médecin.</p>' : ''}
     ${mamaOn() && d.sym.some((s) => MAMA_DANGER.includes(s)) ? '<p class="note warn" style="margin-top:12px">Arrête le sport aujourd\'hui et appelle ta maternité, ta sage-femme ou ton médecin. Urgence : 15.</p>' : ''}
     <button class="primary block big" data-action="cy-save" style="margin-top:16px">Enregistrer</button>`;
 }
@@ -504,14 +504,19 @@ export function cycleSettingsHTML() {
 export const cycleSummary = () => (cycleOn() ? CY_MODES[cyc().mode].name : 'désactivé');
 
 /* ---------- Actions ---------- */
+/** Pour « Annuler » : remet les règles notées comme avant l'appui. */
+export function periodsUndo() {
+  const before = JSON.parse(JSON.stringify(cyc().periods));
+  return () => { cyc().periods = before; save(); render(); toast('Annulé'); };
+}
 export const ACTIONS_CYCLE = {
   'period-start': () => {
-    const C = cycleDay();
+    const C = cycleDay(), undo = periodsUndo();
     if (!periodStart(dk())) { toast('Déjà noté'); return; }
     buzz(8); render();
-    toast(C && C.phase === 'follicular' && C.day < 12 ? 'Noté. Règles rapprochées : si ça se répète, parles-en à un médecin' : 'Règles notées. Pense au fer cette semaine');
+    toast(C && C.phase === 'follicular' && C.day < 12 ? 'Règles notées. Rapprochées : si ça se répète, parles-en à un médecin' : 'Règles notées aujourd\'hui', undo);
   },
-  'period-end': () => { periodEnd(dk()); buzz(8); render(); toast('Fin des règles notée'); },
+  'period-end': () => { const undo = periodsUndo(); periodEnd(dk()); buzz(8); render(); toast('Fin des règles notée', undo); },
   'period-past': () => {
     const v = $('#cy-past')?.value;
     if (!isDayKey(v) || v > dk()) { toast('Choisis une date'); return; }

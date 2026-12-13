@@ -94,12 +94,20 @@ setInterval(() => {
    ========================================================= */
 
 let toastTimer = 0;
-export function toast(msg) {
+/** Petit message en haut de l'écran. Avec undo : un bouton « Annuler » (5 s) pour rattraper un appui par erreur. */
+export function toast(msg, undo?: () => void) {
   const t = $('#toast');
   t.textContent = msg;
+  t.classList.toggle('has-undo', !!undo);
+  if (undo) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'toast-undo'; b.textContent = 'Annuler';
+    b.onclick = () => { clearTimeout(toastTimer); t.classList.remove('show'); undo(); };
+    t.append(' ', b);
+  }
   t.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+  toastTimer = setTimeout(() => t.classList.remove('show'), undo ? 5000 : 2600);
 }
 
 export const bar = (value, goal) => `<div class="bar"><i style="width:${goal ? Math.max(0, Math.min(100, (value / goal) * 100)) : 0}%"></i></div>`;

@@ -1059,6 +1059,16 @@ test('passage en grossesse : poids actuel retenu comme poids d\'avant ; rien ne 
   const out = JSON.stringify([T.profileSummary(), T.cloudSummary()]) + T.profileLink();
   expect(/preg|post|due|birth|grossesse/i.test(out), false);
 });
+test('accueil : « J\'ai mes règles » dit ce qu\'il fait, et un appui par erreur s\'annule', () => {
+  cycOn(10);
+  const card = T.cycleCard();
+  if (!/J'ai mes règles/.test(card) || />Mes règles</.test(card)) throw new Error('bouton encore ambigu');
+  const before = JSON.stringify(T.cyc().periods), undo = T.periodsUndo();
+  T.periodStart(T.dk());
+  if (JSON.stringify(T.cyc().periods) === before) throw new Error('règles non notées');
+  undo();
+  expect(JSON.stringify(T.cyc().periods), before, 'après « Annuler »');
+});
 test('raccourcis : retard → mode grossesse ; « Bébé est né » dès 37 SA → post-partum daté du jour', () => {
   T.S.weights = [{ date: T.dk(), kg: 63 }];
   cycOn(37);
