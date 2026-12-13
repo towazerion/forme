@@ -253,6 +253,11 @@ npm run build
 ```
 Produit `dist/` : le code regroupé et allégé, `sw.js` avec la version de l'app et la liste de tous les fichiers. C'est `dist/` qui est publié.
 
+## Publier
+Automatique : à chaque envoi sur `main`, GitHub Actions (`.github/workflows/pages.yml`) lance `npm test`, construit, puis publie `dist/` sur GitHub Pages (réglage du dépôt : Pages › Source « GitHub Actions »). Si un test échoue, rien n'est publié et l'app en ligne ne change pas. Suivi : onglet Actions du dépôt, ou `gh run list`.
+
+`public/next/` : l'ancienne adresse de test (`/forme/next/`), qui renvoie vers l'app principale et efface sa copie sur les téléphones qui l'avaient ouverte. À garder quelques semaines, puis à supprimer.
+
 ## Installer sur Android (GitHub Pages)
 1. Ouvrir `https://<pseudo>.github.io/forme/` dans Chrome sur le téléphone.
 2. Menu ⋮ > « Installer l'application ».
@@ -261,7 +266,7 @@ Produit `dist/` : le code regroupé et allégé, `sw.js` avec la version de l'ap
 La version s'affiche en bas de l'onglet Profil (« Forme v0.4.0 »), avec un bouton « Mettre à jour » qui va chercher la dernière version tout de suite et l'installe (ou dit que l'app est déjà à jour). Elle suit le format majeure.mineure.correctif : `APP_VERSION` dans `js/core.ts` ; la construction reprend ce numéro dans le service worker (c'est ce changement qui déclenche « Nouvelle version prête » sur les téléphones). Correctif (0.4.1) pour une petite correction, mineure (0.5.0) pour une nouveauté visible.
 
 ## Mettre à jour sans perdre ses données
-- Monter `APP_VERSION` dans `js/core.ts`, lancer `npm test`, construire, puis publier `dist/`.
+- Monter `APP_VERSION` dans `js/core.ts`, lancer `npm test`, puis envoyer sur `main` (la publication suit toute seule).
 - L'app s'ouvre toujours tout de suite depuis le téléphone (même avec un réseau faible) ; la nouvelle version se télécharge en arrière-plan, puis une barre « Nouvelle version prête » propose de l'appliquer.
 - Rappel de sauvegarde chaque semaine (en haut de l'accueil, en orange, après 2 semaines) et à la fin des séances.
 - Les données restent sur le téléphone, liées à l'adresse : ne jamais changer l'adresse du site.
