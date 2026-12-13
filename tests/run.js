@@ -1652,6 +1652,35 @@ atest('clubs : le fil des membres reste dans le club, l\'onglet Fil garde amis e
   T.UI.club = 'disparu'; expect(T.VIEWS.friends().includes('Tes clubs'), true, 'club quitté : retour à la liste');
   T.UI.club = null; T.UI.amisTab = 'feed';
 });
+atest('défi du club : lancé pour le club, chacun y est inscrit d\'office, total de tous', async () => {
+  cloudConf(); signedIn({ profile: { name: 'Léa', code: 'ABCD2345' } }); T.S.settings.perWeek = 3;
+  const today = T.dk(), m = T.monthSpan(today);
+  T.S.social = { pid: 'p1', challenges: [], friends: [] };
+  T.S.sessions = [{ id: 'x1', date: today, results: [] }];
+  const ch = { id: 'clubch01', owner: 'u9', t: 's', g: 40, s: m.s, e: m.e, n: '40 séances en décembre à vous tous', x: '', team: true, guild: 'g1', created_at: new Date().toISOString() };
+  const c = { friends: [], names: { u9: 'Jade' }, guilds: [{ id: 'g1', name: 'La team', code: 'CLUB2345', owner: 'u9', color: 2 }],
+    gmembers: [{ guild_id: 'g1', user_id: 'u9' }, { guild_id: 'g1', user_id: 'me' }], sums: {}, gfeed: [], feed: [], cheers: [], nudges: [],
+    challenges: [ch, { ...ch, id: 'autreclub', guild: 'g7' }], members: [{ challenge_id: 'clubch01', user_id: 'u9', value: 11 }] };
+  signedIn({ profile: { name: 'Léa', code: 'ABCD2345' }, cache: c });
+  expect(T.joinClubChallenges(c, 'me', today), 1, 'seulement le défi de mon club');
+  const q = T.cloudState().queue.map((x) => x.fn || x.key);
+  expect([T.S.social.challenges[0].guild, T.S.social.challenges[0].by, q.some((x) => String(x).includes('join'))], ['g1', 'Jade', true]);
+  expect(T.joinClubChallenges(c, 'me', today), 0, 'pas deux fois');
+  const k = T.clubChallenge(c.guilds[0], c, today);
+  expect([k.mine, k.v, k.won], [1, 12, false], 'ma séance + les 11 de Jade');
+  T.UI.amisTab = 'clubs'; T.UI.club = 'g1';
+  const page = T.VIEWS.friends();
+  expect(['Défi du club', '40 séances en décembre à vous tous', '12/40 séances', 'lancé par Jade', 'tu en as fait 1'].map((x) => page.includes(x)), Array(5).fill(true));
+  // je le quitte : on ne m'y réinscrit pas
+  T.S.social.chLeft = { clubch01: today }; T.S.social.challenges = [];
+  expect(T.joinClubChallenges(c, 'me', today), 0);
+  expect(T.VIEWS.friends().includes('Participer'), true, 'mais je peux revenir');
+  expect(T.friendChallenges({ ...c, friends: [{ id: 'u9', status: 'friend' }] }, 'me'), '', 'pas dans « Défis de tes amis »');
+  // pas de défi : on propose d'en lancer un, objectif ≈ objectif de la semaine × semaines du mois
+  const k2 = T.clubChallengeGoals({ goal: 10 }, 4, '2026-12-05');
+  expect([k2.s, k2.e, k2.s1, k2.c1], ['2026-12-01', '2026-12-31', 44, 1050]);
+  T.UI.club = null; T.UI.amisTab = 'feed';
+});
 atest('lien de club : sans compte, le code attend la connexion ; avec, on rejoint', async () => {
   cloudConf(); store.delete(T.CLOUD_STORE);
   expect(T.handleIncoming('https://x.fr/forme/#c=club2345'), true);

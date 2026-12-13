@@ -74,6 +74,7 @@ export const CLOUD_MSG = {
   own_code: 'C\'est ton propre code.',
   too_many: 'Limite atteinte. Réessaie plus tard.',
   full: 'C\'est complet.',
+  club_busy: 'Ce club a déjà un défi en cours.',
   not_allowed: 'Ce n\'est pas possible.',
   unknown_challenge: 'Ce défi n\'existe plus.',
   challenge_over: 'Ce défi est terminé.',
@@ -273,7 +274,7 @@ export function cloudUnpost(id) {
 }
 /** Défis : le défi lui-même (une fois), puis mon score (remplacé à chaque envoi). */
 export function cloudPushChallenge(c) {
-  if (!cloudQueue('put_challenge', { p_id: c.id, p_t: c.t, p_g: c.g, p_s: c.s, p_e: c.e, p_n: c.n, p_x: c.x || '', p_team: !!c.team }, `ch:${c.id}`)) return false;
+  if (!cloudQueue('put_challenge', { p_id: c.id, p_t: c.t, p_g: c.g, p_s: c.s, p_e: c.e, p_n: c.n, p_x: c.x || '', p_team: !!c.team, ...(c.guild ? { p_guild: c.guild } : {}) }, `ch:${c.id}`)) return false;
   return cloudQueue('set_score', { p_id: c.id, p_value: challengeValue(c) }, `score:${c.id}`);
 }
 /** Mes scores de défis en ligne, après une séance (seulement les défis déjà envoyés). */
@@ -305,7 +306,7 @@ export const cloudNudges = () => cloudGet('nudges', 'select=id,from_user,to_user
 export const cloudNudge = (id) => cloudRpc('nudge', { p_other: id });
 export const cloudBlock = (id) => cloudRpc('block_user', { p_other: id });
 /** Défis en ligne que je peux voir : les miens, ceux où je suis, ceux lancés par mes amis. */
-export const cloudChallenges = () => cloudGet('challenges', 'select=id,owner,t,g,s,e,n,x,team,created_at&order=e.desc&limit=100');
+export const cloudChallenges = () => cloudGet('challenges', 'select=id,owner,t,g,s,e,n,x,team,guild,created_at&order=e.desc&limit=100');
 export const cloudMembers = () => cloudGet('challenge_members', 'select=challenge_id,user_id,value,updated_at&limit=1000');
 
 /** Tout ce que l'écran Amis montre, en une fois, gardé en cache pour l'affichage hors ligne. */

@@ -88,6 +88,9 @@ create table if not exists public.guild_members (
 create index if not exists guild_members_user on public.guild_members (user_id);
 -- Clubs (v0.9.9, les guildes à l'écran) : une couleur parmi 6 (0 à 5), choisie par le créateur.
 alter table public.guilds add column if not exists color smallint not null default 0 check (color between 0 and 5);
+-- Défi du club (v0.9.10) : un défi d'équipe rattaché à un club ; les membres y sont inscrits d'office par l'app.
+alter table public.challenges add column if not exists guild uuid references public.guilds (id) on delete cascade;
+create index if not exists challenges_guild on public.challenges (guild) where guild is not null;
 
 -- Signalements (prénom ou nom de guilde déplacé) : écrits par l'app, lus seulement depuis le tableau de bord Supabase.
 create table if not exists public.reports (
@@ -141,6 +144,13 @@ language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.challenge_members m where m.challenge_id = c and m.user_id = auth.uid())
 $$;
 
+-- Défi d'un de mes clubs (je vois ses scores même avant d'y être inscrit).
+create or replace function public.club_challenge(c text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.challenges ch join public.guild_members m on m.guild_id = ch.guild
+    where ch.id = c and m.user_id = auth.uid())
+$$;
+
 create or replace function public.shares_challenge(other uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.challenge_members m1 join public.challenge_members m2 on m1.challenge_id = m2.challenge_id
@@ -179,10 +189,12 @@ create policy "lire le fil de mes amis" on public.feed for select to authenticat
   using (user_id = auth.uid() or public.is_friend(user_id) or public.shares_guild(user_id));   -- amis, et membres de mes clubs
 
 drop policy if exists "lire mes défis" on public.challenges;
-create policy "lire mes défis" on public.challenges for select to authenticated using (owner = auth.uid() or public.in_challenge(id) or public.is_friend(owner));
+create policy "lire mes défis" on public.challenges for select to authenticated
+  using (owner = auth.uid() or public.in_challenge(id) or public.is_friend(owner) or (guild is not null and public.in_guild(guild)));
 
 drop policy if exists "lire les scores de mes défis" on public.challenge_members;
-create policy "lire les scores de mes défis" on public.challenge_members for select to authenticated using (public.in_challenge(challenge_id));
+create policy "lire les scores de mes défis" on public.challenge_members for select to authenticated
+  using (public.in_challenge(challenge_id) or public.club_challenge(challenge_id));
 
 drop policy if exists "lire mes guildes" on public.guilds;
 create policy "lire mes guildes" on public.guilds for select to authenticated using (public.in_guild(id));
@@ -291,20 +303,27 @@ begin
   return new_id;
 end $$;
 
--- Défis : je crée (ou je reprends) un défi de l'app et j'y entre.
+-- Défis : je crée (ou je reprends) un défi de l'app et j'y entre. p_guild : défi du club (un seul en cours par club).
 drop function if exists public.put_challenge(text, text, numeric, date, date, text, text);
-create or replace function public.put_challenge(p_id text, p_t text, p_g numeric, p_s date, p_e date, p_n text, p_x text, p_team boolean default false) returns void
+drop function if exists public.put_challenge(text, text, numeric, date, date, text, text, boolean);
+create or replace function public.put_challenge(p_id text, p_t text, p_g numeric, p_s date, p_e date, p_n text, p_x text, p_team boolean default false, p_guild uuid default null) returns void
 language plpgsql security definer set search_path = '' as $$
 declare me uuid := public.me();
 begin
   if (select count(*) from public.challenge_members where user_id = me) >= 50 then raise exception 'too_many'; end if;
-  insert into public.challenges (id, owner, t, g, s, e, n, x, team) values (p_id, me, p_t, p_g, p_s, p_e, btrim(p_n), btrim(coalesce(p_x, '')), coalesce(p_team, false))
+  if p_guild is not null and not exists (select 1 from public.challenges where id = p_id) then
+    if not public.in_guild(p_guild) then raise exception 'not_allowed'; end if;
+    if exists (select 1 from public.challenges where guild = p_guild and e >= current_date) then raise exception 'club_busy'; end if;
+  end if;
+  insert into public.challenges (id, owner, t, g, s, e, n, x, team, guild)
+    values (p_id, me, p_t, p_g, p_s, p_e, btrim(p_n), btrim(coalesce(p_x, '')), coalesce(p_team, false) or p_guild is not null, p_guild)
     on conflict (id) do nothing;
-  if not exists (select 1 from public.challenges where id = p_id and (owner = me or public.is_friend(owner))) then raise exception 'not_allowed'; end if;
+  if not exists (select 1 from public.challenges where id = p_id
+    and (owner = me or public.is_friend(owner) or (guild is not null and public.in_guild(guild)))) then raise exception 'not_allowed'; end if;
   insert into public.challenge_members (challenge_id, user_id) values (p_id, me) on conflict do nothing;
 end $$;
 
--- Rejoindre le défi d'un ami (il faut être ami avec celui qui l'a lancé).
+-- Rejoindre le défi d'un ami (il faut être ami avec celui qui l'a lancé), ou celui d'un de mes clubs.
 create or replace function public.join_challenge(p_id text) returns void
 language plpgsql security definer set search_path = '' as $$
 declare me uuid := public.me(); c public.challenges;
@@ -312,7 +331,7 @@ begin
   select * into c from public.challenges where id = p_id;
   if c.id is null then raise exception 'unknown_challenge'; end if;
   if c.e < current_date then raise exception 'challenge_over'; end if;
-  if c.owner is distinct from me and not public.is_friend(c.owner) then raise exception 'not_allowed'; end if;
+  if c.owner is distinct from me and not public.is_friend(c.owner) and not (c.guild is not null and public.in_guild(c.guild)) then raise exception 'not_allowed'; end if;
   if (select count(*) from public.challenge_members where challenge_id = p_id) >= 50 then raise exception 'full'; end if;
   insert into public.challenge_members (challenge_id, user_id) values (p_id, me) on conflict do nothing;
 end $$;
@@ -653,10 +672,10 @@ end $$;
 revoke execute on all functions in schema public from public, anon, authenticated;
 grant execute on function
   public.is_friend(uuid), public.in_guild(uuid), public.shares_guild(uuid), public.in_challenge(text),
-  public.shares_challenge(uuid), public.can_see_profile(uuid), public.can_see_summary(uuid), public.me(),
+  public.shares_challenge(uuid), public.club_challenge(text), public.can_see_profile(uuid), public.can_see_summary(uuid), public.me(),
   public.set_profile(text), public.put_summary(jsonb), public.request_friend(text), public.respond_friend(uuid, boolean),
   public.remove_friend(uuid), public.post_event(text, jsonb),
-  public.put_challenge(text, text, numeric, date, date, text, text, boolean), public.join_challenge(text), public.set_score(text, numeric),
+  public.put_challenge(text, text, numeric, date, date, text, text, boolean, uuid), public.join_challenge(text), public.set_score(text, numeric),
   public.leave_challenge(text), public.create_guild(text), public.join_guild(text), public.leave_guild(uuid),
   public.kick_member(uuid, uuid), public.rename_guild(uuid, text), public.set_guild_color(uuid, int), public.new_guild_code(uuid), public.report(uuid, uuid, text), public.delete_me(),
   public.put_backup(jsonb, text, text), public.delete_event(text), public.cheer(bigint, text), public.nudge(uuid),

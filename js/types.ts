@@ -152,7 +152,7 @@ export interface State {
   meals: Record<string, any[]>;
   measures: any[];
   activities: Record<string, any[]>;
-  social: { pid: string; challenges: any[]; friends: any[] };
+  social: { pid: string; challenges: any[]; friends: any[]; chLeft?: Record<string, string> };
   cycle: Cycle;
   onboarded: boolean;
   owner?: string;                                // compte auquel ces données appartiennent

@@ -1,5 +1,5 @@
 import { WHO_MIN } from './consts.ts';
-import { cloudPushChallenge, cloudQueue, cloudUser } from './cloud.ts';
+import { cloudPushChallenge, cloudPut, cloudQueue, cloudState, cloudUser } from './cloud.ts';
 import { onlineClubInvite } from './clubs.ts';
 import { $, S, UI, addDays, daysBetween, dk, esc, fmtDate, fromKey, kg, norm, round1, save, uid } from './core.ts';
 import { onlineInvite, teamTotal } from './friends.ts';
@@ -108,11 +108,13 @@ export function challengeTitle(t, g, s, e, x?) {
   if (t === 'c') return `${g} min de cardio ${span}`;
   return `+${kg(g)} % sur ${x}`;
 }
-export function addChallenge(t, g, s, e, x = '', team = false) {
-  const c: any = { id: uid(), t, g, s, e, x, n: team ? `${challengeTitle(t, g, s, e, x)} en équipe` : challengeTitle(t, g, s, e, x), by: '', mine: true, peers: {}, at: dk() };
-  if (team) c.team = true;
-  // avec un compte : le défi part en ligne, mes amis le voient et peuvent le rejoindre
-  if (cloudUser()) { c.online = true; cloudPushChallenge(c); cloudQueue('post_event', { p_kind: 'challenge', p_data: { n: cleanStr(c.n, 60), id: c.id } }); }
+export function addChallenge(t, g, s, e, x = '', team = false, guild = '') {
+  const title = challengeTitle(t, g, s, e, x);
+  const c: any = { id: uid(), t, g, s, e, x, n: guild ? `${title} à vous tous` : team ? `${title} en équipe` : title, by: '', mine: true, peers: {}, at: dk() };
+  if (team || guild) c.team = true;
+  if (guild) c.guild = guild;   // défi du club (js/clubs.ts) : les membres y sont inscrits d'office
+  // avec un compte : le défi part en ligne, mes amis le voient et peuvent le rejoindre (défi du club : seulement le club)
+  if (cloudUser()) { c.online = true; cloudPushChallenge(c); if (!guild) cloudQueue('post_event', { p_kind: 'challenge', p_data: { n: cleanStr(c.n, 60), id: c.id } }); }
   social().challenges.push(c);
   save();
   return c;
@@ -189,10 +191,17 @@ export function openNewChallenge() {
   ]);
   UI.chLifts = lifts;
 }
-export function pickChallenge(t, g, s, e, x = '', team = false) {
-  const cfg = { s: { step: 1, min: 1, max: 60, unit: 'séances', sub: chPeriodTxt(s, e) }, v: { step: 1, min: 1, max: 500, unit: 'tonnes', sub: chPeriodTxt(s, e) }, l: { step: 1, min: 2, max: 50, unit: '% de force', sub: `${x} · ${chPeriodTxt(s, e)}` }, c: { step: 30, min: 30, max: 6000, unit: 'min de cardio', sub: chPeriodTxt(s, e) } }[t];
-  openStepper({ title: 'Ton objectif', value: g, ok: 'Créer le défi', ...cfg,
-    onOk: (v) => { const c = addChallenge(t, v, s, e, x, team); UI.tab = 'settings'; UI.editTpl = null; render(); openChallenge(c.id); toast('Défi créé'); } });
+export function pickChallenge(t, g, s, e, x = '', team = false, guild = '') {
+  const cfg = { s: { step: 1, min: 1, max: team || guild ? 2000 : 60, unit: 'séances', sub: chPeriodTxt(s, e) }, v: { step: 1, min: 1, max: 500, unit: 'tonnes', sub: chPeriodTxt(s, e) }, l: { step: 1, min: 2, max: 50, unit: '% de force', sub: `${x} · ${chPeriodTxt(s, e)}` }, c: { step: 30, min: 30, max: 6000, unit: 'min de cardio', sub: chPeriodTxt(s, e) } }[t];
+  openStepper({ title: guild ? 'Objectif du club' : 'Ton objectif', value: g, ok: guild ? 'Lancer le défi' : 'Créer le défi', ...cfg,
+    onOk: (v) => {
+      const c = addChallenge(t, v, s, e, x, team, guild);
+      if (guild) {   // visible tout de suite sur la page du club, sans attendre la prochaine synchronisation
+        const o = cloudState();
+        if (o.cache) { o.cache.challenges = [{ id: c.id, owner: cloudUser()?.id, t, g: v, s, e, n: c.n, x: '', team: true, guild, created_at: new Date().toISOString() }, ...(o.cache.challenges || [])]; cloudPut(o); }
+        render(); toast('Défi lancé : tout le club y est inscrit'); return;
+      }
+      UI.tab = 'settings'; UI.editTpl = null; render(); openChallenge(c.id); toast('Défi créé'); } });
 }
 export const chPeriodTxt = (s, e) => `du ${fmtDate(s, { day: 'numeric', month: 'long' })} au ${fmtDate(e, { day: 'numeric', month: 'long' })}`;
 
@@ -384,6 +393,7 @@ export const ACTIONS_SOCIAL = {
     const o = social(), c = o.challenges.find((x) => x.id === el.dataset.id); if (!c) return;
     if (!confirm(`${c.online && !c.mine ? 'Quitter' : 'Supprimer'} le défi « ${c.n} » ? Tes séances ne changent pas.`)) return;
     if (c.online) cloudQueue('leave_challenge', { p_id: c.id }, `ch:${c.id}`);   // je quitte le défi en ligne (il disparaît s'il est vide)
+    if (c.guild) o.chLeft = { ...(o.chLeft || {}), [c.id]: dk() };   // défi du club quitté : on ne m'y réinscrit pas
     o.challenges = o.challenges.filter((x) => x !== c); save(); closeSheet(); render(); toast('Défi supprimé');
   },
   'ch-accept': () => {

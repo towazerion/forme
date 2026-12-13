@@ -25,6 +25,7 @@ Clubs privés, sur invitation (lien `#c=CODE`, QR code ou code à 8 caractères)
 - **Objectif de la semaine** calculé tout seul : `round(0,8 × somme des séances prévues par membre)` ; jauge colorée par membre (moi en corail, les autres dans l'ordre d'arrivée). Calcul : `clubWeek()`.
 - **Série du club** : semaines d'affilée avec l'objectif atteint (la semaine en cours compte dès qu'elle l'est) ; alerte les 3 derniers jours si elle est en danger.
 - **Régularité de la semaine** (faites sur prévues, jamais les charges), séances des 4 dernières semaines à tous, **fil du club** (séances et cardio des membres, réaction « Bravo »).
+- **Défi du club** (v0.9.10) : un défi d'équipe pour le mois (séances ou minutes de cardio, objectif proposé ≈ objectif de la semaine × semaines du mois), lancé par n'importe quel membre, **un seul en cours par club** (`club_busy`). Chaque membre y est inscrit d'office par son app (`joinClubChallenges()`), sauf s'il l'a quitté (`social.chLeft`) ; il peut revenir avec « Participer ». Total de tous et ma part : `clubChallenge()`. Pas de ligne dans le fil des amis. Serveur : `challenges.guild`, `put_challenge(…, p_guild)`, `join_challenge` ouvert aux membres du club, scores lisibles par le club (`club_challenge()`).
 - **Réglages** : renommer, couleur, changer le code (créateur) ; voir les membres, retirer (créateur), signaler ; quitter (le plus ancien membre devient créateur, le club vide disparaît).
 - Serveur : `create_guild`, `join_guild`, `leave_guild`, `kick_member`, `rename_guild`, `set_guild_color`, `new_guild_code` ; le fil et les réactions s'ouvrent aux membres d'un même club (`shares_guild`).
 
@@ -73,7 +74,7 @@ Clubs privés, sur invitation (lien `#c=CODE`, QR code ou code à 8 caractères)
 | `feed` | lignes du fil (`data` : `n, min, sets, rec, g, rn, km, ph, u`) | moi, mes amis, membres de mes clubs ; effacées après 90 jours |
 | `cheers` | réactions | auteur, destinataire, amis et membres des clubs du destinataire |
 | `nudges` | relances « Je t'attends » | les deux personnes ; 30 jours |
-| `challenges`, `challenge_members` | défis et scores | membres, amis du créateur |
+| `challenges`, `challenge_members` | défis et scores (`guild` : défi du club) | membres, amis du créateur, membres du club |
 | `guilds`, `guild_members` | clubs (nom, code, créateur, couleur 0 à 5) et leurs membres | membres |
 | `blocks`, `reports` | blocages, signalements | moi (blocages) ; personne (signalements, lus dans le tableau de bord) |
 | `backups` | sauvegarde du téléphone | moi |
@@ -126,7 +127,6 @@ Au-delà (~50 000 à 100 000) :
 ## À faire, dans l'ordre envisagé
 
 1. **Commentaires** (demandé, plus tard) : texte court sous une séance. Avant : modération (signalement d'un commentaire, filtre de mots, limite par jour), règles d'âge, suppression par l'auteur de la séance.
-2. **Défi du club** (prévu dans la maquette, pas encore fait) : un défi lancé pour tout le club, membres inscrits d'office. Demande une colonne `guild` sur `challenges` et sa règle de lecture.
 3. **Bilan du mois et de l'année** partageable (façon « Year in Sport ») : une partie des calculs existe (`monthFacts`).
 4. **Lancer une série à deux** de façon explicite (invitation, comme Duolingo) si les séries automatiques avec tout le monde font trop de bruit.
 5. **Notifications** (demande d'ami, réaction, série en danger) : demande un service de notifications push.
