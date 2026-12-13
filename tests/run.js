@@ -1106,7 +1106,11 @@ test('schéma : règles d\'accès sur chaque table, fonctions sûres, droits d\'
   const granted = /grant execute on function([\s\S]*?)to authenticated/.exec(sql)[1].match(/public\.(\w+)\(/g).map((x) => x.slice(7, -1));
   const defined = new Set(fns.map((m) => m[1]));
   for (const g of granted) if (!defined.has(g)) throw new Error(`fonction inconnue dans grant : ${g}`);
-  expect([tables.length, granted.includes('new_code'), /create policy[^;]*for (insert|update|delete)/.test(sql)], [13, false, false]);
+  const pol = [...sql.matchAll(/create policy[^;]*;/g)].map((m) => m[0]);
+  const storagePol = pol.filter((x) => / on storage\.objects /.test(x));
+  // tables de l'app : jamais d'écriture directe (tout passe par les fonctions) ; photos : seulement dans son propre dossier
+  expect([tables.length, granted.includes('new_code'), pol.some((x) => !storagePol.includes(x) && /for (insert|update|delete)/.test(x))], [13, false, false]);
+  expect([storagePol.length, storagePol.every((x) => /bucket_id = 'photos' and \(storage\.foldername\(name\)\)\[1\] = \(select auth\.uid\(\)\)::text/.test(x) && /to authenticated/.test(x))], [4, true]);
 });
 test('amis : statut vu de mon côté, demandes reçues en premier', () => {
   const list = T.cloudFriendList('me',
