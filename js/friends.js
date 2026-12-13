@@ -122,27 +122,6 @@ function onlineCard() {
   }
   return amisFeedHTML();
 }
-/* Ancienne carte du Profil (avant l'onglet Amis), gardée pour mémoire jusqu'à la prochaine version. */
-function onlineCardOld() {
-  const c = cloudCache(), me = cloudUser().id;
-  { const o = cloudState(); o.seenAt = new Date().toISOString(); cloudPut(o); }
-  if (!c) return `<div class="card social-card"><p class="small muted center">Chargement de tes amis…</p></div>`;
-  const req = c.friends.filter((f) => f.status === 'received'), sent = c.friends.filter((f) => f.status === 'sent'), fr = friendsOnly(c);
-  const nudgedToday = new Set(c.nudges.filter((n) => n.from_user === me && Date.now() - Date.parse(n.created_at) < 20 * 3600e3).map((n) => n.to_user));
-  const feed = c.feed.filter((e) => ['session', 'cardio', 'challenge'].includes(e.kind)).slice(0, UI.feedAll ? 40 : 6);
-  return `<div class="card social-card">
-    <div class="soc-h"><span class="grow"><b>Amis</b><small>${fr.length ? `${fr.length} ami${fr.length > 1 ? 's' : ''}` : 'invite un ami pour commencer'}</small></span>
-      <button class="tinted with-ic" data-action="fr-invite">${ic('share')}Inviter</button></div>
-    ${req.map((f) => `<div class="fr-row req"><span class="fr-av">${esc((f.name || '?')[0].toUpperCase())}</span><span class="grow"><b>${esc(f.name)}</b><small>veut être ton ami</small></span>
-      <button class="primary mini" data-action="fr-accept" data-id="${f.id}">Accepter</button><button class="plain mini" data-action="fr-refuse" data-id="${f.id}" aria-label="Refuser la demande de ${esc(f.name)}">${ic('x')}</button></div>`).join('')}
-    ${fr.length ? `<div class="soc-sub">Activité</div>${feed.length ? feed.map((e) => feedRow(e, c, me)).join('') : '<p class="small muted soc-note">Rien pour l\'instant. La prochaine séance de chacun apparaîtra ici.</p>'}
-      ${c.feed.length > 6 ? `<button class="plain mini soc-more" data-action="more" data-k="feedAll">${UI.feedAll ? 'Moins' : 'Voir plus'}</button>` : ''}` : ''}
-    ${fr.length ? `<div class="soc-sub">Tes amis</div>${fr.map((f) => friendRow(f, nudgedToday.has(f.id))).join('')}` : ''}
-    ${sent.length ? `<p class="small muted soc-note">En attente : ${sent.map((f) => esc(f.name)).join(', ')}</p>` : ''}
-    <div class="soc-share two"><button class="with-ic" data-action="fr-add">${ic('plus')}J'ai un code</button><button class="with-ic" data-action="fr-mycode">${ic('user')}Mon code</button></div>
-    ${friendChallenges(c, me)}
-  </div>`;
-}
 function feedRow(e, c, me) {
   const d = e.data || {}, mine = e.user_id === me, who = nameOf(e.user_id, c);
   const cheers = c.cheers.filter((x) => x.event_id === e.id), my = cheers.find((x) => x.from_user === me)?.kind;
