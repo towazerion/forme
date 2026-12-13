@@ -40,11 +40,20 @@ Jamais montré aux amis : les charges, le tonnage, le poids du corps, les repas,
    const CLOUD = { url: 'https://xxxx.supabase.co', key: 'eyJ…' };
    ```
    Cette clé est faite pour être publique. **Ne jamais** mettre la clé `service_role` / `secret` dans l'app.
-6. Avant la sortie publique : **Authentication › SMTP** avec un vrai service d'envoi (Resend, Brevo…). Le service d'e-mail fourni par Supabase est limité à quelques messages par heure, ce qui suffit pour les tests.
+6. **Envoi des e-mails : obligatoire.** Le service fourni par Supabase n'envoie qu'aux membres de l'équipe du projet (2 par heure) et, sur les projets gratuits récents, interdit de modifier les modèles. Donc **Authentication › Emails › SMTP Settings** :
+   - en attendant un domaine : une adresse Gmail dédiée, avec la validation en deux étapes et un **mot de passe d'application** ; Host `smtp.gmail.com`, Port `465`, Username et Sender email = cette adresse, Sender name `Forme` ;
+   - avec un domaine : Resend (gratuit jusqu'à 3 000 e-mails par mois), domaine vérifié.
+   Puis régler les modèles (étape 4) et **Authentication › Rate Limits** (e-mails par heure).
+7. **Connexion avec Google** (facultatif, conseillé) :
+   - Google Cloud Console › API et services › **Écran de consentement OAuth** : type Externe, nom « Forme », adresse de contact ;
+   - **Identifiants › Créer › ID client OAuth › Application Web** ; Origines JavaScript autorisées : `https://towazerion.github.io` (et `http://localhost:5173` pour les essais) ;
+   - Supabase › **Authentication › Sign In / Providers › Google** : activer, coller l'ID client et le code secret (le code secret ne va jamais dans l'app) ;
+   - mettre l'ID client dans `js/cloud.js` (`CLOUD.google`) : il est public, comme la clé anon.
+   Le bouton est celui de Google (Google Identity Services) : il s'ouvre dans l'app, sans redirection, donc il marche aussi dans l'app installée. Le script de Google n'est chargé que sur l'écran de compte.
 
 ## À savoir
 - Formule gratuite : 500 Mo de données et 50 000 utilisateurs actifs par mois. Le projet **se met en pause après 7 jours sans activité** (on le relance d'un clic dans le tableau de bord). La formule Pro (25 $/mois) n'a pas de pause.
 - Signalements : table `reports`, à lire dans **Table Editor**.
-- Suppression de compte : fonction `delete_me()`. Elle efface tout ce qui est en ligne ; les données du téléphone restent.
+- Suppression de compte : fonction `delete_me()`. Elle efface tout ce qui est en ligne ; l'app efface ensuite le téléphone.
 - Limites contre les abus : 30 demandes d'ami en attente, 200 amis, 30 lignes de fil par jour, 5 guildes par personne, 30 membres par guilde, 50 défis.
-- Avec Capacitor plus tard : rien à changer. La connexion par code n'a pas besoin de lien qui rouvre l'app.
+- Avec Capacitor plus tard : la connexion par code ne change pas. Pour Google, passer par la connexion native (plugin) et `signInWithIdToken`, même échange côté Supabase. Sur iPhone, Apple exigera aussi « Se connecter avec Apple » dès qu'une connexion Google est proposée.

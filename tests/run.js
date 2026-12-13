@@ -37,7 +37,7 @@ vm.runInContext(`globalThis.T = { get S() { return S; }, set S(v) { S = v; }, UI
   monthSpan, social, profileSummary, profileLink, compareRows, handleIncoming, keepFriend, checkChallenges, remindIcs, remindCfg, monthFacts, migrate, fmtMin, xSummary, VIEWS, activityTab, editTplView, auraOf, objOf, AURA, FX, OB_STEPS, obDraft, obStepHTML, obFinish, lumi, suggestWeight, CUES, weightTxt, nutritionAdvice, emblem, emblemSrc, APP_VERSION, GOALS, EQUIP_SETS, catalogOf, buildProgram, nutritionFor, weightGoalFor, applyPlan, profileOf, defaultProfile, tplMinutes, JOINT, CHAINS, variantOf, sportKcal, kcalGoalOf, actKcalOf, advisedNutrition, kcalWhy,
   TRACKS, CARDIO, trackBlocks, blocksSec, stageTxt, stageMinutes, nextStage, cardioPlan, cardioSplit, interleave, trainingKcal, heartMinutes, bestHeartWeek, startSession, startCardio,
   cdStop, finishCardio, cdRaw, sessionView, summaryView, tplReady, cardioCard, editCardioView, setTrack, topStage, startStage, blocksKcal, rankState, seasonEvents, seasonList,
-  rcEncode, rcDecode, rcNew, rcShow, vaultSeal, vaultOpen, hasSecret, backupParts, backupNow, restoreBackup, unlockVault, forgetVault, syncAfterSignIn, hydrate, gateNeeded,
+  rcEncode, rcDecode, rcNew, rcShow, vaultSeal, vaultOpen, hasSecret, backupParts, backupNow, restoreBackup, unlockVault, forgetVault, syncAfterSignIn, hydrate, gateNeeded, cloudGoogle, cloudNonce, googleName,
   cloudUnpost, cloudPostSession, cloudRefresh, cloudCache, teamTotal, onlineHomeLine, onlineSumLine, onlineAfterSession, onlineInvite, isFriendCode, agoTxt, accountHTML, onlineCard,
   CLOUD, CLOUD_STORE, SUMMARY_KEYS, cloudOn, cloudBoot, cloudSummary, cloudState, cloudUser, cloudQueue, cloudFlush, cloudSendCode, cloudVerify, cloudToken, cloudRpc,
   cloudSignOut, cloudFriendList, cloudSessionEvent, cloudPushChallenge, cloudMsg, CloudError,
@@ -1282,6 +1282,25 @@ atest('« J\'ai déjà un compte » : le pseudo existant est gardé', async () =
   fakeServer({ '/auth/v1/verify': () => tok(), '/rest/v1/profiles': () => [200, []], '/rest/v1/rpc/set_profile': (b) => ({ id: 'u1', name: b.p_name, code: 'ABCD2345' }), '/rest/v1/rpc/put_summary': () => [204, null] });
   T.S.settings.name = 'Mia';
   expect((await T.cloudVerify('lea@exemple.fr', '123456', null)).name, 'Mia', 'pas encore de profil : on en crée un');
+});
+atest('Google : jeton échangé avec son nonce, pseudo du compte gardé, sinon prénom Google', async () => {
+  cloudConf();
+  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const jwt = `${b64({ alg: 'RS256' })}.${b64({ given_name: 'Noé', email: 'noe@gmail.com' })}.sig`;
+  expect(T.googleName(jwt), 'Noé');
+  const n = await T.cloudNonce();
+  expect([n.raw.length, n.hashed.length, n.raw === n.hashed], [32, 64, false]);
+  let profiles = [];
+  const log = fakeServer({ '/auth/v1/token': () => tok(), '/rest/v1/profiles': () => [200, profiles], '/rest/v1/rpc/set_profile': (b) => ({ id: 'u1', name: b.p_name, code: 'NOEN2345' }), '/rest/v1/rpc/put_summary': () => [204, null] });
+  const p = await T.cloudGoogle(jwt, n.raw);
+  const call = log.find((l) => l.u.startsWith('/auth/v1/token'));
+  expect([call.u.includes('grant_type=id_token'), call.body.provider, call.body.id_token, call.body.nonce, p.name, T.cloudUser().id], [true, 'google', jwt, n.raw, 'Noé', 'u1']);
+  expect((await T.cloudGoogle(jwt, n.raw, 'Champion')).name, 'Champion', 'pseudo tapé : prioritaire pour un nouveau compte');
+  profiles = [{ id: 'u1', name: 'Ancien', code: 'NOEN2345' }];
+  expect((await T.cloudGoogle(jwt, n.raw, 'Champion')).name, 'Ancien', 'compte existant : son pseudo ne bouge pas');
+  fakeServer({ '/auth/v1/token': () => [400, { code: 400, error_code: 'provider_disabled', msg: 'Unsupported provider: provider is not enabled' }] });
+  let code = null; try { await T.cloudGoogle(jwt, n.raw); } catch (e) { code = e.code; }
+  expect(code, 'google_off');
 });
 atest('séance partagée puis « Ne pas partager » : retirée de la file, ou effacée en ligne', async () => {
   cloudConf(); signedIn();

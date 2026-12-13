@@ -12,7 +12,10 @@
 
 /** Adresse du projet et clé publique (« anon » ou « publishable ») : Supabase › Project Settings › API.
     Elles sont publiques par nature : la sécurité vient des règles du schéma, pas du secret de la clé. */
-const CLOUD = { url: 'https://oqdaseaorgoovhmfyvpz.supabase.co', key: 'sb_publishable_iwXBjA2jBN4RSPFJe_J8vg_9Gduyy-k' };
+const CLOUD = { url: 'https://oqdaseaorgoovhmfyvpz.supabase.co', key: 'sb_publishable_iwXBjA2jBN4RSPFJe_J8vg_9Gduyy-k',
+  // Connexion Google : identifiant client OAuth « Application Web » (Google Cloud › Identifiants), public lui aussi.
+  // Vide : le bouton Google n'apparaît pas.
+  google: '' };
 const CLOUD_STORE = 'forme.cloud';
 const cloudOn = () => !!(CLOUD.url && CLOUD.key);
 
@@ -61,12 +64,17 @@ const CLOUD_MSG = {
   bad_rc: 'Code de récupération incorrect. Vérifie chaque caractère.',
   no_vault: 'Rien de chiffré dans ta sauvegarde en ligne.',
   too_big: 'Sauvegarde trop lourde pour être envoyée.',
+  google_off: 'La connexion Google n\'est pas encore ouverte : utilise ton e-mail.',
+  google_fail: 'Connexion Google impossible. Réessaie, ou utilise ton e-mail.',
 };
 const cloudMsg = (e) => CLOUD_MSG[e?.code] || 'Le serveur ne répond pas comme prévu.';
 function cloudCode(status, data) {
   const m = String((data && (data.message || data.msg || data.error_code || data.error)) || '');
   if (/^[a-z_]{3,30}$/.test(m) && CLOUD_MSG[m]) return m;                              // erreur levée par schema.sql
   if (status === 429 || /rate.?limit/i.test(m)) return 'rate_limit';
+  const ec = String((data && data.error_code) || '');
+  if (ec === 'provider_disabled' || /provider.*(disabled|not enabled)|unsupported provider/i.test(m)) return 'google_off';
+  if (/id.?token|nonce|audience/i.test(m + ' ' + ec)) return 'google_fail';
   if (/otp|token.*(expired|invalid)|expired|invalid.*(code|token)/i.test(m)) return 'bad_code';
   return 'error';
 }
@@ -106,13 +114,40 @@ function cloudSendCode(email) {
 /** 2e étape : le code tapé ouvre la session, puis le profil est créé (ou son prénom mis à jour). */
 async function cloudVerify(email, code, name = myName()) {   // name null : se reconnecter sans changer de pseudo
   const d = await cloudFetch('/auth/v1/verify', { method: 'POST', body: { type: 'email', email: cleanEmail(email), token: String(code || '').replace(/\D/g, '') }, auth: false });
+  return cloudFinishSignIn(d, name);
+}
+/** Session ouverte (code e-mail ou Google) : on la range, puis le profil est repris, ou créé s'il n'existe pas.
+    name : pseudo à imposer. null : garder celui du compte ; s'il n'y en a pas encore, prendre fallback. */
+async function cloudFinishSignIn(d, name, fallback = '') {
   cloudSaveSession(d);
-  // « J'ai déjà un compte » (name null) : on garde le pseudo existant ; on n'en crée un que s'il n'y en a pas encore
   const known = name ? null : (await cloudGet('profiles', `select=id,name,code&id=eq.${cloudUser().id}`).catch(() => []))[0];
-  const p = known || await cloudRpc('set_profile', { p_name: cleanStr(name || myName() || 'Moi', 20) || 'Moi' });
+  const p = known || await cloudRpc('set_profile', { p_name: cleanStr(name || fallback || myName() || 'Moi', 20) || 'Moi' });
   const o = cloudState(); o.profile = p; cloudPut(o);
   cloudPushSummary();
   return p;
+}
+/* ---------- Connexion avec Google ----------
+   Bouton officiel de Google (Google Identity Services, chargé par friends.js) : il s'ouvre dans l'app, sans redirection,
+   ce qui marche aussi dans l'app installée sur l'écran d'accueil. Google renvoie un jeton signé (JWT) que Supabase
+   vérifie et échange contre une session. Le « nonce » empêche de rejouer un jeton volé : Google reçoit son empreinte,
+   Supabase la valeur d'origine. */
+async function cloudNonce() {
+  const raw = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw)));
+  return { raw, hashed: Array.from(h, (b) => b.toString(16).padStart(2, '0')).join('') };
+}
+/** Prénom inscrit dans le jeton Google (pour proposer un pseudo à un nouveau compte). Rien d'autre n'en est lu. */
+function googleName(jwt) {
+  try {
+    const b = String(jwt).split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const p = JSON.parse(decodeURIComponent(escape(atob(b + '='.repeat((4 - b.length % 4) % 4)))));
+    return cleanStr(p.given_name || p.name || '', 20);
+  } catch (e) { return ''; }
+}
+/** typed : pseudo tapé sur l'écran de compte (sinon le prénom Google). Un compte existant garde toujours le sien. */
+async function cloudGoogle(idToken, nonce, typed = '') {
+  const d = await cloudFetch('/auth/v1/token?grant_type=id_token', { method: 'POST', body: { provider: 'google', id_token: idToken, nonce }, auth: false });
+  return cloudFinishSignIn(d, null, typed || googleName(idToken));
 }
 function cloudSaveSession(d, prev = null) {
   if (!d || !d.access_token || !d.refresh_token) throw new CloudError(0, 'bad_code');

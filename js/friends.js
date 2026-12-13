@@ -202,6 +202,7 @@ function gateHTML() {
     : 'Crée ton compte, puis je te prépare un programme et une nutrition à ta mesure.';
   return `<h2 class="ob-title" id="gate-title">${title}</h2>
     <p class="ob-text">${esc(text)}</p>
+    ${CLOUD.google ? '<div class="gate-google" id="g-btn"></div><div class="gate-or"><span>ou avec ton e-mail</span></div>' : ''}
     ${old ? '' : `<label class="field"><span>Ton pseudo (visible par tes amis)</span><input id="si-name" maxlength="20" autocomplete="nickname" value="${esc(si.name ?? S.settings.name ?? '')}"></label>`}
     <label class="field"><span>Ton e-mail</span><input id="si-email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" value="${esc(si.email || '')}"></label>
     <button class="primary block big" data-action="si-send">Recevoir mon code</button>
@@ -217,6 +218,48 @@ function renderGate() {
     <div class="ob-slide" key="${step}">${gateHTML()}</div></div>`;
   if (typeof mountLumi === 'function') mountLumi(el);
   if (step === 'code') setTimeout(() => $('#si-code')?.focus(), 250);
+  else mountGoogle();
+}
+
+/* ---------- Bouton « Continuer avec Google » ----------
+   Le script de Google n'est chargé que sur l'écran de compte, et seulement si CLOUD.google est réglé. */
+const GOOGLE = { loading: null, nonce: '' };
+function loadGoogle() {
+  if (window.google?.accounts?.id) return Promise.resolve(window.google);
+  if (!GOOGLE.loading) {
+    GOOGLE.loading = new Promise((ok, ko) => {
+      const sc = document.createElement('script');
+      sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true;
+      sc.onload = () => (window.google?.accounts?.id ? ok(window.google) : ko(new Error('gsi')));
+      sc.onerror = () => { GOOGLE.loading = null; sc.remove(); ko(new Error('gsi')); };
+      document.head.appendChild(sc);
+    });
+  }
+  return GOOGLE.loading;
+}
+async function mountGoogle() {
+  const box = $('#g-btn');
+  if (!box || !CLOUD.google) return;
+  try {
+    const g = await loadGoogle(), n = await cloudNonce();
+    if (!document.body.contains(box)) return;   // l'écran a changé pendant le chargement
+    GOOGLE.nonce = n.raw;
+    g.accounts.id.initialize({ client_id: CLOUD.google, nonce: n.hashed, callback: googleDone, ux_mode: 'popup', use_fedcm_for_button: true, itp_support: true, auto_select: false });
+    g.accounts.id.renderButton(box, { type: 'standard', theme: document.documentElement.classList.contains('dark') ? 'filled_black' : 'outline', size: 'large',
+      shape: 'pill', text: 'continue_with', logo_alignment: 'center', locale: 'fr', width: Math.max(200, Math.min(400, Math.round(box.clientWidth || 300))) });
+  } catch (e) {   // hors ligne ou script bloqué : on garde l'e-mail seul
+    box.hidden = true; box.nextElementSibling?.setAttribute('hidden', '');
+  }
+}
+async function googleDone(resp) {
+  if (!resp?.credential) return;
+  const typed = UI.gate?.step === 'new' ? cleanStr($('#si-name')?.value, 20) : '';
+  $('#gate .gate-card')?.classList.add('busy');
+  try {
+    const p = await cloudGoogle(resp.credential, GOOGLE.nonce, typed);
+    if (!S.settings.name && p?.name) { S.settings.name = p.name; save(); }
+    await signInDone();
+  } catch (e) { toast(cloudMsg(e)); $('#gate .gate-card')?.classList.remove('busy'); mountGoogle(); }
 }
 /** Appelé à chaque rendu : l'écran apparaît dès qu'on n'est plus connecté, et part une fois connecté. */
 function syncGate() {

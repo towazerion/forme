@@ -166,7 +166,7 @@ Tout marche **sans compte ni serveur**. Ce qui s'échange tient dans un lien (ou
 - Un lien reçu ouvre l'app (ou se colle dans Profil › Amis et défis). Son contenu voyage après le « # » de l'adresse : il n'est pas envoyé au serveur qui héberge l'app. Tout ce qui vient d'un lien est vérifié et borné avant d'entrer dans les données.
 
 ### Amis en ligne et sauvegarde (`js/friends.js`, `js/sync.js`, `js/cloud.js`, `supabase/`)
-Compte **obligatoire** (Supabase, serveur en Europe), créé dès le premier écran avec un code reçu par e-mail. Les données restent aussi sur le téléphone : l'app marche hors ligne une fois connecté. Se déconnecter sauvegarde d'abord ; un autre compte qui se connecte sur le même téléphone ne voit jamais les données du précédent.
+Compte **obligatoire** (Supabase, serveur en Europe), créé dès le premier écran avec un code reçu par e-mail ou avec Google (bouton officiel de Google, chargé seulement sur cet écran). Les données restent aussi sur le téléphone : l'app marche hors ligne une fois connecté. Se déconnecter sauvegarde d'abord ; un autre compte qui se connecte sur le même téléphone ne voit jamais les données du précédent.
 - **Connexion** par code à 6 chiffres reçu par e-mail, pseudo visible par les amis. Aussi depuis le premier écran (« J'ai déjà un compte ») pour retrouver ses données sur un nouveau téléphone.
 - **Amis** : lien d'invitation (`#f=CODE`) ou QR, code ami à 8 caractères ; accepter, refuser, retirer, bloquer et signaler.
 - **Activité** : nom de la séance, durée, séries et records, avec encouragements en un geste (Bravo, Force, En feu ; pas de texte libre). « Ne pas partager » sur le récap ; partage désactivable dans Profil › Réglages › Compte.

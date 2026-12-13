@@ -2190,3 +2190,8 @@ button.busy { opacity: .6; pointer-events: none; }
 .gate-card .si-code { margin: 4px 0; }
 .gate-alt { margin-top: -2px; }
 .gate-fine { margin: 2px 4px 0; line-height: 1.4; }
+.gate-google { min-height: 44px; display: flex; justify-content: center; }
+.gate-google[hidden], .gate-or[hidden] { display: none; }
+.gate-or { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; font-weight: 600; margin: 2px 0; }
+.gate-or::before, .gate-or::after { content: ''; flex: 1; height: 1px; background: currentColor; opacity: .25; }
+.gate-card.busy { pointer-events: none; opacity: .7; transition: opacity .2s; }
