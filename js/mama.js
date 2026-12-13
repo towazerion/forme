@@ -248,11 +248,12 @@ function mamaCard() {
     sub = G ? 'Grossesse' : 'Après l\'accouchement';
     head = G ? 'Ta date de terme ?' : 'Date de l\'accouchement ?';
   }
-  const danger = mamaDanger(today);
+  const danger = mamaDanger(today), born = G && G.due && G.sa >= 37;
   return `<div class="card cycle-card mama-card" style="--cy:${color}">
     <div class="cy-top">${ring}
       <span class="grow"><span class="sub">${esc(sub)}</span><b class="cy-head">${esc(head)}</b><span class="cy-tip">${esc(mamaTip(today))}</span></span></div>
     ${danger ? `<button class="cy-alert warn" data-action="mama-signs">${ic('info')}<span class="grow">Symptôme à signaler : arrête le sport et appelle ta maternité ou ton médecin (urgence : 15)</span>${ic('chevR', 'chev')}</button>` : ''}
+    ${born ? `<button class="primary block with-ic mama-born" data-action="mama-born">${ic('heart')}Bébé est né</button>` : ''}
     <div class="cy-acts">
       ${(G && !G.due) || (I && !I.birth) ? `<button class="tinted with-ic" data-action="goto-cycle-settings">${ic('cal')}Indiquer la date</button>` : `<button class="tinted with-ic ${pf ? 'on' : ''}" data-action="mama-pf" aria-label="Exercices du périnée">${ic(pf ? 'check' : 'heart')}Périnée</button>`}
       <button class="tinted with-ic" data-action="cycle-checkin" aria-label="Noter mon ressenti du jour">${ic(L ? 'check' : 'plus')}Ressenti</button>
@@ -376,7 +377,38 @@ function mamaEnter(mode) {
   if (mode === 'post' && !postOf().w0) delete postOf().w0;
 }
 
+/** Passer en grossesse ou en post-partum depuis l'accueil ou la fiche « Mon cycle », puis demander la date. */
+function mamaSwitch(mode, { born = false } = {}) {
+  const c = cyc();
+  c.on = true; c.asked = true; c.mode = mode;
+  mamaEnter(mode);
+  if (mode === 'post' && born) postOf().birth = dk();
+  save(); render();
+  openMamaDate();
+}
+function openMamaDate() {
+  const G = cyc().mode === 'preg', P = G ? pregOf() : postOf();
+  UI.mamaBreast = !!postOf().breast;
+  $('#sheet-title').textContent = G ? 'Ta grossesse' : 'Bienvenue au bébé';
+  $('#sheet-body').innerHTML = `<p class="small muted" style="margin:2px 0 12px">${G ? 'Forme adapte tes séances semaine par semaine, tes calories et ton assiette. Données de santé : elles restent sur ton téléphone.' : 'Forme passe en reprise progressive : périnée d\'abord, puis la muscu en douceur. Données de santé : elles restent sur ton téléphone.'}</p>
+    <label class="field"><span>${G ? 'Date prévue de l\'accouchement (sur l\'échographie)' : 'Date de l\'accouchement'}</span><input type="date" id="mama-date" ${G ? `min="${dk()}" max="${addDays(dk(), PREG_DAYS)}"` : `max="${dk()}" min="${addDays(dk(), -730)}"`} value="${esc((G ? P.due : P.birth) || '')}"></label>
+    ${G ? '' : `<div class="section-label">Tu allaites ?</div><div class="seg mini portion-mode" role="group" aria-label="Allaitement"><button class="${UI.mamaBreast ? 'on' : ''}" data-action="mama-breast" data-v="1">Oui</button><button class="${UI.mamaBreast ? '' : 'on'}" data-action="mama-breast" data-v="0">Non</button></div>`}
+    <p class="small muted" style="margin-top:10px">${G ? 'Avant de t\'entraîner, demande l\'accord de ta sage-femme ou de ton médecin.' : 'Césarienne, feu vert de la consultation postnatale : dans Profil › Réglages › Cycle menstruel.'}</p>
+    <button class="primary block big" data-action="mama-date-save" style="margin-top:14px">Enregistrer</button>`;
+  showSheet();
+}
+
 const ACTIONS_MAMA = {
+  'mama-switch': (el) => mamaSwitch(el.dataset.v),
+  'mama-born': () => mamaSwitch('post', { born: true }),
+  'mama-breast': (el) => { UI.mamaBreast = el.dataset.v === '1'; document.querySelectorAll('[data-action="mama-breast"]').forEach((b) => b.classList.toggle('on', b === el)); buzz(6); },
+  'mama-date-save': () => {
+    const G = cyc().mode === 'preg', v = $('#mama-date')?.value;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(v || '')) { if (G) pregOf().due = v; else postOf().birth = v; }
+    if (!G) postOf().breast = !!UI.mamaBreast;
+    save(); closeSheet(); render(); buzz(10);
+    toast(G ? 'Mode grossesse activé' : 'Mode après l\'accouchement activé');
+  },
   'mama-open': () => openMama(),
   'mama-learn': () => openMamaLearn(),
   'mama-signs': () => openSigns(),

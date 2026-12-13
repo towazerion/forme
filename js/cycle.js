@@ -408,7 +408,7 @@ function openCycle() {
     ${C && !C.hormonal ? `<div class="cy-now" style="--cy:${PHASES[C.phase].color}">${cycleRing(C, 92)}<div class="grow"><b>${PHASES[C.phase].name}</b>
       <p class="small muted">${esc(PHASES[C.phase].body)}</p>
       <p class="small">Prochaines règles vers le <b>${fmtDate(C.next, { day: 'numeric', month: 'long' })}</b>${C.conf === 'low' ? ' (estimation : il faut 2 ou 3 cycles notés pour qu\'elle s\'affine)' : ''}.</p></div></div>` : ''}
-    ${alerts.map((a) => `<div class="note ${a.tone} cy-note"><b>${esc(a.title)}</b><br>${esc(a.text)}</div>`).join('')}
+    ${alerts.map((a) => `<div class="note ${a.tone} cy-note"><b>${esc(a.title)}</b><br>${esc(a.text)}${a.id === 'late' ? '<button class="tinted block mama-late" data-action="mama-switch" data-v="preg">Enceinte ? Passer en mode grossesse</button>' : ''}</div>`).join('')}
     ${c.mode === 'natural' ? `<div class="cy-stats"><div><b>${U.len} j</b><small>cycle${U.n ? ' (médiane)' : ' (réglage)'}</small></div><div><b>${U.plen} j</b><small>règles</small></div>
       <div><b>${U.regular == null ? '–' : U.regular ? 'oui' : 'non'}</b><small>régulier</small></div></div>` : ''}
     <div class="section-label">Règles notées</div>
@@ -417,6 +417,7 @@ function openCycle() {
       <button class="tinted" data-action="period-past">Ajouter</button></div>
     ${C && !C.hormonal ? `<p class="small muted" style="margin-top:12px">Phases et ovulation sont estimées au calendrier (ovulation vers le jour ${C.ovDay}). Le vrai jour varie d'un cycle à l'autre : <b>ce n'est ni une contraception ni un outil de fertilité.</b></p>` : ''}
     <button class="tinted block with-ic" data-action="cycle-learn" style="margin-top:12px">${ic('bulb')}Comprendre mon cycle</button>
+    <div class="cy-life"><span>Enceinte ? Tu viens d'accoucher ?</span><div class="grid2"><button class="tinted" data-action="mama-switch" data-v="preg">Enceinte</button><button class="tinted" data-action="mama-switch" data-v="post">J'ai accouché</button></div></div>
     <button class="plain block" data-action="goto-cycle-settings" style="margin-top:4px">Réglages du cycle</button>`;
   showSheet();
 }

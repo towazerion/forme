@@ -2119,3 +2119,7 @@ html.dark .cy-alert { color: #6fb1ff; } html.dark .cy-alert.warn { color: #ffb35
 .mama-stage.on { opacity: 1; box-shadow: inset 0 0 0 1.5px var(--cy, #f0abfc); }
 .mama-stage b { display: block; font-size: 13px; line-height: 1.2; }
 .mama-stage small { display: block; font-size: 11.5px; color: var(--muted); margin-top: 3px; }
+.cy-life { margin-top: 14px; padding: 12px; border-radius: 16px; background: var(--fill); }
+.cy-life > span { display: block; font-size: 13px; font-weight: 650; color: var(--muted); margin-bottom: 8px; }
+.mama-late { margin-top: 10px; }
+.mama-born { margin: 12px 0 2px; }

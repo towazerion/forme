@@ -1055,6 +1055,18 @@ test('passage en grossesse : poids actuel retenu comme poids d\'avant ; rien ne 
   const out = JSON.stringify([T.profileSummary(), T.cloudSummary()]) + T.profileLink();
   expect(/preg|post|due|birth|grossesse/i.test(out), false);
 });
+test('raccourcis : retard → mode grossesse ; « Bébé est né » dès 37 SA → post-partum daté du jour', () => {
+  ctx.showSheet = () => {};
+  T.S.weights = [{ date: T.dk(), kg: 63 }];
+  cycOn(37);
+  expect(T.cycleAlerts()[0].id, 'late');
+  ctx.mamaSwitch('preg');
+  expect([T.cyc().mode, T.pregOf().w0, T.cyc().periods.length > 0], ['preg', 63, true]);
+  pregAt(36, { w0: 58 }); expect(/Bébé est né/.test(T.mamaCard()), false);
+  pregAt(37, { w0: 58 }); expect(/Bébé est né/.test(T.mamaCard()), true);
+  ctx.mamaSwitch('post', { born: true });
+  expect([T.cyc().mode, T.postOf().birth, T.postOf().w0, T.postInfo().stage], ['post', T.dk(), 58, 'rest']);
+});
 test('balayage : pas de changement d\'onglet depuis une rangée qui défile', () => {
   const row = { nodeType: 1, scrollWidth: 600, clientWidth: 300, closest: () => null, parentElement: null };
   const kid = { nodeType: 1, scrollWidth: 100, clientWidth: 100, closest: () => null, parentElement: row };
