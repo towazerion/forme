@@ -190,7 +190,18 @@ const SW = { x0: 0, y0: 0, t0: 0, ok: false };
 function swipeAllowed(target) {
   if (S.active || UI.summary || UI.rank || UI.editTpl || !S.onboarded) return false;
   if (!$('#sheet')?.hidden || document.getElementById('celebrate') || document.getElementById('onboard')) return false;
-  return !target.closest?.('input, select, textarea, canvas, .rank-spin, .glass-obj, .tabs, [data-noswipe], .sheet');
+  if (target.closest?.('input, select, textarea, canvas, .rank-spin, .glass-obj, .tabs, [data-noswipe], .sheet')) return false;
+  return !inHScroll(target);
+}
+/** Le doigt est-il sur une rangée qui défile horizontalement (aliments, puces…) ? Alors le geste la fait défiler, sans changer d'onglet. */
+function inHScroll(el) {
+  for (let n = el; n && n.nodeType === 1 && n !== document.body; n = n.parentElement) {
+    if (n.scrollWidth > n.clientWidth + 2) {
+      const ox = getComputedStyle(n).overflowX;
+      if (ox === 'auto' || ox === 'scroll') return true;
+    }
+  }
+  return false;
 }
 if (typeof document !== 'undefined' && document.addEventListener) {
   document.addEventListener('touchstart', (e) => {

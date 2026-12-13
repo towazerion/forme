@@ -40,7 +40,8 @@ vm.runInContext(`globalThis.T = { get S() { return S; }, set S(v) { S = v; }, UI
   CLOUD, CLOUD_STORE, SUMMARY_KEYS, cloudOn, cloudBoot, cloudSummary, cloudState, cloudUser, cloudQueue, cloudFlush, cloudSendCode, cloudVerify, cloudToken, cloudRpc,
   cloudSignOut, cloudFriendList, cloudSessionEvent, cloudPushChallenge, cloudMsg, CloudError,
   CY, PHASES, cyc, cycleOn, cyPeriods, cycleLens, cycleUsual, cycleDay, periodStart, periodEnd, cycleLog, cycleRough, cycleGentle, cycleWater, cycleAlerts, cycleRedFlag,
-  cyTop, cycleFoodTips, cycleTrainTip, cycleCard, cycleFoodCard, nutritionAdvice, finishSession };`, ctx, { filename: 'export' });
+  cyTop, cycleFoodTips, cycleTrainTip, cycleCard, cycleFoodCard, nutritionAdvice, finishSession,
+  pregInfo, postInfo, pregOf, postOf, mamaOn, mamaSoft, mamaHold, mamaReset, mamaNote, mamaKcal, pregGain, mamaFoodTips, mamaRough, mamaDanger, mamaCard, mamaEnter, kcalGoalOf, nutritionFor, profileOf, swipeAllowed };`, ctx, { filename: 'export' });
 const T = ctx.T;
 
 /* ---------- Mini-outil de test ---------- */
@@ -973,6 +974,98 @@ test('anciennes données sans cycle : lues sans erreur, suivi coupé', () => {
   const d = T.load();
   T.S = d;
   expect([typeof d.cycle, T.cycleOn(), T.cycleDay(), T.cycleCard()], ['object', false, null, '']);
+});
+
+console.log('\nGrossesse et après l\'accouchement');
+const pregAt = (sa, extra = {}) => { T.S.cycle = { on: true, mode: 'preg', periods: [], log: {}, preg: { due: T.addDays(T.dk(), 280 - sa * 7), ...extra } }; };
+const postAt = (wk, extra = {}) => { T.S.cycle = { on: true, mode: 'post', periods: [], log: {}, post: { birth: day(wk * 7), ...extra } }; };
+test('grossesse : semaines d\'aménorrhée et trimestres depuis le terme prévu', () => {
+  pregAt(10); expect([T.pregInfo().sa, T.pregInfo().tri, T.pregInfo().left], [10, 1, 210]);
+  pregAt(14); expect(T.pregInfo().tri, 2);
+  pregAt(30); expect(T.pregInfo().tri, 3);
+  pregAt(43); expect(T.pregInfo().over, true);
+  T.S.cycle.preg = {}; expect(T.pregInfo(), { due: null });
+  expect([T.mamaOn(), T.cycleDay(), T.cycleAlerts()], [true, null, []]);   // pas de règles attendues : aucune alerte d'aménorrhée
+});
+test('après l\'accouchement : récupération, puis reprise après le feu vert, impacts à 12 semaines', () => {
+  postAt(3, { ok: true }); expect(T.postInfo().stage, 'rest');
+  postAt(8); expect(T.postInfo().stage, 'rest');                   // 8 semaines mais pas de feu vert
+  postAt(8, { ok: true }); expect(T.postInfo().stage, 'rebuild');
+  postAt(13, { ok: true }); expect(T.postInfo().stage, 'run');
+  postAt(53, { ok: true }); expect(T.postInfo().stage, 'done');
+});
+test('séance grossesse : charge gardée (reps encore possibles), conseil selon le terme', () => {
+  pregAt(20);
+  expect(T.mamaHold(), true);
+  expect(T.nextPrescription(ex({ outcome: 'easy', actual: 13, hold: true })), { w: 50, reps: 12, fails: 0, kind: 'hold' });
+  expect(T.nextPrescription(ex({ outcome: 'done', hold: true })).kind, 'reps');
+  expect([T.mamaNote('Développé couché haltères') !== '', T.mamaNote('Crunch') !== '', T.mamaNote('Presse à cuisses')], [true, true, '']);
+  pregAt(8); expect([T.mamaNote('Développé couché haltères'), T.mamaNote('Soulevé de terre') !== ''], ['', true]);
+});
+test('reprise après l\'accouchement : une série de moins, 1re séance à 70 % des charges, puis progression normale', () => {
+  postAt(9, { ok: true });
+  const t = T.S.templates[0], x = t.exercises[0];
+  x.w = 50; x.inc = 2.5; x.bw = false;
+  expect([T.mamaSoft(), T.mamaReset(), T.mamaHold()], [true, true, false]);
+  T.startSession(t.id);
+  expect([T.S.active.items[0].w, T.S.active.items[0].sets, T.S.active.soft, T.S.active.mama], [35, Math.max(1, x.sets - 1), false, true]);
+  for (const it of T.S.active.items) { it.outcome = 'done'; it.setsDone = it.sets; }
+  T.finishSession();
+  expect([T.postOf().reset, T.mamaReset(), t.exercises[0].w <= 37.5, t.exercises[0].sets], [true, false, true, x.sets]);
+  T.startSession(t.id);
+  expect(T.S.active.reset, false);
+  T.S.active = null; T.S.sessions = [];
+});
+test('calories : supplément de grossesse, jamais de déficit ; allaitement +330 kcal', () => {
+  T.S.settings.goal = 'fat'; T.S.settings.kcal = 1500;
+  T.S.settings.profile = { ...T.defaultProfile(), goal: 'fat', sex: 'f', age: 30, height: 165 };
+  T.S.weights = [{ date: day(1), kg: 60 }];
+  const keep = T.nutritionFor({ ...T.profileOf(), goal: 'fit' }, 60).kcal;
+  pregAt(8, { w0: 60 }); expect(T.mamaKcal(), keep);
+  pregAt(20, { w0: 60 }); expect(T.mamaKcal(), Math.round((keep + 340) / 50) * 50);
+  pregAt(32, { w0: 60 }); expect([T.mamaKcal(), T.kcalGoalOf(T.dk())], [Math.round((keep + 452) / 50) * 50, Math.round((keep + 452) / 50) * 50]);
+  postAt(3); expect(T.mamaKcal(), keep);                       // 6 premières semaines : pas de déficit
+  postAt(10); expect(T.mamaKcal(), null);                      // sans allaitement : l'objectif habituel revient
+  postAt(10, { breast: true }); expect(T.mamaKcal(), Math.round((keep + 330 - 300) / 50) * 50);   // perte lente seulement
+  postAt(4, { breast: true }); expect(T.mamaKcal(), Math.round((keep + 330) / 50) * 50);
+  T.S.cycle.on = false; expect(T.kcalGoalOf(T.dk()), 1500);
+});
+test('prise de poids comparée aux repères IOM selon l\'IMC d\'avant ; conseil sans régime', () => {
+  T.S.settings.profile = { ...T.defaultProfile(), sex: 'f', age: 30, height: 165 };
+  T.S.weights = [{ date: T.dk(), kg: 66 }];
+  pregAt(27, { w0: 60 });
+  const g = T.pregGain();
+  expect([g.band.tot, g.gained, g.lo, g.hi], [[11.5, 16], 6, 5.4, 9]);
+  T.S.weights = [{ date: T.dk(), kg: 72 }];
+  expect(/au-dessus/.test(T.nutritionAdvice().text) && !T.nutritionAdvice().action, true);
+});
+test('ressenti : signe grave noté = alerte ; symptômes propres à la grossesse', () => {
+  pregAt(25, { ok: true });
+  T.cycleLog(T.dk(), { sym: ['bleed'] });
+  expect([T.mamaDanger(), T.cycleRough(), /appelle/.test(T.mamaCard())], [true, true, true]);
+  T.cycleLog(T.dk(), { sym: ['back', 'legs'] });
+  expect([T.mamaDanger(), T.mamaRough()], [false, true]);
+  expect(T.mamaFoodTips().map((t) => t.t).includes('Ce qu\'on évite'), true);
+});
+test('passage en grossesse : poids actuel retenu comme poids d\'avant ; rien ne sort du téléphone', () => {
+  T.S.weights = [{ date: T.dk(), kg: 61.2 }];
+  T.S.cycle = { on: true, mode: 'preg', periods: [], log: {} };
+  T.mamaEnter('preg'); expect(T.pregOf().w0, 61.2);
+  T.pregOf().due = T.addDays(T.dk(), 100);
+  const out = JSON.stringify([T.profileSummary(), T.cloudSummary()]) + T.profileLink();
+  expect(/preg|post|due|birth|grossesse/i.test(out), false);
+});
+test('balayage : pas de changement d\'onglet depuis une rangée qui défile', () => {
+  const row = { nodeType: 1, scrollWidth: 600, clientWidth: 300, closest: () => null, parentElement: null };
+  const kid = { nodeType: 1, scrollWidth: 100, clientWidth: 100, closest: () => null, parentElement: row };
+  const gcs = ctx.getComputedStyle;
+  ctx.getComputedStyle = (n) => ({ overflowX: n === row ? 'auto' : 'visible' });
+  const st = { a: T.S.active, o: T.S.onboarded };
+  T.S.active = null; T.S.onboarded = true;
+  expect(ctx.inHScroll(kid), true);
+  row.scrollWidth = 300;
+  expect(ctx.inHScroll(kid), false);
+  ctx.getComputedStyle = gcs; T.S.active = st.a; T.S.onboarded = st.o;
 });
 
 console.log('\nMode en ligne (Supabase, en préparation)');

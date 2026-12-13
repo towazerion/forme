@@ -15,7 +15,8 @@ function obDraft() {
     // jamais choisi : rien par défaut, le choix est proposé selon l'objectif (voir obCardio)
     cardio: S.settings.profile?.cardio || null, cardioAct: p.cardioAct || 'walk', cardioLv: p.cardioLv ?? 0, cardioDays: p.cardioDays || 1,
     // cycle menstruel (js/cycle.js) : proposé si « Femme » ; null = pas encore répondu
-    cycle: S.cycle?.on ? S.cycle.mode || 'natural' : S.cycle?.asked ? 'off' : null, lastPeriod: cyPeriods().slice(-1)[0]?.s || '' };
+    cycle: S.cycle?.on ? S.cycle.mode || 'natural' : S.cycle?.asked ? 'off' : null, lastPeriod: cyPeriods().slice(-1)[0]?.s || '',
+    plen: S.cycle?.plen || CY.plen, len: S.cycle?.len || CY.len };
 }
 const obSay = {
   hello: 'Salut, moi c\'est Lumi ! Réponds à 6 questions : je te prépare un programme et une nutrition à ta mesure, prêts à l\'emploi.',
@@ -46,8 +47,14 @@ function obStepHTML(step, d) {
       </div>
       <p class="ob-note">Le sexe, l'âge et la taille affinent le calcul des calories ; tu peux les laisser vides.</p>
       ${d.sex === 'f' ? `<div class="ob-lab">Ton cycle</div>
-      <div class="chips ob-chips">${[['natural', 'Règles naturelles'], ['hormonal', 'Contraception hormonale'], ['meno', 'Ménopause'], ['off', 'Pas maintenant']].map(([v, l]) => `<button class="chip ${d.cycle === v ? 'on' : ''}" data-action="ob-set" data-k="cycle" data-v="${v}">${l}</button>`).join('')}</div>
+      <div class="chips ob-chips">${[['natural', 'Règles naturelles'], ['hormonal', 'Contraception hormonale'], ['preg', 'Enceinte'], ['post', 'Jeune maman'], ['meno', 'Ménopause'], ['off', 'Pas maintenant']].map(([v, l]) => `<button class="chip ${d.cycle === v ? 'on' : ''}" data-action="ob-set" data-k="cycle" data-v="${v}">${l}</button>`).join('')}</div>
       ${d.cycle === 'natural' || d.cycle === 'hormonal' ? `<label class="field ob-period"><span>Début de tes dernières règles (si tu t'en souviens)</span><input id="ob-period" type="date" max="${dk()}" min="${addDays(dk(), -90)}" value="${esc(d.lastPeriod || '')}"></label>` : ''}
+      ${d.cycle === 'preg' ? `<label class="field ob-period"><span>Date prévue de l'accouchement</span><input id="ob-due" type="date" min="${dk()}" max="${addDays(dk(), 280)}" value="${esc(d.due || '')}"></label>` : ''}
+      ${d.cycle === 'post' ? `<label class="field ob-period"><span>Date de l'accouchement</span><input id="ob-birth" type="date" max="${dk()}" min="${addDays(dk(), -730)}" value="${esc(d.birth || '')}"></label>` : ''}
+      ${d.cycle === 'natural' ? `<div class="ob-cy-steps">
+        <div><span>Durée des règles</span><span class="ob-step"><button class="icon" data-action="ob-cy" data-k="plen" data-d="-1" aria-label="Un jour de moins">${ic('minus')}</button><b>${d.plen}<small> j</small></b><button class="icon" data-action="ob-cy" data-k="plen" data-d="1" aria-label="Un jour de plus">${ic('plus')}</button></span></div>
+        <div><span>Cycle habituel</span><span class="ob-step"><button class="icon" data-action="ob-cy" data-k="len" data-d="-1" aria-label="Un jour de moins">${ic('minus')}</button><b>${d.len}<small> j</small></b><button class="icon" data-action="ob-cy" data-k="len" data-d="1" aria-label="Un jour de plus">${ic('plus')}</button></span></div>
+      </div><p class="ob-note">Une estimation suffit : Forme apprend ensuite de tes vrais cycles.</p>` : ''}
       <p class="ob-note">${d.cycle && d.cycle !== 'off' ? 'Forme adaptera ta séance à ton ressenti, t\'aidera pour le fer et l\'assiette, et te signalera ce qui mérite un médecin. Données de santé : elles ne quittent jamais ton téléphone.' : 'Facultatif : Forme peut tenir compte de ton cycle (séance du jour, assiette, signaux de santé). Modifiable dans Profil.'}</p>` : ''}</div>`;
   if (step === 'level') return `<div class="ob-list">${Object.entries(LEVELS).map(([k, l]) => obChoice('level', k, d.level, `<span class="grow"><b>${l.name}</b><small>${l.sub}</small></span>`)).join('')}</div>`;
   if (step === 'equip') return `<div class="ob-list">${Object.entries(EQUIPS).map(([k, l]) => obChoice('equip', k, d.equip, `<span class="grow"><b>${l.name}</b><small>${l.sub}</small></span>`)).join('')}</div>`;
@@ -108,6 +115,8 @@ function obRead(d) {
   const v = (id) => num(has(id)?.value);
   if (has('ob-name')) d.name = has('ob-name').value.trim();
   if (has('ob-period')) d.lastPeriod = has('ob-period').value;
+  if (has('ob-due')) d.due = has('ob-due').value;
+  if (has('ob-birth')) d.birth = has('ob-birth').value;
   if (has('ob-age')) { d.age = v('ob-age'); d.height = v('ob-height'); d.weight = v('ob-weight'); }
   if (d.age != null && (d.age < 12 || d.age > 99)) d.age = null;
   if (d.height != null && (d.height < 120 || d.height > 230)) d.height = null;
@@ -147,6 +156,10 @@ function obFinish(apply) {
   if (d.sex === 'f' && d.cycle) {   // cycle menstruel : réglé à la présentation (js/cycle.js)
     const c = cyc(); c.asked = true; c.on = d.cycle !== 'off';
     if (c.on) c.mode = d.cycle;
+    if (c.on && d.cycle === 'natural') { c.plen = d.plen || CY.plen; c.len = d.len || CY.len; }
+    if (c.on && d.cycle === 'preg' && /^\d{4}-\d{2}-\d{2}$/.test(d.due || '')) pregOf().due = d.due;
+    if (c.on && d.cycle === 'post' && /^\d{4}-\d{2}-\d{2}$/.test(d.birth || '')) postOf().birth = d.birth;
+    if (c.on) mamaEnter(d.cycle);
     if (c.on && /^\d{4}-\d{2}-\d{2}$/.test(d.lastPeriod || '') && d.lastPeriod <= dk() && !c.periods.some((p) => p.s === d.lastPeriod)) {
       c.periods.push({ s: d.lastPeriod, e: daysBetween(d.lastPeriod, dk()) >= (c.plen || CY.plen) ? addDays(d.lastPeriod, (c.plen || CY.plen) - 1) : null });
     }
@@ -210,6 +223,7 @@ const ACTIONS = {
   },
   'ob-back': () => { obRead(UI.obP); UI.ob = Math.max(0, (UI.ob || 0) - 1); renderOnboard(); },
   'ob-set': (b) => { const d = UI.obP, k = b.dataset.k, v = b.dataset.v; obRead(d); d[k] = ['days', 'minutes', 'months', 'cardioLv', 'cardioDays'].includes(k) ? +v : v; if (k !== 'months') d.goalKg = null; buzz(6); renderOnboard(true); },
+  'ob-cy': (b) => { const d = UI.obP, k = b.dataset.k; obRead(d); d[k] = Math.min(k === 'plen' ? 10 : 45, Math.max(k === 'plen' ? 2 : 20, (d[k] || CY[k]) + +b.dataset.d)); buzz(6); renderOnboard(true); },
   'ob-tpl': (b) => { const d = UI.obP; d.openTpl = d.openTpl === +b.dataset.i ? null : +b.dataset.i; buzz(6); renderOnboard(true); },
   'ob-goalkg': (b) => { const d = UI.obP; d.goalKg = round1((d.goalKg ?? d.weight) + +b.dataset.d); buzz(6); renderOnboard(true); },
   'ob-end': () => obFinish(true),
@@ -563,7 +577,7 @@ const ACTIONS = {
 };
 
 Object.assign(ACTIONS, ACTIONS_SOCIAL);   // défis, amis, liens (social.js)
-Object.assign(ACTIONS, ACTIONS_CYCLE);    // cycle menstruel (cycle.js)
+Object.assign(ACTIONS, ACTIONS_CYCLE, ACTIONS_MAMA);    // cycle menstruel (cycle.js), grossesse et post-partum (mama.js)
 
 document.addEventListener('click', (ev) => {
   const el = ev.target.closest('[data-action]');
@@ -616,6 +630,7 @@ document.addEventListener('change', (ev) => {
     return save();
   }
   if (t.dataset.remind) { remindCfg()[t.dataset.remind] = t.value; save(); return; }
+  if (t.dataset.mama) return mamaChange(t);   // grossesse, post-partum (js/mama.js)
   if (t.dataset.cycle) {   // réglages du cycle (Profil › Réglages › Cycle)
     const c = cyc(), k = t.dataset.cycle;
     if (k === 'on') { c.on = t.checked; c.asked = true; save(); return render(); }

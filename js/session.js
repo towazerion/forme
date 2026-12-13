@@ -56,6 +56,7 @@ function sessionView() {
       <h2 class="ex-name">${esc(it.name)}</h2>
       ${it.orig ? `<div class="sub" style="margin:-10px 0 12px">remplace ${esc(it.orig)}</div>` : ''}
       ${it.note ? `<div class="note ex-note">${esc(it.note)}</div>` : ''}
+      ${mamaNote(it.name) ? `<div class="note warn ex-note mama-note">${esc(mamaNote(it.name))}</div>` : ''}
       <div class="target">
         <div><div class="big-num">${it.sets}<small>×</small>${it.reps}</div><div class="sub">séries × reps${it.max > it.min ? ` · ${it.min}-${it.max}` : ''}</div></div>
         <div>${needW
@@ -87,6 +88,7 @@ function sessionView() {
       <button class="icon" data-action="quit" aria-label="Quitter la séance">${ic('x')}</button>
     </div>
     ${bar(doneN, a.items.length)}
+    ${a.mama || a.reset || pregInfo()?.due ? `<p class="soft-note mama-sn">${ic('heart')}<span>${a.reset ? 'Première séance depuis la naissance : charges à 70 % de celles d\'avant, une série de moins. ' : a.mama ? 'Reprise après l\'accouchement : une série de moins. ' : 'Grossesse : charges gardées, tu dois pouvoir parler. '}Arrête-toi au moindre signe inhabituel. <button class="linkish" data-action="mama-signs">Quand arrêter</button></span></p>` : ''}
     ${a.soft ? `<p class="soft-note">${ic('heart')}<span>Version douce : une série de moins, charges gardées. Écoute-toi, arrête-toi si ça ne va pas.</span></p>` : ''}
     <div style="margin-top:14px">${cards}</div>
     <button class="${all ? 'primary' : ''} block big" style="margin-top:6px" data-action="finish" ${doneN ? '' : 'disabled'}>Valider la séance</button>`;
@@ -97,10 +99,12 @@ function startSession(tplId, { soft = false } = {}) {
   const t = tplById(tplId);
   if (isCardio(t)) { startCardio(t); return; }
   if (!t || !t.exercises.length) return;
+  // après l'accouchement (js/mama.js) : une série de moins jusqu'à 12 semaines ; 1re séance à 70 % des charges d'avant
+  const mama = !soft && mamaSoft(), reset = mamaReset(), fewer = soft || mama;
   S.active = {
-    id: uid(), tplId: t.id, name: t.name, date: dk(), start: Date.now(), soft,
-    items: t.exercises.map((x) => ({ name: x.name, sets: soft ? Math.max(1, x.sets - 1) : x.sets, reps: x.reps, min: x.min ?? x.reps, max: x.max ?? x.reps, fails: x.fails || 0,
-      w: x.w, inc: x.inc, rest: x.rest, note: x.note, bw: !!x.bw, setsDone: 0, outcome: null, actual: null })),
+    id: uid(), tplId: t.id, name: t.name, date: dk(), start: Date.now(), soft, mama, reset,
+    items: t.exercises.map((x) => ({ name: x.name, sets: fewer ? Math.max(1, x.sets - 1) : x.sets, reps: x.reps, min: x.min ?? x.reps, max: x.max ?? x.reps, fails: x.fails || 0,
+      w: reset && x.w && !x.bw ? Math.max(x.inc || 1, roundTo(x.w * 0.7, x.inc || 1)) : x.w, inc: x.inc, rest: x.rest, note: x.note, bw: !!x.bw, setsDone: 0, outcome: null, actual: null })),
   };
   UI.open = null; UI.lastOpen = null;
   save();
@@ -218,7 +222,8 @@ function nextPrescription(it) {
   if (it.outcome === 'done' || it.outcome === 'easy') {
     p.fails = 0;
     const got = it.outcome === 'easy' ? Math.max(it.reps + 1, it.actual ?? it.reps) : it.reps + 1;
-    if (got > hi && it.w) { p.w = round1(it.w + it.inc); p.reps = lo; p.kind = 'weight'; }
+    if (got > hi && it.w && it.hold) { p.reps = hi; p.kind = 'hold'; }   // grossesse : la charge ne monte plus
+    else if (got > hi && it.w) { p.w = round1(it.w + it.inc); p.reps = lo; p.kind = 'weight'; }
     else if (got > hi && it.bw) { const cap = hi >= 30 ? 120 : 30, step = hi >= 30 ? 10 : 2; p.min = Math.min(cap - (hi - lo), lo + step); p.max = Math.min(cap, hi + step); p.reps = p.min; p.kind = 'range'; }  // poids du corps : la fourchette monte
     else if (got > hi) { p.reps = hi; p.kind = 'max'; }  // sans charge : on reste au max, à toi de monter la poulie
     else { p.reps = got; p.kind = 'reps'; }
@@ -236,8 +241,10 @@ function finishSession() {
   const badgesBefore = earnedBadges();
   const changes = [], records = [], strength = [];
   const gentle = cycleGentle(a.date);   // jour difficile noté : un échec ne fait pas baisser la charge (js/cycle.js)
+  const hold = mamaHold(a.date);        // grossesse : plus de charge en plus (js/mama.js)
+  if (a.reset) postOf().reset = true;
   const results = a.items.filter((it) => it.outcome).map((it) => {
-    const p = nextPrescription({ ...it, soft: !!a.soft, gentle });
+    const p = nextPrescription({ ...it, soft: !!a.soft, gentle, hold });
     let record = false;
     const was = bestE1rm(it.name), now = e1rm(it);
     if (was && now && now > was + 0.05) strength.push({ name: it.name, from: was, to: now });
@@ -255,6 +262,7 @@ function finishSession() {
         retry: `on retente ${it.w ? `${kg(it.w)} kg` : `${it.reps} reps`}`,
         soft: 'séance douce : inchangé',
         gentle: 'jour difficile : on retente, sans alléger',
+        hold: 'charge gardée (grossesse)',
         same: 'inchangé',
       }[p.kind];
       changes.push({ name: it.name, txt, up: p.kind === 'weight' || p.kind === 'reps' || p.kind === 'range' });

@@ -72,6 +72,16 @@ Proposé au démarrage si « Femme » (règles naturelles, contraception hormona
 - **« Comprendre mon cycle »** : ce que disent les études, idées reçues, et la liste des sources.
 - **Confidentialité** : données de santé dans `S.cycle`, sur le téléphone seulement ; jamais dans les liens, images, résumé ni mode en ligne (testé). « Effacer les données du cycle » dans les réglages.
 
+### Grossesse et après l'accouchement (`js/mama.js`)
+Deux modes du suivi du cycle : « Enceinte » (terme prévu) et « Après l'accouchement » (date, césarienne, allaitement, feu vert de la consultation postnatale). Proposés au démarrage (« Enceinte », « Jeune maman ») et dans Profil › Réglages › Cycle menstruel.
+- **Grossesse** : semaines d'aménorrhée et trimestre sur l'accueil, conseil du trimestre, rappel de l'accord médical (contre-indications de la recommandation canadienne 2019 dans « Quand arrêter »). Le programme continue : **la charge ne monte plus** (les répétitions peuvent encore monter), et un conseil s'affiche sur les exercices à adapter : sur le dos dès le 2e trimestre (OMS 2020), abdos en flexion et sauts dès 14 SA, à plat ventre, charges lourdes (pas d'apnée). Rappel « tu dois pouvoir parler, pas chanter » et lien « Quand arrêter » à chaque séance (signes ACOG / canadiens).
+- **Calories** : jamais de déficit ; besoins d'avant la grossesse + 0, 340, 452 kcal/j selon le trimestre (IOM ; EFSA : +70, +260, +500). Prise de poids comparée aux repères IOM 2009 selon l'IMC d'avant (carte poids de l'accueil, Progrès › Corps), sans objectif de poids ; un écart renvoie vers la sage-femme, jamais vers un régime.
+- **Assiette** : acide folique (1er trimestre), aliments à éviter (liste Santé publique France : listériose, toxoplasmose, salmonelle), poisson et mercure (Anses), iode, café, « deux fois mieux, pas deux fois plus ».
+- **Après l'accouchement** : 3 étapes : récupération (avant 6 semaines ou sans feu vert : marche, respiration, périnée, charges gardées), reprise en douceur (6 à 12 semaines : une série de moins, 1re séance à 70 % des charges d'avant puis progression normale), retour aux impacts (≥ 12 semaines, sans fuites, pesanteur ni douleur : Goom, Donnelly, Brockwell 2019). Allaitement : +330 kcal/j (+400 après 6 mois, IOM), perte de poids lente seulement (−300 kcal après 8 semaines si l'objectif est la sèche ; ~0,5 kg/semaine : Lovelady 2000). Signes pour consulter, moral (baby blues, dépression post-partum, 3114).
+- **Périnée** : fiche guidée et case « fait aujourd'hui » (Cochrane 2020 : fuites de fin de grossesse divisées par ~2,5). La rééducation après l'accouchement n'est pas systématique en France (HAS) : Forme renvoie vers la sage-femme en cas de symptômes.
+- **Ressenti** : symptômes propres (nausées, bassin, jambes lourdes, fuites, cicatrice…) ; un signe grave (saignements, perte de liquide, contractions, vue trouble, mollet gonflé, fièvre) affiche « arrête le sport et appelle ».
+- Données dans `S.cycle.preg` / `S.cycle.post` / `S.cycle.pf`, jamais partagées (testé).
+
 ### Catalogue d'exercices (`CATALOG`, `js/core.js`)
 Une centaine d'exercices classés par muscle, chacun avec sa fourchette de reps, son palier, son matériel (machine ou poulie, barre, haltères, poids du corps, agrès de salle, élastique) et son schéma de mouvement (pousser/tirer horizontal ou vertical, squat, charnière, fente, isolation, gainage, mollets). Les exercices sans charge (pompes, tractions, gainage, élastiques) sont marqués `bw` : pas de charge à choisir, et la fourchette de reps monte de 2 quand on dépasse le haut (gainages : +10 s).
 
@@ -205,6 +215,7 @@ En plus, l'app garde toute seule une copie de la veille sur le téléphone : si 
   - `core.js` : données et calculs ; `ui.js` : son, minuteur, petits composants ;
   - `home.js`, `nutrition.js`, `session.js`, `cardio.js` (séances de cardio : paliers, chrono guidé, bilan), `progress.js`, `settings.js` : un fichier par écran ;
   - `cycle.js` : cycle menstruel (suivi, phases estimées, ressenti, signaux de santé, conseils séance et assiette, sources) ;
+  - `mama.js` : grossesse et après l'accouchement (semaines, séances adaptées, calories, prise de poids, périnée, signes d'alerte, sources) ;
   - `plan.js` : objectifs, profil, et ce qu'on en construit (programme, nutrition, objectif de poids) ;
   - `stats.js` : chiffres d'activité, séries par muscle, calendrier, badges ; `share.js` : images à partager (séance, carte profil, bilan du mois) ;
   - `qr.js` : QR code (norme ISO 18004, sans dépendance) ; `social.js` : défis, comparaison, liens (données dans `S.social`) ;
@@ -224,7 +235,7 @@ Astuce : après une modification, l'ancien code peut rester servi par le service
 ```
 node tests/run.js
 ```
-Vérifie la progression, les rangs, la série, les calories, les disques, l'échauffement, la récupération, le cardio (paliers, progression, calories, minutes OMS, planification), le cycle menstruel (phases, signaux de santé, séance douce, balance, confidentialité), les aliments, l'anatomie et ses couleurs, le QR code (relu par un décodeur de contrôle écrit à part), les liens, les défis, le résumé de profil, les rappels, la copie de secours et la lecture des anciennes données. Chaque fichier de `js/` y tourne séparément, comme dans le navigateur. À lancer avant chaque mise en ligne.
+Vérifie la progression, les rangs, la série, les calories, les disques, l'échauffement, la récupération, le cardio (paliers, progression, calories, minutes OMS, planification), le cycle menstruel (phases, signaux de santé, séance douce, balance, confidentialité), la grossesse et le post-partum (trimestres, étapes, charges, calories, repères de poids), les aliments, l'anatomie et ses couleurs, le QR code (relu par un décodeur de contrôle écrit à part), les liens, les défis, le résumé de profil, les rappels, la copie de secours et la lecture des anciennes données. Chaque fichier de `js/` y tourne séparément, comme dans le navigateur. À lancer avant chaque mise en ligne.
 
 ## Installer sur Android (GitHub Pages)
 1. Mettre le dépôt sur GitHub, puis Settings > Pages > « Deploy from a branch », branche `main`, dossier `/ (root)`.

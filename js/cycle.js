@@ -25,10 +25,12 @@ const CY = {
   amen: 90,                  // plus de règles depuis 3 mois : aménorrhée (à voir avec un médecin)
 };
 const CY_MODES = {
-  natural: { name: 'Règles naturelles', sub: 'Sans contraception hormonale (ou cuivre, préservatif…)' },
+  natural: { name: 'Règles naturelles', sub: 'Sans hormones : rien, préservatif ou stérilet au cuivre' },
   hormonal: { name: 'Contraception hormonale', sub: 'Pilule, implant, stérilet hormonal, anneau, patch…' },
+  preg: { name: 'Enceinte', sub: 'Séances adaptées semaine par semaine, assiette de grossesse' },
+  post: { name: 'Après l\'accouchement', sub: 'Périnée d\'abord, reprise progressive, allaitement' },
   meno: { name: 'Ménopause', sub: 'Plus de règles depuis au moins un an, ou en cours' },
-  pause: { name: 'Pas de règles en ce moment', sub: 'Grossesse, allaitement, autre raison' },
+  pause: { name: 'Pas de règles en ce moment', sub: 'Allaitement sans retour des règles, traitement, autre raison' },
 };
 const CY_FLOW = ['Aucun', 'Léger', 'Moyen', 'Abondant'];
 const CY_SYM = [
@@ -160,7 +162,7 @@ function periodDel(s) { const c = cyc(); c.periods = c.periods.filter((p) => p.s
 /** Ressenti d'un jour : flux (0-3), symptômes, énergie (1-5). */
 function cycleLog(k, patch) {
   const c = cyc(), L = { ...(c.log[k] || {}), ...patch };
-  if (Array.isArray(L.sym)) L.sym = L.sym.filter((s) => CY_SYM.some(([id]) => id === s));
+  if (Array.isArray(L.sym)) L.sym = L.sym.filter((s) => [...CY_SYM, ...PREG_SYM, ...POST_SYM].some(([id]) => id === s));
   if (!L.flow && !(L.sym || []).length && !L.en) delete c.log[k]; else c.log[k] = L;
   // le journal ne garde qu'un an
   const old = addDays(dk(), -400);
@@ -172,6 +174,7 @@ const cyLogOf = (k) => S.cycle?.log?.[k] || null;
 /** Jour difficile : énergie basse, douleur qui arrête, ou plusieurs symptômes. Base de la séance douce. */
 function cycleRough(k = dk()) {
   if (!cycleOn()) return false;
+  if (mamaOn()) return mamaRough(k);
   const L = cyLogOf(k);
   if (!L) return false;
   const sym = L.sym || [];
@@ -277,6 +280,7 @@ const cyAmt = (key, v) => (key === 'o3' ? `${String(round1(v)).replace('.', ',')
 /** Conseils d'assiette du jour selon la phase et les symptômes notés : [{ t: titre, p: texte, key?: nutriment }]. */
 function cycleFoodTips(k = dk()) {
   if (!cycleOn()) return [];
+  if (mamaOn()) return mamaFoodTips(k);
   const c = cyc(), C = cycleDay(k), L = cyLogOf(k) || {}, sym = L.sym || [];
   const out = [];
   if (c.mode === 'meno') {
@@ -299,6 +303,7 @@ function cycleFoodTips(k = dk()) {
 /** Conseil d'entraînement du jour (une phrase), selon le ressenti noté puis la phase. */
 function cycleTrainTip(k = dk()) {
   if (!cycleOn()) return '';
+  if (mamaOn()) return mamaTip(k);
   const c = cyc();
   if (c.mode === 'meno') {
     const T = ['Muscu lourde et sauts réguliers protègent les os : dans l\'étude LIFTMOR, ils ont fait monter la densité osseuse après la ménopause.', 'Charges lourdes bien tenues (5 répétitions difficiles) : ce sont elles qui entretiennent le mieux muscle et os.', 'Bouffées de chaleur pendant l\'effort ? Salle aérée, eau fraîche, tenue légère.'];
@@ -338,6 +343,7 @@ function cycleRing(C, size = 76) {
 /** Carte de l'accueil. */
 function cycleCard() {
   if (!cycleOn()) return '';
+  if (mamaOn()) return mamaCard();
   const c = cyc(), today = dk();
   if (c.mode === 'meno' || c.mode === 'pause') {
     return `<div class="card cycle-card"><div class="cy-top"><span class="cy-badge">${ic(c.mode === 'meno' ? 'heart' : 'info')}</span>
@@ -358,8 +364,8 @@ function cycleCard() {
     ${feel ? `<p class="cy-feel">${ic('check')}<span>Aujourd'hui : ${esc(feel)}</span></p>` : ''}
     ${alerts[0] ? `<button class="cy-alert ${alerts[0].tone}" data-action="cycle-open">${ic('info')}<span class="grow">${esc(alerts[0].title)}</span>${ic('chevR', 'chev')}</button>` : ''}
     <div class="cy-acts">
-      <button class="tinted with-ic" data-action="${open ? 'period-end' : 'period-start'}">${ic('drop')}${open ? 'Fin des règles' : 'Règles aujourd\'hui'}</button>
-      <button class="tinted with-ic" data-action="cycle-checkin">${ic(L ? 'check' : 'plus')}${L ? 'Mon ressenti' : 'Comment je me sens'}</button>
+      <button class="tinted with-ic" data-action="${open ? 'period-end' : 'period-start'}" aria-label="${open ? 'Noter la fin des règles aujourd\'hui' : 'Noter le début des règles aujourd\'hui'}">${ic('drop')}${open ? 'Fin des règles' : 'Mes règles'}</button>
+      <button class="tinted with-ic" data-action="cycle-checkin" aria-label="Noter mon ressenti du jour">${ic(L ? 'check' : 'plus')}Ressenti</button>
       <button class="icon cy-go" data-action="cycle-open" aria-label="Voir mon cycle">${ic('chevR')}</button>
     </div>
   </div>`;
@@ -381,8 +387,9 @@ function renderCheckin() {
     ${cycleTracks() ? `<div class="section-label">Saignements</div>
     <div class="seg mini portion-mode cy-flow" role="group" aria-label="Saignements">${CY_FLOW.map((l, i) => `<button class="${d.flow === i ? 'on' : ''}" data-action="cy-flow" data-v="${i}">${l}</button>`).join('')}</div>` : ''}
     <div class="section-label">Symptômes</div>
-    <div class="chips cy-syms">${CY_SYM.map(([id, l]) => `<button class="chip ${d.sym.includes(id) ? 'on' : ''}" data-action="cy-sym" data-v="${id}">${l}</button>`).join('')}</div>
+    <div class="chips cy-syms">${(mamaOn() ? mamaSyms() : CY_SYM).map(([id, l]) => `<button class="chip ${d.sym.includes(id) ? 'on' : ''}" data-action="cy-sym" data-v="${id}">${l}</button>`).join('')}</div>
     ${C && C.phase !== 'menses' && d.flow > 0 && cyc().mode === 'natural' ? '<p class="small muted" style="margin-top:10px">Des saignements hors des règles prévues ? Si ce sont tes règles, touche « Règles aujourd\'hui » sur l\'accueil. Des saignements entre les règles qui reviennent sont à signaler à un médecin.</p>' : ''}
+    ${mamaOn() && d.sym.some((s) => MAMA_DANGER.includes(s)) ? '<p class="note warn" style="margin-top:12px">Arrête le sport aujourd\'hui et appelle ta maternité, ta sage-femme ou ton médecin. Urgence : 15.</p>' : ''}
     <button class="primary block big" data-action="cy-save" style="margin-top:16px">Enregistrer</button>`;
 }
 
@@ -464,7 +471,7 @@ function cycleFoodCard(k = dk()) {
   if (!tips.length) return '';
   const C = cycleDay(k);
   return `<div class="card cy-food">
-    <div class="row between" style="margin-bottom:4px"><h2>${cyc().mode === 'meno' ? 'Ménopause et assiette' : 'Ton cycle et ton assiette'}</h2>${C && C.phase ? `<span class="pill" style="color:${PHASES[C.phase].color}">${esc(PHASES[C.phase].name)}</span>` : ''}</div>
+    <div class="row between" style="margin-bottom:4px"><h2>${{ meno: 'Ménopause et assiette', preg: 'Grossesse et assiette', post: 'Après bébé : ton assiette' }[cyc().mode] || 'Ton cycle et ton assiette'}</h2>${C && C.phase ? `<span class="pill" style="color:${PHASES[C.phase].color}">${esc(PHASES[C.phase].name)}</span>` : ''}</div>
     ${tips.slice(0, 3).map((t) => `<div class="cy-ft"><b>${esc(t.t)}</b><p class="small muted">${esc(t.p)}</p>
       ${t.key ? `<div class="cy-foods">${cyTop(t.key, 5).map((f) => `<span><b>${esc(f.n)}</b><small>${esc(f.por)} · ${cyAmt(t.key, f.v)}</small></span>`).join('')}</div>` : ''}
       ${t.key === 'fe' ? `<div class="cy-foods vc"><span class="cy-lab">+ vitamine C</span>${cyTop('vc', 3).map((f) => `<span><b>${esc(f.n)}</b><small>${esc(f.por)} · ${cyAmt('vc', f.v)}</small></span>`).join('')}</div>` : ''}</div>`).join('')}
@@ -482,6 +489,7 @@ function cycleSettingsHTML() {
         <label class="field"><span>Cycle habituel (jours)</span><input type="number" inputmode="numeric" min="15" max="60" data-cycle="len" value="${c.len || CY.len}"></label>
         <label class="field"><span>Règles (jours)</span><input type="number" inputmode="numeric" min="1" max="12" data-cycle="plen" value="${c.plen || CY.plen}"></label></div>
         <p class="small muted" style="margin-top:6px">Utilisés tant que moins de 2 cycles sont notés ; ensuite, Forme se base sur tes vrais cycles.</p>` : ''}
+      ${mamaSettingsHTML()}
       <div class="grid2" style="margin-top:12px"><button class="tinted" data-action="cycle-open">Mon cycle</button><button class="tinted" data-action="cycle-learn">Comprendre</button></div>
       <button class="plain block danger-text" data-action="cycle-wipe" style="margin-top:6px">Effacer les données du cycle</button>` : ''}`;
 }
@@ -518,9 +526,9 @@ const ACTIONS_CYCLE = {
     closeSheet(); render();
     toast(cycleRough(d.k) ? 'Noté. Une version douce de ta séance t\'attend' : 'Ressenti noté');
   },
-  'cycle-open': () => openCycle(),
-  'cycle-learn': () => openLearn(),
-  'cycle-mode': (el) => { cyc().mode = el.dataset.v; save(); render(); },
+  'cycle-open': () => (mamaOn() ? openMama() : openCycle()),
+  'cycle-learn': () => (mamaOn() ? openMamaLearn() : openLearn()),
+  'cycle-mode': (el) => { cyc().mode = el.dataset.v; mamaEnter(el.dataset.v); save(); render(); },
   'cycle-wipe': () => {
     if (!confirm('Effacer toutes les données du cycle (règles, ressentis) ? Action irréversible.')) return;
     S.cycle = { on: false }; save(); render(); toast('Données du cycle effacées');

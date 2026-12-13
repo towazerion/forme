@@ -9,7 +9,7 @@
 
 const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne, avec VERSION dans sw.js). */
-const APP_VERSION = '0.8.0';
+const APP_VERSION = '0.8.1';
 const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 const $ = (s) => document.querySelector(s);
@@ -642,7 +642,7 @@ function sportKcal(sport, minutes, intensity = 'mid', bodyKg = weightStatus().no
 }
 const metKcalNet = (met, bodyKg, minutes) => Math.max(0, Math.round((met - 1) * bodyKg * minutes / 60));
 /** Objectif de calories d'un jour : la base + ce que les activités en plus ont brûlé. */
-const kcalGoalOf = (d) => S.settings.kcal + actKcalOf(d);
+const kcalGoalOf = (d) => (typeof mamaKcal === 'function' ? mamaKcal(d) ?? S.settings.kcal : S.settings.kcal) + actKcalOf(d);   // grossesse, allaitement : js/mama.js
 
 function foodStatus(d) {
   if (S.food[d]) return S.food[d];
@@ -674,6 +674,13 @@ function foodWeek(k = dk()) {
 function nutritionAdvice() {
   // cycle (js/cycle.js) : plus de règles depuis 3 mois = jamais de déficit proposé ; rétention d'eau = on ne juge pas la balance
   if (typeof cycleRedFlag === 'function' && cycleRedFlag()) return { tone: 'warn', text: 'Pas de règles depuis plus de 3 mois : parles-en à un médecin. Manger trop peu pour ce que l\'on dépense est une cause fréquente chez les sportives. Forme ne te proposera pas de baisser tes calories.', action: 'cycle-open', label: 'Voir mon cycle' };
+  // grossesse, début du post-partum, allaitement : calories fixées par js/mama.js, pas de conseil fondé sur la balance
+  if (typeof mamaKcal === 'function' && mamaKcal(dk()) != null) {
+    const g = pregGain();
+    if (g && g.gained > g.hi + 1) return { tone: 'info', text: `Ta prise de poids (${kg(g.gained)} kg) est au-dessus du repère à ce terme (${kg(g.lo)} à ${kg(g.hi)} kg). Parles-en à ta sage-femme : pas de régime pendant la grossesse.` };
+    if (g && g.gained < g.lo - 1) return { tone: 'info', text: `Ta prise de poids (${kg(g.gained)} kg) est sous le repère à ce terme (${kg(g.lo)} à ${kg(g.hi)} kg). Parles-en à ta sage-femme, et vérifie que tu manges assez pour ton activité.` };
+    return null;
+  }
   const adv = nutritionAdviceBase();
   if (adv?.action === 'kcal-down' && typeof cycleWater === 'function' && cycleWater()) return { tone: 'info', text: 'Ton poids monte, mais tu es dans les jours de rétention d\'eau (avant et au début des règles) : ce n\'est pas du gras. On refait le point après tes règles.' };
   return adv;

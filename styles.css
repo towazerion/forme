@@ -2095,3 +2095,27 @@ html.dark .cy-alert { color: #6fb1ff; } html.dark .cy-alert.warn { color: #ffb35
 .ob-period { margin-top: 10px; }
 .cy-water { display: flex; gap: 8px; align-items: flex-start; }
 .cy-water .ic { width: 16px; height: 16px; margin: 1px 0 0; flex: none; }
+/* v0.8.1 : démarrage (durée des règles), textes qui dépassaient sur petit écran */
+.ob-cy-steps { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.ob-cy-steps > div { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; border-radius: 16px; background: var(--fill); }
+.ob-cy-steps > div > span:first-child { font-size: 12.5px; font-weight: 650; color: var(--muted); }
+.ob-cy-steps .ob-step { gap: 2px; }
+.ob-cy-steps .ob-step b { font-size: 20px; min-width: 46px; }
+.ob-cy-steps .ob-step .icon { width: 34px; min-height: 34px; }
+.cy-acts .tinted { white-space: normal; line-height: 1.15; }
+.cy-flow button { padding-left: 4px; padding-right: 4px; font-size: 13px; min-width: 0; }
+.soft-offer { flex-wrap: wrap; }
+.soft-offer > .grow { flex: 1 1 170px; }
+.soft-offer .tinted { margin-left: auto; }
+.cy-foods { margin: 9px 0 0; padding: 0 0 2px; }
+.cy-modes .ob-choice small { white-space: normal; }
+/* v0.8.1 : grossesse et post-partum (js/mama.js) */
+.mama-card .cy-acts .tinted.on { color: var(--green-ink); }
+.mama-note { margin-top: 6px; }
+.mama-sn .linkish { background: none; border: 0; padding: 0; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.mama-list { margin: 0; padding-left: 18px; display: grid; gap: 7px; font-size: 14px; line-height: 1.35; }
+.mama-stages { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px; }
+.mama-stage { padding: 10px 8px; border-radius: 14px; background: var(--fill); opacity: .55; }
+.mama-stage.on { opacity: 1; box-shadow: inset 0 0 0 1.5px var(--cy, #f0abfc); }
+.mama-stage b { display: block; font-size: 13px; line-height: 1.2; }
+.mama-stage small { display: block; font-size: 11.5px; color: var(--muted); margin-top: 3px; }
