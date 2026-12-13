@@ -17,7 +17,10 @@ const CLOUD = { url: 'https://oqdaseaorgoovhmfyvpz.supabase.co', key: 'sb_publis
   // Vide : le bouton Google n'apparaît pas.
   google: '931958091302-dipbi9m0tdj4uk5al696utkmldtf4snb.apps.googleusercontent.com',
   // Connexion par code e-mail : il faut un service d'envoi (SMTP) réglé dans Supabase. Éteinte en attendant le domaine.
-  email: false };
+  email: false,
+  // Compte obligatoire ? Pour l'instant non (les testeurs sans compte Google ne sont pas bloqués) : l'écran de connexion
+  // propose « Continuer sans compte », et seules les fonctions en ligne (amis, sauvegarde) demandent un compte.
+  required: false };
 const CLOUD_STORE = 'forme.cloud';
 const cloudOn = () => !!(CLOUD.url && CLOUD.key);
 

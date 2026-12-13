@@ -1,6 +1,6 @@
 # Mode en ligne : mise en route Supabase
 
-Le projet est branché (`CLOUD` dans `js/cloud.js`). Le compte est obligatoire : l'app s'ouvre sur l'écran de connexion tant qu'on n'est pas connecté.
+Le projet est branché (`CLOUD` dans `js/cloud.js`). L'app s'ouvre sur l'écran de connexion ; pour l'instant on peut continuer sans compte (`CLOUD.required`), seules les fonctions en ligne en demandent un.
 
 ## Ce qui est prêt
 - `supabase/schema.sql` : tables, règles d'accès, fonctions d'écriture. Vérifié sur Postgres (PGlite) : amis, fil, encouragements, relances, blocage, défis d'équipe, sauvegarde, suppression de compte, accès interdits. **Rejouer le fichier entier après chaque mise à jour** : il n'efface rien.

@@ -82,6 +82,11 @@ function onlineSumLine() {
 /* =========================================================
    Accueil : une seule ligne, la plus utile
    ========================================================= */
+/** Sans compte : un seul appel discret sur l'accueil, une fois quelques séances faites. */
+function onlineHomeInvite() {
+  if (!cloudOn() || cloudUser() || CLOUD.required || !(CLOUD.google || CLOUD.email) || S.sessions.length < 2 || S.settings.socialHide) return '';
+  return `<button class="ch-line soc-line" data-action="fr-signin">${ic('users')}<span class="grow">Entraîne-toi avec un ami</span>${ic('chevR', 'chev')}</button>`;
+}
 function onlineHomeLine() {
   const c = cloudUser() && cloudCache();
   if (!c) return '';
@@ -106,7 +111,14 @@ function onlineHomeLine() {
    ========================================================= */
 function onlineCard() {
   if (!cloudOn()) return '';
-  if (!cloudUser()) return '';
+  if (!cloudUser()) {
+    return `<div class="card social-card soc-join">
+      <div class="soc-join-h">${ic('users')}<b>Entraîne-toi avec tes amis</b></div>
+      <p class="small muted">Avec un compte : tes amis voient quand tu t'entraînes et t'encouragent, vous lancez des défis ensemble, et tes données sont sauvegardées si tu changes de téléphone.</p>
+      <button class="primary block" data-action="fr-signin">Créer mon compte</button>
+      <p class="small muted center soc-fine">Tes charges, ton poids, tes repas et ton cycle ne sont jamais montrés à tes amis.</p>
+    </div>`;
+  }
   const c = cloudCache(), me = cloudUser().id;
   // ce qui est affiché ici compte comme vu (la ligne de l'accueil se tait jusqu'à la prochaine nouveauté)
   { const o = cloudState(); o.seenAt = new Date().toISOString(); cloudPut(o); }
@@ -179,8 +191,12 @@ function openFriend(id) {
    après une déconnexion, ou pour les anciens utilisateurs qui n'en avaient pas). La présentation vient après. */
 const signInWays = () => ({ google: !!CLOUD.google, email: !!CLOUD.email });
 // sans aucun moyen de connexion réglé (Google ni e-mail), l'app reste utilisable : on ne bloque jamais sans issue
-const gateNeeded = () => cloudOn() && (!!CLOUD.google || !!CLOUD.email) && !cloudUser();
+// Compte facultatif (CLOUD.required faux) : l'écran vient d'office une fois ; « Continuer sans compte » le range,
+// et on le rouvre depuis Profil (UI.gateOpen).
+const gateNeeded = () => cloudOn() && (!!CLOUD.google || !!CLOUD.email) && !cloudUser()
+  && (CLOUD.required || UI.gateOpen || !cloudState().skip);
 function openSignIn(step = 'email') {
+  if (!cloudUser()) UI.gateOpen = true;
   UI.gate = UI.gate || { step: 'new' };
   if (step === 'code') UI.gate.step = 'code';
   else if (UI.gate.step === 'code') UI.gate.step = UI.gate.prev || 'new';
@@ -207,6 +223,7 @@ function gateHTML() {
     return `<h2 class="ob-title" id="gate-title">${title}</h2>
       <p class="ob-text">${esc(text)}</p>
       <div class="gate-google" id="g-btn"></div>
+      ${gateSkipHTML()}
       <p class="small muted gate-fine">Forme ne reçoit de Google que ton prénom et ton adresse e-mail. Tes charges, ton poids, tes repas et ton cycle ne sont jamais montrés à tes amis. <a href="confidentialite.html" target="_blank" rel="noopener">Confidentialité</a></p>`;
   }
   return `<h2 class="ob-title" id="gate-title">${title}</h2>
@@ -216,7 +233,14 @@ function gateHTML() {
     <label class="field"><span>Ton e-mail</span><input id="si-email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" value="${esc(si.email || '')}"></label>
     <button class="primary block big" data-action="si-send">Recevoir mon code</button>
     <button class="plain block gate-alt" data-action="${old ? 'gate-new' : 'gate-old'}">${old ? 'Créer un compte' : 'J\'ai déjà un compte'}</button>
+    ${gateSkipHTML()}
     <p class="small muted gate-fine">Pas de mot de passe : un code à 6 chiffres arrive par e-mail. Tes charges, ton poids, tes repas et ton cycle ne sont jamais montrés à tes amis. <a href="confidentialite.html" target="_blank" rel="noopener">Confidentialité</a></p>`;
+}
+/** Compte facultatif : on peut passer (ou refermer l'écran si on l'a rouvert soi-même). */
+function gateSkipHTML() {
+  if (CLOUD.required) return '';
+  return UI.gateOpen && cloudState().skip ? '<button class="plain block gate-alt" data-action="gate-skip">Plus tard</button>'
+    : '<button class="plain block gate-alt gate-skip" data-action="gate-skip">Continuer sans compte</button>';
 }
 function renderGate() {
   let el = $('#gate');
@@ -288,7 +312,7 @@ async function signInDone() {
   try { r = await syncAfterSignIn(); } catch (e) { toast(cloudMsg(e)); }
   // téléphone d'un autre compte : l'écran de connexion reste par-dessus ses données jusqu'au choix
   if (r && r.other) { UI.gateHold = true; return openOtherPhone(r.backup); }
-  UI.gate = null; UI.signin = null; syncGate();
+  UI.gate = null; UI.signin = null; UI.gateOpen = false; syncGate();
   claimPhone();
   const o = cloudState();
   if (o.invite) {
@@ -357,7 +381,9 @@ function accountSummary() {
   return o.backupAt ? `sauvegardé ${agoTxt(o.backupAt)}` : esc(cloudUser().email || 'connecté');
 }
 function accountHTML() {
-  if (!cloudUser()) return '';
+  if (!cloudUser()) return `<p class="small muted" style="margin-bottom:10px">Un compte sauvegarde tes données et te permet de t'entraîner avec tes amis. Sans compte, tout reste sur ce téléphone.</p>
+    <button class="primary block" data-action="fr-signin">Créer mon compte ou me connecter</button>
+    <a class="small acc-privacy" href="confidentialite.html" target="_blank" rel="noopener">Règles de confidentialité</a>`;
   const o = cloudState(), p = o.profile || {};
   return `<div class="acc-line"><span class="small muted">E-mail</span><b>${esc(cloudUser().email || '')}</b></div>
     <label class="field" style="margin-top:8px"><span>Pseudo (visible par tes amis)</span><input data-cloud="name" maxlength="20" value="${esc(p.name || '')}"></label>
@@ -400,6 +426,11 @@ const ACTIONS_FRIENDS = {
   'fr-signin': () => openSignIn(),
   'si-back': () => openSignIn('email'),
   'gate-retry': () => renderGate(),
+  'gate-skip': () => {
+    const o = cloudState(); o.skip = true; cloudPut(o);
+    UI.gateOpen = false; UI.gate = null; syncGate();
+    if (!S.onboarded) { UI.ob = Math.max(UI.ob || 0, 1); renderOnboard(); }
+  },
   'gate-old': () => { UI.gate = { step: 'old' }; renderGate(); },
   'gate-new': () => { UI.gate = { step: 'new' }; renderGate(); },
   'si-send': async (el) => {

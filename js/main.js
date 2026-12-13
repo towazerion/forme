@@ -705,6 +705,7 @@ document.addEventListener('keydown', (e) => {
 function backTarget() {
   if (!$('#sheet').hidden) return () => closeSheet();
   if ($('#celebrate')) return () => closeCeleb();
+  if ($('#gate') && UI.gateOpen && cloudState().skip && !CLOUD.required) return () => ACTIONS['gate-skip']();
   if ($('#onboard') || $('#gate')) return null;
   if (S.active) return () => ACTIONS.quit();   // en séance : on demande avant de quitter
   if (UI.summary) return () => ACTIONS['summary-close']();

@@ -1263,6 +1263,11 @@ atest('compte obligatoire : écran tant qu\'on n\'est pas connecté ; téléphon
   expect(T.gateNeeded(), false, 'aucun moyen de connexion réglé : on ne bloque pas');
   T.CLOUD.google = 'id.apps.googleusercontent.com';
   expect(T.gateNeeded(), true);
+  store.set(T.CLOUD_STORE, JSON.stringify({ skip: true, queue: [] }));
+  expect(T.gateNeeded(), false, '« Continuer sans compte » : l\'écran ne revient pas tout seul');
+  T.CLOUD.required = true;
+  expect(T.gateNeeded(), true, 'compte obligatoire : on ne peut pas passer');
+  T.CLOUD.required = false;
   signedIn();
   expect(T.gateNeeded(), false);
   T.S.sessions = [{ id: 'a-lui', date: today, results: [] }]; T.S.owner = 'quelqu-un-d-autre';
