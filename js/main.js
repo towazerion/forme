@@ -142,6 +142,7 @@ function renderOnboard(soft = false) {
     </div>
     <div class="ob-dots">${OB_STEPS.slice(1).map((_, i) => `<i class="${i + 1 === k ? 'on' : i + 1 < k ? 'done' : ''}"></i>`).join('')}</div>
     <button class="primary block big" data-action="${last ? 'ob-end' : 'ob-next'}">${step === 'hello' ? 'On y va' : last ? 'C\'est parti' : 'Suivant'}</button>
+    ${step === 'hello' && !UI.obOpen && cloudOn() ? '<button class="plain block ob-account" data-action="ob-account">J\'ai déjà un compte</button>' : ''}
   </div>`;
   if (soft) { const card = el.querySelector('.ob-card'); card.classList.add('ob-soft'); card.scrollTop = keepScroll; }
   if (step === 'hello') mountLumi(el);
@@ -227,6 +228,8 @@ const ACTIONS = {
   'ob-tpl': (b) => { const d = UI.obP; d.openTpl = d.openTpl === +b.dataset.i ? null : +b.dataset.i; buzz(6); renderOnboard(true); },
   'ob-goalkg': (b) => { const d = UI.obP; d.goalKg = round1((d.goalKg ?? d.weight) + +b.dataset.d); buzz(6); renderOnboard(true); },
   'ob-end': () => obFinish(true),
+  // nouveau téléphone : on se connecte d'abord, la sauvegarde en ligne remplace la présentation
+  'ob-account': () => { openSignIn('email', 'Connecte-toi : tes données reviennent sur ce téléphone.'); $('#sheet').classList.add('top'); },
   'ob-skip': () => { UI.obP = obDraft(); obFinish(true); toast('Programme de départ créé : tout se règle dans Profil'); },
   'ob-close': () => { UI.ob = 0; UI.obP = null; UI.obOpen = false; renderOnboard(); },
   theme: (b) => { S.settings.theme = b.dataset.t; save(); applyTheme(true); buzz(8); render(); },
@@ -576,7 +579,7 @@ const ACTIONS = {
   },
 };
 
-Object.assign(ACTIONS, ACTIONS_SOCIAL);   // défis, amis, liens (social.js)
+Object.assign(ACTIONS, ACTIONS_SOCIAL, ACTIONS_FRIENDS);   // défis, liens (social.js) ; amis en ligne, compte (friends.js)
 Object.assign(ACTIONS, ACTIONS_CYCLE, ACTIONS_MAMA);    // cycle menstruel (cycle.js), grossesse et post-partum (mama.js)
 
 document.addEventListener('click', (ev) => {
@@ -630,6 +633,7 @@ document.addEventListener('change', (ev) => {
     return save();
   }
   if (t.dataset.remind) { remindCfg()[t.dataset.remind] = t.value; save(); return; }
+  if (t.dataset.cloud) return accountChange(t);   // compte en ligne (js/friends.js)
   if (t.dataset.mama) return mamaChange(t);   // grossesse, post-partum (js/mama.js)
   if (t.dataset.cycle) {   // réglages du cycle (Profil › Réglages › Cycle)
     const c = cyc(), k = t.dataset.cycle;
@@ -748,8 +752,8 @@ if (S.active) keepAwake(true);
 loadPhotos().then(() => { if (PHOTOS.length && UI.tab === 'progress' && !S.active) render(); });
 // Demande au navigateur de ne pas effacer les données de l'app pour faire de la place.
 navigator.storage?.persist?.().catch(() => {});
-// Mode en ligne (js/cloud.js) : ne fait rien tant que le projet Supabase n'est pas configuré.
-cloudBoot();
+// Mode en ligne (js/cloud.js, friends.js) : ne fait rien tant que le projet Supabase n'est pas configuré.
+onlineBoot();
 /* Mises à jour : l'app s'ouvre depuis le téléphone ; quand une nouvelle version est téléchargée,
    une barre propose « Mettre à jour » (on ne recharge jamais l'app sans le demander). */
 function showUpdate(worker) {

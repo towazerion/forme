@@ -279,6 +279,7 @@ function finishSession() {
   const lpAfter = rankState().lp;
   const badges = earnedBadges().filter((id) => !badgesBefore.includes(id));
   UI.summary = { name: a.name, changes, records, strength, badges, results, duration: Math.round((Date.now() - a.start) / 1000), next: nextTemplate()?.name, lpBefore, lpAfter };
+  onlineAfterSession(S.sessions[S.sessions.length - 1]);   // amis, défis en ligne (js/friends.js)
   const promo = rankKey(rankOf(lpAfter)) > rankKey(rankOf(lpBefore));
   if (!promo && records.length) { buzz([60, 60, 60, 60, 120]); beep(880, 0.12); setTimeout(() => beep(1175, 0.12), 130); setTimeout(() => beep(1568, 0.3), 260); }
   else if (!promo) { buzz([40, 50, 80]); beep(784, 0.1, 0.18); setTimeout(() => beep(1047, 0.22, 0.18), 120); }
@@ -344,6 +345,7 @@ function summaryView() {
     <div class="card"><h2 style="margin-bottom:6px">La prochaine fois</h2>
       ${s.changes.map((c, i) => `<div class="list-item stagger" style="--d:${500 + i * 90}ms"><span class="grow">${esc(c.name)}</span><span class="${c.up ? 'up' : 'muted'} small with-ic">${c.up ? ic('up') : ''}${esc(c.txt)}</span></div>`).join('') || '<p class="empty">Aucun changement.</p>'}
     </div>
+    ${onlineSumLine()}
     ${backupDue() ? backupCard() : ''}
     <div class="sum-actions"><button class="tinted with-ic" data-action="session-share" data-id="${S.sessions[S.sessions.length - 1]?.id || ''}">${ic('share')}Partager</button>
       <button class="primary big grow" data-action="summary-close">Terminer</button></div>`;

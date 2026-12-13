@@ -176,7 +176,7 @@ drop policy if exists "lire le fil de mes amis" on public.feed;
 create policy "lire le fil de mes amis" on public.feed for select to authenticated using (user_id = auth.uid() or public.is_friend(user_id));
 
 drop policy if exists "lire mes défis" on public.challenges;
-create policy "lire mes défis" on public.challenges for select to authenticated using (owner = auth.uid() or public.in_challenge(id));
+create policy "lire mes défis" on public.challenges for select to authenticated using (owner = auth.uid() or public.in_challenge(id) or public.is_friend(owner));
 
 drop policy if exists "lire les scores de mes défis" on public.challenge_members;
 create policy "lire les scores de mes défis" on public.challenge_members for select to authenticated using (public.in_challenge(challenge_id));
@@ -224,6 +224,7 @@ begin
 end $$;
 
 -- Mon résumé chiffré. Seules ces clés sont gardées : même liste que SUMMARY_KEYS dans js/cloud.js.
+-- Aucune charge (ni tonnage, ni force max) : les amis voient la régularité, pas ce qu'on soulève.
 create or replace function public.put_summary(p_data jsonb) returns void
 language plpgsql security definer set search_path = '' as $$
 declare me uuid := public.me(); clean jsonb;
@@ -231,7 +232,7 @@ begin
   if not exists (select 1 from public.profiles where id = me) then raise exception 'no_profile'; end if;
   if jsonb_typeof(p_data) is distinct from 'object' then raise exception 'bad_data'; end if;
   select coalesce(jsonb_object_agg(key, value), '{}'::jsonb) into clean from jsonb_each(p_data)
-    where key = any (array['lp', 'total', 'm28', 'ws', 'vol', 'rec', 'bd', 'top']);
+    where key = any (array['lp', 'total', 'm28', 'ws', 'rec', 'bd', 'last']);
   if pg_column_size(clean) > 4000 then raise exception 'too_big'; end if;
   insert into public.summaries (user_id, data, updated_at) values (me, clean, now())
     on conflict (user_id) do update set data = excluded.data, updated_at = now();
@@ -245,6 +246,7 @@ begin
   select id, name into other, other_name from public.profiles where code = upper(btrim(coalesce(p_code, '')));
   if other is null then raise exception 'unknown_code'; end if;
   if other = me then raise exception 'own_code'; end if;
+  if exists (select 1 from public.blocks where (a = me and b = other) or (a = other and b = me)) then raise exception 'unknown_code'; end if;
   update public.friendships set status = 'accepted' where a = other and b = me;
   if found then return other_name; end if;
   if (select count(*) from public.friendships where a = me and status = 'pending') >= 30 then raise exception 'too_many'; end if;
@@ -273,22 +275,25 @@ begin
 end $$;
 
 -- Une ligne de fil. 30 par jour au plus ; les miennes de plus de 90 jours partent au passage.
-create or replace function public.post_event(p_kind text, p_data jsonb) returns void
+drop function if exists public.post_event(text, jsonb);
+create or replace function public.post_event(p_kind text, p_data jsonb) returns bigint
 language plpgsql security definer set search_path = '' as $$
-declare me uuid := public.me();
+declare me uuid := public.me(); new_id bigint;
 begin
   if (select count(*) from public.feed where user_id = me and created_at > now() - interval '1 day') >= 30 then raise exception 'too_many'; end if;
   delete from public.feed where user_id = me and created_at < now() - interval '90 days';
-  insert into public.feed (user_id, kind, data) values (me, p_kind, coalesce(p_data, '{}'::jsonb));
+  insert into public.feed (user_id, kind, data) values (me, p_kind, coalesce(p_data, '{}'::jsonb)) returning id into new_id;
+  return new_id;
 end $$;
 
 -- Défis : je crée (ou je reprends) un défi de l'app et j'y entre.
-create or replace function public.put_challenge(p_id text, p_t text, p_g numeric, p_s date, p_e date, p_n text, p_x text) returns void
+drop function if exists public.put_challenge(text, text, numeric, date, date, text, text);
+create or replace function public.put_challenge(p_id text, p_t text, p_g numeric, p_s date, p_e date, p_n text, p_x text, p_team boolean default false) returns void
 language plpgsql security definer set search_path = '' as $$
 declare me uuid := public.me();
 begin
   if (select count(*) from public.challenge_members where user_id = me) >= 50 then raise exception 'too_many'; end if;
-  insert into public.challenges (id, owner, t, g, s, e, n, x) values (p_id, me, p_t, p_g, p_s, p_e, btrim(p_n), btrim(coalesce(p_x, '')))
+  insert into public.challenges (id, owner, t, g, s, e, n, x, team) values (p_id, me, p_t, p_g, p_s, p_e, btrim(p_n), btrim(coalesce(p_x, '')), coalesce(p_team, false))
     on conflict (id) do nothing;
   if not exists (select 1 from public.challenges where id = p_id and (owner = me or public.is_friend(owner))) then raise exception 'not_allowed'; end if;
   insert into public.challenge_members (challenge_id, user_id) values (p_id, me) on conflict do nothing;
@@ -412,6 +417,153 @@ begin
 end $$;
 
 /* =========================================================
+   Version 2 (social v1 de l'app) : sauvegarde, encouragements, relances, blocages, défis collectifs, invitations.
+   Ajouts seulement : rejouer le fichier entier met à jour un projet existant sans rien perdre.
+   ========================================================= */
+
+alter table public.challenges add column if not exists team boolean not null default false;   -- défi collectif : on additionne les scores
+alter table public.profiles add column if not exists invited_by uuid references public.profiles (id) on delete set null;
+
+-- Sauvegarde du téléphone. « data » : entraînement, nutrition, réglages (chiffré par le serveur, lisible par le service).
+-- « vault » : cycle, grossesse et post-partum, chiffrés SUR LE TÉLÉPHONE avec le code de récupération : illisibles ici.
+create table if not exists public.backups (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  data jsonb not null check (jsonb_typeof(data) = 'object'),
+  vault text check (vault is null or (char_length(vault) < 2000000 and vault ~ '^[A-Za-z0-9_.-]+$')),
+  app text not null default '' check (char_length(app) <= 20),
+  updated_at timestamptz not null default now()
+);
+
+-- Encouragements en un geste sur une ligne du fil (pas de texte libre : rien à modérer).
+create table if not exists public.cheers (
+  event_id bigint not null references public.feed (id) on delete cascade,
+  from_user uuid not null references public.profiles (id) on delete cascade,
+  to_user uuid not null references public.profiles (id) on delete cascade,
+  kind text not null check (kind in ('bravo', 'force', 'feu')),
+  created_at timestamptz not null default now(),
+  primary key (event_id, from_user)
+);
+create index if not exists cheers_to on public.cheers (to_user, created_at desc);
+
+-- « Motiver » un ami : une fois par jour et par ami.
+create table if not exists public.nudges (
+  id bigint generated always as identity primary key,
+  from_user uuid not null references public.profiles (id) on delete cascade,
+  to_user uuid not null references public.profiles (id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+create index if not exists nudges_to on public.nudges (to_user, created_at desc);
+create index if not exists nudges_from on public.nudges (from_user, created_at desc);
+
+-- a a bloqué b : plus d'amitié, plus de demande possible dans un sens ni dans l'autre.
+create table if not exists public.blocks (
+  a uuid not null references public.profiles (id) on delete cascade,
+  b uuid not null references public.profiles (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (a, b),
+  check (a <> b)
+);
+
+alter table public.backups enable row level security;
+alter table public.cheers enable row level security;
+alter table public.nudges enable row level security;
+alter table public.blocks enable row level security;
+
+drop policy if exists "lire ma sauvegarde" on public.backups;
+create policy "lire ma sauvegarde" on public.backups for select to authenticated using (user_id = auth.uid());
+drop policy if exists "lire les encouragements" on public.cheers;
+create policy "lire les encouragements" on public.cheers for select to authenticated
+  using (to_user = auth.uid() or from_user = auth.uid() or public.is_friend(to_user));
+drop policy if exists "lire mes relances" on public.nudges;
+create policy "lire mes relances" on public.nudges for select to authenticated using (auth.uid() in (to_user, from_user));
+drop policy if exists "lire mes blocages" on public.blocks;
+create policy "lire mes blocages" on public.blocks for select to authenticated using (a = auth.uid());
+
+revoke all on public.backups, public.cheers, public.nudges, public.blocks from anon, authenticated;
+grant select on public.backups, public.cheers, public.nudges, public.blocks to authenticated;
+
+-- Ma sauvegarde (remplace la précédente). Renvoie l'heure enregistrée.
+-- p_vault : la partie chiffrée ; '' l'efface ; null garde celle déjà en ligne (téléphone qui n'a pas encore le code).
+create or replace function public.put_backup(p_data jsonb, p_vault text, p_app text) returns timestamptz
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); t timestamptz := now();
+begin
+  if jsonb_typeof(p_data) is distinct from 'object' then raise exception 'bad_data'; end if;
+  if pg_column_size(p_data) > 3000000 then raise exception 'too_big'; end if;
+  insert into public.backups (user_id, data, vault, app, updated_at) values (me, p_data, nullif(p_vault, ''), left(coalesce(p_app, ''), 20), t)
+    on conflict (user_id) do update set data = excluded.data, app = excluded.app, updated_at = t,
+      vault = case when p_vault is null then public.backups.vault else nullif(p_vault, '') end;
+  return t;
+end $$;
+
+-- Retirer une de mes lignes du fil (« ne pas partager cette séance ») : repérée par l'identifiant local « u ».
+create or replace function public.delete_event(p_u text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me();
+begin
+  delete from public.feed where user_id = me and data ->> 'u' = p_u;
+end $$;
+
+-- Encourager (ou retirer son encouragement si on touche le même). Seulement sur le fil d'un ami.
+create or replace function public.cheer(p_event bigint, p_kind text) returns text
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); owner uuid; was text;
+begin
+  select user_id into owner from public.feed where id = p_event;
+  if owner is null then raise exception 'not_allowed'; end if;
+  if owner = me or not public.is_friend(owner) then raise exception 'not_allowed'; end if;
+  if p_kind not in ('bravo', 'force', 'feu') then raise exception 'bad_data'; end if;
+  select kind into was from public.cheers where event_id = p_event and from_user = me;
+  if was = p_kind then
+    delete from public.cheers where event_id = p_event and from_user = me;
+    return null;
+  end if;
+  if (select count(*) from public.cheers where from_user = me and created_at > now() - interval '1 day') >= 200 then raise exception 'too_many'; end if;
+  insert into public.cheers (event_id, from_user, to_user, kind) values (p_event, me, owner, p_kind)
+    on conflict (event_id, from_user) do update set kind = excluded.kind, created_at = now();
+  return p_kind;
+end $$;
+
+-- Motiver un ami : une fois par jour. Les relances de plus de 30 jours partent au passage.
+create or replace function public.nudge(p_other uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me();
+begin
+  if not public.is_friend(p_other) then raise exception 'not_allowed'; end if;
+  if exists (select 1 from public.nudges where from_user = me and to_user = p_other and created_at > now() - interval '20 hours') then raise exception 'too_many'; end if;
+  delete from public.nudges where created_at < now() - interval '30 days' and (from_user = me or to_user = me);
+  insert into public.nudges (from_user, to_user) values (me, p_other);
+end $$;
+
+-- Bloquer : l'amitié et les demandes disparaissent, et plus aucune demande n'est possible entre nous.
+create or replace function public.block_user(p_other uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me();
+begin
+  if p_other = me then raise exception 'not_allowed'; end if;
+  delete from public.friendships where (a = me and b = p_other) or (a = p_other and b = me);
+  delete from public.nudges where (from_user = p_other and to_user = me);
+  insert into public.blocks (a, b) values (me, p_other) on conflict do nothing;
+end $$;
+create or replace function public.unblock_user(p_other uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me();
+begin
+  delete from public.blocks where a = me and b = p_other;
+end $$;
+
+-- Arrivé par le lien d'invitation d'un ami : on note qui a invité (pour savoir si les invitations marchent).
+-- Seulement dans les 2 jours qui suivent la création du compte, et une seule fois.
+create or replace function public.set_inviter(p_code text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); other uuid;
+begin
+  select id into other from public.profiles where code = upper(btrim(coalesce(p_code, '')));
+  if other is null or other = me then return; end if;
+  update public.profiles set invited_by = other where id = me and invited_by is null and created_at > now() - interval '2 days';
+end $$;
+
+/* =========================================================
    Droits d'appel : seulement les comptes connectés, seulement ces fonctions.
    ========================================================= */
 revoke execute on all functions in schema public from public, anon, authenticated;
@@ -420,8 +572,10 @@ grant execute on function
   public.shares_challenge(uuid), public.can_see_profile(uuid), public.can_see_summary(uuid), public.me(),
   public.set_profile(text), public.put_summary(jsonb), public.request_friend(text), public.respond_friend(uuid, boolean),
   public.remove_friend(uuid), public.post_event(text, jsonb),
-  public.put_challenge(text, text, numeric, date, date, text, text), public.join_challenge(text), public.set_score(text, numeric),
+  public.put_challenge(text, text, numeric, date, date, text, text, boolean), public.join_challenge(text), public.set_score(text, numeric),
   public.leave_challenge(text), public.create_guild(text), public.join_guild(text), public.leave_guild(uuid),
-  public.kick_member(uuid, uuid), public.rename_guild(uuid, text), public.report(uuid, uuid, text), public.delete_me()
+  public.kick_member(uuid, uuid), public.rename_guild(uuid, text), public.report(uuid, uuid, text), public.delete_me(),
+  public.put_backup(jsonb, text, text), public.delete_event(text), public.cheer(bigint, text), public.nudge(uuid),
+  public.block_user(uuid), public.unblock_user(uuid), public.set_inviter(text)
 to authenticated;
 -- new_code() reste interne (appelée par les fonctions ci-dessus, qui tournent avec les droits du propriétaire).

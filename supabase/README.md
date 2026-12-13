@@ -1,22 +1,25 @@
 # Mode en ligne : mise en route Supabase
 
-Tout est prêt côté code, mais **rien n'est actif** tant que `CLOUD.url` et `CLOUD.key` sont vides dans `js/cloud.js`. L'app reste alors 100 % locale, comme aujourd'hui.
+Le projet est branché (`CLOUD` dans `js/cloud.js`). Sans compte, l'app reste 100 % locale ; le compte est facultatif.
 
 ## Ce qui est prêt
-- `supabase/schema.sql` : tables, règles d'accès, fonctions d'écriture. Vérifié sur Postgres 17 : 27 scénarios (amis, fil, défis, guildes, suppression de compte, accès interdits).
-- `js/cloud.js` : connexion par code e-mail, envoi du résumé, file d'envoi hors ligne, lecture des amis, du fil, des défis et des guildes. Testé dans `tests/run.js`.
-- **Pas encore fait** : les écrans (se connecter, ajouter un ami, fil, guildes). Ils viendront une fois le projet créé et les fonctions choisies.
+- `supabase/schema.sql` : tables, règles d'accès, fonctions d'écriture. Vérifié sur Postgres (PGlite) : amis, fil, encouragements, relances, blocage, défis d'équipe, sauvegarde, suppression de compte, accès interdits. **Rejouer le fichier entier après chaque mise à jour** : il n'efface rien.
+- `js/cloud.js` (connexion, file d'envoi), `js/sync.js` (sauvegarde, chiffrement), `js/friends.js` (écrans). Testés dans `tests/run.js`.
+- Pas encore d'écran pour les guildes (le schéma les prévoit).
 
 ## Ce qui part en ligne, et rien d'autre
 | Donnée | Qui la voit |
 |---|---|
-| Prénom, code ami | Moi, mes amis, les demandes en cours, les membres de mes guildes et de mes défis |
-| Résumé chiffré (rang, séances, régularité, tonnage, records, badges, 6 meilleures forces) | Moi, mes amis, les membres de mes guildes |
-| Lignes de fil (« Push, 50 min, 12 t, 1 record ») | Moi et mes amis |
-| Défis et scores | Les participants |
+| Pseudo, code ami | Moi, mes amis, les demandes en cours, les membres de mes guildes et de mes défis |
+| Résumé (rang, séances, régularité, records, badges, date de la dernière séance) | Moi, mes amis, les membres de mes guildes |
+| Lignes de fil (« Push, 50 min, 16 séries, 1 record ») et encouragements | Moi et mes amis |
+| Relances « Motiver » | L'ami concerné |
+| Défis et scores | Les participants (et les amis de celui qui l'a lancé, pour le rejoindre) |
+| Sauvegarde : entraînement, nutrition, réglages | Moi seul (lisible techniquement par le service) |
+| Sauvegarde : cycle, grossesse, post-partum | Personne : chiffré sur le téléphone avec le code de récupération |
 | Adresse e-mail | Personne (seulement Supabase, pour envoyer le code) |
 
-Jamais : le détail des séances, les charges, le poids du corps, les repas, les mensurations, les photos.
+Jamais montré aux amis : les charges, le tonnage, le poids du corps, les repas, les mensurations, les photos, le cycle. Les photos ne partent pas du tout.
 
 ## Créer le projet (environ 10 minutes)
 1. Créer un compte sur supabase.com, puis **New project** :

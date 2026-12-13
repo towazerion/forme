@@ -1,5 +1,5 @@
 'use strict';
-/* Forme · cloud.js : comptes et social en ligne (Supabase). EN PRÉPARATION : pas encore branché à l'écran.
+/* Forme · cloud.js : comptes et social en ligne (Supabase) : la connexion au serveur. Les écrans sont dans friends.js, la sauvegarde dans sync.js.
    Tant que CLOUD.url et CLOUD.key sont vides, rien ne part du téléphone : l'app reste 100 % locale.
    Pas de bibliothèque : on parle directement aux API de Supabase (Auth et REST) avec fetch. Ça marche pareil
    dans le navigateur et, plus tard, dans l'app emballée par Capacitor.
@@ -12,12 +12,14 @@
 
 /** Adresse du projet et clé publique (« anon » ou « publishable ») : Supabase › Project Settings › API.
     Elles sont publiques par nature : la sécurité vient des règles du schéma, pas du secret de la clé. */
-const CLOUD = { url: '', key: '' };
+const CLOUD = { url: 'https://oqdaseaorgoovhmfyvpz.supabase.co', key: 'sb_publishable_iwXBjA2jBN4RSPFJe_J8vg_9Gduyy-k' };
 const CLOUD_STORE = 'forme.cloud';
 const cloudOn = () => !!(CLOUD.url && CLOUD.key);
 
-/** Ce qui part pour le résumé : des totaux, rien d'autre. Même liste dans put_summary (supabase/schema.sql). */
-const SUMMARY_KEYS = ['lp', 'total', 'm28', 'ws', 'vol', 'rec', 'bd', 'top'];
+/** Ce qui part pour le résumé vu par les amis : rang, régularité, records, badges, date de la dernière séance.
+    Aucune charge (ni tonnage, ni force max) : celles-là ne partent que dans un lien « Mon résumé » envoyé soi-même.
+    Le serveur n'accepte de toute façon que les clés de put_summary (supabase/schema.sql). */
+const SUMMARY_KEYS = ['lp', 'total', 'm28', 'ws', 'rec', 'bd', 'last'];
 function cloudSummary(p = profileSummary()) {
   const o = {};
   for (const k of SUMMARY_KEYS) if (p[k] !== undefined) o[k] = p[k];
@@ -56,6 +58,9 @@ const CLOUD_MSG = {
   unknown_challenge: 'Ce défi n\'existe plus.',
   challenge_over: 'Ce défi est terminé.',
   rate_limit: 'Trop d\'essais. Patiente une minute.',
+  bad_rc: 'Code de récupération incorrect. Vérifie chaque caractère.',
+  no_vault: 'Rien de chiffré dans ta sauvegarde en ligne.',
+  too_big: 'Sauvegarde trop lourde pour être envoyée.',
 };
 const cloudMsg = (e) => CLOUD_MSG[e?.code] || 'Le serveur ne répond pas comme prévu.';
 function cloudCode(status, data) {
@@ -102,7 +107,7 @@ function cloudSendCode(email) {
 async function cloudVerify(email, code, name = myName()) {
   const d = await cloudFetch('/auth/v1/verify', { method: 'POST', body: { type: 'email', email: cleanEmail(email), token: String(code || '').replace(/\D/g, '') }, auth: false });
   cloudSaveSession(d);
-  const p = await cloudRpc('set_profile', { p_name: String(name || 'Moi').slice(0, 20) });
+  const p = await cloudRpc('set_profile', { p_name: cleanStr(name || 'Moi', 20) || 'Moi' });
   const o = cloudState(); o.profile = p; cloudPut(o);
   cloudPushSummary();
   return p;
@@ -131,10 +136,12 @@ async function cloudToken() {
   }
   return cloudRefreshing;
 }
-/** Oublie la session sur ce téléphone (la file d'envoi aussi : elle appartenait à ce compte). */
+/** Oublie la session sur ce téléphone, et tout ce qui appartenait à ce compte : file d'envoi, code de récupération
+    (un autre compte connecté ensuite ne doit jamais chiffrer avec), état de la sauvegarde. */
 function cloudForget() {
   const o = cloudState();
-  delete o.session; delete o.profile; delete o.cache; o.queue = [];
+  for (const k of ['session', 'profile', 'cache', 'rc', 'rcAck', 'vaultLocked', 'backupAt', 'backupErr', 'seenAt', 'sharedOnce', 'restoring']) delete o[k];
+  o.queue = [];
   cloudPut(o);
 }
 async function cloudSignOut() {
@@ -184,21 +191,34 @@ function cloudFlush() {
 /* ---------- Ce que l'app envoie ---------- */
 const cloudPushSummary = () => cloudQueue('put_summary', { p_data: cloudSummary() }, 'summary');
 
-/** Ligne de fil après une séance : son nom et des totaux. Ni les charges, ni le détail des exercices. */
+/** Ligne de fil après une séance : son nom, sa durée, le nombre de séries et de records. Jamais les charges
+    ni le détail des exercices. « u » : l'identifiant de la séance sur le téléphone (pour pouvoir la retirer). */
 function cloudSessionEvent(s) {
   if (!s) return null;
-  const min = Math.max(1, Math.round((s.duration || 0) / 60));
-  if (s.cardio) return { kind: 'cardio', data: { n: cleanStr(s.name, 40), min, km: s.cardio.km ? round1(s.cardio.km) : undefined } };
-  return { kind: 'session', data: { n: cleanStr(s.name, 40), min, t: round1(sessionVolume(s) / 1000), rec: sessionRecords(s) } };
+  const min = Math.max(1, Math.round((s.duration || 0) / 60)), u = String(s.id || '').slice(0, 24);
+  if (s.cardio) return { kind: 'cardio', data: { n: cleanStr(s.name, 40), min, km: s.cardio.km ? round1(s.cardio.km) : undefined, u } };
+  return { kind: 'session', data: { n: cleanStr(s.name, 40), min, sets: sessionSets(s), rec: sessionRecords(s), u } };
 }
 function cloudPostSession(s) {
   const ev = cloudSessionEvent(s);
-  return ev ? cloudQueue('post_event', { p_kind: ev.kind, p_data: ev.data }) : false;
+  return ev ? cloudQueue('post_event', { p_kind: ev.kind, p_data: ev.data }, `ev:${ev.data.u}`) : false;
+}
+/** « Ne pas partager » : encore dans la file → on l'en retire ; déjà parti → on demande au serveur de l'effacer. */
+function cloudUnpost(id) {
+  const o = cloudState(), key = `ev:${String(id).slice(0, 24)}`, before = o.queue.length;
+  o.queue = o.queue.filter((q) => q.key !== key);
+  cloudPut(o);
+  if (o.queue.length < before) return true;
+  return cloudQueue('delete_event', { p_u: String(id).slice(0, 24) }, `del:${key}`);
 }
 /** Défis : le défi lui-même (une fois), puis mon score (remplacé à chaque envoi). */
 function cloudPushChallenge(c) {
-  if (!cloudQueue('put_challenge', { p_id: c.id, p_t: c.t, p_g: c.g, p_s: c.s, p_e: c.e, p_n: c.n, p_x: c.x || '' }, `ch:${c.id}`)) return false;
+  if (!cloudQueue('put_challenge', { p_id: c.id, p_t: c.t, p_g: c.g, p_s: c.s, p_e: c.e, p_n: c.n, p_x: c.x || '', p_team: !!c.team }, `ch:${c.id}`)) return false;
   return cloudQueue('set_score', { p_id: c.id, p_value: challengeValue(c) }, `score:${c.id}`);
+}
+/** Mes scores de défis en ligne, après une séance (seulement les défis déjà envoyés). */
+function cloudPushScores() {
+  for (const c of social().challenges) if (c.online && dk() <= addDays(c.e, 1)) cloudQueue('set_score', { p_id: c.id, p_value: challengeValue(c) }, `score:${c.id}`);
 }
 
 /* ---------- Ce que l'app lit ---------- */
@@ -231,6 +251,35 @@ const cloudFeed = (limit = 50) => cloudGet('feed', `select=id,user_id,kind,data,
 /** Classement d'un défi : [{ user_id, value, updated_at }], du meilleur au moins bon. */
 const cloudBoard = (id) => cloudGet('challenge_members', `select=user_id,value,updated_at&challenge_id=eq.${encodeURIComponent(id)}&order=value.desc`);
 const cloudJoinChallenge = (id) => cloudRpc('join_challenge', { p_id: id });
+/** Encouragements visibles : reçus, donnés, et ceux des autres sur le fil de mes amis. */
+const cloudCheers = () => cloudGet('cheers', 'select=event_id,from_user,to_user,kind,created_at&order=created_at.desc&limit=500');
+const cloudCheer = (eventId, kind) => cloudRpc('cheer', { p_event: eventId, p_kind: kind });
+/** Relances reçues et envoyées (30 derniers jours au plus, nettoyées par le serveur). */
+const cloudNudges = () => cloudGet('nudges', 'select=id,from_user,to_user,created_at&order=created_at.desc&limit=100');
+const cloudNudge = (id) => cloudRpc('nudge', { p_other: id });
+const cloudBlock = (id) => cloudRpc('block_user', { p_other: id });
+/** Défis en ligne que je peux voir : les miens, ceux où je suis, ceux lancés par mes amis. */
+const cloudChallenges = () => cloudGet('challenges', 'select=id,owner,t,g,s,e,n,x,team,created_at&order=e.desc&limit=100');
+const cloudMembers = () => cloudGet('challenge_members', 'select=challenge_id,user_id,value,updated_at&limit=1000');
+
+/** Tout ce que l'écran Amis montre, en une fois, gardé en cache pour l'affichage hors ligne. */
+async function cloudRefresh() {
+  const me = cloudUser()?.id;
+  if (!me) throw new CloudError(401, 'not_signed_in');
+  const [links, people, sums, feed, cheers, nudges, chs, members] = await Promise.all([
+    cloudGet('friendships', 'select=a,b,status,created_at'),
+    cloudGet('profiles', 'select=id,name,code'),
+    cloudGet('summaries', 'select=user_id,data,updated_at'),
+    cloudFeed(60), cloudCheers(), cloudNudges(), cloudChallenges(), cloudMembers(),
+  ]);
+  const cache = { friends: cloudFriendList(me, links, people, sums), names: Object.fromEntries((people || []).map((p) => [p.id, p.name])),
+    me: (people || []).find((p) => p.id === me) || cloudState().profile || null,
+    feed: feed || [], cheers: cheers || [], nudges: nudges || [], challenges: chs || [], members: members || [], at: Date.now() };
+  const o = cloudState(); o.cache = cache; if (cache.me) o.profile = cache.me; cloudPut(o);
+  return cache;
+}
+const cloudCache = () => cloudState().cache || null;
+
 /* Guildes */
 const cloudGuilds = () => cloudGet('guilds', 'select=id,name,code,owner,created_at&order=created_at');
 const cloudGuildMembers = (id) => cloudGet('guild_members', `select=user_id,role,joined_at&guild_id=eq.${encodeURIComponent(id)}&order=joined_at`);

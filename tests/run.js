@@ -20,7 +20,7 @@ const ctx = {
   localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) },
   document: stub, navigator: {}, location: { protocol: 'file:', reload() {} }, indexedDB: stub, matchMedia: () => ({ matches: false }),
   confirm: () => true, alert: () => {}, fetch: () => Promise.reject(new Error('hors ligne')),
-  TextEncoder, TextDecoder, btoa, atob, Uint8Array,
+  TextEncoder, TextDecoder, btoa, atob, Uint8Array, crypto: globalThis.crypto,
   getComputedStyle: () => ({ getPropertyValue: () => '' }), scrollTo: () => {}, performance: { now: () => 0 },
 };
 ctx.window = ctx; ctx.globalThis = ctx; ctx.addEventListener = () => {}; ctx.removeEventListener = () => {};
@@ -37,6 +37,8 @@ vm.runInContext(`globalThis.T = { get S() { return S; }, set S(v) { S = v; }, UI
   monthSpan, social, profileSummary, profileLink, compareRows, handleIncoming, keepFriend, checkChallenges, remindIcs, remindCfg, monthFacts, migrate, fmtMin, xSummary, VIEWS, activityTab, editTplView, auraOf, objOf, AURA, FX, OB_STEPS, obDraft, obStepHTML, obFinish, lumi, suggestWeight, CUES, weightTxt, nutritionAdvice, emblem, emblemSrc, APP_VERSION, GOALS, EQUIP_SETS, catalogOf, buildProgram, nutritionFor, weightGoalFor, applyPlan, profileOf, defaultProfile, tplMinutes, JOINT, CHAINS, variantOf, sportKcal, kcalGoalOf, actKcalOf, advisedNutrition, kcalWhy,
   TRACKS, CARDIO, trackBlocks, blocksSec, stageTxt, stageMinutes, nextStage, cardioPlan, cardioSplit, interleave, trainingKcal, heartMinutes, bestHeartWeek, startSession, startCardio,
   cdStop, finishCardio, cdRaw, sessionView, summaryView, tplReady, cardioCard, editCardioView, setTrack, topStage, startStage, blocksKcal, rankState, seasonEvents, seasonList,
+  rcEncode, rcDecode, rcNew, rcShow, vaultSeal, vaultOpen, hasSecret, backupParts, backupNow, restoreBackup, unlockVault, forgetVault, syncAfterSignIn, hydrate,
+  cloudUnpost, cloudPostSession, cloudRefresh, cloudCache, teamTotal, onlineHomeLine, onlineSumLine, onlineAfterSession, onlineInvite, isFriendCode, agoTxt, accountHTML, onlineCard,
   CLOUD, CLOUD_STORE, SUMMARY_KEYS, cloudOn, cloudBoot, cloudSummary, cloudState, cloudUser, cloudQueue, cloudFlush, cloudSendCode, cloudVerify, cloudToken, cloudRpc,
   cloudSignOut, cloudFriendList, cloudSessionEvent, cloudPushChallenge, cloudMsg, CloudError,
   CY, PHASES, cyc, cycleOn, cyPeriods, cycleLens, cycleUsual, cycleDay, periodStart, periodEnd, cycleLog, cycleRough, cycleGentle, cycleWater, cycleAlerts, cycleRedFlag,
@@ -408,7 +410,8 @@ test('résumé de profil : des totaux seulement, jamais les données brutes', ()
   T.S.sessions = [mkSet(day(3), 'Lat pulldown', 50, 10, { record: true }), mkSet(day(40), 'Presse à cuisses', 120)];
   T.S.weights = [{ date: today, kg: 71.3 }]; T.S.measures = [{ date: today, waist: 80 }]; T.S.meals = { [today]: [{ name: 'Riz', kcal: 400 }] };
   const p = T.profileSummary(), link = T.profileLink(p), raw = JSON.stringify(T.readLink(link).data);
-  expect(Object.keys(p).sort(), ['bd', 'd', 'lp', 'm28', 'n', 'pid', 'rec', 'top', 'total', 'vol', 'ws']);
+  expect(Object.keys(p).sort(), ['bd', 'd', 'last', 'lp', 'm28', 'n', 'pid', 'rec', 'top', 'total', 'vol', 'ws']);
+  expect(p.last, day(3), 'date de la dernière séance');
   expect([p.total, p.m28, p.rec, p.vol, p.top[0]], [2, 1, 1, 5.1, ['Presse à cuisses', 160]]);
   for (const secret of ['71.3', 'Riz', 'waist', day(3), day(40)]) if (raw.includes(secret)) throw new Error('donnée brute dans le lien : ' + secret);
   const back = T.parseProfile(T.readLink(link).data);
@@ -1103,7 +1106,7 @@ test('schéma : règles d\'accès sur chaque table, fonctions sûres, droits d\'
   const granted = /grant execute on function([\s\S]*?)to authenticated/.exec(sql)[1].match(/public\.(\w+)\(/g).map((x) => x.slice(7, -1));
   const defined = new Set(fns.map((m) => m[1]));
   for (const g of granted) if (!defined.has(g)) throw new Error(`fonction inconnue dans grant : ${g}`);
-  expect([tables.length, granted.includes('new_code'), /create policy[^;]*for (insert|update|delete)/.test(sql)], [9, false, false]);
+  expect([tables.length, granted.includes('new_code'), /create policy[^;]*for (insert|update|delete)/.test(sql)], [13, false, false]);
 });
 test('amis : statut vu de mon côté, demandes reçues en premier', () => {
   const list = T.cloudFriendList('me',
@@ -1116,7 +1119,8 @@ test('ligne de fil : nom de séance et totaux, jamais les charges', () => {
   const s = { name: 'Push', duration: 3000, results: [{ name: 'Chest press', w: 50, reps: 10, sets: 3, outcome: 'done', record: true }] };
   const ev = T.cloudSessionEvent(s);
   expect([ev.kind, ev.data.n, ev.data.min, ev.data.rec, JSON.stringify(ev).includes('Chest')], ['session', 'Push', 50, 1, false]);
-  expect(T.cloudSessionEvent({ name: 'Marche', duration: 1800, results: [], cardio: { km: 2.46 } }).data, { n: 'Marche', min: 30, km: 2.5 });
+  expect([ev.data.sets, 't' in ev.data, 'w' in ev.data], [3, false, false], 'séries, sans tonnage ni charge');
+  expect(T.cloudSessionEvent({ id: 'abc', name: 'Marche', duration: 1800, results: [], cardio: { km: 2.46 } }).data, { n: 'Marche', min: 30, km: 2.5, u: 'abc' });
 });
 
 /* Tests asynchrones : un faux serveur Supabase répond aux requêtes. */
@@ -1191,6 +1195,128 @@ atest('erreurs du serveur traduites en français', async () => {
   ctx.fetch = () => Promise.reject(new TypeError('Failed to fetch'));
   try { await T.cloudRpc('x'); } catch (e) { codes.push(T.cloudMsg(e)); }
   expect(codes, ['Aucun profil ni guilde avec ce code.', 'Code incorrect ou expiré.', 'Pas de réseau. Réessaie dans un moment.']);
+});
+
+/* ---------- Sauvegarde en ligne et social v1 ---------- */
+const signedIn = (extra = {}) => store.set(T.CLOUD_STORE, JSON.stringify({ session: { access: 'a', refresh: 'r', exp: Date.now() + 3600e3, user: { id: 'me', email: 'moi@x.fr' } }, queue: [], ...extra }));
+atest('code de récupération : 32 caractères lisibles, relu malgré tirets et minuscules', async () => {
+  const c = T.rcNew(), back = T.rcDecode(T.rcShow(c).toLowerCase());
+  expect([c.length, /^[A-HJ-NP-Z2-9]+$/.test(c), T.rcShow(c).split('-').length, T.rcEncode(back)], [32, true, 8, c]);
+  expect([T.rcDecode('ABCD'), T.rcDecode(c.slice(0, 31) + 'O')], [null, null], 'mal recopié');
+});
+atest('chiffrement : le bloc est illisible, mauvais code refusé', async () => {
+  const c = T.rcNew(), sealed = await T.vaultSeal({ cycle: { on: true, preg: { due: '2027-05-01' } } }, c);
+  expect([/^v1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(sealed), sealed.includes('preg'), (await T.vaultOpen(sealed, c)).cycle.preg.due], [true, false, '2027-05-01']);
+  let err = null; try { await T.vaultOpen(sealed, T.rcNew()); } catch (e) { err = e.code; }
+  expect(err, 'bad_rc');
+});
+atest('sauvegarde mixte : le cycle part chiffré, le reste en clair, la séance en cours jamais', async () => {
+  cloudConf(); signedIn();
+  T.S.cycle = { on: true, mode: 'natural', log: { [today]: { flow: 2 } } }; T.S.active = { id: 'x' }; T.S.sessions = [{ id: 's1', date: today, results: [] }];
+  let body = null;
+  fakeServer({ '/rest/v1/rpc/put_backup': (b) => { body = b; return [200, '2026-12-13T10:00:00Z']; } });
+  expect(await T.backupNow(), true);
+  expect(['cycle' in body.p_data, 'active' in body.p_data, body.p_data.sessions.length, JSON.stringify(body).includes('natural'), body.p_vault.startsWith('v1.')], [false, false, 1, false, true]);
+  const st = T.cloudState();
+  expect([!!st.rc, st.rcAck, st.backupAt], [true, false, '2026-12-13T10:00:00Z'], 'code créé, à noter');
+  T.S.cycle = { on: false }; await T.backupNow();
+  expect(body.p_vault, '', 'plus rien de sensible : bloc effacé');
+});
+atest('nouveau téléphone : tout revient, le cycle seulement avec le code', async () => {
+  cloudConf(); signedIn();
+  const code = T.rcNew(), vault = await T.vaultSeal({ cycle: { on: true, mode: 'natural', len: 30 } }, code);
+  const data = { ...T.defaults(), onboarded: true, sessions: [{ id: 's1', date: today, results: [] }], settings: { ...T.defaults().settings, name: 'Léa' } };
+  delete data.cycle;
+  fakeServer({ '/rest/v1/backups': () => [200, [{ data, vault, app: '0.9.0', updated_at: '2026-12-12T10:00:00Z' }]], '/rest/v1/rpc/put_backup': (b) => { sent.push(b.p_vault); return [200, 't']; } });
+  const sent = [];
+  T.S = T.defaults();
+  expect(await T.syncAfterSignIn(), 'restored-locked');
+  expect([T.S.sessions.length, T.S.settings.name, T.S.cycle.on, T.cloudState().vaultLocked], [1, 'Léa', false, true]);
+  await T.backupNow();
+  expect(sent, [null], 'sans le code, le bloc en ligne est gardé tel quel');
+  let err = null; try { await T.unlockVault(T.rcNew()); } catch (e) { err = e.code; }
+  await T.unlockVault(T.rcShow(code).toLowerCase());
+  expect([err, T.S.cycle.len, T.cloudState().vaultLocked, T.cloudState().rcAck], ['bad_rc', 30, false, true]);
+});
+atest('déconnexion : le code de récupération et l\'état de la sauvegarde partent avec le compte', async () => {
+  cloudConf(); signedIn({ rc: T.rcNew(), rcAck: true, backupAt: 't', vaultLocked: false, invite: 'ABCD2345' });
+  ctx.fetch = () => Promise.reject(new Error('hors ligne'));
+  await T.cloudSignOut();
+  const o = T.cloudState();
+  expect([o.rc, o.rcAck, o.backupAt, o.session, o.invite], [undefined, undefined, undefined, undefined, 'ABCD2345']);
+});
+atest('compte avec données des deux côtés : on demande ; sans sauvegarde : on envoie', async () => {
+  cloudConf(); signedIn();
+  T.S.sessions = [{ id: 'local', date: today, results: [] }];
+  fakeServer({ '/rest/v1/backups': () => [200, [{ data: { sessions: [1, 2] }, vault: null, updated_at: 't' }]] });
+  const r = await T.syncAfterSignIn();
+  expect([!!r.ask, T.S.sessions[0].id], [true, 'local']);
+  let put = 0;
+  fakeServer({ '/rest/v1/backups': () => [200, []], '/rest/v1/rpc/put_backup': () => { put++; return [200, 't']; } });
+  expect(await T.syncAfterSignIn(), 'saved');
+  await new Promise((ok) => setImmediate(ok));
+  expect(put, 1);
+});
+atest('séance partagée puis « Ne pas partager » : retirée de la file, ou effacée en ligne', async () => {
+  cloudConf(); signedIn();
+  ctx.fetch = () => Promise.reject(new Error('hors ligne'));
+  T.cloudPostSession({ id: 's9', name: 'Push', duration: 600, results: [] });
+  expect(T.cloudState().queue.map((q) => q.key), ['ev:s9']);
+  T.cloudUnpost('s9');
+  expect(T.cloudState().queue.length, 0, 'jamais parti');
+  T.cloudUnpost('s8');
+  expect(T.cloudState().queue.map((q) => [q.fn, q.args.p_u]), [['delete_event', 's8']]);
+});
+atest('après une séance : résumé, scores, et partage seulement si activé', async () => {
+  cloudConf(); signedIn();
+  ctx.fetch = () => Promise.reject(new Error('hors ligne'));
+  T.S.social.challenges = [{ id: 'ch01', t: 's', g: 3, s: day(2), e: today, n: 'x', online: true, peers: {} }];
+  T.UI.summary = {};
+  T.onlineAfterSession({ id: 's1', name: 'Legs', duration: 900, results: [] });
+  expect(T.cloudState().queue.map((q) => q.fn).sort(), ['post_event', 'put_summary', 'set_score']);
+  expect(T.UI.summary.posted, 's1');
+  store.delete(T.CLOUD_STORE); signedIn(); T.S.settings.share = false; T.UI.summary = {};
+  T.onlineAfterSession({ id: 's2', name: 'Legs', duration: 900, results: [] });
+  expect([T.cloudState().queue.some((q) => q.fn === 'post_event'), T.UI.summary.posted], [false, undefined]);
+  T.UI.summary = null;
+});
+atest('défi d\'équipe : on additionne les scores de chacun', async () => {
+  T.S.sessions = [{ id: 'a', date: today, results: [] }, { id: 'b', date: day(1), results: [] }];
+  const c = { id: 'team1', t: 's', g: 10, s: day(5), e: T.addDays(today, 5), n: 'x', team: true, peers: { u2: { n: 'Léa', v: 3 }, u3: { n: 'Tom', v: 4 } } };
+  T.S.social.challenges = [c];
+  expect([T.challengeValue(c), T.challengeState(c).v, T.teamTotal(c, 2)], [2, 9, 9]);
+});
+atest('accueil : une seule ligne, la demande d\'ami d\'abord, puis la relance, les encouragements, les séances du jour', async () => {
+  cloudConf(); const now = new Date().toISOString();
+  const cache = { friends: [{ id: 'u2', name: 'Léa', status: 'friend' }], names: { u2: 'Léa', u3: 'Tom' }, feed: [{ id: 1, user_id: 'u2', kind: 'session', data: {}, created_at: now }],
+    cheers: [{ event_id: 5, from_user: 'u2', to_user: 'me', kind: 'feu', created_at: now }], nudges: [{ from_user: 'u3', to_user: 'me', created_at: now }], challenges: [], members: [] };
+  signedIn({ cache, seenAt: '2000-01-01T00:00:00Z' });
+  expect(T.onlineHomeLine().includes('Tom t\'attend'), true);
+  signedIn({ cache: { ...cache, friends: [...cache.friends, { id: 'u4', name: 'Max', status: 'received' }] } });
+  expect(T.onlineHomeLine().includes('Max veut être ton ami'), true);
+  signedIn({ cache, seenAt: new Date(Date.now() + 1000).toISOString() });
+  expect(T.onlineHomeLine().includes('Léa s\'est entraîné aujourd\'hui'), true, 'déjà vu : on montre les séances du jour');
+});
+atest('lien d\'invitation : sans compte, le code attend la connexion', async () => {
+  cloudConf(); store.delete(T.CLOUD_STORE);
+  expect([T.isFriendCode('abcd2345'), T.isFriendCode('ABCD1345')], [true, false]);
+  expect(await T.onlineInvite('abcd2345'), true);
+  expect(T.cloudState().invite, 'ABCD2345');
+  expect(T.handleIncoming('https://x.fr/forme/#f=ZZZZ2222'), true);
+  expect(T.cloudState().invite, 'ZZZZ2222');
+});
+atest('écrans : compte et amis s\'affichent sans erreur, rien sans configuration', async () => {
+  cloudConf(); signedIn({ profile: { name: 'Léa', code: 'ABCD2345' }, cache: { friends: [{ id: 'u2', name: 'Tom', status: 'friend', sum: { lp: 50, last: day(4) } }], names: { u2: 'Tom' },
+    feed: [{ id: 1, user_id: 'u2', kind: 'session', data: { n: 'Legs', min: 40, sets: 12, rec: 1 }, created_at: new Date().toISOString() }], cheers: [], nudges: [], challenges: [], members: [] } });
+  const html = T.onlineCard() + T.accountHTML();
+  expect([html.includes('Motiver'), html.includes('Legs'), html.includes('ABCD2345'), html.includes('Partager mes séances')], [true, true, true, true]);
+  cloudReset();
+  expect([T.onlineCard(), T.onlineHomeLine()], ['', '']);
+});
+atest('temps écoulé en français', async () => {
+  const n = Date.parse('2026-12-13T12:00:00Z');
+  expect([T.agoTxt('2026-12-13T11:59:30Z', n), T.agoTxt('2026-12-13T11:20:00Z', n), T.agoTxt('2026-12-13T07:00:00Z', n), T.agoTxt('2026-12-12T09:00:00Z', n), T.agoTxt('2026-12-10T12:00:00Z', n)],
+    ['à l\'instant', 'il y a 40 min', 'il y a 5 h', 'hier', 'il y a 3 jours']);
 });
 
 (async () => {

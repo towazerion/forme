@@ -406,6 +406,7 @@ function finishCardio() {
   const badges = earnedBadges().filter((id) => !badgesBefore.includes(id));
   UI.summary = { kind: 'cardio', name: a.name, track: a.track, stage: a.stage, duration: raw, kcal, km, feel: a.feel, full, nx,
     badges, results: [], changes: [], records: [], strength: [], next: nextTemplate()?.name, lpBefore, lpAfter };
+  onlineAfterSession(S.sessions[S.sessions.length - 1]);
   const promo = rankKey(rankOf(lpAfter)) > rankKey(rankOf(lpBefore));
   if (!promo) { buzz([40, 50, 80]); beep(784, 0.1, 0.18); setTimeout(() => beep(1047, 0.22, 0.18), 120); }
   render(true, 'zoom');
@@ -451,6 +452,7 @@ function cardioSummaryView(s, first) {
     </div>
     <div class="card"><div class="row between" style="margin-bottom:8px"><h2>Cœur en forme</h2><span class="small muted">7 derniers jours</span></div>
       ${heartBar(hm)}</div>
+    ${onlineSumLine()}
     ${backupDue() ? backupCard() : ''}
     <div class="sum-actions"><button class="tinted with-ic" data-action="session-share" data-id="${S.sessions[S.sessions.length - 1]?.id || ''}">${ic('share')}Partager</button>
       <button class="primary big grow" data-action="summary-close">Terminer</button></div>`;

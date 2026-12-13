@@ -9,7 +9,7 @@
 
 const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne, avec VERSION dans sw.js). */
-const APP_VERSION = '0.8.2';
+const APP_VERSION = '0.9.0';
 const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 const $ = (s) => document.querySelector(s);
@@ -458,14 +458,16 @@ function load() {
   try {
     let d = readStore(KEY);
     if (!d) { d = readStore(BAK); if (d) RESTORED = true; }
-    if (d) {
-      const base = defaults();
-      // données d'une version précédente : pas besoin de la présentation
-      return migrate({ ...base, ...d, settings: { ...base.settings, ...(d.settings || {}) }, food: d.food || {}, library: d.library || {}, meals: d.meals || {}, activities: d.activities && typeof d.activities === 'object' ? d.activities : {}, measures: Array.isArray(d.measures) ? d.measures : [],
-        social: { ...base.social, ...(d.social && typeof d.social === 'object' ? d.social : {}) }, cycle: d.cycle && typeof d.cycle === 'object' ? d.cycle : { on: false }, onboarded: d.onboarded ?? true });
-    }
+    if (d) return hydrate(d);
   } catch (e) { /* illisible : valeurs par défaut */ }
   return defaults();
+}
+/** Données lues (téléphone, fichier ou sauvegarde en ligne) → état complet, aux formats de cette version. */
+function hydrate(d) {
+  const base = defaults();
+  // données d'une version précédente : pas besoin de la présentation
+  return migrate({ ...base, ...d, settings: { ...base.settings, ...(d.settings || {}) }, food: d.food || {}, library: d.library || {}, meals: d.meals || {}, activities: d.activities && typeof d.activities === 'object' ? d.activities : {}, measures: Array.isArray(d.measures) ? d.measures : [],
+    social: { ...base.social, ...(d.social && typeof d.social === 'object' ? d.social : {}) }, cycle: d.cycle && typeof d.cycle === 'object' ? d.cycle : { on: false }, onboarded: d.onboarded ?? true });
 }
 
 let S = load();
@@ -479,6 +481,7 @@ function save() {
       if (prev && readStore(KEY)) { localStorage.setItem(BAK, prev); localStorage.setItem(BAK_DAY, dk()); }
     }
     localStorage.setItem(KEY, JSON.stringify(S));
+    if (typeof backupSoon === 'function') backupSoon();   // sauvegarde en ligne, si un compte est connecté (sync.js)
   } catch (e) {
     // mémoire du navigateur pleine : on prévient au lieu de perdre la saisie en silence
     if (typeof toast === 'function') toast('Mémoire pleine : exporte une sauvegarde dans Profil › Réglages › Données');

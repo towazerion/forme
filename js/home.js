@@ -62,6 +62,7 @@ VIEWS.home = () => {
     </div>
     <div class="week-strip"><div class="week mini">${week}</div><span class="pill ${nWeek >= S.settings.perWeek ? 'green' : ''}">${nWeek}/${S.settings.perWeek}</span></div>
     ${challengeLine()}
+    ${onlineHomeLine() || onlineHomeInvite()}
   </div>`;
 
   // 2. Prochaine séance : repliée (nom, durée, muscles, Démarrer), dépliable pour voir les exercices
@@ -108,7 +109,9 @@ VIEWS.home = () => {
 
 /* Sauvegarde : rappel chaque semaine, en haut de l'accueil (et en orange) au-delà de 2 semaines. */
 const backupAge = () => (S.lastBackup ? daysBetween(S.lastBackup, dk()) : Infinity);
-const backupDue = () => S.sessions.length >= 2 && backupAge() >= 7;
+// avec un compte, la sauvegarde en ligne (sync.js) remplace le rappel d'export
+const onlineSaved = () => !!(cloudUser() && cloudState().backupAt && Date.now() - Date.parse(cloudState().backupAt) < 7 * 864e5);
+const backupDue = () => S.sessions.length >= 2 && backupAge() >= 7 && !onlineSaved();
 const backupUrgent = () => backupDue() && (backupAge() >= 14 || (!S.lastBackup && S.sessions.length >= 6));
 const backupCard = () => `<div class="card soft backup-card ${backupUrgent() ? 'urgent' : ''} row nowrap">${ic('shield', 'big-ic')}<div class="grow"><b>Sauvegarde tes données</b><br>
     <span class="small muted">${S.lastBackup ? `Dernière sauvegarde il y a ${backupAge()} jours` : 'Aucune sauvegarde pour l\'instant'} · tout est sur ce téléphone</span></div>
