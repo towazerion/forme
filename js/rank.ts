@@ -179,14 +179,11 @@ export function nextRank(r) {
    d'un rang à l'autre (Bronze : une paire de lames · Argent : + aile en V · Or : + couronne · Platine : + lames
    et gemmes · Diamant : + pointe · Élite : + anneau doré). Images de face dans icons/rangs/<rang>.webp,
    et un tour complet (36 vues) dans icons/rangs/tour-<rang>.webp pour l'écran du rang (js/fx.ts).
-   div (III, II, I) : 1 à 3 chevrons sous l'emblème. */
+   Le niveau (III, II, I) n'est plus dessiné sous l'emblème (v0.9.12) : il est écrit dans le libellé. */
 export const RANK_IMG = ['bronze', 'argent', 'or', 'platine', 'diamant', 'elite'];
 /** Teintes du modèle 3D (écran du rang) : métal principal, métal secondaire, gemme. */
 export const RANK_3D = [['#c9794a', '#8a532f', '#ff9a4a'], ['#d6dde6', '#98a4b4', '#a6d4ff'], ['#f7cd66', '#c4943a', '#ffe27a'], ['#7fd8cd', '#4a9c98', '#8ffff0'], ['#a4b2ff', '#6d73c8', '#b7e3ff'], ['#c69aff', '#f3cf78', '#ff8ce0']];
 export const emblemSrc = (t) => `icons/rangs/${RANK_IMG[t] || RANK_IMG[0]}.webp`;
-export function emblem(t, size = 96, cls = '', div = '') {
-  const mid = (RANK_TIERS[t] || RANK_TIERS[0]).c[1];
-  const n = { III: 1, II: 2, I: 3 }[div] || 0;
-  const chev = n ? `<svg class="em-div" viewBox="0 0 24 ${5 + n * 5}" aria-hidden="true">${[...Array(n)].map((_, i) => `<path d="M5 ${2.5 + i * 5} L12 ${6.5 + i * 5} L19 ${2.5 + i * 5}" fill="none" stroke="${mid}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}</svg>` : '';
-  return `<span class="emblem ${cls}" style="--es:${size}px" data-tier="${t}" aria-hidden="true"><img src="${emblemSrc(t)}" alt="" width="${size}" height="${size}" draggable="false">${chev}</span>`;
+export function emblem(t, size = 96, cls = '', _div = '') {   // le niveau (III, II, I) est écrit à côté, plus de chevrons sous l'emblème
+  return `<span class="emblem ${cls}" style="--es:${size}px" data-tier="${t}" aria-hidden="true"><img src="${emblemSrc(t)}" alt="" width="${size}" height="${size}" draggable="false"></span>`;
 }

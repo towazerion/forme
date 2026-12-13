@@ -1626,7 +1626,6 @@ button.primary:disabled, html.dark button.primary:disabled { background: var(--f
 /* v39 : emblèmes de rang en rendus 3D (images), chevrons de niveau en dessous, emblème qui tourne sur l'écran du rang */
 .emblem { position: relative; display: block; width: var(--es, 96px); height: var(--es, 96px); flex: none; }
 .emblem > img { display: block; width: 100%; height: 100%; object-fit: contain; -webkit-user-drag: none; user-select: none; }
-.em-div { position: absolute; left: 50%; bottom: -4%; width: 24%; transform: translateX(-50%); overflow: visible; }
 .rank-badge .emblem { width: 40px; height: 40px; }
 .rank-spin { position: relative; width: 210px; height: 210px; margin: 0 auto; touch-action: pan-y; cursor: grab; }
 .rank-spin:active { cursor: grabbing; }

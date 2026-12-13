@@ -150,7 +150,7 @@ export async function profileImage() {
   const R = rankState(), r = rankOf(R.lp), all = S.sessions;
   head(`Profil · saison ${R.n}`, S.settings.name || 'Mon profil', 600);
   const em = await new Promise<any>((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = emblemSrc(r.t); });
-  if (em) g.drawImage(em, W - 372, 36, 300, r.div ? 322 : 300);
+  if (em) g.drawImage(em, W - 372, 36, 300, 300);
   g.fillStyle = '#fff'; g.font = F(800, 40);
   const lbl = r.label; g.fillText(lbl, W - 222 - g.measureText(lbl).width / 2, 392);
 

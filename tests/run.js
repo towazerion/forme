@@ -638,11 +638,10 @@ test('poids : lecture selon le sens de l\'objectif (monter, descendre, rester st
   T.S.weights = [...Array(14)].map((_, i) => ({ date: day(13 - i), kg: 80 }));
   expect(T.nutritionAdvice()?.action, 'kcal-down');
 });
-test('emblèmes : une image par rang, 1 à 3 chevrons de niveau', () => {
+test('emblèmes : une image par rang, sans chevrons de niveau (écrit dans le libellé)', () => {
   expect([T.emblemSrc(0), T.emblemSrc(5), T.emblemSrc(9)], ['icons/rangs/bronze.webp', 'icons/rangs/elite.webp', 'icons/rangs/bronze.webp']);
   const e = T.emblem(2, 64, 'x', 'II');
-  expect([e.includes('icons/rangs/or.webp'), (e.match(/<path/g) || []).length, e.includes('--es:64px')], [true, 2, true]);
-  expect((T.emblem(5, 40).match(/<path/g) || []).length, 0, 'Élite sans niveau');
+  expect([e.includes('icons/rangs/or.webp'), e.includes('<svg'), e.includes('--es:64px')], [true, false, true]);
 });
 test('version de l\'app : au format majeure.mineure.correctif, affichée dans le Profil', () => {
   if (!/^\d+\.\d+\.\d+$/.test(T.APP_VERSION)) throw new Error('format ' + T.APP_VERSION);
