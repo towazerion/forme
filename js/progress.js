@@ -264,7 +264,7 @@ function photosCard() {
   const fig = (p, label) => `<button class="photo" data-action="photo-open" data-id="${p.id}"><img src="${p.data}" alt="${label}" loading="lazy"><span>${label} · ${fmtDate(p.date, { day: 'numeric', month: 'short' })}</span></button>`;
   return `<div class="card">
     <div class="row between" style="margin-bottom:10px"><h2>Photos</h2><button class="tinted with-ic" data-action="photo-add">${ic('camera')}Ajouter</button></div>
-    ${!thisMonth ? `<p class="small muted" style="margin-bottom:${PHOTOS.length ? 12 : 0}px">${PHOTOS.length ? 'Pas encore de photo ce mois-ci.' : 'Une photo par mois, même pose, même lumière : c\'est la meilleure mesure de ta transformation. Elles restent sur ton téléphone.'}</p>` : ''}
+    ${!thisMonth ? `<p class="small muted" style="margin-bottom:${PHOTOS.length ? 12 : 0}px">${PHOTOS.length ? 'Pas encore de photo ce mois-ci.' : 'Une photo par mois, même pose, même lumière : c\'est la meilleure mesure de ta transformation.' + (cloudUser() ? ' Elles sont sauvegardées avec ton compte.' : ' Elles restent sur ton téléphone.')}</p>` : ''}
     ${PHOTOS.length >= 2 ? `<div class="compare">${fig(first, 'Avant')}${fig(last, 'Maintenant')}</div>` : ''}
     ${PHOTOS.length ? `<div class="thumbs">${[...PHOTOS].reverse().map((p) => `<button class="thumb" data-action="photo-open" data-id="${p.id}"><img src="${p.data}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
   </div>`;

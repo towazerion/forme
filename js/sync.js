@@ -1,19 +1,18 @@
 'use strict';
-/* Forme · sync.js : sauvegarde en ligne du téléphone, avec un compte (formule « mixte »).
-   · Entraînement, nutrition, réglages : envoyés tels quels. Protégés par le serveur (Supabase, en Europe),
-     mais techniquement lisibles par le service, comme dans la plupart des apps.
-   · Cycle, grossesse et post-partum (S.cycle) : chiffrés SUR LE TÉLÉPHONE avant l'envoi (AES-GCM 256 bits),
-     avec un code de récupération que seule la personne connaît. Le serveur ne garde qu'un bloc illisible.
-     Sans ce code, sur un nouveau téléphone, ces données-là ne peuvent pas revenir : tout le reste revient quand même.
-   · Les photos restent sur le téléphone (IndexedDB) pour l'instant.
-   Le code de récupération est rangé avec la session (localStorage « forme.cloud ») : jamais dans S, donc jamais
-   dans les exports ni dans la sauvegarde elle-même.
+/* Forme · sync.js : sauvegarde en ligne du téléphone, avec un compte. Tout revient sur un nouveau téléphone, sans code.
+   · Entraînement, nutrition, réglages : envoyés tels quels, protégés par le serveur (Supabase, en Europe).
+   · Cycle, grossesse et post-partum (S.cycle) : données de santé, donc envoyées seulement avec l'accord explicite
+     de la personne (S.settings.healthCloud : true oui, false non, absent pas encore demandé). Sans accord, elles restent
+     sur le téléphone.
+   · Photos de progression : dans l'espace de fichiers privé du compte (Supabase Storage, dossier = identifiant du compte).
+   · Jusqu'à la v0.9.1, le cycle partait chiffré avec un code de récupération (« vault ») : on sait encore le relire
+     pour ceux qui l'ont, mais on ne chiffre plus rien.
    Les fichiers js/*.js se chargent dans l'ordre d'index.html et partagent leurs variables. */
 
-const VAULT_KEYS = ['cycle'];     // chiffré sur le téléphone
+const VAULT_KEYS = ['cycle'];     // données de santé : seulement avec l'accord (healthCloud)
 const BACKUP_SKIP = ['active'];   // séance en cours : inutile en ligne
 
-/* ---------- Code de récupération : 20 octets au hasard → 32 caractères (sans I, O, 0, 1), par groupes de 4 ---------- */
+/* ---------- Ancien code de récupération (v0.9.0–0.9.1), gardé pour relire les sauvegardes chiffrées : 20 octets au hasard → 32 caractères (sans I, O, 0, 1), par groupes de 4 ---------- */
 const RC_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 function rcEncode(bytes) {
   let bits = 0, val = 0, out = '';
@@ -77,13 +76,10 @@ function backupParts(d = S) {
   }
   return { plain, secret };
 }
-/** Le code de ce téléphone ; créé la première fois qu'il y a quelque chose à chiffrer (et à noter ensuite). */
-function rcEnsure() {
-  const o = cloudState();
-  if (o.rc || o.vaultLocked) return o.rc || null;
-  o.rc = rcNew(); o.rcAck = false; cloudPut(o);
-  return o.rc;
-}
+/** Accord pour sauvegarder le cycle : true, false, ou null tant qu'on n'a pas demandé. */
+const healthOk = () => (typeof S.settings.healthCloud === 'boolean' ? S.settings.healthCloud : null);
+/** Faut-il poser la question ? (connecté, suivi du cycle utilisé, jamais répondu) */
+const healthToAsk = () => !!cloudUser() && hasSecret() && healthOk() === null;
 
 let backupTimer = 0, backupBusy = null;
 /** Après chaque modification : une sauvegarde 20 s plus tard (les modifications rapprochées n'en font qu'une). */
@@ -98,9 +94,12 @@ function backupNow() {
   if (backupBusy) return backupBusy;
   clearTimeout(backupTimer);
   backupBusy = (async () => {
-    const { plain, secret } = backupParts();
-    // téléphone qui n'a pas encore le code de la sauvegarde en ligne : null garde le bloc chiffré déjà en ligne
-    const vault = cloudState().vaultLocked ? null : hasSecret() ? await vaultSeal(secret, rcEnsure()) : '';
+    const { plain } = backupParts();
+    const ok = healthOk();
+    if (ok) plain.cycle = S.cycle;
+    // ancien bloc chiffré en ligne : on le remplace par le cycle en clair (accord), on l'efface (refus), on n'y touche
+    // pas tant que la question n'a pas été posée, ni si ce téléphone n'a pas pu l'ouvrir (on perdrait l'ancien suivi)
+    const vault = ok === null || (ok && cloudState().vaultLocked) ? null : '';
     const at = await cloudRpc('put_backup', { p_data: plain, p_vault: vault, p_app: APP_VERSION });
     const o = cloudState(); o.backupAt = typeof at === 'string' ? at : new Date().toISOString(); o.backupErr = ''; cloudPut(o);
     return true;
@@ -119,12 +118,14 @@ const backupCount = (d) => (Array.isArray(d?.sessions) ? d.sessions.length : 0);
 async function restoreBackup(b, code = cloudState().rc) {
   const o = cloudState();
   try { localStorage.setItem(KEY + '.avant', JSON.stringify(S)); } catch (e) { /* stockage plein : tant pis pour la copie */ }
-  let cycle = null, locked = false;
-  if (b.vault) {
+  let cycle = b.data?.cycle || null, locked = false;
+  if (!cycle && b.vault) {
     if (code) { try { cycle = (await vaultOpen(b.vault, code)).cycle || null; } catch (e) { locked = true; } } else locked = true;
   }
   const keepAct = S.active;
+  const health = b.data?.cycle ? true : S.settings.healthCloud;   // la sauvegarde contient le cycle : l'accord avait été donné
   S = hydrate({ ...b.data, cycle: cycle || { on: false }, active: keepAct || null });
+  if (typeof health === 'boolean' && typeof S.settings.healthCloud !== 'boolean') S.settings.healthCloud = health;
   o.restoring = false; o.vaultLocked = locked; if (locked) delete o.rc; else if (code) { o.rc = code; o.rcAck = true; }
   o.backupAt = b.updated_at; cloudPut(o);
   save();
@@ -140,11 +141,69 @@ async function unlockVault(code) {
   save();
   return true;
 }
-/** Code perdu : on renonce au bloc chiffré en ligne ; un nouveau code protégera la suite. */
+/** Ancien code perdu : on renonce au bloc chiffré en ligne (le cycle de ce téléphone le remplace, selon l'accord). */
 function forgetVault() {
   const o = cloudState(); o.vaultLocked = false; delete o.rc; cloudPut(o);
-  rcEnsure();
   return backupNow();
+}
+
+/* ---------- Photos de progression : espace de fichiers privé du compte ----------
+   Fichier « <compte>/<date>_<id>.jpg ». Sur le téléphone, une photo garde son id : on compare les deux listes.
+   cloudState().photoDel : photos supprimées sur le téléphone, pas encore retirées en ligne (pas de réseau). */
+const PHOTO_BUCKET = 'photos';
+const photoPath = (p) => `${cloudUser().id}/${p.date}_${p.id}.jpg`;
+const photoFromName = (n) => { const m = /^(\d{4}-\d{2}-\d{2})_(.+)\.jpg$/.exec(n); return m ? { date: m[1], id: m[2] } : null; };
+async function photoList() {
+  const r = await cloudFetch(`/storage/v1/object/list/${PHOTO_BUCKET}`, { method: 'POST', body: { prefix: cloudUser().id + '/', limit: 1000, offset: 0 } });
+  return (r || []).map((f) => photoFromName(f.name)).filter(Boolean);
+}
+function dataUrlBlob(u) {
+  const [head, b64] = String(u).split(',');
+  return new Blob([Uint8Array.from(atob(b64 || ''), (c) => c.charCodeAt(0))], { type: (/:(.*?);/.exec(head) || [])[1] || 'image/jpeg' });
+}
+async function blobDataUrl(b) {
+  const u8 = new Uint8Array(await b.arrayBuffer());
+  let s = '';
+  for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return `data:${b.type || 'image/jpeg'};base64,${btoa(s)}`;
+}
+function photoUp(p) {
+  return cloudFetch(`/storage/v1/object/${PHOTO_BUCKET}/${photoPath(p)}`, { method: 'POST', raw: dataUrlBlob(p.data), headers: { 'Content-Type': 'image/jpeg', 'x-upsert': 'true' } });
+}
+async function photoDown(p) {
+  const blob = await cloudFetch(`/storage/v1/object/authenticated/${PHOTO_BUCKET}/${photoPath(p)}`, { blob: true });
+  return { id: p.id, date: p.date, data: await blobDataUrl(blob) };
+}
+function photoRemove(paths) {
+  return paths.length ? cloudFetch(`/storage/v1/object/${PHOTO_BUCKET}`, { method: 'DELETE', body: { prefixes: paths } }) : Promise.resolve();
+}
+/** Photo supprimée sur le téléphone : on la retire aussi en ligne (plus tard si pas de réseau). */
+function photoForget(p) {
+  if (!cloudUser() || !p) return;
+  const path = photoPath(p);
+  photoRemove([path]).catch(() => { const o = cloudState(); o.photoDel = [...new Set([...(o.photoDel || []), path])]; cloudPut(o); });
+}
+let photoBusy = null;
+/** Envoie les photos qui manquent en ligne, rapatrie celles qui manquent ici. Renvoie le nombre de photos reçues. */
+function photoSync() {
+  if (!cloudUser()) return Promise.resolve(0);
+  if (photoBusy) return photoBusy;
+  photoBusy = (async () => {
+    const o = cloudState();
+    if (o.photoDel?.length) { await photoRemove(o.photoDel); const n = cloudState(); n.photoDel = []; cloudPut(n); }
+    const remote = await photoList(), here = new Set(PHOTOS.map((p) => p.id)), there = new Set(remote.map((p) => p.id));
+    for (const p of PHOTOS) if (!there.has(p.id)) await photoUp(p);
+    let got = 0;
+    for (const p of remote) if (!here.has(p.id)) { await PDB.put(await photoDown(p)); got++; }
+    if (got) await loadPhotos();
+    return got;
+  })().catch(() => 0).finally(() => { photoBusy = null; });
+  return photoBusy;
+}
+/** Avant de supprimer le compte : ses photos en ligne d'abord (la base ne peut pas vider l'espace de fichiers). */
+async function photoWipe() {
+  const remote = await photoList();
+  await photoRemove(remote.map(photoPath));
 }
 
 /** Juste après la connexion : rien en ligne → on sauvegarde ; téléphone vide → on reprend ; sinon on demande. */

@@ -551,7 +551,9 @@ const ACTIONS = {
   },
   'photo-del': async (el) => {
     if (!confirm('Supprimer cette photo ?')) return;
+    const gone = PHOTOS.find((x) => x.id === el.dataset.id);
     closeSheet(); await PDB.del(el.dataset.id); await loadPhotos(); render(); toast('Photo supprimée');
+    photoForget(gone);
   },
 
   export: async () => {
@@ -664,6 +666,7 @@ document.addEventListener('change', (ev) => {
     compressPhoto(f).then(async (data) => {
       await PDB.put({ id: uid(), date: dk(), data });
       await loadPhotos(); render(); toast('Photo ajoutée');
+      photoSync();
     }).catch(() => toast('Impossible de lire cette photo'));
     return;
   }

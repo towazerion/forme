@@ -20,7 +20,7 @@ const ctx = {
   localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) },
   document: stub, navigator: {}, location: { protocol: 'file:', reload() {} }, indexedDB: stub, matchMedia: () => ({ matches: false }),
   confirm: () => true, alert: () => {}, fetch: () => Promise.reject(new Error('hors ligne')),
-  TextEncoder, TextDecoder, btoa, atob, Uint8Array, crypto: globalThis.crypto,
+  TextEncoder, TextDecoder, btoa, atob, Uint8Array, Blob, crypto: globalThis.crypto,
   getComputedStyle: () => ({ getPropertyValue: () => '' }), scrollTo: () => {}, performance: { now: () => 0 },
 };
 ctx.window = ctx; ctx.globalThis = ctx; ctx.addEventListener = () => {}; ctx.removeEventListener = () => {};
@@ -37,7 +37,7 @@ vm.runInContext(`globalThis.T = { get S() { return S; }, set S(v) { S = v; }, UI
   monthSpan, social, profileSummary, profileLink, compareRows, handleIncoming, keepFriend, checkChallenges, remindIcs, remindCfg, monthFacts, migrate, fmtMin, xSummary, VIEWS, activityTab, editTplView, auraOf, objOf, AURA, FX, OB_STEPS, obDraft, obStepHTML, obFinish, lumi, suggestWeight, CUES, weightTxt, nutritionAdvice, emblem, emblemSrc, APP_VERSION, GOALS, EQUIP_SETS, catalogOf, buildProgram, nutritionFor, weightGoalFor, applyPlan, profileOf, defaultProfile, tplMinutes, JOINT, CHAINS, variantOf, sportKcal, kcalGoalOf, actKcalOf, advisedNutrition, kcalWhy,
   TRACKS, CARDIO, trackBlocks, blocksSec, stageTxt, stageMinutes, nextStage, cardioPlan, cardioSplit, interleave, trainingKcal, heartMinutes, bestHeartWeek, startSession, startCardio,
   cdStop, finishCardio, cdRaw, sessionView, summaryView, tplReady, cardioCard, editCardioView, setTrack, topStage, startStage, blocksKcal, rankState, seasonEvents, seasonList,
-  rcEncode, rcDecode, rcNew, rcShow, vaultSeal, vaultOpen, hasSecret, backupParts, backupNow, restoreBackup, unlockVault, forgetVault, syncAfterSignIn, hydrate, gateNeeded, cloudGoogle, cloudNonce, googleName,
+  rcEncode, rcDecode, rcNew, rcShow, vaultSeal, vaultOpen, hasSecret, healthOk, healthToAsk, photoSync, photoForget, photoPath, dataUrlBlob, blobDataUrl, PDB, backupParts, backupNow, restoreBackup, unlockVault, forgetVault, syncAfterSignIn, hydrate, gateNeeded, cloudGoogle, cloudNonce, googleName,
   cloudUnpost, cloudPostSession, cloudRefresh, cloudCache, teamTotal, onlineHomeLine, onlineSumLine, onlineAfterSession, onlineInvite, isFriendCode, agoTxt, accountHTML, onlineCard,
   CLOUD, CLOUD_STORE, SUMMARY_KEYS, cloudOn, cloudBoot, cloudSummary, cloudState, cloudUser, cloudQueue, cloudFlush, cloudSendCode, cloudVerify, cloudToken, cloudRpc,
   cloudSignOut, cloudFriendList, cloudSessionEvent, cloudPushChallenge, cloudMsg, CloudError,
@@ -1129,14 +1129,15 @@ const atest = (name, fn) => atests.push([name, fn]);
 function fakeServer(routes) {
   const log = [];
   ctx.fetch = async (url, opt = {}) => {
-    const u = String(url).replace('https://p.supabase.co', ''), body = opt.body ? JSON.parse(opt.body) : null;
+    const u = String(url).replace('https://p.supabase.co', ''), body = typeof opt.body === 'string' ? JSON.parse(opt.body) : opt.body || null;
+    if (opt.method) log.method = opt.method;
     log.push({ u, body, h: opt.headers });
     const r = Object.entries(routes).find(([k]) => u.startsWith(k));
     if (!r) return { ok: false, status: 404, text: async () => '{"message":"not found"}' };
     const out = await r[1](body, u);
     if (out instanceof Error) throw out;
     const [status, data] = Array.isArray(out) ? out : [200, out];
-    return { ok: status < 300, status, text: async () => (data == null ? '' : JSON.stringify(data)) };
+    return { ok: status < 300, status, text: async () => (data == null ? '' : JSON.stringify(data)), blob: async () => data };
   };
   return log;
 }
@@ -1210,35 +1211,69 @@ atest('chiffrement : le bloc est illisible, mauvais code refusé', async () => {
   let err = null; try { await T.vaultOpen(sealed, T.rcNew()); } catch (e) { err = e.code; }
   expect(err, 'bad_rc');
 });
-atest('sauvegarde mixte : le cycle part chiffré, le reste en clair, la séance en cours jamais', async () => {
+atest('sauvegarde : le cycle ne part qu\'avec l\'accord, la séance en cours jamais', async () => {
   cloudConf(); signedIn();
   T.S.cycle = { on: true, mode: 'natural', log: { [today]: { flow: 2 } } }; T.S.active = { id: 'x' }; T.S.sessions = [{ id: 's1', date: today, results: [] }];
+  delete T.S.settings.healthCloud;
   let body = null;
   fakeServer({ '/rest/v1/rpc/put_backup': (b) => { body = b; return [200, '2026-12-13T10:00:00Z']; } });
+  expect([T.healthOk(), T.healthToAsk()], [null, true], 'pas encore demandé');
   expect(await T.backupNow(), true);
-  expect(['cycle' in body.p_data, 'active' in body.p_data, body.p_data.sessions.length, JSON.stringify(body).includes('natural'), body.p_vault.startsWith('v1.')], [false, false, 1, false, true]);
-  const st = T.cloudState();
-  expect([!!st.rc, st.rcAck, st.backupAt], [true, false, '2026-12-13T10:00:00Z'], 'code créé, à noter');
-  T.S.cycle = { on: false }; await T.backupNow();
-  expect(body.p_vault, '', 'plus rien de sensible : bloc effacé');
+  expect(['cycle' in body.p_data, 'active' in body.p_data, body.p_data.sessions.length, body.p_vault, T.cloudState().backupAt], [false, false, 1, null, '2026-12-13T10:00:00Z'], 'sans réponse : rien de santé, ancien bloc gardé');
+  T.S.settings.healthCloud = true; await T.backupNow();
+  expect([body.p_data.cycle.mode, body.p_vault, T.healthToAsk()], ['natural', '', false], 'accord : en clair, plus de bloc chiffré, plus de code');
+  T.S.settings.healthCloud = false; await T.backupNow();
+  expect(['cycle' in body.p_data, body.p_vault], [false, ''], 'refus : rien en ligne');
+  expect(T.cloudState().rc, undefined, 'aucun code de récupération créé');
 });
-atest('nouveau téléphone : tout revient, le cycle seulement avec le code', async () => {
+atest('nouveau téléphone : tout revient sans code, cycle compris', async () => {
+  cloudConf(); signedIn();
+  const data = { ...T.defaults(), onboarded: true, sessions: [{ id: 's1', date: today, results: [] }], cycle: { on: true, mode: 'natural', len: 30 }, settings: { ...T.defaults().settings, name: 'Léa', healthCloud: true } };
+  fakeServer({ '/rest/v1/backups': () => [200, [{ data, vault: null, app: '0.9.2', updated_at: '2026-12-12T10:00:00Z' }]] });
+  T.S = T.defaults();
+  expect(await T.syncAfterSignIn(), 'restored');
+  expect([T.S.sessions.length, T.S.settings.name, T.S.cycle.len, T.S.settings.healthCloud, T.cloudState().vaultLocked], [1, 'Léa', 30, true, false]);
+});
+atest('ancienne sauvegarde chiffrée (v0.9.0) : relue avec le code, jamais écrasée sans lui', async () => {
   cloudConf(); signedIn();
   const code = T.rcNew(), vault = await T.vaultSeal({ cycle: { on: true, mode: 'natural', len: 30 } }, code);
-  const data = { ...T.defaults(), onboarded: true, sessions: [{ id: 's1', date: today, results: [] }], settings: { ...T.defaults().settings, name: 'Léa' } };
+  const data = { ...T.defaults(), onboarded: true, sessions: [{ id: 's1', date: today, results: [] }] };
   delete data.cycle;
-  fakeServer({ '/rest/v1/backups': () => [200, [{ data, vault, app: '0.9.0', updated_at: '2026-12-12T10:00:00Z' }]], '/rest/v1/rpc/put_backup': (b) => { sent.push(b.p_vault); return [200, 't']; } });
   const sent = [];
+  fakeServer({ '/rest/v1/backups': () => [200, [{ data, vault, app: '0.9.0', updated_at: '2026-12-12T10:00:00Z' }]], '/rest/v1/rpc/put_backup': (b) => { sent.push(b.p_vault); return [200, 't']; } });
   T.S = T.defaults();
   expect(await T.syncAfterSignIn(), 'restored-locked');
-  expect([T.S.sessions.length, T.S.settings.name, T.S.cycle.on, T.cloudState().vaultLocked], [1, 'Léa', false, true]);
-  await T.backupNow();
-  expect(sent, [null], 'sans le code, le bloc en ligne est gardé tel quel');
-  let err = null; try { await T.unlockVault(T.rcNew()); } catch (e) { err = e.code; }
+  T.S.settings.healthCloud = true; await T.backupNow();
+  expect(sent, [null], 'sans le code, le bloc en ligne est gardé');
   await T.unlockVault(T.rcShow(code).toLowerCase());
-  expect([err, T.S.cycle.len, T.cloudState().vaultLocked, T.cloudState().rcAck], ['bad_rc', 30, false, true]);
+  await T.backupNow();
+  expect([T.S.cycle.len, sent[1]], [30, ''], 'code entré : le cycle revient, puis part en clair');
 });
-atest('déconnexion : le code de récupération et l\'état de la sauvegarde partent avec le compte', async () => {
+atest('photos : envoyées, rapatriées, supprimées des deux côtés', async () => {
+  cloudConf(); signedIn();
+  const db = new Map();
+  T.PDB.all = async () => [...db.values()]; T.PDB.put = async (p) => { db.set(p.id, p); }; T.PDB.del = async (id) => { db.delete(id); };
+  const jpg = 'data:image/jpeg;base64,' + Buffer.from('photo-ici').toString('base64');
+  db.set('p1', { id: 'p1', date: '2026-11-01', data: jpg });
+  await vm.runInContext('loadPhotos()', ctx);
+  const up = [], del = [];
+  const remote = new Map([['me/2026-12-01_p2.jpg', T.dataUrlBlob('data:image/jpeg;base64,' + Buffer.from('autre').toString('base64'))]]);
+  fakeServer({
+    '/storage/v1/object/list/photos': (b) => [200, [...remote.keys()].filter((k) => k.startsWith(b.prefix)).map((k) => ({ name: k.slice(b.prefix.length) }))],
+    '/storage/v1/object/authenticated/photos/': (b, u) => [200, remote.get(u.split('/photos/')[1])],
+    '/storage/v1/object/photos/': (b, u) => { const k = u.split('/photos/')[1]; up.push(k); remote.set(k, b); return [200, { Key: k }]; },
+    '/storage/v1/object/photos': (b) => { del.push(...b.prefixes); b.prefixes.forEach((k) => remote.delete(k)); return [200, []]; },
+  });
+  expect(await T.photoSync(), 1);
+  expect([up, [...db.keys()].sort(), db.get('p2').date, Buffer.from(db.get('p2').data.split(',')[1], 'base64').toString()], [['me/2026-11-01_p1.jpg'], ['p1', 'p2'], '2026-12-01', 'autre']);
+  expect(await T.blobDataUrl(remote.get('me/2026-11-01_p1.jpg')), jpg, 'photo intacte');
+  T.photoForget(db.get('p1')); await Promise.resolve(); await new Promise((r) => setImmediate(r));
+  expect(del, ['me/2026-11-01_p1.jpg']);
+  ctx.fetch = () => Promise.reject(new TypeError('Failed to fetch'));
+  T.photoForget({ id: 'p2', date: '2026-12-01' }); await new Promise((r) => setImmediate(r));
+  expect(T.cloudState().photoDel, ['me/2026-12-01_p2.jpg'], 'sans réseau : retirée plus tard');
+});
+atest('déconnexion : l\'ancien code et l\'état de la sauvegarde partent avec le compte', async () => {
   cloudConf(); signedIn({ rc: T.rcNew(), rcAck: true, backupAt: 't', vaultLocked: false, invite: 'ABCD2345' });
   ctx.fetch = () => Promise.reject(new Error('hors ligne'));
   await T.cloudSignOut();

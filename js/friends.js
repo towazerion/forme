@@ -39,7 +39,8 @@ function onlineSync(force = false) {
   if (!force && Date.now() - onlineLast < 120e3) return Promise.resolve(cloudCache());
   onlineLast = Date.now();
   onlineBusy = cloudRefresh()
-    .then((c) => { syncChallenges(c); if (!S.active && !UI.summary && ['home', 'settings'].includes(UI.tab) && $('#sheet')?.hidden !== false) render(); return c; })
+    .then((c) => { syncChallenges(c); photoSync().then((n) => { if (n && UI.tab === 'progress' && !S.active) render(); }); healthAskSoon();
+      if (!S.active && !UI.summary && ['home', 'settings'].includes(UI.tab) && $('#sheet')?.hidden !== false) render(); return c; })
     .catch(() => null)
     .finally(() => { onlineBusy = null; });
   return onlineBusy;
@@ -326,7 +327,7 @@ async function signInDone() {
   if (r && r.ask) return openRestoreChoice(r.ask);
   if (r === 'restored') toast('Tes données sont revenues');
   if (r === 'restored-locked') return openUnlock(true);
-  if (hasSecret() && !cloudState().rcAck) setTimeout(() => openRecovery(true), 400);
+  healthAskSoon();
 }
 /** Ce téléphone appartient désormais au compte connecté (sert à repérer un autre compte à la prochaine connexion). */
 function claimPhone() { const id = cloudUser()?.id; if (id && S.owner !== id) { S.owner = id; save(); } }
@@ -350,18 +351,29 @@ function openRestoreChoice(b) {
   showSheet();
 }
 
-/* ---------- Code de récupération ---------- */
-function openRecovery(first = false) {
-  const rc = cloudState().rc;
-  if (!rc) return openUnlock();
-  $('#sheet-title').textContent = 'Code de récupération';
-  $('#sheet-body').innerHTML = `<p class="small muted" style="margin:4px 0 12px">${first ? 'Ton suivi du cycle et de grossesse est chiffré sur ce téléphone avant d\'être sauvegardé. ' : ''}Ce code est la seule clé : sans lui, sur un nouveau téléphone, ces données-là ne pourront pas revenir (tout le reste reviendra quand même).</p>
-    <div class="rc-box" aria-label="Code de récupération ${rcShow(rc)}">${rcShow(rc).split('-').slice(0, 4).join('-')}<br>${rcShow(rc).split('-').slice(4).join('-')}</div>
-    <button class="tinted block with-ic" data-action="rc-copy" style="margin-top:10px">${ic('copy')}Copier le code</button>
-    <p class="small muted" style="margin:12px 0">Garde-le dans ton gestionnaire de mots de passe ou sur papier. Ne l'envoie à personne.</p>
-    <button class="primary block" data-action="rc-ack">Je l'ai noté</button>`;
+/* ---------- Cycle et grossesse dans la sauvegarde : accord explicite (données de santé, RGPD art. 9) ---------- */
+function healthAskSoon() {
+  if (!healthToAsk() || S.active || UI.healthAsked) return;
+  setTimeout(() => { if (healthToAsk() && !S.active && $('#sheet')?.hidden !== false && !$('#gate') && !$('#onboard')) openHealthAsk(); }, 600);
+}
+function openHealthAsk() {
+  UI.healthAsked = true;   // une fois par ouverture de l'app au plus : « Plus tard » ne harcèle pas
+  $('#sheet-title').textContent = 'Sauvegarder ton cycle ?';
+  $('#sheet-body').innerHTML = `<p class="small muted" style="margin:4px 0 12px">Ton suivi du cycle${cyc().mode === 'preg' || cyc().mode === 'post' ? ', de grossesse et de post-partum' : ''} peut rejoindre ta sauvegarde en ligne, pour le retrouver si tu changes de téléphone.</p>
+    <p class="small muted" style="margin:0 0 12px">Ce sont des données de santé : elles sont gardées sur un serveur en Europe, accessibles à ton seul compte, jamais montrées à tes amis ni utilisées pour autre chose. Tu peux changer d'avis à tout moment dans Profil › Compte.</p>
+    <button class="primary block" data-action="health-yes">Oui, les sauvegarder</button>
+    <button class="tinted block" data-action="health-no" style="margin-top:8px">Non, les garder sur ce téléphone</button>
+    <button class="plain block" data-action="sheet-close" style="margin-top:6px">Plus tard</button>
+    <a class="small acc-privacy" href="confidentialite.html" target="_blank" rel="noopener">Règles de confidentialité</a>`;
   showSheet();
 }
+function setHealth(on) {
+  S.settings.healthCloud = on; save();
+  backupNow();
+  toast(on ? 'Ton cycle sera sauvegardé' : 'Ton cycle reste sur ce téléphone');
+}
+
+/* ---------- Ancienne sauvegarde chiffrée (v0.9.0–0.9.1) : entrer son code pour la rouvrir ---------- */
 function openUnlock(fromRestore = false) {
   $('#sheet-title').textContent = 'Ton suivi du cycle';
   $('#sheet-body').innerHTML = `<p class="small muted" style="margin:4px 0 12px">${fromRestore ? 'Tes données sont revenues. ' : ''}Ton suivi du cycle et de grossesse est chiffré : entre ton code de récupération pour le retrouver.</p>
@@ -390,14 +402,16 @@ function accountHTML() {
     <div class="acc-line"><span class="small muted">Code ami</span><b class="mono">${esc(p.code || '…')}</b></div>
     <label class="switch-row" style="margin-top:8px"><span><b>Partager mes séances</b><small>Nom, durée, séries et records. Jamais les charges.</small></span><input type="checkbox" class="switch" data-cloud="share" ${shareOn() ? 'checked' : ''}></label>
     <div class="acc-line" style="margin-top:8px"><span class="grow"><b>Sauvegarde en ligne</b><small class="muted">${o.backupAt ? `dernière ${agoTxt(o.backupAt)}` : 'pas encore faite'}${o.backupErr ? ` · ${esc(cloudMsg({ code: o.backupErr }))}` : ''}</small></span><button class="tinted mini" data-action="acc-backup">Sauvegarder</button></div>
-    <p class="small muted">Entraînement, nutrition et réglages : protégés sur un serveur en Europe. Cycle et grossesse : chiffrés sur ce téléphone. Les photos restent sur ce téléphone.</p>
-    ${o.vaultLocked ? '<button class="tinted block" data-action="rc-enter" style="margin-top:8px">Entrer mon code de récupération</button>' : hasSecret() ? `<button class="tinted block" data-action="rc-show" style="margin-top:8px">${o.rcAck ? 'Voir mon code de récupération' : 'Noter mon code de récupération'}</button>` : ''}
+    <p class="small muted">Tout est sauvegardé sur un serveur en Europe, photos comprises, et revient si tu changes de téléphone.</p>
+    ${hasSecret() || healthOk() !== null ? `<label class="switch-row" style="margin-top:8px"><span><b>Sauvegarder mon cycle</b><small>Données de santé : jamais montrées à tes amis.</small></span><input type="checkbox" class="switch" data-cloud="health" ${healthOk() ? 'checked' : ''}></label>` : ''}
+    ${o.vaultLocked ? '<button class="tinted block" data-action="rc-enter" style="margin-top:8px">Entrer mon ancien code de récupération</button>' : ''}
     <a class="small acc-privacy" href="confidentialite.html" target="_blank" rel="noopener">Règles de confidentialité</a>
     <button class="plain block" data-action="acc-out" style="margin-top:8px">Me déconnecter</button>
     <button class="plain block danger-text" data-action="acc-del">Supprimer mon compte</button>`;
 }
 /** Champ ou interrupteur du groupe Compte (main.js renvoie ici les « change » avec data-cloud). */
 async function accountChange(t) {
+  if (t.dataset.cloud === 'health') { setHealth(t.checked); return; }
   if (t.dataset.cloud === 'share') { S.settings.share = t.checked; save(); toast(t.checked ? 'Tes séances seront partagées' : 'Tes séances restent pour toi'); return; }
   if (t.dataset.cloud === 'name') {
     const n = cleanStr(t.value, 20);
@@ -456,20 +470,19 @@ const ACTIONS_FRIENDS = {
     try { const p = await cloudVerify(UI.signin.email, code, UI.signin.name); if (!S.settings.name && (UI.signin.name || p?.name)) { S.settings.name = UI.signin.name || p.name; save(); } await signInDone(); }
     catch (e) { toast(cloudMsg(e)); busy(el, false); }
   },
-  'rs-cloud': async () => { const b = UI.restore; if (!b) return; closeSheet(); const r = await restoreBackup(b); UI.restore = null; claimPhone(); render(true); toast('Sauvegarde reprise'); if (r.locked) openUnlock(true); },
-  'rs-phone': () => { UI.restore = null; closeSheet(); backupNow(); toast('Ce téléphone sera la sauvegarde'); if (hasSecret() && !cloudState().rcAck) setTimeout(() => openRecovery(true), 400); },
-  'rc-show': () => openRecovery(),
+  'rs-cloud': async () => { const b = UI.restore; if (!b) return; closeSheet(); const r = await restoreBackup(b); UI.restore = null; claimPhone(); await PDB.clear().catch(() => {}); PHOTOS = []; photoSync().then(() => render()); render(true); toast('Sauvegarde reprise'); if (r.locked) openUnlock(true); },
+  'rs-phone': () => { UI.restore = null; closeSheet(); backupNow(); photoSync(); toast('Ce téléphone sera la sauvegarde'); healthAskSoon(); },
   'rc-enter': () => openUnlock(),
-  'rc-copy': async () => { try { await navigator.clipboard.writeText(rcShow(cloudState().rc)); toast('Code copié'); } catch (e) { toast('Copie impossible : recopie-le à la main'); } },
-  'rc-ack': () => { const o = cloudState(); o.rcAck = true; cloudPut(o); closeSheet(); render(); toast('Parfait. Garde-le bien.'); },
+  'health-yes': () => { closeSheet(); setHealth(true); render(); },
+  'health-no': () => { closeSheet(); setHealth(false); render(); },
   'rc-unlock': async (el) => {
     busy(el);
     try { await unlockVault($('#rc-in')?.value || ''); closeSheet(); render(true); toast('Suivi du cycle retrouvé'); }
     catch (e) { toast(cloudMsg(e)); busy(el, false); }
   },
   'rc-lost': async () => {
-    if (!confirm('Sans le code, ton suivi du cycle et de grossesse sauvegardé en ligne ne peut pas revenir. Il sera remplacé par celui de ce téléphone, protégé par un nouveau code. Continuer ?')) return;
-    await forgetVault(); closeSheet(); render(); openRecovery(true);
+    if (!confirm('Sans le code, ton ancien suivi du cycle sauvegardé en ligne ne peut pas revenir. Il sera remplacé par celui de ce téléphone. Continuer ?')) return;
+    await forgetVault(); closeSheet(); render(); healthAskSoon();
   },
   'fr-invite': () => {
     const code = cloudState().profile?.code;

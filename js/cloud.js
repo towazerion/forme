@@ -85,7 +85,7 @@ function cloudCode(status, data) {
 }
 
 /* ---------- Requêtes ---------- */
-async function cloudFetch(path, { method = 'GET', body, auth = true, headers = {} } = {}) {
+async function cloudFetch(path, { method = 'GET', body, raw, blob = false, auth = true, headers = {} } = {}) {   // raw : fichier à envoyer ; blob : fichier à recevoir
   if (!cloudOn()) throw new CloudError(0, 'cloud_off');
   const bearer = auth ? await cloudToken() : CLOUD.key;
   let res;
@@ -93,9 +93,10 @@ async function cloudFetch(path, { method = 'GET', body, auth = true, headers = {
     res = await fetch(CLOUD.url.replace(/\/+$/, '') + path, {
       method,
       headers: { apikey: CLOUD.key, Authorization: `Bearer ${bearer}`, ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...headers },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: raw !== undefined ? raw : body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch (e) { throw new CloudError(0, 'offline'); }
+  if (blob && res.ok) return res.blob();
   const txt = await res.text();
   let data = null;
   try { data = txt ? JSON.parse(txt) : null; } catch (e) { data = txt; }
@@ -182,7 +183,7 @@ async function cloudToken() {
     (un autre compte connecté ensuite ne doit jamais chiffrer avec), état de la sauvegarde. */
 function cloudForget() {
   const o = cloudState();
-  for (const k of ['session', 'profile', 'cache', 'rc', 'rcAck', 'vaultLocked', 'backupAt', 'backupErr', 'seenAt', 'sharedOnce', 'restoring']) delete o[k];
+  for (const k of ['session', 'profile', 'cache', 'rc', 'rcAck', 'vaultLocked', 'backupAt', 'backupErr', 'seenAt', 'sharedOnce', 'restoring', 'photoDel']) delete o[k];
   o.queue = [];
   cloudPut(o);
 }
@@ -192,6 +193,7 @@ async function cloudSignOut() {
 }
 /** Supprime le compte et tout ce qui est en ligne (RGPD). Les données du téléphone restent. */
 async function cloudDeleteAccount() {
+  await photoWipe();
   await cloudRpc('delete_me');
   cloudForget();
 }

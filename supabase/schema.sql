@@ -579,3 +579,26 @@ grant execute on function
   public.block_user(uuid), public.unblock_user(uuid), public.set_inviter(text)
 to authenticated;
 -- new_code() reste interne (appelée par les fonctions ci-dessus, qui tournent avec les droits du propriétaire).
+
+-- =========================================================
+-- Photos de progression (v0.9.2) : espace de fichiers privé, un dossier par compte (« <id du compte>/<date>_<id>.jpg »).
+-- Personne d'autre que le compte ne lit, n'écrit ni ne supprime ses photos. JPEG de 3 Mo au plus.
+-- Suppression du compte : l'app retire d'abord les photos (Supabase interdit de vider l'espace de fichiers en SQL).
+-- =========================================================
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('photos', 'photos', false, 3145728, array['image/jpeg'])
+on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "photos : lire les miennes" on storage.objects;
+drop policy if exists "photos : ajouter les miennes" on storage.objects;
+drop policy if exists "photos : remplacer les miennes" on storage.objects;
+drop policy if exists "photos : supprimer les miennes" on storage.objects;
+create policy "photos : lire les miennes" on storage.objects for select to authenticated
+  using (bucket_id = 'photos' and (storage.foldername(name))[1] = (select auth.uid())::text);
+create policy "photos : ajouter les miennes" on storage.objects for insert to authenticated
+  with check (bucket_id = 'photos' and (storage.foldername(name))[1] = (select auth.uid())::text);
+create policy "photos : remplacer les miennes" on storage.objects for update to authenticated
+  using (bucket_id = 'photos' and (storage.foldername(name))[1] = (select auth.uid())::text)
+  with check (bucket_id = 'photos' and (storage.foldername(name))[1] = (select auth.uid())::text);
+create policy "photos : supprimer les miennes" on storage.objects for delete to authenticated
+  using (bucket_id = 'photos' and (storage.foldername(name))[1] = (select auth.uid())::text);
