@@ -2177,3 +2177,16 @@ p.sum-shared { display: flex; }
 .sheet.top { z-index: 70; }
 button.busy { opacity: .6; pointer-events: none; }
 .soc-share.two { grid-template-columns: repeat(2, 1fr); }
+
+/* Compte obligatoire : écran de connexion (au-dessus de la présentation, sous les feuilles « top ») */
+.gate { z-index: 65; }
+.gate-card { display: flex; flex-direction: column; gap: 10px; }
+.gate-card .ob-slide { display: flex; flex-direction: column; gap: 10px; }
+.gate-card .ob-title { margin: 0; }
+.gate-card .ob-text { margin: 0 0 4px; }
+.gate-card [data-lumi].gate-lumi { width: 128px; height: 128px; margin: -6px auto -4px; }
+.gate-card .ob-title, .gate-card .ob-text, .gate-fine { text-align: center; }
+.gate-card .field { text-align: left; }
+.gate-card .si-code { margin: 4px 0; }
+.gate-alt { margin-top: -2px; }
+.gate-fine { margin: 2px 4px 0; line-height: 1.4; }

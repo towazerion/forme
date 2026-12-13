@@ -62,7 +62,7 @@ VIEWS.home = () => {
     </div>
     <div class="week-strip"><div class="week mini">${week}</div><span class="pill ${nWeek >= S.settings.perWeek ? 'green' : ''}">${nWeek}/${S.settings.perWeek}</span></div>
     ${challengeLine()}
-    ${onlineHomeLine() || onlineHomeInvite()}
+    ${onlineHomeLine()}
   </div>`;
 
   // 2. Prochaine séance : repliée (nom, durée, muscles, Démarrer), dépliable pour voir les exercices

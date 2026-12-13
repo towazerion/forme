@@ -37,7 +37,7 @@ vm.runInContext(`globalThis.T = { get S() { return S; }, set S(v) { S = v; }, UI
   monthSpan, social, profileSummary, profileLink, compareRows, handleIncoming, keepFriend, checkChallenges, remindIcs, remindCfg, monthFacts, migrate, fmtMin, xSummary, VIEWS, activityTab, editTplView, auraOf, objOf, AURA, FX, OB_STEPS, obDraft, obStepHTML, obFinish, lumi, suggestWeight, CUES, weightTxt, nutritionAdvice, emblem, emblemSrc, APP_VERSION, GOALS, EQUIP_SETS, catalogOf, buildProgram, nutritionFor, weightGoalFor, applyPlan, profileOf, defaultProfile, tplMinutes, JOINT, CHAINS, variantOf, sportKcal, kcalGoalOf, actKcalOf, advisedNutrition, kcalWhy,
   TRACKS, CARDIO, trackBlocks, blocksSec, stageTxt, stageMinutes, nextStage, cardioPlan, cardioSplit, interleave, trainingKcal, heartMinutes, bestHeartWeek, startSession, startCardio,
   cdStop, finishCardio, cdRaw, sessionView, summaryView, tplReady, cardioCard, editCardioView, setTrack, topStage, startStage, blocksKcal, rankState, seasonEvents, seasonList,
-  rcEncode, rcDecode, rcNew, rcShow, vaultSeal, vaultOpen, hasSecret, backupParts, backupNow, restoreBackup, unlockVault, forgetVault, syncAfterSignIn, hydrate,
+  rcEncode, rcDecode, rcNew, rcShow, vaultSeal, vaultOpen, hasSecret, backupParts, backupNow, restoreBackup, unlockVault, forgetVault, syncAfterSignIn, hydrate, gateNeeded,
   cloudUnpost, cloudPostSession, cloudRefresh, cloudCache, teamTotal, onlineHomeLine, onlineSumLine, onlineAfterSession, onlineInvite, isFriendCode, agoTxt, accountHTML, onlineCard,
   CLOUD, CLOUD_STORE, SUMMARY_KEYS, cloudOn, cloudBoot, cloudSummary, cloudState, cloudUser, cloudQueue, cloudFlush, cloudSendCode, cloudVerify, cloudToken, cloudRpc,
   cloudSignOut, cloudFriendList, cloudSessionEvent, cloudPushChallenge, cloudMsg, CloudError,
@@ -1256,6 +1256,32 @@ atest('compte avec données des deux côtés : on demande ; sans sauvegarde : on
   expect(await T.syncAfterSignIn(), 'saved');
   await new Promise((ok) => setImmediate(ok));
   expect(put, 1);
+});
+atest('compte obligatoire : écran tant qu\'on n\'est pas connecté ; téléphone d\'un autre compte jamais mélangé', async () => {
+  cloudConf();
+  expect(T.gateNeeded(), true);
+  signedIn();
+  expect(T.gateNeeded(), false);
+  T.S.sessions = [{ id: 'a-lui', date: today, results: [] }]; T.S.owner = 'quelqu-un-d-autre';
+  let put = 0;
+  fakeServer({ '/rest/v1/backups': () => [200, []], '/rest/v1/rpc/put_backup': () => { put++; return [200, 't']; } });
+  const r = await T.syncAfterSignIn();
+  await new Promise((ok) => setImmediate(ok));
+  expect([!!r.other, put], [true, 0], 'rien n\'est envoyé dans mon compte');
+  T.S.owner = 'me';
+  expect(await T.syncAfterSignIn(), 'saved');
+  cloudReset();
+  expect(T.gateNeeded(), false, 'sans configuration, pas d\'écran');
+  T.S.owner = undefined;
+});
+atest('« J\'ai déjà un compte » : le pseudo existant est gardé', async () => {
+  cloudConf();
+  const log = fakeServer({ '/auth/v1/verify': () => tok(), '/rest/v1/profiles': () => [200, [{ id: 'u1', name: 'Léa', code: 'ABCD2345' }]], '/rest/v1/rpc/set_profile': (b) => ({ id: 'u1', name: b.p_name, code: 'ABCD2345' }), '/rest/v1/rpc/put_summary': () => [204, null] });
+  const p = await T.cloudVerify('lea@exemple.fr', '123456', null);
+  expect([p.name, log.some((l) => l.u.startsWith('/rest/v1/rpc/set_profile')), log.find((l) => l.u.startsWith('/rest/v1/profiles')).u.includes('id=eq.u1')], ['Léa', false, true]);
+  fakeServer({ '/auth/v1/verify': () => tok(), '/rest/v1/profiles': () => [200, []], '/rest/v1/rpc/set_profile': (b) => ({ id: 'u1', name: b.p_name, code: 'ABCD2345' }), '/rest/v1/rpc/put_summary': () => [204, null] });
+  T.S.settings.name = 'Mia';
+  expect((await T.cloudVerify('lea@exemple.fr', '123456', null)).name, 'Mia', 'pas encore de profil : on en crée un');
 });
 atest('séance partagée puis « Ne pas partager » : retirée de la file, ou effacée en ligne', async () => {
   cloudConf(); signedIn();

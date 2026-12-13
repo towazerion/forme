@@ -126,14 +126,14 @@ function obRead(d) {
 function renderOnboard(soft = false) {
   let el = $('#onboard');
   const prevCard = el?.querySelector('.ob-card'), keepScroll = soft && prevCard ? prevCard.scrollTop : 0;
-  if (S.onboarded && !UI.obOpen) { if (el) { el.classList.add('closing'); setTimeout(() => el.remove(), 350); } return; }
+  if ((S.onboarded && !UI.obOpen) || gateNeeded()) { if (el) { el.classList.add('closing'); setTimeout(() => el.remove(), 350); } return; }   // compte d'abord (friends.js)
   if (!el) { el = document.createElement('div'); el.id = 'onboard'; el.className = 'onboard'; document.body.appendChild(el); UI.ob = UI.ob || 0; }
   UI.obP = UI.obP || obDraft();
   const k = UI.ob || 0, step = OB_STEPS[k], last = k === OB_STEPS.length - 1, d = UI.obP;
   const title = { hello: 'Bienvenue sur Forme', goal: 'Ton objectif', you: 'Toi', level: 'Ton niveau', equip: 'Ton matériel', cardio: 'Le cardio', rhythm: 'Ton rythme', plan: 'Ton plan' }[step];
   el.innerHTML = `<div class="ob-card card ob-step-${step}" role="dialog" aria-modal="true" aria-labelledby="ob-title">
-    ${k > 0 ? `<button class="plain ob-back" data-action="ob-back">${ic('chevL')}Retour</button>` : ''}
-    ${step === 'hello' && !UI.obOpen ? '<button class="plain ob-skip" data-action="ob-skip">Passer</button>' : UI.obOpen ? '<button class="plain ob-skip" data-action="ob-close">Fermer</button>' : ''}
+    ${k > (cloudOn() ? 1 : 0) ? `<button class="plain ob-back" data-action="ob-back">${ic('chevL')}Retour</button>` : ''}
+    ${(step === 'hello' || (k === 1 && !S.onboarded)) && !UI.obOpen ? '<button class="plain ob-skip" data-action="ob-skip">Passer</button>' : UI.obOpen ? '<button class="plain ob-skip" data-action="ob-close">Fermer</button>' : ''}
     <div class="ob-slide" key="${k}">
       ${step !== 'hello' ? `<div class="ob-say">${lumi(step === 'plan' ? 'cheer' : step === 'goal' ? 'think' : 'happy', 56)}<p>${esc(obSay[step])}</p></div>` : ''}
       <h2 class="ob-title" id="ob-title">${step === 'hello' ? 'Salut, moi c\'est Lumi' : title}</h2>
@@ -142,7 +142,6 @@ function renderOnboard(soft = false) {
     </div>
     <div class="ob-dots">${OB_STEPS.slice(1).map((_, i) => `<i class="${i + 1 === k ? 'on' : i + 1 < k ? 'done' : ''}"></i>`).join('')}</div>
     <button class="primary block big" data-action="${last ? 'ob-end' : 'ob-next'}">${step === 'hello' ? 'On y va' : last ? 'C\'est parti' : 'Suivant'}</button>
-    ${step === 'hello' && !UI.obOpen && cloudOn() ? '<button class="plain block ob-account" data-action="ob-account">J\'ai déjà un compte</button>' : ''}
   </div>`;
   if (soft) { const card = el.querySelector('.ob-card'); card.classList.add('ob-soft'); card.scrollTop = keepScroll; }
   if (step === 'hello') mountLumi(el);
@@ -228,8 +227,6 @@ const ACTIONS = {
   'ob-tpl': (b) => { const d = UI.obP; d.openTpl = d.openTpl === +b.dataset.i ? null : +b.dataset.i; buzz(6); renderOnboard(true); },
   'ob-goalkg': (b) => { const d = UI.obP; d.goalKg = round1((d.goalKg ?? d.weight) + +b.dataset.d); buzz(6); renderOnboard(true); },
   'ob-end': () => obFinish(true),
-  // nouveau téléphone : on se connecte d'abord, la sauvegarde en ligne remplace la présentation
-  'ob-account': () => { openSignIn('email', 'Connecte-toi : tes données reviennent sur ce téléphone.'); $('#sheet').classList.add('top'); },
   'ob-skip': () => { UI.obP = obDraft(); obFinish(true); toast('Programme de départ créé : tout se règle dans Profil'); },
   'ob-close': () => { UI.ob = 0; UI.obP = null; UI.obOpen = false; renderOnboard(); },
   theme: (b) => { S.settings.theme = b.dataset.t; save(); applyTheme(true); buzz(8); render(); },
@@ -708,7 +705,7 @@ document.addEventListener('keydown', (e) => {
 function backTarget() {
   if (!$('#sheet').hidden) return () => closeSheet();
   if ($('#celebrate')) return () => closeCeleb();
-  if ($('#onboard')) return null;
+  if ($('#onboard') || $('#gate')) return null;
   if (S.active) return () => ACTIONS.quit();   // en séance : on demande avant de quitter
   if (UI.summary) return () => ACTIONS['summary-close']();
   if (UI.rank) return () => ACTIONS['rank-close']();

@@ -150,6 +150,8 @@ function forgetVault() {
 /** Juste après la connexion : rien en ligne → on sauvegarde ; téléphone vide → on reprend ; sinon on demande. */
 async function syncAfterSignIn() {
   const b = await cloudBackup();
+  const id = cloudUser()?.id;
+  if (S.owner && id && S.owner !== id && !phoneIsEmpty()) return { other: true, backup: b };   // données d'un autre compte : on ne mélange pas
   if (!b) { backupNow(); return 'saved'; }
   if (phoneIsEmpty()) { const r = await restoreBackup(b); return r.locked ? 'restored-locked' : 'restored'; }
   return { ask: b };

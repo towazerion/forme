@@ -104,10 +104,12 @@ function cloudSendCode(email) {
   return cloudFetch('/auth/v1/otp', { method: 'POST', body: { email: cleanEmail(email), create_user: true }, auth: false });
 }
 /** 2e étape : le code tapé ouvre la session, puis le profil est créé (ou son prénom mis à jour). */
-async function cloudVerify(email, code, name = myName()) {
+async function cloudVerify(email, code, name = myName()) {   // name null : se reconnecter sans changer de pseudo
   const d = await cloudFetch('/auth/v1/verify', { method: 'POST', body: { type: 'email', email: cleanEmail(email), token: String(code || '').replace(/\D/g, '') }, auth: false });
   cloudSaveSession(d);
-  const p = await cloudRpc('set_profile', { p_name: cleanStr(name || 'Moi', 20) || 'Moi' });
+  // « J'ai déjà un compte » (name null) : on garde le pseudo existant ; on n'en crée un que s'il n'y en a pas encore
+  const known = name ? null : (await cloudGet('profiles', `select=id,name,code&id=eq.${cloudUser().id}`).catch(() => []))[0];
+  const p = known || await cloudRpc('set_profile', { p_name: cleanStr(name || myName() || 'Moi', 20) || 'Moi' });
   const o = cloudState(); o.profile = p; cloudPut(o);
   cloudPushSummary();
   return p;

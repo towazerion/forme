@@ -71,6 +71,7 @@ const pageValid = (k) => { const c = k && PAGES[k]; return !!c && c.v === DATA_V
 
 /** anim : 'fwd' | 'back' (glissement latéral), 'up' (entrée en séance), 'zoom' ; null = simple mise à jour */
 function render(scrollTop = false, anim = null) {
+  if (typeof syncGate === 'function') syncGate();   // compte obligatoire : écran de connexion par-dessus (friends.js)
   const v = $('#view'), key = pageKey(), leaving = LAST.key !== key;
   if (leaving && LAST.key) SCROLL[LAST.key] = window.scrollY;
   const lateral = anim === 'fwd' || anim === 'back';
