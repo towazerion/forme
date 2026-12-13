@@ -2195,3 +2195,7 @@ button.busy { opacity: .6; pointer-events: none; }
 .gate-or { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; font-weight: 600; margin: 2px 0; }
 .gate-or::before, .gate-or::after { content: ''; flex: 1; height: 1px; background: currentColor; opacity: .25; }
 .gate-card.busy { pointer-events: none; opacity: .7; transition: opacity .2s; }
+.gate-off { width: 100%; display: flex; flex-direction: column; gap: 8px; text-align: center; }
+.gate-fine a { color: inherit; text-decoration: underline; }
+.acc-privacy { display: block; text-align: center; margin-top: 10px; color: var(--muted); }
+.gate-google iframe { color-scheme: light !important; }   /* sinon, en mode sombre, le cadre de Google se peint en blanc */

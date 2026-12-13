@@ -15,7 +15,9 @@
 const CLOUD = { url: 'https://oqdaseaorgoovhmfyvpz.supabase.co', key: 'sb_publishable_iwXBjA2jBN4RSPFJe_J8vg_9Gduyy-k',
   // Connexion Google : identifiant client OAuth « Application Web » (Google Cloud › Identifiants), public lui aussi.
   // Vide : le bouton Google n'apparaît pas.
-  google: '' };
+  google: '931958091302-dipbi9m0tdj4uk5al696utkmldtf4snb.apps.googleusercontent.com',
+  // Connexion par code e-mail : il faut un service d'envoi (SMTP) réglé dans Supabase. Éteinte en attendant le domaine.
+  email: false };
 const CLOUD_STORE = 'forme.cloud';
 const cloudOn = () => !!(CLOUD.url && CLOUD.key);
 
@@ -69,7 +71,7 @@ const CLOUD_MSG = {
 };
 const cloudMsg = (e) => CLOUD_MSG[e?.code] || 'Le serveur ne répond pas comme prévu.';
 function cloudCode(status, data) {
-  const m = String((data && (data.message || data.msg || data.error_code || data.error)) || '');
+  const m = String((data && (data.message || data.msg || data.error_description || data.error_code || data.error)) || '');
   if (/^[a-z_]{3,30}$/.test(m) && CLOUD_MSG[m]) return m;                              // erreur levée par schema.sql
   if (status === 429 || /rate.?limit/i.test(m)) return 'rate_limit';
   const ec = String((data && data.error_code) || '');

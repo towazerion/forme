@@ -177,7 +177,9 @@ function openFriend(id) {
    ========================================================= */
 /* Le compte est obligatoire : tant qu'on n'est pas connecté, cet écran couvre l'app (au premier lancement,
    après une déconnexion, ou pour les anciens utilisateurs qui n'en avaient pas). La présentation vient après. */
-const gateNeeded = () => cloudOn() && !cloudUser();
+const signInWays = () => ({ google: !!CLOUD.google, email: !!CLOUD.email });
+// sans aucun moyen de connexion réglé (Google ni e-mail), l'app reste utilisable : on ne bloque jamais sans issue
+const gateNeeded = () => cloudOn() && (!!CLOUD.google || !!CLOUD.email) && !cloudUser();
 function openSignIn(step = 'email') {
   UI.gate = UI.gate || { step: 'new' };
   if (step === 'code') UI.gate.step = 'code';
@@ -194,20 +196,27 @@ function gateHTML() {
       <button class="primary block big" data-action="si-verify">Valider</button>
       <button class="plain block gate-alt" data-action="si-back">Changer d'adresse</button>`;
   }
-  const old = g.step === 'old';
+  const ways = signInWays();
+  const old = ways.email && g.step === 'old';
   const title = old ? 'Content de te revoir' : legacy ? 'Forme passe aux comptes' : 'Salut, moi c\'est Lumi';
   const text = old ? 'Entre ton e-mail : un code arrive, et tes données reviennent sur ce téléphone.'
     : legacy ? `Crée ton compte pour continuer : ${n ? `tes ${n} séance${n > 1 ? 's' : ''} ${n > 1 ? 'sont sauvegardées' : 'est sauvegardée'}` : 'tes données sont sauvegardées'}, et tu peux t'entraîner avec tes amis.`
     : inv ? 'Un ami t\'invite ! Crée ton compte, puis je te prépare un programme et une nutrition à ta mesure.'
     : 'Crée ton compte, puis je te prépare un programme et une nutrition à ta mesure.';
+  if (!ways.email) {   // Google seul (en attendant l'envoi d'e-mails)
+    return `<h2 class="ob-title" id="gate-title">${title}</h2>
+      <p class="ob-text">${esc(text)}</p>
+      <div class="gate-google" id="g-btn"></div>
+      <p class="small muted gate-fine">Forme ne reçoit de Google que ton prénom et ton adresse e-mail. Tes charges, ton poids, tes repas et ton cycle ne sont jamais montrés à tes amis. <a href="confidentialite.html" target="_blank" rel="noopener">Confidentialité</a></p>`;
+  }
   return `<h2 class="ob-title" id="gate-title">${title}</h2>
     <p class="ob-text">${esc(text)}</p>
-    ${CLOUD.google ? '<div class="gate-google" id="g-btn"></div><div class="gate-or"><span>ou avec ton e-mail</span></div>' : ''}
+    ${ways.google ? '<div class="gate-google" id="g-btn"></div><div class="gate-or"><span>ou avec ton e-mail</span></div>' : ''}
     ${old ? '' : `<label class="field"><span>Ton pseudo (visible par tes amis)</span><input id="si-name" maxlength="20" autocomplete="nickname" value="${esc(si.name ?? S.settings.name ?? '')}"></label>`}
     <label class="field"><span>Ton e-mail</span><input id="si-email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" value="${esc(si.email || '')}"></label>
     <button class="primary block big" data-action="si-send">Recevoir mon code</button>
     <button class="plain block gate-alt" data-action="${old ? 'gate-new' : 'gate-old'}">${old ? 'Créer un compte' : 'J\'ai déjà un compte'}</button>
-    <p class="small muted gate-fine">Pas de mot de passe : un code à 6 chiffres arrive par e-mail. Tes charges, ton poids, tes repas et ton cycle ne sont jamais montrés à tes amis.</p>`;
+    <p class="small muted gate-fine">Pas de mot de passe : un code à 6 chiffres arrive par e-mail. Tes charges, ton poids, tes repas et ton cycle ne sont jamais montrés à tes amis. <a href="confidentialite.html" target="_blank" rel="noopener">Confidentialité</a></p>`;
 }
 function renderGate() {
   let el = $('#gate');
@@ -245,10 +254,12 @@ async function mountGoogle() {
     if (!document.body.contains(box)) return;   // l'écran a changé pendant le chargement
     GOOGLE.nonce = n.raw;
     g.accounts.id.initialize({ client_id: CLOUD.google, nonce: n.hashed, callback: googleDone, ux_mode: 'popup', use_fedcm_for_button: true, itp_support: true, auto_select: false });
-    g.accounts.id.renderButton(box, { type: 'standard', theme: document.documentElement.classList.contains('dark') ? 'filled_black' : 'outline', size: 'large',
+    g.accounts.id.renderButton(box, { type: 'standard', theme: 'outline', size: 'large',   // bouton blanc : bien visible sur la carte claire comme sombre
       shape: 'pill', text: 'continue_with', logo_alignment: 'center', locale: 'fr', width: Math.max(200, Math.min(400, Math.round(box.clientWidth || 300))) });
-  } catch (e) {   // hors ligne ou script bloqué : on garde l'e-mail seul
-    box.hidden = true; box.nextElementSibling?.setAttribute('hidden', '');
+  } catch (e) {   // hors ligne ou script bloqué
+    if (CLOUD.email) { box.hidden = true; box.nextElementSibling?.setAttribute('hidden', ''); return; }   // il reste l'e-mail
+    box.innerHTML = `<div class="gate-off"><p class="small muted">Google ne répond pas. Vérifie ta connexion à Internet.</p>
+      <button class="tinted block" data-action="gate-retry">Réessayer</button></div>`;
   }
 }
 async function googleDone(resp) {
@@ -355,6 +366,7 @@ function accountHTML() {
     <div class="acc-line" style="margin-top:8px"><span class="grow"><b>Sauvegarde en ligne</b><small class="muted">${o.backupAt ? `dernière ${agoTxt(o.backupAt)}` : 'pas encore faite'}${o.backupErr ? ` · ${esc(cloudMsg({ code: o.backupErr }))}` : ''}</small></span><button class="tinted mini" data-action="acc-backup">Sauvegarder</button></div>
     <p class="small muted">Entraînement, nutrition et réglages : protégés sur un serveur en Europe. Cycle et grossesse : chiffrés sur ce téléphone. Les photos restent sur ce téléphone.</p>
     ${o.vaultLocked ? '<button class="tinted block" data-action="rc-enter" style="margin-top:8px">Entrer mon code de récupération</button>' : hasSecret() ? `<button class="tinted block" data-action="rc-show" style="margin-top:8px">${o.rcAck ? 'Voir mon code de récupération' : 'Noter mon code de récupération'}</button>` : ''}
+    <a class="small acc-privacy" href="confidentialite.html" target="_blank" rel="noopener">Règles de confidentialité</a>
     <button class="plain block" data-action="acc-out" style="margin-top:8px">Me déconnecter</button>
     <button class="plain block danger-text" data-action="acc-del">Supprimer mon compte</button>`;
 }
@@ -387,6 +399,7 @@ const busy = (el, on = true) => { if (el) { el.disabled = on; el.classList.toggl
 const ACTIONS_FRIENDS = {
   'fr-signin': () => openSignIn(),
   'si-back': () => openSignIn('email'),
+  'gate-retry': () => renderGate(),
   'gate-old': () => { UI.gate = { step: 'old' }; renderGate(); },
   'gate-new': () => { UI.gate = { step: 'new' }; renderGate(); },
   'si-send': async (el) => {

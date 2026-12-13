@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Forme · Confidentialité</title>
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="icons/app-192.png">
+  <style>
+    :root { --bg: #f2f3f7; --card: #fff; --ink: #16171b; --muted: #5d6170; --accent: #d9465f; }
+    @media (prefers-color-scheme: dark) { :root { --bg: #050506; --card: #16171b; --ink: #eef0f4; --muted: #a2a6b3; } }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    main { max-width: 720px; margin: 0 auto; padding: 32px 20px 64px; }
+    .card { background: var(--card); border-radius: 22px; padding: 22px 22px 8px; margin-bottom: 16px; }
+    h1 { font-size: 30px; line-height: 1.2; margin: 0 0 6px; letter-spacing: -.02em; }
+    h2 { font-size: 19px; margin: 0 0 8px; }
+    p, li { color: var(--ink); }
+    .muted { color: var(--muted); }
+    ul { padding-left: 20px; }
+    li { margin-bottom: 6px; }
+    a { color: var(--accent); }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 15px; }
+    td, th { text-align: left; vertical-align: top; padding: 8px 6px; border-top: 1px solid rgba(127,127,127,.2); }
+    th { font-weight: 650; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Confidentialité</h1>
+  <p class="muted">Forme, coach de musculation et de nutrition · dernière mise à jour : 13 décembre 2026</p>
+
+  <div class="card">
+    <h2>En bref</h2>
+    <ul>
+      <li>Forme ne vend pas tes données, n'affiche pas de publicité et n'utilise aucun outil de pistage.</li>
+      <li>Tes amis voient ta régularité (séances, rang, records), jamais tes charges, ton poids, tes repas ni ton cycle.</li>
+      <li>Ton suivi du cycle, de grossesse et du post-partum est chiffré sur ton téléphone : personne d'autre, nous compris, ne peut le lire.</li>
+      <li>Tes photos ne quittent pas ton téléphone.</li>
+      <li>Tu peux supprimer ton compte et tout ce qui est en ligne depuis l'app, à tout moment.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>Qui s'occupe de tes données</h2>
+    <p>Forme est développée par un particulier. Pour toute question ou demande sur tes données : <a href="mailto:towazerion@gmail.com">towazerion@gmail.com</a>.</p>
+  </div>
+
+  <div class="card">
+    <h2>Ce qui est enregistré, et pourquoi</h2>
+    <table>
+      <tr><th>Donnée</th><th>À quoi elle sert</th><th>Qui la voit</th></tr>
+      <tr><td>Adresse e-mail, identifiant de compte (et, avec Google : ton prénom et ton identifiant Google)</td><td>Te connecter</td><td>Personne (seulement le service de comptes)</td></tr>
+      <tr><td>Pseudo et code ami</td><td>Être retrouvé par tes amis</td><td>Toi, tes amis, les personnes à qui tu as envoyé ou qui t'ont envoyé une demande, les membres de tes défis</td></tr>
+      <tr><td>Résumé : rang, nombre de séances, régularité, records, badges, date de ta dernière séance</td><td>Comparer sa régularité entre amis</td><td>Toi et tes amis</td></tr>
+      <tr><td>Fil d'activité (« Push, 50 min, 16 séries, 1 record »), encouragements, « Motiver »</td><td>S'encourager entre amis</td><td>Toi et tes amis (tu peux couper le partage des séances dans Profil › Compte)</td></tr>
+      <tr><td>Défis et scores</td><td>Les défis entre amis</td><td>Les participants</td></tr>
+      <tr><td>Sauvegarde : entraînement, nutrition, mensurations, poids, réglages</td><td>Retrouver tes données sur un nouveau téléphone</td><td>Toi seul (stockée sur le serveur, techniquement lisible par le service)</td></tr>
+      <tr><td>Sauvegarde chiffrée : cycle menstruel, grossesse, post-partum</td><td>Les retrouver sur un nouveau téléphone</td><td>Personne : chiffrées sur ton téléphone avec ton code de récupération, que nous n'avons pas</td></tr>
+    </table>
+    <p>Tout le reste (photos de progression, séance en cours) reste uniquement sur ton téléphone.</p>
+    <p>Base légale : l'exécution du service que tu demandes en créant ton compte. Pour les données de santé (cycle, grossesse), ton consentement explicite, quand tu actives ce suivi ; elles ne sont jamais lisibles sur le serveur.</p>
+  </div>
+
+  <div class="card">
+    <h2>Où sont tes données</h2>
+    <ul>
+      <li><b>Supabase</b> (comptes et sauvegarde) : serveurs situés dans l'Union européenne.</li>
+      <li><b>Google</b>, si tu choisis « Continuer avec Google » : Google te connecte et nous transmet ton prénom, ton adresse e-mail et ton identifiant Google. Le bouton de Google n'est chargé que sur l'écran de connexion ; Google applique alors ses propres <a href="https://policies.google.com/privacy?hl=fr">règles de confidentialité</a>.</li>
+      <li><b>GitHub Pages</b> héberge les fichiers de l'app. Comme tout hébergeur, il voit l'adresse IP des appareils qui les téléchargent.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>Combien de temps</h2>
+    <ul>
+      <li>Tant que ton compte existe. Les lignes du fil d'activité sont effacées au bout de 90 jours, les « Motiver » au bout de 30 jours.</li>
+      <li>Quand tu supprimes ton compte (Profil › Compte › Supprimer mon compte), tout ce qui est en ligne est effacé immédiatement, et les données du téléphone aussi.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>Tes droits</h2>
+    <p>Tu peux accéder à tes données, les corriger, les exporter (Réglages › Données › Sauver), les effacer ou t'opposer à leur traitement. Écris-nous à <a href="mailto:towazerion@gmail.com">towazerion@gmail.com</a> : réponse sous un mois. Tu peux aussi saisir la CNIL (<a href="https://www.cnil.fr">cnil.fr</a>).</p>
+    <p>Forme s'adresse aux personnes de 15 ans et plus.</p>
+  </div>
+
+  <p class="muted"><a href="./">Revenir à Forme</a></p>
+</main>
+</body>
+</html>

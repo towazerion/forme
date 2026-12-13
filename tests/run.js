@@ -1259,6 +1259,9 @@ atest('compte avec données des deux côtés : on demande ; sans sauvegarde : on
 });
 atest('compte obligatoire : écran tant qu\'on n\'est pas connecté ; téléphone d\'un autre compte jamais mélangé', async () => {
   cloudConf();
+  T.CLOUD.google = ''; T.CLOUD.email = false;
+  expect(T.gateNeeded(), false, 'aucun moyen de connexion réglé : on ne bloque pas');
+  T.CLOUD.google = 'id.apps.googleusercontent.com';
   expect(T.gateNeeded(), true);
   signedIn();
   expect(T.gateNeeded(), false);
@@ -1272,7 +1275,7 @@ atest('compte obligatoire : écran tant qu\'on n\'est pas connecté ; téléphon
   expect(await T.syncAfterSignIn(), 'saved');
   cloudReset();
   expect(T.gateNeeded(), false, 'sans configuration, pas d\'écran');
-  T.S.owner = undefined;
+  T.S.owner = undefined; T.CLOUD.google = '';
 });
 atest('« J\'ai déjà un compte » : le pseudo existant est gardé', async () => {
   cloudConf();
@@ -1301,6 +1304,9 @@ atest('Google : jeton échangé avec son nonce, pseudo du compte gardé, sinon p
   fakeServer({ '/auth/v1/token': () => [400, { code: 400, error_code: 'provider_disabled', msg: 'Unsupported provider: provider is not enabled' }] });
   let code = null; try { await T.cloudGoogle(jwt, n.raw); } catch (e) { code = e.code; }
   expect(code, 'google_off');
+  fakeServer({ '/auth/v1/token': () => [400, { error: 'invalid request', error_description: 'Bad ID token' }] });
+  code = null; try { await T.cloudGoogle(jwt, n.raw); } catch (e) { code = e.code; }
+  expect(code, 'google_fail', 'réponse réelle de Supabase pour un jeton refusé');
 });
 atest('séance partagée puis « Ne pas partager » : retirée de la file, ou effacée en ligne', async () => {
   cloudConf(); signedIn();
