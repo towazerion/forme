@@ -1,0 +1,92 @@
+# Forme · le social
+
+Tout ce qui touche aux amis, au fil, aux défis et au compte : ce qui existe, où c'est dans le code, les règles à ne pas casser, et ce qui reste à faire.
+À mettre à jour à chaque changement du social.
+
+## Les règles de toujours
+
+- **Jamais de charges, de poids, de repas ni de cycle chez les amis.** On partage la régularité : séances, durée, séries, records (le nom de l'exercice, pas les kilos), rang, badges.
+- **Le classement compte la régularité** (séances faites sur prévues), jamais la force : un débutant peut finir premier.
+- **Pas de texte libre entre utilisateurs** pour l'instant (réactions toutes faites seulement) : l'app est ouverte dès 15 ans et il n'y a pas de modération.
+- **Rien n'est public** : tout se voit entre amis acceptés des deux côtés. Pas de fil « Découvrir » avec des inconnus.
+- Chaque séance peut être **retirée du fil** (« Ne pas partager » à la fin de la séance, « Retirer du fil » sur la carte) ; le partage se coupe dans Profil › Compte.
+- **Bloquer et signaler** depuis la fiche d'un ami.
+
+## Ce qui existe (v0.9.3)
+
+### Compte
+- Connexion **Google seule** pour l'instant (`CLOUD.google` dans `js/cloud.js`). L'e-mail (code à 6 chiffres) est codé mais éteint (`CLOUD.email = false`) : il faut un service d'envoi (Gmail ou un domaine + Resend).
+- Compte **facultatif** pour l'instant (`CLOUD.required = false`) : « Continuer sans compte » sur l'écran de connexion. À remettre à `true` quand l'e-mail marchera.
+- Projet Google Cloud « Forme » (écran de consentement publié). Supabase : projet en Europe, offre gratuite.
+- Page de confidentialité : `confidentialite.html` (liée depuis l'écran de compte et Profil › Compte).
+
+### Onglet « Amis » (`js/amis.js`)
+5e onglet de la barre du bas. Deux parties : **Fil** et **Défis** (les guildes viendront en 3e).
+
+- **Séries à deux** : semaines d'affilée où les deux amis ont fait leurs séances prévues. Automatique avec chaque ami (pas d'invitation à envoyer). La semaine en cours compte dès qu'elle est bouclée. Carte cerclée d'orange quand la série est en danger (2 derniers jours de la semaine, pas encore bouclée). Calcul : `duoStreak()`.
+- **Classement de la semaine** : séances faites sur prévues, remis à zéro le lundi. Calcul : `weekBoard()`.
+- **Fil** : une carte par séance avec nom, muscles travaillés (silhouettes), durée, séries, records, bandeau « Nouveau record · <exercice> », photo facultative, réactions, qui a réagi, badge « Avec <ami> » si deux amis ont fini à moins de 2 h d'écart (`togetherWith()`).
+- **Réactions toutes faites** : Bravo, Costaud, En feu (`CHEERS` dans `js/friends.js` ; les clés `bravo`, `force`, `feu` sont fixées par le serveur). Toucher la même réaction la retire.
+- **Tes amis** : rang, dernière séance, « Motiver » après 3 jours sans séance (une relance par jour au plus), Inviter / J'ai un code / Mon code.
+- **Défis** : défis des amis à rejoindre, mes défis (en ligne ou par lien), carte profil, bilan du mois, « J'ai un lien ».
+- Sans compte, l'onglet montre l'invitation à créer un compte et les défis par lien.
+
+### Photo de séance
+- Proposée sur l'écran de fin de séance (« Ajouter une photo pour tes amis »), **par défaut**, toujours facultative. Se coupe dans Profil › Compte (« Proposer une photo après la séance », `S.settings.feedPhoto`).
+- Réduite à 1080 px (JPEG), envoyée dans l'espace de fichiers **« feed »**, dossier = identifiant du compte, nom = identifiant de la séance. Lisible par moi et mes amis seulement.
+- La ligne du fil est marquée `ph: 1` par `set_event_photo` ; retirer la photo ou la séance supprime aussi le fichier.
+
+### Accueil
+- Une ligne discrète, la plus utile : demande d'ami, relance reçue, encouragement reçu, amis entraînés aujourd'hui (`onlineHomeLine()`). Sans compte, après 2 séances : « Entraîne-toi avec un ami ».
+
+### Sauvegarde (liée au compte)
+- Tout part dans la sauvegarde en ligne (`js/sync.js`). Cycle et grossesse seulement avec l'accord explicite (`S.settings.healthCloud`). Photos de progression dans l'espace privé « photos ».
+
+## Où sont les données (Supabase, `supabase/schema.sql`)
+
+| Table / espace | Contenu | Qui lit |
+|---|---|---|
+| `profiles` | pseudo, code ami | moi, mes amis, ceux avec qui j'ai une demande, membres de mes défis/guildes |
+| `summaries` | résumé : `lp, total, m28, ws, rec, bd, last, pw, wk, w0` | moi, mes amis |
+| `friendships` | demandes et amitiés | les deux personnes |
+| `feed` | lignes du fil (`data` : `n, min, sets, rec, g, rn, km, ph, u`) | moi, mes amis ; effacées après 90 jours |
+| `cheers` | réactions | auteur, destinataire, amis du destinataire |
+| `nudges` | relances « Je t'attends » | les deux personnes ; 30 jours |
+| `challenges`, `challenge_members` | défis et scores | membres, amis du créateur |
+| `guilds`, `guild_members` | guildes (pas encore à l'écran) | membres |
+| `blocks`, `reports` | blocages, signalements | moi (blocages) ; personne (signalements, lus dans le tableau de bord) |
+| `backups` | sauvegarde du téléphone | moi |
+| espace `photos` | photos de progression | moi |
+| espace `feed` | photos de séance | moi, mes amis |
+
+Écritures : uniquement par des fonctions (`put_summary`, `post_event`, `set_event_photo`, `cheer`, `nudge`, `request_friend`…), jamais en direct sur les tables. Les tests (`tests/run.js`) vérifient ces règles sur `schema.sql`.
+
+Résumé (`cloudSummary()` dans `js/cloud.js`) : `pw` séances prévues par semaine, `wk` séances faites (semaine en cours puis les 9 d'avant), `w0` lundi de la semaine en cours. Un ami avec une version plus ancienne n'envoie pas `wk` : il n'apparaît ni dans les séries ni dans le classement jusqu'à sa mise à jour.
+
+## Fichiers
+
+- `js/amis.js` : l'onglet (séries, classement, fil, photos de séance).
+- `js/friends.js` : actions (encourager, motiver, inviter, accepter…), écran de connexion, compte, ligne de l'accueil, accord santé.
+- `js/cloud.js` : requêtes Supabase, file d'envoi hors ligne, résumé, ligne du fil.
+- `js/sync.js` : sauvegarde et photos de progression.
+- `js/social.js` : défis et résumés par lien (sans compte ni serveur).
+- `supabase/schema.sql` + `supabase/README.md` : base, règles d'accès, installation.
+
+## À faire, dans l'ordre envisagé
+
+1. **Commentaires** (demandé, plus tard) : texte court sous une séance. Avant : modération (signalement d'un commentaire, filtre de mots, limite par jour), règles d'âge, suppression par l'auteur de la séance.
+2. **Guildes** (= clubs Strava : salle, collègues) : fil commun, défi de groupe, total de la guilde. La base est prête (`guilds`, `guild_members`, fonctions `create_guild`, `join_guild`…) ; il manque les écrans (3e partie de l'onglet).
+3. **Bilan du mois et de l'année** partageable (façon « Year in Sport ») : une partie des calculs existe (`monthFacts`).
+4. **Lancer une série à deux** de façon explicite (invitation, comme Duolingo) si les séries automatiques avec tout le monde font trop de bruit.
+5. **Notifications** (demande d'ami, réaction, série en danger) : demande un service de notifications push.
+6. **Photos de séance orphelines** : quand le serveur efface une ligne du fil après 90 jours, sa photo reste dans l'espace « feed ». Prévoir un nettoyage (fonction planifiée côté Supabase, ou à l'envoi suivant).
+7. **E-mail** : connexion par code (domaine + Resend), puis compte obligatoire (`CLOUD.required = true`).
+8. **Sign in with Apple** au moment de la sortie sur l'App Store.
+
+Écartés pour l'instant : messagerie (WhatsApp fait déjà le travail, modération lourde), fil « Découvrir » avec des inconnus, classements de force.
+
+## Inspirations (étude du 13 décembre 2026)
+
+- **Strava** : bravos et commentaires (14 milliards de bravos en 2025 ; 3,1 fois plus avec une photo), clubs (1 million), défis de groupe privés, activités de groupe, bilan annuel, confidentialité par activité.
+- **Hevy** : fil des gens suivis, j'aime et commentaires, partage en story, séance visible par soi seul.
+- **Duolingo** : séries entre amis (+22 % de leçons faites selon eux), quêtes entre amis, ligues.

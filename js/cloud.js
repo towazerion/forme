@@ -27,9 +27,12 @@ const cloudOn = () => !!(CLOUD.url && CLOUD.key);
 /** Ce qui part pour le résumé vu par les amis : rang, régularité, records, badges, date de la dernière séance.
     Aucune charge (ni tonnage, ni force max) : celles-là ne partent que dans un lien « Mon résumé » envoyé soi-même.
     Le serveur n'accepte de toute façon que les clés de put_summary (supabase/schema.sql). */
-const SUMMARY_KEYS = ['lp', 'total', 'm28', 'ws', 'rec', 'bd', 'last'];
+const SUMMARY_KEYS = ['lp', 'total', 'm28', 'ws', 'rec', 'bd', 'last', 'pw', 'wk', 'w0'];
+// pw : séances prévues par semaine ; wk : séances faites, semaine en cours puis les 9 d'avant ; w0 : lundi de la semaine en cours
+// (séries à deux et classement de la semaine, js/amis.js)
 function cloudSummary(p = profileSummary()) {
   const o = {};
+  p = { ...p, pw: S.settings.perWeek || 3, wk: weekCounts(), w0: weekStart(dk()) };
   for (const k of SUMMARY_KEYS) if (p[k] !== undefined) o[k] = p[k];
   return o;
 }
@@ -194,6 +197,7 @@ async function cloudSignOut() {
 /** Supprime le compte et tout ce qui est en ligne (RGPD). Les données du téléphone restent. */
 async function cloudDeleteAccount() {
   await photoWipe();
+  await feedPhotoWipe();
   await cloudRpc('delete_me');
   cloudForget();
 }
@@ -241,7 +245,10 @@ function cloudSessionEvent(s) {
   if (!s) return null;
   const min = Math.max(1, Math.round((s.duration || 0) / 60)), u = String(s.id || '').slice(0, 24);
   if (s.cardio) return { kind: 'cardio', data: { n: cleanStr(s.name, 40), min, km: s.cardio.km ? round1(s.cardio.km) : undefined, u } };
-  return { kind: 'session', data: { n: cleanStr(s.name, 40), min, sets: sessionSets(s), rec: sessionRecords(s), u } };
+  const done = s.results.filter((r) => r.outcome !== 'skip');
+  const g = [...new Set((done.length ? done : s.results).map((r) => groupOf(r.name)).filter(Boolean))].slice(0, 4);
+  const rn = s.results.filter((r) => r.record).map((r) => cleanStr(r.name, 60)).slice(0, 3);
+  return { kind: 'session', data: { n: cleanStr(s.name, 40), min, sets: sessionSets(s), rec: sessionRecords(s), g, rn: rn.length ? rn : undefined, u } };
 }
 function cloudPostSession(s) {
   const ev = cloudSessionEvent(s);

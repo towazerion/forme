@@ -176,7 +176,7 @@ function renderTabs() {
   const nav = $('#tabs');
   if (!nav.dataset.ready) {
     nav.innerHTML = '<span class="tab-ind" aria-hidden="true"></span>' + TABS.map(([id, label]) => `<button data-action="goto" data-tab="${id}">
-      ${ic(id === 'settings' ? 'user' : id)}<span>${label}</span></button>`).join('');
+      ${ic(id === 'settings' ? 'user' : id === 'friends' ? 'users' : id)}<span>${label}</span></button>`).join('');
     nav.dataset.ready = '1';
   }
   nav.style.setProperty('--i', TABS.findIndex(([id]) => id === UI.tab));
@@ -578,7 +578,7 @@ const ACTIONS = {
   },
 };
 
-Object.assign(ACTIONS, ACTIONS_SOCIAL, ACTIONS_FRIENDS);   // défis, liens (social.js) ; amis en ligne, compte (friends.js)
+Object.assign(ACTIONS, ACTIONS_SOCIAL, ACTIONS_FRIENDS, ACTIONS_AMIS);   // défis, liens (social.js) ; amis en ligne, compte (friends.js) ; onglet Amis (amis.js)
 Object.assign(ACTIONS, ACTIONS_CYCLE, ACTIONS_MAMA);    // cycle menstruel (cycle.js), grossesse et post-partum (mama.js)
 
 document.addEventListener('click', (ev) => {
@@ -658,6 +658,16 @@ document.addEventListener('change', (ev) => {
     S.settings[k] = k === 'sound' || k === 'notif' || k === 'voice' ? val === '1' : Math.max(1, num(val) || 1);
     if (k === 'kcal') S.settings.kcalSince = dk();
     return save();
+  }
+  if (t.id === 'sum-photo-file') {
+    const f = t.files[0], s = UI.summary;
+    t.value = '';
+    if (!f || !s?.posted) return;
+    s.photoBusy = true; render();
+    addSessionPhoto(f, s.posted).then((data) => { s.photo = data; toast('Photo ajoutée à ta séance'); })
+      .catch((e) => toast(e instanceof CloudError ? cloudMsg(e) : 'Impossible de lire cette photo'))
+      .finally(() => { s.photoBusy = false; render(); });
+    return;
   }
   if (t.id === 'photo-file') {
     const f = t.files[0];

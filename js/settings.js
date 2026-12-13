@@ -88,9 +88,6 @@ VIEWS.settings = () => {
       ${t.cardio ? `<span class="mrow"><span class="cd-ic sm">${ic(CARDIO[trackOf(t.cardio.track).act].icon)}</span></span>` : `<span class="mrow">${[...new Set(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))].map((g) => muscleBadge(g, 22)).join('')}</span>`}</span>${ic('chevR', 'chev')}</button>`).join('')}
     <button class="plain block" data-action="t-add" style="margin-top:8px">+ Nouvelle séance</button>
   </div>
-  <div class="section-label" id="friends">Amis et défis</div>
-  ${onlineCard()}
-  ${friendsTab()}
   <div class="section-label">Réglages</div>
   <div class="card list set-groups">
     ${group('goal', 'target', 'Objectif à la main', `${kg(plan[0]?.kg)} → ${kg(plan[plan.length - 1]?.kg)} kg · ${st.kcal} kcal · ${st.protein} g`, goal)}

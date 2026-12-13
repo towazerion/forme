@@ -8,7 +8,7 @@
    Le compte est obligatoire (écran de connexion plus bas) ; seul un CLOUD non réglé dans cloud.js garde l'app 100 % locale (tests, développement).
    Les fichiers js/*.js se chargent dans l'ordre d'index.html et partagent leurs variables. */
 
-const CHEERS = { bravo: { ic: 'heart', label: 'Bravo' }, force: { ic: 'zap', label: 'Force' }, feu: { ic: 'flame', label: 'En feu' } };
+const CHEERS = { bravo: { ic: 'heart', label: 'Bravo' }, force: { ic: 'zap', label: 'Costaud' }, feu: { ic: 'flame', label: 'En feu' } };   // clés fixées par le serveur
 const NUDGE_DAYS = 3;   // « Motiver » apparaît après 3 jours sans séance
 
 /* ---------- Petits outils ---------- */
@@ -77,7 +77,7 @@ function onlineSumLine() {
   const first = !cloudState().sharedOnce;
   if (first) { const o = cloudState(); o.sharedOnce = true; cloudPut(o); }
   return `<div class="sum-shared"><p class="small muted">${ic('users')}<span>Partagée avec tes amis${first ? ' : le nom de la séance, sa durée, tes séries et tes records. Jamais tes charges.' : '.'}</span></p>
-    <button class="plain mini" data-action="fr-unpost" data-id="${esc(s.posted)}">Ne pas partager</button></div>`;
+    <button class="plain mini" data-action="fr-unpost" data-id="${esc(s.posted)}">Ne pas partager</button></div>${sumPhotoHTML()}`;
 }
 
 /* =========================================================
@@ -120,8 +120,11 @@ function onlineCard() {
       <p class="small muted center soc-fine">Tes charges, ton poids, tes repas et ton cycle ne sont jamais montrés à tes amis.</p>
     </div>`;
   }
+  return amisFeedHTML();
+}
+/* Ancienne carte du Profil (avant l'onglet Amis), gardée pour mémoire jusqu'à la prochaine version. */
+function onlineCardOld() {
   const c = cloudCache(), me = cloudUser().id;
-  // ce qui est affiché ici compte comme vu (la ligne de l'accueil se tait jusqu'à la prochaine nouveauté)
   { const o = cloudState(); o.seenAt = new Date().toISOString(); cloudPut(o); }
   if (!c) return `<div class="card social-card"><p class="small muted center">Chargement de tes amis…</p></div>`;
   const req = c.friends.filter((f) => f.status === 'received'), sent = c.friends.filter((f) => f.status === 'sent'), fr = friendsOnly(c);
@@ -401,6 +404,7 @@ function accountHTML() {
     <label class="field" style="margin-top:8px"><span>Pseudo (visible par tes amis)</span><input data-cloud="name" maxlength="20" value="${esc(p.name || '')}"></label>
     <div class="acc-line"><span class="small muted">Code ami</span><b class="mono">${esc(p.code || '…')}</b></div>
     <label class="switch-row" style="margin-top:8px"><span><b>Partager mes séances</b><small>Nom, durée, séries et records. Jamais les charges.</small></span><input type="checkbox" class="switch" data-cloud="share" ${shareOn() ? 'checked' : ''}></label>
+    <label class="switch-row" style="margin-top:8px"><span><b>Proposer une photo après la séance</b><small>Facultative, vue seulement par tes amis.</small></span><input type="checkbox" class="switch" data-cloud="photo" ${S.settings.feedPhoto !== false ? 'checked' : ''}></label>
     <div class="acc-line" style="margin-top:8px"><span class="grow"><b>Sauvegarde en ligne</b><small class="muted">${o.backupAt ? `dernière ${agoTxt(o.backupAt)}` : 'pas encore faite'}${o.backupErr ? ` · ${esc(cloudMsg({ code: o.backupErr }))}` : ''}</small></span><button class="tinted mini" data-action="acc-backup">Sauvegarder</button></div>
     <p class="small muted">Tout est sauvegardé sur un serveur en Europe, photos comprises, et revient si tu changes de téléphone.</p>
     ${hasSecret() || healthOk() !== null ? `<label class="switch-row" style="margin-top:8px"><span><b>Sauvegarder mon cycle</b><small>Données de santé : jamais montrées à tes amis.</small></span><input type="checkbox" class="switch" data-cloud="health" ${healthOk() ? 'checked' : ''}></label>` : ''}
@@ -412,6 +416,7 @@ function accountHTML() {
 /** Champ ou interrupteur du groupe Compte (main.js renvoie ici les « change » avec data-cloud). */
 async function accountChange(t) {
   if (t.dataset.cloud === 'health') { setHealth(t.checked); return; }
+  if (t.dataset.cloud === 'photo') { S.settings.feedPhoto = t.checked; save(); return; }
   if (t.dataset.cloud === 'share') { S.settings.share = t.checked; save(); toast(t.checked ? 'Tes séances seront partagées' : 'Tes séances restent pour toi'); return; }
   if (t.dataset.cloud === 'name') {
     const n = cleanStr(t.value, 20);
@@ -538,7 +543,7 @@ const ACTIONS_FRIENDS = {
     const o = cloudState(); o.cache = c; cloudPut(o); buzz(10); render();
     try { await cloudCheer(id, k); } catch (e) { const o2 = cloudState(); o2.cache.cheers = prev; cloudPut(o2); render(); toast(cloudMsg(e)); }
   },
-  'fr-unpost': (el) => { cloudUnpost(el.dataset.id); if (UI.summary) { UI.summary.posted = null; UI.summary.unposted = true; } render(); toast('Séance retirée de ton activité'); },
+  'fr-unpost': (el) => { cloudUnpost(el.dataset.id); dropSessionPhoto(el.dataset.id); const c = cloudCache(); if (c) { const o = cloudState(); o.cache.feed = c.feed.filter((e) => e.data?.u !== el.dataset.id || e.user_id !== cloudUser().id); cloudPut(o); } if (UI.summary) { UI.summary.posted = null; UI.summary.unposted = true; } render(); toast('Séance retirée de ton activité'); },
   'fr-join': async (el) => {
     const c = cloudCache(), x = c?.challenges.find((y) => y.id === el.dataset.id);
     if (!x) return;

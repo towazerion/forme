@@ -353,7 +353,7 @@ function openLinkPaste() {
 
 /* Actions de cet écran ; main.js les ajoute à la carte ACTIONS. */
 const ACTIONS_SOCIAL = {
-  'friends-open': () => { UI.tab = 'settings'; UI.editTpl = null; UI.rank = false; render(true, 'fwd'); requestAnimationFrame(() => $('#friends')?.scrollIntoView({ block: 'start' })); },
+  'friends-open': (el) => { if (el?.dataset?.k) UI.amisTab = el.dataset.k; UI.editTpl = null; UI.rank = false; if (UI.tab === 'friends') render(true); else go('friends'); },
   'ch-new': () => openNewChallenge(),
   'link-paste': () => openLinkPaste(),
   'ch-pick': (el) => pickChallenge(el.dataset.t, +el.dataset.g, el.dataset.s, el.dataset.e, '', el.dataset.team === '1'),

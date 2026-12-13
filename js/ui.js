@@ -244,6 +244,6 @@ const IC = {
 };
 const ic = (name, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${IC[name]}</svg>`;
 /* L'onglet « settings » s'appelle Profil : rang, badges, amis, programme, puis réglages repliés. */
-const TABS = [['home', 'Accueil'], ['food', 'Nutrition'], ['progress', 'Progrès'], ['settings', 'Profil']];
-const TITLES = { home: 'Salut', food: 'Nutrition', progress: 'Progrès', settings: 'Profil' };
+const TABS = [['home', 'Accueil'], ['food', 'Nutrition'], ['progress', 'Progrès'], ['friends', 'Amis'], ['settings', 'Profil']];
+const TITLES = { home: 'Salut', food: 'Nutrition', progress: 'Progrès', friends: 'Amis', settings: 'Profil' };
 const VIEWS = {}, AFTER = {};

@@ -37,7 +37,7 @@ vm.runInContext(`globalThis.T = { get S() { return S; }, set S(v) { S = v; }, UI
   monthSpan, social, profileSummary, profileLink, compareRows, handleIncoming, keepFriend, checkChallenges, remindIcs, remindCfg, monthFacts, migrate, fmtMin, xSummary, VIEWS, activityTab, editTplView, auraOf, objOf, AURA, FX, OB_STEPS, obDraft, obStepHTML, obFinish, lumi, suggestWeight, CUES, weightTxt, nutritionAdvice, emblem, emblemSrc, APP_VERSION, GOALS, EQUIP_SETS, catalogOf, buildProgram, nutritionFor, weightGoalFor, applyPlan, profileOf, defaultProfile, tplMinutes, JOINT, CHAINS, variantOf, sportKcal, kcalGoalOf, actKcalOf, advisedNutrition, kcalWhy,
   TRACKS, CARDIO, trackBlocks, blocksSec, stageTxt, stageMinutes, nextStage, cardioPlan, cardioSplit, interleave, trainingKcal, heartMinutes, bestHeartWeek, startSession, startCardio,
   cdStop, finishCardio, cdRaw, sessionView, summaryView, tplReady, cardioCard, editCardioView, setTrack, topStage, startStage, blocksKcal, rankState, seasonEvents, seasonList,
-  rcEncode, rcDecode, rcNew, rcShow, vaultSeal, vaultOpen, hasSecret, healthOk, healthToAsk, photoSync, photoForget, photoPath, dataUrlBlob, blobDataUrl, PDB, backupParts, backupNow, restoreBackup, unlockVault, forgetVault, syncAfterSignIn, hydrate, gateNeeded, cloudGoogle, cloudNonce, googleName,
+  rcEncode, rcDecode, rcNew, rcShow, vaultSeal, vaultOpen, hasSecret, weekCounts, weeksOf, duoStreak, weekBoard, togetherWith, postCard, VIEWS, healthOk, healthToAsk, photoSync, photoForget, photoPath, dataUrlBlob, blobDataUrl, PDB, backupParts, backupNow, restoreBackup, unlockVault, forgetVault, syncAfterSignIn, hydrate, gateNeeded, cloudGoogle, cloudNonce, googleName,
   cloudUnpost, cloudPostSession, cloudRefresh, cloudCache, teamTotal, onlineHomeLine, onlineSumLine, onlineAfterSession, onlineInvite, isFriendCode, agoTxt, accountHTML, onlineCard,
   CLOUD, CLOUD_STORE, SUMMARY_KEYS, cloudOn, cloudBoot, cloudSummary, cloudState, cloudUser, cloudQueue, cloudFlush, cloudSendCode, cloudVerify, cloudToken, cloudRpc,
   cloudSignOut, cloudFriendList, cloudSessionEvent, cloudPushChallenge, cloudMsg, CloudError,
@@ -482,7 +482,7 @@ test('Réglages : résumé d\'un exercice, un seul déplié à la fois, objectif
 test('Profil : identité et rang, mon plan, programme, amis visibles ; badges dépliables ; réglages repliés (un seul ouvert)', () => {
   T.UI.setOpen = null; T.UI.badgesAll = false;
   const html = T.VIEWS.settings();
-  for (const w of ['me-card', 'rank-open', 'badgesAll', 'plan-card', 'goal-set', 'daily-set', 'ob-replay', 'id="friends"', 'Défis', 'link-paste', 'Programme', 'set-groups']) if (!html.includes(w)) throw new Error('manque ' + w);
+  for (const w of ['me-card', 'rank-open', 'badgesAll', 'plan-card', 'goal-set', 'daily-set', 'ob-replay', 'Programme', 'set-groups']) if (!html.includes(w)) throw new Error('manque ' + w);
   expect(html.includes('class="badges"'), false, 'badges repliés');
   T.UI.badgesAll = true; expect(T.VIEWS.settings().includes('class="badges"'), true, 'badges dépliés'); T.UI.badgesAll = false;
   expect((html.match(/class="set-b"/g) || []).length, 0, 'tout replié');
@@ -1110,7 +1110,10 @@ test('schéma : règles d\'accès sur chaque table, fonctions sûres, droits d\'
   const storagePol = pol.filter((x) => / on storage\.objects /.test(x));
   // tables de l'app : jamais d'écriture directe (tout passe par les fonctions) ; photos : seulement dans son propre dossier
   expect([tables.length, granted.includes('new_code'), pol.some((x) => !storagePol.includes(x) && /for (insert|update|delete)/.test(x))], [13, false, false]);
-  expect([storagePol.length, storagePol.every((x) => /bucket_id = 'photos' and \(storage\.foldername\(name\)\)\[1\] = \(select auth\.uid\(\)\)::text/.test(x) && /to authenticated/.test(x))], [4, true]);
+  const own = /bucket_id = '(photos|feed)' and \(?\(storage\.foldername\(name\)\)\[1\] = \(select auth\.uid\(\)\)::text/;
+  // photos : seulement les miennes ; fil : écrire les miennes, lire aussi celles de mes amis (et de personne d'autre)
+  expect([storagePol.length, storagePol.every((x) => own.test(x) && /to authenticated/.test(x)),
+    storagePol.filter((x) => / for (insert|update|delete) /.test(x)).every((x) => !/is_friend/.test(x))], [8, true, true]);
 });
 test('amis : statut vu de mon côté, demandes reçues en premier', () => {
   const list = T.cloudFriendList('me',
@@ -1122,9 +1125,25 @@ test('amis : statut vu de mon côté, demandes reçues en premier', () => {
 test('ligne de fil : nom de séance et totaux, jamais les charges', () => {
   const s = { name: 'Push', duration: 3000, results: [{ name: 'Chest press', w: 50, reps: 10, sets: 3, outcome: 'done', record: true }] };
   const ev = T.cloudSessionEvent(s);
-  expect([ev.kind, ev.data.n, ev.data.min, ev.data.rec, JSON.stringify(ev).includes('Chest')], ['session', 'Push', 50, 1, false]);
+  expect([ev.kind, ev.data.n, ev.data.min, ev.data.rec, ev.data.rn], ['session', 'Push', 50, 1, ['Chest press']], 'le nom de l\'exercice battu, pas sa charge');
+  expect(JSON.stringify(ev).includes('50') && !JSON.stringify(ev).match(/"w"|kg/), true);
   expect([ev.data.sets, 't' in ev.data, 'w' in ev.data], [3, false, false], 'séries, sans tonnage ni charge');
   expect(T.cloudSessionEvent({ id: 'abc', name: 'Marche', duration: 1800, results: [], cardio: { km: 2.46 } }).data, { n: 'Marche', min: 30, km: 2.5, u: 'abc' });
+});
+
+
+test('séries à deux : semaines où chacun a fait ses séances prévues, semaine en cours comprise une fois bouclée', () => {
+  const a = { wk: [1, 3, 3, 3, 2, 3, 0, 0, 0, 0], pw: 3 }, b = { wk: [3, 3, 4, 3, 3, 3, 0, 0, 0, 0], pw: 3 };
+  const d = T.duoStreak(a, b, '2026-12-13');   // un dimanche : dernier jour de la semaine
+  expect([d.n, d.now, d.danger, d.left], [3, false, true, 1]);
+  expect(T.duoStreak({ ...a, wk: [3, ...a.wk.slice(1)] }, b, '2026-12-13').n, 4, 'semaine bouclée : elle compte');
+  expect(T.duoStreak(a, b, '2026-12-09').danger, false, 'mercredi : pas encore en danger');
+});
+test('résumé reçu d\'une autre semaine : recalé ; ancienne version de l\'app : pas de série', () => {
+  expect(T.weeksOf({ wk: [2, 3], w0: '2026-11-30', pw: 3 }, '2026-12-09').wk.slice(0, 3), [0, 2, 3]);
+  expect([T.weeksOf({ lp: 10 }, '2026-12-09'), T.weeksOf(null)], [null, null]);
+  T.S.sessions = [{ id: 'a', date: '2026-12-08', results: [] }, { id: 'b', date: '2026-12-01', results: [] }, { id: 'c', date: '2026-12-02', results: [] }];
+  expect(T.weekCounts(3, T.S.sessions, '2026-12-09'), [1, 2, 0]);
 });
 
 /* Tests asynchrones : un faux serveur Supabase répond aux requêtes. */
@@ -1407,6 +1426,24 @@ atest('écrans : compte et amis s\'affichent sans erreur, rien sans configuratio
   expect([html.includes('Motiver'), html.includes('Legs'), html.includes('ABCD2345'), html.includes('Partager mes séances')], [true, true, true, true]);
   cloudReset();
   expect([T.onlineCard(), T.onlineHomeLine()], ['', '']);
+});
+atest('onglet Amis : classement, séries, fil enrichi ; rien de privé', async () => {
+  cloudConf();
+  const today = T.dk(), mon = vm.runInContext('weekStart(dk())', ctx);
+  T.S.sessions = []; T.S.settings.perWeek = 3;
+  signedIn({ profile: { name: 'Léa', code: 'ABCD2345' }, cache: {
+    friends: [{ id: 'u2', name: 'Tom', status: 'friend', sum: { lp: 50, last: today, pw: 2, wk: [2, 2, 2], w0: mon } }, { id: 'u3', name: 'Max', status: 'friend', sum: { lp: 5 } }],
+    names: { u2: 'Tom', u3: 'Max' },
+    feed: [{ id: 1, user_id: 'u2', kind: 'session', data: { n: 'Legs', min: 40, sets: 12, rec: 1, g: ['Quadriceps'], rn: ['Presse à cuisses'], ph: 1, u: 's9' }, created_at: new Date().toISOString() },
+      { id: 2, user_id: 'me', kind: 'session', data: { n: 'Push', min: 50, sets: 15, rec: 0, u: 's1' }, created_at: new Date(Date.now() - 3600e3).toISOString() }],
+    cheers: [{ event_id: 1, from_user: 'me', to_user: 'u2', kind: 'force', created_at: new Date().toISOString() }], nudges: [], challenges: [], members: [] } });
+  const board = T.weekBoard();
+  expect(board.map((r) => [r.name, r.done, r.goal]), [['Tom', 2, 2], ['Toi', 0, 3]], 'Max (ancienne version) n\'y est pas');
+  const html = T.VIEWS.friends();
+  expect(['Classement de la semaine', 'Séries à deux', 'Presse à cuisses', 'data-ph="u2/s9.jpg"', 'Costaud', 'Tu as réagi', 'Avec toi', 'Motiver', 'Inviter'].map((x) => html.includes(x)), Array(9).fill(true));
+  expect(/kg|poids/i.test(html.replace(/km/g, '')), false, 'ni charge ni poids');
+  cloudReset();
+  expect(T.VIEWS.friends().includes('Défis'), true, 'sans compte : défis par lien');
 });
 atest('temps écoulé en français', async () => {
   const n = Date.parse('2026-12-13T12:00:00Z');

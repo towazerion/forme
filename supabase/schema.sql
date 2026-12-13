@@ -232,7 +232,9 @@ begin
   if not exists (select 1 from public.profiles where id = me) then raise exception 'no_profile'; end if;
   if jsonb_typeof(p_data) is distinct from 'object' then raise exception 'bad_data'; end if;
   select coalesce(jsonb_object_agg(key, value), '{}'::jsonb) into clean from jsonb_each(p_data)
-    where key = any (array['lp', 'total', 'm28', 'ws', 'rec', 'bd', 'last']);
+    where key = any (array['lp', 'total', 'm28', 'ws', 'rec', 'bd', 'last', 'pw', 'wk', 'w0']);
+  -- wk : séances par semaine (10 semaines au plus), pour les séries à deux et le classement de la semaine
+  if clean ? 'wk' and (jsonb_typeof(clean -> 'wk') is distinct from 'array' or jsonb_array_length(clean -> 'wk') > 10) then clean := clean - 'wk'; end if;
   if pg_column_size(clean) > 4000 then raise exception 'too_big'; end if;
   insert into public.summaries (user_id, data, updated_at) values (me, clean, now())
     on conflict (user_id) do update set data = excluded.data, updated_at = now();
@@ -504,6 +506,15 @@ begin
   delete from public.feed where user_id = me and data ->> 'u' = p_u;
 end $$;
 
+-- Photo de séance (v0.9.3) : marquer (ou démarquer) une de mes lignes du fil « avec photo ». L'image est dans l'espace « feed ».
+create or replace function public.set_event_photo(p_u text, p_on boolean) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me();
+begin
+  update public.feed set data = case when coalesce(p_on, false) then data || '{"ph": 1}'::jsonb else data - 'ph' end
+    where user_id = me and data ->> 'u' = left(coalesce(p_u, ''), 24);
+end $$;
+
 -- Encourager (ou retirer son encouragement si on touche le même). Seulement sur le fil d'un ami.
 create or replace function public.cheer(p_event bigint, p_kind text) returns text
 language plpgsql security definer set search_path = '' as $$
@@ -576,7 +587,7 @@ grant execute on function
   public.leave_challenge(text), public.create_guild(text), public.join_guild(text), public.leave_guild(uuid),
   public.kick_member(uuid, uuid), public.rename_guild(uuid, text), public.report(uuid, uuid, text), public.delete_me(),
   public.put_backup(jsonb, text, text), public.delete_event(text), public.cheer(bigint, text), public.nudge(uuid),
-  public.block_user(uuid), public.unblock_user(uuid), public.set_inviter(text)
+  public.block_user(uuid), public.unblock_user(uuid), public.set_inviter(text), public.set_event_photo(text, boolean)
 to authenticated;
 -- new_code() reste interne (appelée par les fonctions ci-dessus, qui tournent avec les droits du propriétaire).
 
@@ -602,3 +613,25 @@ create policy "photos : remplacer les miennes" on storage.objects for update to 
   with check (bucket_id = 'photos' and (storage.foldername(name))[1] = (select auth.uid())::text);
 create policy "photos : supprimer les miennes" on storage.objects for delete to authenticated
   using (bucket_id = 'photos' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
+-- =========================================================
+-- Photos de séance dans le fil (v0.9.3) : espace « feed », un dossier par compte (« <id du compte>/<séance>.jpg »).
+-- Je lis les miennes et celles de mes amis ; je n'écris et ne supprime que les miennes. JPEG de 2 Mo au plus.
+-- =========================================================
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('feed', 'feed', false, 2097152, array['image/jpeg'])
+on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "fil : lire les miennes et celles de mes amis" on storage.objects;
+drop policy if exists "fil : ajouter les miennes" on storage.objects;
+drop policy if exists "fil : remplacer les miennes" on storage.objects;
+drop policy if exists "fil : supprimer les miennes" on storage.objects;
+create policy "fil : lire les miennes et celles de mes amis" on storage.objects for select to authenticated
+  using (bucket_id = 'feed' and ((storage.foldername(name))[1] = (select auth.uid())::text or public.is_friend(((storage.foldername(name))[1])::uuid)));
+create policy "fil : ajouter les miennes" on storage.objects for insert to authenticated
+  with check (bucket_id = 'feed' and (storage.foldername(name))[1] = (select auth.uid())::text);
+create policy "fil : remplacer les miennes" on storage.objects for update to authenticated
+  using (bucket_id = 'feed' and (storage.foldername(name))[1] = (select auth.uid())::text)
+  with check (bucket_id = 'feed' and (storage.foldername(name))[1] = (select auth.uid())::text);
+create policy "fil : supprimer les miennes" on storage.objects for delete to authenticated
+  using (bucket_id = 'feed' and (storage.foldername(name))[1] = (select auth.uid())::text);
