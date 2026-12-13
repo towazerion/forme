@@ -5,7 +5,7 @@ import { onlineAfterSession, onlineSumLine } from './friends.ts';
 import { backupCard, backupDue, glassSlot, lumi } from './home.ts';
 import { mamaHold, mamaNote, mamaReset, mamaSoft, postOf, pregInfo } from './mama.ts';
 import { suggestWeight } from './plan.ts';
-import { PTS, RANK_TIERS, emblem, jokerFree, nextRank, pauseOn, perWeekOf, rankKey, rankNext, rankOf, rankState, sessionPts, weekLog } from './rank.ts';
+import { DIV_LP, ELITE_LP, PTS, RANK_TIERS, TIER_LP, emblem, jokerFree, nextRank, pauseOn, perWeekOf, rankKey, rankNext, rankOf, rankState, sessionPts, weekLog } from './rank.ts';
 import { render } from './render.ts';
 import { checkChallenges } from './social.ts';
 import { BADGES, earnedBadges } from './stats.ts';
@@ -423,6 +423,11 @@ export function rankView(R) {
     <div>${steps.map(([on, t, sub]) => `<div class="rk-step"><span class="ok ${on ? 'on' : ''}">${ic(on ? 'check' : 'dumbbell')}</span><span class="grow"><b>${t}</b><small>${sub}</small></span></div>`).join('')}</div>
     ${nx.eta ? `<div class="rk-proj">${ic('up')}<span><b>À ce rythme, ${nx.tierName} vers le ${fmtDate(nx.eta, { day: 'numeric', month: 'long' })}.</b></span></div>` : ''}
   </div>` : ''}
+  <div class="card">
+    <h2 style="margin-bottom:12px">Les rangs</h2>
+    <div class="ladder">${RANK_TIERS.map((x, i) => `<div class="rung ${i === r.t ? 'cur' : i > r.t ? 'locked' : ''}">${emblem(i, 46)}<span>${x.name}<br><small class="muted">${i * TIER_LP} pts</small></span></div>`).join('')}</div>
+    <p class="small muted" style="margin-top:10px">Bronze, Argent, Or, Platine et Diamant : 3 niveaux chacun (III → II → I), de ${DIV_LP} points. Puis Élite, à ${ELITE_LP} points.</p>
+  </div>
   <div class="card">
     <h2 style="margin-bottom:6px">Ce qui te protège</h2>
     <div class="list-item"><span class="grow">Palier garanti<br><span class="small muted">Tu peux perdre des points, jamais ton palier avant la fin de la saison.</span></span></div>
