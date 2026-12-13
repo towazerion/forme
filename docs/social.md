@@ -47,7 +47,12 @@ Tout ce qui touche aux amis, au fil, aux défis et au compte : ce qui existe, o�
 - Restent sur le téléphone (`LOCAL_ONLY`) : séance en cours, date du dernier export, compte propriétaire. Cycle et grossesse : sur le compte seulement avec l'accord explicite (`S.settings.healthCloud`), sinon hors fusion.
 - Photos de progression (espace privé « photos ») : mêmes règles, grâce à la liste des photos connues des deux côtés (`photoKnown`).
 - Déconnexion : garder une copie ici, ou la retirer (téléphone prêté ou vendu). « Effacer » avec un compte efface aussi le compte (`cloudWipeData`), « Importer » remplace les deux.
-- Limite connue : deux appareils qui écrivent dans la même seconde peuvent perdre la dernière modification de l'un (pas de verrou côté serveur). À corriger avec une écriture conditionnelle (`put_backup` qui refuse si `updated_at` a changé) si ça arrive.
+- Écriture conditionnelle (v0.9.8) : `put_backup_if(…, p_expect)` refuse (« conflict ») si le compte a changé depuis la lecture (verrou sur la ligne : deux écritures ne se croisent pas) ; l'app relit, réunit et renvoie (4 essais). Serveur sans cette fonction : repli sur `put_backup`.
+
+### Erreurs de l'app (v0.9.8)
+- `js/errors.ts` : erreurs non prévues (window `error`, `unhandledrejection`) envoyées à `log_error` : version, écran, message, pile d'appels (noms de fichiers), type d'appareil. Ni compte, ni e-mail (masqués), ni données. Réseau et extensions ignorés ; 5 erreurs différentes au plus par ouverture ; jamais en développement.
+- Table `app_errors` : aucune lecture ni écriture par l'API (seulement le tableau de bord Supabase › Table Editor). 300 par heure au plus, effacées après 90 jours. Ouverte aux téléphones sans compte (clé publique).
+- Les piles d'appels pointent vers le code construit (`assets/index-….js:1:12345`) : la construction produit des fichiers `.map` (non chargés par l'app) pour retrouver la ligne du code source.
 
 ## Où sont les données (Supabase, `supabase/schema.sql`)
 
@@ -105,6 +110,7 @@ Au-delà (~50 000 à 100 000) :
 - `js/cloud.ts` : requêtes Supabase, file d'envoi hors ligne, résumé, ligne du fil.
 - `js/sync.ts` : synchronisation avec le compte et photos de progression.
 - `js/merge.ts` : fusion à trois (pure, testée).
+- `js/errors.ts` : rapports d'erreur.
 - `js/social.ts` : défis et résumés par lien (sans compte ni serveur).
 - `supabase/schema.sql` + `supabase/README.md` : base, règles d'accès, installation.
 

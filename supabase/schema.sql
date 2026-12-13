@@ -498,6 +498,51 @@ begin
   return t;
 end $$;
 
+-- Ma sauvegarde, seulement si le compte n'a pas changé depuis ma dernière lecture (v0.9.8, synchronisation entre appareils).
+-- p_expect : l'heure lue juste avant (updated_at), ou null si je n'ai vu aucune sauvegarde. Si un autre appareil a écrit
+-- entre-temps : erreur « conflict », l'app relit, réunit et renvoie. Même règle que put_backup pour p_vault.
+create or replace function public.put_backup_if(p_data jsonb, p_vault text, p_app text, p_expect timestamptz) returns timestamptz
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); t timestamptz := clock_timestamp(); cur timestamptz;
+begin
+  if jsonb_typeof(p_data) is distinct from 'object' then raise exception 'bad_data'; end if;
+  if pg_column_size(p_data) > 3000000 then raise exception 'too_big'; end if;
+  select updated_at into cur from public.backups where user_id = me for update;   -- verrou : deux écritures ne se croisent pas
+  if found and (p_expect is null or cur <> p_expect) then raise exception 'conflict'; end if;
+  if not found and p_expect is not null then raise exception 'conflict'; end if;
+  insert into public.backups (user_id, data, vault, app, updated_at) values (me, p_data, nullif(p_vault, ''), left(coalesce(p_app, ''), 20), t)
+    on conflict (user_id) do update set data = excluded.data, app = excluded.app, updated_at = t,
+      vault = case when p_vault is null then public.backups.vault else nullif(p_vault, '') end;
+  return t;
+end $$;
+
+-- =========================================================
+-- Erreurs de l'app (v0.9.8) : quand l'app plante sur un téléphone, elle envoie le message, l'écran et la version.
+-- Rien qui identifie la personne (ni compte, ni e-mail, ni adresse IP gardée) ; personne ne les lit par l'API :
+-- seulement dans le tableau de bord Supabase. Gardées 90 jours. Au plus 300 par heure en tout (contre les abus).
+-- =========================================================
+create table if not exists public.app_errors (
+  id bigint generated always as identity primary key,
+  at timestamptz not null default now(),
+  app text not null default '' check (char_length(app) <= 20),
+  screen text not null default '' check (char_length(screen) <= 40),
+  msg text not null default '' check (char_length(msg) <= 500),
+  stack text not null default '' check (char_length(stack) <= 2000),
+  device text not null default '' check (char_length(device) <= 60)
+);
+create index if not exists app_errors_at on public.app_errors (at);
+alter table public.app_errors enable row level security;   -- aucune règle : ni lecture ni écriture directe par l'API
+revoke all on public.app_errors from anon, authenticated;
+
+create or replace function public.log_error(p_app text, p_screen text, p_msg text, p_stack text, p_device text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if (select count(*) from public.app_errors where at > now() - interval '1 hour') >= 300 then return; end if;
+  delete from public.app_errors where at < now() - interval '90 days';
+  insert into public.app_errors (app, screen, msg, stack, device)
+  values (left(coalesce(p_app, ''), 20), left(coalesce(p_screen, ''), 40), left(coalesce(p_msg, ''), 500), left(coalesce(p_stack, ''), 2000), left(coalesce(p_device, ''), 60));
+end $$;
+
 -- Retirer une de mes lignes du fil (« ne pas partager cette séance ») : repérée par l'identifiant local « u ».
 create or replace function public.delete_event(p_u text) returns void
 language plpgsql security definer set search_path = '' as $$
@@ -587,8 +632,11 @@ grant execute on function
   public.leave_challenge(text), public.create_guild(text), public.join_guild(text), public.leave_guild(uuid),
   public.kick_member(uuid, uuid), public.rename_guild(uuid, text), public.report(uuid, uuid, text), public.delete_me(),
   public.put_backup(jsonb, text, text), public.delete_event(text), public.cheer(bigint, text), public.nudge(uuid),
-  public.block_user(uuid), public.unblock_user(uuid), public.set_inviter(text), public.set_event_photo(text, boolean)
+  public.block_user(uuid), public.unblock_user(uuid), public.set_inviter(text), public.set_event_photo(text, boolean),
+  public.put_backup_if(jsonb, text, text, timestamptz)
 to authenticated;
+-- Les erreurs viennent aussi des téléphones sans compte.
+grant execute on function public.log_error(text, text, text, text, text) to anon, authenticated;
 -- new_code() reste interne (appelée par les fonctions ci-dessus, qui tournent avec les droits du propriétaire).
 
 -- =========================================================

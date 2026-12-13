@@ -139,52 +139,71 @@ function applyMerged(m) {
   onSynced?.();
 }
 
-/** Synchronise maintenant (le nom reste backupNow : appelé partout). Sans réseau : on réessaiera plus tard. */
+/** Synchronise maintenant (le nom reste backupNow : appelé partout). Sans réseau : on réessaiera plus tard.
+    Si un autre appareil écrit pendant l'échange, le serveur refuse (« conflict ») : on relit, on réunit, on renvoie. */
 export function backupNow() {
   if (!cloudUser() || cloudState().restoring || !S.onboarded) return Promise.resolve(false);   // pas l'état vide d'une présentation en cours
   if (backupBusy) return backupBusy;
   clearTimeout(backupTimer);
   backupBusy = (async () => {
-    const uid = cloudUser().id, v0 = DATA_V;
-    const head = (await cloudGet('backups', 'select=updated_at'))[0] || null;
-    let base = readBase(uid);
-    // téléphone vidé (données du navigateur effacées, app réinstallée) alors que la base parle de séances :
-    // ce n'est pas « tout supprimer », c'est un téléphone neuf → on reprend le compte sans rien effacer
-    if (base && phoneIsEmpty() && !thin(base.data)) base = null;
-    const local = syncable(S);
-    let merged = local, online = base ? base.data : null;
-    if (head && head.updated_at !== base?.at) {
-      // le compte a changé depuis la dernière fois (autre appareil) : on le relit et on réunit
-      const b = await cloudBackup();
-      online = syncable(b?.data || {});
-      // sans accord pour le cycle, ni ici ni sur le compte : il reste hors de la fusion (et sur ce téléphone)
-      const consent = local.settings?.healthCloud === true || online.settings?.healthCloud === true;
-      const noCy = (d) => { if (!d || consent) return d; const c = { ...d }; delete c.cycle; return c; };
-      merged = merge3(noCy(base?.data), noCy(local), noCy(online), base ? 'local' : 'remote');
-      if (!consent && local.cycle !== undefined) merged.cycle = local.cycle;
-      if (!same(merged, local)) {
-        if (DATA_V !== v0) { backupSoon(1500); return false; }   // modifié pendant l'échange : on recommence dans un instant
-        applyMerged(merged);
-        merged = syncable(S);
-      }
+    for (let i = 0; ; i++) {
+      try { return await syncOnce(); }
+      catch (e) { if (e?.code !== 'conflict' || i >= 3) throw e; }
     }
-    const out = sendable(merged);
-    const o = cloudState();
-    let at = head?.updated_at;
-    if (!head || !same(out, online)) {
-      const ok = typeof out.settings?.healthCloud === 'boolean' ? out.settings.healthCloud : null;
-      // ancien bloc chiffré en ligne : remplacé par le cycle en clair (accord), effacé (refus), laissé tel quel tant que
-      // la question n'a pas été posée, ni si ce téléphone n'a pas pu l'ouvrir (on perdrait l'ancien suivi)
-      const vault = ok === null || (ok && o.vaultLocked) ? null : '';
-      const r = await cloudRpc('put_backup', { p_data: out, p_vault: vault, p_app: APP_VERSION });
-      at = typeof r === 'string' ? r : new Date().toISOString();
-    }
-    writeBase(uid, at, out);
-    const n = cloudState(); n.backupAt = at || new Date().toISOString(); n.syncAt = new Date().toISOString(); n.backupErr = ''; cloudPut(n);
-    return true;
   })().catch((e) => { const o = cloudState(); o.backupErr = e.code || 'error'; cloudPut(o); return false; })
     .finally(() => { backupBusy = null; });
   return backupBusy;
+}
+
+/** Envoi conditionnel : refusé si le compte a changé depuis la lecture (expect = son heure, ou null s'il était vide).
+    Serveur pas encore à jour (fonction absente) : envoi simple, comme avant. */
+async function putBackup(args, expect) {
+  try { return await cloudRpc('put_backup_if', { ...args, p_expect: expect }); }
+  catch (e) { if (e?.status === 404 || /put_backup_if|PGRST202/.test(e?.message || '')) return cloudRpc('put_backup', args); throw e; }
+}
+
+async function syncOnce() {
+  const uid = cloudUser().id, v0 = DATA_V;
+  const head = (await cloudGet('backups', 'select=updated_at'))[0] || null;
+  let base = readBase(uid);
+  // téléphone vidé (données du navigateur effacées, app réinstallée) alors que la base parle de séances :
+  // ce n'est pas « tout supprimer », c'est un téléphone neuf → on reprend le compte sans rien effacer
+  if (base && phoneIsEmpty() && !thin(base.data)) base = null;
+  const local = syncable(S);
+  let merged = local, online = base ? base.data : null;
+  if (head && head.updated_at !== base?.at) {
+    // le compte a changé depuis la dernière fois (autre appareil) : on le relit et on réunit
+    const b = await cloudBackup();
+    online = syncable(b?.data || {});
+    const seen = b?.updated_at || head.updated_at;
+    // sans accord pour le cycle, ni ici ni sur le compte : il reste hors de la fusion (et sur ce téléphone)
+    const consent = local.settings?.healthCloud === true || online.settings?.healthCloud === true;
+    const noCy = (d) => { if (!d || consent) return d; const c = { ...d }; delete c.cycle; return c; };
+    merged = merge3(noCy(base?.data), noCy(local), noCy(online), base ? 'local' : 'remote');
+    if (!consent && local.cycle !== undefined) merged.cycle = local.cycle;
+    if (!same(merged, local)) {
+      if (DATA_V !== v0) { backupSoon(1500); return false; }   // modifié pendant l'échange : on recommence dans un instant
+      applyMerged(merged);
+      merged = syncable(S);
+    }
+    // ce téléphone contient maintenant tout ce que le compte avait : le dernier état commun, c'est cette version du compte
+    writeBase(uid, seen, online);
+    head.updated_at = seen;
+  }
+  const out = sendable(merged);
+  const o = cloudState();
+  let at = head?.updated_at;
+  if (!head || !same(out, online)) {
+    const ok = typeof out.settings?.healthCloud === 'boolean' ? out.settings.healthCloud : null;
+    // ancien bloc chiffré en ligne : remplacé par le cycle en clair (accord), effacé (refus), laissé tel quel tant que
+    // la question n'a pas été posée, ni si ce téléphone n'a pas pu l'ouvrir (on perdrait l'ancien suivi)
+    const vault = ok === null || (ok && o.vaultLocked) ? null : '';
+    const r = await putBackup({ p_data: out, p_vault: vault, p_app: APP_VERSION }, head ? head.updated_at : null);
+    at = typeof r === 'string' ? r : new Date().toISOString();
+  }
+  writeBase(uid, at, out);
+  const n = cloudState(); n.backupAt = at || new Date().toISOString(); n.syncAt = new Date().toISOString(); n.backupErr = ''; cloudPut(n);
+  return true;
 }
 
 /* ---------- Ce qui revient ---------- */

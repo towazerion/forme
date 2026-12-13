@@ -64,6 +64,7 @@ export class CloudError extends Error {
 export const CLOUD_MSG = {
   cloud_off: 'Le mode en ligne n\'est pas encore ouvert.',
   offline: 'Pas de réseau. Réessaie dans un moment.',
+  conflict: 'Un autre appareil vient d\'enregistrer : réessaie.',
   not_signed_in: 'Connecte-toi d\'abord.',
   bad_email: 'Adresse e-mail invalide.',
   bad_code: 'Code incorrect ou expiré.',

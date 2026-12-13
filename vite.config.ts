@@ -34,6 +34,7 @@ function serviceWorker(): Plugin {
 
 export default defineConfig({
   base: './',
-  build: { outDir: 'dist', emptyOutDir: true, target: 'es2022', assetsDir: 'assets' },
+  // sourcemap 'hidden' : fichiers .map produits (pour relire les piles d'appels des erreurs reçues), jamais chargés par l'app
+  build: { outDir: 'dist', emptyOutDir: true, target: 'es2022', assetsDir: 'assets', sourcemap: 'hidden' },
   plugins: [serviceWorker()],
 });

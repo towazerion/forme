@@ -21,6 +21,7 @@ import './social.ts';
 import './cloud.ts';
 import './merge.ts';
 import './sync.ts';
+import './errors.ts';
 import './friends.ts';
 import './amis.ts';
 import './settings.ts';

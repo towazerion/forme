@@ -1119,7 +1119,10 @@ test('schéma : règles d\'accès sur chaque table, fonctions sûres, droits d\'
   const pol = [...sql.matchAll(/create policy[^;]*;/g)].map((m) => m[0]);
   const storagePol = pol.filter((x) => / on storage\.objects /.test(x));
   // tables de l'app : jamais d'écriture directe (tout passe par les fonctions) ; photos : seulement dans son propre dossier
-  expect([tables.length, granted.includes('new_code'), pol.some((x) => !storagePol.includes(x) && /for (insert|update|delete)/.test(x))], [13, false, false]);
+  expect([tables.length, granted.includes('new_code'), pol.some((x) => !storagePol.includes(x) && /for (insert|update|delete)/.test(x))], [14, false, false]);
+  // sans compte, on ne peut appeler qu'une fonction : envoyer une erreur ; et personne ne lit les erreurs par l'API
+  const anon = [...sql.matchAll(/grant execute on function ([^;]*?) to anon/g)].map((m) => m[1].trim());
+  expect([anon, pol.some((x) => /app_errors/.test(x)), /revoke all on public\.app_errors from anon, authenticated/.test(sql)], [['public.log_error(text, text, text, text, text)'], false, true]);
   const own = /bucket_id = '(photos|feed)' and \(?\(storage\.foldername\(name\)\)\[1\] = \(select auth\.uid\(\)\)::text/;
   // photos : seulement les miennes ; fil : écrire les miennes, lire aussi celles de mes amis (et de personne d'autre)
   expect([storagePol.length, storagePol.every((x) => own.test(x) && /to authenticated/.test(x)),
@@ -1442,6 +1445,46 @@ atest('déconnexion « retirer de ce téléphone » : données, copies et base e
   await T.signOutNow(null, true);
   const left = [T.KEY, T.BAK, T.KEY + '.avant', T.baseKey()].map((k) => store.get(k) || '').join('');
   expect([T.cloudUser(), T.S.sessions.length, left.includes('SEANCE-A-RETIRER')], [null, 0, false], 'retirer');
+});
+atest('sauvegarde : refusée si un autre appareil a écrit entre-temps, puis relue, réunie et renvoyée', async () => {
+  cloudConf(); signedIn(); store.delete(T.baseKey());
+  const srv = backupServer();
+  T.S = { ...T.defaults(), onboarded: true, sessions: [sess('ici', '2026-12-01')] };
+  await T.backupNow();
+  // un autre appareil écrit JUSTE après notre lecture : le serveur refuse notre envoi (« conflict »)
+  const base = ctx.fetch, expects = [];
+  let raced = false;
+  ctx.fetch = async (u, o) => {
+    if (String(u).includes('put_backup_if')) {
+      const b = JSON.parse(o.body); expects.push(b.p_expect);
+      if (!raced) { raced = true; srv.row = { ...srv.row, data: { ...srv.row.data, sessions: [...srv.row.data.sessions, sess('ailleurs', '2026-12-02')] }, updated_at: '2026-12-13T11:00:00Z' }; }
+      if (b.p_expect !== srv.row.updated_at) return { ok: false, status: 400, text: async () => JSON.stringify({ code: 'P0001', message: 'conflict' }) };
+    }
+    return base(u.replace('put_backup_if', 'put_backup'), o);
+  };
+  T.S.sessions.push(sess('nouvelle', '2026-12-03'));
+  expect(await T.backupNow(), true);
+  expect([expects.length, T.S.sessions.map((x) => x.id), srv.row.data.sessions.map((x) => x.id)],
+    [2, ['ici', 'ailleurs', 'nouvelle'], ['ici', 'ailleurs', 'nouvelle']], 'rien de perdu des deux côtés');
+  // serveur pas encore à jour (fonction absente) : envoi simple, comme avant
+  ctx.fetch = async (u, o) => (String(u).includes('put_backup_if') ? { ok: false, status: 404, text: async () => '{"code":"PGRST202","message":"Could not find the function public.put_backup_if"}' } : base(u, o));
+  T.S.sessions.push(sess('encore', '2026-12-04'));
+  expect(await T.backupNow(), true);
+  expect(srv.row.data.sessions.length, 4);
+});
+test('erreurs : appareil résumé, e-mail masqué, réseau ignoré, 5 au plus et une fois chacune', () => {
+  expect([T.deviceTxt('Mozilla/5.0 (Linux; Android 14; SM-S911B) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36'),
+    T.deviceTxt('Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 Version/17.5 Mobile/15E148 Safari/604.1')],
+    ['Android 14 · Chrome', 'iPhone iOS 17 · Safari']);
+  const e = new Error('lea@exemple.fr introuvable'); e.stack = 'Error: x\n    at f (https://towazerion.github.io/forme/assets/index-ab12.js:1:2345)';
+  const p = T.errorPayload(e, 'home', 'Android 14');
+  expect([p.p_msg, p.p_stack.includes('towazerion'), p.p_stack.includes('index-ab12.js:1:2345'), p.p_screen], ['[e-mail] introuvable', false, true, 'home']);
+  expect([T.ignoredError('Failed to fetch'), T.ignoredError('offline'), T.ignoredError('x', 'at chrome-extension://abc/x.js'), T.ignoredError('Cannot read properties of undefined')], [true, true, true, false]);
+  cloudConf(); T.errSent.clear();
+  const log = fakeServer({ '/rest/v1/rpc/log_error': () => [204, null] });
+  const sent = [T.reportError(new Error('a')), T.reportError(new Error('a')), T.reportError(new Error('Failed to fetch'))];
+  for (const m of ['b', 'c', 'd', 'e', 'f']) sent.push(T.reportError(new Error(m)));
+  expect([sent, log.length, log[0].h.Authorization.includes(T.CLOUD.key)], [[true, false, false, true, true, true, true, false], 5, true], 'sans compte : la clé publique');
 });
 atest('compte obligatoire : écran tant qu\'on n\'est pas connecté ; téléphone d\'un autre compte jamais mélangé', async () => {
   cloudConf();
