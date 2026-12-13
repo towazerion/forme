@@ -152,7 +152,7 @@ export async function profileImage() {
   const em = await new Promise<any>((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = emblemSrc(r.t); });
   if (em) g.drawImage(em, W - 372, 36, 300, r.div ? 322 : 300);
   g.fillStyle = '#fff'; g.font = F(800, 40);
-  const lbl = `${r.label} · ${r.lpIn} pts`; g.fillText(lbl, W - 222 - g.measureText(lbl).width / 2, 392);
+  const lbl = r.label; g.fillText(lbl, W - 222 - g.measureText(lbl).width / 2, 392);
 
   const vol = all.reduce((t, s) => t + sessionVolume(s), 0), recs = all.reduce((t, s) => t + sessionRecords(s), 0);
   tiles([[`${all.length}`, '', 'séances'], [...tonsParts(vol), 'soulevés'], [`${recs}`, '', 'records'], [`${weekStreak()}`, 'sem.', 'd\'affilée']], 430, 180);

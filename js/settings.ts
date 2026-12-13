@@ -6,7 +6,7 @@ import { cycleSettingsHTML, cycleSummary } from './cycle.ts';
 import { accountHTML, accountSummary, agoTxt, syncLine } from './friends.ts';
 import { lumi } from './home.ts';
 import { DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, kcalWhy, profileOf } from './plan.ts';
-import { emblem, rankOf, rankState } from './rank.ts';
+import { emblem, rankNext, rankOf, rankState } from './rank.ts';
 import { streak } from './session.ts';
 import { appUrl } from './social.ts';
 import { BADGES, badgeDone, badgesCard } from './stats.ts';
@@ -84,10 +84,10 @@ VIEWS.settings = () => {
     <button class="me-rank" data-action="rank-open" aria-label="Voir mon rang">${emblem(r.t, 52, '', r.div)}
       <span class="grow"><span class="sub">Rang · saison ${R.n}</span><b class="p-rank">${r.label}</b>
         <span class="bar"><i style="width:${pct}%"></i></span>
-        <span class="small muted">${r.span ? `${r.lpIn} / ${r.span} pts` : `${r.lpIn} pts`}</span></span>${ic('chevR', 'chev')}</button>
+        <span class="small muted">${rankNext(R).next ? `encore ${rankNext(R).sessions} séance${rankNext(R).sessions > 1 ? 's' : ''} pour ${rankNext(R).next}` : 'tout en haut'}</span></span>${ic('chevR', 'chev')}</button>
     <div class="me-stats">
       <div><b>${nSess}</b><small>séance${nSess > 1 ? 's' : ''}</small></div>
-      <div><b>${sk.n}</b><small>jour${sk.n > 1 ? 's' : ''} d'affilée</small></div>
+      <div><b>${sk.n}</b><small>semaine${sk.n > 1 ? 's' : ''} d'affilée</small></div>
       <button data-action="more" data-k="badgesAll" aria-expanded="${!!UI.badgesAll}"><b>${bDone}<i>/${BADGES.length}</i></b><small>badges ${ic('chevR', UI.badgesAll ? 'chev open' : 'chev')}</small></button>
     </div>
   </div>

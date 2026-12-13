@@ -13,8 +13,8 @@ L'app dit quoi faire, l'utilisateur valide. Pendant l'entraînement, on ne saisi
 
 ### Accueil
 - La prochaine séance, repliée : nom, durée estimée, muscles travaillés, « Démarrer » et « Autre séance » côte à côte. Un geste la déplie pour voir tous les exercices (l'app s'en souvient). Son objet en verre 3D (haltère pour pousser, kettlebell pour tirer, disque pour les jambes) se tourne du doigt.
-- La série (streak) : un jour compte s'il y a une séance validée ou les calories atteintes. Paliers fêtés à 3, 7, 14, 30, 50, 100, 200 et 365 jours.
-- Une carte « Aujourd'hui » : la série en vedette (flamme, nombre de jours, record), les 3 choses du jour en anneaux (séance, calories, pesée ; chacun ouvre son action), puis la semaine en points.
+- La série (streak), en semaines : une semaine compte quand les séances prévues sont faites (la semaine en cours dès qu'elle est complète). La semaine joker et les pauses du rang la gardent. Paliers fêtés à 2, 4, 8, 12, 26 et 52 semaines.
+- Une carte « Aujourd'hui » : la série en vedette (flamme, semaines d'affilée) et la pastille du rang (ouvre l'écran Rang), les 3 choses du jour en anneaux (séance, calories, pesée ; chacun ouvre son action), puis la semaine en points.
 - En bas, le poids vers l'objectif (« dans les temps » ou retard) ; un geste ouvre Progrès › Corps.
 - Un rappel de sauvegarde si la dernière date de plus de 14 jours.
 
@@ -121,23 +121,25 @@ La nouvelle prescription s'applique à tous les exercices du même nom. Les reco
 ### Rang (`js/rank.ts`)
 Une promotion ouvre un écran plein de fête (ancien → nouvel emblème, confettis, prochain objectif).
 
-Badge en haut de l'accueil ; un appui ouvre l'écran Rang.
+Rang d'engagement : il mesure à quel point on tient son programme et progresse par rapport à soi, jamais les charges comparées aux autres, ni l'alimentation, ni le poids. Pastille dans la carte « Aujourd'hui » de l'accueil ; un appui ouvre l'écran Rang (palier garanti, ce qu'il manque pour le niveau suivant, projection, protections, barème). Les amis voient le palier, pas les points.
 
 **Rangs :** Bronze, Argent, Or, Platine et Diamant, chacun avec 3 niveaux (III → I) de 100 points. Puis Élite, à 1500 points. Chaque rang a son emblème, rendu en 3D dans Blender : un blason ailé en métal avec, au centre, le chevron du logo en gemme lumineuse. Les ornements se multiplient d'un rang à l'autre (Bronze : une paire de lames ; Argent : + aile en V ; Or : + couronne ; Platine : + lames et gemmes ; Diamant : + pointe ; Élite : + anneau doré). Des chevrons sous l'emblème indiquent le niveau (III, II, I). Images de face dans `icons/rangs/<rang>.webp`. Sur l'écran du rang, l'emblème est un vrai modèle 3D affiché en temps réel (`icons/rangs/<rang>.bin`, 19 à 83 Ko, triangles exportés de Blender, métal éclairé en studio et gemme lumineuse) : il tourne doucement seul et se fait pivoter librement du doigt, avec de l'élan. Sources : `forme-refs/blender/rangs.py`, `rangs_blender.py` (rendus) et `rangs_export.py` (modèles), hors du dépôt.
 
 **Points gagnés :**
-- séance : +20 (une par jour) ;
-- progression : +3 par exercice ;
-- record : +10 ;
-- semaine complète : +25 ;
-- calories atteintes : +5, presque : +2 ;
-- pesée : +2.
+- séance faite : 45 points par semaine répartis sur les séances prévues (+15 à 3 séances par semaine) ;
+- séance complète (aucune série sautée) : +5 ;
+- séance en plus du programme : +10, une par semaine au plus ;
+- progression : +3 par exercice ; record : +10 (3 par séance au plus) ;
+- sport noté : +10 (un par jour) ;
+- semaine complète : +20, et +5 par semaine d'affilée en plus (jusqu'à +25).
 
-**Points perdus :**
-- séance manquée dans la semaine : −15 ;
-- calories manquées : −5.
+**Points perdus :** séance manquée dans la semaine : −10, compté le dimanche.
 
-**Saisons :** 3 mois, à partir de `settings.seasonStart`. À la fin d'une saison, on garde 40 % des points et un badge du meilleur rang.
+**Protections :** le rang atteint (Bronze, Argent…) est garanti jusqu'à la fin de la saison ; une semaine joker par mois (la 1re semaine incomplète du mois ne coûte rien et garde la série) ; pause manuelle (blessure, maladie, vacances : `settings.rankPauses`), automatique pendant une grossesse et les 12 semaines après la naissance.
+
+**Saisons :** 3 mois, à partir de `settings.seasonStart`. À la fin d'une saison, un badge du meilleur rang, et on repart un rang en dessous (Or → Argent III).
+
+**Durées** (vérifiées par les tests) : à 3 séances par semaine, toutes faites, avec 2 progrès par semaine : Or en 7 semaines, Diamant en 12 ; Élite demande en plus des records ou des séances en plus.
 
 Le rang est recalculé depuis l'historique : rien n'est stocké en plus. Les promotions sont fêtées en fin de séance.
 

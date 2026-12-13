@@ -173,7 +173,7 @@ export function openFriend(id) {
   $('#sheet-title').textContent = f.name;
   $('#sheet-body').innerHTML = `<div class="fr-card">${emblem(r.t, 84, '', r.div)}<b>${r.label}</b><span class="small muted">${idle == null ? 'pas encore de séance' : idle === 0 ? 'entraîné aujourd\'hui' : `dernière séance ${idle === 1 ? 'hier' : `il y a ${idle} jours`}`}</span></div>
     <div class="me-stats fr-stats"><div><b>${+s.m28 || 0}</b><small>séances en 28 j</small></div><div><b>${+s.ws || 0}</b><small>semaines d'affilée</small></div><div><b>${+s.rec || 0}</b><small>records</small></div></div>
-    <div class="me-stats fr-stats"><div><b>${+s.total || 0}</b><small>séances au total</small></div><div><b>${+s.bd || 0}</b><small>badges</small></div><div><b>${+s.lp || 0}</b><small>points de rang</small></div></div>
+    <div class="me-stats fr-stats"><div><b>${+s.total || 0}</b><small>séances au total</small></div><div><b>${+s.bd || 0}</b><small>badges</small></div></div>
     <p class="small muted" style="margin:12px 0">Seuls ces totaux sont partagés entre amis : jamais les charges, le poids, les repas ni le cycle.</p>
     <button class="plain block" data-action="fr-remove" data-id="${f.id}">Retirer de mes amis</button>
     <button class="plain block danger-text" data-action="fr-block" data-id="${f.id}">Bloquer et signaler</button>`;

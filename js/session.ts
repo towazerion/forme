@@ -1,11 +1,11 @@
 import { cardioGroups, cardioSummaryView, cardioView, isCardio, startCardio } from './cardio.ts';
-import { $, MUSCLES, S, UI, addDays, barOf, bodySvg, daysBetween, dk, esc, fmtDate, foodMap, groupOf, kg, muscleBadge, nextTemplate, norm, plateTxt, platesHTML, round1, save, stagnation, tplById, uid, variantOf, warmupSets } from './core.ts';
+import { $, MUSCLES, S, UI, addDays, barOf, bodySvg, dk, esc, fmtDate, groupOf, kg, muscleBadge, nextTemplate, norm, plateTxt, platesHTML, round1, save, stagnation, tplById, uid, variantOf, warmupSets, weekStart } from './core.ts';
 import { cycleGentle } from './cycle.ts';
 import { onlineAfterSession, onlineSumLine } from './friends.ts';
 import { backupCard, backupDue, glassSlot, lumi } from './home.ts';
 import { mamaHold, mamaNote, mamaReset, mamaSoft, postOf, pregInfo } from './mama.ts';
 import { suggestWeight } from './plan.ts';
-import { PTS, RANK_TIERS, emblem, nextRank, rankKey, rankOf, rankState } from './rank.ts';
+import { PTS, RANK_TIERS, emblem, jokerFree, nextRank, pauseOn, perWeekOf, rankKey, rankNext, rankOf, rankState, sessionPts, weekLog } from './rank.ts';
 import { render } from './render.ts';
 import { checkChallenges } from './social.ts';
 import { BADGES, earnedBadges } from './stats.ts';
@@ -290,7 +290,7 @@ export function finishSession() {
   save();
   const lpAfter = rankState().lp;
   const badges = earnedBadges().filter((id) => !badgesBefore.includes(id));
-  UI.summary = { name: a.name, changes, records, strength, badges, results, duration: Math.round((Date.now() - a.start) / 1000), next: nextTemplate()?.name, lpBefore, lpAfter };
+  UI.summary = { name: a.name, date: a.date, changes, records, strength, badges, results, duration: Math.round((Date.now() - a.start) / 1000), next: nextTemplate()?.name, lpBefore, lpAfter };
   onlineAfterSession(S.sessions[S.sessions.length - 1]);   // amis, défis en ligne (js/friends.ts)
   const promo = rankKey(rankOf(lpAfter)) > rankKey(rankOf(lpBefore));
   if (!promo && records.length) { buzz([60, 60, 60, 60, 120]); beep(880, 0.12); setTimeout(() => beep(1175, 0.12), 130); setTimeout(() => beep(1568, 0.3), 260); }
@@ -364,19 +364,20 @@ export function summaryView() {
 }
 
 
-/** Points de rang gagnés (et promotion) : commun aux récaps muscu et cardio. */
+/** Points de rang gagnés (et promotion) : commun aux récaps muscu et cardio. Le détail : les points du jour. */
 export function rankGainHTML(s, first) {
-  const d = s.lpAfter != null ? s.lpAfter - s.lpBefore : 0;
-  return `${s.lpAfter != null ? (() => {
-      const a = rankOf(s.lpBefore), b = rankOf(s.lpAfter), promo = rankKey(b) > rankKey(a);
-      const from = b.span ? Math.round((rankOf(s.lpBefore).lpIn / b.span) * 100) : 100, to = b.span ? Math.round((b.lpIn / b.span) * 100) : 100;
-      return `<button class="card rank-gain ${promo ? 'promo' : ''}" data-action="rank-open" style="--rk:${RANK_TIERS[b.t].c[1]}">
-        ${emblem(b.t, promo ? 92 : 64, promo ? 'promo-em' : '', b.div)}
-        <span class="grow">${promo ? `<span class="sub">Promotion !</span>` : ''}<b class="rank-name sm">${b.label}</b>
-          <span class="small muted">${b.span ? `${b.lpIn} / ${b.span} pts` : `${b.lpIn} pts`}</span>
-          <span class="bar rank-bar" style="margin-top:8px"><i class="${first && !promo ? 'grow-bar' : ''}" style="width:${to}%;--from:${Math.min(from, to)}%"></i></span></span>
-        <b class="lp-gain">${d >= 0 ? '+' : ''}${d}<small>pts</small></b></button>`;
-    })() : ''}`;
+  if (s.lpAfter == null) return '';
+  const d = s.lpAfter - s.lpBefore, R = rankState();
+  const a = rankOf(s.lpBefore), b = rankOf(s.lpAfter), promo = rankKey(b) > rankKey(a), nx = rankNext(R);
+  const from = b.span ? Math.round((rankOf(s.lpBefore).lpIn / b.span) * 100) : 100, to = b.span ? Math.round((b.lpIn / b.span) * 100) : 100;
+  const day = s.date || dk(), lines = (R.ev || []).filter((e) => e.date === day && e.pts);
+  return `<button class="card rank-gain ${promo ? 'promo' : ''}" data-action="rank-open" style="--rk:${RANK_TIERS[b.t].c[1]}">
+    ${emblem(b.t, promo ? 92 : 64, promo ? 'promo-em' : '', b.div)}
+    <span class="grow">${promo ? `<span class="sub">Promotion !</span>` : ''}<b class="rank-name sm">${b.label}</b>
+      <span class="small muted">${nx.next ? `encore ${nx.sessions} séance${nx.sessions > 1 ? 's' : ''} pour ${nx.next}` : 'tout en haut'}</span>
+      <span class="bar rank-bar" style="margin-top:8px"><i class="${first && !promo ? 'grow-bar' : ''}" style="width:${to}%;--from:${Math.min(from, to)}%"></i></span></span>
+    <b class="lp-gain">${d >= 0 ? '+' : ''}${d}<small>pts</small></b>
+    ${lines.length > 1 ? `<span class="rk-break">${lines.map((e) => `<span><span>${esc(e.label)}</span><b>${e.pts > 0 ? '+' : ''}${e.pts}</b></span>`).join('')}</span>` : ''}</button>`;
 }
 /** Badges débloqués pendant la séance. */
 export function badgesWonHTML(s) {
@@ -385,48 +386,60 @@ export function badgesWonHTML(s) {
 
 /* ---------- Rang ---------- */
 export function rankView(R) {
-  const r = rankOf(R.lp), peak = rankOf(R.peak);
-  const left = daysBetween(dk(), R.end);
+  const r = rankOf(R.lp), peak = rankOf(R.peak), nx = rankNext(R), today = dk();
   const pct = r.span ? Math.round((r.lpIn / r.span) * 100) : 100;
-  const nextLabel = nextRank(r);
-  const sign = (p) => (p > 0 ? `+${p}` : `${p}`);
-  const ev = [...(R.ev || [])].reverse().slice(0, 14);
-  const ladder = RANK_TIERS.map((x, i) => `<div class="rung ${i === r.t ? 'cur' : i > r.t ? 'locked' : ''}">${emblem(i, 46)}<span>${x.name}</span></div>`).join('');
+  const short = (k) => fmtDate(k, { day: 'numeric', month: 'short' });
+  const lastDay = addDays(R.end, -1), base = sessionPts();
+  const st = streak(), paused = pauseOn(), joker = jokerFree();
+  const need = r.span ? r.span - r.lpIn : 0;
+  // ce qui a déjà rapporté cette semaine, puis ce qui reste à gagner
+  const ws = weekStart(today), wk = (R.ev || []).filter((e) => e.date >= ws && e.pts > 0), wkPts = wk.reduce((n, e) => n + e.pts, 0);
+  const left = Math.max(0, st.goal - st.week);
+  const steps = [
+    wkPts ? [true, st.todayOn ? 'Semaine complète' : `Cette semaine : ${st.week}/${st.goal} séance${st.goal > 1 ? 's' : ''}`, `+${wkPts} pts déjà gagnés`] : null,
+    [false, 'Ta prochaine séance', `environ +${base + PTS.complete} avec une séance complète, plus chaque progrès`],
+    !st.todayOn && left ? [false, left > 1 ? `Encore ${left} séances cette semaine` : 'La dernière séance de la semaine', `semaine complète +${PTS.weekFull}${st.n ? ` · ${st.n + 1} semaines d'affilée +${Math.min(PTS.streakMax, st.n * PTS.streak)}` : ''}`] : null,
+    st.todayOn ? [false, `${st.n + 1} semaines d'affilée`, `en finissant la semaine prochaine : +${PTS.weekFull + Math.min(PTS.streakMax, st.n * PTS.streak)}`] : null,
+  ].filter(Boolean);
   const rules: any[][] = [
-    ['Séance validée', PTS.session, '1 par jour'], ['Exercice qui progresse', PTS.progress, 'reps ou charge'], ['Record battu', PTS.record, ''],
-    ['Semaine complète', PTS.weekFull, `${S.settings.perWeek} séances`], ['Séance manquée dans la semaine', PTS.weekMiss, 'compté le dimanche'],
-    ['Calories atteintes', PTS.kcalOk, ''], ['Calories presque', PTS.kcalMid, ''], ['Calories manquées', PTS.kcalNo, ''], ['Pesée', PTS.weigh, ''],
+    ['Séance faite', `+${base}`, `${PTS.weekSessions} pts par semaine, répartis sur tes ${perWeekOf()} séances`], ['Séance complète', `+${PTS.complete}`, 'toutes les séries faites'],
+    ['Progression validée', `+${PTS.progress}`, 'charge ou reps en plus, comme le coach le propose'], ['Record personnel', `+${PTS.record}`, '3 par séance au plus'],
+    ['Sport noté', `+${PTS.sport}`, '1 par jour'], ['Semaine complète', `+${PTS.weekFull}`, 'tes séances prévues faites'],
+    ['Série de semaines', `+${PTS.streak} / semaine`, `jusqu'à +${PTS.streakMax}`], ['Séance en plus', `+${PTS.extra}`, '1 par semaine au plus'],
+    ['Séance manquée', `${PTS.weekMiss}`, 'compté le dimanche'],
   ];
   return `
   <button class="plain" data-action="rank-close" style="margin:0 0 10px 0">${ic('chevL')}Accueil</button>
   <div class="card rank-hero tier-${r.t}" style="--rk:${RANK_TIERS[r.t].c[1]}">
-    <div class="rank-emblem"><div class="rank-spin" data-tier="${r.t}" aria-label="Emblème ${r.label} : fais-le tourner du doigt" role="img">${emblem(r.t, 210, '', r.div)}</div></div>
+    <div class="rank-emblem"><div class="rank-spin" data-tier="${r.t}" aria-label="Emblème ${r.label} : fais-le tourner du doigt" role="img">${emblem(r.t, 180, '', r.div)}</div></div>
     <div class="rank-name">${r.label}</div>
-    <div class="sub">${r.span ? `${r.lpIn} / ${r.span} pts` : `${r.lpIn} pts`}${nextLabel ? ` · prochain : ${nextLabel}` : ''}</div>
+    <div class="sub">${r.span ? `${r.lpIn} / ${r.span} pts` : `${r.lpIn} pts`}${nx.next ? ` · prochain : ${nx.next}` : ''}</div>
     <div class="bar rank-bar" style="margin:14px 0 4px"><i style="width:${pct}%"></i></div>
-    <div class="row between small muted" style="margin-top:10px"><span>Saison ${R.n} · encore ${left} jour${left > 1 ? 's' : ''}</span><span>Meilleur : ${peak.label}</span></div>
+    <div class="row between small muted" style="margin-top:10px">${r.t > 0 ? `<span class="rk-shield">${ic('shield')}${RANK_TIERS[r.t].name} garanti jusqu'au ${short(lastDay)}</span>` : `<span>Saison ${R.n} · jusqu'au ${short(lastDay)}</span>`}<span>Meilleur : ${peak.label}</span></div>
     <button class="tinted block with-ic" data-action="profile-card" style="margin-top:14px">${ic('share')}Partager ma carte profil</button>
   </div>
+  ${nx.next ? `<div class="card rk-goal" style="--rk:${RANK_TIERS[r.t].c[1]}">
+    <h2>Pour passer ${nx.next} <span class="small muted">· encore ${need} pts</span></h2>
+    <div>${steps.map(([on, t, sub]) => `<div class="rk-step"><span class="ok ${on ? 'on' : ''}">${ic(on ? 'check' : 'dumbbell')}</span><span class="grow"><b>${t}</b><small>${sub}</small></span></div>`).join('')}</div>
+    ${nx.eta ? `<div class="rk-proj">${ic('up')}<span><b>À ce rythme, ${nx.tierName} vers le ${fmtDate(nx.eta, { day: 'numeric', month: 'long' })}.</b></span></div>` : ''}
+  </div>` : ''}
   <div class="card">
-    <h2 style="margin-bottom:12px">Les rangs</h2>
-    <div class="ladder">${ladder}</div>
-    <p class="small muted" style="margin-top:10px">Bronze, Argent, Or, Platine et Diamant : 3 niveaux (III → I) de 100 points chacun. Puis Élite, à 1500 points.</p>
-  </div>
-  <div class="card">
-    <h2 style="margin-bottom:6px">Derniers points</h2>
-    ${ev.length ? ev.map((e) => `<div class="list-item"><span class="grow">${esc(e.label)}<br><span class="small muted">${fmtDate(e.date)}</span></span><b class="${e.pts >= 0 ? 'lp-up' : 'lp-down'}">${sign(e.pts)} pts</b></div>`).join('')
-      : '<p class="empty">Valide ta première séance pour gagner des points.</p>'}
+    <h2 style="margin-bottom:6px">Ce qui te protège</h2>
+    <div class="list-item"><span class="grow">Palier garanti<br><span class="small muted">Tu peux perdre des points, jamais ton palier avant la fin de la saison.</span></span></div>
+    <div class="list-item"><span class="grow">Semaine joker<br><span class="small muted">1 par mois, utilisée toute seule si une semaine n'est pas complète : rien de perdu, ta série continue.</span></span><span class="pill ${joker ? 'green' : ''}">${joker ? 'dispo' : 'utilisée'}</span></div>
+    <div class="list-item"><span class="grow">Pause<br><span class="small muted">${paused ? 'En pause : aucune semaine ne compte contre toi. Reprends quand tu es prêt·e.' : 'Blessure, maladie, vacances : rien ne bouge pendant ce temps. Automatique pendant une grossesse.'}</span></span>
+      <button class="${paused ? 'primary' : 'tinted'}" data-action="rank-pause">${paused ? 'Reprendre' : 'Pause'}</button></div>
   </div>
   <div class="card">
     <h2 style="margin-bottom:6px">Comment gagner des points</h2>
-    ${rules.map(([l, p, n]) => `<div class="list-item"><span class="grow">${l}${n ? `<br><span class="small muted">${n}</span>` : ''}</span><b class="${p >= 0 ? 'lp-up' : 'lp-down'}">${sign(p)}</b></div>`).join('')}
-    <p class="small muted" style="margin-top:10px">Saisons de 3 mois. À la fin d'une saison, tu gardes 40 % de tes points et un badge de ton meilleur rang.</p>
+    ${rules.map(([l, p, n]) => `<div class="list-item"><span class="grow">${l}${n ? `<br><span class="small muted">${n}</span>` : ''}</span><b class="${String(p).startsWith('-') ? 'lp-down' : 'lp-up'}">${String(p).replace('-', '−')}</b></div>`).join('')}
+    <p class="small muted" style="margin-top:10px">Seul ton entraînement compte : jamais tes charges comparées aux autres, ni ce que tu manges, ni ton poids. Saisons de 3 mois : à la fin, un badge de ton meilleur rang, et tu repars un rang en dessous.</p>
   </div>
   ${R.past.length ? `<div class="card"><h2 style="margin-bottom:6px">Saisons passées</h2>
     ${R.past.slice().reverse().map((p) => { const b = rankOf(p.peak); return `<div class="list-item">${emblem(b.t, 40)}<span class="grow"><b>Saison ${p.n}</b><br><span class="small muted">meilleur rang : ${b.label}</span></span></div>`; }).join('')}</div>` : ''}`;
 }
 
-/** Après un gain ou une perte (calories, pesée) : petit message, et écran de fête si promotion. */
+/** Après un gain ou une perte hors séance : petit message, et écran de fête si promotion. */
 export function rankAfter(beforeLp) {
   const after = rankState().lp, d = after - beforeLp;
   if (!d) return;
@@ -437,20 +450,16 @@ export function rankAfter(beforeLp) {
 }
 
 /* ---------- Série (streak) ----------
-   Un jour compte s'il y a une séance validée OU des calories atteintes :
-   les jours de repos, c'est l'assiette qui fait la prise de masse. */
-export const STREAK_STEPS = [3, 7, 14, 30, 50, 100, 200, 365];
-export function activeDays() {
-  return new Set<any>([...S.sessions.map((s) => s.date), ...Object.entries<any>(foodMap()).filter(([, v]) => v === 'ok').map(([k]) => k)]);
-}
+   En semaines, comme les séries à deux et celle du club : une semaine compte quand tes séances prévues sont
+   faites. La semaine joker et les pauses la gardent (js/rank.ts › weekLog). La semaine en cours compte dès
+   qu'elle est complète. */
+export const STREAK_STEPS = [2, 4, 8, 12, 26, 52];
 export function streak(today = dk()) {
-  const on = activeDays();
-  const todayOn = on.has(today);
-  let n = 0;
-  for (let d = todayOn ? today : addDays(today, -1); on.has(d); d = addDays(d, -1)) n++;
-  let best = 0, run = 0, prev = null;
-  for (const d of [...on].sort()) { run = prev && addDays(prev, 1) === d ? run + 1 : 1; best = Math.max(best, run); prev = d; }
-  return { n, todayOn, best };
+  const log = weekLog(today), last = log[log.length - 1];
+  const todayOn = last?.status === 'full' && last.ws === weekStart(today);
+  const curRun = last ? (last.status === 'current' ? (log[log.length - 2]?.run || 0) : last.run) : 0;
+  const best = log.reduce((m, w) => Math.max(m, w.run), 0);
+  return { n: curRun, todayOn, best, week: last && last.ws === weekStart(today) ? last.n : 0, goal: perWeekOf() };
 }
 export function streakAfter(before) {
   const s = streak();
@@ -501,7 +510,7 @@ export function celebrateStreak(n) {
     color: '#ff9500', confetti: ['#ff9500', '#ffcc00', '#ff3b30', '#ffffff'],
     art: `<div class="cel-flame">${ic('flame')}</div>`,
     eyebrow: 'Série',
-    title: `${n} jours d'affilée`,
-    sub: n >= 30 ? 'Une vraie habitude est née. Continue comme ça.' : 'Séance ou calories, chaque jour compte. Continue demain !',
+    title: `${n} semaines d'affilée`,
+    sub: n >= 12 ? 'Une vraie habitude est née. Continue comme ça.' : 'Toutes tes séances prévues, semaine après semaine. Continue !',
   });
 }

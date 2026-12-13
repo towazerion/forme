@@ -1,14 +1,18 @@
-import { S, addDays, dk, foodMap, fromKey, weekStart } from './core.ts';
+import { S, addDays, dk, fromKey, weekStart } from './core.ts';
+import { PREG_DAYS, postInfo, pregInfo } from './mama.ts';
 
 
 /* =========================================================
-   Rang
-   - Les points se gagnent en s'entraînant, en progressant, en mangeant et en se pesant.
-   - On en perd un peu quand la semaine n'est pas complète ou que les calories ne sont pas atteintes.
-   - Saisons de 3 mois : à la fin, on garde 40 % de ses points et un badge du meilleur rang atteint.
+   Rang d'engagement (v0.9.11)
+   - Il mesure à quel point tu tiens TON programme et progresses par rapport à toi : jamais les charges
+     comparées aux autres, ni l'alimentation, ni le poids.
+   - Points : séance faite (selon ton nombre de séances par semaine), séance complète, progrès, records,
+     sport noté, semaine complète et série de semaines. Séance manquée : −10, compté le dimanche.
+   - Protections : palier garanti jusqu'à la fin de la saison, 1 semaine joker par mois (automatique),
+     pauses (blessure, maladie, vacances ; grossesse et 12 semaines après la naissance : automatique).
+   - Saisons de 3 mois : à la fin, un badge du meilleur rang et on repart un palier en dessous.
    - 5 rangs (Bronze → Diamant) de 3 niveaux (III → I), puis Élite.
-   Le rang est recalculé à partir de l'historique : rien de plus à stocker.
-   Chargé avant app.ts ; les fonctions utilisent ses outils (dk, addDays, S…) au moment de l'appel.
+   Le rang est recalculé à partir de l'historique : rien de plus à stocker (sauf les pauses).
    ========================================================= */
 
 export const RANK_TIERS = [
@@ -22,17 +26,21 @@ export const RANK_TIERS = [
 export const DIV_LP = 100, TIER_LP = 300;   // 3 niveaux de 100 points par rang
 export const ELITE = RANK_TIERS.length - 1, ELITE_LP = ELITE * TIER_LP;   // Élite : 1500 points
 export const ROMAN = ['III', 'II', 'I'];
-export const SEASON_KEEP = 0.4;             // part des points gardée d'une saison à l'autre
-/** Barème : visible dans l'écran Rang. */
+/** Barème : visible dans l'écran Rang. La séance vaut 45 points par semaine, répartis sur tes séances prévues. */
 export const PTS = {
-  session: 20,      // séance validée (1 par jour)
-  progress: 3,      // par exercice qui progresse (reps ou charge)
-  record: 10,       // par record battu
-  weekFull: 25,     // semaine complète
-  weekMiss: -15,    // par séance manquante dans la semaine
-  kcalOk: 5, kcalMid: 2, kcalNo: -5,
-  weigh: 2,         // pesée du jour
+  weekSessions: 45, // séances prévues de la semaine (15 chacune à 3 par semaine)
+  complete: 5,      // séance complète : toutes les séries faites (aucune sautée)
+  extra: 10,        // 1 séance en plus du programme par semaine
+  progress: 3,      // par exercice qui progresse (reps ou charge), palier validé en cardio
+  record: 10,       // par record battu (3 par séance au plus)
+  sport: 10,        // sport noté (1 par jour)
+  weekFull: 20,     // semaine complète
+  streak: 5,        // par semaine d'affilée en plus…
+  streakMax: 25,    // …jusqu'à +25
+  weekMiss: -10,    // par séance manquée dans la semaine
 };
+export const perWeekOf = () => Math.min(7, Math.max(1, +S.settings.perWeek || 3));
+export const sessionPts = () => Math.round(PTS.weekSessions / perWeekOf());
 
 export const addMonths = (k, n) => { const d = fromKey(k); d.setMonth(d.getMonth() + n); return dk(d); };
 
@@ -43,52 +51,111 @@ export function seasonList(upto = dk()) {
   return out;
 }
 
+/* ---------- Pauses ---------- */
+export const rankPauses = (): { s: string, e?: string }[] => (Array.isArray(S.settings.rankPauses) ? S.settings.rankPauses : []);
+export const pauseOn = (today = dk()) => rankPauses().some((p) => p.s <= today && !p.e);
+/** Une semaine [ws, we] touchée par une pause, une grossesse ou les 12 semaines après la naissance. */
+export function weekPaused(ws, we) {
+  if (rankPauses().some((p) => p.s <= we && (!p.e || p.e >= ws))) return true;
+  const P = pregInfo(we);
+  if (P?.due && we >= addDays(P.due, -PREG_DAYS)) return true;
+  const b = postInfo(we)?.birth;
+  return !!(b && we >= addDays(b, -PREG_DAYS) && ws <= addDays(b, 12 * 7));
+}
+
+/* ---------- Semaines : complètes, manquées, joker, pause ----------
+   Depuis la semaine de la première séance. status : full · miss · joker (1 par mois, la 1re semaine manquée
+   du mois de son dimanche) · pause · current (semaine en cours, pas encore jugée sauf si déjà complète). */
+export function weekLog(today = dk()) {
+  const days = [...new Set<any>(S.sessions.map((x) => x.date))].filter((d) => d <= today).sort();
+  if (!days.length) return [];
+  const goal = perWeekOf(), out = [], jokerUsed = new Set<string>();
+  const cur = weekStart(today);
+  for (let ws = weekStart(days[0]); ws <= cur; ws = addDays(ws, 7)) {
+    const we = addDays(ws, 6);
+    const list = days.filter((d) => d >= ws && d <= we), n = list.length;
+    let status;
+    if (n >= goal) status = 'full';
+    else if (weekPaused(ws, we)) status = 'pause';
+    else if (ws === cur) status = 'current';
+    else if (!jokerUsed.has(we.slice(0, 7))) { status = 'joker'; jokerUsed.add(we.slice(0, 7)); }
+    else status = 'miss';
+    out.push({ ws, we, n, goal, days: list, status, doneOn: n >= goal ? list[goal - 1] : null });
+  }
+  // série : semaines complètes d'affilée (joker et pause la gardent sans l'allonger)
+  let run = 0;
+  for (const w of out) { if (w.status === 'full') run++; else if (w.status === 'miss') run = 0; w.run = run; }
+  return out;
+}
+/** Joker du mois en cours encore disponible ? */
+export const jokerFree = (today = dk()) => !weekLog(today).some((w) => w.status === 'joker' && w.we.slice(0, 7) === today.slice(0, 7));
+
 /** Tous les gains et pertes d'une saison [start, end), dans l'ordre. */
-export function seasonEvents(s, today = dk()) {
+export function seasonEvents(s, today = dk(), log = weekLog(today)) {
   const ev = [];
   const inS = (d) => d >= s.start && d < s.end && d <= today;
-  const seenDay = new Set<any>();
-  for (const ss of S.sessions) {
-    if (!inS(ss.date) || seenDay.has(ss.date)) continue;
-    seenDay.add(ss.date);
-    ev.push({ date: ss.date, pts: PTS.session, label: `Séance ${ss.name}`, kind: 'session' });
-    // progrès : une charge ou des reps en plus en muscu, un palier validé en cardio
-    const ups = ss.results.filter((r) => r.next === 'weight' || r.next === 'reps' || r.next === 'range').length + (ss.cardio?.up ? 1 : 0);
-    if (ups) ev.push({ date: ss.date, pts: ups * PTS.progress, label: `${ups} progression${ups > 1 ? 's' : ''}`, kind: 'progress' });
-    const recs = ss.results.filter((r) => r.record).length;
-    if (recs) ev.push({ date: ss.date, pts: recs * PTS.record, label: `${recs} record${recs > 1 ? 's' : ''}`, kind: 'record' });
+  const base = sessionPts();
+  const byDate = new Map<string, any>();
+  for (const ss of S.sessions) if (!byDate.has(ss.date)) byDate.set(ss.date, ss);
+  for (const w of log) {
+    w.days.forEach((d, i) => {
+      if (!inS(d)) return;
+      const ss = byDate.get(d);
+      if (i < w.goal) {
+        ev.push({ date: d, pts: base, label: `Séance ${ss.name}`, kind: 'session' });
+        const full = ss.cardio || (ss.results.length && ss.results.every((r) => r.outcome && r.outcome !== 'skip'));
+        if (full) ev.push({ date: d, pts: PTS.complete, label: 'Séance complète', kind: 'complete' });
+      } else if (i === w.goal) ev.push({ date: d, pts: PTS.extra, label: `Séance en plus : ${ss.name}`, kind: 'extra' });
+      // progrès : une charge ou des reps en plus en muscu, un palier validé en cardio
+      const ups = ss.results.filter((r) => r.next === 'weight' || r.next === 'reps' || r.next === 'range').length + (ss.cardio?.up ? 1 : 0);
+      if (ups) ev.push({ date: d, pts: ups * PTS.progress, label: `${ups} progression${ups > 1 ? 's' : ''}`, kind: 'progress' });
+      const recs = Math.min(3, ss.results.filter((r) => r.record).length);
+      if (recs) ev.push({ date: d, pts: recs * PTS.record, label: `${recs} record${recs > 1 ? 's' : ''}`, kind: 'record' });
+    });
+    if (w.status === 'full' && inS(w.doneOn)) {
+      ev.push({ date: w.doneOn, pts: PTS.weekFull, label: `Semaine complète (${w.n}/${w.goal})`, kind: 'week' });
+      const b = Math.min(PTS.streakMax, (w.run - 1) * PTS.streak);
+      if (b > 0) ev.push({ date: w.doneOn, pts: b, label: `${w.run} semaines d'affilée`, kind: 'streak' });
+    }
+    if (w.status === 'miss' && inS(w.we) && w.we < today) ev.push({ date: w.we, pts: (w.goal - w.n) * PTS.weekMiss, label: `Semaine incomplète (${w.n}/${w.goal})`, kind: 'week' });
+    if (w.status === 'joker' && inS(w.we) && w.we < today) ev.push({ date: w.we, pts: 0, label: `Semaine joker (${w.n}/${w.goal}) : rien de perdu`, kind: 'joker' });
   }
-  for (const [d, v] of Object.entries<any>(foodMap())) {
-    if (!inS(d)) continue;
-    ev.push({ date: d, pts: { ok: PTS.kcalOk, mid: PTS.kcalMid, no: PTS.kcalNo }[v], label: { ok: 'Calories atteintes', mid: 'Calories presque', no: 'Calories manquées' }[v], kind: 'food' });
-  }
-  for (const w of S.weights) if (inS(w.date)) ev.push({ date: w.date, pts: PTS.weigh, label: 'Pesée', kind: 'weigh' });
-  // Semaines entières (lundi → dimanche) terminées, comprises dans la saison
-  for (let ws = weekStart(s.start); ws < s.end; ws = addDays(ws, 7)) {
-    const we = addDays(ws, 6);
-    if (ws < s.start || addDays(ws, 7) > s.end || we >= today) continue;
-    const n = new Set<any>(S.sessions.filter((x) => x.date >= ws && x.date <= we).map((x) => x.date)).size;
-    const goal = S.settings.perWeek;
-    ev.push(n >= goal
-      ? { date: we, pts: PTS.weekFull, label: `Semaine complète (${n}/${goal})`, kind: 'week' }
-      : { date: we, pts: (goal - n) * PTS.weekMiss, label: `Semaine incomplète (${n}/${goal})`, kind: 'week' });
+  for (const [d, list] of Object.entries<any>(S.activities || {})) {
+    if (inS(d) && Array.isArray(list) && list.length) ev.push({ date: d, pts: PTS.sport, label: `Sport : ${list.length > 1 ? `${list.length} activités` : 'activité notée'}`, kind: 'sport' });
   }
   return ev.sort((a, b) => a.date.localeCompare(b.date));
 }
 
-/** État du rang : saison en cours, points, pic, historique des saisons. */
+/** Début du rang (Bronze, Argent…) d'un total : le palier garanti jusqu'à la fin de la saison. */
+export const tierFloor = (lp) => Math.min(ELITE, Math.floor(lp / TIER_LP)) * TIER_LP;
+
+/** État du rang : saison en cours, points, pic, palier garanti, historique des saisons. */
 export function rankState(today = dk()) {
   let carry = 0;
   const past = [];
   let cur = null;
+  const log = weekLog(today);
   for (const s of seasonList(today)) {
-    let lp = carry, peak = carry;
-    const ev = seasonEvents(s, today);
-    for (const e of ev) { lp = Math.max(0, lp + e.pts); e.after = lp; peak = Math.max(peak, lp); }
-    if (s.end <= today) { past.push({ ...s, lp, peak }); carry = Math.floor(lp * SEASON_KEEP); }
-    else cur = { ...s, lp, peak, ev, startLp: carry };
+    let lp = carry, peak = carry, floor = tierFloor(carry);
+    const ev = seasonEvents(s, today, log);
+    for (const e of ev) { lp = Math.max(floor, lp + e.pts); e.after = lp; peak = Math.max(peak, lp); floor = Math.max(floor, tierFloor(peak)); }
+    if (s.end <= today) { past.push({ ...s, lp, peak }); carry = Math.max(0, Math.min(ELITE, Math.floor(lp / TIER_LP)) - 1) * TIER_LP; }
+    else cur = { ...s, lp, peak, ev, startLp: carry, floor };
   }
   return { ...cur, past };
+}
+
+/** Ce qu'il manque pour le niveau suivant, en séances (complètes), et la date estimée du rang suivant. */
+export function rankNext(R, today = dk()) {
+  const r = rankOf(R.lp);
+  if (r.apex) return { r, sessions: 0, next: null, tierName: null, eta: null };
+  const per = sessionPts() + PTS.complete;
+  const sessions = Math.max(1, Math.ceil((r.span - r.lpIn) / per));
+  // rythme des 4 dernières semaines → date du rang suivant (si avant la fin de la saison)
+  const since = addDays(today, -28), gained = (R.ev || []).filter((e) => e.date > since).reduce((n, e) => n + e.pts, 0);
+  const target = Math.min(ELITE_LP, (r.t + 1) * TIER_LP), perWeek = gained / 4;
+  const eta = perWeek > 0 ? addDays(today, Math.ceil(((target - R.lp) / perWeek) * 7)) : null;
+  return { r, sessions, next: nextRank(r), tierName: RANK_TIERS[Math.min(ELITE, r.t + 1)].name, eta: eta && eta < R.end ? eta : null };
 }
 
 /** Rang correspondant à un total de points. */

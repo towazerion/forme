@@ -98,16 +98,50 @@ test('une promotion est toujours « plus haut »', () => {
 });
 
 console.log('\nSérie');
-test('séances et calories atteintes comptent, aujourd\'hui en attente', () => {
-  T.S.sessions = [{ date: day(1), name: 'Push', results: [] }, { date: day(2), name: 'Pull', results: [] }];
-  T.S.food[day(3)] = 'ok';
-  expect([T.streak().n, T.streak().todayOn], [3, false]);
-  T.S.food[today] = 'ok';
-  expect([T.streak().n, T.streak().todayOn], [4, true]);
+// semaines fictives à partir d'un lundi ; jours = décalages dans la semaine
+const W0 = '2026-01-05';
+const weeksOf = (plan, ups = 0) => plan.flatMap((days, w) => days.map((d, i) => ({ id: `w${w}d${d}`, name: 'Push', date: T.addDays(W0, w * 7 + d),
+  results: [{ name: 'Développé couché', outcome: 'done', sets: 3, reps: 8, w: 50, next: i < ups ? 'weight' : 'same' }] })));
+test('série en semaines : la semaine en cours compte dès qu\'elle est complète', () => {
+  T.S.settings.perWeek = 3;
+  T.S.sessions = weeksOf([[0, 2, 4], [0, 2, 4], [0, 2, 4], [0, 2]]);
+  const at = T.addDays(W0, 3 * 7 + 3);
+  expect([T.streak(at).n, T.streak(at).todayOn, T.streak(at).week], [3, false, 2]);
+  T.S.sessions.push(...weeksOf([[], [], [], [5]]));
+  expect([T.streak(T.addDays(W0, 3 * 7 + 5)).n, T.streak(T.addDays(W0, 3 * 7 + 5)).todayOn], [4, true]);
+  T.S.food[at] = 'ok';   // les calories ne comptent plus
+  expect(T.streak(at).n, 3);
 });
-test('un trou casse la série, le record reste', () => {
-  T.S.food = { [day(1)]: 'ok', [day(5)]: 'ok', [day(6)]: 'ok', [day(7)]: 'ok' };
-  expect([T.streak().n, T.streak().best], [1, 3]);
+test('semaine joker (1 par mois) et pause gardent la série ; 2e semaine ratée du mois : elle casse', () => {
+  T.S.settings.perWeek = 3;
+  T.S.sessions = weeksOf([[0, 2, 4], [0, 2], [0, 2, 4]]);   // semaine 2 incomplète : joker de janvier
+  const at = T.addDays(W0, 2 * 7 + 6);
+  expect([T.streak(at).n, T.weekLog(at)[1].status, T.jokerFree(at)], [2, 'joker', false]);
+  T.S.sessions = weeksOf([[0, 2, 4], [0], [0], [0, 2, 4]]);   // 2 semaines ratées en janvier
+  const at2 = T.addDays(W0, 3 * 7 + 6);
+  expect([T.weekLog(at2).map((w) => w.status).join(), T.streak(at2).n], ['full,joker,miss,full', 1]);
+  T.S.settings.rankPauses = [{ s: T.addDays(W0, 2 * 7 + 1), e: T.addDays(W0, 2 * 7 + 4) }];
+  expect([T.weekLog(at2)[2].status, T.streak(at2).n], ['pause', 2]);
+});
+test('rang : ni calories ni pesées ; durée pour Or et Diamant à 3 séances par semaine', () => {
+  T.S.settings.perWeek = 3; T.S.settings.seasonStart = W0;
+  T.S.sessions = weeksOf(Array.from({ length: 13 }, () => [0, 2, 4]), 2);
+  const lpAt = (w) => T.rankState(T.addDays(W0, w * 7 - 1)).lp;
+  T.S.food[T.addDays(W0, 1)] = 'no'; T.S.weights = [{ date: T.addDays(W0, 1), kg: 70 }];
+  expect(lpAt(1), 86);   // 3 × (15 + 5) + 2 progrès × 3 + semaine complète 20
+  const tierAt = (w) => T.rankOf(lpAt(w)).name;
+  const end = T.rankState(T.addDays(W0, 13 * 7 - 2)).lp;   // dernier jour de la saison
+  expect([tierAt(6), tierAt(7), tierAt(11), tierAt(12), T.rankOf(end).name], ['Argent', 'Or', 'Platine', 'Diamant', 'Diamant']);
+});
+test('rang : palier garanti jusqu\'à la fin de la saison, puis on repart un rang en dessous', () => {
+  T.S.settings.perWeek = 3; T.S.settings.seasonStart = W0;
+  T.S.sessions = weeksOf(Array.from({ length: 7 }, () => [0, 2, 4]), 2);   // Or en 7 semaines, puis plus rien
+  const R = T.rankState(T.addDays(W0, 11 * 7));
+  expect([T.rankOf(R.lp).name, R.lp >= 600, R.floor], ['Or', true, 600]);
+  const R2 = T.rankState(T.addMonths(W0, 3));   // saison 2 : Argent III
+  expect([R2.n, R2.startLp, T.rankOf(R2.startLp).label], [2, 300, 'Argent III']);
+  const nx = T.rankNext(T.rankState(T.addDays(W0, 7 * 7 - 1)));
+  expect([nx.next != null, nx.sessions >= 1], [true, true]);
 });
 
 console.log('\nCalories');

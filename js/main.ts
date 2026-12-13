@@ -13,7 +13,7 @@ import { ACTIONS_MAMA, mamaChange, mamaEnter, postOf, pregOf } from './mama.ts';
 import { actKcal, addMeal, addMeals, lookupBarcode, openActivity, openCustomMeal, openMealSheet, openPortion, openScanner, openSnacks, portionGrams, portionNums, refreshActivity, refreshPortion, saveActivity, typePortionGrams } from './nutrition.ts';
 import { DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, applyPlan, buildProgram, cueOf, kcalWhy, nutritionFor, profileOf, suggestWeight, tplMinutes, weightGoalFor } from './plan.ts';
 import { PDB, PHOTOS, compressPhoto, loadPhotos, openMeasures, openSession, saveMeasures, setPhotos } from './progress.ts';
-import { rankState } from './rank.ts';
+import { rankPauses, rankState } from './rank.ts';
 import { countUp, render } from './render.ts';
 import { closeCeleb, finishSession, groupsTxt, rankAfter, recovery, roundTo, startSession, streak, streakAfter, tplFatigue } from './session.ts';
 import { downloadReminders, remindCfg, xSummary } from './settings.ts';
@@ -559,6 +559,13 @@ export const ACTIONS = {
   'hero-open': () => { if (!S.settings.heroOpen) ACTIONS['hero-toggle'](); $('#hero')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
   'rank-open': () => { closeSheet(); UI.summary = null; UI.tab = 'home'; UI.rank = true; render(true, 'fwd'); },
   'rank-close': () => { UI.rank = false; render(true, 'back'); },
+  // pause du rang : blessure, maladie, vacances (aucune semaine ne compte contre toi)
+  'rank-pause': () => {
+    const today = dk(), list = S.settings.rankPauses = rankPauses().slice(), open = list.find((p) => !p.e);
+    if (open) { if (open.s === today) list.splice(list.indexOf(open), 1); else open.e = today; toast('Pause terminée : bon retour !'); }
+    else { list.push({ s: today }); toast('Rang en pause'); }
+    save(); render();
+  },
   'kcal-up': () => { S.settings.kcal += 200; S.settings.kcalSince = dk(); save(); render(); toast(`Nouvel objectif : ${S.settings.kcal} kcal`); },
   'kcal-down': () => { S.settings.kcal -= 150; S.settings.kcalSince = dk(); save(); render(); toast(`Nouvel objectif : ${S.settings.kcal} kcal`); },
 

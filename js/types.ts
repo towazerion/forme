@@ -116,6 +116,7 @@ export interface Settings {
   protein: number;
   kcalSince: string;
   seasonStart: string;
+  rankPauses?: { s: string, e?: string }[];   // pauses du rang (blessure, maladie, vacances)
   plan: { date: string; kg: number }[];   // courbe d'objectif de poids
   profile?: any;         // réponses de la présentation (js/plan.ts)
   goal?: string;

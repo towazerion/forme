@@ -6,6 +6,7 @@ import { cycleCard, cycleRough } from './cycle.ts';
 import { BASE } from './foods.ts';
 import { onlineHomeInvite, onlineHomeLine } from './friends.ts';
 import { mamaSoft, mamaWeightCard, pregInfo } from './mama.ts';
+import { emblem, pauseOn, rankOf, rankState } from './rank.ts';
 import { groupsTxt, recState, recovery, streak } from './session.ts';
 import { challengeLine } from './social.ts';
 import { bar, ic } from './ui.ts';
@@ -58,12 +59,14 @@ VIEWS.home = () => {
   const kGoal = kcalGoalOf(today), kPct = Math.min(100, Math.round((kcalToday() / kGoal) * 100));
   const task = (ok, icon, label, sub, action, cls, p) => `<button class="tk ${cls} ${ok ? 'ok' : ''}" ${action ? `data-action="${action}"` : 'disabled'}>
     <span class="tk-ring" style="--p:${ok ? 100 : p}">${ic(ok ? 'check' : icon)}</span><b>${label}</b><small>${sub}</small></button>`;
+  // série en semaines ; à droite, la pastille du rang (ouvre l'écran Rang)
+  const rk = rankOf(rankState().lp), left = Math.max(0, st.goal - st.week);
   const streakCard = `<div class="card today-card ${st.todayOn ? 'lit' : ''}">
-    <div class="streak-hero ${st.n ? 'on' : ''}">
+    <div class="streak-hero ${st.n || st.todayOn ? 'on' : ''}">
       <span class="flame-b">${ic('flame')}</span>
-      <span class="grow"><span class="streak-n">${st.n}<small> jour${st.n > 1 ? 's' : ''} d'affilée</small></span>
-        <span class="streak-sub">${st.todayOn ? 'Série validée aujourd\'hui' : st.n ? 'Une séance ou tes calories aujourd\'hui la gardent' : 'Une séance ou tes calories : ta série démarre'}</span></span>
-      ${st.best ? `<span class="streak-best"><b>${st.best}</b><small>record</small></span>` : ''}
+      <span class="grow"><span class="streak-n">${st.n}<small> semaine${st.n > 1 ? 's' : ''} d'affilée</small></span>
+        <span class="streak-sub">${st.todayOn ? 'Semaine complète' : pauseOn() ? 'Rang en pause' : `Encore ${left} séance${left > 1 ? 's' : ''} cette semaine`}</span></span>
+      <button class="rank-chip" data-action="rank-open" aria-label="Mon rang : ${rk.label}">${emblem(rk.t, 30)}<b>${rk.label}</b></button>
     </div>
     <div class="today-h"><span class="sub">Aujourd'hui</span></div>
     <div class="tks">

@@ -1,7 +1,7 @@
 import { WHO_MIN } from './consts.ts';
 import { bestHeartWeek } from './cardio.ts';
 import { MUSCLES, S, addDays, daysBetween, dk, esc, fmtDate, fromKey, groupOf, muscleBadge, muscleColor, round1, weekStart, z2 } from './core.ts';
-import { repsOf, shortGroup } from './session.ts';
+import { repsOf, shortGroup, streak } from './session.ts';
 import { ic } from './ui.ts';
 
 /* Forme · stats.ts : chiffres d'activité (volume, séries par muscle, calendrier, mois, badges).
@@ -88,16 +88,8 @@ export function activityGrid(weeks = 18) {
   }
   return `<div class="ag" role="img" aria-label="Séances des ${weeks} dernières semaines">${cols.join('')}</div>`;
 }
-/** Semaines d'affilée où l'objectif de séances est atteint (la semaine en cours compte si déjà atteinte). */
-export function weekStreak() {
-  const per = S.settings.perWeek || 3;
-  let ws = weekStart(dk()), n = 0;
-  const count = (w) => S.sessions.filter((s) => s.date >= w && s.date < addDays(w, 7)).length;
-  if (count(ws) >= per) n++;
-  ws = addDays(ws, -7);
-  while (count(ws) >= per) { n++; ws = addDays(ws, -7); }
-  return n;
-}
+/** Semaines d'affilée à ton objectif : la série de js/session.ts (joker et pauses compris). */
+export const weekStreak = () => streak().n;
 
 /* ---------- Chiffres d'une période ---------- */
 export function periodStats(from, to) {
