@@ -28,8 +28,8 @@ export const CLOUD = { url: 'https://oqdaseaorgoovhmfyvpz.supabase.co', key: 'sb
   // Compte obligatoire ? Pour l'instant non (les testeurs sans compte Google ne sont pas bloqués) : l'écran de connexion
   // propose « Continuer sans compte », et seules les fonctions en ligne (amis, sauvegarde) demandent un compte.
   required: false,
-  // Fil public (v0.9.49, js/public.ts) : préparé côté serveur et dans l'app, ouvert après la sortie sur les stores.
-  publicFeed: false };
+  // Fil public (js/public.ts) : préparé en v0.9.49-0.9.50, ouvert le 14 décembre 2026 (v0.9.51). false = tout disparaît de l'app.
+  publicFeed: true };
 export const CLOUD_STORE = 'forme.cloud';
 export const cloudOn = () => !!(CLOUD.url && CLOUD.key);
 

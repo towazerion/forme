@@ -5,7 +5,7 @@ import { agoTxt, busy, onlineSync } from './friends.ts';
 import { profileOf } from './plan.ts';
 import { render } from './render.ts';
 import { closeSheet, ic, showSheet, toast } from './ui.ts';
-/* Forme · public.ts : le fil public, préparé (v0.9.49) et coupé tant que CLOUD.publicFeed est faux.
+/* Forme · public.ts : le fil public, préparé en v0.9.49, ouvert en v0.9.51 (CLOUD.publicFeed ; faux = tout disparaît).
    Décisions du 14 décembre 2026 (docs/social.md, « Fil public ») :
    - profil public réservé aux 18 ans et plus (âge du profil de l'app), coupé par défaut, avec un nom public (@pseudo) ;
    - on s'abonne sans accord ; l'amitié reste à double accord ;

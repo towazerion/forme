@@ -2093,6 +2093,7 @@ atest('fil public (v0.9.49) : coupé par défaut, 18 ans et plus, Découvrir, su
   const prof = T.S.settings.profile; T.S.settings.profile = { ...(prof || {}), age: 30 };
   signedIn({ profile: { id: 'me', name: 'Léa', code: 'ABCD2345', adult: false, pub: false, handle: null }, cache: { friends: [{ id: 'u2', name: 'Tom', status: 'friend', sum: {} }], names: { u2: 'Tom' },
     feed: [{ id: 5, user_id: 'me', kind: 'session', data: { n: 'Push', u: 's5' }, created_at: new Date().toISOString() }], cheers: [], nudges: [], challenges: [], members: [], comments: [] } });
+  const flag = T.CLOUD.publicFeed; T.CLOUD.publicFeed = false;
   expect([T.VIEWS.friends().includes('pub-chips'), T.pubSettingsHTML()], [false, ''], 'interrupteur coupé : rien ne se voit');
   T.CLOUD.publicFeed = true;
   const calls = fakeServer({
@@ -2118,7 +2119,7 @@ atest('fil public (v0.9.49) : coupé par défaut, 18 ans et plus, Découvrir, su
   expect([T.pubSettingsHTML().includes('@lea_fit'), T.accountHTML().includes('>Public<')], [true, true], 'réglages : profil public et visibilité « Public »');
   T.S.settings.profile = { ...(prof || {}), age: 16 };
   expect([T.VIEWS.friends().includes('pub-chips'), T.pubSettingsHTML().includes('18 ans')], [false, true], 'moins de 18 ans : pas de fil public');
-  T.S.settings.profile = prof; T.CLOUD.publicFeed = false; T.UI.feedSrc = 'friends';
+  T.S.settings.profile = prof; T.CLOUD.publicFeed = flag; T.UI.feedSrc = 'friends';
   cloudReset();
 });
 atest('fil public (v0.9.50) : fiche d\'un profil, abonnés, signaler, modération, photo à la demande', async () => {
@@ -2158,7 +2159,7 @@ atest('fil public (v0.9.50) : fiche d\'un profil, abonnés, signaler, modératio
   card = T.postCard(row, c, 'me', { pub: row });
   expect([card.includes('am-photo-tap'), card.includes('class="am-photo"')], [false, true], 'après « Voir la photo »');
   expect(T.postCard({ ...row, user_id: 'u2' }, c, 'me').includes('am-photo-tap'), false, 'fil des amis : photo affichée comme avant');
-  T.PUB_PHOTOS.clear(); T.S.settings.profile = prof; T.CLOUD.publicFeed = false; T.MOD.admin = null;
+  T.PUB_PHOTOS.clear(); T.S.settings.profile = prof; T.MOD.admin = null;
   cloudReset();
 });
 atest('onglet Défis (v0.9.48) : en cours, à rejoindre avec pastille, modèles courts', async () => {

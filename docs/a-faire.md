@@ -1,6 +1,6 @@
 # Forme : ce qu'il reste à faire
 
-Mis à jour le 14 décembre 2026 (v0.9.50). Ce document rassemble tout ce qui est prévu, quelle que soit sa source : l'audit du 13 décembre, la liste de `docs/social.md` et les décisions prises en cours de route. Il suit l'ordre de marche retenu le 13 décembre :
+Mis à jour le 14 décembre 2026 (v0.9.51). Ce document rassemble tout ce qui est prévu, quelle que soit sa source : l'audit du 13 décembre, la liste de `docs/social.md` et les décisions prises en cours de route. Il suit l'ordre de marche retenu le 13 décembre :
 
 1. Le social.
 2. Quelques fonctionnalités.
@@ -29,7 +29,7 @@ L'essentiel est fait (v0.9.7 à v0.9.17) :
 Il reste :
 
 - ~~**Onglet Amis plus lisible**~~ : fait (v0.9.48) d'après la maquette du 14 décembre.
-- ~~**Préparer le fil public**~~ : fait en v0.9.49 et v0.9.50 (fiche profil, abonnés, modération, conditions d'utilisation, photos à la demande), toujours coupé (`CLOUD.publicFeed`). **Pour ouvrir** : se mettre modérateur (table `admins`), tester à deux comptes adultes, puis allumer l'interrupteur (voir `social.md`, « Fil public »).
+- ~~**Préparer le fil public**~~ : fait en v0.9.49 et v0.9.50 (fiche profil, abonnés, modération, conditions d'utilisation, photos à la demande), toujours coupé (`CLOUD.publicFeed`). **Ouvert en v0.9.51.** À suivre : la file de modération (Profil › Compte › Modération) et la bande passante dans Supabase (Usage) ; miniatures si les photos publiques pèsent trop.
 - **Bilan de l'année** partageable, sur le modèle de « Year in Sport » de Strava (le bilan du mois existe).
 - **Série à deux lancée exprès** (invitation, comme Duolingo), seulement si les séries automatiques avec tous les amis font trop de bruit.
 - **Connexion par code e-mail** (domaine et service d'envoi), puis **compte obligatoire** (`CLOUD.required = true`).
