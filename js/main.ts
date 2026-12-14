@@ -260,6 +260,11 @@ export const ACTIONS = {
   'act-other': () => { UI.foodDay = null; openActivity(null, true); },
   // v0.9.35 · mode avancé : séance libre et retouches pendant la séance (js/session.ts)
   'free-start': () => { closeSheet(); startFree(); },
+  // v0.9.37 : semaine de décharge et progression au choix par exercice
+  'deload-start': () => { S.settings.deload = { start: dk(), end: addDays(dk(), 6) }; buzz(10); save(); render(); toast('Semaine de décharge : 7 jours plus légers'); },
+  'deload-later': () => { S.settings.deload = { ...(S.settings.deload || {}), snooze: addDays(dk(), 7) }; save(); render(); toast('Je te le reproposerai dans une semaine'); },
+  'deload-stop': () => { const d = S.settings.deload; d.end = addDays(dk(), -1); if (d.start > d.end) d.start = d.end; save(); render(); toast('Décharge arrêtée : charges habituelles'); },
+  'x-prog': (el) => { const x = S.templates.flatMap((t) => t.exercises).find((e) => e.id === el.dataset.id); if (!x) return; if (el.dataset.v === 'auto') delete x.prog; else x.prog = el.dataset.v; buzz(6); save(); render(); },
   'sx-add': () => { UI.pickFor = 'session'; openExPicker(); },
   'sx-set': (el) => { const it = curItem(el); it.sets = Math.max(Math.max(1, it.setsDone), Math.min(12, it.sets + +el.dataset.d)); buzz(8); save(); render(); },
   'sx-move': (el) => {

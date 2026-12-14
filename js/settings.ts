@@ -184,7 +184,7 @@ export function downloadReminders() {
 }
 
 /** Résumé d'un exercice du programme : « 3 × 6-10 reps · 50 kg · repos 120 s ». */
-export const xSummary = (x) => `${x.sets} × ${x.min === x.max ? x.reps : `${x.min}-${x.max}`} reps${x.w ? ` · ${kg(x.w)} kg` : ''} · repos ${x.rest} s`;
+export const xSummary = (x) => `${x.sets} × ${x.min === x.max ? x.reps : `${x.min}-${x.max}`} reps${x.w ? ` · ${kg(x.w)} kg` : ''} · repos ${x.rest} s${x.prog && S.settings.advanced ? ` · ${x.prog === 'linear' ? 'linéaire' : 'manuelle'}` : ''}`;
 /* Édition d'une séance : chaque exercice tient sur une ligne (nom + résumé) ; on le touche pour le déplier et le régler. */
 export function editTplView(t) {
   if (!t) { UI.editTpl = null; return VIEWS.settings(); }
@@ -206,6 +206,8 @@ export function editTplView(t) {
         ${f(x, 'min', 'Reps min', 'type="number" inputmode="numeric"')}${f(x, 'reps', 'Reps visées', 'type="number" inputmode="numeric"')}${f(x, 'max', 'Reps max', 'type="number" inputmode="numeric"')}
         ${f(x, 'rest', 'Repos (s)', 'type="number" inputmode="numeric"')}</div>
       <input style="margin-top:10px" value="${esc(x.note)}" placeholder="Note (optionnelle)" data-xid="${x.id}" data-xf="note" aria-label="Note">
+      ${S.settings.advanced ? `<div class="x-prog"><span class="small muted">Progression</span><div class="seg">${[['auto', 'Auto'], ['linear', 'Linéaire'], ['manual', 'Manuelle']].map(([v, l]) => `<button class="${(x.prog || 'auto') === v ? 'on' : ''}" data-action="x-prog" data-id="${x.id}" data-v="${v}">${l}</button>`).join('')}</div>
+        <p class="small muted">${{ auto: 'Une rep de plus à chaque réussite, la charge monte en haut de fourchette.', linear: 'La charge monte d\'un palier à chaque réussite, les reps restent.', manual: 'L\'app ne change rien : tu règles charge et reps toi-même.' }[x.prog || 'auto']}</p></div>` : ''}
       <div class="xacts"><button class="plain with-ic" data-action="x-up" data-i="${i}" ${i ? '' : 'disabled'}>${ic('up')}Monter</button>
         <button class="plain with-ic" data-action="x-down" data-i="${i}" ${i < n - 1 ? '' : 'disabled'}>${ic('up', 'flip')}Descendre</button>
         <button class="plain danger-text" data-action="x-del" data-i="${i}">Retirer</button></div>

@@ -114,6 +114,7 @@ export interface Session {
 }
 export interface Settings {
   advanced?: boolean;   // v0.9.35 : mode avancé (séance libre, retouches en séance, saisie par série, progression au choix, techniques)
+  deload?: any;   // v0.9.37 : semaine de décharge { start, end, snooze }
   name: string;
   perWeek: number;
   sound: boolean;

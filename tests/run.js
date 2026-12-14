@@ -583,6 +583,31 @@ test('séries notées (v0.9.36) : le résultat se lit dans les séries, tonnage 
   T.S.active = null; T.S.settings.advanced = false;
 });
 
+test('progression au choix (v0.9.37) : linéaire, manuelle ; auto inchangée', () => {
+  expect([T.nextPrescription(ex({ outcome: 'done', prog: 'linear' })).w, T.nextPrescription(ex({ outcome: 'done', prog: 'linear' })).reps], [52.5, 10], 'linéaire : +1 palier, mêmes reps');
+  expect(T.nextPrescription(ex({ outcome: 'fail', fails: 1, prog: 'linear' })).kind, 'deload', 'linéaire : 2 échecs allègent quand même');
+  const m = T.nextPrescription(ex({ outcome: 'easy', actual: 15, prog: 'manual' }));
+  expect([m.kind, m.w, m.reps], ['manual', 50, 10], 'manuelle : rien ne bouge');
+  expect(T.nextPrescription(ex({ outcome: 'done' })).kind, 'reps', 'auto : comme avant');
+});
+test('semaine de décharge (v0.9.37) : proposée après 5 semaines, plus légère, charges d\'avant gardées', () => {
+  T.S.settings.advanced = true;
+  const ws = T.weekStart(today);
+  for (let k = 5; k >= 1; k--) T.S.sessions.push({ id: 'w' + k, date: T.addDays(ws, -7 * k + 5), name: 'Push', results: [{ name: 'Chest press', sets: 3, reps: 10, w: 50, outcome: 'done' }] });
+  expect([T.trainWeeks(), T.deloadDue()], [5, true], '5 semaines d\'affilée');
+  T.S.settings.advanced = false; expect(T.deloadDue(), false, 'sans mode avancé : rien'); T.S.settings.advanced = true;
+  T.ACTIONS['deload-later'](); expect(T.deloadDue(), false, 'plus tard : repoussée'); delete T.S.settings.deload;
+  T.ACTIONS['deload-start'](); expect([T.deloadOn(), T.deloadDue()], [true, false], 'décharge en cours');
+  const t = T.S.templates.find((x) => !x.cardio && x.exercises.some((e) => !e.bw)), x = t.exercises.find((e) => !e.bw); x.w = 50; x.inc = 2.5; x.sets = 3;
+  const w0 = x.w, s0 = x.sets;
+  T.startSession(t.id);
+  const it = T.S.active.items.find((i) => i.name === x.name);
+  expect([it.sets, it.w < w0], [Math.max(1, s0 - 1), true], 'une série de moins, plus léger');
+  Object.assign(it, { outcome: 'done', setsDone: it.sets }); T.finishSession();
+  expect([x.w, T.S.sessions.at(-1).deload], [w0, true], 'charge d\'avant gardée pour la suite');
+  T.ACTIONS['deload-stop'](); expect(T.deloadOn(), false, 'arrêtée'); T.UI.summary = null; T.S.settings.advanced = false;
+});
+
 test('v0.9.32 : Programme replié, rang en haut de Progrès et petit dans le Profil', () => {
   T.UI.progOpen = false; T.UI.editTpl = null;
   const shut = T.VIEWS.settings();

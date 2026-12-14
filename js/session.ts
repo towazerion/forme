@@ -114,6 +114,7 @@ export function sessionView() {
     ${bar(doneN, Math.max(1, a.items.length))}
     ${a.mama || a.reset || pregInfo()?.due ? `<p class="soft-note mama-sn">${ic('heart')}<span>${a.reset ? 'Première séance depuis la naissance : charges à 70 % de celles d\'avant, une série de moins. ' : a.mama ? 'Reprise après l\'accouchement : une série de moins. ' : 'Grossesse : charges gardées, tu dois pouvoir parler. '}Arrête-toi au moindre signe inhabituel. <button class="linkish" data-action="mama-signs">Quand arrêter</button></span></p>` : ''}
     ${a.soft ? `<p class="soft-note">${ic('heart')}<span>${a.short ? `Séance courte : les ${SHORT_N} exercices principaux, une série de moins.` : 'Version douce : une série de moins, charges gardées.'} Écoute-toi, arrête-toi si ça ne va pas.</span></p>` : ''}
+    ${a.deload ? `<p class="soft-note">${ic('history')}<span>Semaine de décharge : une série de moins, charges à 90\u00a0%. Tes charges habituelles reviennent la semaine prochaine.</span></p>` : ''}
     ${a.back ? `<p class="soft-note">${ic('history')}<span>${comebackTxt(a.back)}</span></p>` : ''}
     <div style="margin-top:14px">${empty}${cards}</div>
     ${addBtn}
@@ -138,11 +139,13 @@ export function startSession(tplId, { soft = false, tpl = null, short = false }:
   if (!t || !t.exercises.length) return;
   // après l'accouchement (js/mama.ts) : une série de moins jusqu'à 12 semaines ; 1re séance à 70 % des charges d'avant
   const mama = !soft && mamaSoft(), reset = mamaReset(), back = !mama && !reset ? comeback() : null, fewer = soft || mama || back?.minus;
+  const deload = !soft && !mama && !reset && !back && deloadOn();   // semaine de décharge (mode avancé) : une série de moins, charges à 90 %
   const lift = (x) => !!(x.w && !x.bw);   // reprise : même en version douce ou courte, jamais plus lourd que la séance normale
   S.active = {
-    id: uid(), tplId: t.id, name: t.name, date: dk(), start: Date.now(), soft, short, mama, reset, back,
-    items: (short ? t.exercises.slice(0, SHORT_N) : t.exercises).map((x) => ({ name: x.name, sets: fewer ? Math.max(1, x.sets - 1) : x.sets, reps: x.reps, min: x.min ?? x.reps, max: x.max ?? x.reps, fails: x.fails || 0,
-      w: reset && lift(x) ? Math.max(x.inc || 1, roundTo(x.w * 0.7, x.inc || 1)) : back && lift(x) ? Math.max(x.inc || 1, roundTo(x.w * back.f, x.inc || 1)) : x.w,
+    id: uid(), tplId: t.id, name: t.name, date: dk(), start: Date.now(), soft, short, mama, reset, back, deload,
+    items: (short ? t.exercises.slice(0, SHORT_N) : t.exercises).map((x) => ({ name: x.name, sets: fewer || deload ? Math.max(1, x.sets - 1) : x.sets, prog: x.prog,
+      ...(deload ? { base: x.w } : {}), reps: x.reps, min: x.min ?? x.reps, max: x.max ?? x.reps, fails: x.fails || 0,
+      w: deload && lift(x) ? Math.max(x.inc || 1, roundTo(x.w * 0.9, x.inc || 1)) : reset && lift(x) ? Math.max(x.inc || 1, roundTo(x.w * 0.7, x.inc || 1)) : back && lift(x) ? Math.max(x.inc || 1, roundTo(x.w * back.f, x.inc || 1)) : x.w,
       ...(back && lift(x) ? { back: x.w } : {}), inc: x.inc, rest: x.rest, note: x.note, bw: !!x.bw, setsDone: 0, outcome: null, actual: null })),
   };
   UI.open = null; UI.lastOpen = null;
@@ -150,6 +153,22 @@ export function startSession(tplId, { soft = false, tpl = null, short = false }:
   render(true, 'up');
   keepAwake(true);
 }
+
+/* v0.9.37 · mode avancé : semaine de décharge proposée après 5 semaines d'entraînement d'affilée (la 6e), « plus tard » la repousse d'une semaine */
+export const DELOAD_AFTER = 5;
+/** Semaines pleines d'affilée avec au moins une séance de muscu (sans la semaine en cours), depuis la dernière décharge. */
+export function trainWeeks(today = dk()) {
+  const since = S.settings.deload?.end || '';
+  let n = 0, w = addDays(weekStart(today), -7);
+  while (n < 52 && w > since) {
+    const end = addDays(w, 6);
+    if (!S.sessions.some((s) => !s.cardio && s.results?.length && s.date >= w && s.date <= end)) break;
+    n++; w = addDays(w, -7);
+  }
+  return n;
+}
+export const deloadOn = (today = dk()) => { const d = S.settings.deload; return !!(d?.start && today >= d.start && today <= d.end); };
+export const deloadDue = (today = dk()) => !!S.settings.advanced && !deloadOn(today) && !((S.settings.deload?.snooze || '') > today) && !pregInfo(today)?.due && trainWeeks(today) >= DELOAD_AFTER;
 
 /* v0.9.36 · mode avancé : chaque série est notée (reps, charge, reps en réserve) ; corrigeable d'un appui */
 export const logTxt = (l) => `${l.reps} × ${l.w != null ? `${kg(l.w)} kg` : 'PC'}${l.rir != null ? ` · RIR ${l.rir >= 4 ? '4+' : l.rir}` : ''}`;
@@ -313,7 +332,10 @@ export function recoveryCard() {
 export function nextPrescription(it) {
   const p: any = { w: it.w, reps: it.reps, fails: it.fails || 0, kind: 'same' };
   const lo = it.min ?? it.reps, hi = it.max ?? it.reps;
+  if (it.dlw && it.outcome !== 'skip') { p.w = it.base ?? it.w; p.kind = 'rest'; return p; }   // semaine de décharge : on reprend la charge d'avant
   if (it.soft && it.outcome !== 'skip') { p.kind = 'soft'; return p; }
+  if (it.prog === 'manual' && it.outcome !== 'skip') { p.kind = 'manual'; return p; }   // progression manuelle : l'app ne change rien
+  if (it.prog === 'linear' && it.w && (it.outcome === 'done' || it.outcome === 'easy')) { p.fails = 0; p.w = round1(it.w + it.inc); p.kind = it.hold ? 'hold' : 'weight'; if (it.hold) p.w = it.w; return p; }   // linéaire : +1 palier à chaque réussite
   if (it.gentle && it.outcome === 'fail') { p.kind = 'gentle'; return p; }
   if (it.outcome === 'done' || it.outcome === 'easy') {
     p.fails = 0;
@@ -340,7 +362,7 @@ export function finishSession() {
   const hold = mamaHold(a.date);        // grossesse : plus de charge en plus (js/mama.ts)
   if (a.reset) postOf().reset = true;
   const results = a.items.filter((it) => it.outcome).map((it) => {
-    const p = nextPrescription({ ...it, soft: !!a.soft, gentle, hold });
+    const p = nextPrescription({ ...it, soft: !!a.soft, dlw: !!a.deload, gentle, hold });
     // reprise : si la charge allégée passe, on remonte d'un coup vers celle d'avant (+15 points, sans la dépasser)
     if (it.back && a.back && (it.outcome === 'done' || it.outcome === 'easy')) {
       const up = Math.min(it.back, roundTo(it.back * Math.min(1, a.back.f + 0.15), it.inc || 1));
@@ -362,6 +384,8 @@ export function finishSession() {
         deload: `on allège : ${kg(it.w)} → ${kg(p.w)} kg`,
         retry: `on retente ${it.w ? `${kg(it.w)} kg` : `${it.reps} reps`}`,
         soft: 'séance douce : inchangé',
+        rest: 'semaine de décharge : charge d\'avant gardée',
+        manual: 'progression manuelle : à toi de régler',
         gentle: 'jour difficile : on retente, sans alléger',
         hold: 'charge gardée (grossesse)',
         same: 'inchangé',
@@ -372,7 +396,7 @@ export function finishSession() {
     }
     return { name: it.name, sets: it.sets, reps: it.reps, w: it.w, outcome: it.outcome, actual: it.actual, next: p.kind, record, ...(it.log?.length && it.outcome !== 'skip' ? { log: it.log } : {}) };
   });
-  S.sessions.push({ id: a.id, tplId: a.tplId, name: a.name, date: a.date, end: Date.now(), duration: Math.round((Date.now() - a.start) / 1000), results, ...(a.soft ? { soft: true } : {}), ...(a.short ? { short: true } : {}), ...(a.back ? { back: a.back.days } : {}) });
+  S.sessions.push({ id: a.id, tplId: a.tplId, name: a.name, date: a.date, end: Date.now(), duration: Math.round((Date.now() - a.start) / 1000), results, ...(a.soft ? { soft: true } : {}), ...(a.short ? { short: true } : {}), ...(a.back ? { back: a.back.days } : {}), ...(a.deload ? { deload: true } : {}) });
   S.active = null;
   stopTimer();
   keepAwake(false);

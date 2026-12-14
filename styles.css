@@ -2616,3 +2616,10 @@ button.hero-feel { padding: 3px 4px; min-height: 32px; }
 .se-val { min-width: 84px; text-align: center; font-size: 22px; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
 .se-rir { margin-top: 12px; }
 .se-rir .chips { margin-top: 8px; }
+
+/* v0.9.37 · progression au choix, décharge */
+.x-prog { margin-top: 12px; }
+.x-prog .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 6px 0 6px; padding: 3px; border-radius: 14px; background: var(--fill); }
+.x-prog .seg button { min-height: 36px; border-radius: 11px; font-size: 13.5px; font-weight: 650; background: transparent; color: var(--muted); }
+.x-prog .seg button.on { background: var(--card-solid, rgba(255,255,255,.14)); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,.18); }
+.soft-offer .so-btns { display: flex; align-items: center; gap: 6px; flex: none; }
