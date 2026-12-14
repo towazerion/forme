@@ -209,7 +209,7 @@ Compte proposé dès le premier écran (Supabase, serveur en Europe) ; pour l'in
 - **Activité** : nom de la séance, durée, séries et records, avec encouragements en un geste (Bravo, Force, En feu ; pas de texte libre). « Ne pas partager » sur le récap ; partage désactivable dans Profil › Réglages › Compte.
 - **Motiver** un ami après 3 jours sans séance (une fois par jour). **Défis en ligne** : scores à jour tout seuls, défis d'équipe (on additionne).
 - **Jamais partagé** : charges, tonnage, poids, repas, mensurations, photos, cycle, grossesse. Le serveur n'accepte que les clés du résumé listées dans `put_summary`.
-- **Synchronisation** dans les deux sens entre le compte et chaque appareil (à l'ouverture, au retour dans l'app, après chaque modification), par fusion élément par élément (`js/merge.ts`) : rien n'est écrasé en bloc, une suppression se propage, deux appareils restent d'accord. Photos de progression comprises. Cycle, grossesse et post-partum seulement avec l'accord explicite de la personne. Réglages › Données dit ce qui est sur le compte et ce qui reste sur le téléphone (la séance en cours). Détails : `docs/social.md`.
+- **Synchronisation** dans les deux sens entre le compte et chaque appareil (à l'ouverture, au retour dans l'app, après chaque modification), par fusion élément par élément (`js/merge.ts`) : rien n'est écrasé en bloc, une suppression se propage, deux appareils restent d'accord. Photos de progression comprises. Cycle, grossesse et post-partum seulement avec l'accord explicite de la personne. Réglages › Données dit ce qui est sur le compte et ce qui reste sur le téléphone (la séance en cours). Détails : la doc interne du social (hors du dépôt).
 - Jetons, file d'envoi et code rangés à part (`forme.cloud`), jamais dans `S` ni dans les exports ; tout est effacé à la déconnexion.
 Mise en route du projet et liste de ce qui est partagé : `supabase/README.md`.
 
@@ -266,7 +266,7 @@ En plus, l'app garde toute seule une copie de la veille sur le téléphone : si 
   - `plan.ts` : objectifs, profil, et ce qu'on en construit (programme, nutrition, objectif de poids) ;
   - `stats.ts` : chiffres d'activité, séries par muscle, calendrier, badges ; `share.ts` : images à partager (séance, carte profil, bilan du mois) ;
   - `qr.ts` : QR code (norme ISO 18004, sans dépendance) ; `social.ts` : défis, comparaison, liens (données dans `S.social`) ;
-  - `cloud.ts` : connexion au serveur Supabase ; `sync.ts` : sauvegarde en ligne ; `friends.ts` : actions des amis, compte ; `amis.ts` : onglet Amis ; schéma de la base dans `supabase/schema.sql` (tout le social : `docs/social.md`) ;
+  - `cloud.ts` : connexion au serveur Supabase ; `sync.ts` : sauvegarde en ligne ; `friends.ts` : actions des amis, compte ; `amis.ts` : onglet Amis ; schéma de la base dans `supabase/schema.sql` (tout le social : la doc interne du social, hors du dépôt) ;
   - `fx.ts` : fond animé « aurore » et objets en verre 3D (WebGL), et le choix de leurs couleurs selon l'écran ;
   - `render.ts` : graphiques, rendu, navigation ; `main.ts` : actions et démarrage.
 - `tools/fix-imports.mjs` : recalcule les imports entre modules après un déplacement de code.
@@ -286,7 +286,7 @@ Lance le vérificateur TypeScript, puis les tests (`tests/run.js`) : la progress
 
 ## Ce qu'il reste à faire
 
-Tout ce qui est prévu, dans l'ordre de marche : [`docs/a-faire.md`](docs/a-faire.md).
+La feuille de route est tenue à part, hors de ce dépôt.
 
 ## Construire
 ```

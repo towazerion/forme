@@ -18,7 +18,7 @@ import { ic, showSheet } from './ui.ts';
 /* Forme · amis.ts : l'onglet « Amis » (fil, séries à deux, classement de la semaine, photos de séance).
    Les données viennent du cache de cloudRefresh() (js/cloud.ts) ; les actions (encourager, motiver, inviter…)
    restent dans js/friends.ts. Règle de toujours : jamais une charge, un poids, un repas ni le cycle.
-   Tout le social est décrit dans docs/social.md.
+   Tout le social est décrit dans la doc interne du social (hors du dépôt).
    Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
 
 export const FRIEND_WEEKS = 10;          // semaines d'historique envoyées dans le résumé (séries à deux)

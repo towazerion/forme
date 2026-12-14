@@ -4,3 +4,4 @@ forme-sauvegarde-*.json
 forme-depart-*.json
 node_modules/
 dist/
+docs/

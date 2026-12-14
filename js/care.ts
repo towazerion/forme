@@ -3,7 +3,7 @@ import { cueOf } from './plan.ts';
 import { render } from './render.ts';
 import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
 /* =========================================================
-   v0.9.44 · Ménager une zone et suivre une maladie (piste 2.1 de docs/a-faire.md)
+   v0.9.44 · Ménager une zone et suivre une maladie (piste 2.1 de la feuille de route)
    · Blessure ou douleur localisée : on touche la zone sur la silhouette et on choisit pour combien de temps.
      Pendant ce temps, chaque séance remplace les exercices qui la sollicitent fort (même muscle, sans la zone),
      les retire s'il n'existe rien d'équivalent, et garde ceux qui la sollicitent un peu avec un repère :

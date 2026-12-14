@@ -935,7 +935,7 @@ revoke execute on function public.club_invite(uuid, uuid), public.club_answer(bi
 grant execute on function public.club_invite(uuid, uuid), public.club_answer(bigint, boolean) to authenticated;
 
 -- =========================================================
--- v0.9.49 : préparation du fil public (décisions du 14 décembre 2026, docs/social.md « Fil public »).
+-- v0.9.49 : préparation du fil public (décisions du 14 décembre 2026, doc interne du social, « Fil public »).
 -- Profil public coupé par défaut, réservé aux adultes (âge déclaré dans l'app) ; on s'abonne sans accord ;
 -- les inconnus adultes réagissent et commentent une séance publique (sauf si l'auteur l'a coupé).
 -- Le fil des amis ne change pas : la règle de lecture de « feed » reste celle des amis et des clubs ;
