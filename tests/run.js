@@ -564,6 +564,25 @@ test('mode avancé (v0.9.35) : séance libre, ajout, séries, ordre ; les ajouts
   T.S.active = null;
 });
 
+test('séries notées (v0.9.36) : le résultat se lit dans les séries, tonnage et force réels', () => {
+  T.S.settings.advanced = true;
+  const it = ex({ log: [{ reps: 10, w: 50 }, { reps: 10, w: 50 }, { reps: 10, w: 50 }] });
+  expect(T.logOutcome(it), { o: 'done', actual: 10, w: 50 }, 'toutes à l\'objectif');
+  it.log[2] = { reps: 7, w: 50, rir: 0 };
+  expect(T.logOutcome(it).o, 'fail', 'une série sous l\'objectif');
+  expect(T.logOutcome(ex({ log: [{ reps: 12, w: 52.5 }, { reps: 11, w: 52.5 }, { reps: 12, w: 50 }] })), { o: 'easy', actual: 11, w: 52.5 }, 'toutes au-dessus, charge la plus utilisée');
+  const r = { name: 'Chest press', sets: 3, reps: 10, w: 50, outcome: 'fail', actual: 7, log: [{ reps: 10, w: 50 }, { reps: 10, w: 50 }, { reps: 7, w: 50 }] };
+  expect(T.sessionVolume({ results: [r] }), 1350, 'tonnage des vraies séries');
+  expect(T.e1rm(r), T.round1(50 * (1 + 10 / 30)), 'force estimée sur la meilleure série');
+  T.startSession(T.S.templates[0].id);
+  const a = T.S.active.items[0]; a.w = a.w ?? 40;
+  T.ACTIONS['set-done']({ dataset: { i: 0 } }); T.ACTIONS['set-done']({ dataset: { i: 0 } });
+  expect(a.log.length, 2, 'chaque série terminée est notée');
+  T.ACTIONS['set-undo']({ dataset: { i: 0 } });
+  expect(a.log.length, 1, 'annuler retire la série notée');
+  T.S.active = null; T.S.settings.advanced = false;
+});
+
 test('v0.9.32 : Programme replié, rang en haut de Progrès et petit dans le Profil', () => {
   T.UI.progOpen = false; T.UI.editTpl = null;
   const shut = T.VIEWS.settings();

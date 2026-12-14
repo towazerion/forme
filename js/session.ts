@@ -11,7 +11,7 @@ import { ACT_MIN, DIV_LP, ELITE_LP, PTS, RANK_TIERS, TIER_LP, emblem, jokerFree,
 import { render } from './render.ts';
 import { checkChallenges } from './social.ts';
 import { BADGES, earnedBadges } from './stats.ts';
-import { bar, beep, buzz, ic, keepAwake, stopTimer, toast } from './ui.ts';
+import { bar, beep, buzz, ic, keepAwake, showSheet, stopTimer, toast } from './ui.ts';
 
 /* Forme · session.ts : Séance guidée, force max, récupération, récap de fin de séance, rang, série, fêtes.
    Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
@@ -90,6 +90,7 @@ export function sessionView() {
       ${stagnation(it.name) && !it.outcome && !it.setsDone ? `<div class="stuck"><span class="grow"><b>Tu stagnes sur cet exercice</b><br><span class="small">Pas de progrès depuis 4 séances.</span></span>
         <button class="tinted" data-action="stuck" data-i="${i}">Solutions</button></div>` : ''}
       <div class="dots">${dots}</div>
+      ${adv && it.log?.length ? `<div class="set-log">${it.log.map((l, k) => `<button class="set-chip ${l.reps < it.reps ? 'low' : ''}" data-action="set-edit" data-i="${i}" data-k="${k}"><small>S${k + 1}</small>${logTxt(l)}</button>`).join('')}</div>` : ''}
       ${it.setsDone && !it.outcome ? `<button class="plain undo-set" data-action="set-undo" data-i="${i}">${ic('history')}Annuler la dernière série</button>` : ''}
       ${primary}
       <div class="outcomes ${it.setsDone < it.sets ? 'n4' : 'n3'}">
@@ -150,6 +151,36 @@ export function startSession(tplId, { soft = false, tpl = null, short = false }:
   keepAwake(true);
 }
 
+/* v0.9.36 · mode avancé : chaque série est notée (reps, charge, reps en réserve) ; corrigeable d'un appui */
+export const logTxt = (l) => `${l.reps} × ${l.w != null ? `${kg(l.w)} kg` : 'PC'}${l.rir != null ? ` · RIR ${l.rir >= 4 ? '4+' : l.rir}` : ''}`;
+/** Résultat de l'exercice tiré des séries notées : toutes à l'objectif = réussi, une en dessous = raté (reps de la plus dure), toutes au-dessus = facile. */
+export function logOutcome(it) {
+  const log = it.log || [], reps = log.map((l) => l.reps), lo = Math.min(...reps);
+  const ws = log.map((l) => l.w).filter((w) => w != null), count = {};
+  ws.forEach((w) => { count[w] = (count[w] || 0) + 1; });
+  const w = ws.length ? +Object.keys(count).sort((a, b) => count[b] - count[a] || +b - +a)[0] : null;   // la charge la plus utilisée
+  return { o: lo < it.reps ? 'fail' : lo > it.reps ? 'easy' : 'done', actual: lo, w };
+}
+export function setEditHTML() {
+  const e = UI.setEd, it = S.active.items[e.i];
+  const row = (f, label, val) => `<div class="se-row"><span class="grow"><b>${label}</b></span>
+    <button class="icon" data-action="se-step" data-f="${f}" data-d="-1" aria-label="Moins">${ic('minus')}</button><b class="se-val">${val}</b>
+    <button class="icon" data-action="se-step" data-f="${f}" data-d="1" aria-label="Plus">${ic('plus')}</button></div>`;
+  return `<p class="small muted center" style="margin:2px 0 12px">${esc(it.name)} · objectif ${it.reps} reps${it.w != null ? ` à ${kg(it.w)} kg` : ''}</p>
+    ${row('reps', 'Reps faites', e.reps)}
+    ${it.bw && e.w == null ? '' : row('w', 'Charge', `${kg(e.w ?? 0)} kg`)}
+    <div class="se-rir"><span class="small muted">Reps en réserve (facultatif) : combien tu aurais pu en faire de plus</span>
+      <div class="chips">${[0, 1, 2, 3, 4].map((v) => `<button class="chip ${e.rir === v ? 'on' : ''}" data-action="se-rir" data-v="${v}">${v === 4 ? '4+' : v}</button>`).join('')}</div></div>
+    <button class="primary block" data-action="se-ok" style="margin-top:14px">Enregistrer</button>`;
+}
+export function openSetEdit(i, k) {
+  const it = S.active.items[i], l = it.log[k];
+  UI.setEd = { i, k, reps: l.reps, w: l.w, rir: l.rir ?? null };
+  $('#sheet-title').textContent = `Série ${k + 1}`;
+  $('#sheet-body').innerHTML = setEditHTML();
+  showSheet();
+}
+
 /* v0.9.35 · mode avancé : séance libre (vide au départ, on ajoute les exercices au fil de l'eau) */
 export function sessionItem(name) {
   const x = newExercise(name);
@@ -183,7 +214,11 @@ export const roundTo = (v, inc) => round1(Math.round(v / inc) * inc);
    Formule d'Epley : charge × (1 + reps / 30). 10 reps à 50 kg ≈ 66,7 kg sur 1 rep.
    Elle monte si la charge OU les reps montent : c'est la vraie mesure du progrès. */
 export const repsOf = (r) => (r.outcome === 'fail' || r.outcome === 'easy' ? (r.actual ?? r.reps) : r.reps);
-export const e1rm = (r) => (r && r.w && r.outcome && r.outcome !== 'skip' ? round1(r.w * (1 + repsOf(r) / 30)) : null);
+export const e1rm = (r) => {
+  if (!r || !r.outcome || r.outcome === 'skip') return null;
+  if (r.log?.length) { const best = Math.max(...r.log.map((l) => (l.w ? l.w * (1 + l.reps / 30) : 0))); return best ? round1(best) : null; }   // la meilleure série notée
+  return r.w ? round1(r.w * (1 + repsOf(r) / 30)) : null;
+};
 export function bestE1rm(name, sessions = S.sessions) {
   let best = null;
   for (const s of sessions) for (const r of s.results) if (norm(r.name) === norm(name)) { const v = e1rm(r); if (v) best = Math.max(best ?? 0, v); }
@@ -335,7 +370,7 @@ export function finishSession() {
       const prev = bestWeight(it.name);
       if ((it.outcome === 'done' || it.outcome === 'easy') && it.w && prev != null && it.w > prev) { record = true; records.push({ name: it.name, w: it.w, prev }); }
     }
-    return { name: it.name, sets: it.sets, reps: it.reps, w: it.w, outcome: it.outcome, actual: it.actual, next: p.kind, record };
+    return { name: it.name, sets: it.sets, reps: it.reps, w: it.w, outcome: it.outcome, actual: it.actual, next: p.kind, record, ...(it.log?.length && it.outcome !== 'skip' ? { log: it.log } : {}) };
   });
   S.sessions.push({ id: a.id, tplId: a.tplId, name: a.name, date: a.date, end: Date.now(), duration: Math.round((Date.now() - a.start) / 1000), results, ...(a.soft ? { soft: true } : {}), ...(a.short ? { short: true } : {}), ...(a.back ? { back: a.back.days } : {}) });
   S.active = null;

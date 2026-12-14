@@ -18,7 +18,7 @@ import { DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, applyPlan, buildProgram
 import { PDB, PHOTOS, compressPhoto, loadPhotos, openMeasures, openSession, saveMeasures, setPhotos } from './progress.ts';
 import { rankPauses, rankState } from './rank.ts';
 import { countUp, render } from './render.ts';
-import { CELEB, closeCeleb, finishSession, groupsTxt, rankAfter, recovery, roundTo, sessionItem, startFree, startSession, streak, streakAfter, tplFatigue } from './session.ts';
+import { CELEB, closeCeleb, finishSession, groupsTxt, logOutcome, openSetEdit, rankAfter, recovery, roundTo, sessionItem, setEditHTML, startFree, startSession, streak, streakAfter, tplFatigue } from './session.ts';
 import { downloadReminders, remindCfg, xSummary } from './settings.ts';
 import { shareSend, shareSession } from './share.ts';
 import { ACTIONS_SOCIAL, handleIncoming, incomingFromUrl } from './social.ts';
@@ -371,6 +371,7 @@ export const ACTIONS = {
   },
   'set-done': (el) => {
     const it = curItem(el);
+    if (S.settings.advanced && it.setsDone < it.sets) { it.log = it.log || []; it.log.length = it.setsDone; it.log.push({ reps: it.reps, w: it.w ?? null }); }   // v0.9.36 : série notée à l'objectif, corrigeable
     it.setsDone = Math.min(it.sets, it.setsDone + 1);
     buzz(30);
     if (it.setsDone < it.sets) startRest(it.rest, `Série ${it.setsDone + 1}/${it.sets} ensuite`);
@@ -381,7 +382,7 @@ export const ACTIONS = {
   },
   'set-undo': (el) => {
     const it = curItem(el); if (!it.setsDone) return;
-    it.setsDone--; stopTimer(); buzz(15); save(); render(); toast('Série annulée');
+    it.setsDone--; if (it.log) it.log.length = Math.min(it.log.length, it.setsDone); stopTimer(); buzz(15); save(); render(); toast('Série annulée');
   },
   'measure-add': () => openMeasures(),
   'measure-save': () => saveMeasures(),
@@ -439,8 +440,23 @@ export const ACTIONS = {
     S.settings.bars[norm(S.active.items[+el.dataset.i].name)] = el.dataset.t;
     save(); render(); openPlates(+el.dataset.i);
   },
+  // v0.9.36 : corriger une série notée (reps, charge, reps en réserve)
+  'set-edit': (el) => openSetEdit(+el.dataset.i, +el.dataset.k),
+  'se-step': (el) => {
+    const e = UI.setEd, it = S.active.items[e.i], d = +el.dataset.d;
+    if (el.dataset.f === 'reps') e.reps = Math.max(0, Math.min(100, e.reps + d));
+    else e.w = Math.max(0, round1((e.w ?? it.w ?? 0) + d * (it.inc || 1)));
+    buzz(6); $('#sheet-body').innerHTML = setEditHTML();
+  },
+  'se-rir': (el) => { const e = UI.setEd, v = +el.dataset.v; e.rir = e.rir === v ? null : v; buzz(6); $('#sheet-body').innerHTML = setEditHTML(); },
+  'se-ok': () => {
+    const e = UI.setEd, it = S.active.items[e.i];
+    it.log[e.k] = { reps: e.reps, w: e.w, ...(e.rir != null ? { rir: e.rir } : {}) };
+    UI.setEd = null; closeSheet(); save(); render();
+  },
   outcome: (el) => {
-    const it = curItem(el), o = el.dataset.o;
+    const it = curItem(el);
+    let o = el.dataset.o;
     const commit = (actual = null) => {
       it.outcome = o; it.actual = actual; it.setsDone = it.sets;
       UI.open = null; UI.justDone = o === 'skip' ? null : +el.dataset.i; stopTimer(); buzz(40); save(); render(); UI.justDone = null;
@@ -448,6 +464,13 @@ export const ACTIONS = {
       if (o === 'done') toast(`${it.name} : validé`);
     };
     if (it.w == null && o !== 'skip') { toast('Choisis d\'abord la charge'); return; }
+    // v0.9.36 · séries notées : « Tout fait » complète les séries restantes à l'objectif, puis le résultat se lit dans les séries
+    if (o === 'done' && S.settings.advanced && it.log?.length) {
+      while (it.log.length < it.sets) it.log.push({ reps: it.reps, w: it.w ?? null });
+      const r = logOutcome(it);
+      if (r.w != null) it.w = r.w;
+      if (r.o !== 'done') { o = r.o; toast(r.o === 'fail' ? `${r.actual} reps à la série la plus dure : on retente la prochaine fois` : `${r.actual} reps minimum : plus facile que prévu`); commit(r.actual); return; }
+    }
     if (o === 'fail') return openStepper({ title: 'Combien de reps à ta série la plus dure ?', sub: `Objectif : ${it.reps} reps`, value: Math.max(0, it.reps - 2), min: 0, max: it.reps - 1, unit: 'reps', onOk: commit });
     if (o === 'easy') return openStepper({ title: 'Combien de reps tu as pu faire ?', sub: `Objectif : ${it.reps} reps`, value: it.reps + 2, min: it.reps + 1, max: 100, unit: 'reps', onOk: commit });
     commit();

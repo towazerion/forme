@@ -9,6 +9,7 @@ export interface UiState {
   planOpen?: boolean;   // « Mon plan » déplié dans le Profil
   progOpen?: boolean;   // « Programme » déplié dans le Profil
   pickFor?: string | null;   // ajout d'exercice : 'session' pendant une séance (mode avancé), sinon le programme
+  setEd?: any;   // v0.9.36 : série notée en cours de correction { i, k, reps, w, rir }
   allProg?: any;
   allRecs?: any;
   amisTab?: any;

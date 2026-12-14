@@ -174,7 +174,7 @@ export function openSession(id) {
       <div class="stat good"><b>${fmtTons(vol).replace(/ (t|kg)$/, '<small>$1</small>')}</b><span>soulevés</span></div>
     </div>
     ${s.results.map((r) => `<div class="list-item">${muscleBadge(groupOf(r.name), 28)}<span class="grow"><span class="with-ic">${esc(r.name)}${r.record ? ic('trophy', 'gold') : ''}</span><br>
-      <span class="small muted">${r.outcome === 'skip' ? 'passé' : `${r.sets} × ${r.outcome === 'fail' || r.outcome === 'easy' ? `${r.actual ?? r.reps}` : r.reps}${r.w ? ` · ${kg(r.w)} kg` : ''}`}</span></span>${icon[r.outcome] || ''}</div>`).join('')}
+      <span class="small muted">${r.outcome === 'skip' ? 'passé' : r.log?.length ? r.log.map((l) => `${l.reps}${l.w != null && l.w !== r.w ? ` à ${kg(l.w)}` : ''}`).join(' · ') + ` reps${r.w ? ` · ${kg(r.w)} kg` : ''}` : `${r.sets} × ${r.outcome === 'fail' || r.outcome === 'easy' ? `${r.actual ?? r.reps}` : r.reps}${r.w ? ` · ${kg(r.w)} kg` : ''}`}</span></span>${icon[r.outcome] || ''}</div>`).join('')}
     <button class="primary block with-ic" data-action="session-share" data-id="${s.id}" style="margin-top:16px">${ic('share')}Partager</button>
     <button class="plain block danger-text" data-action="session-del" data-id="${s.id}">Supprimer cette séance</button>`;
   showSheet();

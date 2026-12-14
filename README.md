@@ -53,6 +53,7 @@ L'app dit quoi faire, l'utilisateur valide. Pendant l'entraînement, on ne saisi
 Un interrupteur dans Profil › Réglages › Général (allumé d'office si l'on choisit « Confirmé » au démarrage). Les débutants gardent l'app simple ; les pratiquants avancés ont plus de liberté :
 - **Séance libre** : dans « Autre séance ». Elle démarre vide, on ajoute les exercices au fil de l'eau (catalogue ou exercice perso). Charges et progression sont reprises pour un exercice déjà fait. À la fin, « Garder cette séance » l'ajoute au programme avec ses exercices et ses séries.
 - **Retouches pendant n'importe quelle séance** : « Ajouter un exercice » sous la liste ; dans « Détails » de l'exercice ouvert : une série de plus ou de moins, monter ou descendre l'exercice, le retirer (tant qu'aucune série n'est faite). Un exercice ajouté garde sa progression pour la fois suivante (`S.library`).
+- **Séries notées une à une (v0.9.36)** : chaque « Série terminée » note la série à l'objectif (reps et charge) ; une pastille par série, touchée pour corriger les reps, la charge et, si on veut, les reps en réserve (RIR 0 à 4+). « Tout fait » complète les séries restantes et lit le résultat dans les séries : toutes à l'objectif = réussi, une en dessous = raté (reps de la plus dure), toutes au-dessus = facile. Tonnage et force estimée utilisent les vraies séries ; l'historique les montre.
 
 ### Cardio (`js/cardio.ts`)
 Marche, course à pied, vélo, vélo elliptique, rameur et corde à sauter, guidés comme la muscu.
