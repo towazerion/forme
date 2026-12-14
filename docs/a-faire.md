@@ -159,7 +159,7 @@ Il reste :
 
 ## Décisions en attente
 
-- *Modèle payant* : coach de base gratuit, abonnement pour l'avancé (périodisation, analyses, mode détaillé). Le cycle, la grossesse et les signaux de santé restent gratuits.
+- *Modèle payant* : freemium sans publicité, abonnement « Forme+ » pour le coach adaptatif, la nutrition adaptative et les analyses ; le social, le cycle, la grossesse et les signaux de santé restent gratuits. Première étude (14 décembre) : `docs/monetisation.md` (prix proposé 5,99 €/mois ou 39,99 €/an, essai 7 jours, offre fondateurs ; conversion visée 3 à 4 % des téléchargements). Prochaine étape conseillée : des compteurs anonymes pour mesurer la rétention.
 - *Cible et discours* : piste discutée (débutants guidés d'abord, femmes ensuite), pas encore arrêtée.
 - *Logo définitif* : le logo actuel est temporaire (maquettes à montrer avant tout changement).
 
