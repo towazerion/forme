@@ -50,7 +50,7 @@ VIEWS.settings = () => {
       <div><b>${st.protein} g</b><small>protéines</small></div>
       <div><b>${end ? kg(end.kg) : '–'}<i>kg</i></b><small>${end ? `vers le ${fmtDate(end.date, { day: 'numeric', month: 'short' })}` : 'objectif'}</small></div>
     </div>
-    ${unsafe ? `<p class="ob-limit max">${ic('info')}<span><b>Au-delà de la limite de Forme.</b> ${st.kcal < adv.lo ? `Sous ${adv.lo.toLocaleString('fr-FR')} kcal par jour, tu perdrais surtout du muscle et de l'énergie.` : `Au-delà de ${adv.hi.toLocaleString('fr-FR')} kcal par jour, c'est surtout du gras.`} Pour un objectif aussi poussé, parles-en à un professionnel de santé.</span></p>` : ''}
+    ${unsafe ? `<p class="ob-limit max">${ic('info')}<span><b>Au-delà de la limite de Forme.</b> ${adv.minor ? 'Avant 18 ans, Forme reste dans la zone conseillée : ton corps grandit encore. ' : ''}${st.kcal < adv.lo ? `Sous ${adv.lo.toLocaleString('fr-FR')} kcal par jour, tu perdrais surtout du muscle et de l'énergie.` : `Au-delà de ${adv.hi.toLocaleString('fr-FR')} kcal par jour, c'est surtout du gras.`} Pour un objectif aussi poussé, parles-en à un professionnel de santé.</span></p>` : ''}
     ${adv ? `<div class="note ${off ? 'warn' : 'info'} plan-why">${off ? `<b>Calcul conseillé : ${adv.kcal.toLocaleString('fr-FR')} kcal</b> (${adv.kcal > st.kcal ? '+' : '−'}${Math.abs(adv.kcal - st.kcal).toLocaleString('fr-FR')} par rapport à ton objectif actuel). ` : ''}${esc(kcalWhy(adv, G))}</div>
       ${off ? `<button class="tinted block" style="margin-top:8px" data-action="kcal-advised">Appliquer ${adv.kcal.toLocaleString('fr-FR')} kcal · ${adv.protein} g</button>` : ''}` : ''}
     <div class="plan-lab">Ta journée, hors sport</div>

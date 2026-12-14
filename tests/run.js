@@ -724,6 +724,12 @@ test('calories : zone conseillée, zone avec avertissement, butée qui bloque (v
   // femme petite : jamais sous 1 200 kcal
   const sm = T.nutritionFor({ ...T.defaultProfile(), sex: 'f', age: 30, height: 155, days: 2, goal: 'fat' }, 48, -6);
   expect([sm.kcal >= 1200, sm.zone], [true, 'max']);
+  // avant 18 ans : la butée est la zone conseillée (pas d'orange possible)
+  const teen = { ...f, age: 16, level: 'adv' }, t1 = T.nutritionFor(teen, 70, -6), soft = T.nutritionFor({ ...f, level: 'new' }, 70, -6);
+  expect([t1.zone, t1.capped, t1.minor, t1.kcal > soft.kcal, t1.kcal >= Math.round(t1.bmr * 1.1)], ['max', true, true, true, true], 'mineur, sèche :');
+  const tm = T.nutritionFor({ ...m, age: 16 }, 70, 3);
+  expect([tm.zone, tm.kcal <= tm.tdee + 500], ['max', true], 'mineur, prise de masse :');
+  expect(T.nutritionFor({ ...f, age: 16 }, 70, -1).zone, 'ok', 'mineur, rythme raisonnable :');
   // démarrage : le bouton qui irait au-delà est grisé, l'appuyer ne bouge pas l'objectif
   T.UI.obP = { ...T.obDraft(), goal: 'fat', sex: 'm', age: 25, height: 178, weight: 70, months: 3, goalKg: 70 };
   for (let i = 0; i < 80; i++) T.ACTIONS['ob-goalkg']({ dataset: { d: '-0.5' } });
