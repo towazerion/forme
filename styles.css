@@ -2587,3 +2587,10 @@ button.hero-feel { padding: 3px 4px; min-height: 32px; }
 .prog-head .prog-ic .ic { width: 22px; height: 22px; margin: 0; }
 .prog-head b { font-size: 17px; }
 .prog-muscles { display: flex; flex-wrap: nowrap; overflow: hidden; gap: 4px; margin-top: 8px; }
+
+/* v0.9.34 : bas des cartes qui s'illumine et clignote (Chrome Android).
+   Le flou d'arrière-plan d'une carte arrondie est redessiné à part dans la bande des coins du bas (30 px, le rayon) :
+   quand le fond animé bouge ou qu'on touche ailleurs, cette bande montrait un instant un fond non flouté, plus clair.
+   Le fond est déjà fait de dégradés doux : flouter derrière les cartes ne changeait rien à l'œil (comparé en clair et en sombre).
+   On garde le flou seulement là où quelque chose passe vraiment dessous : barre d'onglets, onglets de Progrès, feuilles, minuteur, messages. */
+.card, .ex-row { -webkit-backdrop-filter: none; backdrop-filter: none; }
