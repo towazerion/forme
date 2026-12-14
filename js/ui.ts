@@ -226,6 +226,7 @@ export const IC = {
   x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
   plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
   minus: '<path d="M5 12h14"/>',
+  friends: '<path d="M19.5 12.572 12 20l-7.5-7.428A5 5 0 1 1 12 6.006a5 5 0 1 1 7.5 6.572"/><path d="M12 6 8.707 9.293a1 1 0 0 0 0 1.414l.543.543c.69.69 1.81.69 2.5 0l1-1a3.182 3.182 0 0 1 4.5 0l2.25 2.25"/><path d="m12.5 15.5 2 2"/><path d="m15 13 2 2"/>',   // cœur et main tendue (onglet Amis, dessin Tabler Icons, licence MIT)
   undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
   skip: '<path d="m6 17 5-5-5-5"/><path d="m13 17 5-5-5-5"/>',
   up: '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
