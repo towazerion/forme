@@ -95,17 +95,18 @@ VIEWS.settings = () => {
     </div>
   </div>
   ${UI.badgesAll ? badgesCard() : ''}
-  <div class="section-label">Mon plan</div>
-  ${planCard}
   <div class="section-label">Programme</div>
   <div class="card list prog-card ${UI.progOpen ? '' : 'shut'}">
-    <button class="plan-head" data-action="more" data-k="progOpen" aria-expanded="${!!UI.progOpen}">${ic('calendar')}
-      <span class="grow"><b>${S.templates.length} séance${S.templates.length > 1 ? 's' : ''}</b><small>${esc(S.templates.map((t) => t.name).join(' · '))}</small></span>${ic('chevR', UI.progOpen ? 'chev open' : 'chev')}</button>
+    <button class="plan-head prog-head" data-action="more" data-k="progOpen" aria-expanded="${!!UI.progOpen}"><span class="prog-ic">${ic('dumbbell')}</span>
+      <span class="grow"><b>Mon programme</b><small>${S.templates.length} séance${S.templates.length > 1 ? 's' : ''} · ${esc(S.templates.map((t) => t.name).join(' · '))}</small>
+        ${UI.progOpen ? '' : `<span class="mrow prog-muscles">${[...new Set<any>(S.templates.flatMap((t) => (t.exercises || []).map((x) => groupOf(x.name))).filter(Boolean))].slice(0, 8).map((g) => muscleBadge(g, 22)).join('')}</span>`}</span>${ic('chevR', UI.progOpen ? 'chev open' : 'chev')}</button>
     ${!UI.progOpen ? '' : S.templates.map((t) => `<button class="ex-row" data-action="edit-tpl" data-id="${t.id}"><span class="grow"><b>${t.emergency ? ic('zap', 'zap') : ''}${esc(t.name)}</b><br>
       <span class="small muted">${t.cardio ? `cardio · ${stageLabel(t.cardio)} · ${tplDuration(t)} min` : t.exercises.length ? `${t.exercises.length} exercices` : 'à construire'}${t.rotation ? ' · rotation' : t.emergency ? ' · secours' : ''}</span>
       ${t.cardio ? `<span class="mrow"><span class="cd-ic sm">${ic(CARDIO[trackOf(t.cardio.track).act].icon)}</span></span>` : `<span class="mrow">${[...new Set<any>(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))].map((g) => muscleBadge(g, 22)).join('')}</span>`}</span>${ic('chevR', 'chev')}</button>`).join('')}
     ${UI.progOpen ? '<button class="plain block" data-action="t-add" style="margin-top:8px">+ Nouvelle séance</button>' : ''}
   </div>
+  <div class="section-label">Mon plan</div>
+  ${planCard}
   <div class="section-label">Réglages</div>
   <div class="card list set-groups">
     ${group('goal', 'target', 'Objectif à la main', `${kg(plan[0]?.kg)} → ${kg(plan[plan.length - 1]?.kg)} kg · ${st.kcal} kcal · ${st.protein} g`, goal)}

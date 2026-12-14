@@ -218,7 +218,7 @@ export function renderTabs() {
   const nav = $('#tabs');
   if (!nav.dataset.ready) {
     nav.innerHTML = '<span class="tab-ind" aria-hidden="true"></span>' + TABS.map(([id, label]) => `<button data-action="goto" data-tab="${id}">
-      ${ic(id === 'settings' ? 'user' : id === 'friends' ? 'friends' : id)}<span>${label}</span></button>`).join('');
+      ${ic(id === 'friends' ? 'users' : id)}<span>${label}</span></button>`).join('');
     nav.dataset.ready = '1';
   }
   const i = TABS.findIndex(([id]) => id === UI.tab);

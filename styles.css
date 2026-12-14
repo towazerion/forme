@@ -2527,8 +2527,9 @@ button.primary:active, button.primary.pressed { filter: none; }
 .act-count .ic { width: 16px; height: 16px; flex: none; margin-top: 1px; }
 .act-count.yes { color: var(--green-ink); background: color-mix(in srgb, var(--green-ink) 12%, transparent); }
 /* v0.9.29 : « Pas au top aujourd'hui ? » */
-.hero-feel { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin: 10px 0 -4px; min-height: 32px; font-size: 13.5px; font-weight: 600; color: var(--muted); opacity: 1; }
-.hero-feel .ic { width: 15px; height: 15px; margin: 0; }
+.hero-feel { display: flex; align-items: center; justify-content: center; gap: 5px; width: 100%; margin: 8px 0 -6px; min-height: 28px; font-size: 12.5px; font-weight: 600; color: var(--muted); opacity: 1; }
+button.hero-feel .ic { width: 14px; height: 14px; margin: 0; }   /* plus fort que « button.plain .ic » (20 px) */
+button.hero-feel { padding: 3px 4px; min-height: 32px; }
 .feel-q { margin-bottom: 10px; }
 .feel-q .section-label { display: block; margin: 0 0 6px; }
 .feel-chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0; }
@@ -2578,3 +2579,11 @@ button.primary:active, button.primary.pressed { filter: none; }
 .p-rank-card .bar { height: 5px; margin: 3px 0 2px; }
 .p-rank-card .chev { width: 18px; height: 18px; color: var(--faint); flex: none; margin: 0; }
 .set-sub { margin: 18px 0 8px; padding-top: 14px; border-top: 1px solid var(--sep); font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+
+/* v0.9.33 : Programme mis en avant dans le Profil (juste sous ta carte, pastille bleue, muscles travaillés) */
+.prog-card { background: linear-gradient(150deg, rgba(10, 132, 255, .16), rgba(10, 132, 255, .03) 60%), var(--glass); box-shadow: inset 0 0 0 1px rgba(10, 132, 255, .22), var(--glass-hi), var(--shadow); }
+.prog-head .prog-ic { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; flex: none; color: #fff;
+  background: linear-gradient(160deg, #4aa3ff, #0a6cff); box-shadow: 0 8px 18px -8px rgba(10, 108, 255, .8), inset 0 1px 0 rgba(255, 255, 255, .35); }
+.prog-head .prog-ic .ic { width: 22px; height: 22px; margin: 0; }
+.prog-head b { font-size: 17px; }
+.prog-muscles { display: flex; flex-wrap: nowrap; overflow: hidden; gap: 4px; margin-top: 8px; }
