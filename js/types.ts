@@ -8,6 +8,7 @@ export interface UiState {
   backTab?: string;   // onglet d'où l'on a ouvert le Profil (bouton « Retour »)
   planOpen?: boolean;   // « Mon plan » déplié dans le Profil
   progOpen?: boolean;   // « Programme » déplié dans le Profil
+  pickFor?: string | null;   // ajout d'exercice : 'session' pendant une séance (mode avancé), sinon le programme
   allProg?: any;
   allRecs?: any;
   amisTab?: any;
@@ -111,6 +112,7 @@ export interface Session {
   [k: string]: any;
 }
 export interface Settings {
+  advanced?: boolean;   // v0.9.35 : mode avancé (séance libre, retouches en séance, saisie par série, progression au choix, techniques)
   name: string;
   perWeek: number;
   sound: boolean;

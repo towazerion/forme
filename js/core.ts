@@ -18,7 +18,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.9.34';
+export const APP_VERSION = '0.9.35';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -375,7 +375,7 @@ export function newExercise(name) {
 }
 
 export function exListHTML(q = '') {
-  const f = fold(q), inTpl = new Set<any>((tplById(UI.editTpl)?.exercises || []).map((x) => norm(x.name)));
+  const f = fold(q), inTpl = new Set<any>(((UI.pickFor === 'session' ? S.active?.items : tplById(UI.editTpl)?.exercises) || []).map((x) => norm(x.name)));
   const out = Object.entries<any>(CATALOG).map(([g, list]) => {
     const rows = list.filter(([n]) => !f || fold(n).includes(f) || fold(g).includes(f));
     if (!rows.length) return '';

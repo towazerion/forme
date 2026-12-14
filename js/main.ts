@@ -18,7 +18,7 @@ import { DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, applyPlan, buildProgram
 import { PDB, PHOTOS, compressPhoto, loadPhotos, openMeasures, openSession, saveMeasures, setPhotos } from './progress.ts';
 import { rankPauses, rankState } from './rank.ts';
 import { countUp, render } from './render.ts';
-import { CELEB, closeCeleb, finishSession, groupsTxt, rankAfter, recovery, roundTo, startSession, streak, streakAfter, tplFatigue } from './session.ts';
+import { CELEB, closeCeleb, finishSession, groupsTxt, rankAfter, recovery, roundTo, sessionItem, startFree, startSession, streak, streakAfter, tplFatigue } from './session.ts';
 import { downloadReminders, remindCfg, xSummary } from './settings.ts';
 import { shareSend, shareSession } from './share.ts';
 import { ACTIONS_SOCIAL, handleIncoming, incomingFromUrl } from './social.ts';
@@ -194,6 +194,7 @@ export function obFinish(apply) {
   const d = UI.obP || obDraft();
   obRead(d);
   if (d.name) S.settings.name = d.name;
+  if (d.level === 'adv' && S.settings.advanced == null) S.settings.advanced = true;   // v0.9.35 : confirmé → mode avancé d'office (réglable)
   if (apply) applyPlan(obProfile(d), d.weight, d.goalKg, d.months, { keepProgram: false });
   if (d.sex === 'f' && d.cycle) {   // cycle menstruel : réglé à la présentation (js/cycle.ts)
     const c = cyc(); c.asked = true; c.on = d.cycle !== 'off';
@@ -253,9 +254,29 @@ export const ACTIONS = {
       action: 'start', data: { tpl: t.id },
       html: `<b>${t.emergency ? ic('zap', 'zap') : t.cardio ? ic(CARDIO[trackOf(t.cardio.track).act].icon, 'cd-ic-in') : ''}${esc(t.name)}${t === best.t && list.length > 1 ? ' <span class="pill green">conseillée</span>' : ''}</b>
         <span class="small ${f.busy.length ? 'rec-warn' : 'rec-ok'}">${t.cardio ? `cardio · ${stageLabel(t.cardio)} · ${tplDuration(t)} min${f.busy.length ? ' · jambes fatiguées' : ''}` : `${t.exercises.length} exercices · ${f.busy.length ? `${groupsTxt(f.busy)} en récup` : 'muscles reposés'}`}</span>`,
-    })), { action: 'act-other', html: `<b>${ic('steps', 'cd-ic-in')}Une autre activité</b><span class="small muted">marche, vélo, elliptique, natation, sport collectif… à noter avant ou après</span>` }]);
+    })), ...(S.settings.advanced ? [{ action: 'free-start', html: `<b>${ic('plus', 'cd-ic-in')}Séance libre</b><span class="small muted">tu choisis les exercices au fil de la séance</span>` }] : []),
+    { action: 'act-other', html: `<b>${ic('steps', 'cd-ic-in')}Une autre activité</b><span class="small muted">marche, vélo, elliptique, natation, sport collectif… à noter avant ou après</span>` }]);
   },
   'act-other': () => { UI.foodDay = null; openActivity(null, true); },
+  // v0.9.35 · mode avancé : séance libre et retouches pendant la séance (js/session.ts)
+  'free-start': () => { closeSheet(); startFree(); },
+  'sx-add': () => { UI.pickFor = 'session'; openExPicker(); },
+  'sx-set': (el) => { const it = curItem(el); it.sets = Math.max(Math.max(1, it.setsDone), Math.min(12, it.sets + +el.dataset.d)); buzz(8); save(); render(); },
+  'sx-move': (el) => {
+    const a = S.active.items, i = +el.dataset.i, j = i + +el.dataset.d; if (j < 0 || j >= a.length) return;
+    [a[i], a[j]] = [a[j], a[i]]; UI.open = j; UI.lastOpen = j; buzz(8); save(); render();
+  },
+  'sx-del': (el) => {
+    const a = S.active.items, i = +el.dataset.i, it = a[i]; if (!it || it.setsDone || it.outcome) return;
+    a.splice(i, 1); UI.open = null; UI.lastOpen = null; buzz(15); save(); render(); toast(`${it.name} retiré de la séance`);
+  },
+  'free-keep': () => {
+    const last = S.sessions[S.sessions.length - 1], res = (last?.results || []).filter((r) => r.outcome !== 'skip');
+    if (!res.length) return;
+    const name = (prompt('Nom de la séance dans ton programme', 'Ma séance') || '').trim(); if (!name) return;
+    S.templates.push({ id: uid(), name: name.slice(0, 40), rotation: true, exercises: res.map((r) => ({ ...newExercise(r.name), sets: r.sets })) });
+    UI.summary.kept = true; save(); render(); toast(`« ${name} » ajoutée à ton programme`);
+  },
 
   'open-ex': (el) => { UI.open = +el.dataset.i; render(); },
 
@@ -508,8 +529,15 @@ export const ACTIONS = {
     if (!confirm(`Supprimer la séance « ${t.name} » ? L'historique est conservé.`)) return;
     S.templates = S.templates.filter((x) => x !== t); UI.editTpl = null; save(); render(true, 'back');
   },
-  'x-add': () => openExPicker(),
+  'x-add': () => { UI.pickFor = null; openExPicker(); },
   'x-pick': (el) => {
+    if (UI.pickFor === 'session' && S.active) {   // ajout pendant la séance (mode avancé)
+      const name = el.dataset.name || (prompt('Nom de l\'exercice') || '').trim(); if (!name) return;
+      S.active.items.push(sessionItem(name)); UI.open = S.active.items.length - 1; UI.lastOpen = null; UI.pickFor = null;
+      closeSheet(); save(); render(); toast(`${name} ajouté à la séance`);
+      setTimeout(() => document.querySelector<HTMLInputElement>('.ex-open')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
+      return;
+    }
     const t = tplById(UI.editTpl); if (!t) return;
     const nx = el.dataset.name ? newExercise(el.dataset.name) : E('Nouvel exercice', 3, [8, 10, 12], null, 2.5, 90);
     t.exercises.push(nx); UI.openX = nx.id;   // déplié : on vérifie ses réglages tout de suite
@@ -786,6 +814,7 @@ export function boot() {
       }
       if (k === 'name') { S.settings.name = t.value.trim(); return save(); }
       if (k === 'fx') { S.settings.fx = val === '1'; save(); return ambient(); }
+      if (k === 'advanced') { S.settings.advanced = val === '1'; save(); toast(val === '1' ? 'Mode avancé activé' : 'Mode avancé coupé'); return; }
       S.settings[k] = k === 'sound' || k === 'notif' || k === 'voice' ? val === '1' : Math.max(1, num(val) || 1);
       if (k === 'kcal') S.settings.kcalSince = dk();
       return save();

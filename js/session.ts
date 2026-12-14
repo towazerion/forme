@@ -1,5 +1,5 @@
 import { cardioGroups, cardioSummaryView, cardioView, isCardio, startCardio } from './cardio.ts';
-import { $, MUSCLES, S, UI, addDays, barOf, bodySvg, daysBetween, dk, esc, fmtDate, groupOf, kg, muscleBadge, nextTemplate, norm, plateTxt, platesHTML, round1, save, stagnation, tplById, uid, variantOf, warmupSets, weekStart } from './core.ts';
+import { $, MUSCLES, S, UI, addDays, barOf, bodySvg, daysBetween, dk, esc, fmtDate, groupOf, kg, muscleBadge, newExercise, nextTemplate, norm, plateTxt, platesHTML, round1, save, stagnation, tplById, uid, variantOf, warmupSets, weekStart } from './core.ts';
 import { cycleGentle } from './cycle.ts';
 import { postMoment } from './feedlife.ts';
 import { SHORT_N } from './feel.ts';
@@ -50,10 +50,17 @@ export function sessionView() {
       : canSwap && lastTop && harder ? `<div class="hint var-hint">${ic('up')}<span class="grow">Tu es en haut de ta fourchette : prêt pour plus dur ?</span><button class="tinted" data-action="variant" data-i="${i}" data-d="1">${esc(harder)}</button></div>` : '';
     const variants = easier || harder ? `<div class="variants">${easier ? `<button class="plain with-ic" data-action="variant" data-i="${i}" data-d="-1">${ic('up', 'flip')}Plus facile</button>` : '<span></span>'}
       ${harder ? `<button class="plain with-ic" data-action="variant" data-i="${i}" data-d="1">${ic('up')}Plus dur</button>` : ''}</div>` : '';
-    const det = UI.exDetails;
-    const details = peek.length || canSwap || it.fails ? `<div class="ex-det ${det ? 'open' : ''}">
-      <button class="ex-det-h" data-action="ex-details" aria-expanded="${!!det}"><span class="grow"><b>Détails</b><small class="${warmLeft ? 'warm-left' : ''}">${peek.join(' · ') || 'remplacer l\'exercice'}</small></span>${ic('chevR', 'chev')}</button>
+    const det = UI.exDetails, adv = !!S.settings.advanced;
+    const tweak = adv ? `<div class="sx-tools">
+        <button class="plain" data-action="sx-set" data-i="${i}" data-d="1">${ic('plus')}Série</button>
+        <button class="plain" data-action="sx-set" data-i="${i}" data-d="-1" ${it.sets <= Math.max(1, it.setsDone) ? 'disabled' : ''}>${ic('minus')}Série</button>
+        <button class="plain" data-action="sx-move" data-i="${i}" data-d="-1" ${i ? '' : 'disabled'} aria-label="Monter l'exercice">${ic('up')}</button>
+        <button class="plain" data-action="sx-move" data-i="${i}" data-d="1" ${i < a.items.length - 1 ? '' : 'disabled'} aria-label="Descendre l'exercice">${ic('up', 'flip')}</button>
+        ${!it.setsDone && !it.outcome ? `<button class="plain danger-text" data-action="sx-del" data-i="${i}" aria-label="Retirer de la séance">${ic('x')}</button>` : ''}</div>` : '';
+    const details = peek.length || canSwap || it.fails || adv ? `<div class="ex-det ${det ? 'open' : ''}">
+      <button class="ex-det-h" data-action="ex-details" aria-expanded="${!!det}"><span class="grow"><b>Détails</b><small class="${warmLeft ? 'warm-left' : ''}">${peek.join(' · ') || (adv ? 'séries, ordre, remplacer' : 'remplacer l\'exercice')}</small></span>${ic('chevR', 'chev')}</button>
       ${det ? `<div class="ex-det-b">
+        ${tweak}
         ${canSwap ? `<button class="plain swap" data-action="swap" data-i="${i}">${ic('swap')}Machine prise ? Remplacer</button>` : ''}
         ${!needW && bt !== 'none' ? platesHTML(it.w, bt) : ''}
         ${lastTxt ? `<div class="hint with-ic last">${ic('history')}<span>La dernière fois : ${lastTxt}</span></div>` : ''}
@@ -95,17 +102,20 @@ export function sessionView() {
       ${details}
     </div>`;
   }).join('');
-  const all = doneN === a.items.length;
+  const all = doneN === a.items.length && a.items.length > 0;
+  const addBtn = S.settings.advanced || a.free ? `<button class="tinted block with-ic sx-add" data-action="sx-add">${ic('plus')}Ajouter un exercice</button>` : '';
+  const empty = !a.items.length ? `<div class="card empty-hero sx-empty"><h2>Séance libre</h2><p class="small muted">Ajoute les exercices au fil de la séance : charges et progression sont reprises si tu les as déjà faits.</p></div>` : '';
   return `
     <div class="row between session-head">
       <div><div class="sub">${doneN} / ${a.items.length} exercices</div><div class="chrono" data-since="${a.start}"></div></div>
       <button class="icon" data-action="quit" aria-label="Quitter la séance">${ic('x')}</button>
     </div>
-    ${bar(doneN, a.items.length)}
+    ${bar(doneN, Math.max(1, a.items.length))}
     ${a.mama || a.reset || pregInfo()?.due ? `<p class="soft-note mama-sn">${ic('heart')}<span>${a.reset ? 'Première séance depuis la naissance : charges à 70 % de celles d\'avant, une série de moins. ' : a.mama ? 'Reprise après l\'accouchement : une série de moins. ' : 'Grossesse : charges gardées, tu dois pouvoir parler. '}Arrête-toi au moindre signe inhabituel. <button class="linkish" data-action="mama-signs">Quand arrêter</button></span></p>` : ''}
     ${a.soft ? `<p class="soft-note">${ic('heart')}<span>${a.short ? `Séance courte : les ${SHORT_N} exercices principaux, une série de moins.` : 'Version douce : une série de moins, charges gardées.'} Écoute-toi, arrête-toi si ça ne va pas.</span></p>` : ''}
     ${a.back ? `<p class="soft-note">${ic('history')}<span>${comebackTxt(a.back)}</span></p>` : ''}
-    <div style="margin-top:14px">${cards}</div>
+    <div style="margin-top:14px">${empty}${cards}</div>
+    ${addBtn}
     <button class="${all ? 'primary' : ''} block big" style="margin-top:6px" data-action="finish" ${doneN ? '' : 'disabled'}>Valider la séance</button>`;
 }
 
@@ -138,6 +148,17 @@ export function startSession(tplId, { soft = false, tpl = null, short = false }:
   save();
   render(true, 'up');
   keepAwake(true);
+}
+
+/* v0.9.35 · mode avancé : séance libre (vide au départ, on ajoute les exercices au fil de l'eau) */
+export function sessionItem(name) {
+  const x = newExercise(name);
+  return { name, sets: x.sets, reps: x.reps, min: x.min ?? x.reps, max: x.max ?? x.reps, fails: x.fails || 0, w: x.w, inc: x.inc || 2.5, rest: x.rest, note: x.note, bw: !!x.bw, setsDone: 0, outcome: null, actual: null, added: true };
+}
+export function startFree() {
+  S.active = { id: uid(), tplId: null, free: true, name: 'Séance libre', date: dk(), start: Date.now(), items: [] };
+  UI.open = null; UI.lastOpen = null;
+  save(); render(true, 'up'); keepAwake(true);
 }
 
 /** Dernier résultat enregistré pour un exercice. */
@@ -323,7 +344,7 @@ export function finishSession() {
   save();
   const lpAfter = rankState().lp;
   const badges = earnedBadges().filter((id) => !badgesBefore.includes(id));
-  UI.summary = { name: a.name, date: a.date, changes, records, strength, badges, results, duration: Math.round((Date.now() - a.start) / 1000), next: nextTemplate()?.name, lpBefore, lpAfter };
+  UI.summary = { free: !!a.free, name: a.name, date: a.date, changes, records, strength, badges, results, duration: Math.round((Date.now() - a.start) / 1000), next: nextTemplate()?.name, lpBefore, lpAfter };
   onlineAfterSession(S.sessions[S.sessions.length - 1]);   // amis, défis en ligne (js/friends.ts)
   const promo = rankKey(rankOf(lpAfter)) > rankKey(rankOf(lpBefore));
   if (!promo && records.length) { buzz([60, 60, 60, 60, 120]); beep(880, 0.12); setTimeout(() => beep(1175, 0.12), 130); setTimeout(() => beep(1568, 0.3), 260); }
@@ -390,6 +411,7 @@ export function summaryView() {
     <div class="card"><h2 style="margin-bottom:6px">La prochaine fois</h2>
       ${s.changes.map((c, i) => `<div class="list-item stagger" style="--d:${500 + i * 90}ms"><span class="grow">${esc(c.name)}</span><span class="${c.up ? 'up' : 'muted'} small with-ic">${c.up ? ic('up') : ''}${esc(c.txt)}</span></div>`).join('') || '<p class="empty">Aucun changement.</p>'}
     </div>
+    ${s.free && !s.kept && res.length ? `<div class="card soft row nowrap sx-keep">${ic('plus')}<span class="grow"><b>Garder cette séance ?</b><br><span class="small muted">Elle rejoint ton programme, avec ces exercices et ces séries.</span></span><button class="tinted" data-action="free-keep">Garder</button></div>` : ''}
     ${onlineSumLine()}
     ${backupDue() ? backupCard() : ''}
     <div class="sum-actions"><button class="tinted with-ic" data-action="session-share" data-id="${S.sessions[S.sessions.length - 1]?.id || ''}">${ic('share')}Partager</button>

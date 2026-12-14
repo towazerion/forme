@@ -2594,3 +2594,14 @@ button.hero-feel { padding: 3px 4px; min-height: 32px; }
    Le fond est déjà fait de dégradés doux : flouter derrière les cartes ne changeait rien à l'œil (comparé en clair et en sombre).
    On garde le flou seulement là où quelque chose passe vraiment dessous : barre d'onglets, onglets de Progrès, feuilles, minuteur, messages. */
 .card, .ex-row { -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* v0.9.35 · mode avancé : retouches en séance, séance libre */
+.sx-tools { display: flex; gap: 6px; flex-wrap: wrap; margin: 2px 0 10px; }
+.sx-tools button { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 12px; border-radius: 12px; background: var(--fill); font-size: 13.5px; font-weight: 650; }
+.sx-tools button .ic { width: 15px; height: 15px; margin: 0; }
+.sx-tools button .ic.flip { transform: rotate(180deg); }
+.sx-tools button:disabled { opacity: .35; }
+.sx-add { margin: 2px 0 12px; }
+.sx-empty { text-align: center; }
+.sx-keep { gap: 12px; align-items: center; }
+.sx-keep > .ic { width: 22px; height: 22px; margin: 0; flex: none; }

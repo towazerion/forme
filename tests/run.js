@@ -542,6 +542,28 @@ test('Réglages : résumé d\'un exercice, un seul déplié à la fois, objectif
   T.UI.setOpen = null;
   if (!st.includes('<span>Objectif</span>') || st.includes('<span>Étape</span>')) throw new Error('libellés de l\'objectif de poids');
 });
+test('mode avancé (v0.9.35) : séance libre, ajout, séries, ordre ; les ajouts gardent leur progression', () => {
+  T.S.settings.advanced = true;
+  T.startFree();
+  expect([T.S.active.free, T.S.active.items.length, T.S.active.tplId], [true, 0, null], 'séance libre vide');
+  expect(T.sessionView().includes('sx-add'), true, 'bouton « Ajouter un exercice »');
+  T.UI.pickFor = 'session'; T.ACTIONS['x-pick']({ dataset: { name: 'Lat pulldown' } });
+  T.UI.pickFor = 'session'; T.ACTIONS['x-pick']({ dataset: { name: 'Leg curl' } });
+  expect(T.S.active.items.map((i) => i.name), ['Lat pulldown', 'Leg curl'], 'exercices ajoutés');
+  T.ACTIONS['sx-set']({ dataset: { i: 1, d: 1 } });
+  T.ACTIONS['sx-move']({ dataset: { i: 1, d: -1 } });
+  expect(T.S.active.items.map((i) => `${i.name}:${i.sets}`), ['Leg curl:4', 'Lat pulldown:3'], 'série en plus, ordre changé');
+  T.ACTIONS['sx-del']({ dataset: { i: 1 } });
+  expect(T.S.active.items.length, 1, 'exercice retiré (aucune série faite)');
+  Object.assign(T.S.active.items[0], { w: 30, outcome: 'done', setsDone: 4 });
+  T.finishSession();
+  expect([T.S.sessions.at(-1).name, T.S.sessions.at(-1).results[0].sets, T.S.library[T.norm('Leg curl')].w], ['Séance libre', 4, 30], 'séance enregistrée, progression gardée');
+  T.UI.summary = null; T.S.settings.advanced = false;
+  T.startSession(T.S.templates[0].id);
+  expect(T.sessionView().includes('sx-add'), false, 'sans mode avancé : pas de retouches');
+  T.S.active = null;
+});
+
 test('v0.9.32 : Programme replié, rang en haut de Progrès et petit dans le Profil', () => {
   T.UI.progOpen = false; T.UI.editTpl = null;
   const shut = T.VIEWS.settings();

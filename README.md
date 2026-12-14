@@ -49,6 +49,11 @@ L'app dit quoi faire, l'utilisateur valide. Pendant l'entraînement, on ne saisi
 - L'écran reste allumé (Wake Lock).
 - Une notification optionnelle signale la fin du repos quand l'app est en arrière-plan.
 
+### Mode avancé (v0.9.35)
+Un interrupteur dans Profil › Réglages › Général (allumé d'office si l'on choisit « Confirmé » au démarrage). Les débutants gardent l'app simple ; les pratiquants avancés ont plus de liberté :
+- **Séance libre** : dans « Autre séance ». Elle démarre vide, on ajoute les exercices au fil de l'eau (catalogue ou exercice perso). Charges et progression sont reprises pour un exercice déjà fait. À la fin, « Garder cette séance » l'ajoute au programme avec ses exercices et ses séries.
+- **Retouches pendant n'importe quelle séance** : « Ajouter un exercice » sous la liste ; dans « Détails » de l'exercice ouvert : une série de plus ou de moins, monter ou descendre l'exercice, le retirer (tant qu'aucune série n'est faite). Un exercice ajouté garde sa progression pour la fois suivante (`S.library`).
+
 ### Cardio (`js/cardio.ts`)
 Marche, course à pied, vélo, vélo elliptique, rameur et corde à sauter, guidés comme la muscu.
 - **Paliers** : chaque séance suit un parcours (`TRACKS`) de paliers, échauffement et retour au calme compris. Un palier est soit continu (« 20 min de marche rapide »), soit fractionné (« 8 × (1 min course rapide + 1 min trot) »). « Course à pied » pour un débutant suit un programme de zéro à 30 min de course (14 paliers). Les séances du même parcours partagent leur progression.
