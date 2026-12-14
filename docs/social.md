@@ -148,6 +148,8 @@ Au-delà (~50 000 à 100 000) :
 
 ## À faire, dans l'ordre envisagé
 
+Vue d'ensemble de toute l'app (pas seulement le social) : [`a-faire.md`](a-faire.md).
+
 1. **Modération des commentaires** : filtre de mots et règles d'âge avant la sortie publique (le signalement, la limite par jour et la suppression par l'auteur de la séance existent depuis v0.9.16).
 3. **Bilan de l'année** partageable (façon « Year in Sport ») ; le bilan du mois est une carte depuis v0.9.14.
 4. **Lancer une série à deux** de façon explicite (invitation, comme Duolingo) si les séries automatiques avec tout le monde font trop de bruit.

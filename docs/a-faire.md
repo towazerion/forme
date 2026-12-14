@@ -1,0 +1,144 @@
+# Forme : ce qu'il reste à faire
+
+Mis à jour le 14 décembre 2026 (v0.9.18). Ce document rassemble tout ce qui est prévu, quelle que soit sa source : l'audit du 13 décembre, la liste de `docs/social.md` et les décisions prises en cours de route. Il suit l'ordre de marche retenu le 13 décembre :
+
+1. Le social.
+2. Quelques fonctionnalités.
+3. Les bugs.
+4. Trier les écrans.
+5. En faire une vraie app.
+
+Le détail technique du social reste dans [`social.md`](social.md) ; ici, une ligne par chantier.
+
+Légende : **à faire** · *à décider* · ✓ fait (gardé quand ça éclaire le reste).
+
+---
+
+## 1. Le social : finitions
+
+L'essentiel est fait (v0.9.7 à v0.9.17) :
+- compte et synchronisation ;
+- amis et fil ;
+- encouragements et commentaires ;
+- défis et duel ;
+- clubs, avec invitation par lien ou depuis l'app ;
+- cartes de partage ;
+- cloche des notifications dans l'app.
+
+Il reste :
+
+- **Bilan de l'année** partageable, sur le modèle de « Year in Sport » de Strava (le bilan du mois existe).
+- **Série à deux lancée exprès** (invitation, comme Duolingo), seulement si les séries automatiques avec tous les amis font trop de bruit.
+- **Connexion par code e-mail** (domaine et service d'envoi), puis **compte obligatoire** (`CLOUD.required = true`).
+- *Fil public* pour suivre des influenceurs et rejoindre une communauté : après la sortie sur les stores.
+
+**Avant l'ouverture au public :**
+- **Modération des commentaires** : filtre de mots et règles d'âge. Le signalement, les limites par jour et la suppression existent déjà.
+- **Photos de séance orphelines** : quand une ligne du fil est effacée au bout de 90 jours, sa photo reste stockée. Prévoir un nettoyage avant environ 300 utilisateurs avec photos.
+- **Photo d'une séance passée en « Moi »** : la ligne disparaît chez les amis, mais la photo reste lisible à son adresse. Aligner la règle de stockage sur `sees_event`.
+
+## 2. Quelques fonctionnalités
+
+### 2.1 Adapter le programme à la maladie, aux blessures et à la fatigue (nouveau)
+
+**Ce qui existe déjà, mais en morceaux :**
+- **Récupération des muscles** : 48 à 72 h selon le muscle, avec conseil de la séance qui ménage les muscles fatigués.
+- **Version douce** : une série de moins, charges gardées. Elle n'est proposée que depuis le suivi du cycle.
+- **Grossesse et post-partum** : séances adaptées, reprise à 70 % des charges.
+- **Pause du rang** : blessure, maladie ou vacances, sans pénalité.
+- **Gestes pendant une séance** : « Remplacer » un exercice, ou passer à une variante plus facile.
+
+**Ce qu'il manque :** une entrée unique, visible depuis la séance du jour, du genre « Je ne suis pas au top aujourd'hui ». Selon la réponse, l'app adapte la séance proposée et, si besoin, le programme des jours suivants.
+
+**Pistes :**
+
+1. **Fatigue ou mauvaise nuit (le jour même).**
+   - Deux ou trois touches : énergie, sommeil, courbatures.
+   - Réponse de l'app : la version douce (une série de moins), ou une séance plus courte (exercices principaux seulement).
+   - La progression n'est ni comptée ni pénalisée ce jour-là, comme la séance douce actuelle.
+   - Généraliser à tout le monde la version douce, réservée aujourd'hui au cycle.
+
+2. **Malade.** On suit la règle prudente habituelle dite du « au-dessus du cou » :
+   - **symptômes légers au-dessus du cou** (nez qui coule, gorge un peu irritée) : séance allégée possible, ou cardio doux ;
+   - **fièvre, courbatures générales, toux grasse, troubles digestifs** : repos, l'app ne propose pas de séance ;
+   - **au retour** : une ou deux séances allégées avant de reprendre les charges ;
+   - au-delà de quelques jours sans amélioration, l'app invite à consulter.
+
+3. **Douleur ou blessure à un endroit.**
+   - On indique la zone sur la silhouette (épaule, genou, bas du dos, poignet…).
+   - Pendant la période choisie, l'app retire ou remplace les exercices qui la sollicitent. Elle s'appuie pour ça sur les muscles et articulations de chaque exercice, à compléter dans le catalogue.
+   - Repère simple pour chaque exercice gardé : une gêne jusqu'à 3 sur 10, qui ne s'aggrave ni pendant ni le lendemain, est acceptable. Au-delà, l'exercice est remplacé.
+   - Pas de diagnostic, pas de rééducation : l'app ajuste l'entraînement autour de la zone.
+   - **Signaux d'alerte** qui renvoient vers un médecin : douleur vive ou soudaine, gonflement, perte de force ou de mobilité, fourmillements, douleur la nuit.
+
+4. **Reprise après une coupure.** Rien n'existe aujourd'hui en dehors du post-partum.
+   - Après une à deux semaines sans séance (maladie, vacances, blessure), la première séance repart un peu plus bas en charges ou en séries. La baisse grandit avec la durée de la coupure, puis l'app remonte en deux ou trois séances.
+   - Message bienveillant, sans culpabiliser.
+
+5. **Semaines d'allègement.**
+   - Proposer une semaine plus légère quand la fatigue s'accumule : plusieurs jours difficiles notés, stagnation sur plusieurs exercices, longue série de semaines chargées.
+   - Ou bien la prévoir dans le programme, toutes les 6 à 8 semaines pour les confirmés.
+
+**Garde-fous :**
+- Formulations d'app de bien-être, sans diagnostic ni traitement.
+- Données de santé : cette information reste sur le téléphone. Si elle est un jour sauvegardée en ligne, ce sera comme le cycle, avec consentement explicite et chiffrement.
+- Jamais partagée aux amis : la carte de partage et le fil disent « séance allégée », sans dire pourquoi.
+- Lien avec le rang : une période de maladie ou de blessure met le rang en pause toute seule.
+- Sources à citer dans l'app, comme pour le cycle : recommandations de reprise après infection, gestion de la charge selon la douleur.
+
+*À décider* : maquette de l'entrée (sur la carte de la séance ? dans « Autre séance » ?) et ordre de réalisation (fatigue et reprise d'abord, le plus simple ; blessure ensuite, car elle demande d'enrichir le catalogue).
+
+### 2.2 Autres fonctionnalités prévues
+
+- **Mode détaillé facultatif** pour les confirmés : répétitions réelles par série, effort ressenti (RPE), super-séries, notes. Le principe « rien à saisir » reste celui par défaut.
+- **Programmes sur 8 à 12 semaines** (périodisation) pour les confirmés, avec les semaines d'allègement du 2.1.
+- **Mesure de ce qui marche** : usage anonyme, avec accord ; remontée des erreurs (✓ v0.9.8) ; retours des utilisateurs depuis l'app.
+- **Rappels et notifications** : traités à part (en partie avec Capacitor, voir le 5).
+
+## 3. Les bugs
+
+- **Pénalités du rang pendant la grossesse et le post-partum** : relevées par l'audit. Le rang a été refait en v0.9.11 avec des pauses automatiques. **À revérifier** pendant la passe sur les bugs.
+- **Passe générale** : parcours complets sur téléphone (démarrage, séance, nutrition, cycle, compte, amis), cas limites (hors ligne, deux appareils, changement de jour pendant une séance).
+
+## 4. Trier et prioriser les écrans
+
+- **Accueil réduit à 3 cartes** :
+  - la séance ;
+  - « Aujourd'hui » ;
+  - une carte qui change selon le contexte (cycle, poids, défi, conseil).
+
+  Maquette avant/après d'abord.
+- **Un seul système de récompense** : le rang absorbe les badges ; les défis restent côté amis. *À décider* : garder ou non les saisons du rang.
+- **Une seule entrée pour la nutrition** : aujourd'hui, collations, bilan rapide et repas détaillés font trois façons de noter ; garder une entrée, avec le niveau de détail au choix.
+- **Démarrage progressif** : un premier jour minimal, les fonctions se découvrent au fil des premières semaines (« Tu as fait 3 séances : voici ta récupération musculaire »).
+- **Effets 3D et fond animé** : désactivés par défaut sur les téléphones peu puissants.
+
+## 5. En faire une vraie app
+
+- **Capacitor**, puis publication sur l'App Store et Google Play. Coûts : Apple 99 $ par an, Google 25 $ une fois, un Mac ou un service de build en ligne pour iOS.
+- **Notifications push et rappels** : la cloche dans l'app existe déjà.
+- **Sign in with Apple** : obligatoire sur l'App Store dès qu'il y a la connexion Google.
+- **Apple Santé et Health Connect** : pas, poids, calories actives, fréquence cardiaque.
+- **Minuteur de repos** sur l'écran verrouillé (Live Activities sur iPhone) et widget.
+- **Démonstration de chaque exercice** (animation ou courte vidéo).
+- **Traduction** : anglais d'abord, puis espagnol, portugais, allemand ; livres (lbs) ; base d'aliments internationale (Open Food Facts en complément de Ciqual).
+- **Conformité** :
+  - fiches de confidentialité des stores ;
+  - âge minimum ;
+  - données de santé (✓ consentement et chiffrement du cycle, v0.9.2 et v0.9.7) ;
+  - suppression du compte (✓).
+- **Test fermé** avec de vrais utilisateurs (100 à 500), en mesurant le retour à 7 et 30 jours.
+- *Plus tard* : montre (valider une série depuis le poignet).
+
+## Décisions en attente
+
+- *Modèle payant* : coach de base gratuit, abonnement pour l'avancé (périodisation, analyses, mode détaillé). Le cycle, la grossesse et les signaux de santé restent gratuits.
+- *Cible et discours* : piste discutée (débutants guidés d'abord, femmes ensuite), pas encore arrêtée.
+- *Logo définitif* : le logo actuel est temporaire (maquettes à montrer avant tout changement).
+
+## Écarté pour l'instant
+
+- Messagerie entre amis (WhatsApp fait déjà le travail, modération lourde).
+- Fil « Découvrir » avec des inconnus.
+- Classements de force.
+- Programmation selon les phases du cycle (« cycle syncing ») : pas de preuves solides, Forme s'adapte au ressenti.

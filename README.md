@@ -252,6 +252,10 @@ npm test
 ```
 Lance le vérificateur TypeScript, puis les tests (`tests/run.js`) : la progression, les rangs, la série, les calories, les disques, l'échauffement, la récupération, le cardio (paliers, progression, calories, minutes OMS, planification), le cycle menstruel (phases, signaux de santé, séance douce, balance, confidentialité), la grossesse et le post-partum (trimestres, étapes, charges, calories, repères de poids), les aliments, l'anatomie et ses couleurs, le QR code (relu par un décodeur de contrôle écrit à part), les liens, les défis, le résumé de profil, les rappels, la copie de secours, la lecture des anciennes données, et la partie en ligne (serveur simulé). Les tests importent directement les modules `.ts` (Node lit TypeScript). À lancer avant chaque mise en ligne.
 
+## Ce qu'il reste à faire
+
+Tout ce qui est prévu, dans l'ordre de marche : [`docs/a-faire.md`](docs/a-faire.md).
+
 ## Construire
 ```
 npm run build
