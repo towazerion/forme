@@ -600,13 +600,7 @@ if (FX.ok && typeof MutationObserver === 'function') {
   });
   mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
   mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
-  // reflet des cartes qui suit le doigt
-  document.addEventListener('pointermove', (e: Ev) => {
-    const c = e.target.closest?.<HTMLElement>('.card');
-    if (!c) return;
-    const r = c.getBoundingClientRect();
-    c.style.setProperty('--mx', `${e.clientX - r.left}px`); c.style.setProperty('--my', `${e.clientY - r.top}px`);
-  }, { passive: true });
+  // (v0.9.26) le reflet des cartes ne suit plus le pointeur : inutile au doigt, source de repeints sur ordinateur
 }
 
 

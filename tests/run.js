@@ -743,7 +743,7 @@ test('calories : zone conseillée, zone avec avertissement, butée qui bloque (v
   const kgAt = T.UI.obP.goalKg;
   expect(kgAt > 55 && T.nutritionFor(T.obProfile(T.UI.obP), 70, (kgAt - 70) / 3).capped, false, 'arrêté juste avant la butée :');
   const html = T.obStepHTML('plan', T.UI.obP);
-  expect(['ob-kcal max', 'Limite atteinte', 'stuck', 'ob-manual'].map((x) => html.includes(x)), [true, true, true, true]);
+  expect(['ob-kcal max', 'Limite atteinte', 'at-limit', 'ob-manual'].map((x) => html.includes(x)), [true, true, true, true]);
   T.UI.obP = null;
 });
 test('nutrition : surplus en prise de muscle, déficit borné en sèche, protéines par kilo', () => {

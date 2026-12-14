@@ -2494,7 +2494,7 @@ button.plain.cy-undo-late { display: block; margin: 4px 0 0 auto; padding: 6px 2
 .ob-kcal.max b { color: #ff5a5f; display: flex; align-items: center; justify-content: center; gap: 4px; }
 .ob-kcal.max b .ic { width: 15px; height: 15px; }
 .ob-kcal.max { box-shadow: inset 0 0 0 1.5px rgba(255, 90, 95, .55); }
-.ob-step .icon.stuck { opacity: .35; }
+.ob-step .icon.at-limit { opacity: .35; }
 .bump { animation: ob-shake .42s cubic-bezier(.36, .07, .19, .97); }
 @keyframes ob-shake { 0%, 100% { transform: none; } 18% { transform: translateX(-6px); } 36% { transform: translateX(6px); } 54% { transform: translateX(-4px); } 72% { transform: translateX(3px); } }
 @media (prefers-reduced-motion: reduce) { .bump { animation: none; } }
@@ -2509,3 +2509,16 @@ html:not(.dark) .ob-kcal.max b { color: #d42f36; }
 /* v0.9.23 : à la butée, le rappel du réglage manuel se détache du reste du message */
 .ob-limit .ob-manual { display: block; margin-top: 8px; padding-top: 8px; border-top: 1px dashed rgba(255, 170, 100, .35); color: #ffad66; font-weight: 560; font-size: 12.5px; line-height: 1.35; }
 html:not(.dark) .ob-limit .ob-manual { color: #a34d00; border-color: rgba(163, 77, 0, .3); }
+/* v0.9.26 : pas de flou d'arrière-plan à l'intérieur d'une carte déjà floutée. Chrome rend mal ces flous imbriqués :
+   bandes claires en bas des cartes, ligne qui coupe le texte, lueur qui apparaît quand on touche autre chose.
+   Les boutons gardent leur teinte, un peu plus couvrante pour compenser. */
+button.primary, html.dark button.primary, a.primary.share-dl, .hero-other, .target > div, .sum-bubble, html.dark .sum-bubble, .photo span {
+  -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.dark button.primary:not(:disabled) { background: linear-gradient(180deg, rgba(255, 255, 255, .28), rgba(255, 255, 255, 0) 55%), color-mix(in srgb, var(--a1) 86%, #1a1020); }
+.hero-other, html.dark .hero-other { background: var(--fill); }
+button.primary:active, button.primary.pressed { filter: none; }
+/* le reflet des cartes ne suit plus la souris : il reste en haut à gauche */
+.card::before, html.dark .card::before { background: radial-gradient(280px circle at 12% -25%, var(--sheen), transparent 62%); }
+/* v0.9.26 : le nombre du sélecteur de poids a une largeur fixe, les boutons − et + ne bougent plus quand il change */
+.ob-step b { width: 112px; min-width: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ob-cy-steps .ob-step b { width: 56px; }

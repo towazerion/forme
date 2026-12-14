@@ -172,7 +172,7 @@ export function bellHTML() {
 export function syncBell() {
   const b = document.getElementById('notif-bell');
   if (!b) return;
-  const on = !!(cloudUser() && cloudCache()) && ['home', 'friends'].includes(UI.tab) && !S.active && !UI.club;
+  const on = !!(cloudUser() && cloudCache()) && !S.active;
   b.hidden = !on;
   if (!on) return;
   const html = bellHTML(), n = unreadCount();
