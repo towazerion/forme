@@ -1581,7 +1581,7 @@ test('schéma : règles d\'accès sur chaque table, fonctions sûres, droits d\'
   const pol = [...sql.matchAll(/create policy[^;]*;/g)].map((m) => m[0]);
   const storagePol = pol.filter((x) => / on storage\.objects /.test(x));
   // tables de l'app : jamais d'écriture directe (tout passe par les fonctions) ; photos : seulement dans son propre dossier
-  expect([tables.length, granted.includes('new_code'), pol.some((x) => !storagePol.includes(x) && /for (insert|update|delete)/.test(x))], [17, false, false]);
+  expect([tables.length, granted.includes('new_code'), pol.some((x) => !storagePol.includes(x) && /for (insert|update|delete)/.test(x))], [18, false, false]);
   // sans compte, on ne peut appeler que deux fonctions : envoyer une erreur, et l'aperçu d'une invitation ; personne ne lit les erreurs par l'API
   const anon = [...sql.matchAll(/grant execute on function ([^;]*?) to anon/g)].map((m) => m[1].trim());
   expect([anon, pol.some((x) => /app_errors/.test(x)), /revoke all on public\.app_errors from anon, authenticated/.test(sql)], [['public.log_error(text, text, text, text, text)', 'public.invite_preview(text, text)'], false, true]);
@@ -2119,6 +2119,46 @@ atest('fil public (v0.9.49) : coupé par défaut, 18 ans et plus, Découvrir, su
   T.S.settings.profile = { ...(prof || {}), age: 16 };
   expect([T.VIEWS.friends().includes('pub-chips'), T.pubSettingsHTML().includes('18 ans')], [false, true], 'moins de 18 ans : pas de fil public');
   T.S.settings.profile = prof; T.CLOUD.publicFeed = false; T.UI.feedSrc = 'friends';
+  cloudReset();
+});
+atest('fil public (v0.9.50) : fiche d\'un profil, abonnés, signaler, modération, photo à la demande', async () => {
+  cloudConf();
+  const prof = T.S.settings.profile; T.S.settings.profile = { ...(prof || {}), age: 30 };
+  signedIn({ profile: { id: 'me', name: 'Léa', code: 'ABCD2345', adult: true, pub: true, handle: 'lea_fit' }, cache: { friends: [], names: {}, feed: [], cheers: [], nudges: [], challenges: [], members: [], comments: [] } });
+  T.CLOUD.publicFeed = true;
+  const calls = fakeServer({
+    '/rest/v1/rpc/public_profile': () => [200, { id: 'u9', name: 'Maya', handle: 'maya', followers: 1200, following: 3, i_follow: false, friend: false, sum: { m28: 16, ws: 5, poids: 80 },
+      events: [{ id: 90, user_id: 'u9', kind: 'session', data: { n: 'Jambes', min: 61, sets: 20, rec: 2, v: 'p' }, created_at: new Date().toISOString() }] }],
+    '/rest/v1/rpc/my_follows': () => [200, { followers: [{ id: 'u8', name: 'Karim', handle: 'karim', i_follow: false }], following: [] }],
+    '/rest/v1/rpc/report_item': () => [204, null],
+    '/rest/v1/rpc/is_admin': () => [200, true],
+    '/rest/v1/rpc/mod_queue': () => [200, [{ id: 3, kind: 'comment', ref: 7, reason: 'commentaire : nul', at: new Date().toISOString(), target: 'u8', name: 'Karim', handle: 'karim', n: 2, past: 0, body: 'Vraiment nul' }]],
+        '/rest/v1/rpc/follow': () => [204, null],
+  });
+  let h = T.pubProfileHTML(await T.cloudRpc('public_profile', { p_user: 'u9' }));
+  expect([h.includes('@maya'), h.includes('1200'), h.includes('16 séances en 28 jours'), h.includes('5 semaines'), h.includes('Jambes'), h.includes('Suivre'), h.includes('pub-report'), h.includes('pub-block'), /80|poids/.test(h)],
+    [true, true, true, true, true, true, true, true, false], 'fiche : abonnés, régularité, séances publiques, jamais de poids');
+  h = T.followsHTML(await T.cloudRpc('my_follows', {}));
+  expect([h.includes('Abonnés · 1'), h.includes('Karim'), h.includes('pub-drop'), h.includes('Tu ne suis personne')], [true, true, true, true]);
+  expect(T.pubSettingsHTML().includes('pub-follows'), true, 'réglages : abonnés et abonnements');
+  await T.reportItem('comment', 7, null, 'x');
+  expect(calls.find((c) => c.u.includes('report_item'))?.body, { p_kind: 'comment', p_ref: 7, p_target: null, p_reason: 'x' }, 'signaler : le serveur retrouve l\'auteur');
+  T.MOD.admin = null; await T.modCheck();
+  expect(T.modLineHTML().includes('mod-open'), true, 'modérateur : la ligne Modération apparaît');
+  h = T.modHTML(await T.cloudRpc('mod_queue', {}));
+  expect([h.includes('Vraiment nul'), h.includes('2 signalements'), h.includes('data-k="remove"'), h.includes('data-k="suspend"')], [true, true, true, true]);
+  T.MOD.admin = false;
+  expect(T.modLineHTML(), '', 'pas modérateur : rien');
+  // photo d'une séance publique : seulement si on la demande
+  const row = { id: 91, user_id: 'u9', kind: 'session', data: { n: 'Dos', min: 40, sets: 12, ph: 1, u: 'abc', v: 'p' }, created_at: new Date().toISOString(), name: 'Maya', handle: 'maya', following: false };
+  const c = T.pubCache(T.cloudCache(), [row]);
+  let card = T.postCard(row, c, 'me', { pub: row });
+  expect([card.includes('am-photo-tap'), card.includes('data-ph="u9/abc.jpg"'), card.includes('class="am-photo"'), card.includes('pub-profile')], [true, true, false, true]);
+  T.PUB_PHOTOS.add('u9/abc.jpg');
+  card = T.postCard(row, c, 'me', { pub: row });
+  expect([card.includes('am-photo-tap'), card.includes('class="am-photo"')], [false, true], 'après « Voir la photo »');
+  expect(T.postCard({ ...row, user_id: 'u2' }, c, 'me').includes('am-photo-tap'), false, 'fil des amis : photo affichée comme avant');
+  T.PUB_PHOTOS.clear(); T.S.settings.profile = prof; T.CLOUD.publicFeed = false; T.MOD.admin = null;
   cloudReset();
 });
 atest('onglet Défis (v0.9.48) : en cours, à rejoindre avec pastille, modèles courts', async () => {

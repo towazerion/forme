@@ -95,6 +95,7 @@ export const CLOUD_MSG = {
   bad_handle: 'Nom public : 3 à 20 lettres, chiffres, _ ou .',
   handle_taken: 'Ce nom public est déjà pris.',
   not_public: 'Active d\'abord ton profil public.',
+  suspended: 'Ton profil public est suspendu pour 30 jours après un signalement.',
 };
 export const cloudMsg = (e) => CLOUD_MSG[e?.code] || 'Le serveur ne répond pas comme prévu.';
 export function cloudCode(status, data) {

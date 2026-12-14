@@ -1,7 +1,7 @@
-import { avatar, postCard } from './amis.ts';
-import { CLOUD, CloudError, cloudCheer, cloudMsg, cloudPut, cloudRpc, cloudState, cloudUser } from './cloud.ts';
-import { $, S, UI, esc, save } from './core.ts';
-import { busy } from './friends.ts';
+import { avatar, minPerKm, postCard } from './amis.ts';
+import { CLOUD, CloudError, cloudBlock, cloudCheer, cloudMsg, cloudPut, cloudRpc, cloudState, cloudUser } from './cloud.ts';
+import { $, S, UI, esc, kg, save } from './core.ts';
+import { agoTxt, busy, onlineSync } from './friends.ts';
 import { profileOf } from './plan.ts';
 import { render } from './render.ts';
 import { closeSheet, ic, showSheet, toast } from './ui.ts';
@@ -11,7 +11,10 @@ import { closeSheet, ic, showSheet, toast } from './ui.ts';
    - on s'abonne sans accord ; l'amitié reste à double accord ;
    - les inconnus adultes réagissent et commentent une séance publique, sauf si son auteur l'a coupé ;
    - jamais de charges, de poids, de repas ni de cycle, même en public : une ligne publique est la même que pour les amis.
-   Côté serveur (supabase/schema.sql, v0.9.49) : set_public, follow, unfollow, public_feed, public_people, public_extras. */
+   Côté serveur (supabase/schema.sql, v0.9.49) : set_public, follow, unfollow, public_feed, public_people, public_extras.
+   v0.9.50 : fiche d'un profil public (public_profile), mes abonnés (my_follows, drop_follower), signalements précis (report_item),
+   modération pour l'équipe de Forme (mod_queue, mod_action ; un compte devient modérateur dans l'éditeur SQL, table admins),
+   photos des séances publiques chargées seulement si on touche « Voir la photo » (bande passante). */
 
 export const HANDLE_RE = /^[a-z0-9_.]{3,20}$/;
 export const isAdult = () => (+profileOf().age || 0) >= 18;
@@ -29,7 +32,8 @@ export function pubSettingsHTML() {
   if (!pubOn()) return '';
   if (!isAdult()) return `<div class="acc-line pub-line"><span><b>Profil public</b><small>À partir de 18 ans. Tes séances restent entre amis.</small></span></div>`;
   const m = myPub();
-  return `<button class="acc-line pub-line" data-action="pub-open"><span><b>Profil public</b><small>${m.pub ? `@${esc(m.handle)} · tes séances « Public » se voient dans Découvrir` : 'Coupé : seuls tes amis et tes clubs te voient'}</small></span>${ic('chevR', 'chev')}</button>`;
+  return `<button class="acc-line pub-line" data-action="pub-open"><span><b>Profil public</b><small>${m.pub ? `@${esc(m.handle)} · tes séances « Public » se voient dans Découvrir` : 'Coupé : seuls tes amis et tes clubs te voient'}</small></span>${ic('chevR', 'chev')}</button>
+    ${m.handle ? `<button class="acc-line pub-line" data-action="pub-follows"><span><b>Abonnés et abonnements</b><small>Qui te suit, qui tu suis</small></span>${ic('chevR', 'chev')}</button>` : ''}`;
 }
 export function openPub() {
   const m = myPub();
@@ -38,7 +42,7 @@ export function openPub() {
     <label class="switch-row"><span><b>Profil public</b><small>Coupé par défaut. Le recouper remet tes séances publiques en « Amis et clubs ».</small></span><input type="checkbox" class="switch" id="pub-on" ${m.pub ? 'checked' : ''}></label>
     <label class="field" style="margin-top:10px"><span>Nom public (lettres, chiffres, _ et .)</span><input id="pub-handle" maxlength="21" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="ex. lea_fit" value="${esc(m.handle)}"></label>
     <label class="switch-row" style="margin-top:8px"><span><b>Les inconnus peuvent commenter</b><small>Tes amis peuvent toujours commenter.</small></span><input type="checkbox" class="switch" id="pub-cm" ${m.cm ? 'checked' : ''}></label>
-    <p class="small muted" style="margin:10px 0">Un commentaire avec un mot interdit est refusé. Tu peux supprimer ceux de tes séances, signaler, bloquer.</p>
+    <p class="small muted" style="margin:10px 0">Un commentaire avec un mot interdit est refusé. Tu peux supprimer ceux de tes séances, signaler, bloquer. En activant ton profil public, tu acceptes les <a href="conditions.html" target="_blank" rel="noopener">conditions d'utilisation</a>.</p>
     <button class="primary block" data-action="pub-save">Enregistrer</button>`;
   showSheet();
 }
@@ -132,6 +136,92 @@ export async function toggleFollow(id) {
   catch (e) { set(!!on); render(); toast(cloudMsg(e)); }
 }
 
+/* ---------- Fiche d'un profil public ---------- */
+export const plural = (n, w) => `${n} ${w}${+n > 1 ? 's' : ''}`;
+function pubRow(e) {
+  const d = e.data || {};
+  const st = e.kind === 'cardio' ? [`${d.min || 0} min`, ...(d.km ? [`${kg(d.km)} km`, `${minPerKm(d.min, d.km)} min/km`] : [])]
+    : [`${d.min || 0} min`, plural(d.sets || 0, 'série'), ...(d.rec ? [plural(d.rec, 'record')] : [])];
+  return `<div class="pub-row"><span class="grow"><b>${esc(d.n || (e.kind === 'cardio' ? 'Cardio' : 'Séance'))}</b><small>${agoTxt(e.created_at)} · ${st.join(' · ')}</small></span>${d.rec ? ic('trophy') : ''}</div>`;
+}
+export function pubProfileHTML(p) {
+  const me = cloudUser()?.id, mine = p.id === me, s = p.sum || {};
+  const facts = [+s.m28 ? plural(+s.m28, 'séance') + ' en 28 jours' : '', +s.ws > 1 ? `${+s.ws} semaines d'affilée` : ''].filter(Boolean);
+  return `<div class="pub-prof">${avatar(p.id, p.name, mine)}<h3>${esc(p.name)}</h3><small>@${esc(p.handle || '')}</small>
+      <p class="pub-counts"><span><b>${+p.followers || 0}</b> abonné${+p.followers > 1 ? 's' : ''}</span><span><b>${+p.following || 0}</b> abonnement${+p.following > 1 ? 's' : ''}</span></p>
+      ${facts.length ? `<p class="small muted">${facts.join(' · ')}</p>` : ''}
+      ${mine ? '' : `<div class="pub-prof-act">${p.friend ? '<span class="pub-tag">Ami</span>' : ''}${followBtn(p.id, p.i_follow)}</div>`}</div>
+    <div class="section-label">Séances publiques · 30 jours</div>
+    ${(p.events || []).length ? `<div class="card pub-rows">${p.events.map(pubRow).join('')}</div>` : '<div class="card"><p class="small muted center">Pas de séance publique ce mois-ci.</p></div>'}
+    ${mine ? '' : `<div class="pub-prof-foot"><button class="plain mini" data-action="pub-report" data-k="profile" data-id="${esc(p.id)}">Signaler</button><button class="plain mini danger" data-action="pub-block" data-id="${esc(p.id)}" data-n="${esc(p.name)}">Bloquer</button></div>`}`;
+}
+export async function openPubProfile(id) {
+  $('#sheet-title').textContent = 'Profil';
+  $('#sheet-body').innerHTML = '<p class="small muted center">Chargement…</p>';
+  showSheet();
+  try {
+    const p = await cloudRpc('public_profile', { p_user: id });
+    $('#sheet-body').innerHTML = p ? pubProfileHTML(p) : '<p class="small muted center">Ce profil n\'est plus public.</p>';
+  } catch (e) { $('#sheet-body').innerHTML = `<p class="small muted center">${esc(cloudMsg(e))}</p>`; }
+}
+
+/* ---------- Mes abonnés et abonnements ---------- */
+export function followsHTML(f) {
+  const line = (p, btn) => `<div class="pub-row">${avatar(p.id, p.name)}<button class="grow pub-who" data-action="pub-profile" data-id="${esc(p.id)}"><b>${esc(p.name)}</b><small>@${esc(p.handle || '')}</small></button>${btn}</div>`;
+  const a = f.followers || [], b = f.following || [];
+  return `<div class="section-label">Abonnés · ${a.length}</div>
+    ${a.length ? `<div class="card pub-rows">${a.map((p) => line(p, `<button class="plain mini" data-action="pub-drop" data-id="${esc(p.id)}" data-n="${esc(p.name)}">Retirer</button>`)).join('')}</div>` : '<div class="card"><p class="small muted center">Personne ne te suit encore.</p></div>'}
+    <div class="section-label">Abonnements · ${b.length}</div>
+    ${b.length ? `<div class="card pub-rows">${b.map((p) => line(p, `<button class="plain mini" data-action="pub-unfollow" data-id="${esc(p.id)}">Ne plus suivre</button>`)).join('')}</div>` : '<div class="card"><p class="small muted center">Tu ne suis personne. Va voir Découvrir.</p></div>'}`;
+}
+export async function openFollows() {
+  $('#sheet-title').textContent = 'Abonnés et abonnements';
+  $('#sheet-body').innerHTML = '<p class="small muted center">Chargement…</p>';
+  showSheet();
+  try { $('#sheet-body').innerHTML = followsHTML(await cloudRpc('my_follows', {}) || {}); }
+  catch (e) { $('#sheet-body').innerHTML = `<p class="small muted center">${esc(cloudMsg(e))}</p>`; }
+}
+
+/* ---------- Signaler : un commentaire, une séance, un profil (le serveur retrouve l'auteur) ---------- */
+export const reportItem = (kind, ref, target = null, reason = '') => cloudRpc('report_item', { p_kind: kind, p_ref: ref ?? null, p_target: target, p_reason: String(reason).slice(0, 200) });
+
+/* ---------- Modération (équipe de Forme) ---------- */
+export const MOD: any = { admin: null, checking: false, queue: null };
+/** Une fois par lancement, et seulement pour un compte connecté : suis-je modérateur ? */
+export function modCheck() {
+  if (MOD.admin !== null || MOD.checking || !cloudUser()) return null;
+  MOD.checking = true;
+  return cloudRpc('is_admin', {}).then((v) => { MOD.admin = v === true; if (MOD.admin) render(); }, () => { MOD.admin = false; }).finally(() => { MOD.checking = false; });
+}
+export function modLineHTML() {
+  modCheck();
+  return MOD.admin ? `<button class="acc-line pub-line" data-action="mod-open"><span><b>Modération</b><small>Signalements à traiter (équipe de Forme)</small></span>${ic('chevR', 'chev')}</button>` : '';
+}
+const KIND_TXT = { comment: 'Commentaire', post: 'Séance', profile: 'Profil', guild: 'Club' };
+export function modHTML(q) {
+  if (!q.length) return '<div class="card"><p class="small muted center">Aucun signalement à traiter.</p></div>';
+  return q.map((r) => `<div class="card mod-item">
+      <div class="mod-h"><span class="pub-tag">${KIND_TXT[r.kind] || r.kind}</span><small>${agoTxt(r.at)} · ${plural(+r.n || 1, 'signalement')}${+r.past ? ` · déjà sanctionné ${+r.past} fois` : ''}</small></div>
+      <p><b>${esc(r.name || 'Compte supprimé')}</b>${r.handle ? ` <small class="muted">@${esc(r.handle)}</small>` : ''}${r.ban && new Date(r.ban) > new Date() ? ' <small class="muted">· suspendu</small>' : ''}</p>
+      ${r.body ? `<blockquote>${esc(r.body)}</blockquote>` : r.kind === 'comment' ? '<p class="small muted">Commentaire déjà supprimé.</p>' : ''}
+      ${r.post ? `<p class="small">Séance « ${esc(r.post)} »</p>` : ''}
+      ${r.reason && !(r.body && r.reason.startsWith('commentaire :')) ? `<p class="small muted">Motif : ${esc(r.reason)}</p>` : ''}
+      <div class="mod-act"><button class="plain mini" data-action="mod-do" data-id="${r.id}" data-k="dismiss">Rien à faire</button>
+        ${['comment', 'post', 'profile'].includes(r.kind) ? `<button class="tinted mini" data-action="mod-do" data-id="${r.id}" data-k="remove">${r.kind === 'comment' ? 'Supprimer' : r.kind === 'post' ? 'Retirer du public' : 'Retirer le nom public'}</button>` : ''}
+        ${r.target ? `<button class="tinted mini danger" data-action="mod-do" data-id="${r.id}" data-k="suspend">Suspendre 30 j</button>` : ''}</div>
+    </div>`).join('');
+}
+export async function openMod() {
+  $('#sheet-title').textContent = 'Modération';
+  $('#sheet-body').innerHTML = '<p class="small muted center">Chargement…</p>';
+  showSheet();
+  try { MOD.queue = await cloudRpc('mod_queue', {}) || []; $('#sheet-body').innerHTML = `<p class="small muted" style="margin:2px 0 10px">Un commentaire signalé par 3 personnes est déjà caché du fil public. « Suspendre » coupe le profil public 30 jours et retire ses séances publiques.</p>${modHTML(MOD.queue)}`; }
+  catch (e) { $('#sheet-body').innerHTML = `<p class="small muted center">${esc(cloudMsg(e))}</p>`; }
+}
+
+/* ---------- Photos des séances publiques : à la demande ---------- */
+export const PUB_PHOTOS = new Set<string>();
+
 export const ACTIONS_PUBLIC = {
   'pub-open': () => openPub(),
   'pub-save': async (el) => {
@@ -143,5 +233,49 @@ export const ACTIONS_PUBLIC = {
     } catch (e) { busy(el, false); toast(cloudMsg(e)); }
   },
   'pub-src': (el) => { UI.feedSrc = el.dataset.k; render(); window.scrollTo({ top: 0 }); },
-  'pub-follow': (el) => toggleFollow(el.dataset.id),
+  'pub-follow': async (el) => {
+    const inSheet = !!el.closest('#sheet');
+    if (inSheet) {   // depuis une fiche : le bouton change tout de suite, même hors des listes chargées
+      const on = el.getAttribute('aria-pressed') === 'true';
+      el.outerHTML = followBtn(el.dataset.id, !on);
+      try { await cloudRpc(on ? 'unfollow' : 'follow', { p_user: el.dataset.id }); for (const m of ['follow', 'discover']) if (PUB[m]) PUB[m].at = 0; }
+      catch (e) { toast(cloudMsg(e)); }
+      return;
+    }
+    toggleFollow(el.dataset.id);
+  },
+  'pub-profile': (el) => openPubProfile(el.dataset.id),
+  'pub-follows': () => openFollows(),
+  'pub-unfollow': async (el) => {
+    busy(el);
+    try { await cloudRpc('unfollow', { p_user: el.dataset.id }); if (PUB.follow) PUB.follow.at = 0; openFollows(); } catch (e) { busy(el, false); toast(cloudMsg(e)); }
+  },
+  'pub-drop': async (el) => {
+    if (!confirm(`Retirer ${el.dataset.n} de tes abonnés ? Il ou elle pourra te suivre de nouveau, sauf si tu le bloques.`)) return;
+    busy(el);
+    try { await cloudRpc('drop_follower', { p_user: el.dataset.id }); openFollows(); } catch (e) { busy(el, false); toast(cloudMsg(e)); }
+  },
+  'pub-report': async (el) => {
+    const k = el.dataset.k, what = k === 'post' ? 'cette séance' : 'ce profil';
+    if (!confirm(`Signaler ${what} à l'équipe de Forme ?`)) return;
+    try { await reportItem(k, k === 'post' ? +el.dataset.id : null, k === 'profile' ? el.dataset.id : null, k === 'post' ? 'séance publique' : 'profil public'); toast('Signalé, merci'); }
+    catch (e) { toast(cloudMsg(e)); }
+  },
+  'pub-block': async (el) => {
+    if (!confirm(`Bloquer ${el.dataset.n} ? Vous ne vous verrez plus, ni abonnement ni commentaire entre vous.`)) return;
+    try {
+      await cloudBlock(el.dataset.id);
+      for (const m of ['follow', 'discover']) if (PUB[m]) PUB[m].rows = PUB[m].rows.filter((r) => r.user_id !== el.dataset.id);
+      if (PUB.people) PUB.people = PUB.people.filter((p) => p.id !== el.dataset.id);
+      closeSheet(); toast('Bloqué'); await onlineSync(true); render();
+    } catch (e) { toast(cloudMsg(e)); }
+  },
+  'pub-photo': (el) => { PUB_PHOTOS.add(el.dataset.ph); render(); },
+  'mod-open': () => openMod(),
+  'mod-do': async (el) => {
+    const k = el.dataset.k;
+    if (k === 'suspend' && !confirm('Suspendre ce compte 30 jours (profil public coupé, ses séances publiques retirées, plus de commentaires chez les inconnus) ?')) return;
+    busy(el);
+    try { await cloudRpc('mod_action', { p_report: +el.dataset.id, p_action: k }); toast(k === 'dismiss' ? 'Classé' : 'Fait'); openMod(); } catch (e) { busy(el, false); toast(e?.code === 'gone' ? 'Déjà traité' : cloudMsg(e)); if (e?.code === 'gone') openMod(); }
+  },
 };

@@ -1199,3 +1199,172 @@ language sql stable security definer set search_path = '' as $$
 $$;
 revoke execute on function public.can_read_event_f(bigint), public.public_extras(bigint[]) from public, anon, authenticated;
 grant execute on function public.can_read_event_f(bigint), public.public_extras(bigint[]) to authenticated;
+
+-- =========================================================
+-- v0.9.50 : derniers préparatifs du fil public. Fiche d'un profil public, mes abonnés et abonnements,
+-- signalements précis (commentaire, séance, profil) et outil de modération pour l'équipe de Forme (table admins).
+-- =========================================================
+alter table public.reports add column if not exists kind text not null default 'profile' check (kind in ('profile', 'guild', 'comment', 'post'));
+alter table public.reports add column if not exists ref bigint;                         -- id du commentaire ou de la ligne du fil
+alter table public.reports add column if not exists status text not null default 'open' check (status in ('open', 'done', 'dismissed'));
+alter table public.reports add column if not exists handled_at timestamptz;
+create index if not exists reports_open on public.reports (status, created_at);
+alter table public.profiles add column if not exists pub_ban_until timestamptz;        -- profil public suspendu par la modération
+
+-- L'équipe de Forme : ajoutée à la main dans l'éditeur SQL (insert into public.admins values ('<id du compte>')).
+create table if not exists public.admins (user_id uuid primary key references public.profiles (id) on delete cascade);
+alter table public.admins enable row level security;   -- aucune règle : illisible par l'API
+create or replace function public.is_admin() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.admins where user_id = auth.uid())
+$$;
+
+-- Un profil suspendu n'est plus public.
+create or replace function public.is_public(other uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.profiles where id = other and pub and adult and handle is not null and (pub_ban_until is null or pub_ban_until < now()))
+$$;
+
+-- Signaler un commentaire, une séance ou un profil (10 par jour). L'auteur est retrouvé par le serveur.
+create or replace function public.report_item(p_kind text, p_ref bigint, p_target uuid, p_reason text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); who uuid := p_target;
+begin
+  if p_kind not in ('comment', 'post', 'profile') then raise exception 'bad_data'; end if;
+  if (select count(*) from public.reports where reporter = me and created_at > now() - interval '1 day') >= 10 then raise exception 'too_many'; end if;
+  if p_kind = 'comment' then select user_id into who from public.comments where id = p_ref; end if;
+  if p_kind = 'post' then select user_id into who from public.feed where id = p_ref; end if;
+  if who is null or who = me then raise exception 'not_allowed'; end if;
+  if exists (select 1 from public.reports where reporter = me and kind = p_kind and coalesce(ref, 0) = coalesce(p_ref, 0) and target = who) then return; end if;
+  insert into public.reports (reporter, target, kind, ref, reason) values (me, who, p_kind, p_ref, left(coalesce(p_reason, ''), 200));
+end $$;
+
+-- Un commentaire signalé par 3 personnes disparaît du fil public en attendant la modération.
+create or replace function public.public_extras(p_events bigint[]) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  with ev as (select f.id from public.feed f where f.id = any (p_events[1:40]) and public.sees_public(f.user_id, f.data)),
+  hidden as (select ref from public.reports where kind = 'comment' and status = 'open' group by ref having count(distinct reporter) >= 3)
+  select jsonb_build_object(
+    'cheers', coalesce((select jsonb_agg(jsonb_build_object('event_id', c.event_id, 'from_user', c.from_user, 'to_user', c.to_user, 'kind', c.kind, 'created_at', c.created_at))
+      from public.cheers c where c.event_id in (select id from ev) and not public.blocked_with(c.from_user)), '[]'::jsonb),
+    'comments', coalesce((select jsonb_agg(jsonb_build_object('id', c.id, 'event_id', c.event_id, 'user_id', c.user_id, 'to_user', c.to_user, 'body', c.body, 'created_at', c.created_at) order by c.created_at)
+      from public.comments c where c.event_id in (select id from ev) and not public.blocked_with(c.user_id) and c.id not in (select ref from hidden where ref is not null)), '[]'::jsonb),
+    'names', coalesce((select jsonb_object_agg(p.id, p.name) from public.profiles p where p.id in
+      (select from_user from public.cheers where event_id in (select id from ev) union select user_id from public.comments where event_id in (select id from ev))), '{}'::jsonb))
+$$;
+
+-- Un compte suspendu ne commente plus chez les inconnus.
+create or replace function public.add_comment(p_event bigint, p_body text) returns bigint
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); owner uuid; d jsonb; txt text; new_id bigint; stranger boolean;
+begin
+  select user_id, data into owner, d from public.feed where id = p_event;
+  if owner is null then raise exception 'not_allowed'; end if;
+  stranger := not public.sees_event(owner, d);
+  if stranger and not public.sees_public(owner, d) then raise exception 'not_allowed'; end if;
+  if stranger and not coalesce((select strangers_cm from public.profiles where id = owner), true) then raise exception 'closed'; end if;
+  if stranger and exists (select 1 from public.profiles where id = me and pub_ban_until > now()) then raise exception 'suspended'; end if;
+  if public.blocked_with(owner) then raise exception 'not_allowed'; end if;
+  txt := btrim(regexp_replace(coalesce(p_body, ''), '\s+', ' ', 'g'));
+  if char_length(txt) not between 1 and 140 or txt ~ '[<>[:cntrl:]]' then raise exception 'bad_data'; end if;
+  if not public.clean_text(txt) then raise exception 'bad_words'; end if;
+  if (select count(*) from public.comments where user_id = me and created_at > now() - interval '1 day') >= 50 then raise exception 'too_many'; end if;
+  if stranger and (select count(*) from public.comments c join public.feed f on f.id = c.event_id
+      where c.user_id = me and c.created_at > now() - interval '1 day' and not public.sees_event(f.user_id, f.data)) >= 20 then raise exception 'too_many'; end if;
+  if (select count(*) from public.comments where event_id = p_event) >= 100 then raise exception 'too_many'; end if;
+  insert into public.comments (event_id, user_id, to_user, body) values (p_event, me, owner, txt) returning id into new_id;
+  return new_id;
+end $$;
+
+-- Un compte suspendu ne repasse pas en public avant la fin de la suspension.
+create or replace function public.set_public(p_adult boolean, p_pub boolean, p_handle text, p_strangers_cm boolean) returns public.profiles
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); h text := nullif(lower(btrim(coalesce(p_handle, ''))), ''); r public.profiles;
+begin
+  if not exists (select 1 from public.profiles where id = me) then raise exception 'no_profile'; end if;
+  if h is not null and h !~ '^[a-z0-9_.]{3,20}$' then raise exception 'bad_handle'; end if;
+  if h is not null and not public.clean_text(replace(replace(h, '_', ' '), '.', ' ')) then raise exception 'bad_handle'; end if;
+  if coalesce(p_pub, false) and not coalesce(p_adult, false) then raise exception 'adult_only'; end if;
+  if coalesce(p_pub, false) and h is null and (select handle from public.profiles where id = me) is null then raise exception 'bad_handle'; end if;
+  if coalesce(p_pub, false) and exists (select 1 from public.profiles where id = me and pub_ban_until > now()) then raise exception 'suspended'; end if;
+  begin
+    update public.profiles set adult = coalesce(p_adult, false), pub = coalesce(p_pub, false) and coalesce(p_adult, false),
+      handle = coalesce(h, handle), strangers_cm = coalesce(p_strangers_cm, true) where id = me;
+  exception when unique_violation then raise exception 'handle_taken';
+  end;
+  if not coalesce(p_adult, false) then delete from public.follows where follower = me or followee = me; end if;
+  update public.feed set data = data || '{"v":"a"}' where user_id = me and data ->> 'v' = 'p' and not public.is_public(me);
+  select * into r from public.profiles where id = me;
+  return r;
+end $$;
+
+-- Fiche d'un profil public : prénom, nom public, abonnés, régularité (jamais de charges), ses séances publiques des 30 derniers jours.
+create or replace function public.public_profile(p_user uuid) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select case when not public.i_am_adult() or public.blocked_with(p_user) or not (public.is_public(p_user) or p_user = auth.uid()) then null else
+  (select jsonb_build_object('id', p.id, 'name', p.name, 'handle', p.handle,
+    'followers', (select count(*) from public.follows where followee = p.id),
+    'following', (select count(*) from public.follows where follower = p.id),
+    'i_follow', exists (select 1 from public.follows where follower = auth.uid() and followee = p.id),
+    'friend', public.is_friend(p.id),
+    'sum', coalesce((select jsonb_build_object('m28', s.data -> 'm28', 'ws', s.data -> 'ws', 'lp', s.data -> 'lp', 'bd', s.data -> 'bd', 'total', s.data -> 'total') from public.summaries s where s.user_id = p.id), '{}'::jsonb),
+    'events', coalesce((select jsonb_agg(x order by x ->> 'created_at' desc) from (select jsonb_build_object('id', f.id, 'user_id', f.user_id, 'kind', f.kind, 'data', f.data, 'created_at', f.created_at) x
+      from public.feed f where f.user_id = p.id and f.data ->> 'v' = 'p' and f.kind in ('session', 'cardio') and f.created_at > now() - interval '30 days' order by f.created_at desc limit 20) t), '[]'::jsonb))
+  from public.profiles p where p.id = p_user) end
+$$;
+
+-- Mes abonnés et mes abonnements (prénom et nom public seulement).
+create or replace function public.my_follows() returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object(
+    'followers', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'handle', p.handle, 'at', x.created_at,
+        'i_follow', exists (select 1 from public.follows y where y.follower = auth.uid() and y.followee = p.id)) order by x.created_at desc)
+      from public.follows x join public.profiles p on p.id = x.follower where x.followee = auth.uid()), '[]'::jsonb),
+    'following', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'handle', p.handle, 'at', x.created_at) order by x.created_at desc)
+      from public.follows x join public.profiles p on p.id = x.followee where x.follower = auth.uid()), '[]'::jsonb))
+$$;
+
+-- Modération (équipe de Forme seulement) : la file des signalements ouverts, avec ce qui est signalé.
+create or replace function public.mod_queue() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not public.is_admin() then raise exception 'not_allowed'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'kind', r.kind, 'ref', r.ref, 'reason', r.reason, 'at', r.created_at,
+      'target', r.target, 'name', p.name, 'handle', p.handle, 'pub', p.pub, 'ban', p.pub_ban_until,
+      'n', (select count(distinct r2.reporter) from public.reports r2 where r2.status = 'open' and r2.target = r.target and r2.kind = r.kind and coalesce(r2.ref, 0) = coalesce(r.ref, 0)),
+      'past', (select count(*) from public.reports r3 where r3.target = r.target and r3.status = 'done'),
+      'body', case when r.kind = 'comment' then (select body from public.comments where id = r.ref) end,
+      'post', case when r.kind = 'post' then (select data ->> 'n' from public.feed where id = r.ref) end) order by r.created_at)
+    from public.reports r left join public.profiles p on p.id = r.target where r.status = 'open'
+      and r.id = (select min(r4.id) from public.reports r4 where r4.status = 'open' and r4.target is not distinct from r.target and r4.kind = r.kind and coalesce(r4.ref, 0) = coalesce(r.ref, 0))
+    ), '[]'::jsonb);
+end $$;
+-- p_action : 'dismiss' (rien à faire), 'remove' (supprime le commentaire, ou remet la séance en « Amis et clubs »),
+-- 'suspend' (retire aussi : profil public coupé 30 jours, plus de commentaires chez les inconnus). Tous les signalements identiques sont clos.
+create or replace function public.mod_action(p_report bigint, p_action text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare r public.reports;
+begin
+  if not public.is_admin() then raise exception 'not_allowed'; end if;
+  if p_action not in ('dismiss', 'remove', 'suspend') then raise exception 'bad_data'; end if;
+  select * into r from public.reports where id = p_report;
+  if r.id is null then raise exception 'gone'; end if;
+  if p_action in ('remove', 'suspend') then
+    if r.kind = 'comment' then delete from public.comments where id = r.ref; end if;
+    if r.kind = 'post' then update public.feed set data = data || '{"v":"a"}' where id = r.ref and data ->> 'v' = 'p'; end if;
+    if r.kind = 'profile' and p_action = 'remove' then update public.profiles set handle = null, pub = false where id = r.target; end if;
+  end if;
+  if p_action = 'suspend' then
+    update public.profiles set pub = false, pub_ban_until = now() + interval '30 days' where id = r.target;
+    update public.feed set data = data || '{"v":"a"}' where user_id = r.target and data ->> 'v' = 'p';
+  end if;
+  update public.reports set status = case when p_action = 'dismiss' then 'dismissed' else 'done' end, handled_at = now()
+    where status = 'open' and target is not distinct from r.target and kind = r.kind and coalesce(ref, 0) = coalesce(r.ref, 0);
+  delete from public.reports where status <> 'open' and handled_at < now() - interval '1 year';   -- gardés un an après traitement
+end $$;
+
+revoke execute on function public.is_admin(), public.report_item(text, bigint, uuid, text), public.public_profile(uuid), public.my_follows(),
+  public.mod_queue(), public.mod_action(bigint, text) from public, anon, authenticated;
+grant execute on function public.is_admin(), public.report_item(text, bigint, uuid, text), public.public_profile(uuid), public.my_follows(),
+  public.mod_queue(), public.mod_action(bigint, text), public.public_extras(bigint[]), public.add_comment(bigint, text),
+  public.set_public(boolean, boolean, text, boolean) to authenticated;

@@ -6,7 +6,7 @@ import { commentsHTML, momentCard, reactBar, visChip, workedFigure } from './fee
 import { NUDGE_DAYS, agoTxt, duelHTML, duelProposals, duelPropsHTML, friendChallengeRows, friendsOnly, idleDays, nameOf, onlineCard, openFriendChallenges, recruitHTML } from './friends.ts';
 import { go } from './main.ts';
 import { compressPhoto } from './progress.ts';
-import { feedChips, feedSrc, followBtn, pubFeedHTML } from './public.ts';
+import { PUB, PUB_PHOTOS, feedChips, feedSrc, followBtn, pubFeedHTML } from './public.ts';
 import { actWeekDays, emblem, rankOf } from './rank.ts';
 import { render } from './render.ts';
 import { shortGroup } from './session.ts';
@@ -135,17 +135,20 @@ export function postCard(e, c, me, opts: any = {}) {
   const fig = groups.length ? workedFigure(groups) : '';
   const ex = (Array.isArray(d.ex) ? d.ex : []).filter((x) => typeof x === 'string');
   return `<article class="card am-post" id="post-${e.id}">
-    <div class="am-post-h">${avatar(e.user_id, who, mine)}<span class="grow"><b>${mine ? 'Toi' : esc(who)}</b><small>${opts.pub ? `@${esc(opts.pub.handle)} · ` : ''}${agoTxt(e.created_at)}</small></span>${opts.pub ? followBtn(e.user_id, opts.pub.following) : ''}
+    <div class="am-post-h">${opts.pub ? `<button class="pub-who grow" data-action="pub-profile" data-id="${esc(e.user_id)}">${avatar(e.user_id, who, mine)}<span class="grow"><b>${mine ? 'Toi' : esc(who)}</b><small>@${esc(opts.pub.handle)} · ${agoTxt(e.created_at)}</small></span></button>`
+      : `${avatar(e.user_id, who, mine)}<span class="grow"><b>${mine ? 'Toi' : esc(who)}</b><small>${agoTxt(e.created_at)}</small></span>`}${opts.pub ? followBtn(e.user_id, opts.pub.following) : ''}
       ${along ? `<span class="am-together">${ic('users')}Avec ${esc(along === 'Toi' ? 'toi' : along)}</span>` : ''}${mine && d.u ? visChip(e) : ''}</div>
     <div class="am-head${fig ? ' with-fig' : ''}"><div class="grow"><h3>${esc(d.n || (e.kind === 'cardio' ? 'Cardio' : 'Séance'))}</h3>
     ${groups.length ? `<div class="am-mus"><small>${esc([...new Set<any>(groups.map(shortGroup))].join(' · '))}</small></div>` : ''}
     <p class="am-line">${stats.join(' · ')}</p></div>${fig}</div>
     ${rn.length ? `<div class="am-rec">${ic('trophy')}<span><b>Nouveau record</b> · ${esc(rn[0])}${rn.length > 1 ? ` et ${rn.length - 1} autre${rn.length > 2 ? 's' : ''}` : ''}</span></div>` : ''}
-    ${d.ph ? `<div class="am-photo" data-ph="${esc(feedPhotoPath(e.user_id, d.u))}" role="img" aria-label="Photo de la séance de ${esc(mine ? 'toi' : who)}"></div>` : ''}
+    ${d.ph && opts.pub && !mine && !PUB_PHOTOS.has(feedPhotoPath(e.user_id, d.u)) ? `<button class="am-photo-tap" data-action="pub-photo" data-ph="${esc(feedPhotoPath(e.user_id, d.u))}">${ic('camera')}Voir la photo</button>`
+      : d.ph ? `<div class="am-photo" data-ph="${esc(feedPhotoPath(e.user_id, d.u))}" role="img" aria-label="Photo de la séance de ${esc(mine ? 'toi' : who)}"></div>` : ''}
     ${!mine && e.kind === 'session' && ex.length ? `<button class="tinted mini with-ic am-do" data-action="post-do" data-id="${e.id}">${ic('play')}Faire cette séance</button>` : ''}
     ${reactBar(e, c, me)}
     ${commentsHTML(e, c, me)}
     ${mine && d.u ? `<button class="plain mini am-unpost" data-action="fr-unpost" data-id="${esc(d.u)}">Retirer du fil</button>` : ''}
+    ${opts.pub && !mine ? `<button class="plain mini am-report" data-action="pub-report" data-k="post" data-id="${e.id}">Signaler</button>` : ''}
   </article>`;
 }
 /** « Tom a réagi », « Tom et Léa ont réagi », « Tom et toi avez réagi », « Tu as réagi ». */
@@ -194,7 +197,9 @@ export async function loadFeedPhotos(root = document) {
     } catch (e) { el.classList.add('gone'); }
   }
   const c = cloudCache();
-  if (c?.feed) feedCachePrune(c.feed.filter((e) => e.data?.ph).map((e) => feedPhotoPath(e.user_id, e.data.u))).catch(() => {});
+  // les photos publiques ouvertes restent aussi en cache tant que leur séance est affichée
+  const pubRows = [...(PUB.follow?.rows || []), ...(PUB.discover?.rows || [])];
+  if (c?.feed) feedCachePrune([...c.feed, ...pubRows].filter((e) => e.data?.ph).map((e) => feedPhotoPath(e.user_id, e.data.u))).catch(() => {});
 }
 /** Photo prise sur l'écran de fin de séance : envoyée, puis la ligne du fil est marquée « avec photo ». */
 export async function addSessionPhoto(file, u) {

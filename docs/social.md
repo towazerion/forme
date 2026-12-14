@@ -152,7 +152,7 @@ Au-delà (~50 000 à 100 000) :
 
 Vue d'ensemble de toute l'app (pas seulement le social) : [`a-faire.md`](a-faire.md).
 
-1. ~~**Modération des commentaires**~~ : filtre de mots et règles d'âge faits en v0.9.49 (reste : un outil pour traiter les signalements).
+1. ~~**Modération des commentaires**~~ : filtre de mots et règles d'âge faits en v0.9.49, écran de modération en v0.9.50.
 3. **Bilan de l'année** partageable (façon « Year in Sport ») ; le bilan du mois est une carte depuis v0.9.14.
 4. **Lancer une série à deux** de façon explicite (invitation, comme Duolingo) si les séries automatiques avec tout le monde font trop de bruit.
 5. **Notifications push** (la cloche dans l'app existe depuis v0.9.16) : demande un service de notifications push.
@@ -178,7 +178,15 @@ Le fil public (suivre des influenceurs, rejoindre une communauté) se **prépare
   - **filtre de mots** (`banned_words`, illisible par l'API, `clean_text()`) : appliqué à tous les commentaires, amis compris (`bad_words`) ; la liste se complète dans l'éditeur SQL ;
   - **photos de séance** : lisibles seulement par qui voit la ligne (`can_read_photo`), ce qui règle aussi la photo d'une séance passée en « Moi ».
 - Dans l'app (visible quand l'interrupteur sera mis) : « Amis / Abonnements / Découvrir » sous le Fil pour les 18 ans et plus, profils à suivre, bouton Suivre sur chaque séance publique, réglage « Profil public » dans Profil › Compte, « Public » dans la visibilité des séances.
-- **Reste avant l'ouverture** : fiche d'un profil public (ses séances, abonnés), liste de mes abonnés, traitement des signalements (outil pour l'éditeur), conditions d'utilisation et page de confidentialité (contenu d'utilisateurs, signalement, contact), mesure de la bande passante (photos publiques), puis `CLOUD.publicFeed = true`.
+- **Fait en v0.9.50** (SQL installé le 14 décembre) :
+  - `public_profile(id)` : fiche d'un profil public (prénom, @nom, abonnés, abonnements, m28, ws, séances « Public » des 30 derniers jours ; jamais de charges) ; `my_follows()` : mes abonnés et abonnements ;
+  - `report_item(kind, ref, target, reason)` : signaler un commentaire, une séance ou un profil (le serveur retrouve l'auteur, doublons ignorés, 10 par jour) ; `reports` gagne `kind`, `ref`, `status`, `handled_at` ; les signalements traités sont effacés au bout d'un an ;
+  - modération : table `admins` (illisible par l'API), `is_admin()`, `mod_queue()`, `mod_action(id, 'dismiss' | 'remove' | 'suspend')`. Suspendre = profil public coupé 30 jours (`pub_ban_until`), séances publiques remises en « Amis et clubs », plus de commentaires chez les inconnus. Un commentaire signalé par 3 personnes est caché du fil public en attendant ;
+  - app : fiche profil (toucher le nom sur une séance publique), « Abonnés et abonnements » dans Profil › Compte, « Signaler » sous une séance publique, ligne « Modération » dans Profil › Compte pour les modérateurs ;
+  - `public/conditions.html` (conditions d'utilisation) et `confidentialite.html` (signalements, âge 18+, profil public) ; lien depuis Profil › Compte et depuis le réglage « Profil public ».
+- **Devenir modérateur** : dans l'éditeur SQL de Supabase, `insert into public.admins select id from auth.users where email = '<ton e-mail>';`.
+- **Bande passante (mesurée le 14 décembre)** : sortie réelle du mois ~29 Mo pour tout le projet. Une ouverture de Découvrir = `public_feed` (30 lignes, ~13 Ko brut) + `public_people` (~2 Ko) + `public_extras` (~10 à 25 Ko), soit ~10 Ko compressés, gardés 2 minutes. Les photos (~150 à 300 Ko) ne sont téléchargées que sur « Voir la photo » puis gardées sur le téléphone. Ordre de grandeur : ~1 Mo par mois et par utilisateur pour le texte, ~30 Mo s'il ouvre 5 photos par jour. Avec l'offre gratuite (5 Go), ~150 utilisateurs publics très actifs ; offre payante (250 Go) ~8 000. Prochaine marche si besoin : une miniature (~40 Ko) pour le fil public.
+- **Pour ouvrir** : se mettre modérateur, tester avec deux comptes adultes (profil public, suivre, commenter, signaler, modérer), puis `CLOUD.publicFeed = true` dans `js/cloud.ts`.
 
 ## Inspirations (étude du 13 décembre 2026)
 

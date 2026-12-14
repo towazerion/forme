@@ -1,10 +1,10 @@
 import { FRIEND_WEEKS, avatar, reactedTxt, weeksOf } from './amis.ts';
 import { isCardio } from './cardio.ts';
-import { cloudCache, cloudMsg, cloudPut, cloudQueue, cloudReport, cloudRpc, cloudState, cloudUser } from './cloud.ts';
+import { cloudCache, cloudMsg, cloudPut, cloudQueue, cloudRpc, cloudState, cloudUser } from './cloud.ts';
 import { $, MUSCLES, S, UI, bodySvg, dk, esc, muscleColor, newExercise, nextTemplate, tplById, uid, weekStart } from './core.ts';
 import { ACTIONS_FRIENDS, CHEERS, agoTxt, busy, duelProposals, nameOf, shareOn } from './friends.ts';
 import { go } from './main.ts';
-import { myPub, pubOn } from './public.ts';
+import { myPub, pubOn, reportItem } from './public.ts';
 import { emblem, rankOf } from './rank.ts';
 import { render } from './render.ts';
 import { startSession } from './session.ts';
@@ -210,7 +210,7 @@ export const ACTIONS_FEEDLIFE = {
     const id = +el.dataset.id, x = (cloudCache()?.comments || []).find((y) => y.id === id);
     if (!x || !confirm('Signaler ce commentaire à l\'équipe de Forme ? Il disparaîtra de ton fil.')) return;
     const o = cloudState(); o.cmHidden = [...(o.cmHidden || []), id].slice(-200); cloudPut(o); render();
-    try { await cloudReport(x.user_id, null, `commentaire : ${cleanStr(x.body, 150)}`); toast('Signalé, merci'); } catch (e) { toast(cloudMsg(e)); }
+    try { await reportItem('comment', id, null, `commentaire : ${cleanStr(x.body, 150)}`); toast('Signalé, merci'); } catch (e) { toast(cloudMsg(e)); }
   },
   'post-vis': async (el) => {
     const u = el.dataset.id, c = cloudCache(), me = cloudUser()?.id, e = c?.feed.find((x) => x.user_id === me && x.data?.u === u);

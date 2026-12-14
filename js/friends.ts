@@ -8,7 +8,7 @@ import { mountLumi } from './fx.ts';
 import { lumi } from './home.ts';
 import { renderOnboard } from './main.ts';
 import { PDB, setPhotos } from './progress.ts';
-import { isPubEvent, myPub, pubCheer, pubOn, pubSettingsHTML } from './public.ts';
+import { isPubEvent, modLineHTML, myPub, pubCheer, pubOn, pubSettingsHTML } from './public.ts';
 import { emblem, rankOf } from './rank.ts';
 import { render } from './render.ts';
 import { CH_TYPES, activeDuel, addChallenge, appUrl, chGoal, chPeriodTxt, chVal, challengeState, cleanStr, isDay, myName, openShareLink, parseChallenge, readLink, social } from './social.ts';
@@ -451,7 +451,7 @@ export function openHealthAsk() {
     <button class="primary block" data-action="health-yes">Oui, les sauvegarder</button>
     <button class="tinted block" data-action="health-no" style="margin-top:8px">Non, les garder sur ce téléphone</button>
     <button class="plain block" data-action="sheet-close" style="margin-top:6px">Plus tard</button>
-    <a class="small acc-privacy" href="confidentialite.html" target="_blank" rel="noopener">Règles de confidentialité</a>`;
+    <span class="small acc-privacy"><a href="confidentialite.html" target="_blank" rel="noopener">Confidentialité</a> · <a href="conditions.html" target="_blank" rel="noopener">Conditions d'utilisation</a></span>`;
   showSheet();
 }
 export function setHealth(on) {
@@ -489,7 +489,7 @@ export function syncLine() {
 export function accountHTML(extra = '') {
   if (!cloudUser()) return `<p class="small muted" style="margin-bottom:10px">Un compte sauvegarde tes données et te permet de t'entraîner avec tes amis. Sans compte, tout reste sur ce téléphone.</p>
     <button class="primary block" data-action="fr-signin">Créer mon compte ou me connecter</button>
-    <a class="small acc-privacy" href="confidentialite.html" target="_blank" rel="noopener">Règles de confidentialité</a>`;
+    <span class="small acc-privacy"><a href="confidentialite.html" target="_blank" rel="noopener">Confidentialité</a> · <a href="conditions.html" target="_blank" rel="noopener">Conditions d'utilisation</a></span>`;
   const o = cloudState(), p = o.profile || {};
   return `<div class="acc-line"><span class="small muted">E-mail</span><b>${esc(cloudUser().email || '')}</b></div>
     <label class="field" style="margin-top:8px"><span>Pseudo (visible par tes amis)</span><input data-cloud="name" maxlength="20" value="${esc(p.name || '')}"></label>
@@ -498,6 +498,7 @@ export function accountHTML(extra = '') {
     <div class="acc-vis"><span><b>Qui voit tes nouvelles séances</b><small>Chacune peut aussi passer en « Moi » depuis le fil.</small></span>
       <div class="seg mini portion-mode" role="group" aria-label="Qui voit tes nouvelles séances">${[['a', 'Amis et clubs'], ['f', 'Amis'], ...(pubOn() && myPub().pub ? [['p', 'Public']] : [])].map(([k, l]) => `<button class="${defaultVis() === k ? 'on' : ''}" aria-pressed="${defaultVis() === k}" data-action="acc-vis" data-k="${k}">${l}</button>`).join('')}</div></div>
     ${pubSettingsHTML()}
+    ${modLineHTML()}
     <label class="switch-row" style="margin-top:8px"><span><b>Publier mes moments</b><small>Nouveau rang, séries de semaines : une ligne dans le fil de tes amis.</small></span><input type="checkbox" class="switch" data-cloud="moments" ${momentsOn() ? 'checked' : ''}></label>
     <label class="switch-row" style="margin-top:8px"><span><b>Proposer une photo après la séance</b><small>Facultative, vue seulement par tes amis.</small></span><input type="checkbox" class="switch" data-cloud="photo" ${S.settings.feedPhoto !== false ? 'checked' : ''}></label>
     ${syncLine()}
@@ -505,7 +506,7 @@ export function accountHTML(extra = '') {
     ${hasSecret() || healthOk() !== null ? `<label class="switch-row" style="margin-top:8px"><span><b>Sauvegarder mon cycle</b><small>Données de santé : jamais montrées à tes amis.</small></span><input type="checkbox" class="switch" data-cloud="health" ${healthOk() ? 'checked' : ''}></label>` : ''}
     ${o.vaultLocked ? '<button class="tinted block" data-action="rc-enter" style="margin-top:8px">Entrer mon ancien code de récupération</button>' : ''}
     ${extra}
-    <a class="small acc-privacy" href="confidentialite.html" target="_blank" rel="noopener">Règles de confidentialité</a>
+    <span class="small acc-privacy"><a href="confidentialite.html" target="_blank" rel="noopener">Confidentialité</a> · <a href="conditions.html" target="_blank" rel="noopener">Conditions d'utilisation</a></span>
     <button class="plain block" data-action="acc-out" style="margin-top:8px">Me déconnecter</button>
     <button class="plain block danger-text" data-action="acc-del">Supprimer mon compte</button>`;
 }
