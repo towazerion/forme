@@ -130,7 +130,7 @@ export function onlineHomeLine() {
   const nud = c.nudges.filter((n) => (n.kind || 'nudge') === 'nudge' && n.to_user === me && Date.parse(n.created_at) > seen);
   const chs = c.cheers.filter((x) => x.to_user === me && Date.parse(x.created_at) > seen);
   const today = dk(), fr = friendsOnly(c);
-  const trained = [...new Set<any>(c.feed.filter((e) => e.user_id !== me && String(e.created_at).slice(0, 10) === today && ['session', 'cardio'].includes(e.kind)).map((e) => e.user_id))].map((id) => nameOf(id, c));
+  const trained = [...new Set<any>(c.feed.filter((e) => e.user_id !== me && dk(new Date(e.created_at)) === today && ['session', 'cardio'].includes(e.kind)).map((e) => e.user_id))].map((id) => nameOf(id, c));
   const names = (arr) => (arr.length === 1 ? arr[0] : arr.length === 2 ? `${arr[0]} et ${arr[1]}` : `${arr[0]}, ${arr[1]} et ${arr.length - 2} autre${arr.length > 3 ? 's' : ''}`);
   let txt = '', icn = 'users';
   const duo = duoInvites(c, me)[0];

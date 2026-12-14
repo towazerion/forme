@@ -2952,6 +2952,14 @@ button.link { background: none; color: var(--brand); font-weight: 650; min-heigh
 .lv-seg button { min-height: 40px; padding: 8px 4px; font-weight: 680; }
 .lv-seg button.on { background: var(--brand-grad); color: var(--ink-on); }
 .rank-chip.lv-none b { color: var(--muted); }
-.ag-pause { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--hair); }
+.ag-pause { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.ag-pause .plain { padding: 4px 8px; font-size: 13px; }
+/* v0.9.56 : niveau sur 6 mois */
+.lv-note.warn { color: var(--text); }
+.lv-note.warn .ic { color: #ff9f0a; }
+.lv-warn { color: #ff9f0a; }
+.lv-row small.lv-exp { color: #ff9f0a; }
+.lv-best { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13.5px; color: var(--muted); }
+.lv-best b { color: var(--text); }
 .pub-lv { display: inline-flex; align-items: center; gap: 8px; margin: 6px 0 0; font-size: 13.5px; color: var(--muted); }
 .pub-lv b { color: var(--text); }

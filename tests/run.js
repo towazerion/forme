@@ -844,8 +844,9 @@ test('niveau de force (v0.9.55) : familles, repères selon le poids, jamais en b
   T.S.sessions.push(mkSet(day(1), 'Développé couché haltères', 25, 8));
   expect(T.levelState().fams.find((f) => f.k === 'push').ex, 'Développé couché barre', 'haltères (par main) comparés en équivalent barre');
   expect(T.levelKeep(), true, 'premier niveau gardé');
-  T.S.sessions = [];
-  expect(T.levelState().t, 2, 'il ne redescend jamais');
+  const keep = T.S.sessions; T.S.sessions = [];
+  expect([T.levelState().t, T.levelState().best], [-1, 2], 'sans séance sur 6 mois : le niveau retombe, le meilleur reste');
+  T.S.sessions = keep;
   expect([T.levelForFriends(), T.levelForPublic()], [undefined, null], 'rien de montré par défaut');
   T.S.settings.lvlShow = 'friends'; expect([T.levelForFriends(), T.levelForPublic()], [2, null], 'amis seulement');
   T.S.settings.lvlShow = 'all'; expect(T.levelForPublic(), 2, 'tout le monde');
@@ -855,6 +856,30 @@ test('niveau de force (v0.9.55) : familles, repères selon le poids, jamais en b
   expect(T.levelView().includes('lv-show ask'), true, 'le choix est demandé, rien de coché');
   T.S.sessions = sess; T.S.settings.seasonStart = day(20); T.S.settings.perWeek = 3; delete T.S.settings.oldRank;
   expect([T.keepOldRank(), T.S.settings.oldRank >= 0, T.keepOldRank()], [true, true, false], 'ancien rang gardé une fois, en badge');
+});
+test('niveau de force sur 6 mois (v0.9.56) : fenêtre, pauses, poids du jour, alerte avant une baisse', () => {
+  T.S.settings.profile = { sex: 'm', age: 30 };
+  T.S.weights = [{ date: day(400), kg: 80 }];
+  T.S.sessions = [mkSet(day(30), 'Squat barre', 100, 5), mkSet(day(170), 'Développé couché barre', 80, 5), mkSet(day(175), 'Tractions', 0, 8)];
+  let L = T.levelState();
+  expect([L.t, L.dropTo], [2, 1], 'Or aujourd\'hui, mais le couché et les tractions sortent des 6 mois dans moins de 3 semaines');
+  expect(T.levelWarn(L).includes('refais'), true, 'on dit quelle série refaire');
+  expect(L.fams.find((f) => f.k === 'legs').drop, false, 'le squat récent n\'est pas menacé');
+  T.S.sessions[1].date = day(200); T.S.sessions[2].date = day(200);
+  expect(T.levelState().t, 1, 'plus de 6 mois : seul le squat compte (Argent)');
+  T.S.sessions[0].date = day(200);
+  expect(T.levelState().t, -1, 'plus rien dans les 6 mois');
+  T.S.settings.rankPauses = [{ s: day(60), e: day(20) }];
+  expect(T.levelState().t, 2, 'les semaines de pause ne comptent pas dans les 6 mois');
+  delete T.S.settings.rankPauses;
+  // poids du jour : un squat de 100 kg à 70 kg de poids de corps reste Or même si on pèse 90 kg aujourd'hui
+  T.S.weights = [{ date: day(12), kg: 70 }, { date: today, kg: 90 }];
+  T.S.sessions = [mkSet(day(5), 'Squat barre', 120, 5)];
+  expect(T.levelState().fams[0].t, 3, 'squat 120×5 à 70 kg : Platine, même à 90 kg aujourd\'hui');
+  // retrouvé ou nouveau
+  T.S.settings.lvl = { t: 1, best: 3 }; expect(T.levelKeep(), true, 'remonté');
+  expect([T.S.settings.lvl.t, T.S.settings.lvl.best], [3, 3], 'meilleur gardé');
+  T.S.settings.lvl = { t: 2 }; expect(T.levelBest(), 2, 'avant v0.9.56, lvl.t était le meilleur');
 });
 test('Profil : identité et rang, mon plan, programme, amis visibles ; badges dépliables ; réglages repliés (un seul ouvert)', () => {
   T.UI.setOpen = null; T.UI.badgesAll = false;
@@ -2438,9 +2463,9 @@ test('moments : rien ne part sans le choix explicite', () => {
   expect(T.postMoment({ kind: 'rank', lv: 2 }), false, 'par défaut :');
   T.S.settings.postMoments = true;
   expect(T.postMoment({ kind: 'rank', lv: 2 }), false, 'niveau pas montré : rien ne part');
-  T.S.settings.lvl = { t: 2, f: {} }; T.S.settings.lvlShow = 'friends';
+  const was = T.S.sessions; T.S.sessions = [mkSet(day(1), 'Tractions', 0, 8)]; T.S.settings.lvlShow = 'friends';
   expect(!!T.postMoment({ kind: 'rank', lv: 2 }), true, 'choisi :');
-  delete T.S.settings.lvl; delete T.S.settings.lvlShow;
+  T.S.sessions = was; delete T.S.settings.lvlShow;
   expect(T.cloudState().queue.some((q) => q.fn === 'post_event' || JSON.stringify(q).includes('"p_kind":"rank"')), true);
   cloudReset();
 });

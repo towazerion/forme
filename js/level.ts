@@ -1,6 +1,6 @@
 import { cloudPushSummary, cloudPut, cloudQueue, cloudState, cloudUser } from './cloud.ts';
-import { S, U, avg7, dk, esc, fromKg, kg, norm, round1, toKg } from './core.ts';
-import { RANK_TIERS, emblem, rankOf, rankState } from './rank.ts';
+import { S, U, addDays, avg7, dk, esc, fmtDate, fromKey, fromKg, kg, norm, toKg, weekStart } from './core.ts';
+import { RANK_TIERS, emblem, rankOf, rankState, weekPaused } from './rank.ts';
 import { BADGES } from './stats.ts';
 import { ic } from './ui.ts';
 
@@ -13,8 +13,11 @@ import { ic } from './ui.ts';
      comparée à ton poids. Les exercices au poids du corps comptent en répétitions.
    - Repères (rapport charge max / poids du corps, homme adulte) inspirés des barèmes de force courants ;
      femmes, plus de 40 ans et moins de 18 ans : repères abaissés.
-   - Le niveau global est celui de la majorité de tes familles (médiane basse). Il ne redescend jamais :
-     le meilleur atteint est gardé (S.settings.lvl).
+   - Le niveau global est celui de la majorité de tes familles (médiane basse).
+   - v0.9.56 : seules comptent les séries des 6 derniers mois, sans compter les semaines en pause (pause de
+     la série, maladie, grossesse, 12 semaines après la naissance) : le niveau peut redescendre si la force
+     n'est pas retrouvée. Chaque série est comparée au poids du corps du jour où elle a été faite. On prévient
+     3 semaines avant une baisse ; le meilleur niveau atteint reste affiché (S.settings.lvl.best).
    - Qui le voit : S.settings.lvlShow = 'none' | 'friends' | 'all' (demandé une fois, rien par défaut).
      Il ne dit ni ton poids ni tes charges : seulement le nom du niveau.
    La régularité reste suivie par la série de semaines (js/session.ts › streak) et ses pauses (js/rank.ts).
@@ -65,6 +68,29 @@ export function bodyKg() {
   const k = dk();
   return avg7(k) ?? [...(S.weights || [])].sort((a, b) => a.date.localeCompare(b.date)).pop()?.kg ?? null;
 }
+/** Poids du corps le jour d'une séance : moyenne des 7 jours avant, sinon la pesée d'avant, sinon la première d'après. */
+export function bodyKgAt(d) {
+  const a = avg7(d); if (a != null) return a;
+  const w = [...(S.weights || [])].sort((x, y) => x.date.localeCompare(y.date));
+  return w.filter((x) => x.date <= d).pop()?.kg ?? w[0]?.kg ?? null;
+}
+
+/* ---------- Fenêtre de 6 mois ---------- */
+export const LV_DAYS = 182;   // 6 mois
+export const LV_WARN = 21;    // on prévient 3 semaines avant une baisse
+const daysBetween = (a, b) => Math.round((fromKey(b).getTime() - fromKey(a).getTime()) / 864e5);
+/** Début de la fenêtre : 6 mois avant, reculé d'autant de semaines qu'il y a eu de pauses. */
+export function levelFrom(today = dk()) {
+  let from = addDays(today, -LV_DAYS);
+  for (let i = 0; i < 8; i++) {
+    let paused = 0;
+    for (let ws = weekStart(from); ws <= today; ws = addDays(ws, 7)) if (weekPaused(ws, addDays(ws, 6))) paused += 7;
+    const nf = addDays(today, -LV_DAYS - paused);
+    if (nf === from) break;
+    from = nf;
+  }
+  return from;
+}
 const repsCap = (n) => Math.min(12, Math.max(1, +n || 0));
 const e1 = (w, reps) => w * (1 + repsCap(reps) / 30);
 /** Meilleure performance d'un résultat : force max estimée (kg) ou reps au poids du corps. */
@@ -87,22 +113,26 @@ function place(v, thr: number[]) {
   return { t, pct: hi ? Math.max(0, Math.min(1, (v - lo) / (hi - lo))) : 1, next: hi ?? null, top: T.length - 1 };
 }
 
-export type FamState = { k: string, label: string, t: number, pct: number, ex: string, best: string, next: string, top: boolean };
-/** Calcul du niveau à partir de tout l'historique. */
-export function levelCalc(sessions = S.sessions) {
-  const bw = bodyKg();
-  const per: Record<string, { t: number, pct: number, ex: string, best: string, next: string, top: boolean }> = {};
+export type FamState = { k: string, label: string, t: number, pct: number, ex: string, best: string, next: string, top: boolean, d: string, exp: string, drop?: boolean };
+/** Calcul du niveau sur les 6 derniers mois (hors pauses). */
+export function levelCalc(sessions = S.sessions, today = dk()) {
+  const bw = bodyKg(), from = levelFrom(today), span = daysBetween(from, today);
+  sessions = sessions.filter((s) => s.date >= from && s.date <= today);
+  const per: Record<string, { t: number, pct: number, ex: string, best: string, next: string, top: boolean, d: string, exp: string }> = {};
   for (const F of FAMS) {
     const sc = lvScale(F.up);
     let pick = null;
-    const seen: Record<string, { v: number, w: number, n: number, reps: number, bw: boolean, f: number, inc: number }> = {};
+    const seen: Record<string, { v: number, r: number, w: number, n: number, reps: number, bw: boolean, f: number, inc: number, at: number, d: string }> = {};
     for (const s of sessions) for (const r of s.results || []) {
       const m = LV_EX[norm(r.name)];
       if (!m || m[0] !== F.k) continue;
       const b = bestOf(r, m[2]);
       if (!b) continue;
+      const at = m[2] ? 0 : bodyKgAt(s.date);   // le poids du jour de la série
+      if (!m[2] && !at) continue;
+      const rr = m[2] ? b.v : (b.v * m[1]) / at;
       const cur = seen[r.name];
-      if (!cur || b.v > cur.v) seen[r.name] = { ...b, reps: repsCap(r.reps), bw: !!m[2], f: m[1], inc: /haltère/i.test(r.name) ? 2 : 2.5 };
+      if (!cur || rr > cur.r) seen[r.name] = { ...b, r: rr, reps: repsCap(r.reps), bw: !!m[2], f: m[1], inc: /haltère/i.test(r.name) ? 2 : 2.5, at, d: s.date };
     }
     for (const [name, x] of Object.entries(seen)) {
       let p;
@@ -112,43 +142,48 @@ export function levelCalc(sessions = S.sessions) {
         p.best = `${x.v} reps`;
         p.nextTxt = p.next ? `${Math.ceil(p.next / x.f)} reps` : '';
       } else {
-        if (!bw) continue;   // sans pesée, pas de rapport au poids
         const thr = F.thr.map((n) => n * sc);
-        p = place((x.v * x.f) / bw, thr);
-        const need = p.next ? (p.next * bw) / x.f : 0;   // force max à atteindre sur cet exercice
+        p = place(x.r, thr);
+        const need = p.next ? (p.next * (bw || x.at)) / x.f : 0;   // force max à atteindre sur cet exercice, au poids d'aujourd'hui
         const w = need ? Math.ceil(fromKg(need / (1 + x.reps / 30)) / x.inc) * x.inc : 0;
         p.best = `${kg(x.w)} ${U()} × ${x.n}`;
         p.nextTxt = w ? `${kg(w)} ${U()} × ${x.reps}` : '';
       }
       const score = p.t + p.pct;
-      if (!pick || score > pick.score) pick = { score, t: p.t, pct: p.pct, ex: name, best: p.best, next: p.nextTxt, top: !p.next };
+      if (!pick || score > pick.score) pick = { score, t: p.t, pct: p.pct, ex: name, best: p.best, next: p.nextTxt, top: !p.next, d: x.d };
     }
-    if (pick) per[F.k] = { t: pick.t, pct: pick.pct, ex: pick.ex, best: pick.best, next: pick.next, top: pick.top };
+    if (pick) per[F.k] = { t: pick.t, pct: pick.pct, ex: pick.ex, best: pick.best, next: pick.next, top: pick.top, d: pick.d, exp: addDays(pick.d, span + 1) };
   }
   const fams: FamState[] = FAMS.filter((F) => per[F.k]).map((F) => ({ k: F.k, label: F.label, ...per[F.k] }));
   const ts = fams.map((f) => f.t).sort((a, b) => a - b);
   const t = ts.length ? ts[Math.floor((ts.length - 1) / 2)] : -1;
   // avancée globale : part des familles déjà au niveau suivant, plus l'avancée de celles qui y vont
   const pct = t < 0 || t >= LV_MAX ? (t >= LV_MAX ? 1 : 0) : fams.reduce((n, f) => n + (f.t > t ? 1 : f.t === t ? f.pct : 0), 0) / Math.max(1, fams.length);
-  return { t, pct, fams, bw, needWeight: !bw && sessions.some((s) => (s.results || []).some((r) => { const m = LV_EX[norm(r.name)]; return m && !m[2]; })) };
+  return { t, pct, fams, bw, from, needWeight: !bw && sessions.some((s) => (s.results || []).some((r) => { const m = LV_EX[norm(r.name)]; return m && !m[2]; })) };
 }
 
-/** Le niveau affiché : jamais en dessous du meilleur atteint. */
-export function levelState(sessions = S.sessions) {
-  const c = levelCalc(sessions), peak = S.settings.lvl || { t: -1, f: {} };
-  const t = Math.max(c.t, peak.t ?? -1);
-  const fams = c.fams.map((f) => { const pk = peak.f?.[f.k] ?? -1; return pk > f.t ? { ...f, t: pk, pct: 0 } : f; });
-  return { ...c, t, pct: t > c.t ? 0 : c.pct, fams };
+/** Le meilleur niveau jamais atteint (avant v0.9.56, lvl.t était déjà ce meilleur). */
+export const levelBest = () => { const l = S.settings.lvl; return l ? (l.best ?? l.t ?? -1) : -1; };
+/** Le niveau d'aujourd'hui, le meilleur atteint, et ce qui baissera dans 3 semaines faute de séance. */
+export function levelState(sessions = S.sessions, today = dk()) {
+  const c = levelCalc(sessions, today), later = levelCalc(sessions, addDays(today, LV_WARN));
+  const fams = c.fams.map((f) => { const l = later.fams.find((x) => x.k === f.k); return { ...f, drop: !l || l.t < f.t }; });
+  return { ...c, fams, best: Math.max(c.t, levelBest()), dropTo: later.t < c.t ? later.t : null };
 }
-/** Garde le meilleur niveau atteint (après une séance). Rend true si le niveau global a monté. */
+/** Retient le niveau du jour et le meilleur atteint. Rend true si le niveau global a monté. */
 export function levelKeep() {
-  const c = levelCalc(), peak = S.settings.lvl || { t: -1, f: {} };
-  const f = { ...(peak.f || {}) };
-  for (const x of c.fams) f[x.k] = Math.max(f[x.k] ?? -1, x.t);
-  const t = Math.max(peak.t ?? -1, c.t);
-  const up = t > (peak.t ?? -1);
-  S.settings.lvl = { t, f };
+  const c = levelCalc(), prev = S.settings.lvl || { t: -1 };
+  const best = Math.max(levelBest(), c.t);
+  const up = c.t > (prev.t ?? -1);
+  S.settings.lvl = { t: c.t, best };
   return up;
+}
+/** Le texte d'alerte : quelle série refaire, avant quand, pour garder son niveau. */
+export function levelWarn(L = levelState()) {
+  if (L.dropTo == null) return '';
+  const f = L.fams.filter((x) => x.drop).sort((a, b) => a.exp.localeCompare(b.exp))[0];
+  if (!f) return '';
+  return `Pour garder ${LV_NAMES[L.t]}, refais ${esc(f.best)} (${esc(f.ex.toLowerCase())}) avant le ${fmtDate(f.exp, { day: 'numeric', month: 'long' })}.`;
 }
 export const levelName = (t) => (t >= 0 ? LV_NAMES[Math.min(LV_MAX, t)] : 'Pas encore de niveau');
 
@@ -198,7 +233,7 @@ export function oldRankBadge() {
 
 /* ---------- Écrans ---------- */
 const famRow = (f: FamState) => `<div class="lv-row">${emblem(f.t, 40)}<span class="grow"><b>${esc(f.label)}</b>
-  <small>${esc(f.ex)} · ${esc(f.best)}</small>
+  <small>${esc(f.ex)} · ${esc(f.best)}</small>${f.drop ? `<small class="lv-exp">compte jusqu'au ${fmtDate(f.exp, { day: 'numeric', month: 'long' })}</small>` : ''}
   ${f.top ? '<small>Tout en haut</small>' : `<span class="bar"><i style="width:${Math.round(f.pct * 100)}%"></i></span><small>${LV_NAMES[f.t + 1]} : ${esc(f.next)}</small>`}</span>
   <span class="lv-pill">${LV_NAMES[f.t]}</span></div>`;
 
@@ -213,8 +248,9 @@ export function levelCard() {
   const L = levelState(), cur = L.t;
   // le prochain pas utile : la famille la plus en retard (celle qui retient le niveau global)
   const lag = L.fams.filter((f) => !f.top).sort((a, b) => a.t - b.t || a.pct - b.pct)[0];
-  const sub = cur < 0 ? (L.needWeight ? 'Note ton poids pour le calculer' : 'Il apparaît après tes premières séances')
-    : lag ? `${esc(lag.label)} : ${esc(lag.next)} pour ${LV_NAMES[lag.t + 1]}` : 'Tout en haut';
+  const warn = levelWarn(L);
+  const sub = cur < 0 ? (L.needWeight ? 'Note ton poids pour le calculer' : L.best >= 0 ? `Meilleur : ${LV_NAMES[L.best]}. Il revient avec tes prochaines séances` : 'Il apparaît après tes premières séances')
+    : warn ? `<span class="lv-warn">${warn}</span>` : lag ? `${esc(lag.label)} : ${esc(lag.next)} pour ${LV_NAMES[lag.t + 1]}` : 'Tout en haut';
   return `<button class="card p-rank-card" data-action="rank-open" aria-label="Voir mon niveau de force">${emblem(Math.max(0, cur), 60, cur < 0 ? 'off' : '')}
     <span class="grow"><span class="sub">Niveau de force</span><b>${levelName(cur)}</b>${cur >= 0 && cur < LV_MAX ? `<span class="bar"><i style="width:${Math.round(L.pct * 100)}%"></i></span>` : ''}
       <span class="small muted">${sub}</span></span>${ic('chevR', 'chev')}</button>`;
@@ -245,19 +281,20 @@ export function levelView() {
     <div class="rank-name">${levelName(cur)}</div>
     <div class="sub">${sub}</div>
     ${cur >= 0 && cur < LV_MAX ? `<div class="bar rank-bar" style="margin:14px 0 4px"><i style="width:${Math.round(L.pct * 100)}%"></i></div>` : ''}
-    <div class="lv-note">${ic('shield')}<span>Il ne redescend jamais : une pause, une blessure ou une grossesse ne te font rien perdre.</span></div>
+    ${levelWarn(L) ? `<div class="lv-note warn">${ic('clock')}<span>${levelWarn(L)}</span></div>` : ''}
+    ${L.best > cur ? `<div class="lv-best">${emblem(L.best, 26)}<span>Meilleur niveau atteint : <b>${LV_NAMES[L.best]}</b></span></div>` : ''}
     ${showChoice()}
   </div>
   <div class="card">
     <h2 style="margin-bottom:4px">Tes mouvements</h2>
-    <p class="small muted" style="margin:0 0 6px">Ta meilleure série de chaque famille, comparée à des repères pour ton poids${L.bw ? ` (${kg(round1(fromKg(L.bw)))} ${U()})` : ''}, ton âge et ton sexe.</p>
+    <p class="small muted" style="margin:0 0 6px">Ta meilleure série de chaque famille sur les 6 derniers mois, comparée à des repères pour ton poids du moment, ton âge et ton sexe.</p>
     ${L.fams.length ? L.fams.map(famRow).join('') : '<p class="empty">Pas encore de mouvement compté.</p>'}
     ${FAMS.filter((F) => !L.fams.some((f) => f.k === F.k)).length ? `<p class="small muted" style="margin-top:8px">Pas encore compté : ${FAMS.filter((F) => !L.fams.some((f) => f.k === F.k)).map((F) => F.label.toLowerCase()).join(', ')}.</p>` : ''}
   </div>
   <div class="card">
     <h2 style="margin-bottom:12px">Les niveaux</h2>
     <div class="ladder">${LV_NAMES.map((x, i) => `<div class="rung ${i === cur ? 'cur' : i > cur ? 'locked' : ''}">${emblem(i, 46)}<span>${x}</span></div>`).join('')}</div>
-    <p class="small muted" style="margin-top:10px">Ton niveau est celui de la majorité de tes familles de mouvements. Pas de points ni de saison : il monte quand tu deviens plus fort. Ta régularité, elle, se voit dans ta série de semaines.</p>
+    <p class="small muted" style="margin-top:10px">Ton niveau est celui de la majorité de tes familles de mouvements. Il compte tes 6 derniers mois : il monte quand tu deviens plus fort, et redescend seulement si tu ne retrouves pas ta force. Les semaines de pause, de maladie ou de grossesse ne comptent pas dans ces 6 mois.</p>
   </div>
   ${old >= 0 ? `<div class="card soft row nowrap">${emblem(old, 40)}<span class="grow"><b>Ancien rang : ${RANK_TIERS[old].name}</b><br><span class="small muted">Le rang d'avant est devenu un badge : il reste dans tes badges.</span></span></div>` : ''}`;
 }
@@ -269,7 +306,7 @@ export function levelGainHTML(s) {
   const lag = L.fams.filter((f) => !f.top).sort((a, b) => a.t - b.t || a.pct - b.pct)[0];
   return `<button class="card rank-gain ${up ? 'promo' : ''}" data-action="rank-open" style="--rk:${RANK_TIERS[t].c[1]}">
     ${emblem(t, up ? 92 : 56, up ? 'promo-em' : '')}
-    <span class="grow">${up ? '<span class="sub">Nouveau niveau !</span>' : '<span class="sub">Niveau de force</span>'}<b class="rank-name sm">${LV_NAMES[t]}</b>
+    <span class="grow">${up ? `<span class="sub">${s.lvAgain ? 'Niveau retrouvé !' : 'Nouveau niveau !'}</span>` : '<span class="sub">Niveau de force</span>'}<b class="rank-name sm">${LV_NAMES[t]}</b>
       <span class="small muted">${lag ? `${esc(lag.label)} : ${esc(lag.next)} pour ${LV_NAMES[lag.t + 1]}` : 'Tout en haut'}</span>
       ${t < LV_MAX ? `<span class="bar rank-bar" style="margin-top:8px"><i style="width:${Math.round(L.pct * 100)}%"></i></span>` : ''}</span></button>`;
 }

@@ -6,7 +6,7 @@ import { postMoment } from './feedlife.ts';
 import { SHORT_N } from './feel.ts';
 import { onlineAfterSession, onlineSumLine } from './friends.ts';
 import { backupCard, backupDue, glassSlot, lumi } from './home.ts';
-import { LV_NAMES, levelForFriends, levelGainHTML, levelKeep, levelState, onlineLevel } from './level.ts';
+import { LV_NAMES, levelBest, levelForFriends, levelGainHTML, levelKeep, levelState, onlineLevel } from './level.ts';
 import { mamaHold, mamaNote, mamaReset, mamaSoft, postOf, pregInfo } from './mama.ts';
 import { periodAt, periodDone, periodHint, periodItem, periodNext, periodNote } from './period.ts';
 import { suggestWeight } from './plan.ts';
@@ -468,7 +468,7 @@ export function sessionDuration(a, now = Date.now()) {
 
 export function finishSession() {
   const a = S.active;
-  const lvBefore = levelState().t, streakBefore = streak().n;
+  const lvBefore = levelState().t, lvBest = levelBest(), streakBefore = streak().n;
   const badgesBefore = earnedBadges();
   const changes = [], records = [], strength = [];
   const gentle = cycleGentle(a.date);   // jour difficile noté : un échec ne fait pas baisser la charge (js/cycle.ts)
@@ -518,17 +518,17 @@ export function finishSession() {
   stopTimer();
   keepAwake(false);
   save();
-  const promo = levelKeep(); save();   // niveau de force : le meilleur atteint est gardé (js/level.ts)
-  const lvAfter = levelState().t;
+  const promo = levelKeep(); save();   // niveau de force sur 6 mois (js/level.ts)
+  const lvAfter = levelState().t, lvAgain = lvAfter <= lvBest;
   const badges = earnedBadges().filter((id) => !badgesBefore.includes(id));
-  UI.summary = { free: !!a.free, name: a.name, date: a.date, changes, records, strength, badges, results, duration: sessionDuration(a), next: nextTemplate()?.name, lvBefore, lvAfter };
+  UI.summary = { free: !!a.free, name: a.name, date: a.date, changes, records, strength, badges, results, duration: sessionDuration(a), next: nextTemplate()?.name, lvBefore, lvAfter, lvAgain };
   onlineAfterSession(S.sessions[S.sessions.length - 1]);   // amis, défis en ligne (js/friends.ts)
   if (promo) onlineLevel();
   if (!promo && records.length) { buzz([60, 60, 60, 60, 120]); beep(880, 0.12); setTimeout(() => beep(1175, 0.12), 130); setTimeout(() => beep(1568, 0.3), 260); }
   else if (!promo) { buzz([40, 50, 80]); beep(784, 0.1, 0.18); setTimeout(() => beep(1047, 0.22, 0.18), 120); }
   render(true, 'zoom');
   // Fêtes après le récap : promotion, puis palier de série
-  setTimeout(() => { if (promo) celebrateLevel(lvBefore, lvAfter); streakAfter(streakBefore); checkChallenges(); }, 650);
+  setTimeout(() => { if (promo) celebrateLevel(lvBefore, lvAfter, lvAgain); streakAfter(streakBefore); checkChallenges(); }, 650);
 }
 
 /* ---------- Récap de fin de séance : la récompense ----------
@@ -647,20 +647,20 @@ export function closeCeleb() {
   setTimeout(() => { el.remove(); CELEB.shift(); if (CELEB.length) showCeleb(); }, 320);
 }
 /** Nouveau niveau de force : l'emblème change, comme l'ancienne promotion de rang. */
-export function celebrateLevel(from, to) {
+export function celebrateLevel(from, to, again = false) {
   const t = Math.max(0, to), next = LV_NAMES[t + 1];
   celebrate({
     color: RANK_TIERS[t].c[1], confetti: [RANK_TIERS[t].c[0], RANK_TIERS[t].c[1], '#ffffff', '#ffd60a'],
     art: from >= 0 ? `<div class="cel-swap"><div class="em-out">${emblem(from, 170)}</div><div class="em-in">${emblem(t, 190)}</div></div>` : `<div class="em-in solo">${emblem(t, 190)}</div>`,
-    eyebrow: from >= 0 ? 'Nouveau niveau' : 'Ton niveau de force', share: levelForFriends() != null ? { kind: 'rank', lv: t } : null,
+    eyebrow: again ? 'Niveau retrouvé' : from >= 0 ? 'Nouveau niveau' : 'Ton niveau de force', share: levelForFriends() != null ? { kind: 'rank', lv: t } : null,
     title: LV_NAMES[t],
     sub: `${from >= 0 ? `${LV_NAMES[from]} → ${LV_NAMES[t]}<br>` : 'Calculé sur tes meilleures séries.<br>'}${next ? `Prochain : ${next}` : 'Tu es tout en haut.'}`,
   });
 }
 /** Hors séance (pesée) : le niveau peut monter ; on le garde et on fête. */
 export function levelAfter() {
-  const before = S.settings.lvl?.t ?? -1;
-  if (levelKeep()) { save(); celebrateLevel(before, levelState().t); }
+  const before = S.settings.lvl?.t ?? -1, best = levelBest();
+  if (levelKeep()) { save(); const t = levelState().t; celebrateLevel(before, t, t <= best); }
 }
 export function celebrateStreak(n) {
   celebrate({

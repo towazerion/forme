@@ -38,8 +38,7 @@ export function activityTab() {
     <div class="row between" style="margin-bottom:12px"><h2>Régularité</h2>${ws ? `<span class="pill green with-ic">${ic('flame')}${ws} sem. d'affilée</span>` : ''}</div>
     ${activityGrid()}
     <div class="ag-legend small muted"><span><i></i>repos</span><span><i class="l1"></i>séance</span><span><i class="l2"></i>2 séances</span></div>
-    <div class="list-item ag-pause"><span class="grow">${paused ? 'Série en pause' : 'Faire une pause'}<br><span class="small muted">${paused ? 'Aucune semaine ne compte contre toi. Reprends quand tu es prêt·e.' : 'Blessure, maladie, vacances : ta série ne bouge pas. Automatique pendant une grossesse.'}</span></span>
-      <button class="${paused ? 'primary' : 'tinted'}" data-action="rank-pause">${paused ? 'Reprendre' : 'Pause'}</button></div>
+    ${paused ? `<div class="ag-pause small muted"><span class="grow">Série en pause : aucune semaine ne compte contre toi.</span><button class="plain" data-action="rank-pause">Reprendre</button></div>` : ''}
   </div>
   ${weekRecap()}
   ${cardioCard()}
