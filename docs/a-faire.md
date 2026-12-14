@@ -114,7 +114,7 @@ Il reste :
 - **Mesure de ce qui marche** : usage anonyme, avec accord ; remontée des erreurs (✓ v0.9.8) ; retours des utilisateurs depuis l'app.
 - **Rappels et notifications** : traités à part (en partie avec Capacitor, voir le 5).
 
-### 2.4 Pour que Forme convienne à tout le monde (repéré le 14 décembre, v0.9.54)
+### 2.3 Pour que Forme convienne à tout le monde (repéré le 14 décembre, v0.9.54)
 
 Aujourd'hui, Forme convient surtout à un adulte francophone qui va à la salle et connaît déjà les mouvements. Par ordre d'importance :
 
@@ -131,7 +131,7 @@ Aujourd'hui, Forme convient surtout à un adulte francophone qui va à la salle 
 
 Déjà couvert : salle, maison, poids du corps ; cardio ; cycle, grossesse, post-partum ; blessures et maladie ; kg ou lb.
 
-### 2.3 Calories (v0.9.19 à v0.9.25, v0.9.29)
+### 2.4 Calories (v0.9.19 à v0.9.25, v0.9.29)
 
 - ✓ Trois zones par niveau : conseillée, avec avertissement (orange), butée (rouge, verrou, secousse).
 - ✓ Avant 18 ans : la butée est la zone conseillée.
