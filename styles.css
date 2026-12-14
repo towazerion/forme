@@ -2526,3 +2526,24 @@ button.primary:active, button.primary.pressed { filter: none; }
 .act-count { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 12px; padding: 10px 12px; border-radius: 14px; background: var(--fill); color: var(--muted); line-height: 1.35; }
 .act-count .ic { width: 16px; height: 16px; flex: none; margin-top: 1px; }
 .act-count.yes { color: var(--green-ink); background: color-mix(in srgb, var(--green-ink) 12%, transparent); }
+/* v0.9.29 : « Pas au top aujourd'hui ? » */
+.hero-feel { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin: 10px 0 -4px; min-height: 32px; font-size: 13.5px; font-weight: 600; color: var(--muted); opacity: 1; }
+.hero-feel .ic { width: 15px; height: 15px; margin: 0; }
+.feel-q { margin-bottom: 10px; }
+.feel-q .section-label { display: block; margin: 0 0 6px; }
+.feel-chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0; }
+.feel-chips .chip { min-height: 38px; justify-content: center; text-align: center; margin: 0; padding: 0 6px; font-size: 13px; white-space: nowrap; }
+.feel-opt.best { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--green-ink) 55%, transparent); }
+.feel-more { margin: 4px 0 0; }
+.feel-more summary { cursor: pointer; list-style: none; text-align: center; font-size: 13.5px; font-weight: 600; color: var(--muted); padding: 8px 0; }
+.feel-more summary::-webkit-details-marker { display: none; }
+.feel-sick { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 4px; }
+.feel-sick .ic { width: 15px; height: 15px; margin: 0; }
+.feel-priv, .feel-src { display: flex; gap: 6px; align-items: flex-start; margin-top: 10px; line-height: 1.35; }
+.feel-priv .ic { width: 14px; height: 14px; flex: none; margin-top: 1px; }
+.feel-card { padding: 12px 14px; margin-bottom: 10px; border-radius: 16px; background: var(--fill); font-size: 14px; line-height: 1.4; }
+.feel-card > b { display: flex; align-items: center; gap: 7px; font-size: 15px; margin-bottom: 6px; }
+.feel-card > b .ic { width: 17px; height: 17px; margin: 0; }
+.feel-card p { margin: 6px 0 0; color: var(--muted); }
+.feel-card p b { color: var(--text); }
+.feel-rest { margin: 0 0 10px; text-align: center; }

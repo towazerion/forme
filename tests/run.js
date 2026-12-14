@@ -1144,6 +1144,34 @@ test('reprise après l\'accouchement : une série de moins, 1re séance à 70 % 
   expect(T.S.active.reset, false);
   T.S.active = null; T.S.sessions = [];
 });
+test('pas au top : la réponse choisit la séance ; reprise plus légère après une coupure ; pas de déficit sans règles', () => {
+  T.S.cycle = { on: false, periods: [], log: {} }; T.S.mama = null;
+  expect([{}, { e: 1 }, { e: 1, s: 1 }, { e: 2, s: 1 }, { e: 2, s: 2 }, { e: 2, s: 2, c: 2 }].map(T.feelAdvice), ['normal', 'normal', 'soft', 'soft', 'short', 'rest']);
+  const t = T.S.templates.find((x) => !x.cardio && x.exercises.length >= 4), x = t.exercises[0];
+  x.w = 60; x.inc = 2.5; x.bw = false;
+  T.S.sessions = [];
+  T.startSession(t.id, { soft: true, short: true });
+  expect([T.S.active.items.length, T.S.active.items[0].sets, T.S.active.items[0].w, T.S.active.back], [T.SHORT_N, Math.max(1, x.sets - 1), 60, null]);
+  T.S.active = null;
+  // reprise : dernière séance il y a 25 jours → 80 %, une série de moins ; ça passe → 95 % la fois suivante
+  T.S.sessions = [{ id: 'old', name: t.name, date: T.addDays(T.dk(), -25), results: [{ name: x.name, outcome: 'done', w: 60, sets: x.sets, reps: x.reps }] }];
+  expect(T.comeback()?.f, 0.8);
+  T.startSession(t.id);
+  expect([T.S.active.items[0].w, T.S.active.items[0].sets, T.S.active.back.days], [47.5, Math.max(1, x.sets - 1), 25]);
+  for (const it of T.S.active.items) { it.outcome = 'done'; it.setsDone = it.sets; }
+  T.finishSession();
+  expect([t.exercises[0].w, T.comeback()], [57.5, null]);
+  T.S.sessions = [{ id: 'old', name: t.name, date: T.addDays(T.dk(), -5), results: [{ name: x.name, outcome: 'done', w: 60 }] }];
+  expect(T.comeback(), null, '5 jours :');
+  T.S.sessions = [];
+  // 3 mois sans règles : pas de déficit à la création du plan
+  T.S.settings.profile = { ...T.defaultProfile(), goal: 'fat', sex: 'f', age: 30, height: 165, days: 3 };
+  T.S.cycle = { on: true, mode: 'natural', periods: [{ s: day(125), e: day(121) }, { s: day(95), e: day(91) }], log: {} };
+  const n = T.nutritionFor(T.S.settings.profile, 70, -3);
+  expect([n.red, n.kcal >= n.tdee - 50, n.zone], [true, true, 'max']);
+  T.S.cycle = { on: false, periods: [], log: {} };
+  expect(T.nutritionFor(T.S.settings.profile, 70, -3).red, false);
+});
 test('calories : supplément de grossesse, jamais de déficit ; allaitement +330 kcal', () => {
   T.S.settings.goal = 'fat'; T.S.settings.kcal = 1500;
   T.S.settings.profile = { ...T.defaultProfile(), goal: 'fat', sex: 'f', age: 30, height: 165 };

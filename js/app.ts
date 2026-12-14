@@ -11,6 +11,7 @@ import './nutrition.ts';
 import './session.ts';
 import './cardio.ts';
 import './cycle.ts';
+import './feel.ts';
 import './mama.ts';
 import './stats.ts';
 import './plan.ts';

@@ -1,7 +1,8 @@
 import { cardioGroups, cardioSummaryView, cardioView, isCardio, startCardio } from './cardio.ts';
-import { $, MUSCLES, S, UI, addDays, barOf, bodySvg, dk, esc, fmtDate, groupOf, kg, muscleBadge, nextTemplate, norm, plateTxt, platesHTML, round1, save, stagnation, tplById, uid, variantOf, warmupSets, weekStart } from './core.ts';
+import { $, MUSCLES, S, UI, addDays, barOf, bodySvg, daysBetween, dk, esc, fmtDate, groupOf, kg, muscleBadge, nextTemplate, norm, plateTxt, platesHTML, round1, save, stagnation, tplById, uid, variantOf, warmupSets, weekStart } from './core.ts';
 import { cycleGentle } from './cycle.ts';
 import { postMoment } from './feedlife.ts';
+import { SHORT_N } from './feel.ts';
 import { onlineAfterSession, onlineSumLine } from './friends.ts';
 import { backupCard, backupDue, glassSlot, lumi } from './home.ts';
 import { mamaHold, mamaNote, mamaReset, mamaSoft, postOf, pregInfo } from './mama.ts';
@@ -102,23 +103,36 @@ export function sessionView() {
     </div>
     ${bar(doneN, a.items.length)}
     ${a.mama || a.reset || pregInfo()?.due ? `<p class="soft-note mama-sn">${ic('heart')}<span>${a.reset ? 'Première séance depuis la naissance : charges à 70 % de celles d\'avant, une série de moins. ' : a.mama ? 'Reprise après l\'accouchement : une série de moins. ' : 'Grossesse : charges gardées, tu dois pouvoir parler. '}Arrête-toi au moindre signe inhabituel. <button class="linkish" data-action="mama-signs">Quand arrêter</button></span></p>` : ''}
-    ${a.soft ? `<p class="soft-note">${ic('heart')}<span>Version douce : une série de moins, charges gardées. Écoute-toi, arrête-toi si ça ne va pas.</span></p>` : ''}
+    ${a.soft ? `<p class="soft-note">${ic('heart')}<span>${a.short ? `Séance courte : les ${SHORT_N} exercices principaux, une série de moins.` : 'Version douce : une série de moins, charges gardées.'} Écoute-toi, arrête-toi si ça ne va pas.</span></p>` : ''}
+    ${a.back ? `<p class="soft-note">${ic('history')}<span>${comebackTxt(a.back)}</span></p>` : ''}
     <div style="margin-top:14px">${cards}</div>
     <button class="${all ? 'primary' : ''} block big" style="margin-top:6px" data-action="finish" ${doneN ? '' : 'disabled'}>Valider la séance</button>`;
 }
 
 /** soft : version douce (jour difficile noté, js/cycle.ts) : une série de moins par exercice, charges gardées.
     tpl : séance hors programme (« Faire cette séance » d'un ami, séance à deux : js/feedlife.ts). */
-export function startSession(tplId, { soft = false, tpl = null }: any = {}) {
+/* Reprise après une coupure (v0.9.29) : 10 jours ou plus sans séance de muscu, la première repart plus léger
+   (90 % des charges ; 80 % et une série de moins après 3 semaines ; 70 % après 6), puis remonte vite si ça passe. */
+export function comeback(today = dk()) {
+  const last = [...S.sessions].reverse().find((s) => !s.cardio && s.results?.length);
+  if (!last || pregInfo(today)?.due || mamaReset(today)) return null;
+  const days = daysBetween(last.date, today);
+  if (days < 10) return null;
+  return { days, f: days < 21 ? 0.9 : days < 42 ? 0.8 : 0.7, minus: days >= 21 };
+}
+export const comebackTxt = (b) => `Reprise après ${b.days >= 14 ? `${Math.round(b.days / 7)} semaines` : `${b.days} jours`} : charges à ${Math.round(b.f * 100)}\u00a0%${b.minus ? ', une série de moins' : ''}. Si ça passe, on remonte dès la prochaine séance.`;
+export function startSession(tplId, { soft = false, tpl = null, short = false }: any = {}) {
   const t = tpl || tplById(tplId);
   if (isCardio(t)) { startCardio(t); return; }
   if (!t || !t.exercises.length) return;
   // après l'accouchement (js/mama.ts) : une série de moins jusqu'à 12 semaines ; 1re séance à 70 % des charges d'avant
-  const mama = !soft && mamaSoft(), reset = mamaReset(), fewer = soft || mama;
+  const mama = !soft && mamaSoft(), reset = mamaReset(), back = !soft && !mama && !reset ? comeback() : null, fewer = soft || mama || back?.minus;
+  const lift = (x) => !!(x.w && !x.bw);
   S.active = {
-    id: uid(), tplId: t.id, name: t.name, date: dk(), start: Date.now(), soft, mama, reset,
-    items: t.exercises.map((x) => ({ name: x.name, sets: fewer ? Math.max(1, x.sets - 1) : x.sets, reps: x.reps, min: x.min ?? x.reps, max: x.max ?? x.reps, fails: x.fails || 0,
-      w: reset && x.w && !x.bw ? Math.max(x.inc || 1, roundTo(x.w * 0.7, x.inc || 1)) : x.w, inc: x.inc, rest: x.rest, note: x.note, bw: !!x.bw, setsDone: 0, outcome: null, actual: null })),
+    id: uid(), tplId: t.id, name: t.name, date: dk(), start: Date.now(), soft, short, mama, reset, back,
+    items: (short ? t.exercises.slice(0, SHORT_N) : t.exercises).map((x) => ({ name: x.name, sets: fewer ? Math.max(1, x.sets - 1) : x.sets, reps: x.reps, min: x.min ?? x.reps, max: x.max ?? x.reps, fails: x.fails || 0,
+      w: reset && lift(x) ? Math.max(x.inc || 1, roundTo(x.w * 0.7, x.inc || 1)) : back && lift(x) ? Math.max(x.inc || 1, roundTo(x.w * back.f, x.inc || 1)) : x.w,
+      ...(back && lift(x) ? { back: x.w } : {}), inc: x.inc, rest: x.rest, note: x.note, bw: !!x.bw, setsDone: 0, outcome: null, actual: null })),
   };
   UI.open = null; UI.lastOpen = null;
   save();
@@ -271,6 +285,8 @@ export function finishSession() {
   if (a.reset) postOf().reset = true;
   const results = a.items.filter((it) => it.outcome).map((it) => {
     const p = nextPrescription({ ...it, soft: !!a.soft, gentle, hold });
+    // reprise : si la charge allégée passe, on remonte d'un coup vers celle d'avant (+15 points, sans la dépasser)
+    if (it.back && a.back && (it.outcome === 'done' || it.outcome === 'easy')) p.w = Math.max(p.w, Math.min(it.back, roundTo(it.back * Math.min(1, a.back.f + 0.15), it.inc || 1)));
     let record = false;
     const was = bestE1rm(it.name), now = e1rm(it);
     if (was && now && now > was + 0.05) strength.push({ name: it.name, from: was, to: now });
@@ -297,7 +313,7 @@ export function finishSession() {
     }
     return { name: it.name, sets: it.sets, reps: it.reps, w: it.w, outcome: it.outcome, actual: it.actual, next: p.kind, record };
   });
-  S.sessions.push({ id: a.id, tplId: a.tplId, name: a.name, date: a.date, end: Date.now(), duration: Math.round((Date.now() - a.start) / 1000), results, ...(a.soft ? { soft: true } : {}) });
+  S.sessions.push({ id: a.id, tplId: a.tplId, name: a.name, date: a.date, end: Date.now(), duration: Math.round((Date.now() - a.start) / 1000), results, ...(a.soft ? { soft: true } : {}), ...(a.short ? { short: true } : {}), ...(a.back ? { back: a.back.days } : {}) });
   S.active = null;
   stopTimer();
   keepAwake(false);

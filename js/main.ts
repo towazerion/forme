@@ -8,6 +8,7 @@ import { $, APP_VERSION, CATALOG, E, KEY, MODELS, RESTORED, S, UI, actsOf, addDa
 import { ACTIONS_CYCLE, CY, cyPeriods, cyc } from './cycle.ts';
 import { errorsBoot } from './errors.ts';
 import { ACTIONS_FEEDLIFE } from './feedlife.ts';
+import { ACTIONS_FEEL } from './feel.ts';
 import { ACTIONS_FRIENDS, accountChange, gateNeeded, onlineBoot } from './friends.ts';
 import { ambient, mountLumi } from './fx.ts';
 import { lumi, mealListHTML, slotNow } from './home.ts';
@@ -61,6 +62,7 @@ export const obProfile = (d) => ({ goal: d.goal, sex: d.sex, age: d.age, height:
 export function obChoice(key, val, cur, html) { return `<button class="ob-choice ${cur === val ? 'on' : ''}" data-action="ob-set" data-k="${key}" data-v="${esc(val)}">${html}${cur === val ? `<span class="ob-tick">${ic('check')}</span>` : ''}</button>`; }
 /** À la butée des calories : rappeler qu'on peut toujours régler ses calories à la main (Profil › Mon plan, sans limite). */
 export function manualHint(n) {
+  if (n.red) return 'Ton médecin te conseille autre chose ? Tu peux régler tes calories à la main dans Profil.';
   if (n.minor) return 'Un médecin ou un diététicien te conseille autre chose ? Tes calories se règlent à la main dans Profil.';
   if (n.dir > 0) return 'Besoin de plus (métier physique, sport intense) ? Tu peux régler tes calories à la main dans Profil.';
   return n.obese ? 'Accompagné par un médecin qui te conseille moins ? Tu peux régler tes calories à la main dans Profil.'
@@ -129,7 +131,7 @@ export function obStepHTML(step, d) {
   const stuck = (dl) => !!w && g.dir !== 0 && nutritionFor(pf, w, round1((round1(d.goalKg + dl) - w) / d.months)).capped;
   const bump = d.bump; d.bump = 0;
   const limTxt = !n || n.zone === 'ok' ? '' : n.zone === 'max'
-    ? `<p class="ob-limit max">${ic('lock')}<span><b>Limite atteinte.</b> ${n.minor ? `Avant 18 ans, Forme reste dans la zone conseillée : ton corps grandit encore et a besoin de cette énergie.` : n.dir < 0 ? `Forme ne descend pas sous ${n.lo.toLocaleString('fr-FR')} kcal par jour : ${n.obese ? 'perdre plus d\'environ 1 kg par semaine se fait avec un suivi médical.' : 'en dessous, tu perdrais surtout du muscle et de l\'énergie.'}` : `Forme ne va pas au-delà de ${n.hi.toLocaleString('fr-FR')} kcal par jour : au-delà, c'est surtout du gras.`}${n.capped ? ` À ce rythme, l'objectif ne sera pas atteint en ${d.months} mois : allonge la durée ou rapproche l'objectif.` : ''}
+    ? `<p class="ob-limit max">${ic('lock')}<span><b>Limite atteinte.</b> ${n.red ? `Pas de règles depuis plus de 3 mois : ça peut venir d'un manque d'énergie. Forme ne propose pas de déficit tant que c'est le cas, et t'invite à en parler à un médecin.` : n.minor ? `Avant 18 ans, Forme reste dans la zone conseillée : ton corps grandit encore et a besoin de cette énergie.` : n.dir < 0 ? `Forme ne descend pas sous ${n.lo.toLocaleString('fr-FR')} kcal par jour : ${n.obese ? 'perdre plus d\'environ 1 kg par semaine se fait avec un suivi médical.' : 'en dessous, tu perdrais surtout du muscle et de l\'énergie.'}` : `Forme ne va pas au-delà de ${n.hi.toLocaleString('fr-FR')} kcal par jour : au-delà, c'est surtout du gras.`}${n.capped ? ` À ce rythme, l'objectif ne sera pas atteint en ${d.months} mois : allonge la durée ou rapproche l'objectif.` : ''}
       <span class="ob-manual">${manualHint(n)}</span></span></p>`
     : `<p class="ob-limit warn">${ic('info')}<span>${n.dir < 0 ? '<b>Déficit plus fort que conseillé.</b> Faim, fatigue et perte de muscle deviennent plus probables : à tenir sur une courte période.' : '<b>Surplus plus fort que conseillé.</b> Tu prendras davantage de gras avec le muscle.'}</span></p>`;
   return `<div class="ob-plan">
@@ -704,7 +706,7 @@ export async function forceUpdate(btn) {
 /** Démarrage de l'app : appelé par js/app.ts une fois tous les modules chargés. */
 export function boot() {
   errorsBoot();   // erreurs non prévues : envoyées pour qu'on les corrige (errors.ts)
-  Object.assign(ACTIONS, ACTIONS_SOCIAL, ACTIONS_FRIENDS, ACTIONS_AMIS, ACTIONS_CLUBS, ACTIONS_CARDS, ACTIONS_FEEDLIFE);
+  Object.assign(ACTIONS, ACTIONS_FEEL, ACTIONS_SOCIAL, ACTIONS_FRIENDS, ACTIONS_AMIS, ACTIONS_CLUBS, ACTIONS_CARDS, ACTIONS_FEEDLIFE);
   // défis, liens (social.ts) ; amis en ligne, compte (friends.ts) ; onglet Amis (amis.ts)
   Object.assign(ACTIONS, ACTIONS_CYCLE, ACTIONS_MAMA);
   document.addEventListener('click', (ev: Ev) => {

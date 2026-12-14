@@ -1,5 +1,6 @@
 import { cardioKcalAvg, cardioPlan, cardioSplit, cardioTemplate, interleave } from './cardio.ts';
 import { BARS, CATALOG, E, EQUIP_SETS, JOINT, S, addDays, barOf, capacityOf, catalogOf, daysBetween, dk, fold, lvOf, metKcalNet, norm, round1, uid, weightStatus } from './core.ts';
+import { cycleRedFlag } from './cycle.ts';
 import { roundTo } from './session.ts';
 
 /* Forme · plan.ts : le profil (objectif, corps, niveau, matériel, rythme) et ce qu'on en construit :
@@ -96,15 +97,18 @@ export function nutritionFor(p, weight, rate = null) {
     // perdre : ~7 700 kcal par kilo de gras · prendre : ~350 kcal par jour pour 1 kg par mois (muscle et un peu de gras)
     kcal = g.dir < 0 ? tdee - Math.abs(rate) * 7700 / 30.4 : tdee + Math.abs(rate) * 350;
   }
-  const B = kcalBounds(g.dir, tdee, b, p.sex, p.level, isMinor(p), isObese(p, weight) ? weight : 0), lim = rate != null && g.dir !== 0 ? B.hard : B.soft;
+  // 3 mois sans règles (v0.9.29) : signe possible d'énergie insuffisante (REDs) ; Forme ne propose plus de déficit
+  const red = g.dir < 0 && p.sex !== 'm' && typeof cycleRedFlag === 'function' && cycleRedFlag();
+  const B0 = kcalBounds(g.dir, tdee, b, p.sex, p.level, isMinor(p), isObese(p, weight) ? weight : 0);
+  const B = red ? { soft: { lo: tdee, hi: Infinity }, hard: { lo: tdee, hi: Infinity } } : B0, lim = rate != null && g.dir !== 0 ? B.hard : B.soft;
   const raw = kcal, capped = lim === B.hard && (g.dir < 0 ? raw < B.hard.lo - 25 : raw > B.hard.hi + 25);   // seul le côté risqué bloque
   kcal = Math.min(Math.max(kcal, lim.lo), lim.hi);
   kcal = roundTo(kcal, 50);
   if (kcal < lim.lo) kcal += 50;                              // l'arrondi ne doit pas passer sous le plancher
   if (kcal > lim.hi) kcal -= 50;
-  const atMax = lim === B.hard && (g.dir < 0 ? kcal < B.hard.lo + 50 : kcal > B.hard.hi - 50);
+  const atMax = (red || lim === B.hard) && (g.dir < 0 ? kcal < B.hard.lo + 50 : kcal > B.hard.hi - 50);
   const zone = g.dir === 0 ? 'ok' : atMax ? 'max' : (g.dir < 0 ? kcal < B.soft.lo - 25 : kcal > B.soft.hi + 25) ? 'warn' : 'ok';
-  return { kcal, protein: roundTo(weight * g.prot, 5), tdee: Math.round(tdee), bmr: b ? Math.round(b) : null, train, pal, zone, capped, dir: g.dir, minor: isMinor(p), obese: isObese(p, weight),
+  return { kcal, protein: roundTo(weight * g.prot, 5), tdee: Math.round(tdee), bmr: b ? Math.round(b) : null, train, pal, zone, capped, dir: g.dir, red, minor: isMinor(p), obese: isObese(p, weight),
     lo: Math.ceil(B.hard.lo / 50) * 50, hi: B.hard.hi === Infinity ? null : Math.floor(B.hard.hi / 50) * 50 };
 }
 /** Objectif de poids proposé : rythme réaliste selon l'objectif, le niveau, l'âge et le sexe, sur « months » mois. */

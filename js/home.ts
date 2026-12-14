@@ -7,7 +7,7 @@ import { BASE } from './foods.ts';
 import { onlineHomeInvite, onlineHomeLine } from './friends.ts';
 import { mamaSoft, mamaWeightCard, pregInfo } from './mama.ts';
 import { emblem, pauseOn, rankOf, rankState, weekLog } from './rank.ts';
-import { groupsTxt, recState, recovery, streak } from './session.ts';
+import { comeback, comebackTxt, groupsTxt, recState, recovery, streak } from './session.ts';
 import { challengeLine } from './social.ts';
 import { bar, ic } from './ui.ts';
 
@@ -98,12 +98,14 @@ VIEWS.home = () => {
         : `<div class="hero-muscles">${groups.map((g) => `<span class="mrec ${recState(rec, g)}">${muscleBadge(g, 30)}</span>`).join('')}</div>`}
       ${busy.length ? `<div class="rec-note ${busy.some((g) => recState(rec, g) === 'tired') ? 'tired' : ''}">${ic('history')}<span>${cd ? 'Jambes encore fatiguées : garde une allure facile aujourd\'hui, ou choisis une autre séance.' : `${groupsTxt(busy)} encore en récupération : vas-y plus doucement, ou choisis une autre séance.`}</span></div>` : ''}
       ${!cd && !sessionToday && cycleRough(today) && !mamaSoft(today) ? `<div class="soft-offer">${ic('heart')}<span class="grow">Journée difficile notée. La version douce garde le rythme : une série de moins, charges gardées.</span><button class="tinted" data-action="start-soft" data-tpl="${nx.id}">Version douce</button></div>` : ''}
+      ${!cd && !sessionToday && comeback() ? `<div class="rec-note">${ic('history')}<span>${comebackTxt(comeback())}</span></div>` : ''}
       <div class="fold-body"><div>
         ${cd ? `<div class="cd-rows">${stageRows(cd.track, cd.stage)}</div>`
           : `<div class="plan-list">${nx.exercises.map((x) => `<div class="plan-row">${muscleBadge(groupOf(x.name))}<span>${esc(x.name)}</span><b>${x.sets}×${x.reps}${x.w ? ` · ${kg(x.w)} kg` : ''}</b></div>`).join('')}</div>`}
       </div></div>
       <div class="hero-go"><button class="primary big with-ic" data-action="start" data-tpl="${nx.id}">${ic('play')}Démarrer</button>
         <button class="hero-other" data-action="other-session">${ic('swap')}<span>Autre<br>séance</span></button></div>
+      ${!cd && !sessionToday ? `<button class="plain hero-feel" data-action="feel-open" data-tpl="${nx.id}">${ic('heart')}Pas au top aujourd'hui ?</button>` : ''}
     </div>` : `<div class="card empty-card">${glassSlot('empty', 'empty-obj')}<p class="empty" style="margin-top:6px">Aucune séance dans ton programme.</p><button class="tinted block" style="margin-top:10px" data-action="goto" data-tab="settings">Créer mon programme</button></div>`;
 
   // 3. Poids : une ligne, la barre, l'écart ; un geste ouvre Progrès › Corps
