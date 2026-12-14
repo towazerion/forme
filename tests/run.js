@@ -697,6 +697,12 @@ test('objectifs par muscle, circuits, repos-pause (v0.9.42)', () => {
   T.S.active = null; T.UI.open = null; T.S.settings.advanced = false; delete T.S.settings.musclePrio;
 });
 
+test('séance oubliée ouverte : durée estimée (v0.9.46)', () => {
+  const now = Date.now(), items = [{ sets: 3, setsDone: 3, rest: 90, outcome: 'done' }, { sets: 3, setsDone: 0, rest: 60, outcome: 'skip' }];
+  expect(T.sessionDuration({ start: now - 50 * 60e3, items }, now), 3000, 'séance normale : le temps écoulé');
+  expect(T.sessionDuration({ start: now - 20 * 3600e3, items }, now), 3 * 135, 'oubliée 20 h : estimation');
+});
+
 test('cycle de 8 semaines et décharge sur stagnation (v0.9.45)', () => {
   T.S.settings.advanced = true; delete T.S.settings.deload;
   const ws = T.weekStart(today);

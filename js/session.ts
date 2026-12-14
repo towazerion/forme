@@ -125,6 +125,7 @@ export function sessionView() {
     ${bar(doneN, Math.max(1, a.items.length))}
     ${a.mama || a.reset || pregInfo()?.due ? `<p class="soft-note mama-sn">${ic('heart')}<span>${a.reset ? 'Première séance depuis la naissance : charges à 70 % de celles d\'avant, une série de moins. ' : a.mama ? 'Reprise après l\'accouchement : une série de moins. ' : 'Grossesse : charges gardées, tu dois pouvoir parler. '}Arrête-toi au moindre signe inhabituel. <button class="linkish" data-action="mama-signs">Quand arrêter</button></span></p>` : ''}
     ${a.soft ? `<p class="soft-note">${ic('heart')}<span>${a.short ? `Séance courte : les ${SHORT_N} exercices principaux, une série de moins.` : 'Version douce : une série de moins, charges gardées.'} Écoute-toi, arrête-toi si ça ne va pas.</span></p>` : ''}
+    ${a.date < dk() ? `<p class="soft-note">${ic('history')}<span>Séance commencée ${fmtDate(a.date, { weekday: 'long', day: 'numeric', month: 'long' })} : en la validant, elle compte pour ce jour-là.</span></p>` : ''}
     ${careNote(a)}
     ${periodNote(a)}
     ${a.recov ? `<p class="soft-note">${ic('heart')}<span>Retour après la maladie : une série de moins, charges à 90 %. La progression reprend quand tu es d'attaque.</span></p>` : ''}
@@ -454,6 +455,16 @@ export function nextPrescription(it) {
   return p;
 }
 
+/**
+ * v0.9.46 · durée retenue : le temps écoulé, sauf séance oubliée ouverte (plus de 3 h et plus du double de l'estimation) :
+ * on garde alors l'estimation (séries faites × (repos + 45 s)), pour ne pas afficher « 1 200 min » aux amis.
+ */
+export function sessionDuration(a, now = Date.now()) {
+  const el = Math.round((now - a.start) / 1000);
+  const est = a.items.reduce((t, it) => t + (it.outcome === 'skip' ? 0 : it.setsDone || (it.outcome ? it.sets : 0)) * ((it.rest || 90) + 45), 0);
+  return el > Math.max(3 * 3600, 2 * est) ? Math.max(60, est) : el;
+}
+
 export function finishSession() {
   const a = S.active;
   const lpBefore = rankState().lp, streakBefore = streak().n;
@@ -500,14 +511,14 @@ export function finishSession() {
     }
     return { name: it.name, sets: it.sets, reps: it.reps, w: it.w, outcome: it.outcome, actual: it.actual, next: p.kind, record, ...(it.log?.length && it.outcome !== 'skip' ? { log: it.log } : {}), ...(it.pz ? { pz: it.pz, prir: it.prir } : {}) };
   });
-  S.sessions.push({ id: a.id, tplId: a.tplId, name: a.name, date: a.date, end: Date.now(), duration: Math.round((Date.now() - a.start) / 1000), results, ...(a.soft ? { soft: true } : {}), ...(a.short ? { short: true } : {}), ...(a.back ? { back: a.back.days } : {}), ...(a.deload ? { deload: true } : {}) });
+  S.sessions.push({ id: a.id, tplId: a.tplId, name: a.name, date: a.date, end: Date.now(), duration: sessionDuration(a), results, ...(a.soft ? { soft: true } : {}), ...(a.short ? { short: true } : {}), ...(a.back ? { back: a.back.days } : {}), ...(a.deload ? { deload: true } : {}) });
   S.active = null;
   stopTimer();
   keepAwake(false);
   save();
   const lpAfter = rankState().lp;
   const badges = earnedBadges().filter((id) => !badgesBefore.includes(id));
-  UI.summary = { free: !!a.free, name: a.name, date: a.date, changes, records, strength, badges, results, duration: Math.round((Date.now() - a.start) / 1000), next: nextTemplate()?.name, lpBefore, lpAfter };
+  UI.summary = { free: !!a.free, name: a.name, date: a.date, changes, records, strength, badges, results, duration: sessionDuration(a), next: nextTemplate()?.name, lpBefore, lpAfter };
   onlineAfterSession(S.sessions[S.sessions.length - 1]);   // amis, défis en ligne (js/friends.ts)
   const promo = rankKey(rankOf(lpAfter)) > rankKey(rankOf(lpBefore));
   if (!promo && records.length) { buzz([60, 60, 60, 60, 120]); beep(880, 0.12); setTimeout(() => beep(1175, 0.12), 130); setTimeout(() => beep(1568, 0.3), 260); }

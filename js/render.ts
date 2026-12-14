@@ -244,3 +244,16 @@ if (typeof document !== 'undefined' && document.addEventListener) {
   }, { passive: true });
   document.addEventListener('touchcancel', () => { SW.ok = false; }, { passive: true });
 }
+
+/* v0.9.46 · nouveau jour : l'app restée ouverte ou en arrière-plan après minuit se redessine
+   (date, séance du jour, anneaux), sans toucher à une feuille ouverte ni à un champ en cours de saisie. */
+export function dayCheck() {
+  if (!LAST.day || LAST.day === dk() || document.visibilityState === 'hidden') return;
+  const busy = $('#sheet') && !$('#sheet').hidden, typing = /INPUT|TEXTAREA/.test(document.activeElement?.tagName || '');
+  if (busy || typing) return;
+  render();
+}
+if (typeof document.addEventListener === 'function') {
+  document.addEventListener('visibilitychange', dayCheck);
+  setInterval(dayCheck, 60000);
+}
