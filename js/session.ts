@@ -518,7 +518,7 @@ export function finishSession() {
   stopTimer();
   keepAwake(false);
   save();
-  const promo = levelKeep(); save();   // niveau de force sur 6 mois (js/level.ts)
+  const promo = levelKeep(); save();   // niveau de force sur 3 mois (js/level.ts)
   const lvAfter = levelState().t, lvAgain = lvAfter <= lvBest;
   const badges = earnedBadges().filter((id) => !badgesBefore.includes(id));
   UI.summary = { free: !!a.free, name: a.name, date: a.date, changes, records, strength, badges, results, duration: sessionDuration(a), next: nextTemplate()?.name, lvBefore, lvAfter, lvAgain };

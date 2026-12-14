@@ -21,7 +21,7 @@ import { DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, applyPlan, buildProgram
 import { ACTIONS_PROFILE, onAvFile, watchAvatars } from './profile.ts';
 import { PDB, PHOTOS, compressPhoto, loadPhotos, openExSheet, openMeasures, openSession, saveMeasures, setPhotos } from './progress.ts';
 import { ACTIONS_PUBLIC } from './public.ts';
-import { rankPauses } from './rank.ts';
+import { pauseOn, pauseSet } from './rank.ts';
 import { countUp, render } from './render.ts';
 import { CELEB, chainOf, closeCeleb, finishSession, groupsTxt, levelAfter, logOutcome, openMemo, openSetEdit, recovery, roundTo, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, tplFatigue, uniOf } from './session.ts';
 import { downloadReminders, remindCfg, xSummary } from './settings.ts';
@@ -707,9 +707,9 @@ export const ACTIONS = {
   'lvl-show': (el) => { S.settings.lvlShow = el.dataset.k; save(); render(); onlineLevel(); toast({ none: 'Niveau visible par toi seul', friends: 'Niveau visible par tes amis', all: 'Niveau visible par tous' }[el.dataset.k]); },
   // pause de la série : blessure, maladie, vacances (aucune semaine ne compte contre toi)
   'rank-pause': () => {
-    const today = dk(), list = S.settings.rankPauses = rankPauses().slice(), open = list.find((p) => !p.e);
-    if (open) { if (open.s === today) list.splice(list.indexOf(open), 1); else open.e = today; toast('Pause terminée : bon retour !'); }
-    else { list.push({ s: today }); toast('Série en pause'); }
+    const was = pauseOn();
+    if (!pauseSet(!was)) { toast('Plus de pause disponible : 4 semaines sur 12 mois au plus'); return; }
+    toast(was ? 'Pause terminée : bon retour !' : 'Série en pause');
     save(); render();
   },
   'kcal-up': () => { S.settings.kcal += 200; S.settings.kcalSince = dk(); save(); render(); toast(`Nouvel objectif : ${S.settings.kcal} kcal`); },

@@ -6,7 +6,7 @@ import { PHASES, cycleDay, cycleTracks, cycleUsual, cycleWater } from './cycle.t
 import { glassSlot } from './home.ts';
 import { levelCard } from './level.ts';
 import { mamaGainNote } from './mama.ts';
-import { pauseOn } from './rank.ts';
+import { pauseCap, pauseOn } from './rank.ts';
 import { chart, render } from './render.ts';
 import { bestE1rm, bestWeight, e1rm, loadTxt, memoOf, recoveryCard, repsOf, sideGap } from './session.ts';
 import { activityGrid, fmtTons, monthCard, muscleVolumeCard, sessionRecords, sessionSets, sessionVolume, weekStreak } from './stats.ts';
@@ -38,7 +38,7 @@ export function activityTab() {
     <div class="row between" style="margin-bottom:12px"><h2>Régularité</h2>${ws ? `<span class="pill green with-ic">${ic('flame')}${ws} sem. d'affilée</span>` : ''}</div>
     ${activityGrid()}
     <div class="ag-legend small muted"><span><i></i>repos</span><span><i class="l1"></i>séance</span><span><i class="l2"></i>2 séances</span></div>
-    ${paused ? `<div class="ag-pause small muted"><span class="grow">Série en pause : aucune semaine ne compte contre toi.</span><button class="plain" data-action="rank-pause">Reprendre</button></div>` : ''}
+    ${paused ? `<div class="ag-pause small muted"><span class="grow">Série en pause jusqu'à ta prochaine séance, au plus tard le ${fmtDate(pauseCap(), { day: 'numeric', month: 'long' })}.</span><button class="plain" data-action="rank-pause">Reprendre</button></div>` : ''}
   </div>
   ${weekRecap()}
   ${cardioCard()}

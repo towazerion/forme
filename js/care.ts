@@ -1,5 +1,6 @@
 import { $, CATALOG, EQUIP_SETS, S, UI, addDays, bodySvg, catalogOf, daysBetween, dk, esc, exerciseSetup, fmtDate, fold, groupOf, norm, save } from './core.ts';
 import { cueOf } from './plan.ts';
+import { pauseSet } from './rank.ts';
 import { render } from './render.ts';
 import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
 /* =========================================================
@@ -196,9 +197,7 @@ export function careHTML() {
 
 /** Ouvre ou ferme la pause de la série au nom de la maladie (sans toucher à une pause posée à la main). */
 function carePause(on) {
-  const list = S.settings.rankPauses = (S.settings.rankPauses || []).slice(), today = dk(), open = list.find((p) => !p.e);
-  if (on && !open) { list.push({ s: today, care: true }); return; }
-  if (!on && open?.care) { if (open.s === today) list.splice(list.indexOf(open), 1); else open.e = addDays(today, -1) >= open.s ? addDays(today, -1) : today; }
+  pauseSet(on, true);   // compte dans les 4 semaines par an ; sans pause disponible, la maladie est notée quand même
 }
 
 export const ACTIONS_CARE = {

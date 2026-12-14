@@ -7,7 +7,7 @@ import { cycleCard, cycleRough } from './cycle.ts';
 import { BASE } from './foods.ts';
 import { onlineHomeInvite, onlineHomeLine } from './friends.ts';
 import { levelChip } from './level.ts';
-import { mamaSoft, mamaWeightCard, pregInfo } from './mama.ts';
+import { mamaOn, mamaSoft, mamaWeightCard, pregInfo } from './mama.ts';
 import { periodAt, periodHero } from './period.ts';
 import { pauseOn, weekLog } from './rank.ts';
 import { comeback, comebackTxt, deloadDue, deloadEnd, deloadOn, deloadWhy, groupsTxt, recState, recovery, streak, trainWeeks } from './session.ts';
@@ -68,7 +68,7 @@ VIEWS.home = () => {
     <div class="streak-hero ${st.n || st.todayOn ? 'on' : ''}">
       <span class="flame-b">${ic('flame')}</span>
       <span class="grow"><span class="streak-n">${st.n}<small> semaine${st.n > 1 ? 's' : ''} d'affilée</small></span>
-        <span class="streak-sub">${st.todayOn ? 'Semaine complète' : pauseOn() ? 'Série en pause' : `Encore ${left} séance${left > 1 ? 's' : ''} cette semaine`}</span></span>
+        <span class="streak-sub">${st.todayOn ? 'Semaine complète' : pauseOn() ? 'Série en pause' : mamaOn() ? 'À ton rythme' : `Encore ${left} séance${left > 1 ? 's' : ''} cette semaine`}</span></span>
       ${levelChip()}
     </div>
     <div class="today-h"><span class="sub">Aujourd'hui</span></div>

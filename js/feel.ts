@@ -1,7 +1,7 @@
 import { RECOV_N, ZONES, careZones, sickLong, sickOn } from './care.ts';
-import { $, S, UI, dk, esc, fmtDate, save, tplById } from './core.ts';
+import { $, UI, dk, esc, fmtDate, save, tplById } from './core.ts';
 import { openActivity } from './nutrition.ts';
-import { pauseOn } from './rank.ts';
+import { pauseCap, pauseLeft, pauseOn, pauseSet } from './rank.ts';
 import { render } from './render.ts';
 import { startSession } from './session.ts';
 import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
@@ -61,8 +61,9 @@ export function feelHTML() {
   </div>`;
 }
 
+const wk = (d) => (d % 7 ? `${d} jour${d > 1 ? 's' : ''}` : `${d / 7} semaine${d > 7 ? 's' : ''}`);
 function sickHTML() {
-  const paused = pauseOn(), sk = sickOn(), zs = careZones();
+  const paused = pauseOn(), left = pauseLeft(), sk = sickOn(), zs = careZones();
   return `<div class="feel">
     <div class="feel-card"><b>${ic('heart')}Malade</b>
       ${sk ? `<p>Noté depuis le ${fmtDate(sk.s, { day: 'numeric', month: 'long' })} (${sk.k === 'heavy' ? 'repos' : 'rhume léger'}). ${sickLong() ? '<b>Ça dure : pense à consulter.</b>' : ''}</p>
@@ -76,8 +77,9 @@ function sickHTML() {
       ${zs.length ? `<p>On ménage ${zs.map((z) => ZONES[z.z].de).join(', ')}.</p>` : '<p>Touche la zone sur la silhouette : les exercices qui la sollicitent sont remplacés le temps qu\'il faut.</p>'}
       <button class="${zs.length ? 'tinted' : 'primary'} block" data-action="care-open">${zs.length ? 'Gérer les zones ménagées' : 'Ménager une zone'}</button>
     </div>
-    <button class="tinted block" data-action="feel-pause">${paused ? 'Reprendre la série' : 'Mettre la série en pause'}</button>
-    <p class="small muted center" style="margin-top:6px">${paused ? 'Ta série est en pause : aucune semaine ne compte contre toi.' : 'Aucune semaine ne comptera contre toi pendant la pause.'}</p>
+    ${paused || left ? `<button class="tinted block" data-action="feel-pause">${paused ? 'Reprendre la série' : 'Mettre la série en pause'}</button>` : ''}
+    <p class="small muted center" style="margin-top:6px">${paused ? `Ta série est en pause jusqu'à ta prochaine séance, au plus tard le ${fmtDate(pauseCap(), { day: 'numeric', month: 'long' })}.`
+      : left ? `Aucune semaine ne comptera contre toi jusqu'à ta prochaine séance. Encore ${wk(left)} de pause sur 12 mois.` : 'Plus de pause disponible : 4 semaines sur 12 mois au plus. Une semaine ratée par mois reste couverte.'}</p>
     <button class="plain block" data-action="feel-back" style="margin-top:4px">Retour</button>
     <p class="small muted feel-src">Repères généraux, pas un avis médical. Sources : recommandations de reprise après une infection (règle du « au-dessus du cou ») ; gestion de la charge selon la douleur (Silbernagel, échelle de 0 à 10).</p>
   </div>`;
@@ -89,9 +91,9 @@ export const ACTIONS_FEEL = {
   'feel-sick': () => { UI.feel.view = 'sick'; $('#sheet-title').textContent = 'Malade ou blessé'; refresh(); },
   'feel-back': () => { UI.feel.view = 'ask'; $('#sheet-title').textContent = 'Comment tu te sens ?'; refresh(); },
   'feel-pause': () => {
-    const was = pauseOn(), list = S.settings.rankPauses = (S.settings.rankPauses || []).slice(), today = dk(), open = list.find((p) => !p.e);
-    if (open) { if (open.s === today) list.splice(list.indexOf(open), 1); else open.e = today; } else list.push({ s: today });
-    save(); closeSheet(); render(); toast(was ? 'Pause terminée : bon retour !' : 'Série en pause. Soigne-toi bien');
+    const was = pauseOn();
+    if (!pauseSet(!was)) { toast('Plus de pause disponible : 4 semaines sur 12 mois au plus'); return; }
+    save(); closeSheet(); render(); toast(was ? 'Pause terminée : bon retour !' : 'Série en pause jusqu\'à ta prochaine séance. Soigne-toi bien');
   },
   'feel-go': (el) => {
     const v = el.dataset.v, tpl = UI.feel.tpl;

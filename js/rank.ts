@@ -1,5 +1,4 @@
-import { S, actsOf, addDays, dk, fromKey, weekStart } from './core.ts';
-import { PREG_DAYS, postInfo, pregInfo } from './mama.ts';
+import { S, actsOf, addDays, daysBetween, dk, fromKey, weekStart } from './core.ts';
 
 
 /* =========================================================
@@ -9,7 +8,7 @@ import { PREG_DAYS, postInfo, pregInfo } from './mama.ts';
    - Points : séance faite (selon ton nombre de séances par semaine), séance complète, progrès, records,
      sport noté, semaine complète et série de semaines. Séance manquée : −10, compté le dimanche.
    - Protections : palier garanti jusqu'à la fin de la saison, 1 semaine joker par mois (automatique),
-     pauses (blessure, maladie, vacances ; grossesse et 12 semaines après la naissance : automatique).
+     pauses (blessure, maladie, vacances ; limitées depuis v0.9.57, voir plus bas).
    - Saisons de 3 mois : à la fin, un badge du meilleur rang et on repart un palier en dessous.
    - 5 rangs (Bronze → Diamant) de 3 niveaux (III → I), puis Élite.
    Le rang est recalculé à partir de l'historique : rien de plus à stocker (sauf les pauses).
@@ -52,15 +51,68 @@ export function seasonList(upto = dk()) {
 }
 
 /* ---------- Pauses ---------- */
-export const rankPauses = (): { s: string, e?: string }[] => (Array.isArray(S.settings.rankPauses) ? S.settings.rankPauses : []);
-export const pauseOn = (today = dk()) => rankPauses().some((p) => p.s <= today && !p.e);
-/** Une semaine [ws, we] touchée par une pause, une grossesse ou les 12 semaines après la naissance. */
+export const rankPauses = (): { s: string, e?: string, care?: boolean }[] => (Array.isArray(S.settings.rankPauses) ? S.settings.rankPauses : []);
+/* v0.9.57 : la pause a des limites. Elle s'arrête à la première séance qui suit, et toutes les pauses
+   ensemble ne dépassent pas 4 semaines sur 12 mois (une maladie déclarée compte dedans). Plus de pause
+   automatique pendant une grossesse ou après la naissance : la série suit les mêmes règles que pour tous,
+   l'accueil n'y met simplement plus de pression (js/home.ts). Le joker (1 semaine par mois) reste. */
+export const PAUSE_DAYS = 28;
+type PauseEff = { s: string, e: string, on: boolean, cap: string };
+let effMemo = { k: '', v: [] as PauseEff[] };
+/** Les pauses telles qu'elles comptent : coupées à la première séance qui suit et au plafond de 4 semaines sur 12 mois. */
+export function pausesEff(today = dk()): PauseEff[] {
+  const raw = rankPauses(), key = `${today}|${S.sessions.length}|${JSON.stringify(raw)}`;
+  if (effMemo.k === key) return effMemo.v;
+  const days = [...new Set<string>(S.sessions.map((x) => x.date))].sort(), out: PauseEff[] = [];
+  for (const p of [...raw].sort((a, b) => a.s.localeCompare(b.s))) {
+    if (!p.s || p.s > today) continue;
+    const from = addDays(p.s, -364);
+    const used = out.reduce((n, x) => (x.e >= from ? n + daysBetween(x.s > from ? x.s : from, x.e) + 1 : n), 0);
+    const left = PAUSE_DAYS - used;
+    if (left <= 0) continue;
+    const cap = addDays(p.s, left - 1);
+    let e = p.e && p.e < today ? p.e : today;
+    const next = days.find((d) => d > p.s);
+    if (next && addDays(next, -1) < e) e = addDays(next, -1);
+    if (cap < e) e = cap;
+    if (e >= p.s) out.push({ s: p.s, e, on: !p.e && e === today, cap });
+  }
+  effMemo = { k: key, v: out };
+  return out;
+}
+export const pauseOn = (today = dk()) => pausesEff(today).some((x) => x.on);
+/** Jours de pause encore disponibles sur les 12 derniers mois. */
+export function pauseLeft(today = dk()) {
+  const from = addDays(today, -364);
+  return Math.max(0, PAUSE_DAYS - pausesEff(today).reduce((n, x) => (x.e >= from ? n + daysBetween(x.s > from ? x.s : from, x.e) + 1 : n), 0));
+}
+/** Date de fin au plus tard de la pause en cours. */
+export const pauseCap = (today = dk()) => pausesEff(today).find((x) => x.on)?.cap ?? null;
+/** Met en pause ou reprend. care : la pause posée au nom d'une maladie (on ne ferme pas une pause posée à la main). Rend false si plus de pause disponible. */
+export function pauseSet(on: boolean, care = false, today = dk()) {
+  const eff = pausesEff(today);
+  // les pauses restées ouvertes mais finies (séance faite, plafond atteint) sont refermées à leur vraie fin
+  const list = rankPauses().map((p) => ({ ...p })).filter((p) => {
+    if (p.e) return true;
+    const x = eff.find((y) => y.s === p.s);
+    if (!x) return false;
+    if (!x.on) p.e = x.e;
+    return true;
+  });
+  S.settings.rankPauses = list;
+  const open = list.find((p) => !p.e);
+  if (on) {
+    if (open) return true;
+    if (pauseLeft(today) <= 0) return false;
+    list.push(care ? { s: today, care: true } : { s: today });
+    return true;
+  }
+  if (open && (!care || open.care)) { if (open.s === today) list.splice(list.indexOf(open), 1); else open.e = addDays(today, -1); }
+  return true;
+}
+/** Une semaine [ws, we] touchée par une pause qui compte. */
 export function weekPaused(ws, we) {
-  if (rankPauses().some((p) => p.s <= we && (!p.e || p.e >= ws))) return true;
-  const P = pregInfo(we);
-  if (P?.due && we >= addDays(P.due, -PREG_DAYS)) return true;
-  const b = postInfo(we)?.birth;
-  return !!(b && we >= addDays(b, -PREG_DAYS) && ws <= addDays(b, 12 * 7));
+  return pausesEff().some((x) => x.s <= we && x.e >= ws);
 }
 
 /* ---------- Semaines : complètes, manquées, joker, pause ----------

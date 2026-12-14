@@ -857,20 +857,20 @@ test('niveau de force (v0.9.55) : familles, repères selon le poids, jamais en b
   T.S.sessions = sess; T.S.settings.seasonStart = day(20); T.S.settings.perWeek = 3; delete T.S.settings.oldRank;
   expect([T.keepOldRank(), T.S.settings.oldRank >= 0, T.keepOldRank()], [true, true, false], 'ancien rang gardé une fois, en badge');
 });
-test('niveau de force sur 6 mois (v0.9.56) : fenêtre, pauses, poids du jour, alerte avant une baisse', () => {
+test('niveau de force sur 3 mois (v0.9.56, v0.9.57) : fenêtre, pauses, poids du jour, alerte avant une baisse', () => {
   T.S.settings.profile = { sex: 'm', age: 30 };
   T.S.weights = [{ date: day(400), kg: 80 }];
-  T.S.sessions = [mkSet(day(30), 'Squat barre', 100, 5), mkSet(day(170), 'Développé couché barre', 80, 5), mkSet(day(175), 'Tractions', 0, 8)];
+  T.S.sessions = [mkSet(day(30), 'Squat barre', 100, 5), mkSet(day(80), 'Développé couché barre', 80, 5), mkSet(day(82), 'Tractions', 0, 8)];
   let L = T.levelState();
-  expect([L.t, L.dropTo], [2, 1], 'Or aujourd\'hui, mais le couché et les tractions sortent des 6 mois dans moins de 3 semaines');
+  expect([L.t, L.dropTo], [2, 1], 'Or aujourd\'hui, mais le couché et les tractions sortent des 3 mois dans moins de 2 semaines');
   expect(T.levelWarn(L).includes('refais'), true, 'on dit quelle série refaire');
   expect(L.fams.find((f) => f.k === 'legs').drop, false, 'le squat récent n\'est pas menacé');
-  T.S.sessions[1].date = day(200); T.S.sessions[2].date = day(200);
-  expect(T.levelState().t, 1, 'plus de 6 mois : seul le squat compte (Argent)');
-  T.S.sessions[0].date = day(200);
-  expect(T.levelState().t, -1, 'plus rien dans les 6 mois');
+  T.S.sessions[1].date = day(110); T.S.sessions[2].date = day(110);
+  expect(T.levelState().t, 1, 'plus de 3 mois : seul le squat compte (Argent)');
+  T.S.sessions[0].date = day(110);
+  expect(T.levelState().t, -1, 'plus rien dans les 3 mois');
   T.S.settings.rankPauses = [{ s: day(60), e: day(20) }];
-  expect(T.levelState().t, 2, 'les semaines de pause ne comptent pas dans les 6 mois');
+  expect(T.levelState().t, 2, 'les semaines de pause (4 au plus) ne comptent pas dans les 3 mois');
   delete T.S.settings.rankPauses;
   // poids du jour : un squat de 100 kg à 70 kg de poids de corps reste Or même si on pèse 90 kg aujourd'hui
   T.S.weights = [{ date: day(12), kg: 70 }, { date: today, kg: 90 }];
@@ -1583,19 +1583,38 @@ test('raccourcis : retard → mode grossesse ; « Bébé est né » dès 37 SA �
   T.mamaSwitch('post', { born: true });
   expect([T.cyc().mode, T.postOf().birth, T.postOf().w0, T.postInfo().stage], ['post', T.dk(), 58, 'rest']);
 });
-test('rang : aucune pénalité pendant la grossesse ni les 12 semaines après la naissance (audit)', () => {
-  T.S.settings.perWeek = 3; T.S.settings.rankPauses = []; T.S.activities = {};
+test('grossesse (v0.9.57) : pas de pause automatique, mais ni pression sur la série ni alerte de baisse du niveau', () => {
+  T.S.settings.perWeek = 3; T.S.settings.rankPauses = []; T.S.activities = {}; T.S.settings.profile = { sex: 'f', age: 30 };
   const ws0 = T.weekStart(T.addDays(T.dk(), -10 * 7));
   const mk = (d) => ({ id: 'p' + d, name: 'Push', date: d, results: [{ name: 'Développé couché', outcome: 'done', w: 40 }] });
-  T.S.sessions = [0, 2, 4].map((i) => mk(T.addDays(ws0, i))).concat([mk(T.addDays(ws0, 7))]);   // 1re semaine pleine, puis presque rien
-  T.S.settings.seasonStart = ws0;
+  T.S.sessions = [0, 2, 4].map((i) => mk(T.addDays(ws0, i))).concat([mk(T.addDays(ws0, 7))]);
   pregAt(20);
-  const log = T.weekLog().slice(1, -1);
-  expect(log.every((w) => w.status === 'pause'), true, 'grossesse :');
-  expect(T.seasonEvents({ start: ws0, end: T.addDays(ws0, 120) }).some((e) => e.kind === 'week' && e.pts < 0), false, 'pénalités :');
+  expect(T.weekLog().slice(1, -1).some((w) => w.status === 'pause'), false, 'grossesse : les mêmes règles que pour tous');
+  expect(T.VIEWS.home().includes('À ton rythme'), true, 'accueil : pas de « Encore N séances »');
+  T.S.weights = [{ date: day(100), kg: 60 }];
+  T.S.sessions = [mkSet(day(84), 'Squat barre', 60, 5)];
+  expect([T.levelState().dropTo != null, T.levelWarn()], [true, ''], 'le niveau baisse normalement, sans alerte');
   postAt(6);
-  expect(T.weekLog().slice(1, -1).every((w) => w.status === 'pause'), true, 'après la naissance :');
-  T.S.cycle = { on: false, periods: [], log: {} }; T.S.sessions = [];
+  expect(T.levelWarn(), '', 'après la naissance : pas d\'alerte non plus');
+  T.S.cycle = { on: false, periods: [], log: {} }; T.S.sessions = []; T.S.weights = [];
+});
+test('pause de la série (v0.9.57) : s\'arrête à la séance suivante, 4 semaines sur 12 mois au plus', () => {
+  T.S.sessions = []; T.S.settings.rankPauses = [{ s: day(10) }];
+  expect([T.pauseOn(), T.pauseCap()], [true, T.addDays(day(10), 27)], 'en pause, jusqu\'au plafond au plus tard');
+  T.S.sessions = [mkSet(day(5), 'Squat barre', 60, 5)];
+  expect([T.pauseOn(), T.pausesEff()[0].e], [false, day(6)], 'une séance arrête la pause');
+  T.S.sessions = []; T.S.settings.rankPauses = [{ s: day(100), e: day(80) }];
+  expect(T.pauseLeft(), 7, '21 jours pris sur 28');
+  T.S.settings.rankPauses = [{ s: day(60), e: day(20) }];
+  expect([T.pausesEff()[0].e, T.pauseLeft(), T.pauseSet(true), T.pauseOn()], [T.addDays(day(60), 27), 0, false, false], 'plafond : 4 semaines, plus de pause possible');
+  T.S.settings.rankPauses = [{ s: day(40) }];
+  expect([T.pauseOn(), T.weekPaused(T.weekStart(today), today)], [false, false], 'une pause ouverte trop longue ne compte plus');
+  expect([T.pauseSet(true), T.S.settings.rankPauses[0].e, T.pauseOn()], [false, T.addDays(day(40), 27), false], 'ses 4 semaines sont prises : refermée à sa vraie fin, pas de nouvelle pause');
+  T.S.settings.rankPauses = [{ s: day(30), e: day(25) }];
+  expect([T.pauseSet(true), T.S.settings.rankPauses.length, T.pauseOn(), T.pauseCap()], [true, 2, true, T.addDays(today, 21)], 'il reste 22 jours : nouvelle pause possible');
+  T.S.settings.rankPauses = [{ s: day(400), e: day(380) }];
+  expect(T.pauseLeft(), 28, 'plus d\'un an après : de nouveau 4 semaines');
+  delete T.S.settings.rankPauses;
 });
 test('balayage : pas de changement d\'onglet depuis une rangée qui défile', () => {
   const row = { nodeType: 1, scrollWidth: 600, clientWidth: 300, closest: () => null, parentElement: null };

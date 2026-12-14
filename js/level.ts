@@ -1,5 +1,6 @@
 import { cloudPushSummary, cloudPut, cloudQueue, cloudState, cloudUser } from './cloud.ts';
 import { S, U, addDays, avg7, dk, esc, fmtDate, fromKey, fromKg, kg, norm, toKg, weekStart } from './core.ts';
+import { mamaOn } from './mama.ts';
 import { RANK_TIERS, emblem, rankOf, rankState, weekPaused } from './rank.ts';
 import { BADGES } from './stats.ts';
 import { ic } from './ui.ts';
@@ -18,6 +19,8 @@ import { ic } from './ui.ts';
      la série, maladie, grossesse, 12 semaines après la naissance) : le niveau peut redescendre si la force
      n'est pas retrouvée. Chaque série est comparée au poids du corps du jour où elle a été faite. On prévient
      3 semaines avant une baisse ; le meilleur niveau atteint reste affiché (S.settings.lvl.best).
+   - v0.9.57 : fenêtre de 3 mois, alerte 2 semaines avant ; pauses limitées (js/rank.ts) ; plus d'exception
+     pour la grossesse et l'après-naissance, mais aucune alerte de baisse pendant cette période.
    - Qui le voit : S.settings.lvlShow = 'none' | 'friends' | 'all' (demandé une fois, rien par défaut).
      Il ne dit ni ton poids ni tes charges : seulement le nom du niveau.
    La régularité reste suivie par la série de semaines (js/session.ts › streak) et ses pauses (js/rank.ts).
@@ -75,11 +78,11 @@ export function bodyKgAt(d) {
   return w.filter((x) => x.date <= d).pop()?.kg ?? w[0]?.kg ?? null;
 }
 
-/* ---------- Fenêtre de 6 mois ---------- */
-export const LV_DAYS = 182;   // 6 mois
-export const LV_WARN = 21;    // on prévient 3 semaines avant une baisse
+/* ---------- Fenêtre de 3 mois ---------- */
+export const LV_DAYS = 91;    // 3 mois (v0.9.57 ; 6 mois en v0.9.56)
+export const LV_WARN = 14;    // on prévient 2 semaines avant une baisse
 const daysBetween = (a, b) => Math.round((fromKey(b).getTime() - fromKey(a).getTime()) / 864e5);
-/** Début de la fenêtre : 6 mois avant, reculé d'autant de semaines qu'il y a eu de pauses. */
+/** Début de la fenêtre : 3 mois avant, reculé d'autant de semaines qu'il y a eu de pauses (4 au plus par an). */
 export function levelFrom(today = dk()) {
   let from = addDays(today, -LV_DAYS);
   for (let i = 0; i < 8; i++) {
@@ -114,7 +117,7 @@ function place(v, thr: number[]) {
 }
 
 export type FamState = { k: string, label: string, t: number, pct: number, ex: string, best: string, next: string, top: boolean, d: string, exp: string, drop?: boolean };
-/** Calcul du niveau sur les 6 derniers mois (hors pauses). */
+/** Calcul du niveau sur les 3 derniers mois (hors pauses). */
 export function levelCalc(sessions = S.sessions, today = dk()) {
   const bw = bodyKg(), from = levelFrom(today), span = daysBetween(from, today);
   sessions = sessions.filter((s) => s.date >= from && s.date <= today);
@@ -180,7 +183,7 @@ export function levelKeep() {
 }
 /** Le texte d'alerte : quelle série refaire, avant quand, pour garder son niveau. */
 export function levelWarn(L = levelState()) {
-  if (L.dropTo == null) return '';
+  if (L.dropTo == null || mamaOn()) return '';   // enceinte ou après la naissance : pas d'incitation à soulever lourd
   const f = L.fams.filter((x) => x.drop).sort((a, b) => a.exp.localeCompare(b.exp))[0];
   if (!f) return '';
   return `Pour garder ${LV_NAMES[L.t]}, refais ${esc(f.best)} (${esc(f.ex.toLowerCase())}) avant le ${fmtDate(f.exp, { day: 'numeric', month: 'long' })}.`;
@@ -233,7 +236,7 @@ export function oldRankBadge() {
 
 /* ---------- Écrans ---------- */
 const famRow = (f: FamState) => `<div class="lv-row">${emblem(f.t, 40)}<span class="grow"><b>${esc(f.label)}</b>
-  <small>${esc(f.ex)} · ${esc(f.best)}</small>${f.drop ? `<small class="lv-exp">compte jusqu'au ${fmtDate(f.exp, { day: 'numeric', month: 'long' })}</small>` : ''}
+  <small>${esc(f.ex)} · ${esc(f.best)}</small>${f.drop && !mamaOn() ? `<small class="lv-exp">compte jusqu'au ${fmtDate(f.exp, { day: 'numeric', month: 'long' })}</small>` : ''}
   ${f.top ? '<small>Tout en haut</small>' : `<span class="bar"><i style="width:${Math.round(f.pct * 100)}%"></i></span><small>${LV_NAMES[f.t + 1]} : ${esc(f.next)}</small>`}</span>
   <span class="lv-pill">${LV_NAMES[f.t]}</span></div>`;
 
@@ -287,14 +290,14 @@ export function levelView() {
   </div>
   <div class="card">
     <h2 style="margin-bottom:4px">Tes mouvements</h2>
-    <p class="small muted" style="margin:0 0 6px">Ta meilleure série de chaque famille sur les 6 derniers mois, comparée à des repères pour ton poids du moment, ton âge et ton sexe.</p>
+    <p class="small muted" style="margin:0 0 6px">Ta meilleure série de chaque famille sur les 3 derniers mois, comparée à des repères pour ton poids du moment, ton âge et ton sexe.</p>
     ${L.fams.length ? L.fams.map(famRow).join('') : '<p class="empty">Pas encore de mouvement compté.</p>'}
     ${FAMS.filter((F) => !L.fams.some((f) => f.k === F.k)).length ? `<p class="small muted" style="margin-top:8px">Pas encore compté : ${FAMS.filter((F) => !L.fams.some((f) => f.k === F.k)).map((F) => F.label.toLowerCase()).join(', ')}.</p>` : ''}
   </div>
   <div class="card">
     <h2 style="margin-bottom:12px">Les niveaux</h2>
     <div class="ladder">${LV_NAMES.map((x, i) => `<div class="rung ${i === cur ? 'cur' : i > cur ? 'locked' : ''}">${emblem(i, 46)}<span>${x}</span></div>`).join('')}</div>
-    <p class="small muted" style="margin-top:10px">Ton niveau est celui de la majorité de tes familles de mouvements. Il compte tes 6 derniers mois : il monte quand tu deviens plus fort, et redescend seulement si tu ne retrouves pas ta force. Les semaines de pause, de maladie ou de grossesse ne comptent pas dans ces 6 mois.</p>
+    <p class="small muted" style="margin-top:10px">Ton niveau est celui de la majorité de tes familles de mouvements. Il compte tes 3 derniers mois : il monte quand tu deviens plus fort, et redescend si tu ne retrouves pas ta force. Les semaines de pause ne comptent pas dans ces 3 mois. Ton meilleur niveau reste affiché.</p>
   </div>
   ${old >= 0 ? `<div class="card soft row nowrap">${emblem(old, 40)}<span class="grow"><b>Ancien rang : ${RANK_TIERS[old].name}</b><br><span class="small muted">Le rang d'avant est devenu un badge : il reste dans tes badges.</span></span></div>` : ''}`;
 }
