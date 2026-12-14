@@ -1,5 +1,6 @@
 import { AV_COLORS, amisFeedHTML, avatar, dropSessionPhoto, sumPhotoHTML } from './amis.ts';
 import { CLOUD, cleanEmail, cloudAddFriend, cloudAnswerFriend, cloudBlock, cloudBoot, cloudCache, cloudCheer, cloudDeleteAccount, cloudGoogle, cloudInvitePreview, cloudJoinChallenge, cloudJoinGuild, cloudMsg, cloudNonce, cloudNudge, cloudOn, cloudPostSession, cloudPushScores, cloudPushSummary, cloudPut, cloudQueue, cloudRefresh, cloudRemoveFriend, cloudReport, cloudRpc, cloudSendCode, cloudSignOut, cloudState, cloudUnpost, cloudUser, cloudVerify, validEmail } from './cloud.ts';
+import { clubInvites } from './clubs.ts';
 import { $, S, UI, addDays, daysBetween, defaults, dk, esc, fmtDate, forgetLocal, fromKey, round1, save, setS, weekStart } from './core.ts';
 import { cyc } from './cycle.ts';
 import { defaultVis, duoInvites, friendExtrasHTML, momentsOn } from './feedlife.ts';
@@ -121,13 +122,15 @@ export function onlineHomeLine() {
   if (!c) return '';
   const me = cloudUser().id, seen = Date.parse(cloudState().seenAt || 0) || 0;
   const req = c.friends.filter((f) => f.status === 'received');
-  const nud = c.nudges.filter((n) => n.kind !== 'duo' && n.to_user === me && Date.parse(n.created_at) > seen);
+  const nud = c.nudges.filter((n) => (n.kind || 'nudge') === 'nudge' && n.to_user === me && Date.parse(n.created_at) > seen);
   const chs = c.cheers.filter((x) => x.to_user === me && Date.parse(x.created_at) > seen);
   const today = dk(), fr = friendsOnly(c);
   const trained = [...new Set<any>(c.feed.filter((e) => e.user_id !== me && String(e.created_at).slice(0, 10) === today && ['session', 'cardio'].includes(e.kind)).map((e) => e.user_id))].map((id) => nameOf(id, c));
   const names = (arr) => (arr.length === 1 ? arr[0] : arr.length === 2 ? `${arr[0]} et ${arr[1]}` : `${arr[0]}, ${arr[1]} et ${arr.length - 2} autre${arr.length > 3 ? 's' : ''}`);
   let txt = '', icn = 'users';
   const duo = duoInvites(c, me)[0];
+  const inv = clubInvites(c, me)[0];
+  if (inv && Date.parse(inv.created_at) > seen) return `<button class="ch-line soc-line" data-action="club-inv-see">${ic('users')}<span class="grow">${esc(nameOf(inv.from_user, c))} t'invite dans le club « ${esc(inv.data?.n || '')} »</span>${ic('chevR', 'chev')}</button>`;
   if (duo && Date.parse(duo.created_at) > seen) return `<button class="ch-line soc-line" data-action="duo-go" data-id="${duo.id}">${ic('users')}<span class="grow">${esc(nameOf(duo.from_user, c))} te propose « ${esc(duo.data?.n || 'sa séance')} » ensemble</span>${ic('chevR', 'chev')}</button>`;
   if (req.length) { txt = req.length === 1 ? `${esc(req[0].name)} veut être ton ami` : `${req.length} demandes d'amis`; icn = 'user'; }
   else if (nud.length) { txt = `${esc(names([...new Set<any>(nud.map((n) => nameOf(n.from_user, c)))]))} t'attend pour ta prochaine séance`; icn = 'bell'; }

@@ -75,6 +75,8 @@ export const CLOUD_MSG = {
   own_code: 'C\'est ton propre code.',
   too_many: 'Limite atteinte. Réessaie plus tard.',
   full: 'C\'est complet.',
+  already: 'Déjà membre du club.',
+  gone: 'Cette invitation n\'est plus valable.',
   club_busy: 'Ce club a déjà un défi en cours.',
   not_allowed: 'Ce n\'est pas possible.',
   unknown_challenge: 'Ce défi n\'existe plus.',

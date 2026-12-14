@@ -27,6 +27,7 @@ Clubs privés, sur invitation (lien `#c=CODE`, QR code ou code à 8 caractères)
 - **Régularité de la semaine** (faites sur prévues, jamais les charges), séances des 4 dernières semaines à tous, **fil du club** (séances et cardio des membres, réaction « Bravo »).
 - **Défi du club** (v0.9.10) : un défi d'équipe pour le mois (séances ou minutes de cardio, objectif proposé ≈ objectif de la semaine × semaines du mois), lancé par n'importe quel membre, **un seul en cours par club** (`club_busy`). Chaque membre y est inscrit d'office par son app (`joinClubChallenges()`), sauf s'il l'a quitté (`social.chLeft`) ; il peut revenir avec « Participer ». Total de tous et ma part : `clubChallenge()`. Pas de ligne dans le fil des amis. Serveur : `challenges.guild`, `put_challenge(…, p_guild)`, `join_challenge` ouvert aux membres du club, scores lisibles par le club (`club_challenge()`).
 - **Réglages** : renommer, couleur, changer le code (créateur) ; voir les membres, retirer (créateur), signaler ; quitter (le plus ancien membre devient créateur, le club vide disparaît).
+- **Inviter un ami depuis l'app** (v0.9.17) : « Inviter » ouvre la liste de mes amis (à inviter, invité cette semaine, déjà membre) et, en dessous, le lien pour les autres. L'ami voit l'invitation en haut de Amis › Clubs (Rejoindre / Non merci), dans la cloche et sur l'accueil. Le code du club ne circule pas : `club_invite(p_guild, p_other)` (membre du club, ami, pas déjà membre, une invitation par ami et par club sur 7 jours, 30 par jour) écrit une relance `kind = 'club'`, `data = { g, n }` ; `club_answer(p_id, p_yes)` rejoint (mêmes limites que `join_guild`, l'invitant doit être encore membre) ou efface.
 - Serveur : `create_guild`, `join_guild`, `leave_guild`, `kick_member`, `rename_guild`, `set_guild_color`, `new_guild_code` ; le fil et les réactions s'ouvrent aux membres d'un même club (`shares_guild`).
 
 ### Accueil des invités, parrainage, duel (v0.9.15)
@@ -91,7 +92,7 @@ Clubs privés, sur invitation (lien `#c=CODE`, QR code ou code à 8 caractères)
 | `feed` | lignes du fil (`data` : `n, min, sets, rec, g, rn, ex, km, ph, u, v` ; moments : `lp` ou `s`) | selon `v` (`sees_event`) : `a` amis et clubs, `f` amis, `m` moi ; effacées après 90 jours |
 | `comments` | commentaires (140 caractères, pas de `<` `>`) | ceux qui voient la ligne ; 50 par jour, 100 par ligne |
 | `cheers` | réactions | auteur, destinataire, amis et membres des clubs du destinataire |
-| `nudges` | relances « Je t'attends » et propositions de séance à deux (`kind = 'duo'`, `data` : `n, ex`) | les deux personnes ; 30 jours |
+| `nudges` | relances « Je t'attends », propositions de séance à deux (`kind = 'duo'`, `data` : `n, ex`) et invitations de club (`kind = 'club'`, `data` : `g, n`) | les deux personnes ; 30 jours |
 | `challenges`, `challenge_members` | défis et scores (`guild` : défi du club) | membres, amis du créateur, membres du club |
 | `guilds`, `guild_members` | clubs (nom, code, créateur, couleur 0 à 5) et leurs membres | membres |
 | `blocks`, `reports` | blocages, signalements | moi (blocages) ; personne (signalements, lus dans le tableau de bord) |

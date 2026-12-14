@@ -1,5 +1,5 @@
 import { AV_COLORS, FRIEND_WEEKS, avatar, myWeeks, weeksOf } from './amis.ts';
-import { cloudCache, cloudCreateGuild, cloudGuildCode, cloudGuildColor, cloudJoinGuild, cloudKick, cloudLeaveGuild, cloudMsg, cloudOn, cloudPut, cloudRenameGuild, cloudReport, cloudState, cloudUser } from './cloud.ts';
+import { cloudCache, cloudCreateGuild, cloudGuildCode, cloudGuildColor, cloudJoinGuild, cloudKick, cloudLeaveGuild, cloudMsg, cloudOn, cloudPut, cloudRenameGuild, cloudReport, cloudRpc, cloudState, cloudUser } from './cloud.ts';
 import { $, S, UI, addDays, daysBetween, dk, esc, fmtDate, kg, round1, weekStart } from './core.ts';
 import { CHEERS, agoTxt, busy, isFriendCode, nameOf, onlineSync, openSignIn } from './friends.ts';
 import { go } from './main.ts';
@@ -49,6 +49,24 @@ export function clubWeek(members, today = dk()) {
   const weeks = [...Array(6)].map((_, i) => doneAt(6 - i) >= goal);   // 6 semaines finies, de la plus ancienne à la dernière
   return { done, goal, n, now, left, need: Math.max(0, goal - done), danger: n > 0 && !now && left <= 3, weeks };
 }
+/** Invitations reçues dans l'app (une par club, la plus récente), 14 jours au plus. */
+export function clubInvites(c = cloudCache(), me = cloudUser()?.id) {
+  const mine = new Set<any>((c?.guilds || []).map((g) => g.id)), seen = new Set<any>();
+  return (c?.nudges || []).filter((n) => n.kind === 'club' && n.to_user === me && n.data?.g && !mine.has(n.data.g) && Date.now() - Date.parse(n.created_at) < 14 * 864e5)
+    .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
+    .filter((n) => !seen.has(n.data.g) && seen.add(n.data.g));
+}
+/** Amis à qui proposer un club : membre, déjà invité (7 jours), ou à inviter. */
+export function clubInviteList(g, c = cloudCache(), me = cloudUser()?.id) {
+  const members = new Set<any>((c?.gmembers || []).filter((m) => m.guild_id === g.id).map((m) => m.user_id));
+  const sent = new Set<any>((c?.nudges || []).filter((n) => n.kind === 'club' && n.from_user === me && n.data?.g === g.id && Date.now() - Date.parse(n.created_at) < 7 * 864e5).map((n) => n.to_user));
+  return (c?.friends || []).filter((f) => f.status === 'friend').map((f) => ({ ...f, st: members.has(f.id) ? 'member' : sent.has(f.id) ? 'sent' : 'free' }))
+    .sort((a, b) => ['free', 'sent', 'member'].indexOf(a.st) - ['free', 'sent', 'member'].indexOf(b.st) || a.name.localeCompare(b.name, 'fr'));
+}
+const invCard = (n, c) => `<div class="card cl-inv"><div class="cl-top"><span class="cl-ico" style="${colorVars(AV_COLORS[1])}" aria-hidden="true">${esc([...(n.data.n || '?')][0].toUpperCase())}</span>
+    <span class="grow"><b>${esc(n.data.n || 'Un club')}</b><small>${esc(nameOf(n.from_user, c))} t'invite dans son club</small></span></div>
+    <div class="cl-two"><button class="primary" data-action="club-inv-yes" data-id="${n.id}">Rejoindre</button><button class="tinted" data-action="club-inv-no" data-id="${n.id}">Non merci</button></div></div>`;
+
 /** Mes clubs, avec leur semaine. */
 export function myClubs(c = cloudCache()) {
   return (c?.guilds || []).map((g) => { const ms = clubMembers(g, c); return { g, ms, wk: clubWeek(ms) }; });
@@ -102,8 +120,9 @@ export function clubsListHTML(c = cloudCache()) {
       <p>Un club, c'est ta bande : la salle, les collègues, la famille. Un objectif commun chaque semaine, et chacun compte.</p>
       <button class="primary block with-ic" data-action="club-new">${ic('plus')}Créer un club</button>
       <button class="plain block" data-action="club-join">J'ai un code d'invitation</button></div>`;
+  const inv = clubInvites(c), invs = inv.length ? `<div class="section-label">Invitations</div>${inv.map((n) => invCard(n, c)).join('')}` : '';
   const more = list.length >= CLUBS_PER_USER ? '' : `<div class="cl-two"><button class="tinted with-ic" data-action="club-new">${ic('plus')}Créer un club</button><button class="tinted" data-action="club-join">J'ai un code</button></div>`;
-  return list.length ? `<div class="section-label">Tes clubs</div>${list.map(clubCard).join('')}${more}` : intro;
+  return invs + (list.length ? `<div class="section-label">Tes clubs</div>${list.map(clubCard).join('')}${more}` : intro);
 }
 export function clubPageHTML(id, c = cloudCache()) {
   const g = (c?.guilds || []).find((x) => x.id === id);
@@ -203,6 +222,20 @@ export async function onlineClubInvite(code, by = '') {
   try { const g = await cloudJoinGuild(code); toast(`Bienvenue dans « ${g.name} »`); buzz([30, 40, 60]); await openClubAfterJoin(g); return true; }
   catch (e) { toast(cloudMsg(e)); return false; }
 }
+/** Feuille « Inviter dans le club » : mes amis d'un geste, ou un lien pour les autres. */
+export function openClubInvite(g) {
+  const c = cloudCache(), list = clubInviteList(g, c);
+  const row = (f) => `<div class="fr-row">${avatar(f.id, f.name)}<span class="grow"><b>${esc(f.name)}</b>${f.st === 'member' ? '<small>déjà dans le club</small>' : ''}</span>
+      ${f.st === 'free' ? `<button class="primary mini" data-action="club-inv-send" data-id="${g.id}" data-u="${f.id}">Inviter</button>`
+        : f.st === 'sent' ? `<span class="cl-sent">${ic('check')}Invité</span>` : ''}</div>`;
+  $('#sheet-title').textContent = 'Inviter dans le club';
+  $('#sheet-body').innerHTML = `${list.length ? `<div class="section-label" style="margin-top:0">Tes amis</div><div class="card social-card cl-inv-list" style="margin:0">${list.map(row).join('')}</div>
+      <p class="small muted soc-note" style="margin:8px 2px 0">Ils reçoivent l'invitation dans Forme et rejoignent d'un geste.</p>`
+      : '<p class="small muted center" style="margin:4px 0 12px">Pas encore d\'amis dans Forme : envoie-leur un lien.</p>'}
+    <div class="section-label">Quelqu'un d'autre</div>
+    <button class="tinted block with-ic" data-action="club-link" data-id="${g.id}">${ic('share')}Envoyer un lien d'invitation</button>`;
+  showSheet();
+}
 function openMembers(g) {
   const c = cloudCache(), ms = clubMembers(g, c), boss = g.owner === cloudUser()?.id;
   $('#sheet-title').textContent = 'Membres';
@@ -252,7 +285,29 @@ export const ACTIONS_CLUBS = {
     try { const g = await cloudJoinGuild(code); closeSheet(); toast(`Bienvenue dans « ${g.name} »`); buzz([30, 40, 60]); await openClubAfterJoin(g); }
     catch (e) { toast(cloudMsg(e)); busy(el, false); }
   },
-  'club-invite': (el) => {
+  'club-invite': (el) => { const g = clubOf(el.dataset.id); if (g) openClubInvite(g); },
+  'club-inv-send': async (el) => {
+    const g = clubOf(el.dataset.id), u = el.dataset.u; if (!g) return;
+    busy(el);
+    try {
+      await cloudRpc('club_invite', { p_guild: g.id, p_other: u });
+      const o = cloudState(); o.cache.nudges = [{ id: -Date.now(), from_user: cloudUser()?.id, to_user: u, kind: 'club', data: { g: g.id, n: g.name }, created_at: new Date().toISOString() }, ...(o.cache.nudges || [])]; cloudPut(o);
+      buzz(10); toast(`Invitation envoyée à ${nameOf(u)}`); openClubInvite(g);
+    } catch (e) { busy(el, false); toast(e.code === 'too_many' ? 'Déjà invité cette semaine' : cloudMsg(e)); }
+  },
+  'club-inv-yes': async (el) => {
+    busy(el);
+    try { const g = await cloudRpc('club_answer', { p_id: +el.dataset.id, p_yes: true }); closeSheet(); toast(`Bienvenue dans « ${g?.name || 'le club'} »`); buzz([30, 40, 60]); await openClubAfterJoin(g); }
+    catch (e) { busy(el, false); toast(cloudMsg(e)); if (e.code === 'gone') onlineSync(true).then(() => render()); }
+  },
+  'club-inv-no': async (el) => {
+    const id = +el.dataset.id, o = cloudState(), n = (o.cache?.nudges || []).find((x) => x.id === id);
+    if (o.cache) { o.cache.nudges = o.cache.nudges.filter((x) => !(x.kind === 'club' && x.to_user === n?.to_user && x.data?.g === n?.data?.g)); cloudPut(o); }
+    render(); toast('Invitation refusée');
+    try { await cloudRpc('club_answer', { p_id: id, p_yes: false }); } catch (e) { /* déjà retirée */ }
+  },
+  'club-inv-see': () => { UI.amisTab = 'clubs'; UI.club = null; if (UI.tab !== 'friends') go('friends'); else render(true); },
+  'club-link': (el) => {
     const g = clubOf(el.dataset.id); if (!g) return;
     openShareLink({ title: 'Inviter dans le club', url: clubLink(g.code), text: `${myName()} t'invite dans le club « ${g.name} » sur Forme`,
       note: `La personne ouvre le lien, crée son compte si besoin, et rejoint le club. Tu peux aussi lui donner le code : <b class="mono">${esc(g.code)}</b>.` });
@@ -262,7 +317,7 @@ export const ACTIONS_CLUBS = {
     const boss = g.owner === cloudUser()?.id;
     $('#sheet-title').textContent = 'Code du club';
     $('#sheet-body').innerHTML = `<div class="rc-box big">${esc(g.code)}</div><p class="small muted center" style="margin:10px 0 14px">À taper dans Amis › Clubs › « J'ai un code ».</p>
-      <button class="primary block with-ic" data-action="club-invite" data-id="${g.id}">${ic('share')}Envoyer un lien d'invitation</button>
+      <button class="primary block with-ic" data-action="club-link" data-id="${g.id}">${ic('share')}Envoyer un lien d'invitation</button>
       ${boss ? `<button class="plain block" data-action="club-newcode" data-id="${g.id}" style="margin-top:6px">Changer le code (l'ancien ne marchera plus)</button>` : ''}`;
     showSheet();
   },

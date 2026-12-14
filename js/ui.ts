@@ -226,6 +226,7 @@ export const IC = {
   x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
   plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
   minus: '<path d="M5 12h14"/>',
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
   skip: '<path d="m6 17 5-5-5-5"/><path d="m13 17 5-5-5-5"/>',
   up: '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
   chevR: '<path d="m9 18 6-6-6-6"/>',

@@ -226,7 +226,7 @@ export function sumPhotoHTML() {
 /* ---------- L'onglet ---------- */
 export function friendsListCard(c, me) {
   const fr = friendsOnly(c), sent = c.friends.filter((f) => f.status === 'sent');
-  const nudgedToday = new Set<any>(c.nudges.filter((n) => n.kind !== 'duo' && n.from_user === me && Date.now() - Date.parse(n.created_at) < 20 * 3600e3).map((n) => n.to_user));
+  const nudgedToday = new Set<any>(c.nudges.filter((n) => (n.kind || 'nudge') === 'nudge' && n.from_user === me && Date.now() - Date.parse(n.created_at) < 20 * 3600e3).map((n) => n.to_user));
   return `<div class="section-label">Tes amis</div>
     <div class="card social-card">
       ${fr.length ? fr.map((f) => friendRow(f, nudgedToday.has(f.id))).join('') : '<p class="small muted soc-note">Invite un ami : vous verrez vos séances, vous vous encouragerez, et vos séries à deux pourront commencer.</p>'}

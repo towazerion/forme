@@ -142,6 +142,7 @@ export interface Cycle {
   plen?: number;
   pf?: any;
   periods?: { s: string; e?: string }[];
+  undo?: { at: number; k: string; periods: any[]; flow: number };
   log?: Record<string, { flow?: number; sym?: string[]; en?: number }>;
   asked?: boolean;
   preg?: any;

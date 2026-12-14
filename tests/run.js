@@ -956,6 +956,22 @@ test('saisie : un 2e appui le lendemain ne crée pas de nouvelles règles ; les 
   T.periodEnd(T.dk());
   expect(T.cyc().periods[1].e, T.dk());
 });
+test('« J\'ai mes règles » par erreur : « Annuler » 6 h, puis l\'annulation discrète remet tout comme avant', () => {
+  T.S.cycle = { on: true, mode: 'natural', periods: [{ s: day(26), e: null }], log: {} };
+  const t0 = Date.now();
+  expect(T.periodStartUndoable(T.dk(), t0), true);
+  expect([T.cyc().periods.length, T.cyc().periods[0].e, T.cyc().log[T.dk()].flow], [2, T.addDays(day(26), 4), 2]);
+  expect([T.periodUndoable(t0 + 3600e3), T.periodUndoable(t0 + T.PERIOD_UNDO_MS + 1)], [true, false]);
+  expect(T.cycleCard().includes('period-undo'), true, 'accueil, juste après :');
+  expect(T.periodUndo(), true);
+  expect([T.cyc().periods.length, T.cyc().periods[0].e, T.cyc().log[T.dk()], T.cyc().undo], [1, null, undefined, undefined], 'comme avant :');
+  expect(T.cycleCard().includes('J\'ai mes règles'), true);
+  // passé le délai : « Règles finies » revient, et l'annulation passe dans « Mon cycle »
+  T.periodStartUndoable(T.dk(), t0 - T.PERIOD_UNDO_MS - 1);
+  expect([T.cycleCard().includes('period-end'), T.cycleCard().includes('period-undo')], [true, false]);
+  expect(T.periodUndo(), true);
+  expect(T.cyc().periods.map((p) => p.s), [day(26)]);
+});
 test('signaux de santé : 3 mois sans règles, retard, cycles hors norme, règles longues, douleurs', () => {
   T.S.settings.profile = { ...T.defaultProfile(), age: 30 };
   T.S.cycle = { on: true, mode: 'natural', periods: [{ s: day(125), e: day(121) }, { s: day(95), e: day(91) }], log: {} };
@@ -1824,6 +1840,30 @@ test('notifications : réactions, commentaires, séance à deux ; lues une fois 
   const o = T.cloudState(); o.notifSeen = new Date(Date.now() + 1000).toISOString(); T.cloudPut(o);
   expect(T.unreadCount(), 0);
   cloudReset();
+});
+test('clubs : inviter un ami dans l\'app, invitation reçue (accueil, cloche, onglet Clubs)', () => {
+  lifeCache();
+  const o = T.cloudState(), now = new Date().toISOString();
+  o.cache.friends.push({ id: 'u3', name: 'Zoé', status: 'friend' }, { id: 'u4', name: 'Max', status: 'friend' }, { id: 'u5', name: 'Ana', status: 'sent' });
+  o.cache.guilds = [{ id: 'g1', name: 'La team', code: 'CLUB2345', owner: 'u1', color: 0 }];
+  o.cache.gmembers = [{ guild_id: 'g1', user_id: 'u1' }, { guild_id: 'g1', user_id: 'u4' }];
+  o.cache.nudges.push({ id: 11, from_user: 'u1', to_user: 'u3', kind: 'club', data: { g: 'g1', n: 'La team' }, created_at: now });
+  T.cloudPut(o);
+  const l = T.clubInviteList(T.cloudCache().guilds[0]);
+  expect(l.map((f) => `${f.name}:${f.st}`), ['Tom:free', 'Zoé:sent', 'Max:member'], 'demande en attente exclue :');
+  // reçue : deux invitations pour le même club n'en font qu'une ; celle d'un club où je suis déjà est ignorée
+  const o2 = T.cloudState();
+  o2.cache.nudges.push({ id: 12, from_user: 'u2', to_user: 'u1', kind: 'club', data: { g: 'g9', n: 'Les lève-tôt' }, created_at: now },
+    { id: 13, from_user: 'u3', to_user: 'u1', kind: 'club', data: { g: 'g9', n: 'Les lève-tôt' }, created_at: '2026-12-01T08:00:00Z' },
+    { id: 14, from_user: 'u2', to_user: 'u1', kind: 'club', data: { g: 'g1', n: 'La team' }, created_at: now });
+  T.cloudPut(o2);
+  expect(T.clubInvites().map((n) => n.id), [12]);
+  expect(T.notifs().some((x) => x.act === 'club-inv-yes' && x.txt.includes('Les lève-tôt')), true, 'cloche :');
+  expect(T.onlineHomeLine().includes('club-inv-see'), true, 'accueil :');
+  T.UI.amisTab = 'clubs'; T.UI.club = null;
+  const page = T.VIEWS.friends();
+  expect(['Invitations', 'Les lève-tôt', 'club-inv-yes', 'club-inv-no'].map((x) => page.includes(x)), Array(4).fill(true));
+  T.UI.amisTab = 'feed'; cloudReset();
 });
 test('fil : silhouettes, « Faire cette séance » chez un ami, moments, visibilité de mes lignes', () => {
   const c = lifeCache();

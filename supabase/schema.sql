@@ -896,3 +896,40 @@ create policy "lire les commentaires" on public.comments for select to authentic
 
 revoke execute on function public.sees_event(uuid, jsonb), public.set_event_vis(text, text) from public, anon, authenticated;
 grant execute on function public.sees_event(uuid, jsonb), public.set_event_vis(text, text), public.cheer(bigint, text) to authenticated;
+
+-- Inviter un ami dans un club depuis l'app (v0.9.17) : une relance de type 'club' avec { g: id du club, n: son nom }.
+-- Le code du club ne circule pas : l'ami accepte par l'id de l'invitation, le serveur vérifie tout.
+alter table public.nudges drop constraint if exists nudges_kind_check;
+alter table public.nudges add constraint nudges_kind_check check (kind in ('nudge', 'duo', 'club'));
+create or replace function public.club_invite(p_guild uuid, p_other uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); g public.guilds;
+begin
+  if not public.in_guild(p_guild) or not public.is_friend(p_other) then raise exception 'not_allowed'; end if;
+  select * into g from public.guilds where id = p_guild;
+  if exists (select 1 from public.guild_members where guild_id = p_guild and user_id = p_other) then raise exception 'already'; end if;
+  if (select count(*) from public.guild_members where guild_id = p_guild) >= 30 then raise exception 'full'; end if;
+  if exists (select 1 from public.nudges where from_user = me and to_user = p_other and kind = 'club' and data ->> 'g' = p_guild::text and created_at > now() - interval '7 days') then raise exception 'too_many'; end if;
+  if (select count(*) from public.nudges where from_user = me and kind = 'club' and created_at > now() - interval '1 day') >= 30 then raise exception 'too_many'; end if;
+  delete from public.nudges where created_at < now() - interval '30 days' and (from_user = me or to_user = me);
+  insert into public.nudges (from_user, to_user, kind, data) values (me, p_other, 'club', jsonb_build_object('g', g.id, 'n', g.name));
+end $$;
+-- Répondre : oui = rejoindre le club (mêmes limites que join_guild) ; non = l'invitation disparaît.
+create or replace function public.club_answer(p_id bigint, p_yes boolean) returns public.guilds
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); n public.nudges; g public.guilds;
+begin
+  select * into n from public.nudges where id = p_id and to_user = me and kind = 'club';
+  if n.id is null then raise exception 'gone'; end if;
+  delete from public.nudges where to_user = me and kind = 'club' and data ->> 'g' = n.data ->> 'g';
+  if not coalesce(p_yes, false) then return null; end if;
+  select * into g from public.guilds where id = (n.data ->> 'g')::uuid;
+  if g.id is null or not exists (select 1 from public.guild_members where guild_id = g.id and user_id = n.from_user) then raise exception 'gone'; end if;
+  if exists (select 1 from public.guild_members where guild_id = g.id and user_id = me) then return g; end if;
+  if (select count(*) from public.guild_members where user_id = me) >= 5 then raise exception 'too_many'; end if;
+  if (select count(*) from public.guild_members where guild_id = g.id) >= 30 then raise exception 'full'; end if;
+  insert into public.guild_members (guild_id, user_id) values (g.id, me);
+  return g;
+end $$;
+revoke execute on function public.club_invite(uuid, uuid), public.club_answer(bigint, boolean) from public, anon, authenticated;
+grant execute on function public.club_invite(uuid, uuid), public.club_answer(bigint, boolean) to authenticated;

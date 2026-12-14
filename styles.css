@@ -2480,3 +2480,11 @@ button.card.duel { display: block; width: 100%; text-align: center; padding: 16p
 .acc-vis { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
 .acc-vis > span { display: flex; flex-direction: column; }
 .acc-vis small { color: var(--muted); font-size: 12.5px; }
+
+/* v0.9.17 : invitations de club dans l'app, annulation des règles */
+.cl-inv { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.cl-inv .cl-two { margin-top: 0; }
+.cl-sent { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--muted); }
+.cl-sent .ic { width: 15px; height: 15px; }
+.cy-acts .cy-undo { color: var(--muted); }
+button.plain.cy-undo-late { display: block; margin: 4px 0 0 auto; padding: 6px 2px; min-height: 0; font-size: 12.5px; font-weight: 500; color: var(--muted); text-decoration: underline; text-underline-offset: 2px; text-align: right; }

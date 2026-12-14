@@ -166,6 +166,36 @@ export function periodEnd(k = dk()) {
   p.e = k >= p.s ? k : p.s; save();
   return true;
 }
+/* « J'ai mes règles » touché par erreur : pendant PERIOD_UNDO_MS le bouton devient « Annuler »,
+   ensuite l'annulation passe dans la feuille « Mon cycle » (plus discrète). */
+export const PERIOD_UNDO_MS = 6 * 3600 * 1000;
+/** Retient l'état d'avant le début noté depuis l'accueil, pour pouvoir l'annuler proprement. */
+export function periodStartUndoable(k = dk(), now = Date.now()) {
+  const c = cyc(), before = { periods: JSON.parse(JSON.stringify(c.periods)), flow: c.log[k]?.flow || 0 };
+  if (!periodStart(k)) return false;
+  c.undo = { at: now, k, ...before };
+  save();
+  return true;
+}
+/** Règles en cours qu'on peut encore annuler d'un geste (bouton de l'accueil). */
+export function periodUndoable(now = Date.now()) {
+  const u = cyc().undo, P = cyPeriods(), last = P[P.length - 1];
+  return !!(u && last && last.open && u.k === last.s && now - u.at >= 0 && now - u.at < PERIOD_UNDO_MS);
+}
+/** Annule le dernier début de règles : l'état d'avant s'il a été retenu, sinon on retire simplement ces règles. */
+export function periodUndo() {
+  const c = cyc(), P = cyPeriods(), last = P[P.length - 1];
+  if (!last || !last.open) return false;
+  const u = c.undo;
+  if (u && u.k === last.s && Array.isArray(u.periods)) {
+    c.periods = u.periods;
+    const L = c.log[u.k];
+    if (L) { if (u.flow) L.flow = u.flow; else delete L.flow; if (!L.flow && !(L.sym || []).length && !L.en) delete c.log[u.k]; }
+  } else c.periods = c.periods.filter((p) => p.s !== last.s);
+  delete c.undo;
+  save();
+  return true;
+}
 export function periodDel(s) { const c = cyc(); c.periods = c.periods.filter((p) => p.s !== s); save(); }
 /** Ressenti d'un jour : flux (0-3), symptômes, énergie (1-5). */
 export function cycleLog(k, patch) {
@@ -372,7 +402,8 @@ export function cycleCard() {
     ${feel ? `<p class="cy-feel">${ic('check')}<span>Aujourd'hui : ${esc(feel)}</span></p>` : ''}
     ${alerts[0] ? `<button class="cy-alert ${alerts[0].tone}" data-action="cycle-open">${ic('info')}<span class="grow">${esc(alerts[0].title)}</span>${ic('chevR', 'chev')}</button>` : ''}
     <div class="cy-acts">
-      <button class="tinted with-ic" data-action="${open ? 'period-end' : 'period-start'}" aria-label="${open ? 'Noter la fin des règles aujourd\'hui' : 'Noter le début des règles aujourd\'hui'}">${ic('drop')}${open ? 'Règles finies' : 'J\'ai mes règles'}</button>
+      ${open && periodUndoable() ? `<button class="tinted with-ic cy-undo" data-action="period-undo" aria-label="Annuler « J'ai mes règles »">${ic('undo')}Annuler</button>`
+        : `<button class="tinted with-ic" data-action="${open ? 'period-end' : 'period-start'}" aria-label="${open ? 'Noter la fin des règles aujourd\'hui' : 'Noter le début des règles aujourd\'hui'}">${ic('drop')}${open ? 'Règles finies' : 'J\'ai mes règles'}</button>`}
       <button class="tinted with-ic" data-action="cycle-checkin" aria-label="Noter mon ressenti du jour">${ic(L ? 'check' : 'plus')}Ressenti</button>
       <button class="icon cy-go" data-action="cycle-open" aria-label="Voir mon cycle">${ic('chevR')}</button>
     </div>
@@ -421,6 +452,7 @@ export function openCycle() {
       <div><b>${U.regular == null ? '–' : U.regular ? 'oui' : 'non'}</b><small>régulier</small></div></div>` : ''}
     <div class="section-label">Règles notées</div>
     ${rows || '<p class="small muted">Aucune pour l\'instant.</p>'}
+    ${P.length && P[P.length - 1].open ? `<button class="plain mini cy-undo-late" data-action="period-undo-late">Noté par erreur ? Annuler le ${fmtDate(P[P.length - 1].s, { day: 'numeric', month: 'long' })}</button>` : ''}
     <div class="cy-add"><label class="field grow"><span>Ajouter un début de règles passé</span><input type="date" id="cy-past" max="${today}" min="${addDays(today, -400)}"></label>
       <button class="tinted" data-action="period-past">Ajouter</button></div>
     ${C && !C.hormonal ? `<p class="small muted" style="margin-top:12px">Phases et ovulation sont estimées au calendrier (ovulation vers le jour ${C.ovDay}). Le vrai jour varie d'un cycle à l'autre : <b>ce n'est ni une contraception ni un outil de fertilité.</b></p>` : ''}
@@ -520,9 +552,15 @@ export function periodsUndo() {
 export const ACTIONS_CYCLE = {
   'period-start': () => {
     const C = cycleDay(), undo = periodsUndo();
-    if (!periodStart(dk())) { toast('Déjà noté'); return; }
+    if (!periodStartUndoable(dk())) { toast('Déjà noté'); return; }
     buzz(8); render();
     toast(C && C.phase === 'follicular' && C.day < 12 ? 'Règles notées. Rapprochées : si ça se répète, parles-en à un médecin' : 'Règles notées aujourd\'hui', undo);
+  },
+  'period-undo': () => { if (periodUndo()) { buzz(8); render(); toast('Annulé'); } },
+  'period-undo-late': () => {
+    const P = cyPeriods(), last = P[P.length - 1];
+    if (!last || !confirm(`Annuler les règles notées le ${fmtDate(last.s, { day: 'numeric', month: 'long' })} ?`)) return;
+    periodUndo(); openCycle(); render(); toast('Annulé');
   },
   'period-end': () => { const undo = periodsUndo(); periodEnd(dk()); buzz(8); render(); toast('Fin des règles notée', undo); },
   'period-past': () => {

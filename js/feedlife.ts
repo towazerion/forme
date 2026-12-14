@@ -158,6 +158,7 @@ export function notifs(c = cloudCache(), me = cloudUser()?.id) {
   for (const x of (c.comments || []).filter((y) => y.to_user === me && y.user_id !== me)) out.push({ at: x.created_at, ic: 'chat', txt: `<b>${esc(nameOf(x.user_id, c))}</b> a commenté ${evName(x.event_id)} : « ${esc(cleanStr(x.body, 60))} »`, act: 'nt-post', id: x.event_id });
   for (const n of c.nudges.filter((y) => y.to_user === me)) {
     if (n.kind === 'duo') out.push({ at: n.created_at, ic: 'users', txt: `<b>${esc(nameOf(n.from_user, c))}</b> te propose de faire « ${esc(n.data?.n || 'sa séance')} » ensemble`, act: 'duo-go', id: n.id, btn: 'Faire la séance' });
+    else if (n.kind === 'club') out.push({ at: n.created_at, ic: 'users', txt: `<b>${esc(nameOf(n.from_user, c))}</b> t'invite dans le club « ${esc(n.data?.n || '')} »`, act: 'club-inv-yes', id: n.id, btn: 'Rejoindre' });
     else out.push({ at: n.created_at, ic: 'bell', txt: `<b>${esc(nameOf(n.from_user, c))}</b> t'attend pour ta prochaine séance`, act: 'go-home' });
   }
   for (const x of duelProposals(c, me)) out.push({ at: x.created_at || new Date().toISOString(), ic: 'swords', txt: `<b>${esc(nameOf(x.owner, c))}</b> te propose un duel`, act: 'am-tab', k: 'challenges' });
