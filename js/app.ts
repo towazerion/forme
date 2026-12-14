@@ -30,6 +30,7 @@ import './errors.ts';
 import './clubs.ts';
 import './friends.ts';
 import './amis.ts';
+import './public.ts';
 import './settings.ts';
 import './fx.ts';
 import './render.ts';

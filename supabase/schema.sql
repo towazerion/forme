@@ -933,3 +933,269 @@ begin
 end $$;
 revoke execute on function public.club_invite(uuid, uuid), public.club_answer(bigint, boolean) from public, anon, authenticated;
 grant execute on function public.club_invite(uuid, uuid), public.club_answer(bigint, boolean) to authenticated;
+
+-- =========================================================
+-- v0.9.49 : préparation du fil public (décisions du 14 décembre 2026, docs/social.md « Fil public »).
+-- Profil public coupé par défaut, réservé aux adultes (âge déclaré dans l'app) ; on s'abonne sans accord ;
+-- les inconnus adultes réagissent et commentent une séance publique (sauf si l'auteur l'a coupé).
+-- Le fil des amis ne change pas : la règle de lecture de « feed » reste celle des amis et des clubs ;
+-- les séances publiques ne se lisent que par public_feed(). Le code ami n'est jamais montré à un inconnu.
+-- =========================================================
+alter table public.profiles add column if not exists adult boolean not null default false;          -- 18 ans et plus (déclaré)
+alter table public.profiles add column if not exists pub boolean not null default false;            -- profil public
+alter table public.profiles add column if not exists handle text;                                   -- pseudo public, unique
+alter table public.profiles add column if not exists strangers_cm boolean not null default true;    -- les inconnus peuvent commenter
+alter table public.profiles drop constraint if exists profiles_handle_check;
+alter table public.profiles add constraint profiles_handle_check check (handle is null or handle ~ '^[a-z0-9_.]{3,20}$');
+create unique index if not exists profiles_handle on public.profiles (handle) where handle is not null;
+
+-- Abonnements : je suis quelqu'un qui a un profil public. Pas d'accord à donner ; un blocage les efface.
+create table if not exists public.follows (
+  follower uuid not null references public.profiles (id) on delete cascade,
+  followee uuid not null references public.profiles (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (follower, followee),
+  check (follower <> followee)
+);
+create index if not exists follows_followee on public.follows (followee);
+alter table public.follows enable row level security;
+drop policy if exists "lire mes abonnements" on public.follows;
+create policy "lire mes abonnements" on public.follows for select to authenticated using (auth.uid() in (follower, followee));
+
+-- Mots refusés dans les commentaires (tous, amis compris). La liste se complète ici, par l'éditeur de l'app.
+create table if not exists public.banned_words (w text primary key check (w ~ '^[a-z0-9àâäçéèêëîïôöùûüÿœ ''-]{2,30}$'));
+alter table public.banned_words enable row level security;   -- aucune règle : illisible par l'API
+insert into public.banned_words (w) values
+  ('connard'), ('connasse'), ('salope'), ('salaud'), ('pute'), ('putain de merde'), ('enculé'), ('encule'), ('enculer'),
+  ('fdp'), ('ntm'), ('nique ta mère'), ('nique ta mere'), ('ta gueule'), ('pd'), ('pédé'), ('pede'), ('tapette'), ('gouine'),
+  ('négro'), ('negro'), ('bougnoule'), ('youpin'), ('bicot'), ('chinetoque'), ('raton'), ('mongol'), ('attardé'), ('grosse vache'),
+  ('suicide-toi'), ('suicide toi'), ('crève'), ('creve'), ('va mourir'), ('nudes'), ('snap moi'), ('ajoute moi sur'),
+  ('fuck'), ('fucking'), ('bitch'), ('slut'), ('whore'), ('faggot'), ('nigger'), ('nigga'), ('retard'), ('kys'), ('kill yourself')
+on conflict do nothing;
+
+create or replace function public.clean_text(p_txt text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select not exists (select 1 from public.banned_words b
+    where (' ' || lower(regexp_replace(coalesce(p_txt, ''), '[^[:alnum:]àâäçéèêëîïôöùûüÿœ'' -]+', ' ', 'g')) || ' ') like '% ' || b.w || ' %')
+$$;
+
+create or replace function public.blocked_with(other uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.blocks where (a = auth.uid() and b = other) or (a = other and b = auth.uid()))
+$$;
+create or replace function public.is_public(other uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.profiles where id = other and pub and adult and handle is not null)
+$$;
+create or replace function public.i_am_adult() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select coalesce((select adult from public.profiles where id = auth.uid()), false)
+$$;
+-- Une ligne publique se voit par un adulte connecté, si son auteur est public et que personne n'a bloqué l'autre.
+create or replace function public.sees_public(p_user uuid, p_data jsonb) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select coalesce(p_data ->> 'v', '') = 'p' and public.is_public(p_user) and public.i_am_adult() and not public.blocked_with(p_user)
+$$;
+-- Les amis voient aussi une ligne publique (data.v = 'p' : visible des amis et des clubs, comme 'a').
+create or replace function public.sees_event(p_user uuid, p_data jsonb) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select p_user = auth.uid() or (coalesce(p_data ->> 'v', 'a') <> 'm'
+    and (public.is_friend(p_user) or (coalesce(p_data ->> 'v', 'a') in ('a', 'p') and public.shares_guild(p_user))))
+$$;
+
+-- Mes réglages publics. Passer en public demande 18 ans et un pseudo ; repasser en privé garde le pseudo.
+create or replace function public.set_public(p_adult boolean, p_pub boolean, p_handle text, p_strangers_cm boolean) returns public.profiles
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); h text := nullif(lower(btrim(coalesce(p_handle, ''))), ''); r public.profiles;
+begin
+  if not exists (select 1 from public.profiles where id = me) then raise exception 'no_profile'; end if;
+  if h is not null and h !~ '^[a-z0-9_.]{3,20}$' then raise exception 'bad_handle'; end if;
+  if h is not null and not public.clean_text(replace(replace(h, '_', ' '), '.', ' ')) then raise exception 'bad_handle'; end if;
+  if coalesce(p_pub, false) and not coalesce(p_adult, false) then raise exception 'adult_only'; end if;
+  if coalesce(p_pub, false) and h is null and (select handle from public.profiles where id = me) is null then raise exception 'bad_handle'; end if;
+  begin
+    update public.profiles set adult = coalesce(p_adult, false), pub = coalesce(p_pub, false) and coalesce(p_adult, false),
+      handle = coalesce(h, handle), strangers_cm = coalesce(p_strangers_cm, true) where id = me;
+  exception when unique_violation then raise exception 'handle_taken';
+  end;
+  if not coalesce(p_adult, false) then delete from public.follows where follower = me or followee = me; end if;   -- mineur : rien de public
+  update public.feed set data = data || '{"v":"a"}' where user_id = me and data ->> 'v' = 'p' and not public.is_public(me);
+  select * into r from public.profiles where id = me;
+  return r;
+end $$;
+
+-- Visibilité d'une ligne : 'p' (public) seulement avec un profil public.
+create or replace function public.set_event_vis(p_u text, p_v text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me();
+begin
+  if p_v not in ('a', 'f', 'm', 'p') then raise exception 'bad_data'; end if;
+  if p_v = 'p' and not public.is_public(me) then raise exception 'not_public'; end if;
+  update public.feed set data = data || jsonb_build_object('v', p_v) where user_id = me and data ->> 'u' = left(coalesce(p_u, ''), 24);
+end $$;
+
+create or replace function public.follow(p_user uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me();
+begin
+  if p_user = me or not public.i_am_adult() or not public.is_public(p_user) or public.blocked_with(p_user) then raise exception 'not_allowed'; end if;
+  if (select count(*) from public.follows where follower = me) >= 500 then raise exception 'too_many'; end if;
+  if (select count(*) from public.follows where follower = me and created_at > now() - interval '1 day') >= 100 then raise exception 'too_many'; end if;
+  insert into public.follows (follower, followee) values (me, p_user) on conflict do nothing;
+end $$;
+create or replace function public.unfollow(p_user uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  delete from public.follows where follower = public.me() and followee = p_user;
+end $$;
+-- Retirer un abonné (sans le bloquer).
+create or replace function public.drop_follower(p_user uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  delete from public.follows where follower = p_user and followee = public.me();
+end $$;
+
+-- Un blocage efface les abonnements dans les deux sens.
+create or replace function public.blocks_unfollow() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  delete from public.follows where (follower = new.a and followee = new.b) or (follower = new.b and followee = new.a);
+  return new;
+end $$;
+drop trigger if exists blocks_unfollow on public.blocks;
+create trigger blocks_unfollow after insert on public.blocks for each row execute function public.blocks_unfollow();
+
+-- Fil public : p_mode 'follow' (mes abonnements) ou 'discover' (tous les profils publics). 14 derniers jours, 30 lignes.
+-- Ce qui sort : la ligne, le prénom et le pseudo de l'auteur, ses abonnés, si je le suis. Jamais son code ami.
+create or replace function public.public_feed(p_mode text, p_before timestamptz default null) returns table
+  (id bigint, user_id uuid, kind text, data jsonb, created_at timestamptz, name text, handle text, followers bigint, following boolean)
+language sql stable security definer set search_path = '' as $$
+  select f.id, f.user_id, f.kind, f.data, f.created_at, p.name, p.handle,
+    (select count(*) from public.follows x where x.followee = f.user_id),
+    exists (select 1 from public.follows x where x.follower = auth.uid() and x.followee = f.user_id)
+  from public.feed f join public.profiles p on p.id = f.user_id
+  where public.i_am_adult() and f.data ->> 'v' = 'p' and p.pub and p.adult and p.handle is not null
+    and f.kind in ('session', 'cardio') and f.created_at > now() - interval '14 days' and f.created_at < coalesce(p_before, now() + interval '1 minute')
+    and f.user_id <> auth.uid() and not public.blocked_with(f.user_id)
+    and (p_mode = 'discover' or exists (select 1 from public.follows x where x.follower = auth.uid() and x.followee = f.user_id))
+  order by f.created_at desc limit 30
+$$;
+-- Profils à suivre : les plus réguliers des 28 derniers jours (résumé : m28, ws, lp ; jamais de charges).
+create or replace function public.public_people(p_limit int default 12) returns table
+  (id uuid, name text, handle text, followers bigint, following boolean, sum jsonb)
+language sql stable security definer set search_path = '' as $$
+  select p.id, p.name, p.handle, (select count(*) from public.follows x where x.followee = p.id),
+    exists (select 1 from public.follows x where x.follower = auth.uid() and x.followee = p.id),
+    coalesce((select jsonb_build_object('m28', s.data -> 'm28', 'ws', s.data -> 'ws', 'lp', s.data -> 'lp') from public.summaries s where s.user_id = p.id), '{}'::jsonb)
+  from public.profiles p
+  where public.i_am_adult() and p.pub and p.adult and p.handle is not null and p.id <> auth.uid() and not public.blocked_with(p.id)
+  order by coalesce((select (s.data ->> 'm28')::int from public.summaries s where s.user_id = p.id), 0) desc, p.created_at
+  limit least(greatest(coalesce(p_limit, 12), 1), 50)
+$$;
+
+-- Réagir, commenter, lire les réactions et commentaires : aussi sur une ligne publique.
+create or replace function public.cheer(p_event bigint, p_kind text) returns text
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); owner uuid; d jsonb; was text;
+begin
+  select user_id, data into owner, d from public.feed where id = p_event;
+  if owner is null or owner = me or not (public.sees_event(owner, d) or public.sees_public(owner, d)) then raise exception 'not_allowed'; end if;
+  if p_kind not in ('bravo', 'force', 'feu') then raise exception 'bad_data'; end if;
+  select kind into was from public.cheers where event_id = p_event and from_user = me;
+  if was = p_kind then
+    delete from public.cheers where event_id = p_event and from_user = me;
+    return null;
+  end if;
+  if (select count(*) from public.cheers where from_user = me and created_at > now() - interval '1 day') >= 200 then raise exception 'too_many'; end if;
+  insert into public.cheers (event_id, from_user, to_user, kind) values (p_event, me, owner, p_kind)
+    on conflict (event_id, from_user) do update set kind = excluded.kind, created_at = now();
+  return p_kind;
+end $$;
+
+create or replace function public.add_comment(p_event bigint, p_body text) returns bigint
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); owner uuid; d jsonb; txt text; new_id bigint; stranger boolean;
+begin
+  select user_id, data into owner, d from public.feed where id = p_event;
+  if owner is null then raise exception 'not_allowed'; end if;
+  stranger := not public.sees_event(owner, d);
+  if stranger and not public.sees_public(owner, d) then raise exception 'not_allowed'; end if;
+  if stranger and not coalesce((select strangers_cm from public.profiles where id = owner), true) then raise exception 'closed'; end if;
+  if public.blocked_with(owner) then raise exception 'not_allowed'; end if;
+  txt := btrim(regexp_replace(coalesce(p_body, ''), '\s+', ' ', 'g'));
+  if char_length(txt) not between 1 and 140 or txt ~ '[<>[:cntrl:]]' then raise exception 'bad_data'; end if;
+  if not public.clean_text(txt) then raise exception 'bad_words'; end if;
+  if (select count(*) from public.comments where user_id = me and created_at > now() - interval '1 day') >= 50 then raise exception 'too_many'; end if;
+  if stranger and (select count(*) from public.comments c join public.feed f on f.id = c.event_id
+      where c.user_id = me and c.created_at > now() - interval '1 day' and not public.sees_event(f.user_id, f.data)) >= 20 then raise exception 'too_many'; end if;
+  if (select count(*) from public.comments where event_id = p_event) >= 100 then raise exception 'too_many'; end if;
+  insert into public.comments (event_id, user_id, to_user, body) values (p_event, me, owner, txt) returning id into new_id;
+  return new_id;
+end $$;
+
+-- Les règles de lecture passent par ces fonctions : la table du fil elle-même reste fermée aux inconnus.
+create or replace function public.can_read_event(p_event bigint) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.feed f where f.id = p_event and (public.sees_event(f.user_id, f.data) or public.sees_public(f.user_id, f.data)))
+$$;
+create or replace function public.can_read_photo(p_owner text, p_file text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.feed f where f.user_id::text = p_owner and f.data ->> 'u' = split_part(p_file, '.', 1)
+    and (public.sees_event(f.user_id, f.data) or public.sees_public(f.user_id, f.data)))
+$$;
+drop policy if exists "lire les commentaires" on public.comments;
+create policy "lire les commentaires" on public.comments for select to authenticated
+  using (public.can_read_event(event_id));
+drop policy if exists "lire les encouragements" on public.cheers;
+create policy "lire les encouragements" on public.cheers for select to authenticated
+  using (to_user = auth.uid() or from_user = auth.uid() or public.is_friend(to_user) or public.shares_guild(to_user)
+    or public.can_read_event(event_id));
+-- Prénoms et pseudos pour le fil public (commentateurs, abonnés, profils publics) : jamais le code ami.
+create or replace function public.public_names(p_ids uuid[]) returns table (id uuid, name text, handle text)
+language sql stable security definer set search_path = '' as $$
+  select p.id, p.name, p.handle from public.profiles p
+  where p.id = any (p_ids[1:200]) and public.i_am_adult() and not public.blocked_with(p.id)
+    and (public.can_see_profile(p.id) or exists (select 1 from public.comments c where c.user_id = p.id and (c.to_user = auth.uid() or public.can_read_event(c.event_id)))
+      or exists (select 1 from public.cheers c where c.from_user = p.id and c.to_user = auth.uid())
+      or exists (select 1 from public.follows x where x.follower = p.id and x.followee = auth.uid()) or public.is_public(p.id))
+$$;
+
+-- Photos de séance : lisibles seulement par qui voit la ligne (corrige aussi la photo d'une séance passée en « Moi »).
+drop policy if exists "fil : lire les miennes et celles de mes amis" on storage.objects;
+drop policy if exists "fil : lire celles des lignes que je vois" on storage.objects;
+create policy "fil : lire celles des lignes que je vois" on storage.objects for select to authenticated
+  using (bucket_id = 'feed' and ((storage.foldername(name))[1] = (select auth.uid())::text or public.can_read_photo((storage.foldername(name))[1], storage.filename(name))));
+
+revoke execute on function public.clean_text(text), public.blocked_with(uuid), public.is_public(uuid), public.i_am_adult(), public.sees_public(uuid, jsonb),
+  public.set_public(boolean, boolean, text, boolean), public.follow(uuid), public.unfollow(uuid), public.drop_follower(uuid), public.blocks_unfollow(),
+  public.public_feed(text, timestamptz), public.public_people(int), public.public_names(uuid[]), public.can_read_event(bigint), public.can_read_photo(text, text) from public, anon, authenticated;
+grant execute on function public.blocked_with(uuid), public.is_public(uuid), public.i_am_adult(), public.sees_public(uuid, jsonb), public.clean_text(text),
+  public.set_public(boolean, boolean, text, boolean), public.follow(uuid), public.unfollow(uuid), public.drop_follower(uuid),
+  public.public_feed(text, timestamptz), public.public_people(int), public.public_names(uuid[]), public.set_event_vis(text, text),
+  public.cheer(bigint, text), public.add_comment(bigint, text), public.sees_event(uuid, jsonb), public.can_read_event(bigint), public.can_read_photo(text, text) to authenticated;
+
+-- v0.9.49 (suite) : les réactions et commentaires des séances publiques ne se lisent que séance par séance
+-- (public_extras), pour que l'actualisation du fil des amis ne télécharge pas ceux de tout le monde.
+create or replace function public.can_read_event_f(p_event bigint) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.feed f where f.id = p_event and public.sees_event(f.user_id, f.data))
+$$;
+drop policy if exists "lire les commentaires" on public.comments;
+create policy "lire les commentaires" on public.comments for select to authenticated
+  using (user_id = auth.uid() or to_user = auth.uid() or public.can_read_event_f(event_id));
+drop policy if exists "lire les encouragements" on public.cheers;
+create policy "lire les encouragements" on public.cheers for select to authenticated
+  using (to_user = auth.uid() or from_user = auth.uid() or public.is_friend(to_user) or public.shares_guild(to_user));
+create or replace function public.public_extras(p_events bigint[]) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  with ev as (select f.id from public.feed f where f.id = any (p_events[1:40]) and public.sees_public(f.user_id, f.data))
+  select jsonb_build_object(
+    'cheers', coalesce((select jsonb_agg(jsonb_build_object('event_id', c.event_id, 'from_user', c.from_user, 'to_user', c.to_user, 'kind', c.kind, 'created_at', c.created_at))
+      from public.cheers c where c.event_id in (select id from ev) and not public.blocked_with(c.from_user)), '[]'::jsonb),
+    'comments', coalesce((select jsonb_agg(jsonb_build_object('id', c.id, 'event_id', c.event_id, 'user_id', c.user_id, 'to_user', c.to_user, 'body', c.body, 'created_at', c.created_at) order by c.created_at)
+      from public.comments c where c.event_id in (select id from ev) and not public.blocked_with(c.user_id)), '[]'::jsonb),
+    'names', coalesce((select jsonb_object_agg(p.id, p.name) from public.profiles p where p.id in
+      (select from_user from public.cheers where event_id in (select id from ev) union select user_id from public.comments where event_id in (select id from ev))), '{}'::jsonb))
+$$;
+revoke execute on function public.can_read_event_f(bigint), public.public_extras(bigint[]) from public, anon, authenticated;
+grant execute on function public.can_read_event_f(bigint), public.public_extras(bigint[]) to authenticated;

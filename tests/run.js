@@ -1581,7 +1581,7 @@ test('schéma : règles d\'accès sur chaque table, fonctions sûres, droits d\'
   const pol = [...sql.matchAll(/create policy[^;]*;/g)].map((m) => m[0]);
   const storagePol = pol.filter((x) => / on storage\.objects /.test(x));
   // tables de l'app : jamais d'écriture directe (tout passe par les fonctions) ; photos : seulement dans son propre dossier
-  expect([tables.length, granted.includes('new_code'), pol.some((x) => !storagePol.includes(x) && /for (insert|update|delete)/.test(x))], [15, false, false]);
+  expect([tables.length, granted.includes('new_code'), pol.some((x) => !storagePol.includes(x) && /for (insert|update|delete)/.test(x))], [17, false, false]);
   // sans compte, on ne peut appeler que deux fonctions : envoyer une erreur, et l'aperçu d'une invitation ; personne ne lit les erreurs par l'API
   const anon = [...sql.matchAll(/grant execute on function ([^;]*?) to anon/g)].map((m) => m[1].trim());
   expect([anon, pol.some((x) => /app_errors/.test(x)), /revoke all on public\.app_errors from anon, authenticated/.test(sql)], [['public.log_error(text, text, text, text, text)', 'public.invite_preview(text, text)'], false, true]);
@@ -1591,7 +1591,7 @@ test('schéma : règles d\'accès sur chaque table, fonctions sûres, droits d\'
   const own = /bucket_id = '(photos|feed)' and \(?\(storage\.foldername\(name\)\)\[1\] = \(select auth\.uid\(\)\)::text/;
   // photos : seulement les miennes ; fil : écrire les miennes, lire aussi celles de mes amis (et de personne d'autre)
   expect([storagePol.length, storagePol.every((x) => own.test(x) && /to authenticated/.test(x)),
-    storagePol.filter((x) => / for (insert|update|delete) /.test(x)).every((x) => !/is_friend/.test(x))], [8, true, true]);
+    storagePol.filter((x) => / for (insert|update|delete) /.test(x)).every((x) => !/is_friend/.test(x))], [9, true, true]);
 });
 test('amis : statut vu de mon côté, demandes reçues en premier', () => {
   const list = T.cloudFriendList('me',
@@ -2087,6 +2087,39 @@ atest('onglet Amis : classement, séries, fil enrichi ; rien de privé', async (
   expect(/kg|poids/i.test(html.replace(/km/g, '')), false, 'ni charge ni poids');
   cloudReset();
   expect(T.VIEWS.friends().includes('Défis'), true, 'sans compte : défis par lien');
+});
+atest('fil public (v0.9.49) : coupé par défaut, 18 ans et plus, Découvrir, suivre, visibilité « Public »', async () => {
+  cloudConf();
+  const prof = T.S.settings.profile; T.S.settings.profile = { ...(prof || {}), age: 30 };
+  signedIn({ profile: { id: 'me', name: 'Léa', code: 'ABCD2345', adult: false, pub: false, handle: null }, cache: { friends: [{ id: 'u2', name: 'Tom', status: 'friend', sum: {} }], names: { u2: 'Tom' },
+    feed: [{ id: 5, user_id: 'me', kind: 'session', data: { n: 'Push', u: 's5' }, created_at: new Date().toISOString() }], cheers: [], nudges: [], challenges: [], members: [], comments: [] } });
+  expect([T.VIEWS.friends().includes('pub-chips'), T.pubSettingsHTML()], [false, ''], 'interrupteur coupé : rien ne se voit');
+  T.CLOUD.publicFeed = true;
+  const calls = fakeServer({
+    '/rest/v1/rpc/set_public': (b) => ({ id: 'me', name: 'Léa', code: 'ABCD2345', adult: b.p_adult, pub: b.p_pub, handle: b.p_handle, strangers_cm: b.p_strangers_cm }),
+    '/rest/v1/rpc/public_feed': () => [200, [{ id: 90, user_id: 'u9', kind: 'session', data: { n: 'Jambes · force', min: 61, sets: 20, rec: 2, v: 'p' }, created_at: new Date().toISOString(), name: 'Maya', handle: 'maya', followers: 1200, following: false }]],
+    '/rest/v1/rpc/public_people': () => [200, [{ id: 'u9', name: 'Maya', handle: 'maya', followers: 1200, following: false, sum: { m28: 16 } }]],
+    '/rest/v1/rpc/public_extras': () => ({ cheers: [{ event_id: 90, from_user: 'u8', to_user: 'u9', kind: 'feu' }], comments: [{ id: 7, event_id: 90, user_id: 'u8', to_user: 'u9', body: 'Bravo !', created_at: new Date().toISOString() }], names: { u8: 'Karim' } }),
+    '/rest/v1/rpc/follow': () => [204, null],
+  });
+  T.UI.tab = 'home';
+  expect(T.VIEWS.friends().includes('Découvrir'), true, 'adulte : Amis, Abonnements, Découvrir');
+  T.UI.feedSrc = 'discover';
+  await T.loadPub('discover', true);
+  expect(calls.find((c) => c.u.includes('set_public'))?.body.p_adult, true, 'le serveur apprend que je suis adulte, sans rien publier');
+  let html = T.VIEWS.friends();
+  expect([html.includes('Ton profil est privé'), html.includes('Profils à suivre'), html.includes('@maya'), html.includes('Jambes · force'), html.includes('Bravo !'), html.includes('Karim'), html.includes('Suivre'), /kg|poids/i.test(html.replace(/km/g, ''))],
+    [true, true, true, true, true, true, true, false]);
+  await T.toggleFollow('u9');
+  expect([T.PUB.people[0].following, calls.some((c) => c.u.includes('/rpc/follow') && c.body.p_user === 'u9')], [true, true], 'suivre sans accord');
+  expect(await T.savePub(true, 'É', true).then(() => 'ok', (e) => e.code), 'bad_handle');
+  await T.savePub(true, '@Léa Fit', true);
+  expect([T.myPub().pub, T.myPub().handle], [true, 'lea_fit'], 'nom public nettoyé (minuscules, sans accent)');
+  expect([T.pubSettingsHTML().includes('@lea_fit'), T.accountHTML().includes('>Public<')], [true, true], 'réglages : profil public et visibilité « Public »');
+  T.S.settings.profile = { ...(prof || {}), age: 16 };
+  expect([T.VIEWS.friends().includes('pub-chips'), T.pubSettingsHTML().includes('18 ans')], [false, true], 'moins de 18 ans : pas de fil public');
+  T.S.settings.profile = prof; T.CLOUD.publicFeed = false; T.UI.feedSrc = 'friends';
+  cloudReset();
 });
 atest('onglet Défis (v0.9.48) : en cours, à rejoindre avec pastille, modèles courts', async () => {
   cloudConf();

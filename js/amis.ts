@@ -6,6 +6,7 @@ import { commentsHTML, momentCard, reactBar, visChip, workedFigure } from './fee
 import { NUDGE_DAYS, agoTxt, duelHTML, duelProposals, duelPropsHTML, friendChallengeRows, friendsOnly, idleDays, nameOf, onlineCard, openFriendChallenges, recruitHTML } from './friends.ts';
 import { go } from './main.ts';
 import { compressPhoto } from './progress.ts';
+import { feedChips, feedSrc, followBtn, pubFeedHTML } from './public.ts';
 import { actWeekDays, emblem, rankOf } from './rank.ts';
 import { render } from './render.ts';
 import { shortGroup } from './session.ts';
@@ -117,7 +118,7 @@ export function togetherWith(e, c) {
   const o = c.feed.find((x) => x.user_id !== e.user_id && ['session', 'cardio'].includes(x.kind) && Math.abs(Date.parse(x.created_at) - t) < TOGETHER_MS);
   return o ? nameOf(o.user_id, c) : null;
 }
-export function postCard(e, c, me) {
+export function postCard(e, c, me, opts: any = {}) {
   const d = e.data || {}, mine = e.user_id === me, who = nameOf(e.user_id, c);
   if (e.kind === 'challenge') {
     return `<div class="card am-mini">${ic('flag')}<span class="grow"><b>${mine ? 'Tu as' : `${esc(who)} a`} lancé « ${esc(d.n || 'un défi')} »</b><small>${agoTxt(e.created_at)}</small></span>
@@ -134,7 +135,7 @@ export function postCard(e, c, me) {
   const fig = groups.length ? workedFigure(groups) : '';
   const ex = (Array.isArray(d.ex) ? d.ex : []).filter((x) => typeof x === 'string');
   return `<article class="card am-post" id="post-${e.id}">
-    <div class="am-post-h">${avatar(e.user_id, who, mine)}<span class="grow"><b>${mine ? 'Toi' : esc(who)}</b><small>${agoTxt(e.created_at)}</small></span>
+    <div class="am-post-h">${avatar(e.user_id, who, mine)}<span class="grow"><b>${mine ? 'Toi' : esc(who)}</b><small>${opts.pub ? `@${esc(opts.pub.handle)} · ` : ''}${agoTxt(e.created_at)}</small></span>${opts.pub ? followBtn(e.user_id, opts.pub.following) : ''}
       ${along ? `<span class="am-together">${ic('users')}Avec ${esc(along === 'Toi' ? 'toi' : along)}</span>` : ''}${mine && d.u ? visChip(e) : ''}</div>
     <div class="am-head${fig ? ' with-fig' : ''}"><div class="grow"><h3>${esc(d.n || (e.kind === 'cardio' ? 'Cardio' : 'Séance'))}</h3>
     ${groups.length ? `<div class="am-mus"><small>${esc([...new Set<any>(groups.map(shortGroup))].join(' · '))}</small></div>` : ''}
@@ -293,7 +294,8 @@ export function amisFeedHTML() {
       <button class="primary mini" data-action="fr-accept" data-id="${f.id}">Accepter</button><button class="plain mini" data-action="fr-refuse" data-id="${f.id}" aria-label="Refuser la demande de ${esc(f.name)}">${ic('x')}</button></div>`).join('')}</div>` : ''}
     ${weekCard(c, me)}
     ${friendsStrip(c, me)}
-    ${friendsOnly(c).length ? `<div class="section-label">Fil</div>${shown.length ? shown.map((e) => postCard(e, c, me)).join('') : '<div class="card"><p class="small muted center">Rien pour l\'instant. La prochaine séance de chacun apparaîtra ici.</p></div>'}
+    ${feedChips()}
+    ${feedSrc() !== 'friends' ? pubFeedHTML(c, me) : friendsOnly(c).length ? `<div class="section-label">Fil</div>${shown.length ? shown.map((e) => postCard(e, c, me)).join('') : '<div class="card"><p class="small muted center">Rien pour l\'instant. La prochaine séance de chacun apparaîtra ici.</p></div>'}
       ${feed.length > shown.length || UI.feedAll ? `<button class="plain block soc-more" data-action="more" data-k="feedAll">${UI.feedAll ? 'Moins' : 'Voir plus'}</button>` : ''}` : ''}`;
 }
 VIEWS.friends = () => {

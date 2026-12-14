@@ -152,11 +152,10 @@ Au-delà (~50 000 à 100 000) :
 
 Vue d'ensemble de toute l'app (pas seulement le social) : [`a-faire.md`](a-faire.md).
 
-1. **Modération des commentaires** : filtre de mots et règles d'âge avant la sortie publique (le signalement, la limite par jour et la suppression par l'auteur de la séance existent depuis v0.9.16).
+1. ~~**Modération des commentaires**~~ : filtre de mots et règles d'âge faits en v0.9.49 (reste : un outil pour traiter les signalements).
 3. **Bilan de l'année** partageable (façon « Year in Sport ») ; le bilan du mois est une carte depuis v0.9.14.
 4. **Lancer une série à deux** de façon explicite (invitation, comme Duolingo) si les séries automatiques avec tout le monde font trop de bruit.
 5. **Notifications push** (la cloche dans l'app existe depuis v0.9.16) : demande un service de notifications push.
-9. **Photo d'une séance passée en « Moi »** : la ligne disparaît chez les amis, mais la photo reste lisible par eux à son adresse (impossible à deviner). Aligner la règle de l'espace « feed » sur `sees_event` si besoin.
 6. **Photos de séance orphelines** (à faire avant ~300 utilisateurs avec photos, voir les seuils plus haut) : quand le serveur efface une ligne du fil après 90 jours, sa photo reste dans l'espace « feed ». Prévoir un nettoyage (fonction planifiée côté Supabase, ou à l'envoi suivant).
 7. **E-mail** : connexion par code (domaine + Resend), puis compte obligatoire (`CLOUD.required = true`).
 8. **Sign in with Apple** au moment de la sortie sur l'App Store.
@@ -170,7 +169,16 @@ Le fil public (suivre des influenceurs, rejoindre une communauté) se **prépare
 - **Inconnus : réactions et commentaires** sur une séance publique. Il faut donc, avant l'ouverture : filtre de mots, limite par jour, signalement traité (au début par l'éditeur de l'app), blocage, et la possibilité de couper les commentaires d'inconnus sur son profil.
 - **S'abonner librement**, sans accord (comme Strava ou Instagram en public) : on voit les séances publiques de la personne, rien d'autre. L'amitié reste à double accord et garde ses avantages (séries à deux, duel, séance à deux, fil complet).
 - Les règles de toujours tiennent : jamais de charges, de poids, de repas ni de cycle, même en public ; une séance n'est publique que si son auteur l'a choisi.
-- À préparer : niveau de visibilité « Public », pseudo de profil public, table des abonnements, règles d'accès Supabase, page « Découvrir » dans le Fil, conditions d'utilisation (contenu d'utilisateurs, signalement, contact), mesure de la bande passante (photos publiques).
+- **Préparé en v0.9.49** (installé sur Supabase le 14 décembre, coupé dans l'app par `CLOUD.publicFeed = false`, `js/public.ts`) :
+  - profil : `adult` (envoyé par l'app d'après l'âge du profil), `pub`, `handle` (nom public unique, 3 à 20 caractères `a-z 0-9 _ .`, sans mot interdit), `strangers_cm` ; fonction `set_public` (repasser en privé remet les lignes publiques en « Amis et clubs », un mineur perd ses abonnements) ;
+  - `follows` (abonnements sans accord, 500 au plus, 100 par jour ; un blocage les efface ; `drop_follower` retire un abonné) ;
+  - lignes : visibilité `p` (« Public ») permise seulement avec un profil public ; les amis et clubs la voient comme `a` ; la table du fil reste fermée aux inconnus ;
+  - lecture : `public_feed('follow' | 'discover')` (14 derniers jours, 30 lignes, séances et cardio, jamais le code ami), `public_people()` (profils publics les plus réguliers : m28, ws, rang), `public_extras(ids)` (réactions, commentaires et prénoms des lignes publiques affichées, pour que l'actualisation des amis ne télécharge pas ceux de tout le monde), `public_names(ids)` ;
+  - réagir et commenter : un inconnu adulte peut, sauf si l'auteur a coupé les commentaires d'inconnus (`closed`) ; 20 commentaires d'inconnu par jour ;
+  - **filtre de mots** (`banned_words`, illisible par l'API, `clean_text()`) : appliqué à tous les commentaires, amis compris (`bad_words`) ; la liste se complète dans l'éditeur SQL ;
+  - **photos de séance** : lisibles seulement par qui voit la ligne (`can_read_photo`), ce qui règle aussi la photo d'une séance passée en « Moi ».
+- Dans l'app (visible quand l'interrupteur sera mis) : « Amis / Abonnements / Découvrir » sous le Fil pour les 18 ans et plus, profils à suivre, bouton Suivre sur chaque séance publique, réglage « Profil public » dans Profil › Compte, « Public » dans la visibilité des séances.
+- **Reste avant l'ouverture** : fiche d'un profil public (ses séances, abonnés), liste de mes abonnés, traitement des signalements (outil pour l'éditeur), conditions d'utilisation et page de confidentialité (contenu d'utilisateurs, signalement, contact), mesure de la bande passante (photos publiques), puis `CLOUD.publicFeed = true`.
 
 ## Inspirations (étude du 13 décembre 2026)
 

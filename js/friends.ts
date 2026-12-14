@@ -8,6 +8,7 @@ import { mountLumi } from './fx.ts';
 import { lumi } from './home.ts';
 import { renderOnboard } from './main.ts';
 import { PDB, setPhotos } from './progress.ts';
+import { isPubEvent, myPub, pubCheer, pubOn, pubSettingsHTML } from './public.ts';
 import { emblem, rankOf } from './rank.ts';
 import { render } from './render.ts';
 import { CH_TYPES, activeDuel, addChallenge, appUrl, chGoal, chPeriodTxt, chVal, challengeState, cleanStr, isDay, myName, openShareLink, parseChallenge, readLink, social } from './social.ts';
@@ -495,7 +496,8 @@ export function accountHTML(extra = '') {
     <div class="acc-line"><span class="small muted">Code ami</span><b class="mono">${esc(p.code || '…')}</b></div>
     <label class="switch-row" style="margin-top:8px"><span><b>Partager mes séances</b><small>Nom, durée, séries et records. Jamais les charges.</small></span><input type="checkbox" class="switch" data-cloud="share" ${shareOn() ? 'checked' : ''}></label>
     <div class="acc-vis"><span><b>Qui voit tes nouvelles séances</b><small>Chacune peut aussi passer en « Moi » depuis le fil.</small></span>
-      <div class="seg mini portion-mode" role="group" aria-label="Qui voit tes nouvelles séances">${[['a', 'Amis et clubs'], ['f', 'Amis']].map(([k, l]) => `<button class="${defaultVis() === k ? 'on' : ''}" aria-pressed="${defaultVis() === k}" data-action="acc-vis" data-k="${k}">${l}</button>`).join('')}</div></div>
+      <div class="seg mini portion-mode" role="group" aria-label="Qui voit tes nouvelles séances">${[['a', 'Amis et clubs'], ['f', 'Amis'], ...(pubOn() && myPub().pub ? [['p', 'Public']] : [])].map(([k, l]) => `<button class="${defaultVis() === k ? 'on' : ''}" aria-pressed="${defaultVis() === k}" data-action="acc-vis" data-k="${k}">${l}</button>`).join('')}</div></div>
+    ${pubSettingsHTML()}
     <label class="switch-row" style="margin-top:8px"><span><b>Publier mes moments</b><small>Nouveau rang, séries de semaines : une ligne dans le fil de tes amis.</small></span><input type="checkbox" class="switch" data-cloud="moments" ${momentsOn() ? 'checked' : ''}></label>
     <label class="switch-row" style="margin-top:8px"><span><b>Proposer une photo après la séance</b><small>Facultative, vue seulement par tes amis.</small></span><input type="checkbox" class="switch" data-cloud="photo" ${S.settings.feedPhoto !== false ? 'checked' : ''}></label>
     ${syncLine()}
@@ -549,7 +551,7 @@ export const ACTIONS_FRIENDS = {
     closeSheet(); render(); toast(`Duel proposé à ${nameOf(el.dataset.id)}`); buzz([30, 40, 60]);
   },
   'duel-no': (el) => { const o = social(); o.chLeft = o.chLeft || {}; o.chLeft[el.dataset.id] = dk(); save(); render(); },
-  'acc-vis': (el) => { S.settings.feedVis = el.dataset.k === 'f' ? 'f' : 'a'; save(); render(); },
+  'acc-vis': (el) => { S.settings.feedVis = ['f', 'p'].includes(el.dataset.k) ? el.dataset.k : 'a'; save(); render(); },
   'fr-signin': () => openSignIn(),
   'si-back': () => openSignIn('email'),
   'gate-retry': () => renderGate(),
@@ -641,6 +643,7 @@ export const ACTIONS_FRIENDS = {
   'fr-cheer': async (el) => {
     const id = +el.dataset.id, k = el.dataset.k, c = cloudCache(), me = cloudUser()?.id;
     if (!c || !me) return;
+    if (isPubEvent(id)) { pubCheer(id, k); buzz(10); return; }   // séance publique (js/public.ts)
     // tout de suite à l'écran, puis confirmé (ou annulé) par le serveur
     const prev = c.cheers.slice();
     const had = c.cheers.find((x) => x.event_id === id && x.from_user === me);

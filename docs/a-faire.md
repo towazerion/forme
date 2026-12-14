@@ -1,6 +1,6 @@
 # Forme : ce qu'il reste à faire
 
-Mis à jour le 14 décembre 2026 (v0.9.48). Ce document rassemble tout ce qui est prévu, quelle que soit sa source : l'audit du 13 décembre, la liste de `docs/social.md` et les décisions prises en cours de route. Il suit l'ordre de marche retenu le 13 décembre :
+Mis à jour le 14 décembre 2026 (v0.9.49). Ce document rassemble tout ce qui est prévu, quelle que soit sa source : l'audit du 13 décembre, la liste de `docs/social.md` et les décisions prises en cours de route. Il suit l'ordre de marche retenu le 13 décembre :
 
 1. Le social.
 2. Quelques fonctionnalités.
@@ -29,16 +29,16 @@ L'essentiel est fait (v0.9.7 à v0.9.17) :
 Il reste :
 
 - ~~**Onglet Amis plus lisible**~~ : fait (v0.9.48) d'après la maquette du 14 décembre.
-- **Préparer le fil public** (décisions dans `social.md`, « Fil public ») : visibilité « Public » et pseudo, abonnements, règles du serveur, filtre de mots, page « Découvrir » ; ouverture après les stores.
+- ~~**Préparer le fil public**~~ : fait en v0.9.49, coupé (`CLOUD.publicFeed`). Reste avant l'ouverture : fiche d'un profil public, liste des abonnés, outil pour traiter les signalements, conditions d'utilisation et confidentialité (voir `social.md`, « Fil public »).
 - **Bilan de l'année** partageable, sur le modèle de « Year in Sport » de Strava (le bilan du mois existe).
 - **Série à deux lancée exprès** (invitation, comme Duolingo), seulement si les séries automatiques avec tous les amis font trop de bruit.
 - **Connexion par code e-mail** (domaine et service d'envoi), puis **compte obligatoire** (`CLOUD.required = true`).
 - *Fil public* pour suivre des influenceurs et rejoindre une communauté : se prépare maintenant (ligne plus haut), s'ouvre après la sortie sur les stores.
 
 **Avant l'ouverture au public :**
-- **Modération des commentaires** : filtre de mots et règles d'âge. Le signalement, les limites par jour et la suppression existent déjà.
+- ~~**Modération des commentaires**~~ : filtre de mots (tous les commentaires) et règles d'âge faits en v0.9.49. Reste : un outil pour traiter les signalements.
 - **Photos de séance orphelines** : quand une ligne du fil est effacée au bout de 90 jours, sa photo reste stockée. Prévoir un nettoyage avant environ 300 utilisateurs avec photos.
-- **Photo d'une séance passée en « Moi »** : la ligne disparaît chez les amis, mais la photo reste lisible à son adresse. Aligner la règle de stockage sur `sees_event`.
+- ~~**Photo d'une séance passée en « Moi »**~~ : réglé en v0.9.49 (la photo suit la visibilité de la séance).
 
 ## 2. Quelques fonctionnalités
 

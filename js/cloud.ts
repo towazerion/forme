@@ -27,7 +27,9 @@ export const CLOUD = { url: 'https://oqdaseaorgoovhmfyvpz.supabase.co', key: 'sb
   email: false,
   // Compte obligatoire ? Pour l'instant non (les testeurs sans compte Google ne sont pas bloqués) : l'écran de connexion
   // propose « Continuer sans compte », et seules les fonctions en ligne (amis, sauvegarde) demandent un compte.
-  required: false };
+  required: false,
+  // Fil public (v0.9.49, js/public.ts) : préparé côté serveur et dans l'app, ouvert après la sortie sur les stores.
+  publicFeed: false };
 export const CLOUD_STORE = 'forme.cloud';
 export const cloudOn = () => !!(CLOUD.url && CLOUD.key);
 
@@ -87,6 +89,12 @@ export const CLOUD_MSG = {
   too_big: 'Sauvegarde trop lourde pour être envoyée.',
   google_off: 'La connexion Google n\'est pas encore ouverte : utilise ton e-mail.',
   google_fail: 'Connexion Google impossible. Réessaie, ou utilise ton e-mail.',
+  bad_words: 'Ce message contient un mot refusé.',
+  closed: 'Les commentaires de cette séance sont réservés à ses amis.',
+  adult_only: 'Le profil public est réservé aux 18 ans et plus.',
+  bad_handle: 'Nom public : 3 à 20 lettres, chiffres, _ ou .',
+  handle_taken: 'Ce nom public est déjà pris.',
+  not_public: 'Active d\'abord ton profil public.',
 };
 export const cloudMsg = (e) => CLOUD_MSG[e?.code] || 'Le serveur ne répond pas comme prévu.';
 export function cloudCode(status, data) {
@@ -144,7 +152,7 @@ export async function cloudVerify(email, code, name = myName()) {   // name null
     name : pseudo à imposer. null : garder celui du compte ; s'il n'y en a pas encore, prendre fallback. */
 export async function cloudFinishSignIn(d, name, fallback = '') {
   cloudSaveSession(d);
-  const known = name ? null : (await cloudGet('profiles', `select=id,name,code&id=eq.${cloudUser().id}`).catch(() => []))[0];
+  const known = name ? null : (await cloudGet('profiles', `select=id,name,code,adult,pub,handle,strangers_cm&id=eq.${cloudUser().id}`).catch(() => []))[0];
   const p = known || await cloudRpc('set_profile', { p_name: cleanStr(name || fallback || myName() || 'Moi', 20) || 'Moi' });
   const o = cloudState(); o.profile = p; cloudPut(o);
   cloudPushSummary();
@@ -325,7 +333,7 @@ export async function cloudRefresh() {
   if (!me) throw new CloudError(401, 'not_signed_in');
   const [links, people, sums, feed, cheers, nudges, chs, members, guilds, gm, comments] = await Promise.all([
     cloudGet('friendships', 'select=a,b,status,created_at'),
-    cloudGet('profiles', 'select=id,name,code'),
+    cloudGet('profiles', 'select=id,name,code,adult,pub,handle,strangers_cm'),
     cloudGet('summaries', 'select=user_id,data,updated_at'),
     cloudFeed(120), cloudCheers(), cloudNudges(), cloudChallenges(), cloudMembers(),
     cloudGuilds().catch(() => []), cloudGuildMembers().catch(() => []), cloudComments().catch(() => []),

@@ -2817,3 +2817,21 @@ span.am-rb.zero { opacity: .45; }
 .am-duos .am-strip { flex-direction: column; overflow: visible; margin: 0; padding: 0; }
 .am-duos .am-duo { width: 100%; }
 .fr-nudge-big { margin: 12px 0 4px; }
+
+/* v0.9.49 : fil public (coupé tant que CLOUD.publicFeed est faux) */
+.pub-chips { display: flex; gap: 6px; margin: 16px 0 4px; overflow-x: auto; scrollbar-width: none; }
+.pub-chips button { flex: none; min-height: 34px; padding: 6px 14px; border-radius: 999px; font-size: 13.5px; font-weight: 700; background: var(--fill-2); color: var(--muted); border: 0; box-shadow: none; }
+.pub-chips button.on { background: var(--text); color: var(--bg); }
+.pub-follow { background: #0a84ff; color: #fff; border: 0; box-shadow: none; flex-shrink: 0; }
+.am-post-h .mini { flex-shrink: 0; }
+.pub-banner { display: flex; align-items: center; gap: 10px; padding: 12px 14px; margin-top: 12px; }
+.pub-banner > .ic { width: 20px; height: 20px; margin: 0; color: #0a84ff; flex: none; }
+.pub-people { display: flex; gap: 10px; overflow-x: auto; margin: 0 -16px; padding: 2px 16px 6px; scrollbar-width: none; }
+.pub-person { flex: none; width: 130px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 10px 12px; border-radius: 20px; text-align: center; background: var(--glass-strong); box-shadow: var(--glass-hi); }
+.pub-person .am-av { width: 48px; height: 48px; font-size: 18px; }
+.pub-person b { font-size: 14px; } .pub-person small { color: var(--muted); font-size: 11.5px; line-height: 1.25; min-height: 28px; }
+button.acc-line.pub-line { width: 100%; text-align: left; background: none; border: 0; box-shadow: none; padding-left: 0; padding-right: 0; color: var(--text); }
+.pub-line span { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.pub-line small { color: var(--muted); font-size: 12.5px; font-weight: 500; }
+.pub-line .chev { width: 14px; height: 14px; margin: 0; color: var(--muted); }
+.am-post-h .mini { min-height: 30px; padding: 5px 12px; font-size: 13px; border-radius: 999px; }

@@ -4,6 +4,7 @@ import { cloudCache, cloudMsg, cloudPut, cloudQueue, cloudReport, cloudRpc, clou
 import { $, MUSCLES, S, UI, bodySvg, dk, esc, muscleColor, newExercise, nextTemplate, tplById, uid, weekStart } from './core.ts';
 import { ACTIONS_FRIENDS, CHEERS, agoTxt, busy, duelProposals, nameOf, shareOn } from './friends.ts';
 import { go } from './main.ts';
+import { myPub, pubOn } from './public.ts';
 import { emblem, rankOf } from './rank.ts';
 import { render } from './render.ts';
 import { startSession } from './session.ts';
@@ -18,10 +19,10 @@ import { buzz, closeSheet, ic, openChoices, showSheet, toast } from './ui.ts';
    ========================================================= */
 
 /* ---------- Visibilité : qui voit une ligne du fil ---------- */
-export const VIS = { a: { ic: 'users', label: 'Amis et clubs' }, f: { ic: 'user', label: 'Amis' }, m: { ic: 'lock', label: 'Moi' } };
-export const visOf = (e) => (['a', 'f', 'm'].includes(e?.data?.v) ? e.data.v : 'a');
-/** Visibilité des nouvelles lignes (Réglages › Compte) : amis et clubs, ou amis seulement. */
-export const defaultVis = () => (S.settings.feedVis === 'f' ? 'f' : 'a');
+export const VIS = { a: { ic: 'users', label: 'Amis et clubs' }, f: { ic: 'user', label: 'Amis' }, m: { ic: 'lock', label: 'Moi' }, p: { ic: 'eye', label: 'Public' } };
+export const visOf = (e) => (['a', 'f', 'm', 'p'].includes(e?.data?.v) ? e.data.v : 'a');
+/** Visibilité des nouvelles lignes (Réglages › Compte) : amis et clubs, amis seulement, ou public (profil public, v0.9.49). */
+export const defaultVis = () => (S.settings.feedVis === 'f' ? 'f' : S.settings.feedVis === 'p' && pubOn() && myPub().pub ? 'p' : 'a');
 export function visChip(e) {
   const v = visOf(e), x = VIS[v];
   return `<button class="am-vis-chip" data-action="post-vis" data-id="${esc(e.data?.u || '')}" aria-label="Visible par : ${x.label}. Changer">${ic(x.ic)}${x.label}</button>`;
@@ -214,9 +215,9 @@ export const ACTIONS_FEEDLIFE = {
   'post-vis': async (el) => {
     const u = el.dataset.id, c = cloudCache(), me = cloudUser()?.id, e = c?.feed.find((x) => x.user_id === me && x.data?.u === u);
     if (!e) return;
-    const order = ['a', 'f', 'm'], v = order[(order.indexOf(visOf(e)) + 1) % 3];
+    const order = pubOn() && myPub().pub ? ['a', 'f', 'm', 'p'] : ['a', 'f', 'm'], v = order[(Math.max(0, order.indexOf(visOf(e))) + 1) % order.length];
     const o = cloudState(); o.cache.feed = o.cache.feed.map((x) => (x.id === e.id ? { ...x, data: { ...x.data, v } } : x)); cloudPut(o); render();
-    toast(v === 'm' ? 'Visible par toi seul' : v === 'f' ? 'Visible par tes amis seulement' : 'Visible par tes amis et tes clubs');
+    toast(v === 'p' ? 'Publique : visible dans Découvrir et par tes abonnés' : v === 'm' ? 'Visible par toi seul' : v === 'f' ? 'Visible par tes amis seulement' : 'Visible par tes amis et tes clubs');
     try { await cloudRpc('set_event_vis', { p_u: u, p_v: v }); } catch (err) { toast(cloudMsg(err)); }
   },
   'post-do': (el) => {
