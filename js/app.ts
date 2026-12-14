@@ -31,6 +31,7 @@ import './clubs.ts';
 import './friends.ts';
 import './amis.ts';
 import './public.ts';
+import './profile.ts';
 import './settings.ts';
 import './fx.ts';
 import './render.ts';

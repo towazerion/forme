@@ -7,8 +7,9 @@ import { defaultVis, duoInvites, friendExtrasHTML, momentsOn } from './feedlife.
 import { mountLumi } from './fx.ts';
 import { lumi } from './home.ts';
 import { renderOnboard } from './main.ts';
+import { avOf, heroHTML, monthYear, showcaseHTML, syncProfile } from './profile.ts';
 import { PDB, setPhotos } from './progress.ts';
-import { friendFollowHTML, isPubEvent, modLineHTML, myPub, pubCheer, pubForMe, pubOn, pubSettingsHTML, refreshFollowBtn } from './public.ts';
+import { friendFollowHTML, isPubEvent, modLineHTML, myPub, pubCheer, pubForMe, pubOn, pubSettingsHTML, refreshFollowBtn, reportItem } from './public.ts';
 import { emblem, rankOf } from './rank.ts';
 import { render } from './render.ts';
 import { CH_TYPES, activeDuel, addChallenge, appUrl, chGoal, chPeriodTxt, chVal, challengeState, cleanStr, isDay, myName, openShareLink, parseChallenge, readLink, social } from './social.ts';
@@ -57,7 +58,7 @@ export function onlineSync(force = false) {
   if (!force && Date.now() - onlineLast < 120e3) return Promise.resolve(cloudCache());
   onlineLast = Date.now();
   onlineBusy = cloudRefresh()
-    .then((c) => { syncChallenges(c); photoSync().then((n) => { if (n && UI.tab === 'progress' && !S.active) render(); }); healthAskSoon();
+    .then((c) => { syncChallenges(c); syncProfile(c?.me).then(() => { if (UI.tab === 'settings' && !S.active && $('#sheet')?.hidden !== false) render(); }).catch(() => {}); photoSync().then((n) => { if (n && UI.tab === 'progress' && !S.active) render(); }); healthAskSoon();
       if (!S.active && !UI.summary && ['home', 'settings'].includes(UI.tab) && $('#sheet')?.hidden !== false) render(); return c; })
     .catch(() => null)
     .finally(() => { onlineBusy = null; });
@@ -213,15 +214,18 @@ export function openFriend(id) {
   if (!f) return;
   const s = f.sum || {}, r = rankOf(+s.lp || 0), idle = idleDays(f);
   $('#sheet-title').textContent = f.name;
-  $('#sheet-body').innerHTML = `<div class="fr-card">${emblem(r.t, 84, '', r.div)}<b>${r.label}</b><span class="small muted">${idle == null ? 'pas encore de séance' : idle === 0 ? 'entraîné aujourd\'hui' : `dernière séance ${idle === 1 ? 'hier' : `il y a ${idle} jours`}`}</span></div>
+  const line = f.since ? `amis depuis ${monthYear(f.since)}` : '';
+  $('#sheet-body').innerHTML = `${heroHTML({ ...f, line }, avatar(f.id, f.name, false, 'xl'))}<div class="fr-card">${emblem(r.t, 56, '', r.div)}<b>${r.label}</b><span class="small muted">${idle == null ? 'pas encore de séance' : idle === 0 ? 'entraîné aujourd\'hui' : `dernière séance ${idle === 1 ? 'hier' : `il y a ${idle} jours`}`}</span></div>
     <div class="me-stats fr-stats"><div><b>${+s.m28 || 0}</b><small>séances en 28 j</small></div><div><b>${+s.ws || 0}</b><small>semaines d'affilée</small></div><div><b>${+s.rec || 0}</b><small>records</small></div></div>
     <div class="me-stats fr-stats"><div><b>${+s.total || 0}</b><small>séances au total</small></div><div><b>${+s.bd || 0}</b><small>badges</small></div></div>
     ${idle == null || idle >= NUDGE_DAYS ? (nudgedToday(c).has(f.id) ? '<button class="plain block" disabled>Motivé aujourd\'hui</button>'
       : `<button class="tinted block with-ic fr-nudge-big" data-action="fr-nudge" data-id="${f.id}">${ic('bell')}Motiver ${esc(f.name)}</button>`) : ''}
+    ${showcaseHTML(f.showcase, 'Sa vitrine')}
     ${friendFollowHTML(f)}
     ${friendExtrasHTML(f)}
     <p class="small muted" style="margin:12px 0">Seuls ces totaux sont partagés entre amis : jamais les charges, le poids, les repas ni le cycle.</p>
     <button class="plain block" data-action="fr-remove" data-id="${f.id}">Retirer de mes amis</button>
+    ${f.bio || avOf(f.id)[0] === 'photo' ? `<button class="plain block" data-action="fr-report-prof" data-id="${f.id}">Signaler sa photo ou sa bio</button>` : ''}
     <button class="plain block danger-text" data-action="fr-block" data-id="${f.id}">Bloquer et signaler</button>`;
   showSheet();
   if (f.handle && pubForMe()) refreshFollowBtn(f.id);
@@ -494,7 +498,7 @@ export function accountHTML(extra = '') {
     <span class="small acc-privacy"><a href="confidentialite.html" target="_blank" rel="noopener">Confidentialité</a> · <a href="conditions.html" target="_blank" rel="noopener">Conditions d'utilisation</a></span>`;
   const o = cloudState(), p = o.profile || {};
   return `<div class="acc-line"><span class="small muted">E-mail</span><b>${esc(cloudUser().email || '')}</b></div>
-    <label class="field" style="margin-top:8px"><span>Pseudo (visible par tes amis)</span><input data-cloud="name" maxlength="20" value="${esc(p.name || '')}"></label>
+    <button class="switch-row as-btn" data-action="prof-edit" style="margin-top:8px"><span><b>${esc(S.settings.name || p.name || 'Mon profil')}</b><small>Nom, photo et bio : visibles par tes amis</small></span>${ic('chevR', 'go-ic')}</button>
     <div class="acc-line"><span class="small muted">Code ami</span><b class="mono">${esc(p.code || '…')}</b></div>
     <label class="switch-row" style="margin-top:8px"><span><b>Partager mes séances</b><small>Nom, durée, séries et records. Jamais les charges.</small></span><input type="checkbox" class="switch" data-cloud="share" ${shareOn() ? 'checked' : ''}></label>
     <div class="acc-vis"><span><b>Qui voit tes nouvelles séances</b><small>Chacune peut aussi passer en « Moi » depuis le fil.</small></span>
@@ -632,6 +636,10 @@ export const ACTIONS_FRIENDS = {
     const f = cloudCache()?.friends.find((x) => x.id === el.dataset.id);
     if (!f || !confirm(`Retirer ${f.name} de tes amis ?`)) return;
     try { await cloudRemoveFriend(f.id); closeSheet(); toast('Ami retiré'); await onlineSync(true); render(); } catch (e) { toast(cloudMsg(e)); }
+  },
+  'fr-report-prof': async (el) => {
+    if (!confirm('Signaler sa photo ou sa bio à l\'équipe de Forme ? Vous restez amis ; elle ou il ne saura pas que c\'est toi.')) return;
+    try { await reportItem('profile', null, el.dataset.id, 'photo ou bio (ami)'); toast('Signalé, merci'); } catch (e) { toast(cloudMsg(e)); }
   },
   'fr-block': async (el) => {
     const f = cloudCache()?.friends.find((x) => x.id === el.dataset.id);

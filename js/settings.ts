@@ -1,12 +1,13 @@
 import { VIEWS } from './consts.ts';
+import { avatar } from './amis.ts';
 import { CARDIO, editCardioView, stageLabel, tplDuration, trackOf } from './cardio.ts';
 import { cloudOn, cloudState, cloudUser } from './cloud.ts';
 import { APP_VERSION, DAYS, S, U, UI, esc, fmtDate, groupOf, kg, muscleBadge, tplById, z2 } from './core.ts';
 import { cycleSettingsHTML, cycleSummary } from './cycle.ts';
 import { accountHTML, accountSummary, agoTxt, syncLine } from './friends.ts';
-import { lumi } from './home.ts';
 import { PZ_PHASES, periodAt, periodDone } from './period.ts';
 import { DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, kcalWhy, profileOf } from './plan.ts';
+import { heroHTML, monthYear, myPublicCard, showcaseHTML } from './profile.ts';
 import { emblem, rankOf, rankState } from './rank.ts';
 import { TECHS, streak, uniOf } from './session.ts';
 import { appUrl } from './social.ts';
@@ -63,8 +64,7 @@ VIEWS.settings = () => {
       ${pf.cardio && pf.cardio !== 'none' ? `<small>${pf.cardio === 'main' ? 'Surtout du cardio' : 'Cardio en complément'} : ${esc((CARDIO[pf.cardioAct] || CARDIO.walk).name.toLowerCase())}</small>` : ''}</span></div>
     <button class="tinted block with-ic" data-action="ob-replay" style="margin-top:8px">${ic('history')}Refaire mon programme</button>
   </div>`;
-  const general = `<label class="field" style="margin-bottom:10px"><span>Prénom ou pseudo</span><input maxlength="20" data-setting="name" value="${esc(st.name || '')}"></label>
-    <label class="field"><span>Séances par semaine</span><input type="number" inputmode="numeric" data-setting="perWeek" value="${st.perWeek}"></label>
+  const general = `<label class="field"><span>Séances par semaine</span><input type="number" inputmode="numeric" data-setting="perWeek" value="${st.perWeek}"></label>
     <div class="switch-row theme-row"><span><b>Thème</b><small>${st.theme === 'auto' || !st.theme ? 'Suit le réglage du téléphone' : st.theme === 'dark' ? 'Toujours sombre' : 'Toujours clair'}</small></span>
       <div class="seg mini portion-mode" role="group" aria-label="Thème">${[['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']].map(([v, l]) => `<button class="${(st.theme || 'auto') === v ? 'on' : ''}" data-action="theme" data-t="${v}">${l}</button>`).join('')}</div></div>
     <div class="switch-row unit-row"><span><b>Unité des charges</b><small>poids du corps et nutrition restent en kg</small></span><div class="seg unit-seg">${['kg', 'lb'].map((u) => `<button class="${(st.unit || 'kg') === u ? 'on' : ''}" data-action="unit-set" data-u="${u}">${u}</button>`).join('')}</div></div>
@@ -85,11 +85,13 @@ VIEWS.settings = () => {
     <p class="small muted" style="margin-top:10px">Pour changer ou arrêter un rappel, modifie-le dans ton agenda.</p>`;
   const data = dataHTML();
   const nDays = remindCfg().days.length;
+  const me = myPublicCard();
   const nSess = S.sessions.length, bDone = BADGES.filter(badgeDone).length;
   return `
   <div class="card me-card">
-    <div class="me-top"><span class="me-lumi">${lumi('happy', 58)}</span>
-      <span class="grow"><b class="me-name">${esc(st.name || 'Toi')}</b><small>${esc(G.name)} · ${esc(LEVELS[pf.level]?.name || 'Débutant')}</small></span></div>
+    ${heroHTML({ ...me, name: st.name || 'Toi', me: true, goal: pf.goal, per_week: st.perWeek,
+      line: me.since ? `membre depuis ${monthYear(me.since)}` : esc(LEVELS[pf.level]?.name || 'Débutant') }, avatar(me.id, st.name, true, 'xl'))}
+    ${st.showGoal ? '' : '<p class="p-private">Objectif visible par toi seul</p>'}
     <button class="me-rank small-rank" data-action="rank-open" aria-label="Voir mon rang">${emblem(r.t, 34, '', r.div)}
       <span class="grow"><b class="p-rank">${r.label}</b><span class="small muted">saison ${R.n} · détail dans Progrès</span></span>${ic('chevR', 'chev')}</button>
     <div class="me-stats">
@@ -97,8 +99,10 @@ VIEWS.settings = () => {
       <div><b>${sk.n}</b><small>semaine${sk.n > 1 ? 's' : ''} d'affilée</small></div>
       <button data-action="more" data-k="badgesAll" aria-expanded="${!!UI.badgesAll}"><b>${bDone}<i>/${BADGES.length}</i></b><small>badges ${ic('chevR', UI.badgesAll ? 'chev open' : 'chev')}</small></button>
     </div>
+    <div class="p-edit"><button class="tinted" data-action="prof-edit">Modifier le profil</button>${cloudUser() ? '<button class="plain" data-action="prof-preview">Aperçu</button>' : ''}</div>
   </div>
   ${UI.badgesAll ? badgesCard() : ''}
+  ${showcaseHTML(me.showcase, 'Ma vitrine', true)}
   <div class="section-label">Programme</div>
   <div class="card list prog-card ${UI.progOpen ? '' : 'shut'}">
     <button class="plan-head prog-head" data-action="more" data-k="progOpen" aria-expanded="${!!UI.progOpen}"><span class="prog-ic">${ic('dumbbell')}</span>

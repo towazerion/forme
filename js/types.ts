@@ -3,6 +3,7 @@
 /** État de l'interface (écran ouvert, brouillons, feuilles…), jamais sauvegardé. */
 export interface UiState {
   tab: string;
+  pe?: any;   // fiche « Modifier le profil » en cours (js/profile.ts)
   act?: any;
   feel?: any;   // « Pas au top aujourd'hui ? » : réponses du jour, en mémoire seulement (js/feel.ts)
   backTab?: string;   // onglet d'où l'on a ouvert le Profil (bouton « Retour »)
@@ -119,6 +120,9 @@ export interface Session {
   [k: string]: any;
 }
 export interface Settings {
+  // profil (v0.9.53, js/profile.ts) : bio, avatar ('' initiale, 'lumi', 'photo'), photo en data URL (256 px), version serveur,
+  // objectif montré, vitrine de 3 badges, modification ou photo en attente d'envoi
+  bio?: string; av?: string; avPhoto?: string; avV?: number; showGoal?: boolean; showcase?: string[]; profDirty?: boolean; avPending?: boolean;
   advanced?: boolean;
   assistMig?: boolean;
   period?: { start: string; len: number };   // v0.9.45 : cycle de 8 ou 12 semaines (lundi de la 1re semaine)

@@ -153,7 +153,7 @@ export async function cloudVerify(email, code, name = myName()) {   // name null
     name : pseudo à imposer. null : garder celui du compte ; s'il n'y en a pas encore, prendre fallback. */
 export async function cloudFinishSignIn(d, name, fallback = '') {
   cloudSaveSession(d);
-  const known = name ? null : (await cloudGet('profiles', `select=id,name,code,adult,pub,handle,strangers_cm&id=eq.${cloudUser().id}`).catch(() => []))[0];
+  const known = name ? null : (await cloudGet('profiles', `select=${PROFILE_COLS}&id=eq.${cloudUser().id}`).catch(() => []))[0];
   const p = known || await cloudRpc('set_profile', { p_name: cleanStr(name || fallback || myName() || 'Moi', 20) || 'Moi' });
   const o = cloudState(); o.profile = p; cloudPut(o);
   cloudPushSummary();
@@ -222,6 +222,7 @@ export async function cloudSignOut() {
 export async function cloudDeleteAccount() {
   await photoWipe();
   await feedPhotoWipe();
+  await cloudFetch(`/storage/v1/object/avatars`, { method: 'DELETE', body: { prefixes: [`${cloudUser().id}/a.jpg`] } }).catch(() => {});
   await cloudRpc('delete_me');
   cloudForget();
 }
@@ -301,12 +302,15 @@ export function cloudPushScores() {
 
 /* ---------- Ce que l'app lit ---------- */
 /** Amis et demandes, avec leurs résumés : [{ id, name, code, status: 'friend' | 'sent' | 'received', sum, at }]. */
+/** Colonnes de profil lues (v0.9.53 : bio, photo, objectif montré, vitrine, date d'arrivée). */
+export const PROFILE_COLS = 'id,name,code,adult,pub,handle,strangers_cm,bio,av,av_v,show_goal,goal,per_week,showcase,created_at';
 export function cloudFriendList(me, links, people, sums) {
   const who = new Map<any, any>((people || []).map((p) => [p.id, p])), sum = new Map<any, any>((sums || []).map((s) => [s.user_id, s]));
   return (links || []).map((l) => {
     const other = l.a === me ? l.b : l.a, p = who.get(other) || {}, s = sum.get(other);
     const status = l.status === 'accepted' ? 'friend' : l.a === me ? 'sent' : 'received';
-    return { id: other, name: p.name || 'Un ami', code: p.code || '', handle: p.pub && p.handle ? p.handle : '', status, sum: s ? s.data : null, at: s ? s.updated_at : null, since: l.created_at || null };
+    return { id: other, name: p.name || 'Un ami', code: p.code || '', handle: p.pub && p.handle ? p.handle : '', status,
+      bio: p.bio || '', goal: p.show_goal ? p.goal || '' : '', per_week: p.show_goal ? +p.per_week || 0 : 0, showcase: p.showcase || [], joined: p.created_at || null, sum: s ? s.data : null, at: s ? s.updated_at : null, since: l.created_at || null };
   }).sort((x, y) => ['received', 'friend', 'sent'].indexOf(x.status) - ['received', 'friend', 'sent'].indexOf(y.status) || x.name.localeCompare(y.name, 'fr'));
 }
 export const cloudAddFriend = (code) => cloudRpc('request_friend', { p_code: String(code || '').trim().toUpperCase() });
@@ -334,7 +338,7 @@ export async function cloudRefresh() {
   if (!me) throw new CloudError(401, 'not_signed_in');
   const [links, people, sums, feed, cheers, nudges, chs, members, guilds, gm, comments] = await Promise.all([
     cloudGet('friendships', 'select=a,b,status,created_at'),
-    cloudGet('profiles', 'select=id,name,code,adult,pub,handle,strangers_cm'),
+    cloudGet('profiles', `select=${PROFILE_COLS}`),
     cloudGet('summaries', 'select=user_id,data,updated_at'),
     cloudFeed(120), cloudCheers(), cloudNudges(), cloudChallenges(), cloudMembers(),
     cloudGuilds().catch(() => []), cloudGuildMembers().catch(() => []), cloudComments().catch(() => []),
@@ -345,6 +349,7 @@ export async function cloudRefresh() {
   const mine = new Set<any>([me, ...friends.filter((f) => f.status === 'friend').map((f) => f.id)]);
   const all = feed || [];
   const cache = { friends, names: Object.fromEntries((people || []).map((p) => [p.id, p.name])),
+    avs: Object.fromEntries((people || []).filter((p) => p.av).map((p) => [p.id, [p.av, +p.av_v || 0]])),
     me: (people || []).find((p) => p.id === me) || cloudState().profile || null,
     feed: all.filter((e) => mine.has(e.user_id)), cheers: cheers || [], nudges: nudges || [], challenges: chs || [], members: members || [],
     guilds: guilds || [], gmembers: gm || [], comments: comments || [], gfeed: all.filter((e) => ['session', 'cardio'].includes(e.kind)).slice(0, 80),

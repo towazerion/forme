@@ -1,8 +1,9 @@
-import { avatar, minPerKm, postCard } from './amis.ts';
+import { AV_COLORS, avatar, minPerKm, postCard } from './amis.ts';
 import { CLOUD, CloudError, cloudBlock, cloudCheer, cloudGet, cloudMsg, cloudPut, cloudRpc, cloudState, cloudUser } from './cloud.ts';
 import { $, S, UI, esc, kg, save } from './core.ts';
 import { agoTxt, busy, onlineSync } from './friends.ts';
 import { profileOf } from './plan.ts';
+import { avatarHTML, heroHTML, monthYear, noteAvs, showcaseHTML } from './profile.ts';
 import { render } from './render.ts';
 import { closeSheet, ic, showSheet, toast } from './ui.ts';
 /* Forme · public.ts : le fil public, préparé en v0.9.49, ouvert en v0.9.51 (CLOUD.publicFeed ; faux = tout disparaît).
@@ -79,6 +80,7 @@ export async function loadPub(mode, force = false) {
     const [rows, people] = await Promise.all([cloudRpc('public_feed', { p_mode: mode }), mode === 'discover' ? cloudRpc('public_people', { p_limit: 12 }) : null]);
     PUB[mode] = { rows: Array.isArray(rows) ? rows : [], at: Date.now() };
     if (people) PUB.people = Array.isArray(people) ? people : [];
+    noteAvs([...(Array.isArray(rows) ? rows.map((r) => ({ id: r.user_id, av: r.av, av_v: r.av_v })) : []), ...(PUB.people || [])]);
     await loadExtras(PUB[mode].rows.map((r) => r.id));
   } catch (e) { PUB[mode] = { rows: [], at: Date.now(), err: cloudMsg(e) }; }
   PUB.busy[mode] = false;
@@ -149,10 +151,12 @@ function pubRow(e) {
 export function pubProfileHTML(p) {
   const me = cloudUser()?.id, mine = p.id === me, s = p.sum || {};
   const facts = [+s.m28 ? plural(+s.m28, 'séance') + ' en 28 jours' : '', +s.ws > 1 ? `${+s.ws} semaines d'affilée` : ''].filter(Boolean);
-  return `<div class="pub-prof">${avatar(p.id, p.name, mine)}<h3>${esc(p.name)}</h3><small>@${esc(p.handle || '')}</small>
+  noteAvs([p]);
+  return `<div class="pub-prof">${heroHTML({ ...p, line: p.since ? `membre depuis ${monthYear(p.since)}` : '' }, avatar(p.id, p.name, mine, 'xl'))}
       <p class="pub-counts"><span><b>${+p.followers || 0}</b> abonné${+p.followers > 1 ? 's' : ''}</span><span><b>${+p.following || 0}</b> abonnement${+p.following > 1 ? 's' : ''}</span></p>
       ${facts.length ? `<p class="small muted">${facts.join(' · ')}</p>` : ''}
       ${mine ? '' : `<div class="pub-prof-act">${p.friend ? '<span class="pub-tag">Ami</span>' : ''}${followBtn(p.id, p.i_follow)}</div>`}</div>
+    ${showcaseHTML(p.showcase, mine ? 'Ma vitrine' : 'Sa vitrine')}
     <div class="section-label">Séances publiques · 30 jours</div>
     ${(p.events || []).length ? `<div class="card pub-rows">${p.events.map(pubRow).join('')}</div>` : '<div class="card"><p class="small muted center">Pas de séance publique ce mois-ci.</p></div>'}
     ${mine ? '' : `<div class="pub-prof-foot"><button class="plain mini" data-action="pub-report" data-k="profile" data-id="${esc(p.id)}">Signaler</button><button class="plain mini danger" data-action="pub-block" data-id="${esc(p.id)}" data-n="${esc(p.name)}">Bloquer</button></div>`}`;
@@ -207,9 +211,10 @@ export function modHTML(q) {
       <p><b>${esc(r.name || 'Compte supprimé')}</b>${r.handle ? ` <small class="muted">@${esc(r.handle)}</small>` : ''}${r.ban && new Date(r.ban) > new Date() ? ' <small class="muted">· suspendu</small>' : ''}</p>
       ${r.body ? `<blockquote>${esc(r.body)}</blockquote>` : r.kind === 'comment' ? '<p class="small muted">Commentaire déjà supprimé.</p>' : ''}
       ${r.post ? `<p class="small">Séance « ${esc(r.post)} »</p>` : ''}
+      ${r.kind === 'profile' ? `<div class="mod-prof">${r.av === 'photo' ? avatarHTML(r.target, '?', AV_COLORS[0], false, 'mod') : ''}${r.bio ? `<blockquote>${esc(r.bio)}</blockquote>` : '<p class="small muted">Pas de bio.</p>'}</div>` : ''}
       ${r.reason && !(r.body && r.reason.startsWith('commentaire :')) ? `<p class="small muted">Motif : ${esc(r.reason)}</p>` : ''}
       <div class="mod-act"><button class="plain mini" data-action="mod-do" data-id="${r.id}" data-k="dismiss">Rien à faire</button>
-        ${['comment', 'post', 'profile'].includes(r.kind) ? `<button class="tinted mini" data-action="mod-do" data-id="${r.id}" data-k="remove">${r.kind === 'comment' ? 'Supprimer' : r.kind === 'post' ? 'Retirer du public' : 'Retirer le nom public'}</button>` : ''}
+        ${['comment', 'post', 'profile'].includes(r.kind) ? `<button class="tinted mini" data-action="mod-do" data-id="${r.id}" data-k="remove">${r.kind === 'comment' ? 'Supprimer' : r.kind === 'post' ? 'Retirer du public' : 'Retirer photo, bio et nom public'}</button>` : ''}
         ${r.target ? `<button class="tinted mini danger" data-action="mod-do" data-id="${r.id}" data-k="suspend">Suspendre 30 j</button>` : ''}</div>
     </div>`).join('');
 }
@@ -217,7 +222,7 @@ export async function openMod() {
   $('#sheet-title').textContent = 'Modération';
   $('#sheet-body').innerHTML = '<p class="small muted center">Chargement…</p>';
   showSheet();
-  try { MOD.queue = await cloudRpc('mod_queue', {}) || []; $('#sheet-body').innerHTML = `<p class="small muted" style="margin:2px 0 10px">Un commentaire signalé par 3 personnes est déjà caché du fil public. « Suspendre » coupe le profil public 30 jours et retire ses séances publiques.</p>${modHTML(MOD.queue)}`; }
+  try { MOD.queue = await cloudRpc('mod_queue', {}) || []; noteAvs(MOD.queue.filter((r) => r.kind === 'profile').map((r) => ({ id: r.target, av: r.av, av_v: r.av_v }))); $('#sheet-body').innerHTML = `<p class="small muted" style="margin:2px 0 10px">Un commentaire signalé par 3 personnes est déjà caché du fil public. « Suspendre » coupe le profil public 30 jours et retire ses séances publiques.</p>${modHTML(MOD.queue)}`; }
   catch (e) { $('#sheet-body').innerHTML = `<p class="small muted center">${esc(cloudMsg(e))}</p>`; }
 }
 

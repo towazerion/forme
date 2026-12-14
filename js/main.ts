@@ -17,6 +17,7 @@ import { ACTIONS_MAMA, mamaChange, mamaEnter, postOf, pregOf } from './mama.ts';
 import { actKcal, addMeal, addMeals, lookupBarcode, openActivity, openCustomMeal, openMealSheet, openPortion, openScanner, openSnacks, portionGrams, portionNums, refreshActivity, refreshPortion, saveActivity, typePortionGrams } from './nutrition.ts';
 import { ACTIONS_PERIOD } from './period.ts';
 import { DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, applyPlan, buildProgram, cueOf, kcalWhy, nutritionFor, profileOf, suggestWeight, tplMinutes, weightGoalFor } from './plan.ts';
+import { ACTIONS_PROFILE, onAvFile, watchAvatars } from './profile.ts';
 import { PDB, PHOTOS, compressPhoto, loadPhotos, openExSheet, openMeasures, openSession, saveMeasures, setPhotos } from './progress.ts';
 import { ACTIONS_PUBLIC } from './public.ts';
 import { rankPauses, rankState } from './rank.ts';
@@ -824,7 +825,8 @@ export async function forceUpdate(btn) {
 /** Démarrage de l'app : appelé par js/app.ts une fois tous les modules chargés. */
 export function boot() {
   errorsBoot();   // erreurs non prévues : envoyées pour qu'on les corrige (errors.ts)
-  Object.assign(ACTIONS, ACTIONS_FEEL, ACTIONS_CARE, ACTIONS_PERIOD, ACTIONS_SOCIAL, ACTIONS_FRIENDS, ACTIONS_AMIS, ACTIONS_CLUBS, ACTIONS_CARDS, ACTIONS_FEEDLIFE, ACTIONS_PUBLIC);
+  Object.assign(ACTIONS, ACTIONS_FEEL, ACTIONS_CARE, ACTIONS_PERIOD, ACTIONS_SOCIAL, ACTIONS_FRIENDS, ACTIONS_AMIS, ACTIONS_CLUBS, ACTIONS_CARDS, ACTIONS_FEEDLIFE, ACTIONS_PUBLIC, ACTIONS_PROFILE);
+  watchAvatars();   // photos de profil chargées à la demande (profile.ts)
   // défis, liens (social.ts) ; amis en ligne, compte (friends.ts) ; onglet Amis (amis.ts)
   Object.assign(ACTIONS, ACTIONS_CYCLE, ACTIONS_MAMA);
   document.addEventListener('click', (ev: Ev) => {
@@ -915,6 +917,7 @@ export function boot() {
         .finally(() => { s.photoBusy = false; render(); });
       return;
     }
+    if (t.id === 'av-file') { onAvFile(t); return; }
     if (t.id === 'photo-file') {
       const f = t.files[0];
       t.value = '';

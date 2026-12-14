@@ -1,4 +1,5 @@
 import { AFTER, TAB_ORDER, TITLES, VIEWS } from './consts.ts';
+import { avatar } from './amis.ts';
 import { $, DATA_V, S, UI, dk, esc, fmtDur, kg } from './core.ts';
 import { syncBell } from './feedlife.ts';
 import { syncGate } from './friends.ts';
@@ -87,8 +88,8 @@ function syncMe() {
   const off = !!S.active || !!UI.summary || !!UI.rank || UI.tab === 'settings';
   b.hidden = off;
   $('#topbar').classList.toggle('has-me', !off);
-  const l = esc(((S.settings.name || '').trim()[0] || '?').toUpperCase());
-  if (b.dataset.l !== l) { b.innerHTML = `<span class="am-av me">${l}</span>`; b.dataset.l = l; }
+  const l = esc(((S.settings.name || '').trim()[0] || '?').toUpperCase()), k = `${l}|${S.settings.av || ''}|${(S.settings.avPhoto || '').length}`;
+  if (b.dataset.l !== k) { b.innerHTML = avatar('me', S.settings.name, true); b.dataset.l = k; }   // ma photo, Lumi ou mon initiale (profile.ts)
 }
 
 export function render(scrollTop = false, anim = null) {

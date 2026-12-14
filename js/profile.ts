@@ -1,0 +1,296 @@
+import { avatar } from './amis.ts';
+import { CloudError, cloudCache, cloudFetch, cloudMsg, cloudPut, cloudRpc, cloudState, cloudUser } from './cloud.ts';
+import { $, S, UI, esc, save } from './core.ts';
+import { lumi } from './home.ts';
+import { GOALS, profileOf } from './plan.ts';
+import { render } from './render.ts';
+import { cleanStr } from './social.ts';
+import { BADGES, badgeDone } from './stats.ts';
+import { dataUrlBlob } from './sync.ts';
+import { closeSheet, ic, showSheet, toast } from './ui.ts';
+/* =========================================================
+   Profil enrichi (v0.9.53) : photo de profil, bio, objectif montré sur choix, vitrine de 3 badges, un seul nom.
+   Le compte est la référence : on enregistre d'abord sur le serveur (set_profile_card), puis ici.
+   Sans réseau, on garde ici et on renvoie plus tard (settings.profDirty).
+   Photos de profil : espace « avatars » (privé), <id>/a.jpg, carré de 256 px. Lisible par ceux qui voient déjà
+   le profil (amis, clubs, défis) et, si le profil est public, par les adultes (supabase/schema.sql, v0.9.53).
+   Jamais de charges, de poids, de repas ni de cycle.
+   ========================================================= */
+
+export const AV_BUCKET = 'avatars';
+export const avPath = (id) => `${id}/a.jpg`;
+export const BIO_MAX = 140;
+/** Badges qui disent un volume soulevé : jamais en vitrine (on ne partage pas les charges). */
+export const SHOWCASE_NO = new Set<string>(['t10', 't100', 't500', 'big']);
+export const showcaseOk = (id) => !SHOWCASE_NO.has(id) && BADGES.some((b) => b.id === id);
+export const showcaseOf = (ids) => [...new Set<string>((Array.isArray(ids) ? ids : []).filter(showcaseOk))].slice(0, 3);
+/** Badges que je peux mettre en vitrine : gagnés, et sans volume. */
+export const showcaseChoices = () => BADGES.filter((b) => !SHOWCASE_NO.has(b.id) && badgeDone(b));
+
+/* ---------- Qui a quelle photo ---------- */
+// [av, version] des autres : rempli par le cache Amis (cache.avs) et le fil public (noteAvs).
+const AVS = new Map<string, [string, number]>();
+export function noteAvs(rows) {
+  for (const r of rows || []) if (r?.id) AVS.set(String(r.id), [r.av || '', +r.av_v || 0]);
+}
+export function avOf(id, me = false) {
+  if (me || (id && id === cloudUser()?.id)) {
+    const st = S.settings;
+    return st.av === 'photo' && st.avPhoto ? ['photo', -1] : [st.av === 'lumi' ? 'lumi' : '', 0];
+  }
+  return AVS.get(String(id)) || cloudCache()?.avs?.[id] || ['', 0];
+}
+
+/* ---------- Chargement des photos (à la demande, gardées dans le cache du navigateur) ---------- */
+const URLS = new Map<string, any>();   // "id:v" -> URL d'objet (ou promesse)
+const AV_CACHE = 'forme-av-1';
+async function fetchAv(id, v) {
+  const key = `https://forme-av.local/${id}/${v}`;
+  let blob = null;
+  try { const c = await caches.open(AV_CACHE); const r = await c.match(key); if (r) blob = await r.blob(); } catch (e) { /* pas de cache */ }
+  if (!blob) {
+    blob = await cloudFetch(`/storage/v1/object/authenticated/${AV_BUCKET}/${avPath(id)}`, { blob: true });
+    try { const c = await caches.open(AV_CACHE); await c.put(key, new Response(blob, { headers: { 'Content-Type': 'image/jpeg' } })); } catch (e) { /* tant pis */ }
+  }
+  return URL.createObjectURL(blob);
+}
+let myUrl = null, myData = '';
+function avUrl(id, v) {
+  if (v === -1) {   // ma photo : déjà sur le téléphone
+    const d = S.settings.avPhoto || '';
+    if (d !== myData) { if (myUrl) URL.revokeObjectURL(myUrl); myData = d; myUrl = d ? URL.createObjectURL(dataUrlBlob(d)) : null; }
+    return Promise.resolve(myUrl);
+  }
+  const k = `${id}:${v}`;
+  if (!URLS.has(k)) URLS.set(k, fetchAv(id, v).catch(() => null));
+  return URLS.get(k);
+}
+/** Remplit les avatars à photo présents dans la page (appelé après chaque rendu, et par l'observateur). */
+export function hydrateAvatars(root: any = typeof document !== 'undefined' ? document : null) {
+  if (!root?.querySelectorAll) return;
+  for (const el of root.querySelectorAll('.am-av[data-av]:not(.ready)')) {
+    el.classList.add('ready');
+    avUrl(el.dataset.av, +el.dataset.v).then((u) => { if (u) { el.style.backgroundImage = `url("${u}")`; el.classList.add('on'); } });
+  }
+}
+let watching = false;
+export function watchAvatars() {
+  if (watching || typeof MutationObserver === 'undefined' || typeof document === 'undefined') return;
+  watching = true;
+  let queued = false;
+  new MutationObserver(() => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; hydrateAvatars(); }); })
+    .observe(document.body, { childList: true, subtree: true });
+  // compteur de la bio
+  document.addEventListener('input', (ev: any) => {
+    if (ev.target?.id !== 'pe-bio') return;
+    const n = $('#pe-count'); if (n) n.textContent = `${ev.target.value.length}/${BIO_MAX}`;
+  });
+  hydrateAvatars();
+}
+
+/** Le rond d'une personne : sa photo, Lumi, ou son initiale sur un dégradé. cls : 'xl' pour les fiches. */
+export function avatarHTML(id, letter, colors, me = false, cls = '') {
+  const [av, v] = avOf(id, me);
+  const style = me ? '' : `--a1:${colors[0]};--a2:${colors[1]}`;
+  if (av === 'lumi') return `<span class="am-av lumi ${cls}" aria-hidden="true">${lumi('happy', 40)}</span>`;
+  if (av === 'photo') return `<span class="am-av ph ${me ? 'me' : ''} ${cls}" style="${style}" data-av="${esc(me ? 'me' : id)}" data-v="${v}" aria-hidden="true">${letter}</span>`;
+  return `<span class="am-av ${me ? 'me' : ''} ${cls}" ${style ? `style="${style}"` : ''} aria-hidden="true">${letter}</span>`;
+}
+
+/* ---------- Morceaux de fiche ---------- */
+const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+export const monthYear = (d) => { const x = new Date(d); return isNaN(+x) ? '' : `${MONTHS[x.getMonth()]} ${x.getFullYear()}`; };
+/** « Prendre du muscle », « 4×/sem. » : seulement si la personne l'a choisi (goal vide sinon). */
+export function goalTags(goal, perWeek) {
+  const g = GOALS[goal];
+  if (!g) return '';
+  return `<div class="p-tags">${`<span>${ic('target')}${esc(g.name)}</span>`}${+perWeek ? `<span>${ic('calendar')}${+perWeek}×/sem.</span>` : ''}</div>`;
+}
+export function showcaseHTML(ids, title, edit = false) {
+  const list = showcaseOf(ids).map((id) => BADGES.find((b) => b.id === id));
+  if (!list.length && !edit) return '';
+  const tiles = list.map((b) => `<div><span class="bi">${ic(b.ic)}</span>${esc(b.name)}</div>`).join('');
+  const empty = edit && list.length < 3 ? `<button class="pick" data-action="prof-edit" data-f="badges"><span class="bi">${ic('plus')}</span>${list.length ? 'Ajouter' : 'Choisir mes badges'}</button>` : '';
+  return `<div class="card p-show"><div class="p-show-h"><span>${title}</span>${edit && list.length ? '<button class="link" data-action="prof-edit" data-f="badges">Changer</button>' : ''}</div>
+    <div class="p-badges">${tiles}${empty}</div></div>`;
+}
+/** Haut de fiche commun : photo, nom, @pseudo et date, bio, objectif. p : { id, name, handle, bio, goal, per_week, line, me } */
+export function heroHTML(p, avatar) {
+  return `<div class="p-hero">
+    ${p.me ? `<button class="p-ph-btn" data-action="prof-edit" data-f="photo" aria-label="Changer ma photo de profil">${avatar}<span class="cam">${ic('camera')}</span></button>` : `<span class="p-ph-btn">${avatar}</span>`}
+    <h2 class="p-name">${esc(p.name)}</h2>
+    ${p.handle || p.line ? `<div class="p-handle">${[p.handle ? `@${esc(p.handle)}` : '', p.line || ''].filter(Boolean).join(' · ')}</div>` : ''}
+    ${p.bio ? `<p class="p-bio">${esc(p.bio)}</p>` : p.me ? '<button class="link p-bio-add" data-action="prof-edit" data-f="bio">Ajoute quelques mots sur toi</button>' : ''}
+    ${goalTags(p.goal, p.per_week)}
+  </div>`;
+}
+/** Ce que les autres voient de moi (et l'aperçu). */
+export function myPublicCard() {
+  const st = S.settings, prof = cloudState().profile || {};
+  return {
+    id: cloudUser()?.id || 'me', name: st.name || prof.name || 'Moi', handle: prof.pub && prof.handle ? prof.handle : '',
+    bio: st.bio || '', goal: st.showGoal ? profileOf().goal : '', per_week: st.showGoal ? +st.perWeek || 0 : 0,
+    showcase: showcaseOf(st.showcase), since: prof.created_at || null,
+  };
+}
+
+/* ---------- Modifier le profil ---------- */
+export function openProfileEdit(focus = '') {
+  const st = S.settings;
+  UI.pe = { av: st.av === 'photo' && st.avPhoto ? 'photo' : st.av === 'lumi' ? 'lumi' : '', photo: st.avPhoto || '', newPhoto: false,
+    showGoal: !!st.showGoal, showcase: showcaseOf(st.showcase), name: st.name || cloudState().profile?.name || '', bio: st.bio || '' };
+  $('#sheet-title').textContent = 'Modifier le profil';
+  $('#sheet-body').innerHTML = profileEditHTML();
+  showSheet();
+  if (focus === 'photo') $('#av-file')?.click();
+  if (focus === 'bio') setTimeout(() => $('#pe-bio')?.focus(), 350);
+  if (focus === 'badges') setTimeout(() => $('#pe-badges')?.scrollIntoView({ block: 'center' }), 350);
+}
+function peAvatar(pe) {
+  if (pe.av === 'photo' && pe.photo) return `<span class="am-av xl" style="background-image:url('${pe.photo}')" aria-hidden="true"></span>`;
+  if (pe.av === 'lumi') return `<span class="am-av lumi xl" aria-hidden="true">${lumi('happy', 110)}</span>`;
+  return `<span class="am-av me xl" aria-hidden="true">${esc(((pe.name || '?').trim()[0] || '?').toUpperCase())}</span>`;
+}
+export function profileEditHTML(pe = UI.pe) {
+  const G = GOALS[profileOf().goal] || GOALS.muscle, choices = showcaseChoices();
+  const opt = (v, l) => `<button class="${pe.av === v ? 'tinted' : 'plain'} mini" data-action="pe-av" data-v="${v}" aria-pressed="${pe.av === v}">${l}</button>`;
+  return `<div class="p-form">
+    <div class="p-hero edit"><label class="p-ph-btn" aria-label="Choisir une photo">${peAvatar(pe)}<span class="cam">${ic('camera')}</span><input type="file" id="av-file" accept="image/*" hidden></label></div>
+    <div class="p-choice">${opt('photo', pe.photo ? 'Ma photo' : 'Photo')}${opt('lumi', 'Lumi')}${opt('', 'Initiale')}</div>
+    <label class="field"><span>Prénom ou pseudo</span><input id="pe-name" maxlength="20" autocomplete="nickname" value="${esc(pe.name)}"></label>
+    <label class="field"><span>Bio <i class="p-count" id="pe-count">${pe.bio.length}/${BIO_MAX}</i></span><textarea id="pe-bio" maxlength="${BIO_MAX}" rows="3" placeholder="Ce que tu vises, ton sport, ta salle…">${esc(pe.bio)}</textarea></label>
+    <label class="switch-row"><span><b>Montrer mon objectif</b><small>« ${esc(G.name)} » et ${+S.settings.perWeek || 0} séances par semaine</small></span><input type="checkbox" class="switch" id="pe-goal" ${pe.showGoal ? 'checked' : ''}></label>
+    <div class="section-label" id="pe-badges">Ma vitrine · ${pe.showcase.length}/3 badges</div>
+    ${choices.length ? `<div class="p-badges">${choices.map((b) => `<button class="${pe.showcase.includes(b.id) ? 'sel' : ''}" data-action="pe-badge" data-id="${b.id}" aria-pressed="${pe.showcase.includes(b.id)}"><span class="bi">${ic(b.ic)}</span>${esc(b.name)}</button>`).join('')}</div>`
+      : '<p class="small muted">Tes badges gagnés apparaîtront ici. Les badges de tonnage restent privés.</p>'}
+    <p class="p-fine">Ta photo, ta bio et ta vitrine se voient par tes amis et tes clubs, et par les adultes inscrits si ton profil est public. Jamais ton poids, tes charges, tes repas ni ton cycle.</p>
+    <button class="primary block" data-action="pe-save">Enregistrer</button>
+  </div>`;
+}
+/** Garde ce qui est tapé avant de redessiner la fiche. */
+function peKeep() {
+  const pe = UI.pe; if (!pe) return;
+  const n = $('#pe-name'), b = $('#pe-bio'), g = $('#pe-goal');
+  if (n) pe.name = n.value; if (b) pe.bio = b.value; if (g) pe.showGoal = g.checked;
+}
+function peRedraw() { peKeep(); const y = $('#sheet-body')?.scrollTop; $('#sheet-body').innerHTML = profileEditHTML(); if (y) $('#sheet-body').scrollTop = y; }
+
+/** Photo carrée, recadrée au centre, 256 px : ~20 Ko. */
+export function squarePhoto(file, size = 256, q = 0.82) {
+  return new Promise<string>((res, rej) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const s = Math.min(img.naturalWidth, img.naturalHeight), c = document.createElement('canvas');
+      c.width = c.height = size;
+      c.getContext('2d').drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, size, size);
+      URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', q));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('image')); };
+    img.src = url;
+  });
+}
+export function onAvFile(t) {
+  const f = t.files?.[0]; t.value = '';
+  if (!f || !UI.pe) return;
+  peKeep();
+  squarePhoto(f).then((d) => { UI.pe.photo = d; UI.pe.av = 'photo'; UI.pe.newPhoto = true; peRedraw(); })
+    .catch(() => toast('Impossible de lire cette photo'));
+}
+
+/** Les valeurs envoyées au serveur. */
+export function profileArgs(st = S.settings, newPhoto = false) {
+  return { p_name: cleanStr(st.name, 20), p_bio: st.bio || '', p_av: st.av || '', p_new_photo: !!newPhoto, p_show_goal: !!st.showGoal,
+    p_goal: st.showGoal ? profileOf().goal || '' : '', p_per_week: st.showGoal ? Math.min(14, +st.perWeek || 0) : 0, p_showcase: showcaseOf(st.showcase) };
+}
+/** Envoie mon profil (et ma photo si elle est neuve). Renvoie la ligne du serveur. */
+export async function pushProfile(st = S.settings) {
+  const me = cloudUser()?.id;
+  if (!me) return null;
+  const fresh = st.av === 'photo' && st.avPhoto && st.avPending;
+  if (fresh) await cloudFetch(`/storage/v1/object/${AV_BUCKET}/${avPath(me)}`, { method: 'POST', raw: dataUrlBlob(st.avPhoto), headers: { 'Content-Type': 'image/jpeg', 'x-upsert': 'true' } });
+  const p = await cloudRpc('set_profile_card', profileArgs(st, fresh));
+  if (st.av !== 'photo') cloudFetch(`/storage/v1/object/${AV_BUCKET}`, { method: 'DELETE', body: { prefixes: [avPath(me)] } }).catch(() => {});
+  st.avPending = false; st.profDirty = false; if (p) st.avV = +p.av_v || 0;
+  const o = cloudState(); if (p) { o.profile = { ...(o.profile || {}), ...p }; cloudPut(o); }
+  save();
+  return p;
+}
+/** Après un rafraîchissement : le compte fait foi, sauf si une modification d'ici attend d'être envoyée. */
+export async function syncProfile(p) {
+  const st = S.settings;
+  if (!p || !cloudUser() || !('bio' in p)) return;
+  if (st.profDirty) { await pushProfile().catch(() => {}); return; }
+  let ch = false;
+  const set = (k, v) => { if (JSON.stringify(st[k] ?? null) !== JSON.stringify(v ?? null)) { st[k] = v; ch = true; } };
+  if (p.name) set('name', p.name);
+  set('bio', p.bio || ''); set('av', p.av || ''); set('showGoal', !!p.show_goal); set('showcase', showcaseOf(p.showcase));
+  if (p.av === 'photo' && (st.avV !== +p.av_v || !st.avPhoto)) {
+    try {
+      const b = await cloudFetch(`/storage/v1/object/authenticated/${AV_BUCKET}/${avPath(cloudUser().id)}`, { blob: true });
+      st.avPhoto = await new Promise<string>((res) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.readAsDataURL(b); });
+      st.avV = +p.av_v; ch = true;
+    } catch (e) { /* plus tard */ }
+  }
+  if (p.av !== 'photo' && st.avPhoto) { st.avPhoto = ''; ch = true; }
+  if (ch) save();
+  // objectif montré : il suit le programme
+  if (p.show_goal && (p.goal !== (profileOf().goal || '') || +p.per_week !== Math.min(14, +st.perWeek || 0))) pushProfile().catch(() => {});
+}
+
+/** Enregistre la fiche : d'abord le compte (s'il y en a un), puis ce téléphone.
+    Renvoie 'ok', 'later' (gardé ici, envoyé plus tard) ou le message d'un refus (rien n'est gardé). */
+export async function saveProfile(pe) {
+  const name = cleanStr(pe.name, 20), bio = cleanStr(String(pe.bio || '').replace(/\s+/g, ' '), BIO_MAX);
+  if (!name) return 'Choisis un prénom ou un pseudo';
+  const st = S.settings, photo = pe.av === 'photo' && pe.photo;
+  const next = { ...st, name, bio, av: pe.av === 'photo' && !pe.photo ? '' : pe.av || '', avPhoto: photo ? pe.photo : '',
+    avPending: !!photo && (!!pe.newPhoto || !!st.avPending), showGoal: !!pe.showGoal, showcase: showcaseOf(pe.showcase) };
+  let later = false;
+  if (cloudUser()) {
+    try { await pushProfile(next); }
+    catch (e) {
+      if (e instanceof CloudError && e.status && e.status < 500) return e.code === 'bad_words' ? 'Ton nom ou ta bio contient un mot refusé.' : cloudMsg(e);
+      later = true;
+    }
+  }
+  Object.assign(st, next, cloudUser() ? { profDirty: later, avPending: later ? next.avPending : false } : {});
+  save();
+  return later ? 'later' : 'ok';
+}
+export const ACTIONS_PROFILE = {
+  'prof-edit': (el) => openProfileEdit(el?.dataset?.f || ''),
+  'prof-preview': () => openPreview(),
+  'pe-av': (el) => {
+    const v = el.dataset.v;
+    if (v === 'photo' && !UI.pe.photo) { $('#av-file')?.click(); return; }
+    peKeep(); UI.pe.av = v; peRedraw();
+  },
+  'pe-badge': (el) => {
+    peKeep();
+    const id = el.dataset.id, s = UI.pe.showcase;
+    if (s.includes(id)) UI.pe.showcase = s.filter((x) => x !== id);
+    else if (s.length >= 3) { toast('3 badges au plus : retire-en un d\'abord'); return; }
+    else UI.pe.showcase = [...s, id];
+    peRedraw();
+  },
+  'pe-save': async (el) => {
+    peKeep();
+    el.disabled = true;
+    const r = await saveProfile(UI.pe);
+    if (r !== 'ok' && r !== 'later') { toast(r); el.disabled = false; return; }
+    UI.pe = null; closeSheet(); render();
+    toast(r === 'later' ? 'Enregistré ici, envoyé dès que tu auras du réseau' : 'Profil enregistré');
+  },
+};
+/** Aperçu : ma fiche telle que mes amis la voient. */
+export function previewHTML() {
+  const p = myPublicCard();
+  return `${heroHTML({ ...p, line: p.since ? `membre depuis ${monthYear(p.since)}` : '' }, avatar(p.id, p.name, true, 'xl'))}
+    ${showcaseHTML(p.showcase, 'Sa vitrine')}
+    <p class="small muted center" style="margin:14px 8px">${ic('eye')} C'est ce que voient tes amis et tes clubs${p.handle ? ', et les adultes qui ouvrent ton profil public' : ''}. Tes chiffres (séances, semaines, rang) s'affichent en dessous, comme aujourd'hui.</p>`;
+}
+export function openPreview() {
+  $('#sheet-title').textContent = 'Aperçu';
+  $('#sheet-body').innerHTML = previewHTML();
+  showSheet();
+}

@@ -106,6 +106,8 @@ Le vrai levier, c'est la **rétention** : quelqu'un qui s'entraîne trois semain
 
 ## Ordre conseillé
 
+> **Décidé le 14 décembre 2026** : on commencera la monétisation par les compteurs anonymes (point 8). Rien n'est fait pour l'instant : on y revient quand on passe à la monétisation.
+
 1. Compteurs anonymes (point 8), pour connaître la rétention actuelle.
 2. Construire le coach adaptatif et la nutrition adaptative : ce sont eux qui justifieront le prix.
 3. Écran d'offre avec Lumi, essai, offre fondateurs ; tester d'abord sur le web.

@@ -1588,10 +1588,10 @@ test('schéma : règles d\'accès sur chaque table, fonctions sûres, droits d\'
   // l'aperçu d'invitation ne lit que le prénom (profil), le nom, la couleur et le nombre de membres (club), et le défi en cours
   const prev = /function public\.invite_preview[\s\S]*?end \$\$;/.exec(sql)[0];
   expect([/jsonb_build_object\('name', name\) into r from public\.profiles/.test(prev), /invited_by|created_at, |data|summar|feed|backups/.test(prev)], [true, false]);
-  const own = /bucket_id = '(photos|feed)' and \(?\(storage\.foldername\(name\)\)\[1\] = \(select auth\.uid\(\)\)::text/;
+  const own = /bucket_id = '(photos|feed|avatars)' and \(?\(storage\.foldername\(name\)\)\[1\] = \(select auth\.uid\(\)\)::text/;
   // photos : seulement les miennes ; fil : écrire les miennes, lire aussi celles de mes amis (et de personne d'autre)
   expect([storagePol.length, storagePol.every((x) => own.test(x) && /to authenticated/.test(x)),
-    storagePol.filter((x) => / for (insert|update|delete) /.test(x)).every((x) => !/is_friend/.test(x))], [9, true, true]);
+    storagePol.filter((x) => / for (insert|update|delete) /.test(x)).every((x) => !/is_friend/.test(x))], [13, true, true]);
 });
 test('amis : statut vu de mon côté, demandes reçues en premier', () => {
   const list = T.cloudFriendList('me',
@@ -2411,6 +2411,63 @@ test('moments : rien ne part sans le choix explicite', () => {
   cloudReset();
 });
 
+test('profil (v0.9.53) : vitrine sans tonnage, objectif caché par défaut, texte échappé', () => {
+  expect(T.showcaseOf(['t10', 's1', 'w4', 'big', 'r1', 'c1', 'inconnu']), ['s1', 'w4', 'r1'], 'vitrine :');
+  T.S.settings.name = 'Léa'; T.S.settings.perWeek = 4;
+  expect([T.profileArgs().p_show_goal, T.profileArgs().p_goal, T.profileArgs().p_per_week], [false, '', 0], 'objectif caché :');
+  T.S.settings.showGoal = true;
+  expect([T.profileArgs().p_goal, T.profileArgs().p_per_week], [T.profileOf().goal, 4], 'objectif montré :');
+  const h = T.heroHTML({ name: '<b>x</b>', bio: '<img src=x>', goal: 'muscle', per_week: 3, handle: 'lea_fit', line: 'amis depuis mai 2026' }, '');
+  expect([h.includes('&lt;img'), h.includes('<img'), h.includes('Prendre du muscle'), h.includes('3×/sem.'), h.includes('@lea_fit')], [true, false, true, true, true]);
+  expect([T.showcaseHTML([], 'Sa vitrine'), T.showcaseHTML(['t100'], 'Sa vitrine'), T.showcaseHTML(['s1'], 'Sa vitrine').includes('Premier pas')], ['', '', true], 'vitrine vide ou de tonnage : rien');
+  // ami : l'objectif ne passe que s'il est montré ; avatar noté pour tout le monde
+  const fl = T.cloudFriendList('me', [{ a: 'me', b: 'u2', status: 'accepted' }], [{ id: 'u2', name: 'Tom', bio: 'Salut', goal: 'fat', per_week: 3, show_goal: false, showcase: ['s1'], av: 'photo', av_v: 2 }], []);
+  expect([fl[0].bio, fl[0].goal, fl[0].per_week, fl[0].showcase], ['Salut', '', 0, ['s1']]);
+  T.noteAvs([{ id: 'u9', av: 'photo', av_v: 3 }, { id: 'u8', av: 'lumi' }]);
+  expect([T.avOf('u9'), T.avOf('u8'), T.avOf('u7')], [['photo', 3], ['lumi', 0], ['', 0]]);
+  const av = T.avatar('u9', 'Zoé');
+  expect([av.includes('data-av="u9"'), av.includes('data-v="3"'), T.avatar('u7', 'Zoé').includes('>Z<'), T.avatar('u8', 'Zoé').includes('lumi')], [true, true, true, true]);
+});
+atest('profil (v0.9.53) : le compte d\'abord, la photo envoyée une fois, un mot refusé ne reste nulle part', async () => {
+  cloudConf(); signedIn({ profile: { id: 'me', name: 'Léa' } });
+  const up = [], calls = [];
+  fakeServer({
+    '/storage/v1/object/avatars': (b, u) => { up.push(u); return {}; },
+    '/rest/v1/rpc/set_profile_card': (b) => { calls.push(b); return /connard/.test(b.p_bio) ? [400, { code: 'P0001', message: 'bad_words' }] : { id: 'me', name: b.p_name, bio: b.p_bio, av: b.p_av, av_v: b.p_new_photo ? 1 : 0, show_goal: b.p_show_goal, showcase: b.p_showcase }; },
+  });
+  const photo = 'data:image/jpeg;base64,' + Buffer.from('jpeg').toString('base64');
+  let r = await T.saveProfile({ name: ' Léa ', bio: 'Je  reprends\nla muscu', av: 'photo', photo, newPhoto: true, showGoal: false, showcase: ['s1', 't10'] });
+  expect([r, up.filter((u) => u.endsWith('/me/a.jpg')).length, calls[0].p_new_photo, calls[0].p_bio, calls[0].p_showcase, calls[0].p_goal], ['ok', 1, true, 'Je reprends la muscu', ['s1'], '']);
+  expect([T.S.settings.name, T.S.settings.av, T.S.settings.avV, !!T.S.settings.avPending, !!T.S.settings.profDirty, T.cloudState().profile.bio], ['Léa', 'photo', 1, false, false, 'Je reprends la muscu']);
+  // même photo, autre bio : pas de nouvel envoi
+  r = await T.saveProfile({ name: 'Léa', bio: 'Salut', av: 'photo', photo, newPhoto: false, showGoal: true, showcase: [] });
+  expect([r, up.length, calls[1].p_new_photo, calls[1].p_goal], ['ok', 1, false, T.profileOf().goal]);
+  // mot refusé : ni sur le compte ni ici
+  r = await T.saveProfile({ name: 'Léa', bio: 'quel connard', av: 'photo', photo, showGoal: true, showcase: [] });
+  expect([r.includes('mot refusé'), T.S.settings.bio], [true, 'Salut']);
+  // sans réseau : gardé ici, renvoyé au prochain rafraîchissement
+  T.CLOUD.url = 'https://p.supabase.co/'; const f0 = ctx.fetch; ctx.fetch = () => Promise.reject(new Error('hors ligne'));
+  r = await T.saveProfile({ name: 'Léa', bio: 'Hors ligne', av: 'lumi', showGoal: false, showcase: [] });
+  expect([r, T.S.settings.bio, T.S.settings.av, T.S.settings.avPhoto, T.S.settings.profDirty], ['later', 'Hors ligne', 'lumi', '', true]);
+  ctx.fetch = f0;
+  await T.syncProfile({ id: 'me', name: 'Léa', bio: 'Ancienne', av: 'photo', av_v: 1 });
+  expect([calls.at(-1).p_bio, calls.at(-1).p_av, T.S.settings.profDirty, T.S.settings.bio], ['Hors ligne', 'lumi', false, 'Hors ligne'], 'renvoyé :');
+  // rien en attente : le compte fait foi (autre téléphone)
+  await T.syncProfile({ id: 'me', name: 'Léa B.', bio: 'Depuis l\'autre téléphone', av: '', av_v: 1, show_goal: false, showcase: ['w4'] });
+  expect([T.S.settings.name, T.S.settings.bio, T.S.settings.av, T.S.settings.showcase], ['Léa B.', 'Depuis l\'autre téléphone', '', ['w4']]);
+  cloudReset();
+});
+test('profil (v0.9.53) : schéma — colonnes vérifiées, photo lisible comme le profil, modération', () => {
+  const sql = fs.readFileSync(path.join(root, 'supabase/schema.sql'), 'utf8');
+  const card = /function public\.set_profile_card[\s\S]*?end \$\$;/.exec(sql)[0];
+  expect([/clean_text\(b\)/.test(card), /clean_text\(n\)/.test(card), /> 3 then raise/.test(card), /p_show_goal, false\) then left/.test(card)], [true, true, true, true]);
+  const rd = [...sql.matchAll(/function public\.can_read_avatar[\s\S]*?\$\$;/g)].at(-1)[0];
+  expect([/can_see_profile/.test(rd), /is_public\(p\.id\) and public\.i_am_adult\(\)/.test(rd), /not public\.blocked_with/.test(rd), /av = 'photo'/.test(rd)], [true, true, true, true]);
+  const pp = [...sql.matchAll(/function public\.public_profile[\s\S]*?\n\$\$;/g)].at(-1)[0];
+  expect([/case when p\.show_goal then p\.goal/.test(pp), /weight|kg|meal|cycle/.test(pp)], [true, false]);
+  const mod = [...sql.matchAll(/function public\.mod_action[\s\S]*?end \$\$;/g)].at(-1)[0];
+  expect(/bio = '', av = case when av = 'photo'/.test(mod), true, 'retirer un profil retire bio et photo :');
+});
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;

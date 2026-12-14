@@ -1067,7 +1067,8 @@ create trigger blocks_unfollow after insert on public.blocks for each row execut
 
 -- Fil public : p_mode 'follow' (mes abonnements) ou 'discover' (tous les profils publics). 14 derniers jours, 30 lignes.
 -- Ce qui sort : la ligne, le prénom et le pseudo de l'auteur, ses abonnés, si je le suis. Jamais son code ami.
-create or replace function public.public_feed(p_mode text, p_before timestamptz default null) returns table
+drop function if exists public.public_feed(text, timestamptz);   -- recréée avec l'avatar en v0.9.53 (type de retour différent)
+create function public.public_feed(p_mode text, p_before timestamptz default null) returns table
   (id bigint, user_id uuid, kind text, data jsonb, created_at timestamptz, name text, handle text, followers bigint, following boolean)
 language sql stable security definer set search_path = '' as $$
   select f.id, f.user_id, f.kind, f.data, f.created_at, p.name, p.handle,
@@ -1081,7 +1082,8 @@ language sql stable security definer set search_path = '' as $$
   order by f.created_at desc limit 30
 $$;
 -- Profils à suivre : les plus réguliers des 28 derniers jours (résumé : m28, ws, lp ; jamais de charges).
-create or replace function public.public_people(p_limit int default 12) returns table
+drop function if exists public.public_people(int);   -- recréée avec l'avatar en v0.9.53 (type de retour différent)
+create function public.public_people(p_limit int default 12) returns table
   (id uuid, name text, handle text, followers bigint, following boolean, sum jsonb)
 language sql stable security definer set search_path = '' as $$
   select p.id, p.name, p.handle, (select count(*) from public.follows x where x.followee = p.id),
@@ -1377,3 +1379,156 @@ language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.feed f where f.user_id::text = p_owner and f.data ->> 'u' = regexp_replace(split_part(p_file, '.', 1), '_t$', '')
     and (public.sees_event(f.user_id, f.data) or public.sees_public(f.user_id, f.data)))
 $$;
+
+-- =========================================================
+-- v0.9.53 : profil enrichi. Photo de profil (espace « avatars »), bio, objectif montré sur choix, vitrine de 3 badges.
+-- Vu par ceux qui voient déjà le profil (amis, demandes, clubs, défis) et, si le profil est public, par les adultes.
+-- =========================================================
+alter table public.profiles add column if not exists bio text not null default '' check (char_length(bio) <= 140 and bio !~ '[<>[:cntrl:]]');
+alter table public.profiles add column if not exists av text not null default '' check (av in ('', 'lumi', 'photo'));   -- '' = initiale
+alter table public.profiles add column if not exists av_v int not null default 0;                                        -- version de la photo (cache)
+alter table public.profiles add column if not exists show_goal boolean not null default false;
+alter table public.profiles add column if not exists goal text not null default '' check (goal ~ '^[a-z]{0,12}$');
+alter table public.profiles add column if not exists per_week smallint not null default 0 check (per_week between 0 and 14);
+alter table public.profiles add column if not exists showcase text[] not null default '{}' check (cardinality(showcase) <= 3 and array_to_string(showcase, ',') ~ '^([a-z0-9]{1,8}(,|$))*$');
+
+-- Tout le profil d'un coup : nom, bio, avatar, objectif, vitrine. p_new_photo : une nouvelle photo vient d'être envoyée.
+create or replace function public.set_profile_card(p_name text, p_bio text, p_av text, p_new_photo boolean, p_show_goal boolean, p_goal text, p_per_week int, p_showcase text[]) returns public.profiles
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); n text := btrim(coalesce(p_name, '')); b text := btrim(regexp_replace(coalesce(p_bio, ''), '\s+', ' ', 'g')); r public.profiles;
+begin
+  if not exists (select 1 from public.profiles where id = me) then raise exception 'no_profile'; end if;
+  if char_length(n) not between 1 and 20 or n ~ '[<>[:cntrl:]]' then raise exception 'bad_name'; end if;
+  if not public.clean_text(n) then raise exception 'bad_words'; end if;
+  if char_length(b) > 140 or b ~ '[<>[:cntrl:]]' then raise exception 'bad_data'; end if;
+  if b <> '' and not public.clean_text(b) then raise exception 'bad_words'; end if;
+  if coalesce(p_av, '') not in ('', 'lumi', 'photo') then raise exception 'bad_data'; end if;
+  if cardinality(coalesce(p_showcase, '{}')) > 3 then raise exception 'bad_data'; end if;
+  update public.profiles set name = n, bio = b, av = coalesce(p_av, ''),
+    av_v = case when coalesce(p_av, '') = 'photo' and coalesce(p_new_photo, false) then av_v + 1 else av_v end,
+    show_goal = coalesce(p_show_goal, false), goal = case when coalesce(p_show_goal, false) then left(coalesce(p_goal, ''), 12) else '' end,
+    per_week = case when coalesce(p_show_goal, false) then least(greatest(coalesce(p_per_week, 0), 0), 14) else 0 end,
+    showcase = coalesce(p_showcase, '{}')
+  where id = me;
+  select * into r from public.profiles where id = me;
+  return r;
+end $$;
+
+-- Photo de profil lisible par : moi, ceux qui voient mon profil, et les adultes si mon profil est public ; jamais si on s'est bloqués.
+create or replace function public.can_read_avatar(p_owner text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.profiles p where p.id::text = p_owner and p.av = 'photo' and not public.blocked_with(p.id)
+    and (public.can_see_profile(p.id) or (public.is_public(p.id) and public.i_am_adult())))
+$$;
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('avatars', 'avatars', false, 262144, array['image/jpeg'])
+on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+drop policy if exists "avatars : lire" on storage.objects;
+drop policy if exists "avatars : ajouter la mienne" on storage.objects;
+drop policy if exists "avatars : remplacer la mienne" on storage.objects;
+drop policy if exists "avatars : supprimer la mienne" on storage.objects;
+create policy "avatars : lire" on storage.objects for select to authenticated
+  using (bucket_id = 'avatars' and ((storage.foldername(name))[1] = (select auth.uid())::text or public.can_read_avatar((storage.foldername(name))[1])));
+create policy "avatars : ajouter la mienne" on storage.objects for insert to authenticated
+  with check (bucket_id = 'avatars' and (storage.foldername(name))[1] = (select auth.uid())::text);
+create policy "avatars : remplacer la mienne" on storage.objects for update to authenticated
+  using (bucket_id = 'avatars' and (storage.foldername(name))[1] = (select auth.uid())::text)
+  with check (bucket_id = 'avatars' and (storage.foldername(name))[1] = (select auth.uid())::text);
+create policy "avatars : supprimer la mienne" on storage.objects for delete to authenticated
+  using (bucket_id = 'avatars' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
+-- Fil public et profils à suivre : l'avatar en plus (le type de retour change : on recrée).
+drop function if exists public.public_feed(text, timestamptz);
+create function public.public_feed(p_mode text, p_before timestamptz default null) returns table
+  (id bigint, user_id uuid, kind text, data jsonb, created_at timestamptz, name text, handle text, followers bigint, following boolean, av text, av_v int)
+language sql stable security definer set search_path = '' as $$
+  select f.id, f.user_id, f.kind, f.data, f.created_at, p.name, p.handle,
+    (select count(*) from public.follows x where x.followee = f.user_id),
+    exists (select 1 from public.follows x where x.follower = auth.uid() and x.followee = f.user_id), p.av, p.av_v
+  from public.feed f join public.profiles p on p.id = f.user_id
+  where public.i_am_adult() and f.data ->> 'v' = 'p' and p.pub and p.adult and p.handle is not null
+    and f.kind in ('session', 'cardio') and f.created_at > now() - interval '14 days' and f.created_at < coalesce(p_before, now() + interval '1 minute')
+    and f.user_id <> auth.uid() and not public.blocked_with(f.user_id)
+    and (p_mode = 'discover' or exists (select 1 from public.follows x where x.follower = auth.uid() and x.followee = f.user_id))
+  order by f.created_at desc limit 30
+$$;
+drop function if exists public.public_people(int);
+create function public.public_people(p_limit int default 12) returns table
+  (id uuid, name text, handle text, followers bigint, following boolean, sum jsonb, av text, av_v int)
+language sql stable security definer set search_path = '' as $$
+  select p.id, p.name, p.handle, (select count(*) from public.follows x where x.followee = p.id),
+    exists (select 1 from public.follows x where x.follower = auth.uid() and x.followee = p.id),
+    coalesce((select jsonb_build_object('m28', s.data -> 'm28', 'ws', s.data -> 'ws', 'lp', s.data -> 'lp') from public.summaries s where s.user_id = p.id), '{}'::jsonb),
+    p.av, p.av_v
+  from public.profiles p
+  where public.i_am_adult() and p.pub and p.adult and p.handle is not null and p.id <> auth.uid() and not public.blocked_with(p.id)
+  order by coalesce((select (s.data ->> 'm28')::int from public.summaries s where s.user_id = p.id), 0) desc, p.created_at
+  limit least(greatest(coalesce(p_limit, 12), 1), 50)
+$$;
+
+-- Fiche publique : bio, avatar, vitrine, objectif (s'il est montré), date d'arrivée.
+create or replace function public.public_profile(p_user uuid) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select case when not public.i_am_adult() or public.blocked_with(p_user) or not (public.is_public(p_user) or p_user = auth.uid()) then null else
+  (select jsonb_build_object('id', p.id, 'name', p.name, 'handle', p.handle, 'bio', p.bio, 'av', p.av, 'av_v', p.av_v, 'showcase', to_jsonb(p.showcase),
+    'goal', case when p.show_goal then p.goal else '' end, 'per_week', case when p.show_goal then p.per_week else 0 end, 'since', p.created_at,
+    'followers', (select count(*) from public.follows where followee = p.id),
+    'following', (select count(*) from public.follows where follower = p.id),
+    'i_follow', exists (select 1 from public.follows where follower = auth.uid() and followee = p.id),
+    'friend', public.is_friend(p.id),
+    'sum', coalesce((select jsonb_build_object('m28', s.data -> 'm28', 'ws', s.data -> 'ws', 'lp', s.data -> 'lp', 'bd', s.data -> 'bd', 'total', s.data -> 'total') from public.summaries s where s.user_id = p.id), '{}'::jsonb),
+    'events', coalesce((select jsonb_agg(x order by x ->> 'created_at' desc) from (select jsonb_build_object('id', f.id, 'user_id', f.user_id, 'kind', f.kind, 'data', f.data, 'created_at', f.created_at) x
+      from public.feed f where f.user_id = p.id and f.data ->> 'v' = 'p' and f.kind in ('session', 'cardio') and f.created_at > now() - interval '30 days' order by f.created_at desc limit 20) t), '[]'::jsonb))
+  from public.profiles p where p.id = p_user) end
+$$;
+
+-- Modération : retirer un profil efface aussi la bio et masque la photo (plus lisible par personne d'autre).
+create or replace function public.mod_action(p_report bigint, p_action text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare r public.reports;
+begin
+  if not public.is_admin() then raise exception 'not_allowed'; end if;
+  if p_action not in ('dismiss', 'remove', 'suspend') then raise exception 'bad_data'; end if;
+  select * into r from public.reports where id = p_report;
+  if r.id is null then raise exception 'gone'; end if;
+  if p_action in ('remove', 'suspend') then
+    if r.kind = 'comment' then delete from public.comments where id = r.ref; end if;
+    if r.kind = 'post' then update public.feed set data = data || '{"v":"a"}' where id = r.ref and data ->> 'v' = 'p'; end if;
+    if r.kind = 'profile' then update public.profiles set handle = case when p_action = 'remove' then null else handle end, pub = false, bio = '', av = case when av = 'photo' then '' else av end where id = r.target; end if;
+  end if;
+  if p_action = 'suspend' then
+    update public.profiles set pub = false, pub_ban_until = now() + interval '30 days' where id = r.target;
+    update public.feed set data = data || '{"v":"a"}' where user_id = r.target and data ->> 'v' = 'p';
+  end if;
+  update public.reports set status = case when p_action = 'dismiss' then 'dismissed' else 'done' end, handled_at = now()
+    where status = 'open' and target is not distinct from r.target and kind = r.kind and coalesce(ref, 0) = coalesce(r.ref, 0);
+  delete from public.reports where status <> 'open' and handled_at < now() - interval '1 year';   -- gardés un an après traitement
+end $$;
+
+revoke execute on function public.set_profile_card(text, text, text, boolean, boolean, text, int, text[]), public.can_read_avatar(text),
+  public.public_feed(text, timestamptz), public.public_people(int) from public, anon, authenticated;
+grant execute on function public.set_profile_card(text, text, text, boolean, boolean, text, int, text[]), public.can_read_avatar(text),
+  public.public_feed(text, timestamptz), public.public_people(int) to authenticated;
+
+-- v0.9.53 (suite) : la modération voit la bio et la photo d'un profil signalé ; l'équipe peut lire la photo.
+create or replace function public.can_read_avatar(p_owner text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.profiles p where p.id::text = p_owner and p.av = 'photo'
+    and (public.is_admin() or (not public.blocked_with(p.id) and (public.can_see_profile(p.id) or (public.is_public(p.id) and public.i_am_adult())))))
+$$;
+create or replace function public.mod_queue() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not public.is_admin() then raise exception 'not_allowed'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'kind', r.kind, 'ref', r.ref, 'reason', r.reason, 'at', r.created_at,
+      'target', r.target, 'name', p.name, 'handle', p.handle, 'pub', p.pub, 'ban', p.pub_ban_until,
+      'n', (select count(distinct r2.reporter) from public.reports r2 where r2.status = 'open' and r2.target = r.target and r2.kind = r.kind and coalesce(r2.ref, 0) = coalesce(r.ref, 0)),
+      'past', (select count(*) from public.reports r3 where r3.target = r.target and r3.status = 'done'),
+      'body', case when r.kind = 'comment' then (select body from public.comments where id = r.ref) end,
+      'post', case when r.kind = 'post' then (select data ->> 'n' from public.feed where id = r.ref) end,
+      'bio', case when r.kind = 'profile' then p.bio end, 'av', case when r.kind = 'profile' then p.av end, 'av_v', p.av_v) order by r.created_at)
+    from public.reports r left join public.profiles p on p.id = r.target where r.status = 'open'
+      and r.id = (select min(r4.id) from public.reports r4 where r4.status = 'open' and r4.target is not distinct from r.target and r4.kind = r.kind and coalesce(r4.ref, 0) = coalesce(r.ref, 0))
+    ), '[]'::jsonb);
+end $$;

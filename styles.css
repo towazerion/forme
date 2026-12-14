@@ -2879,3 +2879,51 @@ button.acc-line.pub-line { width: 100%; text-align: left; background: none; bord
 .am-post button.am-report { min-height: 0; padding: 4px 0; font-size: 13px; font-weight: 500; color: var(--muted); background: none; }
 .fr-follow .pub-who { align-items: flex-start; text-align: left; }
 .fr-follow .pub-who small { font-size: 12.5px; }
+
+/* ---------- v0.9.53 : profil enrichi (photo, bio, objectif, vitrine) ---------- */
+.am-av.ph { background-size: cover; background-position: center; }
+.am-av.ph.on { color: transparent; }
+.am-av.lumi { background: var(--fill); overflow: hidden; }
+.am-av.lumi svg { width: 118%; height: 118%; margin-top: 12%; flex-shrink: 0; }
+.am-av.xl { width: 96px; height: 96px; font-size: 38px; border-width: 3px; background-size: cover; background-position: center; }
+.am-av.mod { width: 64px; height: 64px; }
+.p-hero { text-align: center; padding: 2px 0 4px; }
+.p-ph-btn { position: relative; display: inline-grid; margin: 0 auto 8px; padding: 0; min-height: 0; background: none; border-radius: 50%; cursor: pointer; }
+.p-ph-btn .am-av { box-shadow: 0 0 0 3px rgba(255, 159, 10, .9); }
+.p-ph-btn .cam { position: absolute; right: -2px; bottom: -2px; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--text); color: var(--bg, #000); box-shadow: 0 0 0 3px var(--bg, #000); }
+.p-ph-btn .cam .ic { width: 16px; height: 16px; margin: 0; }
+.p-name { font-size: 24px; font-weight: 800; letter-spacing: -.02em; margin: 0; }
+.p-handle { color: var(--muted); font-size: 13.5px; font-weight: 600; margin-top: 2px; }
+.p-bio { margin: 10px auto 0; max-width: 320px; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
+.p-bio-add { margin-top: 8px; font-size: 14px; }
+.p-tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 12px; }
+.p-tags span { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 99px; background: var(--fill); font-size: 12.5px; font-weight: 650; }
+.p-tags .ic { width: 14px; height: 14px; margin: 0; }
+.p-private { text-align: center; font-size: 12px; color: var(--muted); margin: 6px 0 0; }
+.me-card .me-rank { margin-top: 12px; }
+.p-edit { display: flex; gap: 8px; margin-top: 12px; }
+.p-edit button { flex: 1; min-height: 40px; font-size: 14.5px; }
+.p-show { padding: 14px 16px; }
+.p-show-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 750; }
+.p-show-h .link { text-transform: none; letter-spacing: 0; font-size: 14px; min-height: 0; padding: 0; }
+.p-badges { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.p-badges > div, .p-badges > button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 6px; min-height: 0; border-radius: 16px;
+  background: var(--fill); color: var(--text); text-align: center; font-size: 12px; font-weight: 650; line-height: 1.2; }
+.p-badges .bi { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(160deg, #ffd166, #ff8f3a); color: #3a1d00; }
+.p-badges .bi .ic { width: 22px; height: 22px; margin: 0; }
+.p-badges .pick { border: 1.5px dashed var(--hair); background: none; color: var(--muted); }
+.p-badges .pick .bi { background: var(--fill); color: var(--muted); }
+.p-badges button.sel { box-shadow: inset 0 0 0 2px #ff9f0a; }
+.p-form .field { margin-bottom: 12px; }
+.p-form textarea { width: 100%; resize: none; border-radius: 14px; padding: 10px 12px; font: inherit; background: var(--fill); color: var(--text); border: 0; }
+.p-count { float: right; font-style: normal; color: var(--muted); font-weight: 600; }
+.p-choice { display: flex; gap: 8px; margin: 2px 0 14px; justify-content: center; }
+.p-fine { font-size: 12.5px; color: var(--muted); margin: 12px 0; }
+.p-hero.edit { padding-top: 6px; }
+.pub-prof .p-hero { margin-bottom: 4px; }
+.mod-prof { display: flex; gap: 12px; align-items: flex-start; margin: 6px 0; }
+.mod-prof blockquote { flex: 1; margin: 0; }
+button.link { background: none; color: var(--brand); font-weight: 650; min-height: 0; padding: 4px 0; box-shadow: none; }
+.p-choice button.plain { background: var(--fill); }
+#sheet .p-show { background: var(--fill-2); box-shadow: none; }

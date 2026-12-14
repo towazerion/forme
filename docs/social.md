@@ -88,7 +88,7 @@ Rangement du Fil depuis la v0.9.48 (maquette validée le 14 décembre) : demande
 
 | Table / espace | Contenu | Qui lit |
 |---|---|---|
-| `profiles` | pseudo, code ami | moi, mes amis, ceux avec qui j'ai une demande, membres de mes défis/guildes |
+| `profiles` | pseudo, code ami ; v0.9.53 : `bio`, `av` ('', 'lumi', 'photo'), `av_v`, `show_goal`, `goal`, `per_week` (vides si l'objectif n'est pas montré), `showcase` (3 badges), `created_at` | moi, mes amis, ceux avec qui j'ai une demande, membres de mes défis/guildes |
 | `summaries` | résumé : `lp, total, m28, ws, rec, bd, last, pw, wk, w0, bl` (badges, v0.9.16) | moi, mes amis, membres de mes clubs |
 | `friendships` | demandes et amitiés | les deux personnes |
 | `feed` | lignes du fil (`data` : `n, min, sets, rec, g, rn, ex, km, ph, u, v` ; moments : `lp` ou `s`) | selon `v` (`sees_event`) : `a` amis et clubs, `f` amis, `m` moi ; effacées après 90 jours |
@@ -101,6 +101,7 @@ Rangement du Fil depuis la v0.9.48 (maquette validée le 14 décembre) : demande
 | `backups` | sauvegarde du téléphone | moi |
 | espace `photos` | photos de progression | moi |
 | espace `feed` | photos de séance | moi, mes amis |
+| espace `avatars` (v0.9.53) | photo de profil `<id>/a.jpg`, 256 Ko au plus | `can_read_avatar` : moi, ceux qui voient mon profil, les adultes si mon profil est public, l'équipe de modération ; jamais en cas de blocage |
 
 Écritures : uniquement par des fonctions (`put_summary`, `post_event`, `set_event_photo`, `set_event_vis`, `cheer`, `add_comment`, `delete_comment`, `nudge`, `duo_invite`, `request_friend`…), jamais en direct sur les tables. Les tests (`tests/run.js`) vérifient ces règles sur `schema.sql`.
 
@@ -146,6 +147,7 @@ Au-delà (~50 000 à 100 000) :
 - `js/cards.ts` (v0.9.14) : cartes à partager (séance, défi, promotion, série, bilan du mois) en story, carré ou sur photo, avec QR code d'invitation ; charges masquées par défaut.
 - `js/qr.ts` : QR codes dessinés par l'app.
 - `js/feedlife.ts` (v0.9.16) : commentaires, cloche, fiche ami enrichie, séance à deux, « Faire cette séance », moments, visibilité.
+- `js/profile.ts` (v0.9.53) : profil (photo, bio, objectif montré, vitrine), avatars chargés à la demande et gardés dans le cache du navigateur, « Modifier le profil », « Aperçu ».
 - `supabase/schema.sql` + `supabase/README.md` : base, règles d'accès, installation.
 
 ## À faire, dans l'ordre envisagé

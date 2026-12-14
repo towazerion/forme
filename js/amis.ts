@@ -5,6 +5,7 @@ import { $, S, UI, addDays, daysBetween, dk, esc, kg, weekStart } from './core.t
 import { commentsHTML, momentCard, reactBar, visChip, workedFigure } from './feedlife.ts';
 import { NUDGE_DAYS, agoTxt, duelHTML, duelProposals, duelPropsHTML, friendChallengeRows, friendsOnly, idleDays, nameOf, onlineCard, openFriendChallenges, recruitHTML } from './friends.ts';
 import { go } from './main.ts';
+import { avatarHTML } from './profile.ts';
 import { compressPhoto } from './progress.ts';
 import { PUB, PUB_PHOTOS, feedChips, feedSrc, followBtn, pubFeedHTML } from './public.ts';
 import { actWeekDays, emblem, rankOf } from './rank.ts';
@@ -66,10 +67,11 @@ export function weekBoard(c = cloudCache(), today = dk()) {
 
 /* ---------- Petits morceaux ---------- */
 export const AV_COLORS = [['#4fc3a1', '#1f8f75'], ['#6aa8ff', '#3561d6'], ['#ffb44d', '#e07a10'], ['#c58bff', '#8a4fe0'], ['#ff7aa8', '#d63f78'], ['#5fd0e6', '#2a92b8']];
-export function avatar(id, name, me = false) {
+/** Rond d'une personne : sa photo de profil, Lumi, ou son initiale (js/profile.ts). cls : 'xl' pour les fiches. */
+export function avatar(id, name, me = false, cls = '') {
   const n = [...String(id || name || '')].reduce((t, ch) => t + ch.charCodeAt(0), 0), c = AV_COLORS[n % AV_COLORS.length];
   const letter = esc(((me ? myName() || name : name) || '?')[0].toUpperCase());
-  return `<span class="am-av ${me ? 'me' : ''}" ${me ? '' : `style="--a1:${c[0]};--a2:${c[1]}"`} aria-hidden="true">${letter}</span>`;
+  return avatarHTML(id, letter, c, me, cls);
 }
 export const weekDots = (wk, pw) => `<span class="am-week" aria-hidden="true">${[...Array(Math.min(6, FRIEND_WEEKS))].map((_, i) => { const w = 5 - i; return `<i class="${w === 0 ? (wk[0] >= pw ? 'y' : 'h') : wk[w] >= pw ? 'y' : ''}"></i>`; }).join('')}</span>`;
 
