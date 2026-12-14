@@ -123,6 +123,33 @@ test('semaine joker (1 par mois) et pause gardent la série ; 2e semaine ratée 
   T.S.settings.rankPauses = [{ s: T.addDays(W0, 2 * 7 + 1), e: T.addDays(W0, 2 * 7 + 4) }];
   expect([T.weekLog(at2)[2].status, T.streak(at2).n], ['pause', 2]);
 });
+test('autre activité : 20 min ou plus compte comme séance, une par semaine (toutes en « surtout cardio »)', () => {
+  T.S.settings.perWeek = 3; T.S.settings.rankPauses = []; T.S.settings.profile = { ...(T.S.settings.profile || {}), cardio: 'add' };
+  T.S.sessions = weeksOf([[0, 2]]);
+  const act = (d, sport, min, int = 'mid') => { const k = T.addDays(W0, d); T.S.activities[k] = [...(T.S.activities[k] || []), { id: k + sport, sport, name: T.SPORT[sport].name, min, int, kcal: 100 }]; };
+  T.S.activities = {};
+  act(4, 'walk', 15);                                   // trop court
+  expect(T.weekLog(T.addDays(W0, 6))[0].n, 2, 'marche de 15 min :');
+  act(5, 'ellip', 30);                                  // compte
+  act(6, 'swim', 45);                                   // 2e de la semaine : ne compte pas
+  const w = T.weekLog(T.addDays(W0, 6))[0];
+  expect([w.n, w.status, w.acts.join()], [3, 'full', T.addDays(W0, 5)]);
+  expect(T.actSlotTaken(T.addDays(W0, 6)), true, 'place prise :');
+  T.S.activities = {}; act(3, 'work', 120);              // travaux : ne compte pas
+  expect(T.weekLog(T.addDays(W0, 6))[0].n, 2, 'travaux :');
+  T.S.activities = {}; act(2, 'walk', 40);               // même jour qu'une séance : pas de double
+  expect(T.weekLog(T.addDays(W0, 6))[0].n, 2, 'même jour :');
+  T.S.settings.profile.cardio = 'main'; T.S.sessions = weeksOf([[0]]); T.S.activities = {}; act(2, 'walk', 30); act(4, 'bike', 30);
+  expect(T.weekLog(T.addDays(W0, 6))[0].n, 3, 'surtout cardio :');
+  // le rang compte la journée comme une séance, sans planter faute de séries
+  T.S.settings.seasonStart = W0;
+  expect(T.seasonEvents({ start: W0, end: T.addDays(W0, 90) }, T.addDays(W0, 6)).filter((e) => e.kind === 'session').length, 3, 'rang :');
+  // course notée aujourd'hui : jambes fatiguées
+  T.S.sessions = []; T.S.activities = { [T.dk()]: [{ id: 'r', sport: 'run', name: 'Course à pied', min: 40, int: 'mid', kcal: 400, at: Date.now() - 3600e3 }] };
+  expect(T.recState(T.recovery(), 'Quadriceps'), 'tired', 'course :');
+  expect(['ellip', 'row', 'rope'].every((k) => T.SPORT[k]), true, 'nouvelles activités :');
+  T.S.activities = {}; T.S.settings.profile.cardio = 'none';
+});
 test('rang : ni calories ni pesées ; durée pour Or et Diamant à 3 séances par semaine', () => {
   T.S.settings.perWeek = 3; T.S.settings.seasonStart = W0;
   T.S.sessions = weeksOf(Array.from({ length: 13 }, () => [0, 2, 4]), 2);

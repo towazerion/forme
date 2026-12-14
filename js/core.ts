@@ -18,7 +18,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.9.26';
+export const APP_VERSION = '0.9.27';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -649,7 +649,8 @@ export const SPORTS = [
   ['walk', 'Marche rapide', 4.3, 'steps'], ['run', 'Course à pied', 9.8, 'steps'], ['bike', 'Vélo', 7.5, 'bike'], ['swim', 'Natation', 7, 'waves'],
   ['foot', 'Football', 7, 'ball'], ['basket', 'Basket, hand, volley', 6.5, 'ball'], ['racket', 'Tennis, padel, badminton', 6.5, 'ball'], ['fight', 'Sport de combat', 9, 'zap'],
   ['hike', 'Randonnée', 6, 'steps'], ['climb', 'Escalade', 7.5, 'up'], ['dance', 'Danse', 5.5, 'heart'], ['yoga', 'Yoga, pilates, étirements', 2.8, 'heart'],
-  ['cardio', 'Cardio, HIIT, rameur', 8, 'flame'], ['ski', 'Ski, glisse', 7, 'up'], ['work', 'Travaux, jardinage, déménagement', 4.5, 'dumbbell'],
+  ['ellip', 'Vélo elliptique', 5, 'activity'], ['row', 'Rameur', 7, 'waves'], ['rope', 'Corde à sauter', 11, 'heart'],
+  ['cardio', 'Cardio, HIIT', 8, 'flame'], ['ski', 'Ski, glisse', 7, 'up'], ['work', 'Travaux, jardinage, déménagement', 4.5, 'dumbbell'],
 ];
 export const SPORT: Record<string, any> = Object.fromEntries(SPORTS.map(([k, name, met, icon]) => [k, { k, name, met, icon }]));
 export const INTENSITY: Record<string, { name: string; f: number }> = { easy: { name: 'Tranquille', f: 0.75 }, mid: { name: 'Normal', f: 1 }, hard: { name: 'Intense', f: 1.25 } };

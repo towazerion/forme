@@ -6,7 +6,7 @@ import { cycleCard, cycleRough } from './cycle.ts';
 import { BASE } from './foods.ts';
 import { onlineHomeInvite, onlineHomeLine } from './friends.ts';
 import { mamaSoft, mamaWeightCard, pregInfo } from './mama.ts';
-import { emblem, pauseOn, rankOf, rankState } from './rank.ts';
+import { emblem, pauseOn, rankOf, rankState, weekLog } from './rank.ts';
 import { groupsTxt, recState, recovery, streak } from './session.ts';
 import { challengeLine } from './social.ts';
 import { bar, ic } from './ui.ts';
@@ -44,9 +44,9 @@ export const glassSlot = (key, cls = '', attrs = '') => `<div class="glass-obj $
 VIEWS.home = () => {
   const today = dk();
   const nx = nextTemplate();
-  const done = new Set<any>(S.sessions.map((s) => s.date));
+  const done = new Set<any>([...S.sessions.map((s) => s.date), ...weekLog(today).flatMap((w) => w.acts || [])]);
   const ws = weekStart(today);
-  const nWeek = S.sessions.filter((s) => s.date >= ws).length;
+  const nWeek = S.sessions.filter((s) => s.date >= ws).length + (weekLog(today).find((w) => w.ws === ws)?.acts?.length || 0);   // une activité comptée vaut une séance
   const week = [...Array(7)].map((_, i) => {
     const k = addDays(ws, i);
     return `<div><div class="d">${DAYS[fromKey(k).getDay()][0]}</div><div class="dot ${done.has(k) ? 'done' : ''} ${k === today ? 'today' : ''}"></div></div>`;

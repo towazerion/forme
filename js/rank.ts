@@ -1,4 +1,4 @@
-import { S, addDays, dk, fromKey, weekStart } from './core.ts';
+import { S, actsOf, addDays, dk, fromKey, weekStart } from './core.ts';
 import { PREG_DAYS, postInfo, pregInfo } from './mama.ts';
 
 
@@ -66,21 +66,37 @@ export function weekPaused(ws, we) {
 /* ---------- Semaines : complètes, manquées, joker, pause ----------
    Depuis la semaine de la première séance. status : full · miss · joker (1 par mois, la 1re semaine manquée
    du mois de son dimanche) · pause · current (semaine en cours, pas encore jugée sauf si déjà complète). */
+/* Autre activité (v0.9.27) : un jour avec une activité notée de 20 min ou plus (hors travaux) compte comme une séance
+   de la semaine, une fois par semaine pour garder la muscu au cœur du programme ; toutes avec « Surtout du cardio ». */
+export const ACT_MIN = 20;
+export const actCounts = (a) => !!a && a.sport !== 'work' && (a.min || 0) >= ACT_MIN;
+export const actAllCount = () => S.settings.profile?.cardio === 'main';
+/** Jours d'activité (sans séance ce jour-là) qui comptent, par semaine. */
+export function actWeekDays(ws, today = dk(), sessDays = new Set<any>(S.sessions.map((x) => x.date))) {
+  const we = addDays(ws, 6), list = Object.entries<any>(S.activities || {})
+    .filter(([d, l]) => d >= ws && d <= we && d <= today && !sessDays.has(d) && Array.isArray(l) && l.some(actCounts)).map(([d]) => d).sort();
+  return actAllCount() ? list : list.slice(0, 1);
+}
+/** La place « activité » de la semaine est-elle déjà prise (hors le jour donné) ? */
+export const actSlotTaken = (day = dk()) => !actAllCount() && actWeekDays(weekStart(day)).some((d) => d !== day);
 export function weekLog(today = dk()) {
-  const days = [...new Set<any>(S.sessions.map((x) => x.date))].filter((d) => d <= today).sort();
+  const sessDays = new Set<any>(S.sessions.map((x) => x.date));
+  const actAny = Object.keys(S.activities || {}).filter((d) => d <= today && actsOf(d).some(actCounts));
+  const days = [...new Set<any>([...sessDays, ...actAny])].filter((d) => d <= today).sort();
   if (!days.length) return [];
   const goal = perWeekOf(), out = [], jokerUsed = new Set<string>();
   const cur = weekStart(today);
   for (let ws = weekStart(days[0]); ws <= cur; ws = addDays(ws, 7)) {
     const we = addDays(ws, 6);
-    const list = days.filter((d) => d >= ws && d <= we), n = list.length;
+    const acts = actWeekDays(ws, today, sessDays);
+    const list = [...days.filter((d) => d >= ws && d <= we && sessDays.has(d)), ...acts].sort(), n = list.length;
     let status;
     if (n >= goal) status = 'full';
     else if (weekPaused(ws, we)) status = 'pause';
     else if (ws === cur) status = 'current';
     else if (!jokerUsed.has(we.slice(0, 7))) { status = 'joker'; jokerUsed.add(we.slice(0, 7)); }
     else status = 'miss';
-    out.push({ ws, we, n, goal, days: list, status, doneOn: n >= goal ? list[goal - 1] : null });
+    out.push({ ws, we, n, goal, days: list, acts, status, doneOn: n >= goal ? list[goal - 1] : null });
   }
   // série : semaines complètes d'affilée (joker et pause la gardent sans l'allonger)
   let run = 0;
@@ -101,6 +117,12 @@ export function seasonEvents(s, today = dk(), log = weekLog(today)) {
     w.days.forEach((d, i) => {
       if (!inS(d)) return;
       const ss = byDate.get(d);
+      if (!ss) {   // jour d'activité compté comme séance (pas de séries, pas de records)
+        const a = actsOf(d).find(actCounts);
+        if (i < w.goal) ev.push({ date: d, pts: base, label: `Activité : ${a?.name || 'sport'}`, kind: 'session' });
+        else if (i === w.goal) ev.push({ date: d, pts: PTS.extra, label: `Activité en plus : ${a?.name || 'sport'}`, kind: 'extra' });
+        return;
+      }
       if (i < w.goal) {
         ev.push({ date: d, pts: base, label: `Séance ${ss.name}`, kind: 'session' });
         const full = ss.cardio || (ss.results.length && ss.results.every((r) => r.outcome && r.outcome !== 'skip'));

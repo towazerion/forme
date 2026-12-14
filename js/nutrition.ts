@@ -1,11 +1,13 @@
 import { VIEWS } from './consts.ts';
+import { cloudPushScores, cloudPushSummary, cloudUser } from './cloud.ts';
 import { $, INTENSITY, S, SPORT, SPORTS, UI, actKcalOf, actsOf, addDays, carbOf, daysBetween, dk, esc, fatOf, fday, fmtDate, foodStatus, foodWeek, kcalGoalOf, kcalOf, mealsOf, num, nutritionAdvice, protOf, round1, save, sportKcal, uid, weekStart, z2 } from './core.ts';
 import { cycleFoodCard } from './cycle.ts';
 import { SLOTS, SNACKS, mealListHTML, slotNow } from './home.ts';
 import { GOALS } from './plan.ts';
-import { rankState } from './rank.ts';
+import { ACT_MIN, actAllCount, actSlotTaken, rankState, weekLog } from './rank.ts';
 import { render } from './render.ts';
 import { rankAfter, streak, streakAfter } from './session.ts';
+import { checkChallenges } from './social.ts';
 import { beep, buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
 import type { Ev } from './types.ts';
 
@@ -249,7 +251,8 @@ export function activityHTML() {
   const A = UI.act, kc = actKcal(A), own = A.own != null;
   const hasCardio = S.templates.some((t) => t.cardio && t.rotation);
   return `<div class="act-sheet">
-    ${hasCardio ? `<p class="small muted act-cardio-note">${ic('info')}Tes séances cardio du programme sont déjà comptées dans ton objectif : note ici seulement le sport en plus.</p>` : ''}
+    ${A.home ? actCountNote(A) : ''}
+    ${hasCardio && !A.home ? `<p class="small muted act-cardio-note">${ic('info')}Tes séances cardio du programme sont déjà comptées dans ton objectif : note ici seulement le sport en plus.</p>` : ''}
     <div class="act-grid" role="group" aria-label="Activité">${SPORTS.map(([k, name, , icon]) => `<button class="act-sport ${A.sport === k ? 'on' : ''}" data-action="act-sport" data-s="${k}" aria-pressed="${A.sport === k}">${ic(icon)}<span>${esc(name)}</span></button>`).join('')}</div>
     <div class="section-label" style="margin:14px 0 6px">Durée</div>
     <div class="stepper-row">
@@ -267,11 +270,20 @@ export function activityHTML() {
     ${A.id ? '<button class="plain block danger-text" data-action="act-del" style="margin-top:6px">Supprimer cette activité</button>' : '<button class="plain block" data-action="sheet-close" style="margin-top:6px">Fermer</button>'}
   </div>`;
 }
-export function openActivity(a = null) {
+/** Fiche ouverte depuis « Autre séance » : dit si l'activité compte comme une séance de la semaine. */
+export function actCountNote(A) {
+  const ok = A.sport !== 'work' && A.min >= ACT_MIN, taken = actSlotTaken(fday());
+  return `<p class="small act-count ${ok && !taken ? 'yes' : ''}" id="act-count">${ic(ok && !taken ? 'check' : 'info')}<span>${!ok
+    ? `À partir de ${ACT_MIN} min, elle compte comme une séance de ta semaine.`
+    : taken ? 'Ton activité de la semaine est déjà comptée comme séance : celle-ci ajoute des calories et des points de sport.'
+    : actAllCount() ? 'Compte comme une séance de ta semaine.' : 'Compte comme une séance de ta semaine (une activité par semaine, la muscu reste le cœur du programme).'}</span></p>`;
+}
+export function openActivity(a = null, home = false) {
   const last = [...Object.keys(S.activities || {})].sort().reverse().map((d) => actsOf(d).at(-1)).find(Boolean);
   UI.act = a ? { id: a.id, sport: a.sport, min: a.min, int: a.int || 'mid', own: a.own ? a.kcal : null }
-    : { sport: last?.sport || 'run', min: last?.min || 45, int: 'mid', own: null };   // reprend le dernier sport noté
-  $('#sheet-title').textContent = a ? 'Modifier l\'activité' : 'Activité en plus';
+    : { sport: home ? (last?.sport && last.sport !== 'work' ? last.sport : 'walk') : last?.sport || 'run', min: home ? Math.max(30, last?.min || 30) : last?.min || 45, int: 'mid', own: null };   // reprend le dernier sport noté
+  if (home) UI.act.home = true;
+  $('#sheet-title').textContent = a ? 'Modifier l\'activité' : home ? 'Une autre activité' : 'Activité en plus';
   $('#sheet-body').innerHTML = activityHTML();
   showSheet();
 }
@@ -283,11 +295,17 @@ export function saveActivity() {
   if (!kc) { toast('Indique les calories'); return; }
   S.activities = S.activities || {};
   const day = (S.activities[k] = actsOf(k).slice());
-  const rec = { id: A.id || uid(), sport: A.sport, name: SPORT[A.sport]?.name || 'Sport', min: A.min, int: A.int, kcal: kc, ...(A.own != null ? { own: true } : {}) };
+  const old = day.find((x) => x.id === A.id);
+  const rec = { id: A.id || uid(), sport: A.sport, name: SPORT[A.sport]?.name || 'Sport', min: A.min, int: A.int, kcal: kc, at: old?.at || (k === dk() ? Date.now() : undefined), ...(A.own != null ? { own: true } : {}) };
+  const before = streak(), lpBefore = rankState().lp;
   const i = day.findIndex((x) => x.id === rec.id);
   if (i >= 0) day[i] = rec; else day.push(rec);
   closeSheet(); save(); render();
-  toast(`${rec.name} : objectif du jour ${kcalGoalOf(k).toLocaleString('fr-FR')} kcal`);
+  if (cloudUser()) { cloudPushSummary(); cloudPushScores(); }
+  const st = streak(), counted = weekLog(k).some((w) => (w.acts || []).includes(k));
+  if (A.home && counted) toast(`${rec.name} : séance ${st.week}/${st.goal} de la semaine`);
+  else toast(`${rec.name} : objectif du jour ${kcalGoalOf(k).toLocaleString('fr-FR')} kcal`);
+  if (counted) { setTimeout(() => { rankAfter(lpBefore); streakAfter(before.n); }, 2600); checkChallenges(); }   // laisse le temps de lire le premier message
 }
 export function activitiesBlock(day) {
   const acts = actsOf(day);

@@ -244,12 +244,13 @@ export const ACTIONS = {
     // la séance qui ménage le mieux les muscles encore fatigués est conseillée
     const rec = recovery(), list = S.templates.filter(tplReady).map((t) => ({ t, f: tplFatigue(t, rec) }));
     const best = [...list].sort((a, b) => a.f.score - b.f.score)[0];
-    openChoices('Quelle séance ?', list.map(({ t, f }) => ({
+    openChoices('Quelle séance ?', [...list.map(({ t, f }) => ({
       action: 'start', data: { tpl: t.id },
       html: `<b>${t.emergency ? ic('zap', 'zap') : t.cardio ? ic(CARDIO[trackOf(t.cardio.track).act].icon, 'cd-ic-in') : ''}${esc(t.name)}${t === best.t && list.length > 1 ? ' <span class="pill green">conseillée</span>' : ''}</b>
         <span class="small ${f.busy.length ? 'rec-warn' : 'rec-ok'}">${t.cardio ? `cardio · ${stageLabel(t.cardio)} · ${tplDuration(t)} min${f.busy.length ? ' · jambes fatiguées' : ''}` : `${t.exercises.length} exercices · ${f.busy.length ? `${groupsTxt(f.busy)} en récup` : 'muscles reposés'}`}</span>`,
-    })));
+    })), { action: 'act-other', html: `<b>${ic('steps', 'cd-ic-in')}Une autre activité</b><span class="small muted">marche, vélo, elliptique, natation, sport collectif… à noter avant ou après</span>` }]);
   },
+  'act-other': () => { UI.foodDay = null; openActivity(null, true); },
 
   'open-ex': (el) => { UI.open = +el.dataset.i; render(); },
 

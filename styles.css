@@ -2522,3 +2522,7 @@ button.primary:active, button.primary.pressed { filter: none; }
 /* v0.9.26 : le nombre du sélecteur de poids a une largeur fixe, les boutons − et + ne bougent plus quand il change */
 .ob-step b { width: 112px; min-width: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ob-cy-steps .ob-step b { width: 56px; }
+/* v0.9.27 : autre activité depuis « Autre séance » — la note dit si elle compte comme séance de la semaine */
+.act-count { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 12px; padding: 10px 12px; border-radius: 14px; background: var(--fill); color: var(--muted); line-height: 1.35; }
+.act-count .ic { width: 16px; height: 16px; flex: none; margin-top: 1px; }
+.act-count.yes { color: var(--green-ink); background: color-mix(in srgb, var(--green-ink) 12%, transparent); }

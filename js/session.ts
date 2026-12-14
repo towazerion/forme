@@ -6,7 +6,7 @@ import { onlineAfterSession, onlineSumLine } from './friends.ts';
 import { backupCard, backupDue, glassSlot, lumi } from './home.ts';
 import { mamaHold, mamaNote, mamaReset, mamaSoft, postOf, pregInfo } from './mama.ts';
 import { suggestWeight } from './plan.ts';
-import { DIV_LP, ELITE_LP, PTS, RANK_TIERS, TIER_LP, emblem, jokerFree, nextRank, pauseOn, perWeekOf, rankKey, rankNext, rankOf, rankState, sessionPts, weekLog } from './rank.ts';
+import { ACT_MIN, DIV_LP, ELITE_LP, PTS, RANK_TIERS, TIER_LP, emblem, jokerFree, nextRank, pauseOn, perWeekOf, rankKey, rankNext, rankOf, rankState, sessionPts, weekLog } from './rank.ts';
 import { render } from './render.ts';
 import { checkChallenges } from './social.ts';
 import { BADGES, earnedBadges } from './stats.ts';
@@ -162,6 +162,8 @@ export const BIG_REC = ['Pectoraux', 'Dos (tirage vertical)', 'Dos (tirage horiz
 export const recHours = (g) => (BIG_REC.includes(g) ? 72 : 48);
 /** Moment de fin d'une séance (les anciennes n'ont que la date : on prend 18 h ce jour-là). */
 export const sessionEnd = (s) => s.end || new Date(`${s.date}T18:00:00`).getTime();
+export const ACT_LEGS = { run: ['Quadriceps', 'Ischios', 'Mollets'], rope: ['Mollets', 'Quadriceps'], foot: ['Quadriceps', 'Ischios', 'Mollets'],
+  basket: ['Mollets', 'Quadriceps'], racket: ['Mollets', 'Quadriceps'], hike: ['Quadriceps', 'Mollets'], fight: ['Quadriceps', 'Mollets'] };
 export function recovery(now = Date.now()) {
   const out = {};
   for (const s of S.sessions) {
@@ -172,6 +174,16 @@ export function recovery(now = Date.now()) {
     for (const r of s.results) if (r.outcome !== 'skip') { const g = groupOf(r.name); mark(g, recHours(g)); }
     // course et corde : les jambes encaissent les chocs (24 h, 36 h avec du fractionné intense)
     if (s.cardio) for (const g of cardioGroups(s.cardio.track)) mark(g, s.cardio.vig ? 36 : 24);
+  }
+  // activités notées (v0.9.27) : les sports à impacts fatiguent les jambes, comme la course du programme
+  for (const [d, list] of Object.entries<any>(S.activities || {})) {
+    if (!Array.isArray(list)) continue;
+    for (const a of list) {
+      const legs = ACT_LEGS[a.sport]; if (!legs || (a.min || 0) < ACT_MIN) continue;
+      const t = a.at || Date.parse(`${d}T18:00:00`);
+      if (now - t > 4 * 86400e3 || t > now) continue;
+      for (const g of legs) if (!out[g] || out[g].t + out[g].need * 3600e3 < t + (a.int === 'hard' ? 36 : 24) * 3600e3) out[g] = { t, need: a.int === 'hard' ? 36 : 24 };
+    }
   }
   for (const o of Object.values<any>(out)) {
     const h = (now - o.t) / 3600e3, need = o.need, pct = Math.min(1, h / need);
