@@ -1,6 +1,6 @@
 # Forme : ce qu'il reste à faire
 
-Mis à jour le 14 décembre 2026 (v0.9.29). Ce document rassemble tout ce qui est prévu, quelle que soit sa source : l'audit du 13 décembre, la liste de `docs/social.md` et les décisions prises en cours de route. Il suit l'ordre de marche retenu le 13 décembre :
+Mis à jour le 14 décembre 2026 (v0.9.46). Ce document rassemble tout ce qui est prévu, quelle que soit sa source : l'audit du 13 décembre, la liste de `docs/social.md` et les décisions prises en cours de route. Il suit l'ordre de marche retenu le 13 décembre :
 
 1. Le social.
 2. Quelques fonctionnalités.
@@ -131,12 +131,8 @@ Il reste :
 
 ## 4. Trier et prioriser les écrans
 
-- **Accueil réduit à 3 cartes** :
-  - la séance ;
-  - « Aujourd'hui » ;
-  - une carte qui change selon le contexte (cycle, poids, défi, conseil).
-
-  Maquette avant/après d'abord.
+- ✓ **Accueil réduit à 3 cartes** (en grande partie) : la prochaine séance, « Aujourd'hui » (série, rang, anneaux, semaine, défi), le poids. Le rappel de sauvegarde n'apparaît que si la synchro ne passe plus.
+- **Reste** : la carte du cycle s'ajoute en 4ᵉ quand le suivi est activé ; la fondre dans une 3ᵉ carte qui change selon le moment (cycle, poids, défi, conseil). Maquette avant/après d'abord.
 - **Un seul système de récompense** : le rang absorbe les badges ; les défis restent côté amis. *À décider* : garder ou non les saisons du rang.
 - **Une seule entrée pour la nutrition** : aujourd'hui, collations, bilan rapide et repas détaillés font trois façons de noter ; garder une entrée, avec le niveau de détail au choix.
 - **Démarrage progressif** : un premier jour minimal, les fonctions se découvrent au fil des premières semaines (« Tu as fait 3 séances : voici ta récupération musculaire »).
