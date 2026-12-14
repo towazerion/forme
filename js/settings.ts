@@ -214,6 +214,7 @@ export function editTplView(t) {
       <div class="xacts"><button class="plain with-ic" data-action="x-up" data-i="${i}" ${i ? '' : 'disabled'}>${ic('up')}Monter</button>
         <button class="plain with-ic" data-action="x-down" data-i="${i}" ${i < n - 1 ? '' : 'disabled'}>${ic('up', 'flip')}Descendre</button>
         <button class="plain danger-text" data-action="x-del" data-i="${i}">Retirer</button></div>
+      <button class="plain block with-ic x-fiche" data-action="ex-sheet" data-name="${esc(x.name)}">${ic('progress')}Fiche : records, courbe, réglages</button>
     </div>` : ''}
   </div>`; }).join('')}
   <button class="primary block big with-ic" data-action="x-add">${ic('plus')}Ajouter un exercice</button>

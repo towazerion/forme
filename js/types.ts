@@ -10,7 +10,8 @@ export interface UiState {
   progOpen?: boolean;   // « Programme » déplié dans le Profil
   pickFor?: string | null;   // ajout d'exercice : 'session' pendant une séance (mode avancé), sinon le programme
   setEd?: any;
-  memoFor?: string;   // v0.9.39 : exercice dont on note les réglages de machine   // v0.9.36 : série notée en cours de correction { i, k, reps, w, rir }
+  memoFor?: string;
+  exSheet?: string | null;   // v0.9.40 : fiche d'exercice ouverte   // v0.9.39 : exercice dont on note les réglages de machine   // v0.9.36 : série notée en cours de correction { i, k, reps, w, rir }
   allProg?: any;
   allRecs?: any;
   amisTab?: any;

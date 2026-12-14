@@ -649,6 +649,17 @@ test('réglages de machine et lest ou assistance (v0.9.39)', () => {
   expect([ta.w, ta.bw, d.sessions[0].results[0].w], [-25, true, -25], 'tractions assistées : contrepoids en assistance, une seule fois');
 });
 
+test('fiche exercice (v0.9.40) : records par reps, séries, historique', () => {
+  const R = (date, o) => T.S.sessions.push({ id: date, date, name: 'Push', results: [{ name: 'Chest press', sets: 3, reps: 10, w: 50, outcome: 'done', ...o }] });
+  R(day(20), {}); R(day(10), { w: 55, reps: 8 }); R(day(3), { w: 60, outcome: 'fail', actual: 4, reps: 6 });
+  R(day(1), { w: 52.5, log: [{ reps: 12, w: 52.5 }, { reps: 10, w: 52.5 }, { reps: 9, w: 52.5 }] });
+  expect(T.setsOfResult(T.S.sessions[2].results[0]).map((x) => x.reps), [4, 4, 4], 'raté : les reps de la plus dure');
+  const recs = T.repRecords('Chest press').map((o) => `${o.reps}x${o.w}`);
+  expect(recs, ['4x60', '8x55', '12x52.5'], 'meilleure charge par repère, sans doublon');
+  expect(T.exHistory('Chest press').length, 4, 'historique');
+  T.openExSheet && expect(typeof T.openExSheet, 'function', 'fiche');
+});
+
 test('v0.9.32 : Programme replié, rang en haut de Progrès et petit dans le Profil', () => {
   T.UI.progOpen = false; T.UI.editTpl = null;
   const shut = T.VIEWS.settings();

@@ -74,7 +74,7 @@ export function sessionView() {
       </div>` : ''}
     </div>`;   // toujours là : réglages de machine, remplacer, retouches
     return `<div class="card ex-open ${pop ? 'pop' : ''}">
-      <div class="row between"><span class="sub">Exercice ${i + 1} / ${a.items.length}</span>${it.outcome ? '<span class="pill">modification</span>' : ''}</div>
+      <div class="row between"><span class="sub">Exercice ${i + 1} / ${a.items.length}${it.outcome ? ' · modification' : ''}</span><button class="ex-fiche" data-action="ex-sheet" data-name="${esc(it.name)}">${ic('progress')}Fiche</button></div>
       <h2 class="ex-name">${esc(it.name)}</h2>
       ${it.orig ? `<div class="sub" style="margin:-10px 0 12px">remplace ${esc(it.orig)}</div>` : ''}
       ${memoOf(it.name) ? `<button class="ex-memo" data-action="memo-edit" data-name="${esc(it.name)}">${ic('sliders')}<span class="grow">${esc(memoOf(it.name))}</span></button>` : ''}

@@ -15,7 +15,7 @@ import { lumi, mealListHTML, slotNow } from './home.ts';
 import { ACTIONS_MAMA, mamaChange, mamaEnter, postOf, pregOf } from './mama.ts';
 import { actKcal, addMeal, addMeals, lookupBarcode, openActivity, openCustomMeal, openMealSheet, openPortion, openScanner, openSnacks, portionGrams, portionNums, refreshActivity, refreshPortion, saveActivity, typePortionGrams } from './nutrition.ts';
 import { DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, applyPlan, buildProgram, cueOf, kcalWhy, nutritionFor, profileOf, suggestWeight, tplMinutes, weightGoalFor } from './plan.ts';
-import { PDB, PHOTOS, compressPhoto, loadPhotos, openMeasures, openSession, saveMeasures, setPhotos } from './progress.ts';
+import { PDB, PHOTOS, compressPhoto, loadPhotos, openExSheet, openMeasures, openSession, saveMeasures, setPhotos } from './progress.ts';
 import { rankPauses, rankState } from './rank.ts';
 import { countUp, render } from './render.ts';
 import { CELEB, closeCeleb, finishSession, groupsTxt, logOutcome, openMemo, openSetEdit, rankAfter, recovery, roundTo, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, tplFatigue } from './session.ts';
@@ -262,6 +262,7 @@ export const ACTIONS = {
   'free-start': () => { closeSheet(); startFree(); },
   // v0.9.39 : réglages de machine, gardés par exercice et montrés à chaque séance
   'memo-edit': (el) => openMemo(el.dataset.name),
+  'ex-sheet': (el) => openExSheet(el.dataset.name),   // v0.9.40 : fiche de l'exercice
   'memo-chip': (el) => { const t = $('#memo-txt') as HTMLTextAreaElement; if (!t) return; const v = t.value.trim(); t.value = `${v}${v && !/[,;]$/.test(v) ? ', ' : v ? ' ' : ''}${el.dataset.t.toLowerCase()} `; t.focus(); t.setSelectionRange(t.value.length, t.value.length); },
   'memo-save': () => {
     const v = (($('#memo-txt') as HTMLTextAreaElement)?.value || '').trim().replace(/[,\s]+$/, ''), k = norm(UI.memoFor || '');
@@ -269,6 +270,7 @@ export const ACTIONS = {
     S.exMemo = S.exMemo || {};
     if (v) S.exMemo[k] = v.slice(0, 140); else delete S.exMemo[k];
     closeSheet(); save(); render(); toast(v ? 'Réglages enregistrés' : 'Réglages effacés');
+    if (UI.exSheet === UI.memoFor) setTimeout(() => openExSheet(UI.exSheet), 320);   // ouvert depuis la fiche : on y revient
   },
   'memo-del': () => { if (S.exMemo) delete S.exMemo[norm(UI.memoFor || '')]; closeSheet(); save(); render(); toast('Réglages effacés'); },
   // v0.9.37 : semaine de décharge et progression au choix par exercice

@@ -7,7 +7,7 @@ import { glassSlot } from './home.ts';
 import { mamaGainNote } from './mama.ts';
 import { emblem, rankNext, rankOf, rankState } from './rank.ts';
 import { chart, render } from './render.ts';
-import { bestE1rm, bestWeight, e1rm, recoveryCard } from './session.ts';
+import { bestE1rm, bestWeight, e1rm, loadTxt, memoOf, recoveryCard, repsOf } from './session.ts';
 import { activityGrid, fmtTons, monthCard, muscleVolumeCard, sessionRecords, sessionSets, sessionVolume, weekStreak } from './stats.ts';
 import { bar, buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
 
@@ -78,13 +78,14 @@ export function strengthTab() {
     ${names.length ? `<select id="stat-ex" aria-label="Exercice">${names.map((n) => `<option ${n === UI.statEx ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
       ${strengthTiles(UI.statEx)}
       <canvas class="chart" id="ch-ex" style="margin-top:12px"></canvas>
-      <div class="legend"><span><i style="background:var(--brand)"></i>force max estimée</span><span><i class="dash"></i>charge utilisée</span></div>` : ''}
+      <div class="legend"><span><i style="background:var(--brand)"></i>force max estimée</span><span><i class="dash"></i>charge utilisée</span></div>
+      <button class="tinted block with-ic" data-action="ex-sheet" data-name="${esc(UI.statEx)}" style="margin-top:12px">${ic('trophy')}Records par reps et historique</button>` : ''}
     ${prog.length ? `<div class="section-label" style="margin:18px 0 2px">Depuis le début</div>${(UI.allProg ? prog : prog.slice(0, 5)).map((p) => `<div class="list-item"><span class="grow">${esc(p.name)}</span><span class="small muted">${kg(p.from)} → <b style="color:var(--text)">${kg(p.to)} kg</b>${p.to > p.from ? ` <span class="pill green">+${Math.round(((p.to - p.from) / p.from) * 100)} %</span>` : ''}</span></div>`).join('')}
       ${prog.length > 5 ? `<button class="plain block" data-action="more" data-k="allProg">${UI.allProg ? 'Voir moins' : `Voir les ${prog.length} exercices`}</button>` : ''}`
       : '<p class="empty">Tes progrès apparaîtront après ta première séance.</p>'}
   </div>
   ${recs.length ? `<div class="card"><h2 class="with-ic" style="margin-bottom:6px">${ic('trophy', 'gold')}Records</h2>
-    ${(UI.allRecs ? recs : recs.slice(0, 5)).map((r) => `<div class="list-item">${muscleBadge(groupOf(r.name), 28)}<span class="grow">${esc(r.name)}</span><b>${kg(r.w)} kg</b></div>`).join('')}
+    ${(UI.allRecs ? recs : recs.slice(0, 5)).map((r) => `<button class="list-item as-row" data-action="ex-sheet" data-name="${esc(r.name)}">${muscleBadge(groupOf(r.name), 28)}<span class="grow">${esc(r.name)}</span><b>${kg(r.w)} kg</b>${ic('chevR', 'chev')}</button>`).join('')}
     ${recs.length > 5 ? `<button class="plain block" data-action="more" data-k="allRecs">${UI.allRecs ? 'Voir moins' : `Voir les ${recs.length} records`}</button>` : ''}</div>` : ''}
   ${stuck.length ? `<div class="card"><h2 style="margin-bottom:6px">À surveiller</h2>
     ${stuck.map((n) => `<div class="list-item"><span class="grow">${esc(n)}<br><span class="small muted">pas de progrès depuis 4 séances</span></span><span class="pill orange">stagne</span></div>`).join('')}
@@ -318,4 +319,64 @@ export function weightChart(id) {
       { data: days.map((d) => (d <= today ? avg7(d) : null)), color: '--blue', dots: false, lastDot: true, width: 2.6 },
     ],
   });
+}
+
+/* ---------- Fiche d'un exercice (v0.9.40) ----------
+   Tout sur un mouvement, au même endroit : mes réglages de machine, force estimée, records par nombre de reps
+   (meilleure charge tenue pour au moins 1, 3, 5, 8, 10, 12, 15 reps), courbe et dernières séances.
+   Ouverte depuis la séance (« Fiche »), Progrès › Muscles et l'éditeur de séance. */
+export const REP_MARKS = [1, 3, 5, 8, 10, 12, 15];
+/** Les séries d'un résultat : notées une à une (mode avancé), sinon toutes au même nombre de reps. */
+export function setsOfResult(r) {
+  if (!r || !r.outcome || r.outcome === 'skip') return [];
+  if (r.log?.length) return r.log.map((l) => ({ reps: l.reps, w: l.w ?? r.w ?? null }));
+  return [...Array(r.sets || 0)].map(() => ({ reps: repsOf(r), w: r.w ?? null }));
+}
+/** Occurrences d'un exercice dans l'historique, de la plus ancienne à la plus récente. */
+export const exHistory = (name) => S.sessions.flatMap((s) => s.results.filter((r) => norm(r.name) === norm(name) && r.outcome && r.outcome !== 'skip').map((r) => ({ date: s.date, r })));
+/** Records par nombre de reps : pour chaque repère, la meilleure charge tenue au moins autant de reps. */
+export function repRecords(name) {
+  const out = [];
+  const all = exHistory(name).flatMap(({ date, r }) => setsOfResult(r).filter((x) => x.w > 0).map((x) => ({ ...x, date })));
+  for (const n of REP_MARKS) {
+    const best = all.filter((x) => x.reps >= n).sort((a, b) => b.w - a.w || a.date.localeCompare(b.date))[0];
+    if (best && !out.some((o) => o.w === best.w && o.reps === best.reps && o.date === best.date)) out.push({ n, w: best.w, reps: best.reps, date: best.date });
+  }
+  // un repère plus haut tenu à la même charge qu'un plus bas : on garde le plus haut (« 60 kg × 8 » rend « × 5 » inutile)
+  return out.filter((o, i) => !out.slice(i + 1).some((p) => p.w >= o.w));
+}
+/** Meilleure série sans charge (poids du corps) : le plus de reps. */
+export const bestReps = (name) => Math.max(0, ...exHistory(name).flatMap(({ r }) => setsOfResult(r).filter((x) => !(x.w > 0)).map((x) => x.reps)));
+
+export function openExSheet(name) {
+  const H = exHistory(name), g = groupOf(name), memo = memoOf(name), now = bestE1rm(name), recs = repRecords(name), br = bestReps(name);
+  const today = dk(), last = H.slice(-8).reverse();
+  const top = Math.max(0, ...H.filter(({ r }) => r.outcome !== 'fail').flatMap(({ r }) => setsOfResult(r).map((x) => x.w || 0)));   // charge réussie la plus lourde, séries notées comprises
+  const setsTxt = (r) => {
+    const sets = setsOfResult(r), same = sets.every((x) => x.reps === sets[0].reps && x.w === sets[0].w);
+    const l = r.log?.length ? sets.map((x) => `${x.reps}`).join(' · ') + ' reps' : `${r.sets} × ${repsOf(r)}`;
+    return `${same && r.log?.length ? `${sets.length} × ${sets[0].reps}` : l}${loadTxt(r.w, r.w < 0) ? ` · ${loadTxt(r.w, r.w < 0)}` : ''}`;
+  };
+  const icon = { done: ic('check', 'ok'), easy: ic('plus', 'blue'), fail: ic('x', 'warn') };
+  UI.exSheet = name;
+  $('#sheet-title').textContent = name;
+  $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 12px">${g ? esc(g) : 'exercice perso'}${H.length ? ` · fait ${H.length} fois` : ''}</p>
+    <button class="ex-memo" data-action="memo-edit" data-name="${esc(name)}">${ic('sliders')}<span class="grow">${memo ? esc(memo) : '<span class="muted">Noter mes réglages (siège, prise…)</span>'}</span>${ic('chevR', 'chev')}</button>
+    ${!H.length ? '<p class="empty" style="margin-top:14px">Pas encore fait : records et courbe apparaîtront après ta première séance.</p>' : `
+    <div class="stats two" style="margin:12px 0 4px">
+      ${now ? `<div class="stat good"><b>${kg(now)}<small>kg</small></b><span>force max estimée</span></div>` : `<div class="stat good"><b>${br}<small>reps</small></b><span>meilleure série</span></div>`}
+      <div class="stat"><b>${top > 0 ? `${kg(top)}<small>kg</small>` : `${H.length}<small>fois</small>`}</b><span>${top > 0 ? 'charge la plus lourde' : 'séances'}</span></div>
+    </div>
+    ${recs.length ? `<div class="section-label" style="margin:16px 0 4px">Records par reps</div>
+      <div class="rep-recs">${recs.map((o) => `<div class="rep-rec ${o.date === today ? 'new' : ''}"><span class="rr-n">${o.reps >= 15 ? '15+' : o.reps}<small>rep${o.reps > 1 ? 's' : ''}</small></span><b>${kg(o.w)}<small>kg</small></b><span class="rr-d">${o.date === today ? 'aujourd\'hui' : fmtDate(o.date, { day: 'numeric', month: 'short' })}</span></div>`).join('')}</div>
+      <p class="small muted" style="margin-top:6px">La charge la plus lourde tenue pour ce nombre de reps (ou plus).</p>` : ''}
+    ${H.filter(({ r }) => e1rm(r)).length >= 2 ? `<div class="section-label" style="margin:16px 0 4px">Courbe</div><canvas class="chart" id="ch-exs"></canvas>
+      <div class="legend"><span><i style="background:var(--brand)"></i>force max estimée</span><span><i class="dash"></i>charge utilisée</span></div>` : ''}
+    <div class="section-label" style="margin:16px 0 2px">Dernières fois</div>
+    ${last.map(({ date, r }) => `<div class="list-item"><span class="grow">${fmtDate(date, { weekday: 'short', day: 'numeric', month: 'short' })}<br><span class="small muted">${setsTxt(r)}</span></span>${r.record ? ic('trophy', 'gold') : ''}${icon[r.outcome] || ''}</div>`).join('')}`}
+    <button class="plain block" data-action="sheet-close" style="margin-top:10px">Fermer</button>`;
+  showSheet();
+  const pts = H.filter(({ r }) => e1rm(r));
+  if (pts.length >= 2) setTimeout(() => chart('ch-exs', { labels: pts.map((p) => fmtDate(p.date, { day: 'numeric', month: 'numeric' })),
+    series: [{ data: pts.map((p) => (p.r.w > 0 ? p.r.w : null)), color: '--faint', dash: true, width: 1.8 }, { data: pts.map((p) => e1rm(p.r)), color: '--brand', width: 2.8 }] }), 60);
 }
