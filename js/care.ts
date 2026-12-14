@@ -1,0 +1,230 @@
+import { $, CATALOG, EQUIP_SETS, S, UI, addDays, bodySvg, catalogOf, daysBetween, dk, esc, exerciseSetup, fmtDate, fold, groupOf, norm, save } from './core.ts';
+import { cueOf } from './plan.ts';
+import { render } from './render.ts';
+import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
+/* =========================================================
+   v0.9.44 · Ménager une zone et suivre une maladie (piste 2.1 de docs/a-faire.md)
+   · Blessure ou douleur localisée : on touche la zone sur la silhouette et on choisit pour combien de temps.
+     Pendant ce temps, chaque séance remplace les exercices qui la sollicitent fort (même muscle, sans la zone),
+     les retire s'il n'existe rien d'équivalent, et garde ceux qui la sollicitent un peu avec un repère :
+     une gêne jusqu'à 3 sur 10, qui ne s'aggrave ni pendant ni le lendemain, est acceptable.
+   · Malade : « au-dessus du cou » (séance douce possible) ou « tout le corps » (repos, pas de séance proposée).
+     Le rang se met en pause tout seul. Au bout de quelques jours sans mieux, l'app invite à consulter.
+     « Je vais mieux » : deux séances allégées (une série de moins, charges à 90 %) avant de reprendre.
+   · Données de santé : elles restent sur ce téléphone (LOCAL_ONLY, js/sync.ts), jamais partagées ;
+     la séance faite n'en dit rien.
+   ========================================================= */
+
+/** Les zones, avec leur repère sur la silhouette de face (moitié gauche ; la droite est son reflet). */
+export const ZONES = {
+  shoulder: { n: 'Épaule', de: "l'épaule", p: [30, 44] },
+  elbow: { n: 'Coude', de: 'le coude', p: [21.5, 81] },
+  wrist: { n: 'Poignet', de: 'le poignet', p: [16.5, 113] },
+  lowback: { n: 'Bas du dos', de: 'le bas du dos', p: [50, 92], mid: true },
+  hip: { n: 'Hanche', de: 'la hanche', p: [32, 104] },
+  knee: { n: 'Genou', de: 'le genou', p: [39, 155] },
+  ankle: { n: 'Cheville', de: 'la cheville', p: [38.5, 198] },
+};
+export const care = () => (S.care ||= { zones: [], sick: null, after: 0 });
+/** Zones ménagées aujourd'hui (la date de fin est comprise). */
+export const careZones = (today = dk()) => (S.care?.zones || []).filter((z) => z.s <= today && (!z.e || z.e >= today));
+export const sickOn = () => S.care?.sick || null;
+
+/** Schéma d'un exercice hors catalogue, deviné d'après son nom. */
+function guess(n) {
+  const p = /squat|presse/.test(n) ? 'squat' : /fente|bulgare|step/.test(n) ? 'lunge' : /souleve|good morning|hip thrust|pont|bridge/.test(n) ? 'hinge'
+    : /militaire|epaule|shoulder|arnold/.test(n) && /develop|press/.test(n) ? 'vpush' : /develop|pompe|dips|press/.test(n) ? 'hpush'
+      : /traction|tirage|pulldown/.test(n) ? 'vpull' : /rowing|row\b/.test(n) ? 'hpull' : /mollet|calf/.test(n) ? 'calf'
+        : /crunch|planche|gainage|releve/.test(n) ? 'core' : 'iso';
+  return { pattern: p, equip: /barre/.test(n) ? 'b' : /haltere/.test(n) ? 'd' : 'm' };
+}
+/** Sollicitation d'une zone par un exercice : 2 fort (remplacé), 1 un peu (gardé avec un repère), 0 rien. */
+export function zoneLoad(name, z) {
+  const n = fold(name), c: any = catalogOf(name) || guess(n), g = catalogOf(name)?.g || groupOf(name) || '', P = c.pattern, b = c.equip === 'b';
+  const push = P === 'hpush' || P === 'vpush', pull = P === 'hpull' || P === 'vpull';
+  switch (z) {
+    case 'shoulder':
+      if (P === 'vpush' || /dips|elevation|ecarte|pec deck|pullover|nuque|overhead|arnold/.test(n)) return 2;
+      if (P === 'hpush') return b ? 2 : 1;
+      return P === 'vpull' || /barre au front/.test(n) ? 1 : 0;
+    case 'elbow':
+      if (g === 'Triceps' || g === 'Biceps' || /dips|curl/.test(n)) return 2;
+      return push || pull ? 1 : 0;
+    case 'wrist':
+      if (/pompe|dips|front squat|barre au front/.test(n) || (push && (b || c.equip === 'w'))) return 2;
+      return push || g === 'Biceps' || /kickback|extension triceps/.test(n) || (pull && c.equip !== 'm') ? 1 : 0;
+    case 'lowback':
+      if (/hip thrust|glute bridge|pont/.test(n)) return /barre/.test(n) ? 1 : 0;
+      if (/souleve de terre|good morning/.test(n)) return /une jambe|poids du corps/.test(n) ? 1 : 2;
+      if ((P === 'squat' && b) || /buste penche|t-bar/.test(n)) return 2;
+      return (P === 'vpush' && b) || (P === 'lunge' && c.equip === 'd') || (P === 'squat' && c.equip === 'm') || P === 'hinge' || /releves|crunch/.test(n) ? 1 : 0;
+    case 'hip':
+      if (P === 'lunge') return 2;
+      return P === 'squat' || P === 'hinge' || /abduct|kickback poulie/.test(n) ? 1 : 0;
+    case 'knee':
+      if (/chaise/.test(n)) return 1;
+      if (P === 'squat' || P === 'lunge' || /leg extension|nordic|saute|step/.test(n)) return 2;
+      return /leg curl/.test(n) || (P === 'hinge' && /une jambe/.test(n)) ? 1 : 0;
+    case 'ankle':
+      if (P === 'lunge' || P === 'calf' || /saute|pistol|step/.test(n)) return 2;
+      return P === 'squat' && c.equip !== 'm' ? 1 : 0;
+  }
+  return 0;
+}
+/** Sollicitation la plus forte parmi les zones ménagées, et les zones concernées. */
+export function careLoad(name, zones = careZones()) {
+  let l = 0; const hit = [];
+  for (const { z } of zones) { const v = zoneLoad(name, z); if (v) hit.push(z); l = Math.max(l, v); }
+  return { l, hit };
+}
+/** Le meilleur remplaçant d'un exercice qui sollicite la zone : même muscle, matériel disponible, zone épargnée. */
+export function careSwap(name, taken, zones = careZones()) {
+  const g = groupOf(name), P = catalogOf(name)?.pattern, ok = EQUIP_SETS[S.settings.profile?.equip] || 'mbdwge';
+  if (!g) return null;
+  const known = (n) => !!exerciseSetup(n).w;
+  const list = CATALOG[g].filter((c) => ok.includes(c[5]) && !taken.has(norm(c[0])) && norm(c[0]) !== norm(name))
+    .map((c) => ({ n: c[0], l: careLoad(c[0], zones).l, same: c[6] === P }))
+    .filter((c) => c.l < 2)
+    .sort((a, b) => a.l - b.l || +b.same - +a.same || +known(b.n) - +known(a.n));
+  return list[0]?.n || null;
+}
+/**
+ * Adapte les exercices d'une séance aux zones ménagées.
+ * Rend les exercices gardés (remplaçants compris) et la liste des changements pour la note de la séance.
+ */
+export function careAdjust(items, zones = careZones()) {
+  if (!zones.length) return { items, changes: [] };
+  const taken = new Set<any>(items.map((x) => norm(x.name))), out = [], changes = [];
+  for (const it of items) {
+    const { l, hit } = careLoad(it.name, zones);
+    if (l < 2) { out.push(l ? { ...it, cz: hit } : it); continue; }
+    const alt = careSwap(it.name, taken, zones);
+    if (!alt) { changes.push({ from: it.name, to: null }); continue; }
+    taken.add(norm(alt));
+    const st = exerciseSetup(alt), cz = careLoad(alt, zones).hit;
+    out.push({ ...it, name: alt, w: st.w, reps: st.reps, min: st.min, max: st.max, inc: st.inc, fails: st.fails, bw: !!st.bw, note: cueOf(alt), orig: it.name,
+      tech: undefined, ss: undefined, prog: undefined, base: undefined, back: undefined, ...(cz.length ? { cz } : {}) });
+    changes.push({ from: it.name, to: alt });
+  }
+  return { items: out, changes };
+}
+const zonesTxt = (zs) => { const n = [...new Set<any>(zs.map((z) => ZONES[z.z || z].de))]; return n.length > 1 ? `${n.slice(0, -1).join(', ')} et ${n.at(-1)}` : n[0]; };
+/** Note en tête de séance : ce qui a été remplacé ou retiré, sans jugement. */
+export function careNote(a) {
+  if (!a.care?.length) return '';
+  const sw = a.care.filter((c) => c.to), rm = a.care.filter((c) => !c.to);
+  return `<p class="soft-note care-sn">${ic('shield')}<span>On ménage ${zonesTxt(careZones())}${sw.length ? ` : ${sw.map((c) => `${esc(c.from)} → <b>${esc(c.to)}</b>`).join(', ')}` : ''}${rm.length ? `${sw.length ? ' ;' : ' :'} ${rm.map((c) => esc(c.from)).join(', ')} ${rm.length > 1 ? 'retirés' : 'retiré'} pour l'instant` : ''}.</span></p>`;
+}
+/** Repère sous un exercice gardé qui sollicite un peu la zone. */
+export const careHint = (it) => (it.cz?.length && !it.setsDone && !it.outcome ? `<div class="tech-line care-line">${ic('shield')}<span>Sollicite un peu ${zonesTxt(it.cz)} : une gêne jusqu'à 3 sur 10 qui ne s'aggrave pas, ça va. Au-delà, <b>Remplacer</b> (dans Détails).</span></div>` : '');
+
+/** Effet sur une séance du programme : remplacés, retirés, à surveiller. */
+export function carePreview(tpl, zones) {
+  const r = careAdjust(tpl.exercises.map((x) => ({ ...x })), zones);
+  return { sw: r.changes.filter((c) => c.to), rm: r.changes.filter((c) => !c.to), watch: r.items.filter((x) => x.cz && !x.orig) };
+}
+
+/* ---------- Maladie : le temps qu'elle dure, puis un retour en douceur ---------- */
+export const SICK_DAYS = { light: 10, heavy: 5 };   // au-delà sans mieux : on invite à consulter
+export const sickDays = (today = dk()) => (sickOn() ? daysBetween(sickOn().s, today) + 1 : 0);
+export const sickLong = (today = dk()) => !!sickOn() && sickDays(today) > SICK_DAYS[sickOn().k];
+export const RECOV_N = 2;
+/** Retour de maladie : séances allégées qu'il reste (une série de moins, charges à 90 %, progression en pause). */
+export const recovLeft = () => (!sickOn() && S.care?.after > 0 ? S.care.after : 0);
+
+/** Ligne de la carte « Prochaine séance » : maladie en cours, retour, zones ménagées. */
+export function careHeroNote(tpl, today = dk()) {
+  const s = sickOn(), zs = careZones(today);
+  let h = '';
+  if (s) {
+    const d = sickDays(today);
+    h += `<div class="soft-offer care-offer ${s.k === 'heavy' ? 'heavy' : ''}">${ic('heart')}<span class="grow">${s.k === 'heavy'
+      ? `<b>Malade${d > 1 ? ` depuis ${d} jours` : ''}</b> : repos, le corps a besoin de son énergie pour guérir. Pas de séance proposée.`
+      : `<b>Rhume léger${d > 1 ? `, ${d}ᵉ jour` : ''}</b> : une séance douce ou une marche tranquille, si tu te sens d'attaque.`}
+      ${sickLong(today) ? '<br><span class="care-doc">Ça dure : pense à consulter un médecin.</span>' : ''}</span>
+      <span class="so-btns">${s.k === 'light' ? `<button class="tinted" data-action="start-soft" data-tpl="${tpl?.id || ''}">Version douce</button>` : ''}<button class="${s.k === 'light' ? 'plain mini' : 'tinted'}" data-action="care-better">Je vais mieux</button></span></div>`;
+  } else if (recovLeft()) {
+    h += `<div class="rec-note">${ic('history')}<span class="grow">Retour en douceur : encore ${recovLeft()} séance${recovLeft() > 1 ? 's' : ''} allégée${recovLeft() > 1 ? 's' : ''} (une série de moins, charges à 90 %).</span></div>`;
+  }
+  if (zs.length) {
+    const p = tpl && !tpl.cardio ? carePreview(tpl, zs) : null, n = p ? p.sw.length + p.rm.length : 0;
+    const end = zs.every((z) => z.e) ? zs.map((z) => z.e).sort().at(-1) : null;
+    h += `<button class="rec-note care-note" data-action="care-open">${ic('shield')}<span class="grow">On ménage ${zonesTxt(zs)}${end ? ` jusqu'au ${fmtDate(end, { day: 'numeric', month: 'short' })}` : ''}${n ? ` · ${n} exercice${n > 1 ? 's' : ''} adapté${n > 1 ? 's' : ''} aujourd'hui` : ''}</span>${ic('chevR', 'go-ic')}</button>`;
+  }
+  return h;
+}
+
+/* ---------- Feuille « Ménager une zone » ---------- */
+export const CARE_LEN = [[7, '1 sem.'], [14, '2 sem.'], [28, '4 sem.'], [0, 'Sans date']];
+export function openCare(z = null) {
+  UI.care = { z: z || UI.care?.z || null, len: UI.care?.len ?? 14 };
+  $('#sheet-title').textContent = 'Ménager une zone';
+  $('#sheet-body').innerHTML = careHTML();
+  showSheet();
+}
+const careRefresh = () => { const b = $('#sheet-body'), y = b?.scrollTop; b.innerHTML = careHTML(); if (y) b.scrollTop = y; };
+export function careHTML() {
+  const sel = UI.care.z, on = new Map<any, any>(careZones().map((z) => [z.z, z]));
+  bodySvg('f');   // pose la silhouette dans la page si besoin
+  const dot = (k, [x, y], side = 1) => `<g class="cz-dot ${k === sel ? 'sel' : ''} ${on.has(k) ? 'on' : ''}" data-action="care-z" data-z="${k}" role="button" aria-label="${ZONES[k].n}">
+    <circle cx="${side > 0 ? x : 100 - x}" cy="${y}" r="7" class="cz-hit"/><circle cx="${side > 0 ? x : 100 - x}" cy="${y}" r="3.6"/></g>`;
+  const dots = Object.entries<any>(ZONES).map(([k, Z]) => dot(k, Z.p) + (Z.mid ? '' : dot(k, Z.p, -1))).join('');
+  const tpls = S.templates.filter((t) => t.rotation !== false && !t.cardio && t.exercises?.length);
+  const zs = sel ? [{ z: sel }] : [];
+  const prev = sel ? tpls.map((t) => ({ t, ...carePreview(t, zs) })) : [];
+  const sw = prev.flatMap((p) => p.sw), rm = prev.flatMap((p) => p.rm), watch = prev.flatMap((p) => p.watch);
+  const uniq = (xs, f) => [...new Map<any, any>(xs.map((x) => [norm(f(x)), x])).values()];
+  const cur = on.get(sel);
+  return `<div class="care">
+    <p class="small muted center" style="margin:0 0 6px">Touche l'endroit qui fait mal : Forme adapte tes séances autour, le temps qu'il faut.</p>
+    <div class="care-fig"><svg class="bodyfig" viewBox="11 1 78 215" aria-hidden="false"><use href="#bd-f"/>${dots}</svg>
+      <div class="care-list">${Object.entries<any>(ZONES).map(([k, Z]) => `<button class="chip ${k === sel ? 'on' : ''}" data-action="care-z" data-z="${k}" aria-pressed="${k === sel}">${Z.n}${on.has(k) ? ` ${ic('check')}` : ''}</button>`).join('')}</div></div>
+    ${sel ? `${cur ? `<div class="care-cur">${ic('shield')}<span class="grow">${ZONES[sel].n} ménagé${sel === 'hip' || sel === 'ankle' ? 'e' : ''} ${cur.e ? `jusqu'au ${fmtDate(cur.e, { day: 'numeric', month: 'long' })}` : 'sans date de fin'}</span><button class="tinted" data-action="care-end" data-z="${sel}">C'est fini</button></div>` : `
+      <div class="section-label">Pendant</div>
+      <div class="seg care-len">${CARE_LEN.map(([d, l]) => `<button class="${UI.care.len === d ? 'on' : ''}" data-action="care-len" data-d="${d}">${l}</button>`).join('')}</div>`}
+      <div class="section-label">Dans ton programme</div>
+      <div class="care-prev">${sw.length + rm.length + watch.length ? `
+        ${uniq(sw, (c) => c.from).map((c) => `<div class="cp-row">${ic('swap')}<span>${esc(c.from)} → <b>${esc(c.to)}</b></span></div>`).join('')}
+        ${uniq(rm, (c) => c.from).map((c) => `<div class="cp-row rm">${ic('x')}<span>${esc(c.from)} <small>retiré pour l'instant, rien d'équivalent sans ${ZONES[sel].de}</small></span></div>`).join('')}
+        ${uniq(watch, (x) => x.name).map((x) => `<div class="cp-row watch">${ic('info')}<span>${esc(x.name)} <small>gardé : gêne jusqu'à 3 sur 10, sinon on remplace</small></span></div>`).join('')}`
+        : `<p class="small muted">Aucun exercice de ton programme ne sollicite vraiment ${ZONES[sel].de} : rien ne change.</p>`}</div>
+      ${cur ? '' : `<button class="primary block" data-action="care-save" style="margin-top:14px">Ménager ${ZONES[sel].de}</button>`}` : ''}
+    <div class="care-alert">${ic('info')}<span><b>Consulte un médecin</b> en cas de douleur vive ou soudaine, de gonflement, de perte de force ou de mobilité, de fourmillements ou de douleur la nuit.</span></div>
+    <p class="small muted feel-priv">${ic('lock')}Reste sur ce téléphone, jamais partagé. Pas un diagnostic : Forme ajuste l'entraînement autour de la zone.</p>
+  </div>`;
+}
+
+/** Ouvre ou ferme la pause du rang au nom de la maladie (sans toucher à une pause posée à la main). */
+function carePause(on) {
+  const list = S.settings.rankPauses = (S.settings.rankPauses || []).slice(), today = dk(), open = list.find((p) => !p.e);
+  if (on && !open) { list.push({ s: today, care: true }); return; }
+  if (!on && open?.care) { if (open.s === today) list.splice(list.indexOf(open), 1); else open.e = addDays(today, -1) >= open.s ? addDays(today, -1) : today; }
+}
+
+export const ACTIONS_CARE = {
+  'care-open': (el) => openCare(el?.dataset?.z || null),
+  'care-z': (el) => { UI.care.z = el.dataset.z; buzz(6); careRefresh(); },
+  'care-len': (el) => { UI.care.len = +el.dataset.d; buzz(6); careRefresh(); },
+  'care-save': () => {
+    const c = care(), z = UI.care.z, today = dk();
+    c.zones = c.zones.filter((x) => x.z !== z && (!x.e || x.e >= today));
+    c.zones.push({ z, s: today, e: UI.care.len ? addDays(today, UI.care.len - 1) : null });
+    save(); buzz(10); closeSheet(); render(); toast(`On ménage ${ZONES[z].de}`);
+  },
+  'care-end': (el) => {
+    const c = care(), z = el.dataset.z, today = dk();
+    c.zones = c.zones.filter((x) => !(x.z === z && x.s === today)).map((x) => (x.z === z && (!x.e || x.e >= today) ? { ...x, e: addDays(today, -1) } : x)).filter((x) => !x.e || x.e >= x.s);
+    save(); buzz(8); render(); careRefresh(); toast(`${ZONES[z].n} : retour à la normale`);
+  },
+  'care-sick': (el) => {
+    const c = care(); c.sick = { s: dk(), k: el.dataset.k }; c.after = 0;
+    carePause(true); save(); buzz(10); closeSheet(); render();
+    toast(el.dataset.k === 'heavy' ? 'Repos. Rang en pause, soigne-toi bien' : 'Noté : on y va doucement');
+  },
+  'care-better': () => {
+    const c = care(), long = sickDays() >= 2;
+    c.sick = null; c.after = long ? RECOV_N : 0;
+    carePause(false); save(); buzz(10); closeSheet(); render();
+    toast(long ? `Bon retour ! ${RECOV_N} séances allégées pour reprendre` : 'Bon retour !');
+  },
+};

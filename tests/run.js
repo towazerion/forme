@@ -697,6 +697,40 @@ test('objectifs par muscle, circuits, repos-pause (v0.9.42)', () => {
   T.S.active = null; T.UI.open = null; T.S.settings.advanced = false; delete T.S.settings.musclePrio;
 });
 
+test('ménager une zone et maladie (v0.9.44)', () => {
+  expect([T.zoneLoad('Squat barre', 'knee'), T.zoneLoad('Leg curl', 'knee'), T.zoneLoad('Développé couché barre', 'knee')], [2, 1, 0], 'genou');
+  expect([T.zoneLoad('Développé militaire barre', 'shoulder'), T.zoneLoad('Chest press (prise horizontale)', 'shoulder'), T.zoneLoad('Face pull', 'shoulder')], [2, 1, 0], 'épaule');
+  expect([T.zoneLoad('Soulevé de terre', 'lowback'), T.zoneLoad('Hip thrust machine', 'lowback')], [2, 0], 'bas du dos');
+  // une séance avec le genou ménagé : le squat est remplacé par un exercice de quadriceps sans genou, sinon retiré
+  T.S.care = { zones: [{ z: 'shoulder', s: today, e: null }], sick: null, after: 0 };
+  const items = [{ name: 'Développé militaire barre', sets: 3, reps: 6 }, { name: 'Face pull', sets: 3, reps: 15 }, { name: 'Chest press (prise horizontale)', sets: 3, reps: 8 }];
+  const r = T.careAdjust(items);
+  expect(r.items.length, 3, 'rien de retiré');
+  expect([r.items[0].orig, T.zoneLoad(r.items[0].name, 'shoulder') < 2, r.items[1].name, r.items[2].cz], ['Développé militaire barre', true, 'Face pull', ['shoulder']], 'remplacé, gardé, à surveiller');
+  T.S.care = { zones: [{ z: 'knee', s: today, e: null }], sick: null, after: 0 };
+  const k = T.careAdjust([{ name: 'Leg extension', sets: 3, reps: 12 }, { name: 'Curl marteau', sets: 3, reps: 10 }]);
+  expect([k.items.map((x) => x.name), k.items[0].cz, k.changes], [['Squat sur chaise (assis-debout)', 'Curl marteau'], ['knee'], [{ from: 'Leg extension', to: 'Squat sur chaise (assis-debout)' }]], 'genou : le remplaçant le plus doux, gardé sous surveillance');
+  const k2 = T.careAdjust([{ name: 'Mollets (machine)', sets: 3, reps: 15 }], [{ z: 'ankle' }]);
+  expect([k2.items.length, k2.changes], [0, [{ from: 'Mollets (machine)', to: null }]], 'cheville : mollets retirés, rien d\'équivalent');
+  // zone terminée hier : plus rien n'est adapté
+  T.S.care.zones = [{ z: 'knee', s: T.addDays(today, -10), e: T.addDays(today, -1) }];
+  expect(T.careZones().length, 0, 'zone terminée');
+  // maladie : pause du rang, puis 2 séances allégées au retour
+  T.S.settings.rankPauses = [];
+  T.ACTIONS['care-sick']({ dataset: { k: 'heavy' } });
+  expect([!!T.sickOn(), T.pauseOn()], [true, true], 'malade : rang en pause');
+  T.S.care.sick.s = T.addDays(today, -3);
+  T.ACTIONS['care-better']();
+  expect([T.sickOn(), T.pauseOn(), T.recovLeft()], [null, false, 2], 'mieux : pause finie, 2 séances allégées');
+  const tpl = T.S.templates.find((t) => !t.cardio && t.exercises.length); tpl.exercises[0].w = 50; const sets0 = tpl.exercises[0].sets;
+  T.startSession(tpl.id);
+  expect([T.S.active.recov, T.S.active.items[0].sets, T.S.active.items[0].w], [true, Math.max(1, sets0 - 1), 45], 'séance allégée');
+  T.S.active.items.forEach((it) => { it.outcome = 'done'; it.setsDone = it.sets; });
+  T.finishSession();
+  expect([tpl.exercises[0].w, T.recovLeft()], [50, 1], 'charge gardée, une séance allégée de moins');
+  T.S.care = { zones: [], sick: null, after: 0 };
+});
+
 test('livres et mes disques (v0.9.43)', () => {
   // mes disques : sans les 1,25, 62,5 kg n'est pas faisable ; les charges proches sont proposées
   T.S.settings.gear = { kg: { plates: [20, 10, 5, 2.5] } };

@@ -12,6 +12,7 @@ import './session.ts';
 import './cardio.ts';
 import './cycle.ts';
 import './feel.ts';
+import './care.ts';
 import './mama.ts';
 import './stats.ts';
 import './plan.ts';

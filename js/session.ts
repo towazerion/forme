@@ -1,4 +1,5 @@
 import { cardioGroups, cardioSummaryView, cardioView, isCardio, startCardio } from './cardio.ts';
+import { careAdjust, careHint, careNote, recovLeft } from './care.ts';
 import { $, MUSCLES, S, U, UI, addDays, barOf, bodySvg, daysBetween, dk, esc, fmtDate, fold, fromKg, groupOf, kg, muscleBadge, nearLoads, newExercise, nextTemplate, norm, plateTxt, platesFor, platesHTML, round1, save, stagnation, tplById, uid, variantOf, warmupSets, weekStart } from './core.ts';
 import { cycleGentle } from './cycle.ts';
 import { postMoment } from './feedlife.ts';
@@ -95,6 +96,7 @@ export function sessionView() {
         <button class="tinted" data-action="stuck" data-i="${i}">Solutions</button></div>` : ''}
       <div class="dots">${dots}</div>
       ${techLine(it, a, i) && it.setsDone < it.sets && !it.outcome ? `<div class="tech-line">${ic('zap')}<span>${techLine(it, a, i)}</span></div>` : ''}
+      ${careHint(it)}
       ${adv && uniOf(it) && !it.setsDone && sideGap(it.name)?.weak ? `<div class="tech-line">${ic('info')}<span><b>Un côté à la fois</b> : côté ${sideGap(it.name).weak} plus faible (${String(sideGap(it.name).d).replace('.', ',')} rep de moins par série). Commence par lui, et fais le même nombre de l'autre côté.</span></div>` : ''}
       ${adv && it.log?.length ? `<div class="set-log">${it.log.map((l, k) => `<button class="set-chip ${l.reps < it.reps ? 'low' : ''}" data-action="set-edit" data-i="${i}" data-k="${k}"><small>S${k + 1}</small>${logTxt(l)}</button>`).join('')}</div>` : ''}
       ${adv && it.log?.length && !it.outcome && it.log[it.log.length - 1].rir == null ? `<div class="rir-quick"><span>Série ${it.log.length} : il t'en restait combien ?</span><div class="rq-btns">${[0, 1, 2, 3, 4].map((v) => `<button data-action="rir-quick" data-i="${i}" data-v="${v}" aria-label="${v === 4 ? '4 ou plus' : v} en réserve">${v === 4 ? '4+' : v}</button>`).join('')}</div></div>` : ''}
@@ -121,6 +123,8 @@ export function sessionView() {
     ${bar(doneN, Math.max(1, a.items.length))}
     ${a.mama || a.reset || pregInfo()?.due ? `<p class="soft-note mama-sn">${ic('heart')}<span>${a.reset ? 'Première séance depuis la naissance : charges à 70 % de celles d\'avant, une série de moins. ' : a.mama ? 'Reprise après l\'accouchement : une série de moins. ' : 'Grossesse : charges gardées, tu dois pouvoir parler. '}Arrête-toi au moindre signe inhabituel. <button class="linkish" data-action="mama-signs">Quand arrêter</button></span></p>` : ''}
     ${a.soft ? `<p class="soft-note">${ic('heart')}<span>${a.short ? `Séance courte : les ${SHORT_N} exercices principaux, une série de moins.` : 'Version douce : une série de moins, charges gardées.'} Écoute-toi, arrête-toi si ça ne va pas.</span></p>` : ''}
+    ${careNote(a)}
+    ${a.recov ? `<p class="soft-note">${ic('heart')}<span>Retour après la maladie : une série de moins, charges à 90 %. La progression reprend quand tu es d'attaque.</span></p>` : ''}
     ${a.deload ? `<p class="soft-note">${ic('history')}<span>Semaine de décharge : une série de moins, charges à 90\u00a0%. Tes charges habituelles reviennent la semaine prochaine.</span></p>` : ''}
     ${a.back ? `<p class="soft-note">${ic('history')}<span>${comebackTxt(a.back)}</span></p>` : ''}
     <div style="margin-top:14px">${empty}${cards}</div>
@@ -147,14 +151,18 @@ export function startSession(tplId, { soft = false, tpl = null, short = false }:
   // après l'accouchement (js/mama.ts) : une série de moins jusqu'à 12 semaines ; 1re séance à 70 % des charges d'avant
   const mama = !soft && mamaSoft(), reset = mamaReset(), back = !mama && !reset ? comeback() : null, fewer = soft || mama || back?.minus;
   const deload = !soft && !mama && !reset && !back && deloadOn();   // semaine de décharge (mode avancé) : une série de moins, charges à 90 %
+  const recov = !deload && !reset && !back && recovLeft() > 0;   // v0.9.44 · retour de maladie : comme une décharge, le temps de 2 séances
   const lift = (x) => !!(x.w && !x.bw);   // reprise : même en version douce ou courte, jamais plus lourd que la séance normale
   S.active = {
-    id: uid(), tplId: t.id, name: t.name, date: dk(), start: Date.now(), soft, short, mama, reset, back, deload,
-    items: (short ? t.exercises.slice(0, SHORT_N) : t.exercises).map((x) => ({ name: x.name, sets: fewer || deload ? Math.max(1, x.sets - 1) : x.sets, prog: x.prog,
-      ...(deload ? { base: x.w } : {}), reps: x.reps, min: x.min ?? x.reps, max: x.max ?? x.reps, fails: x.fails || 0, tech: x.tech, ss: x.ss, uni: uniOf(x),
-      w: deload && lift(x) ? Math.max(x.inc || 1, roundTo(x.w * 0.9, x.inc || 1)) : reset && lift(x) ? Math.max(x.inc || 1, roundTo(x.w * 0.7, x.inc || 1)) : back && lift(x) ? Math.max(x.inc || 1, roundTo(x.w * back.f, x.inc || 1)) : x.w,
+    id: uid(), tplId: t.id, name: t.name, date: dk(), start: Date.now(), soft, short, mama, reset, back, deload, recov,
+    items: (short ? t.exercises.slice(0, SHORT_N) : t.exercises).map((x) => ({ name: x.name, sets: fewer || deload || recov ? Math.max(1, x.sets - 1) : x.sets, prog: x.prog,
+      ...(deload || recov ? { base: x.w } : {}), reps: x.reps, min: x.min ?? x.reps, max: x.max ?? x.reps, fails: x.fails || 0, tech: x.tech, ss: x.ss, uni: uniOf(x),
+      w: (deload || recov) && lift(x) ? Math.max(x.inc || 1, roundTo(x.w * 0.9, x.inc || 1)) : reset && lift(x) ? Math.max(x.inc || 1, roundTo(x.w * 0.7, x.inc || 1)) : back && lift(x) ? Math.max(x.inc || 1, roundTo(x.w * back.f, x.inc || 1)) : x.w,
       ...(back && lift(x) ? { back: x.w } : {}), inc: x.inc, rest: x.rest, note: x.note, bw: !!x.bw, setsDone: 0, outcome: null, actual: null })),
   };
+  // v0.9.44 · zones ménagées : exercices remplacés ou retirés pour aujourd'hui (js/care.ts)
+  const cz = careAdjust(S.active.items);
+  if (cz.changes.length || cz.items.some((x) => x.cz)) { S.active.items = cz.items; S.active.care = cz.changes; }
   UI.open = null; UI.lastOpen = null;
   save();
   render(true, 'up');
@@ -204,7 +212,7 @@ export function trainWeeks(today = dk()) {
   return n;
 }
 export const deloadOn = (today = dk()) => { const d = S.settings.deload; return !!(d?.start && today >= d.start && today <= d.end); };
-export const deloadDue = (today = dk()) => !!S.settings.advanced && !deloadOn(today) && !((S.settings.deload?.snooze || '') > today) && !pregInfo(today)?.due && trainWeeks(today) >= DELOAD_AFTER;
+export const deloadDue = (today = dk()) => !!S.settings.advanced && !deloadOn(today) && !((S.settings.deload?.snooze || '') > today) && !pregInfo(today)?.due && !S.care?.sick && trainWeeks(today) >= DELOAD_AFTER;   // malade : pas d'offre en plus
 
 /* v0.9.36 · mode avancé : chaque série est notée (reps, charge, reps en réserve) ; corrigeable d'un appui */
 export const logTxt = (l) => `${l.l != null ? `G${l.l}·D${l.r}` : l.reps} × ${l.w != null && l.w !== 0 ? (l.w < 0 ? loadTxt(l.w, true) : `${kg(l.w)} ${U()}`) : 'PC'}${l.rir != null ? ` · RIR ${l.rir >= 4 ? '4+' : l.rir}` : ''}`;
@@ -436,8 +444,9 @@ export function finishSession() {
   const gentle = cycleGentle(a.date);   // jour difficile noté : un échec ne fait pas baisser la charge (js/cycle.ts)
   const hold = mamaHold(a.date);        // grossesse : plus de charge en plus (js/mama.ts)
   if (a.reset) postOf().reset = true;
+  if (a.recov && S.care?.after > 0) S.care.after--;   // retour de maladie : une séance allégée de moins
   const results = a.items.filter((it) => it.outcome).map((it) => {
-    const p = nextPrescription({ ...it, soft: !!a.soft, dlw: !!a.deload, gentle, hold });
+    const p = nextPrescription({ ...it, soft: !!a.soft, dlw: !!a.deload || !!a.recov, gentle, hold });
     // reprise : si la charge allégée passe, on remonte d'un coup vers celle d'avant (+15 points, sans la dépasser)
     if (it.back && a.back && (it.outcome === 'done' || it.outcome === 'easy')) {
       const up = Math.min(it.back, roundTo(it.back * Math.min(1, a.back.f + 0.15), it.inc || 1));

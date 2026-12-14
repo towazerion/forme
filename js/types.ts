@@ -12,7 +12,8 @@ export interface UiState {
   setEd?: any;
   memoFor?: string;
   mvOpen?: string;
-  gearI?: number | null;   // v0.9.43 : exercice dont la feuille Disques est ouverte (null : depuis les réglages)   // v0.9.42 : muscle dont l'objectif est ouvert
+  gearI?: number | null;
+  care?: { z: string | null; len: number };   // v0.9.44 : feuille « Ménager une zone »   // v0.9.43 : exercice dont la feuille Disques est ouverte (null : depuis les réglages)   // v0.9.42 : muscle dont l'objectif est ouvert
   exSheet?: string | null;   // v0.9.40 : fiche d'exercice ouverte   // v0.9.39 : exercice dont on note les réglages de machine   // v0.9.36 : série notée en cours de correction { i, k, reps, w, rir }
   allProg?: any;
   allRecs?: any;
@@ -134,7 +135,7 @@ export interface Settings {
   protein: number;
   kcalSince: string;
   seasonStart: string;
-  rankPauses?: { s: string, e?: string }[];   // pauses du rang (blessure, maladie, vacances)
+  rankPauses?: { s: string, e?: string, care?: boolean }[];   // pauses du rang (blessure, maladie, vacances)
   plan: { date: string; kg: number }[];   // courbe d'objectif de poids
   profile?: any;         // réponses de la présentation (js/plan.ts)
   goal?: string;
@@ -173,6 +174,7 @@ export interface State {
   food: Record<string, 'ok' | 'mid' | 'no'>;
   lastBackup: string | null;
   library: Record<string, any>;
+  care?: { zones: { z: string; s: string; e: string | null }[]; sick: { s: string; k: 'light' | 'heavy' } | null; after: number };   // v0.9.44 : zones ménagées, maladie (sur ce téléphone seulement)
   exMemo?: Record<string, string>;   // v0.9.39 : réglages de machine par exercice (nom normalisé → « siège 4, dossier 2 »)
   meals: Record<string, any[]>;
   measures: any[];

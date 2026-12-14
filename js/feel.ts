@@ -1,4 +1,5 @@
-import { $, S, UI, dk, esc, save, tplById } from './core.ts';
+import { RECOV_N, ZONES, careZones, sickLong, sickOn } from './care.ts';
+import { $, S, UI, dk, esc, fmtDate, save, tplById } from './core.ts';
 import { openActivity } from './nutrition.ts';
 import { pauseOn } from './rank.ts';
 import { render } from './render.ts';
@@ -61,16 +62,21 @@ export function feelHTML() {
 }
 
 function sickHTML() {
-  const paused = pauseOn();
+  const paused = pauseOn(), sk = sickOn(), zs = careZones();
   return `<div class="feel">
     <div class="feel-card"><b>${ic('heart')}Malade</b>
-      <p><b>Juste au-dessus du cou</b> (nez qui coule, gorge un peu irritée) : une séance douce ou une marche tranquille sont possibles si tu te sens d'attaque.</p>
-      <p><b>Fièvre, courbatures partout, toux grasse, ventre</b> : repos. Le corps a besoin de son énergie pour guérir, l'entraînement attendra.</p>
-      <p><b>Au retour</b> : Forme repart un peu plus léger tout seul après quelques jours sans séance. Pas d'amélioration après quelques jours : consulte.</p></div>
+      ${sk ? `<p>Noté depuis le ${fmtDate(sk.s, { day: 'numeric', month: 'long' })} (${sk.k === 'heavy' ? 'repos' : 'rhume léger'}). ${sickLong() ? '<b>Ça dure : pense à consulter.</b>' : ''}</p>
+        <button class="primary block" data-action="care-better">Je vais mieux</button>
+        <p class="small muted" style="margin-top:6px">Après quelques jours, ${RECOV_N} séances allégées pour reprendre en douceur.</p>`
+      : `<p>Dis où ça en est : Forme adapte la carte du jour, met ton rang en pause et te fait reprendre en douceur.</p>
+        <button class="block choice" data-action="care-sick" data-k="light"><b>Juste au-dessus du cou</b><span class="small muted">Nez qui coule, gorge un peu irritée : séance douce ou marche possibles</span></button>
+        <button class="block choice" data-action="care-sick" data-k="heavy"><b>Fièvre, courbatures, toux ou ventre</b><span class="small muted">Repos : pas de séance tant que ça dure</span></button>`}
+    </div>
     <div class="feel-card"><b>${ic('shield')}Douleur ou blessure</b>
-      <p>Pendant une séance, « Remplacer » un exercice qui fait mal. Une gêne jusqu'à 3 sur 10, qui ne s'aggrave ni pendant ni le lendemain, est acceptable ; au-delà, on remplace.</p>
-      <p><b>Consulte un médecin</b> en cas de douleur vive ou soudaine, de gonflement, de perte de force ou de mobilité, de fourmillements ou de douleur la nuit.</p></div>
-    <button class="${paused ? 'tinted' : 'primary'} block" data-action="feel-pause">${paused ? 'Reprendre le rang' : 'Mettre le rang en pause'}</button>
+      ${zs.length ? `<p>On ménage ${zs.map((z) => ZONES[z.z].de).join(', ')}.</p>` : '<p>Touche la zone sur la silhouette : les exercices qui la sollicitent sont remplacés le temps qu\'il faut.</p>'}
+      <button class="${zs.length ? 'tinted' : 'primary'} block" data-action="care-open">${zs.length ? 'Gérer les zones ménagées' : 'Ménager une zone'}</button>
+    </div>
+    <button class="tinted block" data-action="feel-pause">${paused ? 'Reprendre le rang' : 'Mettre le rang en pause'}</button>
     <p class="small muted center" style="margin-top:6px">${paused ? 'Ton rang est en pause : aucune semaine ne compte contre toi.' : 'Aucune semaine ne comptera contre toi pendant la pause.'}</p>
     <button class="plain block" data-action="feel-back" style="margin-top:4px">Retour</button>
     <p class="small muted feel-src">Repères généraux, pas un avis médical. Sources : recommandations de reprise après une infection (règle du « au-dessus du cou ») ; gestion de la charge selon la douleur (Silbernagel, échelle de 0 à 10).</p>

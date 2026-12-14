@@ -23,7 +23,7 @@ import { PDB, PHOTOS, loadPhotos } from './progress.ts';
 export const VAULT_KEYS = ['cycle'];     // données de santé : seulement avec l'accord (healthCloud)
 export const BACKUP_SKIP = ['active'];   // séance en cours : inutile en ligne
 /** Ce qui n'a de sens que sur ce téléphone : jamais envoyé, jamais remplacé par le compte. */
-export const LOCAL_ONLY = ['active', 'owner', 'lastBackup'];
+export const LOCAL_ONLY = ['active', 'owner', 'lastBackup', 'care'];   // care : blessure ou maladie notée (v0.9.44), donnée de santé
 
 /* ---------- Ancien code de récupération (v0.9.0–0.9.1), gardé pour relire les sauvegardes chiffrées : 20 octets au hasard → 32 caractères (sans I, O, 0, 1), par groupes de 4 ---------- */
 export const RC_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -134,7 +134,7 @@ export let onSynced: (() => void) | null = null;
 export function setOnSynced(fn) { onSynced = fn; }
 function applyMerged(m) {
   const cycle = m.settings?.healthCloud === true ? (m.cycle || { on: false }) : S.cycle;
-  setS(hydrate({ ...m, cycle, active: S.active, owner: S.owner, lastBackup: S.lastBackup }));
+  setS(hydrate({ ...m, cycle, active: S.active, owner: S.owner, lastBackup: S.lastBackup, care: S.care }));
   save();
   onSynced?.();
 }
@@ -222,7 +222,7 @@ export async function restoreBackup(b, code = cloudState().rc) {
   }
   const keepAct = S.active;
   const health = b.data?.cycle ? true : S.settings.healthCloud;   // la sauvegarde contient le cycle : l'accord avait été donné
-  setS(hydrate({ ...b.data, cycle: cycle || { on: false }, active: keepAct || null }));
+  setS(hydrate({ ...b.data, cycle: cycle || { on: false }, active: keepAct || null, care: S.care }));
   if (typeof health === 'boolean' && typeof S.settings.healthCloud !== 'boolean') S.settings.healthCloud = health;
   o.restoring = false; o.vaultLocked = locked; if (locked) delete o.rc; else if (code) { o.rc = code; o.rcAck = true; }
   o.backupAt = b.updated_at; cloudPut(o);

@@ -2704,3 +2704,35 @@ button.hero-feel { padding: 3px 4px; min-height: 32px; }
 .disc-chip .disc { position: static; width: 12px; height: 34px; margin: 0; }
 .disc-chip b { font-size: 13px; }
 .plate-near { display: block; margin-top: 4px; color: var(--orange-ink, #ff9f0a); }
+
+/* v0.9.44 · ménager une zone, maladie */
+.rec-note.care-note { width: 100%; text-align: left; align-items: center; color: var(--blue-ink, #0a84ff); background: color-mix(in srgb, #0a84ff 10%, transparent); font: inherit; font-size: 13px; font-weight: 550; }
+.rec-note.care-note .go-ic { width: 14px; height: 14px; margin: 0; opacity: .7; }
+.soft-offer.care-offer.heavy > .ic { color: #ff453a; }
+.care-doc { color: var(--orange-ink); font-weight: 650; }
+.soft-note.care-sn { background: color-mix(in srgb, #0a84ff 10%, transparent); }
+.soft-note.care-sn .ic, .care-line .ic { color: #0a84ff; }
+.care-fig { display: grid; grid-template-columns: 132px 1fr; gap: 14px; align-items: center; margin: 4px 0 6px; }
+.care-fig .bodyfig { width: 132px; height: auto; display: block; --body: color-mix(in srgb, var(--text) 9%, transparent); --body-skin: color-mix(in srgb, var(--text) 22%, transparent); }
+.cz-dot { cursor: pointer; }
+.cz-dot .cz-hit { fill: transparent; }
+.cz-dot circle:last-child { fill: color-mix(in srgb, var(--text) 30%, transparent); stroke: var(--bg, #000); stroke-width: .8; transition: r .15s, fill .15s; }
+.cz-dot.on circle:last-child { fill: #0a84ff; }
+.cz-dot.sel circle:last-child { fill: #ff9f0a; r: 5; }
+.care-list { display: flex; flex-wrap: wrap; gap: 6px; align-content: center; }
+.care-list .chip .ic { width: 12px; height: 12px; margin: 0 0 0 2px; color: #0a84ff; }
+.care-list .chip.on .ic { color: inherit; }
+.seg.care-len { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; padding: 3px; border-radius: 13px; background: var(--fill); }
+.seg.care-len button { min-height: 36px; border-radius: 10px; font-size: 13.5px; font-weight: 650; background: transparent; color: var(--muted); }
+.seg.care-len button.on { background: var(--card-solid, rgba(255,255,255,.14)); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,.18); }
+.care-prev { display: flex; flex-direction: column; gap: 6px; }
+.cp-row { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; line-height: 1.35; }
+.cp-row .ic { width: 16px; height: 16px; margin: 2px 0 0; flex: none; color: #0a84ff; }
+.cp-row.rm .ic { color: var(--muted); }
+.cp-row.watch .ic { color: #ff9f0a; }
+.cp-row small { display: block; color: var(--muted); font-size: 12.5px; }
+.care-cur { display: flex; align-items: center; gap: 10px; padding: 10px 12px; margin-top: 10px; border-radius: 14px; font-size: 14px; font-weight: 600; background: color-mix(in srgb, #0a84ff 10%, transparent); }
+.care-cur > .ic { width: 16px; height: 16px; margin: 0; color: #0a84ff; flex: none; }
+.care-cur .tinted { flex: none; padding: 8px 12px; min-height: 0; font-size: 13.5px; }
+.care-alert { display: flex; gap: 8px; margin-top: 16px; padding: 10px 12px; border-radius: 14px; font-size: 13px; line-height: 1.38; background: color-mix(in srgb, #ff453a 9%, transparent); }
+.care-alert .ic { width: 16px; height: 16px; margin: 1px 0 0; flex: none; color: #ff453a; }

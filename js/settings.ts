@@ -145,6 +145,7 @@ export function dataHTML(inAccount = false) {
   const online = ['Séances, programme et charges', 'Nutrition et repas', 'Pesées et mensurations', 'Sports en plus', 'Photos de progression', 'Réglages'];
   if (cy && ok) online.push('Cycle et grossesse (avec ton accord)');
   const here = ['La séance en cours, jusqu\'à ce que tu la valides'];
+  if (S.care?.zones?.length || S.care?.sick) here.push('Blessure ou maladie notée (donnée de santé)');
   if (cy && !ok) here.push(inAccount ? 'Ton cycle : « Sauvegarder mon cycle » est coupé, plus haut' : 'Ton cycle : tu n\'as pas accepté de le sauvegarder (Compte et données)');
   const li = (xs) => `<ul class="data-list">${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
   return `${inAccount ? '' : `<p class="small muted" style="margin-bottom:12px">Tes données vivent sur ton compte. Ce téléphone en garde une copie pour s'ouvrir tout de suite et marcher sans réseau ; chaque appareil connecté voit les mêmes données.</p>`}

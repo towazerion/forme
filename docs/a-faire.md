@@ -56,7 +56,12 @@ Il reste :
 - ✓ **Reprise après une coupure** : 10 jours ou plus sans muscu, charges à 90 / 80 / 70 % selon la durée, puis remontée de 15 points si ça passe.
 - ✓ **Une autre activité** depuis « Autre séance » (v0.9.27) : marche, vélo, elliptique, rameur… comptée comme séance une fois par semaine.
 
-**Il reste :** la blessure localisée (zone sur la silhouette, exercices retirés ou remplacés, catalogue à enrichir avec les articulations), la maladie suivie dans le temps (repos proposé tant que les symptômes durent, séances allégées au retour) et les semaines d'allègement (piste 5).
+**Fait en v0.9.44 :**
+- ✓ **Ménager une zone** : 7 zones sur la silhouette, durée au choix, aperçu sur le programme ; exercices remplacés (même muscle, zone épargnée), retirés sans équivalent, ou gardés avec le repère 3 sur 10. Sollicitation de chaque exercice déduite de son schéma, de son matériel et de son nom (js/care.ts).
+- ✓ **Maladie suivie dans le temps** : léger ou général, rang en pause tout seul, invitation à consulter si ça dure, 2 séances allégées au retour.
+- ✓ Données de blessure et de maladie : sur le téléphone seulement.
+
+**Il reste :** les semaines d'allègement déclenchées par la stagnation (piste 5).
 
 **Ce qu'il manquait au départ :** une entrée unique, visible depuis la séance du jour, du genre « Je ne suis pas au top aujourd'hui ». Selon la réponse, l'app adapte la séance proposée et, si besoin, le programme des jours suivants.
 
