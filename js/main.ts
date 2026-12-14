@@ -59,6 +59,13 @@ export const obCardio = (d) => d.cardio || (d.goal === 'fat' || d.goal === 'fit'
 export const obProfile = (d) => ({ goal: d.goal, sex: d.sex, age: d.age, height: d.height, level: d.level, equip: d.equip, days: d.days, minutes: d.minutes, daily: d.daily,
   cardio: obCardio(d), cardioAct: d.cardioAct, cardioLv: d.cardioLv, cardioDays: d.cardioDays });
 export function obChoice(key, val, cur, html) { return `<button class="ob-choice ${cur === val ? 'on' : ''}" data-action="ob-set" data-k="${key}" data-v="${esc(val)}">${html}${cur === val ? `<span class="ob-tick">${ic('check')}</span>` : ''}</button>`; }
+/** À la butée des calories : rappeler qu'on peut toujours régler ses calories à la main (Profil › Mon plan, sans limite). */
+export function manualHint(n) {
+  if (n.minor) return 'Un médecin ou un diététicien te conseille autre chose ? Tes calories se règlent à la main dans Profil.';
+  if (n.dir > 0) return 'Besoin de plus (métier physique, sport intense) ? Tu peux régler tes calories à la main dans Profil.';
+  return n.obese ? 'Accompagné par un médecin qui te conseille moins ? Tu peux régler tes calories à la main dans Profil.'
+    : 'Suivi par un médecin qui te conseille moins ? Tu peux régler tes calories à la main dans Profil.';
+}
 export function obStepHTML(step, d) {
   if (step === 'hello') return `<div class="ob-hello"><div class="ob-lumi" data-lumi>${lumi('happy', 150, 'bob')}</div></div>`;
   if (step === 'goal') return `<div class="ob-grid">${Object.entries<any>(GOALS).map(([k, g]) => obChoice('goal', k, d.goal, `<span class="ob-ic">${ic(g.icon)}</span><b>${g.name}</b>`)).join('')}</div>
@@ -122,7 +129,8 @@ export function obStepHTML(step, d) {
   const stuck = (dl) => !!w && g.dir !== 0 && nutritionFor(pf, w, round1((round1(d.goalKg + dl) - w) / d.months)).capped;
   const bump = d.bump; d.bump = 0;
   const limTxt = !n || n.zone === 'ok' ? '' : n.zone === 'max'
-    ? `<p class="ob-limit max">${ic('lock')}<span><b>Limite atteinte.</b> ${n.minor ? `Avant 18 ans, Forme reste dans la zone conseillée : ton corps grandit encore et a besoin de cette énergie.` : n.dir < 0 ? `Forme ne descend pas sous ${n.lo.toLocaleString('fr-FR')} kcal par jour : en dessous, tu perdrais surtout du muscle et de l'énergie. Suivi par un médecin qui te conseille moins ? Tu peux régler tes calories dans Profil.` : `Forme ne va pas au-delà de ${n.hi.toLocaleString('fr-FR')} kcal par jour : au-delà, c'est surtout du gras.`}${n.capped ? ` À ce rythme, l'objectif ne sera pas atteint en ${d.months} mois : allonge la durée ou rapproche l'objectif.` : ''}</span></p>`
+    ? `<p class="ob-limit max">${ic('lock')}<span><b>Limite atteinte.</b> ${n.minor ? `Avant 18 ans, Forme reste dans la zone conseillée : ton corps grandit encore et a besoin de cette énergie.` : n.dir < 0 ? `Forme ne descend pas sous ${n.lo.toLocaleString('fr-FR')} kcal par jour : ${n.obese ? 'perdre plus d\'environ 1 kg par semaine se fait avec un suivi médical.' : 'en dessous, tu perdrais surtout du muscle et de l\'énergie.'}` : `Forme ne va pas au-delà de ${n.hi.toLocaleString('fr-FR')} kcal par jour : au-delà, c'est surtout du gras.`}${n.capped ? ` À ce rythme, l'objectif ne sera pas atteint en ${d.months} mois : allonge la durée ou rapproche l'objectif.` : ''}
+      <span class="ob-manual">${manualHint(n)}</span></span></p>`
     : `<p class="ob-limit warn">${ic('info')}<span>${n.dir < 0 ? '<b>Déficit plus fort que conseillé.</b> Faim, fatigue et perte de muscle deviennent plus probables : à tenir sur une courte période.' : '<b>Surplus plus fort que conseillé.</b> Tu prendras davantage de gras avec le muscle.'}</span></p>`;
   return `<div class="ob-plan">
     <div class="ob-sec"><div class="ob-lab">${tpls.length} séances par semaine · ${esc(EQUIPS[d.equip].name.toLowerCase())}</div>

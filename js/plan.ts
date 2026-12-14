@@ -59,7 +59,12 @@ export function trainingKcal(p, weight) {
       intermédiaire déficit ≤ 1 500, 0,8 ×, 1 100 / 1 400 ; surplus ≤ +1 500
       confirmé      déficit ≤ 1 750, 0,75 ×, 1 000 / 1 300 ; surplus ≤ +2 000
     Entre les deux : possible, avec un avertissement.
-    Avant 18 ans (v0.9.21) : pas de marge, la butée est la zone conseillée. */
+    Avant 18 ans (v0.9.21) : pas de marge, la butée est la zone conseillée.
+    IMC de 30 et plus (v0.9.23) : la dépense est haute, le déficit se compte en poids plutôt qu'en kcal fixes :
+      jusqu'à ~1 % du poids par semaine (7 700 kcal par kilo ≈ 11 kcal par kilo et par jour), plancher jusqu'à 0,7 × le métabolisme ;
+      les planchers de 1 200 / 1 500 kcal restent. Au-delà de ~1 kg par semaine, c'est l'affaire d'un suivi médical. */
+export const bmiOf = (p, weight) => (p?.height && weight ? weight / (p.height / 100) ** 2 : null);
+export const isObese = (p, weight) => (bmiOf(p, weight) || 0) >= 30;
 export const KCAL = { def: 750, surMin: 150, sur: 500 };
 export const KCAL_HARD = {
   new: { def: 1250, bmr: 0.85, f: 1200, m: 1500, sur: 1250 },
@@ -67,8 +72,9 @@ export const KCAL_HARD = {
   adv: { def: 1750, bmr: 0.75, f: 1000, m: 1300, sur: 2000 },
 };
 export const isMinor = (p) => p?.age != null && p.age < 18;
-export function kcalBounds(dir, tdee, b, sex, level = 'new', minor = false) {
-  const H = KCAL_HARD[level] || KCAL_HARD.new;
+export function kcalBounds(dir, tdee, b, sex, level = 'new', minor = false, obeseKg = 0) {
+  const H0 = KCAL_HARD[level] || KCAL_HARD.new;
+  const H = obeseKg ? { ...H0, def: Math.max(H0.def, Math.round(obeseKg * 0.01 * 7700 / 7)), bmr: Math.min(H0.bmr, 0.7) } : H0;
   if (minor) { const B = kcalBounds(dir, tdee, b, sex, 'new'); return { soft: B.soft, hard: { lo: B.soft.lo, hi: dir > 0 ? B.soft.hi : B.hard.hi } }; }
   if (dir > 0) return { soft: { lo: tdee + KCAL.surMin, hi: tdee + KCAL.sur }, hard: { lo: tdee, hi: tdee + H.sur } };
   if (dir < 0) {
@@ -90,7 +96,7 @@ export function nutritionFor(p, weight, rate = null) {
     // perdre : ~7 700 kcal par kilo de gras · prendre : ~350 kcal par jour pour 1 kg par mois (muscle et un peu de gras)
     kcal = g.dir < 0 ? tdee - Math.abs(rate) * 7700 / 30.4 : tdee + Math.abs(rate) * 350;
   }
-  const B = kcalBounds(g.dir, tdee, b, p.sex, p.level, isMinor(p)), lim = rate != null && g.dir !== 0 ? B.hard : B.soft;
+  const B = kcalBounds(g.dir, tdee, b, p.sex, p.level, isMinor(p), isObese(p, weight) ? weight : 0), lim = rate != null && g.dir !== 0 ? B.hard : B.soft;
   const raw = kcal, capped = lim === B.hard && (g.dir < 0 ? raw < B.hard.lo - 25 : raw > B.hard.hi + 25);   // seul le côté risqué bloque
   kcal = Math.min(Math.max(kcal, lim.lo), lim.hi);
   kcal = roundTo(kcal, 50);
@@ -98,7 +104,7 @@ export function nutritionFor(p, weight, rate = null) {
   if (kcal > lim.hi) kcal -= 50;
   const atMax = lim === B.hard && (g.dir < 0 ? kcal < B.hard.lo + 50 : kcal > B.hard.hi - 50);
   const zone = g.dir === 0 ? 'ok' : atMax ? 'max' : (g.dir < 0 ? kcal < B.soft.lo - 25 : kcal > B.soft.hi + 25) ? 'warn' : 'ok';
-  return { kcal, protein: roundTo(weight * g.prot, 5), tdee: Math.round(tdee), bmr: b ? Math.round(b) : null, train, pal, zone, capped, dir: g.dir, minor: isMinor(p),
+  return { kcal, protein: roundTo(weight * g.prot, 5), tdee: Math.round(tdee), bmr: b ? Math.round(b) : null, train, pal, zone, capped, dir: g.dir, minor: isMinor(p), obese: isObese(p, weight),
     lo: Math.ceil(B.hard.lo / 50) * 50, hi: B.hard.hi === Infinity ? null : Math.floor(B.hard.hi / 50) * 50 };
 }
 /** Objectif de poids proposé : rythme réaliste selon l'objectif, le niveau, l'âge et le sexe, sur « months » mois. */

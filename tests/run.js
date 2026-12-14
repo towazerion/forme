@@ -724,6 +724,13 @@ test('calories : zone conseillée, zone avec avertissement, butée qui bloque (v
   // femme petite : jamais sous 1 200 kcal
   const sm = T.nutritionFor({ ...T.defaultProfile(), sex: 'f', age: 30, height: 155, days: 2, goal: 'fat' }, 48, -6);
   expect([sm.kcal >= 1200, sm.zone], [true, 'max']);
+  // IMC ≥ 30 : déficit jusqu'à ~1 % du poids par semaine, plancher plus bas, planchers absolus gardés
+  const ob = { ...T.defaultProfile(), sex: 'f', age: 40, height: 165, days: 3, goal: 'fat', level: 'new' };
+  const o110 = T.nutritionFor(ob, 110, -15), n70 = T.nutritionFor({ ...ob }, 75, -15);
+  expect([o110.obese, n70.obese, o110.zone, o110.kcal < 1500, o110.kcal >= 1200, o110.tdee - o110.kcal <= Math.round(110 * 11) + 50], [true, false, 'max', true, true, true], 'IMC 40 :');
+  const o140 = T.nutritionFor(ob, 140, -20), before = T.kcalBounds(-1, o140.tdee, o140.bmr, 'f', 'new').hard.lo;
+  expect([o140.kcal <= before - 250, o140.kcal >= 1200], [true, true], 'IMC 51 :');
+  expect(T.manualHint(o110).includes('médecin') && T.manualHint({ dir: 1 }).includes('métier physique') && T.manualHint({ minor: true }).includes('diététicien'), true, 'phrase adaptée :');
   // avant 18 ans : la butée est la zone conseillée (pas d'orange possible)
   const teen = { ...f, age: 16, level: 'adv' }, t1 = T.nutritionFor(teen, 70, -6), soft = T.nutritionFor({ ...f, level: 'new' }, 70, -6);
   expect([t1.zone, t1.capped, t1.minor, t1.kcal > soft.kcal, t1.kcal >= Math.round(t1.bmr * 1.1)], ['max', true, true, true, true], 'mineur, sèche :');
@@ -736,7 +743,7 @@ test('calories : zone conseillée, zone avec avertissement, butée qui bloque (v
   const kgAt = T.UI.obP.goalKg;
   expect(kgAt > 55 && T.nutritionFor(T.obProfile(T.UI.obP), 70, (kgAt - 70) / 3).capped, false, 'arrêté juste avant la butée :');
   const html = T.obStepHTML('plan', T.UI.obP);
-  expect(['ob-kcal max', 'Limite atteinte', 'stuck', 'régler tes calories dans Profil'].map((x) => html.includes(x)), [true, true, true, true]);
+  expect(['ob-kcal max', 'Limite atteinte', 'stuck', 'ob-manual'].map((x) => html.includes(x)), [true, true, true, true]);
   T.UI.obP = null;
 });
 test('nutrition : surplus en prise de muscle, déficit borné en sèche, protéines par kilo', () => {
