@@ -35,7 +35,7 @@ export function commentsOf(id, c = cloudCache()) {
 }
 export function commentsHTML(e, c, me) {
   const list = commentsOf(e.id, c), open = UI.cmOpen === e.id, mine = e.user_id === me;
-  const shown = open ? list : list.slice(-2);
+  const shown = open ? list : list.slice(-1);   // fermé : le dernier seulement (v0.9.48)
   const rows = shown.map((x) => {
     const own = x.user_id === me, who = nameOf(x.user_id, c);
     const btn = own || mine
@@ -43,7 +43,7 @@ export function commentsHTML(e, c, me) {
       : `<button class="plain cm-x" data-action="cm-report" data-id="${x.id}" aria-label="Signaler le commentaire de ${esc(who)}">${ic('flag')}</button>`;
     return `<div class="cm-row">${avatar(x.user_id, who, own)}<p class="grow"><b>${esc(own ? 'Toi' : who)}</b> ${esc(x.body)} <small>${agoTxt(x.created_at)}</small></p>${btn}</div>`;
   }).join('');
-  const more = !open && list.length > 2 ? `<button class="plain mini cm-more" data-action="cm-open" data-id="${e.id}">Voir les ${list.length} commentaires</button>` : '';
+  const more = !open && list.length > 1 ? `<button class="plain mini cm-more" data-action="cm-open" data-id="${e.id}">Voir les ${list.length} commentaires</button>` : '';
   const form = open ? `<form class="cm-form" data-cm="${e.id}"><input class="cm-in" maxlength="${CM_MAX}" placeholder="Un mot pour ${esc(mine ? 'tes amis' : nameOf(e.user_id, c))}…" aria-label="Écrire un commentaire" enterkeyhint="send" autocomplete="off">
     <button class="primary cm-send" data-action="cm-send" data-id="${e.id}" aria-label="Envoyer">${ic('send')}</button></form>` : '';
   return rows || more || form ? `<div class="cm">${rows}${more}${form}</div>` : '';
@@ -95,15 +95,16 @@ export function momentCard(e, c, me) {
 /** Réactions + bouton commentaire, communs aux séances et aux moments. */
 export function reactBar(e, c, me) {
   const mine = e.user_id === me, cheers = c.cheers.filter((x) => x.event_id === e.id), my = cheers.find((x) => x.from_user === me)?.kind;
+  // v0.9.48 : réactions en icônes groupées (le nom en bulle d'aide et pour les lecteurs d'écran), commentaires à droite
   const react = Object.entries<any>(CHEERS).map(([k, x]) => {
-    const n = cheers.filter((y) => y.kind === k).length;
-    return mine ? (n ? `<span class="am-chip">${ic(x.ic)}${x.label} <small>${n}</small></span>` : '')
-      : `<button class="am-chip ${my === k ? 'on' : ''}" data-action="fr-cheer" data-id="${e.id}" data-k="${k}" aria-pressed="${my === k}">${ic(x.ic)}${x.label}${n ? ` <small>${n}</small>` : ''}</button>`;
+    const n = cheers.filter((y) => y.kind === k).length, lab = `${x.label}${n ? ` : ${n}` : ''}`;
+    return mine ? `<span class="am-rb ${n ? '' : 'zero'}" title="${x.label}" aria-label="${lab}">${ic(x.ic)}${n ? `<small>${n}</small>` : ''}</span>`
+      : `<button class="am-rb ${my === k ? 'on' : ''}" data-action="fr-cheer" data-id="${e.id}" data-k="${k}" aria-pressed="${my === k}" title="${x.label}" aria-label="${lab}">${ic(x.ic)}${n ? `<small>${n}</small>` : ''}</button>`;
   }).join('');
   const n = cmCount(e.id, c);
   const said = reactedTxt(cheers, c, me);
-  return `${react ? `<div class="am-react">${react}</div>` : ''}
-    <div class="am-foot"><span class="am-said grow">${said}</span><button class="am-chip am-cm ${UI.cmOpen === e.id ? 'on' : ''}" data-action="cm-open" data-id="${e.id}" aria-label="Commenter${n ? ` (${n} commentaire${n > 1 ? 's' : ''})` : ''}">${ic('chat')}${n ? `${n}` : 'Commenter'}</button></div>`;
+  return `<div class="am-foot"><span class="am-rx">${react}</span><button class="am-cm ${UI.cmOpen === e.id ? 'on' : ''}" data-action="cm-open" data-id="${e.id}" aria-label="Commenter${n ? ` (${n} commentaire${n > 1 ? 's' : ''})` : ''}">${ic('chat')}${n ? `${n}` : 'Commenter'}</button></div>
+    ${said ? `<div class="am-said">${said}</div>` : ''}`;
 }
 
 /* ---------- « Faire cette séance » et séance à deux ---------- */

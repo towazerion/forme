@@ -44,6 +44,8 @@ export function agoTxt(iso, now = Date.now()) {
 /** Jours depuis la dernière séance d'un ami (d'après son résumé), ou null. */
 export const idleDays = (f) => (f?.sum?.last && isDay(f.sum.last) ? daysBetween(f.sum.last, dk()) : null);
 export const nameOf = (id, c = cloudCache()) => (id === cloudUser()?.id ? 'Toi' : c?.names?.[id] || 'Un ami');
+/** Amis déjà relancés (« Motiver ») ces 20 dernières heures. */
+export const nudgedToday = (c = cloudCache(), me = cloudUser()?.id) => new Set<any>((c?.nudges || []).filter((n) => (n.kind || 'nudge') === 'nudge' && n.from_user === me && Date.now() - Date.parse(n.created_at) < 20 * 3600e3).map((n) => n.to_user));
 export const friendsOnly = (c = cloudCache()) => (c?.friends || []).filter((f) => f.status === 'friend');
 
 /* ---------- Rafraîchir : au démarrage, au retour dans l'app (2 min au plus souvent), après une action ---------- */
@@ -155,19 +157,17 @@ export function onlineCard() {
   }
   return amisFeedHTML();
 }
-export function friendRow(f, nudged) {
-  const s = f.sum || {}, r = rankOf(+s.lp || 0), idle = idleDays(f);
-  const last = idle == null ? 'pas encore de séance' : idle === 0 ? 'entraîné aujourd\'hui' : idle === 1 ? 'dernière séance hier' : `dernière séance il y a ${idle} jours`;
-  const canNudge = idle == null || idle >= NUDGE_DAYS;
-  return `<div class="fr-row">${emblem(r.t, 40)}<button class="grow fr-open" data-action="fr-open" data-id="${f.id}"><b>${esc(f.name)}</b><small>${r.label} · ${last}</small></button>
-    ${canNudge ? `<button class="${nudged ? 'plain' : 'tinted'} mini" data-action="fr-nudge" data-id="${f.id}" ${nudged ? 'disabled' : ''}>${nudged ? 'Motivé' : 'Motiver'}</button>` : ''}</div>`;
-}
 /** Défis lancés par mes amis que je n'ai pas encore rejoints. */
-export function friendChallenges(c, me) {
+export function openFriendChallenges(c, me) {
   const mine = new Set<any>(social().challenges.map((x) => x.id));
-  const open = c.challenges.filter((x) => !x.guild && x.t !== 'p' && x.owner !== me && !mine.has(x.id) && x.e >= dk() && c.friends.some((f) => f.id === x.owner && f.status === 'friend'));
-  if (!open.length) return '';
-  return `<div class="soc-sub">Défis de tes amis</div>${open.map((x) => `<div class="fr-row"><span class="ch-ic">${ic(x.team ? 'users' : CH_TYPES[x.t]?.ic || 'flag')}</span>
+  return c.challenges.filter((x) => !x.guild && x.t !== 'p' && x.owner !== me && !mine.has(x.id) && x.e >= dk() && c.friends.some((f) => f.id === x.owner && f.status === 'friend'));
+}
+export function friendChallenges(c, me) {
+  const open = openFriendChallenges(c, me);
+  return open.length ? `<div class="soc-sub">Défis de tes amis</div>${friendChallengeRows(open, c)}` : '';
+}
+export function friendChallengeRows(open, c) {
+  return `${open.map((x) => `<div class="fr-row"><span class="ch-ic">${ic(x.team ? 'users' : CH_TYPES[x.t]?.ic || 'flag')}</span>
     <span class="grow"><b>${esc(x.n)}</b><small>par ${esc(nameOf(x.owner, c))} · ${x.team ? 'en équipe · ' : ''}jusqu'au ${fmtDate(x.e, { day: 'numeric', month: 'short' })}</small></span>
     <button class="primary mini" data-action="fr-join" data-id="${esc(x.id)}">Rejoindre</button></div>`).join('')}`;
 }
@@ -178,16 +178,19 @@ export function duelProposals(c, me) {
   return (c?.challenges || []).filter((x) => x.t === 'p' && x.x === me && x.owner !== me && x.e >= dk() && !mine.has(x.id) && !left[x.id]
     && (c.friends || []).some((f) => f.id === x.owner && f.status === 'friend'));
 }
-export function duelHTML(c, me) {
-  const d = activeDuel();
-  const props = duelProposals(c, me).map((x) => `<div class="fr-row req">${avatar(x.owner, nameOf(x.owner, c))}<span class="grow"><b>${esc(nameOf(x.owner, c))}</b><small>te propose un duel · du ${fmtDate(x.s, { day: 'numeric' })} au ${fmtDate(x.e, { day: 'numeric', month: 'short' })}</small></span>
+export function duelPropsHTML(c, me) {
+  return duelProposals(c, me).map((x) => `<div class="fr-row req">${avatar(x.owner, nameOf(x.owner, c))}<span class="grow"><b>${esc(nameOf(x.owner, c))}</b><small>te propose un duel · du ${fmtDate(x.s, { day: 'numeric' })} au ${fmtDate(x.e, { day: 'numeric', month: 'short' })}</small></span>
       <button class="primary mini" data-action="fr-join" data-id="${esc(x.id)}">Accepter</button><button class="plain mini" data-action="duel-no" data-id="${esc(x.id)}" aria-label="Refuser le duel">${ic('x')}</button></div>`).join('');
+}
+/** label = false (onglet Défis, v0.9.48) : la carte seule ; les propositions vont dans « À rejoindre ». */
+export function duelHTML(c, me, label = true) {
+  const d = activeDuel(), props = label ? duelPropsHTML(c, me) : '';
   if (!d) return props ? `<div class="section-label">Duel de la semaine</div><div class="card social-card">${props}</div>` : '';
   const st: any = challengeState(d), oid = d.mine ? d.x : Object.keys(d.peers || {})[0] || 'x', oname = d.mine ? nameOf(d.x, c) : d.by || 'Ton ami';
   const waiting = !Object.keys(d.peers || {}).length, total = Math.max(1, st.v + st.other);
   const line = st.soon ? `Commence lundi ${fmtDate(d.s, { day: 'numeric', month: 'long' })}.` : waiting ? `En attente de ${esc(oname)}.` : st.over ? (st.won ? 'Gagné, bravo !' : st.tie ? 'Égalité : bravo à vous deux.' : `${esc(oname)} l'emporte cette fois.`)
     : `En % de vos programmes : chacun a ses chances. ${st.left ? `Encore ${st.left} jour${st.left > 1 ? 's' : ''}.` : 'Dernier jour.'}`;
-  return `<div class="section-label">Duel de la semaine</div>
+  return `${label ? '<div class="section-label">Duel de la semaine</div>' : ''}
     <button class="card duel" data-action="ch-open" data-id="${esc(d.id)}">
       <span class="duel-vs"><span class="side">${avatar(me, myName(), true)}<b>${st.v} %</b><small>Toi</small></span><span class="vs">VS</span>
         <span class="side">${avatar(oid, oname)}<b>${waiting ? '…' : `${st.other} %`}</b><small>${esc(oname)}</small></span></span>
@@ -212,6 +215,8 @@ export function openFriend(id) {
   $('#sheet-body').innerHTML = `<div class="fr-card">${emblem(r.t, 84, '', r.div)}<b>${r.label}</b><span class="small muted">${idle == null ? 'pas encore de séance' : idle === 0 ? 'entraîné aujourd\'hui' : `dernière séance ${idle === 1 ? 'hier' : `il y a ${idle} jours`}`}</span></div>
     <div class="me-stats fr-stats"><div><b>${+s.m28 || 0}</b><small>séances en 28 j</small></div><div><b>${+s.ws || 0}</b><small>semaines d'affilée</small></div><div><b>${+s.rec || 0}</b><small>records</small></div></div>
     <div class="me-stats fr-stats"><div><b>${+s.total || 0}</b><small>séances au total</small></div><div><b>${+s.bd || 0}</b><small>badges</small></div></div>
+    ${idle == null || idle >= NUDGE_DAYS ? (nudgedToday(c).has(f.id) ? '<button class="plain block" disabled>Motivé aujourd\'hui</button>'
+      : `<button class="tinted block with-ic fr-nudge-big" data-action="fr-nudge" data-id="${f.id}">${ic('bell')}Motiver ${esc(f.name)}</button>`) : ''}
     ${friendExtrasHTML(f)}
     <p class="small muted" style="margin:12px 0">Seuls ces totaux sont partagés entre amis : jamais les charges, le poids, les repas ni le cycle.</p>
     <button class="plain block" data-action="fr-remove" data-id="${f.id}">Retirer de mes amis</button>
@@ -630,7 +635,7 @@ export const ACTIONS_FRIENDS = {
   },
   'fr-nudge': async (el) => {
     busy(el);
-    try { await cloudNudge(el.dataset.id); toast('Message envoyé : « Je t\'attends pour ta prochaine séance »'); buzz(20); await onlineSync(true); render(); }
+    try { await cloudNudge(el.dataset.id); toast('Message envoyé : « Je t\'attends pour ta prochaine séance »'); buzz(20); await onlineSync(true); render(); if (el.closest('#sheet')) openFriend(el.dataset.id); }
     catch (e) { toast(e.code === 'too_many' ? 'Déjà motivé aujourd\'hui' : cloudMsg(e)); busy(el, false); }
   },
   'fr-cheer': async (el) => {

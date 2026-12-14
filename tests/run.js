@@ -2062,7 +2062,7 @@ atest('écrans : compte et amis s\'affichent sans erreur, rien sans configuratio
   cloudConf(); signedIn({ profile: { name: 'Léa', code: 'ABCD2345' }, cache: { friends: [{ id: 'u2', name: 'Tom', status: 'friend', sum: { lp: 50, last: day(4) } }], names: { u2: 'Tom' },
     feed: [{ id: 1, user_id: 'u2', kind: 'session', data: { n: 'Legs', min: 40, sets: 12, rec: 1 }, created_at: new Date().toISOString() }], cheers: [], nudges: [], challenges: [], members: [] } });
   const html = T.onlineCard() + T.accountHTML();
-  expect([html.includes('Motiver'), html.includes('Legs'), html.includes('ABCD2345'), html.includes('Partager mes séances')], [true, true, true, true]);
+  expect([html.includes('am-fr idle'), html.includes('Legs'), html.includes('ABCD2345'), html.includes('Partager mes séances')], [true, true, true, true], 'Tom (4 jours) en orange ; « Motiver » est dans sa fiche (v0.9.48)');
   cloudReset();
   expect([T.onlineCard(), T.onlineHomeLine()], ['', '']);
 });
@@ -2079,10 +2079,26 @@ atest('onglet Amis : classement, séries, fil enrichi ; rien de privé', async (
   const board = T.weekBoard();
   expect(board.map((r) => [r.name, r.done, r.goal]), [['Tom', 2, 2], ['Toi', 0, 3]], 'Max (ancienne version) n\'y est pas');
   const html = T.VIEWS.friends();
-  expect(['Classement de la semaine', 'Séries à deux', 'Presse à cuisses', 'data-ph="u2/s9.jpg"', 'Costaud', 'Tu as réagi', 'Avec toi', 'Motiver', 'Inviter'].map((x) => html.includes(x)), Array(9).fill(true));
+  expect(['Classement de la semaine', 'Séries à deux', 'Presse à cuisses', 'data-ph="u2/s9.jpg"', 'Costaud', 'Tu as réagi', 'Avec toi', 'am-invite', 'Inviter'].map((x) => html.includes(x)), Array(9).fill(true));
+  // v0.9.48 : « Ta semaine » (2e sur 2), amis en ronds (Tom aujourd'hui avant Max), chiffres sur une ligne, réactions en icônes
+  expect([html.includes('Ta semaine'), html.includes('2<sup>e</sup>'), html.indexOf('data-id="u2"') < html.indexOf('data-id="u3"'), html.includes('am-fr today'),
+    html.includes('40 min · 12 séries · 1 record'), html.includes('50 min · 15 séries<'), html.includes('am-stats'), html.includes('aria-label="Costaud : 1"')],
+    [true, true, true, true, true, true, false, true]);
   expect(/kg|poids/i.test(html.replace(/km/g, '')), false, 'ni charge ni poids');
   cloudReset();
   expect(T.VIEWS.friends().includes('Défis'), true, 'sans compte : défis par lien');
+});
+atest('onglet Défis (v0.9.48) : en cours, à rejoindre avec pastille, modèles courts', async () => {
+  cloudConf();
+  const e = T.addDays(T.dk(), 10);
+  signedIn({ profile: { name: 'Léa', code: 'ABCD2345' }, cache: { friends: [{ id: 'u2', name: 'Tom', status: 'friend', sum: { lp: 50 } }], names: { u2: 'Tom' }, feed: [], cheers: [], nudges: [], members: [],
+    challenges: [{ id: 'cx', t: 'c', g: 600, s: T.dk(), e, n: '600 min de cardio', owner: 'u2' }] } });
+  T.UI.amisTab = 'challenges';
+  const html = T.VIEWS.friends();
+  T.UI.amisTab = 'feed';
+  expect([html.includes('En cours'), html.includes('Aucun défi en cours'), html.includes('À rejoindre'), html.includes('600 min de cardio'), html.includes('am-seg-n'),
+    html.includes('>Duel<'), html.includes('Sur mesure'), html.indexOf('>Défis') < html.indexOf('>Clubs')], [true, true, true, true, true, true, true, true]);
+  cloudReset();
 });
 test('club : objectif à 8 séances sur 10 de celles prévues, série, danger en fin de semaine', () => {
   const m = (pw, wk) => ({ w: { pw, wk } });

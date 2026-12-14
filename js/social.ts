@@ -207,16 +207,16 @@ export function openNewChallenge() {
   UI.chLifts = lifts;
 }
 /** Modèles de défis, en tuiles, en haut de l'onglet Défis : un geste puis l'objectif (le duel : un ami). */
-export function chTemplatesHTML() {
+export function chTemplatesHTML(compact = false) {
   const m = monthSpan(), per = S.settings.perWeek || 3, days = daysBetween(m.s, m.e) + 1, on = !!cloudUser();
   const gS = Math.max(1, Math.round((per * days) / 7)), gC = Math.max(60, Math.round((WHO_MIN * days) / 7 / 30) * 30);
   const tiles = [
-    { action: 'ch-pick', data: { t: 's', g: gS, s: m.s, e: m.e }, ic: 'flag', b: challengeTitle('s', gS, m.s, m.e), sub: on ? 'Seul ou avec tes amis' : 'Par lien, sans compte' },
-    on ? { action: 'duel-new', ic: 'swords', b: 'Duel de la semaine', sub: '1 contre 1, en % de vos programmes' } : { action: 'ch-new', ic: 'up', b: 'Tonnage du mois', sub: 'Le total soulevé' },
-    { action: 'ch-pick', data: { t: 'c', g: gC, s: m.s, e: m.e }, ic: 'heart', b: challengeTitle('c', gC, m.s, m.e), sub: 'Cardio et sports notés' },
-    on ? { action: 'ch-pick', data: { t: 's', g: gS * 3, s: m.s, e: m.e, team: 1 }, ic: 'users', b: `${challengeTitle('s', gS * 3, m.s, m.e)} en équipe`, sub: 'On additionne vos séances' } : { action: 'ch-new', ic: 'trophy', b: '+10 % de force', sub: 'En 6 semaines' },
+    { action: 'ch-pick', data: { t: 's', g: gS, s: m.s, e: m.e }, ic: 'flag', sh: 'Séances du mois', b: challengeTitle('s', gS, m.s, m.e), sub: on ? 'Seul ou avec tes amis' : 'Par lien, sans compte' },
+    on ? { action: 'duel-new', ic: 'swords', sh: 'Duel', b: 'Duel de la semaine', sub: '1 contre 1, en % de vos programmes' } : { action: 'ch-new', ic: 'up', b: 'Tonnage du mois', sub: 'Le total soulevé' },
+    { action: 'ch-pick', data: { t: 'c', g: gC, s: m.s, e: m.e }, ic: 'heart', sh: 'Cardio du mois', b: challengeTitle('c', gC, m.s, m.e), sub: 'Cardio et sports notés' },
+    on ? { action: 'ch-pick', data: { t: 's', g: gS * 3, s: m.s, e: m.e, team: 1 }, ic: 'users', sh: 'En équipe', b: `${challengeTitle('s', gS * 3, m.s, m.e)} en équipe`, sub: 'On additionne vos séances' } : { action: 'ch-new', ic: 'trophy', b: '+10 % de force', sub: 'En 6 semaines' },
   ];
-  return `<div class="ch-tpl">${tiles.map((x) => `<button class="ch-tile" data-action="${x.action}" ${Object.entries<any>(x.data || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')}>${ic(x.ic)}<b>${esc(x.b)}</b><small>${esc(x.sub)}</small></button>`).join('')}</div>`;
+  return `<div class="ch-tpl${compact ? ' compact' : ''}">${tiles.map((x) => `<button class="ch-tile" data-action="${x.action}" ${Object.entries<any>(x.data || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')}>${ic(x.ic)}<b>${esc(compact && x.sh ? x.sh : x.b)}</b><small>${esc(x.sub)}</small></button>`).join('')}</div>`;
 }
 export function pickChallenge(t, g, s, e, x = '', team = false, guild = '') {
   const cfg = { s: { step: 1, min: 1, max: team || guild ? 2000 : 60, unit: 'séances', sub: chPeriodTxt(s, e) }, v: { step: 1, min: 1, max: 500, unit: 'tonnes', sub: chPeriodTxt(s, e) }, l: { step: 1, min: 2, max: 50, unit: '% de force', sub: `${x} · ${chPeriodTxt(s, e)}` }, c: { step: 30, min: 30, max: 6000, unit: 'min de cardio', sub: chPeriodTxt(s, e) } }[t];

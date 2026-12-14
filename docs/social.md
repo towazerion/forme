@@ -48,15 +48,17 @@ Clubs privés, sur invitation (lien `#c=CODE`, QR code ou code à 8 caractères)
 - **Moments** (choix explicite, Profil › Compte, coupé par défaut) : nouveau rang et séries de semaines publiés dans le fil.
 
 ### Onglet « Amis » (`js/amis.ts`)
-5e onglet de la barre du bas. Trois parties : **Fil**, **Clubs** et **Défis**.
+5e onglet de la barre du bas. Trois parties : **Fil**, **Défis** et **Clubs** (dans cet ordre depuis la v0.9.48 ; pastille rouge sur Défis quand un duel ou un défi d'ami attend).
+
+Rangement du Fil depuis la v0.9.48 (maquette validée le 14 décembre) : demandes d'amis, carte **« Ta semaine »** (`weekCard()` : place au classement, séries à deux, duel ; un geste ouvre le classement complet, les séries ou le duel), **amis en ronds** (`friendsStrip()` : vert = séance aujourd'hui, flamme = série à deux, orange = 3 jours ou plus sans séance ; un geste ouvre la fiche, où se trouve « Motiver »), puis le fil. Cartes de séance compactes : chiffres sur une ligne, réactions en icônes groupées (nom en bulle d'aide et pour les lecteurs d'écran), dernier commentaire seulement quand ils sont repliés. La place du futur fil public est prévue sous le Fil (« Amis », « Abonnements », « Découvrir »), pas encore affichée.
 
 - **Séries à deux** : semaines d'affilée où les deux amis ont fait leurs séances prévues. Automatique avec chaque ami (pas d'invitation à envoyer). La semaine en cours compte dès qu'elle est bouclée. Carte cerclée d'orange quand la série est en danger (2 derniers jours de la semaine, pas encore bouclée). Calcul : `duoStreak()`.
 - **Classement de la semaine** : séances faites sur prévues, remis à zéro le lundi. Calcul : `weekBoard()`.
 - **Fil** : une carte par séance avec nom, muscles travaillés (silhouettes), durée, séries, records, bandeau « Nouveau record · <exercice> », photo facultative, réactions, qui a réagi, badge « Avec <ami> » si deux amis ont fini à moins de 2 h d'écart (`togetherWith()`).
 - **Réactions toutes faites** : Bravo, Costaud, En feu (`CHEERS` dans `js/friends.ts` ; les clés `bravo`, `force`, `feu` sont fixées par le serveur). Toucher la même réaction la retire.
 - **Le Fil ne montre que mes amis et moi** : le serveur renvoie aussi les séances des membres de mes clubs, rangées à part (`gfeed` dans le cache, `cloudRefresh()`).
-- **Tes amis** : rang, dernière séance, « Motiver » après 3 jours sans séance (une relance par jour au plus), Inviter / J'ai un code / Mon code.
-- **Défis** : défis des amis à rejoindre, mes défis (en ligne ou par lien), carte profil, bilan du mois, « J'ai un lien ».
+- **Tes amis** : en ronds ; la fiche donne rang, régularité, trophées, « Motiver » après 3 jours sans séance (une relance par jour au plus), duel, séance à deux. Le rond « + » ouvre Inviter / J'ai un code / Mon code.
+- **Défis** (`defisHTML()`) : En cours (duel, mes défis, défis terminés repliés), À rejoindre (propositions de duel, défis des amis), Lancer un défi (4 modèles courts + « Sur mesure »), Partager (ma carte, bilan du mois, « J'ai un lien »), résumés reçus par lien, parrainage.
 - Sans compte, l'onglet montre l'invitation à créer un compte et les défis par lien.
 
 ### Photo de séance
@@ -159,7 +161,16 @@ Vue d'ensemble de toute l'app (pas seulement le social) : [`a-faire.md`](a-faire
 7. **E-mail** : connexion par code (domaine + Resend), puis compte obligatoire (`CLOUD.required = true`).
 8. **Sign in with Apple** au moment de la sortie sur l'App Store.
 
-Écartés pour l'instant : messagerie (WhatsApp fait déjà le travail, modération lourde), fil « Découvrir » avec des inconnus, classements de force.
+Écartés pour l'instant : messagerie (WhatsApp fait déjà le travail, modération lourde), classements de force.
+
+## Fil public : décisions du 14 décembre 2026
+
+Le fil public (suivre des influenceurs, rejoindre une communauté) se **prépare maintenant** et s'ouvre après la sortie sur les stores. Décisions :
+- **Profil public réservé aux adultes (18 ans et plus), et seulement sur choix** : coupé par défaut ; les 15-17 ans restent entre amis, sans profil public ni apparition dans « Découvrir ».
+- **Inconnus : réactions et commentaires** sur une séance publique. Il faut donc, avant l'ouverture : filtre de mots, limite par jour, signalement traité (au début par l'éditeur de l'app), blocage, et la possibilité de couper les commentaires d'inconnus sur son profil.
+- **S'abonner librement**, sans accord (comme Strava ou Instagram en public) : on voit les séances publiques de la personne, rien d'autre. L'amitié reste à double accord et garde ses avantages (séries à deux, duel, séance à deux, fil complet).
+- Les règles de toujours tiennent : jamais de charges, de poids, de repas ni de cycle, même en public ; une séance n'est publique que si son auteur l'a choisi.
+- À préparer : niveau de visibilité « Public », pseudo de profil public, table des abonnements, règles d'accès Supabase, page « Découvrir » dans le Fil, conditions d'utilisation (contenu d'utilisateurs, signalement, contact), mesure de la bande passante (photos publiques).
 
 ## Inspirations (étude du 13 décembre 2026)
 
