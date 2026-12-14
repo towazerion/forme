@@ -6,7 +6,6 @@ App web mobile installable (PWA) pour Android, sans dépendance ni serveur.
 - Données : sur l'appareil (localStorage, clé `forme.v3`).
 - Photos : dans IndexedDB (base `forme`).
 - Partie sociale sans compte ni serveur : défis et comparaison entre amis par lien ou QR code (voir « Amis »).
-- Contexte personnel : [../docs/physique_context.md](../docs/physique_context.md).
 
 ## Principe
 L'app dit quoi faire, l'utilisateur valide. Pendant l'entraînement, on ne saisit rien, sauf la charge d'un exercice jamais fait.
