@@ -34,7 +34,7 @@ Il reste :
 - **Bilan de l'année** partageable, sur le modèle de « Year in Sport » de Strava (le bilan du mois existe).
 - **Série à deux lancée exprès** (invitation, comme Duolingo), seulement si les séries automatiques avec tous les amis font trop de bruit.
 - **Connexion par code e-mail** (domaine et service d'envoi), puis **compte obligatoire** (`CLOUD.required = true`).
-- *Fil public* pour suivre des influenceurs et rejoindre une communauté : se prépare maintenant (ligne plus haut), s'ouvre après la sortie sur les stores.
+- ✓ *Fil public* pour suivre des influenceurs et rejoindre une communauté : ouvert en v0.9.51 (ligne plus haut).
 
 **Avant l'ouverture au public :**
 - ~~**Modération des commentaires**~~ : filtre de mots et règles d'âge (v0.9.49), écran de modération et commentaire caché après 3 signalements (v0.9.50).
@@ -114,6 +114,23 @@ Il reste :
 - **Mesure de ce qui marche** : usage anonyme, avec accord ; remontée des erreurs (✓ v0.9.8) ; retours des utilisateurs depuis l'app.
 - **Rappels et notifications** : traités à part (en partie avec Capacitor, voir le 5).
 
+### 2.4 Pour que Forme convienne à tout le monde (repéré le 14 décembre, v0.9.54)
+
+Aujourd'hui, Forme convient surtout à un adulte francophone qui va à la salle et connaît déjà les mouvements. Par ordre d'importance :
+
+1. **Expliquer les exercices** (le plus gros manque) : le catalogue (`js/core.ts`) n'a que le nom, les séries et les reps. Pour chaque exercice : 3 ou 4 consignes courtes, les erreurs fréquentes, puis un schéma ou une animation (voir aussi « Démonstration de chaque exercice » au 5). Les consignes écrites peuvent venir tout de suite, sans attendre les stores.
+2. **Connexion par code e-mail** (déjà au 1) : sans compte Google, pas de connexion aujourd'hui.
+3. **Vraies notifications** (déjà au 5) : les rappels passent par l'agenda tant qu'il n'y a pas Capacitor.
+4. **Aide et contact dans l'app** : une petite foire aux questions, « Nous écrire », « Signaler un problème » (aujourd'hui, le seul contact est l'e-mail en bas des conditions d'utilisation).
+5. **Régimes alimentaires** : végétarien, végan, sans porc / halal, allergies (gluten, lactose, fruits à coque) ; repas, aliments proposés et repères de protéines adaptés.
+6. **Traduction** (déjà au 5) : tout le texte est en dur en français ; à faire avant les stores si on vise hors de France.
+7. **Accessibilité** : lecteur d'écran (VoiceOver, TalkBack), taille de texte du téléphone respectée, contraste du style verre, boutons assez grands, animations réduites si le téléphone le demande. Rien n'a encore été vérifié.
+8. **Santé du téléphone** (déjà au 5) : Apple Santé et Health Connect.
+9. **Plus de 60 ans et grandes reprises** : programmes équilibre, mobilité, charges plus légères, exercices assis ou appuyés.
+10. **Mineurs** : déjà reconnus (pas de fil public, calories et cycle adaptés), mais pas de programme pensé pour eux (technique d'abord, pas de charges maximales).
+
+Déjà couvert : salle, maison, poids du corps ; cardio ; cycle, grossesse, post-partum ; blessures et maladie ; kg ou lb.
+
 ### 2.3 Calories (v0.9.19 à v0.9.25, v0.9.29)
 
 - ✓ Trois zones par niveau : conseillée, avec avertissement (orange), butée (rouge, verrou, secousse).
@@ -167,6 +184,5 @@ Il reste :
 ## Écarté pour l'instant
 
 - Messagerie entre amis (WhatsApp fait déjà le travail, modération lourde).
-- Fil « Découvrir » avec des inconnus.
 - Classements de force.
 - Programmation selon les phases du cycle (« cycle syncing ») : pas de preuves solides, Forme s'adapte au ressenti.
