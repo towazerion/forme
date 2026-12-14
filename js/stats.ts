@@ -14,7 +14,7 @@ export const counted = (r) => r.outcome && r.outcome !== 'skip';
 /** Séries réellement faites dans une séance. */
 export const sessionSets = (s) => s.results.filter(counted).reduce((n, r) => n + (r.sets || 0), 0);
 /** Tonnage : séries × reps × charge, en kg. */
-export const sessionVolume = (s) => Math.round(s.results.filter(counted).reduce((n, r) => n + (r.log?.length ? r.log.reduce((m, l) => m + (l.w || 0) * l.reps, 0) : r.w ? r.sets * repsOf(r) * r.w : 0), 0));   // séries notées une à une (mode avancé) : le vrai tonnage
+export const sessionVolume = (s) => Math.round(s.results.filter(counted).reduce((n, r) => n + (r.log?.length ? r.log.reduce((m, l) => m + Math.max(0, l.w || 0) * l.reps, 0) : r.w > 0 ? r.sets * repsOf(r) * r.w : 0), 0));   // séries notées une à une (mode avancé) : le vrai tonnage
 export const sessionRecords = (s) => s.results.filter((r) => r.record).length;
 export const fmtTons = (kgs) => (kgs >= 1000 ? `${String(round1(kgs / 1000)).replace('.', ',')} t` : `${kgs} kg`);
 

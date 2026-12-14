@@ -10,7 +10,7 @@ import { suggestWeight } from './plan.ts';
 import { ACT_MIN, DIV_LP, ELITE_LP, PTS, RANK_TIERS, TIER_LP, emblem, jokerFree, nextRank, pauseOn, perWeekOf, rankKey, rankNext, rankOf, rankState, sessionPts, weekLog } from './rank.ts';
 import { render } from './render.ts';
 import { checkChallenges } from './social.ts';
-import { BADGES, earnedBadges } from './stats.ts';
+import { BADGES, earnedBadges, sessionVolume } from './stats.ts';
 import { bar, beep, buzz, ic, keepAwake, showSheet, stopTimer, toast } from './ui.ts';
 
 /* Forme · session.ts : Séance guidée, force max, récupération, récap de fin de séance, rang, série, fêtes.
@@ -26,7 +26,7 @@ export function sessionView() {
     if (i !== openIdx) {
       const badge = { done: `<span class="pill green">${ic('check')}Fait</span>`, easy: `<span class="pill blue">${ic('plus')}${it.actual} reps</span>`, fail: `<span class="pill orange">${ic('x')}${it.actual} reps</span>`, skip: `<span class="pill">${ic('skip')}Passé</span>` }[it.outcome] || '';
       return `<button class="ex-row ${it.outcome ? 'validated' : ''} ${S.settings.advanced && it.ss ? 'ss-a' : ''} ${S.settings.advanced && a.items[i - 1]?.ss ? 'ss-b' : ''} ${UI.justDone === i ? `just-done ${it.outcome}` : ''}" data-action="open-ex" data-i="${i}">
-        <span class="grow"><b>${esc(it.name)}</b><br><span class="small muted">${it.sets} × ${it.reps}${it.w ? ` · ${kg(it.w)} kg` : ''}${S.settings.advanced && (it.ss || a.items[i - 1]?.ss) ? ' · superset' : ''}${S.settings.advanced && it.tech ? ` · ${TECHS[it.tech][0].toLowerCase()}` : ''}</span></span>${badge}</button>`;
+        <span class="grow"><b>${esc(it.name)}</b><br><span class="small muted">${it.sets} × ${it.reps}${loadTxt(it.w, it.bw) ? ` · ${loadTxt(it.w, it.bw)}` : ''}${S.settings.advanced && (it.ss || a.items[i - 1]?.ss) ? ' · superset' : ''}${S.settings.advanced && it.tech ? ` · ${TECHS[it.tech][0].toLowerCase()}` : ''}</span></span>${badge}</button>`;
     }
     const warm = !it.setsDone && !it.outcome ? warmupSets(it, i, a.items) : null;
     const bt = barOf(it.name), wd = it.warmDone || 0;
@@ -57,10 +57,11 @@ export function sessionView() {
         <button class="plain" data-action="sx-move" data-i="${i}" data-d="-1" ${i ? '' : 'disabled'} aria-label="Monter l'exercice">${ic('up')}</button>
         <button class="plain" data-action="sx-move" data-i="${i}" data-d="1" ${i < a.items.length - 1 ? '' : 'disabled'} aria-label="Descendre l'exercice">${ic('up', 'flip')}</button>
         ${!it.setsDone && !it.outcome ? `<button class="plain danger-text" data-action="sx-del" data-i="${i}" aria-label="Retirer de la séance">${ic('x')}</button>` : ''}</div>` : '';
-    const details = peek.length || canSwap || it.fails || adv ? `<div class="ex-det ${det ? 'open' : ''}">
-      <button class="ex-det-h" data-action="ex-details" aria-expanded="${!!det}"><span class="grow"><b>Détails</b><small class="${warmLeft ? 'warm-left' : ''}">${peek.join(' · ') || (adv ? 'séries, ordre, remplacer' : 'remplacer l\'exercice')}</small></span>${ic('chevR', 'chev')}</button>
+    const details = `<div class="ex-det ${det ? 'open' : ''}">
+      <button class="ex-det-h" data-action="ex-details" aria-expanded="${!!det}"><span class="grow"><b>Détails</b><small class="${warmLeft ? 'warm-left' : ''}">${peek.join(' · ') || (adv ? 'séries, ordre, remplacer' : canSwap ? 'remplacer, mes réglages' : 'mes réglages')}</small></span>${ic('chevR', 'chev')}</button>
       ${det ? `<div class="ex-det-b">
         ${tweak}
+        ${memoOf(it.name) ? '' : `<button class="plain swap" data-action="memo-edit" data-name="${esc(it.name)}">${ic('sliders')}Noter mes réglages (siège, prise…)</button>`}
         ${canSwap ? `<button class="plain swap" data-action="swap" data-i="${i}">${ic('swap')}Machine prise ? Remplacer</button>` : ''}
         ${!needW && bt !== 'none' ? platesHTML(it.w, bt) : ''}
         ${lastTxt ? `<div class="hint with-ic last">${ic('history')}<span>La dernière fois : ${lastTxt}</span></div>` : ''}
@@ -71,18 +72,20 @@ export function sessionView() {
             <span class="warm-check">${ic('check')}</span><b>${x.reps} ×</b><span class="grow">${kg(x.w)} kg</span>${bt !== 'none' ? `<span class="small muted">${plateTxt(x.w, bt)}</span>` : ''}</button>`).join('')}
         </div>` : ''}
       </div>` : ''}
-    </div>` : '';
+    </div>`;   // toujours là : réglages de machine, remplacer, retouches
     return `<div class="card ex-open ${pop ? 'pop' : ''}">
       <div class="row between"><span class="sub">Exercice ${i + 1} / ${a.items.length}</span>${it.outcome ? '<span class="pill">modification</span>' : ''}</div>
       <h2 class="ex-name">${esc(it.name)}</h2>
       ${it.orig ? `<div class="sub" style="margin:-10px 0 12px">remplace ${esc(it.orig)}</div>` : ''}
+      ${memoOf(it.name) ? `<button class="ex-memo" data-action="memo-edit" data-name="${esc(it.name)}">${ic('sliders')}<span class="grow">${esc(memoOf(it.name))}</span></button>` : ''}
       ${it.note ? `<div class="note ex-note">${esc(it.note)}</div>` : ''}
       ${mamaNote(it.name) ? `<div class="note warn ex-note mama-note">${esc(mamaNote(it.name))}</div>` : ''}
       <div class="target">
         <div><div class="big-num">${it.sets}<small>×</small>${it.reps}</div><div class="sub">séries × reps${it.max > it.min ? ` · ${it.min}-${it.max}` : ''}</div></div>
         <div>${needW
           ? `<button class="tinted" data-action="set-w" data-i="${i}">Choisir la charge</button><div class="sub" style="margin-top:6px">1re fois</div>`
-          : it.bw && !it.w ? `<div class="big-num bw-mark">${ic('user')}</div><div class="sub">poids du corps${/secondes/i.test(it.name) ? ' · en secondes' : ''}</div>`
+          : it.bw && !it.w ? `<div class="big-num bw-mark">${ic('user')}</div><div class="sub">poids du corps${/secondes/i.test(it.name) ? ' · en secondes' : ''}</div>${adv && !/secondes/i.test(it.name) ? `<button class="plain mini bw-add" data-action="set-w" data-i="${i}">${ic('plus')}lest ou assistance</button>` : ''}`
+          : it.bw ? `<button class="big-num as-btn" data-action="set-w" data-i="${i}" aria-label="Changer le lest ou l'assistance">${it.w > 0 ? '+' : '−'}${kg(Math.abs(it.w))}<small>kg</small></button><div class="sub">${it.w > 0 ? 'lest' : 'assistance'} · poids du corps</div>`
           : `<button class="big-num as-btn" data-action="set-w" data-i="${i}" aria-label="Changer la charge">${kg(it.w)}<small>kg</small></button><div class="sub">charge · <button class="plain mini" data-action="plates" data-i="${i}">disques</button></div>`}</div>
       </div>
       ${vHint}
@@ -155,6 +158,23 @@ export function startSession(tplId, { soft = false, tpl = null, short = false }:
   keepAwake(true);
 }
 
+/* v0.9.39 · réglages de machine (pour tous) et lest ou assistance (mode avancé) */
+export const memoOf = (name) => S.exMemo?.[norm(name)] || '';
+/** Charge lisible : « 60 kg », ou pour un exercice au poids du corps « +10 kg » (lest) et « −20 kg » (assistance). */
+export const loadTxt = (w, bw = false) => (w == null || (bw && !w) ? '' : bw ? `${w > 0 ? '+' : '−'}${kg(Math.abs(w))} kg` : `${kg(w)} kg`);
+export function openMemo(name) {
+  const tags = ['Siège', 'Dossier', 'Prise', 'Poulie', 'Pieds', 'Cran', 'Banc'];
+  UI.memoFor = name;
+  $('#sheet-title').textContent = 'Mes réglages';
+  $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 12px">${esc(name)} · ils s'afficheront à chaque séance</p>
+    <textarea id="memo-txt" rows="3" maxlength="140" placeholder="Ex. siège 4, dossier 2, prise large">${esc(memoOf(name))}</textarea>
+    <div class="chips memo-chips">${tags.map((t) => `<button class="chip" data-action="memo-chip" data-t="${t}">${t}</button>`).join('')}</div>
+    <button class="primary block" data-action="memo-save" style="margin-top:14px">Enregistrer</button>
+    ${memoOf(name) ? '<button class="plain block danger-text" data-action="memo-del">Effacer</button>' : ''}`;
+  showSheet();
+  setTimeout(() => $('#memo-txt')?.focus(), 250);
+}
+
 /* v0.9.37 · mode avancé : semaine de décharge proposée après 5 semaines d'entraînement d'affilée (la 6e), « plus tard » la repousse d'une semaine */
 export const DELOAD_AFTER = 5;
 /** Semaines pleines d'affilée avec au moins une séance de muscu (sans la semaine en cours), depuis la dernière décharge. */
@@ -175,7 +195,7 @@ export const deloadDue = (today = dk()) => !!S.settings.advanced && !deloadOn(to
 export const logTxt = (l) => `${l.reps} × ${l.w != null ? `${kg(l.w)} kg` : 'PC'}${l.rir != null ? ` · RIR ${l.rir >= 4 ? '4+' : l.rir}` : ''}`;
 /** Résultat de l'exercice tiré des séries notées : toutes à l'objectif = réussi, une en dessous = raté (reps de la plus dure), toutes au-dessus = facile. */
 /** v0.9.38 · techniques avancées (mode avancé) : charge de la série k (top set puis séries allégées à 90 %). */
-export const backoffW = (it) => (it.w ? Math.max(it.inc || 1, roundTo(it.w * 0.9, it.inc || 1)) : it.w);
+export const backoffW = (it) => (it.w > 0 ? Math.max(it.inc || 1, roundTo(it.w * 0.9, it.inc || 1)) : it.w);
 export const setWeight = (it, k) => (it.w == null ? null : S.settings.advanced && it.tech === 'topset' && k > 0 ? backoffW(it) : it.w);
 export const TECHS = { amrap: ['Max', 'Dernière série au max', 'La dernière série va jusqu\'au max de reps propres : si tu dépasses l\'objectif de 2 ou plus, la progression saute une étape.'],
   drop: ['Drop set', 'Drop set à la fin', 'Après la dernière série, enchaîne tout de suite à 80 % de la charge jusqu\'à l\'échec.'],
@@ -259,8 +279,8 @@ export const roundTo = (v, inc) => round1(Math.round(v / inc) * inc);
 export const repsOf = (r) => (r.outcome === 'fail' || r.outcome === 'easy' ? (r.actual ?? r.reps) : r.reps);
 export const e1rm = (r) => {
   if (!r || !r.outcome || r.outcome === 'skip') return null;
-  if (r.log?.length) { const best = Math.max(...r.log.map((l) => (l.w ? l.w * (1 + l.reps / 30) : 0))); return best ? round1(best) : null; }   // la meilleure série notée
-  return r.w ? round1(r.w * (1 + repsOf(r) / 30)) : null;
+  if (r.log?.length) { const best = Math.max(...r.log.map((l) => (l.w > 0 ? l.w * (1 + l.reps / 30) : 0))); return best ? round1(best) : null; }   // la meilleure série notée
+  return r.w > 0 ? round1(r.w * (1 + repsOf(r) / 30)) : null;
 };
 export function bestE1rm(name, sessions = S.sessions) {
   let best = null;
@@ -371,7 +391,7 @@ export function nextPrescription(it) {
     else { p.reps = got; p.kind = 'reps'; }
   } else if (it.outcome === 'fail') {
     p.fails += 1;
-    if (p.fails >= 2 && it.w) { p.w = Math.max(it.inc, roundTo(it.w * 0.9, it.inc)); p.reps = lo; p.fails = 0; p.kind = 'deload'; }
+    if (p.fails >= 2 && it.w) { p.w = it.w > 0 ? Math.max(it.inc, roundTo(it.w * 0.9, it.inc)) : round1(it.w - Math.max(it.inc || 2.5, roundTo(-it.w * 0.1, it.inc || 2.5))); p.reps = lo; p.fails = 0; p.kind = 'deload'; }   // assistance : on en remet un peu
     else p.kind = 'retry';
   }
   return p;
@@ -401,11 +421,11 @@ export function finishSession() {
       S.library = S.library || {};
       S.library[norm(it.name)] = { w: p.w, reps: p.reps, min: p.min ?? it.min, max: p.max ?? it.max, inc: it.inc, fails: p.fails, bw: !!it.bw };
       const txt = {
-        weight: `${kg(it.w)} → ${kg(p.w)} kg · ${p.reps} reps`,
+        weight: it.bw && it.w < 0 ? `moins d'assistance : ${loadTxt(it.w, true)} → ${loadTxt(p.w, true) || 'poids du corps'}` : it.bw ? `lest : ${loadTxt(it.w, true)} → ${loadTxt(p.w, true)} · ${p.reps} reps` : `${kg(it.w)} → ${kg(p.w)} kg · ${p.reps} reps`,
         reps: `${it.reps} → ${p.reps} reps`,
         max: `haut de fourchette : monte la charge`,
         range: `fourchette relevée : ${p.min}-${p.max} reps`,
-        deload: `on allège : ${kg(it.w)} → ${kg(p.w)} kg`,
+        deload: it.w < 0 ? `plus d'assistance : ${loadTxt(it.w, true)} → ${loadTxt(p.w, true)}` : `on allège : ${kg(it.w)} → ${kg(p.w)} kg`,
         retry: `on retente ${it.w ? `${kg(it.w)} kg` : `${it.reps} reps`}`,
         soft: 'séance douce : inchangé',
         rest: 'semaine de décharge : charge d\'avant gardée',
@@ -458,7 +478,7 @@ export function summaryView() {
   if (s.kind === 'cardio') { const first = !s.shown; s.shown = true; return cardioSummaryView(s, first); }
   const res = (s.results || []).filter((r) => r.outcome && r.outcome !== 'skip');
   const sets = res.reduce((n, r) => n + (r.sets || 0), 0);
-  const vol = Math.round(res.reduce((n, r) => n + (r.w ? r.sets * repsOf(r) * r.w : 0), 0));
+  const vol = sessionVolume({ results: res });
   const d = s.lpAfter != null ? s.lpAfter - s.lpBefore : 0;
   const strong = s.strength || [];
   const say = s.records?.length ? 'Nouveau record ! Tu deviens costaud.' : strong.length ? 'Plus fort que la dernière fois !' : res.length ? 'Séance validée. Bien joué !' : 'C\'est noté. À la prochaine !';

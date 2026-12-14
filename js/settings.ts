@@ -202,7 +202,7 @@ export function editTplView(t) {
     <button class="xhead" data-action="x-open" data-id="${x.id}" aria-expanded="${open}">${muscleBadge(groupOf(x.name), 36)}<span class="grow"><b>${esc(x.name)}</b><br><span class="small muted">${xSummary(x)}</span></span>${ic('chevR', 'chev')}</button>
     ${open ? `<div class="xbody">
       <label class="field"><span>Nom</span><input value="${esc(x.name)}" data-xid="${x.id}" data-xf="name" style="font-weight:650"></label>
-      <div class="grid3" style="margin-top:10px">${f(x, 'sets', 'Séries', 'type="number" inputmode="numeric"')}${f(x, 'w', 'Charge (kg)')}${f(x, 'inc', 'Palier (kg)')}
+      <div class="grid3" style="margin-top:10px">${f(x, 'sets', 'Séries', 'type="number" inputmode="numeric"')}${f(x, 'w', x.bw ? 'Lest / aide (kg)' : 'Charge (kg)', x.bw ? 'type="text" inputmode="text" placeholder="0"' : undefined)}${f(x, 'inc', 'Palier (kg)')}
         ${f(x, 'min', 'Reps min', 'type="number" inputmode="numeric"')}${f(x, 'reps', 'Reps visées', 'type="number" inputmode="numeric"')}${f(x, 'max', 'Reps max', 'type="number" inputmode="numeric"')}
         ${f(x, 'rest', 'Repos (s)', 'type="number" inputmode="numeric"')}</div>
       <input style="margin-top:10px" value="${esc(x.note)}" placeholder="Note (optionnelle)" data-xid="${x.id}" data-xf="note" aria-label="Note">

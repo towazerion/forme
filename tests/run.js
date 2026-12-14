@@ -629,6 +629,26 @@ test('techniques avancées (v0.9.38) : top set, max, superset', () => {
   expect(T.setWeight(top, 1), 50, 'sans mode avancé : techniques ignorées');
 });
 
+test('réglages de machine et lest ou assistance (v0.9.39)', () => {
+  T.startSession(T.S.templates[0].id);
+  const name = T.S.active.items[0].name;
+  T.UI.memoFor = name; T.S.exMemo = { [T.norm(name)]: 'siège 4, dossier 2' };
+  expect(T.sessionView().includes('siège 4, dossier 2'), true, 'réglages montrés sous le nom');
+  T.S.active = null;
+  // assistance : progression vers moins d'assistance, allègement = plus d'assistance
+  const as = { name: 'Tractions assistées', bw: true, sets: 3, min: 6, reps: 8, max: 8, w: -20, inc: 2.5, fails: 0 };
+  expect(T.nextPrescription({ ...as, outcome: 'done' }).w, -17.5, 'en haut de fourchette : moins d\'assistance');
+  expect(T.nextPrescription({ ...as, outcome: 'fail', fails: 1 }).w, -22.5, 'deux échecs : un peu plus d\'assistance');
+  expect([T.e1rm({ ...as, outcome: 'done' }), T.sessionVolume({ results: [{ ...as, outcome: 'done' }] })], [null, 0], 'ni force ni tonnage négatifs');
+  expect([T.loadTxt(-20, true), T.loadTxt(10, true), T.loadTxt(60)], ['−20 kg', '+10 kg', '60 kg'], 'affichage');
+  expect(T.nextPrescription({ ...as, w: 10, outcome: 'done' }).w, 12.5, 'lest : +1 palier');
+  const d = T.defaults(); d.templates[0].exercises.push({ id: 'ta', name: 'Tractions assistées', sets: 3, min: 6, reps: 8, max: 10, w: 25, inc: 5, fails: 0 });
+  d.sessions.push({ id: 's', date: today, name: 'x', results: [{ name: 'Tractions assistées', sets: 3, reps: 8, w: 25, outcome: 'done' }] });
+  T.migrate(d); T.migrate(d);
+  const ta = d.templates[0].exercises.at(-1);
+  expect([ta.w, ta.bw, d.sessions[0].results[0].w], [-25, true, -25], 'tractions assistées : contrepoids en assistance, une seule fois');
+});
+
 test('v0.9.32 : Programme replié, rang en haut de Progrès et petit dans le Profil', () => {
   T.UI.progOpen = false; T.UI.editTpl = null;
   const shut = T.VIEWS.settings();

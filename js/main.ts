@@ -18,7 +18,7 @@ import { DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, applyPlan, buildProgram
 import { PDB, PHOTOS, compressPhoto, loadPhotos, openMeasures, openSession, saveMeasures, setPhotos } from './progress.ts';
 import { rankPauses, rankState } from './rank.ts';
 import { countUp, render } from './render.ts';
-import { CELEB, closeCeleb, finishSession, groupsTxt, logOutcome, openSetEdit, rankAfter, recovery, roundTo, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, tplFatigue } from './session.ts';
+import { CELEB, closeCeleb, finishSession, groupsTxt, logOutcome, openMemo, openSetEdit, rankAfter, recovery, roundTo, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, tplFatigue } from './session.ts';
 import { downloadReminders, remindCfg, xSummary } from './settings.ts';
 import { shareSend, shareSession } from './share.ts';
 import { ACTIONS_SOCIAL, handleIncoming, incomingFromUrl } from './social.ts';
@@ -260,6 +260,17 @@ export const ACTIONS = {
   'act-other': () => { UI.foodDay = null; openActivity(null, true); },
   // v0.9.35 · mode avancé : séance libre et retouches pendant la séance (js/session.ts)
   'free-start': () => { closeSheet(); startFree(); },
+  // v0.9.39 : réglages de machine, gardés par exercice et montrés à chaque séance
+  'memo-edit': (el) => openMemo(el.dataset.name),
+  'memo-chip': (el) => { const t = $('#memo-txt') as HTMLTextAreaElement; if (!t) return; const v = t.value.trim(); t.value = `${v}${v && !/[,;]$/.test(v) ? ', ' : v ? ' ' : ''}${el.dataset.t.toLowerCase()} `; t.focus(); t.setSelectionRange(t.value.length, t.value.length); },
+  'memo-save': () => {
+    const v = (($('#memo-txt') as HTMLTextAreaElement)?.value || '').trim().replace(/[,\s]+$/, ''), k = norm(UI.memoFor || '');
+    if (!k) return;
+    S.exMemo = S.exMemo || {};
+    if (v) S.exMemo[k] = v.slice(0, 140); else delete S.exMemo[k];
+    closeSheet(); save(); render(); toast(v ? 'Réglages enregistrés' : 'Réglages effacés');
+  },
+  'memo-del': () => { if (S.exMemo) delete S.exMemo[norm(UI.memoFor || '')]; closeSheet(); save(); render(); toast('Réglages effacés'); },
   // v0.9.37 : semaine de décharge et progression au choix par exercice
   'deload-start': () => { S.settings.deload = { start: dk(), end: addDays(dk(), 6) }; buzz(10); save(); render(); toast('Semaine de décharge : 7 jours plus légers'); },
   'deload-later': () => { S.settings.deload = { ...(S.settings.deload || {}), snooze: addDays(dk(), 7) }; save(); render(); toast('Je te le reproposerai dans une semaine'); },
@@ -362,7 +373,7 @@ export const ACTIONS = {
   // Stagnation : propositions
   stuck: (el) => {
     const i = +el.dataset.i, it = S.active.items[i];
-    const light = it.w ? Math.max(it.inc, roundTo(it.w * 0.9, it.inc)) : null;
+    const light = it.w > 0 ? Math.max(it.inc, roundTo(it.w * 0.9, it.inc)) : null;
     openChoices('Débloquer la progression', [
       ...(light ? [{ action: 'stuck-light', data: { i }, html: `<b>Alléger et repartir</b><span class="small muted">${kg(it.w)} → ${kg(light)} kg, ${it.min} reps, puis on remonte</span>` }] : []),
       { action: 'swap', data: { i }, html: '<b>Changer d\'exercice</b><span class="small muted">Une variante relance souvent la progression</span>' },
@@ -440,6 +451,10 @@ export const ACTIONS = {
   },
   'set-w': (el) => {
     const it = curItem(el);
+    if (it.bw) return openStepper({   // v0.9.39 : lest (+) ou assistance (−) sur un exercice au poids du corps
+      title: it.name, sub: 'Lest : charge ajoutée (ceinture, gilet). Assistance : en négatif (machine, élastique). 0 = poids du corps seul.', value: it.w || 0, step: it.inc || 2.5, min: -100, max: 200, unit: 'kg',
+      onOk: (v) => { it.w = round1(v) || null; save(); render(); },
+    });
     openStepper({
       title: it.name, sub: it.w == null ? 'Première fois : la charge proposée laisse 2 à 3 reps en réserve. Ajuste si besoin.' : 'Charge utilisée', value: it.w ?? suggestWeight(it.name) ?? 10, step: it.inc || 1, min: 0, max: 400, unit: 'kg',
       onOk: (v) => { it.w = round1(v); save(); render(); },

@@ -18,7 +18,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.9.38';
+export const APP_VERSION = '0.9.39';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -115,7 +115,7 @@ export const CATALOG = {
     ['Dips sur banc', 8, 12, 20, 0, 'w', 'iso', 'bw'], ['Pompes prise serrée', 8, 12, 15, 0, 'w', 'iso', 'bw'], ['Extension triceps élastique', 12, 15, 20, 0, 'e', 'iso', 'bw'],
   ],
   'Dos (tirage vertical)': [
-    ['Lat pulldown', 6, 8, 10, 2.5, 'm', 'vpull'], ['Tirage prise serrée', 8, 10, 12, 2.5, 'm', 'vpull'], ['Tractions assistées', 6, 8, 10, 5, 'm', 'vpull'],
+    ['Lat pulldown', 6, 8, 10, 2.5, 'm', 'vpull'], ['Tirage prise serrée', 8, 10, 12, 2.5, 'm', 'vpull'], ['Tractions assistées', 6, 8, 10, 5, 'm', 'vpull', 'bw'],
     ['Tractions', 4, 6, 10, 0, 'g', 'vpull', 'bw'], ['Tractions prise neutre', 4, 6, 10, 0, 'g', 'vpull', 'bw'],
     ['Pullover poulie haute', 10, 12, 15, 2.5, 'm', 'iso'], ['Pullover haltère', 10, 12, 15, 2, 'd', 'iso'], ['Tirage vertical élastique', 10, 12, 15, 0, 'e', 'vpull', 'bw'],
   ],
@@ -453,6 +453,14 @@ export function migrate(d) {
     }
   }
   if (!d.settings.goal) d.settings.goal = 'muscle';   // les anciens profils étaient tous en prise de masse
+  // v0.9.39 : la machine de tractions assistées compte en assistance (négatif) : la progression la fait baisser vers 0
+  if (!d.settings.assistMig) {
+    const isA = (n) => norm(n || '') === norm('Tractions assistées'), flip = (o) => { if (o && isA(o.name) && o.w > 0) o.w = -o.w; };
+    for (const t of d.templates || []) for (const x of t.exercises || []) { flip(x); if (isA(x.name)) x.bw = true; }
+    for (const s of d.sessions || []) for (const r of s.results || []) { flip(r); for (const l of (isA(r.name) && r.log) || []) if (l.w > 0) l.w = -l.w; }
+    const lib = d.library?.[norm('Tractions assistées')]; if (lib) { if (lib.w > 0) lib.w = -lib.w; lib.bw = true; }
+    d.settings.assistMig = true;
+  }
   return d;
 }
 

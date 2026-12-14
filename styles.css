@@ -2639,3 +2639,11 @@ button.hero-feel { padding: 3px 4px; min-height: 32px; }
 .tech-line .ic { flex: none; width: 16px; height: 16px; margin: 2px 0 0; color: var(--blue, #5b9bff); }
 .ex-row.ss-a { margin-bottom: 4px; border-bottom-left-radius: 14px; border-bottom-right-radius: 14px; }
 .ex-row.ss-b { border-top-left-radius: 14px; border-top-right-radius: 14px; }
+
+/* v0.9.39 · réglages de machine, lest et assistance */
+.ex-memo { display: flex; align-items: center; gap: 8px; width: 100%; margin: -8px 0 12px; padding: 8px 12px; border-radius: 12px; background: var(--fill); color: var(--text); font-size: 13.5px; font-weight: 600; text-align: left; }
+.ex-memo .ic { flex: none; width: 16px; height: 16px; margin: 0; color: var(--muted); }
+#memo-txt { width: 100%; resize: none; font: inherit; font-size: 16px; padding: 12px 14px; border-radius: 14px; border: 0; background: var(--fill); color: var(--text); }
+.memo-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.bw-add { margin-top: 4px; display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; }
+.bw-add .ic { width: 13px; height: 13px; margin: 0; }

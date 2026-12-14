@@ -9,7 +9,8 @@ export interface UiState {
   planOpen?: boolean;   // « Mon plan » déplié dans le Profil
   progOpen?: boolean;   // « Programme » déplié dans le Profil
   pickFor?: string | null;   // ajout d'exercice : 'session' pendant une séance (mode avancé), sinon le programme
-  setEd?: any;   // v0.9.36 : série notée en cours de correction { i, k, reps, w, rir }
+  setEd?: any;
+  memoFor?: string;   // v0.9.39 : exercice dont on note les réglages de machine   // v0.9.36 : série notée en cours de correction { i, k, reps, w, rir }
   allProg?: any;
   allRecs?: any;
   amisTab?: any;
@@ -113,7 +114,8 @@ export interface Session {
   [k: string]: any;
 }
 export interface Settings {
-  advanced?: boolean;   // v0.9.35 : mode avancé (séance libre, retouches en séance, saisie par série, progression au choix, techniques)
+  advanced?: boolean;
+  assistMig?: boolean;   // v0.9.39 : tractions assistées passées en assistance négative (fait une fois)   // v0.9.35 : mode avancé (séance libre, retouches en séance, saisie par série, progression au choix, techniques)
   deload?: any;   // v0.9.37 : semaine de décharge { start, end, snooze }
   name: string;
   perWeek: number;
@@ -165,6 +167,7 @@ export interface State {
   food: Record<string, 'ok' | 'mid' | 'no'>;
   lastBackup: string | null;
   library: Record<string, any>;
+  exMemo?: Record<string, string>;   // v0.9.39 : réglages de machine par exercice (nom normalisé → « siège 4, dossier 2 »)
   meals: Record<string, any[]>;
   measures: any[];
   activities: Record<string, any[]>;
