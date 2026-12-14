@@ -712,9 +712,13 @@ test('calories : zone conseillée, zone avec avertissement, butée qui bloque (v
   expect(z(f, -1), ['ok', false], 'sèche raisonnable :');
   expect(T.nutritionFor(f, 70, -3.2).zone, 'warn', 'déficit au-delà de 750 :');
   const hard = T.nutritionFor(f, 70, -8);
-  expect([hard.zone, hard.capped, hard.kcal, hard.kcal >= hard.tdee - 1000, hard.kcal >= 1500], ['max', true, hard.lo, true, true], 'butée :');
+  expect([hard.zone, hard.capped, hard.kcal, hard.kcal >= hard.tdee - 1250, hard.kcal >= 1500], ['max', true, hard.lo, true, true], 'butée :');
+  // plus large quand on est confirmé : déficit et surplus plus forts, plancher plus bas
+  const fa = T.nutritionFor({ ...f, level: 'adv' }, 90, -12), fn = T.nutritionFor({ ...f, level: 'new' }, 90, -12);
+  expect([fa.kcal < fn.kcal, fa.zone, T.nutritionFor({ ...m, level: 'adv' }, 70, 8).kcal > T.nutritionFor({ ...m, level: 'new' }, 70, 8).kcal], [true, 'max', true], 'confirmé :');
+  expect(T.nutritionFor({ ...T.defaultProfile(), sex: 'f', age: 30, height: 155, days: 2, goal: 'fat', level: 'adv' }, 48, -6).kcal >= 1000, true, 'plancher confirmée :');
   expect(z(m, 1.6), ['warn', false], 'surplus au-delà de 500 :');
-  expect([T.nutritionFor(m, 70, 5).zone, T.nutritionFor(m, 70, 5).capped, T.nutritionFor(m, 70, 5).kcal <= T.nutritionFor(m, 70, 5).tdee + 1000], ['max', true, true]);
+  expect([T.nutritionFor(m, 70, 5).zone, T.nutritionFor(m, 70, 5).capped, T.nutritionFor(m, 70, 5).kcal <= T.nutritionFor(m, 70, 5).tdee + 1250], ['max', true, true]);
   expect(z(m, 0.1), ['ok', false], 'petit surplus : jamais bloqué');
   expect(T.nutritionFor({ ...p, goal: 'fit' }, 70, -5).zone, 'ok', 'rester en forme : pas de butée');
   // femme petite : jamais sous 1 200 kcal
@@ -740,7 +744,7 @@ test('nutrition : surplus en prise de muscle, déficit borné en sèche, protéi
   expect(T.nutritionFor({ ...T.defaultProfile(), goal: 'muscle' }, 70).kcal, 2450, 'sans âge ni taille : repère par kilo');
   // les calories suivent le rythme de poids choisi : plus on veut perdre vite, moins on mange ; bornes gardées
   const slow = T.nutritionFor({ ...p, goal: 'fat' }, 70, -1), fast = T.nutritionFor({ ...p, goal: 'fat' }, 70, -3);
-  expect([slow.kcal > fast.kcal, slow.kcal, fast.kcal >= Math.round(fast.bmr * 0.9), fast.kcal >= 1500], [true, 2200, true, true]);
+  expect([slow.kcal > fast.kcal, slow.kcal, fast.kcal >= Math.round(fast.bmr * 0.85), fast.kcal >= 1500], [true, 2200, true, true]);
   expect([T.nutritionFor({ ...p, goal: 'muscle' }, 70, 0.5).kcal, T.nutritionFor({ ...p, goal: 'muscle' }, 70, 1.5).kcal], [2650, 3000]);   // au-delà de +500 : possible, avec avertissement
 
   // une journée debout ou physique dépense plus

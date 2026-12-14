@@ -52,16 +52,24 @@ export function trainingKcal(p, weight) {
   const week = metKcalNet(LIFT_MET, weight, m.liftMin) * m.lift + m.cardio.reduce((t, c) => t + cardioKcalAvg(c, weight), 0);
   return Math.round(week / 7);
 }
-/** Bornes des calories (v0.9.19).
-    soft : la zone conseillée (déficit ≤ 750 kcal et jamais sous 1,1 × le métabolisme de base ; surplus de +150 à +500).
-    hard : la butée, au-delà de laquelle Forme ne suit plus, même si on le demande (déficit ≤ 1 000 kcal, jamais sous
-    0,9 × le métabolisme de base ni sous 1 200 kcal pour une femme, 1 500 pour un homme ; surplus ≤ +1 000).
+/** Bornes des calories (v0.9.19, élargies selon le niveau en v0.9.20).
+    soft : la zone conseillée, la même pour tous (déficit ≤ 750 kcal et jamais sous 1,1 × le métabolisme de base ; surplus de +150 à +500).
+    hard : la butée, au-delà de laquelle Forme ne suit plus, même si on le demande. Plus large quand on sait ce qu'on fait :
+      débutant      déficit ≤ 1 250, jamais sous 0,85 × le métabolisme, 1 200 kcal (femme) / 1 500 (homme) ; surplus ≤ +1 250
+      intermédiaire déficit ≤ 1 500, 0,8 ×, 1 100 / 1 400 ; surplus ≤ +1 500
+      confirmé      déficit ≤ 1 750, 0,75 ×, 1 000 / 1 300 ; surplus ≤ +2 000
     Entre les deux : possible, avec un avertissement. */
-export const KCAL = { def: 750, defMax: 1000, surMin: 150, sur: 500, surMax: 1000 };
-export function kcalBounds(dir, tdee, b, sex) {
-  if (dir > 0) return { soft: { lo: tdee + KCAL.surMin, hi: tdee + KCAL.sur }, hard: { lo: tdee, hi: tdee + KCAL.surMax } };
+export const KCAL = { def: 750, surMin: 150, sur: 500 };
+export const KCAL_HARD = {
+  new: { def: 1250, bmr: 0.85, f: 1200, m: 1500, sur: 1250 },
+  mid: { def: 1500, bmr: 0.8, f: 1100, m: 1400, sur: 1500 },
+  adv: { def: 1750, bmr: 0.75, f: 1000, m: 1300, sur: 2000 },
+};
+export function kcalBounds(dir, tdee, b, sex, level = 'new') {
+  const H = KCAL_HARD[level] || KCAL_HARD.new;
+  if (dir > 0) return { soft: { lo: tdee + KCAL.surMin, hi: tdee + KCAL.sur }, hard: { lo: tdee, hi: tdee + H.sur } };
   if (dir < 0) {
-    const hardLo = Math.max(tdee - KCAL.defMax, b ? b * 0.9 : 0, sex === 'm' ? 1500 : sex === 'f' ? 1200 : 1350);
+    const hardLo = Math.max(tdee - H.def, b ? b * H.bmr : 0, sex === 'm' ? H.m : sex === 'f' ? H.f : (H.f + H.m) / 2);
     return { soft: { lo: Math.max(tdee - KCAL.def, b ? b * 1.1 : 1200, hardLo), hi: Infinity }, hard: { lo: hardLo, hi: Infinity } };
   }
   return { soft: { lo: 0, hi: Infinity }, hard: { lo: 0, hi: Infinity } };
@@ -79,7 +87,7 @@ export function nutritionFor(p, weight, rate = null) {
     // perdre : ~7 700 kcal par kilo de gras · prendre : ~350 kcal par jour pour 1 kg par mois (muscle et un peu de gras)
     kcal = g.dir < 0 ? tdee - Math.abs(rate) * 7700 / 30.4 : tdee + Math.abs(rate) * 350;
   }
-  const B = kcalBounds(g.dir, tdee, b, p.sex), lim = rate != null && g.dir !== 0 ? B.hard : B.soft;
+  const B = kcalBounds(g.dir, tdee, b, p.sex, p.level), lim = rate != null && g.dir !== 0 ? B.hard : B.soft;
   const raw = kcal, capped = lim === B.hard && (g.dir < 0 ? raw < B.hard.lo - 25 : raw > B.hard.hi + 25);   // seul le côté risqué bloque
   kcal = Math.min(Math.max(kcal, lim.lo), lim.hi);
   kcal = roundTo(kcal, 50);
