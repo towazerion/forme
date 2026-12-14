@@ -2468,6 +2468,26 @@ test('profil (v0.9.53) : schéma — colonnes vérifiées, photo lisible comme l
   const mod = [...sql.matchAll(/function public\.mod_action[\s\S]*?end \$\$;/g)].at(-1)[0];
   expect(/bio = '', av = case when av = 'photo'/.test(mod), true, 'retirer un profil retire bio et photo :');
 });
+test('photo de profil (v0.9.54) : recadrage sans bord vide, zoom sous le doigt', () => {
+  const B = 300, near = (a, b) => Math.abs(a - b) < 1e-6;
+  // photo en hauteur 1200 × 1600 : au départ, largeur pleine et centrée en hauteur
+  const c = T.cropClamp({ w: 1200, h: 1600, zoom: 1, x: null, y: null }, B);
+  let r = T.cropRect(c, B);
+  expect([near(r.sx, 0), near(r.sy, 200), near(r.size, 1200)], [true, true, true], 'départ :');
+  // glisser trop loin : l'image reste sur tout le cadre
+  c.x = 500; c.y = -9999; T.cropClamp(c, B); r = T.cropRect(c, B);
+  expect([near(r.sx, 0), near(r.sy + r.size, 1600)], [true, true], 'bords :');
+  // zoom × 2 au centre : la moitié de la largeur, centre inchangé
+  c.y = (B - 1600 * T.cropScale(c, B)) / 2; T.cropZoomAt(c, B, 2); r = T.cropRect(c, B);
+  expect([near(r.size, 600), near(r.sx + r.size / 2, 600), near(r.sy + r.size / 2, 800)], [true, true, true], 'zoom :');
+  // le point sous le doigt ne bouge pas
+  const before = { ...c }, px = 60, py = 240, s0 = T.cropScale(before, B);
+  const ix = (px - before.x) / s0, iy = (py - before.y) / s0;
+  T.cropZoomAt(c, B, 3, px, py); const s1 = T.cropScale(c, B);
+  expect([near(c.x + ix * s1, px), near(c.y + iy * s1, py)], [true, true], 'sous le doigt :');
+  // pas plus de 4 ni moins de 1
+  expect([T.cropZoomAt(c, B, 9).zoom, T.cropZoomAt(c, B, 0.2).zoom], [4, 1]);
+});
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;

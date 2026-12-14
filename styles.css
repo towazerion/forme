@@ -2927,3 +2927,10 @@ button.acc-line.pub-line { width: 100%; text-align: left; background: none; bord
 button.link { background: none; color: var(--brand); font-weight: 650; min-height: 0; padding: 4px 0; box-shadow: none; }
 .p-choice button.plain { background: var(--fill); }
 #sheet .p-show { background: var(--fill-2); box-shadow: none; }
+/* v0.9.54 : recadrage de la photo de profil */
+.crop-box { position: relative; width: min(78vw, 300px); aspect-ratio: 1; margin: 12px auto; overflow: hidden; border-radius: 22px; background: #000; touch-action: none; cursor: grab; user-select: none; }
+.crop-box img { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; pointer-events: none; user-select: none; }
+.crop-ring { position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 999px rgba(0, 0, 0, .55); outline: 2px solid rgba(255, 255, 255, .85); outline-offset: -1px; pointer-events: none; }
+.crop-zoom { display: flex; align-items: center; gap: 10px; max-width: 300px; margin: 4px auto 6px; color: var(--muted); }
+.crop-zoom input { flex: 1; accent-color: var(--brand); }
+.crop-zoom .ic { width: 18px; height: 18px; margin: 0; flex-shrink: 0; }
