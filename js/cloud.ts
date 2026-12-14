@@ -306,7 +306,7 @@ export function cloudFriendList(me, links, people, sums) {
   return (links || []).map((l) => {
     const other = l.a === me ? l.b : l.a, p = who.get(other) || {}, s = sum.get(other);
     const status = l.status === 'accepted' ? 'friend' : l.a === me ? 'sent' : 'received';
-    return { id: other, name: p.name || 'Un ami', code: p.code || '', status, sum: s ? s.data : null, at: s ? s.updated_at : null, since: l.created_at || null };
+    return { id: other, name: p.name || 'Un ami', code: p.code || '', handle: p.pub && p.handle ? p.handle : '', status, sum: s ? s.data : null, at: s ? s.updated_at : null, since: l.created_at || null };
   }).sort((x, y) => ['received', 'friend', 'sent'].indexOf(x.status) - ['received', 'friend', 'sent'].indexOf(y.status) || x.name.localeCompare(y.name, 'fr'));
 }
 export const cloudAddFriend = (code) => cloudRpc('request_friend', { p_code: String(code || '').trim().toUpperCase() });

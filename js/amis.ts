@@ -142,7 +142,9 @@ export function postCard(e, c, me, opts: any = {}) {
     ${groups.length ? `<div class="am-mus"><small>${esc([...new Set<any>(groups.map(shortGroup))].join(' · '))}</small></div>` : ''}
     <p class="am-line">${stats.join(' · ')}</p></div>${fig}</div>
     ${rn.length ? `<div class="am-rec">${ic('trophy')}<span><b>Nouveau record</b> · ${esc(rn[0])}${rn.length > 1 ? ` et ${rn.length - 1} autre${rn.length > 2 ? 's' : ''}` : ''}</span></div>` : ''}
-    ${d.ph && opts.pub && !mine && !PUB_PHOTOS.has(feedPhotoPath(e.user_id, d.u)) ? `<button class="am-photo-tap" data-action="pub-photo" data-ph="${esc(feedPhotoPath(e.user_id, d.u))}">${ic('camera')}Voir la photo</button>`
+    ${d.ph && opts.pub && !mine && !PUB_PHOTOS.has(feedPhotoPath(e.user_id, d.u)) ? (FEED_NOTHUMB.has(feedThumbPath(e.user_id, d.u))
+      ? `<button class="am-photo thumb nothumb ready" data-action="pub-photo" data-full="${esc(feedPhotoPath(e.user_id, d.u))}">${ic('camera')}Voir la photo</button>`
+      : `<button class="am-photo thumb" data-action="pub-photo" data-ph="${esc(feedThumbPath(e.user_id, d.u))}" data-full="${esc(feedPhotoPath(e.user_id, d.u))}" aria-label="Photo de la séance de ${esc(who)}, toucher pour l'agrandir"></button>`)
       : d.ph ? `<div class="am-photo" data-ph="${esc(feedPhotoPath(e.user_id, d.u))}" role="img" aria-label="Photo de la séance de ${esc(mine ? 'toi' : who)}"></div>` : ''}
     ${!mine && e.kind === 'session' && ex.length ? `<button class="tinted mini with-ic am-do" data-action="post-do" data-id="${e.id}">${ic('play')}Faire cette séance</button>` : ''}
     ${reactBar(e, c, me)}
@@ -168,7 +170,10 @@ export function minPerKm(min, km) {
 /* ---------- Photos de séance : espace « feed », lisible par mes amis seulement (supabase/schema.sql) ---------- */
 export const FEED_BUCKET = 'feed';
 export const feedPhotoPath = (uid, u) => `${uid}/${String(u || '').slice(0, 24)}.jpg`;
-export const FEED_IMG = new Map<any, any>();   // chemin → adresse locale de l'image (objectURL), pour ne pas la retélécharger
+/** Miniature (v0.9.52, ~600 px, ~50 Ko) : montrée dans le fil public à la place de la photo ; la photo entière au toucher. */
+export const feedThumbPath = (uid, u) => `${uid}/${String(u || '').slice(0, 24)}_t.jpg`;
+export const FEED_IMG = new Map<any, any>();
+export const FEED_NOTHUMB = new Set<string>();   // miniatures absentes (photos d'avant v0.9.52) : pas redemandées   // chemin → adresse locale de l'image (objectURL), pour ne pas la retélécharger
 /* Les photos du fil sont gardées sur le téléphone (cache « forme-feed ») : chaque photo n'est téléchargée qu'une fois,
    au lieu d'une fois par ouverture de l'app. C'est ce qui coûte le plus en bande passante côté serveur. */
 export const FEED_CACHE = 'forme-feed', FEED_KEEP = 80;
@@ -194,12 +199,15 @@ export async function loadFeedPhotos(root = document) {
     try {
       if (!FEED_IMG.has(path)) FEED_IMG.set(path, URL.createObjectURL(await feedPhotoBlob(path)));
       el.style.backgroundImage = `url("${FEED_IMG.get(path)}")`; el.classList.add('ready');
-    } catch (e) { el.classList.add('gone'); }
+    } catch (e) {
+      // ancienne photo sans miniature : on garde un bouton « Voir la photo »
+      if (el.classList.contains('thumb')) { FEED_NOTHUMB.add(path); el.classList.add('nothumb', 'ready'); el.innerHTML = `${ic('camera')}Voir la photo`; } else el.classList.add('gone');
+    }
   }
   const c = cloudCache();
   // les photos publiques ouvertes restent aussi en cache tant que leur séance est affichée
   const pubRows = [...(PUB.follow?.rows || []), ...(PUB.discover?.rows || [])];
-  if (c?.feed) feedCachePrune([...c.feed, ...pubRows].filter((e) => e.data?.ph).map((e) => feedPhotoPath(e.user_id, e.data.u))).catch(() => {});
+  if (c?.feed) feedCachePrune([...c.feed, ...pubRows].filter((e) => e.data?.ph).flatMap((e) => [feedPhotoPath(e.user_id, e.data.u), feedThumbPath(e.user_id, e.data.u)])).catch(() => {});
 }
 /** Photo prise sur l'écran de fin de séance : envoyée, puis la ligne du fil est marquée « avec photo ». */
 export async function addSessionPhoto(file, u) {
@@ -208,6 +216,11 @@ export async function addSessionPhoto(file, u) {
   if (!me || !u) throw new CloudError(401, 'not_signed_in');
   await cloudFlush();   // la ligne du fil doit être en ligne avant qu'on la marque
   await cloudFetch(`/storage/v1/object/${FEED_BUCKET}/${feedPhotoPath(me, u)}`, { method: 'POST', raw: dataUrlBlob(data), headers: { 'Content-Type': 'image/jpeg', 'x-upsert': 'true' } });
+  // miniature pour le fil public : si elle échoue, la photo reste et un bouton « Voir la photo » la remplace
+  try {
+    const thumb = await compressPhoto(file, 600, 0.72);
+    await cloudFetch(`/storage/v1/object/${FEED_BUCKET}/${feedThumbPath(me, u)}`, { method: 'POST', raw: dataUrlBlob(thumb), headers: { 'Content-Type': 'image/jpeg', 'x-upsert': 'true' } });
+  } catch (e) { /* facultative */ }
   await cloudRpc('set_event_photo', { p_u: String(u).slice(0, 24), p_on: true });
   FEED_IMG.set(feedPhotoPath(me, u), data);
   return data;
@@ -217,7 +230,7 @@ export function dropSessionPhoto(u) {
   const me = cloudUser()?.id;
   if (!me || !u) return Promise.resolve();
   FEED_IMG.delete(feedPhotoPath(me, u));
-  return cloudFetch(`/storage/v1/object/${FEED_BUCKET}`, { method: 'DELETE', body: { prefixes: [feedPhotoPath(me, u)] } }).catch(() => {});
+  return cloudFetch(`/storage/v1/object/${FEED_BUCKET}`, { method: 'DELETE', body: { prefixes: [feedPhotoPath(me, u), feedThumbPath(me, u)] } }).catch(() => {});
 }
 /** Suppression du compte : toutes mes photos de séance. */
 export async function feedPhotoWipe() {

@@ -1,5 +1,5 @@
 import { avatar, minPerKm, postCard } from './amis.ts';
-import { CLOUD, CloudError, cloudBlock, cloudCheer, cloudMsg, cloudPut, cloudRpc, cloudState, cloudUser } from './cloud.ts';
+import { CLOUD, CloudError, cloudBlock, cloudCheer, cloudGet, cloudMsg, cloudPut, cloudRpc, cloudState, cloudUser } from './cloud.ts';
 import { $, S, UI, esc, kg, save } from './core.ts';
 import { agoTxt, busy, onlineSync } from './friends.ts';
 import { profileOf } from './plan.ts';
@@ -132,8 +132,10 @@ export async function toggleFollow(id) {
     for (const m of ['follow', 'discover']) for (const r of PUB[m]?.rows || []) if (r.user_id === id) r.following = v;
   };
   set(!on); render();
-  try { await cloudRpc(on ? 'unfollow' : 'follow', { p_user: id }); if (PUB.follow) PUB.follow.at = 0; }
-  catch (e) { set(!!on); render(); toast(cloudMsg(e)); }
+  try {
+    await cloudRpc(on ? 'unfollow' : 'follow', { p_user: id }); if (PUB.follow) PUB.follow.at = 0;
+    if (PUB.following) { if (on) PUB.following.delete(id); else PUB.following.add(id); }
+  } catch (e) { set(!!on); render(); toast(cloudMsg(e)); }
 }
 
 /* ---------- Fiche d'un profil public ---------- */
@@ -219,6 +221,26 @@ export async function openMod() {
   catch (e) { $('#sheet-body').innerHTML = `<p class="small muted center">${esc(cloudMsg(e))}</p>`; }
 }
 
+/* ---------- Suivre un ami (v0.9.52) : possible s'il a un profil public ---------- */
+/** Ceux que je suis (lu dans « follows », règle « lire mes abonnements »), gardé 2 minutes. */
+export async function loadFollowing(force = false) {
+  if (!force && PUB.following && Date.now() - PUB.followingAt < 120e3) return PUB.following;
+  const me = cloudUser()?.id;
+  const rows = await cloudGet('follows', `select=followee&follower=eq.${me}`).catch(() => null);
+  if (Array.isArray(rows)) { PUB.following = new Set<any>(rows.map((r) => r.followee)); PUB.followingAt = Date.now(); }
+  return PUB.following || new Set<any>();
+}
+export function friendFollowHTML(f) {
+  if (!pubForMe()) return '';
+  if (!f.handle) return `<p class="small muted fr-follow-note">${esc(f.name)} n'a pas de profil public : tu vois déjà ses séances dans le fil Amis.</p>`;
+  return `<div class="fr-follow"><button class="pub-who grow" data-action="pub-profile" data-id="${esc(f.id)}"><b>@${esc(f.handle)}</b><small>Profil public · voir ses abonnés</small></button>${followBtn(f.id, PUB.following?.has(f.id))}</div>`;
+}
+export async function refreshFollowBtn(id) {
+  const on = (await loadFollowing()).has(id);
+  const el = document.querySelector(`#sheet [data-action="pub-follow"][data-id="${id}"]`);
+  if (el) el.outerHTML = followBtn(id, on);
+}
+
 /* ---------- Photos des séances publiques : à la demande ---------- */
 export const PUB_PHOTOS = new Set<string>();
 
@@ -237,9 +259,14 @@ export const ACTIONS_PUBLIC = {
     const inSheet = !!el.closest('#sheet');
     if (inSheet) {   // depuis une fiche : le bouton change tout de suite, même hors des listes chargées
       const on = el.getAttribute('aria-pressed') === 'true';
-      el.outerHTML = followBtn(el.dataset.id, !on);
-      try { await cloudRpc(on ? 'unfollow' : 'follow', { p_user: el.dataset.id }); for (const m of ['follow', 'discover']) if (PUB[m]) PUB[m].at = 0; }
-      catch (e) { toast(cloudMsg(e)); }
+      const id = el.dataset.id;
+      el.outerHTML = followBtn(id, !on);
+      try {
+        await cloudRpc(on ? 'unfollow' : 'follow', { p_user: id });
+        for (const m of ['follow', 'discover']) if (PUB[m]) PUB[m].at = 0;
+        if (PUB.following) { if (on) PUB.following.delete(id); else PUB.following.add(id); }
+        toast(on ? 'Tu ne suis plus ce profil' : 'Abonné : ses séances publiques arrivent dans Abonnements');
+      } catch (e) { refreshFollowBtn(id); toast(cloudMsg(e)); }
       return;
     }
     toggleFollow(el.dataset.id);
@@ -270,7 +297,7 @@ export const ACTIONS_PUBLIC = {
       closeSheet(); toast('Bloqué'); await onlineSync(true); render();
     } catch (e) { toast(cloudMsg(e)); }
   },
-  'pub-photo': (el) => { PUB_PHOTOS.add(el.dataset.ph); render(); },
+  'pub-photo': (el) => { PUB_PHOTOS.add(el.dataset.full || el.dataset.ph); render(); },
   'mod-open': () => openMod(),
   'mod-do': async (el) => {
     const k = el.dataset.k;

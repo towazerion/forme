@@ -2154,11 +2154,21 @@ atest('fil public (v0.9.50) : fiche d\'un profil, abonnés, signaler, modératio
   const row = { id: 91, user_id: 'u9', kind: 'session', data: { n: 'Dos', min: 40, sets: 12, ph: 1, u: 'abc', v: 'p' }, created_at: new Date().toISOString(), name: 'Maya', handle: 'maya', following: false };
   const c = T.pubCache(T.cloudCache(), [row]);
   let card = T.postCard(row, c, 'me', { pub: row });
-  expect([card.includes('am-photo-tap'), card.includes('data-ph="u9/abc.jpg"'), card.includes('class="am-photo"'), card.includes('pub-profile')], [true, true, false, true]);
+  expect([card.includes('am-photo thumb'), card.includes('data-ph="u9/abc_t.jpg"'), card.includes('data-full="u9/abc.jpg"'), card.includes('class="am-photo"'), card.includes('pub-profile')], [true, true, true, false, true], 'fil public : la miniature, pas la photo entière');
+  T.FEED_NOTHUMB.add('u9/abc_t.jpg');
+  card = T.postCard(row, c, 'me', { pub: row });
+  expect([card.includes('nothumb'), card.includes('Voir la photo'), card.includes('data-ph=')], [true, true, false], 'ancienne photo sans miniature : bouton « Voir la photo »');
+  T.FEED_NOTHUMB.clear();
   T.PUB_PHOTOS.add('u9/abc.jpg');
   card = T.postCard(row, c, 'me', { pub: row });
-  expect([card.includes('am-photo-tap'), card.includes('class="am-photo"')], [false, true], 'après « Voir la photo »');
-  expect(T.postCard({ ...row, user_id: 'u2' }, c, 'me').includes('am-photo-tap'), false, 'fil des amis : photo affichée comme avant');
+  expect([card.includes('thumb'), card.includes('class="am-photo" data-ph="u9/abc.jpg"')], [false, true], 'après le toucher : la photo entière');
+  expect(T.postCard({ ...row, user_id: 'u2' }, c, 'me').includes('thumb'), false, 'fil des amis : photo entière comme avant');
+  // suivre un ami : seulement s'il a un profil public
+  T.PUB.following = new Set(['u2']); T.PUB.followingAt = Date.now();
+  const fr = T.friendFollowHTML({ id: 'u2', name: 'Tom', handle: 'tom_lifts' }), fr2 = T.friendFollowHTML({ id: 'u3', name: 'Inès', handle: '' });
+  expect([fr.includes('@tom_lifts'), fr.includes('Abonné'), fr2.includes('pas de profil public'), fr2.includes('pub-follow')], [true, true, true, false], 'fiche d\'un ami : suivre s\'il est public');
+  expect(T.cloudFriendList('me', [{ a: 'me', b: 'u2', status: 'accepted' }], [{ id: 'u2', name: 'Tom', pub: true, handle: 'tom_lifts' }], []).map((f) => f.handle), ['tom_lifts'], 'nom public d\'un ami lu avec son profil');
+  T.PUB.following = null;
   T.PUB_PHOTOS.clear(); T.S.settings.profile = prof; T.MOD.admin = null;
   cloudReset();
 });

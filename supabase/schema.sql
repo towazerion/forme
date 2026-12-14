@@ -1368,3 +1368,12 @@ revoke execute on function public.is_admin(), public.report_item(text, bigint, u
 grant execute on function public.is_admin(), public.report_item(text, bigint, uuid, text), public.public_profile(uuid), public.my_follows(),
   public.mod_queue(), public.mod_action(bigint, text), public.public_extras(bigint[]), public.add_comment(bigint, text),
   public.set_public(boolean, boolean, text, boolean) to authenticated;
+
+-- =========================================================
+-- v0.9.52 : miniature des photos de séance (« <u>_t.jpg », ~480 px) : lisible par les mêmes personnes que la photo.
+-- =========================================================
+create or replace function public.can_read_photo(p_owner text, p_file text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.feed f where f.user_id::text = p_owner and f.data ->> 'u' = regexp_replace(split_part(p_file, '.', 1), '_t$', '')
+    and (public.sees_event(f.user_id, f.data) or public.sees_public(f.user_id, f.data)))
+$$;

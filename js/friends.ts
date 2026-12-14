@@ -8,7 +8,7 @@ import { mountLumi } from './fx.ts';
 import { lumi } from './home.ts';
 import { renderOnboard } from './main.ts';
 import { PDB, setPhotos } from './progress.ts';
-import { isPubEvent, modLineHTML, myPub, pubCheer, pubOn, pubSettingsHTML } from './public.ts';
+import { friendFollowHTML, isPubEvent, modLineHTML, myPub, pubCheer, pubForMe, pubOn, pubSettingsHTML, refreshFollowBtn } from './public.ts';
 import { emblem, rankOf } from './rank.ts';
 import { render } from './render.ts';
 import { CH_TYPES, activeDuel, addChallenge, appUrl, chGoal, chPeriodTxt, chVal, challengeState, cleanStr, isDay, myName, openShareLink, parseChallenge, readLink, social } from './social.ts';
@@ -218,11 +218,13 @@ export function openFriend(id) {
     <div class="me-stats fr-stats"><div><b>${+s.total || 0}</b><small>séances au total</small></div><div><b>${+s.bd || 0}</b><small>badges</small></div></div>
     ${idle == null || idle >= NUDGE_DAYS ? (nudgedToday(c).has(f.id) ? '<button class="plain block" disabled>Motivé aujourd\'hui</button>'
       : `<button class="tinted block with-ic fr-nudge-big" data-action="fr-nudge" data-id="${f.id}">${ic('bell')}Motiver ${esc(f.name)}</button>`) : ''}
+    ${friendFollowHTML(f)}
     ${friendExtrasHTML(f)}
     <p class="small muted" style="margin:12px 0">Seuls ces totaux sont partagés entre amis : jamais les charges, le poids, les repas ni le cycle.</p>
     <button class="plain block" data-action="fr-remove" data-id="${f.id}">Retirer de mes amis</button>
     <button class="plain block danger-text" data-action="fr-block" data-id="${f.id}">Bloquer et signaler</button>`;
   showSheet();
+  if (f.handle && pubForMe()) refreshFollowBtn(f.id);
 }
 
 /* =========================================================
