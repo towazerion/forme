@@ -52,7 +52,23 @@ export function trainingKcal(p, weight) {
   const week = metKcalNet(LIFT_MET, weight, m.liftMin) * m.lift + m.cardio.reduce((t, c) => t + cardioKcalAvg(c, weight), 0);
   return Math.round(week / 7);
 }
-/** rate (facultatif) : kg par mois visés ; les calories suivent alors ce rythme plutôt que l'écart standard de l'objectif. */
+/** Bornes des calories (v0.9.19).
+    soft : la zone conseillée (déficit ≤ 750 kcal et jamais sous 1,1 × le métabolisme de base ; surplus de +150 à +500).
+    hard : la butée, au-delà de laquelle Forme ne suit plus, même si on le demande (déficit ≤ 1 000 kcal, jamais sous
+    0,9 × le métabolisme de base ni sous 1 200 kcal pour une femme, 1 500 pour un homme ; surplus ≤ +1 000).
+    Entre les deux : possible, avec un avertissement. */
+export const KCAL = { def: 750, defMax: 1000, surMin: 150, sur: 500, surMax: 1000 };
+export function kcalBounds(dir, tdee, b, sex) {
+  if (dir > 0) return { soft: { lo: tdee + KCAL.surMin, hi: tdee + KCAL.sur }, hard: { lo: tdee, hi: tdee + KCAL.surMax } };
+  if (dir < 0) {
+    const hardLo = Math.max(tdee - KCAL.defMax, b ? b * 0.9 : 0, sex === 'm' ? 1500 : sex === 'f' ? 1200 : 1350);
+    return { soft: { lo: Math.max(tdee - KCAL.def, b ? b * 1.1 : 1200, hardLo), hi: Infinity }, hard: { lo: hardLo, hi: Infinity } };
+  }
+  return { soft: { lo: 0, hi: Infinity }, hard: { lo: 0, hi: Infinity } };
+}
+/** rate (facultatif) : kg par mois visés ; les calories suivent alors ce rythme plutôt que l'écart standard de l'objectif.
+    Sans rythme choisi : la zone conseillée. Avec un rythme : jusqu'à la butée ; zone = 'ok' | 'warn' (hors conseil) | 'max' (à la butée),
+    capped = le rythme demandé irait au-delà de la butée. */
 export function nutritionFor(p, weight, rate = null) {
   const g = GOALS[p.goal] || GOALS.muscle;
   const b = bmr(p, weight), pal = (DAILY[p.daily] || DAILY.sit).pal, train = trainingKcal(p, weight);
@@ -63,12 +79,16 @@ export function nutritionFor(p, weight, rate = null) {
     // perdre : ~7 700 kcal par kilo de gras · prendre : ~350 kcal par jour pour 1 kg par mois (muscle et un peu de gras)
     kcal = g.dir < 0 ? tdee - Math.abs(rate) * 7700 / 30.4 : tdee + Math.abs(rate) * 350;
   }
-  if (g.dir > 0) kcal = Math.min(Math.max(kcal, tdee + 150), tdee + 500);   // un vrai surplus, sans en faire du gras
-  const floor = b ? b * 1.1 : 1200;
-  if (g.dir < 0) kcal = Math.max(kcal, tdee - 750, floor);    // jamais sous le métabolisme de base
+  const B = kcalBounds(g.dir, tdee, b, p.sex), lim = rate != null && g.dir !== 0 ? B.hard : B.soft;
+  const raw = kcal, capped = lim === B.hard && (g.dir < 0 ? raw < B.hard.lo - 25 : raw > B.hard.hi + 25);   // seul le côté risqué bloque
+  kcal = Math.min(Math.max(kcal, lim.lo), lim.hi);
   kcal = roundTo(kcal, 50);
-  if (g.dir < 0 && kcal < floor) kcal += 50;                  // l'arrondi ne doit pas passer sous le plancher
-  return { kcal, protein: roundTo(weight * g.prot, 5), tdee: Math.round(tdee), bmr: b ? Math.round(b) : null, train, pal };
+  if (kcal < lim.lo) kcal += 50;                              // l'arrondi ne doit pas passer sous le plancher
+  if (kcal > lim.hi) kcal -= 50;
+  const atMax = lim === B.hard && (g.dir < 0 ? kcal < B.hard.lo + 50 : kcal > B.hard.hi - 50);
+  const zone = g.dir === 0 ? 'ok' : atMax ? 'max' : (g.dir < 0 ? kcal < B.soft.lo - 25 : kcal > B.soft.hi + 25) ? 'warn' : 'ok';
+  return { kcal, protein: roundTo(weight * g.prot, 5), tdee: Math.round(tdee), bmr: b ? Math.round(b) : null, train, pal, zone, capped, dir: g.dir,
+    lo: Math.ceil(B.hard.lo / 50) * 50, hi: B.hard.hi === Infinity ? null : Math.floor(B.hard.hi / 50) * 50 };
 }
 /** Objectif de poids proposé : rythme réaliste selon l'objectif, le niveau, l'âge et le sexe, sur « months » mois. */
 export function weightGoalFor(p, weight, months = 6) {

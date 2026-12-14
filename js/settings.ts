@@ -40,14 +40,17 @@ VIEWS.settings = () => {
   // Mon plan : l'objectif, les chiffres du jour, le calcul conseillé, l'activité de la journée
   const adv = advisedNutrition(pf), end = plan[plan.length - 1];
   const off = adv && Math.abs(adv.kcal - st.kcal) >= 100;
+  // objectif saisi à la main au-delà de la butée (plan.ts › kcalBounds) : permis, mais signalé en rouge
+  const unsafe = adv && adv.dir !== 0 && (st.kcal < adv.lo || (adv.hi != null && st.kcal > adv.hi));
   const planCard = `<div class="card plan-card">
     <div class="chips goal-chips">${Object.entries<any>(GOALS).map(([k, g]) => `<button class="chip ${pf.goal === k ? 'on' : ''}" data-action="goal-set" data-g="${k}">${ic(g.icon)}${g.short}</button>`).join('')}</div>
     <p class="small muted" style="margin:8px 0 12px">${esc(G.desc)}</p>
     <div class="plan-tiles">
-      <div><b>${st.kcal.toLocaleString('fr-FR')}</b><small>kcal / jour</small></div>
+      <div class="ob-kcal ${unsafe ? 'max' : ''}"><b>${unsafe ? ic('lock') : ''}${st.kcal.toLocaleString('fr-FR')}</b><small>kcal / jour</small></div>
       <div><b>${st.protein} g</b><small>protéines</small></div>
       <div><b>${end ? kg(end.kg) : '–'}<i>kg</i></b><small>${end ? `vers le ${fmtDate(end.date, { day: 'numeric', month: 'short' })}` : 'objectif'}</small></div>
     </div>
+    ${unsafe ? `<p class="ob-limit max">${ic('info')}<span><b>Au-delà de la limite de Forme.</b> ${st.kcal < adv.lo ? `Sous ${adv.lo.toLocaleString('fr-FR')} kcal par jour, tu perdrais surtout du muscle et de l'énergie.` : `Au-delà de ${adv.hi.toLocaleString('fr-FR')} kcal par jour, c'est surtout du gras.`} Pour un objectif aussi poussé, parles-en à un professionnel de santé.</span></p>` : ''}
     ${adv ? `<div class="note ${off ? 'warn' : 'info'} plan-why">${off ? `<b>Calcul conseillé : ${adv.kcal.toLocaleString('fr-FR')} kcal</b> (${adv.kcal > st.kcal ? '+' : '−'}${Math.abs(adv.kcal - st.kcal).toLocaleString('fr-FR')} par rapport à ton objectif actuel). ` : ''}${esc(kcalWhy(adv, G))}</div>
       ${off ? `<button class="tinted block" style="margin-top:8px" data-action="kcal-advised">Appliquer ${adv.kcal.toLocaleString('fr-FR')} kcal · ${adv.protein} g</button>` : ''}` : ''}
     <div class="plan-lab">Ta journée, hors sport</div>

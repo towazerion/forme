@@ -2488,3 +2488,21 @@ button.card.duel { display: block; width: 100%; text-align: center; padding: 16p
 .cl-sent .ic { width: 15px; height: 15px; }
 .cy-acts .cy-undo { color: var(--muted); }
 button.plain.cy-undo-late { display: block; margin: 4px 0 0 auto; padding: 6px 2px; min-height: 0; font-size: 12.5px; font-weight: 500; color: var(--muted); text-decoration: underline; text-underline-offset: 2px; text-align: right; }
+
+/* v0.9.19 : calories hors conseil (orange) et à la butée (rouge, verrou, secousse quand on insiste) */
+.ob-kcal.warn b { color: #f5a524; }
+.ob-kcal.max b { color: #ff5a5f; display: flex; align-items: center; justify-content: center; gap: 4px; }
+.ob-kcal.max b .ic { width: 15px; height: 15px; }
+.ob-kcal.max { box-shadow: inset 0 0 0 1.5px rgba(255, 90, 95, .55); }
+.ob-step .icon.stuck { opacity: .35; }
+.bump { animation: ob-shake .42s cubic-bezier(.36, .07, .19, .97); }
+@keyframes ob-shake { 0%, 100% { transform: none; } 18% { transform: translateX(-6px); } 36% { transform: translateX(6px); } 54% { transform: translateX(-4px); } 72% { transform: translateX(3px); } }
+@media (prefers-reduced-motion: reduce) { .bump { animation: none; } }
+.ob-limit { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0 0; padding: 10px 12px; border-radius: 14px; font-size: 13.5px; line-height: 1.4; }
+.ob-limit .ic { flex: none; width: 17px; height: 17px; margin-top: 1px; }
+.ob-limit.warn { background: rgba(245, 165, 36, .12); color: #f5c06a; }
+.ob-limit.max { background: rgba(255, 90, 95, .13); color: #ff8a8d; }
+html:not(.dark) .ob-limit.warn { color: #9a5b00; }
+html:not(.dark) .ob-limit.max { color: #b4232a; }
+html:not(.dark) .ob-kcal.warn b { color: #b86e00; }
+html:not(.dark) .ob-kcal.max b { color: #d42f36; }

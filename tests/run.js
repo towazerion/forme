@@ -706,6 +706,29 @@ test('programme : force = séries courtes sur les gros mouvements ; débutant = 
   const nw = T.buildProgram({ ...T.defaultProfile(), goal: 'muscle', equip: 'bw', level: 'new', days: 3, minutes: 45 });
   expect(nw.flatMap((t) => t.exercises).some((x) => /pistol|sauté|nordic/i.test(x.name)), false);
 });
+test('calories : zone conseillée, zone avec avertissement, butée qui bloque (v0.9.19)', () => {
+  const p = { ...T.defaultProfile(), sex: 'm', age: 25, height: 178, days: 4 }, f = { ...p, goal: 'fat' }, m = { ...p, goal: 'muscle' };
+  const z = (pp, r) => { const n = T.nutritionFor(pp, 70, r); return [n.zone, n.capped]; };
+  expect(z(f, -1), ['ok', false], 'sèche raisonnable :');
+  expect(T.nutritionFor(f, 70, -3.2).zone, 'warn', 'déficit au-delà de 750 :');
+  const hard = T.nutritionFor(f, 70, -8);
+  expect([hard.zone, hard.capped, hard.kcal, hard.kcal >= hard.tdee - 1000, hard.kcal >= 1500], ['max', true, hard.lo, true, true], 'butée :');
+  expect(z(m, 1.6), ['warn', false], 'surplus au-delà de 500 :');
+  expect([T.nutritionFor(m, 70, 5).zone, T.nutritionFor(m, 70, 5).capped, T.nutritionFor(m, 70, 5).kcal <= T.nutritionFor(m, 70, 5).tdee + 1000], ['max', true, true]);
+  expect(z(m, 0.1), ['ok', false], 'petit surplus : jamais bloqué');
+  expect(T.nutritionFor({ ...p, goal: 'fit' }, 70, -5).zone, 'ok', 'rester en forme : pas de butée');
+  // femme petite : jamais sous 1 200 kcal
+  const sm = T.nutritionFor({ ...T.defaultProfile(), sex: 'f', age: 30, height: 155, days: 2, goal: 'fat' }, 48, -6);
+  expect([sm.kcal >= 1200, sm.zone], [true, 'max']);
+  // démarrage : le bouton qui irait au-delà est grisé, l'appuyer ne bouge pas l'objectif
+  T.UI.obP = { ...T.obDraft(), goal: 'fat', sex: 'm', age: 25, height: 178, weight: 70, months: 3, goalKg: 70 };
+  for (let i = 0; i < 80; i++) T.ACTIONS['ob-goalkg']({ dataset: { d: '-0.5' } });
+  const kgAt = T.UI.obP.goalKg;
+  expect(kgAt > 55 && T.nutritionFor(T.obProfile(T.UI.obP), 70, (kgAt - 70) / 3).capped, false, 'arrêté juste avant la butée :');
+  const html = T.obStepHTML('plan', T.UI.obP);
+  expect(['ob-kcal max', 'Limite atteinte', 'stuck'].map((x) => html.includes(x)), [true, true, true]);
+  T.UI.obP = null;
+});
 test('nutrition : surplus en prise de muscle, déficit borné en sèche, protéines par kilo', () => {
   const p = { ...T.defaultProfile(), sex: 'm', age: 25, height: 178, days: 4 };
   const m = T.nutritionFor({ ...p, goal: 'muscle' }, 70), f = T.nutritionFor({ ...p, goal: 'fat' }, 70), k = T.nutritionFor({ ...p, goal: 'fit' }, 70);
@@ -717,8 +740,9 @@ test('nutrition : surplus en prise de muscle, déficit borné en sèche, protéi
   expect(T.nutritionFor({ ...T.defaultProfile(), goal: 'muscle' }, 70).kcal, 2450, 'sans âge ni taille : repère par kilo');
   // les calories suivent le rythme de poids choisi : plus on veut perdre vite, moins on mange ; bornes gardées
   const slow = T.nutritionFor({ ...p, goal: 'fat' }, 70, -1), fast = T.nutritionFor({ ...p, goal: 'fat' }, 70, -3);
-  expect([slow.kcal > fast.kcal, slow.kcal, fast.kcal >= Math.round(fast.bmr * 1.1)], [true, 2200, true]);
-  expect([T.nutritionFor({ ...p, goal: 'muscle' }, 70, 0.5).kcal, T.nutritionFor({ ...p, goal: 'muscle' }, 70, 1.5).kcal], [2650, 2950]);   // surplus plafonné à +500
+  expect([slow.kcal > fast.kcal, slow.kcal, fast.kcal >= Math.round(fast.bmr * 0.9), fast.kcal >= 1500], [true, 2200, true, true]);
+  expect([T.nutritionFor({ ...p, goal: 'muscle' }, 70, 0.5).kcal, T.nutritionFor({ ...p, goal: 'muscle' }, 70, 1.5).kcal], [2650, 3000]);   // au-delà de +500 : possible, avec avertissement
+
   // une journée debout ou physique dépense plus
   expect(T.nutritionFor({ ...p, goal: 'fit', daily: 'active' }, 70).kcal > T.nutritionFor({ ...p, goal: 'fit', daily: 'mixed' }, 70).kcal && T.nutritionFor({ ...p, goal: 'fit', daily: 'mixed' }, 70).kcal > k.kcal, true, 'activité de la journée');
 });
