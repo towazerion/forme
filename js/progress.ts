@@ -5,6 +5,7 @@ import { $, S, UI, addDays, avg7, daysBetween, dk, esc, fmtDate, fmtMin, foodSta
 import { PHASES, cycleDay, cycleTracks, cycleUsual, cycleWater } from './cycle.ts';
 import { glassSlot } from './home.ts';
 import { mamaGainNote } from './mama.ts';
+import { emblem, rankNext, rankOf, rankState } from './rank.ts';
 import { chart, render } from './render.ts';
 import { bestE1rm, bestWeight, e1rm, recoveryCard } from './session.ts';
 import { activityGrid, fmtTons, monthCard, muscleVolumeCard, sessionRecords, sessionSets, sessionVolume, weekStreak } from './stats.ts';
@@ -23,14 +24,22 @@ VIEWS.progress = () => {
   return seg + `<div class="ptab-body">${tab === 'strength' ? strengthTab() : tab === 'body' ? bodyTab() : activityTab()}</div>`;
 };
 
+/** v0.9.32 : le rang vit dans Progrès (en haut d'Activité) ; le Profil n'en garde qu'une petite ligne. */
+export function rankCard() {
+  const R = rankState(), r = rankOf(R.lp), nx = rankNext(R), pct = r.span ? Math.round((r.lpIn / r.span) * 100) : 100;
+  return `<button class="card p-rank-card" data-action="rank-open" aria-label="Voir mon rang">${emblem(r.t, 60, '', r.div)}
+    <span class="grow"><span class="sub">Rang · saison ${R.n}</span><b>${r.label}</b><span class="bar"><i style="width:${pct}%"></i></span>
+      <span class="small muted">${nx.next ? `encore ${nx.sessions} séance${nx.sessions > 1 ? 's' : ''} pour ${nx.next}` : 'tout en haut'}</span></span>${ic('chevR', 'chev')}</button>`;
+}
+
 export function activityTab() {
   const ws = weekStreak();
   // nouvel utilisateur : un mot d'accueil plutôt qu'un mur de zéros (les badges montrent déjà ce qui l'attend)
-  if (!S.sessions.length) return `<div class="card empty-hero">${glassSlot('empty', 'empty-obj')}<h2>Ton activité s'affichera ici</h2>
+  if (!S.sessions.length) return `${rankCard()}<div class="card empty-hero">${glassSlot('empty', 'empty-obj')}<h2>Ton activité s'affichera ici</h2>
     <p class="small muted">Régularité, bilan de la semaine et du mois, historique : tout se remplit dès ta première séance.</p>
     <button class="primary block with-ic" data-action="goto" data-tab="home">${ic('play')}Voir ma séance du jour</button></div>`;
   // le calendrier d'abord : c'est la vue la plus parlante (régularité d'un coup d'œil)
-  return `<div class="card">
+  return `${rankCard()}<div class="card">
     <div class="row between" style="margin-bottom:12px"><h2>Régularité</h2>${ws ? `<span class="pill green with-ic">${ic('flame')}${ws} sem. d'affilée</span>` : ''}</div>
     ${activityGrid()}
     <div class="ag-legend small muted"><span><i></i>repos</span><span><i class="l1"></i>séance</span><span><i class="l2"></i>2 séances</span></div>

@@ -2564,3 +2564,17 @@ button.primary:active, button.primary.pressed { filter: none; }
 .plan-head .chev.open { transform: rotate(90deg); }
 .plan-card:not(.shut) .plan-head { margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--sep); }
 .plan-head small.plan-off { color: var(--orange-ink, #ff9f0a); font-weight: 600; }
+
+/* v0.9.32 : Programme replié, rang en haut de Progrès (petite ligne dans le Profil), sous-titre dans un groupe de réglages */
+.prog-card.shut, .plan-card.shut { padding-top: 16px; padding-bottom: 16px; }
+.prog-card:not(.shut) .plan-head { margin-bottom: 6px; padding-bottom: 12px; border-bottom: 1px solid var(--sep); }
+.me-rank.small-rank { padding: 8px 12px; gap: 10px; }
+.me-rank.small-rank .emblem { width: 34px; height: 34px; }
+.me-rank.small-rank .p-rank { font-size: 15.5px; }
+.p-rank-card { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; color: var(--text); }
+.p-rank-card .emblem { width: 60px; height: 60px; flex: none; }
+.p-rank-card .grow { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+.p-rank-card b { font-size: 20px; letter-spacing: -.02em; }
+.p-rank-card .bar { height: 5px; margin: 3px 0 2px; }
+.p-rank-card .chev { width: 18px; height: 18px; color: var(--faint); flex: none; margin: 0; }
+.set-sub { margin: 18px 0 8px; padding-top: 14px; border-top: 1px solid var(--sep); font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }

@@ -479,7 +479,8 @@ export function syncLine() {
   const o = cloudState(), at = o.syncAt || o.backupAt;
   return `<div class="acc-line" style="margin-top:8px"><span class="grow"><b>Synchronisation</b><small class="muted">${at ? agoTxt(at) : 'pas encore faite'}${o.backupErr ? ` · ${esc(cloudMsg({ code: o.backupErr }))}` : ''}</small></span><button class="tinted mini" data-action="acc-backup">Synchroniser</button></div>`;
 }
-export function accountHTML() {
+/** extra : le bloc « Tes données » (v0.9.32), placé avant la déconnexion et la suppression du compte */
+export function accountHTML(extra = '') {
   if (!cloudUser()) return `<p class="small muted" style="margin-bottom:10px">Un compte sauvegarde tes données et te permet de t'entraîner avec tes amis. Sans compte, tout reste sur ce téléphone.</p>
     <button class="primary block" data-action="fr-signin">Créer mon compte ou me connecter</button>
     <a class="small acc-privacy" href="confidentialite.html" target="_blank" rel="noopener">Règles de confidentialité</a>`;
@@ -493,9 +494,10 @@ export function accountHTML() {
     <label class="switch-row" style="margin-top:8px"><span><b>Publier mes moments</b><small>Nouveau rang, séries de semaines : une ligne dans le fil de tes amis.</small></span><input type="checkbox" class="switch" data-cloud="moments" ${momentsOn() ? 'checked' : ''}></label>
     <label class="switch-row" style="margin-top:8px"><span><b>Proposer une photo après la séance</b><small>Facultative, vue seulement par tes amis.</small></span><input type="checkbox" class="switch" data-cloud="photo" ${S.settings.feedPhoto !== false ? 'checked' : ''}></label>
     ${syncLine()}
-    <p class="small muted">Tes données vivent sur ton compte (serveur en Europe), photos comprises : chaque appareil connecté voit les mêmes. Détail dans Réglages › Données.</p>
+    <p class="small muted">Tes données vivent sur ton compte (serveur en Europe), photos comprises : chaque appareil connecté voit les mêmes.</p>
     ${hasSecret() || healthOk() !== null ? `<label class="switch-row" style="margin-top:8px"><span><b>Sauvegarder mon cycle</b><small>Données de santé : jamais montrées à tes amis.</small></span><input type="checkbox" class="switch" data-cloud="health" ${healthOk() ? 'checked' : ''}></label>` : ''}
     ${o.vaultLocked ? '<button class="tinted block" data-action="rc-enter" style="margin-top:8px">Entrer mon ancien code de récupération</button>' : ''}
+    ${extra}
     <a class="small acc-privacy" href="confidentialite.html" target="_blank" rel="noopener">Règles de confidentialité</a>
     <button class="plain block" data-action="acc-out" style="margin-top:8px">Me déconnecter</button>
     <button class="plain block danger-text" data-action="acc-del">Supprimer mon compte</button>`;

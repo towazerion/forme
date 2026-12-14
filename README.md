@@ -193,10 +193,10 @@ Séance (muscu ou cardio), défi, promotion de rang, palier de série, bilan du 
 
 ### Profil (ancien onglet Réglages)
 Depuis la v0.9.31, ce n'est plus un onglet : on l'ouvre en touchant l'avatar en haut à droite de chaque écran (à côté de la cloche), et « Retour » ramène à l'onglet d'où l'on vient. La barre du bas garde 4 onglets : Accueil, Nutrition, Progrès, Amis. De haut en bas :
-- **Toi** : Lumi, ton prénom, ton objectif et ton niveau ; le rang (il ouvre l'écran du rang) ; trois chiffres (séances, jours d'affilée, badges : un appui déplie les 15 badges).
+- **Toi** : Lumi, ton prénom, ton objectif et ton niveau ; le rang sur une petite ligne (il ouvre l'écran du rang ; depuis la v0.9.32 la carte complète du rang est en haut de Progrès › Activité) ; trois chiffres (séances, jours d'affilée, badges : un appui déplie les 15 badges).
 - **Mon plan** : replié sur une ligne (objectif, calories, protéines, séances par semaine, poids visé) ; un appui le déplie : l'objectif en 4 puces, les chiffres (calories, protéines, poids visé et sa date), le calcul expliqué, et un bouton pour appliquer le calcul conseillé quand l'objectif de calories s'en écarte de 100 kcal ou plus ; la journée hors sport (assis, debout, physique) ; « Refaire mon programme ».
-- **Programme**, puis **Amis et défis** en une seule carte (défis, amis, carte profil, bilan du mois, « J'ai un lien »).
-- **Réglages** repliés (Objectif à la main, Général, Rappels, Données ; un seul ouvert à la fois, chacun résumé sur sa ligne).
+- **Programme** replié sur une ligne (nombre de séances et leurs noms ; un appui affiche les séances et « + Nouvelle séance »), puis **Amis et défis** en une seule carte (défis, amis, carte profil, bilan du mois, « J'ai un lien »).
+- **Réglages** repliés (Objectif à la main, Général, Cycle menstruel, Compte et données, Rappels ; avec un compte, « Compte et données » regroupe le compte, la synchro, où sont tes données et le fichier de sauvegarde ; sans compte, il reste « Données » ; un seul ouvert à la fois, chacun résumé sur sa ligne).
 
 C'est le seul endroit où l'on modifie quelque chose :
 - programme et fourchettes de reps. Dans une séance, chaque exercice tient sur une ligne (nom et résumé) ; on le touche pour le déplier, le régler, le monter, le descendre ou le retirer. « + Nouvelle séance » part d'un modèle (Push, Pull, Legs, Upper, Lower, Full body) ou d'une séance vide ; « Ajouter un exercice » ouvre la liste par muscle avec icônes et recherche, avec les charges déjà connues ;

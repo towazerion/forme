@@ -542,6 +542,17 @@ test('Réglages : résumé d\'un exercice, un seul déplié à la fois, objectif
   T.UI.setOpen = null;
   if (!st.includes('<span>Objectif</span>') || st.includes('<span>Étape</span>')) throw new Error('libellés de l\'objectif de poids');
 });
+test('v0.9.32 : Programme replié, rang en haut de Progrès et petit dans le Profil', () => {
+  T.UI.progOpen = false; T.UI.editTpl = null;
+  const shut = T.VIEWS.settings();
+  expect(shut.includes('data-action="edit-tpl"'), false, 'séances cachées tant que Programme est replié');
+  expect(shut.includes('small-rank'), true, 'petite ligne du rang dans le Profil');
+  T.UI.progOpen = true; const open = T.VIEWS.settings(); T.UI.progOpen = false;
+  expect(open.includes('data-action="edit-tpl"') && open.includes('t-add'), true, 'séances et « + Nouvelle séance » une fois déplié');
+  expect(T.rankCard().includes('rank-open'), true, 'carte du rang dans Progrès');
+  expect(T.activityTab().startsWith(T.rankCard()), true, 'le rang est en haut d\'Activité');
+});
+
 test('Profil : identité et rang, mon plan, programme, amis visibles ; badges dépliables ; réglages repliés (un seul ouvert)', () => {
   T.UI.setOpen = null; T.UI.badgesAll = false;
   T.UI.planOpen = false;

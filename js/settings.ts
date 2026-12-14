@@ -6,7 +6,7 @@ import { cycleSettingsHTML, cycleSummary } from './cycle.ts';
 import { accountHTML, accountSummary, agoTxt, syncLine } from './friends.ts';
 import { lumi } from './home.ts';
 import { DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, kcalWhy, profileOf } from './plan.ts';
-import { emblem, rankNext, rankOf, rankState } from './rank.ts';
+import { emblem, rankOf, rankState } from './rank.ts';
 import { streak } from './session.ts';
 import { appUrl } from './social.ts';
 import { BADGES, badgeDone, badgesCard } from './stats.ts';
@@ -21,7 +21,6 @@ VIEWS.settings = () => {
   const st = S.settings;
   if (UI.editTpl) return editTplView(tplById(UI.editTpl));
   const R = rankState(), r = rankOf(R.lp), sk = streak();
-  const pct = r.span ? Math.round((r.lpIn / r.span) * 100) : 100;
   const plan = [...st.plan].sort((x, y) => x.date.localeCompare(y.date));
   // réglages rangés par thème, repliés : on n'ouvre que celui dont on a besoin
   const group = (k, icon, title, summary, body) => { const open = UI.setOpen === k; return `<div class="set-g ${open ? 'open' : ''}">
@@ -87,10 +86,8 @@ VIEWS.settings = () => {
   <div class="card me-card">
     <div class="me-top"><span class="me-lumi">${lumi('happy', 58)}</span>
       <span class="grow"><b class="me-name">${esc(st.name || 'Toi')}</b><small>${esc(G.name)} · ${esc(LEVELS[pf.level]?.name || 'Débutant')}</small></span></div>
-    <button class="me-rank" data-action="rank-open" aria-label="Voir mon rang">${emblem(r.t, 52, '', r.div)}
-      <span class="grow"><span class="sub">Rang · saison ${R.n}</span><b class="p-rank">${r.label}</b>
-        <span class="bar"><i style="width:${pct}%"></i></span>
-        <span class="small muted">${rankNext(R).next ? `encore ${rankNext(R).sessions} séance${rankNext(R).sessions > 1 ? 's' : ''} pour ${rankNext(R).next}` : 'tout en haut'}</span></span>${ic('chevR', 'chev')}</button>
+    <button class="me-rank small-rank" data-action="rank-open" aria-label="Voir mon rang">${emblem(r.t, 34, '', r.div)}
+      <span class="grow"><b class="p-rank">${r.label}</b><span class="small muted">saison ${R.n} · détail dans Progrès</span></span>${ic('chevR', 'chev')}</button>
     <div class="me-stats">
       <div><b>${nSess}</b><small>séance${nSess > 1 ? 's' : ''}</small></div>
       <div><b>${sk.n}</b><small>semaine${sk.n > 1 ? 's' : ''} d'affilée</small></div>
@@ -101,20 +98,22 @@ VIEWS.settings = () => {
   <div class="section-label">Mon plan</div>
   ${planCard}
   <div class="section-label">Programme</div>
-  <div class="card list">
-    ${S.templates.map((t) => `<button class="ex-row" data-action="edit-tpl" data-id="${t.id}"><span class="grow"><b>${t.emergency ? ic('zap', 'zap') : ''}${esc(t.name)}</b><br>
+  <div class="card list prog-card ${UI.progOpen ? '' : 'shut'}">
+    <button class="plan-head" data-action="more" data-k="progOpen" aria-expanded="${!!UI.progOpen}">${ic('calendar')}
+      <span class="grow"><b>${S.templates.length} séance${S.templates.length > 1 ? 's' : ''}</b><small>${esc(S.templates.map((t) => t.name).join(' · '))}</small></span>${ic('chevR', UI.progOpen ? 'chev open' : 'chev')}</button>
+    ${!UI.progOpen ? '' : S.templates.map((t) => `<button class="ex-row" data-action="edit-tpl" data-id="${t.id}"><span class="grow"><b>${t.emergency ? ic('zap', 'zap') : ''}${esc(t.name)}</b><br>
       <span class="small muted">${t.cardio ? `cardio · ${stageLabel(t.cardio)} · ${tplDuration(t)} min` : t.exercises.length ? `${t.exercises.length} exercices` : 'à construire'}${t.rotation ? ' · rotation' : t.emergency ? ' · secours' : ''}</span>
       ${t.cardio ? `<span class="mrow"><span class="cd-ic sm">${ic(CARDIO[trackOf(t.cardio.track).act].icon)}</span></span>` : `<span class="mrow">${[...new Set<any>(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))].map((g) => muscleBadge(g, 22)).join('')}</span>`}</span>${ic('chevR', 'chev')}</button>`).join('')}
-    <button class="plain block" data-action="t-add" style="margin-top:8px">+ Nouvelle séance</button>
+    ${UI.progOpen ? '<button class="plain block" data-action="t-add" style="margin-top:8px">+ Nouvelle séance</button>' : ''}
   </div>
   <div class="section-label">Réglages</div>
   <div class="card list set-groups">
     ${group('goal', 'target', 'Objectif à la main', `${kg(plan[0]?.kg)} → ${kg(plan[plan.length - 1]?.kg)} kg · ${st.kcal} kcal · ${st.protein} g`, goal)}
     ${group('general', 'settings', 'Général', `${esc(st.name || 'Sans prénom')} · ${st.perWeek} séances / sem.`, general)}
     ${group('cycle', 'drop', 'Cycle menstruel', esc(cycleSummary()), cycleSettingsHTML())}
-    ${cloudOn() ? group('account', 'users', 'Compte et sauvegarde', accountSummary(), accountHTML()) : ''}
+    ${cloudOn() ? group('account', 'users', 'Compte et données', accountSummary(), accountHTML(`<div class="set-sub">Tes données</div>${dataHTML(true)}`)) : ''}
     ${group('remind', 'bell', 'Rappels', nDays ? `${nDays} jour${nDays > 1 ? 's' : ''} · ${esc(remindCfg().time)}` : 'aucun jour choisi', remind)}
-    ${group('data', 'database', 'Données', dataSummary(), data)}
+    ${cloudOn() ? '' : group('data', 'database', 'Données', dataSummary(), data)}
   </div>
   <div class="app-version"><span>Forme v${APP_VERSION}</span><button class="tinted" data-action="force-update">${ic('history')}Mettre à jour</button></div>
   <input type="file" id="import-file" accept="application/json,.json" hidden>`;
@@ -130,22 +129,23 @@ export function dataSummary() {
   if (cloudUser()) { const o = cloudState(), at = o.syncAt || o.backupAt; return at ? `sur ton compte · ${agoTxt(at)}` : 'sur ton compte'; }
   return S.lastBackup ? `sur ce téléphone · exporté le ${fmtDate(S.lastBackup, { day: 'numeric', month: 'long' })}` : 'sur ce téléphone · jamais exporté';
 }
-export function dataHTML() {
+/** inAccount : affiché sous le compte (v0.9.32, groupe « Compte et données ») : sans redire la synchro ni « Créer un compte » */
+export function dataHTML(inAccount = false) {
   const file = `<p class="small muted" style="margin:14px 0 8px">Fichier : une copie complète (photos comprises), à garder où tu veux. Importer un fichier remplace les données${cloudUser() ? ', ici et sur ton compte' : ''}.</p>
     <div class="grid3"><button data-action="export">Exporter</button><button data-action="import">Importer</button><button class="danger" data-action="reset">Effacer</button></div>`;
   if (!cloudUser()) {
     return `<p class="small muted" style="margin-bottom:12px">Sans compte, tout reste sur ce téléphone, photos comprises : rien n'est envoyé. Si tu le perds ou changes de téléphone, seul un fichier exporté permet de tout retrouver.</p>
-      ${cloudOn() ? '<button class="tinted block" data-action="fr-signin">Créer un compte : tout sera sauvegardé</button>' : ''}${file}`;
+      ${cloudOn() && !inAccount ? '<button class="tinted block" data-action="fr-signin">Créer un compte : tout sera sauvegardé</button>' : ''}${file}`;
   }
   const cy = hasSecret(), ok = S.settings.healthCloud === true;
   const online = ['Séances, programme et charges', 'Nutrition et repas', 'Pesées et mensurations', 'Sports en plus', 'Photos de progression', 'Réglages'];
   if (cy && ok) online.push('Cycle et grossesse (avec ton accord)');
   const here = ['La séance en cours, jusqu\'à ce que tu la valides'];
-  if (cy && !ok) here.push('Ton cycle : tu n\'as pas accepté de le sauvegarder (Réglages › Compte)');
+  if (cy && !ok) here.push(inAccount ? 'Ton cycle : « Sauvegarder mon cycle » est coupé, plus haut' : 'Ton cycle : tu n\'as pas accepté de le sauvegarder (Compte et données)');
   const li = (xs) => `<ul class="data-list">${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
-  return `<p class="small muted" style="margin-bottom:12px">Tes données vivent sur ton compte. Ce téléphone en garde une copie pour s'ouvrir tout de suite et marcher sans réseau ; chaque appareil connecté voit les mêmes données.</p>
+  return `${inAccount ? '' : `<p class="small muted" style="margin-bottom:12px">Tes données vivent sur ton compte. Ce téléphone en garde une copie pour s'ouvrir tout de suite et marcher sans réseau ; chaque appareil connecté voit les mêmes données.</p>`}
     <div class="data-where"><b>Sur ton compte</b>${li(online)}<b>Seulement sur ce téléphone</b>${li(here)}</div>
-    ${syncLine()}${file}`;
+    ${inAccount ? '' : syncLine()}${file}`;
 }
 
 export function remindCfg() {
