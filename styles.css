@@ -2507,5 +2507,5 @@ html:not(.dark) .ob-limit.max { color: #b4232a; }
 html:not(.dark) .ob-kcal.warn b { color: #b86e00; }
 html:not(.dark) .ob-kcal.max b { color: #d42f36; }
 /* v0.9.23 : à la butée, le rappel du réglage manuel se détache du reste du message */
-.ob-limit .ob-manual { display: block; margin-top: 8px; padding-top: 8px; border-top: 1px dashed currentColor; border-color: rgba(255, 255, 255, .18); color: #ece8f6; font-weight: 560; }
-html:not(.dark) .ob-limit .ob-manual { color: #2c2838; border-color: rgba(0, 0, 0, .15); }
+.ob-limit .ob-manual { display: block; margin-top: 8px; padding-top: 8px; border-top: 1px dashed rgba(255, 170, 100, .35); color: #ffad66; font-weight: 560; }
+html:not(.dark) .ob-limit .ob-manual { color: #a34d00; border-color: rgba(163, 77, 0, .3); }
