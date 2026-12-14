@@ -9,7 +9,7 @@ import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
      les retire s'il n'existe rien d'équivalent, et garde ceux qui la sollicitent un peu avec un repère :
      une gêne jusqu'à 3 sur 10, qui ne s'aggrave ni pendant ni le lendemain, est acceptable.
    · Malade : « au-dessus du cou » (séance douce possible) ou « tout le corps » (repos, pas de séance proposée).
-     Le rang se met en pause tout seul. Au bout de quelques jours sans mieux, l'app invite à consulter.
+     La série se met en pause toute seule. Au bout de quelques jours sans mieux, l'app invite à consulter.
      « Je vais mieux » : deux séances allégées (une série de moins, charges à 90 %) avant de reprendre.
    · Données de santé : elles restent sur ce téléphone (LOCAL_ONLY, js/sync.ts), jamais partagées ;
      la séance faite n'en dit rien.
@@ -194,7 +194,7 @@ export function careHTML() {
   </div>`;
 }
 
-/** Ouvre ou ferme la pause du rang au nom de la maladie (sans toucher à une pause posée à la main). */
+/** Ouvre ou ferme la pause de la série au nom de la maladie (sans toucher à une pause posée à la main). */
 function carePause(on) {
   const list = S.settings.rankPauses = (S.settings.rankPauses || []).slice(), today = dk(), open = list.find((p) => !p.e);
   if (on && !open) { list.push({ s: today, care: true }); return; }
@@ -219,7 +219,7 @@ export const ACTIONS_CARE = {
   'care-sick': (el) => {
     const c = care(); c.sick = { s: dk(), k: el.dataset.k }; c.after = 0;
     carePause(true); save(); buzz(10); closeSheet(); render();
-    toast(el.dataset.k === 'heavy' ? 'Repos. Rang en pause, soigne-toi bien' : 'Noté : on y va doucement');
+    toast(el.dataset.k === 'heavy' ? 'Repos. Série en pause, soigne-toi bien' : 'Noté : on y va doucement');
   },
   'care-better': () => {
     const c = care(), long = sickDays() >= 2;

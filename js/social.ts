@@ -4,9 +4,10 @@ import { cloudCache, cloudPushChallenge, cloudPut, cloudQueue, cloudState, cloud
 import { onlineClubInvite } from './clubs.ts';
 import { $, S, U, UI, addDays, daysBetween, dk, esc, fmtDate, fromKey, fromKg, kg, norm, round1, save, toKg, uid } from './core.ts';
 import { nameOf, onlineInvite, teamTotal } from './friends.ts';
+import { friendLv, levelForFriends, lvEmblem, lvLabel } from './level.ts';
 import { go } from './main.ts';
 import { qrSvg } from './qr.ts';
-import { countedActDays, emblem, rankOf, rankState } from './rank.ts';
+import { countedActDays } from './rank.ts';
 import { render } from './render.ts';
 import { bestE1rm, celebrate, e1rm } from './session.ts';
 import { shareMonth, shareProfile } from './share.ts';
@@ -29,7 +30,7 @@ export const packLink = (kind, arr) => `${appUrl()}#${kind}=${b64uEnc(JSON.strin
 export function readLink(text) {
   const m = /(?:^|[#?&\s])([dp])=([A-Za-z0-9_-]{8,4000})/.exec(String(text || '').trim());
   if (!m) return null;
-  try { const data = JSON.parse(b64uDec(m[2])); return Array.isArray(data) && data[0] === 1 ? { kind: m[1], data } : null; } catch (e) { return null; }
+  try { const data = JSON.parse(b64uDec(m[2])); return Array.isArray(data) && (data[0] === 1 || (m[1] === 'p' && data[0] === 2)) ? { kind: m[1], data } : null; } catch (e) { return null; }   // p, version 2 : résumé avec le niveau de force (v0.9.55)
 }
 /* Tout ce qui vient d'un lien est vérifié et borné avant d'entrer dans les données. */
 export const cleanStr = (s, max) => String(s ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, max);
@@ -243,16 +244,16 @@ export function profileSummary() {
   const names = [...new Set<any>(all.flatMap((s) => s.results.filter((r) => r.w && r.outcome !== 'skip').map((r) => r.name)))];
   const top = names.map((n) => [n, round1(toKg(bestE1rm(n)))]).filter((x) => x[1])   // en kg pour les amis, quelle que soit mon unité
    .sort((a, b) => b[1] - a[1]).slice(0, 6);
-  return { pid: social().pid, n: myName(), lp: rankState().lp, total: all.length, m28: all.filter((s) => s.date > addDays(today, -28)).length + countedActDays(addDays(today, -27), today).length,
+  return { pid: social().pid, n: myName(), lv: levelForFriends(), total: all.length, m28: all.filter((s) => s.date > addDays(today, -28)).length + countedActDays(addDays(today, -27), today).length,
     ws: weekStreak(), vol: round1(all.reduce((t, s) => t + sessionVolume(s), 0) / 1000), rec: all.reduce((t, s) => t + sessionRecords(s), 0), bd: earnedBadges().length, d: today, top,
     last: all.reduce((m, s) => (s.date > m ? s.date : m), '') || undefined };
 }
-export const profileLink = (p = profileSummary()) => packLink('p', [1, p.pid, p.n, p.lp, p.total, p.m28, p.ws, p.vol, p.rec, p.bd, p.d, p.top]);
+export const profileLink = (p = profileSummary()) => packLink('p', [2, p.pid, p.n, p.lv ?? -1, p.total, p.m28, p.ws, p.vol, p.rec, p.bd, p.d, p.top]);
 export function parseProfile(d) {
-  const [, pid, n, lp, total, m28, ws, vol, rec, bd, day, top] = d;
+  const [ver, pid, n, lv, total, m28, ws, vol, rec, bd, day, top] = d;
   if (!isId(pid) || !isDay(day)) return null;
   const num0 = (v, max) => cleanNum(v, 0, max) ?? 0;
-  return { pid, n: cleanStr(n, 20) || 'Un ami', lp: Math.round(num0(lp, 100000)), total: Math.round(num0(total, 100000)), m28: Math.round(num0(m28, 200)), ws: Math.round(num0(ws, 5000)),
+  return { pid, n: cleanStr(n, 20) || 'Un ami', lv: ver >= 2 ? friendLv(lv) : undefined, total: Math.round(num0(total, 100000)), m28: Math.round(num0(m28, 200)), ws: Math.round(num0(ws, 5000)),
     vol: num0(vol, 1e7), rec: Math.round(num0(rec, 100000)), bd: Math.round(num0(bd, 100)), d: day,
     top: (Array.isArray(top) ? top : []).slice(0, 8).map((x) => (Array.isArray(x) ? [cleanStr(x[0], 60), cleanNum(x[1], 0, 2000)] : [])).filter((x) => x[0] && x[1]) };
 }
@@ -260,7 +261,6 @@ export function parseProfile(d) {
 export function compareRows(me, fr) {
   const t = (v) => `${kg(v)} t`;
   return [
-    ['Points de rang', me.lp, fr.lp, `${me.lp}`, `${fr.lp}`],
     ['Séances (28 jours)', me.m28, fr.m28, `${me.m28}`, `${fr.m28}`],
     ['Semaines d\'affilée', me.ws, fr.ws, `${me.ws}`, `${fr.ws}`],
     ['Séances au total', me.total, fr.total, `${me.total}`, `${fr.total}`],
@@ -274,15 +274,14 @@ export function openCompare(fr, isNew = false) {
   const mine = new Map<any, any>(me.top.map(([n, v]) => [norm(n), v]));
   // exercices en commun d'abord (même nom), puis ses autres exercices
   const lifts = [...fr.top].sort((a, b) => (mine.has(norm(b[0])) ? 1 : 0) - (mine.has(norm(a[0])) ? 1 : 0)).slice(0, 6);
-  const rm = rankOf(me.lp), rf = rankOf(fr.lp);
   const cell = (txt, win) => `<b class="${win ? 'win' : ''}">${txt}</b>`;
   const known = social().friends.some((f) => f.pid === fr.pid);
   const wins = rows.filter((r) => r[1] > r[2]).length, losses = rows.filter((r) => r[1] < r[2]).length;
   $('#sheet-title').textContent = `Toi et ${fr.n}`;
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin-top:2px">Résumé du ${fmtDate(fr.d, { day: 'numeric', month: 'long' })}</p>
-    <div class="cmp-head"><div>${emblem(rm.t, 76, '', rm.div)}<b>Toi</b><span class="small muted">${rm.label}</span></div>
+    <div class="cmp-head"><div>${lvEmblem(me.lv, 76)}<b>Toi</b><span class="small muted">${lvLabel(me.lv)}</span></div>
       <div class="cmp-vs">${wins > losses ? 'Tu mènes' : wins < losses ? `${esc(fr.n)} mène` : 'Égalité'}<small>${wins} – ${losses}</small></div>
-      <div>${emblem(rf.t, 76, '', rf.div)}<b>${esc(fr.n)}</b><span class="small muted">${rf.label}</span></div></div>
+      <div>${lvEmblem(fr.lv, 76)}<b>${esc(fr.n)}</b><span class="small muted">${lvLabel(fr.lv)}</span></div></div>
     <div class="cmp" role="list">${rows.map(([l, a, b, ta, tb]) => `<div class="cmp-row" role="listitem" aria-label="${l} : toi ${ta}, ${esc(fr.n)} ${tb}">${cell(ta, a > b)}<span>${l}</span>${cell(tb, b > a)}</div>`).join('')}</div>
     ${lifts.length ? `<div class="section-label">Force max estimée (1 rep)</div><div class="cmp">${lifts.map(([n, v]) => { const m = mine.get(norm(n)); return `<div class="cmp-row">${cell(m ? `${kg(fromKg(m))} ${U()}` : '–', m > v)}<span>${esc(n)}</span>${cell(`${kg(fromKg(v))} ${U()}`, m && v > m)}</div>`; }).join('')}</div>` : ''}
     <p class="small muted" style="margin:12px 0">Seul ce résumé a été partagé : ni le détail des séances, ni le poids, ni les photos.</p>
@@ -376,7 +375,7 @@ export async function copyLink() {
 export function friendsTab() {
   const o = social(), today = dk();
   const active = activeChallenges(), past = o.challenges.filter((c) => c.e < today).sort((a, b) => b.e.localeCompare(a.e)).slice(0, 5);
-  const fr = [...o.friends].sort((a, b) => b.lp - a.lp);
+  const fr = [...o.friends].sort((a, b) => (b.m28 || 0) - (a.m28 || 0));
   // une seule carte : défis, amis, puis les partages ; les explications longues ne s'affichent que tant qu'il n'y a rien
   const empty = !active.length && !fr.length && !past.length;
   return `<div class="card social-card">
@@ -384,8 +383,8 @@ export function friendsTab() {
     ${active.map(challengeRow).join('')}
     ${past.length ? `<button class="plain mini soc-more" data-action="more" data-k="pastCh">${UI.pastCh ? 'Masquer' : 'Voir'} les défis terminés (${past.length})</button>${UI.pastCh ? past.map(challengeRow).join('') : ''}` : ''}
     ${cloudUser() && !fr.length ? '' : `<div class="soc-h"><span class="grow"><b>${cloudUser() ? 'Résumés reçus par lien' : 'Amis'}</b><small>${fr.length ? `${fr.length} ami${fr.length > 1 ? 's' : ''}` : 'compare-toi avec un ami'}</small></span><button class="tinted with-ic" data-action="profile-link">${ic('share')}Mon résumé</button></div>`}
-    ${fr.map((f) => { const r = rankOf(f.lp); return `<button class="hist-row" data-action="friend-open" data-id="${f.pid}">${emblem(r.t, 44)}
-      <span class="grow"><b>${esc(f.n)}</b><br><span class="small muted">${r.label} · ${f.m28} séance${f.m28 > 1 ? 's' : ''} en 28 j · vu le ${fmtDate(f.d, { day: 'numeric', month: 'short' })}</span></span>${ic('chevR', 'chev')}</button>`; }).join('')}
+    ${fr.map((f) => { return `<button class="hist-row" data-action="friend-open" data-id="${f.pid}">${lvEmblem(f.lv, 44)}
+      <span class="grow"><b>${esc(f.n)}</b><br><span class="small muted">${friendLv(f.lv) != null ? `${lvLabel(f.lv)} · ` : ''}${f.m28} séance${f.m28 > 1 ? 's' : ''} en 28 j · vu le ${fmtDate(f.d, { day: 'numeric', month: 'short' })}</span></span>${ic('chevR', 'chev')}</button>`; }).join('')}
     ${empty && !cloudUser() ? '<p class="small muted soc-note">Lance un défi (« 12 séances en décembre ») ou envoie ton résumé : tout passe par un simple lien, sans compte ni serveur. Le résumé ne contient que des totaux, jamais tes séances en détail, ton poids ni tes photos.</p>' : ''}
     <div class="soc-share">
       <button class="with-ic" data-action="profile-card">${ic('trophy')}Carte profil</button>

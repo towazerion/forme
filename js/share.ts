@@ -1,6 +1,7 @@
 import { openCard } from './cards.ts';
 import { $, S, U, addDays, dk, esc, fold, fromKey, fromKg, kg, round1, weekStart } from './core.ts';
-import { emblemSrc, rankOf, rankState } from './rank.ts';
+import { LV_NAMES, levelForFriends } from './level.ts';
+import { emblemSrc } from './rank.ts';
 import { bestE1rm, bestWeight } from './session.ts';
 import { BADGES, badgeDone, monthStart, periodStats, sessionRecords, sessionVolume, weekStreak } from './stats.ts';
 import { ic, showSheet } from './ui.ts';
@@ -75,12 +76,14 @@ export const tonsParts = (kgs) => (U() === 'lb' ? [Math.round(fromKg(kgs)).toLoc
 /* ---------- Carte profil : rang, chiffres, régularité, meilleurs records, badges ---------- */
 export async function profileImage() {
   const { W, g, F, head, tiles, box, sign, blob } = await shareCanvas();
-  const R = rankState(), r = rankOf(R.lp), all = S.sessions;
-  head(`Profil · saison ${R.n}`, S.settings.name || 'Mon profil', 600);
-  const em = await new Promise<any>((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = emblemSrc(r.t); });
-  if (em) g.drawImage(em, W - 372, 36, 300, 300);
-  g.fillStyle = '#fff'; g.font = F(800, 40);
-  const lbl = r.label; g.fillText(lbl, W - 222 - g.measureText(lbl).width / 2, 392);
+  const lv = levelForFriends(), all = S.sessions;   // niveau de force : seulement s'il est montré (v0.9.55)
+  head('Profil', S.settings.name || 'Mon profil', 600);
+  if (lv != null) {
+    const em = await new Promise<any>((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = emblemSrc(lv); });
+    if (em) g.drawImage(em, W - 372, 36, 300, 300);
+    g.fillStyle = '#fff'; g.font = F(800, 40);
+    const lbl = LV_NAMES[lv]; g.fillText(lbl, W - 222 - g.measureText(lbl).width / 2, 392);
+  }
 
   const vol = all.reduce((t, s) => t + sessionVolume(s), 0), recs = all.reduce((t, s) => t + sessionRecords(s), 0);
   tiles([[`${all.length}`, '', 'séances'], [...tonsParts(vol), 'soulevés'], [`${recs}`, '', 'records'], [`${weekStreak()}`, 'sem.', 'd\'affilée']], 430, 180);

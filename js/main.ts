@@ -13,6 +13,7 @@ import { ACTIONS_FEEL } from './feel.ts';
 import { ACTIONS_FRIENDS, accountChange, gateNeeded, onlineBoot } from './friends.ts';
 import { ambient, mountLumi } from './fx.ts';
 import { lumi, mealListHTML, slotNow } from './home.ts';
+import { keepOldRank, levelKeep, oldRankBadge, onlineLevel } from './level.ts';
 import { ACTIONS_MAMA, mamaChange, mamaEnter, postOf, pregOf } from './mama.ts';
 import { actKcal, addMeal, addMeals, lookupBarcode, openActivity, openCustomMeal, openMealSheet, openPortion, openScanner, openSnacks, portionGrams, portionNums, refreshActivity, refreshPortion, saveActivity, typePortionGrams } from './nutrition.ts';
 import { ACTIONS_PERIOD } from './period.ts';
@@ -20,9 +21,9 @@ import { DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, applyPlan, buildProgram
 import { ACTIONS_PROFILE, onAvFile, watchAvatars } from './profile.ts';
 import { PDB, PHOTOS, compressPhoto, loadPhotos, openExSheet, openMeasures, openSession, saveMeasures, setPhotos } from './progress.ts';
 import { ACTIONS_PUBLIC } from './public.ts';
-import { rankPauses, rankState } from './rank.ts';
+import { rankPauses } from './rank.ts';
 import { countUp, render } from './render.ts';
-import { CELEB, chainOf, closeCeleb, finishSession, groupsTxt, logOutcome, openMemo, openSetEdit, rankAfter, recovery, roundTo, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, tplFatigue, uniOf } from './session.ts';
+import { CELEB, chainOf, closeCeleb, finishSession, groupsTxt, levelAfter, logOutcome, openMemo, openSetEdit, recovery, roundTo, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, tplFatigue, uniOf } from './session.ts';
 import { downloadReminders, remindCfg, xSummary } from './settings.ts';
 import { shareSend, shareSession } from './share.ts';
 import { ACTIONS_SOCIAL, handleIncoming, incomingFromUrl } from './social.ts';
@@ -476,7 +477,7 @@ export const ACTIONS = {
   'share-send': () => shareSend(),
   'session-del': (el) => {
     const s = S.sessions.find((x) => x.id === el.dataset.id); if (!s) return;
-    if (!confirm(`Supprimer la séance « ${s.name} » du ${fmtDate(s.date, { day: 'numeric', month: 'long' })} ? Elle sort de l'historique, du rang et de la série. Les charges déjà ajustées pour la prochaine fois ne changent pas.`)) return;
+    if (!confirm(`Supprimer la séance « ${s.name} » du ${fmtDate(s.date, { day: 'numeric', month: 'long' })} ? Elle sort de l'historique et de la série. Les charges déjà ajustées pour la prochaine fois ne changent pas.`)) return;
     S.sessions = S.sessions.filter((x) => x !== s); save(); closeSheet(); render(); toast('Séance supprimée');
   },
   'set-w': (el) => {
@@ -580,9 +581,9 @@ export const ACTIONS = {
       step: 0.1, min: 30, max: 200, unit: 'kg', ok: 'Enregistrer',
       extra: `<div class="chips center" style="margin:-4px 0 14px">${days.map((d, i) => `<button class="chip ${i ? '' : 'on'}" data-action="weigh-day" data-d="${d}">${['Aujourd\'hui', 'Hier', 'Avant-hier'][i]}</button>`).join('')}</div>`,
       onOk: (v) => {
-        const before = rankState().lp, d = UI.weighDay || dk();
+        const d = UI.weighDay || dk();
         S.weights = S.weights.filter((w) => w.date !== d); S.weights.push({ date: d, kg: round1(v) }); save(); render();
-        if (rankState().lp === before) toast('Pesée enregistrée'); else rankAfter(before);
+        toast('Pesée enregistrée'); levelAfter();   // le niveau de force dépend du poids (js/level.ts)
       },
     });
   },
@@ -637,14 +638,13 @@ export const ACTIONS = {
   'x-open': (el) => { UI.openX = UI.openX === el.dataset.id ? null : el.dataset.id; buzz(6); render(); },
 
   food: (el) => {
-    const k = fday(), v = el.dataset.v, before = rankState().lp, sBefore = streak().n;
+    const k = fday(), v = el.dataset.v, sBefore = streak().n;
     if (S.food[k] === v) delete S.food[k]; else S.food[k] = v;
     buzz(20); save(); render();
-    rankAfter(before);
     streakAfter(sBefore);
   },
   'celeb-close': () => closeCeleb(),
-  'celeb-share': () => { const sh = CELEB[0]?.share; closeCeleb(); if (sh) openCard('moment', sh, sh.kind === 'rank' ? 'Partager ta promotion' : 'Partager ta série'); },
+  'celeb-share': () => { const sh = CELEB[0]?.share; closeCeleb(); if (sh) openCard('moment', sh, sh.kind === 'rank' ? 'Partager ton niveau' : 'Partager ta série'); },
   'meal-add': (el) => { if (UI.tab !== 'food') UI.foodDay = null; UI.mealSlot = el?.dataset?.s || slotNow(); openMealSheet(); },
   'food-day': (el) => { const d = el.dataset.d; if (!d || d > dk()) return; UI.foodDay = d === dk() ? null : d; buzz(10); render(false, d < (UI.lastFoodDay || dk()) ? 'back' : 'fwd'); UI.lastFoodDay = d; },
   'meal-slot': (el) => {
@@ -678,11 +678,11 @@ export const ACTIONS = {
     const extra = P.g ? { g: P.g, u: P.unit || 'g', m: P.mode } : {};
     if (!P.id) return addMeal(P.name, P.kcal, P.p, P.q, { ...extra, c: P.c, f: P.f });
     const k = fday(), m = mealsOf(k).find((x) => x.id === P.id); if (!m) return;
-    const before = rankState().lp, sBefore = streak().n, wasOk = foodStatus(k) === 'ok';
+    const sBefore = streak().n, wasOk = foodStatus(k) === 'ok';
     Object.assign(m, { bk: P.kcal, bp: P.p, q: P.q, kcal: Math.round(P.kcal * P.q), p: Math.round(P.p * P.q), ...extra,
       ...(P.c != null ? { bc: P.c, bf: P.f, c: Math.round(P.c * P.q), f: Math.round(P.f * P.q) } : {}) });
     save(); render(); toast(`${m.name} : ${m.kcal} kcal`);
-    if (foodStatus(k) === 'ok' && !wasOk) { rankAfter(before); streakAfter(sBefore); }
+    if (foodStatus(k) === 'ok' && !wasOk) streakAfter(sBefore);
   },
   'portion-del': () => { const id = UI.portion.id; closeSheet(); const k = fday(); S.meals[k] = mealsOf(k).filter((m) => m.id !== id); save(); render(); toast('Repas supprimé'); },
   'meal-copy': (el) => {
@@ -703,11 +703,13 @@ export const ACTIONS = {
   'hero-open': () => { if (!S.settings.heroOpen) ACTIONS['hero-toggle'](); $('#hero')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
   'rank-open': () => { closeSheet(); UI.summary = null; UI.tab = 'home'; UI.rank = true; render(true, 'fwd'); },
   'rank-close': () => { UI.rank = false; render(true, 'back'); },
-  // pause du rang : blessure, maladie, vacances (aucune semaine ne compte contre toi)
+  // qui voit le niveau de force (v0.9.55) : personne, les amis, tout le monde
+  'lvl-show': (el) => { S.settings.lvlShow = el.dataset.k; save(); render(); onlineLevel(); toast({ none: 'Niveau visible par toi seul', friends: 'Niveau visible par tes amis', all: 'Niveau visible par tous' }[el.dataset.k]); },
+  // pause de la série : blessure, maladie, vacances (aucune semaine ne compte contre toi)
   'rank-pause': () => {
     const today = dk(), list = S.settings.rankPauses = rankPauses().slice(), open = list.find((p) => !p.e);
     if (open) { if (open.s === today) list.splice(list.indexOf(open), 1); else open.e = today; toast('Pause terminée : bon retour !'); }
-    else { list.push({ s: today }); toast('Rang en pause'); }
+    else { list.push({ s: today }); toast('Série en pause'); }
     save(); render();
   },
   'kcal-up': () => { S.settings.kcal += 200; S.settings.kcalSince = dk(); save(); render(); toast(`Nouvel objectif : ${S.settings.kcal} kcal`); },
@@ -756,7 +758,7 @@ export const ACTIONS = {
     // cycle menstruel (cycle.ts), grossesse et post-partum (mama.ts)
 
 /* ---------- Bouton Retour d'Android (et Échap au clavier) ----------
-   Retour ferme d'abord ce qui est ouvert (feuille, fête, rang, édition d'une séance), puis ramène à l'accueil ;
+   Retour ferme d'abord ce qui est ouvert (feuille, fête, niveau, édition d'une séance), puis ramène à l'accueil ;
    l'app ne se quitte que depuis l'accueil. Pour cela une entrée « garde » est posée dans l'historique tant qu'il y a
    quelque chose à fermer : Retour la consomme, on ferme, et on la repose s'il reste autre chose. */
 export function backTarget() {
@@ -827,6 +829,9 @@ export function boot() {
   errorsBoot();   // erreurs non prévues : envoyées pour qu'on les corrige (errors.ts)
   Object.assign(ACTIONS, ACTIONS_FEEL, ACTIONS_CARE, ACTIONS_PERIOD, ACTIONS_SOCIAL, ACTIONS_FRIENDS, ACTIONS_AMIS, ACTIONS_CLUBS, ACTIONS_CARDS, ACTIONS_FEEDLIFE, ACTIONS_PUBLIC, ACTIONS_PROFILE);
   watchAvatars();   // photos de profil chargées à la demande (profile.ts)
+  // v0.9.55 : l'ancien rang devient un badge, le niveau de force part du meilleur déjà atteint (sans fête)
+  if (S.onboarded) { const a = keepOldRank(), b = levelKeep(); if (a || b) save(); }
+  oldRankBadge();
   // défis, liens (social.ts) ; amis en ligne, compte (friends.ts) ; onglet Amis (amis.ts)
   Object.assign(ACTIONS, ACTIONS_CYCLE, ACTIONS_MAMA);
   document.addEventListener('click', (ev: Ev) => {

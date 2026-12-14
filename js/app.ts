@@ -16,6 +16,7 @@ import './care.ts';
 import './period.ts';
 import './mama.ts';
 import './stats.ts';
+import './level.ts';
 import './plan.ts';
 import './progress.ts';
 import './share.ts';

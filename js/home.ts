@@ -6,9 +6,10 @@ import { $, DAYS, S, U, UI, addDays, daysBetween, dk, esc, fday, fmtDate, fold, 
 import { cycleCard, cycleRough } from './cycle.ts';
 import { BASE } from './foods.ts';
 import { onlineHomeInvite, onlineHomeLine } from './friends.ts';
+import { levelChip } from './level.ts';
 import { mamaSoft, mamaWeightCard, pregInfo } from './mama.ts';
 import { periodAt, periodHero } from './period.ts';
-import { emblem, pauseOn, rankOf, rankState, weekLog } from './rank.ts';
+import { pauseOn, weekLog } from './rank.ts';
 import { comeback, comebackTxt, deloadDue, deloadEnd, deloadOn, deloadWhy, groupsTxt, recState, recovery, streak, trainWeeks } from './session.ts';
 import { challengeLine } from './social.ts';
 import { bar, ic } from './ui.ts';
@@ -61,14 +62,14 @@ VIEWS.home = () => {
   const kGoal = kcalGoalOf(today), kPct = Math.min(100, Math.round((kcalToday() / kGoal) * 100));
   const task = (ok, icon, label, sub, action, cls, p) => `<button class="tk ${cls} ${ok ? 'ok' : ''}" ${action ? `data-action="${action}"` : 'disabled'}>
     <span class="tk-ring" style="--p:${ok ? 100 : p}">${ic(ok ? 'check' : icon)}</span><b>${label}</b><small>${sub}</small></button>`;
-  // série en semaines ; à droite, la pastille du rang (ouvre l'écran Rang)
-  const rk = rankOf(rankState().lp), left = Math.max(0, st.goal - st.week);
+  // série en semaines ; à droite, la pastille du niveau de force (ouvre l'écran Niveau, v0.9.55)
+  const left = Math.max(0, st.goal - st.week);
   const streakCard = `<div class="card today-card ${st.todayOn ? 'lit' : ''}">
     <div class="streak-hero ${st.n || st.todayOn ? 'on' : ''}">
       <span class="flame-b">${ic('flame')}</span>
       <span class="grow"><span class="streak-n">${st.n}<small> semaine${st.n > 1 ? 's' : ''} d'affilée</small></span>
-        <span class="streak-sub">${st.todayOn ? 'Semaine complète' : pauseOn() ? 'Rang en pause' : `Encore ${left} séance${left > 1 ? 's' : ''} cette semaine`}</span></span>
-      <button class="rank-chip" data-action="rank-open" aria-label="Mon rang : ${rk.label}">${emblem(rk.t, 30)}<b>${rk.label}</b></button>
+        <span class="streak-sub">${st.todayOn ? 'Semaine complète' : pauseOn() ? 'Série en pause' : `Encore ${left} séance${left > 1 ? 's' : ''} cette semaine`}</span></span>
+      ${levelChip()}
     </div>
     <div class="today-h"><span class="sub">Aujourd'hui</span></div>
     <div class="tks">

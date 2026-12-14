@@ -1532,3 +1532,52 @@ begin
       and r.id = (select min(r4.id) from public.reports r4 where r4.status = 'open' and r4.target is not distinct from r.target and r4.kind = r.kind and coalesce(r4.ref, 0) = coalesce(r.ref, 0))
     ), '[]'::jsonb);
 end $$;
+
+-- =========================================================
+-- v0.9.55 : niveau de force (remplace le rang à l'écran)
+-- lvl : niveau public (0 Bronze … 5 Élite), posé seulement si la personne le montre « à tous » ; null sinon.
+-- Les amis le reçoivent dans le résumé (clé lv), seulement s'il est montré aux amis.
+-- =========================================================
+alter table public.profiles add column if not exists lvl smallint check (lvl between 0 and 5);
+
+create or replace function public.set_level(p_lv int) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me();
+begin
+  if me is null then raise exception 'not_allowed'; end if;
+  update public.profiles set lvl = case when p_lv between 0 and 5 and adult then p_lv end where id = me;
+end $$;
+revoke execute on function public.set_level(int) from public, anon, authenticated;
+grant execute on function public.set_level(int) to authenticated;
+
+create or replace function public.put_summary(p_data jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); clean jsonb;
+begin
+  if not exists (select 1 from public.profiles where id = me) then raise exception 'no_profile'; end if;
+  if jsonb_typeof(p_data) is distinct from 'object' then raise exception 'bad_data'; end if;
+  select coalesce(jsonb_object_agg(key, value), '{}'::jsonb) into clean from jsonb_each(p_data)
+    where key = any (array['lv', 'lp', 'total', 'm28', 'ws', 'rec', 'bd', 'last', 'pw', 'wk', 'w0', 'bl']);
+  -- wk : séances par semaine (10 semaines au plus), pour les séries à deux et le classement de la semaine
+  if clean ? 'wk' and (jsonb_typeof(clean -> 'wk') is distinct from 'array' or jsonb_array_length(clean -> 'wk') > 10) then clean := clean - 'wk'; end if;
+  -- bl : badges gagnés (v0.9.16, 40 au plus), pour la fiche ami
+  if clean ? 'bl' and (jsonb_typeof(clean -> 'bl') is distinct from 'array' or jsonb_array_length(clean -> 'bl') > 40) then clean := clean - 'bl'; end if;
+  if pg_column_size(clean) > 4000 then raise exception 'too_big'; end if;
+  insert into public.summaries (user_id, data, updated_at) values (me, clean, now())
+    on conflict (user_id) do update set data = excluded.data, updated_at = now();
+end $$;
+
+create or replace function public.public_profile(p_user uuid) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select case when not public.i_am_adult() or public.blocked_with(p_user) or not (public.is_public(p_user) or p_user = auth.uid()) then null else
+  (select jsonb_build_object('id', p.id, 'name', p.name, 'handle', p.handle, 'bio', p.bio, 'av', p.av, 'av_v', p.av_v, 'showcase', to_jsonb(p.showcase),
+    'goal', case when p.show_goal then p.goal else '' end, 'per_week', case when p.show_goal then p.per_week else 0 end, 'since', p.created_at, 'lvl', case when p.adult then p.lvl end,
+    'followers', (select count(*) from public.follows where followee = p.id),
+    'following', (select count(*) from public.follows where follower = p.id),
+    'i_follow', exists (select 1 from public.follows where follower = auth.uid() and followee = p.id),
+    'friend', public.is_friend(p.id),
+    'sum', coalesce((select jsonb_build_object('m28', s.data -> 'm28', 'ws', s.data -> 'ws', 'lp', s.data -> 'lp', 'bd', s.data -> 'bd', 'total', s.data -> 'total') from public.summaries s where s.user_id = p.id), '{}'::jsonb),
+    'events', coalesce((select jsonb_agg(x order by x ->> 'created_at' desc) from (select jsonb_build_object('id', f.id, 'user_id', f.user_id, 'kind', f.kind, 'data', f.data, 'created_at', f.created_at) x
+      from public.feed f where f.user_id = p.id and f.data ->> 'v' = 'p' and f.kind in ('session', 'cardio') and f.created_at > now() - interval '30 days' order by f.created_at desc limit 20) t), '[]'::jsonb))
+  from public.profiles p where p.id = p_user) end
+$$;

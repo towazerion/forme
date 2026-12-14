@@ -36,7 +36,7 @@ export const cloudOn = () => !!(CLOUD.url && CLOUD.key);
 /** Ce qui part pour le résumé vu par les amis : rang, régularité, records, badges, date de la dernière séance.
     Aucune charge (ni tonnage, ni force max) : celles-là ne partent que dans un lien « Mon résumé » envoyé soi-même.
     Le serveur n'accepte de toute façon que les clés de put_summary (supabase/schema.sql). */
-export const SUMMARY_KEYS = ['lp', 'total', 'm28', 'ws', 'rec', 'bd', 'last', 'pw', 'wk', 'w0', 'bl'];
+export const SUMMARY_KEYS = ['lv', 'total', 'm28', 'ws', 'rec', 'bd', 'last', 'pw', 'wk', 'w0', 'bl'];
 // pw : séances prévues par semaine ; wk : séances faites, semaine en cours puis les 9 d'avant ; w0 : lundi de la semaine en cours
 // (séries à deux et classement de la semaine, js/amis.ts) ; bl : badges gagnés, pour la fiche ami (v0.9.16)
 export function cloudSummary(p: any = profileSummary()) {
@@ -303,7 +303,7 @@ export function cloudPushScores() {
 /* ---------- Ce que l'app lit ---------- */
 /** Amis et demandes, avec leurs résumés : [{ id, name, code, status: 'friend' | 'sent' | 'received', sum, at }]. */
 /** Colonnes de profil lues (v0.9.53 : bio, photo, objectif montré, vitrine, date d'arrivée). */
-export const PROFILE_COLS = 'id,name,code,adult,pub,handle,strangers_cm,bio,av,av_v,show_goal,goal,per_week,showcase,created_at';
+export const PROFILE_COLS = 'id,name,code,adult,pub,handle,strangers_cm,bio,av,av_v,show_goal,goal,per_week,showcase,lvl,created_at';
 export function cloudFriendList(me, links, people, sums) {
   const who = new Map<any, any>((people || []).map((p) => [p.id, p])), sum = new Map<any, any>((sums || []).map((s) => [s.user_id, s]));
   return (links || []).map((l) => {

@@ -473,20 +473,22 @@ test('résumé de profil : des totaux seulement, jamais les données brutes', ()
   T.S.sessions = [mkSet(day(3), 'Lat pulldown', 50, 10, { record: true }), mkSet(day(40), 'Presse à cuisses', 120)];
   T.S.weights = [{ date: today, kg: 71.3 }]; T.S.measures = [{ date: today, waist: 80 }]; T.S.meals = { [today]: [{ name: 'Riz', kcal: 400 }] };
   const p = T.profileSummary(), link = T.profileLink(p), raw = JSON.stringify(T.readLink(link).data);
-  expect(Object.keys(p).sort(), ['bd', 'd', 'last', 'lp', 'm28', 'n', 'pid', 'rec', 'top', 'total', 'vol', 'ws']);
+  expect(Object.keys(p).sort(), ['bd', 'd', 'last', 'lv', 'm28', 'n', 'pid', 'rec', 'top', 'total', 'vol', 'ws']);
+  expect(p.lv, undefined, 'niveau caché tant qu\'il n\'est pas montré');
   expect(p.last, day(3), 'date de la dernière séance');
   expect([p.total, p.m28, p.rec, p.vol, p.top[0]], [2, 1, 1, 5.1, ['Presse à cuisses', 160]]);
   for (const secret of ['71.3', 'Riz', 'waist', day(3), day(40)]) if (raw.includes(secret)) throw new Error('donnée brute dans le lien : ' + secret);
   const back = T.parseProfile(T.readLink(link).data);
   expect([back.n, back.total, back.top.length, back.pid], ['Alex', 2, 2, p.pid]);
   expect(T.parseProfile([1, 'ok12', '<i>Zoé</i>', 1e12, -5, 'x', 2, 3, 4, 5, today, [['A'.repeat(99), 50], ['B', 'lourd'], 'n\'importe quoi']]),
-    { pid: 'ok12', n: 'iZoé/i', lp: 100000, total: 0, m28: 0, ws: 2, vol: 3, rec: 4, bd: 5, d: today, top: [['A'.repeat(60), 50]] });
+    { pid: 'ok12', n: 'iZoé/i', lv: undefined, total: 0, m28: 0, ws: 2, vol: 3, rec: 4, bd: 5, d: today, top: [['A'.repeat(60), 50]] });
   expect(T.parseProfile([1, 'ok12', 'Zoé', 1, 1, 1, 1, 1, 1, 1, 'hier', []]), null);
+  expect([T.parseProfile([2, 'ok12', 'Zoé', 3, 1, 1, 1, 1, 1, 1, today, []]).lv, T.parseProfile([2, 'ok12', 'Zoé', 9, 1, 1, 1, 1, 1, 1, today, []]).lv, T.parseProfile([2, 'ok12', 'Zoé', -1, 1, 1, 1, 1, 1, 1, today, []]).lv], [3, undefined, undefined], 'v2 : niveau de force borné');
 });
 test('comparaison : qui mène, ligne par ligne ; un ami gardé est remplacé, pas doublé', () => {
   const me = { lp: 300, m28: 12, ws: 4, total: 40, vol: 90.5, rec: 6, bd: 5 }, fr = { lp: 250, m28: 14, ws: 4, total: 80, vol: 120, rec: 6, bd: 7 };
   const rows = T.compareRows(me, fr);
-  expect([rows.filter((r) => r[1] > r[2]).length, rows.filter((r) => r[1] < r[2]).length, rows[4][3]], [1, 4, '90,5 t']);
+  expect([rows.filter((r) => r[1] > r[2]).length, rows.filter((r) => r[1] < r[2]).length, rows[3][3]], [0, 4, '90,5 t']);
   const f = (lp) => ({ pid: 'ami001', n: 'Sam', lp, total: 1, m28: 1, ws: 0, vol: 1, rec: 0, bd: 0, d: today, top: [] });
   T.keepFriend(f(100)); T.keepFriend(f(180));
   expect([T.social().friends.length, T.social().friends[0].lp], [1, 180]);
@@ -815,17 +817,45 @@ test('livres et mes disques (v0.9.43)', () => {
   expect([T.U(), x.w, x.inc], ['kg', 60, 2.5], 'retour en kg');
 });
 
-test('v0.9.32 : Programme replié, rang en haut de Progrès et petit dans le Profil', () => {
+test('v0.9.32 / v0.9.55 : Programme replié, niveau de force en haut de Muscles et petit dans le Profil', () => {
   T.UI.progOpen = false; T.UI.editTpl = null;
   const shut = T.VIEWS.settings();
   expect(shut.includes('data-action="edit-tpl"'), false, 'séances cachées tant que Programme est replié');
-  expect(shut.includes('small-rank'), true, 'petite ligne du rang dans le Profil');
+  expect(shut.includes('small-rank'), true, 'petite ligne du niveau dans le Profil');
   T.UI.progOpen = true; const open = T.VIEWS.settings(); T.UI.progOpen = false;
   expect(open.includes('data-action="edit-tpl"') && open.includes('t-add'), true, 'séances et « + Nouvelle séance » une fois déplié');
-  expect(T.rankCard().includes('rank-open'), true, 'carte du rang dans Progrès');
-  expect(T.activityTab().startsWith(T.rankCard()), true, 'le rang est en haut d\'Activité');
+  expect(T.levelCard().includes('rank-open'), true, 'carte du niveau dans Progrès');
+  expect(T.strengthTab().startsWith(T.levelCard()), true, 'le niveau est en haut de Muscles');
+  expect(T.activityTab().includes('p-rank-card'), false, 'plus de rang dans Activité');
 });
 
+test('niveau de force (v0.9.55) : familles, repères selon le poids, jamais en baisse, montré seulement si choisi', () => {
+  T.S.settings.profile = { sex: 'm', age: 30 };
+  const sess = [mkSet(day(6), 'Squat barre', 100, 5), mkSet(day(4), 'Développé couché barre', 80, 5), mkSet(day(2), 'Tractions', 0, 8)];
+  T.S.sessions = sess.map((s) => ({ ...s, results: s.results.map((r) => ({ ...r })) }));
+  expect([T.levelState().fams.map((f) => f.k), T.levelState().needWeight], [['pull'], true], 'sans pesée : seules les tractions (poids du corps) comptent, et on demande la pesée');
+  T.S.weights = [{ date: today, kg: 80 }];
+  const L = T.levelState(), by = Object.fromEntries(L.fams.map((f) => [f.k, f.t]));
+  expect([by.legs, by.push, by.pull, L.t], [1, 2, 2, 2], 'squat 1,46× le poids : Argent ; couché 1,17× : Or ; 8 tractions : Or ; global : la majorité');
+  expect(L.fams.find((f) => f.k === 'legs').next, '105 kg × 5', 'prochain palier du squat (1,5× le poids en force max)');
+  T.S.settings.profile = { sex: 'f', age: 30 };
+  expect(T.levelState().fams.find((f) => f.k === 'legs').t, 3, 'repères abaissés pour une femme : la même série vaut Platine');
+  T.S.settings.profile = { sex: 'm', age: 30 };
+  T.S.sessions.push(mkSet(day(1), 'Développé couché haltères', 25, 8));
+  expect(T.levelState().fams.find((f) => f.k === 'push').ex, 'Développé couché barre', 'haltères (par main) comparés en équivalent barre');
+  expect(T.levelKeep(), true, 'premier niveau gardé');
+  T.S.sessions = [];
+  expect(T.levelState().t, 2, 'il ne redescend jamais');
+  expect([T.levelForFriends(), T.levelForPublic()], [undefined, null], 'rien de montré par défaut');
+  T.S.settings.lvlShow = 'friends'; expect([T.levelForFriends(), T.levelForPublic()], [2, null], 'amis seulement');
+  T.S.settings.lvlShow = 'all'; expect(T.levelForPublic(), 2, 'tout le monde');
+  T.S.settings.profile = { sex: 'm', age: 16 }; expect(T.levelForPublic(), null, 'mineur : jamais public');
+  expect(T.levelView().includes('Tout le monde'), false, 'mineur : le choix « tout le monde » n\'est pas proposé');
+  T.S.settings.profile = { sex: 'm', age: 30 }; delete T.S.settings.lvlShow;
+  expect(T.levelView().includes('lv-show ask'), true, 'le choix est demandé, rien de coché');
+  T.S.sessions = sess; T.S.settings.seasonStart = day(20); T.S.settings.perWeek = 3; delete T.S.settings.oldRank;
+  expect([T.keepOldRank(), T.S.settings.oldRank >= 0, T.keepOldRank()], [true, true, false], 'ancien rang gardé une fois, en badge');
+});
 test('Profil : identité et rang, mon plan, programme, amis visibles ; badges dépliables ; réglages repliés (un seul ouvert)', () => {
   T.UI.setOpen = null; T.UI.badgesAll = false;
   T.UI.planOpen = false;
@@ -1564,7 +1594,8 @@ test('hors configuration : rien ne part, rien n\'est écrit', () => {
   expect([T.cloudOn(), T.cloudBoot(), T.cloudUser(), T.cloudQueue('put_summary', {}), calls, store.has(T.CLOUD_STORE)], [false, false, null, false, 0, false]);
 });
 test('résumé envoyé : seulement des totaux, même liste que put_summary dans schema.sql', () => {
-  const keys = /put_summary[\s\S]*?array\[([^\]]+)\]/.exec(sql)[1].match(/'([a-z0-9]+)'/g).map((k) => k.slice(1, -1));
+  const defs = [...sql.matchAll(/function public\.put_summary[\s\S]*?array\[([^\]]+)\]/g)];   // la dernière version (v0.9.55 : lv, et lp pour les anciennes apps)
+  const keys = defs[defs.length - 1][1].match(/'([a-z0-9]+)'/g).map((k) => k.slice(1, -1)).filter((k) => k !== 'lp');
   expect(keys, [...T.SUMMARY_KEYS]);
   T.S.settings.name = 'Léa';
   const sum = T.cloudSummary();
@@ -2404,9 +2435,12 @@ test('« Faire cette séance » : hors programme, avec mes charges connues', () 
 });
 test('moments : rien ne part sans le choix explicite', () => {
   lifeCache();
-  expect(T.postMoment({ kind: 'rank', lp: 900 }), false, 'par défaut :');
+  expect(T.postMoment({ kind: 'rank', lv: 2 }), false, 'par défaut :');
   T.S.settings.postMoments = true;
-  expect(!!T.postMoment({ kind: 'rank', lp: 900 }), true, 'choisi :');
+  expect(T.postMoment({ kind: 'rank', lv: 2 }), false, 'niveau pas montré : rien ne part');
+  T.S.settings.lvl = { t: 2, f: {} }; T.S.settings.lvlShow = 'friends';
+  expect(!!T.postMoment({ kind: 'rank', lv: 2 }), true, 'choisi :');
+  delete T.S.settings.lvl; delete T.S.settings.lvlShow;
   expect(T.cloudState().queue.some((q) => q.fn === 'post_event' || JSON.stringify(q).includes('"p_kind":"rank"')), true);
   cloudReset();
 });

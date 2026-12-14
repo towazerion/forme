@@ -6,11 +6,12 @@ import { cyc } from './cycle.ts';
 import { defaultVis, duoInvites, friendExtrasHTML, momentsOn } from './feedlife.ts';
 import { mountLumi } from './fx.ts';
 import { lumi } from './home.ts';
+import { friendLv, lvLabel, onlineLevel } from './level.ts';
 import { renderOnboard } from './main.ts';
 import { avOf, heroHTML, monthYear, showcaseHTML, syncProfile } from './profile.ts';
 import { PDB, setPhotos } from './progress.ts';
 import { friendFollowHTML, isPubEvent, modLineHTML, myPub, pubCheer, pubForMe, pubOn, pubSettingsHTML, refreshFollowBtn, reportItem } from './public.ts';
-import { emblem, rankOf } from './rank.ts';
+import { emblem } from './rank.ts';
 import { render } from './render.ts';
 import { CH_TYPES, activeDuel, addChallenge, appUrl, chGoal, chPeriodTxt, chVal, challengeState, cleanStr, isDay, myName, openShareLink, parseChallenge, readLink, social } from './social.ts';
 import { backupNow, backupSoon, clearBase, forgetVault, hasSecret, healthOk, healthToAsk, phoneIsEmpty, photoSync, restoreBackup, setOnSynced, syncAfterSignIn, unlockVault } from './sync.ts';
@@ -58,7 +59,7 @@ export function onlineSync(force = false) {
   if (!force && Date.now() - onlineLast < 120e3) return Promise.resolve(cloudCache());
   onlineLast = Date.now();
   onlineBusy = cloudRefresh()
-    .then((c) => { syncChallenges(c); syncProfile(c?.me).then(() => { if (UI.tab === 'settings' && !S.active && $('#sheet')?.hidden !== false) render(); }).catch(() => {}); photoSync().then((n) => { if (n && UI.tab === 'progress' && !S.active) render(); }); healthAskSoon();
+    .then((c) => { syncChallenges(c); syncProfile(c?.me).then(() => { onlineLevel(c?.me); if (UI.tab === 'settings' && !S.active && $('#sheet')?.hidden !== false) render(); }).catch(() => {}); photoSync().then((n) => { if (n && UI.tab === 'progress' && !S.active) render(); }); healthAskSoon();
       if (!S.active && !UI.summary && ['home', 'settings'].includes(UI.tab) && $('#sheet')?.hidden !== false) render(); return c; })
     .catch(() => null)
     .finally(() => { onlineBusy = null; });
@@ -212,10 +213,10 @@ export function recruitHTML(c) {
 export function openFriend(id) {
   const c = cloudCache(), f = c?.friends.find((x) => x.id === id);
   if (!f) return;
-  const s = f.sum || {}, r = rankOf(+s.lp || 0), idle = idleDays(f);
+  const s = f.sum || {}, lv = friendLv(s.lv), idle = idleDays(f);
   $('#sheet-title').textContent = f.name;
   const line = f.since ? `amis depuis ${monthYear(f.since)}` : '';
-  $('#sheet-body').innerHTML = `${heroHTML({ ...f, line }, avatar(f.id, f.name, false, 'xl'))}<div class="fr-card">${emblem(r.t, 56, '', r.div)}<b>${r.label}</b><span class="small muted">${idle == null ? 'pas encore de séance' : idle === 0 ? 'entraîné aujourd\'hui' : `dernière séance ${idle === 1 ? 'hier' : `il y a ${idle} jours`}`}</span></div>
+  $('#sheet-body').innerHTML = `${heroHTML({ ...f, line }, avatar(f.id, f.name, false, 'xl'))}<div class="fr-card">${lv != null ? `${emblem(lv, 56)}<b>${lvLabel(lv)}</b>` : ''}<span class="small muted">${idle == null ? 'pas encore de séance' : idle === 0 ? 'entraîné aujourd\'hui' : `dernière séance ${idle === 1 ? 'hier' : `il y a ${idle} jours`}`}</span></div>
     <div class="me-stats fr-stats"><div><b>${+s.m28 || 0}</b><small>séances en 28 j</small></div><div><b>${+s.ws || 0}</b><small>semaines d'affilée</small></div><div><b>${+s.rec || 0}</b><small>records</small></div></div>
     <div class="me-stats fr-stats"><div><b>${+s.total || 0}</b><small>séances au total</small></div><div><b>${+s.bd || 0}</b><small>badges</small></div></div>
     ${idle == null || idle >= NUDGE_DAYS ? (nudgedToday(c).has(f.id) ? '<button class="plain block" disabled>Motivé aujourd\'hui</button>'

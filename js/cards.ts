@@ -3,8 +3,9 @@ import { clubLink } from './clubs.ts';
 import { $, S, dk, esc, fmtDate, fromKey, groupOf, kg, save } from './core.ts';
 import { inviteLink } from './friends.ts';
 import { AURA_SCREEN, FX, auraOf, objOf } from './fx.ts';
+import { LV_NAMES, levelForFriends } from './level.ts';
 import { drawQR } from './qr.ts';
-import { RANK_TIERS, emblemSrc, rankOf, rankState } from './rank.ts';
+import { RANK_TIERS, emblemSrc } from './rank.ts';
 import { streak } from './session.ts';
 import { SHARE, fitText, logoImage, monthFacts, roundRect, slug, tonsParts } from './share.ts';
 import { appUrl, chGoal, chVal, challengeLink, challengeState, myName, openShareLink } from './social.ts';
@@ -235,16 +236,17 @@ const linkOn = () => S.settings.shareLink !== false;
 const kgOn = () => S.settings.shareKg === true;
 
 /* ---------- contenus ---------- */
+/** Pastille du niveau de force sur la carte : seulement s'il est montré (v0.9.55). */
 async function rankChip() {
-  const r = rankOf(rankState().lp);
-  return { img: await loadImg(emblemSrc(r.t)), txt: r.label };
+  const lv = levelForFriends();
+  return lv == null ? null : { img: await loadImg(emblemSrc(lv)), txt: LV_NAMES[lv] };
 }
 export async function sessionContent(s) {
   const groups = [...new Set<any>((s.results || []).map((r) => groupOf(r.name)).filter(Boolean))];
   const date = fmtDate(s.date, { weekday: 'short', day: 'numeric', month: 'short' });
   const st = streak(), chipsL = [];
   if (st.n >= 2) chipsL.push({ txt: `🔥 ${st.n} semaines d'affilée` });
-  chipsL.push(await rankChip());
+  const lc = await rankChip(); if (lc) chipsL.push(lc);
   const min = Math.max(1, Math.round((s.duration || 0) / 60));
   if (s.cardio) {
     const cols = AURA_SCREEN.cardio[1], x = s.cardio;
@@ -285,8 +287,8 @@ export async function challengeContent(ch) {
 /** Moments de fierté : promotion (emblème), palier de série, défi réussi. */
 export async function momentContent(mo) {
   if (mo.kind === 'rank') {
-    const r = rankOf(mo.lp), col = RANK_TIERS[r.t].c;
-    return { cols: [col[1], col[0], '#ff5d8f'], art: await loadImg(emblemSrc(r.t)), eyebrow: mo.newTier ? 'Nouveau rang' : 'Promotion', title: r.label, date: fmtDate(dk(), { day: 'numeric', month: 'short' }),
+    const t = Math.max(0, +mo.lv || 0), col = RANK_TIERS[t].c;
+    return { cols: [col[1], col[0], '#ff5d8f'], art: await loadImg(emblemSrc(t)), eyebrow: 'Niveau de force', title: LV_NAMES[t], date: fmtDate(dk(), { day: 'numeric', month: 'short' }),
       stats: [[`${streak().n}`, '', 'semaines d\'affilée'], [`${S.sessions.length}`, '', 'séances']] };
   }
   const cols = AURA_SCREEN.rank[1];

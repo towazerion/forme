@@ -4,9 +4,9 @@ import { $, INTENSITY, S, SPORT, SPORTS, UI, actKcalOf, actsOf, addDays, carbOf,
 import { cycleFoodCard } from './cycle.ts';
 import { SLOTS, SNACKS, mealListHTML, slotNow } from './home.ts';
 import { GOALS } from './plan.ts';
-import { ACT_MIN, actAllCount, actSlotTaken, rankState, weekLog } from './rank.ts';
+import { ACT_MIN, actAllCount, actSlotTaken, weekLog } from './rank.ts';
 import { render } from './render.ts';
-import { rankAfter, streak, streakAfter } from './session.ts';
+import { streak, streakAfter } from './session.ts';
 import { checkChallenges } from './social.ts';
 import { beep, buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
 import type { Ev } from './types.ts';
@@ -162,7 +162,7 @@ export function openCustomMeal(name = '') {
 
 /** Ajoute un ou plusieurs repas du jour (q = nombre de portions), avec fête si l'objectif est atteint. */
 export function addMeals(list) {
-  const k = fday(), before = rankState().lp, sBefore = streak().n, wasOk = foodStatus(k) === 'ok';
+  const k = fday(), sBefore = streak().n, wasOk = foodStatus(k) === 'ok';
   S.meals = S.meals || {};
   const day = (S.meals[k] = S.meals[k] || []);
   for (const m of list) {
@@ -175,7 +175,7 @@ export function addMeals(list) {
   const nowOk = foodStatus(k) === 'ok', added = list.reduce((s, m) => s + Math.round(m.kcal * (m.q || 1)), 0);
   if (nowOk && !wasOk) toast('Objectif calories atteint !');
   else toast(list.length > 1 ? `${list.length} aliments : +${added} kcal` : `${list[0].name} : +${added} kcal`);
-  if (nowOk && !wasOk) { rankAfter(before); streakAfter(sBefore); }
+  if (nowOk && !wasOk) streakAfter(sBefore);
 }
 export const addMeal = (name, kcal, p, q = 1, extra = {}) => addMeals([{ name, kcal, p, q, ...extra }]);
 
@@ -299,7 +299,7 @@ export function saveActivity() {
   const day = (S.activities[k] = actsOf(k).slice());
   const old = day.find((x) => x.id === A.id);
   const rec = { id: A.id || uid(), sport: A.sport, name: SPORT[A.sport]?.name || 'Sport', min: A.min, int: A.int, kcal: kc, at: old?.at || (k === dk() ? Date.now() : undefined), ...(A.own != null ? { own: true } : {}) };
-  const before = streak(), lpBefore = rankState().lp;
+  const before = streak();
   const i = day.findIndex((x) => x.id === rec.id);
   if (i >= 0) day[i] = rec; else day.push(rec);
   closeSheet(); save(); render();
@@ -307,7 +307,7 @@ export function saveActivity() {
   const st = streak(), counted = weekLog(k).some((w) => (w.acts || []).includes(k));
   if (A.home && counted) toast(`${rec.name} : séance ${st.week}/${st.goal} de la semaine`);
   else toast(`${rec.name} : objectif du jour ${kcalGoalOf(k).toLocaleString('fr-FR')} kcal`);
-  if (counted) { setTimeout(() => { rankAfter(lpBefore); streakAfter(before.n); }, 2600); checkChallenges(); }   // laisse le temps de lire le premier message
+  if (counted) { setTimeout(() => streakAfter(before.n), 2600); checkChallenges(); }   // laisse le temps de lire le premier message
 }
 export function activitiesBlock(day) {
   const acts = actsOf(day);
@@ -353,7 +353,7 @@ VIEWS.food = () => {
     <div class="day-nav"><button class="icon" data-action="food-day" data-d="${addDays(day, -1)}" aria-label="Jour précédent">${ic('chevL')}</button>
       <b>${dayLabel}</b>
       <button class="icon" data-action="food-day" data-d="${addDays(day, 1)}" ${day >= today ? 'disabled' : ''} aria-label="Jour suivant">${ic('chevR')}</button></div>
-    ${day !== today ? '<p class="small muted center" style="margin:-4px 0 10px">Tu complètes un jour passé : tout compte pour ta série et ton rang.</p>' : ''}
+    ${day !== today ? '<p class="small muted center" style="margin:-4px 0 10px">Tu complètes un jour passé : tout compte pour ta série.</p>' : ''}
     <div class="row nowrap" style="gap:16px">
       <div class="ring ${kc >= goal ? 'full' : ''}"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="${R}" class="ring-bg"/>
         <circle cx="60" cy="60" r="${R}" class="ring-fg ${pf.kPct !== kPct ? 'anim' : ''}" style="stroke-dasharray:${C};stroke-dashoffset:${C * (1 - kPct / 100)};--from:${C * (1 - pf.kPct / 100)}"/></svg>

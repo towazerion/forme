@@ -3,9 +3,8 @@ import { S, UI, addDays, capacityOf, dk, esc, fmtDur, fmtMin, kg, metKcalNet, ne
 import { onlineAfterSession, onlineSumLine } from './friends.ts';
 import { backupCard, backupDue, glassSlot, lumi } from './home.ts';
 import { profileOf } from './plan.ts';
-import { rankKey, rankOf, rankState } from './rank.ts';
 import { render } from './render.ts';
-import { badgesWonHTML, celebrateRank, confettiHTML, rankGainHTML, streak, streakAfter } from './session.ts';
+import { badgesWonHTML, confettiHTML, streak, streakAfter } from './session.ts';
 import { checkChallenges } from './social.ts';
 import { earnedBadges } from './stats.ts';
 import { beep, buzz, ic, keepAwake, stopTimer } from './ui.ts';
@@ -400,7 +399,7 @@ export function cardioView() {
 /** Enregistre la séance cardio : palier suivant pour toutes les séances du même parcours, puis le récap. */
 export function finishCardio() {
   const a = S.active, T = trackOf(a.track);
-  const lpBefore = rankState().lp, streakBefore = streak().n, badgesBefore = earnedBadges();
+  const streakBefore = streak().n, badgesBefore = earnedBadges();
   const raw = Math.round(cdRaw(a)), total = blocksSec(a.blocks), frac = total ? Math.min(1, raw / total) : 0;
   const full = cdFull(a), bodyKg = weightStatus().now || 70;
   const kcal = Math.round(blocksKcal(a.blocks, T.act, bodyKg) * frac);
@@ -413,15 +412,13 @@ export function finishCardio() {
   S.active = null;
   stopTimer(); keepAwake(false);
   save();
-  const lpAfter = rankState().lp;
   const badges = earnedBadges().filter((id) => !badgesBefore.includes(id));
   UI.summary = { kind: 'cardio', name: a.name, track: a.track, stage: a.stage, duration: raw, kcal, km, feel: a.feel, full, nx,
-    badges, results: [], changes: [], records: [], strength: [], next: nextTemplate()?.name, lpBefore, lpAfter };
+    badges, results: [], changes: [], records: [], strength: [], next: nextTemplate()?.name };
   onlineAfterSession(S.sessions[S.sessions.length - 1]);
-  const promo = rankKey(rankOf(lpAfter)) > rankKey(rankOf(lpBefore));
-  if (!promo) { buzz([40, 50, 80]); beep(784, 0.1, 0.18); setTimeout(() => beep(1047, 0.22, 0.18), 120); }
+  { buzz([40, 50, 80]); beep(784, 0.1, 0.18); setTimeout(() => beep(1047, 0.22, 0.18), 120); }
   render(true, 'zoom');
-  setTimeout(() => { if (promo) celebrateRank(lpBefore, lpAfter); streakAfter(streakBefore); checkChallenges(); }, 650);
+  setTimeout(() => { streakAfter(streakBefore); checkChallenges(); }, 650);
 }
 
 /** Allure de course ou de marche (min/km), vitesse à vélo. */
@@ -432,7 +429,7 @@ export function paceTxt(act, sec, km) {
   return `${Math.floor(p / 60)}:${z2(Math.round(p % 60))} /km`;
 }
 export function cardioSummaryView(s, first) {
-  const T = trackOf(s.track), n = T.stages.length, nx = s.nx, d = s.lpAfter != null ? s.lpAfter - s.lpBefore : 0;
+  const T = trackOf(s.track), n = T.stages.length, nx = s.nx;
   const say = nx.kind === 'up' ? 'Palier validé : tu progresses !' : nx.kind === 'top' ? 'Tout en haut du parcours. Respect.' : s.full ? 'Séance faite. Bien joué !' : 'Chaque minute compte. À la prochaine !';
   // seuls les nombres entiers défilent à l'arrivée (« 2,1 » km reste tel quel)
   const tile = (val, unit, label, cls = '', i = 0) => `<div class="stat ${cls}" style="--d:${i * 90}ms"><b><span ${first && Number.isInteger(val) ? 'data-from="0"' : ''}>${val}</span><small>${unit}</small></b><span>${label}</span></div>`;
@@ -451,11 +448,9 @@ export function cardioSummaryView(s, first) {
         ${tile(Math.max(1, Math.round(s.duration / 60)), 'min', 'd\'effort', '', 0)}
         ${tile(s.kcal, 'kcal', 'brûlées', 'good', 1)}
         ${s.km ? tile(kg(s.km), 'km', pace || 'distance', '', 2) : tile(s.stage + 1, `/${n}`, 'palier', '', 2)}
-        ${tile(d, 'pts', 'gagnés', d > 0 ? 'good' : '', 3)}
       </div>
       <p class="small muted center sum-fun">Déjà compté dans ton objectif de calories : rien à noter dans Nutrition.</p>
     </div>
-    ${rankGainHTML(s, first)}
     ${badgesWonHTML(s)}
     <div class="card"><h2 style="margin-bottom:8px">Ton parcours</h2>
       <div class="cd-stages">${T.stages.map((_, i) => `<i class="${i < nx.stage ? 'done' : i === nx.stage ? 'now' : ''}"></i>`).join('')}</div>

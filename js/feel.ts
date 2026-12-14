@@ -10,7 +10,7 @@ import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
    Trois touches (énergie, sommeil, courbatures) et l'app propose la séance qui convient :
    normale, douce (une série de moins), courte (les exercices principaux) ou repos et marche douce.
    La séance douce ou courte ne fait ni progresser ni baisser les charges (séance d'entretien).
-   Malade ou blessé : repères prudents (règle du « au-dessus du cou », signaux d'alerte) et pause du rang.
+   Malade ou blessé : repères prudents (règle du « au-dessus du cou », signaux d'alerte) et pause de la série.
    Données de santé : les réponses restent en mémoire le temps de la journée, jamais enregistrées ni partagées.
    La séance faite est marquée « allégée », sans dire pourquoi.
    ========================================================= */
@@ -68,7 +68,7 @@ function sickHTML() {
       ${sk ? `<p>Noté depuis le ${fmtDate(sk.s, { day: 'numeric', month: 'long' })} (${sk.k === 'heavy' ? 'repos' : 'rhume léger'}). ${sickLong() ? '<b>Ça dure : pense à consulter.</b>' : ''}</p>
         <button class="primary block" data-action="care-better">Je vais mieux</button>
         <p class="small muted" style="margin-top:6px">Après quelques jours, ${RECOV_N} séances allégées pour reprendre en douceur.</p>`
-      : `<p>Dis où ça en est : Forme adapte la carte du jour, met ton rang en pause et te fait reprendre en douceur.</p>
+      : `<p>Dis où ça en est : Forme adapte la carte du jour, met ta série en pause et te fait reprendre en douceur.</p>
         <button class="block choice" data-action="care-sick" data-k="light"><b>Juste au-dessus du cou</b><span class="small muted">Nez qui coule, gorge un peu irritée : séance douce ou marche possibles</span></button>
         <button class="block choice" data-action="care-sick" data-k="heavy"><b>Fièvre, courbatures, toux ou ventre</b><span class="small muted">Repos : pas de séance tant que ça dure</span></button>`}
     </div>
@@ -76,8 +76,8 @@ function sickHTML() {
       ${zs.length ? `<p>On ménage ${zs.map((z) => ZONES[z.z].de).join(', ')}.</p>` : '<p>Touche la zone sur la silhouette : les exercices qui la sollicitent sont remplacés le temps qu\'il faut.</p>'}
       <button class="${zs.length ? 'tinted' : 'primary'} block" data-action="care-open">${zs.length ? 'Gérer les zones ménagées' : 'Ménager une zone'}</button>
     </div>
-    <button class="tinted block" data-action="feel-pause">${paused ? 'Reprendre le rang' : 'Mettre le rang en pause'}</button>
-    <p class="small muted center" style="margin-top:6px">${paused ? 'Ton rang est en pause : aucune semaine ne compte contre toi.' : 'Aucune semaine ne comptera contre toi pendant la pause.'}</p>
+    <button class="tinted block" data-action="feel-pause">${paused ? 'Reprendre la série' : 'Mettre la série en pause'}</button>
+    <p class="small muted center" style="margin-top:6px">${paused ? 'Ta série est en pause : aucune semaine ne compte contre toi.' : 'Aucune semaine ne comptera contre toi pendant la pause.'}</p>
     <button class="plain block" data-action="feel-back" style="margin-top:4px">Retour</button>
     <p class="small muted feel-src">Repères généraux, pas un avis médical. Sources : recommandations de reprise après une infection (règle du « au-dessus du cou ») ; gestion de la charge selon la douleur (Silbernagel, échelle de 0 à 10).</p>
   </div>`;
@@ -91,7 +91,7 @@ export const ACTIONS_FEEL = {
   'feel-pause': () => {
     const was = pauseOn(), list = S.settings.rankPauses = (S.settings.rankPauses || []).slice(), today = dk(), open = list.find((p) => !p.e);
     if (open) { if (open.s === today) list.splice(list.indexOf(open), 1); else open.e = today; } else list.push({ s: today });
-    save(); closeSheet(); render(); toast(was ? 'Pause terminée : bon retour !' : 'Rang en pause. Soigne-toi bien');
+    save(); closeSheet(); render(); toast(was ? 'Pause terminée : bon retour !' : 'Série en pause. Soigne-toi bien');
   },
   'feel-go': (el) => {
     const v = el.dataset.v, tpl = UI.feel.tpl;

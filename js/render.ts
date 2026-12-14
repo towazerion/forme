@@ -4,9 +4,9 @@ import { $, DATA_V, S, UI, dk, esc, fmtDur, kg } from './core.ts';
 import { syncBell } from './feedlife.ts';
 import { syncGate } from './friends.ts';
 import { ambient, ambientFor, mountSpin } from './fx.ts';
+import { levelView } from './level.ts';
 import { go, renderTabs } from './main.ts';
-import { emblem, rankOf, rankState } from './rank.ts';
-import { rankView, sessionView, summaryView } from './session.ts';
+import { sessionView, summaryView } from './session.ts';
 import { buzz, ic } from './ui.ts';
 import type { Ev } from './types.ts';
 
@@ -118,10 +118,9 @@ export function render(scrollTop = false, anim = null) {
     $('#title').textContent = 'Séance validée';
     v.innerHTML = summaryView();
   } else if (UI.rank) {
-    const R = rankState();
-    $('#subtitle').textContent = `Saison ${R.n}`;
-    $('#title').textContent = 'Ton rang';
-    v.innerHTML = rankView(R);
+    $('#subtitle').textContent = 'Force';
+    $('#title').textContent = 'Ton niveau';
+    v.innerHTML = levelView();
   } else {
     $('#subtitle').textContent = UI.tab === 'home' ? new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) : '';
     $('#title').textContent = UI.tab === 'home' ? `Salut ${S.settings.name || ''}`.trim() : TITLES[UI.tab];
@@ -136,7 +135,6 @@ export function render(scrollTop = false, anim = null) {
   syncBell();   // cloche des notifications (js/feedlife.ts)
   syncMe();
   badge.hidden = true;   // v0.9.11 : le rang est une pastille dans la carte du jour (js/home.ts)
-  if (!badge.hidden) { const r = rankOf(rankState().lp), html = `${emblem(r.t, 46)}<span><b>${r.label}</b><small>${r.lpIn} pts</small></span>`; if (badge.dataset.html !== html) { badge.innerHTML = html; badge.dataset.html = html; } }
   v.className = '';
   if (anim) {
     void v.offsetWidth; // relance l'animation

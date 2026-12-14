@@ -2,8 +2,10 @@ import { AV_COLORS, avatar, minPerKm, postCard } from './amis.ts';
 import { CLOUD, CloudError, cloudBlock, cloudCheer, cloudGet, cloudMsg, cloudPut, cloudRpc, cloudState, cloudUser } from './cloud.ts';
 import { $, S, UI, esc, kg, save } from './core.ts';
 import { agoTxt, busy, onlineSync } from './friends.ts';
+import { friendLv, lvLabel } from './level.ts';
 import { profileOf } from './plan.ts';
 import { avatarHTML, heroHTML, monthYear, noteAvs, showcaseHTML } from './profile.ts';
+import { emblem } from './rank.ts';
 import { render } from './render.ts';
 import { closeSheet, ic, showSheet, toast } from './ui.ts';
 /* Forme · public.ts : le fil public, préparé en v0.9.49, ouvert en v0.9.51 (CLOUD.publicFeed ; faux = tout disparaît).
@@ -155,6 +157,7 @@ export function pubProfileHTML(p) {
   return `<div class="pub-prof">${heroHTML({ ...p, line: p.since ? `membre depuis ${monthYear(p.since)}` : '' }, avatar(p.id, p.name, mine, 'xl'))}
       <p class="pub-counts"><span><b>${+p.followers || 0}</b> abonné${+p.followers > 1 ? 's' : ''}</span><span><b>${+p.following || 0}</b> abonnement${+p.following > 1 ? 's' : ''}</span></p>
       ${facts.length ? `<p class="small muted">${facts.join(' · ')}</p>` : ''}
+      ${friendLv(p.lvl) != null ? `<p class="pub-lv">${emblem(friendLv(p.lvl), 28)}<span>Niveau de force <b>${lvLabel(p.lvl)}</b></span></p>` : ''}
       ${mine ? '' : `<div class="pub-prof-act">${p.friend ? '<span class="pub-tag">Ami</span>' : ''}${followBtn(p.id, p.i_follow)}</div>`}</div>
     ${showcaseHTML(p.showcase, mine ? 'Ma vitrine' : 'Sa vitrine')}
     <div class="section-label">Séances publiques · 30 jours</div>

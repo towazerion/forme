@@ -4,11 +4,12 @@ import { clubsTabHTML } from './clubs.ts';
 import { $, S, UI, addDays, daysBetween, dk, esc, kg, weekStart } from './core.ts';
 import { commentsHTML, momentCard, reactBar, visChip, workedFigure } from './feedlife.ts';
 import { NUDGE_DAYS, agoTxt, duelHTML, duelProposals, duelPropsHTML, friendChallengeRows, friendsOnly, idleDays, nameOf, onlineCard, openFriendChallenges, recruitHTML } from './friends.ts';
+import { friendLv, lvEmblem, lvLabel } from './level.ts';
 import { go } from './main.ts';
 import { avatarHTML } from './profile.ts';
 import { compressPhoto } from './progress.ts';
 import { PUB, PUB_PHOTOS, feedChips, feedSrc, followBtn, pubFeedHTML } from './public.ts';
-import { actWeekDays, emblem, rankOf } from './rank.ts';
+import { actWeekDays } from './rank.ts';
 import { render } from './render.ts';
 import { shortGroup } from './session.ts';
 import { activeChallenges, activeDuel, chTemplatesHTML, challengeRow, challengeState, cleanStr, friendsTab, isDay, myName, social } from './social.ts';
@@ -333,7 +334,7 @@ export function defisHTML(c, me) {
   const active = activeChallenges().filter((x) => x.t !== 'p');
   const past = o.challenges.filter((x) => x.e < today).sort((a, b) => b.e.localeCompare(a.e)).slice(0, 5);
   const props = c ? duelProposals(c, me) : [], open = c ? openFriendChallenges(c, me) : [];
-  const links = [...o.friends].sort((a, b) => b.lp - a.lp);
+  const links = [...o.friends].sort((a, b) => (b.m28 || 0) - (a.m28 || 0));
   const cur = `${duel ? duelHTML(c, me, false) : ''}${active.length ? `<div class="card social-card am-chs">${active.map(challengeRow).join('')}</div>` : ''}`;
   return `<div class="section-label">En cours</div>
     ${cur || '<div class="card social-card"><p class="small muted soc-note center">Aucun défi en cours. Lance-en un ci-dessous, seul ou avec tes amis.</p></div>'}
@@ -343,8 +344,8 @@ export function defisHTML(c, me) {
     ${chTemplatesHTML(true)}
     <div class="section-label">Partager</div>
     <div class="soc-share three am-share"><button class="with-ic" data-action="profile-card">${ic('trophy')}Ma carte</button><button class="with-ic" data-action="month-card">${ic('calendar')}Bilan du mois</button><button class="with-ic" data-action="link-paste">${ic('copy')}J'ai un lien</button></div>
-    ${links.length ? `<div class="section-label">Résumés reçus par lien</div><div class="card social-card">${links.map((f) => { const r = rankOf(f.lp); return `<button class="hist-row" data-action="friend-open" data-id="${f.pid}">${emblem(r.t, 44)}
-      <span class="grow"><b>${esc(f.n)}</b><br><span class="small muted">${r.label} · ${f.m28} séance${f.m28 > 1 ? 's' : ''} en 28 j</span></span>${ic('chevR', 'chev')}</button>`; }).join('')}</div>` : ''}
+    ${links.length ? `<div class="section-label">Résumés reçus par lien</div><div class="card social-card">${links.map((f) => { return `<button class="hist-row" data-action="friend-open" data-id="${f.pid}">${lvEmblem(f.lv, 44)}
+      <span class="grow"><b>${esc(f.n)}</b><br><span class="small muted">${friendLv(f.lv) != null ? `${lvLabel(f.lv)} · ` : ''}${f.m28} séance${f.m28 > 1 ? 's' : ''} en 28 j</span></span>${ic('chevR', 'chev')}</button>`; }).join('')}</div>` : ''}
     ${recruitHTML(c)}`;
 }
 AFTER.friends = () => { if (cloudUser()) loadFeedPhotos(); };

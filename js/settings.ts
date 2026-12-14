@@ -5,10 +5,10 @@ import { cloudOn, cloudState, cloudUser } from './cloud.ts';
 import { APP_VERSION, DAYS, S, U, UI, esc, fmtDate, groupOf, kg, muscleBadge, tplById, z2 } from './core.ts';
 import { cycleSettingsHTML, cycleSummary } from './cycle.ts';
 import { accountHTML, accountSummary, agoTxt, syncLine } from './friends.ts';
+import { levelRow } from './level.ts';
 import { PZ_PHASES, periodAt, periodDone } from './period.ts';
 import { DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, kcalWhy, profileOf } from './plan.ts';
 import { heroHTML, monthYear, myPublicCard, showcaseHTML } from './profile.ts';
-import { emblem, rankOf, rankState } from './rank.ts';
 import { TECHS, streak, uniOf } from './session.ts';
 import { appUrl } from './social.ts';
 import { BADGES, badgeDone, badgesCard } from './stats.ts';
@@ -22,7 +22,7 @@ import { ic, toast } from './ui.ts';
 VIEWS.settings = () => {
   const st = S.settings;
   if (UI.editTpl) return editTplView(tplById(UI.editTpl));
-  const R = rankState(), r = rankOf(R.lp), sk = streak();
+  const sk = streak();
   const plan = [...st.plan].sort((x, y) => x.date.localeCompare(y.date));
   // réglages rangés par thème, repliés : on n'ouvre que celui dont on a besoin
   const group = (k, icon, title, summary, body) => { const open = UI.setOpen === k; return `<div class="set-g ${open ? 'open' : ''}">
@@ -92,8 +92,7 @@ VIEWS.settings = () => {
     ${heroHTML({ ...me, name: st.name || 'Toi', me: true, goal: pf.goal, per_week: st.perWeek,
       line: me.since ? `membre depuis ${monthYear(me.since)}` : esc(LEVELS[pf.level]?.name || 'Débutant') }, avatar(me.id, st.name, true, 'xl'))}
     ${st.showGoal ? '' : '<p class="p-private">Objectif visible par toi seul</p>'}
-    <button class="me-rank small-rank" data-action="rank-open" aria-label="Voir mon rang">${emblem(r.t, 34, '', r.div)}
-      <span class="grow"><b class="p-rank">${r.label}</b><span class="small muted">saison ${R.n} · détail dans Progrès</span></span>${ic('chevR', 'chev')}</button>
+    ${levelRow()}
     <div class="me-stats">
       <div><b>${nSess}</b><small>séance${nSess > 1 ? 's' : ''}</small></div>
       <div><b>${sk.n}</b><small>semaine${sk.n > 1 ? 's' : ''} d'affilée</small></div>

@@ -6,14 +6,15 @@ import { postMoment } from './feedlife.ts';
 import { SHORT_N } from './feel.ts';
 import { onlineAfterSession, onlineSumLine } from './friends.ts';
 import { backupCard, backupDue, glassSlot, lumi } from './home.ts';
+import { LV_NAMES, levelForFriends, levelGainHTML, levelKeep, levelState, onlineLevel } from './level.ts';
 import { mamaHold, mamaNote, mamaReset, mamaSoft, postOf, pregInfo } from './mama.ts';
 import { periodAt, periodDone, periodHint, periodItem, periodNext, periodNote } from './period.ts';
 import { suggestWeight } from './plan.ts';
-import { ACT_MIN, DIV_LP, ELITE_LP, PTS, RANK_TIERS, TIER_LP, emblem, jokerFree, nextRank, pauseOn, perWeekOf, rankKey, rankNext, rankOf, rankState, sessionPts, weekLog } from './rank.ts';
+import { ACT_MIN, RANK_TIERS, emblem, perWeekOf, weekLog } from './rank.ts';
 import { render } from './render.ts';
 import { checkChallenges } from './social.ts';
 import { BADGES, earnedBadges, sessionVolume } from './stats.ts';
-import { bar, beep, buzz, ic, keepAwake, showSheet, stopTimer, toast } from './ui.ts';
+import { bar, beep, buzz, ic, keepAwake, showSheet, stopTimer } from './ui.ts';
 
 /* Forme · session.ts : Séance guidée, force max, récupération, récap de fin de séance, rang, série, fêtes.
    Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
@@ -467,7 +468,7 @@ export function sessionDuration(a, now = Date.now()) {
 
 export function finishSession() {
   const a = S.active;
-  const lpBefore = rankState().lp, streakBefore = streak().n;
+  const lvBefore = levelState().t, streakBefore = streak().n;
   const badgesBefore = earnedBadges();
   const changes = [], records = [], strength = [];
   const gentle = cycleGentle(a.date);   // jour difficile noté : un échec ne fait pas baisser la charge (js/cycle.ts)
@@ -517,16 +518,17 @@ export function finishSession() {
   stopTimer();
   keepAwake(false);
   save();
-  const lpAfter = rankState().lp;
+  const promo = levelKeep(); save();   // niveau de force : le meilleur atteint est gardé (js/level.ts)
+  const lvAfter = levelState().t;
   const badges = earnedBadges().filter((id) => !badgesBefore.includes(id));
-  UI.summary = { free: !!a.free, name: a.name, date: a.date, changes, records, strength, badges, results, duration: sessionDuration(a), next: nextTemplate()?.name, lpBefore, lpAfter };
+  UI.summary = { free: !!a.free, name: a.name, date: a.date, changes, records, strength, badges, results, duration: sessionDuration(a), next: nextTemplate()?.name, lvBefore, lvAfter };
   onlineAfterSession(S.sessions[S.sessions.length - 1]);   // amis, défis en ligne (js/friends.ts)
-  const promo = rankKey(rankOf(lpAfter)) > rankKey(rankOf(lpBefore));
+  if (promo) onlineLevel();
   if (!promo && records.length) { buzz([60, 60, 60, 60, 120]); beep(880, 0.12); setTimeout(() => beep(1175, 0.12), 130); setTimeout(() => beep(1568, 0.3), 260); }
   else if (!promo) { buzz([40, 50, 80]); beep(784, 0.1, 0.18); setTimeout(() => beep(1047, 0.22, 0.18), 120); }
   render(true, 'zoom');
   // Fêtes après le récap : promotion, puis palier de série
-  setTimeout(() => { if (promo) celebrateRank(lpBefore, lpAfter); streakAfter(streakBefore); checkChallenges(); }, 650);
+  setTimeout(() => { if (promo) celebrateLevel(lvBefore, lvAfter); streakAfter(streakBefore); checkChallenges(); }, 650);
 }
 
 /* ---------- Récap de fin de séance : la récompense ----------
@@ -551,7 +553,6 @@ export function summaryView() {
   const res = (s.results || []).filter((r) => r.outcome && r.outcome !== 'skip');
   const sets = res.reduce((n, r) => n + (r.sets || 0), 0);
   const vol = sessionVolume({ results: res });
-  const d = s.lpAfter != null ? s.lpAfter - s.lpBefore : 0;
   const strong = s.strength || [];
   const say = s.records?.length ? 'Nouveau record ! Tu deviens costaud.' : strong.length ? 'Plus fort que la dernière fois !' : res.length ? 'Séance validée. Bien joué !' : 'C\'est noté. À la prochaine !';
   const first = !s.shown; s.shown = true;   // confettis et défilement : seulement à l'arrivée
@@ -570,11 +571,11 @@ export function summaryView() {
         ${tile(Math.max(1, Math.round(s.duration / 60)), 'min', 'durée', '', 0)}
         ${tile(sets, '', 'séries', '', 1)}
         ${tile(U() === 'lb' ? Math.round(fromKg(vol)) : vol, U(), 'soulevés', 'good', 2)}
-        ${d > 0 || !s.changes.some((c) => c.up) ? tile(d, 'pts', 'gagnés', d > 0 ? 'good' : '', 3) : tile(s.changes.filter((c) => c.up).length, '', 'progrès', 'good', 3)}
+        ${tile(s.changes.filter((c) => c.up).length, '', 'progrès', s.changes.some((c) => c.up) ? 'good' : '', 3)}
       </div>
       ${vol ? `<p class="small muted center sum-fun">${liftFun(vol)}</p>` : ''}
     </div>
-    ${rankGainHTML(s, first)}
+    ${levelGainHTML(s)}
     ${badgesWonHTML(s)}
     ${s.records?.length ? `<div class="card record-card shine"><h2 class="with-ic" style="margin-bottom:6px">${ic('trophy', 'gold')}Nouveau${s.records.length > 1 ? 'x' : ''} record${s.records.length > 1 ? 's' : ''}</h2>
       ${s.records.map((r, i) => `<div class="list-item stagger" style="--d:${300 + i * 120}ms"><span class="grow">${esc(r.name)}</span><span class="small muted">${kg(r.prev)} → <b style="color:var(--text)">${kg(r.w)} ${U()}</b></span></div>`).join('')}
@@ -594,94 +595,9 @@ export function summaryView() {
 }
 
 
-/** Points de rang gagnés (et promotion) : commun aux récaps muscu et cardio. Le détail : les points du jour. */
-export function rankGainHTML(s, first) {
-  if (s.lpAfter == null) return '';
-  const d = s.lpAfter - s.lpBefore, R = rankState();
-  const a = rankOf(s.lpBefore), b = rankOf(s.lpAfter), promo = rankKey(b) > rankKey(a), nx = rankNext(R);
-  const from = b.span ? Math.round((rankOf(s.lpBefore).lpIn / b.span) * 100) : 100, to = b.span ? Math.round((b.lpIn / b.span) * 100) : 100;
-  const day = s.date || dk(), lines = (R.ev || []).filter((e) => e.date === day && e.pts);
-  return `<button class="card rank-gain ${promo ? 'promo' : ''}" data-action="rank-open" style="--rk:${RANK_TIERS[b.t].c[1]}">
-    ${emblem(b.t, promo ? 92 : 64, promo ? 'promo-em' : '', b.div)}
-    <span class="grow">${promo ? `<span class="sub">Promotion !</span>` : ''}<b class="rank-name sm">${b.label}</b>
-      <span class="small muted">${nx.next ? `encore ${nx.sessions} séance${nx.sessions > 1 ? 's' : ''} pour ${nx.next}` : 'tout en haut'}</span>
-      <span class="bar rank-bar" style="margin-top:8px"><i class="${first && !promo ? 'grow-bar' : ''}" style="width:${to}%;--from:${Math.min(from, to)}%"></i></span></span>
-    <b class="lp-gain">${d >= 0 ? '+' : ''}${d}<small>pts</small></b>
-    ${lines.length > 1 ? `<span class="rk-break">${lines.map((e) => `<span><span>${esc(e.label)}</span><b>${e.pts > 0 ? '+' : ''}${e.pts}</b></span>`).join('')}</span>` : ''}</button>`;
-}
 /** Badges débloqués pendant la séance. */
 export function badgesWonHTML(s) {
   return `${s.badges?.length ? `<div class="card badge-won">${s.badges.map((id, i) => { const b = BADGES.find((x) => x.id === id); return b ? `<div class="badge-won-row stagger" style="--d:${250 + i * 150}ms"><span class="badge on"><span class="badge-ic">${ic(b.ic)}</span></span><span class="grow"><span class="sub">Badge débloqué</span><b>${esc(b.name)}</b><br><span class="small muted">${esc(b.desc)}</span></span></div>` : ''; }).join('')}</div>` : ''}`;
-}
-
-/* ---------- Rang ---------- */
-export function rankView(R) {
-  const r = rankOf(R.lp), peak = rankOf(R.peak), nx = rankNext(R), today = dk();
-  const pct = r.span ? Math.round((r.lpIn / r.span) * 100) : 100;
-  const short = (k) => fmtDate(k, { day: 'numeric', month: 'short' });
-  const lastDay = addDays(R.end, -1), base = sessionPts();
-  const st = streak(), paused = pauseOn(), joker = jokerFree();
-  const need = r.span ? r.span - r.lpIn : 0;
-  // ce qui a déjà rapporté cette semaine, puis ce qui reste à gagner
-  const ws = weekStart(today), wk = (R.ev || []).filter((e) => e.date >= ws && e.pts > 0), wkPts = wk.reduce((n, e) => n + e.pts, 0);
-  const left = Math.max(0, st.goal - st.week);
-  const steps = [
-    wkPts ? [true, st.todayOn ? 'Semaine complète' : `Cette semaine : ${st.week}/${st.goal} séance${st.goal > 1 ? 's' : ''}`, `+${wkPts} pts déjà gagnés`] : null,
-    [false, 'Ta prochaine séance', `environ +${base + PTS.complete} avec une séance complète, plus chaque progrès`],
-    !st.todayOn && left ? [false, left > 1 ? `Encore ${left} séances cette semaine` : 'La dernière séance de la semaine', `semaine complète +${PTS.weekFull}${st.n ? ` · ${st.n + 1} semaines d'affilée +${Math.min(PTS.streakMax, st.n * PTS.streak)}` : ''}`] : null,
-    st.todayOn ? [false, `${st.n + 1} semaines d'affilée`, `en finissant la semaine prochaine : +${PTS.weekFull + Math.min(PTS.streakMax, st.n * PTS.streak)}`] : null,
-  ].filter(Boolean);
-  const rules: any[][] = [
-    ['Séance faite', `+${base}`, `${PTS.weekSessions} pts par semaine, répartis sur tes ${perWeekOf()} séances`], ['Séance complète', `+${PTS.complete}`, 'toutes les séries faites'],
-    ['Progression validée', `+${PTS.progress}`, 'charge ou reps en plus, comme le coach le propose'], ['Record personnel', `+${PTS.record}`, '3 par séance au plus'],
-    ['Sport noté', `+${PTS.sport}`, '1 par jour'], ['Semaine complète', `+${PTS.weekFull}`, 'tes séances prévues faites'],
-    ['Série de semaines', `+${PTS.streak} / semaine`, `jusqu'à +${PTS.streakMax}`], ['Séance en plus', `+${PTS.extra}`, '1 par semaine au plus'],
-    ['Séance manquée', `${PTS.weekMiss}`, 'compté le dimanche'],
-  ];
-  return `
-  <button class="plain" data-action="rank-close" style="margin:0 0 10px 0">${ic('chevL')}Accueil</button>
-  <div class="card rank-hero tier-${r.t}" style="--rk:${RANK_TIERS[r.t].c[1]}">
-    <div class="rank-emblem"><div class="rank-spin" data-tier="${r.t}" aria-label="Emblème ${r.label} : fais-le tourner du doigt" role="img">${emblem(r.t, 180, '', r.div)}</div></div>
-    <div class="rank-name">${r.label}</div>
-    <div class="sub">${r.span ? `${r.lpIn} / ${r.span} pts` : `${r.lpIn} pts`}${nx.next ? ` · prochain : ${nx.next}` : ''}</div>
-    <div class="bar rank-bar" style="margin:14px 0 4px"><i style="width:${pct}%"></i></div>
-    <div class="row between small muted" style="margin-top:10px">${r.t > 0 ? `<span class="rk-shield">${ic('shield')}${RANK_TIERS[r.t].name} garanti jusqu'au ${short(lastDay)}</span>` : `<span>Saison ${R.n} · jusqu'au ${short(lastDay)}</span>`}<span>Meilleur : ${peak.label}</span></div>
-    <button class="tinted block with-ic" data-action="profile-card" style="margin-top:14px">${ic('share')}Partager ma carte profil</button>
-  </div>
-  ${nx.next ? `<div class="card rk-goal" style="--rk:${RANK_TIERS[r.t].c[1]}">
-    <h2>Pour passer ${nx.next} <span class="small muted">· encore ${need} pts</span></h2>
-    <div>${steps.map(([on, t, sub]) => `<div class="rk-step"><span class="ok ${on ? 'on' : ''}">${ic(on ? 'check' : 'dumbbell')}</span><span class="grow"><b>${t}</b><small>${sub}</small></span></div>`).join('')}</div>
-    ${nx.eta ? `<div class="rk-proj">${ic('up')}<span><b>À ce rythme, ${nx.tierName} vers le ${fmtDate(nx.eta, { day: 'numeric', month: 'long' })}.</b></span></div>` : ''}
-  </div>` : ''}
-  <div class="card">
-    <h2 style="margin-bottom:12px">Les rangs</h2>
-    <div class="ladder">${RANK_TIERS.map((x, i) => `<div class="rung ${i === r.t ? 'cur' : i > r.t ? 'locked' : ''}">${emblem(i, 46)}<span>${x.name}<br><small class="muted">${i * TIER_LP} pts</small></span></div>`).join('')}</div>
-    <p class="small muted" style="margin-top:10px">Bronze, Argent, Or, Platine et Diamant : 3 niveaux chacun (III → II → I), de ${DIV_LP} points. Puis Élite, à ${ELITE_LP} points.</p>
-  </div>
-  <div class="card">
-    <h2 style="margin-bottom:6px">Ce qui te protège</h2>
-    <div class="list-item"><span class="grow">Palier garanti<br><span class="small muted">Tu peux perdre des points, jamais ton palier avant la fin de la saison.</span></span></div>
-    <div class="list-item"><span class="grow">Semaine joker<br><span class="small muted">1 par mois, utilisée toute seule si une semaine n'est pas complète : rien de perdu, ta série continue.</span></span><span class="pill ${joker ? 'green' : ''}">${joker ? 'dispo' : 'utilisée'}</span></div>
-    <div class="list-item"><span class="grow">Pause<br><span class="small muted">${paused ? 'En pause : aucune semaine ne compte contre toi. Reprends quand tu es prêt·e.' : 'Blessure, maladie, vacances : rien ne bouge pendant ce temps. Automatique pendant une grossesse.'}</span></span>
-      <button class="${paused ? 'primary' : 'tinted'}" data-action="rank-pause">${paused ? 'Reprendre' : 'Pause'}</button></div>
-  </div>
-  <div class="card">
-    <h2 style="margin-bottom:6px">Comment gagner des points</h2>
-    ${rules.map(([l, p, n]) => `<div class="list-item"><span class="grow">${l}${n ? `<br><span class="small muted">${n}</span>` : ''}</span><b class="${String(p).startsWith('-') ? 'lp-down' : 'lp-up'}">${String(p).replace('-', '−')}</b></div>`).join('')}
-    <p class="small muted" style="margin-top:10px">Seul ton entraînement compte : jamais tes charges comparées aux autres, ni ce que tu manges, ni ton poids. Saisons de 3 mois : à la fin, un badge de ton meilleur rang, et tu repars un rang en dessous.</p>
-  </div>
-  ${R.past.length ? `<div class="card"><h2 style="margin-bottom:6px">Saisons passées</h2>
-    ${R.past.slice().reverse().map((p) => { const b = rankOf(p.peak); return `<div class="list-item">${emblem(b.t, 40)}<span class="grow"><b>Saison ${p.n}</b><br><span class="small muted">meilleur rang : ${b.label}</span></span></div>`; }).join('')}</div>` : ''}`;
-}
-
-/** Après un gain ou une perte hors séance : petit message, et écran de fête si promotion. */
-export function rankAfter(beforeLp) {
-  const after = rankState().lp, d = after - beforeLp;
-  if (!d) return;
-  const a = rankOf(beforeLp), b = rankOf(after);
-  if (rankKey(b) > rankKey(a)) celebrateRank(beforeLp, after);
-  else if (rankKey(b) < rankKey(a)) toast(`Rétrogradé : ${b.label}`);
-  else toast(`${d > 0 ? '+' : ''}${d} pts`);
 }
 
 /* ---------- Série (streak) ----------
@@ -730,16 +646,21 @@ export function closeCeleb() {
   el.classList.add('closing');
   setTimeout(() => { el.remove(); CELEB.shift(); if (CELEB.length) showCeleb(); }, 320);
 }
-export function celebrateRank(fromLp, toLp) {
-  const a = rankOf(fromLp), b = rankOf(toLp), newTier = b.t > a.t;
-  const next = nextRank(b);
+/** Nouveau niveau de force : l'emblème change, comme l'ancienne promotion de rang. */
+export function celebrateLevel(from, to) {
+  const t = Math.max(0, to), next = LV_NAMES[t + 1];
   celebrate({
-    color: RANK_TIERS[b.t].c[1], confetti: [RANK_TIERS[b.t].c[0], RANK_TIERS[b.t].c[1], '#ffffff', '#ffd60a'],
-    art: newTier ? `<div class="cel-swap"><div class="em-out">${emblem(a.t, 170, '', a.div)}</div><div class="em-in">${emblem(b.t, 190, '', b.div)}</div></div>` : `<div class="em-in solo">${emblem(b.t, 190, '', b.div)}</div>`,
-    eyebrow: newTier ? 'Nouveau rang' : 'Promotion', share: { kind: 'rank', lp: toLp, newTier },
-    title: b.label,
-    sub: `${a.label} → ${b.label}${next ? `<br>Prochain objectif : ${next}` : '<br>Tu es tout en haut.'}`,
+    color: RANK_TIERS[t].c[1], confetti: [RANK_TIERS[t].c[0], RANK_TIERS[t].c[1], '#ffffff', '#ffd60a'],
+    art: from >= 0 ? `<div class="cel-swap"><div class="em-out">${emblem(from, 170)}</div><div class="em-in">${emblem(t, 190)}</div></div>` : `<div class="em-in solo">${emblem(t, 190)}</div>`,
+    eyebrow: from >= 0 ? 'Nouveau niveau' : 'Ton niveau de force', share: levelForFriends() != null ? { kind: 'rank', lv: t } : null,
+    title: LV_NAMES[t],
+    sub: `${from >= 0 ? `${LV_NAMES[from]} → ${LV_NAMES[t]}<br>` : 'Calculé sur tes meilleures séries.<br>'}${next ? `Prochain : ${next}` : 'Tu es tout en haut.'}`,
   });
+}
+/** Hors séance (pesée) : le niveau peut monter ; on le garde et on fête. */
+export function levelAfter() {
+  const before = S.settings.lvl?.t ?? -1;
+  if (levelKeep()) { save(); celebrateLevel(before, levelState().t); }
 }
 export function celebrateStreak(n) {
   celebrate({

@@ -3,6 +3,7 @@ import { isCardio } from './cardio.ts';
 import { cloudCache, cloudMsg, cloudPut, cloudQueue, cloudRpc, cloudState, cloudUser } from './cloud.ts';
 import { $, MUSCLES, S, UI, bodySvg, dk, esc, muscleColor, newExercise, nextTemplate, tplById, uid, weekStart } from './core.ts';
 import { ACTIONS_FRIENDS, CHEERS, agoTxt, busy, duelProposals, nameOf, shareOn } from './friends.ts';
+import { friendLv, levelForFriends, levelForPublic, lvLabel } from './level.ts';
 import { go } from './main.ts';
 import { myPub, pubOn, reportItem } from './public.ts';
 import { emblem, rankOf } from './rank.ts';
@@ -82,14 +83,17 @@ export const momentsOn = () => S.settings.postMoments === true;
 export function postMoment(share) {
   if (!share || !momentsOn() || !cloudUser() || !shareOn()) return false;
   const v = defaultVis();
-  if (share.kind === 'rank') return cloudQueue('post_event', { p_kind: 'rank', p_data: { lp: Math.round(+share.lp || 0), u: `rk${Math.round(+share.lp || 0)}`, v } }, `mo:rk${share.lp}`);
+  // niveau de force (v0.9.55) : seulement s'il est montré ; « tous » seulement si le niveau est public
+  if (share.kind === 'rank') { const lv = levelForFriends(); if (lv == null) return false; return cloudQueue('post_event', { p_kind: 'rank', p_data: { lv, u: `lv${lv}`, v: v === 'p' && levelForPublic() == null ? 'a' : v } }, `mo:lv${lv}`); }
   if (share.kind === 'streak') return cloudQueue('post_event', { p_kind: 'badge', p_data: { s: share.n | 0, u: `st${share.n | 0}${weekStart(dk())}`.slice(0, 24), v } }, `mo:st${share.n}`);
   return false;
 }
 export function momentCard(e, c, me) {
   const d = e.data || {}, mine = e.user_id === me, who = mine ? 'Tu' : esc(nameOf(e.user_id, c));
-  const art = e.kind === 'rank' ? emblem(rankOf(+d.lp || 0).t, 54, '', rankOf(+d.lp || 0).div) : `<span class="am-mo-fl">${ic('flame')}</span>`;
-  const txt = e.kind === 'rank' ? `${who} ${mine ? 'passes' : 'passe'} ${esc(rankOf(+d.lp || 0).label)}` : `${who} ${mine ? 'enchaînes' : 'enchaîne'} ${d.s | 0} semaines d'affilée`;
+  // rang : nouveau niveau de force (lv) ou ancienne promotion de rang (lp, avant la v0.9.55)
+  const lv = friendLv(d.lv), old = rankOf(+d.lp || 0);
+  const art = e.kind === 'rank' ? (lv != null ? emblem(lv, 54) : emblem(old.t, 54)) : `<span class="am-mo-fl">${ic('flame')}</span>`;
+  const txt = e.kind === 'rank' ? (lv != null ? `${who} ${mine ? 'passes' : 'passe'} ${esc(lvLabel(lv))} en force` : `${who} ${mine ? 'passes' : 'passe'} ${esc(old.label)}`) : `${who} ${mine ? 'enchaînes' : 'enchaîne'} ${d.s | 0} semaines d'affilée`;
   return `<article class="card am-post am-moment"><div class="am-mo">${art}<span class="grow"><b>${txt}</b><small>${agoTxt(e.created_at)}</small></span>${mine ? visChip(e) : ''}</div>
     ${reactBar(e, c, me)}${commentsHTML(e, c, me)}</article>`;
 }
@@ -149,7 +153,7 @@ export function friendExtrasHTML(f) {
 export function notifs(c = cloudCache(), me = cloudUser()?.id) {
   if (!c || !me) return [];
   const out = [], mineEv = new Map<any, any>([...c.feed, ...(c.gfeed || [])].filter((e) => e.user_id === me).map((e) => [e.id, e]));
-  const evName = (id) => { const e = mineEv.get(id); return e ? (e.kind === 'rank' ? 'ta promotion' : e.kind === 'badge' ? 'ta série' : `« ${esc(e.data?.n || 'ta séance')} »`) : 'ta séance'; };
+  const evName = (id) => { const e = mineEv.get(id); return e ? (e.kind === 'rank' ? 'ton niveau' : e.kind === 'badge' ? 'ta série' : `« ${esc(e.data?.n || 'ta séance')} »`) : 'ta séance'; };
   for (const f of c.friends.filter((x) => x.status === 'received')) out.push({ at: f.since || f.at || new Date().toISOString(), ic: 'user', txt: `<b>${esc(f.name)}</b> veut être ton ami`, act: 'am-tab', k: 'feed' });
   const byEv = new Map<any, any>();
   for (const x of c.cheers.filter((y) => y.to_user === me && y.from_user !== me)) { const a = byEv.get(x.event_id) || []; a.push(x); byEv.set(x.event_id, a); }
