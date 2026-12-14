@@ -1,0 +1,153 @@
+import { $, S, U, addDays, catalogOf, daysBetween, dk, esc, fmtDate, kg, norm, round1, save, weekStart } from './core.ts';
+import { render } from './render.ts';
+import { e1rm, roundTo } from './session.ts';
+import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
+/* =========================================================
+   v0.9.45 · Cycles de 8 ou 12 semaines (mode avancé) : la périodisation par blocs.
+   · Volume (3 semaines) : séries longues, en haut de fourchette.
+   · Force (3 semaines) : séries courtes, plus lourdes.
+   · Pic (3 semaines, cycle de 12) : très peu de reps, au plus lourd.
+   · Après chaque bloc, une semaine de décharge (celle de la v0.9.37 : une série de moins, charges à 90 %).
+   Dans un bloc, les reps en réserve visées baissent de semaine en semaine (3, 2 puis 1) : la charge monte.
+   Seuls les exercices de base (poussées, tirages, squats, charnières, fentes) suivent le cycle ; l'isolation
+   garde sa progression habituelle. La charge vient de la force estimée (1 rep) des 4 dernières semaines,
+   reps en réserve comprises : si tu en gardes plus que prévu, la suite monte.
+   ========================================================= */
+
+export const PZ_PHASES = {
+  vol: { n: 'Volume', s: 'séries longues, en haut de fourchette', c: 'p-vol' },
+  force: { n: 'Force', s: 'séries courtes, plus lourdes', c: 'p-force' },
+  pic: { n: 'Pic', s: 'très peu de reps, au plus lourd', c: 'p-pic' },
+  dl: { n: 'Décharge', s: 'une série de moins, charges à 90 %', c: 'p-dl' },
+};
+export const PLAN = {
+  8: ['vol', 'vol', 'vol', 'dl', 'force', 'force', 'force', 'dl'],
+  12: ['vol', 'vol', 'vol', 'dl', 'force', 'force', 'force', 'dl', 'pic', 'pic', 'pic', 'dl'],
+};
+export const RIR_WAVE = [3, 2, 1];
+const BASE = ['hpush', 'vpush', 'hpull', 'vpull', 'squat', 'hinge', 'lunge'];
+/** Exercice de base : il suit le cycle (l'isolation et le gainage gardent leur progression). */
+export const inPeriod = (x) => !x.bw && x.w > 0 && x.prog !== 'manual' && BASE.includes(catalogOf(x.name)?.pattern);
+
+/** Où en est le cycle : semaine (0…), bloc, semaine dans le bloc ; null sans cycle ou une fois fini. */
+export function periodAt(today = dk()) {
+  const p = S.settings.period;
+  if (!p?.start || !S.settings.advanced) return null;
+  const wi = Math.floor(daysBetween(p.start, weekStart(today)) / 7);
+  if (wi < 0 || wi >= p.len) return null;
+  const plan = PLAN[p.len], ph = plan[wi];
+  let k = 0; while (wi - k - 1 >= 0 && plan[wi - k - 1] === ph) k++;
+  return { wi, ph, k, len: p.len, plan, end: addDays(p.start, p.len * 7 - 1) };
+}
+/** Le cycle est fini (et pas encore refermé) : on montre le bilan. */
+export const periodDone = (today = dk()) => { const p = S.settings.period; return !!(p?.start && S.settings.advanced && weekStart(today) >= addDays(p.start, p.len * 7)); };
+
+/** Force estimée d'une séance, reps en réserve comprises (notées, ou visées par le cycle). */
+export function perfE(r) {
+  if (!r || !r.outcome || r.outcome === 'skip') return null;
+  const add = (l) => l.rir ?? r.prir ?? 0;
+  if (r.log?.length) { const b = Math.max(...r.log.map((l) => (l.w > 0 ? l.w * (1 + ((l.l != null ? Math.min(l.l, l.r) : l.reps) + add(l)) / 30) : 0))); return b ? round1(b) : null; }
+  return r.w > 0 ? round1(r.w * (1 + ((r.outcome === 'easy' || r.outcome === 'fail' ? r.actual ?? r.reps : r.reps) + (r.prir ?? 0)) / 30)) : e1rm(r);
+}
+/** Force de référence : la meilleure des 4 dernières semaines, sinon celle que donne la charge du programme (2 reps en réserve). */
+export function periodE(x, today = dk()) {
+  let best = null;
+  for (const s of S.sessions) if (s.date >= addDays(today, -28)) for (const r of s.results) if (norm(r.name) === norm(x.name)) { const v = perfE(r); if (v) best = Math.max(best ?? 0, v); }
+  return best ?? (x.w > 0 ? round1(x.w * (1 + ((x.reps || 8) + 2) / 30)) : null);
+}
+/** Reps visées selon le bloc, d'après la fourchette de l'exercice. */
+export function phaseReps(ph, x) {
+  const lo = x.min ?? x.reps, hi = x.max ?? x.reps;
+  const force = Math.max(3, Math.min(lo, x.reps - 2));
+  return ph === 'vol' ? Math.max(hi, x.reps + 2) : ph === 'force' ? force : Math.max(2, force - 2);
+}
+/** Ce que le cycle prescrit pour un exercice de la séance (ou null : il garde sa prescription). */
+export function periodItem(x, at = periodAt()) {
+  if (!at || at.ph === 'dl' || !inPeriod(x)) return null;
+  const E = periodE(x), inc = x.inc || 2.5;
+  if (!E) return null;
+  const rir = RIR_WAVE[Math.min(at.k, 2)], reps = phaseReps(at.ph, x);
+  // bornée autour de la charge habituelle (75 à 115 %) : le cycle change le style de travail, pas d'un coup la charge
+  const w = Math.min(roundTo(x.w * 1.15, inc), Math.max(roundTo(x.w * 0.75, inc), roundTo(E / (1 + (reps + rir) / 30), inc)));
+  return { pz: at.ph, prir: rir, base: x.w, br: x.reps, reps, w: Math.max(inc, w) };
+}
+/** Après la séance : la charge du programme suit la force (au plus 2 paliers d'un coup, jamais en dessous). */
+export function periodNext(it) {
+  const E = Math.max(periodE(it) || 0, perfE({ ...it, outcome: it.outcome }) || 0), inc = it.inc || 2.5;
+  const w = roundTo(E / (1 + (it.br + 2) / 30), inc);
+  return Math.max(it.base, Math.min(it.base + 2 * inc, w));
+}
+
+/** Ligne de la carte « Prochaine séance ». */
+export function periodHero(today = dk()) {
+  const at = periodAt(today);
+  if (periodDone(today)) return `<button class="rec-note period-note" data-action="period-open">${ic('trophy')}<span class="grow"><b>Cycle de ${S.settings.period.len} semaines terminé</b> : vois ton bilan</span>${ic('chevR', 'go-ic')}</button>`;
+  if (!at) return '';
+  const P = PZ_PHASES[at.ph];
+  return `<button class="rec-note period-note ${P.c}" data-action="period-open">${ic('activity')}<span class="grow"><b>Semaine ${at.wi + 1} sur ${at.len} · ${P.n}</b> : ${at.ph === 'dl' ? P.s : `${P.s}, garde ${RIR_WAVE[Math.min(at.k, 2)]} rep${RIR_WAVE[Math.min(at.k, 2)] > 1 ? 's' : ''} en réserve`}</span>${ic('chevR', 'go-ic')}</button>`;
+}
+/** Note en tête de séance. */
+export function periodNote(a) {
+  if (!a.items.some((it) => it.pz)) return '';
+  const P = PZ_PHASES[a.items.find((it) => it.pz).pz], r = a.items.find((it) => it.pz).prir;
+  return `<p class="soft-note period-sn">${ic('activity')}<span>Bloc ${P.n} : sur les exercices de base, arrête-toi quand il t'en reste ${r} (tu pourrais en faire ${r} de plus). Note-le d'un appui : la suite s'ajuste.</span></p>`;
+}
+/** Repère sous un exercice du cycle. */
+export const periodHint = (it) => (it.pz && !it.setsDone && !it.outcome ? `<div class="tech-line period-line">${ic('activity')}<span>Cycle : ${it.reps} reps, garde-en <b>${it.prir}</b> en réserve${it.base ? ` · charge habituelle ${kg(it.base)} ${U()}` : ''}</span></div>` : '');
+
+/* ---------- Feuille du cycle ---------- */
+export function openPeriod() {
+  $('#sheet-title').textContent = 'Cycle de progression';
+  $('#sheet-body').innerHTML = periodHTML();
+  showSheet();
+}
+const strip = (len, cur = -1) => `<div class="pz-strip n${len}">${PLAN[len].map((ph, i) => `<span class="${PZ_PHASES[ph].c} ${i === cur ? 'cur' : ''} ${i < cur ? 'past' : ''}" title="Semaine ${i + 1} · ${PZ_PHASES[ph].n}"></span>`).join('')}</div>
+  <div class="pz-legend">${[...new Set<any>(PLAN[len])].map((ph) => `<span><i class="${PZ_PHASES[ph].c}"></i>${PZ_PHASES[ph].n}</span>`).join('')}</div>`;
+/** Bilan : force estimée des exercices de base au début du cycle et maintenant. */
+export function periodReport() {
+  const p = S.settings.period, end = addDays(p.start, p.len * 7 - 1);
+  const names = [...new Set<any>(S.templates.flatMap((t) => (t.exercises || []).filter(inPeriod).map((x) => x.name)))];
+  const best = (n, from, to) => { let b = null; for (const s of S.sessions) if (s.date >= from && s.date <= to) for (const r of s.results) if (norm(r.name) === norm(n)) { const v = perfE(r); if (v) b = Math.max(b ?? 0, v); } return b; };
+  return names.map((n) => ({ n, a: best(n, addDays(p.start, -28), addDays(p.start, 6)), b: best(n, addDays(end, -13), end) })).filter((r) => r.a && r.b);
+}
+export function periodHTML() {
+  const at = periodAt(), p = S.settings.period;
+  if (periodDone()) {
+    const rep = periodReport();
+    return `<p class="small muted center" style="margin:2px 0 12px">Cycle de ${p.len} semaines, du ${fmtDate(p.start, { day: 'numeric', month: 'long' })} au ${fmtDate(addDays(p.start, p.len * 7 - 1), { day: 'numeric', month: 'long' })}</p>
+      ${strip(p.len, p.len)}
+      <div class="section-label">Force estimée (1 rep)</div>
+      ${rep.length ? `<div class="pz-rep">${rep.map((r) => { const d = round1(r.b - r.a); return `<div class="list-item"><span class="grow">${esc(r.n)}</span><span class="muted small">${kg(r.a)} →</span><b>${kg(r.b)} ${U()}</b><span class="pill ${d > 0 ? 'green' : ''}">${d >= 0 ? '+' : ''}${kg(d)}</span></div>`; }).join('')}</div>`
+        : '<p class="small muted">Pas assez de séances notées au début et à la fin du cycle pour comparer.</p>'}
+      <button class="primary block" data-action="period-start" data-n="${p.len}" style="margin-top:14px">Enchaîner un nouveau cycle</button>
+      <button class="plain block" data-action="period-stop">Revenir à la progression habituelle</button>`;
+  }
+  if (at) {
+    return `<p class="small muted center" style="margin:2px 0 12px">Semaine ${at.wi + 1} sur ${at.len} · jusqu'au ${fmtDate(at.end, { day: 'numeric', month: 'long' })}</p>
+      ${strip(at.len, at.wi)}
+      <div class="pz-now ${PZ_PHASES[at.ph].c}"><b>${PZ_PHASES[at.ph].n}</b><span>${PZ_PHASES[at.ph].s}${at.ph === 'dl' ? '' : ` · garde ${RIR_WAVE[Math.min(at.k, 2)]} rep${RIR_WAVE[Math.min(at.k, 2)] > 1 ? 's' : ''} en réserve`}</span></div>
+      ${howHTML()}
+      <button class="plain block danger-text" data-action="period-stop" style="margin-top:10px">Arrêter le cycle</button>`;
+  }
+  return `<p class="small muted" style="margin:2px 0 12px">Au lieu de monter un peu à chaque séance, le programme avance par blocs de 3 semaines, chacun suivi d'une semaine plus légère. Pour les pratiquants confirmés qui stagnent avec la progression habituelle.</p>
+    <button class="block choice" data-action="period-start" data-n="8"><b>8 semaines</b><span class="small muted">Volume puis Force</span>${strip(8)}</button>
+    <button class="block choice" data-action="period-start" data-n="12"><b>12 semaines</b><span class="small muted">Volume, Force puis Pic</span>${strip(12)}</button>
+    ${howHTML()}`;
+}
+const howHTML = () => `<details class="feel-more pz-how"><summary>Comment ça marche</summary>
+  <p class="small">Dans un bloc, les reps en réserve visées baissent chaque semaine (3, 2 puis 1) : la charge monte un peu. Seuls les exercices de base (développés, tirages, squats, soulevés, fentes) suivent le cycle ; l'isolation garde sa progression habituelle.</p>
+  <p class="small">La charge vient de ta force estimée des 4 dernières semaines. Note les reps qu'il te restait (un appui après chaque série) : si tu en gardes plus que prévu, la suite monte.</p>
+  <p class="small">Le cycle commence lundi prochain s'il est lancé en fin de semaine, sinon cette semaine. À la fin, un bilan compare ta force au début et à la fin.</p></details>`;
+
+export const ACTIONS_PERIOD = {
+  'period-open': () => openPeriod(),
+  'period-start': (el) => {
+    const n = +el.dataset.n, today = dk(), ws = weekStart(today);
+    const start = daysBetween(ws, today) >= 4 ? addDays(ws, 7) : ws;   // vendredi ou plus tard : on démarre lundi prochain
+    S.settings.period = { start, len: n };
+    delete S.settings.deload?.snooze;
+    save(); buzz(10); closeSheet(); render();
+    toast(start > today ? `Cycle de ${n} semaines : il démarre lundi` : `Cycle de ${n} semaines lancé : bloc Volume`);
+  },
+  'period-stop': () => { delete S.settings.period; save(); buzz(8); closeSheet(); render(); toast('Progression habituelle'); },
+};

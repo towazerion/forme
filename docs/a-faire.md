@@ -61,7 +61,7 @@ Il reste :
 - ✓ **Maladie suivie dans le temps** : léger ou général, rang en pause tout seul, invitation à consulter si ça dure, 2 séances allégées au retour.
 - ✓ Données de blessure et de maladie : sur le téléphone seulement.
 
-**Il reste :** les semaines d'allègement déclenchées par la stagnation (piste 5).
+- ✓ **Semaines d'allègement** (v0.9.45) : proposées aussi quand 3 exercices stagnent ; prévues dans les cycles de 8 ou 12 semaines.
 
 **Ce qu'il manquait au départ :** une entrée unique, visible depuis la séance du jour, du genre « Je ne suis pas au top aujourd'hui ». Selon la réponse, l'app adapte la séance proposée et, si besoin, le programme des jours suivants.
 
@@ -107,7 +107,7 @@ Il reste :
 
 - ✓ **Mode avancé** (v0.9.35 à v0.9.38), réglable dans Profil › Réglages › Général, allumé d'office pour « Confirmé » : séance libre, retouches en séance (exercice, série, ordre), séries notées une à une avec reps en réserve, progression au choix par exercice (auto, linéaire, manuelle), semaine de décharge proposée après 5 semaines, techniques (superset, drop set, dernière série au max, top set puis allégées). Le principe « rien à saisir » reste celui par défaut.
 - ✓ **Outils du pratiquant** (v0.9.39 à v0.9.43) : réglages de machine mémorisés, lest et assistance (Tractions assistées corrigées : l'assistance baisse quand on progresse), fiche exercice (courbe, records par nombre de reps, historique), progression guidée par l'effort (RIR), un côté à la fois (G/D, écart signalé), objectifs de séries par muscle avec priorité, circuits 3+ et repos-pause, charges en livres et mes disques. Pas fait : import CSV.
-- **Programmes sur 8 à 12 semaines** (périodisation) pour les confirmés, avec les semaines d'allègement du 2.1.
+- ✓ **Programmes sur 8 à 12 semaines** (v0.9.45) : blocs Volume, Force et Pic, décharge après chaque bloc, bilan de force à la fin.
 - **Mesure de ce qui marche** : usage anonyme, avec accord ; remontée des erreurs (✓ v0.9.8) ; retours des utilisateurs depuis l'app.
 - **Rappels et notifications** : traités à part (en partie avec Capacitor, voir le 5).
 

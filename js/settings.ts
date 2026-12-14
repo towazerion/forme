@@ -5,6 +5,7 @@ import { APP_VERSION, DAYS, S, U, UI, esc, fmtDate, groupOf, kg, muscleBadge, tp
 import { cycleSettingsHTML, cycleSummary } from './cycle.ts';
 import { accountHTML, accountSummary, agoTxt, syncLine } from './friends.ts';
 import { lumi } from './home.ts';
+import { PZ_PHASES, periodAt, periodDone } from './period.ts';
 import { DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, kcalWhy, profileOf } from './plan.ts';
 import { emblem, rankOf, rankState } from './rank.ts';
 import { TECHS, streak, uniOf } from './session.ts';
@@ -108,6 +109,7 @@ VIEWS.settings = () => {
       ${t.cardio ? `<span class="mrow"><span class="cd-ic sm">${ic(CARDIO[trackOf(t.cardio.track).act].icon)}</span></span>` : `<span class="mrow">${[...new Set<any>(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))].map((g) => muscleBadge(g, 22)).join('')}</span>`}</span>${ic('chevR', 'chev')}</button>`).join('')}
     ${UI.progOpen ? '<button class="plain block" data-action="t-add" style="margin-top:8px">+ Nouvelle séance</button>' : ''}
   </div>
+  ${S.settings.advanced ? `<div class="card list period-card"><button class="plan-head prog-head" data-action="period-open"><span class="prog-ic pz-ic">${ic('activity')}</span><span class="grow"><b>Cycle de progression</b><small>${periodAt() ? `Semaine ${periodAt().wi + 1} sur ${periodAt().len} · bloc ${PZ_PHASES[periodAt().ph].n}` : periodDone() ? 'Terminé : vois ton bilan' : S.settings.period ? `Démarre le ${fmtDate(S.settings.period.start, { weekday: 'long', day: 'numeric', month: 'long' })}` : '8 ou 12 semaines par blocs, pour les confirmés'}</small></span>${ic('chevR', 'chev')}</button></div>` : ''}
   <div class="section-label">Mon plan</div>
   ${planCard}
   <div class="section-label">Réglages</div>

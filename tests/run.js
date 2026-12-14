@@ -697,6 +697,47 @@ test('objectifs par muscle, circuits, repos-pause (v0.9.42)', () => {
   T.S.active = null; T.UI.open = null; T.S.settings.advanced = false; delete T.S.settings.musclePrio;
 });
 
+test('cycle de 8 semaines et décharge sur stagnation (v0.9.45)', () => {
+  T.S.settings.advanced = true; delete T.S.settings.deload;
+  const ws = T.weekStart(today);
+  T.S.settings.period = { start: T.addDays(ws, -7), len: 8 };   // 2e semaine : Volume, 2 reps en réserve
+  const at = T.periodAt();
+  expect([at.wi, at.ph, at.k], [1, 'vol', 1], 'semaine 2, bloc Volume');
+  const x = { name: 'Squat barre', w: 100, reps: 6, min: 5, max: 8, inc: 2.5, sets: 3 };
+  const z = T.periodItem(x, at);
+  // force de référence sans historique : 100 × (1 + 8/30) = 126,7 ; Volume : 8 reps, 2 en réserve → 126,7 / (1 + 10/30) = 95 → 95
+  expect([z.pz, z.reps, z.prir, z.w, z.base, z.br], ['vol', 8, 2, 95, 100, 6], 'prescription Volume');
+  expect(T.periodItem({ name: 'Leg extension', w: 40, reps: 12, inc: 2.5 }, at), null, 'isolation : progression habituelle');
+  T.S.sessions.push({ id: 'h', date: today, name: 'x', results: [{ name: 'Squat barre', sets: 3, reps: 5, w: 160, outcome: 'done' }] });
+  expect(T.periodItem(x, at).w, 115, 'jamais plus de 115 % de la charge habituelle');
+  T.S.sessions.pop();
+  expect(T.periodItem(x, { ...at, ph: 'force', k: 2 }).reps, 4, 'Force : séries courtes');
+  T.S.settings.period.start = T.addDays(ws, -21);
+  expect([T.periodAt().ph, T.deloadOn()], ['dl', true], 'semaine 4 : décharge');
+  T.S.settings.period.start = T.addDays(ws, -56);
+  expect([T.periodAt(), T.periodDone()], [null, true], 'cycle fini : bilan');
+  // séance pendant le cycle, puis la charge du programme suit la force
+  T.S.settings.period.start = ws;
+  const tpl = T.S.templates.find((t) => !t.cardio && t.exercises.some((e) => T.inPeriod({ ...e, w: 60 })));
+  const ex = tpl.exercises.find((e) => T.inPeriod({ ...e, w: 60 })); ex.w = 60;
+  T.startSession(tpl.id);
+  const it = T.S.active.items.find((i) => i.name === ex.name);
+  expect([it.pz, it.prir, it.base], ['vol', 3, 60], 'séance du cycle');
+  T.S.active.items.forEach((i) => { i.outcome = 'done'; i.setsDone = i.sets; });
+  it.log = [{ reps: it.reps, w: it.w, rir: 5 }];   // il en restait bien plus que prévu
+  T.finishSession();
+  expect(ex.w > 60 && ex.w <= 65, true, 'charge habituelle montée, de 2 paliers au plus');
+  delete T.S.settings.period;
+  // 3 exercices du programme sans mieux depuis 4 séances, après 3 semaines d'entraînement : décharge proposée
+  const keep = T.S.sessions; T.S.sessions = [];
+  const names = T.S.templates.filter((t) => !t.cardio && t.rotation !== false).flatMap((t) => t.exercises).slice(0, 3);
+  names.forEach((e) => { e.w = 50; delete e.bw; });
+  for (let k = 6; k >= 1; k--) T.S.sessions.push({ id: 's' + k, date: T.addDays(T.weekStart(today), -k * 4), name: 'x', results: names.map((e) => ({ name: e.name, sets: 3, reps: 8, w: 50, outcome: 'done' })) });
+  const why = T.deloadWhy();
+  expect([why?.k, why?.n >= 3], ['stall', true], 'stagnation');
+  T.S.sessions = keep;
+});
+
 test('ménager une zone et maladie (v0.9.44)', () => {
   expect([T.zoneLoad('Squat barre', 'knee'), T.zoneLoad('Leg curl', 'knee'), T.zoneLoad('Développé couché barre', 'knee')], [2, 1, 0], 'genou');
   expect([T.zoneLoad('Développé militaire barre', 'shoulder'), T.zoneLoad('Chest press (prise horizontale)', 'shoulder'), T.zoneLoad('Face pull', 'shoulder')], [2, 1, 0], 'épaule');

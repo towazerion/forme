@@ -7,8 +7,9 @@ import { cycleCard, cycleRough } from './cycle.ts';
 import { BASE } from './foods.ts';
 import { onlineHomeInvite, onlineHomeLine } from './friends.ts';
 import { mamaSoft, mamaWeightCard, pregInfo } from './mama.ts';
+import { periodAt, periodHero } from './period.ts';
 import { emblem, pauseOn, rankOf, rankState, weekLog } from './rank.ts';
-import { comeback, comebackTxt, deloadDue, deloadOn, groupsTxt, recState, recovery, streak, trainWeeks } from './session.ts';
+import { comeback, comebackTxt, deloadDue, deloadEnd, deloadOn, deloadWhy, groupsTxt, recState, recovery, streak, trainWeeks } from './session.ts';
 import { challengeLine } from './social.ts';
 import { bar, ic } from './ui.ts';
 
@@ -100,8 +101,9 @@ VIEWS.home = () => {
       ${busy.length ? `<div class="rec-note ${busy.some((g) => recState(rec, g) === 'tired') ? 'tired' : ''}">${ic('history')}<span>${cd ? 'Jambes encore fatiguées : garde une allure facile aujourd\'hui, ou choisis une autre séance.' : `${groupsTxt(busy)} encore en récupération : vas-y plus doucement, ou choisis une autre séance.`}</span></div>` : ''}
       ${!cd && !sessionToday && cycleRough(today) && !mamaSoft(today) ? `<div class="soft-offer">${ic('heart')}<span class="grow">Journée difficile notée. La version douce garde le rythme : une série de moins, charges gardées.</span><button class="tinted" data-action="start-soft" data-tpl="${nx.id}">Version douce</button></div>` : ''}
       ${careHeroNote(nx, today)}
-      ${!cd && deloadOn(today) ? `<div class="rec-note">${ic('history')}<span class="grow">Semaine de décharge jusqu'au ${fmtDate(S.settings.deload.end, { weekday: 'long' })} : une série de moins, charges à 90\u00a0%.</span><button class="plain mini" data-action="deload-stop">Arrêter</button></div>` : ''}
-      ${!cd && !sessionToday && deloadDue(today) ? `<div class="soft-offer">${ic('history')}<span class="grow">${trainWeeks(today)} semaines d'entraînement d'affilée : une semaine plus légère aide le corps à récupérer et relance la progression.</span><span class="so-btns"><button class="tinted" data-action="deload-start">Semaine légère</button><button class="plain mini" data-action="deload-later">Plus tard</button></span></div>` : ''}
+      ${!cd ? periodHero(today) : ''}
+      ${!cd && deloadOn(today) && !periodAt(today) ? `<div class="rec-note">${ic('history')}<span class="grow">Semaine de décharge jusqu'au ${fmtDate(deloadEnd(today), { weekday: 'long' })} : une série de moins, charges à 90\u00a0%.</span><button class="plain mini" data-action="deload-stop">Arrêter</button></div>` : ''}
+      ${!cd && !sessionToday && deloadDue(today) ? `<div class="soft-offer">${ic('history')}<span class="grow">${deloadWhy(today).k === 'stall' ? `${deloadWhy(today).n} exercices stagnent depuis 4 séances : une semaine plus légère relance souvent la progression.` : `${trainWeeks(today)} semaines d'entraînement d'affilée : une semaine plus légère aide le corps à récupérer et relance la progression.`}</span><span class="so-btns"><button class="tinted" data-action="deload-start">Semaine légère</button><button class="plain mini" data-action="deload-later">Plus tard</button></span></div>` : ''}
       ${!cd && !sessionToday && comeback() ? `<div class="rec-note">${ic('history')}<span>${comebackTxt(comeback())}</span></div>` : ''}
       <div class="fold-body"><div>
         ${cd ? `<div class="cd-rows">${stageRows(cd.track, cd.stage)}</div>`

@@ -2736,3 +2736,26 @@ button.hero-feel { padding: 3px 4px; min-height: 32px; }
 .care-cur .tinted { flex: none; padding: 8px 12px; min-height: 0; font-size: 13.5px; }
 .care-alert { display: flex; gap: 8px; margin-top: 16px; padding: 10px 12px; border-radius: 14px; font-size: 13px; line-height: 1.38; background: color-mix(in srgb, #ff453a 9%, transparent); }
 .care-alert .ic { width: 16px; height: 16px; margin: 1px 0 0; flex: none; color: #ff453a; }
+
+/* v0.9.45 · cycle de progression */
+.p-vol { --pz: #0a84ff; } .p-force { --pz: #ff375f; } .p-pic { --pz: #ff9f0a; } .p-dl { --pz: #8e8e93; }
+.rec-note.period-note { width: 100%; text-align: left; align-items: center; font: inherit; font-size: 13px; font-weight: 550; color: var(--text); background: color-mix(in srgb, var(--pz, #0a84ff) 13%, transparent); }
+.rec-note.period-note > .ic:first-child { color: var(--pz, #0a84ff); }
+.rec-note.period-note .go-ic { width: 14px; height: 14px; margin: 0; opacity: .6; }
+.soft-note.period-sn { background: color-mix(in srgb, #0a84ff 10%, transparent); }
+.soft-note.period-sn .ic, .period-line .ic { color: #0a84ff; }
+.pz-strip { display: grid; gap: 3px; margin: 8px 0 6px; }
+.pz-strip.n8 { grid-template-columns: repeat(8, 1fr); } .pz-strip.n12 { grid-template-columns: repeat(12, 1fr); }
+.pz-strip span { height: 10px; border-radius: 4px; background: var(--pz); opacity: .85; }
+.pz-strip span.past { opacity: .3; }
+.pz-strip span.cur { outline: 2px solid var(--text); outline-offset: 1px; opacity: 1; }
+.pz-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--muted); }
+.pz-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 5px; background: var(--pz); }
+.choice .pz-strip { width: 100%; margin: 8px 0 0; }
+.pz-now { display: flex; flex-direction: column; gap: 2px; margin: 14px 0 4px; padding: 12px 14px; border-radius: 16px; background: color-mix(in srgb, var(--pz) 14%, transparent); }
+.pz-now b { font-size: 18px; color: var(--pz); }
+.pz-now span { font-size: 14px; }
+.pz-how p { margin: 8px 0 0; line-height: 1.4; }
+.pz-rep .list-item { gap: 8px; }
+.period-card { margin-top: 10px; }
+.prog-ic.pz-ic { background: linear-gradient(135deg, #0a84ff, #ff375f); }

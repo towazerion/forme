@@ -120,6 +120,7 @@ export interface Session {
 export interface Settings {
   advanced?: boolean;
   assistMig?: boolean;
+  period?: { start: string; len: number };   // v0.9.45 : cycle de 8 ou 12 semaines (lundi de la 1re semaine)
   unit?: 'kg' | 'lb';   // v0.9.43 : unité des charges (le poids du corps reste en kg)
   gear?: Record<string, { plates?: number[]; bar?: number }>;   // v0.9.43 : mes disques et ma barre, par unité
   musclePrio?: Record<string, string>;   // v0.9.42 : objectif par muscle (« up » priorité, « keep » entretien)   // v0.9.39 : tractions assistées passées en assistance négative (fait une fois)   // v0.9.35 : mode avancé (séance libre, retouches en séance, saisie par série, progression au choix, techniques)
