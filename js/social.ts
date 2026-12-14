@@ -6,7 +6,7 @@ import { $, S, UI, addDays, daysBetween, dk, esc, fmtDate, fromKey, kg, norm, ro
 import { nameOf, onlineInvite, teamTotal } from './friends.ts';
 import { go } from './main.ts';
 import { qrSvg } from './qr.ts';
-import { emblem, rankOf, rankState } from './rank.ts';
+import { countedActDays, emblem, rankOf, rankState } from './rank.ts';
 import { render } from './render.ts';
 import { bestE1rm, celebrate, e1rm } from './session.ts';
 import { shareMonth, shareProfile } from './share.ts';
@@ -67,8 +67,9 @@ export function challengeBase(c) {
 /** Mon score sur un défi. */
 export function challengeValue(c) {
   const ss = S.sessions.filter((s) => s.date >= c.s && s.date <= c.e);
-  if (c.t === 'p') return duelPct(ss);   // duel : la part de MON programme de la semaine faite (100 % au plus)
-  if (c.t === 's') return new Set<any>(ss.map((s) => s.date)).size;   // une séance par jour, comme pour le rang
+  const days = [...ss.map((s) => s.date), ...countedActDays(c.s, c.e)];   // une activité comptée vaut une séance (v0.9.28)
+  if (c.t === 'p') return duelPct(days);   // duel : la part de MON programme de la semaine faite (100 % au plus)
+  if (c.t === 's') return new Set<any>(days).size;   // une séance par jour, comme pour le rang
   if (c.t === 'v') return round1(ss.reduce((t, s) => t + sessionVolume(s), 0) / 1000);
   if (c.t === 'c') {
     let m = ss.reduce((t, s) => t + (s.cardio ? (s.duration || 0) / 60 : 0), 0);
@@ -95,9 +96,9 @@ export function chWhen(c, st = challengeState(c)) {
   return st.left === 0 ? 'dernier jour' : `encore ${st.left} jour${st.left > 1 ? 's' : ''}`;
 }
 /** Duel : séances (une par jour) de la semaine ÷ séances prévues par semaine, en %, 100 au plus. */
-export function duelPct(ss) {
+export function duelPct(days) {
   const per = Math.max(1, S.settings.perWeek || 3);
-  return Math.min(100, Math.round((new Set<any>(ss.map((s) => s.date)).size / per) * 100));
+  return Math.min(100, Math.round((new Set<any>(days).size / per) * 100));
 }
 /** Mon duel de la semaine en cours (ou à venir), s'il y en a un. */
 export const activeDuel = (today = dk()) => social().challenges.find((c) => c.t === 'p' && c.e >= today) || null;
@@ -241,7 +242,7 @@ export function profileSummary() {
   const today = dk(), all = S.sessions;
   const names = [...new Set<any>(all.flatMap((s) => s.results.filter((r) => r.w && r.outcome !== 'skip').map((r) => r.name)))];
   const top = names.map((n) => [n, bestE1rm(n)]).filter((x) => x[1]).sort((a, b) => b[1] - a[1]).slice(0, 6);
-  return { pid: social().pid, n: myName(), lp: rankState().lp, total: all.length, m28: all.filter((s) => s.date > addDays(today, -28)).length,
+  return { pid: social().pid, n: myName(), lp: rankState().lp, total: all.length, m28: all.filter((s) => s.date > addDays(today, -28)).length + countedActDays(addDays(today, -27), today).length,
     ws: weekStreak(), vol: round1(all.reduce((t, s) => t + sessionVolume(s), 0) / 1000), rec: all.reduce((t, s) => t + sessionRecords(s), 0), bd: earnedBadges().length, d: today, top,
     last: all.reduce((m, s) => (s.date > m ? s.date : m), '') || undefined };
 }

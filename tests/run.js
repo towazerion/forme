@@ -141,6 +141,13 @@ test('autre activité : 20 min ou plus compte comme séance, une par semaine (to
   expect(T.weekLog(T.addDays(W0, 6))[0].n, 2, 'même jour :');
   T.S.settings.profile.cardio = 'main'; T.S.sessions = weeksOf([[0]]); T.S.activities = {}; act(2, 'walk', 30); act(4, 'bike', 30);
   expect(T.weekLog(T.addDays(W0, 6))[0].n, 3, 'surtout cardio :');
+  // amis (v0.9.28) : semaines du résumé, duel et défi « séances » comptent l'activité comme l'app
+  T.S.settings.profile.cardio = 'add'; T.S.settings.perWeek = 3; T.S.sessions = weeksOf([[0, 2]]); T.S.activities = {}; act(4, 'bike', 30); act(5, 'walk', 30);
+  const at = T.addDays(W0, 6);
+  expect(T.weekCounts(1, T.S.sessions, at)[0], 3, 'résumé amis :');
+  expect(T.weekCounts(1, [], at)[0], 0, 'résumé d\'un autre :');
+  expect([T.challengeValue({ t: 'p', s: W0, e: at }), T.challengeValue({ t: 's', s: W0, e: at })], [100, 3], 'duel et défi :');
+  T.S.settings.profile.cardio = 'main'; T.S.sessions = weeksOf([[0]]); T.S.activities = {}; act(2, 'walk', 30); act(4, 'bike', 30);
   // le rang compte la journée comme une séance, sans planter faute de séries
   T.S.settings.seasonStart = W0;
   expect(T.seasonEvents({ start: W0, end: T.addDays(W0, 90) }, T.addDays(W0, 6)).filter((e) => e.kind === 'session').length, 3, 'rang :');

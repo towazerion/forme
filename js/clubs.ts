@@ -3,6 +3,7 @@ import { cloudCache, cloudCreateGuild, cloudGuildCode, cloudGuildColor, cloudJoi
 import { $, S, UI, addDays, daysBetween, dk, esc, fmtDate, kg, round1, weekStart } from './core.ts';
 import { CHEERS, agoTxt, busy, isFriendCode, nameOf, onlineSync, openSignIn } from './friends.ts';
 import { go } from './main.ts';
+import { countedActDays } from './rank.ts';
 import { render } from './render.ts';
 import { appUrl, chGoal, chVal, challengeTitle, challengeValue, monthSpan, myName, openShareLink, pickChallenge, social } from './social.ts';
 import { buzz, closeSheet, ic, openChoices, showSheet, toast } from './ui.ts';
@@ -33,7 +34,7 @@ export function clubMembers(g, c = cloudCache(), me = cloudUser()?.id, today = d
   return (c.gmembers || []).filter((m) => m.guild_id === g.id).map((m) => {
     const isMe = m.user_id === me;
     return { id: m.user_id, me: isMe, owner: m.user_id === g.owner, name: isMe ? 'Toi' : c.names?.[m.user_id] || 'Un membre', col: isMe ? ME_COLOR : AV_COLORS[k++ % AV_COLORS.length],
-      w: isMe ? myWeeks() : weeksOf(c.sums?.[m.user_id], today), m28: isMe ? S.sessions.filter((s) => s.date > addDays(today, -28)).length : +c.sums?.[m.user_id]?.m28 || 0 };
+      w: isMe ? myWeeks() : weeksOf(c.sums?.[m.user_id], today), m28: isMe ? S.sessions.filter((s) => s.date > addDays(today, -28)).length + countedActDays(addDays(today, -27), today).length : +c.sums?.[m.user_id]?.m28 || 0 };
   });
 }
 /** La semaine du club : séances faites à tous, objectif, série, jours restants. */

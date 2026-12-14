@@ -77,6 +77,12 @@ export function actWeekDays(ws, today = dk(), sessDays = new Set<any>(S.sessions
     .filter(([d, l]) => d >= ws && d <= we && d <= today && !sessDays.has(d) && Array.isArray(l) && l.some(actCounts)).map(([d]) => d).sort();
   return actAllCount() ? list : list.slice(0, 1);
 }
+/** Jours d'activité comptés comme séance entre deux dates (incluses) : même règle que la série, pour les amis aussi (v0.9.28). */
+export function countedActDays(from, to, today = dk()) {
+  const out = [];
+  for (let ws = weekStart(from); ws <= to; ws = addDays(ws, 7)) out.push(...actWeekDays(ws, today).filter((d) => d >= from && d <= to));
+  return out;
+}
 /** La place « activité » de la semaine est-elle déjà prise (hors le jour donné) ? */
 export const actSlotTaken = (day = dk()) => !actAllCount() && actWeekDays(weekStart(day)).some((d) => d !== day);
 export function weekLog(today = dk()) {
