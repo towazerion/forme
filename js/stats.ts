@@ -1,10 +1,10 @@
 import { WHO_MIN } from './consts.ts';
 import { bestHeartWeek } from './cardio.ts';
 import { cloudCache } from './cloud.ts';
-import { MUSCLES, S, addDays, daysBetween, dk, esc, fmtDate, fromKey, groupOf, muscleBadge, muscleColor, round1, weekStart, z2 } from './core.ts';
+import { $, MUSCLES, S, UI, addDays, daysBetween, dk, esc, fmtDate, fromKey, groupOf, muscleBadge, muscleColor, round1, weekStart, z2 } from './core.ts';
 import { repsOf, shortGroup, streak } from './session.ts';
 import { social } from './social.ts';
-import { ic } from './ui.ts';
+import { ic, showSheet } from './ui.ts';
 
 /* Forme · stats.ts : chiffres d'activité (volume, séries par muscle, calendrier, mois, badges).
    Uniquement des calculs à partir des séances enregistrées : rien n'est stocké en plus.
@@ -45,24 +45,64 @@ export function programGroups() {
   for (const t of S.templates) if (t.rotation) for (const x of t.exercises) { const g = groupOf(x.name); if (g) set.add(shortGroup(g)); }
   return Object.keys(MUSCLE_RANGE).filter((k) => set.has(k));
 }
+/* v0.9.42 · objectifs par muscle (mode avancé) : priorité (plus de séries), normal, entretien (le minimum),
+   et ce que le programme prévoit par semaine, pour ajuster d'un geste. */
+export const PRIO = { up: ['Priorité', 'plus de séries pour le faire grossir'], norm: ['Normal', 'la fourchette conseillée'], keep: ['Entretien', 'le minimum pour garder ce que tu as'] };
+export function muscleRange(g) {
+  const [lo, hi] = MUSCLE_RANGE[g] || [6, 14], p = S.settings.musclePrio?.[g];
+  return p === 'up' ? [Math.round(lo * 1.3), Math.round(hi * 1.2)] : p === 'keep' ? [Math.max(2, Math.round(lo / 2)), lo] : [lo, hi];
+}
+/** Séries par semaine prévues par le programme : chaque séance de la rotation revient perWeek / (séances de la rotation) fois. */
+export function plannedSets() {
+  const rot = S.templates.filter((t) => t.rotation && (t.cardio || t.exercises.length));
+  if (!rot.length) return {};
+  const per = (S.settings.perWeek || 3) / rot.length, out = {};
+  for (const t of rot) if (!t.cardio) for (const x of t.exercises) { const g = groupOf(x.name); if (g) { const k = shortGroup(g); out[k] = (out[k] || 0) + (x.sets || 0) * per; } }
+  for (const k of Object.keys(out)) out[k] = Math.round(out[k]);
+  return out;
+}
+/** Exercices du programme (rotation) qui travaillent ce muscle. */
+export const muscleExercises = (g) => S.templates.filter((t) => t.rotation && !t.cardio).flatMap((t) => t.exercises.filter((x) => groupOf(x.name) && shortGroup(groupOf(x.name)) === g).map((x) => ({ t, x })));
+export function openMuscle(g) {
+  const n = muscleSets(addDays(dk(), -6))[g] || 0, P = plannedSets()[g] || 0, [lo, hi] = muscleRange(g), cur = S.settings.musclePrio?.[g] || 'norm';
+  const exs = muscleExercises(g);
+  const adv = P < lo ? 'add' : P > hi ? 'cut' : null;
+  UI.mvOpen = g;
+  $('#sheet-title').textContent = g;
+  $('#sheet-body').innerHTML = `<div class="mv-sheet-head"><div class="stats three grow">
+      <div class="stat"><b>${n}</b><span>ces 7 jours</span></div><div class="stat ${P >= lo && P <= hi ? 'good' : ''}"><b>${P}</b><span>prévu / semaine</span></div><div class="stat"><b>${lo}–${hi}</b><span>conseillé</span></div></div></div>
+    <div class="section-label" style="margin:14px 0 6px">Objectif pour ce muscle</div>
+    <div class="seg mv-prio">${Object.entries(PRIO).map(([k, [l]]) => `<button class="${cur === k ? 'on' : ''}" data-action="mv-prio" data-g="${esc(g)}" data-v="${k}">${l}</button>`).join('')}</div>
+    <p class="small muted" style="margin-top:6px">${PRIO[cur][1][0].toUpperCase() + PRIO[cur][1].slice(1)} : ${lo} à ${hi} séries par semaine.</p>
+    <div class="section-label" style="margin:16px 0 4px">${adv === 'add' ? `Il manque ${lo - P} série${lo - P > 1 ? 's' : ''} par semaine` : adv === 'cut' ? `${P - hi} série${P - hi > 1 ? 's' : ''} de trop par semaine` : 'Dans ton programme'}</div>
+    ${exs.length ? exs.map(({ t, x }) => `<div class="list-item mv-ex"><span class="grow">${esc(x.name)}<br><span class="small muted">${esc(t.name)} · ${x.sets} série${x.sets > 1 ? 's' : ''}</span></span>
+      <button class="icon" data-action="mv-set" data-id="${x.id}" data-d="-1" ${x.sets <= 1 ? 'disabled' : ''} aria-label="Une série de moins">${ic('minus')}</button>
+      <button class="icon ${adv === 'add' ? 'tinted' : ''}" data-action="mv-set" data-id="${x.id}" data-d="1" ${x.sets >= 8 ? 'disabled' : ''} aria-label="Une série de plus">${ic('plus')}</button></div>`).join('')
+      : '<p class="small muted">Aucun exercice pour ce muscle dans ta rotation : ajoutes-en un dans Profil › Mon programme.</p>'}
+    ${exs.length ? `<p class="small muted" style="margin-top:8px">${adv === 'add' ? 'Ajoute une série à un exercice : le prévu se met à jour.' : adv === 'cut' ? 'Trop de séries récupèrent mal : retires-en une ou deux.' : 'Le programme est dans la fourchette.'}</p>` : ''}
+    <button class="plain block" data-action="sheet-close" style="margin-top:8px">Fermer</button>`;
+  showSheet();
+}
 export function muscleVolumeCard() {
   const from = addDays(dk(), -6);
   const sets = muscleSets(from);
   const groups = [...new Set<any>([...programGroups(), ...Object.keys(sets)])].filter((g) => MUSCLE_RANGE[g]);
   if (!groups.length) return '';
-  const max = Math.max(22, ...groups.map((g) => sets[g] || 0));
+  const max = Math.max(22, ...groups.map((g) => Math.max(sets[g] || 0, muscleRange(g)[1] + 2, S.settings.advanced ? plannedSets()[g] || 0 : 0)));
+  const adv = !!S.settings.advanced, plan = adv ? plannedSets() : {};
   const row = (g) => {
-    const n = sets[g] || 0, [lo, hi] = MUSCLE_RANGE[g];
+    const n = sets[g] || 0, [lo, hi] = muscleRange(g), pr = S.settings.musclePrio?.[g];
     const st = n === 0 ? 'none' : n < lo ? 'low' : n > hi ? 'high' : 'ok';
     const full = Object.keys(MUSCLES).find((m) => shortGroup(m) === g);
-    return `<div class="mv-row ${st}" style="--mc:${muscleColor(full)}">${muscleBadge(full, 26)}<span class="mv-name">${esc(g)}</span>
-      <span class="mv-bar"><i class="mv-zone" style="left:${(lo / max) * 100}%;width:${((hi - lo) / max) * 100}%"></i><i class="mv-fill" style="width:${(n / max) * 100}%"></i></span>
-      <b class="mv-n">${n}</b></div>`;
+    const inner = `${muscleBadge(full, 26)}<span class="mv-name">${esc(g)}${adv && pr && pr !== 'norm' ? `<small class="mv-pr ${pr}">${PRIO[pr][0]}</small>` : ''}</span>
+      <span class="mv-bar"><i class="mv-zone" style="left:${(lo / max) * 100}%;width:${((hi - lo) / max) * 100}%"></i><i class="mv-fill" style="width:${(n / max) * 100}%"></i>${adv && plan[g] != null ? `<i class="mv-plan" style="left:${Math.min(100, (plan[g] / max) * 100)}%"></i>` : ''}</span>
+      <b class="mv-n">${n}</b>`;
+    return adv ? `<button class="mv-row as-btn ${st}" style="--mc:${muscleColor(full)}" data-action="mv-open" data-g="${esc(g)}">${inner}</button>` : `<div class="mv-row ${st}" style="--mc:${muscleColor(full)}">${inner}</div>`;
   };
-  const low = groups.filter((g) => (sets[g] || 0) < MUSCLE_RANGE[g][0]);
+  const low = groups.filter((g) => (sets[g] || 0) < muscleRange(g)[0]);
   return `<div class="card">
     <div class="row between" style="margin-bottom:4px"><h2>Séries par muscle</h2><span class="small muted">7 derniers jours</span></div>
-    <p class="small muted" style="margin-bottom:10px">La zone claire est la fourchette conseillée pour progresser.</p>
+    <p class="small muted" style="margin-bottom:10px">La zone claire est la fourchette conseillée pour progresser.${S.settings.advanced ? ' Le trait : ce que ton programme prévoit par semaine. Touche un muscle pour régler son objectif.' : ''}</p>
     ${groups.map(row).join('')}
     ${S.sessions.length >= 3 && low.length && low.length < groups.length ? `<div class="hint with-ic" style="margin-top:12px">${ic('info', 'blue')}<span>Un peu juste cette semaine : ${esc(low.slice(0, 3).join(', '))}.</span></div>` : ''}
   </div>`;

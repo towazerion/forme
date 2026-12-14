@@ -674,6 +674,29 @@ test('reps en réserve et un côté à la fois (v0.9.41)', () => {
   expect(T.sessionVolume({ results: [{ outcome: 'done', w: 20, log: [L(9, 10)] }] }), 380, 'tonnage des deux côtés');
 });
 
+test('objectifs par muscle, circuits, repos-pause (v0.9.42)', () => {
+  T.S.settings.advanced = true;
+  expect(T.muscleRange('Pectoraux'), [10, 20], 'normal');
+  T.S.settings.musclePrio = { Pectoraux: 'up', Biceps: 'keep' };
+  expect([T.muscleRange('Pectoraux'), T.muscleRange('Biceps')], [[13, 24], [3, 6]], 'priorité et entretien');
+  const P = T.plannedSets(), rot = T.S.templates.filter((t) => t.rotation);
+  expect(P.Pectoraux > 0, true, 'séries prévues par semaine');
+  const exs = T.muscleExercises('Pectoraux'), before = exs[0].x.sets;
+  T.ACTIONS['mv-set']({ dataset: { id: exs[0].x.id, d: 1 } });
+  expect(exs[0].x.sets, before + 1, 'une série ajoutée au programme');
+  expect(T.muscleVolumeCard().includes('mv-plan'), true, 'trait du prévu');
+  // circuit à 3 : A → B → C sans repos, puis retour à A
+  expect(T.chainOf([{ ss: true }, { ss: true }, {}, {}], 1), [0, 2], 'chaîne');
+  T.startSession(T.S.templates[0].id);
+  const it = T.S.active.items; it[0].ss = true; it[1].ss = true; it.forEach((x) => { x.w = x.w ?? 20; });
+  T.ACTIONS['set-done']({ dataset: { i: 0 } }); expect(T.UI.open, 1, 'A → B');
+  T.ACTIONS['set-done']({ dataset: { i: 1 } }); expect(T.UI.open, 2, 'B → C');
+  T.ACTIONS['set-done']({ dataset: { i: 2 } }); expect(T.UI.open, 0, 'C → retour à A');
+  expect(T.sessionView().includes('Circuit'), true, 'aide « Circuit »');
+  expect(!!T.TECHS.rp, true, 'repos-pause');
+  T.S.active = null; T.UI.open = null; T.S.settings.advanced = false; delete T.S.settings.musclePrio;
+});
+
 test('v0.9.32 : Programme replié, rang en haut de Progrès et petit dans le Profil', () => {
   T.UI.progOpen = false; T.UI.editTpl = null;
   const shut = T.VIEWS.settings();

@@ -26,7 +26,7 @@ export function sessionView() {
     if (i !== openIdx) {
       const badge = { done: `<span class="pill green">${ic('check')}Fait</span>`, easy: `<span class="pill blue">${ic('plus')}${it.actual} reps</span>`, fail: `<span class="pill orange">${ic('x')}${it.actual} reps</span>`, skip: `<span class="pill">${ic('skip')}Passé</span>` }[it.outcome] || '';
       return `<button class="ex-row ${it.outcome ? 'validated' : ''} ${S.settings.advanced && it.ss ? 'ss-a' : ''} ${S.settings.advanced && a.items[i - 1]?.ss ? 'ss-b' : ''} ${UI.justDone === i ? `just-done ${it.outcome}` : ''}" data-action="open-ex" data-i="${i}">
-        <span class="grow"><b>${esc(it.name)}</b><br><span class="small muted">${it.sets} × ${it.reps}${loadTxt(it.w, it.bw) ? ` · ${loadTxt(it.w, it.bw)}` : ''}${S.settings.advanced && (it.ss || a.items[i - 1]?.ss) ? ' · superset' : ''}${S.settings.advanced && it.tech ? ` · ${TECHS[it.tech][0].toLowerCase()}` : ''}</span></span>${badge}</button>`;
+        <span class="grow"><b>${esc(it.name)}</b><br><span class="small muted">${it.sets} × ${it.reps}${loadTxt(it.w, it.bw) ? ` · ${loadTxt(it.w, it.bw)}` : ''}${S.settings.advanced && chainOf(a.items, i)[1] > chainOf(a.items, i)[0] ? (chainOf(a.items, i)[1] - chainOf(a.items, i)[0] >= 2 ? ' · circuit' : ' · superset') : ''}${S.settings.advanced && it.tech ? ` · ${TECHS[it.tech][0].toLowerCase()}` : ''}</span></span>${badge}</button>`;
     }
     const warm = !it.setsDone && !it.outcome ? warmupSets(it, i, a.items) : null;
     const bt = barOf(it.name), wd = it.warmDone || 0;
@@ -213,7 +213,15 @@ export const backoffW = (it) => (it.w > 0 ? Math.max(it.inc || 1, roundTo(it.w *
 export const setWeight = (it, k) => (it.w == null ? null : S.settings.advanced && it.tech === 'topset' && k > 0 ? backoffW(it) : it.w);
 export const TECHS = { amrap: ['Max', 'Dernière série au max', 'La dernière série va jusqu\'au max de reps propres : si tu dépasses l\'objectif de 2 ou plus, la progression saute une étape.'],
   drop: ['Drop set', 'Drop set à la fin', 'Après la dernière série, enchaîne tout de suite à 80 % de la charge jusqu\'à l\'échec.'],
+  rp: ['Repos-pause', 'Repos-pause à la fin', 'Après la dernière série : 15 s de pause, encore quelques reps, deux fois. Pour finir le muscle sans ajouter de séries.'],
   topset: ['Top set', 'Top set puis allégées', 'Une première série lourde, puis les autres à 90 % de la charge. La progression suit la série lourde.'] };
+/** v0.9.42 · exercices enchaînés (chaque « ss » lie au suivant) : début et fin de la chaîne qui contient i. */
+export function chainOf(items, i) {
+  let s = i, e = i;
+  while (s > 0 && items[s - 1]?.ss) s--;
+  while (e < items.length - 1 && items[e]?.ss) e++;
+  return [s, e];
+}
 /** Ligne d'aide de la série en cours selon la technique ; null sans technique. */
 export function techLine(it, a, i) {
   if (!S.settings.advanced) return null;
@@ -221,8 +229,10 @@ export function techLine(it, a, i) {
   if (it.tech === 'topset' && it.w) out.push(k === 0 ? `<b>Top set</b> : ${it.reps} × ${kg(it.w)} kg, la série lourde` : `<b>Série allégée</b> : ${it.reps} × ${kg(backoffW(it))} kg (90\u00a0%)`);
   if (it.tech === 'amrap' && last) out.push(`<b>Dernière série au max</b> : au moins ${it.reps} reps, autant que possible en restant propre`);
   if (it.tech === 'drop' && last) out.push(`<b>Puis drop set</b> : enchaîne à ${it.w ? `${kg(Math.max(it.inc || 1, roundTo(it.w * 0.8, it.inc || 1)))} kg` : '80\u00a0%'} jusqu'à l'échec`);
-  if (it.ss && a.items[i + 1]) out.push(`<b>Superset</b> : enchaîne avec ${esc(a.items[i + 1].name)} sans repos`);
-  else if (a.items[i - 1]?.ss) out.push(`<b>Superset</b> avec ${esc(a.items[i - 1].name)} : repos après cette série`);
+  if (it.tech === 'rp' && last) out.push('<b>Puis repos-pause</b> : 15 s de pause, encore quelques reps, deux fois');
+  const [gs, ge] = chainOf(a.items, i), kind = ge - gs >= 2 ? 'Circuit' : 'Superset';
+  if (ge > gs && i < ge) out.push(`<b>${kind}</b> : enchaîne avec ${esc(a.items[i + 1].name)} sans repos`);
+  else if (ge > gs) out.push(`<b>${kind}</b> : fin du tour, repos puis ${esc(a.items[gs].name)}`);
   return out.length ? out.join('<br>') : null;
 }
 export function logOutcome(it) {

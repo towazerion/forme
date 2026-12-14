@@ -18,10 +18,11 @@ import { DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, applyPlan, buildProgram
 import { PDB, PHOTOS, compressPhoto, loadPhotos, openExSheet, openMeasures, openSession, saveMeasures, setPhotos } from './progress.ts';
 import { rankPauses, rankState } from './rank.ts';
 import { countUp, render } from './render.ts';
-import { CELEB, closeCeleb, finishSession, groupsTxt, logOutcome, openMemo, openSetEdit, rankAfter, recovery, roundTo, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, tplFatigue, uniOf } from './session.ts';
+import { CELEB, chainOf, closeCeleb, finishSession, groupsTxt, logOutcome, openMemo, openSetEdit, rankAfter, recovery, roundTo, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, tplFatigue, uniOf } from './session.ts';
 import { downloadReminders, remindCfg, xSummary } from './settings.ts';
 import { shareSend, shareSession } from './share.ts';
 import { ACTIONS_SOCIAL, handleIncoming, incomingFromUrl } from './social.ts';
+import { openMuscle } from './stats.ts';
 import { cloudWipeData, photoForget, photoSync } from './sync.ts';
 import { SH, applyTheme, buzz, closeSheet, ic, keepAwake, openChoices, openStepper, renderStep, shiftTimer, showSheet, startRest, stopTimer, toast } from './ui.ts';
 import type { Ev } from './types.ts';
@@ -262,7 +263,11 @@ export const ACTIONS = {
   'free-start': () => { closeSheet(); startFree(); },
   // v0.9.39 : réglages de machine, gardés par exercice et montrés à chaque séance
   'memo-edit': (el) => openMemo(el.dataset.name),
-  'ex-sheet': (el) => openExSheet(el.dataset.name),   // v0.9.40 : fiche de l'exercice
+  'ex-sheet': (el) => openExSheet(el.dataset.name),
+  // v0.9.42 : objectifs par muscle
+  'mv-open': (el) => openMuscle(el.dataset.g),
+  'mv-prio': (el) => { S.settings.musclePrio = { ...(S.settings.musclePrio || {}) }; if (el.dataset.v === 'norm') delete S.settings.musclePrio[el.dataset.g]; else S.settings.musclePrio[el.dataset.g] = el.dataset.v; buzz(8); save(); render(); openMuscle(el.dataset.g); },
+  'mv-set': (el) => { const x = S.templates.flatMap((t) => t.exercises).find((e) => e.id === el.dataset.id); if (!x) return; x.sets = Math.max(1, Math.min(8, x.sets + +el.dataset.d)); buzz(8); save(); render(); openMuscle(UI.mvOpen); },   // v0.9.40 : fiche de l'exercice
   'memo-chip': (el) => { const t = $('#memo-txt') as HTMLTextAreaElement; if (!t) return; const v = t.value.trim(); t.value = `${v}${v && !/[,;]$/.test(v) ? ', ' : v ? ' ' : ''}${el.dataset.t.toLowerCase()} `; t.focus(); t.setSelectionRange(t.value.length, t.value.length); },
   'memo-save': () => {
     const v = (($('#memo-txt') as HTMLTextAreaElement)?.value || '').trim().replace(/[,\s]+$/, ''), k = norm(UI.memoFor || '');
@@ -397,10 +402,13 @@ export const ACTIONS = {
     if (adv && it.setsDone < it.sets) { const n = el.dataset.reps != null ? +el.dataset.reps : it.reps; it.log = it.log || []; it.log.length = it.setsDone; it.log.push({ reps: n, w: setWeight(it, it.setsDone), ...(it.uni ? { l: n, r: n } : {}) }); }   // v0.9.36 : série notée à l'objectif, corrigeable
     it.setsDone = Math.min(it.sets, it.setsDone + 1);
     buzz(30);
-    // v0.9.38 · superset : on enchaîne l'autre exercice sans repos, le repos vient après la paire
-    const a = S.active.items, nx = a[i + 1], pv = a[i - 1], live = (x) => x && !x.outcome && x.setsDone < x.sets;
-    if (adv && it.ss && live(nx)) { stopTimer(); UI.open = i + 1; UI.lastOpen = null; toast(`Enchaîne : ${nx.name}`); }
-    else if (adv && pv?.ss && live(pv)) { startRest(it.rest, `${pv.name} ensuite`); UI.open = i - 1; UI.lastOpen = null; }
+    // v0.9.38 · superset (2 exercices) ou circuit (v0.9.42, 3 ou plus) : on enchaîne sans repos, le repos vient après le tour
+    const a = S.active.items, live = (x) => x && !x.outcome && x.setsDone < x.sets, [gs, ge] = chainOf(a, i);
+    const nextIn = adv && ge > gs ? a.findIndex((x, j) => j > i && j <= ge && live(x)) : -1;
+    const firstIn = adv && ge > gs && nextIn < 0 ? a.findIndex((x, j) => j >= gs && j <= i && live(x)) : -1;
+    if (nextIn >= 0) { stopTimer(); UI.open = nextIn; UI.lastOpen = null; toast(`Enchaîne : ${a[nextIn].name}`); }
+    else if (firstIn >= 0 && firstIn !== i) { startRest(it.rest, `${a[firstIn].name} ensuite`); UI.open = firstIn; UI.lastOpen = null; }
+    else if (adv && it.tech === 'rp' && it.setsDone === it.sets) startRest(15, 'Repos-pause : encore quelques reps');   // v0.9.42
     else if (it.setsDone < it.sets) startRest(it.rest, `Série ${it.setsDone + 1}/${it.sets} ensuite`);
     else stopTimer();
     UI.justSet = i;
