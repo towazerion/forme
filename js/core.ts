@@ -18,7 +18,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.9.42';
+export const APP_VERSION = '0.9.43';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -36,6 +36,18 @@ export const fold = (s) => norm(s).normalize('NFD').replace(/[\u0300-\u036f]/g, 
 export const num = (v) => { if (v === '' || v == null) return null; const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n : null; };
 export const round1 = (n) => Math.round(n * 10) / 10;
 export const kg = (n) => String(round1(n)).replace('.', ',');
+/* v0.9.43 · unité des charges : kg ou livres. Les charges sont gardées dans l'unité choisie (changer d'unité convertit
+   programme et historique une fois, js/main.ts unit-set) ; le poids du corps et la nutrition restent en kg.
+   Le tonnage, lui, se calcule toujours en kg (défis et comparaisons entre amis) et s'affiche dans l'unité. */
+export const LB = 2.20462;
+export const U = () => (S.settings?.unit === 'lb' ? 'lb' : 'kg');
+export const toKg = (v) => (v == null ? v : U() === 'lb' ? v / LB : v);
+export const fromKg = (v) => (v == null ? v : U() === 'lb' ? v * LB : v);
+const INC_LB = { 0.5: 1, 1: 2.5, 1.25: 2.5, 2: 5, 2.5: 5, 5: 10, 10: 20 }, INC_KG = { 1: 0.5, 2.5: 1.25, 5: 2.5, 10: 5, 20: 10 };
+export const incToLb = (i) => INC_LB[i] ?? (Math.max(1, Math.round((i * LB) / 2.5) * 2.5));
+export const incToKg = (i) => INC_KG[i] ?? (Math.max(0.5, Math.round((i / LB) * 2) / 2));
+/** Palier du catalogue (en kg) dans l'unité choisie. */
+export const incU = (i) => (U() === 'lb' ? incToLb(i) : i);
 export const fmtDate = (k, opts: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short' }) => fromKey(k).toLocaleDateString('fr-FR', opts);
 /** Durée parlante : « 55 min », « 1 h 05 ». */
 export const fmtMin = (sec) => { const m = Math.max(1, Math.round((sec || 0) / 60)); return m >= 60 ? `${Math.floor(m / 60)} h ${z2(m % 60)}` : `${m} min`; };
@@ -382,7 +394,7 @@ export function exListHTML(q = '') {
     return `<div class="ex-group"><div class="ex-group-head">${muscleBadge(g, 26)}<b>${g}</b></div>
       ${rows.map(([n]) => { const has = inTpl.has(norm(n)), st = exerciseSetup(n);
         return `<button class="food-row ${has ? 'has' : ''}" data-action="x-pick" data-name="${esc(n)}"><span class="grow"><b>${esc(n)}</b><br>
-          <span class="small muted">${has ? 'déjà dans la séance' : `${st.min}-${st.max} reps${st.w ? ` · ${kg(st.w)} kg` : ''}`}</span></span>${ic(has ? 'check' : 'plus')}</button>`; }).join('')}</div>`;
+          <span class="small muted">${has ? 'déjà dans la séance' : `${st.min}-${st.max} reps${st.w ? ` · ${kg(st.w)} ${U()}` : ''}`}</span></span>${ic(has ? 'check' : 'plus')}</button>`; }).join('')}</div>`;
   }).join('');
   return out || '<p class="empty">Aucun exercice trouvé.</p>';
 }
@@ -401,7 +413,7 @@ export function exerciseSetup(name) {
   const known = S.templates.flatMap((t) => t.exercises).find((x) => norm(x.name) === norm(name)) || S.library?.[norm(name)];
   if (known) return { w: known.w, reps: known.reps, min: known.min, max: known.max, inc: known.inc, fails: known.fails || 0, bw: !!known.bw || !!catalogOf(name)?.bw };
   const c = catalogOf(name);
-  return c ? { w: null, min: c.min, reps: c.reps, max: c.max, inc: c.inc || 2.5, fails: 0, bw: c.bw } : { w: null, min: 8, reps: 10, max: 12, inc: 2.5, fails: 0 };
+  return c ? { w: null, min: c.min, reps: c.reps, max: c.max, inc: incU(c.inc || 2.5), fails: 0, bw: c.bw } : { w: null, min: 8, reps: 10, max: 12, inc: incU(2.5), fails: 0 };
 }
 
 /**
@@ -533,12 +545,12 @@ export const weekStart = (k) => { const d = fromKey(k); d.setDate(d.getDate() - 
    Pour le 1er exercice de la séance, puis pour le 1er exercice de chaque gros muscle (pecs, dos, quadriceps).
    Elles ne comptent pas dans la progression : elles préparent les articulations (l'épaule en particulier). */
 export function warmupSets(it, i, items) {
-  if (!it.w || it.w < 20) return null;
+  if (!it.w || it.w < (U() === 'lb' ? 45 : 20)) return null;
   const g = groupOf(it.name);
   const first = i === 0 || (BIG.includes(g) && !items.slice(0, i).some((x) => groupOf(x.name) === g));
   if (!first) return null;
-  const plan = it.w < 40 ? [[0.5, 8], [0.75, 4]] : [[0.4, 8], [0.6, 5], [0.8, 2]];
-  const bar = BARS[barOf(it.name)]?.w || 0, inc = it.inc || 2.5;
+  const plan = it.w < (U() === 'lb' ? 90 : 40) ? [[0.5, 8], [0.75, 4]] : [[0.4, 8], [0.6, 5], [0.8, 2]];
+  const bar = barW(barOf(it.name)), inc = it.inc || 2.5;
   const out = [];
   for (const [p, reps] of plan) {
     const w = Math.max(bar, inc, roundTo(it.w * p, inc));
@@ -549,10 +561,18 @@ export function warmupSets(it, i, items) {
 
 /* ---------- Disques : quoi mettre de chaque côté de la barre ---------- */
 export const PLATES = [25, 20, 15, 10, 5, 2.5, 1.25];
+export const PLATES_LB = [55, 45, 35, 25, 10, 5, 2.5];
+export const BAR_CHOICES = { kg: [20, 15, 10], lb: [45, 35, 25] };
+/** Mes disques (v0.9.43) : ceux que j'ai vraiment, et le poids de ma barre. Par défaut : tout, barre standard. */
+export const gear = () => S.settings.gear?.[U()] || {};
+export const platesList = () => (gear().plates?.length ? [...gear().plates].sort((a, b) => b - a) : U() === 'lb' ? PLATES_LB : PLATES);
+export const barW = (type) => (type === 'bar' ? gear().bar ?? (U() === 'lb' ? 45 : 20) : type === 'ez' ? (U() === 'lb' ? 25 : 10) : 0);
+/** Couleur du disque : la même échelle en livres (45 lb ≈ 20 kg…). */
+const discCls = (p) => (U() === 'lb' ? ({ 55: 'd25', 45: 'd20', 35: 'd15', 25: 'd10', 10: 'd5', 5: 'd2_5', 2.5: 'd1_25' }[p] || 'd5') : `d${String(p).replace('.', '_')}`);
 export const kgP = (p) => String(p).replace('.', ',');   // 1,25 reste 1,25 (kg() arrondit au dixième)
 export const BARS = {
-  bar: { label: 'Barre olympique', sub: 'barre de 20 kg', w: 20 },
-  ez: { label: 'Barre EZ', sub: 'barre de 10 kg', w: 10 },
+  bar: { label: 'Barre olympique', sub: 'barre standard (réglable dans Mes disques)', w: 20 },
+  ez: { label: 'Barre EZ', sub: 'barre coudée', w: 10 },
   machine: { label: 'Machine à disques', sub: 'presse, hack squat… (sans barre)', w: 0 },
   none: { label: 'Pas de disques', sub: 'machine à plaques, haltères, poulie', w: 0 },
 };
@@ -564,35 +584,85 @@ export function barOf(name) {
   if (/\bez\b/.test(n)) return 'ez';
   if (/\bbarre\b/.test(n)) return 'bar';
   if (/presse a cuisses|hack squat|t-bar|mollets a la presse/.test(n)) return 'machine';
+  if (catalogOf(name)?.equip === 'b') return 'bar';   // v0.9.43 : exercice à la barre du catalogue, même sans « barre » dans le nom
   return 'none';
 }
 /** Disques par côté (du plus lourd au plus léger) et le reste impossible à faire. */
 export function platesFor(total, type) {
-  const bar = BARS[type]?.w || 0;
+  const bar = barW(type), P = platesList();
   const r2 = (v) => Math.round(v * 100) / 100;   // au centième : 1,25 kg doit rester 1,25
-  let side = r2((total - bar) / 2);
-  const list = [];
-  if (side <= 0) return { list, rest: 0, bar, empty: true };
-  for (const p of PLATES) while (side >= p - 1e-9) { list.push(p); side = r2(side - p); }
-  return { list, rest: side < 0.01 ? 0 : side, bar };
+  const side = r2((total - bar) / 2);
+  if (side <= 0) return { list: [], rest: 0, bar, empty: true };
+  // v0.9.43 : le moins de disques possible avec ceux que j'ai (au quart près), pas seulement « du plus lourd au plus léger »
+  const q = (v) => Math.round(v * 4), S0 = Math.floor(side * 4 + 1e-6), best = new Array(S0 + 1).fill(Infinity), pick = new Array(S0 + 1).fill(0);
+  best[0] = 0;
+  for (let s = 1; s <= S0; s++) for (const p of P) { const k = q(p); if (k <= s && best[s - k] + 1 < best[s]) { best[s] = best[s - k] + 1; pick[s] = p; } }
+  let s = S0; while (s > 0 && best[s] === Infinity) s--;
+  const list = []; for (let t = s; t > 0; t -= q(pick[t])) list.push(pick[t]);
+  list.sort((a, b) => b - a);
+  return { list, rest: r2(side - s / 4) < 0.01 ? 0 : r2(side - s / 4), bar };
 }
+/** Charges faisables les plus proches avec mes disques (en dessous et au-dessus). */
+export function nearLoads(total, type) {
+  const step = U() === 'lb' ? 0.5 : 0.25, ok = (v) => v >= barW(type) && !platesFor(v, type).rest;
+  total = Math.round(total / step) * step;
+  let lo = null, hi = null;
+  for (let k = 1; k <= 400 && (lo == null || hi == null); k++) {
+    if (lo == null && ok(round2(total - k * step))) lo = round2(total - k * step);
+    if (hi == null && ok(round2(total + k * step))) hi = round2(total + k * step);
+  }
+  return { lo, hi };
+}
+const round2 = (v) => Math.round(v * 100) / 100;
 export const plateTxt = (w, type) => { const P = platesFor(w, type); return P.empty ? 'barre seule' : P.list.map(kgP).join(' + ') || '–'; };
 export function platesHTML(w, type, big = false) {
   const P = platesFor(w, type);
-  const discs = P.list.map((p) => `<i class="disc d${String(p).replace('.', '_')}" title="${kgP(p)} kg"><b>${kgP(p)}</b></i>`).join('');
+  const discs = P.list.map((p) => `<i class="disc ${discCls(p)}" title="${kgP(p)} ${U()}"><b>${kgP(p)}</b></i>`).join('');
+  const near = P.rest > 0 ? nearLoads(w, type) : null;
   return `<div class="plates ${big ? 'big' : ''}">
     <div class="plate-bar">${P.bar ? '<span class="bar-end"></span>' : ''}${discs || '<span class="small muted">barre seule</span>'}</div>
-    <span class="small muted">${P.empty ? '' : `<b class="plate-txt">${P.list.map(kgP).join(' + ')}</b> par côté`}${P.bar ? ` · ${BARS[type].label.toLowerCase()} ${P.bar} kg` : ''}${P.rest > 0 ? ` · manque ${kg(P.rest * 2)} kg` : ''}</span></div>`;
+    <span class="small muted">${P.empty ? '' : `<b class="plate-txt">${P.list.map(kgP).join(' + ')}</b> par côté`}${P.bar ? ` · ${BARS[type].label.toLowerCase()} ${kgP(P.bar)} ${U()}` : ''}${P.rest > 0 ? ` · manque ${kg(P.rest * 2)} ${U()}` : ''}</span>
+    ${near && (near.lo || near.hi) ? `<span class="small plate-near">Avec tes disques : ${[near.lo, near.hi].filter(Boolean).map((v) => `<b>${kg(v)} ${U()}</b>`).join(' ou ')}</span>` : ''}</div>`;
 }
 export function openPlates(i) {
   const it = S.active.items[i], cur = barOf(it.name);
   $('#sheet-title').textContent = 'Disques';
-  $('#sheet-body').innerHTML = `<p class="small muted center" style="margin-top:4px">${esc(it.name)} · ${kg(it.w)} kg</p>
+  UI.gearI = i;
+  $('#sheet-body').innerHTML = `<p class="small muted center" style="margin-top:4px">${esc(it.name)} · ${kg(it.w)} ${U()}</p>
     ${cur !== 'none' && it.w ? platesHTML(it.w, cur, true) : ''}
     <div class="section-label">Avec quoi tu charges ?</div>
-    ${Object.entries<any>(BARS).map(([k, b]) => `<button class="block choice ${k === cur ? 'on' : ''}" data-action="plate-type" data-i="${i}" data-t="${k}"><b>${b.label}</b><span class="small muted">${b.sub}</span></button>`).join('')}
+    ${Object.entries<any>(BARS).map(([k, b]) => `<button class="block choice ${k === cur ? 'on' : ''}" data-action="plate-type" data-i="${i}" data-t="${k}"><b>${b.label}</b><span class="small muted">${k === 'bar' || k === 'ez' ? `barre de ${kgP(barW(k))} ${U()}` : b.sub}</span></button>`).join('')}
+    ${cur !== 'none' ? gearHTML() : ''}
     <button class="plain block" data-action="sheet-close" style="margin-top:8px">Fermer</button>`;
   showSheet();
+}
+/** Mes disques et ma barre (v0.9.43) : depuis la feuille Disques d'un exercice, ou Profil › Réglages › Général. */
+export function gearHTML() {
+  const have = new Set(platesList()), all = U() === 'lb' ? PLATES_LB : PLATES, bar = barW('bar');
+  return `<div class="section-label">Les disques que j'ai <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:500">· touche ceux que tu n'as pas</span></div>
+    <div class="gear-plates">${all.map((p) => `<button class="disc-chip ${have.has(p) ? 'on' : ''}" data-action="gear-plate" data-p="${p}" aria-pressed="${have.has(p)}"><i class="disc ${discCls(p)}"></i><b>${kgP(p)}</b></button>`).join('')}</div>
+    <div class="section-label">Ma barre olympique</div>
+    <div class="seg gear-bar">${BAR_CHOICES[U()].map((b) => `<button class="${bar === b ? 'on' : ''}" data-action="gear-bar" data-b="${b}">${b} ${U()}</button>`).join('')}</div>
+    <p class="small muted" style="margin-top:6px">L'app te dit quoi mettre de chaque côté avec tes disques, et propose la charge faisable la plus proche quand il manque un disque.</p>`;
+}
+export function openGear() {
+  UI.gearI = null;
+  $('#sheet-title').textContent = 'Mes disques';
+  $('#sheet-body').innerHTML = `${gearHTML()}<button class="plain block" data-action="sheet-close" style="margin-top:8px">Fermer</button>`;
+  showSheet();
+}
+/** Change l'unité des charges : programme, historique, séance en cours et paliers convertis une fois. */
+export function convertLoads(to) {
+  const from = U(); if (from === to) return;
+  const f = to === 'lb' ? LB : 1 / LB, inc = (i) => (i == null ? i : to === 'lb' ? incToLb(i) : incToKg(i));
+  // charge prévue : arrondie au palier de l'exercice dans la nouvelle unité (faisable avec les disques), historique au dixième
+  const plan = (v, i) => { if (v == null) return v; const g = Math.max(to === 'lb' ? 1 : 0.5, i || (to === 'lb' ? 5 : 2.5)); return round1(Math.round((v * f) / g) * g); };
+  const hist = (v) => (v == null ? v : round1(v * f));
+  for (const t of S.templates) for (const x of t.exercises || []) { x.inc = inc(x.inc); x.w = plan(x.w, x.inc); }
+  for (const k of Object.keys(S.library || {})) { const l = S.library[k]; l.inc = inc(l.inc); l.w = plan(l.w, l.inc); }
+  for (const s of S.sessions) for (const r of s.results || []) { r.w = hist(r.w); for (const l of r.log || []) l.w = hist(l.w); }
+  if (S.active?.items) for (const it of S.active.items) { it.inc = inc(it.inc); it.w = plan(it.w, it.inc); if (it.base != null) it.base = plan(it.base, it.inc); if (it.back != null) it.back = plan(it.back, it.inc); for (const l of it.log || []) l.w = hist(l.w); }
+  S.settings.unit = to;
 }
 
 export function targetAt(k) {

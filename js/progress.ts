@@ -1,7 +1,7 @@
 import { AFTER, VIEWS } from './consts.ts';
 import { CARDIO, cardioCard, paceTxt, stageTxt, trackOf } from './cardio.ts';
 import { cloudUser } from './cloud.ts';
-import { $, S, UI, addDays, avg7, daysBetween, dk, esc, fmtDate, fmtMin, foodStatus, fromKey, groupOf, kg, muscleBadge, norm, num, progressList, round1, save, stagnation, targetAt, weekStart, weightStatus, weightTxt } from './core.ts';
+import { $, S, U, UI, addDays, avg7, daysBetween, dk, esc, fmtDate, fmtMin, foodStatus, fromKey, groupOf, kg, muscleBadge, norm, num, progressList, round1, save, stagnation, targetAt, weekStart, weightStatus, weightTxt } from './core.ts';
 import { PHASES, cycleDay, cycleTracks, cycleUsual, cycleWater } from './cycle.ts';
 import { glassSlot } from './home.ts';
 import { mamaGainNote } from './mama.ts';
@@ -80,12 +80,12 @@ export function strengthTab() {
       <canvas class="chart" id="ch-ex" style="margin-top:12px"></canvas>
       <div class="legend"><span><i style="background:var(--brand)"></i>force max estimée</span><span><i class="dash"></i>charge utilisée</span></div>
       <button class="tinted block with-ic" data-action="ex-sheet" data-name="${esc(UI.statEx)}" style="margin-top:12px">${ic('trophy')}Records par reps et historique</button>` : ''}
-    ${prog.length ? `<div class="section-label" style="margin:18px 0 2px">Depuis le début</div>${(UI.allProg ? prog : prog.slice(0, 5)).map((p) => `<div class="list-item"><span class="grow">${esc(p.name)}</span><span class="small muted">${kg(p.from)} → <b style="color:var(--text)">${kg(p.to)} kg</b>${p.to > p.from ? ` <span class="pill green">+${Math.round(((p.to - p.from) / p.from) * 100)} %</span>` : ''}</span></div>`).join('')}
+    ${prog.length ? `<div class="section-label" style="margin:18px 0 2px">Depuis le début</div>${(UI.allProg ? prog : prog.slice(0, 5)).map((p) => `<div class="list-item"><span class="grow">${esc(p.name)}</span><span class="small muted">${kg(p.from)} → <b style="color:var(--text)">${kg(p.to)} ${U()}</b>${p.to > p.from ? ` <span class="pill green">+${Math.round(((p.to - p.from) / p.from) * 100)} %</span>` : ''}</span></div>`).join('')}
       ${prog.length > 5 ? `<button class="plain block" data-action="more" data-k="allProg">${UI.allProg ? 'Voir moins' : `Voir les ${prog.length} exercices`}</button>` : ''}`
       : '<p class="empty">Tes progrès apparaîtront après ta première séance.</p>'}
   </div>
   ${recs.length ? `<div class="card"><h2 class="with-ic" style="margin-bottom:6px">${ic('trophy', 'gold')}Records</h2>
-    ${(UI.allRecs ? recs : recs.slice(0, 5)).map((r) => `<button class="list-item as-row" data-action="ex-sheet" data-name="${esc(r.name)}">${muscleBadge(groupOf(r.name), 28)}<span class="grow">${esc(r.name)}</span><b>${kg(r.w)} kg</b>${ic('chevR', 'chev')}</button>`).join('')}
+    ${(UI.allRecs ? recs : recs.slice(0, 5)).map((r) => `<button class="list-item as-row" data-action="ex-sheet" data-name="${esc(r.name)}">${muscleBadge(groupOf(r.name), 28)}<span class="grow">${esc(r.name)}</span><b>${kg(r.w)} ${U()}</b>${ic('chevR', 'chev')}</button>`).join('')}
     ${recs.length > 5 ? `<button class="plain block" data-action="more" data-k="allRecs">${UI.allRecs ? 'Voir moins' : `Voir les ${recs.length} records`}</button>` : ''}</div>` : ''}
   ${stuck.length ? `<div class="card"><h2 style="margin-bottom:6px">À surveiller</h2>
     ${stuck.map((n) => `<div class="list-item"><span class="grow">${esc(n)}<br><span class="small muted">pas de progrès depuis 4 séances</span></span><span class="pill orange">stagne</span></div>`).join('')}
@@ -172,10 +172,10 @@ export function openSession(id) {
     <div class="stats three" style="margin:14px 0 6px">
       <div class="stat"><b>${Math.max(1, Math.round((s.duration || 0) / 60))}<small>min</small></b><span>durée</span></div>
       <div class="stat"><b>${sessionSets(s)}</b><span>séries</span></div>
-      <div class="stat good"><b>${fmtTons(vol).replace(/ (t|kg)$/, '<small>$1</small>')}</b><span>soulevés</span></div>
+      <div class="stat good"><b>${fmtTons(vol).replace(/ (t|kg|lb)$/, '<small>$1</small>')}</b><span>soulevés</span></div>
     </div>
     ${s.results.map((r) => `<div class="list-item">${muscleBadge(groupOf(r.name), 28)}<span class="grow"><span class="with-ic">${esc(r.name)}${r.record ? ic('trophy', 'gold') : ''}</span><br>
-      <span class="small muted">${r.outcome === 'skip' ? 'passé' : r.log?.length ? r.log.map((l) => `${l.reps}${l.w != null && l.w !== r.w ? ` à ${kg(l.w)}` : ''}`).join(' · ') + ` reps${r.w ? ` · ${kg(r.w)} kg` : ''}` : `${r.sets} × ${r.outcome === 'fail' || r.outcome === 'easy' ? `${r.actual ?? r.reps}` : r.reps}${r.w ? ` · ${kg(r.w)} kg` : ''}`}</span></span>${icon[r.outcome] || ''}</div>`).join('')}
+      <span class="small muted">${r.outcome === 'skip' ? 'passé' : r.log?.length ? r.log.map((l) => `${l.reps}${l.w != null && l.w !== r.w ? ` à ${kg(l.w)}` : ''}`).join(' · ') + ` reps${r.w ? ` · ${kg(r.w)} ${U()}` : ''}` : `${r.sets} × ${r.outcome === 'fail' || r.outcome === 'easy' ? `${r.actual ?? r.reps}` : r.reps}${r.w ? ` · ${kg(r.w)} ${U()}` : ''}`}</span></span>${icon[r.outcome] || ''}</div>`).join('')}
     <button class="primary block with-ic" data-action="session-share" data-id="${s.id}" style="margin-top:16px">${ic('share')}Partager</button>
     <button class="plain block danger-text" data-action="session-del" data-id="${s.id}">Supprimer cette séance</button>`;
   showSheet();
@@ -207,8 +207,8 @@ export function strengthTiles(name) {
   const first = bestE1rm(name, S.sessions.slice(0, S.sessions.findIndex((s) => s.results.some((r) => norm(r.name) === norm(name))) + 1));
   const d = old != null ? round1(now - old) : first != null ? round1(now - first) : null;
   return `<div class="stats two" style="margin-top:12px">
-    <div class="stat good"><b>${kg(now)}<small>kg</small></b><span>force max estimée (1 rep)</span></div>
-    <div class="stat ${d > 0 ? 'good' : ''}"><b>${d == null ? '–' : `${d >= 0 ? '+' : ''}${kg(d)}`}<small>kg</small></b><span>${old != null ? 'en 30 jours' : 'depuis le début'}</span></div>
+    <div class="stat good"><b>${kg(now)}<small>${U()}</small></b><span>force max estimée (1 rep)</span></div>
+    <div class="stat ${d > 0 ? 'good' : ''}"><b>${d == null ? '–' : `${d >= 0 ? '+' : ''}${kg(d)}`}<small>${U()}</small></b><span>${old != null ? 'en 30 jours' : 'depuis le début'}</span></div>
   </div>`;
 }
 /** Récap de la semaine en cours (lundi → aujourd'hui). */
@@ -364,12 +364,12 @@ export function openExSheet(name) {
     <button class="ex-memo" data-action="memo-edit" data-name="${esc(name)}">${ic('sliders')}<span class="grow">${memo ? esc(memo) : '<span class="muted">Noter mes réglages (siège, prise…)</span>'}</span>${ic('chevR', 'chev')}</button>
     ${!H.length ? '<p class="empty" style="margin-top:14px">Pas encore fait : records et courbe apparaîtront après ta première séance.</p>' : `
     <div class="stats two" style="margin:12px 0 4px">
-      ${now ? `<div class="stat good"><b>${kg(now)}<small>kg</small></b><span>force max estimée</span></div>` : `<div class="stat good"><b>${br}<small>reps</small></b><span>meilleure série</span></div>`}
-      <div class="stat"><b>${top > 0 ? `${kg(top)}<small>kg</small>` : `${H.length}<small>fois</small>`}</b><span>${top > 0 ? 'charge la plus lourde' : 'séances'}</span></div>
+      ${now ? `<div class="stat good"><b>${kg(now)}<small>${U()}</small></b><span>force max estimée</span></div>` : `<div class="stat good"><b>${br}<small>reps</small></b><span>meilleure série</span></div>`}
+      <div class="stat"><b>${top > 0 ? `${kg(top)}<small>${U()}</small>` : `${H.length}<small>fois</small>`}</b><span>${top > 0 ? 'charge la plus lourde' : 'séances'}</span></div>
     </div>
     ${sideGap(name) ? `<div class="hint with-ic side-gap ${sideGap(name).weak ? 'warn' : ''}" style="margin-top:12px">${ic(sideGap(name).weak ? 'info' : 'check')}<span>${sideGap(name).weak ? `<b>Côté ${sideGap(name).weak} plus faible</b> : ${String(sideGap(name).d).replace('.', ',')} rep de moins par série en moyenne. Commence par lui et arrête l'autre côté au même nombre.` : '<b>Gauche et droite équilibrés</b> sur tes dernières séries.'}</span></div>` : ''}
     ${recs.length ? `<div class="section-label" style="margin:16px 0 4px">Records par reps</div>
-      <div class="rep-recs">${recs.map((o) => `<div class="rep-rec ${o.date === today ? 'new' : ''}"><span class="rr-n">${o.reps >= 15 ? '15+' : o.reps}<small>rep${o.reps > 1 ? 's' : ''}</small></span><b>${kg(o.w)}<small>kg</small></b><span class="rr-d">${o.date === today ? 'aujourd\'hui' : fmtDate(o.date, { day: 'numeric', month: 'short' })}</span></div>`).join('')}</div>
+      <div class="rep-recs">${recs.map((o) => `<div class="rep-rec ${o.date === today ? 'new' : ''}"><span class="rr-n">${o.reps >= 15 ? '15+' : o.reps}<small>rep${o.reps > 1 ? 's' : ''}</small></span><b>${kg(o.w)}<small>${U()}</small></b><span class="rr-d">${o.date === today ? 'aujourd\'hui' : fmtDate(o.date, { day: 'numeric', month: 'short' })}</span></div>`).join('')}</div>
       <p class="small muted" style="margin-top:6px">La charge la plus lourde tenue pour ce nombre de reps (ou plus).</p>` : ''}
     ${H.filter(({ r }) => e1rm(r)).length >= 2 ? `<div class="section-label" style="margin:16px 0 4px">Courbe</div><canvas class="chart" id="ch-exs"></canvas>
       <div class="legend"><span><i style="background:var(--brand)"></i>force max estimée</span><span><i class="dash"></i>charge utilisée</span></div>` : ''}

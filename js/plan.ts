@@ -1,5 +1,5 @@
 import { cardioKcalAvg, cardioPlan, cardioSplit, cardioTemplate, interleave } from './cardio.ts';
-import { BARS, CATALOG, E, EQUIP_SETS, JOINT, S, addDays, barOf, capacityOf, catalogOf, daysBetween, dk, fold, lvOf, metKcalNet, norm, round1, uid, weightStatus } from './core.ts';
+import { CATALOG, E, EQUIP_SETS, JOINT, S, addDays, barOf, barW, capacityOf, catalogOf, daysBetween, dk, fold, fromKg, incU, lvOf, metKcalNet, norm, round1, uid, weightStatus } from './core.ts';
 import { cycleRedFlag } from './cycle.ts';
 import { roundTo } from './session.ts';
 
@@ -205,7 +205,7 @@ export function slotExercise([pattern, group, variant], p, used) {
   else if ((p.goal === 'fit' || older) && !bw) { min += 2; reps += 2; max += 2; }   // charges plus légères, plus de reps : plus doux pour les articulations
   const sets = p.level === 'adv' ? (compound ? 4 : 3) : p.level === 'mid' ? 3 : compound ? 3 : 2;
   const rest = (p.goal === 'strength' && compound ? 150 : compound ? 120 : c[6] === 'core' || c[6] === 'calf' ? 60 : 75) + (older ? 15 : 0);
-  const x: any = E(c[0], sets, [min, reps, max], null, inc, rest, cueOf(c[0]));
+  const x: any = E(c[0], sets, [min, reps, max], null, incU(inc), rest, cueOf(c[0]));
   if (bw) x.bw = true;
   return x;
 }
@@ -346,8 +346,8 @@ export function suggestWeight(name, p = profileOf(), bodyweight = weightStatus()
   r *= { new: 1, mid: 1.35, adv: 1.7 }[p.level] || 1;
   if (p.sex === 'f') r *= 0.75;
   if (p.age >= 65) r *= 0.7; else if (p.age >= 50) r *= 0.85;   // on démarre plus prudemment : tendons et articulations s'adaptent moins vite
-  const bar = BARS[barOf(name)]?.w || 0, inc = c.inc || 2.5;
-  return Math.max(bar, inc, roundTo(bodyweight * r, inc));
+  const bar = barW(barOf(name)), inc = incU(c.inc || 2.5);
+  return Math.max(bar, inc, roundTo(fromKg(bodyweight * r), inc));   // poids du corps en kg, charge dans l'unité choisie
 }
 
 /** Applique un profil complet : programme, nutrition, objectif de poids, pesée du jour. */

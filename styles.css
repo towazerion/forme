@@ -2688,3 +2688,19 @@ button.hero-feel { padding: 3px 4px; min-height: 32px; }
 .mv-ex .icon:disabled { opacity: .3; }
 .mv-sheet-head .stat b { white-space: nowrap; }
 .mv-sheet-head .stat span { white-space: nowrap; }
+
+/* v0.9.43 · unité des charges et mes disques */
+.unit-row { align-items: center; }
+.seg.unit-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; border-radius: 12px; background: var(--fill); flex: none; width: 104px; }
+.seg.unit-seg button, .seg.gear-bar button { min-height: 32px; border-radius: 9px; font-size: 14px; font-weight: 700; background: transparent; color: var(--muted); }
+.seg.unit-seg button.on, .seg.gear-bar button.on { background: var(--card-solid, rgba(255,255,255,.14)); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,.18); }
+.seg.gear-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 3px; border-radius: 14px; background: var(--fill); }
+.seg.gear-bar button { min-height: 38px; }
+.switch-row.as-btn { width: 100%; text-align: left; background: none; color: var(--text); }
+.switch-row.as-btn .go-ic { width: 16px; height: 16px; color: var(--muted); flex: none; margin: 0; }
+.gear-plates { display: flex; flex-wrap: wrap; gap: 8px; }
+.disc-chip { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 52px; padding: 8px 6px 6px; border-radius: 14px; background: var(--fill); color: var(--text); opacity: .4; transition: opacity .15s; }
+.disc-chip.on { opacity: 1; }
+.disc-chip .disc { position: static; width: 12px; height: 34px; margin: 0; }
+.disc-chip b { font-size: 13px; }
+.plate-near { display: block; margin-top: 4px; color: var(--orange-ink, #ff9f0a); }

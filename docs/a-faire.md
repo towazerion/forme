@@ -101,6 +101,7 @@ Il reste :
 ### 2.2 Autres fonctionnalités prévues
 
 - ✓ **Mode avancé** (v0.9.35 à v0.9.38), réglable dans Profil › Réglages › Général, allumé d'office pour « Confirmé » : séance libre, retouches en séance (exercice, série, ordre), séries notées une à une avec reps en réserve, progression au choix par exercice (auto, linéaire, manuelle), semaine de décharge proposée après 5 semaines, techniques (superset, drop set, dernière série au max, top set puis allégées). Le principe « rien à saisir » reste celui par défaut.
+- ✓ **Outils du pratiquant** (v0.9.39 à v0.9.43) : réglages de machine mémorisés, lest et assistance (Tractions assistées corrigées : l'assistance baisse quand on progresse), fiche exercice (courbe, records par nombre de reps, historique), progression guidée par l'effort (RIR), un côté à la fois (G/D, écart signalé), objectifs de séries par muscle avec priorité, circuits 3+ et repos-pause, charges en livres et mes disques. Pas fait : import CSV.
 - **Programmes sur 8 à 12 semaines** (périodisation) pour les confirmés, avec les semaines d'allègement du 2.1.
 - **Mesure de ce qui marche** : usage anonyme, avec accord ; remontée des erreurs (✓ v0.9.8) ; retours des utilisateurs depuis l'app.
 - **Rappels et notifications** : traités à part (en partie avec Capacitor, voir le 5).

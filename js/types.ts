@@ -11,7 +11,8 @@ export interface UiState {
   pickFor?: string | null;   // ajout d'exercice : 'session' pendant une séance (mode avancé), sinon le programme
   setEd?: any;
   memoFor?: string;
-  mvOpen?: string;   // v0.9.42 : muscle dont l'objectif est ouvert
+  mvOpen?: string;
+  gearI?: number | null;   // v0.9.43 : exercice dont la feuille Disques est ouverte (null : depuis les réglages)   // v0.9.42 : muscle dont l'objectif est ouvert
   exSheet?: string | null;   // v0.9.40 : fiche d'exercice ouverte   // v0.9.39 : exercice dont on note les réglages de machine   // v0.9.36 : série notée en cours de correction { i, k, reps, w, rir }
   allProg?: any;
   allRecs?: any;
@@ -118,6 +119,8 @@ export interface Session {
 export interface Settings {
   advanced?: boolean;
   assistMig?: boolean;
+  unit?: 'kg' | 'lb';   // v0.9.43 : unité des charges (le poids du corps reste en kg)
+  gear?: Record<string, { plates?: number[]; bar?: number }>;   // v0.9.43 : mes disques et ma barre, par unité
   musclePrio?: Record<string, string>;   // v0.9.42 : objectif par muscle (« up » priorité, « keep » entretien)   // v0.9.39 : tractions assistées passées en assistance négative (fait une fois)   // v0.9.35 : mode avancé (séance libre, retouches en séance, saisie par série, progression au choix, techniques)
   deload?: any;   // v0.9.37 : semaine de décharge { start, end, snooze }
   name: string;

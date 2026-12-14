@@ -697,6 +697,28 @@ test('objectifs par muscle, circuits, repos-pause (v0.9.42)', () => {
   T.S.active = null; T.UI.open = null; T.S.settings.advanced = false; delete T.S.settings.musclePrio;
 });
 
+test('livres et mes disques (v0.9.43)', () => {
+  // mes disques : sans les 1,25, 62,5 kg n'est pas faisable ; les charges proches sont proposées
+  T.S.settings.gear = { kg: { plates: [20, 10, 5, 2.5] } };
+  expect([T.platesFor(62.5, 'bar').rest > 0, T.nearLoads(62.5, 'bar')], [true, { lo: 60, hi: 65 }], 'charge infaisable');
+  T.S.settings.gear = { kg: { plates: [20, 15], bar: 15 } };
+  expect([T.platesFor(75, 'bar').list, T.platesFor(75, 'bar').rest], [[15, 15], 0], '15 + 15 plutôt que 20 + reste, barre de 15');
+  delete T.S.settings.gear;
+  // passage en livres : programme, historique, paliers convertis ; tonnage toujours en kg
+  const x = T.S.templates[0].exercises[0]; x.w = 60; x.inc = 2.5;
+  T.S.sessions.push({ id: 'k', date: today, name: 'x', results: [{ name: x.name, sets: 3, reps: 10, w: 60, outcome: 'done' }] });
+  const volKg = T.sessionVolume(T.S.sessions.at(-1));
+  T.ACTIONS['unit-set']({ dataset: { u: 'lb' } });
+  expect([T.U(), x.w, x.inc, T.S.sessions.at(-1).results[0].w], ['lb', 130, 5, 132.3], 'converti en livres (au palier de 5 lb)');
+  expect(T.nearLoads(137.5, 'bar'), { lo: 135, hi: 140 }, 'charges proches en livres');
+  expect(Math.abs(T.sessionVolume(T.S.sessions.at(-1)) - volKg) <= 1, true, 'tonnage toujours en kg');
+  expect([T.barW('bar'), T.platesFor(135, 'bar').list], [45, [45]], 'barre de 45 lb, un 45 de chaque côté');
+  expect(T.fmtTons(1000), '2 205 lb'.replace(' ', '\u202f'), 'tonnage affiché en livres');
+  expect(T.profileSummary().top.find(([n]) => n === x.name)?.[1] <= 80, true, 'force envoyée aux amis en kg');
+  T.ACTIONS['unit-set']({ dataset: { u: 'kg' } });
+  expect([T.U(), x.w, x.inc], ['kg', 60, 2.5], 'retour en kg');
+});
+
 test('v0.9.32 : Programme replié, rang en haut de Progrès et petit dans le Profil', () => {
   T.UI.progOpen = false; T.UI.editTpl = null;
   const shut = T.VIEWS.settings();

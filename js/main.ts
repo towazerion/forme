@@ -4,7 +4,7 @@ import { CARDIO, CARDIO_LV, CARDIO_MODES, TRACKS, cardioPlan, cardioSplit, cardi
 import { ACTIONS_CARDS, cardChange, openCard } from './cards.ts';
 import { CLOUD, CloudError, cloudMsg, cloudOn, cloudPushScores, cloudPushSummary, cloudState, cloudUser } from './cloud.ts';
 import { ACTIONS_CLUBS } from './clubs.ts';
-import { $, APP_VERSION, CATALOG, E, KEY, MODELS, RESTORED, S, UI, actsOf, addDays, capacityOf, daysBetween, defaults, dk, esc, exListHTML, exerciseSetup, fday, fmtDate, foodStatus, forgetLocal, groupOf, kg, load, mealsOf, muscleBadge, newExercise, norm, num, openExPicker, openPlates, round1, save, setS, tplById, uid, variantOf, weightStatus } from './core.ts';
+import { $, APP_VERSION, CATALOG, E, KEY, MODELS, PLATES, PLATES_LB, RESTORED, S, U, UI, actsOf, addDays, capacityOf, convertLoads, daysBetween, defaults, dk, esc, exListHTML, exerciseSetup, fday, fmtDate, foodStatus, forgetLocal, gear, groupOf, kg, load, mealsOf, muscleBadge, newExercise, norm, num, openExPicker, openGear, openPlates, platesList, round1, save, setS, tplById, uid, variantOf, weightStatus } from './core.ts';
 import { ACTIONS_CYCLE, CY, cyPeriods, cyc } from './cycle.ts';
 import { errorsBoot } from './errors.ts';
 import { ACTIONS_FEEDLIFE } from './feedlife.ts';
@@ -264,6 +264,22 @@ export const ACTIONS = {
   // v0.9.39 : réglages de machine, gardés par exercice et montrés à chaque séance
   'memo-edit': (el) => openMemo(el.dataset.name),
   'ex-sheet': (el) => openExSheet(el.dataset.name),
+  // v0.9.43 : unité des charges et mes disques
+  'unit-set': (el) => {
+    const to = el.dataset.u; if (to === U()) return;
+    convertLoads(to); buzz(10); save(); render();
+    toast(to === 'lb' ? 'Charges en livres : programme et historique convertis' : 'Charges en kg : programme et historique convertis');
+  },
+  'gear-open': () => openGear(),
+  'set-w-to': (el) => { const it = curItem(el); it.w = +el.dataset.w; buzz(8); save(); render(); toast(`Charge : ${kg(it.w)} ${U()}`); },
+  'gear-plate': (el) => {
+    const u = U(), p = +el.dataset.p, all = u === 'lb' ? PLATES_LB : PLATES, have = new Set(platesList());
+    if (have.has(p)) { if (have.size <= 1) { toast('Garde au moins un disque'); return; } have.delete(p); } else have.add(p);
+    S.settings.gear = { ...(S.settings.gear || {}), [u]: { ...gear(), plates: all.filter((x) => have.has(x)) } };
+    if (S.settings.gear[u].plates.length === all.length) delete S.settings.gear[u].plates;
+    buzz(6); save(); render(); UI.gearI != null && S.active ? openPlates(UI.gearI) : openGear();
+  },
+  'gear-bar': (el) => { const u = U(); S.settings.gear = { ...(S.settings.gear || {}), [u]: { ...gear(), bar: +el.dataset.b } }; buzz(6); save(); render(); UI.gearI != null && S.active ? openPlates(UI.gearI) : openGear(); },
   // v0.9.42 : objectifs par muscle
   'mv-open': (el) => openMuscle(el.dataset.g),
   'mv-prio': (el) => { S.settings.musclePrio = { ...(S.settings.musclePrio || {}) }; if (el.dataset.v === 'norm') delete S.settings.musclePrio[el.dataset.g]; else S.settings.musclePrio[el.dataset.g] = el.dataset.v; buzz(8); save(); render(); openMuscle(el.dataset.g); },
@@ -344,7 +360,7 @@ export const ACTIONS = {
     const inSession = new Set<any>(S.active.items.map((x) => norm(x.name)));
     const items = groups.flatMap((gr) => CATALOG[gr].filter(([n]) => !inSession.has(norm(n)) && norm(n) !== norm(name)).map(([n]) => {
       const st = exerciseSetup(n);
-      return { action: 'swap-pick', data: { i, name: n }, html: `<b>${esc(n)}</b><span class="small muted">${g ? '' : `${gr} · `}${st.w ? `${kg(st.w)} kg` : st.bw ? 'poids du corps' : 'charge à choisir'}</span>` };
+      return { action: 'swap-pick', data: { i, name: n }, html: `<b>${esc(n)}</b><span class="small muted">${g ? '' : `${gr} · `}${st.w ? `${kg(st.w)} ${U()}` : st.bw ? 'poids du corps' : 'charge à choisir'}</span>` };
     }));
     if (it.orig) items.unshift({ action: 'swap-pick', data: { i, name: it.orig }, html: `<b>Revenir à ${esc(it.orig)}</b><span class="small muted">exercice prévu</span>` });
     openChoices(g ? `Remplacer (${g.toLowerCase()})` : 'Remplacer par', items);
@@ -382,7 +398,7 @@ export const ACTIONS = {
     const i = +el.dataset.i, it = S.active.items[i];
     const light = it.w > 0 ? Math.max(it.inc, roundTo(it.w * 0.9, it.inc)) : null;
     openChoices('Débloquer la progression', [
-      ...(light ? [{ action: 'stuck-light', data: { i }, html: `<b>Alléger et repartir</b><span class="small muted">${kg(it.w)} → ${kg(light)} kg, ${it.min} reps, puis on remonte</span>` }] : []),
+      ...(light ? [{ action: 'stuck-light', data: { i }, html: `<b>Alléger et repartir</b><span class="small muted">${kg(it.w)} → ${kg(light)} ${U()}, ${it.min} reps, puis on remonte</span>` }] : []),
       { action: 'swap', data: { i }, html: '<b>Changer d\'exercice</b><span class="small muted">Une variante relance souvent la progression</span>' },
       { action: 'sheet-close', html: '<b>Continuer comme prévu</b><span class="small muted">Sommeil et calories jouent beaucoup : vérifie-les</span>' },
     ]);
@@ -462,11 +478,11 @@ export const ACTIONS = {
   'set-w': (el) => {
     const it = curItem(el);
     if (it.bw) return openStepper({   // v0.9.39 : lest (+) ou assistance (−) sur un exercice au poids du corps
-      title: it.name, sub: 'Lest : charge ajoutée (ceinture, gilet). Assistance : en négatif (machine, élastique). 0 = poids du corps seul.', value: it.w || 0, step: it.inc || 2.5, min: -100, max: 200, unit: 'kg',
+      title: it.name, sub: 'Lest : charge ajoutée (ceinture, gilet). Assistance : en négatif (machine, élastique). 0 = poids du corps seul.', value: it.w || 0, step: it.inc || 2.5, min: -100, max: 200, unit: U(),
       onOk: (v) => { it.w = round1(v) || null; save(); render(); },
     });
     openStepper({
-      title: it.name, sub: it.w == null ? 'Première fois : la charge proposée laisse 2 à 3 reps en réserve. Ajuste si besoin.' : 'Charge utilisée', value: it.w ?? suggestWeight(it.name) ?? 10, step: it.inc || 1, min: 0, max: 400, unit: 'kg',
+      title: it.name, sub: it.w == null ? 'Première fois : la charge proposée laisse 2 à 3 reps en réserve. Ajuste si besoin.' : 'Charge utilisée', value: it.w ?? suggestWeight(it.name) ?? 10, step: it.inc || 1, min: 0, max: 400, unit: U(),
       onOk: (v) => { it.w = round1(v); save(); render(); },
     });
   },

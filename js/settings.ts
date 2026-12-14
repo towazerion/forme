@@ -1,7 +1,7 @@
 import { VIEWS } from './consts.ts';
 import { CARDIO, editCardioView, stageLabel, tplDuration, trackOf } from './cardio.ts';
 import { cloudOn, cloudState, cloudUser } from './cloud.ts';
-import { APP_VERSION, DAYS, S, UI, esc, fmtDate, groupOf, kg, muscleBadge, tplById, z2 } from './core.ts';
+import { APP_VERSION, DAYS, S, U, UI, esc, fmtDate, groupOf, kg, muscleBadge, tplById, z2 } from './core.ts';
 import { cycleSettingsHTML, cycleSummary } from './cycle.ts';
 import { accountHTML, accountSummary, agoTxt, syncLine } from './friends.ts';
 import { lumi } from './home.ts';
@@ -66,6 +66,8 @@ VIEWS.settings = () => {
     <label class="field"><span>Séances par semaine</span><input type="number" inputmode="numeric" data-setting="perWeek" value="${st.perWeek}"></label>
     <div class="switch-row theme-row"><span><b>Thème</b><small>${st.theme === 'auto' || !st.theme ? 'Suit le réglage du téléphone' : st.theme === 'dark' ? 'Toujours sombre' : 'Toujours clair'}</small></span>
       <div class="seg mini portion-mode" role="group" aria-label="Thème">${[['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']].map(([v, l]) => `<button class="${(st.theme || 'auto') === v ? 'on' : ''}" data-action="theme" data-t="${v}">${l}</button>`).join('')}</div></div>
+    <div class="switch-row unit-row"><span><b>Unité des charges</b><small>poids du corps et nutrition restent en kg</small></span><div class="seg unit-seg">${['kg', 'lb'].map((u) => `<button class="${(st.unit || 'kg') === u ? 'on' : ''}" data-action="unit-set" data-u="${u}">${u}</button>`).join('')}</div></div>
+    <button class="switch-row as-btn" data-action="gear-open"><span><b>Mes disques et ma barre</b><small>pour savoir quoi mettre de chaque côté</small></span>${ic('chevR', 'go-ic')}</button>
     <label class="switch-row"><span><b>Mode avancé</b><small>Séance libre, ajouter un exercice ou une série en séance, changer l'ordre</small></span><input type="checkbox" class="switch" data-setting="advanced" ${st.advanced ? 'checked' : ''}></label>
     <label class="switch-row"><span><b>Fond animé</b><small>Aurore et objet en 3D ; coupe-le pour économiser la batterie</small></span><input type="checkbox" class="switch" data-setting="fx" ${st.fx !== false ? 'checked' : ''}></label>
     <label class="switch-row"><span><b>Sons</b><small>Bip de fin de repos et de record</small></span><input type="checkbox" class="switch" data-setting="sound" ${st.sound ? 'checked' : ''}></label>
@@ -184,7 +186,7 @@ export function downloadReminders() {
 }
 
 /** Résumé d'un exercice du programme : « 3 × 6-10 reps · 50 kg · repos 120 s ». */
-export const xSummary = (x) => `${x.sets} × ${x.min === x.max ? x.reps : `${x.min}-${x.max}`} reps${x.w ? ` · ${kg(x.w)} kg` : ''} · repos ${x.rest} s${x.prog && S.settings.advanced ? ` · ${x.prog === 'linear' ? 'linéaire' : 'manuelle'}` : ''}${x.ss && S.settings.advanced ? ' · enchaîné au suivant' : ''}`;
+export const xSummary = (x) => `${x.sets} × ${x.min === x.max ? x.reps : `${x.min}-${x.max}`} reps${x.w ? ` · ${x.bw ? `${x.w > 0 ? '+' : '−'}${kg(Math.abs(x.w))}` : kg(x.w)} ${U()}` : ''} · repos ${x.rest} s${x.prog && S.settings.advanced ? ` · ${x.prog === 'linear' ? 'linéaire' : 'manuelle'}` : ''}${x.ss && S.settings.advanced ? ' · enchaîné au suivant' : ''}`;
 /* Édition d'une séance : chaque exercice tient sur une ligne (nom + résumé) ; on le touche pour le déplier et le régler. */
 export function editTplView(t) {
   if (!t) { UI.editTpl = null; return VIEWS.settings(); }
@@ -202,7 +204,7 @@ export function editTplView(t) {
     <button class="xhead" data-action="x-open" data-id="${x.id}" aria-expanded="${open}">${muscleBadge(groupOf(x.name), 36)}<span class="grow"><b>${esc(x.name)}</b><br><span class="small muted">${xSummary(x)}</span></span>${ic('chevR', 'chev')}</button>
     ${open ? `<div class="xbody">
       <label class="field"><span>Nom</span><input value="${esc(x.name)}" data-xid="${x.id}" data-xf="name" style="font-weight:650"></label>
-      <div class="grid3" style="margin-top:10px">${f(x, 'sets', 'Séries', 'type="number" inputmode="numeric"')}${f(x, 'w', x.bw ? 'Lest / aide (kg)' : 'Charge (kg)', x.bw ? 'type="text" inputmode="text" placeholder="0"' : undefined)}${f(x, 'inc', 'Palier (kg)')}
+      <div class="grid3" style="margin-top:10px">${f(x, 'sets', 'Séries', 'type="number" inputmode="numeric"')}${f(x, 'w', x.bw ? `Lest / aide (${U()})` : `Charge (${U()})`, x.bw ? 'type="text" inputmode="text" placeholder="0"' : undefined)}${f(x, 'inc', `Palier (${U()})`)}
         ${f(x, 'min', 'Reps min', 'type="number" inputmode="numeric"')}${f(x, 'reps', 'Reps visées', 'type="number" inputmode="numeric"')}${f(x, 'max', 'Reps max', 'type="number" inputmode="numeric"')}
         ${f(x, 'rest', 'Repos (s)', 'type="number" inputmode="numeric"')}</div>
       <input style="margin-top:10px" value="${esc(x.note)}" placeholder="Note (optionnelle)" data-xid="${x.id}" data-xf="note" aria-label="Note">

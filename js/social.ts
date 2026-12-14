@@ -2,7 +2,7 @@ import { WHO_MIN } from './consts.ts';
 import { openCard } from './cards.ts';
 import { cloudCache, cloudPushChallenge, cloudPut, cloudQueue, cloudState, cloudUser } from './cloud.ts';
 import { onlineClubInvite } from './clubs.ts';
-import { $, S, UI, addDays, daysBetween, dk, esc, fmtDate, fromKey, kg, norm, round1, save, uid } from './core.ts';
+import { $, S, U, UI, addDays, daysBetween, dk, esc, fmtDate, fromKey, fromKg, kg, norm, round1, save, toKg, uid } from './core.ts';
 import { nameOf, onlineInvite, teamTotal } from './friends.ts';
 import { go } from './main.ts';
 import { qrSvg } from './qr.ts';
@@ -177,7 +177,7 @@ export function openChallenge(id) {
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin-top:2px">${chPeriod(c)} · ${chWhen(c, st)}${c.by ? ` · lancé par ${esc(c.by)}` : ''}</p>
     <div class="ch-hero ${st.won ? 'won' : ''}"><div class="ch-num">${chVal(c, st.v)}<small> / ${chGoal(c)}</small></div>
       <span class="bar"><i style="width:${Math.round(st.pct * 100)}%"></i></span>
-      ${c.t === 'l' ? `<p class="small muted" style="margin-top:8px">${challengeBase(c) ? `Départ : ${kg(challengeBase(c))} kg de force max estimée sur ${esc(c.x)}.` : `Fais une séance avec ${esc(c.x)} pour fixer ton point de départ.`}</p>` : ''}</div>
+      ${c.t === 'l' ? `<p class="small muted" style="margin-top:8px">${challengeBase(c) ? `Départ : ${kg(challengeBase(c))} ${U()} de force max estimée sur ${esc(c.x)}.` : `Fais une séance avec ${esc(c.x)} pour fixer ton point de départ.`}</p>` : ''}</div>
     <div class="section-label">${c.team ? 'Contributions' : 'Classement'}</div>
     ${board.map((p, i) => `<div class="list-item lead ${p.me ? 'me' : ''}"><span class="lead-n">${i + 1}</span><span class="grow"><b>${esc(p.n)}</b>${p.at ? `<br><span class="small muted">score du ${fmtDate(p.at, { day: 'numeric', month: 'short' })}</span>` : ''}</span><b>${chVal(c, p.v)}</b></div>`).join('')}
     <p class="small muted" style="margin:10px 0 14px">${note}</p>
@@ -241,7 +241,8 @@ export const chPeriodTxt = (s, e) => `du ${fmtDate(s, { day: 'numeric', month: '
 export function profileSummary() {
   const today = dk(), all = S.sessions;
   const names = [...new Set<any>(all.flatMap((s) => s.results.filter((r) => r.w && r.outcome !== 'skip').map((r) => r.name)))];
-  const top = names.map((n) => [n, bestE1rm(n)]).filter((x) => x[1]).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const top = names.map((n) => [n, round1(toKg(bestE1rm(n)))]).filter((x) => x[1])   // en kg pour les amis, quelle que soit mon unité
+   .sort((a, b) => b[1] - a[1]).slice(0, 6);
   return { pid: social().pid, n: myName(), lp: rankState().lp, total: all.length, m28: all.filter((s) => s.date > addDays(today, -28)).length + countedActDays(addDays(today, -27), today).length,
     ws: weekStreak(), vol: round1(all.reduce((t, s) => t + sessionVolume(s), 0) / 1000), rec: all.reduce((t, s) => t + sessionRecords(s), 0), bd: earnedBadges().length, d: today, top,
     last: all.reduce((m, s) => (s.date > m ? s.date : m), '') || undefined };
@@ -283,7 +284,7 @@ export function openCompare(fr, isNew = false) {
       <div class="cmp-vs">${wins > losses ? 'Tu mènes' : wins < losses ? `${esc(fr.n)} mène` : 'Égalité'}<small>${wins} – ${losses}</small></div>
       <div>${emblem(rf.t, 76, '', rf.div)}<b>${esc(fr.n)}</b><span class="small muted">${rf.label}</span></div></div>
     <div class="cmp" role="list">${rows.map(([l, a, b, ta, tb]) => `<div class="cmp-row" role="listitem" aria-label="${l} : toi ${ta}, ${esc(fr.n)} ${tb}">${cell(ta, a > b)}<span>${l}</span>${cell(tb, b > a)}</div>`).join('')}</div>
-    ${lifts.length ? `<div class="section-label">Force max estimée (1 rep)</div><div class="cmp">${lifts.map(([n, v]) => { const m = mine.get(norm(n)); return `<div class="cmp-row">${cell(m ? `${kg(m)} kg` : '–', m > v)}<span>${esc(n)}</span>${cell(`${kg(v)} kg`, m && v > m)}</div>`; }).join('')}</div>` : ''}
+    ${lifts.length ? `<div class="section-label">Force max estimée (1 rep)</div><div class="cmp">${lifts.map(([n, v]) => { const m = mine.get(norm(n)); return `<div class="cmp-row">${cell(m ? `${kg(fromKg(m))} ${U()}` : '–', m > v)}<span>${esc(n)}</span>${cell(`${kg(fromKg(v))} ${U()}`, m && v > m)}</div>`; }).join('')}</div>` : ''}
     <p class="small muted" style="margin:12px 0">Seul ce résumé a été partagé : ni le détail des séances, ni le poids, ni les photos.</p>
     ${isNew && !known ? `<button class="primary block" data-action="friend-keep">Garder ${esc(fr.n)} dans mes amis</button>` : ''}
     <button class="${isNew && !known ? 'tinted' : 'primary'} block with-ic" data-action="profile-link" style="margin-top:8px">${ic('share')}Lui envoyer mon résumé</button>
@@ -408,7 +409,7 @@ export const ACTIONS_SOCIAL = {
   'ch-new': () => openNewChallenge(),
   'link-paste': () => openLinkPaste(),
   'ch-pick': (el) => pickChallenge(el.dataset.t, +el.dataset.g, el.dataset.s, el.dataset.e, '', el.dataset.team === '1'),
-  'ch-lift': () => openChoices('Sur quel exercice ?', (UI.chLifts || []).map((n) => ({ action: 'ch-lift-pick', data: { x: n }, html: `<b>${esc(n)}</b><span class="small muted">force max estimée : ${kg(bestE1rm(n))} kg</span>` }))),
+  'ch-lift': () => openChoices('Sur quel exercice ?', (UI.chLifts || []).map((n) => ({ action: 'ch-lift-pick', data: { x: n }, html: `<b>${esc(n)}</b><span class="small muted">force max estimée : ${kg(bestE1rm(n))} ${U()}</span>` }))),
   'ch-lift-pick': (el) => pickChallenge('l', 10, dk(), addDays(dk(), 41), el.dataset.x),
   'ch-open': (el) => openChallenge(el.dataset.id),
   'ch-share': (el) => {

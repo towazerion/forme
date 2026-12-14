@@ -1,5 +1,5 @@
 import { openCard } from './cards.ts';
-import { $, S, addDays, dk, esc, fold, fromKey, kg, round1, weekStart } from './core.ts';
+import { $, S, U, addDays, dk, esc, fold, fromKey, fromKg, kg, round1, weekStart } from './core.ts';
 import { emblemSrc, rankOf, rankState } from './rank.ts';
 import { bestE1rm, bestWeight } from './session.ts';
 import { BADGES, badgeDone, monthStart, periodStats, sessionRecords, sessionVolume, weekStreak } from './stats.ts';
@@ -70,7 +70,7 @@ export async function shareCanvas() {
   const blob = () => new Promise<any>((res) => c.toBlob((b) => res(b), 'image/png'));
   return { W, H, g, F, head, tiles, box, sign, blob };
 }
-export const tonsParts = (kgs) => (kgs >= 1000 ? [String(round1(kgs / 1000)).replace('.', ','), 't'] : [`${Math.round(kgs)}`, 'kg']);
+export const tonsParts = (kgs) => (U() === 'lb' ? [Math.round(fromKg(kgs)).toLocaleString('fr-FR'), 'lb'] : kgs >= 1000 ? [String(round1(kgs / 1000)).replace('.', ','), 't'] : [`${Math.round(kgs)}`, 'kg']);
 
 /* ---------- Carte profil : rang, chiffres, régularité, meilleurs records, badges ---------- */
 export async function profileImage() {
@@ -101,7 +101,7 @@ export async function profileImage() {
   let y = 1158;
   for (const b of best) {
     g.fillStyle = '#ffd60a'; g.font = F(650, 36); g.fillText(fitText(g, `★ ${b.n}`, 640), 84, y);
-    g.fillStyle = '#fff'; g.font = F(800, 38); const t = `${kg(b.w)} kg`; g.fillText(t, W - 84 - g.measureText(t).width, y);
+    g.fillStyle = '#fff'; g.font = F(800, 38); const t = `${kg(b.w)} ${U()}`; g.fillText(t, W - 84 - g.measureText(t).width, y);
     y += 54;
   }
   // badges gagnés

@@ -1,7 +1,7 @@
 import { WHO_MIN } from './consts.ts';
 import { bestHeartWeek } from './cardio.ts';
 import { cloudCache } from './cloud.ts';
-import { $, MUSCLES, S, UI, addDays, daysBetween, dk, esc, fmtDate, fromKey, groupOf, muscleBadge, muscleColor, round1, weekStart, z2 } from './core.ts';
+import { $, MUSCLES, S, U, UI, addDays, daysBetween, dk, esc, fmtDate, fromKey, fromKg, groupOf, muscleBadge, muscleColor, round1, toKg, weekStart, z2 } from './core.ts';
 import { repsOf, shortGroup, streak } from './session.ts';
 import { social } from './social.ts';
 import { ic, showSheet } from './ui.ts';
@@ -14,9 +14,9 @@ export const counted = (r) => r.outcome && r.outcome !== 'skip';
 /** Séries réellement faites dans une séance. */
 export const sessionSets = (s) => s.results.filter(counted).reduce((n, r) => n + (r.sets || 0), 0);
 /** Tonnage : séries × reps × charge, en kg. */
-export const sessionVolume = (s) => Math.round(s.results.filter(counted).reduce((n, r) => n + (r.log?.length ? r.log.reduce((m, l) => m + Math.max(0, l.w || 0) * (l.l != null ? l.l + l.r : l.reps), 0) : r.w > 0 ? r.sets * repsOf(r) * r.w : 0), 0));   // séries notées une à une (mode avancé) : le vrai tonnage
+export const sessionVolume = (s) => Math.round(toKg(s.results.filter(counted).reduce((n, r) => n + (r.log?.length ? r.log.reduce((m, l) => m + Math.max(0, l.w || 0) * (l.l != null ? l.l + l.r : l.reps), 0) : r.w > 0 ? r.sets * repsOf(r) * r.w : 0), 0)));   // toujours en kg (défis, badges, amis)   // séries notées une à une (mode avancé) : le vrai tonnage
 export const sessionRecords = (s) => s.results.filter((r) => r.record).length;
-export const fmtTons = (kgs) => (kgs >= 1000 ? `${String(round1(kgs / 1000)).replace('.', ',')} t` : `${kgs} kg`);
+export const fmtTons = (kgs) => (U() === 'lb' ? `${Math.round(fromKg(kgs)).toLocaleString('fr-FR')} lb` : kgs >= 1000 ? `${String(round1(kgs / 1000)).replace('.', ',')} t` : `${kgs} kg`);
 
 /* ---------- Séries par muscle sur 7 jours glissants ----------
    Repères courants en musculation : ~10 à 20 séries par semaine pour un gros muscle,
@@ -157,7 +157,7 @@ export function monthCard() {
     <div class="stats">
       <div class="stat"><b>${a.n}</b><span>séances ${delta(a.n, b.n)}</span></div>
       <div class="stat"><b>${a.min >= 60 ? `${Math.floor(a.min / 60)}<small>h</small>${z2(a.min % 60)}` : `${a.min}<small>min</small>`}</b><span>d'entraînement ${delta(a.min, b.min)}</span></div>
-      <div class="stat good"><b>${fmtTons(a.vol).replace(/ (t|kg)$/, '<small>$1</small>')}</b><span>soulevés ${delta(a.vol, b.vol)}</span></div>
+      <div class="stat good"><b>${fmtTons(a.vol).replace(/ (t|kg|lb)$/, '<small>$1</small>')}</b><span>soulevés ${delta(a.vol, b.vol)}</span></div>
       <div class="stat ${a.rec ? 'good' : ''}"><b>${a.rec}</b><span>records</span></div>
     </div>
     ${total ? `<p class="small muted center" style="margin-top:12px">Depuis le début : ${total} séance${total > 1 ? 's' : ''} · ${fmtTons(allVol)} soulevés</p>` : ''}
