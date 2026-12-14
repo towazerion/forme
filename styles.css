@@ -2620,6 +2620,22 @@ button.hero-feel { padding: 3px 4px; min-height: 32px; }
 /* v0.9.37 · progression au choix, décharge */
 .x-prog { margin-top: 12px; }
 .x-prog .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 6px 0 6px; padding: 3px; border-radius: 14px; background: var(--fill); }
-.x-prog .seg button { min-height: 36px; border-radius: 11px; font-size: 13.5px; font-weight: 650; background: transparent; color: var(--muted); }
+.x-prog .seg button { display: flex; align-items: center; justify-content: center; padding: 0; min-height: 36px; border-radius: 11px; font-size: 13.5px; font-weight: 650; background: transparent; color: var(--muted); }
 .x-prog .seg button.on { background: var(--card-solid, rgba(255,255,255,.14)); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,.18); }
 .soft-offer .so-btns { display: flex; align-items: center; gap: 6px; flex: none; }
+
+/* v0.9.38 · techniques avancées */
+.x-prog .seg.n4 { grid-template-columns: repeat(4, 1fr); }
+.x-prog .seg.n4 button { font-size: 12.5px; padding: 0 2px; }
+.x-prog > .seg + .small, .x-prog .seg + p.small { margin-top: 2px; }
+.x-ss { display: flex; align-items: center; gap: 10px; width: 100%; margin: 10px 0 8px; padding: 10px 12px; border-radius: 14px; background: var(--fill); text-align: left; color: var(--text); }
+.x-ss b { display: block; font-size: 14.5px; }
+.x-ss small { display: block; font-size: 12.5px; color: var(--muted); margin-top: 1px; }
+.x-ss-sw { flex: none; width: 46px; height: 28px; border-radius: 99px; background: rgba(127,127,127,.35); position: relative; transition: background .2s; }
+.x-ss-sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .2s; }
+.x-ss.on .x-ss-sw { background: var(--green, #34c759); }
+.x-ss.on .x-ss-sw::after { transform: translateX(18px); }
+.tech-line { display: flex; gap: 8px; align-items: flex-start; margin: -2px 0 12px; padding: 9px 12px; border-radius: 14px; background: rgba(91, 155, 255, .12); color: var(--text); font-size: 13.5px; line-height: 1.4; }
+.tech-line .ic { flex: none; width: 16px; height: 16px; margin: 2px 0 0; color: var(--blue, #5b9bff); }
+.ex-row.ss-a { margin-bottom: 4px; border-bottom-left-radius: 14px; border-bottom-right-radius: 14px; }
+.ex-row.ss-b { border-top-left-radius: 14px; border-top-right-radius: 14px; }

@@ -100,7 +100,7 @@ Il reste :
 
 ### 2.2 Autres fonctionnalités prévues
 
-- **Mode détaillé facultatif** pour les confirmés : répétitions réelles par série, effort ressenti (RPE), super-séries, notes. Le principe « rien à saisir » reste celui par défaut.
+- ✓ **Mode avancé** (v0.9.35 à v0.9.38), réglable dans Profil › Réglages › Général, allumé d'office pour « Confirmé » : séance libre, retouches en séance (exercice, série, ordre), séries notées une à une avec reps en réserve, progression au choix par exercice (auto, linéaire, manuelle), semaine de décharge proposée après 5 semaines, techniques (superset, drop set, dernière série au max, top set puis allégées). Le principe « rien à saisir » reste celui par défaut.
 - **Programmes sur 8 à 12 semaines** (périodisation) pour les confirmés, avec les semaines d'allègement du 2.1.
 - **Mesure de ce qui marche** : usage anonyme, avec accord ; remontée des erreurs (✓ v0.9.8) ; retours des utilisateurs depuis l'app.
 - **Rappels et notifications** : traités à part (en partie avec Capacitor, voir le 5).

@@ -608,6 +608,27 @@ test('semaine de décharge (v0.9.37) : proposée après 5 semaines, plus légèr
   T.ACTIONS['deload-stop'](); expect(T.deloadOn(), false, 'arrêtée'); T.UI.summary = null; T.S.settings.advanced = false;
 });
 
+test('techniques avancées (v0.9.38) : top set, max, superset', () => {
+  T.S.settings.advanced = true;
+  const top = ex({ tech: 'topset', sets: 3, log: [{ reps: 10, w: 50 }, { reps: 10, w: 45 }, { reps: 10, w: 45 }] });
+  expect([T.setWeight(top, 0), T.setWeight(top, 1)], [50, 45], 'allégées à 90 %');
+  expect(T.logOutcome(top), { o: 'done', actual: 10, w: 50 }, 'la série lourde décide de la charge');
+  top.log[0].reps = 12; expect(T.logOutcome(top).o, 'easy', 'top set facile');
+  top.log[2].reps = 8; expect(T.logOutcome(top).o, 'fail', 'une allégée ratée');
+  const am = ex({ tech: 'amrap', sets: 3, log: [{ reps: 10, w: 50 }, { reps: 10, w: 50 }, { reps: 14, w: 50 }] });
+  expect(T.logOutcome(am), { o: 'easy', actual: 14, w: 50 }, 'max : +4 reps à la dernière');
+  // superset : A puis B sans repos, puis retour à A
+  T.startSession(T.S.templates[0].id);
+  const [A, B] = T.S.active.items; A.ss = true; A.w = A.w ?? 40; B.w = B.w ?? 20;
+  T.ACTIONS['set-done']({ dataset: { i: 0 } });
+  expect(T.UI.open, 1, 'superset : on passe à B');
+  T.ACTIONS['set-done']({ dataset: { i: 1 } });
+  expect(T.UI.open, 0, 'puis retour à A après B');
+  expect(T.sessionView().includes('tech-line'), true, 'ligne d\'aide de la technique');
+  T.S.active = null; T.UI.open = null; T.S.settings.advanced = false;
+  expect(T.setWeight(top, 1), 50, 'sans mode avancé : techniques ignorées');
+});
+
 test('v0.9.32 : Programme replié, rang en haut de Progrès et petit dans le Profil', () => {
   T.UI.progOpen = false; T.UI.editTpl = null;
   const shut = T.VIEWS.settings();

@@ -25,8 +25,8 @@ export function sessionView() {
   const cards = a.items.map((it, i) => {
     if (i !== openIdx) {
       const badge = { done: `<span class="pill green">${ic('check')}Fait</span>`, easy: `<span class="pill blue">${ic('plus')}${it.actual} reps</span>`, fail: `<span class="pill orange">${ic('x')}${it.actual} reps</span>`, skip: `<span class="pill">${ic('skip')}Passé</span>` }[it.outcome] || '';
-      return `<button class="ex-row ${it.outcome ? 'validated' : ''} ${UI.justDone === i ? `just-done ${it.outcome}` : ''}" data-action="open-ex" data-i="${i}">
-        <span class="grow"><b>${esc(it.name)}</b><br><span class="small muted">${it.sets} × ${it.reps}${it.w ? ` · ${kg(it.w)} kg` : ''}</span></span>${badge}</button>`;
+      return `<button class="ex-row ${it.outcome ? 'validated' : ''} ${S.settings.advanced && it.ss ? 'ss-a' : ''} ${S.settings.advanced && a.items[i - 1]?.ss ? 'ss-b' : ''} ${UI.justDone === i ? `just-done ${it.outcome}` : ''}" data-action="open-ex" data-i="${i}">
+        <span class="grow"><b>${esc(it.name)}</b><br><span class="small muted">${it.sets} × ${it.reps}${it.w ? ` · ${kg(it.w)} kg` : ''}${S.settings.advanced && (it.ss || a.items[i - 1]?.ss) ? ' · superset' : ''}${S.settings.advanced && it.tech ? ` · ${TECHS[it.tech][0].toLowerCase()}` : ''}</span></span>${badge}</button>`;
     }
     const warm = !it.setsDone && !it.outcome ? warmupSets(it, i, a.items) : null;
     const bt = barOf(it.name), wd = it.warmDone || 0;
@@ -90,6 +90,7 @@ export function sessionView() {
       ${stagnation(it.name) && !it.outcome && !it.setsDone ? `<div class="stuck"><span class="grow"><b>Tu stagnes sur cet exercice</b><br><span class="small">Pas de progrès depuis 4 séances.</span></span>
         <button class="tinted" data-action="stuck" data-i="${i}">Solutions</button></div>` : ''}
       <div class="dots">${dots}</div>
+      ${techLine(it, a, i) && it.setsDone < it.sets && !it.outcome ? `<div class="tech-line">${ic('zap')}<span>${techLine(it, a, i)}</span></div>` : ''}
       ${adv && it.log?.length ? `<div class="set-log">${it.log.map((l, k) => `<button class="set-chip ${l.reps < it.reps ? 'low' : ''}" data-action="set-edit" data-i="${i}" data-k="${k}"><small>S${k + 1}</small>${logTxt(l)}</button>`).join('')}</div>` : ''}
       ${it.setsDone && !it.outcome ? `<button class="plain undo-set" data-action="set-undo" data-i="${i}">${ic('history')}Annuler la dernière série</button>` : ''}
       ${primary}
@@ -144,7 +145,7 @@ export function startSession(tplId, { soft = false, tpl = null, short = false }:
   S.active = {
     id: uid(), tplId: t.id, name: t.name, date: dk(), start: Date.now(), soft, short, mama, reset, back, deload,
     items: (short ? t.exercises.slice(0, SHORT_N) : t.exercises).map((x) => ({ name: x.name, sets: fewer || deload ? Math.max(1, x.sets - 1) : x.sets, prog: x.prog,
-      ...(deload ? { base: x.w } : {}), reps: x.reps, min: x.min ?? x.reps, max: x.max ?? x.reps, fails: x.fails || 0,
+      ...(deload ? { base: x.w } : {}), reps: x.reps, min: x.min ?? x.reps, max: x.max ?? x.reps, fails: x.fails || 0, tech: x.tech, ss: x.ss,
       w: deload && lift(x) ? Math.max(x.inc || 1, roundTo(x.w * 0.9, x.inc || 1)) : reset && lift(x) ? Math.max(x.inc || 1, roundTo(x.w * 0.7, x.inc || 1)) : back && lift(x) ? Math.max(x.inc || 1, roundTo(x.w * back.f, x.inc || 1)) : x.w,
       ...(back && lift(x) ? { back: x.w } : {}), inc: x.inc, rest: x.rest, note: x.note, bw: !!x.bw, setsDone: 0, outcome: null, actual: null })),
   };
@@ -173,8 +174,31 @@ export const deloadDue = (today = dk()) => !!S.settings.advanced && !deloadOn(to
 /* v0.9.36 · mode avancé : chaque série est notée (reps, charge, reps en réserve) ; corrigeable d'un appui */
 export const logTxt = (l) => `${l.reps} × ${l.w != null ? `${kg(l.w)} kg` : 'PC'}${l.rir != null ? ` · RIR ${l.rir >= 4 ? '4+' : l.rir}` : ''}`;
 /** Résultat de l'exercice tiré des séries notées : toutes à l'objectif = réussi, une en dessous = raté (reps de la plus dure), toutes au-dessus = facile. */
+/** v0.9.38 · techniques avancées (mode avancé) : charge de la série k (top set puis séries allégées à 90 %). */
+export const backoffW = (it) => (it.w ? Math.max(it.inc || 1, roundTo(it.w * 0.9, it.inc || 1)) : it.w);
+export const setWeight = (it, k) => (it.w == null ? null : S.settings.advanced && it.tech === 'topset' && k > 0 ? backoffW(it) : it.w);
+export const TECHS = { amrap: ['Max', 'Dernière série au max', 'La dernière série va jusqu\'au max de reps propres : si tu dépasses l\'objectif de 2 ou plus, la progression saute une étape.'],
+  drop: ['Drop set', 'Drop set à la fin', 'Après la dernière série, enchaîne tout de suite à 80 % de la charge jusqu\'à l\'échec.'],
+  topset: ['Top set', 'Top set puis allégées', 'Une première série lourde, puis les autres à 90 % de la charge. La progression suit la série lourde.'] };
+/** Ligne d'aide de la série en cours selon la technique ; null sans technique. */
+export function techLine(it, a, i) {
+  if (!S.settings.advanced) return null;
+  const k = it.setsDone, last = k === it.sets - 1, out = [];
+  if (it.tech === 'topset' && it.w) out.push(k === 0 ? `<b>Top set</b> : ${it.reps} × ${kg(it.w)} kg, la série lourde` : `<b>Série allégée</b> : ${it.reps} × ${kg(backoffW(it))} kg (90\u00a0%)`);
+  if (it.tech === 'amrap' && last) out.push(`<b>Dernière série au max</b> : au moins ${it.reps} reps, autant que possible en restant propre`);
+  if (it.tech === 'drop' && last) out.push(`<b>Puis drop set</b> : enchaîne à ${it.w ? `${kg(Math.max(it.inc || 1, roundTo(it.w * 0.8, it.inc || 1)))} kg` : '80\u00a0%'} jusqu'à l'échec`);
+  if (it.ss && a.items[i + 1]) out.push(`<b>Superset</b> : enchaîne avec ${esc(a.items[i + 1].name)} sans repos`);
+  else if (a.items[i - 1]?.ss) out.push(`<b>Superset</b> avec ${esc(a.items[i - 1].name)} : repos après cette série`);
+  return out.length ? out.join('<br>') : null;
+}
 export function logOutcome(it) {
   const log = it.log || [], reps = log.map((l) => l.reps), lo = Math.min(...reps);
+  const adv = !!S.settings.advanced;
+  if (adv && it.tech === 'topset' && log.length) {   // la série lourde décide : les allégées doivent juste passer
+    const top = log[0].reps, rest = log.slice(1).map((l) => l.reps), bad = top < it.reps || rest.some((r) => r < it.reps);
+    return { o: bad ? 'fail' : top >= it.reps + 2 ? 'easy' : 'done', actual: bad ? Math.min(top, ...rest) : top, w: log[0].w ?? it.w };
+  }
+  if (adv && it.tech === 'amrap' && log.length === it.sets && lo >= it.reps && log[log.length - 1].reps >= it.reps + 2) return { o: 'easy', actual: log[log.length - 1].reps, w: it.w };
   const ws = log.map((l) => l.w).filter((w) => w != null), count = {};
   ws.forEach((w) => { count[w] = (count[w] || 0) + 1; });
   const w = ws.length ? +Object.keys(count).sort((a, b) => count[b] - count[a] || +b - +a)[0] : null;   // la charge la plus utilisée

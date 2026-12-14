@@ -18,7 +18,7 @@ import { DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, applyPlan, buildProgram
 import { PDB, PHOTOS, compressPhoto, loadPhotos, openMeasures, openSession, saveMeasures, setPhotos } from './progress.ts';
 import { rankPauses, rankState } from './rank.ts';
 import { countUp, render } from './render.ts';
-import { CELEB, closeCeleb, finishSession, groupsTxt, logOutcome, openSetEdit, rankAfter, recovery, roundTo, sessionItem, setEditHTML, startFree, startSession, streak, streakAfter, tplFatigue } from './session.ts';
+import { CELEB, closeCeleb, finishSession, groupsTxt, logOutcome, openSetEdit, rankAfter, recovery, roundTo, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, tplFatigue } from './session.ts';
 import { downloadReminders, remindCfg, xSummary } from './settings.ts';
 import { shareSend, shareSession } from './share.ts';
 import { ACTIONS_SOCIAL, handleIncoming, incomingFromUrl } from './social.ts';
@@ -375,16 +375,27 @@ export const ACTIONS = {
     closeSheet(); save(); render(); toast('Charge allégée pour repartir');
   },
   'set-done': (el) => {
-    const it = curItem(el);
-    if (S.settings.advanced && it.setsDone < it.sets) { it.log = it.log || []; it.log.length = it.setsDone; it.log.push({ reps: it.reps, w: it.w ?? null }); }   // v0.9.36 : série notée à l'objectif, corrigeable
+    const it = curItem(el), i = +el.dataset.i, adv = !!S.settings.advanced;
+    // v0.9.38 · dernière série au max (AMRAP) : on demande combien de reps
+    if (adv && it.tech === 'amrap' && it.setsDone === it.sets - 1 && !el.dataset.reps) {
+      return openStepper({ title: 'Combien de reps à cette dernière série ?', sub: `Objectif : au moins ${it.reps}`, value: it.reps, min: 0, max: 100, unit: 'reps',
+        onOk: (v) => ACTIONS['set-done']({ dataset: { i, reps: String(v) } }) });
+    }
+    if (adv && it.setsDone < it.sets) { it.log = it.log || []; it.log.length = it.setsDone; it.log.push({ reps: el.dataset.reps != null ? +el.dataset.reps : it.reps, w: setWeight(it, it.setsDone) }); }   // v0.9.36 : série notée à l'objectif, corrigeable
     it.setsDone = Math.min(it.sets, it.setsDone + 1);
     buzz(30);
-    if (it.setsDone < it.sets) startRest(it.rest, `Série ${it.setsDone + 1}/${it.sets} ensuite`);
+    // v0.9.38 · superset : on enchaîne l'autre exercice sans repos, le repos vient après la paire
+    const a = S.active.items, nx = a[i + 1], pv = a[i - 1], live = (x) => x && !x.outcome && x.setsDone < x.sets;
+    if (adv && it.ss && live(nx)) { stopTimer(); UI.open = i + 1; UI.lastOpen = null; toast(`Enchaîne : ${nx.name}`); }
+    else if (adv && pv?.ss && live(pv)) { startRest(it.rest, `${pv.name} ensuite`); UI.open = i - 1; UI.lastOpen = null; }
+    else if (it.setsDone < it.sets) startRest(it.rest, `Série ${it.setsDone + 1}/${it.sets} ensuite`);
     else stopTimer();
-    UI.justSet = +el.dataset.i;
+    UI.justSet = i;
     save(); render();
     UI.justSet = null;
   },
+  'x-tech': (el) => { const x = S.templates.flatMap((t) => t.exercises).find((e) => e.id === el.dataset.id); if (!x) return; if (el.dataset.v === 'none') delete x.tech; else x.tech = el.dataset.v; buzz(6); save(); render(); },
+  'x-ss': (el) => { const x = S.templates.flatMap((t) => t.exercises).find((e) => e.id === el.dataset.id); if (!x) return; if (x.ss) delete x.ss; else x.ss = true; buzz(6); save(); render(); },
   'set-undo': (el) => {
     const it = curItem(el); if (!it.setsDone) return;
     it.setsDone--; if (it.log) it.log.length = Math.min(it.log.length, it.setsDone); stopTimer(); buzz(15); save(); render(); toast('Série annulée');
@@ -471,7 +482,7 @@ export const ACTIONS = {
     if (it.w == null && o !== 'skip') { toast('Choisis d\'abord la charge'); return; }
     // v0.9.36 · séries notées : « Tout fait » complète les séries restantes à l'objectif, puis le résultat se lit dans les séries
     if (o === 'done' && S.settings.advanced && it.log?.length) {
-      while (it.log.length < it.sets) it.log.push({ reps: it.reps, w: it.w ?? null });
+      while (it.log.length < it.sets) it.log.push({ reps: it.reps, w: setWeight(it, it.log.length) });
       const r = logOutcome(it);
       if (r.w != null) it.w = r.w;
       if (r.o !== 'done') { o = r.o; toast(r.o === 'fail' ? `${r.actual} reps à la série la plus dure : on retente la prochaine fois` : `${r.actual} reps minimum : plus facile que prévu`); commit(r.actual); return; }
