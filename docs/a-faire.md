@@ -118,6 +118,7 @@ Il reste :
 
 - ✓ **Pénalités du rang pendant la grossesse et le post-partum** : vérifié (v0.9.29), aucune semaine pénalisée pendant la grossesse ni les 12 semaines après la naissance ; un test le garantit.
 - ✓ Corrections d'affichage (v0.9.26) : flou imbriqué dans les cartes (bandes et lueurs sous Chrome), reflet qui suivait la souris retiré, boutons − et + du poids qui se décalaient.
+- ✓ Bas des cartes qui s'illuminait et clignotait sur Chrome Android (v0.9.34) : plus de flou d'arrière-plan sur les cartes, seulement sur ce qui flotte (onglets, feuilles). Confirmé réglé sur téléphone.
 - **Passe générale** : parcours complets sur téléphone (démarrage, séance, nutrition, cycle, compte, amis), cas limites (hors ligne, deux appareils, changement de jour pendant une séance).
 
 ## 4. Trier et prioriser les écrans
