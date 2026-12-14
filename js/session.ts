@@ -475,7 +475,8 @@ export function finishSession() {
   if (a.reset) postOf().reset = true;
   if (a.recov && S.care?.after > 0) S.care.after--;   // retour de maladie : une séance allégée de moins
   const results = a.items.filter((it) => it.outcome).map((it) => {
-    const p = nextPrescription({ ...it, soft: !!a.soft, dlw: !!a.deload || !!a.recov, gentle, hold, ...(it.pz ? { pw: periodNext(it) } : {}) });
+    // v0.9.47 : hors mode avancé, la progression choisie (linéaire, manuelle) est ignorée mais gardée
+    const p = nextPrescription({ ...it, prog: S.settings.advanced ? it.prog : undefined, soft: !!a.soft, dlw: !!a.deload || !!a.recov, gentle, hold, ...(it.pz ? { pw: periodNext(it) } : {}) });
     // reprise : si la charge allégée passe, on remonte d'un coup vers celle d'avant (+15 points, sans la dépasser)
     if (it.back && a.back && (it.outcome === 'done' || it.outcome === 'easy')) {
       const up = Math.min(it.back, roundTo(it.back * Math.min(1, a.back.f + 0.15), it.inc || 1));

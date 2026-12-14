@@ -49,7 +49,7 @@ export function programGroups() {
    et ce que le programme prévoit par semaine, pour ajuster d'un geste. */
 export const PRIO = { up: ['Priorité', 'plus de séries pour le faire grossir'], norm: ['Normal', 'la fourchette conseillée'], keep: ['Entretien', 'le minimum pour garder ce que tu as'] };
 export function muscleRange(g) {
-  const [lo, hi] = MUSCLE_RANGE[g] || [6, 14], p = S.settings.musclePrio?.[g];
+  const [lo, hi] = MUSCLE_RANGE[g] || [6, 14], p = S.settings.advanced ? S.settings.musclePrio?.[g] : null;   // v0.9.47 : priorité ignorée (mais gardée) hors mode avancé
   return p === 'up' ? [Math.round(lo * 1.3), Math.round(hi * 1.2)] : p === 'keep' ? [Math.max(2, Math.round(lo / 2)), lo] : [lo, hi];
 }
 /** Séries par semaine prévues par le programme : chaque séance de la rotation revient perWeek / (séances de la rotation) fois. */

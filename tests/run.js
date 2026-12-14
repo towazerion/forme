@@ -697,6 +697,21 @@ test('objectifs par muscle, circuits, repos-pause (v0.9.42)', () => {
   T.S.active = null; T.UI.open = null; T.S.settings.advanced = false; delete T.S.settings.musclePrio;
 });
 
+test('mode avancé coupé : progression et priorité en veille (v0.9.47)', () => {
+  const tpl = T.S.templates.find((t) => !t.cardio && t.exercises.length), x = tpl.exercises[0];
+  Object.assign(x, { w: 50, reps: x.max ?? x.reps, prog: 'manual' });
+  T.S.settings.musclePrio = { Pectoraux: 'up' };
+  T.S.settings.advanced = false;
+  expect(T.muscleRange('Pectoraux'), T.MUSCLE_RANGE['Pectoraux'] || [6, 14], 'fourchette normale');
+  T.startSession(tpl.id);
+  T.S.active.items.forEach((it) => { it.outcome = 'done'; it.setsDone = it.sets; });
+  T.finishSession();
+  expect([x.w > 50, x.prog], [true, 'manual'], 'la charge monte (progression auto), le réglage reste');
+  T.S.settings.advanced = true;
+  expect(T.muscleRange('Pectoraux')[0] > (T.MUSCLE_RANGE['Pectoraux'] || [6])[0], true, 'priorité de retour');
+  delete x.prog; delete T.S.settings.musclePrio;
+});
+
 test('séance oubliée ouverte : durée estimée (v0.9.46)', () => {
   const now = Date.now(), items = [{ sets: 3, setsDone: 3, rest: 90, outcome: 'done' }, { sets: 3, setsDone: 0, rest: 60, outcome: 'skip' }];
   expect(T.sessionDuration({ start: now - 50 * 60e3, items }, now), 3000, 'séance normale : le temps écoulé');
