@@ -1,5 +1,5 @@
-import { $, S, UI, dk, esc, tplById } from './core.ts';
-import { openActivity, refreshActivity } from './nutrition.ts';
+import { $, S, UI, dk, esc, save, tplById } from './core.ts';
+import { openActivity } from './nutrition.ts';
 import { pauseOn } from './rank.ts';
 import { render } from './render.ts';
 import { startSession } from './session.ts';
@@ -85,13 +85,13 @@ export const ACTIONS_FEEL = {
   'feel-pause': () => {
     const was = pauseOn(), list = S.settings.rankPauses = (S.settings.rankPauses || []).slice(), today = dk(), open = list.find((p) => !p.e);
     if (open) { if (open.s === today) list.splice(list.indexOf(open), 1); else open.e = today; } else list.push({ s: today });
-    closeSheet(); render(); toast(was ? 'Pause terminée : bon retour !' : 'Rang en pause. Soigne-toi bien');
+    save(); closeSheet(); render(); toast(was ? 'Pause terminée : bon retour !' : 'Rang en pause. Soigne-toi bien');
   },
   'feel-go': (el) => {
     const v = el.dataset.v, tpl = UI.feel.tpl;
     if (v === 'rest') {
       closeSheet();
-      setTimeout(() => { UI.foodDay = null; openActivity(null, true); Object.assign(UI.act, { sport: 'walk', min: 20, int: 'easy' }); refreshActivity();
+      setTimeout(() => { UI.foodDay = null; openActivity(null, true); Object.assign(UI.act, { sport: 'walk', min: 15, int: 'easy' });   // sous les 20 min : un jour de repos ne devient pas une séance, sauf si on marche plus refreshActivity();
         const b = document.querySelector('#sheet-body .act-sheet'); if (b) b.insertAdjacentHTML('afterbegin', '<p class="small muted feel-rest">Ou ferme cette fiche : un jour de repos, c\'est aussi avancer.</p>'); }, 380);
       return;
     }

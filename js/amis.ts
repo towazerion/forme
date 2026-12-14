@@ -27,7 +27,7 @@ export function weekCounts(n = FRIEND_WEEKS, sessions = S.sessions, today = dk()
   const w0 = weekStart(today);
   // mes semaines : une activité comptée vaut une séance, comme dans l'app (v0.9.28)
   return [...Array(n)].map((_, i) => { const a = addDays(w0, -7 * i), b = addDays(a, 7);
-    return sessions.filter((s) => s.date >= a && s.date < b).length + (sessions === S.sessions ? actWeekDays(a, today).length : 0); });
+    return new Set<any>(sessions.filter((s) => s.date >= a && s.date < b).map((s) => s.date)).size + (sessions === S.sessions ? actWeekDays(a, today).length : 0); });   // un jour = une séance, comme la série
 }
 /** Semaines d'un résumé reçu, recalées sur la semaine en cours (un résumé de la semaine dernière est décalé d'un cran).
     null si l'ami a une version de l'app qui n'envoie pas encore ces chiffres. */

@@ -1,6 +1,6 @@
 # Forme : ce qu'il reste à faire
 
-Mis à jour le 14 décembre 2026 (v0.9.18). Ce document rassemble tout ce qui est prévu, quelle que soit sa source : l'audit du 13 décembre, la liste de `docs/social.md` et les décisions prises en cours de route. Il suit l'ordre de marche retenu le 13 décembre :
+Mis à jour le 14 décembre 2026 (v0.9.29). Ce document rassemble tout ce qui est prévu, quelle que soit sa source : l'audit du 13 décembre, la liste de `docs/social.md` et les décisions prises en cours de route. Il suit l'ordre de marche retenu le 13 décembre :
 
 1. Le social.
 2. Quelques fonctionnalités.
@@ -23,7 +23,8 @@ L'essentiel est fait (v0.9.7 à v0.9.17) :
 - défis et duel ;
 - clubs, avec invitation par lien ou depuis l'app ;
 - cartes de partage ;
-- cloche des notifications dans l'app.
+- cloche des notifications dans l'app, sur chaque onglet (v0.9.26) ;
+- les amis comptent les activités comme l'app : résumé de la semaine, clubs, duel, défis (v0.9.28). Pas de publication des activités dans le fil (décidé le 14 décembre).
 
 Il reste :
 
@@ -48,7 +49,16 @@ Il reste :
 - **Pause du rang** : blessure, maladie ou vacances, sans pénalité.
 - **Gestes pendant une séance** : « Remplacer » un exercice, ou passer à une variante plus facile.
 
-**Ce qu'il manque :** une entrée unique, visible depuis la séance du jour, du genre « Je ne suis pas au top aujourd'hui ». Selon la réponse, l'app adapte la séance proposée et, si besoin, le programme des jours suivants.
+**Fait en v0.9.29 :**
+- ✓ **« Pas au top aujourd'hui ? »** sur la carte de la séance : énergie, sommeil, courbatures, puis séance normale, douce, courte (3 exercices principaux) ou repos et marche douce. Réponses ni enregistrées ni partagées.
+- ✓ **Version douce ouverte à tout le monde**, plus seulement au cycle.
+- ✓ **Malade ou blessé** : repères prudents (« au-dessus du cou », signaux d'alerte) et pause du rang en un geste.
+- ✓ **Reprise après une coupure** : 10 jours ou plus sans muscu, charges à 90 / 80 / 70 % selon la durée, puis remontée de 15 points si ça passe.
+- ✓ **Une autre activité** depuis « Autre séance » (v0.9.27) : marche, vélo, elliptique, rameur… comptée comme séance une fois par semaine.
+
+**Il reste :** la blessure localisée (zone sur la silhouette, exercices retirés ou remplacés, catalogue à enrichir avec les articulations), la maladie suivie dans le temps (repos proposé tant que les symptômes durent, séances allégées au retour) et les semaines d'allègement (piste 5).
+
+**Ce qu'il manquait au départ :** une entrée unique, visible depuis la séance du jour, du genre « Je ne suis pas au top aujourd'hui ». Selon la réponse, l'app adapte la séance proposée et, si besoin, le programme des jours suivants.
 
 **Pistes :**
 
@@ -95,9 +105,19 @@ Il reste :
 - **Mesure de ce qui marche** : usage anonyme, avec accord ; remontée des erreurs (✓ v0.9.8) ; retours des utilisateurs depuis l'app.
 - **Rappels et notifications** : traités à part (en partie avec Capacitor, voir le 5).
 
+### 2.3 Calories (v0.9.19 à v0.9.25, v0.9.29)
+
+- ✓ Trois zones par niveau : conseillée, avec avertissement (orange), butée (rouge, verrou, secousse).
+- ✓ Avant 18 ans : la butée est la zone conseillée.
+- ✓ IMC de 30 et plus : déficit jusqu'à environ 1 % du poids par semaine.
+- ✓ À chaque butée, rappel du réglage manuel dans Profil (sans limite).
+- ✓ 3 mois sans règles : plus de déficit proposé.
+- *À décider* (proposé le 14 décembre, pas validé) : limiter la durée d'un déficit fort (pause à la maintenance après 8 semaines), surplus confirmé à +1 500 au lieu de +2 000.
+
 ## 3. Les bugs
 
-- **Pénalités du rang pendant la grossesse et le post-partum** : relevées par l'audit. Le rang a été refait en v0.9.11 avec des pauses automatiques. **À revérifier** pendant la passe sur les bugs.
+- ✓ **Pénalités du rang pendant la grossesse et le post-partum** : vérifié (v0.9.29), aucune semaine pénalisée pendant la grossesse ni les 12 semaines après la naissance ; un test le garantit.
+- ✓ Corrections d'affichage (v0.9.26) : flou imbriqué dans les cartes (bandes et lueurs sous Chrome), reflet qui suivait la souris retiré, boutons − et + du poids qui se décalaient.
 - **Passe générale** : parcours complets sur téléphone (démarrage, séance, nutrition, cycle, compte, amis), cas limites (hors ligne, deux appareils, changement de jour pendant une séance).
 
 ## 4. Trier et prioriser les écrans

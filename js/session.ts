@@ -126,8 +126,8 @@ export function startSession(tplId, { soft = false, tpl = null, short = false }:
   if (isCardio(t)) { startCardio(t); return; }
   if (!t || !t.exercises.length) return;
   // après l'accouchement (js/mama.ts) : une série de moins jusqu'à 12 semaines ; 1re séance à 70 % des charges d'avant
-  const mama = !soft && mamaSoft(), reset = mamaReset(), back = !soft && !mama && !reset ? comeback() : null, fewer = soft || mama || back?.minus;
-  const lift = (x) => !!(x.w && !x.bw);
+  const mama = !soft && mamaSoft(), reset = mamaReset(), back = !mama && !reset ? comeback() : null, fewer = soft || mama || back?.minus;
+  const lift = (x) => !!(x.w && !x.bw);   // reprise : même en version douce ou courte, jamais plus lourd que la séance normale
   S.active = {
     id: uid(), tplId: t.id, name: t.name, date: dk(), start: Date.now(), soft, short, mama, reset, back,
     items: (short ? t.exercises.slice(0, SHORT_N) : t.exercises).map((x) => ({ name: x.name, sets: fewer ? Math.max(1, x.sets - 1) : x.sets, reps: x.reps, min: x.min ?? x.reps, max: x.max ?? x.reps, fails: x.fails || 0,
@@ -286,7 +286,10 @@ export function finishSession() {
   const results = a.items.filter((it) => it.outcome).map((it) => {
     const p = nextPrescription({ ...it, soft: !!a.soft, gentle, hold });
     // reprise : si la charge allégée passe, on remonte d'un coup vers celle d'avant (+15 points, sans la dépasser)
-    if (it.back && a.back && (it.outcome === 'done' || it.outcome === 'easy')) p.w = Math.max(p.w, Math.min(it.back, roundTo(it.back * Math.min(1, a.back.f + 0.15), it.inc || 1)));
+    if (it.back && a.back && (it.outcome === 'done' || it.outcome === 'easy')) {
+      const up = Math.min(it.back, roundTo(it.back * Math.min(1, a.back.f + 0.15), it.inc || 1));
+      if (up > p.w) Object.assign(p, { w: up, reps: it.reps, kind: 'weight' });   // la charge remonte : les reps restent celles d'aujourd'hui
+    }
     let record = false;
     const was = bestE1rm(it.name), now = e1rm(it);
     if (was && now && now > was + 0.05) strength.push({ name: it.name, from: was, to: now });

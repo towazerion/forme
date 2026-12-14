@@ -146,6 +146,8 @@ test('autre activité : 20 min ou plus compte comme séance, une par semaine (to
   const at = T.addDays(W0, 6);
   expect(T.weekCounts(1, T.S.sessions, at)[0], 3, 'résumé amis :');
   expect(T.weekCounts(1, [], at)[0], 0, 'résumé d\'un autre :');
+  T.S.sessions.push({ ...T.S.sessions[0], id: 'twice' });   // 2 séances le même jour : un seul jour compté, comme la série
+  expect(T.weekCounts(1, T.S.sessions, at)[0], 3, 'deux séances un jour :');
   expect([T.challengeValue({ t: 'p', s: W0, e: at }), T.challengeValue({ t: 's', s: W0, e: at })], [100, 3], 'duel et défi :');
   T.S.settings.profile.cardio = 'main'; T.S.sessions = weeksOf([[0]]); T.S.activities = {}; act(2, 'walk', 30); act(4, 'bike', 30);
   // le rang compte la journée comme une séance, sans planter faute de séries
@@ -1161,6 +1163,12 @@ test('pas au top : la réponse choisit la séance ; reprise plus légère après
   for (const it of T.S.active.items) { it.outcome = 'done'; it.setsDone = it.sets; }
   T.finishSession();
   expect([t.exercises[0].w, T.comeback()], [57.5, null]);
+  // version douce après une coupure : jamais plus lourde que la séance normale
+  t.exercises[0].w = 60;
+  T.S.sessions = [{ id: 'old2', name: t.name, date: T.addDays(T.dk(), -45), results: [{ name: x.name, outcome: 'done', w: 60 }] }];
+  T.startSession(t.id, { soft: true });
+  expect([T.S.active.items[0].w, T.S.active.back?.f], [42.5, 0.7], 'douce après 45 jours :');
+  T.S.active = null;
   T.S.sessions = [{ id: 'old', name: t.name, date: T.addDays(T.dk(), -5), results: [{ name: x.name, outcome: 'done', w: 60 }] }];
   expect(T.comeback(), null, '5 jours :');
   T.S.sessions = [];
@@ -1231,6 +1239,20 @@ test('raccourcis : retard → mode grossesse ; « Bébé est né » dès 37 SA �
   pregAt(37, { w0: 58 }); expect(/Bébé est né/.test(T.mamaCard()), true);
   T.mamaSwitch('post', { born: true });
   expect([T.cyc().mode, T.postOf().birth, T.postOf().w0, T.postInfo().stage], ['post', T.dk(), 58, 'rest']);
+});
+test('rang : aucune pénalité pendant la grossesse ni les 12 semaines après la naissance (audit)', () => {
+  T.S.settings.perWeek = 3; T.S.settings.rankPauses = []; T.S.activities = {};
+  const ws0 = T.weekStart(T.addDays(T.dk(), -10 * 7));
+  const mk = (d) => ({ id: 'p' + d, name: 'Push', date: d, results: [{ name: 'Développé couché', outcome: 'done', w: 40 }] });
+  T.S.sessions = [0, 2, 4].map((i) => mk(T.addDays(ws0, i))).concat([mk(T.addDays(ws0, 7))]);   // 1re semaine pleine, puis presque rien
+  T.S.settings.seasonStart = ws0;
+  pregAt(20);
+  const log = T.weekLog().slice(1, -1);
+  expect(log.every((w) => w.status === 'pause'), true, 'grossesse :');
+  expect(T.seasonEvents({ start: ws0, end: T.addDays(ws0, 120) }).some((e) => e.kind === 'week' && e.pts < 0), false, 'pénalités :');
+  postAt(6);
+  expect(T.weekLog().slice(1, -1).every((w) => w.status === 'pause'), true, 'après la naissance :');
+  T.S.cycle = { on: false, periods: [], log: {} }; T.S.sessions = [];
 });
 test('balayage : pas de changement d\'onglet depuis une rangée qui défile', () => {
   const row = { nodeType: 1, scrollWidth: 600, clientWidth: 300, closest: () => null, parentElement: null };

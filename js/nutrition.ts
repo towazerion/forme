@@ -272,8 +272,10 @@ export function activityHTML() {
 }
 /** Fiche ouverte depuis « Autre séance » : dit si l'activité compte comme une séance de la semaine. */
 export function actCountNote(A) {
-  const ok = A.sport !== 'work' && A.min >= ACT_MIN, taken = actSlotTaken(fday());
-  return `<p class="small act-count ${ok && !taken ? 'yes' : ''}" id="act-count">${ic(ok && !taken ? 'check' : 'info')}<span>${!ok
+  const sessDay = S.sessions.some((s) => s.date === fday());   // séance déjà faite ce jour-là : l'activité ne compte pas en plus
+  const ok = A.sport !== 'work' && A.min >= ACT_MIN && !sessDay, taken = actSlotTaken(fday());
+  return `<p class="small act-count ${ok && !taken ? 'yes' : ''}" id="act-count">${ic(ok && !taken ? 'check' : 'info')}<span>${sessDay
+    ? 'Ta séance du jour est déjà faite : cette activité ajoute des calories et des points de sport.' : !ok
     ? `À partir de ${ACT_MIN} min, elle compte comme une séance de ta semaine.`
     : taken ? 'Ton activité de la semaine est déjà comptée comme séance : celle-ci ajoute des calories et des points de sport.'
     : actAllCount() ? 'Compte comme une séance de ta semaine.' : 'Compte comme une séance de ta semaine (une activité par semaine, la muscu reste le cœur du programme).'}</span></p>`;
@@ -378,7 +380,7 @@ VIEWS.food = () => {
         ${ms.map((m) => `<button class="meal-row" data-action="meal-edit" data-id="${m.id}" aria-label="${esc(m.name)}, ${m.kcal} kcal : modifier ou supprimer"><span class="grow"><b>${esc(m.name)}</b>${mealQty(m) ? ` <span class="pill">${mealQty(m)}</span>` : ''}${m.p ? `<br><span class="small muted">${m.p} g de protéines</span>` : ''}</span>
           <span class="meal-kcal">${m.kcal}<small>kcal</small></span>${ic('chevR', 'chev')}</button>`).join('')}</div>`;
     }).join('')}</div>` : ''}
-    <div class="quick-rate"><span class="small muted">Sans tout noter, ta journée${!v && status ? ` <span class="nowrap">(repas : ${{ ok: 'atteint', mid: 'presque' }[status] || ''})</span>` : ''} :</span>
+    <div class="quick-rate"><span class="small muted">Sans tout noter, ta journée${!v && status ? ` <span class="nowrap-txt">(repas : ${{ ok: 'atteint', mid: 'presque' }[status] || ''})</span>` : ''} :</span>
       <div class="seg mini">${opt('ok', 'Atteint', 'check')}${opt('mid', 'Presque', 'minus')}${opt('no', 'Non', 'x')}</div></div>
     ${(GOALS[S.settings.goal] || GOALS.muscle).dir > 0 ? `<button class="snack-btn ${v === 'mid' || v === 'no' || status === 'mid' ? 'need' : ''}" data-action="snacks-open">${ic('bulb')}<span class="grow">${v === 'mid' || v === 'no' || status === 'mid' ? 'Il te manque des calories ? Idées de collations' : 'Idées de collations pour atteindre tes calories'}</span>${ic('chevR', 'chev')}</button>`
       : `<p class="small muted" style="margin-top:10px">${S.settings.goal === 'fat' ? `Vise d'abord tes ${S.settings.protein} g de protéines : elles calent et protègent le muscle.` : 'Des repas réguliers et assez de protéines : le reste suit.'}</p>`}
