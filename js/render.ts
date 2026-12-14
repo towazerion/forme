@@ -1,12 +1,12 @@
 import { AFTER, TAB_ORDER, TITLES, VIEWS } from './consts.ts';
-import { $, DATA_V, S, UI, dk, fmtDur, kg } from './core.ts';
+import { $, DATA_V, S, UI, dk, esc, fmtDur, kg } from './core.ts';
 import { syncBell } from './feedlife.ts';
 import { syncGate } from './friends.ts';
 import { ambient, ambientFor, mountSpin } from './fx.ts';
 import { go, renderTabs } from './main.ts';
 import { emblem, rankOf, rankState } from './rank.ts';
 import { rankView, sessionView, summaryView } from './session.ts';
-import { buzz } from './ui.ts';
+import { buzz, ic } from './ui.ts';
 import type { Ev } from './types.ts';
 
 /* Forme · render.ts : Graphiques, rendu et navigation entre les écrans.
@@ -80,6 +80,17 @@ export const pageKey = () => (!S.active && !UI.summary && !UI.rank ? UI.tab + (U
 export const pageValid = (k) => { const c = k && PAGES[k]; return !!c && c.v === DATA_V && c.day === dk() && c.nodes.length > 0; };
 
 /** anim : 'fwd' | 'back' (glissement latéral), 'up' (entrée en séance), 'zoom' ; null = simple mise à jour */
+/** Avatar en haut à droite : ouvre le Profil (v0.9.31). Caché en séance, sur le rang et sur le Profil lui-même. */
+function syncMe() {
+  let b = $('#me-btn');
+  if (!b) { $('#topbar').insertAdjacentHTML('beforeend', '<button id="me-btn" class="me-btn" data-action="goto" data-tab="settings" aria-label="Mon profil et mes réglages" hidden></button>'); b = $('#me-btn'); }
+  const off = !!S.active || !!UI.summary || !!UI.rank || UI.tab === 'settings';
+  b.hidden = off;
+  $('#topbar').classList.toggle('has-me', !off);
+  const l = esc(((S.settings.name || '').trim()[0] || '?').toUpperCase());
+  if (b.dataset.l !== l) { b.innerHTML = `<span class="am-av me">${l}</span>`; b.dataset.l = l; }
+}
+
 export function render(scrollTop = false, anim = null) {
   if (typeof syncGate === 'function') syncGate();   // compte obligatoire : écran de connexion par-dessus (friends.ts)
   const v = $('#view'), key = pageKey(), leaving = LAST.key !== key;
@@ -113,6 +124,7 @@ export function render(scrollTop = false, anim = null) {
   } else {
     $('#subtitle').textContent = UI.tab === 'home' ? new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) : '';
     $('#title').textContent = UI.tab === 'home' ? `Salut ${S.settings.name || ''}`.trim() : TITLES[UI.tab];
+    if (UI.tab === 'settings' && !UI.editTpl) $('#subtitle').innerHTML = `<button class="back-link" data-action="profile-back">${ic('chevL')}Retour</button>`;
     if (leaving && pageValid(key)) { v.replaceChildren(...PAGES[key].nodes); reused = true; }
     else v.innerHTML = VIEWS[UI.tab]();
   }
@@ -121,6 +133,7 @@ export function render(scrollTop = false, anim = null) {
   // Badge de rang en haut de l'accueil (recréé seulement s'il change : pas d'image qui clignote)
   const badge = $('#rank-badge');
   syncBell();   // cloche des notifications (js/feedlife.ts)
+  syncMe();
   badge.hidden = true;   // v0.9.11 : le rang est une pastille dans la carte du jour (js/home.ts)
   if (!badge.hidden) { const r = rankOf(rankState().lp), html = `${emblem(r.t, 46)}<span><b>${r.label}</b><small>${r.lpIn} pts</small></span>`; if (badge.dataset.html !== html) { badge.innerHTML = html; badge.dataset.html = html; } }
   v.className = '';

@@ -42,7 +42,10 @@ VIEWS.settings = () => {
   const off = adv && Math.abs(adv.kcal - st.kcal) >= 100;
   // objectif saisi à la main au-delà de la butée (plan.ts › kcalBounds) : permis, mais signalé en rouge
   const unsafe = adv && adv.dir !== 0 && (st.kcal < adv.lo || (adv.hi != null && st.kcal > adv.hi));
-  const planCard = `<div class="card plan-card">
+  // v0.9.31 : « Mon plan » est replié sur une ligne (objectif et chiffres) ; on l'ouvre pour tout régler
+  const planHead = `<button class="plan-head" data-action="more" data-k="planOpen" aria-expanded="${!!UI.planOpen}">${ic(G.icon)}
+    <span class="grow"><b>${esc(G.name)}</b><small>${unsafe ? ic('lock') : ''}${st.kcal.toLocaleString('fr-FR')} kcal · ${st.protein} g · ${st.perWeek} séances / sem.${end ? ` · ${kg(end.kg)} kg vers le ${fmtDate(end.date, { day: 'numeric', month: 'short' })}` : ''}</small>${off ? `<small class="plan-off">Calcul conseillé : ${adv.kcal.toLocaleString('fr-FR')} kcal</small>` : ''}</span>${ic('chevR', UI.planOpen ? 'chev open' : 'chev')}</button>`;
+  const planCard = !UI.planOpen ? `<div class="card plan-card shut">${planHead}</div>` : `<div class="card plan-card">${planHead}
     <div class="chips goal-chips">${Object.entries<any>(GOALS).map(([k, g]) => `<button class="chip ${pf.goal === k ? 'on' : ''}" data-action="goal-set" data-g="${k}">${ic(g.icon)}${g.short}</button>`).join('')}</div>
     <p class="small muted" style="margin:8px 0 12px">${esc(G.desc)}</p>
     <div class="plan-tiles">

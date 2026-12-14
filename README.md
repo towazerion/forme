@@ -192,9 +192,9 @@ Séance (muscu ou cardio), défi, promotion de rang, palier de série, bilan du 
 19 badges calculés à partir de l'historique (nombre de séances, tonnes soulevées, records, semaines d'affilée, première séance de cardio, 10 h de cardio, une semaine au repère de l'OMS, dernier palier atteint…). Ceux gagnés pendant une séance s'affichent sur le bilan de fin.
 
 ### Profil (ancien onglet Réglages)
-De haut en bas :
+Depuis la v0.9.31, ce n'est plus un onglet : on l'ouvre en touchant l'avatar en haut à droite de chaque écran (à côté de la cloche), et « Retour » ramène à l'onglet d'où l'on vient. La barre du bas garde 4 onglets : Accueil, Nutrition, Progrès, Amis. De haut en bas :
 - **Toi** : Lumi, ton prénom, ton objectif et ton niveau ; le rang (il ouvre l'écran du rang) ; trois chiffres (séances, jours d'affilée, badges : un appui déplie les 15 badges).
-- **Mon plan** : l'objectif en 4 puces, les chiffres (calories, protéines, poids visé et sa date), le calcul expliqué, et un bouton pour appliquer le calcul conseillé quand l'objectif de calories s'en écarte de 100 kcal ou plus ; la journée hors sport (assis, debout, physique) ; « Refaire mon programme ».
+- **Mon plan** : replié sur une ligne (objectif, calories, protéines, séances par semaine, poids visé) ; un appui le déplie : l'objectif en 4 puces, les chiffres (calories, protéines, poids visé et sa date), le calcul expliqué, et un bouton pour appliquer le calcul conseillé quand l'objectif de calories s'en écarte de 100 kcal ou plus ; la journée hors sport (assis, debout, physique) ; « Refaire mon programme ».
 - **Programme**, puis **Amis et défis** en une seule carte (défis, amis, carte profil, bilan du mois, « J'ai un lien »).
 - **Réglages** repliés (Objectif à la main, Général, Rappels, Données ; un seul ouvert à la fois, chacun résumé sur sa ligne).
 

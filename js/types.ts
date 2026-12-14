@@ -5,6 +5,8 @@ export interface UiState {
   tab: string;
   act?: any;
   feel?: any;   // « Pas au top aujourd'hui ? » : réponses du jour, en mémoire seulement (js/feel.ts)
+  backTab?: string;   // onglet d'où l'on a ouvert le Profil (bouton « Retour »)
+  planOpen?: boolean;   // « Mon plan » déplié dans le Profil
   allProg?: any;
   allRecs?: any;
   amisTab?: any;

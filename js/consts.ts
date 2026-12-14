@@ -9,6 +9,7 @@ export const WHO_MIN = 150;
 export const VIEWS: Record<string, () => string> = {}, AFTER: Record<string, () => void> = {};
 
 /** Onglets de la barre du bas, dans l'ordre, et titre de chaque écran. */
-export const TABS = [['home', 'Accueil'], ['food', 'Nutrition'], ['progress', 'Progrès'], ['friends', 'Amis'], ['settings', 'Profil']];
+// v0.9.31 : le Profil n'est plus un onglet, il s'ouvre en touchant l'avatar en haut à droite (il reste au bout du balayage)
+export const TABS = [['home', 'Accueil'], ['food', 'Nutrition'], ['progress', 'Progrès'], ['friends', 'Amis']];
 export const TITLES = { home: 'Salut', food: 'Nutrition', progress: 'Progrès', friends: 'Amis', settings: 'Profil' };
-export const TAB_ORDER = TABS.map(([id]) => id);
+export const TAB_ORDER = [...TABS.map(([id]) => id), 'settings'];

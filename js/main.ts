@@ -221,7 +221,9 @@ export function renderTabs() {
       ${ic(id === 'settings' ? 'user' : id === 'friends' ? 'friends' : id)}<span>${label}</span></button>`).join('');
     nav.dataset.ready = '1';
   }
-  nav.style.setProperty('--i', TABS.findIndex(([id]) => id === UI.tab));
+  const i = TABS.findIndex(([id]) => id === UI.tab);
+  nav.style.setProperty('--i', Math.max(0, i));
+  nav.classList.toggle('no-tab', i < 0);   // sur le Profil, aucun onglet n'est allumé
   nav.style.setProperty('--n', TABS.length);
   nav.querySelectorAll('button').forEach((b) => (b.dataset.tab === UI.tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
 }
@@ -231,6 +233,7 @@ export function go(tab) {
   if (tab === UI.tab && !UI.editTpl && !UI.rank) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
   const dir = TAB_ORDER.indexOf(tab) >= TAB_ORDER.indexOf(UI.tab) ? 'fwd' : 'back';
   if (tab === 'food' && UI.tab !== 'food') UI.foodDay = null;
+  if (tab === 'settings' && UI.tab !== 'settings') UI.backTab = UI.tab;   // « Retour » ramène là d'où l'on vient
   UI.tab = tab; UI.editTpl = null; UI.rank = false;
   render(true, dir);
 }
@@ -386,6 +389,7 @@ export const ACTIONS = {
   'force-update': (el) => forceUpdate(el),
   'ex-details': () => { UI.exDetails = !UI.exDetails; buzz(6); render(); },
   'set-open': (el) => { UI.setOpen = UI.setOpen === el.dataset.k ? null : el.dataset.k; buzz(6); render(); },
+  'profile-back': () => go(UI.backTab && UI.backTab !== 'settings' ? UI.backTab : 'home'),
   more: (el) => { UI[el.dataset.k] = !UI[el.dataset.k]; render(); },
   'hist-more': () => { UI.histN = (UI.histN || 6) + 20; render(); },
   'session-open': (el) => openSession(el.dataset.id),

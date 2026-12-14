@@ -544,8 +544,12 @@ test('Réglages : résumé d\'un exercice, un seul déplié à la fois, objectif
 });
 test('Profil : identité et rang, mon plan, programme, amis visibles ; badges dépliables ; réglages repliés (un seul ouvert)', () => {
   T.UI.setOpen = null; T.UI.badgesAll = false;
+  T.UI.planOpen = false;
   const html = T.VIEWS.settings();
-  for (const w of ['me-card', 'rank-open', 'badgesAll', 'plan-card', 'goal-set', 'daily-set', 'ob-replay', 'Programme', 'set-groups']) if (!html.includes(w)) throw new Error('manque ' + w);
+  for (const w of ['me-card', 'rank-open', 'badgesAll', 'plan-card', 'planOpen', 'Programme', 'set-groups']) if (!html.includes(w)) throw new Error('manque ' + w);
+  expect(html.includes('goal-set'), false, 'Mon plan replié par défaut (v0.9.31)');
+  T.UI.planOpen = true; const open = T.VIEWS.settings(); T.UI.planOpen = false;
+  for (const w of ['goal-set', 'daily-set', 'ob-replay']) if (!open.includes(w)) throw new Error('Mon plan déplié : manque ' + w);
   expect(html.includes('class="badges"'), false, 'badges repliés');
   T.UI.badgesAll = true; expect(T.VIEWS.settings().includes('class="badges"'), true, 'badges dépliés'); T.UI.badgesAll = false;
   expect((html.match(/class="set-b"/g) || []).length, 0, 'tout replié');

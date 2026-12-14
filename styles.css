@@ -2547,3 +2547,20 @@ button.primary:active, button.primary.pressed { filter: none; }
 .feel-card p { margin: 6px 0 0; color: var(--muted); }
 .feel-card p b { color: var(--text); }
 .feel-rest { margin: 0 0 10px; text-align: center; }
+
+/* v0.9.31 : Profil ouvert par l'avatar en haut à droite (4 onglets), « Mon plan » replié */
+.me-btn { position: absolute; right: 16px; bottom: 16px; width: 46px; height: 46px; min-height: 0; padding: 0; border-radius: 50%; background: none; animation: pop-in .5s var(--spring) both .1s; }
+.me-btn .am-av { width: 46px; height: 46px; font-size: 18px; box-shadow: 0 8px 20px -8px rgba(232, 69, 111, .6), inset 0 1px 0 rgba(255, 255, 255, .35); }
+.topbar.has-me .notif-bell { right: 72px; }
+.tabs.no-tab .tab-ind { opacity: 0; }
+.back-link { display: inline-flex; align-items: center; gap: 2px; min-height: 0; padding: 4px 6px 4px 0; background: none; border: 0; box-shadow: none; font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; }
+.back-link .ic { width: 15px; height: 15px; margin: 0 0 0 -3px; }
+.plan-head { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 0; padding: 0; background: none; border: 0; box-shadow: none; text-align: left; color: var(--text); }
+.plan-head > .ic:first-child { width: 22px; height: 22px; margin: 0; flex: none; }
+.plan-head b { display: block; font-size: 16px; }
+.plan-head small { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; }
+.plan-head small .ic { width: 13px; height: 13px; margin: 0 3px -2px 0; }
+.plan-head .chev { margin-left: auto; opacity: .45; transition: transform .25s; flex: none; }
+.plan-head .chev.open { transform: rotate(90deg); }
+.plan-card:not(.shut) .plan-head { margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--sep); }
+.plan-head small.plan-off { color: var(--orange-ink, #ff9f0a); font-weight: 600; }
