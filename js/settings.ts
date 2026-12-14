@@ -7,7 +7,7 @@ import { accountHTML, accountSummary, agoTxt, syncLine } from './friends.ts';
 import { lumi } from './home.ts';
 import { DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, kcalWhy, profileOf } from './plan.ts';
 import { emblem, rankOf, rankState } from './rank.ts';
-import { TECHS, streak } from './session.ts';
+import { TECHS, streak, uniOf } from './session.ts';
 import { appUrl } from './social.ts';
 import { BADGES, badgeDone, badgesCard } from './stats.ts';
 import { hasSecret } from './sync.ts';
@@ -210,6 +210,7 @@ export function editTplView(t) {
         <p class="small muted">${{ auto: 'Une rep de plus à chaque réussite, la charge monte en haut de fourchette.', linear: 'La charge monte d\'un palier à chaque réussite, les reps restent.', manual: 'L\'app ne change rien : tu règles charge et reps toi-même.' }[x.prog || 'auto']}</p>
         <span class="small muted" style="display:block;margin-top:12px">Technique</span><div class="seg n4">${[['none', 'Aucune'], ...Object.entries(TECHS).map(([k, v]) => [k, v[0]])].map(([v, l]) => `<button class="${(x.tech || 'none') === v ? 'on' : ''}" data-action="x-tech" data-id="${x.id}" data-v="${v}">${l}</button>`).join('')}</div>
         ${x.tech ? `<p class="small muted">${TECHS[x.tech][2]}</p>` : ''}
+        <button class="x-ss ${uniOf(x) ? 'on' : ''}" data-action="x-uni" data-id="${x.id}" aria-pressed="${uniOf(x)}"><span class="grow"><b>Un côté à la fois</b><small>reps notées à gauche et à droite, écart suivi</small></span><i class="x-ss-sw"></i></button>
         ${i < n - 1 ? `<button class="x-ss ${x.ss ? 'on' : ''}" data-action="x-ss" data-id="${x.id}" aria-pressed="${!!x.ss}"><span class="grow"><b>Superset avec le suivant</b><small>${esc(t.exercises[i + 1].name)} enchaîné sans repos</small></span><i class="x-ss-sw"></i></button>` : ''}</div>` : ''}
       <div class="xacts"><button class="plain with-ic" data-action="x-up" data-i="${i}" ${i ? '' : 'disabled'}>${ic('up')}Monter</button>
         <button class="plain with-ic" data-action="x-down" data-i="${i}" ${i < n - 1 ? '' : 'disabled'}>${ic('up', 'flip')}Descendre</button>

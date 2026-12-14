@@ -7,7 +7,7 @@ import { glassSlot } from './home.ts';
 import { mamaGainNote } from './mama.ts';
 import { emblem, rankNext, rankOf, rankState } from './rank.ts';
 import { chart, render } from './render.ts';
-import { bestE1rm, bestWeight, e1rm, loadTxt, memoOf, recoveryCard, repsOf } from './session.ts';
+import { bestE1rm, bestWeight, e1rm, loadTxt, memoOf, recoveryCard, repsOf, sideGap } from './session.ts';
 import { activityGrid, fmtTons, monthCard, muscleVolumeCard, sessionRecords, sessionSets, sessionVolume, weekStreak } from './stats.ts';
 import { bar, buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
 
@@ -367,6 +367,7 @@ export function openExSheet(name) {
       ${now ? `<div class="stat good"><b>${kg(now)}<small>kg</small></b><span>force max estimée</span></div>` : `<div class="stat good"><b>${br}<small>reps</small></b><span>meilleure série</span></div>`}
       <div class="stat"><b>${top > 0 ? `${kg(top)}<small>kg</small>` : `${H.length}<small>fois</small>`}</b><span>${top > 0 ? 'charge la plus lourde' : 'séances'}</span></div>
     </div>
+    ${sideGap(name) ? `<div class="hint with-ic side-gap ${sideGap(name).weak ? 'warn' : ''}" style="margin-top:12px">${ic(sideGap(name).weak ? 'info' : 'check')}<span>${sideGap(name).weak ? `<b>Côté ${sideGap(name).weak} plus faible</b> : ${String(sideGap(name).d).replace('.', ',')} rep de moins par série en moyenne. Commence par lui et arrête l'autre côté au même nombre.` : '<b>Gauche et droite équilibrés</b> sur tes dernières séries.'}</span></div>` : ''}
     ${recs.length ? `<div class="section-label" style="margin:16px 0 4px">Records par reps</div>
       <div class="rep-recs">${recs.map((o) => `<div class="rep-rec ${o.date === today ? 'new' : ''}"><span class="rr-n">${o.reps >= 15 ? '15+' : o.reps}<small>rep${o.reps > 1 ? 's' : ''}</small></span><b>${kg(o.w)}<small>kg</small></b><span class="rr-d">${o.date === today ? 'aujourd\'hui' : fmtDate(o.date, { day: 'numeric', month: 'short' })}</span></div>`).join('')}</div>
       <p class="small muted" style="margin-top:6px">La charge la plus lourde tenue pour ce nombre de reps (ou plus).</p>` : ''}

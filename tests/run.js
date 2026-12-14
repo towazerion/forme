@@ -660,6 +660,20 @@ test('fiche exercice (v0.9.40) : records par reps, séries, historique', () => {
   T.openExSheet && expect(typeof T.openExSheet, 'function', 'fiche');
 });
 
+test('reps en réserve et un côté à la fois (v0.9.41)', () => {
+  const lg = (rir) => [{ reps: 10, w: 50, rir }, { reps: 10, w: 50, rir }, { reps: 10, w: 50, rir }];
+  expect([T.nextPrescription(ex({ outcome: 'done', log: lg(3) })).reps, T.nextPrescription(ex({ outcome: 'done', log: lg(3) })).why], [12, 'rir'], 'de la marge : +2 reps');
+  expect(T.nextPrescription(ex({ outcome: 'done', log: lg(0) })).kind, 'limit', 'à la limite : on consolide');
+  expect(T.nextPrescription(ex({ outcome: 'done', log: lg(3), prog: 'linear' })).w, 55, 'linéaire avec marge : +2 paliers');
+  expect(T.nextPrescription(ex({ outcome: 'done', log: lg(1) })).reps, 11, 'normal : +1 rep');
+  expect(T.nextPrescription(ex({ outcome: 'done' })).reps, 11, 'sans reps en réserve : comme avant');
+  expect([T.uniOf({ name: 'Rowing haltère un bras' }), T.uniOf({ name: 'Squat bulgare' }), T.uniOf({ name: 'Chest press' }), T.uniOf({ name: 'Chest press', uni: true })], [true, true, false, true], 'détection');
+  const L = (l, r) => ({ reps: Math.min(l, r), w: 20, l, r });
+  for (let k = 0; k < 2; k++) T.S.sessions.push({ id: 'u' + k, date: day(k + 1), name: 'x', results: [{ name: 'Rowing haltère un bras', sets: 3, reps: 10, w: 20, outcome: 'done', log: [L(9, 10), L(8, 10), L(9, 10)] }] });
+  expect(T.sideGap('Rowing haltère un bras'), { weak: 'gauche', d: 1.3, n: 6 }, 'gauche plus faible');
+  expect(T.sessionVolume({ results: [{ outcome: 'done', w: 20, log: [L(9, 10)] }] }), 380, 'tonnage des deux côtés');
+});
+
 test('v0.9.32 : Programme replié, rang en haut de Progrès et petit dans le Profil', () => {
   T.UI.progOpen = false; T.UI.editTpl = null;
   const shut = T.VIEWS.settings();

@@ -18,7 +18,7 @@ import { DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, applyPlan, buildProgram
 import { PDB, PHOTOS, compressPhoto, loadPhotos, openExSheet, openMeasures, openSession, saveMeasures, setPhotos } from './progress.ts';
 import { rankPauses, rankState } from './rank.ts';
 import { countUp, render } from './render.ts';
-import { CELEB, closeCeleb, finishSession, groupsTxt, logOutcome, openMemo, openSetEdit, rankAfter, recovery, roundTo, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, tplFatigue } from './session.ts';
+import { CELEB, closeCeleb, finishSession, groupsTxt, logOutcome, openMemo, openSetEdit, rankAfter, recovery, roundTo, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, tplFatigue, uniOf } from './session.ts';
 import { downloadReminders, remindCfg, xSummary } from './settings.ts';
 import { shareSend, shareSession } from './share.ts';
 import { ACTIONS_SOCIAL, handleIncoming, incomingFromUrl } from './social.ts';
@@ -394,7 +394,7 @@ export const ACTIONS = {
       return openStepper({ title: 'Combien de reps à cette dernière série ?', sub: `Objectif : au moins ${it.reps}`, value: it.reps, min: 0, max: 100, unit: 'reps',
         onOk: (v) => ACTIONS['set-done']({ dataset: { i, reps: String(v) } }) });
     }
-    if (adv && it.setsDone < it.sets) { it.log = it.log || []; it.log.length = it.setsDone; it.log.push({ reps: el.dataset.reps != null ? +el.dataset.reps : it.reps, w: setWeight(it, it.setsDone) }); }   // v0.9.36 : série notée à l'objectif, corrigeable
+    if (adv && it.setsDone < it.sets) { const n = el.dataset.reps != null ? +el.dataset.reps : it.reps; it.log = it.log || []; it.log.length = it.setsDone; it.log.push({ reps: n, w: setWeight(it, it.setsDone), ...(it.uni ? { l: n, r: n } : {}) }); }   // v0.9.36 : série notée à l'objectif, corrigeable
     it.setsDone = Math.min(it.sets, it.setsDone + 1);
     buzz(30);
     // v0.9.38 · superset : on enchaîne l'autre exercice sans repos, le repos vient après la paire
@@ -475,16 +475,19 @@ export const ACTIONS = {
   },
   // v0.9.36 : corriger une série notée (reps, charge, reps en réserve)
   'set-edit': (el) => openSetEdit(+el.dataset.i, +el.dataset.k),
+  'rir-quick': (el) => { const it = curItem(el), l = it.log?.[it.log.length - 1]; if (!l) return; l.rir = +el.dataset.v; buzz(8); save(); render(); },   // v0.9.41 : un appui, sans ouvrir la feuille
+  'x-uni': (el) => { const x = S.templates.flatMap((t) => t.exercises).find((e) => e.id === el.dataset.id); if (!x) return; x.uni = !uniOf(x); buzz(6); save(); render(); },
   'se-step': (el) => {
     const e = UI.setEd, it = S.active.items[e.i], d = +el.dataset.d;
-    if (el.dataset.f === 'reps') e.reps = Math.max(0, Math.min(100, e.reps + d));
-    else e.w = Math.max(0, round1((e.w ?? it.w ?? 0) + d * (it.inc || 1)));
+    const f = el.dataset.f;
+    if (f === 'reps' || f === 'l' || f === 'r') { e[f] = Math.max(0, Math.min(100, e[f] + d)); if (e.l != null) e.reps = Math.min(e.l, e.r); }
+    else e.w = Math.max(it.bw ? -100 : 0, round1((e.w ?? it.w ?? 0) + d * (it.inc || 1)));
     buzz(6); $('#sheet-body').innerHTML = setEditHTML();
   },
   'se-rir': (el) => { const e = UI.setEd, v = +el.dataset.v; e.rir = e.rir === v ? null : v; buzz(6); $('#sheet-body').innerHTML = setEditHTML(); },
   'se-ok': () => {
     const e = UI.setEd, it = S.active.items[e.i];
-    it.log[e.k] = { reps: e.reps, w: e.w, ...(e.rir != null ? { rir: e.rir } : {}) };
+    it.log[e.k] = { reps: e.reps, w: e.w, ...(e.l != null ? { l: e.l, r: e.r } : {}), ...(e.rir != null ? { rir: e.rir } : {}) };
     UI.setEd = null; closeSheet(); save(); render();
   },
   outcome: (el) => {
