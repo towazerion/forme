@@ -895,6 +895,8 @@ test('programme selon l\'âge et la corpulence (v0.9.58) : jeunes, plus de 65 an
   expect(kid.every((x) => x.sets <= 3), true, 'volume modéré');
   const teen = exs({ ...base, age: 17, goal: 'strength', level: 'mid' });
   expect(teen.filter((x) => !x.bw).every((x) => x.min >= 6), true, '16-17 ans : pas de séries de 4');
+  const teenAdv = exs({ ...base, age: 17, goal: 'strength', level: 'adv', equip: 'gym' }), adultAdv = exs({ ...base, age: 30, goal: 'strength', level: 'adv', equip: 'gym' });
+  expect(teenAdv.map((x) => `${x.name}:${x.min}-${x.max}`).join(), adultAdv.map((x) => `${x.name}:${x.min}-${x.max}`).join(), '16-17 ans confirmé : comme un adulte (v0.9.60)');
   // 70 ans : équilibre dans chaque séance, repos plus long, pas plus de 3 séries
   const old = T.buildProgram({ ...base, age: 70, level: 'adv' }).filter((t) => t.rotation);
   expect(old.every((t) => t.exercises.some((x) => cat(x)?.pattern === 'balance')), true, 'un exercice d\'équilibre par séance');

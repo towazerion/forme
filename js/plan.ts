@@ -216,12 +216,13 @@ export function slotExercise([pattern, group, variant], p, used) {
   // force : séries courtes sur les gros mouvements (6-8 au lieu de 4-6 après 55 ans ou pour un débutant de 45 ans et plus ;
   // 8-12 avant 16 ans, 6-10 à 16-17 ans : la technique avant les charges proches du maximum)
   if (p.goal === 'strength' && compound && !bw) {
-    [min, reps, max] = K.kid ? [8, 10, 12] : K.young ? [6, 8, 10] : older || K.gentle || p.level === 'new' || c[5] === 'd' || c[6] === 'lunge' ? [6, 7, 8] : [4, 5, 6];
+    [min, reps, max] = K.kid ? [8, 10, 12] : K.young && p.level !== 'adv' ? [6, 8, 10] : older || K.gentle || p.level === 'new' || c[5] === 'd' || c[6] === 'lunge' ? [6, 7, 8] : [4, 5, 6];
     if (c[5] !== 'd') inc = Math.max(inc, 2.5);   // haltères : on garde leurs paliers (2 kg)
   }
   else if ((p.goal === 'fit' || older) && !bw) { min += 2; reps += 2; max += 2; }   // charges plus légères, plus de reps : plus doux pour les articulations
   // jeunes : jamais moins de 8 répétitions (10 avant 16 ans) avec une charge
-  if (K.young && !bw && c[6] !== 'balance') { const lo = K.kid ? 10 : 8; if (min < lo) { const d = lo - min; min += d; reps += d; max += d; } }
+  // v0.9.60 : à 16-17 ans, un confirmé s'entraîne comme un adulte ; la précaution reste pour les débutants et intermédiaires
+  if ((K.kid || (K.young && p.level !== 'adv')) && !bw && c[6] !== 'balance') { const lo = K.kid ? 10 : 8; if (min < lo) { const d = lo - min; min += d; reps += d; max += d; } }
   let sets = p.level === 'adv' ? (compound ? 4 : 3) : p.level === 'mid' ? 3 : compound ? 3 : 2;
   if (K.kid || K.senior) sets = Math.min(sets, compound ? 3 : 2);   // volume modéré : les jeunes et les plus âgés récupèrent mieux ainsi
   if (c[6] === 'balance') sets = 2;
