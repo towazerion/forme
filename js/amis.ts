@@ -323,8 +323,8 @@ export function amisFeedHTML() {
       <button class="primary mini" data-action="fr-accept" data-id="${f.id}">Accepter</button><button class="plain mini" data-action="fr-refuse" data-id="${f.id}" aria-label="Refuser la demande de ${esc(f.name)}">${ic('x')}</button></div>`).join('')}</div>` : ''}
     ${weekAlert(c)}
     ${friendsStrip(c, me)}
-    ${feedChips()}
-    ${feedSrc() !== 'friends' ? pubFeedHTML(c, me) : friendsOnly(c).length ? `<div class="section-label">Fil</div>${shown.length ? shown.map((e) => postCard(e, c, me)).join('') : '<div class="card"><p class="small muted center">Rien pour l\'instant. La prochaine séance de chacun apparaîtra ici.</p></div>'}
+    ${feedChips() || friendsOnly(c).length ? `<div class="section-label">Fil</div>${feedChips()}` : ''}
+    ${feedSrc() !== 'friends' ? pubFeedHTML(c, me) : friendsOnly(c).length ? `${shown.length ? shown.map((e) => postCard(e, c, me)).join('') : '<div class="card"><p class="small muted center">Rien pour l\'instant. La prochaine séance de chacun apparaîtra ici.</p></div>'}
       ${feed.length > shown.length || UI.feedAll ? `<button class="plain block soc-more" data-action="more" data-k="feedAll">${UI.feedAll ? 'Moins' : 'Voir plus'}</button>` : ''}` : ''}`;
 }
 VIEWS.friends = () => {

@@ -2825,7 +2825,7 @@ span.am-rb.zero { opacity: .45; }
 .fr-nudge-big { margin: 12px 0 4px; }
 
 /* v0.9.49 : fil public (coupé tant que CLOUD.publicFeed est faux) */
-.pub-chips { display: flex; gap: 6px; margin: 16px 0 4px; overflow-x: auto; scrollbar-width: none; }
+.pub-chips { display: flex; gap: 6px; margin: 0 0 12px; overflow-x: auto; scrollbar-width: none; }
 .pub-chips button { flex: none; min-height: 34px; padding: 6px 14px; border-radius: 999px; font-size: 13.5px; font-weight: 700; background: var(--fill-2); color: var(--muted); border: 0; box-shadow: none; }
 .pub-chips button.on { background: var(--text); color: var(--bg); }
 .pub-follow { background: #0a84ff; color: #fff; border: 0; box-shadow: none; flex-shrink: 0; }
