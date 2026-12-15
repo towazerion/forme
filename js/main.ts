@@ -146,7 +146,7 @@ export function obStepHTML(step, d) {
         ${d.openTpl === i ? `<div class="ob-exs"><div><span class="grow">${esc(stageTxt(t.cardio.track, t.cardio.stage))}</span></div>${timelineHTML(trackBlocks(t.cardio.track, t.cardio.stage))}</div>` : ''}`
         : `<button class="ob-tpl ${d.openTpl === i ? 'open' : ''}" data-action="ob-tpl" data-i="${i}"><span class="grow"><b>${esc(t.name)}</b><small>${t.exercises.length} exercices · ~${tplMinutes(t.exercises)} min</small></span><span class="mrow">${[...new Set<any>(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))].slice(0, 4).map((gr) => muscleBadge(gr, 22)).join('')}</span>${ic('chevR', 'chev')}</button>
         ${d.openTpl === i ? `<div class="ob-exs">${t.exercises.map((x) => `<div><span class="grow">${esc(x.name)}</span><b>${x.sets} × ${x.min === x.max ? x.reps : `${x.min}-${x.max}`}${x.bw ? '' : ' <small>kg</small>'}</b></div>`).join('')}</div>` : ''}`)).join('')}
-      ${tpls.some((t) => !t.cardio) ? `<p class="ob-note">${esc(LEVELS[d.level].name)} : ${d.level === 'adv' ? '3 à 4 séries, barres et haltères d\'abord' : d.level === 'mid' ? '3 séries' : d.equip === 'gym' ? '2 à 3 séries, machines et mouvements simples' : '2 à 3 séries, mouvements simples'} · ${tpls.find((t) => !t.cardio).exercises.length} exercices par séance${d.goal === 'strength' ? ' · force : 4-6 reps et 150 s de repos sur les gros mouvements' : ''}. Touche une séance pour la voir.</p>` : '<p class="ob-note">Touche une séance pour la voir.</p>'}</div>
+      ${tpls.some((t) => !t.cardio) ? `<p class="ob-note">${esc(LEVELS[d.level].name)} : ${d.level === 'adv' ? '3 à 4 séries, barres et haltères d\'abord' : d.level === 'mid' ? '3 séries' : d.equip === 'gym' ? '2 à 3 séries, machines et mouvements simples' : '2 à 3 séries, mouvements simples'} · ${tpls.find((t) => !t.cardio).exercises.length} exercices par séance${d.goal === 'strength' ? ' · force : séries courtes et longs repos sur les gros mouvements' : ''}. Touche une séance pour la voir.</p>` : '<p class="ob-note">Touche une séance pour la voir.</p>'}</div>
     ${n ? `<div class="ob-sec"><div class="ob-lab">Nutrition · ${esc(g.short.toLowerCase())}</div>
       <div class="ob-tiles"><div class="ob-kcal ${n.zone}${bump ? ' bump' : ''}"><b>${n.zone === 'max' ? ic('lock') : ''}${n.kcal}</b><small>kcal / jour</small></div><div><b>${n.protein} g</b><small>protéines</small></div><div><b>${n.tdee}</b><small>dépense estimée</small></div></div>
       ${limTxt}<p class="ob-note">${kcalWhy(n, g)}</p></div>
@@ -674,7 +674,7 @@ export const ACTIONS = {
   'portion-gset': (el) => { UI.portion.q = +el.dataset.g / UI.portion.g; buzz(10); refreshPortion(); },
   'portion-ok': () => {
     const P = UI.portion;
-    if (!(P.q > 0) || portionNums().kc <= 0) { toast('Indique une quantité'); return; }
+    if (!(P.q > 0) || (portionNums().kc <= 0 && P.kcal > 0)) { toast('Indique une quantité'); return; }   // v0.9.59 : eau, thé… (0 kcal) s'ajoutent quand même
     closeSheet();
     const extra = P.g ? { g: P.g, u: P.unit || 'g', m: P.mode } : {};
     if (!P.id) return addMeal(P.name, P.kcal, P.p, P.q, { ...extra, c: P.c, f: P.f });

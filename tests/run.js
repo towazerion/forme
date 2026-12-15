@@ -922,7 +922,7 @@ test('passage de niveau automatique (v0.9.58) : débutant → intermédiaire →
   expect([u.crit.map((c) => c.ok), u.ready], [[true, true, true, true], true], '30 semaines régulières et niveau de force Or : prêt');
   const r = T.levelUpApply();
   expect([r.from, r.to, r.rebuilt, T.S.settings.profile.level, T.S.settings.profile.levelSince], ['new', 'mid', true, 'mid', today], 'passage fait, programme reconstruit');
-  expect(T.S.templates.filter((t) => t.rotation).map((t) => t.name).join(), 'Push,Pull,Legs', '3 jours en intermédiaire : push, pull, legs');
+  expect(T.S.templates.filter((t) => t.rotation).map((t) => t.name).join(), 'Full body A,Full body B,Full body C', '3 jours en intermédiaire : corps entier (v0.9.59)');
   expect(T.levelUpState().ready, false, 'pas de nouveau passage avant 8 semaines');
   // programme retouché : on garde les exercices, seules les séries montent
   T.S.settings.profile.level = 'new'; delete T.S.settings.profile.levelSince;
@@ -933,9 +933,9 @@ test('passage de niveau automatique (v0.9.58) : débutant → intermédiaire →
   T.S.settings.profile.level = 'new'; delete T.S.settings.profile.levelSince;
   T.S.sessions = weekly(30, 100).filter((_, i) => i > 8 || i % 2);
   expect(T.levelUpState().crit.find((c) => c.k === 'recent').ok, false, 'pas assez régulier ces 8 dernières semaines');
-  // mineur : jamais confirmé automatiquement
-  T.S.settings.profile = { ...T.S.settings.profile, level: 'mid', age: 16 };
-  expect(T.levelUpState(), null, 'mineur : pas de passage à confirmé');
+  // moins de 16 ans : jamais confirmé automatiquement (v0.9.59 : à 16-17 ans, c'est possible)
+  T.S.settings.profile = { ...T.S.settings.profile, level: 'mid', age: 15 };
+  expect(T.levelUpState(), null, 'moins de 16 ans : pas de passage à confirmé');
   T.S.sessions = []; T.S.templates = []; T.S.weights = []; delete T.S.settings.levelUps;
 });
 test('Profil : identité et rang, mon plan, programme, amis visibles ; badges dépliables ; réglages repliés (un seul ouvert)', () => {
@@ -1702,6 +1702,25 @@ test('relectures v0.9.58 : progression et réglages sans valeurs aberrantes', ()
   const short = T.buildProgram({ ...T.defaultProfile(), goal: 'muscle', equip: 'gym', level: 'adv', days: 4, minutes: 20 });
   expect(short.every((t) => T.tplMinutes(t.exercises) <= 26), true, 'séance de 20 min : tient dans le temps');
   T.S.sessions = []; T.S.templates = [];
+});
+test('v0.9.59 : 16-17 ans confirmés, corps entier à 3 jours, sans matériel, assistance', () => {
+  const ado = { ...T.defaultProfile(), age: 17, level: 'mid' };
+  T.S.settings.profile = ado;
+  const st = T.levelUpState(T.dk(), ado);
+  expect(st && st.to, 'adv', '17 ans : Confirmé possible');
+  expect(T.levelUpState(T.dk(), { ...ado, age: 15 }), null, '15 ans : pas encore');
+  const mid3 = T.buildProgram({ ...T.defaultProfile(), level: 'mid', days: 3 });
+  expect(mid3.filter((t) => t.rotation).map((t) => t.name), ['Full body A', 'Full body B', 'Full body C'], '3 jours : corps entier');
+  const none = T.buildProgram({ ...T.defaultProfile(), equip: 'none', level: 'new', days: 3 }).flatMap((t) => t.exercises);
+  expect(none.every((x) => T.catalogOf(x.name)?.equip === 'w'), true, 'sans matériel : aucun élastique');
+  expect(none.some((x) => ['hpull', 'vpull'].includes(T.catalogOf(x.name).pattern)), true, 'sans matériel : du tirage quand même');
+  const band = T.buildProgram({ ...T.defaultProfile(), equip: 'bw', level: 'new', days: 3 }).flatMap((t) => t.exercises);
+  expect(band.some((x) => /serviette/i.test(x.name)), false, 'avec élastique : pas de serviette');
+  const a = T.suggestWeight('Tractions assistées', { ...T.defaultProfile(), level: 'new', sex: 'm' }, 80);
+  expect(a, -40, 'assistance de départ : la moitié du poids pour un débutant');
+  const p1 = T.nextPrescription({ name: 'Tractions assistées', bw: true, sets: 3, min: 6, reps: 10, max: 10, w: -5, inc: 5, outcome: 'done' });
+  expect([p1.w, p1.kind, p1.harder], [0, 'weight', 'Tractions'], 'plus d\'assistance : place aux tractions');
+  T.S.settings.profile = undefined;
 });
 test('balayage : pas de changement d\'onglet depuis une rangée qui défile', () => {
   const row = { nodeType: 1, scrollWidth: 600, clientWidth: 300, closest: () => null, parentElement: null };

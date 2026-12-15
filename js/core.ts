@@ -18,7 +18,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.9.58';
+export const APP_VERSION = '0.9.59';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -129,20 +129,20 @@ export const CATALOG = {
   'Dos (tirage vertical)': [
     ['Lat pulldown', 6, 8, 10, 2.5, 'm', 'vpull'], ['Tirage prise serrée', 8, 10, 12, 2.5, 'm', 'vpull'], ['Tractions assistées', 6, 8, 10, 5, 'm', 'vpull', 'bw'],
     ['Tractions', 4, 6, 10, 0, 'g', 'vpull', 'bw'], ['Tractions prise neutre', 4, 6, 10, 0, 'g', 'vpull', 'bw'],
-    ['Pullover poulie haute', 10, 12, 15, 2.5, 'm', 'iso'], ['Pullover haltère', 10, 12, 15, 2, 'd', 'iso'], ['Tirage vertical élastique', 10, 12, 15, 0, 'e', 'vpull', 'bw'],
+    ['Pullover poulie haute', 10, 12, 15, 2.5, 'm', 'iso'], ['Pullover haltère', 10, 12, 15, 2, 'd', 'iso'], ['Tirage vertical élastique', 10, 12, 15, 0, 'e', 'vpull', 'bw'], ['Tirage allongé à la serviette', 10, 12, 15, 0, 'w', 'vpull', 'bw'],
   ],
   'Dos (tirage horizontal)': [
     ['Rowing assis', 8, 10, 12, 2.5, 'm', 'hpull'], ['Rowing machine appui pectoral', 8, 10, 12, 2.5, 'm', 'hpull'], ['Rowing haltère un bras', 8, 10, 12, 2, 'd', 'hpull'], ['Rowing T-bar', 8, 10, 12, 2.5, 'b', 'hpull'],
     ['Rowing barre buste penché', 6, 8, 10, 2.5, 'b', 'hpull'], ['Rowing haltères buste penché', 8, 10, 12, 2, 'd', 'hpull'],
-    ['Rowing inversé (sous une table ou une barre)', 6, 10, 15, 0, 'w', 'hpull', 'bw'], ['Rowing élastique', 10, 12, 15, 0, 'e', 'hpull', 'bw'],
+    ['Rowing inversé (sous une table ou une barre)', 6, 10, 15, 0, 'w', 'hpull', 'bw'], ['Rowing élastique', 10, 12, 15, 0, 'e', 'hpull', 'bw'], ['Rowing à la serviette (porte)', 8, 12, 15, 0, 'w', 'hpull', 'bw'],
   ],
   'Arrière d\'épaule': [
-    ['Face pull', 12, 15, 20, 2.5, 'm', 'iso'], ['Oiseau machine (reverse pec deck)', 12, 15, 20, 2.5, 'm', 'iso'], ['Oiseau haltères', 12, 15, 20, 1, 'd', 'iso'], ['Face pull élastique', 12, 15, 20, 0, 'e', 'iso', 'bw'],
+    ['Face pull', 12, 15, 20, 2.5, 'm', 'iso'], ['Oiseau machine (reverse pec deck)', 12, 15, 20, 2.5, 'm', 'iso'], ['Oiseau haltères', 12, 15, 20, 1, 'd', 'iso'], ['Face pull élastique', 12, 15, 20, 0, 'e', 'iso', 'bw'], ['Y-T-W allongé au sol', 8, 10, 12, 0, 'w', 'iso', 'bw'],
   ],
   'Biceps': [
     ['Curl biceps haltère', 8, 10, 12, 2, 'd', 'iso'], ['Curl marteau', 8, 10, 12, 2, 'd', 'iso'], ['Curl poulie', 10, 12, 15, 2.5, 'm', 'iso'], ['Curl pupitre machine', 8, 10, 12, 2.5, 'm', 'iso'],
     ['Curl barre EZ', 8, 10, 12, 2.5, 'b', 'iso'], ['Curl incliné haltères', 8, 10, 12, 2, 'd', 'iso'], ['Curl concentré', 10, 12, 15, 2, 'd', 'iso'],
-    ['Curl élastique', 12, 15, 20, 0, 'e', 'iso', 'bw'], ['Tractions supination (chin-up)', 4, 6, 10, 0, 'g', 'vpull', 'bw'],
+    ['Curl élastique', 12, 15, 20, 0, 'e', 'iso', 'bw'], ['Curl serviette (le pied résiste)', 10, 12, 15, 0, 'w', 'iso', 'bw'], ['Tractions supination (chin-up)', 4, 6, 10, 0, 'g', 'vpull', 'bw'],
   ],
   'Abdos': [
     ['Abdominal machine', 10, 12, 15, 2.5, 'm', 'core'], ['Crunch poulie', 10, 12, 15, 2.5, 'm', 'core'], ['Relevés de jambes', 10, 12, 15, 0, 'g', 'core', 'bw'],
@@ -179,7 +179,7 @@ export const CATALOG = {
 /** Fiche catalogue d'un exercice (nom exact ou approché), ou null. */
 export const catalogOf = (name) => { for (const [g, list] of Object.entries<any>(CATALOG)) { const c = list.find(([n]) => norm(n) === norm(name)); if (c) return { g, name: c[0], min: c[1], reps: c[2], max: c[3], inc: c[4], equip: c[5], pattern: c[6], bw: c[7] === 'bw', lv: lvOf(c) }; } return null; };
 /** Matériel disponible selon le lieu d'entraînement (profil) : les codes du catalogue autorisés. */
-export const EQUIP_SETS = { gym: 'mbdwg', home: 'dwe', bw: 'we' };
+export const EQUIP_SETS = { gym: 'mbdwg', home: 'dwe', bw: 'we', none: 'w' };   // v0.9.59 : « none » = sans aucun matériel, pas même un élastique
 
 /* ---------- Difficulté des exercices ----------
    1 accessible (débutant, reprise) · 2 intermédiaire · 3 exigeant (force, technique ou équilibre).
@@ -193,6 +193,7 @@ export const LV = {
   'Équilibre sur une jambe (secondes par jambe)': 1, 'Marche talon-pointe (pas)': 1,
   'Dead bug': 1, 'Relevés de genoux allongé': 1, 'Crunch': 1, 'Planche sur les genoux (secondes)': 1, 'Planche (secondes)': 1, 'Gainage latéral sur les genoux (secondes)': 1, 'Gainage latéral (secondes)': 2,
   'Rowing inversé (sous une table ou une barre)': 2,
+  'Tirage allongé à la serviette': 1, 'Rowing à la serviette (porte)': 1, 'Y-T-W allongé au sol': 1, 'Curl serviette (le pied résiste)': 1,
   'Développé couché haltères': 1, 'Développé militaire haltères': 1, 'Rowing haltère un bras': 1, 'Goblet squat': 1, 'Step-up haltères': 1, 'Hip thrust haltère': 1,
   'Fentes haltères': 2, 'Fentes bulgares': 2, 'Soulevé de terre roumain haltères': 1, 'Développé Arnold': 2,
   'Front squat': 3, 'Soulevé de terre': 3, 'Good morning barre': 3, 'Développé militaire barre': 3, 'Relevés de jambes': 3,
@@ -211,7 +212,7 @@ export const JOINT = new Set<any>(['Squat sauté', 'Pistol squat assisté', 'Nor
 export function capacityOf(p) {
   const a = +p?.age || 0;
   let cap = { new: 1, mid: 2, adv: 3 }[p?.level] || 1;
-  if (a && a < 16) cap = 1; else if (a && a < 18) cap = Math.min(cap, 2);
+  if (a && a < 16) cap = 1;   // v0.9.59 : à 16-17 ans, le niveau choisi ou atteint compte (seules les reps restent plus hautes)
   if (a >= 75) cap = 1; else if (a >= 60) cap = Math.min(cap, 2);
   const kg = +p?.weight || [...(S.weights || [])].sort((x, y) => x.date.localeCompare(y.date)).pop()?.kg || 0;
   const bmi = p?.height && kg ? kg / (p.height / 100) ** 2 : 0;
@@ -228,8 +229,8 @@ export const CHAINS = [
   ['Fentes arrière avec appui', 'Fentes marchées (poids du corps)'],
   ['Glute bridge', 'Pont fessier une jambe'],
   ['Good morning poids du corps', 'Soulevé de terre roumain une jambe (poids du corps)'],
-  ['Rowing élastique', 'Rowing inversé (sous une table ou une barre)'],
-  ['Tirage vertical élastique', 'Tractions assistées', 'Tractions'],
+  ['Rowing à la serviette (porte)', 'Rowing élastique', 'Rowing inversé (sous une table ou une barre)'],
+  ['Tirage allongé à la serviette', 'Tirage vertical élastique', 'Tractions assistées', 'Tractions'],
   ['Dead bug', 'Relevés de genoux allongé', 'Relevés de jambes'],
   ['Planche sur les genoux (secondes)', 'Planche (secondes)'],
   ['Gainage latéral sur les genoux (secondes)', 'Gainage latéral (secondes)'],

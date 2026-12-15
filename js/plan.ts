@@ -25,7 +25,7 @@ export const LEVELS = { new: { name: 'Débutant', sub: 'moins de 6 mois de muscu
 /* Activité de la journée hors sport (travail, trajets) : le gros de la dépense, avant les séances.
    pal : multiplie le métabolisme de base. Repères FAO/OMS : 1,4 assis la plupart du temps, 1,55 debout, 1,75 physique. */
 export const DAILY = { sit: { name: 'Plutôt assis', short: 'Assis', sub: 'bureau, études, voiture', pal: 1.4 }, mixed: { name: 'Souvent debout', short: 'Debout', sub: 'commerce, enseignement, marche', pal: 1.55 }, active: { name: 'Physique', short: 'Physique', sub: 'chantier, manutention, soins', pal: 1.75 } };
-export const EQUIPS = { gym: { name: 'Salle de sport', sub: 'machines, poulies, barres, haltères' }, home: { name: 'À la maison', sub: 'haltères, banc, élastiques' }, bw: { name: 'Poids du corps', sub: 'sans matériel, ou juste un élastique' } };
+export const EQUIPS = { gym: { name: 'Salle de sport', sub: 'machines, poulies, barres, haltères' }, home: { name: 'À la maison', sub: 'haltères, banc, élastiques' }, bw: { name: 'Poids du corps et élastique', sub: 'un élastique de résistance, une table ou une barre' }, none: { name: 'Sans aucun matériel', sub: 'le sol, une chaise, une porte et une serviette' } };
 
 /** Profil par défaut (tout est modifiable dans Profil). */
 export const defaultProfile = () => ({ goal: 'muscle', sex: null, age: null, height: null, level: 'new', equip: 'gym', days: 3, minutes: 45, daily: 'sit', cardio: 'none', cardioAct: 'walk', cardioLv: 0, cardioDays: 1 });
@@ -147,7 +147,6 @@ export function advisedNutrition(p = profileOf()) {
 export const SPLITS = {
   2: [['Full body A', 'fullA'], ['Full body B', 'fullB']],
   3: [['Full body A', 'fullA'], ['Full body B', 'fullB'], ['Full body C', 'fullC']],
-  '3x': [['Push', 'push'], ['Pull', 'pull'], ['Legs', 'legs']],
   4: [['Haut A', 'upperA'], ['Bas A', 'lowerA'], ['Haut B', 'upperB'], ['Bas B', 'lowerB']],
   5: [['Haut', 'upperA'], ['Bas', 'lowerA'], ['Push', 'push'], ['Pull', 'pull'], ['Legs', 'legs']],
   6: [['Push A', 'push'], ['Pull A', 'pull'], ['Legs A', 'legs'], ['Push B', 'pushB'], ['Pull B', 'pullB'], ['Legs B', 'legsB']],
@@ -174,7 +173,8 @@ export const COMPOUND = ['hpush', 'vpush', 'hpull', 'vpull', 'squat', 'hinge', '
 /** Candidats du catalogue pour un créneau, du plus adapté au moins adapté (niveau, âge et matériel). */
 export function candidates(pattern, group, p) {
   const allow = EQUIP_SETS[p.equip] || EQUIP_SETS.gym;
-  const list = (CATALOG[group] || []).filter((c) => allow.includes(c[5]));
+  // v0.9.59 : les exercices à la serviette sont la solution sans élastique ; avec un élastique, on garde l'élastique
+  const list = (CATALOG[group] || []).filter((c) => allow.includes(c[5]) && !(allow.includes('e') && /serviette|y-t-w/i.test(c[0])));
   const byPat = list.filter((c) => c[6] === pattern);
   const pool = byPat.length ? byPat : list.filter((c) => (pattern === 'iso' ? true : COMPOUND.includes(c[6])));
   let out = pool.length ? pool : list;
@@ -198,8 +198,8 @@ export function candidates(pattern, group, p) {
   // débutant : machines et haltères d'abord (technique simple) ; confirmé : barres d'abord. En salle, le poids du corps vient en dernier.
   // À matériel égal : le plus accessible d'abord pour un débutant, l'ordre du catalogue sinon.
   // jeunes et plus de 65 ans : machines et haltères d'abord, le plus accessible d'abord, quel que soit le niveau
-  const { young, senior } = capacityOf(p), easyFirst = p.level === 'new' || young || senior;
-  const pref = p.level === 'adv' && !young && !senior ? 'bdmgwe' : 'mdbgwe';
+  const { kid, senior } = capacityOf(p), easyFirst = p.level === 'new' || kid || senior;
+  const pref = p.level === 'adv' && !kid && !senior ? 'bdmgwe' : 'mdbgwe';
   return out.slice().sort((a, b) => pref.indexOf(a[5]) - pref.indexOf(b[5]) || (easyFirst ? lvOf(a) - lvOf(b) : p.level === 'mid' ? lvOf(b) - lvOf(a) : 0));
 }
 
@@ -223,12 +223,13 @@ export function slotExercise([pattern, group, variant], p, used) {
   // jeunes : jamais moins de 8 répétitions (10 avant 16 ans) avec une charge
   if (K.young && !bw && c[6] !== 'balance') { const lo = K.kid ? 10 : 8; if (min < lo) { const d = lo - min; min += d; reps += d; max += d; } }
   let sets = p.level === 'adv' ? (compound ? 4 : 3) : p.level === 'mid' ? 3 : compound ? 3 : 2;
-  if (K.young || K.senior) sets = Math.min(sets, compound ? 3 : 2);   // volume modéré : les jeunes et les plus âgés récupèrent mieux ainsi
+  if (K.kid || K.senior) sets = Math.min(sets, compound ? 3 : 2);   // volume modéré : les jeunes et les plus âgés récupèrent mieux ainsi
   if (c[6] === 'balance') sets = 2;
   let rest = (p.goal === 'strength' && compound && !bw ? 150 : compound ? (bw ? 90 : 120) : c[6] === 'core' || c[6] === 'calf' || c[6] === 'balance' ? 60 : 75) + (K.senior ? 30 : older ? 15 : 0);
   if ((p.minutes || 45) <= 30) rest = Math.min(rest, 90);   // séance courte : repos resserrés
   const x: any = E(c[0], sets, [min, reps, max], null, incU(inc), rest, cueOf(c[0]));
   if (bw) x.bw = true;
+  if (bw && /assist/i.test(c[0])) x.w = suggestWeight(c[0], p, p.weight || weightStatus().now) ?? null;   // v0.9.59 : assistance de départ
   return x;
 }
 /** Durée estimée d'une séance (minutes), comme sur l'accueil. */
@@ -237,7 +238,8 @@ export const tplMinutes = (exs) => Math.round(exs.reduce((m, x) => m + x.sets * 
 /** Les séances d'un profil : trame selon les jours, exercices qui tiennent dans la durée, le cardio choisi
     (réparti entre les séances de muscu), plus une séance express de secours. */
 export function buildProgram(p) {
-  const key = p.days === 3 && p.level !== 'new' ? '3x' : Math.min(6, Math.max(2, p.days || 3));
+  // v0.9.59 : à 3 jours, corps entier pour tous (chaque muscle 3 fois par semaine) ; le Push / Pull / Legs reste possible à partir de 5 jours
+  const key = Math.min(6, Math.max(2, p.days || 3));
   const split = SPLITS[key] || SPLITS[3];
   let sessionNo = 0;
   const make = (name, slotKey, rotation = true, pp = p) => {
@@ -254,7 +256,7 @@ export function buildProgram(p) {
     // v0.9.58 : trop long → une série de moins en partant de la fin (2 au moins) ; trop court → une série de plus aux gros mouvements (5 au plus)
     for (let guard = 0; guard < 40 && tplMinutes(exs) > minutes + 4; guard++) { const x = [...exs].reverse().find((e) => e.sets > 2); if (!x) break; x.sets--; }
     for (let guard = 0; guard < 40 && tplMinutes(exs) < minutes - 8; guard++) {
-      const K = capacityOf(pp), top = K.young || K.senior ? 3 : 5;
+      const K = capacityOf(pp), top = K.kid || K.senior ? 3 : 5;
       const big = exs.filter((e) => COMPOUND.includes(catalogOf(e.name)?.pattern) && e.sets < top).sort((a, b) => a.sets - b.sets)[0];
       if (!big || tplMinutes(exs) + ((big.rest || 90) + 45) / 60 > minutes + 4) break;
       big.sets++;
@@ -320,6 +322,10 @@ export const CUES = {
   'Rowing barre buste penché': 'Buste à 45°, dos plat, tire vers le bas du ventre.',
   'Rowing inversé (sous une table ou une barre)': 'Corps droit comme une planche, tire la poitrine vers la barre. Pieds surélevés pour durcir.',
   'Rowing élastique': 'Assis jambes tendues, élastique autour des pieds, tire vers le nombril.',
+  'Rowing à la serviette (porte)': 'Serviette passée autour de la poignée, porte bien fermée côté opposé : penche-toi en arrière, bras tendus, puis tire la poitrine vers la porte.',
+  'Tirage allongé à la serviette': 'À plat ventre, serviette tendue entre les mains au-dessus de la tête : tire-la vers la nuque en serrant les omoplates, sans relâcher la tension.',
+  'Y-T-W allongé au sol': 'À plat ventre, front au sol : bras en Y, puis en T, puis en W, pouces vers le ciel ; monte les bras en serrant le haut du dos, sans cambrer.',
+  'Curl serviette (le pied résiste)': 'Assis, serviette sous un pied, un bout dans chaque main : plie les coudes pendant que le pied freine, sur 3 secondes.',
   'Face pull': 'Léger : tire vers le visage en écartant les mains, coudes hauts.',
   'Oiseau haltères': 'Buste penché, dos plat, monte les coudes sur les côtés sans élan.',
   'Curl biceps haltère': 'Coudes fixes le long du corps, descends complètement.',
@@ -372,6 +378,13 @@ export const START_RATIO = { hpush: { m: 0.45, b: 0.4, d: 0.12 }, vpush: { m: 0.
   iso: { m: 0.2, b: 0.2, d: 0.06 } };
 export function suggestWeight(name, p = profileOf(), bodyweight = weightStatus().now) {
   const c = catalogOf(name);
+  // v0.9.59 : tractions assistées : on part d'une vraie assistance (en négatif), que la progression retire peu à peu
+  if (c && /tractions assistees/.test(fold(name)) && bodyweight) {
+    let f = { new: 0.5, mid: 0.3, adv: 0.15 }[p.level] ?? 0.5;
+    if (p.sex === 'f') f += 0.1;
+    if (p.age >= 60 || (p.age && p.age < 16)) f += 0.1;
+    return -Math.min(roundTo(bodyweight * 0.7, 5), Math.max(5, roundTo(bodyweight * f, 5)));
+  }
   if (!c || c.bw || !bodyweight) return null;
   let r = START_RATIO[c.pattern]?.[c.equip] ?? START_RATIO.iso[c.equip] ?? 0.1;
   const n = fold(name);
@@ -443,7 +456,7 @@ export const LEVEL_RECENT = 6;   // semaines entraînées sur les 8 dernières (
 /** Où en est le passage au niveau suivant : critères et avancée ; null au plus haut niveau. */
 export function levelUpState(today = dk(), p = profileOf()) {
   const rule = LEVEL_UP[p.level];
-  if (!rule || (rule.to === 'adv' && isMinor(p))) return null;
+  if (!rule || (rule.to === 'adv' && +p?.age > 0 && +p.age < 16)) return null;   // v0.9.59 : dès 16 ans, Confirmé est possible
   const days = [...new Set<string>(S.sessions.filter((s) => !s.cardio && s.results?.some((r) => r.outcome && r.outcome !== 'skip')).map((s) => s.date))].filter((d) => d <= today).sort();
   const weeks = new Set(days.map(weekStart)), cur = weekStart(today);
   const span = days.length ? Math.floor(daysBetween(days[0], today) / 7) : 0;
@@ -473,7 +486,7 @@ export function levelUpApply(today = dk()) {
       const c = catalogOf(x.name), compound = COMPOUND.includes(c?.pattern);
       if (c?.pattern === 'balance') continue;
       let sets = u.to === 'adv' ? (compound ? 4 : 3) : 3;
-      if (capacityOf(np).young || capacityOf(np).senior) sets = Math.min(sets, compound ? 3 : 2);
+      if (capacityOf(np).kid || capacityOf(np).senior) sets = Math.min(sets, compound ? 3 : 2);
       x.sets = Math.max(x.sets || 0, sets);
     }
   }

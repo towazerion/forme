@@ -49,7 +49,8 @@ export function sessionView() {
     // variantes voisines : plus facile ou plus dure, selon le ressenti (et conseillées après un échec ou en haut de fourchette)
     const easier = canSwap ? variantOf(it.name, -1) : null, harder = canSwap ? variantOf(it.name, 1) : null;
     const lastTop = last && it.bw && (last.outcome === 'easy' || (last.outcome === 'done' && last.reps >= it.max));
-    const vHint = canSwap && it.fails && easier ? `<div class="hint var-hint">${ic('info')}<span class="grow">Raté la dernière fois : la variante plus facile peut t'aider à progresser.</span><button class="tinted" data-action="variant" data-i="${i}" data-d="-1">${esc(easier)}</button></div>`
+    const vHint = canSwap && harder && it.w === 0 && /tractions assist/i.test(it.name) ? `<div class="hint var-hint">${ic('up')}<span class="grow">Tu n'as plus besoin d'assistance : passe aux vraies tractions.</span><button class="tinted" data-action="variant" data-i="${i}" data-d="1">${esc(harder)}</button></div>`
+      : canSwap && it.fails && easier ? `<div class="hint var-hint">${ic('info')}<span class="grow">Raté la dernière fois : la variante plus facile peut t'aider à progresser.</span><button class="tinted" data-action="variant" data-i="${i}" data-d="-1">${esc(easier)}</button></div>`
       : canSwap && lastTop && harder ? `<div class="hint var-hint">${ic('up')}<span class="grow">Tu es en haut de ta fourchette : prêt pour plus dur ?</span><button class="tinted" data-action="variant" data-i="${i}" data-d="1">${esc(harder)}</button></div>` : '';
     const variants = easier || harder ? `<div class="variants">${easier ? `<button class="plain with-ic" data-action="variant" data-i="${i}" data-d="-1">${ic('up', 'flip')}Plus facile</button>` : '<span></span>'}
       ${harder ? `<button class="plain with-ic" data-action="variant" data-i="${i}" data-d="1">${ic('up')}Plus dur</button>` : ''}</div>` : '';
@@ -158,6 +159,7 @@ export function startSession(tplId, { soft = false, tpl = null, short = false }:
   const deload = !soft && !mama && !reset && !back && deloadOn();   // semaine de décharge (mode avancé) : une série de moins, charges à 90 %
   const recov = !deload && !reset && !back && recovLeft() > 0;   // v0.9.44 · retour de maladie : comme une décharge, le temps de 2 séances
   const lift = (x) => !!(x.w && !x.bw);
+  for (const x of t.exercises) if (x.bw && x.w == null && /tractions assist/i.test(x.name)) x.w = suggestWeight(x.name) ?? null;   // v0.9.59 : programmes d'avant, assistance de départ
   const lowW = (x) => Math.min(x.w, Math.max(x.inc || 1, barW(barOf(x.name))));   // jamais sous la barre vide (ni au-dessus de la charge d'avant)   // reprise : même en version douce ou courte, jamais plus lourd que la séance normale
   S.active = {
     id: uid(), tplId: t.id, name: t.name, date: dk(), start: Date.now(), soft, short, mama, reset, back, deload, recov,
@@ -446,6 +448,7 @@ export function nextPrescription(it) {
     if (roomy) p.why = 'rir';
     const got = it.outcome === 'easy' ? Math.max(it.reps + 1, it.actual ?? it.reps) : it.reps + (roomy ? 2 : 1);
     if (got > hi && it.w && it.hold) { p.reps = hi; p.kind = 'hold'; }   // grossesse : la charge ne monte plus
+    else if (got > hi && it.w < 0 && round1(it.w + (it.inc || 5)) >= 0) { p.w = 0; p.reps = lo; p.kind = 'weight'; p.harder = variantOf(it.name, 1) || null; }   // plus d'assistance : place aux vraies tractions
     else if (got > hi && it.w) { p.w = round1(it.w + it.inc); p.reps = lo; p.kind = 'weight'; }
     else if (got > hi && it.bw) {
       // poids du corps : la fourchette monte (secondes : +5 s, jusqu'à 120 s ; reps : +2, jusqu'à 30, puis la variante plus dure est proposée)
