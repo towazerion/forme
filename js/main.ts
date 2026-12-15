@@ -134,7 +134,8 @@ export function obStepHTML(step, d) {
   const n = w ? nutritionFor(pf, w, rate) : null;
   const end = addDays(dk(), Math.round(d.months * 30.4));
   // butée des calories : le bouton qui irait au-delà est grisé ; l'appuyer secoue le chiffre (d.bump, une seule fois)
-  const stuck = (dl) => !!w && g.dir !== 0 && nutritionFor(pf, w, round1((round1(d.goalKg + dl) - w) / d.months)).capped;
+  // v0.9.61 : bloqué seulement si on s'éloigne encore du poids actuel ; au-delà de la butée (durée raccourcie), on peut toujours revenir
+  const stuck = (dl) => !!w && g.dir !== 0 && Math.abs(round1(d.goalKg + dl) - w) > Math.abs(d.goalKg - w) && nutritionFor(pf, w, round1((round1(d.goalKg + dl) - w) / d.months)).capped;
   const bump = d.bump; d.bump = 0;
   const limTxt = !n || n.zone === 'ok' ? '' : n.zone === 'max'
     ? `<p class="ob-limit max">${ic('lock')}<span><b>Limite atteinte.</b> ${n.red ? `Pas de règles depuis plus de 3 mois : ça peut venir d'un manque d'énergie. Forme ne propose pas de déficit tant que c'est le cas, et t'invite à en parler à un médecin.` : n.minor ? `Avant 18 ans, Forme reste dans la zone conseillée : ton corps grandit encore et a besoin de cette énergie.` : n.dir < 0 ? `Forme ne descend pas sous ${n.lo.toLocaleString('fr-FR')} kcal par jour : ${n.obese ? 'perdre plus d\'environ 1 kg par semaine se fait avec un suivi médical.' : 'en dessous, tu perdrais surtout du muscle et de l\'énergie.'}` : `Forme ne va pas au-delà de ${n.hi.toLocaleString('fr-FR')} kcal par jour : au-delà, c'est surtout du gras.`}${n.capped ? ` À ce rythme, l'objectif ne sera pas atteint en ${d.months} mois : allonge la durée ou rapproche l'objectif.` : ''}
@@ -338,7 +339,8 @@ export const ACTIONS = {
   'ob-goalkg': (b) => {
     const d = UI.obP, next = round1((d.goalKg ?? d.weight) + +b.dataset.d), g = GOALS[d.goal];
     // au-delà de la butée des calories : on ne bouge pas, on le montre (chiffre et bouton qui secouent, vibration)
-    if (d.weight && g?.dir && nutritionFor(obProfile(d), d.weight, round1((next - d.weight) / d.months)).capped) { d.bump = Math.sign(+b.dataset.d); buzz([25, 50, 25]); renderOnboard(true); return; }
+    const away = Math.abs(next - (d.weight || 0)) > Math.abs((d.goalKg ?? d.weight) - (d.weight || 0));   // v0.9.61 : revenir vers son poids reste toujours possible
+    if (d.weight && g?.dir && away && nutritionFor(obProfile(d), d.weight, round1((next - d.weight) / d.months)).capped) { d.bump = Math.sign(+b.dataset.d); buzz([25, 50, 25]); renderOnboard(true); return; }
     d.goalKg = next; buzz(6); renderOnboard(true);
   },
   'ob-end': () => obFinish(true),

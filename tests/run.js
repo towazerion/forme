@@ -1182,6 +1182,14 @@ test('calories : zone conseillée, zone avec avertissement, butée qui bloque (v
   expect(kgAt > 55 && T.nutritionFor(T.obProfile(T.UI.obP), 70, (kgAt - 70) / 3).capped, false, 'arrêté juste avant la butée :');
   const html = T.obStepHTML('plan', T.UI.obP);
   expect(['ob-kcal max', 'Limite atteinte', 'at-limit', 'ob-manual'].map((x) => html.includes(x)), [true, true, true, true]);
+  // v0.9.61 : objectif fixé sur 12 mois puis durée ramenée à 3 mois : au-delà de la butée, on peut revenir vers son poids
+  T.UI.obP = { ...T.obDraft(), goal: 'muscle', sex: 'm', age: 25, height: 178, weight: 66, months: 3, goalKg: 80 };
+  T.ACTIONS['ob-goalkg']({ dataset: { d: '0.5' } });
+  expect(T.UI.obP.goalKg, 80, 'plus loin : toujours bloqué');
+  T.ACTIONS['ob-goalkg']({ dataset: { d: '-0.5' } });
+  expect(T.UI.obP.goalKg, 79.5, 'vers son poids : débloqué');
+  const h2 = T.obStepHTML('plan', T.UI.obP);
+  expect([(h2.match(/at-limit/g) || []).length, /at-limit[^>]*data-d="-0.5"/.test(h2)], [1, false], 'seul le + est grisé');
   T.UI.obP = null;
 });
 test('nutrition : surplus en prise de muscle, déficit borné en sèche, protéines par kilo', () => {
