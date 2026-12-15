@@ -9,7 +9,7 @@ import { onlineHomeInvite, onlineHomeLine } from './friends.ts';
 import { levelChip } from './level.ts';
 import { mamaOn, mamaSoft, mamaWeightCard, pregInfo } from './mama.ts';
 import { periodAt, periodHero } from './period.ts';
-import { pauseOn, weekLog } from './rank.ts';
+import { pauseOn, perWeekOf, weekLog } from './rank.ts';
 import { comeback, comebackTxt, deloadDue, deloadEnd, deloadOn, deloadWhy, groupsTxt, recState, recovery, streak, trainWeeks } from './session.ts';
 import { challengeLine } from './social.ts';
 import { bar, ic } from './ui.ts';
@@ -49,7 +49,7 @@ VIEWS.home = () => {
   const nx = nextTemplate();
   const done = new Set<any>([...S.sessions.map((s) => s.date), ...weekLog(today).flatMap((w) => w.acts || [])]);
   const ws = weekStart(today);
-  const nWeek = S.sessions.filter((s) => s.date >= ws).length + (weekLog(today).find((w) => w.ws === ws)?.acts?.length || 0);   // une activité comptée vaut une séance
+  const nWeek = weekLog(today).find((w) => w.ws === ws)?.n || 0, goalW = perWeekOf();   // v0.9.58 : comme la série (jours entraînés, activités comptées)
   const week = [...Array(7)].map((_, i) => {
     const k = addDays(ws, i);
     return `<div><div class="d">${DAYS[fromKey(k).getDay()][0]}</div><div class="dot ${done.has(k) ? 'done' : ''} ${k === today ? 'today' : ''}"></div></div>`;
@@ -77,7 +77,7 @@ VIEWS.home = () => {
       ${task(foodToday === 'ok', 'food', 'Calories', foodToday === 'ok' ? 'atteintes' : `${kcalToday()} / ${kGoal}`, 'meal-add', 't-food', kPct)}
       ${task(weighed, 'scale', 'Pesée', weighed ? `${kg(W.today.kg)} kg` : W.now != null ? `objectif ${W.final ? kg(W.final.kg) : '–'} kg` : 'à faire', 'weigh', 't-weigh', 0)}
     </div>
-    <div class="week-strip"><div class="week mini">${week}</div><span class="pill ${nWeek >= S.settings.perWeek ? 'green' : ''}">${nWeek}/${S.settings.perWeek}</span></div>
+    <div class="week-strip"><div class="week mini">${week}</div><span class="pill ${nWeek >= goalW ? 'green' : ''}">${nWeek}/${goalW}</span></div>
     ${challengeLine()}
     ${onlineHomeLine() || onlineHomeInvite()}
   </div>`;
@@ -119,7 +119,7 @@ VIEWS.home = () => {
   const gained = W.now != null && W.start ? W.now - W.start.kg : 0;
   const toGo = W.final && W.start ? W.final.kg - W.start.kg : 0;
   return `${backupUrgent() ? backupCard() : ''}${hero}${streakCard}${cycleCard()}
-  ${pregInfo()?.due ? mamaWeightCard() : `<button class="card weight-card" data-action="goto" data-tab="progress" data-p="body" aria-label="Poids : voir ma courbe">
+  ${pregInfo() ? mamaWeightCard() : `<button class="card weight-card" data-action="goto" data-tab="progress" data-p="body" aria-label="Poids : voir ma courbe">
     <div class="row between nowrap"><div><div class="sub">Poids</div><div class="metric">${W.now != null ? kg(W.now) : '–'}<small>kg</small></div></div>
       <div style="text-align:right"><div class="sub">Objectif</div><div class="metric dim">${W.final ? kg(W.final.kg) : '–'}<small>kg</small></div></div></div>
     <div style="margin:12px 0 6px">${bar(gained, toGo)}</div>
@@ -181,7 +181,7 @@ export function recentMeals() {
   return [...n.values()].sort((a, b) => b.count - a.count).slice(0, 8);
 }
 export const SLOTS = ['Petit-déj', 'Déjeuner', 'Collation', 'Dîner'];
-export const slotNow = () => { const h = new Date().getHours(); return h < 11 ? 'Petit-déj' : h < 15 ? 'Déjeuner' : h < 18.5 ? 'Collation' : 'Dîner'; };
+export const slotNow = () => { const d = new Date(), h = d.getHours() + d.getMinutes() / 60; return h < 11 ? 'Petit-déj' : h < 15 ? 'Déjeuner' : h < 18.5 ? 'Collation' : 'Dîner'; };
 
 export function mealListHTML(q = '') {
   const f = fold(q), slot = UI.mealSlot || slotNow(), code = SLOT_CODE[slot] || '';

@@ -7,7 +7,7 @@ import { cycleSettingsHTML, cycleSummary } from './cycle.ts';
 import { accountHTML, accountSummary, agoTxt, syncLine } from './friends.ts';
 import { levelRow } from './level.ts';
 import { PZ_PHASES, periodAt, periodDone } from './period.ts';
-import { DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, kcalWhy, profileOf } from './plan.ts';
+import { DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, kcalWhy, levelUpState, profileOf } from './plan.ts';
 import { heroHTML, monthYear, myPublicCard, showcaseHTML } from './profile.ts';
 import { TECHS, streak, uniOf } from './session.ts';
 import { appUrl } from './social.ts';
@@ -62,9 +62,10 @@ VIEWS.settings = () => {
     <p class="small muted" style="margin-top:6px">Foot, course, vélo… : note-les le jour même dans Nutrition › Sport, ils s'ajoutent aux calories de ce jour-là.</p>
     <div class="prof-line plan-prof"><span class="grow"><b>${esc(LEVELS[pf.level]?.name || 'Débutant')} · ${esc(EQUIPS[pf.equip]?.name || 'Salle')}</b><small>${st.perWeek} séances / sem. · ${pf.minutes} min${pf.age ? ` · ${pf.age} ans` : ''}${pf.height ? ` · ${pf.height} cm` : ''}</small>
       ${pf.cardio && pf.cardio !== 'none' ? `<small>${pf.cardio === 'main' ? 'Surtout du cardio' : 'Cardio en complément'} : ${esc((CARDIO[pf.cardioAct] || CARDIO.walk).name.toLowerCase())}</small>` : ''}</span></div>
+    ${stageHTML()}
     <button class="tinted block with-ic" data-action="ob-replay" style="margin-top:8px">${ic('history')}Refaire mon programme</button>
   </div>`;
-  const general = `<label class="field"><span>Séances par semaine</span><input type="number" inputmode="numeric" data-setting="perWeek" value="${st.perWeek}"></label>
+  const general = `<label class="field"><span>Séances par semaine</span><input type="number" inputmode="numeric" min="1" max="7" data-setting="perWeek" value="${st.perWeek}"></label>
     <div class="switch-row theme-row"><span><b>Thème</b><small>${st.theme === 'auto' || !st.theme ? 'Suit le réglage du téléphone' : st.theme === 'dark' ? 'Toujours sombre' : 'Toujours clair'}</small></span>
       <div class="seg mini portion-mode" role="group" aria-label="Thème">${[['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']].map(([v, l]) => `<button class="${(st.theme || 'auto') === v ? 'on' : ''}" data-action="theme" data-t="${v}">${l}</button>`).join('')}</div></div>
     <div class="switch-row unit-row"><span><b>Unité des charges</b><small>poids du corps et nutrition restent en kg</small></span><div class="seg unit-seg">${['kg', 'lb'].map((u) => `<button class="${(st.unit || 'kg') === u ? 'on' : ''}" data-action="unit-set" data-u="${u}">${u}</button>`).join('')}</div></div>
@@ -228,4 +229,15 @@ export function editTplView(t) {
   </div>`; }).join('')}
   <button class="primary block big with-ic" data-action="x-add">${ic('plus')}Ajouter un exercice</button>
   <button class="block danger" style="margin-top:10px" data-action="t-del">Supprimer cette séance</button>`;
+}
+
+/** v0.9.58 · vers le niveau d'entraînement suivant : les critères, cochés au fur et à mesure. */
+function stageHTML() {
+  const u = levelUpState();
+  if (!u) return '';
+  const done = u.crit.filter((c) => c.ok).length;
+  return `<div class="stage-next"><div class="row between"><b>Vers ${esc(LEVELS[u.to].name)}</b><small>${done} sur ${u.crit.length}</small></div>
+    <div class="bar"><i style="width:${Math.round(u.pct * 100)}%"></i></div>
+    <ul>${u.crit.map((c) => `<li class="${c.ok ? 'ok' : ''}">${ic(c.ok ? 'check' : 'minus')}<span class="grow">${esc(c.txt)}</span>${!c.ok && c.now ? `<small>${esc(c.now)}</small>` : ''}</li>`).join('')}</ul>
+    <small class="muted">Le passage se fait tout seul à la fin d'une séance : ton programme suit, tes charges sont gardées.</small></div>`;
 }

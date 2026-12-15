@@ -522,7 +522,7 @@ test('Progrès sans séance : un mot d\'accueil, pas un mur de zéros', () => {
   if (!html.includes('empty-hero') || html.includes('Cette semaine') || html.includes('Badges')) throw new Error('écran vide inattendu');
   T.S.sessions = [mkS(today, [])];
   const full = T.activityTab();
-  if (full.includes('empty-hero') || !full.includes('Cette semaine') || !full.includes('Historique')) throw new Error('écran rempli inattendu');
+  if (full.includes('empty-hero') || !full.includes('Cette semaine, depuis lundi') || !full.includes('Historique')) throw new Error('écran rempli inattendu');
 });
 test('Nutrition : une ligne par repas, sans croix de suppression ; une seule carte de suivi', () => {
   T.S.meals = { [today]: [{ id: 'm1', name: 'Riz <b>', kcal: 260, p: 5, slot: 'Déjeuner' }] };
@@ -665,7 +665,9 @@ test('fiche exercice (v0.9.40) : records par reps, séries, historique', () => {
 test('reps en réserve et un côté à la fois (v0.9.41)', () => {
   const lg = (rir) => [{ reps: 10, w: 50, rir }, { reps: 10, w: 50, rir }, { reps: 10, w: 50, rir }];
   expect([T.nextPrescription(ex({ outcome: 'done', log: lg(3) })).reps, T.nextPrescription(ex({ outcome: 'done', log: lg(3) })).why], [12, 'rir'], 'de la marge : +2 reps');
-  expect(T.nextPrescription(ex({ outcome: 'done', log: lg(0) })).kind, 'limit', 'à la limite : on consolide');
+  expect(T.nextPrescription(ex({ outcome: 'done', reps: 12, log: lg(0) })).kind, 'limit', 'à la limite en haut de fourchette : on consolide avant de monter la charge');
+  expect(T.nextPrescription(ex({ outcome: 'done', reps: 12, limit: true, log: lg(0) })).kind, 'weight', 'une seule fois : la suivante, la charge monte');
+  expect(T.nextPrescription(ex({ outcome: 'done', log: lg(0) })).kind, 'reps', 'à la limite en milieu de fourchette : +1 rep quand même');
   expect(T.nextPrescription(ex({ outcome: 'done', log: lg(3), prog: 'linear' })).w, 55, 'linéaire avec marge : +2 paliers');
   expect(T.nextPrescription(ex({ outcome: 'done', log: lg(1) })).reps, 11, 'normal : +1 rep');
   expect(T.nextPrescription(ex({ outcome: 'done' })).reps, 11, 'sans reps en réserve : comme avant');
@@ -881,6 +883,61 @@ test('niveau de force sur 3 mois (v0.9.56, v0.9.57) : fenêtre, pauses, poids du
   expect([T.S.settings.lvl.t, T.S.settings.lvl.best], [3, 3], 'meilleur gardé');
   T.S.settings.lvl = { t: 2 }; expect(T.levelBest(), 2, 'avant v0.9.56, lvl.t était le meilleur');
 });
+test('programme selon l\'âge et la corpulence (v0.9.58) : jeunes, plus de 65 ans, forte corpulence', () => {
+  T.S.weights = [];
+  const base = { ...T.defaultProfile(), equip: 'gym', days: 3, minutes: 60 };
+  const exs = (p) => T.buildProgram(p).filter((t) => t.rotation).flatMap((t) => t.exercises);
+  const cat = (x) => T.catalogOf(x.name);
+  // 14 ans, force, « confirmé » déclaré : exercices simples, jamais moins de 10 reps avec une charge
+  const kid = exs({ ...base, age: 14, goal: 'strength', level: 'adv' });
+  expect(kid.filter((x) => !x.bw).every((x) => x.min >= 10), true, 'moins de 16 ans : 10 reps au moins');
+  expect(kid.every((x) => T.lvOf([x.name, 0, 0, 0, 0, cat(x)?.equip, cat(x)?.pattern]) <= 1), true, 'moins de 16 ans : les exercices les plus simples');
+  expect(kid.every((x) => x.sets <= 3), true, 'volume modéré');
+  const teen = exs({ ...base, age: 17, goal: 'strength', level: 'mid' });
+  expect(teen.filter((x) => !x.bw).every((x) => x.min >= 6), true, '16-17 ans : pas de séries de 4');
+  // 70 ans : équilibre dans chaque séance, repos plus long, pas plus de 3 séries
+  const old = T.buildProgram({ ...base, age: 70, level: 'adv' }).filter((t) => t.rotation);
+  expect(old.every((t) => t.exercises.some((x) => cat(x)?.pattern === 'balance')), true, 'un exercice d\'équilibre par séance');
+  expect(old.flatMap((t) => t.exercises).every((x) => x.sets <= 3), true, 'pas plus de 3 séries');
+  expect(T.buildProgram({ ...base, age: 40 }).some((t) => t.exercises.some((x) => cat(x)?.pattern === 'balance')), false, 'pas d\'équilibre à 40 ans');
+  // forte corpulence au poids du corps : la version accessible des pompes
+  const big = exs({ ...base, equip: 'bw', age: 35, level: 'mid', height: 170, weight: 110 });
+  expect(big.some((x) => x.name === 'Pompes'), false, 'IMC 38 : pas de pompes classiques d\'emblée');
+  expect(exs({ ...base, equip: 'bw', age: 35, level: 'mid', height: 170, weight: 65 }).some((x) => x.name === 'Pompes'), true, 'IMC 22 : pompes');
+  // charges de départ : un ado part plus léger, une forte corpulence ne gonfle pas la charge
+  const sq = (p, bw) => T.suggestWeight('Presse à cuisses', { ...base, ...p }, bw);
+  expect(sq({ age: 15 }, 60) < sq({ age: 30 }, 60), true, 'ado : plus léger');
+  expect(sq({ age: 30, height: 170 }, 120), sq({ age: 30, height: 170 }, 78), 'au-delà d\'un IMC de 27, la charge ne monte plus avec le poids');
+});
+test('passage de niveau automatique (v0.9.58) : débutant → intermédiaire → confirmé', () => {
+  T.S.settings.profile = { ...T.defaultProfile(), level: 'new', age: 30, sex: 'm', days: 3, minutes: 45, equip: 'gym' };
+  T.S.settings.perWeek = 3; T.S.weights = [{ date: day(400), kg: 75 }];
+  T.S.templates = T.buildProgram(T.profileOf());
+  const weekly = (n, w) => [...Array(n)].map((_, i) => mkSet(day(7 * i + 1), 'Squat barre', w, 5));
+  T.S.sessions = weekly(10, 100);
+  let u = T.levelUpState();
+  expect([u.to, u.ready], ['mid', false], '10 semaines : pas encore');
+  T.S.sessions = weekly(30, 100).concat([mkSet(day(2), 'Développé couché barre', 80, 5), mkSet(day(3), 'Tractions', 0, 8)]);
+  u = T.levelUpState();
+  expect([u.crit.map((c) => c.ok), u.ready], [[true, true, true, true], true], '30 semaines régulières et niveau de force Or : prêt');
+  const r = T.levelUpApply();
+  expect([r.from, r.to, r.rebuilt, T.S.settings.profile.level, T.S.settings.profile.levelSince], ['new', 'mid', true, 'mid', today], 'passage fait, programme reconstruit');
+  expect(T.S.templates.filter((t) => t.rotation).map((t) => t.name).join(), 'Push,Pull,Legs', '3 jours en intermédiaire : push, pull, legs');
+  expect(T.levelUpState().ready, false, 'pas de nouveau passage avant 8 semaines');
+  // programme retouché : on garde les exercices, seules les séries montent
+  T.S.settings.profile.level = 'new'; delete T.S.settings.profile.levelSince;
+  T.S.templates = T.buildProgram(T.profileOf()); T.S.templates[0].exercises[0].name = 'Mon exercice';
+  const r2 = T.levelUpApply();
+  expect([r2.rebuilt, T.S.templates[0].exercises[0].name, T.S.templates[0].exercises.every((x) => x.sets >= 3)], [false, 'Mon exercice', true], 'retouché : exercices gardés, 3 séries');
+  // irrégulier : pas de passage
+  T.S.settings.profile.level = 'new'; delete T.S.settings.profile.levelSince;
+  T.S.sessions = weekly(30, 100).filter((_, i) => i > 8 || i % 2);
+  expect(T.levelUpState().crit.find((c) => c.k === 'recent').ok, false, 'pas assez régulier ces 8 dernières semaines');
+  // mineur : jamais confirmé automatiquement
+  T.S.settings.profile = { ...T.S.settings.profile, level: 'mid', age: 16 };
+  expect(T.levelUpState(), null, 'mineur : pas de passage à confirmé');
+  T.S.sessions = []; T.S.templates = []; T.S.weights = []; delete T.S.settings.levelUps;
+});
 test('Profil : identité et rang, mon plan, programme, amis visibles ; badges dépliables ; réglages repliés (un seul ouvert)', () => {
   T.UI.setOpen = null; T.UI.badgesAll = false;
   T.UI.planOpen = false;
@@ -1033,7 +1090,7 @@ test('sans navigateur ni WebGL, le module de fond ne casse rien', () => {
 console.log('\nProfil et programme (plan.ts)');
 test('catalogue : chaque exercice a un matériel et un schéma connus, les sans-charge sont marqués', () => {
   const all = Object.values(T.CATALOG).flat();
-  const bad = all.filter((c) => !'mbdwge'.includes(c[5]) || !['hpush', 'vpush', 'hpull', 'vpull', 'squat', 'hinge', 'lunge', 'iso', 'core', 'calf'].includes(c[6]));
+  const bad = all.filter((c) => !'mbdwge'.includes(c[5]) || !['hpush', 'vpush', 'hpull', 'vpull', 'squat', 'hinge', 'lunge', 'iso', 'core', 'calf', 'balance'].includes(c[6]));
   expect(bad.map((c) => c[0]), []);
   expect(all.filter((c) => c[4] === 0 && c[7] !== 'bw').map((c) => c[0]), [], 'palier 0 sans drapeau bw');
   expect(all.length >= 90, true, 'au moins 90 exercices');
@@ -1080,7 +1137,7 @@ test('chaque choix du démarrage change ce qu\'il doit (calories, séries, exerc
 });
 test('programme : force = séries courtes sur les gros mouvements ; débutant = pas de mouvements difficiles', () => {
   const st = T.buildProgram({ ...T.defaultProfile(), goal: 'strength', equip: 'gym', level: 'adv', days: 4, minutes: 60 });
-  const comp = st.flatMap((t) => t.exercises).filter((x) => !x.bw && ['hpush', 'vpush', 'hpull', 'vpull', 'squat', 'hinge', 'lunge'].includes(T.catalogOf(x.name).pattern));
+  const comp = st.flatMap((t) => t.exercises).filter((x) => !x.bw && T.catalogOf(x.name).equip !== 'd' && ['hpush', 'vpush', 'hpull', 'vpull', 'squat', 'hinge'].includes(T.catalogOf(x.name).pattern));
   expect(comp.every((x) => x.max === 6 && x.rest === 150), true);
   const nw = T.buildProgram({ ...T.defaultProfile(), goal: 'muscle', equip: 'bw', level: 'new', days: 3, minutes: 45 });
   expect(nw.flatMap((t) => t.exercises).some((x) => /pistol|sauté|nordic/i.test(x.name)), false);
@@ -1600,21 +1657,51 @@ test('grossesse (v0.9.57) : pas de pause automatique, mais ni pression sur la s�
 });
 test('pause de la série (v0.9.57) : s\'arrête à la séance suivante, 4 semaines sur 12 mois au plus', () => {
   T.S.sessions = []; T.S.settings.rankPauses = [{ s: day(10) }];
-  expect([T.pauseOn(), T.pauseCap()], [true, T.addDays(day(10), 27)], 'en pause, jusqu\'au plafond au plus tard');
+  const wks = (a, b) => { let n = 0; for (let w = T.weekStart(a); w <= b; w = T.addDays(w, 7)) n++; return n; };   // v0.9.58 : semaines entières
+  expect([T.pauseOn(), T.pauseCap()], [true, T.addDays(T.weekStart(day(10)), 27)], 'en pause, jusqu\'à la fin de sa 4e semaine au plus tard');
   T.S.sessions = [mkSet(day(5), 'Squat barre', 60, 5)];
   expect([T.pauseOn(), T.pausesEff()[0].e], [false, day(6)], 'une séance arrête la pause');
   T.S.sessions = []; T.S.settings.rankPauses = [{ s: day(100), e: day(80) }];
-  expect(T.pauseLeft(), 7, '21 jours pris sur 28');
+  expect(T.pauseLeft(), 28 - 7 * wks(day(100), day(80)), 'les semaines touchées sont prises sur les 4');
   T.S.settings.rankPauses = [{ s: day(60), e: day(20) }];
-  expect([T.pausesEff()[0].e, T.pauseLeft(), T.pauseSet(true), T.pauseOn()], [T.addDays(day(60), 27), 0, false, false], 'plafond : 4 semaines, plus de pause possible');
+  expect([T.pausesEff()[0].e, T.pauseLeft(), T.pauseSet(true), T.pauseOn()], [T.addDays(T.weekStart(day(60)), 27), 0, false, false], 'plafond : 4 semaines, plus de pause possible');
   T.S.settings.rankPauses = [{ s: day(40) }];
   expect([T.pauseOn(), T.weekPaused(T.weekStart(today), today)], [false, false], 'une pause ouverte trop longue ne compte plus');
-  expect([T.pauseSet(true), T.S.settings.rankPauses[0].e, T.pauseOn()], [false, T.addDays(day(40), 27), false], 'ses 4 semaines sont prises : refermée à sa vraie fin, pas de nouvelle pause');
+  expect([T.pauseSet(true), T.S.settings.rankPauses[0].e, T.pauseOn()], [false, T.addDays(T.weekStart(day(40)), 27), false], 'ses 4 semaines sont prises : refermée à sa vraie fin, pas de nouvelle pause');
   T.S.settings.rankPauses = [{ s: day(30), e: day(25) }];
-  expect([T.pauseSet(true), T.S.settings.rankPauses.length, T.pauseOn(), T.pauseCap()], [true, 2, true, T.addDays(today, 21)], 'il reste 22 jours : nouvelle pause possible');
+  expect([T.pauseSet(true), T.S.settings.rankPauses.length, T.pauseOn(), T.pauseCap()], [true, 2, true, T.addDays(T.weekStart(today), (4 - wks(day(30), day(25))) * 7 - 1)], 'il reste des semaines : nouvelle pause possible');
+  T.S.settings.rankPauses = [...Array(16)].map((_, i) => ({ s: T.addDays(T.weekStart(day(7 * (16 - i))), 0), e: T.addDays(T.weekStart(day(7 * (16 - i))), 0) }));
+  expect([T.pausesEff().length, T.pauseLeft()], [4, 0], 'un jour de pause par semaine : la semaine entière est comptée, 4 au plus');
   T.S.settings.rankPauses = [{ s: day(400), e: day(380) }];
   expect(T.pauseLeft(), 28, 'plus d\'un an après : de nouveau 4 semaines');
   delete T.S.settings.rankPauses;
+});
+test('relectures v0.9.58 : progression et réglages sans valeurs aberrantes', () => {
+  expect(T.periodNext({ name: 'Presse à cuisses', w: 60, pz: 'vol', br: 10, base: undefined, outcome: 'done', inc: 2.5 }), 60, 'remplacé en plein cycle : pas de NaN');
+  let it = { name: 'Pompes', bw: true, sets: 3, min: 8, reps: 20, max: 20, w: null, inc: 0, fails: 0 };
+  for (let i = 0; i < 20; i++) { const p = T.nextPrescription({ ...it, outcome: 'easy', log: [{ reps: it.max + 1 }] }); it = { ...it, ...p }; }
+  expect(it.max <= 30 && it.reps >= it.min, true, 'pompes : 30 reps au plus, puis la variante plus dure');
+  const up = T.nextPrescription({ name: 'Pompes', bw: true, sets: 3, min: 8, reps: 20, max: 20, w: null, outcome: 'done', log: [{ reps: 20 }, { reps: 20 }, { reps: 20 }] });
+  expect(up.reps >= up.min && up.reps >= 10, true, 'la fourchette monte sans faire baisser les reps');
+  const dl = T.nextPrescription({ name: 'Développé couché barre', sets: 3, min: 6, reps: 6, max: 8, w: 20, inc: 2.5, fails: 1, outcome: 'fail' });
+  expect([dl.kind, dl.w >= 20], ['deload', true], 'jamais sous la barre vide');
+  const lr = T.nextPrescription({ name: 'Élévations latérales haltères', sets: 3, min: 10, reps: 12, max: 15, w: 4, inc: 2, fails: 1, outcome: 'fail' });
+  expect(lr.w, 2, 'allègement : au moins un palier de moins');
+  const f = { ...T.defaultProfile(), sex: 'm', age: 30, height: 178, goal: 'fat', days: 3 };
+  expect(T.nutritionFor(f, 76, 0.3).kcal >= T.nutritionFor(f, 76, 0).kcal, true, 'objectif dépassé : maintien, pas de déficit');
+  T.S.sessions = [{ id: 'a', date: day(30), results: [{ name: 'Tractions assistées', w: -30, reps: 8, sets: 3 }] }];
+  T.S.templates = [{ id: 't', name: 'A', exercises: [{ name: 'Tractions assistées', w: -20, reps: 8, min: 6, max: 10, sets: 3 }] }];
+  expect(T.progressList().length, 0, 'assistance : pas de « +-33 % »');
+  const old = T.buildProgram({ ...T.defaultProfile(), goal: 'muscle', equip: 'gym', level: 'mid', days: 3, minutes: 45 });
+  T.S.templates = old; T.S.settings.profile = { ...T.defaultProfile(), goal: 'muscle', equip: 'gym', level: 'mid', days: 3, minutes: 45 };
+  T.applyPlan({ ...T.S.settings.profile, goal: 'strength' });
+  const bad = T.S.templates.flatMap((t) => t.exercises).filter((x) => x.w > 0 && (x.reps < x.min || x.reps > x.max));
+  expect(bad.length, 0, 'nouveau programme : reps dans la nouvelle fourchette');
+  const sk = T.buildProgram({ ...T.defaultProfile(), goal: 'muscle', equip: 'bw', level: 'new', age: 70, days: 3, minutes: 45 });
+  expect(sk.flatMap((t) => t.exercises).some((x) => /nordic/i.test(x.name)), false, 'pas de Nordic curl pour un débutant de 70 ans');
+  const short = T.buildProgram({ ...T.defaultProfile(), goal: 'muscle', equip: 'gym', level: 'adv', days: 4, minutes: 20 });
+  expect(short.every((t) => T.tplMinutes(t.exercises) <= 26), true, 'séance de 20 min : tient dans le temps');
+  T.S.sessions = []; T.S.templates = [];
 });
 test('balayage : pas de changement d\'onglet depuis une rangée qui défile', () => {
   const row = { nodeType: 1, scrollWidth: 600, clientWidth: 300, closest: () => null, parentElement: null };

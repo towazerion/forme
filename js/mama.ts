@@ -116,7 +116,7 @@ export function mamaKcal(k = dk()) {
   const w0 = (G ? pregOf().w0 : postOf().w0) || weightStatus().now || S.settings.plan?.[0]?.kg;
   if (!w0) return null;
   const keep = nutritionFor({ ...profileOf(), goal: 'fit' }, w0).kcal;
-  if (G && G.sa != null) return roundTo(keep + PREG_KCAL[G.tri], 50);
+  if (G) return roundTo(keep + (G.sa != null ? PREG_KCAL[G.tri] : 0), 50);   // sans date du terme : au moins le maintien, jamais de déficit
   if (I && I.birth && I.stage !== 'done') {
     if (I.breast) return roundTo(keep + (I.days < 183 ? 330 : 400) - (I.wk >= 8 && GOALS[profileOf().goal]?.dir < 0 ? 300 : 0), 50);
     if (I.wk < 6) return roundTo(keep, 50);

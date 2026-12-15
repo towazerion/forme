@@ -6,7 +6,7 @@ import { PHASES, cycleDay, cycleTracks, cycleUsual, cycleWater } from './cycle.t
 import { glassSlot } from './home.ts';
 import { levelCard } from './level.ts';
 import { mamaGainNote } from './mama.ts';
-import { pauseCap, pauseOn } from './rank.ts';
+import { pauseCap, pauseOn, perWeekOf, weekLog } from './rank.ts';
 import { chart, render } from './render.ts';
 import { bestE1rm, bestWeight, e1rm, loadTxt, memoOf, recoveryCard, repsOf, sideGap } from './session.ts';
 import { activityGrid, fmtTons, monthCard, muscleVolumeCard, sessionRecords, sessionSets, sessionVolume, weekStreak } from './stats.ts';
@@ -40,9 +40,8 @@ export function activityTab() {
     <div class="ag-legend small muted"><span><i></i>repos</span><span><i class="l1"></i>séance</span><span><i class="l2"></i>2 séances</span></div>
     ${paused ? `<div class="ag-pause small muted"><span class="grow">Série en pause jusqu'à ta prochaine séance, au plus tard le ${fmtDate(pauseCap(), { day: 'numeric', month: 'long' })}.</span><button class="plain" data-action="rank-pause">Reprendre</button></div>` : ''}
   </div>
-  ${weekRecap()}
+  ${recapCard()}
   ${cardioCard()}
-  ${monthCard()}
   ${historyCard()}`;
 }
 
@@ -207,23 +206,31 @@ export function strengthTiles(name) {
     <div class="stat ${d > 0 ? 'good' : ''}"><b>${d == null ? '–' : `${d >= 0 ? '+' : ''}${kg(d)}`}<small>${U()}</small></b><span>${old != null ? 'en 30 jours' : 'depuis le début'}</span></div>
   </div>`;
 }
+/** v0.9.58 · bilan : la semaine et le mois dans une seule carte, au choix. */
+export function recapCard() {
+  const k = UI.recap === 'month' ? 'month' : 'week';
+  const seg = `<div class="seg mini portion-mode recap-seg" role="group" aria-label="Période du bilan">${[['week', 'Semaine'], ['month', 'Mois']].map(([v, l]) => `<button class="${k === v ? 'on' : ''}" data-action="recap" data-k="${v}" aria-pressed="${k === v}">${l}</button>`).join('')}</div>`;
+  return k === 'month' ? monthCard(seg) : weekRecap(seg);
+}
 /** Récap de la semaine en cours (lundi → aujourd'hui). */
-export function weekRecap() {
+export function weekRecap(seg = '') {
   const today = dk(), ws = weekStart(today);
   const ss = S.sessions.filter((s) => s.date >= ws);
   const res = ss.flatMap((s) => s.results);
   const ups = res.filter((r) => r.next === 'weight' || r.next === 'reps' || r.next === 'range').length + ss.filter((s) => s.cardio?.up).length;
   const recs = res.filter((r) => r.record).length;
   const a = avg7(today), b = avg7(addDays(today, -7));
-  const dW = a != null && b != null ? a - b : null;
+  const dW = a != null && b != null ? a - b : null, wDir = weightStatus().dir || 0;
+  const nW = weekLog(today).find((w) => w.ws === ws)?.n || 0;
   const nDays = daysBetween(ws, today) + 1;
   const foodOk = [...Array(nDays)].filter((_, i) => foodStatus(addDays(ws, i)) === 'ok').length;
   const tile = (val, label, good) => `<div class="stat ${good ? 'good' : ''}"><b>${val}</b><span>${label}</span></div>`;
   return `<div class="card">
-    <div class="row between" style="margin-bottom:12px"><h2>Cette semaine</h2><span class="small muted">depuis lundi</span></div>
+    <div class="row between recap-head"><h2>Bilan</h2>${seg}</div>
+    <p class="small muted recap-sub">Cette semaine, depuis lundi</p>
     <div class="stats">
-      ${tile(`${ss.length}<small>/${S.settings.perWeek}</small>`, 'séances', ss.length >= S.settings.perWeek)}
-      ${tile(dW == null ? '–' : `${dW >= 0 ? '+' : ''}${kg(dW)}<small>kg</small>`, 'poids (7 j)', dW != null && dW > 0)}
+      ${tile(`${nW}<small>/${perWeekOf()}</small>`, 'séances', nW >= perWeekOf())}
+      ${tile(dW == null ? '–' : `${dW >= 0 ? '+' : ''}${kg(dW)}<small>kg</small>`, 'poids (7 j)', dW != null && wDir !== 0 && Math.sign(round1(dW)) === wDir)}
       ${tile(ups, 'progressions', ups > 0)}
       ${tile(`${foodOk}<small>/${nDays}</small>`, 'jours kcal ok', foodOk === nDays)}
     </div>
@@ -306,7 +313,7 @@ export function weightChart(id) {
   const today = dk();
   const W = weightStatus();
   const start = S.weights.length ? S.weights.reduce((m, w) => (w.date < m ? w.date : m), today) : today;
-  const end = [addDays(today, 30), W.final?.date || today].sort()[0];
+  const end = [addDays(today, 30), W.final?.date || today].sort()[0] < start ? today : [addDays(today, 30), W.final?.date || today].sort()[0];   // plan fini : jusqu'à aujourd'hui
   const days = [...Array(daysBetween(start, end) + 1)].map((_, i) => addDays(start, i));
   chart(id, {
     labels: days.map((d) => fmtDate(d, { day: 'numeric', month: 'numeric' })),

@@ -1,6 +1,7 @@
 import { cardioKcalAvg, cardioPlan, cardioSplit, cardioTemplate, interleave } from './cardio.ts';
-import { CATALOG, E, EQUIP_SETS, JOINT, S, addDays, barOf, barW, capacityOf, catalogOf, daysBetween, dk, fold, fromKg, incU, lvOf, metKcalNet, norm, round1, uid, weightStatus } from './core.ts';
+import { CATALOG, E, EQUIP_SETS, JOINT, S, addDays, barOf, barW, capacityOf, catalogOf, daysBetween, dk, fold, fromKg, incU, lvOf, metKcalNet, norm, round1, uid, weekStart, weightStatus } from './core.ts';
 import { cycleRedFlag } from './cycle.ts';
+import { levelState } from './level.ts';
 import { roundTo } from './session.ts';
 
 /* Forme · plan.ts : le profil (objectif, corps, niveau, matériel, rythme) et ce qu'on en construit :
@@ -95,7 +96,8 @@ export function nutritionFor(p, weight, rate = null) {
   let kcal = tdee * (1 + g.kcal);
   if (rate != null && g.dir !== 0) {
     // perdre : ~7 700 kcal par kilo de gras · prendre : ~350 kcal par jour pour 1 kg par mois (muscle et un peu de gras)
-    kcal = g.dir < 0 ? tdee - Math.abs(rate) * 7700 / 30.4 : tdee + Math.abs(rate) * 350;
+    // v0.9.58 : un rythme dans le mauvais sens (objectif déjà dépassé) donne le maintien, pas l'inverse
+    kcal = g.dir < 0 ? tdee - Math.max(0, -rate) * 7700 / 30.4 : tdee + Math.max(0, rate) * 350;
   }
   // 3 mois sans règles (v0.9.29) : signe possible d'énergie insuffisante (REDs) ; Forme ne propose plus de déficit
   const red = g.dir < 0 && p.sex !== 'm' && typeof cycleRedFlag === 'function' && cycleRedFlag();
@@ -179,15 +181,26 @@ export function candidates(pattern, group, p) {
   // en salle, le poids du corps et l'élastique seulement s'il n'y a rien d'autre
   if (p.equip === 'gym') { const kit = out.filter((c) => !'we'.includes(c[5])); if (kit.length) out = kit; }
   // à la portée du niveau (et de l'âge) ; si rien ne convient, le plus accessible qui existe
-  const { cap, gentle } = capacityOf(p);
+  const { cap, gentle, heavy } = capacityOf(p);
   if (gentle) { const soft = out.filter((c) => !JOINT.has(c[0])); if (soft.length) out = soft; }
+  // forte corpulence : au poids du corps, la version la plus accessible (pompes contre un mur ou sur les genoux, tractions assistées)
+  if (heavy) { const easy = out.filter((c) => c[7] !== 'bw' || lvOf(c) <= Math.max(1, cap - 1)); if (easy.length) out = easy; }
   const fit = out.filter((c) => lvOf(c) <= cap);
   if (fit.length) out = fit;
-  else { const min = Math.min(...out.map(lvOf)); out = out.filter((c) => lvOf(c) === min); }
+  else {
+    // v0.9.58 : rien à la portée dans ce schéma : un autre exercice du même groupe, sinon le créneau saute
+    // (jamais d'exercice dur pour les articulations ni deux crans au-dessus du niveau)
+    const ok = (c) => (!gentle || !JOINT.has(c[0])) && c[6] !== 'balance';
+    const alt = list.filter((c) => ok(c) && lvOf(c) <= cap);
+    out = alt.length ? alt : out.filter((c) => ok(c) && lvOf(c) <= cap + 1);
+    if (!out.length) return [];
+  }
   // débutant : machines et haltères d'abord (technique simple) ; confirmé : barres d'abord. En salle, le poids du corps vient en dernier.
   // À matériel égal : le plus accessible d'abord pour un débutant, l'ordre du catalogue sinon.
-  const pref = p.level === 'adv' ? 'bdmgwe' : 'mdbgwe';
-  return out.slice().sort((a, b) => pref.indexOf(a[5]) - pref.indexOf(b[5]) || (p.level === 'new' ? lvOf(a) - lvOf(b) : p.level === 'mid' ? lvOf(b) - lvOf(a) : 0));
+  // jeunes et plus de 65 ans : machines et haltères d'abord, le plus accessible d'abord, quel que soit le niveau
+  const { young, senior } = capacityOf(p), easyFirst = p.level === 'new' || young || senior;
+  const pref = p.level === 'adv' && !young && !senior ? 'bdmgwe' : 'mdbgwe';
+  return out.slice().sort((a, b) => pref.indexOf(a[5]) - pref.indexOf(b[5]) || (easyFirst ? lvOf(a) - lvOf(b) : p.level === 'mid' ? lvOf(b) - lvOf(a) : 0));
 }
 
 /** Un exercice de programme pour un créneau, réglé selon l'objectif et le niveau. */
@@ -199,12 +212,21 @@ export function slotExercise([pattern, group, variant], p, used) {
   used.add(norm(c[0]));
   const compound = COMPOUND.includes(c[6]), bw = c[7] === 'bw';
   let [min, reps, max] = [c[1], c[2], c[3]], inc = c[4] || 2.5;
-  const older = p.age >= 55;
-  // force : séries courtes sur les gros mouvements (6-8 au lieu de 4-6 après 55 ans ou pour un débutant de 45 ans et plus)
-  if (p.goal === 'strength' && compound && !bw) { [min, reps, max] = older || capacityOf(p).gentle ? [6, 7, 8] : [4, 5, 6]; inc = Math.max(inc, 2.5); }
+  const older = p.age >= 55, K = capacityOf(p);
+  // force : séries courtes sur les gros mouvements (6-8 au lieu de 4-6 après 55 ans ou pour un débutant de 45 ans et plus ;
+  // 8-12 avant 16 ans, 6-10 à 16-17 ans : la technique avant les charges proches du maximum)
+  if (p.goal === 'strength' && compound && !bw) {
+    [min, reps, max] = K.kid ? [8, 10, 12] : K.young ? [6, 8, 10] : older || K.gentle || p.level === 'new' || c[5] === 'd' || c[6] === 'lunge' ? [6, 7, 8] : [4, 5, 6];
+    if (c[5] !== 'd') inc = Math.max(inc, 2.5);   // haltères : on garde leurs paliers (2 kg)
+  }
   else if ((p.goal === 'fit' || older) && !bw) { min += 2; reps += 2; max += 2; }   // charges plus légères, plus de reps : plus doux pour les articulations
-  const sets = p.level === 'adv' ? (compound ? 4 : 3) : p.level === 'mid' ? 3 : compound ? 3 : 2;
-  const rest = (p.goal === 'strength' && compound ? 150 : compound ? 120 : c[6] === 'core' || c[6] === 'calf' ? 60 : 75) + (older ? 15 : 0);
+  // jeunes : jamais moins de 8 répétitions (10 avant 16 ans) avec une charge
+  if (K.young && !bw && c[6] !== 'balance') { const lo = K.kid ? 10 : 8; if (min < lo) { const d = lo - min; min += d; reps += d; max += d; } }
+  let sets = p.level === 'adv' ? (compound ? 4 : 3) : p.level === 'mid' ? 3 : compound ? 3 : 2;
+  if (K.young || K.senior) sets = Math.min(sets, compound ? 3 : 2);   // volume modéré : les jeunes et les plus âgés récupèrent mieux ainsi
+  if (c[6] === 'balance') sets = 2;
+  let rest = (p.goal === 'strength' && compound && !bw ? 150 : compound ? (bw ? 90 : 120) : c[6] === 'core' || c[6] === 'calf' || c[6] === 'balance' ? 60 : 75) + (K.senior ? 30 : older ? 15 : 0);
+  if ((p.minutes || 45) <= 30) rest = Math.min(rest, 90);   // séance courte : repos resserrés
   const x: any = E(c[0], sets, [min, reps, max], null, incU(inc), rest, cueOf(c[0]));
   if (bw) x.bw = true;
   return x;
@@ -217,14 +239,25 @@ export const tplMinutes = (exs) => Math.round(exs.reduce((m, x) => m + x.sets * 
 export function buildProgram(p) {
   const key = p.days === 3 && p.level !== 'new' ? '3x' : Math.min(6, Math.max(2, p.days || 3));
   const split = SPLITS[key] || SPLITS[3];
+  let sessionNo = 0;
   const make = (name, slotKey, rotation = true, pp = p) => {
     const used = new Set<any>(), exs = [], minutes = pp.minutes || 45;
-    for (const slot of PSLOTS[slotKey]) {
+    // à partir de 65 ans : un exercice d'équilibre dans chaque séance, juste après les mouvements principaux
+    const slots = capacityOf(pp).senior ? [...PSLOTS[slotKey].slice(0, 3), ['balance', 'Abdos', rotation ? sessionNo++ % 2 : 0], ...PSLOTS[slotKey].slice(3)] : PSLOTS[slotKey];
+    for (const slot of slots) {
       const x = slotExercise(slot, pp, used);
       if (!x) continue;
       if (exs.length >= 3 && tplMinutes([...exs, x]) > minutes + 4) break;
       exs.push(x);
       if (exs.length >= (minutes >= 75 ? 8 : minutes >= 60 ? 7 : minutes >= 45 ? 6 : 4)) break;
+    }
+    // v0.9.58 : trop long → une série de moins en partant de la fin (2 au moins) ; trop court → une série de plus aux gros mouvements (5 au plus)
+    for (let guard = 0; guard < 40 && tplMinutes(exs) > minutes + 4; guard++) { const x = [...exs].reverse().find((e) => e.sets > 2); if (!x) break; x.sets--; }
+    for (let guard = 0; guard < 40 && tplMinutes(exs) < minutes - 8; guard++) {
+      const K = capacityOf(pp), top = K.young || K.senior ? 3 : 5;
+      const big = exs.filter((e) => COMPOUND.includes(catalogOf(e.name)?.pattern) && e.sets < top).sort((a, b) => a.sets - b.sets)[0];
+      if (!big || tplMinutes(exs) + ((big.rest || 90) + 45) / 60 > minutes + 4) break;
+      big.sets++;
     }
     return { id: uid(), name, rotation, exercises: exs, emergency: !rotation };
   };
@@ -297,6 +330,8 @@ export const CUES = {
   'Abdominal machine': 'Enroule le buste, expire en bas.',
   'Crunch': 'Bas du dos au sol, enroule les épaules, expire en haut.',
   'Planche (secondes)': 'Coudes sous les épaules, fessiers serrés, pas de creux dans le dos.',
+  'Équilibre sur une jambe (secondes par jambe)': 'Près d\'un mur ou d\'une chaise pour te rattraper. Regard fixe devant toi, genou d\'appui légèrement fléchi.',
+  'Marche talon-pointe (pas)': 'Le talon touche les orteils du pied de derrière à chaque pas, le long d\'un mur. Avance lentement, regard droit devant.',
   'Gainage latéral (secondes)': 'Coude sous l\'épaule, hanches hautes et alignées.',
   'Dead bug': 'Bas du dos plaqué au sol, bras et jambe opposés qui s\'éloignent lentement.',
   'Relevés de genoux allongé': 'Mains sous les fesses, bas du dos au sol, genoux vers la poitrine.',
@@ -340,12 +375,15 @@ export function suggestWeight(name, p = profileOf(), bodyweight = weightStatus()
   if (!c || c.bw || !bodyweight) return null;
   let r = START_RATIO[c.pattern]?.[c.equip] ?? START_RATIO.iso[c.equip] ?? 0.1;
   const n = fold(name);
-  if (/hack squat/.test(n)) r = 0.5; if (/leg extension|leg curl/.test(n)) r = 0.3; if (/hip thrust/.test(n)) r = 0.6;
+  if (/hack squat/.test(n)) r = 0.5; if (/leg extension|leg curl/.test(n)) r = 0.3; if (/hip thrust/.test(n) && c.equip !== 'd') r = 0.6;
   if (/lateral raise|elevations laterales|frontales|oiseau|kickback/.test(n)) r = c.equip === 'd' ? 0.04 : 0.1;
-  if (/pec deck|ecarte poulie|abducteurs|abdominal machine|mollets/.test(n)) r = Math.max(r, 0.3);
+  if (/pec deck|ecarte poulie|abducteurs|abdominal machine|mollets/.test(n) && c.equip !== 'd') r = Math.max(r, 0.3);
   r *= { new: 1, mid: 1.35, adv: 1.7 }[p.level] || 1;
   if (p.sex === 'f') r *= 0.75;
   if (p.age >= 65) r *= 0.7; else if (p.age >= 50) r *= 0.85;   // on démarre plus prudemment : tendons et articulations s'adaptent moins vite
+  else if (p.age && p.age < 16) r *= 0.6; else if (p.age && p.age < 18) r *= 0.8;   // jeunes : on apprend le geste avec une charge légère
+  // forte corpulence : la force suit surtout la masse maigre ; on part du poids d'un IMC de 27 au plus
+  if (p.height) bodyweight = Math.min(bodyweight, 27 * (p.height / 100) ** 2);
   const bar = barW(barOf(name)), inc = incU(c.inc || 2.5);
   return Math.max(bar, inc, roundTo(fromKg(bodyweight * r), inc));   // poids du corps en kg, charge dans l'unité choisie
 }
@@ -354,7 +392,9 @@ export function suggestWeight(name, p = profileOf(), bodyweight = weightStatus()
 export function applyPlan(p, weight, goalKg, months, { keepProgram = false } = {}) {
   const k = dk();
   S.settings.profile = { goal: p.goal, sex: p.sex, age: p.age, height: p.height, level: p.level, equip: p.equip, days: p.days, minutes: p.minutes, daily: p.daily || 'sit',
-    cardio: p.cardio || 'none', cardioAct: p.cardioAct || 'walk', cardioLv: p.cardioLv ?? 0, cardioDays: p.cardioDays || 1, builtAt: k };
+    cardio: p.cardio || 'none', cardioAct: p.cardioAct || 'walk', cardioLv: p.cardioLv ?? 0, cardioDays: p.cardioDays || 1, builtAt: k,
+    // date du dernier changement de niveau (le passage automatique attend 8 semaines après)
+    levelSince: S.settings.profile?.level && S.settings.profile.level !== p.level ? k : S.settings.profile?.levelSince };
   S.settings.goal = p.goal;
   S.settings.perWeek = Math.min(7, p.days + (p.cardio === 'add' ? cardioSplit(p).cardio : 0));
   if (weight) {
@@ -370,11 +410,75 @@ export function applyPlan(p, weight, goalKg, months, { keepProgram = false } = {
     const known = new Map<any, any>();
     for (const x of S.templates.flatMap((t) => t.exercises)) if (x.w != null || !known.has(norm(x.name))) known.set(norm(x.name), x);
     const next = buildProgram(p);
-    for (const t of next) t.exercises = t.exercises.map((x) => { const o = known.get(norm(x.name)); return o && o.w != null ? { ...x, w: o.w, reps: o.reps, min: o.min, max: o.max, fails: o.fails || 0 } : x; });
+    // v0.9.58 : la charge est reprise, mais dans la fourchette du nouveau programme (objectif ou âge changés) :
+    // même force estimée, au nombre de reps visé ; le poids du corps garde sa fourchette (elle a progressé)
+    for (const t of next) t.exercises = t.exercises.map((x) => {
+      const o = known.get(norm(x.name));
+      if (!o || o.w == null) return x;
+      if (x.bw || o.w <= 0) return { ...x, w: o.w, reps: o.reps, min: o.min, max: o.max, fails: o.fails || 0 };
+      const reps = Math.min(x.max, Math.max(x.min, o.reps)), inc = x.inc || 2.5;
+      const w = reps === o.reps ? o.w : Math.max(inc, roundTo((o.w * (1 + Math.min(12, o.reps) / 30)) / (1 + Math.min(12, reps) / 30), inc));
+      return { ...x, w, reps, fails: 0 };
+    });
     // parcours cardio déjà commencés : on garde le palier atteint (s'il est plus loin)
     const was = new Map<any, any>(S.templates.filter((t) => t.cardio).map((t) => [t.cardio.track, t.cardio]));
     for (const t of next) if (t.cardio && was.has(t.cardio.track)) { const o = was.get(t.cardio.track); if (o.stage > t.cardio.stage) Object.assign(t.cardio, { stage: Math.min(o.stage, t.cardio.top ?? o.stage), ok: o.ok || 0, bad: o.bad || 0 }); }
     S.templates = next;
   }
   if (!S.settings.seasonStart) S.settings.seasonStart = k;
+}
+
+/* ---------- v0.9.58 · Passage de niveau automatique ----------
+   Débutant → Intermédiaire : 6 mois depuis la première séance, au moins 20 semaines entraînées, régulier
+   (6 des 8 dernières semaines) et niveau de force Argent ou plus.
+   Intermédiaire → Confirmé : 2 ans, au moins 70 semaines entraînées, régulier, niveau de force Or ou plus.
+   Jamais avant 8 semaines après un changement de niveau (fait à la main ou par l'app), jamais en arrière.
+   Moins de 18 ans : pas de passage à Confirmé. Le programme est reconstruit (charges gardées) s'il n'a pas été
+   retouché ; sinon on garde tes exercices et on ajuste seulement le nombre de séries. */
+export const LEVEL_UP = {
+  new: { to: 'mid', weeks: 26, trained: 20, lv: 1 },
+  mid: { to: 'adv', weeks: 104, trained: 70, lv: 2 },
+};
+export const LEVEL_RECENT = 6;   // semaines entraînées sur les 8 dernières (hors semaine en cours)
+/** Où en est le passage au niveau suivant : critères et avancée ; null au plus haut niveau. */
+export function levelUpState(today = dk(), p = profileOf()) {
+  const rule = LEVEL_UP[p.level];
+  if (!rule || (rule.to === 'adv' && isMinor(p))) return null;
+  const days = [...new Set<string>(S.sessions.filter((s) => !s.cardio && s.results?.some((r) => r.outcome && r.outcome !== 'skip')).map((s) => s.date))].filter((d) => d <= today).sort();
+  const weeks = new Set(days.map(weekStart)), cur = weekStart(today);
+  const span = days.length ? Math.floor(daysBetween(days[0], today) / 7) : 0;
+  let recent = 0; for (let i = 1; i <= 8; i++) if (weeks.has(addDays(cur, -7 * i))) recent++;
+  const lv = levelState().t;
+  const since = p.levelSince ? Math.floor(daysBetween(p.levelSince, today) / 7) : 99;
+  const crit = [
+    { k: 'span', ok: span >= rule.weeks, txt: `${rule.weeks >= 104 ? '2 ans' : '6 mois'} d'entraînement`, now: `${Math.floor((span * 7) / 30.4)} mois sur ${rule.weeks >= 104 ? 24 : 6}`, v: Math.min(1, span / rule.weeks) },
+    { k: 'trained', ok: weeks.size >= rule.trained, txt: `${rule.trained} semaines entraînées`, now: `${Math.min(weeks.size, rule.trained)} sur ${rule.trained}`, v: Math.min(1, weeks.size / rule.trained) },
+    { k: 'recent', ok: recent >= LEVEL_RECENT, txt: `${LEVEL_RECENT} des 8 dernières semaines`, now: `${recent} sur ${LEVEL_RECENT}`, v: Math.min(1, recent / LEVEL_RECENT) },
+    { k: 'lv', ok: lv >= rule.lv, txt: `niveau de force ${rule.lv === 1 ? 'Argent' : 'Or'}`, v: lv >= rule.lv ? 1 : Math.max(0, (lv + 1) / (rule.lv + 1)) },
+  ];
+  return { from: p.level, to: rule.to, crit, ready: crit.every((c) => c.ok) && since >= 8, pct: crit.reduce((n, c) => n + c.v, 0) / crit.length };
+}
+/** Applique le passage si les critères sont réunis. Rend { from, to } ou null. */
+export function levelUpApply(today = dk()) {
+  const u = levelUpState(today);
+  if (!u?.ready) return null;
+  const p = profileOf(), np = { ...p, level: u.to };
+  const names = (ts) => ts.filter((t) => t.rotation !== false && !t.cardio).map((t) => t.exercises.map((x) => norm(x.name)).join('|')).join('/');
+  const untouched = names(S.templates) === names(buildProgram(p));
+  if (untouched) applyPlan(np, null, null, null, { keepProgram: false });
+  else {
+    // programme retouché : on garde les exercices, on met le nombre de séries du nouveau niveau
+    S.settings.profile = { ...S.settings.profile, level: u.to };
+    for (const t of S.templates) if (!t.cardio && t.rotation !== false) for (const x of t.exercises) {
+      const c = catalogOf(x.name), compound = COMPOUND.includes(c?.pattern);
+      if (c?.pattern === 'balance') continue;
+      let sets = u.to === 'adv' ? (compound ? 4 : 3) : 3;
+      if (capacityOf(np).young || capacityOf(np).senior) sets = Math.min(sets, compound ? 3 : 2);
+      x.sets = Math.max(x.sets || 0, sets);
+    }
+  }
+  S.settings.profile = { ...S.settings.profile, level: u.to, levelSince: today };
+  S.settings.levelUps = [...(S.settings.levelUps || []), { date: today, from: u.from, to: u.to, rebuilt: untouched }];
+  if (u.to === 'adv' && S.settings.advanced == null) S.settings.advanced = true;
+  return { from: u.from, to: u.to, rebuilt: untouched };
 }

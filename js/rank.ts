@@ -1,4 +1,4 @@
-import { S, actsOf, addDays, daysBetween, dk, fromKey, weekStart } from './core.ts';
+import { S, actsOf, addDays, dk, fromKey, weekStart } from './core.ts';
 
 
 /* =========================================================
@@ -58,6 +58,12 @@ export const rankPauses = (): { s: string, e?: string, care?: boolean }[] => (Ar
    l'accueil n'y met simplement plus de pression (js/home.ts). Le joker (1 semaine par mois) reste. */
 export const PAUSE_DAYS = 28;
 type PauseEff = { s: string, e: string, on: boolean, cap: string };
+/** v0.9.58 : jours de pause consommés depuis « from », en semaines entières (un jour de pause protège toute la semaine). */
+function pauseUsed(list: PauseEff[], from: string) {
+  const wk = new Set<string>();
+  for (const x of list) { if (x.e < from) continue; for (let w = weekStart(x.s > from ? x.s : from); w <= x.e; w = addDays(w, 7)) wk.add(w); }
+  return wk.size * 7;
+}
 let effMemo = { k: '', v: [] as PauseEff[] };
 /** Les pauses telles qu'elles comptent : coupées à la première séance qui suit et au plafond de 4 semaines sur 12 mois. */
 export function pausesEff(today = dk()): PauseEff[] {
@@ -67,10 +73,11 @@ export function pausesEff(today = dk()): PauseEff[] {
   for (const p of [...raw].sort((a, b) => a.s.localeCompare(b.s))) {
     if (!p.s || p.s > today) continue;
     const from = addDays(p.s, -364);
-    const used = out.reduce((n, x) => (x.e >= from ? n + daysBetween(x.s > from ? x.s : from, x.e) + 1 : n), 0);
-    const left = PAUSE_DAYS - used;
-    if (left <= 0) continue;
-    const cap = addDays(p.s, left - 1);
+    const left = PAUSE_DAYS - pauseUsed(out, from), ws = weekStart(p.s);
+    const shared = out.some((x) => x.e >= ws);   // semaine déjà couverte par la pause d'avant : elle ne compte pas deux fois
+    const wl = Math.floor(left / 7) + (shared ? 1 : 0);
+    if (wl <= 0) continue;
+    const cap = addDays(ws, wl * 7 - 1);
     let e = p.e && p.e < today ? p.e : today;
     const next = days.find((d) => d > p.s);
     if (next && addDays(next, -1) < e) e = addDays(next, -1);
@@ -84,7 +91,7 @@ export const pauseOn = (today = dk()) => pausesEff(today).some((x) => x.on);
 /** Jours de pause encore disponibles sur les 12 derniers mois. */
 export function pauseLeft(today = dk()) {
   const from = addDays(today, -364);
-  return Math.max(0, PAUSE_DAYS - pausesEff(today).reduce((n, x) => (x.e >= from ? n + daysBetween(x.s > from ? x.s : from, x.e) + 1 : n), 0));
+  return Math.max(0, PAUSE_DAYS - pauseUsed(pausesEff(today), from));
 }
 /** Date de fin au plus tard de la pause en cours. */
 export const pauseCap = (today = dk()) => pausesEff(today).find((x) => x.on)?.cap ?? null;

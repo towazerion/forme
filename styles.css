@@ -2963,3 +2963,19 @@ button.link { background: none; color: var(--brand); font-weight: 650; min-heigh
 .lv-best b { color: var(--text); }
 .pub-lv { display: inline-flex; align-items: center; gap: 8px; margin: 6px 0 0; font-size: 13.5px; color: var(--muted); }
 .pub-lv b { color: var(--text); }
+
+/* v0.9.58 · vers le niveau d'entraînement suivant (Profil › Mon plan) */
+.stage-next { margin-top: 10px; padding: 12px 14px; border-radius: 16px; background: var(--fill, rgba(127,127,127,.08)); display: flex; flex-direction: column; gap: 8px; }
+.stage-next .bar { height: 6px; }
+.stage-next ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13.5px; color: var(--muted); }
+.stage-next li { display: flex; align-items: center; gap: 6px; }
+.stage-next li .ic { width: 15px; height: 15px; flex: none; }
+.stage-next li.ok { color: var(--text); }
+.stage-next li.ok .ic { color: #30d158; }
+.stage-next > small { font-size: 12.5px; }
+
+/* v0.9.58 · bilan semaine / mois dans une seule carte */
+.recap-head { margin-bottom: 2px; align-items: center; }
+.recap-seg.portion-mode { flex: none; margin: 0; }
+.recap-seg.portion-mode button { padding: 6px 14px; font-size: 13px; }
+.recap-sub { margin: 0 0 12px; }

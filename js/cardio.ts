@@ -176,7 +176,7 @@ export function topStage(key, p) {
   const max = (p.minutes || 45) + 5;
   let top = 0;
   for (let i = 0; i < n; i++) if (stageMinutes(key, i) <= max) top = i;
-  return Math.max(2, top);
+  return Math.max(Math.min(1, n - 1), top);   // v0.9.58 : la durée choisie est respectée (au moins un palier pour progresser)
 }
 export function startStage(key, lv, p) {
   const n = trackOf(key).stages.length;
@@ -187,7 +187,9 @@ export function startStage(key, lv, p) {
 export function cardioPlan(p) {
   const n = cardioSplit(p).cardio;
   if (!n) return [];
-  const act = CARDIO[p.cardioAct] ? p.cardioAct : 'walk', lv = Math.min(2, Math.max(0, p.cardioLv ?? 0)), gentle = capacityOf(p).gentle;
+  const pick = CARDIO[p.cardioAct] ? p.cardioAct : 'walk';
+  // v0.9.58 : articulations à ménager (plus de 60 ans, forte corpulence…) : pas de sauts à la corde, la marche à la place
+  const act = capacityOf(p).gentle && pick === 'rope' ? 'walk' : pick, lv = Math.min(2, Math.max(0, p.cardioLv ?? 0)), gentle = capacityOf(p).gentle;
   const base = act === 'run' && lv < 2 ? 'run0' : act;
   const out = [];
   for (let k = 0; k < n; k++) {

@@ -18,7 +18,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.9.57';
+export const APP_VERSION = '0.9.58';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -149,6 +149,8 @@ export const CATALOG = {
     ['Crunch', 12, 15, 20, 0, 'w', 'core', 'bw'], ['Relevés de genoux allongé', 12, 15, 20, 0, 'w', 'core', 'bw'], ['Dead bug', 10, 12, 15, 0, 'w', 'core', 'bw'],
     ['Planche (secondes)', 30, 45, 60, 0, 'w', 'core', 'bw'], ['Gainage latéral (secondes)', 20, 30, 45, 0, 'w', 'core', 'bw'],
     ['Planche sur les genoux (secondes)', 20, 30, 45, 0, 'w', 'core', 'bw'], ['Gainage latéral sur les genoux (secondes)', 15, 20, 30, 0, 'w', 'core', 'bw'],
+    // v0.9.58 · équilibre, proposé seulement à partir de 65 ans (OMS : exercices d'équilibre 3 fois par semaine, contre les chutes)
+    ['Équilibre sur une jambe (secondes par jambe)', 15, 20, 30, 0, 'w', 'balance', 'bw'], ['Marche talon-pointe (pas)', 10, 15, 20, 0, 'w', 'balance', 'bw'],
   ],
   'Quadriceps': [
     ['Presse à cuisses', 8, 10, 12, 5, 'm', 'squat'], ['Hack squat machine', 8, 10, 12, 5, 'm', 'squat'], ['Leg extension', 10, 12, 15, 2.5, 'm', 'iso'],
@@ -188,6 +190,7 @@ export const LV = {
   'Squat sur chaise (assis-debout)': 1, 'Squat poids du corps': 1, 'Fentes arrière avec appui': 1, 'Fentes marchées (poids du corps)': 2, 'Squat bulgare (poids du corps)': 2,
   'Squat sauté': 3, 'Pistol squat assisté': 3, 'Nordic curl': 3, 'Soulevé de terre roumain une jambe (poids du corps)': 2,
   'Glute bridge': 1, 'Pont fessier une jambe': 2, 'Mollets debout (poids du corps)': 1, 'Mollets une jambe (poids du corps)': 2,
+  'Équilibre sur une jambe (secondes par jambe)': 1, 'Marche talon-pointe (pas)': 1,
   'Dead bug': 1, 'Relevés de genoux allongé': 1, 'Crunch': 1, 'Planche sur les genoux (secondes)': 1, 'Planche (secondes)': 1, 'Gainage latéral sur les genoux (secondes)': 1, 'Gainage latéral (secondes)': 2,
   'Rowing inversé (sous une table ou une barre)': 2,
   'Développé couché haltères': 1, 'Développé militaire haltères': 1, 'Rowing haltère un bras': 1, 'Goblet squat': 1, 'Step-up haltères': 1, 'Hip thrust haltère': 1,
@@ -201,10 +204,19 @@ export const lvOf = (c) => LV[c[0]] ?? ({ m: 1, e: 1, b: 2, g: 3, w: 2 }[c[5]] ?
 export const JOINT = new Set<any>(['Squat sauté', 'Pistol squat assisté', 'Nordic curl', 'Dips (barres parallèles)', 'Dips sur banc', 'Pompes piquées (pike push-up)', 'Pompes piquées pieds surélevés',
   'Pompes déclinées (pieds surélevés)', 'Good morning barre', 'Soulevé de terre', 'Relevés de jambes', 'Barre au front (EZ)', 'Développé militaire barre', 'Front squat', 'Extension triceps haltère nuque']);
 /** Difficulté maximale d'un profil, et s'il faut ménager les articulations. */
+/** Ce que le programme peut demander, selon le niveau, l'âge et la corpulence (v0.9.58).
+    - moins de 16 ans : exercices les plus simples, technique d'abord ; 16-17 ans : pas au-delà d'intermédiaire ;
+    - 60 ans et plus : pas les exercices durs pour les articulations ; 75 ans et plus : les plus simples ;
+    - IMC de 30 ou plus : pas de sauts ni d'appuis durs pour les articulations, poids du corps en version accessible. */
 export function capacityOf(p) {
-  let cap = { new: 1, mid: 2, adv: 3 }[p.level] || 1;
-  if (p.age >= 60) cap = Math.min(cap, 2);
-  return { cap, gentle: p.age >= 60 || (p.age >= 45 && p.level === 'new') };
+  const a = +p?.age || 0;
+  let cap = { new: 1, mid: 2, adv: 3 }[p?.level] || 1;
+  if (a && a < 16) cap = 1; else if (a && a < 18) cap = Math.min(cap, 2);
+  if (a >= 75) cap = 1; else if (a >= 60) cap = Math.min(cap, 2);
+  const kg = +p?.weight || [...(S.weights || [])].sort((x, y) => x.date.localeCompare(y.date)).pop()?.kg || 0;
+  const bmi = p?.height && kg ? kg / (p.height / 100) ** 2 : 0;
+  const heavy = bmi >= 30;
+  return { cap, gentle: a >= 60 || (a >= 45 && p?.level === 'new') || (a > 0 && a < 16) || heavy, young: a > 0 && a < 18, kid: a > 0 && a < 16, senior: a >= 65, heavy, bmi };
 }
 
 /* ---------- Variantes : du plus facile au plus dur, pour un même mouvement ----------
@@ -806,11 +818,11 @@ export function nutritionAdviceBase() {
 /** Évolution de chaque exercice : charge de la 1re séance → charge prescrite aujourd'hui. */
 export function progressList() {
   const first = new Map<any, any>();
-  for (const s of S.sessions) for (const r of s.results) if (r.w && !first.has(norm(r.name))) first.set(norm(r.name), r.w);
+  for (const s of S.sessions) for (const r of s.results) if (r.w > 0 && !first.has(norm(r.name))) first.set(norm(r.name), r.w);   // assistance (charge négative) : hors liste
   const seen = new Set<any>(), out = [];
   for (const t of S.templates) for (const x of t.exercises) {
     const n = norm(x.name);
-    if (seen.has(n) || !first.has(n) || !x.w) continue;
+    if (seen.has(n) || !first.has(n) || !(x.w > 0)) continue;
     seen.add(n);
     out.push({ name: x.name, from: first.get(n), to: x.w });
   }

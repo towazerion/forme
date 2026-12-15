@@ -63,7 +63,7 @@ export const obSay = {
 };
 /** Place du cardio : celle choisie, sinon une proposition selon l'objectif (perdre du gras ou rester en forme : en complément). */
 export const obCardio = (d) => d.cardio || (d.goal === 'fat' || d.goal === 'fit' ? 'add' : 'none');
-export const obProfile = (d) => ({ goal: d.goal, sex: d.sex, age: d.age, height: d.height, level: d.level, equip: d.equip, days: d.days, minutes: d.minutes, daily: d.daily,
+export const obProfile = (d) => ({ goal: d.goal, sex: d.sex, age: d.age, height: d.height, weight: d.weight, level: d.level, equip: d.equip, days: d.days, minutes: d.minutes, daily: d.daily,
   cardio: obCardio(d), cardioAct: d.cardioAct, cardioLv: d.cardioLv, cardioDays: d.cardioDays });
 export function obChoice(key, val, cur, html) { return `<button class="ob-choice ${cur === val ? 'on' : ''}" data-action="ob-set" data-k="${key}" data-v="${esc(val)}">${html}${cur === val ? `<span class="ob-tick">${ic('check')}</span>` : ''}</button>`; }
 /** À la butée des calories : rappeler qu'on peut toujours régler ses calories à la main (Profil › Mon plan, sans limite). */
@@ -447,6 +447,7 @@ export const ACTIONS = {
   'measure-del': () => { S.measures = S.measures.filter((m) => m.date !== dk()); save(); closeSheet(); render(); toast('Mesure supprimée'); },
   'measure-key': (el) => { UI.mKey = el.dataset.k; render(); },
   ptab: (el) => { UI.pTab = el.dataset.t; buzz(6); render(true); },
+  recap: (el) => { UI.recap = el.dataset.k; buzz(6); render(); },   // bilan : semaine ou mois (v0.9.58)
   'snacks-open': () => openSnacks(),
   // Activités en plus du programme (Nutrition)
   'act-add': () => openActivity(),
@@ -909,6 +910,7 @@ export function boot() {
       if (k === 'fx') { S.settings.fx = val === '1'; save(); return ambient(); }
       if (k === 'advanced') { S.settings.advanced = val === '1'; save(); toast(val === '1' ? 'Mode avancé activé' : 'Mode avancé coupé'); return; }
       S.settings[k] = k === 'sound' || k === 'notif' || k === 'voice' ? val === '1' : Math.max(1, num(val) || 1);
+      if (k === 'perWeek' && S.settings.perWeek > 7) { S.settings.perWeek = 7; t.value = '7'; }   // v0.9.58 : 7 jours au plus
       if (k === 'kcal') S.settings.kcalSince = dk();
       return save();
     }

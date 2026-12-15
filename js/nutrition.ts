@@ -366,7 +366,7 @@ VIEWS.food = () => {
         ${meals.some((m) => m.c != null) ? `<div class="macro-line"><span><i class="mdot c"></i>Gluc. <b>${carbOf(day)}</b> g</span><span><i class="mdot f"></i>Lip. <b>${fatOf(day)}</b> g</span></div>` : ''}
       </div>
     </div>
-    ${extra ? `<p class="small muted act-line">${ic('activity')}<span>Objectif du jour : ${st.kcal.toLocaleString('fr-FR')} + <b>${extra}</b> kcal d'activité</span></p>` : ''}
+    ${extra ? `<p class="small muted act-line">${ic('activity')}<span>Objectif du jour : ${(goal - extra).toLocaleString('fr-FR')} + <b>${extra}</b> kcal d'activité</span></p>` : ''}
     <div class="food-acts">
       <button class="primary big with-ic grow" data-action="meal-add">${ic('plus')}Ajouter un repas</button>
       <button class="tinted big with-ic act-btn" data-action="act-add" aria-label="Ajouter une activité sportive en plus du programme">${ic('activity')}Sport</button>
@@ -380,7 +380,7 @@ VIEWS.food = () => {
         ${ms.map((m) => `<button class="meal-row" data-action="meal-edit" data-id="${m.id}" aria-label="${esc(m.name)}, ${m.kcal} kcal : modifier ou supprimer"><span class="grow"><b>${esc(m.name)}</b>${mealQty(m) ? ` <span class="pill">${mealQty(m)}</span>` : ''}${m.p ? `<br><span class="small muted">${m.p} g de protéines</span>` : ''}</span>
           <span class="meal-kcal">${m.kcal}<small>kcal</small></span>${ic('chevR', 'chev')}</button>`).join('')}</div>`;
     }).join('')}</div>` : ''}
-    <div class="quick-rate"><span class="small muted">Sans tout noter, ta journée${!v && status ? ` <span class="nowrap-txt">(repas : ${{ ok: 'atteint', mid: 'presque' }[status] || ''})</span>` : ''} :</span>
+    <div class="quick-rate"><span class="small muted">Sans tout noter, ta journée${!v && status ? ` <span class="nowrap-txt">(repas : ${{ ok: 'atteint', mid: 'presque', no: 'non atteint' }[status] || ''})</span>` : ''} :</span>
       <div class="seg mini">${opt('ok', 'Atteint', 'check')}${opt('mid', 'Presque', 'minus')}${opt('no', 'Non', 'x')}</div></div>
     ${(GOALS[S.settings.goal] || GOALS.muscle).dir > 0 ? `<button class="snack-btn ${v === 'mid' || v === 'no' || status === 'mid' ? 'need' : ''}" data-action="snacks-open">${ic('bulb')}<span class="grow">${v === 'mid' || v === 'no' || status === 'mid' ? 'Il te manque des calories ? Idées de collations' : 'Idées de collations pour atteindre tes calories'}</span>${ic('chevR', 'chev')}</button>`
       : `<p class="small muted" style="margin-top:10px">${S.settings.goal === 'fat' ? `Vise d'abord tes ${S.settings.protein} g de protéines : elles calent et protègent le muscle.` : 'Des repas réguliers et assez de protéines : le reste suit.'}</p>`}

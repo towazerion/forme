@@ -145,7 +145,7 @@ export function periodStats(from, to) {
   };
 }
 export const monthStart = (k = dk()) => `${k.slice(0, 7)}-01`;
-export function monthCard() {
+export function monthCard(seg = '') {
   const today = dk(), ms = monthStart(today);
   const prevStart = monthStart(addDays(ms, -1)), prevSame = addDays(prevStart, daysBetween(ms, today));
   const a = periodStats(ms, today), b = periodStats(prevStart, [prevSame, addDays(ms, -1)].sort()[0]);
@@ -153,7 +153,8 @@ export function monthCard() {
   const name = fromKey(today).toLocaleDateString('fr-FR', { month: 'long' });
   const total = S.sessions.length, allVol = S.sessions.reduce((t, s) => t + sessionVolume(s), 0);
   return `<div class="card">
-    <div class="row between" style="margin-bottom:12px"><h2>${name[0].toUpperCase() + name.slice(1)}</h2><span class="small muted">vs ${fromKey(prevStart).toLocaleDateString('fr-FR', { month: 'long' })} à date</span></div>
+    <div class="row between recap-head"><h2>Bilan</h2>${seg}</div>
+    <p class="small muted recap-sub">${name[0].toUpperCase() + name.slice(1)}, comparé au même moment en ${fromKey(prevStart).toLocaleDateString('fr-FR', { month: 'long' })}</p>
     <div class="stats">
       <div class="stat"><b>${a.n}</b><span>séances ${delta(a.n, b.n)}</span></div>
       <div class="stat"><b>${a.min >= 60 ? `${Math.floor(a.min / 60)}<small>h</small>${z2(a.min % 60)}` : `${a.min}<small>min</small>`}</b><span>d'entraînement ${delta(a.min, b.min)}</span></div>
@@ -178,8 +179,8 @@ export const BADGES = [
   { id: 't500', ic: 'up', name: 'Demi-millier', desc: '500 t soulevées au total', v: () => S.sessions.reduce((t, s) => t + sessionVolume(s), 0) / 1000, goal: 500 },
   { id: 'r1', ic: 'trophy', name: 'Premier record', desc: 'Bats un record', v: () => S.sessions.reduce((t, s) => t + sessionRecords(s), 0), goal: 1 },
   { id: 'r25', ic: 'trophy', name: 'Chasseur', desc: '25 records battus', v: () => S.sessions.reduce((t, s) => t + sessionRecords(s), 0), goal: 25 },
-  { id: 'w4', ic: 'flame', name: 'Un mois carré', desc: '4 semaines d\'affilée à ton objectif', v: () => weekStreak(), goal: 4 },
-  { id: 'w12', ic: 'flame', name: 'Trimestre de fer', desc: '12 semaines d\'affilée à ton objectif', v: () => weekStreak(), goal: 12 },
+  { id: 'w4', ic: 'flame', name: 'Un mois carré', desc: '4 semaines d\'affilée à ton objectif', v: () => streak().best, goal: 4 },   // v0.9.58 : un badge gagné le reste
+  { id: 'w12', ic: 'flame', name: 'Trimestre de fer', desc: '12 semaines d\'affilée à ton objectif', v: () => streak().best, goal: 12 },
   { id: 'big', ic: 'zap', name: 'Grosse séance', desc: '5 t soulevées en une séance', v: () => Math.max(0, ...S.sessions.map(sessionVolume)) / 1000, goal: 5 },
   { id: 'c1', ic: 'heart', name: 'Premier souffle', desc: 'Termine ta première séance de cardio', v: () => S.sessions.filter((s) => s.cardio).length, goal: 1 },
   { id: 'c10h', ic: 'heart', name: 'Dix heures de cardio', desc: '10 h de séances cardio au total', v: () => S.sessions.reduce((t, s) => t + (s.cardio ? s.duration || 0 : 0), 0) / 3600, goal: 10 },

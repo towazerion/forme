@@ -1,6 +1,6 @@
 import { cardioGroups, cardioSummaryView, cardioView, isCardio, startCardio } from './cardio.ts';
 import { careAdjust, careHint, careNote, recovLeft } from './care.ts';
-import { $, MUSCLES, S, U, UI, addDays, barOf, bodySvg, daysBetween, dk, esc, fmtDate, fold, fromKg, groupOf, kg, muscleBadge, nearLoads, newExercise, nextTemplate, norm, plateTxt, platesFor, platesHTML, round1, save, stagnation, tplById, uid, variantOf, warmupSets, weekStart } from './core.ts';
+import { $, MUSCLES, S, U, UI, addDays, barOf, barW, bodySvg, daysBetween, dk, esc, fmtDate, fold, fromKg, groupOf, kg, muscleBadge, nearLoads, newExercise, nextTemplate, norm, plateTxt, platesFor, platesHTML, round1, save, stagnation, tplById, uid, variantOf, warmupSets, weekStart } from './core.ts';
 import { cycleGentle } from './cycle.ts';
 import { postMoment } from './feedlife.ts';
 import { SHORT_N } from './feel.ts';
@@ -9,7 +9,7 @@ import { backupCard, backupDue, glassSlot, lumi } from './home.ts';
 import { LV_NAMES, levelBest, levelForFriends, levelGainHTML, levelKeep, levelState, onlineLevel } from './level.ts';
 import { mamaHold, mamaNote, mamaReset, mamaSoft, postOf, pregInfo } from './mama.ts';
 import { periodAt, periodDone, periodHint, periodItem, periodNext, periodNote } from './period.ts';
-import { suggestWeight } from './plan.ts';
+import { LEVELS, levelUpApply, suggestWeight } from './plan.ts';
 import { ACT_MIN, RANK_TIERS, emblem, perWeekOf, weekLog } from './rank.ts';
 import { render } from './render.ts';
 import { checkChallenges } from './social.ts';
@@ -157,12 +157,13 @@ export function startSession(tplId, { soft = false, tpl = null, short = false }:
   const mama = !soft && mamaSoft(), reset = mamaReset(), back = !mama && !reset ? comeback() : null, fewer = soft || mama || back?.minus;
   const deload = !soft && !mama && !reset && !back && deloadOn();   // semaine de décharge (mode avancé) : une série de moins, charges à 90 %
   const recov = !deload && !reset && !back && recovLeft() > 0;   // v0.9.44 · retour de maladie : comme une décharge, le temps de 2 séances
-  const lift = (x) => !!(x.w && !x.bw);   // reprise : même en version douce ou courte, jamais plus lourd que la séance normale
+  const lift = (x) => !!(x.w && !x.bw);
+  const lowW = (x) => Math.min(x.w, Math.max(x.inc || 1, barW(barOf(x.name))));   // jamais sous la barre vide (ni au-dessus de la charge d'avant)   // reprise : même en version douce ou courte, jamais plus lourd que la séance normale
   S.active = {
     id: uid(), tplId: t.id, name: t.name, date: dk(), start: Date.now(), soft, short, mama, reset, back, deload, recov,
     items: (short ? t.exercises.slice(0, SHORT_N) : t.exercises).map((x) => ({ name: x.name, sets: fewer || deload || recov ? Math.max(1, x.sets - 1) : x.sets, prog: x.prog,
-      ...(deload || recov ? { base: x.w } : {}), reps: x.reps, min: x.min ?? x.reps, max: x.max ?? x.reps, fails: x.fails || 0, tech: x.tech, ss: x.ss, uni: uniOf(x),
-      w: (deload || recov) && lift(x) ? Math.max(x.inc || 1, roundTo(x.w * 0.9, x.inc || 1)) : reset && lift(x) ? Math.max(x.inc || 1, roundTo(x.w * 0.7, x.inc || 1)) : back && lift(x) ? Math.max(x.inc || 1, roundTo(x.w * back.f, x.inc || 1)) : x.w,
+      ...(deload || recov ? { base: x.w } : {}), reps: x.reps, min: x.min ?? x.reps, max: x.max ?? x.reps, fails: x.fails || 0, limit: x.limit, tech: x.tech, ss: x.ss, uni: uniOf(x),
+      w: (deload || recov) && lift(x) ? Math.max(lowW(x), roundTo(x.w * 0.9, x.inc || 1)) : reset && lift(x) ? Math.max(lowW(x), roundTo(x.w * 0.7, x.inc || 1)) : back && lift(x) ? Math.max(lowW(x), roundTo(x.w * back.f, x.inc || 1)) : x.w,
       ...(back && lift(x) ? { back: x.w } : {}), inc: x.inc, rest: x.rest, note: x.note, bw: !!x.bw, setsDone: 0, outcome: null, actual: null })),
   };
   // v0.9.45 · cycle de 8 ou 12 semaines : reps et charge des exercices de base selon le bloc (js/period.ts)
@@ -435,7 +436,8 @@ export function nextPrescription(it) {
   if (it.gentle && it.outcome === 'fail') { p.kind = 'gentle'; return p; }
   // v0.9.41 · reps en réserve notées : « à la limite » (0 à la dernière) on consolide ; 3 ou plus partout, on avance plus vite
   const rirs = (it.log || []).map((l) => l.rir).filter((v) => v != null), lastRir = [...(it.log || [])].reverse().find((l) => l.rir != null)?.rir;
-  if (it.outcome === 'done' && rirs.length && lastRir === 0 && it.prog !== 'linear') { p.fails = 0; p.kind = 'limit'; return p; }
+  // v0.9.58 : une seule séance de consolidation (it.limit : la précédente l'était déjà), et seulement avant une montée de charge
+  if (it.outcome === 'done' && rirs.length && lastRir === 0 && it.prog !== 'linear' && !it.limit && it.w && it.reps + 1 > hi) { p.fails = 0; p.kind = 'limit'; p.limit = true; return p; }
   const roomy = it.outcome === 'done' && rirs.length > 0 && rirs.length >= Math.min(2, it.log.length) && Math.min(...rirs) >= 3;
   // linéaire : +1 palier à chaque réussite (+2 s'il restait de la marge partout)
   if (it.prog === 'linear' && it.w && (it.outcome === 'done' || it.outcome === 'easy')) { p.fails = 0; if (it.hold) { p.kind = 'hold'; return p; } p.w = round1(it.w + (roomy ? 2 : 1) * it.inc); p.kind = 'weight'; if (roomy) p.why = 'rir'; return p; }
@@ -445,12 +447,24 @@ export function nextPrescription(it) {
     const got = it.outcome === 'easy' ? Math.max(it.reps + 1, it.actual ?? it.reps) : it.reps + (roomy ? 2 : 1);
     if (got > hi && it.w && it.hold) { p.reps = hi; p.kind = 'hold'; }   // grossesse : la charge ne monte plus
     else if (got > hi && it.w) { p.w = round1(it.w + it.inc); p.reps = lo; p.kind = 'weight'; }
-    else if (got > hi && it.bw) { const cap = hi >= 30 ? 120 : 30, step = hi >= 30 ? 10 : 2; p.min = Math.min(cap - (hi - lo), lo + step); p.max = Math.min(cap, hi + step); p.reps = p.min; p.kind = 'range'; }  // poids du corps : la fourchette monte
+    else if (got > hi && it.bw) {
+      // poids du corps : la fourchette monte (secondes : +5 s, jusqu'à 120 s ; reps : +2, jusqu'à 30, puis la variante plus dure est proposée)
+      const secs = /secondes/i.test(it.name || ''), cap = secs ? 120 : 30, step = secs ? 5 : 2;
+      if (hi >= cap) { p.reps = hi; p.kind = 'max'; p.harder = variantOf(it.name, 1) || null; }
+      else { p.min = Math.min(cap - (hi - lo), lo + step); p.max = Math.min(cap, hi + step); p.reps = Math.min(p.max, Math.max(p.min, got)); p.kind = 'range'; }
+    }
     else if (got > hi) { p.reps = hi; p.kind = 'max'; }  // sans charge : on reste au max, à toi de monter la poulie
     else { p.reps = got; p.kind = 'reps'; }
   } else if (it.outcome === 'fail') {
     p.fails += 1;
-    if (p.fails >= 2 && it.w) { p.w = it.w > 0 ? Math.max(it.inc, roundTo(it.w * 0.9, it.inc)) : round1(it.w - Math.max(it.inc || 2.5, roundTo(-it.w * 0.1, it.inc || 2.5))); p.reps = lo; p.fails = 0; p.kind = 'deload'; }   // assistance : on en remet un peu
+    if (p.fails >= 2 && it.w) {
+      // au moins un palier de moins, jamais sous la barre vide ; assistance (charge négative) : on en remet un peu
+      const floor = Math.max(it.inc || 1, barW(barOf(it.name)));
+      p.w = it.w > 0 ? Math.max(floor, Math.min(round1(it.w - (it.inc || 1)), roundTo(it.w * 0.9, it.inc || 1))) : round1(it.w - Math.max(it.inc || 2.5, roundTo(-it.w * 0.1, it.inc || 2.5)));
+      if (p.w >= it.w) { p.w = it.w; p.reps = Math.max(1, lo - 2); p.min = Math.max(1, lo - 2); p.max = hi; p.easier = variantOf(it.name, -1) || null; }   // déjà au plus léger : moins de reps
+      else p.reps = lo;
+      p.fails = 0; p.kind = 'deload';
+    }
     else p.kind = 'retry';
   }
   return p;
@@ -479,6 +493,7 @@ export function finishSession() {
     // v0.9.47 : hors mode avancé, la progression choisie (linéaire, manuelle) est ignorée mais gardée
     const p = nextPrescription({ ...it, prog: S.settings.advanced ? it.prog : undefined, soft: !!a.soft, dlw: !!a.deload || !!a.recov, gentle, hold, ...(it.pz ? { pw: periodNext(it) } : {}) });
     // reprise : si la charge allégée passe, on remonte d'un coup vers celle d'avant (+15 points, sans la dépasser)
+    if (it.back && ['soft', 'manual', 'gentle', 'hold', 'limit', 'same'].includes(p.kind)) p.w = it.back;   // v0.9.58 : la charge d'avant reste celle du programme
     if (it.back && a.back && (it.outcome === 'done' || it.outcome === 'easy')) {
       const up = Math.min(it.back, roundTo(it.back * Math.min(1, a.back.f + 0.15), it.inc || 1));
       if (up > p.w) Object.assign(p, { w: up, reps: it.reps, kind: 'weight' });   // la charge remonte : les reps restent celles d'aujourd'hui
@@ -487,7 +502,7 @@ export function finishSession() {
     const was = bestE1rm(it.name), now = e1rm(it);
     if (was && now && now > was + 0.05) strength.push({ name: it.name, from: was, to: now });
     if (it.outcome !== 'skip') {
-      for (const t of S.templates) for (const x of t.exercises) if (norm(x.name) === norm(it.name)) { x.w = p.w; x.reps = p.reps; x.fails = p.fails; if (p.max) { x.min = p.min; x.max = p.max; } }
+      for (const t of S.templates) for (const x of t.exercises) if (norm(x.name) === norm(it.name)) { x.w = p.w; x.reps = p.reps; x.fails = p.fails; x.limit = p.limit || undefined; if (p.max) { x.min = p.min; x.max = p.max; } }
       // exercices hors programme (remplacements) : on garde leur progression pour la prochaine fois
       S.library = S.library || {};
       S.library[norm(it.name)] = { w: p.w, reps: p.reps, min: p.min ?? it.min, max: p.max ?? it.max, inc: it.inc, fails: p.fails, bw: !!it.bw };
@@ -520,6 +535,7 @@ export function finishSession() {
   save();
   const promo = levelKeep(); save();   // niveau de force sur 3 mois (js/level.ts)
   const lvAfter = levelState().t, lvAgain = lvAfter <= lvBest;
+  const stage = levelUpApply(); if (stage) save();   // v0.9.58 : débutant → intermédiaire → confirmé (js/plan.ts)
   const badges = earnedBadges().filter((id) => !badgesBefore.includes(id));
   UI.summary = { free: !!a.free, name: a.name, date: a.date, changes, records, strength, badges, results, duration: sessionDuration(a), next: nextTemplate()?.name, lvBefore, lvAfter, lvAgain };
   onlineAfterSession(S.sessions[S.sessions.length - 1]);   // amis, défis en ligne (js/friends.ts)
@@ -528,7 +544,7 @@ export function finishSession() {
   else if (!promo) { buzz([40, 50, 80]); beep(784, 0.1, 0.18); setTimeout(() => beep(1047, 0.22, 0.18), 120); }
   render(true, 'zoom');
   // Fêtes après le récap : promotion, puis palier de série
-  setTimeout(() => { if (promo) celebrateLevel(lvBefore, lvAfter, lvAgain); streakAfter(streakBefore); checkChallenges(); }, 650);
+  setTimeout(() => { if (promo) celebrateLevel(lvBefore, lvAfter, lvAgain); if (stage) celebrateStage(stage); streakAfter(streakBefore); checkChallenges(); }, 650);
 }
 
 /* ---------- Récap de fin de séance : la récompense ----------
@@ -661,6 +677,16 @@ export function celebrateLevel(from, to, again = false) {
 export function levelAfter() {
   const before = S.settings.lvl?.t ?? -1, best = levelBest();
   if (levelKeep()) { save(); const t = levelState().t; celebrateLevel(before, t, t <= best); }
+}
+/** Passage au niveau d'entraînement suivant (v0.9.58). */
+export function celebrateStage(st) {
+  const to = LEVELS[st.to]?.name || st.to;
+  celebrate({
+    color: '#30d158', confetti: ['#30d158', '#64d2ff', '#ffffff', '#ffd60a'],
+    art: `<div class="cel-flame">${ic('trophy')}</div>`,
+    eyebrow: 'Nouveau palier', title: to,
+    sub: `${st.to === 'adv' ? '2 ans de régularité et une vraie force : ' : '6 mois de régularité et des progrès nets : '}${st.rebuilt ? 'ton programme passe au niveau ' + to.toLowerCase() + ', tes charges sont gardées.' : 'plus de séries dans ton programme, tes exercices sont gardés.'}<br>Tu peux changer de niveau dans Profil › Mon plan.`,
+  });
 }
 export function celebrateStreak(n) {
   celebrate({

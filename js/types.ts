@@ -49,6 +49,7 @@ export interface UiState {
   openX?: any;
   otherBackup?: any;
   pTab?: any;
+  recap?: 'week' | 'month';   // bilan de Progrès › Activité (v0.9.58)
   pastCh?: any;
   pendingLink?: any;
   feedSrc?: string;        // fil : 'friends', 'follow' ou 'discover' (js/public.ts)
@@ -142,6 +143,7 @@ export interface Settings {
   kcalSince: string;
   seasonStart: string;
   rankPauses?: { s: string, e?: string, care?: boolean }[];   // pauses de la série (blessure, maladie, vacances)
+  levelUps?: { date: string, from: string, to: string, rebuilt?: boolean }[];   // passages de niveau automatiques (js/plan.ts, v0.9.58)
   lvl?: { t: number, best?: number, f?: Record<string, number> };   // niveau de force du jour et meilleur atteint (js/level.ts)
   lvlShow?: 'none' | 'friends' | 'all';   // qui voit le niveau (rien tant que pas choisi)
   oldRank?: number;   // meilleur rang d'avant la v0.9.55, gardé en badge (-1 : aucun)

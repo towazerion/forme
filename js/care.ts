@@ -104,7 +104,7 @@ export function careAdjust(items, zones = careZones()) {
     taken.add(norm(alt));
     const st = exerciseSetup(alt), cz = careLoad(alt, zones).hit;
     out.push({ ...it, name: alt, w: st.w, reps: st.reps, min: st.min, max: st.max, inc: st.inc, fails: st.fails, bw: !!st.bw, note: cueOf(alt), orig: it.name,
-      tech: undefined, ss: undefined, prog: undefined, base: undefined, back: undefined, ...(cz.length ? { cz } : {}) });
+      tech: undefined, ss: undefined, prog: undefined, base: undefined, back: undefined, pz: undefined, prir: undefined, br: undefined, pw: undefined, ...(cz.length ? { cz } : {}) });
     changes.push({ from: it.name, to: alt });
   }
   return { items: out, changes };

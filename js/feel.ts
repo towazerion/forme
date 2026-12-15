@@ -1,6 +1,6 @@
 import { RECOV_N, ZONES, careZones, sickLong, sickOn } from './care.ts';
 import { $, UI, dk, esc, fmtDate, save, tplById } from './core.ts';
-import { openActivity } from './nutrition.ts';
+import { openActivity, refreshActivity } from './nutrition.ts';
 import { pauseCap, pauseLeft, pauseOn, pauseSet } from './rank.ts';
 import { render } from './render.ts';
 import { startSession } from './session.ts';
@@ -99,7 +99,7 @@ export const ACTIONS_FEEL = {
     const v = el.dataset.v, tpl = UI.feel.tpl;
     if (v === 'rest') {
       closeSheet();
-      setTimeout(() => { UI.foodDay = null; openActivity(null, true); Object.assign(UI.act, { sport: 'walk', min: 15, int: 'easy' });   // sous les 20 min : un jour de repos ne devient pas une séance, sauf si on marche plus refreshActivity();
+      setTimeout(() => { UI.foodDay = null; openActivity(null, true); Object.assign(UI.act, { sport: 'walk', min: 15, int: 'easy' }); refreshActivity();   // sous les 20 min : un jour de repos ne devient pas une séance, sauf si on marche plus
         const b = document.querySelector('#sheet-body .act-sheet'); if (b) b.insertAdjacentHTML('afterbegin', '<p class="small muted feel-rest">Ou ferme cette fiche : un jour de repos, c\'est aussi avancer.</p>'); }, 380);
       return;
     }

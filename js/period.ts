@@ -73,6 +73,7 @@ export function periodItem(x, at = periodAt()) {
 }
 /** Après la séance : la charge du programme suit la force (au plus 2 paliers d'un coup, jamais en dessous). */
 export function periodNext(it) {
+  if (it.base == null || !it.br) return it.w;   // exercice remplacé en cours de cycle : rien à suivre
   const E = Math.max(periodE(it) || 0, perfE({ ...it, outcome: it.outcome }) || 0), inc = it.inc || 2.5;
   const w = roundTo(E / (1 + (it.br + 2) / 30), inc);
   return Math.max(it.base, Math.min(it.base + 2 * inc, w));
