@@ -3,7 +3,7 @@ import { ACTIONS_AMIS, addSessionPhoto } from './amis.ts';
 import { CARDIO, CARDIO_LV, CARDIO_MODES, TRACKS, cardioPlan, cardioSplit, cardioTemplate, cdGo, cdPause, cdSkip, cdStop, clampStage, finishCardio, setTrack, stageLabel, stageMinutes, stageTxt, startStage, timelineHTML, tplDuration, tplReady, trackBlocks, trackOf } from './cardio.ts';
 import { ACTIONS_CARDS, cardChange, openCard } from './cards.ts';
 import { ACTIONS_CARE } from './care.ts';
-import { CLOUD, CloudError, cloudMsg, cloudOn, cloudPushScores, cloudPushSummary, cloudState, cloudUser } from './cloud.ts';
+import { CLOUD, CloudError, cloudMsg, cloudOn, cloudPushScores, cloudPushSummary, cloudState, cloudUser, resetOnline } from './cloud.ts';
 import { ACTIONS_CLUBS } from './clubs.ts';
 import { $, APP_VERSION, CATALOG, E, KEY, MODELS, PLATES, PLATES_LB, RESTORED, S, U, UI, actsOf, addDays, capacityOf, convertLoads, daysBetween, defaults, dk, esc, exListHTML, exerciseSetup, fday, fmtDate, foodStatus, forgetLocal, gear, groupOf, kg, load, mealsOf, muscleBadge, newExercise, norm, num, openExPicker, openGear, openPlates, platesList, round1, save, setS, tplById, uid, variantOf, weightStatus } from './core.ts';
 import { ACTIONS_CYCLE, CY, cyPeriods, cyc } from './cycle.ts';
@@ -26,7 +26,7 @@ import { countUp, render } from './render.ts';
 import { CELEB, chainOf, closeCeleb, finishSession, groupsTxt, levelAfter, logOutcome, openMemo, openSetEdit, recovery, roundTo, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, tplFatigue, uniOf } from './session.ts';
 import { downloadReminders, remindCfg, xSummary } from './settings.ts';
 import { shareSend, shareSession } from './share.ts';
-import { ACTIONS_SOCIAL, handleIncoming, incomingFromUrl } from './social.ts';
+import { ACTIONS_SOCIAL, handleIncoming, incomingFromUrl, social } from './social.ts';
 import { openMuscle } from './stats.ts';
 import { cloudWipeData, photoForget, photoSync } from './sync.ts';
 import { SH, applyTheme, buzz, closeSheet, ic, keepAwake, openChoices, openStepper, renderStep, shiftTimer, showSheet, startRest, stopTimer, toast } from './ui.ts';
@@ -752,9 +752,21 @@ export const ACTIONS = {
   import: () => $('#import-file').click(),
   reset: async () => {
     const acct = !!cloudUser();
-    if (!confirm(acct ? 'Effacer TOUTES tes données, photos comprises, sur ce téléphone ET sur ton compte (tes autres appareils aussi) ? Action irréversible. Ton compte et tes amis restent.' : 'Effacer TOUTES tes données, photos comprises ? Action irréversible.')) return;
-    if (acct) { try { await cloudWipeData(); } catch (e) { toast(`Connexion nécessaire pour effacer aussi ton compte (${cloudMsg(e)})`); return; } }
-    forgetLocal(); setS(defaults()); save(); await PDB.clear().catch(() => {}); setPhotos([]); UI.tab = 'home'; render(true); renderOnboard(); toast('Données effacées');
+    if (!confirm(acct
+      ? 'Repartir de zéro ? Tes séances, repas, mesures et photos seront effacés sur ce téléphone ET sur ton compte (tes autres appareils aussi). Action irréversible.\n\nRestent : ton compte, ton profil, tes amis et tes clubs. Tu quittes les défis en cours (ton score n\'y retombera pas à zéro).'
+      : 'Effacer TOUTES tes données, photos comprises ? Action irréversible.')) return;
+    // v0.9.62 : les anciennes publications du fil, au choix
+    const pubs = acct && confirm('Tes anciennes publications du fil (séances, records, badges, photos) restent visibles par tes amis.\n\nOK : les effacer aussi · Annuler : les garder');
+    let left = [];
+    if (acct) {
+      try {
+        left = await resetOnline(pubs);
+        await cloudWipeData();
+      } catch (e) { toast(`Connexion nécessaire pour effacer aussi ton compte (${cloudMsg(e)})`); return; }
+    }
+    forgetLocal(); setS(defaults());
+    if (left.length) social().chLeft = Object.fromEntries(left.map((id) => [id, dk()]));   // défis de club quittés : pas de réinscription d'office
+    save(); await PDB.clear().catch(() => {}); setPhotos([]); UI.tab = 'home'; render(true); renderOnboard(); toast('Données effacées');
   },
 };
 

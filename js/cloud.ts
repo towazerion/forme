@@ -378,3 +378,29 @@ export function cloudBoot() {
   if (cloudUser()) cloudPushSummary();
   return true;
 }
+
+/**
+ * v0.9.62 · « Effacer » avec un compte : je quitte les défis encore en cours (mon score n'y retombe pas à zéro
+ * pour les autres) et, si je le choisis, mes publications du fil disparaissent (photos comprises).
+ * Rend la liste des défis quittés.
+ */
+export async function resetOnline(pubs = false, today = dk()) {
+  const me = cloudUser()?.id;
+  if (!me) return [];
+  const [chs, members] = await Promise.all([cloudChallenges(), cloudMembers()]);
+  const open = new Set<string>((chs || []).filter((c) => c.e >= today).map((c) => c.id));
+  const left = [...new Set<string>((members || []).filter((m) => m.user_id === me && open.has(m.challenge_id)).map((m) => m.challenge_id))];
+  for (const id of left) await cloudRpc('leave_challenge', { p_id: id }).catch(() => {});
+  if (pubs) {
+    await feedPhotoWipe().catch(() => {});
+    try { await cloudRpc('delete_my_feed'); }
+    catch (e) {
+      // serveur pas encore à jour : une ligne à la fois (celles des séances)
+      const mine = await cloudGet('feed', `select=data&user_id=eq.${me}&limit=1000`).catch(() => []);
+      for (const u of new Set<string>((mine || []).map((x) => x.data?.u).filter(Boolean))) await cloudRpc('delete_event', { p_u: u }).catch(() => {});
+    }
+  }
+  const o = cloudState(); if (o.cache) { o.cache.feed = (o.cache.feed || []).filter((x) => !pubs || x.user_id !== me); cloudPut(o); }
+  o.queue = (o.queue || []).filter((q) => !String(q.key || '').startsWith('score:') && !String(q.key || '').startsWith('ev:')); cloudPut(o);
+  return left;
+}

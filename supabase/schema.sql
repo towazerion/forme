@@ -1581,3 +1581,14 @@ language sql stable security definer set search_path = '' as $$
       from public.feed f where f.user_id = p.id and f.data ->> 'v' = 'p' and f.kind in ('session', 'cardio') and f.created_at > now() - interval '30 days' order by f.created_at desc limit 20) t), '[]'::jsonb))
   from public.profiles p where p.id = p_user) end
 $$;
+
+-- v0.9.62 : « Effacer » (repartir de zéro en gardant son compte) : retirer d'un coup toutes mes lignes du fil.
+-- Les commentaires reçus sur ces lignes partent avec elles (on delete cascade) ; les photos sont retirées par l'app.
+create or replace function public.delete_my_feed() returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me();
+begin
+  delete from public.feed where user_id = me;
+end $$;
+revoke execute on function public.delete_my_feed() from public, anon, authenticated;
+grant execute on function public.delete_my_feed() to authenticated;

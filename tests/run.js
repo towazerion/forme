@@ -1850,6 +1850,27 @@ atest('connexion par code : session rangée à part, profil créé, résumé env
   T.save();
   expect([store.get(T.KEY).includes('acc1'), store.get(T.KEY).includes('ref1')], [false, false]);
 });
+atest('effacer avec un compte (v0.9.62) : défis en cours quittés, publications effacées au choix', async () => {
+  cloudConf();
+  store.set(T.CLOUD_STORE, JSON.stringify({ session: { access: 'a', refresh: 'r', exp: Date.now() + 3600e3, user: { id: 'u1' } }, queue: [] }));
+  const later = T.addDays(today, 10), past = T.addDays(today, -10);
+  const routes = {
+    '/rest/v1/challenges': () => [200, [{ id: 'enc1', e: later }, { id: 'fin1', e: past }, { id: 'club1', e: later, guild: 'g1' }]],
+    '/rest/v1/challenge_members': () => [200, [{ challenge_id: 'enc1', user_id: 'u1' }, { challenge_id: 'fin1', user_id: 'u1' }, { challenge_id: 'club1', user_id: 'u1' }, { challenge_id: 'enc1', user_id: 'u2' }]],
+    '/rest/v1/rpc/': () => [204, null],
+    '/storage/v1/object/list/': () => [200, []],
+  };
+  let log = fakeServer(routes);
+  const left = await T.resetOnline(false);
+  const rpc = (l) => l.filter((x) => x.u.startsWith('/rest/v1/rpc/')).map((x) => x.u.replace('/rest/v1/rpc/', '') + (x.body?.p_id ? ':' + x.body.p_id : ''));
+  expect([left.sort(), rpc(log)], [['club1', 'enc1'], ['leave_challenge:enc1', 'leave_challenge:club1']], 'défis en cours quittés, pas les finis ; le fil gardé');
+  log = fakeServer(routes);
+  await T.resetOnline(true);
+  expect(rpc(log).includes('delete_my_feed'), true, 'publications effacées si demandé');
+  T.setS(T.defaults()); T.social().chLeft = Object.fromEntries(left.map((id) => [id, today]));
+  const c = { guilds: [{ id: 'g1' }], challenges: [{ id: 'club1', guild: 'g1', t: 's', g: 10, s: past, e: later, n: 'Club' }] };
+  expect(T.joinClubChallenges(c, 'u1', today), 0, 'défi du club : pas de réinscription d\'office');
+});
 atest('jeton expiré : renouvelé une seule fois ; refusé : déconnexion propre', async () => {
   cloudConf();
   store.set(T.CLOUD_STORE, JSON.stringify({ session: { access: 'old', refresh: 'ref1', exp: Date.now() - 1000, user: { id: 'u1' } }, queue: [] }));
