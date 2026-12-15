@@ -254,31 +254,40 @@ export function sumPhotoHTML() {
 }
 
 /* ---------- L'onglet ---------- */
-/** « Ta semaine » (v0.9.48, compacte en v0.9.63) : place au classement, séries à deux, duel, en tuiles côte à côte.
-    Le détail s'ouvre d'un geste. */
-export function weekCard(c, me) {
-  const tiles = [], board = weekBoard(c);
+/** « Ta semaine » (v0.9.48) : place au classement, séries à deux, duel. Le détail s'ouvre d'un geste.
+    Depuis v0.9.64 en haut de l'onglet Défis ; le Fil ne garde qu'une alerte (weekAlert). */
+export function weekCard(c, me, duel = true) {   // duel : false dans Défis, qui montre déjà le duel en grand
+  const rows = [], board = weekBoard(c);
   if (board.length >= 2) {
     const i = Math.max(0, board.findIndex((r) => r.me)), r = board[i];
-    tiles.push(`<button class="card am-wk-t" data-action="am-board" aria-label="Classement de la semaine : ${i + 1}${i ? 'e' : 'er'} sur ${board.length}, ${r.done} séance${r.done > 1 ? 's' : ''} sur ${r.goal}">
-      <b class="am-wk-v">${i + 1}<sup>${i ? 'e' : 'er'}</sup><small>/${board.length}</small></b><small>${i === 0 ? 'tu mènes' : 'classement'}</small></button>`);
+    const sub = `${r.done} séance${r.done > 1 ? 's' : ''} sur ${r.goal} · ${i === 0 ? 'tu mènes' : `${esc(board[0].name)} mène`}`;
+    rows.push(`<button class="am-wk-row" data-action="am-board" aria-label="Classement de la semaine : ${i + 1}${i ? 'e' : 'er'} sur ${board.length}">
+      <span class="am-wk-pos">${i + 1}<sup>${i ? 'e' : 'er'}</sup></span><span class="grow"><b>sur ${board.length}</b><small>${sub}</small></span>
+      <span class="am-pod">${board.slice(0, 3).map((x) => avatar(x.id, x.name, x.me)).join('')}</span>${ic('chevR', 'chev')}</button>`);
   }
   const duos = duoList(c);
   if (duos.length) {
-    const best = duos[0], danger = duos.find((x) => x.d.danger);
-    const v = danger ? `${danger.d.left > 1 ? `${danger.d.left} j` : 'Auj.'}` : best.d.n > 0 ? `${best.d.n} sem.` : '0';
-    const sub = danger ? `série en danger` : best.d.n > 0 ? `avec ${esc(best.f.name)}${duos.filter((x) => x.d.n > 0).length > 1 ? ` +${duos.filter((x) => x.d.n > 0).length - 1}` : ''}` : 'séries à deux';
-    tiles.push(`<button class="card am-wk-t${danger ? ' warn' : ''}" data-action="am-duos" aria-label="Séries à deux${danger ? ` : série avec ${esc(danger.f.name)} en danger` : ''}">
-      <b class="am-wk-v">${ic('flame')}${v}</b><small>${sub}</small></button>`);
+    const on = duos.filter((x) => x.d.n > 0), danger = duos.find((x) => x.d.danger);
+    const sub = danger ? `<span class="am-warn">Série avec ${esc(danger.f.name)} en danger · ${danger.d.left > 1 ? `plus que ${danger.d.left} jours` : 'dernier jour'}</span>`
+      : on.length ? `${on.slice(0, 2).map((x) => `${esc(x.f.name)} ${x.d.n} semaine${x.d.n > 1 ? 's' : ''}`).join(' · ')}${on.length > 2 ? ` · +${on.length - 2}` : ''}`
+      : 'Bouclez votre semaine à deux pour lancer une série';
+    rows.push(`<button class="am-wk-row" data-action="am-duos">${ic('flame')}<span class="grow"><b>Séries à deux</b><small>${sub}</small></span>${ic('chevR', 'chev')}</button>`);
   }
-  const d = activeDuel();
+  const d = duel ? activeDuel() : null;
   if (d) {
     const st: any = challengeState(d), waiting = !Object.keys(d.peers || {}).length, oname = d.mine ? nameOf(d.x, c) : d.by || 'ton ami';
-    const when = st.soon ? 'lundi' : st.over ? (st.won ? 'gagné' : st.tie ? 'égalité' : 'fini') : st.left ? `${st.left} j` : 'dernier j.';
-    tiles.push(`<button class="card am-wk-t" data-action="ch-open" data-id="${esc(d.id)}" aria-label="Duel contre ${esc(oname)} : toi ${st.v} %, ${esc(oname)} ${waiting ? 'en attente' : `${st.other} %`}">
-      <b class="am-wk-v">${ic('swords')}${when}</b><small>contre ${esc(oname)}</small><span class="am-wk-bars"><span class="am-bar"><i style="width:${Math.min(100, st.v)}%"></i></span><span class="am-bar o"><i style="width:${waiting ? 0 : Math.min(100, st.other)}%"></i></span></span></button>`);
+    const when = st.soon ? 'commence lundi' : st.over ? (st.won ? 'gagné' : st.tie ? 'égalité' : 'terminé') : st.left ? `${st.left} jour${st.left > 1 ? 's' : ''}` : 'dernier jour';
+    rows.push(`<button class="am-wk-row" data-action="ch-open" data-id="${esc(d.id)}">${ic('swords')}<span class="grow"><b>Duel contre ${esc(oname)} · ${when}</b>
+      <span class="am-wk-bars" aria-label="Toi ${st.v} %, ${esc(oname)} ${waiting ? 'en attente' : `${st.other} %`}"><span class="am-bar"><i style="width:${Math.min(100, st.v)}%"></i></span><span class="am-bar o"><i style="width:${waiting ? 0 : Math.min(100, st.other)}%"></i></span></span></span>${ic('chevR', 'chev')}</button>`);
   }
-  return tiles.length ? `<div class="section-label am-wk-h">Ta semaine</div><div class="am-wk n${tiles.length}">${tiles.join('')}</div>` : '';
+  return rows.length ? `<div class="card am-wk"><div class="am-wk-h">Ta semaine</div>${rows.join('')}</div>` : '';
+}
+/** v0.9.64 · Dans le Fil : une seule ligne, et seulement quand une série à deux est en danger. */
+export function weekAlert(c) {
+  const danger = duoList(c).find((x) => x.d.danger);
+  if (!danger) return '';
+  return `<button class="card am-alert" data-action="am-duos">${ic('flame')}<span class="grow"><b>Série avec ${esc(danger.f.name)} en danger</b>
+    <small>${danger.d.left > 1 ? `Plus que ${danger.d.left} jours pour boucler votre semaine` : 'Dernier jour pour boucler votre semaine'}</small></span>${ic('chevR', 'chev')}</button>`;
 }
 /** Mes amis en ronds (v0.9.48) : vert = séance aujourd'hui, flamme = série à deux, orange = décroche. Un geste ouvre sa fiche. */
 export function friendsStrip(c, me) {
@@ -312,7 +321,7 @@ export function amisFeedHTML() {
   const shown = feed.slice(0, UI.feedAll ? 40 : 8);
   return `${req.length ? `<div class="card social-card">${req.map((f) => `<div class="fr-row req">${avatar(f.id, f.name)}<span class="grow"><b>${esc(f.name)}</b><small>veut être ton ami</small></span>
       <button class="primary mini" data-action="fr-accept" data-id="${f.id}">Accepter</button><button class="plain mini" data-action="fr-refuse" data-id="${f.id}" aria-label="Refuser la demande de ${esc(f.name)}">${ic('x')}</button></div>`).join('')}</div>` : ''}
-    ${weekCard(c, me)}
+    ${weekAlert(c)}
     ${friendsStrip(c, me)}
     ${feedChips()}
     ${feedSrc() !== 'friends' ? pubFeedHTML(c, me) : friendsOnly(c).length ? `<div class="section-label">Fil</div>${shown.length ? shown.map((e) => postCard(e, c, me)).join('') : '<div class="card"><p class="small muted center">Rien pour l\'instant. La prochaine séance de chacun apparaîtra ici.</p></div>'}
@@ -335,7 +344,7 @@ export function defisHTML(c, me) {
   const props = c ? duelProposals(c, me) : [], open = c ? openFriendChallenges(c, me) : [];
   const links = [...o.friends].sort((a, b) => (b.m28 || 0) - (a.m28 || 0));
   const cur = `${duel ? duelHTML(c, me, false) : ''}${active.length ? `<div class="card social-card am-chs">${active.map(challengeRow).join('')}</div>` : ''}`;
-  return `<div class="section-label">En cours</div>
+  return `${c ? weekCard(c, me, false) : ''}<div class="section-label">En cours</div>
     ${cur || '<div class="card social-card"><p class="small muted soc-note center">Aucun défi en cours. Lance-en un ci-dessous, seul ou avec tes amis.</p></div>'}
     ${past.length ? `<button class="plain mini soc-more" data-action="more" data-k="pastCh">${UI.pastCh ? 'Masquer' : 'Voir'} les défis terminés (${past.length})</button>${UI.pastCh ? `<div class="card social-card am-chs">${past.map(challengeRow).join('')}</div>` : ''}` : ''}
     ${props.length || open.length ? `<div class="section-label">À rejoindre</div><div class="card social-card">${duelPropsHTML(c, me)}${friendChallengeRows(open, c)}</div>` : ''}

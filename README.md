@@ -84,6 +84,7 @@ Un interrupteur dans Profil › Réglages › Général (allumé d'office si l'o
 - **Objectif de poids jamais coincé (v0.9.61)** : quand la durée raccourcie fait passer l'objectif au-delà de la limite de calories, le bouton qui revient vers le poids actuel reste actif ; seul celui qui s'en éloigne est bloqué.
 - **Repartir de zéro sans gêner ses amis (v0.9.62)** : « Effacer » (Profil › Données) garde le compte, le profil, les amis et les clubs, fait quitter les défis en cours (le score n'y retombe plus à zéro pour les autres, et les défis de club ne réinscrivent pas d'office), et demande s'il faut aussi effacer les anciennes publications du fil, photos comprises ; le message de confirmation dit ce qui reste en ligne.
 - **« Ta semaine » compacte (v0.9.63)** : dans le fil des amis, le classement, les séries à deux et le duel tiennent sur une rangée de tuiles au lieu de trois lignes ; un geste ouvre toujours le détail.
+- **« Ta semaine » dans Défis (v0.9.64)** : le classement et les séries à deux retrouvent leurs lignes lisibles, en haut de l'onglet Défis (le duel y est déjà en grand) ; le Fil commence par tes amis et n'affiche qu'une alerte quand une série à deux est en danger.
 
 ### Cardio (`js/cardio.ts`)
 Marche, course à pied, vélo, vélo elliptique, rameur et corde à sauter, guidés comme la muscu.

@@ -2291,9 +2291,12 @@ atest('onglet Amis : classement, séries, fil enrichi ; rien de privé', async (
   const board = T.weekBoard();
   expect(board.map((r) => [r.name, r.done, r.goal]), [['Tom', 2, 2], ['Toi', 0, 3]], 'Max (ancienne version) n\'y est pas');
   const html = T.VIEWS.friends();
-  expect(['Classement de la semaine', 'Séries à deux', 'Presse à cuisses', 'data-ph="u2/s9.jpg"', 'Costaud', 'Tu as réagi', 'Avec toi', 'am-invite', 'Inviter'].map((x) => html.includes(x)), Array(9).fill(true));
+  // v0.9.64 : « Ta semaine » vit en haut de Défis ; le Fil ne garde qu'une alerte quand une série à deux est en danger
+  T.UI.amisTab = 'challenges'; const defis = T.VIEWS.friends(); T.UI.amisTab = 'feed';
+  expect([defis.includes('Ta semaine'), defis.includes('Classement de la semaine'), defis.includes('Séries à deux'), defis.includes('2<sup>e</sup>'), html.includes('Ta semaine')], [true, true, true, true, false]);
+  expect(['Presse à cuisses', 'data-ph="u2/s9.jpg"', 'Costaud', 'Tu as réagi', 'Avec toi', 'am-invite', 'Inviter'].map((x) => html.includes(x)), Array(7).fill(true));
   // v0.9.48 : « Ta semaine » (2e sur 2), amis en ronds (Tom aujourd'hui avant Max), chiffres sur une ligne, réactions en icônes
-  expect([html.includes('Ta semaine'), html.includes('2<sup>e</sup>'), html.indexOf('data-id="u2"') < html.indexOf('data-id="u3"'), html.includes('am-fr today'),
+  expect([defis.includes('Ta semaine'), defis.includes('2<sup>e</sup>'), html.indexOf('data-id="u2"') < html.indexOf('data-id="u3"'), html.includes('am-fr today'),
     html.includes('40 min · 12 séries · 1 record'), html.includes('50 min · 15 séries<'), html.includes('am-stats'), html.includes('aria-label="Costaud : 1"')],
     [true, true, true, true, true, true, false, true]);
   expect(/kg|poids/i.test(html.replace(/km/g, '')), false, 'ni charge ni poids');
