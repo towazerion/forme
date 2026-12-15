@@ -86,6 +86,7 @@ Un interrupteur dans Profil › Réglages › Général (allumé d'office si l'o
 - **« Ta semaine » compacte (v0.9.63)** : dans le fil des amis, le classement, les séries à deux et le duel tiennent sur une rangée de tuiles au lieu de trois lignes ; un geste ouvre toujours le détail.
 - **« Ta semaine » dans Défis (v0.9.64)** : le classement et les séries à deux retrouvent leurs lignes lisibles, en haut de l'onglet Défis (le duel y est déjà en grand) ; le Fil commence par tes amis et n'affiche qu'une alerte quand une série à deux est en danger.
 - **Tri du fil sous son titre (v0.9.65)** : Amis, Abonnements et Découvrir sont rangés sous « Fil », qu'ils trient.
+- **Espacements et petits écrans (v0.9.66)** : l'étape « Ton plan » de l'accueil n'est plus coupée à droite et le texte d'une séance ne passe plus sous ses icônes ; grilles (boutons, badges) qui tiennent jusqu'à 320 px ; titres de groupe, Retour/Fermer et marges du bas des cartes harmonisés ; les blocs qui se déplient (Mon plan, Mon programme, badges, réglages, détails d'un exercice, Voir plus…) s'ouvrent avec une micro-animation, sans la rejouer à chaque geste.
 
 ### Cardio (`js/cardio.ts`)
 Marche, course à pied, vélo, vélo elliptique, rameur et corde à sauter, guidés comme la muscu.

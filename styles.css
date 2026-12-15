@@ -1331,7 +1331,7 @@ html.dark .sum-actions { background: rgba(30, 32, 40, .82); }
 .xhead b { font-weight: 680; }
 .xhead .grow { line-height: 1.3; }
 .xcard.open .xhead .chev { transform: rotate(90deg); }
-.xbody { margin-top: 12px; padding-top: 14px; border-top: 1px solid var(--hair); animation: ptab-in .3s var(--ease); }
+.xbody { margin-top: 12px; padding-top: 14px; border-top: 1px solid var(--hair); }
 .xacts { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-top: 8px; }
 .xacts button { padding: 8px 6px; font-size: 15px; }
 .ic.flip { transform: rotate(180deg); }
@@ -1570,7 +1570,7 @@ button.today-hint { width: 100%; min-height: 0; padding: 8px 0 0; background: no
 .set-h small { font-size: 12.5px; font-weight: 560; color: var(--muted); }
 .set-g .chev { transition: transform .35s var(--spring); }
 .set-g.open .chev { transform: rotate(90deg); }
-.set-b { padding: 2px 0 16px; animation: fade .3s var(--ease); }
+.set-b { padding: 2px 0 16px; }
 
 /* Nutrition : notation rapide en ligne, idées de collations en feuille */
 .quick-rate { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--hair); }
@@ -1594,7 +1594,7 @@ button.today-hint { width: 100%; min-height: 0; padding: 8px 0 0; background: no
 .ex-det-h small.warm-left { color: var(--orange-ink); }
 .ex-det-h .chev { width: 16px; height: 16px; margin: 0; color: var(--faint); transition: transform .35s var(--spring); }
 .ex-det.open .ex-det-h .chev { transform: rotate(90deg); }
-.ex-det-b { padding-top: 6px; animation: fade .3s var(--ease); }
+.ex-det-b { padding-top: 6px; }
 .ex-det-b .swap { margin: 4px 0 6px; }
 
 /* v35 : la série un peu mise en valeur, à la taille des autres éléments (anneaux et chiffres comme avant) */
@@ -1684,7 +1684,6 @@ main { touch-action: pan-y; }
 .streak-hero.on .flame-b { animation: flame-breathe 2.6s ease-in-out infinite; }
 @keyframes flame-breathe { 50% { box-shadow: 0 10px 24px -6px rgba(255, 110, 30, .85), inset 0 1px 0 rgba(255, 255, 255, .45); transform: scale(1.04); } }
 /* lignes de réglages et de détails : la flèche tourne, le contenu descend */
-.set-b, .ex-det-b { animation: drop-in .32s var(--ease) both; }
 @keyframes drop-in { from { opacity: 0; transform: translateY(-6px); } }
 @media (prefers-reduced-motion: reduce) {
   .page-out { display: none; }
@@ -2985,3 +2984,46 @@ button.link { background: none; color: var(--brand); font-weight: 650; min-heigh
 .recap-seg.portion-mode { flex: none; margin: 0; }
 .recap-seg.portion-mode button { padding: 6px 14px; font-size: 13px; }
 .recap-sub { margin: 0 0 12px; }
+
+/* v0.9.66 · Blocs qui se déplient : ce qui vient d'apparaître glisse en place, la flèche tourne (js/ui.ts unfold) */
+.unfold { animation: unfold-in .34s var(--ease) both; }
+@keyframes unfold-in { from { opacity: 0; transform: translateY(-8px); } }
+.chev-in .chev { animation: chev-open .3s var(--ease); }
+.chev-out .chev { animation: chev-close .3s var(--ease); }
+@keyframes chev-open { from { transform: none; } }
+@keyframes chev-close { from { transform: rotate(90deg); } }
+details[open] > :not(summary) { animation: unfold-in .34s var(--ease) both; }
+details > summary .chev { transition: transform .3s var(--ease); }
+
+/* v0.9.66 · Espacements harmonisés et textes qui ne débordent plus */
+/* Accueil des débuts : rien ne doit élargir la carte (étape « Ton plan » coupée à droite sur les petits écrans) */
+.ob-plan, .ob-form { grid-template-columns: minmax(0, 1fr); }
+.ob-form .grid3 > *, .ob-form .grid2 > *, .ob-form input { min-width: 0; }
+.ob-goal { gap: 6px; flex-wrap: wrap; }
+.ob-step b { width: 104px; }
+@media (max-width: 360px) { .ob-step { gap: 2px; } .ob-step b { font-size: 22px; width: 84px; } .ob-step .icon { width: 34px; min-height: 34px; } .ob-kg { font-size: 19px; } }
+.ob-tiles small { display: block; line-height: 1.25; margin-top: 2px; }
+/* titres de groupe : plus d'air avant, moins après (le titre appartient à ce qui suit) */
+.ob-form > .ob-lab { margin: 8px 2px -2px; }
+.ob-form > .ob-lab:first-child { margin-top: 0; }
+/* Retour et Fermer sur la même ligne */
+.ob-card button.ob-back, .ob-card button.ob-skip { top: 12px; min-height: 32px; display: inline-flex; align-items: center; }
+/* Défis : cartes de lignes (défis en cours, à rejoindre) aussi aérées en bas qu'en haut */
+.am-chs, .social-card:has(> .ch-row:last-child) { padding-bottom: 6px; }
+/* Séries par muscle : la dernière ligne ne rajoute pas de marge sous elle */
+.mv-row:last-child { padding-bottom: 0; }
+/* choix du programme : le texte d'une séance ne passe plus sous ses icônes de muscles */
+.ob-tpl .grow { min-width: 0; }
+.ob-tpl .grow small { white-space: normal; }
+.ob-tpl > .mrow { flex: none; flex-wrap: nowrap; margin-top: 0; }
+/* grilles : une colonne ne s'élargit jamais au-delà de sa part (mot long, bouton) */
+.grid2, .grid3, .seg, .badges { grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); }
+.grid2 { --cols: 2; } .grid3, .seg { --cols: 3; } .badges { --cols: 5; }
+.grid2 > *, .grid3 > *, .seg > *, .badges > * { min-width: 0; }
+@media (max-width: 340px) { .badges { --cols: 4; } .portion-mode button { padding-left: 10px; padding-right: 10px; } .grid3 > button { padding-left: 4px; padding-right: 4px; font-size: 14px; } }
+@media (max-width: 340px) {
+  .ob-goal { flex-wrap: nowrap; gap: 4px; }
+  .ob-kg { font-size: 17px; } .ob-arrow .ic { width: 14px; height: 14px; }
+  .ob-step b { width: 72px; font-size: 20px; } .ob-step .icon { width: 32px; min-height: 32px; }
+  .ob-chips.center .chip, .ob-chips.center button { font-size: 12px; padding-left: 3px; padding-right: 3px; }
+}

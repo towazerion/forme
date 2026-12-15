@@ -29,7 +29,7 @@ import { shareSend, shareSession } from './share.ts';
 import { ACTIONS_SOCIAL, handleIncoming, incomingFromUrl, social } from './social.ts';
 import { openMuscle } from './stats.ts';
 import { cloudWipeData, photoForget, photoSync } from './sync.ts';
-import { SH, applyTheme, buzz, closeSheet, ic, keepAwake, openChoices, openStepper, renderStep, shiftTimer, showSheet, startRest, stopTimer, toast } from './ui.ts';
+import { SH, applyTheme, buzz, closeSheet, ic, keepAwake, openChoices, openStepper, renderStep, shiftTimer, showSheet, startRest, stopTimer, toast, unfold } from './ui.ts';
 import type { Ev } from './types.ts';
 
 /* Forme · main.ts : Présentation, actions (data-action) et démarrage de l'app.
@@ -143,9 +143,9 @@ export function obStepHTML(step, d) {
     : `<p class="ob-limit warn">${ic('info')}<span>${n.dir < 0 ? '<b>Déficit plus fort que conseillé.</b> Faim, fatigue et perte de muscle deviennent plus probables : à tenir sur une courte période.' : '<b>Surplus plus fort que conseillé.</b> Tu prendras davantage de gras avec le muscle.'}</span></p>`;
   return `<div class="ob-plan">
     <div class="ob-sec"><div class="ob-lab">${tpls.length} séances par semaine · ${esc(EQUIPS[d.equip].name.toLowerCase())}</div>
-      ${tpls.map((t, i) => (t.cardio ? `<button class="ob-tpl ${d.openTpl === i ? 'open' : ''}" data-action="ob-tpl" data-i="${i}"><span class="grow"><b>${esc(t.name)}</b><small>cardio · ${stageLabel(t.cardio)} · ${tplDuration(t)} min</small></span><span class="mrow"><span class="cd-ic sm">${ic(CARDIO[trackOf(t.cardio.track).act].icon)}</span></span>${ic('chevR', 'chev')}</button>
+      ${tpls.map((t, i) => (t.cardio ? `<button class="ob-tpl ${d.openTpl === i ? 'open' : ''}" data-action="ob-tpl" data-i="${i}" aria-expanded="${d.openTpl === i}"><span class="grow"><b>${esc(t.name)}</b><small>cardio · ${stageLabel(t.cardio)} · ${tplDuration(t)} min</small></span><span class="mrow"><span class="cd-ic sm">${ic(CARDIO[trackOf(t.cardio.track).act].icon)}</span></span>${ic('chevR', 'chev')}</button>
         ${d.openTpl === i ? `<div class="ob-exs"><div><span class="grow">${esc(stageTxt(t.cardio.track, t.cardio.stage))}</span></div>${timelineHTML(trackBlocks(t.cardio.track, t.cardio.stage))}</div>` : ''}`
-        : `<button class="ob-tpl ${d.openTpl === i ? 'open' : ''}" data-action="ob-tpl" data-i="${i}"><span class="grow"><b>${esc(t.name)}</b><small>${t.exercises.length} exercices · ~${tplMinutes(t.exercises)} min</small></span><span class="mrow">${[...new Set<any>(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))].slice(0, 4).map((gr) => muscleBadge(gr, 22)).join('')}</span>${ic('chevR', 'chev')}</button>
+        : `<button class="ob-tpl ${d.openTpl === i ? 'open' : ''}" data-action="ob-tpl" data-i="${i}" aria-expanded="${d.openTpl === i}"><span class="grow"><b>${esc(t.name)}</b><small>${t.exercises.length} exercices · ~${tplMinutes(t.exercises)} min</small></span><span class="mrow">${[...new Set<any>(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))].slice(0, 4).map((gr) => muscleBadge(gr, 22)).join('')}</span>${ic('chevR', 'chev')}</button>
         ${d.openTpl === i ? `<div class="ob-exs">${t.exercises.map((x) => `<div><span class="grow">${esc(x.name)}</span><b>${x.sets} × ${x.min === x.max ? x.reps : `${x.min}-${x.max}`}${x.bw ? '' : ' <small>kg</small>'}</b></div>`).join('')}</div>` : ''}`)).join('')}
       ${tpls.some((t) => !t.cardio) ? `<p class="ob-note">${esc(LEVELS[d.level].name)} : ${d.level === 'adv' ? '3 à 4 séries, barres et haltères d\'abord' : d.level === 'mid' ? '3 séries' : d.equip === 'gym' ? '2 à 3 séries, machines et mouvements simples' : '2 à 3 séries, mouvements simples'} · ${tpls.find((t) => !t.cardio).exercises.length} exercices par séance${d.goal === 'strength' ? ' · force : séries courtes et longs repos sur les gros mouvements' : ''}. Touche une séance pour la voir.</p>` : '<p class="ob-note">Touche une séance pour la voir.</p>'}</div>
     ${n ? `<div class="ob-sec"><div class="ob-lab">Nutrition · ${esc(g.short.toLowerCase())}</div>
@@ -335,7 +335,7 @@ export const ACTIONS = {
   'ob-back': () => { obRead(UI.obP); UI.ob = Math.max(0, (UI.ob || 0) - 1); renderOnboard(); },
   'ob-set': (b) => { const d = UI.obP, k = b.dataset.k, v = b.dataset.v; obRead(d); d[k] = ['days', 'minutes', 'months', 'cardioLv', 'cardioDays'].includes(k) ? +v : v; if (k !== 'months') d.goalKg = null; buzz(6); renderOnboard(true); },
   'ob-cy': (b) => { const d = UI.obP, k = b.dataset.k; obRead(d); d[k] = Math.min(k === 'plen' ? 10 : 45, Math.max(k === 'plen' ? 2 : 20, (d[k] || CY[k]) + +b.dataset.d)); buzz(6); renderOnboard(true); },
-  'ob-tpl': (b) => { const d = UI.obP; d.openTpl = d.openTpl === +b.dataset.i ? null : +b.dataset.i; buzz(6); renderOnboard(true); },
+  'ob-tpl': (b) => { const d = UI.obP; d.openTpl = d.openTpl === +b.dataset.i ? null : +b.dataset.i; buzz(6); unfold(`[data-action="ob-tpl"][data-i="${b.dataset.i}"]`, () => renderOnboard(true)); },
   'ob-goalkg': (b) => {
     const d = UI.obP, next = round1((d.goalKg ?? d.weight) + +b.dataset.d), g = GOALS[d.goal];
     // au-delà de la butée des calories : on ne bouge pas, on le montre (chiffre et bouton qui secouent, vibration)
@@ -470,11 +470,11 @@ export const ACTIONS = {
     S.settings.profile = { ...(S.settings.profile || {}), daily: b.dataset.v }; save(); buzz(8); render();
   },
   'force-update': (el) => forceUpdate(el),
-  'ex-details': () => { UI.exDetails = !UI.exDetails; buzz(6); render(); },
-  'set-open': (el) => { UI.setOpen = UI.setOpen === el.dataset.k ? null : el.dataset.k; buzz(6); render(); },
+  'ex-details': () => { UI.exDetails = !UI.exDetails; buzz(6); unfold('[data-action="ex-details"]', () => render()); },
+  'set-open': (el) => { UI.setOpen = UI.setOpen === el.dataset.k ? null : el.dataset.k; buzz(6); unfold(`[data-action="set-open"][data-k="${el.dataset.k}"]`, () => render()); },
   'profile-back': () => go(UI.backTab && UI.backTab !== 'settings' ? UI.backTab : 'home'),
-  more: (el) => { UI[el.dataset.k] = !UI[el.dataset.k]; render(); },
-  'hist-more': () => { UI.histN = (UI.histN || 6) + 20; render(); },
+  more: (el) => { UI[el.dataset.k] = !UI[el.dataset.k]; unfold(`[data-action="more"][data-k="${el.dataset.k}"]`, () => render()); },
+  'hist-more': () => { UI.histN = (UI.histN || 6) + 20; unfold('[data-action="hist-more"]', () => render()); },
   'session-open': (el) => openSession(el.dataset.id),
   'session-share': (el) => shareSession(el.dataset.id),
   'share-send': () => shareSend(),
@@ -638,7 +638,7 @@ export const ACTIONS = {
   'x-del': (el) => { const a = tplById(UI.editTpl).exercises; if (confirm(`Retirer « ${a[+el.dataset.i].name} » ?`)) { a.splice(+el.dataset.i, 1); save(); render(); } },
   'x-up': (el) => { const a = tplById(UI.editTpl).exercises, i = +el.dataset.i; if (i < 1) return; [a[i - 1], a[i]] = [a[i], a[i - 1]]; save(); buzz(8); render(); },
   'x-down': (el) => { const a = tplById(UI.editTpl).exercises, i = +el.dataset.i; if (i >= a.length - 1) return; [a[i + 1], a[i]] = [a[i], a[i + 1]]; save(); buzz(8); render(); },
-  'x-open': (el) => { UI.openX = UI.openX === el.dataset.id ? null : el.dataset.id; buzz(6); render(); },
+  'x-open': (el) => { UI.openX = UI.openX === el.dataset.id ? null : el.dataset.id; buzz(6); unfold(`[data-action="x-open"][data-id="${el.dataset.id}"]`, () => render()); },
 
   food: (el) => {
     const k = fday(), v = el.dataset.v, sBefore = streak().n;

@@ -265,3 +265,31 @@ export const IC = {
 };
 export const ic = (name, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${IC[name]}</svg>`;
 /* L'onglet « settings » s'appelle Profil : rang, badges, amis, programme, puis réglages repliés. */
+
+/**
+ * v0.9.66 · Micro-animation des blocs qui se déplient. `go` refait l'écran (innerHTML) ; on compare, autour du bouton
+ * touché, les enfants d'avant et d'après : seuls ceux qui viennent d'apparaître glissent en place (en cascade pour une
+ * liste), et la flèche du bouton tourne. Rien ne rejoue tant que le bloc reste ouvert.
+ */
+export function unfold(sel: string, go: () => void) {
+  const chain = (t) => { const out = []; for (let e = t?.parentElement; e && e !== document.body; e = e.parentElement) out.push(e); return out; };
+  const STATE = new Set(['open', 'shut', 'on', 'sel', 'unfold', 'chev-in', 'chev-out', 'bump']);   // classes d'état : pas l'identité du bloc
+  const sig = (e) => `${e.tagName}.${[...e.classList].filter((c) => !STATE.has(c)).sort().join('.')}.${e.dataset?.k || ''}.${e.dataset?.id || ''}.${e.dataset?.i || ''}`;
+  const before = chain(document.querySelector(sel)).map((e) => [...e.children].map(sig));
+  go();
+  const t = document.querySelector(sel), after = chain(t);
+  if (!t || !before.length || after.length !== before.length) return;
+  after.forEach((e, lv) => {
+    const old = before[lv];
+    let j = 0, n = 0;
+    for (const c of [...e.children] as HTMLElement[]) {
+      if (j < old.length && sig(c) === old[j]) { j++; continue; }
+      if (c.contains(t) || !old.length) continue;
+      c.classList.add('unfold');
+      c.style.animationDelay = `${Math.min(n++, 8) * 28}ms`;
+      c.addEventListener('animationend', () => { c.classList.remove('unfold'); c.style.animationDelay = ''; }, { once: true });
+    }
+  });
+  const open = t.getAttribute('aria-expanded');
+  if (open != null && t.querySelector('.chev')) t.classList.add(open === 'true' ? 'chev-in' : 'chev-out');
+}
