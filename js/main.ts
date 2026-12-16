@@ -5,7 +5,7 @@ import { ACTIONS_CARDS, cardChange, openCard } from './cards.ts';
 import { ACTIONS_CARE } from './care.ts';
 import { CLOUD, CloudError, cloudMsg, cloudOn, cloudPushScores, cloudPushSummary, cloudState, cloudUser, resetOnline } from './cloud.ts';
 import { ACTIONS_CLUBS } from './clubs.ts';
-import { $, APP_VERSION, CATALOG, E, KEY, MODELS, PLATES, PLATES_LB, RESTORED, S, U, UI, actsOf, addDays, capacityOf, convertLoads, daysBetween, defaults, dk, esc, exListHTML, exerciseSetup, fday, fmtDate, foodStatus, forgetLocal, gear, groupOf, kg, load, mealsOf, muscleBadge, newExercise, norm, num, openExPicker, openGear, openPlates, platesList, round1, save, setS, tplById, uid, variantOf, weightStatus } from './core.ts';
+import { $, APP_VERSION, CATALOG, E, KEY, MODELS, PLATES, PLATES_LB, RESTORED, S, SWAP_RESET, U, UI, actsOf, addDays, capacityOf, convertLoads, daysBetween, defaults, dk, esc, exListHTML, exerciseSetup, fday, fmtDate, foodStatus, forgetLocal, gear, hydrate, groupOf, kg, mealsOf, muscleBadge, newExercise, norm, num, openExPicker, openGear, openPlates, platesList, round1, save, setS, tplById, uid, variantOf, weightStatus } from './core.ts';
 import { ACTIONS_CYCLE, CY, cyPeriods, cyc } from './cycle.ts';
 import { errorsBoot } from './errors.ts';
 import { ACTIONS_FEEDLIFE } from './feedlife.ts';
@@ -23,7 +23,7 @@ import { PDB, PHOTOS, compressPhoto, loadPhotos, openExSheet, openMeasures, open
 import { ACTIONS_PUBLIC } from './public.ts';
 import { pauseOn, pauseSet } from './rank.ts';
 import { countUp, render } from './render.ts';
-import { CELEB, chainOf, closeCeleb, finishSession, groupsTxt, levelAfter, logOutcome, openMemo, openSetEdit, recovery, roundTo, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, tplFatigue, uniOf } from './session.ts';
+import { CELEB, chainOf, closeCeleb, finishSession, groupsTxt, sessionEnough, levelAfter, logOutcome, openMemo, openSetEdit, recovery, roundTo, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, tplFatigue, uniOf } from './session.ts';
 import { downloadReminders, remindCfg, xSummary } from './settings.ts';
 import { shareSend, shareSession } from './share.ts';
 import { ACTIONS_SOCIAL, handleIncoming, incomingFromUrl, social } from './social.ts';
@@ -377,7 +377,7 @@ export const ACTIONS = {
     const orig = it.orig || it.name;
     const apply = (forever) => {
       const st = exerciseSetup(name);
-      Object.assign(it, { name, w: st.w, reps: st.reps, min: st.min, max: st.max, inc: st.inc, fails: st.fails, bw: !!st.bw, note: cueOf(name), orig: norm(name) === norm(orig) ? null : orig });
+      Object.assign(it, { name, w: st.w, reps: st.reps, min: st.min, max: st.max, inc: st.inc, fails: st.fails, bw: !!st.bw, note: cueOf(name), orig: norm(name) === norm(orig) ? null : orig, ...SWAP_RESET, log: undefined, setsDone: 0 });   // v0.9.69 : rien ne reste de l'ancien exercice (décharge, reprise, cycle)
       if (forever && it.orig) {
         const t = tplById(S.active.tplId), x = t?.exercises.find((e) => norm(e.name) === norm(orig));
         if (x) { Object.assign(x, { name, w: st.w, reps: st.reps, min: st.min, max: st.max, inc: st.inc, fails: st.fails, note: cueOf(name) }); if (st.bw) x.bw = true; else delete x.bw; }
@@ -532,7 +532,7 @@ export const ACTIONS = {
       document.querySelector<HTMLInputElement>('.ex-open')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       if (o === 'done') toast(`${it.name} : validé`);
     };
-    if (it.w == null && o !== 'skip') { toast('Choisis d\'abord la charge'); return; }
+    if (it.w == null && !it.bw && o !== 'skip') { toast('Choisis d\'abord la charge'); return; }   // v0.9.69 : le poids du corps n'a pas de charge
     // v0.9.36 · séries notées : « Tout fait » complète les séries restantes à l'objectif, puis le résultat se lit dans les séries
     if (o === 'done' && S.settings.advanced && it.log?.length) {
       while (it.log.length < it.sets) it.log.push({ reps: it.reps, w: setWeight(it, it.log.length) });
@@ -559,9 +559,18 @@ export const ACTIONS = {
       if (!S.active.feel) { toast('Dis-moi d\'abord comment c\'était'); return; }
       finishCardio(); return;
     }
-    if (!S.active.items.some((it) => it.outcome)) { toast('Valide au moins un exercice'); return; }
+    if (!S.active.items.some((it) => it.outcome && it.outcome !== 'skip')) { toast('Fais au moins un exercice, ou abandonne la séance'); return; }
+    // v0.9.69 : une séance presque entièrement passée ne compte pas pour la série, les défis et les badges
+    if (!sessionEnough(S.active)) {
+      return openChoices('Séance très courte', [
+        { action: 'sheet-close', html: '<b>Continuer la séance</b><span class="small muted">Une séance compte à partir de 2 exercices (ou 6 séries)</span>' },
+        { action: 'finish-light', html: '<b>Garder les charges et arrêter</b><span class="small muted">Les exercices faits progressent, la séance ne compte pas</span>' },
+        { action: 'abandon', html: '<b style="color:var(--red)">Abandonner</b><span class="small muted">Rien n\'est enregistré</span>' },
+      ]);
+    }
     finishSession();
   },
+  'finish-light': () => { closeSheet(); finishSession(true); },
   // Séance cardio guidée
   'cd-go': () => cdGo(),
   'cd-pause': () => cdPause(),
@@ -970,8 +979,11 @@ export function boot() {
         if (!confirm(cloudUser() ? 'Remplacer tes données par celles du fichier, sur ce téléphone et sur ton compte ?' : 'Remplacer les données actuelles par celles du fichier ?')) return;
         const photos = Array.isArray(d.photos) ? d.photos : null;
         delete d.photos;
-        localStorage.setItem(KEY, JSON.stringify(d));
-        setS(load()); save();
+        // v0.9.69 : le compte, la séance en cours et les zones ménagées restent ceux de ce téléphone ; le fichier doit se lire en entier
+        Object.assign(d, { owner: S.owner, active: S.active || null, care: S.care });
+        const next = hydrate(d);
+        localStorage.setItem(KEY, JSON.stringify(next));
+        setS(next); save();
         if (photos) { await PDB.clear(); for (const p of photos) if (p?.id && p.data) await PDB.put(p); await loadPhotos(); }
         render(true); toast('Données restaurées');
       }).catch(() => toast('Fichier invalide'));

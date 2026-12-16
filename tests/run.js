@@ -2786,6 +2786,82 @@ test('photo de profil (v0.9.54) : recadrage sans bord vide, zoom sous le doigt',
   // pas plus de 4 ni moins de 1
   expect([T.cropZoomAt(c, B, 9).zoom, T.cropZoomAt(c, B, 0.2).zoom], [4, 1]);
 });
+console.log('\nCorrectifs urgents (v0.9.69)');
+test('poids du corps : « Exercice réussi » marche sans charge', () => {
+  T.S.active = { id: 'a', name: 'Test', date: today, start: Date.now(), items: [{ name: 'Pompes', bw: true, w: null, sets: 3, setsDone: 3, min: 8, reps: 10, max: 20, inc: 2, rest: 60, outcome: null }] };
+  T.ACTIONS.outcome({ dataset: { o: 'done', i: '0' } });
+  expect(T.S.active.items[0].outcome, 'done');
+  // avec une charge à choisir (machine), le garde-fou reste
+  T.S.active.items.push({ name: 'Chest press', w: null, sets: 3, setsDone: 0, min: 8, reps: 10, max: 12, inc: 2.5, rest: 90, outcome: null });
+  T.ACTIONS.outcome({ dataset: { o: 'done', i: '1' } });
+  expect(T.S.active.items[1].outcome, null);
+});
+test('fil : les chiffres venus d\'un autre compte ne peuvent pas injecter de code', () => {
+  expect(T.feedNums({ min: '<img src=x onerror=alert(1)>', sets: '12', rec: -3, km: 'x' }), { min: 0, sets: 12, rec: 0, km: 0 });
+  const e = { id: 1, user_id: 'u2', kind: 'session', created_at: new Date().toISOString(), data: { n: 'Push', min: '<img src=x onerror=alert(1)>', sets: '<b>9</b>', rec: '<svg onload=x>', u: 's1' } };
+  const html = T.postCard(e, T.pubCache({ friends: [], names: {}, cheers: [], comments: [], feed: [], members: [], challenges: [], guilds: [], gmembers: [], sums: {} }, [{ ...e, name: 'Léo', handle: 'leo' }]), 'me');
+  expect([/<img src=x|<svg onload|<b>9/.test(html), html.includes('0 min')], [false, true]);
+});
+test('données abîmées : la copie de secours est reprise et jamais écrasée', () => {
+  const good = { ...T.defaults(), onboarded: true, sessions: [{ id: 's1', date: day(2), name: 'Push', results: [] }] };
+  ctx.localStorage.setItem(T.KEY, JSON.stringify({ templates: null, sessions: [] }));
+  ctx.localStorage.setItem(T.BAK, JSON.stringify(good));
+  ctx.localStorage.removeItem(T.BAK_DAY);
+  const s = T.load();
+  expect([s.sessions.length, T.RESTORED, !!ctx.localStorage.getItem(T.KEY + '.corrupt')], [1, true, true]);
+  T.S = s; T.save();
+  expect([JSON.parse(ctx.localStorage.getItem(T.BAK)).sessions.length, JSON.parse(ctx.localStorage.getItem(T.KEY)).sessions.length], [1, 1], 'secours gardé :');
+  T.load();   // relu normalement : plus d'échec en mémoire
+  for (const k of [T.KEY, T.BAK, T.BAK_DAY, T.KEY + '.corrupt']) ctx.localStorage.removeItem(k);
+});
+test('mémoire pleine : la donnée principale passe avant la copie de secours', () => {
+  const real = ctx.localStorage.setItem; let n = 0;
+  ctx.localStorage.setItem(T.KEY, JSON.stringify(T.defaults())); ctx.localStorage.removeItem(T.BAK_DAY);
+  ctx.localStorage.setItem = (k, v) => { if (k === T.BAK) { n++; throw new Error('quota'); } return real(k, v); };
+  T.S.sessions.push({ id: 'x', date: today, name: 'A', results: [] }); T.save();
+  ctx.localStorage.setItem = real;
+  expect([n, JSON.parse(ctx.localStorage.getItem(T.KEY)).sessions.length, ctx.localStorage.getItem(T.BAK)], [1, 1, null]);
+  for (const k of [T.KEY, T.BAK, T.BAK_DAY]) ctx.localStorage.removeItem(k);
+});
+test('remplacer un exercice en décharge ou en reprise : rien ne reste de l\'ancien', () => {
+  const tpl = T.S.templates[0], first = tpl.exercises[0];
+  T.S.active = { id: 'a', tplId: tpl.id, name: tpl.name, date: today, start: Date.now(), deload: true,
+    items: [{ ...first, w: 100, base: 100, back: 100, pz: 'v', prir: 2, br: 8, tech: 'amrap', setsDone: 1, log: [{ reps: 8, w: 100 }], outcome: null }] };
+  T.ACTIONS['swap-pick']({ dataset: { i: 0, name: 'Leg extension' } });
+  T.ACTIONS['swap-scope']({ dataset: { f: '1' } });
+  const it = T.S.active.items[0], st = T.exerciseSetup('Leg extension');
+  expect([it.name, it.w, it.base, it.back, it.pz, it.tech, it.setsDone, it.log], ['Leg extension', st.w, undefined, undefined, undefined, undefined, 0, undefined]);
+  T.S.active = null;
+});
+test('paliers de 1,25 : les charges tombent juste', () => {
+  expect(T.nextPrescription(ex({ w: 50, inc: 1.25, reps: 12, outcome: 'done' })).w, 51.25);
+  expect([T.roundTo(0.9 * 51.25, 1.25), T.kg(51.25)], [46.25, '51,25']);
+});
+test('cardio vu fini en retard : la durée s\'arrête à la fin des blocs', () => {
+  const t0 = Date.now() - 5 * 3600e3;
+  T.S.active = { kind: 'cardio', id: 'c', name: 'Marche', date: today, track: 'walk', stage: 1, blocks: [{ k: 'work', s: 1200 }], run: { t0, paused: 0, skip: 0 } };
+  T.cdStop(false);
+  expect([T.S.active.run.pause - t0, Math.round(T.cdRaw(T.S.active))], [1200000, 1200]);
+  T.S.active = null;
+});
+test('séance presque entièrement passée : elle ne compte pas', () => {
+  const it = (o, s = 3) => ({ name: 'X', sets: 3, setsDone: o === 'skip' ? 0 : s, outcome: o });
+  expect([T.sessionEnough({ items: [it('done'), it('skip'), it('skip'), it('skip')] }), T.sessionEnough({ items: [it('done'), it('done'), it('skip')] }),
+    T.sessionEnough({ items: [it('done')] }), T.sessionEnough({ items: [{ name: 'X', sets: 6, setsDone: 6, outcome: 'done' }, it('skip')] })], [false, true, true, true]);
+  // « garder les charges » : la progression passe, aucune séance n'est ajoutée
+  const tpl = T.S.templates[0], first = tpl.exercises[0];
+  T.S.active = { id: 'a', tplId: tpl.id, name: tpl.name, date: today, start: Date.now(), items: [{ ...first, w: 40, reps: first.min, setsDone: first.sets, outcome: 'done' }, { ...tpl.exercises[1], outcome: 'skip', setsDone: 0 }] };
+  const n = T.S.sessions.length; T.finishSession(true);
+  expect([T.S.sessions.length, T.S.active, tpl.exercises[0].reps], [n, null, first.min + 1]);
+});
+test('schéma (v0.9.69) : fil sans code, défis protégés, mots filtrés', () => {
+  const sql = fs.readFileSync(path.join(root, 'supabase/schema.sql'), 'utf8');
+  const last = (f) => [...sql.matchAll(new RegExp(`function public\\.${f}\\([\\s\\S]*?end \\$\\$;`, 'g'))].at(-1)[0];
+  expect([/safe_json\(coalesce\(p_data/.test(last('post_event')), /safe_json\(p_data\)/.test(last('duo_invite')), /safe_json\(p_data\)/.test(last('put_summary'))], [true, true, true]);
+  expect([/perform public\.join_challenge\(p_id\)/.test(last('put_challenge')), /challenge_over/.test(last('set_score')), /clean_text\(p_name\)/.test(last('set_profile')), /clean_text\(p_name\)/.test(last('create_guild'))], [true, true, true, true]);
+  expect(/position\('<' in p::text\) = 0/.test(sql), true);
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;

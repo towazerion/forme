@@ -1,6 +1,6 @@
 import { AV_COLORS, amisFeedHTML, avatar, dropSessionPhoto, sumPhotoHTML } from './amis.ts';
-import { CLOUD, cleanEmail, cloudAddFriend, cloudAnswerFriend, cloudBlock, cloudBoot, cloudCache, cloudCheer, cloudDeleteAccount, cloudGoogle, cloudInvitePreview, cloudJoinChallenge, cloudJoinGuild, cloudMsg, cloudNonce, cloudNudge, cloudOn, cloudPostSession, cloudPushScores, cloudPushSummary, cloudPut, cloudQueue, cloudRefresh, cloudRemoveFriend, cloudReport, cloudRpc, cloudSendCode, cloudSignOut, cloudState, cloudUnpost, cloudUser, cloudVerify, validEmail } from './cloud.ts';
-import { clubInvites } from './clubs.ts';
+import { CLOUD, cleanEmail, cloudAddFriend, cloudAnswerFriend, cloudBlock, cloudBoot, cloudCache, cloudCheer, cloudDeleteAccount, cloudGoogle, cloudInvitePreview, cloudJoinChallenge, cloudMsg, cloudNonce, cloudNudge, cloudOn, cloudPostSession, cloudPushScores, cloudPushSummary, cloudPut, cloudQueue, cloudRefresh, cloudRemoveFriend, cloudReport, cloudRpc, cloudSendCode, cloudSignOut, cloudState, cloudUnpost, cloudUser, cloudVerify, validEmail } from './cloud.ts';
+import { clubInvites, confirmClubJoin } from './clubs.ts';
 import { $, S, UI, addDays, daysBetween, defaults, dk, esc, exName, fmtDate, forgetLocal, fromKey, round1, save, setS, weekStart } from './core.ts';
 import { cyc } from './cycle.ts';
 import { defaultVis, duoInvites, friendExtrasHTML, momentsOn } from './feedlife.ts';
@@ -422,8 +422,8 @@ export async function signInDone() {
   const o2 = cloudState();
   if (o2.clubInvite) {   // lien de club ouvert avant d'avoir un compte
     const code = o2.clubInvite, by = o2.clubInviter; delete o2.clubInvite; delete o2.clubInviter; cloudPut(o2);
-    try { const g = await cloudJoinGuild(code); toast(`Bienvenue dans « ${g.name} »`); UI.amisTab = 'clubs'; UI.club = g.id; } catch (e) { toast(cloudMsg(e)); }
     if (by) cloudRpc('set_inviter', { p_code: by }).catch(() => {});   // parrainage
+    setTimeout(() => confirmClubJoin(code), 900);   // v0.9.69 : on montre le club et on demande avant d'entrer
   }
   await onlineSync(true);
   render(true);

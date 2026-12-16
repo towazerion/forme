@@ -142,7 +142,7 @@ export function openMeasures() {
   $('#sheet-title').textContent = 'Mensurations';
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 12px">En centimètres. Laisse vide ce que tu ne mesures pas.</p>
     ${MEASURES.map(([k, l, how]) => `<label class="field measure-field"><span><b>${l}</b><small>${how}</small></span>
-      <input type="number" inputmode="decimal" step="0.5" min="10" max="250" data-m="${k}" value="${(today || last)[k] ?? ''}" placeholder="${last[k] != null ? cm(last[k]) : ''}"></label>`).join('')}
+      <input type="number" inputmode="decimal" step="0.5" min="10" max="250" data-m="${k}" value="${esc((today || last)[k] ?? '')}" placeholder="${last[k] != null ? cm(last[k]) : ''}"></label>`).join('')}
     <button class="primary block" data-action="measure-save" style="margin-top:14px">Enregistrer</button>
     ${today ? `<button class="plain block danger-text" data-action="measure-del">Supprimer la mesure du jour</button>` : ''}`;
   showSheet();

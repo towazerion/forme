@@ -33,6 +33,9 @@ export function readLink(text) {
   try { const data = JSON.parse(b64uDec(m[2])); return Array.isArray(data) && (data[0] === 1 || (m[1] === 'p' && data[0] === 2)) ? { kind: m[1], data } : null; } catch (e) { return null; }   // p, version 2 : résumé avec le niveau de force (v0.9.55)
 }
 /* Tout ce qui vient d'un lien est vérifié et borné avant d'entrer dans les données. */
+/** v0.9.69 · chiffres d'une ligne de fil venue d'un autre compte : toujours des nombres, jamais du texte (protection contre l'injection de code). */
+const nn = (v, max = 100000) => Math.max(0, Math.min(max, Math.round(+v || 0)));
+export const feedNums = (d) => ({ min: nn(d?.min, 1440), sets: nn(d?.sets, 500), rec: nn(d?.rec, 100), km: Math.max(0, Math.min(1000, Math.round((+d?.km || 0) * 100) / 100)) });
 export const cleanStr = (s, max) => String(s ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, max);
 export const cleanNum = (v, min, max) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : null);
 export const isDay = (k) => typeof k === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(k) && !Number.isNaN(fromKey(k).getTime());

@@ -1,11 +1,11 @@
 import { AV_COLORS, FRIEND_WEEKS, avatar, myWeeks, weeksOf } from './amis.ts';
-import { cloudCache, cloudCreateGuild, cloudGuildCode, cloudGuildColor, cloudJoinGuild, cloudKick, cloudLeaveGuild, cloudMsg, cloudOn, cloudPut, cloudRenameGuild, cloudReport, cloudRpc, cloudState, cloudUser } from './cloud.ts';
+import { cloudCache, cloudCreateGuild, cloudInvitePreview, cloudGuildCode, cloudGuildColor, cloudJoinGuild, cloudKick, cloudLeaveGuild, cloudMsg, cloudOn, cloudPut, cloudRenameGuild, cloudReport, cloudRpc, cloudState, cloudUser } from './cloud.ts';
 import { $, S, UI, addDays, daysBetween, dk, esc, fmtDate, kg, round1, weekStart } from './core.ts';
 import { CHEERS, agoTxt, busy, isFriendCode, nameOf, onlineSync, openSignIn } from './friends.ts';
 import { go } from './main.ts';
 import { countedActDays } from './rank.ts';
 import { render } from './render.ts';
-import { appUrl, chGoal, chVal, challengeTitle, challengeValue, monthSpan, myName, openShareLink, pickChallenge, social } from './social.ts';
+import { appUrl, chGoal, feedNums, chVal, challengeTitle, challengeValue, monthSpan, myName, openShareLink, pickChallenge, social } from './social.ts';
 import { buzz, closeSheet, ic, openChoices, showSheet, toast } from './ui.ts';
 /* Forme · clubs.ts : les clubs privés, sur invitation (onglet Amis › Clubs).
    · Un club = ta bande (la salle, les collègues, la famille) : 30 membres au plus, 5 clubs par personne.
@@ -137,7 +137,8 @@ export function clubPageHTML(id, c = cloudCache()) {
   const ev = (e) => {
     const d = e.data || {}, mine = e.user_id === me, who = mine ? 'Toi' : nameOf(e.user_id, c);
     const cheers = (c.cheers || []).filter((x) => x.event_id === e.id), my = cheers.find((x) => x.from_user === me)?.kind;
-    const bits = [agoTxt(e.created_at), `${d.min || 0} min`, e.kind === 'cardio' ? (d.km ? `${kg(d.km)} km` : '') : d.sets ? `${d.sets} séries` : '', d.rec ? `${d.rec} record${d.rec > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
+    const v = feedNums(d);   // v0.9.69 : jamais de texte brut venu d'un autre compte
+    const bits = esc([agoTxt(e.created_at), `${v.min} min`, e.kind === 'cardio' ? (v.km ? `${kg(v.km)} km` : '') : v.sets ? `${v.sets} séries` : '', v.rec ? `${v.rec} record${v.rec > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · '));
     const thisWeek = dk(new Date(e.created_at)) >= weekStartIso;
     const side = mine ? (cheers.length ? `<span class="am-chip">${ic('heart')}<small>${cheers.length}</small></span>` : thisWeek ? '<span class="cl-plus">+1 pour le club</span>' : '')
       : `<button class="am-chip ${my ? 'on' : ''}" data-action="fr-cheer" data-id="${e.id}" data-k="${my || 'bravo'}" aria-pressed="${!!my}" aria-label="${my ? 'Retirer ta réaction' : 'Bravo'}">${ic(my ? CHEERS[my].ic : 'heart')}${cheers.length ? `<small>${cheers.length}</small>` : ''}</button>`;
@@ -220,8 +221,21 @@ export async function onlineClubInvite(code, by = '') {
   if (!isFriendCode(code)) { toast('Lien non reconnu'); return false; }
   if (!cloudOn()) { toast('Le mode en ligne n\'est pas encore ouvert'); return false; }
   if (!cloudUser()) { const o = cloudState(); o.clubInvite = code; if (isFriendCode(by)) o.clubInviter = by; else delete o.clubInviter; cloudPut(o); openSignIn(); return true; }
-  try { const g = await cloudJoinGuild(code); toast(`Bienvenue dans « ${g.name} »`); buzz([30, 40, 60]); await openClubAfterJoin(g); return true; }
-  catch (e) { toast(cloudMsg(e)); return false; }
+  return confirmClubJoin(code);
+}
+/** v0.9.69 · un lien de club ne fait plus entrer sans le dire : on montre le club et ce que ses membres verront, puis on confirme. */
+export async function confirmClubJoin(code) {
+  let p = null;
+  try { p = await cloudInvitePreview('c', code); } catch (e) { /* hors ligne : on confirme quand même, sans le nom */ }
+  if (!p && navigator.onLine !== false) { toast('Ce lien de club ne marche plus'); return false; }
+  if (UI.tab === 'friends') UI.amisTab = 'clubs';
+  $('#sheet-title').textContent = p ? `Rejoindre « ${p.name} » ?` : 'Rejoindre ce club ?';
+  $('#sheet-body').innerHTML = `${p ? `<p class="small muted center" style="margin:0 0 10px">${+p.members || 0} membre${+p.members > 1 ? 's' : ''}</p>` : ''}
+    <p class="small soc-note" style="margin:0 2px 12px">Les membres verront tes séances (nom, durée, séries) et ta régularité. Jamais tes charges, ton poids, tes repas ni ton cycle. Tu peux quitter le club à tout moment.</p>
+    <button class="primary block" data-action="club-join-ok" data-code="${esc(code)}">Rejoindre</button>
+    <button class="plain block" data-action="sheet-close" style="margin-top:6px">Non merci</button>`;
+  showSheet();
+  return true;
 }
 /** Feuille « Inviter dans le club » : mes amis d'un geste, ou un lien pour les autres. */
 export function openClubInvite(g) {
@@ -248,6 +262,11 @@ function openMembers(g) {
 }
 
 export const ACTIONS_CLUBS = {
+  'club-join-ok': async (el) => {
+    const code = el.dataset.code; busy(el, true);
+    try { const g = await cloudJoinGuild(code); closeSheet(); toast(`Bienvenue dans « ${g.name} »`); buzz([30, 40, 60]); await openClubAfterJoin(g); }
+    catch (e) { busy(el, false); toast(cloudMsg(e)); }
+  },
   'club-ch-new': (el) => {
     const g = clubOf(el.dataset.id); if (!g) return;
     const ms = clubMembers(g), k = clubChallengeGoals(clubWeek(ms), ms.length);

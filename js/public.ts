@@ -7,6 +7,7 @@ import { profileOf } from './plan.ts';
 import { avatarHTML, heroHTML, monthYear, noteAvs, showcaseHTML } from './profile.ts';
 import { emblem } from './rank.ts';
 import { render } from './render.ts';
+import { feedNums } from './social.ts';
 import { closeSheet, ic, showSheet, toast } from './ui.ts';
 /* Forme · public.ts : le fil public, préparé en v0.9.49, ouvert en v0.9.51 (CLOUD.publicFeed ; faux = tout disparaît).
    Décisions du 14 décembre 2026 (doc interne du social, « Fil public ») :
@@ -145,10 +146,10 @@ export async function toggleFollow(id) {
 /* ---------- Fiche d'un profil public ---------- */
 export const plural = (n, w) => `${n} ${w}${+n > 1 ? 's' : ''}`;
 function pubRow(e) {
-  const d = e.data || {};
-  const st = e.kind === 'cardio' ? [`${d.min || 0} min`, ...(d.km ? [`${kg(d.km)} km`, `${minPerKm(d.min, d.km)} min/km`] : [])]
-    : [`${d.min || 0} min`, plural(d.sets || 0, 'série'), ...(d.rec ? [plural(d.rec, 'record')] : [])];
-  return `<div class="pub-row"><span class="grow"><b>${esc(d.n || (e.kind === 'cardio' ? 'Cardio' : 'Séance'))}</b><small>${agoTxt(e.created_at)} · ${st.join(' · ')}</small></span>${d.rec ? ic('trophy') : ''}</div>`;
+  const d = e.data || {}, v = feedNums(d);   // v0.9.69 : jamais de texte brut venu d'un autre compte
+  const st = e.kind === 'cardio' ? [`${v.min} min`, ...(v.km ? [`${kg(v.km)} km`, `${minPerKm(v.min, v.km)} min/km`] : [])]
+    : [`${v.min} min`, plural(v.sets, 'série'), ...(v.rec ? [plural(v.rec, 'record')] : [])];
+  return `<div class="pub-row"><span class="grow"><b>${esc(d.n || (e.kind === 'cardio' ? 'Cardio' : 'Séance'))}</b><small>${agoTxt(e.created_at)} · ${esc(st.join(' · '))}</small></span>${d.rec ? ic('trophy') : ''}</div>`;
 }
 export function pubProfileHTML(p) {
   const me = cloudUser()?.id, mine = p.id === me, s = p.sum || {};

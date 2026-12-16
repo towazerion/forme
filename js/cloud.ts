@@ -215,7 +215,7 @@ export function cloudForget() {
   cloudPut(o);
 }
 export async function cloudSignOut() {
-  try { await cloudFetch('/auth/v1/logout', { method: 'POST' }); } catch (e) { /* hors ligne : on oublie quand même */ }
+  try { await cloudFetch('/auth/v1/logout?scope=local', { method: 'POST' }); } catch (e) { /* hors ligne : on oublie quand même */ }
   cloudForget();
 }
 /** Supprime le compte et tout ce qui est en ligne (RGPD). Les données du téléphone restent. */

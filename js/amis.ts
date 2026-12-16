@@ -12,7 +12,7 @@ import { PUB, PUB_PHOTOS, feedChips, feedSrc, followBtn, pubFeedHTML } from './p
 import { actWeekDays } from './rank.ts';
 import { render } from './render.ts';
 import { shortGroup } from './session.ts';
-import { activeChallenges, activeDuel, chTemplatesHTML, challengeRow, challengeState, cleanStr, friendsTab, isDay, myName, social } from './social.ts';
+import { activeChallenges, activeDuel, chTemplatesHTML, challengeRow, challengeState, cleanStr, feedNums, friendsTab, isDay, myName, social } from './social.ts';
 import { dataUrlBlob } from './sync.ts';
 import { ic, showSheet } from './ui.ts';
 
@@ -130,9 +130,10 @@ export function postCard(e, c, me, opts: any = {}) {
   if (e.kind === 'rank' || e.kind === 'badge') return momentCard(e, c, me);
   const groups = [...new Set<any>((Array.isArray(d.g) ? d.g : []).map(String))].slice(0, 4);
   // une seule ligne de chiffres (v0.9.48) : « 52 min · 18 séries · 1 record »
+  const v = feedNums(d);   // v0.9.69 : jamais de texte brut venu d'un autre compte
   const stats = e.kind === 'cardio'
-    ? [`${d.min || 0} min`, ...(d.km ? [`${kg(d.km)} km`, `${minPerKm(d.min, d.km)} min/km`] : [])]
-    : [`${d.min || 0} min`, `${d.sets || 0} série${d.sets > 1 ? 's' : ''}`, ...(d.rec ? [`${d.rec} record${d.rec > 1 ? 's' : ''}`] : [])];
+    ? [`${v.min} min`, ...(v.km ? [`${kg(v.km)} km`, `${minPerKm(v.min, v.km)} min/km`] : [])]
+    : [`${v.min} min`, `${v.sets} série${v.sets > 1 ? 's' : ''}`, ...(v.rec ? [`${v.rec} record${v.rec > 1 ? 's' : ''}`] : [])];
   const rn = (Array.isArray(d.rn) ? d.rn : []).map((x) => cleanStr(x, 60)).filter(Boolean);
   const along = togetherWith(e, c);
   const fig = groups.length ? workedFigure(groups) : '';
@@ -143,7 +144,7 @@ export function postCard(e, c, me, opts: any = {}) {
       ${along ? `<span class="am-together">${ic('users')}Avec ${esc(along === 'Toi' ? 'toi' : along)}</span>` : ''}${mine && d.u ? visChip(e) : ''}</div>
     <div class="am-head${fig ? ' with-fig' : ''}"><div class="grow"><h3>${esc(d.n || (e.kind === 'cardio' ? 'Cardio' : 'Séance'))}</h3>
     ${groups.length ? `<div class="am-mus"><small>${esc([...new Set<any>(groups.map(shortGroup))].join(' · '))}</small></div>` : ''}
-    <p class="am-line">${stats.join(' · ')}</p></div>${fig}</div>
+    <p class="am-line">${esc(stats.join(' · '))}</p></div>${fig}</div>
     ${rn.length ? `<div class="am-rec">${ic('trophy')}<span><b>Nouveau record</b> · ${esc(rn[0])}${rn.length > 1 ? ` et ${rn.length - 1} autre${rn.length > 2 ? 's' : ''}` : ''}</span></div>` : ''}
     ${d.ph && opts.pub && !mine && !PUB_PHOTOS.has(feedPhotoPath(e.user_id, d.u)) ? (FEED_NOTHUMB.has(feedThumbPath(e.user_id, d.u))
       ? `<button class="am-photo thumb nothumb ready" data-action="pub-photo" data-full="${esc(feedPhotoPath(e.user_id, d.u))}">${ic('camera')}Voir la photo</button>`

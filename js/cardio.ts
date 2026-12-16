@@ -291,7 +291,11 @@ export function cdFull(a) {
 export function cdStop(early) {
   const a = S.active;
   if (!a || a.ended) return;
-  if (a.run && !a.run.pause) a.run.pause = Date.now();
+  if (a.run && !a.run.pause) {
+    // v0.9.69 : fin vue en retard (écran verrouillé, app fermée) : le chrono s'arrête au moment où les blocs se sont finis
+    const endAt = a.run.t0 + a.run.paused + Math.max(0, blocksSec(a.blocks) - (a.run.skip || 0)) * 1000;
+    a.run.pause = early ? Date.now() : Math.min(Date.now(), endAt);
+  }
   a.ended = true; a.early = !!early || !a.run;
   if (!early) { buzz([60, 60, 60, 60, 160]); beep(880, 0.12); setTimeout(() => beep(1175, 0.12), 130); setTimeout(() => beep(1568, 0.3), 260); say('Séance terminée. Bravo !'); }
   save(); render(true);
@@ -402,7 +406,8 @@ export function cardioView() {
 export function finishCardio() {
   const a = S.active, T = trackOf(a.track);
   const streakBefore = streak().n, badgesBefore = earnedBadges();
-  const raw = Math.round(cdRaw(a)), total = blocksSec(a.blocks), frac = total ? Math.min(1, raw / total) : 0;
+  const total = blocksSec(a.blocks), raw = Math.round(Math.min(cdRaw(a), total)),   // v0.9.69 : jamais plus long que la séance prévue
+    frac = total ? Math.min(1, raw / total) : 0;
   const full = cdFull(a), bodyKg = weightStatus().now || 70;
   const kcal = Math.round(blocksKcal(a.blocks, T.act, bodyKg) * frac);
   const c = tplById(a.tplId)?.cardio || { track: a.track, stage: a.stage, ok: 0, bad: 0 };

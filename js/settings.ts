@@ -198,7 +198,7 @@ export const xSummary = (x) => `${x.sets} × ${x.min === x.max ? x.reps : `${x.m
 export function editTplView(t) {
   if (!t) { UI.editTpl = null; return VIEWS.settings(); }
   if (t.cardio) return editCardioView(t);
-  const f = (x, k, label, attrs = 'type="number" inputmode="decimal"') => `<label class="field"><span>${label}</span><input ${attrs} value="${x[k] ?? ''}" data-xid="${x.id}" data-xf="${k}"></label>`;
+  const f = (x, k, label, attrs = 'type="number" inputmode="decimal"') => `<label class="field"><span>${label}</span><input ${attrs} value="${esc(x[k] ?? '')}" data-xid="${esc(x.id)}" data-xf="${k}"></label>`;
   const n = t.exercises.length;
   return `
   <button class="plain" data-action="edit-tpl" data-id="" style="margin:0 0 10px 0">${ic('chevL')}Profil</button>

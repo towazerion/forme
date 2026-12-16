@@ -1,6 +1,6 @@
 import { cardioGroups, cardioSummaryView, cardioView, isCardio, startCardio } from './cardio.ts';
 import { careAdjust, careHint, careNote, recovLeft } from './care.ts';
-import { $, MUSCLES, S, U, UI, addDays, barOf, barW, bodySvg, daysBetween, dk, esc, fmtDate, fold, fromKg, groupOf, kg, muscleBadge, nearLoads, newExercise, nextTemplate, norm, plateTxt, platesFor, platesHTML, round1, save, stagnation, tplById, uid, variantOf, warmupSets, weekStart } from './core.ts';
+import { $, MUSCLES, S, U, UI, addDays, barOf, barW, bodySvg, daysBetween, dk, esc, fmtDate, fold, fromKg, groupOf, kg, muscleBadge, nearLoads, newExercise, nextTemplate, norm, plateTxt, platesFor, platesHTML, round1, round2, save, stagnation, tplById, uid, variantOf, warmupSets, weekStart } from './core.ts';
 import { cycleGentle } from './cycle.ts';
 import { postMoment } from './feedlife.ts';
 import { SHORT_N } from './feel.ts';
@@ -14,7 +14,7 @@ import { ACT_MIN, RANK_TIERS, emblem, perWeekOf, weekLog } from './rank.ts';
 import { render } from './render.ts';
 import { checkChallenges } from './social.ts';
 import { BADGES, earnedBadges, sessionVolume } from './stats.ts';
-import { bar, beep, buzz, ic, keepAwake, showSheet, stopTimer } from './ui.ts';
+import { bar, beep, buzz, ic, keepAwake, showSheet, stopTimer, toast } from './ui.ts';
 
 /* Forme · session.ts : Séance guidée, force max, récupération, récap de fin de séance, rang, série, fêtes.
    Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
@@ -326,7 +326,7 @@ export function bestWeight(name, sessions = S.sessions) {
   return best;
 }
 
-export const roundTo = (v, inc) => round1(Math.round(v / inc) * inc);
+export const roundTo = (v, inc) => round2(Math.round(v / inc) * inc);
 
 /* ---------- Force max estimée (1RM) ----------
    Formule d'Epley : charge × (1 + reps / 30). 10 reps à 50 kg ≈ 66,7 kg sur 1 rep.
@@ -442,14 +442,14 @@ export function nextPrescription(it) {
   if (it.outcome === 'done' && rirs.length && lastRir === 0 && it.prog !== 'linear' && !it.limit && it.w && it.reps + 1 > hi) { p.fails = 0; p.kind = 'limit'; p.limit = true; return p; }
   const roomy = it.outcome === 'done' && rirs.length > 0 && rirs.length >= Math.min(2, it.log.length) && Math.min(...rirs) >= 3;
   // linéaire : +1 palier à chaque réussite (+2 s'il restait de la marge partout)
-  if (it.prog === 'linear' && it.w && (it.outcome === 'done' || it.outcome === 'easy')) { p.fails = 0; if (it.hold) { p.kind = 'hold'; return p; } p.w = round1(it.w + (roomy ? 2 : 1) * it.inc); p.kind = 'weight'; if (roomy) p.why = 'rir'; return p; }
+  if (it.prog === 'linear' && it.w && (it.outcome === 'done' || it.outcome === 'easy')) { p.fails = 0; if (it.hold) { p.kind = 'hold'; return p; } p.w = round2(it.w + (roomy ? 2 : 1) * it.inc); p.kind = 'weight'; if (roomy) p.why = 'rir'; return p; }
   if (it.outcome === 'done' || it.outcome === 'easy') {
     p.fails = 0;
     if (roomy) p.why = 'rir';
     const got = it.outcome === 'easy' ? Math.max(it.reps + 1, it.actual ?? it.reps) : it.reps + (roomy ? 2 : 1);
     if (got > hi && it.w && it.hold) { p.reps = hi; p.kind = 'hold'; }   // grossesse : la charge ne monte plus
-    else if (got > hi && it.w < 0 && round1(it.w + (it.inc || 5)) >= 0) { p.w = 0; p.reps = lo; p.kind = 'weight'; p.harder = variantOf(it.name, 1) || null; }   // plus d'assistance : place aux vraies tractions
-    else if (got > hi && it.w) { p.w = round1(it.w + it.inc); p.reps = lo; p.kind = 'weight'; }
+    else if (got > hi && it.w < 0 && round2(it.w + (it.inc || 5)) >= 0) { p.w = 0; p.reps = lo; p.kind = 'weight'; p.harder = variantOf(it.name, 1) || null; }   // plus d'assistance : place aux vraies tractions
+    else if (got > hi && it.w) { p.w = round2(it.w + it.inc); p.reps = lo; p.kind = 'weight'; }
     else if (got > hi && it.bw) {
       // poids du corps : la fourchette monte (secondes : +5 s, jusqu'à 120 s ; reps : +2, jusqu'à 30, puis la variante plus dure est proposée)
       const secs = /secondes/i.test(it.name || ''), cap = secs ? 120 : 30, step = secs ? 5 : 2;
@@ -463,7 +463,7 @@ export function nextPrescription(it) {
     if (p.fails >= 2 && it.w) {
       // au moins un palier de moins, jamais sous la barre vide ; assistance (charge négative) : on en remet un peu
       const floor = Math.max(it.inc || 1, barW(barOf(it.name)));
-      p.w = it.w > 0 ? Math.max(floor, Math.min(round1(it.w - (it.inc || 1)), roundTo(it.w * 0.9, it.inc || 1))) : round1(it.w - Math.max(it.inc || 2.5, roundTo(-it.w * 0.1, it.inc || 2.5)));
+      p.w = it.w > 0 ? Math.max(floor, Math.min(round2(it.w - (it.inc || 1)), roundTo(it.w * 0.9, it.inc || 1))) : round2(it.w - Math.max(it.inc || 2.5, roundTo(-it.w * 0.1, it.inc || 2.5)));
       if (p.w >= it.w) { p.w = it.w; p.reps = Math.max(1, lo - 2); p.min = Math.max(1, lo - 2); p.max = hi; p.easier = variantOf(it.name, -1) || null; }   // déjà au plus léger : moins de reps
       else p.reps = lo;
       p.fails = 0; p.kind = 'deload';
@@ -483,7 +483,14 @@ export function sessionDuration(a, now = Date.now()) {
   return el > Math.max(3 * 3600, 2 * est) ? Math.max(60, est) : el;
 }
 
-export function finishSession() {
+/** v0.9.69 · assez fait pour compter comme une séance (série, défis, badges, fil) : 2 exercices, ou 6 séries. */
+export function sessionEnough(a) {
+  const done = a.items.filter((it) => it.outcome && it.outcome !== 'skip');
+  const sets = done.reduce((t, it) => t + (it.setsDone || it.sets || 0), 0);
+  return done.length >= Math.min(2, a.items.length) || sets >= 6;
+}
+/** light : séance trop courte pour compter ; les charges des exercices faits progressent quand même, rien d'autre. */
+export function finishSession(light = false) {
   const a = S.active;
   const lvBefore = levelState().t, lvBest = levelBest(), streakBefore = streak().n;
   const badgesBefore = earnedBadges();
@@ -531,6 +538,12 @@ export function finishSession() {
     }
     return { name: it.name, sets: it.sets, reps: it.reps, w: it.w, outcome: it.outcome, actual: it.actual, next: p.kind, record, ...(it.log?.length && it.outcome !== 'skip' ? { log: it.log } : {}), ...(it.pz ? { pz: it.pz, prir: it.prir } : {}) };
   });
+  if (light) {
+    S.active = null; stopTimer(); keepAwake(false); UI.tab = 'home'; save();
+    toast('Charges enregistrées. Trop court pour compter comme une séance.');
+    render(true, 'zoom');
+    return;
+  }
   S.sessions.push({ id: a.id, tplId: a.tplId, name: a.name, date: a.date, end: Date.now(), duration: sessionDuration(a), results, ...(a.soft ? { soft: true } : {}), ...(a.short ? { short: true } : {}), ...(a.back ? { back: a.back.days } : {}), ...(a.deload ? { deload: true } : {}) });
   S.active = null;
   stopTimer();

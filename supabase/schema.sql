@@ -1592,3 +1592,159 @@ begin
 end $$;
 revoke execute on function public.delete_my_feed() from public, anon, authenticated;
 grant execute on function public.delete_my_feed() to authenticated;
+
+/* =========================================================
+   v0.9.69 · Durcissement (audit de sécurité)
+   - post_event, duo_invite, put_summary : aucun « < » ou « > » (pas de code injectable), chiffres vraiment numériques ;
+   - put_challenge : reprendre un défi existant passe par les règles de join_challenge (duel réservé, places, défi fini) ;
+   - set_score : plus de score après la fin du défi, valeurs bornées selon le type et la durée ;
+   - prénom, nom de club, nom de défi : filtre des mots interdits (clean_text) ;
+   - log_error : quota par heure plus petit pour un même écran, pour qu'un seul envoyeur ne fasse pas taire les autres.
+   Rejouer le fichier entier : ces définitions remplacent les précédentes et gardent leurs droits d'appel.
+   ========================================================= */
+create or replace function public.safe_json(p jsonb) returns boolean
+language sql immutable set search_path = '' as $$
+  select p is not null and jsonb_typeof(p) = 'object' and position('<' in p::text) = 0 and position('>' in p::text) = 0
+    and not exists (select 1 from jsonb_each(p) j where j.key in ('min', 'sets', 'rec', 'km', 'lv', 's', 'm28', 'ws', 'total', 'pw', 'lp', 'w0')
+      and jsonb_typeof(j.value) not in ('number', 'null'))
+$$;
+revoke execute on function public.safe_json(jsonb) from public, anon, authenticated;
+
+create or replace function public.post_event(p_kind text, p_data jsonb) returns bigint
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); new_id bigint;
+begin
+  if p_kind not in ('session', 'cardio', 'rank', 'badge', 'challenge') then raise exception 'bad_data'; end if;
+  if not public.safe_json(coalesce(p_data, '{}'::jsonb)) then raise exception 'bad_data'; end if;
+  if pg_column_size(p_data) >= 1000 then raise exception 'too_big'; end if;
+  if (select count(*) from public.feed where user_id = me and created_at > now() - interval '1 day') >= 30 then raise exception 'too_many'; end if;
+  delete from public.feed where user_id = me and created_at < now() - interval '90 days';
+  insert into public.feed (user_id, kind, data) values (me, p_kind, coalesce(p_data, '{}'::jsonb)) returning id into new_id;
+  return new_id;
+end $$;
+
+create or replace function public.duo_invite(p_other uuid, p_data jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); clean jsonb;
+begin
+  if not public.is_friend(p_other) then raise exception 'not_allowed'; end if;
+  if exists (select 1 from public.nudges where from_user = me and to_user = p_other and kind = 'duo' and created_at > now() - interval '20 hours') then raise exception 'too_many'; end if;
+  if not public.safe_json(p_data) then raise exception 'bad_data'; end if;
+  select coalesce(jsonb_object_agg(key, value), '{}'::jsonb) into clean from jsonb_each(p_data) where key = any (array['n', 'ex']);
+  if clean ? 'n' and jsonb_typeof(clean -> 'n') <> 'string' then clean := clean - 'n'; end if;
+  if clean ? 'ex' and jsonb_typeof(clean -> 'ex') <> 'array' then clean := clean - 'ex'; end if;
+  if pg_column_size(clean) >= 1000 then raise exception 'too_big'; end if;
+  delete from public.nudges where created_at < now() - interval '30 days' and (from_user = me or to_user = me);
+  insert into public.nudges (from_user, to_user, kind, data) values (me, p_other, 'duo', clean);
+end $$;
+
+create or replace function public.put_summary(p_data jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); clean jsonb;
+begin
+  if not exists (select 1 from public.profiles where id = me) then raise exception 'no_profile'; end if;
+  if not public.safe_json(p_data) then raise exception 'bad_data'; end if;
+  select coalesce(jsonb_object_agg(key, value), '{}'::jsonb) into clean from jsonb_each(p_data)
+    where key = any (array['lv', 'lp', 'total', 'm28', 'ws', 'rec', 'bd', 'last', 'pw', 'wk', 'w0', 'bl']);
+  if clean ? 'wk' and (jsonb_typeof(clean -> 'wk') is distinct from 'array' or jsonb_array_length(clean -> 'wk') > 10) then clean := clean - 'wk'; end if;
+  if clean ? 'bl' and (jsonb_typeof(clean -> 'bl') is distinct from 'array' or jsonb_array_length(clean -> 'bl') > 40) then clean := clean - 'bl'; end if;
+  if pg_column_size(clean) > 4000 then raise exception 'too_big'; end if;
+  insert into public.summaries (user_id, data, updated_at) values (me, clean, now())
+    on conflict (user_id) do update set data = excluded.data, updated_at = now();
+end $$;
+
+create or replace function public.put_challenge(p_id text, p_t text, p_g numeric, p_s date, p_e date, p_n text, p_x text, p_team boolean default false, p_guild uuid default null) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me();
+begin
+  -- défi qui existe déjà et qui n'est pas le mien : mêmes règles que pour le rejoindre
+  if exists (select 1 from public.challenges where id = p_id and owner is distinct from me) then perform public.join_challenge(p_id); return; end if;
+  if (select count(*) from public.challenge_members where user_id = me) >= 50 then raise exception 'too_many'; end if;
+  p_n := btrim(coalesce(p_n, ''));
+  if char_length(p_n) not between 1 and 80 or p_n ~ '[<>[:cntrl:]]' or not public.clean_text(p_n) then raise exception 'bad_name'; end if;
+  if coalesce(p_x, '') ~ '[<>[:cntrl:]]' then raise exception 'bad_data'; end if;
+  if p_t not in ('s', 'v', 'l', 'c', 'p') or p_s is null or p_e is null or p_e < p_s or p_e - p_s > 400 then raise exception 'bad_data'; end if;
+  if p_guild is not null and not exists (select 1 from public.challenges where id = p_id) then
+    if not public.in_guild(p_guild) then raise exception 'not_allowed'; end if;
+    if exists (select 1 from public.challenges where guild = p_guild and e >= current_date) then raise exception 'club_busy'; end if;
+  end if;
+  insert into public.challenges (id, owner, t, g, s, e, n, x, team, guild)
+    values (p_id, me, p_t, p_g, p_s, p_e, p_n, btrim(coalesce(p_x, '')), coalesce(p_team, false) or p_guild is not null, p_guild)
+    on conflict (id) do nothing;
+  insert into public.challenge_members (challenge_id, user_id) values (p_id, me) on conflict do nothing;
+end $$;
+
+create or replace function public.set_score(p_id text, p_value numeric) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); c public.challenges; days int; cap numeric;
+begin
+  select * into c from public.challenges where id = p_id;
+  if c.id is null then return; end if;
+  if current_date > c.e + 1 then raise exception 'challenge_over'; end if;   -- un jour de marge pour les séances notées tard
+  days := greatest(1, least(current_date, c.e) - c.s + 1);
+  cap := case c.t when 's' then days            -- une séance par jour au plus (comme dans l'app)
+                  when 'c' then days * 600      -- 10 h de cardio par jour au plus
+                  when 'p' then 100             -- duel : un pourcentage
+                  when 'l' then 200             -- progression de force en %
+                  else 100000 end;
+  update public.challenge_members set value = least(greatest(coalesce(p_value, 0), 0), cap), updated_at = now()
+    where challenge_id = p_id and user_id = me;
+end $$;
+
+create or replace function public.set_profile(p_name text) returns public.profiles
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); r public.profiles;
+begin
+  p_name := btrim(coalesce(p_name, ''));
+  if char_length(p_name) not between 1 and 20 or p_name ~ '[<>[:cntrl:]]' then raise exception 'bad_name'; end if;
+  if not public.clean_text(p_name) then raise exception 'bad_name'; end if;
+  update public.profiles set name = p_name where id = me;
+  while not found loop
+    begin
+      insert into public.profiles (id, name, code) values (me, p_name, public.new_code());
+    exception when unique_violation then null;
+    end;
+    perform 1 from public.profiles where id = me;
+  end loop;
+  select * into r from public.profiles where id = me;
+  return r;
+end $$;
+
+create or replace function public.create_guild(p_name text) returns public.guilds
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); g public.guilds;
+begin
+  if not exists (select 1 from public.profiles where id = me) then raise exception 'no_profile'; end if;
+  if (select count(*) from public.guild_members where user_id = me) >= 5 then raise exception 'too_many'; end if;
+  p_name := btrim(coalesce(p_name, ''));
+  if char_length(p_name) not between 3 and 30 or p_name ~ '[<>[:cntrl:]]' or not public.clean_text(p_name) then raise exception 'bad_name'; end if;
+  while g.id is null loop
+    begin
+      insert into public.guilds (name, code, owner) values (p_name, public.new_code(), me) returning * into g;
+    exception when unique_violation then null;
+    end;
+  end loop;
+  insert into public.guild_members (guild_id, user_id, role) values (g.id, me, 'owner');
+  return g;
+end $$;
+
+create or replace function public.rename_guild(p_guild uuid, p_name text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me();
+begin
+  p_name := btrim(coalesce(p_name, ''));
+  if char_length(p_name) not between 3 and 30 or p_name ~ '[<>[:cntrl:]]' or not public.clean_text(p_name) then raise exception 'bad_name'; end if;
+  update public.guilds set name = p_name where id = p_guild and owner = me;
+  if not found then raise exception 'not_allowed'; end if;
+end $$;
+
+create or replace function public.log_error(p_app text, p_screen text, p_msg text, p_stack text, p_device text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if (select count(*) from public.app_errors where at > now() - interval '1 hour') >= 300 then return; end if;
+  -- un même message ne compte qu'une fois par heure : un seul envoyeur ne remplit plus le quota
+  if exists (select 1 from public.app_errors where at > now() - interval '1 hour' and msg = left(coalesce(p_msg, ''), 500) and device = left(coalesce(p_device, ''), 60)) then return; end if;
+  delete from public.app_errors where at < now() - interval '90 days';
+  insert into public.app_errors (app, screen, msg, stack, device)
+  values (left(coalesce(p_app, ''), 20), left(coalesce(p_screen, ''), 40), left(coalesce(p_msg, ''), 500), left(coalesce(p_stack, ''), 2000), left(coalesce(p_device, ''), 60));
+end $$;

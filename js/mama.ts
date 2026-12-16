@@ -352,7 +352,7 @@ export function mamaSettingsHTML() {
     const P = pregOf();
     return `<div class="grid2" style="margin-top:10px">
       <label class="field"><span>Terme prévu</span><input type="date" data-mama="due" min="${dk()}" max="${addDays(dk(), PREG_DAYS)}" value="${esc(P.due || '')}"></label>
-      <label class="field"><span>Poids avant (kg)</span><input type="number" inputmode="decimal" step="0.1" min="30" max="250" data-mama="w0" value="${P.w0 || ''}"></label></div>
+      <label class="field"><span>Poids avant (kg)</span><input type="number" inputmode="decimal" step="0.1" min="30" max="250" data-mama="w0" value="${esc(P.w0 || '')}"></label></div>
       <label class="switch-row"><span><b>Accord pour m'entraîner</b><small>donné par ta sage-femme ou ton médecin</small></span><input type="checkbox" class="switch" data-mama="ok" ${P.ok ? 'checked' : ''}></label>
       <p class="small muted" style="margin-top:6px">Le terme figure sur ton compte rendu d'échographie. Le poids d'avant la grossesse sert aux calories et aux repères de prise de poids.</p>`;
   }
@@ -360,7 +360,7 @@ export function mamaSettingsHTML() {
     const P = postOf();
     return `<div class="grid2" style="margin-top:10px">
       <label class="field"><span>Accouchement le</span><input type="date" data-mama="birth" max="${dk()}" min="${addDays(dk(), -730)}" value="${esc(P.birth || '')}"></label>
-      <label class="field"><span>Poids avant (kg)</span><input type="number" inputmode="decimal" step="0.1" min="30" max="250" data-mama="w0" value="${P.w0 || ''}"></label></div>
+      <label class="field"><span>Poids avant (kg)</span><input type="number" inputmode="decimal" step="0.1" min="30" max="250" data-mama="w0" value="${esc(P.w0 || '')}"></label></div>
       <label class="switch-row"><span><b>Césarienne</b><small>la cicatrice demande un peu plus de temps</small></span><input type="checkbox" class="switch" data-mama="csec" ${P.csec ? 'checked' : ''}></label>
       <label class="switch-row"><span><b>J'allaite</b><small>calories en plus, perte de poids lente seulement</small></span><input type="checkbox" class="switch" data-mama="breast" ${P.breast ? 'checked' : ''}></label>
       <label class="switch-row"><span><b>Feu vert pour reprendre</b><small>donné à la consultation postnatale</small></span><input type="checkbox" class="switch" data-mama="ok" ${P.ok ? 'checked' : ''}></label>`;

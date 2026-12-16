@@ -2,10 +2,10 @@
 
 Icône de l'app : Lumi en pixel art (32×32, 5 couleurs) sur un fond clair dépoli aux lueurs Aurore (`icons/app-*.png`, `icons/app-icon.svg`). Logo : « Ogive », le chevron du haut s'enroule en anneau de progression et le second monte dessous, en verre (`icons/icon.svg`, rendu Blender ; sert dans les partages et les écrans vides). Mascotte : « Lumi », un galet pêche aux grands yeux, qui guide le démarrage et félicite au bilan (modèle 3D temps réel `icons/lumi.bin` depuis `forme-refs/blender/mascotte.py`, et version dessinée `lumi()` dans `js/home.ts`). Les écrans vides et le bilan montrent aussi l'objet en verre 3D de la séance.
 
-App web mobile installable (PWA) pour Android, sans dépendance ni serveur.
-- Données : sur l'appareil (localStorage, clé `forme.v3`).
+App web mobile installable (PWA), sans dépendance à l'exécution. Tout marche sans compte ; un compte (Supabase) ajoute la sauvegarde en ligne et les amis.
+- Données : sur l'appareil (localStorage, clé `forme.v3`), avec une copie de secours du jour (`forme.v3.bak`).
 - Photos : dans IndexedDB (base `forme`).
-- Partie sociale sans compte ni serveur : défis et comparaison entre amis par lien ou QR code (voir « Amis »).
+- Sans compte : défis et comparaison entre amis par lien ou QR code (voir « Amis »). Avec un compte : fil, défis et clubs en ligne (voir « Amis en ligne et compte »).
 
 ## Principe
 L'app dit quoi faire, l'utilisateur valide. Pendant l'entraînement, on ne saisit rien, sauf la charge d'un exercice jamais fait.
@@ -254,6 +254,21 @@ En plus, l'app garde toute seule une copie de la veille sur le téléphone : si 
 - Thème clair ou sombre : « Auto » suit le réglage du téléphone, ou on le force dans Profil › Réglages › Général › Thème.
 - Police Inter intégrée à l'app (licence SIL OFL) : même rendu hors ligne, aucun appel à Google.
 - Textes contrastés, boutons d'au moins ~44 px sous le doigt, boutons-icônes nommés pour les lecteurs d'écran.
+
+### Fiabilité et sécurité (v0.9.69)
+- **Données abîmées** : si la donnée principale se lit mais ne peut pas être reprise, l'app repart de la copie de secours (jamais de zéro) et garde la donnée abîmée à part (`forme.v3.corrupt`) ; la copie de secours n'est alors jamais écrasée.
+- **Mémoire pleine** : la donnée principale est écrite avant la copie de secours (qui saute si la place manque, après avoir libéré les copies anciennes) ; la sauvegarde en ligne part même si le téléphone est plein. La copie gardée avant une reprise de sauvegarde (`forme.v3.avant`) s'efface après 14 jours.
+- **Fil d'amis, clubs, profils publics** : les chiffres reçus d'un autre compte (durée, séries, records, km) sont convertis en nombres et échappés (`feedNums`, `js/social.ts`) ; le serveur refuse toute donnée qui contient `<` ou `>` ou des chiffres en texte (`safe_json`, `supabase/schema.sql`).
+- **Politique de sécurité du contenu (CSP)** : ajoutée à la construction (`vite.config.ts`) dans `index.html` ; seuls les scripts de l'app et de la connexion Google peuvent s'exécuter. Le script de thème en ligne est autorisé par son empreinte, recalculée à chaque construction.
+- **Clubs** : un lien d'invitation montre le club et ce que ses membres verront, puis demande avant d'entrer.
+- **Défis en ligne** : reprendre un défi existant suit les règles pour le rejoindre (duel réservé, places, défi fini) ; plus de score après la fin du défi, et un score plafonné selon le type et la durée (une séance par jour, 10 h de cardio par jour, 100 % pour un duel).
+- **Noms** : prénom, nom de club et nom de défi passent par le filtre des mots refusés.
+- **Déconnexion** : seulement sur ce téléphone (`scope=local`), les autres restent connectés.
+- **Import d'une sauvegarde** : le fichier doit se lire en entier avant de remplacer quoi que ce soit ; le compte, la séance en cours et les zones ménagées restent ceux du téléphone.
+- **Séance** : un exercice au poids du corps se valide sans charge ; remplacer un exercice ne garde rien de l'ancien (charge de décharge, de reprise, de cycle, technique) ; les charges sont arrondies au centième (paliers de 1,25 kg : 51,25 et non 51,3) ; une séance cardio vue finie en retard s'arrête à la fin de ses blocs.
+- **Séance trop courte** : il faut 2 exercices (ou 6 séries) pour qu'une séance compte (série, défis, badges, fil). Sinon, on peut garder les charges des exercices faits sans compter la séance.
+
+Après chaque mise à jour de `supabase/schema.sql`, le rejouer en entier dans Supabase (SQL Editor) : il ne supprime rien.
 
 ## Fichiers
 - `index.html`, `styles.css`, `sw.js` (hors ligne et mises à jour ; sa version et sa liste de fichiers sont écrites à la construction).

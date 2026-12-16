@@ -18,7 +18,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.9.68';
+export const APP_VERSION = '0.9.69';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -35,7 +35,9 @@ export const norm = (s) => String(s || '').trim().toLowerCase();
 export const fold = (s) => norm(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe');
 export const num = (v) => { if (v === '' || v == null) return null; const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n : null; };
 export const round1 = (n) => Math.round(n * 10) / 10;
-export const kg = (n) => String(round1(n)).replace('.', ',');
+/** v0.9.69 · charges : au centième, pour que les paliers de 1,25 kg tombent juste (51,25 et non 51,3). */
+export const round2 = (n) => Math.round(n * 100) / 100;
+export const kg = (n) => String(round2(n)).replace('.', ',');   // v0.9.69 : 51,25 et non 51,3
 /* v0.9.43 · unité des charges : kg ou livres. Les charges sont gardées dans l'unité choisie (changer d'unité convertit
    programme et historique une fois, js/main.ts unit-set) ; le poids du corps et la nutrition restent en kg.
    Le tonnage, lui, se calcule toujours en kg (défis et comparaisons entre amis) et s'affiche dans l'unité. */
@@ -494,6 +496,8 @@ export const RENAMED = {
 };
 const RENAMED_N = Object.fromEntries(Object.entries(RENAMED).map(([a, b]) => [norm(a), b]));
 /** Nom actuel d'un exercice (un ancien nom est traduit, sans tenir compte des majuscules). */
+/** v0.9.69 · à remettre à zéro quand un exercice en remplace un autre en séance : charge d'avant, cycle, technique… */
+export const SWAP_RESET = { tech: undefined, ss: undefined, prog: undefined, base: undefined, back: undefined, pz: undefined, prir: undefined, br: undefined, pw: undefined };
 export const exName = (n) => (typeof n === 'string' && RENAMED_N[norm(n)]) || n;
 function renameExercises(d) {
   const fix = (o) => { if (!o) return; if (o.name) o.name = exName(o.name); if (o.orig) o.orig = exName(o.orig); };
@@ -536,12 +540,19 @@ export function readStore(k) {
   try { const d = JSON.parse(localStorage.getItem(k)); return d && typeof d === 'object' ? d : null; } catch (e) { return null; }
 }
 export let RESTORED = false;
+/** v0.9.69 · la donnée principale était lisible mais inutilisable : on ne la recopie surtout pas dans la copie de secours. */
+let LOAD_FAILED = false;
 export function load() {
-  try {
-    let d = readStore(KEY);
-    if (!d) { d = readStore(BAK); if (d) RESTORED = true; }
-    if (d) return hydrate(d);
-  } catch (e) { /* illisible : valeurs par défaut */ }
+  LOAD_FAILED = false;
+  for (const k of [KEY, BAK]) {
+    const d = readStore(k);
+    if (!d) continue;
+    try { const st = hydrate(d); if (k === BAK) RESTORED = true; return st; }
+    catch (e) {
+      // gardée à part pour pouvoir la récupérer, puis on essaie la copie de secours (avant v0.9.69 : départ à zéro, et la copie était écrasée)
+      if (k === KEY) { LOAD_FAILED = true; try { localStorage.setItem(KEY + '.corrupt', localStorage.getItem(KEY)); } catch (e2) { /* mémoire pleine */ } }
+    }
+  }
   return defaults();
 }
 /** Données lues (téléphone, fichier ou sauvegarde en ligne) → état complet, aux formats de cette version. */
@@ -554,26 +565,43 @@ export function hydrate(d) {
 
 /** Avant d'effacer : la donnée principale et toutes ses copies partent (sinon save() recopierait l'ancienne en secours). */
 export function forgetLocal() {
-  try { for (const k of [KEY, BAK, BAK_DAY, KEY + '.avant']) localStorage.removeItem(k); } catch (e) { /* rien */ }
+  try { for (const k of [KEY, BAK, BAK_DAY, KEY + '.avant', KEY + '.avant.at', KEY + '.corrupt']) localStorage.removeItem(k); } catch (e) { /* rien */ }
+}
+/** v0.9.69 · la copie d'avant une reprise de sauvegarde ne reste que 14 jours : chaque copie complète prend de la place sur le téléphone. */
+export function dropOldCopies(now = Date.now()) {
+  try {
+    if (!localStorage.getItem(KEY + '.avant')) return;
+    const at = +localStorage.getItem(KEY + '.avant.at') || 0;
+    if (!at) localStorage.setItem(KEY + '.avant.at', String(now));
+    else if (now - at > 14 * 864e5) { localStorage.removeItem(KEY + '.avant'); localStorage.removeItem(KEY + '.avant.at'); }
+  } catch (e) { /* rien */ }
 }
 
 export let S: State = load();
+dropOldCopies();
 /** Remplace tout l'état (nouvelle installation, sauvegarde reprise, données effacées). */
 export function setS(v) { S = v; }
 /** Compteur de modifications : une page d'onglet gardée en mémoire n'est réutilisée que si rien n'a changé depuis. */
 export let DATA_V = 0;
 export function save() {
   DATA_V++;
+  // v0.9.69 · la donnée principale d'abord, la copie de secours ensuite (et seulement si elle a de la place) ;
+  // la sauvegarde en ligne part même si le téléphone est plein : c'est alors le seul filet
   try {
-    if (localStorage.getItem(BAK_DAY) !== dk()) {
-      const prev = localStorage.getItem(KEY);
-      if (prev && readStore(KEY)) { localStorage.setItem(BAK, prev); localStorage.setItem(BAK_DAY, dk()); }
+    const prev = !LOAD_FAILED && localStorage.getItem(BAK_DAY) !== dk() && readStore(KEY) ? localStorage.getItem(KEY) : null;
+    const json = JSON.stringify(S);
+    try { localStorage.setItem(KEY, json); }
+    catch (e) { for (const k of [BAK, KEY + '.avant', KEY + '.corrupt']) localStorage.removeItem(k); localStorage.setItem(KEY, json); }   // place libérée, un essai de plus
+    if (prev) {
+      try { localStorage.setItem(BAK, prev); }
+      catch (e) { localStorage.removeItem(BAK); }
+      localStorage.setItem(BAK_DAY, dk());
     }
-    localStorage.setItem(KEY, JSON.stringify(S));
-    if (typeof backupSoon === 'function') backupSoon();   // sauvegarde en ligne, si un compte est connecté (sync.ts)
   } catch (e) {
     // mémoire du navigateur pleine : on prévient au lieu de perdre la saisie en silence
     if (typeof toast === 'function') toast('Mémoire pleine : exporte une sauvegarde dans Profil › Réglages › Données');
+  } finally {
+    if (typeof backupSoon === 'function') backupSoon();   // sauvegarde en ligne, si un compte est connecté (sync.ts)
   }
 }
 
@@ -665,7 +693,6 @@ export function nearLoads(total, type) {
   }
   return { lo, hi };
 }
-const round2 = (v) => Math.round(v * 100) / 100;
 export const plateTxt = (w, type) => { const P = platesFor(w, type); return P.empty ? 'barre seule' : P.list.map(kgP).join(' + ') || '–'; };
 export function platesHTML(w, type, big = false) {
   const P = platesFor(w, type);
@@ -708,7 +735,7 @@ export function convertLoads(to) {
   const from = U(); if (from === to) return;
   const f = to === 'lb' ? LB : 1 / LB, inc = (i) => (i == null ? i : to === 'lb' ? incToLb(i) : incToKg(i));
   // charge prévue : arrondie au palier de l'exercice dans la nouvelle unité (faisable avec les disques), historique au dixième
-  const plan = (v, i) => { if (v == null) return v; const g = Math.max(to === 'lb' ? 1 : 0.5, i || (to === 'lb' ? 5 : 2.5)); return round1(Math.round((v * f) / g) * g); };
+  const plan = (v, i) => { if (v == null) return v; const g = Math.max(to === 'lb' ? 1 : 0.5, i || (to === 'lb' ? 5 : 2.5)); return round2(Math.round((v * f) / g) * g); };
   const hist = (v) => (v == null ? v : round1(v * f));
   for (const t of S.templates) for (const x of t.exercises || []) { x.inc = inc(x.inc); x.w = plan(x.w, x.inc); }
   for (const k of Object.keys(S.library || {})) { const l = S.library[k]; l.inc = inc(l.inc); l.w = plan(l.w, l.inc); }
