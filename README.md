@@ -173,15 +173,8 @@ Depuis la v0.9.55, l'ancien rang d'engagement à points a laissé la place à un
 
 **Ancien rang :** le meilleur rang jamais atteint est gardé en badge (« Rang Or »…, `keepOldRank`, `oldRankBadge`). Le calcul des points (`rankState`, `rankOf` dans `js/rank.ts`) ne sert plus qu'à ça et aux pauses de la série.
 
-### Progrès
-- Récap de la semaine.
-- Poids comparé à la courbe cible (moyenne sur 7 jours).
-- Récupération des muscles (silhouettes face et dos) : 48 h pour les petits muscles, 72 h pour les gros. L'accueil prévient si la prochaine séance touche des muscles pas encore récupérés, et « Faire une autre séance » conseille celle qui les ménage.
-- Charges, force max estimée sur 1 rep (formule d'Epley), records, historique.
-- Photos mensuelles, avec une comparaison avant / maintenant.
-- Dans l'historique, une séance notée par erreur peut être supprimée (elle sort du rang et de la série ; les charges déjà ajustées restent).
-
 ### Progrès (trois onglets)
+- Récupération des muscles : un muscle travaillé il y a moins de 36 h (48 h après une grosse séance) est signalé à l'accueil, et « Faire une autre séance » conseille celle qui le ménage. Une séance notée par erreur peut être supprimée de l'historique (elle sort de la série ; les charges déjà ajustées restent).
 - **Activité** : d'abord le calendrier de régularité des 18 dernières semaines (toucher un jour ouvre la séance), puis la semaine, les semaines d'affilée à l'objectif, le bilan du mois comparé au mois d'avant et l'historique. Toucher une séance ouvre son détail (durée, séries, tonnage, chaque exercice) avec « Partager » et « Supprimer ».
 - **Muscles** : récupération par muscle sur une silhouette anatomique face et dos, séries par muscle sur 7 jours comparées à la fourchette conseillée, courbe de force, records (les 5 meilleurs, puis « Voir les … »), exercices qui stagnent.
 - **Corps** : poids actuel et objectif (« dans les temps » ou retard) avec « Me peser », courbe de poids, mensurations (bras, poitrine, taille, cuisse, une fois par mois, avec une lecture « muscle ou gras ? »), photos.
@@ -294,6 +287,14 @@ Après chaque mise à jour de `supabase/schema.sql`, le rejouer en entier dans S
 - **Sans présentation** : 3 séances par semaine, 2 000 kcal et 100 g de protéines comme repères, et aucun objectif de poids inventé.
 - **Présentation** : le bouton « Suivant » reste visible en bas de la feuille.
 
+### Solidité technique (v0.9.72)
+- **Données lues** (téléphone, sauvegarde importée, compte) contrôlées avant usage (`sanitize`, `js/core.ts`) : séances sans date, pesées sans poids et réglages qui ne sont pas des nombres sont écartés ; une liste principale remplacée par autre chose compte comme une donnée abîmée (la copie de secours est reprise).
+- **Accessibilité** : une feuille ou une célébration ouverte rend le reste de la page inerte (clic, Tab, lecteur d'écran) ; la célébration est un vrai dialogue ; le texte pâle passe à 4,5:1 de contraste ; toutes les tailles de texte sont en rem (le réglage de taille du téléphone est respecté).
+- **Hors ligne** (`sw.js`) : seule une page retombe sur l'accueil quand le réseau manque (plus de HTML à la place d'une image) ; un fichier manquant ne bloque plus l'installation ; l'ancien cache Google Fonts est effacé.
+- **Installation** : couleurs du manifest alignées sur le fond (plus de flash au lancement), raccourcis, identifiant ; balises iPhone (plein écran, barre d'état, nom). L'icône « maskable » qui se faisait rogner est retirée.
+- **Batterie** : le minuteur de l'écran ne tourne plus hors séance ni quand l'app est cachée.
+- **Publication** : les sourcemaps ne sont plus publiées sur Pages ; `package.json` porte la version de l'app.
+
 ## Fichiers
 - `index.html`, `styles.css`, `sw.js` (hors ligne et mises à jour ; sa version et sa liste de fichiers sont écrites à la construction).
 - `public/` : copié tel quel (icônes, police, manifeste, page de confidentialité).
@@ -348,7 +349,7 @@ Automatique : à chaque envoi sur `main`, GitHub Actions (`.github/workflows/pag
 La version s'affiche en bas de l'onglet Profil (« Forme v0.4.0 »), avec un bouton « Mettre à jour » qui va chercher la dernière version tout de suite et l'installe (ou dit que l'app est déjà à jour). Elle suit le format majeure.mineure.correctif : `APP_VERSION` dans `js/core.ts` ; la construction reprend ce numéro dans le service worker (c'est ce changement qui déclenche « Nouvelle version prête » sur les téléphones). Correctif (0.4.1) pour une petite correction, mineure (0.5.0) pour une nouveauté visible.
 
 ## Mettre à jour sans perdre ses données
-- Monter `APP_VERSION` dans `js/core.ts`, lancer `npm test`, puis envoyer sur `main` (la publication suit toute seule).
+- Monter `APP_VERSION` dans `js/core.ts` et `version` dans `package.json` (un test vérifie qu'elles sont égales), lancer `npm test`, puis envoyer sur `main` (la publication suit toute seule).
 - L'app s'ouvre toujours tout de suite depuis le téléphone (même avec un réseau faible) ; la nouvelle version se télécharge en arrière-plan, puis une barre « Nouvelle version prête » propose de l'appliquer.
 - Rappel de sauvegarde chaque semaine (en haut de l'accueil, en orange, après 2 semaines) et à la fin des séances.
 - Les données restent sur le téléphone, liées à l'adresse : ne jamais changer l'adresse du site.

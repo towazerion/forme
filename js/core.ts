@@ -18,7 +18,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.9.71';
+export const APP_VERSION = '0.9.72';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -613,7 +613,32 @@ export function load() {
   return defaults();
 }
 /** Données lues (téléphone, fichier ou sauvegarde en ligne) → état complet, aux formats de cette version. */
+/** v0.9.72 · données lues (téléphone, sauvegarde importée, compte) remises d'aplomb avant usage : les listes sont des listes,
+    une séance a une date et des résultats, une pesée a une date et un poids, les réglages chiffrés sont des nombres.
+    Ce qui ne peut pas servir est écarté plutôt que de faire planter l'app. */
+export function sanitize(d) {
+  if (!d || typeof d !== 'object' || Array.isArray(d)) throw new Error('données illisibles');
+  const day = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+  const obj = (v) => v && typeof v === 'object' && !Array.isArray(v);
+  // une liste principale remplacée par autre chose : donnée abîmée (load() reprend alors la copie de secours)
+  for (const k of ['sessions', 'templates', 'weights']) if (d[k] !== undefined && !Array.isArray(d[k])) throw new Error(`données abîmées : ${k}`);
+  const out = { ...d };
+  out.sessions = (Array.isArray(d.sessions) ? d.sessions : []).filter((s) => obj(s) && day(s.date)).map((s) => (Array.isArray(s.results) ? s : { ...s, results: [] }));
+  out.templates = (Array.isArray(d.templates) ? d.templates : []).filter(obj).map((t) => (Array.isArray(t.exercises) ? t : { ...t, exercises: [] }));
+  out.weights = (Array.isArray(d.weights) ? d.weights : []).filter((w) => obj(w) && day(w.date) && Number.isFinite(+w.kg) && +w.kg > 0).map((w) => (typeof w.kg === 'number' ? w : { ...w, kg: +w.kg }));
+  if (d.settings != null && !obj(d.settings)) out.settings = {};
+  if (obj(out.settings)) {
+    const st = { ...out.settings };
+    for (const k of ['perWeek', 'kcal', 'protein']) if (st[k] != null && !Number.isFinite(+st[k])) delete st[k]; else if (st[k] != null) st[k] = +st[k];
+    if (st.plan != null && !Array.isArray(st.plan)) delete st.plan;
+    out.settings = st;
+  }
+  for (const k of ['food', 'library', 'meals', 'activities', 'customEx']) if (d[k] != null && !obj(d[k])) delete out[k];
+  if (d.active != null && !(obj(d.active) && Array.isArray(d.active.items || []))) out.active = null;
+  return out;
+}
 export function hydrate(d) {
+  d = sanitize(d);
   const base = defaults();
   // données d'une version précédente : pas besoin de la présentation
   return migrate({ ...base, ...d, settings: { ...base.settings, ...(d.settings || {}) }, food: d.food || {}, library: d.library || {}, meals: d.meals || {}, activities: d.activities && typeof d.activities === 'object' ? d.activities : {}, measures: Array.isArray(d.measures) ? d.measures : [],

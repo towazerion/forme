@@ -2973,6 +2973,27 @@ test('bilan : « 1 progression » au singulier', () => {
   expect(man.shortcuts.map((x) => x.url), ['./?go=session', './?go=meal', './?go=weigh']);
 });
 
+console.log('\nSolidité technique (v0.9.72)');
+test('une seule version : package.json = APP_VERSION', () => {
+  expect(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version, T.APP_VERSION);
+});
+test('données lues remises d\'aplomb ; liste principale abîmée refusée', () => {
+  const d = T.sanitize({ sessions: [{ date: day(1) }, { date: 'hier' }, null], weights: [{ date: day(1), kg: '72.5' }, { date: day(2), kg: 'abc' }], settings: { perWeek: '4', kcal: 'x' }, meals: [] });
+  expect([d.sessions.length, d.sessions[0].results, d.weights, d.settings.perWeek, 'kcal' in d.settings, 'meals' in d], [1, [], [{ date: day(1), kg: 72.5 }], 4, false, false]);
+  let err = ''; try { T.hydrate({ sessions: 'rien' }); } catch (e) { err = e.message; }
+  expect(/abîmées/.test(err), true);
+  expect(T.hydrate({}).sessions, []);
+});
+test('service worker : repli HTML seulement pour les pages ; manifest et textes en rem', () => {
+  const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  new Function(sw.replace(/self\.registration\.scope/g, "'/'"));   // syntaxe valide (sinon le service worker ne s'installe plus)
+  expect([/mode === 'navigate' \? c\.match\('\.\/'\) : Response\.error\(\)/.test(sw), /fonts\.googleapis/.test(sw)], [true, false]);
+  const man = JSON.parse(fs.readFileSync(path.join(root, 'public/manifest.webmanifest'), 'utf8'));
+  expect([man.icons.some((i) => i.purpose === 'maskable'), man.background_color, man.id], [false, '#f4f3f7', './']);
+  const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8');
+  expect(/font-size:\s*\d*\.?\d+px/.test(css), false);
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;

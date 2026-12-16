@@ -84,6 +84,8 @@ document.addEventListener('visibilitychange', () => {
 });
 
 setInterval(() => {
+  // v0.9.72 · batterie : rien à rafraîchir hors séance et sans repos en cours, ni quand l'app est cachée
+  if (document.hidden || (!T.on && !S.active)) return;
   updateTimer();
   if (typeof cardioTick === 'function') cardioTick();
   document.querySelectorAll<HTMLInputElement>('[data-since]').forEach((el) => { el.textContent = fmtDur((Date.now() - +el.dataset.since) / 1000); });
@@ -149,11 +151,19 @@ export function openChoices(title, items) {
 /* La feuille prend le focus à l'ouverture (clavier, lecteur d'écran) et le rend à la fermeture. */
 export let sheetFrom = null;
 let sheetTimer = 0;
+/** v0.9.72 · fenêtre ouverte (feuille, célébration) : le reste de la page devient inerte (ni clic, ni Tab, ni lecteur d'écran) ;
+    les annonces (toast) et la fenêtre elle-même restent actives. */
+export function setModal(on, keep = '#sheet') {
+  for (const el of Array.from<any>(document.body?.children || [])) {
+    if (!el?.matches || el.matches(`${keep}, script, [aria-live], #celebrate, #sheet`)) continue;
+    el.inert = !!on;
+  }
+}
 export function showSheet() {
   const s = $('#sheet');
   clearTimeout(sheetTimer);
   s.classList.remove('closing');
-  if (s.hidden) { sheetFrom = document.activeElement; s.hidden = false; s.querySelector?.('.sheet-panel')?.focus?.({ preventScroll: true }); }
+  if (s.hidden) { sheetFrom = document.activeElement; s.hidden = false; setModal(true); s.querySelector?.('.sheet-panel')?.focus?.({ preventScroll: true }); }
   const body = $('#sheet-body'); if (body) body.scrollTop = 0;   // un nouveau contenu commence en haut
 }
 export function closeSheet() {
@@ -163,7 +173,7 @@ export function closeSheet() {
   s.classList.add('closing');
   clearTimeout(sheetTimer);
   sheetTimer = setTimeout(() => {
-    s.hidden = true; s.classList.remove('closing', 'top');
+    s.hidden = true; s.classList.remove('closing', 'top'); if (!$('#celebrate')) setModal(false);
     const p = s.querySelector?.('.sheet-panel'); if (p?.style) p.style.transform = '';
     if (sheetFrom?.isConnected) sheetFrom.focus?.({ preventScroll: true });
     sheetFrom = null;

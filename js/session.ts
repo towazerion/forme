@@ -14,7 +14,7 @@ import { ACT_MIN, RANK_TIERS, emblem, perWeekOf, weekLog } from './rank.ts';
 import { render } from './render.ts';
 import { checkChallenges } from './social.ts';
 import { BADGES, earnedBadges, sessionVolume } from './stats.ts';
-import { bar, beep, buzz, ic, keepAwake, showSheet, stopTimer, toast } from './ui.ts';
+import { bar, beep, buzz, ic, keepAwake, setModal, showSheet, stopTimer, toast } from './ui.ts';
 
 /* Forme · session.ts : Séance guidée, force max, récupération, récap de fin de séance, rang, série, fêtes.
    Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
@@ -669,18 +669,20 @@ export function showCeleb() {
   if (!c) return;
   const el = document.createElement('div');
   el.id = 'celebrate'; el.className = 'celebrate';
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'cel-title');   // v0.9.72
   el.style.setProperty('--rk', c.color);
   const conf = confettiHTML(c.confetti);
   el.innerHTML = `<div class="cel-rays"></div><div class="cel-confetti">${conf}</div>
     <div class="cel-body">
       <div class="cel-art">${c.art}</div>
       <div class="cel-eyebrow">${c.eyebrow}</div>
-      <div class="cel-title">${c.title}</div>
+      <div class="cel-title" id="cel-title">${c.title}</div>
       <div class="cel-sub">${c.sub}</div>
       <button class="primary block big" data-action="celeb-close">Continuer</button>
       ${c.share ? `<button class="plain block with-ic cel-share" data-action="celeb-share">${ic('share')}Partager</button>` : ''}
     </div>`;
   document.body.appendChild(el);
+  setModal(true, '#celebrate'); el.querySelector<HTMLElement>('[data-action="celeb-close"]')?.focus?.({ preventScroll: true });
   buzz([70, 60, 70, 60, 220]);
   [659, 784, 1047, 1568].forEach((f, i) => setTimeout(() => beep(f, i === 3 ? 0.45 : 0.12, 0.22), 250 + i * 130));
 }
@@ -688,7 +690,7 @@ export function closeCeleb() {
   const el = $('#celebrate');
   if (!el) return;
   el.classList.add('closing');
-  setTimeout(() => { el.remove(); CELEB.shift(); if (CELEB.length) showCeleb(); }, 320);
+  setTimeout(() => { el.remove(); CELEB.shift(); if (CELEB.length) showCeleb(); else if ($('#sheet')?.hidden !== false) setModal(false); }, 320);
 }
 /** Nouveau niveau de force : l'emblème change, comme l'ancienne promotion de rang. */
 export function celebrateLevel(from, to, again = false) {
