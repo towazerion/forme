@@ -3,6 +3,7 @@
 /** État de l'interface (écran ouvert, brouillons, feuilles…), jamais sauvegardé. */
 export interface UiState {
   tab: string;
+  cx?: any;   // v0.9.71 : fiche « exercice perso » en cours
   pe?: any;   // fiche « Modifier le profil » en cours (js/profile.ts)
   act?: any;
   feel?: any;   // « Pas au top aujourd'hui ? » : réponses du jour, en mémoire seulement (js/feel.ts)
@@ -128,7 +129,7 @@ export interface Settings {
   assistMig?: boolean;
   period?: { start: string; len: number };   // v0.9.45 : cycle de 8 ou 12 semaines (lundi de la 1re semaine)
   unit?: 'kg' | 'lb';   // v0.9.43 : unité des charges (le poids du corps reste en kg)
-  gear?: Record<string, { plates?: number[]; bar?: number }>;   // v0.9.43 : mes disques et ma barre, par unité
+  gear?: Record<string, { plates?: number[]; bar?: number; db?: { step?: number; max?: number } }>;   // v0.9.43 : mes disques et ma barre, par unité
   musclePrio?: Record<string, string>;   // v0.9.42 : objectif par muscle (« up » priorité, « keep » entretien)   // v0.9.39 : tractions assistées passées en assistance négative (fait une fois)   // v0.9.35 : mode avancé (séance libre, retouches en séance, saisie par série, progression au choix, techniques)
   deload?: any;   // v0.9.37 : semaine de décharge { start, end, snooze }
   name: string;
@@ -187,6 +188,7 @@ export interface State {
   food: Record<string, 'ok' | 'mid' | 'no'>;
   lastBackup: string | null;
   library: Record<string, any>;
+  customEx?: Record<string, { name: string; g: string; equip: string; pattern: string }>;   // v0.9.71 : fiches des exercices perso
   care?: { zones: { z: string; s: string; e: string | null }[]; sick: { s: string; k: 'light' | 'heavy' } | null; after: number };   // v0.9.44 : zones ménagées, maladie (sur ce téléphone seulement)
   exMemo?: Record<string, string>;   // v0.9.39 : réglages de machine par exercice (nom normalisé → « siège 4, dossier 2 »)
   meals: Record<string, any[]>;

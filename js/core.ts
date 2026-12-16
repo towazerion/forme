@@ -18,7 +18,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.9.70';
+export const APP_VERSION = '0.9.71';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -189,7 +189,15 @@ export const CATALOG = {
   ],
 };
 /** Fiche catalogue d'un exercice (nom exact ou approché), ou null. */
-export const catalogOf = (name) => { for (const [g, list] of Object.entries<any>(CATALOG)) { const c = list.find(([n]) => norm(n) === norm(name)); if (c) return { g, name: c[0], min: c[1], reps: c[2], max: c[3], inc: c[4], equip: c[5], pattern: c[6], bw: c[7] === 'bw', lv: lvOf(c) }; } return null; };
+export const catalogOf = (name) => {
+  for (const [g, list] of Object.entries<any>(CATALOG)) { const c = list.find(([n]) => norm(n) === norm(name)); if (c) return { g, name: c[0], min: c[1], reps: c[2], max: c[3], inc: c[4], equip: c[5], pattern: c[6], bw: c[7] === 'bw', lv: lvOf(c) }; }
+  // v0.9.71 · exercice perso décrit par sa fiche (muscle, matériel, type)
+  const x = S?.customEx?.[norm(name)];
+  return x && CATALOG[x.g] ? { g: x.g, name: x.name, min: 8, reps: 10, max: 12, inc: x.equip === 'd' ? 2 : 2.5, equip: x.equip, pattern: x.pattern, bw: x.equip === 'w', lv: 2, custom: true } : null;
+};
+/** v0.9.71 · schéma d'un exercice perso polyarticulaire, selon le muscle choisi. */
+export const CUSTOM_PATTERN = { 'Pectoraux': 'hpush', 'Épaules': 'vpush', 'Dos (tirage vertical)': 'vpull', 'Dos (tirage horizontal)': 'hpull', 'Quadriceps': 'squat', 'Ischios': 'hinge', 'Fessiers': 'hinge', 'Mollets': 'calf', 'Abdos': 'core' };
+export const CUSTOM_EQUIP = { m: 'Machine ou poulie', d: 'Haltères', b: 'Barre', w: 'Poids du corps', e: 'Élastique' };
 /** Matériel disponible selon le lieu d'entraînement (profil) : les codes du catalogue autorisés. */
 export const EQUIP_SETS = { gym: 'mbdwg', home: 'dwe', bw: 'we', none: 'w' };   // v0.9.59 : « none » = sans aucun matériel, pas même un élastique
 
@@ -395,7 +403,7 @@ export function muscleBadge(group, size = 30) {
   return `<span class="mbadge" style="width:${size}px;height:${size}px;--mc:${muscleColor(group)}" title="${esc(group)}">${bodySvg(m.v, Object.fromEntries(m[m.v].map((z) => [z, 'var(--mc)'])), BADGE_CROP[group])}</span>`;
 }
 
-export const groupOf = (name) => Object.keys(CATALOG).find((g) => CATALOG[g].some(([n]) => norm(n) === norm(name))) || null;
+export const groupOf = (name) => Object.keys(CATALOG).find((g) => CATALOG[g].some(([n]) => norm(n) === norm(name))) || (CATALOG[S?.customEx?.[norm(name)]?.g] ? S.customEx[norm(name)].g : null);
 
 /* Modèles de séances, pour créer un programme en un geste. */
 export const MODELS = {
@@ -433,9 +441,38 @@ export function openExPicker() {
   $('#sheet-body').innerHTML = `
     <input id="ex-q" type="search" placeholder="Rechercher (presse, curl, dos…)" autocomplete="off" style="margin-top:10px">
     <div id="ex-list" class="food-list tall">${exListHTML()}</div>
-    <button class="block" data-action="x-pick" data-name="" style="margin-top:10px">Exercice perso (à nommer)</button>
+    <button class="block" data-action="cx-open" style="margin-top:10px">Exercice perso</button>
     <button class="plain block" data-action="sheet-close" style="margin-top:6px">Fermer</button>`;
   showSheet();
+}
+
+/** v0.9.71 · fiche « exercice perso » : nom, muscle, matériel, type ; il compte alors partout (séries par muscle, récupération, blessure). */
+export function openCustomEx() {
+  const c = UI.cx = UI.cx || { name: '', g: 'Pectoraux', equip: 'm', kind: 'comp' };
+  const chip = (k, v, label) => `<button class="chip ${c[k] === v ? 'on' : ''}" data-action="cx-set" data-k="${k}" data-v="${esc(v)}">${esc(label)}</button>`;
+  $('#sheet-title').textContent = 'Exercice perso';
+  $('#sheet-body').innerHTML = `
+    <label class="ob-lab" for="cx-name">Nom</label>
+    <input id="cx-name" type="text" maxlength="60" placeholder="Ex. : Presse à cuisses inclinée" value="${esc(c.name)}" autocomplete="off">
+    <div class="ob-lab" style="margin-top:12px">Muscle principal</div>
+    <div class="chips">${Object.keys(CATALOG).map((g) => chip('g', g, g)).join('')}</div>
+    <div class="ob-lab" style="margin-top:12px">Matériel</div>
+    <div class="chips">${Object.entries(CUSTOM_EQUIP).map(([k, l]) => chip('equip', k, l)).join('')}</div>
+    ${CUSTOM_PATTERN[c.g] ? `<div class="ob-lab" style="margin-top:12px">Type</div>
+    <div class="chips">${chip('kind', 'comp', 'Plusieurs articulations (développé, rowing, squat…)')}${chip('kind', 'iso', 'Une seule (curl, extension…)')}</div>` : ''}
+    <button class="primary block" data-action="cx-save" style="margin-top:16px">Ajouter</button>
+    <button class="plain block" data-action="sheet-close" style="margin-top:6px">Annuler</button>`;
+  showSheet();
+}
+/** Enregistre la fiche ; rend le nom de l'exercice, ou null si le nom manque. */
+export function saveCustomEx() {
+  const c = UI.cx || {}, f = $('#cx-name')?.value, name = String(typeof f === 'string' ? f : c.name ?? '').trim().replace(/\s+/g, ' ').slice(0, 60);
+  if (!name) return null;
+  if (catalogOf(name) && !catalogOf(name).custom) return catalogOf(name).name;   // déjà au catalogue : on garde sa fiche
+  S.customEx = S.customEx || {};
+  S.customEx[norm(name)] = { name, g: c.g, equip: c.equip, pattern: c.kind === 'iso' || !CUSTOM_PATTERN[c.g] ? 'iso' : CUSTOM_PATTERN[c.g] };
+  UI.cx = null;
+  return name;
 }
 
 /** Réglages connus pour un exercice (programme actuel, sinon catalogue). */
@@ -481,9 +518,10 @@ export const perWeekAt = (ws) => Math.min(7, Math.max(1, +((S.settings.perWeekLo
 export function defaults() {
   return {
     settings: {
-      name: '', perWeek: 4, sound: true, voice: true, notif: false, theme: 'auto', fx: true,
-      kcal: 3000, protein: 150, kcalSince: dk(), seasonStart: dk(),
-      plan: [{ date: dk(), kg: 70 }, { date: addDays(dk(), 182), kg: 75 }],   // remplacé à la présentation
+      // v0.9.71 : valeurs neutres si on passe la présentation (repère de 2 000 kcal, aucun objectif de poids inventé, 3 séances)
+      name: '', perWeek: 3, sound: true, voice: true, notif: false, theme: 'auto', fx: true,
+      kcal: 2000, protein: 100, kcalSince: dk(), seasonStart: dk(),
+      plan: [],   // rempli à la présentation, ou au premier objectif de poids
     },
     templates: defaultTemplates(),
     sessions: [],   // { id, tplId, name, date, duration, results:[{ name, sets, reps, w, outcome, actual, next, record }], cardio?: { track, stage, feel, kcal, km, mod, vig, up } }
@@ -736,12 +774,29 @@ export function openPlates(i) {
 }
 /** Mes disques et ma barre (v0.9.43) : depuis la feuille Disques d'un exercice, ou Profil › Réglages › Général. */
 export function gearHTML() {
-  const have = new Set(platesList()), all = U() === 'lb' ? PLATES_LB : PLATES, bar = barW('bar');
+  const have = new Set(platesList()), all = U() === 'lb' ? PLATES_LB : PLATES, bar = barW('bar'), db = dbGear();
   return `<div class="section-label">Les disques que j'ai <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:500">· touche ceux que tu n'as pas</span></div>
     <div class="gear-plates">${all.map((p) => `<button class="disc-chip ${have.has(p) ? 'on' : ''}" data-action="gear-plate" data-p="${p}" aria-pressed="${have.has(p)}"><i class="disc ${discCls(p)}"></i><b>${kgP(p)}</b></button>`).join('')}</div>
     <div class="section-label">Ma barre olympique</div>
     <div class="seg gear-bar">${BAR_CHOICES[U()].map((b) => `<button class="${bar === b ? 'on' : ''}" data-action="gear-bar" data-b="${b}">${b} ${U()}</button>`).join('')}</div>
-    <p class="small muted" style="margin-top:6px">L'app te dit quoi mettre de chaque côté avec tes disques, et propose la charge faisable la plus proche quand il manque un disque.</p>`;
+    <p class="small muted" style="margin-top:6px">L'app te dit quoi mettre de chaque côté avec tes disques, et propose la charge faisable la plus proche quand il manque un disque.</p>
+    <div class="section-label">Mes haltères</div>
+    <div class="seg gear-db">${[['all', 'Tous'], ...DB_STEPS[U()].map((s) => [String(s), `tous les ${kgP(s)} ${U()}`])].map(([v, l]) => `<button class="${String(db?.step ?? 'all') === v ? 'on' : ''}" data-action="gear-db" data-k="step" data-v="${v}">${l}</button>`).join('')}</div>
+    ${db ? `<div class="seg gear-db" style="margin-top:6px">${DB_MAX[U()].map((m) => `<button class="${db.max === m ? 'on' : ''}" data-action="gear-db" data-k="max" data-v="${m}">${m} ${U()} max</button>`).join('')}</div>` : ''}
+    <p class="small muted" style="margin-top:6px">${db ? `Paires de ${kgP(db.step)} à ${db.max} ${U()} : l'app propose la paire la plus proche quand la charge prévue n'existe pas.` : 'Salle bien équipée : toutes les charges sont possibles.'}</p>`;
+}
+/** v0.9.71 · inventaire d'haltères : écart entre deux paires et la plus lourde (null = salle complète). */
+export const DB_STEPS = { kg: [1, 2, 2.5], lb: [2.5, 5] };
+export const DB_MAX = { kg: [10, 20, 30, 40, 50], lb: [25, 50, 75, 100] };
+export const dbGear = () => { const d = gear().db; return d?.step > 0 ? { step: d.step, max: d.max || (U() === 'lb' ? 50 : 20) } : null; };
+/** Les paires les plus proches d'une charge d'haltère (lo, hi), ou null si elle existe ou s'il n'y a pas d'inventaire. */
+export function nearDumbbells(w) {
+  const d = dbGear();
+  if (!d || !(w > 0)) return null;
+  const k = w / d.step;
+  if (Math.abs(k - Math.round(k)) < 1e-6 && w <= d.max + 1e-6) return null;
+  const lo = Math.min(d.max, Math.floor(k + 1e-6) * d.step), hi = Math.ceil(k - 1e-6) * d.step;
+  return { lo: lo >= d.step ? round2(lo) : null, hi: hi <= d.max + 1e-6 ? round2(hi) : null, over: w > d.max + 1e-6 };
 }
 export function openGear() {
   UI.gearI = null;

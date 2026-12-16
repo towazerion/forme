@@ -5,7 +5,7 @@ import { ACTIONS_CARDS, cardChange, openCard } from './cards.ts';
 import { ACTIONS_CARE } from './care.ts';
 import { CLOUD, CloudError, cloudMsg, cloudOn, cloudPushScores, cloudPushSummary, cloudState, cloudUser, resetOnline } from './cloud.ts';
 import { ACTIONS_CLUBS } from './clubs.ts';
-import { $, APP_VERSION, CATALOG, E, KEY, MODELS, PLATES, PLATES_LB, RESTORED, S, SWAP_RESET, setPerWeek, U, UI, actsOf, addDays, capacityOf, convertLoads, daysBetween, defaults, dk, esc, exListHTML, exerciseSetup, fday, fmtDate, foodStatus, forgetLocal, gear, hydrate, groupOf, kg, mealsOf, muscleBadge, newExercise, norm, num, openExPicker, openGear, openPlates, platesList, round1, save, setS, tplById, uid, variantOf, weightStatus } from './core.ts';
+import { $, APP_VERSION, CATALOG, E, KEY, MODELS, PLATES, round2, openCustomEx, saveCustomEx, nextTemplate, PLATES_LB, RESTORED, S, SWAP_RESET, setPerWeek, U, UI, actsOf, addDays, capacityOf, convertLoads, daysBetween, defaults, dk, esc, exListHTML, exerciseSetup, fday, fmtDate, foodStatus, forgetLocal, gear, hydrate, groupOf, kg, mealsOf, muscleBadge, newExercise, norm, num, openExPicker, openGear, openPlates, platesList, round1, save, setS, tplById, uid, variantOf, weightStatus } from './core.ts';
 import { ACTIONS_CYCLE, CY, cyPeriods, cyc } from './cycle.ts';
 import { errorsBoot } from './errors.ts';
 import { ACTIONS_FEEDLIFE } from './feedlife.ts';
@@ -23,7 +23,7 @@ import { PDB, PHOTOS, compressPhoto, loadPhotos, openExSheet, openMeasures, open
 import { ACTIONS_PUBLIC } from './public.ts';
 import { pauseOn, pauseSet } from './rank.ts';
 import { countUp, render } from './render.ts';
-import { CELEB, chainOf, closeCeleb, finishSession, groupsTxt, sessionEnough, levelAfter, logOutcome, openMemo, openSetEdit, recovery, roundTo, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, tplFatigue, uniOf } from './session.ts';
+import { CELEB, chainOf, closeCeleb, finishSession, groupsTxt, sessionEnough, levelAfter, logOutcome, openMemo, openSetEdit, recovery, roundTo, sessionItem, setEditHTML, setWeight, takeSuggested, startFree, startSession, streak, streakAfter, tplFatigue, uniOf } from './session.ts';
 import { downloadReminders, remindCfg, xSummary } from './settings.ts';
 import { shareSend, shareSession } from './share.ts';
 import { ACTIONS_SOCIAL, handleIncoming, incomingFromUrl, social } from './social.ts';
@@ -196,6 +196,17 @@ export function renderOnboard(soft = false) {
   if (step === 'hello') mountLumi(el);
   if (!soft && typeof countUp === 'function') countUp(el);
 }
+/** v0.9.71 · raccourcis de l'icône (manifest) : ?go=session | meal | weigh ; l'adresse est nettoyée aussitôt. */
+export function shortcutFromUrl() {
+  let to = '';
+  try { to = new URLSearchParams(location.search).get('go') || ''; } catch (e) { return; }
+  if (!to) return;
+  try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) { /* ignoré */ }
+  if (!S.onboarded) return;
+  if (to === 'session') { if (S.active) return render(); const t = nextTemplate(); if (t) startSession(t.id); }
+  else if (to === 'meal') { go('food'); ACTIONS['meal-add']({ dataset: {} }); }
+  else if (to === 'weigh') ACTIONS.weigh();
+}
 /** Termine le parcours : applique le plan (sauf si on n'a rien changé en revoyant), puis ferme. */
 export function obFinish(apply) {
   const d = UI.obP || obDraft();
@@ -277,6 +288,12 @@ export const ACTIONS = {
     toast(to === 'lb' ? 'Charges en livres : programme et historique convertis' : 'Charges en kg : programme et historique convertis');
   },
   'gear-open': () => openGear(),
+  'gear-db': (el) => {   // v0.9.71 : inventaire d'haltères
+    const u = U(), g = gear(), k = el.dataset.k, v = el.dataset.v;
+    const db = k === 'step' ? (v === 'all' ? undefined : { ...(g.db || {}), step: +v }) : { ...(g.db || {}), max: +v };
+    S.settings.gear = { ...(S.settings.gear || {}), [u]: { ...g, db } };
+    buzz(6); save(); render(); UI.gearI != null && S.active ? openPlates(UI.gearI) : openGear();
+  },
   'set-w-to': (el) => { const it = curItem(el); it.w = +el.dataset.w; buzz(8); save(); render(); toast(`Charge : ${kg(it.w)} ${U()}`); },
   'gear-plate': (el) => {
     const u = U(), p = +el.dataset.p, all = u === 'lb' ? PLATES_LB : PLATES, have = new Set(platesList());
@@ -417,12 +434,15 @@ export const ACTIONS = {
   },
   'set-done': (el) => {
     const it = curItem(el), i = +el.dataset.i, adv = !!S.settings.advanced;
+    takeSuggested(it);
+    if (it.w == null && !it.bw) { toast('Choisis d\'abord la charge'); return; }
     // v0.9.38 · dernière série au max (AMRAP) : on demande combien de reps
     if (adv && it.tech === 'amrap' && it.setsDone === it.sets - 1 && !el.dataset.reps) {
       return openStepper({ title: 'Combien de reps à cette dernière série ?', sub: `Objectif : au moins ${it.reps}`, value: it.reps, min: 0, max: 100, unit: 'reps',
         onOk: (v) => ACTIONS['set-done']({ dataset: { i, reps: String(v) } }) });
     }
-    if (adv && it.setsDone < it.sets) { const n = el.dataset.reps != null ? +el.dataset.reps : it.reps; it.log = it.log || []; it.log.length = it.setsDone; it.log.push({ reps: n, w: setWeight(it, it.setsDone), ...(it.uni ? { l: n, r: n } : {}) }); }   // v0.9.36 : série notée à l'objectif, corrigeable
+    if (it.setsDone < it.sets) { const n = el.dataset.reps != null ? +el.dataset.reps : it.reps; it.log = it.log || [];   // v0.9.71 : chaque série est notée, mode avancé ou non
+      it.log.length = it.setsDone; it.log.push({ reps: n, w: setWeight(it, it.setsDone), ...(it.uni ? { l: n, r: n } : {}) }); }   // v0.9.36 : série notée à l'objectif, corrigeable
     it.setsDone = Math.min(it.sets, it.setsDone + 1);
     buzz(30);
     // v0.9.38 · superset (2 exercices) ou circuit (v0.9.42, 3 ou plus) : on enchaîne sans repos, le repos vient après le tour
@@ -437,6 +457,10 @@ export const ACTIONS = {
     UI.justSet = i;
     save(); render();
     UI.justSet = null;
+    // v0.9.71 : dernière série faite (hors enchaînement) : l'exercice se valide seul ; « Trop facile » ou « Raté » restent possibles en le rouvrant
+    if (it.setsDone === it.sets && !it.outcome && nextIn < 0 && (firstIn < 0 || firstIn === i) && !(adv && it.tech === 'rp')) {
+      setTimeout(() => { if (S.active?.items?.[i] === it && !it.outcome && it.setsDone === it.sets) ACTIONS.outcome({ dataset: { o: 'done', i: String(i) } }); }, 650);
+    }
   },
   'x-tech': (el) => { const x = S.templates.flatMap((t) => t.exercises).find((e) => e.id === el.dataset.id); if (!x) return; if (el.dataset.v === 'none') delete x.tech; else x.tech = el.dataset.v; buzz(6); save(); render(); },
   'x-ss': (el) => { const x = S.templates.flatMap((t) => t.exercises).find((e) => e.id === el.dataset.id); if (!x) return; if (x.ss) delete x.ss; else x.ss = true; buzz(6); save(); render(); },
@@ -492,7 +516,7 @@ export const ACTIONS = {
     });
     openStepper({ steps,
       title: it.name, sub: it.w == null ? 'Première fois : la charge proposée laisse 2 à 3 reps en réserve. Ajuste si besoin.' : 'Charge utilisée', value: it.w ?? suggestWeight(it.name) ?? 10, step: it.inc || 1, min: 0, max: 400, unit: U(),
-      onOk: (v) => { it.w = round1(v); save(); render(); },
+      onOk: (v) => { if (it.w == null) it.firstW = true; it.w = round2(v); save(); render(); },
     });
   },
   'warm-set': (el) => {
@@ -532,9 +556,10 @@ export const ACTIONS = {
       document.querySelector<HTMLInputElement>('.ex-open')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       if (o === 'done') toast(`${it.name} : validé`);
     };
+    if (o !== 'skip') takeSuggested(it);
     if (it.w == null && !it.bw && o !== 'skip') { toast('Choisis d\'abord la charge'); return; }   // v0.9.69 : le poids du corps n'a pas de charge
     // v0.9.36 · séries notées : « Tout fait » complète les séries restantes à l'objectif, puis le résultat se lit dans les séries
-    if (o === 'done' && S.settings.advanced && it.log?.length) {
+    if (o === 'done' && it.log?.length) {
       while (it.log.length < it.sets) it.log.push({ reps: it.reps, w: setWeight(it, it.log.length) });
       const r = logOutcome(it);
       if (r.w != null) it.w = r.w;
@@ -639,6 +664,12 @@ export const ACTIONS = {
     S.templates = S.templates.filter((x) => x !== t); UI.editTpl = null; save(); render(true, 'back');
   },
   'x-add': () => { UI.pickFor = null; openExPicker(); },
+  'cx-open': () => { UI.cx = null; openCustomEx(); },
+  'cx-set': (el) => { const v = $('#cx-name')?.value; if (typeof v === 'string') UI.cx.name = v; UI.cx[el.dataset.k] = el.dataset.v; buzz(6); openCustomEx(); },
+  'cx-save': () => {
+    const name = saveCustomEx(); if (!name) { toast('Donne-lui un nom'); return; }
+    save(); ACTIONS['x-pick']({ dataset: { name } });
+  },
   'x-pick': (el) => {
     if (UI.pickFor === 'session' && S.active) {   // ajout pendant la séance (mode avancé)
       const name = el.dataset.name || (prompt('Nom de l\'exercice') || '').trim(); if (!name) return;
@@ -1020,6 +1051,7 @@ export function boot() {
   if (RESTORED) { save(); toast('Données récupérées depuis la copie de secours'); }
   // Lien de défi ou de résumé d'un ami : à l'ouverture, ou quand l'app est déjà ouverte
   incomingFromUrl();
+  shortcutFromUrl();
   window.addEventListener('hashchange', incomingFromUrl);
   if (S.active) keepAwake(true);
   loadPhotos().then(() => { if (PHOTOS.length && UI.tab === 'progress' && !S.active) render(); });

@@ -231,7 +231,7 @@ export function weekRecap(seg = '') {
     <div class="stats">
       ${tile(`${nW}<small>/${perWeekOf()}</small>`, 'séances', nW >= perWeekOf())}
       ${tile(dW == null ? '–' : `${dW >= 0 ? '+' : ''}${kg(dW)}<small>kg</small>`, 'poids (7 j)', dW != null && wDir !== 0 && Math.sign(round1(dW)) === wDir)}
-      ${tile(ups, 'progressions', ups > 0)}
+      ${tile(ups, ups > 1 ? 'progressions' : 'progression', ups > 0)}
       ${tile(`${foodOk}<small>/${nDays}</small>`, 'jours kcal ok', foodOk === nDays)}
     </div>
     ${recs ? `<div class="hint with-ic" style="margin-top:12px">${ic('trophy', 'gold')}<span>${recs} nouveau${recs > 1 ? 'x' : ''} record${recs > 1 ? 's' : ''} cette semaine</span></div>` : ''}

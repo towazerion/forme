@@ -1041,7 +1041,7 @@ test('fond animé : actif par défaut, et pour les anciennes données sans ce r�
 test('démarrage guidé : 8 étapes, les 4 objectifs proposés, un récap qui construit programme et nutrition', () => {
   expect(T.OB_STEPS, ['hello', 'goal', 'you', 'level', 'equip', 'cardio', 'rhythm', 'plan']);
   const d = T.obDraft();
-  expect([d.goal, d.equip, d.days, d.minutes], ['muscle', 'gym', 4, 45]);   // jours : l'ancien réglage « séances par semaine »
+  expect([d.goal, d.equip, d.days, d.minutes], ['muscle', 'gym', 3, 45]);   // jours : l'ancien réglage « séances par semaine »
   const goal = T.obStepHTML('goal', d);
   expect(Object.values(T.GOALS).every((g) => goal.includes(g.name)), true);
   Object.assign(d, { weight: 72, age: 28, height: 180, sex: 'm', goal: 'fat', equip: 'home', days: 4, minutes: 45, cardio: 'none' });
@@ -2932,6 +2932,45 @@ test('synchro : la progression d\'un exercice vient d\'un seul appareil ; kg et 
 test('alerte de récupération : séance trop récente seulement, pas de fin dans le futur', () => {
   T.S.sessions = [mkS(today, [{ name: 'Squat barre', sets: 4, reps: 5, w: 100, outcome: 'done' }], { end: Date.now() + 5 * 3600e3 })];
   expect(Object.keys(T.recovery()).length, 0);
+});
+
+console.log('\nFluidité au quotidien (v0.9.71)');
+test('valeurs neutres sans présentation : 3 séances, 2 000 kcal, pas d\'objectif de poids', () => {
+  const d = T.defaults();
+  expect([d.settings.perWeek, d.settings.kcal, d.settings.protein, d.settings.plan.length, T.targetAt(today)], [3, 2000, 100, 0, null]);
+  expect(T.weightStatus().now, null);
+});
+test('charge suggérée prise d\'office à la 1re série ; chaque série notée sans mode avancé', () => {
+  T.S.settings.advanced = false;
+  const tpl = T.S.templates.find((t) => !t.cardio && t.exercises.some((x) => !x.bw));
+  tpl.exercises.forEach((x) => { if (!x.bw) x.w = null; });
+  T.startSession(tpl.id);
+  const i = T.S.active.items.findIndex((x) => !x.bw), it = T.S.active.items[i], sug = T.suggestWeight(it.name);
+  T.ACTIONS['set-done']({ dataset: { i: String(i) } });
+  if (sug != null) expect([it.w, it.firstW, it.setsDone], [sug, true, 1]);
+  else { expect(it.setsDone, 0, 'sans suggestion, la charge se choisit :'); it.w = 20; T.ACTIONS['set-done']({ dataset: { i: String(i) } }); }
+  expect([it.log.length, it.log[0].reps], [it.setsDone, it.reps], 'série notée :');
+  T.S.active = null;
+});
+test('exercice perso : fiche avec muscle et matériel, compté dans les séries par muscle', () => {
+  T.UI.cx = { name: 'Presse inclinée maison', g: 'Quadriceps', equip: 'm', kind: 'comp' };
+  const name = T.saveCustomEx();
+  expect([name, T.groupOf(name), T.catalogOf(name).pattern, T.catalogOf(name).custom], ['Presse inclinée maison', 'Quadriceps', 'squat', true]);
+  T.S.sessions = [mkS(day(1), [{ name, sets: 3, reps: 10, w: 80, outcome: 'done' }])];
+  expect(T.muscleSets(day(6)).Quadriceps, 3);
+  T.UI.cx = { name: 'Chest press', g: 'Biceps', equip: 'd', kind: 'iso' };
+  expect([T.saveCustomEx(), T.groupOf('Chest press')], ['Chest press', 'Pectoraux'], 'catalogue gardé :');
+});
+test('inventaire d\'haltères : la paire la plus proche', () => {
+  expect(T.nearDumbbells(13), null, 'sans inventaire :');
+  T.S.settings.gear = { kg: { db: { step: 2, max: 20 } } };
+  expect([T.nearDumbbells(14), T.nearDumbbells(13), T.nearDumbbells(24)], [null, { lo: 12, hi: 14, over: false }, { lo: 20, hi: null, over: true }]);
+});
+test('bilan : « 1 progression » au singulier', () => {
+  const src = fs.readFileSync(path.join(root, 'js/progress.ts'), 'utf8');
+  expect(/ups > 1 \? 'progressions' : 'progression'/.test(src), true);
+  const man = JSON.parse(fs.readFileSync(path.join(root, 'public/manifest.webmanifest'), 'utf8'));
+  expect(man.shortcuts.map((x) => x.url), ['./?go=session', './?go=meal', './?go=weigh']);
 });
 
 (async () => {

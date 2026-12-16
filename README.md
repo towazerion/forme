@@ -284,6 +284,16 @@ Après chaque mise à jour de `supabase/schema.sql`, le rejouer en entier dans S
 - **Zones ménagées** : le remplaçant d'un exercice reste à la portée du niveau et de l'âge.
 - **Synchro** : la progression d'un exercice (charge, reps, échecs, fourchette) vient d'un seul appareil ; si l'un est en kg et l'autre en lb, tout est converti dans la même unité avant de réunir les données.
 
+### Fluidité au quotidien (v0.9.71)
+- **Charge de la 1re fois** : la charge suggérée est déjà prise (soulignée en pointillé) ; on la change d'un appui, sinon « Série 1 terminée » la garde.
+- **Fin d'exercice** : après la dernière série, l'exercice se valide seul. « Trop facile » ou « Raté » restent possibles en le rouvrant.
+- **Chaque série est notée**, avec ou sans le mode avancé : touche une série pour corriger ses reps ou sa charge, et le résultat de l'exercice en tient compte.
+- **Exercice perso** : une fiche (nom, muscle principal, matériel, type) remplace la fenêtre du navigateur ; l'exercice compte alors dans les séries par muscle, la récupération et les zones ménagées (`customEx`).
+- **Mes haltères** (Mes disques) : écart entre deux paires et la plus lourde ; en séance, l'app propose la paire la plus proche quand la charge prévue n'existe pas.
+- **Raccourcis de l'icône** (appui long) : Démarrer la séance, Ajouter un repas, Me peser.
+- **Sans présentation** : 3 séances par semaine, 2 000 kcal et 100 g de protéines comme repères, et aucun objectif de poids inventé.
+- **Présentation** : le bouton « Suivant » reste visible en bas de la feuille.
+
 ## Fichiers
 - `index.html`, `styles.css`, `sw.js` (hors ligne et mises à jour ; sa version et sa liste de fichiers sont écrites à la construction).
 - `public/` : copié tel quel (icônes, police, manifeste, page de confidentialité).

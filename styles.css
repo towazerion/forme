@@ -3035,3 +3035,8 @@ details > summary .chev { transition: transform .3s var(--ease); }
 .step-sizes { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: -6px 0 6px; }
 .step-sizes .row { gap: 8px; justify-content: center; flex-wrap: wrap; }
 .step-tip { text-align: center; margin: 4px 0 14px; }
+
+/* v0.9.71 · charge suggérée (1re fois) : déjà prise, soulignée en pointillé pour inviter à l'ajuster */
+.big-num.as-btn.sug { color: var(--muted); text-decoration: underline dashed; text-decoration-thickness: 2px; text-underline-offset: 7px; }
+/* présentation : « Suivant » toujours visible en bas de la feuille, même quand l'étape est longue */
+.ob-card > button.primary.big { position: sticky; bottom: 0; z-index: 2; box-shadow: 0 -14px 22px -6px var(--bg, #000); }

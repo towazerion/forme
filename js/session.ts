@@ -1,6 +1,6 @@
 import { cardioGroups, cardioSummaryView, cardioView, isCardio, startCardio } from './cardio.ts';
 import { careAdjust, careHint, careNote, recovLeft } from './care.ts';
-import { $, MUSCLES, S, U, UI, addDays, barOf, barW, bodySvg, daysBetween, dk, esc, fmtDate, fold, fromKg, groupOf, kg, muscleBadge, nearLoads, newExercise, nextTemplate, norm, plateTxt, platesFor, platesHTML, round1, round2, save, stagnation, tplById, uid, variantOf, warmupSets, weekStart } from './core.ts';
+import { $, MUSCLES, S, U, UI, addDays, nearDumbbells, catalogOf, barOf, barW, bodySvg, daysBetween, dk, esc, fmtDate, fold, fromKg, groupOf, kg, muscleBadge, nearLoads, newExercise, nextTemplate, norm, plateTxt, platesFor, platesHTML, round1, round2, save, stagnation, tplById, uid, variantOf, warmupSets, weekStart } from './core.ts';
 import { cycleGentle } from './cycle.ts';
 import { postMoment } from './feedlife.ts';
 import { SHORT_N } from './feel.ts';
@@ -38,7 +38,9 @@ export function sessionView() {
     const dots = [...Array(it.sets)].map((_, k) => `<i class="${k < it.setsDone ? 'on' : ''} ${UI.justSet === i && k === it.setsDone - 1 ? 'just' : ''}"></i>`).join('');
     const pop = UI.lastOpen !== i;
     UI.lastOpen = i;
-    const needW = it.w == null && !it.bw;
+    // v0.9.71 : 1re fois, la charge suggérée est déjà là (on la change d'un appui) ; sans suggestion, il faut la choisir
+    const sug = it.w == null && !it.bw ? suggestWeight(it.name) : null;
+    const needW = it.w == null && !it.bw && sug == null;
     const primary = it.setsDone < it.sets
       ? `<button class="primary block big" data-action="set-done" data-i="${i}" ${needW ? 'disabled' : ''}>Série ${it.setsDone + 1} terminée</button>`
       : `<button class="primary block big" data-action="outcome" data-o="done" data-i="${i}">${ic('check')}Exercice réussi</button>`;
@@ -88,13 +90,15 @@ export function sessionView() {
         <div><div class="big-num">${it.sets}<small>×</small>${it.reps}</div><div class="sub">séries × reps${it.max > it.min ? ` · ${it.min}-${it.max}` : ''}</div></div>
         <div>${needW
           ? `<button class="tinted" data-action="set-w" data-i="${i}">Choisir la charge</button><div class="sub" style="margin-top:6px">1re fois</div>`
+          : sug != null ? `<button class="big-num as-btn sug" data-action="set-w" data-i="${i}" aria-label="Changer la charge suggérée">${kg(sug)}<small>${U()}</small></button><div class="sub">suggestion · touche pour changer</div>`
           : it.bw && !it.w ? `<div class="big-num bw-mark">${ic('user')}</div><div class="sub">poids du corps${/secondes/i.test(it.name) ? ' · en secondes' : ''}</div>${adv && !/secondes/i.test(it.name) ? `<button class="plain mini bw-add" data-action="set-w" data-i="${i}">${ic('plus')}lest ou assistance</button>` : ''}`
           : it.bw ? `<button class="big-num as-btn" data-action="set-w" data-i="${i}" aria-label="Changer le lest ou l'assistance">${it.w > 0 ? '+' : '−'}${kg(Math.abs(it.w))}<small>${U()}</small></button><div class="sub">${it.w > 0 ? 'lest' : 'assistance'} · poids du corps</div>`
           : `<button class="big-num as-btn" data-action="set-w" data-i="${i}" aria-label="Changer la charge">${kg(it.w)}<small>${U()}</small></button><div class="sub">charge · <button class="plain mini" data-action="plates" data-i="${i}">disques</button></div>`}</div>
       </div>
       ${vHint}
       ${!needW && it.w > 0 && bt !== 'none' && !it.outcome && platesFor(it.w, bt).rest > 0 ? (() => { const nl = nearLoads(it.w, bt); return `<div class="hint var-hint plate-miss">${ic('info')}<span class="grow">${kg(it.w)} ${U()} : pas faisable avec tes disques.</span>${[nl.lo, nl.hi].filter(Boolean).map((v) => `<button class="tinted" data-action="set-w-to" data-i="${i}" data-w="${v}">${kg(v)}</button>`).join('')}</div>`; })() : ''}
-      ${needW ? `<div class="hint">1re fois : prends une charge qui te laisse 2 à 3 reps en réserve.${suggestWeight(it.name) ? ` Suggestion : <b>${kg(suggestWeight(it.name))} ${U()}</b>.` : ''}</div>` : ''}
+      ${!needW && it.w > 0 && !it.outcome && catalogOf(it.name)?.equip === 'd' && nearDumbbells(it.w) ? (() => { const nd = nearDumbbells(it.w); return `<div class="hint var-hint plate-miss">${ic('info')}<span class="grow">${nd.over ? `${kg(it.w)} ${U()} : plus lourd que tes haltères. Prends la plus lourde et fais plus de reps, ou passe à la variante plus dure.` : `Pas de paire de ${kg(it.w)} ${U()}.`}</span>${[nd.lo, nd.hi].filter(Boolean).map((v) => `<button class="tinted" data-action="set-w-to" data-i="${i}" data-w="${v}">${kg(v)}</button>`).join('')}</div>`; })() : ''}
+      ${needW || sug != null || (it.firstW && !it.setsDone && !it.outcome) ? `<div class="hint">1re fois : prends une charge qui te laisse 2 à 3 reps en réserve${sug != null || it.firstW ? ' ; trop lourd ou trop léger, ajuste avant la 1re série' : ''}.</div>` : ''}
       ${stagnation(it.name) && !it.outcome && !it.setsDone ? `<div class="stuck"><span class="grow"><b>Tu stagnes sur cet exercice</b><br><span class="small">Pas de progrès depuis 4 séances.</span></span>
         <button class="tinted" data-action="stuck" data-i="${i}">Solutions</button></div>` : ''}
       <div class="dots">${dots}</div>
@@ -102,7 +106,7 @@ export function sessionView() {
       ${careHint(it)}
       ${periodHint(it)}
       ${adv && uniOf(it) && !it.setsDone && sideGap(it.name)?.weak ? `<div class="tech-line">${ic('info')}<span><b>Un côté à la fois</b> : côté ${sideGap(it.name).weak} plus faible (${String(sideGap(it.name).d).replace('.', ',')} rep de moins par série). Commence par lui, et fais le même nombre de l'autre côté.</span></div>` : ''}
-      ${adv && it.log?.length ? `<div class="set-log">${it.log.map((l, k) => `<button class="set-chip ${l.reps < it.reps ? 'low' : ''}" data-action="set-edit" data-i="${i}" data-k="${k}"><small>S${k + 1}</small>${logTxt(l)}</button>`).join('')}</div>` : ''}
+      ${it.log?.length ? `<div class="set-log">${it.log.map((l, k) => `<button class="set-chip ${l.reps < it.reps ? 'low' : ''}" data-action="set-edit" data-i="${i}" data-k="${k}"><small>S${k + 1}</small>${logTxt(l)}</button>`).join('')}</div>` : ''}
       ${adv && it.log?.length && !it.outcome && it.log[it.log.length - 1].rir == null ? `<div class="rir-quick"><span>Série ${it.log.length} : il t'en restait combien ?</span><div class="rq-btns">${[0, 1, 2, 3, 4].map((v) => `<button data-action="rir-quick" data-i="${i}" data-v="${v}" aria-label="${v === 4 ? '4 ou plus' : v} en réserve">${v === 4 ? '4+' : v}</button>`).join('')}</div></div>` : ''}
       ${it.setsDone && !it.outcome ? `<button class="plain undo-set" data-action="set-undo" data-i="${i}">${ic('history')}Annuler la dernière série</button>` : ''}
       ${primary}
@@ -494,6 +498,10 @@ export function sessionEnough(a) {
   return done.length >= Math.min(2, a.items.length) || sets >= 6;
 }
 /** light : séance trop courte pour compter ; les charges des exercices faits progressent quand même, rien d'autre. */
+/** v0.9.71 · 1re fois : on part de la charge suggérée si aucune n'a été choisie. */
+export function takeSuggested(it) {
+  if (it && it.w == null && !it.bw) { const s = suggestWeight(it.name); if (s != null) { it.w = s; it.firstW = true; } }
+}
 export function finishSession(light = false) {
   const a = S.active;
   const lvBefore = levelState().t, lvBest = levelBest(), streakBefore = streak().n;
