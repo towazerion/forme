@@ -123,6 +123,25 @@ export function muscleVolumeCard() {
   </div>`;
 }
 
+/* ---------- Export CSV (v0.9.73) ----------
+   Une ligne par série (séries notées quand elles existent), une par séance de cardio et une par pesée.
+   Séparateur « ; » et virgule décimale : le fichier s'ouvre tel quel dans Excel ou LibreOffice en français. */
+export function csvExport() {
+  const cell = (v) => { const t = v == null ? '' : typeof v === 'number' ? String(Math.round(v * 100) / 100).replace('.', ',') : String(v); return /[;"\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+  const res = { done: 'réussi', easy: 'facile', fail: 'raté', skip: 'passé' }, u = U();
+  const rows: any[][] = [['type', 'date', 'séance', 'exercice', 'muscle', 'série', 'reps', 'charge', 'unité', 'résultat', 'durée (min)', 'poids (kg)']];
+  for (const s of [...S.sessions].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))) {
+    if (s.cardio) { rows.push(['cardio', s.date, s.name, '', '', '', '', '', '', '', Math.round((s.duration || 0) / 60), '']); continue; }
+    for (const r of s.results || []) {
+      if (!r.outcome || r.outcome === 'skip') continue;
+      const g = groupOf(r.name) || '', sets = r.log?.length ? r.log.map((l) => ({ reps: l.l != null ? Math.min(l.l, l.r) : l.reps, w: l.w ?? r.w })) : Array.from({ length: r.sets || 0 }, () => ({ reps: repsOf(r), w: r.w }));
+      sets.forEach((x, i) => rows.push(['série', s.date, s.name, r.name, g, i + 1, x.reps, x.w ?? '', x.w != null ? u : '', res[r.outcome] || r.outcome, '', '']));
+    }
+  }
+  for (const w of [...S.weights].sort((a, b) => (a.date < b.date ? -1 : 1))) rows.push(['pesée', w.date, '', '', '', '', '', '', '', '', '', w.kg]);
+  return '\ufeff' + rows.map((r) => r.map(cell).join(';')).join('\r\n') + '\r\n';
+}
+
 /* ---------- Calendrier d'activité (style « contributions ») ---------- */
 export function activityGrid(weeks = 18) {
   const today = dk(), start = addDays(weekStart(today), -7 * (weeks - 1));

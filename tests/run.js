@@ -562,7 +562,7 @@ test('mode avancé (v0.9.35) : séance libre, ajout, séries, ordre ; les ajouts
   expect([T.S.sessions.at(-1).name, T.S.sessions.at(-1).results[0].sets, T.S.library[T.norm('Leg curl')].w], ['Séance libre', 4, 30], 'séance enregistrée, progression gardée');
   T.UI.summary = null; T.S.settings.advanced = false;
   T.startSession(T.S.templates[0].id);
-  expect(T.sessionView().includes('sx-add'), false, 'sans mode avancé : pas de retouches');
+  expect([T.sessionView().includes('sx-add'), T.sessionView().includes('sx-move')], [true, false], 'sans mode avancé (v0.9.73) : ajouter un exercice oui, retouches non');
   T.S.active = null;
 });
 
@@ -2992,6 +2992,31 @@ test('service worker : repli HTML seulement pour les pages ; manifest et textes 
   expect([man.icons.some((i) => i.purpose === 'maskable'), man.background_color, man.id], [false, '#f4f3f7', './']);
   const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8');
   expect(/font-size:\s*\d*\.?\d+px/.test(css), false);
+});
+
+console.log('\nDécisions produit (v0.9.73)');
+test('chaque exercice du catalogue a une consigne, et presque tous une démo animée', () => {
+  const all = Object.values(T.CATALOG).flat().map((c) => c[0]);
+  expect(all.filter((n) => !T.cueOf(n)), []);
+  const withDemo = all.filter((n) => T.demoKey(n)).length;
+  expect(withDemo / all.length > 0.9, true, `${withDemo}/${all.length} démos :`);
+  const svg = T.demoSvg('Squat barre', false);
+  expect([/<animate attributeName="points"/.test(svg), /aria-label="Démo/.test(svg), T.demoSvg('Squat barre', true).includes('<animate')], [true, true, false]);
+});
+test('export CSV : une ligne par série, cardio et pesées, au format français', () => {
+  T.S.sessions = [mkS(day(2), [{ name: 'Squat barre', sets: 2, reps: 5, w: 82.5, outcome: 'done' }, { name: 'Curl barre EZ', sets: 3, reps: 10, w: 20, outcome: 'skip' }]),
+    { id: 'c', name: 'Course; facile', date: day(1), cardio: { track: 'run' }, duration: 1800, results: [] }];
+  T.S.weights = [{ date: day(1), kg: 71.4 }];
+  const rows = T.csvExport().replace(/^﻿/, '').trim().split('\r\n');
+  expect(rows.length, 1 + 2 + 1 + 1);
+  expect(rows[1], `série;${day(2)};Push;Squat barre;Quadriceps;1;5;82,5;kg;réussi;;`);
+  expect([rows[3].startsWith(`cardio;${day(1)};"Course; facile"`), rows[3].includes(';30;'), rows[4]], [true, true, `pesée;${day(1)};;;;;;;;;;71,4`]);
+});
+test('santé : poids, mensurations et repas gardés sur le téléphone si choisi', () => {
+  const d = { settings: { bodyLocal: true, healthCloud: true }, weights: [1], measures: [1], meals: { a: 1 }, sessions: [], cycle: {} };
+  const out = T.sendable(d);
+  expect(['weights' in out, 'measures' in out, 'meals' in out, 'sessions' in out, 'cycle' in out], [false, false, false, true, true]);
+  expect('weights' in T.sendable({ settings: {}, weights: [1] }), true);
 });
 
 (async () => {

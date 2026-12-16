@@ -3042,3 +3042,14 @@ details > summary .chev { transition: transform .3s var(--ease); }
 .ob-card > button.primary.big { position: sticky; bottom: 0; z-index: 2; box-shadow: 0 -14px 22px -6px var(--bg, #000); }
 
 /* v0.9.72 · tailles de texte en rem : le réglage de taille du texte du téléphone est respecté (1rem = 16 px par défaut) */
+
+/* v0.9.73 · démo animée d'un exercice (js/demo.ts) : silhouette en traits, de profil */
+.ex-demo { margin: 4px auto 6px; max-width: 220px; text-align: center; }
+.ex-demo svg { width: 100%; max-width: 170px; height: auto; display: block; margin: 0 auto; }
+.ex-demo polyline { fill: none; stroke: var(--brand, var(--blue)); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+.ex-demo .demo-leg2 { opacity: .45; }
+.ex-demo .demo-head { fill: var(--brand, var(--blue)); }
+.ex-demo .demo-floor { stroke: var(--hair); stroke-width: 2; }
+.ex-demo .demo-prop { fill: var(--fill, rgba(127, 127, 127, .25)); }
+.ex-demo figcaption { font-size: .8125rem; color: var(--muted); margin-top: 4px; }
+.ex-cue { font-size: .9375rem; line-height: 1.45; margin: 6px 0 12px; text-align: center; }

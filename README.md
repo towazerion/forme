@@ -295,6 +295,15 @@ Après chaque mise à jour de `supabase/schema.sql`, le rejouer en entier dans S
 - **Batterie** : le minuteur de l'écran ne tourne plus hors séance ni quand l'app est cachée.
 - **Publication** : les sourcemaps ne sont plus publiées sur Pages ; `package.json` porte la version de l'app.
 
+### Décisions produit (v0.9.73)
+- **Démos animées** (`js/demo.ts`) : dans la fiche d'un exercice, une silhouette de profil fait le mouvement (16 démos selon le schéma ou le muscle travaillé, sans image à télécharger), avec la consigne. Immobile si le téléphone demande moins d'animations.
+- **Consignes** : les 141 exercices du catalogue en ont une (35 ajoutées).
+- **Export en tableau** (Profil › Compte et données) : séances (une ligne par série), cardio et pesées dans un fichier CSV qui s'ouvre dans Excel ou LibreOffice en français.
+- **Données de santé** : un interrupteur garde poids, mensurations et repas seulement sur ce téléphone ; ils sont alors retirés de la sauvegarde en ligne et jamais remplacés par le compte (`settings.bodyLocal`).
+- **Sans le mode avancé aussi** : séance libre et « Ajouter un exercice » pendant la séance. Le mode avancé garde l'ordre, les séries en plus ou en moins, les techniques et le RIR.
+- **Programme** : « Autre séance » propose aussi « Modifier mon programme », qui ouvre directement le programme dans Profil.
+- **Restent à décider ou à faire** : notifications push (il faut un service d'envoi côté serveur), fil public modéré (charge légale pour une petite équipe), import Strong/Hevy, ceinture cardio, anglais.
+
 ## Fichiers
 - `index.html`, `styles.css`, `sw.js` (hors ligne et mises à jour ; sa version et sa liste de fichiers sont écrites à la construction).
 - `public/` : copié tel quel (icônes, police, manifeste, page de confidentialité).

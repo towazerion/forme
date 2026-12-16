@@ -1,0 +1,105 @@
+/* Forme · demo.ts : petites démos animées des exercices (v0.9.73).
+   Une silhouette en traits, vue de profil, qui va et vient entre la position de départ et celle d'arrivée.
+   Une démo par type de mouvement (≈ 15), choisie d'après le catalogue : schéma (squat, tirage…) et, pour
+   l'isolation, le muscle travaillé. Pas d'image à télécharger : tout est dessiné ici, en SVG.
+   Mouvement réduit demandé par le téléphone : la silhouette reste immobile (position d'arrivée).
+   Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
+import { catalogOf, esc } from './core.ts';
+
+type P = [number, number];
+/** h tête · n cou · p hanche · k genou · f pied · k2/f2 l'autre jambe · e coude · w main (repère 120 × 120, sol à y = 116). */
+interface Pose { h: P; n: P; p: P; k: P; f: P; k2?: P; f2?: P; e: P; w: P }
+interface Demo { a: Pose; b: Pose; prop?: string; label: string }
+
+const STAND: Pose = { h: [60, 26], n: [60, 38], p: [59, 68], k: [60, 92], f: [60, 116], e: [61, 54], w: [62, 70] };
+const s = (o: Partial<Pose>): Pose => ({ ...STAND, ...o });
+const BENCH = '<rect x="22" y="84" width="74" height="6" rx="3" class="demo-prop"/><rect x="54" y="90" width="5" height="26" class="demo-prop"/>';
+const SEAT = '<rect x="38" y="84" width="34" height="6" rx="3" class="demo-prop"/><rect x="52" y="90" width="5" height="26" class="demo-prop"/>';
+const BAR_TOP = '<rect x="30" y="4" width="60" height="3" rx="1.5" class="demo-prop"/>';
+
+export const DEMOS: Record<string, Demo> = {
+  squat: { label: 'descendre les hanches en arrière, genoux fléchis, puis remonter',
+    a: s({ e: [50, 42], w: [56, 34] }),
+    b: { h: [70, 52], n: [64, 62], p: [46, 88], k: [74, 92], f: [60, 116], e: [56, 66], w: [62, 58] } },
+  hinge: { label: 'pencher le buste dos plat en reculant les hanches, puis se redresser',
+    a: s({ e: [61, 54], w: [62, 72] }),
+    b: { h: [94, 52], n: [84, 56], p: [52, 66], k: [60, 90], f: [60, 116], e: [84, 72], w: [84, 88] } },
+  lunge: { label: 'un grand pas, descendre le genou arrière vers le sol, puis remonter',
+    a: s({ k2: [56, 92], f2: [52, 116] }),
+    b: { h: [60, 50], n: [60, 62], p: [58, 90], k: [80, 92], f: [80, 116], k2: [46, 110], f2: [32, 116], e: [61, 76], w: [62, 92] } },
+  hpush: { label: 'descendre la charge vers la poitrine, puis pousser bras tendus', prop: BENCH,
+    a: { h: [28, 76], n: [38, 80], p: [76, 80], k: [96, 72], f: [100, 116], e: [40, 64], w: [40, 50] },
+    b: { h: [28, 76], n: [38, 80], p: [76, 80], k: [96, 72], f: [100, 116], e: [28, 74], w: [42, 68] } },
+  vpush: { label: 'pousser la charge des épaules jusqu\'au-dessus de la tête',
+    a: s({ e: [72, 48], w: [66, 36] }),
+    b: s({ e: [66, 22], w: [63, 6] }) },
+  vpull: { label: 'tirer la barre vers le haut de la poitrine en abaissant les coudes', prop: SEAT + BAR_TOP,
+    a: { h: [56, 40], n: [56, 52], p: [55, 82], k: [80, 82], f: [82, 116], e: [60, 30], w: [62, 8] },
+    b: { h: [54, 40], n: [55, 52], p: [55, 82], k: [80, 82], f: [82, 116], e: [44, 68], w: [56, 48] } },
+  hpull: { label: 'tirer vers le ventre en serrant les omoplates, puis tendre les bras', prop: SEAT,
+    a: { h: [52, 44], n: [50, 54], p: [46, 82], k: [72, 76], f: [94, 86], e: [70, 60], w: [90, 62] },
+    b: { h: [48, 44], n: [47, 54], p: [46, 82], k: [72, 76], f: [94, 86], e: [28, 64], w: [48, 66] } },
+  core: { label: 'enrouler le haut du dos avec les abdos, puis redescendre lentement',
+    a: { h: [22, 106], n: [32, 108], p: [70, 110], k: [86, 92], f: [100, 114], e: [26, 100], w: [24, 96] },
+    b: { h: [36, 86], n: [44, 94], p: [70, 110], k: [86, 92], f: [100, 114], e: [40, 86], w: [36, 82] } },
+  calf: { label: 'monter sur la pointe des pieds, marquer une pause, redescendre',
+    a: s({}),
+    b: { h: [60, 18], n: [60, 30], p: [59, 60], k: [60, 84], f: [62, 110], e: [61, 46], w: [62, 62] } },
+  curl: { label: 'plier le coude sans bouger le haut du bras, puis redescendre lentement',
+    a: s({ e: [61, 56], w: [63, 76] }),
+    b: s({ e: [61, 56], w: [72, 40] }) },
+  pushdown: { label: 'coudes collés au corps, tendre les bras vers le bas',
+    a: s({ e: [62, 58], w: [74, 48] }),
+    b: s({ e: [62, 58], w: [66, 76] }) },
+  raise: { label: 'monter les bras jusqu\'à hauteur d\'épaules, sans balancer',
+    a: s({ e: [62, 54], w: [63, 72] }),
+    b: s({ e: [76, 40], w: [92, 38] }) },
+  rearfly: { label: 'buste penché, écarter les bras jusqu\'à la ligne des épaules',
+    a: { h: [90, 46], n: [80, 50], p: [52, 64], k: [60, 90], f: [60, 116], e: [80, 66], w: [80, 82] },
+    b: { h: [90, 46], n: [80, 50], p: [52, 64], k: [60, 90], f: [60, 116], e: [72, 44], w: [62, 36] } },
+  legext: { label: 'tendre la jambe, marquer une pause en haut, redescendre lentement', prop: SEAT,
+    a: { h: [48, 44], n: [48, 56], p: [48, 84], k: [72, 84], f: [72, 110], e: [52, 70], w: [60, 82] },
+    b: { h: [48, 44], n: [48, 56], p: [48, 84], k: [72, 84], f: [96, 80], e: [52, 70], w: [60, 82] } },
+  legcurl: { label: 'plier le genou pour ramener le talon sous les fesses, puis tendre', prop: SEAT,
+    a: { h: [48, 44], n: [48, 56], p: [48, 84], k: [72, 84], f: [96, 84], e: [52, 70], w: [60, 82] },
+    b: { h: [48, 44], n: [48, 56], p: [48, 84], k: [72, 84], f: [66, 108], e: [52, 70], w: [60, 82] } },
+  kickback: { label: 'pousser la jambe vers l\'arrière en serrant le fessier, sans cambrer',
+    a: { h: [84, 40], n: [78, 46], p: [54, 62], k: [58, 88], f: [58, 116], k2: [56, 86], f2: [54, 112], e: [80, 64], w: [82, 80] },
+    b: { h: [84, 40], n: [78, 46], p: [54, 62], k: [58, 88], f: [58, 116], k2: [32, 70], f2: [12, 72], e: [80, 64], w: [82, 80] } },
+};
+
+/** La démo qui correspond à un exercice du catalogue (ou d'une fiche perso), ou null. */
+export function demoKey(name) {
+  const c = catalogOf(name);
+  if (!c) return null;
+  const p = c.pattern, g = c.g || '', n = String(name).toLowerCase();
+  if (p === 'balance') return null;
+  if (p !== 'iso') return DEMOS[p] ? p : null;
+  if (g === 'Biceps') return 'curl';
+  if (g === 'Triceps') return 'pushdown';
+  if (g === 'Épaules') return 'raise';
+  if (g === 'Arrière d\'épaule') return 'rearfly';
+  if (g === 'Quadriceps') return 'legext';
+  if (g === 'Ischios') return /lombaire|good morning/.test(n) ? 'hinge' : 'legcurl';
+  if (g === 'Fessiers') return /abduct/.test(n) ? null : 'kickback';
+  if (g === 'Mollets') return 'calf';
+  if (g === 'Abdos') return 'core';
+  if (g === 'Pectoraux') return 'hpush';
+  if (g.startsWith('Dos')) return 'vpull';
+  return null;
+}
+
+const pts = (q: Pose, ...keys: (keyof Pose)[]) => keys.map((k) => (q[k] || (k === 'k2' ? q.k : q.f)).join(',')).join(' ');
+
+/** SVG de la démo (animée sauf mouvement réduit), ou '' si l'exercice n'en a pas. */
+export function demoSvg(name, still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const key = demoKey(name), d = key ? DEMOS[key] : null;
+  if (!d) return '';
+  const lines: [string, (keyof Pose)[]][] = [['leg2', ['f2', 'k2', 'p']], ['leg', ['f', 'k', 'p']], ['torso', ['p', 'n']], ['arm', ['n', 'e', 'w']]];
+  const anim = (attr, A, B) => (still ? '' : `<animate attributeName="${attr}" values="${A};${B};${A}" dur="2.6s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.5;1" keySplines=".45 0 .55 1;.45 0 .55 1"/>`);
+  const q = still ? d.b : d.a;
+  const body = lines.map(([cls, keys]) => `<polyline class="demo-${cls}" points="${pts(q, ...keys)}">${anim('points', pts(d.a, ...keys), pts(d.b, ...keys))}</polyline>`).join('');
+  const head = `<circle class="demo-head" r="7" cx="${q.h[0]}" cy="${q.h[1]}">${anim('cx', d.a.h[0], d.b.h[0])}${anim('cy', d.a.h[1], d.b.h[1])}</circle>`;
+  return `<figure class="ex-demo"><svg viewBox="0 0 120 120" role="img" aria-label="${esc(`Démo : ${d.label}`)}">
+    <line x1="4" y1="117" x2="116" y2="117" class="demo-floor"/>${d.prop || ''}${body}${head}</svg><figcaption>${esc(d.label)}</figcaption></figure>`;
+}

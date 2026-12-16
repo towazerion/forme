@@ -18,6 +18,7 @@ import './mama.ts';
 import './stats.ts';
 import './level.ts';
 import './plan.ts';
+import './demo.ts';
 import './progress.ts';
 import './share.ts';
 import './qr.ts';

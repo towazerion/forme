@@ -478,7 +478,7 @@ end $$;
 alter table public.challenges add column if not exists team boolean not null default false;   -- défi collectif : on additionne les scores
 alter table public.profiles add column if not exists invited_by uuid references public.profiles (id) on delete set null;
 
--- Sauvegarde du téléphone. « data » : entraînement, nutrition, réglages (chiffré par le serveur, lisible par le service).
+-- Sauvegarde du téléphone. « data » : entraînement, nutrition, réglages. Stockée en clair dans la base (chiffrement du disque par l'hébergeur seulement) : lisible par le service. Le cycle n'y est qu'avec l'accord (healthCloud) ; poids, mensurations et repas en sont retirés si la personne le choisit (bodyLocal, v0.9.73).
 -- « vault » : cycle, grossesse et post-partum, chiffrés SUR LE TÉLÉPHONE avec le code de récupération : illisibles ici.
 create table if not exists public.backups (
   user_id uuid primary key references auth.users (id) on delete cascade,

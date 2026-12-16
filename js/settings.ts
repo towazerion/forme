@@ -121,7 +121,7 @@ VIEWS.settings = () => {
     ${group('goal', 'target', 'Objectif à la main', `${kg(plan[0]?.kg)} → ${kg(plan[plan.length - 1]?.kg)} kg · ${st.kcal} kcal · ${st.protein} g`, goal)}
     ${group('general', 'settings', 'Général', `${esc(st.name || 'Sans prénom')} · ${st.perWeek} séances / sem.`, general)}
     ${group('cycle', 'drop', 'Cycle menstruel', esc(cycleSummary()), cycleSettingsHTML())}
-    ${cloudOn() ? group('account', 'users', 'Compte et données', accountSummary(), accountHTML(`<div class="set-sub">Tes données</div>${dataHTML(true)}`)) : ''}
+    ${cloudOn() ? group('account', 'users', 'Compte et données', accountSummary(), accountHTML(`<div class="set-sub">Tes données</div>${dataHTML(true)}`) + (cloudUser() ? '' : `<div class="set-sub" style="margin-top:16px">Tes données</div>${dataHTML(true)}`)) : ''}   <!-- v0.9.73 : sans compte aussi, exporter et importer -->
     ${group('remind', 'bell', 'Rappels', nDays ? `${nDays} jour${nDays > 1 ? 's' : ''} · ${esc(remindCfg().time)}` : 'aucun jour choisi', remind)}
     ${cloudOn() ? '' : group('data', 'database', 'Données', dataSummary(), data)}
   </div>
@@ -142,20 +142,22 @@ export function dataSummary() {
 /** inAccount : affiché sous le compte (v0.9.32, groupe « Compte et données ») : sans redire la synchro ni « Créer un compte » */
 export function dataHTML(inAccount = false) {
   const file = `<p class="small muted" style="margin:14px 0 8px">Fichier : une copie complète (photos comprises), à garder où tu veux. Importer un fichier remplace les données${cloudUser() ? ', ici et sur ton compte' : ''}.</p>
-    <div class="grid3"><button data-action="export">Exporter</button><button data-action="import">Importer</button><button class="danger" data-action="reset">Effacer</button></div>`;
+    <div class="grid3"><button data-action="export">Exporter</button><button data-action="import">Importer</button><button class="danger" data-action="reset">Effacer</button></div>
+    <button class="plain block with-ic" data-action="export-csv" style="margin-top:8px">${ic('share')}Séances et pesées en tableau (CSV)</button>`;
   if (!cloudUser()) {
     return `<p class="small muted" style="margin-bottom:12px">Sans compte, tout reste sur ce téléphone, photos comprises : rien n'est envoyé. Si tu le perds ou changes de téléphone, seul un fichier exporté permet de tout retrouver.</p>
       ${cloudOn() && !inAccount ? '<button class="tinted block" data-action="fr-signin">Créer un compte : tout sera sauvegardé</button>' : ''}${file}`;
   }
-  const cy = hasSecret(), ok = S.settings.healthCloud === true;
-  const online = ['Séances, programme et charges', 'Nutrition et repas', 'Pesées et mensurations', 'Sports en plus', 'Photos de progression', 'Réglages'];
+  const cy = hasSecret(), ok = S.settings.healthCloud === true, bl = S.settings.bodyLocal === true;
+  const online = ['Séances, programme et charges', ...(bl ? [] : ['Nutrition et repas', 'Pesées et mensurations']), 'Sports en plus', 'Photos de progression', 'Réglages'];
   if (cy && ok) online.push('Cycle et grossesse (avec ton accord)');
-  const here = ['La séance en cours, jusqu\'à ce que tu la valides'];
+  const here = ['La séance en cours, jusqu\'à ce que tu la valides', ...(bl ? ['Repas, pesées et mensurations (ton choix, ci-dessous)'] : [])];
   if (S.care?.zones?.length || S.care?.sick) here.push('Blessure ou maladie notée (donnée de santé)');
   if (cy && !ok) here.push(inAccount ? 'Ton cycle : « Sauvegarder mon cycle » est coupé, plus haut' : 'Ton cycle : tu n\'as pas accepté de le sauvegarder (Compte et données)');
   const li = (xs) => `<ul class="data-list">${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
   return `${inAccount ? '' : `<p class="small muted" style="margin-bottom:12px">Tes données vivent sur ton compte. Ce téléphone en garde une copie pour s'ouvrir tout de suite et marcher sans réseau ; chaque appareil connecté voit les mêmes données.</p>`}
     <div class="data-where"><b>Sur ton compte</b>${li(online)}<b>Seulement sur ce téléphone</b>${li(here)}</div>
+    <label class="switch-row" style="margin-top:6px"><span><b>Garder poids, mensurations et repas sur ce téléphone</b><small>${bl ? 'Ils ne partent plus en ligne : seul un fichier exporté les garde si tu changes de téléphone.' : 'Ce sont des données de santé : coche pour qu\'elles ne quittent plus ce téléphone.'}</small></span><input type="checkbox" class="switch" data-action="body-local" ${bl ? 'checked' : ''}></label>
     ${inAccount ? '' : syncLine()}${file}`;
 }
 

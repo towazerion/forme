@@ -27,7 +27,7 @@ import { CELEB, chainOf, closeCeleb, finishSession, groupsTxt, sessionEnough, le
 import { downloadReminders, remindCfg, xSummary } from './settings.ts';
 import { shareSend, shareSession } from './share.ts';
 import { ACTIONS_SOCIAL, handleIncoming, incomingFromUrl, social } from './social.ts';
-import { openMuscle } from './stats.ts';
+import { csvExport, openMuscle } from './stats.ts';
 import { cloudWipeData, photoForget, photoSync } from './sync.ts';
 import { SH, applyTheme, buzz, closeSheet, ic, keepAwake, openChoices, openStepper, renderStep, shiftTimer, showSheet, startRest, stopTimer, toast, unfold } from './ui.ts';
 import type { Ev } from './types.ts';
@@ -272,8 +272,14 @@ export const ACTIONS = {
       action: 'start', data: { tpl: t.id },
       html: `<b>${t.emergency ? ic('zap', 'zap') : t.cardio ? ic(CARDIO[trackOf(t.cardio.track).act].icon, 'cd-ic-in') : ''}${esc(t.name)}${t === best.t && list.length > 1 ? ' <span class="pill green">conseillée</span>' : ''}</b>
         <span class="small ${f.busy.length ? 'rec-warn' : 'rec-ok'}">${t.cardio ? `cardio · ${stageLabel(t.cardio)} · ${tplDuration(t)} min${f.busy.length ? ' · jambes fatiguées' : ''}` : `${t.exercises.length} exercices · ${f.busy.length ? `${groupsTxt(f.busy)} en récup` : 'muscles reposés'}`}</span>`,
-    })), ...(S.settings.advanced ? [{ action: 'free-start', html: `<b>${ic('plus', 'cd-ic-in')}Séance libre</b><span class="small muted">tu choisis les exercices au fil de la séance</span>` }] : []),
-    { action: 'act-other', html: `<b>${ic('steps', 'cd-ic-in')}Une autre activité</b><span class="small muted">marche, vélo, elliptique, natation, sport collectif… à noter avant ou après</span>` }]);
+    })), { action: 'free-start', html: `<b>${ic('plus', 'cd-ic-in')}Séance libre</b><span class="small muted">tu choisis les exercices au fil de la séance</span>` },   // v0.9.73 : sans le mode avancé aussi
+    { action: 'act-other', html: `<b>${ic('steps', 'cd-ic-in')}Une autre activité</b><span class="small muted">marche, vélo, elliptique, natation, sport collectif… à noter avant ou après</span>` },
+    { action: 'prog-go', html: `<b>${ic('sliders', 'cd-ic-in')}Modifier mon programme</b><span class="small muted">séances, exercices, séries</span>` }]);
+  },
+  'prog-go': () => {   // v0.9.73 : le programme en un geste depuis l'accueil (il vit dans Profil)
+    closeSheet(); UI.progOpen = true; UI.editTpl = null;
+    if (UI.tab === 'settings') render(); else go('settings');
+    setTimeout(() => document.querySelector('.prog-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
   },
   'act-other': () => { UI.foodDay = null; openActivity(null, true); },
   // v0.9.35 · mode avancé : séance libre et retouches pendant la séance (js/session.ts)
@@ -796,6 +802,19 @@ export const ACTIONS = {
         setTimeout(() => URL.revokeObjectURL(a.href), 1000);
       }
       S.lastBackup = dk(); save(); render(); toast('Sauvegarde créée');
+    } catch (e) { /* partage annulé */ }
+  },
+  'body-local': () => {   // v0.9.73 : données de santé gardées sur le téléphone (ou de nouveau sauvegardées en ligne)
+    const on = S.settings.bodyLocal !== true;
+    if (on && cloudUser() && !confirm('Garder poids, mensurations et repas seulement sur ce téléphone ? Ils seront retirés de la sauvegarde en ligne à la prochaine synchronisation, et tes autres appareils garderont leur propre copie.')) { render(); return; }
+    S.settings.bodyLocal = on; save(); buzz(8); render(); toast(on ? 'Poids, mensurations et repas : seulement sur ce téléphone' : 'Poids, mensurations et repas : de nouveau sauvegardés');
+  },
+  'export-csv': async () => {   // v0.9.73 : séances (une ligne par série) et pesées, pour un tableur
+    const name = `forme-seances-${dk()}.csv`, blob = new Blob([csvExport()], { type: 'text/csv;charset=utf-8' }), file = new File([blob], name, { type: 'text/csv' });
+    try {
+      if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: 'Séances Forme' });
+      else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
+      toast('Tableau exporté');
     } catch (e) { /* partage annulé */ }
   },
   import: () => $('#import-file').click(),

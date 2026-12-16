@@ -124,8 +124,11 @@ export function syncable(d) {
 export function sendable(d) {
   const o = { ...d };
   if (o.settings?.healthCloud !== true) delete o.cycle;
+  if (o.settings?.bodyLocal === true) for (const k of BODY_KEYS) delete o[k];   // v0.9.73 : gardés sur le téléphone
   return o;
 }
+/** v0.9.73 · poids, mensurations et repas : en ligne par défaut, ou seulement sur ce téléphone (settings.bodyLocal). */
+export const BODY_KEYS = ['weights', 'measures', 'meals'];
 /** Le compte n'a encore rien d'important. */
 const thin = (d) => !backupCount(d) && !(d?.weights || []).length && !Object.keys(d?.meals || {}).length;
 
@@ -134,6 +137,7 @@ export let onSynced: (() => void) | null = null;
 export function setOnSynced(fn) { onSynced = fn; }
 function applyMerged(m) {
   const cycle = m.settings?.healthCloud === true ? (m.cycle || { on: false }) : S.cycle;
+  if (m.settings?.bodyLocal === true) m = { ...m, weights: S.weights, measures: S.measures, meals: S.meals };   // v0.9.73 : jamais remplacés par le compte
   setS(hydrate({ ...m, cycle, active: S.active, owner: S.owner, lastBackup: S.lastBackup, care: S.care }));
   save();
   onSynced?.();
@@ -178,13 +182,15 @@ async function syncOnce() {
     const seen = b?.updated_at || head.updated_at;
     // sans accord pour le cycle, ni ici ni sur le compte : il reste hors de la fusion (et sur ce téléphone)
     const consent = local.settings?.healthCloud === true || online.settings?.healthCloud === true;
-    const noCy = (d) => { if (!d || consent) return d; const c = { ...d }; delete c.cycle; return c; };
+    const bodyLocal = local.settings?.bodyLocal === true;
+    const noCy = (d) => { if (!d || (consent && !bodyLocal)) return d; const c = { ...d }; if (!consent) delete c.cycle; if (bodyLocal) for (const k of BODY_KEYS) delete c[k]; return c; };
     // v0.9.70 : les trois versions dans la même unité avant de les réunir (sinon des kg et des lb se mélangent)
     const uOf = (d) => (d?.settings?.unit === 'lb' ? 'lb' : 'kg');
     const unit = merge3(base ? uOf(base.data) : undefined, uOf(local), uOf(online), base ? 'local' : 'remote');
     const inUnit = (d) => { if (!d || uOf(d) === unit) return d; const c = JSON.parse(JSON.stringify(d)); convertData(c, unit); return c; };
     merged = merge3(noCy(inUnit(base?.data)), noCy(inUnit(local)), noCy(inUnit(online)), base ? 'local' : 'remote');
     if (!consent && local.cycle !== undefined) merged.cycle = local.cycle;
+    if (bodyLocal) for (const k of BODY_KEYS) if (local[k] !== undefined) merged[k] = local[k];
     if (!same(merged, local)) {
       if (DATA_V !== v0) { backupSoon(1500); return false; }   // modifié pendant l'échange : on recommence dans un instant
       applyMerged(merged);

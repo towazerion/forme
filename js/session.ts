@@ -121,7 +121,8 @@ export function sessionView() {
     </div>`;
   }).join('');
   const all = doneN === a.items.length && a.items.length > 0;
-  const addBtn = S.settings.advanced || a.free ? `<button class="tinted block with-ic sx-add" data-action="sx-add">${ic('plus')}Ajouter un exercice</button>` : '';
+  // v0.9.73 : ajouter un exercice en séance, mode avancé ou non
+  const addBtn = `<button class="tinted block with-ic sx-add" data-action="sx-add">${ic('plus')}Ajouter un exercice</button>`;
   const empty = !a.items.length ? `<div class="card empty-hero sx-empty"><h2>Séance libre</h2><p class="small muted">Ajoute les exercices au fil de la séance : charges et progression sont reprises si tu les as déjà faits.</p></div>` : '';
   return `
     <div class="row between session-head">

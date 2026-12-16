@@ -156,6 +156,7 @@ export interface Settings {
   remind?: any;          // rappel d'entraînement (agenda)
   heroOpen?: boolean;
   healthCloud?: boolean; // accord pour sauvegarder le cycle en ligne (null = jamais demandé)
+  bodyLocal?: boolean;  // v0.9.73 : poids, mensurations et repas gardés sur ce téléphone (pas dans la sauvegarde en ligne)
   bars?: any;
   feedPhoto?: boolean;   // proposer une photo de séance pour le fil
   share?: boolean;
