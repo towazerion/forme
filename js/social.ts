@@ -2,7 +2,7 @@ import { WHO_MIN } from './consts.ts';
 import { openCard } from './cards.ts';
 import { cloudCache, cloudPushChallenge, cloudPut, cloudQueue, cloudState, cloudUser } from './cloud.ts';
 import { onlineClubInvite } from './clubs.ts';
-import { $, S, U, UI, addDays, daysBetween, dk, esc, fmtDate, fromKey, fromKg, kg, norm, round1, save, toKg, uid } from './core.ts';
+import { $, S, U, UI, addDays, daysBetween, dk, esc, exName, fmtDate, fromKey, fromKg, kg, norm, round1, save, toKg, uid } from './core.ts';
 import { nameOf, onlineInvite, teamTotal } from './friends.ts';
 import { friendLv, levelForFriends, lvEmblem, lvLabel } from './level.ts';
 import { go } from './main.ts';
@@ -109,7 +109,7 @@ export const activeChallenges = () => social().challenges.filter((c) => dk() <= 
 export const challengeLink = (c) => packLink('d', [1, c.id, c.t, c.g, c.s, c.e, c.n, c.x || '', social().pid, myName(), challengeValue(c)]);
 export function parseChallenge(d) {
   const [, id, t, g, s, e, n, x, pid, name, v] = d;
-  const c = { id, t, g: cleanNum(g, 0.5, 100000), s, e, n: cleanStr(n, 60), x: cleanStr(x, 60) };
+  const c = { id, t, g: cleanNum(g, 0.5, 100000), s, e, n: cleanStr(n, 60), x: exName(cleanStr(x, 60)) };
   if (!isId(id) || !CH_TYPES[t] || t === 'p' || c.g == null || !isDay(s) || !isDay(e) || e < s || daysBetween(s, e) > 400 || !c.n || (t === 'l' && !c.x)) return null;
   const peer = isId(pid) ? { pid, n: cleanStr(name, 20) || 'Un ami', v: cleanNum(v, 0, 100000) ?? 0 } : null;
   return { c, peer };
@@ -255,7 +255,7 @@ export function parseProfile(d) {
   const num0 = (v, max) => cleanNum(v, 0, max) ?? 0;
   return { pid, n: cleanStr(n, 20) || 'Un ami', lv: ver >= 2 ? friendLv(lv) : undefined, total: Math.round(num0(total, 100000)), m28: Math.round(num0(m28, 200)), ws: Math.round(num0(ws, 5000)),
     vol: num0(vol, 1e7), rec: Math.round(num0(rec, 100000)), bd: Math.round(num0(bd, 100)), d: day,
-    top: (Array.isArray(top) ? top : []).slice(0, 8).map((x) => (Array.isArray(x) ? [cleanStr(x[0], 60), cleanNum(x[1], 0, 2000)] : [])).filter((x) => x[0] && x[1]) };
+    top: (Array.isArray(top) ? top : []).slice(0, 8).map((x) => (Array.isArray(x) ? [exName(cleanStr(x[0], 60)), cleanNum(x[1], 0, 2000)] : [])).filter((x) => x[0] && x[1]) };
 }
 /** Lignes de la comparaison : [libellé, ma valeur, la sienne, texte de la mienne, texte de la sienne]. */
 export function compareRows(me, fr) {

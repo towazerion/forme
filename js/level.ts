@@ -41,20 +41,20 @@ export const FAMS: Fam[] = [
 /** Exercice → famille, et facteur vers l'équivalent barre (haltères : la charge est par main).
     bw : au poids du corps, compté en reps « équivalentes » (× facteur). */
 export const LV_EX: Record<string, [string, number, boolean?]> = {
-  'squat barre': ['legs', 1], 'front squat': ['legs', 1.25], 'hack squat machine': ['legs', 0.85], 'presse à cuisses': ['legs', 0.5], 'goblet squat': ['legs', 1.6],
+  'squat barre': ['legs', 1], 'front squat': ['legs', 1.25], 'hack squat machine': ['legs', 0.85], 'squat à la smith machine': ['legs', 0.85], 'presse à cuisses': ['legs', 0.5], 'goblet squat': ['legs', 1.6],
   'squat poids du corps': ['legs', 1, true], 'squat sauté': ['legs', 1.5, true], 'pistol squat assisté': ['legs', 5, true],
   'soulevé de terre': ['hips', 1], 'soulevé de terre roumain barre': ['hips', 1.3], 'soulevé de terre roumain haltères': ['hips', 2.6], 'good morning barre': ['hips', 2],
   'hip thrust barre': ['hips', 0.6], 'hip thrust machine': ['hips', 0.6], 'hip thrust haltère': ['hips', 0.65],
   'soulevé de terre roumain une jambe (poids du corps)': ['hips', 1.5, true], 'pont fessier une jambe': ['hips', 1.2, true], 'glute bridge': ['hips', 0.6, true],
   'développé couché barre': ['push', 1], 'développé couché': ['push', 1], 'développé incliné barre': ['push', 1.2], 'développé couché haltères': ['push', 2.5], 'développé incliné haltères': ['push', 2.8],
-  'chest press (prise horizontale)': ['push', 0.9], 'converging chest press': ['push', 0.9], 'développé incliné machine': ['push', 1],
+  'chest press': ['push', 0.9], 'chest press convergente': ['push', 0.9], 'développé incliné machine': ['push', 1], 'développé couché à la smith machine': ['push', 0.9], 'développé incliné à la smith machine': ['push', 1.1],
   'pompes': ['push', 1, true], 'pompes déclinées (pieds surélevés)': ['push', 1.3, true], 'pompes surélevées (mains sur un support)': ['push', 0.6, true],
-  'pompes sur les genoux': ['push', 0.5, true], 'pompes contre un mur': ['push', 0.25, true], 'dips (barres parallèles)': ['push', 2, true],
-  'développé militaire barre': ['press', 1], 'développé militaire': ['press', 1], 'développé militaire haltères': ['press', 2.5], 'développé arnold': ['press', 2.7], 'machine shoulder press': ['press', 0.85],
-  'pompes piquées (pike push-up)': ['press', 1, true], 'pompes piquées mains surélevées': ['press', 0.7, true], 'pompes piquées pieds surélevés': ['press', 1.4, true],
+  'pompes sur les genoux': ['push', 0.5, true], 'pompes contre un mur': ['push', 0.25, true], 'dips': ['push', 2, true],
+  'développé militaire barre': ['press', 1], 'développé militaire': ['press', 1], 'développé militaire haltères': ['press', 2.5], 'développé arnold': ['press', 2.7], 'développé épaules machine': ['press', 0.85],
+  'pompes piquées': ['press', 1, true], 'pompes piquées mains surélevées': ['press', 0.7, true], 'pompes piquées pieds surélevés': ['press', 1.4, true],
   'rowing barre buste penché': ['pull', 1], 'rowing t-bar': ['pull', 0.9], 'rowing haltère un bras': ['pull', 2], 'rowing haltères buste penché': ['pull', 2.4],
-  'rowing assis': ['pull', 0.9], 'rowing machine appui pectoral': ['pull', 0.9], 'lat pulldown': ['pull', 1], 'tirage prise serrée': ['pull', 1],
-  'tractions': ['pull', 1, true], 'tractions prise neutre': ['pull', 1, true], 'tractions supination (chin-up)': ['pull', 1, true], 'rowing inversé (sous une table ou une barre)': ['pull', 0.35, true],
+  'rowing assis': ['pull', 0.9], 'rowing machine appui pectoral': ['pull', 0.9], 'tirage vertical': ['pull', 1], 'tirage vertical machine': ['pull', 0.9], 'rowing poulie basse un bras': ['pull', 1.8], 'tirage prise serrée': ['pull', 1],
+  'tractions': ['pull', 1, true], 'tractions prise neutre': ['pull', 1, true], 'tractions supination': ['pull', 1, true], 'rowing inversé (sous une table ou une barre)': ['pull', 0.35, true],
 };
 
 /** Repères abaissés selon le sexe et l'âge (profil du démarrage). */

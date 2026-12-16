@@ -1,7 +1,7 @@
 import { AV_COLORS, amisFeedHTML, avatar, dropSessionPhoto, sumPhotoHTML } from './amis.ts';
 import { CLOUD, cleanEmail, cloudAddFriend, cloudAnswerFriend, cloudBlock, cloudBoot, cloudCache, cloudCheer, cloudDeleteAccount, cloudGoogle, cloudInvitePreview, cloudJoinChallenge, cloudJoinGuild, cloudMsg, cloudNonce, cloudNudge, cloudOn, cloudPostSession, cloudPushScores, cloudPushSummary, cloudPut, cloudQueue, cloudRefresh, cloudRemoveFriend, cloudReport, cloudRpc, cloudSendCode, cloudSignOut, cloudState, cloudUnpost, cloudUser, cloudVerify, validEmail } from './cloud.ts';
 import { clubInvites } from './clubs.ts';
-import { $, S, UI, addDays, daysBetween, defaults, dk, esc, fmtDate, forgetLocal, fromKey, round1, save, setS, weekStart } from './core.ts';
+import { $, S, UI, addDays, daysBetween, defaults, dk, esc, exName, fmtDate, forgetLocal, fromKey, round1, save, setS, weekStart } from './core.ts';
 import { cyc } from './cycle.ts';
 import { defaultVis, duoInvites, friendExtrasHTML, momentsOn } from './feedlife.ts';
 import { mountLumi } from './fx.ts';
@@ -83,7 +83,7 @@ export function joinClubChallenges(c, me = cloudUser()?.id, today = dk()) {
   let added = 0;
   for (const x of c.challenges || []) {
     if (!x.guild || !mine.has(x.guild) || x.e < today || left[x.id] || o.challenges.some((y) => y.id === x.id)) continue;
-    o.challenges.push({ id: x.id, t: x.t, g: +x.g, s: x.s, e: x.e, n: x.n, x: x.x || '', team: true, guild: x.guild, by: x.owner === me ? '' : nameOf(x.owner, c), mine: x.owner === me, online: true, peers: {}, at: today });
+    o.challenges.push({ id: x.id, t: x.t, g: +x.g, s: x.s, e: x.e, n: x.n, x: exName(x.x || ''), team: true, guild: x.guild, by: x.owner === me ? '' : nameOf(x.owner, c), mine: x.owner === me, online: true, peers: {}, at: today });
     cloudQueue('join_challenge', { p_id: x.id }, `join:${x.id}`);
     added++;
   }
@@ -672,7 +672,7 @@ export const ACTIONS_FRIENDS = {
     try {
       await cloudJoinChallenge(x.id);
       const o = social();
-      if (!o.challenges.some((y) => y.id === x.id)) o.challenges.push({ id: x.id, t: x.t, g: +x.g, s: x.s, e: x.e, n: x.n, x: x.x || '', team: !!x.team, ...(x.guild ? { guild: x.guild } : {}), by: nameOf(x.owner, c), mine: false, online: true, peers: {}, at: dk() });
+      if (!o.challenges.some((y) => y.id === x.id)) o.challenges.push({ id: x.id, t: x.t, g: +x.g, s: x.s, e: x.e, n: x.n, x: exName(x.x || ''), team: !!x.team, ...(x.guild ? { guild: x.guild } : {}), by: nameOf(x.owner, c), mine: false, online: true, peers: {}, at: dk() });
       if (o.chLeft?.[x.id]) delete o.chLeft[x.id];
       save(); cloudPushScores(); toast('Défi rejoint. À toi de jouer !'); buzz([30, 40, 60]);
       await onlineSync(true); render();

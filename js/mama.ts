@@ -84,7 +84,7 @@ export function mamaReset(k = dk()) {
 export const MAMA_FLAGS = [
   { re: /couché|barre au front|écarté haltères|pullover haltère|dead bug|allongé|glute bridge|pont fessier|floor press/i, preg: 13,
     txt: 'Sur le dos : à partir du 2e trimestre, fais-le sur un banc incliné (30 à 45°), assise ou sur le côté. Arrête si la tête tourne.' },
-  { re: /crunch|relevés de jambes|abdominal machine|sit-up|v-up|russian twist/i, preg: 14, post: 'rebuild',
+  { re: /crunch|relevés de jambes|crunch machine|sit-up|v-up|russian twist/i, preg: 14, post: 'rebuild',
     txt: 'Abdos en flexion : remplace par du gainage adapté (planche sur les genoux, gainage latéral). Si le ventre forme un dôme, c\'est trop.' },
   { re: /saut|burpee|jump|box|corde à sauter/i, preg: 14, post: 'rebuild',
     txt: 'Sauts : prends la version sans saut. Pendant la grossesse l\'équilibre change ; après l\'accouchement, pas d\'impacts avant 12 semaines.' },

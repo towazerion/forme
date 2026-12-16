@@ -13,7 +13,7 @@ L'app dit quoi faire, l'utilisateur valide. Pendant l'entraînement, on ne saisi
 ### Accueil
 - La prochaine séance, repliée : nom, durée estimée, muscles travaillés, « Démarrer » et « Autre séance » côte à côte. Un geste la déplie pour voir tous les exercices (l'app s'en souvient). Son objet en verre 3D (haltère pour pousser, kettlebell pour tirer, disque pour les jambes) se tourne du doigt.
 - La série (streak), en semaines : une semaine compte quand les séances prévues sont faites (la semaine en cours dès qu'elle est complète). La semaine joker et les pauses du rang la gardent. Paliers fêtés à 2, 4, 8, 12, 26 et 52 semaines.
-- Une carte « Aujourd'hui » : la série en vedette (flamme, semaines d'affilée) et la pastille du rang (ouvre l'écran Rang), les 3 choses du jour en anneaux (séance, calories, pesée ; chacun ouvre son action), puis la semaine en points.
+- Une carte « Aujourd'hui » : la série en vedette (flamme, semaines d'affilée) et la pastille du niveau de force (ouvre l'écran du niveau), les 3 choses du jour en anneaux (séance, calories, pesée ; chacun ouvre son action), puis la semaine en points.
 - En bas, le poids vers l'objectif (« dans les temps » ou retard) ; un geste ouvre Progrès › Corps.
 - Un rappel de sauvegarde si la dernière date de plus de 14 jours.
 
@@ -123,6 +123,7 @@ Deux modes du suivi du cycle : « Enceinte » (terme prévu) et « Après l'acco
 - Données dans `S.cycle.preg` / `S.cycle.post` / `S.cycle.pf`, jamais partagées (testé).
 
 ### Catalogue d'exercices (`CATALOG`, `js/core.ts`)
+Les noms sont génériques, pour toutes les salles : « Chest press », « Tirage vertical », « Développé épaules machine », « Extension triceps poulie »… Depuis la v0.9.68, les anciens noms venus d'un programme personnel (« Chest press (prise horizontale) », « Lat pulldown », « Cable pushdown »…) sont traduits partout à l'ouverture (`RENAMED`, `exName`, `migrate()`) : programme, historique, séance en cours, charges connues, réglages de machine, type de barre et défis ; un nom ancien reçu d'un ami est lu avec le nouveau nom. Ajoutés en v0.9.68 : extension triceps machine et à la corde, tirage vertical machine, rowing poulie basse un bras, shrugs (haltères, machine), curl biceps machine, rotation du buste machine, roulette abdominale, crunch obliques, Smith machine (squat, développé couché et incliné, mollets), adducteurs machine, extensions lombaires (banc à 45°), leg curl allongé, kickback fessier machine, fentes arrière haltères. Ils sont en fin de liste : un programme déjà proposé ne change pas, ils servent au remplacement, aux variantes et à l'ajout d'exercices. Les tests vérifient que chaque nom est unique et que chaque liste (difficultés, articulations, variantes, conseils, niveau de force, modèles) pointe vers un vrai exercice.
 Une centaine d'exercices classés par muscle, chacun avec sa fourchette de reps, son palier, son matériel (machine ou poulie, barre, haltères, poids du corps, agrès de salle, élastique) et son schéma de mouvement (pousser/tirer horizontal ou vertical, squat, charnière, fente, isolation, gainage, mollets). Les exercices sans charge (pompes, tractions, gainage, élastiques) sont marqués `bw` : pas de charge à choisir, et la fourchette de reps monte de 2 quand on dépasse le haut (gainages : +10 s).
 
 ### Remplacer un exercice
@@ -158,30 +159,19 @@ Les exercices d'un même mouvement sont rangés du plus facile au plus dur (pomp
 
 La nouvelle prescription s'applique à tous les exercices du même nom. Les records (meilleure charge réussie) sont signalés en fin de séance.
 
-### Rang (`js/rank.ts`)
-Une promotion ouvre un écran plein de fête (ancien → nouvel emblème, confettis, prochain objectif).
+### Niveau de force (`js/level.ts`) et série (`js/rank.ts`)
+Depuis la v0.9.55, l'ancien rang d'engagement à points a laissé la place à un **niveau de force**. La régularité, elle, est suivie par la **série de semaines**.
 
-Rang d'engagement : il mesure à quel point on tient son programme et progresse par rapport à soi, jamais les charges comparées aux autres, ni l'alimentation, ni le poids. Pastille dans la carte « Aujourd'hui » de l'accueil ; un appui ouvre l'écran Rang (palier garanti, ce qu'il manque pour le niveau suivant, projection, protections, barème). Les amis voient le palier, pas les points.
+**Niveau de force :** Bronze, Argent, Or, Platine, Diamant, puis Élite (les emblèmes de l'ancien rang). Pastille dans la carte « Aujourd'hui » de l'accueil ; un appui ouvre l'écran du niveau (familles, ce qu'il manque pour le suivant, alerte de baisse). Aussi dans Progrès › Muscles, le Profil et la fin de séance ; un nouveau niveau est fêté (ancien → nouvel emblème, confettis), avec un bouton « Partager ».
+- **Calcul** : 5 familles de mouvements (jambes, hanches et dos, poussée, épaules, tirage). Pour chacune, la meilleure série (force max estimée, formule d'Epley, reps plafonnées à 12) est ramenée à un équivalent barre (`LV_EX` : machines, haltères par main, poids du corps compté en reps) puis comparée au poids du corps du jour de la série. Repères (`FAMS`) abaissés pour les femmes, les moins de 18 ans et à partir de 40 ans (`lvScale`). Le niveau global est celui de la majorité des familles (médiane basse). Les exercices d'isolation (curl, élévations, machines à triceps…) ne comptent pas.
+- **Fenêtre de 3 mois** (`LV_DAYS`) : seules les séries des 3 derniers mois comptent, reculées d'autant de semaines qu'il y a eu de pauses. Le niveau peut donc redescendre ; l'app prévient 2 semaines avant (`LV_WARN`) en disant quelle série refaire et avant quand. Le meilleur niveau atteint reste affiché (`S.settings.lvl.best`). Pendant une grossesse ou après la naissance : calcul normal, sans alerte de baisse.
+- **Qui le voit** : personne, les amis ou tout le monde (adultes), demandé une fois, rien par défaut (`S.settings.lvlShow`). Seul le nom du niveau part (résumé des amis : `lv` ; fiche publique : `profiles.lvl`), jamais le poids ni les charges.
+- **Passage de niveau du programme** (débutant → intermédiaire → confirmé) : automatique, il s'appuie aussi sur le niveau de force (Argent, puis Or ; voir v0.9.58).
+- **Emblèmes** : un blason ailé en métal, rendu en 3D dans Blender, avec au centre le chevron du logo en gemme lumineuse ; les ornements se multiplient d'un niveau à l'autre (Bronze : une paire de lames ; Argent : + aile en V ; Or : + couronne ; Platine : + lames et gemmes ; Diamant : + pointe ; Élite : + anneau doré). Images de face dans `icons/rangs/<rang>.webp`. Sur l'écran du niveau, l'emblème est un vrai modèle 3D en temps réel (`icons/rangs/<rang>.bin`, 19 à 83 Ko) qui tourne seul et se fait pivoter du doigt, avec de l'élan. Sources hors du dépôt (`forme-refs/blender/rangs*.py`).
 
-**Rangs :** Bronze, Argent, Or, Platine et Diamant, chacun avec 3 niveaux (III → I) de 100 points. Puis Élite, à 1500 points. Chaque rang a son emblème, rendu en 3D dans Blender : un blason ailé en métal avec, au centre, le chevron du logo en gemme lumineuse. Les ornements se multiplient d'un rang à l'autre (Bronze : une paire de lames ; Argent : + aile en V ; Or : + couronne ; Platine : + lames et gemmes ; Diamant : + pointe ; Élite : + anneau doré). Images de face dans `icons/rangs/<rang>.webp`. Sur l'écran du rang, l'emblème est un vrai modèle 3D affiché en temps réel (`icons/rangs/<rang>.bin`, 19 à 83 Ko, triangles exportés de Blender, métal éclairé en studio et gemme lumineuse) : il tourne doucement seul et se fait pivoter librement du doigt, avec de l'élan. Sources : `forme-refs/blender/rangs.py`, `rangs_blender.py` (rendus) et `rangs_export.py` (modèles), hors du dépôt.
+**Série de semaines :** une semaine compte quand les séances prévues sont faites (paliers fêtés à 2, 4, 8, 12, 26 et 52 semaines). Protections : une semaine joker par mois (la 1re semaine incomplète du mois ne casse pas la série) et une pause (blessure, maladie, vacances : `settings.rankPauses`), mise depuis « Pas au top aujourd'hui ? › Malade ou blessé ». Depuis la v0.9.57, la pause s'arrête à la première séance qui suit et ne dépasse pas 4 semaines sur 12 mois (une maladie déclarée compte dedans). Pendant une grossesse ou après la naissance, l'accueil dit « À ton rythme » au lieu de « Encore N séances ».
 
-**Points gagnés :**
-- séance faite : 45 points par semaine répartis sur les séances prévues (+15 à 3 séances par semaine) ;
-- séance complète (aucune série sautée) : +5 ;
-- séance en plus du programme : +10, une par semaine au plus ;
-- progression : +3 par exercice ; record : +10 (3 par séance au plus) ;
-- sport noté : +10 (un par jour) ;
-- semaine complète : +20, et +5 par semaine d'affilée en plus (jusqu'à +25).
-
-**Points perdus :** séance manquée dans la semaine : −10, compté le dimanche.
-
-**Protections :** le rang atteint (Bronze, Argent…) est garanti jusqu'à la fin de la saison ; une semaine joker par mois (la 1re semaine incomplète du mois ne coûte rien et garde la série) ; pause (blessure, maladie, vacances : `settings.rankPauses`) ; depuis v0.9.57 elle s'arrête à la première séance qui suit et ne dépasse pas 4 semaines sur 12 mois, sans exception automatique pour la grossesse.
-
-**Saisons :** 3 mois, à partir de `settings.seasonStart`. À la fin d'une saison, un badge du meilleur rang, et on repart un rang en dessous (Or → Argent III).
-
-**Durées** (vérifiées par les tests) : à 3 séances par semaine, toutes faites, avec 2 progrès par semaine : Or en 7 semaines, Diamant en 12 ; Élite demande en plus des records ou des séances en plus.
-
-Le rang est recalculé depuis l'historique : rien n'est stocké en plus. Les promotions sont fêtées en fin de séance.
+**Ancien rang :** le meilleur rang jamais atteint est gardé en badge (« Rang Or »…, `keepOldRank`, `oldRankBadge`). Le calcul des points (`rankState`, `rankOf` dans `js/rank.ts`) ne sert plus qu'à ça et aux pauses de la série.
 
 ### Progrès
 - Récap de la semaine.

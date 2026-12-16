@@ -18,7 +18,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.9.67';
+export const APP_VERSION = '0.9.68';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -66,26 +66,26 @@ export function defaultLegs() {
     E('Leg extension', 3, [10, 12, 15], null, 2.5, 75, 'Monte en contrôlant, marque 1 s en haut.'),
     E('Leg curl', 3, [10, 12, 15], null, 2.5, 75),
     E('Hip thrust machine', 3, [8, 10, 12], null, 5, 90, 'Si la machine n\'existe pas dans ta salle, passe l\'exercice.'),
-    E('Mollets (machine)', 3, [12, 15, 20], null, 5, 60, 'Amplitude complète : étire bien en bas.'),
+    E('Mollets debout machine', 3, [12, 15, 20], null, 5, 60, 'Amplitude complète : étire bien en bas.'),
   ];
 }
 
 export function defaultTemplates() {
   const push = [
-    E('Chest press (prise horizontale)', 3, [6, 8, 10], null, 2.5, 120),
-    E('Converging chest press', 3, [8, 10, 12], null, 2.5, 90),
-    E('Cable lateral raise', 3, [12, 15, 20], null, 1, 60, 'Léger et sans douleur. Si ça tire dans l\'épaule : passe.'),
-    E('Machine shoulder press', 3, [8, 10, 12], null, 2.5, 90),
-    E('Cable pushdown', 3, [10, 12, 15], null, 2.5, 75),
-    E('Overhead cable extension', 3, [10, 12, 15], null, 2.5, 75),
+    E('Chest press', 3, [6, 8, 10], null, 2.5, 120),
+    E('Chest press convergente', 3, [8, 10, 12], null, 2.5, 90),
+    E('Élévations latérales poulie', 3, [12, 15, 20], null, 1, 60, 'Léger et sans douleur. Si ça tire dans l\'épaule : passe.'),
+    E('Développé épaules machine', 3, [8, 10, 12], null, 2.5, 90),
+    E('Extension triceps poulie', 3, [10, 12, 15], null, 2.5, 75),
+    E('Extension triceps poulie nuque', 3, [10, 12, 15], null, 2.5, 75),
   ];
   const pull = [
-    E('Lat pulldown', 3, [6, 8, 10], null, 2.5, 120),
+    E('Tirage vertical', 3, [6, 8, 10], null, 2.5, 120),
     E('Rowing assis', 4, [8, 10, 12], null, 2.5, 90),
     E('Curl biceps haltère', 3, [8, 10, 12], null, 2, 75),
     E('Curl marteau', 3, [8, 10, 12], null, 2, 75),
     E('Face pull', 3, [12, 15, 20], null, 2.5, 60, 'Léger, focus posture.'),
-    E('Abdominal machine', 3, [10, 12, 15], null, 2.5, 60),
+    E('Crunch machine', 3, [10, 12, 15], null, 2.5, 60),
   ];
   const copy = (name, sets) => ({ ...[...push, ...pull].find((x) => x.name === name), id: uid(), sets, note: '' });
   return [
@@ -93,8 +93,8 @@ export function defaultTemplates() {
     { id: 'pull', name: 'Pull', rotation: true, exercises: pull },
     { id: 'legs', name: 'Legs', rotation: true, exercises: defaultLegs() },
     { id: 'secours', name: 'Upper complet', emergency: true, rotation: false, exercises: [
-      copy('Chest press (prise horizontale)', 3), copy('Lat pulldown', 3), copy('Machine shoulder press', 2),
-      copy('Rowing assis', 3), copy('Curl marteau', 2), copy('Cable pushdown', 2)] },
+      copy('Chest press', 3), copy('Tirage vertical', 3), copy('Développé épaules machine', 2),
+      copy('Rowing assis', 3), copy('Curl marteau', 2), copy('Extension triceps poulie', 2)] },
   ];
 }
 
@@ -107,50 +107,56 @@ export function defaultTemplates() {
    options : 'bw' = sans charge (la progression se fait sur les reps). Sert à remplacer un exercice et à construire un programme. */
 export const CATALOG = {
   'Pectoraux': [
-    ['Chest press (prise horizontale)', 6, 8, 10, 2.5, 'm', 'hpush'], ['Converging chest press', 8, 10, 12, 2.5, 'm', 'hpush'], ['Développé incliné machine', 8, 10, 12, 2.5, 'm', 'hpush'],
+    ['Chest press', 6, 8, 10, 2.5, 'm', 'hpush'], ['Chest press convergente', 8, 10, 12, 2.5, 'm', 'hpush'], ['Développé incliné machine', 8, 10, 12, 2.5, 'm', 'hpush'],
     ['Pec deck (butterfly)', 10, 12, 15, 2.5, 'm', 'iso'], ['Écarté poulie vis-à-vis', 10, 12, 15, 2.5, 'm', 'iso'],
     ['Développé couché barre', 5, 6, 8, 2.5, 'b', 'hpush'], ['Développé incliné barre', 6, 8, 10, 2.5, 'b', 'hpush'],
     ['Développé couché haltères', 6, 8, 10, 2, 'd', 'hpush'], ['Développé incliné haltères', 8, 10, 12, 2, 'd', 'hpush'], ['Écarté haltères', 10, 12, 15, 2, 'd', 'iso'],
     ['Pompes', 8, 12, 20, 0, 'w', 'hpush', 'bw'], ['Pompes surélevées (mains sur un support)', 8, 12, 20, 0, 'w', 'hpush', 'bw'], ['Pompes déclinées (pieds surélevés)', 6, 10, 15, 0, 'w', 'hpush', 'bw'],
     ['Pompes sur les genoux', 8, 12, 20, 0, 'w', 'hpush', 'bw'], ['Pompes contre un mur', 10, 15, 25, 0, 'w', 'hpush', 'bw'],
-    ['Dips (barres parallèles)', 6, 8, 12, 0, 'g', 'hpush', 'bw'],
+    ['Dips', 6, 8, 12, 0, 'g', 'hpush', 'bw'],
+    ['Développé couché à la Smith machine', 6, 8, 10, 2.5, 'm', 'hpush'], ['Développé incliné à la Smith machine', 8, 10, 12, 2.5, 'm', 'hpush'],
   ],
   'Épaules': [
-    ['Machine shoulder press', 8, 10, 12, 2.5, 'm', 'vpush'], ['Développé militaire haltères', 8, 10, 12, 2, 'd', 'vpush'], ['Développé militaire barre', 5, 6, 8, 2.5, 'b', 'vpush'], ['Développé Arnold', 8, 10, 12, 2, 'd', 'vpush'],
-    ['Cable lateral raise', 12, 15, 20, 1, 'm', 'iso'], ['Élévations latérales machine', 12, 15, 20, 2.5, 'm', 'iso'], ['Dumbbell lateral raise', 10, 12, 15, 1, 'd', 'iso'], ['Élévations frontales haltères', 10, 12, 15, 1, 'd', 'iso'],
+    ['Développé épaules machine', 8, 10, 12, 2.5, 'm', 'vpush'], ['Développé militaire haltères', 8, 10, 12, 2, 'd', 'vpush'], ['Développé militaire barre', 5, 6, 8, 2.5, 'b', 'vpush'], ['Développé Arnold', 8, 10, 12, 2, 'd', 'vpush'],
+    ['Élévations latérales poulie', 12, 15, 20, 1, 'm', 'iso'], ['Élévations latérales machine', 12, 15, 20, 2.5, 'm', 'iso'], ['Élévations latérales haltères', 10, 12, 15, 1, 'd', 'iso'], ['Élévations frontales haltères', 10, 12, 15, 1, 'd', 'iso'],
     ['Élévations latérales élastique', 12, 15, 20, 0, 'e', 'iso', 'bw'], ['Développé épaules élastique', 10, 12, 15, 0, 'e', 'vpush', 'bw'],
-    ['Pompes piquées mains surélevées', 6, 10, 15, 0, 'w', 'vpush', 'bw'], ['Pompes piquées (pike push-up)', 6, 10, 15, 0, 'w', 'vpush', 'bw'], ['Pompes piquées pieds surélevés', 5, 8, 12, 0, 'w', 'vpush', 'bw'],
+    ['Pompes piquées mains surélevées', 6, 10, 15, 0, 'w', 'vpush', 'bw'], ['Pompes piquées', 6, 10, 15, 0, 'w', 'vpush', 'bw'], ['Pompes piquées pieds surélevés', 5, 8, 12, 0, 'w', 'vpush', 'bw'],
   ],
   'Triceps': [
-    ['Cable pushdown', 10, 12, 15, 2.5, 'm', 'iso'], ['Overhead cable extension', 10, 12, 15, 2.5, 'm', 'iso'], ['Dips machine', 8, 10, 12, 5, 'm', 'iso'], ['Barre au front (EZ)', 8, 10, 12, 2.5, 'b', 'iso'],
+    ['Extension triceps poulie', 10, 12, 15, 2.5, 'm', 'iso'], ['Extension triceps poulie nuque', 10, 12, 15, 2.5, 'm', 'iso'], ['Dips machine', 8, 10, 12, 5, 'm', 'iso'], ['Barre au front (EZ)', 8, 10, 12, 2.5, 'b', 'iso'],
     ['Extension triceps haltère nuque', 10, 12, 15, 2, 'd', 'iso'], ['Kickback haltère', 12, 15, 20, 1, 'd', 'iso'],
     ['Dips sur banc', 8, 12, 20, 0, 'w', 'iso', 'bw'], ['Pompes prise serrée', 8, 12, 15, 0, 'w', 'iso', 'bw'], ['Extension triceps élastique', 12, 15, 20, 0, 'e', 'iso', 'bw'],
+    ['Extension triceps machine', 10, 12, 15, 2.5, 'm', 'iso'], ['Extension triceps poulie à la corde', 10, 12, 15, 2.5, 'm', 'iso'],
   ],
   'Dos (tirage vertical)': [
-    ['Lat pulldown', 6, 8, 10, 2.5, 'm', 'vpull'], ['Tirage prise serrée', 8, 10, 12, 2.5, 'm', 'vpull'], ['Tractions assistées', 6, 8, 10, 5, 'm', 'vpull', 'bw'],
+    ['Tirage vertical', 6, 8, 10, 2.5, 'm', 'vpull'], ['Tirage prise serrée', 8, 10, 12, 2.5, 'm', 'vpull'], ['Tractions assistées', 6, 8, 10, 5, 'm', 'vpull', 'bw'],
     ['Tractions', 4, 6, 10, 0, 'g', 'vpull', 'bw'], ['Tractions prise neutre', 4, 6, 10, 0, 'g', 'vpull', 'bw'],
     ['Pullover poulie haute', 10, 12, 15, 2.5, 'm', 'iso'], ['Pullover haltère', 10, 12, 15, 2, 'd', 'iso'], ['Tirage vertical élastique', 10, 12, 15, 0, 'e', 'vpull', 'bw'], ['Tirage allongé à la serviette', 10, 12, 15, 0, 'w', 'vpull', 'bw'],
+    ['Tirage vertical machine', 8, 10, 12, 2.5, 'm', 'vpull'],
   ],
   'Dos (tirage horizontal)': [
     ['Rowing assis', 8, 10, 12, 2.5, 'm', 'hpull'], ['Rowing machine appui pectoral', 8, 10, 12, 2.5, 'm', 'hpull'], ['Rowing haltère un bras', 8, 10, 12, 2, 'd', 'hpull'], ['Rowing T-bar', 8, 10, 12, 2.5, 'b', 'hpull'],
     ['Rowing barre buste penché', 6, 8, 10, 2.5, 'b', 'hpull'], ['Rowing haltères buste penché', 8, 10, 12, 2, 'd', 'hpull'],
     ['Rowing inversé (sous une table ou une barre)', 6, 10, 15, 0, 'w', 'hpull', 'bw'], ['Rowing élastique', 10, 12, 15, 0, 'e', 'hpull', 'bw'], ['Rowing à la serviette (porte)', 8, 12, 15, 0, 'w', 'hpull', 'bw'],
+    ['Rowing poulie basse un bras', 8, 10, 12, 2.5, 'm', 'hpull'], ['Shrugs haltères', 10, 12, 15, 2, 'd', 'iso'], ['Shrugs machine', 10, 12, 15, 5, 'm', 'iso'],
   ],
   'Arrière d\'épaule': [
-    ['Face pull', 12, 15, 20, 2.5, 'm', 'iso'], ['Oiseau machine (reverse pec deck)', 12, 15, 20, 2.5, 'm', 'iso'], ['Oiseau haltères', 12, 15, 20, 1, 'd', 'iso'], ['Face pull élastique', 12, 15, 20, 0, 'e', 'iso', 'bw'], ['Y-T-W allongé au sol', 8, 10, 12, 0, 'w', 'iso', 'bw'],
+    ['Face pull', 12, 15, 20, 2.5, 'm', 'iso'], ['Oiseau machine', 12, 15, 20, 2.5, 'm', 'iso'], ['Oiseau haltères', 12, 15, 20, 1, 'd', 'iso'], ['Face pull élastique', 12, 15, 20, 0, 'e', 'iso', 'bw'], ['Y-T-W allongé au sol', 8, 10, 12, 0, 'w', 'iso', 'bw'],
   ],
   'Biceps': [
     ['Curl biceps haltère', 8, 10, 12, 2, 'd', 'iso'], ['Curl marteau', 8, 10, 12, 2, 'd', 'iso'], ['Curl poulie', 10, 12, 15, 2.5, 'm', 'iso'], ['Curl pupitre machine', 8, 10, 12, 2.5, 'm', 'iso'],
     ['Curl barre EZ', 8, 10, 12, 2.5, 'b', 'iso'], ['Curl incliné haltères', 8, 10, 12, 2, 'd', 'iso'], ['Curl concentré', 10, 12, 15, 2, 'd', 'iso'],
-    ['Curl élastique', 12, 15, 20, 0, 'e', 'iso', 'bw'], ['Curl serviette (le pied résiste)', 10, 12, 15, 0, 'w', 'iso', 'bw'], ['Tractions supination (chin-up)', 4, 6, 10, 0, 'g', 'vpull', 'bw'],
+    ['Curl élastique', 12, 15, 20, 0, 'e', 'iso', 'bw'], ['Curl serviette (le pied résiste)', 10, 12, 15, 0, 'w', 'iso', 'bw'], ['Tractions supination', 4, 6, 10, 0, 'g', 'vpull', 'bw'],
+    ['Curl biceps machine', 10, 12, 15, 2.5, 'm', 'iso'],
   ],
   'Abdos': [
-    ['Abdominal machine', 10, 12, 15, 2.5, 'm', 'core'], ['Crunch poulie', 10, 12, 15, 2.5, 'm', 'core'], ['Relevés de jambes', 10, 12, 15, 0, 'g', 'core', 'bw'],
+    ['Crunch machine', 10, 12, 15, 2.5, 'm', 'core'], ['Crunch poulie', 10, 12, 15, 2.5, 'm', 'core'], ['Relevés de jambes', 10, 12, 15, 0, 'g', 'core', 'bw'],
     ['Crunch', 12, 15, 20, 0, 'w', 'core', 'bw'], ['Relevés de genoux allongé', 12, 15, 20, 0, 'w', 'core', 'bw'], ['Dead bug', 10, 12, 15, 0, 'w', 'core', 'bw'],
     ['Planche (secondes)', 30, 45, 60, 0, 'w', 'core', 'bw'], ['Gainage latéral (secondes)', 20, 30, 45, 0, 'w', 'core', 'bw'],
     ['Planche sur les genoux (secondes)', 20, 30, 45, 0, 'w', 'core', 'bw'], ['Gainage latéral sur les genoux (secondes)', 15, 20, 30, 0, 'w', 'core', 'bw'],
     // v0.9.58 · équilibre, proposé seulement à partir de 65 ans (OMS : exercices d'équilibre 3 fois par semaine, contre les chutes)
     ['Équilibre sur une jambe (secondes par jambe)', 15, 20, 30, 0, 'w', 'balance', 'bw'], ['Marche talon-pointe (pas)', 10, 15, 20, 0, 'w', 'balance', 'bw'],
+    ['Rotation du buste machine', 10, 12, 15, 2.5, 'm', 'core'], ['Roulette abdominale', 6, 8, 12, 0, 'g', 'core', 'bw'], ['Crunch obliques', 12, 15, 20, 0, 'w', 'core', 'bw'],
   ],
   'Quadriceps': [
     ['Presse à cuisses', 8, 10, 12, 5, 'm', 'squat'], ['Hack squat machine', 8, 10, 12, 5, 'm', 'squat'], ['Leg extension', 10, 12, 15, 2.5, 'm', 'iso'],
@@ -159,21 +165,25 @@ export const CATALOG = {
     ['Squat poids du corps', 12, 15, 20, 0, 'w', 'squat', 'bw'], ['Squat sauté', 8, 10, 15, 0, 'w', 'squat', 'bw'], ['Fentes marchées (poids du corps)', 10, 12, 15, 0, 'w', 'lunge', 'bw'],
     ['Squat bulgare (poids du corps)', 8, 10, 15, 0, 'w', 'lunge', 'bw'], ['Pistol squat assisté', 4, 6, 10, 0, 'w', 'squat', 'bw'],
     ['Squat sur chaise (assis-debout)', 10, 12, 15, 0, 'w', 'squat', 'bw'], ['Fentes arrière avec appui', 8, 10, 12, 0, 'w', 'lunge', 'bw'],
+    ['Squat à la Smith machine', 6, 8, 10, 2.5, 'm', 'squat'],
   ],
   'Ischios': [
     ['Leg curl', 10, 12, 15, 2.5, 'm', 'iso'], ['Leg curl assis', 10, 12, 15, 2.5, 'm', 'iso'],
     ['Soulevé de terre roumain haltères', 8, 10, 12, 2, 'd', 'hinge'], ['Soulevé de terre roumain barre', 6, 8, 10, 2.5, 'b', 'hinge'], ['Soulevé de terre', 4, 5, 6, 2.5, 'b', 'hinge'], ['Good morning barre', 8, 10, 12, 2.5, 'b', 'hinge'],
     ['Soulevé de terre roumain une jambe (poids du corps)', 8, 10, 12, 0, 'w', 'hinge', 'bw'], ['Nordic curl', 4, 6, 8, 0, 'w', 'iso', 'bw'],
     ['Good morning poids du corps', 12, 15, 20, 0, 'w', 'hinge', 'bw'],
+    ['Extensions lombaires (banc à 45°)', 10, 12, 15, 0, 'g', 'hinge', 'bw'], ['Leg curl allongé', 10, 12, 15, 2.5, 'm', 'iso'],
   ],
   'Fessiers': [
     ['Hip thrust machine', 8, 10, 12, 5, 'm', 'hinge'], ['Hip thrust barre', 8, 10, 12, 5, 'b', 'hinge'], ['Hip thrust haltère', 10, 12, 15, 2, 'd', 'hinge'],
     ['Abducteurs machine', 12, 15, 20, 5, 'm', 'iso'], ['Kickback poulie', 12, 15, 20, 2.5, 'm', 'iso'],
     ['Glute bridge', 12, 15, 20, 0, 'w', 'hinge', 'bw'], ['Pont fessier une jambe', 10, 12, 15, 0, 'w', 'hinge', 'bw'], ['Abductions élastique', 15, 20, 25, 0, 'e', 'iso', 'bw'],
+    ['Kickback fessier machine', 10, 12, 15, 2.5, 'm', 'iso'], ['Adducteurs machine', 12, 15, 20, 5, 'm', 'iso'], ['Fentes arrière haltères', 8, 10, 12, 2, 'd', 'lunge'],
   ],
   'Mollets': [
-    ['Mollets (machine)', 12, 15, 20, 5, 'm', 'calf'], ['Mollets à la presse', 12, 15, 20, 5, 'm', 'calf'], ['Mollets assis', 12, 15, 20, 5, 'm', 'calf'],
+    ['Mollets debout machine', 12, 15, 20, 5, 'm', 'calf'], ['Mollets à la presse', 12, 15, 20, 5, 'm', 'calf'], ['Mollets assis', 12, 15, 20, 5, 'm', 'calf'],
     ['Mollets debout haltères', 12, 15, 20, 2, 'd', 'calf'], ['Mollets debout (poids du corps)', 15, 20, 25, 0, 'w', 'calf', 'bw'], ['Mollets une jambe (poids du corps)', 12, 15, 20, 0, 'w', 'calf', 'bw'],
+    ['Mollets à la Smith machine', 12, 15, 20, 5, 'm', 'calf'],
   ],
 };
 /** Fiche catalogue d'un exercice (nom exact ou approché), ou null. */
@@ -186,7 +196,7 @@ export const EQUIP_SETS = { gym: 'mbdwg', home: 'dwe', bw: 'we', none: 'w' };   
    Par défaut : machines, poulies et élastiques 1 ; haltères 1 en isolation, 2 sinon ; barres 2 ; agrès de salle 3 ; poids du corps 2. */
 export const LV = {
   'Pompes contre un mur': 1, 'Pompes surélevées (mains sur un support)': 1, 'Pompes sur les genoux': 1, 'Pompes': 2, 'Pompes déclinées (pieds surélevés)': 2, 'Good morning poids du corps': 1,
-  'Pompes piquées mains surélevées': 2, 'Pompes piquées (pike push-up)': 3, 'Pompes piquées pieds surélevés': 3, 'Pompes prise serrée': 2, 'Dips sur banc': 2,
+  'Pompes piquées mains surélevées': 2, 'Pompes piquées': 3, 'Pompes piquées pieds surélevés': 3, 'Pompes prise serrée': 2, 'Dips sur banc': 2,
   'Squat sur chaise (assis-debout)': 1, 'Squat poids du corps': 1, 'Fentes arrière avec appui': 1, 'Fentes marchées (poids du corps)': 2, 'Squat bulgare (poids du corps)': 2,
   'Squat sauté': 3, 'Pistol squat assisté': 3, 'Nordic curl': 3, 'Soulevé de terre roumain une jambe (poids du corps)': 2,
   'Glute bridge': 1, 'Pont fessier une jambe': 2, 'Mollets debout (poids du corps)': 1, 'Mollets une jambe (poids du corps)': 2,
@@ -198,12 +208,14 @@ export const LV = {
   'Fentes haltères': 2, 'Fentes bulgares': 2, 'Soulevé de terre roumain haltères': 1, 'Développé Arnold': 2,
   'Front squat': 3, 'Soulevé de terre': 3, 'Good morning barre': 3, 'Développé militaire barre': 3, 'Relevés de jambes': 3,
   'Tractions assistées': 1, 'Dips machine': 1,
+  // v0.9.68 : nouveaux exercices
+  'Extensions lombaires (banc à 45°)': 1, 'Roulette abdominale': 3, 'Crunch obliques': 1, 'Fentes arrière haltères': 1,
 };
 export const lvOf = (c) => LV[c[0]] ?? ({ m: 1, e: 1, b: 2, g: 3, w: 2 }[c[5]] ?? (c[6] === 'iso' || c[6] === 'calf' ? 1 : 2));
 /* Articulations : sauts, appuis tête en bas, épaules en extension forcée, dos chargé en flexion. Écartés d'un programme
    à partir de 60 ans, et dès 45 ans pour un débutant ; restent possibles à la main (Remplacer, Profil). */
-export const JOINT = new Set<any>(['Squat sauté', 'Pistol squat assisté', 'Nordic curl', 'Dips (barres parallèles)', 'Dips sur banc', 'Pompes piquées (pike push-up)', 'Pompes piquées pieds surélevés',
-  'Pompes déclinées (pieds surélevés)', 'Good morning barre', 'Soulevé de terre', 'Relevés de jambes', 'Barre au front (EZ)', 'Développé militaire barre', 'Front squat', 'Extension triceps haltère nuque']);
+export const JOINT = new Set<any>(['Squat sauté', 'Pistol squat assisté', 'Nordic curl', 'Dips', 'Dips sur banc', 'Pompes piquées', 'Pompes piquées pieds surélevés',
+  'Pompes déclinées (pieds surélevés)', 'Good morning barre', 'Soulevé de terre', 'Relevés de jambes', 'Barre au front (EZ)', 'Développé militaire barre', 'Front squat', 'Extension triceps haltère nuque', 'Roulette abdominale']);
 /** Difficulté maximale d'un profil, et s'il faut ménager les articulations. */
 /** Ce que le programme peut demander, selon le niveau, l'âge et la corpulence (v0.9.58).
     - moins de 16 ans : exercices les plus simples, technique d'abord ; 16-17 ans : pas au-delà d'intermédiaire ;
@@ -224,7 +236,7 @@ export function capacityOf(p) {
    En séance, « Plus facile » et « Plus dur » passent à la variante voisine que le matériel permet. */
 export const CHAINS = [
   ['Pompes contre un mur', 'Pompes surélevées (mains sur un support)', 'Pompes sur les genoux', 'Pompes', 'Pompes déclinées (pieds surélevés)'],
-  ['Développé épaules élastique', 'Pompes piquées mains surélevées', 'Pompes piquées (pike push-up)', 'Pompes piquées pieds surélevés'],
+  ['Développé épaules élastique', 'Pompes piquées mains surélevées', 'Pompes piquées', 'Pompes piquées pieds surélevés'],
   ['Squat sur chaise (assis-debout)', 'Squat poids du corps', 'Squat bulgare (poids du corps)', 'Pistol squat assisté'],
   ['Fentes arrière avec appui', 'Fentes marchées (poids du corps)'],
   ['Glute bridge', 'Pont fessier une jambe'],
@@ -236,16 +248,19 @@ export const CHAINS = [
   ['Gainage latéral sur les genoux (secondes)', 'Gainage latéral (secondes)'],
   ['Mollets debout (poids du corps)', 'Mollets une jambe (poids du corps)'],
   ['Extension triceps élastique', 'Dips sur banc', 'Pompes prise serrée'],
-  ['Chest press (prise horizontale)', 'Développé couché haltères', 'Développé couché barre'],
+  ['Chest press', 'Développé couché haltères', 'Développé couché barre'],
   ['Développé incliné machine', 'Développé incliné haltères', 'Développé incliné barre'],
-  ['Machine shoulder press', 'Développé militaire haltères', 'Développé militaire barre'],
-  ['Lat pulldown', 'Tractions'],
+  ['Développé épaules machine', 'Développé militaire haltères', 'Développé militaire barre'],
+  ['Tirage vertical', 'Tractions'],
   ['Rowing machine appui pectoral', 'Rowing haltère un bras', 'Rowing barre buste penché'],
   ['Presse à cuisses', 'Goblet squat', 'Squat barre', 'Front squat'],
   ['Hip thrust haltère', 'Hip thrust barre'],
   ['Soulevé de terre roumain haltères', 'Soulevé de terre roumain barre', 'Soulevé de terre'],
   ['Step-up haltères', 'Fentes haltères', 'Fentes bulgares'],
-  ['Dips machine', 'Dips (barres parallèles)'],
+  ['Dips machine', 'Dips'],
+  ['Crunch', 'Crunch obliques'],
+  ['Planche (secondes)', 'Roulette abdominale'],
+  ['Leg curl', 'Leg curl assis', 'Leg curl allongé'],
 ];
 /** Variante voisine (dir −1 plus facile, +1 plus dure) que le matériel du profil permet, ou null. */
 export function variantOf(name, dir, equip = (typeof profileOf === 'function' ? profileOf().equip : 'gym')) {
@@ -382,14 +397,14 @@ export const groupOf = (name) => Object.keys(CATALOG).find((g) => CATALOG[g].som
 
 /* Modèles de séances, pour créer un programme en un geste. */
 export const MODELS = {
-  'Push': ['Chest press (prise horizontale)', 'Développé incliné machine', 'Machine shoulder press', 'Cable lateral raise', 'Cable pushdown', 'Overhead cable extension'],
-  'Pull': ['Lat pulldown', 'Rowing assis', 'Face pull', 'Curl biceps haltère', 'Curl marteau', 'Abdominal machine'],
-  'Legs': ['Presse à cuisses', 'Leg extension', 'Leg curl', 'Hip thrust machine', 'Mollets (machine)'],
-  'Upper (haut du corps)': ['Chest press (prise horizontale)', 'Lat pulldown', 'Machine shoulder press', 'Rowing assis', 'Curl biceps haltère', 'Cable pushdown'],
-  'Lower (bas du corps)': ['Presse à cuisses', 'Leg curl', 'Leg extension', 'Hip thrust machine', 'Mollets (machine)', 'Abdominal machine'],
-  'Full body': ['Presse à cuisses', 'Chest press (prise horizontale)', 'Lat pulldown', 'Machine shoulder press', 'Leg curl', 'Abdominal machine'],
+  'Push': ['Chest press', 'Développé incliné machine', 'Développé épaules machine', 'Élévations latérales poulie', 'Extension triceps poulie', 'Extension triceps poulie nuque'],
+  'Pull': ['Tirage vertical', 'Rowing assis', 'Face pull', 'Curl biceps haltère', 'Curl marteau', 'Crunch machine'],
+  'Legs': ['Presse à cuisses', 'Leg extension', 'Leg curl', 'Hip thrust machine', 'Mollets debout machine'],
+  'Upper (haut du corps)': ['Chest press', 'Tirage vertical', 'Développé épaules machine', 'Rowing assis', 'Curl biceps haltère', 'Extension triceps poulie'],
+  'Lower (bas du corps)': ['Presse à cuisses', 'Leg curl', 'Leg extension', 'Hip thrust machine', 'Mollets debout machine', 'Crunch machine'],
+  'Full body': ['Presse à cuisses', 'Chest press', 'Tirage vertical', 'Développé épaules machine', 'Leg curl', 'Crunch machine'],
   'Maison (haltères)': ['Goblet squat', 'Développé couché haltères', 'Rowing haltère un bras', 'Développé militaire haltères', 'Soulevé de terre roumain haltères', 'Curl biceps haltère'],
-  'Poids du corps': ['Squat poids du corps', 'Pompes', 'Rowing inversé (sous une table ou une barre)', 'Fentes marchées (poids du corps)', 'Pompes piquées (pike push-up)', 'Planche (secondes)'],
+  'Poids du corps': ['Squat poids du corps', 'Pompes', 'Rowing inversé (sous une table ou une barre)', 'Fentes marchées (poids du corps)', 'Pompes piquées', 'Planche (secondes)'],
 };
 export const BIG = ['Pectoraux', 'Dos (tirage vertical)', 'Dos (tirage horizontal)', 'Quadriceps'];
 
@@ -466,6 +481,29 @@ export function defaults() {
 }
 
 /** Complète les anciennes données (versions précédentes de l'app). */
+/* v0.9.68 · noms simplifiés : ceux venus d'un programme personnel (anglais de machine, précisions inutiles).
+   Programme, historique, séance en cours, charges connues, réglages de machine, type de barre et défis suivent ;
+   un nom ancien reçu d'un ami (résumé, défi) est lu avec le nouveau nom. */
+export const RENAMED = {
+  'Chest press (prise horizontale)': 'Chest press', 'Converging chest press': 'Chest press convergente',
+  'Cable lateral raise': 'Élévations latérales poulie', 'Dumbbell lateral raise': 'Élévations latérales haltères',
+  'Machine shoulder press': 'Développé épaules machine', 'Cable pushdown': 'Extension triceps poulie', 'Overhead cable extension': 'Extension triceps poulie nuque',
+  'Lat pulldown': 'Tirage vertical', 'Abdominal machine': 'Crunch machine', 'Mollets (machine)': 'Mollets debout machine',
+  'Oiseau machine (reverse pec deck)': 'Oiseau machine', 'Dips (barres parallèles)': 'Dips', 'Tractions supination (chin-up)': 'Tractions supination',
+  'Pompes piquées (pike push-up)': 'Pompes piquées',
+};
+const RENAMED_N = Object.fromEntries(Object.entries(RENAMED).map(([a, b]) => [norm(a), b]));
+/** Nom actuel d'un exercice (un ancien nom est traduit, sans tenir compte des majuscules). */
+export const exName = (n) => (typeof n === 'string' && RENAMED_N[norm(n)]) || n;
+function renameExercises(d) {
+  const fix = (o) => { if (!o) return; if (o.name) o.name = exName(o.name); if (o.orig) o.orig = exName(o.orig); };
+  for (const t of d.templates || []) for (const x of t.exercises || []) fix(x);
+  for (const s of d.sessions || []) for (const r of s.results || []) fix(r);
+  for (const it of d.active?.items || []) fix(it);
+  const rekey = (o) => { if (!o || typeof o !== 'object') return; for (const k of Object.keys(o)) { const nk = norm(exName(k)); if (nk !== k) { if (!(nk in o)) o[nk] = o[k]; delete o[k]; } } };
+  rekey(d.library); rekey(d.exMemo); rekey(d.settings?.bars);
+  for (const c of d.social?.challenges || []) if (c.x) c.x = exName(c.x);
+}
 export function migrate(d) {
   for (const t of d.templates) {
     if (!Array.isArray(t.exercises)) t.exercises = [];   // séance cardio : un parcours, pas d'exercices
@@ -478,6 +516,7 @@ export function migrate(d) {
     }
   }
   if (!d.settings.goal) d.settings.goal = 'muscle';   // les anciens profils étaient tous en prise de masse
+  renameExercises(d);
   // v0.9.39 : la machine de tractions assistées compte en assistance (négatif) : la progression la fait baisser vers 0
   if (!d.settings.assistMig) {
     const isA = (n) => norm(n || '') === norm('Tractions assistées'), flip = (o) => { if (o && isA(o.name) && o.w > 0) o.w = -o.w; };
@@ -596,7 +635,7 @@ export function barOf(name) {
   const n = fold(name);
   if (/\bez\b/.test(n)) return 'ez';
   if (/\bbarre\b/.test(n)) return 'bar';
-  if (/presse a cuisses|hack squat|t-bar|mollets a la presse/.test(n)) return 'machine';
+  if (/presse a cuisses|hack squat|t-bar|mollets a la presse|smith/.test(n)) return 'machine';
   if (catalogOf(name)?.equip === 'b') return 'bar';   // v0.9.43 : exercice à la barre du catalogue, même sans « barre » dans le nom
   return 'none';
 }

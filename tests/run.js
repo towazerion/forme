@@ -207,10 +207,10 @@ test('disques : 100 kg à la barre = 25 + 15 par côté', () => {
   expect(T.platesFor(140, 'machine').list, [25, 25, 20]);
 });
 test('disques : type deviné d\'après le nom', () => {
-  expect(['Hip thrust barre', 'Barre au front (EZ)', 'Presse à cuisses', 'Lat pulldown'].map(T.barOf), ['bar', 'ez', 'machine', 'none']);
+  expect(['Hip thrust barre', 'Barre au front (EZ)', 'Presse à cuisses', 'Tirage vertical'].map(T.barOf), ['bar', 'ez', 'machine', 'none']);
 });
 test('échauffement : 3 séries légères au 1er exercice lourd, rien en dessous de 20 kg', () => {
-  const items = [{ name: 'Chest press (prise horizontale)', w: 60, inc: 2.5 }, { name: 'Développé incliné machine', w: 50, inc: 2.5 }, { name: 'Lat pulldown', w: 15, inc: 2.5 }];
+  const items = [{ name: 'Chest press', w: 60, inc: 2.5 }, { name: 'Développé incliné machine', w: 50, inc: 2.5 }, { name: 'Tirage vertical', w: 15, inc: 2.5 }];
   expect(T.warmupSets(items[0], 0, items), [{ w: 25, reps: 8 }, { w: 35, reps: 5 }, { w: 47.5, reps: 2 }]);
   expect(T.warmupSets(items[1], 1, items), null);   // les pecs sont déjà chauds
   expect(T.warmupSets(items[2], 2, items), null);   // trop léger
@@ -224,7 +224,7 @@ test('force max estimée (Epley)', () => {
 });
 test('récupération : pecs fatigués juste après, prêts 3 jours plus tard', () => {
   const end = Date.now() - 10 * 3600e3;
-  T.S.sessions = [{ date: day(0), end, name: 'Push', results: [{ name: 'Chest press (prise horizontale)', w: 50, reps: 10, outcome: 'done' }, { name: 'Cable pushdown', w: 20, reps: 12, outcome: 'done' }] }];
+  T.S.sessions = [{ date: day(0), end, name: 'Push', results: [{ name: 'Chest press', w: 50, reps: 10, outcome: 'done' }, { name: 'Extension triceps poulie', w: 20, reps: 12, outcome: 'done' }] }];
   const r = T.recovery();
   expect([r['Pectoraux'].state, r['Triceps'].state], ['tired', 'tired']);
   const later = T.recovery(end + 40 * 3600e3);
@@ -272,15 +272,15 @@ console.log('\nActivité et badges');
 const mkS = (date, results, extra = {}) => ({ id: date + Math.random(), name: 'Push', date, duration: 3000, results, ...extra });
 test('volume et séries d\'une séance (séries passées exclues, reps réelles si raté)', () => {
   const s = mkS(today, [
-    { name: 'Chest press (prise horizontale)', sets: 3, reps: 10, w: 50, outcome: 'done' },
-    { name: 'Cable pushdown', sets: 3, reps: 12, actual: 8, w: 20, outcome: 'fail' },
+    { name: 'Chest press', sets: 3, reps: 10, w: 50, outcome: 'done' },
+    { name: 'Extension triceps poulie', sets: 3, reps: 12, actual: 8, w: 20, outcome: 'fail' },
     { name: 'Face pull', sets: 3, reps: 15, w: 10, outcome: 'skip' },
   ]);
   expect([T.sessionVolume(s), T.sessionSets(s)], [3 * 10 * 50 + 3 * 8 * 20, 6]);
 });
 test('séries par muscle sur 7 jours (Dos regroupé)', () => {
-  T.S.sessions = [mkS(day(2), [{ name: 'Lat pulldown', sets: 3, reps: 8, w: 50, outcome: 'done' }, { name: 'Rowing assis', sets: 3, reps: 10, w: 40, outcome: 'done' }]),
-    mkS(day(10), [{ name: 'Lat pulldown', sets: 4, reps: 8, w: 50, outcome: 'done' }])];
+  T.S.sessions = [mkS(day(2), [{ name: 'Tirage vertical', sets: 3, reps: 8, w: 50, outcome: 'done' }, { name: 'Rowing assis', sets: 3, reps: 10, w: 40, outcome: 'done' }]),
+    mkS(day(10), [{ name: 'Tirage vertical', sets: 4, reps: 8, w: 50, outcome: 'done' }])];
   expect(T.muscleSets(day(6)), { 'Dos': 6 });
 });
 test('semaines d\'affilée à l\'objectif', () => {
@@ -431,16 +431,16 @@ test('lien : aller-retour, accents gardés, contenu abîmé ou piégé refusé',
   expect(bad(9, '<b>Sam</b>').peer.n, 'bSam/b');
 });
 test('score d\'un défi : séances (une par jour), tonnes, % de force', () => {
-  T.S.sessions = [mkSet(day(20), 'Lat pulldown', 50), mkSet(day(5), 'Lat pulldown', 50), mkSet(day(5), 'Lat pulldown', 50), mkSet(day(2), 'Lat pulldown', 55, 10), mkSet(day(40), 'Lat pulldown', 60)];
+  T.S.sessions = [mkSet(day(20), 'Tirage vertical', 50), mkSet(day(5), 'Tirage vertical', 50), mkSet(day(5), 'Tirage vertical', 50), mkSet(day(2), 'Tirage vertical', 55, 10), mkSet(day(40), 'Tirage vertical', 60)];
   T.S.sessions.sort((a, b) => a.date.localeCompare(b.date));
   const c = (t, g, x = '') => ({ t, g, s: day(10), e: T.addDays(today, 10), x });
   expect(T.challengeValue(c('s', 5)), 2, 'séances :');
   expect(T.challengeValue(c('v', 5)), 4.7, 'tonnes :');   // 2 × 1500 + 1650 kg
   // force : le meilleur d'avant le défi est 60 kg × 10 → 80 ; pendant : 55 × 10 → 73,3 : pas de gain
-  expect(T.challengeValue(c('l', 10, 'Lat pulldown')), 0, 'force sans gain :');
-  T.S.sessions.push(mkSet(today, 'Lat pulldown', 66, 10));   // 88 → +10 %
-  expect(T.challengeValue(c('l', 10, 'Lat pulldown')), 10, 'force :');
-  const st = T.challengeState(c('l', 10, 'Lat pulldown'));
+  expect(T.challengeValue(c('l', 10, 'Tirage vertical')), 0, 'force sans gain :');
+  T.S.sessions.push(mkSet(today, 'Tirage vertical', 66, 10));   // 88 → +10 %
+  expect(T.challengeValue(c('l', 10, 'Tirage vertical')), 10, 'force :');
+  const st = T.challengeState(c('l', 10, 'Tirage vertical'));
   expect([st.won, st.pct, st.left, st.over, st.soon], [true, 1, 10, false, false]);
   expect(T.challengeState({ t: 's', g: 3, s: T.addDays(today, 2), e: T.addDays(today, 9) }).soon, true);
   expect(T.challengeState({ t: 's', g: 3, s: day(30), e: day(9) }).over, true);
@@ -464,13 +464,13 @@ test('défi reçu deux fois : le score de l\'ami est mis à jour, sans doublon',
   expect(T.readLink(T.challengeLink(c)).data.slice(1, 6), [c.id, 's', 12, c.s, c.e]);
 });
 test('défi réussi : marqué une seule fois', () => {
-  T.S.sessions = [mkSet(day(1), 'Lat pulldown', 50), mkSet(today, 'Lat pulldown', 50)];
+  T.S.sessions = [mkSet(day(1), 'Tirage vertical', 50), mkSet(today, 'Tirage vertical', 50)];
   const c = T.addChallenge('s', 2, day(3), T.addDays(today, 3));
   expect([!!T.checkChallenges(), c.done, T.checkChallenges()], [true, today, null]);
 });
 test('résumé de profil : des totaux seulement, jamais les données brutes', () => {
   T.S.settings.name = 'Alex';
-  T.S.sessions = [mkSet(day(3), 'Lat pulldown', 50, 10, { record: true }), mkSet(day(40), 'Presse à cuisses', 120)];
+  T.S.sessions = [mkSet(day(3), 'Tirage vertical', 50, 10, { record: true }), mkSet(day(40), 'Presse à cuisses', 120)];
   T.S.weights = [{ date: today, kg: 71.3 }]; T.S.measures = [{ date: today, waist: 80 }]; T.S.meals = { [today]: [{ name: 'Riz', kcal: 400 }] };
   const p = T.profileSummary(), link = T.profileLink(p), raw = JSON.stringify(T.readLink(link).data);
   expect(Object.keys(p).sort(), ['bd', 'd', 'last', 'lv', 'm28', 'n', 'pid', 'rec', 'top', 'total', 'vol', 'ws']);
@@ -495,9 +495,9 @@ test('comparaison : qui mène, ligne par ligne ; un ami gardé est remplacé, pa
 });
 test('bilan du mois : chiffres et meilleure progression', () => {
   const ms = today.slice(0, 8) + '01';
-  T.S.sessions = [mkSet(T.addDays(ms, -10), 'Lat pulldown', 50), mkSet(ms, 'Lat pulldown', 55), mkSet(ms, 'Rowing assis', 40)].sort((a, b) => a.date.localeCompare(b.date));
+  T.S.sessions = [mkSet(T.addDays(ms, -10), 'Tirage vertical', 50), mkSet(ms, 'Tirage vertical', 55), mkSet(ms, 'Rowing assis', 40)].sort((a, b) => a.date.localeCompare(b.date));
   const M = T.monthFacts(today);
-  expect([M.st.n, M.days.size, M.gain, M.prev.n], [2, 1, { n: 'Lat pulldown', p: 10 }, 1]);
+  expect([M.st.n, M.days.size, M.gain, M.prev.n], [2, 1, { n: 'Tirage vertical', p: 10 }, 1]);
 });
 
 console.log('\nRappels');
@@ -549,12 +549,12 @@ test('mode avancé (v0.9.35) : séance libre, ajout, séries, ordre ; les ajouts
   T.startFree();
   expect([T.S.active.free, T.S.active.items.length, T.S.active.tplId], [true, 0, null], 'séance libre vide');
   expect(T.sessionView().includes('sx-add'), true, 'bouton « Ajouter un exercice »');
-  T.UI.pickFor = 'session'; T.ACTIONS['x-pick']({ dataset: { name: 'Lat pulldown' } });
+  T.UI.pickFor = 'session'; T.ACTIONS['x-pick']({ dataset: { name: 'Tirage vertical' } });
   T.UI.pickFor = 'session'; T.ACTIONS['x-pick']({ dataset: { name: 'Leg curl' } });
-  expect(T.S.active.items.map((i) => i.name), ['Lat pulldown', 'Leg curl'], 'exercices ajoutés');
+  expect(T.S.active.items.map((i) => i.name), ['Tirage vertical', 'Leg curl'], 'exercices ajoutés');
   T.ACTIONS['sx-set']({ dataset: { i: 1, d: 1 } });
   T.ACTIONS['sx-move']({ dataset: { i: 1, d: -1 } });
-  expect(T.S.active.items.map((i) => `${i.name}:${i.sets}`), ['Leg curl:4', 'Lat pulldown:3'], 'série en plus, ordre changé');
+  expect(T.S.active.items.map((i) => `${i.name}:${i.sets}`), ['Leg curl:4', 'Tirage vertical:3'], 'série en plus, ordre changé');
   T.ACTIONS['sx-del']({ dataset: { i: 1 } });
   expect(T.S.active.items.length, 1, 'exercice retiré (aucune série faite)');
   Object.assign(T.S.active.items[0], { w: 30, outcome: 'done', setsDone: 4 });
@@ -765,19 +765,21 @@ test('cycle de 8 semaines et décharge sur stagnation (v0.9.45)', () => {
 
 test('ménager une zone et maladie (v0.9.44)', () => {
   expect([T.zoneLoad('Squat barre', 'knee'), T.zoneLoad('Leg curl', 'knee'), T.zoneLoad('Développé couché barre', 'knee')], [2, 1, 0], 'genou');
-  expect([T.zoneLoad('Développé militaire barre', 'shoulder'), T.zoneLoad('Chest press (prise horizontale)', 'shoulder'), T.zoneLoad('Face pull', 'shoulder')], [2, 1, 0], 'épaule');
+  expect([T.zoneLoad('Développé militaire barre', 'shoulder'), T.zoneLoad('Chest press', 'shoulder'), T.zoneLoad('Face pull', 'shoulder')], [2, 1, 0], 'épaule');
   expect([T.zoneLoad('Soulevé de terre', 'lowback'), T.zoneLoad('Hip thrust machine', 'lowback')], [2, 0], 'bas du dos');
   // une séance avec le genou ménagé : le squat est remplacé par un exercice de quadriceps sans genou, sinon retiré
   T.S.care = { zones: [{ z: 'shoulder', s: today, e: null }], sick: null, after: 0 };
-  const items = [{ name: 'Développé militaire barre', sets: 3, reps: 6 }, { name: 'Face pull', sets: 3, reps: 15 }, { name: 'Chest press (prise horizontale)', sets: 3, reps: 8 }];
+  const items = [{ name: 'Développé militaire barre', sets: 3, reps: 6 }, { name: 'Face pull', sets: 3, reps: 15 }, { name: 'Chest press', sets: 3, reps: 8 }];
   const r = T.careAdjust(items);
-  expect(r.items.length, 3, 'rien de retiré');
-  expect([r.items[0].orig, T.zoneLoad(r.items[0].name, 'shoulder') < 2, r.items[1].name, r.items[2].cz], ['Développé militaire barre', true, 'Face pull', ['shoulder']], 'remplacé, gardé, à surveiller');
+  // v0.9.68 : les élévations latérales (sous leur nom français) sollicitent l'épaule : aucun exercice d'épaules ne la ménage, le développé est retiré
+  expect([r.items.map((x) => x.name), r.items[1].cz, r.changes], [['Face pull', 'Chest press'], ['shoulder'], [{ from: 'Développé militaire barre', to: null }]], 'retiré, gardé, à surveiller');
+  const r2 = T.careAdjust([{ name: 'Rowing barre buste penché', sets: 3, reps: 8 }], [{ z: 'lowback', s: today, e: null }]);
+  expect([r2.items[0].orig, T.zoneLoad(r2.items[0].name, 'lowback') < 2], ['Rowing barre buste penché', true], 'remplacé par un exercice qui ménage le dos');
   T.S.care = { zones: [{ z: 'knee', s: today, e: null }], sick: null, after: 0 };
   const k = T.careAdjust([{ name: 'Leg extension', sets: 3, reps: 12 }, { name: 'Curl marteau', sets: 3, reps: 10 }]);
   expect([k.items.map((x) => x.name), k.items[0].cz, k.changes], [['Squat sur chaise (assis-debout)', 'Curl marteau'], ['knee'], [{ from: 'Leg extension', to: 'Squat sur chaise (assis-debout)' }]], 'genou : le remplaçant le plus doux, gardé sous surveillance');
-  const k2 = T.careAdjust([{ name: 'Mollets (machine)', sets: 3, reps: 15 }], [{ z: 'ankle' }]);
-  expect([k2.items.length, k2.changes], [0, [{ from: 'Mollets (machine)', to: null }]], 'cheville : mollets retirés, rien d\'équivalent');
+  const k2 = T.careAdjust([{ name: 'Mollets debout machine', sets: 3, reps: 15 }], [{ z: 'ankle' }]);
+  expect([k2.items.length, k2.changes], [0, [{ from: 'Mollets debout machine', to: null }]], 'cheville : mollets retirés, rien d\'équivalent');
   // zone terminée hier : plus rien n'est adapté
   T.S.care.zones = [{ z: 'knee', s: T.addDays(today, -10), e: T.addDays(today, -1) }];
   expect(T.careZones().length, 0, 'zone terminée');
@@ -1052,10 +1054,10 @@ test('démarrage guidé : 8 étapes, les 4 objectifs proposés, un récap qui co
 });
 test('charge de départ suggérée : prudente, par mouvement et matériel, monte avec le niveau', () => {
   const p = { ...T.defaultProfile(), level: 'new', sex: 'm' };
-  expect([T.suggestWeight('Chest press (prise horizontale)', p, 70), T.suggestWeight('Presse à cuisses', p, 70), T.suggestWeight('Développé couché haltères', p, 70), T.suggestWeight('Dumbbell lateral raise', p, 70)], [32.5, 55, 8, 3]);
+  expect([T.suggestWeight('Chest press', p, 70), T.suggestWeight('Presse à cuisses', p, 70), T.suggestWeight('Développé couché haltères', p, 70), T.suggestWeight('Élévations latérales haltères', p, 70)], [32.5, 55, 8, 3]);
   expect(T.suggestWeight('Développé couché barre', p, 50), 20, 'jamais sous la barre');
-  expect(T.suggestWeight('Chest press (prise horizontale)', { ...p, level: 'adv' }, 70) > 50, true);
-  expect([T.suggestWeight('Pompes', p, 70), T.suggestWeight('Chest press (prise horizontale)', p, null)], [null, null]);
+  expect(T.suggestWeight('Chest press', { ...p, level: 'adv' }, 70) > 50, true);
+  expect([T.suggestWeight('Pompes', p, 70), T.suggestWeight('Chest press', p, null)], [null, null]);
 });
 test('consignes techniques : chaque consigne vise un exercice du catalogue, et les séances créées en portent', () => {
   const bad = Object.keys(T.CUES).filter((n) => !T.catalogOf(n));
@@ -1096,7 +1098,7 @@ test('catalogue : chaque exercice a un matériel et un schéma connus, les sans-
   expect(bad.map((c) => c[0]), []);
   expect(all.filter((c) => c[4] === 0 && c[7] !== 'bw').map((c) => c[0]), [], 'palier 0 sans drapeau bw');
   expect(all.length >= 90, true, 'au moins 90 exercices');
-  expect([T.catalogOf('Pompes').bw, T.catalogOf('Lat pulldown').bw, T.catalogOf('inconnu')], [true, false, null]);
+  expect([T.catalogOf('Pompes').bw, T.catalogOf('Tirage vertical').bw, T.catalogOf('inconnu')], [true, false, null]);
 });
 test('programme : pour chaque lieu, niveau et rythme, des séances complètes qui tiennent dans le temps', () => {
   let n = 0;
@@ -1235,12 +1237,12 @@ test('objectif de poids : jamais plus de ~0,5 % par semaine en sèche, stable en
   expect(T.weightGoalFor({ ...T.defaultProfile(), goal: 'muscle', level: 'new' }, 66, 6).kg, 72);
 });
 test('appliquer le plan : programme, calories, objectif et pesée ; les charges connues sont reprises', () => {
-  T.S.templates[0].exercises[0].w = 55;   // Chest press (prise horizontale) déjà connue
+  T.S.templates[0].exercises[0].w = 55;   // Chest press déjà connue
   T.applyPlan({ ...T.defaultProfile(), goal: 'muscle', sex: 'f', age: 30, height: 165, level: 'mid', equip: 'gym', days: 4, minutes: 60 }, 60, 64, 6);
   const S = T.S;
   expect([S.settings.goal, S.settings.perWeek, S.settings.profile.level, S.weights.length, S.settings.plan[1].kg], ['muscle', 4, 'mid', 1, 64]);
   expect(S.templates.filter((t) => t.rotation).length, 4);
-  const cp = S.templates.flatMap((t) => t.exercises).find((x) => x.name === 'Chest press (prise horizontale)');
+  const cp = S.templates.flatMap((t) => t.exercises).find((x) => x.name === 'Chest press');
   expect(cp && cp.w, 55, 'charge reprise');
   expect(S.settings.kcal > 1800 && S.settings.kcal < 2600, true);
 });
@@ -1743,6 +1745,84 @@ test('balayage : pas de changement d\'onglet depuis une rangée qui défile', ()
   row.scrollWidth = 300;
   expect(T.inHScroll(kid), false);
   ctx.getComputedStyle = gcs; T.S.active = st.a; T.S.onboarded = st.o;
+});
+
+console.log('\nCatalogue d\'exercices (v0.9.68)');
+test('noms simplifiés : programme, historique, séance en cours, charges, réglages, barre et défis suivent', () => {
+  const old = T.defaults();
+  old.templates = [{ id: 't1', name: 'Push', rotation: true, exercises: [{ id: 'a', name: 'Chest press (prise horizontale)', sets: 3, min: 6, reps: 8, max: 10, w: 60, inc: 2.5, fails: 0 },
+    { id: 'b', name: 'Machine shoulder press', orig: 'Lat pulldown', sets: 3, min: 8, reps: 10, max: 12, w: 30, inc: 2.5, fails: 0 }] }];
+  old.sessions = [{ id: 's1', tplId: 't1', name: 'Push', date: day(3), duration: 3000, results: [{ name: 'Cable pushdown', sets: 3, reps: 12, w: 25, outcome: 'done' }] }];
+  old.active = { items: [{ name: 'Abdominal machine', sets: 3, reps: 12, w: 20 }] };
+  old.library = { 'lat pulldown': { w: 55, reps: 8 }, 'tirage vertical': { w: 99, reps: 8 }, 'mollets (machine)': { w: 80, reps: 15 } };
+  old.exMemo = { 'chest press (prise horizontale)': 'siège 4' };
+  old.settings.bars = { 'converging chest press': 'machine' };
+  old.social = { challenges: [{ id: 'c1', t: 'l', x: 'Lat pulldown', g: 10, s: day(5), e: day(-30) }] };
+  const d = T.hydrate(JSON.parse(JSON.stringify(old)));
+  expect(d.templates[0].exercises.map((x) => [x.name, x.orig || '', x.w]), [['Chest press', '', 60], ['Développé épaules machine', 'Tirage vertical', 30]], 'programme');
+  expect([d.sessions[0].results[0].name, d.active.items[0].name], ['Extension triceps poulie', 'Crunch machine'], 'historique et séance en cours');
+  expect([d.library['tirage vertical'].w, 'lat pulldown' in d.library, d.library['mollets debout machine'].w], [99, false, 80], 'charges connues (le nom actuel gagne)');
+  expect([d.exMemo['chest press'], d.settings.bars['chest press convergente'], d.social.challenges[0].x], ['siège 4', 'machine', 'Tirage vertical'], 'réglages, barre, défi');
+  expect(JSON.stringify(T.hydrate(JSON.parse(JSON.stringify(d)))) === JSON.stringify(d), true, 'relancer la migration ne change rien');
+  expect([T.exName('LAT PULLDOWN'), T.exName('Squat barre'), T.exName(undefined)], ['Tirage vertical', 'Squat barre', undefined], 'ancien nom reçu d\'un ami');
+});
+test('catalogue cohérent : noms uniques, sans ancien nom, réglages et listes qui pointent vers de vrais exercices', () => {
+  const all = Object.values(T.CATALOG).flat();
+  const names = all.map((c) => T.norm(c[0]));
+  expect(names.length === new Set(names).size, true, 'noms uniques');
+  for (const o of Object.keys(T.RENAMED)) if (T.catalogOf(o)) throw new Error(`${o} : ancien nom encore au catalogue`);
+  for (const n of Object.values(T.RENAMED)) if (!T.catalogOf(n)) throw new Error(`${n} : nouveau nom absent du catalogue`);
+  const PATS = ['hpush', 'vpush', 'hpull', 'vpull', 'squat', 'hinge', 'lunge', 'iso', 'core', 'calf', 'balance'];
+  for (const c of all) {
+    if (!PATS.includes(c[6]) || !'mbdwge'.includes(c[5]) || !(c[1] <= c[2] && c[2] <= c[3])) throw new Error(`${c[0]} : fiche invalide`);
+    if (c[7] === 'bw' ? c[4] !== 0 && c[0] !== 'Tractions assistées' : !(c[4] > 0)) throw new Error(`${c[0]} : palier de charge invalide`);
+  }
+  for (const n of [...Object.keys(T.LV), ...T.JOINT, ...T.CHAINS.flat(), ...Object.keys(T.CUES)]) if (!T.catalogOf(n)) throw new Error(`${n} : référence hors catalogue`);
+  for (const k of Object.keys(T.LV_EX)) if (!T.catalogOf(k) && !['développé couché', 'développé militaire'].includes(k)) throw new Error(`${k} : niveau de force sur un exercice hors catalogue`);
+  for (const m of Object.values(T.MODELS).flat()) if (!T.catalogOf(m)) throw new Error(`${m} : modèle de séance hors catalogue`);
+  for (const t of T.defaultTemplates()) for (const x of t.exercises) if (!T.catalogOf(x.name)) throw new Error(`${x.name} : programme de départ hors catalogue`);
+});
+test('nouveaux exercices : au catalogue, avec conseil, charge de départ, type de barre et zones', () => {
+  const NEW = ['Extension triceps machine', 'Extension triceps poulie à la corde', 'Tirage vertical machine', 'Rowing poulie basse un bras', 'Shrugs haltères', 'Shrugs machine', 'Curl biceps machine',
+    'Rotation du buste machine', 'Roulette abdominale', 'Crunch obliques', 'Squat à la Smith machine', 'Adducteurs machine', 'Extensions lombaires (banc à 45°)', 'Leg curl allongé',
+    'Kickback fessier machine', 'Fentes arrière haltères', 'Développé couché à la Smith machine', 'Développé incliné à la Smith machine', 'Mollets à la Smith machine'];
+  const p = { ...T.defaultProfile(), level: 'new', sex: 'm', age: 30, height: 178 };
+  for (const n of NEW) {
+    const c = T.catalogOf(n);
+    if (!c) throw new Error(`${n} : absent`);
+    if (!T.cueOf(n)) throw new Error(`${n} : pas de conseil`);
+    const w = T.suggestWeight(n, p, 75);
+    if (c.bw ? w !== null : !(w > 0 && w < 75)) throw new Error(`${n} : charge de départ ${w}`);
+    for (const z of ['shoulder', 'knee', 'lowback', 'elbow', 'wrist']) if (![0, 1, 2].includes(T.zoneLoad(n, z))) throw new Error(`${n} : zone ${z}`);
+  }
+  expect([T.groupOf('Extension triceps machine'), T.groupOf('Adducteurs machine'), T.groupOf('Shrugs haltères'), T.barOf('Squat à la Smith machine'), T.barOf('Extension triceps machine')],
+    ['Triceps', 'Fessiers', 'Dos (tirage horizontal)', 'machine', 'none']);
+  expect([T.variantOf('Leg curl', 1, 'gym'), T.variantOf('Crunch', 1, 'bw')], ['Leg curl assis', 'Crunch obliques'], 'variantes');
+  expect(T.JOINT.has('Roulette abdominale'), true, 'roulette : écartée des profils à ménager');
+  // force : la machine à triceps n'entre pas dans le niveau (isolation), le squat guidé oui
+  expect([!!T.LV_EX[T.norm('Extension triceps machine')], T.LV_EX[T.norm('Squat à la Smith machine')]?.[0]], [false, 'legs']);
+});
+test('programmes générés : tous les profils donnent des exercices du catalogue, sans doublon ni ancien nom', () => {
+  T.S.weights = [];
+  let n = 0;
+  for (const equip of ['gym', 'home', 'bw', 'none']) for (const level of ['new', 'mid', 'adv']) for (const days of [2, 3, 4, 5, 6]) for (const age of [15, 30, 62, 78]) {
+    const p = { ...T.defaultProfile(), equip, level, days, age, minutes: 60, sex: 'f', height: 165, weight: 70 };
+    for (const t of T.buildProgram(p)) {
+      const ns = t.exercises.map((x) => T.norm(x.name));
+      if (new Set(ns).size !== ns.length) throw new Error(`${equip}/${level}/${days}j/${age} ans · ${t.name} : doublon`);
+      for (const x of t.exercises) {
+        const c = T.catalogOf(x.name);
+        if (!c) throw new Error(`${x.name} : hors catalogue`);
+        if (!(EQ => EQ.includes(c.equip))(T.EQUIP_SETS[equip])) throw new Error(`${x.name} : matériel absent (${equip})`);
+        if (T.RENAMED[x.name]) throw new Error(`${x.name} : ancien nom`);
+        n++;
+      }
+    }
+  }
+  expect(n > 1000, true, 'assez de cas vérifiés');
+  // débutant en salle : le choix de départ ne change pas avec les nouveaux exercices (ajoutés en fin de liste)
+  const gym = T.buildProgram({ ...T.defaultProfile(), equip: 'gym', level: 'new', days: 3, minutes: 60, age: 30 }).filter((t) => t.rotation).flatMap((t) => t.exercises.map((x) => x.name));
+  expect(['Chest press', 'Tirage vertical', 'Presse à cuisses'].every((x) => gym.includes(x)), true, 'machines de base gardées');
 });
 
 console.log('\nMode en ligne (Supabase, en préparation)');
@@ -2538,7 +2618,7 @@ const lifeCache = () => {
   o.cache = { friends: [{ id: 'u2', name: 'Tom', status: 'friend', sum: { wk: [2, 3, 3, 1, 0, 3, 3, 3, 3, 3], pw: 3, w0: T.weekStart(T.dk()), bl: ['s1', 's10', 'inconnu'] } }],
     names: { u1: 'Léa', u2: 'Tom' }, feed: [
       { id: 7, user_id: 'u1', kind: 'session', data: { n: 'Push', min: 50, sets: 12, rec: 0, g: ['Pectoraux'], u: 's7' }, created_at: '2026-12-13T09:00:00Z' },
-      { id: 8, user_id: 'u2', kind: 'session', data: { n: 'Pull', min: 45, sets: 10, rec: 1, g: ['Dos (tirage vertical)'], ex: ['Lat pulldown', 'Curl biceps haltère'], u: 's8', v: 'f' }, created_at: '2026-12-13T10:00:00Z' },
+      { id: 8, user_id: 'u2', kind: 'session', data: { n: 'Pull', min: 45, sets: 10, rec: 1, g: ['Dos (tirage vertical)'], ex: ['Tirage vertical', 'Curl biceps haltère'], u: 's8', v: 'f' }, created_at: '2026-12-13T10:00:00Z' },
       { id: 9, user_id: 'u2', kind: 'rank', data: { lp: 900, u: 'rk900' }, created_at: '2026-12-13T11:00:00Z' }],
     cheers: [{ event_id: 7, from_user: 'u2', to_user: 'u1', kind: 'bravo', created_at: '2026-12-13T10:30:00Z' }],
     comments: [{ id: 1, event_id: 7, user_id: 'u2', to_user: 'u1', body: 'Bien joué <b>', created_at: '2026-12-13T10:31:00Z' }, { id: 2, event_id: 8, user_id: 'u1', to_user: 'u2', body: 'Top', created_at: '2026-12-13T10:40:00Z' }],
