@@ -228,9 +228,11 @@ export const deloadEnd = (today = dk()) => (periodAt(today)?.ph === 'dl' ? addDa
 export const stalled = () => [...new Set<any>(S.templates.filter((t) => t.rotation !== false && !t.cardio).flatMap((t) => (t.exercises || []).filter((x) => x.w > 0 && !x.bw).map((x) => x.name)))].filter((n) => stagnation(n));
 /** Pourquoi proposer une semaine de décharge : 5 semaines d'affilée, ou 3 exercices qui stagnent après 3 semaines ; null sinon. */
 export function deloadWhy(today = dk()) {
-  if (!S.settings.advanced || deloadOn(today) || (S.settings.deload?.snooze || '') > today || pregInfo(today)?.due || S.care?.sick || periodAt(today) || periodDone(today)) return null;
+  // v0.9.70 : proposée aussi hors mode avancé à partir du niveau intermédiaire (après 8 semaines, ou quand ça stagne)
+  const lvl = S.settings.profile?.level, simple = !S.settings.advanced;
+  if ((simple && lvl !== 'mid' && lvl !== 'adv') || deloadOn(today) || (S.settings.deload?.snooze || '') > today || pregInfo(today)?.due || S.care?.sick || periodAt(today) || periodDone(today)) return null;
   const n = trainWeeks(today);
-  if (n >= DELOAD_AFTER) return { k: 'weeks', n };
+  if (n >= (simple ? 8 : DELOAD_AFTER)) return { k: 'weeks', n };
   if (n >= 3) { const st = stalled(); if (st.length >= 3) return { k: 'stall', n: st.length }; }
   return null;
 }
@@ -344,10 +346,12 @@ export function bestE1rm(name, sessions = S.sessions) {
 }
 
 /* ---------- Récupération des muscles ----------
-   Un muscle travaillé a besoin d'environ 48 h (petits muscles) à 72 h (gros muscles) pour récupérer.
+   v0.9.70 : avec le volume modéré du programme, environ 36 h (petits muscles) à 48 h (gros muscles) : un full body
+   tous les deux jours (le programme des débutants) retrouve des muscles prêts. Avant : 48 h et 72 h, ce qui affichait
+   « encore en récupération » à presque chaque séance prévue.
    tired : moins de la moitié du temps · mid : en récupération · ready : prêt. */
 export const BIG_REC = ['Pectoraux', 'Dos (tirage vertical)', 'Dos (tirage horizontal)', 'Quadriceps', 'Ischios', 'Fessiers'];
-export const recHours = (g) => (BIG_REC.includes(g) ? 72 : 48);
+export const recHours = (g) => (BIG_REC.includes(g) ? 48 : 36);
 /** Moment de fin d'une séance (les anciennes n'ont que la date : on prend 18 h ce jour-là). */
 export const sessionEnd = (s) => s.end || new Date(`${s.date}T18:00:00`).getTime();
 export const ACT_LEGS = { run: ['Quadriceps', 'Ischios', 'Mollets'], rope: ['Mollets', 'Quadriceps'], foot: ['Quadriceps', 'Ischios', 'Mollets'],
@@ -356,7 +360,7 @@ export function recovery(now = Date.now()) {
   const out = {};
   for (const s of S.sessions) {
     const t = sessionEnd(s);
-    if (now - t > 4 * 86400e3) continue;
+    if (now - t > 4 * 86400e3 || t > now + 60e3) continue;   // v0.9.70 : une fin « dans le futur » (horloge d'un autre appareil) ne compte pas
     // on garde, pour chaque muscle, la séance qui le libère le plus tard
     const mark = (g, need) => { if (g && (!out[g] || out[g].t + out[g].need * 3600e3 < t + need * 3600e3)) out[g] = { t, need }; };
     for (const r of s.results) if (r.outcome !== 'skip') { const g = groupOf(r.name); mark(g, recHours(g)); }
@@ -464,7 +468,7 @@ export function nextPrescription(it) {
       // au moins un palier de moins, jamais sous la barre vide ; assistance (charge négative) : on en remet un peu
       const floor = Math.max(it.inc || 1, barW(barOf(it.name)));
       p.w = it.w > 0 ? Math.max(floor, Math.min(round2(it.w - (it.inc || 1)), roundTo(it.w * 0.9, it.inc || 1))) : round2(it.w - Math.max(it.inc || 2.5, roundTo(-it.w * 0.1, it.inc || 2.5)));
-      if (p.w >= it.w) { p.w = it.w; p.reps = Math.max(1, lo - 2); p.min = Math.max(1, lo - 2); p.max = hi; p.easier = variantOf(it.name, -1) || null; }   // déjà au plus léger : moins de reps
+      if (p.w >= it.w) { p.w = it.w; p.reps = Math.max(1, lo - 2); p.easier = variantOf(it.name, -1) || null; }   // déjà au plus léger : moins de reps cette fois (v0.9.70 : la fourchette, elle, ne baisse plus pour de bon)
       else p.reps = lo;
       p.fails = 0; p.kind = 'deload';
     }
@@ -544,7 +548,7 @@ export function finishSession(light = false) {
     render(true, 'zoom');
     return;
   }
-  S.sessions.push({ id: a.id, tplId: a.tplId, name: a.name, date: a.date, end: Date.now(), duration: sessionDuration(a), results, ...(a.soft ? { soft: true } : {}), ...(a.short ? { short: true } : {}), ...(a.back ? { back: a.back.days } : {}), ...(a.deload ? { deload: true } : {}) });
+  S.sessions.push({ id: a.id, tplId: a.tplId, name: a.name, date: a.date, end: Math.min(Date.now(), a.start + sessionDuration(a) * 1000), duration: sessionDuration(a), results, ...(a.soft ? { soft: true } : {}), ...(a.short ? { short: true } : {}), ...(a.back ? { back: a.back.days } : {}), ...(a.deload ? { deload: true } : {}), ...(a.recov ? { recov: true } : {}) });
   S.active = null;
   stopTimer();
   keepAwake(false);

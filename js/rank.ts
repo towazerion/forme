@@ -1,4 +1,4 @@
-import { S, actsOf, addDays, dk, fromKey, weekStart } from './core.ts';
+import { S, actsOf, addDays, dk, fromKey, perWeekAt, weekStart } from './core.ts';
 
 
 /* =========================================================
@@ -149,13 +149,14 @@ export function weekLog(today = dk()) {
   const actAny = Object.keys(S.activities || {}).filter((d) => d <= today && actsOf(d).some(actCounts));
   const days = [...new Set<any>([...sessDays, ...actAny])].filter((d) => d <= today).sort();
   if (!days.length) return [];
-  const goal = perWeekOf(), out = [], jokerUsed = new Set<string>();
+  const out = [], jokerUsed = new Set<string>();
   const cur = weekStart(today);
   for (let ws = weekStart(days[0]); ws <= cur; ws = addDays(ws, 7)) {
     const we = addDays(ws, 6);
     const acts = actWeekDays(ws, today, sessDays);
     const list = [...days.filter((d) => d >= ws && d <= we && sessDays.has(d)), ...acts].sort(), n = list.length;
     let status;
+    const goal = perWeekAt(ws);   // v0.9.70 : l'objectif de cette semaine-là, pas celui d'aujourd'hui
     if (n >= goal) status = 'full';
     else if (weekPaused(ws, we)) status = 'pause';
     else if (ws === cur) status = 'current';

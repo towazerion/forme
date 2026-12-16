@@ -18,7 +18,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.9.69';
+export const APP_VERSION = '0.9.70';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -174,7 +174,7 @@ export const CATALOG = {
     ['Soulevé de terre roumain haltères', 8, 10, 12, 2, 'd', 'hinge'], ['Soulevé de terre roumain barre', 6, 8, 10, 2.5, 'b', 'hinge'], ['Soulevé de terre', 4, 5, 6, 2.5, 'b', 'hinge'], ['Good morning barre', 8, 10, 12, 2.5, 'b', 'hinge'],
     ['Soulevé de terre roumain une jambe (poids du corps)', 8, 10, 12, 0, 'w', 'hinge', 'bw'], ['Nordic curl', 4, 6, 8, 0, 'w', 'iso', 'bw'],
     ['Good morning poids du corps', 12, 15, 20, 0, 'w', 'hinge', 'bw'],
-    ['Extensions lombaires (banc à 45°)', 10, 12, 15, 0, 'g', 'hinge', 'bw'], ['Leg curl allongé', 10, 12, 15, 2.5, 'm', 'iso'],
+    ['Extensions lombaires (banc à 45°)', 10, 12, 15, 0, 'g', 'iso', 'bw'], ['Leg curl allongé', 10, 12, 15, 2.5, 'm', 'iso'],
   ],
   'Fessiers': [
     ['Hip thrust machine', 8, 10, 12, 5, 'm', 'hinge'], ['Hip thrust barre', 8, 10, 12, 5, 'b', 'hinge'], ['Hip thrust haltère', 10, 12, 15, 2, 'd', 'hinge'],
@@ -451,13 +451,32 @@ export function exerciseSetup(name) {
  * Performance = charge × (1 + reps / 30) : monte si la charge OU les reps montent.
  */
 export function stagnation(name) {
-  const res = S.sessions.flatMap((s) => s.results.filter((r) => norm(r.name) === norm(name) && r.outcome !== 'skip'));
+  // v0.9.70 : par date ; une baisse voulue (reprise, décharge, retour de maladie) remet le compteur à zéro,
+  // et les séances douces ou courtes ne comptent pas ; les séries notées font foi quand elles existent
+  const ss = [...S.sessions].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  const cut = ss.reduce((k, s, i) => (s.back || s.deload || s.recov ? i : k), -1);
+  const res = ss.slice(cut + 1).filter((s) => !s.soft && !s.short).flatMap((s) => s.results.filter((r) => norm(r.name) === norm(name) && r.outcome !== 'skip'));
   if (res.length < 5) return null;
-  const score = (r) => { const reps = r.outcome === 'fail' || r.outcome === 'easy' ? (r.actual ?? r.reps) : r.reps; return (r.w || 1) * (1 + reps / 30); };
+  const score = (r) => {
+    if (r.log?.length) return Math.max(...r.log.map((l) => ((l.w ?? r.w) || 1) * (1 + (l.l != null ? Math.min(l.l, l.r) : l.reps || 0) / 30)));
+    const reps = r.outcome === 'fail' || r.outcome === 'easy' ? (r.actual ?? r.reps) : r.reps; return (r.w || 1) * (1 + reps / 30);
+  };
   const before = Math.max(...res.slice(0, -4).map(score));
   const recent = Math.max(...res.slice(-4).map(score));
   return recent <= before + 1e-9 ? { since: 4 } : null;
 }
+
+/** v0.9.70 · change l'objectif de séances par semaine sans réécrire le passé : l'ancien objectif reste celui
+    des semaines déjà commencées avant (perWeekLog : [{ until: dernier jour, n }], du plus ancien au plus récent). */
+export function setPerWeek(n) {
+  const old = +S.settings.perWeek || 3, nv = Math.min(7, Math.max(1, Math.round(+n) || 1));
+  if (old === nv) return;
+  const until = addDays(weekStart(dk()), -1), log = S.settings.perWeekLog || (S.settings.perWeekLog = []);
+  if (S.sessions.some((s) => s.date <= until) && !(log.length && log[log.length - 1].until >= until)) log.push({ until, n: old });
+  S.settings.perWeek = nv;
+}
+/** Objectif de la semaine qui commence le jour ws. */
+export const perWeekAt = (ws) => Math.min(7, Math.max(1, +((S.settings.perWeekLog || []).find((e) => e.until >= ws)?.n ?? S.settings.perWeek) || 3));
 
 export function defaults() {
   return {
@@ -732,14 +751,20 @@ export function openGear() {
 }
 /** Change l'unité des charges : programme, historique, séance en cours et paliers convertis une fois. */
 export function convertLoads(to) {
-  const from = U(); if (from === to) return;
+  convertData(S, to);
+}
+/** v0.9.70 · convertit les charges d'un jeu de données (état de l'app, copie du compte) dans l'unité voulue ;
+    sert aussi à la synchro : deux appareils réglés différemment sont ramenés à la même unité avant d'être réunis. */
+export function convertData(S, to) {
+  if (!S?.settings) return;
+  const from = S.settings.unit === 'lb' ? 'lb' : 'kg'; if (from === to) return;
   const f = to === 'lb' ? LB : 1 / LB, inc = (i) => (i == null ? i : to === 'lb' ? incToLb(i) : incToKg(i));
   // charge prévue : arrondie au palier de l'exercice dans la nouvelle unité (faisable avec les disques), historique au dixième
   const plan = (v, i) => { if (v == null) return v; const g = Math.max(to === 'lb' ? 1 : 0.5, i || (to === 'lb' ? 5 : 2.5)); return round2(Math.round((v * f) / g) * g); };
   const hist = (v) => (v == null ? v : round1(v * f));
-  for (const t of S.templates) for (const x of t.exercises || []) { x.inc = inc(x.inc); x.w = plan(x.w, x.inc); }
+  for (const t of S.templates || []) for (const x of t.exercises || []) { x.inc = inc(x.inc); x.w = plan(x.w, x.inc); }
   for (const k of Object.keys(S.library || {})) { const l = S.library[k]; l.inc = inc(l.inc); l.w = plan(l.w, l.inc); }
-  for (const s of S.sessions) for (const r of s.results || []) { r.w = hist(r.w); for (const l of r.log || []) l.w = hist(l.w); }
+  for (const s of S.sessions || []) for (const r of s.results || []) { r.w = hist(r.w); for (const l of r.log || []) l.w = hist(l.w); }
   if (S.active?.items) for (const it of S.active.items) { it.inc = inc(it.inc); it.w = plan(it.w, it.inc); if (it.base != null) it.base = plan(it.base, it.inc); if (it.back != null) it.back = plan(it.back, it.inc); for (const l of it.log || []) l.w = hist(l.w); }
   S.settings.unit = to;
 }

@@ -1,7 +1,7 @@
 import { WHO_MIN } from './consts.ts';
 import { bestHeartWeek } from './cardio.ts';
 import { cloudCache } from './cloud.ts';
-import { $, MUSCLES, S, U, UI, addDays, daysBetween, dk, esc, fmtDate, fromKey, fromKg, groupOf, muscleBadge, muscleColor, round1, toKg, weekStart, z2 } from './core.ts';
+import { $, MUSCLES, S, U, UI, addDays, catalogOf, daysBetween, dk, esc, fmtDate, fromKey, fromKg, groupOf, muscleBadge, muscleColor, round1, toKg, weekStart, z2 } from './core.ts';
 import { repsOf, shortGroup, streak } from './session.ts';
 import { social } from './social.ts';
 import { ic, showSheet } from './ui.ts';
@@ -23,20 +23,32 @@ export const fmtTons = (kgs) => (U() === 'lb' ? `${Math.round(fromKg(kgs)).toLoc
    ~6 à 12 pour un petit. En dessous, il progresse lentement ; au-dessus, il récupère mal. */
 export const MUSCLE_RANGE = {
   'Pectoraux': [10, 20], 'Dos': [10, 20], 'Quadriceps': [8, 18], 'Ischios': [6, 14], 'Fessiers': [6, 16],
-  'Épaules': [8, 16], 'Biceps': [6, 14], 'Triceps': [6, 14], 'Arr. d\'épaule': [4, 12], 'Abdos': [4, 12], 'Mollets': [6, 14],
+  'Épaules': [8, 16], 'Biceps': [6, 16], 'Triceps': [6, 16], 'Arr. d\'épaule': [4, 12], 'Abdos': [4, 12], 'Mollets': [6, 14],
 };
+/** v0.9.70 · les muscles qui aident un mouvement polyarticulaire comptent pour une demi-série
+    (un développé travaille aussi les triceps, un tirage les biceps, un squat les fessiers). */
+export const SECONDARY = {
+  hpush: ['Triceps'], vpush: ['Triceps'], hpull: ['Biceps', 'Arr. d\'épaule'], vpull: ['Biceps'],
+  squat: ['Fessiers'], lunge: ['Fessiers'], hinge: ['Fessiers', 'Ischios'],
+};
+/** Séries d'un exercice réparties par muscle : 1 pour le muscle principal, 0,5 pour ceux qui aident. */
+export function setCredit(name, sets) {
+  const g = groupOf(name);
+  if (!g || !sets) return [];
+  const k = shortGroup(g), out: [string, number][] = [[k, sets]];
+  for (const h of SECONDARY[catalogOf(name)?.pattern] || []) if (h !== k) out.push([h, sets / 2]);
+  return out;
+}
 export function muscleSets(from, to = dk()) {
   const out = {};
   for (const s of S.sessions) {
     if (s.date < from || s.date > to) continue;
     for (const r of s.results) {
       if (!counted(r)) continue;
-      const g = groupOf(r.name);
-      if (!g) continue;
-      const k = shortGroup(g);
-      out[k] = (out[k] || 0) + (r.sets || 0);
+      for (const [k, v] of setCredit(r.name, r.sets || 0)) out[k] = (out[k] || 0) + v;
     }
   }
+  for (const k of Object.keys(out)) out[k] = Math.round(out[k]);
   return out;
 }
 /** Groupes travaillés par le programme (pour montrer aussi ceux à 0). */
@@ -49,7 +61,10 @@ export function programGroups() {
    et ce que le programme prévoit par semaine, pour ajuster d'un geste. */
 export const PRIO = { up: ['Priorité', 'plus de séries pour le faire grossir'], norm: ['Normal', 'la fourchette conseillée'], keep: ['Entretien', 'le minimum pour garder ce que tu as'] };
 export function muscleRange(g) {
-  const [lo, hi] = MUSCLE_RANGE[g] || [6, 14], p = S.settings.advanced ? S.settings.musclePrio?.[g] : null;   // v0.9.47 : priorité ignorée (mais gardée) hors mode avancé
+  const [lo0, hi0] = MUSCLE_RANGE[g] || [6, 14], p = S.settings.advanced ? S.settings.musclePrio?.[g] : null;
+  // v0.9.70 : un débutant progresse avec moins de séries (environ 60 %), un intermédiaire avec un peu moins qu'un confirmé
+  const lvl = S.settings.profile?.level, f = lvl === 'new' ? [0.6, 0.7] : lvl === 'adv' ? [1, 1] : [0.8, 0.9];
+  const lo = Math.max(2, Math.round(lo0 * f[0])), hi = Math.round(hi0 * f[1]);   // v0.9.47 : priorité ignorée (mais gardée) hors mode avancé
   return p === 'up' ? [Math.round(lo * 1.3), Math.round(hi * 1.2)] : p === 'keep' ? [Math.max(2, Math.round(lo / 2)), lo] : [lo, hi];
 }
 /** Séries par semaine prévues par le programme : chaque séance de la rotation revient perWeek / (séances de la rotation) fois. */
@@ -57,7 +72,7 @@ export function plannedSets() {
   const rot = S.templates.filter((t) => t.rotation && (t.cardio || t.exercises.length));
   if (!rot.length) return {};
   const per = (S.settings.perWeek || 3) / rot.length, out = {};
-  for (const t of rot) if (!t.cardio) for (const x of t.exercises) { const g = groupOf(x.name); if (g) { const k = shortGroup(g); out[k] = (out[k] || 0) + (x.sets || 0) * per; } }
+  for (const t of rot) if (!t.cardio) for (const x of t.exercises) for (const [k, v] of setCredit(x.name, (x.sets || 0) * per)) out[k] = (out[k] || 0) + v;
   for (const k of Object.keys(out)) out[k] = Math.round(out[k]);
   return out;
 }
@@ -191,8 +206,13 @@ export const BADGES = [
   { id: 'duel1', ic: 'swords', name: 'Duelliste', desc: 'Gagne un duel de la semaine', v: () => social().challenges.filter((c) => c.t === 'p' && c.done).length, goal: 1 },
   { id: 'night', ic: 'moon', name: 'Oiseau de nuit', desc: 'Une séance finie après 21 h', v: () => (S.sessions.some((s) => s.end && new Date(s.end).getHours() >= 21) ? 1 : 0), goal: 1 },
 ];
-export const badgeDone = (b) => b.v() >= b.goal;
-export const earnedBadges = () => BADGES.filter(badgeDone).map((b) => b.id);
+/* v0.9.70 : un badge gagné le reste (séance supprimée, objectif changé, ami parti...) : on garde la liste dans settings.badgesWon */
+export const badgeDone = (b) => (S.settings.badgesWon || []).includes(b.id) || b.v() >= b.goal;
+export function earnedBadges() {
+  const ids = BADGES.filter(badgeDone).map((b) => b.id), won = S.settings.badgesWon || [];
+  if (ids.length > won.length) S.settings.badgesWon = ids;   // enregistré à la prochaine sauvegarde
+  return ids;
+}
 export function badgesCard() {
   const done = BADGES.filter(badgeDone);
   // le prochain à débloquer : celui dont on est le plus proche

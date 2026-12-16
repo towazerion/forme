@@ -133,6 +133,8 @@ export interface Settings {
   deload?: any;   // v0.9.37 : semaine de décharge { start, end, snooze }
   name: string;
   perWeek: number;
+  perWeekLog?: { until: string; n: number }[];
+  badgesWon?: string[];
   sound: boolean;
   voice: boolean;
   notif: boolean;

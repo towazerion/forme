@@ -222,14 +222,14 @@ test('force max estimée (Epley)', () => {
   expect(T.e1rm({ w: 60, reps: 10, actual: 7, outcome: 'fail' }), 74);
   expect(T.e1rm({ w: 60, reps: 10, outcome: 'skip' }), null);
 });
-test('récupération : pecs fatigués juste après, prêts 3 jours plus tard', () => {
+test('récupération (v0.9.70) : pecs fatigués juste après, prêts 2 jours plus tard', () => {
   const end = Date.now() - 10 * 3600e3;
   T.S.sessions = [{ date: day(0), end, name: 'Push', results: [{ name: 'Chest press', w: 50, reps: 10, outcome: 'done' }, { name: 'Extension triceps poulie', w: 20, reps: 12, outcome: 'done' }] }];
   const r = T.recovery();
   expect([r['Pectoraux'].state, r['Triceps'].state], ['tired', 'tired']);
-  const later = T.recovery(end + 40 * 3600e3);
+  const later = T.recovery(end + 30 * 3600e3);
   expect([later['Pectoraux'].state, later['Triceps'].state], ['mid', 'mid']);
-  const after = T.recovery(end + 73 * 3600e3);
+  const after = T.recovery(end + 49 * 3600e3);   // full body tous les deux jours : prêt
   expect([after['Pectoraux'].state, after['Triceps'].state], ['ready', 'ready']);
   const push = T.S.templates.find((t) => t.id === 'push'), legs = T.S.templates.find((t) => t.id === 'legs');
   if (!(T.tplFatigue(legs).score < T.tplFatigue(push).score)) throw new Error('Legs devrait être conseillée après un Push');
@@ -281,7 +281,7 @@ test('volume et séries d\'une séance (séries passées exclues, reps réelles 
 test('séries par muscle sur 7 jours (Dos regroupé)', () => {
   T.S.sessions = [mkS(day(2), [{ name: 'Tirage vertical', sets: 3, reps: 8, w: 50, outcome: 'done' }, { name: 'Rowing assis', sets: 3, reps: 10, w: 40, outcome: 'done' }]),
     mkS(day(10), [{ name: 'Tirage vertical', sets: 4, reps: 8, w: 50, outcome: 'done' }])];
-  expect(T.muscleSets(day(6)), { 'Dos': 6 });
+  expect(T.muscleSets(day(6)), { 'Dos': 6, 'Biceps': 3, 'Arr. d\'épaule': 2 });   // v0.9.70 : les muscles qui aident comptent pour moitié
 });
 test('semaines d\'affilée à l\'objectif', () => {
   T.S.settings.perWeek = 2;
@@ -679,7 +679,7 @@ test('reps en réserve et un côté à la fois (v0.9.41)', () => {
 });
 
 test('objectifs par muscle, circuits, repos-pause (v0.9.42)', () => {
-  T.S.settings.advanced = true;
+  T.S.settings.advanced = true; T.S.settings.profile = { ...(T.S.settings.profile || {}), level: 'adv' };   // fourchettes pleines (v0.9.70 : selon le niveau)
   expect(T.muscleRange('Pectoraux'), [10, 20], 'normal');
   T.S.settings.musclePrio = { Pectoraux: 'up', Biceps: 'keep' };
   expect([T.muscleRange('Pectoraux'), T.muscleRange('Biceps')], [[13, 24], [3, 6]], 'priorité et entretien');
@@ -705,7 +705,7 @@ test('mode avancé coupé : progression et priorité en veille (v0.9.47)', () =>
   const tpl = T.S.templates.find((t) => !t.cardio && t.exercises.length), x = tpl.exercises[0];
   Object.assign(x, { w: 50, reps: x.max ?? x.reps, prog: 'manual' });
   T.S.settings.musclePrio = { Pectoraux: 'up' };
-  T.S.settings.advanced = false;
+  T.S.settings.advanced = false; T.S.settings.profile = { ...(T.S.settings.profile || {}), level: 'adv' };
   expect(T.muscleRange('Pectoraux'), T.MUSCLE_RANGE['Pectoraux'] || [6, 14], 'fourchette normale');
   T.startSession(tpl.id);
   T.S.active.items.forEach((it) => { it.outcome = 'done'; it.setsDone = it.sets; });
@@ -1141,8 +1141,11 @@ test('chaque choix du démarrage change ce qu\'il doit (calories, séries, exerc
 });
 test('programme : force = séries courtes sur les gros mouvements ; débutant = pas de mouvements difficiles', () => {
   const st = T.buildProgram({ ...T.defaultProfile(), goal: 'strength', equip: 'gym', level: 'adv', days: 4, minutes: 60 });
-  const comp = st.flatMap((t) => t.exercises).filter((x) => !x.bw && T.catalogOf(x.name).equip !== 'd' && ['hpush', 'vpush', 'hpull', 'vpull', 'squat', 'hinge'].includes(T.catalogOf(x.name).pattern));
-  expect(comp.every((x) => x.max === 6 && x.rest === 150), true);
+  const all = st.flatMap((t) => t.exercises), hip = (x) => /hip thrust|glute|pont/i.test(x.name);
+  const comp = all.filter((x) => !x.bw && !hip(x) && T.catalogOf(x.name).equip !== 'd' && ['hpush', 'vpush', 'hpull', 'vpull', 'squat', 'hinge'].includes(T.catalogOf(x.name).pattern));
+  expect(comp.every((x) => x.max === 6 && x.rest === 180), true, 'v0.9.70 : 4-6 reps et 3 min de repos :');
+  expect(all.filter(hip).every((x) => x.max === 8), true, 'hip thrust en 6-8 :');
+  expect(all.every((x) => x.sets <= 4), true, '4 séries au plus :');
   const nw = T.buildProgram({ ...T.defaultProfile(), goal: 'muscle', equip: 'bw', level: 'new', days: 3, minutes: 45 });
   expect(nw.flatMap((t) => t.exercises).some((x) => /pistol|sauté|nordic/i.test(x.name)), false);
 });
@@ -1313,11 +1316,11 @@ test('programme : cardio en complément, réparti entre les séances de muscu', 
 test('programme : surtout du cardio, avec du renforcement ; « de zéro » pour qui ne court pas encore', () => {
   const p = prof({ goal: 'fat', cardio: 'main', cardioAct: 'run', cardioLv: 0, days: 4 });
   const rot = T.buildProgram(p).filter((t) => t.rotation);
-  expect([rot.length, rot.filter((t) => t.cardio).length, rot.filter((t) => !t.cardio).length], [4, 3, 1]);
+  expect([rot.length, rot.filter((t) => t.cardio).length, rot.filter((t) => !t.cardio).length], [4, 2, 2], 'v0.9.70 : 2 renforcements (repère OMS) :');
   expect(rot.filter((t) => t.cardio).every((t) => t.cardio.track === 'run0' && t.cardio.stage === 0), true);
-  expect(rot.find((t) => !t.cardio).name, 'Renfo');
+  expect(rot.find((t) => !t.cardio).name, 'Renfo A');
   expect(T.tplMinutes(rot.find((t) => !t.cardio).exercises) <= 35, true, 'renfo court');
-  expect(T.cardioSplit({ cardio: 'main', days: 2 }), { cardio: 2, renfo: 0 });
+  expect(T.cardioSplit({ cardio: 'main', days: 2 }), { cardio: 1, renfo: 1 });
   expect(T.cardioSplit({ cardio: 'main', days: 6 }), { cardio: 4, renfo: 2 });
 });
 test('programme : à 60 ans, pas de fractionné intense (sauf la marche), départ doux', () => {
@@ -2860,6 +2863,75 @@ test('schéma (v0.9.69) : fil sans code, défis protégés, mots filtrés', () =
   expect([/safe_json\(coalesce\(p_data/.test(last('post_event')), /safe_json\(p_data\)/.test(last('duo_invite')), /safe_json\(p_data\)/.test(last('put_summary'))], [true, true, true]);
   expect([/perform public\.join_challenge\(p_id\)/.test(last('put_challenge')), /challenge_over/.test(last('set_score')), /clean_text\(p_name\)/.test(last('set_profile')), /clean_text\(p_name\)/.test(last('create_guild'))], [true, true, true, true]);
   expect(/position\('<' in p::text\) = 0/.test(sql), true);
+});
+
+console.log('\nJustesse de l\'entraînement (v0.9.70)');
+test('volume : demi-séries pour les muscles qui aident, fourchettes selon le niveau', () => {
+  expect(T.setCredit('Développé couché barre', 4), [['Pectoraux', 4], ['Triceps', 2]]);
+  expect(T.setCredit('Curl barre EZ', 3), [['Biceps', 3]]);
+  T.S.settings.profile = { level: 'new' }; const n = T.muscleRange('Pectoraux');
+  T.S.settings.profile = { level: 'adv' }; const a = T.muscleRange('Pectoraux');
+  expect([n, a], [[6, 14], [10, 20]]);
+});
+test('programme : 4 séries au plus, durée réaliste, extensions lombaires jamais en premier', () => {
+  for (const p of [prof({ level: 'adv', days: 6, minutes: 75 }), prof({ level: 'mid', days: 4, minutes: 60 }), prof({ goal: 'strength', level: 'adv', days: 4, minutes: 60 })]) {
+    const prog = T.buildProgram(p).filter((t) => t.rotation && !t.cardio);
+    expect(prog.every((t) => t.exercises.every((x) => x.sets <= 4)), true, '4 séries :');
+    expect(prog.every((t) => T.tplMinutes(t.exercises) <= p.minutes + 4), true, 'tient dans la durée :');
+    expect(prog.every((t) => !/lombaires/i.test(t.exercises[0].name)), true, 'lombaires :');
+    // jamais 4 exercices pour le même muscle dans une séance
+    expect(prog.every((t) => { const c = {}; for (const x of t.exercises) { const g = String(T.groupOf(x.name)).replace(/ \(.*\)/, ''); c[g] = (c[g] || 0) + 1; } return Object.values(c).every((v) => v <= 3); }), true, 'même muscle :');
+  }
+  expect(T.tplMinutes([{ sets: 3, rest: 90 }]), Math.round((3 * 135 + 30 + 120) / 60), 'échauffement et installation :');
+});
+test('stagnation : remise à zéro après une décharge, séances douces ignorées', () => {
+  const r = (w) => [{ name: 'Squat barre', sets: 3, reps: 5, w, outcome: 'done' }];
+  T.S.sessions = [100, 100, 100, 100, 100, 100].map((w, i) => mkS(day(30 - i * 3), r(w)));
+  expect(!!T.stagnation('Squat barre'), true, 'six séances identiques :');
+  T.S.sessions[2].deload = true;
+  expect(T.stagnation('Squat barre'), null, 'après une décharge :');
+  T.S.sessions[2].deload = undefined; T.S.sessions[4].soft = true; T.S.sessions[5].soft = true;
+  expect(T.stagnation('Squat barre'), null, 'séances douces :');
+});
+test('objectif hebdo : le changer ne réécrit pas le passé ; un badge gagné le reste', () => {
+  T.S.settings.perWeek = 2;
+  const ws = (n) => T.addDays(T.weekStart(today), -7 * n);
+  T.S.sessions = [1, 2, 3, 4].flatMap((n) => [mkS(ws(n), []), mkS(T.addDays(ws(n), 1), [])]);
+  expect(T.streak().best >= 4, true, 'série avant :');
+  expect(T.earnedBadges().includes('w4'), true);
+  T.setPerWeek(4);
+  expect([T.S.settings.perWeek, T.streak().best >= 4, T.weekLog().find((w) => w.ws === ws(1)).goal], [4, true, 2], 'après le changement :');
+  T.S.sessions = T.S.sessions.slice(0, 2);
+  expect(T.earnedBadges().includes('w4'), true, 'badge gardé :');
+});
+test('échecs à la charge la plus légère : la fourchette ne descend plus', () => {
+  const p = T.nextPrescription(ex({ w: 20, inc: 20, fails: 1, outcome: 'fail', min: 8, max: 12, reps: 8 }));
+  expect([p.min ?? 8, p.reps < 8], [8, true]);
+});
+test('protéines sur le poids d\'un IMC de 25 en forte corpulence ; 2 renforcements en « surtout du cardio »', () => {
+  const p = prof({ height: 170, goal: 'fat' }), n = T.nutritionFor(p, 120), lean = T.nutritionFor(p, 70);
+  expect(n.protein < 120 * 1.6, true);
+  expect(n.protein <= T.nutritionFor(p, 72.25).protein + 5, true);
+  expect(lean.protein > 0, true);
+  expect(T.cardioSplit({ cardio: 'main', days: 3 }), { cardio: 1, renfo: 2 });
+});
+test('blessure : le remplaçant reste à la portée du niveau', () => {
+  T.S.settings.profile = { ...prof({ level: 'new', equip: 'bw' }) };
+  const sw = T.careSwap('Squat poids du corps', new Set(), [{ z: 'knee' }]);
+  expect(sw == null || T.lvOf(T.CATALOG[T.groupOf(sw)].find((c) => c[0] === sw)) <= T.capacityOf(T.profileOf()).cap, true);
+});
+test('synchro : la progression d\'un exercice vient d\'un seul appareil ; kg et lb ramenés à la même unité', () => {
+  const x = (w, reps) => ({ id: 'e1', name: 'Chest press', w, reps, sets: 3 });
+  const st = (w, reps) => ({ templates: [{ id: 't1', exercises: [x(w, reps)] }] });
+  const m = T.merge3(st(50, 10), st(50, 11), st(52.5, 8), 'local');
+  expect([m.templates[0].exercises[0].w, m.templates[0].exercises[0].reps], [50, 11]);
+  const d = { settings: { unit: 'kg' }, templates: [{ exercises: [{ w: 100, inc: 2.5 }] }], sessions: [{ results: [{ w: 100 }] }] };
+  T.convertData(d, 'lb');
+  expect([d.settings.unit, d.templates[0].exercises[0].w, d.sessions[0].results[0].w], ['lb', 220, 220.5]);
+});
+test('alerte de récupération : séance trop récente seulement, pas de fin dans le futur', () => {
+  T.S.sessions = [mkS(today, [{ name: 'Squat barre', sets: 4, reps: 5, w: 100, outcome: 'done' }], { end: Date.now() + 5 * 3600e3 })];
+  expect(Object.keys(T.recovery()).length, 0);
 });
 
 (async () => {

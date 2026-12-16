@@ -166,7 +166,8 @@ export function nextStageTxt(track, o) {
    Au plus une séance intense par semaine ; pas de fractionné pour qui reprend à zéro ni, sauf la marche, après 60 ans. */
 export function cardioSplit(p) {
   const d = Math.min(6, Math.max(2, p.days || 3));
-  if (p.cardio === 'main') { const renfo = d >= 5 ? 2 : d >= 3 ? 1 : 0; return { cardio: d - renfo, renfo }; }
+  // v0.9.70 : au moins 2 séances de renforcement dès 3 jours (repère OMS : 2 jours de renforcement par semaine), 1 à 2 jours
+  if (p.cardio === 'main') { const renfo = d >= 3 ? 2 : 1; return { cardio: d - renfo, renfo }; }
   return { cardio: p.cardio === 'add' ? Math.min(2, Math.max(1, p.cardioDays || 1)) : 0, renfo: 0 };
 }
 /** Dernier palier permis : la séance doit tenir dans le temps choisi (sauf « de zéro à 30 min », dont c'est le but). */

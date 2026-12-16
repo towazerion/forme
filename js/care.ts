@@ -1,5 +1,5 @@
-import { $, CATALOG, EQUIP_SETS, S, SWAP_RESET, UI, addDays, bodySvg, catalogOf, daysBetween, dk, esc, exerciseSetup, fmtDate, fold, groupOf, norm, save } from './core.ts';
-import { cueOf } from './plan.ts';
+import { $, CATALOG, EQUIP_SETS, JOINT, S, SWAP_RESET, UI, capacityOf, lvOf, addDays, bodySvg, catalogOf, daysBetween, dk, esc, exerciseSetup, fmtDate, fold, groupOf, norm, save } from './core.ts';
+import { cueOf, profileOf } from './plan.ts';
 import { pauseSet } from './rank.ts';
 import { render } from './render.ts';
 import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
@@ -83,7 +83,9 @@ export function careSwap(name, taken, zones = careZones()) {
   const g = groupOf(name), P = catalogOf(name)?.pattern, ok = EQUIP_SETS[S.settings.profile?.equip] || 'mbdwge';
   if (!g) return null;
   const known = (n) => !!exerciseSetup(n).w;
-  const list = CATALOG[g].filter((c) => ok.includes(c[5]) && !taken.has(norm(c[0])) && norm(c[0]) !== norm(name))
+  // v0.9.70 : un remplaçant à la portée (niveau, âge) : jamais plus dur que ce que le profil permet
+  const { cap, gentle } = capacityOf(profileOf());
+  const list = CATALOG[g].filter((c) => ok.includes(c[5]) && !taken.has(norm(c[0])) && norm(c[0]) !== norm(name) && lvOf(c) <= cap && !(gentle && JOINT.has(c[0])))
     .map((c) => ({ n: c[0], l: careLoad(c[0], zones).l, same: c[6] === P }))
     .filter((c) => c.l < 2)
     .sort((a, b) => a.l - b.l || +b.same - +a.same || +known(b.n) - +known(a.n));

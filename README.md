@@ -270,6 +270,20 @@ En plus, l'app garde toute seule une copie de la veille sur le téléphone : si 
 
 Après chaque mise à jour de `supabase/schema.sql`, le rejouer en entier dans Supabase (SQL Editor) : il ne supprime rien.
 
+### Justesse de l'entraînement (v0.9.70)
+- **Séries par muscle** : les muscles qui aident un mouvement de base comptent pour une demi-série (triceps au développé, biceps et arrière d'épaule au tirage, fessiers au squat). Les fourchettes conseillées dépendent du niveau : environ 60 % pour un débutant, 80 % pour un intermédiaire, la fourchette pleine pour un confirmé.
+- **Programme** : 4 séries au plus par exercice ; s'il reste du temps, un exercice de plus (jamais un 3e pour le même muscle). Les séances hautes ont deux exercices de pectoraux, les abdos se font en 2 séries, le hip thrust reste en 6-8 en force, et les séries de 4-6 ont 3 min de repos. Les extensions lombaires ne sont plus un exercice principal.
+- **Durée estimée** : elle compte 30 s d'installation par exercice et 2 min d'échauffement.
+- **Récupération** : l'alerte de l'accueil ne parle que des muscles vraiment travaillés il y a peu (moins de 36 h, 48 h après une grosse séance).
+- **Stagnation** : elle se compte depuis la dernière reprise, décharge ou retour de maladie ; les séances douces ou courtes ne comptent pas, et les séries notées font foi.
+- **Décharge** : proposée aussi sans le mode avancé, à partir du niveau intermédiaire (après 8 semaines d'affilée, ou quand 3 exercices stagnent).
+- **Objectif de la semaine** : le changer ne vaut que pour la suite ; les semaines passées gardent l'objectif qu'elles avaient (`settings.perWeekLog`). Un badge gagné le reste (`settings.badgesWon`).
+- **Échecs à la charge la plus légère** : les reps baissent pour la séance suivante, mais la fourchette de l'exercice ne descend plus pour de bon.
+- **Protéines** : en forte corpulence (IMC de 30 ou plus), elles se calculent sur le poids d'un IMC de 25.
+- **Surtout du cardio** : 2 séances de renforcement dès 3 jours par semaine (repère de l'OMS).
+- **Zones ménagées** : le remplaçant d'un exercice reste à la portée du niveau et de l'âge.
+- **Synchro** : la progression d'un exercice (charge, reps, échecs, fourchette) vient d'un seul appareil ; si l'un est en kg et l'autre en lb, tout est converti dans la même unité avant de réunir les données.
+
 ## Fichiers
 - `index.html`, `styles.css`, `sw.js` (hors ligne et mises à jour ; sa version et sa liste de fichiers sont écrites à la construction).
 - `public/` : copié tel quel (icônes, police, manifeste, page de confidentialité).

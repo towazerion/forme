@@ -1,5 +1,5 @@
 import { cardioKcalAvg, cardioPlan, cardioSplit, cardioTemplate, interleave } from './cardio.ts';
-import { CATALOG, E, EQUIP_SETS, JOINT, S, addDays, barOf, barW, capacityOf, catalogOf, daysBetween, dk, fold, fromKg, incU, lvOf, metKcalNet, norm, round1, uid, weekStart, weightStatus } from './core.ts';
+import { CATALOG, E, EQUIP_SETS, JOINT, S, addDays, barOf, barW, capacityOf, catalogOf, daysBetween, dk, fold, fromKg, groupOf, incU, setPerWeek, lvOf, metKcalNet, norm, round1, uid, weekStart, weightStatus } from './core.ts';
 import { cycleRedFlag } from './cycle.ts';
 import { levelState } from './level.ts';
 import { roundTo } from './session.ts';
@@ -110,7 +110,9 @@ export function nutritionFor(p, weight, rate = null) {
   if (kcal > lim.hi) kcal -= 50;
   const atMax = (red || lim === B.hard) && (g.dir < 0 ? kcal < B.hard.lo + 50 : kcal > B.hard.hi - 50);
   const zone = g.dir === 0 ? 'ok' : atMax ? 'max' : (g.dir < 0 ? kcal < B.soft.lo - 25 : kcal > B.soft.hi + 25) ? 'warn' : 'ok';
-  return { kcal, protein: roundTo(weight * g.prot, 5), tdee: Math.round(tdee), bmr: b ? Math.round(b) : null, train, pal, zone, capped, dir: g.dir, red, minor: isMinor(p), obese: isObese(p, weight),
+  // v0.9.70 : en forte corpulence (IMC ≥ 30), les protéines se calculent sur le poids d'un IMC de 25 (≈ la masse maigre à nourrir)
+  const protKg = isObese(p, weight) ? Math.min(weight, 25 * (p.height / 100) ** 2) : weight;
+  return { kcal, protein: roundTo(protKg * g.prot, 5), tdee: Math.round(tdee), bmr: b ? Math.round(b) : null, train, pal, zone, capped, dir: g.dir, red, minor: isMinor(p), obese: isObese(p, weight),
     lo: Math.ceil(B.hard.lo / 50) * 50, hi: B.hard.hi === Infinity ? null : Math.floor(B.hard.hi / 50) * 50 };
 }
 /** Objectif de poids proposé : rythme réaliste selon l'objectif, le niveau, l'âge et le sexe, sur « months » mois. */
@@ -155,17 +157,17 @@ export const SPLITS = {
 export const PSLOTS = {
   push: [['hpush', 'Pectoraux', 0], ['vpush', 'Épaules', 0], ['hpush', 'Pectoraux', 1], ['iso', 'Épaules', 0], ['iso', 'Triceps', 0], ['iso', 'Triceps', 1], ['core', 'Abdos', 0]],
   pushB: [['hpush', 'Pectoraux', 1], ['vpush', 'Épaules', 1], ['iso', 'Pectoraux', 0], ['iso', 'Épaules', 1], ['iso', 'Triceps', 1], ['iso', 'Arrière d\'épaule', 0], ['core', 'Abdos', 1]],
-  pull: [['vpull', 'Dos (tirage vertical)', 0], ['hpull', 'Dos (tirage horizontal)', 0], ['iso', 'Arrière d\'épaule', 0], ['iso', 'Biceps', 0], ['iso', 'Biceps', 1], ['core', 'Abdos', 0], ['hpull', 'Dos (tirage horizontal)', 1]],
+  pull: [['vpull', 'Dos (tirage vertical)', 0], ['hpull', 'Dos (tirage horizontal)', 0], ['iso', 'Arrière d\'épaule', 0], ['iso', 'Biceps', 0], ['core', 'Abdos', 0], ['hpull', 'Dos (tirage horizontal)', 1], ['iso', 'Biceps', 1]],
   pullB: [['hpull', 'Dos (tirage horizontal)', 1], ['vpull', 'Dos (tirage vertical)', 1], ['iso', 'Dos (tirage vertical)', 0], ['iso', 'Arrière d\'épaule', 1], ['iso', 'Biceps', 1], ['core', 'Abdos', 1], ['iso', 'Biceps', 0]],
   legs: [['squat', 'Quadriceps', 0], ['hinge', 'Ischios', 0], ['iso', 'Quadriceps', 0], ['hinge', 'Fessiers', 0], ['calf', 'Mollets', 0], ['core', 'Abdos', 0], ['lunge', 'Quadriceps', 0]],
   legsB: [['hinge', 'Ischios', 1], ['squat', 'Quadriceps', 1], ['lunge', 'Quadriceps', 0], ['iso', 'Ischios', 0], ['iso', 'Fessiers', 0], ['calf', 'Mollets', 1], ['core', 'Abdos', 1]],
-  upperA: [['hpush', 'Pectoraux', 0], ['vpull', 'Dos (tirage vertical)', 0], ['vpush', 'Épaules', 0], ['hpull', 'Dos (tirage horizontal)', 0], ['iso', 'Biceps', 0], ['iso', 'Triceps', 0], ['iso', 'Épaules', 0], ['iso', 'Arrière d\'épaule', 0]],
-  upperB: [['hpull', 'Dos (tirage horizontal)', 1], ['hpush', 'Pectoraux', 1], ['vpull', 'Dos (tirage vertical)', 1], ['vpush', 'Épaules', 1], ['iso', 'Triceps', 1], ['iso', 'Biceps', 1], ['iso', 'Arrière d\'épaule', 0], ['iso', 'Pectoraux', 0]],
+  upperA: [['hpush', 'Pectoraux', 0], ['vpull', 'Dos (tirage vertical)', 0], ['vpush', 'Épaules', 0], ['hpull', 'Dos (tirage horizontal)', 0], ['hpush', 'Pectoraux', 1], ['iso', 'Biceps', 0], ['iso', 'Triceps', 0], ['iso', 'Épaules', 0], ['iso', 'Arrière d\'épaule', 0]],
+  upperB: [['hpull', 'Dos (tirage horizontal)', 1], ['hpush', 'Pectoraux', 1], ['vpull', 'Dos (tirage vertical)', 1], ['vpush', 'Épaules', 1], ['iso', 'Pectoraux', 0], ['iso', 'Triceps', 1], ['iso', 'Biceps', 1], ['iso', 'Arrière d\'épaule', 0]],
   lowerA: [['squat', 'Quadriceps', 0], ['hinge', 'Ischios', 0], ['hinge', 'Fessiers', 0], ['iso', 'Quadriceps', 0], ['calf', 'Mollets', 0], ['core', 'Abdos', 0], ['iso', 'Ischios', 0]],
   lowerB: [['hinge', 'Ischios', 1], ['squat', 'Quadriceps', 1], ['lunge', 'Quadriceps', 0], ['iso', 'Fessiers', 0], ['iso', 'Ischios', 0], ['calf', 'Mollets', 1], ['core', 'Abdos', 1]],
   fullA: [['squat', 'Quadriceps', 0], ['hpush', 'Pectoraux', 0], ['vpull', 'Dos (tirage vertical)', 0], ['hinge', 'Ischios', 0], ['vpush', 'Épaules', 0], ['core', 'Abdos', 0], ['iso', 'Biceps', 0], ['calf', 'Mollets', 0]],
   fullB: [['hinge', 'Ischios', 1], ['hpush', 'Pectoraux', 1], ['hpull', 'Dos (tirage horizontal)', 0], ['lunge', 'Quadriceps', 0], ['iso', 'Épaules', 0], ['iso', 'Triceps', 0], ['core', 'Abdos', 1], ['hinge', 'Fessiers', 0]],
-  fullC: [['squat', 'Quadriceps', 1], ['vpush', 'Épaules', 1], ['vpull', 'Dos (tirage vertical)', 1], ['hinge', 'Fessiers', 0], ['hpull', 'Dos (tirage horizontal)', 1], ['iso', 'Biceps', 1], ['calf', 'Mollets', 1], ['core', 'Abdos', 0]],
+  fullC: [['squat', 'Quadriceps', 1], ['hpush', 'Pectoraux', 2], ['vpull', 'Dos (tirage vertical)', 1], ['vpush', 'Épaules', 1], ['hinge', 'Fessiers', 0], ['hpull', 'Dos (tirage horizontal)', 1], ['iso', 'Biceps', 1], ['calf', 'Mollets', 1], ['core', 'Abdos', 0]],
   express: [['squat', 'Quadriceps', 0], ['hpush', 'Pectoraux', 0], ['hpull', 'Dos (tirage horizontal)', 0], ['vpush', 'Épaules', 0], ['core', 'Abdos', 0]],
 };
 export const COMPOUND = ['hpush', 'vpush', 'hpull', 'vpull', 'squat', 'hinge', 'lunge'];
@@ -216,7 +218,7 @@ export function slotExercise([pattern, group, variant], p, used) {
   // force : séries courtes sur les gros mouvements (6-8 au lieu de 4-6 après 55 ans ou pour un débutant de 45 ans et plus ;
   // 8-12 avant 16 ans, 6-10 à 16-17 ans : la technique avant les charges proches du maximum)
   if (p.goal === 'strength' && compound && !bw) {
-    [min, reps, max] = K.kid ? [8, 10, 12] : K.young && p.level !== 'adv' ? [6, 8, 10] : older || K.gentle || p.level === 'new' || c[5] === 'd' || c[6] === 'lunge' ? [6, 7, 8] : [4, 5, 6];
+    [min, reps, max] = K.kid ? [8, 10, 12] : K.young && p.level !== 'adv' ? [6, 8, 10] : older || K.gentle || p.level === 'new' || c[5] === 'd' || c[6] === 'lunge' || /hip thrust|glute|pont/i.test(c[0]) ? [6, 7, 8] : [4, 5, 6];   // v0.9.70 : le 4-6 reste aux gros mouvements de base
     if (c[5] !== 'd') inc = Math.max(inc, 2.5);   // haltères : on garde leurs paliers (2 kg)
   }
   else if ((p.goal === 'fit' || older) && !bw) { min += 2; reps += 2; max += 2; }   // charges plus légères, plus de reps : plus doux pour les articulations
@@ -225,8 +227,8 @@ export function slotExercise([pattern, group, variant], p, used) {
   if ((K.kid || (K.young && p.level !== 'adv')) && !bw && c[6] !== 'balance') { const lo = K.kid ? 10 : 8; if (min < lo) { const d = lo - min; min += d; reps += d; max += d; } }
   let sets = p.level === 'adv' ? (compound ? 4 : 3) : p.level === 'mid' ? 3 : compound ? 3 : 2;
   if (K.kid || K.senior) sets = Math.min(sets, compound ? 3 : 2);   // volume modéré : les jeunes et les plus âgés récupèrent mieux ainsi
-  if (c[6] === 'balance') sets = 2;
-  let rest = (p.goal === 'strength' && compound && !bw ? 150 : compound ? (bw ? 90 : 120) : c[6] === 'core' || c[6] === 'calf' || c[6] === 'balance' ? 60 : 75) + (K.senior ? 30 : older ? 15 : 0);
+  if (c[6] === 'balance' || c[6] === 'core') sets = 2;   // v0.9.70 : les abdos reviennent à presque chaque séance : 2 séries suffisent
+  let rest = (p.goal === 'strength' && compound && !bw ? (min <= 4 ? 180 : 150) : compound ? (bw ? 90 : 120) : c[6] === 'core' || c[6] === 'calf' || c[6] === 'balance' ? 60 : 75) + (K.senior ? 30 : older ? 15 : 0);
   if ((p.minutes || 45) <= 30) rest = Math.min(rest, 90);   // séance courte : repos resserrés
   const x: any = E(c[0], sets, [min, reps, max], null, incU(inc), rest, cueOf(c[0]));
   if (bw) x.bw = true;
@@ -234,7 +236,8 @@ export function slotExercise([pattern, group, variant], p, used) {
   return x;
 }
 /** Durée estimée d'une séance (minutes), comme sur l'accueil. */
-export const tplMinutes = (exs) => Math.round(exs.reduce((m, x) => m + x.sets * ((x.rest || 90) + 45), 0) / 60);
+/** v0.9.70 : + 30 s d'installation par exercice et 2 min d'échauffement (avant : seulement séries × (repos + 45 s), ~10 min de moins que la réalité). */
+export const tplMinutes = (exs) => Math.round((exs.reduce((m, x) => m + x.sets * ((x.rest || 90) + 45) + 30, 0) + (exs.length ? 120 : 0)) / 60);
 
 /** Les séances d'un profil : trame selon les jours, exercices qui tiennent dans la durée, le cardio choisi
     (réparti entre les séances de muscu), plus une séance express de secours. */
@@ -247,20 +250,28 @@ export function buildProgram(p) {
     const used = new Set<any>(), exs = [], minutes = pp.minutes || 45;
     // à partir de 65 ans : un exercice d'équilibre dans chaque séance, juste après les mouvements principaux
     const slots = capacityOf(pp).senior ? [...PSLOTS[slotKey].slice(0, 3), ['balance', 'Abdos', rotation ? sessionNo++ % 2 : 0], ...PSLOTS[slotKey].slice(3)] : PSLOTS[slotKey];
-    for (const slot of slots) {
-      const x = slotExercise(slot, pp, used);
+    let k = 0;
+    for (; k < slots.length; k++) {
+      const x = slotExercise(slots[k], pp, used);
       if (!x) continue;
       if (exs.length >= 3 && tplMinutes([...exs, x]) > minutes + 4) break;
       exs.push(x);
-      if (exs.length >= (minutes >= 75 ? 8 : minutes >= 60 ? 7 : minutes >= 45 ? 6 : 4)) break;
+      if (exs.length >= (minutes >= 75 ? 8 : minutes >= 60 ? 7 : minutes >= 45 ? 6 : 4)) { k++; break; }
     }
     // v0.9.58 : trop long → une série de moins en partant de la fin (2 au moins) ; trop court → une série de plus aux gros mouvements (5 au plus)
     for (let guard = 0; guard < 40 && tplMinutes(exs) > minutes + 4; guard++) { const x = [...exs].reverse().find((e) => e.sets > 2); if (!x) break; x.sets--; }
     for (let guard = 0; guard < 40 && tplMinutes(exs) < minutes - 8; guard++) {
-      const K = capacityOf(pp), top = K.kid || K.senior ? 3 : 5;
+      const K = capacityOf(pp), top = K.kid || K.senior ? 3 : 4;   // v0.9.70 : 4 séries au plus (avant 5 : trois gros mouvements lourds à 5 séries d'affilée)
       const big = exs.filter((e) => COMPOUND.includes(catalogOf(e.name)?.pattern) && e.sets < top).sort((a, b) => a.sets - b.sets)[0];
       if (!big || tplMinutes(exs) + ((big.rest || 90) + 45) / 60 > minutes + 4) break;
       big.sets++;
+    }
+    // encore de la place : un exercice de plus (créneaux suivants de la trame), s'il tient dans la durée
+    const short = (g) => String(g).replace(/ \(.*\)/, '');
+    for (; k < slots.length && tplMinutes(exs) < minutes - 8; k++) {
+      if (exs.filter((e) => short(groupOf(e.name)) === short(slots[k][1])).length >= 2) continue;   // pas un 3e exercice pour le même muscle
+      const x = slotExercise(slots[k], pp, used);
+      if (x && tplMinutes([...exs, x]) <= minutes + 4) exs.push(x);
     }
     return { id: uid(), name, rotation, exercises: exs, emergency: !rotation };
   };
@@ -430,7 +441,7 @@ export function applyPlan(p, weight, goalKg, months, { keepProgram = false } = {
     // date du dernier changement de niveau (le passage automatique attend 8 semaines après)
     levelSince: S.settings.profile?.level && S.settings.profile.level !== p.level ? k : S.settings.profile?.levelSince };
   S.settings.goal = p.goal;
-  S.settings.perWeek = Math.min(7, p.days + (p.cardio === 'add' ? cardioSplit(p).cardio : 0));
+  setPerWeek(Math.min(7, p.days + (p.cardio === 'add' ? cardioSplit(p).cardio : 0)));
   if (weight) {
     S.weights = S.weights.filter((w) => w.date !== k).concat({ date: k, kg: weight });
     const target = goalKg || weightGoalFor(p, weight, months).kg;

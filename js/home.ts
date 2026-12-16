@@ -88,7 +88,7 @@ VIEWS.home = () => {
   const mins = !nx ? 0 : cd ? tplDuration(nx) : Math.round(tplDuration(nx) / 5) * 5;
   const groups = !nx ? [] : cd ? cardioGroups(cd.track) : [...new Set<any>(nx.exercises.map((x) => groupOf(x.name)).filter(Boolean))];
   const open = !!S.settings.heroOpen;
-  const rec = recovery(), busy = groups.filter((g) => recState(rec, g) !== 'ready');
+  const rec = recovery(), busy = groups.filter((g) => recState(rec, g) === 'tired');   // v0.9.70 : « en récupération » seul ne mérite pas d'alerte
   const hero = nx ? `
     <div class="card hero fold ${open ? 'open' : ''}" id="hero">
       <div class="hero-obj glass-obj" data-glass="hero"></div>
@@ -99,7 +99,7 @@ VIEWS.home = () => {
       </button>
       ${cd ? `<div class="hero-cardio"><span class="cd-ic">${ic(CARDIO[T.act].icon)}</span><span class="grow"><b>${esc(stageTxt(cd.track, cd.stage))}</b>${timelineHTML(trackBlocks(cd.track, cd.stage))}</span></div>`
         : `<div class="hero-muscles">${groups.map((g) => `<span class="mrec ${recState(rec, g)}">${muscleBadge(g, 30)}</span>`).join('')}</div>`}
-      ${busy.length ? `<div class="rec-note ${busy.some((g) => recState(rec, g) === 'tired') ? 'tired' : ''}">${ic('history')}<span>${cd ? 'Jambes encore fatiguées : garde une allure facile aujourd\'hui, ou choisis une autre séance.' : `${groupsTxt(busy)} encore en récupération : vas-y plus doucement, ou choisis une autre séance.`}</span></div>` : ''}
+      ${busy.length ? `<div class="rec-note tired">${ic('history')}<span>${cd ? 'Jambes encore fatiguées : garde une allure facile aujourd\'hui, ou choisis une autre séance.' : `${groupsTxt(busy)} travaillés il y a peu : vas-y plus doucement, ou choisis une autre séance.`}</span></div>` : ''}
       ${!cd && !sessionToday && cycleRough(today) && !mamaSoft(today) ? `<div class="soft-offer">${ic('heart')}<span class="grow">Journée difficile notée. La version douce garde le rythme : une série de moins, charges gardées.</span><button class="tinted" data-action="start-soft" data-tpl="${nx.id}">Version douce</button></div>` : ''}
       ${careHeroNote(nx, today)}
       ${!cd ? periodHero(today) : ''}

@@ -1,5 +1,5 @@
 import { CloudError, cloudFetch, cloudGet, cloudPut, cloudRpc, cloudState, cloudUser } from './cloud.ts';
-import { APP_VERSION, DATA_V, KEY, S, defaults, hydrate, save, setS } from './core.ts';
+import { APP_VERSION, DATA_V, KEY, S, convertData, defaults, hydrate, save, setS } from './core.ts';
 import { merge3, same } from './merge.ts';
 import { PDB, PHOTOS, loadPhotos } from './progress.ts';
 
@@ -179,7 +179,11 @@ async function syncOnce() {
     // sans accord pour le cycle, ni ici ni sur le compte : il reste hors de la fusion (et sur ce téléphone)
     const consent = local.settings?.healthCloud === true || online.settings?.healthCloud === true;
     const noCy = (d) => { if (!d || consent) return d; const c = { ...d }; delete c.cycle; return c; };
-    merged = merge3(noCy(base?.data), noCy(local), noCy(online), base ? 'local' : 'remote');
+    // v0.9.70 : les trois versions dans la même unité avant de les réunir (sinon des kg et des lb se mélangent)
+    const uOf = (d) => (d?.settings?.unit === 'lb' ? 'lb' : 'kg');
+    const unit = merge3(base ? uOf(base.data) : undefined, uOf(local), uOf(online), base ? 'local' : 'remote');
+    const inUnit = (d) => { if (!d || uOf(d) === unit) return d; const c = JSON.parse(JSON.stringify(d)); convertData(c, unit); return c; };
+    merged = merge3(noCy(inUnit(base?.data)), noCy(inUnit(local)), noCy(inUnit(online)), base ? 'local' : 'remote');
     if (!consent && local.cycle !== undefined) merged.cycle = local.cycle;
     if (!same(merged, local)) {
       if (DATA_V !== v0) { backupSoon(1500); return false; }   // modifié pendant l'échange : on recommence dans un instant

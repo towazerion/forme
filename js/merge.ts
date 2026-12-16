@@ -82,8 +82,17 @@ function mergeObj(base, local, remote, prefer: Side, path: string) {
     const r = oneSide(inB, inB ? base[k] : undefined, inL ? local[k] : remote[k]);
     if (r.keep) out[k] = r.v;
   }
+  // v0.9.70 · la progression d'un exercice (charge, reps, échecs, fourchette) se prend d'un seul côté :
+  // champ par champ, on pourrait garder la charge d'un appareil et les reps de l'autre, une prescription jamais donnée
+  if (PROG_PATH.test(path)) {
+    const moved = (o) => PROG.some((f) => !same(base?.[f], o[f]));
+    const mL = moved(local), mR = moved(remote), src = mL && mR ? (prefer === 'local' ? local : remote) : mR ? remote : local;
+    for (const f of PROG) { if (src[f] === undefined) delete out[f]; else out[f] = src[f]; }
+  }
   return out;
 }
+const PROG = ['w', 'reps', 'min', 'max', 'fails', 'limit'];
+const PROG_PATH = /^(templates\.exercises|library\.[^.]+)$/;
 
 function mergeList(base, local: any[], remote: any[], key: string, prefer: Side, path: string) {
   const id = (x) => String(x[key]);
