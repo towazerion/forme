@@ -3027,3 +3027,11 @@ details > summary .chev { transition: transform .3s var(--ease); }
   .ob-step b { width: 72px; font-size: 20px; } .ob-step .icon { width: 32px; min-height: 32px; }
   .ob-chips.center .chip, .ob-chips.center button { font-size: 12px; padding-left: 3px; padding-right: 3px; }
 }
+
+/* Sélecteur de valeur : chiffre modifiable au clavier, crans au choix (charge en séance) */
+.step-val { cursor: text; }
+.step-in { width: 4.6ch; max-width: 100%; border: 0; padding: 2px 0; margin: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: center; border-radius: 14px; border-bottom: 2px dashed var(--hair); font-variant-numeric: tabular-nums; }
+.step-in:focus { outline: none; border-bottom-color: var(--a1, currentColor); background: var(--fill); }
+.step-sizes { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: -6px 0 6px; }
+.step-sizes .row { gap: 8px; justify-content: center; flex-wrap: wrap; }
+.step-tip { text-align: center; margin: 4px 0 14px; }

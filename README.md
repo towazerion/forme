@@ -41,6 +41,7 @@ L'app dit quoi faire, l'utilisateur valide. Pendant l'entraînement, on ne saisi
 - Première fois sur un exercice avec charge : l'app suggère une charge de départ prudente (fraction du poids de corps selon le mouvement, le matériel et le niveau ; haltères : par main), à ajuster. Les exercices au poids du corps n'en demandent pas.
 - Un exercice à la fois. En haut, ce qui sert à chaque série : l'objectif, le gros bouton, les issues. Échauffement, disques, « la dernière fois » et « remplacer » sont dans une ligne « Détails » qui les résume (l'échauffement restant s'affiche en orange). Les issues sont écrites en toutes lettres : « Tout fait », « Trop facile », « Raté », « Passer ».
 - « Série n terminée » lance le repos. « Annuler la dernière série » corrige un appui de trop.
+- Changer la charge en pleine séance : toucher la charge ouvre le réglage. « − » et « + » avancent du cran choisi (0,5 · 1 · 2,5 · 5 kg ; 1 · 2,5 · 5 · 10 lb), et toucher le chiffre permet de taper la valeur exacte (27,5 ou 31,3). Une valeur hors limites est ramenée dans les bornes, avec un message.
 - Minuteur de repos : un fil de progression, « −15 » et « +15 » secondes, « Passer » ; bip et vibration sur les 3 dernières secondes.
 - Échauffement calculé avant le 1er exercice lourd et le 1er exercice de chaque gros muscle (2 à 3 séries légères à cocher, hors progression).
 - Disques : pour un exercice à la barre ou une machine à disques, l'app dessine les disques à mettre de chaque côté. Le type de charge se règle avec « disques » sous la charge (deviné d'après le nom sinon).

@@ -485,11 +485,12 @@ export const ACTIONS = {
   },
   'set-w': (el) => {
     const it = curItem(el);
-    if (it.bw) return openStepper({   // v0.9.39 : lest (+) ou assistance (−) sur un exercice au poids du corps
+    const steps = U() === 'lb' ? [1, 2.5, 5, 10] : [0.5, 1, 2.5, 5];   // crans de − et + ; la valeur exacte se tape aussi
+    if (it.bw) return openStepper({ steps,   // v0.9.39 : lest (+) ou assistance (−) sur un exercice au poids du corps
       title: it.name, sub: 'Lest : charge ajoutée (ceinture, gilet). Assistance : en négatif (machine, élastique). 0 = poids du corps seul.', value: it.w || 0, step: it.inc || 2.5, min: -100, max: 200, unit: U(),
       onOk: (v) => { it.w = round1(v) || null; save(); render(); },
     });
-    openStepper({
+    openStepper({ steps,
       title: it.name, sub: it.w == null ? 'Première fois : la charge proposée laisse 2 à 3 reps en réserve. Ajuste si besoin.' : 'Charge utilisée', value: it.w ?? suggestWeight(it.name) ?? 10, step: it.inc || 1, min: 0, max: 400, unit: U(),
       onOk: (v) => { it.w = round1(v); save(); render(); },
     });
@@ -593,7 +594,15 @@ export const ACTIONS = {
 
   'weigh-day': (el) => { UI.weighDay = el.dataset.d; document.querySelectorAll<HTMLInputElement>('[data-action="weigh-day"]').forEach((c) => c.classList.toggle('on', c === el)); const w = S.weights.find((x) => x.date === UI.weighDay); if (w) { SH.value = w.kg; renderStep(true); } },
   step: (el) => { SH.value = round1(Math.min(SH.max, Math.max(SH.min, SH.value + +el.dataset.d * SH.step))); renderStep(true); },
-  'sheet-ok': () => { const fn = SH.onOk; closeSheet(); fn?.(SH.value); },
+  'step-size': (el) => { SH.step = +el.dataset.s; document.querySelectorAll('[data-action="step-size"]').forEach((c) => c.classList.toggle('on', c === el)); buzz(6); },
+  'sheet-ok': () => {
+    // valeur tapée au clavier : bornée, au dixième près ; une saisie vide ou illisible garde la dernière valeur valide
+    const typed = num(($('#step-val') as HTMLInputElement | null)?.value);
+    if (typed != null) SH.value = typed;
+    const v = round1(Math.min(SH.max, Math.max(SH.min, SH.value)));
+    if (typed != null && v !== typed) toast(`Valeur ramenée à ${kg(v)} ${SH.unit}`.trim());
+    const fn = SH.onOk; closeSheet(); fn?.(v);
+  },
   'sheet-close': () => closeSheet(),
   'timer-add': (el) => shiftTimer(+el.dataset.sec),
   'timer-stop': () => stopTimer(),
@@ -860,6 +869,7 @@ export function boot() {
     if (ev.target.id === 'meal-q') $('#meal-list').innerHTML = mealListHTML(ev.target.value);
     if (ev.target.id === 'ex-q') $('#ex-list').innerHTML = exListHTML(ev.target.value);
     if (ev.target.id === 'portion-g') typePortionGrams(ev.target.value);
+    if (ev.target.id === 'step-val') { const v = num(ev.target.value); if (v != null) SH.value = v; }   // − et + repartent de la valeur tapée
     if (ev.target.id === 'cd-km' && S.active?.kind === 'cardio') { const v = num(ev.target.value); S.active.km = v != null && v > 0 && v < 300 ? v : null; save(); }
     if (ev.target.id === 'act-own' && UI.act) {
       UI.act.own = Math.min(3000, Math.max(0, num(ev.target.value) || 0));
@@ -985,7 +995,9 @@ export function boot() {
     const fn = backTarget();
     if (fn) { fn(); setTimeout(syncBack, 0); }
   });
+  document.addEventListener('focusin', (e: Ev) => { if (e.target.id === 'step-val') e.target.select(); });   // taper remplace la valeur
   document.addEventListener('keydown', (e: Ev) => {
+    if (e.key === 'Enter' && e.target.id === 'step-val') { e.preventDefault(); (ACTIONS['sheet-ok'] as () => void)(); return; }
     if (e.key !== 'Escape') return;
     if (!$('#sheet').hidden) closeSheet(); else if ($('#celebrate')) closeCeleb();
   });

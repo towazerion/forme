@@ -114,15 +114,21 @@ export const bar = (value, goal) => `<div class="bar"><i style="width:${goal ? M
 
 /** Feuille du bas avec un sélecteur − valeur + */
 export const SH = { value: 0, step: 1, min: 0, max: 999, unit: '', onOk: null };
-export function openStepper({ title, sub = '', value, step = 1, min = 0, max = 999, unit = '', ok = 'Valider', onOk, extra = '' }) {
+/* La valeur se règle avec − et +, ou se tape directement (toucher le chiffre ouvre le clavier).
+   steps : tailles de cran proposées pour − et + (ex. charges : 0,5 · 1 · 2,5 · 5). */
+export function openStepper({ title, sub = '', value, step = 1, min = 0, max = 999, unit = '', ok = 'Valider', onOk, extra = '', steps = null as number[] | null }) {
   Object.assign(SH, { value, step, min, max, unit, onOk });
+  const sizes = steps ? [...new Set([...steps, step])].sort((a, b) => a - b) : null;
+  const dec = step < 1 || !!sizes;
   $('#sheet-title').textContent = title;
   $('#sheet-body').innerHTML = `${sub ? `<p class="muted" style="margin:6px 0 0">${esc(sub)}</p>` : ''}
     <div class="stepper">
       <button class="step-btn" data-action="step" data-d="-1" aria-label="Moins">${ic('minus')}</button>
-      <div class="step-val"><span id="step-val"></span><small>${esc(unit)}</small></div>
+      <label class="step-val"><input id="step-val" class="step-in" type="text" inputmode="${dec ? 'decimal' : 'numeric'}" enterkeyhint="done" autocomplete="off" aria-label="Valeur en ${esc(unit)}, modifiable au clavier"><small>${esc(unit)}</small></label>
       <button class="step-btn" data-action="step" data-d="1" aria-label="Plus">${ic('plus')}</button>
     </div>
+    ${sizes ? `<div class="step-sizes"><span class="small muted">Cran de − et +</span><div class="row">${sizes.map((x) => `<button class="chip ${x === step ? 'on' : ''}" data-action="step-size" data-s="${x}">${kg(x)}</button>`).join('')}</div></div>` : ''}
+    <p class="small muted step-tip">Touche le chiffre pour taper la valeur exacte.</p>
     ${extra}
     <button class="primary block big" data-action="sheet-ok">${esc(ok)}</button>
     <button class="plain block" data-action="sheet-close" style="margin-top:6px">Annuler</button>`;
@@ -131,7 +137,7 @@ export function openStepper({ title, sub = '', value, step = 1, min = 0, max = 9
 }
 export function renderStep(bump = false) {
   const el = $('#step-val');
-  el.textContent = SH.step < 1 ? kg(SH.value) : String(SH.value);
+  el.value = Number.isInteger(SH.value) ? String(SH.value) : kg(SH.value);
   if (bump) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
 }
 export function openChoices(title, items) {
