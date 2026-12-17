@@ -11,37 +11,74 @@ import type { Ev } from './types.ts';
    ========================================================= */
 
 export let audio;
-export function beep(freq = 880, dur = 0.15, vol = 0.25) {
-  if (!S.settings.sound) return;
+/** Contexte audio prêt (créé et réveillé pendant un appui, sinon le téléphone le garde muet). */
+export function audioOn() {
+  if (!S.settings.sound) return null;
   try {
     audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-    const o = audio.createOscillator(), g = audio.createGain();
+    if (audio.state === 'suspended') audio.resume?.().catch?.(() => {});
+    return audio;
+  } catch (e) { return null; }
+}
+/** Un bip, tout de suite ou dans « delay » secondes. Le retard est confié à l'horloge audio, pas à JavaScript :
+    il sonne aussi quand l'app est cachée et que le téléphone ralentit les minuteurs de la page. */
+export function beep(freq = 880, dur = 0.15, vol = 0.25, delay = 0) {
+  const ac = audioOn();
+  if (!ac) return null;
+  try {
+    const o = ac.createOscillator(), g = ac.createGain(), t0 = ac.currentTime + Math.max(0, delay);
     o.frequency.value = freq; o.type = 'sine';
-    g.gain.setValueAtTime(vol, audio.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + dur);
-    o.connect(g).connect(audio.destination);
-    o.start(); o.stop(audio.currentTime + dur);
-  } catch (e) { /* pas de son */ }
+    g.gain.setValueAtTime(vol, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    o.connect(g).connect(ac.destination);
+    o.start(t0); o.stop(t0 + dur);
+    return o;
+  } catch (e) { return null; }
+}
+/* v0.9.75 · app cachée pendant un repos : les bips de fin (3, 2, 1 puis le double bip) sont programmés d'avance
+   sur l'horloge audio. Au retour, ceux qui n'ont pas encore sonné sont annulés et le minuteur reprend la main. */
+export const BG = { notes: [] as any[], end: 0 };
+export function scheduleRestBeeps() {
+  cancelRestBeeps();
+  if (!T.on || !S.settings.sound) return;
+  const left = (T.end - Date.now()) / 1000;
+  if (left <= 0.3) return;
+  const at = (d, f, dur, vol) => { if (d >= 0) { const o = beep(f, dur, vol, d); if (o) BG.notes.push(o); } };
+  for (const s of [3, 2, 1]) at(left - s, 660, 0.08, 0.15);
+  at(left, 1000, 0.2, 0.3); at(left + 0.22, 1300, 0.4, 0.3);
+  if (BG.notes.length) BG.end = T.end;
+}
+export function cancelRestBeeps() {
+  for (const o of BG.notes) { try { o.stop(); } catch (e) { /* déjà joué */ } }
+  BG.notes = [];
 }
 export const buzz = (p) => { try { navigator.vibrate?.(p); } catch (e) { /* ignoré */ } };
 
 export const T = { on: false, end: 0, total: 0, label: '', lastSec: null };
 
-export function startRest(sec, label) { Object.assign(T, { on: true, end: Date.now() + sec * 1000, total: sec * 1000, label, lastSec: null }); updateTimer(); }
+export function startRest(sec, label) { audioOn(); BG.end = 0; Object.assign(T, { on: true, end: Date.now() + sec * 1000, total: sec * 1000, label, lastSec: null }); updateTimer(); }
 /** ± 15 s : la barre de progression suit (le total change avec la fin). */
-export function shiftTimer(sec) { if (!T.on) return; T.end += sec * 1000; T.total = Math.max(1000, T.total + sec * 1000); buzz(8); updateTimer(); }
-export function stopTimer() { T.on = false; updateTimer(); }
+export function shiftTimer(sec) {
+  if (!T.on) return;
+  T.end += sec * 1000; T.total = Math.max(1000, T.total + sec * 1000); buzz(8);
+  if (BG.notes.length) scheduleRestBeeps();   // v0.9.75 : des bips déjà programmés suivent la nouvelle fin
+  updateTimer();
+}
+export function stopTimer() { T.on = false; cancelRestBeeps(); updateTimer(); }
 
 export function updateTimer() {
   const el = $('#timerbar');
   if (!T.on) { el.hidden = true; document.body.classList.remove('has-timer'); return; }
   const left = Math.ceil((T.end - Date.now()) / 1000);
   if (left <= 0) {
-    // Si l'app était cachée trop longtemps, on ne sonne pas en retard au retour.
+    // Si l'app était cachée trop longtemps, on ne sonne pas en retard au retour ; ni deux fois si le bip a déjà sonné caché.
+    const rang = BG.end === T.end;
     if (document.visibilityState === 'visible' && left > -5) {
-      beep(1000, 0.2); setTimeout(() => beep(1300, 0.4), 220); buzz([200, 100, 200]);
+      if (!rang) { beep(1000, 0.2); beep(1300, 0.4, 0.25, 0.22); }
+      buzz([200, 100, 200]);
       toast('Repos terminé : série suivante');
     }
+    BG.end = 0;
     stopTimer();
     return;
   }
@@ -71,9 +108,12 @@ document.addEventListener('visibilitychange', () => {
   clearTimeout(bgTimer);
   if (document.visibilityState === 'visible') {
     if (S.active) keepAwake(true);
+    // les bips programmés qui n'ont pas encore sonné sont annulés : le minuteur de l'écran reprend
+    if (BG.notes.length && T.end - Date.now() > 300) { cancelRestBeeps(); BG.end = 0; } else BG.notes = [];
     updateTimer();
     return;
   }
+  scheduleRestBeeps();
   if (T.on && S.settings.notif && 'Notification' in window && Notification.permission === 'granted') {
     bgTimer = setTimeout(() => {
       navigator.serviceWorker?.ready.then((reg) => reg.showNotification('Repos terminé', {

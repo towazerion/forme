@@ -304,6 +304,11 @@ Après chaque mise à jour de `supabase/schema.sql`, le rejouer en entier dans S
 - **Programme** : « Autre séance » propose aussi « Modifier mon programme », qui ouvre directement le programme dans Profil.
 - **Restent à décider ou à faire** : notifications push (il faut un service d'envoi côté serveur), fil public modéré (charge légale pour une petite équipe), import Strong/Hevy, ceinture cardio, anglais.
 
+### Bip de fin de repos, app cachée (v0.9.75)
+- Quand l'app passe en arrière-plan pendant un repos, le décompte (3, 2, 1) et le double bip de fin sont programmés sur l'horloge audio du téléphone (`scheduleRestBeeps`, `js/ui.ts`) : ils sonnent à l'heure même si la page est ralentie. Un +15/−15 replace les bips en attente ; au retour, ceux qui n'ont pas sonné sont annulés et le minuteur reprend, sans double bip.
+- Le contexte audio est réveillé dès le début du repos (pendant l'appui « Série terminée »), sinon le téléphone le garde muet.
+- Limite : sur iPhone, un téléphone verrouillé ou une autre app au premier plan peut couper le son d'une app web ; la notification « Repos terminé » reste le relais.
+
 ### Sécurité serveur (v0.9.74)
 À appliquer en rejouant `supabase/schema.sql` en entier dans l'éditeur SQL de Supabase.
 - **Profils** : seules les colonnes d'affichage se lisent ; le parrain, la majorité déclarée et la suspension par la modération restent côté serveur. L'app lit sa propre majorité par `i_am_adult()`.

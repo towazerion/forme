@@ -3042,6 +3042,31 @@ atest('suppression du compte : un listage de photos en échec arrête tout ; ma 
   cloudReset();
 });
 
+console.log('\nBip de fin de repos (v0.9.75)');
+test('app cachée : les bips de fin sont programmés sur l\'horloge audio, puis annulés au retour', () => {
+  const played = [];
+  ctx.AudioContext = class { constructor() { this.currentTime = 100; this.state = 'running'; this.destination = {}; }
+    createGain() { return { gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect: (d) => d }; }
+    createOscillator() { const o = { frequency: {}, connect: (g) => g, start: (t) => { o.t = t; played.push(o); }, stop: (t) => { if (t === undefined) o.cut = true; } }; return o; } };
+  T.S.settings.sound = true;
+  T.startRest(90, 'Série 2/3 ensuite');
+  T.scheduleRestBeeps();
+  const at = played.map((o) => Math.round(o.t - 100));
+  expect([at.length, at.slice(0, 3), at.slice(3)], [5, [87, 88, 89], [90, 90]], 'décompte puis double bip :');
+  // ± 15 s pendant que des bips attendent : ils sont replacés sur la nouvelle fin, les anciens annulés
+  const old = [...played]; played.length = 0;
+  T.shiftTimer(15);
+  expect([old.every((o) => o.cut), played.map((o) => Math.round(o.t - 100))], [true, [102, 103, 104, 105, 105]], '+15 :');
+  played.length = 0; T.shiftTimer(-15); T.shiftTimer(-15);
+  expect(played.slice(-5).map((o) => Math.round(o.t - 100)), [72, 73, 74, 75, 75], '−15 −15 :');
+  played.length = 0;
+  T.cancelRestBeeps();
+  expect([T.BG.notes.length], [0], 'annulés au retour :');
+  T.S.settings.sound = false; played.length = 0; T.scheduleRestBeeps();
+  expect(played.length, 0, 'son coupé : rien :');
+  T.stopTimer(); delete ctx.AudioContext;
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;
