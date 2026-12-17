@@ -532,6 +532,17 @@ test('Nutrition : une ligne par repas, sans croix de suppression ; une seule car
   if (!html.includes('class="meal-row"') || html.includes('meal-del') || html.includes('7 derniers jours') || !html.includes('Riz &lt;b&gt;')) throw new Error('lignes de repas');
   if (!html.includes('/ 7 cette semaine')) throw new Error('suivi de la semaine absent');
 });
+test('Nutrition (v0.9.81) : « Ajouter un repas » seul en gros bouton, le sport en bande sous les repas', () => {
+  T.S.meals = { [today]: [{ id: 'm1', name: 'Riz', kcal: 260, p: 5, slot: 'Déjeuner' }] };
+  T.S.activities = {};
+  let html = T.VIEWS.food();
+  if (html.includes('act-btn') || !html.includes('food-add') || !html.includes('act-strip empty') || html.includes('ring-act')) throw new Error('sans sport');
+  if (html.indexOf('food-add') > html.indexOf('meal-groups') || html.indexOf('act-strip') < html.indexOf('meal-groups')) throw new Error('ordre bouton / repas / sport');
+  T.S.activities = { [today]: [{ id: 'a1', sport: 'foot', name: 'Football <i>', min: 60, int: 'mid', kcal: 540 }] };
+  html = T.VIEWS.food();
+  if (!html.includes('dont 540 sport') || !html.includes('data-action="act-edit"') || !html.includes('Football &lt;i&gt;') || html.includes('act-strip empty')) throw new Error('avec sport');
+  T.S.activities = {};
+});
 test('Réglages : résumé d\'un exercice, un seul déplié à la fois, objectif bien nommé', () => {
   expect(T.xSummary({ sets: 3, min: 6, reps: 8, max: 10, w: 52.5, rest: 120 }), '3 × 6-10 reps · 52,5 kg · repos 120 s');
   expect(T.xSummary({ sets: 2, min: 12, reps: 12, max: 12, w: null, rest: 60 }), '2 × 12 reps · repos 60 s');

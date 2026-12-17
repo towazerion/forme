@@ -1828,12 +1828,21 @@ button.ob-tpl { width: 100%; min-height: 0; background: none; box-shadow: none; 
 /* =========================================================
    Activités en plus du programme (Nutrition › Sport)
    ========================================================= */
-.food-acts { display: flex; gap: 8px; margin-top: 16px; }
-.food-acts .primary { flex: 1; justify-content: center; }
-.food-acts .act-btn { flex: none; padding: 0 16px; }
-.act-line { display: flex; align-items: center; gap: 6px; margin-top: 12px; }
-.act-line .ic { width: 15px; height: 15px; margin: 0; color: var(--blue); flex: none; }
-.act-kcal { color: var(--green-ink); }
+/* v0.9.81 · « Ajouter un repas » seul sur toute la largeur ; le sport passe dans une bande discrète sous les repas */
+.food-add { display: flex; width: 100%; justify-content: center; margin-top: 16px; }
+.ring .ring-act { margin-top: 2px; font-size: 0.625rem; font-weight: 650; color: var(--green-ink); }
+.act-strip { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 4px 4px 4px 12px; border-radius: var(--r-md); background: rgba(52, 199, 89, .1); }
+.act-strip > .ic { width: 18px; height: 18px; margin: 0; flex: none; color: var(--green-ink); }
+.act-strip.empty { background: var(--fill-2); }
+.act-strip.empty > .ic { color: var(--faint); }
+.act-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 6px 0; text-align: left; background: none; box-shadow: none; border-radius: 0; font-weight: 500; font-size: 0.875rem; line-height: 1.3; color: var(--text); }
+.act-row + .act-row { border-top: 1px solid var(--hair); }
+.act-row b { font-weight: 650; }
+.act-add { flex: none; display: flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 12px; background: none; box-shadow: none; color: var(--green-ink); font-weight: 650; font-size: 0.875rem; }
+.act-add .ic { width: 15px; height: 15px; margin: 0; }
+.act-kcal { color: var(--green-ink); font-size: 1rem; font-weight: 720; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.act-kcal small { margin-left: 3px; font-size: 0.75rem; font-weight: 600; color: var(--muted); }
+html.dark .act-strip > .ic, html.dark .act-add, html.dark .act-kcal, html.dark .ring .ring-act { color: #30d158; }
 .act-sheet { padding-top: 8px; }
 .act-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .act-sport { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-height: 66px; padding: 8px 4px; border-radius: 16px;

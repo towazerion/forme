@@ -309,13 +309,14 @@ export function saveActivity() {
   else toast(`${rec.name} : objectif du jour ${kcalGoalOf(k).toLocaleString('fr-FR')} kcal`);
   if (counted) { setTimeout(() => streakAfter(before.n), 2600); checkChallenges(); }   // laisse le temps de lire le premier message
 }
+/** Sport en plus du programme : une bande discrète sous les repas, « Ajouter un repas » reste le seul gros bouton. */
 export function activitiesBlock(day) {
   const acts = actsOf(day);
-  if (!acts.length) return '';
-  return `<div class="meal-group act-group"><div class="meal-group-head"><b>Activités en plus</b><span>+${actKcalOf(day)} kcal</span>
-      <button class="icon" data-action="act-add" aria-label="Ajouter une activité">${ic('plus')}</button></div>
-    ${acts.map((a) => `<button class="meal-row" data-action="act-edit" data-id="${a.id}" aria-label="${esc(a.name)}, ${a.kcal} kcal : modifier ou supprimer"><span class="grow"><b>${esc(a.name)}</b><br><span class="small muted">${fmtActMin(a.min)}${a.own ? ' · chiffre de la montre' : ` · ${(INTENSITY[a.int]?.name || 'Normal').toLowerCase()}`}</span></span>
-      <span class="meal-kcal act-kcal">+${a.kcal}<small>kcal</small></span>${ic('chevR', 'chev')}</button>`).join('')}</div>`;
+  const add = `<button class="act-add" data-action="act-add" aria-label="Ajouter une activité sportive en plus du programme">${ic('plus')}Sport</button>`;
+  if (!acts.length) return `<div class="act-strip empty">${ic('activity')}<span class="grow small muted">Du sport en plus ?</span>${add}</div>`;
+  return `<div class="act-strip">${ic('activity')}<div class="grow">
+    ${acts.map((a) => `<button class="act-row" data-action="act-edit" data-id="${a.id}" aria-label="${esc(a.name)}, ${a.kcal} kcal : modifier ou supprimer"><span class="grow"><b>${esc(a.name)}</b> · ${fmtActMin(a.min)}<br><span class="small muted">${a.own ? 'chiffre de la montre' : (INTENSITY[a.int]?.name || 'Normal').toLowerCase()}</span></span>
+      <span class="act-kcal">+${a.kcal}<small>kcal</small></span></button>`).join('')}</div>${add}</div>`;
 }
 
 export function snacksCard(v) {
@@ -357,7 +358,7 @@ VIEWS.food = () => {
     <div class="row nowrap" style="gap:16px">
       <div class="ring ${kc >= goal ? 'full' : ''}"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="${R}" class="ring-bg"/>
         <circle cx="60" cy="60" r="${R}" class="ring-fg ${pf.kPct !== kPct ? 'anim' : ''}" style="stroke-dasharray:${C};stroke-dashoffset:${C * (1 - kPct / 100)};--from:${C * (1 - pf.kPct / 100)}"/></svg>
-        <div><b ${pf.kc !== kc ? `data-from="${pf.kc}"` : ''}>${kc}</b><small>/ ${goal} kcal</small></div></div>
+        <div><b ${pf.kc !== kc ? `data-from="${pf.kc}"` : ''}>${kc}</b><small>/ ${goal} kcal</small>${extra ? `<small class="ring-act">dont ${extra} sport</small>` : ''}</div></div>
       <div class="grow">
         <div class="sub">Reste à manger</div>
         <div class="metric"><span ${pf.kc !== kc ? `data-from="${Math.max(0, goal - pf.kc)}"` : ''}>${Math.max(0, goal - kc)}</span><small>kcal</small></div>
@@ -366,12 +367,7 @@ VIEWS.food = () => {
         ${meals.some((m) => m.c != null) ? `<div class="macro-line"><span><i class="mdot c"></i>Gluc. <b>${carbOf(day)}</b> g</span><span><i class="mdot f"></i>Lip. <b>${fatOf(day)}</b> g</span></div>` : ''}
       </div>
     </div>
-    ${extra ? `<p class="small muted act-line">${ic('activity')}<span>Objectif du jour : ${(goal - extra).toLocaleString('fr-FR')} + <b>${extra}</b> kcal d'activité</span></p>` : ''}
-    <div class="food-acts">
-      <button class="primary big with-ic grow" data-action="meal-add">${ic('plus')}Ajouter un repas</button>
-      <button class="tinted big with-ic act-btn" data-action="act-add" aria-label="Ajouter une activité sportive en plus du programme">${ic('activity')}Sport</button>
-    </div>
-    ${activitiesBlock(day)}
+    <button class="primary big with-ic food-add" data-action="meal-add">${ic('plus')}Ajouter un repas</button>
     ${meals.length ? `<div class="meal-groups">${[...SLOTS, ''].map((slot) => {
       const ms = meals.filter((m) => (SLOTS.includes(m.slot) ? m.slot : '') === slot);
       if (!ms.length) return '';
@@ -380,6 +376,7 @@ VIEWS.food = () => {
         ${ms.map((m) => `<button class="meal-row" data-action="meal-edit" data-id="${m.id}" aria-label="${esc(m.name)}, ${m.kcal} kcal : modifier ou supprimer"><span class="grow"><b>${esc(m.name)}</b>${mealQty(m) ? ` <span class="pill">${mealQty(m)}</span>` : ''}${m.p ? `<br><span class="small muted">${m.p} g de protéines</span>` : ''}</span>
           <span class="meal-kcal">${m.kcal}<small>kcal</small></span>${ic('chevR', 'chev')}</button>`).join('')}</div>`;
     }).join('')}</div>` : ''}
+    ${activitiesBlock(day)}
     <div class="quick-rate"><span class="small muted">Sans tout noter, ta journée${!v && status ? ` <span class="nowrap-txt">(repas : ${{ ok: 'atteint', mid: 'presque', no: 'non atteint' }[status] || ''})</span>` : ''} :</span>
       <div class="seg mini">${opt('ok', 'Atteint', 'check')}${opt('mid', 'Presque', 'minus')}${opt('no', 'Non', 'x')}</div></div>
     ${(GOALS[S.settings.goal] || GOALS.muscle).dir > 0 ? `<button class="snack-btn ${v === 'mid' || v === 'no' || status === 'mid' ? 'need' : ''}" data-action="snacks-open">${ic('bulb')}<span class="grow">${v === 'mid' || v === 'no' || status === 'mid' ? 'Il te manque des calories ? Idées de collations' : 'Idées de collations pour atteindre tes calories'}</span>${ic('chevR', 'chev')}</button>`
