@@ -3120,11 +3120,30 @@ atest('photos du fil : celles dont la séance a disparu sont retirées, les réc
 
 console.log('\nProfil (v0.9.77)');
 test('la vitrine se choisit dans « Modifier le profil », plus de carte à part dans Profil', () => {
-  T.S.settings.badgesWon = ['first'];
+  T.S.sessions = [...Array(12)].map((_, i) => ({ id: 's' + i, date: day(i * 2), name: 'Push', results: [] }));
+  T.S.settings.badgesWon = [];
   const st = T.VIEWS.settings();
   expect([st.includes('p-show'), st.includes('data-action="prof-edit"')], [false, true]);
   const pe = T.profileEditHTML({ name: 'Léa', bio: '', av: '', photo: '', showGoal: false, showcase: [] });
-  expect([pe.includes('id="pe-badges"'), /Ma vitrine · 0\/3 badges/.test(pe)], [true, true]);
+  expect([pe.includes('id="pe-badges"'), /Ma vitrine · 0\/3/.test(pe), (pe.match(/slot-empty/g) || []).length], [true, true, 3]);
+  // v0.9.78 : 3 emplacements dans l'ordre choisi, numéros sur les badges gagnés, retirer depuis un emplacement
+  const ok = T.showcaseChoices().map((b) => b.id);
+  expect(ok.length >= 2, true, 'badges gagnés pour le test :'); {
+    T.UI.pe = { name: 'Léa', bio: '', av: '', photo: '', showGoal: false, showcase: [ok[1], ok[0]] };
+    const h = T.peShowcaseHTML(T.UI.pe);
+    expect([(h.match(/class="slot"/g) || []).length, (h.match(/slot-empty/g) || []).length, h.indexOf(`data-id="${ok[1]}"`) < h.indexOf(`data-id="${ok[0]}"`), /pe-n" aria-hidden="true">2</.test(h)], [2, 1, true, true]);
+  }
+});
+
+console.log('\nBilan (v0.9.78)');
+test('bilan : Semaine ↔ Mois, carte repérable pour le changement sur place ; même onglet = rien', () => {
+  T.UI.recap = 'week';
+  expect([T.recapCard().startsWith('<div class="card recap-card">'), /recap-head[\s\S]*recap-seg/.test(T.recapCard())], [true, true]);
+  T.ACTIONS.recap({ dataset: { k: 'month' } });
+  expect([T.UI.recap, T.recapCard().includes('data-k="month" aria-pressed="true"')], ['month', true]);
+  T.ACTIONS.recap({ dataset: { k: 'month' } });
+  expect(T.UI.recap, 'month');
+  T.UI.recap = null;
 });
 
 (async () => {

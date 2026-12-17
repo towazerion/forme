@@ -152,6 +152,25 @@ function peAvatar(pe) {
   if (pe.av === 'lumi') return `<span class="am-av lumi xl" aria-hidden="true">${lumi('happy', 110)}</span>`;
   return `<span class="am-av me xl" aria-hidden="true">${esc(((pe.name || '?').trim()[0] || '?').toUpperCase())}</span>`;
 }
+/** v0.9.78 · « Ma vitrine » dans Modifier le profil : les 3 emplacements, dans l'ordre (toucher un badge le retire),
+    puis les badges gagnés (toucher pour l'ajouter ; ceux déjà en vitrine portent leur numéro). */
+export function peShowcaseHTML(pe, choices = showcaseChoices()) {
+  const chosen = showcaseOf(pe.showcase).map((id) => BADGES.find((b) => b.id === id)).filter(Boolean);
+  const slots = [0, 1, 2].map((i) => {
+    const b = chosen[i];
+    return b ? `<button class="slot" data-action="pe-badge" data-id="${b.id}" aria-label="Retirer ${esc(b.name)} de ma vitrine"><span class="bi">${ic(b.ic)}</span>${esc(b.name)}<i class="slot-x" aria-hidden="true">${ic('x')}</i></button>`
+      : `<div class="pick slot-empty" aria-hidden="true"><span class="bi">${ic('plus')}</span>Libre</div>`;
+  }).join('');
+  const grid = choices.map((b) => {
+    const n = pe.showcase.indexOf(b.id);
+    return `<button class="${n >= 0 ? 'sel' : ''}" data-action="pe-badge" data-id="${b.id}" aria-pressed="${n >= 0}"><span class="bi">${ic(b.ic)}</span>${esc(b.name)}${n >= 0 ? `<i class="pe-n" aria-hidden="true">${n + 1}</i>` : ''}</button>`;
+  }).join('');
+  return `<div class="section-label" id="pe-badges">Ma vitrine · ${chosen.length}/3</div>
+    <div class="card p-show pe-show"><div class="p-badges">${slots}</div>
+      <p class="small muted pe-show-tip">${chosen.length ? 'Touche un badge de ta vitrine pour le retirer.' : 'Choisis jusqu\'à 3 badges dans la liste : ils s\'affichent sur ton profil, dans cet ordre.'}</p></div>
+    ${choices.length ? `<div class="section-label">Tes badges gagnés</div><div class="p-badges">${grid}</div>`
+      : '<p class="small muted">Tes badges gagnés apparaîtront ici. Les badges de tonnage restent privés.</p>'}`;
+}
 export function profileEditHTML(pe = UI.pe) {
   const G = GOALS[profileOf().goal] || GOALS.muscle, choices = showcaseChoices();
   const opt = (v, l) => `<button class="${pe.av === v ? 'tinted' : 'plain'} mini" data-action="pe-av" data-v="${v}" aria-pressed="${pe.av === v}">${l}</button>`;
@@ -161,9 +180,7 @@ export function profileEditHTML(pe = UI.pe) {
     <label class="field"><span>Prénom ou pseudo</span><input id="pe-name" maxlength="20" autocomplete="nickname" value="${esc(pe.name)}"></label>
     <label class="field"><span>Bio <i class="p-count" id="pe-count">${pe.bio.length}/${BIO_MAX}</i></span><textarea id="pe-bio" maxlength="${BIO_MAX}" rows="3" placeholder="Ce que tu vises, ton sport, ta salle…">${esc(pe.bio)}</textarea></label>
     <label class="switch-row"><span><b>Montrer mon objectif</b><small>« ${esc(G.name)} » et ${+S.settings.perWeek || 0} séances par semaine</small></span><input type="checkbox" class="switch" id="pe-goal" ${pe.showGoal ? 'checked' : ''}></label>
-    <div class="section-label" id="pe-badges">Ma vitrine · ${pe.showcase.length}/3 badges</div>
-    ${choices.length ? `<div class="p-badges">${choices.map((b) => `<button class="${pe.showcase.includes(b.id) ? 'sel' : ''}" data-action="pe-badge" data-id="${b.id}" aria-pressed="${pe.showcase.includes(b.id)}"><span class="bi">${ic(b.ic)}</span>${esc(b.name)}</button>`).join('')}</div>`
-      : '<p class="small muted">Tes badges gagnés apparaîtront ici. Les badges de tonnage restent privés.</p>'}
+    ${peShowcaseHTML(pe, choices)}
     <p class="p-fine">Ta photo, ta bio et ta vitrine se voient par tes amis et tes clubs, et par les adultes inscrits si ton profil est public. Jamais ton poids, tes charges, tes repas ni ton cycle.</p>
     <button class="primary block" data-action="pe-save">Enregistrer</button>
   </div>`;

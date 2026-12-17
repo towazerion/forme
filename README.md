@@ -304,6 +304,10 @@ Après chaque mise à jour de `supabase/schema.sql`, le rejouer en entier dans S
 - **Programme** : « Autre séance » propose aussi « Modifier mon programme », qui ouvre directement le programme dans Profil.
 - **Restent à décider ou à faire** : notifications push (il faut un service d'envoi côté serveur), fil public modéré (charge légale pour une petite équipe), import Strong/Hevy, ceinture cardio, anglais.
 
+### Profil et bilan (v0.9.77 – v0.9.78)
+- **Ma vitrine** se règle dans « Modifier le profil » : les 3 emplacements dans l'ordre (toucher un badge le retire), puis les badges gagnés, numérotés quand ils sont en vitrine (toucher pour ajouter). Plus de carte à part dans Profil.
+- **Bilan Semaine / Mois** : changé sur place (`switchRecap`, `js/progress.ts`), sans redessiner la page ; la pastille glisse et s'élargit vers l'onglet choisi, le contenu apparaît en fondu et la carte prend sa nouvelle hauteur en douceur.
+
 ### Petits défauts (v0.9.76)
 - **Photos du fil** : une fois par jour, l'app retire en ligne les photos dont la séance n'est plus dans le fil (purgée après 90 jours ou retirée). Une photo de moins de 2 jours est gardée (`feedPhotoTidy`, `js/amis.ts`).
 - **Icône Android** : l'icône est déclarée « maskable » ; son fond couvre tout le carré et Lumi tient dans la zone sûre (un test lit l'image et le vérifie).

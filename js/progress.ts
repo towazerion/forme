@@ -212,7 +212,35 @@ export function strengthTiles(name) {
 export function recapCard() {
   const k = UI.recap === 'month' ? 'month' : 'week';
   const seg = `<div class="seg mini portion-mode recap-seg" role="group" aria-label="Période du bilan">${[['week', 'Semaine'], ['month', 'Mois']].map(([v, l]) => `<button class="${k === v ? 'on' : ''}" data-action="recap" data-k="${v}" aria-pressed="${k === v}">${l}</button>`).join('')}</div>`;
-  return k === 'month' ? monthCard(seg) : weekRecap(seg);
+  return (k === 'month' ? monthCard(seg) : weekRecap(seg)).replace('<div class="card">', '<div class="card recap-card">');
+}
+/** v0.9.78 · changer Semaine ↔ Mois sur place : seul le contenu de la carte change (fondu), la pastille glisse et
+    s'élargit vers le nouvel onglet, la carte prend sa nouvelle hauteur en douceur. Rien d'autre n'est redessiné.
+    Rend false si la carte n'est pas à l'écran (l'appelant redessine alors la page). */
+export function switchRecap(btn, k) {
+  const card = btn?.closest?.('.recap-card'), seg = btn?.closest?.('.recap-seg');
+  if (!card || !seg || typeof document.createElement !== 'function') return false;
+  const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  // pastille : partie de l'onglet actuel, puis vers le nouveau
+  const from = seg.querySelector('button.on') || btn;
+  const at = (b) => { seg.style.setProperty('--x', `${b.offsetLeft}px`); seg.style.setProperty('--w', `${b.offsetWidth}px`); };
+  if (!seg.classList.contains('slid')) { seg.classList.add('still'); at(from); seg.classList.add('slid'); void seg.offsetWidth; seg.classList.remove('still'); }
+  seg.querySelectorAll('button').forEach((b) => { const on = b === btn; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+  at(btn);
+  // contenu : tout ce qui suit l'en-tête est remplacé par celui de l'autre période
+  const box = document.createElement('div');
+  box.innerHTML = recapCard();
+  const fresh = box.firstElementChild;
+  if (!fresh) return false;
+  const h0 = card.offsetHeight;
+  [...card.children].slice(1).forEach((n) => n.remove());
+  const body = [...fresh.children].slice(1);
+  card.append(...body);
+  if (calm || typeof card.animate !== 'function') return true;
+  const h1 = card.offsetHeight;
+  if (h0 !== h1) card.animate([{ height: `${h0}px`, overflow: 'hidden' }, { height: `${h1}px`, overflow: 'hidden' }], { duration: 320, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+  body.forEach((n, i) => n.animate?.([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 260, delay: 40 + i * 30, easing: 'ease-out', fill: 'backwards' }));
+  return true;
 }
 /** Récap de la semaine en cours (lundi → aujourd'hui). */
 export function weekRecap(seg = '') {

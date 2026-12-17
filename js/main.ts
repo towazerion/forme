@@ -19,7 +19,7 @@ import { actKcal, addMeal, addMeals, lookupBarcode, openActivity, openCustomMeal
 import { ACTIONS_PERIOD } from './period.ts';
 import { DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, applyPlan, buildProgram, cueOf, kcalWhy, nutritionFor, profileOf, suggestWeight, tplMinutes, weightGoalFor } from './plan.ts';
 import { ACTIONS_PROFILE, onAvFile, watchAvatars } from './profile.ts';
-import { PDB, PHOTOS, compressPhoto, loadPhotos, openExSheet, openMeasures, openSession, saveMeasures, setPhotos } from './progress.ts';
+import { PDB, PHOTOS, compressPhoto, loadPhotos, openExSheet, openMeasures, openSession, saveMeasures, setPhotos, switchRecap } from './progress.ts';
 import { ACTIONS_PUBLIC } from './public.ts';
 import { pauseOn, pauseSet } from './rank.ts';
 import { countUp, render } from './render.ts';
@@ -479,7 +479,8 @@ export const ACTIONS = {
   'measure-del': () => { S.measures = S.measures.filter((m) => m.date !== dk()); save(); closeSheet(); render(); toast('Mesure supprimée'); },
   'measure-key': (el) => { UI.mKey = el.dataset.k; render(); },
   ptab: (el) => { UI.pTab = el.dataset.t; buzz(6); render(true); },
-  recap: (el) => { UI.recap = el.dataset.k; buzz(6); render(); },   // bilan : semaine ou mois (v0.9.58)
+  // bilan : semaine ou mois (v0.9.58) ; v0.9.78 : changé sur place, sans redessiner la page
+  recap: (el) => { if (UI.recap === el.dataset.k || (!UI.recap && el.dataset.k === 'week')) return; UI.recap = el.dataset.k; buzz(6); if (!switchRecap(el, el.dataset.k)) render(); },
   'snacks-open': () => openSnacks(),
   // Activités en plus du programme (Nutrition)
   'act-add': () => openActivity(),

@@ -3065,3 +3065,25 @@ button.tinted:not(.mini), .ptabs button, .quick-rate .seg.mini button { min-heig
 .portion-mode button { position: relative; }
 .portion-mode button::before { content: ""; position: absolute; inset: -9px 0; }   /* pilule compacte : zone agrandie, dessin inchangé */
 .back-link { z-index: 1; }   /* sa zone agrandie passe devant le titre juste dessous (le titre ne se touche pas) */
+
+/* v0.9.78 · bilan Semaine / Mois : une pastille glisse et s'élargit d'un onglet à l'autre (posée par switchRecap) */
+.recap-seg { position: relative; isolation: isolate; }
+.recap-seg::after { content: ""; position: absolute; z-index: -1; top: 3px; bottom: 3px; left: var(--x, 3px); width: var(--w, 0); border-radius: 99px;
+  background: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .1); opacity: 0; transition: left .34s var(--spring), width .34s var(--spring); }
+html.dark .recap-seg::after { background: var(--surface); }
+.recap-seg.slid::after { opacity: 1; }
+.recap-seg.slid button.on, html.dark .recap-seg.slid button.on { background: transparent; box-shadow: none; }
+.recap-seg.still::after { transition: none; }
+.recap-seg button { transition: color .25s; }
+@media (prefers-reduced-motion: reduce) { .recap-seg::after { transition: none; } }
+
+/* v0.9.78 · Ma vitrine dans Modifier le profil : 3 emplacements, puis les badges gagnés numérotés */
+.pe-show { padding: 12px; }
+.pe-show .slot { position: relative; box-shadow: inset 0 0 0 2px #ff9f0a; }
+.pe-show .slot-x { position: absolute; top: 6px; right: 6px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--fill); color: var(--muted); }
+.pe-show .slot-x .ic { width: 12px; height: 12px; margin: 0; }
+.pe-show .slot-empty { padding: 12px 6px; }
+.pe-show-tip { margin: 10px 2px 0; text-align: center; }
+.p-badges button { position: relative; }
+.p-badges .pe-n { position: absolute; top: 6px; right: 6px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 99px; display: grid; place-items: center;
+  background: #ff9f0a; color: #3a1d00; font-style: normal; font-size: 0.75rem; font-weight: 800; }
