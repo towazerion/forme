@@ -304,6 +304,12 @@ Après chaque mise à jour de `supabase/schema.sql`, le rejouer en entier dans S
 - **Programme** : « Autre séance » propose aussi « Modifier mon programme », qui ouvre directement le programme dans Profil.
 - **Restent à décider ou à faire** : notifications push (il faut un service d'envoi côté serveur), fil public modéré (charge légale pour une petite équipe), import Strong/Hevy, ceinture cardio, anglais.
 
+### Petits défauts (v0.9.76)
+- **Photos du fil** : une fois par jour, l'app retire en ligne les photos dont la séance n'est plus dans le fil (purgée après 90 jours ou retirée). Une photo de moins de 2 jours est gardée (`feedPhotoTidy`, `js/amis.ts`).
+- **Icône Android** : l'icône est déclarée « maskable » ; son fond couvre tout le carré et Lumi tient dans la zone sûre (un test lit l'image et le vérifie).
+- **Cibles tactiles** : au moins 44 px sous le doigt pour les séries notées, « Fiche », « Retour », les onglets de Progrès, les choix compacts et les boutons teintés, le plus souvent sans changer le dessin (zone invisible autour). Les cases des petits calendriers restent plus serrées.
+- **Enregistrement** : plusieurs `save()` d'un même geste n'écrivent qu'au plus deux fois (tout de suite, puis le dernier état à la fin du geste), sans minuteur. Au-delà de 3,5 Mo de données, l'app prévient une fois par jour d'exporter une sauvegarde.
+
 ### Bip de fin de repos, app cachée (v0.9.75)
 - Quand l'app passe en arrière-plan pendant un repos, le décompte (3, 2, 1) et le double bip de fin sont programmés sur l'horloge audio du téléphone (`scheduleRestBeeps`, `js/ui.ts`) : ils sonnent à l'heure même si la page est ralentie. Un +15/−15 replace les bips en attente ; au retour, ceux qui n'ont pas sonné sont annulés et le minuteur reprend, sans double bip.
 - Le contexte audio est réveillé dès le début du repos (pendant l'appui « Série terminée »), sinon le téléphone le garde muet.

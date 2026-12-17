@@ -18,7 +18,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.9.75';
+export const APP_VERSION = '0.9.76';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -665,13 +665,39 @@ dropOldCopies();
 export function setS(v) { S = v; }
 /** Compteur de modifications : une page d'onglet gardée en mémoire n'est réutilisée que si rien n'a changé depuis. */
 export let DATA_V = 0;
+/* v0.9.76 · enregistrement plus léger : plusieurs save() dans un même geste (un appui qui note la série, lance le repos
+   et met à jour la progression) n'écrivent qu'au plus deux fois : tout de suite, puis une fois à la fin du geste
+   avec le dernier état. Rien n'attend un minuteur : une fermeture brutale ne perd rien. */
+let SAVE_BUSY = false, SAVE_AGAIN = false;
+export const SAVE_STATS = { writes: 0, calls: 0, bytes: 0 };
+const nextTick = (fn) => (typeof queueMicrotask === 'function' ? queueMicrotask(fn) : Promise.resolve().then(fn));
 export function save() {
   DATA_V++;
+  SAVE_STATS.calls++;
+  if (SAVE_BUSY) { SAVE_AGAIN = true; return; }
+  SAVE_BUSY = true;
+  writeNow();
+  nextTick(saveFlush);
+}
+/** Fin du geste : écrit le dernier état s'il a changé depuis la première écriture. */
+export function saveFlush() {
+  SAVE_BUSY = false;
+  if (SAVE_AGAIN) { SAVE_AGAIN = false; writeNow(); }
+}
+/** Donnée près de la limite du navigateur (environ 5 Mo) : prévenu une fois par jour, avant qu'elle soit pleine. */
+const STORE_WARN = 3.5e6;
+function writeNow() {
+  SAVE_STATS.writes++;
   // v0.9.69 · la donnée principale d'abord, la copie de secours ensuite (et seulement si elle a de la place) ;
   // la sauvegarde en ligne part même si le téléphone est plein : c'est alors le seul filet
   try {
     const prev = !LOAD_FAILED && localStorage.getItem(BAK_DAY) !== dk() && readStore(KEY) ? localStorage.getItem(KEY) : null;
     const json = JSON.stringify(S);
+    SAVE_STATS.bytes = json.length;
+    if (json.length > STORE_WARN && localStorage.getItem(KEY + '.warn') !== dk() && typeof toast === 'function') {
+      localStorage.setItem(KEY + '.warn', dk());
+      toast('Mémoire du téléphone presque pleine pour Forme : exporte une sauvegarde dans Profil');
+    }
     try { localStorage.setItem(KEY, json); }
     catch (e) { for (const k of [BAK, KEY + '.avant', KEY + '.corrupt']) localStorage.removeItem(k); localStorage.setItem(KEY, json); }   // place libérée, un essai de plus
     if (prev) {

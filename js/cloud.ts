@@ -1,4 +1,4 @@
-import { feedPhotoWipe, weekCounts } from './amis.ts';
+import { feedPhotoTidy, feedPhotoWipe, weekCounts } from './amis.ts';
 import { S, addDays, dk, groupOf, round1, uid, weekStart } from './core.ts';
 import { defaultVis } from './feedlife.ts';
 import { challengeValue, cleanStr, myName, profileSummary, social } from './social.ts';
@@ -362,6 +362,7 @@ export async function cloudRefresh() {
     guilds: guilds || [], gmembers: gm || [], comments: comments || [], gfeed: all.filter((e) => ['session', 'cardio'].includes(e.kind)).slice(0, 80),
     sums: Object.fromEntries((sums || []).map((x) => [x.user_id, x.data])), invited: typeof invited === 'number' ? invited : cloudState().cache?.invited || 0, at: Date.now() };
   const o = cloudState(); o.cache = cache; if (cache.me) o.profile = cache.me; cloudPut(o);
+  feedPhotoTidy().catch(() => {});   // v0.9.76 : photos de séances qui ne sont plus dans le fil (une fois par jour)
   return cache;
 }
 export const cloudCache = () => cloudState().cache || null;

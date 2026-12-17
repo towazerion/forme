@@ -1,5 +1,5 @@
 import { AFTER, VIEWS } from './consts.ts';
-import { CloudError, cloudCache, cloudFetch, cloudFlush, cloudOn, cloudPut, cloudRpc, cloudState, cloudUser } from './cloud.ts';
+import { CloudError, cloudCache, cloudFetch, cloudFlush, cloudGet, cloudOn, cloudPut, cloudRpc, cloudState, cloudUser } from './cloud.ts';
 import { clubsTabHTML } from './clubs.ts';
 import { $, S, UI, addDays, daysBetween, dk, esc, kg, weekStart } from './core.ts';
 import { commentsHTML, momentCard, reactBar, visChip, workedFigure } from './feedlife.ts';
@@ -248,6 +248,28 @@ export async function feedPhotoWipe() {
     await cloudFetch(`/storage/v1/object/${FEED_BUCKET}`, { method: 'DELETE', body: { prefixes: paths } });
     if (paths.length < 1000) return;
   }
+}
+/** v0.9.76 · photos orphelines : la séance est purgée du fil après 90 jours (ou retirée ailleurs) mais sa photo restait
+    en ligne. Une fois par jour, l'app retire les photos dont la séance n'existe plus. Une photo de moins de 2 jours
+    est gardée : la séance peut encore être en route (envoi hors ligne). Rend le nombre de fichiers retirés. */
+export async function feedPhotoTidy(now = Date.now()) {
+  const me = cloudUser()?.id, o = cloudState();
+  if (!me || (o.photoTidyAt && now - o.photoTidyAt < 20 * 3600e3)) return 0;
+  const [files, rows] = await Promise.all([
+    cloudFetch(`/storage/v1/object/list/${FEED_BUCKET}`, { method: 'POST', body: { prefix: me + '/', limit: 1000, offset: 0 } }),
+    cloudGet('feed', `select=data&user_id=eq.${me}&limit=1000`),
+  ]);
+  if (!Array.isArray(files) || !Array.isArray(rows)) return 0;
+  const live = new Set<string>(rows.map((r) => String(r.data?.u || '').slice(0, 24)).filter(Boolean));
+  const old = files.filter((f) => {
+    if (!/\.jpg$/.test(String(f.name || ''))) return false;   // seulement nos photos
+    const u = String(f.name || '').replace(/(_t)?\.jpg$/, '');
+    const at = Date.parse(f.created_at || f.updated_at || '') || now;
+    return u && !live.has(u) && now - at > 2 * 86400e3;
+  }).map((f) => `${me}/${f.name}`);
+  if (old.length) await cloudFetch(`/storage/v1/object/${FEED_BUCKET}`, { method: 'DELETE', body: { prefixes: old } });
+  const n = cloudState(); n.photoTidyAt = now; cloudPut(n);
+  return old.length;
 }
 /** Bloc photo de l'écran de fin de séance (proposé par défaut ; « Proposer une photo » dans Profil › Compte). */
 export function sumPhotoHTML() {

@@ -4,6 +4,7 @@
 import fs from 'fs';
 import path from 'path';
 import { pathToFileURL } from 'url';
+import zlib from 'zlib';
 
 /* ---------- Faux navigateur : tout objet DOM est un « bouchon » qui accepte tout ---------- */
 const stub = new Proxy(function () {}, {
@@ -43,6 +44,7 @@ const T = new Proxy({}, {
 let pass = 0, fail = 0;
 const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 function test(name, fn) {
+  T.saveFlush();   // chaque test est un geste à part, comme dans l'app (save() regroupe les écritures d'un même geste)
   T.S = T.defaults(); T.S.onboarded = true;
   try { fn(); pass++; console.log(`  ✓ ${name}`); } catch (e) { fail++; console.log(`  ✗ ${name}\n      ${e.message}`); }
 }
@@ -1009,7 +1011,7 @@ test('copie de secours : faite une fois par jour, reprise si la donnée est abî
   T.S = T.load(); T.S.settings.name = 'Hier'; ls.setItem(T.KEY, JSON.stringify(T.S));
   T.S.settings.name = 'Aujourd\'hui'; T.save();
   expect(JSON.parse(ls.getItem(T.BAK)).settings.name, 'Hier');
-  T.S.settings.name = 'Plus tard'; T.save();
+  T.saveFlush(); T.S.settings.name = 'Plus tard'; T.save();
   expect(JSON.parse(ls.getItem(T.BAK)).settings.name, 'Hier', 'une seule copie par jour :');
   ls.setItem(T.KEY, '{"settings": {"na');   // écriture coupée
   expect(T.load().settings.name, 'Hier');
@@ -2989,7 +2991,7 @@ test('service worker : repli HTML seulement pour les pages ; manifest et textes 
   new Function(sw.replace(/self\.registration\.scope/g, "'/'"));   // syntaxe valide (sinon le service worker ne s'installe plus)
   expect([/mode === 'navigate' \? c\.match\('\.\/'\) : Response\.error\(\)/.test(sw), /fonts\.googleapis/.test(sw)], [true, false]);
   const man = JSON.parse(fs.readFileSync(path.join(root, 'public/manifest.webmanifest'), 'utf8'));
-  expect([man.icons.some((i) => i.purpose === 'maskable'), man.background_color, man.id], [false, '#f4f3f7', './']);
+  expect([man.background_color, man.id], ['#f4f3f7', './']);
   const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8');
   expect(/font-size:\s*\d*\.?\d+px/.test(css), false);
 });
@@ -3065,6 +3067,55 @@ test('app cachée : les bips de fin sont programmés sur l\'horloge audio, puis 
   T.S.settings.sound = false; played.length = 0; T.scheduleRestBeeps();
   expect(played.length, 0, 'son coupé : rien :');
   T.stopTimer(); delete ctx.AudioContext;
+});
+
+console.log('\nPetits défauts (v0.9.76)');
+/** PNG 8 bits RGB(A) non entrelacé → pixels (suffisant pour nos icônes). */
+function readPng(file) {
+  const b = fs.readFileSync(file); let o = 8, w = 0, h = 0, ct = 0; const idat = [];
+  while (o < b.length) { const n = b.readUInt32BE(o), t = b.toString('ascii', o + 4, o + 8), d = b.subarray(o + 8, o + 8 + n);
+    if (t === 'IHDR') { w = d.readUInt32BE(0); h = d.readUInt32BE(4); ct = d[9]; } if (t === 'IDAT') idat.push(d); o += 12 + n; }
+  const bpp = ct === 6 ? 4 : 3, raw = zlib.inflateSync(Buffer.concat(idat)), px = Buffer.alloc(w * h * bpp), st = w * bpp;
+  for (let y = 0; y < h; y++) { const f = raw[y * (st + 1)];
+    for (let x = 0; x < st; x++) { const v = raw[y * (st + 1) + 1 + x], a = x >= bpp ? px[y * st + x - bpp] : 0, u = y ? px[(y - 1) * st + x] : 0, c = x >= bpp && y ? px[(y - 1) * st + x - bpp] : 0;
+      const pr = () => { const p = a + u - c, pa = Math.abs(p - a), pb = Math.abs(p - u), pc = Math.abs(p - c); return pa <= pb && pa <= pc ? a : pb <= pc ? u : c; };
+      px[y * st + x] = (v + [0, a, u, (a + u) >> 1, f === 4 ? pr() : 0][f]) & 255; } }
+  return { w, h, bpp, at: (x, y) => [...px.subarray((y * w + x) * bpp, (y * w + x) * bpp + bpp)] };
+}
+test('icône Android (maskable) : fond plein, Lumi dans la zone sûre', () => {
+  const man = JSON.parse(fs.readFileSync(path.join(root, 'public/manifest.webmanifest'), 'utf8'));
+  const mk = man.icons.filter((i) => i.purpose === 'maskable');
+  expect(mk.map((i) => i.sizes), ['192x192', '512x512']);
+  const img = readPng(path.join(root, 'public', mk[1].src)), c = img.w / 2, safe = 0.4 * img.w;
+  // hors du cercle sûr : seulement le fond pastel (clair, peu saturé), jamais le corps orange de Lumi ni de transparence
+  let bad = 0;
+  for (let y = 0; y < img.h; y += 4) for (let x = 0; x < img.w; x += 4) {
+    if (Math.hypot(x - c, y - c) <= safe) continue;
+    const [r, g, b2, a = 255] = img.at(x, y), sat = Math.max(r, g, b2) - Math.min(r, g, b2);
+    if (a < 250 || (r > 200 && g < 170 && b2 < 140 && sat > 90)) bad++;
+  }
+  expect(bad, 0, 'pixels de Lumi hors zone sûre :');
+});
+test('enregistrement : plusieurs save() d\'un même geste n\'écrivent que deux fois, le dernier état gagne', () => {
+  T.saveFlush(); const w0 = T.SAVE_STATS.writes;
+  for (let i = 1; i <= 5; i++) { T.S.settings.name = 'N' + i; T.save(); }
+  expect([T.SAVE_STATS.writes - w0, JSON.parse(ctx.localStorage.getItem(T.KEY)).settings.name], [1, 'N1'], 'pendant le geste :');
+  T.saveFlush();
+  expect([T.SAVE_STATS.writes - w0, JSON.parse(ctx.localStorage.getItem(T.KEY)).settings.name], [2, 'N5'], 'fin du geste :');
+});
+atest('photos du fil : celles dont la séance a disparu sont retirées, les récentes gardées', async () => {
+  cloudConf(); T.cloudSaveSession(tok());
+  const now = Date.parse('2026-12-17T12:00:00Z'), old = '2026-09-01T10:00:00Z', fresh = '2026-12-16T22:00:00Z';
+  let del = null;
+  fakeServer({
+    '/storage/v1/object/list/feed': () => [200, [{ name: 'a1.jpg', created_at: old }, { name: 'a1_t.jpg', created_at: old }, { name: 'b2.jpg', created_at: old }, { name: 'c3.jpg', created_at: fresh }, { name: '.emptyFolderPlaceholder', created_at: old }]],
+    '/rest/v1/feed': () => [200, [{ data: { u: 'b2' } }]],
+    '/storage/v1/object/feed': (b) => { del = b.prefixes; return [200, []]; },
+  });
+  expect(await T.feedPhotoTidy(now), 2);
+  expect(del, ['u1/a1.jpg', 'u1/a1_t.jpg']);
+  expect(await T.feedPhotoTidy(now + 3600e3), 0, 'une fois par jour :');
+  cloudReset();
 });
 
 (async () => {
