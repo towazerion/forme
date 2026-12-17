@@ -161,14 +161,19 @@ export function peShowcaseHTML(pe, choices = showcaseChoices()) {
     return b ? `<button class="slot" data-action="pe-badge" data-id="${b.id}" aria-label="Retirer ${esc(b.name)} de ma vitrine"><span class="bi">${ic(b.ic)}</span>${esc(b.name)}<i class="slot-x" aria-hidden="true">${ic('x')}</i></button>`
       : `<div class="pick slot-empty" aria-hidden="true"><span class="bi">${ic('plus')}</span>Libre</div>`;
   }).join('');
-  const grid = choices.map((b) => {
+  // v0.9.79 · beaucoup de badges : repliés à 6 (une rangée de 3 × 2), « Voir les N autres » déplie, « Replier » range
+  const FOLD = 6, folded = choices.length > FOLD + 1 && !pe.allBadges;
+  const shown = folded ? choices.slice(0, FOLD) : choices;
+  const more = choices.length > FOLD + 1
+    ? `<button class="plain block pe-more" data-action="pe-more" aria-expanded="${!folded}">${folded ? `Voir les ${choices.length - FOLD} autres badges` : 'Replier'}${ic('chevR', folded ? 'chev' : 'chev open')}</button>` : '';
+  const grid = shown.map((b) => {
     const n = pe.showcase.indexOf(b.id);
     return `<button class="${n >= 0 ? 'sel' : ''}" data-action="pe-badge" data-id="${b.id}" aria-pressed="${n >= 0}"><span class="bi">${ic(b.ic)}</span>${esc(b.name)}${n >= 0 ? `<i class="pe-n" aria-hidden="true">${n + 1}</i>` : ''}</button>`;
   }).join('');
   return `<div class="section-label" id="pe-badges">Ma vitrine · ${chosen.length}/3</div>
     <div class="card p-show pe-show"><div class="p-badges">${slots}</div>
       <p class="small muted pe-show-tip">${chosen.length ? 'Touche un badge de ta vitrine pour le retirer.' : 'Choisis jusqu\'à 3 badges dans la liste : ils s\'affichent sur ton profil, dans cet ordre.'}</p></div>
-    ${choices.length ? `<div class="section-label">Tes badges gagnés</div><div class="p-badges">${grid}</div>`
+    ${choices.length ? `<div class="section-label">Tes badges gagnés · ${choices.length}</div><div class="p-badges pe-grid">${grid}</div>${more}`
       : '<p class="small muted">Tes badges gagnés apparaîtront ici. Les badges de tonnage restent privés.</p>'}`;
 }
 export function profileEditHTML(pe = UI.pe) {
@@ -373,6 +378,11 @@ export const ACTIONS_PROFILE = {
     const v = el.dataset.v;
     if (v === 'photo' && !UI.pe.photo) { $('#av-file')?.click(); return; }
     peKeep(); UI.pe.av = v; peRedraw();
+  },
+  'pe-more': () => {
+    if (!UI.pe) return;
+    peKeep(); UI.pe.allBadges = !UI.pe.allBadges; peRedraw();
+    if (!UI.pe.allBadges) $('#pe-badges')?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });   // replié : on remonte à la vitrine
   },
   'pe-badge': (el) => {
     peKeep();

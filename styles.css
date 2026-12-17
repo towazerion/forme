@@ -3087,3 +3087,8 @@ html.dark .recap-seg::after { background: var(--surface); }
 .p-badges button { position: relative; }
 .p-badges .pe-n { position: absolute; top: 6px; right: 6px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 99px; display: grid; place-items: center;
   background: #ff9f0a; color: #3a1d00; font-style: normal; font-size: 0.75rem; font-weight: 800; }
+
+/* v0.9.79 · badges gagnés repliés dans Modifier le profil */
+.pe-more { display: flex; align-items: center; justify-content: center; gap: 4px; margin-top: 8px; color: var(--brand); font-weight: 650; }
+.pe-more .chev { width: 16px; height: 16px; margin: 0; color: currentColor; transform: rotate(90deg); }
+.pe-more .chev.open { transform: rotate(-90deg); }

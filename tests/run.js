@@ -3146,6 +3146,26 @@ test('bilan : Semaine ↔ Mois, carte repérable pour le changement sur place ; 
   T.UI.recap = null;
 });
 
+test('Modifier le profil (v0.9.79) : beaucoup de badges repliés à 6, dépliés à la demande', () => {
+  const all = T.BADGES.map((b) => b.id);
+  T.S.settings.badgesWon = all;
+  const n = T.showcaseChoices().length;
+  expect(n > 7, true, `${n} badges en vitrine possibles :`);
+  T.UI.pe = { name: 'Léa', bio: '', av: '', photo: '', showGoal: false, showcase: [] };
+  const grid = (h) => (/pe-grid">([\s\S]*?)<\/div>/.exec(h)[1].match(/data-action="pe-badge"/g) || []).length;
+  let h = T.peShowcaseHTML(T.UI.pe);
+  expect([grid(h), h.includes(`Voir les ${n - 6} autres badges`), h.includes('aria-expanded="false"')], [6, true, true]);
+  T.ACTIONS['pe-more']();
+  h = T.peShowcaseHTML(T.UI.pe);
+  expect([grid(h), h.includes('Replier'), h.includes('aria-expanded="true"')], [n, true, true]);
+  T.ACTIONS['pe-more']();
+  expect(grid(T.peShowcaseHTML(T.UI.pe)), 6, 'replié de nouveau :');
+  // peu de badges (7 au plus) : tout est montré, pas de bouton
+  T.S.settings.badgesWon = all.slice(0, 3);
+  expect(T.peShowcaseHTML(T.UI.pe).includes('pe-more'), false);
+  T.UI.pe = null;
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;
