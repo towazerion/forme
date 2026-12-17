@@ -341,8 +341,11 @@ export async function cloudWipeData() {
 }
 /** Avant de supprimer le compte : ses photos en ligne d'abord (la base ne peut pas vider l'espace de fichiers). */
 export async function photoWipe() {
-  const remote = await photoList();
-  await photoRemove(remote.map(photoPath));
+  for (let i = 0; i < 50; i++) {   // v0.9.74 : au-delà de 1 000 photos, on continue jusqu'à tout retirer
+    const remote = await photoList();
+    if (remote.length) await photoRemove(remote.map(photoPath));
+    if (remote.length < 1000) return;
+  }
 }
 
 /** Juste après la connexion : rien en ligne → on sauvegarde ; téléphone vide → on reprend ; sinon on demande. */

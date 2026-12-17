@@ -3019,6 +3019,29 @@ test('santé : poids, mensurations et repas gardés sur le téléphone si choisi
   expect('weights' in T.sendable({ settings: {}, weights: [1] }), true);
 });
 
+console.log('\nSécurité serveur (v0.9.74)');
+test('schéma : colonnes privées des profils, prénoms des réactions, purge nocturne', () => {
+  const sql = fs.readFileSync(path.join(root, 'supabase/schema.sql'), 'utf8');
+  const tail = sql.slice(sql.indexOf('v0.9.74 : derniers points'));
+  const cols = /grant select \(([^)]*)\)\s*on public\.profiles/.exec(tail)[1].split(',').map((c) => c.trim());
+  expect([/revoke select on public\.profiles from authenticated/.test(tail), ['invited_by', 'adult', 'pub_ban_until'].some((c) => cols.includes(c))], [true, false]);
+  expect(T.PROFILE_COLS.split(',').filter((c) => !cols.includes(c)), [], 'l\'app ne lit que des colonnes permises :');
+  const ex = [...sql.matchAll(/create or replace function public\.public_extras[\s\S]*?\n\$\$;/g)].at(-1)[0];
+  expect([/from_user from ch\) and \(public\.is_public\(p\.id\) or public\.can_see_profile/.test(ex), /hidden/.test(ex)], [true, true]);
+  expect([/cron\.schedule\('forme-purge'/.test(tail), /exception when others/.test(tail), /revoke execute on function public\.purge_old\(\)/.test(tail)], [true, true, true]);
+});
+atest('suppression du compte : un listage de photos en échec arrête tout ; ma majorité vient du serveur', async () => {
+  cloudConf(); T.cloudSaveSession(tok());
+  let deleted = false;
+  fakeServer({ '/storage/v1/object/list/': () => [500, { message: 'panne' }], '/storage/v1/object/': () => [200, []], '/rest/v1/rpc/delete_me': () => { deleted = true; return [204, null]; } });
+  let err = null; try { await T.cloudDeleteAccount(); } catch (e) { err = e; }
+  expect([!!err, deleted, !!T.cloudUser()], [true, false, true], 'compte gardé, on peut réessayer :');
+  fakeServer({ '/rest/v1/profiles': () => [200, [{ id: 'u1', name: 'Léa', code: 'ABCD2345' }]], '/rest/v1/rpc/i_am_adult': () => true, '/rest/v1/rpc/put_summary': () => [204, null] });
+  const p = await T.cloudFinishSignIn(tok(), null);
+  expect([p.name, p.adult], ['Léa', true]);
+  cloudReset();
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;

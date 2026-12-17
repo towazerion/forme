@@ -304,6 +304,13 @@ Après chaque mise à jour de `supabase/schema.sql`, le rejouer en entier dans S
 - **Programme** : « Autre séance » propose aussi « Modifier mon programme », qui ouvre directement le programme dans Profil.
 - **Restent à décider ou à faire** : notifications push (il faut un service d'envoi côté serveur), fil public modéré (charge légale pour une petite équipe), import Strong/Hevy, ceinture cardio, anglais.
 
+### Sécurité serveur (v0.9.74)
+À appliquer en rejouant `supabase/schema.sql` en entier dans l'éditeur SQL de Supabase.
+- **Profils** : seules les colonnes d'affichage se lisent ; le parrain, la majorité déclarée et la suspension par la modération restent côté serveur. L'app lit sa propre majorité par `i_am_adult()`.
+- **Fil public** : la réaction d'un profil privé s'affiche « Quelqu'un » ; seuls les profils publics, les personnes déjà visibles et les auteurs de commentaires sont nommés.
+- **Suppression du compte** : si la liste des photos en ligne ne se charge pas, la suppression s'arrête (on réessaie) au lieu de laisser des photos ; au-delà de 1 000 photos, on continue jusqu'au bout.
+- **Purges nocturnes** (`purge_old`, programmée avec pg_cron s'il est activé) : fil après 90 jours, relances après 30 jours, erreurs après 90 jours, signalements traités après un an, pour tout le monde.
+
 ## Fichiers
 - `index.html`, `styles.css`, `sw.js` (hors ligne et mises à jour ; sa version et sa liste de fichiers sont écrites à la construction).
 - `public/` : copié tel quel (icônes, police, manifeste, page de confidentialité).

@@ -153,11 +153,17 @@ export async function cloudVerify(email, code, name = myName()) {   // name null
     name : pseudo à imposer. null : garder celui du compte ; s'il n'y en a pas encore, prendre fallback. */
 export async function cloudFinishSignIn(d, name, fallback = '') {
   cloudSaveSession(d);
-  const known = name ? null : (await cloudGet('profiles', `select=${PROFILE_COLS}&id=eq.${cloudUser().id}`).catch(() => []))[0];
+  const known = name ? null : await withAdult((await cloudGet('profiles', `select=${PROFILE_COLS}&id=eq.${cloudUser().id}`).catch(() => []))[0]);
   const p = known || await cloudRpc('set_profile', { p_name: cleanStr(name || fallback || myName() || 'Moi', 20) || 'Moi' });
   const o = cloudState(); o.profile = p; cloudPut(o);
   cloudPushSummary();
   return p;
+}
+/** Ma ligne de profil, complétée de ma majorité déclarée (lue par le serveur, plus dans la table). */
+export async function withAdult(p) {
+  if (!p) return p;
+  const a = await cloudRpc('i_am_adult').catch(() => null);
+  return { ...p, adult: typeof a === 'boolean' ? a : !!(p.adult ?? cloudState().profile?.adult) };
 }
 /* ---------- Connexion avec Google ----------
    Bouton officiel de Google (Google Identity Services, chargé par friends.ts) : il s'ouvre dans l'app, sans redirection,
@@ -303,7 +309,8 @@ export function cloudPushScores() {
 /* ---------- Ce que l'app lit ---------- */
 /** Amis et demandes, avec leurs résumés : [{ id, name, code, status: 'friend' | 'sent' | 'received', sum, at }]. */
 /** Colonnes de profil lues (v0.9.53 : bio, photo, objectif montré, vitrine, date d'arrivée). */
-export const PROFILE_COLS = 'id,name,code,adult,pub,handle,strangers_cm,bio,av,av_v,show_goal,goal,per_week,showcase,lvl,created_at';
+// v0.9.74 : « adult » n'est plus lisible dans la table (schema.sql) ; ma propre majorité vient de i_am_adult()
+export const PROFILE_COLS = 'id,name,code,pub,handle,strangers_cm,bio,av,av_v,show_goal,goal,per_week,showcase,lvl,created_at';
 export function cloudFriendList(me, links, people, sums) {
   const who = new Map<any, any>((people || []).map((p) => [p.id, p])), sum = new Map<any, any>((sums || []).map((s) => [s.user_id, s]));
   return (links || []).map((l) => {
@@ -350,7 +357,7 @@ export async function cloudRefresh() {
   const all = feed || [];
   const cache = { friends, names: Object.fromEntries((people || []).map((p) => [p.id, p.name])),
     avs: Object.fromEntries((people || []).filter((p) => p.av).map((p) => [p.id, [p.av, +p.av_v || 0]])),
-    me: (people || []).find((p) => p.id === me) || cloudState().profile || null,
+    me: await withAdult((people || []).find((p) => p.id === me)) || cloudState().profile || null,
     feed: all.filter((e) => mine.has(e.user_id)), cheers: cheers || [], nudges: nudges || [], challenges: chs || [], members: members || [],
     guilds: guilds || [], gmembers: gm || [], comments: comments || [], gfeed: all.filter((e) => ['session', 'cardio'].includes(e.kind)).slice(0, 80),
     sums: Object.fromEntries((sums || []).map((x) => [x.user_id, x.data])), invited: typeof invited === 'number' ? invited : cloudState().cache?.invited || 0, at: Date.now() };

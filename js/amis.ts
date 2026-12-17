@@ -240,9 +240,14 @@ export function dropSessionPhoto(u) {
 export async function feedPhotoWipe() {
   const me = cloudUser()?.id;
   if (!me) return;
-  const r = await cloudFetch(`/storage/v1/object/list/${FEED_BUCKET}`, { method: 'POST', body: { prefix: me + '/', limit: 1000, offset: 0 } }).catch(() => []);
-  const paths = (r || []).map((f) => `${me}/${f.name}`);
-  if (paths.length) await cloudFetch(`/storage/v1/object/${FEED_BUCKET}`, { method: 'DELETE', body: { prefixes: paths } });
+  // v0.9.74 : une erreur de listage arrête la suppression du compte (on réessaie) au lieu de laisser des photos en ligne
+  for (let i = 0; i < 50; i++) {
+    const r = await cloudFetch(`/storage/v1/object/list/${FEED_BUCKET}`, { method: 'POST', body: { prefix: me + '/', limit: 1000, offset: 0 } });
+    const paths = (r || []).map((f) => `${me}/${f.name}`);
+    if (!paths.length) return;
+    await cloudFetch(`/storage/v1/object/${FEED_BUCKET}`, { method: 'DELETE', body: { prefixes: paths } });
+    if (paths.length < 1000) return;
+  }
 }
 /** Bloc photo de l'écran de fin de séance (proposé par défaut ; « Proposer une photo » dans Profil › Compte). */
 export function sumPhotoHTML() {

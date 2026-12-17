@@ -1748,3 +1748,53 @@ begin
   insert into public.app_errors (app, screen, msg, stack, device)
   values (left(coalesce(p_app, ''), 20), left(coalesce(p_screen, ''), 40), left(coalesce(p_msg, ''), 500), left(coalesce(p_stack, ''), 2000), left(coalesce(p_device, ''), 60));
 end $$;
+
+-- =========================================================
+-- v0.9.74 : derniers points de sécurité de l'audit.
+-- =========================================================
+
+-- 1. Profils : seules les colonnes utiles à l'affichage se lisent. Le parrain (invited_by), la majorité déclarée (adult)
+--    et la suspension par la modération (pub_ban_until) restent côté serveur ; l'app lit sa propre majorité par i_am_adult().
+revoke select on public.profiles from authenticated;
+grant select (id, name, code, pub, handle, strangers_cm, bio, av, av_v, show_goal, goal, per_week, showcase, lvl, created_at)
+  on public.profiles to authenticated;
+
+-- 2. Réactions et commentaires d'une séance publique : le prénom n'est donné que pour un profil public, une personne
+--    que je vois déjà, ou l'auteur d'un commentaire (écrire sous une séance publique est un geste public).
+--    Une simple réaction d'un profil privé reste « Quelqu'un ».
+create or replace function public.public_extras(p_events bigint[]) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  with ev as (select f.id from public.feed f where f.id = any (p_events[1:40]) and public.sees_public(f.user_id, f.data)),
+  hidden as (select ref from public.reports where kind = 'comment' and status = 'open' group by ref having count(distinct reporter) >= 3),
+  ch as (select c.* from public.cheers c where c.event_id in (select id from ev) and not public.blocked_with(c.from_user)),
+  cm as (select c.* from public.comments c where c.event_id in (select id from ev) and not public.blocked_with(c.user_id)
+    and c.id not in (select ref from hidden where ref is not null))
+  select jsonb_build_object(
+    'cheers', coalesce((select jsonb_agg(jsonb_build_object('event_id', c.event_id, 'from_user', c.from_user, 'to_user', c.to_user, 'kind', c.kind, 'created_at', c.created_at)) from ch c), '[]'::jsonb),
+    'comments', coalesce((select jsonb_agg(jsonb_build_object('id', c.id, 'event_id', c.event_id, 'user_id', c.user_id, 'to_user', c.to_user, 'body', c.body, 'created_at', c.created_at) order by c.created_at) from cm c), '[]'::jsonb),
+    'names', coalesce((select jsonb_object_agg(p.id, p.name) from public.profiles p where
+      p.id in (select user_id from cm) or (p.id in (select from_user from ch) and (public.is_public(p.id) or public.can_see_profile(p.id)))), '{}'::jsonb))
+$$;
+revoke execute on function public.public_extras(bigint[]) from public, anon, authenticated;
+grant execute on function public.public_extras(bigint[]) to authenticated;
+
+-- 4. Purges de tout le monde, chaque nuit, et plus seulement quand la personne réécrit :
+--    fil après 90 jours, relances après 30 jours, erreurs après 90 jours, signalements traités après un an.
+create or replace function public.purge_old() returns void
+language sql security definer set search_path = '' as $$
+  delete from public.feed where created_at < now() - interval '90 days';
+  delete from public.nudges where created_at < now() - interval '30 days';
+  delete from public.app_errors where at < now() - interval '90 days';
+  delete from public.reports where status <> 'open' and handled_at < now() - interval '1 year';
+$$;
+revoke execute on function public.purge_old() from public, anon, authenticated;
+
+-- Programmée avec pg_cron (Supabase › Database › Extensions) s'il est disponible ; sinon, rien ne casse :
+-- les purges à l'écriture restent, et « select public.purge_old(); » peut se lancer à la main.
+do $$
+begin
+  create extension if not exists pg_cron;
+  perform cron.schedule('forme-purge', '17 3 * * *', 'select public.purge_old()');
+exception when others then
+  raise notice 'pg_cron indisponible : purge nocturne non programmée (%)', sqlerrm;
+end $$;
