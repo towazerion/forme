@@ -306,7 +306,7 @@ Après chaque mise à jour de `supabase/schema.sql`, le rejouer en entier dans S
 
 ### Profil et bilan (v0.9.77 – v0.9.78)
 - **Ma vitrine** se règle dans « Modifier le profil » : les 3 emplacements dans l'ordre (toucher un badge le retire), puis les badges gagnés, numérotés quand ils sont en vitrine (toucher pour ajouter). Plus de carte à part dans Profil.
-- **Beaucoup de badges** (v0.9.79) : la liste des badges gagnés se replie à 6 ; « Voir les N autres badges » la déplie, « Replier » la range et remonte à la vitrine.
+- **Beaucoup de badges** (v0.9.79) : la liste des badges gagnés se replie à 6 ; « Voir les N autres badges » la déplie, « Replier » la range et remonte à la vitrine. Les badges de la vitrine passent en tête de liste, dans son ordre (v0.9.80).
 - **Bilan Semaine / Mois** : changé sur place (`switchRecap`, `js/progress.ts`), sans redessiner la page ; la pastille glisse et s'élargit vers l'onglet choisi, le contenu apparaît en fondu et la carte prend sa nouvelle hauteur en douceur.
 
 ### Petits défauts (v0.9.76)

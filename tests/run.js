@@ -3166,6 +3166,17 @@ test('Modifier le profil (v0.9.79) : beaucoup de badges repliés à 6, dépliés
   T.UI.pe = null;
 });
 
+test('Modifier le profil (v0.9.80) : les badges de la vitrine en tête de liste, dans son ordre', () => {
+  T.S.settings.badgesWon = T.BADGES.map((b) => b.id);
+  const ids = T.showcaseChoices().map((b) => b.id);
+  const pick = [ids.at(-1), ids.at(-4)];
+  T.UI.pe = { name: 'Léa', bio: '', av: '', photo: '', showGoal: false, showcase: pick };
+  const h = T.peShowcaseHTML(T.UI.pe), grid = /pe-grid">([\s\S]*?)<\/div>/.exec(h)[1];
+  const order = [...grid.matchAll(/data-id="([^"]+)"/g)].map((m) => m[1]);
+  expect([order.slice(0, 2), order.length, order[2]], [pick, 6, ids[0]], 'repliée :');
+  T.UI.pe = null;
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;

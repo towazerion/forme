@@ -162,6 +162,9 @@ export function peShowcaseHTML(pe, choices = showcaseChoices()) {
       : `<div class="pick slot-empty" aria-hidden="true"><span class="bi">${ic('plus')}</span>Libre</div>`;
   }).join('');
   // v0.9.79 · beaucoup de badges : repliés à 6 (une rangée de 3 × 2), « Voir les N autres » déplie, « Replier » range
+  // v0.9.80 · les badges de la vitrine d'abord (dans son ordre), puis les autres : toujours visibles même liste repliée
+  const inShow = (b) => pe.showcase.indexOf(b.id);
+  choices = [...choices.filter((b) => inShow(b) >= 0).sort((a, b) => inShow(a) - inShow(b)), ...choices.filter((b) => inShow(b) < 0)];
   const FOLD = 6, folded = choices.length > FOLD + 1 && !pe.allBadges;
   const shown = folded ? choices.slice(0, FOLD) : choices;
   const more = choices.length > FOLD + 1
