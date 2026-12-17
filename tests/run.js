@@ -543,6 +543,36 @@ test('Nutrition (v0.9.81) : « Ajouter un repas » seul en gros bouton, le sport
   if (!html.includes('dont 540 sport') || !html.includes('data-action="act-edit"') || !html.includes('Football &lt;i&gt;') || html.includes('act-strip empty')) throw new Error('avec sport');
   T.S.activities = {};
 });
+test('Nutrition (v0.9.82) : la part des séances suit le programme en place et le nombre de séances par semaine', () => {
+  const p = T.profileOf(), saved = { tpls: T.S.templates, pw: T.S.settings.perWeek };
+  const ex = (n) => [...Array(n)].map((_, i) => ({ name: `X${i}`, sets: 3, rest: 90 }));
+  T.S.templates = [{ id: 'a', name: 'A', rotation: true, exercises: ex(5) }, { id: 'b', name: 'B', rotation: true, exercises: ex(5) }, { id: 'e', name: 'Express', rotation: false, exercises: ex(2) }];
+  T.S.settings.perWeek = 3;
+  const k3 = T.trainingKcal(p, 75, T.S.templates);
+  const one = T.metKcalNet(T.LIFT_MET, 75, T.tplMinutes(ex(5)));
+  expect(k3, Math.round(one * 3 / 7));                       // la séance express (hors rotation) ne compte pas
+  T.S.settings.perWeek = 4;
+  if (!(T.trainingKcal(p, 75, T.S.templates) > k3)) throw new Error('une séance de plus par semaine ne change rien');
+  T.S.templates[0].exercises = ex(8);
+  const k4 = T.trainingKcal(p, 75, T.S.templates);
+  T.S.templates[0].exercises = ex(5);
+  if (!(k4 > T.trainingKcal(p, 75, T.S.templates))) throw new Error('des exercices en plus ne changent rien');
+  expect(T.trainingKcal(p, 75, []), T.trainingKcal(p, 75));   // sans programme : le profil, comme à la présentation
+  T.S.templates = saved.tpls; T.S.settings.perWeek = saved.pw;
+});
+test('Nutrition (v0.9.82) : en sèche, manger bien plus que l\'objectif n\'est pas « atteint »', () => {
+  const g = T.S.settings.goal, k = T.S.settings.kcal;
+  T.S.settings.kcal = 2000; T.S.activities = {};
+  T.S.meals = { [today]: [{ id: 'm1', name: 'Pizza', kcal: 2600, p: 80 }] };
+  T.S.settings.goal = 'fat';
+  expect([T.foodStatus(today), T.foodOver(today)], ['mid', true]);
+  T.S.meals[today][0].kcal = 2150;
+  expect([T.foodStatus(today), T.foodOver(today)], ['ok', false]);   // jusqu'à +10 % : atteint
+  T.S.meals[today][0].kcal = 2600;
+  T.S.settings.goal = 'muscle';
+  expect([T.foodStatus(today), T.foodOver(today)], ['ok', false]);   // en prise de muscle, dépasser reste atteint
+  T.S.settings.goal = g; T.S.settings.kcal = k; T.S.meals = {};
+});
 test('Réglages : résumé d\'un exercice, un seul déplié à la fois, objectif bien nommé', () => {
   expect(T.xSummary({ sets: 3, min: 6, reps: 8, max: 10, w: 52.5, rest: 120 }), '3 × 6-10 reps · 52,5 kg · repos 120 s');
   expect(T.xSummary({ sets: 2, min: 12, reps: 12, max: 12, w: null, rest: 60 }), '2 × 12 reps · repos 60 s');

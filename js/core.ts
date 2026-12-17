@@ -18,7 +18,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.9.81';
+export const APP_VERSION = '0.9.82';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -953,11 +953,15 @@ export const metKcalNet = (met, bodyKg, minutes) => Math.max(0, Math.round((met 
 /** Objectif de calories d'un jour : la base + ce que les activités en plus ont brûlé. */
 export const kcalGoalOf = (d) => (typeof mamaKcal === 'function' ? mamaKcal(d) ?? S.settings.kcal : S.settings.kcal) + actKcalOf(d);   // grossesse, allaitement : js/mama.ts
 
+/** v0.9.82 · en sèche ou en maintien, dépasser l'objectif de plus de 10 % n'est pas « atteint » (grossesse et allaitement à part). */
+export const foodOver = (d) => ['fat', 'fit'].includes(S.settings.goal) && !(typeof mamaKcal === 'function' && mamaKcal(d) != null)
+  && !S.food[d] && kcalOf(d) > kcalGoalOf(d) * 1.1;
 export function foodStatus(d) {
   if (S.food[d]) return S.food[d];
   const ms = mealsOf(d);
   if (!ms.length) return null;
   const r = kcalOf(d) / kcalGoalOf(d);
+  if (foodOver(d)) return 'mid';
   if (r >= 1) return 'ok';
   if (r >= 0.85) return 'mid';
   return d < dk() ? 'no' : null;

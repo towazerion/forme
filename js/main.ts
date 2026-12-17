@@ -377,7 +377,7 @@ export const ACTIONS = {
   'goal-set': (b) => {
     S.settings.goal = b.dataset.g; S.settings.profile = { ...(S.settings.profile || {}), goal: b.dataset.g };
     const W = weightStatus(), p = profileOf();
-    if (W.now) { const n = nutritionFor(p, W.now); S.settings.kcal = n.kcal; S.settings.protein = n.protein; S.settings.kcalSince = dk();
+    if (W.now) { const n = nutritionFor(p, W.now, null, S.templates); S.settings.kcal = n.kcal; S.settings.protein = n.protein; S.settings.kcalSince = dk();
       const wg = weightGoalFor(p, W.now, 6); S.settings.plan = [{ date: dk(), kg: round1(W.now) }, { date: addDays(dk(), 183), kg: wg.kg }]; }
     save(); buzz(8); render(); toast(`Objectif : ${GOALS[b.dataset.g].name.toLowerCase()}${W.now ? ` · ${S.settings.kcal} kcal` : ''}`);
   },

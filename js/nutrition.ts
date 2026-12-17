@@ -1,6 +1,6 @@
 import { VIEWS } from './consts.ts';
 import { cloudPushScores, cloudPushSummary, cloudUser } from './cloud.ts';
-import { $, INTENSITY, S, SPORT, SPORTS, UI, actKcalOf, actsOf, addDays, carbOf, daysBetween, dk, esc, fatOf, fday, fmtDate, foodStatus, foodWeek, kcalGoalOf, kcalOf, mealsOf, num, nutritionAdvice, protOf, round1, save, sportKcal, uid, weekStart, z2 } from './core.ts';
+import { $, INTENSITY, S, SPORT, SPORTS, UI, actKcalOf, actsOf, addDays, carbOf, daysBetween, dk, esc, fatOf, fday, fmtDate, foodOver, foodStatus, foodWeek, kcalGoalOf, kcalOf, mealsOf, num, nutritionAdvice, protOf, round1, save, sportKcal, uid, weekStart, z2 } from './core.ts';
 import { cycleFoodCard } from './cycle.ts';
 import { SLOTS, SNACKS, mealListHTML, slotNow } from './home.ts';
 import { GOALS } from './plan.ts';
@@ -338,7 +338,7 @@ VIEWS.food = () => {
   const opt = (key, label, icon) => `<button class="${v === key ? `on ${key}` : ''}" data-action="food" data-v="${key}">${ic(icon)}<span>${label}</span></button>`;
   // 4 dernières semaines, du lundi au dimanche
   const ws = addDays(weekStart(today), -21);
-  const month = [...Array(28)].map((_, i) => { const d = addDays(ws, i); return `<i class="${d > today ? 'future' : foodStatus(d) || ''} ${d === today ? 'today' : ''} ${d === day ? 'sel' : ''}" ${d <= today ? `data-action="food-day" data-d="${d}" role="button" tabindex="0" aria-label="${+d.slice(8)}/${d.slice(5, 7)}${foodStatus(d) ? ` : ${{ ok: 'objectif atteint', mid: 'presque', no: 'raté' }[foodStatus(d)] || ''}` : ''}"` : ''}></i>`; }).join('');
+  const month = [...Array(28)].map((_, i) => { const d = addDays(ws, i); return `<i class="${d > today ? 'future' : foodStatus(d) || ''} ${d === today ? 'today' : ''} ${d === day ? 'sel' : ''}" ${d <= today ? `data-action="food-day" data-d="${d}" role="button" tabindex="0" aria-label="${+d.slice(8)}/${d.slice(5, 7)}${foodStatus(d) ? ` : ${foodOver(d) ? 'dépassé' : { ok: 'objectif atteint', mid: 'presque', no: 'raté' }[foodStatus(d)] || ''}` : ''}"` : ''}></i>`; }).join('');
   const last28 = [...Array(28)].map((_, i) => foodStatus(addDays(today, -i))).filter(Boolean);
   const ok28 = last28.filter((x) => x === 'ok').length;
   const meals = mealsOf(day), kc = kcalOf(day), pr = protOf(day), goal = kcalGoalOf(day), extra = actKcalOf(day);
@@ -377,7 +377,7 @@ VIEWS.food = () => {
           <span class="meal-kcal">${m.kcal}<small>kcal</small></span>${ic('chevR', 'chev')}</button>`).join('')}</div>`;
     }).join('')}</div>` : ''}
     ${activitiesBlock(day)}
-    <div class="quick-rate"><span class="small muted">Sans tout noter, ta journée${!v && status ? ` <span class="nowrap-txt">(repas : ${{ ok: 'atteint', mid: 'presque', no: 'non atteint' }[status] || ''})</span>` : ''} :</span>
+    <div class="quick-rate"><span class="small muted">Sans tout noter, ta journée${!v && status ? ` <span class="nowrap-txt">(repas : ${foodOver(day) ? 'dépassé' : { ok: 'atteint', mid: 'presque', no: 'non atteint' }[status] || ''})</span>` : ''} :</span>
       <div class="seg mini">${opt('ok', 'Atteint', 'check')}${opt('mid', 'Presque', 'minus')}${opt('no', 'Non', 'x')}</div></div>
     ${(GOALS[S.settings.goal] || GOALS.muscle).dir > 0 ? `<button class="snack-btn ${v === 'mid' || v === 'no' || status === 'mid' ? 'need' : ''}" data-action="snacks-open">${ic('bulb')}<span class="grow">${v === 'mid' || v === 'no' || status === 'mid' ? 'Il te manque des calories ? Idées de collations' : 'Idées de collations pour atteindre tes calories'}</span>${ic('chevR', 'chev')}</button>`
       : `<p class="small muted" style="margin-top:10px">${S.settings.goal === 'fat' ? `Vise d'abord tes ${S.settings.protein} g de protéines : elles calent et protègent le muscle.` : 'Des repas réguliers et assez de protéines : le reste suit.'}</p>`}
@@ -389,7 +389,7 @@ VIEWS.food = () => {
     <div class="row between" style="margin-bottom:4px"><h2>Tes calories</h2><span class="pill ${F.ok >= 6 ? 'green' : ''}">${F.ok} / 7 cette semaine</span></div>
     <p class="small muted" style="margin-bottom:12px">${last28.length ? `Sur 4 semaines : objectif atteint ${ok28} jour${ok28 > 1 ? 's' : ''} sur ${last28.length} notés. Touche un jour pour le compléter.` : 'Rien de noté pour l\'instant. Touche un jour passé pour le compléter.'}</p>
     <div class="food-month">${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((x) => `<span>${x}</span>`).join('')}${month}</div>
-    <div class="legend" style="margin-top:12px"><span><i style="background:var(--green)"></i>atteint</span><span><i style="background:var(--orange)"></i>presque</span><span><i style="background:#aeaeb2"></i>non</span></div>
+    <div class="legend" style="margin-top:12px"><span><i style="background:var(--green)"></i>atteint</span><span><i style="background:var(--orange)"></i>${['fat', 'fit'].includes(S.settings.goal) ? 'presque ou dépassé' : 'presque'}</span><span><i style="background:#aeaeb2"></i>non</span></div>
   </div>`;
 };
 

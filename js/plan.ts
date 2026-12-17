@@ -48,8 +48,14 @@ export function planMix(p) {
   if (p.cardio === 'main') return { lift: sp.renfo, liftMin: Math.min(30, p.minutes || 45), cardio };
   return { lift: Math.min(7, p.days || 3), liftMin: p.minutes || 45, cardio };
 }
-/** Dépense moyenne par jour des séances du programme (muscu et cardio). */
-export function trainingKcal(p, weight) {
+/** Dépense moyenne par jour des séances du programme (muscu et cardio).
+    tpls : le programme en place (v0.9.82) ; ses séances en rotation × les séances par semaine. Sans lui : le profil (présentation). */
+export function trainingKcal(p, weight, tpls = null) {
+  const rot = (tpls || []).filter((t) => t.rotation && (t.cardio || t.exercises?.length));
+  if (rot.length) {
+    const one = rot.reduce((t, x) => t + (x.cardio ? cardioKcalAvg(x.cardio, weight) : metKcalNet(LIFT_MET, weight, tplMinutes(x.exercises))), 0) / rot.length;
+    return Math.round(one * (+S.settings.perWeek || rot.length) / 7);
+  }
   const m = planMix(p);
   const week = metKcalNet(LIFT_MET, weight, m.liftMin) * m.lift + m.cardio.reduce((t, c) => t + cardioKcalAvg(c, weight), 0);
   return Math.round(week / 7);
@@ -88,9 +94,9 @@ export function kcalBounds(dir, tdee, b, sex, level = 'new', minor = false, obes
 /** rate (facultatif) : kg par mois visés ; les calories suivent alors ce rythme plutôt que l'écart standard de l'objectif.
     Sans rythme choisi : la zone conseillée. Avec un rythme : jusqu'à la butée ; zone = 'ok' | 'warn' (hors conseil) | 'max' (à la butée),
     capped = le rythme demandé irait au-delà de la butée. */
-export function nutritionFor(p, weight, rate = null) {
+export function nutritionFor(p, weight, rate = null, tpls = null) {
   const g = GOALS[p.goal] || GOALS.muscle;
-  const b = bmr(p, weight), pal = (DAILY[p.daily] || DAILY.sit).pal, train = trainingKcal(p, weight);
+  const b = bmr(p, weight), pal = (DAILY[p.daily] || DAILY.sit).pal, train = trainingKcal(p, weight, tpls);
   // sans âge ni taille : repère d'entretien par kilo (~ 31 kcal/kg pour une vie assise), ajusté à l'activité
   const tdee = (b ? b * pal : weight * 31 * pal / DAILY.sit.pal) + train;
   let kcal = tdee * (1 + g.kcal);
@@ -140,7 +146,7 @@ export function advisedNutrition(p = profileOf()) {
   if (!W.now) return null;
   const end = plan[plan.length - 1], months = end ? Math.max(1, daysBetween(dk(), end.date) / 30.4) : 6;
   const rate = end && end.date > dk() ? round1((end.kg - W.now) / months) : null;
-  return nutritionFor(p, W.now, rate);
+  return nutritionFor(p, W.now, rate, S.templates);
 }
 
 /* ---------- Programme : la trame par nombre de jours, puis les exercices qui vont avec le matériel ----------
@@ -481,7 +487,7 @@ export function applyPlan(p, weight, goalKg, months, { keepProgram = false } = {
   if (weight) {
     S.weights = S.weights.filter((w) => w.date !== k).concat({ date: k, kg: weight });
     const target = goalKg || weightGoalFor(p, weight, months).kg;
-    const n = nutritionFor(p, weight, round1((target - weight) / (months || 6)));
+    const n = nutritionFor(p, weight, round1((target - weight) / (months || 6)), keepProgram ? S.templates : null);
     S.settings.kcal = n.kcal; S.settings.protein = n.protein; S.settings.kcalSince = k;
     const end = addDays(k, Math.round((months || 6) * 30.4));
     S.settings.plan = [{ date: k, kg: weight }, { date: end, kg: target }];
