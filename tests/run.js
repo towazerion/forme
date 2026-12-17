@@ -566,6 +566,7 @@ test('Nutrition (v0.9.82) : en sèche, manger bien plus que l\'objectif n\'est p
   T.S.meals = { [today]: [{ id: 'm1', name: 'Pizza', kcal: 2600, p: 80 }] };
   T.S.settings.goal = 'fat';
   expect([T.foodStatus(today), T.foodOver(today)], ['mid', true]);
+  { const h = T.VIEWS.food(); if (!h.includes('ring over') || !h.includes('+600') || h.includes('ring full')) throw new Error('anneau et chiffre du dépassement'); }
   T.S.meals[today][0].kcal = 2150;
   expect([T.foodStatus(today), T.foodOver(today)], ['ok', false]);   // jusqu'à +10 % : atteint
   T.S.meals[today][0].kcal = 2600;

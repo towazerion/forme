@@ -344,7 +344,7 @@ VIEWS.food = () => {
   const meals = mealsOf(day), kc = kcalOf(day), pr = protOf(day), goal = kcalGoalOf(day), extra = actKcalOf(day);
   const kPct = Math.min(100, Math.round((kc / goal) * 100)), pPct = Math.min(100, Math.round((pr / st.protein) * 100));
   const R = 52, C = 2 * Math.PI * R;
-  const status = foodStatus(day);
+  const status = foodStatus(day), over = foodOver(day);
   // valeurs affichées juste avant : l'anneau et les chiffres glissent de l'ancienne à la nouvelle
   const pf = UI.prevFood?.day === day ? UI.prevFood : { kc: 0, kPct: 0 };
   UI.prevFood = { day, kc, kPct };
@@ -356,12 +356,12 @@ VIEWS.food = () => {
       <button class="icon" data-action="food-day" data-d="${addDays(day, 1)}" ${day >= today ? 'disabled' : ''} aria-label="Jour suivant">${ic('chevR')}</button></div>
     ${day !== today ? '<p class="small muted center" style="margin:-4px 0 10px">Tu complètes un jour passé : tout compte pour ta série.</p>' : ''}
     <div class="row nowrap" style="gap:16px">
-      <div class="ring ${kc >= goal ? 'full' : ''}"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="${R}" class="ring-bg"/>
+      <div class="ring ${over ? 'over' : kc >= goal ? 'full' : ''}"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="${R}" class="ring-bg"/>
         <circle cx="60" cy="60" r="${R}" class="ring-fg ${pf.kPct !== kPct ? 'anim' : ''}" style="stroke-dasharray:${C};stroke-dashoffset:${C * (1 - kPct / 100)};--from:${C * (1 - pf.kPct / 100)}"/></svg>
         <div><b ${pf.kc !== kc ? `data-from="${pf.kc}"` : ''}>${kc}</b><small>/ ${goal} kcal</small>${extra ? `<small class="ring-act">dont ${extra} sport</small>` : ''}</div></div>
       <div class="grow">
-        <div class="sub">Reste à manger</div>
-        <div class="metric"><span ${pf.kc !== kc ? `data-from="${Math.max(0, goal - pf.kc)}"` : ''}>${Math.max(0, goal - kc)}</span><small>kcal</small></div>
+        <div class="sub">${over ? 'Au-dessus de l\'objectif' : 'Reste à manger'}</div>
+        <div class="metric ${over ? 'over' : ''}">${over ? `<span>+${kc - goal}</span>` : `<span ${pf.kc !== kc ? `data-from="${Math.max(0, goal - pf.kc)}"` : ''}>${Math.max(0, goal - kc)}</span>`}<small>kcal</small></div>
         <div class="small muted" style="margin-top:8px">Protéines : <b style="color:var(--text)">${pr}</b> / ${st.protein} g</div>
         <div class="bar thin" style="margin-top:6px"><i style="width:${pPct}%;background:var(--blue)"></i></div>
         ${meals.some((m) => m.c != null) ? `<div class="macro-line"><span><i class="mdot c"></i>Gluc. <b>${carbOf(day)}</b> g</span><span><i class="mdot f"></i>Lip. <b>${fatOf(day)}</b> g</span></div>` : ''}

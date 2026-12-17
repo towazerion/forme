@@ -499,6 +499,9 @@ button.plain.swap .ic { width: 16px; height: 16px; margin-right: 6px; }
 .ring-bg { stroke: var(--fill); }
 .ring-fg { stroke: url(#none); stroke: var(--orange); transition: stroke-dashoffset .9s var(--ease); }
 .ring.full .ring-fg { stroke: var(--green); }
+.ring.over .ring-fg { stroke: var(--orange); }   /* v0.9.82 · sèche ou maintien, plus de 110 % */
+.metric.over span { color: var(--orange-ink); }
+html.dark .metric.over span { color: #ff9f0a; }
 .ring > div { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; }
 .ring b { font-size: 1.5rem; font-weight: 750; letter-spacing: -.04em; }
 .ring small { font-size: 0.75rem; color: var(--muted); font-weight: 600; }
