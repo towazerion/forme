@@ -3118,6 +3118,15 @@ atest('photos du fil : celles dont la séance a disparu sont retirées, les réc
   cloudReset();
 });
 
+console.log('\nProfil (v0.9.77)');
+test('la vitrine se choisit dans « Modifier le profil », plus de carte à part dans Profil', () => {
+  T.S.settings.badgesWon = ['first'];
+  const st = T.VIEWS.settings();
+  expect([st.includes('p-show'), st.includes('data-action="prof-edit"')], [false, true]);
+  const pe = T.profileEditHTML({ name: 'Léa', bio: '', av: '', photo: '', showGoal: false, showcase: [] });
+  expect([pe.includes('id="pe-badges"'), /Ma vitrine · 0\/3 badges/.test(pe)], [true, true]);
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;

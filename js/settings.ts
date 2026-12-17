@@ -8,7 +8,7 @@ import { accountHTML, accountSummary, agoTxt, syncLine } from './friends.ts';
 import { levelRow } from './level.ts';
 import { PZ_PHASES, periodAt, periodDone } from './period.ts';
 import { DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, kcalWhy, levelUpState, profileOf } from './plan.ts';
-import { heroHTML, monthYear, myPublicCard, showcaseHTML } from './profile.ts';
+import { heroHTML, monthYear, myPublicCard } from './profile.ts';
 import { TECHS, streak, uniOf } from './session.ts';
 import { appUrl } from './social.ts';
 import { BADGES, badgeDone, badgesCard } from './stats.ts';
@@ -102,7 +102,6 @@ VIEWS.settings = () => {
     <div class="p-edit"><button class="tinted" data-action="prof-edit">Modifier le profil</button>${cloudUser() ? '<button class="plain" data-action="prof-preview">Aperçu</button>' : ''}</div>
   </div>
   ${UI.badgesAll ? badgesCard() : ''}
-  ${showcaseHTML(me.showcase, 'Ma vitrine', true)}
   <div class="section-label">Programme</div>
   <div class="card list prog-card ${UI.progOpen ? '' : 'shut'}">
     <button class="plan-head prog-head" data-action="more" data-k="progOpen" aria-expanded="${!!UI.progOpen}"><span class="prog-ic">${ic('dumbbell')}</span>
