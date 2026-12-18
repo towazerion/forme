@@ -1,5 +1,5 @@
 import { AV_COLORS, avatar, feedByDay, minPerKm } from './amis.ts';
-import { CLOUD, CloudError, cloudBlock, cloudCheer, cloudGet, cloudMsg, cloudPut, cloudRpc, cloudState, cloudUser } from './cloud.ts';
+import { CLOUD, CloudError, cloudBlock, cloudCache, cloudCheer, cloudGet, cloudMsg, cloudPut, cloudRpc, cloudState, cloudUser } from './cloud.ts';
 import { $, S, UI, esc, kg, save } from './core.ts';
 import { agoTxt, busy, onlineSync } from './friends.ts';
 import { friendLv, lvLabel } from './level.ts';
@@ -67,13 +67,17 @@ export async function syncAdult() {
   try { await savePub(m.pub && isAdult(), m.handle, m.cm); } catch (e) { /* réessayé à la prochaine ouverture */ }
 }
 
-/* ---------- Fil : Amis, Abonnements, Découvrir ---------- */
+/* ---------- Fil : Tout, Amis, Clubs, Découvrir (v0.9.86 : les abonnements entrent dans « Tout ») ---------- */
 export const PUB: any = { follow: null, discover: null, people: null, extras: { cheers: [], comments: [], names: {} }, busy: {} };
-export const feedSrc = () => (pubForMe() && ['follow', 'discover'].includes(UI.feedSrc) ? UI.feedSrc : 'friends');
-export function feedChips() {
-  if (!pubForMe()) return '';
-  const s = feedSrc();
-  return `<div class="pub-chips" role="tablist">${[['friends', 'Amis'], ['follow', 'Abonnements'], ['discover', 'Découvrir']].map(([k, l]) => `<button role="tab" class="${s === k ? 'on' : ''}" aria-selected="${s === k}" data-action="pub-src" data-k="${k}">${l}</button>`).join('')}</div>`;
+export function feedTabs(c = cloudCache()) {
+  return [['all', 'Tout'], ['friends', 'Amis'], ...((c?.guilds || []).length ? [['clubs', 'Clubs']] : []), ...(pubForMe() ? [['discover', 'Découvrir']] : [])];
+}
+export const feedSrc = (c = cloudCache()) => (feedTabs(c).some(([k]) => k === UI.feedSrc) ? UI.feedSrc : 'all');
+/** Seulement s'il y a plus que Tout et Amis (sans club ni fil public, ce serait deux fois la même chose). */
+export function feedChips(c = cloudCache()) {
+  const tabs = feedTabs(c), s = feedSrc(c);
+  if (tabs.length < 3) return '';
+  return `<div class="pub-chips" role="tablist">${tabs.map(([k, l]) => `<button role="tab" class="${s === k ? 'on' : ''}" aria-selected="${s === k}" data-action="pub-src" data-k="${k}">${l}</button>`).join('')}</div>`;
 }
 export async function loadPub(mode, force = false) {
   if (PUB.busy[mode] || (PUB[mode] && !force && Date.now() - PUB[mode].at < 120e3)) return;
@@ -111,15 +115,14 @@ export function pubCache(c, rows) {
 }
 export const followBtn = (id, on) => `<button class="${on ? 'plain' : 'pub-follow'} mini" data-action="pub-follow" data-id="${esc(id)}" aria-pressed="${!!on}">${on ? 'Abonné' : 'Suivre'}</button>`;
 export function pubFeedHTML(c, me) {
-  const mode = feedSrc(), st = PUB[mode];
+  const mode = 'discover', st = PUB[mode];
   if (!st) { loadPub(mode); return '<div class="card"><p class="small muted center">Chargement…</p></div>'; }
   const m = myPub();
-  const banner = mode === 'discover' && !m.pub ? `<div class="card pub-banner">${ic('eye')}<span class="grow small">Ton profil est privé. Passe-le en public pour apparaître ici.</span><button class="tinted mini" data-action="pub-open">Activer</button></div>` : '';
-  const people = mode === 'discover' && PUB.people?.length ? `<div class="section-label">Profils à suivre</div><div class="pub-people">${PUB.people.map((p) => `<div class="pub-person">${avatar(p.id, p.name)}<b>${esc(p.name)}</b><small>@${esc(p.handle)}${+p.sum?.m28 ? ` · ${+p.sum.m28} séances en 28 j` : ''}</small>${followBtn(p.id, p.following)}</div>`).join('')}</div>` : '';
+  const banner = !m.pub ? `<div class="card pub-banner">${ic('eye')}<span class="grow small">Ton profil est privé. Passe-le en public pour apparaître ici.</span><button class="tinted mini" data-action="pub-open">Activer</button></div>` : '';
+  const people = PUB.people?.length ? `<div class="section-label">Profils à suivre</div><div class="pub-people">${PUB.people.map((p) => `<div class="pub-person">${avatar(p.id, p.name)}<b>${esc(p.name)}</b><small>@${esc(p.handle)}${+p.sum?.m28 ? ` · ${+p.sum.m28} séances en 28 j` : ''}</small>${followBtn(p.id, p.following)}</div>`).join('')}</div>` : '';
   const c2 = pubCache(c, st.rows);
   const posts = feedByDay(st.rows, c2, me, (r) => ({ pub: r }));
-  const empty = mode === 'follow' ? 'Personne encore. Les séances publiques des profils que tu suis apparaîtront ici.' : 'Pas encore de séance publique cette quinzaine.';
-  return `${banner}${people}${mode === 'discover' ? '<div class="section-label">Séances publiques</div>' : ''}${st.err ? `<div class="card"><p class="small muted center">${esc(st.err)}</p></div>` : posts || `<div class="card"><p class="small muted center">${empty}</p></div>`}`;
+  return `${banner}${people}<div class="section-label">Séances publiques</div>${st.err ? `<div class="card"><p class="small muted center">${esc(st.err)}</p></div>` : posts || '<div class="card"><p class="small muted center">Pas encore de séance publique cette quinzaine.</p></div>'}`;
 }
 export function pubCheer(id, k) {
   const me = cloudUser()?.id, row = [...(PUB.follow?.rows || []), ...(PUB.discover?.rows || [])].find((r) => r.id === id);

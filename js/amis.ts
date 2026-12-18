@@ -9,7 +9,7 @@ import { friendLv, lvEmblem, lvLabel } from './level.ts';
 import { go } from './main.ts';
 import { avatarHTML } from './profile.ts';
 import { compressPhoto } from './progress.ts';
-import { PUB, PUB_PHOTOS, feedChips, feedSrc, followBtn, pubFeedHTML } from './public.ts';
+import { PUB, PUB_PHOTOS, feedChips, feedSrc, followBtn, loadPub, pubCache, pubFeedHTML, pubForMe } from './public.ts';
 import { actWeekDays } from './rank.ts';
 import { render } from './render.ts';
 import { shortGroup } from './session.ts';
@@ -136,7 +136,7 @@ export function postCard(e, c, me, opts: any = {}) {
     ? (v.km ? [['Distance', `${kg(v.km)} km`], ['Durée', `${v.min} min`], ['Allure', `${minPerKm(v.min, v.km)} /km`]] : [['Durée', `${v.min} min`]])
     : [['Durée', `${v.min} min`], ['Séries', v.sets], ['Records', v.rec]];
   const fig = groups.length ? workedFigure(groups) : '';
-  const sub = [opts.pub ? `@${esc(opts.pub.handle)}` : '', agoTxt(e.created_at), cardio ? 'Cardio' : 'Musculation'].filter(Boolean).join(' · ');
+  const sub = [opts.pub ? `@${esc(opts.pub.handle)}` : '', agoTxt(e.created_at), opts.club ? esc(cleanStr(opts.club, 30)) : cardio ? 'Cardio' : 'Musculation'].filter(Boolean).join(' · ');
   const who2 = `${avatar(e.user_id, who, mine)}<span class="grow"><b>${mine ? 'Toi' : esc(who)}</b><small>${sub}</small></span>`;
   return `<article class="card am-post" id="post-${e.id}">
     <div class="am-post-h">${opts.pub ? `<button class="pub-who grow" data-action="pub-profile" data-id="${esc(e.user_id)}">${who2}</button>` : who2}${opts.pub ? followBtn(e.user_id, opts.pub.following) : ''}
@@ -394,14 +394,37 @@ export function amisFeedHTML() {
   { const o = cloudState(); o.seenAt = new Date().toISOString(); cloudPut(o); }   // vu : la ligne de l'accueil se tait
   if (!c) return '<div class="card social-card"><p class="small muted center">Chargement de tes amis…</p></div>';
   const req = c.friends.filter((f) => f.status === 'received');
-  const feed = c.feed.filter((e) => ['session', 'cardio', 'challenge', 'rank', 'badge'].includes(e.kind));
-  const shown = feed.slice(0, UI.feedAll ? 40 : 8);
+  const src = feedSrc(c), F = feedList(c, me, src), shown = F.list.slice(0, UI.feedAll ? 40 : 8);
+  const empty = src === 'clubs' ? 'Pas encore de séance dans tes clubs.' : 'Rien pour l\'instant. La prochaine séance de chacun apparaîtra ici.';
   return `${weekRings(c, me)}
     ${req.length ? `<div class="card social-card">${req.map((f) => `<div class="fr-row req">${avatar(f.id, f.name)}<span class="grow"><b>${esc(f.name)}</b><small>veut être ton ami</small></span>
       <button class="primary mini" data-action="fr-accept" data-id="${f.id}">Accepter</button><button class="plain mini" data-action="fr-refuse" data-id="${f.id}" aria-label="Refuser la demande de ${esc(f.name)}">${ic('x')}</button></div>`).join('')}</div>` : ''}
-    ${feedChips()}
-    ${feedSrc() !== 'friends' ? pubFeedHTML(c, me) : friendsOnly(c).length ? `${shown.length ? feedByDay(shown, c, me) : '<div class="card"><p class="small muted center">Rien pour l\'instant. La prochaine séance de chacun apparaîtra ici.</p></div>'}
-      ${feed.length > shown.length || UI.feedAll ? `<button class="plain block soc-more" data-action="more" data-k="feedAll">${UI.feedAll ? 'Moins' : 'Voir plus'}</button>` : ''}` : ''}`;
+    ${feedChips(c)}
+    ${src === 'discover' ? pubFeedHTML(c, me) : F.list.length || friendsOnly(c).length || src === 'clubs' ? `${shown.length ? feedByDay(shown, F.c, me, F.opts) : `<div class="card"><p class="small muted center">${empty}</p></div>`}
+      ${F.list.length > shown.length || UI.feedAll ? `<button class="plain block soc-more" data-action="more" data-k="feedAll">${UI.feedAll ? 'Moins' : 'Voir plus'}</button>` : ''}` : ''}`;
+}
+/** v0.9.86 · Le fil selon le filtre : amis (et moi), membres de mes clubs, personnes suivies. Une carte par séance. */
+export function feedList(c, me, src) {
+  const kinds = ['session', 'cardio', 'challenge', 'rank', 'badge'];
+  const friends = c.feed.filter((e) => kinds.includes(e.kind)), clubs = (c.gfeed || []).filter((e) => ['session', 'cardio'].includes(e.kind));
+  let follow = [];
+  if (src === 'all' && pubForMe()) { loadPub('follow'); follow = PUB.follow?.rows || []; }
+  const pick = src === 'friends' ? [friends] : src === 'clubs' ? [clubs] : [friends, clubs, follow];
+  const seen = new Map<any, any>();
+  for (const l of pick) for (const e of l) if (!seen.has(e.id)) seen.set(e.id, e);
+  const list = [...seen.values()].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  const fr = new Set<any>(friendsOnly(c).map((f) => f.id)), pubIds = new Set<any>(follow.map((r) => r.id)), fids = new Set<any>(friends.map((e) => e.id));
+  const clubOf = (uid) => {
+    const gs = new Set<any>((c.gmembers || []).filter((m) => m.user_id === uid).map((m) => m.guild_id));
+    return (c.guilds || []).find((g) => gs.has(g.id))?.name || '';
+  };
+  const opts = (e) => {
+    if (pubIds.has(e.id) && !fids.has(e.id)) return { pub: e };
+    return e.user_id !== me && !fr.has(e.user_id) ? { club: clubOf(e.user_id) } : {};
+  };
+  // les personnes suivies : leurs noms, bravos et commentaires viennent du fil public
+  const cx = follow.length ? { ...pubCache(c, follow), feed: c.feed } : c;
+  return { list, c: cx, opts };
 }
 VIEWS.friends = () => {
   if (!cloudOn() || !cloudUser()) return `${onlineCard()}<div class="section-label">Lancer un défi</div>${chTemplatesHTML()}<div class="section-label">Défis et résumés par lien</div>${friendsTab()}`;

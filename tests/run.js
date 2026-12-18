@@ -2651,6 +2651,25 @@ atest('partage sur ta photo (v0.9.85) : photo choisie une fois, pas de QR par d�
   expect(ip > 0 && ip < io, true, 'photo avant le titre :');
 });
 
+test('fil (v0.9.86) : Tout, Amis, Clubs ; une carte par séance ; le club sous le nom', () => {
+  const t = new Date().toISOString(), ev = (id, u, h) => ({ id, user_id: u, kind: 'session', created_at: new Date(Date.now() - h * 36e5).toISOString(), data: { n: `S${id}`, min: 40, sets: 10 } });
+  const c = { friends: [{ id: 'u2', name: 'Tom', status: 'friend' }], names: { u2: 'Tom', u5: 'Nina' }, cheers: [], comments: [], nudges: [],
+    feed: [ev(1, 'u2', 1), ev(2, 'me', 3)], gfeed: [ev(1, 'u2', 1), ev(3, 'u5', 2)],
+    guilds: [{ id: 'g1', name: 'Club Muscu Lyon' }], gmembers: [{ guild_id: 'g1', user_id: 'u5' }, { guild_id: 'g1', user_id: 'u2' }] };
+  let F = T.feedList(c, 'me', 'all');
+  expect(F.list.map((e) => e.id), [1, 3, 2], 'tout, sans doublon, du plus récent :');
+  expect([F.opts(F.list[1]).club, F.opts(F.list[0]).club], ['Club Muscu Lyon', undefined], 'le club seulement pour qui n\'est pas ami :');
+  expect(T.postCard(F.list[1], c, 'me', F.opts(F.list[1])).includes('Club Muscu Lyon'), true);
+  expect(T.feedList(c, 'me', 'friends').list.map((e) => e.id), [1, 2]);
+  expect(T.feedList(c, 'me', 'clubs').list.map((e) => e.id), [1, 3]);
+  const was = T.UI.feedSrc;
+  T.UI.feedSrc = 'follow';
+  expect(T.feedSrc(c), 'all', 'ancien « Abonnements » : retour à Tout :');
+  expect(T.feedChips(c).includes('Clubs'), true);
+  expect(T.feedChips({ ...c, guilds: [] }), '', 'sans club ni fil public : pas de rangée :');
+  T.UI.feedSrc = was;
+});
+
 console.log('\nDuel, modèles, invitations');
 test('duel : en % de son programme, 100 au plus, gagné seulement à la fin', () => {
   T.S.settings.perWeek = 3;

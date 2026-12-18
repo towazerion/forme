@@ -53,7 +53,7 @@ export interface UiState {
   recap?: 'week' | 'month';   // bilan de Progrès › Activité (v0.9.58)
   pastCh?: any;
   pendingLink?: any;
-  feedSrc?: string;        // fil : 'friends', 'follow' ou 'discover' (js/public.ts)
+  feedSrc?: string;        // fil : 'all', 'friends', 'clubs' ou 'discover' (js/public.ts)
   cmOpen?: number | null;   // ligne du fil dont les commentaires sont ouverts (js/feedlife.ts)
   invPrev?: any;   // aperçu d'une invitation reçue avant d'avoir un compte (js/friends.ts)
   portion?: any;
