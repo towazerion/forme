@@ -125,7 +125,7 @@ VIEWS.home = () => {
     <div style="margin:12px 0 6px">${bar(gained, toGo)}</div>
     <div class="row between small muted"><span>${toGo ? `${gained >= 0 ? '+' : ''}${kg(gained)} kg sur ${toGo > 0 ? '+' : ''}${kg(toGo)}` : `${gained >= 0 ? '+' : ''}${kg(gained)} kg depuis le départ`}</span>
       <span style="color:${{ good: 'var(--green-ink)', warn: 'var(--orange-ink)' }[weightTxt(W).tone] || 'inherit'}">${weightTxt(W).text}</span></div>
-    ${nutritionAdvice() ? `<div class="note info" style="margin-top:10px">${ic('bulb')}Un conseil nutrition t'attend dans l'onglet Nutrition.</div>` : ''}
+    ${(() => { const a: any = nutritionAdvice(); return !a ? '' : a.goal === 'reached' ? `<span class="note good home-goal" role="button" data-action="goto" data-tab="food">${ic('trophy')}<span class="grow">Bravo ! Et maintenant ?</span>${ic("chevR")}</span>` : `<div class="note info" style="margin-top:10px">${ic('bulb')}Un conseil nutrition t'attend dans l'onglet Nutrition.</div>`; })()}
   </button>`}
   ${backupDue() && !backupUrgent() ? backupCard() : ''}`;
 };

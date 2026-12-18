@@ -102,22 +102,28 @@ export function bodyTab() {
     <button class="tinted block with-ic" style="margin-top:12px" data-action="weigh">${ic('scale')}${W.today ? 'Corriger la pesée du jour' : 'Me peser'}</button>
     <canvas class="chart" id="ch-weight" style="margin-top:16px"></canvas>
     <div class="legend"><span><i style="background:var(--blue)"></i>ton poids (moy. 7 j)</span><span><i class="dash"></i>objectif</span></div>
-    ${weighListHTML()}
     ${mamaGainNote()}
     ${cycleWater() ? `<p class="note info cy-water">${ic('drop')}<span>Jours de rétention d'eau (avant et au début des règles) : le poids peut monter sans que ce soit du gras.</span></p>` : ''}
   </div>
   ${cycleTracks() ? `<button class="card cy-link" data-action="cycle-open">${ic('drop', 'big-ic')}<span class="grow"><b>Mon cycle</b><small>${(() => { const U = cycleUsual(), C = cycleDay(); return C && !C.hormonal ? `${PHASES[C.phase].name} · jour ${C.day} · cycle de ${U.len} j${U.n ? '' : ' (réglage)'}` : `${U.known} règles notées`; })()}</small></span>${ic('chevR', 'chev')}</button>` : ''}
+  ${weighListHTML()}
   ${typeof measuresCard === 'function' ? measuresCard() : ''}
   ${photosCard()}`;
 }
 
-/** v0.9.90 · les pesées, de la plus récente à la plus ancienne : toucher une ligne pour la corriger ou la supprimer. */
+/** v0.9.91 · « Mes pesées » : carte à part, même présentation que l'Historique des séances ; toucher une ligne pour corriger ou supprimer. */
 export function weighListHTML() {
   const L = [...S.weights].sort((a, b) => b.date.localeCompare(a.date));
   if (L.length < 2) return '';
-  return `<button class="plain mini soc-more" data-action="more" data-k="weighAll" aria-expanded="${!!UI.weighAll}">${UI.weighAll ? 'Masquer' : 'Voir'} mes pesées (${L.length})</button>
-    ${UI.weighAll ? `<div class="weigh-list">${L.slice(0, 60).map((w, i) => { const prev = L[i + 1]; const dd = prev ? round1(w.kg - prev.kg) : null;
-      return `<button class="weigh-row" data-action="weigh-edit" data-d="${w.date}"><span class="grow">${fmtDate(w.date, { weekday: 'short', day: 'numeric', month: 'short' })}</span>${dd ? `<small class="muted">${dd > 0 ? '+' : '−'}${kg(Math.abs(dd))}</small>` : ''}<b>${kg(w.kg)} kg</b>${ic('chevR')}</button>`; }).join('')}</div>` : ''}`;
+  const shown = L.slice(0, UI.weighAll ? 60 : 5);
+  return `<div class="card weigh-card">
+    <div class="row between" style="margin-bottom:6px"><h2>Mes pesées</h2><span class="small muted">touche pour corriger</span></div>
+    ${shown.map((w) => { const prev = L[L.indexOf(w) + 1], dd = prev ? round1(w.kg - prev.kg) : null;
+      return `<button class="hist-row" data-action="weigh-edit" data-d="${w.date}">
+        <span class="hist-day"><b>${fromKey(w.date).getDate()}</b><small>${fmtDate(w.date, { month: 'short' }).replace('.', '')}</small></span>
+        <span class="grow"><b>${kg(w.kg)} kg</b><br><span class="small muted">${fmtDate(w.date, { weekday: 'long' })}${dd ? ` · ${dd > 0 ? '+' : '−'}${kg(Math.abs(dd))} kg` : dd === 0 ? ' · stable' : ''}</span></span>${ic('chevR', 'chev')}</button>`; }).join('')}
+    ${L.length > 5 ? `<button class="plain block" data-action="more" data-k="weighAll" aria-expanded="${!!UI.weighAll}">${UI.weighAll ? 'Voir moins' : `Voir tout (${L.length})`}</button>` : ''}
+  </div>`;
 }
 
 /* ---------- Mensurations ----------

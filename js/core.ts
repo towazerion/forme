@@ -18,7 +18,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.9.91';
+export const APP_VERSION = '0.9.92';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -934,6 +934,8 @@ export function weightTxt(W) {
   if (W.gap == null) return { text: '', tone: '' };
   const g = round1(W.gap);
   if (W.dir === 0) return Math.abs(g) <= 1 ? { text: 'stable', tone: 'good' } : { text: `${g > 0 ? '+' : ''}${kg(g)} kg par rapport au plan`, tone: 'warn' };
+  // v0.9.92 · objectif atteint : on le dit, en vert (plus « plus vite que prévu » en orange)
+  if (W.final && W.now != null && (W.dir < 0 ? W.now <= W.final.kg + 0.2 : W.now >= W.final.kg - 0.2)) return { text: 'objectif atteint', tone: 'good' };
   const on = g * W.dir >= -0.2;
   if (on) return { text: g * W.dir > 1 ? (W.dir > 0 ? 'en avance' : 'plus vite que prévu') : 'dans les temps', tone: g * W.dir > 1 && W.dir < 0 ? 'warn' : 'good' };
   return { text: W.dir > 0 ? `${kg(-g)} kg de retard` : `${kg(g)} kg au-dessus du plan`, tone: 'warn' };
@@ -1027,7 +1029,7 @@ export function nutritionAdviceBase() {
   // v0.9.90 · objectif de poids atteint, ou plan terminé : on ne continue pas le déficit (ou le surplus) indéfiniment
   if (W.dir !== 0 && W.now != null && W.final && !(typeof mamaKcal === 'function' && mamaKcal() != null)) {
     const reached = W.dir < 0 ? W.now <= W.final.kg + 0.2 : W.now >= W.final.kg - 0.2, over = W.final.date < dk();
-    if (reached || over) return { tone: reached ? 'good' : 'info', text: reached ? `Objectif atteint : ${String(W.final.kg).replace('.', ',')} kg ! Passe en maintien pour garder ce résultat, ou fixe-toi un nouvel objectif dans Profil.` : 'Ton plan de poids est terminé. Passe en maintien, ou fixe-toi un nouvel objectif dans Profil.', action: 'goal-set', label: 'Passer en maintien', g: 'fit' };
+    if (reached || over) return { goal: reached ? 'reached' : 'over', kg: W.final.kg, early: reached ? daysBetween(dk(), W.final.date) : 0, tone: reached ? 'good' : 'info', text: reached ? `Objectif atteint : ${String(W.final.kg).replace('.', ',')} kg ! Passe en maintien pour garder ce résultat, ou fixe-toi un nouvel objectif dans Profil.` : 'Ton plan de poids est terminé. Passe en maintien, ou fixe-toi un nouvel objectif dans Profil.', action: 'goal-set', label: 'Passer en maintien', g: 'fit' };
   }
   const settled = daysBetween(st.kcalSince || '2000-01-01', dk()) >= 14;
   // v0.9.88 : le conseil ne propose jamais de passer la butée (plancher, zone d'un mineur, sous-poids)

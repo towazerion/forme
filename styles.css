@@ -3283,9 +3283,16 @@ html.dark .recap-seg::after { background: var(--surface); }
 .am-won-b b { display: block; font-size: 1.125rem; line-height: 1.25; }
 .am-lbl small { font-size: 0.75rem; text-transform: none; letter-spacing: 0; font-weight: 600; }
 
-/* v0.9.90 · historique des pesées (Progrès › Corps) */
-.weigh-list { margin-top: 4px; }
-.weigh-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 11px 2px; border-bottom: 1px solid var(--line, rgba(127,127,127,.15)); text-align: left; font-size: .9375rem; }
-.weigh-row:last-child { border-bottom: 0; }
-.weigh-row small { font-size: .8125rem; }
-.weigh-row .ic { width: 16px; height: 16px; opacity: .45; }
+/* v0.9.92 · objectif de poids atteint (Nutrition) et rappel sur l'accueil */
+.goal-card { display: grid; gap: 12px; }
+.goal-head { display: flex; align-items: center; gap: 12px; }
+.goal-head h2 { margin: 0 0 2px; }
+.goal-ic { width: 46px; height: 46px; flex-shrink: 0; border-radius: 15px; display: grid; place-items: center; background: rgba(0, 122, 255, .12); color: #0062cc; }
+.goal-card.won .goal-ic { background: rgba(52, 199, 89, .16); color: var(--green-ink); }
+.goal-ic .ic { width: 24px; height: 24px; margin: 0; }
+.goal-txt { margin: 0; font-size: .9375rem; line-height: 1.45; }
+.goal-btns { display: grid; gap: 4px; }
+.note.good { color: var(--green-ink); background: rgba(52, 199, 89, .12); padding: 10px 12px; border-radius: 14px; line-height: 1.4; }
+.home-goal { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 10px; min-height: 0; text-align: left; font-weight: 650; box-shadow: none; }
+.home-goal .ic { width: 18px; height: 18px; margin: 0; flex-shrink: 0; }
+html.dark .goal-ic { color: #64a8ff; }

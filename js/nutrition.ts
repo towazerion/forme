@@ -384,7 +384,7 @@ VIEWS.food = () => {
       : `<p class="small muted" style="margin-top:10px">${S.settings.goal === 'fat' && mamaKcal(day) == null ? `Vise d'abord tes ${S.settings.protein} g de protéines : elles calent et protègent le muscle.` : 'Des repas réguliers et assez de protéines : le reste suit.'}</p>`}
   </div>
   ${cycleFoodCard(day)}
-  ${adv ? `<div class="card"><h2 style="margin-bottom:4px">Conseil</h2><div class="note ${adv.tone}">${esc(adv.text)}</div>
+  ${adv?.goal ? goalCardHTML(adv) : adv ? `<div class="card"><h2 style="margin-bottom:4px">Conseil</h2><div class="note ${adv.tone}">${esc(adv.text)}</div>
     ${adv.action ? `<button class="tinted block" style="margin-top:10px" data-action="${adv.action}"${adv.g ? ` data-g="${adv.g}"` : ''}>${esc(adv.label)}</button>` : ''}</div>` : ''}
   <div class="card">
     <div class="row between" style="margin-bottom:4px"><h2>Tes calories</h2><span class="pill ${F.ok >= 6 ? 'green' : ''}">${F.ok} / 7 cette semaine</span></div>
@@ -401,4 +401,17 @@ export function openSnacks() {
   $('#sheet-title').textContent = v === 'mid' || v === 'no' ? 'Il te manque des calories ?' : 'Idées de collations';
   $('#sheet-body').innerHTML = snacksCard(v);
   showSheet();
+}
+
+/** v0.9.92 · objectif de poids atteint (ou plan terminé) : une carte à part, en vert, avec les deux suites possibles. */
+export function goalCardHTML(a) {
+  const won = a.goal === 'reached', w = String(a.kg).replace('.', ',');
+  const when = won && a.early >= 7 ? `${a.early >= 14 ? `${Math.round(a.early / 7)} semaines` : '1 semaine'} avant la date prévue` : won ? 'dans les temps' : '';
+  return `<div class="card goal-card ${won ? 'won' : ''}">
+    <div class="goal-head"><span class="goal-ic">${ic(won ? 'trophy' : 'flag')}</span><div class="grow"><h2>${won ? 'Objectif atteint' : 'Plan terminé'}</h2>
+      <p class="small muted">${won ? `${w} kg${when ? ` · ${when}` : ''}` : `Objectif : ${w} kg`}</p></div></div>
+    <p class="goal-txt">${won ? 'Bravo ! Pour garder ce résultat, passe en maintien : tes calories remontent au niveau de ta dépense, le programme ne change pas.' : 'Ta date d\'objectif est passée. Passe en maintien pour stabiliser ton poids, ou fixe-toi un nouvel objectif.'}</p>
+    <div class="goal-btns"><button class="primary block" data-action="goal-set" data-g="fit">Passer en maintien</button>
+      <button class="plain block" data-action="goto" data-tab="settings">Nouvel objectif</button></div>
+  </div>`;
 }
