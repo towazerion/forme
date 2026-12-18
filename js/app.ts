@@ -22,7 +22,7 @@ import './demo.ts';
 import './progress.ts';
 import './share.ts';
 import './qr.ts';
-import './cards.ts';
+import './cardsLazy.ts';   // v0.10.1 : cards.ts ne se charge qu'au premier partage
 import './feedlife.ts';
 import './social.ts';
 import './cloud.ts';

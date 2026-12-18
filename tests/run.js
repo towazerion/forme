@@ -28,7 +28,7 @@ for (const [k, v] of Object.entries(fake)) Object.defineProperty(globalThis, k, 
 
 const root = path.join(import.meta.dirname, '..');
 // Mêmes modules, dans le même ordre que js/app.ts (l'ordre d'exécution du navigateur), puis la table Ciqual.
-const order = [...fs.readFileSync(path.join(root, 'js/app.ts'), 'utf8').matchAll(/^import (?:\{[^}]*\} from )?'\.\/(\w+)\.ts'/gm)].map((m) => m[1]).concat('ciqual');
+const order = [...fs.readFileSync(path.join(root, 'js/app.ts'), 'utf8').matchAll(/^import (?:\{[^}]*\} from )?'\.\/(\w+)\.ts'/gm)].map((m) => m[1]).concat('ciqual', 'cards');   // cards.ts : chargé à la demande dans l'app (v0.10.1)
 const mods = [];
 for (const f of order) mods.push([f, await import(pathToFileURL(path.join(root, 'js', f + '.ts')).href)]);
 const M = Object.fromEntries(mods);
@@ -1755,6 +1755,16 @@ test('reprise après l\'accouchement : une série de moins, 1re séance à 70 % 
   T.startSession(t.id);
   expect(T.S.active.reset, false);
   T.S.active = null; T.S.sessions = [];
+});
+test('accessibilité et vitesse (v0.10.1) : cartes à la demande, thème sur place, annonces', () => {
+  // le relais des cartes connaît les mêmes gestes que cards.ts (sinon un bouton de la feuille de partage ne ferait rien)
+  expect([...T.CARD_ACTIONS].sort(), Object.keys(M.cards.ACTIONS_CARDS).sort(), 'gestes des cartes :');
+  expect(fs.readFileSync(path.join(root, 'js/app.ts'), 'utf8').includes("import './cards.ts'"), false, 'cards.ts hors du chargement initial :');
+  const direct = fs.readdirSync(path.join(root, 'js')).filter((f) => f.endsWith('.ts') && f !== 'cardsLazy.ts' && fs.readFileSync(path.join(root, 'js', f), 'utf8').includes("from './cards.ts'"));
+  expect(direct, [], 'personne n\'importe cards.ts directement :');
+  expect([T.themeTxt('dark'), T.themeTxt('light'), T.themeTxt('auto'), T.themeTxt(undefined)], ['Toujours sombre', 'Toujours clair', 'Suit le réglage du téléphone', 'Suit le réglage du téléphone']);
+  expect([T.srSay('test'), typeof T.announceRest], [undefined, 'function'], 'annonce sans navigateur :');
+  expect(T.focusSig(null), null);
 });
 test('sauvegarde (v0.10.0) : taille mesurée, vieux repas regroupés par jour sans changer les totaux', () => {
   expect([T.jsonBytes({ a: 'é' }), T.moTxt(2_450_000), T.moTxt(2_990_000), T.moTxt(T.BACKUP_MAX), T.BACKUP_SAFE < T.BACKUP_MAX], [10, '2,4 Mo', '2,9 Mo', '3 Mo', true]);

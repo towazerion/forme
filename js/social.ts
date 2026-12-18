@@ -1,6 +1,6 @@
 import { WHO_MIN } from './consts.ts';
 import { avatar } from './amis.ts';
-import { openCard } from './cards.ts';
+import { openCard } from './cardsLazy.ts';
 import { cloudCache, cloudPushChallenge, cloudPut, cloudQueue, cloudState, cloudUser } from './cloud.ts';
 import { onlineClubInvite } from './clubs.ts';
 import { $, S, U, UI, addDays, daysBetween, dk, esc, exName, fmtDate, fromKey, fromKg, kg, norm, round1, save, toKg, uid } from './core.ts';

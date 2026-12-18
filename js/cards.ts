@@ -1,3 +1,4 @@
+import { loadImg } from './cardsLazy.ts';
 import { cloudState, cloudUser } from './cloud.ts';
 import { clubLink } from './clubs.ts';
 import { $, S, dk, esc, fmtDate, fromKey, groupOf, kg, save } from './core.ts';
@@ -23,7 +24,7 @@ export const PHOTO_STYLES = { chiffres: 'Chiffres', bandeau: 'Bandeau' };
 export const PHOTO_RATIOS = { story: { h: 1920, label: '9:16' }, post: { h: 1350, label: '4:5' } };
 const F = (w, px) => `${w} ${px}px Inter, system-ui, sans-serif`;
 const rgba = (hex, a) => { const h = hex.replace('#', ''); return `rgba(${parseInt(h.slice(0, 2), 16)},${parseInt(h.slice(2, 4), 16)},${parseInt(h.slice(4, 6), 16)},${a})`; };
-export const loadImg = (src) => new Promise<any>((res) => { if (typeof Image === 'undefined') return res(null); const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
+export { loadImg };
 const shortUrl = (u) => String(u || '').replace(/^https?:\/\//, '').split('#')[0].replace(/\/$/, '');
 
 /* ---------- l'objet en verre, rendu une fois hors écran puis copié (un contexte WebGL éphémère) ---------- */

@@ -5,7 +5,9 @@ import { execSync } from 'child_process';
 import { parseAst } from 'rolldown/parseAst';
 const files = fs.readdirSync('js').filter((f) => f.endsWith('.ts')).map((f) => f.slice(0, -3));
 const IMP = /^import \{[^}]*\} from '\.\/\w+\.ts';\r?\n/gm;
-for (const f of files) { const p = `js/${f}.ts`; fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace(IMP, '')); }
+// v0.10.1 · modules chargés à la demande (import() dynamique) : jamais importés directement par les autres ;
+// leurs noms se prennent dans le relais (ex. cards.ts → cardsLazy.ts), sinon le découpage serait annulé.
+const LAZY = new Set(['cards']);
 function names(p, out) {
   if (!p) return;
   if (p.type === 'Identifier') out.push(p.name);
@@ -21,9 +23,12 @@ for (const f of files) {
     if (n.type !== 'ExportNamedDeclaration' || !n.declaration) continue;
     const d = n.declaration, ns = [];
     if (d.type === 'VariableDeclaration') d.declarations.forEach((x) => names(x.id, ns)); else if (d.id) ns.push(d.id.name);
+    if (LAZY.has(f)) continue;
     for (const x of ns) { if (where.has(x)) throw new Error(`${x} déclaré dans ${where.get(x)} et ${f}`); where.set(x, f); }
   }
 }
+// v0.10.1 : on ne retire les imports qu'une fois la carte des noms vérifiée (avant, une erreur laissait tous les fichiers sans imports)
+for (const f of files) { const p = `js/${f}.ts`; fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace(IMP, '')); }
 let out = '';
 try { out = execSync('npx tsc --noEmit -p .', { encoding: 'utf8', maxBuffer: 1 << 26 }); } catch (e) { out = e.stdout; }
 const need = new Map(), unknown = new Set();

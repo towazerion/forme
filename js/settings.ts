@@ -14,7 +14,7 @@ import { TECHS, streak, uniOf } from './session.ts';
 import { appUrl } from './social.ts';
 import { BADGES, badgeDone, badgesCard } from './stats.ts';
 import { hasSecret } from './sync.ts';
-import { ic, toast } from './ui.ts';
+import { ic, themeTxt, toast } from './ui.ts';
 
 /* Forme · settings.ts : Réglages.
    Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
@@ -69,7 +69,7 @@ VIEWS.settings = () => {
     <button class="tinted block with-ic" data-action="ob-replay" style="margin-top:8px">${ic('history')}Refaire mon programme</button>
   </div>`;
   const general = `<label class="field"><span>Séances par semaine</span><input type="number" inputmode="numeric" min="1" max="7" data-setting="perWeek" value="${st.perWeek}"></label>
-    <div class="switch-row theme-row"><span><b>Thème</b><small>${st.theme === 'auto' || !st.theme ? 'Suit le réglage du téléphone' : st.theme === 'dark' ? 'Toujours sombre' : 'Toujours clair'}</small></span>
+    <div class="switch-row theme-row"><span><b>Thème</b><small>${themeTxt(st.theme)}</small></span>
       <div class="seg mini portion-mode" role="group" aria-label="Thème">${[['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']].map(([v, l]) => `<button class="${(st.theme || 'auto') === v ? 'on' : ''}" data-action="theme" data-t="${v}">${l}</button>`).join('')}</div></div>
     <div class="switch-row unit-row"><span><b>Unité des charges</b><small>barres, haltères, machines</small></span><div class="seg unit-seg">${['kg', 'lb'].map((u) => `<button class="${(st.unit || 'kg') === u ? 'on' : ''}" data-action="unit-set" data-u="${u}">${u}</button>`).join('')}</div></div>
     <div class="switch-row unit-row"><span><b>Unité du poids du corps</b><small>pesées, objectif de poids</small></span><div class="seg unit-seg">${['kg', 'lb'].map((u) => `<button class="${(st.bwUnit || 'kg') === u ? 'on' : ''}" data-action="bwunit-set" data-u="${u}">${u}</button>`).join('')}</div></div>

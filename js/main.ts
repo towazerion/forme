@@ -1,7 +1,7 @@
 import { AFTER, TABS, TAB_ORDER } from './consts.ts';
 import { ACTIONS_AMIS, addSessionPhoto, sumPhotoFeed, sumPhotoPick } from './amis.ts';
 import { CARDIO, CARDIO_LV, CARDIO_MODES, TRACKS, cardioPlan, cardioSplit, cardioTemplate, cdGo, cdPause, cdSkip, cdStop, clampStage, finishCardio, setTrack, stageLabel, stageMinutes, stageTxt, startStage, timelineHTML, tplDuration, tplReady, trackBlocks, trackOf } from './cardio.ts';
-import { ACTIONS_CARDS, cardChange, openCard } from './cards.ts';
+import { ACTIONS_CARDS_LAZY, cardChange, openCard } from './cardsLazy.ts';
 import { ACTIONS_CARE } from './care.ts';
 import { CLOUD, CloudError, cloudMsg, cloudOn, cloudPushScores, cloudPushSummary, cloudState, cloudUser, resetOnline } from './cloud.ts';
 import { ACTIONS_CLUBS } from './clubs.ts';
@@ -22,14 +22,14 @@ import { ACTIONS_PROFILE, onAvFile, watchAvatars } from './profile.ts';
 import { PDB, PHOTOS, compressPhoto, loadPhotos, openExSheet, openMeasures, openSession, saveMeasures, setPhotos, switchRecap } from './progress.ts';
 import { ACTIONS_PUBLIC } from './public.ts';
 import { pauseOn, pauseSet } from './rank.ts';
-import { canRerender, countUp, render } from './render.ts';
+import { canRerender, countUp, render, repaintColors } from './render.ts';
 import { CELEB, chainOf, closeCeleb, finishSession, groupsTxt, levelAfter, logOutcome, openMemo, openSetEdit, recovery, roundTo, sessionEnough, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, takeSuggested, tplFatigue, uniOf } from './session.ts';
 import { downloadReminders, remindCfg, xSummary } from './settings.ts';
 import { shareSend, shareSession } from './share.ts';
 import { ACTIONS_SOCIAL, handleIncoming, incomingFromUrl, social } from './social.ts';
 import { csvExport, openMuscle } from './stats.ts';
 import { cloudWipeData, photoForget, photoSync } from './sync.ts';
-import { SH, applyTheme, buzz, closeSheet, ic, keepAwake, openChoices, openStepper, renderStep, restoreRest, shiftTimer, showSheet, startRest, stopTimer, toast, unfold } from './ui.ts';
+import { SH, T, applyTheme, buzz, closeSheet, ic, kbWatch, keepAwake, openChoices, openStepper, renderStep, restWords, restoreRest, shiftTimer, showSheet, srSay, startRest, stopTimer, themeTxt, toast, unfold } from './ui.ts';
 import type { Ev } from './types.ts';
 
 /* Forme · main.ts : Présentation, actions (data-action) et démarrage de l'app.
@@ -382,7 +382,14 @@ export const ACTIONS = {
   'ob-end': () => obFinish(true),
   'ob-skip': () => { UI.obP = obDraft(); obFinish(true); toast('Programme de départ créé : tout se règle dans Profil'); },
   'ob-close': () => { UI.ob = 0; UI.obP = null; UI.obOpen = false; renderOnboard(); },
-  theme: (b) => { S.settings.theme = b.dataset.t; save(); applyTheme(true); buzz(8); render(); },
+  // v0.10.1 · changer de thème ne redessine plus tout l'écran : le bouton choisi et la phrase dessous changent sur place
+  theme: (b) => {
+    if (S.settings.theme === b.dataset.t) return;
+    S.settings.theme = b.dataset.t; save(); applyTheme(true); buzz(8);
+    (b.closest('.seg') as HTMLElement)?.querySelectorAll('[data-action="theme"]').forEach((x) => x.classList.toggle('on', x === b));
+    const sm = b.closest('.theme-row')?.querySelector('small'); if (sm) sm.textContent = themeTxt(b.dataset.t);
+    if (document.querySelector('canvas.chart')) render(); else { repaintColors(); ambient(); }   // les courbes se redessinent ; sinon seulement les couleurs de la page
+  },
   'remind-day': (b) => { const c = remindCfg(), d = +b.dataset.d; c.days = c.days.includes(d) ? c.days.filter((x) => x !== d) : [...c.days, d].sort(); save(); buzz(8); render(); },
   'remind-ics': () => downloadReminders(),
   'ob-replay': () => { UI.obOpen = true; UI.ob = 1; UI.obP = obDraft(); renderOnboard(); },
@@ -477,6 +484,8 @@ export const ACTIONS = {
     UI.justSet = i;
     save(); render();
     UI.justSet = null;
+    // v0.10.1 · lecteur d'écran : ce qui vient de se passer, en une phrase
+    srSay(`Série ${it.setsDone} sur ${it.sets} validée${it.setsDone < it.sets && T.on ? `. Repos ${restWords(Math.round(it.rest))}` : it.setsDone === it.sets ? `. ${it.name} terminé` : ''}`);
     // v0.9.71 : dernière série faite (hors enchaînement) : l'exercice se valide seul ; « Trop facile » ou « Raté » restent possibles en le rouvrant
     if (it.setsDone === it.sets && !it.outcome && nextIn < 0 && (firstIn < 0 || firstIn === i) && !(adv && it.tech === 'rp')) {
       setTimeout(() => { if (S.active?.items?.[i] === it && !it.outcome && it.setsDone === it.sets) ACTIONS.outcome({ dataset: { o: 'done', i: String(i) } }); }, 650);
@@ -957,8 +966,9 @@ export async function forceUpdate(btn) {
 /** Démarrage de l'app : appelé par js/app.ts une fois tous les modules chargés. */
 export function boot() {
   errorsBoot();   // erreurs non prévues : envoyées pour qu'on les corrige (errors.ts)
-  Object.assign(ACTIONS, ACTIONS_FEEL, ACTIONS_CARE, ACTIONS_PERIOD, ACTIONS_SOCIAL, ACTIONS_FRIENDS, ACTIONS_AMIS, ACTIONS_CLUBS, ACTIONS_CARDS, ACTIONS_FEEDLIFE, ACTIONS_PUBLIC, ACTIONS_PROFILE);
+  Object.assign(ACTIONS, ACTIONS_FEEL, ACTIONS_CARE, ACTIONS_PERIOD, ACTIONS_SOCIAL, ACTIONS_FRIENDS, ACTIONS_AMIS, ACTIONS_CLUBS, ACTIONS_CARDS_LAZY, ACTIONS_FEEDLIFE, ACTIONS_PUBLIC, ACTIONS_PROFILE);
   watchAvatars();   // photos de profil chargées à la demande (profile.ts)
+  try { kbWatch(); } catch (e) { /* hors navigateur */ }   // v0.10.1 : clavier ouvert (ui.ts)
   // v0.9.55 : l'ancien rang devient un badge ; le niveau de force du jour est retenu (sans fête, v0.9.56 : il peut baisser)
   if (S.onboarded) { const a = keepOldRank(), was = JSON.stringify(S.settings.lvl ?? null); levelKeep(); if (a || JSON.stringify(S.settings.lvl) !== was) save(); }
   oldRankBadge();

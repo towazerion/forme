@@ -1,4 +1,4 @@
-import { loadImg, openCard } from './cards.ts';
+import { loadImg, openCard } from './cardsLazy.ts';
 import { $, S, U, UI, addDays, dk, esc, fold, fromKey, fromKg, kg, round1, weekStart } from './core.ts';
 import { LV_NAMES, levelForFriends } from './level.ts';
 import { emblemSrc } from './rank.ts';

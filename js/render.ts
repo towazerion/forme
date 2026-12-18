@@ -106,9 +106,25 @@ function syncMe() {
   if (b.dataset.l !== k) { b.innerHTML = avatar('me', S.settings.name, true); b.dataset.l = k; }   // ma photo, Lumi ou mon initiale (profile.ts)
 }
 
+/** v0.10.1 · l'élément qui a le focus, décrit par ses attributs (le même bouton se retrouve après avoir redessiné l'écran). */
+const FOCUS_ATTRS = ['data-action', 'data-i', 'data-id', 'data-s', 'data-k', 'data-t', 'data-d', 'data-o'];
+export function focusSig(el) {
+  if (!el || !el.closest?.('#view') || el === document.body) return null;
+  if (el.id) return `#${CSS.escape(el.id)}`;
+  const parts = FOCUS_ATTRS.filter((a) => el.hasAttribute?.(a)).map((a) => `[${a}="${CSS.escape(el.getAttribute(a))}"]`);
+  return parts.length ? el.tagName.toLowerCase() + parts.join('') : null;
+}
+/** Après avoir redessiné : le focus revient sur le même bouton (lecteur d'écran, clavier), sinon sur le plus proche utile. */
+function restoreFocus(sig, fallback) {
+  const v = $('#view');
+  const el = (sig && v.querySelector(sig)) || (fallback && v.querySelector(fallback));
+  if (el && el !== document.activeElement) try { el.focus({ preventScroll: true }); } catch (e) { /* ignoré */ }
+}
+
 export function render(scrollTop = false, anim = null) {
   if (typeof syncGate === 'function') syncGate();   // compte obligatoire : écran de connexion par-dessus (friends.ts)
   const v = $('#view'), key = pageKey(), leaving = LAST.key !== key;
+  const sig = !leaving ? focusSig(document.activeElement) : null;
   if (leaving && LAST.key) SCROLL[LAST.key] = window.scrollY;
   let gone = null;
   if (leaving && LAST.key) { gone = [...v.childNodes]; gone.forEach((n) => n.remove()); }
@@ -118,10 +134,7 @@ export function render(scrollTop = false, anim = null) {
   document.body.dataset.screen = S.active ? 'session' : UI.summary ? 'summary' : UI.rank ? 'rank' : UI.tab;
   $('#topbar').dataset.screen = document.body.dataset.screen;   // la barre sous le titre garde la couleur de SON écran
   // chaque page a ses couleurs dès sa construction (boutons, barres, calendrier) : rien ne change de couleur sous les yeux
-  if (typeof ambientFor === 'function') {
-    const cols = ambientFor(document.body.dataset.screen, document.documentElement.classList.contains('dark')).cols;
-    [v, $('#topbar')].forEach((el) => pageColors(el, cols));
-  }
+  repaintColors();
   let reused = false;
   if (S.active) {
     $('#subtitle').textContent = 'Séance en cours';
@@ -165,6 +178,8 @@ export function render(scrollTop = false, anim = null) {
   // en changeant d'onglet, on retrouve son défilement ; sinon (nouvel écran) on remonte en haut
   if (leaving && key && SCROLL[key] != null) window.scrollTo(0, SCROLL[key]);
   else if (scrollTop) window.scrollTo(0, 0);
+  // v0.10.1 · en séance, une série validée : le focus va au bouton de la série suivante (ou au même exercice)
+  if (sig) restoreFocus(sig, S.active ? '[data-action="set-done"], [data-action="outcome"]' : null);
 }
 
 /** Les chiffres qui changent défilent de l'ancienne valeur à la nouvelle (data-from). */
@@ -210,6 +225,12 @@ window.addEventListener('scroll', () => releasePress(true), { passive: true });
 /* =========================================================
    Pages : couleurs par page, et balayage au doigt d'un onglet à l'autre
    ========================================================= */
+/** v0.10.1 · couleurs de l'écran affiché (aussi appelé seul au changement de thème, sans redessiner la page). */
+export function repaintColors() {
+  if (typeof ambientFor !== 'function') return;
+  const cols = ambientFor(document.body.dataset.screen, document.documentElement.classList.contains('dark')).cols;
+  [$('#view'), $('#topbar')].forEach((el) => pageColors(el, cols));
+}
 /** Couleurs d'une page, posées sur la page elle-même (la copie qui s'en va et l'aperçu gardent donc les leurs). */
 export function pageColors(el, cols) {
   if (!el || !cols) return;

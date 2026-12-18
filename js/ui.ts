@@ -66,7 +66,7 @@ export function restoreRest() {
     else localStorage.removeItem(REST_KEY);
   } catch (e) { /* rien */ }
 }
-export function startRest(sec, label) { audioOn(); BG.end = 0; Object.assign(T, { on: true, end: Date.now() + sec * 1000, total: sec * 1000, label, lastSec: null }); keepRest(); updateTimer(); }
+export function startRest(sec, label) { audioOn(); BG.end = 0; Object.assign(T, { on: true, end: Date.now() + sec * 1000, total: sec * 1000, label, lastSec: null }); keepRest(); updateTimer(); announceRest(Math.round(sec)); }
 /** ± 15 s : la barre de progression suit (le total change avec la fin). */
 export function shiftTimer(sec) {
   if (!T.on) return;
@@ -78,7 +78,7 @@ export function stopTimer() { T.on = false; cancelRestBeeps(); keepRest(); updat
 
 export function updateTimer() {
   const el = $('#timerbar');
-  if (!T.on) { el.hidden = true; document.body.classList.remove('has-timer'); return; }
+  if (!T.on) { if (!el.hidden) { el.hidden = true; document.body.classList.remove('has-timer'); } return; }
   const left = Math.ceil((T.end - Date.now()) / 1000);
   if (left <= 0) {
     // Si l'app était cachée trop longtemps, on ne sonne pas en retard au retour ; ni deux fois si le bip a déjà sonné caché.
@@ -86,20 +86,37 @@ export function updateTimer() {
     if (document.visibilityState === 'visible' && left > -5) {
       if (!rang) { beep(1000, 0.2); beep(1300, 0.4, 0.25, 0.22); }
       buzz([200, 100, 200]);
-      toast('Repos terminé : série suivante');
+      toast('Repos terminé : série suivante');   // le toast est lu par le lecteur d'écran (role status)
     }
     BG.end = 0;
     stopTimer();
     return;
   }
   if (left <= 3 && left !== T.lastSec) { beep(660, 0.08, 0.15); buzz(12); T.lastSec = left; }   // 3, 2, 1 : au son et au poignet
-  el.hidden = false;
-  document.body.classList.add('has-timer');
-  el.classList.toggle('ending', left <= 3);
-  $('#tb-label').textContent = T.label;
-  $('#tb-time').textContent = fmtDur(left);
-  $('#tb-prog')?.style.setProperty('--p', Math.max(0, Math.min(1, 1 - (T.end - Date.now()) / (T.total || 1))).toFixed(3));
+  // v0.10.1 · on n'écrit dans la page que ce qui a changé (avant : 5 écritures 4 fois par seconde, même pour rien)
+  const P = TP, txt = fmtDur(left), prog = Math.max(0, Math.min(1, 1 - (T.end - Date.now()) / (T.total || 1))).toFixed(2);
+  if (el.hidden) { el.hidden = false; document.body.classList.add('has-timer'); P.label = P.txt = P.prog = ''; P.end = null; }
+  if (P.end !== (left <= 3)) { P.end = left <= 3; el.classList.toggle('ending', P.end); }
+  if (P.label !== T.label) { P.label = T.label; $('#tb-label').textContent = T.label; }
+  if (P.txt !== txt) { P.txt = txt; $('#tb-time').textContent = txt; }
+  if (P.prog !== prog) { P.prog = prog; $('#tb-prog')?.style.setProperty('--p', prog); }
+  if (left === 10 && P.said10 !== T.end) { P.said10 = T.end; srSay('Encore 10 secondes de repos'); }
 }
+/** Dernières valeurs écrites dans le minuteur (pour ne réécrire que ce qui change). */
+export const TP = { label: '', txt: '', prog: '', end: null as boolean | null, said10: 0 };
+
+/* ---------- v0.10.1 · lecteur d'écran : une zone « annonces » discrète (index.html, #sr-live) ---------- */
+let srTimer = 0;
+/** Fait lire un court message par le lecteur d'écran (VoiceOver, TalkBack), sans rien afficher. */
+export function srSay(msg) {
+  const z = typeof document !== 'undefined' ? document.getElementById?.('sr-live') : null;
+  if (!z) return;
+  z.textContent = '';
+  clearTimeout(srTimer);
+  srTimer = setTimeout(() => { z.textContent = msg; }, 60) as any;   // vidé puis rempli : le même message est relu
+}
+export const restWords = (s) => (s >= 60 ? `${Math.floor(s / 60)} minute${s >= 120 ? 's' : ''}${s % 60 ? ` ${s % 60}` : ''}` : `${s} secondes`);
+export const announceRest = (left) => srSay(`Repos : ${restWords(left)}`);
 
 /* Écran allumé pendant la séance (Wake Lock), redemandé quand on revient sur l'app. */
 export let wakeLock = null;
@@ -138,7 +155,7 @@ setInterval(() => {
   if (document.hidden || (!T.on && !S.active)) return;
   updateTimer();
   if (typeof cardioTick === 'function') cardioTick();
-  document.querySelectorAll<HTMLInputElement>('[data-since]').forEach((el) => { el.textContent = fmtDur((Date.now() - +el.dataset.since) / 1000); });
+  document.querySelectorAll<HTMLInputElement>('[data-since]').forEach((el) => { const t = fmtDur((Date.now() - +el.dataset.since) / 1000); if (el.textContent !== t) el.textContent = t; });
 }, 250);
 
 /* =========================================================
@@ -273,6 +290,8 @@ export function applyTheme(animate = false) {
   try { localStorage.setItem(THEME_KEY, t); } catch (e) { /* ignoré */ }
   document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => { m.removeAttribute('media'); m.content = dark ? '#050506' : '#f4f3f7'; });
 }
+/** La phrase sous le réglage du thème. */
+export const themeTxt = (t) => (t === 'dark' ? 'Toujours sombre' : t === 'light' ? 'Toujours clair' : 'Suit le réglage du téléphone');
 darkQuery?.addEventListener?.('change', () => applyTheme(true));
 
 export const IC = {
@@ -362,4 +381,27 @@ export function unfold(sel: string, go: () => void) {
   });
   const open = t.getAttribute('aria-expanded');
   if (open != null && t.querySelector('.chev')) t.classList.add(open === 'true' ? 'chev-in' : 'chev-out');
+}
+
+/* ---------- v0.10.1 · Clavier ouvert : la feuille remonte au-dessus, la barre du bas s'efface, le champ reste visible ---------- */
+export function kbWatch() {
+  const vv = typeof window !== 'undefined' ? window.visualViewport : null;
+  if (!vv || !document.body) return;
+  const upd = () => {
+    const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+    const on = kb > 120;   // en dessous : barre d'outils du navigateur, pas un clavier
+    document.documentElement.style.setProperty('--kb', `${on ? kb : 0}px`);
+    if (document.body.classList.contains('kb') !== on) document.body.classList.toggle('kb', on);
+    if (on) keepFieldVisible();
+  };
+  vv.addEventListener('resize', upd);
+  vv.addEventListener('scroll', upd);
+  document.addEventListener('focusin', (e) => { if ((e.target as HTMLElement)?.matches?.('input, textarea, select')) setTimeout(keepFieldVisible, 320); });
+}
+/** Le champ où l'on tape ne reste pas caché sous le clavier (ni sous la barre du haut). */
+function keepFieldVisible() {
+  const el = document.activeElement as HTMLElement;
+  if (!el?.matches?.('input, textarea, select')) return;
+  const r = el.getBoundingClientRect(), vv = window.visualViewport, bottom = vv ? vv.height + vv.offsetTop : window.innerHeight;
+  if (r.bottom > bottom - 12 || r.top < 70) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
 }

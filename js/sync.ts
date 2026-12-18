@@ -1,6 +1,6 @@
 import { CloudError, cloudFetch, cloudGet, cloudPut, cloudRpc, cloudState, cloudUser } from './cloud.ts';
 import { APP_VERSION, DATA_V, KEY, S, convertData, defaults, hydrate, save, setS } from './core.ts';
-import { reportError } from './errors.ts';
+import { logAppError } from './errors.ts';
 import { merge3, same } from './merge.ts';
 import { PDB, PHOTOS, loadPhotos } from './progress.ts';
 
@@ -156,7 +156,7 @@ export function backupNow() {
       try { return await syncOnce(); }
       catch (e) { if (e?.code !== 'conflict' || i >= 3) throw e; }
     }
-  })().catch((e) => { const o = cloudState(); o.backupErr = e.code || 'error'; cloudPut(o); if (!(e instanceof CloudError)) reportError(e); return false; })   // v0.10.0 : un plantage de la fusion remonte au journal
+  })().catch((e) => { const o = cloudState(); o.backupErr = e.code || 'error'; cloudPut(o); if (!(e instanceof CloudError)) logAppError(e); return false; })   // v0.10.0 : un plantage de la fusion remonte au journal
     .finally(() => { backupBusy = null; });
   return backupBusy;
 }

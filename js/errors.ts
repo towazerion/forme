@@ -52,6 +52,8 @@ export function reportError(err) {
   } catch (e) { return false; }
 }
 
+/** v0.10.1 · même chose, sous un nom à nous (reportError existe aussi dans le navigateur : on pourrait appeler le sien sans le voir). */
+export const logAppError = (err) => reportError(err);
 /** Au démarrage : écoute les erreurs non prévues. */
 export function errorsBoot() {
   try {
