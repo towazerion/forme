@@ -5,6 +5,7 @@ import { cloudOn, cloudState, cloudUser } from './cloud.ts';
 import { APP_VERSION, DAYS, S, U, UI, esc, fmtDate, groupOf, kg, muscleBadge, tplById, z2 } from './core.ts';
 import { cycleSettingsHTML, cycleSummary } from './cycle.ts';
 import { accountHTML, accountSummary, agoTxt, syncLine } from './friends.ts';
+import { fxOn } from './fx.ts';
 import { levelRow } from './level.ts';
 import { PZ_PHASES, periodAt, periodDone } from './period.ts';
 import { DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, kcalWhy, levelUpState, profileOf } from './plan.ts';
@@ -71,7 +72,7 @@ VIEWS.settings = () => {
     <div class="switch-row unit-row"><span><b>Unité des charges</b><small>poids du corps et nutrition restent en kg</small></span><div class="seg unit-seg">${['kg', 'lb'].map((u) => `<button class="${(st.unit || 'kg') === u ? 'on' : ''}" data-action="unit-set" data-u="${u}">${u}</button>`).join('')}</div></div>
     <button class="switch-row as-btn" data-action="gear-open"><span><b>Mes disques et ma barre</b><small>pour savoir quoi mettre de chaque côté</small></span>${ic('chevR', 'go-ic')}</button>
     <label class="switch-row"><span><b>Mode avancé</b><small>Séance libre, ajouter un exercice ou une série en séance, changer l'ordre</small></span><input type="checkbox" class="switch" data-setting="advanced" ${st.advanced ? 'checked' : ''}></label>
-    <label class="switch-row"><span><b>Fond animé</b><small>Aurore et objet en 3D ; coupe-le pour économiser la batterie</small></span><input type="checkbox" class="switch" data-setting="fx" ${st.fx !== false ? 'checked' : ''}></label>
+    <label class="switch-row"><span><b>Fond animé</b><small>${!st.fxSet && st.fx !== false && !fxOn() ? 'Coupé d\'office : ce téléphone est un peu juste pour l\'aurore et la 3D. Tu peux le rallumer.' : 'Aurore et objet en 3D ; coupe-le pour économiser la batterie'}</small></span><input type="checkbox" class="switch" data-setting="fx" ${fxOn() ? 'checked' : ''}></label>
     <label class="switch-row"><span><b>Sons</b><small>Bip de fin de repos et de record</small></span><input type="checkbox" class="switch" data-setting="sound" ${st.sound ? 'checked' : ''}></label>
     <label class="switch-row"><span><b>Voix pendant le cardio</b><small>Annonce chaque bloc (« Course lente, 2 minutes ») ; avec les sons</small></span><input type="checkbox" class="switch" data-setting="voice" ${st.voice !== false ? 'checked' : ''}></label>
     <label class="switch-row"><span><b>Notification</b><small>Fin de repos et changement de bloc cardio quand l'app est en arrière-plan</small></span><input type="checkbox" class="switch" data-setting="notif" ${st.notif ? 'checked' : ''}></label>

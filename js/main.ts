@@ -22,7 +22,7 @@ import { ACTIONS_PROFILE, onAvFile, watchAvatars } from './profile.ts';
 import { PDB, PHOTOS, compressPhoto, loadPhotos, openExSheet, openMeasures, openSession, saveMeasures, setPhotos, switchRecap } from './progress.ts';
 import { ACTIONS_PUBLIC } from './public.ts';
 import { pauseOn, pauseSet } from './rank.ts';
-import { countUp, render } from './render.ts';
+import { canRerender, countUp, render } from './render.ts';
 import { CELEB, chainOf, closeCeleb, finishSession, groupsTxt, levelAfter, logOutcome, openMemo, openSetEdit, recovery, roundTo, sessionEnough, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, takeSuggested, tplFatigue, uniOf } from './session.ts';
 import { downloadReminders, remindCfg, xSummary } from './settings.ts';
 import { shareSend, shareSession } from './share.ts';
@@ -1025,7 +1025,7 @@ export function boot() {
         return;
       }
       if (k === 'name') { S.settings.name = t.value.trim(); return save(); }
-      if (k === 'fx') { S.settings.fx = val === '1'; save(); return ambient(); }
+      if (k === 'fx') { S.settings.fx = val === '1'; S.settings.fxSet = true; save(); ambient(); return render(); }   // v0.9.95 : le choix fait ici l'emporte sur la détection
       if (k === 'advanced') { S.settings.advanced = val === '1'; save(); toast(val === '1' ? 'Mode avancé activé' : 'Mode avancé coupé'); return; }
       if (k === 'perWeek') { setPerWeek(num(val)); t.value = String(S.settings.perWeek); return save(); }   // 7 jours au plus ; le passé garde son objectif
       if (k === 'kcal') { const v = num(val); if (v != null && v > 0) setKcal(Math.min(6000, Math.max(1000, v))); t.value = String(S.settings.kcal); return save(); }
@@ -1089,6 +1089,7 @@ export function boot() {
   });
   document.addEventListener('click', () => setTimeout(syncBack, 0));
   addEventListener('forme:sheet', () => setTimeout(syncBack, 0));
+  addEventListener('forme:fx', () => { if (canRerender()) render(); });   // v0.9.95 : fond coupé car trop lent : on redessine sans la 3D
   window.addEventListener('popstate', () => {
     if (NAV.skip) { NAV.skip--; return; }
     const fn = backTarget();

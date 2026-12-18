@@ -1,4 +1,4 @@
-import { MUSCLES, S, UI, groupOf, nextTemplate } from './core.ts';
+import { MUSCLES, S, UI, groupOf, nextTemplate, save } from './core.ts';
 import { RANK_3D, RANK_IMG } from './rank.ts';
 import type { Ev } from './types.ts';
 
@@ -540,10 +540,34 @@ export function ambientFor(scr, dark) {
   return { cols, focus, energy, groups };
 }
 export const AMB = { bg: null, key: '', objs: {} };
+/** v0.9.95 · téléphone un peu juste (peu de mémoire ou de cœurs, économie de données) : fond animé coupé d'office. */
+export function weakDevice() {
+  const n: any = typeof navigator !== 'undefined' ? navigator : {};
+  return !!n.connection?.saveData || (n.deviceMemory > 0 && n.deviceMemory <= 3) || (n.hardwareConcurrency > 0 && n.hardwareConcurrency <= 4);
+}
+/** Fond animé allumé ? Le choix fait dans Réglages l'emporte ; sinon, coupé sur un téléphone juste ou trop lent à l'usage. */
+export const fxOn = () => S.settings.fxSet ? S.settings.fx !== false : S.settings.fx !== false && !S.settings.fxSlow && !weakDevice();
+/** Mesure la fluidité une fois au démarrage : sous ~22 images par seconde, on coupe (et on s'en souvient). */
+let fxWatched = false;
+function watchFps() {
+  if (fxWatched || S.settings.fxSet || typeof requestAnimationFrame !== 'function') return;
+  fxWatched = true;
+  setTimeout(() => {
+    const dts: number[] = []; let prev = 0;
+    const tick = (t) => {
+      if (document.hidden) return;   // en arrière-plan, la mesure ne veut rien dire
+      if (prev) dts.push(t - prev); prev = t;
+      if (dts.length < 90) { requestAnimationFrame(tick); return; }
+      const med = dts.sort((a, b) => a - b)[45];
+      if (med > 45 && !S.settings.fxSet) { S.settings.fxSlow = true; save(); ambient(); globalThis.dispatchEvent?.(new Event('forme:fx')); }
+    };
+    requestAnimationFrame(tick);
+  }, 2500);
+}
 /** Place un objet en verre dans chaque élément [data-glass] (data-shape, data-c1/data-c2, data-spin facultatifs).
     Le canvas de chaque clé est gardé et replacé à chaque affichage : un seul contexte WebGL par objet. */
 export function mountGlass(root, cols, dark, shape) {
-  if (!FX.ok || S.settings.fx === false) return;
+  if (!FX.ok || !fxOn()) return;
   root.querySelectorAll('[data-glass]').forEach((slot) => {
     const key = slot.dataset.glass;
     let o = AMB.objs[key];
@@ -569,7 +593,7 @@ export function mountGlass(root, cols, dark, shape) {
 /** Appelée après chaque affichage (render) et à chaque changement de thème ou de minuteur. */
 export function ambient() {
   if (!FX.ok || typeof document === 'undefined' || !document.body) return;
-  const on = S.settings.fx !== false;
+  const on = fxOn();
   document.body.classList.toggle('fx-on', on && !!AMB.bg);
   if (!on) { if (AMB.bg) AMB.bg.energy = 0; return; }
   const dark = document.documentElement.classList.contains('dark');
@@ -577,6 +601,7 @@ export function ambient() {
   const root = document.documentElement.style;
   root.setProperty('--a1', cols[0]); root.setProperty('--a2', cols[1]); root.setProperty('--a3', cols[2]);
   // fond
+  watchFps();
   if (!AMB.bg) {
     const c = document.getElementById('fx-bg');
     AMB.bg = c ? FX.aurora(c, { host: window, colors: cols, dark, focus, energy, scale: 0.5 }) : null;
@@ -611,7 +636,7 @@ if (FX.ok && typeof MutationObserver === 'function') {
 export const LUMI = { cv: null, fx: null };
 export const LUMI_COLORS = ['#ff9a7a', '#ff5d8f', '#ff6f8a'];   // corps, teinte des ombres, joues
 export function mountLumi(root = document) {
-  if (!FX.ok || S.settings.fx === false) return;
+  if (!FX.ok || !fxOn()) return;
   const slot = root.querySelector<HTMLInputElement>('[data-lumi]');
   if (!slot) return;
   if (!LUMI.cv) {

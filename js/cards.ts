@@ -2,7 +2,7 @@ import { cloudState, cloudUser } from './cloud.ts';
 import { clubLink } from './clubs.ts';
 import { $, S, dk, esc, fmtDate, fromKey, groupOf, kg, save } from './core.ts';
 import { inviteLink } from './friends.ts';
-import { AURA_SCREEN, FX, auraOf, objOf } from './fx.ts';
+import { AURA_SCREEN, FX, auraOf, fxOn, objOf } from './fx.ts';
 import { LV_NAMES, levelForFriends } from './level.ts';
 import { drawQR } from './qr.ts';
 import { RANK_TIERS, emblemSrc } from './rank.ts';
@@ -31,7 +31,7 @@ const GLASS = new Map<string, any>();
 export async function glassShot(cols, shape) {
   const key = `${cols.join()}|${shape}`;
   if (GLASS.has(key)) return GLASS.get(key);
-  if (!FX.ok || S.settings.fx === false) return null;
+  if (!FX.ok || !fxOn()) return null;
   const cv = document.createElement('canvas'), d = Math.min(devicePixelRatio || 1, 1.75), css = Math.round(1000 / d);
   cv.style.cssText = `position:fixed;left:-${css + 40}px;top:0;width:${css}px;height:${css}px;pointer-events:none`;
   document.body.appendChild(cv);

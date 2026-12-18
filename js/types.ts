@@ -143,6 +143,8 @@ export interface Settings {
   notif: boolean;
   theme: string;
   fx: boolean;
+  fxSet?: boolean;   // v0.9.95 : choisi dans Réglages (l'emporte sur la détection)
+  fxSlow?: boolean;  // trop lent mesuré au démarrage
   kcal: number;
   protein: number;
   kcalSince: string;

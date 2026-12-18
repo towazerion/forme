@@ -532,6 +532,16 @@ test('Nutrition : une ligne par repas, sans croix de suppression ; une seule car
   if (!html.includes('class="meal-slot-row"') || html.includes('meal-del') || html.includes('7 derniers jours') || !html.includes('Riz &lt;b&gt;')) throw new Error('lignes de repas');
   if (!html.includes('/ 7 cette semaine')) throw new Error('suivi de la semaine absent');
 });
+test('fond animé (v0.9.95) : coupé d\'office si le téléphone est lent, le choix de Réglages l\'emporte', () => {
+  const st = { ...T.S.settings };
+  Object.assign(T.S.settings, { fx: true, fxSet: false, fxSlow: true });
+  expect(T.fxOn(), false, 'lent mesuré :');
+  Object.assign(T.S.settings, { fxSet: true });
+  expect(T.fxOn(), true, 'rallumé dans Réglages :');
+  Object.assign(T.S.settings, { fx: false, fxSet: false, fxSlow: false });
+  expect(T.fxOn(), false, 'coupé à la main :');
+  T.S.settings = st;
+});
 test('accueil (v0.9.94) : cycle et poids dans une seule carte ; le cycle devant les jours de règles', () => {
   const c0 = T.S.cycle;
   T.S.cycle = { on: true, mode: 'natural', periods: [{ s: day(30), e: day(26) }, { s: day(2), open: true }] };
