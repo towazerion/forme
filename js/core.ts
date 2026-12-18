@@ -18,7 +18,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.9.97';
+export const APP_VERSION = '0.9.98';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -200,6 +200,13 @@ export const CUSTOM_PATTERN = { 'Pectoraux': 'hpush', 'Épaules': 'vpush', 'Dos 
 export const CUSTOM_EQUIP = { m: 'Machine ou poulie', d: 'Haltères', b: 'Barre', w: 'Poids du corps', e: 'Élastique' };
 /** Matériel disponible selon le lieu d'entraînement (profil) : les codes du catalogue autorisés. */
 export const EQUIP_SETS = { gym: 'mbdwg', home: 'dwe', bw: 'we', none: 'w' };   // v0.9.59 : « none » = sans aucun matériel, pas même un élastique
+/** v0.9.98 · Élastiques : un réglage à part (profile.bands). Par défaut oui à la maison et au poids du corps, non en salle et sans matériel. */
+export const hasBands = (p) => (p?.bands != null ? !!p.bands : p?.equip === 'home' || p?.equip === 'bw');
+/** Matériel permis. build : pour construire le programme ; en salle, les élastiques servent aux remplacements, pas au programme. */
+export function equipSet(p, build = false) {
+  const base = (EQUIP_SETS[p?.equip] || EQUIP_SETS.gym).replace('e', '');
+  return hasBands(p) && !(build && (p?.equip || 'gym') === 'gym') ? base + 'e' : base;
+}
 
 /* ---------- Difficulté des exercices ----------
    1 accessible (débutant, reprise) · 2 intermédiaire · 3 exigeant (force, technique ou équilibre).
@@ -274,7 +281,7 @@ export const CHAINS = [
 ];
 /** Variante voisine (dir −1 plus facile, +1 plus dure) que le matériel du profil permet, ou null. */
 export function variantOf(name, dir, equip = (typeof profileOf === 'function' ? profileOf().equip : 'gym')) {
-  const allow = EQUIP_SETS[equip] || EQUIP_SETS.gym;
+  const pf = typeof profileOf === 'function' ? profileOf() : {}, allow = equipSet({ ...pf, equip, bands: pf.equip === equip ? pf.bands : undefined });
   for (const chain of CHAINS) {
     const i = chain.findIndex((n) => norm(n) === norm(name));
     if (i < 0) continue;

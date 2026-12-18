@@ -1,4 +1,4 @@
-import { $, CATALOG, EQUIP_SETS, S, SWAP_RESET, UI, addDays, catalogOf, daysBetween, dk, esc, exerciseSetup, fmtDate, groupOf, kg, norm, round1, save, weightStatus } from './core.ts';
+import { $, CATALOG, S, SWAP_RESET, UI, addDays, catalogOf, daysBetween, dk, equipSet, esc, exerciseSetup, fmtDate, groupOf, kg, norm, round1, save, weightStatus } from './core.ts';
 import { cyLogOf, cyc, cycleOn, healthWhere } from './cycle.ts';
 import { GOALS, cueOf, nutritionFor, profileOf } from './plan.ts';
 import { render } from './render.ts';
@@ -134,7 +134,7 @@ export const mamaNote = (name, k = dk()) => mamaFlag(name, k)?.txt || '';
    Le programme ne change pas : le jour où le repère ne s'applique plus, l'exercice prévu revient.
    Rien d'équivalent : l'exercice reste, avec son conseil. Les charges lourdes gardent seulement leur conseil. */
 export function mamaSwap(name, taken, k = dk()) {
-  const g = groupOf(name), P = catalogOf(name)?.pattern, ok = EQUIP_SETS[S.settings.profile?.equip] || EQUIP_SETS.gym;
+  const g = groupOf(name), P = catalogOf(name)?.pattern, ok = equipSet(profileOf());
   if (!g) return null;
   const G = pregInfo(k), I = postInfo(k), known = (n) => !!exerciseSetup(n).w;
   const list = CATALOG[g].filter((c) => ok.includes(c[5]) && !taken.has(norm(c[0])) && norm(c[0]) !== norm(name) && !mamaFlag(c[0], k, G, I)?.swap)

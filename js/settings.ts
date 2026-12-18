@@ -2,7 +2,7 @@ import { VIEWS } from './consts.ts';
 import { avatar } from './amis.ts';
 import { CARDIO, editCardioView, stageLabel, tplDuration, trackOf } from './cardio.ts';
 import { cloudOn, cloudState, cloudUser } from './cloud.ts';
-import { APP_VERSION, DAYS, S, U, UI, esc, fmtDate, groupOf, kg, muscleBadge, tplById, z2 } from './core.ts';
+import { APP_VERSION, DAYS, S, U, UI, esc, fmtDate, groupOf, hasBands, kg, muscleBadge, tplById, z2 } from './core.ts';
 import { cycleSettingsHTML, cycleSummary } from './cycle.ts';
 import { accountHTML, accountSummary, agoTxt, syncLine } from './friends.ts';
 import { fxOn } from './fx.ts';
@@ -64,6 +64,7 @@ VIEWS.settings = () => {
     <p class="small muted" style="margin-top:6px">Foot, course, vélo… : note-les le jour même dans Nutrition › Sport, ils s'ajoutent aux calories de ce jour-là.</p>
     <div class="prof-line plan-prof"><span class="grow"><b>${esc(LEVELS[pf.level]?.name || 'Débutant')} · ${esc(EQUIPS[pf.equip]?.name || 'Salle')}</b><small>${st.perWeek} séances / sem. · ${pf.minutes} min${pf.age ? ` · ${pf.age} ans` : ''}${pf.height ? ` · ${pf.height} cm` : ''}</small>
       ${pf.cardio && pf.cardio !== 'none' ? `<small>${pf.cardio === 'main' ? 'Surtout du cardio' : 'Cardio en complément'} : ${esc((CARDIO[pf.cardioAct] || CARDIO.walk).name.toLowerCase())}</small>` : ''}</span></div>
+    ${pf.equip === 'gym' || pf.equip === 'home' ? `<label class="switch-row band-row"><span><b>J'ai des élastiques</b><small>${pf.equip === 'gym' ? 'Pour remplacer une machine prise ou ménager une zone' : 'Coupé : les exercices à l\'élastique sont remplacés'}</small></span><input type="checkbox" class="switch" data-setting="bands" ${hasBands(pf) ? 'checked' : ''}></label>` : ''}
     ${stageHTML()}
     <button class="tinted block with-ic" data-action="ob-replay" style="margin-top:8px">${ic('history')}Refaire mon programme</button>
   </div>`;

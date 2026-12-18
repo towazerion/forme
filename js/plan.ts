@@ -1,5 +1,5 @@
 import { cardioKcalAvg, cardioPlan, cardioSplit, cardioTemplate, interleave } from './cardio.ts';
-import { CATALOG, E, EQUIP_SETS, JOINT, S, addDays, barOf, barW, capacityOf, catalogOf, daysBetween, dk, fold, fromKg, groupOf, incU, lvOf, metKcalNet, norm, round1, setKcal, setPerWeek, uid, weekStart, weightStatus } from './core.ts';
+import { CATALOG, E, JOINT, S, addDays, barOf, barW, capacityOf, catalogOf, daysBetween, dk, equipSet, exerciseSetup, fold, fromKg, groupOf, incU, lvOf, metKcalNet, norm, round1, save, setKcal, setPerWeek, uid, weekStart, weightStatus } from './core.ts';
 import { cycleRedFlag } from './cycle.ts';
 import { levelState } from './level.ts';
 import { roundTo } from './session.ts';
@@ -200,7 +200,7 @@ export const COMPOUND = ['hpush', 'vpush', 'hpull', 'vpull', 'squat', 'hinge', '
 
 /** Candidats du catalogue pour un créneau, du plus adapté au moins adapté (niveau, âge et matériel). */
 export function candidates(pattern, group, p) {
-  const allow = EQUIP_SETS[p.equip] || EQUIP_SETS.gym;
+  const allow = equipSet(p, true);
   // v0.9.59 : les exercices à la serviette sont la solution sans élastique ; avec un élastique, on garde l'élastique
   const list = (CATALOG[group] || []).filter((c) => allow.includes(c[5]) && !(allow.includes('e') && /serviette|y-t-w/i.test(c[0])));
   const byPat = list.filter((c) => c[6] === pattern);
@@ -503,7 +503,7 @@ export function suggestWeight(name, p = profileOf(), bodyweight = weightStatus()
 export function applyPlan(p, weight, goalKg, months, { keepProgram = false } = {}) {
   const k = dk();
   const prev = S.settings.profile || {};
-  S.settings.profile = { goal: p.goal, sex: p.sex, age: p.age, ageAt: p.age !== ageNow(prev) || !(prev.ageAt || prev.builtAt) ? k : prev.ageAt || prev.builtAt, height: p.height, level: p.level, equip: p.equip, days: p.days, minutes: p.minutes, daily: p.daily || 'sit',
+  S.settings.profile = { goal: p.goal, sex: p.sex, age: p.age, ageAt: p.age !== ageNow(prev) || !(prev.ageAt || prev.builtAt) ? k : prev.ageAt || prev.builtAt, height: p.height, level: p.level, equip: p.equip, ...(p.bands != null ? { bands: !!p.bands } : {}), days: p.days, minutes: p.minutes, daily: p.daily || 'sit',
     cardio: p.cardio || 'none', cardioAct: p.cardioAct || 'walk', cardioLv: p.cardioLv ?? 0, cardioDays: p.cardioDays || 1, builtAt: k,
     // date du dernier changement de niveau (le passage automatique attend 8 semaines après)
     levelSince: S.settings.profile?.level && S.settings.profile.level !== p.level ? k : S.settings.profile?.levelSince };
@@ -597,4 +597,32 @@ export function levelUpApply(today = dk()) {
   S.settings.levelUps = [...(S.settings.levelUps || []), { date: today, from: u.from, to: u.to, rebuilt: untouched }];
   if (u.to === 'adv' && S.settings.advanced == null) S.settings.advanced = true;
   return { from: u.from, to: u.to, rebuilt: untouched };
+}
+
+/** v0.9.98 · « J'ai des élastiques » (Profil › Mon plan). Coupé : les exercices à l'élastique du programme sont remplacés
+    (même muscle, même mouvement de préférence, matériel permis). Rend le nombre d'exercices remplacés. */
+export function setBands(on) {
+  const pr = S.settings.profile || (S.settings.profile = {} as any);
+  pr.bands = !!on;
+  let n = 0;
+  if (!on) {
+    const allow = equipSet(profileOf(), true);
+    for (const t of S.templates) {
+      if (t.cardio || !t.exercises) continue;
+      for (const x of t.exercises) {
+        const c = catalogOf(x.name), g = groupOf(x.name);
+        if (c?.equip !== 'e' || !g) continue;
+        const taken = new Set<any>(t.exercises.map((y) => norm(y.name)));
+        const alt = CATALOG[g].filter((a) => allow.includes(a[5]) && !taken.has(norm(a[0]))).sort((a, b) => +(b[6] === c.pattern) - +(a[6] === c.pattern))[0]?.[0];
+        if (!alt) continue;
+        const st = exerciseSetup(alt);
+        Object.assign(x, { name: alt, w: st.w, reps: st.reps, min: st.min, max: st.max, inc: st.inc, fails: st.fails, note: cueOf(alt) });
+        if (st.bw) x.bw = true; else delete x.bw;
+        delete x.pre;
+        n++;
+      }
+    }
+  }
+  save();
+  return n;
 }

@@ -1756,6 +1756,19 @@ test('reprise après l\'accouchement : une série de moins, 1re séance à 70 % 
   expect(T.S.active.reset, false);
   T.S.active = null; T.S.sessions = [];
 });
+test('élastiques (v0.9.98) : réglage à part ; en salle pour les remplacements, coupés à la maison = exercices remplacés', () => {
+  expect([T.equipSet({ equip: 'gym' }), T.equipSet({ equip: 'gym', bands: true }), T.equipSet({ equip: 'gym', bands: true }, true), T.equipSet({ equip: 'home' }), T.equipSet({ equip: 'home', bands: false }), T.equipSet({ equip: 'none', bands: true })],
+    ['mbdwg', 'mbdwge', 'mbdwg', 'dwe', 'dw', 'we']);
+  const isBand = (n) => T.catalogOf(n)?.equip === 'e';
+  const home = { ...T.defaultProfile(), equip: 'home', days: 3 };
+  expect([T.buildProgram(home).some((t) => (t.exercises || []).some((x) => isBand(x.name))), T.buildProgram({ ...home, bands: false }).some((t) => (t.exercises || []).some((x) => isBand(x.name)))], [true, false], 'programme maison :');
+  const pf0 = T.S.settings.profile, tp0 = T.S.templates;
+  T.S.settings.profile = { ...home };
+  T.S.templates = T.buildProgram(home).map((t, i) => ({ ...t, id: 'b' + i }));
+  const n = T.setBands(false);
+  expect([n > 0, T.S.templates.some((t) => (t.exercises || []).some((x) => isBand(x.name))), T.S.settings.profile.bands], [true, false, false], 'coupés :');
+  T.S.settings = { ...T.S.settings, profile: pf0 }; T.S.templates = tp0;
+});
 test('rattrapage (v0.9.97) : après une coupure, +10 % de la charge d\'avant par séance réussie (15 % si facile), un échec l\'arrête', () => {
   T.S.cycle = { on: false, periods: [], log: {} };
   const t = T.S.templates.find((x) => !x.cardio && x.exercises.length >= 4), x = t.exercises[0];

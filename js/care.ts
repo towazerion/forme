@@ -1,4 +1,4 @@
-import { $, CATALOG, EQUIP_SETS, JOINT, S, SWAP_RESET, UI, addDays, bodySvg, capacityOf, catalogOf, daysBetween, dk, esc, exerciseSetup, fmtDate, fold, groupOf, lvOf, norm, save } from './core.ts';
+import { $, CATALOG, JOINT, S, SWAP_RESET, UI, addDays, bodySvg, capacityOf, catalogOf, daysBetween, dk, equipSet, esc, exerciseSetup, fmtDate, fold, groupOf, lvOf, norm, save } from './core.ts';
 import { cueOf, profileOf } from './plan.ts';
 import { pauseSet } from './rank.ts';
 import { render } from './render.ts';
@@ -80,7 +80,7 @@ export function careLoad(name, zones = careZones()) {
 }
 /** Le meilleur remplaçant d'un exercice qui sollicite la zone : même muscle, matériel disponible, zone épargnée. */
 export function careSwap(name, taken, zones = careZones()) {
-  const g = groupOf(name), P = catalogOf(name)?.pattern, ok = EQUIP_SETS[S.settings.profile?.equip] || 'mbdwge';
+  const g = groupOf(name), P = catalogOf(name)?.pattern, ok = equipSet(profileOf());
   if (!g) return null;
   const known = (n) => !!exerciseSetup(n).w;
   // v0.9.70 : un remplaçant à la portée (niveau, âge) : jamais plus dur que ce que le profil permet
