@@ -1798,3 +1798,27 @@ begin
 exception when others then
   raise notice 'pg_cron indisponible : purge nocturne non programmée (%)', sqlerrm;
 end $$;
+
+-- =========================================================
+-- v0.9.84 · Bravo à soi-même : comme dans la plupart des apps, on peut féliciter sa propre séance.
+-- La cloche ne compte toujours que les bravos des autres (côté app).
+-- =========================================================
+create or replace function public.cheer(p_event bigint, p_kind text) returns text
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); owner uuid; d jsonb; was text;
+begin
+  select user_id, data into owner, d from public.feed where id = p_event;
+  if owner is null or not public.sees_event(owner, d) then raise exception 'not_allowed'; end if;
+  if p_kind not in ('bravo', 'force', 'feu') then raise exception 'bad_data'; end if;
+  select kind into was from public.cheers where event_id = p_event and from_user = me;
+  if was = p_kind then
+    delete from public.cheers where event_id = p_event and from_user = me;
+    return null;
+  end if;
+  if (select count(*) from public.cheers where from_user = me and created_at > now() - interval '1 day') >= 200 then raise exception 'too_many'; end if;
+  insert into public.cheers (event_id, from_user, to_user, kind) values (p_event, me, owner, p_kind)
+    on conflict (event_id, from_user) do update set kind = excluded.kind, created_at = now();
+  return p_kind;
+end $$;
+revoke execute on function public.cheer(bigint, text) from public, anon;
+grant execute on function public.cheer(bigint, text) to authenticated;

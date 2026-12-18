@@ -2734,11 +2734,12 @@ test('fil : silhouettes, « Faire cette séance » chez un ami, moments, visibil
 test('Social (v0.9.83) : un seul Bravo, qui l\'a dit, et ses textes', () => {
   const c = lifeCache(), me = 'u1';
   const mineCard = T.postCard(c.feed[0], c, me), his = T.postCard(c.feed[1], c, me);
-  expect([mineCard.includes('am-bravo'), mineCard.includes('Tom t\'a dit bravo'), his.includes('data-k="bravo" aria-pressed="false"'), his.includes('Félicite Tom en premier')], [false, true, true, true]);
+  expect([mineCard.includes('am-bravo'), mineCard.includes('Tom t\'a dit bravo'), his.includes('data-k="bravo" aria-pressed="false"'), his.includes('Félicite Tom en premier')], [true, true, true, true]);
   const ch = (from) => ({ event_id: 8, from_user: from, to_user: 'u2', kind: 'feu', created_at: '2026-12-13T10:30:00Z' });
   expect(T.bravoTxt([ch('u1'), ch('u3'), ch('u4')], { ...c, names: { ...c.names, u3: 'Sam', u4: 'Ana' } }, me, 'u2'), 'Toi, Sam et Ana');
   expect(T.bravoTxt([ch('u3'), ch('u4'), ch('u5'), ch('u6')], { ...c, names: { u3: 'Sam', u4: 'Ana', u5: 'Zoé', u6: 'Max' } }, me, 'u2'), 'Sam, Ana et 2 autres');
   expect(T.bravoTxt([ch('u3'), ch('u4')], { ...c, names: { u3: 'Sam', u4: 'Ana' } }, me, me), 'Sam et Ana t\'ont dit bravo');
+  expect(T.bravoTxt([ch('u1'), ch('u3')], { ...c, names: { u3: 'Sam' } }, me, me), 'Toi et Sam', 'v0.9.84 : bravo à soi-même');
   expect(T.postCard(c.feed[2], c, me).includes('am-bravo sm'), true, 'moment : un petit Bravo sur la ligne');
   cloudReset();
 });

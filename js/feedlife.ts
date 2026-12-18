@@ -96,12 +96,13 @@ export function momentCard(e, c, me) {
   const art = e.kind === 'rank' ? (lv != null ? emblem(lv, 40) : emblem(old.t, 40)) : `<span class="am-mo-fl">${ic('flame')}</span>`;
   const txt = e.kind === 'rank' ? (lv != null ? `${who} ${mine ? 'passes' : 'passe'} ${esc(lvLabel(lv))} en force` : `${who} ${mine ? 'passes' : 'passe'} ${esc(old.label)}`) : `${who} ${mine ? 'enchaînes' : 'enchaîne'} ${d.s | 0} semaines d'affilée`;
   // v0.9.83 : une ligne, un petit Bravo
-  return `<article class="card am-post am-moment" id="post-${e.id}"><div class="am-mo">${art}<span class="grow"><b>${txt}</b><small>${agoTxt(e.created_at)}${mine && cheers.length ? ` · ${cheers.length} bravo${cheers.length > 1 ? 's' : ''}` : ''}</small></span>${mine ? visChip(e) : bravoBtn(e, cheers, me, true)}</div>
+  return `<article class="card am-post am-moment" id="post-${e.id}"><div class="am-mo">${art}<span class="grow"><b>${txt}</b><small>${agoTxt(e.created_at)}</small></span>${mine ? visChip(e) : ''}${bravoBtn(e, cheers, me, true)}</div>
     ${commentsHTML(e, c, me)}</article>`;
 }
 
 /* ---------- Bravo (v0.9.83) : un seul geste. Le serveur garde trois sortes de réaction (bravo, force, feu) :
-   les anciennes comptent comme un bravo, et toucher le bouton retire la mienne quelle qu'elle soit. ---------- */
+   les anciennes comptent comme un bravo, et toucher le bouton retire la mienne quelle qu'elle soit.
+   v0.9.84 : on peut aussi se dire bravo à soi-même (cheer, supabase/schema.sql). ---------- */
 export const cheersOf = (id, c) => (c?.cheers || []).filter((x) => x.event_id === id);
 export function bravoBtn(e, cheers, me, small = false) {
   const my = cheers.find((x) => x.from_user === me)?.kind, n = cheers.length;
@@ -118,14 +119,14 @@ export function bravoTxt(cheers, c, me, owner) {
   const others = [...new Set<any>(cheers.filter((x) => x.from_user !== me).map((x) => nameOf(x.from_user, c)))], mine = cheers.some((x) => x.from_user === me);
   const cut = (l) => (l.length > 3 ? [l[0], l[1], `${l.length - 2} autres`] : l);
   const join = (l) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} et ${l[l.length - 1]}` : l[0] || '');
-  if (owner === me) return others.length ? `${esc(join(cut(others)))} ${others.length > 1 ? 't\'ont' : 't\'a'} dit bravo` : '';
+  if (owner === me && !mine) return others.length ? `${esc(join(cut(others)))} ${others.length > 1 ? 't\'ont' : 't\'a'} dit bravo` : '';
   const l = [...(mine ? ['Toi'] : []), ...others];
   return l.length ? esc(join(cut(l))) : `Félicite ${esc(nameOf(owner, c))} en premier`;
 }
 /** Pied d'une séance : Bravo, qui l'a dit, commentaires. */
 export function reactBar(e, c, me) {
-  const mine = e.user_id === me, cheers = cheersOf(e.id, c), n = cmCount(e.id, c), txt = bravoTxt(cheers, c, me, e.user_id);
-  return `<div class="am-foot">${mine ? '' : bravoBtn(e, cheers, me)}${bravoStack(cheers, c, me)}<span class="am-said">${txt}</span>
+  const cheers = cheersOf(e.id, c), n = cmCount(e.id, c), txt = bravoTxt(cheers, c, me, e.user_id);
+  return `<div class="am-foot">${bravoBtn(e, cheers, me)}${bravoStack(cheers, c, me)}<span class="am-said">${txt}</span>
     <button class="am-cm${UI.cmOpen === e.id ? ' on' : ''}" data-action="cm-open" data-id="${e.id}" aria-label="${n ? `${n} commentaire${n > 1 ? 's' : ''}, commenter` : 'Commenter'}">${ic('chat')}${n ? `<small>${n}</small>` : ''}</button></div>`;
 }
 
@@ -167,7 +168,7 @@ export function postDetailHTML(e, c, me, pub = null) {
     ${cardio ? '' : '<p class="small muted pd-note">Les charges ne sont jamais partagées.</p>'}
     ${!mine && e.kind === 'session' && ex.length ? `<button class="primary block with-ic" data-action="post-do" data-id="${e.id}">${ic('play')}Faire cette séance, avec mes charges</button>` : ''}
     <div class="section-label">${n ? `${n} bravo${n > 1 ? 's' : ''}` : 'Bravos'}</div>
-    <div class="card pd-bravo">${bravoStack(cheers, c, me)}<span class="grow">${bravoTxt(cheers, c, me, e.user_id) || 'Pas encore de bravo'}</span>${mine ? '' : bravoBtn(e, cheers, me)}</div>
+    <div class="card pd-bravo">${bravoStack(cheers, c, me)}<span class="grow">${bravoTxt(cheers, c, me, e.user_id) || 'Pas encore de bravo'}</span>${bravoBtn(e, cheers, me)}</div>
     <div class="section-label">Commentaires</div>
     <div class="card pd-cm">${commentsHTML(e, c, me, true)}</div>
     ${mine && d.u ? `<button class="plain block" data-action="fr-unpost" data-id="${esc(d.u)}">Retirer du fil</button>` : ''}
