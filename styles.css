@@ -3322,3 +3322,20 @@ html.dark .goal-ic { color: #64a8ff; }
 .duo-strip small { font-size: .8125rem; color: var(--muted); }
 .duo-strip .chev { width: 16px; height: 16px; margin: 0; flex-shrink: 0; }
 .duo-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+
+/* v0.9.97 · Repos actif après l'accouchement (avant le feu vert) : à la place de la carte Prochaine séance */
+.rest-hero { display: flex; flex-direction: column; }
+.rest-hero .hero-title { font-size: 2.375rem; margin: 2px 0 6px; }
+.rest-intro { margin: 0 0 12px; font-size: 0.875rem; line-height: 1.4; color: var(--muted); }
+.rest-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.rest-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; border-radius: 16px; text-align: left; background: rgba(127, 127, 140, .10); }
+.rest-row b { display: block; font-size: 0.9375rem; }
+.rest-row small { display: block; margin-top: 2px; color: var(--muted); font-size: 0.8125rem; line-height: 1.35; }
+.rest-row > .chev { width: 16px; height: 16px; margin: 0; color: var(--muted); flex: none; }
+.rest-ic { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; flex: none; }
+.rest-ic .ic { width: 19px; height: 19px; margin: 0; }
+.rest-ic.walk { color: #30d158; background: rgba(48, 209, 88, .14); }
+.rest-ic.pf { color: #ff5d8f; background: rgba(255, 93, 143, .14); }
+.rest-ic.br { color: #64d2ff; background: rgba(100, 210, 255, .14); }
+.rec-note.catch-note { color: var(--green-ink); background: rgba(52, 199, 89, .12); }
+html.dark .rec-note.catch-note { color: #4cd97b; }

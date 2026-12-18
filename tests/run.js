@@ -1742,7 +1742,7 @@ test('séance allégée (v0.9.96) : l\'exercice remplacé est allégé aussi, sa
   expect([T.S.active.recov, it.name, it.w, it.base], [true, 'Chest press', 55, 60], 'retour de maladie :');
   T.S.active = null; T.S.care = undefined; T.S.library = {}; T.S.templates = tp0; T.S.settings.profile = pf0;
 });
-test('reprise après l\'accouchement : une série de moins, 1re séance à 70 % des charges, puis progression normale', () => {
+test('reprise après l\'accouchement : une série de moins, 1re séance à 70 % des charges, puis rattrapage (v0.9.97)', () => {
   postAt(9, { ok: true });
   const t = T.S.templates[0], x = t.exercises[0];
   x.w = 50; x.inc = 2.5; x.bw = false;
@@ -1751,10 +1751,46 @@ test('reprise après l\'accouchement : une série de moins, 1re séance à 70 % 
   expect([T.S.active.items[0].w, T.S.active.items[0].sets, T.S.active.soft, T.S.active.mama], [35, Math.max(1, x.sets - 1), false, true]);
   for (const it of T.S.active.items) { it.outcome = 'done'; it.setsDone = it.sets; }
   T.finishSession();
-  expect([T.postOf().reset, T.mamaReset(), t.exercises[0].w <= 37.5, t.exercises[0].sets], [true, false, true, x.sets]);
+  expect([T.postOf().reset, T.mamaReset(), t.exercises[0].w, t.exercises[0].pre, t.exercises[0].sets], [true, false, 42.5, 50, x.sets]);
   T.startSession(t.id);
   expect(T.S.active.reset, false);
   T.S.active = null; T.S.sessions = [];
+});
+test('rattrapage (v0.9.97) : après une coupure, +10 % de la charge d\'avant par séance réussie (15 % si facile), un échec l\'arrête', () => {
+  T.S.cycle = { on: false, periods: [], log: {} };
+  const t = T.S.templates.find((x) => !x.cardio && x.exercises.length >= 4), x = t.exercises[0];
+  Object.assign(x, { w: 100, inc: 2.5, bw: false, pre: undefined });
+  const run = (outcome) => { T.startSession(t.id); for (const it of T.S.active.items) { it.outcome = it.name === x.name ? outcome : 'skip'; it.setsDone = it.sets; } T.finishSession(); };
+  T.S.sessions = [{ id: 'old', name: t.name, date: T.addDays(T.dk(), -45), results: [{ name: x.name, outcome: 'done', w: 100, sets: 3, reps: 10 }] }];
+  run('done');
+  expect([x.w, x.pre, T.catchUp()?.pct], [85, 100, 85], '1re séance (70 %) :');
+  expect(T.VIEWS.home().includes('Retour à tes charges d\'avant : 85'), true, 'accueil :');
+  run('done'); expect([x.w, x.pre], [95, 100], '2e :');
+  run('easy'); expect([x.w, x.pre, T.catchUp()], [100, undefined, null], 'retrouvée :');
+  Object.assign(x, { w: 80, pre: 100 });
+  run('fail'); expect([x.pre, x.w <= 80], [undefined, true], 'échec :');
+  T.S.active = null;
+});
+test('post-partum (v0.9.97) : « Repos actif » à la place de la séance jusqu\'au feu vert, puis reprise guidée', () => {
+  postAt(3);
+  let h = T.VIEWS.home();
+  expect([h.includes('Repos actif'), h.includes('data-action="start"'), h.includes('Marche · 25 min'), h.includes('mama-ok')], [true, false, true, false], '3 semaines :');
+  postAt(3, { csec: true }); expect(T.VIEWS.home().includes('Marche · 20 min'), true, 'césarienne :');
+  postAt(7);
+  h = T.VIEWS.home();
+  expect([h.includes('Repos actif'), h.includes('mama-ok'), h.includes('start-soft')], [true, true, true], '7 semaines sans feu vert :');
+  T.ACTIONS['mama-ok']();
+  h = T.VIEWS.home();
+  expect([T.postInfo().stage, h.includes('Repos actif'), h.includes('data-action="start"')], ['rebuild', false, true], 'feu vert :');
+  // 1re séance à 70 %, puis rattrapage vers les charges d'avant la naissance
+  const t = T.S.templates.find((y) => !y.cardio && y.exercises.length >= 4), x = t.exercises[0];
+  Object.assign(x, { w: 50, inc: 2.5, bw: false, pre: undefined });
+  T.startSession(t.id);
+  expect(T.S.active.items[0].w, 35);
+  for (const it of T.S.active.items) { it.outcome = it.name === x.name ? 'done' : 'skip'; it.setsDone = it.sets; }
+  T.finishSession();
+  expect([x.w, x.pre], [42.5, 50]);
+  T.S.cycle = { on: false };
 });
 test('pas au top : la réponse choisit la séance ; reprise plus légère après une coupure ; pas de déficit sans règles', () => {
   T.S.cycle = { on: false, periods: [], log: {} }; T.S.mama = null;

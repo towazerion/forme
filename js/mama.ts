@@ -79,6 +79,30 @@ export function mamaReset(k = dk()) {
   return !!(I && I.birth && !postOf().reset && I.stage !== 'done');
 }
 
+/* v0.9.97 · Récupération (avant 6 semaines, ou tant que le feu vert postnatal n'est pas coché) : pas de séance de muscu
+   proposée. L'accueil montre « Repos actif » : une marche qui s'allonge chaque semaine (10 min la 1re, +5 par semaine,
+   jusqu'à 30 ; 5 de moins après une césarienne), les exercices du périnée et la respiration. Après 6 semaines, un bouton
+   coche le feu vert ; une séance douce reste possible. Repères : HAS 2015 (rééducation du post-partum), ACOG 2020. */
+export const restWalk = (I) => Math.max(5, Math.min(30, 10 + 5 * I.wk - (I.csec ? 5 : 0)));
+export function mamaRestHero(k = dk(), tplId = '') {
+  const I = postInfo(k);
+  if (!I?.birth || I.stage !== 'rest') return '';
+  const pf = !!cyc().pf?.[k], early = I.wk < 6;
+  const when = I.wk < 1 ? `${I.days} jour${I.days > 1 ? 's' : ''}` : `${I.wk} semaine${I.wk > 1 ? 's' : ''}`;
+  return `<div class="card rest-hero" id="hero">
+    <span class="sub">Récupération · ${when} après la naissance</span>
+    <span class="hero-title">Repos actif</span>
+    <p class="rest-intro">${early ? 'Pas de séance de muscu pour l\'instant : ton corps se répare. Voici ce qui aide dès maintenant.' : 'La muscu reprendra avec le feu vert de la consultation postnatale. En attendant :'}</p>
+    <div class="rest-list">
+      <div class="rest-row"><span class="rest-ic walk">${ic('steps')}</span><span class="grow"><b>Marche · ${restWalk(I)} min</b><small>À ton allure, la poussette compte. Un peu plus chaque semaine${I.csec ? ', la cicatrice d\'abord' : ''}.</small></span></div>
+      <button class="rest-row" data-action="mama-pf"><span class="rest-ic pf">${ic(pf ? 'check' : 'heart')}</span><span class="grow"><b>Périnée${pf ? ' · fait aujourd\'hui' : ''}</b><small>3 minutes, trois fois par jour</small></span>${ic('chevR', 'chev')}</button>
+      <div class="rest-row"><span class="rest-ic br">${ic('waves')}</span><span class="grow"><b>Respiration</b><small>Une main sur le ventre : inspire en le laissant gonfler, expire en rentrant le nombril et en remontant le périnée. 10 fois.</small></span></div>
+    </div>
+    ${early ? '' : `<button class="primary block" data-action="mama-ok">J'ai eu le feu vert : reprendre la muscu</button>`}
+    ${!early && tplId ? `<button class="plain hero-feel" data-action="start-soft" data-tpl="${esc(tplId)}">Faire quand même une séance douce</button>` : ''}
+  </div>`;
+}
+
 /* Exercices à adapter. Repères : OMS 2020 (pas d'exercice sur le dos après le 1er trimestre ; sports avec risque de
    chute), recommandation canadienne 2019, et le bon sens du ventre qui grossit (équilibre, abdos en flexion). */
 export const MAMA_FLAGS = [
@@ -455,6 +479,7 @@ export const ACTIONS_MAMA = {
   'mama-learn': () => openMamaLearn(),
   'mama-signs': () => openSigns(),
   'mama-pf': () => openPelvic(),
+  'mama-ok': () => { postOf().ok = true; save(); buzz(10); render(); toast('Feu vert noté : la muscu reprend en douceur'); },
   'mama-pf-done': () => {
     const c = cyc(), k = dk();
     if (!c.pf || typeof c.pf !== 'object') c.pf = {};

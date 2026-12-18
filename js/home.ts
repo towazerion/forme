@@ -7,10 +7,10 @@ import { cycleCard, cycleLead, cycleOn, cycleRough, cycleStrip } from './cycle.t
 import { BASE } from './foods.ts';
 import { onlineHomeInvite, onlineHomeLine } from './friends.ts';
 import { levelChip } from './level.ts';
-import { mamaOn, mamaSoft, mamaWeightCard, pregInfo } from './mama.ts';
+import { mamaOn, mamaRestHero, mamaSoft, mamaWeightCard, pregInfo } from './mama.ts';
 import { periodAt, periodHero } from './period.ts';
 import { pauseOn, perWeekOf, weekLog } from './rank.ts';
-import { comeback, comebackTxt, deloadDue, deloadEnd, deloadOn, deloadWhy, groupsTxt, recState, recovery, streak, trainWeeks } from './session.ts';
+import { catchUp, catchUpTxt, comeback, comebackTxt, deloadDue, deloadEnd, deloadOn, deloadWhy, groupsTxt, recState, recovery, streak, trainWeeks } from './session.ts';
 import { challengeLine } from './social.ts';
 import { bar, ic } from './ui.ts';
 
@@ -64,6 +64,8 @@ VIEWS.home = () => {
     <span class="tk-ring" style="--p:${ok ? 100 : p}">${ic(ok ? 'check' : icon)}</span><b>${label}</b><small>${sub}</small></button>`;
   // série en semaines ; à droite, la pastille du niveau de force (ouvre l'écran Niveau, v0.9.55)
   const left = Math.max(0, st.goal - st.week);
+  // v0.9.97 · après l'accouchement, avant le feu vert : « Repos actif » à la place de la séance (js/mama.ts)
+  const restH = !sessionToday ? mamaRestHero(today, nx && !nx.cardio ? nx.id : '') : '';
   const streakCard = `<div class="card today-card ${st.todayOn ? 'lit' : ''}">
     <div class="streak-hero ${st.n || st.todayOn ? 'on' : ''}">
       <span class="flame-b">${ic('flame')}</span>
@@ -73,7 +75,7 @@ VIEWS.home = () => {
     </div>
     <div class="today-h"><span class="sub">Aujourd'hui</span></div>
     <div class="tks">
-      ${task(sessionToday, 'dumbbell', 'Séance', sessionToday ? 'faite' : 'à faire', sessionToday ? '' : 'hero-open', 't-sess', 0)}
+      ${task(sessionToday, restH ? 'steps' : 'dumbbell', restH ? 'Repos' : 'Séance', sessionToday ? 'faite' : restH ? 'actif' : 'à faire', sessionToday ? '' : 'hero-open', 't-sess', 0)}
       ${task(foodToday === 'ok', 'food', 'Calories', foodToday === 'ok' ? 'atteintes' : `${kcalToday()} / ${kGoal}`, 'meal-add', 't-food', kPct)}
       ${task(weighed, 'scale', 'Pesée', weighed ? `${kg(W.today.kg)} kg` : W.now != null && !pregInfo() && W.final ? `objectif ${kg(W.final.kg)} kg` : 'à faire', 'weigh', 't-weigh', 0)}
     </div>
@@ -89,7 +91,7 @@ VIEWS.home = () => {
   const groups = !nx ? [] : cd ? cardioGroups(cd.track) : [...new Set<any>(nx.exercises.map((x) => groupOf(x.name)).filter(Boolean))];
   const open = !!S.settings.heroOpen;
   const rec = recovery(), busy = groups.filter((g) => recState(rec, g) === 'tired');   // v0.9.70 : « en récupération » seul ne mérite pas d'alerte
-  const hero = nx ? `
+  const hero = restH || (nx ? `
     <div class="card hero fold ${open ? 'open' : ''}" id="hero">
       <div class="hero-obj glass-obj" data-glass="hero"></div>
       <button class="fold-head" data-action="hero-toggle" aria-expanded="${open}">
@@ -105,7 +107,7 @@ VIEWS.home = () => {
       ${!cd ? periodHero(today) : ''}
       ${!cd && deloadOn(today) && !periodAt(today) ? `<div class="rec-note">${ic('history')}<span class="grow">Semaine de décharge jusqu'au ${fmtDate(deloadEnd(today), { weekday: 'long' })} : une série de moins, charges à 90\u00a0%.</span><button class="plain mini" data-action="deload-stop">Arrêter</button></div>` : ''}
       ${!cd && !sessionToday && deloadDue(today) ? `<div class="soft-offer">${ic('history')}<span class="grow">${deloadWhy(today).k === 'stall' ? `${deloadWhy(today).n} exercices stagnent depuis 4 séances : une semaine plus légère relance souvent la progression.` : `${trainWeeks(today)} semaines d'entraînement d'affilée : une semaine plus légère aide le corps à récupérer et relance la progression.`}</span><span class="so-btns"><button class="tinted" data-action="deload-start">Semaine légère</button><button class="plain mini" data-action="deload-later">Plus tard</button></span></div>` : ''}
-      ${!cd && !sessionToday && comeback() ? `<div class="rec-note">${ic('history')}<span>${comebackTxt(comeback())}</span></div>` : ''}
+      ${!cd && !sessionToday && comeback() ? `<div class="rec-note">${ic('history')}<span>${comebackTxt(comeback())}</span></div>` : !cd && catchUp() ? `<div class="rec-note catch-note">${ic('up')}<span>${catchUpTxt(catchUp())}</span></div>` : ''}
       <div class="fold-body"><div>
         ${cd ? `<div class="cd-rows">${stageRows(cd.track, cd.stage)}</div>`
           : `<div class="plan-list">${nx.exercises.map((x) => `<div class="plan-row">${muscleBadge(groupOf(x.name))}<span>${esc(x.name)}</span><b>${x.sets}×${x.reps}${x.w ? ` · ${kg(x.w)} ${U()}` : ''}</b></div>`).join('')}</div>`}
@@ -113,7 +115,7 @@ VIEWS.home = () => {
       <div class="hero-go"><button class="primary big with-ic" data-action="start" data-tpl="${nx.id}">${ic('play')}Démarrer</button>
         <button class="hero-other" data-action="other-session">${ic('swap')}<span>Autre<br>séance</span></button></div>
       ${!cd && !sessionToday ? `<button class="plain hero-feel" data-action="feel-open" data-tpl="${nx.id}">${ic('heart')}Pas au top aujourd'hui ?</button>` : ''}
-    </div>` : `<div class="card empty-card">${glassSlot('empty', 'empty-obj')}<p class="empty" style="margin-top:6px">Aucune séance dans ton programme.</p><button class="tinted block" style="margin-top:10px" data-action="goto" data-tab="settings">Créer mon programme</button></div>`;
+    </div>` : `<div class="card empty-card">${glassSlot('empty', 'empty-obj')}<p class="empty" style="margin-top:6px">Aucune séance dans ton programme.</p><button class="tinted block" style="margin-top:10px" data-action="goto" data-tab="settings">Créer mon programme</button></div>`);
 
   // 3. Poids : une ligne, la barre, l'écart ; un geste ouvre Progrès › Corps
   const gained = W.now != null && W.start ? W.now - W.start.kg : 0;
