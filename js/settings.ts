@@ -2,7 +2,7 @@ import { VIEWS } from './consts.ts';
 import { avatar } from './amis.ts';
 import { CARDIO, editCardioView, stageLabel, tplDuration, trackOf } from './cardio.ts';
 import { cloudOn, cloudState, cloudUser } from './cloud.ts';
-import { APP_VERSION, DAYS, S, U, UI, esc, fmtDate, groupOf, hasBands, kg, muscleBadge, tplById, z2 } from './core.ts';
+import { APP_VERSION, BU, DAYS, S, U, UI, bwN, esc, fmtDate, groupOf, hasBands, kg, muscleBadge, tplById, z2 } from './core.ts';
 import { cycleSettingsHTML, cycleSummary } from './cycle.ts';
 import { accountHTML, accountSummary, agoTxt, syncLine } from './friends.ts';
 import { fxOn } from './fx.ts';
@@ -53,7 +53,7 @@ VIEWS.settings = () => {
     <div class="plan-tiles">
       <div class="ob-kcal ${unsafe ? 'max' : ''}"><b>${unsafe ? ic('lock') : ''}${st.kcal.toLocaleString('fr-FR')}</b><small>kcal / jour</small></div>
       <div><b>${st.protein} g</b><small>protéines</small></div>
-      <div><b>${end ? kg(end.kg) : '–'}<i>kg</i></b><small>${end ? `vers le ${fmtDate(end.date, { day: 'numeric', month: 'short' })}` : 'objectif'}</small></div>
+      <div><b>${end ? bwN(end.kg) : '–'}<i>${BU()}</i></b><small>${end ? `vers le ${fmtDate(end.date, { day: 'numeric', month: 'short' })}` : 'objectif'}</small></div>
     </div>
     ${unsafe ? `<p class="ob-limit max">${ic('info')}<span><b>Au-delà de la limite de Forme.</b> ${adv.minor ? 'Avant 18 ans, Forme reste dans la zone conseillée : ton corps grandit encore. ' : ''}${st.kcal < adv.lo ? `Sous ${adv.lo.toLocaleString('fr-FR')} kcal par jour, tu perdrais surtout du muscle et de l'énergie.` : `Au-delà de ${adv.hi.toLocaleString('fr-FR')} kcal par jour, c'est surtout du gras.`} Pour un objectif aussi poussé, parles-en à un professionnel de santé.</span></p>` : ''}
     ${adv?.recomp ? `<p class="ob-limit info recomp-note">${ic('info')}<span><b>Recomposition.</b> ${RECOMP_TXT}</span></p>` : ''}
@@ -71,7 +71,8 @@ VIEWS.settings = () => {
   const general = `<label class="field"><span>Séances par semaine</span><input type="number" inputmode="numeric" min="1" max="7" data-setting="perWeek" value="${st.perWeek}"></label>
     <div class="switch-row theme-row"><span><b>Thème</b><small>${st.theme === 'auto' || !st.theme ? 'Suit le réglage du téléphone' : st.theme === 'dark' ? 'Toujours sombre' : 'Toujours clair'}</small></span>
       <div class="seg mini portion-mode" role="group" aria-label="Thème">${[['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']].map(([v, l]) => `<button class="${(st.theme || 'auto') === v ? 'on' : ''}" data-action="theme" data-t="${v}">${l}</button>`).join('')}</div></div>
-    <div class="switch-row unit-row"><span><b>Unité des charges</b><small>poids du corps et nutrition restent en kg</small></span><div class="seg unit-seg">${['kg', 'lb'].map((u) => `<button class="${(st.unit || 'kg') === u ? 'on' : ''}" data-action="unit-set" data-u="${u}">${u}</button>`).join('')}</div></div>
+    <div class="switch-row unit-row"><span><b>Unité des charges</b><small>barres, haltères, machines</small></span><div class="seg unit-seg">${['kg', 'lb'].map((u) => `<button class="${(st.unit || 'kg') === u ? 'on' : ''}" data-action="unit-set" data-u="${u}">${u}</button>`).join('')}</div></div>
+    <div class="switch-row unit-row"><span><b>Unité du poids du corps</b><small>pesées, objectif de poids</small></span><div class="seg unit-seg">${['kg', 'lb'].map((u) => `<button class="${(st.bwUnit || 'kg') === u ? 'on' : ''}" data-action="bwunit-set" data-u="${u}">${u}</button>`).join('')}</div></div>
     <button class="switch-row as-btn" data-action="gear-open"><span><b>Mes disques et ma barre</b><small>pour savoir quoi mettre de chaque côté</small></span>${ic('chevR', 'go-ic')}</button>
     <label class="switch-row"><span><b>Mode avancé</b><small>Séance libre, ajouter un exercice ou une série en séance, changer l'ordre</small></span><input type="checkbox" class="switch" data-setting="advanced" ${st.advanced ? 'checked' : ''}></label>
     <label class="switch-row"><span><b>Fond animé</b><small>${!st.fxSet && st.fx !== false && !fxOn() ? 'Coupé d\'office : ce téléphone est un peu juste pour l\'aurore et la 3D. Tu peux le rallumer.' : 'Aurore et objet en 3D ; coupe-le pour économiser la batterie'}</small></span><input type="checkbox" class="switch" data-setting="fx" ${fxOn() ? 'checked' : ''}></label>
@@ -120,7 +121,7 @@ VIEWS.settings = () => {
   ${planCard}
   <div class="section-label">Réglages</div>
   <div class="card list set-groups">
-    ${group('goal', 'target', 'Objectif à la main', `${kg(plan[0]?.kg)} → ${kg(plan[plan.length - 1]?.kg)} kg · ${st.kcal} kcal · ${st.protein} g`, goal)}
+    ${group('goal', 'target', 'Objectif à la main', `${bwN(plan[0]?.kg)} → ${bwN(plan[plan.length - 1]?.kg)} ${BU()} · ${st.kcal} kcal · ${st.protein} g`, goal)}
     ${group('general', 'settings', 'Général', `${esc(st.name || 'Sans prénom')} · ${st.perWeek} séances / sem.`, general)}
     ${group('cycle', 'drop', 'Cycle menstruel', esc(cycleSummary()), cycleSettingsHTML())}
     ${cloudOn() ? group('account', 'users', 'Compte et données', accountSummary(), accountHTML(`<div class="set-sub">Tes données</div>${dataHTML(true)}`) + (cloudUser() ? '' : `<div class="set-sub" style="margin-top:16px">Tes données</div>${dataHTML(true)}`)) : ''}   <!-- v0.9.73 : sans compte aussi, exporter et importer -->

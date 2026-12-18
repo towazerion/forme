@@ -1,4 +1,4 @@
-import { $, CATALOG, S, SWAP_RESET, UI, addDays, catalogOf, daysBetween, dk, equipSet, esc, exerciseSetup, fmtDate, groupOf, kg, norm, round1, save, weightStatus } from './core.ts';
+import { $, BU, CATALOG, S, SWAP_RESET, UI, addDays, bwN, catalogOf, daysBetween, dk, equipSet, esc, exerciseSetup, fmtDate, groupOf, norm, round1, save, weightStatus } from './core.ts';
 import { cyLogOf, cyc, cycleOn, healthWhere } from './cycle.ts';
 import { GOALS, cueOf, nutritionFor, profileOf } from './plan.ts';
 import { render } from './render.ts';
@@ -361,7 +361,7 @@ export function openMama() {
   $('#sheet-body').innerHTML = `
     ${G && G.due ? `<div class="cy-stats"><div><b>${G.sa}<small> SA</small></b><span>${G.d ? `+ ${G.d} j` : 'pile'}</span></div><div><b>${G.tri}<small>${G.tri === 1 ? 'er' : 'e'}</small></b><span>trimestre</span></div><div><b>${fmtDate(G.due, { day: 'numeric', month: 'short' })}</b><span>terme prévu</span></div></div>` : ''}
     ${I && I.birth ? `<div class="mama-stages">${stages}</div>` : ''}
-    ${gain ? `<div class="cy-ft"><b>Prise de poids : ${gain.gained >= 0 ? '+' : ''}${kg(gain.gained)} kg</b><p class="small muted">Repère à ce terme (${esc(gain.band.name)} avant la grossesse) : ${kg(gain.lo)} à ${kg(gain.hi)} kg, ${kg(gain.band.tot[0])} à ${kg(gain.band.tot[1])} kg au total (IOM). Un écart se discute avec ta sage-femme : Forme ne fixe pas d'objectif de poids pendant la grossesse.</p></div>` : G && G.due ? '<p class="small muted">Pèse-toi de temps en temps et indique ta taille dans Profil : Forme comparera ta prise de poids aux repères.</p>' : ''}
+    ${gain ? `<div class="cy-ft"><b>Prise de poids : ${gain.gained >= 0 ? '+' : ''}${bwN(gain.gained)} ${BU()}</b><p class="small muted">Repère à ce terme (${esc(gain.band.name)} avant la grossesse) : ${bwN(gain.lo)} à ${bwN(gain.hi)} ${BU()}, ${bwN(gain.band.tot[0])} à ${bwN(gain.band.tot[1])} ${BU()} au total (IOM). Un écart se discute avec ta sage-femme : Forme ne fixe pas d'objectif de poids pendant la grossesse.</p></div>` : G && G.due ? '<p class="small muted">Pèse-toi de temps en temps et indique ta taille dans Profil : Forme comparera ta prise de poids aux repères.</p>' : ''}
     <div class="cy-ft"><b>Ta séance</b><p class="small muted">${G ? 'Ton programme continue : charges gardées (les répétitions peuvent encore monter), un conseil sur les exercices à adapter selon le terme. Tu dois pouvoir parler (mais pas chanter) pendant l\'effort. Repère : au moins 150 minutes d\'activité modérée par semaine, sur au moins 3 jours, muscu comprise.' : I && I.stage === 'rest' ? 'Marche, respiration et périnée. Si tu fais une séance, elle sera en version douce, charges gardées.' : 'Version douce (une série de moins) jusqu\'à 12 semaines. À ta première séance, les charges repartent à 70 % de celles d\'avant puis remontent normalement.'}</p></div>
     <div class="grid2" style="margin-top:12px"><button class="tinted" data-action="mama-pf">Périnée</button><button class="tinted" data-action="mama-signs">${G ? 'Quand arrêter' : 'Quand consulter'}</button></div>
     <div class="grid2" style="margin-top:8px"><button class="tinted" data-action="mama-learn">Comprendre</button><button class="tinted" data-action="goto-cycle-settings">Réglages</button></div>`;
@@ -493,14 +493,14 @@ export const ACTIONS_MAMA = {
 export function mamaWeightCard() {
   const W = weightStatus(), g = pregGain();
   return `<button class="card weight-card" data-action="goto" data-tab="progress" data-p="body" aria-label="Poids : voir ma courbe">
-    <div class="row between nowrap"><div><div class="sub">Poids</div><div class="metric">${W.now != null ? kg(W.now) : '–'}<small>kg</small></div></div>
-      <div style="text-align:right"><div class="sub">Depuis le début</div><div class="metric dim">${g ? `${g.gained >= 0 ? '+' : ''}${kg(g.gained)}` : '–'}<small>kg</small></div></div></div>
-    <p class="small muted" style="margin-top:8px">${g ? `Repère à ce terme : ${kg(g.lo)} à ${kg(g.hi)} kg (IOM, ${esc(g.band.name)}). Pas d'objectif de poids pendant la grossesse.` : 'Indique ton poids d\'avant la grossesse (Réglages › Cycle) et ta taille pour suivre ta prise de poids.'}</p>
+    <div class="row between nowrap"><div><div class="sub">Poids</div><div class="metric">${W.now != null ? bwN(W.now) : '–'}<small>${BU()}</small></div></div>
+      <div style="text-align:right"><div class="sub">Depuis le début</div><div class="metric dim">${g ? `${g.gained >= 0 ? '+' : ''}${bwN(g.gained)}` : '–'}<small>${BU()}</small></div></div></div>
+    <p class="small muted" style="margin-top:8px">${g ? `Repère à ce terme : ${bwN(g.lo)} à ${bwN(g.hi)} ${BU()} (IOM, ${esc(g.band.name)}). Pas d'objectif de poids pendant la grossesse.` : 'Indique ton poids d\'avant la grossesse (Réglages › Cycle) et ta taille pour suivre ta prise de poids.'}</p>
   </button>`;
 }
 /** Note sous la courbe de poids (Progrès › Corps). */
 export function mamaGainNote() {
   const g = pregGain();
   if (!pregInfo()?.due) return '';
-  return `<p class="note info cy-water">${ic('heart')}<span>${g ? `Grossesse : ${g.gained >= 0 ? '+' : ''}${kg(g.gained)} kg depuis le début, repère à ce terme ${kg(g.lo)} à ${kg(g.hi)} kg. La ligne d'objectif ne s'applique pas pendant la grossesse.` : 'Grossesse : la ligne d\'objectif ne s\'applique pas. Indique ton poids d\'avant dans les réglages pour voir ta prise de poids.'}</span></p>`;
+  return `<p class="note info cy-water">${ic('heart')}<span>${g ? `Grossesse : ${g.gained >= 0 ? '+' : ''}${bwN(g.gained)} ${BU()} depuis le début, repère à ce terme ${bwN(g.lo)} à ${bwN(g.hi)} ${BU()}. La ligne d'objectif ne s'applique pas pendant la grossesse.` : 'Grossesse : la ligne d\'objectif ne s\'applique pas. Indique ton poids d\'avant dans les réglages pour voir ta prise de poids.'}</span></p>`;
 }

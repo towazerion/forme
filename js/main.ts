@@ -5,7 +5,7 @@ import { ACTIONS_CARDS, cardChange, openCard } from './cards.ts';
 import { ACTIONS_CARE } from './care.ts';
 import { CLOUD, CloudError, cloudMsg, cloudOn, cloudPushScores, cloudPushSummary, cloudState, cloudUser, resetOnline } from './cloud.ts';
 import { ACTIONS_CLUBS } from './clubs.ts';
-import { $, APP_VERSION, CATALOG, E, KEY, MODELS, PLATES, PLATES_LB, RESTORED, S, SWAP_RESET, U, UI, actsOf, addDays, capacityOf, convertLoads, daysBetween, defaults, dk, esc, exListHTML, exerciseSetup, fday, fmtDate, foodStatus, forgetLocal, gear, groupOf, hasBands, hydrate, kg, mealsOf, muscleBadge, newExercise, nextTemplate, norm, num, nutritionAdvice, openCustomEx, openExPicker, openGear, openPlates, platesList, round1, round2, save, saveCustomEx, setKcal, setPerWeek, setS, tplById, uid, variantOf, weightStatus } from './core.ts';
+import { $, APP_VERSION, BU, CATALOG, E, KEY, MODELS, PLATES, PLATES_LB, RESTORED, S, SWAP_RESET, U, UI, actsOf, addDays, avg7, bwk, bwv, capacityOf, convertLoads, daysBetween, defaults, dk, esc, exListHTML, exerciseSetup, fday, fmtDate, foodStatus, forgetLocal, gear, groupOf, hasBands, hydrate, kg, mealsOf, muscleBadge, newExercise, nextTemplate, norm, num, nutritionAdvice, openCustomEx, openExPicker, openGear, openPlates, platesList, round1, round2, save, saveCustomEx, setKcal, setPerWeek, setS, tplById, uid, variantOf, weightStatus } from './core.ts';
 import { ACTIONS_CYCLE, CY, cyPeriods, cyc } from './cycle.ts';
 import { errorsBoot } from './errors.ts';
 import { ACTIONS_FEEDLIFE, findPost, refreshPost } from './feedlife.ts';
@@ -66,6 +66,13 @@ export const obCardio = (d) => d.cardio || (d.goal === 'fat' || d.goal === 'fit'
 export const obProfile = (d) => ({ goal: d.goal, sex: d.sex, age: d.age, height: d.height, weight: d.weight, level: d.level, equip: d.equip, bands: d.bands, days: d.days, minutes: d.minutes, daily: d.daily,
   cardio: obCardio(d), cardioAct: d.cardioAct, cardioLv: d.cardioLv, cardioDays: d.cardioDays });
 export function obChoice(key, val, cur, html) { return `<button class="ob-choice ${cur === val ? 'on' : ''}" data-action="ob-set" data-k="${key}" data-v="${esc(val)}">${html}${cur === val ? `<span class="ob-tick">${ic('check')}</span>` : ''}</button>`; }
+/** v0.9.99 · Après une pesée : la moyenne sur 7 jours, pour qu'une pesée isolée ne fasse pas paniquer. */
+export function weighToast(d, before) {
+  const a = avg7(d);
+  if (before == null || a == null || S.weights.filter((w) => w.date >= addDays(d, -6) && w.date <= d).length < 2) return 'Pesée enregistrée';
+  const dd = a - before, r1 = (v) => kg(Math.round(bwv(v) * 10) / 10);   // une décimale : 79,0 kg, pas 78,98
+  return `Pesée enregistrée · moyenne 7 jours : ${r1(a)}\u00a0${BU()}${Math.abs(dd) >= 0.05 ? ` (${dd > 0 ? '+' : '−'}${r1(Math.abs(dd))})` : ''}`;
+}
 /** À la butée des calories : rappeler qu'on peut toujours régler ses calories à la main (Profil › Mon plan, sans limite). */
 export function manualHint(n) {
   if (n.under) return 'Un médecin ou un diététicien te conseille autre chose ? Tes calories se règlent à la main dans Profil.';
@@ -629,13 +636,14 @@ export const ACTIONS = {
     UI.weighDay = dk();
     const days = [0, 1, 2].map((i) => addDays(dk(), -i));
     openStepper({
-      title: 'Pesée', sub: 'Le matin, à jeun', value: W.today?.kg ?? [...S.weights].sort((a, b) => a.date.localeCompare(b.date)).pop()?.kg ?? S.settings.plan[0]?.kg ?? 70,
-      step: 0.1, min: 30, max: 250, unit: 'kg', ok: 'Enregistrer',
+      title: 'Pesée', sub: 'Le matin, à jeun', value: bwv(W.today?.kg ?? [...S.weights].sort((a, b) => a.date.localeCompare(b.date)).pop()?.kg ?? S.settings.plan[0]?.kg ?? 70),
+      step: 0.1, min: bwv(30), max: bwv(250), unit: BU(), ok: 'Enregistrer',
       extra: `<div class="chips center" style="margin:-4px 0 14px">${days.map((d, i) => `<button class="chip ${i ? '' : 'on'}" data-action="weigh-day" data-d="${d}">${['Aujourd\'hui', 'Hier', 'Avant-hier'][i]}</button>`).join('')}</div>`,
       onOk: (v) => {
         const d = UI.weighDay || dk();
-        S.weights = S.weights.filter((w) => w.date !== d); S.weights.push({ date: d, kg: round1(v) }); save(); render();
-        toast('Pesée enregistrée'); levelAfter();   // le niveau de force dépend du poids (js/level.ts)
+        const before = avg7(d);
+        S.weights = S.weights.filter((w) => w.date !== d); S.weights.push({ date: d, kg: bwk(v) }); save(); render();
+        toast(weighToast(d, before)); levelAfter();   // le niveau de force dépend du poids (js/level.ts)
       },
     });
   },
@@ -644,9 +652,9 @@ export const ACTIONS = {
   'weigh-edit': (el) => {
     const d = el.dataset.d, w = S.weights.find((x) => x.date === d); if (!w) return;
     openStepper({
-      title: 'Pesée du ' + fmtDate(d, { day: 'numeric', month: 'long' }), sub: 'Corrige la valeur', value: w.kg, step: 0.1, min: 30, max: 250, unit: 'kg', ok: 'Enregistrer',
+      title: 'Pesée du ' + fmtDate(d, { day: 'numeric', month: 'long' }), sub: 'Corrige la valeur', value: bwv(w.kg), step: 0.1, min: bwv(30), max: bwv(250), unit: BU(), ok: 'Enregistrer',
       extra: `<button class="plain block danger-text" style="margin:-4px 0 10px" data-action="weigh-del" data-d="${d}">Supprimer cette pesée</button>`,
-      onOk: (v) => { S.weights = S.weights.filter((x) => x.date !== d).concat({ date: d, kg: round1(v) }); levelKeep(); save(); render(); toast('Pesée corrigée'); },   // correction : niveau recalculé sans fête
+      onOk: (v) => { S.weights = S.weights.filter((x) => x.date !== d).concat({ date: d, kg: bwk(v) }); levelKeep(); save(); render(); toast('Pesée corrigée'); },   // correction : niveau recalculé sans fête
     });
   },
   'weigh-del': (el) => {
@@ -654,7 +662,8 @@ export const ACTIONS = {
     S.weights = S.weights.filter((x) => x.date !== d); closeSheet(); save(); render();
     levelKeep(); save(); toast('Pesée supprimée', () => { S.weights = was; levelKeep(); save(); render(); });
   },
-  'weigh-day': (el) => { UI.weighDay = el.dataset.d; document.querySelectorAll<HTMLInputElement>('[data-action="weigh-day"]').forEach((c) => c.classList.toggle('on', c === el)); const w = S.weights.find((x) => x.date === UI.weighDay); if (w) { SH.value = w.kg; renderStep(true); } },
+  'weigh-day': (el) => { UI.weighDay = el.dataset.d; document.querySelectorAll<HTMLInputElement>('[data-action="weigh-day"]').forEach((c) => c.classList.toggle('on', c === el)); const w = S.weights.find((x) => x.date === UI.weighDay); if (w) { SH.value = bwv(w.kg); renderStep(true); } },
+  'bwunit-set': (el) => { S.settings.bwUnit = el.dataset.u === 'lb' ? 'lb' : 'kg'; save(); buzz(6); render(); toast(`Poids du corps en ${BU()}`); },
   step: (el) => { SH.value = round2(Math.min(SH.max, Math.max(SH.min, SH.value + +el.dataset.d * SH.step))); renderStep(true); },
   'step-size': (el) => { SH.step = +el.dataset.s; document.querySelectorAll('[data-action="step-size"]').forEach((c) => c.classList.toggle('on', c === el)); buzz(6); },
   'sheet-ok': () => {
@@ -741,8 +750,9 @@ export const ACTIONS = {
   'meal-edit': (el) => {
     const m = mealsOf(fday()).find((x) => x.id === el.dataset.id); if (!m) return;
     UI.slotBack = el.closest('#sheet') ? (SLOTS.includes(m.slot) ? m.slot : '') : null;   // v0.9.93 : ouvert depuis un moment, on y revient après
-    openPortion({ id: m.id, name: m.name, kcal: m.bk ?? m.kcal, p: m.bp ?? m.p, c: m.bc, f: m.bf, q: m.q || 1, g: m.g || 0, unit: m.u, mode: m.m });
+    openPortion({ id: m.id, name: m.name, kcal: m.bk ?? m.kcal, p: m.bp ?? m.p, c: m.bc, f: m.bf, q: m.q || 1, g: m.g || 0, unit: m.u, mode: m.m, slot: m.slot || '', pu: m.pu });
   },
+  'portion-slot': (el) => { UI.portion.slot = el.dataset.s; document.querySelectorAll<HTMLElement>('[data-action="portion-slot"]').forEach((c) => c.classList.toggle('on', c === el)); buzz(6); },   // v0.9.99 : déplacer vers un autre moment
   'portion-q': (el) => { UI.portion.q = +el.dataset.q; buzz(10); refreshPortion(); },
   'portion-step': (el) => { UI.portion.q = Math.max(0.5, Math.min(10, Math.round((UI.portion.q + +el.dataset.d) * 2) / 2)); buzz(10); refreshPortion(); },
   'portion-mode': (el) => {
@@ -761,21 +771,30 @@ export const ACTIONS = {
     if (!P.id) return addMeal(P.name, P.kcal, P.p, P.q, { ...extra, c: P.c, f: P.f });
     const k = fday(), m = mealsOf(k).find((x) => x.id === P.id); if (!m) return;
     const sBefore = streak().n, wasOk = foodStatus(k) === 'ok';
+    const moved = P.slot != null && P.slot !== (m.slot || '') ? P.slot : null;
+    if (moved != null) { m.slot = moved; if (UI.slotBack != null) UI.slotBack = moved; }
     Object.assign(m, { bk: P.kcal, bp: P.p, q: P.q, kcal: Math.round(P.kcal * P.q), p: Math.round(P.p * P.q), ...extra,
       ...(P.c != null ? { bc: P.c, bf: P.f, c: Math.round(P.c * P.q), f: Math.round(P.f * P.q) } : {}) });
-    save(); render(); toast(`${m.name} : ${m.kcal} kcal`);
+    save(); render(); toast(moved != null ? `${m.name} : déplacé vers ${moved || 'Autre'}` : `${m.name} : ${m.kcal} kcal`);
     if (foodStatus(k) === 'ok' && !wasOk) streakAfter(sBefore);
     else slotReturn();
   },
   'portion-del': () => { const id = UI.portion.id; closeSheet(); const k = fday(), was = mealsOf(k); S.meals[k] = was.filter((m) => m.id !== id); save(); render(); toast('Repas supprimé', () => { S.meals[k] = was; save(); render(); });  slotReturn(); },
+  // v0.9.99 · copier toute une journée : un jour passé vers aujourd'hui, ou hier vers aujourd'hui
+  'day-copy': (el) => {
+    const from = el.dataset.d, list = mealsOf(from);
+    if (!list.length) return;
+    UI.foodDay = null;
+    addMeals(list.map((m) => ({ name: m.name, kcal: m.bk ?? m.kcal, p: m.bp ?? m.p, c: m.bc, f: m.bf, q: m.q || 1, slot: m.slot, g: m.g, u: m.u, m: m.m, pu: m.pu })));
+  },
   'meal-copy': (el) => {
     const from = mealsOf(addDays(fday(), -1)).filter((m) => m.slot === el.dataset.s);
     closeSheet(); addMeals(from.map((m) => ({ name: m.name, kcal: m.bk ?? m.kcal, p: m.bp ?? m.p, c: m.bc, f: m.bf, q: m.q || 1, slot: m.slot, g: m.g, u: m.u, m: m.m })));
   },  'meal-custom': () => {
-    const n = $('#meal-n').value.trim(), k = num($('#meal-k').value), p = num($('#meal-p').value) || 0;
+    const n = $('#meal-n').value.trim(), k = num($('#meal-k').value), pIn = $('#meal-p').value.trim(), p = num(pIn) || 0;   // v0.9.99 : protéines vides = inconnues, pas 0
     if (!n || $('#meal-k').value.trim() === '' || !(k >= 0)) { toast('Indique au moins un nom et les calories'); return; }
     const g = Math.round(num($('#meal-g')?.value) || 0);
-    closeSheet(); addMeal(n, k, p, 1, g ? { g, u: 'g', m: 'q' } : {});
+    closeSheet(); addMeal(n, k, p, 1, { ...(g ? { g, u: 'g', m: 'q' } : {}), ...(pIn === '' ? { pu: 1 } : {}) });
   },
   'meal-del': (el) => {
     const k = fday(), was = mealsOf(k);
@@ -945,7 +964,7 @@ export function boot() {
   oldRankBadge();
   // défis, liens (social.ts) ; amis en ligne, compte (friends.ts) ; onglet Amis (amis.ts)
   Object.assign(ACTIONS, ACTIONS_CYCLE, ACTIONS_MAMA);
-  const ONCE = new Set(['set-done', 'celeb-close', 'finish', 'meal-copy', 'meal-custom', 'act-add', 'x-pick', 'portion-ok', 'sheet-ok', 'amrap-ok', 'meal-add']);
+  const ONCE = new Set(['set-done', 'celeb-close', 'finish', 'meal-copy', 'day-copy', 'meal-custom', 'act-add', 'x-pick', 'portion-ok', 'sheet-ok', 'amrap-ok', 'meal-add']);
   let lastTap = { key: '', at: 0 };
   document.addEventListener('click', (ev: Ev) => {
     const el = ev.target.closest<HTMLInputElement>('[data-action]');

@@ -1756,6 +1756,37 @@ test('reprise après l\'accouchement : une série de moins, 1re séance à 70 % 
   expect(T.S.active.reset, false);
   T.S.active = null; T.S.sessions = [];
 });
+test('poids du corps en livres (v0.9.99) : affiché en lb, toujours stocké en kg ; message de pesée avec la moyenne 7 jours', () => {
+  const st0 = { ...T.S.settings }, w0 = T.S.weights;
+  T.S.settings.bwUnit = 'lb';
+  expect([T.BU(), T.bwT(80), T.bwk(176.4), T.bwN(null)], ['lb', '176,4 lb', 80.01, '–']);
+  T.S.weights = [{ date: day(3), kg: 80 }, { date: day(1), kg: 81 }, { date: today, kg: 79.6 }];
+  expect(T.VIEWS.home().includes(' lb'), true, 'accueil :');
+  T.S.settings.bwUnit = 'kg';
+  const before = T.avg7(day(1));
+  expect(T.weighToast(today, before), 'Pesée enregistrée · moyenne 7 jours : 80,2\u00a0kg (−0,3)');
+  T.S.weights = [{ date: today, kg: 79.6 }];
+  expect(T.weighToast(today, null), 'Pesée enregistrée', 'une seule pesée :');
+  T.S.settings = st0; T.S.weights = w0;
+});
+test('nutrition (v0.9.99) : protéines inconnues, déplacer un aliment, copier une journée', () => {
+  const m0 = T.S.meals, fd0 = T.UI.foodDay;
+  T.S.meals = { [day(1)]: [{ id: 'y1', name: 'Porridge', kcal: 300, bk: 300, p: 12, bp: 12, q: 1, slot: 'Petit-déj' }, { id: 'y2', name: 'Pizza', kcal: 800, bk: 800, p: 0, bp: 0, pu: 1, q: 1, slot: 'Dîner' }] };
+  T.UI.foodDay = null;
+  let h = T.VIEWS.food();
+  expect([h.includes('Même menu qu\'hier'), h.includes('day-copy')], [true, true], 'aujourd\'hui vide :');
+  T.ACTIONS['day-copy']({ dataset: { d: day(1) } });
+  const L = T.mealsOf(today);
+  expect([L.length, L.map((m) => m.slot), L[1].pu], [2, ['Petit-déj', 'Dîner'], 1], 'copiée :');
+  h = T.VIEWS.food();
+  expect([h.includes('12+</b>'), h.includes('1 aliment sans protéines</div>'), h.includes('day-copy')], [true, true, false], 'protéines inconnues :');
+  // déplacer le porridge en collation
+  T.UI.portion = { id: L[0].id, name: 'Porridge', kcal: 300, p: 12, q: 1, g: 0, slot: 'Petit-déj' };
+  T.ACTIONS['portion-slot']({ dataset: { s: 'Collation' } });
+  T.ACTIONS['portion-ok']();
+  expect(T.mealsOf(today).find((m) => m.name === 'Porridge').slot, 'Collation', 'déplacé :');
+  T.S.meals = m0; T.UI.foodDay = fd0;
+});
 test('élastiques (v0.9.98) : réglage à part ; en salle pour les remplacements, coupés à la maison = exercices remplacés', () => {
   expect([T.equipSet({ equip: 'gym' }), T.equipSet({ equip: 'gym', bands: true }), T.equipSet({ equip: 'gym', bands: true }, true), T.equipSet({ equip: 'home' }), T.equipSet({ equip: 'home', bands: false }), T.equipSet({ equip: 'none', bands: true })],
     ['mbdwg', 'mbdwge', 'mbdwg', 'dwe', 'dw', 'we']);

@@ -1,6 +1,6 @@
 import { VIEWS } from './consts.ts';
 import { cloudPushScores, cloudPushSummary, cloudUser } from './cloud.ts';
-import { $, INTENSITY, S, SPORT, SPORTS, UI, actKcalOf, actsOf, addDays, carbOf, daysBetween, dk, esc, fatOf, fday, fmtDate, foodOver, foodStatus, foodWeek, kcalGoalOf, kcalOf, mealsOf, num, nutritionAdvice, protOf, round1, save, sportKcal, uid, weekStart, z2 } from './core.ts';
+import { $, INTENSITY, S, SPORT, SPORTS, UI, actKcalOf, actsOf, addDays, bwT, carbOf, daysBetween, dk, esc, fatOf, fday, fmtDate, foodOver, foodStatus, foodWeek, kcalGoalOf, kcalOf, mealsOf, num, nutritionAdvice, protOf, round1, save, sportKcal, uid, weekStart, z2 } from './core.ts';
 import { cycleFoodCard } from './cycle.ts';
 import { SLOTS, SNACKS, mealListHTML, slotNow } from './home.ts';
 import { mamaKcal } from './mama.ts';
@@ -153,7 +153,8 @@ export function openCustomMeal(name = '') {
   $('#sheet-body').innerHTML = `<div class="custom-meal" style="margin-top:10px">
       <input id="meal-n" placeholder="Nom (ex. : pâtes bolognaise)" maxlength="40" value="${esc(name)}" aria-label="Nom du repas">
       <div class="grid2" style="margin-top:8px"><label class="field"><span>Calories</span><input id="meal-k" type="number" inputmode="numeric" placeholder="kcal"></label>
-        <label class="field"><span>Protéines (g)</span><input id="meal-p" type="number" inputmode="numeric" placeholder="g"></label></div>
+        <label class="field"><span>Protéines (g)</span><input id="meal-p" type="number" inputmode="numeric" placeholder="si tu sais"></label></div>
+      <p class="small muted" style="margin-top:6px">Seules les calories sont obligatoires : sans protéines, le total le signale.</p>
       <label class="field" style="margin-top:8px"><span>Poids de cette portion (facultatif : pour régler en grammes ensuite)</span><input id="meal-g" type="number" inputmode="numeric" placeholder="g"></label>
     </div>
     <button class="primary block big" style="margin-top:12px" data-action="meal-custom">Ajouter ce repas</button>
@@ -169,7 +170,7 @@ export function addMeals(list) {
   for (const m of list) {
     const q = m.q || 1;
     day.push({ id: uid(), name: m.name, bk: Math.round(m.kcal), bp: round1(m.p || 0), q, kcal: Math.round(m.kcal * q), p: Math.round((m.p || 0) * q), slot: m.slot || UI.mealSlot || slotNow(),
-      ...(m.g ? { g: m.g, u: m.u || 'g', m: m.m || 'q' } : {}),
+      ...(m.g ? { g: m.g, u: m.u || 'g', m: m.m || 'q' } : {}), ...(m.pu ? { pu: 1 } : {}),
       ...(m.c != null ? { bc: round1(m.c), bf: round1(m.f || 0), c: Math.round(m.c * q), f: Math.round((m.f || 0) * q) } : {}) });
   }
   save(); render();
@@ -200,7 +201,7 @@ export function portionHTML() {
   const gChips = P.g ? [...new Set<any>([0.5, 1, 1.5, 2].map((f) => Math.max(5, Math.round((P.g * f) / (P.g >= 100 ? 50 : 10)) * (P.g >= 100 ? 50 : 10))))] : [];
   return `<div class="portion">
     <div class="portion-name">${esc(P.name)}</div>
-    <div class="portion-val"><b id="pv-k">${kc}</b><small>kcal</small><span id="pv-p">${macroLine(N)}</span></div>
+    <div class="portion-val"><b id="pv-k">${kc}</b><small>kcal</small><span id="pv-p">${P.pu && N.cc == null ? 'protéines inconnues' : macroLine(N)}</span></div>
     ${P.g ? `<div class="seg mini portion-mode" role="tablist">
       <button class="${byG ? '' : 'on'}" data-action="portion-mode" data-m="q">Portions</button>
       <button class="${byG ? 'on' : ''}" data-action="portion-mode" data-m="g">${u === 'ml' ? 'Millilitres' : 'Grammes'}</button></div>` : ''}
@@ -219,6 +220,7 @@ export function portionHTML() {
     </div>
     <div class="chips center">${[0.5, 1, 1.5, 2, 3].map((q) => `<button class="chip ${P.q === q ? 'on' : ''}" data-action="portion-q" data-q="${q}">${fmtQ(q)}</button>`).join('')}</div>
     <p class="small muted center" style="margin-top:8px">1 portion = ${P.g ? `${P.g} ${u} · ` : ''}${P.kcal} kcal</p>`}
+    ${P.id ? `<div class="portion-slots"><span class="small muted">Moment</span><div class="chips">${SLOTS.map((s) => `<button class="chip ${(P.slot || '') === s ? 'on' : ''}" data-action="portion-slot" data-s="${s}">${s}</button>`).join('')}</div></div>` : ''}
     <button class="primary block big" data-action="portion-ok" style="margin-top:10px">${P.id ? 'Enregistrer' : `Ajouter · ${kc} kcal`}</button>
     ${P.id ? '<button class="plain block danger-text" data-action="portion-del" style="margin-top:6px">Supprimer ce repas</button>' : '<button class="plain block" data-action="meal-back" style="margin-top:6px">Retour à la liste</button>'}
   </div>`;
@@ -238,7 +240,7 @@ export function typePortionGrams(v) {
   const P = UI.portion, g = Math.min(3000, Math.max(0, num(v) || 0));
   P.q = g / P.g;
   const N = portionNums(), { kc } = N;
-  $('#pv-k').textContent = kc; $('#pv-p').innerHTML = macroLine(N);
+  $('#pv-k').textContent = kc; $('#pv-p').innerHTML = P.pu && N.cc == null ? 'protéines inconnues' : macroLine(N);
   const ok = $('[data-action="portion-ok"]'); if (ok && !P.id) ok.textContent = `Ajouter · ${kc} kcal`;
   document.querySelectorAll<HTMLInputElement>('[data-action="portion-gset"]').forEach((c) => c.classList.toggle('on', +c.dataset.g === Math.round(g)));
 }
@@ -363,7 +365,8 @@ VIEWS.food = () => {
       <div class="grow">
         <div class="sub">${over ? 'Au-dessus de l\'objectif' : 'Reste à manger'}</div>
         <div class="metric ${over ? 'over' : ''}">${over ? `<span>+${kc - goal}</span>` : `<span ${pf.kc !== kc ? `data-from="${Math.max(0, goal - pf.kc)}"` : ''}>${Math.max(0, goal - kc)}</span>`}<small>kcal</small></div>
-        <div class="small muted" style="margin-top:8px">Protéines : <b style="color:var(--text)">${pr}</b> / ${st.protein} g</div>
+        <div class="small muted" style="margin-top:8px">Protéines : <b style="color:var(--text)">${pr}${meals.some((m) => m.pu) ? '+' : ''}</b> / ${st.protein} g</div>
+        ${meals.some((m) => m.pu) ? `<div class="small muted pu-note">${meals.filter((m) => m.pu).length} aliment${meals.filter((m) => m.pu).length > 1 ? 's' : ''} sans protéines</div>` : ''}
         <div class="bar thin" style="margin-top:6px"><i style="width:${pPct}%;background:var(--blue)"></i></div>
         ${meals.some((m) => m.c != null) ? `<div class="macro-line"><span><i class="mdot c"></i>Gluc. <b>${carbOf(day)}</b> g</span><span><i class="mdot f"></i>Lip. <b>${fatOf(day)}</b> g</span></div>` : ''}
       </div>
@@ -378,6 +381,7 @@ VIEWS.food = () => {
         <span class="grow"><b>${esc(slot || 'Autre')}</b><span class="meal-slot-sum">${ms.map((m) => esc(m.name)).join(', ')}</span>${pr ? `<span class="small muted">${pr} g de protéines</span>` : ''}</span>
         <span class="meal-kcal">${kc}<small>kcal</small></span>${ic('chevR', 'chev')}</button>`;
     }).join('')}</div>` : ''}
+    ${dayCopyBtn(day, today, meals)}
     ${activitiesBlock(day)}
     <div class="quick-rate"><span class="small muted">Sans tout noter, ta journée${!v && status ? ` <span class="nowrap-txt">(repas : ${foodOver(day) ? 'dépassé' : { ok: 'atteint', mid: 'presque', no: 'non atteint' }[status] || ''})</span>` : ''} :</span>
       <div class="seg mini">${opt('ok', 'Atteint', 'check')}${opt('mid', 'Presque', 'minus')}${opt('no', 'Non', 'x')}</div></div>
@@ -401,7 +405,7 @@ export function openSlot(slot) {
   if (!ms.length) { closeSheet(); return; }
   $('#sheet-title').textContent = slot || 'Autre';
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:-4px 0 6px">${ms.reduce((a, m) => a + m.kcal, 0)} kcal · ${ms.reduce((a, m) => a + (m.p || 0), 0)} g de protéines</p>
-    <div class="slot-list">${ms.map((m) => `<button class="meal-row" data-action="meal-edit" data-id="${m.id}" aria-label="${esc(m.name)}, ${m.kcal} kcal : modifier ou supprimer"><span class="grow"><b>${esc(m.name)}</b>${mealQty(m) ? ` <span class="pill">${mealQty(m)}</span>` : ''}${m.p ? `<br><span class="small muted">${m.p} g de protéines</span>` : ''}</span>
+    <div class="slot-list">${ms.map((m) => `<button class="meal-row" data-action="meal-edit" data-id="${m.id}" aria-label="${esc(m.name)}, ${m.kcal} kcal : modifier ou supprimer"><span class="grow"><b>${esc(m.name)}</b>${mealQty(m) ? ` <span class="pill">${mealQty(m)}</span>` : ''}${m.pu ? '<br><span class="small muted">protéines inconnues</span>' : m.p ? `<br><span class="small muted">${m.p} g de protéines</span>` : ''}</span>
       <span class="meal-kcal">${m.kcal}<small>kcal</small></span>${ic('chevR', 'chev')}</button>`).join('')}</div>
     ${slot ? `<button class="tinted block with-ic" style="margin-top:12px" data-action="meal-add" data-s="${slot}">${ic('plus')}Ajouter au ${esc(slot.toLowerCase())}</button>` : ''}
     <button class="plain block" data-action="sheet-close">Fermer</button>`;
@@ -417,13 +421,20 @@ export function openSnacks() {
   showSheet();
 }
 
+/** v0.9.99 · Copier une journée : un jour passé vers aujourd'hui, ou hier quand aujourd'hui est vide. */
+export function dayCopyBtn(day, today, meals) {
+  const from = day !== today ? (meals.length ? day : null) : !meals.length && mealsOf(addDays(today, -1)).length ? addDays(today, -1) : null;
+  if (!from) return '';
+  const L = mealsOf(from), kc = L.reduce((a, m) => a + m.kcal, 0);
+  return `<button class="plain block day-copy" aria-label="${day !== today ? 'Copier ce jour sur aujourd\'hui' : 'Même menu qu\'hier'}, ${L.length} aliments, ${kc} kcal" data-action="day-copy" data-d="${from}">${ic('copy')}<span>${day !== today ? 'Copier ce jour sur aujourd\'hui' : 'Même menu qu\'hier'}</span><small>${L.length} aliment${L.length > 1 ? 's' : ''} · ${kc} kcal</small></button>`;
+}
 /** v0.9.92 · objectif de poids atteint (ou plan terminé) : une carte à part, en vert, avec les deux suites possibles. */
 export function goalCardHTML(a) {
-  const won = a.goal === 'reached', w = String(a.kg).replace('.', ',');
+  const won = a.goal === 'reached', w = bwT(a.kg);
   const when = won && a.early >= 7 ? `${a.early >= 14 ? `${Math.round(a.early / 7)} semaines` : '1 semaine'} avant la date prévue` : won ? 'dans les temps' : '';
   return `<div class="card goal-card ${won ? 'won' : ''}">
     <div class="goal-head"><span class="goal-ic">${ic(won ? 'trophy' : 'flag')}</span><div class="grow"><h2>${won ? 'Objectif atteint' : 'Plan terminé'}</h2>
-      <p class="small muted">${won ? `${w} kg${when ? ` · ${when}` : ''}` : `Objectif : ${w} kg`}</p></div></div>
+      <p class="small muted">${won ? `${w}${when ? ` · ${when}` : ''}` : `Objectif : ${w}`}</p></div></div>
     <p class="goal-txt">${won ? 'Bravo ! Pour garder ce résultat, passe en maintien : tes calories remontent au niveau de ta dépense, le programme ne change pas.' : 'Ta date d\'objectif est passée. Passe en maintien pour stabiliser ton poids, ou fixe-toi un nouvel objectif.'}</p>
     <div class="goal-btns"><button class="primary block" data-action="goal-set" data-g="fit">Passer en maintien</button>
       <button class="plain block" data-action="goto" data-tab="settings">Nouvel objectif</button></div>

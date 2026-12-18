@@ -18,7 +18,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.9.98';
+export const APP_VERSION = '0.9.99';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -42,6 +42,12 @@ export const kg = (n) => String(round2(n)).replace('.', ',');   // v0.9.69 : 51,
    programme et historique une fois, js/main.ts unit-set) ; le poids du corps et la nutrition restent en kg.
    Le tonnage, lui, se calcule toujours en kg (défis et comparaisons entre amis) et s'affiche dans l'unité. */
 export const LB = 2.20462;
+/* v0.9.99 · Unité du poids du corps (S.settings.bwUnit), à part de celle des charges. Tout reste stocké en kg. */
+export const BU = () => (S?.settings?.bwUnit === 'lb' ? 'lb' : 'kg');
+export const bwv = (v) => (v == null ? v : BU() === 'lb' ? Math.round(v * LB * 10) / 10 : v);   // kg → unité choisie
+export const bwk = (v) => (v == null ? v : BU() === 'lb' ? Math.round(v / LB * 100) / 100 : round1(v));   // unité choisie → kg
+export const bwN = (v) => (v == null ? '–' : kg(bwv(v)));
+export const bwT = (v) => `${bwN(v)} ${BU()}`;
 export const U = () => (S.settings?.unit === 'lb' ? 'lb' : 'kg');
 export const toKg = (v) => (v == null ? v : U() === 'lb' ? v / LB : v);
 export const fromKg = (v) => (v == null ? v : U() === 'lb' ? v * LB : v);
@@ -940,12 +946,12 @@ export function weightStatus() {
 export function weightTxt(W) {
   if (W.gap == null) return { text: '', tone: '' };
   const g = round1(W.gap);
-  if (W.dir === 0) return Math.abs(g) <= 1 ? { text: 'stable', tone: 'good' } : { text: `${g > 0 ? '+' : ''}${kg(g)} kg par rapport au plan`, tone: 'warn' };
+  if (W.dir === 0) return Math.abs(g) <= 1 ? { text: 'stable', tone: 'good' } : { text: `${g > 0 ? '+' : ''}${bwN(g)} ${BU()} par rapport au plan`, tone: 'warn' };
   // v0.9.92 · objectif atteint : on le dit, en vert (plus « plus vite que prévu » en orange)
   if (W.final && W.now != null && (W.dir < 0 ? W.now <= W.final.kg + 0.2 : W.now >= W.final.kg - 0.2)) return { text: 'objectif atteint', tone: 'good' };
   const on = g * W.dir >= -0.2;
   if (on) return { text: g * W.dir > 1 ? (W.dir > 0 ? 'en avance' : 'plus vite que prévu') : 'dans les temps', tone: g * W.dir > 1 && W.dir < 0 ? 'warn' : 'good' };
-  return { text: W.dir > 0 ? `${kg(-g)} kg de retard` : `${kg(g)} kg au-dessus du plan`, tone: 'warn' };
+  return { text: W.dir > 0 ? `${bwN(-g)} ${BU()} de retard` : `${bwN(g)} ${BU()} au-dessus du plan`, tone: 'warn' };
 }
 
 /* ---------- Repas : total du jour, et statut des calories ----------
@@ -1023,8 +1029,8 @@ export function nutritionAdvice(base = nutritionAdviceBase) {
   // grossesse, début du post-partum, allaitement : calories fixées par js/mama.ts, pas de conseil fondé sur la balance
   if (typeof mamaKcal === 'function' && mamaKcal(dk()) != null) {
     const g = pregGain();
-    if (g && g.gained > g.hi + 1) return { tone: 'info', text: `Ta prise de poids (${kg(g.gained)} kg) est au-dessus du repère à ce terme (${kg(g.lo)} à ${kg(g.hi)} kg). Parles-en à ta sage-femme : pas de régime pendant la grossesse.` };
-    if (g && g.gained < g.lo - 1) return { tone: 'info', text: `Ta prise de poids (${kg(g.gained)} kg) est sous le repère à ce terme (${kg(g.lo)} à ${kg(g.hi)} kg). Parles-en à ta sage-femme, et vérifie que tu manges assez pour ton activité.` };
+    if (g && g.gained > g.hi + 1) return { tone: 'info', text: `Ta prise de poids (${bwN(g.gained)} ${BU()}) est au-dessus du repère à ce terme (${bwN(g.lo)} à ${bwN(g.hi)} ${BU()}). Parles-en à ta sage-femme : pas de régime pendant la grossesse.` };
+    if (g && g.gained < g.lo - 1) return { tone: 'info', text: `Ta prise de poids (${bwN(g.gained)} ${BU()}) est sous le repère à ce terme (${bwN(g.lo)} à ${bwN(g.hi)} ${BU()}). Parles-en à ta sage-femme, et vérifie que tu manges assez pour ton activité.` };
     return null;
   }
   const adv: any = base();

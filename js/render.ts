@@ -44,7 +44,7 @@ export function chart(id, o) {
   for (let i = 0; i <= 3; i++) {
     const v = min + ((max - min) * i) / 3, y = Yp(v);
     g.beginPath(); g.moveTo(pad.l, y); g.lineTo(W - pad.r, y); g.stroke();
-    g.fillText(kg(v), pad.l - 8, y);
+    g.fillText(kg(max - min >= 8 ? Math.round(v) : Math.round(v * 10) / 10), pad.l - 8, y);   // v0.9.99 : graduations arrondies (179, pas 179,29)
   }
   g.textAlign = 'center'; g.textBaseline = 'top';
   const every = Math.ceil(o.labels.length / Math.max(1, Math.floor(iw / 46)));
@@ -56,11 +56,16 @@ export function chart(id, o) {
   for (const s of o.series) {
     g.strokeStyle = g.fillStyle = col(s.color); g.lineWidth = s.width || 2.4; g.lineJoin = g.lineCap = 'round';
     if (s.dash) g.setLineDash([5, 5]);
-    g.beginPath();
-    let on = false;
-    s.data.forEach((v, i) => { if (v == null) { on = false; return; } if (!on) { g.moveTo(Xp(i), Yp(v)); on = true; } else g.lineTo(Xp(i), Yp(v)); });
-    g.stroke(); g.setLineDash([]);
-    if (s.dots !== false) s.data.forEach((v, i) => { if (v == null) return; g.beginPath(); g.arc(Xp(i), Yp(v), 3.4, 0, Math.PI * 2); g.fill(); });
+    if (s.line !== false) {   // v0.9.99 : line false = des points seuls (les pesées sous la moyenne)
+      g.beginPath();
+      let on = false;
+      s.data.forEach((v, i) => { if (v == null) { on = false; return; } if (!on) { g.moveTo(Xp(i), Yp(v)); on = true; } else g.lineTo(Xp(i), Yp(v)); });
+      g.stroke();
+    }
+    g.setLineDash([]);
+    if (s.faint) g.globalAlpha = 0.38;
+    if (s.dots !== false) s.data.forEach((v, i) => { if (v == null) return; g.beginPath(); g.arc(Xp(i), Yp(v), s.faint ? 2.8 : 3.4, 0, Math.PI * 2); g.fill(); });
+    g.globalAlpha = 1;
     if (s.lastDot) {
       const i = s.data.findLastIndex((v) => v != null);
       if (i >= 0) { g.beginPath(); g.arc(Xp(i), Yp(s.data[i]), 4.5, 0, Math.PI * 2); g.fill(); }

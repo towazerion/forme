@@ -130,7 +130,8 @@ export interface Settings {
   advanced?: boolean;
   assistMig?: boolean;
   period?: { start: string; len: number };   // v0.9.45 : cycle de 8 ou 12 semaines (lundi de la 1re semaine)
-  unit?: 'kg' | 'lb';   // v0.9.43 : unité des charges (le poids du corps reste en kg)
+  unit?: 'kg' | 'lb';   // v0.9.43 : unité des charges
+  bwUnit?: 'kg' | 'lb';   // v0.9.99 : unité du poids du corps (stocké en kg)
   gear?: Record<string, { plates?: number[]; bar?: number; db?: { step?: number; max?: number } }>;   // v0.9.43 : mes disques et ma barre, par unité
   musclePrio?: Record<string, string>;   // v0.9.42 : objectif par muscle (« up » priorité, « keep » entretien)   // v0.9.39 : tractions assistées passées en assistance négative (fait une fois)   // v0.9.35 : mode avancé (séance libre, retouches en séance, saisie par série, progression au choix, techniques)
   deload?: any;   // v0.9.37 : semaine de décharge { start, end, snooze }

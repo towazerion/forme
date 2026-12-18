@@ -1,7 +1,7 @@
 import { AFTER, VIEWS } from './consts.ts';
 import { CARDIO, cardioCard, paceTxt, stageTxt, trackOf } from './cardio.ts';
 import { cloudUser } from './cloud.ts';
-import { $, S, U, UI, addDays, avg7, daysBetween, dk, esc, fmtDate, fmtMin, foodStatus, fromKey, groupOf, kg, muscleBadge, norm, num, progressList, round1, save, stagnation, targetAt, weekStart, weightStatus, weightTxt } from './core.ts';
+import { $, BU, LB, S, U, UI, addDays, avg7, bwN, daysBetween, dk, esc, fmtDate, fmtMin, foodStatus, fromKey, groupOf, kg, muscleBadge, norm, num, progressList, round1, save, stagnation, targetAt, weekStart, weightStatus, weightTxt } from './core.ts';
 import { PHASES, cycleDay, cycleTracks, cycleUsual, cycleWater } from './cycle.ts';
 import { demoSvg } from './demo.ts';
 import { glassSlot } from './home.ts';
@@ -94,14 +94,14 @@ export function bodyTab() {
   const W = weightStatus();
   const gained = W.now != null && W.start ? W.now - W.start.kg : 0, toGo = W.final && W.start ? W.final.kg - W.start.kg : 0;
   return `<div class="card">
-    <div class="row between nowrap"><div><div class="sub">Poids</div><div class="metric">${W.now != null ? kg(W.now) : '–'}<small>kg</small></div></div>
-      <div style="text-align:right"><div class="sub">Objectif</div><div class="metric dim">${W.final ? kg(W.final.kg) : '–'}<small>kg</small></div></div></div>
+    <div class="row between nowrap"><div><div class="sub">Poids</div><div class="metric">${W.now != null ? bwN(W.now) : '–'}<small>${BU()}</small></div></div>
+      <div style="text-align:right"><div class="sub">Objectif</div><div class="metric dim">${W.final ? bwN(W.final.kg) : '–'}<small>${BU()}</small></div></div></div>
     <div style="margin:12px 0 6px">${bar(gained, toGo)}</div>
-    <div class="row between small muted"><span>${toGo ? `${gained >= 0 ? '+' : ''}${kg(gained)} kg sur ${toGo > 0 ? '+' : ''}${kg(toGo)}` : `${gained >= 0 ? '+' : ''}${kg(gained)} kg depuis le départ`}</span>
+    <div class="row between small muted"><span>${toGo ? `${gained >= 0 ? '+' : ''}${bwN(gained)} ${BU()} sur ${toGo > 0 ? '+' : ''}${bwN(toGo)}` : `${gained >= 0 ? '+' : ''}${bwN(gained)} ${BU()} depuis le départ`}</span>
       <span style="color:${{ good: 'var(--green-ink)', warn: 'var(--orange-ink)' }[weightTxt(W).tone] || 'inherit'}">${weightTxt(W).text}</span></div>
     <button class="tinted block with-ic" style="margin-top:12px" data-action="weigh">${ic('scale')}${W.today ? 'Corriger la pesée du jour' : 'Me peser'}</button>
     <canvas class="chart" id="ch-weight" style="margin-top:16px"></canvas>
-    <div class="legend"><span><i style="background:var(--blue)"></i>ton poids (moy. 7 j)</span><span><i class="dash"></i>objectif</span></div>
+    <div class="legend"><span><i style="background:var(--blue)"></i>moyenne 7 jours</span><span><i class="pt"></i>pesées</span><span><i class="dash"></i>objectif</span></div>
     ${mamaGainNote()}
     ${cycleWater() ? `<p class="note info cy-water">${ic('drop')}<span>Jours de rétention d'eau (avant et au début des règles) : le poids peut monter sans que ce soit du gras.</span></p>` : ''}
   </div>
@@ -121,7 +121,7 @@ export function weighListHTML() {
     ${shown.map((w) => { const prev = L[L.indexOf(w) + 1], dd = prev ? round1(w.kg - prev.kg) : null;
       return `<button class="hist-row" data-action="weigh-edit" data-d="${w.date}">
         <span class="hist-day"><b>${fromKey(w.date).getDate()}</b><small>${fmtDate(w.date, { month: 'short' }).replace('.', '')}</small></span>
-        <span class="grow"><b>${kg(w.kg)} kg</b><br><span class="small muted">${fmtDate(w.date, { weekday: 'long' })}${dd ? ` · ${dd > 0 ? '+' : '−'}${kg(Math.abs(dd))} kg` : dd === 0 ? ' · stable' : ''}</span></span>${ic('chevR', 'chev')}</button>`; }).join('')}
+        <span class="grow"><b>${bwN(w.kg)} ${BU()}</b><br><span class="small muted">${fmtDate(w.date, { weekday: 'long' })}${dd ? ` · ${dd > 0 ? '+' : '−'}${bwN(Math.abs(dd))} ${BU()}` : dd === 0 ? ' · stable' : ''}</span></span>${ic('chevR', 'chev')}</button>`; }).join('')}
     ${L.length > 5 ? `<button class="plain block" data-action="more" data-k="weighAll" aria-expanded="${!!UI.weighAll}">${UI.weighAll ? 'Voir moins' : `Voir tout (${L.length})`}</button>` : ''}
   </div>`;
 }
@@ -276,7 +276,7 @@ export function weekRecap(seg = '') {
     <p class="small muted recap-sub">Cette semaine, depuis lundi</p>
     <div class="stats">
       ${tile(`${nW}<small>/${perWeekOf()}</small>`, 'séances', nW >= perWeekOf())}
-      ${tile(dW == null ? '–' : `${dW >= 0 ? '+' : ''}${kg(dW)}<small>kg</small>`, 'poids (7 j)', dW != null && wDir !== 0 && Math.sign(round1(dW)) === wDir)}
+      ${tile(dW == null ? '–' : `${dW >= 0 ? '+' : ''}${bwN(dW)}<small>${BU()}</small>`, 'poids (7 j)', dW != null && wDir !== 0 && Math.sign(round1(dW)) === wDir)}
       ${tile(ups, ups > 1 ? 'progressions' : 'progression', ups > 0)}
       ${tile(`${foodOk}<small>/${nDays}</small>`, 'jours kcal ok', foodOk === nDays)}
     </div>
@@ -362,11 +362,14 @@ export function weightChart(id) {
   // v0.9.88 : jusqu'à la fin du plan (au plus dans 30 jours), jamais avant aujourd'hui : un plan fini n'efface pas les dernières pesées
   const fin = [addDays(today, 30), W.final?.date || today].sort()[0], end = fin < today ? today : fin;
   const days = [...Array(daysBetween(start, end) + 1)].map((_, i) => addDays(start, i));
+  const cv = (v) => (v == null ? v : BU() === 'lb' ? v * LB : v);
   chart(id, {
     labels: days.map((d) => fmtDate(d, { day: 'numeric', month: 'numeric' })),
     series: [
-      { data: days.map((d) => targetAt(d)), color: '--faint', dash: true, dots: false, width: 1.5 },
-      { data: days.map((d) => (d <= today ? avg7(d) : null)), color: '--blue', dots: false, lastDot: true, width: 2.6 },
+      // v0.9.99 : en livres, la courbe est convertie sans arrondi (sinon elle fait des marches)
+      { data: days.map((d) => cv(targetAt(d))), color: '--faint', dash: true, dots: false, width: 1.5 },
+      { data: days.map((d) => (d <= today ? cv(avg7(d)) : null)), color: '--blue', dots: false, lastDot: true, width: 2.6 },
+      { data: days.map((d) => cv(S.weights.find((w) => w.date === d)?.kg ?? null)), color: '--blue', line: false, dots: true, faint: true, width: 0 },   // v0.9.99 : les pesées, en points
     ],
   });
 }
