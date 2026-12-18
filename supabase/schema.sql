@@ -2036,3 +2036,109 @@ create policy "fil : ajouter les miennes" on storage.objects for insert to authe
 drop policy if exists "photos : ajouter les miennes" on storage.objects;
 create policy "photos : ajouter les miennes" on storage.objects for insert to authenticated
   with check (bucket_id = 'photos' and (storage.foldername(name))[1] = (select auth.uid())::text and public.my_file_count('photos') < 1500);
+
+-- =========================================================
+-- v0.10.0 · Fiabilité
+-- =========================================================
+-- 1. Les dates du serveur suivent l'heure de chacun, pas l'heure UTC.
+--    current_date est la date à Londres : en Amérique, un défi « se terminait » dès 19 ou 20 h le dernier jour,
+--    et une séance notée tard le soir tombait le lendemain. On compare désormais avec la date la plus en retard
+--    du monde (UTC-12) pour dire « terminé », et la plus en avance (UTC+14) pour compter les jours écoulés :
+--    personne n'est refusé tant que ce n'est pas fini chez lui.
+create or replace function public.day_min() returns date language sql stable set search_path = '' as $$ select (now() at time zone 'Etc/GMT+12')::date $$;
+create or replace function public.day_max() returns date language sql stable set search_path = '' as $$ select (now() at time zone 'Etc/GMT-14')::date $$;
+revoke execute on function public.day_min(), public.day_max() from public, anon, authenticated;   -- utilisées seulement à l'intérieur des fonctions du serveur
+
+create or replace function public.put_challenge(p_id text, p_t text, p_g numeric, p_s date, p_e date, p_n text, p_x text, p_team boolean default false, p_guild uuid default null) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me();
+begin
+  -- défi qui existe déjà et qui n'est pas le mien : mêmes règles que pour le rejoindre
+  if exists (select 1 from public.challenges where id = p_id and owner is distinct from me) then perform public.join_challenge(p_id); return; end if;
+  if (select count(*) from public.challenge_members where user_id = me) >= 50 then raise exception 'too_many'; end if;
+  p_n := btrim(coalesce(p_n, ''));
+  if char_length(p_n) not between 1 and 60 or p_n ~ '[<>[:cntrl:]]' or not public.clean_text(p_n) then raise exception 'bad_name'; end if;
+  if coalesce(p_x, '') ~ '[<>[:cntrl:]]' then raise exception 'bad_data'; end if;
+  if p_t not in ('s', 'v', 'l', 'c', 'p') or p_s is null or p_e is null or p_e < p_s or p_e - p_s > 400 then raise exception 'bad_data'; end if;
+  if p_guild is not null and not exists (select 1 from public.challenges where id = p_id) then
+    if not public.in_guild(p_guild) then raise exception 'not_allowed'; end if;
+    if exists (select 1 from public.challenges where guild = p_guild and e >= public.day_min()) then raise exception 'club_busy'; end if;
+  end if;
+  insert into public.challenges (id, owner, t, g, s, e, n, x, team, guild)
+    values (p_id, me, p_t, p_g, p_s, p_e, p_n, btrim(coalesce(p_x, '')), coalesce(p_team, false) or p_guild is not null, p_guild)
+    on conflict (id) do nothing;
+  insert into public.challenge_members (challenge_id, user_id) values (p_id, me) on conflict do nothing;
+end $$;
+
+create or replace function public.join_challenge(p_id text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); c public.challenges;
+begin
+  select * into c from public.challenges where id = p_id;
+  if c.id is null then raise exception 'unknown_challenge'; end if;
+  if c.e < public.day_min() then raise exception 'challenge_over'; end if;
+  if c.owner is distinct from me and (case when c.guild is not null then not public.in_guild(c.guild) else not public.is_friend(c.owner) end) then raise exception 'not_allowed'; end if;
+  if c.owner is distinct from me and public.blocked_with(c.owner) then raise exception 'not_allowed'; end if;
+  if c.t = 'p' and c.owner is distinct from me and c.x is distinct from me::text then raise exception 'not_allowed'; end if;
+  if c.t = 'p' and (select count(*) from public.challenge_members where challenge_id = p_id and user_id <> me) >= 2 then raise exception 'full'; end if;
+  if (select count(*) from public.challenge_members where challenge_id = p_id) >= 50 then raise exception 'full'; end if;
+  insert into public.challenge_members (challenge_id, user_id) values (p_id, me) on conflict do nothing;
+end $$;
+
+create or replace function public.invite_preview(p_kind text, p_code text) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare c text := upper(btrim(coalesce(p_code, ''))); r jsonb; gid uuid;
+begin
+  if c !~ '^[A-HJ-NP-Z2-9]{8}$' then return null; end if;
+  if p_kind = 'f' then
+    select jsonb_build_object('name', name) into r from public.profiles where code = c;
+    return r;
+  end if;
+  if p_kind = 'c' then
+    select id, jsonb_build_object('name', name, 'color', color) into gid, r from public.guilds where code = c;
+    if gid is null then return null; end if;
+    r := r || jsonb_build_object('members', (select count(*) from public.guild_members where guild_id = gid));
+    r := r || coalesce((select jsonb_build_object('ch', jsonb_build_object('n', ch.n, 't', ch.t, 'g', ch.g, 'e', ch.e,
+        'v', coalesce((select sum(m.value) from public.challenge_members m where m.challenge_id = ch.id), 0)))
+      from public.challenges ch where ch.guild = gid and ch.e >= public.day_min() order by ch.created_at desc limit 1), '{}'::jsonb);
+    return r;
+  end if;
+  return null;
+end $$;
+
+create or replace function public.set_score(p_id text, p_value numeric) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); c public.challenges; days int; cap numeric;
+begin
+  select * into c from public.challenges where id = p_id;
+  if c.id is null then return; end if;
+  if public.day_min() > c.e + 1 then raise exception 'challenge_over'; end if;   -- un jour de marge pour les séances notées tard
+  days := greatest(1, least(public.day_max(), c.e) - c.s + 1);
+  cap := case c.t when 's' then days            -- une séance par jour au plus (comme dans l'app)
+                  when 'c' then days * 600      -- 10 h de cardio par jour au plus
+                  when 'p' then 100             -- duel : un pourcentage
+                  when 'l' then 200             -- progression de force en %
+                  else 100000 end;
+  update public.challenge_members set value = least(greatest(coalesce(p_value, 0), 0), cap), updated_at = now()
+    where challenge_id = p_id and user_id = me;
+end $$;
+
+-- 2. Journal des erreurs : une même erreur qui se répète n'occupe qu'une ligne (compteur n, dernière fois last_at).
+--    Avant, une seule erreur en boucle sur un téléphone remplissait les 300 places de l'heure et cachait les autres.
+alter table public.app_errors add column if not exists n int not null default 1;
+alter table public.app_errors add column if not exists last_at timestamptz not null default now();
+create index if not exists app_errors_msg on public.app_errors (app, msg, at);
+create or replace function public.log_error(p_app text, p_screen text, p_msg text, p_stack text, p_device text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare a text := left(coalesce(p_app, ''), 20); m text := left(coalesce(p_msg, ''), 500); rid bigint;
+begin
+  select id into rid from public.app_errors where app = a and msg = m and at > now() - interval '1 day' order by at desc limit 1;
+  if rid is not null then
+    update public.app_errors set n = least(n + 1, 1000000), last_at = now() where id = rid;
+    return;
+  end if;
+  if (select count(*) from public.app_errors where at > now() - interval '1 hour') >= 300 then return; end if;
+  delete from public.app_errors where at < now() - interval '90 days';
+  insert into public.app_errors (app, screen, msg, stack, device)
+  values (a, left(coalesce(p_screen, ''), 40), m, left(coalesce(p_stack, ''), 2000), left(coalesce(p_device, ''), 60));
+end $$;

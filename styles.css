@@ -3358,3 +3358,8 @@ button.day-copy.block { display: flex; align-items: center; justify-content: cen
 .portion-slots { margin-top: 12px; }
 .portion-slots .chips { margin-top: 6px; }
 .pu-note { margin-top: 2px; font-size: 0.75rem; white-space: nowrap; }
+.bk-size { margin-top: 10px; padding: 10px 12px; border-radius: 14px; background: var(--fill, rgba(127,127,127,.08)); }
+.bk-size .bar { margin-top: 6px; }
+.bk-size .bar i { background: var(--blue); }
+.bk-size.warn .bar i { background: var(--orange); }
+.bk-size.warn b { color: var(--orange-ink); }

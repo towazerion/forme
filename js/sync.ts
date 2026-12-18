@@ -1,5 +1,6 @@
 import { CloudError, cloudFetch, cloudGet, cloudPut, cloudRpc, cloudState, cloudUser } from './cloud.ts';
 import { APP_VERSION, DATA_V, KEY, S, convertData, defaults, hydrate, save, setS } from './core.ts';
+import { reportError } from './errors.ts';
 import { merge3, same } from './merge.ts';
 import { PDB, PHOTOS, loadPhotos } from './progress.ts';
 
@@ -155,7 +156,7 @@ export function backupNow() {
       try { return await syncOnce(); }
       catch (e) { if (e?.code !== 'conflict' || i >= 3) throw e; }
     }
-  })().catch((e) => { const o = cloudState(); o.backupErr = e.code || 'error'; cloudPut(o); return false; })
+  })().catch((e) => { const o = cloudState(); o.backupErr = e.code || 'error'; cloudPut(o); if (!(e instanceof CloudError)) reportError(e); return false; })   // v0.10.0 : un plantage de la fusion remonte au journal
     .finally(() => { backupBusy = null; });
   return backupBusy;
 }
@@ -165,6 +166,30 @@ export function backupNow() {
 async function putBackup(args, expect) {
   try { return await cloudRpc('put_backup_if', { ...args, p_expect: expect }); }
   catch (e) { if (e?.status === 404 || /put_backup_if|PGRST202/.test(e?.message || '')) return cloudRpc('put_backup', args); throw e; }
+}
+
+/* ---------- v0.10.0 · Taille de la sauvegarde (le serveur refuse au-delà de 3 Mo) ---------- */
+export const BACKUP_MAX = 3_000_000, BACKUP_SAFE = 2_850_000;
+export const jsonBytes = (d) => { const t = JSON.stringify(d); try { return new TextEncoder().encode(t).length; } catch (e) { return t.length; } };
+/** Part utilisée (0 à 1), d'après la dernière synchronisation. */
+export const backupShare = () => (cloudState().backupSize || 0) / BACKUP_MAX;
+/** « 2,4 Mo » */
+export const moTxt = (b) => `${(Math.floor(b / 1e5) / 10).toLocaleString('fr-FR', { minimumFractionDigits: b >= 1e6 && b % 1e6 ? 1 : 0 })} Mo`;   // vers le bas : 2,9 Mo, jamais « 3 Mo sur 3 Mo » avant d'y être
+/** Alléger : les repas de plus d'un an deviennent un seul résumé par jour (mêmes calories et protéines, même série).
+    Ce qui grossit le plus vite, ce sont les repas (5 à 10 aliments par jour, tous les jours). Rien d'autre n'est touché. */
+export function slimMeals(d = S, days = 365, today = new Date()) {
+  const cut = new Date(today); cut.setDate(cut.getDate() - days);
+  const ck = `${cut.getFullYear()}-${String(cut.getMonth() + 1).padStart(2, '0')}-${String(cut.getDate()).padStart(2, '0')}`;
+  let n = 0;
+  for (const [k, list] of Object.entries<any>(d.meals || {})) {
+    if (k >= ck || !Array.isArray(list) || list.length < 2) continue;
+    const sum = (f) => list.reduce((a, m) => a + (m[f] || 0), 0), hasC = list.some((m) => m.c != null);
+    const kcal = sum('kcal'), p = sum('p');
+    d.meals[k] = [{ id: `sum-${k}`, name: `Journée (${list.length} aliments)`, kcal, bk: kcal, p, bp: p, q: 1, slot: '',
+      ...(list.some((m) => m.pu) ? { pu: 1 } : {}), ...(hasC ? { c: sum('c'), bc: sum('c'), f: sum('f'), bf: sum('f') } : {}) }];
+    n++;
+  }
+  return n;
 }
 
 async function syncOnce() {
@@ -204,6 +229,9 @@ async function syncOnce() {
   const out = sendable(merged);
   const o = cloudState();
   let at = head?.updated_at;
+  const size = jsonBytes(out);
+  { const s0 = cloudState(); s0.backupSize = size; cloudPut(s0); }
+  if (size > BACKUP_SAFE) throw new CloudError(413, 'too_big');   // v0.10.0 : inutile d'envoyer, le serveur refuserait
   if (!head || !same(out, online)) {
     const ok = typeof out.settings?.healthCloud === 'boolean' ? out.settings.healthCloud : null;
     // ancien bloc chiffré en ligne : remplacé par le cycle en clair (accord), effacé (refus), laissé tel quel tant que

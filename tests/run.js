@@ -1756,6 +1756,19 @@ test('reprise après l\'accouchement : une série de moins, 1re séance à 70 % 
   expect(T.S.active.reset, false);
   T.S.active = null; T.S.sessions = [];
 });
+test('sauvegarde (v0.10.0) : taille mesurée, vieux repas regroupés par jour sans changer les totaux', () => {
+  expect([T.jsonBytes({ a: 'é' }), T.moTxt(2_450_000), T.moTxt(2_990_000), T.moTxt(T.BACKUP_MAX), T.BACKUP_SAFE < T.BACKUP_MAX], [10, '2,4 Mo', '2,9 Mo', '3 Mo', true]);
+  const d = { meals: {
+    [day(400)]: [{ id: 'a', name: 'Pain complet aux céréales', kcal: 200, bk: 200, p: 6, bp: 6, q: 1, slot: 'Petit-déj', g: 80, u: 'g', m: 'g' },
+      { id: 'b', name: 'Pizza margherita du resto', kcal: 800, bk: 800, p: 0, bp: 0, pu: 1, q: 1, slot: 'Dîner', c: 90, bc: 90, f: 30, bf: 30 }],
+    [day(380)]: [{ id: 'c', name: 'Seul', kcal: 500, p: 20, q: 1 }],
+    [day(10)]: [{ id: 'd', name: 'Récent', kcal: 300, p: 10, q: 1 }, { id: 'e', name: 'Récent 2', kcal: 100, p: 1, q: 1 }] } };
+  const before = T.jsonBytes(d);
+  expect(T.slimMeals(d, 365, new Date()), 1, 'un seul jour regroupé :');
+  const m = d.meals[day(400)];
+  expect([m.length, m[0].kcal, m[0].p, m[0].pu, m[0].c, m[0].name], [1, 1000, 6, 1, 90, 'Journée (2 aliments)']);
+  expect([d.meals[day(380)].length, d.meals[day(10)].length, T.jsonBytes(d) < before], [1, 2, true], 'le reste ne bouge pas :');
+});
 test('poids du corps en livres (v0.9.99) : affiché en lb, toujours stocké en kg ; message de pesée avec la moyenne 7 jours', () => {
   const st0 = { ...T.S.settings }, w0 = T.S.weights;
   T.S.settings.bwUnit = 'lb';

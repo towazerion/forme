@@ -13,7 +13,7 @@ import { PDB, setPhotos } from './progress.ts';
 import { friendFollowHTML, isPubEvent, modLineHTML, myPub, pubCheer, pubForMe, pubOn, pubSettingsHTML, refreshFollowBtn, reportItem } from './public.ts';
 import { PAGES, canRerender, render } from './render.ts';
 import { CH_TYPES, activeDuel, addChallenge, appUrl, chGoal, chPeriodTxt, chVal, challengeState, cleanStr, isDay, myName, openShareLink, parseChallenge, readLink, social } from './social.ts';
-import { backupNow, backupSoon, clearBase, forgetVault, hasSecret, healthOk, healthToAsk, phoneIsEmpty, photoSync, restoreBackup, setOnSynced, syncAfterSignIn, unlockVault } from './sync.ts';
+import { BACKUP_MAX, backupNow, backupShare, backupSoon, clearBase, forgetVault, hasSecret, healthOk, healthToAsk, moTxt, phoneIsEmpty, photoSync, restoreBackup, setOnSynced, slimMeals, syncAfterSignIn, unlockVault } from './sync.ts';
 import { buzz, closeSheet, ic, openChoices, showSheet, toast } from './ui.ts';
 
 /* Forme · friends.ts : le social en ligne (compte facultatif).
@@ -500,7 +500,12 @@ export function accountSummary() {
 /** État de la synchronisation, avec un bouton pour la lancer tout de suite. */
 export function syncLine() {
   const o = cloudState(), at = o.syncAt || o.backupAt;
-  return `<div class="acc-line" style="margin-top:8px"><span class="grow"><b>Synchronisation</b><small class="muted">${at ? agoTxt(at) : 'pas encore faite'}${o.backupErr ? ` · ${esc(cloudMsg({ code: o.backupErr }))}` : ''}</small></span><button class="tinted mini" data-action="acc-backup">Synchroniser</button></div>`;
+  // v0.10.0 · la place prise en ligne (3 Mo au plus) : affichée dès 60 %, avec de quoi alléger dès 85 % ou si c'est refusé
+  const sh = backupShare(), big = o.backupErr === 'too_big' || sh >= 0.85;
+  return `<div class="acc-line" style="margin-top:8px"><span class="grow"><b>Synchronisation</b><small class="muted">${at ? agoTxt(at) : 'pas encore faite'}${o.backupErr ? ` · ${esc(cloudMsg({ code: o.backupErr }))}` : ''}</small></span><button class="tinted mini" data-action="acc-backup">Synchroniser</button></div>
+    ${sh >= 0.6 || big ? `<div class="bk-size ${big ? 'warn' : ''}"><div class="row between small"><span>Place en ligne</span><b>${moTxt(o.backupSize || 0)} sur ${moTxt(BACKUP_MAX)}</b></div>
+      <div class="bar thin"><i style="width:${Math.min(100, Math.round(sh * 100))}%"></i></div>
+      ${big ? `<button class="tinted block mini" data-action="acc-slim" style="margin-top:8px">Alléger les repas de plus d'un an</button>` : ''}</div>` : ''}`;
 }
 /** extra : le bloc « Tes données » (v0.9.32), placé avant la déconnexion et la suppression du compte */
 export function accountHTML(extra = '') {
@@ -688,6 +693,20 @@ export const ACTIONS_FRIENDS = {
       save(); cloudPushScores(); toast('Défi rejoint. À toi de jouer !'); buzz([30, 40, 60]);
       await onlineSync(true); render();
     } catch (e) { toast(cloudMsg(e)); busy(el, false); }
+  },
+  // v0.10.0 · alléger : chaque jour de repas de plus d'un an devient une seule ligne (mêmes calories, même série)
+  'acc-slim': () => {
+    $('#sheet-title').textContent = 'Alléger les vieux repas ?';
+    $('#sheet-body').innerHTML = `<p class="small muted" style="margin:4px 0 12px">Les repas de plus d'un an sont regroupés : une ligne par jour, avec le total des calories et des protéines. Ta série et tes bilans ne changent pas ; le détail des aliments de ces jours-là disparaît.</p>
+      <button class="primary block big" data-action="acc-slim-ok">Alléger</button><button class="plain block" data-action="sheet-close" style="margin-top:6px">Annuler</button>`;
+    showSheet();
+  },
+  'acc-slim-ok': async () => {
+    closeSheet();
+    const n = slimMeals(S); save(); render();
+    if (!n) { toast('Rien à alléger : aucun repas de plus d\'un an'); return; }
+    toast(`${n} jour${n > 1 ? 's' : ''} regroupé${n > 1 ? 's' : ''}`);
+    const ok = await backupNow(); render(); if (ok) toast(`Synchronisé · ${moTxt(cloudState().backupSize || 0)} en ligne`);
   },
   'acc-backup': async (el) => { busy(el); const ok = await backupNow(); photoSync(); toast(ok ? 'Synchronisé' : cloudMsg({ code: cloudState().backupErr })); render(); },
   // Se déconnecter : on synchronise d'abord (sinon on reste connecté), puis on choisit de garder ou non une copie ici.

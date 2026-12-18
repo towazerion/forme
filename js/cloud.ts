@@ -87,7 +87,7 @@ export const CLOUD_MSG = {
   rate_limit: 'Trop d\'essais. Patiente une minute.',
   bad_rc: 'Code de récupération incorrect. Vérifie chaque caractère.',
   no_vault: 'Rien de chiffré dans ta sauvegarde en ligne.',
-  too_big: 'Sauvegarde trop lourde pour être envoyée.',
+  too_big: 'Sauvegarde trop lourde (plus de 3 Mo) : allège tes vieux repas.',
   google_off: 'La connexion Google n\'est pas encore ouverte : utilise ton e-mail.',
   google_fail: 'Connexion Google impossible. Réessaie, ou utilise ton e-mail.',
   bad_words: 'Ce message contient un mot refusé.',
@@ -218,7 +218,7 @@ export async function cloudToken() {
     (un autre compte connecté ensuite ne doit jamais chiffrer avec), état de la sauvegarde. */
 export function cloudForget() {
   const o = cloudState();
-  for (const k of ['session', 'profile', 'cache', 'rc', 'rcAck', 'vaultLocked', 'backupAt', 'backupErr', 'seenAt', 'sharedOnce', 'restoring', 'photoDel',
+  for (const k of ['session', 'profile', 'cache', 'rc', 'rcAck', 'vaultLocked', 'backupAt', 'backupErr', 'backupSize', 'seenAt', 'sharedOnce', 'restoring', 'photoDel',
     'notifSeen', 'syncAt', 'cmHidden', 'photoTidyAt']) delete o[k];   // v0.9.89 : rien de l'ancien compte ne reste pour le suivant
   o.queue = [];
   cloudPut(o);
