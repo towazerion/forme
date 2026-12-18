@@ -153,7 +153,8 @@ export async function cloudVerify(email, code, name = myName()) {   // name null
     name : pseudo à imposer. null : garder celui du compte ; s'il n'y en a pas encore, prendre fallback. */
 export async function cloudFinishSignIn(d, name, fallback = '') {
   cloudSaveSession(d);
-  const known = name ? null : await withAdult((await cloudGet('profiles', `select=${PROFILE_COLS}&id=eq.${cloudUser().id}`).catch(() => []))[0]);
+  // v0.9.89 : une lecture en échec n'est pas « pas de profil » (sinon le pseudo choisi serait remplacé par le prénom Google)
+  const known = name ? null : await withAdult((await cloudGet('profiles', `select=${PROFILE_COLS}&id=eq.${cloudUser().id}`))[0]);
   const p = known || await cloudRpc('set_profile', { p_name: cleanStr(name || fallback || myName() || 'Moi', 20) || 'Moi' });
   const o = cloudState(); o.profile = p; cloudPut(o);
   cloudPushSummary();
@@ -216,7 +217,8 @@ export async function cloudToken() {
     (un autre compte connecté ensuite ne doit jamais chiffrer avec), état de la sauvegarde. */
 export function cloudForget() {
   const o = cloudState();
-  for (const k of ['session', 'profile', 'cache', 'rc', 'rcAck', 'vaultLocked', 'backupAt', 'backupErr', 'seenAt', 'sharedOnce', 'restoring', 'photoDel']) delete o[k];
+  for (const k of ['session', 'profile', 'cache', 'rc', 'rcAck', 'vaultLocked', 'backupAt', 'backupErr', 'seenAt', 'sharedOnce', 'restoring', 'photoDel',
+    'notifSeen', 'syncAt', 'cmHidden', 'photoTidyAt']) delete o[k];   // v0.9.89 : rien de l'ancien compte ne reste pour le suivant
   o.queue = [];
   cloudPut(o);
 }
@@ -307,7 +309,7 @@ export function cloudPushChallenge(c) {
 }
 /** Mes scores de défis en ligne, après une séance (seulement les défis déjà envoyés). */
 export function cloudPushScores() {
-  for (const c of social().challenges) if (c.online && dk() <= addDays(c.e, 1)) cloudQueue('set_score', { p_id: c.id, p_value: challengeValue(c) }, `score:${c.id}`);
+  for (const c of social().challenges) if (c.online && c.t !== 'v' && dk() <= addDays(c.e, 1)) cloudQueue('set_score', { p_id: c.id, p_value: challengeValue(c) }, `score:${c.id}`);
 }
 
 /* ---------- Ce que l'app lit ---------- */

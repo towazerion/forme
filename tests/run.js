@@ -1921,16 +1921,17 @@ test('schéma : règles d\'accès sur chaque table, fonctions sûres, droits d\'
   const defined = new Set(fns.map((m) => m[1]));
   for (const g of granted) if (!defined.has(g)) throw new Error(`fonction inconnue dans grant : ${g}`);
   const pol = [...sql.matchAll(/create policy[^;]*;/g)].map((m) => m[0]);
-  const storagePol = pol.filter((x) => / on storage\.objects /.test(x));
+  // la dernière définition de chaque règle compte (le fichier se relance en entier)
+  const storagePol = [...new Map(pol.filter((x) => / on storage\.objects /.test(x)).map((x) => [/create policy "([^"]+)"/.exec(x)[1], x])).values()];
   // tables de l'app : jamais d'écriture directe (tout passe par les fonctions) ; photos : seulement dans son propre dossier
-  expect([tables.length, granted.includes('new_code'), pol.some((x) => !storagePol.includes(x) && /for (insert|update|delete)/.test(x))], [18, false, false]);
+  expect([tables.length, granted.includes('new_code'), pol.some((x) => !/ on storage\.objects /.test(x) && /for (insert|update|delete)/.test(x))], [20, false, false]);
   // sans compte, on ne peut appeler que deux fonctions : envoyer une erreur, et l'aperçu d'une invitation ; personne ne lit les erreurs par l'API
   const anon = [...sql.matchAll(/grant execute on function ([^;]*?) to anon/g)].map((m) => m[1].trim());
   expect([anon, pol.some((x) => /app_errors/.test(x)), /revoke all on public\.app_errors from anon, authenticated/.test(sql)], [['public.log_error(text, text, text, text, text)', 'public.invite_preview(text, text)'], false, true]);
   // l'aperçu d'invitation ne lit que le prénom (profil), le nom, la couleur et le nombre de membres (club), et le défi en cours
   const prev = /function public\.invite_preview[\s\S]*?end \$\$;/.exec(sql)[0];
   expect([/jsonb_build_object\('name', name\) into r from public\.profiles/.test(prev), /invited_by|created_at, |data|summar|feed|backups/.test(prev)], [true, false]);
-  const own = /bucket_id = '(photos|feed|avatars)' and \(?\(storage\.foldername\(name\)\)\[1\] = \(select auth\.uid\(\)\)::text/;
+  const own = /bucket_id = '(photos|feed|avatars)' and (\(?\(storage\.foldername\(name\)\)\[1\] = \(select auth\.uid\(\)\)::text|name = \(select auth\.uid\(\)\)::text \|\| '\/a\.jpg')/;
   // photos : seulement les miennes ; fil : écrire les miennes, lire aussi celles de mes amis (et de personne d'autre)
   expect([storagePol.length, storagePol.every((x) => own.test(x) && /to authenticated/.test(x)),
     storagePol.filter((x) => / for (insert|update|delete) /.test(x)).every((x) => !/is_friend/.test(x))], [13, true, true]);
@@ -3038,7 +3039,7 @@ test('séance presque entièrement passée : elle ne compte pas', () => {
 });
 test('schéma (v0.9.69) : fil sans code, défis protégés, mots filtrés', () => {
   const sql = fs.readFileSync(path.join(root, 'supabase/schema.sql'), 'utf8');
-  const last = (f) => [...sql.matchAll(new RegExp(`function public\\.${f}\\([\\s\\S]*?end \\$\\$;`, 'g'))].at(-1)[0];
+  const last = (f) => [...sql.matchAll(new RegExp(`create or replace function public\\.${f}\\([\\s\\S]*?end \\$\\$;`, 'g'))].at(-1)[0];
   expect([/safe_json\(coalesce\(p_data/.test(last('post_event')), /safe_json\(p_data\)/.test(last('duo_invite')), /safe_json\(p_data\)/.test(last('put_summary'))], [true, true, true]);
   expect([/perform public\.join_challenge\(p_id\)/.test(last('put_challenge')), /challenge_over/.test(last('set_score')), /clean_text\(p_name\)/.test(last('set_profile')), /clean_text\(p_name\)/.test(last('create_guild'))], [true, true, true, true]);
   expect(/position\('<' in p::text\) = 0/.test(sql), true);

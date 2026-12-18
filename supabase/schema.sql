@@ -1661,7 +1661,7 @@ begin
   if exists (select 1 from public.challenges where id = p_id and owner is distinct from me) then perform public.join_challenge(p_id); return; end if;
   if (select count(*) from public.challenge_members where user_id = me) >= 50 then raise exception 'too_many'; end if;
   p_n := btrim(coalesce(p_n, ''));
-  if char_length(p_n) not between 1 and 80 or p_n ~ '[<>[:cntrl:]]' or not public.clean_text(p_n) then raise exception 'bad_name'; end if;
+  if char_length(p_n) not between 1 and 60 or p_n ~ '[<>[:cntrl:]]' or not public.clean_text(p_n) then raise exception 'bad_name'; end if;
   if coalesce(p_x, '') ~ '[<>[:cntrl:]]' then raise exception 'bad_data'; end if;
   if p_t not in ('s', 'v', 'l', 'c', 'p') or p_s is null or p_e is null or p_e < p_s or p_e - p_s > 400 then raise exception 'bad_data'; end if;
   if p_guild is not null and not exists (select 1 from public.challenges where id = p_id) then
@@ -1841,3 +1841,198 @@ begin
 end $$;
 revoke execute on function public.put_summary(jsonb) from public, anon;
 grant execute on function public.put_summary(jsonb) to authenticated;
+
+-- =========================================================
+-- v0.9.89 · Audit du 18 décembre : sécurité et confidentialité du social.
+-- =========================================================
+
+-- 1. Bloquer protège partout : plus de séances, de résumé ni de profil entre deux personnes qui se sont bloquées,
+--    même dans un club ou un défi commun.
+create or replace function public.sees_event(p_user uuid, p_data jsonb) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select p_user = auth.uid() or (coalesce(p_data ->> 'v', 'a') <> 'm' and not public.blocked_with(p_user)
+    and (public.is_friend(p_user) or (coalesce(p_data ->> 'v', 'a') in ('a', 'p') and public.shares_guild(p_user))))
+$$;
+create or replace function public.can_see_summary(other uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select other = auth.uid() or (not public.blocked_with(other) and (public.is_friend(other) or public.shares_guild(other)))
+$$;
+create or replace function public.can_see_profile(other uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select other = auth.uid() or (not public.blocked_with(other) and (
+    exists (select 1 from public.friendships f where (f.a = auth.uid() and f.b = other) or (f.a = other and f.b = auth.uid()))
+    or public.shares_guild(other) or public.shares_challenge(other)))
+$$;
+
+-- 2. Bravo : de nouveau possible sur une séance publique (perdu en v0.9.84), sur la sienne aussi, jamais entre bloqués.
+create or replace function public.cheer(p_event bigint, p_kind text) returns text
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); owner uuid; d jsonb; was text;
+begin
+  select user_id, data into owner, d from public.feed where id = p_event;
+  if owner is null or public.blocked_with(owner) or not (public.sees_event(owner, d) or public.sees_public(owner, d)) then raise exception 'not_allowed'; end if;
+  if p_kind not in ('bravo', 'force', 'feu') then raise exception 'bad_data'; end if;
+  select kind into was from public.cheers where event_id = p_event and from_user = me;
+  if was = p_kind then
+    delete from public.cheers where event_id = p_event and from_user = me;
+    return null;
+  end if;
+  if (select count(*) from public.cheers where from_user = me and created_at > now() - interval '1 day') >= 200 then raise exception 'too_many'; end if;
+  insert into public.cheers (event_id, from_user, to_user, kind) values (p_event, me, owner, p_kind)
+    on conflict (event_id, from_user) do update set kind = excluded.kind, created_at = now();
+  return p_kind;
+end $$;
+revoke execute on function public.cheer(bigint, text) from public, anon;
+grant execute on function public.cheer(bigint, text) to authenticated;
+
+-- 3. Le défi d'un club est réservé à ses membres (être ami avec le créateur ne suffit plus), en lecture comme pour y entrer.
+create or replace function public.join_challenge(p_id text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); c public.challenges;
+begin
+  select * into c from public.challenges where id = p_id;
+  if c.id is null then raise exception 'unknown_challenge'; end if;
+  if c.e < current_date then raise exception 'challenge_over'; end if;
+  if c.owner is distinct from me and (case when c.guild is not null then not public.in_guild(c.guild) else not public.is_friend(c.owner) end) then raise exception 'not_allowed'; end if;
+  if c.owner is distinct from me and public.blocked_with(c.owner) then raise exception 'not_allowed'; end if;
+  if c.t = 'p' and c.owner is distinct from me and c.x is distinct from me::text then raise exception 'not_allowed'; end if;
+  if c.t = 'p' and (select count(*) from public.challenge_members where challenge_id = p_id and user_id <> me) >= 2 then raise exception 'full'; end if;
+  if (select count(*) from public.challenge_members where challenge_id = p_id) >= 50 then raise exception 'full'; end if;
+  insert into public.challenge_members (challenge_id, user_id) values (p_id, me) on conflict do nothing;
+end $$;
+drop policy if exists "lire mes défis" on public.challenges;
+create policy "lire mes défis" on public.challenges for select to authenticated
+  using (owner = auth.uid() or public.in_challenge(id) or (guild is null and public.is_friend(owner)) or (guild is not null and public.in_guild(guild)));
+
+-- 4. Titre de défi : 60 caractères comme la table (la fonction en acceptait 80 et l'envoi échouait sans rien dire) : corrigé plus haut.
+
+-- 5. Retirer quelqu'un d'un club l'en écarte vraiment : il quitte les défis du club et ne peut plus revenir
+--    (ni par l'ancien lien, ni par une invitation), sauf si le chef l'invite lui-même.
+create table if not exists public.guild_bans (
+  guild_id uuid not null references public.guilds (id) on delete cascade,
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  at timestamptz not null default now(),
+  primary key (guild_id, user_id)
+);
+alter table public.guild_bans enable row level security;
+create or replace function public.kick_member(p_guild uuid, p_user uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me();
+begin
+  if not exists (select 1 from public.guilds where id = p_guild and owner = me) then raise exception 'not_allowed'; end if;
+  if p_user = me then raise exception 'not_allowed'; end if;
+  delete from public.guild_members where guild_id = p_guild and user_id = p_user;
+  delete from public.challenge_members m using public.challenges c where c.id = m.challenge_id and c.guild = p_guild and m.user_id = p_user;
+  insert into public.guild_bans (guild_id, user_id) values (p_guild, p_user) on conflict do nothing;
+end $$;
+create or replace function public.join_guild(p_code text) returns public.guilds
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); g public.guilds;
+begin
+  if not exists (select 1 from public.profiles where id = me) then raise exception 'no_profile'; end if;
+  select * into g from public.guilds where code = upper(btrim(coalesce(p_code, '')));
+  if g.id is null then raise exception 'unknown_code'; end if;
+  if exists (select 1 from public.guild_members where guild_id = g.id and user_id = me) then return g; end if;
+  if exists (select 1 from public.guild_bans where guild_id = g.id and user_id = me) then raise exception 'unknown_code'; end if;
+  if (select count(*) from public.guild_members where user_id = me) >= 5 then raise exception 'too_many'; end if;
+  if (select count(*) from public.guild_members where guild_id = g.id) >= 30 then raise exception 'full'; end if;
+  insert into public.guild_members (guild_id, user_id) values (g.id, me);
+  return g;
+end $$;
+create or replace function public.club_answer(p_id bigint, p_yes boolean) returns public.guilds
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); n public.nudges; g public.guilds;
+begin
+  select * into n from public.nudges where id = p_id and to_user = me and kind = 'club';
+  if n.id is null then raise exception 'gone'; end if;
+  delete from public.nudges where to_user = me and kind = 'club' and data ->> 'g' = n.data ->> 'g';
+  if not coalesce(p_yes, false) then return null; end if;
+  select * into g from public.guilds where id = (n.data ->> 'g')::uuid;
+  if g.id is null or not exists (select 1 from public.guild_members where guild_id = g.id and user_id = n.from_user) then raise exception 'gone'; end if;
+  if exists (select 1 from public.guild_members where guild_id = g.id and user_id = me) then return g; end if;
+  -- écarté du club : seule une invitation du chef le fait revenir
+  if exists (select 1 from public.guild_bans where guild_id = g.id and user_id = me) then
+    if n.from_user is distinct from g.owner then raise exception 'gone'; end if;
+    delete from public.guild_bans where guild_id = g.id and user_id = me;
+  end if;
+  if (select count(*) from public.guild_members where user_id = me) >= 5 then raise exception 'too_many'; end if;
+  if (select count(*) from public.guild_members where guild_id = g.id) >= 30 then raise exception 'full'; end if;
+  insert into public.guild_members (guild_id, user_id) values (g.id, me);
+  return g;
+end $$;
+
+-- 6. Demande d'ami refusée : la même personne ne peut pas la renvoyer avant 30 jours (sans qu'elle sache qu'elle a été refusée).
+create table if not exists public.friend_declines (
+  a uuid not null references public.profiles (id) on delete cascade,   -- celui qui demandait
+  b uuid not null references public.profiles (id) on delete cascade,   -- celui qui a refusé
+  at timestamptz not null default now(),
+  primary key (a, b)
+);
+alter table public.friend_declines enable row level security;
+create or replace function public.respond_friend(p_other uuid, p_accept boolean) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me();
+begin
+  if p_accept then
+    update public.friendships set status = 'accepted' where a = p_other and b = me and status = 'pending';
+    delete from public.friend_declines where a = p_other and b = me;
+  else
+    delete from public.friendships where a = p_other and b = me and status = 'pending';
+    if found then
+      insert into public.friend_declines (a, b) values (p_other, me) on conflict (a, b) do update set at = now();
+    end if;
+  end if;
+end $$;
+create or replace function public.request_friend(p_code text) returns text
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); other uuid; other_name text;
+begin
+  select id, name into other, other_name from public.profiles where code = upper(btrim(coalesce(p_code, '')));
+  if other is null then raise exception 'unknown_code'; end if;
+  if other = me then raise exception 'own_code'; end if;
+  if exists (select 1 from public.blocks where (a = me and b = other) or (a = other and b = me)) then raise exception 'unknown_code'; end if;
+  update public.friendships set status = 'accepted' where a = other and b = me;
+  if found then delete from public.friend_declines where (a = me and b = other) or (a = other and b = me); return other_name; end if;
+  if exists (select 1 from public.friend_declines where a = me and b = other and at > now() - interval '30 days') then return other_name; end if;
+  if (select count(*) from public.friendships where a = me and status = 'pending') >= 30 then raise exception 'too_many'; end if;
+  if (select count(*) from public.friendships where me in (a, b)) >= 200 then raise exception 'too_many'; end if;
+  insert into public.friendships (a, b) values (me, other) on conflict do nothing;
+  return other_name;
+end $$;
+
+-- 7. Fil public : un commentaire n'y apparaît que si son auteur est majeur (un ami de 16 ans qui commente
+--    la séance publique d'un ami reste visible des amis seulement).
+create or replace function public.public_extras(p_events bigint[]) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  with ev as (select f.id from public.feed f where f.id = any (p_events[1:40]) and public.sees_public(f.user_id, f.data)),
+  hidden as (select ref from public.reports where kind = 'comment' and status = 'open' group by ref having count(distinct reporter) >= 3),
+  ch as (select c.* from public.cheers c where c.event_id in (select id from ev) and not public.blocked_with(c.from_user)),
+  cm as (select c.* from public.comments c where c.event_id in (select id from ev) and not public.blocked_with(c.user_id)
+    and c.id not in (select ref from hidden where ref is not null)
+    and exists (select 1 from public.profiles a where a.id = c.user_id and a.adult))
+  select jsonb_build_object(
+    'cheers', coalesce((select jsonb_agg(jsonb_build_object('event_id', c.event_id, 'from_user', c.from_user, 'to_user', c.to_user, 'kind', c.kind, 'created_at', c.created_at)) from ch c), '[]'::jsonb),
+    'comments', coalesce((select jsonb_agg(jsonb_build_object('id', c.id, 'event_id', c.event_id, 'user_id', c.user_id, 'to_user', c.to_user, 'body', c.body, 'created_at', c.created_at) order by c.created_at) from cm c), '[]'::jsonb),
+    'names', coalesce((select jsonb_object_agg(p.id, p.name) from public.profiles p where
+      p.id in (select user_id from cm) or (p.id in (select from_user from ch) and (public.is_public(p.id) or public.can_see_profile(p.id)))), '{}'::jsonb))
+$$;
+revoke execute on function public.public_extras(bigint[]) from public, anon, authenticated;
+grant execute on function public.public_extras(bigint[]) to authenticated;
+
+-- 8. Espaces de fichiers : une seule photo de profil (« <id>/a.jpg »), et un plafond de fichiers par compte
+--    (fil : 400, soit 90 jours de photos et miniatures ; photos de progrès : 1 500).
+create or replace function public.my_file_count(p_bucket text) returns int
+language sql stable security definer set search_path = '' as $$
+  select count(*)::int from storage.objects where bucket_id = p_bucket and (storage.foldername(name))[1] = (select auth.uid())::text
+$$;
+revoke execute on function public.my_file_count(text) from public, anon, authenticated;
+grant execute on function public.my_file_count(text) to authenticated;
+drop policy if exists "avatars : ajouter la mienne" on storage.objects;
+create policy "avatars : ajouter la mienne" on storage.objects for insert to authenticated
+  with check (bucket_id = 'avatars' and name = (select auth.uid())::text || '/a.jpg');
+drop policy if exists "fil : ajouter les miennes" on storage.objects;
+create policy "fil : ajouter les miennes" on storage.objects for insert to authenticated
+  with check (bucket_id = 'feed' and (storage.foldername(name))[1] = (select auth.uid())::text and public.my_file_count('feed') < 400);
+drop policy if exists "photos : ajouter les miennes" on storage.objects;
+create policy "photos : ajouter les miennes" on storage.objects for insert to authenticated
+  with check (bucket_id = 'photos' and (storage.foldername(name))[1] = (select auth.uid())::text and public.my_file_count('photos') < 1500);

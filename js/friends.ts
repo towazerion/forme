@@ -414,7 +414,11 @@ export async function signInDone() {
   closeSheet();
   toast('Connecté');
   let r = null;
-  try { r = await syncAfterSignIn(); } catch (e) { toast(cloudMsg(e)); }
+  try { r = await syncAfterSignIn(); } catch (e) {
+    // v0.9.89 : ce téléphone appartient à un autre compte et la vérification n'a pas pu se faire : on ne garde pas la session
+    if (S.owner && S.owner !== cloudUser()?.id && !phoneIsEmpty()) { await cloudSignOut(); toast('Connexion interrompue (réseau) : réessaie.'); UI.gateHold = false; syncGate(); return render(); }
+    toast(cloudMsg(e));
+  }
   // téléphone d'un autre compte : l'écran de connexion reste par-dessus ses données jusqu'au choix
   if (r && r.other) { UI.gateHold = true; return openOtherPhone(r.backup); }
   UI.gate = null; UI.signin = null; UI.gateOpen = false; syncGate();
@@ -734,7 +738,8 @@ export function onlineBoot() {
     addEventListener('online', () => backupNow());
   } catch (e) { /* hors navigateur */ }
   // une fusion a changé ce téléphone : on redessine, sauf au milieu d'une séance ou d'une feuille ouverte
-  setOnSynced(() => { if (!S.active && !UI.summary && $('#sheet')?.hidden !== false) render(); });
+  // v0.9.89 : une séance faite sur l'autre appareil change les scores et le résumé : on les renvoie
+  setOnSynced(() => { if (cloudUser()) { cloudPushSummary(); cloudPushScores(); } if (!S.active && !UI.summary && $('#sheet')?.hidden !== false) render(); });
   if (cloudUser()) { onlineSync(true); backupSoon(1500); }
   return true;
 }

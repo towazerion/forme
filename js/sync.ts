@@ -147,6 +147,7 @@ function applyMerged(m) {
     Si un autre appareil écrit pendant l'échange, le serveur refuse (« conflict ») : on relit, on réunit, on renvoie. */
 export function backupNow() {
   if (!cloudUser() || cloudState().restoring || !S.onboarded) return Promise.resolve(false);   // pas l'état vide d'une présentation en cours
+  if (S.owner && S.owner !== cloudUser().id) return Promise.resolve(false);   // v0.9.89 : données d'un autre compte, jamais envoyées dans celui-ci
   if (backupBusy) return backupBusy;
   clearTimeout(backupTimer);
   backupBusy = (async () => {
@@ -350,9 +351,13 @@ export async function photoWipe() {
 
 /** Juste après la connexion : rien en ligne → on sauvegarde ; téléphone vide → on reprend ; sinon on demande. */
 export async function syncAfterSignIn() {
-  const b = await cloudBackup();
   const id = cloudUser()?.id;
-  if (S.owner && id && S.owner !== id && !phoneIsEmpty()) return { other: true, backup: b };   // données d'un autre compte : on ne mélange pas
+  // v0.9.89 : le contrôle « autre compte » passe avant tout appel réseau (une lecture en échec ne doit jamais laisser
+  // les données d'un autre compte partir dans celui-ci)
+  const other = !!(S.owner && id && S.owner !== id && !phoneIsEmpty());
+  const b = await cloudBackup();
+  if (other) return { other: true, backup: b };   // données d'un autre compte : on ne mélange pas
+  if (id && S.owner !== id) { S.owner = id; save(); }
   if (!b) { await backupNow(); return 'saved'; }
   if (phoneIsEmpty()) { const r = await restoreBackup(b); return r.locked ? 'restored-locked' : 'restored'; }
   // ce téléphone et le compte ont chacun des données : on les réunit (une copie de ce téléphone reste à part)

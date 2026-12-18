@@ -134,7 +134,8 @@ export function addChallenge(t, g, s, e, x = '', team = false, guild = '') {
   if (team || guild) c.team = true;
   if (guild) c.guild = guild;   // défi du club (js/clubs.ts) : les membres y sont inscrits d'office
   // avec un compte : le défi part en ligne, mes amis le voient et peuvent le rejoindre (défi du club : seulement le club)
-  if (cloudUser()) { c.online = true; cloudPushChallenge(c); if (!guild && t !== 'p') cloudQueue('post_event', { p_kind: 'challenge', p_data: { n: cleanStr(c.n, 60), id: c.id } }); }
+  // v0.9.89 : un défi de tonnage montrerait les charges de chacun : il reste sur ce téléphone, jamais en ligne
+  if (cloudUser() && t !== 'v') { c.online = true; cloudPushChallenge(c); if (!guild && t !== 'p') cloudQueue('post_event', { p_kind: 'challenge', p_data: { n: cleanStr(c.n, 60), id: c.id } }); }
   social().challenges.push(c);
   save();
   return c;
@@ -266,6 +267,13 @@ export function settleChallenges(today = dk()) {
   let n = 0;
   for (const c of social().challenges) {
     if (c.md || today < c.s) continue;
+    // v0.9.89 : un défi en ligne à plusieurs ne se règle qu'une fois les scores de tous arrivés : le serveur en accepte
+    // jusqu'au lendemain de la fin, donc à partir du surlendemain, avec des scores relus après ce lendemain
+    if (c.online && (c.t === 'p' || Object.keys(c.peers || {}).length) && today <= c.e) { const st0 = challengeState(c, today); if (c.t === 'p' || !st0.won) continue; }
+    if (c.online && (c.t === 'p' || Object.keys(c.peers || {}).length) && today > c.e) {
+      const at = cloudState().cache?.at || 0;
+      if (today < addDays(c.e, 2) || at < new Date(addDays(c.e, 2) + 'T00:00').getTime()) continue;
+    }
     const st = challengeState(c, today), mine = challengeValue(c);
     const k = st.won && (c.t !== 'p' || st.over) ? 'or' : st.over && mine > 0 ? 'fini' : '';
     if (!k) continue;
@@ -303,7 +311,7 @@ export function openNewChallenge() {
   const lifts = [...new Set<any>(S.templates.filter((t) => t.rotation).flatMap((t) => t.exercises.map((x) => x.name)))].filter((n) => bestE1rm(n)).slice(0, 12);
   openChoices('Nouveau défi', [
     { action: 'ch-pick', data: { t: 's', g: gS, s: m.s, e: m.e }, html: `<b>${challengeTitle('s', gS, m.s, m.e)}</b><span class="small muted">La régularité d'abord : une séance par jour compte</span>` },
-    { action: 'ch-pick', data: { t: 'v', g: gV, s: dk(), e: addDays(dk(), 29) }, html: `<b>${challengeTitle('v', gV, dk(), addDays(dk(), 29))}</b><span class="small muted">Le total soulevé (séries × reps × charge)</span>` },
+    ...(cloudUser() ? [] : [{ action: 'ch-pick', data: { t: 'v', g: gV, s: dk(), e: addDays(dk(), 29) }, html: `<b>${challengeTitle('v', gV, dk(), addDays(dk(), 29))}</b><span class="small muted">Le total soulevé (séries × reps × charge)</span>` }]),
     { action: 'ch-pick', data: { t: 'c', g: gC, s: m.s, e: m.e }, html: `<b>${challengeTitle('c', gC, m.s, m.e)}</b><span class="small muted">Séances cardio et sports notés : le repère santé est de 150 min par semaine</span>` },
     ...(cloudUser() ? [{ action: 'ch-pick', data: { t: 's', g: gS * 3, s: m.s, e: m.e, team: 1 }, html: `<b>${challengeTitle('s', gS * 3, m.s, m.e)} en équipe</b><span class="small muted">Avec tes amis, on additionne : chaque séance de chacun compte pour tous</span>` }] : []),
     ...(lifts.length ? [{ action: 'ch-lift', html: '<b>+10 % de force sur un exercice</b><span class="small muted">En 6 semaines, chacun par rapport à son propre niveau</span>' }] : []),
