@@ -3212,3 +3212,29 @@ html.dark .recap-seg::after { background: var(--surface); }
 .fr-last b { display: block; font-size: 0.9375rem; }
 .fr-last small { color: var(--muted); font-size: 0.8125rem; }
 .fr-last .chev { width: 16px; height: 16px; color: var(--faint); }
+
+/* v0.9.85 · photo de séance : en tête de carte, bord à bord ; écran de fin ; partage sur ta photo */
+.am-post > .am-photo { margin: 12px -16px 2px; border-radius: 0; aspect-ratio: 1 / 1; }
+.am-post > .am-photo.thumb.nothumb { margin: 12px 0 2px; border-radius: 16px; aspect-ratio: auto; }
+.pd .am-photo { aspect-ratio: 1 / 1; }
+.pd-ph-add { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; padding: 12px; border-radius: 16px; cursor: pointer; }
+.pd-ph-add .ic { width: 18px; height: 18px; margin: 0; }
+.pd-ph-del { display: block; margin: 8px auto 0; }
+.sum-pic-add { display: flex; align-items: center; gap: 12px; cursor: pointer; }
+.sum-pic-add > .ic:first-child { width: 40px; height: 40px; padding: 9px; border-radius: 12px; background: var(--fill); color: var(--accent); flex-shrink: 0; margin: 0; }
+.sum-pic-add b { display: block; }
+.sum-pic-add small { display: block; color: var(--muted); font-size: 0.8125rem; }
+.sum-pic { padding: 0; overflow: hidden; }
+.sum-pic-img { position: relative; aspect-ratio: 4 / 5; max-height: 360px; width: 100%; background: var(--fill-2) center / cover no-repeat; }
+.sum-pic-acts { display: flex; justify-content: center; gap: 6px; padding: 0 16px 12px; }
+.sum-pic-acts label { cursor: pointer; }
+.sum-pic > .primary { margin: 14px 16px 0; width: calc(100% - 32px); }
+.sum-pic > .switch-row { padding: 12px 16px 14px; }
+.share-sub { display: flex; gap: 8px; margin: -4px 0 12px; }
+.share-sub .seg { flex: 1; }
+.share-stage.fmt-photo.r-post .share-preview { max-width: 290px; }
+.share-stage.fmt-sticker .share-preview { max-width: 300px; background: repeating-conic-gradient(#8a8a92 0 25%, #6e6e76 0 50%) 0 0 / 28px 28px; }
+.share-tip { margin: -4px 8px 10px; }
+.sum-pic-img.ready { aspect-ratio: 4 / 5; max-height: none; }
+.sum-pic-open { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; padding: 0; background: none; cursor: pointer; }
+.sum-pic-acts > * { font: inherit; font-size: 0.875rem; font-weight: 650; padding: 6px 12px; color: var(--text); }

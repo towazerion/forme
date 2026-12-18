@@ -1,4 +1,4 @@
-import { FRIEND_WEEKS, avatar, duoStreak, feedPhotoPath, loadFeedPhotos, minPerKm, myWeeks, weeksOf } from './amis.ts';
+import { FRIEND_WEEKS, avatar, dropSessionPhoto, duoStreak, feedPhotoPath, loadFeedPhotos, minPerKm, myWeeks, weeksOf } from './amis.ts';
 import { isCardio } from './cardio.ts';
 import { cloudCache, cloudMsg, cloudPut, cloudQueue, cloudRpc, cloudState, cloudUser } from './cloud.ts';
 import { $, MUSCLES, S, UI, bodySvg, daysBetween, dk, esc, fmtDate, kg, muscleColor, newExercise, nextTemplate, tplById, uid, weekStart } from './core.ts';
@@ -164,6 +164,8 @@ export function postDetailHTML(e, c, me, pub = null) {
     <div class="pd-big">${big.map(([l, x]) => `<div class="${l === 'Records' && +x ? 'rec' : ''}"><small>${l}</small><b>${esc(String(x))}</b></div>`).join('')}</div>
     ${groups.length ? `<div class="pd-mus">${workedFigure(groups)}<div class="pd-chips">${[...new Set<any>(groups.map(shortGroup))].map((g) => `<span>${esc(g)}</span>`).join('')}</div></div>` : ''}
     ${d.ph && !pub ? `<div class="am-photo" data-ph="${esc(feedPhotoPath(e.user_id, d.u))}" role="img" aria-label="Photo de la séance"></div>` : ''}
+    ${mine && d.u && !pub ? (d.ph ? `<button class="plain mini pd-ph-del" data-action="post-photo-del" data-id="${e.id}">Retirer la photo</button>`
+      : `<label class="tinted block with-ic pd-ph-add">${ic('camera')}Ajouter une photo<input type="file" accept="image/*" id="post-photo-file" data-id="${e.id}" hidden></label>`) : ''}
     ${ex.length ? `<div class="section-label">Exercices</div><div class="card pd-ex">${ex.map((x, i) => `<div><span class="grow">${esc(x)}</span>${isRec(x) ? '<span class="pd-rec">Record</span>' : ''}${+es[i] ? `<small>${+es[i]} série${+es[i] > 1 ? 's' : ''}</small>` : ''}</div>`).join('')}</div>` : ''}
     ${cardio ? '' : '<p class="small muted pd-note">Les charges ne sont jamais partagées.</p>'}
     ${!mine && e.kind === 'session' && ex.length ? `<button class="primary block with-ic" data-action="post-do" data-id="${e.id}">${ic('play')}Faire cette séance, avec mes charges</button>` : ''}
@@ -319,6 +321,12 @@ export const ACTIONS_FEEDLIFE = {
     setTimeout(() => { if (!openPost(id)) { UI.cmOpen = id; render(); document.getElementById(`post-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }, 350); },
   'post-open': (el) => openPost(+el.dataset.id),
   'post-menu': (el) => openPostMenu(+el.dataset.id),
+  'post-photo-del': async (el) => {
+    const p = findPost(+el.dataset.id), u = p?.e.data?.u; if (!u) return;
+    p.e.data.ph = 0; refreshPost(); render();
+    try { await cloudRpc('set_event_photo', { p_u: String(u).slice(0, 24), p_on: false }); } catch (e) { /* hors ligne : l'image manquera */ }
+    dropSessionPhoto(u);
+  },
   'go-home': () => { closeSheet(); go('home'); },
   'cm-open': (el) => { const id = +el.dataset.id; UI.cmOpen = UI.cmOpen === id ? null : id; render(); if (UI.cmOpen) setTimeout(() => (document.querySelector(`.cm-form[data-cm="${id}"] .cm-in`) as any)?.focus(), 60); },
   'cm-send': (el) => sendComment(+el.dataset.id, el.closest('form')),

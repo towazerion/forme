@@ -1,5 +1,5 @@
 import { AFTER, TABS, TAB_ORDER } from './consts.ts';
-import { ACTIONS_AMIS, addSessionPhoto } from './amis.ts';
+import { ACTIONS_AMIS, addSessionPhoto, sumPhotoFeed, sumPhotoPick } from './amis.ts';
 import { CARDIO, CARDIO_LV, CARDIO_MODES, TRACKS, cardioPlan, cardioSplit, cardioTemplate, cdGo, cdPause, cdSkip, cdStop, clampStage, finishCardio, setTrack, stageLabel, stageMinutes, stageTxt, startStage, timelineHTML, tplDuration, tplReady, trackBlocks, trackOf } from './cardio.ts';
 import { ACTIONS_CARDS, cardChange, openCard } from './cards.ts';
 import { ACTIONS_CARE } from './care.ts';
@@ -8,7 +8,7 @@ import { ACTIONS_CLUBS } from './clubs.ts';
 import { $, APP_VERSION, CATALOG, E, KEY, MODELS, PLATES, round2, openCustomEx, saveCustomEx, nextTemplate, PLATES_LB, RESTORED, S, SWAP_RESET, setPerWeek, U, UI, actsOf, addDays, capacityOf, convertLoads, daysBetween, defaults, dk, esc, exListHTML, exerciseSetup, fday, fmtDate, foodStatus, forgetLocal, gear, hydrate, groupOf, kg, mealsOf, muscleBadge, newExercise, norm, num, openExPicker, openGear, openPlates, platesList, round1, save, setS, tplById, uid, variantOf, weightStatus } from './core.ts';
 import { ACTIONS_CYCLE, CY, cyPeriods, cyc } from './cycle.ts';
 import { errorsBoot } from './errors.ts';
-import { ACTIONS_FEEDLIFE } from './feedlife.ts';
+import { ACTIONS_FEEDLIFE, findPost, refreshPost } from './feedlife.ts';
 import { ACTIONS_FEEL } from './feel.ts';
 import { ACTIONS_FRIENDS, accountChange, gateNeeded, onlineBoot } from './friends.ts';
 import { ambient, mountLumi } from './fx.ts';
@@ -998,16 +998,16 @@ export function boot() {
       if (k === 'kcal') S.settings.kcalSince = dk();
       return save();
     }
-    if (t.id === 'sum-photo-file') {
-      const f = t.files[0], s = UI.summary;
-      t.value = '';
-      if (!f || !s?.posted) return;
-      s.photoBusy = true; render();
-      addSessionPhoto(f, s.posted).then((data) => { s.photo = data; toast('Photo ajoutée à ta séance'); })
-        .catch((e) => toast(e instanceof CloudError ? cloudMsg(e) : 'Impossible de lire cette photo'))
-        .finally(() => { s.photoBusy = false; render(); });
+    if (t.id === 'sum-photo-file') { const f = t.files[0]; t.value = ''; sumPhotoPick(f); return; }
+    if (t.id === 'post-photo-file') {   // v0.9.85 · photo ajoutée après coup, depuis le détail de ma séance
+      const f = t.files[0], p = findPost(+t.dataset.id); t.value = '';
+      if (!f || !p?.e.data?.u) return;
+      toast('Envoi de la photo…');
+      addSessionPhoto(f, p.e.data.u).then(() => { p.e.data.ph = 1; toast('Photo ajoutée à ta séance'); refreshPost(); render(); })
+        .catch((e) => toast(e instanceof CloudError ? cloudMsg(e) : 'Impossible de lire cette photo'));
       return;
     }
+    if (t.id === 'sum-photo-feed') { S.settings.photoToFeed = t.checked; save(); sumPhotoFeed(t.checked); return; }
     if (t.id === 'av-file') { onAvFile(t); return; }
     if (t.id === 'photo-file') {
       const f = t.files[0];

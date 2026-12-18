@@ -1,4 +1,4 @@
-import { AV_COLORS, amisFeedHTML, avatar, dropSessionPhoto, sumPhotoHTML } from './amis.ts';
+import { AV_COLORS, amisFeedHTML, avatar, dropSessionPhoto } from './amis.ts';
 import { CLOUD, cleanEmail, cloudAddFriend, cloudAnswerFriend, cloudBlock, cloudBoot, cloudCache, cloudCheer, cloudDeleteAccount, cloudGoogle, cloudInvitePreview, cloudJoinChallenge, cloudMsg, cloudNonce, cloudNudge, cloudOn, cloudPostSession, cloudPushScores, cloudPushSummary, cloudPut, cloudQueue, cloudRefresh, cloudRemoveFriend, cloudReport, cloudRpc, cloudSendCode, cloudSignOut, cloudState, cloudUnpost, cloudUser, cloudVerify, validEmail } from './cloud.ts';
 import { clubInvites, confirmClubJoin } from './clubs.ts';
 import { $, S, UI, addDays, daysBetween, defaults, dk, esc, exName, fmtDate, forgetLocal, fromKey, round1, save, setS, weekStart } from './core.ts';
@@ -110,7 +110,7 @@ export function onlineSumLine() {
   const first = !cloudState().sharedOnce;
   if (first) { const o = cloudState(); o.sharedOnce = true; cloudPut(o); }
   return `<div class="sum-shared"><p class="small muted">${ic('users')}<span>Partagée avec tes amis${first ? ' : le nom de la séance, sa durée, tes séries et tes records. Jamais tes charges.' : '.'}</span></p>
-    <button class="plain mini" data-action="fr-unpost" data-id="${esc(s.posted)}">Ne pas partager</button></div>${sumPhotoHTML()}`;
+    <button class="plain mini" data-action="fr-unpost" data-id="${esc(s.posted)}">Ne pas partager</button></div>`;
 }
 
 /* =========================================================

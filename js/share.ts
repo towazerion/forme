@@ -1,5 +1,5 @@
-import { openCard } from './cards.ts';
-import { $, S, U, addDays, dk, esc, fold, fromKey, fromKg, kg, round1, weekStart } from './core.ts';
+import { loadImg, openCard } from './cards.ts';
+import { $, S, U, UI, addDays, dk, esc, fold, fromKey, fromKg, kg, round1, weekStart } from './core.ts';
 import { LV_NAMES, levelForFriends } from './level.ts';
 import { emblemSrc } from './rank.ts';
 import { bestE1rm, bestWeight } from './session.ts';
@@ -152,6 +152,9 @@ export const slug = (t) => fold(t).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g,
 export function shareSession(id) {
   const s = S.sessions.find((x) => x.id === id) || S.sessions[S.sessions.length - 1];
   if (!s) return;
+  // v0.9.85 · depuis l'écran de fin, la photo déjà choisie est reprise
+  const pic = UI.summary?.pic && s === S.sessions[S.sessions.length - 1] ? UI.summary.pic : '';
+  if (pic) return loadImg(pic).then((img) => openCard('session', s, 'Partager ta séance', { photo: img }));
   return openCard('session', s, 'Partager ta séance');
 }
 export const shareProfile = () => openShareImage('Ta carte profil', profileImage, `forme-profil-${dk()}.png`, 'Carte profil : rang, séances, records et régularité', 'Mon profil Forme 💪');

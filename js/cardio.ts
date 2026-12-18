@@ -1,5 +1,6 @@
 import { WHO_MIN } from './consts.ts';
 import { S, UI, addDays, capacityOf, dk, esc, fmtDur, fmtMin, kg, metKcalNet, nextTemplate, round1, save, tplById, uid, weightStatus, z2 } from './core.ts';
+import { sumPhotoHTML } from './amis.ts';
 import { onlineAfterSession, onlineSumLine } from './friends.ts';
 import { backupCard, backupDue, glassSlot, lumi } from './home.ts';
 import { profileOf } from './plan.ts';
@@ -467,6 +468,7 @@ export function cardioSummaryView(s, first) {
     <div class="card"><div class="row between" style="margin-bottom:8px"><h2>Cœur en forme</h2><span class="small muted">7 derniers jours</span></div>
       ${heartBar(hm)}</div>
     ${onlineSumLine()}
+    ${sumPhotoHTML()}
     ${backupDue() ? backupCard() : ''}
     <div class="sum-actions"><button class="tinted with-ic" data-action="session-share" data-id="${S.sessions[S.sessions.length - 1]?.id || ''}">${ic('share')}Partager</button>
       <button class="primary big grow" data-action="summary-close">Terminer</button></div>`;

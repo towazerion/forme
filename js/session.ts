@@ -4,6 +4,7 @@ import { $, MUSCLES, S, U, UI, addDays, nearDumbbells, catalogOf, barOf, barW, b
 import { cycleGentle } from './cycle.ts';
 import { postMoment } from './feedlife.ts';
 import { SHORT_N } from './feel.ts';
+import { sumPhotoHTML } from './amis.ts';
 import { onlineAfterSession, onlineSumLine } from './friends.ts';
 import { backupCard, backupDue, glassSlot, lumi } from './home.ts';
 import { LV_NAMES, levelBest, levelForFriends, levelGainHTML, levelKeep, levelState, onlineLevel } from './level.ts';
@@ -634,6 +635,7 @@ export function summaryView() {
     </div>
     ${s.free && !s.kept && res.length ? `<div class="card soft row nowrap sx-keep">${ic('plus')}<span class="grow"><b>Garder cette séance ?</b><br><span class="small muted">Elle rejoint ton programme, avec ces exercices et ces séries.</span></span><button class="tinted" data-action="free-keep">Garder</button></div>` : ''}
     ${onlineSumLine()}
+    ${sumPhotoHTML()}
     ${backupDue() ? backupCard() : ''}
     <div class="sum-actions"><button class="tinted with-ic" data-action="session-share" data-id="${S.sessions[S.sessions.length - 1]?.id || ''}">${ic('share')}Partager</button>
       <button class="primary big grow" data-action="summary-close">Terminer</button></div>`;

@@ -161,7 +161,11 @@ export interface Settings {
   feedPhoto?: boolean;   // proposer une photo de séance pour le fil
   share?: boolean;
   shareKg?: boolean;     // cartes à partager : montrer les charges (non par défaut)
-  shareLink?: boolean;   // cartes à partager : QR code et lien d'invitation (oui par défaut)       // partager ses séances avec ses amis
+  shareLink?: boolean;   // cartes à partager : QR code et lien d'invitation (oui par défaut)
+  sharePhotoLink?: boolean;   // v0.9.85 · sur ta photo : lien en bas (non par défaut)
+  photoStyle?: string;   // v0.9.85 · 'chiffres' | 'bandeau'
+  photoRatio?: string;   // v0.9.85 · 'story' | 'post'
+  photoToFeed?: boolean;   // v0.9.85 · photo de fin de séance aussi dans le fil (oui par défaut)
   socialHide?: boolean;
   feedVis?: 'a' | 'f' | 'p';
   postMoments?: boolean;

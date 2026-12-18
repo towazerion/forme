@@ -2630,6 +2630,27 @@ atest('carte : lien d\'invitation sans compte, lien du défi, QR dessiné', asyn
   expect(m.title, T.social().challenges[0].n);
 });
 
+atest('partage sur ta photo (v0.9.85) : photo choisie une fois, pas de QR par défaut, photo en tête du fil', async () => {
+  // sans compte : la photo sert au partage seulement
+  T.UI.summary = { name: 'Push', posted: null };
+  let h = T.sumPhotoHTML();
+  expect([h.includes('id="sum-photo-file"'), h.includes('capture='), h.includes('sum-photo-feed')], [true, false, false], 'sans compte : ajouter, depuis la galerie aussi :');
+  T.UI.summary.pic = 'blob:x';
+  h = T.sumPhotoHTML();
+  expect([h.includes('sum-photo-share'), h.includes('Partager sur ma photo'), h.includes('sum-photo-feed')], [true, true, false]);
+  T.S.settings.feedPhoto = false;
+  expect(T.sumPhotoHTML(), '', 'réglage « Proposer une photo » coupé :');
+  delete T.S.settings.feedPhoto; T.UI.summary = null;
+  // sur une photo : pas de lien par défaut ; ailleurs, oui
+  expect([T.PHOTO_RATIOS.post.h, T.PHOTO_RATIOS.story.h, Object.keys(T.PHOTO_STYLES).join()], [1350, 1920, 'chiffres,bandeau']);
+  expect(Object.keys(T.CARD_FMTS).join(), 'photo,story,square,sticker');
+  // fil : la photo juste sous l'en-tête, avant le titre
+  const row = { id: 92, user_id: 'u2', kind: 'session', data: { n: 'Dos', min: 40, sets: 12, ph: 1, u: 'zz' }, created_at: new Date().toISOString() };
+  const card = T.postCard(row, T.cloudCache() || { feed: [], names: {}, cheers: [], comments: [], friends: [] }, 'me');
+  const ip = card.indexOf('class="am-photo"'), io = card.indexOf('am-open');
+  expect(ip > 0 && ip < io, true, 'photo avant le titre :');
+});
+
 console.log('\nDuel, modèles, invitations');
 test('duel : en % de son programme, 100 au plus, gagné seulement à la fin', () => {
   T.S.settings.perWeek = 3;

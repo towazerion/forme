@@ -1,5 +1,6 @@
 import { AFTER, VIEWS } from './consts.ts';
-import { CloudError, cloudCache, cloudFetch, cloudFlush, cloudGet, cloudOn, cloudPut, cloudRpc, cloudState, cloudUser } from './cloud.ts';
+import { CloudError, cloudCache, cloudFetch, cloudFlush, cloudGet, cloudMsg, cloudOn, cloudPut, cloudRpc, cloudState, cloudUser } from './cloud.ts';
+import { drawCard, loadImg, openCard, sessionContent } from './cards.ts';
 import { clubsTabHTML } from './clubs.ts';
 import { $, S, UI, addDays, daysBetween, dk, esc, kg, weekStart } from './core.ts';
 import { commentsHTML, dayOf, groupsOf, momentCard, reactBar, recOf, visChip, workedFigure } from './feedlife.ts';
@@ -14,7 +15,7 @@ import { render } from './render.ts';
 import { shortGroup } from './session.ts';
 import { activeChallenges, activeDuel, chTemplatesHTML, challengeRow, challengeState, cleanStr, feedNums, friendsTab, isDay, myName, social } from './social.ts';
 import { dataUrlBlob } from './sync.ts';
-import { ic, showSheet } from './ui.ts';
+import { ic, showSheet, toast } from './ui.ts';
 
 /* Forme · amis.ts : l'onglet « Amis » (fil, séries à deux, classement de la semaine, photos de séance).
    Les données viennent du cache de cloudRefresh() (js/cloud.ts) ; les actions (encourager, motiver, inviter…)
@@ -140,16 +141,16 @@ export function postCard(e, c, me, opts: any = {}) {
   return `<article class="card am-post" id="post-${e.id}">
     <div class="am-post-h">${opts.pub ? `<button class="pub-who grow" data-action="pub-profile" data-id="${esc(e.user_id)}">${who2}</button>` : who2}${opts.pub ? followBtn(e.user_id, opts.pub.following) : ''}
       ${mine && d.u ? visChip(e) : ''}<button class="am-menu" data-action="post-menu" data-id="${e.id}" aria-label="Plus d'options">${ic('dots')}</button></div>
+    ${d.ph && opts.pub && !mine && !PUB_PHOTOS.has(feedPhotoPath(e.user_id, d.u)) ? (FEED_NOTHUMB.has(feedThumbPath(e.user_id, d.u))
+      ? `<button class="am-photo thumb nothumb ready" data-action="pub-photo" data-full="${esc(feedPhotoPath(e.user_id, d.u))}">${ic('camera')}Voir la photo</button>`
+      : `<button class="am-photo thumb" data-action="pub-photo" data-ph="${esc(feedThumbPath(e.user_id, d.u))}" data-full="${esc(feedPhotoPath(e.user_id, d.u))}" aria-label="Photo de la séance de ${esc(who)}, toucher pour l'agrandir"></button>`)
+      : d.ph ? `<div class="am-photo" data-ph="${esc(feedPhotoPath(e.user_id, d.u))}" role="img" aria-label="Photo de la séance de ${esc(mine ? 'toi' : who)}"></div>` : ''}
     <button class="am-open" data-action="post-open" data-id="${e.id}" aria-label="Voir le détail de « ${esc(cleanStr(d.n, 40) || 'la séance')} »">
       <span class="am-head${fig ? ' with-fig' : ''}"><span class="grow"><span class="am-t">${esc(cleanStr(d.n, 40) || (cardio ? 'Cardio' : 'Séance'))}</span>
       ${groups.length ? `<small class="am-mus">${esc([...new Set<any>(groups.map(shortGroup))].join(' · '))}</small>` : ''}</span>${fig}</span>
       <span class="am-st">${stats.map(([l, x]) => `<span class="${l === 'Records' && +x ? 'rec' : ''}"><small>${l}</small><b>${esc(String(x))}</b></span>`).join('')}</span></button>
     ${along ? `<span class="am-together">${ic('users')}Avec ${esc(along === 'Toi' ? 'toi' : along)}</span>` : ''}
     ${rn.length ? `<div class="am-rec">${ic('trophy')}<span><b>Nouveau record</b> · ${esc(rn[0])}${rn.length > 1 ? ` et ${rn.length - 1} autre${rn.length > 2 ? 's' : ''}` : ''}</span></div>` : ''}
-    ${d.ph && opts.pub && !mine && !PUB_PHOTOS.has(feedPhotoPath(e.user_id, d.u)) ? (FEED_NOTHUMB.has(feedThumbPath(e.user_id, d.u))
-      ? `<button class="am-photo thumb nothumb ready" data-action="pub-photo" data-full="${esc(feedPhotoPath(e.user_id, d.u))}">${ic('camera')}Voir la photo</button>`
-      : `<button class="am-photo thumb" data-action="pub-photo" data-ph="${esc(feedThumbPath(e.user_id, d.u))}" data-full="${esc(feedPhotoPath(e.user_id, d.u))}" aria-label="Photo de la séance de ${esc(who)}, toucher pour l'agrandir"></button>`)
-      : d.ph ? `<div class="am-photo" data-ph="${esc(feedPhotoPath(e.user_id, d.u))}" role="img" aria-label="Photo de la séance de ${esc(mine ? 'toi' : who)}"></div>` : ''}
     ${reactBar(e, c, me)}
     ${commentsHTML(e, c, me)}
   </article>`;
@@ -265,14 +266,58 @@ export async function feedPhotoTidy(now = Date.now()) {
   const n = cloudState(); n.photoTidyAt = now; cloudPut(n);
   return old.length;
 }
-/** Bloc photo de l'écran de fin de séance (proposé par défaut ; « Proposer une photo » dans Profil › Compte). */
+/** Bloc photo de l'écran de fin de séance (v0.9.85) : une photo choisie une fois, pour le partage (tes chiffres dessus)
+    et, si tu veux, pour le fil de tes amis. Sans compte aussi : la photo reste sur le téléphone. */
 export function sumPhotoHTML() {
   const s = UI.summary;
-  if (!cloudUser() || !s || !s.posted || s.unposted || S.settings.feedPhoto === false) return '';
-  if (s.photo) return `<div class="sum-photo"><div class="am-photo ready" style="background-image:url('${s.photo}')"></div>
-    <button class="plain mini" data-action="sum-photo-del">Retirer la photo</button></div>`;
-  return `<label class="tinted block with-ic sum-photo-add ${s.photoBusy ? 'busy' : ''}">${ic('camera')}${s.photoBusy ? 'Envoi de la photo…' : 'Ajouter une photo pour tes amis'}
-    <input type="file" accept="image/*" capture="environment" id="sum-photo-file" hidden></label>`;
+  if (!s || S.settings.feedPhoto === false) return '';
+  const feed = !!(cloudUser() && s.posted && !s.unposted);
+  if (!s.pic) return `<label class="card sum-pic-add">${ic('camera')}<span class="grow"><b>Ajoute une photo</b><small>Tes chiffres viennent dessus${feed ? ', et tes amis la voient dans le fil' : ''}</small></span>${ic('chevR', 'chev')}
+    <input type="file" accept="image/*" id="sum-photo-file" hidden></label>`;
+  return `<div class="card sum-pic">
+    <div class="sum-pic-img${s.picCard ? ' ready' : ''}" style="background-image:url('${s.picCard || s.pic}')"><button class="sum-pic-open" data-action="sum-photo-share" aria-label="Partager sur ma photo"></button></div>
+    <button class="primary block with-ic" data-action="sum-photo-share">${ic('share')}Partager sur ma photo</button>
+    ${feed ? `<label class="switch-row"><span><b>Dans le fil de tes amis</b><small>${s.photoBusy ? 'Envoi de la photo…' : s.photo ? 'Ajoutée à ta séance' : 'Seulement pour le partage'}</small></span>
+      <input type="checkbox" class="switch" id="sum-photo-feed" ${s.photoFeed ? 'checked' : ''} ${s.photoBusy ? 'disabled' : ''}></label>` : ''}
+    <div class="sum-pic-acts"><label class="plain mini">Changer<input type="file" accept="image/*" id="sum-photo-file" hidden></label><button class="plain mini" data-action="sum-photo-del">Retirer</button></div>
+  </div>`;
+}
+/** Photo de fin de séance dans le fil, ou retirée du fil (la photo reste pour le partage). */
+export async function sumPhotoFeed(on) {
+  const s = UI.summary; if (!s?.posted) return;
+  s.photoFeed = on;
+  if (on && s.picFile && !s.photo) {
+    s.photoBusy = true; render();
+    try { s.photo = await addSessionPhoto(s.picFile, s.posted); }
+    catch (e) { s.photoFeed = false; toast(e instanceof CloudError ? cloudMsg(e) : 'Impossible d\'envoyer cette photo'); }
+    s.photoBusy = false; render();
+    return;
+  }
+  if (!on && s.photo) {
+    s.photo = null; render();
+    try { await cloudRpc('set_event_photo', { p_u: String(s.posted).slice(0, 24), p_on: false }); } catch (e) { /* hors ligne : la ligne garde son drapeau, l'image manquera */ }
+    dropSessionPhoto(s.posted);
+  }
+}
+/** Aperçu tout de suite : tes chiffres déjà posés sur la photo (style choisi, format 4:5). */
+async function sumPhotoPreview(s) {
+  const last = S.sessions[S.sessions.length - 1], pic = s.pic;
+  try {
+    const img = await loadImg(pic); if (!img || !last) return;
+    const c = await drawCard('photo', await sessionContent(last), img, { style: S.settings.photoStyle || 'chiffres', ratio: 'post' });
+    const blob = await new Promise<any>((r) => c.toBlob(r, 'image/jpeg', 0.85));
+    if (UI.summary !== s || s.pic !== pic || !blob) return;
+    s.picCard = URL.createObjectURL(blob); render();
+  } catch (e) { /* l'aperçu simple reste */ }
+}
+export function sumPhotoPick(f) {
+  const s = UI.summary; if (!s || !f) return;
+  if (s.pic) URL.revokeObjectURL(s.pic);
+  if (s.picCard) URL.revokeObjectURL(s.picCard);
+  Object.assign(s, { pic: URL.createObjectURL(f), picFile: f, picCard: null });
+  sumPhotoPreview(s);
+  if (cloudUser() && s.posted && !s.unposted && S.settings.photoToFeed !== false) { sumPhotoFeed(true); return; }
+  render();
 }
 
 /* ---------- L'onglet ---------- */
@@ -400,10 +445,15 @@ export const ACTIONS_AMIS = {
     showSheet();
   },
   'am-tab': (el) => { UI.amisTab = el.dataset.k; UI.club = null; if (UI.tab !== 'friends') { go('friends'); return; } render(); window.scrollTo({ top: 0 }); },
-  'sum-photo-del': async () => {
+  'sum-photo-del': () => {
     const s = UI.summary; if (!s) return;
-    s.photo = null; render();
-    try { await cloudRpc('set_event_photo', { p_u: String(s.posted).slice(0, 24), p_on: false }); } catch (e) { /* hors ligne : la ligne garde son drapeau, l'image manquera */ }
-    dropSessionPhoto(s.posted);
+    if (s.photo) sumPhotoFeed(false);
+    for (const u of [s.pic, s.picCard]) if (u) URL.revokeObjectURL(u);
+    Object.assign(s, { pic: null, picCard: null, picFile: null, photoFeed: false }); render();
+  },
+  'sum-photo-share': async () => {
+    const s = UI.summary, last = S.sessions[S.sessions.length - 1]; if (!s?.pic || !last) return;
+    const img = await loadImg(s.pic);
+    openCard('session', last, 'Partager ta séance', { photo: img });
   },
 };
