@@ -532,6 +532,19 @@ test('Nutrition : une ligne par repas, sans croix de suppression ; une seule car
   if (!html.includes('class="meal-slot-row"') || html.includes('meal-del') || html.includes('7 derniers jours') || !html.includes('Riz &lt;b&gt;')) throw new Error('lignes de repas');
   if (!html.includes('/ 7 cette semaine')) throw new Error('suivi de la semaine absent');
 });
+test('accueil (v0.9.94) : cycle et poids dans une seule carte ; le cycle devant les jours de règles', () => {
+  const c0 = T.S.cycle;
+  T.S.cycle = { on: true, mode: 'natural', periods: [{ s: day(30), e: day(26) }, { s: day(2), open: true }] };
+  let h = T.VIEWS.home();
+  expect([h.includes('cycle-card'), h.includes('weight-card'), h.includes('Poids ·')], [true, false, true], 'règles :');
+  T.S.cycle = { on: true, mode: 'natural', periods: [{ s: day(36), e: day(32) }, { s: day(8), e: day(4) }] };
+  h = T.VIEWS.home();
+  expect([h.includes('cycle-card'), h.includes('weight-card'), h.includes('Cycle · jour')], [false, true, true], 'jour calme :');
+  T.S.cycle = { on: false };
+  h = T.VIEWS.home();
+  expect([h.includes('cycle-card'), h.includes('duo-strip')], [false, false], 'sans cycle :');
+  T.S.cycle = c0;
+});
 test('Nutrition (v0.9.93) : un moment = une ligne ; plusieurs aliments s\'ouvrent dans une feuille, un seul se modifie directement', () => {
   T.S.meals = { [today]: [{ id: 'a', name: 'Flocons', kcal: 290, p: 10, slot: 'Petit-déj' }, { id: 'b', name: 'Lait', kcal: 115, p: 8, slot: 'Petit-déj' }, { id: 'c', name: 'Skyr', kcal: 130, p: 22, slot: 'Collation' }] };
   const html = T.VIEWS.food();

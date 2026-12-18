@@ -3,7 +3,7 @@ import { CARDIO, cardioGroups, stageLabel, stageRows, stageTxt, timelineHTML, tp
 import { careHeroNote } from './care.ts';
 import { cloudState, cloudUser } from './cloud.ts';
 import { $, DAYS, S, U, UI, addDays, daysBetween, dk, esc, fday, fmtDate, fold, foodStatus, fromKey, groupOf, kcalGoalOf, kcalToday, kg, mealsOf, muscleBadge, nextTemplate, norm, nutritionAdvice, round1, weekStart, weightStatus, weightTxt } from './core.ts';
-import { cycleCard, cycleRough } from './cycle.ts';
+import { cycleCard, cycleLead, cycleOn, cycleRough, cycleStrip } from './cycle.ts';
 import { BASE } from './foods.ts';
 import { onlineHomeInvite, onlineHomeLine } from './friends.ts';
 import { levelChip } from './level.ts';
@@ -118,15 +118,23 @@ VIEWS.home = () => {
   // 3. Poids : une ligne, la barre, l'écart ; un geste ouvre Progrès › Corps
   const gained = W.now != null && W.start ? W.now - W.start.kg : 0;
   const toGo = W.final && W.start ? W.final.kg - W.start.kg : 0;
-  return `${backupUrgent() ? backupCard() : ''}${hero}${streakCard}${cycleCard()}
-  ${pregInfo() ? mamaWeightCard() : `<button class="card weight-card" data-action="goto" data-tab="progress" data-p="body" aria-label="Poids : voir ma courbe">
+  // v0.9.94 · cycle et poids dans une seule 3e carte : ce qui compte aujourd'hui en grand, l'autre en une ligne en bas
+  const weightCard = (foot = '') => `<button class="card weight-card" data-action="goto" data-tab="progress" data-p="body" aria-label="Poids : voir ma courbe">
     <div class="row between nowrap"><div><div class="sub">Poids</div><div class="metric">${W.now != null ? kg(W.now) : '–'}<small>kg</small></div></div>
       <div style="text-align:right"><div class="sub">Objectif</div><div class="metric dim">${W.final ? kg(W.final.kg) : '–'}<small>kg</small></div></div></div>
     <div style="margin:12px 0 6px">${bar(gained, toGo)}</div>
     <div class="row between small muted"><span>${toGo ? `${gained >= 0 ? '+' : ''}${kg(gained)} kg sur ${toGo > 0 ? '+' : ''}${kg(toGo)}` : `${gained >= 0 ? '+' : ''}${kg(gained)} kg depuis le départ`}</span>
       <span style="color:${{ good: 'var(--green-ink)', warn: 'var(--orange-ink)' }[weightTxt(W).tone] || 'inherit'}">${weightTxt(W).text}</span></div>
     ${(() => { const a: any = nutritionAdvice(); return !a ? '' : a.goal === 'reached' ? `<span class="note good home-goal" role="button" data-action="goto" data-tab="food">${ic('trophy')}<span class="grow">Bravo ! Et maintenant ?</span>${ic("chevR")}</span>` : `<div class="note info" style="margin-top:10px">${ic('bulb')}Un conseil nutrition t'attend dans l'onglet Nutrition.</div>`; })()}
-  </button>`}
+${foot}
+  </button>`;
+  const weightFoot = `<button class="duo-strip" data-action="goto" data-tab="progress" data-p="body"><span class="duo-dot" style="background:var(--blue)"></span>
+    <span class="grow"><b>Poids · ${W.now != null ? `${kg(W.now)} kg` : 'pas encore pesé'}</b><small>${toGo ? `${gained >= 0 ? '+' : ''}${kg(gained)} kg sur ${toGo > 0 ? '+' : ''}${kg(toGo)}` : ''}${toGo && weightTxt(W).text ? ' · ' : ''}${weightTxt(W).text}</small></span>${ic('chevR', 'chev')}</button>`;
+  const duo = pregInfo() ? `${cycleCard()}${mamaWeightCard()}`
+    : cycleOn() && !mamaOn() ? (cycleLead() ? cycleCard(weightFoot) : weightCard(cycleStrip()))
+    : `${cycleCard()}${weightCard()}`;
+  return `${backupUrgent() ? backupCard() : ''}${hero}${streakCard}
+  ${duo}
   ${backupDue() && !backupUrgent() ? backupCard() : ''}`;
 };
 

@@ -379,14 +379,14 @@ export function cycleRing(C, size = 76) {
 }
 
 /** Carte de l'accueil. */
-export function cycleCard() {
+export function cycleCard(foot = '') {
   if (!cycleOn()) return '';
   if (mamaOn()) return mamaCard();
   const c = cyc(), today = dk();
   if (c.mode === 'meno' || c.mode === 'pause') {
     return `<div class="card cycle-card"><div class="cy-top"><span class="cy-badge">${ic(c.mode === 'meno' ? 'heart' : 'info')}</span>
       <span class="grow"><span class="sub">${esc(CY_MODES[c.mode].name)}</span><span class="cy-tip">${esc(cycleTrainTip(today))}</span></span></div>
-      <button class="plain cy-more" data-action="cycle-learn">${ic('bulb')}Comprendre</button></div>`;
+      <button class="plain cy-more" data-action="cycle-learn">${ic('bulb')}Comprendre</button>${foot}</div>`;
   }
   const C = cycleDay(today), L = cyLogOf(today), alerts = cycleAlerts(today);
   const P = cyPeriods(), last = P[P.length - 1], open = last && last.open && daysBetween(last.s, today) < 10;
@@ -406,8 +406,28 @@ export function cycleCard() {
         : `<button class="tinted with-ic" data-action="${open ? 'period-end' : 'period-start'}" aria-label="${open ? 'Noter la fin des règles aujourd\'hui' : 'Noter le début des règles aujourd\'hui'}">${ic('drop')}${open ? 'Règles finies' : 'J\'ai mes règles'}</button>`}
       <button class="tinted with-ic" data-action="cycle-checkin" aria-label="Noter mon ressenti du jour">${ic(L ? 'check' : 'plus')}Ressenti</button>
       <button class="icon cy-go" data-action="cycle-open" aria-label="Voir mon cycle">${ic('chevR')}</button>
-    </div>
+    </div>${foot}
   </div>`;
+}
+
+/** v0.9.94 · le cycle prend la grande place de l'accueil les jours où il y a quelque chose à faire ou à savoir. */
+export function cycleLead() {
+  const c = cyc(), today = dk();
+  if (c.mode === 'meno' || c.mode === 'pause') return false;
+  const C = cycleDay(today), P = cyPeriods(), last = P[P.length - 1];
+  if (last && last.open && daysBetween(last.s, today) < 10) return true;
+  if (cycleAlerts(today).length) return true;
+  if (!C) return false;
+  return C.phase === 'menses' || C.phase === 'late' || (!C.hormonal && C.next && daysBetween(today, C.next) <= 2);
+}
+/** Ligne du cycle en bas de la carte Poids (les jours calmes). Pas un bouton : elle est dans la carte, qui en est un. */
+export function cycleStrip() {
+  const c = cyc(), today = dk();
+  const C = (c.mode === 'meno' || c.mode === 'pause') ? null : cycleDay(today), ph = C && C.phase ? PHASES[C.phase] : null;
+  const title = c.mode === 'meno' || c.mode === 'pause' ? CY_MODES[c.mode].name : !C ? 'Cycle' : `Cycle · jour ${C.day}`;
+  const sub = !C ? (c.mode === 'meno' || c.mode === 'pause' ? 'Conseils d\'entraînement adaptés' : 'Note le début de tes prochaines règles') : C.hormonal ? 'Depuis les derniers saignements' : `${ph ? ph.name : ''}${C.next ? ` · règles dans ~${daysBetween(today, C.next)} j` : ''}`;
+  return `<span class="duo-strip" role="button" data-action="cycle-open"><span class="duo-dot" style="background:${ph ? ph.color : 'var(--muted)'}"></span>
+    <span class="grow"><b>${esc(title)}</b><small>${esc(sub)}</small></span>${ic('chevR', 'chev')}</span>`;
 }
 
 /** Feuille « Comment je me sens » : flux, symptômes, énergie (pour aujourd'hui). */
