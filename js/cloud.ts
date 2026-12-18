@@ -1,7 +1,7 @@
 import { feedPhotoTidy, feedPhotoWipe, weekCounts } from './amis.ts';
 import { S, addDays, dk, groupOf, round1, uid, weekStart } from './core.ts';
 import { defaultVis } from './feedlife.ts';
-import { challengeValue, cleanStr, myName, profileSummary, social } from './social.ts';
+import { challengeValue, cleanStr, medalsSummary, myName, profileSummary, social } from './social.ts';
 import { earnedBadges, sessionRecords, sessionSets } from './stats.ts';
 import { photoWipe } from './sync.ts';
 import type { CloudOpts } from './types.ts';
@@ -36,12 +36,12 @@ export const cloudOn = () => !!(CLOUD.url && CLOUD.key);
 /** Ce qui part pour le résumé vu par les amis : rang, régularité, records, badges, date de la dernière séance.
     Aucune charge (ni tonnage, ni force max) : celles-là ne partent que dans un lien « Mon résumé » envoyé soi-même.
     Le serveur n'accepte de toute façon que les clés de put_summary (supabase/schema.sql). */
-export const SUMMARY_KEYS = ['lv', 'total', 'm28', 'ws', 'rec', 'bd', 'last', 'pw', 'wk', 'w0', 'bl'];
+export const SUMMARY_KEYS = ['lv', 'total', 'm28', 'ws', 'rec', 'bd', 'last', 'pw', 'wk', 'w0', 'bl', 'md'];
 // pw : séances prévues par semaine ; wk : séances faites, semaine en cours puis les 9 d'avant ; w0 : lundi de la semaine en cours
 // (séries à deux et classement de la semaine, js/amis.ts) ; bl : badges gagnés, pour la fiche ami (v0.9.16)
 export function cloudSummary(p: any = profileSummary()) {
   const o = {};
-  p = { ...p, pw: S.settings.perWeek || 3, wk: weekCounts(), w0: weekStart(dk()), bl: earnedBadges().slice(0, 40) };
+  p = { ...p, pw: S.settings.perWeek || 3, wk: weekCounts(), w0: weekStart(dk()), bl: earnedBadges().slice(0, 40), md: medalsSummary() };   // v0.9.87 · md : médailles des défis
   for (const k of SUMMARY_KEYS) if (p[k] !== undefined) o[k] = p[k];
   return o;
 }

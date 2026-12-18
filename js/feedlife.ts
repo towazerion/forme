@@ -9,7 +9,7 @@ import { PUB, myPub, pubCache, pubOn, reportItem } from './public.ts';
 import { emblem, rankOf } from './rank.ts';
 import { render } from './render.ts';
 import { shortGroup, startSession } from './session.ts';
-import { activeDuel, cleanStr, feedNums } from './social.ts';
+import { activeDuel, cleanStr, feedNums, medalSvg } from './social.ts';
 import { BADGES } from './stats.ts';
 import { buzz, closeSheet, ic, openChoices, showSheet, toast } from './ui.ts';
 /* =========================================================
@@ -255,9 +255,12 @@ export function friendExtrasHTML(f, c = cloudCache()) {
   const last = (c?.feed || []).filter((e) => e.user_id === f.id && ['session', 'cardio'].includes(e.kind)).slice(0, 3);
   const recent = last.length ? `<div class="section-label">Dernières séances</div><div class="card fr-last">${last.map((e) => { const v = feedNums(e.data);
     return `<button data-action="post-open" data-id="${e.id}"><span class="grow"><b>${esc(cleanStr(e.data?.n, 40) || (e.kind === 'cardio' ? 'Cardio' : 'Séance'))}</b><small>${dayOf(e.created_at)} · ${v.min} min${e.kind === 'session' ? ` · ${v.sets} série${v.sets > 1 ? 's' : ''}` : v.km ? ` · ${kg(v.km)} km` : ''}</small></span>${v.rec ? '<span class="pd-rec">Record</span>' : ''}${ic('chevR', 'chev')}</button>`; }).join('')}</div>` : '';
+  // v0.9.87 · médailles des défis (les 12 dernières, envoyées dans le résumé)
+  const md = (Array.isArray(s.md) ? s.md : []).filter((m) => m && typeof m === 'object').slice(-12).reverse();
+  const meds = md.length ? `<div class="section-label">Médailles</div><div class="medals">${md.map((m) => `<span class="medal-i">${medalSvg(m.k === 'o' ? 'or' : 'fini', String(m.t || 's').slice(0, 1))}<small>${esc(cleanStr(m.n, 40))}</small><i>${m.k === 'o' ? 'Réussi' : 'Terminé'}</i></span>`).join('')}</div>` : '';
   const bl = (Array.isArray(s.bl) ? s.bl : []).map((id) => BADGES.find((b) => b.id === id)).filter(Boolean);
   const tro = bl.length ? `<div class="section-label">Trophées</div><div class="fr-tro">${bl.slice(-8).reverse().map((b) => `<span class="fr-tro-i" title="${esc(b.desc)}"><span class="badge-ic">${ic(b.ic)}</span><small>${esc(b.name)}</small></span>`).join('')}</div>${bl.length > 8 ? `<p class="small muted">et ${bl.length - 8} autre${bl.length > 9 ? 's' : ''}</p>` : ''}` : '';
-  return `${duoCardHTML(f)}${tiles}${recent}${tro}`;
+  return `${duoCardHTML(f)}${tiles}${recent}${meds}${tro}`;
 }
 /** Ligne sous le nom : niveau et dernière séance. */
 export function friendLine(f) {

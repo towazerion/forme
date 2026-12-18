@@ -3,6 +3,7 @@ import { openCard } from './cards.ts';
 import { cloudCache, cloudPushChallenge, cloudPut, cloudQueue, cloudState, cloudUser } from './cloud.ts';
 import { onlineClubInvite } from './clubs.ts';
 import { $, S, U, UI, addDays, daysBetween, dk, esc, exName, fmtDate, fromKey, fromKg, kg, norm, round1, save, toKg, uid } from './core.ts';
+import { avatar } from './amis.ts';
 import { nameOf, onlineInvite, teamTotal } from './friends.ts';
 import { friendLv, levelForFriends, lvEmblem, lvLabel } from './level.ts';
 import { go } from './main.ts';
@@ -147,6 +148,7 @@ export function checkChallenges() {
     const st = challengeState(c);
     if (st.won) { c.done = dk(); won = c; }
   }
+  settleChallenges();
   if (won) {
     save();
     celebrate({ color: '#2f6bff', confetti: ['#5b9bff', '#2f5bea', '#ffd60a', '#ffffff'], art: `<div class="cel-flame ch-won">${ic('flag')}</div>`,
@@ -155,39 +157,137 @@ export function checkChallenges() {
   return won;
 }
 
-/* ---------- Défis : affichage ---------- */
+/* ---------- Défis : affichage (v0.9.87 : rang, rythme, photos des participants) ---------- */
+/** Participants, du meilleur au moins bon, moi compris. */
+export function chBoard(c, mine = challengeValue(c)) {
+  return [{ id: 'me', n: 'Toi', v: mine, me: true, at: '' }, ...Object.entries<any>(c.peers || {}).map(([id, p]) => ({ id, n: p.n || 'Un ami', v: +p.v || 0, me: false, at: p.at || '' }))]
+    .sort((a, b) => b.v - a.v || (a.me ? -1 : b.me ? 1 : 0));
+}
+const chAmount = (c, x) => (c.t === 's' ? `${Math.ceil(x)} séance${Math.ceil(x) > 1 ? 's' : ''}` : c.t === 'v' ? `${kg(Math.ceil(x * 10) / 10)} t` : `${Math.ceil(x / 10) * 10} min`);
+/** Rythme : où il faudrait en être aujourd'hui pour finir à temps, et ce qu'il faut par semaine (séances, tonnes, minutes). */
+export function chPace(c, st = challengeState(c), today = dk()) {
+  if (!['s', 'v', 'c'].includes(c.t) || st.soon || st.over || st.won) return null;
+  const total = daysBetween(c.s, c.e) + 1, done = Math.min(total, daysBetween(c.s, today) + 1), daysLeft = total - done + 1;
+  const expect = (c.g * done) / total, rest = Math.max(0, c.g - st.v), slack = c.t === 's' ? 1 : c.g / total;
+  const need = daysLeft <= 7 ? `encore ${chAmount(c, rest)} en ${daysLeft} jour${daysLeft > 1 ? 's' : ''}` : `${chAmount(c, (rest / daysLeft) * 7)} par semaine`;
+  const wk = daysLeft <= 7 ? `${chAmount(c, rest)} en ${daysLeft} j` : `${chAmount(c, (rest / daysLeft) * 7)} / semaine`;
+  let k = 'ok', txt = `Dans les temps · ${need}`, short = `Dans les temps · ${wk}`;
+  if (c.t === 's' && !c.team && rest > daysLeft) { k = 'out'; txt = `Hors de portée : ${chAmount(c, rest)} pour ${daysLeft} jour${daysLeft > 1 ? 's' : ''}`; short = 'Hors de portée'; }
+  else if (st.v - expect >= slack) { k = 'ahead'; txt = `En avance · ${need} suffi${rest > 1 || c.t !== 's' ? 'sent' : 't'}`; short = 'En avance'; }
+  else if (expect - st.v >= slack) { k = 'behind'; txt = `En retard · il faut ${c.team ? 'à l\'équipe ' : ''}${need}`; short = `En retard · ${wk}`; }
+  return { mark: Math.min(1, done / total), k, txt, short };
+}
+const sup = (n) => `${n}<sup>${n === 1 ? 'er' : 'e'}</sup>`;
+/** Photos des participants (3 au plus) : moi d'abord. */
+function chFaces(c) {
+  const me = cloudUser()?.id || 'me', ids = Object.entries<any>(c.peers || {}).slice(0, 2);
+  return ids.length ? `<span class="am-pod ch-faces">${avatar(me, myName(), true)}${ids.map(([id, p]) => avatar(id, p.n || '?', false)).join('')}</span>` : '';
+}
 export function challengeRow(c) {
-  const st = challengeState(c), peers = Object.keys(c.peers || {}).length;
+  const st = challengeState(c), mine = c.team ? challengeValue(c) : st.v, peers = Object.keys(c.peers || {}).length, pace = chPace(c, st);
+  let line;
+  if (c.t === 'p') line = `Toi ${st.v} % · ${peers ? `${st.other} %` : 'en attente'} · ${chWhen(c, st)}`;
+  else if (c.team) line = `Équipe ${chVal(c, st.v)} / ${chGoal(c)} · toi ${chVal(c, mine)}${pace ? '' : ` · ${chWhen(c, st)}`}`;
+  else if (peers) { const b = chBoard(c, mine); line = `${chVal(c, mine)} / ${chGoal(c)} · ${b[0].me ? 'tu mènes' : `${esc(b[0].n)} mène`}${pace ? '' : ` · ${chWhen(c, st)}`}`; }
+  else line = `${chVal(c, st.v)} / ${chGoal(c)} · ${chWhen(c, st)}`;
+  const rank = peers && !c.team && c.t !== 'p' ? chBoard(c, mine).findIndex((x) => x.me) + 1 : 0;
   return `<button class="ch-row ${st.won ? 'won' : ''} ${st.over && !st.won ? 'lost' : ''}" data-action="ch-open" data-id="${c.id}">
     <span class="ch-ic">${ic(st.won ? 'check' : c.team ? 'users' : CH_TYPES[c.t].ic)}</span>
-    <span class="grow"><b>${esc(c.n)}</b>
-      <span class="small muted">${c.t === 'p' ? `Toi ${st.v} % · ${peers ? `${st.other} %` : 'en attente'}` : `${chVal(c, st.v)} / ${chGoal(c)}`} · ${chWhen(c, st)}${peers && c.t !== 'p' ? ` · ${peers} ami${peers > 1 ? 's' : ''}` : ''}</span>
-      <span class="bar"><i style="width:${Math.round(st.pct * 100)}%"></i></span></span>${ic('chevR', 'chev')}</button>`;
+    <span class="grow"><b class="ch-t">${esc(c.n)}</b>
+      <span class="small muted">${line}</span>
+      <span class="bar ch-bar"><i style="width:${Math.round(st.pct * 100)}%"></i>${pace ? `<em style="left:${Math.round(pace.mark * 100)}%" aria-hidden="true"></em>` : ''}</span>
+      ${pace ? `<span class="ch-pace ${pace.k}">${pace.short}</span>` : ''}</span>
+    <span class="ch-side">${rank ? `<span class="ch-rank${rank === 1 ? ' top' : ''}">${sup(rank)}<small>sur ${peers + 1}</small></span>` : chFaces(c)}</span>${ic('chevR', 'chev')}</button>`;
 }
-/** Une ligne discrète sur l'accueil, seulement s'il y a un défi en cours. */
+/** Ligne de l'accueil : un ami qui vient de me dépasser d'abord, sinon le défi en cours. */
 export function challengeLine() {
+  const over = chOvertaken()[0];
+  if (over) return `<button class="ch-line warn" data-action="ch-open" data-id="${over.c.id}">${ic('flag')}<span class="grow"><b>${esc(over.n)}</b> t'a dépassé · ${esc(over.c.n)}</span>${ic('chevR', 'chev')}</button>`;
   const c = activeChallenges().filter((x) => dk() >= x.s)[0];
   if (!c) return '';
   const st = challengeState(c);
   return `<button class="ch-line" data-action="friends-open">${ic(st.won ? 'check' : 'flag')}<span class="grow">${esc(c.n)}</span><b>${c.t === 'p' ? `${st.v} % · ${st.other} %` : c.t === 's' ? `${st.v} / ${c.g}` : c.t === 'v' ? `${kg(st.v)} / ${kg(c.g)} t` : c.t === 'c' ? `${st.v} / ${c.g} min` : `+${kg(st.v)} / ${kg(c.g)} %`}</b></button>`;
 }
+/** Qui m'est passé devant depuis que j'ai regardé le défi (défis à plusieurs, pas en équipe). */
+export function chOvertaken() {
+  const out = [];
+  let dirty = false;
+  for (const c of activeChallenges()) {
+    if (c.team || c.t === 'p' || !Object.keys(c.peers || {}).length || dk() < c.s) continue;
+    const mine = challengeValue(c), ahead = chBoard(c, mine).filter((x) => !x.me && x.v > mine).map((x) => x.id);
+    if (!Array.isArray(c.ahead)) { c.ahead = ahead; dirty = true; continue; }   // premier passage : la référence
+    for (const id of ahead) if (!c.ahead.includes(id)) out.push({ c, n: c.peers[id]?.n || 'Un ami' });
+  }
+  if (dirty) save();
+  return out;
+}
+/** Le défi a été regardé : ceux qui sont devant ne déclenchent plus l'alerte. */
+function chSeen(c) {
+  const mine = challengeValue(c);
+  c.ahead = chBoard(c, mine).filter((x) => !x.me && x.v > mine).map((x) => x.id);
+  save();
+}
 export function openChallenge(id) {
   const c = social().challenges.find((x) => x.id === id); if (!c) return;
-  const st = challengeState(c), mine = challengeValue(c);
-  const board = [{ n: 'Toi', v: mine, me: true }, ...Object.values<any>(c.peers || {})].sort((a, b) => b.v - a.v);
-  const note = c.online ? (board.length > 1 ? `Les scores se mettent à jour tout seuls après chaque séance.${c.team ? ' En équipe, on additionne : chaque séance compte pour tous.' : ''}` : 'Tes amis le voient dans Profil › Amis et peuvent le rejoindre. Les scores se mettent à jour tout seuls.')
+  const st = challengeState(c), mine = challengeValue(c), pace = chPace(c, st), board = chBoard(c, mine), cc = cloudCache();
+  chSeen(c);
+  const note = c.online ? (board.length > 1 ? `Les scores se mettent à jour tout seuls après chaque séance.${c.team ? ' En équipe, on additionne : chaque séance compte pour tous.' : ''}` : 'Tes amis le voient dans l\'onglet Défis et peuvent le rejoindre. Les scores se mettent à jour tout seuls.')
     : board.length > 1 ? 'Chacun calcule son score sur son téléphone. Pour mettre le classement à jour, renvoyez-vous le lien.' : 'Envoie le lien à un ami : le défi s\'ajoute chez lui, avec ton score. Quand il te renvoie le sien, le classement se met à jour.';
+  const top = Math.max(c.t === 'p' ? 100 : c.team ? mine : c.g, ...board.map((p) => p.v), 0.0001);
+  const isFriend = (id) => !!cc?.friends.some((f) => f.id === id && f.status === 'friend');
+  // bravo au premier : sur sa dernière séance du défi, s'il en a une dans le fil
+  const lastOf = (id) => (cc?.feed || []).find((e) => e.user_id === id && ['session', 'cardio'].includes(e.kind) && dk(new Date(e.created_at)) >= c.s);
+  const act = (p, i) => {
+    if (p.me || !c.online || !isFriend(p.id)) return '';
+    if (i === 0 && !c.team) { const e = lastOf(p.id); if (e) { const my = cc.cheers.find((x) => x.event_id === e.id && x.from_user === cloudUser()?.id); return `<button class="am-bravo sm${my ? ' on' : ''}" data-action="fr-cheer" data-id="${e.id}" data-k="${my?.kind || 'bravo'}" aria-pressed="${!!my}">${ic('thumb')}Bravo</button>`; } return ''; }
+    return p.v < mine || c.team ? `<button class="plain mini" data-action="fr-nudge" data-id="${esc(p.id)}">Relancer</button>` : '';
+  };
+  const rows = board.map((p, i) => `<div class="ch-p ${p.me ? 'me' : ''}">${c.team ? '' : `<span class="lead-n">${i + 1}</span>`}${avatar(p.me ? cloudUser()?.id || 'me' : p.id, p.me ? myName() : p.n, p.me)}
+      <span class="grow"><b>${esc(p.n)}</b><span class="bar"><i style="width:${Math.round((p.v / top) * 100)}%"></i></span></span>
+      <span class="ch-p-v"><b>${c.team && st.v ? `${Math.round((p.v / st.v) * 100)} %` : chVal(c, p.v)}</b>${c.team ? `<small>${chVal(c, p.v)}</small>` : ''}</span>${act(p, i)}</div>`).join('');
   $('#sheet-title').textContent = c.n;
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin-top:2px">${chPeriod(c)} · ${chWhen(c, st)}${c.by ? ` · lancé par ${esc(c.by)}` : ''}</p>
-    <div class="ch-hero ${st.won ? 'won' : ''}"><div class="ch-num">${chVal(c, st.v)}<small> / ${chGoal(c)}</small></div>
-      <span class="bar"><i style="width:${Math.round(st.pct * 100)}%"></i></span>
+    <div class="ch-hero ${st.won ? 'won' : ''}">${c.team ? '<div class="small muted">Total de l\'équipe</div>' : ''}<div class="ch-num">${chVal(c, st.v)}<small> / ${chGoal(c)}</small></div>
+      <span class="bar ch-bar"><i style="width:${Math.round(st.pct * 100)}%"></i>${pace ? `<em style="left:${Math.round(pace.mark * 100)}%" aria-hidden="true"></em>` : ''}</span>
+      ${pace ? `<p class="ch-pace ${pace.k}">${pace.txt}</p>` : st.won ? `<p class="ch-pace ahead">${c.t === 'p' ? 'Duel gagné' : 'Objectif atteint'}</p>` : ''}
       ${c.t === 'l' ? `<p class="small muted" style="margin-top:8px">${challengeBase(c) ? `Départ : ${kg(challengeBase(c))} ${U()} de force max estimée sur ${esc(c.x)}.` : `Fais une séance avec ${esc(c.x)} pour fixer ton point de départ.`}</p>` : ''}</div>
-    <div class="section-label">${c.team ? 'Contributions' : 'Classement'}</div>
-    ${board.map((p, i) => `<div class="list-item lead ${p.me ? 'me' : ''}"><span class="lead-n">${i + 1}</span><span class="grow"><b>${esc(p.n)}</b>${p.at ? `<br><span class="small muted">score du ${fmtDate(p.at, { day: 'numeric', month: 'short' })}</span>` : ''}</span><b>${chVal(c, p.v)}</b></div>`).join('')}
-    <p class="small muted" style="margin:10px 0 14px">${note}</p>
+    <div class="section-label">${c.team ? 'Qui a fait quoi' : 'Classement'}</div>
+    <div class="card ch-board">${rows}</div>
+    <p class="small muted" style="margin:10px 2px 14px">${note}</p>
     ${st.over && !st.won ? '' : `<button class="primary block with-ic" data-action="ch-share" data-id="${c.id}">${ic('share')}${st.won ? 'Partager la victoire' : 'Partager le défi'}</button>`}
     <button class="plain block danger-text" data-action="ch-del" data-id="${c.id}">${c.online && !c.mine ? 'Quitter ce défi' : 'Supprimer ce défi'}</button>`;
   showSheet();
+}
+
+/* ---------- Médailles (v0.9.87) : une par défi terminé, or si l'objectif est atteint ou le duel gagné ---------- */
+export function medals() { const o: any = social(); if (!Array.isArray(o.medals)) o.medals = []; return o.medals; }
+/** Donne les médailles dues (défi réussi, ou terminé avec au moins un point) ; une victoire part dans le fil. */
+export function settleChallenges(today = dk()) {
+  let n = 0;
+  for (const c of social().challenges) {
+    if (c.md || today < c.s) continue;
+    const st = challengeState(c, today), mine = challengeValue(c);
+    const k = st.won && (c.t !== 'p' || st.over) ? 'or' : st.over && mine > 0 ? 'fini' : '';
+    if (!k) continue;
+    const b = Object.keys(c.peers || {}).length && !c.team && c.t !== 'p' ? chBoard(c, mine) : null;
+    c.md = k;
+    medals().push({ id: c.id, n: cleanStr(c.n, 60), t: c.team ? 'e' : c.t, k, d: k === 'or' ? c.done || today : c.e, ...(b ? { r: b.findIndex((x) => x.me) + 1, of: b.length } : {}) });
+    n++;
+    // dans le fil : seulement une victoire récente (pas les anciens défis rattrapés à la mise à jour)
+    if (k === 'or' && cloudUser() && S.settings.share !== false && (c.done || today) >= addDays(today, -3)) cloudQueue('post_event', { p_kind: 'challenge', p_data: { n: cleanStr(c.n, 60), id: c.id, w: 1, t: c.team ? 'e' : c.t } });
+  }
+  if (n) save();
+  return n;
+}
+export const medalSvg = (k, t, size = 48) => `<span class="medal ${k === 'or' ? 'gold' : 'done'}" style="--s:${size}px">${ic(t === 'e' ? 'users' : CH_TYPES[t]?.ic || 'flag')}</span>`;
+/** Pour la fiche vue par les amis : les 12 dernières, en court. */
+export const medalsSummary = () => medals().slice(-12).map((m) => ({ k: m.k === 'or' ? 'o' : 'f', t: m.t, n: cleanStr(m.n, 40), d: m.d }));
+export function medalsHTML() {
+  const list = medals().slice().reverse();
+  if (!list.length) return '';
+  const gold = list.filter((m) => m.k === 'or').length;
+  return `<div class="section-label am-lbl"><span>Mes médailles</span><small class="muted">${gold} en or · ${list.length} en tout</small></div>
+    <div class="medals">${list.slice(0, 12).map((m) => `<span class="medal-i">${medalSvg(m.k, m.t)}<small>${esc(m.n)}</small><i>${m.r ? `${sup(m.r)} sur ${m.of}` : m.k === 'or' ? 'Réussi' : 'Terminé'}</i></span>`).join('')}</div>`;
 }
 
 /* ---------- Défis : création en deux gestes (un modèle, puis l'objectif) ---------- */

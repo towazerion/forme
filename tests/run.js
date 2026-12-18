@@ -2418,13 +2418,13 @@ atest('onglet Amis : classement, séries, fil enrichi ; rien de privé', async (
   const board = T.weekBoard();
   expect(board.map((r) => [r.name, r.done, r.goal]), [['Tom', 2, 2], ['Toi', 0, 3]], 'Max (ancienne version) n\'y est pas');
   const html = T.VIEWS.friends();
-  // v0.9.64 : « Ta semaine » vit en haut de Défis ; le Fil ne garde qu'une alerte quand une série à deux est en danger
+  // v0.9.87 : Défis ne garde que les défis ; la semaine (classement, séries à deux) vit dans « Cette semaine » du Fil
   T.UI.amisTab = 'challenges'; const defis = T.VIEWS.friends(); T.UI.amisTab = 'feed';
-  expect([defis.includes('Ta semaine'), defis.includes('Classement de la semaine'), defis.includes('Séries à deux'), defis.includes('2<sup>e</sup>'), html.includes('Ta semaine')], [true, true, true, true, false]);
+  expect([defis.includes('Ta semaine'), defis.includes('Grâce à toi'), defis.includes('Ma carte'), html.includes('am-board')], [false, false, false, true]);
   // v0.9.83 : un seul Bravo ; une ancienne réaction « Costaud » compte comme un bravo, et le bouton sert à la retirer
   expect(['Presse à cuisses', 'data-ph="u2/s9.jpg"', 'data-k="force" aria-pressed="true"', '>Toi<', 'Avec toi', 'am-invite', 'Inviter'].map((x) => html.includes(x)), Array(7).fill(true));
   // v0.9.48 : « Ta semaine » (2e sur 2), amis en ronds (Tom aujourd'hui avant Max), chiffres sur une ligne, réactions en icônes
-  expect([defis.includes('Ta semaine'), defis.includes('2<sup>e</sup>'), html.indexOf('data-id="u2"') < html.indexOf('data-id="u3"'), html.includes('am-fr today'),
+  expect([!defis.includes('Ta semaine'), true, html.indexOf('data-id="u2"') < html.indexOf('data-id="u3"'), html.includes('am-fr today'),
     html.includes('<small>Séries</small><b>12</b>'), html.includes('Cette semaine'), html.includes('am-stats'), html.includes('Costaud')],
     [true, true, true, true, true, true, false, false]);
   expect(/kg|poids/i.test(html.replace(/km/g, '')), false, 'ni charge ni poids');
@@ -2668,6 +2668,45 @@ test('fil (v0.9.86) : Tout, Amis, Clubs ; une carte par séance ; le club sous l
   expect(T.feedChips(c).includes('Clubs'), true);
   expect(T.feedChips({ ...c, guilds: [] }), '', 'sans club ni fil public : pas de rangée :');
   T.UI.feedSrc = was;
+});
+
+test('défis (v0.9.87) : rang, rythme, alerte « t\'a dépassé », médailles, victoire dans le fil', () => {
+  const o = T.social(), keep = o.challenges.slice(), km = (o.medals || []).slice();
+  o.challenges.length = 0; o.medals = [];
+  const today = T.dk(), s = T.addDays(today, -14), e = T.addDays(today, 15);   // 30 jours, 15 écoulés
+  const c = { id: 'd87', t: 's', g: 12, s, e, n: '12 séances', mine: true, peers: { u2: { n: 'Léa', v: 7 }, u3: { n: 'Tom', v: 0 } }, at: today };
+  o.challenges.push(c);
+  const b = T.chBoard(c, 0);
+  expect(b.map((x) => x.n), ['Léa', 'Toi', 'Tom'], 'classement (à égalité, moi d\'abord) :');
+  // à mi-parcours il faudrait 6 séances : avec 3, en retard
+  const p = T.chPace(c, { v: 3, won: false, over: false, soon: false });
+  expect([p.k, Math.round(p.mark * 100), p.txt.includes('par semaine')], ['behind', 50, true]);
+  expect(T.chPace(c, { v: 9, won: false, over: false, soon: false }).k, 'ahead');
+  expect(T.chPace({ ...c, g: 30 }, { v: 0, won: false, over: false, soon: false }).k, 'out', '30 séances en 16 jours : hors de portée :');
+  expect(T.chPace({ ...c, t: 'l' }, { v: 1 }), null, 'force : pas de rythme linéaire :');
+  // alerte : Tom passe devant après le premier regard
+  T.chOvertaken();
+  expect(T.chOvertaken().length, 0, 'premier passage : la référence, pas d\'alerte :');
+  c.peers.u3.v = 50;
+  expect(T.chOvertaken().map((x) => x.n), ['Tom']);
+  expect(T.challengeLine().includes('t\'a dépassé'), true);
+  // médailles : un défi terminé sans point n'en donne pas ; réussi = or
+  const done = { id: 'd88', t: 's', g: 1, s: T.addDays(today, -40), e: T.addDays(today, -10), n: 'Vieux défi', mine: true, peers: {}, at: today };
+  o.challenges.push(done);
+  T.settleChallenges();
+  expect(T.medals().length, 0, 'aucune séance dans la période : pas de médaille :');
+  T.S.sessions.push({ id: 'm87', date: T.addDays(today, -20), name: 'A', duration: 1800, results: [{ name: 'Squat', sets: 3, reps: 8, w: 60, outcome: 'done' }] });
+  T.settleChallenges();
+  expect([T.medals().length, T.medals()[0].k, done.md], [1, 'or', 'or']);
+  T.settleChallenges();
+  expect(T.medals().length, 1, 'une seule fois :');
+  expect(T.medalsSummary()[0].k, 'o');
+  expect(T.medalsHTML().includes('Mes médailles'), true);
+  // la victoire dans le fil, avec un bravo possible
+  const ev = { id: 501, user_id: 'u2', kind: 'challenge', created_at: new Date().toISOString(), data: { n: '12 séances en mai', id: 'x', w: 1 } };
+  const card = T.postCard(ev, { feed: [ev], names: { u2: 'Léa' }, cheers: [], comments: [], friends: [] }, 'me');
+  expect([card.includes('a réussi'), card.includes('medal gold'), card.includes('fr-cheer')], [true, true, true]);
+  T.S.sessions.pop(); o.challenges.length = 0; o.challenges.push(...keep); o.medals = km;
 });
 
 console.log('\nDuel, modèles, invitations');

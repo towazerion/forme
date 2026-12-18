@@ -3238,3 +3238,45 @@ html.dark .recap-seg::after { background: var(--surface); }
 .sum-pic-img.ready { aspect-ratio: 4 / 5; max-height: none; }
 .sum-pic-open { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; padding: 0; background: none; cursor: pointer; }
 .sum-pic-acts > * { font: inherit; font-size: 0.875rem; font-weight: 650; padding: 6px 12px; color: var(--text); }
+
+/* v0.9.87 · Défis : rang, rythme, participants, médailles */
+.ch-row b.ch-t { white-space: normal; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.25; }
+.ch-bar { position: relative; overflow: visible; }
+.ch-bar > i { border-radius: 99px; }
+.ch-bar > em { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 2px; background: var(--text); opacity: .55; }
+.ch-pace { font-size: 0.78rem; font-weight: 650; color: var(--muted); }
+.ch-pace.ahead { color: var(--green); }
+.ch-pace.behind { color: #e8590c; }
+.ch-pace.out { color: var(--red, #e5484d); }
+.ch-hero .ch-pace { margin-top: 10px; font-size: 0.875rem; }
+.ch-hero .ch-bar { margin-top: 10px; }
+.ch-side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; }
+.ch-rank { font-weight: 800; font-size: 1.25rem; line-height: 1; text-align: right; font-variant-numeric: tabular-nums; }
+.ch-rank sup { font-size: 0.6em; }
+.ch-rank small { display: block; font-size: 0.68rem; font-weight: 600; color: var(--muted); margin-top: 2px; }
+.ch-rank.top { color: var(--green); }
+.ch-faces .av, .ch-faces > * { width: 24px; height: 24px; font-size: 0.7rem; }
+.ch-line.warn .ic { color: #e8590c; }
+.ch-line.warn { background: rgba(232, 89, 12, .1); }
+.ch-board { padding: 4px 14px; }
+.ch-p { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--sep); }
+.ch-p:last-child { border-bottom: 0; }
+.ch-p .grow { display: grid; gap: 6px; min-width: 0; }
+.ch-p .grow b { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ch-p .bar { height: 6px; }
+.ch-p.me .grow b { color: var(--brand); }
+.ch-p-v { display: grid; justify-items: end; font-variant-numeric: tabular-nums; flex-shrink: 0; }
+.ch-p-v small { font-size: 0.7rem; color: var(--muted); }
+.ch-p .mini, .ch-p .am-bravo { flex-shrink: 0; }
+.medal { --s: 48px; width: var(--s); height: var(--s); border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; position: relative; color: #fff; }
+.medal .ic { width: calc(var(--s) * .44); height: calc(var(--s) * .44); margin: 0; }
+.medal.gold { background: radial-gradient(circle at 35% 30%, #fff3c4, #ffc53d 45%, #e08a00); box-shadow: 0 0 0 3px rgba(255, 197, 61, .35), 0 6px 14px rgba(224, 138, 0, .35); color: #6b3d00; }
+.medal.done { background: radial-gradient(circle at 35% 30%, #fafafa, #c9ccd3 50%, #8d929c); box-shadow: 0 0 0 3px rgba(141, 146, 156, .25); color: #3a3d44; }
+.medals { display: flex; gap: 14px; overflow-x: auto; padding: 6px 2px 12px; scrollbar-width: none; }
+.medal-i { display: grid; justify-items: center; gap: 6px; width: 84px; flex-shrink: 0; text-align: center; }
+.medal-i small { font-size: 0.72rem; font-weight: 600; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.medal-i i { font-style: normal; font-size: 0.68rem; color: var(--muted); }
+.am-won-b { display: flex; align-items: center; gap: 14px; margin: 12px 0 4px; }
+.am-won-b small { display: block; color: var(--muted); font-size: 0.8rem; }
+.am-won-b b { display: block; font-size: 1.125rem; line-height: 1.25; }
+.am-lbl small { font-size: 0.75rem; text-transform: none; letter-spacing: 0; font-weight: 600; }

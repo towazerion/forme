@@ -13,7 +13,7 @@ import { PUB, PUB_PHOTOS, feedChips, feedSrc, followBtn, loadPub, pubCache, pubF
 import { actWeekDays } from './rank.ts';
 import { render } from './render.ts';
 import { shortGroup } from './session.ts';
-import { activeChallenges, activeDuel, chTemplatesHTML, challengeRow, challengeState, cleanStr, feedNums, friendsTab, isDay, myName, social } from './social.ts';
+import { activeChallenges, activeDuel, chTemplatesHTML, challengeRow, challengeState, cleanStr, feedNums, friendsTab, isDay, medalSvg, medalsHTML, myName, settleChallenges, social } from './social.ts';
 import { dataUrlBlob } from './sync.ts';
 import { ic, showSheet, toast } from './ui.ts';
 
@@ -124,6 +124,14 @@ export function togetherWith(e, c) {
 }
 export function postCard(e, c, me, opts: any = {}) {
   const d = e.data || {}, mine = e.user_id === me, who = nameOf(e.user_id, c);
+  if (e.kind === 'challenge' && d.w) {   // v0.9.87 · défi réussi : une médaille, et on peut dire bravo
+    return `<article class="card am-post am-won" id="post-${e.id}">
+      <div class="am-post-h">${avatar(e.user_id, who, mine)}<span class="grow"><b>${mine ? 'Toi' : esc(who)}</b><small>${agoTxt(e.created_at)} · Défi réussi</small></span></div>
+      <div class="am-won-b">${medalSvg('or', String(d.t || '').slice(0, 1), 56)}<span class="grow"><small>${mine ? 'Tu as' : `${esc(who)} a`} réussi</small><b>${esc(cleanStr(d.n, 60) || 'un défi')}</b></span></div>
+      ${reactBar(e, c, me)}
+      ${commentsHTML(e, c, me)}
+    </article>`;
+  }
   if (e.kind === 'challenge') {
     return `<div class="card am-mini">${ic('flag')}<span class="grow"><b>${mine ? 'Tu as' : `${esc(who)} a`} lancé « ${esc(d.n || 'un défi')} »</b><small>${agoTxt(e.created_at)}</small></span>
       ${mine ? '' : '<button class="tinted mini" data-action="am-tab" data-k="challenges">Voir</button>'}</div>`;
@@ -383,10 +391,15 @@ export function weekRings(c, me) {
 }
 export function openInvite() {
   const c = cloudCache(), sent = (c?.friends || []).filter((f) => f.status === 'sent');
+  const links = [...social().friends].sort((a, b) => (b.m28 || 0) - (a.m28 || 0));   // résumés reçus par lien (sans compte)
   $('#sheet-title').textContent = 'Ajouter un ami';
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:4px 0 14px">Envoie ton lien, ou échangez vos codes amis.</p>
     <div class="soc-share three"><button class="with-ic" data-action="fr-invite">${ic('share')}Inviter</button><button class="with-ic" data-action="fr-add">${ic('plus')}J'ai un code</button><button class="with-ic" data-action="fr-mycode">${ic('user')}Mon code</button></div>
-    ${sent.length ? `<p class="small muted center" style="margin:14px 0 0">En attente : ${sent.map((f) => esc(f.name)).join(', ')}</p>` : ''}`;
+    ${sent.length ? `<p class="small muted center" style="margin:14px 0 0">En attente : ${sent.map((f) => esc(f.name)).join(', ')}</p>` : ''}
+    <button class="plain block with-ic" data-action="link-paste" style="margin-top:10px">${ic('copy')}J'ai reçu un lien</button>
+    ${links.length ? `<div class="section-label">Résumés reçus par lien</div><div class="card social-card">${links.map((f) => `<button class="hist-row" data-action="friend-open" data-id="${f.pid}">${lvEmblem(f.lv, 44)}
+      <span class="grow"><b>${esc(f.n)}</b><br><span class="small muted">${friendLv(f.lv) != null ? `${lvLabel(f.lv)} · ` : ''}${f.m28} séance${f.m28 > 1 ? 's' : ''} en 28 j</span></span>${ic('chevR', 'chev')}</button>`).join('')}</div>` : ''}
+    ${recruitHTML(c)}`;
   showSheet();
 }
 export function amisFeedHTML() {
@@ -435,25 +448,21 @@ VIEWS.friends = () => {
   if (t === 'clubs') return (UI.club ? '' : seg) + clubsTabHTML(c);
   return seg + defisHTML(c, cloudUser().id);
 };
-/** Défis (v0.9.48) : en cours, à rejoindre, lancer, partager. */
+/** Défis (v0.9.87) : à rejoindre, en cours, lancer, médailles, terminés. Le reste (cartes, liens, parrainage) est rangé ailleurs. */
 export function defisHTML(c, me) {
+  settleChallenges();
   const o = social(), today = dk(), duel = activeDuel();
   const active = activeChallenges().filter((x) => x.t !== 'p');
-  const past = o.challenges.filter((x) => x.e < today).sort((a, b) => b.e.localeCompare(a.e)).slice(0, 5);
+  const past = o.challenges.filter((x) => x.e < today).sort((a, b) => b.e.localeCompare(a.e)).slice(0, 8);
   const props = c ? duelProposals(c, me) : [], open = c ? openFriendChallenges(c, me) : [];
-  const links = [...o.friends].sort((a, b) => (b.m28 || 0) - (a.m28 || 0));
   const cur = `${duel ? duelHTML(c, me, false) : ''}${active.length ? `<div class="card social-card am-chs">${active.map(challengeRow).join('')}</div>` : ''}`;
-  return `${c ? weekCard(c, me, false) : ''}<div class="section-label">En cours</div>
+  return `${props.length || open.length ? `<div class="section-label">À rejoindre</div><div class="card social-card">${duelPropsHTML(c, me)}${friendChallengeRows(open, c)}</div>` : ''}
+    <div class="section-label">En cours</div>
     ${cur || '<div class="card social-card"><p class="small muted soc-note center">Aucun défi en cours. Lance-en un ci-dessous, seul ou avec tes amis.</p></div>'}
-    ${past.length ? `<button class="plain mini soc-more" data-action="more" data-k="pastCh">${UI.pastCh ? 'Masquer' : 'Voir'} les défis terminés (${past.length})</button>${UI.pastCh ? `<div class="card social-card am-chs">${past.map(challengeRow).join('')}</div>` : ''}` : ''}
-    ${props.length || open.length ? `<div class="section-label">À rejoindre</div><div class="card social-card">${duelPropsHTML(c, me)}${friendChallengeRows(open, c)}</div>` : ''}
     <div class="section-label am-lbl"><span>Lancer un défi</span><button class="plain mini with-ic" data-action="ch-new">${ic('plus')}Sur mesure</button></div>
     ${chTemplatesHTML(true)}
-    <div class="section-label">Partager</div>
-    <div class="soc-share three am-share"><button class="with-ic" data-action="profile-card">${ic('trophy')}Ma carte</button><button class="with-ic" data-action="month-card">${ic('calendar')}Bilan du mois</button><button class="with-ic" data-action="link-paste">${ic('copy')}J'ai un lien</button></div>
-    ${links.length ? `<div class="section-label">Résumés reçus par lien</div><div class="card social-card">${links.map((f) => { return `<button class="hist-row" data-action="friend-open" data-id="${f.pid}">${lvEmblem(f.lv, 44)}
-      <span class="grow"><b>${esc(f.n)}</b><br><span class="small muted">${friendLv(f.lv) != null ? `${lvLabel(f.lv)} · ` : ''}${f.m28} séance${f.m28 > 1 ? 's' : ''} en 28 j</span></span>${ic('chevR', 'chev')}</button>`; }).join('')}</div>` : ''}
-    ${recruitHTML(c)}`;
+    ${medalsHTML()}
+    ${past.length ? `<button class="plain mini soc-more" data-action="more" data-k="pastCh">${UI.pastCh ? 'Masquer' : 'Voir'} les défis terminés (${past.length})</button>${UI.pastCh ? `<div class="card social-card am-chs">${past.map(challengeRow).join('')}</div>` : ''}` : ''}`;
 }
 AFTER.friends = () => { if (cloudUser()) loadFeedPhotos(); };
 

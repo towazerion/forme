@@ -1822,3 +1822,22 @@ begin
 end $$;
 revoke execute on function public.cheer(bigint, text) from public, anon;
 grant execute on function public.cheer(bigint, text) to authenticated;
+
+-- v0.9.87 · Médailles des défis dans le résumé vu par les amis (clé md : 12 au plus).
+create or replace function public.put_summary(p_data jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); clean jsonb;
+begin
+  if not exists (select 1 from public.profiles where id = me) then raise exception 'no_profile'; end if;
+  if not public.safe_json(p_data) then raise exception 'bad_data'; end if;
+  select coalesce(jsonb_object_agg(key, value), '{}'::jsonb) into clean from jsonb_each(p_data)
+    where key = any (array['lv', 'lp', 'total', 'm28', 'ws', 'rec', 'bd', 'last', 'pw', 'wk', 'w0', 'bl', 'md']);
+  if clean ? 'wk' and (jsonb_typeof(clean -> 'wk') is distinct from 'array' or jsonb_array_length(clean -> 'wk') > 10) then clean := clean - 'wk'; end if;
+  if clean ? 'bl' and (jsonb_typeof(clean -> 'bl') is distinct from 'array' or jsonb_array_length(clean -> 'bl') > 40) then clean := clean - 'bl'; end if;
+  if clean ? 'md' and (jsonb_typeof(clean -> 'md') is distinct from 'array' or jsonb_array_length(clean -> 'md') > 12) then clean := clean - 'md'; end if;
+  if pg_column_size(clean) > 4000 then raise exception 'too_big'; end if;
+  insert into public.summaries (user_id, data, updated_at) values (me, clean, now())
+    on conflict (user_id) do update set data = excluded.data, updated_at = now();
+end $$;
+revoke execute on function public.put_summary(jsonb) from public, anon;
+grant execute on function public.put_summary(jsonb) to authenticated;
