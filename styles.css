@@ -2237,6 +2237,7 @@ button.busy { opacity: .6; pointer-events: none; }
 
 /* ---------- Onglet Amis (js/amis.js) ---------- */
 .am-seg { display: flex; gap: 2px; padding: 3px; margin: 2px 0 4px; border-radius: 999px; background: var(--fill-2); }
+.am-seg + .card { margin-top: 10px; }   /* v0.9.85 · même respiration que entre deux cartes */
 .am-seg button { flex: 1; min-height: 36px; padding: 6px; border-radius: 999px; font-weight: 700; font-size: 0.875rem; background: transparent; box-shadow: none; border: 0; color: var(--muted); }
 .am-seg button.on { background: var(--glass-strong); box-shadow: var(--glass-hi); color: var(--text); }
 .am-av { width: 34px; height: 34px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 0.875rem; color: #fff;
