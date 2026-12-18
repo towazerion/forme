@@ -80,6 +80,15 @@ export let LAST = { key: null, v: -1, day: '' };
 export const pageKey = () => (!S.active && !UI.summary && !UI.rank ? UI.tab + (UI.editTpl ? `:${UI.editTpl}` : '') : null);
 export const pageValid = (k) => { const c = k && PAGES[k]; return !!c && c.v === DATA_V && c.day === dk() && c.nodes.length > 0; };
 
+/** v0.9.89 · redessiner sans rien casser : pas de séance, de feuille ouverte ni de champ en cours de saisie.
+    Sinon on attend que le champ perde le focus (redessiné à ce moment-là). */
+let pendingRender = false;
+export function canRerender() {
+  const sheet = $('#sheet') && !$('#sheet').hidden, typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '') || !!(document.activeElement as HTMLElement)?.isContentEditable;
+  if (typing && !sheet && !S.active) pendingRender = true;
+  return !S.active && !UI.summary && !sheet && !typing;
+}
+if (typeof document.addEventListener === 'function') document.addEventListener('focusout', () => setTimeout(() => { if (pendingRender && canRerender()) { pendingRender = false; render(); } }, 50));
 /** anim : 'fwd' | 'back' (glissement latéral), 'up' (entrée en séance), 'zoom' ; null = simple mise à jour */
 /** Avatar en haut à droite : ouvre le Profil (v0.9.31). Caché en séance, sur le rang et sur le Profil lui-même. */
 function syncMe() {

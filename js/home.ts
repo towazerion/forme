@@ -75,7 +75,7 @@ VIEWS.home = () => {
     <div class="tks">
       ${task(sessionToday, 'dumbbell', 'Séance', sessionToday ? 'faite' : 'à faire', sessionToday ? '' : 'hero-open', 't-sess', 0)}
       ${task(foodToday === 'ok', 'food', 'Calories', foodToday === 'ok' ? 'atteintes' : `${kcalToday()} / ${kGoal}`, 'meal-add', 't-food', kPct)}
-      ${task(weighed, 'scale', 'Pesée', weighed ? `${kg(W.today.kg)} kg` : W.now != null ? `objectif ${W.final ? kg(W.final.kg) : '–'} kg` : 'à faire', 'weigh', 't-weigh', 0)}
+      ${task(weighed, 'scale', 'Pesée', weighed ? `${kg(W.today.kg)} kg` : W.now != null && !pregInfo() && W.final ? `objectif ${kg(W.final.kg)} kg` : 'à faire', 'weigh', 't-weigh', 0)}
     </div>
     <div class="week-strip"><div class="week mini">${week}</div><span class="pill ${nWeek >= goalW ? 'green' : ''}">${nWeek}/${goalW}</span></div>
     ${challengeLine()}
@@ -172,25 +172,31 @@ export const FOODS: any[][] = [
 export const SLOT_CODE = { 'Petit-déj': 'P', 'Déjeuner': 'D', 'Collation': 'C', 'Dîner': 'S' };
 
 /** Repas déjà notés, du plus fréquent au moins fréquent (pour les ajouter en un geste). */
-export function recentMeals() {
-  const n = new Map<any, any>();
-  for (const day of Object.values<any>(S.meals || {})) for (const m of day) {
-    const k = norm(m.name), e = n.get(k) || { name: m.name, kcal: m.bk ?? m.kcal, p: m.bp ?? m.p, c: m.bc, f: m.bf, g: m.g, u: m.u, count: 0, slots: new Set<any>() };
-    e.count++; if (m.slot) e.slots.add(m.slot); n.set(k, e);
+// v0.9.90 : la dernière fois l'emporte (valeurs corrigées, quantité habituelle) ; sans limite quand on cherche
+export function recentMeals(limit = 8) {
+  const n = new Map<any, any>(), days = Object.keys(S.meals || {}).sort(), last = days[days.length - 1] || '';
+  for (const d of days) for (const m of S.meals[d]) {
+    const k = norm(m.name), e = n.get(k) || { count: 0, score: 0, slots: new Set<any>() };
+    // la quantité de la dernière fois (gramme ou portions) revient, avec ses valeurs
+    Object.assign(e, { name: m.name, kcal: m.bk ?? m.kcal, p: m.bp ?? m.p, c: m.bc, f: m.bf, g: m.g, u: m.u, q: m.q, m: m.m });
+    e.count++; e.score += 1 / (1 + Math.max(0, daysBetween(d, last)) / 30); if (m.slot) e.slots.add(m.slot); n.set(k, e);
   }
-  return [...n.values()].sort((a, b) => b.count - a.count).slice(0, 8);
+  return [...n.values()].sort((a, b) => b.score - a.score).slice(0, limit);
 }
+/** Noms pliés (sans accents ni majuscules) gardés en mémoire : la recherche ne refait pas ce travail à chaque lettre. */
+const FOLD = new Map<string, string>();
+const folded = (n: string) => { let x = FOLD.get(n); if (x == null) { x = fold(n); FOLD.set(n, x); } return x; };
 export const SLOTS = ['Petit-déj', 'Déjeuner', 'Collation', 'Dîner'];
 export const slotNow = () => { const d = new Date(), h = d.getHours() + d.getMinutes() / 60; return h < 11 ? 'Petit-déj' : h < 15 ? 'Déjeuner' : h < 18.5 ? 'Collation' : 'Dîner'; };
 
 export function mealListHTML(q = '') {
   const f = fold(q), slot = UI.mealSlot || slotNow(), code = SLOT_CODE[slot] || '';
-  const row = (x) => `<button class="food-row" data-action="meal-pick" data-name="${esc(x.n)}" data-kcal="${x.k}" data-p="${x.p}"${x.c != null ? ` data-c="${x.c}" data-f="${x.f}"` : ''}${x.g ? ` data-g="${x.g}" data-u="${x.u || 'g'}"` : ''}>
+  const row = (x) => `<button class="food-row" data-action="meal-pick" data-name="${esc(x.n)}" data-kcal="${x.k}" data-p="${x.p}"${x.c != null ? ` data-c="${x.c}" data-f="${x.f}"` : ''}${x.g ? ` data-g="${x.g}" data-u="${x.u || 'g'}"` : ''}${x.q && x.q !== 1 ? ` data-q="${x.q}"` : ''}${x.m ? ` data-m="${x.m}"` : ''}>
     <span class="grow"><b>${esc(x.n)}</b><br><span class="small muted">${x.g ? `${x.g} ${x.u || 'g'} · ` : ''}${x.k} kcal · ${Math.round(x.p)} g prot.</span></span>${ic('plus')}</button>`;
-  const fromMeal = (m) => ({ n: m.name, k: m.kcal, p: m.p, c: m.c, f: m.f, g: m.g, u: m.u });
-  const match = (n) => !f || fold(n).includes(f);
+  const fromMeal = (m) => ({ n: m.name, k: m.kcal, p: m.p, c: m.c, f: m.f, g: m.g, u: m.u, q: m.q, m: m.m });
+  const match = (n) => !f || folded(n).includes(f);
   // tes repas déjà notés : ceux de ce moment de la journée d'abord
-  const recAll = recentMeals().filter((m) => match(m.name));
+  const recAll = recentMeals(Infinity).filter((m) => match(m.name)).slice(0, f ? 20 : 8);
   const rec = recAll.filter((m) => m.slots.has(slot)), recOther = recAll.filter((m) => !m.slots.has(slot));
   const items = [...FOODS.map(([n, k, p, c, f, s, g, u]) => ({ n, k, p, c, f, s, g, u })), ...SNACKS.map((x) => ({ n: x.n, k: x.kcal, p: x.p, c: x.c, f: x.f, s: 'C' }))].filter((x) => match(x.n));
   const known = new Set<any>(recAll.map((m) => norm(m.name)));
@@ -200,15 +206,15 @@ export function mealListHTML(q = '') {
   const other = [...recOther.map(fromMeal), ...items.filter((x) => !x.s.includes(code) && !known.has(norm(x.n)))];
   // en recherche : la base d'aliments (foods.ts), une portion habituelle, réglable au gramme
   const seen = new Set<any>([...recAll.map((m) => norm(m.name)), ...items.map((x) => norm(x.n))]);
-  const base = !f ? [] : BASE.filter(([n]) => fold(n).includes(f) && !seen.has(norm(n)))
-    .sort((a, b) => (fold(a[0]).startsWith(f) ? 0 : 1) - (fold(b[0]).startsWith(f) ? 0 : 1)).slice(0, 25)
+  const base = !f ? [] : BASE.filter(([n]) => folded(n).includes(f) && !seen.has(norm(n)))
+    .sort((a, b) => (folded(a[0]).startsWith(f) ? 0 : 1) - (folded(b[0]).startsWith(f) ? 0 : 1)).slice(0, 25)
     .map(([n, k, p, c, fat, g, u]) => ({ n, k: Math.round((k * g) / 100), p: round1((p * g) / 100), c: round1((c * g) / 100), f: round1((fat * g) / 100), g, u }));
   // puis le reste de la table Ciqual (noms officiels, 100 g proposés) : tous les mots tapés doivent y être
   const words = f.split(/\s+/).filter(Boolean);
   if (f && !ciqualRows) loadCiqual();
   const ciq = !f || base.length >= 25 ? [] : (ciqualRows || [])
-    .filter(([n]) => { const x = fold(n); return words.every((w) => x.includes(w)); })
-    .sort((a, b) => (fold(a[0]).startsWith(f) ? 0 : 1) - (fold(b[0]).startsWith(f) ? 0 : 1) || a[0].length - b[0].length)
+    .filter(([n]) => { const x = folded(n); return words.every((w) => x.includes(w)); })
+    .sort((a, b) => (folded(a[0]).startsWith(f) ? 0 : 1) - (folded(b[0]).startsWith(f) ? 0 : 1) || a[0].length - b[0].length)
     .slice(0, 25 - base.length)
     .map(([n, k, p, c, fat]) => ({ n, k, p, c, f: fat, g: 100 }));
   const lower = slot === 'Petit-déj' ? 'le petit-déj' : slot === 'Collation' ? 'la collation' : `le ${slot.toLowerCase()}`;

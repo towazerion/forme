@@ -29,7 +29,7 @@ import { shareSend, shareSession } from './share.ts';
 import { ACTIONS_SOCIAL, handleIncoming, incomingFromUrl, social } from './social.ts';
 import { csvExport, openMuscle } from './stats.ts';
 import { cloudWipeData, photoForget, photoSync } from './sync.ts';
-import { SH, applyTheme, buzz, closeSheet, ic, keepAwake, openChoices, openStepper, renderStep, shiftTimer, showSheet, startRest, stopTimer, toast, unfold } from './ui.ts';
+import { SH, applyTheme, buzz, closeSheet, ic, keepAwake, openChoices, openStepper, renderStep, restoreRest, shiftTimer, showSheet, startRest, stopTimer, toast, unfold } from './ui.ts';
 import type { Ev } from './types.ts';
 
 /* Forme · main.ts : Présentation, actions (data-action) et démarrage de l'app.
@@ -138,6 +138,7 @@ export function obStepHTML(step, d) {
   // v0.9.61 : bloqué seulement si on s'éloigne encore du poids actuel ; au-delà de la butée (durée raccourcie), on peut toujours revenir
   const stuck = (dl) => !!w && g.dir !== 0 && Math.abs(round1(d.goalKg + dl) - w) > Math.abs(d.goalKg - w) && nutritionFor(pf, w, round1((round1(d.goalKg + dl) - w) / d.months)).capped;
   const bump = d.bump; d.bump = 0;
+  const mamaOb = d.cycle === 'preg' || d.cycle === 'post';   // v0.9.90 : enceinte ou jeune maman : ni déficit ni objectif de perte affichés
   const limTxt = !n || n.zone === 'ok' ? '' : n.zone === 'max'
     ? `<p class="ob-limit max">${ic('lock')}<span><b>Limite atteinte.</b> ${n.under ? `Ton poids est déjà ${n.minor ? 'dans la zone de ton âge' : 'bas pour ta taille'} : Forme ne propose pas de perte de poids. Construis plutôt du muscle, à calories stables ou en légère hausse.` : n.red ? `Pas de règles depuis plus de 3 mois : ça peut venir d'un manque d'énergie. Forme ne propose pas de déficit tant que c'est le cas, et t'invite à en parler à un médecin.` : n.minor ? `Avant 18 ans, Forme reste dans la zone conseillée : ton corps grandit encore et a besoin de cette énergie.` : n.dir < 0 ? `Forme ne descend pas sous ${n.lo.toLocaleString('fr-FR')} kcal par jour : ${n.obese ? 'perdre plus d\'environ 1 kg par semaine se fait avec un suivi médical.' : 'en dessous, tu perdrais surtout du muscle et de l\'énergie.'}` : `Forme ne va pas au-delà de ${n.hi.toLocaleString('fr-FR')} kcal par jour : au-delà, c'est surtout du gras.`}${n.capped ? ` À ce rythme, l'objectif ne sera pas atteint en ${d.months} mois : allonge la durée ou rapproche l'objectif.` : ''}
       <span class="ob-manual">${manualHint(n)}</span></span></p>`
@@ -149,7 +150,8 @@ export function obStepHTML(step, d) {
         : `<button class="ob-tpl ${d.openTpl === i ? 'open' : ''}" data-action="ob-tpl" data-i="${i}" aria-expanded="${d.openTpl === i}"><span class="grow"><b>${esc(t.name)}</b><small>${t.exercises.length} exercices · ~${tplMinutes(t.exercises)} min</small></span><span class="mrow">${[...new Set<any>(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))].slice(0, 4).map((gr) => muscleBadge(gr, 22)).join('')}</span>${ic('chevR', 'chev')}</button>
         ${d.openTpl === i ? `<div class="ob-exs">${t.exercises.map((x) => `<div><span class="grow">${esc(x.name)}</span><b>${x.sets} × ${x.min === x.max ? x.reps : `${x.min}-${x.max}`}${x.bw ? '' : ' <small>kg</small>'}</b></div>`).join('')}</div>` : ''}`)).join('')}
       ${tpls.some((t) => !t.cardio) ? `<p class="ob-note">${esc(LEVELS[d.level].name)} : ${d.level === 'adv' ? '3 à 4 séries, barres et haltères d\'abord' : d.level === 'mid' ? '3 séries' : d.equip === 'gym' ? '2 à 3 séries, machines et mouvements simples' : '2 à 3 séries, mouvements simples'} · ${tpls.find((t) => !t.cardio).exercises.length} exercices par séance${d.goal === 'strength' ? ' · force : séries courtes et longs repos sur les gros mouvements' : ''}. Touche une séance pour la voir.</p>` : '<p class="ob-note">Touche une séance pour la voir.</p>'}</div>
-    ${n ? `<div class="ob-sec"><div class="ob-lab">Nutrition · ${esc(g.short.toLowerCase())}</div>
+    ${mamaOb ? `<div class="ob-sec"><div class="ob-lab">Nutrition</div><p class="ob-note">${d.cycle === 'preg' ? 'Pendant la grossesse, pas de perte de poids : tes calories suivent ton entretien, plus le supplément de chaque trimestre.' : 'Après la naissance, pas de déficit tant que tu n\'as pas le feu vert de ton médecin (et pendant l\'allaitement, des calories en plus).'} Ton objectif de poids pourra se fixer plus tard dans Profil.</p></div>`
+    : n ? `<div class="ob-sec"><div class="ob-lab">Nutrition · ${esc(g.short.toLowerCase())}</div>
       <div class="ob-tiles"><div class="ob-kcal ${n.zone}${bump ? ' bump' : ''}"><b>${n.zone === 'max' ? ic('lock') : ''}${n.kcal}</b><small>kcal / jour</small></div><div><b>${n.protein} g</b><small>protéines</small></div><div><b>${n.tdee}</b><small>dépense estimée</small></div></div>
       ${limTxt}<p class="ob-note">${kcalWhy(n, g)}</p></div>
     <div class="ob-sec"><div class="ob-lab">Objectif de poids</div>
@@ -478,7 +480,7 @@ export const ACTIONS = {
   },
   'measure-add': () => openMeasures(),
   'measure-save': () => saveMeasures(),
-  'measure-del': () => { S.measures = S.measures.filter((m) => m.date !== dk()); save(); closeSheet(); render(); toast('Mesure supprimée'); },
+  'measure-del': () => { const was = S.measures; S.measures = S.measures.filter((m) => m.date !== dk()); save(); closeSheet(); render(); toast('Mesure supprimée', () => { S.measures = was; save(); render(); }); },
   'measure-key': (el) => { UI.mKey = el.dataset.k; render(); },
   ptab: (el) => { UI.pTab = el.dataset.t; buzz(6); render(true); },
   // bilan : semaine ou mois (v0.9.58) ; v0.9.78 : changé sur place, sans redessiner la page
@@ -492,7 +494,7 @@ export const ACTIONS = {
   'act-step': (el) => { UI.act.min = Math.max(5, Math.min(600, (UI.act.min || 0) + +el.dataset.d)); buzz(8); refreshActivity(); },
   'act-int': (el) => { UI.act.int = el.dataset.v; buzz(8); refreshActivity(); },
   'act-ok': () => saveActivity(),
-  'act-del': () => { const id = UI.act?.id, k = fday(); closeSheet(); S.activities[k] = actsOf(k).filter((a) => a.id !== id); if (!S.activities[k].length) delete S.activities[k]; save(); render(); toast('Activité supprimée'); if (cloudUser()) { cloudPushSummary(); cloudPushScores(); } },
+  'act-del': () => { const id = UI.act?.id, k = fday(), was = actsOf(k); closeSheet(); S.activities[k] = actsOf(k).filter((a) => a.id !== id); if (!S.activities[k].length) delete S.activities[k]; save(); render(); toast('Activité supprimée', () => { S.activities[k] = was; save(); render(); if (cloudUser()) { cloudPushSummary(); cloudPushScores(); } }); if (cloudUser()) { cloudPushSummary(); cloudPushScores(); } },
   // calories conseillées recalculées (Profil › Objectif et nutrition)
   'kcal-advised': () => {
     const n = advisedNutrition(); if (!n) { toast('Pèse-toi d\'abord : le calcul part de ton poids'); return; }
@@ -635,6 +637,20 @@ export const ACTIONS = {
     });
   },
 
+  // v0.9.90 · historique des pesées (Progrès › Corps) : corriger ou supprimer une ancienne pesée
+  'weigh-edit': (el) => {
+    const d = el.dataset.d, w = S.weights.find((x) => x.date === d); if (!w) return;
+    openStepper({
+      title: 'Pesée du ' + fmtDate(d, { day: 'numeric', month: 'long' }), sub: 'Corrige la valeur', value: w.kg, step: 0.1, min: 30, max: 250, unit: 'kg', ok: 'Enregistrer',
+      extra: `<button class="plain block danger-text" style="margin:-4px 0 10px" data-action="weigh-del" data-d="${d}">Supprimer cette pesée</button>`,
+      onOk: (v) => { S.weights = S.weights.filter((x) => x.date !== d).concat({ date: d, kg: round1(v) }); levelKeep(); save(); render(); toast('Pesée corrigée'); },   // correction : niveau recalculé sans fête
+    });
+  },
+  'weigh-del': (el) => {
+    const d = el.dataset.d, was = S.weights;
+    S.weights = S.weights.filter((x) => x.date !== d); closeSheet(); save(); render();
+    levelKeep(); save(); toast('Pesée supprimée', () => { S.weights = was; levelKeep(); save(); render(); });
+  },
   'weigh-day': (el) => { UI.weighDay = el.dataset.d; document.querySelectorAll<HTMLInputElement>('[data-action="weigh-day"]').forEach((c) => c.classList.toggle('on', c === el)); const w = S.weights.find((x) => x.date === UI.weighDay); if (w) { SH.value = w.kg; renderStep(true); } },
   step: (el) => { SH.value = round2(Math.min(SH.max, Math.max(SH.min, SH.value + +el.dataset.d * SH.step))); renderStep(true); },
   'step-size': (el) => { SH.step = +el.dataset.s; document.querySelectorAll('[data-action="step-size"]').forEach((c) => c.classList.toggle('on', c === el)); buzz(6); },
@@ -713,7 +729,7 @@ export const ACTIONS = {
     document.querySelectorAll<HTMLInputElement>('.chips .chip').forEach((c) => c.classList.toggle('on', c.dataset.s === UI.mealSlot));
     const l = $('#meal-list'); if (l) { l.innerHTML = mealListHTML($('#meal-q')?.value || ''); l.scrollTop = 0; l.classList.remove('swap'); void l.offsetWidth; l.classList.add('swap'); }
   },
-  'meal-pick': (el) => openPortion({ name: el.dataset.name, kcal: +el.dataset.kcal, p: +el.dataset.p, c: el.dataset.c != null ? +el.dataset.c : undefined, f: el.dataset.f != null ? +el.dataset.f : undefined, g: +el.dataset.g || 0, unit: el.dataset.u }),
+  'meal-pick': (el) => openPortion({ name: el.dataset.name, kcal: +el.dataset.kcal, p: +el.dataset.p, c: el.dataset.c != null ? +el.dataset.c : undefined, f: el.dataset.f != null ? +el.dataset.f : undefined, g: +el.dataset.g || 0, unit: el.dataset.u, ...(el.dataset.q ? { q: +el.dataset.q } : {}), ...(el.dataset.m ? { mode: el.dataset.m } : {}) }),   // v0.9.90 : la quantité de la dernière fois
   'meal-back': () => openMealSheet(),
   'meal-custom-open': () => openCustomMeal($('#meal-q')?.value.trim() || ''),
   'scan': () => openScanner(),
@@ -745,7 +761,7 @@ export const ACTIONS = {
     save(); render(); toast(`${m.name} : ${m.kcal} kcal`);
     if (foodStatus(k) === 'ok' && !wasOk) streakAfter(sBefore);
   },
-  'portion-del': () => { const id = UI.portion.id; closeSheet(); const k = fday(); S.meals[k] = mealsOf(k).filter((m) => m.id !== id); save(); render(); toast('Repas supprimé'); },
+  'portion-del': () => { const id = UI.portion.id; closeSheet(); const k = fday(), was = mealsOf(k); S.meals[k] = was.filter((m) => m.id !== id); save(); render(); toast('Repas supprimé', () => { S.meals[k] = was; save(); render(); }); },
   'meal-copy': (el) => {
     const from = mealsOf(addDays(fday(), -1)).filter((m) => m.slot === el.dataset.s);
     closeSheet(); addMeals(from.map((m) => ({ name: m.name, kcal: m.bk ?? m.kcal, p: m.bp ?? m.p, c: m.bc, f: m.bf, q: m.q || 1, slot: m.slot, g: m.g, u: m.u, m: m.m })));
@@ -756,9 +772,9 @@ export const ACTIONS = {
     closeSheet(); addMeal(n, k, p, 1, g ? { g, u: 'g', m: 'q' } : {});
   },
   'meal-del': (el) => {
-    const k = fday();
-    S.meals[k] = mealsOf(k).filter((m) => m.id !== el.dataset.id);
-    save(); render(); toast('Repas supprimé');
+    const k = fday(), was = mealsOf(k);
+    S.meals[k] = was.filter((m) => m.id !== el.dataset.id);
+    save(); render(); toast('Repas supprimé', () => { S.meals[k] = was; save(); render(); });   // v0.9.90 : « Annuler » pendant 5 s
   },
   'hero-toggle': () => { S.settings.heroOpen = !S.settings.heroOpen; save(); const h = $('#hero'); h?.classList.toggle('open', S.settings.heroOpen); h?.querySelector('.fold-head')?.setAttribute('aria-expanded', S.settings.heroOpen); buzz(10); },
   'hero-open': () => { if (!S.settings.heroOpen) ACTIONS['hero-toggle'](); $('#hero')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
@@ -1088,7 +1104,7 @@ export function boot() {
   incomingFromUrl();
   shortcutFromUrl();
   window.addEventListener('hashchange', incomingFromUrl);
-  if (S.active) keepAwake(true);
+  if (S.active) { keepAwake(true); restoreRest(); }
   loadPhotos().then(() => { if (PHOTOS.length && UI.tab === 'progress' && !S.active) render(); });
   // Demande au navigateur de ne pas effacer les données de l'app pour faire de la place.
   navigator.storage?.persist?.().catch(() => {});

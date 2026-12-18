@@ -18,7 +18,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.9.90';
+export const APP_VERSION = '0.9.91';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -741,9 +741,12 @@ export const tplById = (id) => S.templates.find((t) => t.id === id);
 export function nextTemplate() {
   const rot = S.templates.filter((t) => t.rotation && tplReady(t));
   if (!rot.length) return null;
-  const last = [...S.sessions].reverse().find((s) => rot.some((t) => t.id === s.tplId));
+  // v0.9.90 : après une reconstruction du programme (nouveaux identifiants), on suit la rotation par le nom de la dernière séance
+  const same = (t, x) => t.id === x.tplId || (!!x.name && norm(t.name) === norm(x.name));
+  const last = [...S.sessions].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)).reverse().find((x) => rot.some((t) => same(t, x)));
   if (!last) return rot[0];
-  return rot[(rot.findIndex((t) => t.id === last.tplId) + 1) % rot.length];
+  const i = rot.findIndex((t) => t.id === last.tplId), j = i >= 0 ? i : rot.findIndex((t) => same(t, last));
+  return rot[(j + 1) % rot.length];
 }
 
 export const weekStart = (k) => { const d = fromKey(k); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return dk(d); };
@@ -1021,6 +1024,11 @@ export function nutritionAdvice(base = nutritionAdviceBase) {
 }
 export function nutritionAdviceBase() {
   const W = weightStatus(), F = foodWeek(), st = S.settings;
+  // v0.9.90 · objectif de poids atteint, ou plan terminé : on ne continue pas le déficit (ou le surplus) indéfiniment
+  if (W.dir !== 0 && W.now != null && W.final && !(typeof mamaKcal === 'function' && mamaKcal() != null)) {
+    const reached = W.dir < 0 ? W.now <= W.final.kg + 0.2 : W.now >= W.final.kg - 0.2, over = W.final.date < dk();
+    if (reached || over) return { tone: reached ? 'good' : 'info', text: reached ? `Objectif atteint : ${String(W.final.kg).replace('.', ',')} kg ! Passe en maintien pour garder ce résultat, ou fixe-toi un nouvel objectif dans Profil.` : 'Ton plan de poids est terminé. Passe en maintien, ou fixe-toi un nouvel objectif dans Profil.', action: 'goal-set', label: 'Passer en maintien', g: 'fit' };
+  }
   const settled = daysBetween(st.kcalSince || '2000-01-01', dk()) >= 14;
   // v0.9.88 : le conseil ne propose jamais de passer la butée (plancher, zone d'un mineur, sous-poids)
   const A: any = typeof advisedNutrition === 'function' ? advisedNutrition() : null;

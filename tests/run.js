@@ -1127,6 +1127,22 @@ test('poids : lecture selon le sens de l\'objectif (monter, descendre, rester st
   expect([!fl?.action || fl.kcal >= 1200], [true], 'plancher :');
   T.S.settings.kcal = kc;
 });
+test('nutrition (v0.9.90) : repas habituel avec ses dernières valeurs, objectif atteint, pesée corrigée', () => {
+  const m0 = T.S.meals, w0 = T.S.weights, p0 = T.S.settings.plan, g0 = T.S.settings.goal;
+  T.S.meals = { [day(9)]: [{ id: 'a', name: 'Skyr', kcal: 90, q: 1 }], [day(1)]: [{ id: 'b', name: 'Skyr', kcal: 120, q: 2 }] };
+  const r = T.recentMeals(Infinity).find((x) => x.name === 'Skyr');
+  expect([r.kcal, r.q, r.count], [120, 2, 2]);
+  // dix repas plus fréquents n'empêchent pas de le retrouver en cherchant
+  for (let i = 0; i < 10; i++) T.S.meals[day(2)] = [...(T.S.meals[day(2)] || []), ...[0, 1, 2].map((j) => ({ id: `x${i}${j}`, name: `Plat ${i}`, kcal: 300 }))];
+  expect(T.mealListHTML('skyr').includes('Skyr'), true, 'recherche :');
+  T.S.settings.goal = 'fat'; T.S.settings.plan = [{ date: day(60), kg: 80 }, { date: T.addDays(today, 30), kg: 75 }];
+  T.S.weights = [...Array(10)].map((_, i) => ({ date: day(9 - i), kg: 74.8 }));
+  const a = T.nutritionAdvice();
+  expect([a?.action, a?.g, /Objectif atteint/.test(a?.text)], ['goal-set', 'fit', true]);
+  T.ACTIONS['weigh-del']({ dataset: { d: day(0) } });
+  expect(T.S.weights.some((w) => w.date === day(0)), false, 'suppression :');
+  T.S.meals = m0; T.S.weights = w0; T.S.settings.plan = p0; T.S.settings.goal = g0;
+});
 test('calories : changer d\'objectif ne rejuge pas les jours passés (v0.9.88)', () => {
   const k0 = T.S.settings.kcal, m0 = T.S.meals, l0 = T.S.settings.kcalLog, g0 = T.S.settings.goal;
   T.S.settings.goal = 'fat'; T.S.settings.kcalLog = []; T.S.settings.kcal = 2000;
@@ -1214,6 +1230,21 @@ test('entraînement (v0.9.89) : Express en 20 min, assistance qui baisse = progr
   expect(!!T.stagnation('Squat barre'), true, 'stagne :');
   T.S.stuckReset = { [T.norm('Squat barre')]: day(1) }; expect(T.stagnation('Squat barre'), null, 'après « Alléger » :');
   delete T.S.stuckReset; T.S.sessions = s0;
+});
+test('entraînement (v0.9.90) : 1re fois recalée, sans matériel au même niveau, rotation suivie après reconstruction', () => {
+  const it = { name: 'Chest press machine', w: 20, reps: 6, min: 6, max: 10, inc: 2.5, outcome: 'easy', actual: 20, first: true };
+  const p = T.nextPrescription(it);
+  expect([p.kind, p.w >= 27.5, p.reps], ['calib', true, 6]);
+  expect(T.nextPrescription({ ...it, first: false }).kind !== 'calib', true, 'pas la 1re fois :');
+  const f = T.nextPrescription({ ...it, outcome: 'fail', actual: 3 });
+  expect([f.kind, f.w < 20], ['calib', true], 'raté :');
+  const bw = T.buildProgram({ ...T.defaultProfile(), sex: 'm', age: 20, equip: 'none', level: 'new', days: 3, goal: 'muscle' });
+  const push = bw.filter((t) => t.rotation).map((t) => t.exercises.find((x) => /pompes/i.test(x.name))?.name).filter(Boolean);
+  expect(new Set(push).size, 1, 'mêmes pompes : ' + push.join(', '));
+  const s0 = T.S.sessions, t0 = T.S.templates;
+  T.S.templates = bw; T.S.sessions = [{ id: 'z', date: day(1), tplId: 'ancien', name: bw[0].name, results: [] }];
+  expect(T.nextTemplate().name, bw.filter((t) => t.rotation)[1].name, 'rotation :');
+  T.S.sessions = s0; T.S.templates = t0;
 });
 test('programme : force = séries courtes sur les gros mouvements ; débutant = pas de mouvements difficiles', () => {
   const st = T.buildProgram({ ...T.defaultProfile(), goal: 'strength', equip: 'gym', level: 'adv', days: 4, minutes: 60 });

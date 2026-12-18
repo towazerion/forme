@@ -1,9 +1,10 @@
 import { feedPhotoTidy, feedPhotoWipe, weekCounts } from './amis.ts';
-import { S, addDays, dk, groupOf, round1, uid, weekStart } from './core.ts';
+import { S, addDays, dk, groupOf, round1, save, uid, weekStart } from './core.ts';
 import { defaultVis } from './feedlife.ts';
 import { challengeValue, cleanStr, medalsSummary, myName, profileSummary, social } from './social.ts';
 import { earnedBadges, sessionRecords, sessionSets } from './stats.ts';
 import { photoWipe } from './sync.ts';
+import { toast } from './ui.ts';
 import type { CloudOpts } from './types.ts';
 
 /* Forme · cloud.ts : comptes et social en ligne (Supabase) : la connexion au serveur. Les écrans sont dans friends.ts, la sauvegarde dans sync.ts.
@@ -260,6 +261,11 @@ export function cloudFlush() {
       try { await cloudRpc(q.fn, q.args); sent++; } catch (e) {
         const retry = !e.status || e.status === 401 || e.status === 408 || e.status === 429 || e.status >= 500;
         if (retry) break;
+        // v0.9.90 : un défi refusé par le serveur ne reste pas marqué « en ligne » sans rien dire
+        if (q.fn === 'put_challenge' || q.fn === 'join_challenge') {
+          const c = social().challenges.find((x) => x.id === q.args?.p_id);
+          if (c) { c.online = false; c.err = String(e.message || e.code || 'refusé').slice(0, 40); save(); toast(`Défi « ${String(c.n).slice(0, 30)} » : pas pu être partagé (${cloudMsg(e)})`); }
+        }
       }
       const o = cloudState();
       if (o.queue[0]?.id === q.id) { o.queue.shift(); cloudPut(o); }
@@ -356,7 +362,13 @@ export async function cloudRefresh() {
     cloudFeed(120), cloudCheers(), cloudNudges(), cloudChallenges(), cloudMembers(),
     cloudGuilds().catch(() => []), cloudGuildMembers().catch(() => []), cloudComments().catch(() => []),
   ]);
-  const invited = await cloudRpc('invite_count').catch(() => null);   // parrainage (badge Recruteur)
+  // v0.9.90 : le fil de mes amis et le mien se lisent à part : avec plusieurs clubs actifs, les 120 dernières lignes
+  // toutes sources confondues pouvaient ne plus contenir aucune séance d'ami
+  const fids = [me, ...(links || []).filter((l) => l.status === 'accepted').map((l) => (l.a === me ? l.b : l.a))].slice(0, 150);
+  const [ffeed, invited] = await Promise.all([
+    cloudGet('feed', `select=id,user_id,kind,data,created_at&user_id=in.(${fids.join(',')})&order=created_at.desc&limit=80`).catch(() => null),
+    cloudRpc('invite_count').catch(() => null),   // parrainage (badge Recruteur)
+  ]);
   const friends = cloudFriendList(me, links, people, sums);
   // le serveur montre aussi le fil des membres de mes clubs : l'onglet Fil garde mes amis et moi, les clubs ont le leur
   const mine = new Set<any>([me, ...friends.filter((f) => f.status === 'friend').map((f) => f.id)]);
@@ -364,9 +376,12 @@ export async function cloudRefresh() {
   const cache = { friends, names: Object.fromEntries((people || []).map((p) => [p.id, p.name])),
     avs: Object.fromEntries((people || []).filter((p) => p.av).map((p) => [p.id, [p.av, +p.av_v || 0]])),
     me: await withAdult((people || []).find((p) => p.id === me)) || cloudState().profile || null,
-    feed: all.filter((e) => mine.has(e.user_id)), cheers: cheers || [], nudges: nudges || [], challenges: chs || [], members: members || [],
+    feed: ffeed ? [...new Map([...ffeed.filter((e) => mine.has(e.user_id)), ...all.filter((e) => mine.has(e.user_id))].map((e) => [e.id, e])).values()].sort((x, y) => (x.created_at < y.created_at ? 1 : -1)).slice(0, 100) : all.filter((e) => mine.has(e.user_id)), cheers: cheers || [], nudges: nudges || [], challenges: chs || [], members: members || [],
     guilds: guilds || [], gmembers: gm || [], comments: comments || [], gfeed: all.filter((e) => ['session', 'cardio'].includes(e.kind)).slice(0, 80),
     sums: Object.fromEntries((sums || []).map((x) => [x.user_id, x.data])), invited: typeof invited === 'number' ? invited : cloudState().cache?.invited || 0, at: Date.now() };
+  // v0.9.90 : prénoms de ceux qui réagissent à mes séances publiques sans être amis (sinon « Quelqu'un »)
+  const unknown = [...new Set<string>([...cache.cheers.filter((x) => x.to_user === me).map((x) => x.from_user), ...cache.comments.filter((x) => x.to_user === me).map((x) => x.user_id)])].filter((id) => id && id !== me && !cache.names[id]).slice(0, 100);
+  if (unknown.length) { const r = await cloudRpc('public_names', { p_ids: unknown }).catch(() => null); for (const x of Array.isArray(r) ? r : []) if (x?.id && x.name) cache.names[x.id] = x.name; }
   const o = cloudState(); o.cache = cache; if (cache.me) o.profile = cache.me; cloudPut(o);
   feedPhotoTidy().catch(() => {});   // v0.9.76 : photos de séances qui ne sont plus dans le fil (une fois par jour)
   return cache;

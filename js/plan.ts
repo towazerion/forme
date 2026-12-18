@@ -228,7 +228,10 @@ export function candidates(pattern, group, p) {
 export function slotExercise([pattern, group, variant], p, used) {
   // la variante vise un rang de la liste complète (A : le 1er, B : le 2e) ; s'il est déjà pris, le suivant libre
   const all = candidates(pattern, group, p), free = (c) => !used.has(norm(c[0]));
-  const c = all.slice(Math.min(variant, all.length - 1)).find(free) || all.find(free);
+  let c = all.slice(Math.min(variant, all.length - 1)).find(free) || all.find(free);
+  // v0.9.90 · au poids du corps, la séance B ou C garde le niveau de la A (pas des pompes de plus en plus faciles d'une séance à l'autre)
+  // (le même exercice d'une séance à l'autre : une seule progression, qui mène ensuite à la variante plus dure)
+  if (c && variant > 0 && c[7] === 'bw' && all[0]?.[7] === 'bw') c = all.find(free) || c;
   if (!c) return null;
   used.add(norm(c[0]));
   const compound = COMPOUND.includes(c[6]), bw = c[7] === 'bw';
@@ -512,6 +515,8 @@ export function applyPlan(p, weight, goalKg, months, { keepProgram = false } = {
   if (!keepProgram) {
     // les charges déjà connues (ancien programme, remplacements) sont reprises exercice par exercice
     const known = new Map<any, any>();
+    // v0.9.90 : d'abord la mémoire des exercices déjà faits (S.library : remplacements, programmes d'avant), puis le programme actuel
+    for (const [k, l] of Object.entries<any>(S.library || {})) if (l && (l.w != null || l.bw)) known.set(k, { ...l });
     for (const x of S.templates.flatMap((t) => t.exercises)) if (x.w != null || !known.has(norm(x.name))) known.set(norm(x.name), x);
     const next = buildProgram(p);
     // v0.9.58 : la charge est reprise, mais dans la fourchette du nouveau programme (objectif ou âge changés) :

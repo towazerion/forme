@@ -11,7 +11,7 @@ import { renderOnboard } from './main.ts';
 import { avOf, heroHTML, monthYear, showcaseHTML, syncProfile } from './profile.ts';
 import { PDB, setPhotos } from './progress.ts';
 import { friendFollowHTML, isPubEvent, modLineHTML, myPub, pubCheer, pubForMe, pubOn, pubSettingsHTML, refreshFollowBtn, reportItem } from './public.ts';
-import { render } from './render.ts';
+import { PAGES, canRerender, render } from './render.ts';
 import { CH_TYPES, activeDuel, addChallenge, appUrl, chGoal, chPeriodTxt, chVal, challengeState, cleanStr, isDay, myName, openShareLink, parseChallenge, readLink, social } from './social.ts';
 import { backupNow, backupSoon, clearBase, forgetVault, hasSecret, healthOk, healthToAsk, phoneIsEmpty, photoSync, restoreBackup, setOnSynced, syncAfterSignIn, unlockVault } from './sync.ts';
 import { buzz, closeSheet, ic, openChoices, showSheet, toast } from './ui.ts';
@@ -45,7 +45,7 @@ export function agoTxt(iso, now = Date.now()) {
 }
 /** Jours depuis la dernière séance d'un ami (d'après son résumé), ou null. */
 export const idleDays = (f) => (f?.sum?.last && isDay(f.sum.last) ? daysBetween(f.sum.last, dk()) : null);
-export const nameOf = (id, c = cloudCache()) => (id === cloudUser()?.id ? 'Toi' : c?.names?.[id] || 'Un ami');
+export const nameOf = (id, c = cloudCache()) => (id === cloudUser()?.id ? 'Toi' : c?.names?.[id] || (c?.friends?.some((f) => f.id === id) ? 'Un ami' : 'Quelqu\'un'));   // v0.9.90 : un inconnu n'est pas « un ami »
 /** Amis déjà relancés (« Motiver ») ces 20 dernières heures. */
 export const nudgedToday = (c = cloudCache(), me = cloudUser()?.id) => new Set<any>((c?.nudges || []).filter((n) => (n.kind || 'nudge') === 'nudge' && n.from_user === me && Date.now() - Date.parse(n.created_at) < 20 * 3600e3).map((n) => n.to_user));
 export const friendsOnly = (c = cloudCache()) => (c?.friends || []).filter((f) => f.status === 'friend');
@@ -58,8 +58,9 @@ export function onlineSync(force = false) {
   if (!force && Date.now() - onlineLast < 120e3) return Promise.resolve(cloudCache());
   onlineLast = Date.now();
   onlineBusy = cloudRefresh()
-    .then((c) => { syncChallenges(c); syncProfile(c?.me).then(() => { onlineLevel(c?.me); if (UI.tab === 'settings' && !S.active && $('#sheet')?.hidden !== false) render(); }).catch(() => {}); photoSync().then((n) => { if (n && UI.tab === 'progress' && !S.active) render(); }); healthAskSoon();
-      if (!S.active && !UI.summary && ['home', 'settings'].includes(UI.tab) && $('#sheet')?.hidden !== false) render(); return c; })
+    .then((c) => { syncChallenges(c); syncProfile(c?.me).then(() => { onlineLevel(c?.me); if (UI.tab === 'settings' && canRerender()) render(); }).catch(() => {}); photoSync().then((n) => { if (n && UI.tab === 'progress' && !S.active) render(); }); healthAskSoon();
+      delete (PAGES as any).friends;   // v0.9.90 : la page Amis gardée en mémoire sera refaite avec le fil frais
+      if (['home', 'settings', 'friends'].includes(UI.tab) && canRerender()) render(); return c; })
     .catch(() => null)
     .finally(() => { onlineBusy = null; });
   return onlineBusy;
@@ -739,7 +740,7 @@ export function onlineBoot() {
   } catch (e) { /* hors navigateur */ }
   // une fusion a changé ce téléphone : on redessine, sauf au milieu d'une séance ou d'une feuille ouverte
   // v0.9.89 : une séance faite sur l'autre appareil change les scores et le résumé : on les renvoie
-  setOnSynced(() => { if (cloudUser()) { cloudPushSummary(); cloudPushScores(); } if (!S.active && !UI.summary && $('#sheet')?.hidden !== false) render(); });
+  setOnSynced(() => { if (cloudUser()) { cloudPushSummary(); cloudPushScores(); } if (canRerender()) render(); });
   if (cloudUser()) { onlineSync(true); backupSoon(1500); }
   return true;
 }

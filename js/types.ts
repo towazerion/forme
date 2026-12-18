@@ -10,6 +10,7 @@ export interface UiState {
   backTab?: string;   // onglet d'où l'on a ouvert le Profil (bouton « Retour »)
   planOpen?: boolean;   // « Mon plan » déplié dans le Profil
   progOpen?: boolean;   // « Programme » déplié dans le Profil
+  weighAll?: boolean;   // v0.9.90 : historique des pesées déplié (Progrès › Corps)
   pickFor?: string | null;   // ajout d'exercice : 'session' pendant une séance (mode avancé), sinon le programme
   setEd?: any;
   memoFor?: string;

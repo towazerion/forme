@@ -3282,3 +3282,10 @@ html.dark .recap-seg::after { background: var(--surface); }
 .am-won-b small { display: block; color: var(--muted); font-size: 0.8rem; }
 .am-won-b b { display: block; font-size: 1.125rem; line-height: 1.25; }
 .am-lbl small { font-size: 0.75rem; text-transform: none; letter-spacing: 0; font-weight: 600; }
+
+/* v0.9.90 · historique des pesées (Progrès › Corps) */
+.weigh-list { margin-top: 4px; }
+.weigh-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 11px 2px; border-bottom: 1px solid var(--line, rgba(127,127,127,.15)); text-align: left; font-size: .9375rem; }
+.weigh-row:last-child { border-bottom: 0; }
+.weigh-row small { font-size: .8125rem; }
+.weigh-row .ic { width: 16px; height: 16px; opacity: .45; }

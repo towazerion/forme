@@ -450,6 +450,13 @@ export function nextPrescription(it) {
   const rirs = (it.log || []).map((l) => l.rir).filter((v) => v != null), lastRir = [...(it.log || [])].reverse().find((l) => l.rir != null)?.rir;
   // v0.9.58 : une seule séance de consolidation (it.limit : la précédente l'était déjà), et seulement avant une montée de charge
   if (it.outcome === 'done' && rirs.length && lastRir === 0 && it.prog !== 'linear' && !it.limit && it.w && it.reps + 1 > hi) { p.fails = 0; p.kind = 'limit'; p.limit = true; return p; }
+  // v0.9.90 · 1re fois avec une charge suggérée : « trop facile » ou raté, on recale tout de suite la charge sur la force
+  // estimée de la série faite (Epley), visée en bas de fourchette avec 2 reps en réserve, au lieu d'avancer palier par palier
+  if ((it.firstW || it.first) && it.w > 0 && !it.bw && it.prog !== 'manual' && (it.outcome === 'easy' || it.outcome === 'fail') && it.actual != null) {
+    const e1 = it.w * (1 + Math.max(1, it.actual) / 30), inc = it.inc || 1;
+    const w = Math.max(inc, barW(barOf(it.name)), roundTo(e1 / (1 + (lo + 2) / 30), inc));
+    if (it.outcome === 'easy' ? w > it.w + inc && !it.hold : w < it.w) { p.w = w; p.reps = lo; p.fails = 0; p.kind = 'calib'; return p; }
+  }
   const roomy = it.outcome === 'done' && rirs.length > 0 && rirs.length >= Math.min(2, it.log.length) && Math.min(...rirs) >= 3;
   // linéaire : +1 palier à chaque réussite (+2 s'il restait de la marge partout)
   if (it.prog === 'linear' && it.w && (it.outcome === 'done' || it.outcome === 'easy')) { p.fails = 0; if (it.hold) { p.kind = 'hold'; return p; } p.w = round2(it.w + (roomy ? 2 : 1) * it.inc); p.kind = 'weight'; if (roomy) p.why = 'rir'; return p; }
@@ -517,7 +524,8 @@ export function finishSession(light = false) {
   if ((a.recov || a.back) && S.care?.after > 0) S.care.after = a.back ? 0 : S.care.after - 1;   // retour de maladie : une séance allégée de moins ; v0.9.89 : une reprise après coupure la remplace (pas d'allègement en double)
   const results = a.items.filter((it) => it.outcome).map((it) => {
     // v0.9.47 : hors mode avancé, la progression choisie (linéaire, manuelle) est ignorée mais gardée
-    const p = nextPrescription({ ...it, prog: S.settings.advanced ? it.prog : undefined, soft: !!a.soft, dlw: !!a.deload || !!a.recov, gentle, hold, ...(it.pz ? { pw: periodNext(it) } : {}) });
+    const first = !it.pz && !a.deload && !a.recov && !a.back && !a.reset && !S.sessions.some((x) => x.results?.some((r) => norm(r.name) === norm(it.name) && r.outcome && r.outcome !== 'skip'));   // v0.9.90 : 1re fois de cet exercice
+    const p = nextPrescription({ ...it, first, prog: S.settings.advanced ? it.prog : undefined, soft: !!a.soft, dlw: !!a.deload || !!a.recov, gentle, hold, ...(it.pz ? { pw: periodNext(it) } : {}) });
     // reprise : si la charge allégée passe, on remonte d'un coup vers celle d'avant (+15 points, sans la dépasser)
     if (it.back && ['soft', 'manual', 'gentle', 'hold', 'limit', 'same'].includes(p.kind)) p.w = it.back;   // v0.9.58 : la charge d'avant reste celle du programme
     if (it.back && a.back && (it.outcome === 'done' || it.outcome === 'easy')) {
@@ -537,6 +545,7 @@ export function finishSession(light = false) {
         reps: `${it.reps} → ${p.reps} reps`,
         max: `haut de fourchette : monte la charge`,
         range: `fourchette relevée : ${p.min}-${p.max} reps`,
+        calib: `1re fois : charge recalée sur ta série, ${kg(it.w)} → ${kg(p.w)} ${U()} · ${p.reps} reps`,
         deload: !it.w ? `moins de reps : ${it.reps} → ${p.reps}${p.easier ? ` · essaie ${p.easier}` : ''}` : it.w < 0 ? `plus d'assistance : ${loadTxt(it.w, true)} → ${loadTxt(p.w, true)}` : `on allège : ${kg(it.w)} → ${kg(p.w)} ${U()}`,
         retry: `on retente ${it.w ? `${kg(it.w)} ${U()}` : `${it.reps} reps`}`,
         soft: 'séance douce : inchangé',

@@ -3,6 +3,7 @@ import { cloudPushScores, cloudPushSummary, cloudUser } from './cloud.ts';
 import { $, INTENSITY, S, SPORT, SPORTS, UI, actKcalOf, actsOf, addDays, carbOf, daysBetween, dk, esc, fatOf, fday, fmtDate, foodOver, foodStatus, foodWeek, kcalGoalOf, kcalOf, mealsOf, num, nutritionAdvice, protOf, round1, save, sportKcal, uid, weekStart, z2 } from './core.ts';
 import { cycleFoodCard } from './cycle.ts';
 import { SLOTS, SNACKS, mealListHTML, slotNow } from './home.ts';
+import { mamaKcal } from './mama.ts';
 import { GOALS } from './plan.ts';
 import { ACT_MIN, actAllCount, actSlotTaken, weekLog } from './rank.ts';
 import { render } from './render.ts';
@@ -380,16 +381,16 @@ VIEWS.food = () => {
     <div class="quick-rate"><span class="small muted">Sans tout noter, ta journée${!v && status ? ` <span class="nowrap-txt">(repas : ${foodOver(day) ? 'dépassé' : { ok: 'atteint', mid: 'presque', no: 'non atteint' }[status] || ''})</span>` : ''} :</span>
       <div class="seg mini">${opt('ok', 'Atteint', 'check')}${opt('mid', 'Presque', 'minus')}${opt('no', 'Non', 'x')}</div></div>
     ${(GOALS[S.settings.goal] || GOALS.muscle).dir > 0 ? `<button class="snack-btn ${v === 'mid' || v === 'no' || status === 'mid' ? 'need' : ''}" data-action="snacks-open">${ic('bulb')}<span class="grow">${v === 'mid' || v === 'no' || status === 'mid' ? 'Il te manque des calories ? Idées de collations' : 'Idées de collations pour atteindre tes calories'}</span>${ic('chevR', 'chev')}</button>`
-      : `<p class="small muted" style="margin-top:10px">${S.settings.goal === 'fat' ? `Vise d'abord tes ${S.settings.protein} g de protéines : elles calent et protègent le muscle.` : 'Des repas réguliers et assez de protéines : le reste suit.'}</p>`}
+      : `<p class="small muted" style="margin-top:10px">${S.settings.goal === 'fat' && mamaKcal(day) == null ? `Vise d'abord tes ${S.settings.protein} g de protéines : elles calent et protègent le muscle.` : 'Des repas réguliers et assez de protéines : le reste suit.'}</p>`}
   </div>
   ${cycleFoodCard(day)}
   ${adv ? `<div class="card"><h2 style="margin-bottom:4px">Conseil</h2><div class="note ${adv.tone}">${esc(adv.text)}</div>
-    ${adv.action ? `<button class="tinted block" style="margin-top:10px" data-action="${adv.action}">${esc(adv.label)}</button>` : ''}</div>` : ''}
+    ${adv.action ? `<button class="tinted block" style="margin-top:10px" data-action="${adv.action}"${adv.g ? ` data-g="${adv.g}"` : ''}>${esc(adv.label)}</button>` : ''}</div>` : ''}
   <div class="card">
     <div class="row between" style="margin-bottom:4px"><h2>Tes calories</h2><span class="pill ${F.ok >= 6 ? 'green' : ''}">${F.ok} / 7 cette semaine</span></div>
     <p class="small muted" style="margin-bottom:12px">${last28.length ? `Sur 4 semaines : objectif atteint ${ok28} jour${ok28 > 1 ? 's' : ''} sur ${last28.length} notés. Touche un jour pour le compléter.` : 'Rien de noté pour l\'instant. Touche un jour passé pour le compléter.'}</p>
     <div class="food-month">${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((x) => `<span>${x}</span>`).join('')}${month}</div>
-    <div class="legend" style="margin-top:12px"><span><i style="background:var(--green)"></i>atteint</span><span><i style="background:var(--orange)"></i>${['fat', 'fit'].includes(S.settings.goal) ? 'presque ou dépassé' : 'presque'}</span><span><i style="background:#aeaeb2"></i>non</span></div>
+    <div class="legend" style="margin-top:12px"><span><i style="background:var(--green)"></i>atteint</span><span><i style="background:var(--orange)"></i>${['fat', 'fit'].includes(S.settings.goal) && mamaKcal() == null ? 'presque ou dépassé' : 'presque'}</span><span><i style="background:#aeaeb2"></i>non</span></div>
   </div>`;
 };
 

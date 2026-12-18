@@ -56,15 +56,25 @@ export const buzz = (p) => { try { navigator.vibrate?.(p); } catch (e) { /* igno
 
 export const T = { on: false, end: 0, total: 0, label: '', lastSec: null };
 
-export function startRest(sec, label) { audioOn(); BG.end = 0; Object.assign(T, { on: true, end: Date.now() + sec * 1000, total: sec * 1000, label, lastSec: null }); updateTimer(); }
+/** v0.9.90 · le repos en cours est gardé sur le téléphone : si le système ferme l'app (ou après « Mettre à jour »), il reprend au retour. */
+const REST_KEY = 'forme.rest';
+function keepRest() { try { if (T.on) localStorage.setItem(REST_KEY, JSON.stringify({ end: T.end, total: T.total, label: T.label, id: S.active?.id })); else localStorage.removeItem(REST_KEY); } catch (e) { /* stockage indisponible */ } }
+export function restoreRest() {
+  try {
+    const r = JSON.parse(localStorage.getItem(REST_KEY) || 'null');
+    if (r && S.active && r.id === S.active.id && r.end > Date.now() + 1000) { Object.assign(T, { on: true, end: r.end, total: r.total, label: r.label, lastSec: null }); updateTimer(); }
+    else localStorage.removeItem(REST_KEY);
+  } catch (e) { /* rien */ }
+}
+export function startRest(sec, label) { audioOn(); BG.end = 0; Object.assign(T, { on: true, end: Date.now() + sec * 1000, total: sec * 1000, label, lastSec: null }); keepRest(); updateTimer(); }
 /** ± 15 s : la barre de progression suit (le total change avec la fin). */
 export function shiftTimer(sec) {
   if (!T.on) return;
-  T.end += sec * 1000; T.total = Math.max(1000, T.total + sec * 1000); buzz(8);
+  T.end += sec * 1000; T.total = Math.max(1000, T.total + sec * 1000); buzz(8); keepRest();
   if (BG.notes.length) scheduleRestBeeps();   // v0.9.75 : des bips déjà programmés suivent la nouvelle fin
   updateTimer();
 }
-export function stopTimer() { T.on = false; cancelRestBeeps(); updateTimer(); }
+export function stopTimer() { T.on = false; cancelRestBeeps(); keepRest(); updateTimer(); }
 
 export function updateTimer() {
   const el = $('#timerbar');
