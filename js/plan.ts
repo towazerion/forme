@@ -302,8 +302,9 @@ export function buildProgram(p) {
     const renfo = ['fullA', 'fullB'].slice(0, n).map((k, i) => make(n > 1 ? `Renfo ${'AB'[i]}` : 'Renfo', k, true, q));
     out = interleave(cardio, renfo);
   } else out = interleave(split.map(([name, slotKey]) => make(name, slotKey)), cardio);
-  const ex = make('Express (20 min)', 'express', false);
-  ex.exercises = ex.exercises.slice(0, 4).map((x) => ({ ...x, sets: 2 }));
+  // v0.9.89 : construite pour 20 min (repos de 90 s au plus), pas avec la durée et les repos du profil
+  const ex = make('Express (20 min)', 'express', false, { ...p, minutes: 20 });
+  ex.exercises = ex.exercises.slice(0, 4).map((x) => ({ ...x, sets: 2, rest: Math.min(x.rest || 90, 90) }));
   out.push(ex);
   return out;
 }

@@ -149,7 +149,7 @@ export function toast(msg, undo?: () => void) {
   }
   t.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), undo ? 5000 : 2600);
+  toastTimer = setTimeout(() => t.classList.remove('show'), undo ? 5000 : Math.min(6000, 2200 + String(msg).length * 40));   // v0.9.89 : le temps de lire
 }
 
 export const bar = (value, goal) => `<div class="bar"><i style="width:${goal ? Math.max(0, Math.min(100, (value / goal) * 100)) : 0}%"></i></div>`;
@@ -204,6 +204,7 @@ export function showSheet() {
   clearTimeout(sheetTimer);
   s.classList.remove('closing');
   if (s.hidden) { sheetFrom = document.activeElement; s.hidden = false; setModal(true); s.querySelector?.('.sheet-panel')?.focus?.({ preventScroll: true }); }
+  globalThis.dispatchEvent?.(new Event('forme:sheet'));   // v0.9.89 : la garde du bouton Retour suit l'ouverture (main.ts)
   const body = $('#sheet-body'); if (body) body.scrollTop = 0;   // un nouveau contenu commence en haut
 }
 export function closeSheet() {
@@ -217,6 +218,7 @@ export function closeSheet() {
     const p = s.querySelector?.('.sheet-panel'); if (p?.style) p.style.transform = '';
     if (sheetFrom?.isConnected) sheetFrom.focus?.({ preventScroll: true });
     sheetFrom = null;
+    globalThis.dispatchEvent?.(new Event('forme:sheet'));
   }, 240);
 }
 /* Tirer la feuille vers le bas (par la poignée ou le titre) la ferme ; relâchée avant, elle remonte. */

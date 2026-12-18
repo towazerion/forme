@@ -437,6 +437,7 @@ export const ACTIONS = {
   'stuck-light': (el) => {
     const it = S.active.items[+el.dataset.i];
     it.w = Math.max(it.inc, roundTo(it.w * 0.9, it.inc)); it.reps = it.min; it.fails = 0;
+    (S.stuckReset || (S.stuckReset = {}))[norm(it.name)] = dk();   // v0.9.89 : la stagnation se recompte à partir d'ici
     closeSheet(); save(); render(); toast('Charge allégée pour repartir');
   },
   'set-done': (el) => {
@@ -635,13 +636,13 @@ export const ACTIONS = {
   },
 
   'weigh-day': (el) => { UI.weighDay = el.dataset.d; document.querySelectorAll<HTMLInputElement>('[data-action="weigh-day"]').forEach((c) => c.classList.toggle('on', c === el)); const w = S.weights.find((x) => x.date === UI.weighDay); if (w) { SH.value = w.kg; renderStep(true); } },
-  step: (el) => { SH.value = round1(Math.min(SH.max, Math.max(SH.min, SH.value + +el.dataset.d * SH.step))); renderStep(true); },
+  step: (el) => { SH.value = round2(Math.min(SH.max, Math.max(SH.min, SH.value + +el.dataset.d * SH.step))); renderStep(true); },
   'step-size': (el) => { SH.step = +el.dataset.s; document.querySelectorAll('[data-action="step-size"]').forEach((c) => c.classList.toggle('on', c === el)); buzz(6); },
   'sheet-ok': () => {
     // valeur tapée au clavier : bornée, au dixième près ; une saisie vide ou illisible garde la dernière valeur valide
     const typed = num(($('#step-val') as HTMLInputElement | null)?.value);
     if (typed != null) SH.value = typed;
-    const v = round1(Math.min(SH.max, Math.max(SH.min, SH.value)));
+    const v = round2(Math.min(SH.max, Math.max(SH.min, SH.value)));
     if (typed != null && v !== typed) toast(`Valeur ramenée à ${kg(v)} ${SH.unit}`.trim());
     const fn = SH.onOk; closeSheet(); fn?.(v);
   },
@@ -847,9 +848,12 @@ export const ACTIONS = {
    l'app ne se quitte que depuis l'accueil. Pour cela une entrée « garde » est posée dans l'historique tant qu'il y a
    quelque chose à fermer : Retour la consomme, on ferme, et on la repose s'il reste autre chose. */
 export function backTarget() {
-  if (!$('#sheet').hidden) return () => closeSheet();
+  if (!$('#sheet').hidden && !$('#sheet').classList.contains('closing')) return () => closeSheet();
   if ($('#celebrate')) return () => closeCeleb();
   if ($('#gate') && UI.gateOpen && cloudState().skip && !CLOUD.required) return () => ACTIONS['gate-skip']();
+  // v0.9.89 · présentation : Retour revient à l'étape d'avant (ou referme « Revoir la présentation ») au lieu de quitter l'app
+  if ($('#onboard') && (UI.ob || 0) > 0) return () => ACTIONS['ob-back']();
+  if ($('#onboard') && UI.obOpen) return () => ACTIONS['ob-close']();
   if ($('#onboard') || $('#gate')) return null;
   if (S.active) return () => ACTIONS.quit();   // en séance : on demande avant de quitter
   if (UI.summary) return () => ACTIONS['summary-close']();
@@ -919,9 +923,17 @@ export function boot() {
   oldRankBadge();
   // défis, liens (social.ts) ; amis en ligne, compte (friends.ts) ; onglet Amis (amis.ts)
   Object.assign(ACTIONS, ACTIONS_CYCLE, ACTIONS_MAMA);
+  const ONCE = new Set(['set-done', 'celeb-close', 'finish', 'meal-copy', 'meal-custom', 'act-add', 'x-pick', 'portion-ok', 'sheet-ok', 'amrap-ok', 'meal-add']);
+  let lastTap = { key: '', at: 0 };
   document.addEventListener('click', (ev: Ev) => {
     const el = ev.target.closest<HTMLInputElement>('[data-action]');
     if (!el || el.disabled) return;
+    // v0.9.89 · une feuille qui se ferme n'accepte plus rien (double appui = repas ou série en double)
+    if (el.closest('#sheet.closing, .celebrate.closing')) { ev.preventDefault(); return; }
+    // et les gestes qui ajoutent ou valident ne comptent qu'une fois en cas de double appui
+    const key = `${el.dataset.action}|${el.dataset.i ?? ''}|${el.dataset.k ?? ''}`;
+    if (ONCE.has(el.dataset.action) && key === lastTap.key && Date.now() - lastTap.at < 400) { ev.preventDefault(); return; }
+    lastTap = { key, at: Date.now() };
     const fn = ACTIONS[el.dataset.action];
     if (fn) { ev.preventDefault(); fn(el); }
   });
@@ -995,7 +1007,8 @@ export function boot() {
       if (k === 'fx') { S.settings.fx = val === '1'; save(); return ambient(); }
       if (k === 'advanced') { S.settings.advanced = val === '1'; save(); toast(val === '1' ? 'Mode avancé activé' : 'Mode avancé coupé'); return; }
       if (k === 'perWeek') { setPerWeek(num(val)); t.value = String(S.settings.perWeek); return save(); }   // 7 jours au plus ; le passé garde son objectif
-      if (k === 'kcal') { setKcal(num(val)); return save(); }
+      if (k === 'kcal') { const v = num(val); if (v != null && v > 0) setKcal(Math.min(6000, Math.max(1000, v))); t.value = String(S.settings.kcal); return save(); }
+      if (k === 'protein') { const v = num(val); if (v != null && v > 0) S.settings.protein = Math.min(400, Math.max(20, Math.round(v))); t.value = String(S.settings.protein); return save(); }   // v0.9.89 : vide = inchangé
       S.settings[k] = k === 'sound' || k === 'notif' || k === 'voice' ? val === '1' : Math.max(1, num(val) || 1);
       return save();
     }
@@ -1054,6 +1067,7 @@ export function boot() {
     if (el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); el.click(); }
   });
   document.addEventListener('click', () => setTimeout(syncBack, 0));
+  addEventListener('forme:sheet', () => setTimeout(syncBack, 0));
   window.addEventListener('popstate', () => {
     if (NAV.skip) { NAV.skip--; return; }
     const fn = backTarget();

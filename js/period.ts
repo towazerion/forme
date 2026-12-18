@@ -1,4 +1,5 @@
 import { $, S, U, addDays, catalogOf, daysBetween, dk, esc, fmtDate, kg, norm, round1, save, weekStart } from './core.ts';
+import { mamaSoft, pregInfo } from './mama.ts';
 import { render } from './render.ts';
 import { e1rm, roundTo } from './session.ts';
 import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
@@ -33,6 +34,7 @@ export const inPeriod = (x) => !x.bw && x.w > 0 && x.prog !== 'manual' && BASE.i
 export function periodAt(today = dk()) {
   const p = S.settings.period;
   if (!p?.start || !S.settings.advanced) return null;
+  if (pregInfo(today) || mamaSoft(today)) return null;   // v0.9.89 : grossesse, post-partum : pas de blocs de force (charges gardées)
   const wi = Math.floor(daysBetween(p.start, weekStart(today)) / 7);
   if (wi < 0 || wi >= p.len) return null;
   const plan = PLAN[p.len], ph = plan[wi];

@@ -18,7 +18,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.9.89';
+export const APP_VERSION = '0.9.90';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -492,11 +492,15 @@ export function stagnation(name) {
   // et les séances douces ou courtes ne comptent pas ; les séries notées font foi quand elles existent
   const ss = [...S.sessions].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   const cut = ss.reduce((k, s, i) => (s.back || s.deload || s.recov ? i : k), -1);
-  const res = ss.slice(cut + 1).filter((s) => !s.soft && !s.short).flatMap((s) => s.results.filter((r) => norm(r.name) === norm(name) && r.outcome !== 'skip'));
+  // v0.9.89 : « Alléger et repartir » remet aussi le compteur de cet exercice à zéro (sinon la carte revient à chaque séance)
+  const reset = S.stuckReset?.[norm(name)] || '';
+  const res = ss.slice(cut + 1).filter((s) => !s.soft && !s.short && s.date > reset).flatMap((s) => s.results.filter((r) => norm(r.name) === norm(name) && r.outcome !== 'skip'));
   if (res.length < 5) return null;
+  // assistance (charge négative, ex. tractions assistées) : moins d'assistance = mieux, et plus de reps = mieux aussi
+  const sc = (w, reps) => (w < 0 ? (100 + w) * (1 + reps / 30) : (w || 1) * (1 + reps / 30));
   const score = (r) => {
-    if (r.log?.length) return Math.max(...r.log.map((l) => ((l.w ?? r.w) || 1) * (1 + (l.l != null ? Math.min(l.l, l.r) : l.reps || 0) / 30)));
-    const reps = r.outcome === 'fail' || r.outcome === 'easy' ? (r.actual ?? r.reps) : r.reps; return (r.w || 1) * (1 + reps / 30);
+    if (r.log?.length) return Math.max(...r.log.map((l) => sc((l.w ?? r.w) || 0, l.l != null ? Math.min(l.l, l.r) : l.reps || 0)));
+    const reps = r.outcome === 'fail' || r.outcome === 'easy' ? (r.actual ?? r.reps) : r.reps; return sc(r.w || 0, reps);
   };
   const before = Math.max(...res.slice(0, -4).map(score));
   const recent = Math.max(...res.slice(-4).map(score));

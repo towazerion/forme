@@ -3,7 +3,7 @@ import { sumPhotoHTML } from './amis.ts';
 import { S, UI, addDays, capacityOf, dk, esc, fmtDur, fmtMin, kg, metKcalNet, nextTemplate, round1, save, tplById, uid, weightStatus, z2 } from './core.ts';
 import { onlineAfterSession, onlineSumLine } from './friends.ts';
 import { backupCard, backupDue, glassSlot, lumi } from './home.ts';
-import { profileOf } from './plan.ts';
+import { profileOf, tplMinutes } from './plan.ts';
 import { render } from './render.ts';
 import { badgesWonHTML, confettiHTML, streak, streakAfter } from './session.ts';
 import { checkChallenges } from './social.ts';
@@ -135,7 +135,8 @@ export const isCardio = (t) => !!t?.cardio;
 /** Une séance qu'on peut lancer : un parcours cardio, ou au moins un exercice. */
 export const tplReady = (t) => !!t && (isCardio(t) || t.exercises.length > 0);
 /** Durée prévue d'une séance (minutes), muscu ou cardio. */
-export const tplDuration = (t) => (isCardio(t) ? stageMinutes(t.cardio.track, t.cardio.stage) : Math.round(t.exercises.reduce((m, x) => m + x.sets * ((x.rest || 90) + 45), 0) / 60));
+// v0.9.89 : même calcul que la construction du programme (installation de chaque exercice, échauffement)
+export const tplDuration = (t) => (isCardio(t) ? stageMinutes(t.cardio.track, t.cardio.stage) : tplMinutes(t.exercises));
 /** « Palier 3 / 14 ». */
 export const stageLabel = (c) => `palier ${clampStage(c.track, c.stage) + 1} / ${trackOf(c.track).stages.length}`;
 

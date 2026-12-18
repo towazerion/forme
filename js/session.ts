@@ -72,7 +72,7 @@ export function sessionView() {
         ${canSwap ? `<button class="plain swap" data-action="swap" data-i="${i}">${ic('swap')}Machine prise ? Remplacer</button>` : ''}
         ${!needW && bt !== 'none' ? platesHTML(it.w, bt) : ''}
         ${lastTxt ? `<div class="hint with-ic last">${ic('history')}<span>La dernière fois : ${lastTxt}</span></div>` : ''}
-        ${it.fails && !it.outcome ? '<div class="hint">Raté la dernière fois : si tu rates encore, l\'app allégera la charge.</div>' : ''}
+        ${it.fails && !it.outcome ? `<div class="hint">Raté la dernière fois : si tu rates encore, l'app ${it.w ? 'allégera la charge' : 'baissera les reps et te proposera une variante plus facile'}.</div>` : ''}
         ${warm ? `<div class="warm ${wd >= warm.length ? 'done' : ''}">
           <div class="warm-head">${ic('flame')}<b>Échauffement</b><span class="small muted">${wd >= warm.length ? 'fait, place aux séries' : 'touche chaque série faite · 1 min de repos'}</span></div>
           ${warm.map((x, k) => `<button class="warm-set ${k < wd ? 'on' : ''}" data-action="warm-set" data-i="${i}" data-k="${k}">
@@ -478,6 +478,8 @@ export function nextPrescription(it) {
       else p.reps = lo;
       p.fails = 0; p.kind = 'deload';
     }
+    // v0.9.89 · au poids du corps : au 2e échec, moins de reps cette fois et la variante plus facile proposée
+    else if (p.fails >= 2) { p.reps = Math.max(1, Math.min(it.actual ?? lo, lo) - 1); p.easier = variantOf(it.name, -1) || null; p.fails = 0; p.kind = 'deload'; }
     else p.kind = 'retry';
   }
   return p;
@@ -512,7 +514,7 @@ export function finishSession(light = false) {
   const gentle = cycleGentle(a.date);   // jour difficile noté : un échec ne fait pas baisser la charge (js/cycle.ts)
   const hold = mamaHold(a.date);        // grossesse : plus de charge en plus (js/mama.ts)
   if (a.reset) postOf().reset = true;
-  if (a.recov && S.care?.after > 0) S.care.after--;   // retour de maladie : une séance allégée de moins
+  if ((a.recov || a.back) && S.care?.after > 0) S.care.after = a.back ? 0 : S.care.after - 1;   // retour de maladie : une séance allégée de moins ; v0.9.89 : une reprise après coupure la remplace (pas d'allègement en double)
   const results = a.items.filter((it) => it.outcome).map((it) => {
     // v0.9.47 : hors mode avancé, la progression choisie (linéaire, manuelle) est ignorée mais gardée
     const p = nextPrescription({ ...it, prog: S.settings.advanced ? it.prog : undefined, soft: !!a.soft, dlw: !!a.deload || !!a.recov, gentle, hold, ...(it.pz ? { pw: periodNext(it) } : {}) });
@@ -535,7 +537,7 @@ export function finishSession(light = false) {
         reps: `${it.reps} → ${p.reps} reps`,
         max: `haut de fourchette : monte la charge`,
         range: `fourchette relevée : ${p.min}-${p.max} reps`,
-        deload: it.w < 0 ? `plus d'assistance : ${loadTxt(it.w, true)} → ${loadTxt(p.w, true)}` : `on allège : ${kg(it.w)} → ${kg(p.w)} ${U()}`,
+        deload: !it.w ? `moins de reps : ${it.reps} → ${p.reps}${p.easier ? ` · essaie ${p.easier}` : ''}` : it.w < 0 ? `plus d'assistance : ${loadTxt(it.w, true)} → ${loadTxt(p.w, true)}` : `on allège : ${kg(it.w)} → ${kg(p.w)} ${U()}`,
         retry: `on retente ${it.w ? `${kg(it.w)} ${U()}` : `${it.reps} reps`}`,
         soft: 'séance douce : inchangé',
         rest: 'semaine de décharge : charge d\'avant gardée',

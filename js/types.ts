@@ -204,4 +204,5 @@ export interface State {
   cycle: Cycle;
   onboarded: boolean;
   owner?: string;                                // compte auquel ces données appartiennent
+  stuckReset?: Record<string, string>;            // v0.9.89 : « Alléger et repartir » : date à partir de laquelle la stagnation se recompte
 }

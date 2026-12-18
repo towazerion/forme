@@ -1201,9 +1201,23 @@ test('chaque choix du démarrage change ce qu\'il doit (calories, séries, exerc
   expect(nut({ ...base, sex: 'f' }) < nut(base) && nut({ ...base, age: 55 }) < nut(base) && nut({ ...base, height: 165 }) < nut(base) && nut({ ...base, days: 6 }) > nut({ ...base, days: 2 }), true, 'sexe, âge, taille, jours → calories');
   expect(nut({ ...base, goal: 'fat' }, -1) > nut({ ...base, goal: 'fat' }, -2), true, 'rythme de poids → calories');
 });
+test('entraînement (v0.9.89) : Express en 20 min, assistance qui baisse = progrès, cycle coupé pendant la grossesse', () => {
+  const pr = T.buildProgram({ ...T.defaultProfile(), goal: 'strength', equip: 'gym', level: 'mid', days: 3, minutes: 75 });
+  const ex = pr.find((t) => t.emergency);
+  expect([T.tplDuration(ex) <= 22, ex.exercises.every((x) => x.rest <= 90)], [true, true], 'Express :');
+  const s0 = T.S.sessions, nm = 'Tractions assistées';
+  const ses = (d, w, r) => ({ id: 'a' + d, date: day(d), results: [{ name: nm, w, reps: r, outcome: 'done' }] });
+  T.S.sessions = [ses(16, -35, 8), ses(14, -35, 9), ses(12, -35, 10), ses(10, -30, 6), ses(8, -30, 7), ses(6, -30, 8), ses(4, -30, 9), ses(2, -30, 10)];
+  expect(T.stagnation(nm), null, 'assistance :');
+  T.S.sessions = [...Array(8)].map((_, i) => ses(16 - i * 2, 60, 10));
+  T.S.sessions = [...Array(8)].map((_, i) => ({ id: 'b' + i, date: day(16 - i * 2), results: [{ name: 'Squat barre', w: 60, reps: 10, outcome: 'done' }] }));
+  expect(!!T.stagnation('Squat barre'), true, 'stagne :');
+  T.S.stuckReset = { [T.norm('Squat barre')]: day(1) }; expect(T.stagnation('Squat barre'), null, 'après « Alléger » :');
+  delete T.S.stuckReset; T.S.sessions = s0;
+});
 test('programme : force = séries courtes sur les gros mouvements ; débutant = pas de mouvements difficiles', () => {
   const st = T.buildProgram({ ...T.defaultProfile(), goal: 'strength', equip: 'gym', level: 'adv', days: 4, minutes: 60 });
-  const all = st.flatMap((t) => t.exercises), hip = (x) => /hip thrust|glute|pont/i.test(x.name);
+  const all = st.filter((t) => !t.emergency).flatMap((t) => t.exercises), hip = (x) => /hip thrust|glute|pont/i.test(x.name);
   const comp = all.filter((x) => !x.bw && !hip(x) && T.catalogOf(x.name).equip !== 'd' && ['hpush', 'vpush', 'hpull', 'vpull', 'squat', 'hinge'].includes(T.catalogOf(x.name).pattern));
   expect(comp.every((x) => x.max === 6 && x.rest === 180), true, 'v0.9.70 : 4-6 reps et 3 min de repos :');
   expect(all.filter(hip).every((x) => x.max === 8), true, 'hip thrust en 6-8 :');
