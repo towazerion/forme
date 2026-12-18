@@ -1121,6 +1121,24 @@ test('poids : lecture selon le sens de l\'objectif (monter, descendre, rester st
   T.S.settings.plan = [{ date: day(30), kg: 80 }, { date: T.addDays(today, 150), kg: 74 }]; T.S.settings.kcalSince = day(20); T.S.settings.goal = 'fat';
   T.S.weights = [...Array(14)].map((_, i) => ({ date: day(13 - i), kg: 80 }));
   expect(T.nutritionAdvice()?.action, 'kcal-down');
+  // v0.9.88 : déjà au plancher → pas de bouton qui ferait passer dessous
+  const kc = T.S.settings.kcal; T.S.settings.profile = { ...T.defaultProfile(), sex: 'f', age: 30, height: 165, goal: 'fat', level: 'new' };
+  T.S.settings.kcal = 1250; const fl = T.nutritionAdvice();
+  expect([!fl?.action || fl.kcal >= 1200], [true], 'plancher :');
+  T.S.settings.kcal = kc;
+});
+test('calories : changer d\'objectif ne rejuge pas les jours passés (v0.9.88)', () => {
+  const k0 = T.S.settings.kcal, m0 = T.S.meals, l0 = T.S.settings.kcalLog, g0 = T.S.settings.goal;
+  T.S.settings.goal = 'fat'; T.S.settings.kcalLog = []; T.S.settings.kcal = 2000;
+  T.S.meals = { [day(2)]: [{ name: 'x', kcal: 1950 }] };
+  expect(T.foodStatus(day(2)), 'ok');
+  T.setKcal(2600);
+  expect([T.kcalBaseAt(day(2)), T.kcalBaseAt(today), T.foodStatus(day(2))], [2000, 2600, 'ok']);
+  T.setKcal(2400);   // deuxième changement le même jour : la veille garde 2000
+  expect([T.kcalBaseAt(day(1)), T.S.settings.kcal], [2000, 2400]);
+  // en sèche, 90 % de l'objectif est un bon jour
+  T.S.meals[day(3)] = [{ name: 'y', kcal: 1820 }]; expect(T.foodStatus(day(3)), 'ok');
+  T.S.settings.kcal = k0; T.S.meals = m0; T.S.settings.kcalLog = l0; T.S.settings.goal = g0;
 });
 test('emblèmes : une image par rang, sans chevrons de niveau (écrit dans le libellé)', () => {
   expect([T.emblemSrc(0), T.emblemSrc(5), T.emblemSrc(9)], ['icons/rangs/bronze.webp', 'icons/rangs/elite.webp', 'icons/rangs/bronze.webp']);
@@ -1223,7 +1241,13 @@ test('calories : zone conseillée, zone avec avertissement, butée qui bloque (v
   expect([t1.zone, t1.capped, t1.minor, t1.kcal > soft.kcal, t1.kcal >= Math.round(t1.bmr * 1.1)], ['max', true, true, true, true], 'mineur, sèche :');
   const tm = T.nutritionFor({ ...m, age: 16 }, 70, 3);
   expect([tm.zone, tm.kcal <= tm.tdee + 500], ['max', true], 'mineur, prise de masse :');
-  expect(T.nutritionFor({ ...f, age: 16 }, 70, -1).zone, 'ok', 'mineur, rythme raisonnable :');
+  expect(T.nutritionFor({ ...f, age: 16 }, 85, -1).zone, 'ok', 'mineur en surpoids, rythme raisonnable :');
+  // v0.9.88 : mineur de poids normal ou adulte en sous-poids : pas de déficit, objectif de poids jamais sous un IMC de 18,5
+  const tn = T.nutritionFor({ ...f, age: 16 }, 70, -1), uw = { ...T.defaultProfile(), sex: 'f', age: 25, height: 165, goal: 'fat', level: 'new' };
+  const un = T.nutritionFor(uw, 48, null), ug = T.weightGoalFor(uw, 48, 6), ng = T.weightGoalFor(uw, 52, 6);
+  expect([tn.under, tn.kcal >= tn.tdee - 50, un.under, un.kcal >= un.tdee - 50, ug.kg, ng.kg >= 50.3], [true, true, true, true, 48, true], 'sous-poids :');
+  // sans taille, 150 kg : protéines comptées sur 90 kg au plus
+  expect(T.nutritionFor({ ...T.defaultProfile(), sex: 'm', age: 40, height: null, goal: 'fat' }, 150, null).protein <= 200, true, 'sans taille :');
   // démarrage : le bouton qui irait au-delà est grisé, l'appuyer ne bouge pas l'objectif
   T.UI.obP = { ...T.obDraft(), goal: 'fat', sex: 'm', age: 25, height: 178, weight: 70, months: 3, goalKg: 70 };
   for (let i = 0; i < 80; i++) T.ACTIONS['ob-goalkg']({ dataset: { d: '-0.5' } });

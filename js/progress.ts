@@ -5,9 +5,9 @@ import { $, S, U, UI, addDays, avg7, daysBetween, dk, esc, fmtDate, fmtMin, food
 import { PHASES, cycleDay, cycleTracks, cycleUsual, cycleWater } from './cycle.ts';
 import { demoSvg } from './demo.ts';
 import { glassSlot } from './home.ts';
-import { cueOf } from './plan.ts';
 import { levelCard } from './level.ts';
 import { mamaGainNote } from './mama.ts';
+import { cueOf } from './plan.ts';
 import { pauseCap, pauseOn, perWeekOf, weekLog } from './rank.ts';
 import { chart, render } from './render.ts';
 import { bestE1rm, bestWeight, e1rm, loadTxt, memoOf, recoveryCard, repsOf, sideGap } from './session.ts';
@@ -343,7 +343,8 @@ export function weightChart(id) {
   const today = dk();
   const W = weightStatus();
   const start = S.weights.length ? S.weights.reduce((m, w) => (w.date < m ? w.date : m), today) : today;
-  const end = [addDays(today, 30), W.final?.date || today].sort()[0] < start ? today : [addDays(today, 30), W.final?.date || today].sort()[0];   // plan fini : jusqu'à aujourd'hui
+  // v0.9.88 : jusqu'à la fin du plan (au plus dans 30 jours), jamais avant aujourd'hui : un plan fini n'efface pas les dernières pesées
+  const fin = [addDays(today, 30), W.final?.date || today].sort()[0], end = fin < today ? today : fin;
   const days = [...Array(daysBetween(start, end) + 1)].map((_, i) => addDays(start, i));
   chart(id, {
     labels: days.map((d) => fmtDate(d, { day: 'numeric', month: 'numeric' })),

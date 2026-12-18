@@ -1,5 +1,5 @@
 import { cardioKcalAvg, cardioPlan, cardioSplit, cardioTemplate, interleave } from './cardio.ts';
-import { CATALOG, E, EQUIP_SETS, JOINT, S, addDays, barOf, barW, capacityOf, catalogOf, daysBetween, dk, fold, fromKg, groupOf, incU, setPerWeek, lvOf, metKcalNet, norm, round1, uid, weekStart, weightStatus } from './core.ts';
+import { CATALOG, E, EQUIP_SETS, JOINT, S, addDays, barOf, barW, capacityOf, catalogOf, daysBetween, dk, fold, fromKg, groupOf, incU, lvOf, metKcalNet, norm, round1, setKcal, setPerWeek, uid, weekStart, weightStatus } from './core.ts';
 import { cycleRedFlag } from './cycle.ts';
 import { levelState } from './level.ts';
 import { roundTo } from './session.ts';
@@ -29,7 +29,9 @@ export const EQUIPS = { gym: { name: 'Salle de sport', sub: 'machines, poulies, 
 
 /** Profil par défaut (tout est modifiable dans Profil). */
 export const defaultProfile = () => ({ goal: 'muscle', sex: null, age: null, height: null, level: 'new', equip: 'gym', days: 3, minutes: 45, daily: 'sit', cardio: 'none', cardioAct: 'walk', cardioLv: 0, cardioDays: 1 });
-export const profileOf = () => ({ ...defaultProfile(), days: Math.min(6, Math.max(2, S.settings.perWeek || 3)), ...(S.settings.profile || {}), goal: S.settings.goal || S.settings.profile?.goal || 'muscle' });
+/** v0.9.88 · l'âge vieillit : âge donné + années écoulées depuis qu'on l'a donné (ageAt). */
+export const ageNow = (pr) => (pr?.age == null ? pr?.age : pr.age + ((pr.ageAt || pr.builtAt) ? Math.max(0, Math.floor(daysBetween(pr.ageAt || pr.builtAt, dk()) / 365.25)) : 0));
+export const profileOf = () => { const pr = S.settings.profile || {}; return { ...defaultProfile(), days: Math.min(6, Math.max(2, S.settings.perWeek || 3)), ...pr, age: ageNow(pr), goal: S.settings.goal || pr.goal || 'muscle' }; };
 
 /* ---------- Nutrition : dépense estimée, calories cibles, protéines ----------
    Dépense = métabolisme de base (Mifflin-St Jeor) × activité de la journée (DAILY), + la dépense des séances
@@ -73,6 +75,9 @@ export function trainingKcal(p, weight, tpls = null) {
       les planchers de 1 200 / 1 500 kcal restent. Au-delà de ~1 kg par semaine, c'est l'affaire d'un suivi médical. */
 export const bmiOf = (p, weight) => (p?.height && weight ? weight / (p.height / 100) ** 2 : null);
 export const isObese = (p, weight) => (bmiOf(p, weight) || 0) >= 30;
+/** v0.9.88 · Pas de perte de poids proposée en sous-poids (IMC < 18,5), ni avant 18 ans hors surpoids (IMC < 25). */
+export const noDeficit = (p, weight) => { const i = bmiOf(p, weight); return i != null && (i < 18.5 || (isMinor(p) && i < 25)); };
+export const minHealthyKg = (p) => (p?.height ? round1(18.5 * (p.height / 100) ** 2) : null);
 export const KCAL = { def: 750, surMin: 150, sur: 500 };
 export const KCAL_HARD = {
   new: { def: 1250, bmr: 0.85, f: 1200, m: 1500, sur: 1250 },
@@ -98,7 +103,9 @@ export function nutritionFor(p, weight, rate = null, tpls = null) {
   const g = GOALS[p.goal] || GOALS.muscle;
   const b = bmr(p, weight), pal = (DAILY[p.daily] || DAILY.sit).pal, train = trainingKcal(p, weight, tpls);
   // sans âge ni taille : repère d'entretien par kilo (~ 31 kcal/kg pour une vie assise), ajusté à l'activité
-  const tdee = (b ? b * pal : weight * 31 * pal / DAILY.sit.pal) + train;
+  // v0.9.88 : sans taille, au-delà de 100 kg le repère par kilo surestime (le gras dépense peu) : ~15 kcal par kilo en plus
+  const perKg = weight <= 100 ? weight * 31 : 3100 + (weight - 100) * 15;
+  const tdee = (b ? b * pal : perKg * pal / DAILY.sit.pal) + train;
   let kcal = tdee * (1 + g.kcal);
   if (rate != null && g.dir !== 0) {
     // perdre : ~7 700 kcal par kilo de gras · prendre : ~350 kcal par jour pour 1 kg par mois (muscle et un peu de gras)
@@ -107,18 +114,20 @@ export function nutritionFor(p, weight, rate = null, tpls = null) {
   }
   // 3 mois sans règles (v0.9.29) : signe possible d'énergie insuffisante (REDs) ; Forme ne propose plus de déficit
   const red = g.dir < 0 && p.sex !== 'm' && typeof cycleRedFlag === 'function' && cycleRedFlag();
+  const under = g.dir < 0 && !red && noDeficit(p, weight);
   const B0 = kcalBounds(g.dir, tdee, b, p.sex, p.level, isMinor(p), isObese(p, weight) ? weight : 0);
-  const B = red ? { soft: { lo: tdee, hi: Infinity }, hard: { lo: tdee, hi: Infinity } } : B0, lim = rate != null && g.dir !== 0 ? B.hard : B.soft;
+  const B = red || under ? { soft: { lo: tdee, hi: Infinity }, hard: { lo: tdee, hi: Infinity } } : B0, lim = rate != null && g.dir !== 0 ? B.hard : B.soft;
   const raw = kcal, capped = lim === B.hard && (g.dir < 0 ? raw < B.hard.lo - 25 : raw > B.hard.hi + 25);   // seul le côté risqué bloque
   kcal = Math.min(Math.max(kcal, lim.lo), lim.hi);
   kcal = roundTo(kcal, 50);
   if (kcal < lim.lo) kcal += 50;                              // l'arrondi ne doit pas passer sous le plancher
   if (kcal > lim.hi) kcal -= 50;
-  const atMax = (red || lim === B.hard) && (g.dir < 0 ? kcal < B.hard.lo + 50 : kcal > B.hard.hi - 50);
+  const atMax = (red || under || lim === B.hard) && (g.dir < 0 ? kcal < B.hard.lo + 50 : kcal > B.hard.hi - 50);
   const zone = g.dir === 0 ? 'ok' : atMax ? 'max' : (g.dir < 0 ? kcal < B.soft.lo - 25 : kcal > B.soft.hi + 25) ? 'warn' : 'ok';
   // v0.9.70 : en forte corpulence (IMC ≥ 30), les protéines se calculent sur le poids d'un IMC de 25 (≈ la masse maigre à nourrir)
-  const protKg = isObese(p, weight) ? Math.min(weight, 25 * (p.height / 100) ** 2) : weight;
-  return { kcal, protein: roundTo(protKg * g.prot, 5), tdee: Math.round(tdee), bmr: b ? Math.round(b) : null, train, pal, zone, capped, dir: g.dir, red, minor: isMinor(p), obese: isObese(p, weight),
+  // sans taille, on ne sait pas : au plus 90 kg comptés (330 g de protéines pour 150 kg n'a pas de sens)
+  const protKg = isObese(p, weight) ? Math.min(weight, 25 * (p.height / 100) ** 2) : p.height ? weight : Math.min(weight, 90);
+  return { kcal, protein: roundTo(protKg * g.prot, 5), tdee: Math.round(tdee), bmr: b ? Math.round(b) : null, train, pal, zone, capped, dir: g.dir, red, under, minor: isMinor(p), obese: isObese(p, weight),
     lo: Math.ceil(B.hard.lo / 50) * 50, hi: B.hard.hi === Infinity ? null : Math.floor(B.hard.hi / 50) * 50 };
 }
 /** Objectif de poids proposé : rythme réaliste selon l'objectif, le niveau, l'âge et le sexe, sur « months » mois. */
@@ -131,6 +140,10 @@ export function weightGoalFor(p, weight, months = 6) {
     if (p.sex === 'f') rate *= 0.6;
   }
   if (g.dir < 0) rate = Math.max(rate, -weight * 0.005 * 4.33);   // au plus ~0,5 % du poids par semaine (le muscle reste)
+  // v0.9.88 : jamais sous un IMC de 18,5 ; en sous-poids (ou mineur hors surpoids), pas de perte du tout
+  const floor = minHealthyKg(p);
+  if (g.dir < 0 && noDeficit(p, weight)) rate = 0;
+  else if (g.dir < 0 && floor && weight + rate * months < floor) rate = Math.min(0, (floor - weight) / months);
   return { kg: round1(weight + rate * months), months, rate: round1(rate) };
 }
 /** Le calcul en une phrase : « 1 690 au repos × 1,4 (journée assise) + 105 pour tes séances = 2 475 ; +275 pour prendre du muscle ». */
@@ -478,17 +491,20 @@ export function suggestWeight(name, p = profileOf(), bodyweight = weightStatus()
 /** Applique un profil complet : programme, nutrition, objectif de poids, pesée du jour. */
 export function applyPlan(p, weight, goalKg, months, { keepProgram = false } = {}) {
   const k = dk();
-  S.settings.profile = { goal: p.goal, sex: p.sex, age: p.age, height: p.height, level: p.level, equip: p.equip, days: p.days, minutes: p.minutes, daily: p.daily || 'sit',
+  const prev = S.settings.profile || {};
+  S.settings.profile = { goal: p.goal, sex: p.sex, age: p.age, ageAt: p.age !== ageNow(prev) || !(prev.ageAt || prev.builtAt) ? k : prev.ageAt || prev.builtAt, height: p.height, level: p.level, equip: p.equip, days: p.days, minutes: p.minutes, daily: p.daily || 'sit',
     cardio: p.cardio || 'none', cardioAct: p.cardioAct || 'walk', cardioLv: p.cardioLv ?? 0, cardioDays: p.cardioDays || 1, builtAt: k,
     // date du dernier changement de niveau (le passage automatique attend 8 semaines après)
     levelSince: S.settings.profile?.level && S.settings.profile.level !== p.level ? k : S.settings.profile?.levelSince };
   S.settings.goal = p.goal;
   setPerWeek(Math.min(7, p.days + (p.cardio === 'add' ? cardioSplit(p).cardio : 0)));
   if (weight) {
-    S.weights = S.weights.filter((w) => w.date !== k).concat({ date: k, kg: weight });
+    // v0.9.88 : pas de fausse pesée du jour quand on refait son programme sans changer le poids (sauf dernière pesée de plus de 7 jours)
+    const last = [...S.weights].sort((a, b) => a.date.localeCompare(b.date)).pop();
+    if (!last || Math.abs(last.kg - weight) >= 0.05 || daysBetween(last.date, k) > 7) S.weights = S.weights.filter((w) => w.date !== k).concat({ date: k, kg: weight });
     const target = goalKg || weightGoalFor(p, weight, months).kg;
     const n = nutritionFor(p, weight, round1((target - weight) / (months || 6)), keepProgram ? S.templates : null);
-    S.settings.kcal = n.kcal; S.settings.protein = n.protein; S.settings.kcalSince = k;
+    setKcal(n.kcal); S.settings.protein = n.protein; S.settings.kcalSince = k;
     const end = addDays(k, Math.round((months || 6) * 30.4));
     S.settings.plan = [{ date: k, kg: weight }, { date: end, kg: target }];
   }

@@ -1,7 +1,7 @@
 import { tplReady } from './cardio.ts';
 import { cycleRedFlag, cycleWater } from './cycle.ts';
 import { mamaKcal, pregGain } from './mama.ts';
-import { cueOf, profileOf } from './plan.ts';
+import { advisedNutrition, cueOf, profileOf } from './plan.ts';
 import { roundTo } from './session.ts';
 import { backupSoon } from './sync.ts';
 import { IC, ic, showSheet, toast } from './ui.ts';
@@ -18,7 +18,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.9.87';
+export const APP_VERSION = '0.9.88';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -512,6 +512,21 @@ export function setPerWeek(n) {
   if (S.sessions.some((s) => s.date <= until) && !(log.length && log[log.length - 1].until >= until)) log.push({ until, n: old });
   S.settings.perWeek = nv;
 }
+/** v0.9.88 · change l'objectif de calories sans rejuger le passé : les jours d'avant gardent l'objectif d'alors
+    (kcalLog : [{ until: dernier jour, kcal }], du plus ancien au plus récent). */
+export function setKcal(v) {
+  const old = +S.settings.kcal || 2000, nv = Math.max(800, Math.round(+v) || old);
+  S.settings.kcalSince = dk();
+  if (old === nv) return;
+  const until = addDays(dk(), -1), log = S.settings.kcalLog || (S.settings.kcalLog = []);
+  if (Object.keys(S.meals || {}).some((d) => d <= until) || Object.keys(S.food || {}).some((d) => d <= until)) {
+    if (log.length && log[log.length - 1].until >= until) log[log.length - 1] = { until, kcal: log[log.length - 1].kcal };   // déjà changé aujourd'hui : la veille garde l'objectif d'hier
+    else log.push({ until, kcal: old });
+    if (log.length > 60) log.splice(0, log.length - 60);
+  }
+  S.settings.kcal = nv;
+}
+export const kcalBaseAt = (d) => +((S.settings.kcalLog || []).find((e) => e.until >= d)?.kcal ?? S.settings.kcal) || 2000;
 /** Objectif de la semaine qui commence le jour ws. */
 export const perWeekAt = (ws) => Math.min(7, Math.max(1, +((S.settings.perWeekLog || []).find((e) => e.until >= ws)?.n ?? S.settings.perWeek) || 3));
 
@@ -951,7 +966,7 @@ export function sportKcal(sport, minutes, intensity = 'mid', bodyKg = weightStat
 }
 export const metKcalNet = (met, bodyKg, minutes) => Math.max(0, Math.round((met - 1) * bodyKg * minutes / 60));
 /** Objectif de calories d'un jour : la base + ce que les activités en plus ont brûlé. */
-export const kcalGoalOf = (d) => (typeof mamaKcal === 'function' ? mamaKcal(d) ?? S.settings.kcal : S.settings.kcal) + actKcalOf(d);   // grossesse, allaitement : js/mama.ts
+export const kcalGoalOf = (d) => (typeof mamaKcal === 'function' ? mamaKcal(d) ?? kcalBaseAt(d) : kcalBaseAt(d)) + actKcalOf(d);   // grossesse, allaitement : js/mama.ts
 
 /** v0.9.82 · en sèche ou en maintien, dépasser l'objectif de plus de 10 % n'est pas « atteint » (grossesse et allaitement à part). */
 export const foodOver = (d) => ['fat', 'fit'].includes(S.settings.goal) && !(typeof mamaKcal === 'function' && mamaKcal(d) != null)
@@ -963,6 +978,8 @@ export function foodStatus(d) {
   const r = kcalOf(d) / kcalGoalOf(d);
   if (foodOver(d)) return 'mid';
   if (r >= 1) return 'ok';
+  // v0.9.88 : en sèche ou en maintien, 90 à 110 % de l'objectif est un bon jour (manger un peu moins n'est pas un écart)
+  if (r >= 0.9 && ['fat', 'fit'].includes(S.settings.goal) && !(typeof mamaKcal === 'function' && mamaKcal(d) != null)) return 'ok';
   if (r >= 0.85) return 'mid';
   return d < dk() ? 'no' : null;
 }
@@ -1001,18 +1018,27 @@ export function nutritionAdvice(base = nutritionAdviceBase) {
 export function nutritionAdviceBase() {
   const W = weightStatus(), F = foodWeek(), st = S.settings;
   const settled = daysBetween(st.kcalSince || '2000-01-01', dk()) >= 14;
-  const up = { action: 'kcal-up', label: `Passer à ${st.kcal + 200} kcal` }, down = { action: 'kcal-down', label: `Passer à ${st.kcal - 150} kcal` };
+  // v0.9.88 : le conseil ne propose jamais de passer la butée (plancher, zone d'un mineur, sous-poids)
+  const A: any = typeof advisedNutrition === 'function' ? advisedNutrition() : null;
+  const lo = A ? (A.minor || A.under || A.red ? Math.max(A.lo || 0, A.under || A.red ? A.tdee - 25 : 0) : A.lo || 0) : 0, hi = A?.hi ?? Infinity;
+  const upTo = Math.min(st.kcal + 200, hi), downTo = Math.max(st.kcal - 150, Math.ceil(lo / 50) * 50);
+  const up = upTo > st.kcal ? { action: 'kcal-up', label: `Passer à ${upTo} kcal`, kcal: upTo } : {}, down = downTo < st.kcal ? { action: 'kcal-down', label: `Passer à ${downTo} kcal`, kcal: downTo } : {};
+  const atFloor = !('action' in down), atTop = !('action' in up);
   if (W.dir > 0) {   // le poids doit monter
     if (W.behind) {
       if (F.logged >= 4 && F.ok < 5) return { tone: 'warn', text: `Tu es sous la courbe, mais tu n'as atteint tes ${st.kcal} kcal que ${F.ok} jour${F.ok > 1 ? 's' : ''} sur 7. Avant d'augmenter, vise la régularité.` };
-      if (settled) return { tone: 'warn', text: `Sous la courbe depuis 2 semaines malgré tes calories : passe à ${st.kcal + 200} kcal. Par exemple un grand verre de lait entier et 40 g de flocons d'avoine en plus.`, ...up };
+      if (settled && atTop) return { tone: 'info', text: 'Sous la courbe depuis 2 semaines, mais tes calories sont déjà au maximum conseillé : allonge plutôt la durée de ton objectif.' };
+      if (settled) return { tone: 'warn', text: `Sous la courbe depuis 2 semaines malgré tes calories : passe à ${upTo} kcal. Par exemple un grand verre de lait entier et 40 g de flocons d'avoine en plus.`, ...up };
     }
-    if (W.ahead && settled) return { tone: 'info', text: `Tu prends un peu vite, ce qui ajoute surtout du gras : passe à ${st.kcal - 150} kcal.`, ...down };
+    if (W.ahead && settled && !atFloor) return { tone: 'info', text: `Tu prends un peu vite, ce qui ajoute surtout du gras : passe à ${downTo} kcal.`, ...down };
   } else if (W.dir < 0) {   // le poids doit descendre
-    if (W.behind && settled) return { tone: 'warn', text: `Le poids ne descend pas comme prévu depuis 2 semaines : passe à ${st.kcal - 150} kcal, en gardant les protéines.`, ...down };
-    if (W.ahead && settled) return { tone: 'info', text: `Tu perds plus vite que prévu : au-delà, tu perds aussi du muscle. Remonte à ${st.kcal + 200} kcal.`, ...up };
+    if (W.behind && F.logged >= 4 && F.ok < 5) return { tone: 'warn', text: `Le poids ne descend pas comme prévu, mais tu n'as tenu tes ${st.kcal} kcal que ${F.ok} jour${F.ok > 1 ? 's' : ''} sur 7. Avant de baisser, vise la régularité.` };
+    if (W.behind && settled && atFloor) return { tone: 'info', text: 'Le poids ne descend pas comme prévu, mais tes calories sont déjà au plus bas conseillé : bouge un peu plus (marche) ou allonge la durée de ton objectif.' };
+    if (W.behind && settled) return { tone: 'warn', text: `Le poids ne descend pas comme prévu depuis 2 semaines : passe à ${downTo} kcal, en gardant les protéines.`, ...down };
+    if (W.ahead && settled && !atTop) return { tone: 'info', text: `Tu perds plus vite que prévu : au-delà, tu perds aussi du muscle. Remonte à ${upTo} kcal.`, ...up };
   } else if (W.drift && settled) {
-    return W.gap > 0 ? { tone: 'info', text: `Le poids monte doucement : passe à ${st.kcal - 150} kcal pour rester stable.`, ...down } : { tone: 'info', text: `Le poids descend doucement : passe à ${st.kcal + 200} kcal pour rester stable.`, ...up };
+    if (W.gap > 0 ? atFloor : atTop) return null;
+    return W.gap > 0 ? { tone: 'info', text: `Le poids monte doucement : passe à ${downTo} kcal pour rester stable.`, ...down } : { tone: 'info', text: `Le poids descend doucement : passe à ${upTo} kcal pour rester stable.`, ...up };
   }
   return null;
 }

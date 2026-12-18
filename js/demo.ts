@@ -1,10 +1,10 @@
+import { catalogOf, esc } from './core.ts';
 /* Forme · demo.ts : petites démos animées des exercices (v0.9.73).
    Une silhouette en traits, vue de profil, qui va et vient entre la position de départ et celle d'arrivée.
    Une démo par type de mouvement (≈ 15), choisie d'après le catalogue : schéma (squat, tirage…) et, pour
    l'isolation, le muscle travaillé. Pas d'image à télécharger : tout est dessiné ici, en SVG.
    Mouvement réduit demandé par le téléphone : la silhouette reste immobile (position d'arrivée).
    Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
-import { catalogOf, esc } from './core.ts';
 
 type P = [number, number];
 /** h tête · n cou · p hanche · k genou · f pied · k2/f2 l'autre jambe · e coude · w main (repère 120 × 120, sol à y = 116). */

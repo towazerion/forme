@@ -1,4 +1,4 @@
-import { $, CATALOG, EQUIP_SETS, JOINT, S, SWAP_RESET, UI, capacityOf, lvOf, addDays, bodySvg, catalogOf, daysBetween, dk, esc, exerciseSetup, fmtDate, fold, groupOf, norm, save } from './core.ts';
+import { $, CATALOG, EQUIP_SETS, JOINT, S, SWAP_RESET, UI, addDays, bodySvg, capacityOf, catalogOf, daysBetween, dk, esc, exerciseSetup, fmtDate, fold, groupOf, lvOf, norm, save } from './core.ts';
 import { cueOf, profileOf } from './plan.ts';
 import { pauseSet } from './rank.ts';
 import { render } from './render.ts';

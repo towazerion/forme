@@ -1,11 +1,11 @@
 import { AV_COLORS, FRIEND_WEEKS, avatar, myWeeks, weeksOf } from './amis.ts';
-import { cloudCache, cloudCreateGuild, cloudInvitePreview, cloudGuildCode, cloudGuildColor, cloudJoinGuild, cloudKick, cloudLeaveGuild, cloudMsg, cloudOn, cloudPut, cloudRenameGuild, cloudReport, cloudRpc, cloudState, cloudUser } from './cloud.ts';
+import { cloudCache, cloudCreateGuild, cloudGuildCode, cloudGuildColor, cloudInvitePreview, cloudJoinGuild, cloudKick, cloudLeaveGuild, cloudMsg, cloudOn, cloudPut, cloudRenameGuild, cloudReport, cloudRpc, cloudState, cloudUser } from './cloud.ts';
 import { $, S, UI, addDays, daysBetween, dk, esc, fmtDate, kg, round1, weekStart } from './core.ts';
 import { agoTxt, busy, isFriendCode, nameOf, onlineSync, openSignIn } from './friends.ts';
 import { go } from './main.ts';
 import { countedActDays } from './rank.ts';
 import { render } from './render.ts';
-import { appUrl, chGoal, feedNums, chVal, challengeTitle, challengeValue, monthSpan, myName, openShareLink, pickChallenge, social } from './social.ts';
+import { appUrl, chGoal, chVal, challengeTitle, challengeValue, feedNums, monthSpan, myName, openShareLink, pickChallenge, social } from './social.ts';
 import { buzz, closeSheet, ic, openChoices, showSheet, toast } from './ui.ts';
 /* Forme · clubs.ts : les clubs privés, sur invitation (onglet Amis › Clubs).
    · Un club = ta bande (la salle, les collègues, la famille) : 30 membres au plus, 5 clubs par personne.

@@ -1,10 +1,10 @@
+import { sumPhotoHTML } from './amis.ts';
 import { cardioGroups, cardioSummaryView, cardioView, isCardio, startCardio } from './cardio.ts';
 import { careAdjust, careHint, careNote, recovLeft } from './care.ts';
-import { $, MUSCLES, S, U, UI, addDays, nearDumbbells, catalogOf, barOf, barW, bodySvg, daysBetween, dk, esc, fmtDate, fold, fromKg, groupOf, kg, muscleBadge, nearLoads, newExercise, nextTemplate, norm, plateTxt, platesFor, platesHTML, round1, round2, save, stagnation, tplById, uid, variantOf, warmupSets, weekStart } from './core.ts';
+import { $, MUSCLES, S, U, UI, addDays, barOf, barW, bodySvg, catalogOf, daysBetween, dk, esc, fmtDate, fold, fromKg, groupOf, kg, muscleBadge, nearDumbbells, nearLoads, newExercise, nextTemplate, norm, plateTxt, platesFor, platesHTML, round1, round2, save, stagnation, tplById, uid, variantOf, warmupSets, weekStart } from './core.ts';
 import { cycleGentle } from './cycle.ts';
 import { postMoment } from './feedlife.ts';
 import { SHORT_N } from './feel.ts';
-import { sumPhotoHTML } from './amis.ts';
 import { onlineAfterSession, onlineSumLine } from './friends.ts';
 import { backupCard, backupDue, glassSlot, lumi } from './home.ts';
 import { LV_NAMES, levelBest, levelForFriends, levelGainHTML, levelKeep, levelState, onlineLevel } from './level.ts';

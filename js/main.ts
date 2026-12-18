@@ -5,7 +5,7 @@ import { ACTIONS_CARDS, cardChange, openCard } from './cards.ts';
 import { ACTIONS_CARE } from './care.ts';
 import { CLOUD, CloudError, cloudMsg, cloudOn, cloudPushScores, cloudPushSummary, cloudState, cloudUser, resetOnline } from './cloud.ts';
 import { ACTIONS_CLUBS } from './clubs.ts';
-import { $, APP_VERSION, CATALOG, E, KEY, MODELS, PLATES, round2, openCustomEx, saveCustomEx, nextTemplate, PLATES_LB, RESTORED, S, SWAP_RESET, setPerWeek, U, UI, actsOf, addDays, capacityOf, convertLoads, daysBetween, defaults, dk, esc, exListHTML, exerciseSetup, fday, fmtDate, foodStatus, forgetLocal, gear, hydrate, groupOf, kg, mealsOf, muscleBadge, newExercise, norm, num, openExPicker, openGear, openPlates, platesList, round1, save, setS, tplById, uid, variantOf, weightStatus } from './core.ts';
+import { $, APP_VERSION, CATALOG, E, KEY, MODELS, PLATES, PLATES_LB, RESTORED, S, SWAP_RESET, U, UI, actsOf, addDays, capacityOf, convertLoads, daysBetween, defaults, dk, esc, exListHTML, exerciseSetup, fday, fmtDate, foodStatus, forgetLocal, gear, groupOf, hydrate, kg, mealsOf, muscleBadge, newExercise, nextTemplate, norm, num, nutritionAdvice, openCustomEx, openExPicker, openGear, openPlates, platesList, round1, round2, save, saveCustomEx, setKcal, setPerWeek, setS, tplById, uid, variantOf, weightStatus } from './core.ts';
 import { ACTIONS_CYCLE, CY, cyPeriods, cyc } from './cycle.ts';
 import { errorsBoot } from './errors.ts';
 import { ACTIONS_FEEDLIFE, findPost, refreshPost } from './feedlife.ts';
@@ -23,7 +23,7 @@ import { PDB, PHOTOS, compressPhoto, loadPhotos, openExSheet, openMeasures, open
 import { ACTIONS_PUBLIC } from './public.ts';
 import { pauseOn, pauseSet } from './rank.ts';
 import { countUp, render } from './render.ts';
-import { CELEB, chainOf, closeCeleb, finishSession, groupsTxt, sessionEnough, levelAfter, logOutcome, openMemo, openSetEdit, recovery, roundTo, sessionItem, setEditHTML, setWeight, takeSuggested, startFree, startSession, streak, streakAfter, tplFatigue, uniOf } from './session.ts';
+import { CELEB, chainOf, closeCeleb, finishSession, groupsTxt, levelAfter, logOutcome, openMemo, openSetEdit, recovery, roundTo, sessionEnough, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, takeSuggested, tplFatigue, uniOf } from './session.ts';
 import { downloadReminders, remindCfg, xSummary } from './settings.ts';
 import { shareSend, shareSession } from './share.ts';
 import { ACTIONS_SOCIAL, handleIncoming, incomingFromUrl, social } from './social.ts';
@@ -68,6 +68,7 @@ export const obProfile = (d) => ({ goal: d.goal, sex: d.sex, age: d.age, height:
 export function obChoice(key, val, cur, html) { return `<button class="ob-choice ${cur === val ? 'on' : ''}" data-action="ob-set" data-k="${key}" data-v="${esc(val)}">${html}${cur === val ? `<span class="ob-tick">${ic('check')}</span>` : ''}</button>`; }
 /** À la butée des calories : rappeler qu'on peut toujours régler ses calories à la main (Profil › Mon plan, sans limite). */
 export function manualHint(n) {
+  if (n.under) return 'Un médecin ou un diététicien te conseille autre chose ? Tes calories se règlent à la main dans Profil.';
   if (n.red) return 'Ton médecin te conseille autre chose ? Tu peux régler tes calories à la main dans Profil.';
   if (n.minor) return 'Un médecin ou un diététicien te conseille autre chose ? Tes calories se règlent à la main dans Profil.';
   if (n.dir > 0) return 'Besoin de plus (métier physique, sport intense) ? Tu peux régler tes calories à la main dans Profil.';
@@ -138,7 +139,7 @@ export function obStepHTML(step, d) {
   const stuck = (dl) => !!w && g.dir !== 0 && Math.abs(round1(d.goalKg + dl) - w) > Math.abs(d.goalKg - w) && nutritionFor(pf, w, round1((round1(d.goalKg + dl) - w) / d.months)).capped;
   const bump = d.bump; d.bump = 0;
   const limTxt = !n || n.zone === 'ok' ? '' : n.zone === 'max'
-    ? `<p class="ob-limit max">${ic('lock')}<span><b>Limite atteinte.</b> ${n.red ? `Pas de règles depuis plus de 3 mois : ça peut venir d'un manque d'énergie. Forme ne propose pas de déficit tant que c'est le cas, et t'invite à en parler à un médecin.` : n.minor ? `Avant 18 ans, Forme reste dans la zone conseillée : ton corps grandit encore et a besoin de cette énergie.` : n.dir < 0 ? `Forme ne descend pas sous ${n.lo.toLocaleString('fr-FR')} kcal par jour : ${n.obese ? 'perdre plus d\'environ 1 kg par semaine se fait avec un suivi médical.' : 'en dessous, tu perdrais surtout du muscle et de l\'énergie.'}` : `Forme ne va pas au-delà de ${n.hi.toLocaleString('fr-FR')} kcal par jour : au-delà, c'est surtout du gras.`}${n.capped ? ` À ce rythme, l'objectif ne sera pas atteint en ${d.months} mois : allonge la durée ou rapproche l'objectif.` : ''}
+    ? `<p class="ob-limit max">${ic('lock')}<span><b>Limite atteinte.</b> ${n.under ? `Ton poids est déjà ${n.minor ? 'dans la zone de ton âge' : 'bas pour ta taille'} : Forme ne propose pas de perte de poids. Construis plutôt du muscle, à calories stables ou en légère hausse.` : n.red ? `Pas de règles depuis plus de 3 mois : ça peut venir d'un manque d'énergie. Forme ne propose pas de déficit tant que c'est le cas, et t'invite à en parler à un médecin.` : n.minor ? `Avant 18 ans, Forme reste dans la zone conseillée : ton corps grandit encore et a besoin de cette énergie.` : n.dir < 0 ? `Forme ne descend pas sous ${n.lo.toLocaleString('fr-FR')} kcal par jour : ${n.obese ? 'perdre plus d\'environ 1 kg par semaine se fait avec un suivi médical.' : 'en dessous, tu perdrais surtout du muscle et de l\'énergie.'}` : `Forme ne va pas au-delà de ${n.hi.toLocaleString('fr-FR')} kcal par jour : au-delà, c'est surtout du gras.`}${n.capped ? ` À ce rythme, l'objectif ne sera pas atteint en ${d.months} mois : allonge la durée ou rapproche l'objectif.` : ''}
       <span class="ob-manual">${manualHint(n)}</span></span></p>`
     : `<p class="ob-limit warn">${ic('info')}<span>${n.dir < 0 ? '<b>Déficit plus fort que conseillé.</b> Faim, fatigue et perte de muscle deviennent plus probables : à tenir sur une courte période.' : '<b>Surplus plus fort que conseillé.</b> Tu prendras davantage de gras avec le muscle.'}</span></p>`;
   return `<div class="ob-plan">
@@ -377,7 +378,7 @@ export const ACTIONS = {
   'goal-set': (b) => {
     S.settings.goal = b.dataset.g; S.settings.profile = { ...(S.settings.profile || {}), goal: b.dataset.g };
     const W = weightStatus(), p = profileOf();
-    if (W.now) { const n = nutritionFor(p, W.now, null, S.templates); S.settings.kcal = n.kcal; S.settings.protein = n.protein; S.settings.kcalSince = dk();
+    if (W.now) { const n = nutritionFor(p, W.now, null, S.templates); setKcal(n.kcal); S.settings.protein = n.protein;
       const wg = weightGoalFor(p, W.now, 6); S.settings.plan = [{ date: dk(), kg: round1(W.now) }, { date: addDays(dk(), 183), kg: wg.kg }]; }
     save(); buzz(8); render(); toast(`Objectif : ${GOALS[b.dataset.g].name.toLowerCase()}${W.now ? ` · ${S.settings.kcal} kcal` : ''}`);
   },
@@ -494,7 +495,7 @@ export const ACTIONS = {
   // calories conseillées recalculées (Profil › Objectif et nutrition)
   'kcal-advised': () => {
     const n = advisedNutrition(); if (!n) { toast('Pèse-toi d\'abord : le calcul part de ton poids'); return; }
-    S.settings.kcal = n.kcal; S.settings.protein = n.protein; S.settings.kcalSince = dk(); save(); buzz(8); render();
+    setKcal(n.kcal); S.settings.protein = n.protein; save(); buzz(8); render();
     toast(`Nouvel objectif : ${n.kcal.toLocaleString('fr-FR')} kcal · ${n.protein} g de protéines`);
   },
   'daily-set': (b) => {
@@ -623,7 +624,7 @@ export const ACTIONS = {
     const days = [0, 1, 2].map((i) => addDays(dk(), -i));
     openStepper({
       title: 'Pesée', sub: 'Le matin, à jeun', value: W.today?.kg ?? [...S.weights].sort((a, b) => a.date.localeCompare(b.date)).pop()?.kg ?? S.settings.plan[0]?.kg ?? 70,
-      step: 0.1, min: 30, max: 200, unit: 'kg', ok: 'Enregistrer',
+      step: 0.1, min: 30, max: 250, unit: 'kg', ok: 'Enregistrer',
       extra: `<div class="chips center" style="margin:-4px 0 14px">${days.map((d, i) => `<button class="chip ${i ? '' : 'on'}" data-action="weigh-day" data-d="${d}">${['Aujourd\'hui', 'Hier', 'Avant-hier'][i]}</button>`).join('')}</div>`,
       onOk: (v) => {
         const d = UI.weighDay || dk();
@@ -749,7 +750,7 @@ export const ACTIONS = {
     closeSheet(); addMeals(from.map((m) => ({ name: m.name, kcal: m.bk ?? m.kcal, p: m.bp ?? m.p, c: m.bc, f: m.bf, q: m.q || 1, slot: m.slot, g: m.g, u: m.u, m: m.m })));
   },  'meal-custom': () => {
     const n = $('#meal-n').value.trim(), k = num($('#meal-k').value), p = num($('#meal-p').value) || 0;
-    if (!n || !k) { toast('Indique au moins un nom et les calories'); return; }
+    if (!n || $('#meal-k').value.trim() === '' || !(k >= 0)) { toast('Indique au moins un nom et les calories'); return; }
     const g = Math.round(num($('#meal-g')?.value) || 0);
     closeSheet(); addMeal(n, k, p, 1, g ? { g, u: 'g', m: 'q' } : {});
   },
@@ -771,8 +772,8 @@ export const ACTIONS = {
     toast(was ? 'Pause terminée : bon retour !' : 'Série en pause');
     save(); render();
   },
-  'kcal-up': () => { S.settings.kcal += 200; S.settings.kcalSince = dk(); save(); render(); toast(`Nouvel objectif : ${S.settings.kcal} kcal`); },
-  'kcal-down': () => { S.settings.kcal -= 150; S.settings.kcalSince = dk(); save(); render(); toast(`Nouvel objectif : ${S.settings.kcal} kcal`); },
+  'kcal-up': (el) => { const a: any = nutritionAdvice(); setKcal(a?.kcal ?? S.settings.kcal + 200); save(); render(); toast(`Nouvel objectif : ${S.settings.kcal} kcal`); },
+  'kcal-down': (el) => { const a: any = nutritionAdvice(); setKcal(a?.kcal ?? S.settings.kcal - 150); save(); render(); toast(`Nouvel objectif : ${S.settings.kcal} kcal`); },
 
   'photo-add': () => $('#photo-file').click(),
   'photo-open': (el) => {
@@ -994,8 +995,8 @@ export function boot() {
       if (k === 'fx') { S.settings.fx = val === '1'; save(); return ambient(); }
       if (k === 'advanced') { S.settings.advanced = val === '1'; save(); toast(val === '1' ? 'Mode avancé activé' : 'Mode avancé coupé'); return; }
       if (k === 'perWeek') { setPerWeek(num(val)); t.value = String(S.settings.perWeek); return save(); }   // 7 jours au plus ; le passé garde son objectif
+      if (k === 'kcal') { setKcal(num(val)); return save(); }
       S.settings[k] = k === 'sound' || k === 'notif' || k === 'voice' ? val === '1' : Math.max(1, num(val) || 1);
-      if (k === 'kcal') S.settings.kcalSince = dk();
       return save();
     }
     if (t.id === 'sum-photo-file') { const f = t.files[0]; t.value = ''; sumPhotoPick(f); return; }

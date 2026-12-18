@@ -395,6 +395,7 @@ VIEWS.food = () => {
 
 /** Idées de collations dans une feuille du bas (au lieu d'une grande carte dans la page). */
 export function openSnacks() {
+  UI.mealSlot = slotNow();   // v0.9.88 : une collation va dans le moment présent, pas dans le dernier ouvert
   const v = S.food[fday()] || foodStatus(fday());
   $('#sheet-title').textContent = v === 'mid' || v === 'no' ? 'Il te manque des calories ?' : 'Idées de collations';
   $('#sheet-body').innerHTML = snacksCard(v);

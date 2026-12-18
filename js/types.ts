@@ -144,6 +144,7 @@ export interface Settings {
   kcal: number;
   protein: number;
   kcalSince: string;
+  kcalLog?: { until: string; kcal: number }[];
   seasonStart: string;
   rankPauses?: { s: string, e?: string, care?: boolean }[];   // pauses de la série (blessure, maladie, vacances)
   levelUps?: { date: string, from: string, to: string, rebuilt?: boolean }[];   // passages de niveau automatiques (js/plan.ts, v0.9.58)
