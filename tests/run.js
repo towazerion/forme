@@ -1606,6 +1606,27 @@ test('« J\'ai mes règles » par erreur : « Annuler » 6 h, puis l\'annulation
   expect(T.periodUndo(), true);
   expect(T.cyc().periods.map((p) => p.s), [day(26)]);
 });
+test('absence de règles (v0.9.96) : d\'abord « Tes règles sont-elles venues ? », « Pas encore » confirme', () => {
+  T.S.settings.profile = { ...T.defaultProfile(), age: 30 };
+  T.S.cycle = { on: true, mode: 'natural', periods: [{ s: day(125), e: day(121) }, { s: day(95), e: day(91) }], log: {} };
+  let h = T.cycleCard();
+  expect([T.cycleAlerts()[0].ask, h.includes('Tes règles sont-elles venues'), h.includes('cy-ask-no')], [true, true, true], 'question :');
+  T.ACTIONS['cy-ask-no']();
+  h = T.cycleCard();
+  expect([T.cyc().askNo, T.cycleAlerts()[0].id, T.cycleAlerts()[0].ask, h.includes('Tes règles sont-elles venues'), h.includes('Pas de règles depuis 95 jours'), T.cycleRedFlag()], [T.dk(), 'amen', false, false, true, true], 'confirmé :');
+  T.S.cycle.askNo = day(22);
+  expect(T.cycleAlerts()[0].ask, true, '3 semaines après :');
+});
+test('recomposition (v0.9.96) : muscle avec un IMC de 30 ou plus, calories d\'entretien et poids stable', () => {
+  const p = { ...T.defaultProfile(), goal: 'muscle', sex: 'm', age: 35, height: 175 };
+  const n = T.nutritionFor(p, 100), w = T.weightGoalFor(p, 100, 6);
+  expect([n.recomp, Math.abs(n.kcal - n.tdee) <= 25, n.zone, w.rate, w.kg], [true, true, 'ok', 0, 100]);
+  expect(T.nutritionFor(p, 100, 1).kcal, n.kcal, 'rythme ignoré :');
+  const m = T.nutritionFor(p, 80);
+  expect([m.recomp, m.kcal > m.tdee], [false, true], 'IMC 26 :');
+  expect(T.nutritionFor({ ...p, goal: 'fat' }, 100).recomp, false, 'sèche :');
+  expect(T.kcalWhy(n).includes('Recomposition'), true);
+});
 test('signaux de santé : 3 mois sans règles, retard, cycles hors norme, règles longues, douleurs', () => {
   T.S.settings.profile = { ...T.defaultProfile(), age: 30 };
   T.S.cycle = { on: true, mode: 'natural', periods: [{ s: day(125), e: day(121) }, { s: day(95), e: day(91) }], log: {} };
@@ -1688,6 +1709,38 @@ test('séance grossesse : charge gardée (reps encore possibles), conseil selon 
   expect(T.nextPrescription(ex({ outcome: 'done', hold: true })).kind, 'reps');
   expect([T.mamaNote('Développé couché haltères') !== '', T.mamaNote('Crunch') !== '', T.mamaNote('Presse à cuisses')], [true, true, '']);
   pregAt(8); expect([T.mamaNote('Développé couché haltères'), T.mamaNote('Soulevé de terre') !== ''], ['', true]);
+});
+test('grossesse (v0.9.96) : sur le dos et abdos en flexion remplacés pour la séance ; le programme ne change pas', () => {
+  const pf0 = T.S.settings.profile;
+  T.S.settings.profile = { ...T.defaultProfile(), equip: 'gym' };
+  const tpl = { id: 'tp96', name: 'Test', exercises: [
+    { name: 'Développé couché barre', sets: 3, reps: 8, min: 5, max: 8, w: 50, inc: 2.5 },
+    { name: 'Crunch', sets: 3, reps: 15, min: 12, max: 20, w: 0, bw: true },
+    { name: 'Presse à cuisses', sets: 3, reps: 10, min: 8, max: 12, w: 100, inc: 5 }] };
+  pregAt(20);
+  T.startSession(null, { tpl });
+  const n = T.S.active.items.map((x) => x.name);
+  expect([n[0] !== 'Développé couché barre', !T.mamaFlag(n[0]), n[1] !== 'Crunch', !T.mamaFlag(n[1]), n[2]], [true, true, true, true, 'Presse à cuisses'], 'remplacés :');
+  expect([T.S.active.mamaSw.length, T.S.active.items[0].orig, tpl.exercises[0].name], [2, 'Développé couché barre', 'Développé couché barre']);
+  expect(T.sessionView().includes('2ᵉ trimestre'), true, 'note de séance :');
+  T.S.active = null;
+  pregAt(8);
+  T.startSession(null, { tpl });
+  expect([T.S.active.items[0].name, T.S.active.mamaSw], ['Développé couché barre', undefined], '1er trimestre :');
+  T.S.active = null; T.S.settings.profile = pf0;
+});
+test('séance allégée (v0.9.96) : l\'exercice remplacé est allégé aussi, sa charge normale revient ensuite', () => {
+  const pf0 = T.S.settings.profile;
+  T.S.settings.profile = { ...T.defaultProfile(), equip: 'gym' };
+  pregAt(20);
+  T.S.care = { zones: [], sick: null, after: 2 };
+  T.S.library = { [T.norm('Chest press')]: { w: 60, reps: 8, min: 6, max: 10, inc: 2.5 } };
+  const tp0 = T.S.templates; T.S.templates = [];
+  const tpl = { id: 'tp96b', name: 'Test', exercises: [{ name: 'Développé couché barre', sets: 3, reps: 8, min: 5, max: 8, w: 50, inc: 2.5 }] };
+  T.startSession(null, { tpl });
+  const it = T.S.active.items[0];
+  expect([T.S.active.recov, it.name, it.w, it.base], [true, 'Chest press', 55, 60], 'retour de maladie :');
+  T.S.active = null; T.S.care = undefined; T.S.library = {}; T.S.templates = tp0; T.S.settings.profile = pf0;
 });
 test('reprise après l\'accouchement : une série de moins, 1re séance à 70 % des charges, puis progression normale', () => {
   postAt(9, { ok: true });

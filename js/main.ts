@@ -17,7 +17,7 @@ import { keepOldRank, levelKeep, oldRankBadge, onlineLevel } from './level.ts';
 import { ACTIONS_MAMA, mamaChange, mamaEnter, postOf, pregOf } from './mama.ts';
 import { actKcal, addMeal, addMeals, lookupBarcode, openActivity, openCustomMeal, openMealSheet, openPortion, openScanner, openSlot, openSnacks, portionGrams, portionNums, refreshActivity, refreshPortion, saveActivity, typePortionGrams } from './nutrition.ts';
 import { ACTIONS_PERIOD } from './period.ts';
-import { DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, applyPlan, buildProgram, cueOf, kcalWhy, nutritionFor, profileOf, suggestWeight, tplMinutes, weightGoalFor } from './plan.ts';
+import { DAILY, EQUIPS, GOALS, LEVELS, RECOMP_TXT, advisedNutrition, applyPlan, buildProgram, cueOf, kcalWhy, nutritionFor, profileOf, suggestWeight, tplMinutes, weightGoalFor } from './plan.ts';
 import { ACTIONS_PROFILE, onAvFile, watchAvatars } from './profile.ts';
 import { PDB, PHOTOS, compressPhoto, loadPhotos, openExSheet, openMeasures, openSession, saveMeasures, setPhotos, switchRecap } from './progress.ts';
 import { ACTIONS_PUBLIC } from './public.ts';
@@ -153,12 +153,12 @@ export function obStepHTML(step, d) {
     ${mamaOb ? `<div class="ob-sec"><div class="ob-lab">Nutrition</div><p class="ob-note">${d.cycle === 'preg' ? 'Pendant la grossesse, pas de perte de poids : tes calories suivent ton entretien, plus le supplément de chaque trimestre.' : 'Après la naissance, pas de déficit tant que tu n\'as pas le feu vert de ton médecin (et pendant l\'allaitement, des calories en plus).'} Ton objectif de poids pourra se fixer plus tard dans Profil.</p></div>`
     : n ? `<div class="ob-sec"><div class="ob-lab">Nutrition · ${esc(g.short.toLowerCase())}</div>
       <div class="ob-tiles"><div class="ob-kcal ${n.zone}${bump ? ' bump' : ''}"><b>${n.zone === 'max' ? ic('lock') : ''}${n.kcal}</b><small>kcal / jour</small></div><div><b>${n.protein} g</b><small>protéines</small></div><div><b>${n.tdee}</b><small>dépense estimée</small></div></div>
-      ${limTxt}<p class="ob-note">${kcalWhy(n, g)}</p></div>
-    <div class="ob-sec"><div class="ob-lab">Objectif de poids</div>
+      ${limTxt}${n.recomp ? `<p class="ob-limit info recomp-note">${ic('info')}<span><b>Recomposition.</b> ${RECOMP_TXT}</span></p>` : ''}<p class="ob-note">${kcalWhy(n, g)}</p></div>
+    ${n.recomp ? '' : `<div class="ob-sec"><div class="ob-lab">Objectif de poids</div>
       <div class="ob-goal"><span class="ob-kg">${kg(w)}<small>kg</small></span><span class="ob-arrow">${ic('chevR')}</span>
         <span class="ob-step"><button class="icon ${stuck(-0.5) ? 'at-limit' : ''}${bump === -1 ? ' bump' : ''}" data-action="ob-goalkg" data-d="-0.5" aria-label="Moins">${ic('minus')}</button><b>${kg(d.goalKg)}<small>kg</small></b><button class="icon ${stuck(0.5) ? 'at-limit' : ''}${bump === 1 ? ' bump' : ''}" data-action="ob-goalkg" data-d="0.5" aria-label="Plus">${ic('plus')}</button></span></div>
       <div class="chips ob-chips center">${[3, 6, 9, 12].map((m) => `<button class="chip ${d.months === m ? 'on' : ''}" data-action="ob-set" data-k="months" data-v="${m}">${m} mois</button>`).join('')}</div>
-      <p class="ob-note">${g.dir === 0 ? 'Rester autour de ce poids.' : `${rate > 0 ? '+' : ''}${kg(rate)} kg par mois${Math.abs(rate) > Math.abs(wg.rate) + 0.05 ? (g.dir < 0 ? ' : plus vite que conseillé, tu risques de perdre du muscle' : ' : plus vite que conseillé, tu prendras aussi du gras') : g.dir < 0 ? ' : un rythme qui préserve le muscle' : ' : un rythme qui limite le gras'}. Arrivée vers le ${fmtDate(end, { day: 'numeric', month: 'long' })}. Les calories suivent ce rythme.`}</p></div>`
+      <p class="ob-note">${g.dir === 0 ? 'Rester autour de ce poids.' : `${rate > 0 ? '+' : ''}${kg(rate)} kg par mois${Math.abs(rate) > Math.abs(wg.rate) + 0.05 ? (g.dir < 0 ? ' : plus vite que conseillé, tu risques de perdre du muscle' : ' : plus vite que conseillé, tu prendras aussi du gras') : g.dir < 0 ? ' : un rythme qui préserve le muscle' : ' : un rythme qui limite le gras'}. Arrivée vers le ${fmtDate(end, { day: 'numeric', month: 'long' })}. Les calories suivent ce rythme.`}</p></div>`}`
     : '<p class="ob-note">Sans ton poids, je garde les calories actuelles : tu pourras les régler dans Profil.</p>'}
   </div>`;
 }
@@ -384,7 +384,7 @@ export const ACTIONS = {
     const W = weightStatus(), p = profileOf();
     if (W.now) { const n = nutritionFor(p, W.now, null, S.templates); setKcal(n.kcal); S.settings.protein = n.protein;
       const wg = weightGoalFor(p, W.now, 6); S.settings.plan = [{ date: dk(), kg: round1(W.now) }, { date: addDays(dk(), 183), kg: wg.kg }]; }
-    save(); buzz(8); render(); toast(`Objectif : ${GOALS[b.dataset.g].name.toLowerCase()}${W.now ? ` · ${S.settings.kcal} kcal` : ''}`);
+    save(); buzz(8); render(); toast(`Objectif : ${GOALS[b.dataset.g].name.toLowerCase()}${W.now ? ` · ${S.settings.kcal} kcal` : ''}${W.now && nutritionFor(p, W.now).recomp ? ' (recomposition)' : ''}`);
   },
 
   // Remplacer un exercice : alternatives du même groupe musculaire

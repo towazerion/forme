@@ -8,7 +8,7 @@ import { SHORT_N } from './feel.ts';
 import { onlineAfterSession, onlineSumLine } from './friends.ts';
 import { backupCard, backupDue, glassSlot, lumi } from './home.ts';
 import { LV_NAMES, levelBest, levelForFriends, levelGainHTML, levelKeep, levelState, onlineLevel } from './level.ts';
-import { mamaHold, mamaNote, mamaReset, mamaSoft, postOf, pregInfo } from './mama.ts';
+import { mamaAdjust, mamaHold, mamaNote, mamaReset, mamaSoft, mamaSwapNote, postOf, pregInfo } from './mama.ts';
 import { periodAt, periodDone, periodHint, periodItem, periodNext, periodNote } from './period.ts';
 import { LEVELS, levelUpApply, suggestWeight } from './plan.ts';
 import { ACT_MIN, RANK_TIERS, emblem, perWeekOf, weekLog } from './rank.ts';
@@ -134,7 +134,7 @@ export function sessionView() {
     ${a.mama || a.reset || pregInfo()?.due ? `<p class="soft-note mama-sn">${ic('heart')}<span>${a.reset ? 'Première séance depuis la naissance : charges à 70 % de celles d\'avant, une série de moins. ' : a.mama ? 'Reprise après l\'accouchement : une série de moins. ' : 'Grossesse : charges gardées, tu dois pouvoir parler. '}Arrête-toi au moindre signe inhabituel. <button class="linkish" data-action="mama-signs">Quand arrêter</button></span></p>` : ''}
     ${a.soft ? `<p class="soft-note">${ic('heart')}<span>${a.short ? `Séance courte : les ${SHORT_N} exercices principaux, une série de moins.` : 'Version douce : une série de moins, charges gardées.'} Écoute-toi, arrête-toi si ça ne va pas.</span></p>` : ''}
     ${a.date < dk() ? `<p class="soft-note">${ic('history')}<span>Séance commencée ${fmtDate(a.date, { weekday: 'long', day: 'numeric', month: 'long' })} : en la validant, elle compte pour ce jour-là.</span></p>` : ''}
-    ${careNote(a)}
+    ${mamaSwapNote(a)}${careNote(a)}
     ${periodNote(a)}
     ${a.recov ? `<p class="soft-note">${ic('heart')}<span>Retour après la maladie : une série de moins, charges à 90 %. La progression reprend quand tu es d'attaque.</span></p>` : ''}
     ${a.deload ? `<p class="soft-note">${ic('history')}<span>Semaine de décharge : une série de moins, charges à 90\u00a0%. Tes charges habituelles reviennent la semaine prochaine.</span></p>` : ''}
@@ -177,8 +177,18 @@ export function startSession(tplId, { soft = false, tpl = null, short = false }:
   // v0.9.45 · cycle de 8 ou 12 semaines : reps et charge des exercices de base selon le bloc (js/period.ts)
   if (!soft && !deload && !recov && !mama && !reset && !back) { const at = periodAt(); if (at) S.active.items = S.active.items.map((it) => { const z = periodItem(it, at); return z ? { ...it, ...z } : it; }); }
   // v0.9.44 · zones ménagées : exercices remplacés ou retirés pour aujourd'hui (js/care.ts)
+  // v0.9.96 · grossesse et post-partum : exercices sur le dos, abdos en flexion, sauts remplacés pour la séance (js/mama.ts)
+  const mz = mamaAdjust(S.active.items);
+  if (mz.changes.length) { S.active.items = mz.items; S.active.mamaSw = mz.changes; }
   const cz = careAdjust(S.active.items);
   if (cz.changes.length || cz.items.some((x) => x.cz)) { S.active.items = cz.items; S.active.care = cz.changes; }
+  // v0.9.96 · un exercice remplacé suit l'allègement de la séance (décharge, retour de maladie, reprise, après l'accouchement)
+  const f = deload || recov ? 0.9 : reset ? 0.7 : back ? back.f : 1;
+  if (f < 1) for (const it of S.active.items) if (it.orig && lift(it)) {
+    const full = it.w;
+    it.w = Math.max(lowW(it), roundTo(full * f, it.inc || 1));
+    if (deload || recov) it.base = full; else if (back) it.back = full;   // la charge normale revient ensuite
+  }
   UI.open = null; UI.lastOpen = null;
   save();
   render(true, 'up');

@@ -8,7 +8,7 @@ import { accountHTML, accountSummary, agoTxt, syncLine } from './friends.ts';
 import { fxOn } from './fx.ts';
 import { levelRow } from './level.ts';
 import { PZ_PHASES, periodAt, periodDone } from './period.ts';
-import { DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, kcalWhy, levelUpState, profileOf } from './plan.ts';
+import { DAILY, EQUIPS, GOALS, LEVELS, RECOMP_TXT, advisedNutrition, kcalWhy, levelUpState, profileOf } from './plan.ts';
 import { heroHTML, monthYear, myPublicCard } from './profile.ts';
 import { TECHS, streak, uniOf } from './session.ts';
 import { appUrl } from './social.ts';
@@ -49,13 +49,14 @@ VIEWS.settings = () => {
     <span class="grow"><b>${esc(G.name)}</b><small>${unsafe ? ic('lock') : ''}${st.kcal.toLocaleString('fr-FR')} kcal · ${st.protein} g · ${st.perWeek} séances / sem.${end ? ` · ${kg(end.kg)} kg vers le ${fmtDate(end.date, { day: 'numeric', month: 'short' })}` : ''}</small>${off ? `<small class="plan-off">Calcul conseillé : ${adv.kcal.toLocaleString('fr-FR')} kcal</small>` : ''}</span>${ic('chevR', UI.planOpen ? 'chev open' : 'chev')}</button>`;
   const planCard = !UI.planOpen ? `<div class="card plan-card shut">${planHead}</div>` : `<div class="card plan-card">${planHead}
     <div class="chips goal-chips">${Object.entries<any>(GOALS).map(([k, g]) => `<button class="chip ${pf.goal === k ? 'on' : ''}" data-action="goal-set" data-g="${k}">${ic(g.icon)}${g.short}</button>`).join('')}</div>
-    <p class="small muted" style="margin:8px 0 12px">${esc(G.desc)}</p>
+    <p class="small muted" style="margin:8px 0 12px">${esc(adv?.recomp ? 'Des charges qui montent et beaucoup de protéines, à calories d\'entretien : tu construis.' : G.desc)}</p>
     <div class="plan-tiles">
       <div class="ob-kcal ${unsafe ? 'max' : ''}"><b>${unsafe ? ic('lock') : ''}${st.kcal.toLocaleString('fr-FR')}</b><small>kcal / jour</small></div>
       <div><b>${st.protein} g</b><small>protéines</small></div>
       <div><b>${end ? kg(end.kg) : '–'}<i>kg</i></b><small>${end ? `vers le ${fmtDate(end.date, { day: 'numeric', month: 'short' })}` : 'objectif'}</small></div>
     </div>
     ${unsafe ? `<p class="ob-limit max">${ic('info')}<span><b>Au-delà de la limite de Forme.</b> ${adv.minor ? 'Avant 18 ans, Forme reste dans la zone conseillée : ton corps grandit encore. ' : ''}${st.kcal < adv.lo ? `Sous ${adv.lo.toLocaleString('fr-FR')} kcal par jour, tu perdrais surtout du muscle et de l'énergie.` : `Au-delà de ${adv.hi.toLocaleString('fr-FR')} kcal par jour, c'est surtout du gras.`} Pour un objectif aussi poussé, parles-en à un professionnel de santé.</span></p>` : ''}
+    ${adv?.recomp ? `<p class="ob-limit info recomp-note">${ic('info')}<span><b>Recomposition.</b> ${RECOMP_TXT}</span></p>` : ''}
     ${adv ? `<div class="note ${off ? 'warn' : 'info'} plan-why">${off ? `<b>Calcul conseillé : ${adv.kcal.toLocaleString('fr-FR')} kcal</b> (${adv.kcal > st.kcal ? '+' : '−'}${Math.abs(adv.kcal - st.kcal).toLocaleString('fr-FR')} par rapport à ton objectif actuel). ` : ''}${esc(kcalWhy(adv, G))}</div>
       ${off ? `<button class="tinted block" style="margin-top:8px" data-action="kcal-advised">Appliquer ${adv.kcal.toLocaleString('fr-FR')} kcal · ${adv.protein} g</button>` : ''}` : ''}
     <div class="plan-lab">Ta journée, hors sport</div>

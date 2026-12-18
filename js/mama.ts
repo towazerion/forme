@@ -1,6 +1,6 @@
-import { $, S, UI, addDays, daysBetween, dk, esc, fmtDate, kg, round1, save, weightStatus } from './core.ts';
+import { $, CATALOG, EQUIP_SETS, S, SWAP_RESET, UI, addDays, catalogOf, daysBetween, dk, esc, exerciseSetup, fmtDate, groupOf, kg, norm, round1, save, weightStatus } from './core.ts';
 import { cyLogOf, cyc, cycleOn, healthWhere } from './cycle.ts';
-import { GOALS, nutritionFor, profileOf } from './plan.ts';
+import { GOALS, cueOf, nutritionFor, profileOf } from './plan.ts';
 import { render } from './render.ts';
 import { roundTo } from './session.ts';
 import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
@@ -82,26 +82,62 @@ export function mamaReset(k = dk()) {
 /* Exercices à adapter. Repères : OMS 2020 (pas d'exercice sur le dos après le 1er trimestre ; sports avec risque de
    chute), recommandation canadienne 2019, et le bon sens du ventre qui grossit (équilibre, abdos en flexion). */
 export const MAMA_FLAGS = [
-  { re: /couché|barre au front|écarté haltères|pullover haltère|dead bug|allongé|glute bridge|pont fessier|floor press/i, preg: 13,
+  { re: /couché|barre au front|écarté haltères|pullover haltère|dead bug|allongé|glute bridge|pont fessier|floor press/i, preg: 13, swap: true,
     txt: 'Sur le dos : à partir du 2e trimestre, fais-le sur un banc incliné (30 à 45°), assise ou sur le côté. Arrête si la tête tourne.' },
-  { re: /crunch|relevés de jambes|crunch machine|sit-up|v-up|russian twist/i, preg: 14, post: 'rebuild',
+  { re: /crunch|relevés de jambes|crunch machine|sit-up|v-up|russian twist/i, preg: 14, post: 'rebuild', swap: true,
     txt: 'Abdos en flexion : remplace par du gainage adapté (planche sur les genoux, gainage latéral). Si le ventre forme un dôme, c\'est trop.' },
-  { re: /saut|burpee|jump|box|corde à sauter/i, preg: 14, post: 'rebuild',
+  { re: /saut|burpee|jump|box|corde à sauter/i, preg: 14, post: 'rebuild', swap: true,
     txt: 'Sauts : prends la version sans saut. Pendant la grossesse l\'équilibre change ; après l\'accouchement, pas d\'impacts avant 12 semaines.' },
-  { re: /^leg curl$|leg curl allongé|leg curl couché/i, preg: 14,
+  { re: /^leg curl$|leg curl allongé|leg curl couché/i, preg: 14, swap: true,
     txt: 'À plat ventre : prends le leg curl assis.' },
   { re: /soulevé de terre$|squat barre|front squat|militaire barre|good morning barre/i, preg: 0, post: 'rebuild',
     txt: 'Charge lourde : garde 2 ou 3 répétitions en réserve, souffle pendant l\'effort, ne bloque pas ta respiration.' },
 ];
-/** Conseil pour un exercice selon la grossesse ou le post-partum (ou ''). */
-export function mamaNote(name, k = dk()) {
-  const G = pregInfo(k), I = postInfo(k);
+/** Repère actif pour un exercice selon la grossesse ou le post-partum (ou null). */
+export function mamaFlag(name, k = dk(), G = pregInfo(k), I = postInfo(k)) {
   for (const f of MAMA_FLAGS) {
     if (!f.re.test(name)) continue;
-    if (G && G.sa != null && f.preg != null && G.sa >= f.preg) return f.txt;
-    if (I && I.birth && f.post && (I.stage === 'rest' || I.stage === f.post)) return f.txt;
+    if (G && G.sa != null && f.preg != null && G.sa >= f.preg) return f;
+    if (I && I.birth && f.post && (I.stage === 'rest' || I.stage === f.post)) return f;
   }
-  return '';
+  return null;
+}
+/** Conseil pour un exercice selon la grossesse ou le post-partum (ou ''). */
+export const mamaNote = (name, k = dk()) => mamaFlag(name, k)?.txt || '';
+
+/* v0.9.96 · Les exercices à adapter sont remplacés d'office pour la séance (sur le dos, abdos en flexion, sauts,
+   à plat ventre) : même muscle, matériel du profil, même mouvement de préférence, sans repère actif.
+   Le programme ne change pas : le jour où le repère ne s'applique plus, l'exercice prévu revient.
+   Rien d'équivalent : l'exercice reste, avec son conseil. Les charges lourdes gardent seulement leur conseil. */
+export function mamaSwap(name, taken, k = dk()) {
+  const g = groupOf(name), P = catalogOf(name)?.pattern, ok = EQUIP_SETS[S.settings.profile?.equip] || EQUIP_SETS.gym;
+  if (!g) return null;
+  const G = pregInfo(k), I = postInfo(k), known = (n) => !!exerciseSetup(n).w;
+  const list = CATALOG[g].filter((c) => ok.includes(c[5]) && !taken.has(norm(c[0])) && norm(c[0]) !== norm(name) && !mamaFlag(c[0], k, G, I)?.swap)
+    .sort((a, b) => +(b[6] === P) - +(a[6] === P) || +known(b[0]) - +known(a[0]));
+  return list[0]?.[0] || null;
+}
+export function mamaAdjust(items, k = dk()) {
+  const G = pregInfo(k), I = postInfo(k);
+  if (!(G && G.sa != null) && !(I && I.birth)) return { items, changes: [] };
+  const taken = new Set<any>(items.map((x) => norm(x.name))), out = [], changes = [];
+  for (const it of items) {
+    if (!mamaFlag(it.name, k, G, I)?.swap) { out.push(it); continue; }
+    const alt = mamaSwap(it.name, taken, k);
+    if (!alt) { out.push(it); continue; }
+    taken.add(norm(alt));
+    const st = exerciseSetup(alt);
+    out.push({ ...it, name: alt, w: st.w, reps: st.reps, min: st.min, max: st.max, inc: st.inc, fails: st.fails, bw: !!st.bw, note: cueOf(alt), orig: it.name, ...SWAP_RESET });
+    changes.push({ from: it.name, to: alt });
+  }
+  return { items: out, changes };
+}
+/** Note en tête de séance : ce qui a été remplacé pour la grossesse ou le post-partum. */
+export function mamaSwapNote(a) {
+  if (!a.mamaSw?.length) return '';
+  const G = pregInfo(a.date);
+  const why = G ? (G.tri === 1 ? '1er trimestre' : `${G.tri}ᵉ trimestre`) : 'Après l\'accouchement';
+  return `<p class="soft-note mama-sn">${ic('heart')}<span>${why} : ${a.mamaSw.map((c) => `${esc(c.from)} → <b>${esc(c.to)}</b>`).join(', ')}. L'exercice prévu reviendra quand il sera de nouveau adapté.</span></p>`;
 }
 
 /* ---------- Nutrition ----------

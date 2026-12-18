@@ -239,10 +239,13 @@ export function cycleAlerts(k = dk()) {
   if (!last) return out;
   const since = daysBetween(last.s, k);
   const deficit = (GOALS[S.settings.goal] || GOALS.muscle).dir < 0;
+  // v0.9.96 · règles en retard ou absentes : on demande d'abord si elles ne sont pas venues sans être notées
+  // (« Pas encore » répondu : plus de question pendant 3 semaines)
+  const ask = !(c.askNo && c.askNo > last.s && daysBetween(c.askNo, k) < 21);
   if (c.mode === 'natural') {
-    if (since >= CY.amen) out.push({ id: 'amen', tone: 'warn', title: `Pas de règles depuis ${since} jours`,
+    if (since >= CY.amen) out.push({ id: 'amen', tone: 'warn', ask, title: `Pas de règles depuis ${since} jours`,
       text: `Trois mois sans règles mérite un rendez-vous chez ton médecin ou ta gynécologue. Une cause fréquente chez les sportives : ne pas manger assez pour ce que l'on dépense (on parle de REDs). Grossesse, stress, thyroïde ou ovaires polykystiques sont d'autres pistes.${deficit ? ' En attendant, Forme ne te proposera plus de baisser tes calories.' : ''}` });
-    else if (U.n >= 1 && since + 1 > U.len + 7) out.push({ id: 'late', tone: 'info', title: `Règles en retard de ${since + 1 - U.len} jours`,
+    else if (U.n >= 1 && since + 1 > U.len + 7) out.push({ id: 'late', tone: 'info', ask, title: `Règles en retard de ${since + 1 - U.len} jours`,
       text: 'Un retard est fréquent (stress, fatigue, voyage, alimentation, entraînement plus dur). Si une grossesse est possible, un test lève le doute. Au-delà de 3 mois sans règles, parles-en à un médecin.' });
     const recent = cycleLens(P).slice(-3), m = recent.length >= 3 ? median(recent) : null;
     const lo = teen ? CY.teenMin : CY.normMin, hi = teen ? CY.teenMax : CY.normMax;
@@ -397,10 +400,10 @@ export function cycleCard(foot = '') {
       ${C ? cycleRing(C) : `<span class="cy-badge">${ic('drop')}</span>`}
       <span class="grow"><span class="sub">${C ? (C.hormonal ? 'Contraception hormonale' : ph ? ph.name : '') : 'Ton cycle'}${C && !C.hormonal && C.conf === 'low' && C.phase !== 'menses' ? ' <span class="pill">estimé</span>' : ''}</span>
         <b class="cy-head">${!C ? 'Note le début de tes prochaines règles' : C.phase === 'menses' ? `Jour ${C.day} des règles` : C.hormonal ? `Jour ${C.day} depuis les derniers saignements` : C.phase === 'late' ? `Règles attendues depuis ${C.late} jour${C.late > 1 ? 's' : ''}` : `Règles dans ~${daysBetween(today, C.next)} jour${daysBetween(today, C.next) > 1 ? 's' : ''}`}</b>
-        <span class="cy-tip">${esc((cycleRough(today) && ph ? ph.body : cycleTrainTip(today)) || (ph ? ph.body : 'Les phases s\'afficheront ici, avec des conseils adaptés.'))}</span></span>
+        <span class="cy-tip">${esc(alerts.some((a) => a.id === 'amen') ? 'Tu peux continuer à t\'entraîner. Mange à ta faim et parles-en à un médecin.' : (cycleRough(today) && ph ? ph.body : cycleTrainTip(today)) || (ph ? ph.body : 'Les phases s\'afficheront ici, avec des conseils adaptés.'))}</span></span>
     </div>
     ${feel ? `<p class="cy-feel">${ic('check')}<span>Aujourd'hui : ${esc(feel)}</span></p>` : ''}
-    ${alerts[0] ? `<button class="cy-alert ${alerts[0].tone}" data-action="cycle-open">${ic('info')}<span class="grow">${esc(alerts[0].title)}</span>${ic('chevR', 'chev')}</button>` : ''}
+    ${alerts[0]?.ask ? cyAskHTML(last) : alerts[0] ? `<button class="cy-alert ${alerts[0].tone}" data-action="cycle-open">${ic('info')}<span class="grow">${esc(alerts[0].title)}</span>${ic('chevR', 'chev')}</button>` : ''}
     <div class="cy-acts">
       ${open && periodUndoable() ? `<button class="tinted with-ic cy-undo" data-action="period-undo" aria-label="Annuler « J'ai mes règles »">${ic('undo')}Annuler</button>`
         : `<button class="tinted with-ic" data-action="${open ? 'period-end' : 'period-start'}" aria-label="${open ? 'Noter la fin des règles aujourd\'hui' : 'Noter le début des règles aujourd\'hui'}">${ic('drop')}${open ? 'Règles finies' : 'J\'ai mes règles'}</button>`}
@@ -410,6 +413,12 @@ export function cycleCard(foot = '') {
   </div>`;
 }
 
+/** v0.9.96 · Règles en retard ou absentes depuis longtemps : venues sans être notées, ou vraiment pas là ? */
+export function cyAskHTML(last) {
+  return `<div class="cy-ask"><b>Tes règles sont-elles venues ?</b>
+    <small>Les dernières notées datent du ${fmtDate(last.s, { day: 'numeric', month: 'long' })}. Oublier de les noter arrive souvent.</small>
+    <div class="cy-ask-btns"><button class="tinted" data-action="cy-ask-yes">Oui, je note la date</button><button class="plain" data-action="cy-ask-no">Pas encore</button></div></div>`;
+}
 /** v0.9.94 · le cycle prend la grande place de l'accueil les jours où il y a quelque chose à faire ou à savoir. */
 export function cycleLead() {
   const c = cyc(), today = dk();
@@ -467,7 +476,7 @@ export function openCycle() {
     ${C && !C.hormonal ? `<div class="cy-now" style="--cy:${PHASES[C.phase].color}">${cycleRing(C, 92)}<div class="grow"><b>${PHASES[C.phase].name}</b>
       <p class="small muted">${esc(PHASES[C.phase].body)}</p>
       <p class="small">Prochaines règles vers le <b>${fmtDate(C.next, { day: 'numeric', month: 'long' })}</b>${C.conf === 'low' ? ' (estimation : il faut 2 ou 3 cycles notés pour qu\'elle s\'affine)' : ''}.</p></div></div>` : ''}
-    ${alerts.map((a) => `<div class="note ${a.tone} cy-note"><b>${esc(a.title)}</b><br>${esc(a.text)}${a.id === 'late' ? '<button class="tinted block mama-late" data-action="mama-switch" data-v="preg">Enceinte ? Passer en mode grossesse</button>' : ''}</div>`).join('')}
+    ${alerts.map((a) => `<div class="note ${a.tone} cy-note"><b>${esc(a.title)}</b><br>${esc(a.text)}${a.ask ? `<div class="cy-ask-btns"><button class="tinted" data-action="cy-ask-yes">Elles sont venues : noter la date</button><button class="plain" data-action="cy-ask-no">Pas encore</button></div>` : ''}${a.id === 'late' ? '<button class="tinted block mama-late" data-action="mama-switch" data-v="preg">Enceinte ? Passer en mode grossesse</button>' : ''}</div>`).join('')}
     ${c.mode === 'natural' ? `<div class="cy-stats"><div><b>${U.len} j</b><small>cycle${U.n ? ' (médiane)' : ' (réglage)'}</small></div><div><b>${U.plen} j</b><small>règles</small></div>
       <div><b>${U.regular == null ? '–' : U.regular ? 'oui' : 'non'}</b><small>régulier</small></div></div>` : ''}
     <div class="section-label">Règles notées</div>
@@ -590,6 +599,17 @@ export const ACTIONS_CYCLE = {
     const p = cyc().periods.find((x) => x.s === v);
     if (p && v < dk()) { const next = cyc().periods.find((x) => x.s > v); p.e = addDays(v, Math.min((cyc().plen || CY.plen) - 1, next ? daysBetween(v, next.s) - 1 : 99, daysBetween(v, dk()))); delete cyc().log[v]; save(); }
     openCycle(); render();
+  },
+  'cy-ask-yes': () => {
+    openCycle();
+    setTimeout(() => { const i = $('#cy-past'); if (!i) return; i.scrollIntoView({ block: 'center', behavior: 'smooth' }); i.focus(); try { i.showPicker?.(); } catch { /* pas d'ouverture automatique sur ce navigateur */ } }, 320);
+  },
+  'cy-ask-no': () => {
+    const amen = cycleAlerts().some((a) => a.id === 'amen');
+    cyc().askNo = dk(); save(); buzz(8);
+    if ($('#sheet') && !$('#sheet').hidden && $('#sheet-title')?.textContent === 'Mon cycle') openCycle();
+    render();
+    toast(amen ? 'Noté. Prends rendez-vous chez ton médecin pour en parler' : 'Noté. Je te redemanderai dans 3 semaines');
   },
   'period-del': (el) => { if (!confirm('Supprimer ces règles ?')) return; periodDel(el.dataset.s); openCycle(); render(); },
   'cycle-checkin': () => openCheckin(),

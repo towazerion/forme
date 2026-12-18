@@ -180,6 +180,7 @@ export interface Cycle {
   on: boolean;
   mode?: string;         // 'natural' | 'pill' | … | 'preg' | 'post'
   len?: number;
+  askNo?: string;        // v0.9.96 : « Pas encore » répondu à « Tes règles sont-elles venues ? » (AAAA-MM-JJ)
   plen?: number;
   pf?: any;
   periods?: { s: string; e?: string }[];

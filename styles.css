@@ -2069,6 +2069,12 @@ html.dark { --e0-ink: #4cd964; --e1-ink: #ffb340; --e2-ink: #ff6961; }
 .cy-alert.warn { color: var(--orange-ink); background: rgba(255, 149, 0, .11); }
 .cy-alert .ic { width: 16px; height: 16px; margin: 0; flex: none; }
 html.dark .cy-alert { color: #6fb1ff; } html.dark .cy-alert.warn { color: #ffb35c; }
+.cy-ask { margin-top: 12px; padding: 12px; border-radius: 14px; background: rgba(255, 149, 0, .10); text-align: left; }
+.cy-ask > b { display: block; font-size: 0.9375rem; }
+.cy-ask > small { display: block; margin-top: 3px; color: var(--muted); font-size: 0.8125rem; line-height: 1.35; }
+.cy-ask-btns { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.cy-ask-btns > button { flex: 1 1 auto; min-height: 40px; padding: 8px 12px; font-size: 0.875rem; }
+.cy-note .cy-ask-btns { margin-top: 10px; }
 .cy-acts { display: flex; gap: 8px; margin-top: 14px; }
 .cy-acts .tinted { flex: 1; min-width: 0; font-size: 0.875rem; padding-left: 8px; padding-right: 8px; white-space: nowrap; }
 .cy-acts .tinted .ic { width: 16px; height: 16px; }
@@ -2524,6 +2530,8 @@ button.plain.cy-undo-late { display: block; margin: 4px 0 0 auto; padding: 6px 2
 .ob-limit.max { background: rgba(255, 90, 95, .13); color: #ff8a8d; }
 html:not(.dark) .ob-limit.warn { color: #9a5b00; }
 html:not(.dark) .ob-limit.max { color: #b4232a; }
+.ob-limit.info { background: rgba(10, 132, 255, .12); color: #8cc4ff; }
+html:not(.dark) .ob-limit.info { color: #0058b8; }
 html:not(.dark) .ob-kcal.warn b { color: #b86e00; }
 html:not(.dark) .ob-kcal.max b { color: #d42f36; }
 /* v0.9.23 : à la butée, le rappel du réglage manuel se détache du reste du message */
