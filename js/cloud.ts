@@ -270,8 +270,8 @@ export function cloudFlush() {
 /* ---------- Ce que l'app envoie ---------- */
 export const cloudPushSummary = () => cloudQueue('put_summary', { p_data: cloudSummary() }, 'summary');
 
-/** Ligne de fil après une séance : son nom, sa durée, le nombre de séries et de records. Jamais les charges
-    ni le détail des exercices. « u » : l'identifiant de la séance sur le téléphone (pour pouvoir la retirer). */
+/** Ligne de fil après une séance : son nom, sa durée, le nombre de séries et de records, les exercices faits. Jamais les charges
+    ni les répétitions. « u » : l'identifiant de la séance sur le téléphone (pour pouvoir la retirer). */
 export function cloudSessionEvent(s) {
   if (!s) return null;
   const min = Math.max(1, Math.round((s.duration || 0) / 60)), u = String(s.id || '').slice(0, 24);
@@ -282,7 +282,11 @@ export function cloudSessionEvent(s) {
   const rn = s.results.filter((r) => r.record).map((r) => cleanStr(r.name, 60)).slice(0, 3);
   // ex : noms des exercices faits (sans charges), pour « Faire cette séance » chez un ami
   const ex = [...new Set<any>(done.map((r) => cleanStr(r.name, 32)).filter(Boolean))].slice(0, 8);
-  return { kind: 'session', data: { n: cleanStr(s.name, 40), min, sets: sessionSets(s), rec: sessionRecords(s), g, rn: rn.length ? rn : undefined, ex: ex.length ? ex : undefined, u, v } };
+  // v0.9.83 · es : séries par exercice (même ordre que ex), pour le détail d'une séance ; toujours sans charges
+  const es = ex.map((n) => done.filter((r) => cleanStr(r.name, 32) === n).reduce((t, r) => t + (r.sets || 0), 0));
+  const data: any = { n: cleanStr(s.name, 40), min, sets: sessionSets(s), rec: sessionRecords(s), g, rn: rn.length ? rn : undefined, ex: ex.length ? ex : undefined, es: ex.length ? es : undefined, u, v };
+  if (JSON.stringify(data).length > 640) delete data.es;   // le serveur refuse une ligne de 1000 octets : es est le premier sacrifié
+  return { kind: 'session', data };
 }
 export function cloudPostSession(s) {
   const ev = cloudSessionEvent(s);

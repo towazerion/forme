@@ -3,15 +3,14 @@ import { CLOUD, cleanEmail, cloudAddFriend, cloudAnswerFriend, cloudBlock, cloud
 import { clubInvites, confirmClubJoin } from './clubs.ts';
 import { $, S, UI, addDays, daysBetween, defaults, dk, esc, exName, fmtDate, forgetLocal, fromKey, round1, save, setS, weekStart } from './core.ts';
 import { cyc } from './cycle.ts';
-import { defaultVis, duoInvites, friendExtrasHTML, momentsOn } from './feedlife.ts';
+import { defaultVis, duoInvites, friendActsHTML, friendExtrasHTML, friendLine, momentsOn, refreshPost } from './feedlife.ts';
 import { mountLumi } from './fx.ts';
 import { lumi } from './home.ts';
-import { friendLv, lvLabel, onlineLevel } from './level.ts';
+import { onlineLevel } from './level.ts';
 import { renderOnboard } from './main.ts';
 import { avOf, heroHTML, monthYear, showcaseHTML, syncProfile } from './profile.ts';
 import { PDB, setPhotos } from './progress.ts';
 import { friendFollowHTML, isPubEvent, modLineHTML, myPub, pubCheer, pubForMe, pubOn, pubSettingsHTML, refreshFollowBtn, reportItem } from './public.ts';
-import { emblem } from './rank.ts';
 import { render } from './render.ts';
 import { CH_TYPES, activeDuel, addChallenge, appUrl, chGoal, chPeriodTxt, chVal, challengeState, cleanStr, isDay, myName, openShareLink, parseChallenge, readLink, social } from './social.ts';
 import { backupNow, backupSoon, clearBase, forgetVault, hasSecret, healthOk, healthToAsk, phoneIsEmpty, photoSync, restoreBackup, setOnSynced, syncAfterSignIn, unlockVault } from './sync.ts';
@@ -213,23 +212,29 @@ export function recruitHTML(c) {
 export function openFriend(id) {
   const c = cloudCache(), f = c?.friends.find((x) => x.id === id);
   if (!f) return;
-  const s = f.sum || {}, lv = friendLv(s.lv), idle = idleDays(f);
+  const idle = idleDays(f);
   $('#sheet-title').textContent = f.name;
-  const line = f.since ? `amis depuis ${monthYear(f.since)}` : '';
-  $('#sheet-body').innerHTML = `${heroHTML({ ...f, line }, avatar(f.id, f.name, false, 'xl'))}<div class="fr-card">${lv != null ? `${emblem(lv, 56)}<b>${lvLabel(lv)}</b>` : ''}<span class="small muted">${idle == null ? 'pas encore de séance' : idle === 0 ? 'entraîné aujourd\'hui' : `dernière séance ${idle === 1 ? 'hier' : `il y a ${idle} jours`}`}</span></div>
-    <div class="me-stats fr-stats"><div><b>${+s.m28 || 0}</b><small>séances en 28 j</small></div><div><b>${+s.ws || 0}</b><small>semaines d'affilée</small></div><div><b>${+s.rec || 0}</b><small>records</small></div></div>
-    <div class="me-stats fr-stats"><div><b>${+s.total || 0}</b><small>séances au total</small></div><div><b>${+s.bd || 0}</b><small>badges</small></div></div>
+  // v0.9.83 : la fiche se lit de haut en bas : qui, quoi faire ensemble, votre série, ses séances ; le reste dans « Plus d'options »
+  $('#sheet-body').innerHTML = `${heroHTML({ ...f, line: friendLine(f) }, avatar(f.id, f.name, false, 'xl'))}
+    ${friendActsHTML(f)}
     ${idle == null || idle >= NUDGE_DAYS ? (nudgedToday(c).has(f.id) ? '<button class="plain block" disabled>Motivé aujourd\'hui</button>'
       : `<button class="tinted block with-ic fr-nudge-big" data-action="fr-nudge" data-id="${f.id}">${ic('bell')}Motiver ${esc(f.name)}</button>`) : ''}
+    ${friendExtrasHTML(f, c)}
     ${showcaseHTML(f.showcase, 'Sa vitrine')}
     ${friendFollowHTML(f)}
-    ${friendExtrasHTML(f)}
-    <p class="small muted" style="margin:12px 0">Seuls ces totaux sont partagés entre amis : jamais les charges, le poids, les repas ni le cycle.</p>
-    <button class="plain block" data-action="fr-remove" data-id="${f.id}">Retirer de mes amis</button>
-    ${f.bio || avOf(f.id)[0] === 'photo' ? `<button class="plain block" data-action="fr-report-prof" data-id="${f.id}">Signaler sa photo ou sa bio</button>` : ''}
-    <button class="plain block danger-text" data-action="fr-block" data-id="${f.id}">Bloquer et signaler</button>`;
+    <p class="small muted" style="margin:12px 0">${f.since ? `Amis depuis ${monthYear(f.since)}. ` : ''}Seuls ces totaux sont partagés entre amis : jamais les charges, le poids, les repas ni le cycle.</p>
+    <button class="plain block" data-action="fr-more" data-id="${f.id}">Plus d'options</button>`;
   showSheet();
   if (f.handle && pubForMe()) refreshFollowBtn(f.id);
+}
+export function openFriendMore(id) {
+  const f = cloudCache()?.friends.find((x) => x.id === id);
+  if (!f) return;
+  openChoices(f.name, [
+    { action: 'fr-remove', data: { id }, html: '<b>Retirer de mes amis</b>' },
+    ...(f.bio || avOf(f.id)[0] === 'photo' ? [{ action: 'fr-report-prof', data: { id }, html: '<b>Signaler sa photo ou sa bio</b>' }] : []),
+    { action: 'fr-block', data: { id }, html: '<b class="danger-text">Bloquer et signaler</b>' },
+  ]);
 }
 
 /* =========================================================
@@ -633,6 +638,7 @@ export const ACTIONS_FRIENDS = {
   'fr-accept': async (el) => { busy(el); try { await cloudAnswerFriend(el.dataset.id, true); toast('Vous êtes amis'); buzz([30, 40, 60]); await onlineSync(true); render(); } catch (e) { toast(cloudMsg(e)); busy(el, false); } },
   'fr-refuse': async (el) => { busy(el); try { await cloudAnswerFriend(el.dataset.id, false); await onlineSync(true); render(); } catch (e) { toast(cloudMsg(e)); busy(el, false); } },
   'fr-open': (el) => openFriend(el.dataset.id),
+  'fr-more': (el) => openFriendMore(el.dataset.id),
   'fr-remove': async (el) => {
     const f = cloudCache()?.friends.find((x) => x.id === el.dataset.id);
     if (!f || !confirm(`Retirer ${f.name} de tes amis ?`)) return;
@@ -655,16 +661,16 @@ export const ACTIONS_FRIENDS = {
   'fr-cheer': async (el) => {
     const id = +el.dataset.id, k = el.dataset.k, c = cloudCache(), me = cloudUser()?.id;
     if (!c || !me) return;
-    if (isPubEvent(id)) { pubCheer(id, k); buzz(10); return; }   // séance publique (js/public.ts)
+    if (isPubEvent(id)) { pubCheer(id, k); buzz(10); refreshPost(); return; }   // séance publique (js/public.ts)
     // tout de suite à l'écran, puis confirmé (ou annulé) par le serveur
     const prev = c.cheers.slice();
     const had = c.cheers.find((x) => x.event_id === id && x.from_user === me);
     c.cheers = c.cheers.filter((x) => !(x.event_id === id && x.from_user === me));
     if (!had || had.kind !== k) c.cheers.unshift({ event_id: id, from_user: me, to_user: [...c.feed, ...(c.gfeed || [])].find((e) => e.id === id)?.user_id, kind: k, created_at: new Date().toISOString() });
-    const o = cloudState(); o.cache = c; cloudPut(o); buzz(10); render();
-    try { await cloudCheer(id, k); } catch (e) { const o2 = cloudState(); o2.cache.cheers = prev; cloudPut(o2); render(); toast(cloudMsg(e)); }
+    const o = cloudState(); o.cache = c; cloudPut(o); buzz(10); render(); refreshPost();
+    try { await cloudCheer(id, k); } catch (e) { const o2 = cloudState(); o2.cache.cheers = prev; cloudPut(o2); render(); refreshPost(); toast(cloudMsg(e)); }
   },
-  'fr-unpost': (el) => { cloudUnpost(el.dataset.id); dropSessionPhoto(el.dataset.id); const c = cloudCache(); if (c) { const o = cloudState(); o.cache.feed = c.feed.filter((e) => e.data?.u !== el.dataset.id || e.user_id !== cloudUser().id); cloudPut(o); } if (UI.summary) { UI.summary.posted = null; UI.summary.unposted = true; } render(); toast('Séance retirée de ton activité'); },
+  'fr-unpost': (el) => { closeSheet(); cloudUnpost(el.dataset.id); dropSessionPhoto(el.dataset.id); const c = cloudCache(); if (c) { const o = cloudState(); o.cache.feed = c.feed.filter((e) => e.data?.u !== el.dataset.id || e.user_id !== cloudUser().id); cloudPut(o); } if (UI.summary) { UI.summary.posted = null; UI.summary.unposted = true; } render(); toast('Séance retirée de ton activité'); },
   'fr-join': async (el) => {
     const c = cloudCache(), x = c?.challenges.find((y) => y.id === el.dataset.id);
     if (!x) return;

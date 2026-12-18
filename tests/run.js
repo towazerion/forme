@@ -2421,11 +2421,12 @@ atest('onglet Amis : classement, séries, fil enrichi ; rien de privé', async (
   // v0.9.64 : « Ta semaine » vit en haut de Défis ; le Fil ne garde qu'une alerte quand une série à deux est en danger
   T.UI.amisTab = 'challenges'; const defis = T.VIEWS.friends(); T.UI.amisTab = 'feed';
   expect([defis.includes('Ta semaine'), defis.includes('Classement de la semaine'), defis.includes('Séries à deux'), defis.includes('2<sup>e</sup>'), html.includes('Ta semaine')], [true, true, true, true, false]);
-  expect(['Presse à cuisses', 'data-ph="u2/s9.jpg"', 'Costaud', 'Tu as réagi', 'Avec toi', 'am-invite', 'Inviter'].map((x) => html.includes(x)), Array(7).fill(true));
+  // v0.9.83 : un seul Bravo ; une ancienne réaction « Costaud » compte comme un bravo, et le bouton sert à la retirer
+  expect(['Presse à cuisses', 'data-ph="u2/s9.jpg"', 'data-k="force" aria-pressed="true"', '>Toi<', 'Avec toi', 'am-invite', 'Inviter'].map((x) => html.includes(x)), Array(7).fill(true));
   // v0.9.48 : « Ta semaine » (2e sur 2), amis en ronds (Tom aujourd'hui avant Max), chiffres sur une ligne, réactions en icônes
   expect([defis.includes('Ta semaine'), defis.includes('2<sup>e</sup>'), html.indexOf('data-id="u2"') < html.indexOf('data-id="u3"'), html.includes('am-fr today'),
-    html.includes('40 min · 12 séries · 1 record'), html.includes('50 min · 15 séries<'), html.includes('am-stats'), html.includes('aria-label="Costaud : 1"')],
-    [true, true, true, true, true, true, false, true]);
+    html.includes('<small>Séries</small><b>12</b>'), html.includes('Cette semaine'), html.includes('am-stats'), html.includes('Costaud')],
+    [true, true, true, true, true, true, false, false]);
   expect(/kg|poids/i.test(html.replace(/km/g, '')), false, 'ni charge ni poids');
   cloudReset();
   expect(T.VIEWS.friends().includes('Défis'), true, 'sans compte : défis par lien');
@@ -2723,16 +2724,46 @@ test('clubs : inviter un ami dans l\'app, invitation reçue (accueil, cloche, on
 test('fil : silhouettes, « Faire cette séance » chez un ami, moments, visibilité de mes lignes', () => {
   const c = lifeCache();
   const his = T.postCard(c.feed[1], c, 'u1'), mine = T.postCard(c.feed[0], c, 'u1'), mo = T.postCard(c.feed[2], c, 'u1');
-  expect([his.includes('post-do'), mine.includes('post-do'), his.includes('am-fig')], [true, false, true]);
+  // v0.9.83 : « Faire cette séance » vit dans le détail (et le menu « … »), plus sur la carte
+  expect([his.includes('post-open'), his.includes('post-menu'), his.includes('am-fig'), T.postDetailHTML(c.feed[1], c, 'u1').includes('post-do'), T.postDetailHTML(c.feed[0], c, 'u1').includes('post-do')], [true, true, true, true, false]);
   expect([mine.includes('post-vis'), his.includes('post-vis')], [true, false], 'visibilité sur mes lignes seulement :');
   expect(mo.includes('am-moment') && mo.includes('passe'), true);
   expect([T.visOf(c.feed[1]), T.visOf(c.feed[0])], ['f', 'a']);
   cloudReset();
 });
+test('Social (v0.9.83) : un seul Bravo, qui l\'a dit, et ses textes', () => {
+  const c = lifeCache(), me = 'u1';
+  const mineCard = T.postCard(c.feed[0], c, me), his = T.postCard(c.feed[1], c, me);
+  expect([mineCard.includes('am-bravo'), mineCard.includes('Tom t\'a dit bravo'), his.includes('data-k="bravo" aria-pressed="false"'), his.includes('Félicite Tom en premier')], [false, true, true, true]);
+  const ch = (from) => ({ event_id: 8, from_user: from, to_user: 'u2', kind: 'feu', created_at: '2026-12-13T10:30:00Z' });
+  expect(T.bravoTxt([ch('u1'), ch('u3'), ch('u4')], { ...c, names: { ...c.names, u3: 'Sam', u4: 'Ana' } }, me, 'u2'), 'Toi, Sam et Ana');
+  expect(T.bravoTxt([ch('u3'), ch('u4'), ch('u5'), ch('u6')], { ...c, names: { u3: 'Sam', u4: 'Ana', u5: 'Zoé', u6: 'Max' } }, me, 'u2'), 'Sam, Ana et 2 autres');
+  expect(T.bravoTxt([ch('u3'), ch('u4')], { ...c, names: { u3: 'Sam', u4: 'Ana' } }, me, me), 'Sam et Ana t\'ont dit bravo');
+  expect(T.postCard(c.feed[2], c, me).includes('am-bravo sm'), true, 'moment : un petit Bravo sur la ligne');
+  cloudReset();
+});
+test('Social (v0.9.83) : détail d\'une séance et fil rangé par jour', () => {
+  const c = lifeCache(), me = 'u1', e = { ...c.feed[1], data: { ...c.feed[1].data, es: [4, 3], rn: ['Tirage vertical'] } };
+  const d = T.postDetailHTML(e, c, me);
+  expect(['<small>Exercices</small><b>2</b>', 'Tirage vertical</span><span class="pd-rec">Record', '4 séries', '3 séries', 'jamais partagées', 'cm-form', 'Faire cette séance, avec mes charges'].map((x) => d.includes(x)), Array(7).fill(true));
+  expect(/kg|poids|reps/i.test(d), false, 'ni charge ni poids');
+  const t = T.dk();
+  expect([T.dayOf(new Date().toISOString(), t), T.dayOf(new Date(Date.now() - 864e5).toISOString(), t)], ['Aujourd\'hui', 'Hier']);
+  const now = new Date().toISOString(), y = new Date(Date.now() - 864e5).toISOString();
+  const list = [{ ...c.feed[1], id: 20, created_at: now }, { ...c.feed[1], id: 21, created_at: now }, { ...c.feed[1], id: 22, created_at: y }];
+  const html = T.feedByDay(list, c, me);
+  expect([(html.match(/am-day/g) || []).length, html.indexOf('Aujourd\'hui') < html.indexOf('Hier')], [2, true]);
+  // la ligne du fil envoyée après une séance : séries par exercice, jamais de charge
+  const ev = T.cloudSessionEvent({ id: 'abc', name: 'Push', duration: 3000, results: [{ name: 'Développé couché', sets: 4, w: 80, reps: 8 }, { name: 'Dips', sets: 3, w: 0, reps: 10 }] });
+  expect([ev.data.ex, ev.data.es, JSON.stringify(ev.data).includes('80')], [['Développé couché', 'Dips'], [4, 3], false]);
+  cloudReset();
+});
 test('fiche ami : régularité, trophées connus, duel et séance à deux', () => {
   const c = lifeCache();
-  const h = T.friendExtrasHTML(c.friends[0]);
-  expect([(h.match(/<i style/g) || []).length, (h.match(/fr-tro-i/g) || []).length, h.includes('fr-duel'), h.includes('duo-open')], [10, 2, true, true]);
+  const h = T.friendExtrasHTML(c.friends[0]), acts = T.friendActsHTML(c.friends[0]);
+  // v0.9.83 : série à deux en grille (10 semaines × 2 lignes), ses dernières séances ouvrent le détail
+  const grid = h.slice(h.indexOf('fd-grid'), h.indexOf('fd-l'));
+  expect([(grid.match(/<i class/g) || []).length, (h.match(/fr-tro-i/g) || []).length, acts.includes('fr-duel'), acts.includes('duo-open'), h.includes('data-action="post-open" data-id="8"')], [20, 2, true, true, true]);
   expect(T.duoData({ name: 'Push', exercises: [{ name: 'Chest press', w: 60 }] }), { n: 'Push', ex: ['Chest press'] }, 'sans charge :');
   cloudReset();
 });

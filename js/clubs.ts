@@ -1,7 +1,7 @@
 import { AV_COLORS, FRIEND_WEEKS, avatar, myWeeks, weeksOf } from './amis.ts';
 import { cloudCache, cloudCreateGuild, cloudInvitePreview, cloudGuildCode, cloudGuildColor, cloudJoinGuild, cloudKick, cloudLeaveGuild, cloudMsg, cloudOn, cloudPut, cloudRenameGuild, cloudReport, cloudRpc, cloudState, cloudUser } from './cloud.ts';
 import { $, S, UI, addDays, daysBetween, dk, esc, fmtDate, kg, round1, weekStart } from './core.ts';
-import { CHEERS, agoTxt, busy, isFriendCode, nameOf, onlineSync, openSignIn } from './friends.ts';
+import { agoTxt, busy, isFriendCode, nameOf, onlineSync, openSignIn } from './friends.ts';
 import { go } from './main.ts';
 import { countedActDays } from './rank.ts';
 import { render } from './render.ts';
@@ -141,7 +141,7 @@ export function clubPageHTML(id, c = cloudCache()) {
     const bits = esc([agoTxt(e.created_at), `${v.min} min`, e.kind === 'cardio' ? (v.km ? `${kg(v.km)} km` : '') : v.sets ? `${v.sets} séries` : '', v.rec ? `${v.rec} record${v.rec > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · '));
     const thisWeek = dk(new Date(e.created_at)) >= weekStartIso;
     const side = mine ? (cheers.length ? `<span class="am-chip">${ic('heart')}<small>${cheers.length}</small></span>` : thisWeek ? '<span class="cl-plus">+1 pour le club</span>' : '')
-      : `<button class="am-chip ${my ? 'on' : ''}" data-action="fr-cheer" data-id="${e.id}" data-k="${my || 'bravo'}" aria-pressed="${!!my}" aria-label="${my ? 'Retirer ta réaction' : 'Bravo'}">${ic(my ? CHEERS[my].ic : 'heart')}${cheers.length ? `<small>${cheers.length}</small>` : ''}</button>`;
+      : `<button class="am-chip ${my ? 'on' : ''}" data-action="fr-cheer" data-id="${e.id}" data-k="${my || 'bravo'}" aria-pressed="${!!my}" aria-label="${my ? 'Retirer ton bravo' : 'Dire bravo'}">${ic('thumb')}${cheers.length ? `<small>${cheers.length}</small>` : ''}</button>`;
     return `<div class="cl-ev">${byId.has(e.user_id) ? memberAv(byId.get(e.user_id)) : avatar(e.user_id, who, mine)}<span class="grow"><b>${esc(who)} · ${esc(d.n || (e.kind === 'cardio' ? 'Cardio' : 'Séance'))}</b><small>${esc(bits)}</small></span>${side}</div>`;
   };
   return `<button class="plain" data-action="club-back" style="margin:0 0 8px 0">${ic('chevL')}Clubs</button>

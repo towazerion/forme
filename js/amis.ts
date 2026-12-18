@@ -2,7 +2,7 @@ import { AFTER, VIEWS } from './consts.ts';
 import { CloudError, cloudCache, cloudFetch, cloudFlush, cloudGet, cloudOn, cloudPut, cloudRpc, cloudState, cloudUser } from './cloud.ts';
 import { clubsTabHTML } from './clubs.ts';
 import { $, S, UI, addDays, daysBetween, dk, esc, kg, weekStart } from './core.ts';
-import { commentsHTML, momentCard, reactBar, visChip, workedFigure } from './feedlife.ts';
+import { commentsHTML, dayOf, groupsOf, momentCard, reactBar, recOf, visChip, workedFigure } from './feedlife.ts';
 import { NUDGE_DAYS, agoTxt, duelHTML, duelProposals, duelPropsHTML, friendChallengeRows, friendsOnly, idleDays, nameOf, onlineCard, openFriendChallenges, recruitHTML } from './friends.ts';
 import { friendLv, lvEmblem, lvLabel } from './level.ts';
 import { go } from './main.ts';
@@ -128,42 +128,36 @@ export function postCard(e, c, me, opts: any = {}) {
       ${mine ? '' : '<button class="tinted mini" data-action="am-tab" data-k="challenges">Voir</button>'}</div>`;
   }
   if (e.kind === 'rank' || e.kind === 'badge') return momentCard(e, c, me);
-  const groups = [...new Set<any>((Array.isArray(d.g) ? d.g : []).map(String))].slice(0, 4);
-  // une seule ligne de chiffres (v0.9.48) : « 52 min · 18 séries · 1 record »
+  const cardio = e.kind === 'cardio', groups = groupsOf(d), rn = recOf(d), along = togetherWith(e, c);
   const v = feedNums(d);   // v0.9.69 : jamais de texte brut venu d'un autre compte
-  const stats = e.kind === 'cardio'
-    ? [`${v.min} min`, ...(v.km ? [`${kg(v.km)} km`, `${minPerKm(v.min, v.km)} min/km`] : [])]
-    : [`${v.min} min`, `${v.sets} série${v.sets > 1 ? 's' : ''}`, ...(v.rec ? [`${v.rec} record${v.rec > 1 ? 's' : ''}`] : [])];
-  const rn = (Array.isArray(d.rn) ? d.rn : []).map((x) => cleanStr(x, 60)).filter(Boolean);
-  const along = togetherWith(e, c);
+  // v0.9.83 : chiffres en colonnes, comme une fiche de séance
+  const stats = cardio
+    ? (v.km ? [['Distance', `${kg(v.km)} km`], ['Durée', `${v.min} min`], ['Allure', `${minPerKm(v.min, v.km)} /km`]] : [['Durée', `${v.min} min`]])
+    : [['Durée', `${v.min} min`], ['Séries', v.sets], ['Records', v.rec]];
   const fig = groups.length ? workedFigure(groups) : '';
-  const ex = (Array.isArray(d.ex) ? d.ex : []).filter((x) => typeof x === 'string');
+  const sub = [opts.pub ? `@${esc(opts.pub.handle)}` : '', agoTxt(e.created_at), cardio ? 'Cardio' : 'Musculation'].filter(Boolean).join(' · ');
+  const who2 = `${avatar(e.user_id, who, mine)}<span class="grow"><b>${mine ? 'Toi' : esc(who)}</b><small>${sub}</small></span>`;
   return `<article class="card am-post" id="post-${e.id}">
-    <div class="am-post-h">${opts.pub ? `<button class="pub-who grow" data-action="pub-profile" data-id="${esc(e.user_id)}">${avatar(e.user_id, who, mine)}<span class="grow"><b>${mine ? 'Toi' : esc(who)}</b><small>@${esc(opts.pub.handle)} · ${agoTxt(e.created_at)}</small></span></button>`
-      : `${avatar(e.user_id, who, mine)}<span class="grow"><b>${mine ? 'Toi' : esc(who)}</b><small>${agoTxt(e.created_at)}</small></span>`}${opts.pub ? followBtn(e.user_id, opts.pub.following) : ''}
-      ${along ? `<span class="am-together">${ic('users')}Avec ${esc(along === 'Toi' ? 'toi' : along)}</span>` : ''}${mine && d.u ? visChip(e) : ''}</div>
-    <div class="am-head${fig ? ' with-fig' : ''}"><div class="grow"><h3>${esc(d.n || (e.kind === 'cardio' ? 'Cardio' : 'Séance'))}</h3>
-    ${groups.length ? `<div class="am-mus"><small>${esc([...new Set<any>(groups.map(shortGroup))].join(' · '))}</small></div>` : ''}
-    <p class="am-line">${esc(stats.join(' · '))}</p></div>${fig}</div>
+    <div class="am-post-h">${opts.pub ? `<button class="pub-who grow" data-action="pub-profile" data-id="${esc(e.user_id)}">${who2}</button>` : who2}${opts.pub ? followBtn(e.user_id, opts.pub.following) : ''}
+      ${mine && d.u ? visChip(e) : ''}<button class="am-menu" data-action="post-menu" data-id="${e.id}" aria-label="Plus d'options">${ic('dots')}</button></div>
+    <button class="am-open" data-action="post-open" data-id="${e.id}" aria-label="Voir le détail de « ${esc(cleanStr(d.n, 40) || 'la séance')} »">
+      <span class="am-head${fig ? ' with-fig' : ''}"><span class="grow"><span class="am-t">${esc(cleanStr(d.n, 40) || (cardio ? 'Cardio' : 'Séance'))}</span>
+      ${groups.length ? `<small class="am-mus">${esc([...new Set<any>(groups.map(shortGroup))].join(' · '))}</small>` : ''}</span>${fig}</span>
+      <span class="am-st">${stats.map(([l, x]) => `<span class="${l === 'Records' && +x ? 'rec' : ''}"><small>${l}</small><b>${esc(String(x))}</b></span>`).join('')}</span></button>
+    ${along ? `<span class="am-together">${ic('users')}Avec ${esc(along === 'Toi' ? 'toi' : along)}</span>` : ''}
     ${rn.length ? `<div class="am-rec">${ic('trophy')}<span><b>Nouveau record</b> · ${esc(rn[0])}${rn.length > 1 ? ` et ${rn.length - 1} autre${rn.length > 2 ? 's' : ''}` : ''}</span></div>` : ''}
     ${d.ph && opts.pub && !mine && !PUB_PHOTOS.has(feedPhotoPath(e.user_id, d.u)) ? (FEED_NOTHUMB.has(feedThumbPath(e.user_id, d.u))
       ? `<button class="am-photo thumb nothumb ready" data-action="pub-photo" data-full="${esc(feedPhotoPath(e.user_id, d.u))}">${ic('camera')}Voir la photo</button>`
       : `<button class="am-photo thumb" data-action="pub-photo" data-ph="${esc(feedThumbPath(e.user_id, d.u))}" data-full="${esc(feedPhotoPath(e.user_id, d.u))}" aria-label="Photo de la séance de ${esc(who)}, toucher pour l'agrandir"></button>`)
       : d.ph ? `<div class="am-photo" data-ph="${esc(feedPhotoPath(e.user_id, d.u))}" role="img" aria-label="Photo de la séance de ${esc(mine ? 'toi' : who)}"></div>` : ''}
-    ${!mine && e.kind === 'session' && ex.length ? `<button class="tinted mini with-ic am-do" data-action="post-do" data-id="${e.id}">${ic('play')}Faire cette séance</button>` : ''}
     ${reactBar(e, c, me)}
     ${commentsHTML(e, c, me)}
-    ${mine && d.u ? `<button class="plain mini am-unpost" data-action="fr-unpost" data-id="${esc(d.u)}">Retirer du fil</button>` : ''}
-    ${opts.pub && !mine ? `<button class="plain mini am-report" data-action="pub-report" data-k="post" data-id="${e.id}">Signaler</button>` : ''}
   </article>`;
 }
-/** « Tom a réagi », « Tom et Léa ont réagi », « Tom et toi avez réagi », « Tu as réagi ». */
-export function reactedTxt(cheers, c, me) {
-  const others = [...new Set<any>(cheers.filter((x) => x.from_user !== me).map((x) => nameOf(x.from_user, c)))], mine = cheers.some((x) => x.from_user === me);
-  if (!others.length) return mine ? 'Tu as réagi' : '';
-  const list = others.length > 2 ? [others[0], others[1], `${others.length - 2} autre${others.length > 3 ? 's' : ''}`] : others;
-  if (mine) return `${esc(list.join(', '))} et toi avez réagi`;
-  return `${esc(list.length > 1 ? `${list.slice(0, -1).join(', ')} et ${list[list.length - 1]}` : list[0])} ${list.length > 1 ? 'ont' : 'a'} réagi`;
+/** Les cartes, rangées par jour : « Aujourd'hui », « Hier », « Mardi »… */
+export function feedByDay(list, c, me, opts = (e) => ({})) {
+  let last = '';
+  return list.map((e) => { const day = dayOf(e.created_at), head = day !== last ? `<div class="section-label am-day">${day}</div>` : ''; last = day; return head + postCard(e, c, me, opts(e)); }).join('');
 }
 export function minPerKm(min, km) {
   if (!km) return '–';
@@ -310,27 +304,37 @@ export function weekCard(c, me, duel = true) {   // duel : false dans Défis, qu
   }
   return rows.length ? `<div class="card am-wk"><div class="am-wk-h">Ta semaine</div>${rows.join('')}</div>` : '';
 }
-/** v0.9.64 · Dans le Fil : une seule ligne, et seulement quand une série à deux est en danger. */
-export function weekAlert(c) {
-  const danger = duoList(c).find((x) => x.d.danger);
-  if (!danger) return '';
-  return `<button class="card am-alert" data-action="am-duos">${ic('flame')}<span class="grow"><b>Série avec ${esc(danger.f.name)} en danger</b>
-    <small>${danger.d.left > 1 ? `Plus que ${danger.d.left} jours pour boucler votre semaine` : 'Dernier jour pour boucler votre semaine'}</small></span>${ic('chevR', 'chev')}</button>`;
-}
-/** Mes amis en ronds (v0.9.48) : vert = séance aujourd'hui, flamme = série à deux, orange = décroche. Un geste ouvre sa fiche. */
-export function friendsStrip(c, me) {
+/** v0.9.83 · « Cette semaine », en haut du fil : chacun son anneau (séances faites sur prévues), vert une fois la semaine bouclée,
+    orange quand quelqu'un décroche. Un geste ouvre sa fiche. Dessous, la série à deux qui compte le plus. */
+export function weekRings(c, me) {
   const fr = friendsOnly(c), sent = c.friends.filter((f) => f.status === 'sent'), mine = myWeeks();
-  if (!fr.length) return `<div class="section-label">Tes amis</div>
-    <div class="card social-card"><p class="small muted soc-note">Invite un ami : vous verrez vos séances, vous vous encouragerez, et vos séries à deux pourront commencer.</p>
+  if (!fr.length) return `<div class="card social-card"><p class="small muted soc-note">Invite un ami : vous verrez vos séances, vous vous encouragerez, et vos séries à deux pourront commencer.</p>
       ${sent.length ? `<p class="small muted soc-note">En attente : ${sent.map((f) => esc(f.name)).join(', ')}</p>` : ''}
       <div class="soc-share three"><button class="with-ic" data-action="fr-invite">${ic('share')}Inviter</button><button class="with-ic" data-action="fr-add">${ic('plus')}J'ai un code</button><button class="with-ic" data-action="fr-mycode">${ic('user')}Mon code</button></div></div>`;
-  const list = fr.map((f) => ({ f, idle: idleDays(f), d: duoStreak(mine, weeksOf(f.sum)) }))
-    .sort((a, b) => (a.idle ?? 999) - (b.idle ?? 999) || a.f.name.localeCompare(b.f.name, 'fr'));
   const when = (n) => (n == null ? 'pas encore' : n === 0 ? 'aujourd\'hui' : n === 1 ? 'hier' : `${n} jours`);
-  return `<div class="section-label">Tes amis</div><div class="am-fs">${list.map(({ f, idle, d }) => `<button class="${['am-fr', idle === 0 && 'today', (idle == null || idle >= NUDGE_DAYS) && 'idle'].filter(Boolean).join(' ')}" data-action="fr-open" data-id="${f.id}"
-      aria-label="${esc(f.name)} · dernière séance : ${when(idle)}${d?.n ? ` · série à deux : ${d.n} semaine${d.n > 1 ? 's' : ''}` : ''}"><span class="am-fr-av">${avatar(f.id, f.name)}${d?.n ? `<em>${ic('flame')}${d.n}</em>` : ''}</span>
-      <b>${esc(f.name)}</b><small>${when(idle)}</small></button>`).join('')}
-    <button class="am-fr add" data-action="am-invite"><span class="am-fr-av"><span class="am-av">${ic('plus')}</span></span><b>Inviter</b><small>${sent.length ? `${sent.length} en attente` : '&nbsp;'}</small></button></div>`;
+  const list = fr.map((f) => ({ f, idle: idleDays(f), w: weeksOf(f.sum) }))
+    .sort((a, b) => (a.idle ?? 999) - (b.idle ?? 999) || a.f.name.localeCompare(b.f.name, 'fr'));
+  const ring = (r) => { const R = 25, C = 2 * Math.PI * R, off = Math.round(C * (1 - Math.min(1, r))); return `<svg class="am-ring" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="${R}"/><circle class="fg" cx="28" cy="28" r="${R}" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${off}"/></svg>`; };
+  const item = (id, name, isMe, w, idle) => {
+    const done = w ? w.wk[0] : 0, goal = w ? w.pw : 0, full = w && done >= goal, late = !isMe && (idle == null || idle >= NUDGE_DAYS);
+    const small = full ? 'bouclée' : late ? when(idle) : w ? `${done} / ${goal}` : when(idle);
+    const cls = ['am-fr', !isMe && idle === 0 && 'today', full && 'full', late && 'idle'].filter(Boolean).join(' ');
+    const aria = `${isMe ? 'Toi' : esc(name)} : ${w ? `${done} séance${done > 1 ? 's' : ''} sur ${goal} cette semaine` : `dernière séance ${when(idle)}`}`;
+    return `<button class="${cls}" ${isMe ? 'data-action="am-board"' : `data-action="fr-open" data-id="${id}"`} aria-label="${aria}"><span class="am-fr-av">${ring(w ? done / goal : 0)}${avatar(id, name, isMe)}</span><b>${isMe ? 'Toi' : esc(name)}</b><small>${small}</small></button>`;
+  };
+  const left = 7 - daysBetween(weekStart(dk()), dk());
+  // la série à deux à surveiller : en danger d'abord, sinon la plus longue
+  const duos = duoList(c), top = duos.find((x) => x.d.danger) || duos.find((x) => x.d.n > 0);
+  let line = '';
+  if (top) {
+    const { f, d } = top, need = Math.max(0, d.me[1] - d.me[0]), them = Math.max(0, d.them[1] - d.them[0]);
+    const rest = d.now ? 'semaine bouclée à deux.' : need ? `Encore ${need} séance${need > 1 ? 's' : ''} pour la garder${d.danger ? (d.left > 1 ? `, plus que ${d.left} jours` : ', dernier jour') : ''}.` : `À ${esc(f.name)} : encore ${them} séance${them > 1 ? 's' : ''}.`;
+    line = `<button class="am-wk-duo${d.danger ? ' warn' : ''}" data-action="am-duos">${ic('flame')}<span><b>Série à deux avec ${esc(f.name)} : ${d.n} semaine${d.n > 1 ? 's' : ''}.</b> ${rest}</span></button>`;
+  }
+  return `<div class="card am-wkc"><div class="am-wkc-h"><b>Cette semaine</b><small>${left > 1 ? `${left} jours restants` : 'dernier jour'}</small></div>
+    <div class="am-fs">${item(me, 'Toi', true, mine, null)}${list.map(({ f, idle, w }) => item(f.id, f.name, false, w, idle)).join('')}
+    <button class="am-fr add" data-action="am-invite"><span class="am-fr-av"><span class="am-av">${ic('plus')}</span></span><b>Inviter</b><small>${sent.length ? `${sent.length} en attente` : '&nbsp;'}</small></button></div>
+    ${line}</div>`;
 }
 export function openInvite() {
   const c = cloudCache(), sent = (c?.friends || []).filter((f) => f.status === 'sent');
@@ -347,12 +351,11 @@ export function amisFeedHTML() {
   const req = c.friends.filter((f) => f.status === 'received');
   const feed = c.feed.filter((e) => ['session', 'cardio', 'challenge', 'rank', 'badge'].includes(e.kind));
   const shown = feed.slice(0, UI.feedAll ? 40 : 8);
-  return `${req.length ? `<div class="card social-card">${req.map((f) => `<div class="fr-row req">${avatar(f.id, f.name)}<span class="grow"><b>${esc(f.name)}</b><small>veut être ton ami</small></span>
+  return `${weekRings(c, me)}
+    ${req.length ? `<div class="card social-card">${req.map((f) => `<div class="fr-row req">${avatar(f.id, f.name)}<span class="grow"><b>${esc(f.name)}</b><small>veut être ton ami</small></span>
       <button class="primary mini" data-action="fr-accept" data-id="${f.id}">Accepter</button><button class="plain mini" data-action="fr-refuse" data-id="${f.id}" aria-label="Refuser la demande de ${esc(f.name)}">${ic('x')}</button></div>`).join('')}</div>` : ''}
-    ${weekAlert(c)}
-    ${friendsStrip(c, me)}
-    ${feedChips() || friendsOnly(c).length ? `<div class="section-label">Fil</div>${feedChips()}` : ''}
-    ${feedSrc() !== 'friends' ? pubFeedHTML(c, me) : friendsOnly(c).length ? `${shown.length ? shown.map((e) => postCard(e, c, me)).join('') : '<div class="card"><p class="small muted center">Rien pour l\'instant. La prochaine séance de chacun apparaîtra ici.</p></div>'}
+    ${feedChips()}
+    ${feedSrc() !== 'friends' ? pubFeedHTML(c, me) : friendsOnly(c).length ? `${shown.length ? feedByDay(shown, c, me) : '<div class="card"><p class="small muted center">Rien pour l\'instant. La prochaine séance de chacun apparaîtra ici.</p></div>'}
       ${feed.length > shown.length || UI.feedAll ? `<button class="plain block soc-more" data-action="more" data-k="feedAll">${UI.feedAll ? 'Moins' : 'Voir plus'}</button>` : ''}` : ''}`;
 }
 VIEWS.friends = () => {

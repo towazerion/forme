@@ -1,4 +1,4 @@
-import { AV_COLORS, avatar, minPerKm, postCard } from './amis.ts';
+import { AV_COLORS, avatar, feedByDay, minPerKm } from './amis.ts';
 import { CLOUD, CloudError, cloudBlock, cloudCheer, cloudGet, cloudMsg, cloudPut, cloudRpc, cloudState, cloudUser } from './cloud.ts';
 import { $, S, UI, esc, kg, save } from './core.ts';
 import { agoTxt, busy, onlineSync } from './friends.ts';
@@ -117,7 +117,7 @@ export function pubFeedHTML(c, me) {
   const banner = mode === 'discover' && !m.pub ? `<div class="card pub-banner">${ic('eye')}<span class="grow small">Ton profil est privé. Passe-le en public pour apparaître ici.</span><button class="tinted mini" data-action="pub-open">Activer</button></div>` : '';
   const people = mode === 'discover' && PUB.people?.length ? `<div class="section-label">Profils à suivre</div><div class="pub-people">${PUB.people.map((p) => `<div class="pub-person">${avatar(p.id, p.name)}<b>${esc(p.name)}</b><small>@${esc(p.handle)}${+p.sum?.m28 ? ` · ${+p.sum.m28} séances en 28 j` : ''}</small>${followBtn(p.id, p.following)}</div>`).join('')}</div>` : '';
   const c2 = pubCache(c, st.rows);
-  const posts = st.rows.map((r) => postCard(r, c2, me, { pub: r })).join('');
+  const posts = feedByDay(st.rows, c2, me, (r) => ({ pub: r }));
   const empty = mode === 'follow' ? 'Personne encore. Les séances publiques des profils que tu suis apparaîtront ici.' : 'Pas encore de séance publique cette quinzaine.';
   return `${banner}${people}${mode === 'discover' ? '<div class="section-label">Séances publiques</div>' : ''}${st.err ? `<div class="card"><p class="small muted center">${esc(st.err)}</p></div>` : posts || `<div class="card"><p class="small muted center">${empty}</p></div>`}`;
 }
