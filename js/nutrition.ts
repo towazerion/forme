@@ -372,10 +372,11 @@ VIEWS.food = () => {
     ${meals.length ? `<div class="meal-groups">${[...SLOTS, ''].map((slot) => {
       const ms = meals.filter((m) => (SLOTS.includes(m.slot) ? m.slot : '') === slot);
       if (!ms.length) return '';
-      return `<div class="meal-group"><div class="meal-group-head"><b>${slot || 'Autre'}</b><span>${ms.reduce((s, m) => s + m.kcal, 0)} kcal</span>
-          ${slot ? `<button class="icon" data-action="meal-add" data-s="${slot}" aria-label="Ajouter au ${esc(slot)}">${ic('plus')}</button>` : ''}</div>
-        ${ms.map((m) => `<button class="meal-row" data-action="meal-edit" data-id="${m.id}" aria-label="${esc(m.name)}, ${m.kcal} kcal : modifier ou supprimer"><span class="grow"><b>${esc(m.name)}</b>${mealQty(m) ? ` <span class="pill">${mealQty(m)}</span>` : ''}${m.p ? `<br><span class="small muted">${m.p} g de protéines</span>` : ''}</span>
-          <span class="meal-kcal">${m.kcal}<small>kcal</small></span>${ic('chevR', 'chev')}</button>`).join('')}</div>`;
+      // v0.9.93 · un moment = une ligne (les aliments en résumé) ; toucher l'ouvre pour voir, modifier ou ajouter
+      const kc = ms.reduce((a, m) => a + m.kcal, 0), pr = ms.reduce((a, m) => a + (m.p || 0), 0), one = ms.length === 1;
+      return `<button class="meal-slot-row" data-action="${one ? 'meal-edit' : 'meal-slot-open'}" data-id="${ms[0].id}" data-s="${slot}" aria-label="${esc(slot || 'Autre')}, ${kc} kcal : voir ou modifier">
+        <span class="grow"><b>${esc(slot || 'Autre')}</b><span class="meal-slot-sum">${ms.map((m) => esc(m.name)).join(', ')}</span>${pr ? `<span class="small muted">${pr} g de protéines</span>` : ''}</span>
+        <span class="meal-kcal">${kc}<small>kcal</small></span>${ic('chevR', 'chev')}</button>`;
     }).join('')}</div>` : ''}
     ${activitiesBlock(day)}
     <div class="quick-rate"><span class="small muted">Sans tout noter, ta journée${!v && status ? ` <span class="nowrap-txt">(repas : ${foodOver(day) ? 'dépassé' : { ok: 'atteint', mid: 'presque', no: 'non atteint' }[status] || ''})</span>` : ''} :</span>
@@ -393,6 +394,19 @@ VIEWS.food = () => {
     <div class="legend" style="margin-top:12px"><span><i style="background:var(--green)"></i>atteint</span><span><i style="background:var(--orange)"></i>${['fat', 'fit'].includes(S.settings.goal) && mamaKcal() == null ? 'presque ou dépassé' : 'presque'}</span><span><i style="background:#aeaeb2"></i>non</span></div>
   </div>`;
 };
+
+/** v0.9.93 · un moment de la journée (petit-déj, déjeuner…) : ses aliments, à modifier un par un, et « Ajouter ». */
+export function openSlot(slot) {
+  const ms = mealsOf(fday()).filter((m) => (SLOTS.includes(m.slot) ? m.slot : '') === slot);
+  if (!ms.length) { closeSheet(); return; }
+  $('#sheet-title').textContent = slot || 'Autre';
+  $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:-4px 0 6px">${ms.reduce((a, m) => a + m.kcal, 0)} kcal · ${ms.reduce((a, m) => a + (m.p || 0), 0)} g de protéines</p>
+    <div class="slot-list">${ms.map((m) => `<button class="meal-row" data-action="meal-edit" data-id="${m.id}" aria-label="${esc(m.name)}, ${m.kcal} kcal : modifier ou supprimer"><span class="grow"><b>${esc(m.name)}</b>${mealQty(m) ? ` <span class="pill">${mealQty(m)}</span>` : ''}${m.p ? `<br><span class="small muted">${m.p} g de protéines</span>` : ''}</span>
+      <span class="meal-kcal">${m.kcal}<small>kcal</small></span>${ic('chevR', 'chev')}</button>`).join('')}</div>
+    ${slot ? `<button class="tinted block with-ic" style="margin-top:12px" data-action="meal-add" data-s="${slot}">${ic('plus')}Ajouter au ${esc(slot.toLowerCase())}</button>` : ''}
+    <button class="plain block" data-action="sheet-close">Fermer</button>`;
+  showSheet();
+}
 
 /** Idées de collations dans une feuille du bas (au lieu d'une grande carte dans la page). */
 export function openSnacks() {

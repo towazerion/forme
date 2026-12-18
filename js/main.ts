@@ -12,10 +12,10 @@ import { ACTIONS_FEEDLIFE, findPost, refreshPost } from './feedlife.ts';
 import { ACTIONS_FEEL } from './feel.ts';
 import { ACTIONS_FRIENDS, accountChange, gateNeeded, onlineBoot } from './friends.ts';
 import { ambient, mountLumi } from './fx.ts';
-import { lumi, mealListHTML, slotNow } from './home.ts';
+import { SLOTS, lumi, mealListHTML, slotNow } from './home.ts';
 import { keepOldRank, levelKeep, oldRankBadge, onlineLevel } from './level.ts';
 import { ACTIONS_MAMA, mamaChange, mamaEnter, postOf, pregOf } from './mama.ts';
-import { actKcal, addMeal, addMeals, lookupBarcode, openActivity, openCustomMeal, openMealSheet, openPortion, openScanner, openSnacks, portionGrams, portionNums, refreshActivity, refreshPortion, saveActivity, typePortionGrams } from './nutrition.ts';
+import { actKcal, addMeal, addMeals, lookupBarcode, openActivity, openCustomMeal, openMealSheet, openPortion, openScanner, openSlot, openSnacks, portionGrams, portionNums, refreshActivity, refreshPortion, saveActivity, typePortionGrams } from './nutrition.ts';
 import { ACTIONS_PERIOD } from './period.ts';
 import { DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, applyPlan, buildProgram, cueOf, kcalWhy, nutritionFor, profileOf, suggestWeight, tplMinutes, weightGoalFor } from './plan.ts';
 import { ACTIONS_PROFILE, onAvFile, watchAvatars } from './profile.ts';
@@ -210,6 +210,8 @@ export function shortcutFromUrl() {
   else if (to === 'meal') { go('food'); ACTIONS['meal-add']({ dataset: {} }); }
   else if (to === 'weigh') ACTIONS.weigh();
 }
+/** v0.9.93 · après la modification d'un aliment ouvert depuis un moment de la journée, la feuille de ce moment revient. */
+function slotReturn() { const b = UI.slotBack; UI.slotBack = null; if (b != null && UI.tab === 'food') setTimeout(() => openSlot(b), 280); }
 /** Termine le parcours : applique le plan (sauf si on n'a rien changé en revoyant), puis ferme. */
 export function obFinish(apply) {
   const d = UI.obP || obDraft();
@@ -734,8 +736,10 @@ export const ACTIONS = {
   'meal-custom-open': () => openCustomMeal($('#meal-q')?.value.trim() || ''),
   'scan': () => openScanner(),
   'scan-lookup': () => lookupBarcode($('#scan-code')?.value || ''),
+  'meal-slot-open': (el) => openSlot(el.dataset.s || ''),
   'meal-edit': (el) => {
     const m = mealsOf(fday()).find((x) => x.id === el.dataset.id); if (!m) return;
+    UI.slotBack = el.closest('#sheet') ? (SLOTS.includes(m.slot) ? m.slot : '') : null;   // v0.9.93 : ouvert depuis un moment, on y revient après
     openPortion({ id: m.id, name: m.name, kcal: m.bk ?? m.kcal, p: m.bp ?? m.p, c: m.bc, f: m.bf, q: m.q || 1, g: m.g || 0, unit: m.u, mode: m.m });
   },
   'portion-q': (el) => { UI.portion.q = +el.dataset.q; buzz(10); refreshPortion(); },
@@ -760,8 +764,9 @@ export const ACTIONS = {
       ...(P.c != null ? { bc: P.c, bf: P.f, c: Math.round(P.c * P.q), f: Math.round(P.f * P.q) } : {}) });
     save(); render(); toast(`${m.name} : ${m.kcal} kcal`);
     if (foodStatus(k) === 'ok' && !wasOk) streakAfter(sBefore);
+    else slotReturn();
   },
-  'portion-del': () => { const id = UI.portion.id; closeSheet(); const k = fday(), was = mealsOf(k); S.meals[k] = was.filter((m) => m.id !== id); save(); render(); toast('Repas supprimé', () => { S.meals[k] = was; save(); render(); }); },
+  'portion-del': () => { const id = UI.portion.id; closeSheet(); const k = fday(), was = mealsOf(k); S.meals[k] = was.filter((m) => m.id !== id); save(); render(); toast('Repas supprimé', () => { S.meals[k] = was; save(); render(); });  slotReturn(); },
   'meal-copy': (el) => {
     const from = mealsOf(addDays(fday(), -1)).filter((m) => m.slot === el.dataset.s);
     closeSheet(); addMeals(from.map((m) => ({ name: m.name, kcal: m.bk ?? m.kcal, p: m.bp ?? m.p, c: m.bc, f: m.bf, q: m.q || 1, slot: m.slot, g: m.g, u: m.u, m: m.m })));

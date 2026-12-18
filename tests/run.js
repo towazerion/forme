@@ -529,8 +529,14 @@ test('Progrès sans séance : un mot d\'accueil, pas un mur de zéros', () => {
 test('Nutrition : une ligne par repas, sans croix de suppression ; une seule carte de suivi', () => {
   T.S.meals = { [today]: [{ id: 'm1', name: 'Riz <b>', kcal: 260, p: 5, slot: 'Déjeuner' }] };
   const html = T.VIEWS.food();
-  if (!html.includes('class="meal-row"') || html.includes('meal-del') || html.includes('7 derniers jours') || !html.includes('Riz &lt;b&gt;')) throw new Error('lignes de repas');
+  if (!html.includes('class="meal-slot-row"') || html.includes('meal-del') || html.includes('7 derniers jours') || !html.includes('Riz &lt;b&gt;')) throw new Error('lignes de repas');
   if (!html.includes('/ 7 cette semaine')) throw new Error('suivi de la semaine absent');
+});
+test('Nutrition (v0.9.93) : un moment = une ligne ; plusieurs aliments s\'ouvrent dans une feuille, un seul se modifie directement', () => {
+  T.S.meals = { [today]: [{ id: 'a', name: 'Flocons', kcal: 290, p: 10, slot: 'Petit-déj' }, { id: 'b', name: 'Lait', kcal: 115, p: 8, slot: 'Petit-déj' }, { id: 'c', name: 'Skyr', kcal: 130, p: 22, slot: 'Collation' }] };
+  const html = T.VIEWS.food();
+  expect((html.match(/class="meal-slot-row"/g) || []).length, 2);
+  expect([html.includes('data-action="meal-slot-open" data-id="a" data-s="Petit-déj"'), html.includes('Flocons, Lait'), html.includes('405<small>'), html.includes('data-action="meal-edit" data-id="c"')], [true, true, true, true]);
 });
 test('Nutrition (v0.9.81) : « Ajouter un repas » seul en gros bouton, le sport en bande sous les repas', () => {
   T.S.meals = { [today]: [{ id: 'm1', name: 'Riz', kcal: 260, p: 5, slot: 'Déjeuner' }] };
