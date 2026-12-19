@@ -842,8 +842,8 @@ export const ACTIONS = {
     toast(was ? 'Pause terminée : bon retour !' : 'Série en pause');
     save(); render();
   },
-  'kcal-up': (el) => { const a: any = nutritionAdvice(); setKcal(a?.kcal ?? S.settings.kcal + 200); save(); render(); toast(`Nouvel objectif : ${S.settings.kcal} kcal`); },
-  'kcal-down': (el) => { const a: any = nutritionAdvice(); setKcal(a?.kcal ?? S.settings.kcal - 150); save(); render(); toast(`Nouvel objectif : ${S.settings.kcal} kcal`); },
+  'kcal-up': (el) => { const a: any = nutritionAdvice(); setKcal(a?.kcal ?? S.settings.kcal + 200); save(); render(); toast(`Nouvel objectif : ${S.settings.kcal.toLocaleString('fr-FR')} kcal`); },
+  'kcal-down': (el) => { const a: any = nutritionAdvice(); setKcal(a?.kcal ?? S.settings.kcal - 150); save(); render(); toast(`Nouvel objectif : ${S.settings.kcal.toLocaleString('fr-FR')} kcal`); },
 
   'photo-add': () => $('#photo-file').click(),
   'photo-open': (el) => {

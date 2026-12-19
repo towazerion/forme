@@ -18,7 +18,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.7';
+export const APP_VERSION = '0.10.8';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -46,7 +46,7 @@ export const LB = 2.20462;
 export const BU = () => (S?.settings?.bwUnit === 'lb' ? 'lb' : 'kg');
 export const bwv = (v) => (v == null ? v : BU() === 'lb' ? Math.round(v * LB * 10) / 10 : v);   // kg → unité choisie
 export const bwk = (v) => (v == null ? v : BU() === 'lb' ? Math.round(v / LB * 100) / 100 : round1(v));   // unité choisie → kg
-export const bwN = (v) => (v == null ? '–' : kg(bwv(v)));
+export const bwN = (v) => (v == null ? '–' : kg(Math.round(bwv(v) * 10) / 10));   // v0.10.8 : poids du corps à 0,1 près (80,2 et non 80,17)
 export const bwT = (v) => `${bwN(v)} ${BU()}`;
 export const U = () => (S.settings?.unit === 'lb' ? 'lb' : 'kg');
 export const toKg = (v) => (v == null ? v : U() === 'lb' ? v / LB : v);
@@ -1080,6 +1080,7 @@ export function nutritionAdvice(base = nutritionAdviceBase) {
   return adv;
 }
 export function nutritionAdviceBase() {
+  const K = (n) => n.toLocaleString('fr-FR');   // v0.10.8 : 1 950 kcal, comme ailleurs
   const W = weightStatus(), F = foodWeek(), st = S.settings;
   // v0.9.90 · objectif de poids atteint, ou plan terminé : on ne continue pas le déficit (ou le surplus) indéfiniment
   if (W.dir !== 0 && W.now != null && W.final && !(typeof mamaKcal === 'function' && mamaKcal() != null)) {
@@ -1091,23 +1092,23 @@ export function nutritionAdviceBase() {
   const A: any = typeof advisedNutrition === 'function' ? advisedNutrition() : null;
   const lo = A ? (A.minor || A.under || A.red ? Math.max(A.lo || 0, A.under || A.red ? A.tdee - 25 : 0) : A.lo || 0) : 0, hi = A?.hi ?? Infinity;
   const upTo = Math.min(st.kcal + 200, hi), downTo = Math.max(st.kcal - 150, Math.ceil(lo / 50) * 50);
-  const up = upTo > st.kcal ? { action: 'kcal-up', label: `Passer à ${upTo} kcal`, kcal: upTo } : {}, down = downTo < st.kcal ? { action: 'kcal-down', label: `Passer à ${downTo} kcal`, kcal: downTo } : {};
+  const up = upTo > st.kcal ? { action: 'kcal-up', label: `Passer à ${K(upTo)}\u00a0kcal`, kcal: upTo } : {}, down = downTo < st.kcal ? { action: 'kcal-down', label: `Passer à ${K(downTo)}\u00a0kcal`, kcal: downTo } : {};
   const atFloor = !('action' in down), atTop = !('action' in up);
   if (W.dir > 0) {   // le poids doit monter
     if (W.behind) {
-      if (F.logged >= 4 && F.ok < 5) return { tone: 'warn', text: `Tu es sous la courbe, mais tu n'as atteint tes ${st.kcal} kcal que ${F.ok} jour${F.ok > 1 ? 's' : ''} sur 7. Avant d'augmenter, vise la régularité.` };
+      if (F.logged >= 4 && F.ok < 5) return { tone: 'warn', text: `Tu es sous la courbe, mais tu n'as atteint tes ${K(st.kcal)}\u00a0kcal que ${F.ok} jour${F.ok > 1 ? 's' : ''} sur 7. Avant d'augmenter, vise la régularité.` };
       if (settled && atTop) return { tone: 'info', text: 'Sous la courbe depuis 2 semaines, mais tes calories sont déjà au maximum conseillé : allonge plutôt la durée de ton objectif.' };
-      if (settled) return { tone: 'warn', text: `Sous la courbe depuis 2 semaines malgré tes calories : passe à ${upTo} kcal. Par exemple un grand verre de lait entier et 40 g de flocons d'avoine en plus.`, ...up };
+      if (settled) return { tone: 'warn', text: `Sous la courbe depuis 2 semaines malgré tes calories : passe à ${K(upTo)}\u00a0kcal. Par exemple un grand verre de lait entier et 40 g de flocons d'avoine en plus.`, ...up };
     }
-    if (W.ahead && settled && !atFloor) return { tone: 'info', text: `Tu prends un peu vite, ce qui ajoute surtout du gras : passe à ${downTo} kcal.`, ...down };
+    if (W.ahead && settled && !atFloor) return { tone: 'info', text: `Tu prends un peu vite, ce qui ajoute surtout du gras : passe à ${K(downTo)}\u00a0kcal.`, ...down };
   } else if (W.dir < 0) {   // le poids doit descendre
-    if (W.behind && F.logged >= 4 && F.ok < 5) return { tone: 'warn', text: `Le poids ne descend pas comme prévu, mais tu n'as tenu tes ${st.kcal} kcal que ${F.ok} jour${F.ok > 1 ? 's' : ''} sur 7. Avant de baisser, vise la régularité.` };
+    if (W.behind && F.logged >= 4 && F.ok < 5) return { tone: 'warn', text: `Le poids ne descend pas comme prévu, mais tu n'as tenu tes ${K(st.kcal)}\u00a0kcal que ${F.ok} jour${F.ok > 1 ? 's' : ''} sur 7. Avant de baisser, vise la régularité.` };
     if (W.behind && settled && atFloor) return { tone: 'info', text: 'Le poids ne descend pas comme prévu, mais tes calories sont déjà au plus bas conseillé : bouge un peu plus (marche) ou allonge la durée de ton objectif.' };
-    if (W.behind && settled) return { tone: 'warn', text: `Le poids ne descend pas comme prévu depuis 2 semaines : passe à ${downTo} kcal, en gardant les protéines.`, ...down };
-    if (W.ahead && settled && !atTop) return { tone: 'info', text: `Tu perds plus vite que prévu : au-delà, tu perds aussi du muscle. Remonte à ${upTo} kcal.`, ...up };
+    if (W.behind && settled) return { tone: 'warn', text: `Le poids ne descend pas comme prévu depuis 2 semaines : passe à ${K(downTo)}\u00a0kcal, en gardant les protéines.`, ...down };
+    if (W.ahead && settled && !atTop) return { tone: 'info', text: `Tu perds plus vite que prévu : au-delà, tu perds aussi du muscle. Remonte à ${K(upTo)}\u00a0kcal.`, ...up };
   } else if (W.drift && settled) {
     if (W.gap > 0 ? atFloor : atTop) return null;
-    return W.gap > 0 ? { tone: 'info', text: `Le poids monte doucement : passe à ${downTo} kcal pour rester stable.`, ...down } : { tone: 'info', text: `Le poids descend doucement : passe à ${upTo} kcal pour rester stable.`, ...up };
+    return W.gap > 0 ? { tone: 'info', text: `Le poids monte doucement : passe à ${K(downTo)}\u00a0kcal pour rester stable.`, ...down } : { tone: 'info', text: `Le poids descend doucement : passe à ${K(upTo)}\u00a0kcal pour rester stable.`, ...up };
   }
   return null;
 }
