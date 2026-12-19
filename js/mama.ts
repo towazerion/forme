@@ -87,20 +87,37 @@ export const restWalk = (I) => Math.max(5, Math.min(30, 10 + 5 * I.wk - (I.csec 
 export function mamaRestHero(k = dk(), tplId = '') {
   const I = postInfo(k);
   if (!I?.birth || I.stage !== 'rest') return '';
-  const pf = !!cyc().pf?.[k], early = I.wk < 6;
+  const c = cyc(), pf = !!c.pf?.[k], rd = c.rest?.[k] || {}, early = I.wk < 6;
   const when = I.wk < 1 ? `${I.days} jour${I.days > 1 ? 's' : ''}` : `${I.wk} semaine${I.wk > 1 ? 's' : ''}`;
+  // v0.10.2 · même allure que la carte de séance : titre, une ligne, les 3 gestes du jour en anneaux (comme « Aujourd'hui »), deux boutons
+  const tile = (ok, icon, label, sub, attrs, cls) => `<button class="tk ${cls} ${ok ? 'ok' : ''}" ${attrs}><span class="tk-ring" style="--p:${ok ? 100 : 0}">${ic(ok ? 'check' : icon)}</span><b>${label}</b><small>${ok ? 'fait' : sub}</small></button>`;
   return `<div class="card rest-hero" id="hero">
     <span class="sub">Récupération · ${when} après la naissance</span>
     <span class="hero-title">Repos actif</span>
-    <p class="rest-intro">${early ? 'Pas de séance de muscu pour l\'instant : ton corps se répare. Voici ce qui aide dès maintenant.' : 'La muscu reprendra avec le feu vert de la consultation postnatale. En attendant :'}</p>
-    <div class="rest-list">
-      <div class="rest-row"><span class="rest-ic walk">${ic('steps')}</span><span class="grow"><b>Marche · ${restWalk(I)} min</b><small>À ton allure, la poussette compte. Un peu plus chaque semaine${I.csec ? ', la cicatrice d\'abord' : ''}.</small></span></div>
-      <button class="rest-row" data-action="mama-pf"><span class="rest-ic pf">${ic(pf ? 'check' : 'heart')}</span><span class="grow"><b>Périnée${pf ? ' · fait aujourd\'hui' : ''}</b><small>3 minutes, trois fois par jour</small></span>${ic('chevR', 'chev')}</button>
-      <div class="rest-row"><span class="rest-ic br">${ic('waves')}</span><span class="grow"><b>Respiration</b><small>Une main sur le ventre : inspire en le laissant gonfler, expire en rentrant le nombril et en remontant le périnée. 10 fois.</small></span></div>
+    <span class="hero-meta">${early ? 'Pas de muscu pour l\'instant : ton corps se répare' : 'La muscu reprend avec le feu vert postnatal'}</span>
+    <div class="tks rest-tks">
+      ${tile(rd.walk, 'steps', 'Marche', `${restWalk(I)} min`, 'data-action="mama-rest" data-k="walk"', 't-walk')}
+      ${tile(pf, 'heart', 'Périnée', '3 × 3 min', 'data-action="mama-pf"', 't-pf')}
+      ${tile(rd.br, 'waves', 'Respiration', '10 souffles', 'data-action="mama-rest" data-k="br"', 't-br')}
     </div>
-    ${early ? '' : `<button class="primary block" data-action="mama-ok">J'ai eu le feu vert : reprendre la muscu</button>`}
-    ${!early && tplId ? `<button class="plain hero-feel" data-action="start-soft" data-tpl="${esc(tplId)}">Faire quand même une séance douce</button>` : ''}
+    ${early ? `<p class="rest-foot">${ic('info')}<span>Le feu vert se donne à la consultation postnatale, vers 6 semaines.</span></p>`
+      : `<div class="hero-go"><button class="primary big with-ic" data-action="mama-ok">${ic('check')}Feu vert reçu</button>
+        ${tplId ? `<button class="hero-other" data-action="start-soft" data-tpl="${esc(tplId)}">${ic('heart')}<span>Séance<br>douce</span></button>` : ''}</div>`}
   </div>`;
+}
+/** v0.10.2 · Marche et respiration : le détail dans une feuille, et « c'est fait » pour le jour (comme le périnée). */
+const REST_TIPS = {
+  walk: { t: 'Marche', p: (I) => [`${restWalk(I)} minutes aujourd'hui, à ton allure : tu dois pouvoir parler en marchant. La poussette compte.`, `Un peu plus chaque semaine (+5 minutes), jusqu'à 30.${I.csec ? ' Après une césarienne, la cicatrice d\'abord : arrête si elle tire.' : ''}`, 'Saignements qui reprennent ou augmentent : ralentis et parles-en à ta sage-femme.'] },
+  br: { t: 'Respiration', p: () => ['Une main sur le ventre, assise ou allongée.', 'Inspire par le nez en laissant le ventre gonfler.', 'Expire par la bouche en rentrant doucement le nombril et en remontant le périnée.', '10 fois, sans forcer. Elle reconnecte les abdos profonds et le périnée.'] },
+};
+export function openRestTip(key) {
+  const T = REST_TIPS[key], I = postInfo();
+  if (!T || !I) return;
+  const done = !!cyc().rest?.[dk()]?.[key];
+  $('#sheet-title').textContent = T.t;
+  $('#sheet-body').innerHTML = `${T.p(I).map((x) => `<p class="small muted" style="margin:2px 0 8px">${esc(x)}</p>`).join('')}
+    <button class="primary block big" data-action="mama-rest-done" data-k="${key}" style="margin-top:12px">${done ? 'Fait aujourd\'hui ✓' : 'C\'est fait pour aujourd\'hui'}</button>`;
+  showSheet();
 }
 
 /* Exercices à adapter. Repères : OMS 2020 (pas d'exercice sur le dos après le 1er trimestre ; sports avec risque de
@@ -480,6 +497,16 @@ export const ACTIONS_MAMA = {
   'mama-signs': () => openSigns(),
   'mama-pf': () => openPelvic(),
   'mama-ok': () => { postOf().ok = true; save(); buzz(10); render(); toast('Feu vert noté : la muscu reprend en douceur'); },
+  'mama-rest': (b) => openRestTip(b.dataset.k),
+  'mama-rest-done': (b) => {
+    const c = cyc(), k = dk(), key = b.dataset.k;
+    if (!c.rest || typeof c.rest !== 'object') c.rest = {};
+    const r = (c.rest[k] ||= {});
+    if (r[key]) delete r[key]; else r[key] = true;
+    if (!Object.keys(r).length) delete c.rest[k];
+    save(); buzz(10); closeSheet(); render();
+    if (r[key]) toast(`${REST_TIPS[key].t} : c'est noté pour aujourd'hui`);
+  },
   'mama-pf-done': () => {
     const c = cyc(), k = dk();
     if (!c.pf || typeof c.pf !== 'object') c.pf = {};

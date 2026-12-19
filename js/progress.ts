@@ -101,7 +101,7 @@ export function bodyTab() {
       <span style="color:${{ good: 'var(--green-ink)', warn: 'var(--orange-ink)' }[weightTxt(W).tone] || 'inherit'}">${weightTxt(W).text}</span></div>
     <button class="tinted block with-ic" style="margin-top:12px" data-action="weigh">${ic('scale')}${W.today ? 'Corriger la pesée du jour' : 'Me peser'}</button>
     <canvas class="chart" id="ch-weight" style="margin-top:16px"></canvas>
-    <div class="legend"><span><i style="background:var(--blue)"></i>moyenne 7 jours</span><span><i class="pt"></i>pesées</span><span><i class="dash"></i>objectif</span></div>
+    <div class="legend"><span><i style="background:var(--blue)"></i>ton poids (moy. 7 j)</span><span><i class="dash"></i>objectif</span></div>
     ${mamaGainNote()}
     ${cycleWater() ? `<p class="note info cy-water">${ic('drop')}<span>Jours de rétention d'eau (avant et au début des règles) : le poids peut monter sans que ce soit du gras.</span></p>` : ''}
   </div>
@@ -369,7 +369,6 @@ export function weightChart(id) {
       // v0.9.99 : en livres, la courbe est convertie sans arrondi (sinon elle fait des marches)
       { data: days.map((d) => cv(targetAt(d))), color: '--faint', dash: true, dots: false, width: 1.5 },
       { data: days.map((d) => (d <= today ? cv(avg7(d)) : null)), color: '--blue', dots: false, lastDot: true, width: 2.6 },
-      { data: days.map((d) => cv(S.weights.find((w) => w.date === d)?.kg ?? null)), color: '--blue', line: false, dots: true, faint: true, width: 0 },   // v0.9.99 : les pesées, en points
     ],
   });
 }

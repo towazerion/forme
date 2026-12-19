@@ -500,11 +500,11 @@ export function accountSummary() {
 /** État de la synchronisation, avec un bouton pour la lancer tout de suite. */
 export function syncLine() {
   const o = cloudState(), at = o.syncAt || o.backupAt;
-  // v0.10.0 · la place prise en ligne (3 Mo au plus) : affichée dès 60 %, avec de quoi alléger dès 85 % ou si c'est refusé
-  const sh = backupShare(), big = o.backupErr === 'too_big' || sh >= 0.85;
+  // v0.10.2 · la place en ligne (3 Mo au plus) : la place restante s'affiche dès 80 % ; de quoi alléger dès 90 % ou si c'est refusé
+  const sh = backupShare(), big = o.backupErr === 'too_big' || sh >= 0.9, left = Math.max(0, BACKUP_MAX - (o.backupSize || 0));
   return `<div class="acc-line" style="margin-top:8px"><span class="grow"><b>Synchronisation</b><small class="muted">${at ? agoTxt(at) : 'pas encore faite'}${o.backupErr ? ` · ${esc(cloudMsg({ code: o.backupErr }))}` : ''}</small></span><button class="tinted mini" data-action="acc-backup">Synchroniser</button></div>
-    ${sh >= 0.6 || big ? `<div class="bk-size ${big ? 'warn' : ''}"><div class="row between small"><span>Place en ligne</span><b>${moTxt(o.backupSize || 0)} sur ${moTxt(BACKUP_MAX)}</b></div>
-      <div class="bar thin"><i style="width:${Math.min(100, Math.round(sh * 100))}%"></i></div>
+    ${sh >= 0.8 || big ? `<div class="bk-size ${big ? 'warn' : ''}"><div class="row between small"><span>Place restante en ligne</span><b>${left < 50_000 ? 'presque plus' : `${moTxt(left)} sur ${moTxt(BACKUP_MAX)}`}</b></div>
+      <div class="bar thin"><i style="width:${Math.max(2, Math.round((1 - Math.min(1, sh)) * 100))}%"></i></div>
       ${big ? `<button class="tinted block mini" data-action="acc-slim" style="margin-top:8px">Alléger les repas de plus d'un an</button>` : ''}</div>` : ''}`;
 }
 /** extra : le bloc « Tes données » (v0.9.32), placé avant la déconnexion et la suppression du compte */
