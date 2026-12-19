@@ -3,6 +3,7 @@ import { CATALOG, E, JOINT, S, addDays, barOf, barW, capacityOf, catalogOf, days
 import { cycleRedFlag } from './cycle.ts';
 import { levelState } from './level.ts';
 import { roundTo } from './session.ts';
+import { ic } from './ui.ts';
 
 /* Forme · plan.ts : le profil (objectif, corps, niveau, matériel, rythme) et ce qu'on en construit :
    le programme, les calories et protéines, l'objectif de poids. Utilisé au premier lancement et par
@@ -117,7 +118,8 @@ export function nutritionFor(p, weight, rate = null, tpls = null) {
   const under = g.dir < 0 && !red && noDeficit(p, weight);
   // v0.9.96 · prendre du muscle (ou de la force) avec un IMC de 30 ou plus : recomposition. Les réserves sont là,
   // le surplus n'ajoute que du gras ; on mange à l'entretien, le muscle se construit avec l'entraînement et les protéines.
-  const recomp = g.dir > 0 && isObese(p, weight) && !isMinor(p);
+  // v0.10.9 · conseillé, pas imposé : « Prendre du poids quand même » (p.bulk) garde le surplus habituel, signalé en orange
+  const recompAsk = g.dir > 0 && isObese(p, weight) && !isMinor(p), recomp = recompAsk && !p.bulk;
   if (recomp) kcal = tdee;
   const B0 = kcalBounds(g.dir, tdee, b, p.sex, p.level, isMinor(p), isObese(p, weight) ? weight : 0);
   const B = red || under ? { soft: { lo: tdee, hi: Infinity }, hard: { lo: tdee, hi: Infinity } } : recomp ? { soft: { lo: tdee - 25, hi: tdee + 25 }, hard: { lo: tdee - 25, hi: B0.hard.hi } } : B0, lim = rate != null && g.dir !== 0 && !recomp ? B.hard : B.soft;
@@ -127,11 +129,11 @@ export function nutritionFor(p, weight, rate = null, tpls = null) {
   if (kcal < lim.lo) kcal += 50;                              // l'arrondi ne doit pas passer sous le plancher
   if (kcal > lim.hi) kcal -= 50;
   const atMax = (red || under || lim === B.hard) && (g.dir < 0 ? kcal < B.hard.lo + 50 : kcal > B.hard.hi - 50);
-  const zone = g.dir === 0 || recomp ? 'ok' : atMax ? 'max' : (g.dir < 0 ? kcal < B.soft.lo - 25 : kcal > B.soft.hi + 25) ? 'warn' : 'ok';
+  const zone = g.dir === 0 || recomp ? 'ok' : recompAsk ? (atMax ? 'max' : 'warn') : atMax ? 'max' : (g.dir < 0 ? kcal < B.soft.lo - 25 : kcal > B.soft.hi + 25) ? 'warn' : 'ok';
   // v0.9.70 : en forte corpulence (IMC ≥ 30), les protéines se calculent sur le poids d'un IMC de 25 (≈ la masse maigre à nourrir)
   // sans taille, on ne sait pas : au plus 90 kg comptés (330 g de protéines pour 150 kg n'a pas de sens)
   const protKg = isObese(p, weight) ? Math.min(weight, 25 * (p.height / 100) ** 2) : p.height ? weight : Math.min(weight, 90);
-  return { kcal, protein: roundTo(protKg * g.prot, 5), tdee: Math.round(tdee), bmr: b ? Math.round(b) : null, train, pal, zone, capped, dir: g.dir, red, under, minor: isMinor(p), obese: isObese(p, weight), recomp,
+  return { kcal, protein: roundTo(protKg * g.prot, 5), tdee: Math.round(tdee), bmr: b ? Math.round(b) : null, train, pal, zone, capped, dir: g.dir, red, under, minor: isMinor(p), obese: isObese(p, weight), recomp, recompAsk,
     lo: Math.ceil(B.hard.lo / 50) * 50, hi: B.hard.hi === Infinity ? null : Math.floor(B.hard.hi / 50) * 50 };
 }
 /** Objectif de poids proposé : rythme réaliste selon l'objectif, le niveau, l'âge et le sexe, sur « months » mois. */
@@ -143,7 +145,7 @@ export function weightGoalFor(p, weight, months = 6) {
     if (p.age >= 55) rate *= 0.6; else if (p.age >= 40) rate *= 0.8;
     if (p.sex === 'f') rate *= 0.6;
   }
-  if (g.dir > 0 && isObese(p, weight) && !isMinor(p)) rate = 0;   // v0.9.96 · recomposition : le poids reste, la taille baisse
+  if (g.dir > 0 && isObese(p, weight) && !isMinor(p) && !p.bulk) rate = 0;   // v0.9.96 · recomposition : le poids reste, la taille baisse
   if (g.dir < 0) rate = Math.max(rate, -weight * 0.005 * 4.33);   // au plus ~0,5 % du poids par semaine (le muscle reste)
   // v0.9.88 : jamais sous un IMC de 18,5 ; en sous-poids (ou mineur hors surpoids), pas de perte du tout
   const floor = minHealthyKg(p);
@@ -153,6 +155,14 @@ export function weightGoalFor(p, weight, months = 6) {
 }
 /** v0.9.96 · Texte de la recomposition (IMC ≥ 30 et objectif muscle ou force). */
 export const RECOMP_TXT = 'Avec un IMC de 30 ou plus, manger plus ne fait pas plus de muscle : ton corps a déjà l\'énergie qu\'il faut. Forme te fait manger à ton entretien, avec beaucoup de protéines. Le muscle se construit pendant que le gras baisse : ton poids bouge peu, suis plutôt ton tour de taille et tes charges.';
+/** v0.10.9 · IMC ≥ 30 et muscle : la recomposition est conseillée, la prise de poids reste possible. `act` = action du choix. */
+export function recompChoiceHTML(n, act) {
+  if (!n?.recompAsk) return '';
+  const seg = `<div class="seg mini portion-mode daily-seg recomp-seg" role="radiogroup" aria-label="Calories">${[[0, 'Recomposition'], [1, 'Prendre du poids']].map(([v, t]) => `<button class="${(n.recomp ? 0 : 1) === v ? 'on' : ''}" role="radio" aria-checked="${(n.recomp ? 0 : 1) === v}" data-action="${act}" data-v="${v}">${t}</button>`).join('')}</div>`;
+  return n.recomp
+    ? `<div class="recomp-box">${seg}<p class="ob-limit info recomp-note">${ic('info')}<span><b>Recomposition conseillée.</b> ${RECOMP_TXT}</span></p></div>`
+    : `<div class="recomp-box">${seg}<p class="ob-limit warn recomp-note">${ic('info')}<span><b>Prise de poids, à ton choix.</b> Avec un IMC de 30 ou plus, le surplus ajoute surtout du gras ; le muscle viendrait aussi à ton entretien. Tu peux revenir à la recomposition quand tu veux.</span></p></div>`;
+}
 /** Le calcul en une phrase : « 1 690 au repos × 1,4 (journée assise) + 105 pour tes séances = 2 475 ; +275 pour prendre du muscle ». */
 export function kcalWhy(n, g = GOALS[profileOf().goal] || GOALS.muscle) {
   const sp = (v) => Math.round(v).toLocaleString('fr-FR'), d = Math.round((n.kcal - n.tdee) / 10) * 10;

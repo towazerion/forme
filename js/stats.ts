@@ -1,7 +1,8 @@
 import { WHO_MIN } from './consts.ts';
 import { bestHeartWeek } from './cardio.ts';
 import { cloudCache } from './cloud.ts';
-import { $, MUSCLES, S, U, UI, addDays, catalogOf, daysBetween, dk, esc, fmtDate, fromKey, fromKg, groupOf, muscleBadge, muscleColor, round1, toKg, weekStart, z2 } from './core.ts';
+import { $, MUSCLES, S, U, UI, actsOf, addDays, catalogOf, daysBetween, dk, esc, fmtDate, foodStatus, fromKey, fromKg, groupOf, kcalGoalOf, kcalOf, mealsOf, muscleBadge, muscleColor, protOf, round1, toKg, weekStart, z2 } from './core.ts';
+import { MEASURES } from './progress.ts';
 import { repsOf, shortGroup, streak } from './session.ts';
 import { social } from './social.ts';
 import { ic, showSheet } from './ui.ts';
@@ -129,7 +130,8 @@ export function muscleVolumeCard() {
 export function csvExport() {
   const cell = (v) => { const t = v == null ? '' : typeof v === 'number' ? String(Math.round(v * 100) / 100).replace('.', ',') : String(v); return /[;"\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
   const res = { done: 'réussi', easy: 'facile', fail: 'raté', skip: 'passé' }, u = U();
-  const rows: any[][] = [['type', 'date', 'séance', 'exercice', 'muscle', 'série', 'reps', 'charge', 'unité', 'résultat', 'durée (min)', 'poids (kg)']];
+  // v0.10.9 : + repas, bilan calories du jour, sports en plus et mensurations (3 colonnes de plus : kcal, protéines, détail)
+  const rows: any[][] = [['type', 'date', 'séance', 'nom', 'muscle', 'série', 'reps', 'charge', 'unité', 'résultat', 'durée (min)', 'poids (kg)', 'kcal', 'protéines (g)', 'détail']];
   for (const s of [...S.sessions].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))) {
     if (s.cardio) { rows.push(['cardio', s.date, s.name, '', '', '', '', '', '', '', Math.round((s.duration || 0) / 60), '']); continue; }
     for (const r of s.results || []) {
@@ -139,7 +141,17 @@ export function csvExport() {
     }
   }
   for (const w of [...S.weights].sort((a, b) => (a.date < b.date ? -1 : 1))) rows.push(['pesée', w.date, '', '', '', '', '', '', '', '', '', w.kg]);
-  return '\ufeff' + rows.map((r) => r.map(cell).join(';')).join('\r\n') + '\r\n';
+  const ST = { ok: 'atteint', mid: 'presque', no: 'non' }, days = [...new Set([...Object.keys(S.meals || {}), ...Object.keys(S.food || {}), ...Object.keys(S.activities || {})])].sort();
+  for (const d of days) {
+    for (const m of mealsOf(d)) rows.push(['repas', d, '', m.name, '', '', '', '', '', '', '', '', m.kcal, m.p, [m.slot, m.g ? `${String(m.g).replace('.', ',')} ${m.u || 'g'}` : m.q && m.q !== 1 ? `× ${String(m.q).replace('.', ',')}` : ''].filter(Boolean).join(' · ')]);
+    for (const a of actsOf(d)) rows.push(['sport', d, '', a.name, '', '', '', '', '', '', a.min || '', '', a.kcal, '', '']);
+    const st = foodStatus(d);
+    if (st || mealsOf(d).length) rows.push(['jour', d, '', 'calories du jour', '', '', '', '', '', ST[st] || '', '', '', kcalOf(d), protOf(d), `objectif ${kcalGoalOf(d)} kcal`]);
+  }
+  for (const m of [...(S.measures || [])].sort((a, b) => (a.date < b.date ? -1 : 1)))
+    for (const [k, l] of MEASURES) if (m[k] != null) rows.push(['mensuration', m.date, '', l, '', '', '', '', '', '', '', '', '', '', `${String(m[k]).replace('.', ',')} cm`]);
+  const n = rows[0].length;   // chaque ligne a toutes les colonnes (un tableur aligne mieux)
+  return '\ufeff' + rows.map((r) => [...r, ...Array(Math.max(0, n - r.length)).fill('')].map(cell).join(';')).join('\r\n') + '\r\n';
 }
 
 /* ---------- Calendrier d'activité (style « contributions ») ---------- */

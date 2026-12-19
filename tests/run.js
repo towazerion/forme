@@ -3449,8 +3449,20 @@ test('export CSV : une ligne par série, cardio et pesées, au format français'
   T.S.weights = [{ date: day(1), kg: 71.4 }];
   const rows = T.csvExport().replace(/^﻿/, '').trim().split('\r\n');
   expect(rows.length, 1 + 2 + 1 + 1);
-  expect(rows[1], `série;${day(2)};Push;Squat barre;Quadriceps;1;5;82,5;kg;réussi;;`);
-  expect([rows[3].startsWith(`cardio;${day(1)};"Course; facile"`), rows[3].includes(';30;'), rows[4]], [true, true, `pesée;${day(1)};;;;;;;;;;71,4`]);
+  expect(rows[1], `série;${day(2)};Push;Squat barre;Quadriceps;1;5;82,5;kg;réussi;;;;;`);
+  expect([rows[3].startsWith(`cardio;${day(1)};"Course; facile"`), rows[3].includes(';30;'), rows[4]], [true, true, `pesée;${day(1)};;;;;;;;;;71,4;;;`]);
+});
+test('export CSV (v0.10.9) : repas, bilan du jour, sports et mensurations', () => {
+  T.S.sessions = []; T.S.weights = [];
+  T.S.meals = { [day(1)]: [{ id: 'm', name: 'Riz', kcal: 260, p: 5, q: 1, g: 200, u: 'g', slot: 'Déjeuner' }] };
+  T.S.food = {}; T.S.activities = { [day(1)]: [{ id: 'a', name: 'Course à pied', min: 30, kcal: 280 }] };
+  T.S.measures = [{ date: day(1), waist: 82.5 }];
+  const rows = T.csvExport().replace(/^﻿/, '').trim().split('\r\n');
+  expect(rows[1], `repas;${day(1)};;Riz;;;;;;;;;260;5;Déjeuner · 200 g`);
+  expect(rows[2], `sport;${day(1)};;Course à pied;;;;;;;30;;280;;`);
+  expect(rows[3].startsWith(`jour;${day(1)};;calories du jour;`), true);
+  expect(rows[4], `mensuration;${day(1)};;Taille;;;;;;;;;;;82,5 cm`);
+  T.S.meals = {}; T.S.activities = {}; T.S.measures = [];
 });
 test('santé : poids, mensurations et repas gardés sur le téléphone si choisi', () => {
   const d = { settings: { bodyLocal: true, healthCloud: true }, weights: [1], measures: [1], meals: { a: 1 }, sessions: [], cycle: {} };

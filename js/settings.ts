@@ -8,7 +8,7 @@ import { accountHTML, accountSummary, agoTxt, syncLine } from './friends.ts';
 import { fxOn } from './fx.ts';
 import { levelRow } from './level.ts';
 import { PZ_PHASES, periodAt, periodDone } from './period.ts';
-import { DAILY, GOALS, LEVELS, RECOMP_TXT, advisedNutrition, kcalWhy, levelUpState, profileOf } from './plan.ts';
+import { DAILY, GOALS, LEVELS, advisedNutrition, kcalWhy, levelUpState, profileOf, recompChoiceHTML } from './plan.ts';
 import { heroHTML, monthYear, myPublicCard } from './profile.ts';
 import { TECHS, streak, uniOf } from './session.ts';
 import { appUrl } from './social.ts';
@@ -56,7 +56,7 @@ VIEWS.settings = () => {
       <div><b>${end ? bwN(end.kg) : '–'}<i>${BU()}</i></b><small>${end ? `vers le ${fmtDate(end.date, { day: 'numeric', month: 'short' })}` : 'objectif'}</small></div>
     </div>
     ${unsafe ? `<p class="ob-limit max">${ic('info')}<span><b>Au-delà de la limite de Forme.</b> ${adv.minor ? 'Avant 18 ans, Forme reste dans la zone conseillée : ton corps grandit encore. ' : ''}${st.kcal < adv.lo ? `Sous ${adv.lo.toLocaleString('fr-FR')} kcal par jour, tu perdrais surtout du muscle et de l'énergie.` : `Au-delà de ${adv.hi.toLocaleString('fr-FR')} kcal par jour, c'est surtout du gras.`} Pour un objectif aussi poussé, parles-en à un professionnel de santé.</span></p>` : ''}
-    ${adv?.recomp ? `<p class="ob-limit info recomp-note">${ic('info')}<span><b>Recomposition.</b> ${RECOMP_TXT}</span></p>` : ''}
+    ${recompChoiceHTML(adv, 'plan-bulk')}
     ${adv ? `<div class="note ${off ? 'warn' : 'info'} plan-why">${off ? `<b>Calcul conseillé : ${adv.kcal.toLocaleString('fr-FR')} kcal</b> (${adv.kcal > st.kcal ? '+' : '−'}${Math.abs(adv.kcal - st.kcal).toLocaleString('fr-FR')} par rapport à ton objectif actuel). ` : ''}${esc(kcalWhy(adv, G))}</div>
       ${off ? `<button class="tinted block" style="margin-top:8px" data-action="kcal-advised">Appliquer ${adv.kcal.toLocaleString('fr-FR')} kcal · ${adv.protein} g</button>` : ''}` : ''}
     <div class="plan-lab">Ta journée, hors sport</div>
@@ -122,12 +122,13 @@ VIEWS.settings = () => {
   ${planCard}
   <div class="section-label">Réglages</div>
   <div class="card list set-groups">
-    ${group('goal', 'target', 'Objectif à la main', `${bwN(plan[0]?.kg)} → ${bwN(plan[plan.length - 1]?.kg)} ${BU()} · ${st.kcal} kcal · ${st.protein} g`, goal)}
+    ${group('goal', 'target', 'Objectif à la main', `${bwN(plan[0]?.kg)} → ${bwN(plan[plan.length - 1]?.kg)} ${BU()} · ${st.kcal.toLocaleString('fr-FR')} kcal · ${st.protein} g`, goal)}
     ${group('general', 'settings', 'Général', `${esc(st.name || 'Sans prénom')} · ${st.perWeek} séances / sem.`, general)}
     ${group('cycle', 'drop', 'Cycle menstruel', esc(cycleSummary()), cycleSettingsHTML())}
     ${cloudOn() ? group('account', 'users', 'Compte et données', accountSummary(), accountHTML(`<div class="set-sub">Tes données</div>${dataHTML(true)}`) + (cloudUser() ? '' : `<div class="set-sub" style="margin-top:16px">Tes données</div>${dataHTML(true)}`)) : ''}   <!-- v0.9.73 : sans compte aussi, exporter et importer -->
     ${group('remind', 'bell', 'Rappels', nDays ? `${nDays} jour${nDays > 1 ? 's' : ''} · ${esc(remindCfg().time)}` : 'aucun jour choisi', remind)}
     ${cloudOn() ? '' : group('data', 'database', 'Données', dataSummary(), data)}
+    ${group('help', 'info', 'Aide et contact', 'Questions fréquentes · nous écrire', helpHTML())}
   </div>
   <div class="app-version"><span>Forme v${APP_VERSION}</span><button class="tinted" data-action="force-update">${ic('history')}Mettre à jour</button></div>
   <input type="file" id="import-file" accept="application/json,.json" hidden>`;
@@ -147,7 +148,7 @@ export function dataSummary() {
 export function dataHTML(inAccount = false) {
   const file = `<p class="small muted" style="margin:14px 0 8px">Fichier : une copie complète (photos comprises), à garder où tu veux. Importer un fichier remplace les données${cloudUser() ? ', ici et sur ton compte' : ''}.</p>
     <div class="grid3"><button data-action="export">Exporter</button><button data-action="import">Importer</button><button class="danger" data-action="reset">Effacer</button></div>
-    <button class="plain block with-ic" data-action="export-csv" style="margin-top:8px">${ic('share')}Séances et pesées en tableau (CSV)</button>`;
+    <button class="plain block with-ic" data-action="export-csv" style="margin-top:8px">${ic('share')}Tout en tableau (CSV) : séances, repas, pesées</button>`;
   if (!cloudUser()) {
     return `<p class="small muted" style="margin-bottom:12px">Sans compte, tout reste sur ce téléphone, photos comprises : rien n'est envoyé. Si tu le perds ou changes de téléphone, seul un fichier exporté permet de tout retrouver.</p>
       ${cloudOn() && !inAccount ? '<button class="tinted block" data-action="fr-signin">Créer un compte : tout sera sauvegardé</button>' : ''}${file}`;
@@ -246,4 +247,25 @@ function stageHTML() {
     <div class="bar"><i style="width:${Math.round(u.pct * 100)}%"></i></div>
     <ul>${u.crit.map((c) => `<li class="${c.ok ? 'ok' : ''}">${ic(c.ok ? 'check' : 'minus')}<span class="grow">${esc(c.txt)}</span>${!c.ok && c.now ? `<small>${esc(c.now)}</small>` : ''}</li>`).join('')}</ul>
     <small class="muted">Le passage se fait tout seul à la fin d'une séance : ton programme suit, tes charges sont gardées.</small></div>`;
+}
+
+/* ---------- v0.10.9 · Aide et contact ----------
+   Quelques réponses, puis « Nous écrire » et « Signaler un problème » : ils ouvrent la page des conditions
+   d'utilisation, où se trouve le contact. Pour un problème, la version et l'appareil sont copiés d'abord
+   (jamais de données de santé, de poids ni de charges). */
+export const FAQ: [string, string][] = [
+  ['Comment sont calculées mes calories ?', 'Forme estime ta dépense : ton métabolisme au repos × ton activité de la journée, plus tes séances. Puis elle ajoute un léger surplus pour le muscle, ou retire un peu pour la sèche. Le détail est dans Profil › Mon plan.'],
+  ['Mes calories changent-elles toutes seules ?', 'Non. Si ton poids s\'écarte de la courbe pendant 2 semaines, un conseil apparaît dans Nutrition avec un bouton « Passer à … kcal ». Rien ne change sans ton appui.'],
+  ['Pourquoi la charge proposée a changé ?', 'Quand tu réussis toutes tes séries, la charge ou les répétitions montent à la séance suivante. Si c\'est trop dur, elle reste ou baisse. Après une coupure de 10 jours ou plus, tu reprends un peu plus léger.'],
+  ['Je n\'ai pas le matériel pour un exercice', 'Pendant la séance, « Remplacer » propose un exercice qui travaille les mêmes muscles. Pour tout le programme, change ton matériel dans Profil › Mon plan.'],
+  ['Où sont mes données ?', 'Sur ton téléphone. Avec un compte, une copie est aussi sauvegardée en ligne. Le cycle n\'y va qu\'avec ton accord ; blessures et maladie restent sur le téléphone. Tes amis ne voient jamais tes charges, ton poids, tes repas ni ton cycle.'],
+  ['Mon niveau de force a baissé', 'Il se calcule sur tes 3 derniers mois, il peut donc baisser après une pause. Blessure, maladie ou vacances : mets ta série en pause depuis « Pas au top aujourd\'hui ? ».'],
+  ['Installer Forme sur mon téléphone', 'Dans le menu du navigateur : « Ajouter à l\'écran d\'accueil » (Safari : bouton Partager). Forme s\'ouvre alors comme une app, même hors ligne.'],
+];
+/** Infos utiles pour un signalement : version et appareil, rien de personnel. */
+export const bugInfo = () => `Forme v${APP_VERSION} · ${typeof navigator !== 'undefined' ? navigator.userAgent : ''}`;
+export function helpHTML() {
+  return `<div class="faq">${FAQ.map(([q, a]) => `<details><summary><span class="grow">${esc(q)}</span>${ic('chevR', 'chev')}</summary><p>${esc(a)}</p></details>`).join('')}</div>
+    <div class="help-acts"><button class="tinted block" data-action="help-contact" data-k="write">${ic('chat')}Nous écrire</button><button class="tinted block" data-action="help-contact" data-k="bug">${ic('flag')}Signaler un problème</button></div>
+    <p class="small muted help-legal"><a href="conditions.html" target="_blank" rel="noopener">Conditions d'utilisation</a> · <a href="confidentialite.html" target="_blank" rel="noopener">Confidentialité</a></p>`;
 }
