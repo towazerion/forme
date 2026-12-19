@@ -3412,3 +3412,7 @@ body.kb .sheet-panel { max-height: calc(100dvh - var(--kb, 0px) - 24px); padding
 .help-legal a { color: inherit; }
 .set-g .faq summary .chev { transform: none; }   /* ne pas hériter de la flèche de la rubrique ouverte */
 .set-g .faq details[open] summary .chev { transform: rotate(90deg); }
+
+/* v0.10.10 · les boutons des barres à choix (.seg) empilent icône et texte en colonne : sans centrage vertical,
+   un texte seul restait collé en haut (9 px au-dessus, 14 px en dessous). */
+.seg button { justify-content: center; }
