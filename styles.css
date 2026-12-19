@@ -3381,6 +3381,6 @@ button.day-copy.block { display: flex; align-items: center; justify-content: cen
 body.kb .tabs, body.kb #timerbar { opacity: 0; pointer-events: none; transform: translateY(20px); transition: opacity .15s, transform .15s; }
 body.kb .sheet { bottom: var(--kb, 0px); }
 body.kb .sheet-panel { max-height: calc(100dvh - var(--kb, 0px) - 24px); padding-bottom: 14px; }
-.eq-seg { grid-template-columns: 0.8fr 0.9fr 1.3fr; }   /* « Poids du corps » est plus long : il prend plus de place */
-.eq-seg button { padding: 8px 10px; font-size: 0.8438rem; white-space: nowrap; }
+.eq-seg { grid-template-columns: repeat(3, auto); }   /* chaque segment = son texte + la même marge de chaque côté (le texte reste centré) */
+.eq-seg button { padding: 8px 6px; font-size: 0.8438rem; white-space: nowrap; text-align: center; justify-content: center; }
 
