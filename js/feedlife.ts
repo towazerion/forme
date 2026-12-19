@@ -11,7 +11,7 @@ import { render } from './render.ts';
 import { shortGroup, startSession } from './session.ts';
 import { activeDuel, cleanStr, feedNums, medalSvg } from './social.ts';
 import { BADGES } from './stats.ts';
-import { buzz, closeSheet, ic, openChoices, showSheet, toast } from './ui.ts';
+import { buzz, closeSheet, ic, openChoices, showSheet, toast, unfold } from './ui.ts';
 /* =========================================================
    La vie du fil (v0.9.16) : commentaires, cloche des notifications, fiche ami enrichie,
    séance à deux, « Faire cette séance », moments publiés, visibilité de chaque ligne.
@@ -331,7 +331,7 @@ export const ACTIONS_FEEDLIFE = {
     dropSessionPhoto(u);
   },
   'go-home': () => { closeSheet(); go('home'); },
-  'cm-open': (el) => { const id = +el.dataset.id; UI.cmOpen = UI.cmOpen === id ? null : id; render(); if (UI.cmOpen) setTimeout(() => (document.querySelector(`.cm-form[data-cm="${id}"] .cm-in`) as any)?.focus(), 60); },
+  'cm-open': (el) => { const id = +el.dataset.id; UI.cmOpen = UI.cmOpen === id ? null : id; unfold(`[data-action="cm-open"][data-id="${id}"]`, () => render()); if (UI.cmOpen) setTimeout(() => (document.querySelector(`.cm-form[data-cm="${id}"] .cm-in`) as any)?.focus(), 60); },
   'cm-send': (el) => sendComment(+el.dataset.id, el.closest('form')),
   'cm-del': async (el) => {
     const id = +el.dataset.id;

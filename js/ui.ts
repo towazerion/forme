@@ -360,13 +360,28 @@ export const ic = (name, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24
  * touché, les enfants d'avant et d'après : seuls ceux qui viennent d'apparaître glissent en place (en cascade pour une
  * liste), et la flèche du bouton tourne. Rien ne rejoue tant que le bloc reste ouvert.
  */
+/** v0.10.7 · Le bloc qui grandit ou rétrécit quand on déplie : le plus proche de ces conteneurs. */
+export const FOLD_BOX = '.set-g, .sheet-panel, .card';
+/** v0.10.7 · Anime la hauteur d'un bloc de h0 (avant) à sa hauteur actuelle (après le nouveau rendu) : ouverture et fermeture. */
+export function foldHeight(box, h0) {
+  if (!box || !h0 || typeof box.animate !== 'function') return;
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  const h1 = box.offsetHeight, d = Math.abs(h1 - h0);
+  if (d < 3) return;
+  box.style.overflow = 'hidden';
+  const a = box.animate([{ height: `${h0}px` }, { height: `${h1}px` }], { duration: Math.round(Math.min(460, 240 + d * 0.35)), easing: 'cubic-bezier(.2, .8, .2, 1)' });
+  const done = () => { box.style.overflow = ''; };
+  a.onfinish = done; a.oncancel = done;
+}
 export function unfold(sel: string, go: () => void) {
   const chain = (t) => { const out = []; for (let e = t?.parentElement; e && e !== document.body; e = e.parentElement) out.push(e); return out; };
   const STATE = new Set(['open', 'shut', 'on', 'sel', 'unfold', 'chev-in', 'chev-out', 'bump']);   // classes d'état : pas l'identité du bloc
   const sig = (e) => `${e.tagName}.${[...e.classList].filter((c) => !STATE.has(c)).sort().join('.')}.${e.dataset?.k || ''}.${e.dataset?.id || ''}.${e.dataset?.i || ''}`;
-  const before = chain(document.querySelector(sel)).map((e) => [...e.children].map(sig));
+  const t0 = document.querySelector(sel), before = chain(t0).map((e) => [...e.children].map(sig));
+  const box0 = t0?.closest?.(FOLD_BOX) as HTMLElement, h0 = box0?.offsetHeight || 0;
   go();
   const t = document.querySelector(sel), after = chain(t);
+  foldHeight(t?.closest?.(FOLD_BOX), h0);   // v0.10.7 : le bloc s'ouvre et se ferme en douceur (avant : sa hauteur sautait)
   if (!t || !before.length || after.length !== before.length) return;
   after.forEach((e, lv) => {
     const old = before[lv];

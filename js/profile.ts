@@ -8,7 +8,7 @@ import { render } from './render.ts';
 import { cleanStr } from './social.ts';
 import { BADGES, badgeDone } from './stats.ts';
 import { dataUrlBlob } from './sync.ts';
-import { closeSheet, ic, showSheet, toast } from './ui.ts';
+import { closeSheet, ic, showSheet, toast, unfold } from './ui.ts';
 /* =========================================================
    Profil enrichi (v0.9.53) : photo de profil, bio, objectif montré sur choix, vitrine de 3 badges, un seul nom.
    Le compte est la référence : on enregistre d'abord sur le serveur (set_profile_card), puis ici.
@@ -384,7 +384,7 @@ export const ACTIONS_PROFILE = {
   },
   'pe-more': () => {
     if (!UI.pe) return;
-    peKeep(); UI.pe.allBadges = !UI.pe.allBadges; peRedraw();
+    peKeep(); UI.pe.allBadges = !UI.pe.allBadges; unfold('[data-action="pe-more"]', peRedraw);
     if (!UI.pe.allBadges) $('#pe-badges')?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });   // replié : on remonte à la vitrine
   },
   'pe-badge': (el) => {

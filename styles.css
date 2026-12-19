@@ -2597,6 +2597,7 @@ button.hero-feel { padding: 3px 4px; min-height: 32px; }
 
 /* v0.9.32 : Programme replié, rang en haut de Progrès (petite ligne dans le Profil), sous-titre dans un groupe de réglages */
 .prog-card.shut, .plan-card.shut { padding-top: 16px; padding-bottom: 16px; }
+.card.prog-card, .card.plan-card { padding-top: 16px; }   /* v0.10.7 : même marge en haut ouvert ou fermé (le titre ne saute plus) */
 .prog-card:not(.shut) .plan-head { margin-bottom: 6px; padding-bottom: 12px; border-bottom: 1px solid var(--sep); }
 .me-rank.small-rank { padding: 8px 12px; gap: 10px; }
 .me-rank.small-rank .emblem { width: 34px; height: 34px; }
