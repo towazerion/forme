@@ -599,6 +599,37 @@ export function levelUpApply(today = dk()) {
   return { from: u.from, to: u.to, rebuilt: untouched };
 }
 
+/** v0.10.4 · Changer de lieu ou de matériel (Profil › Mon plan) : les exercices du programme qui demandent un matériel
+    qu'on n'a plus sont remplacés (même muscle, même mouvement de préférence). Du matériel en plus n'ajoute rien tout seul :
+    « Refaire mon programme » s'en sert. Rend { n: remplacés, more: du matériel a été ajouté }. */
+export function setEquip(next, dry = false) {
+  const pr = S.settings.profile || (S.settings.profile = {} as any), before = equipSet(profileOf(), true);
+  const allow = equipSet({ ...profileOf(), ...next }, true), more = [...allow].some((c) => !before.includes(c));
+  // les remplacements d'abord (dry : on compte seulement, pour demander avant de toucher au programme)
+  const swaps = [];
+  for (const t of S.templates) {
+    if (t.cardio || !t.exercises) continue;
+    const taken = new Set<any>(t.exercises.map((y) => norm(y.name)));
+    for (const x of t.exercises) {
+      const c = catalogOf(x.name), g = groupOf(x.name);
+      if (!c?.equip || allow.includes(c.equip) || !g) continue;
+      const alt = CATALOG[g].filter((a) => allow.includes(a[5]) && !taken.has(norm(a[0]))).sort((a, b) => +(b[6] === c.pattern) - +(a[6] === c.pattern))[0]?.[0];
+      if (!alt) continue;
+      taken.add(norm(alt));
+      swaps.push([x, alt]);
+    }
+  }
+  if (dry) return { n: swaps.length, more };
+  Object.assign(pr, next);
+  for (const [x, alt] of swaps) {
+    const st = exerciseSetup(alt);
+    Object.assign(x, { name: alt, w: st.w, reps: st.reps, min: st.min, max: st.max, inc: st.inc, fails: st.fails, note: cueOf(alt) });
+    if (st.bw) x.bw = true; else delete x.bw;
+    delete x.pre;
+  }
+  save();
+  return { n: swaps.length, more };
+}
 /** v0.9.98 · « J'ai des élastiques » (Profil › Mon plan). Coupé : les exercices à l'élastique du programme sont remplacés
     (même muscle, même mouvement de préférence, matériel permis). Rend le nombre d'exercices remplacés. */
 export function setBands(on) {

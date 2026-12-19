@@ -5,7 +5,7 @@ import { ACTIONS_CARDS_LAZY, cardChange, openCard } from './cardsLazy.ts';
 import { ACTIONS_CARE } from './care.ts';
 import { CLOUD, CloudError, cloudMsg, cloudOn, cloudPushScores, cloudPushSummary, cloudState, cloudUser, resetOnline } from './cloud.ts';
 import { ACTIONS_CLUBS } from './clubs.ts';
-import { $, APP_VERSION, BU, CATALOG, E, KEY, MODELS, PLATES, PLATES_LB, RESTORED, S, SWAP_RESET, U, UI, actsOf, addDays, avg7, bwk, bwv, capacityOf, convertLoads, daysBetween, defaults, dk, esc, exListHTML, exerciseSetup, fday, fmtDate, foodStatus, forgetLocal, gear, groupOf, hasBands, hydrate, kg, mealsOf, muscleBadge, newExercise, nextTemplate, norm, num, nutritionAdvice, openCustomEx, openExPicker, openGear, openPlates, platesList, round1, round2, save, saveCustomEx, setKcal, setPerWeek, setS, tplById, uid, variantOf, weightStatus } from './core.ts';
+import { $, APP_VERSION, BU, CATALOG, E, KEY, MODELS, PLATES, PLATES_LB, RESTORED, S, SWAP_RESET, U, UI, actsOf, addDays, avg7, bwk, bwv, capacityOf, convertLoads, daysBetween, defaults, dk, equipPickHTML, esc, exListHTML, exerciseSetup, fday, fmtDate, foodStatus, forgetLocal, gear, groupOf, haveToggle, hydrate, kg, mealsOf, muscleBadge, newExercise, nextTemplate, norm, num, nutritionAdvice, openCustomEx, openExPicker, openGear, openPlates, placeDefaults, placeOf, platesList, round1, round2, save, saveCustomEx, setKcal, setPerWeek, setS, tplById, uid, variantOf, weightStatus } from './core.ts';
 import { ACTIONS_CYCLE, CY, cyPeriods, cyc } from './cycle.ts';
 import { errorsBoot } from './errors.ts';
 import { ACTIONS_FEEDLIFE, findPost, refreshPost } from './feedlife.ts';
@@ -17,7 +17,7 @@ import { keepOldRank, levelKeep, oldRankBadge, onlineLevel } from './level.ts';
 import { ACTIONS_MAMA, mamaChange, mamaEnter, postOf, pregOf } from './mama.ts';
 import { actKcal, addMeal, addMeals, lookupBarcode, openActivity, openCustomMeal, openMealSheet, openPortion, openScanner, openSlot, openSnacks, portionGrams, portionNums, refreshActivity, refreshPortion, saveActivity, typePortionGrams } from './nutrition.ts';
 import { ACTIONS_PERIOD } from './period.ts';
-import { DAILY, EQUIPS, GOALS, LEVELS, RECOMP_TXT, advisedNutrition, applyPlan, buildProgram, cueOf, kcalWhy, nutritionFor, profileOf, setBands, suggestWeight, tplMinutes, weightGoalFor } from './plan.ts';
+import { DAILY, EQUIPS, GOALS, LEVELS, RECOMP_TXT, advisedNutrition, applyPlan, buildProgram, cueOf, kcalWhy, nutritionFor, profileOf, setBands, setEquip, suggestWeight, tplMinutes, weightGoalFor } from './plan.ts';
 import { ACTIONS_PROFILE, onAvFile, watchAvatars } from './profile.ts';
 import { PDB, PHOTOS, compressPhoto, loadPhotos, openExSheet, openMeasures, openSession, saveMeasures, setPhotos, switchRecap } from './progress.ts';
 import { ACTIONS_PUBLIC } from './public.ts';
@@ -44,7 +44,7 @@ export const OB_STEPS = ['hello', 'goal', 'you', 'level', 'equip', 'cardio', 'rh
 export function obDraft() {
   const p = profileOf(), last = [...S.weights].sort((a, b) => a.date.localeCompare(b.date)).pop();
   return { name: S.settings.name || '', goal: p.goal, sex: p.sex, age: p.age, height: p.height, weight: last?.kg ?? null,
-    level: p.level, equip: p.equip, bands: p.bands, days: p.days, minutes: p.minutes, daily: p.daily || 'sit', goalKg: null, months: 6,
+    level: p.level, equip: p.equip, bands: p.bands, place: placeOf(p), days: p.days, minutes: p.minutes, daily: p.daily || 'sit', goalKg: null, months: 6,
     // jamais choisi : rien par défaut, le choix est proposé selon l'objectif (voir obCardio)
     cardio: S.settings.profile?.cardio || null, cardioAct: p.cardioAct || 'walk', cardioLv: p.cardioLv ?? 0, cardioDays: p.cardioDays || 1,
     // cycle menstruel (js/cycle.ts) : proposé si « Femme » ; null = pas encore répondu
@@ -63,7 +63,7 @@ export const obSay = {
 };
 /** Place du cardio : celle choisie, sinon une proposition selon l'objectif (perdre du gras ou rester en forme : en complément). */
 export const obCardio = (d) => d.cardio || (d.goal === 'fat' || d.goal === 'fit' ? 'add' : 'none');
-export const obProfile = (d) => ({ goal: d.goal, sex: d.sex, age: d.age, height: d.height, weight: d.weight, level: d.level, equip: d.equip, bands: d.bands, days: d.days, minutes: d.minutes, daily: d.daily,
+export const obProfile = (d) => ({ goal: d.goal, sex: d.sex, age: d.age, height: d.height, weight: d.weight, level: d.level, equip: d.equip, bands: d.bands, place: placeOf(d), days: d.days, minutes: d.minutes, daily: d.daily,
   cardio: obCardio(d), cardioAct: d.cardioAct, cardioLv: d.cardioLv, cardioDays: d.cardioDays });
 export function obChoice(key, val, cur, html) { return `<button class="ob-choice ${cur === val ? 'on' : ''}" data-action="ob-set" data-k="${key}" data-v="${esc(val)}">${html}${cur === val ? `<span class="ob-tick">${ic('check')}</span>` : ''}</button>`; }
 /** v0.9.99 · Après une pesée : la moyenne sur 7 jours, pour qu'une pesée isolée ne fasse pas paniquer. */
@@ -106,8 +106,7 @@ export function obStepHTML(step, d) {
       </div><p class="ob-note">Une estimation suffit : Forme apprend ensuite de tes vrais cycles.</p>` : ''}
       <p class="ob-note">${d.cycle && d.cycle !== 'off' ? 'Forme adaptera ta séance à ton ressenti, t\'aidera pour le fer et l\'assiette, et te signalera ce qui mérite un médecin. Données de santé : elles ne quittent jamais ton téléphone.' : 'Facultatif : Forme peut tenir compte de ton cycle (séance du jour, assiette, signaux de santé). Modifiable dans Profil.'}</p>` : ''}</div>`;
   if (step === 'level') return `<div class="ob-list">${Object.entries<any>(LEVELS).map(([k, l]) => obChoice('level', k, d.level, `<span class="grow"><b>${l.name}</b><small>${l.sub}</small></span>`)).join('')}</div>`;
-  if (step === 'equip') return `<div class="ob-list">${Object.entries<any>(EQUIPS).map(([k, l]) => obChoice('equip', k, d.equip, `<span class="grow"><b>${l.name}</b><small>${l.sub}</small></span>`)).join('')}</div>
-    ${d.equip === 'gym' || d.equip === 'home' ? `<button class="ob-band ${hasBands(d) ? 'on' : ''}" data-action="ob-set" data-k="bands" data-v="${hasBands(d) ? '0' : '1'}" aria-pressed="${hasBands(d)}"><span class="ob-band-box">${hasBands(d) ? ic('check') : ''}</span><span class="grow"><b>J'ai des élastiques</b><small>${d.equip === 'gym' ? 'pour remplacer une machine prise ou ménager une zone' : 'exercices à l\'élastique dans le programme'}</small></span></button>` : ''}`;
+  if (step === 'equip') return equipPickHTML(d, 'ob-place', 'ob-have');   // v0.10.4 : le lieu, puis ce qu'on a
   if (step === 'cardio') {
     const mode = obCardio(d), act = CARDIO[d.cardioAct] ? d.cardioAct : 'walk', pf = obProfile(d);
     const plan = cardioPlan(pf), gentle = capacityOf(pf).gentle;
@@ -274,6 +273,20 @@ export function go(tab) {
 
 export const curItem = (el) => S.active.items[+el.dataset.i];
 
+/** v0.10.4 · Changer de matériel dans Profil : si des exercices du programme doivent changer, on demande d'abord. */
+function equipAsk(next) {
+  const d = setEquip(next, true);
+  if (!d.n) return equipChanged(setEquip(next));
+  openChoices(`${d.n} exercice${d.n > 1 ? 's' : ''} à remplacer`, [
+    { action: 'plan-equip-ok', data: { next: JSON.stringify(next) }, html: `<b>Changer mon matériel</b><span class="small muted">${d.n > 1 ? 'Ils sont remplacés' : 'Il est remplacé'} par ${d.n > 1 ? 'des exercices' : 'un exercice'} du même muscle, faisable${d.n > 1 ? 's' : ''} avec ${placeOf(next) === 'gym' ? 'le matériel de la salle' : 'ce que tu as'}.</span>` },
+  ]);
+}
+/** v0.10.4 · Après un changement de matériel dans Profil : ce qui a changé dans le programme. */
+function equipChanged(r) {
+  buzz(8); render();
+  const rep = r.n ? `${r.n} exercice${r.n > 1 ? 's' : ''} remplacé${r.n > 1 ? 's' : ''} pour ton matériel` : '';
+  toast(rep && r.more ? `${rep} · « Refaire mon programme » profitera du reste` : rep || (r.more ? 'Matériel noté : « Refaire mon programme » s\'en servira' : 'Matériel noté'));
+}
 export const ACTIONS = {
   goto: (el) => { if (el.dataset.p) UI.pTab = el.dataset.p; go(el.dataset.tab); },
   start: (el) => { closeSheet(); startSession(el.dataset.tpl); },
@@ -392,6 +405,12 @@ export const ACTIONS = {
   },
   'remind-day': (b) => { const c = remindCfg(), d = +b.dataset.d; c.days = c.days.includes(d) ? c.days.filter((x) => x !== d) : [...c.days, d].sort(); save(); buzz(8); render(); },
   'remind-ics': () => downloadReminders(),
+  'ob-place': (b) => { const d = UI.obP; obRead(d); if (placeOf(d) === b.dataset.v) return; Object.assign(d, placeDefaults(b.dataset.v)); d.goalKg = null; buzz(6); renderOnboard(true); },
+  'ob-have': (b) => { const d = UI.obP; obRead(d); Object.assign(d, haveToggle(d, b.dataset.k)); buzz(6); renderOnboard(true); },
+  // v0.10.4 · Profil › Mon plan : changer de lieu ou de matériel ; les exercices qui ne vont plus sont remplacés
+  'plan-place': (b) => { if (placeOf(profileOf()) !== b.dataset.v) equipAsk(placeDefaults(b.dataset.v)); },
+  'plan-have': (b) => equipAsk(haveToggle(profileOf(), b.dataset.k)),
+  'plan-equip-ok': (b) => { closeSheet(); equipChanged(setEquip(JSON.parse(b.dataset.next))); },
   'ob-replay': () => { UI.obOpen = true; UI.ob = 1; UI.obP = obDraft(); renderOnboard(); },
   // changer d'objectif depuis Profil : calories et protéines recalculées pour le poids actuel, le programme reste
   'goal-set': (b) => {

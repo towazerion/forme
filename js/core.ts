@@ -18,7 +18,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.3';
+export const APP_VERSION = '0.10.4';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -208,6 +208,48 @@ export const CUSTOM_EQUIP = { m: 'Machine ou poulie', d: 'Haltères', b: 'Barre'
 export const EQUIP_SETS = { gym: 'mbdwg', home: 'dwe', bw: 'we', none: 'w' };   // v0.9.59 : « none » = sans aucun matériel, pas même un élastique
 /** v0.9.98 · Élastiques : un réglage à part (profile.bands). Par défaut oui à la maison et au poids du corps, non en salle et sans matériel. */
 export const hasBands = (p) => (p?.bands != null ? !!p.bands : p?.equip === 'home' || p?.equip === 'bw');
+/* v0.10.4 · Le matériel en deux temps : le lieu (salle, maison, poids du corps), puis ce qu'on a, en pastilles.
+   Derrière, ça retombe sur les 4 cas que le programme connaît (profile.equip) + les élastiques (profile.bands).
+   Prévu pour grandir : une pastille de plus le jour où le programme sait s'en servir (barre de traction, kettlebell…). */
+export const PLACES = { gym: { name: 'Salle', sub: 'tout le matériel', icon: 'dumbbell' }, home: { name: 'Maison', sub: 'ton matériel', icon: 'home' }, bw: { name: 'Poids du corps', sub: 'le sol, une chaise', icon: 'steps' } };
+export const placeOf = (p) => (p?.place && PLACES[p.place] ? p.place : !p?.equip || p.equip === 'gym' ? 'gym' : p.equip === 'home' ? 'home' : 'bw');
+/** Les pastilles d'un lieu : [clé, nom]. */
+export const haveChips = (place) => (place === 'gym' ? [['bands', 'Élastiques']] : place === 'home' ? [['db', 'Haltères et banc'], ['bands', 'Élastiques']] : [['bands', 'Élastique']]);
+/** Lieu + ce qu'on a → { place, equip, bands }. */
+export function equipFrom(place, db, bands) {
+  if (place === 'gym') return { place, equip: 'gym', bands: !!bands };
+  if (place === 'home' && db) return { place, equip: 'home', bands: !!bands };
+  return { place, equip: bands ? 'bw' : 'none', bands: !!bands };
+}
+/** Ce qu'on a coché (pour les pastilles). */
+export const haveOf = (p) => ({ db: p?.equip === 'home', bands: hasBands(p) });
+/** Nouveau lieu : ce qu'on y a d'habitude (maison : haltères et élastiques ; ailleurs : rien en plus). */
+export const placeDefaults = (place) => equipFrom(place, place === 'home', place === 'home');
+/** Ce qu'on a, après un appui sur une pastille. */
+export function haveToggle(p, k) {
+  const h = haveOf(p);
+  h[k] = !h[k];
+  return equipFrom(placeOf(p), h.db, h.bands);
+}
+/** La phrase sous le choix : ce que le programme va utiliser. */
+export function equipNote(p) {
+  const pl = placeOf(p), b = hasBands(p);
+  if (pl === 'gym') return b ? 'Machines, poulies, barres et haltères. Les élastiques servent à remplacer une machine prise ou à ménager une zone.' : 'Machines, poulies, barres et haltères.';
+  if (p?.equip === 'home') return b ? 'Le programme utilise tes haltères, ton banc et tes élastiques.' : 'Le programme utilise tes haltères et ton banc.';
+  return b ? 'Le programme utilise ton poids du corps et un élastique de résistance.' : 'Rien à acheter : le sol, une chaise, une porte et une serviette.';
+}
+/** Le choix complet. compact : en ligne (Profil), sinon en grandes tuiles (démarrage). */
+export function equipPickHTML(p, actPlace, actHave, compact = false) {
+  const pl = placeOf(p), h = haveOf(p);
+  const places = compact
+    ? `<div class="seg mini portion-mode daily-seg eq-seg" role="radiogroup" aria-label="Où t'entraînes-tu ?">${Object.entries<any>(PLACES).map(([k, v]) => `<button class="${pl === k ? 'on' : ''}" role="radio" aria-checked="${pl === k}" data-action="${actPlace}" data-v="${k}">${v.name}</button>`).join('')}</div>`
+    : `<div class="eq-places" role="radiogroup" aria-label="Où t'entraînes-tu ?">${Object.entries<any>(PLACES).map(([k, v]) => `<button class="eq-place ${pl === k ? 'on' : ''}" role="radio" aria-checked="${pl === k}" data-action="${actPlace}" data-v="${k}">${ic(v.icon)}<b>${v.name}</b></button>`).join('')}</div>`;
+  return `<div class="eq-pick${compact ? ' compact' : ''}">
+    ${compact ? '' : '<div class="eq-lab">Où t\'entraînes-tu ?</div>'}${places}
+    <div class="eq-lab">${pl === 'gym' ? 'En plus, si tu veux' : 'Ce que tu as'}</div>
+    <div class="eq-have">${haveChips(pl).map(([k, n]) => `<button class="chip ${h[k] ? 'on' : ''}" aria-pressed="${!!h[k]}" data-action="${actHave}" data-k="${k}">${ic(h[k] ? 'check' : 'plus')}${n}</button>`).join('')}</div>
+    <p class="eq-note">${equipNote(p)}</p></div>`;
+}
 /** Matériel permis. build : pour construire le programme ; en salle, les élastiques servent aux remplacements, pas au programme. */
 export function equipSet(p, build = false) {
   const base = (EQUIP_SETS[p?.equip] || EQUIP_SETS.gym).replace('e', '');

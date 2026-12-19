@@ -1823,6 +1823,36 @@ test('élastiques (v0.9.98) : réglage à part ; en salle pour les remplacements
   expect([n > 0, T.S.templates.some((t) => (t.exercises || []).some((x) => isBand(x.name))), T.S.settings.profile.bands], [true, false, false], 'coupés :');
   T.S.settings = { ...T.S.settings, profile: pf0 }; T.S.templates = tp0;
 });
+test('matériel (v0.10.4) : le lieu puis ce qu\'on a, ramené aux 4 cas du programme ; Profil demande avant de remplacer', () => {
+  // lieu + pastilles → equip
+  expect([T.equipFrom('gym', false, true), T.equipFrom('home', true, false), T.equipFrom('home', false, true), T.equipFrom('home', false, false), T.equipFrom('bw', false, true), T.equipFrom('bw', false, false)].map((x) => `${x.place}:${x.equip}:${x.bands}`),
+    ['gym:gym:true', 'home:home:false', 'home:bw:true', 'home:none:false', 'bw:bw:true', 'bw:none:false']);
+  // anciens profils (sans lieu) : le lieu se déduit
+  expect([T.placeOf({}), T.placeOf({ equip: 'gym' }), T.placeOf({ equip: 'home' }), T.placeOf({ equip: 'bw' }), T.placeOf({ equip: 'none' }), T.placeOf({ equip: 'bw', place: 'home' })], ['gym', 'gym', 'home', 'bw', 'bw', 'home']);
+  expect([T.placeDefaults('home').equip, T.placeDefaults('home').bands, T.placeDefaults('gym').bands, T.placeDefaults('bw').equip], ['home', true, false, 'none']);
+  // une pastille : la maison sans haltères devient le programme élastique, le lieu reste « maison »
+  const h = T.haveToggle({ equip: 'home', bands: true, place: 'home' }, 'db');
+  expect([h.place, h.equip, h.bands], ['home', 'bw', true]);
+  expect(T.haveChips('home').map((c) => c[1]), ['Haltères et banc', 'Élastiques']);
+  // démarrage : tuiles de lieu et pastilles, plus de grande case « J'ai des élastiques »
+  T.UI.obP = { ...T.obDraft(), equip: 'home', bands: true, place: 'home' };
+  const ob = T.obStepHTML ? T.obStepHTML('equip', T.UI.obP) : T.equipPickHTML(T.UI.obP, 'ob-place', 'ob-have');
+  expect([ob.includes('eq-place on'), ob.includes('Haltères et banc'), ob.includes('ob-band')], [true, true, false], 'démarrage :');
+  T.ACTIONS['ob-place']({ dataset: { v: 'bw' } });
+  expect([T.UI.obP.place, T.UI.obP.equip, T.UI.obP.bands, T.obProfile(T.UI.obP).place], ['bw', 'none', false, 'bw'], 'démarrage, poids du corps :');
+  // Profil : le compte annoncé est celui qui est fait
+  const pf0 = T.S.settings.profile, tp0 = T.S.templates;
+  const home = { ...T.defaultProfile(), equip: 'home', bands: true, place: 'home', days: 3 };
+  T.S.settings.profile = { ...home };
+  T.S.templates = T.buildProgram(home).map((t, i) => ({ ...t, id: 'q' + i }));
+  const next = T.placeDefaults('bw'), dry = T.setEquip(next, true);
+  expect([dry.n > 0, T.S.settings.profile.equip], [true, 'home'], 'avant de confirmer, rien ne change :');
+  const done = T.setEquip(next);
+  const allow = T.equipSet(T.profileOf(), true);
+  expect([done.n, T.S.settings.profile.place, T.S.templates.every((t) => (t.exercises || []).every((x) => !T.catalogOf(x.name)?.equip || allow.includes(T.catalogOf(x.name).equip)))], [dry.n, 'bw', true], 'remplacés :');
+  expect(T.setEquip(T.placeDefaults('gym'), true).more, true, 'retour en salle : du matériel en plus');
+  T.S.settings = { ...T.S.settings, profile: pf0 }; T.S.templates = tp0;
+});
 test('rattrapage (v0.9.97) : après une coupure, +10 % de la charge d\'avant par séance réussie (15 % si facile), un échec l\'arrête', () => {
   T.S.cycle = { on: false, periods: [], log: {} };
   const t = T.S.templates.find((x) => !x.cardio && x.exercises.length >= 4), x = t.exercises[0];

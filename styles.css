@@ -3341,14 +3341,24 @@ html.dark .goal-ic { color: #64a8ff; }
 .rec-note.catch-note { color: var(--green-ink); background: rgba(52, 199, 89, .12); }
 html.dark .rec-note.catch-note { color: #4cd97b; }
 
-/* v0.9.98 · « J'ai des élastiques » sous le choix du matériel (démarrage) */
-.ob-band { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 10px; padding: 12px 14px; border-radius: 18px; text-align: left;
-  background: transparent; box-shadow: inset 0 0 0 1px var(--hair); }
-.ob-band b { display: block; font-weight: 700; font-size: 0.9062rem; }
-.ob-band small { display: block; margin-top: 2px; font-weight: 560; font-size: 0.7812rem; color: var(--muted); }
-.ob-band-box { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; flex: none; box-shadow: inset 0 0 0 2px var(--hair); }
-.ob-band.on .ob-band-box { background: var(--text); box-shadow: none; color: var(--bg); }
-.ob-band-box .ic { width: 15px; height: 15px; margin: 0; }
+/* v0.10.4 · Le matériel : le lieu en tuiles (démarrage) ou en segments (Profil), puis ce qu'on a en pastilles */
+.eq-lab { margin: 16px 2px 8px; font-size: 0.75rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.eq-pick > .eq-lab:first-child { margin-top: 4px; }
+.eq-places { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.eq-place { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 92px; padding: 12px 6px; border-radius: 20px; text-align: center;
+  background: var(--fill-2); box-shadow: inset 0 0 0 1px var(--hair); transition: transform .3s var(--spring), box-shadow .2s, background .2s; }
+.eq-place .ic { width: 24px; height: 24px; margin: 0 0 4px; color: var(--muted); }
+.eq-place b { font-weight: 700; font-size: 0.9062rem; line-height: 1.15; }
+.eq-place small { font-weight: 560; font-size: 0.75rem; line-height: 1.25; color: var(--muted); }
+.eq-place.on { background: var(--card-hi); box-shadow: inset 0 0 0 2px var(--text); }
+.eq-place.on .ic { color: var(--text); }
+.eq-have { display: flex; flex-wrap: wrap; gap: 8px; }
+.eq-have .chip { display: inline-flex; align-items: center; gap: 6px; padding: 10px 15px; font-size: 0.875rem; }
+.eq-have .chip .ic { width: 15px; height: 15px; margin: 0; }
+html.dark .eq-have .chip.on { background: #fff; color: #111; }
+.eq-note { margin: 10px 2px 0; font-size: 0.8125rem; line-height: 1.4; color: var(--muted); }
+.eq-pick.compact .eq-lab { margin: 12px 2px 6px; }
+.eq-pick.compact .eq-have .chip { padding: 8px 13px; font-size: 0.8438rem; }
 
 /* v0.9.99 · légende de la courbe de poids */
 button.day-copy.block { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 8px; font-size: 0.875rem; white-space: nowrap; }
@@ -3368,3 +3378,5 @@ button.day-copy.block { display: flex; align-items: center; justify-content: cen
 body.kb .tabs, body.kb #timerbar { opacity: 0; pointer-events: none; transform: translateY(20px); transition: opacity .15s, transform .15s; }
 body.kb .sheet { bottom: var(--kb, 0px); }
 body.kb .sheet-panel { max-height: calc(100dvh - var(--kb, 0px) - 24px); padding-bottom: 14px; }
+.eq-seg button { padding: 8px 4px; font-size: 0.8125rem; white-space: nowrap; }
+.eq-pick.compact .eq-lab, .eq-pick.compact .eq-note { margin-left: 0; margin-right: 0; }
