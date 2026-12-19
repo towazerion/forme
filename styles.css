@@ -3326,16 +3326,18 @@ html.dark .goal-ic { color: #64a8ff; }
 
 /* v0.9.97 · Repos actif après l'accouchement (avant le feu vert) : à la place de la carte Prochaine séance */
 .rest-hero { display: flex; flex-direction: column; }
-/* v0.10.2 · Repos actif : même allure que la carte de séance (titre, ligne, anneaux du jour, deux boutons) */
-.rest-tks { margin-top: 18px; }
-.rest-tks .t-walk .tk-ring { --c: #1f9d55; }
-.rest-tks .t-pf .tk-ring { --c: #e0457b; }
-.rest-tks .t-br .tk-ring { --c: #1f8fd0; }
-html.dark .rest-tks .t-walk .tk-ring { --c: #30d158; }
-html.dark .rest-tks .t-pf .tk-ring { --c: #ff5d8f; }
-html.dark .rest-tks .t-br .tk-ring { --c: #64d2ff; }
-.rest-foot { display: flex; align-items: flex-start; gap: 8px; margin: 16px 2px 0; font-size: 0.8125rem; font-weight: 600; line-height: 1.35; color: var(--muted); }
-.rest-foot .ic { width: 15px; height: 15px; margin: 1px 0 0; flex: none; }
+.rest-hero .hero-title { font-size: 2.375rem; margin: 2px 0 6px; }
+.rest-intro { margin: 0 0 12px; font-size: 0.875rem; line-height: 1.4; color: var(--muted); }
+.rest-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.rest-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; border-radius: 16px; text-align: left; background: rgba(127, 127, 140, .10); }
+.rest-row b { display: block; font-size: 0.9375rem; }
+.rest-row small { display: block; margin-top: 2px; color: var(--muted); font-size: 0.8125rem; line-height: 1.35; }
+.rest-row > .chev { width: 16px; height: 16px; margin: 0; color: var(--muted); flex: none; }
+.rest-ic { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; flex: none; }
+.rest-ic .ic { width: 19px; height: 19px; margin: 0; }
+.rest-ic.walk { color: #30d158; background: rgba(48, 209, 88, .14); }
+.rest-ic.pf { color: #ff5d8f; background: rgba(255, 93, 143, .14); }
+.rest-ic.br { color: #64d2ff; background: rgba(100, 210, 255, .14); }
 .rec-note.catch-note { color: var(--green-ink); background: rgba(52, 199, 89, .12); }
 html.dark .rec-note.catch-note { color: #4cd97b; }
 

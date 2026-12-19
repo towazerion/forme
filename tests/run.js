@@ -1841,13 +1841,8 @@ test('rattrapage (v0.9.97) : après une coupure, +10 % de la charge d\'avant par
 test('post-partum (v0.9.97) : « Repos actif » à la place de la séance jusqu\'au feu vert, puis reprise guidée', () => {
   postAt(3);
   let h = T.VIEWS.home();
-  expect([h.includes('Repos actif'), h.includes('data-action="start"'), /<b>Marche<\/b><small>25 min<\/small>/.test(h), h.includes('mama-ok')], [true, false, true, false], '3 semaines :');
-  // v0.10.2 · marche et respiration se cochent pour le jour, comme le périnée
-  T.ACTIONS['mama-rest-done']({ dataset: { k: 'walk' } });
-  expect([/t-walk ok/.test(T.VIEWS.home()), Object.keys(T.S.cycle.rest[T.dk()])], [true, ['walk']], 'marche faite :');
-  T.ACTIONS['mama-rest-done']({ dataset: { k: 'walk' } });
-  expect(T.S.cycle.rest[T.dk()], undefined, 'marche décochée :');
-  postAt(3, { csec: true }); expect(/<small>20 min<\/small>/.test(T.VIEWS.home()), true, 'césarienne :');
+  expect([h.includes('Repos actif'), h.includes('data-action="start"'), h.includes('Marche · 25 min'), h.includes('mama-ok')], [true, false, true, false], '3 semaines :');
+  postAt(3, { csec: true }); expect(T.VIEWS.home().includes('Marche · 20 min'), true, 'césarienne :');
   postAt(7);
   h = T.VIEWS.home();
   expect([h.includes('Repos actif'), h.includes('mama-ok'), h.includes('start-soft')], [true, true, true], '7 semaines sans feu vert :');

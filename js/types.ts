@@ -184,8 +184,6 @@ export interface Cycle {
   askNo?: string;        // v0.9.96 : « Pas encore » répondu à « Tes règles sont-elles venues ? » (AAAA-MM-JJ)
   plen?: number;
   pf?: any;
-  /** v0.10.2 · repos actif : marche et respiration faites, par jour ({ "2026-12-19": { walk: true, br: true } }) */
-  rest?: Record<string, { walk?: boolean; br?: boolean }>;
   periods?: { s: string; e?: string }[];
   undo?: { at: number; k: string; periods: any[]; flow: number };
   log?: Record<string, { flow?: number; sym?: string[]; en?: number }>;
