@@ -3519,4 +3519,8 @@ export default {
   // Démos d'équilibre (v0.10.59)
   'sur une jambe, genou d\'appui souple, une main près du mur, regard fixe': 'on one leg, standing knee soft, one hand near the wall, eyes fixed ahead',
   'poser le talon juste devant les orteils, un pas après l\'autre, le long du mur': 'place your heel right in front of your toes, one step at a time, along the wall',
+  // Unité des distances (v0.10.61)
+  'Unité des distances': 'Distance unit',
+  'marche, course, vélo': 'walking, running, cycling',
+  'Distances en {u}': 'Distances in {u}',
 };

@@ -133,6 +133,7 @@ export interface Settings {
   assistMig?: boolean;
   period?: { start: string; len: number };   // v0.9.45 : cycle de 8 ou 12 semaines (lundi de la 1re semaine)
   unit?: 'kg' | 'lb';   // v0.9.43 : unité des charges
+  distUnit?: 'km' | 'mi';   // v0.10.61 : unité des distances (stocké en km)
   bwUnit?: 'kg' | 'lb';   // v0.9.99 : unité du poids du corps (stocké en kg)
   diet?: 'all' | 'vege' | 'vegan' | 'nopork';   // v0.10.40 : régime, filtre les idées de repas
   avoid?: string[];   // v0.10.41 : allergies ou intolérances (g gluten, l lactose, n fruits à coque)

@@ -6,7 +6,7 @@ import { ACTIONS_CARDS_LAZY, cardChange, openCard } from './cardsLazy.ts';
 import { ACTIONS_CARE } from './care.ts';
 import { CLOUD, CloudError, cloudMsg, cloudOn, cloudPushScores, cloudPushSummary, cloudState, cloudUser, resetOnline } from './cloud.ts';
 import { ACTIONS_CLUBS } from './clubs.ts';
-import { $, APP_VERSION, BU, CATALOG, E, KEY, MODELS, PLATES, PLATES_LB, RESTORED, S, SWAP_RESET, U, UI, actsOf, addDays, avg7, bwk, bwv, capacityOf, convertLoads, daysBetween, defaults, dk, equipPickHTML, esc, exListHTML, exerciseSetup, fday, fmtDate, foodStatus, forgetLocal, gear, groupOf, haveToggle, hydrate, kg, mealsOf, muscleBadge, newExercise, nextTemplate, norm, num, nutritionAdvice, openCustomEx, openExPicker, openGear, openPlates, placeDefaults, placeOf, platesList, round1, round2, save, saveCustomEx, setKcal, setPerWeek, setS, tplById, uid, variantOf, weightStatus } from './core.ts';
+import { $, actsOf, addDays, APP_VERSION, avg7, BU, bwk, bwv, capacityOf, CATALOG, convertLoads, daysBetween, defaults, distK, dk, DU, E, equipPickHTML, esc, exerciseSetup, exListHTML, fday, fmtDate, foodStatus, forgetLocal, gear, groupOf, haveToggle, hydrate, KEY, kg, mealsOf, MODELS, muscleBadge, newExercise, nextTemplate, norm, num, nutritionAdvice, openCustomEx, openExPicker, openGear, openPlates, placeDefaults, placeOf, PLATES, PLATES_LB, platesList, RESTORED, round1, round2, S, save, saveCustomEx, setKcal, setPerWeek, setS, SWAP_RESET, tplById, U, UI, uid, variantOf, weightStatus } from './core.ts';
 import { ACTIONS_CYCLE, CY, cyPeriods, cyc } from './cycle.ts';
 import { errorsBoot } from './errors.ts';
 import { ACTIONS_FEEDLIFE, findPost, refreshPost } from './feedlife.ts';
@@ -730,6 +730,7 @@ export const ACTIONS = {
     levelKeep(); save(); toast(tr('Pesée supprimée'), () => { S.weights = was; levelKeep(); save(); render(); });
   },
   'weigh-day': (el) => { UI.weighDay = el.dataset.d; document.querySelectorAll<HTMLInputElement>('[data-action="weigh-day"]').forEach((c) => c.classList.toggle('on', c === el)); const w = S.weights.find((x) => x.date === UI.weighDay); if (w) { SH.value = bwv(w.kg); renderStep(true); } },
+  'dist-set': (el) => { S.settings.distUnit = el.dataset.u === 'mi' ? 'mi' : 'km'; save(); buzz(6); render(); toast(tr('Distances en {u}', { u: DU() })); },
   'bwunit-set': (el) => { S.settings.bwUnit = el.dataset.u === 'lb' ? 'lb' : 'kg'; save(); buzz(6); render(); toast(tr('Poids du corps en {u}', { u: BU() })); },
   step: (el) => { SH.value = round2(Math.min(SH.max, Math.max(SH.min, SH.value + +el.dataset.d * SH.step))); renderStep(true); },
   'step-size': (el) => { SH.step = +el.dataset.s; document.querySelectorAll('[data-action="step-size"]').forEach((c) => c.classList.toggle('on', c === el)); buzz(6); },
@@ -1052,7 +1053,7 @@ export function boot() {
     if (ev.target.id === 'ex-q') $('#ex-list').innerHTML = exListHTML(ev.target.value);
     if (ev.target.id === 'portion-g') typePortionGrams(ev.target.value);
     if (ev.target.id === 'step-val') { const v = num(ev.target.value); if (v != null) SH.value = v; }   // − et + repartent de la valeur tapée
-    if (ev.target.id === 'cd-km' && S.active?.kind === 'cardio') { const v = num(ev.target.value); S.active.km = v != null && v > 0 && v < 300 ? v : null; save(); }
+    if (ev.target.id === 'cd-km' && S.active?.kind === 'cardio') { const v = distK(num(ev.target.value)); S.active.km = v != null && v > 0 && v < 500 ? v : null; save(); }
     if (ev.target.id === 'act-own' && UI.act) {
       UI.act.own = Math.min(3000, Math.max(0, num(ev.target.value) || 0));
       const kc = actKcal(UI.act); $('#act-k').textContent = kc; const k2 = $('#act-k2'); if (k2) k2.textContent = kc;

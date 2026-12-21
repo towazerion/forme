@@ -19,7 +19,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.60';
+export const APP_VERSION = '0.10.61';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -51,6 +51,13 @@ export const bwv = (v) => (v == null ? v : BU() === 'lb' ? Math.round(v * LB * 1
 export const bwk = (v) => (v == null ? v : BU() === 'lb' ? Math.round(v / LB * 100) / 100 : round1(v));   // unité choisie → kg
 export const bwN = (v) => (v == null ? '–' : kg(Math.round(bwv(v) * 10) / 10));   // v0.10.8 : poids du corps à 0,1 près (80,2 et non 80,17)
 export const bwT = (v) => `${bwN(v)} ${BU()}`;
+/* v0.10.61 · Unité des distances (S.settings.distUnit : km ou miles). Tout reste stocké en km : seuls l'affichage et la saisie changent,
+   et le fil des amis affiche leurs distances dans MON unité. */
+export const MI = 1.609344;
+export const DU = () => (S?.settings?.distUnit === 'mi' ? 'mi' : 'km');
+export const distV = (km) => (km == null ? km : DU() === 'mi' ? Math.round((km / MI) * 100) / 100 : km);   // km → unité choisie
+export const distK = (v) => (v == null ? v : DU() === 'mi' ? Math.round(v * MI * 100) / 100 : v);   // unité choisie → km
+export const distT = (km) => `${kg(distV(km))} ${DU()}`;
 export const U = () => (S.settings?.unit === 'lb' ? 'lb' : 'kg');
 export const toKg = (v) => (v == null ? v : U() === 'lb' ? v / LB : v);
 export const fromKg = (v) => (v == null ? v : U() === 'lb' ? v * LB : v);

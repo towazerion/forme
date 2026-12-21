@@ -1,7 +1,7 @@
 import { LOC, getLang, tr } from './i18n.ts';
 import { WHO_MIN } from './consts.ts';
 import { sumPhotoHTML } from './amis.ts';
-import { S, UI, addDays, capacityOf, dk, esc, fmtDur, fmtMin, kg, metKcalNet, nextTemplate, round1, save, tplById, uid, weightStatus, z2 } from './core.ts';
+import { addDays, capacityOf, distT, distV, dk, DU, esc, fmtDur, fmtMin, kg, metKcalNet, MI, nextTemplate, round1, S, save, tplById, UI, uid, weightStatus, z2 } from './core.ts';
 import { onlineAfterSession, onlineSumLine } from './friends.ts';
 import { backupCard, backupDue, glassSlot, lumi } from './home.ts';
 import { profileOf, tplMinutes } from './plan.ts';
@@ -388,7 +388,7 @@ export function cardioView() {
       <h2>${tr('Comment c\'était ?')}</h2>
       <div class="cd-feel">${feel.map(([k, i, n, sub]) => `<button class="${a.feel === k ? 'on' : ''} f-${k}" data-action="cd-feel" data-f="${k}">${ic(i)}<b>${tr(n)}</b><small>${tr(sub)}</small></button>`).join('')}</div>
       ${nx ? `<p class="small cd-next-txt">${ic(nx.kind === 'up' ? 'up' : 'history')}<span>${esc(nextStageTxt(a.track, nx))}</span></p>` : `<p class="small muted">${tr(!full ? 'Arrêtée avant la fin : le palier sera refait, c\'est normal.' : 'Ta réponse règle le palier de la prochaine fois.')}</p>`}
-      ${act.km ? `<label class="field cd-km"><span>${tr('Distance (facultatif)')}</span><input id="cd-km" type="number" inputmode="decimal" step="0.1" min="0" max="300" placeholder="km" value="${a.km ?? ''}"></label>` : ''}
+      ${act.km ? `<label class="field cd-km"><span>${tr('Distance (facultatif)')}</span><input id="cd-km" type="number" inputmode="decimal" step="0.1" min="0" max="300" placeholder="${DU()}" value="${a.km != null ? distV(a.km) : ''}"></label>` : ''}
       <button class="primary block big" data-action="finish" ${a.feel ? '' : 'disabled'}>${tr('Valider la séance')}</button>
     </div>`;
   }
@@ -418,7 +418,7 @@ export function finishCardio() {
   const c = tplById(a.tplId)?.cardio || { track: a.track, stage: a.stage, ok: 0, bad: 0 };
   const nx = nextStage({ ...c, stage: a.stage }, a.feel || 'ok', full);
   for (const t of S.templates) if (t.cardio?.track === a.track) Object.assign(t.cardio, { stage: Math.min(nx.stage, t.cardio.top ?? Infinity), ok: nx.ok, bad: nx.bad });
-  const km = a.km > 0 ? round1(a.km) : null;
+  const km = a.km > 0 ? Math.round(a.km * 100) / 100 : null;   // v0.10.61 : 2 décimales, sinon 3,1 mi saisis revenaient en 3,11
   S.sessions.push({ id: a.id, tplId: a.tplId, name: a.name, date: a.date, end: Date.now(), duration: raw, results: [],
     cardio: { track: a.track, act: T.act, stage: a.stage, n: T.stages.length, feel: a.feel || 'ok', full, kcal, km, ...effortMin(a.blocks, frac), next: nx.kind, up: nx.kind === 'up' } });
   S.active = null;
@@ -436,9 +436,10 @@ export function finishCardio() {
 /** Allure de course ou de marche (min/km), vitesse à vélo. */
 export function paceTxt(act, sec, km) {
   if (!km || !sec) return '';
-  if (act === 'bike') return `${kg(round1(km / (sec / 3600)))} km/h`;
-  const p = sec / km;
-  return `${Math.floor(p / 60)}:${z2(Math.round(p % 60))} /km`;
+  const d = DU() === 'mi' ? km / MI : km;   // v0.10.61 : allure par mile, vitesse en mph
+  if (act === 'bike') return `${kg(round1(d / (sec / 3600)))} ${DU() === 'mi' ? 'mph' : 'km/h'}`;
+  const p = sec / d;
+  return `${Math.floor(p / 60)}:${z2(Math.round(p % 60))} /${DU()}`;
 }
 export function cardioSummaryView(s, first) {
   const T = trackOf(s.track), n = T.stages.length, nx = s.nx;
@@ -459,7 +460,7 @@ export function cardioSummaryView(s, first) {
       <div class="stats">
         ${tile(Math.max(1, Math.round(s.duration / 60)), 'min', tr('d\'effort'), '', 0)}
         ${tile(s.kcal, 'kcal', tr('brûlées'), 'good', 1)}
-        ${s.km ? tile(kg(s.km), 'km', pace || tr('distance'), '', 2) : tile(s.stage + 1, `/${n}`, tr('palier'), '', 2)}
+        ${s.km ? tile(kg(distV(s.km)), DU(), pace || tr('distance'), '', 2) : tile(s.stage + 1, `/${n}`, tr('palier'), '', 2)}
       </div>
       <p class="small muted center sum-fun">${tr('Déjà compté dans ton objectif de calories : rien à noter dans Nutrition.')}</p>
     </div>
@@ -503,13 +504,13 @@ export function cardioCard() {
   const tracks = [...new Map<any, any>(S.templates.filter((t) => t.cardio).map((t) => [t.cardio.track, t.cardio])).values()];
   const ms = `${dk().slice(0, 7)}-01`, month = S.sessions.filter((s) => s.cardio && s.date >= ms);
   if (!tracks.length && !S.sessions.some((s) => s.cardio) && !Object.keys(S.activities || {}).length) return '';
-  const min = Math.round(month.reduce((t, s) => t + (s.duration || 0), 0) / 60), km = round1(month.reduce((t, s) => t + (s.cardio.km || 0), 0));
+  const min = Math.round(month.reduce((t, s) => t + (s.duration || 0), 0) / 60), km = month.reduce((t, s) => t + (s.cardio.km || 0), 0);   // v0.10.61 : pas d'arrondi avant conversion (4,97 mi au lieu de 5)
   return `<div class="card">
     <div class="row between" style="margin-bottom:10px"><h2>${tr('Cardio')}</h2><span class="small muted">${tr('7 derniers jours')}</span></div>
     ${heartBar(heartMinutes())}
     ${tracks.map((c) => { const T = trackOf(c.track), n = T.stages.length, s = clampStage(c.track, c.stage); return `<div class="cd-track"><span class="cd-ic sm">${ic(CARDIO[T.act].icon)}</span>
       <span class="grow"><b>${esc(tr(T.name))}</b><span class="bar"><i style="width:${Math.round(((s + 1) / n) * 100)}%"></i></span><small>${tr('palier {a} / {b}', { a: s + 1, b: n })} · ${esc(stageTxt(c.track, s))}</small></span></div>`; }).join('')}
-    ${month.length ? `<p class="small muted center" style="margin-top:10px">${tr(month.length > 1 ? 'Ce mois-ci : {n} séances de cardio' : 'Ce mois-ci : {n} séance de cardio', { n: month.length })} · ${fmtMin(min * 60)}${km ? ` · ${kg(km)} km` : ''}</p>` : ''}
+    ${month.length ? `<p class="small muted center" style="margin-top:10px">${tr(month.length > 1 ? 'Ce mois-ci : {n} séances de cardio' : 'Ce mois-ci : {n} séance de cardio', { n: month.length })} · ${fmtMin(min * 60)}${km ? ` · ${distT(km)}` : ''}</p>` : ''}
   </div>`;
 }
 

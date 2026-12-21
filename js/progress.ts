@@ -2,7 +2,7 @@ import { LOC, pl, tr } from './i18n.ts';
 import { AFTER, VIEWS } from './consts.ts';
 import { CARDIO, cardioCard, paceTxt, stageTxt, trackOf } from './cardio.ts';
 import { cloudUser } from './cloud.ts';
-import { $, BU, LB, S, U, UI, addDays, avg7, bwN, daysBetween, dec, dk, esc, fmtDate, fmtMin, foodStatus, fromKey, groupOf, kg, muscleBadge, norm, num, progressList, round1, save, stagnation, targetAt, weekStart, weightStatus, weightTxt } from './core.ts';
+import { $, addDays, avg7, BU, bwN, daysBetween, dec, distT, distV, dk, DU, esc, fmtDate, fmtMin, foodStatus, fromKey, groupOf, kg, LB, muscleBadge, norm, num, progressList, round1, S, save, stagnation, targetAt, U, UI, weekStart, weightStatus, weightTxt } from './core.ts';
 import { PHASES, cycleDay, cycleTracks, cycleUsual, cycleWater } from './cycle.ts';
 import { demoSvg } from './demo.ts';
 import { howtoHTML } from './howto.ts';
@@ -57,7 +57,7 @@ export function historyCard() {
       const rec = sessionRecords(s), vol = sessionVolume(s);
       return `<button class="hist-row" data-action="session-open" data-id="${s.id}">
         <span class="hist-day"><b>${fromKey(s.date).getDate()}</b><small>${fmtDate(s.date, { month: 'short' }).replace('.', '')}</small></span>
-        <span class="grow"><b>${esc(tr(s.name))}</b><br><span class="small muted">${fmtDate(s.date, { weekday: 'long' })} · ${fmtMin(s.duration)}${vol ? ` · ${fmtTons(vol)}` : ''}${s.cardio ? ` · ${s.cardio.km ? `${kg(s.cardio.km)} km · ` : ''}${s.cardio.kcal} kcal` : ''}</span></span>
+        <span class="grow"><b>${esc(tr(s.name))}</b><br><span class="small muted">${fmtDate(s.date, { weekday: 'long' })} · ${fmtMin(s.duration)}${vol ? ` · ${fmtTons(vol)}` : ''}${s.cardio ? ` · ${s.cardio.km ? `${distT(s.cardio.km)} · ` : ''}${s.cardio.kcal} kcal` : ''}</span></span>
         ${rec ? `<span class="pill gold with-ic">${ic('trophy')}${rec}</span>` : ''}${s.cardio?.up ? `<span class="pill green with-ic">${ic('up')}${tr('palier')}</span>` : ''}${ic('chevR', 'chev')}</button>`;
     }).join('') : `<p class="empty">${tr('Aucune séance pour l\'instant.')}</p>`}
     ${all.length > shown.length ? `<button class="plain block" data-action="hist-more">${tr('Voir plus ({n})', { n: all.length - shown.length })}</button>` : ''}
@@ -186,7 +186,7 @@ export function openSession(id) {
   if (s.cardio) { openCardioSession(s); return; }
   const icon ={ done: ic('check', 'ok'), easy: ic('plus', 'blue'), fail: ic('x', 'warn'), skip: ic('skip', 'dim') };
   const vol = sessionVolume(s);
-  $('#sheet-title').textContent = s.name;
+  $('#sheet-title').textContent = tr(s.name);
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin-top:2px">${fmtDate(s.date, { weekday: 'long', day: 'numeric', month: 'long' })}${s.end ? ` · ${new Date(s.end).toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit' })}` : ''}</p>
     <div class="stats three" style="margin:14px 0 6px">
       <div class="stat"><b>${Math.max(1, Math.round((s.duration || 0) / 60))}<small>min</small></b><span>${tr('durée')}</span></div>
@@ -204,12 +204,12 @@ export function openSession(id) {
 export function openCardioSession(s) {
   const c = s.cardio, T = trackOf(c.track), pace = paceTxt(c.act, s.duration, c.km);
   const feel = tr({ easy: 'Facile', ok: 'Bien', hard: 'Trop dur' }[c.feel] || '–');
-  $('#sheet-title').textContent = s.name;
+  $('#sheet-title').textContent = tr(s.name);
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin-top:2px">${fmtDate(s.date, { weekday: 'long', day: 'numeric', month: 'long' })}${s.end ? ` · ${new Date(s.end).toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit' })}` : ''}</p>
     <div class="stats three" style="margin:14px 0 6px">
       <div class="stat"><b>${Math.max(1, Math.round((s.duration || 0) / 60))}<small>min</small></b><span>${tr('d\'effort')}</span></div>
       <div class="stat good"><b>${c.kcal}<small>kcal</small></b><span>${tr('brûlées')}</span></div>
-      ${c.km ? `<div class="stat"><b>${kg(c.km)}<small>km</small></b><span>${pace || tr('distance')}</span></div>` : `<div class="stat"><b>${(c.mod || 0) + (c.vig || 0)}<small>min</small></b><span>${tr('soutenues')}</span></div>`}
+      ${c.km ? `<div class="stat"><b>${kg(distV(c.km))}<small>${DU()}</small></b><span>${pace || tr('distance')}</span></div>` : `<div class="stat"><b>${(c.mod || 0) + (c.vig || 0)}<small>min</small></b><span>${tr('soutenues')}</span></div>`}
     </div>
     <div class="list-item"><span class="cd-ic sm">${ic(CARDIO[c.act]?.icon || 'heart')}</span><span class="grow"><b>${esc(tr(T.name))}</b><br><span class="small muted">${tr('palier')} ${c.stage + 1} / ${c.n || T.stages.length} · ${esc(stageTxt(c.track, c.stage))}</span></span></div>
     <div class="list-item"><span class="grow">${tr('Ressenti')}</span><b>${feel}${c.full ? '' : ` · ${tr('arrêtée avant la fin')}`}</b></div>

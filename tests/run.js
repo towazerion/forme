@@ -3626,6 +3626,13 @@ test('anglais (v0.10.60) : chaque groupe musculaire du catalogue est traduit', (
   const groups = [...new Set(Object.values(T.CATALOG).flat().map((c) => T.groupOf(c[0])).filter(Boolean))];
   expect(groups.filter((g) => !T.DICT_EN[g]), []);
 });
+test('distances en miles (v0.10.61) : stockées en km, affichées et saisies dans l\'unité choisie', () => {
+  T.S.settings.distUnit = 'mi';
+  expect([T.distV(5), T.distK(3.11), T.distT(10), T.paceTxt('run', 1800, 8.04672), T.paceTxt('bike', 3600, 32.18688), T.minPerKm(30, 8.04672)], [3.11, 5.01, '6,21 mi', '6:00 /mi', '20 mph', '6:00']);
+  T.S.settings.distUnit = 'km';
+  expect([T.distV(5), T.distT(10), T.paceTxt('run', 1800, 6)], [5, '10 km', '5:00 /km']);
+  delete T.S.settings.distUnit;
+});
 test('export CSV en anglais (v0.10.55) : virgules, point décimal, en-têtes et noms traduits', () => {
   T.S.sessions = [mkS(day(2), [{ name: 'Squat barre', sets: 1, reps: 5, w: 82.5, outcome: 'done' }])];
   T.S.weights = [{ date: day(1), kg: 71.4 }];

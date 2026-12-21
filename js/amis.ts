@@ -3,7 +3,7 @@ import { AFTER, VIEWS } from './consts.ts';
 import { drawCard, loadImg, openCard, sessionContent } from './cardsLazy.ts';
 import { CloudError, cloudCache, cloudFetch, cloudFlush, cloudGet, cloudMsg, cloudOn, cloudPut, cloudRpc, cloudState, cloudUser } from './cloud.ts';
 import { clubsTabHTML } from './clubs.ts';
-import { $, S, UI, addDays, daysBetween, dk, esc, kg, weekStart } from './core.ts';
+import { $, addDays, daysBetween, distT, dk, DU, esc, MI, S, UI, weekStart } from './core.ts';
 import { commentsHTML, dayOf, groupsOf, momentCard, reactBar, recOf, visChip, workedFigure } from './feedlife.ts';
 import { NUDGE_DAYS, agoTxt, duelHTML, duelProposals, duelPropsHTML, friendChallengeRows, friendsOnly, idleDays, nameOf, onlineCard, openFriendChallenges, recruitHTML } from './friends.ts';
 import { friendLv, lvEmblem, lvLabel } from './level.ts';
@@ -142,7 +142,7 @@ export function postCard(e, c, me, opts: any = {}) {
   const v = feedNums(d);   // v0.9.69 : jamais de texte brut venu d'un autre compte
   // v0.9.83 : chiffres en colonnes, comme une fiche de séance
   const stats = cardio
-    ? (v.km ? [['Distance', `${kg(v.km)} km`], ['Durée', `${v.min} min`], ['Allure', `${minPerKm(v.min, v.km)} /km`]] : [['Durée', `${v.min} min`]])
+    ? (v.km ? [['Distance', distT(v.km)], ['Durée', `${v.min} min`], ['Allure', `${minPerKm(v.min, v.km)} /${DU()}`]] : [['Durée', `${v.min} min`]])
     : [['Durée', `${v.min} min`], ['Séries', v.sets], ['Records', v.rec]];
   const fig = groups.length ? workedFigure(groups) : '';
   const sub = [opts.pub ? `@${esc(opts.pub.handle)}` : '', agoTxt(e.created_at), opts.club ? esc(cleanStr(opts.club, 30)) : cardio ? 'Cardio' : tr('Musculation')].filter(Boolean).join(' · ');
@@ -171,7 +171,8 @@ export function feedByDay(list, c, me, opts = (e) => ({})) {
 }
 export function minPerKm(min, km) {
   if (!km) return '–';
-  const p = (min || 0) / km, m = Math.floor(p), s = Math.round((p - m) * 60);
+  // v0.10.61 : par mile si choisi
+  const p = (min || 0) / (DU() === 'mi' ? km / MI : km), m = Math.floor(p), s = Math.round((p - m) * 60);
   return `${m}:${String(s === 60 ? 0 : s).padStart(2, '0')}`;
 }
 

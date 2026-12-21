@@ -2,7 +2,7 @@ import { LOC, getLang, pl, tr } from './i18n.ts';
 import { loadImg } from './cardsLazy.ts';
 import { cloudState, cloudUser } from './cloud.ts';
 import { clubLink } from './clubs.ts';
-import { $, S, dk, esc, fmtDate, fromKey, groupOf, kg, save } from './core.ts';
+import { $, distV, dk, DU, esc, fmtDate, fromKey, groupOf, kg, S, save } from './core.ts';
 import { inviteLink } from './friends.ts';
 import { AURA_SCREEN, FX, auraOf, fxOn, objOf } from './fx.ts';
 import { LV_NAMES, levelForFriends } from './level.ts';
@@ -313,7 +313,7 @@ export async function sessionContent(s) {
   if (s.cardio) {
     const cols = AURA_SCREEN.cardio[1], x = s.cardio;
     return { cols, art: await glassShot(cols, 'disque'), eyebrow: 'Cardio', title: tr(s.name), date, chips: chipsL,
-      stats: [[`${min}`, 'min', tr('d\'effort')], [`${x.kcal || 0}`, 'kcal', tr('brûlées')], x.km ? [kg(x.km), 'km', tr('distance')] : [`${(x.stage || 0) + 1}`, '', tr('palier')]] };
+      stats: [[`${min}`, 'min', tr('d\'effort')], [`${x.kcal || 0}`, 'kcal', tr('brûlées')], x.km ? [kg(distV(x.km)), DU(), tr('distance')] : [`${(x.stage || 0) + 1}`, '', tr('palier')]] };
   }
   const cols = auraOf(groups, true);
   const recs = s.results.filter((r) => r.record), done = s.results.filter((r) => r.outcome !== 'skip');

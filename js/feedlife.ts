@@ -2,7 +2,7 @@ import { pl, tr } from './i18n.ts';
 import { FRIEND_WEEKS, avatar, dropSessionPhoto, duoStreak, feedPhotoPath, loadFeedPhotos, minPerKm, myWeeks, weeksOf } from './amis.ts';
 import { isCardio } from './cardio.ts';
 import { cloudCache, cloudMsg, cloudPut, cloudQueue, cloudRpc, cloudState, cloudUser } from './cloud.ts';
-import { $, MUSCLES, S, UI, bodySvg, daysBetween, dk, esc, fmtDate, kg, muscleColor, newExercise, nextTemplate, tplById, uid, weekStart } from './core.ts';
+import { $, bodySvg, daysBetween, distT, dk, DU, esc, fmtDate, kg, muscleColor, MUSCLES, newExercise, nextTemplate, S, tplById, UI, uid, weekStart } from './core.ts';
 import { ACTIONS_FRIENDS, agoTxt, busy, duelProposals, idleDays, nameOf, shareOn } from './friends.ts';
 import { friendLv, levelForFriends, levelForPublic, lvLabel } from './level.ts';
 import { go } from './main.ts';
@@ -157,7 +157,7 @@ export function postDetailHTML(e, c, me, pub = null) {
   const d = e.data || {}, mine = e.user_id === me, who = nameOf(e.user_id, c), v = feedNums(d), cardio = e.kind === 'cardio';
   const ex = exOf(d), es = Array.isArray(d.es) ? d.es : [], rn = recOf(d), groups = groupsOf(d), cheers = cheersOf(e.id, c);
   const t = new Date(e.created_at), hm = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
-  const big = cardio ? [['Durée', `${v.min} min`], ...(v.km ? [['Distance', `${kg(v.km)} km`], ['Allure', `${minPerKm(v.min, v.km)} /km`]] : [])]
+  const big = cardio ? [['Durée', `${v.min} min`], ...(v.km ? [['Distance', distT(v.km)], ['Allure', `${minPerKm(v.min, v.km)} /${DU()}`]] : [])]
     : [['Durée', `${v.min} min`], ['Séries', v.sets], ...(ex.length ? [['Exercices', ex.length]] : []), ['Records', v.rec]];
   const isRec = (n) => rn.some((r) => r === n || r.startsWith(n));
   const n = cheers.length;

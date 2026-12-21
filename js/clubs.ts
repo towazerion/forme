@@ -1,7 +1,7 @@
 import { pl, tr } from './i18n.ts';
 import { AV_COLORS, FRIEND_WEEKS, avatar, myWeeks, weeksOf } from './amis.ts';
 import { cloudCache, cloudCreateGuild, cloudGuildCode, cloudGuildColor, cloudInvitePreview, cloudJoinGuild, cloudKick, cloudLeaveGuild, cloudMsg, cloudOn, cloudPut, cloudRenameGuild, cloudReport, cloudRpc, cloudState, cloudUser } from './cloud.ts';
-import { $, S, UI, addDays, daysBetween, dk, esc, fmtDate, kg, round1, weekStart } from './core.ts';
+import { $, addDays, daysBetween, distT, dk, esc, fmtDate, round1, S, UI, weekStart } from './core.ts';
 import { agoTxt, busy, isFriendCode, nameOf, onlineSync, openSignIn } from './friends.ts';
 import { go } from './main.ts';
 import { countedActDays } from './rank.ts';
@@ -140,7 +140,7 @@ export function clubPageHTML(id, c = cloudCache()) {
     const d = e.data || {}, mine = e.user_id === me, who = mine ? tr('Toi') : nameOf(e.user_id, c);
     const cheers = (c.cheers || []).filter((x) => x.event_id === e.id), my = cheers.find((x) => x.from_user === me)?.kind;
     const v = feedNums(d);   // v0.9.69 : jamais de texte brut venu d'un autre compte
-    const bits = esc([agoTxt(e.created_at), `${v.min} min`, e.kind === 'cardio' ? (v.km ? `${kg(v.km)} km` : '') : v.sets ? tr(pl(v.sets) ? '{n} séries' : '{n} série', { n: v.sets }) : '', v.rec ? tr(pl(v.rec) ? '{n} records' : '{n} record', { n: v.rec }) : ''].filter(Boolean).join(' · '));
+    const bits = esc([agoTxt(e.created_at), `${v.min} min`, e.kind === 'cardio' ? (v.km ? distT(v.km) : '') : v.sets ? tr(pl(v.sets) ? '{n} séries' : '{n} série', { n: v.sets }) : '', v.rec ? tr(pl(v.rec) ? '{n} records' : '{n} record', { n: v.rec }) : ''].filter(Boolean).join(' · '));
     const thisWeek = dk(new Date(e.created_at)) >= weekStartIso;
     const side = mine ? (cheers.length ? `<span class="am-chip">${ic('heart')}<small>${cheers.length}</small></span>` : thisWeek ? `<span class="cl-plus">${tr('+1 pour le club')}</span>` : '')
       : `<button class="am-chip ${my ? 'on' : ''}" data-action="fr-cheer" data-id="${e.id}" data-k="${my || 'bravo'}" aria-pressed="${!!my}" aria-label="${tr(my ? 'Retirer ton bravo' : 'Dire bravo')}">${ic('thumb')}${cheers.length ? `<small>${cheers.length}</small>` : ''}</button>`;

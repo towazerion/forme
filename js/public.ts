@@ -1,7 +1,7 @@
 import { pl, tr } from './i18n.ts';
 import { AV_COLORS, avatar, feedByDay, minPerKm } from './amis.ts';
 import { CLOUD, CloudError, cloudBlock, cloudCache, cloudCheer, cloudGet, cloudMsg, cloudPut, cloudRpc, cloudState, cloudUser } from './cloud.ts';
-import { $, S, UI, esc, kg, save } from './core.ts';
+import { $, distT, DU, esc, S, save, UI } from './core.ts';
 import { agoTxt, busy, onlineSync } from './friends.ts';
 import { friendLv, lvLabel } from './level.ts';
 import { profileOf } from './plan.ts';
@@ -151,7 +151,7 @@ export async function toggleFollow(id) {
 export const plural = (n, w) => `${n} ${w}${+n > 1 ? 's' : ''}`;
 function pubRow(e) {
   const d = e.data || {}, v = feedNums(d);   // v0.9.69 : jamais de texte brut venu d'un autre compte
-  const st = e.kind === 'cardio' ? [`${v.min} min`, ...(v.km ? [`${kg(v.km)} km`, `${minPerKm(v.min, v.km)} min/km`] : [])]
+  const st = e.kind === 'cardio' ? [`${v.min} min`, ...(v.km ? [distT(v.km), `${minPerKm(v.min, v.km)} min/${DU()}`] : [])]
     : [`${v.min} min`, tr(pl(v.sets) ? '{n} séries' : '{n} série', { n: v.sets }), ...(v.rec ? [tr(pl(v.rec) ? '{n} records' : '{n} record', { n: v.rec })] : [])];
   return `<div class="pub-row"><span class="grow"><b>${esc(tr(d.n || (e.kind === 'cardio' ? 'Cardio' : 'Séance')))}</b><small>${agoTxt(e.created_at)} · ${esc(st.join(' · '))}</small></span>${d.rec ? ic('trophy') : ''}</div>`;
 }
