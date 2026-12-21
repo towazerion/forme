@@ -1257,7 +1257,7 @@ export function boot() {
   if (RESTORED) { save(); toast(tr('Données récupérées depuis la copie de secours')); }
   // Lien de défi ou de résumé d'un ami : à l'ouverture, ou quand l'app est déjà ouverte
   // v0.10.99 · l'écran du compte est dessiné avant la lecture du lien : on le redessine pour annoncer le défi, la séance ou le programme reçus
-  const linkIn = () => { incomingFromUrl(); if (UI.pendingLink && $('#gate')) renderGate(); };
+  const linkIn = async () => { await incomingFromUrl(); if (UI.pendingLink && $('#gate')) renderGate(); };
   linkIn();
   shortcutFromUrl();
   window.addEventListener('hashchange', linkIn);

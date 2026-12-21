@@ -2253,6 +2253,32 @@ function fakeServer(routes) {
 const cloudConf = () => { cloudReset(); T.CLOUD.url = 'https://p.supabase.co/'; T.CLOUD.key = 'cle-publique'; };
 const tok = (n = 1, exp = 3600) => ({ access_token: `acc${n}`, refresh_token: `ref${n}`, expires_in: exp, user: { id: 'u1', email: 'lea@exemple.fr' } });
 
+atest('QR code d\'un programme : lien compressé quand le lien normal est trop long, relu à l\'identique, taille bornée (v0.10.102)', async () => {
+  const names = ['Presse à cuisses', 'Développé couché haltères', 'Tirage vertical prise large', 'Soulevé de terre roumain', 'Développé militaire assis'];
+  const tpl = (n, k) => ({ name: n, rotation: true, exercises: names.map((x, i) => ({ name: x + (k ? ' ' + k : ''), sets: 3, min: 8, max: 12, rest: 90 + i * 15 })) });
+  const url = 'https://exemple.github.io/forme/' + T.programLink([tpl('Full body A', ''), tpl('Full body B', 'b'), tpl('Full body C', 'c')]).replace(/^.*#/, '#');
+  expect(T.qrMatrix(url), null, 'le lien normal ne tient pas dans un QR code :');
+  const z = await T.zipLink(url);
+  expect(/#z=[A-Za-z0-9_-]+$/.test(z) && z.length < 600, true, `lien compressé (${z.length}) :`);
+  const r = qrDecode(T.qrMatrix(z).map((row) => [...row]));   // le QR code se lit et rend exactement le lien compressé
+  expect(r.text, z);
+  const back = await T.expandLink(r.text);
+  expect(T.readLink(back).data, T.readLink(url).data);
+  // le plus gros programme (7 × 15 exercices) tient aussi une fois compressé
+  const big = [...Array(7)].map((_, i) => ({ name: `Séance n°${i}`, rotation: true, exercises: [...Array(15)].map((_, j) => ({ name: `Exercice perso ${i}-${j} à la poulie`, sets: 4, min: 8, max: 12, rest: 120 })) }));
+  const zb = await T.zipLink(T.programLink(big));
+  expect(T.qrMatrix(zb) != null, true, 'gros programme compressé lisible en QR :');
+  expect(T.parseTemplate(T.readLink(await T.expandLink(zb)).data).tpls.length, 7);
+  // rien d'autre ne passe : bombe de décompression, contenu qui n'est pas un lien, déchets, texte sans z=
+  const zip = (str) => '#z=' + zlib.deflateRawSync(Buffer.from(str)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  expect(await T.expandLink(zip('t["' + 'A'.repeat(200000) + '"]')), '');
+  expect(await T.expandLink(zip('x[1,"abc"]')), '');
+  expect(await T.expandLink(zip('t{not json')), '');
+  expect(T.readLink(await T.expandLink(zip('t[1,"<b>",[]]'))).data, [1, '<b>', []]);   // passe comme un lien normal : parseTemplate le nettoie ensuite (cleanStr)
+  expect(await T.expandLink('#z=abcdefghijklmnop'), '');
+  expect(await T.expandLink('#t=abcdefghij'), '#t=abcdefghij');
+  expect(await T.zipLink('https://exemple.org/#f=abcdefgh'), null);
+});
 atest('connexion par code : session rangée à part, profil créé, résumé envoyé', async () => {
   cloudConf(); T.S.settings.name = 'Léa';
   const log = fakeServer({ '/auth/v1/otp': () => ({}), '/auth/v1/verify': () => tok(), '/rest/v1/rpc/set_profile': (b) => ({ id: 'u1', name: b.p_name, code: 'ABCD2345' }), '/rest/v1/rpc/put_summary': () => [204, null] });

@@ -28,6 +28,45 @@ export const b64uEnc = (str) => btoa(String.fromCharCode(...new TextEncoder().en
 export const b64uDec = (s) => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)));
 export const appUrl = () => { try { return location.href.split('#')[0].split('?')[0]; } catch (e) { return ''; } };
 export const packLink = (kind, arr) => `${appUrl()}#${kind}=${b64uEnc(JSON.stringify(arr))}`;
+/* v0.10.102 · Lien compressé pour le QR code : un programme de 3 séances donnait un lien de ~930 caractères, trop long
+   pour un QR code (~850 au plus). « #z= » porte le même lien (« t=… », « d=… »…) compressé (deflate, natif dans le
+   navigateur) : ~390 caractères. Servi seulement au QR code quand le lien normal n'y tient pas ; le lien envoyé ou copié
+   reste le lien normal. À l'arrivée, expandLink le remet en clair avant toute lecture ; la taille décompressée est bornée. */
+const zOk = () => typeof CompressionStream === 'function' && typeof DecompressionStream === 'function';
+const bytesToB64u = (b) => { let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+export async function zipLink(url) {
+  const m = /#([dpt])=([A-Za-z0-9_-]+)$/.exec(String(url || ''));
+  if (!m || !zOk()) return null;
+  try {
+    const cs = new CompressionStream('deflate-raw'), w = cs.writable.getWriter();
+    w.write(new TextEncoder().encode(m[1] + b64uDec(m[2]))); w.close();   // la lettre du lien puis son JSON en clair (le base64 se compresse mal)
+    const out = new Uint8Array(await new Response(cs.readable).arrayBuffer());
+    return `${appUrl()}#z=${bytesToB64u(out)}`;
+  } catch (e) { return null; }
+}
+export const Z_MAX = 16000;   // octets décompressés au plus (le plus long lien lisible fait ~12 000 caractères en base64, ~9 000 en clair)
+export async function expandLink(text) {
+  const m = /(?:^|[#?&\s])z=([A-Za-z0-9_-]{8,4000})/.exec(String(text || '').trim());
+  if (!m || !zOk()) return text;
+  try {
+    const bin = Uint8Array.from(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+    const ds = new DecompressionStream('deflate-raw'), w = ds.writable.getWriter();
+    w.write(bin).catch(() => {}); w.close().catch(() => {});
+    const r = ds.readable.getReader(), parts = []; let n = 0;
+    for (;;) {
+      const { done, value } = await r.read();
+      if (done) break;
+      n += value.length;
+      if (n > Z_MAX) { r.cancel().catch(() => {}); return ''; }   // bombe de décompression : on n'en veut pas
+      parts.push(value);
+    }
+    const all = new Uint8Array(n); let o = 0; for (const p of parts) { all.set(p, o); o += p.length; }
+    const inner = new TextDecoder().decode(all), kind = inner[0];
+    if (!'dpt'.includes(kind) || !inner[1]) return '';
+    const back = `${kind}=${b64uEnc(JSON.stringify(JSON.parse(inner.slice(1))))}`;   // JSON relu puis réécrit : rien d'autre ne passe
+    return /^[dpt]=[A-Za-z0-9_-]{8,12000}$/.test(back) ? `#${back}` : '';
+  } catch (e) { return ''; }
+}
 /** Lit un lien ou un code reçu : { kind: 'd' (défi) | 'p' (profil), data } ou null. */
 export function readLink(text) {
   const m = /(?:^|[#?&\s])([dpt])=([A-Za-z0-9_-]{8,12000})/.exec(String(text || '').trim());
@@ -522,6 +561,10 @@ export function keepFriend(fr) {
    Lien reçu (à l'ouverture de l'app, ou collé dans Progrès › Amis)
    ========================================================= */
 export function handleIncoming(text, quiet = false) {
+  if (/(?:^|[#?&\s])z=/.test(String(text || ''))) {   // v0.10.102 : lien compressé (QR code), remis en clair puis lu comme les autres
+    expandLink(text).then((t) => { if (t && !/(?:^|[#?&\s])z=/.test(t)) handleIncoming(t, quiet); else if (!quiet) toast(tr('Lien non reconnu')); });
+    return true;
+  }
   const inv = /(?:^|[#?&\s])f=([A-Za-z0-9]{8})(?![A-Za-z0-9])/.exec(String(text || ''));
   if (inv) { onlineInvite(inv[1]); return true; }   // invitation d'un ami (js/friends.ts)
   const club = /(?:^|[#?&\s])c=([A-Za-z0-9]{8})(?:~([A-Za-z0-9]{8}))?(?![A-Za-z0-9])/.exec(String(text || ''));
@@ -566,21 +609,27 @@ export function handleIncoming(text, quiet = false) {
   return true;
 }
 /** Au démarrage : un lien de défi ou de résumé a ouvert l'app. L'adresse est nettoyée aussitôt. */
-export function incomingFromUrl() {
+export async function incomingFromUrl() {
   let h = '';
   try { h = location.hash || ''; } catch (e) { return; }
-  if (!/^#[dpfct]=/.test(h)) return;   // t = séance partagée (v0.10.86)
+  if (!/^#[dpfctz]=/.test(h)) return;   // t = séance partagée (v0.10.86), z = lien compressé d'un QR code (v0.10.102)
   try { history.replaceState(null, '', appUrl()); } catch (e) { /* ignoré */ }
+  if (h.startsWith('#z=')) { h = await expandLink(h); if (!h) { toast(tr('Lien non reconnu')); return; } }
   if (!S.onboarded) { UI.pendingLink = h; return; }   // d'abord la présentation ; le lien est repris juste après
   handleIncoming(h, true);
 }
 
 /* ---------- Envoyer un lien : feuille de partage du téléphone, copie, ou QR code à scanner ---------- */
+const qrBlock = (svg) => `<div class="qr-box">${svg}</div><p class="small muted center" style="margin:8px 0 14px">${tr('À côté de toi ? Ton ami scanne ce code avec l\'appareil photo.')}</p>`;
 export function openShareLink({ title, url, text, note }) {
   UI.shareLink = { url, text };
   const qr = qrSvg(url);
+  if (!qr) zipLink(url).then((z) => {   // v0.10.102 : trop long pour un QR code ? on essaie la version compressée
+    const svg = z && qrSvg(z), box = $('#sheet-body .qr-slot');
+    if (svg && box && UI.shareLink?.url === url) box.outerHTML = qrBlock(svg);
+  });
   $('#sheet-title').textContent = title;
-  $('#sheet-body').innerHTML = `${qr ? `<div class="qr-box">${qr}</div><p class="small muted center" style="margin:8px 0 14px">${tr('À côté de toi ? Ton ami scanne ce code avec l\'appareil photo.')}</p>` : ''}
+  $('#sheet-body').innerHTML = `${qr ? qrBlock(qr) : '<div class="qr-slot"></div>'}
     ${navigator.share ? `<button class="primary block with-ic" data-action="link-share">${ic('share')}${tr('Envoyer le lien')}</button>` : ''}
     <button class="${navigator.share ? 'tinted' : 'primary'} block with-ic" data-action="link-copy" style="margin-top:8px">${ic('copy')}${tr('Copier le lien')}</button>
     <p class="small muted" style="margin-top:12px">${note}</p>`;
