@@ -2970,6 +2970,12 @@ button.acc-line.pub-line { width: 100%; text-align: left; background: none; bord
 .me-card .me-rank { margin-top: 12px; }
 .p-edit { display: flex; gap: 8px; margin-top: 12px; }
 .p-edit button { flex: 1; min-height: 40px; font-size: 0.9062rem; }
+/* v0.10.96 · petit écran : « Modifier le profil » ne passe plus sur deux lignes ; chaque bouton prend la largeur de son texte, et avec trois boutons (compte) le premier prend toute la ligne */
+@media (max-width: 359px) {
+  .p-edit { flex-wrap: wrap; }
+  .p-edit button { flex: 1 1 auto; white-space: nowrap; padding-inline: 12px; }
+  .p-edit:has(> :nth-child(3)) > .tinted { flex-basis: 100%; }
+}
 .p-show { padding: 14px 16px; }
 .p-show-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 0.8125rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 750; }
 .p-show-h .link { text-transform: none; letter-spacing: 0; font-size: 0.875rem; min-height: 0; padding: 0; }
