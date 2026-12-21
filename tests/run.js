@@ -3466,7 +3466,8 @@ test('bouton qui plante : message, erreur signalée, l\'app continue ; promesse 
   T.runAction(() => ({ catch: (f) => f(new Error('boom async')) }), {});   // promesse rejetée (simulée sans attente)
   console.error = ce;
   expect([thrown, logged, T.runAction((el) => el.v * 2, { v: 21 })], [false, 2, 42]);
-  expect(/runAction\(fn, el\)/.test(fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8')), true);
+  const mainSrc = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8');
+  expect([/runAction\(fn, el\)/.test(mainSrc), /addEventListener\('input', \(ev: Ev\) => runAction\(/.test(mainSrc), /addEventListener\('change', \(ev: Ev\) => runAction\(/.test(mainSrc)], [true, true, true]);   // v0.10.81 : saisies aussi
 });
 test('lecteur d\'écran : chaque champ de saisie sans étiquette visible a un nom (aria-label ou aria-labelledby) (v0.10.77)', () => {
   const src = fs.readdirSync(path.join(root, 'js')).filter((f) => f.endsWith('.ts')).map((f) => fs.readFileSync(path.join(root, 'js', f), 'utf8')).join('\n');

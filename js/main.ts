@@ -1061,7 +1061,7 @@ export function boot() {
     if (fn) { ev.preventDefault(); runAction(fn, el); }
   });
   // Recherche en direct (repas, exercices)
-  document.addEventListener('input', (ev: Ev) => {
+  document.addEventListener('input', (ev: Ev) => runAction(() => {   // v0.10.81 : même filet que les boutons (v0.10.80)
     if (ev.target.id === 'meal-q') $('#meal-list').innerHTML = mealListHTML(ev.target.value);
     if (ev.target.id === 'ex-q') $('#ex-list').innerHTML = exListHTML(ev.target.value);
     if (ev.target.id === 'portion-g') typePortionGrams(ev.target.value);
@@ -1071,9 +1071,9 @@ export function boot() {
       UI.act.own = Math.min(3000, Math.max(0, num(ev.target.value) || 0));
       const kc = actKcal(UI.act); $('#act-k').textContent = kc; const k2 = $('#act-k2'); if (k2) k2.textContent = kc;
     }
-  });
+  }, ev));
   // Modifications : uniquement dans Réglages
-  document.addEventListener('change', (ev: Ev) => {
+  document.addEventListener('change', (ev: Ev) => runAction(() => {   // v0.10.81 : même filet que les boutons (v0.10.80)
     const t = ev.target;
     if (t.id === 'act-own-on' && UI.act) { UI.act.own = t.checked ? actKcal(UI.act) : null; refreshActivity(); if (t.checked) $('#act-own')?.select(); return; }
     if (t.dataset.xid) {
@@ -1184,7 +1184,7 @@ export function boot() {
       }).catch(() => toast(tr('Fichier invalide')));
       t.value = '';
     }
-  });
+  }, ev));
   // Lecteur d'écran : les choix à bascule (segments, pastilles, options) annoncent s'ils sont sélectionnés.
   if (typeof MutationObserver === 'function') {
     let raf = 0;
