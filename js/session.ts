@@ -54,7 +54,7 @@ export function sessionView() {
     const easier = canSwap ? variantOf(it.name, -1) : null, harder = canSwap ? variantOf(it.name, 1) : null;
     const lastTop = last && it.bw && (last.outcome === 'easy' || (last.outcome === 'done' && last.reps >= it.max));
     const vHint = canSwap && harder && it.w === 0 && /tractions assist/i.test(it.name) ? `<div class="hint var-hint">${ic('up')}<span class="grow">${tr('Tu n\'as plus besoin d\'assistance : passe aux vraies tractions.')}</span><button class="tinted" data-action="variant" data-i="${i}" data-d="1">${esc(harder)}</button></div>`
-      : canSwap && it.fails && easier ? `<div class="hint var-hint">${ic('info')}<span class="grow">${tr('Raté la dernière fois : la variante plus facile peut t\'aider à progresser.')}</span><button class="tinted" data-action="variant" data-i="${i}" data-d="-1">${esc(easier)}</button></div>`
+      : canSwap && it.fails && easier ? `<div class="hint var-hint">${ic('info')}<span class="grow">${tr('Raté la dernière fois : la variante plus facile peut t\'aider à progresser.')}</span><button class="tinted" data-action="variant" data-i="${i}" data-d="-1">${esc(tr(easier))}</button></div>`
       : canSwap && lastTop && harder ? `<div class="hint var-hint">${ic('up')}<span class="grow">${tr('Tu es en haut de ta fourchette : prêt pour plus dur ?')}</span><button class="tinted" data-action="variant" data-i="${i}" data-d="1">${esc(harder)}</button></div>` : '';
     const variants = easier || harder ? `<div class="variants">${easier ? `<button class="plain with-ic" data-action="variant" data-i="${i}" data-d="-1">${ic('up', 'flip')}${tr('Plus facile')}</button>` : '<span></span>'}
       ${harder ? `<button class="plain with-ic" data-action="variant" data-i="${i}" data-d="1">${ic('up')}${tr('Plus dur')}</button>` : ''}</div>` : '';
@@ -73,7 +73,7 @@ export function sessionView() {
         ${canSwap ? `<button class="plain swap" data-action="swap" data-i="${i}">${ic('swap')}${tr('Machine prise ? Remplacer')}</button>` : ''}
         ${!needW && bt !== 'none' ? platesHTML(it.w, bt) : ''}
         ${lastTxt ? `<div class="hint with-ic last">${ic('history')}<span>${tr('La dernière fois : {x}', { x: lastTxt })}</span></div>` : ''}
-        ${it.fails && !it.outcome ? `<div class="hint">Raté la dernière fois : si tu rates encore, l'app ${it.w ? 'allégera la charge' : 'baissera les reps et te proposera une variante plus facile'}.</div>` : ''}
+        ${it.fails && !it.outcome ? `<div class="hint">${tr(it.w ? 'Raté la dernière fois : si tu rates encore, l\'app allégera la charge.' : 'Raté la dernière fois : si tu rates encore, l\'app baissera les reps et te proposera une variante plus facile.')}</div>` : ''}
         ${warm ? `<div class="warm ${wd >= warm.length ? 'done' : ''}">
           <div class="warm-head">${ic('flame')}<b>${tr('Échauffement')}</b><span class="small muted">${tr(wd >= warm.length ? 'fait, place aux séries' : 'touche chaque série faite · 1 min de repos')}</span></div>
           ${warm.map((x, k) => `<button class="warm-set ${k < wd ? 'on' : ''}" data-action="warm-set" data-i="${i}" data-k="${k}">
@@ -132,13 +132,13 @@ export function sessionView() {
       <button class="icon" data-action="quit" aria-label="${tr('Quitter la séance')}">${ic('x')}</button>
     </div>
     ${bar(doneN, Math.max(1, a.items.length))}
-    ${a.mama || a.reset || pregInfo()?.due ? `<p class="soft-note mama-sn">${ic('heart')}<span>${a.reset ? 'Première séance depuis la naissance : charges à 70 % de celles d\'avant, une série de moins. ' : a.mama ? 'Reprise après l\'accouchement : une série de moins. ' : 'Grossesse : charges gardées, tu dois pouvoir parler. '}Arrête-toi au moindre signe inhabituel. <button class="linkish" data-action="mama-signs">Quand arrêter</button></span></p>` : ''}
+    ${a.mama || a.reset || pregInfo()?.due ? `<p class="soft-note mama-sn">${ic('heart')}<span>${tr(a.reset ? 'Première séance depuis la naissance : charges à 70 % de celles d\'avant, une série de moins.' : a.mama ? 'Reprise après l\'accouchement : une série de moins.' : 'Grossesse : charges gardées, tu dois pouvoir parler.')} ${tr('Arrête-toi au moindre signe inhabituel.')} <button class="linkish" data-action="mama-signs">${tr('Quand arrêter')}</button></span></p>` : ''}
     ${a.soft ? `<p class="soft-note">${ic('heart')}<span>${a.short ? tr('Séance courte : les {n} exercices principaux, une série de moins.', { n: SHORT_N }) : tr('Version douce : une série de moins, charges gardées.')} ${tr('Écoute-toi, arrête-toi si ça ne va pas.')}</span></p>` : ''}
-    ${a.date < dk() ? `<p class="soft-note">${ic('history')}<span>Séance commencée ${fmtDate(a.date, { weekday: 'long', day: 'numeric', month: 'long' })} : en la validant, elle compte pour ce jour-là.</span></p>` : ''}
+    ${a.date < dk() ? `<p class="soft-note">${ic('history')}<span>${tr('Séance commencée {d} : en la validant, elle compte pour ce jour-là.', { d: fmtDate(a.date, { weekday: 'long', day: 'numeric', month: 'long' }) })}</span></p>` : ''}
     ${mamaSwapNote(a)}${careNote(a)}
     ${periodNote(a)}
-    ${a.recov ? `<p class="soft-note">${ic('heart')}<span>Retour après la maladie : une série de moins, charges à 90 %. La progression reprend quand tu es d'attaque.</span></p>` : ''}
-    ${a.deload ? `<p class="soft-note">${ic('history')}<span>Semaine de décharge : une série de moins, charges à 90\u00a0%. Tes charges habituelles reviennent la semaine prochaine.</span></p>` : ''}
+    ${a.recov ? `<p class="soft-note">${ic('heart')}<span>${tr('Retour après la maladie : une série de moins, charges à 90 %. La progression reprend quand tu es d\'attaque.')}</span></p>` : ''}
+    ${a.deload ? `<p class="soft-note">${ic('history')}<span>${tr('Semaine de décharge : une série de moins, charges à 90 %. Tes charges habituelles reviennent la semaine prochaine.')}</span></p>` : ''}
     ${a.back ? `<p class="soft-note">${ic('history')}<span>${comebackTxt(a.back)}</span></p>` : ''}
     <div style="margin-top:14px">${empty}${cards}</div>
     ${addBtn}
@@ -163,7 +163,8 @@ export function catchUp(tpls = S.templates) {
   return { pct: Math.round(xs.reduce((n, x) => n + x.w, 0) / xs.reduce((n, x) => n + x.pre, 0) * 100), n: xs.length };
 }
 export const catchUpTxt = (c) => `Retour à tes charges d'avant : ${c.pct}\u00a0%. Chaque séance réussie remonte de 10\u00a0% (15\u00a0% si c'est facile), jusqu'à les retrouver.`;
-export const comebackTxt = (b) => `Reprise après ${b.days >= 14 ? `${Math.round(b.days / 7)} semaines` : `${b.days} jours`} : charges à ${Math.round(b.f * 100)}\u00a0%${b.minus ? ', une série de moins' : ''}. Si ça passe, on remonte dès la prochaine séance.`;
+export const comebackTxt = (b) => tr(b.minus ? 'Reprise après {t} : charges à {p} %, une série de moins. Si ça passe, on remonte dès la prochaine séance.' : 'Reprise après {t} : charges à {p} %. Si ça passe, on remonte dès la prochaine séance.',
+  { t: b.days >= 14 ? tr('{n} semaines', { n: Math.round(b.days / 7) }) : tr('{n} jours', { n: b.days }), p: Math.round(b.f * 100) });   // v0.10.51 : traduit
 export function startSession(tplId, { soft = false, tpl = null, short = false }: any = {}) {
   const t = tpl || tplById(tplId);
   if (isCardio(t)) { startCardio(t); return; }
@@ -222,12 +223,12 @@ export const loadTxt = (w, bw = false) => (w == null || (bw && !w) ? '' : bw ? `
 export function openMemo(name) {
   const tags = ['Siège', 'Dossier', 'Prise', 'Poulie', 'Pieds', 'Cran', 'Banc'];
   UI.memoFor = name;
-  $('#sheet-title').textContent = 'Mes réglages';
-  $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 12px">${esc(name)} · ils s'afficheront à chaque séance</p>
-    <textarea id="memo-txt" rows="3" maxlength="140" placeholder="Ex. siège 4, dossier 2, prise large">${esc(memoOf(name))}</textarea>
-    <div class="chips memo-chips">${tags.map((t) => `<button class="chip" data-action="memo-chip" data-t="${t}">${t}</button>`).join('')}</div>
-    <button class="primary block" data-action="memo-save" style="margin-top:14px">Enregistrer</button>
-    ${memoOf(name) ? '<button class="plain block danger-text" data-action="memo-del">Effacer</button>' : ''}`;
+  $('#sheet-title').textContent = tr('Mes réglages');
+  $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 12px">${esc(tr(name))} · ${tr('ils s\'afficheront à chaque séance')}</p>
+    <textarea id="memo-txt" rows="3" maxlength="140" placeholder="${tr('Ex. siège 4, dossier 2, prise large')}">${esc(memoOf(name))}</textarea>
+    <div class="chips memo-chips">${tags.map((t) => `<button class="chip" data-action="memo-chip" data-t="${tr(t)}">${tr(t)}</button>`).join('')}</div>
+    <button class="primary block" data-action="memo-save" style="margin-top:14px">${tr('Enregistrer')}</button>
+    ${memoOf(name) ? `<button class="plain block danger-text" data-action="memo-del">${tr('Effacer')}</button>` : ''}`;
   showSheet();
   setTimeout(() => $('#memo-txt')?.focus(), 250);
 }
@@ -565,23 +566,24 @@ export function finishSession(light = false) {
       S.library = S.library || {};
       S.library[norm(it.name)] = { w: p.w, reps: p.reps, min: p.min ?? it.min, max: p.max ?? it.max, inc: it.inc, fails: p.fails, bw: !!it.bw, ...(preNext ? { pre: preNext } : {}) };
       const txt = {
-        weight: it.bw && it.w < 0 ? `moins d'assistance : ${loadTxt(it.w, true)} → ${loadTxt(p.w, true) || 'poids du corps'}` : it.bw ? `lest : ${loadTxt(it.w, true)} → ${loadTxt(p.w, true)} · ${p.reps} reps` : `${kg(it.w)} → ${kg(p.w)} ${U()} · ${p.reps} reps`,
+        // v0.10.51 : traduit (ces lignes ne vivent que dans l'écran de fin, rien n'est enregistré)
+        weight: it.bw && it.w < 0 ? tr('moins d\'assistance : {a} → {b}', { a: loadTxt(it.w, true), b: loadTxt(p.w, true) || tr('poids du corps') }) : it.bw ? tr('lest : {a} → {b} · {r} reps', { a: loadTxt(it.w, true), b: loadTxt(p.w, true), r: p.reps }) : `${kg(it.w)} → ${kg(p.w)} ${U()} · ${p.reps} reps`,
         reps: `${it.reps} → ${p.reps} reps`,
-        max: `haut de fourchette : monte la charge`,
-        range: `fourchette relevée : ${p.min}-${p.max} reps`,
-        calib: `1re fois : charge recalée sur ta série, ${kg(it.w)} → ${kg(p.w)} ${U()} · ${p.reps} reps`,
-        deload: !it.w ? `moins de reps : ${it.reps} → ${p.reps}${p.easier ? ` · essaie ${p.easier}` : ''}` : it.w < 0 ? `plus d'assistance : ${loadTxt(it.w, true)} → ${loadTxt(p.w, true)}` : `on allège : ${kg(it.w)} → ${kg(p.w)} ${U()}`,
-        retry: `on retente ${it.w ? `${kg(it.w)} ${U()}` : `${it.reps} reps`}`,
-        soft: 'séance douce : inchangé',
-        rest: 'semaine de décharge : charge d\'avant gardée',
-        manual: 'progression manuelle : à toi de régler',
-        limit: 'à la limite : on consolide avant de monter',
-        gentle: 'jour difficile : on retente, sans alléger',
-        hold: 'charge gardée (grossesse)',
-        period: p.w > it.base ? `cycle : charge habituelle ${kg(it.base)} → ${kg(p.w)} ${U()}` : 'cycle : charge habituelle gardée',
-        same: 'inchangé',
+        max: tr('haut de fourchette : monte la charge'),
+        range: tr('fourchette relevée : {a}-{b} reps', { a: p.min, b: p.max }),
+        calib: tr('1re fois : charge recalée sur ta série, {a} → {b} · {r} reps', { a: kg(it.w), b: `${kg(p.w)} ${U()}`, r: p.reps }),
+        deload: !it.w ? tr('moins de reps : {a} → {b}', { a: it.reps, b: p.reps }) + (p.easier ? ` · ${tr('essaie {x}', { x: tr(p.easier) })}` : '') : it.w < 0 ? tr('plus d\'assistance : {a} → {b}', { a: loadTxt(it.w, true), b: loadTxt(p.w, true) }) : tr('on allège : {a} → {b}', { a: kg(it.w), b: `${kg(p.w)} ${U()}` }),
+        retry: tr('on retente {x}', { x: it.w ? `${kg(it.w)} ${U()}` : `${it.reps} reps` }),
+        soft: tr('séance douce : inchangé'),
+        rest: tr('semaine de décharge : charge d\'avant gardée'),
+        manual: tr('progression manuelle : à toi de régler'),
+        limit: tr('à la limite : on consolide avant de monter'),
+        gentle: tr('jour difficile : on retente, sans alléger'),
+        hold: tr('charge gardée (grossesse)'),
+        period: p.w > it.base ? tr('cycle : charge habituelle {a} → {b}', { a: kg(it.base), b: `${kg(p.w)} ${U()}` }) : tr('cycle : charge habituelle gardée'),
+        same: tr('inchangé'),
       }[p.kind];
-      changes.push({ name: it.name, txt: p.why === 'rir' ? `${txt} · il te restait de la marge` : txt, up: p.kind === 'weight' || p.kind === 'reps' || p.kind === 'range' || (p.kind === 'period' && p.w > it.base) });
+      changes.push({ name: it.name, txt: p.why === 'rir' ? `${txt} · ${tr('il te restait de la marge')}` : txt, up: p.kind === 'weight' || p.kind === 'reps' || p.kind === 'range' || (p.kind === 'period' && p.w > it.base) });
       const prev = bestWeight(it.name);
       if ((it.outcome === 'done' || it.outcome === 'easy') && it.w && prev != null && it.w > prev) { record = true; records.push({ name: it.name, w: it.w, prev }); }
     }
@@ -589,7 +591,7 @@ export function finishSession(light = false) {
   });
   if (light) {
     S.active = null; stopTimer(); keepAwake(false); UI.tab = 'home'; save();
-    toast('Charges enregistrées. Trop court pour compter comme une séance.');
+    toast(tr('Charges enregistrées. Trop court pour compter comme une séance.'));
     render(true, 'zoom');
     return;
   }
@@ -716,8 +718,8 @@ export function showCeleb() {
       <div class="cel-eyebrow">${c.eyebrow}</div>
       <div class="cel-title" id="cel-title">${c.title}</div>
       <div class="cel-sub">${c.sub}</div>
-      <button class="primary block big" data-action="celeb-close">Continuer</button>
-      ${c.share ? `<button class="plain block with-ic cel-share" data-action="celeb-share">${ic('share')}Partager</button>` : ''}
+      <button class="primary block big" data-action="celeb-close">${tr('Continuer')}</button>
+      ${c.share ? `<button class="plain block with-ic cel-share" data-action="celeb-share">${ic('share')}${tr('Partager')}</button>` : ''}
     </div>`;
   document.body.appendChild(el);
   setModal(true, '#celebrate'); el.querySelector<HTMLElement>('[data-action="celeb-close"]')?.focus?.({ preventScroll: true });
@@ -736,9 +738,9 @@ export function celebrateLevel(from, to, again = false) {
   celebrate({
     color: RANK_TIERS[t].c[1], confetti: [RANK_TIERS[t].c[0], RANK_TIERS[t].c[1], '#ffffff', '#ffd60a'],
     art: from >= 0 ? `<div class="cel-swap"><div class="em-out">${emblem(from, 170)}</div><div class="em-in">${emblem(t, 190)}</div></div>` : `<div class="em-in solo">${emblem(t, 190)}</div>`,
-    eyebrow: again ? 'Niveau retrouvé' : from >= 0 ? 'Nouveau niveau' : 'Ton niveau de force', share: levelForFriends() != null ? { kind: 'rank', lv: t } : null,
-    title: LV_NAMES[t],
-    sub: `${from >= 0 ? `${LV_NAMES[from]} → ${LV_NAMES[t]}<br>` : 'Calculé sur tes meilleures séries.<br>'}${next ? `Prochain : ${next}` : 'Tu es tout en haut.'}`,
+    eyebrow: tr(again ? 'Niveau retrouvé' : from >= 0 ? 'Nouveau niveau' : 'Ton niveau de force'), share: levelForFriends() != null ? { kind: 'rank', lv: t } : null,
+    title: tr(LV_NAMES[t]),
+    sub: `${from >= 0 ? `${tr(LV_NAMES[from])} → ${tr(LV_NAMES[t])}<br>` : `${tr('Calculé sur tes meilleures séries.')}<br>`}${next ? tr('Prochain : {x}', { x: tr(next) }) : tr('Tu es tout en haut.')}`,
   });
 }
 /** Hors séance (pesée) : le niveau peut monter ; on le garde et on fête. */
@@ -752,16 +754,16 @@ export function celebrateStage(st) {
   celebrate({
     color: '#30d158', confetti: ['#30d158', '#64d2ff', '#ffffff', '#ffd60a'],
     art: `<div class="cel-flame">${ic('trophy')}</div>`,
-    eyebrow: 'Nouveau palier', title: to,
-    sub: `${st.to === 'adv' ? '2 ans de régularité et une vraie force : ' : '6 mois de régularité et des progrès nets : '}${st.rebuilt ? 'ton programme passe au niveau ' + to.toLowerCase() + ', tes charges sont gardées.' : 'plus de séries dans ton programme, tes exercices sont gardés.'}<br>Tu peux changer de niveau dans Profil › Mon plan.`,
+    eyebrow: tr('Nouveau palier'), title: tr(to),
+    sub: `${tr(st.to === 'adv' ? '2 ans de régularité et une vraie force :' : '6 mois de régularité et des progrès nets :')} ${st.rebuilt ? tr('ton programme passe au niveau {x}, tes charges sont gardées.', { x: tr(to).toLowerCase() }) : tr('plus de séries dans ton programme, tes exercices sont gardés.')}<br>${tr('Tu peux changer de niveau dans Profil › Mon plan.')}`,
   });
 }
 export function celebrateStreak(n) {
   celebrate({
     color: '#ff9500', confetti: ['#ff9500', '#ffcc00', '#ff3b30', '#ffffff'],
     art: `<div class="cel-flame">${ic('flame')}</div>`,
-    eyebrow: 'Série', share: { kind: 'streak', n },
-    title: `${n} semaines d'affilée`,
-    sub: n >= 12 ? 'Une vraie habitude est née. Continue comme ça.' : 'Toutes tes séances prévues, semaine après semaine. Continue !',
+    eyebrow: tr('Série de semaines'), share: { kind: 'streak', n },
+    title: tr('{n} semaines d\'affilée', { n }),
+    sub: tr(n >= 12 ? 'Une vraie habitude est née. Continue comme ça.' : 'Toutes tes séances prévues, semaine après semaine. Continue !'),
   });
 }

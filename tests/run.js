@@ -3436,6 +3436,11 @@ test('service worker : repli HTML seulement pour les pages ; manifest et textes 
 });
 
 console.log('\nLangues (v0.10.12)');
+test('reprise après une coupure : message traduit (v0.10.51)', () => {
+  const b = { days: 21, f: 0.8, minus: true };
+  T.setLang('en'); const en = T.comebackTxt(b); T.setLang('fr'); const fr = T.comebackTxt(b);
+  expect([en, fr], ['Back after 3 weeks: loads at 80%, one set fewer. If it goes well, we move back up next workout.', 'Reprise après 3 semaines : charges à 80 %, une série de moins. Si ça passe, on remonte dès la prochaine séance.']);
+});
 test('manifest anglais : mêmes icônes, id et raccourcis que le français, textes en anglais (v0.10.48)', () => {
   const fr = JSON.parse(fs.readFileSync(path.join(root, 'public/manifest.webmanifest'), 'utf8')), en = JSON.parse(fs.readFileSync(path.join(root, 'public/manifest-en.webmanifest'), 'utf8'));
   const keep = (m) => JSON.stringify({ ...m, name: 0, description: 0, lang: 0, shortcuts: m.shortcuts.map((x) => ({ ...x, name: 0, short_name: 0 })) });
