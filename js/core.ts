@@ -19,7 +19,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.106';
+export const APP_VERSION = '0.10.107';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -703,7 +703,11 @@ export function load() {
   LOAD_FAILED = false;
   for (const k of [KEY, BAK]) {
     const d = readStore(k);
-    if (!d) continue;
+    if (!d) {
+      // v0.10.107 · écriture coupée (JSON illisible) : gardée à part comme une donnée abîmée, et jamais recopiée en copie de secours
+      if (k === KEY) { let raw = null; try { raw = localStorage.getItem(KEY); } catch (e) { /* rien */ } if (raw) { LOAD_FAILED = true; try { localStorage.setItem(KEY + '.corrupt', raw); } catch (e2) { /* mémoire pleine */ } } }
+      continue;
+    }
     try { const st = hydrate(d); if (k === BAK) RESTORED = true; return st; }
     catch (e) {
       // gardée à part pour pouvoir la récupérer, puis on essaie la copie de secours (avant v0.9.69 : départ à zéro, et la copie était écrasée)
@@ -724,7 +728,7 @@ export function sanitize(d) {
   for (const k of ['sessions', 'templates', 'weights']) if (d[k] !== undefined && !Array.isArray(d[k])) throw new Error(`données abîmées : ${k}`);
   const out = { ...d };
   out.sessions = (Array.isArray(d.sessions) ? d.sessions : []).filter((s) => obj(s) && day(s.date)).map((s) => (Array.isArray(s.results) ? s : { ...s, results: [] }));
-  out.templates = (Array.isArray(d.templates) ? d.templates : []).filter(obj).map((t) => (Array.isArray(t.exercises) ? t : { ...t, exercises: [] }));
+  out.templates = (Array.isArray(d.templates) ? d.templates : []).filter(obj).map((t) => (Array.isArray(t.exercises) ? (t.exercises.every(obj) ? t : { ...t, exercises: t.exercises.filter(obj) }) : { ...t, exercises: [] }));   // v0.10.107 : un exercice abîmé (null, texte) est retiré seul, au lieu de faire rejeter toute la sauvegarde
   out.weights = (Array.isArray(d.weights) ? d.weights : []).filter((w) => obj(w) && day(w.date) && Number.isFinite(+w.kg) && +w.kg > 0).map((w) => (typeof w.kg === 'number' ? w : { ...w, kg: +w.kg }));
   if (d.settings != null && !obj(d.settings)) out.settings = {};
   if (obj(out.settings)) {
@@ -798,7 +802,21 @@ export function saveFlush() {
 }
 /** Donnée près de la limite du navigateur (environ 5 Mo) : prévenu une fois par jour, avant qu'elle soit pleine. */
 const STORE_WARN = 3.5e6;
+/* v0.10.107 · deux fenêtres de Forme ouvertes (l'app installée en arrière-plan + un onglet) : celle restée derrière
+   écrasait, à sa prochaine sauvegarde, ce que l'autre avait noté. Quand une autre fenêtre enregistre, celle-ci se sait
+   périmée : elle n'écrit plus, et se recharge avec les données à jour dès qu'on y revient ou qu'on la touche
+   (le geste est alors à refaire, sur des données justes). */
+let OUTDATED = false;
+const refresh = (e) => { if (!OUTDATED) return; try { e?.preventDefault?.(); e?.stopPropagation?.(); location.reload(); } catch (e2) { /* rien */ } };
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('storage', (e) => { if (e.key === KEY && e.newValue) OUTDATED = true; });
+  window.addEventListener('pointerdown', refresh, true);
+  window.addEventListener('keydown', refresh, true);
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(null); });
+}
+export const isOutdated = () => OUTDATED;
 function writeNow() {
+  if (OUTDATED) return;   // une autre fenêtre a enregistré plus récent : on ne l'écrase pas (rechargement au prochain geste)
   SAVE_STATS.writes++;
   // v0.9.69 · la donnée principale d'abord, la copie de secours ensuite (et seulement si elle a de la place) ;
   // la sauvegarde en ligne part même si le téléphone est plein : c'est alors le seul filet
@@ -807,7 +825,7 @@ function writeNow() {
     const json = JSON.stringify(S);
     SAVE_STATS.bytes = json.length;
     if (json.length > STORE_WARN && localStorage.getItem(KEY + '.warn') !== dk() && typeof toast === 'function') {
-      localStorage.setItem(KEY + '.warn', dk());
+      try { localStorage.setItem(KEY + '.warn', dk()); } catch (e) { /* plein : l'enregistrement principal passe avant (v0.10.107) */ }
       toast(tr('Mémoire du téléphone presque pleine pour Forme : exporte une sauvegarde dans Profil'));
     }
     try { localStorage.setItem(KEY, json); }
@@ -815,7 +833,7 @@ function writeNow() {
     if (prev) {
       try { localStorage.setItem(BAK, prev); }
       catch (e) { localStorage.removeItem(BAK); }
-      localStorage.setItem(BAK_DAY, dk());
+      try { localStorage.setItem(BAK_DAY, dk()); } catch (e) { /* la donnée principale est enregistrée : pas d'alerte « mémoire pleine » pour ça */ }
     }
   } catch (e) {
     // mémoire du navigateur pleine : on prévient au lieu de perdre la saisie en silence

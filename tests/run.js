@@ -3313,6 +3313,29 @@ test('données abîmées : la copie de secours est reprise et jamais écrasée',
   T.load();   // relu normalement : plus d'échec en mémoire
   for (const k of [T.KEY, T.BAK, T.BAK_DAY, T.KEY + '.corrupt']) ctx.localStorage.removeItem(k);
 });
+test('sauvegarde coupée ou exercice abîmé : rien n\'est perdu (v0.10.107)', () => {
+  const good = { ...T.defaults(), onboarded: true, sessions: [{ id: 's1', date: day(2), name: 'Push', results: [] }] };
+  // écriture coupée en plein milieu : JSON illisible → gardé dans .corrupt, copie de secours reprise et protégée
+  const cut = JSON.stringify({ ...good, sessions: [...good.sessions, { id: 's2', date: day(0), name: 'Aujourd\'hui', results: [] }] }).slice(0, 120);
+  ctx.localStorage.setItem(T.KEY, cut); ctx.localStorage.setItem(T.BAK, JSON.stringify(good)); ctx.localStorage.removeItem(T.BAK_DAY);
+  const s = T.load();
+  expect([s.sessions.length, T.RESTORED, ctx.localStorage.getItem(T.KEY + '.corrupt')], [1, true, cut]);
+  T.S = s; T.save();
+  expect(JSON.parse(ctx.localStorage.getItem(T.BAK)).sessions.length, 1, 'la copie de secours n\'est pas remplacée :');
+  // un exercice null ou du texte dans une séance : retiré seul, le reste de la sauvegarde se lit
+  const bad = { ...good, templates: [{ id: 't1', name: 'A', exercises: [null, 'Squat', { name: 'Squat', sets: 3, reps: 8, w: 60 }] }] };
+  ctx.localStorage.setItem(T.KEY, JSON.stringify(bad));
+  const s2 = T.load();
+  expect([s2.sessions.length, s2.templates.find((t) => t.id === 't1').exercises.map((x) => x.name)], [1, ['Squat']]);
+  for (const k of [T.KEY, T.BAK, T.BAK_DAY, T.KEY + '.corrupt']) ctx.localStorage.removeItem(k);
+  T.load();
+});
+test('deux fenêtres : celle restée derrière ne réécrit pas par-dessus l\'autre (v0.10.107)', () => {
+  const src = fs.readFileSync(path.join(root, 'js/core.ts'), 'utf8');
+  expect([/addEventListener\('storage', \(e\) => \{ if \(e\.key === KEY && e\.newValue\) OUTDATED = true; \}\)/.test(src),
+    /if \(OUTDATED\) return;/.test(src),
+    /addEventListener\('pointerdown', refresh, true\)/.test(src)], [true, true, true]);
+});
 test('mémoire pleine : la donnée principale passe avant la copie de secours', () => {
   const real = ctx.localStorage.setItem; let n = 0;
   ctx.localStorage.setItem(T.KEY, JSON.stringify(T.defaults())); ctx.localStorage.removeItem(T.BAK_DAY);
