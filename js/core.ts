@@ -19,7 +19,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.104';
+export const APP_VERSION = '0.10.105';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -747,7 +747,7 @@ export function hydrate(d) {
 
 /** Avant d'effacer : la donnée principale et toutes ses copies partent (sinon save() recopierait l'ancienne en secours). */
 export function forgetLocal() {
-  try { for (const k of [KEY, BAK, BAK_DAY, KEY + '.avant', KEY + '.avant.at', KEY + '.corrupt']) localStorage.removeItem(k); } catch (e) { /* rien */ }
+  try { for (const k of [KEY, BAK, BAK_DAY, KEY + '.avant', KEY + '.avant.at', KEY + '.avant.why', KEY + '.corrupt']) localStorage.removeItem(k); } catch (e) { /* rien */ }
 }
 /** v0.9.69 · la copie d'avant une reprise de sauvegarde ne reste que 14 jours : chaque copie complète prend de la place sur le téléphone. */
 export function dropOldCopies(now = Date.now()) {
@@ -755,17 +755,20 @@ export function dropOldCopies(now = Date.now()) {
     if (!localStorage.getItem(KEY + '.avant')) return;
     const at = +localStorage.getItem(KEY + '.avant.at') || 0;
     if (!at) localStorage.setItem(KEY + '.avant.at', String(now));
-    else if (now - at > 14 * 864e5) { localStorage.removeItem(KEY + '.avant'); localStorage.removeItem(KEY + '.avant.at'); }
+    else if (now - at > 14 * 864e5) { localStorage.removeItem(KEY + '.avant'); localStorage.removeItem(KEY + '.avant.at'); localStorage.removeItem(KEY + '.avant.why'); }
   } catch (e) { /* rien */ }
 }
 
 /** v0.10.82 · copie de l'état actuel avant un remplacement (fichier importé, retour en arrière) ; gardée 14 jours (dropOldCopies). */
-export function keepBefore() {
-  try { localStorage.setItem(KEY + '.avant', JSON.stringify(S)); localStorage.setItem(KEY + '.avant.at', String(Date.now())); } catch (e) { /* stockage plein : pas de copie */ }
+export function keepBefore(why = 'import') {   // v0.10.105 : la raison de la copie ; seul un import se propose à l'annulation
+  try { localStorage.setItem(KEY + '.avant', JSON.stringify(S)); localStorage.setItem(KEY + '.avant.at', String(Date.now())); localStorage.setItem(KEY + '.avant.why', why); } catch (e) { /* stockage plein : pas de copie */ }
 }
 /** Date de la copie d'avant, ou 0 s'il n'y en a pas (lecture légère : le contenu n'est pas relu). */
 export function beforeAt() {
-  try { return localStorage.getItem(KEY + '.avant') ? +localStorage.getItem(KEY + '.avant.at') || Date.now() : 0; } catch (e) { return 0; }
+  // v0.10.105 : seulement une copie faite par un import, et sur des données jamais liées à un compte (owner). Les copies de
+  // synchro (connexion, retour d'une sauvegarde) ne sont pas des imports : les remettre après une déconnexion, puis se
+  // reconnecter, ferait croire à la fusion que les séances récentes ont été effacées, et les effacerait du compte.
+  try { return localStorage.getItem(KEY + '.avant') && localStorage.getItem(KEY + '.avant.why') === 'import' && !S.owner ? +localStorage.getItem(KEY + '.avant.at') || Date.now() : 0; } catch (e) { return 0; }
 }
 
 export let S: State = load();

@@ -1,5 +1,5 @@
 import { CloudError, cloudFetch, cloudGet, cloudPut, cloudRpc, cloudState, cloudUser } from './cloud.ts';
-import { APP_VERSION, DATA_V, KEY, S, convertData, defaults, hydrate, save, setS } from './core.ts';
+import { APP_VERSION, DATA_V, KEY, S, convertData, defaults, hydrate, keepBefore, save, setS } from './core.ts';
 import { logAppError } from './errors.ts';
 import { merge3, same } from './merge.ts';
 import { PDB, PHOTOS, loadPhotos } from './progress.ts';
@@ -254,7 +254,7 @@ export const backupCount = (d) => (Array.isArray(d?.sessions) ? d.sessions.lengt
 /** Remplace les données du téléphone par la sauvegarde en ligne. Une copie de l'état d'avant reste à part. */
 export async function restoreBackup(b, code = cloudState().rc) {
   const o = cloudState();
-  try { localStorage.setItem(KEY + '.avant', JSON.stringify(S)); localStorage.setItem(KEY + '.avant.at', String(Date.now())); } catch (e) { /* stockage plein : tant pis pour la copie */ }
+  keepBefore('sync');   // copie de sécurité (v0.10.105 : marquée « synchro », elle ne se propose pas comme annulation d'import)
   let cycle = b.data?.cycle || null, locked = false;
   if (!cycle && b.vault) {
     if (code) { try { cycle = (await vaultOpen(b.vault, code)).cycle || null; } catch (e) { locked = true; } } else locked = true;
@@ -389,7 +389,7 @@ export async function syncAfterSignIn() {
   if (!b) { await backupNow(); return 'saved'; }
   if (phoneIsEmpty()) { const r = await restoreBackup(b); return r.locked ? 'restored-locked' : 'restored'; }
   // ce téléphone et le compte ont chacun des données : on les réunit (une copie de ce téléphone reste à part)
-  try { localStorage.setItem(KEY + '.avant', JSON.stringify(S)); localStorage.setItem(KEY + '.avant.at', String(Date.now())); } catch (e) { /* stockage plein : tant pis pour la copie */ }
+  keepBefore('sync');   // copie de sécurité (v0.10.105 : marquée « synchro », elle ne se propose pas comme annulation d'import)
   await backupNow();
   return 'merged';
 }

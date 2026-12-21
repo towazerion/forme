@@ -3669,6 +3669,29 @@ test('annuler un import de fichier (sans compte) : copie d\'avant gardée, retou
   expect(/undoImportHTML\(\)/.test(fs.readFileSync(path.join(root, 'js/settings.ts'), 'utf8')) && /if \(!cloudUser\(\)\) keepBefore\(\)/.test(fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8')), true);
   ctx.localStorage.removeItem(T.KEY + '.avant'); ctx.localStorage.removeItem(T.KEY + '.avant.at');
 });
+test('annuler un import (v0.10.105) : séances faites depuis gardées ; copie de synchro ou données liées à un compte jamais proposées', () => {
+  const rm = () => ['', '.at', '.why'].forEach((k) => ctx.localStorage.removeItem(T.KEY + '.avant' + k));
+  const keepOwner = T.S.owner;
+  try {
+    rm(); T.S.owner = undefined;
+    T.S.sessions = [{ id: 'a1', date: day(9), name: 'Avant', results: [], end: Date.now() - 9 * 864e5 }]; T.save(); T.saveFlush();
+    T.keepBefore();
+    ctx.localStorage.setItem(T.KEY + '.avant.at', String(Date.now() - 5000));
+    T.S.sessions = [{ id: 'b1', date: day(20), name: 'Importée', results: [], end: Date.now() - 20 * 864e5 }, { id: 'n1', date: day(0), name: 'Faite après', results: [], end: Date.now() }]; T.save(); T.saveFlush();
+    T.ACTIONS['undo-import']();
+    expect(T.S.sessions.map((x) => x.id), ['a1', 'n1'], 'la séance faite après l\'import reste :');
+    // une copie faite par la synchro (connexion, retour de sauvegarde) n'est pas un import
+    rm(); T.keepBefore('sync');
+    expect(T.beforeAt(), 0);
+    // des données liées à un compte (owner), même déconnecté : jamais (la fusion à la reconnexion effacerait les séances récentes du compte)
+    rm(); T.keepBefore(); expect(T.beforeAt() > 0, true);
+    T.S.owner = 'u-123'; expect(T.beforeAt(), 0);
+    const before = JSON.stringify(T.S.sessions); T.ACTIONS['undo-import'](); expect(JSON.stringify(T.S.sessions), before);
+    // l'import Strong/Hevy garde aussi sa copie
+    expect(/if \(!cloudUser\(\) && !S\.owner\) keepBefore\(\);/.test(fs.readFileSync(path.join(root, 'js/importcsv.ts'), 'utf8')), true);
+    expect((fs.readFileSync(path.join(root, 'js/sync.ts'), 'utf8').match(/keepBefore\('sync'\)/g) || []).length, 2);
+  } finally { T.S.owner = keepOwner; rm(); }
+});
 test('bouton qui plante : message, erreur signalée, l\'app continue ; promesse rejetée aussi (v0.10.80)', () => {
   const ce = console.error; let logged = 0; console.error = () => { logged++; };
   let thrown = false;

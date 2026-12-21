@@ -663,7 +663,7 @@ export default {
   'Le lien contient le nom de la séance et ses exercices (séries, reps, repos), jamais tes charges ni ton historique.': 'The link holds the workout name and its exercises (sets, reps, rest), never your loads or your history.',
   'Revenir aux données d\'avant l\'import': 'Go back to the data from before the import',
   'Copie du {d}, gardée 14 jours.': 'Copy from {d}, kept for 14 days.',
-  'Remettre les données d\'avant l\'import ? Celles d\'aujourd\'hui sont gardées à leur place : tu pourras revenir en arrière. Les photos ne changent pas.': 'Restore the data from before the import? Today\'s data is kept in its place, so you can switch back. Photos don\'t change.',
+  'Remettre les données d\'avant l\'import ? Les séances faites depuis restent. Le reste d\'aujourd\'hui est gardé à part : tu pourras revenir en arrière. Les photos ne changent pas.': 'Restore the data from before the import? Workouts done since then stay. The rest of today\'s data is kept aside, so you can switch back. Photos don\'t change.',
   'Données d\'avant remises': 'Previous data restored',
   'Ça n\'a pas marché. Réessaie ; si ça continue, exporte une sauvegarde dans Profil.': 'That didn\'t work. Try again; if it keeps happening, export a backup from Profile.',
   'Cet écran n\'a pas pu s\'afficher': 'This screen couldn\'t be displayed',

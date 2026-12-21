@@ -4,7 +4,8 @@
    Les séances sont AJOUTÉES (jamais d'écrasement) ; chacune garde une étiquette « src » : réimporter le même fichier n'ajoute rien.
    Les noms d'exercices reconnus prennent le nom du catalogue Forme (records et graphiques continus) ; les autres gardent leur nom.
    Échauffements et lignes de cardio (distance ou durée sans répétitions) sont ignorés. */
-import { $, CATALOG, S, U, dk, fold, fromKg, save } from './core.ts';
+import { $, CATALOG, S, U, dk, fold, fromKg, keepBefore, save } from './core.ts';
+import { cloudUser } from './cloud.ts';
 import { DICT_EN, LOC, nf, pl, tr } from './i18n.ts';
 import { render } from './render.ts';
 import { closeSheet, ic, showSheet, toast } from './ui.ts';
@@ -205,7 +206,9 @@ export const ACTIONS_IMPORT = {
   'imp-cancel': () => { PENDING = null; closeSheet(); },
   'imp-go': () => {
     if (!PENDING) return;
-    const R = toSessions(PENDING, UNIT), n = addSessions(R.sessions);
+    const R = toSessions(PENDING, UNIT);
+    if (!cloudUser() && !S.owner) keepBefore();   // v0.10.105 : l'import Strong/Hevy s'annule aussi (Réglages › Données), comme un fichier
+    const n = addSessions(R.sessions);
     PENDING = null; closeSheet(); render();
     toast(tr(pl(n) ? '{n} séances ajoutées à ton historique' : '{n} séance ajoutée à ton historique', { n: nf(n) }));
   },

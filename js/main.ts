@@ -6,7 +6,7 @@ import { ACTIONS_CARDS_LAZY, cardChange, openCard } from './cardsLazy.ts';
 import { ACTIONS_CARE } from './care.ts';
 import { CLOUD, CloudError, cloudMsg, cloudOn, cloudPushScores, cloudPushSummary, cloudState, cloudUser, resetOnline } from './cloud.ts';
 import { ACTIONS_CLUBS } from './clubs.ts';
-import { $, actsOf, addDays, APP_VERSION, avg7, BU, bwk, bwN, bwv, capacityOf, CATALOG, convertLoads, daysBetween, defaults, distK, dk, DU, E, equipPickHTML, esc, exerciseSetup, exListHTML, fday, fmtDate, foodStatus, forgetLocal, gear, groupOf, haveToggle, hydrate, keepBefore, KEY, kg, LEN, mealsOf, MODELS, muscleBadge, newExercise, nextTemplate, norm, num, nutritionAdvice, openCustomEx, openExPicker, openGear, openPlates, placeDefaults, placeOf, PLATES, PLATES_LB, platesList, RESTORED, round1, round2, S, save, saveCustomEx, setKcal, setPerWeek, setS, smooth, SWAP_RESET, tplById, U, UI, uid, variantOf, weightStatus } from './core.ts';
+import { $, actsOf, addDays, APP_VERSION, avg7, beforeAt, BU, bwk, bwN, bwv, capacityOf, CATALOG, convertLoads, daysBetween, defaults, distK, dk, DU, E, equipPickHTML, esc, exerciseSetup, exListHTML, fday, fmtDate, foodStatus, forgetLocal, gear, groupOf, haveToggle, hydrate, keepBefore, KEY, kg, LEN, mealsOf, MODELS, muscleBadge, newExercise, nextTemplate, norm, num, nutritionAdvice, openCustomEx, openExPicker, openGear, openPlates, placeDefaults, placeOf, PLATES, PLATES_LB, platesList, RESTORED, round1, round2, S, save, saveCustomEx, setKcal, setPerWeek, setS, smooth, SWAP_RESET, tplById, U, UI, uid, variantOf, weightStatus } from './core.ts';
 import { ACTIONS_CYCLE, CY, cyPeriods, cyc } from './cycle.ts';
 import { errorsBoot, logAppError } from './errors.ts';
 import { ACTIONS_FEEDLIFE, findPost, refreshPost } from './feedlife.ts';
@@ -968,13 +968,15 @@ export const ACTIONS = {
   import: () => $('#import-file').click(),
   // v0.10.82 · revenir aux données d'avant un import (sans compte seulement : avec un compte, la synchro et la fusion s'en chargeraient mal)
   'undo-import': () => {
-    const raw = localStorage.getItem(KEY + '.avant');
-    if (!raw || cloudUser()) return;
-    if (!confirm(tr('Remettre les données d\'avant l\'import ? Celles d\'aujourd\'hui sont gardées à leur place : tu pourras revenir en arrière. Les photos ne changent pas.'))) return;
+    const raw = localStorage.getItem(KEY + '.avant'), at = beforeAt();
+    if (!raw || !at || cloudUser()) return;
+    if (!confirm(tr('Remettre les données d\'avant l\'import ? Les séances faites depuis restent. Le reste d\'aujourd\'hui est gardé à part : tu pourras revenir en arrière. Les photos ne changent pas.'))) return;
     const prev = JSON.parse(raw);
     if (!prev || !Array.isArray(prev.sessions) || !Array.isArray(prev.templates)) { toast(tr('Fichier invalide')); return; }
+    // v0.10.105 · les séances faites après l'import (terminées après la copie) ne disparaissent pas avec l'annulation
+    const had = new Set(prev.sessions.map((s) => s.id)), since = S.sessions.filter((s) => !had.has(s.id) && +s.end > at);
     keepBefore();
-    const next = hydrate({ ...prev, owner: S.owner, active: S.active || null, care: S.care });
+    const next = hydrate({ ...prev, sessions: [...prev.sessions, ...since], owner: S.owner, active: S.active || null, care: S.care });
     localStorage.setItem(KEY, JSON.stringify(next));
     setS(next); save(); render(true); toast(tr('Données d\'avant remises'));
   },
