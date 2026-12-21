@@ -1,7 +1,7 @@
 import { LOC, getLang, tr } from './i18n.ts';
 import { avatar } from './amis.ts';
 import { CloudError, cloudCache, cloudFetch, cloudMsg, cloudPut, cloudRpc, cloudState, cloudUser } from './cloud.ts';
-import { $, S, UI, esc, save } from './core.ts';
+import { $, esc, S, save, smooth, UI } from './core.ts';
 import { lumi } from './home.ts';
 import { GOALS, profileOf } from './plan.ts';
 import { compressPhoto } from './progress.ts';
@@ -386,7 +386,7 @@ export const ACTIONS_PROFILE = {
   'pe-more': () => {
     if (!UI.pe) return;
     peKeep(); UI.pe.allBadges = !UI.pe.allBadges; unfold('[data-action="pe-more"]', peRedraw);
-    if (!UI.pe.allBadges) $('#pe-badges')?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });   // replié : on remonte à la vitrine
+    if (!UI.pe.allBadges) $('#pe-badges')?.scrollIntoView?.({ block: 'start', behavior: smooth() });   // replié : on remonte à la vitrine
   },
   'pe-badge': (el) => {
     peKeep();

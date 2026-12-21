@@ -1,6 +1,6 @@
 import { pl, tr } from './i18n.ts';
 import { cardioTick } from './cardio.ts';
-import { $, S, esc, fmtDur, kg } from './core.ts';
+import { $, esc, fmtDur, kg, S, smooth } from './core.ts';
 import { stopScan } from './nutrition.ts';
 import type { Ev } from './types.ts';
 
@@ -437,5 +437,5 @@ function keepFieldVisible() {
   const el = document.activeElement as HTMLElement;
   if (!el?.matches?.('input, textarea, select')) return;
   const r = el.getBoundingClientRect(), vv = window.visualViewport, bottom = vv ? vv.height + vv.offsetTop : window.innerHeight;
-  if (r.bottom > bottom - 12 || r.top < 70) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  if (r.bottom > bottom - 12 || r.top < 70) el.scrollIntoView({ block: 'center', behavior: smooth() });
 }

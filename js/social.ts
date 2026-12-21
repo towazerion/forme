@@ -4,7 +4,7 @@ import { avatar } from './amis.ts';
 import { openCard } from './cardsLazy.ts';
 import { cloudCache, cloudPushChallenge, cloudPut, cloudQueue, cloudState, cloudUser } from './cloud.ts';
 import { onlineClubInvite } from './clubs.ts';
-import { $, S, U, UI, addDays, daysBetween, dk, esc, exName, fmtDate, fromKey, fromKg, kg, newExercise, norm, round1, save, toKg, uid } from './core.ts';
+import { $, addDays, daysBetween, dk, esc, exName, fmtDate, fromKey, fromKg, kg, newExercise, norm, round1, S, save, smooth, toKg, U, UI, uid } from './core.ts';
 import { nameOf, onlineInvite, teamTotal } from './friends.ts';
 import { friendLv, levelForFriends, lvEmblem, lvLabel } from './level.ts';
 import { go } from './main.ts';
@@ -727,7 +727,7 @@ export const ACTIONS_SOCIAL = {
     if (!t) return;
     closeSheet();
     if (t.all) {   // programme : la liste des séances, ouverte, pour les mettre dans la rotation
-      if (!S.active) { UI.tab = 'settings'; UI.editTpl = null; UI.progOpen = true; render(true, 'fwd'); setTimeout(() => $('#view .prog-card')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 120); }
+      if (!S.active) { UI.tab = 'settings'; UI.editTpl = null; UI.progOpen = true; render(true, 'fwd'); setTimeout(() => $('#view .prog-card')?.scrollIntoView({ block: 'start', behavior: smooth() }), 120); }
       toast(t.asMine ? tr('Nouveau programme : tes anciennes séances restent dans la liste') : tr('{n} séances ajoutées, hors rotation', { n: t.all.length }), () => { undoAccept(t); if (!S.active) render(); });
       return;
     }

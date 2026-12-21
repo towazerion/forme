@@ -3588,6 +3588,15 @@ test('écran d\'accueil : un programme reçu avant la présentation est annoncé
     expect(T.inviteKey(), null);
   } finally { T.UI.pendingLink = keep; }
 });
+test('animations réduites : aucun défilement animé forcé, tout passe par smooth() (v0.10.103)', () => {
+  const dir = path.join(root, 'js');
+  const bad = fs.readdirSync(dir).filter((f) => f.endsWith('.ts') && /behavior:\s*'smooth'/.test(fs.readFileSync(path.join(dir, f), 'utf8')));
+  expect(bad, []);
+  expect(T.smooth(), 'smooth');   // matchMedia des tests : pas de préférence
+  const keep = globalThis.matchMedia; globalThis.matchMedia = () => ({ matches: true });
+  try { expect(T.smooth(), 'auto'); } finally { globalThis.matchMedia = keep; }
+  expect(/prefers-reduced-motion: reduce\) \{\s*\*, \*::before, \*::after \{ transition: none !important; animation: none !important; \}/.test(fs.readFileSync(path.join(root, 'styles.css'), 'utf8')), true);
+});
 test('limites « petit écran » en em, pour suivre le grand texte du téléphone (v0.10.100)', () => {
   const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8');
   const px = [...css.matchAll(/@media \(max-width: (\d+)px\)/g)].map((m) => +m[1]).filter((v) => v < 420);

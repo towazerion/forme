@@ -1,6 +1,6 @@
 import { pl, tr } from './i18n.ts';
 import { cloudUser } from './cloud.ts';
-import { $, S, UI, addDays, daysBetween, dec, dk, esc, fmtDate, round1, save } from './core.ts';
+import { $, addDays, daysBetween, dec, dk, esc, fmtDate, round1, S, save, smooth, UI } from './core.ts';
 import { go } from './main.ts';
 import { MAMA_DANGER, POST_SYM, PREG_SYM, mamaCard, mamaEnter, mamaFoodTips, mamaOn, mamaRough, mamaSettingsHTML, mamaSyms, mamaTip, openMama, openMamaLearn } from './mama.ts';
 import { GOALS, profileOf } from './plan.ts';
@@ -603,7 +603,7 @@ export const ACTIONS_CYCLE = {
   },
   'cy-ask-yes': () => {
     openCycle();
-    setTimeout(() => { const i = $('#cy-past'); if (!i) return; i.scrollIntoView({ block: 'center', behavior: 'smooth' }); i.focus(); try { i.showPicker?.(); } catch { /* pas d'ouverture automatique sur ce navigateur */ } }, 320);
+    setTimeout(() => { const i = $('#cy-past'); if (!i) return; i.scrollIntoView({ block: 'center', behavior: smooth() }); i.focus(); try { i.showPicker?.(); } catch { /* pas d'ouverture automatique sur ce navigateur */ } }, 320);
   },
   'cy-ask-no': () => {
     const amen = cycleAlerts().some((a) => a.id === 'amen');

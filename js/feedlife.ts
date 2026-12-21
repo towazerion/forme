@@ -2,7 +2,7 @@ import { pl, tr } from './i18n.ts';
 import { FRIEND_WEEKS, avatar, dropSessionPhoto, duoStreak, feedPhotoPath, loadFeedPhotos, minPerKm, myWeeks, weeksOf } from './amis.ts';
 import { isCardio } from './cardio.ts';
 import { cloudCache, cloudMsg, cloudPut, cloudQueue, cloudRpc, cloudState, cloudUser } from './cloud.ts';
-import { $, bodySvg, daysBetween, distT, dk, DU, esc, fmtDate, kg, muscleColor, MUSCLES, newExercise, nextTemplate, S, tplById, UI, uid, weekStart } from './core.ts';
+import { $, bodySvg, daysBetween, distT, dk, DU, esc, fmtDate, kg, muscleColor, MUSCLES, newExercise, nextTemplate, S, smooth, tplById, UI, uid, weekStart } from './core.ts';
 import { ACTIONS_FRIENDS, agoTxt, busy, duelProposals, idleDays, nameOf, shareOn } from './friends.ts';
 import { friendLv, levelForFriends, levelForPublic, lvLabel } from './level.ts';
 import { go } from './main.ts';
@@ -326,7 +326,7 @@ export const ACTIONS_FEEDLIFE = {
   'notif-open': () => openNotifs(),
   // v0.9.83 : une réaction ou un commentaire ouvre le détail de la séance (un moment : la carte dans le fil)
   'nt-post': (el) => { const id = +el.dataset.id; closeSheet(); UI.amisTab = 'feed'; UI.feedAll = true; go('friends');
-    setTimeout(() => { if (!openPost(id)) { UI.cmOpen = id; render(); document.getElementById(`post-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }, 350); },
+    setTimeout(() => { if (!openPost(id)) { UI.cmOpen = id; render(); document.getElementById(`post-${id}`)?.scrollIntoView({ behavior: smooth(), block: 'center' }); } }, 350); },
   'post-open': (el) => openPost(+el.dataset.id),
   'post-menu': (el) => openPostMenu(+el.dataset.id),
   'post-photo-del': async (el) => {
