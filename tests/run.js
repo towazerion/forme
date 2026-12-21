@@ -3422,6 +3422,19 @@ test('en ligne (v0.10.118) : jamais public sous 18 ans, déconnexion sans reste 
   expect([/cloudQueue\('leave_challenge'/.test(cl), /\.\.\.\(PUB\.extras\?\.comments \|\| \[\]\)\]\.find/.test(fl)], [true, true]);
   T.S.settings = keep; T.S.settings.profile = prof;
 });
+test('import (v0.10.121) : en-têtes Strong récents avec unité, heures AM/PM, séparateurs de milliers', () => {
+  const csv = 'Workout #,Date,Workout Name,Duration (sec),Exercise Name,Set Order,Weight (lbs),Reps,Distance (meters),Seconds,RPE\n1,2026-01-15 18:30:00,Push,3600,Bench Press (Barbell),1,135,8,,,\n1,2026-01-15 18:30:00,Push,3600,Bench Press (Barbell),2,135,8,,,\n';
+  const P = T.readExport(csv);
+  expect([P.app, P.unitKnown, P.unit, P.rows[0].w, P.rows[0].dur], ['strong', true, 'lb', 135, 3600]);
+  const csv2 = 'Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Weight Unit,Reps\n2026-01-15 10:00:00,Legs,1h,Squat (Barbell),1,100,kg,5\n';
+  const P2 = T.readExport(csv2);
+  expect([P2.unitKnown, P2.unit, P2.rows[0].w], [true, 'kg', 100]);
+  // ancien en-tête sans unité : on demande toujours l'unité
+  expect(T.readExport('Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps\n2026-01-15 10:00:00,L,1h,Squat (Barbell),1,100,5\n').unitKnown, false);
+  expect([T.parseWhen('15 Jan 2026, 6:30 PM').getHours(), T.parseWhen('15 Jan 2026, 12:05 AM').getHours(), T.parseWhen('2026-01-15 10:30').getHours()], [18, 0, 10]);
+  const P3 = T.readExport('Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps\n2026-01-15 10:00:00,L,1h,Squat (Barbell),1,"1.234,5",5\n2026-01-15 10:00:00,L,1h,Squat (Barbell),2,"62,5",5\n2026-01-15 10:00:00,L,1h,Squat (Barbell),3,"1,234.5",5\n');
+  expect(P3.rows.map((r) => r.w), [1234.5, 62.5, 1234.5]);
+});
 test('fusion (v0.10.119) : une vieille séance sans id ne fait plus perdre les séances de l\'autre appareil', () => {
   const legacy = { date: '2026-01-01', name: 'Push', results: [] };
   const base = { sessions: [legacy] }, local = { sessions: [legacy, { id: 'l', date: '2026-02-01', results: [] }] }, remote = { sessions: [legacy, { id: 'r', date: '2026-02-02', results: [] }] };

@@ -37,15 +37,24 @@ export function parseCSV(text: string): string[][] {
   return rows;
 }
 
-const num = (v) => { const n = parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : null; };
+// v0.10.121 : « 62,5 », « 1 234,5 », « 1.234,5 » et « 1,234.5 » : le dernier séparateur est la virgule décimale
+const num = (v) => {
+  let t = String(v ?? '').trim().replace(/[\s\u00a0\u202f]/g, '');
+  const c = t.lastIndexOf(','), d = t.lastIndexOf('.');
+  if (c >= 0 && d >= 0) t = c > d ? t.replace(/\./g, '').replace(',', '.') : t.replace(/,/g, '');
+  else t = t.replace(',', '.');
+  const n = parseFloat(t); return Number.isFinite(n) ? n : null;
+};
+/** v0.10.121 · « 6:30 PM » → 18 h 30 (exports en anglais américain). */
+const h24 = (h, ap) => { let x = +(h || 12); if (/p/i.test(ap || '') && x < 12) x += 12; if (/a/i.test(ap || '') && x === 12) x = 0; return x; };
 const MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
 /** « 2023-01-15 10:30:00 », « 2023-01-15T10:30 », « 15 Jan 2023, 10:30 » → Date locale (ou null). */
 export function parseWhen(v): Date | null {
   const s = String(v || '').trim();
-  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
-  if (m) return new Date(+m[1], +m[2] - 1, +m[3], +(m[4] || 12), +(m[5] || 0), +(m[6] || 0));
-  m = s.match(/^(\d{1,2}) ([A-Za-z]{3})[a-z]* (\d{4}),? ?(\d{1,2})?:?(\d{2})?/);
-  if (m && MON[m[2].toLowerCase()]) return new Date(+m[3], MON[m[2].toLowerCase()] - 1, +m[1], +(m[4] || 12), +(m[5] || 0));
+  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AaPp][Mm])?)?/);
+  if (m) return new Date(+m[1], +m[2] - 1, +m[3], h24(m[4], m[7]), +(m[5] || 0), +(m[6] || 0));
+  m = s.match(/^(\d{1,2}) ([A-Za-z]{3})[a-z]* (\d{4}),? ?(\d{1,2})?:?(\d{2})?\s*([AaPp][Mm])?/);
+  if (m && MON[m[2].toLowerCase()]) return new Date(+m[3], MON[m[2].toLowerCase()] - 1, +m[1], h24(m[4], m[6]), +(m[5] || 0));
   const d = new Date(s);
   return isNaN(+d) ? null : d;
 }
@@ -119,15 +128,19 @@ export function readExport(text: string): Parsed | null {
     return out.length ? { app: 'hevy', rows: out, warm, cardio, unitKnown: wc >= 0, unit: lbs ? 'lb' : 'kg' } : null;
   }
   if (col('exercise name') >= 0 && col('date') >= 0) {   // Strong
+    // v0.10.121 : les exports récents écrivent l'unité dans l'en-tête (« Weight (kg) », « Weight (lbs) », « Duration (sec) »)
+    const pre = (n) => H.findIndex((h) => h === n || h.startsWith(n + ' (')), wi = pre('weight'), di = pre('duration'), ui = col('weight unit');
+    const hu = (H[wi] || '').match(/\((kgs?|lbs?)\)/)?.[1], fu = ui >= 0 ? (rows.slice(1).map((r) => (r[ui] || '').trim().toLowerCase()).find(Boolean) || '') : '';
+    const su: 'kg' | 'lb' | null = hu ? (hu.startsWith('lb') ? 'lb' : 'kg') : /^lb/.test(fu) ? 'lb' : /^kg/.test(fu) ? 'kg' : null;
     for (const r of rows.slice(1)) {
       const when = parseWhen(r[col('date')]); if (!when) continue;
       if (/^w/i.test((r[col('set order')] || '').trim())) { warm++; continue; }
       const reps = num(r[col('reps')]);
       if (!reps) { cardio++; continue; }
-      out.push({ key: `${r[col('workout name')]}|${r[col('date')]}`, title: r[col('workout name')] || 'Séance', when, dur: parseDur(r[col('duration')]),
-        ex: (r[col('exercise name')] || '').trim(), w: num(r[col('weight')]), reps });
+      out.push({ key: `${r[col('workout name')]}|${r[col('date')]}`, title: r[col('workout name')] || 'Séance', when, dur: parseDur(r[di]),
+        ex: (r[col('exercise name')] || '').trim(), w: num(r[wi]), reps });
     }
-    return out.length ? { app: 'strong', rows: out, warm, cardio, unitKnown: false, unit: U() } : null;
+    return out.length ? { app: 'strong', rows: out, warm, cardio, unitKnown: !!su, unit: su || U() } : null;
   }
   return null;
 }
