@@ -1,9 +1,9 @@
 import { VIEWS } from './consts.ts';
 import { CARDIO, cardioGroups, stageLabel, stageRows, stageTxt, timelineHTML, tplDuration, trackBlocks, trackOf } from './cardio.ts';
 import { careHeroNote } from './care.ts';
-import { tr } from './i18n.ts';
+import { LOC, pl, tr } from './i18n.ts';
 import { cloudState, cloudUser } from './cloud.ts';
-import { $, BU, DAYS, S, U, UI, addDays, bwN, daysBetween, dk, esc, fday, fmtDate, fold, foodStatus, fromKey, groupOf, kcalGoalOf, kcalToday, kg, mealsOf, muscleBadge, nextTemplate, norm, nutritionAdvice, round1, weekStart, weightStatus, weightTxt } from './core.ts';
+import { $, BU, S, U, UI, addDays, bwN, daysBetween, dk, esc, fday, fmtDate, fold, foodStatus, fromKey, groupOf, kcalGoalOf, kcalToday, kg, mealsOf, muscleBadge, nextTemplate, norm, nutritionAdvice, round1, weekStart, weightStatus, weightTxt } from './core.ts';
 import { cycleCard, cycleLead, cycleOn, cycleRough, cycleStrip } from './cycle.ts';
 import { BASE } from './foods.ts';
 import { onlineHomeInvite, onlineHomeLine } from './friends.ts';
@@ -53,7 +53,7 @@ VIEWS.home = () => {
   const nWeek = weekLog(today).find((w) => w.ws === ws)?.n || 0, goalW = perWeekOf();   // v0.9.58 : comme la série (jours entraînés, activités comptées)
   const week = [...Array(7)].map((_, i) => {
     const k = addDays(ws, i);
-    return `<div><div class="d">${DAYS[fromKey(k).getDay()][0]}</div><div class="dot ${done.has(k) ? 'done' : ''} ${k === today ? 'today' : ''}"></div></div>`;
+    return `<div><div class="d">${fromKey(k).toLocaleDateString(LOC(), { weekday: 'narrow' })}</div><div class="dot ${done.has(k) ? 'done' : ''} ${k === today ? 'today' : ''}"></div></div>`;
   }).join('');
   const W = weightStatus();
   const st = streak();
@@ -70,15 +70,15 @@ VIEWS.home = () => {
   const streakCard = `<div class="card today-card ${st.todayOn ? 'lit' : ''}">
     <div class="streak-hero ${st.n || st.todayOn ? 'on' : ''}">
       <span class="flame-b">${ic('flame')}</span>
-      <span class="grow"><span class="streak-n">${st.n}<small> semaine${st.n > 1 ? 's' : ''} d'affilée</small></span>
-        <span class="streak-sub">${st.todayOn ? 'Semaine complète' : pauseOn() ? 'Série en pause' : mamaOn() ? 'À ton rythme' : `Encore ${left} séance${left > 1 ? 's' : ''} cette semaine`}</span></span>
+      <span class="grow"><span class="streak-n">${st.n}<small> ${tr(pl(st.n) ? 'semaines d\'affilée' : 'semaine d\'affilée')}</small></span>
+        <span class="streak-sub">${st.todayOn ? tr('Semaine complète') : pauseOn() ? tr('Série en pause') : mamaOn() ? tr('À ton rythme') : tr(pl(left) ? 'Encore {n} séances cette semaine' : 'Encore {n} séance cette semaine', { n: left })}</span></span>
       ${levelChip()}
     </div>
-    <div class="today-h"><span class="sub">Aujourd'hui</span></div>
+    <div class="today-h"><span class="sub">${tr('Aujourd\'hui')}</span></div>
     <div class="tks">
-      ${task(sessionToday, restH ? 'steps' : 'dumbbell', restH ? 'Repos' : 'Séance', sessionToday ? 'faite' : restH ? 'actif' : 'à faire', sessionToday ? '' : 'hero-open', 't-sess', 0)}
-      ${task(foodToday === 'ok', 'food', 'Calories', foodToday === 'ok' ? 'atteintes' : `${kcalToday()} / ${kGoal}`, 'meal-add', 't-food', kPct)}
-      ${task(weighed, 'scale', 'Pesée', weighed ? `${bwN(W.today.kg)} ${BU()}` : W.now != null && !pregInfo() && W.final ? `objectif ${bwN(W.final.kg)} ${BU()}` : 'à faire', 'weigh', 't-weigh', 0)}
+      ${task(sessionToday, restH ? 'steps' : 'dumbbell', tr(restH ? 'Repos' : 'Séance'), tr(sessionToday ? 'faite' : restH ? 'actif' : 'à faire'), sessionToday ? '' : 'hero-open', 't-sess', 0)}
+      ${task(foodToday === 'ok', 'food', tr('Calories'), foodToday === 'ok' ? tr('atteintes') : `${kcalToday()} / ${kGoal}`, 'meal-add', 't-food', kPct)}
+      ${task(weighed, 'scale', tr('Pesée'), weighed ? `${bwN(W.today.kg)} ${BU()}` : W.now != null && !pregInfo() && W.final ? tr('objectif {w}', { w: `${bwN(W.final.kg)} ${BU()}` }) : tr('à faire'), 'weigh', 't-weigh', 0)}
     </div>
     <div class="week-strip"><div class="week mini">${week}</div><span class="pill ${nWeek >= goalW ? 'green' : ''}">${nWeek}/${goalW}</span></div>
     ${challengeLine()}
@@ -122,17 +122,17 @@ VIEWS.home = () => {
   const gained = W.now != null && W.start ? W.now - W.start.kg : 0;
   const toGo = W.final && W.start ? W.final.kg - W.start.kg : 0;
   // v0.9.94 · cycle et poids dans une seule 3e carte : ce qui compte aujourd'hui en grand, l'autre en une ligne en bas
-  const weightCard = (foot = '') => `<button class="card weight-card" data-action="goto" data-tab="progress" data-p="body" aria-label="Poids : voir ma courbe">
-    <div class="row between nowrap"><div><div class="sub">Poids</div><div class="metric">${W.now != null ? bwN(W.now) : '–'}<small>${BU()}</small></div></div>
-      <div style="text-align:right"><div class="sub">Objectif</div><div class="metric dim">${W.final ? bwN(W.final.kg) : '–'}<small>${BU()}</small></div></div></div>
+  const weightCard = (foot = '') => `<button class="card weight-card" data-action="goto" data-tab="progress" data-p="body" aria-label="${tr('Poids : voir ma courbe')}">
+    <div class="row between nowrap"><div><div class="sub">${tr('Poids')}</div><div class="metric">${W.now != null ? bwN(W.now) : '–'}<small>${BU()}</small></div></div>
+      <div style="text-align:right"><div class="sub">${tr('Objectif')}</div><div class="metric dim">${W.final ? bwN(W.final.kg) : '–'}<small>${BU()}</small></div></div></div>
     <div style="margin:12px 0 6px">${bar(gained, toGo)}</div>
-    <div class="row between small muted"><span>${toGo ? `${gained >= 0 ? '+' : ''}${bwN(gained)} ${BU()} sur ${toGo > 0 ? '+' : ''}${bwN(toGo)}` : `${gained >= 0 ? '+' : ''}${bwN(gained)} ${BU()} depuis le départ`}</span>
+    <div class="row between small muted"><span>${toGo ? tr('{a} sur {b}', { a: `${gained >= 0 ? '+' : ''}${bwN(gained)} ${BU()}`, b: `${toGo > 0 ? '+' : ''}${bwN(toGo)}` }) : tr('{a} depuis le départ', { a: `${gained >= 0 ? '+' : ''}${bwN(gained)} ${BU()}` })}</span>
       <span style="color:${{ good: 'var(--green-ink)', warn: 'var(--orange-ink)' }[weightTxt(W).tone] || 'inherit'}">${weightTxt(W).text}</span></div>
-    ${(() => { const a: any = nutritionAdvice(); return !a ? '' : a.goal === 'reached' ? `<span class="note good home-goal" role="button" data-action="goto" data-tab="food">${ic('trophy')}<span class="grow">Bravo ! Et maintenant ?</span>${ic("chevR")}</span>` : `<span class="note info home-goal" role="button" data-action="goto" data-tab="food">${ic('bulb')}<span class="grow">Un conseil nutrition t'attend</span>${ic('chevR')}</span>`; })()}
+    ${(() => { const a: any = nutritionAdvice(); return !a ? '' : a.goal === 'reached' ? `<span class="note good home-goal" role="button" data-action="goto" data-tab="food">${ic('trophy')}<span class="grow">${tr('Bravo ! Et maintenant ?')}</span>${ic("chevR")}</span>` : `<span class="note info home-goal" role="button" data-action="goto" data-tab="food">${ic('bulb')}<span class="grow">${tr('Un conseil nutrition t\'attend')}</span>${ic('chevR')}</span>`; })()}
 ${foot}
   </button>`;
   const weightFoot = `<button class="duo-strip" data-action="goto" data-tab="progress" data-p="body"><span class="duo-dot" style="background:var(--blue)"></span>
-    <span class="grow"><b>Poids · ${W.now != null ? `${bwN(W.now)} ${BU()}` : 'pas encore pesé'}</b><small>${toGo ? `${gained >= 0 ? '+' : ''}${bwN(gained)} ${BU()} sur ${toGo > 0 ? '+' : ''}${bwN(toGo)}` : ''}${toGo && weightTxt(W).text ? ' · ' : ''}${weightTxt(W).text}</small></span>${ic('chevR', 'chev')}</button>`;
+    <span class="grow"><b>${tr('Poids')} · ${W.now != null ? `${bwN(W.now)} ${BU()}` : tr('pas encore pesé')}</b><small>${toGo ? tr('{a} sur {b}', { a: `${gained >= 0 ? '+' : ''}${bwN(gained)} ${BU()}`, b: `${toGo > 0 ? '+' : ''}${bwN(toGo)}` }) : ''}${toGo && weightTxt(W).text ? ' · ' : ''}${weightTxt(W).text}</small></span>${ic('chevR', 'chev')}</button>`;
   const duo = pregInfo() ? `${cycleCard()}${mamaWeightCard()}`
     : cycleOn() && !mamaOn() ? (cycleLead() ? cycleCard(weightFoot) : weightCard(cycleStrip()))
     : `${cycleCard()}${weightCard()}`;
@@ -147,9 +147,9 @@ export const backupAge = () => (S.lastBackup ? daysBetween(S.lastBackup, dk()) :
 export const onlineSaved = () => !!(cloudUser() && cloudState().backupAt && Date.now() - Date.parse(cloudState().backupAt) < 7 * 864e5);
 export const backupDue = () => S.sessions.length >= 2 && backupAge() >= 7 && !onlineSaved();
 export const backupUrgent = () => backupDue() && (backupAge() >= 14 || (!S.lastBackup && S.sessions.length >= 6));
-export const backupCard = () => `<div class="card soft backup-card ${backupUrgent() ? 'urgent' : ''} row nowrap">${ic('shield', 'big-ic')}<div class="grow"><b>Sauvegarde tes données</b><br>
-    <span class="small muted">${cloudUser() ? 'La synchronisation avec ton compte ne passe plus depuis une semaine : garde une copie en fichier' : `${S.lastBackup ? `Dernier export il y a ${backupAge()} jours` : 'Aucune copie pour l\'instant'} · sans compte, tout est sur ce téléphone`}</span></div>
-    <button class="tinted" data-action="export">Sauver</button></div>`;
+export const backupCard = () => `<div class="card soft backup-card ${backupUrgent() ? 'urgent' : ''} row nowrap">${ic('shield', 'big-ic')}<div class="grow"><b>${tr('Sauvegarde tes données')}</b><br>
+    <span class="small muted">${cloudUser() ? tr('La synchronisation avec ton compte ne passe plus depuis une semaine : garde une copie en fichier') : `${S.lastBackup ? tr('Dernier export il y a {n} jours', { n: backupAge() }) : tr('Aucune copie pour l\'instant')} · ${tr('sans compte, tout est sur ce téléphone')}`}</span></div>
+    <button class="tinted" data-action="export">${tr('Sauver')}</button></div>`;
 
 /* Collations faciles et caloriques (valeurs approximatives). */
 export const SNACKS = [

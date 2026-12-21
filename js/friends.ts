@@ -1,3 +1,4 @@
+import { tr } from './i18n.ts';
 import { AV_COLORS, amisFeedHTML, avatar, dropSessionPhoto } from './amis.ts';
 import { CLOUD, cleanEmail, cloudAddFriend, cloudAnswerFriend, cloudBlock, cloudBoot, cloudCache, cloudCheer, cloudDeleteAccount, cloudGoogle, cloudInvitePreview, cloudJoinChallenge, cloudMsg, cloudNonce, cloudNudge, cloudOn, cloudPostSession, cloudPushScores, cloudPushSummary, cloudPut, cloudQueue, cloudRefresh, cloudRemoveFriend, cloudReport, cloudRpc, cloudSendCode, cloudSignOut, cloudState, cloudUnpost, cloudUser, cloudVerify, validEmail } from './cloud.ts';
 import { clubInvites, confirmClubJoin } from './clubs.ts';
@@ -120,7 +121,7 @@ export function onlineSumLine() {
 /** Sans compte : un seul appel discret sur l'accueil, une fois quelques séances faites. */
 export function onlineHomeInvite() {
   if (!cloudOn() || cloudUser() || CLOUD.required || !(CLOUD.google || CLOUD.email) || S.sessions.length < 2 || S.settings.socialHide) return '';
-  return `<button class="ch-line soc-line" data-action="fr-signin">${ic('users')}<span class="grow">Entraîne-toi avec un ami</span>${ic('chevR', 'chev')}</button>`;
+  return `<button class="ch-line soc-line" data-action="fr-signin">${ic('users')}<span class="grow">${tr('Entraîne-toi avec un ami')}</span>${ic('chevR', 'chev')}</button>`;
 }
 export function onlineHomeLine() {
   const c = cloudUser() && cloudCache();
@@ -141,7 +142,7 @@ export function onlineHomeLine() {
   else if (nud.length) { txt = `${esc(names([...new Set<any>(nud.map((n) => nameOf(n.from_user, c)))]))} t'attend pour ta prochaine séance`; icn = 'bell'; }
   else if (chs.length) { txt = `${esc(names([...new Set<any>(chs.map((x) => nameOf(x.from_user, c)))]))} t'encourage`; icn = 'heart'; }
   else if (trained.length) txt = `${esc(names(trained))} ${trained.length > 1 ? 'se sont entraînés' : 's\'est entraîné'} aujourd'hui`;
-  else if (!fr.length && !req.length) return `<button class="ch-line soc-line" data-action="friends-open">${ic('users')}<span class="grow">Entraîne-toi avec un ami</span>${ic('chevR', 'chev')}</button>`;
+  else if (!fr.length && !req.length) return `<button class="ch-line soc-line" data-action="friends-open">${ic('users')}<span class="grow">${tr('Entraîne-toi avec un ami')}</span>${ic('chevR', 'chev')}</button>`;
   else return '';
   return `<button class="ch-line soc-line" data-action="friends-open">${ic(icn)}<span class="grow">${txt}</span>${ic('chevR', 'chev')}</button>`;
 }

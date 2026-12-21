@@ -1,3 +1,4 @@
+import { tr } from './i18n.ts';
 import { cloudPushSummary, cloudPut, cloudQueue, cloudState, cloudUser } from './cloud.ts';
 import { S, U, addDays, avg7, dk, esc, fmtDate, fromKey, fromKg, kg, norm, toKg, weekStart } from './core.ts';
 import { mamaOn } from './mama.ts';
@@ -188,7 +189,7 @@ export function levelWarn(L = levelState()) {
   if (!f) return '';
   return `Pour garder ${LV_NAMES[L.t]}, refais ${esc(f.best)} (${esc(f.ex.toLowerCase())}) avant le ${fmtDate(f.exp, { day: 'numeric', month: 'long' })}.`;
 }
-export const levelName = (t) => (t >= 0 ? LV_NAMES[Math.min(LV_MAX, t)] : 'Pas encore de niveau');
+export const levelName = (t) => tr(t >= 0 ? LV_NAMES[Math.min(LV_MAX, t)] : 'Pas encore de niveau');   // v0.10.13 : traduit à l'affichage
 
 /* ---------- Qui voit le niveau ---------- */
 export const lvlShow = () => (['none', 'friends', 'all'].includes(S.settings.lvlShow) ? S.settings.lvlShow : null);
@@ -243,8 +244,8 @@ const famRow = (f: FamState) => `<div class="lv-row">${emblem(f.t, 40)}<span cla
 /** Petite pastille de l'accueil. */
 export function levelChip() {
   const L = levelState();
-  return L.t >= 0 ? `<button class="rank-chip" data-action="rank-open" aria-label="Mon niveau de force : ${levelName(L.t)}">${emblem(L.t, 30)}<b>${levelName(L.t)}</b></button>`
-    : `<button class="rank-chip lv-none" data-action="rank-open" aria-label="Mon niveau de force">${emblem(0, 30, 'off')}<b>Niveau</b></button>`;
+  return L.t >= 0 ? `<button class="rank-chip" data-action="rank-open" aria-label="${tr('Mon niveau de force')} : ${levelName(L.t)}">${emblem(L.t, 30)}<b>${levelName(L.t)}</b></button>`
+    : `<button class="rank-chip lv-none" data-action="rank-open" aria-label="${tr('Mon niveau de force')}">${emblem(0, 30, 'off')}<b>${tr('Niveau')}</b></button>`;
 }
 /** Carte de l'onglet Progrès › Muscles. */
 export function levelCard() {

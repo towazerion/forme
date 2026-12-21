@@ -28,5 +28,7 @@ export function tr(fr: string, vars?: Record<string, unknown>) {
   if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
   return s;
 }
+/** Faut-il le pluriel pour n ? En français à partir de 2 (0 semaine), en anglais dès que n ≠ 1 (0 weeks). */
+export const pl = (n) => (lang === 'en' ? Math.abs(n) !== 1 : Math.abs(n) >= 2);
 /** Nombre au format de la langue (1 950 ou 1,950). */
 export const nf = (n) => Number(n).toLocaleString(LOC());

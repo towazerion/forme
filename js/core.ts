@@ -2,7 +2,7 @@ import { tplReady } from './cardio.ts';
 import { cycleRedFlag, cycleWater } from './cycle.ts';
 import { mamaKcal, pregGain } from './mama.ts';
 import { advisedNutrition, cueOf, profileOf } from './plan.ts';
-import { LOC } from './i18n.ts';
+import { LOC, tr } from './i18n.ts';
 import { roundTo } from './session.ts';
 import { backupSoon } from './sync.ts';
 import { IC, ic, showSheet, toast } from './ui.ts';
@@ -19,7 +19,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.12';
+export const APP_VERSION = '0.10.13';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -989,12 +989,12 @@ export function weightStatus() {
 export function weightTxt(W) {
   if (W.gap == null) return { text: '', tone: '' };
   const g = round1(W.gap);
-  if (W.dir === 0) return Math.abs(g) <= 1 ? { text: 'stable', tone: 'good' } : { text: `${g > 0 ? '+' : ''}${bwN(g)} ${BU()} par rapport au plan`, tone: 'warn' };
+  if (W.dir === 0) return Math.abs(g) <= 1 ? { text: tr('stable'), tone: 'good' } : { text: tr('{w} par rapport au plan', { w: `${g > 0 ? '+' : ''}${bwN(g)} ${BU()}` }), tone: 'warn' };
   // v0.9.92 · objectif atteint : on le dit, en vert (plus « plus vite que prévu » en orange)
-  if (W.final && W.now != null && (W.dir < 0 ? W.now <= W.final.kg + 0.2 : W.now >= W.final.kg - 0.2)) return { text: 'objectif atteint', tone: 'good' };
+  if (W.final && W.now != null && (W.dir < 0 ? W.now <= W.final.kg + 0.2 : W.now >= W.final.kg - 0.2)) return { text: tr('objectif atteint'), tone: 'good' };
   const on = g * W.dir >= -0.2;
-  if (on) return { text: g * W.dir > 1 ? (W.dir > 0 ? 'en avance' : 'plus vite que prévu') : 'dans les temps', tone: g * W.dir > 1 && W.dir < 0 ? 'warn' : 'good' };
-  return { text: W.dir > 0 ? `${bwN(-g)} ${BU()} de retard` : `${bwN(g)} ${BU()} au-dessus du plan`, tone: 'warn' };
+  if (on) return { text: tr(g * W.dir > 1 ? (W.dir > 0 ? 'en avance' : 'plus vite que prévu') : 'dans les temps'), tone: g * W.dir > 1 && W.dir < 0 ? 'warn' : 'good' };
+  return { text: W.dir > 0 ? tr('{w} de retard', { w: `${bwN(-g)} ${BU()}` }) : tr('{w} au-dessus du plan', { w: `${bwN(g)} ${BU()}` }), tone: 'warn' };
 }
 
 /* ---------- Repas : total du jour, et statut des calories ----------
