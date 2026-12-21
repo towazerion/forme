@@ -3425,3 +3425,7 @@ body.kb .sheet-panel { max-height: calc(100dvh - var(--kb, 0px) - 24px); padding
 .faq details[open] .howto-list { animation: unfold-in .3s var(--ease) both; }
 /* v0.10.18 · Rappels : sous 360 px, heure et pesée l'une sous l'autre (sinon « Pas de rappel » est coupé) */
 @media (max-width: 359px) { .remind-grid { --cols: 1; } }
+/* v0.10.21 · Langue choisie dès l'accueil de la présentation */
+.ob-slide .ob-lang { display: flex; width: max-content; max-width: 100%; margin: 12px auto 0; }
+/* Accueil : le titre passe sous « Passer » / « Fermer » (ils se chevauchaient à 320 px) */
+.ob-step-hello .ob-slide { padding-top: 22px; }

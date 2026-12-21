@@ -1,3 +1,4 @@
+import { tr } from './i18n.ts';
 import { WHO_MIN } from './consts.ts';
 import { sumPhotoHTML } from './amis.ts';
 import { S, UI, addDays, capacityOf, dk, esc, fmtDur, fmtMin, kg, metKcalNet, nextTemplate, round1, save, tplById, uid, weightStatus, z2 } from './core.ts';
@@ -138,7 +139,7 @@ export const tplReady = (t) => !!t && (isCardio(t) || t.exercises.length > 0);
 // v0.9.89 : même calcul que la construction du programme (installation de chaque exercice, échauffement)
 export const tplDuration = (t) => (isCardio(t) ? stageMinutes(t.cardio.track, t.cardio.stage) : tplMinutes(t.exercises));
 /** « Palier 3 / 14 ». */
-export const stageLabel = (c) => `palier ${clampStage(c.track, c.stage) + 1} / ${trackOf(c.track).stages.length}`;
+export const stageLabel = (c) => tr('palier {a} / {b}', { a: clampStage(c.track, c.stage) + 1, b: trackOf(c.track).stages.length });
 
 /* ---------- Progression ----------
    Bien : le palier est validé à la 2e séance « Bien » (pas de saut trop rapide : ~10 % de plus par semaine au plus).

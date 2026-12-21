@@ -1,4 +1,4 @@
-import { tr } from './i18n.ts';
+import { LANGS, getLang, nf, pl, tr } from './i18n.ts';
 import { AFTER, TABS, TAB_ORDER } from './consts.ts';
 import { ACTIONS_AMIS, addSessionPhoto, sumPhotoFeed, sumPhotoPick } from './amis.ts';
 import { CARDIO, CARDIO_LV, CARDIO_MODES, TRACKS, cardioPlan, cardioSplit, cardioTemplate, cdGo, cdPause, cdSkip, cdStop, clampStage, finishCardio, setTrack, stageLabel, stageMinutes, stageTxt, startStage, timelineHTML, tplDuration, tplReady, trackBlocks, trackOf } from './cardio.ts';
@@ -84,54 +84,55 @@ export function manualHint(n) {
     : 'Suivi par un médecin qui te conseille moins ? Tu peux régler tes calories à la main dans Profil.';
 }
 export function obStepHTML(step, d) {
-  if (step === 'hello') return `<div class="ob-hello"><div class="ob-lumi" data-lumi>${lumi('happy', 150, 'bob')}</div></div>`;
-  if (step === 'goal') return `<div class="ob-grid">${Object.entries<any>(GOALS).map(([k, g]) => obChoice('goal', k, d.goal, `<span class="ob-ic">${ic(g.icon)}</span><b>${g.name}</b>`)).join('')}</div>
-    <p class="ob-note">${esc(GOALS[d.goal].desc)}</p>`;
+  if (step === 'hello') return `<div class="ob-hello"><div class="ob-lumi" data-lumi>${lumi('happy', 150, 'bob')}</div></div>
+    <div class="seg mini portion-mode ob-lang" role="group" aria-label="${tr('Langue')}">${LANGS.map(([v, l]) => `<button class="${getLang() === v ? 'on' : ''}" data-action="lang-set" data-l="${v}" lang="${v}">${l}</button>`).join('')}</div>`;
+  if (step === 'goal') return `<div class="ob-grid">${Object.entries<any>(GOALS).map(([k, g]) => obChoice('goal', k, d.goal, `<span class="ob-ic">${ic(g.icon)}</span><b>${tr(g.name)}</b>`)).join('')}</div>
+    <p class="ob-note">${esc(tr(GOALS[d.goal].desc))}</p>`;
   if (step === 'you') return `<div class="ob-form">
-      <input id="ob-name" maxlength="20" placeholder="Ton prénom ou pseudo" value="${esc(d.name)}" autocomplete="nickname">
-      <div class="seg mini portion-mode ob-seg" role="group" aria-label="Sexe">${[['m', 'Homme'], ['f', 'Femme'], ['x', 'Autre']].map(([v, l]) => `<button class="${d.sex === v ? 'on' : ''}" data-action="ob-set" data-k="sex" data-v="${v}">${l}</button>`).join('')}</div>
+      <input id="ob-name" maxlength="20" placeholder="${tr('Ton prénom ou pseudo')}" value="${esc(d.name)}" autocomplete="nickname">
+      <div class="seg mini portion-mode ob-seg" role="group" aria-label="${tr('Sexe')}">${[['m', 'Homme'], ['f', 'Femme'], ['x', 'Autre']].map(([v, l]) => `<button class="${d.sex === v ? 'on' : ''}" data-action="ob-set" data-k="sex" data-v="${v}">${tr(l)}</button>`).join('')}</div>
       <div class="grid3">
-        <label class="field"><span>Âge</span><input id="ob-age" type="number" inputmode="numeric" min="12" max="99" placeholder="ans" value="${d.age ?? ''}"></label>
-        <label class="field"><span>Taille</span><input id="ob-height" type="number" inputmode="numeric" min="120" max="230" placeholder="cm" value="${d.height ?? ''}"></label>
-        <label class="field"><span>Poids</span><input id="ob-weight" type="number" inputmode="decimal" step="0.1" min="30" max="250" placeholder="kg" value="${d.weight ?? ''}"></label>
+        <label class="field"><span>${tr('Âge')}</span><input id="ob-age" type="number" inputmode="numeric" min="12" max="99" placeholder="${tr('ans')}" value="${d.age ?? ''}"></label>
+        <label class="field"><span>${getLang() === 'en' ? 'Height' : 'Taille'}</span><input id="ob-height" type="number" inputmode="numeric" min="120" max="230" placeholder="cm" value="${d.height ?? ''}"></label>
+        <label class="field"><span>${tr('Poids')}</span><input id="ob-weight" type="number" inputmode="decimal" step="0.1" min="30" max="250" placeholder="kg" value="${d.weight ?? ''}"></label>
       </div>
-      <p class="ob-note">Le sexe, l'âge et la taille affinent le calcul des calories ; tu peux les laisser vides.</p>
-      ${d.sex === 'f' ? `<div class="ob-lab">Ton cycle</div>
-      <div class="chips ob-chips">${[['natural', 'Règles naturelles'], ['hormonal', 'Contraception hormonale'], ['preg', 'Enceinte'], ['post', 'Jeune maman'], ['meno', 'Ménopause'], ['off', 'Pas maintenant']].map(([v, l]) => `<button class="chip ${d.cycle === v ? 'on' : ''}" data-action="ob-set" data-k="cycle" data-v="${v}">${l}</button>`).join('')}</div>
-      ${d.cycle === 'natural' || d.cycle === 'hormonal' ? `<label class="field ob-period"><span>Début de tes dernières règles (si tu t'en souviens)</span><input id="ob-period" type="date" max="${dk()}" min="${addDays(dk(), -90)}" value="${esc(d.lastPeriod || '')}"></label>` : ''}
-      ${d.cycle === 'preg' ? `<label class="field ob-period"><span>Date prévue de l'accouchement</span><input id="ob-due" type="date" min="${dk()}" max="${addDays(dk(), 280)}" value="${esc(d.due || '')}"></label>` : ''}
-      ${d.cycle === 'post' ? `<label class="field ob-period"><span>Date de l'accouchement</span><input id="ob-birth" type="date" max="${dk()}" min="${addDays(dk(), -730)}" value="${esc(d.birth || '')}"></label>` : ''}
+      <p class="ob-note">${tr('Le sexe, l\'âge et la taille affinent le calcul des calories ; tu peux les laisser vides.')}</p>
+      ${d.sex === 'f' ? `<div class="ob-lab">${tr('Ton cycle')}</div>
+      <div class="chips ob-chips">${[['natural', 'Règles naturelles'], ['hormonal', 'Contraception hormonale'], ['preg', 'Enceinte'], ['post', 'Jeune maman'], ['meno', 'Ménopause'], ['off', 'Pas maintenant']].map(([v, l]) => `<button class="chip ${d.cycle === v ? 'on' : ''}" data-action="ob-set" data-k="cycle" data-v="${v}">${tr(l)}</button>`).join('')}</div>
+      ${d.cycle === 'natural' || d.cycle === 'hormonal' ? `<label class="field ob-period"><span>${tr('Début de tes dernières règles (si tu t\'en souviens)')}</span><input id="ob-period" type="date" max="${dk()}" min="${addDays(dk(), -90)}" value="${esc(d.lastPeriod || '')}"></label>` : ''}
+      ${d.cycle === 'preg' ? `<label class="field ob-period"><span>${tr('Date prévue de l\'accouchement')}</span><input id="ob-due" type="date" min="${dk()}" max="${addDays(dk(), 280)}" value="${esc(d.due || '')}"></label>` : ''}
+      ${d.cycle === 'post' ? `<label class="field ob-period"><span>${tr('Date de l\'accouchement')}</span><input id="ob-birth" type="date" max="${dk()}" min="${addDays(dk(), -730)}" value="${esc(d.birth || '')}"></label>` : ''}
       ${d.cycle === 'natural' ? `<div class="ob-cy-steps">
-        <div><span>Durée des règles</span><span class="ob-step"><button class="icon" data-action="ob-cy" data-k="plen" data-d="-1" aria-label="Un jour de moins">${ic('minus')}</button><b>${d.plen}<small> j</small></b><button class="icon" data-action="ob-cy" data-k="plen" data-d="1" aria-label="Un jour de plus">${ic('plus')}</button></span></div>
-        <div><span>Cycle habituel</span><span class="ob-step"><button class="icon" data-action="ob-cy" data-k="len" data-d="-1" aria-label="Un jour de moins">${ic('minus')}</button><b>${d.len}<small> j</small></b><button class="icon" data-action="ob-cy" data-k="len" data-d="1" aria-label="Un jour de plus">${ic('plus')}</button></span></div>
-      </div><p class="ob-note">Une estimation suffit : Forme apprend ensuite de tes vrais cycles.</p>` : ''}
-      <p class="ob-note">${d.cycle && d.cycle !== 'off' ? 'Forme adaptera ta séance à ton ressenti, t\'aidera pour le fer et l\'assiette, et te signalera ce qui mérite un médecin. Données de santé : elles ne quittent jamais ton téléphone.' : 'Facultatif : Forme peut tenir compte de ton cycle (séance du jour, assiette, signaux de santé). Modifiable dans Profil.'}</p>` : ''}</div>`;
-  if (step === 'level') return `<div class="ob-list">${Object.entries<any>(LEVELS).map(([k, l]) => obChoice('level', k, d.level, `<span class="grow"><b>${l.name}</b><small>${l.sub}</small></span>`)).join('')}</div>`;
+        <div><span>${tr('Durée des règles')}</span><span class="ob-step"><button class="icon" data-action="ob-cy" data-k="plen" data-d="-1" aria-label="${tr('Un jour de moins')}">${ic('minus')}</button><b>${d.plen}<small> ${tr('j')}</small></b><button class="icon" data-action="ob-cy" data-k="plen" data-d="1" aria-label="${tr('Un jour de plus')}">${ic('plus')}</button></span></div>
+        <div><span>${tr('Cycle habituel')}</span><span class="ob-step"><button class="icon" data-action="ob-cy" data-k="len" data-d="-1" aria-label="${tr('Un jour de moins')}">${ic('minus')}</button><b>${d.len}<small> ${tr('j')}</small></b><button class="icon" data-action="ob-cy" data-k="len" data-d="1" aria-label="${tr('Un jour de plus')}">${ic('plus')}</button></span></div>
+      </div><p class="ob-note">${tr('Une estimation suffit : Forme apprend ensuite de tes vrais cycles.')}</p>` : ''}
+      <p class="ob-note">${tr(d.cycle && d.cycle !== 'off' ? 'Forme adaptera ta séance à ton ressenti, t\'aidera pour le fer et l\'assiette, et te signalera ce qui mérite un médecin. Données de santé : elles ne quittent jamais ton téléphone.' : 'Facultatif : Forme peut tenir compte de ton cycle (séance du jour, assiette, signaux de santé). Modifiable dans Profil.')}</p>` : ''}</div>`;
+  if (step === 'level') return `<div class="ob-list">${Object.entries<any>(LEVELS).map(([k, l]) => obChoice('level', k, d.level, `<span class="grow"><b>${tr(l.name)}</b><small>${tr(l.sub)}</small></span>`)).join('')}</div>`;
   if (step === 'equip') return equipPickHTML(d, 'ob-place', 'ob-have');   // v0.10.4 : le lieu, puis ce qu'on a
   if (step === 'cardio') {
     const mode = obCardio(d), act = CARDIO[d.cardioAct] ? d.cardioAct : 'walk', pf = obProfile(d);
     const plan = cardioPlan(pf), gentle = capacityOf(pf).gentle;
     return `<div class="ob-form">
-      <div class="ob-list compact">${Object.entries<any>(CARDIO_MODES).map(([k, m]) => obChoice('cardio', k, mode, `<span class="grow"><b>${m.name}</b><small>${m.sub}</small></span>`)).join('')}</div>
-      ${mode === 'none' ? '<p class="ob-note">Tu pourras en ajouter plus tard : Profil › Programme › Nouvelle séance › Cardio.</p>' : `
-      <div class="ob-lab">Ton activité</div>
-      <div class="ob-acts">${Object.entries<any>(CARDIO).map(([k, a]) => `<button class="ob-act ${act === k ? 'on' : ''}" data-action="ob-set" data-k="cardioAct" data-v="${k}">${ic(a.icon)}<b>${esc(a.name)}</b><small>${esc(a.sub)}</small></button>`).join('')}</div>
-      <div class="ob-lab">Ta forme en cardio</div>
-      <div class="ob-list compact">${CARDIO_LV.map((l, i) => obChoice('cardioLv', String(i), String(d.cardioLv ?? 0), `<span class="grow"><b>${l.name}</b><small>${l.sub}</small></span>`)).join('')}</div>
-      ${mode === 'add' ? `<div class="ob-lab">Séances de cardio par semaine</div><div class="chips ob-chips">${[1, 2].map((n) => `<button class="chip ${(d.cardioDays || 1) === n ? 'on' : ''}" data-action="ob-set" data-k="cardioDays" data-v="${n}">${n}</button>`).join('')}</div>` : ''}
-      <p class="ob-note">${plan.length ? `${plan.map((c) => `${esc(trackOf(c.track).name)} (${stageMinutes(c.track, c.stage)} min)`).join(' · ')}. ` : ''}La durée monte palier par palier, à ton rythme : tu dis si c'était facile ou trop dur.${CARDIO[act].machine ? ' Il faut la machine : à la salle, ou chez toi.' : ''}${CARDIO[act].impact && gentle ? ' Sport à impact : on commence tout doucement.' : ''}</p>`}
+      <div class="ob-list compact">${Object.entries<any>(CARDIO_MODES).map(([k, m]) => obChoice('cardio', k, mode, `<span class="grow"><b>${tr(m.name)}</b><small>${tr(m.sub)}</small></span>`)).join('')}</div>
+      ${mode === 'none' ? `<p class="ob-note">${tr('Tu pourras en ajouter plus tard : Profil › Programme › Nouvelle séance › Cardio.')}</p>` : `
+      <div class="ob-lab">${tr('Ton activité')}</div>
+      <div class="ob-acts">${Object.entries<any>(CARDIO).map(([k, a]) => `<button class="ob-act ${act === k ? 'on' : ''}" data-action="ob-set" data-k="cardioAct" data-v="${k}">${ic(a.icon)}<b>${esc(tr(a.name))}</b><small>${esc(tr(a.sub))}</small></button>`).join('')}</div>
+      <div class="ob-lab">${tr('Ta forme en cardio')}</div>
+      <div class="ob-list compact">${CARDIO_LV.map((l, i) => obChoice('cardioLv', String(i), String(d.cardioLv ?? 0), `<span class="grow"><b>${tr(l.name)}</b><small>${tr(l.sub)}</small></span>`)).join('')}</div>
+      ${mode === 'add' ? `<div class="ob-lab">${tr('Séances de cardio par semaine')}</div><div class="chips ob-chips">${[1, 2].map((n) => `<button class="chip ${(d.cardioDays || 1) === n ? 'on' : ''}" data-action="ob-set" data-k="cardioDays" data-v="${n}">${n}</button>`).join('')}</div>` : ''}
+      <p class="ob-note">${plan.length ? `${plan.map((c) => `${esc(tr(trackOf(c.track).name))} (${stageMinutes(c.track, c.stage)} min)`).join(' · ')}. ` : ''}${tr('La durée monte palier par palier, à ton rythme : tu dis si c\'était facile ou trop dur.')}${CARDIO[act].machine ? ' ' + tr('Il faut la machine : à la salle, ou chez toi.') : ''}${CARDIO[act].impact && gentle ? ' ' + tr('Sport à impact : on commence tout doucement.') : ''}</p>`}
     </div>`;
   }
   if (step === 'rhythm') {
     const mode = obCardio(d), sp = cardioSplit(obProfile(d));
     return `<div class="ob-form">
-      <div class="ob-lab">${mode === 'main' ? 'Séances par semaine (cardio et renfo)' : mode === 'add' ? 'Séances de muscu par semaine' : 'Séances par semaine'}</div><div class="chips ob-chips">${[2, 3, 4, 5, 6].map((n) => `<button class="chip ${d.days === n ? 'on' : ''}" data-action="ob-set" data-k="days" data-v="${n}">${n}</button>`).join('')}</div>
-      <div class="ob-lab">Temps par séance</div><div class="chips ob-chips">${[30, 45, 60, 75].map((n) => `<button class="chip ${d.minutes === n ? 'on' : ''}" data-action="ob-set" data-k="minutes" data-v="${n}">${n} min</button>`).join('')}</div>
-      <p class="ob-note">${mode === 'main' ? `${sp.cardio} séance${sp.cardio > 1 ? 's' : ''} de cardio${sp.renfo ? ` et ${sp.renfo} de renforcement (30 min, tout le corps) pour garder ton muscle` : ''}.`
-        : `${d.days <= 3 ? 'Des séances complètes : tout le corps à chaque fois.' : d.days === 4 ? 'Haut et bas du corps en alternance.' : d.days === 5 ? 'Haut, bas, puis pousser, tirer, jambes.' : 'Pousser, tirer, jambes, deux fois.'}${mode === 'add' ? ` Plus ${sp.cardio} séance${sp.cardio > 1 ? 's' : ''} de cardio : ${d.days + sp.cardio} par semaine en tout.` : ''}`}${mode !== 'none' ? ' Le temps par séance limite aussi la durée du cardio.' : ''}</p>
-      <div class="ob-lab">Ta journée, hors sport</div>
-      <div class="ob-list compact">${Object.entries<any>(DAILY).map(([k, l]) => obChoice('daily', k, d.daily, `<span class="grow"><b>${l.name}</b><small>${l.sub}</small></span>`)).join('')}</div>
-      <p class="ob-note">Tes autres sports (foot, course, vélo…) se notent le jour même dans Nutrition : ils s'ajoutent à tes calories de ce jour-là.</p></div>`;
+      <div class="ob-lab">${tr(mode === 'main' ? 'Séances par semaine (cardio et renfo)' : mode === 'add' ? 'Séances de muscu par semaine' : 'Séances par semaine')}</div><div class="chips ob-chips">${[2, 3, 4, 5, 6].map((n) => `<button class="chip ${d.days === n ? 'on' : ''}" data-action="ob-set" data-k="days" data-v="${n}">${n}</button>`).join('')}</div>
+      <div class="ob-lab">${tr('Temps par séance')}</div><div class="chips ob-chips">${[30, 45, 60, 75].map((n) => `<button class="chip ${d.minutes === n ? 'on' : ''}" data-action="ob-set" data-k="minutes" data-v="${n}">${n} min</button>`).join('')}</div>
+      <p class="ob-note">${mode === 'main' ? (sp.renfo ? tr(pl(sp.cardio) ? '{n} séances de cardio et {r} de renforcement (30 min, tout le corps) pour garder ton muscle.' : '{n} séance de cardio et {r} de renforcement (30 min, tout le corps) pour garder ton muscle.', { n: sp.cardio, r: sp.renfo }) : tr(pl(sp.cardio) ? '{n} séances de cardio.' : '{n} séance de cardio.', { n: sp.cardio }))
+        : `${tr(d.days <= 3 ? 'Des séances complètes : tout le corps à chaque fois.' : d.days === 4 ? 'Haut et bas du corps en alternance.' : d.days === 5 ? 'Haut, bas, puis pousser, tirer, jambes.' : 'Pousser, tirer, jambes, deux fois.')}${mode === 'add' ? ' ' + tr(pl(sp.cardio) ? 'Plus {n} séances de cardio : {t} par semaine en tout.' : 'Plus {n} séance de cardio : {t} par semaine en tout.', { n: sp.cardio, t: d.days + sp.cardio }) : ''}`}${mode !== 'none' ? ' ' + tr('Le temps par séance limite aussi la durée du cardio.') : ''}</p>
+      <div class="ob-lab">${tr('Ta journée, hors sport')}</div>
+      <div class="ob-list compact">${Object.entries<any>(DAILY).map(([k, l]) => obChoice('daily', k, d.daily, `<span class="grow"><b>${tr(l.name)}</b><small>${tr(l.sub)}</small></span>`)).join('')}</div>
+      <p class="ob-note">${tr('Tes autres sports (foot, course, vélo…) se notent le jour même dans Nutrition : ils s\'ajoutent à tes calories de ce jour-là.')}</p></div>`;
   }
   // plan : le récap de ce qui sera créé
   const pf = obProfile(d), w = d.weight;
@@ -152,22 +153,22 @@ export function obStepHTML(step, d) {
       <span class="ob-manual">${manualHint(n)}</span></span></p>`
     : `<p class="ob-limit warn">${ic('info')}<span>${n.dir < 0 ? '<b>Déficit plus fort que conseillé.</b> Faim, fatigue et perte de muscle deviennent plus probables : à tenir sur une courte période.' : '<b>Surplus plus fort que conseillé.</b> Tu prendras davantage de gras avec le muscle.'}</span></p>`;
   return `<div class="ob-plan">
-    <div class="ob-sec"><div class="ob-lab">${tpls.length} séances par semaine · ${esc(EQUIPS[d.equip].name.toLowerCase())}</div>
-      ${tpls.map((t, i) => (t.cardio ? `<button class="ob-tpl ${d.openTpl === i ? 'open' : ''}" data-action="ob-tpl" data-i="${i}" aria-expanded="${d.openTpl === i}"><span class="grow"><b>${esc(t.name)}</b><small>cardio · ${stageLabel(t.cardio)} · ${tplDuration(t)} min</small></span><span class="mrow"><span class="cd-ic sm">${ic(CARDIO[trackOf(t.cardio.track).act].icon)}</span></span>${ic('chevR', 'chev')}</button>
+    <div class="ob-sec"><div class="ob-lab">${tr('{n} séances par semaine', { n: tpls.length })} · ${esc(tr(EQUIPS[d.equip].name).toLowerCase())}</div>
+      ${tpls.map((t, i) => (t.cardio ? `<button class="ob-tpl ${d.openTpl === i ? 'open' : ''}" data-action="ob-tpl" data-i="${i}" aria-expanded="${d.openTpl === i}"><span class="grow"><b>${esc(tr(t.name))}</b><small>${tr('cardio')} · ${stageLabel(t.cardio)} · ${tplDuration(t)} min</small></span><span class="mrow"><span class="cd-ic sm">${ic(CARDIO[trackOf(t.cardio.track).act].icon)}</span></span>${ic('chevR', 'chev')}</button>
         ${d.openTpl === i ? `<div class="ob-exs"><div><span class="grow">${esc(stageTxt(t.cardio.track, t.cardio.stage))}</span></div>${timelineHTML(trackBlocks(t.cardio.track, t.cardio.stage))}</div>` : ''}`
-        : `<button class="ob-tpl ${d.openTpl === i ? 'open' : ''}" data-action="ob-tpl" data-i="${i}" aria-expanded="${d.openTpl === i}"><span class="grow"><b>${esc(t.name)}</b><small>${t.exercises.length} exercices · ~${tplMinutes(t.exercises)} min</small></span><span class="mrow">${[...new Set<any>(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))].slice(0, 4).map((gr) => muscleBadge(gr, 22)).join('')}</span>${ic('chevR', 'chev')}</button>
+        : `<button class="ob-tpl ${d.openTpl === i ? 'open' : ''}" data-action="ob-tpl" data-i="${i}" aria-expanded="${d.openTpl === i}"><span class="grow"><b>${esc(t.name)}</b><small>${tr(pl(t.exercises.length) ? '{n} exercices' : '{n} exercice', { n: t.exercises.length })} · ~${tplMinutes(t.exercises)} min</small></span><span class="mrow">${[...new Set<any>(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))].slice(0, 4).map((gr) => muscleBadge(gr, 22)).join('')}</span>${ic('chevR', 'chev')}</button>
         ${d.openTpl === i ? `<div class="ob-exs">${t.exercises.map((x) => `<div><span class="grow">${esc(x.name)}</span><b>${x.sets} × ${x.min === x.max ? x.reps : `${x.min}-${x.max}`}${x.bw ? '' : ' <small>kg</small>'}</b></div>`).join('')}</div>` : ''}`)).join('')}
-      ${tpls.some((t) => !t.cardio) ? `<p class="ob-note">${esc(LEVELS[d.level].name)} : ${d.level === 'adv' ? '3 à 4 séries, barres et haltères d\'abord' : d.level === 'mid' ? '3 séries' : d.equip === 'gym' ? '2 à 3 séries, machines et mouvements simples' : '2 à 3 séries, mouvements simples'} · ${tpls.find((t) => !t.cardio).exercises.length} exercices par séance${d.goal === 'strength' ? ' · force : séries courtes et longs repos sur les gros mouvements' : ''}. Touche une séance pour la voir.</p>` : '<p class="ob-note">Touche une séance pour la voir.</p>'}</div>
-    ${mamaOb ? `<div class="ob-sec"><div class="ob-lab">Nutrition</div><p class="ob-note">${d.cycle === 'preg' ? 'Pendant la grossesse, pas de perte de poids : tes calories suivent ton entretien, plus le supplément de chaque trimestre.' : 'Après la naissance, pas de déficit tant que tu n\'as pas le feu vert de ton médecin (et pendant l\'allaitement, des calories en plus).'} Ton objectif de poids pourra se fixer plus tard dans Profil.</p></div>`
-    : n ? `<div class="ob-sec"><div class="ob-lab">Nutrition · ${esc(g.short.toLowerCase())}</div>
-      <div class="ob-tiles"><div class="ob-kcal ${n.zone}${bump ? ' bump' : ''}"><b>${n.zone === 'max' ? ic('lock') : ''}${n.kcal.toLocaleString('fr-FR')}</b><small>kcal / jour</small></div><div><b>${n.protein} g</b><small>protéines</small></div><div><b>${n.tdee.toLocaleString('fr-FR')}</b><small>dépense estimée</small></div></div>
+      ${tpls.some((t) => !t.cardio) ? `<p class="ob-note">${tr('{x} : {y}', { x: esc(tr(LEVELS[d.level].name)), y: tr(d.level === 'adv' ? '3 à 4 séries, barres et haltères d\'abord' : d.level === 'mid' ? '3 séries' : d.equip === 'gym' ? '2 à 3 séries, machines et mouvements simples' : '2 à 3 séries, mouvements simples') })} · ${tr('{n} exercices par séance', { n: tpls.find((t) => !t.cardio).exercises.length })}${d.goal === 'strength' ? ' · ' + tr('force : séries courtes et longs repos sur les gros mouvements') : ''}. ${tr('Touche une séance pour la voir.')}</p>` : `<p class="ob-note">${tr('Touche une séance pour la voir.')}</p>`}</div>
+    ${mamaOb ? `<div class="ob-sec"><div class="ob-lab">${tr('Nutrition')}</div><p class="ob-note">${tr(d.cycle === 'preg' ? 'Pendant la grossesse, pas de perte de poids : tes calories suivent ton entretien, plus le supplément de chaque trimestre.' : 'Après la naissance, pas de déficit tant que tu n\'as pas le feu vert de ton médecin (et pendant l\'allaitement, des calories en plus).')} ${tr('Ton objectif de poids pourra se fixer plus tard dans Profil.')}</p></div>`
+    : n ? `<div class="ob-sec"><div class="ob-lab">${tr('Nutrition')} · ${esc(tr(g.short).toLowerCase())}</div>
+      <div class="ob-tiles"><div class="ob-kcal ${n.zone}${bump ? ' bump' : ''}"><b>${n.zone === 'max' ? ic('lock') : ''}${nf(n.kcal)}</b><small>${tr('kcal / jour')}</small></div><div><b>${n.protein} g</b><small>${tr('protéines')}</small></div><div><b>${nf(n.tdee)}</b><small>${tr('dépense estimée')}</small></div></div>
       ${n.recompAsk ? recompChoiceHTML(n, 'ob-bulk') : limTxt}<p class="ob-note">${kcalWhy(n, g)}</p></div>
-    ${n.recomp ? '' : `<div class="ob-sec"><div class="ob-lab">Objectif de poids</div>
+    ${n.recomp ? '' : `<div class="ob-sec"><div class="ob-lab">${tr('Objectif de poids')}</div>
       <div class="ob-goal"><span class="ob-kg">${kg(w)}<small>kg</small></span><span class="ob-arrow">${ic('chevR')}</span>
-        <span class="ob-step"><button class="icon ${stuck(-0.5) ? 'at-limit' : ''}${bump === -1 ? ' bump' : ''}" data-action="ob-goalkg" data-d="-0.5" aria-label="Moins">${ic('minus')}</button><b>${kg(d.goalKg)}<small>kg</small></b><button class="icon ${stuck(0.5) ? 'at-limit' : ''}${bump === 1 ? ' bump' : ''}" data-action="ob-goalkg" data-d="0.5" aria-label="Plus">${ic('plus')}</button></span></div>
-      <div class="chips ob-chips center">${[3, 6, 9, 12].map((m) => `<button class="chip ${d.months === m ? 'on' : ''}" data-action="ob-set" data-k="months" data-v="${m}">${m} mois</button>`).join('')}</div>
-      <p class="ob-note">${g.dir === 0 ? 'Rester autour de ce poids.' : `${rate > 0 ? '+' : ''}${kg(rate)} kg par mois${Math.abs(rate) > Math.abs(wg.rate) + 0.05 ? (g.dir < 0 ? ' : plus vite que conseillé, tu risques de perdre du muscle' : ' : plus vite que conseillé, tu prendras aussi du gras') : g.dir < 0 ? ' : un rythme qui préserve le muscle' : n?.recompAsk ? '' : ' : un rythme qui limite le gras'}. Arrivée vers le ${fmtDate(end, { day: 'numeric', month: 'long' })}. Les calories suivent ce rythme.`}</p></div>`}`
-    : '<p class="ob-note">Sans ton poids, je garde les calories actuelles : tu pourras les régler dans Profil.</p>'}
+        <span class="ob-step"><button class="icon ${stuck(-0.5) ? 'at-limit' : ''}${bump === -1 ? ' bump' : ''}" data-action="ob-goalkg" data-d="-0.5" aria-label="${tr('Moins')}">${ic('minus')}</button><b>${kg(d.goalKg)}<small>kg</small></b><button class="icon ${stuck(0.5) ? 'at-limit' : ''}${bump === 1 ? ' bump' : ''}" data-action="ob-goalkg" data-d="0.5" aria-label="${tr('Plus')}">${ic('plus')}</button></span></div>
+      <div class="chips ob-chips center">${[3, 6, 9, 12].map((m) => `<button class="chip ${d.months === m ? 'on' : ''}" data-action="ob-set" data-k="months" data-v="${m}">${tr('{n} mois', { n: m })}</button>`).join('')}</div>
+      <p class="ob-note">${g.dir === 0 ? tr('Rester autour de ce poids.') : `${tr('{r} kg par mois', { r: `${rate > 0 ? '+' : ''}${kg(rate)}` })}${Math.abs(rate) > Math.abs(wg.rate) + 0.05 ? tr(g.dir < 0 ? ' : plus vite que conseillé, tu risques de perdre du muscle' : ' : plus vite que conseillé, tu prendras aussi du gras') : g.dir < 0 ? tr(' : un rythme qui préserve le muscle') : n?.recompAsk ? '' : tr(' : un rythme qui limite le gras')}. ${tr('Arrivée vers le {d}.', { d: fmtDate(end, { day: 'numeric', month: 'long' }) })} ${tr('Les calories suivent ce rythme.')}`}</p></div>`}`
+    : `<p class="ob-note">${tr('Sans ton poids, je garde les calories actuelles : tu pourras les régler dans Profil.')}</p>`}
   </div>`;
 }
 export function obRead(d) {
@@ -190,18 +191,18 @@ export function renderOnboard(soft = false) {
   if (!el) { el = document.createElement('div'); el.id = 'onboard'; el.className = 'onboard'; document.body.appendChild(el); UI.ob = UI.ob || 0; }
   UI.obP = UI.obP || obDraft();
   const k = UI.ob || 0, step = OB_STEPS[k], last = k === OB_STEPS.length - 1, d = UI.obP;
-  const title = { hello: 'Bienvenue sur Forme', goal: 'Ton objectif', you: 'Toi', level: 'Ton niveau', equip: 'Ton matériel', cardio: 'Le cardio', rhythm: 'Ton rythme', plan: 'Ton plan' }[step];
+  const title = tr({ hello: 'Bienvenue sur Forme', goal: 'Ton objectif', you: 'Toi', level: 'Ton niveau', equip: 'Ton matériel', cardio: 'Le cardio', rhythm: 'Ton rythme', plan: 'Ton plan' }[step]);
   el.innerHTML = `<div class="ob-card card ob-step-${step}" role="dialog" aria-modal="true" aria-labelledby="ob-title">
-    ${k > (cloudOn() ? 1 : 0) ? `<button class="plain ob-back" data-action="ob-back">${ic('chevL')}Retour</button>` : ''}
-    ${(step === 'hello' || (k === 1 && !S.onboarded)) && !UI.obOpen ? '<button class="plain ob-skip" data-action="ob-skip">Passer</button>' : UI.obOpen ? '<button class="plain ob-skip" data-action="ob-close">Fermer</button>' : ''}
+    ${k > (cloudOn() ? 1 : 0) ? `<button class="plain ob-back" data-action="ob-back">${ic('chevL')}${tr('Retour')}</button>` : ''}
+    ${(step === 'hello' || (k === 1 && !S.onboarded)) && !UI.obOpen ? `<button class="plain ob-skip" data-action="ob-skip">${tr('Passer')}</button>` : UI.obOpen ? `<button class="plain ob-skip" data-action="ob-close">${tr('Fermer')}</button>` : ''}
     <div class="ob-slide" key="${k}">
-      ${step !== 'hello' ? `<div class="ob-say">${lumi(step === 'plan' ? 'cheer' : step === 'goal' ? 'think' : 'happy', 56)}<p>${esc(obSay[step])}</p></div>` : ''}
-      <h2 class="ob-title" id="ob-title">${step === 'hello' ? 'Salut, moi c\'est Lumi' : title}</h2>
-      ${step === 'hello' ? `<p class="ob-text">${esc(obSay.hello)}</p>` : ''}
+      ${step !== 'hello' ? `<div class="ob-say">${lumi(step === 'plan' ? 'cheer' : step === 'goal' ? 'think' : 'happy', 56)}<p>${esc(tr(obSay[step]))}</p></div>` : ''}
+      <h2 class="ob-title" id="ob-title">${step === 'hello' ? tr('Salut, moi c\'est Lumi') : title}</h2>
+      ${step === 'hello' ? `<p class="ob-text">${esc(tr(obSay.hello))}</p>` : ''}
       ${obStepHTML(step, d)}
     </div>
     <div class="ob-dots">${OB_STEPS.slice(1).map((_, i) => `<i class="${i + 1 === k ? 'on' : i + 1 < k ? 'done' : ''}"></i>`).join('')}</div>
-    <button class="primary block big" data-action="${last ? 'ob-end' : 'ob-next'}">${step === 'hello' ? 'On y va' : last ? 'C\'est parti' : 'Suivant'}</button>
+    <button class="primary block big" data-action="${last ? 'ob-end' : 'ob-next'}">${tr(step === 'hello' ? 'On y va' : last ? 'C\'est parti' : 'Suivant')}</button>
   </div>`;
   if (soft) { const card = el.querySelector('.ob-card'); card.classList.add('ob-soft'); card.scrollTop = keepScroll; }
   if (step === 'hello') mountLumi(el);
@@ -401,6 +402,7 @@ export const ACTIONS = {
   'lang-set': (b) => {
     if ((S.settings.lang || 'fr') === b.dataset.l) return;
     S.settings.lang = b.dataset.l === 'en' ? 'en' : 'fr'; save(); buzz(8); render();   // render() applique la langue et refait les onglets
+    if ($('#onboard')) renderOnboard(true);   // v0.10.21 : choisie dès l'accueil de la présentation
   },
   theme: (b) => {
     if (S.settings.theme === b.dataset.t) return;
