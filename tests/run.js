@@ -3378,6 +3378,26 @@ test('graphiques de force (v0.10.114) : charge déjà dans l\'unité choisie (pa
   expect([/conv: fromKg/.test(src), /filter\(\(r\) => r\.w > 0\)\.map\(\(r\) => r\.name\)/.test(src)], [false, true]);
   expect(/100\slb/.test(T.chartLabel({ title: 'F', unit: 'lb', labels: ['1/1'], series: [{ data: [100] }] })), true);
 });
+test('refaire son programme (v0.10.115) : poids du corps et rattrapage gardés, « prendre du poids » gardé, remplaçants à la portée', () => {
+  const keepT = T.S.templates, keepP = T.S.settings.profile, keepL = T.S.library;
+  const p = { ...T.defaultProfile(), goal: 'muscle', sex: 'm', age: 30, height: 178, level: 'new', equip: 'bw', days: 3, minutes: 45, bulk: true };
+  T.applyPlan(p, 80, null, 6);
+  expect(T.S.settings.profile.bulk, true, 'bulk :');
+  const x = T.S.templates.flatMap((t) => t.exercises || []).find((e) => e.bw && e.w == null);
+  expect(!!x, true, 'un exercice au poids du corps sans charge :');
+  {
+    Object.assign(x, { reps: 22, min: 20, max: 24 });
+    T.applyPlan({ ...p, bulk: undefined }, 80, null, 6);
+    const y = T.S.templates.flatMap((t) => t.exercises || []).find((e) => T.norm(e.name) === T.norm(x.name));
+    expect([y?.min, y?.max, T.S.settings.profile.bulk], [20, 24, true], x.name + ' :');
+  }
+  // 70 ans, passage au poids du corps : pas d'exercice dur pour les articulations
+  T.applyPlan({ ...p, age: 70, equip: 'gym' }, 80, null, 6);
+  T.setEquip({ equip: 'bw' });
+  const names = T.S.templates.flatMap((t) => t.exercises || []).map((e) => e.name);
+  expect(names.filter((n) => /Squat sauté|Nordic|Pompes piquées/.test(n)), []);
+  T.S.templates = keepT; T.S.settings.profile = keepP; T.S.library = keepL;
+});
 test('repas (v0.10.110) : annuler une suppression ne fait rien perdre, protéines inconnues copiées, valeurs bornées', () => {
   const src = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8');
   expect([/now\.splice\(Math\.min\(i, now\.length\), 0, gone\)/.test(src), /m: m\.m, pu: m\.pu \}\)\)\);   \/\/ v0\.10\.110/.test(src),

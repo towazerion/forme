@@ -514,7 +514,7 @@ export function suggestWeight(name, p = profileOf(), bodyweight = weightStatus()
 export function applyPlan(p, weight, goalKg, months, { keepProgram = false } = {}) {
   const k = dk();
   const prev = S.settings.profile || {};
-  S.settings.profile = { goal: p.goal, sex: p.sex, age: p.age, ageAt: p.age !== ageNow(prev) || !(prev.ageAt || prev.builtAt) ? k : prev.ageAt || prev.builtAt, height: p.height, level: p.level, equip: p.equip, ...(p.bands != null ? { bands: !!p.bands } : {}), days: p.days, minutes: p.minutes, daily: p.daily || 'sit',
+  S.settings.profile = { goal: p.goal, sex: p.sex, age: p.age, ageAt: p.age !== ageNow(prev) || !(prev.ageAt || prev.builtAt) ? k : prev.ageAt || prev.builtAt, height: p.height, level: p.level, equip: p.equip, ...(p.bands != null ? { bands: !!p.bands } : {}), ...(p.bulk != null ? { bulk: !!p.bulk } : prev.bulk != null ? { bulk: prev.bulk } : {}), /* v0.10.115 : « prendre du poids quand même » gardé */ days: p.days, minutes: p.minutes, daily: p.daily || 'sit',
     cardio: p.cardio || 'none', cardioAct: p.cardioAct || 'walk', cardioLv: p.cardioLv ?? 0, cardioDays: p.cardioDays || 1, builtAt: k,
     // date du dernier changement de niveau (le passage automatique attend 8 semaines après)
     levelSince: S.settings.profile?.level && S.settings.profile.level !== p.level ? k : S.settings.profile?.levelSince };
@@ -541,11 +541,14 @@ export function applyPlan(p, weight, goalKg, months, { keepProgram = false } = {
     // même force estimée, au nombre de reps visé ; le poids du corps garde sa fourchette (elle a progressé)
     for (const t of next) t.exercises = t.exercises.map((x) => {
       const o = known.get(norm(x.name));
-      if (!o || o.w == null) return x;
-      if (x.bw || o.w <= 0) return { ...x, w: o.w, reps: o.reps, min: o.min, max: o.max, fails: o.fails || 0 };
+      // v0.10.115 : un exercice au poids du corps sans charge (w vide) garde aussi sa fourchette (elle a progressé) ;
+      // et la charge d'avant une coupure (pre) reste à rattraper
+      if (!o || (o.w == null && !o.bw)) return x;
+      const pre = o.pre ? { pre: o.pre } : {};
+      if (x.bw || o.w == null || o.w <= 0) return { ...x, w: o.w ?? x.w, reps: o.reps ?? x.reps, min: o.min ?? x.min, max: o.max ?? x.max, fails: o.fails || 0, ...pre };
       const reps = Math.min(x.max, Math.max(x.min, o.reps)), inc = x.inc || 2.5;
       const w = reps === o.reps ? o.w : Math.max(inc, roundTo((o.w * (1 + Math.min(12, o.reps) / 30)) / (1 + Math.min(12, reps) / 30), inc));
-      return { ...x, w, reps, fails: 0 };
+      return { ...x, w, reps, fails: 0, ...(reps === o.reps ? pre : {}) };
     });
     // parcours cardio déjà commencés : on garde le palier atteint (s'il est plus loin)
     const was = new Map<any, any>(S.templates.filter((t) => t.cardio).map((t) => [t.cardio.track, t.cardio]));
@@ -613,6 +616,14 @@ export function levelUpApply(today = dk()) {
 /** v0.10.4 · Changer de lieu ou de matériel (Profil › Mon plan) : les exercices du programme qui demandent un matériel
     qu'on n'a plus sont remplacés (même muscle, même mouvement de préférence). Du matériel en plus n'ajoute rien tout seul :
     « Refaire mon programme » s'en sert. Rend { n: remplacés, more: du matériel a été ajouté }. */
+/** v0.10.115 · remplaçant pour un changement de matériel : permis, pas déjà dans la séance, même mouvement de préférence,
+    et à la portée du niveau et de l'âge (comme à la création du programme) quand il en existe un. */
+function altFor(g, pattern, allow, taken) {
+  const all = CATALOG[g].filter((a) => allow.includes(a[5]) && !taken.has(norm(a[0])));
+  const { cap, gentle } = capacityOf(profileOf());
+  const fit = all.filter((a) => lvOf(a) <= cap && !(gentle && JOINT.has(a[0])));
+  return (fit.length ? fit : all).sort((a, b) => +(b[6] === pattern) - +(a[6] === pattern) || lvOf(a) - lvOf(b))[0]?.[0];
+}
 export function setEquip(next, dry = false) {
   const pr = S.settings.profile || (S.settings.profile = {} as any), before = equipSet(profileOf(), true);
   const allow = equipSet({ ...profileOf(), ...next }, true), more = [...allow].some((c) => !before.includes(c));
@@ -624,7 +635,7 @@ export function setEquip(next, dry = false) {
     for (const x of t.exercises) {
       const c = catalogOf(x.name), g = groupOf(x.name);
       if (!c?.equip || allow.includes(c.equip) || !g) continue;
-      const alt = CATALOG[g].filter((a) => allow.includes(a[5]) && !taken.has(norm(a[0]))).sort((a, b) => +(b[6] === c.pattern) - +(a[6] === c.pattern))[0]?.[0];
+      const alt = altFor(g, c.pattern, allow, taken);
       if (!alt) continue;
       taken.add(norm(alt));
       swaps.push([x, alt]);
@@ -655,7 +666,7 @@ export function setBands(on) {
         const c = catalogOf(x.name), g = groupOf(x.name);
         if (c?.equip !== 'e' || !g) continue;
         const taken = new Set<any>(t.exercises.map((y) => norm(y.name)));
-        const alt = CATALOG[g].filter((a) => allow.includes(a[5]) && !taken.has(norm(a[0]))).sort((a, b) => +(b[6] === c.pattern) - +(a[6] === c.pattern))[0]?.[0];
+        const alt = altFor(g, c.pattern, allow, taken);
         if (!alt) continue;
         const st = exerciseSetup(alt);
         Object.assign(x, { name: alt, w: st.w, reps: st.reps, min: st.min, max: st.max, inc: st.inc, fails: st.fails, note: cueOf(alt) });
