@@ -2,11 +2,11 @@ import { VIEWS } from './consts.ts';
 import { avatar } from './amis.ts';
 import { CARDIO, editCardioView, stageLabel, tplDuration, trackOf } from './cardio.ts';
 import { cloudOn, cloudState, cloudUser } from './cloud.ts';
-import { APP_VERSION, BU, DAYS, S, U, UI, bwN, equipPickHTML, esc, fmtDate, groupOf, kg, muscleBadge, tplById, z2 } from './core.ts';
+import { APP_VERSION, BU, S, U, UI, bwN, equipPickHTML, esc, fmtDate, groupOf, kg, muscleBadge, tplById, z2 } from './core.ts';
 import { cycleSettingsHTML, cycleSummary } from './cycle.ts';
 import { accountHTML, accountSummary, agoTxt, syncLine } from './friends.ts';
 import { fxOn } from './fx.ts';
-import { LANGS, getLang, tr } from './i18n.ts';
+import { LANGS, LOC, getLang, nf, pl, tr } from './i18n.ts';
 import { levelRow } from './level.ts';
 import { PZ_PHASES, periodAt, periodDone } from './period.ts';
 import { DAILY, GOALS, LEVELS, advisedNutrition, kcalWhy, levelUpState, profileOf, recompChoiceHTML } from './plan.ts';
@@ -28,7 +28,7 @@ VIEWS.settings = () => {
   const plan = [...st.plan].sort((x, y) => x.date.localeCompare(y.date));
   // réglages rangés par thème, repliés : on n'ouvre que celui dont on a besoin
   const group = (k, icon, title, summary, body) => { const open = UI.setOpen === k; return `<div class="set-g ${open ? 'open' : ''}">
-    <button class="set-h" data-action="set-open" data-k="${k}" aria-expanded="${open}">${ic(icon)}<span class="grow"><b>${title}</b><small>${summary}</small></span>${ic('chevR', 'chev')}</button>
+    <button class="set-h" data-action="set-open" data-k="${k}" aria-expanded="${open}">${ic(icon)}<span class="grow"><b>${tr(title)}</b><small>${summary}</small></span>${ic('chevR', 'chev')}</button>
     ${open ? `<div class="set-b">${body}</div>` : ''}</div>`; };
   const pf = profileOf(), G = GOALS[pf.goal] || GOALS.muscle;
   // réglages fins de l'objectif (à la main) : dates et poids du plan, calories et protéines
@@ -77,63 +77,63 @@ VIEWS.settings = () => {
       <div class="seg mini portion-mode" role="group" aria-label="${tr('Thème')}">${[['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']].map(([v, l]) => `<button class="${(st.theme || 'auto') === v ? 'on' : ''}" data-action="theme" data-t="${v}">${tr(l)}</button>`).join('')}</div></div>
     <div class="switch-row unit-row"><span><b>${tr('Unité des charges')}</b><small>${tr('barres, haltères, machines')}</small></span><div class="seg unit-seg">${['kg', 'lb'].map((u) => `<button class="${(st.unit || 'kg') === u ? 'on' : ''}" data-action="unit-set" data-u="${u}">${u}</button>`).join('')}</div></div>
     <div class="switch-row unit-row"><span><b>${tr('Unité du poids du corps')}</b><small>${tr('pesées, objectif de poids')}</small></span><div class="seg unit-seg">${['kg', 'lb'].map((u) => `<button class="${(st.bwUnit || 'kg') === u ? 'on' : ''}" data-action="bwunit-set" data-u="${u}">${u}</button>`).join('')}</div></div>
-    <button class="switch-row as-btn" data-action="gear-open"><span><b>Mes disques et ma barre</b><small>pour savoir quoi mettre de chaque côté</small></span>${ic('chevR', 'go-ic')}</button>
-    <label class="switch-row"><span><b>Mode avancé</b><small>Séance libre, ajouter un exercice ou une série en séance, changer l'ordre</small></span><input type="checkbox" class="switch" data-setting="advanced" ${st.advanced ? 'checked' : ''}></label>
-    <label class="switch-row"><span><b>Fond animé</b><small>${!st.fxSet && st.fx !== false && !fxOn() ? 'Coupé d\'office : ce téléphone est un peu juste pour l\'aurore et la 3D. Tu peux le rallumer.' : 'Aurore et objet en 3D ; coupe-le pour économiser la batterie'}</small></span><input type="checkbox" class="switch" data-setting="fx" ${fxOn() ? 'checked' : ''}></label>
-    <label class="switch-row"><span><b>Sons</b><small>Bip de fin de repos et de record</small></span><input type="checkbox" class="switch" data-setting="sound" ${st.sound ? 'checked' : ''}></label>
-    <label class="switch-row"><span><b>Voix pendant le cardio</b><small>Annonce chaque bloc (« Course lente, 2 minutes ») ; avec les sons</small></span><input type="checkbox" class="switch" data-setting="voice" ${st.voice !== false ? 'checked' : ''}></label>
-    <label class="switch-row"><span><b>Notification</b><small>Fin de repos et changement de bloc cardio quand l'app est en arrière-plan</small></span><input type="checkbox" class="switch" data-setting="notif" ${st.notif ? 'checked' : ''}></label>
+    <button class="switch-row as-btn" data-action="gear-open"><span><b>${tr('Mes disques et ma barre')}</b><small>${tr('pour savoir quoi mettre de chaque côté')}</small></span>${ic('chevR', 'go-ic')}</button>
+    <label class="switch-row"><span><b>${tr('Mode avancé')}</b><small>${tr('Séance libre, ajouter un exercice ou une série en séance, changer l\'ordre')}</small></span><input type="checkbox" class="switch" data-setting="advanced" ${st.advanced ? 'checked' : ''}></label>
+    <label class="switch-row"><span><b>${tr('Fond animé')}</b><small>${tr(!st.fxSet && st.fx !== false && !fxOn() ? 'Coupé d\'office : ce téléphone est un peu juste pour l\'aurore et la 3D. Tu peux le rallumer.' : 'Aurore et objet en 3D ; coupe-le pour économiser la batterie')}</small></span><input type="checkbox" class="switch" data-setting="fx" ${fxOn() ? 'checked' : ''}></label>
+    <label class="switch-row"><span><b>${tr('Sons')}</b><small>${tr('Bip de fin de repos et de record')}</small></span><input type="checkbox" class="switch" data-setting="sound" ${st.sound ? 'checked' : ''}></label>
+    <label class="switch-row"><span><b>${tr('Voix pendant le cardio')}</b><small>${tr('Annonce chaque bloc (« Course lente, 2 minutes ») ; avec les sons')}</small></span><input type="checkbox" class="switch" data-setting="voice" ${st.voice !== false ? 'checked' : ''}></label>
+    <label class="switch-row"><span><b>${tr('Notification')}</b><small>${tr('Fin de repos et changement de bloc cardio quand l\'app est en arrière-plan')}</small></span><input type="checkbox" class="switch" data-setting="notif" ${st.notif ? 'checked' : ''}></label>
 `;
-  const remind = `<p class="small muted" style="margin-bottom:12px">Forme n'a pas de serveur pour t'envoyer des notifications : c'est ton agenda qui te préviendra, même app fermée. Choisis tes jours, puis ajoute le rappel à ton agenda.</p>
-    <div class="chips days" role="group" aria-label="Jours de séance">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<button class="chip ${remindCfg().days.includes(d) ? 'on' : ''}" data-action="remind-day" data-d="${d}" aria-label="${DAYS[d]}">${DAYS[d].slice(0, 3)}</button>`).join('')}</div>
+  const remind = `<p class="small muted" style="margin-bottom:12px">${tr('Forme n\'a pas de serveur pour t\'envoyer des notifications : c\'est ton agenda qui te préviendra, même app fermée. Choisis tes jours, puis ajoute le rappel à ton agenda.')}</p>
+    <div class="chips days" role="group" aria-label="${tr('Jours de séance')}">${[1, 2, 3, 4, 5, 6, 0].map((d) => { const dn0 = new Date(2024, 0, 7 + d).toLocaleDateString(LOC(), { weekday: 'long' }), dn = dn0[0].toUpperCase() + dn0.slice(1); return `<button class="chip ${remindCfg().days.includes(d) ? 'on' : ''}" data-action="remind-day" data-d="${d}" aria-label="${dn}">${dn.slice(0, 3)}</button>`; }).join('')}</div>
     <div class="grid2" style="margin-top:12px">
-      <label class="field"><span>Heure du rappel</span><input type="time" data-remind="time" value="${esc(remindCfg().time)}"></label>
-      <label class="field"><span>Pesée du matin (7 h 30)</span><select data-remind="weigh">${[['', 'Pas de rappel'], ['daily', 'Tous les jours'], ['weekly', 'Le lundi']].map(([v, l]) => `<option value="${v}" ${remindCfg().weigh === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label class="field"><span>${tr('Heure du rappel')}</span><input type="time" data-remind="time" value="${esc(remindCfg().time)}"></label>
+      <label class="field"><span>${tr('Pesée du matin (7 h 30)')}</span><select data-remind="weigh">${[['', 'Pas de rappel'], ['daily', 'Tous les jours'], ['weekly', 'Le lundi']].map(([v, l]) => `<option value="${v}" ${remindCfg().weigh === v ? 'selected' : ''}>${tr(l)}</option>`).join('')}</select></label>
     </div>
-    <button class="tinted block with-ic" style="margin-top:12px" data-action="remind-ics">${ic('calendar')}Ajouter à mon agenda</button>
-    <p class="small muted" style="margin-top:10px">Pour changer ou arrêter un rappel, modifie-le dans ton agenda.</p>`;
+    <button class="tinted block with-ic" style="margin-top:12px" data-action="remind-ics">${ic('calendar')}${tr('Ajouter à mon agenda')}</button>
+    <p class="small muted" style="margin-top:10px">${tr('Pour changer ou arrêter un rappel, modifie-le dans ton agenda.')}</p>`;
   const data = dataHTML();
   const nDays = remindCfg().days.length;
   const me = myPublicCard();
   const nSess = S.sessions.length, bDone = BADGES.filter(badgeDone).length;
   return `
   <div class="card me-card">
-    ${heroHTML({ ...me, name: st.name || 'Toi', me: true, goal: pf.goal, per_week: st.perWeek,
-      line: me.since ? `membre depuis ${monthYear(me.since)}` : esc(LEVELS[pf.level]?.name || 'Débutant') }, avatar(me.id, st.name, true, 'xl'))}
-    ${st.showGoal ? '' : '<p class="p-private">Objectif visible par toi seul</p>'}
+    ${heroHTML({ ...me, name: st.name || tr('Toi'), me: true, goal: pf.goal, per_week: st.perWeek,
+      line: me.since ? tr('membre depuis {x}', { x: monthYear(me.since) }) : esc(tr(LEVELS[pf.level]?.name || 'Débutant')) }, avatar(me.id, st.name, true, 'xl'))}
+    ${st.showGoal ? '' : `<p class="p-private">${tr('Objectif visible par toi seul')}</p>`}
     ${levelRow()}
     <div class="me-stats">
-      <div><b>${nSess}</b><small>séance${nSess > 1 ? 's' : ''}</small></div>
-      <div><b>${sk.n}</b><small>semaine${sk.n > 1 ? 's' : ''} d'affilée</small></div>
-      <button data-action="more" data-k="badgesAll" aria-expanded="${!!UI.badgesAll}"><b>${bDone}<i>/${BADGES.length}</i></b><small>badges ${ic('chevR', UI.badgesAll ? 'chev open' : 'chev')}</small></button>
+      <div><b>${nSess}</b><small>${tr(pl(nSess) ? 'séances' : 'séance')}</small></div>
+      <div><b>${sk.n}</b><small>${tr(pl(sk.n) ? 'semaines d\'affilée' : 'semaine d\'affilée')}</small></div>
+      <button data-action="more" data-k="badgesAll" aria-expanded="${!!UI.badgesAll}"><b>${bDone}<i>/${BADGES.length}</i></b><small>${tr('badges')} ${ic('chevR', UI.badgesAll ? 'chev open' : 'chev')}</small></button>
     </div>
-    <div class="p-edit"><button class="tinted" data-action="prof-edit">Modifier le profil</button>${cloudUser() ? '<button class="plain" data-action="prof-preview">Aperçu</button>' : ''}<button class="plain" data-action="profile-card">Partager</button></div>
+    <div class="p-edit"><button class="tinted" data-action="prof-edit">${tr('Modifier le profil')}</button>${cloudUser() ? `<button class="plain" data-action="prof-preview">${tr('Aperçu')}</button>` : ''}<button class="plain" data-action="profile-card">${tr('Partager')}</button></div>
   </div>
   ${UI.badgesAll ? badgesCard() : ''}
-  <div class="section-label">Programme</div>
+  <div class="section-label">${tr('Programme')}</div>
   <div class="card list prog-card ${UI.progOpen ? '' : 'shut'}">
     <button class="plan-head prog-head" data-action="more" data-k="progOpen" aria-expanded="${!!UI.progOpen}"><span class="prog-ic">${ic('dumbbell')}</span>
-      <span class="grow"><b>Mon programme</b><small>${S.templates.length} séance${S.templates.length > 1 ? 's' : ''} · ${esc(S.templates.map((t) => t.name).join(' · '))}</small>
+      <span class="grow"><b>${tr('Mon programme')}</b><small>${tr(pl(S.templates.length) ? '{n} séances' : '{n} séance', { n: S.templates.length })} · ${esc(S.templates.map((t) => t.name).join(' · '))}</small>
         ${UI.progOpen ? '' : `<span class="mrow prog-muscles">${[...new Set<any>(S.templates.flatMap((t) => (t.exercises || []).map((x) => groupOf(x.name))).filter(Boolean))].slice(0, 8).map((g) => muscleBadge(g, 22)).join('')}</span>`}</span>${ic('chevR', UI.progOpen ? 'chev open' : 'chev')}</button>
     ${!UI.progOpen ? '' : S.templates.map((t) => `<button class="ex-row" data-action="edit-tpl" data-id="${t.id}"><span class="grow"><b>${t.emergency ? ic('zap', 'zap') : ''}${esc(t.name)}</b><br>
-      <span class="small muted">${t.cardio ? `cardio · ${stageLabel(t.cardio)} · ${tplDuration(t)} min` : t.exercises.length ? `${t.exercises.length} exercices` : 'à construire'}${t.rotation ? ' · rotation' : t.emergency ? ' · secours' : ''}</span>
+      <span class="small muted">${t.cardio ? `cardio · ${stageLabel(t.cardio)} · ${tplDuration(t)} min` : t.exercises.length ? tr(pl(t.exercises.length) ? '{n} exercices' : '{n} exercice', { n: t.exercises.length }) : tr('à construire')}${t.rotation ? ` · ${tr('rotation')}` : t.emergency ? ` · ${tr('secours')}` : ''}</span>
       ${t.cardio ? `<span class="mrow"><span class="cd-ic sm">${ic(CARDIO[trackOf(t.cardio.track).act].icon)}</span></span>` : `<span class="mrow">${[...new Set<any>(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))].map((g) => muscleBadge(g, 22)).join('')}</span>`}</span>${ic('chevR', 'chev')}</button>`).join('')}
-    ${UI.progOpen ? '<button class="plain block" data-action="t-add" style="margin-top:8px">+ Nouvelle séance</button>' : ''}
+    ${UI.progOpen ? `<button class="plain block" data-action="t-add" style="margin-top:8px">+ ${tr('Nouvelle séance')}</button>` : ''}
   </div>
   ${S.settings.advanced ? `<div class="card list period-card"><button class="plan-head prog-head" data-action="period-open"><span class="prog-ic pz-ic">${ic('activity')}</span><span class="grow"><b>Cycle de progression</b><small>${periodAt() ? `Semaine ${periodAt().wi + 1} sur ${periodAt().len} · bloc ${PZ_PHASES[periodAt().ph].n}` : periodDone() ? 'Terminé : vois ton bilan' : S.settings.period ? `Démarre le ${fmtDate(S.settings.period.start, { weekday: 'long', day: 'numeric', month: 'long' })}` : '8 ou 12 semaines par blocs, pour les confirmés'}</small></span>${ic('chevR', 'chev')}</button></div>` : ''}
-  <div class="section-label">Mon plan</div>
+  <div class="section-label">${tr('Mon plan')}</div>
   ${planCard}
-  <div class="section-label">Réglages</div>
+  <div class="section-label">${tr('Réglages')}</div>
   <div class="card list set-groups">
-    ${group('goal', 'target', 'Objectif à la main', `${bwN(plan[0]?.kg)} → ${bwN(plan[plan.length - 1]?.kg)} ${BU()} · ${st.kcal.toLocaleString('fr-FR')} kcal · ${st.protein} g`, goal)}
-    ${group('general', 'settings', 'Général', `${esc(st.name || 'Sans prénom')} · ${st.perWeek} séances / sem.`, general)}
+    ${group('goal', 'target', 'Objectif à la main', `${bwN(plan[0]?.kg)} → ${bwN(plan[plan.length - 1]?.kg)} ${BU()} · ${nf(st.kcal)} kcal · ${st.protein} g`, goal)}
+    ${group('general', 'settings', 'Général', `${esc(st.name || tr('Sans prénom'))} · ${tr('{n} séances / sem.', { n: st.perWeek })}`, general)}
     ${group('cycle', 'drop', 'Cycle menstruel', esc(cycleSummary()), cycleSettingsHTML())}
     ${cloudOn() ? group('account', 'users', 'Compte et données', accountSummary(), accountHTML(`<div class="set-sub">Tes données</div>${dataHTML(true)}`) + (cloudUser() ? '' : `<div class="set-sub" style="margin-top:16px">Tes données</div>${dataHTML(true)}`)) : ''}   <!-- v0.9.73 : sans compte aussi, exporter et importer -->
-    ${group('remind', 'bell', 'Rappels', nDays ? `${nDays} jour${nDays > 1 ? 's' : ''} · ${esc(remindCfg().time)}` : 'aucun jour choisi', remind)}
+    ${group('remind', 'bell', 'Rappels', nDays ? `${tr(pl(nDays) ? '{n} jours' : '{n} jour', { n: nDays })} · ${esc(remindCfg().time)}` : tr('aucun jour choisi'), remind)}
     ${cloudOn() ? '' : group('data', 'database', 'Données', dataSummary(), data)}
-    ${group('help', 'info', 'Aide et contact', 'Questions fréquentes · nous écrire', helpHTML())}
+    ${group('help', 'info', 'Aide et contact', tr('Questions fréquentes · nous écrire'), helpHTML())}
   </div>
-  <div class="app-version"><span>Forme v${APP_VERSION}</span><button class="tinted" data-action="force-update">${ic('history')}Mettre à jour</button></div>
+  <div class="app-version"><span>Forme v${APP_VERSION}</span><button class="tinted" data-action="force-update">${ic('history')}${tr('Mettre à jour')}</button></div>
   <input type="file" id="import-file" accept="application/json,.json" hidden>`;
 };
 
@@ -144,17 +144,17 @@ export const REMIND_DAYS = { 1: [1], 2: [1, 4], 3: [1, 3, 5], 4: [1, 2, 4, 5], 5
 /** Réglage des rappels ; proposé d'après le nombre de séances par semaine tant qu'on n'a rien choisi. */
 /* ---------- Réglages › Données : où est quoi, sans ambiguïté ---------- */
 export function dataSummary() {
-  if (cloudUser()) { const o = cloudState(), at = o.syncAt || o.backupAt; return at ? `sur ton compte · ${agoTxt(at)}` : 'sur ton compte'; }
-  return S.lastBackup ? `sur ce téléphone · exporté le ${fmtDate(S.lastBackup, { day: 'numeric', month: 'long' })}` : 'sur ce téléphone · jamais exporté';
+  if (cloudUser()) { const o = cloudState(), at = o.syncAt || o.backupAt; return at ? `${tr('sur ton compte')} · ${agoTxt(at)}` : tr('sur ton compte'); }
+  return S.lastBackup ? tr('sur ce téléphone · exporté le {d}', { d: fmtDate(S.lastBackup, { day: 'numeric', month: 'long' }) }) : tr('sur ce téléphone · jamais exporté');
 }
 /** inAccount : affiché sous le compte (v0.9.32, groupe « Compte et données ») : sans redire la synchro ni « Créer un compte » */
 export function dataHTML(inAccount = false) {
-  const file = `<p class="small muted" style="margin:14px 0 8px">Fichier : une copie complète (photos comprises), à garder où tu veux. Importer un fichier remplace les données${cloudUser() ? ', ici et sur ton compte' : ''}.</p>
-    <div class="grid3"><button data-action="export">Exporter</button><button data-action="import">Importer</button><button class="danger" data-action="reset">Effacer</button></div>
-    <button class="plain block with-ic" data-action="export-csv" style="margin-top:8px">${ic('share')}Tout en tableau (CSV) : séances, repas, pesées</button>`;
+  const file = `<p class="small muted" style="margin:14px 0 8px">${tr(cloudUser() ? 'Fichier : une copie complète (photos comprises), à garder où tu veux. Importer un fichier remplace les données, ici et sur ton compte.' : 'Fichier : une copie complète (photos comprises), à garder où tu veux. Importer un fichier remplace les données.')}</p>
+    <div class="grid3"><button data-action="export">${tr('Exporter')}</button><button data-action="import">${tr('Importer')}</button><button class="danger" data-action="reset">${tr('Effacer')}</button></div>
+    <button class="plain block with-ic" data-action="export-csv" style="margin-top:8px">${ic('share')}${tr('Tout en tableau (CSV) : séances, repas, pesées')}</button>`;
   if (!cloudUser()) {
-    return `<p class="small muted" style="margin-bottom:12px">Sans compte, tout reste sur ce téléphone, photos comprises : rien n'est envoyé. Si tu le perds ou changes de téléphone, seul un fichier exporté permet de tout retrouver.</p>
-      ${cloudOn() && !inAccount ? '<button class="tinted block" data-action="fr-signin">Créer un compte : tout sera sauvegardé</button>' : ''}${file}`;
+    return `<p class="small muted" style="margin-bottom:12px">${tr('Sans compte, tout reste sur ce téléphone, photos comprises : rien n\'est envoyé. Si tu le perds ou changes de téléphone, seul un fichier exporté permet de tout retrouver.')}</p>
+      ${cloudOn() && !inAccount ? `<button class="tinted block" data-action="fr-signin">${tr('Créer un compte : tout sera sauvegardé')}</button>` : ''}${file}`;
   }
   const cy = hasSecret(), ok = S.settings.healthCloud === true, bl = S.settings.bodyLocal === true;
   const online = ['Séances, programme et charges', ...(bl ? [] : ['Nutrition et repas', 'Pesées et mensurations']), 'Sports en plus', 'Photos de progression', 'Réglages'];
