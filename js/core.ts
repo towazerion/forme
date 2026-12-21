@@ -19,7 +19,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.19';
+export const APP_VERSION = '0.10.20';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -245,13 +245,13 @@ export function equipNote(p) {
 export function equipPickHTML(p, actPlace, actHave, compact = false) {
   const pl = placeOf(p), h = haveOf(p);
   const places = compact
-    ? `<div class="seg mini portion-mode daily-seg eq-seg" role="radiogroup" aria-label="Où t'entraînes-tu ?">${Object.entries<any>(PLACES).map(([k, v]) => `<button class="${pl === k ? 'on' : ''}" role="radio" aria-checked="${pl === k}" data-action="${actPlace}" data-v="${k}">${v.name}</button>`).join('')}</div>`
-    : `<div class="eq-places" role="radiogroup" aria-label="Où t'entraînes-tu ?">${Object.entries<any>(PLACES).map(([k, v]) => `<button class="eq-place ${pl === k ? 'on' : ''}" role="radio" aria-checked="${pl === k}" data-action="${actPlace}" data-v="${k}">${ic(v.icon)}<b>${v.name}</b></button>`).join('')}</div>`;
+    ? `<div class="seg mini portion-mode daily-seg eq-seg" role="radiogroup" aria-label="${tr('Où t\'entraînes-tu ?')}">${Object.entries<any>(PLACES).map(([k, v]) => `<button class="${pl === k ? 'on' : ''}" role="radio" aria-checked="${pl === k}" data-action="${actPlace}" data-v="${k}">${tr(v.name)}</button>`).join('')}</div>`
+    : `<div class="eq-places" role="radiogroup" aria-label="${tr('Où t\'entraînes-tu ?')}">${Object.entries<any>(PLACES).map(([k, v]) => `<button class="eq-place ${pl === k ? 'on' : ''}" role="radio" aria-checked="${pl === k}" data-action="${actPlace}" data-v="${k}">${ic(v.icon)}<b>${tr(v.name)}</b></button>`).join('')}</div>`;
   return `<div class="eq-pick${compact ? ' compact' : ''}">
-    ${compact ? '' : '<div class="eq-lab">Où t\'entraînes-tu ?</div>'}${places}
-    <div class="eq-lab">${pl === 'gym' ? 'En plus, si tu veux' : 'Ce que tu as'}</div>
-    <div class="eq-have">${haveChips(pl).map(([k, n]) => `<button class="chip ${h[k] ? 'on' : ''}" aria-pressed="${!!h[k]}" data-action="${actHave}" data-k="${k}">${ic(h[k] ? 'check' : 'plus')}${n}</button>`).join('')}</div>
-    <p class="eq-note">${equipNote(p)}</p></div>`;
+    ${compact ? '' : `<div class="eq-lab">${tr('Où t\'entraînes-tu ?')}</div>`}${places}
+    <div class="eq-lab">${tr(pl === 'gym' ? 'En plus, si tu veux' : 'Ce que tu as')}</div>
+    <div class="eq-have">${haveChips(pl).map(([k, n]) => `<button class="chip ${h[k] ? 'on' : ''}" aria-pressed="${!!h[k]}" data-action="${actHave}" data-k="${k}">${ic(h[k] ? 'check' : 'plus')}${tr(n)}</button>`).join('')}</div>
+    <p class="eq-note">${tr(equipNote(p))}</p></div>`;
 }
 /** Matériel permis. build : pour construire le programme ; en salle, les élastiques servent aux remplacements, pas au programme. */
 export function equipSet(p, build = false) {

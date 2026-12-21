@@ -32,13 +32,13 @@ VIEWS.settings = () => {
     ${open ? `<div class="set-b">${body}</div>` : ''}</div>`; };
   const pf = profileOf(), G = GOALS[pf.goal] || GOALS.muscle;
   // réglages fins de l'objectif (à la main) : dates et poids du plan, calories et protéines
-  const goal = `<p class="small muted" style="margin-bottom:10px">Pour régler toi-même le plan. Le plus simple reste « Refaire mon programme ».</p>
+  const goal = `<p class="small muted" style="margin-bottom:10px">${tr('Pour régler toi-même le plan. Le plus simple reste « Refaire mon programme ».')}</p>
     ${st.plan.map((p, i) => `<div class="grid2" style="margin-bottom:8px">
-      <label class="field"><span>${i === 0 ? 'Départ' : i === st.plan.length - 1 ? 'Objectif' : 'Étape'}</span><input type="date" data-plan="${i}" data-pf="date" value="${p.date}"></label>
+      <label class="field"><span>${tr(i === 0 ? 'Départ' : i === st.plan.length - 1 ? 'Objectif' : 'Étape')}</span><input type="date" data-plan="${i}" data-pf="date" value="${p.date}"></label>
       <label class="field"><span>kg</span><input type="number" inputmode="decimal" step="0.1" data-plan="${i}" data-pf="kg" value="${p.kg}"></label></div>`).join('')}
     <div class="grid2" style="margin-top:6px">
-      <label class="field"><span>Calories / jour</span><input type="number" inputmode="numeric" step="50" data-setting="kcal" value="${st.kcal}"></label>
-      <label class="field"><span>Protéines (g)</span><input type="number" inputmode="numeric" step="5" data-setting="protein" value="${st.protein}"></label>
+      <label class="field"><span>${tr('Calories / jour')}</span><input type="number" inputmode="numeric" step="50" data-setting="kcal" value="${st.kcal}"></label>
+      <label class="field"><span>${tr('Protéines (g)')}</span><input type="number" inputmode="numeric" step="5" data-setting="protein" value="${st.protein}"></label>
     </div>`;
   // Mon plan : l'objectif, les chiffres du jour, le calcul conseillé, l'activité de la journée
   const adv = advisedNutrition(pf), end = plan[plan.length - 1];
@@ -47,28 +47,28 @@ VIEWS.settings = () => {
   const unsafe = adv && adv.dir !== 0 && (st.kcal < adv.lo || (adv.hi != null && st.kcal > adv.hi));
   // v0.9.31 : « Mon plan » est replié sur une ligne (objectif et chiffres) ; on l'ouvre pour tout régler
   const planHead = `<button class="plan-head" data-action="more" data-k="planOpen" aria-expanded="${!!UI.planOpen}">${ic(G.icon)}
-    <span class="grow"><b>${esc(G.name)}</b><small>${unsafe ? ic('lock') : ''}${st.kcal.toLocaleString('fr-FR')} kcal · ${st.protein} g · ${st.perWeek} séances / sem.${end ? ` · ${kg(end.kg)} kg vers le ${fmtDate(end.date, { day: 'numeric', month: 'short' })}` : ''}</small>${off ? `<small class="plan-off">Calcul conseillé : ${adv.kcal.toLocaleString('fr-FR')} kcal</small>` : ''}</span>${ic('chevR', UI.planOpen ? 'chev open' : 'chev')}</button>`;
+    <span class="grow"><b>${esc(tr(G.name))}</b><small>${unsafe ? ic('lock') : ''}${nf(st.kcal)} kcal · ${st.protein} g · ${tr('{n} séances / sem.', { n: st.perWeek })}${end ? ` · ${tr('{w} kg vers le {d}', { w: kg(end.kg), d: fmtDate(end.date, { day: 'numeric', month: 'short' }) })}` : ''}</small>${off ? `<small class="plan-off">${tr('Calcul conseillé : {k} kcal', { k: nf(adv.kcal) })}</small>` : ''}</span>${ic('chevR', UI.planOpen ? 'chev open' : 'chev')}</button>`;
   const planCard = !UI.planOpen ? `<div class="card plan-card shut">${planHead}</div>` : `<div class="card plan-card">${planHead}
-    <div class="chips goal-chips">${Object.entries<any>(GOALS).map(([k, g]) => `<button class="chip ${pf.goal === k ? 'on' : ''}" data-action="goal-set" data-g="${k}">${ic(g.icon)}${g.short}</button>`).join('')}</div>
-    <p class="small muted" style="margin:8px 0 12px">${esc(adv?.recomp ? 'Des charges qui montent et beaucoup de protéines, à calories d\'entretien : tu construis.' : G.desc)}</p>
+    <div class="chips goal-chips">${Object.entries<any>(GOALS).map(([k, g]) => `<button class="chip ${pf.goal === k ? 'on' : ''}" data-action="goal-set" data-g="${k}">${ic(g.icon)}${tr(g.short)}</button>`).join('')}</div>
+    <p class="small muted" style="margin:8px 0 12px">${esc(tr(adv?.recomp ? 'Des charges qui montent et beaucoup de protéines, à calories d\'entretien : tu construis.' : G.desc))}</p>
     <div class="plan-tiles">
-      <div class="ob-kcal ${unsafe ? 'max' : ''}"><b>${unsafe ? ic('lock') : ''}${st.kcal.toLocaleString('fr-FR')}</b><small>kcal / jour</small></div>
-      <div><b>${st.protein} g</b><small>protéines</small></div>
-      <div><b>${end ? bwN(end.kg) : '–'}<i>${BU()}</i></b><small>${end ? `vers le ${fmtDate(end.date, { day: 'numeric', month: 'short' })}` : 'objectif'}</small></div>
+      <div class="ob-kcal ${unsafe ? 'max' : ''}"><b>${unsafe ? ic('lock') : ''}${nf(st.kcal)}</b><small>${tr('kcal / jour')}</small></div>
+      <div><b>${st.protein} g</b><small>${tr('protéines')}</small></div>
+      <div><b>${end ? bwN(end.kg) : '–'}<i>${BU()}</i></b><small>${end ? tr('vers le {d}', { d: fmtDate(end.date, { day: 'numeric', month: 'short' }) }) : tr('objectif')}</small></div>
     </div>
-    ${unsafe ? `<p class="ob-limit max">${ic('info')}<span><b>Au-delà de la limite de Forme.</b> ${adv.minor ? 'Avant 18 ans, Forme reste dans la zone conseillée : ton corps grandit encore. ' : ''}${st.kcal < adv.lo ? `Sous ${adv.lo.toLocaleString('fr-FR')} kcal par jour, tu perdrais surtout du muscle et de l'énergie.` : `Au-delà de ${adv.hi.toLocaleString('fr-FR')} kcal par jour, c'est surtout du gras.`} Pour un objectif aussi poussé, parles-en à un professionnel de santé.</span></p>` : ''}
+    ${unsafe ? `<p class="ob-limit max">${ic('info')}<span><b>${tr('Au-delà de la limite de Forme.')}</b> ${adv.minor ? tr('Avant 18 ans, Forme reste dans la zone conseillée : ton corps grandit encore.') + ' ' : ''}${st.kcal < adv.lo ? tr('Sous {k} kcal par jour, tu perdrais surtout du muscle et de l\'énergie.', { k: nf(adv.lo) }) : tr('Au-delà de {k} kcal par jour, c\'est surtout du gras.', { k: nf(adv.hi) })} ${tr('Pour un objectif aussi poussé, parles-en à un professionnel de santé.')}</span></p>` : ''}
     ${recompChoiceHTML(adv, 'plan-bulk')}
-    ${adv ? `<div class="note ${off ? 'warn' : 'info'} plan-why">${off ? `<b>Calcul conseillé : ${adv.kcal.toLocaleString('fr-FR')} kcal</b> (${adv.kcal > st.kcal ? '+' : '−'}${Math.abs(adv.kcal - st.kcal).toLocaleString('fr-FR')} par rapport à ton objectif actuel). ` : ''}${esc(kcalWhy(adv, G))}</div>
-      ${off ? `<button class="tinted block" style="margin-top:8px" data-action="kcal-advised">Appliquer ${adv.kcal.toLocaleString('fr-FR')} kcal · ${adv.protein} g</button>` : ''}` : ''}
-    <div class="plan-lab">Ta journée, hors sport</div>
-    <div class="seg mini portion-mode daily-seg" role="group" aria-label="Activité de la journée">${Object.entries<any>(DAILY).map(([k, d]) => `<button class="${(pf.daily || 'sit') === k ? 'on' : ''}" data-action="daily-set" data-v="${k}">${d.short}</button>`).join('')}</div>
-    <p class="small muted" style="margin-top:6px">Foot, course, vélo… : note-les le jour même dans Nutrition › Sport, ils s'ajoutent aux calories de ce jour-là.</p>
-    <div class="prof-line plan-prof"><span class="grow"><b>${esc(LEVELS[pf.level]?.name || 'Débutant')}</b><small>${st.perWeek} séances / sem. · ${pf.minutes} min${pf.age ? ` · ${pf.age} ans` : ''}${pf.height ? ` · ${pf.height} cm` : ''}</small>
-      ${pf.cardio && pf.cardio !== 'none' ? `<small>${pf.cardio === 'main' ? 'Surtout du cardio' : 'Cardio en complément'} : ${esc((CARDIO[pf.cardioAct] || CARDIO.walk).name.toLowerCase())}</small>` : ''}</span></div>
-    <div class="plan-lab">Ton matériel</div>
+    ${adv ? `<div class="note ${off ? 'warn' : 'info'} plan-why">${off ? `<b>${tr('Calcul conseillé : {k} kcal', { k: nf(adv.kcal) })}</b> ${tr('({d} par rapport à ton objectif actuel).', { d: `${adv.kcal > st.kcal ? '+' : '−'}${nf(Math.abs(adv.kcal - st.kcal))}` })} ` : ''}${esc(kcalWhy(adv, G))}</div>
+      ${off ? `<button class="tinted block" style="margin-top:8px" data-action="kcal-advised">${tr('Appliquer {k} kcal · {p} g', { k: nf(adv.kcal), p: adv.protein })}</button>` : ''}` : ''}
+    <div class="plan-lab">${tr('Ta journée, hors sport')}</div>
+    <div class="seg mini portion-mode daily-seg" role="group" aria-label="${tr('Activité de la journée')}">${Object.entries<any>(DAILY).map(([k, d]) => `<button class="${(pf.daily || 'sit') === k ? 'on' : ''}" data-action="daily-set" data-v="${k}">${tr(d.short)}</button>`).join('')}</div>
+    <p class="small muted" style="margin-top:6px">${tr('Foot, course, vélo… : note-les le jour même dans Nutrition › Sport, ils s\'ajoutent aux calories de ce jour-là.')}</p>
+    <div class="prof-line plan-prof"><span class="grow"><b>${esc(tr(LEVELS[pf.level]?.name || 'Débutant'))}</b><small>${tr('{n} séances / sem.', { n: st.perWeek })} · ${pf.minutes} min${pf.age ? ` · ${tr('{n} ans', { n: pf.age })}` : ''}${pf.height ? ` · ${pf.height} cm` : ''}</small>
+      ${pf.cardio && pf.cardio !== 'none' ? `<small>${tr(pf.cardio === 'main' ? 'Surtout du cardio' : 'Cardio en complément')} : ${esc(tr((CARDIO[pf.cardioAct] || CARDIO.walk).name).toLowerCase())}</small>` : ''}</span></div>
+    <div class="plan-lab">${tr('Ton matériel')}</div>
     ${equipPickHTML(pf, 'plan-place', 'plan-have', true)}
     ${stageHTML()}
-    <button class="tinted block with-ic" data-action="ob-replay" style="margin-top:8px">${ic('history')}Refaire mon programme</button>
+    <button class="tinted block with-ic" data-action="ob-replay" style="margin-top:8px">${ic('history')}${tr('Refaire mon programme')}</button>
   </div>`;
   const general = `<div class="switch-row theme-row lang-row"><span><b>${tr('Langue')}</b><small>${getLang() === 'en' ? tr('Anglais en cours de traduction : le reste s\'affiche en français.') : 'English (beta)'}</small></span>
       <div class="seg mini portion-mode" role="group" aria-label="${tr('Langue')}">${LANGS.map(([v, l]) => `<button class="${getLang() === v ? 'on' : ''}" data-action="lang-set" data-l="${v}" lang="${v}">${l}</button>`).join('')}</div></div>
@@ -246,10 +246,10 @@ function stageHTML() {
   const u = levelUpState();
   if (!u) return '';
   const done = u.crit.filter((c) => c.ok).length;
-  return `<div class="stage-next"><div class="row between"><b>Vers ${esc(LEVELS[u.to].name)}</b><small>${done} sur ${u.crit.length}</small></div>
+  return `<div class="stage-next"><div class="row between"><b>${tr('Vers {x}', { x: esc(tr(LEVELS[u.to].name)) })}</b><small>${tr('{a} sur {b}', { a: done, b: u.crit.length })}</small></div>
     <div class="bar"><i style="width:${Math.round(u.pct * 100)}%"></i></div>
     <ul>${u.crit.map((c) => `<li class="${c.ok ? 'ok' : ''}">${ic(c.ok ? 'check' : 'minus')}<span class="grow">${esc(c.txt)}</span>${!c.ok && c.now ? `<small>${esc(c.now)}</small>` : ''}</li>`).join('')}</ul>
-    <small class="muted">Le passage se fait tout seul à la fin d'une séance : ton programme suit, tes charges sont gardées.</small></div>`;
+    <small class="muted">${tr('Le passage se fait tout seul à la fin d\'une séance : ton programme suit, tes charges sont gardées.')}</small></div>`;
 }
 
 /* ---------- v0.10.9 · Aide et contact ----------
@@ -268,7 +268,7 @@ export const FAQ: [string, string][] = [
 /** Infos utiles pour un signalement : version et appareil, rien de personnel. */
 export const bugInfo = () => `Forme v${APP_VERSION} · ${typeof navigator !== 'undefined' ? navigator.userAgent : ''}`;
 export function helpHTML() {
-  return `<div class="faq">${FAQ.map(([q, a]) => `<details><summary><span class="grow">${esc(q)}</span>${ic('chevR', 'chev')}</summary><p>${esc(a)}</p></details>`).join('')}</div>
-    <div class="help-acts"><button class="tinted block" data-action="help-contact" data-k="write">${ic('chat')}Nous écrire</button><button class="tinted block" data-action="help-contact" data-k="bug">${ic('flag')}Signaler un problème</button></div>
-    <p class="small muted help-legal"><a href="conditions.html" target="_blank" rel="noopener">Conditions d'utilisation</a> · <a href="confidentialite.html" target="_blank" rel="noopener">Confidentialité</a></p>`;
+  return `<div class="faq">${FAQ.map(([q, a]) => `<details><summary><span class="grow">${esc(tr(q))}</span>${ic('chevR', 'chev')}</summary><p>${esc(tr(a))}</p></details>`).join('')}</div>
+    <div class="help-acts"><button class="tinted block" data-action="help-contact" data-k="write">${ic('chat')}${tr('Nous écrire')}</button><button class="tinted block" data-action="help-contact" data-k="bug">${ic('flag')}${tr('Signaler un problème')}</button></div>
+    <p class="small muted help-legal"><a href="conditions.html" target="_blank" rel="noopener">${tr('Conditions d\'utilisation')}</a> · <a href="confidentialite.html" target="_blank" rel="noopener">${tr('Confidentialité')}</a></p>`;
 }

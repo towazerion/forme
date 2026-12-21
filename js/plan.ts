@@ -1,5 +1,6 @@
+import { nf, tr } from './i18n.ts';
 import { cardioKcalAvg, cardioPlan, cardioSplit, cardioTemplate, interleave } from './cardio.ts';
-import { CATALOG, E, JOINT, S, addDays, barOf, barW, capacityOf, catalogOf, daysBetween, dk, equipSet, exerciseSetup, fold, fromKg, groupOf, incU, lvOf, metKcalNet, norm, round1, save, setKcal, setPerWeek, uid, weekStart, weightStatus } from './core.ts';
+import { CATALOG, E, JOINT, S, addDays, barOf, barW, capacityOf, catalogOf, daysBetween, dec, dk, equipSet, exerciseSetup, fold, fromKg, groupOf, incU, lvOf, metKcalNet, norm, round1, save, setKcal, setPerWeek, uid, weekStart, weightStatus } from './core.ts';
 import { cycleRedFlag } from './cycle.ts';
 import { levelState } from './level.ts';
 import { roundTo } from './session.ts';
@@ -158,17 +159,17 @@ export const RECOMP_TXT = 'Avec un IMC de 30 ou plus, manger plus ne fait pas pl
 /** v0.10.9 · IMC ≥ 30 et muscle : la recomposition est conseillée, la prise de poids reste possible. `act` = action du choix. */
 export function recompChoiceHTML(n, act) {
   if (!n?.recompAsk) return '';
-  const seg = `<div class="seg mini portion-mode daily-seg recomp-seg" role="radiogroup" aria-label="Calories">${[[0, 'Recomposition'], [1, 'Prendre du poids']].map(([v, t]) => `<button class="${(n.recomp ? 0 : 1) === v ? 'on' : ''}" role="radio" aria-checked="${(n.recomp ? 0 : 1) === v}" data-action="${act}" data-v="${v}">${t}</button>`).join('')}</div>`;
+  const seg = `<div class="seg mini portion-mode daily-seg recomp-seg" role="radiogroup" aria-label="${tr('Calories')}">${[[0, 'Recomposition'], [1, 'Prendre du poids']].map(([v, t]) => `<button class="${(n.recomp ? 0 : 1) === v ? 'on' : ''}" role="radio" aria-checked="${(n.recomp ? 0 : 1) === v}" data-action="${act}" data-v="${v}">${tr(String(t))}</button>`).join('')}</div>`;
   return n.recomp
-    ? `<div class="recomp-box">${seg}<p class="ob-limit info recomp-note">${ic('info')}<span><b>Recomposition conseillée.</b> ${RECOMP_TXT}</span></p></div>`
-    : `<div class="recomp-box">${seg}<p class="ob-limit warn recomp-note">${ic('info')}<span><b>Prise de poids, à ton choix.</b> Avec un IMC de 30 ou plus, le surplus ajoute surtout du gras ; le muscle viendrait aussi à ton entretien. Tu peux revenir à la recomposition quand tu veux.</span></p></div>`;
+    ? `<div class="recomp-box">${seg}<p class="ob-limit info recomp-note">${ic('info')}<span><b>${tr('Recomposition conseillée.')}</b> ${tr(RECOMP_TXT)}</span></p></div>`
+    : `<div class="recomp-box">${seg}<p class="ob-limit warn recomp-note">${ic('info')}<span><b>${tr('Prise de poids, à ton choix.')}</b> ${tr('Avec un IMC de 30 ou plus, le surplus ajoute surtout du gras ; le muscle viendrait aussi à ton entretien. Tu peux revenir à la recomposition quand tu veux.')}</span></p></div>`;
 }
 /** Le calcul en une phrase : « 1 690 au repos × 1,4 (journée assise) + 105 pour tes séances = 2 475 ; +275 pour prendre du muscle ». */
 export function kcalWhy(n, g = GOALS[profileOf().goal] || GOALS.muscle) {
-  const sp = (v) => Math.round(v).toLocaleString('fr-FR'), d = Math.round((n.kcal - n.tdee) / 10) * 10;
+  const sp = (v) => nf(Math.round(v)), d = Math.round((n.kcal - n.tdee) / 10) * 10;
   const day = Object.values<any>(DAILY).find((x) => x.pal === n.pal);
-  const base = n.bmr ? `${sp(n.bmr)} kcal au repos × ${String(n.pal).replace('.', ',')} (${(day?.name || '').toLowerCase()})` : `${sp(n.tdee - n.train)} kcal (repère par kilo)`;
-  return `Dépense : ${base} + ${sp(n.train)} pour tes séances = ${sp(n.tdee)} kcal. ${n.recomp ? 'Recomposition : tu manges ce que tu dépenses.' : Math.abs(d) < 50 ? 'Tu manges ce que tu dépenses.' : `${d > 0 ? '+' : '−'}${sp(Math.abs(d))} kcal pour ${g.dir > 0 ? (g === GOALS.strength ? 'gagner en force' : 'construire du muscle') : 'perdre du gras'}.`}`;
+  const base = n.bmr ? tr('{a} kcal au repos × {p} ({d})', { a: sp(n.bmr), p: dec(n.pal), d: tr(day?.name || '').toLowerCase() }) : tr('{a} kcal (repère par kilo)', { a: sp(n.tdee - n.train) });
+  return `${tr('Dépense : {b} + {t} pour tes séances = {x} kcal.', { b: base, t: sp(n.train), x: sp(n.tdee) })} ${n.recomp ? tr('Recomposition : tu manges ce que tu dépenses.') : Math.abs(d) < 50 ? tr('Tu manges ce que tu dépenses.') : tr('{d} kcal pour {g}.', { d: `${d > 0 ? '+' : '−'}${sp(Math.abs(d))}`, g: tr(g.dir > 0 ? (g === GOALS.strength ? 'gagner en force' : 'construire du muscle') : 'perdre du gras') })}`;
 }
 /** Calories conseillées aujourd'hui, avec le profil, le poids actuel et l'objectif de poids en cours. */
 export function advisedNutrition(p = profileOf()) {
@@ -577,10 +578,10 @@ export function levelUpState(today = dk(), p = profileOf()) {
   const lv = levelState().t;
   const since = p.levelSince ? Math.floor(daysBetween(p.levelSince, today) / 7) : 99;
   const crit = [
-    { k: 'span', ok: span >= rule.weeks, txt: `${rule.weeks >= 104 ? '2 ans' : '6 mois'} d'entraînement`, now: `${Math.floor((span * 7) / 30.4)} mois sur ${rule.weeks >= 104 ? 24 : 6}`, v: Math.min(1, span / rule.weeks) },
-    { k: 'trained', ok: weeks.size >= rule.trained, txt: `${rule.trained} semaines entraînées`, now: `${Math.min(weeks.size, rule.trained)} sur ${rule.trained}`, v: Math.min(1, weeks.size / rule.trained) },
-    { k: 'recent', ok: recent >= LEVEL_RECENT, txt: `${LEVEL_RECENT} des 8 dernières semaines`, now: `${recent} sur ${LEVEL_RECENT}`, v: Math.min(1, recent / LEVEL_RECENT) },
-    { k: 'lv', ok: lv >= rule.lv, txt: `niveau de force ${rule.lv === 1 ? 'Argent' : 'Or'}`, v: lv >= rule.lv ? 1 : Math.max(0, (lv + 1) / (rule.lv + 1)) },
+    { k: 'span', ok: span >= rule.weeks, txt: tr(rule.weeks >= 104 ? '2 ans d\'entraînement' : '6 mois d\'entraînement'), now: tr('{a} mois sur {b}', { a: Math.floor((span * 7) / 30.4), b: rule.weeks >= 104 ? 24 : 6 }), v: Math.min(1, span / rule.weeks) },
+    { k: 'trained', ok: weeks.size >= rule.trained, txt: tr('{n} semaines entraînées', { n: rule.trained }), now: tr('{a} sur {b}', { a: Math.min(weeks.size, rule.trained), b: rule.trained }), v: Math.min(1, weeks.size / rule.trained) },
+    { k: 'recent', ok: recent >= LEVEL_RECENT, txt: tr('{n} des 8 dernières semaines', { n: LEVEL_RECENT }), now: tr('{a} sur {b}', { a: recent, b: LEVEL_RECENT }), v: Math.min(1, recent / LEVEL_RECENT) },
+    { k: 'lv', ok: lv >= rule.lv, txt: tr('niveau de force {x}', { x: tr(rule.lv === 1 ? 'Argent' : 'Or') }), v: lv >= rule.lv ? 1 : Math.max(0, (lv + 1) / (rule.lv + 1)) },
   ];
   return { from: p.level, to: rule.to, crit, ready: crit.every((c) => c.ok) && since >= 8, pct: crit.reduce((n, c) => n + c.v, 0) / crit.length };
 }
