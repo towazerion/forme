@@ -163,7 +163,24 @@ export const SNACKS = [
   { n: 'Huile d\'olive en plus', d: '1 c. à soupe dans tes pâtes, ton riz ou ta salade : le plus facile, ça ne cale pas', kcal: 120, p: 0, c: 0, f: 13 },
   { n: 'Skyr et fruits secs', d: '1 skyr, 30 g de raisins secs ou de dattes', kcal: 240, p: 16, c: 40, f: 0 },
   { n: 'Lait chocolaté', d: '500 ml de lait entier avec du cacao : se boit en 1 minute', kcal: 380, p: 17, c: 45, f: 17 },
+  // v0.10.40 · idées sans produit animal (valeurs approchées d'après la table Ciqual)
+  { n: 'Shaker végétal', d: '300 ml de boisson au soja, 40 g de flocons d\'avoine, 1 banane, 1 c. à soupe de beurre de cacahuète (au mixeur)', kcal: 460, p: 20, c: 60, f: 15 },
+  { n: 'Houmous et pain pita', d: '80 g de houmous, 1 pain pita, quelques crudités', kcal: 400, p: 11, c: 50, f: 17 },
+  { n: 'Edamame', d: '150 g de fèves de soja (surgelées, 5 min à l\'eau bouillante), une pincée de sel', kcal: 180, p: 18, c: 13, f: 8 },
 ];
+/* v0.10.40 · Ce que contient un aliment proposé : m viande, k porc, f poisson, d produit laitier, e œuf.
+   Sert à filtrer les idées selon le régime choisi (Profil › Mon plan). La recherche, elle, trouve toujours tout. */
+export const DIET_TAGS: Record<string, string> = {
+  'Bol de céréales + lait': 'd', 'Flocons d\'avoine + lait': 'd', 'Tartines beurre-confiture (2)': 'd', 'Croissant': 'de', 'Café au lait': 'd', 'Lait entier': 'd',
+  'Whey (1 dose) + lait': 'd', 'Yaourt nature': 'd', 'Fromage blanc': 'd', 'Blanc de poulet': 'm', 'Steak haché 5 %': 'm', 'Saumon': 'f', 'Thon en boîte': 'f',
+  'Assiette poulet-riz': 'm', 'Salade composée': 'me', 'Omelette 3 œufs': 'e', '2 œufs': 'e', 'Fromage': 'd', 'Sandwich jambon-beurre': 'mkd',
+  'Burger fast-food': 'md', 'Menu burger + frites': 'md', 'Pizza (moitié)': 'mkd', 'Kebab': 'md', 'Sushis (12 pièces)': 'f',
+  'Shaker maison': 'd', 'Fromage blanc gourmand': 'd', 'Œufs et pain': 'ed', 'Wrap thon': 'fe', 'Riz au lait': 'd', 'Skyr et fruits secs': 'd', 'Lait chocolaté': 'd',
+};
+/** Régimes : ce que chacun écarte des idées. */
+export const DIETS = { all: { name: 'Tout', no: '' }, vege: { name: 'Végétarien', no: 'mkf' }, vegan: { name: 'Végan', no: 'mkfde' }, nopork: { name: 'Sans porc', no: 'k' } };
+/** L'aliment proposé convient-il au régime choisi ? */
+export const dietOk = (name, diet = S.settings.diet) => { const no = DIETS[diet]?.no || ''; return !no || ![...(DIET_TAGS[name] || '')].some((t) => no.includes(t)); };
 
 /* Aliments et plats courants (portion type, valeurs approximatives). */
 // [nom, kcal, protéines, glucides, lipides (pour 1 portion), moments (P petit-déj, D déjeuner, C collation, S dîner), grammes (ou ml) d'une portion, unité]
@@ -209,7 +226,8 @@ export function mealListHTML(q = '') {
   // tes repas déjà notés : ceux de ce moment de la journée d'abord
   const recAll = recentMeals(Infinity).filter((m) => match(m.name)).slice(0, f ? 20 : 8);
   const rec = recAll.filter((m) => m.slots.has(slot)), recOther = recAll.filter((m) => !m.slots.has(slot));
-  const items = [...FOODS.map(([n, k, p, c, f, s, g, u]) => ({ n, k, p, c, f, s, g, u })), ...SNACKS.map((x) => ({ n: x.n, k: x.kcal, p: x.p, c: x.c, f: x.f, s: 'C' }))].filter((x) => match(x.n));
+  // v0.10.40 : sans recherche, seules les idées qui conviennent au régime ; en recherche, tout
+  const items = [...FOODS.map(([n, k, p, c, f, s, g, u]) => ({ n, k, p, c, f, s, g, u })), ...SNACKS.map((x) => ({ n: x.n, k: x.kcal, p: x.p, c: x.c, f: x.f, s: 'C' }))].filter((x) => match(x.n) && (f || dietOk(x.n)));
   const known = new Set<any>(recAll.map((m) => norm(m.name)));
   // au déjeuner et au dîner, les plats passent avant les petits extras (yaourt, œufs…)
   const extra = (x) => (code === 'D' || code === 'S') && /[PC]/.test(x.s) ? 1 : 0;

@@ -3509,6 +3509,24 @@ test('Mensurations : hanches et mollet, chiffres à la décimale de la langue (v
   try { T.setLang('en'); expect([T.cm(36.5), /Hips/.test(T.measuresCard())], ['36.5', true]); } finally { T.setLang('fr'); }
   T.S.measures = [];
 });
+test('Régime alimentaire : les idées suivent le choix, la recherche trouve tout (v0.10.40)', () => {
+  const was = T.S.settings.diet;
+  try {
+    // chaque aliment proposé avec viande, poisson, laitage ou œuf a son étiquette
+    for (const f of T.FOODS) if (/poulet|steak|saumon|thon|jambon|burger|kebab|pizza|sushi|lait|yaourt|fromage|œuf|croissant|whey|beurre-conf/i.test(f[0])) expect([f[0], !!T.DIET_TAGS[f[0]]], [f[0], true]);
+    T.S.settings.diet = 'vegan';
+    const veg = T.mealListHTML('');
+    expect([/Blanc de poulet/.test(veg), /Yaourt nature/.test(veg), /Lentilles cuites/.test(veg), /Shaker végétal|Houmous|Edamame|Riz cuit/.test(veg)], [false, false, true, true]);
+    expect(/Blanc de poulet/.test(T.mealListHTML('poulet')), true);
+    expect([/Wrap thon|Lait chocolaté|Shaker maison/.test(T.snacksCard('ok')), (T.snacksCard('ok').match(/add-snack/g) || []).length >= 2], [false, true]);
+    T.S.settings.diet = 'vege';
+    expect([T.dietOk('Omelette 3 œufs'), T.dietOk('Saumon'), T.dietOk('Sandwich jambon-beurre')], [true, false, false]);
+    T.S.settings.diet = 'nopork';
+    expect([T.dietOk('Sandwich jambon-beurre'), T.dietOk('Blanc de poulet'), T.dietOk('Kebab')], [false, true, true]);
+    T.S.settings.diet = undefined;
+    expect([T.dietOk('Saumon'), /Blanc de poulet/.test(T.mealListHTML(''))], [true, true]);
+  } finally { T.S.settings.diet = was; }
+});
 test('export CSV : une ligne par série, cardio et pesées, au format français', () => {
   T.S.sessions = [mkS(day(2), [{ name: 'Squat barre', sets: 2, reps: 5, w: 82.5, outcome: 'done' }, { name: 'Curl barre EZ', sets: 3, reps: 10, w: 20, outcome: 'skip' }]),
     { id: 'c', name: 'Course; facile', date: day(1), cardio: { track: 'run' }, duration: 1800, results: [] }];

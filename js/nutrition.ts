@@ -3,7 +3,7 @@ import { VIEWS } from './consts.ts';
 import { cloudPushScores, cloudPushSummary, cloudUser } from './cloud.ts';
 import { $, INTENSITY, S, SPORT, SPORTS, UI, actKcalOf, actsOf, addDays, bwT, carbOf, daysBetween, dec, dk, esc, fatOf, fday, fmtDate, foodOver, foodStatus, foodWeek, fromKey, kcalGoalOf, kcalOf, mealsOf, num, nutritionAdvice, protOf, round1, save, sportKcal, uid, weekStart, z2 } from './core.ts';
 import { cycleFoodCard } from './cycle.ts';
-import { SLOTS, SNACKS, mealListHTML, slotNow } from './home.ts';
+import { SLOTS, SNACKS, dietOk, mealListHTML, slotNow } from './home.ts';
 import { mamaKcal } from './mama.ts';
 import { GOALS } from './plan.ts';
 import { ACT_MIN, actAllCount, actSlotTaken, weekLog } from './rank.ts';
@@ -327,12 +327,13 @@ export function snacksCard(v) {
   const need = v === 'mid' || v === 'no';
   // 4 idées qui changent chaque jour
   const seed = daysBetween('2026-01-01', dk());
-  const pick = [...Array(4)].map((_, i) => SNACKS[(seed * 3 + i * 7) % SNACKS.length]).filter((x, i, a) => a.indexOf(x) === i);
+  const list = SNACKS.filter((s) => dietOk(s.n)), L = list.length || 1;   // v0.10.40 : selon le régime
+  const pick = [...Array(4)].map((_, i) => list[(seed * 3 + i * 7) % L]).filter((x, i, a) => x && a.indexOf(x) === i);
   return `<div class="snacks">
     <p class="small muted center" style="margin:4px 0 6px">${tr(need ? 'Une de ces collations avant de dormir suffit souvent.' : 'Des collations faciles, qui calent peu. Elles changent chaque jour.')}</p>
-    ${pick.map((s) => `<div class="list-item snack"><span class="grow"><b>${esc(s.n)}</b><br><span class="small muted">${esc(s.d)}</span></span>
+    ${pick.map((s) => `<div class="list-item snack"><span class="grow"><b>${esc(tr(s.n))}</b><br><span class="small muted">${esc(tr(s.d))}</span></span>
       <span class="snack-kcal"><b>${s.kcal}</b><small>kcal</small><small>${tr('{n} g prot.', { n: s.p })}</small></span>
-      <button class="icon add-snack" data-action="meal-pick" data-name="${esc(s.n)}" data-kcal="${s.kcal}" data-p="${s.p}" aria-label="${tr('Ajouter {x}', { x: esc(s.n) })}">${ic('plus')}</button></div>`).join('')}
+      <button class="icon add-snack" data-action="meal-pick" data-name="${esc(s.n)}" data-kcal="${s.kcal}" data-p="${s.p}" aria-label="${tr('Ajouter {x}', { x: esc(tr(s.n)) })}">${ic('plus')}</button></div>`).join('')}
   </div>`;
 }
 
