@@ -19,7 +19,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.63';
+export const APP_VERSION = '0.10.64';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -58,6 +58,12 @@ export const DU = () => (S?.settings?.distUnit === 'mi' ? 'mi' : 'km');
 export const distV = (km) => (km == null ? km : DU() === 'mi' ? Math.round((km / MI) * 100) / 100 : km);   // km → unité choisie
 export const distK = (v) => (v == null ? v : DU() === 'mi' ? Math.round(v * MI * 100) / 100 : v);   // unité choisie → km
 export const distT = (km) => `${kg(distV(km))} ${DU()}`;
+/** v0.10.64 · longueurs du corps (mensurations, taille) : en pouces quand les distances sont en miles ; stockées en cm. */
+export const LEN = () => (DU() === 'mi' ? 'in' : 'cm');
+export const lenV = (c) => (c == null ? c : LEN() === 'in' ? Math.round((c / 2.54) * 10) / 10 : c);
+export const lenK = (v) => (v == null ? v : LEN() === 'in' ? Math.round(v * 2.54 * 100) / 100 : v);
+/** taille d'une personne : 175 cm, ou 5'9" */
+export const heightT = (c) => { if (!c) return ''; if (LEN() === 'cm') return `${c} cm`; const t = Math.round(c / 2.54); return `${Math.floor(t / 12)}'${t % 12}"`; };
 export const U = () => (S.settings?.unit === 'lb' ? 'lb' : 'kg');
 export const toKg = (v) => (v == null ? v : U() === 'lb' ? v / LB : v);
 export const fromKg = (v) => (v == null ? v : U() === 'lb' ? v * LB : v);

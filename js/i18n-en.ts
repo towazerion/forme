@@ -3523,6 +3523,7 @@ export default {
   'poser le talon juste devant les orteils, un pas après l\'autre, le long du mur': 'place your heel right in front of your toes, one step at a time, along the wall',
   // Unité des distances (v0.10.61)
   'Unité des distances': 'Distance unit',
-  'marche, course, vélo': 'walking, running, cycling',
+  'marche, course, vélo, mensurations': 'walking, running, cycling, body measurements',
+  'En pouces. Laisse vide ce que tu ne mesures pas.': 'In inches. Leave blank what you don\'t measure.',
   'Distances en {u}': 'Distances in {u}',
 };

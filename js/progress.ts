@@ -2,7 +2,7 @@ import { LOC, pl, tr } from './i18n.ts';
 import { AFTER, VIEWS } from './consts.ts';
 import { CARDIO, cardioCard, paceTxt, stageTxt, trackOf } from './cardio.ts';
 import { cloudUser } from './cloud.ts';
-import { $, addDays, avg7, BU, bwN, daysBetween, dec, distT, distV, dk, DU, esc, fmtDate, fmtMin, foodStatus, fromKey, groupOf, kg, LB, muscleBadge, norm, num, progressList, round1, S, save, stagnation, targetAt, U, UI, weekStart, weightStatus, weightTxt } from './core.ts';
+import { $, addDays, avg7, BU, bwN, daysBetween, dec, distT, distV, dk, DU, esc, fmtDate, fmtMin, foodStatus, fromKey, groupOf, kg, LB, LEN, lenK, lenV, muscleBadge, norm, num, progressList, round1, S, save, stagnation, targetAt, U, UI, weekStart, weightStatus, weightTxt } from './core.ts';
 import { PHASES, cycleDay, cycleTracks, cycleUsual, cycleWater } from './cycle.ts';
 import { demoSvg } from './demo.ts';
 import { howtoHTML } from './howto.ts';
@@ -154,7 +154,7 @@ export function measuresCard() {
   return `<div class="card">
     <div class="row between" style="margin-bottom:${M.length ? 12 : 6}px"><h2>${tr('Mensurations')}</h2><button class="tinted with-ic" data-action="measure-add">${ic('ruler')}${tr(last ? 'Mesurer' : 'Commencer')}</button></div>
     ${!M.length ? `<p class="small muted">${tr('Un mètre ruban, une fois par mois, le matin : bras, poitrine, taille, cuisse. C\'est le meilleur moyen de savoir si tu prends du muscle ou du gras.')}</p>` : `
-    <div class="stats measures">${MEASURES.map(([k, l]) => { const v = last[k], dd = d(k); return `<button class="stat ${k === sel ? 'sel' : ''} ${dd > 0 && !NEUTRAL_UP.has(k) ? 'good' : ''}" data-action="measure-key" data-k="${k}"><b>${v != null ? cm(v) : '–'}<small>cm</small></b><span>${tr(l)}${dd != null && dd !== 0 ? ` <span class="${(NEUTRAL_UP.has(k) ? dd < 0 : dd > 0) ? 'up' : 'muted'}">${dd > 0 ? '+' : ''}${cm(dd)}</span>` : ''}</span></button>`; }).join('')}</div>
+    <div class="stats measures">${MEASURES.map(([k, l]) => { const v = last[k], dd = d(k); return `<button class="stat ${k === sel ? 'sel' : ''} ${dd > 0 && !NEUTRAL_UP.has(k) ? 'good' : ''}" data-action="measure-key" data-k="${k}"><b>${v != null ? cm(lenV(v)) : '–'}<small>${LEN()}</small></b><span>${tr(l)}${dd != null && dd !== 0 ? ` <span class="${(NEUTRAL_UP.has(k) ? dd < 0 : dd > 0) ? 'up' : 'muted'}">${dd > 0 ? '+' : ''}${cm(lenV(dd))}</span>` : ''}</span></button>`; }).join('')}</div>
     ${M.length >= 2 ? `<canvas class="chart small-chart" id="ch-measure" style="margin-top:12px"></canvas>` : ''}
     ${read ? `<div class="hint with-ic ${read[0]}" style="margin-top:12px">${ic(read[0] === 'warn' ? 'info' : 'up', read[0] === 'warn' ? 'warn' : 'ok')}<span>${read[1]}</span></div>` : ''}
     <p class="small muted" style="margin-top:10px">${due ? (last ? tr('Dernière mesure le {d} : c\'est le moment de remesurer.', { d: fmtDate(last.date, { day: 'numeric', month: 'long' }) }) : '') : tr('Prochaine mesure vers le {d}.', { d: fmtDate(addDays(last.date, 30), { day: 'numeric', month: 'long' }) })}</p>`}
@@ -164,17 +164,18 @@ export function openMeasures() {
   const M = [...(S.measures || [])].sort((a, b) => a.date.localeCompare(b.date)), last = M[M.length - 1] || {};
   const today = M.find((m) => m.date === dk());
   $('#sheet-title').textContent = tr('Mensurations');
-  $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 12px">${tr('En centimètres. Laisse vide ce que tu ne mesures pas.')}</p>
+  $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 12px">${tr(LEN() === 'in' ? 'En pouces. Laisse vide ce que tu ne mesures pas.' : 'En centimètres. Laisse vide ce que tu ne mesures pas.')}</p>
     ${MEASURES.map(([k, l, how]) => `<label class="field measure-field"><span><b>${tr(l)}</b><small>${tr(how)}</small></span>
-      <input type="number" inputmode="decimal" step="0.5" min="10" max="250" data-m="${k}" value="${esc((today || last)[k] ?? '')}" placeholder="${last[k] != null ? cm(last[k]) : ''}"></label>`).join('')}
+      <input type="number" inputmode="decimal" step="${LEN() === 'in' ? 0.25 : 0.5}" min="${LEN() === 'in' ? 4 : 10}" max="${LEN() === 'in' ? 100 : 250}" data-m="${k}" value="${esc(lenV((today || last)[k]) ?? '')}" placeholder="${last[k] != null ? cm(lenV(last[k])) : ''}"></label>`).join('')}
     <button class="primary block" data-action="measure-save" style="margin-top:14px">${tr('Enregistrer')}</button>
     ${today ? `<button class="plain block danger-text" data-action="measure-del">${tr('Supprimer la mesure du jour')}</button>` : ''}`;
   showSheet();
 }
 export function saveMeasures() {
-  const m = { date: dk() };
+  const m = { date: dk() }, prev = [...(S.measures || [])].sort((a, b) => a.date.localeCompare(b.date)).find((x) => x.date === dk()) || [...(S.measures || [])].sort((a, b) => a.date.localeCompare(b.date)).pop() || {};
   let any = false;
-  document.querySelectorAll<HTMLInputElement>('#sheet-body [data-m]').forEach((i) => { const v = num(i.value); if (v != null && v >= 10 && v <= 250) { m[i.dataset.m] = round1(v); any = true; } });
+  document.querySelectorAll<HTMLInputElement>('#sheet-body [data-m]').forEach((i) => { const k = i.dataset.m, u = num(i.value), v = u != null && prev[k] != null && u === lenV(prev[k]) ? prev[k] : lenK(u);   // v0.10.64 : en pouces ou en cm, valeur inchangée gardée telle quelle
+    if (v != null && v >= 10 && v <= 250) { m[k] = LEN() === 'in' ? v : round1(v); any = true; } });
   if (!any) { toast(tr('Entre au moins une mesure')); return; }
   S.measures = (S.measures || []).filter((x) => x.date !== m.date).concat(m);
   save(); closeSheet(); buzz(20); render(); toast(tr('Mensurations enregistrées'));
@@ -352,7 +353,7 @@ AFTER.progress = () => {
   if ($('#ch-measure')) {
     const k = MEASURES.some(([x]) => x === UI.mKey) ? UI.mKey : 'arm';
     const M = [...S.measures].sort((a, b) => a.date.localeCompare(b.date)).filter((m) => m[k] != null);
-    chart('ch-measure', { labels: M.map((m) => fmtDate(m.date, { day: 'numeric', month: 'short' })), series: [{ data: M.map((m) => m[k]), color: k === 'waist' ? '--orange' : '--green', width: 2.6 }] });
+    chart('ch-measure', { labels: M.map((m) => fmtDate(m.date, { day: 'numeric', month: 'short' })), series: [{ data: M.map((m) => lenV(m[k])), color: k === 'waist' ? '--orange' : '--green', width: 2.6 }] });
   }
   if (UI.statEx && $('#ch-ex')) {
     const pts = S.sessions.map((s) => ({ date: s.date, r: s.results.find((r) => r.name === UI.statEx && r.w && r.outcome !== 'skip') })).filter((p) => p.r);

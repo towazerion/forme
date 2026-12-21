@@ -3633,6 +3633,13 @@ test('distances en miles (v0.10.61) : stockées en km, affichées et saisies dan
   expect([T.distV(5), T.distT(10), T.paceTxt('run', 1800, 6)], [5, '10 km', '5:00 /km']);
   delete T.S.settings.distUnit;
 });
+test('longueurs du corps en pouces (v0.10.64) : mensurations et taille, stockées en cm', () => {
+  T.S.settings.distUnit = 'mi';
+  expect([T.LEN(), T.lenV(35), T.lenK(13.8), T.heightT(175), T.heightT(160)], ['in', 13.8, 35.05, '5\'9"', '5\'3"']);
+  T.S.settings.distUnit = 'km';
+  expect([T.LEN(), T.lenV(35), T.lenK(35), T.heightT(175), T.heightT(null)], ['cm', 35, 35, '175 cm', '']);
+  delete T.S.settings.distUnit;
+});
 test('export CSV en anglais (v0.10.55) : virgules, point décimal, en-têtes et noms traduits', () => {
   T.S.sessions = [mkS(day(2), [{ name: 'Squat barre', sets: 1, reps: 5, w: 82.5, outcome: 'done' }])];
   T.S.weights = [{ date: day(1), kg: 71.4 }];
