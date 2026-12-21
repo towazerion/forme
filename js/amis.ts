@@ -77,7 +77,7 @@ export const AV_COLORS = [['#4fc3a1', '#1f8f75'], ['#6aa8ff', '#3561d6'], ['#ffb
 /** Rond d'une personne : sa photo de profil, Lumi, ou son initiale (js/profile.ts). cls : 'xl' pour les fiches. */
 export function avatar(id, name, me = false, cls = '') {
   const n = [...String(id || name || '')].reduce((t, ch) => t + ch.charCodeAt(0), 0), c = AV_COLORS[n % AV_COLORS.length];
-  const letter = esc(((me ? myName() || name : name) || '?')[0].toUpperCase());
+  const letter = esc(String((me ? myName() || name : name) || '?').charAt(0).toUpperCase() || '?');   // v0.10.127 : un nom abîmé ne casse plus l'écran
   return avatarHTML(id, letter, c, me, cls);
 }
 export const weekDots = (wk, pw) => `<span class="am-week" aria-hidden="true">${[...Array(Math.min(6, FRIEND_WEEKS))].map((_, i) => { const w = 5 - i; return `<i class="${w === 0 ? (wk[0] >= pw ? 'y' : 'h') : wk[w] >= pw ? 'y' : ''}"></i>`; }).join('')}</span>`;

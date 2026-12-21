@@ -19,7 +19,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.126';
+export const APP_VERSION = '0.10.127';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -727,8 +727,11 @@ export function sanitize(d) {
   // une liste principale remplacée par autre chose : donnée abîmée (load() reprend alors la copie de secours)
   for (const k of ['sessions', 'templates', 'weights']) if (d[k] !== undefined && !Array.isArray(d[k])) throw new Error(`données abîmées : ${k}`);
   const out = { ...d };
-  out.sessions = (Array.isArray(d.sessions) ? d.sessions : []).filter((s) => obj(s) && day(s.date)).map((s) => (Array.isArray(s.results) ? s : { ...s, results: [] }));
-  out.templates = (Array.isArray(d.templates) ? d.templates : []).filter(obj).map((t) => (Array.isArray(t.exercises) ? (t.exercises.every(obj) ? t : { ...t, exercises: t.exercises.filter(obj) }) : { ...t, exercises: [] }));   // v0.10.107 : un exercice abîmé (null, texte) est retiré seul, au lieu de faire rejeter toute la sauvegarde
+  // v0.10.127 · un élément abîmé (null, texte…) à l'intérieur d'une séance ne fait plus planter un écran entier ;
+  // seuls les éléments illisibles partent, tout ce qui se lit reste tel quel
+  const fine = (r) => (!Array.isArray(r.log) ? (r.log === undefined ? r : (({ log, ...x }) => x)(r)) : r.log.every(obj) ? r : { ...r, log: r.log.filter(obj) });
+  out.sessions = (Array.isArray(d.sessions) ? d.sessions : []).filter((s) => obj(s) && day(s.date)).map((s) => (Array.isArray(s.results) ? (s.results.every((r) => obj(r) && (r.log === undefined || (Array.isArray(r.log) && r.log.every(obj)))) ? s : { ...s, results: s.results.filter(obj).map(fine) }) : { ...s, results: [] }));
+  out.templates = (Array.isArray(d.templates) ? d.templates : []).filter(obj).map((t) => (typeof t.name === 'string' ? t : { ...t, name: String(t.name ?? '') || 'Séance' })).map((t) => (Array.isArray(t.exercises) ? (t.exercises.every(obj) ? t : { ...t, exercises: t.exercises.filter(obj) }) : { ...t, exercises: [] }));   // v0.10.107 : un exercice abîmé (null, texte) est retiré seul, au lieu de faire rejeter toute la sauvegarde
   out.weights = (Array.isArray(d.weights) ? d.weights : []).filter((w) => obj(w) && day(w.date) && Number.isFinite(+w.kg) && +w.kg > 0).map((w) => (typeof w.kg === 'number' ? w : { ...w, kg: +w.kg }));
   if (d.settings != null && !obj(d.settings)) out.settings = {};
   if (obj(out.settings)) {
@@ -738,6 +741,14 @@ export function sanitize(d) {
     out.settings = st;
   }
   for (const k of ['food', 'library', 'meals', 'activities', 'customEx']) if (d[k] != null && !obj(d[k])) delete out[k];
+  // v0.10.127 · repas et activités par jour : une liste d'objets ; pesées de plan et mesures : des objets datés
+  const num = (v) => (Number.isFinite(+v) && v !== '' && v !== null && typeof v !== 'object' ? +v : 0);
+  const dayList = (m, fix) => { const o = {}; let ch = false; for (const [k, v] of Object.entries(m)) { if (!Array.isArray(v)) { ch = true; continue; } const l = v.filter(obj).map(fix); if (l.length !== v.length || l.some((x, i) => x !== v[i])) ch = true; o[k] = l; } return ch ? o : m; };
+  if (obj(out.meals)) out.meals = dayList(out.meals, (m) => (typeof m.kcal === 'number' && Number.isFinite(m.kcal) && typeof m.p === 'number' && Number.isFinite(m.p) && typeof m.name === 'string' ? m : { ...m, name: typeof m.name === 'string' ? m.name : String(m.name ?? ''), kcal: num(m.kcal), p: num(m.p) }));
+  if (obj(out.activities)) out.activities = dayList(out.activities, (a) => a);
+  if (obj(out.social)) { const so = { ...out.social }; let ch = false; for (const k of ['friends', 'challenges']) if (so[k] != null && !(Array.isArray(so[k]) && so[k].every(obj))) { so[k] = Array.isArray(so[k]) ? so[k].filter(obj) : []; ch = true; } if (ch) out.social = so; } else if (d.social != null) delete out.social;
+  if (d.measures != null) out.measures = Array.isArray(d.measures) ? d.measures.filter((m) => obj(m) && day(m.date)) : [];
+  if (obj(out.settings) && Array.isArray(out.settings.plan) && !out.settings.plan.every((p) => obj(p) && day(p.date) && Number.isFinite(p.kg))) out.settings = { ...out.settings, plan: out.settings.plan.filter((p) => obj(p) && day(p.date) && Number.isFinite(+p.kg)).map((p) => (typeof p.kg === 'number' ? p : { ...p, kg: +p.kg })) };
   if (d.active != null && !(obj(d.active) && Array.isArray(d.active.items || []))) out.active = null;
   return out;
 }

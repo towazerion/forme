@@ -4377,6 +4377,44 @@ test('Import Hevy (v0.10.32) : dates « 15 Jan 2026, 10:30 », livres converties
   expect(T.parseCSV('a,"b ""c"", d"\n1,2').map((x) => x.length), [2, 2]);
 });
 
+test('robustesse (v0.10.127) : 400 sauvegardes abîmées au hasard, chaque écran s\'affiche sans planter', () => {
+  const d0 = T.defaults(); d0.onboarded = true;
+  d0.sessions = [0, 2, 5, 9].map((n, i) => ({ id: 's' + i, date: day(n), name: 'Full body A', duration: 3000, end: Date.now() - n * 864e5,
+    results: [{ name: 'Squat barre', sets: 3, reps: 8, min: 6, max: 10, w: 60, inc: 2.5, outcome: 'done', record: i === 0, log: [{ reps: 8, w: 60 }, { reps: 8, w: 60 }, { reps: 7, w: 60 }] },
+      { name: 'Fentes bulgares', sets: 2, reps: 10, w: 12, outcome: 'done', log: [{ l: 10, r: 9, w: 12 }] }, { name: 'Pompes', sets: 3, reps: 12, w: null, bw: true, outcome: 'skip' }] }));
+  d0.sessions.push({ id: 'c1', date: day(1), kind: 'cardio', name: 'Course', duration: 1800, run: { km: 5 }, results: [] });
+  d0.meals = { [today]: [{ id: 'm1', name: 'Riz', kcal: 300, p: 7, q: 1, g: 150, u: 'g', m: 'g', slot: 'Déjeuner' }, { id: 'm2', name: 'Gâteau', kcal: 400, p: 0, pu: 1, q: 1 }], [day(1)]: [{ id: 'm3', name: 'Œufs', kcal: 150, p: 12, q: 2 }] };
+  d0.weights = [{ date: day(0), kg: 80 }, { date: day(3), kg: 80.4 }, { date: day(40), kg: 82 }];
+  d0.measures = [{ date: day(5), waist: 85, arm: 35 }];
+  d0.activities = { [day(4)]: [{ id: 'a1', sport: 'velo', min: 45, kcal: 300 }] };
+  d0.settings.plan = [{ date: day(60), kg: 83 }, { date: T.addDays(today, 90), kg: 76 }];
+  const base = JSON.stringify(d0);
+  // une sauvegarde saine sort du chargement à l'identique (le nettoyage ne touche qu'aux éléments illisibles)
+  localStorage.setItem(T.KEY, base); const ok = T.load();
+  expect([T.same(ok.sessions, d0.sessions), T.same(ok.meals, d0.meals), T.same(ok.weights, d0.weights), T.same(ok.measures, d0.measures), T.same(ok.activities, d0.activities), T.same(ok.settings.plan, d0.settings.plan), T.same(ok.templates, d0.templates)], [true, true, true, true, true, true, true]);
+  let seed = +process.env.FUZZ_SEED || 12345; const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+  const JUNK = [null, undefined, 'x', '', -1, 0, 1e9, NaN, [], {}, [null], [{}], true, '2026-13-45', { a: 1 }];
+  const paths = (o, pre = []) => { const out = []; if (o && typeof o === 'object') for (const k of Object.keys(o)) { out.push([...pre, k]); out.push(...paths(o[k], [...pre, k])); } return out; };
+  const all = paths(d0);
+  const keep = T.S, fails = new Set();
+  for (let n = 0, N = +process.env.FUZZ_N || 400; n < N; n++) {
+    const d = JSON.parse(base);
+    for (let m = 0; m < 1 + Math.floor(rnd() * 3); m++) {
+      const pth = all[Math.floor(rnd() * all.length)]; let o = d;
+      for (const k of pth.slice(0, -1)) { o = o?.[k]; if (o == null || typeof o !== 'object') break; }
+      if (o && typeof o === 'object') { const v = JUNK[Math.floor(rnd() * JUNK.length)]; if (v === undefined) delete o[pth.at(-1)]; else o[pth.at(-1)] = typeof v === 'object' && v ? JSON.parse(JSON.stringify(v)) : v; }
+    }
+    let where = 'load';
+    try {
+      localStorage.setItem(T.KEY, JSON.stringify(d)); T.S = T.load(); T.S.onboarded = true;
+      for (const v of ['home', 'food', 'friends', 'settings']) { where = v; T.VIEWS[v](); }
+      for (const pt of ['activity', 'strength', 'body']) { where = 'progress:' + pt; T.UI.pTab = pt; T.VIEWS.progress(); }
+    } catch (e) { fails.add(`${where} · ${String(e.message).slice(0, 70)}${process.env.FUZZ_N ? " @ " + String(e.stack).split("\n")[1].trim().replace(/.*\/js\//, "") : ""}`); }
+  }
+  T.UI.pTab = undefined; localStorage.removeItem(T.KEY); T.S = keep;
+  expect([...fails].slice(0, 8), []);
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;
