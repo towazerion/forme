@@ -63,6 +63,14 @@ export const DEMOS: Record<string, Demo> = {
   rearfly: { label: 'buste penché, écarter les bras jusqu\'à la ligne des épaules',
     a: { h: [90, 46], n: [80, 50], p: [52, 64], k: [60, 90], f: [60, 116], e: [80, 66], w: [80, 82] },
     b: { h: [90, 46], n: [80, 50], p: [52, 64], k: [60, 90], f: [60, 116], e: [72, 44], w: [62, 36] } },
+  // v0.10.56 · écartés : le développé s'affichait (coude qui plie, bras qui pousse). Vu de profil, les mains passent
+  // de la ligne des épaules à devant la poitrine, coudes légèrement fléchis et fixes.
+  flyseat: { label: 'coudes légèrement fléchis, ramener les bras devant la poitrine, puis revenir lentement', prop: SEAT,
+    a: { h: [56, 40], n: [56, 52], p: [55, 82], k: [80, 82], f: [82, 116], e: [44, 56], w: [34, 54] },
+    b: { h: [56, 40], n: [56, 52], p: [55, 82], k: [80, 82], f: [82, 116], e: [70, 58], w: [84, 58] } },
+  flycable: { label: 'coudes légèrement fléchis, ramener les mains devant toi en arc, puis revenir lentement',
+    a: { h: [66, 28], n: [64, 40], p: [58, 68], k: [68, 92], f: [72, 116], k2: [52, 92], f2: [44, 116], e: [50, 46], w: [38, 42] },
+    b: { h: [66, 28], n: [64, 40], p: [58, 68], k: [68, 92], f: [72, 116], k2: [52, 92], f2: [44, 116], e: [76, 48], w: [88, 54] } },
   legext: { label: 'tendre la jambe, marquer une pause en haut, redescendre lentement', prop: SEAT,
     a: { h: [48, 44], n: [48, 56], p: [48, 84], k: [72, 84], f: [72, 110], e: [52, 70], w: [60, 82] },
     b: { h: [48, 44], n: [48, 56], p: [48, 84], k: [72, 84], f: [96, 80], e: [52, 70], w: [60, 82] } },
@@ -91,7 +99,7 @@ export function demoKey(name) {
   if (g === 'Fessiers') return /abduct/.test(n) ? null : 'kickback';
   if (g === 'Mollets') return 'calf';
   if (g === 'Abdos') return 'core';
-  if (g === 'Pectoraux') return 'hpush';
+  if (g === 'Pectoraux') return /pec deck|butterfly/.test(n) ? 'flyseat' : /poulie|câble/.test(n) ? 'flycable' : /écarté/.test(n) ? null : 'hpush';
   if (g.startsWith('Dos')) return 'vpull';
   return null;
 }

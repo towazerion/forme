@@ -3501,4 +3501,7 @@ export default {
   'jour {n}': 'day {n}',
   'réglage': 'setting',
   '{n} règles notées': '{n} periods logged',
+  // Démos d'écarté (v0.10.56)
+  'coudes légèrement fléchis, ramener les bras devant la poitrine, puis revenir lentement': 'elbows slightly bent, bring your arms together in front of your chest, then return slowly',
+  'coudes légèrement fléchis, ramener les mains devant toi en arc, puis revenir lentement': 'elbows slightly bent, sweep your hands together in front of you, then return slowly',
 };
