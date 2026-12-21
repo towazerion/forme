@@ -19,7 +19,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.123';
+export const APP_VERSION = '0.10.124';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -1000,7 +1000,8 @@ export function convertData(S, to) {
   const f = to === 'lb' ? LB : 1 / LB, inc = (i) => (i == null ? i : to === 'lb' ? incToLb(i) : incToKg(i));
   // charge prévue : arrondie au palier de l'exercice dans la nouvelle unité (faisable avec les disques), historique au dixième
   const plan = (v, i) => { if (v == null) return v; const g = Math.max(to === 'lb' ? 1 : 0.5, i || (to === 'lb' ? 5 : 2.5)); return round2(Math.round((v * f) / g) * g); };
-  const hist = (v) => (v == null ? v : round1(v * f));
+  // v0.10.124 : l'historique au millième (affiché au dixième) : kg → lb → kg ne change plus une charge passée (135 lb restait 134,9)
+  const hist = (v) => (v == null ? v : Math.round(v * f * 1000) / 1000);
   // v0.10.108 : la charge d'avant à rattraper (pre) change d'unité avec le reste (sinon +18 kg par séance ou rattrapage figé)
   for (const t of S.templates || []) for (const x of t.exercises || []) { x.inc = inc(x.inc); x.w = plan(x.w, x.inc); if (x.pre != null) x.pre = plan(x.pre, x.inc); }
   for (const k of Object.keys(S.library || {})) { const l = S.library[k]; l.inc = inc(l.inc); l.w = plan(l.w, l.inc); if (l.pre != null) l.pre = plan(l.pre, l.inc); }

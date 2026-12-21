@@ -887,7 +887,7 @@ test('livres et mes disques (v0.9.43)', () => {
   T.S.sessions.push({ id: 'k', date: today, name: 'x', results: [{ name: x.name, sets: 3, reps: 10, w: 60, outcome: 'done' }] });
   const volKg = T.sessionVolume(T.S.sessions.at(-1));
   T.ACTIONS['unit-set']({ dataset: { u: 'lb' } });
-  expect([T.U(), x.w, x.inc, T.S.sessions.at(-1).results[0].w], ['lb', 130, 5, 132.3], 'converti en livres (au palier de 5 lb)');
+  expect([T.U(), x.w, x.inc, T.S.sessions.at(-1).results[0].w], ['lb', 130, 5, 132.277], 'converti en livres (au palier de 5 lb)');
   expect(T.nearLoads(137.5, 'bar'), { lo: 135, hi: 140 }, 'charges proches en livres');
   expect(Math.abs(T.sessionVolume(T.S.sessions.at(-1)) - volKg) <= 1, true, 'tonnage toujours en kg');
   expect([T.barW('bar'), T.platesFor(135, 'bar').list], [45, [45]], 'barre de 45 lb, un 45 de chaque côté');
@@ -3422,6 +3422,17 @@ test('en ligne (v0.10.118) : jamais public sous 18 ans, déconnexion sans reste 
   expect([/cloudQueue\('leave_challenge'/.test(cl), /\.\.\.\(PUB\.extras\?\.comments \|\| \[\]\)\]\.find/.test(fl)], [true, true]);
   T.S.settings = keep; T.S.settings.profile = prof;
 });
+test('unités (v0.10.124) : kg → lb → kg ne change plus les charges des séances passées', () => {
+  const mk = (unit, w) => ({ settings: { unit }, templates: [], sessions: [{ id: 'a', date: '2026-01-01', results: [{ name: 'Squat barre', w, log: [{ w, reps: 5 }] }] }] });
+  for (const w of [51.25, 61.25, 33.75, 101.25, 100, 2.5]) {
+    const d = mk('kg', w); T.convertData(d, 'lb'); T.convertData(d, 'kg');
+    expect([w, Math.round(d.sessions[0].results[0].w * 100) / 100, Math.round(d.sessions[0].results[0].log[0].w * 100) / 100], [w, w, w]);
+  }
+  for (const w of [135, 225, 45, 2.5, 317.5]) {
+    const d = mk('lb', w); T.convertData(d, 'kg'); T.convertData(d, 'lb'); T.convertData(d, 'kg'); T.convertData(d, 'lb');
+    expect([w, Math.round(d.sessions[0].results[0].w * 100) / 100], [w, w]);
+  }
+});
 test('repas (v0.10.123) : un aliment aux protéines inconnues le reste quand on le reprend dans « Tes repas »', () => {
   const keep = T.S.meals; const d = T.dk();
   T.S.meals = { [d]: [{ id: 'z1', name: 'Gâteau maison', kcal: 300, p: 0, q: 1, pu: 1 }] };
@@ -3589,7 +3600,7 @@ test('synchro : la progression d\'un exercice vient d\'un seul appareil ; kg et 
   expect([m.templates[0].exercises[0].w, m.templates[0].exercises[0].reps], [50, 11]);
   const d = { settings: { unit: 'kg' }, templates: [{ exercises: [{ w: 100, inc: 2.5 }] }], sessions: [{ results: [{ w: 100 }] }] };
   T.convertData(d, 'lb');
-  expect([d.settings.unit, d.templates[0].exercises[0].w, d.sessions[0].results[0].w], ['lb', 220, 220.5]);
+  expect([d.settings.unit, d.templates[0].exercises[0].w, d.sessions[0].results[0].w], ['lb', 220, 220.462]);
 });
 test('alerte de récupération : séance trop récente seulement, pas de fin dans le futur', () => {
   T.S.sessions = [mkS(today, [{ name: 'Squat barre', sets: 4, reps: 5, w: 100, outcome: 'done' }], { end: Date.now() + 5 * 3600e3 })];
