@@ -483,7 +483,8 @@ test('résumé de profil : des totaux seulement, jamais les données brutes', ()
   expect([p.total, p.m28, p.rec, p.vol, p.top[0]], [2, 1, 1, 5.1, ['Presse à cuisses', 160]]);
   for (const secret of ['71.3', 'Riz', 'waist', day(3), day(40)]) if (raw.includes(secret)) throw new Error('donnée brute dans le lien : ' + secret);
   const back = T.parseProfile(T.readLink(link).data);
-  expect([back.n, back.total, back.top.length, back.pid], ['Alex', 2, 2, p.pid]);
+  expect([back.n, back.total, back.top.length, back.vol, back.pid], ['Alex', 2, 0, 0, p.pid], 'v0.10.112 : ni force max ni tonnage dans le lien :');
+  for (const secret of ['160', '5.1', 'Presse']) if (raw.includes(secret)) throw new Error('charge dans le lien : ' + secret);
   expect(T.parseProfile([1, 'ok12', '<i>Zoé</i>', 1e12, -5, 'x', 2, 3, 4, 5, today, [['A'.repeat(99), 50], ['B', 'lourd'], 'n\'importe quoi']]),
     { pid: 'ok12', n: 'iZoé/i', lv: undefined, total: 0, m28: 0, ws: 2, vol: 3, rec: 4, bd: 5, d: today, top: [['A'.repeat(60), 50]] });
   expect(T.parseProfile([1, 'ok12', 'Zoé', 1, 1, 1, 1, 1, 1, 1, 'hier', []]), null);
@@ -492,7 +493,7 @@ test('résumé de profil : des totaux seulement, jamais les données brutes', ()
 test('comparaison : qui mène, ligne par ligne ; un ami gardé est remplacé, pas doublé', () => {
   const me = { lp: 300, m28: 12, ws: 4, total: 40, vol: 90.5, rec: 6, bd: 5 }, fr = { lp: 250, m28: 14, ws: 4, total: 80, vol: 120, rec: 6, bd: 7 };
   const rows = T.compareRows(me, fr);
-  expect([rows.filter((r) => r[1] > r[2]).length, rows.filter((r) => r[1] < r[2]).length, rows[3][3]], [0, 4, '90,5 t']);
+  expect([rows.filter((r) => r[1] > r[2]).length, rows.filter((r) => r[1] < r[2]).length, rows[5][3], T.compareRows(me, { ...fr, vol: 0 }).length], [0, 4, '90,5 t', 5], 'ancien lien avec tonnage / nouveau sans :');
   const f = (lp) => ({ pid: 'ami001', n: 'Sam', lp, total: 1, m28: 1, ws: 0, vol: 1, rec: 0, bd: 0, d: today, top: [] });
   T.keepFriend(f(100)); T.keepFriend(f(180));
   expect([T.social().friends.length, T.social().friends[0].lp], [1, 180]);
@@ -3348,6 +3349,14 @@ test('sauvegarde coupée ou exercice abîmé : rien n\'est perdu (v0.10.107)', (
   expect([s2.sessions.length, s2.templates.find((t) => t.id === 't1').exercises.map((x) => x.name)], [1, ['Squat']]);
   for (const k of [T.KEY, T.BAK, T.BAK_DAY, T.KEY + '.corrupt']) ctx.localStorage.removeItem(k);
   T.load();
+});
+test('amis (v0.10.112) : rien qui vienne des charges ne part (badges de tonnage, défi de tonnage)', () => {
+  const src = fs.readFileSync(path.join(root, 'js/cloud.ts'), 'utf8'), so = fs.readFileSync(path.join(root, 'js/social.ts'), 'utf8');
+  expect([/bl: earnedBadges\(\)\.filter\(\(b\) => !SHOWCASE_NO\.has\(b\)\)/.test(src), /c\.t === 'v' \? 0 : challengeValue\(c\)/.test(so),
+    /S\.settings\.share !== false && c\.t !== 'v'/.test(so), /t !== 'p' && S\.settings\.share !== false\) cloudQueue/.test(so)], [true, true, true, true]);
+  T.social().medals = [{ id: 'm1', n: '10 tonnes en 4 semaines', t: 'v', k: 'or', d: today }, { id: 'm2', n: 'Équipe 10 t', t: 'e', v: 1, k: 'or', d: today }, { id: 'm3', n: '12 séances', t: 's', k: 'or', d: today }];
+  expect(T.medalsSummary().map((m) => m.n), ['12 séances']);
+  T.social().medals = [];
 });
 test('repas (v0.10.110) : annuler une suppression ne fait rien perdre, protéines inconnues copiées, valeurs bornées', () => {
   const src = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8');

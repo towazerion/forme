@@ -4,6 +4,7 @@ import { S, addDays, dk, groupOf, round1, save, uid, weekStart } from './core.ts
 import { defaultVis } from './feedlife.ts';
 import { challengeValue, cleanStr, medalsSummary, myName, profileSummary, social } from './social.ts';
 import { earnedBadges, sessionRecords, sessionSets } from './stats.ts';
+import { SHOWCASE_NO } from './profile.ts';
 import { photoWipe } from './sync.ts';
 import { toast } from './ui.ts';
 import type { CloudOpts } from './types.ts';
@@ -43,7 +44,7 @@ export const SUMMARY_KEYS = ['lv', 'total', 'm28', 'ws', 'rec', 'bd', 'last', 'p
 // (séries à deux et classement de la semaine, js/amis.ts) ; bl : badges gagnés, pour la fiche ami (v0.9.16)
 export function cloudSummary(p: any = profileSummary()) {
   const o = {};
-  p = { ...p, pw: S.settings.perWeek || 3, wk: weekCounts(), w0: weekStart(dk()), bl: earnedBadges().slice(0, 40), md: medalsSummary() };   // v0.9.87 · md : médailles des défis
+  p = { ...p, pw: S.settings.perWeek || 3, wk: weekCounts(), w0: weekStart(dk()), bl: earnedBadges().filter((b) => !SHOWCASE_NO.has(b)).slice(0, 40),   /* v0.10.112 : pas les badges de tonnage (des charges) */ md: medalsSummary() };   // v0.9.87 · md : médailles des défis
   for (const k of SUMMARY_KEYS) if (p[k] !== undefined) o[k] = p[k];
   return o;
 }

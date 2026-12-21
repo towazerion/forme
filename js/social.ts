@@ -151,7 +151,7 @@ export const activeDuel = (today = dk()) => social().challenges.find((c) => c.t 
 export const activeChallenges = () => social().challenges.filter((c) => dk() <= c.e).sort((a, b) => a.e.localeCompare(b.e));
 
 /** Défi → contenu du lien : [1, id, type, objectif, début, fin, titre, exercice, qui envoie (id, prénom), son score]. */
-export const challengeLink = (c) => packLink('d', [1, c.id, c.t, c.g, c.s, c.e, c.n, c.x || '', social().pid, myName(), challengeValue(c)]);
+export const challengeLink = (c) => packLink('d', [1, c.id, c.t, c.g, c.s, c.e, c.n, c.x || '', social().pid, myName(), c.t === 'v' ? 0 : challengeValue(c)]);   // v0.10.112 : défi de tonnage : mon tonnage (des charges) ne part pas
 export function parseChallenge(d) {
   const [, id, t, g, s, e, n, x, pid, name, v] = d;
   const c = { id, t, g: cleanNum(g, 0.5, 100000), s, e, n: cleanStr(n, 60), x: exName(cleanStr(x, 60)) };
@@ -200,7 +200,7 @@ export function addChallenge(t, g, s, e, x = '', team = false, guild = '') {
   if (guild) c.guild = guild;   // défi du club (js/clubs.ts) : les membres y sont inscrits d'office
   // avec un compte : le défi part en ligne, mes amis le voient et peuvent le rejoindre (défi du club : seulement le club)
   // v0.9.89 : un défi de tonnage montrerait les charges de chacun : il reste sur ce téléphone, jamais en ligne
-  if (cloudUser() && t !== 'v') { c.online = true; cloudPushChallenge(c); if (!guild && t !== 'p') cloudQueue('post_event', { p_kind: 'challenge', p_data: { n: cleanStr(c.n, 60), id: c.id } }); }
+  if (cloudUser() && t !== 'v') { c.online = true; cloudPushChallenge(c); if (!guild && t !== 'p' && S.settings.share !== false) cloudQueue('post_event', { p_kind: 'challenge', p_data: { n: cleanStr(c.n, 60), id: c.id } }); }
   social().challenges.push(c);
   save();
   return c;
@@ -345,17 +345,17 @@ export function settleChallenges(today = dk()) {
     if (!k) continue;
     const b = Object.keys(c.peers || {}).length && !c.team && c.t !== 'p' ? chBoard(c, mine) : null;
     c.md = k;
-    medals().push({ id: c.id, n: cleanStr(c.n, 60), t: c.team ? 'e' : c.t, k, d: k === 'or' ? c.done || today : c.e, ...(b ? { r: b.findIndex((x) => x.me) + 1, of: b.length } : {}) });
+    medals().push({ id: c.id, n: cleanStr(c.n, 60), t: c.team ? 'e' : c.t, ...(c.t === 'v' ? { v: 1 } : {}), k, d: k === 'or' ? c.done || today : c.e, ...(b ? { r: b.findIndex((x) => x.me) + 1, of: b.length } : {}) });
     n++;
     // dans le fil : seulement une victoire récente (pas les anciens défis rattrapés à la mise à jour)
-    if (k === 'or' && cloudUser() && S.settings.share !== false && (c.done || today) >= addDays(today, -3)) cloudQueue('post_event', { p_kind: 'challenge', p_data: { n: cleanStr(c.n, 60), id: c.id, w: 1, t: c.team ? 'e' : c.t } });
+    if (k === 'or' && cloudUser() && S.settings.share !== false && c.t !== 'v' && (c.done || today) >= addDays(today, -3)) cloudQueue('post_event', { p_kind: 'challenge', p_data: { n: cleanStr(c.n, 60), id: c.id, w: 1, t: c.team ? 'e' : c.t } });
   }
   if (n) save();
   return n;
 }
 export const medalSvg = (k, t, size = 48) => `<span class="medal ${k === 'or' ? 'gold' : 'done'}" style="--s:${size}px">${ic(t === 'e' ? 'users' : CH_TYPES[t]?.ic || 'flag')}</span>`;
 /** Pour la fiche vue par les amis : les 12 dernières, en court. */
-export const medalsSummary = () => medals().slice(-12).map((m) => ({ k: m.k === 'or' ? 'o' : 'f', t: m.t, n: cleanStr(m.n, 40), d: m.d }));
+export const medalsSummary = () => medals().filter((m) => m.t !== 'v' && !m.v).slice(-12).map((m) => ({ k: m.k === 'or' ? 'o' : 'f', t: m.t, n: cleanStr(m.n, 40), d: m.d }));
 export function medalsHTML() {
   const list = medals().slice().reverse();
   if (!list.length) return '';
@@ -510,7 +510,9 @@ export function acceptTemplate(P = UI.incomingTpl, asMine = false) {
   save();
   return t;
 }
-export const profileLink = (p = profileSummary()) => packLink('p', [2, p.pid, p.n, p.lv ?? -1, p.total, p.m28, p.ws, p.vol, p.rec, p.bd, p.d, p.top]);
+// v0.10.112 · ni tonnage ni force max (des charges) dans le lien envoyé aux amis, comme dans le résumé en ligne ;
+// même format (version 2, champs à 0 et liste vide) pour que les applis pas encore à jour le lisent
+export const profileLink = (p = profileSummary()) => packLink('p', [2, p.pid, p.n, p.lv ?? -1, p.total, p.m28, p.ws, 0, p.rec, p.bd, p.d, []]);
 export function parseProfile(d) {
   const [ver, pid, n, lv, total, m28, ws, vol, rec, bd, day, top] = d;
   if (!isId(pid) || !isDay(day)) return null;
@@ -526,9 +528,10 @@ export function compareRows(me, fr) {
     [tr('Séances (28 jours)'), me.m28, fr.m28, `${me.m28}`, `${fr.m28}`],
     [tr('Semaines d\'affilée'), me.ws, fr.ws, `${me.ws}`, `${fr.ws}`],
     [tr('Séances au total'), me.total, fr.total, `${me.total}`, `${fr.total}`],
-    [tr('Tonnes soulevées'), me.vol, fr.vol, t(me.vol), t(fr.vol)],
     [tr('Records battus'), me.rec, fr.rec, `${me.rec}`, `${fr.rec}`],
     [tr('Badges'), me.bd, fr.bd, `${me.bd}`, `${fr.bd}`],
+    // ancien lien (avant v0.10.112) : son tonnage reste comparé ; les nouveaux n'en contiennent plus
+    ...(fr.vol > 0 ? [[tr('Tonnes soulevées'), me.vol, fr.vol, t(me.vol), t(fr.vol)]] : []),
   ];
 }
 export function openCompare(fr, isNew = false) {
