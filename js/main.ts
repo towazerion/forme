@@ -436,11 +436,15 @@ export const ACTIONS = {
   // v0.10.12 · langue : on redessine tout, barre d'onglets comprise
   'lang-set': (b) => {
     if ((S.settings.lang || 'fr') === b.dataset.l) return;
-    S.settings.lang = b.dataset.l === 'en' ? 'en' : 'fr'; save(); buzz(8); if (S.settings.lang === 'en') loadEN().catch(() => {}).finally(() => render()); else render();   // v0.10.75 : anglais chargé à la demande   // render() applique la langue et refait les onglets
-    if ($('#onboard')) renderOnboard(true);   // v0.10.21 : choisie dès l'accueil de la présentation
-    if ($('#gate')) { const go = () => { renderGate(); ($('#gate .gate-lang .on') as HTMLElement | null)?.focus(); };   // v0.10.88 : et dès l'écran du compte (le focus reste sur le choix)
-      if (S.settings.lang === 'en') loadEN().catch(() => {}).finally(go); else go();
-    }
+    S.settings.lang = b.dataset.l === 'en' ? 'en' : 'fr'; save(); buzz(8);
+    // v0.10.89 · tout se redessine une fois le dictionnaire chargé (v0.10.75 : anglais à la demande). Avant, la présentation
+    // se redessinait tout de suite, encore en français, à la première ouverture (dictionnaire pas encore là).
+    const after = () => {
+      render();   // applique la langue et refait les onglets
+      if ($('#onboard')) { renderOnboard(true); ($('#onboard .ob-lang .on') as HTMLElement | null)?.focus(); }   // v0.10.21 : choisie dès l'accueil de la présentation
+      if ($('#gate')) { renderGate(); ($('#gate .gate-lang .on') as HTMLElement | null)?.focus(); }   // v0.10.88 : et dès l'écran du compte (le focus reste sur le choix)
+    };
+    if (S.settings.lang === 'en') loadEN().catch(() => {}).finally(after); else after();
   },
   theme: (b) => {
     if (S.settings.theme === b.dataset.t) return;
