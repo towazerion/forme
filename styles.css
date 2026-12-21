@@ -3440,3 +3440,9 @@ body.kb .sheet-panel { max-height: calc(100dvh - var(--kb, 0px) - 24px); padding
 /* v0.10.34 · « disques » sous la charge : zone d'appui agrandie (19 px de haut à l'œil, environ 44 px au doigt), sans déborder sur la charge au-dessus */
 .sub button.plain.mini[data-action="plates"] { position: relative; }
 .sub button.plain.mini[data-action="plates"]::before { content: ""; position: absolute; inset: 0 -10px -24px; }
+/* v0.10.36 · Échelle des niveaux à 320 px : les 6 colonnes tenaient 286 px pour 256 de place (« Élite » coupé).
+   Les colonnes peuvent rétrécir, l'emblème suit, les noms longs (Platinum, Diamond) restent sur une ligne. */
+.ladder { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.rung .emblem { width: min(46px, 100%); height: auto; aspect-ratio: 1; }
+.rung span { white-space: nowrap; }
+@media (max-width: 359px) { .ladder { gap: 0; margin-inline: -12px; } .rung span { font-size: 0.6rem; letter-spacing: -0.01em; } }
