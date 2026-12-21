@@ -316,10 +316,10 @@ export function saveActivity() {
 /** Sport en plus du programme : une bande discrète sous les repas, « Ajouter un repas » reste le seul gros bouton. */
 export function activitiesBlock(day) {
   const acts = actsOf(day);
-  const add = `<button class="act-add" data-action="act-add" aria-label="${tr('Ajouter une activité sportive en plus du programme')}">${ic('plus')}${tr('Sport')}</button>`;
+  const add = `<button class="act-add" data-action="act-add" aria-label="${tr('Ajouter une activité sportive en plus du programme')}">${ic('plus')}<span class="act-add-txt">${tr('Sport')}</span></button>`;
   if (!acts.length) return `<div class="act-strip empty">${ic('activity')}<span class="grow small muted">${tr('Du sport en plus ?')}</span>${add}</div>`;
   return `<div class="act-strip">${ic('activity')}<div class="grow">
-    ${acts.map((a) => `<button class="act-row" data-action="act-edit" data-id="${a.id}" aria-label="${esc(tr(a.name))}, ${a.kcal} kcal : ${tr('modifier ou supprimer')}"><span class="grow"><b>${esc(tr(a.name))}</b> · ${fmtActMin(a.min)}<br><span class="small muted">${a.own ? tr('chiffre de la montre') : tr(INTENSITY[a.int]?.name || 'Normal').toLowerCase()}</span></span>
+    ${acts.map((a) => `<button class="act-row" data-action="act-edit" data-id="${a.id}" aria-label="${esc(tr(a.name))}, ${a.kcal} kcal : ${tr('modifier ou supprimer')}"><span class="grow"><b>${esc(tr(a.name))}</b><br><span class="small muted">${fmtActMin(a.min)} · ${a.own ? tr('chiffre de la montre') : tr(INTENSITY[a.int]?.name || 'Normal').toLowerCase()}</span></span>
       <span class="act-kcal">+${a.kcal}<small>kcal</small></span></button>`).join('')}</div>${add}</div>`;
 }
 

@@ -34,7 +34,11 @@ export function tr(fr: string, vars?: Record<string, unknown>) {
   let s = (lang === 'en' && ((EN as Record<string, string>)[fr] || dynEN(fr))) || fr;
   if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
   // v0.10.54 · « 77 % » ne se coupe jamais en fin de ligne : espace insécable entre le nombre et %
-  return typeof s === 'string' && s.includes(' %') ? s.replace(/(\d) %/g, '$1\u00a0%') : s;
+  if (typeof s !== 'string') return s;
+  if (s.includes(' %')) s = s.replace(/(\d) %/g, '$1\u00a0%');
+  // v0.10.73 · en français, « ? », « ! », « : » et « ; » ne commencent jamais une ligne (espace insécable devant, comme « % »)
+  if (lang !== 'en' && / [?!:;]/.test(s)) s = s.replace(/ ([?!:;])/g, '\u00a0$1');
+  return s;
 }
 /** Faut-il le pluriel pour n ? En français à partir de 2 (0 semaine), en anglais dès que n ≠ 1 (0 weeks). */
 export const pl = (n) => (lang === 'en' ? Math.abs(n) !== 1 : Math.abs(n) >= 2);

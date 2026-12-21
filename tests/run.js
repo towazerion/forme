@@ -1788,7 +1788,7 @@ test('poids du corps en livres (v0.9.99) : affiché en lb, toujours stocké en k
   expect(T.VIEWS.home().includes(' lb'), true, 'accueil :');
   T.S.settings.bwUnit = 'kg';
   const before = T.avg7(day(1));
-  expect(T.weighToast(today, before), 'Pesée enregistrée · moyenne 7 jours : 80,2\u00a0kg (−0,3)');
+  expect(T.weighToast(today, before), 'Pesée enregistrée · moyenne 7 jours\u00a0: 80,2\u00a0kg (−0,3)');
   T.S.weights = [{ date: today, kg: 79.6 }];
   expect(T.weighToast(today, null), 'Pesée enregistrée', 'une seule pesée :');
   T.S.settings = st0; T.S.weights = w0;
@@ -1862,7 +1862,7 @@ test('rattrapage (v0.9.97) : après une coupure, +10 % de la charge d\'avant par
   T.S.sessions = [{ id: 'old', name: t.name, date: T.addDays(T.dk(), -45), results: [{ name: x.name, outcome: 'done', w: 100, sets: 3, reps: 10 }] }];
   run('done');
   expect([x.w, x.pre, T.catchUp()?.pct], [85, 100, 85], '1re séance (70 %) :');
-  expect(T.VIEWS.home().includes('Retour à tes charges d\'avant : 85'), true, 'accueil :');
+  expect(T.VIEWS.home().includes('Retour à tes charges d\'avant\u00a0: 85'), true, 'accueil :');
   run('done'); expect([x.w, x.pre], [95, 100], '2e :');
   run('easy'); expect([x.w, x.pre, T.catchUp()], [100, undefined, null], 'retrouvée :');
   Object.assign(x, { w: 80, pre: 100 });
@@ -3439,7 +3439,7 @@ console.log('\nLangues (v0.10.12)');
 test('reprise après une coupure : message traduit (v0.10.51)', () => {
   const b = { days: 21, f: 0.8, minus: true };
   T.setLang('en'); const en = T.comebackTxt(b); T.setLang('fr'); const fr = T.comebackTxt(b);
-  expect([en, fr], ['Back after 3 weeks: loads at 80%, one set fewer. If it goes well, we move back up next workout.', 'Reprise après 3 semaines : charges à 80\u00a0%, une série de moins. Si ça passe, on remonte dès la prochaine séance.']);
+  expect([en, fr], ['Back after 3 weeks: loads at 80%, one set fewer. If it goes well, we move back up next workout.', 'Reprise après 3 semaines\u00a0: charges à 80\u00a0%, une série de moins. Si ça passe, on remonte dès la prochaine séance.']);
 });
 test('manifest anglais : mêmes icônes, id et raccourcis que le français, textes en anglais (v0.10.48)', () => {
   const fr = JSON.parse(fs.readFileSync(path.join(root, 'public/manifest.webmanifest'), 'utf8')), en = JSON.parse(fs.readFileSync(path.join(root, 'public/manifest-en.webmanifest'), 'utf8'));
@@ -3458,6 +3458,8 @@ test('tr : français par défaut, anglais si le dictionnaire connaît le texte, 
     expect([T.stageTxt('walk', 0), T.stageTxt('run0', 0), T.sayDur(90), T.tr('Presse à cuisses')], ['15 min brisk walking', '8 × (1 min slow running + 1 min 30 walking)', '1 minute 30', 'Leg press']);
     T.setLang('fr');
     expect([T.pl(0), T.pl(1), T.pl(2), T.levelName(1), T.kg(51.25)], [false, false, true, 'Argent', '51,25']);   // 0 semaine, 2 semaines
+    // v0.10.73 · ponctuation double : espace insécable devant en français, rien en anglais
+    expect([T.tr('Il te manque des calories ?'), T.tr('{a} : {b} ; ok !', { a: 'x', b: 'y' })], ['Il te manque des calories\u00a0?', 'x\u00a0: y\u00a0; ok\u00a0!']);
     T.setLang('en');
     T.setLang('xx');
     expect(T.getLang(), 'fr');
@@ -3629,7 +3631,7 @@ test('Bien faire : consigne selon l\'âge (v0.10.47)', () => {
 });
 test('Liste des exercices : bouton « Bien faire » sur chaque ligne (v0.10.46)', () => {
   const html = T.exListHTML('presse');
-  expect([/data-action="ex-peek" data-name="Presse à cuisses"/.test(html), /aria-label="Bien faire : Presse à cuisses"/.test(html), (html.match(/ex-pick-row/g) || []).length === (html.match(/data-action="x-pick"/g) || []).length], [true, true, true]);
+  expect([/data-action="ex-peek" data-name="Presse à cuisses"/.test(html), /aria-label="Bien faire\u00a0: Presse à cuisses"/.test(html), (html.match(/ex-pick-row/g) || []).length === (html.match(/data-action="x-pick"/g) || []).length], [true, true, true]);
 });
 test('export CSV : une ligne par série, cardio et pesées, au format français', () => {
   T.S.sessions = [mkS(day(2), [{ name: 'Squat barre', sets: 2, reps: 5, w: 82.5, outcome: 'done' }, { name: 'Curl barre EZ', sets: 3, reps: 10, w: 20, outcome: 'skip' }]),

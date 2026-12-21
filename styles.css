@@ -27,7 +27,7 @@
   --font: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, Roboto, "Segoe UI", sans-serif;
 
   --green: #34c759;
-  --green-ink: #248a3d;
+  --green-ink: #1f7a36;   /* v0.10.73 · un peu plus foncé : 4,6:1 sur les fonds verts teintés (avant 3,8:1) */
   --blue: #007aff;
   --orange: #ff9500;
   --orange-ink: #c93400;
@@ -351,9 +351,10 @@ button.plain .ic { margin-right: 2px; width: 20px; height: 20px; vertical-align:
   transition: background .25s, color .25s, transform .3s var(--spring), box-shadow .25s; }
 .seg .ic { width: 20px; height: 20px; margin: 0; }
 .seg button.on { color: #fff; transform: scale(1.03); }
-.seg button.on.ok { background: var(--green); box-shadow: 0 6px 16px rgba(52, 199, 89, .35); }
-.seg button.on.mid { background: var(--orange); box-shadow: 0 6px 16px rgba(255, 149, 0, .32); }
-.seg button.on.no { background: #8e8e93; box-shadow: 0 6px 16px rgba(0, 0, 0, .18); }
+/* v0.10.73 · Atteint / Presque / Non : fonds « ink » de la palette, texte blanc lisible (5:1 au lieu de 2,2:1) */
+.seg button.on.ok { background: #1f7a36; box-shadow: 0 6px 16px rgba(52, 199, 89, .35); }
+.seg button.on.mid { background: #c93400; box-shadow: 0 6px 16px rgba(255, 149, 0, .32); }
+.seg button.on.no { background: #6e6e73; box-shadow: 0 6px 16px rgba(0, 0, 0, .18); }
 .food-week { display: grid; grid-template-columns: repeat(7, 1fr); margin-top: 14px; text-align: center; }
 .food-week i { display: block; width: 12px; height: 12px; margin: 0 auto 5px; border-radius: 50%; background: var(--fill); transition: background .3s; }
 .food-week i.ok { background: var(--green); } .food-week i.mid { background: var(--orange); } .food-week i.no { background: #aeaeb2; }
@@ -938,7 +939,7 @@ button.choice.on { box-shadow: inset 0 0 0 2px var(--brand), var(--shadow); }
 
 /* Force max */
 .stats.two { grid-template-columns: 1fr 1fr; }
-.stat.good b small { color: inherit; opacity: .7; }
+.stat.good b small { color: inherit; }   /* v0.10.73 · plus d'opacité réduite (2,5:1) */
 
 /* Macros */
 .macro-line { display: flex; gap: 14px; margin-top: 8px; font-size: 0.7812rem; color: var(--muted); font-weight: 550; }
@@ -1868,6 +1869,8 @@ button.ob-tpl { width: 100%; min-height: 0; background: none; box-shadow: none; 
 .act-row b { font-weight: 650; }
 .act-add { flex: none; display: flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 12px; background: none; box-shadow: none; color: var(--green-ink); font-weight: 650; font-size: 0.875rem; }
 .act-add .ic { width: 15px; height: 15px; margin: 0; }
+/* v0.10.73 · téléphone (moins de 400 px) : « + » seul (le bouton garde son aria-label complet et 44 px), le nom du sport respire */
+@media (max-width: 399px) { .act-add { min-width: 44px; padding: 0; justify-content: center; } .act-add-txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } .act-add .ic { width: 18px; height: 18px; } .act-strip > .ic { display: none; } .act-strip { padding-left: 14px; } }
 .act-kcal { color: var(--green-ink); font-size: 1rem; font-weight: 720; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .act-kcal small { margin-left: 3px; font-size: 0.75rem; font-weight: 600; color: var(--muted); }
 html.dark .act-strip > .ic, html.dark .act-add, html.dark .act-kcal, html.dark .ring .ring-act { color: #30d158; }
@@ -1951,7 +1954,7 @@ html.dark .act-strip > .ic, html.dark .act-add, html.dark .act-kcal, html.dark .
 /* =========================================================
    Cardio : ruban des blocs, séance guidée, ressenti, parcours
    ========================================================= */
-:root { --e0: #34c759; --e1: #ff9500; --e2: #ff3b30; --e0-ink: #248a3d; --e1-ink: #c93400; --e2-ink: #d70015; }
+:root { --e0: #34c759; --e1: #ff9500; --e2: #ff3b30; --e0-ink: #1f7a36; --e1-ink: #c93400; --e2-ink: #d70015; }
 html.dark { --e0-ink: #4cd964; --e1-ink: #ffb340; --e2-ink: #ff6961; }
 .cd-line { position: relative; display: flex; gap: 3px; height: 12px; margin: 12px 0 4px; }
 .cd-line i { min-width: 3px; border-radius: 4px; background: var(--e0); opacity: .9; }
