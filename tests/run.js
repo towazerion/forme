@@ -3568,6 +3568,16 @@ test('Édition d\'une séance et données du compte en anglais (v0.10.43)', () =
     expect([/Workout name/.test(html), /Add an exercise/.test(html), /Delete this workout/.test(html), /Nom de la séance|Ajouter un exercice/.test(html)], [true, true, true, false]);
   } finally { T.setLang('fr'); T.S.settings.advanced = adv; }
 });
+test('Aliments courants en anglais, recherche par le nom anglais (v0.10.44)', () => {
+  try {
+    T.setLang('en');
+    for (const f of T.FOODS) expect([f[0], T.tr(f[0]) !== f[0] || /^(Croissant|Kebab)$/.test(f[0])], [f[0], true]);
+    const html = T.mealListHTML('chicken');
+    expect([/Chicken breast/.test(html), /data-name="Blanc de poulet"/.test(html)], [true, true]);   // affiché en anglais, enregistré en français
+    expect(/Cooked rice/.test(T.mealListHTML('')), true);
+  } finally { T.setLang('fr'); }
+  expect(/Riz cuit/.test(T.mealListHTML('')), true);
+});
 test('export CSV : une ligne par série, cardio et pesées, au format français', () => {
   T.S.sessions = [mkS(day(2), [{ name: 'Squat barre', sets: 2, reps: 5, w: 82.5, outcome: 'done' }, { name: 'Curl barre EZ', sets: 3, reps: 10, w: 20, outcome: 'skip' }]),
     { id: 'c', name: 'Course; facile', date: day(1), cardio: { track: 'run' }, duration: 1800, results: [] }];

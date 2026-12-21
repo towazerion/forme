@@ -201,7 +201,7 @@ export function portionHTML() {
   // repères rapides : en grammes, des quantités rondes autour d'une portion
   const gChips = P.g ? [...new Set<any>([0.5, 1, 1.5, 2].map((f) => Math.max(5, Math.round((P.g * f) / (P.g >= 100 ? 50 : 10)) * (P.g >= 100 ? 50 : 10))))] : [];
   return `<div class="portion">
-    <div class="portion-name">${esc(P.name)}</div>
+    <div class="portion-name">${esc(tr(P.name))}</div>
     <div class="portion-val"><b id="pv-k">${kc}</b><small>kcal</small><span id="pv-p">${P.pu && N.cc == null ? tr('protéines inconnues') : macroLine(N)}</span></div>
     ${P.g ? `<div class="seg mini portion-mode" role="tablist">
       <button class="${byG ? '' : 'on'}" data-action="portion-mode" data-m="q">${tr('Portions')}</button>
@@ -380,7 +380,7 @@ VIEWS.food = () => {
       // v0.9.93 · un moment = une ligne (les aliments en résumé) ; toucher l'ouvre pour voir, modifier ou ajouter
       const kc = ms.reduce((a, m) => a + m.kcal, 0), pr = ms.reduce((a, m) => a + (m.p || 0), 0), one = ms.length === 1;
       return `<button class="meal-slot-row" data-action="${one ? 'meal-edit' : 'meal-slot-open'}" data-id="${ms[0].id}" data-s="${slot}" aria-label="${esc(tr(slot || 'Autre'))}, ${kc} kcal : ${tr('voir ou modifier')}">
-        <span class="grow"><b>${esc(tr(slot || 'Autre'))}</b><span class="meal-slot-sum">${ms.map((m) => esc(m.name)).join(', ')}</span>${pr ? `<span class="small muted">${tr('{n} g de protéines', { n: pr })}</span>` : ''}</span>
+        <span class="grow"><b>${esc(tr(slot || 'Autre'))}</b><span class="meal-slot-sum">${ms.map((m) => esc(tr(m.name))).join(', ')}</span>${pr ? `<span class="small muted">${tr('{n} g de protéines', { n: pr })}</span>` : ''}</span>
         <span class="meal-kcal">${kc}<small>kcal</small></span>${ic('chevR', 'chev')}</button>`;
     }).join('')}</div>` : ''}
     ${dayCopyBtn(day, today, meals)}
@@ -407,7 +407,7 @@ export function openSlot(slot) {
   if (!ms.length) { closeSheet(); return; }
   $('#sheet-title').textContent = tr(slot || 'Autre');
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:-4px 0 6px">${ms.reduce((a, m) => a + m.kcal, 0)} kcal · ${tr('{n} g de protéines', { n: ms.reduce((a, m) => a + (m.p || 0), 0) })}</p>
-    <div class="slot-list">${ms.map((m) => `<button class="meal-row" data-action="meal-edit" data-id="${m.id}" aria-label="${esc(m.name)}, ${m.kcal} kcal : ${tr('modifier ou supprimer')}"><span class="grow"><b>${esc(m.name)}</b>${mealQty(m) ? ` <span class="pill">${mealQty(m)}</span>` : ''}${m.pu ? `<br><span class="small muted">${tr('protéines inconnues')}</span>` : m.p ? `<br><span class="small muted">${tr('{n} g de protéines', { n: m.p })}</span>` : ''}</span>
+    <div class="slot-list">${ms.map((m) => `<button class="meal-row" data-action="meal-edit" data-id="${m.id}" aria-label="${esc(tr(m.name))}, ${m.kcal} kcal : ${tr('modifier ou supprimer')}"><span class="grow"><b>${esc(tr(m.name))}</b>${mealQty(m) ? ` <span class="pill">${mealQty(m)}</span>` : ''}${m.pu ? `<br><span class="small muted">${tr('protéines inconnues')}</span>` : m.p ? `<br><span class="small muted">${tr('{n} g de protéines', { n: m.p })}</span>` : ''}</span>
       <span class="meal-kcal">${m.kcal}<small>kcal</small></span>${ic('chevR', 'chev')}</button>`).join('')}</div>
     ${slot ? `<button class="tinted block with-ic" style="margin-top:12px" data-action="meal-add" data-s="${slot}">${ic('plus')}${tr('Ajouter au {x}', { x: esc(tr(slot).toLowerCase()) })}</button>` : ''}
     <button class="plain block" data-action="sheet-close">${tr('Fermer')}</button>`;

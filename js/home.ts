@@ -1,7 +1,7 @@
 import { VIEWS } from './consts.ts';
 import { CARDIO, cardioGroups, stageLabel, stageRows, stageTxt, timelineHTML, tplDuration, trackBlocks, trackOf } from './cardio.ts';
 import { careHeroNote } from './care.ts';
-import { LOC, pl, tr } from './i18n.ts';
+import { LOC, getLang, pl, tr } from './i18n.ts';
 import { cloudState, cloudUser } from './cloud.ts';
 import { $, BU, S, U, UI, addDays, bwN, daysBetween, dk, esc, fday, fmtDate, fold, foodStatus, fromKey, groupOf, kcalGoalOf, kcalToday, kg, mealsOf, muscleBadge, nextTemplate, norm, nutritionAdvice, round1, weekStart, weightStatus, weightTxt } from './core.ts';
 import { cycleCard, cycleLead, cycleOn, cycleRough, cycleStrip } from './cycle.ts';
@@ -229,9 +229,10 @@ export const slotNow = () => { const d = new Date(), h = d.getHours() + d.getMin
 export function mealListHTML(q = '') {
   const f = fold(q), slot = UI.mealSlot || slotNow(), code = SLOT_CODE[slot] || '';
   const row = (x) => `<button class="food-row" data-action="meal-pick" data-name="${esc(x.n)}" data-kcal="${x.k}" data-p="${x.p}"${x.c != null ? ` data-c="${x.c}" data-f="${x.f}"` : ''}${x.g ? ` data-g="${x.g}" data-u="${x.u || 'g'}"` : ''}${x.q && x.q !== 1 ? ` data-q="${x.q}"` : ''}${x.m ? ` data-m="${x.m}"` : ''}>
-    <span class="grow"><b>${esc(x.n)}</b><br><span class="small muted">${x.g ? `${x.g} ${x.u || 'g'} · ` : ''}${x.k} kcal · ${tr('{n} g prot.', { n: Math.round(x.p) })}</span></span>${ic('plus')}</button>`;
+    <span class="grow"><b>${esc(tr(x.n))}</b><br><span class="small muted">${x.g ? `${x.g} ${x.u || 'g'} · ` : ''}${x.k} kcal · ${tr('{n} g prot.', { n: Math.round(x.p) })}</span></span>${ic('plus')}</button>`;
   const fromMeal = (m) => ({ n: m.name, k: m.kcal, p: m.p, c: m.c, f: m.f, g: m.g, u: m.u, q: m.q, m: m.m });
-  const match = (n) => !f || folded(n).includes(f);
+  // v0.10.44 : en anglais, le nom traduit compte aussi (« chicken » trouve « Blanc de poulet »)
+  const match = (n) => !f || folded(n).includes(f) || (getLang() === 'en' && fold(tr(n)).includes(f));
   // tes repas déjà notés : ceux de ce moment de la journée d'abord
   const recAll = recentMeals(Infinity).filter((m) => match(m.name)).slice(0, f ? 20 : 8);
   const rec = recAll.filter((m) => m.slots.has(slot)), recOther = recAll.filter((m) => !m.slots.has(slot));
@@ -258,7 +259,7 @@ export function mealListHTML(q = '') {
   const lower = tr(slot === 'Petit-déj' ? 'le petit-déj' : slot === 'Collation' ? 'la collation' : slot === 'Déjeuner' ? 'le déjeuner' : 'le dîner');
   // « Comme hier » : refaire le même repas qu'hier à ce moment, en un geste
   const y = f ? [] : mealsOf(addDays(fday(), -1)).filter((m) => m.slot === slot);
-  const copy = y.length ? `<button class="copy-meal" data-action="meal-copy" data-s="${slot}">${ic('history')}<span class="grow"><b>${tr(fday() === dk() ? 'Comme hier' : 'Comme la veille')}</b><br><span class="small muted">${esc(y.map((m) => m.name).join(' + '))} · ${y.reduce((s, m) => s + m.kcal, 0)} kcal</span></span>${ic('plus')}</button>` : '';
+  const copy = y.length ? `<button class="copy-meal" data-action="meal-copy" data-s="${slot}">${ic('history')}<span class="grow"><b>${tr(fday() === dk() ? 'Comme hier' : 'Comme la veille')}</b><br><span class="small muted">${esc(y.map((m) => tr(m.name)).join(' + '))} · ${y.reduce((s, m) => s + m.kcal, 0)} kcal</span></span>${ic('plus')}</button>` : '';
   const out = copy + [
     rec.length ? `<div class="section-label">${tr('Tes repas')}</div>${rec.map((m) => row(fromMeal(m))).join('')}` : '',
     fit.length ? `<div class="section-label">${tr('Pour {x}', { x: lower })}</div>${fit.map(row).join('')}` : '',
