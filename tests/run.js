@@ -3489,6 +3489,7 @@ test('« Bien faire » : chaque exercice du catalogue a ses erreurs à éviter, 
   expect([...Object.keys(T.HOWTO_SETUP), ...Object.keys(T.HOWTO_EXTRA)].filter((n) => !names.has(n)), []);   // pas de nom mal orthographié
   expect([T.howtoKind('Planche (secondes)'), T.howtoKind('Shrugs haltères'), T.howtoKind('Extensions lombaires (banc à 45°)'), T.howtoKind('Écarté haltères')], ['hold', 'shrug', 'backext', 'fly']);
   expect([T.demoKey('Pec deck (butterfly)'), T.demoKey('Écarté poulie vis-à-vis'), T.demoKey('Écarté haltères'), T.demoKey('Développé couché haltères')], ['flyseat', 'flycable', null, 'hpush']);   // v0.10.56
+  expect(['Pompes', 'Pompes sur les genoux', 'Pompes piquées', 'Dips', 'Dips sur banc', 'Hip thrust barre', 'Glute bridge', 'Shrugs haltères', 'Adducteurs machine', 'Soulevé de terre'].map((n) => T.demoKey(n)), ['pushup', 'pushup', 'vpush', 'dips', 'dips', 'bridge', 'bridge', 'shrug', null, 'hinge']);   // v0.10.57
   expect([T.demoKey('Planche (secondes)'), T.demoKey('Gainage latéral sur les genoux (secondes)'), T.demoKey('Crunch')], ['plank', 'plank', 'core']);   // la planche n'a plus la démo du crunch
   const html = T.howtoHTML('Soulevé de terre');
   expect([/Bien se placer/.test(html), (html.match(/<li>/g) || []).length, T.howtoHTML('Exercice inventé'), T.howtoOf('Curl marteau').setup], [true, 4, '', '']);

@@ -3504,4 +3504,9 @@ export default {
   // Démos d'écarté (v0.10.56)
   'coudes légèrement fléchis, ramener les bras devant la poitrine, puis revenir lentement': 'elbows slightly bent, bring your arms together in front of your chest, then return slowly',
   'coudes légèrement fléchis, ramener les mains devant toi en arc, puis revenir lentement': 'elbows slightly bent, sweep your hands together in front of you, then return slowly',
+  // Démos pompes, dips, pont, shrug (v0.10.57)
+  'corps gainé, descendre la poitrine vers le sol, puis pousser bras tendus': 'body braced, lower your chest toward the floor, then push back up',
+  'descendre en pliant les coudes vers l\'arrière, buste un peu penché, puis remonter': 'lower by bending your elbows back, torso slightly forward, then push back up',
+  'pieds à plat, pousser dans les talons pour monter les hanches, puis redescendre': 'feet flat, drive through your heels to lift your hips, then lower',
+  'bras tendus, monter les épaules vers les oreilles, marquer une pause, redescendre': 'arms straight, lift your shoulders toward your ears, pause, then lower',
 };

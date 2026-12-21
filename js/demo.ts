@@ -16,6 +16,7 @@ const STAND: Pose = { h: [60, 26], n: [60, 38], p: [59, 68], k: [60, 92], f: [60
 const s = (o: Partial<Pose>): Pose => ({ ...STAND, ...o });
 const BENCH = '<rect x="22" y="84" width="74" height="6" rx="3" class="demo-prop"/><rect x="54" y="90" width="5" height="26" class="demo-prop"/>';
 const SEAT = '<rect x="38" y="84" width="34" height="6" rx="3" class="demo-prop"/><rect x="52" y="90" width="5" height="26" class="demo-prop"/>';
+const BARS_DIP = '<rect x="40" y="63" width="44" height="3" rx="1.5" class="demo-prop"/><rect x="80" y="66" width="3" height="50" class="demo-prop"/>';
 const BAR_TOP = '<rect x="30" y="4" width="60" height="3" rx="1.5" class="demo-prop"/>';
 
 export const DEMOS: Record<string, Demo> = {
@@ -71,6 +72,19 @@ export const DEMOS: Record<string, Demo> = {
   flycable: { label: 'coudes légèrement fléchis, ramener les mains devant toi en arc, puis revenir lentement',
     a: { h: [66, 28], n: [64, 40], p: [58, 68], k: [68, 92], f: [72, 116], k2: [52, 92], f2: [44, 116], e: [50, 46], w: [38, 42] },
     b: { h: [66, 28], n: [64, 40], p: [58, 68], k: [68, 92], f: [72, 116], k2: [52, 92], f2: [44, 116], e: [76, 48], w: [88, 54] } },
+  // v0.10.57 · pompes, dips, pont fessier et shrugs avaient la démo d'un autre mouvement (développé couché, soulevé de terre, tirage).
+  pushup: { label: 'corps gainé, descendre la poitrine vers le sol, puis pousser bras tendus',
+    a: { h: [24, 70], n: [32, 75], p: [68, 93], k: [88, 103], f: [108, 113], e: [32, 94], w: [32, 113] },
+    b: { h: [22, 94], n: [31, 98], p: [68, 105], k: [88, 109], f: [108, 113], e: [46, 100], w: [32, 113] } },
+  dips: { label: 'descendre en pliant les coudes vers l\'arrière, buste un peu penché, puis remonter', prop: BARS_DIP,
+    a: { h: [60, 20], n: [60, 32], p: [59, 62], k: [64, 84], f: [56, 104], e: [60, 48], w: [60, 62] },
+    b: { h: [63, 34], n: [62, 46], p: [58, 76], k: [63, 98], f: [55, 116], e: [44, 54], w: [60, 62] } },
+  bridge: { label: 'pieds à plat, pousser dans les talons pour monter les hanches, puis redescendre',
+    a: { h: [22, 106], n: [32, 108], p: [62, 110], k: [80, 92], f: [92, 114], e: [40, 112], w: [50, 113] },
+    b: { h: [22, 106], n: [32, 104], p: [62, 92], k: [82, 88], f: [92, 114], e: [40, 112], w: [50, 113] } },
+  shrug: { label: 'bras tendus, monter les épaules vers les oreilles, marquer une pause, redescendre',
+    a: s({ e: [61, 54], w: [62, 72] }),
+    b: s({ n: [60, 32], e: [61, 47], w: [62, 64] }) },
   legext: { label: 'tendre la jambe, marquer une pause en haut, redescendre lentement', prop: SEAT,
     a: { h: [48, 44], n: [48, 56], p: [48, 84], k: [72, 84], f: [72, 110], e: [52, 70], w: [60, 82] },
     b: { h: [48, 44], n: [48, 56], p: [48, 84], k: [72, 84], f: [96, 80], e: [52, 70], w: [60, 82] } },
@@ -89,6 +103,11 @@ export function demoKey(name) {
   const p = c.pattern, g = c.g || '', n = String(name).toLowerCase();
   if (p === 'balance') return null;
   if (p === 'core' && /secondes/.test(n)) return 'plank';
+  if (/^pompes/.test(n) && !/piquées/.test(n)) return 'pushup';
+  if (/^dips( sur banc)?$/.test(n)) return 'dips';
+  if (/hip thrust|glute bridge|pont fessier/.test(n)) return 'bridge';
+  if (/^shrugs/.test(n)) return 'shrug';
+  if (/adducteur/.test(n)) return null;
   if (p !== 'iso') return DEMOS[p] ? p : null;
   if (g === 'Biceps') return 'curl';
   if (g === 'Triceps') return 'pushdown';
