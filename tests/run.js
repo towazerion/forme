@@ -3459,6 +3459,14 @@ test('écran qui plante : message et sortie au lieu d\'une page vide, erreur rem
   const r = fs.readFileSync(path.join(root, 'js/render.ts'), 'utf8');
   expect([/safeView\(sessionView\)/, /safeView\(summaryView\)/, /safeView\(levelView\)/, /safeView\(\(\) => VIEWS\[UI\.tab\]\(\)\)/].map((x) => x.test(r)), [true, true, true, true]);
 });
+test('nom d\'exercice modifié en anglais : affiché traduit, gardé tel quel s\'il ne change pas, relié au catalogue (v0.10.84)', () => {
+  T.S.settings.lang = 'en'; T.setLang('en');
+  try {
+    expect([T.typedExName('Leg press', 'Presse à cuisses'), T.typedExName('  ', 'Presse à cuisses'), T.typedExName('leg PRESS', 'Mon exo'), T.typedExName('Ma presse à moi', 'Presse à cuisses')],
+      ['Presse à cuisses', 'Presse à cuisses', 'Presse à cuisses', 'Ma presse à moi']);
+  } finally { T.S.settings.lang = 'fr'; T.setLang('fr'); }
+  expect([T.typedExName('Presse à cuisses', 'Chest press'), T.typedExName('Rowing', 'Rowing')], ['Presse à cuisses', 'Rowing']);
+});
 test('annuler un import de fichier (sans compte) : copie d\'avant gardée, retour puis re-retour (v0.10.82)', () => {
   ctx.localStorage.removeItem(T.KEY + '.avant'); ctx.localStorage.removeItem(T.KEY + '.avant.at');
   expect(T.beforeAt(), 0);

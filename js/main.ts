@@ -304,6 +304,15 @@ export function runAction(fn, el) {
   try { const r = fn(el); if (r && typeof r.catch === 'function') r.catch(fail); return r; }
   catch (e) { fail(e); return undefined; }
 }
+/** v0.10.84 · nom d'exercice tapé dans Réglages (affiché traduit) : inchangé → nom d'origine gardé ; nom du catalogue
+    dans la langue de l'app → nom du catalogue (fiche, démo et records suivent) ; vide → l'ancien ; sinon le texte tapé. */
+export function typedExName(v, old) {
+  const s = String(v ?? '').trim();
+  if (!s || s === tr(old)) return old;
+  const low = s.toLowerCase();
+  for (const list of Object.values<any>(CATALOG)) for (const [n] of list) if (n.toLowerCase() === low || tr(n).toLowerCase() === low) return n;
+  return s;
+}
 /** v0.10.83 · champ → bouton que la touche Entrée déclenche (feuilles à un seul champ). */
 export const ENTER_GO = { 'fr-code': 'fr-add-go', 'club-code': 'club-join-go', 'link-in': 'link-open', 'scan-code': 'scan-lookup', 'club-name': 'club-rename-go' };
 export const ACTIONS = {
@@ -1100,6 +1109,8 @@ export function boot() {
       }
       else if (f === 'w') x.w = num(t.value);
       else if (f === 'inc') x.inc = Math.max(0.5, num(t.value) || 2.5);
+      else if (f === 'name') x.name = typedExName(t.value, x.name);
+      else if (f === 'note') { const v = t.value.trim(); if (!x.note || v !== tr(x.note)) x.note = v; }   // conseil du catalogue affiché traduit : gardé tel quel s'il n'a pas bougé
       else x[f] = t.value.trim();
       // l'en-tête de la ligne suit, sans redessiner l'écran (le champ suivant garde le focus)
       const head = t.closest?.('.xcard')?.querySelector<HTMLInputElement>('.xhead');
