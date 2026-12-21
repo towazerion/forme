@@ -86,7 +86,7 @@ VIEWS.settings = () => {
 `;
   const remind = `<p class="small muted" style="margin-bottom:12px">${tr('Forme n\'a pas de serveur pour t\'envoyer des notifications : c\'est ton agenda qui te préviendra, même app fermée. Choisis tes jours, puis ajoute le rappel à ton agenda.')}</p>
     <div class="chips days" role="group" aria-label="${tr('Jours de séance')}">${[1, 2, 3, 4, 5, 6, 0].map((d) => { const dn0 = new Date(2024, 0, 7 + d).toLocaleDateString(LOC(), { weekday: 'long' }), dn = dn0[0].toUpperCase() + dn0.slice(1); return `<button class="chip ${remindCfg().days.includes(d) ? 'on' : ''}" data-action="remind-day" data-d="${d}" aria-label="${dn}">${dn.slice(0, 3)}</button>`; }).join('')}</div>
-    <div class="grid2" style="margin-top:12px">
+    <div class="grid2 remind-grid" style="margin-top:12px">
       <label class="field"><span>${tr('Heure du rappel')}</span><input type="time" data-remind="time" value="${esc(remindCfg().time)}"></label>
       <label class="field"><span>${tr('Pesée du matin (7 h 30)')}</span><select data-remind="weigh">${[['', 'Pas de rappel'], ['daily', 'Tous les jours'], ['weekly', 'Le lundi']].map(([v, l]) => `<option value="${v}" ${remindCfg().weigh === v ? 'selected' : ''}>${tr(l)}</option>`).join('')}</select></label>
     </div>

@@ -3423,3 +3423,5 @@ body.kb .sheet-panel { max-height: calc(100dvh - var(--kb, 0px) - 24px); padding
 .howto-list { margin: 0 0 12px; padding-left: 18px; font-size: 0.875rem; color: var(--muted); line-height: 1.45; }
 .howto-list li + li { margin-top: 6px; }
 .faq details[open] .howto-list { animation: unfold-in .3s var(--ease) both; }
+/* v0.10.18 · Rappels : sous 360 px, heure et pesée l'une sous l'autre (sinon « Pas de rappel » est coupé) */
+@media (max-width: 359px) { .remind-grid { --cols: 1; } }
