@@ -22,7 +22,7 @@ export default {
   'Créer mon programme': 'Create my program',
   // Réglages › Général
   'Langue': 'Language',
-  'Anglais en cours de traduction : le reste s\'affiche en français.': 'English is in progress: untranslated screens stay in French.',
+  'Sauf tes propres noms et notes.': 'Except your own names and notes.',
   'Séances par semaine': 'Workouts per week',
   'Thème': 'Theme',
   'Auto': 'Auto',
