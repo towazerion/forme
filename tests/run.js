@@ -4492,7 +4492,7 @@ test('robustesse (v0.10.130) : liens reçus abîmés ou piégés (défi, résum�
   const JUNK = [null, 'x', '', -1, 0, 1e12, NaN, [], {}, [null], true, '2026-13-45', XSS, 'a'.repeat(5000), [XSS, XSS], { n: XSS }];
   const paths = (o, pre = []) => { const out = []; if (o && typeof o === 'object') for (const k of Object.keys(o)) { out.push([...pre, k]); out.push(...paths(o[k], [...pre, k])); } return out; };
   const fails = new Set(), leak = new Set();
-  const scan = (v, where) => { const j = JSON.stringify(v ?? null); if (/[<>]/.test(j)) leak.add(where);   // le texte reste, les chevrons partent (cleanStr) };
+  const scan = (v, where) => { const j = JSON.stringify(v ?? null); if (/[<>]/.test(j)) leak.add(where); };   // le texte reste, les chevrons partent (cleanStr)
   for (let n = 0, N = +process.env.FUZZ_N || 400; n < N; n++) {
     const [kind, arr0] = bases[n % bases.length], arr = JSON.parse(JSON.stringify(arr0)), all = paths(arr).filter((p) => !(p.length === 1 && p[0] === '0'));
     for (let m = 0; m < 1 + Math.floor(rnd() * 3); m++) {
