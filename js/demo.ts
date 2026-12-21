@@ -85,6 +85,23 @@ export const DEMOS: Record<string, Demo> = {
   shrug: { label: 'bras tendus, monter les épaules vers les oreilles, marquer une pause, redescendre',
     a: s({ e: [61, 54], w: [62, 72] }),
     b: s({ n: [60, 32], e: [61, 47], w: [62, 64] }) },
+  // v0.10.58 · fin de la revue des démos : face pull (montrait l'oiseau penché), relevés de jambes (le crunch),
+  // pullovers (le tirage vertical), kickback triceps (l'extension à la poulie debout).
+  facepull: { label: 'tirer la corde vers le visage, coudes hauts et écartés, puis tendre les bras',
+    a: s({ e: [76, 40], w: [92, 38] }),
+    b: s({ e: [46, 32], w: [70, 26] }) },
+  legraise: { label: 'dos plaqué au sol, monter les jambes sans élan, puis redescendre lentement',
+    a: { h: [22, 106], n: [32, 108], p: [62, 110], k: [84, 111], f: [106, 112], e: [40, 112], w: [50, 113] },
+    b: { h: [22, 106], n: [32, 108], p: [62, 110], k: [70, 89], f: [78, 67], e: [40, 112], w: [50, 113] } },
+  pullover: { label: 'bras presque tendus, ramener les mains des hauteurs jusqu\'aux cuisses',
+    a: { h: [64, 27], n: [63, 39], p: [58, 68], k: [60, 92], f: [60, 116], e: [72, 26], w: [82, 14] },
+    b: { h: [64, 27], n: [63, 39], p: [58, 68], k: [60, 92], f: [60, 116], e: [68, 54], w: [72, 69] } },
+  pullbench: { label: 'bras presque tendus, descendre la charge derrière la tête, puis la ramener au-dessus de la poitrine', prop: BENCH,
+    a: { h: [28, 76], n: [38, 80], p: [76, 80], k: [96, 72], f: [100, 116], e: [40, 64], w: [41, 49] },
+    b: { h: [28, 76], n: [38, 80], p: [76, 80], k: [96, 72], f: [100, 116], e: [23, 75], w: [8, 72] } },
+  tkick: { label: 'buste penché, coude collé au corps, tendre le bras vers l\'arrière',
+    a: { h: [90, 46], n: [80, 50], p: [52, 64], k: [60, 90], f: [60, 116], e: [64, 56], w: [64, 72] },
+    b: { h: [90, 46], n: [80, 50], p: [52, 64], k: [60, 90], f: [60, 116], e: [64, 56], w: [48, 61] } },
   legext: { label: 'tendre la jambe, marquer une pause en haut, redescendre lentement', prop: SEAT,
     a: { h: [48, 44], n: [48, 56], p: [48, 84], k: [72, 84], f: [72, 110], e: [52, 70], w: [60, 82] },
     b: { h: [48, 44], n: [48, 56], p: [48, 84], k: [72, 84], f: [96, 80], e: [52, 70], w: [60, 82] } },
@@ -108,6 +125,11 @@ export function demoKey(name) {
   if (/hip thrust|glute bridge|pont fessier/.test(n)) return 'bridge';
   if (/^shrugs/.test(n)) return 'shrug';
   if (/adducteur/.test(n)) return null;
+  if (/^face pull/.test(n)) return 'facepull';
+  if (/^relevés de (jambes|genoux)/.test(n)) return 'legraise';
+  if (/^pullover poulie/.test(n)) return 'pullover';
+  if (/^pullover haltère/.test(n)) return 'pullbench';
+  if (/^kickback haltère/.test(n)) return 'tkick';
   if (p !== 'iso') return DEMOS[p] ? p : null;
   if (g === 'Biceps') return 'curl';
   if (g === 'Triceps') return 'pushdown';

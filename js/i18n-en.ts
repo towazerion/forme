@@ -3509,4 +3509,10 @@ export default {
   'descendre en pliant les coudes vers l\'arrière, buste un peu penché, puis remonter': 'lower by bending your elbows back, torso slightly forward, then push back up',
   'pieds à plat, pousser dans les talons pour monter les hanches, puis redescendre': 'feet flat, drive through your heels to lift your hips, then lower',
   'bras tendus, monter les épaules vers les oreilles, marquer une pause, redescendre': 'arms straight, lift your shoulders toward your ears, pause, then lower',
+  // Démos face pull, relevés de jambes, pullovers, kickback triceps (v0.10.58)
+  'tirer la corde vers le visage, coudes hauts et écartés, puis tendre les bras': 'pull the rope toward your face, elbows high and wide, then straighten your arms',
+  'dos plaqué au sol, monter les jambes sans élan, puis redescendre lentement': 'lower back pressed down, raise your legs without swinging, then lower slowly',
+  'bras presque tendus, ramener les mains des hauteurs jusqu\'aux cuisses': 'arms almost straight, bring your hands down from overhead to your thighs',
+  'bras presque tendus, descendre la charge derrière la tête, puis la ramener au-dessus de la poitrine': 'arms almost straight, lower the weight behind your head, then bring it back over your chest',
+  'buste penché, coude collé au corps, tendre le bras vers l\'arrière': 'torso bent forward, elbow tucked in, straighten your arm back',
 };
