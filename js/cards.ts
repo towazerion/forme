@@ -1,3 +1,4 @@
+import { LOC, getLang, tr } from './i18n.ts';
 import { loadImg } from './cardsLazy.ts';
 import { cloudState, cloudUser } from './cloud.ts';
 import { clubLink } from './clubs.ts';
@@ -18,7 +19,7 @@ import { ic, showSheet, toast } from './ui.ts';
    panneaux en verre dépoli, logo. Un QR code et le lien d'invitation en bas (désactivables).
    Rien ne part tant que l'utilisateur ne choisit pas lui-même où partager ; la photo reste sur le téléphone. */
 
-export const CARD_FMTS = { photo: { w: 1080, h: 1920, label: 'Photo' }, story: { w: 1080, h: 1920, label: 'Story' }, square: { w: 1080, h: 1080, label: 'Carré' }, sticker: { w: 1080, h: 1080, label: 'Sticker' } };
+export const CARD_FMTS = { photo: { w: 1080, h: 1920, label: 'Photo' }, story: { w: 1080, h: 1920, label: 'Story' }, square: { w: 1080, h: 1080, label: 'Carré' }, sticker: { w: 1080, h: 1080, label: 'Sticker' } };   // libellés traduits à l'affichage
 // v0.9.85 · sur ta photo : deux styles, deux formats (story 9:16, post 4:5)
 export const PHOTO_STYLES = { chiffres: 'Chiffres', bandeau: 'Bandeau' };
 export const PHOTO_RATIOS = { story: { h: 1920, label: '9:16' }, post: { h: 1350, label: '4:5' } };
@@ -140,7 +141,7 @@ function chips(c, g, x, y, h, items, maxW) {
 function inviteFoot(c, g, x, y, w, h, link) {
   if (!link) {
     g.fillStyle = 'rgba(255,255,255,.9)'; g.font = F(800, 40); g.fillText('Forme', x, y + h - 30);
-    const fw = g.measureText('Forme').width; g.fillStyle = 'rgba(255,255,255,.55)'; g.font = F(600, 28); g.fillText('· ton coach de salle', x + fw + 14, y + h - 32);
+    const fw = g.measureText('Forme').width; g.fillStyle = 'rgba(255,255,255,.55)'; g.font = F(600, 28); g.fillText(tr('· ton coach de salle'), x + fw + 14, y + h - 32);
     return;
   }
   frost(c, g, x, y, w, h, 40, 0.1);
@@ -287,8 +288,8 @@ export async function drawCard(fmt, m, photo = null, o: any = {}) {
 export function myInvite() {
   const code = cloudUser() ? cloudState().profile?.code : '';
   const name = (S.settings.name || '').trim();
-  if (code) return { url: inviteLink(code), title: name ? `Rejoins ${name} sur Forme` : 'Rejoins-moi sur Forme', sub: 'Scanne pour t\'entraîner avec moi', small: `${shortUrl(appUrl())} · code ${code}` };
-  return { url: appUrl(), title: 'Essaie Forme', sub: 'Ton coach de salle, gratuit', small: shortUrl(appUrl()) };
+  if (code) return { url: inviteLink(code), title: name ? tr('Rejoins {x} sur Forme', { x: name }) : tr('Rejoins-moi sur Forme'), sub: tr('Scanne pour t\'entraîner avec moi'), small: `${shortUrl(appUrl())} · ${tr('code {c}', { c: code })}` };
+  return { url: appUrl(), title: tr('Essaie Forme'), sub: tr('Ton coach de salle, gratuit'), small: shortUrl(appUrl()) };
 }
 // v0.9.85 · sur une photo, pas de QR par défaut : la photo d'abord
 const photoFmt = (f = CARD.fmt) => f === 'photo' || f === 'sticker';
@@ -299,25 +300,25 @@ const kgOn = () => S.settings.shareKg === true;
 /** Pastille du niveau de force sur la carte : seulement s'il est montré (v0.9.55). */
 async function rankChip() {
   const lv = levelForFriends();
-  return lv == null ? null : { img: await loadImg(emblemSrc(lv)), txt: LV_NAMES[lv] };
+  return lv == null ? null : { img: await loadImg(emblemSrc(lv)), txt: tr(LV_NAMES[lv]) };
 }
 export async function sessionContent(s) {
   const groups = [...new Set<any>((s.results || []).map((r) => groupOf(r.name)).filter(Boolean))];
   const date = fmtDate(s.date, { weekday: 'short', day: 'numeric', month: 'short' });
   const st = streak(), chipsL = [];
-  if (st.n >= 2) chipsL.push({ txt: `🔥 ${st.n} semaines d'affilée` });
+  if (st.n >= 2) chipsL.push({ txt: `🔥 ${tr('{n} semaines d\'affilée', { n: st.n })}` });
   const lc = await rankChip(); if (lc) chipsL.push(lc);
   const min = Math.max(1, Math.round((s.duration || 0) / 60));
   if (s.cardio) {
     const cols = AURA_SCREEN.cardio[1], x = s.cardio;
-    return { cols, art: await glassShot(cols, 'disque'), eyebrow: 'Cardio', title: s.name, date, chips: chipsL,
+    return { cols, art: await glassShot(cols, 'disque'), eyebrow: 'Cardio', title: tr(s.name), date, chips: chipsL,
       stats: [[`${min}`, 'min', 'd\'effort'], [`${x.kcal || 0}`, 'kcal', 'brûlées'], x.km ? [kg(x.km), 'km', 'distance'] : [`${(x.stage || 0) + 1}`, '', 'palier']] };
   }
   const cols = auraOf(groups, true);
   const recs = s.results.filter((r) => r.record), done = s.results.filter((r) => r.outcome !== 'skip');
-  const stats = [[`${min}`, 'min', 'durée'], [`${sessionSets(s)}`, '', 'séries'], kgOn() ? [...tonsParts(sessionVolume(s)), 'soulevés'] : [`${done.length}`, '', 'exercices']];
-  const gold = recs.length ? `🏆  ${recs.length > 1 ? `${recs.length} records · ` : 'Record · '}${recs[0].name}${kgOn() && recs[0].w ? ` · ${kg(recs[0].w)} kg` : ''}` : '';
-  return { cols, art: await glassShot(cols, objOf(groups)), eyebrow: groups.slice(0, 3).join(' · ') || 'Séance', title: s.name, date, stats, gold, chips: chipsL };
+  const stats = [[`${min}`, 'min', tr('durée')], [`${sessionSets(s)}`, '', tr('séries')], kgOn() ? [...tonsParts(sessionVolume(s)), tr('soulevés')] : [`${done.length}`, '', tr('exercices')]];
+  const gold = recs.length ? `🏆  ${recs.length > 1 ? `${tr('{n} records', { n: recs.length })} · ` : `${tr('Record')} · `}${tr(recs[0].name)}${kgOn() && recs[0].w ? ` · ${kg(recs[0].w)} kg` : ''}` : '';
+  return { cols, art: await glassShot(cols, objOf(groups)), eyebrow: groups.slice(0, 3).map((x) => tr(x)).join(' · ') || tr('Séance'), title: tr(s.name), date, stats, gold, chips: chipsL };
 }
 export async function challengeContent(ch) {
   const cols = AURA_SCREEN.rank[1], st = challengeState(ch), days = Math.max(0, Math.round((+new Date(`${ch.e}T12:00`) - +new Date(`${dk()}T12:00`)) / 864e5));
@@ -327,7 +328,7 @@ export async function challengeContent(ch) {
     frost(c, g, x, top, w, h, 40);
     g.fillStyle = '#fff'; g.font = F(800, 64); const v = chVal(ch, st.v); g.fillText(v, x + 40, top + 86);
     const vw = g.measureText(v).width; g.fillStyle = 'rgba(255,255,255,.7)'; g.font = F(700, 34); g.fillText(` / ${chGoal(ch)}`, x + 40 + vw, top + 86);
-    const right = st.won ? 'Réussi !' : days ? `encore ${days} j` : 'dernier jour'; const rw = g.measureText(right).width; g.fillText(right, x + w - 40 - rw, top + 86);
+    const right = st.won ? tr('Réussi !') : days ? tr('encore {n} j', { n: days }) : tr('dernier jour'); const rw = g.measureText(right).width; g.fillText(right, x + w - 40 - rw, top + 86);
     const n = 12, gap = 8, cw = (w - 80 - gap * (n - 1)) / n, full = Math.round(st.pct * n);
     for (let i = 0; i < n; i++) {
       if (i < full) { const gr = g.createLinearGradient(0, top + 118, 0, top + 146); gr.addColorStop(0, '#ffc46b'); gr.addColorStop(1, '#ff6b6b'); g.fillStyle = gr; } else g.fillStyle = 'rgba(255,255,255,.14)';
@@ -341,30 +342,30 @@ export async function challengeContent(ch) {
     });
     return h;
   };
-  return { cols, art: await glassShot(cols, 'kettle'), eyebrow: ch.team ? 'Défi en équipe' : 'Défi', title: ch.n, date: `→ ${fmtDate(ch.e, { day: 'numeric', month: 'short' })}`,
-    panel, gold: st.won ? '🏆  Défi réussi' : '', stats: [[chVal(ch, st.v), '', chGoal(ch)]] };
+  return { cols, art: await glassShot(cols, 'kettle'), eyebrow: tr(ch.team ? 'Défi en équipe' : 'Défi'), title: ch.n, date: `→ ${fmtDate(ch.e, { day: 'numeric', month: 'short' })}`,
+    panel, gold: st.won ? `🏆  ${tr('Défi réussi')}` : '', stats: [[chVal(ch, st.v), '', chGoal(ch)]] };
 }
 /** Moments de fierté : promotion (emblème), palier de série, défi réussi. */
 export async function momentContent(mo) {
   if (mo.kind === 'rank') {
     const t = Math.max(0, +mo.lv || 0), col = RANK_TIERS[t].c;
-    return { cols: [col[1], col[0], '#ff5d8f'], art: await loadImg(emblemSrc(t)), eyebrow: 'Niveau de force', title: LV_NAMES[t], date: fmtDate(dk(), { day: 'numeric', month: 'short' }),
-      stats: [[`${streak().n}`, '', 'semaines d\'affilée'], [`${S.sessions.length}`, '', 'séances']] };
+    return { cols: [col[1], col[0], '#ff5d8f'], art: await loadImg(emblemSrc(t)), eyebrow: tr('Niveau de force'), title: tr(LV_NAMES[t]), date: fmtDate(dk(), { day: 'numeric', month: 'short' }),
+      stats: [[`${streak().n}`, '', tr('semaines d\'affilée')], [`${S.sessions.length}`, '', tr('séances')]] };
   }
   const cols = AURA_SCREEN.rank[1];
-  return { cols, art: await glassShot(cols, 'disque'), eyebrow: 'Série', title: `${mo.n} semaines d'affilée`, date: fmtDate(dk(), { day: 'numeric', month: 'short' }),
-    stats: [[`${mo.n}`, 'sem.', 'sans en rater'], [`${S.sessions.length}`, '', 'séances']], gold: mo.n >= 12 ? '🔥  Une vraie habitude' : '' };
+  return { cols, art: await glassShot(cols, 'disque'), eyebrow: tr('Série'), title: tr('{n} semaines d\'affilée', { n: mo.n }), date: fmtDate(dk(), { day: 'numeric', month: 'short' }),
+    stats: [[`${mo.n}`, tr('sem.'), tr('sans en rater')], [`${S.sessions.length}`, '', tr('séances')]], gold: mo.n >= 12 ? `🔥  ${tr('Une vraie habitude')}` : '' };
 }
 
 /** Bilan du mois : chiffres, calendrier du mois (une pastille par jour de séance). */
 export async function monthContent(day) {
-  const M = monthFacts(day), name = fromKey(M.ms).toLocaleDateString('fr-FR', { month: 'long' }), cols = AURA_SCREEN.progress[1];
+  const M = monthFacts(day), name = fromKey(M.ms).toLocaleDateString(LOC(), { month: 'long' }), cols = AURA_SCREEN.progress[1];
   const h = M.st.min >= 60 ? [`${Math.floor(M.st.min / 60)}`, `h${String(M.st.min % 60).padStart(2, '0')}`] : [`${M.st.min}`, 'min'];
   const first = (fromKey(M.ms).getDay() + 6) % 7, n = +M.end.slice(8), rows = Math.ceil((first + n) / 7);
   const panel = (c, g, x, y, w, h0, up) => {
     const cell = Math.min(64, (w - 80) / 7 - 10), ph = 150 + rows * (cell + 10), top = up ? y - ph : y;
     frost(c, g, x, top, w, ph, 40);
-    const st = [[`${M.st.n}`, 'séances'], [h.join(''), 'à la salle'], [`${M.st.rec}`, 'records']], cw = w / 3;
+    const st = [[`${M.st.n}`, tr('séances')], [h.join(''), tr('à la salle')], [`${M.st.rec}`, tr('records')]], cw = w / 3;
     st.forEach(([v, l], i) => { g.fillStyle = '#fff'; g.font = F(800, 52); g.fillText(v, x + 40 + i * cw, top + 72); g.fillStyle = 'rgba(255,255,255,.65)'; g.font = F(600, 26); g.fillText(l, x + 40 + i * cw, top + 108); });
     const gx = (w - 80 - 7 * cell) / 6;
     for (let d = 1; d <= n; d++) {
@@ -375,8 +376,8 @@ export async function monthContent(day) {
     }
     return ph;
   };
-  return { cols, art: await glassShot(cols, 'haltere'), eyebrow: `Bilan ${M.full ? 'du mois' : 'en cours'} · ${fromKey(M.ms).getFullYear()}`, title: name[0].toUpperCase() + name.slice(1),
-    panel, stats: [[`${M.st.n}`, '', 'séances']], gold: M.gain ? `★  +${M.gain.p} % de force · ${M.gain.n}` : '' };
+  return { cols, art: await glassShot(cols, 'haltere'), eyebrow: `${tr(M.full ? 'Bilan du mois' : 'Bilan en cours')} · ${fromKey(M.ms).getFullYear()}`, title: name[0].toUpperCase() + name.slice(1),
+    panel, stats: [[`${M.st.n}`, '', tr('séances')]], gold: M.gain ? `★  ${tr('+{p} % de force', { p: M.gain.p })} · ${tr(M.gain.n)}` : '' };
 }
 
 /* ---------- la feuille de partage : formats, options, aperçu ---------- */
@@ -384,10 +385,10 @@ export const CARD = { kind: '', ref: null as any, fmt: 'story', photo: null as a
 const contentOf = () => (CARD.kind === 'session' ? sessionContent(CARD.ref) : CARD.kind === 'challenge' ? challengeContent(CARD.ref) : CARD.kind === 'month' ? monthContent(CARD.ref) : momentContent(CARD.ref));
 function linkFor() {
   if (!linkOn()) return null;
-  if (CARD.kind === 'challenge' && CARD.ref.clubCode) return { url: clubLink(CARD.ref.clubCode), title: 'Rejoins le club', sub: `${myName()} t'invite dans « ${CARD.ref.clubName} »`, small: `${shortUrl(appUrl())} · code ${CARD.ref.clubCode}` };
+  if (CARD.kind === 'challenge' && CARD.ref.clubCode) return { url: clubLink(CARD.ref.clubCode), title: tr('Rejoins le club'), sub: tr('{x} t\'invite dans « {c} »', { x: myName(), c: CARD.ref.clubName }), small: `${shortUrl(appUrl())} · ${tr('code {c}', { c: CARD.ref.clubCode })}` };
   if (CARD.kind === 'challenge' && !CARD.ref.guild) {
     const u = challengeLink(CARD.ref);
-    return { url: u, title: 'Rejoins le défi', sub: `${myName()} te lance le défi sur Forme`, small: shortUrl(appUrl()) };
+    return { url: u, title: tr('Rejoins le défi'), sub: tr('{x} te lance le défi sur Forme', { x: myName() }), small: shortUrl(appUrl()) };
   }
   return myInvite();
 }
@@ -401,26 +402,26 @@ export function openCard(kind, ref, title, o: any = {}) {
 }
 function cardSheet() {
   const sw = (k, on, b, sub) => `<label class="switch-row"><span><b>${b}</b><small>${sub}</small></span><input type="checkbox" class="switch" data-card="${k}" ${on ? 'checked' : ''}></label>`;
-  const seg = (lab, act, cur, opts, cls = '') => `<div class="seg mini portion-mode ${cls}" role="tablist" aria-label="${lab}">${Object.entries<any>(opts).map(([k, l]) => `<button role="tab" class="${cur === k ? 'on' : ''}" data-action="${act}" data-f="${k}" aria-selected="${cur === k}">${typeof l === 'string' ? l : l.label}</button>`).join('')}</div>`;
+  const seg = (lab, act, cur, opts, cls = '') => `<div class="seg mini portion-mode ${cls}" role="tablist" aria-label="${lab}">${Object.entries<any>(opts).map(([k, l]) => `<button role="tab" class="${cur === k ? 'on' : ''}" data-action="${act}" data-f="${k}" aria-selected="${cur === k}">${tr(typeof l === 'string' ? l : l.label)}</button>`).join('')}</div>`;
   const fmts = Object.fromEntries(Object.entries(CARD_FMTS).filter(([k]) => k !== 'sticker' || CARD.kind === 'session'));
   const inv = myInvite(), chal = CARD.kind === 'challenge' && !CARD.ref.guild;
-  $('#sheet-body').innerHTML = `${seg('Format', 'card-fmt', CARD.fmt, fmts, 'share-fmt')}
-    ${CARD.fmt === 'photo' ? `<div class="share-sub">${seg('Style', 'card-style', CARD.style, PHOTO_STYLES)}${seg('Taille', 'card-ratio', CARD.ratio, PHOTO_RATIOS)}</div>` : ''}
-    <div class="share-stage fmt-${CARD.fmt}${CARD.fmt === 'photo' ? ` r-${CARD.ratio}` : ''}"><div class="share-wait">Préparation de l'image…</div></div>
-    ${CARD.fmt === 'photo' ? `<label class="tinted block with-ic share-pick">${ic('camera')}${CARD.photo ? 'Changer de photo' : 'Choisir une photo'}<input type="file" accept="image/*" data-card="photo" hidden></label>` : ''}
-    ${CARD.fmt === 'sticker' ? '<p class="small muted center share-tip">Fond transparent : copie-le, puis colle-le sur ta photo ou ta story Instagram.</p>' : ''}
+  $('#sheet-body').innerHTML = `${seg(tr('Format'), 'card-fmt', CARD.fmt, fmts, 'share-fmt')}
+    ${CARD.fmt === 'photo' ? `<div class="share-sub">${seg(tr('Style'), 'card-style', CARD.style, PHOTO_STYLES)}${seg(getLang() === 'en' ? 'Size' : 'Taille', 'card-ratio', CARD.ratio, PHOTO_RATIOS)}</div>` : ''}
+    <div class="share-stage fmt-${CARD.fmt}${CARD.fmt === 'photo' ? ` r-${CARD.ratio}` : ''}"><div class="share-wait">${tr('Préparation de l\'image…')}</div></div>
+    ${CARD.fmt === 'photo' ? `<label class="tinted block with-ic share-pick">${ic('camera')}${tr(CARD.photo ? 'Changer de photo' : 'Choisir une photo')}<input type="file" accept="image/*" data-card="photo" hidden></label>` : ''}
+    ${CARD.fmt === 'sticker' ? `<p class="small muted center share-tip">${tr('Fond transparent : copie-le, puis colle-le sur ta photo ou ta story Instagram.')}</p>` : ''}
     <div class="share-acts"></div>
     <div class="share-opts">
-      ${CARD.kind === 'session' && !CARD.ref.cardio ? sw('kg', kgOn(), 'Montrer les charges', 'Tonnage et kilos sur l\'image') : ''}
-      ${sw('link', linkOn(), chal ? 'Lien du défi' : 'Lien d\'invitation', photoFmt() ? 'Une ligne discrète en bas de l\'image' : chal ? 'Un QR code pour rejoindre le défi en un geste' : inv.url.includes('#f=') ? 'Qui le scanne devient ton ami après son inscription' : 'Un QR code vers Forme')}
-      <p class="small muted" style="margin:10px 2px 0">La photo reste sur ton téléphone. Jamais ton poids, tes repas ni ton cycle.</p>
+      ${CARD.kind === 'session' && !CARD.ref.cardio ? sw('kg', kgOn(), tr('Montrer les charges'), tr('Tonnage et kilos sur l\'image')) : ''}
+      ${sw('link', linkOn(), tr(chal ? 'Lien du défi' : 'Lien d\'invitation'), tr(photoFmt() ? 'Une ligne discrète en bas de l\'image' : chal ? 'Un QR code pour rejoindre le défi en un geste' : inv.url.includes('#f=') ? 'Qui le scanne devient ton ami après son inscription' : 'Un QR code vers Forme'))}
+      <p class="small muted" style="margin:10px 2px 0">${tr('La photo reste sur ton téléphone. Jamais ton poids, tes repas ni ton cycle.')}</p>
     </div>`;
   makeCard();
 }
 async function makeCard() {
   const n = ++CARD.n, stage = $('.share-stage');
   if (!stage) return;
-  if (CARD.fmt === 'photo' && !CARD.photo) { stage.innerHTML = `<div class="share-ph"><span>${ic('camera')}</span>Choisis une photo de ta séance : tes chiffres viennent dessus.</div>`; $('.share-acts').innerHTML = ''; return; }
+  if (CARD.fmt === 'photo' && !CARD.photo) { stage.innerHTML = `<div class="share-ph"><span>${ic('camera')}</span>${tr('Choisis une photo de ta séance : tes chiffres viennent dessus.')}</div>`; $('.share-acts').innerHTML = ''; return; }
   stage.classList.add('busy');
   let blob = null;
   try {
@@ -430,18 +431,18 @@ async function makeCard() {
   } catch (e) { console.info('carte', e); blob = null; }
   if (n !== CARD.n || !$('.share-stage')) return;   // un autre format a été choisi entre-temps
   stage.classList.remove('busy');
-  if (!blob) { stage.innerHTML = '<p class="empty">Image impossible à créer sur cet appareil.</p>'; return; }
+  if (!blob) { stage.innerHTML = `<p class="empty">${tr('Image impossible à créer sur cet appareil.')}</p>`; return; }
   const file = `forme-${CARD.kind}-${slug(CARD.title || 'carte')}-${CARD.fmt === 'photo' ? `${CARD.style}-${CARD.ratio}` : CARD.fmt}.png`;
   if (SHARE.url) URL.revokeObjectURL(SHARE.url);
   const link = linkFor();
-  Object.assign(SHARE, { blob, url: URL.createObjectURL(blob), name: file, text: `${CARD.kind === 'challenge' ? `${myName()} te lance un défi sur Forme` : 'Avec Forme 💪'}${link ? ` ${link.url}` : ''}` });
-  stage.innerHTML = `<img class="share-preview" src="${SHARE.url}" alt="${esc(CARD.title)}">`;
+  Object.assign(SHARE, { blob, url: URL.createObjectURL(blob), name: file, text: `${CARD.kind === 'challenge' ? tr('{x} te lance un défi sur Forme', { x: myName() }) : tr('Avec Forme 💪')}${link ? ` ${link.url}` : ''}` });
+  stage.innerHTML = `<img class="share-preview" src="${SHARE.url}" alt="${esc(tr(CARD.title))}">`;
   const canShare = !!navigator.canShare?.({ files: [new File([blob], file, { type: 'image/png' })] });
   const canCopy = CARD.fmt === 'sticker' && typeof ClipboardItem !== 'undefined' && !!navigator.clipboard?.write;
-  $('.share-acts').innerHTML = `${canCopy ? `<button class="primary block with-ic" data-action="card-copy">${ic('copy')}Copier le sticker</button>` : ''}
-    ${canShare ? `<button class="${canCopy ? 'tinted' : 'primary'} block with-ic" data-action="share-send">${ic('share')}Partager</button>` : ''}
-    <a class="${canShare || canCopy ? 'plain' : 'primary'} block share-dl" href="${SHARE.url}" download="${file}">Enregistrer l'image</a>
-    ${link && CARD.kind === 'challenge' ? `<button class="plain block" data-action="card-link">Envoyer seulement le lien</button>` : ''}`;
+  $('.share-acts').innerHTML = `${canCopy ? `<button class="primary block with-ic" data-action="card-copy">${ic('copy')}${tr('Copier le sticker')}</button>` : ''}
+    ${canShare ? `<button class="${canCopy ? 'tinted' : 'primary'} block with-ic" data-action="share-send">${ic('share')}${tr('Partager')}</button>` : ''}
+    <a class="${canShare || canCopy ? 'plain' : 'primary'} block share-dl" href="${SHARE.url}" download="${file}">${tr('Enregistrer l\'image')}</a>
+    ${link && CARD.kind === 'challenge' ? `<button class="plain block" data-action="card-link">${tr('Envoyer seulement le lien')}</button>` : ''}`;
 }
 export function cardChange(t) {
   const k = t.dataset.card;
@@ -450,18 +451,18 @@ export function cardChange(t) {
   if (k === 'photo') {
     const f = t.files?.[0]; if (!f) return;
     const u = URL.createObjectURL(f);
-    loadImg(u).then((img) => { if (!img) { toast('Photo illisible'); return; } CARD.photo = img; cardSheet(); });
+    loadImg(u).then((img) => { if (!img) { toast(tr('Photo illisible')); return; } CARD.photo = img; cardSheet(); });
     return;
   }
   makeCard();
 }
 export const ACTIONS_CARDS = {
-  'card-link': () => { const l = linkFor(); if (l) openShareLink({ title: 'Envoyer le lien', url: l.url, text: SHARE.text.replace(` ${l.url}`, ''), note: CARD.ref.clubCode ? 'La personne ouvre le lien, crée son compte si besoin, et rejoint le club.' : 'Le lien contient le défi et ton score du moment, rien d\'autre. Ton ami l\'ouvre : le défi s\'ajoute chez lui.' }); },
+  'card-link': () => { const l = linkFor(); if (l) openShareLink({ title: tr('Envoyer le lien'), url: l.url, text: SHARE.text.replace(` ${l.url}`, ''), note: tr(CARD.ref.clubCode ? 'La personne ouvre le lien, crée son compte si besoin, et rejoint le club.' : 'Le lien contient le défi et ton score du moment, rien d\'autre. Ton ami l\'ouvre : le défi s\'ajoute chez lui.') }); },
   'card-fmt': (el) => { if (CARD.fmt === el.dataset.f) return; CARD.fmt = el.dataset.f; cardSheet(); },
   'card-style': (el) => { CARD.style = el.dataset.f; S.settings.photoStyle = CARD.style; save(); cardSheet(); },
   'card-ratio': (el) => { CARD.ratio = el.dataset.f; S.settings.photoRatio = CARD.ratio; save(); cardSheet(); },
   'card-copy': async () => {
-    try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': SHARE.blob })]); toast('Sticker copié : colle-le sur ta photo'); }
-    catch (e) { toast('Copie impossible : enregistre l\'image'); }
+    try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': SHARE.blob })]); toast(tr('Sticker copié : colle-le sur ta photo')); }
+    catch (e) { toast(tr('Copie impossible : enregistre l\'image')); }
   },
 };
