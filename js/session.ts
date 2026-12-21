@@ -89,7 +89,7 @@ export function sessionView() {
       ${it.note ? `<div class="note ex-note">${esc(tr(it.note))}</div>` : ''}
       ${mamaNote(it.name) ? `<div class="note warn ex-note mama-note">${esc(mamaNote(it.name))}</div>` : ''}
       <div class="target">
-        <div><div class="big-num">${it.sets}<small>×</small>${it.reps}</div><div class="sub">${tr('séries × reps')}${it.max > it.min ? ` · ${it.min}-${it.max}` : ''}</div></div>
+        <div><div class="big-num">${it.sets}<small>×</small>${it.reps}</div><div class="sub">${tr('séries × reps')}${it.max > it.min ? `\u00a0· ${it.min}\u2011${it.max}` : ''}</div></div>
         <div>${needW
           ? `<button class="tinted" data-action="set-w" data-i="${i}">${tr('Choisir la charge')}</button><div class="sub" style="margin-top:6px">${tr('1re fois')}</div>`
           : sug != null ? `<button class="big-num as-btn sug" data-action="set-w" data-i="${i}" aria-label="${tr('Changer la charge suggérée')}">${kg(sug)}<small>${U()}</small></button><div class="sub">${tr('suggestion · touche pour changer')}</div>`
