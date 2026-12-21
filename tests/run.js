@@ -3809,6 +3809,11 @@ test('Import Hevy (v0.10.32) : dates « 15 Jan 2026, 10:30 », livres converties
   const r = R.sessions[0].results[0];
   expect([R.sessions[0].date, R.sessions[0].duration, r.w], ['2026-01-15', 3000, 45.36]);
   expect([T.readExport('a,b\n1,2'), T.matchEx('Totally Unknown Move')], [null, null]);
+  // v0.10.50 · chaque alias vise un nom du catalogue ; noms courants reconnus ; id stable tiré de la séance d'origine
+  const cat = new Set(Object.values(T.CATALOG).flat().map((x) => x[0]));
+  expect(Object.values(T.IMPORT_ALIAS).filter((n) => !cat.has(n)), []);
+  expect([T.matchEx('Bicep Curl (Dumbbell)'), T.matchEx('Standing Calf Raise'), T.matchEx('Plank')], ['Curl biceps haltère', 'Mollets debout machine', 'Planche (secondes)']);
+  expect([T.importId('strong:2026-01-15 10:30:00|Push') === T.importId('strong:2026-01-15 10:30:00|Push'), T.importId('strong:a') !== T.importId('strong:b'), R.sessions.every((s) => /^imp[0-9a-z]+$/.test(s.id))], [true, true, true]);
   expect(T.parseCSV('a,"b ""c"", d"\n1,2').map((x) => x.length), [2, 2]);
 });
 

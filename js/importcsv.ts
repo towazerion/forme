@@ -4,7 +4,7 @@
    Les séances sont AJOUTÉES (jamais d'écrasement) ; chacune garde une étiquette « src » : réimporter le même fichier n'ajoute rien.
    Les noms d'exercices reconnus prennent le nom du catalogue Forme (records et graphiques continus) ; les autres gardent leur nom.
    Échauffements et lignes de cardio (distance ou durée sans répétitions) sont ignorés. */
-import { $, CATALOG, S, U, dk, fold, fromKg, save, uid } from './core.ts';
+import { $, CATALOG, S, U, dk, fold, fromKg, save } from './core.ts';
 import { DICT_EN, LOC, nf, pl, tr } from './i18n.ts';
 import { render } from './render.ts';
 import { closeSheet, ic, showSheet, toast } from './ui.ts';
@@ -65,14 +65,16 @@ export const exKey = (n) => [...new Set(fold(n).replace(/[^a-z0-9]+/g, ' ').trim
 const ALIAS: Record<string, string> = {
   'bench press barbell': 'Développé couché barre', 'bench press dumbbell': 'Développé couché haltères', 'incline bench press barbell': 'Développé incliné barre',
   'incline bench press dumbbell': 'Développé incliné haltères', 'squat barbell': 'Squat barre', 'back squat barbell': 'Squat barre', 'deadlift barbell': 'Soulevé de terre',
-  'romanian deadlift barbell': 'Soulevé de terre roumain', 'romanian deadlift dumbbell': 'Soulevé de terre roumain haltères', 'overhead press barbell': 'Développé militaire barre',
+  'romanian deadlift barbell': 'Soulevé de terre roumain barre', 'romanian deadlift dumbbell': 'Soulevé de terre roumain haltères', 'overhead press barbell': 'Développé militaire barre',
   'shoulder press dumbbell': 'Développé militaire haltères', 'overhead press dumbbell': 'Développé militaire haltères', 'lat pulldown cable': 'Tirage vertical',
   'lat pulldown machine': 'Tirage vertical machine', 'seated row cable': 'Rowing assis', 'leg press': 'Presse à cuisses', 'leg press machine': 'Presse à cuisses',
   'leg extension machine': 'Leg extension', 'lying leg curl machine': 'Leg curl allongé', 'seated leg curl machine': 'Leg curl assis', 'pull up': 'Tractions', 'chin up': 'Tractions supination',
-  'bicep curl barbell': 'Curl barre', 'bicep curl dumbbell': 'Curl haltères', 'hammer curl dumbbell': 'Curl marteau', 'triceps pushdown cable': 'Extension triceps poulie',
-  'hip thrust barbell': 'Hip thrust barre', 'lateral raise dumbbell': 'Élévations latérales', 'chest fly dumbbell': 'Écarté haltères', 'bent over row barbell': 'Rowing barre',
-  'push up': 'Pompes', 'plank': 'Gainage', 'dip': 'Dips', 'dips': 'Dips', 'calf raise standing': 'Mollets debout', 'standing calf raise': 'Mollets debout',
+  'bicep curl barbell': 'Curl barre EZ', 'bicep curl dumbbell': 'Curl biceps haltère', 'hammer curl dumbbell': 'Curl marteau', 'triceps pushdown cable': 'Extension triceps poulie',
+  'hip thrust barbell': 'Hip thrust barre', 'lateral raise dumbbell': 'Élévations latérales haltères', 'chest fly dumbbell': 'Écarté haltères', 'bent over row barbell': 'Rowing barre buste penché',
+  'push up': 'Pompes', 'plank': 'Planche (secondes)', 'dip': 'Dips', 'dips': 'Dips', 'calf raise standing': 'Mollets debout machine', 'standing calf raise': 'Mollets debout machine',
 };
+/** v0.10.50 · alias vérifiés contre le catalogue (les tests le garantissent) : avant, 8 visaient des noms absents et restaient sans effet. */
+export const IMPORT_ALIAS = ALIAS;
 let NAMES: Map<string, string> | null = null;
 /** Index : clé → nom du catalogue, à partir des noms français ET de leur traduction anglaise. */
 function names() {
@@ -128,6 +130,13 @@ export function readExport(text: string): Parsed | null {
   }
   return null;
 }
+/** v0.10.50 · identifiant tiré de la séance d'origine : le même fichier importé sur deux appareils avant la synchro
+    donne les mêmes id, et la fusion à 3 sources les reconnaît au lieu de doubler chaque séance. */
+export function importId(src: string) {
+  let h1 = 5381, h2 = 52711;
+  for (let i = 0; i < src.length; i++) { const c = src.charCodeAt(i); h1 = (h1 * 33) ^ c; h2 = (h2 * 31) ^ c; }
+  return 'imp' + (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36);
+}
 /** Lignes → séances Forme (poids convertis dans l'unité de l'app). Les séances déjà importées sont écartées. */
 export function toSessions(P: Parsed, unit: 'kg' | 'lb' = P.unit) {
   const have = new Set(S.sessions.map((s) => s.src).filter(Boolean));
@@ -148,7 +157,7 @@ export function toSessions(P: Parsed, unit: 'kg' | 'lb' = P.unit) {
     });
     if (!results.length) continue;
     const w0 = rs[0].when;
-    sessions.push({ id: uid(), name: rs[0].title, date: dk(w0), end: +w0 + (rs[0].dur || 0) * 1000, duration: rs[0].dur || 0, results, src });
+    sessions.push({ id: importId(src), name: rs[0].title, date: dk(w0), end: +w0 + (rs[0].dur || 0) * 1000, duration: rs[0].dur || 0, results, src });
   }
   sessions.sort((a, b) => a.date.localeCompare(b.date) || a.end - b.end);
   return { sessions, dup, matched: matched.size, kept: kept.size };
