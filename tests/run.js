@@ -3611,6 +3611,13 @@ test('Table Ciqual cherchable en anglais par un lexique (v0.10.66)', () => {
   } finally { T.setLang('fr'); }
   expect(/Ail, cru/.test(T.mealListHTML('garlic')), false);   // en français, pas de lexique
 });
+test('Résumé d\'une journée de repas allégée traduit en anglais (v0.10.67)', () => {
+  const d = { meals: { '2020-01-05': [{ name: 'Pâtes cuites', kcal: 400, p: 15 }, { name: 'Pomme', kcal: 80, p: 0 }] } };
+  T.slimMeals(d, 365, new Date('2026-12-21'));
+  const n = d.meals['2020-01-05'][0].name;
+  try { T.setLang('en'); expect([n, T.tr(n), T.tr('Journée (2 aliments) en plus')], ['Journée (2 aliments)', 'Day (2 foods)', 'Journée (2 aliments) en plus']); } finally { T.setLang('fr'); }
+  expect(T.tr(n), 'Journée (2 aliments)');
+});
 test('Bien faire : consigne selon l\'âge (v0.10.47)', () => {
   const H = T.ageNote;
   expect([H(15) === T.AGE_NOTES.young, H(17) === T.AGE_NOTES.young, H(18), H(64), H(65) === T.AGE_NOTES.senior, H(0), H(null)], [true, true, '', '', true, '', '']);

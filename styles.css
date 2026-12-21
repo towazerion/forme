@@ -3391,6 +3391,8 @@ button.day-copy.block { display: flex; align-items: center; justify-content: cen
 .day-copy .ic { width: 17px; height: 17px; margin: 0; flex: none; }
 .day-copy small { color: var(--muted); font-weight: 500; margin-left: 2px; }
 .day-copy span + small::before { content: "· "; }
+/* v0.10.67 · sur petit écran, le détail (aliments, kcal) passe sous le libellé au lieu de déborder de la carte */
+@media (max-width: 359px) { button.day-copy.block { flex-wrap: wrap; row-gap: 0; } .day-copy small { flex-basis: 100%; text-align: center; margin: 0; } .day-copy span + small::before { content: none; } }
 .portion-slots { margin-top: 12px; }
 .portion-slots .chips { margin-top: 6px; }
 .pu-note { margin-top: 2px; font-size: 0.75rem; white-space: nowrap; }

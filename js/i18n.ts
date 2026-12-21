@@ -28,8 +28,10 @@ export function setLang(l) {
 /** Locale des dates et des nombres. */
 export const LOC = () => (lang === 'en' ? 'en-US' : 'fr-FR');
 /** Texte traduit ; {nom} est remplacé par vars.nom. */
+/** v0.10.67 · noms enregistrés avec un nombre (on ne peut pas les mettre au dictionnaire) : résumé d'une journée de repas allégée. */
+const dynEN = (fr) => { const m = typeof fr === 'string' && /^Journée \((\d+) aliments\)$/.exec(fr); return m ? `Day (${m[1]} foods)` : null; };
 export function tr(fr: string, vars?: Record<string, unknown>) {
-  let s = (lang === 'en' && (EN as Record<string, string>)[fr]) || fr;
+  let s = (lang === 'en' && ((EN as Record<string, string>)[fr] || dynEN(fr))) || fr;
   if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
   // v0.10.54 · « 77 % » ne se coupe jamais en fin de ligne : espace insécable entre le nombre et %
   return typeof s === 'string' && s.includes(' %') ? s.replace(/(\d) %/g, '$1\u00a0%') : s;

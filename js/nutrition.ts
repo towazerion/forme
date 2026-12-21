@@ -367,7 +367,7 @@ VIEWS.food = () => {
       <div class="grow">
         <div class="sub">${tr(over ? 'Au-dessus de l\'objectif' : 'Reste à manger')}</div>
         <div class="metric ${over ? 'over' : ''}">${over ? `<span>+${kc - goal}</span>` : `<span ${pf.kc !== kc ? `data-from="${Math.max(0, goal - pf.kc)}"` : ''}>${Math.max(0, goal - kc)}</span>`}<small>kcal</small></div>
-        <div class="small muted" style="margin-top:8px">${tr('Protéines :')} <b style="color:var(--text)">${pr}${meals.some((m) => m.pu) ? '+' : ''}</b> / ${st.protein} g</div>
+        <div class="small muted" style="margin-top:8px">${tr('Protéines :')} <b style="color:var(--text)">${pr}${meals.some((m) => m.pu) ? '+' : ''}</b>\u00a0/\u00a0${st.protein}\u00a0g</div>
         ${meals.some((m) => m.pu) ? `<div class="small muted pu-note">${tr(pl(meals.filter((m) => m.pu).length) ? '{n} aliments sans protéines' : '{n} aliment sans protéines', { n: meals.filter((m) => m.pu).length })}</div>` : ''}
         <div class="bar thin" style="margin-top:6px"><i style="width:${pPct}%;background:var(--blue)"></i></div>
         ${meals.some((m) => m.c != null) ? `<div class="macro-line"><span><i class="mdot c"></i>${tr('Gluc.')} <b>${carbOf(day)}</b> g</span><span><i class="mdot f"></i>${tr('Lip.')} <b>${fatOf(day)}</b> g</span></div>` : ''}
