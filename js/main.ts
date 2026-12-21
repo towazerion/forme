@@ -327,6 +327,12 @@ function delMeal(k, id) {
   S.meals[k] = list.filter((m) => m.id !== id); save(); render();
   toast(tr('Repas supprimé'), () => { const now = mealsOf(k); if (now.some((m) => m.id === id)) return; now.splice(Math.min(i, now.length), 0, gone); S.meals[k] = now; save(); render(); });
 }
+/** v0.10.117 · enchaînements (ss = « enchaîné au suivant ») après un retrait ou un déplacement : les paires touchées par
+    l'échange (lo) sont défaites plutôt que d'enchaîner deux exercices que personne n'a choisis ; le dernier n'enchaîne rien. */
+function ssTidy(a, lo = -1) {
+  if (lo >= 0) for (const k of [lo - 1, lo, lo + 1]) if (a[k]?.ss) a[k].ss = false;
+  if (a.length && a[a.length - 1].ss) a[a.length - 1].ss = false;
+}
 export const ACTIONS = {
   goto: (el) => { if (el.dataset.p) UI.pTab = el.dataset.p; go(el.dataset.tab); },
   start: (el) => { closeSheet(); startSession(el.dataset.tpl); },
@@ -834,9 +840,9 @@ export const ACTIONS = {
     closeSheet(); save(); render(); toast(el.dataset.name ? tr('{x} ajouté', { x: tr(el.dataset.name) }) : tr('Exercice ajouté : renomme-le'));
     setTimeout(() => document.querySelector<HTMLInputElement>('#view .card:last-of-type')?.scrollIntoView({ behavior: smooth(), block: 'center' }), 50);
   },
-  'x-del': (el) => { const a = tplById(UI.editTpl).exercises; if (confirm(tr('Retirer « {x} » ?', { x: tr(a[+el.dataset.i].name) }))) { a.splice(+el.dataset.i, 1); save(); render(); } },
-  'x-up': (el) => { const a = tplById(UI.editTpl).exercises, i = +el.dataset.i; if (i < 1) return; [a[i - 1], a[i]] = [a[i], a[i - 1]]; save(); buzz(8); render(); },
-  'x-down': (el) => { const a = tplById(UI.editTpl).exercises, i = +el.dataset.i; if (i >= a.length - 1) return; [a[i + 1], a[i]] = [a[i], a[i + 1]]; save(); buzz(8); render(); },
+  'x-del': (el) => { const a = tplById(UI.editTpl).exercises, i = +el.dataset.i; if (confirm(tr('Retirer « {x} » ?', { x: tr(a[i].name) }))) { const [gone] = a.splice(i, 1); if (a[i - 1]?.ss && !gone?.ss) a[i - 1].ss = false; ssTidy(a); save(); render(); } },
+  'x-up': (el) => { const a = tplById(UI.editTpl).exercises, i = +el.dataset.i; if (i < 1) return; [a[i - 1], a[i]] = [a[i], a[i - 1]]; ssTidy(a, i - 1); save(); buzz(8); render(); },
+  'x-down': (el) => { const a = tplById(UI.editTpl).exercises, i = +el.dataset.i; if (i >= a.length - 1) return; [a[i + 1], a[i]] = [a[i], a[i + 1]]; ssTidy(a, i); save(); buzz(8); render(); },
   'x-open': (el) => { UI.openX = UI.openX === el.dataset.id ? null : el.dataset.id; buzz(6); unfold(`[data-action="x-open"][data-id="${el.dataset.id}"]`, () => render()); },
 
   food: (el) => {
@@ -1123,11 +1129,11 @@ export function boot() {
       const x = S.templates.flatMap((tp) => tp.exercises).find((e) => e.id === t.dataset.xid);
       const f = t.dataset.xf;
       if (['sets', 'reps', 'rest', 'min', 'max'].includes(f)) {
-        x[f] = Math.max(f === 'rest' ? 0 : 1, parseInt(t.value, 10) || 0);
+        x[f] = Math.min({ sets: 20, rest: 900 }[f] ?? 100, Math.max(f === 'rest' ? 0 : 1, parseInt(t.value, 10) || 0));   // v0.10.117 : plafonds (20 séries, 15 min de repos, 100 reps)
         if (f === 'min' && x.max < x.min) x.max = x.min;
         if (f === 'max' && x.min > x.max) x.min = x.max;
       }
-      else if (f === 'w') x.w = num(t.value);
+      else if (f === 'w') x.w = Math.min(1000, x.bw ? num(t.value) : Math.max(0, num(t.value) || 0));   // v0.10.117 : charge négative seulement pour l'assistance (poids du corps)
       else if (f === 'inc') x.inc = Math.max(0.5, num(t.value) || 2.5);
       else if (f === 'name') x.name = typedExName(t.value, x.name);
       else if (f === 'note') { const v = t.value.trim(); if (!x.note || v !== tr(x.note)) x.note = v; }   // conseil du catalogue affiché traduit : gardé tel quel s'il n'a pas bougé

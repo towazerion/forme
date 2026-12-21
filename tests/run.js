@@ -1996,8 +1996,9 @@ test('passage en grossesse : poids actuel retenu comme poids d\'avant ; rien ne 
   T.S.cycle = { on: true, mode: 'preg', periods: [], log: {} };
   T.mamaEnter('preg'); expect(T.pregOf().w0, 61.2);
   T.pregOf().due = T.addDays(T.dk(), 100);
-  const out = JSON.stringify([T.profileSummary(), T.cloudSummary()]) + T.profileLink();
-  expect(/preg|post|due|birth|grossesse/i.test(out), false);
+  // le lien est lu décodé : en base64, « due » ou « post » peuvent apparaître par hasard (test instable selon la date avant v0.10.117)
+  const out = JSON.stringify([T.profileSummary(), T.cloudSummary(), T.readLink(T.profileLink()).data]);
+  expect(/preg|post|due|birth|grossesse/i.test(out), false, out.slice(0, 300));
 });
 test('accueil : « J\'ai mes règles » dit ce qu\'il fait, et un appui par erreur s\'annule', () => {
   cycOn(10);
@@ -3401,6 +3402,15 @@ test('refaire son programme (v0.10.115) : poids du corps et rattrapage gardés, 
 test('cardio (v0.10.116) : un rendu ne coupe plus l\'annonce du bloc suivant ; passer un bloc sur une vieille séance sans NaN', () => {
   const src = fs.readFileSync(path.join(root, 'js/cardio.ts'), 'utf8');
   expect([/if \(CD\.bi == null\) CD\.bi = at\.i;/.test(src), /a\.run\.skip = \(a\.run\.skip \|\| 0\)/.test(src)], [true, true]);
+});
+test('éditeur (v0.10.117) : déplacer un exercice défait l\'enchaînement touché, le dernier n\'enchaîne rien', () => {
+  const t = { id: 'tss', name: 'SS', rotation: false, exercises: ['A', 'B', 'C'].map((n, k) => ({ id: 'x' + k, name: n, sets: 3, reps: 10, min: 8, max: 12, w: 20, ss: k === 0 })) };
+  T.S.templates.push(t); T.UI.editTpl = 'tss';
+  T.ACTIONS['x-down']({ dataset: { i: '1' } });   // A(ss), B, C → A, C, B : A n'est plus enchaîné à C
+  expect(t.exercises.map((x) => x.name + (x.ss ? '+' : '')), ['A', 'C', 'B']);
+  t.exercises[2].ss = true; T.ACTIONS['x-up']({ dataset: { i: '1' } });
+  expect(t.exercises[t.exercises.length - 1].ss, false);
+  T.S.templates = T.S.templates.filter((x) => x !== t); T.UI.editTpl = null;
 });
 test('repas (v0.10.110) : annuler une suppression ne fait rien perdre, protéines inconnues copiées, valeurs bornées', () => {
   const src = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8');
