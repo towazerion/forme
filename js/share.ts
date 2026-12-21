@@ -134,6 +134,26 @@ export function monthFacts(day = dk()) {
   const big = ss.length ? ss.reduce((a, b) => (sessionVolume(b) > sessionVolume(a) ? b : a)) : null;
   return { ms, end, to, st, prev, gain, big, days: new Set<any>(ss.map((s) => s.date)), full: to === end };
 }
+/** v0.10.38 · Bilan de l'année : chiffres, séances par mois, semaines actives, plus gros progrès et exercice favori. */
+export function yearFacts(y = +dk().slice(0, 4)) {
+  const ys = `${y}-01-01`, ye = `${y}-12-31`, to = ye < dk() ? ye : dk(), st = periodStats(ys, to);
+  const ss = S.sessions.filter((s) => s.date >= ys && s.date <= to);
+  const months = Array.from({ length: 12 }, (_, i) => ss.filter((s) => +s.date.slice(5, 7) === i + 1).length);
+  const top = Math.max(0, ...months), best = top ? months.indexOf(top) : -1;
+  const weeks = new Set<any>(ss.map((s) => weekStart(s.date))).size;
+  const cnt: Record<string, number> = {};
+  for (const s of ss) for (const r of s.results || []) if (r.outcome !== 'skip') cnt[r.name] = (cnt[r.name] || 0) + 1;
+  const favE = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0], fav = favE ? { n: favE[0], k: favE[1] } : null;
+  // plus gros progrès de force : meilleure force estimée de l'année, comparée à l'année d'avant (ou, à défaut, à sa première séance de l'année)
+  let gain = null;
+  for (const n of Object.keys(cnt)) {
+    const mine = ss.filter((s) => s.results.some((r) => r.name === n));
+    const before = bestE1rm(n, S.sessions.filter((s) => s.date < ys)) || (mine.length > 2 ? bestE1rm(n, mine.slice(0, 1)) : null), now = bestE1rm(n, ss);
+    if (before && now && now > before) { const p = Math.round(((now - before) / before) * 100); if (p > 0 && p < 400 && (!gain || p > gain.p)) gain = { n, p }; }
+  }
+  return { y, ys, to, st, months, best, weeks, fav, gain, full: to === ye };
+}
+export const shareYear = (y) => openCard('year', +y, tr('Bilan de {x}', { x: String(y) }));
 /** Aperçu de l'image, puis « Partager » (feuille de partage du téléphone) ou « Enregistrer ». */
 export async function openShareImage(title, make, file, alt, text) {
   $('#sheet-title').textContent = title;

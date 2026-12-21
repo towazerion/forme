@@ -1,4 +1,4 @@
-import { LOC, getLang, tr } from './i18n.ts';
+import { LOC, getLang, pl, tr } from './i18n.ts';
 import { loadImg } from './cardsLazy.ts';
 import { cloudState, cloudUser } from './cloud.ts';
 import { clubLink } from './clubs.ts';
@@ -9,7 +9,7 @@ import { LV_NAMES, levelForFriends } from './level.ts';
 import { drawQR } from './qr.ts';
 import { RANK_TIERS, emblemSrc } from './rank.ts';
 import { streak } from './session.ts';
-import { SHARE, fitText, logoImage, monthFacts, roundRect, slug, tonsParts } from './share.ts';
+import { SHARE, fitText, logoImage, monthFacts, roundRect, slug, tonsParts, yearFacts } from './share.ts';
 import { appUrl, chGoal, chVal, challengeLink, challengeState, myName, openShareLink } from './social.ts';
 import { sessionSets, sessionVolume } from './stats.ts';
 import { ic, showSheet, toast } from './ui.ts';
@@ -256,7 +256,8 @@ export async function drawCard(fmt, m, photo = null, o: any = {}) {
     let y = H - P - (m.link ? 200 : 64);
     inviteFoot(c, g, P, y, IW, m.link ? 200 : 64, m.link);
     y -= 24;
-    if (m.panel) y -= m.panel(c, g, P, y, IW, 0, true); else { y -= 176; statsPanel(c, g, P, y, IW, 176, m.stats); }
+    if (m.panel) y -= m.panel(c, g, P, y, IW, 1, true); else { y -= 176;   // v0.10.38 : h0 = 1, panneau compact (le carré n'a que 1080 px)
+     statsPanel(c, g, P, y, IW, 176, m.stats); }
     y -= 36;
     if (m.gold) { goldPill(g, P, y - 72, Math.min(IW, 720), 72, m.gold); y -= 100; }
     g.font = F(850, 84); const lines = wrap(g, m.title, 580, y > 560 ? 3 : 2);
@@ -363,7 +364,7 @@ export async function monthContent(day) {
   const h = M.st.min >= 60 ? [`${Math.floor(M.st.min / 60)}`, `h${String(M.st.min % 60).padStart(2, '0')}`] : [`${M.st.min}`, 'min'];
   const first = (fromKey(M.ms).getDay() + 6) % 7, n = +M.end.slice(8), rows = Math.ceil((first + n) / 7);
   const panel = (c, g, x, y, w, h0, up) => {
-    const cell = Math.min(64, (w - 80) / 7 - 10), ph = 150 + rows * (cell + 10), top = up ? y - ph : y;
+    const cell = Math.min(h0 === 1 ? 40 : 64, (w - 80) / 7 - 10), ph = 150 + rows * (cell + 10), top = up ? y - ph : y;
     frost(c, g, x, top, w, ph, 40);
     const st = [[`${M.st.n}`, tr('séances')], [h.join(''), tr('à la salle')], [`${M.st.rec}`, tr('records')]], cw = w / 3;
     st.forEach(([v, l], i) => { g.fillStyle = '#fff'; g.font = F(800, 52); g.fillText(v, x + 40 + i * cw, top + 72); g.fillStyle = 'rgba(255,255,255,.65)'; g.font = F(600, 26); g.fillText(l, x + 40 + i * cw, top + 108); });
@@ -380,9 +381,36 @@ export async function monthContent(day) {
     panel, stats: [[`${M.st.n}`, '', tr('séances')]], gold: M.gain ? `★  ${tr('+{p} % de force', { p: M.gain.p })} · ${tr(M.gain.n)}` : '' };
 }
 
+/** v0.10.38 · Bilan de l'année : chiffres, une barre par mois, semaines actives et mois record. */
+export async function yearContent(y) {
+  const Y = yearFacts(y), cols = AURA_SCREEN.rank[1];
+  const m = Y.st.min, time = m < 60 ? `${m} min` : m < 6000 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}` : `${Math.round(m / 60)} h`;
+  const ini = Array.from({ length: 12 }, (_, i) => new Date(2026, i, 15).toLocaleDateString(LOC(), { month: 'narrow' }));
+  const panel = (c, g, x, y0, w, h0, up) => {
+    const sq = h0 === 1, ph = sq ? 350 : 430, top = up ? y0 - ph : y0;
+    frost(c, g, x, top, w, ph, 40);
+    const st = [[`${Y.st.n}`, tr('séances')], [time, tr('à la salle')], [`${Y.st.rec}`, tr('records')]], cw = w / 3;
+    st.forEach(([v, l], i) => { g.fillStyle = '#fff'; g.font = F(800, 52); g.fillText(v, x + 40 + i * cw, top + 72); g.fillStyle = 'rgba(255,255,255,.65)'; g.font = F(600, 26); g.fillText(l, x + 40 + i * cw, top + 108); });
+    const max = Math.max(1, ...Y.months), n = 12, gap = 10, bw = (w - 80 - gap * (n - 1)) / n, base = top + (sq ? 254 : 330), hmax = sq ? 100 : 170;
+    for (let i = 0; i < n; i++) {
+      const v = Y.months[i], bh = v ? Math.max(10, Math.round((v / max) * hmax)) : 6, bx = x + 40 + i * (bw + gap);
+      if (v) { const gr = g.createLinearGradient(0, base - bh, 0, base); gr.addColorStop(0, i === Y.best ? '#ffd56b' : '#ffc46b'); gr.addColorStop(1, i === Y.best ? '#ff8a5b' : 'rgba(255,107,107,.75)'); g.fillStyle = gr; }
+      else g.fillStyle = 'rgba(255,255,255,.13)';
+      roundRect(g, bx, base - bh, bw, bh, Math.min(9, bw / 2)); g.fill();
+      g.fillStyle = i === Y.best ? '#fff' : 'rgba(255,255,255,.6)'; g.font = F(700, 24); const t = ini[i], tw = g.measureText(t).width; g.fillText(t, bx + (bw - tw) / 2, base + 34);
+    }
+    g.fillStyle = 'rgba(255,255,255,.75)'; g.font = F(600, 26);
+    const line = [tr(pl(Y.weeks) ? '{n} semaines actives' : '{n} semaine active', { n: Y.weeks }), Y.best >= 0 ? tr('mois record : {m}', { m: new Date(2026, Y.best, 15).toLocaleDateString(LOC(), { month: 'long' }) }) : ''].filter(Boolean).join(' · ');
+    g.fillText(fitText(g, line, w - 80), x + 40, top + (sq ? 326 : 404));
+    return ph;
+  };
+  const gold = Y.gain ? `★  ${tr('+{p} % de force', { p: Y.gain.p })} · ${tr(Y.gain.n)}` : Y.fav ? `★  ${tr('Exercice favori')} · ${tr(Y.fav.n)}` : '';
+  return { cols, art: await glassShot(cols, 'kettle'), eyebrow: tr(Y.full ? 'Bilan de l\'année' : 'Bilan de l\'année en cours'), title: String(Y.y), panel, stats: [[`${Y.st.n}`, '', tr('séances')]], gold };
+}
+
 /* ---------- la feuille de partage : formats, options, aperçu ---------- */
 export const CARD = { kind: '', ref: null as any, fmt: 'story', photo: null as any, n: 0, title: '', style: 'chiffres', ratio: 'story' };
-const contentOf = () => (CARD.kind === 'session' ? sessionContent(CARD.ref) : CARD.kind === 'challenge' ? challengeContent(CARD.ref) : CARD.kind === 'month' ? monthContent(CARD.ref) : momentContent(CARD.ref));
+const contentOf = () => (CARD.kind === 'session' ? sessionContent(CARD.ref) : CARD.kind === 'challenge' ? challengeContent(CARD.ref) : CARD.kind === 'month' ? monthContent(CARD.ref) : CARD.kind === 'year' ? yearContent(CARD.ref) : momentContent(CARD.ref));
 function linkFor() {
   if (!linkOn()) return null;
   if (CARD.kind === 'challenge' && CARD.ref.clubCode) return { url: clubLink(CARD.ref.clubCode), title: tr('Rejoins le club'), sub: tr('{x} t\'invite dans « {c} »', { x: myName(), c: CARD.ref.clubName }), small: `${shortUrl(appUrl())} · ${tr('code {c}', { c: CARD.ref.clubCode })}` };

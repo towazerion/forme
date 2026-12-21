@@ -12,7 +12,7 @@ import { qrSvg } from './qr.ts';
 import { countedActDays } from './rank.ts';
 import { render } from './render.ts';
 import { bestE1rm, celebrate, e1rm } from './session.ts';
-import { shareMonth, shareProfile } from './share.ts';
+import { shareMonth, shareProfile, shareYear } from './share.ts';
 import { earnedBadges, monthStart, periodStats, sessionRecords, sessionVolume, weekStreak } from './stats.ts';
 import { buzz, closeSheet, ic, openChoices, openStepper, showSheet, toast } from './ui.ts';
 
@@ -586,4 +586,5 @@ export const ACTIONS_SOCIAL = {
     openChoices(tr('Quel mois ?'), [{ action: 'month-pick', data: { d: prev }, html: `<b>${name(prev)}</b><span class="small muted">${tr('le mois complet')}</span>` }, { action: 'month-pick', data: { d: today }, html: `<b>${name(today)}</b><span class="small muted">${tr('en cours')}</span>` }]);
   },
   'month-pick': (el) => shareMonth(el.dataset.d),
+  'year-card': (el) => shareYear(el.dataset.y),
 };

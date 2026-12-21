@@ -3201,4 +3201,12 @@ export default {
   'Repos : {t}': 'Rest: {t}',
   'Repos terminé': 'Rest over',
   'Série suivante !': 'Next set!',
+  // Bilan de l'année (v0.10.38)
+  '{n} semaines actives': '{n} active weeks',
+  '{n} semaine active': '{n} active week',
+  'mois record : {m}': 'best month: {m}',
+  'Exercice favori': 'Favorite exercise',
+  'Bilan de l\'année': 'Year in review',
+  'Bilan de l\'année en cours': 'Year so far',
+  'Partager le bilan de {y}': 'Share your {y} in review',
 };

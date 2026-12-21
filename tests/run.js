@@ -3488,6 +3488,19 @@ test('« Bien faire » : un exercice perso a aussi ses erreurs, sa respiration e
   expect(/Erreurs à éviter/.test(T.howtoHTML('Curl araignée')), true);
   T.S.customEx = {};
 });
+test('Bilan de l\'année : séances par mois, semaines actives, plus gros progrès, et quand le proposer (v0.10.38)', () => {
+  T.S.sessions = [
+    { id: 'a', date: '2025-11-03', name: 'A', duration: 3600, results: [{ name: 'Squat barre', sets: 3, reps: 5, w: 80, outcome: 'done' }] },
+    { id: 'b', date: '2026-01-05', name: 'A', duration: 3600, results: [{ name: 'Squat barre', sets: 3, reps: 5, w: 85, outcome: 'done' }, { name: 'Curl marteau', sets: 3, reps: 10, w: 10, outcome: 'done' }] },
+    { id: 'c', date: '2026-01-07', name: 'B', duration: 1800, results: [{ name: 'Curl marteau', sets: 3, reps: 10, w: 10, outcome: 'done' }] },
+    { id: 'd', date: '2026-03-10', name: 'A', duration: 3600, results: [{ name: 'Squat barre', sets: 3, reps: 5, w: 100, outcome: 'done' }, { name: 'Curl marteau', sets: 3, reps: 10, w: 12, outcome: 'skip' }] },
+  ];
+  const Y = T.yearFacts(2026);
+  expect([Y.st.n, Y.months[0], Y.months[2], Y.months[1], Y.best, Y.weeks, Y.fav.n, Y.gain.n, Y.gain.p], [3, 2, 1, 0, 0, 2, 'Squat barre', 'Squat barre', 25]);
+  expect([T.yearToShare('2026-12-21'), T.yearToShare('2027-01-10'), T.yearToShare('2026-06-01'), T.yearToShare('2025-12-01')], [2026, 2026, null, 2025]);
+  T.S.sessions = [];
+  expect(T.yearToShare('2026-12-21'), null);
+});
 test('export CSV : une ligne par série, cardio et pesées, au format français', () => {
   T.S.sessions = [mkS(day(2), [{ name: 'Squat barre', sets: 2, reps: 5, w: 82.5, outcome: 'done' }, { name: 'Curl barre EZ', sets: 3, reps: 10, w: 20, outcome: 'skip' }]),
     { id: 'c', name: 'Course; facile', date: day(1), cardio: { track: 'run' }, duration: 1800, results: [] }];

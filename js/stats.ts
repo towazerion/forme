@@ -192,6 +192,12 @@ export function periodStats(from, to) {
   };
 }
 export const monthStart = (k = dk()) => `${k.slice(0, 7)}-01`;
+/** L'année à proposer : en décembre l'année en cours, en janvier celle qui vient de finir (null s'il n'y a rien à montrer). */
+export function yearToShare(today = dk()) {
+  const m = +today.slice(5, 7), y = +today.slice(0, 4), yr = m === 12 ? y : m === 1 ? y - 1 : null;
+  return yr && periodStats(`${yr}-01-01`, `${yr}-12-31`).n ? yr : null;
+}
+
 export function monthCard(seg = '') {
   const today = dk(), ms = monthStart(today);
   const prevStart = monthStart(addDays(ms, -1)), prevSame = addDays(prevStart, daysBetween(ms, today));
@@ -210,6 +216,7 @@ export function monthCard(seg = '') {
     </div>
     ${total ? `<p class="small muted center" style="margin-top:12px">${tr(total > 1 ? 'Depuis le début : {n} séances · {v} soulevés' : 'Depuis le début : {n} séance · {v} soulevés', { n: total, v: fmtTons(allVol) })}</p>` : ''}
     ${a.n ? `<button class="plain block with-ic" data-action="month-card" style="margin-top:6px">${ic('share')}${tr('Partager le bilan du mois')}</button>` : ''}
+    ${yearToShare(today) ? `<button class="plain block with-ic" data-action="year-card" data-y="${yearToShare(today)}">${ic('trophy')}${tr('Partager le bilan de {y}', { y: String(yearToShare(today)) })}</button>` : ''}
   </div>`;
 }
 
