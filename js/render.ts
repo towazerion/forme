@@ -1,7 +1,7 @@
 import { AFTER, TAB_ORDER, TITLES, VIEWS } from './consts.ts';
 import { avatar } from './amis.ts';
 import { $, DATA_V, S, UI, dk, esc, fmtDur, kg } from './core.ts';
-import { LOC, getLang, setLang, tr } from './i18n.ts';
+import { LOC, enLoaded, getLang, loadEN, setLang, tr } from './i18n.ts';
 import { syncBell } from './feedlife.ts';
 import { syncGate } from './friends.ts';
 import { ambient, ambientFor, mountSpin } from './fx.ts';
@@ -138,6 +138,8 @@ function restoreFocus(sig, fallback) {
 export function render(scrollTop = false, anim = null) {
   // v0.10.12 · la langue suit le réglage (il peut aussi arriver d'un autre appareil par la synchro) : pages gardées et onglets à refaire
   if (getLang() !== (S.settings.lang === 'en' ? 'en' : 'fr')) { setLang(S.settings.lang); for (const k of Object.keys(PAGES)) delete PAGES[k]; const tb = document.getElementById('tabs'); if (tb) tb.dataset.ready = ''; }
+  // v0.10.75 · anglais arrivé par la synchro sans dictionnaire chargé : on le charge, puis on redessine (pages gardées refaites)
+  if (getLang() === 'en' && !enLoaded()) loadEN().then(() => { for (const k of Object.keys(PAGES)) delete PAGES[k]; const tb = document.getElementById('tabs'); if (tb) tb.dataset.ready = ''; render(); }).catch(() => {});
   if (typeof syncGate === 'function') syncGate();   // compte obligatoire : écran de connexion par-dessus (friends.ts)
   const v = $('#view'), key = pageKey(), leaving = LAST.key !== key;
   const sig = !leaving ? focusSig(document.activeElement) : null;

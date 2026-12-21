@@ -4,8 +4,8 @@ import { boot } from './main.ts';
 import './consts.ts';
 import './foods.ts';
 import './rank.ts';
-import './i18n.ts';
-import './core.ts';
+import { loadEN } from './i18n.ts';
+import { S } from './core.ts';
 import './ui.ts';
 import './home.ts';
 import './nutrition.ts';
@@ -41,4 +41,5 @@ import './settings.ts';
 import './fx.ts';
 import './render.ts';
 
-boot();
+// v0.10.75 · dictionnaire anglais chargé à la demande : attendu avant le premier affichage si l'app est en anglais (pas de flash en français)
+if (S.settings?.lang === 'en') loadEN().catch(() => {}).finally(boot); else boot();

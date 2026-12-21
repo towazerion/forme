@@ -33,6 +33,7 @@ const mods = [];
 for (const f of order) mods.push([f, await import(pathToFileURL(path.join(root, 'js', f + '.ts')).href)]);
 const M = Object.fromEntries(mods);
 M.home.useCiqual(M.ciqual.CIQUAL);
+await M.i18n.loadEN();   // v0.10.75 : dictionnaire anglais chargé à la demande dans l'app
 M.main.boot();   // comme dans le navigateur (js/app.ts)
 // T : tout ce que les modules exportent. T.S lit et remplace l'état de l'app (core.ts).
 const T = new Proxy({}, {
@@ -3446,6 +3447,10 @@ test('manifest anglais : mêmes icônes, id et raccourcis que le français, text
   const keep = (m) => JSON.stringify({ ...m, name: 0, description: 0, lang: 0, shortcuts: m.shortcuts.map((x) => ({ ...x, name: 0, short_name: 0 })) });
   expect([keep(en) === keep(fr), en.lang, /[éèàç]/.test(JSON.stringify(en))], [true, 'en', false]);
   expect(/manifest-en\.webmanifest/.test(fs.readFileSync(path.join(root, 'js/i18n.ts'), 'utf8')), true);
+});
+test('dictionnaire anglais chargé à la demande (v0.10.75) : pas d\'import fixe, attendu au démarrage en anglais et avant un import Strong / Hevy', () => {
+  const i18n = fs.readFileSync(path.join(root, 'js/i18n.ts'), 'utf8'), app = fs.readFileSync(path.join(root, 'js/app.ts'), 'utf8'), main = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8');
+  expect([/^import .*i18n-en/m.test(i18n), /import\('\.\/i18n-en\.ts'\)/.test(i18n), /lang === 'en'\) loadEN\(\)[^;]*boot/.test(app), /await loadEN\(\)[^;]*; openImport/.test(main), T.enLoaded(), Object.keys(T.DICT_EN).length > 1000], [false, true, true, true, true, true]);
 });
 test('tr : français par défaut, anglais si le dictionnaire connaît le texte, variables remplacées', () => {
   try {

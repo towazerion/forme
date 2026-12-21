@@ -1,4 +1,4 @@
-import { LANGS, getLang, nf, pl, tr } from './i18n.ts';
+import { LANGS, getLang, loadEN, nf, pl, tr } from './i18n.ts';
 import { AFTER, TABS, TAB_ORDER } from './consts.ts';
 import { ACTIONS_AMIS, addSessionPhoto, sumPhotoFeed, sumPhotoPick } from './amis.ts';
 import { CARDIO, CARDIO_LV, CARDIO_MODES, TRACKS, cardioPlan, cardioSplit, cardioTemplate, cdGo, cdPause, cdSkip, cdStop, clampStage, finishCardio, setTrack, stageLabel, stageMinutes, stageTxt, startStage, timelineHTML, tplDuration, tplReady, trackBlocks, trackOf } from './cardio.ts';
@@ -418,7 +418,7 @@ export const ACTIONS = {
   // v0.10.12 · langue : on redessine tout, barre d'onglets comprise
   'lang-set': (b) => {
     if ((S.settings.lang || 'fr') === b.dataset.l) return;
-    S.settings.lang = b.dataset.l === 'en' ? 'en' : 'fr'; save(); buzz(8); render();   // render() applique la langue et refait les onglets
+    S.settings.lang = b.dataset.l === 'en' ? 'en' : 'fr'; save(); buzz(8); if (S.settings.lang === 'en') loadEN().catch(() => {}).finally(() => render()); else render();   // v0.10.75 : anglais chargé à la demande   // render() applique la langue et refait les onglets
     if ($('#onboard')) renderOnboard(true);   // v0.10.21 : choisie dès l'accueil de la présentation
   },
   theme: (b) => {
@@ -1153,7 +1153,7 @@ export function boot() {
     if (t.id === 'stat-ex') { UI.statEx = t.value; render(); }
     if (t.id === 'csv-file') {   // v0.10.32 : historique Strong ou Hevy (js/importcsv.ts)
       const f = t.files[0];
-      if (f) f.text().then(openImport).catch(() => toast(tr('Fichier invalide')));
+      if (f) f.text().then(async (txt) => { await loadEN().catch(() => {}); openImport(txt); }).catch(() => toast(tr('Fichier invalide')));   // v0.10.75 : les noms anglais (Strong, Hevy) se reconnaissent avec le dictionnaire
       t.value = '';
       return;
     }

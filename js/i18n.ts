@@ -1,15 +1,23 @@
-import EN from './i18n-en.ts';
 /* Forme · i18n.ts : traduction de l'interface (v0.10.12).
    Principe : le texte français reste dans le code et sert de clé. tr('Démarrer') rend « Start » en anglais
    si le dictionnaire (js/i18n-en.ts) le connaît, sinon le français : on traduit l'app écran par écran,
    sans jamais casser l'affichage. Variables : tr('{n} exercices', { n: 6 }).
-   Le dictionnaire est inclus dans l'app (pas chargé à la demande) : pas de flash en français au démarrage.
+   v0.10.75 · le dictionnaire (300 Ko) est chargé à la demande (loadEN) : les francophones ne le téléchargent plus.
+   Pas de flash en français : app.ts l'attend avant le premier affichage si la langue enregistrée est l'anglais.
    La langue vient du réglage S.settings.lang ('fr' par défaut). L'anglais reste à choisir dans Réglages
    tant que la traduction n'est pas complète (« English (beta) »).
    Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
 
-/** Le dictionnaire, pour les tests. */
-export const DICT_EN: Record<string, string> = EN;
+/** Le dictionnaire anglais (vide tant que loadEN n'a pas fini) ; sert aussi à l'import Strong / Hevy. */
+let EN: Record<string, string> = {};
+export let DICT_EN: Record<string, string> = EN;
+let enP: Promise<void> | null = null, enOK = false;
+/** v0.10.75 · charge le dictionnaire anglais (une seule fois ; il est dans le cache hors ligne comme le reste). */
+export function loadEN(): Promise<void> {
+  return (enP ||= import('./i18n-en.ts').then((m) => { EN = m.default; DICT_EN = EN; enOK = true; }).catch((e) => { enP = null; throw e; }));
+}
+/** Le dictionnaire anglais est-il là ? */
+export const enLoaded = () => enOK;
 export const LANGS: [string, string][] = [['fr', 'Français'], ['en', 'English']];
 let lang = 'fr';
 /** Langue en cours : 'fr' ou 'en'. */
