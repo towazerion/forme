@@ -3398,6 +3398,10 @@ test('refaire son programme (v0.10.115) : poids du corps et rattrapage gardés, 
   expect(names.filter((n) => /Squat sauté|Nordic|Pompes piquées/.test(n)), []);
   T.S.templates = keepT; T.S.settings.profile = keepP; T.S.library = keepL;
 });
+test('cardio (v0.10.116) : un rendu ne coupe plus l\'annonce du bloc suivant ; passer un bloc sur une vieille séance sans NaN', () => {
+  const src = fs.readFileSync(path.join(root, 'js/cardio.ts'), 'utf8');
+  expect([/if \(CD\.bi == null\) CD\.bi = at\.i;/.test(src), /a\.run\.skip = \(a\.run\.skip \|\| 0\)/.test(src)], [true, true]);
+});
 test('repas (v0.10.110) : annuler une suppression ne fait rien perdre, protéines inconnues copiées, valeurs bornées', () => {
   const src = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8');
   expect([/now\.splice\(Math\.min\(i, now\.length\), 0, gone\)/.test(src), /m: m\.m, pu: m\.pu \}\)\)\);   \/\/ v0\.10\.110/.test(src),

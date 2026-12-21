@@ -284,7 +284,7 @@ export function cdPause() {
 export function cdSkip() {
   const a = S.active;
   if (!a?.run || a.ended || a.run.pause) return;
-  a.run.skip += cdAt(a, cdPos(a)).left + 0.01;
+  a.run.skip = (a.run.skip || 0) + cdAt(a, cdPos(a)).left + 0.01;   // v0.10.116 : séance commencée avant ce champ
   save(); cardioTick();
 }
 /** Séance complète : tout l'effort fait (le retour au calme peut être écourté), sans avoir sauté l'essentiel. */
@@ -393,7 +393,7 @@ export function cardioView() {
     </div>`;
   }
   const pos = cdPos(a), at = cdAt(a, pos), b = a.blocks[Math.min(at.i, a.blocks.length - 1)], nb = a.blocks[at.i + 1];
-  CD.bi = at.i;
+  if (CD.bi == null) CD.bi = at.i;   // v0.10.116 : seulement au premier affichage ; un rendu juste après un changement de bloc ne coupe plus son bip ni l'annonce
   return `${head}<div class="card cd-card cd-run e${b.i} ${paused ? 'paused' : ''}">
     <div class="row between"><span class="sub">${tr('Bloc {a} / {b}', { a: at.i + 1, b: a.blocks.length })}</span><span class="pill cd-pill e${b.i}">${tr(EFFORT[b.i].name)}</span></div>
     <h2 class="cd-label">${esc(tr(b.l))}</h2>
