@@ -534,7 +534,7 @@ export function friendsTab() {
 export function openLinkPaste() {
   $('#sheet-title').textContent = tr('Tu as reçu un lien ?');
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:4px 0 12px">${tr('Un défi ou le résumé d\'un ami : colle le lien ou le code ici.')}</p>
-    <div class="row nowrap" style="gap:8px"><input id="link-in" aria-label="${tr('Lien ou code reçu')}" class="grow" placeholder="${tr('Colle-le ici')}" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="tinted" data-action="link-open">${tr('Ouvrir')}</button></div>
+    <div class="row nowrap" style="gap:8px"><input id="link-in" enterkeyhint="go" aria-label="${tr('Lien ou code reçu')}" class="grow" placeholder="${tr('Colle-le ici')}" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="tinted" data-action="link-open">${tr('Ouvrir')}</button></div>
     <button class="plain block" data-action="sheet-close" style="margin-top:8px">${tr('Fermer')}</button>`;
   showSheet();
 }

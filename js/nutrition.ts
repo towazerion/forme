@@ -62,7 +62,7 @@ export async function openScanner() {
     ${cam ? '<div class="scan-view"><video id="scan-video" playsinline muted></video><i class="scan-frame"></i></div>' : ''}
     <p class="small muted center" id="scan-msg">${tr(cam ? 'Démarrage de la caméra…' : 'La lecture en direct n\'est pas disponible ici : prends le code en photo ou tape les chiffres.')}</p>
     ${det ? `<label class="tinted block scan-photo">${ic('camera')}${tr('Prendre le code en photo')}<input id="scan-file" type="file" accept="image/*" capture="environment" hidden></label>` : ''}
-    <div class="row nowrap" style="gap:8px;margin-top:10px"><input id="scan-code" aria-label="${tr('Chiffres du code-barres')}" class="grow" inputmode="numeric" placeholder="${tr('Chiffres du code-barres')}" autocomplete="off">
+    <div class="row nowrap" style="gap:8px;margin-top:10px"><input id="scan-code" enterkeyhint="search" aria-label="${tr('Chiffres du code-barres')}" class="grow" inputmode="numeric" placeholder="${tr('Chiffres du code-barres')}" autocomplete="off">
       <button class="tinted" data-action="scan-lookup">${tr('Chercher')}</button></div>
     <button class="plain block" data-action="meal-back" style="margin-top:6px">${tr('Retour à la liste')}</button>`;
   showSheet();
@@ -140,7 +140,7 @@ export function openMealSheet() {
   $('#sheet-title').textContent = tr('Ajouter un repas');
   $('#sheet-body').innerHTML = `
     <div class="chips" style="margin-top:10px">${SLOTS.map((s) => `<button class="chip ${s === UI.mealSlot ? 'on' : ''}" data-action="meal-slot" data-s="${s}">${tr(s)}</button>`).join('')}</div>
-    <div class="row nowrap" style="gap:8px;margin-top:10px"><input id="meal-q" aria-label="${tr('Rechercher un aliment')}" class="grow" type="search" placeholder="${tr('Rechercher (pâtes, poulet…)')}" autocomplete="off">
+    <div class="row nowrap" style="gap:8px;margin-top:10px"><input id="meal-q" enterkeyhint="search" aria-label="${tr('Rechercher un aliment')}" class="grow" type="search" placeholder="${tr('Rechercher (pâtes, poulet…)')}" autocomplete="off">
       <button class="icon scan-btn" data-action="scan" aria-label="${tr('Scanner un code-barres')}">${ic('barcode')}</button></div>
     <div id="meal-list" class="food-list meals">${mealListHTML()}</div>
     <button class="tinted block with-ic" data-action="meal-custom-open" style="margin-top:10px">${ic('plus')}${tr('Créer un repas perso')}</button>

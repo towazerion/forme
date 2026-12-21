@@ -637,7 +637,7 @@ export const ACTIONS_FRIENDS = {
   'fr-add': () => {
     $('#sheet-title').textContent = tr('Ajouter un ami');
     $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:4px 0 12px">${tr('Entre le code ami (8 caractères) ou colle son lien d\'invitation.')}</p>
-      <div class="row nowrap" style="gap:8px"><input id="fr-code" aria-label="${tr('Code ami')}" class="grow mono" maxlength="200" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="ABCD2345"><button class="primary" data-action="fr-add-go">${tr('Ajouter')}</button></div>`;
+      <div class="row nowrap" style="gap:8px"><input id="fr-code" enterkeyhint="go" aria-label="${tr('Code ami')}" class="grow mono" maxlength="200" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="ABCD2345"><button class="primary" data-action="fr-add-go">${tr('Ajouter')}</button></div>`;
     showSheet(); setTimeout(() => $('#fr-code')?.focus(), 250);
   },
   'fr-add-go': async (el) => {

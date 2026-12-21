@@ -304,6 +304,8 @@ export function runAction(fn, el) {
   try { const r = fn(el); if (r && typeof r.catch === 'function') r.catch(fail); return r; }
   catch (e) { fail(e); return undefined; }
 }
+/** v0.10.83 · champ → bouton que la touche Entrée déclenche (feuilles à un seul champ). */
+export const ENTER_GO = { 'fr-code': 'fr-add-go', 'club-code': 'club-join-go', 'link-in': 'link-open', 'scan-code': 'scan-lookup', 'club-name': 'club-rename-go' };
 export const ACTIONS = {
   goto: (el) => { if (el.dataset.p) UI.pTab = el.dataset.p; go(el.dataset.tab); },
   start: (el) => { closeSheet(); startSession(el.dataset.tpl); },
@@ -1220,6 +1222,12 @@ export function boot() {
   document.addEventListener('focusin', (e: Ev) => { if (e.target.id === 'step-val') e.target.select(); });   // taper remplace la valeur
   document.addEventListener('keydown', (e: Ev) => {
     if (e.key === 'Enter' && e.target.id === 'step-val') { e.preventDefault(); (ACTIONS['sheet-ok'] as () => void)(); return; }
+    // v0.10.83 · Entrée (touche « OK » du clavier du téléphone) valide les champs à un seul bouton, et ferme le clavier dans les recherches
+    if (e.key === 'Enter' && e.target.tagName === 'INPUT') {
+      const go = ENTER_GO[e.target.id];
+      if (go) { e.preventDefault(); ($(`#sheet [data-action="${go}"]`) as HTMLElement | null)?.click(); return; }
+      if (e.target.type === 'search') { e.preventDefault(); e.target.blur(); (e.target.closest('.sheet-panel') as HTMLElement | null)?.focus({ preventScroll: true }); return; }   // le focus reste dans la feuille
+    }
     if (e.key !== 'Escape') return;
     if (!$('#sheet').hidden) closeSheet(); else if ($('#celebrate')) closeCeleb();
   });

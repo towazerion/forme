@@ -297,7 +297,7 @@ export const ACTIONS_CLUBS = {
   'club-join': () => {
     $('#sheet-title').textContent = tr('Rejoindre un club');
     $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:4px 0 12px">${tr('Entre le code du club (8 caractères) ou colle le lien d\'invitation.')}</p>
-      <div class="row nowrap" style="gap:8px"><input id="club-code" aria-label="${tr('Code du club')}" class="grow mono" maxlength="200" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="ABCD2345"><button class="primary" data-action="club-join-go">${tr('Rejoindre')}</button></div>`;
+      <div class="row nowrap" style="gap:8px"><input id="club-code" enterkeyhint="go" aria-label="${tr('Code du club')}" class="grow mono" maxlength="200" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="ABCD2345"><button class="primary" data-action="club-join-go">${tr('Rejoindre')}</button></div>`;
     showSheet(); setTimeout(() => $('#club-code')?.focus(), 250);
   },
   'club-join-go': async (el) => {
@@ -361,7 +361,7 @@ export const ACTIONS_CLUBS = {
   'club-rename': (el) => {
     const g = clubOf(el.dataset.id); if (!g) return;
     $('#sheet-title').textContent = tr('Renommer le club');
-    $('#sheet-body').innerHTML = `<input id="club-name" class="cl-field" maxlength="30" value="${esc(g.name)}" autocomplete="off">
+    $('#sheet-body').innerHTML = `<input id="club-name" aria-label="${tr('Nom')}" enterkeyhint="done" class="cl-field" maxlength="30" value="${esc(g.name)}" autocomplete="off">
       <button class="primary block" data-action="club-rename-go" data-id="${g.id}">${tr('Enregistrer')}</button>`;
     showSheet(); setTimeout(() => $('#club-name')?.focus(), 250);
   },
