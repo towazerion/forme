@@ -3444,6 +3444,17 @@ test('chaque exercice du catalogue a une consigne, et presque tous une démo ani
   const svg = T.demoSvg('Squat barre', false);
   expect([/<animate attributeName="points"/.test(svg), /aria-label="Démo/.test(svg), T.demoSvg('Squat barre', true).includes('<animate')], [true, true, false]);
 });
+test('« Bien faire » : chaque exercice du catalogue a ses erreurs à éviter, sa respiration et sa sécurité (v0.10.11)', () => {
+  const all = Object.values(T.CATALOG).flat();
+  const bad = all.filter((c) => { const h = T.howtoOf(c[0]); return !h || h.errors.length < 3 || !h.breath || !h.safety; }).map((c) => c[0]);
+  expect(bad, []);
+  const names = new Set(all.map((c) => c[0]));
+  expect([...Object.keys(T.HOWTO_SETUP), ...Object.keys(T.HOWTO_EXTRA)].filter((n) => !names.has(n)), []);   // pas de nom mal orthographié
+  expect([T.howtoKind('Planche (secondes)'), T.howtoKind('Shrugs haltères'), T.howtoKind('Extensions lombaires (banc à 45°)'), T.howtoKind('Écarté haltères')], ['hold', 'shrug', 'backext', 'fly']);
+  expect([T.demoKey('Planche (secondes)'), T.demoKey('Gainage latéral sur les genoux (secondes)'), T.demoKey('Crunch')], ['plank', 'plank', 'core']);   // la planche n'a plus la démo du crunch
+  const html = T.howtoHTML('Soulevé de terre');
+  expect([/Bien se placer/.test(html), (html.match(/<li>/g) || []).length, T.howtoHTML('Exercice inventé'), T.howtoOf('Curl marteau').setup], [true, 4, '', '']);
+});
 test('export CSV : une ligne par série, cardio et pesées, au format français', () => {
   T.S.sessions = [mkS(day(2), [{ name: 'Squat barre', sets: 2, reps: 5, w: 82.5, outcome: 'done' }, { name: 'Curl barre EZ', sets: 3, reps: 10, w: 20, outcome: 'skip' }]),
     { id: 'c', name: 'Course; facile', date: day(1), cardio: { track: 'run' }, duration: 1800, results: [] }];

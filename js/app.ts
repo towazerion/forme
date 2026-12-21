@@ -19,6 +19,7 @@ import './stats.ts';
 import './level.ts';
 import './plan.ts';
 import './demo.ts';
+import './howto.ts';
 import './progress.ts';
 import './share.ts';
 import './qr.ts';

@@ -4,6 +4,7 @@ import { cloudUser } from './cloud.ts';
 import { $, BU, LB, S, U, UI, addDays, avg7, bwN, daysBetween, dk, esc, fmtDate, fmtMin, foodStatus, fromKey, groupOf, kg, muscleBadge, norm, num, progressList, round1, save, stagnation, targetAt, weekStart, weightStatus, weightTxt } from './core.ts';
 import { PHASES, cycleDay, cycleTracks, cycleUsual, cycleWater } from './cycle.ts';
 import { demoSvg } from './demo.ts';
+import { howtoHTML } from './howto.ts';
 import { glassSlot } from './home.ts';
 import { levelCard } from './level.ts';
 import { mamaGainNote } from './mama.ts';
@@ -413,7 +414,7 @@ export function openExSheet(name) {
   UI.exSheet = name;
   $('#sheet-title').textContent = name;
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 12px">${g ? esc(g) : 'exercice perso'}${H.length ? ` · fait ${H.length} fois` : ''}</p>
-    ${demoSvg(name)}${cueOf(name) ? `<p class="ex-cue">${esc(cueOf(name))}</p>` : ''}
+    ${demoSvg(name)}${cueOf(name) ? `<p class="ex-cue">${esc(cueOf(name))}</p>` : ''}${howtoHTML(name)}
     <button class="ex-memo" data-action="memo-edit" data-name="${esc(name)}">${ic('sliders')}<span class="grow">${memo ? esc(memo) : '<span class="muted">Noter mes réglages (siège, prise…)</span>'}</span>${ic('chevR', 'chev')}</button>
     ${!H.length ? '<p class="empty" style="margin-top:14px">Pas encore fait : records et courbe apparaîtront après ta première séance.</p>' : `
     <div class="stats two" style="margin:12px 0 4px">

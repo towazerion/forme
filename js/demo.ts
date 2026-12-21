@@ -42,6 +42,11 @@ export const DEMOS: Record<string, Demo> = {
   core: { label: 'enrouler le haut du dos avec les abdos, puis redescendre lentement',
     a: { h: [22, 106], n: [32, 108], p: [70, 110], k: [86, 92], f: [100, 114], e: [26, 100], w: [24, 96] },
     b: { h: [36, 86], n: [44, 94], p: [70, 110], k: [86, 92], f: [100, 114], e: [40, 86], w: [36, 82] } },
+  // v0.10.11 · planche et gainage : la démo du crunch s'affichait (« enrouler le haut du dos »), à l'opposé de la consigne.
+  // Corps aligné sur les avant-bras, immobile : seul un léger souffle anime la silhouette.
+  plank: { label: 'tenir le corps aligné des épaules aux talons, sur les avant-bras',
+    a: { h: [22, 84], n: [32, 88], p: [66, 99], k: [86, 106], f: [106, 113], e: [33, 112], w: [48, 113] },
+    b: { h: [22, 83], n: [32, 87], p: [66, 98], k: [86, 105], f: [106, 113], e: [33, 112], w: [48, 113] } },
   calf: { label: 'monter sur la pointe des pieds, marquer une pause, redescendre',
     a: s({}),
     b: { h: [60, 18], n: [60, 30], p: [59, 60], k: [60, 84], f: [62, 110], e: [61, 46], w: [62, 62] } },
@@ -74,6 +79,7 @@ export function demoKey(name) {
   if (!c) return null;
   const p = c.pattern, g = c.g || '', n = String(name).toLowerCase();
   if (p === 'balance') return null;
+  if (p === 'core' && /secondes/.test(n)) return 'plank';
   if (p !== 'iso') return DEMOS[p] ? p : null;
   if (g === 'Biceps') return 'curl';
   if (g === 'Triceps') return 'pushdown';
