@@ -133,7 +133,7 @@ export function sessionView() {
     </div>
     ${bar(doneN, Math.max(1, a.items.length))}
     ${a.mama || a.reset || pregInfo()?.due ? `<p class="soft-note mama-sn">${ic('heart')}<span>${a.reset ? 'Première séance depuis la naissance : charges à 70 % de celles d\'avant, une série de moins. ' : a.mama ? 'Reprise après l\'accouchement : une série de moins. ' : 'Grossesse : charges gardées, tu dois pouvoir parler. '}Arrête-toi au moindre signe inhabituel. <button class="linkish" data-action="mama-signs">Quand arrêter</button></span></p>` : ''}
-    ${a.soft ? `<p class="soft-note">${ic('heart')}<span>${a.short ? `Séance courte : les ${SHORT_N} exercices principaux, une série de moins.` : 'Version douce : une série de moins, charges gardées.'} Écoute-toi, arrête-toi si ça ne va pas.</span></p>` : ''}
+    ${a.soft ? `<p class="soft-note">${ic('heart')}<span>${a.short ? tr('Séance courte : les {n} exercices principaux, une série de moins.', { n: SHORT_N }) : tr('Version douce : une série de moins, charges gardées.')} ${tr('Écoute-toi, arrête-toi si ça ne va pas.')}</span></p>` : ''}
     ${a.date < dk() ? `<p class="soft-note">${ic('history')}<span>Séance commencée ${fmtDate(a.date, { weekday: 'long', day: 'numeric', month: 'long' })} : en la validant, elle compte pour ce jour-là.</span></p>` : ''}
     ${mamaSwapNote(a)}${careNote(a)}
     ${periodNote(a)}

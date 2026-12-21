@@ -3429,3 +3429,5 @@ body.kb .sheet-panel { max-height: calc(100dvh - var(--kb, 0px) - 24px); padding
 .ob-slide .ob-lang { display: flex; width: max-content; max-width: 100%; margin: 12px auto 0; }
 /* Accueil : le titre passe sous « Passer » / « Fermer » (ils se chevauchaient à 320 px) */
 .ob-step-hello .ob-slide { padding-top: 22px; }
+/* v0.10.25 · « Mauvaise nuit » était coupé à 320 px : le texte des pastilles passe à la ligne si besoin */
+@media (max-width: 359px) { .feel-chips .chip { white-space: normal; line-height: 1.15; } }

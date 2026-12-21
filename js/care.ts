@@ -1,3 +1,4 @@
+import { tr } from './i18n.ts';
 import { $, CATALOG, JOINT, S, SWAP_RESET, UI, addDays, bodySvg, capacityOf, catalogOf, daysBetween, dk, equipSet, esc, exerciseSetup, fmtDate, fold, groupOf, lvOf, norm, save } from './core.ts';
 import { cueOf, profileOf } from './plan.ts';
 import { pauseSet } from './rank.ts';
@@ -111,15 +112,15 @@ export function careAdjust(items, zones = careZones()) {
   }
   return { items: out, changes };
 }
-const zonesTxt = (zs) => { const n = [...new Set<any>(zs.map((z) => ZONES[z.z || z].de))]; return n.length > 1 ? `${n.slice(0, -1).join(', ')} et ${n.at(-1)}` : n[0]; };
+const zonesTxt = (zs) => { const n = [...new Set<any>(zs.map((z) => tr(ZONES[z.z || z].de)))]; return n.length > 1 ? tr('{a} et {b}', { a: n.slice(0, -1).join(', '), b: n.at(-1) }) : n[0]; };
 /** Note en tête de séance : ce qui a été remplacé ou retiré, sans jugement. */
 export function careNote(a) {
   if (!a.care?.length) return '';
   const sw = a.care.filter((c) => c.to), rm = a.care.filter((c) => !c.to);
-  return `<p class="soft-note care-sn">${ic('shield')}<span>On ménage ${zonesTxt(careZones())}${sw.length ? ` : ${sw.map((c) => `${esc(c.from)} → <b>${esc(c.to)}</b>`).join(', ')}` : ''}${rm.length ? `${sw.length ? ' ;' : ' :'} ${rm.map((c) => esc(c.from)).join(', ')} ${rm.length > 1 ? 'retirés' : 'retiré'} pour l'instant` : ''}.</span></p>`;
+  return `<p class="soft-note care-sn">${ic('shield')}<span>${tr('On ménage {z}', { z: zonesTxt(careZones()) })}${sw.length ? `${tr(' :')} ${sw.map((c) => `${esc(tr(c.from))} → <b>${esc(tr(c.to))}</b>`).join(', ')}` : ''}${rm.length ? `${sw.length ? ' ;' : tr(' :')} ${tr(rm.length > 1 ? '{x} retirés pour l\'instant' : '{x} retiré pour l\'instant', { x: rm.map((c) => esc(tr(c.from))).join(', ') })}` : ''}.</span></p>`;
 }
 /** Repère sous un exercice gardé qui sollicite un peu la zone. */
-export const careHint = (it) => (it.cz?.length && !it.setsDone && !it.outcome ? `<div class="tech-line care-line">${ic('shield')}<span>Sollicite un peu ${zonesTxt(it.cz)} : une gêne jusqu'à 3 sur 10 qui ne s'aggrave pas, ça va. Au-delà, <b>Remplacer</b> (dans Détails).</span></div>` : '');
+export const careHint = (it) => (it.cz?.length && !it.setsDone && !it.outcome ? `<div class="tech-line care-line">${ic('shield')}<span>${tr('Sollicite un peu {z} : une gêne jusqu\'à 3 sur 10 qui ne s\'aggrave pas, ça va. Au-delà, <b>Remplacer</b> (dans Détails).', { z: zonesTxt(it.cz) })}</span></div>` : '');
 
 /** Effet sur une séance du programme : remplacés, retirés, à surveiller. */
 export function carePreview(tpl, zones) {
@@ -142,17 +143,17 @@ export function careHeroNote(tpl, today = dk()) {
   if (s) {
     const d = sickDays(today);
     h += `<div class="soft-offer care-offer ${s.k === 'heavy' ? 'heavy' : ''}">${ic('heart')}<span class="grow">${s.k === 'heavy'
-      ? `<b>Malade${d > 1 ? ` depuis ${d} jours` : ''}</b> : repos, le corps a besoin de son énergie pour guérir. Pas de séance proposée.`
-      : `<b>Rhume léger${d > 1 ? `, ${d}ᵉ jour` : ''}</b> : une séance douce ou une marche tranquille, si tu te sens d'attaque.`}
-      ${sickLong(today) ? '<br><span class="care-doc">Ça dure : pense à consulter un médecin.</span>' : ''}</span>
-      <span class="so-btns">${s.k === 'light' ? `<button class="tinted" data-action="start-soft" data-tpl="${tpl?.id || ''}">Version douce</button>` : ''}<button class="${s.k === 'light' ? 'plain mini' : 'tinted'}" data-action="care-better">Je vais mieux</button></span></div>`;
+      ? `<b>${d > 1 ? tr('Malade depuis {d} jours', { d }) : tr('Malade')}</b>${tr(' : repos, le corps a besoin de son énergie pour guérir. Pas de séance proposée.')}`
+      : `<b>${d > 1 ? tr('Rhume léger, {d}ᵉ jour', { d }) : tr('Rhume léger')}</b>${tr(' : une séance douce ou une marche tranquille, si tu te sens d\'attaque.')}`}
+      ${sickLong(today) ? `<br><span class="care-doc">${tr('Ça dure : pense à consulter un médecin.')}</span>` : ''}</span>
+      <span class="so-btns">${s.k === 'light' ? `<button class="tinted" data-action="start-soft" data-tpl="${tpl?.id || ''}">${tr('Version douce')}</button>` : ''}<button class="${s.k === 'light' ? 'plain mini' : 'tinted'}" data-action="care-better">${tr('Je vais mieux')}</button></span></div>`;
   } else if (recovLeft()) {
-    h += `<div class="rec-note">${ic('history')}<span class="grow">Retour en douceur : encore ${recovLeft()} séance${recovLeft() > 1 ? 's' : ''} allégée${recovLeft() > 1 ? 's' : ''} (une série de moins, charges à 90 %).</span></div>`;
+    h += `<div class="rec-note">${ic('history')}<span class="grow">${tr(recovLeft() > 1 ? 'Retour en douceur : encore {n} séances allégées (une série de moins, charges à 90 %).' : 'Retour en douceur : encore {n} séance allégée (une série de moins, charges à 90 %).', { n: recovLeft() })}</span></div>`;
   }
   if (zs.length) {
     const p = tpl && !tpl.cardio ? carePreview(tpl, zs) : null, n = p ? p.sw.length + p.rm.length : 0;
     const end = zs.every((z) => z.e) ? zs.map((z) => z.e).sort().at(-1) : null;
-    h += `<button class="rec-note care-note" data-action="care-open">${ic('shield')}<span class="grow">On ménage ${zonesTxt(zs)}${end ? ` jusqu'au ${fmtDate(end, { day: 'numeric', month: 'short' })}` : ''}${n ? ` · ${n} exercice${n > 1 ? 's' : ''} adapté${n > 1 ? 's' : ''} aujourd'hui` : ''}</span>${ic('chevR', 'go-ic')}</button>`;
+    h += `<button class="rec-note care-note" data-action="care-open">${ic('shield')}<span class="grow">${tr('On ménage {z}', { z: zonesTxt(zs) })}${end ? ' ' + tr('jusqu\'au {d}', { d: fmtDate(end, { day: 'numeric', month: 'short' }) }) : ''}${n ? ' · ' + tr(n > 1 ? '{n} exercices adaptés aujourd\'hui' : '{n} exercice adapté aujourd\'hui', { n }) : ''}</span>${ic('chevR', 'go-ic')}</button>`;
   }
   return h;
 }
@@ -161,7 +162,7 @@ export function careHeroNote(tpl, today = dk()) {
 export const CARE_LEN = [[7, '1 sem.'], [14, '2 sem.'], [28, '4 sem.'], [0, 'Sans date']];
 export function openCare(z = null) {
   UI.care = { z: z || UI.care?.z || null, len: UI.care?.len ?? 14 };
-  $('#sheet-title').textContent = 'Ménager une zone';
+  $('#sheet-title').textContent = tr('Ménager une zone');
   $('#sheet-body').innerHTML = careHTML();
   showSheet();
 }
@@ -169,7 +170,7 @@ const careRefresh = () => { const b = $('#sheet-body'), y = b?.scrollTop; b.inne
 export function careHTML() {
   const sel = UI.care.z, on = new Map<any, any>(careZones().map((z) => [z.z, z]));
   bodySvg('f');   // pose la silhouette dans la page si besoin
-  const dot = (k, [x, y], side = 1) => `<g class="cz-dot ${k === sel ? 'sel' : ''} ${on.has(k) ? 'on' : ''}" data-action="care-z" data-z="${k}" role="button" aria-label="${ZONES[k].n}">
+  const dot = (k, [x, y], side = 1) => `<g class="cz-dot ${k === sel ? 'sel' : ''} ${on.has(k) ? 'on' : ''}" data-action="care-z" data-z="${k}" role="button" aria-label="${tr(ZONES[k].n)}">
     <circle cx="${side > 0 ? x : 100 - x}" cy="${y}" r="7" class="cz-hit"/><circle cx="${side > 0 ? x : 100 - x}" cy="${y}" r="3.6"/></g>`;
   const dots = Object.entries<any>(ZONES).map(([k, Z]) => dot(k, Z.p) + (Z.mid ? '' : dot(k, Z.p, -1))).join('');
   const tpls = S.templates.filter((t) => t.rotation !== false && !t.cardio && t.exercises?.length);
@@ -179,21 +180,21 @@ export function careHTML() {
   const uniq = (xs, f) => [...new Map<any, any>(xs.map((x) => [norm(f(x)), x])).values()];
   const cur = on.get(sel);
   return `<div class="care">
-    <p class="small muted center" style="margin:0 0 6px">Touche l'endroit qui fait mal : Forme adapte tes séances autour, le temps qu'il faut.</p>
+    <p class="small muted center" style="margin:0 0 6px">${tr('Touche l\'endroit qui fait mal : Forme adapte tes séances autour, le temps qu\'il faut.')}</p>
     <div class="care-fig"><svg class="bodyfig" viewBox="11 1 78 215" aria-hidden="false"><use href="#bd-f"/>${dots}</svg>
-      <div class="care-list">${Object.entries<any>(ZONES).map(([k, Z]) => `<button class="chip ${k === sel ? 'on' : ''}" data-action="care-z" data-z="${k}" aria-pressed="${k === sel}">${Z.n}${on.has(k) ? ` ${ic('check')}` : ''}</button>`).join('')}</div></div>
-    ${sel ? `${cur ? `<div class="care-cur">${ic('shield')}<span class="grow">${ZONES[sel].n} ménagé${sel === 'hip' || sel === 'ankle' ? 'e' : ''} ${cur.e ? `jusqu'au ${fmtDate(cur.e, { day: 'numeric', month: 'long' })}` : 'sans date de fin'}</span><button class="tinted" data-action="care-end" data-z="${sel}">C'est fini</button></div>` : `
-      <div class="section-label">Pendant</div>
-      <div class="seg care-len">${CARE_LEN.map(([d, l]) => `<button class="${UI.care.len === d ? 'on' : ''}" data-action="care-len" data-d="${d}">${l}</button>`).join('')}</div>`}
-      <div class="section-label">Dans ton programme</div>
+      <div class="care-list">${Object.entries<any>(ZONES).map(([k, Z]) => `<button class="chip ${k === sel ? 'on' : ''}" data-action="care-z" data-z="${k}" aria-pressed="${k === sel}">${tr(Z.n)}${on.has(k) ? ` ${ic('check')}` : ''}</button>`).join('')}</div></div>
+    ${sel ? `${cur ? `<div class="care-cur">${ic('shield')}<span class="grow">${tr(sel === 'hip' || sel === 'ankle' ? '{z} ménagée' : '{z} ménagé', { z: tr(ZONES[sel].n) })} ${cur.e ? tr('jusqu\'au {d}', { d: fmtDate(cur.e, { day: 'numeric', month: 'long' }) }) : tr('sans date de fin')}</span><button class="tinted" data-action="care-end" data-z="${sel}">${tr('C\'est fini')}</button></div>` : `
+      <div class="section-label">${tr('Pendant')}</div>
+      <div class="seg care-len">${CARE_LEN.map(([d, l]) => `<button class="${UI.care.len === d ? 'on' : ''}" data-action="care-len" data-d="${d}">${tr(String(l))}</button>`).join('')}</div>`}
+      <div class="section-label">${tr('Dans ton programme')}</div>
       <div class="care-prev">${sw.length + rm.length + watch.length ? `
-        ${uniq(sw, (c) => c.from).map((c) => `<div class="cp-row">${ic('swap')}<span>${esc(c.from)} → <b>${esc(c.to)}</b></span></div>`).join('')}
-        ${uniq(rm, (c) => c.from).map((c) => `<div class="cp-row rm">${ic('x')}<span>${esc(c.from)} <small>retiré pour l'instant, rien d'équivalent sans ${ZONES[sel].de}</small></span></div>`).join('')}
-        ${uniq(watch, (x) => x.name).map((x) => `<div class="cp-row watch">${ic('info')}<span>${esc(x.name)} <small>gardé : gêne jusqu'à 3 sur 10, sinon on remplace</small></span></div>`).join('')}`
-        : `<p class="small muted">Aucun exercice de ton programme ne sollicite vraiment ${ZONES[sel].de} : rien ne change.</p>`}</div>
-      ${cur ? '' : `<button class="primary block" data-action="care-save" style="margin-top:14px">Ménager ${ZONES[sel].de}</button>`}` : ''}
-    <div class="care-alert">${ic('info')}<span><b>Consulte un médecin</b> en cas de douleur vive ou soudaine, de gonflement, de perte de force ou de mobilité, de fourmillements ou de douleur la nuit.</span></div>
-    <p class="small muted feel-priv">${ic('lock')}Reste sur ce téléphone, jamais partagé. Pas un diagnostic : Forme ajuste l'entraînement autour de la zone.</p>
+        ${uniq(sw, (c) => c.from).map((c) => `<div class="cp-row">${ic('swap')}<span>${esc(tr(c.from))} → <b>${esc(tr(c.to))}</b></span></div>`).join('')}
+        ${uniq(rm, (c) => c.from).map((c) => `<div class="cp-row rm">${ic('x')}<span>${esc(tr(c.from))} <small>${tr('retiré pour l\'instant, rien d\'équivalent sans {z}', { z: tr(ZONES[sel].de) })}</small></span></div>`).join('')}
+        ${uniq(watch, (x) => x.name).map((x) => `<div class="cp-row watch">${ic('info')}<span>${esc(tr(x.name))} <small>${tr('gardé : gêne jusqu\'à 3 sur 10, sinon on remplace')}</small></span></div>`).join('')}`
+        : `<p class="small muted">${tr('Aucun exercice de ton programme ne sollicite vraiment {z} : rien ne change.', { z: tr(ZONES[sel].de) })}</p>`}</div>
+      ${cur ? '' : `<button class="primary block" data-action="care-save" style="margin-top:14px">${tr('Ménager {z}', { z: tr(ZONES[sel].de) })}</button>`}` : ''}
+    <div class="care-alert">${ic('info')}<span>${tr('<b>Consulte un médecin</b> en cas de douleur vive ou soudaine, de gonflement, de perte de force ou de mobilité, de fourmillements ou de douleur la nuit.')}</span></div>
+    <p class="small muted feel-priv">${ic('lock')}${tr('Reste sur ce téléphone, jamais partagé. Pas un diagnostic : Forme ajuste l\'entraînement autour de la zone.')}</p>
   </div>`;
 }
 
@@ -215,17 +216,17 @@ export const ACTIONS_CARE = {
   'care-end': (el) => {
     const c = care(), z = el.dataset.z, today = dk();
     c.zones = c.zones.filter((x) => !(x.z === z && x.s === today)).map((x) => (x.z === z && (!x.e || x.e >= today) ? { ...x, e: addDays(today, -1) } : x)).filter((x) => !x.e || x.e >= x.s);
-    save(); buzz(8); render(); careRefresh(); toast(`${ZONES[z].n} : retour à la normale`);
+    save(); buzz(8); render(); careRefresh(); toast(tr('{z} : retour à la normale', { z: tr(ZONES[z].n) }));
   },
   'care-sick': (el) => {
     const c = care(); c.sick = { s: dk(), k: el.dataset.k }; c.after = 0;
     carePause(true); save(); buzz(10); closeSheet(); render();
-    toast(el.dataset.k === 'heavy' ? 'Repos. Série en pause, soigne-toi bien' : 'Noté : on y va doucement');
+    toast(tr(el.dataset.k === 'heavy' ? 'Repos. Série en pause, soigne-toi bien' : 'Noté : on y va doucement'));
   },
   'care-better': () => {
     const c = care(), long = sickDays() >= 2;
     c.sick = null; c.after = long ? RECOV_N : 0;
     carePause(false); save(); buzz(10); closeSheet(); render();
-    toast(long ? `Bon retour ! ${RECOV_N} séances allégées pour reprendre` : 'Bon retour !');
+    toast(long ? tr('Bon retour ! {n} séances allégées pour reprendre', { n: RECOV_N }) : tr('Bon retour !'));
   },
 };
