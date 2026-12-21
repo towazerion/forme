@@ -4446,6 +4446,38 @@ test('robustesse (v0.10.128) : séance en cours et cycle abîmés au hasard, la 
   expect([...fails].slice(0, 8), []);
 });
 
+test('robustesse (v0.10.129) : réglages, programme, grossesse et amis abîmés au hasard, les écrans s\'affichent sans planter', () => {
+  T.S.settings.plan = [{ date: day(30), kg: 70 }, { date: T.addDays(today, 60), kg: 74 }];
+  T.S.settings.profile = { sex: 'f', age: 31, height: 165, level: 'inter', days: 3, minutes: 45, equip: 'gym', goal: 'muscle' };
+  T.S.cycle = { on: true, mode: 'preg', periods: [], log: {}, preg: { due: T.addDays(today, 150), ok: true } };
+  T.S.social.friends = [{ id: 'f1', pid: 'abcd1234', name: 'Léa', sum: { w0: T.weekStart(today), wk: [2, 3, 1], pw: 3 }, lv: 2, at: Date.now() }];
+  T.S.social.challenges = [{ id: 'c1', t: 's', n: 'Défi', goal: 12, start: day(5), end: T.addDays(today, 20), people: [] }];
+  T.S.library = { 'Curl biceps haltère': { w: 10, inc: 1, reps: 10 } };
+  const base = JSON.stringify(T.S);
+  let seed = +process.env.FUZZ_SEED || 777; const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+  const JUNK = [null, undefined, 'x', '', -1, 0, 1e9, NaN, [], {}, [null], [{}], true, '2026-13-45'];
+  const paths = (o, pre = []) => { const out = []; if (o && typeof o === 'object') for (const k of Object.keys(o)) { out.push([...pre, k]); out.push(...paths(o[k], [...pre, k])); } return out; };
+  const all = paths(JSON.parse(base)).filter((p) => ['settings', 'templates', 'cycle', 'social', 'library'].includes(p[0]));
+  const keep = T.S, fails = new Set();
+  for (let n = 0, N = +process.env.FUZZ_N || 300; n < N; n++) {
+    const d = JSON.parse(base);
+    for (let m = 0; m < 1 + Math.floor(rnd() * 3); m++) {
+      const pth = all[Math.floor(rnd() * all.length)]; let o = d;
+      for (const k of pth.slice(0, -1)) { o = o?.[k]; if (o == null || typeof o !== 'object') break; }
+      if (o && typeof o === 'object') { const v = JUNK[Math.floor(rnd() * JUNK.length)]; if (v === undefined) delete o[pth.at(-1)]; else o[pth.at(-1)] = typeof v === 'object' && v ? JSON.parse(JSON.stringify(v)) : v; }
+    }
+    let where = 'load'; if (process.env.FUZZ_DBG) fs.writeFileSync(process.env.FUZZ_DBG, JSON.stringify({ n, d }));
+    try {
+      localStorage.setItem(T.KEY, JSON.stringify(d)); T.S = T.load(); T.S.onboarded = true;
+      for (const v of ['home', 'settings', 'friends']) { where = v; T.VIEWS[v](); }
+      where = 'progress:strength'; T.UI.pTab = 'strength'; T.VIEWS.progress();
+      where = 'programme'; if (T.S.templates[0]) T.editTplView(T.S.templates[0]);
+    } catch (e) { fails.add(`${where} · ${String(e.message).slice(0, 70)}${process.env.FUZZ_N ? ' @ ' + String(e.stack).split('\n')[1].trim().replace(/.*\/js\//, '') : ''}`); }
+  }
+  T.UI.pTab = undefined; localStorage.removeItem(T.KEY); T.S = keep;
+  expect([...fails].slice(0, 8), []);
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;
