@@ -3489,6 +3489,17 @@ test('programme reçu « En faire mon programme » : les reçues entrent dans la
     expect(T.S.templates.map((t) => [t.name, t.rotation]), [['A', false], ['B', false], ['Run', true], ['Express', false], ['Haut', true], ['Bas', true]]);
   } finally { T.S.templates = keep; }
 });
+test('intertitres : rôle titre, niveau 2 dans un écran et 3 dans une feuille, posé une seule fois (v0.10.93)', () => {
+  const el = () => { const at = {}; return { at, setAttribute: (k, v) => { at[k] = v; } }; };
+  const a = el(), b = el();
+  T.markHeadings({ id: 'view', querySelectorAll: () => [a] });
+  T.markHeadings({ id: 'sheet-body', querySelectorAll: () => [b] });
+  expect([a.at, b.at], [{ role: 'heading', 'aria-level': '2' }, { role: 'heading', 'aria-level': '3' }]);
+  T.markHeadings(null);
+  // dans les sources, aucun intertitre n'est dans un bouton (un titre dans un bouton serait lu deux fois)
+  const src = fs.readdirSync(path.join(root, 'js')).filter((f) => f.endsWith('.ts')).map((f) => fs.readFileSync(path.join(root, 'js', f), 'utf8')).join('\n');
+  expect(/<button[^>]*>[^<]*<div class="section-label/.test(src), false);
+});
 test('courbes : phrase lue par TalkBack (titre, première et dernière valeur, dates) (v0.10.90)', () => {
   const o = { title: 'Poids', unit: 'kg', labels: ['1/12', '8/12', '15/12'], series: [{ data: [80, 80, 80] }, { data: [null, 79.44, 78.96] }] };
   expect(T.chartLabel(o), 'Poids\u00a0: 79,4\u00a0kg le 8/12, 79\u00a0kg le 15/12');

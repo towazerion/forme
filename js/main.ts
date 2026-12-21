@@ -31,7 +31,7 @@ import { shareSend, shareSession } from './share.ts';
 import { ACTIONS_SOCIAL, handleIncoming, incomingFromUrl, social } from './social.ts';
 import { csvExport, openMuscle } from './stats.ts';
 import { cloudWipeData, photoForget, photoSync } from './sync.ts';
-import { SH, T, applyTheme, buzz, closeSheet, ic, kbWatch, keepAwake, openChoices, openStepper, renderStep, restWords, restoreRest, shiftTimer, showSheet, srSay, startRest, stopTimer, themeTxt, toast, unfold } from './ui.ts';
+import { SH, T, applyTheme, buzz, closeSheet, ic, kbWatch, keepAwake, openChoices, openStepper, renderStep, restWords, restoreRest, shiftTimer, showSheet, srSay, startRest, stopTimer, themeTxt, watchHeadings, toast, unfold } from './ui.ts';
 import type { Ev } from './types.ts';
 
 /* Forme · main.ts : Présentation, actions (data-action) et démarrage de l'app.
@@ -1251,6 +1251,7 @@ export function boot() {
   });
   window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => !S.active && AFTER[UI.tab]?.(), 150); });
   applyTheme();
+  watchHeadings();
   render(false, 'zoom');
   renderOnboard();
   if (RESTORED) { save(); toast(tr('Données récupérées depuis la copie de secours')); }

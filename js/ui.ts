@@ -232,6 +232,19 @@ export function setModal(on, keep = '#sheet') {
     el.inert = !!on;
   }
 }
+/** v0.10.93 · les intertitres (.section-label) deviennent des titres pour TalkBack : niveau 2 dans un écran, 3 dans une feuille (sous son titre h2). */
+export function markHeadings(root) {
+  for (const e of root?.querySelectorAll?.('div.section-label:not([role])') || []) { e.setAttribute('role', 'heading'); e.setAttribute('aria-level', root.id === 'sheet-body' ? '3' : '2'); }
+}
+export function watchHeadings() {
+  if (typeof MutationObserver === 'undefined') return;
+  for (const id of ['view', 'sheet-body']) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    markHeadings(el);
+    new MutationObserver(() => markHeadings(el)).observe(el, { childList: true, subtree: true });
+  }
+}
 export function showSheet() {
   const s = $('#sheet');
   clearTimeout(sheetTimer);
