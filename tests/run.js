@@ -3481,6 +3481,13 @@ test('« Bien faire » : chaque exercice du catalogue a ses erreurs à éviter, 
   const html = T.howtoHTML('Soulevé de terre');
   expect([/Bien se placer/.test(html), (html.match(/<li>/g) || []).length, T.howtoHTML('Exercice inventé'), T.howtoOf('Curl marteau').setup], [true, 4, '', '']);
 });
+test('« Bien faire » : un exercice perso a aussi ses erreurs, sa respiration et sa sécurité, d\'après sa famille (v0.10.37)', () => {
+  T.S.customEx = { [T.norm('Rowing T-bar perso')]: { name: 'Rowing T-bar perso', g: 'Dos (tirage horizontal)', equip: 'b', pattern: 'hpull' }, [T.norm('Curl araignée')]: { name: 'Curl araignée', g: 'Biceps', equip: 'd', pattern: 'iso' } };
+  const a = T.howtoOf('Rowing T-bar perso'), b = T.howtoOf('Curl araignée');
+  expect([T.howtoKind('Rowing T-bar perso'), T.howtoKind('Curl araignée'), a.errors.length >= 3, !!a.safety, b.errors.length >= 3, !!b.breath, a.setup], ['hpull', 'curl', true, true, true, true, '']);
+  expect(/Erreurs à éviter/.test(T.howtoHTML('Curl araignée')), true);
+  T.S.customEx = {};
+});
 test('export CSV : une ligne par série, cardio et pesées, au format français', () => {
   T.S.sessions = [mkS(day(2), [{ name: 'Squat barre', sets: 2, reps: 5, w: 82.5, outcome: 'done' }, { name: 'Curl barre EZ', sets: 3, reps: 10, w: 20, outcome: 'skip' }]),
     { id: 'c', name: 'Course; facile', date: day(1), cardio: { track: 'run' }, duration: 1800, results: [] }];

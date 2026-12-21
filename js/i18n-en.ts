@@ -3193,4 +3193,12 @@ export default {
   'Le poids monte doucement : passe à {k} kcal pour rester stable.': 'Your weight is creeping up: switch to {k} kcal to stay steady.',
   'Le poids descend doucement : passe à {k} kcal pour rester stable.': 'Your weight is creeping down: switch to {k} kcal to stay steady.',
   // care.ts : dernier toast
+  // Minuteur de repos, notification et Annuler (v0.10.37)
+  'Repos terminé : série suivante': 'Rest over: next set',
+  'Encore 10 secondes de repos': '10 seconds of rest left',
+  '{n} seconde': '{n} second',
+  '{m} {s}': '{m} {s}',
+  'Repos : {t}': 'Rest: {t}',
+  'Repos terminé': 'Rest over',
+  'Série suivante !': 'Next set!',
 };

@@ -1,4 +1,4 @@
-import { tr } from './i18n.ts';
+import { pl, tr } from './i18n.ts';
 import { cardioTick } from './cardio.ts';
 import { $, S, esc, fmtDur, kg } from './core.ts';
 import { stopScan } from './nutrition.ts';
@@ -87,7 +87,7 @@ export function updateTimer() {
     if (document.visibilityState === 'visible' && left > -5) {
       if (!rang) { beep(1000, 0.2); beep(1300, 0.4, 0.25, 0.22); }
       buzz([200, 100, 200]);
-      toast('Repos terminé : série suivante');   // le toast est lu par le lecteur d'écran (role status)
+      toast(tr('Repos terminé : série suivante'));   // le toast est lu par le lecteur d'écran (role status)
     }
     BG.end = 0;
     stopTimer();
@@ -101,7 +101,7 @@ export function updateTimer() {
   if (P.label !== T.label) { P.label = T.label; $('#tb-label').textContent = T.label; }
   if (P.txt !== txt) { P.txt = txt; $('#tb-time').textContent = txt; }
   if (P.prog !== prog) { P.prog = prog; $('#tb-prog')?.style.setProperty('--p', prog); }
-  if (left === 10 && P.said10 !== T.end) { P.said10 = T.end; srSay('Encore 10 secondes de repos'); }
+  if (left === 10 && P.said10 !== T.end) { P.said10 = T.end; srSay(tr('Encore 10 secondes de repos')); }
 }
 /** Dernières valeurs écrites dans le minuteur (pour ne réécrire que ce qui change). */
 export const TP = { label: '', txt: '', prog: '', end: null as boolean | null, said10: 0 };
@@ -116,8 +116,13 @@ export function srSay(msg) {
   clearTimeout(srTimer);
   srTimer = setTimeout(() => { z.textContent = msg; }, 60) as any;   // vidé puis rempli : le même message est relu
 }
-export const restWords = (s) => (s >= 60 ? `${Math.floor(s / 60)} minute${s >= 120 ? 's' : ''}${s % 60 ? ` ${s % 60}` : ''}` : `${s} secondes`);
-export const announceRest = (left) => srSay(`Repos : ${restWords(left)}`);
+export const restWords = (s) => {
+  const m = Math.floor(s / 60), r = s % 60;
+  if (s < 60) return tr(pl(s) ? '{n} secondes' : '{n} seconde', { n: s });
+  const mm = tr(pl(m) ? '{n} minutes' : '{n} minute', { n: m });
+  return r ? tr('{m} {s}', { m: mm, s: r }) : mm;
+};
+export const announceRest = (left) => srSay(tr('Repos : {t}', { t: restWords(left) }));
 
 /* Écran allumé pendant la séance (Wake Lock), redemandé quand on revient sur l'app. */
 export let wakeLock = null;
@@ -144,8 +149,8 @@ document.addEventListener('visibilitychange', () => {
   scheduleRestBeeps();
   if (T.on && S.settings.notif && 'Notification' in window && Notification.permission === 'granted') {
     bgTimer = setTimeout(() => {
-      navigator.serviceWorker?.ready.then((reg) => reg.showNotification('Repos terminé', {
-        body: 'Série suivante !', tag: 'forme-rest', renotify: true, vibrate: [200, 100, 200, 100, 200], icon: 'icons/app-192.png', badge: 'icons/app-192.png',
+      navigator.serviceWorker?.ready.then((reg) => reg.showNotification(tr('Repos terminé'), {
+        body: tr('Série suivante !'), tag: 'forme-rest', renotify: true, vibrate: [200, 100, 200, 100, 200], icon: 'icons/app-192.png', badge: 'icons/app-192.png',
       })).catch(() => {});
     }, Math.max(0, T.end - Date.now()));
   }
@@ -171,7 +176,7 @@ export function toast(msg, undo?: () => void) {
   t.classList.toggle('has-undo', !!undo);
   if (undo) {
     const b = document.createElement('button');
-    b.type = 'button'; b.className = 'toast-undo'; b.textContent = 'Annuler';
+    b.type = 'button'; b.className = 'toast-undo'; b.textContent = tr('Annuler');
     b.onclick = () => { clearTimeout(toastTimer); t.classList.remove('show'); undo(); };
     t.append(' ', b);
   }
