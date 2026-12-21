@@ -3026,16 +3026,18 @@ test('modèles de défis : quatre tuiles, le duel seulement avec un compte', () 
 });
 
 /* ---------- v0.9.16 : la vie du fil ---------- */
+// v0.10.78 · dates du jeu d'essai social relatives à maintenant (écart conservé par rapport au 21/12/2026) : la suite passe à toute date
+const rel = (iso) => new Date(Date.now() - (Date.parse('2026-12-21T12:00:00Z') - Date.parse(iso))).toISOString();
 const lifeCache = () => {
   cloudConf();
   const o = T.cloudState(); o.session = { user: { id: 'u1' } };
   o.cache = { friends: [{ id: 'u2', name: 'Tom', status: 'friend', sum: { wk: [2, 3, 3, 1, 0, 3, 3, 3, 3, 3], pw: 3, w0: T.weekStart(T.dk()), bl: ['s1', 's10', 'inconnu'] } }],
     names: { u1: 'Léa', u2: 'Tom' }, feed: [
-      { id: 7, user_id: 'u1', kind: 'session', data: { n: 'Push', min: 50, sets: 12, rec: 0, g: ['Pectoraux'], u: 's7' }, created_at: '2026-12-13T09:00:00Z' },
-      { id: 8, user_id: 'u2', kind: 'session', data: { n: 'Pull', min: 45, sets: 10, rec: 1, g: ['Dos (tirage vertical)'], ex: ['Tirage vertical', 'Curl biceps haltère'], u: 's8', v: 'f' }, created_at: '2026-12-13T10:00:00Z' },
-      { id: 9, user_id: 'u2', kind: 'rank', data: { lp: 900, u: 'rk900' }, created_at: '2026-12-13T11:00:00Z' }],
-    cheers: [{ event_id: 7, from_user: 'u2', to_user: 'u1', kind: 'bravo', created_at: '2026-12-13T10:30:00Z' }],
-    comments: [{ id: 1, event_id: 7, user_id: 'u2', to_user: 'u1', body: 'Bien joué <b>', created_at: '2026-12-13T10:31:00Z' }, { id: 2, event_id: 8, user_id: 'u1', to_user: 'u2', body: 'Top', created_at: '2026-12-13T10:40:00Z' }],
+      { id: 7, user_id: 'u1', kind: 'session', data: { n: 'Push', min: 50, sets: 12, rec: 0, g: ['Pectoraux'], u: 's7' }, created_at: rel('2026-12-13T09:00:00Z') },
+      { id: 8, user_id: 'u2', kind: 'session', data: { n: 'Pull', min: 45, sets: 10, rec: 1, g: ['Dos (tirage vertical)'], ex: ['Tirage vertical', 'Curl biceps haltère'], u: 's8', v: 'f' }, created_at: rel('2026-12-13T10:00:00Z') },
+      { id: 9, user_id: 'u2', kind: 'rank', data: { lp: 900, u: 'rk900' }, created_at: rel('2026-12-13T11:00:00Z') }],
+    cheers: [{ event_id: 7, from_user: 'u2', to_user: 'u1', kind: 'bravo', created_at: rel('2026-12-13T10:30:00Z') }],
+    comments: [{ id: 1, event_id: 7, user_id: 'u2', to_user: 'u1', body: 'Bien joué <b>', created_at: rel('2026-12-13T10:31:00Z') }, { id: 2, event_id: 8, user_id: 'u1', to_user: 'u2', body: 'Top', created_at: rel('2026-12-13T10:40:00Z') }],
     nudges: [{ id: 5, from_user: 'u2', to_user: 'u1', kind: 'duo', data: { n: 'Legs', ex: ['Presse à cuisses'] }, created_at: new Date().toISOString() }],
     challenges: [], members: [], guilds: [], gmembers: [], gfeed: [], sums: {}, invited: 0 };
   T.cloudPut(o);
@@ -3047,7 +3049,7 @@ test('commentaires : échappés, je supprime les miens et ceux de ma ligne, je s
   expect([mine.includes('&lt;b&gt;'), mine.includes('<b>Bien'), mine.includes('cm-del')], [true, false, true], 'sur ma ligne :');
   const his = T.commentsHTML(c.feed[1], c, 'u1');
   expect(his.includes('cm-del') && !his.includes('cm-report'), true, 'mon commentaire chez Tom :');
-  const o = T.cloudState(); o.cache.comments.push({ id: 3, event_id: 8, user_id: 'u2', to_user: 'u2', body: 'Merci', created_at: '2026-12-13T10:41:00Z' }); T.cloudPut(o);
+  const o = T.cloudState(); o.cache.comments.push({ id: 3, event_id: 8, user_id: 'u2', to_user: 'u2', body: 'Merci', created_at: rel('2026-12-13T10:41:00Z') }); T.cloudPut(o);
   expect(T.commentsHTML(T.cloudCache().feed[1], T.cloudCache(), 'u1').includes('cm-report'), true, 'celui de Tom chez Tom :');
   const o2 = T.cloudState(); o2.cmHidden = [3]; T.cloudPut(o2);
   expect(T.commentsOf(8).map((x) => x.id), [2], 'signalé : caché');
@@ -3076,7 +3078,7 @@ test('clubs : inviter un ami dans l\'app, invitation reçue (accueil, cloche, on
   // reçue : deux invitations pour le même club n'en font qu'une ; celle d'un club où je suis déjà est ignorée
   const o2 = T.cloudState();
   o2.cache.nudges.push({ id: 12, from_user: 'u2', to_user: 'u1', kind: 'club', data: { g: 'g9', n: 'Les lève-tôt' }, created_at: now },
-    { id: 13, from_user: 'u3', to_user: 'u1', kind: 'club', data: { g: 'g9', n: 'Les lève-tôt' }, created_at: '2026-12-01T08:00:00Z' },
+    { id: 13, from_user: 'u3', to_user: 'u1', kind: 'club', data: { g: 'g9', n: 'Les lève-tôt' }, created_at: rel('2026-12-01T08:00:00Z') },
     { id: 14, from_user: 'u2', to_user: 'u1', kind: 'club', data: { g: 'g1', n: 'La team' }, created_at: now });
   T.cloudPut(o2);
   expect(T.clubInvites().map((n) => n.id), [12]);
@@ -3101,7 +3103,7 @@ test('Social (v0.9.83) : un seul Bravo, qui l\'a dit, et ses textes', () => {
   const c = lifeCache(), me = 'u1';
   const mineCard = T.postCard(c.feed[0], c, me), his = T.postCard(c.feed[1], c, me);
   expect([mineCard.includes('am-bravo'), mineCard.includes('Tom t\'a dit bravo'), his.includes('data-k="bravo" aria-pressed="false"'), his.includes('Félicite Tom en premier')], [true, true, true, true]);
-  const ch = (from) => ({ event_id: 8, from_user: from, to_user: 'u2', kind: 'feu', created_at: '2026-12-13T10:30:00Z' });
+  const ch = (from) => ({ event_id: 8, from_user: from, to_user: 'u2', kind: 'feu', created_at: rel('2026-12-13T10:30:00Z') });
   expect(T.bravoTxt([ch('u1'), ch('u3'), ch('u4')], { ...c, names: { ...c.names, u3: 'Sam', u4: 'Ana' } }, me, 'u2'), 'Toi, Sam et Ana');
   expect(T.bravoTxt([ch('u3'), ch('u4'), ch('u5'), ch('u6')], { ...c, names: { u3: 'Sam', u4: 'Ana', u5: 'Zoé', u6: 'Max' } }, me, 'u2'), 'Sam, Ana et 2 autres');
   expect(T.bravoTxt([ch('u3'), ch('u4')], { ...c, names: { u3: 'Sam', u4: 'Ana' } }, me, me), 'Sam et Ana t\'ont dit bravo');

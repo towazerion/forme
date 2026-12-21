@@ -1,13 +1,14 @@
 {
   "name": "forme",
   "private": true,
-  "version": "0.10.77",
+  "version": "0.10.78",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "check": "tsc --noEmit -p .",
     "test": "tsc --noEmit -p . && node tests/run.js",
+    "test:horloges": "node tests/horloges.mjs",
     "verify": "tsc --noEmit -p . && node tests/run.js && npm run -s test:tz && vite build",
     "test:tz": "node --import \"data:text/javascript,process.env.TZ='Pacific/Honolulu'\" tests/run.js && node --import \"data:text/javascript,process.env.TZ='Pacific/Kiritimati'\" tests/run.js"
   },
