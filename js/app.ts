@@ -4,6 +4,7 @@ import { boot } from './main.ts';
 import './consts.ts';
 import './foods.ts';
 import './rank.ts';
+import './i18n.ts';
 import './core.ts';
 import './ui.ts';
 import './home.ts';

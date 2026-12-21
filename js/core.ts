@@ -2,6 +2,7 @@ import { tplReady } from './cardio.ts';
 import { cycleRedFlag, cycleWater } from './cycle.ts';
 import { mamaKcal, pregGain } from './mama.ts';
 import { advisedNutrition, cueOf, profileOf } from './plan.ts';
+import { LOC } from './i18n.ts';
 import { roundTo } from './session.ts';
 import { backupSoon } from './sync.ts';
 import { IC, ic, showSheet, toast } from './ui.ts';
@@ -18,7 +19,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.11';
+export const APP_VERSION = '0.10.12';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -56,7 +57,7 @@ export const incToLb = (i) => INC_LB[i] ?? (Math.max(1, Math.round((i * LB) / 2.
 export const incToKg = (i) => INC_KG[i] ?? (Math.max(0.5, Math.round((i / LB) * 2) / 2));
 /** Palier du catalogue (en kg) dans l'unité choisie. */
 export const incU = (i) => (U() === 'lb' ? incToLb(i) : i);
-export const fmtDate = (k, opts: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short' }) => fromKey(k).toLocaleDateString('fr-FR', opts);
+export const fmtDate = (k, opts: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short' }) => fromKey(k).toLocaleDateString(LOC(), opts);
 /** Durée parlante : « 55 min », « 1 h 05 ». */
 export const fmtMin = (sec) => { const m = Math.max(1, Math.round((sec || 0) / 60)); return m >= 60 ? `${Math.floor(m / 60)} h ${z2(m % 60)}` : `${m} min`; };
 export const fmtDur = (sec) => { sec = Math.max(0, Math.round(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60; return h ? `${h}:${z2(m)}:${z2(s)}` : `${m}:${z2(s)}`; };

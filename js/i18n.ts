@@ -1,0 +1,32 @@
+import EN from './i18n-en.ts';
+/* Forme · i18n.ts : traduction de l'interface (v0.10.12).
+   Principe : le texte français reste dans le code et sert de clé. tr('Démarrer') rend « Start » en anglais
+   si le dictionnaire (js/i18n-en.ts) le connaît, sinon le français : on traduit l'app écran par écran,
+   sans jamais casser l'affichage. Variables : tr('{n} exercices', { n: 6 }).
+   Le dictionnaire est inclus dans l'app (pas chargé à la demande) : pas de flash en français au démarrage.
+   La langue vient du réglage S.settings.lang ('fr' par défaut). L'anglais reste à choisir dans Réglages
+   tant que la traduction n'est pas complète (« English (beta) »).
+   Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
+
+/** Le dictionnaire, pour les tests. */
+export const DICT_EN: Record<string, string> = EN;
+export const LANGS: [string, string][] = [['fr', 'Français'], ['en', 'English']];
+let lang = 'fr';
+/** Langue en cours : 'fr' ou 'en'. */
+export const getLang = () => lang;
+/** Change la langue (sans redessiner) ; met aussi à jour <html lang> pour les lecteurs d'écran. */
+export function setLang(l) {
+  lang = l === 'en' ? 'en' : 'fr';
+  try { if (typeof document !== 'undefined' && document.documentElement) document.documentElement.lang = lang; } catch (e) { /* ignoré */ }
+  return lang;
+}
+/** Locale des dates et des nombres. */
+export const LOC = () => (lang === 'en' ? 'en-US' : 'fr-FR');
+/** Texte traduit ; {nom} est remplacé par vars.nom. */
+export function tr(fr: string, vars?: Record<string, unknown>) {
+  let s = (lang === 'en' && (EN as Record<string, string>)[fr]) || fr;
+  if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
+  return s;
+}
+/** Nombre au format de la langue (1 950 ou 1,950). */
+export const nf = (n) => Number(n).toLocaleString(LOC());

@@ -1,6 +1,7 @@
 import { VIEWS } from './consts.ts';
 import { CARDIO, cardioGroups, stageLabel, stageRows, stageTxt, timelineHTML, tplDuration, trackBlocks, trackOf } from './cardio.ts';
 import { careHeroNote } from './care.ts';
+import { tr } from './i18n.ts';
 import { cloudState, cloudUser } from './cloud.ts';
 import { $, BU, DAYS, S, U, UI, addDays, bwN, daysBetween, dk, esc, fday, fmtDate, fold, foodStatus, fromKey, groupOf, kcalGoalOf, kcalToday, kg, mealsOf, muscleBadge, nextTemplate, norm, nutritionAdvice, round1, weekStart, weightStatus, weightTxt } from './core.ts';
 import { cycleCard, cycleLead, cycleOn, cycleRough, cycleStrip } from './cycle.ts';
@@ -95,9 +96,9 @@ VIEWS.home = () => {
     <div class="card hero fold ${open ? 'open' : ''}" id="hero">
       <div class="hero-obj glass-obj" data-glass="hero"></div>
       <button class="fold-head" data-action="hero-toggle" aria-expanded="${open}">
-        <span class="grow"><span class="sub">${sessionToday ? 'Séance du jour faite · prochaine' : 'Prochaine séance'}</span>
+        <span class="grow"><span class="sub">${tr(sessionToday ? 'Séance du jour faite · prochaine' : 'Prochaine séance')}</span>
           <span class="hero-title ${nx.name.length > 9 ? 'long' : ''}">${esc(nx.name)}</span>
-          <span class="hero-meta">${cd ? `${CARDIO[T.act].name} · ${stageLabel(cd)} · ${mins} min` : `${nx.exercises.length} exercices · ~${mins} min`}<span class="fold-chev">${ic('chevR')}</span></span></span>
+          <span class="hero-meta">${cd ? `${CARDIO[T.act].name} · ${stageLabel(cd)} · ${mins} min` : tr('{n} exercices · ~{min} min', { n: nx.exercises.length, min: mins })}<span class="fold-chev">${ic('chevR')}</span></span></span>
       </button>
       ${cd ? `<div class="hero-cardio"><span class="cd-ic">${ic(CARDIO[T.act].icon)}</span><span class="grow"><b>${esc(stageTxt(cd.track, cd.stage))}</b>${timelineHTML(trackBlocks(cd.track, cd.stage))}</span></div>`
         : `<div class="hero-muscles">${groups.map((g) => `<span class="mrec ${recState(rec, g)}">${muscleBadge(g, 30)}</span>`).join('')}</div>`}
@@ -112,10 +113,10 @@ VIEWS.home = () => {
         ${cd ? `<div class="cd-rows">${stageRows(cd.track, cd.stage)}</div>`
           : `<div class="plan-list">${nx.exercises.map((x) => `<div class="plan-row">${muscleBadge(groupOf(x.name))}<span>${esc(x.name)}</span><b>${x.sets}×${x.reps}${x.w ? ` · ${kg(x.w)} ${U()}` : ''}</b></div>`).join('')}</div>`}
       </div></div>
-      <div class="hero-go"><button class="primary big with-ic" data-action="start" data-tpl="${nx.id}">${ic('play')}Démarrer</button>
-        <button class="hero-other" data-action="other-session">${ic('swap')}<span>Autre<br>séance</span></button></div>
-      ${!cd && !sessionToday ? `<button class="plain hero-feel" data-action="feel-open" data-tpl="${nx.id}">${ic('heart')}Pas au top aujourd'hui ?</button>` : ''}
-    </div>` : `<div class="card empty-card">${glassSlot('empty', 'empty-obj')}<p class="empty" style="margin-top:6px">Aucune séance dans ton programme.</p><button class="tinted block" style="margin-top:10px" data-action="goto" data-tab="settings">Créer mon programme</button></div>`);
+      <div class="hero-go"><button class="primary big with-ic" data-action="start" data-tpl="${nx.id}">${ic('play')}${tr('Démarrer')}</button>
+        <button class="hero-other" data-action="other-session">${ic('swap')}<span>${tr('Autre<br>séance')}</span></button></div>
+      ${!cd && !sessionToday ? `<button class="plain hero-feel" data-action="feel-open" data-tpl="${nx.id}">${ic('heart')}${tr('Pas au top aujourd\'hui ?')}</button>` : ''}
+    </div>` : `<div class="card empty-card">${glassSlot('empty', 'empty-obj')}<p class="empty" style="margin-top:6px">${tr('Aucune séance dans ton programme.')}</p><button class="tinted block" style="margin-top:10px" data-action="goto" data-tab="settings">${tr('Créer mon programme')}</button></div>`);
 
   // 3. Poids : une ligne, la barre, l'écart ; un geste ouvre Progrès › Corps
   const gained = W.now != null && W.start ? W.now - W.start.kg : 0;

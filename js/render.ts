@@ -1,6 +1,7 @@
 import { AFTER, TAB_ORDER, TITLES, VIEWS } from './consts.ts';
 import { avatar } from './amis.ts';
 import { $, DATA_V, S, UI, dk, esc, fmtDur, kg } from './core.ts';
+import { LOC, getLang, setLang, tr } from './i18n.ts';
 import { syncBell } from './feedlife.ts';
 import { syncGate } from './friends.ts';
 import { ambient, ambientFor, mountSpin } from './fx.ts';
@@ -122,6 +123,8 @@ function restoreFocus(sig, fallback) {
 }
 
 export function render(scrollTop = false, anim = null) {
+  // v0.10.12 · la langue suit le réglage (il peut aussi arriver d'un autre appareil par la synchro) : pages gardées et onglets à refaire
+  if (getLang() !== (S.settings.lang === 'en' ? 'en' : 'fr')) { setLang(S.settings.lang); for (const k of Object.keys(PAGES)) delete PAGES[k]; const tb = document.getElementById('tabs'); if (tb) tb.dataset.ready = ''; }
   if (typeof syncGate === 'function') syncGate();   // compte obligatoire : écran de connexion par-dessus (friends.ts)
   const v = $('#view'), key = pageKey(), leaving = LAST.key !== key;
   const sig = !leaving ? focusSig(document.activeElement) : null;
@@ -149,9 +152,9 @@ export function render(scrollTop = false, anim = null) {
     $('#title').textContent = 'Ton niveau';
     v.innerHTML = levelView();
   } else {
-    $('#subtitle').textContent = UI.tab === 'home' ? new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) : '';
-    $('#title').textContent = UI.tab === 'home' ? `Salut ${S.settings.name || ''}`.trim() : TITLES[UI.tab];
-    if (UI.tab === 'settings' && !UI.editTpl) $('#subtitle').innerHTML = `<button class="back-link" data-action="profile-back">${ic('chevL')}Retour</button>`;
+    $('#subtitle').textContent = UI.tab === 'home' ? new Date().toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' }) : '';
+    $('#title').textContent = UI.tab === 'home' ? (S.settings.name ? tr('Salut {name}', { name: S.settings.name }) : tr('Salut')) : tr(TITLES[UI.tab]);
+    if (UI.tab === 'settings' && !UI.editTpl) $('#subtitle').innerHTML = `<button class="back-link" data-action="profile-back">${ic('chevL')}${tr('Retour')}</button>`;
     if (leaving && pageValid(key)) { v.replaceChildren(...PAGES[key].nodes); reused = true; }
     else v.innerHTML = VIEWS[UI.tab]();
   }

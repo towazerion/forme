@@ -143,6 +143,8 @@ export interface Settings {
   voice: boolean;
   notif: boolean;
   theme: string;
+  /** v0.10.12 · langue de l'interface : 'fr' (par défaut) ou 'en' */
+  lang?: string;
   fx: boolean;
   fxSet?: boolean;   // v0.9.95 : choisi dans Réglages (l'emporte sur la détection)
   fxSlow?: boolean;  // trop lent mesuré au démarrage

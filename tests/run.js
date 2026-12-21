@@ -3435,6 +3435,26 @@ test('service worker : repli HTML seulement pour les pages ; manifest et textes 
   expect(/font-size:\s*\d*\.?\d+px/.test(css), false);
 });
 
+console.log('\nLangues (v0.10.12)');
+test('tr : français par défaut, anglais si le dictionnaire connaît le texte, variables remplacées', () => {
+  try {
+    expect([T.getLang(), T.tr('Démarrer'), T.tr('{n} exercices · ~{min} min', { n: 6, min: 45 })], ['fr', 'Démarrer', '6 exercices · ~45 min']);
+    T.setLang('en');
+    expect([T.tr('Démarrer'), T.tr('{n} exercices · ~{min} min', { n: 6, min: 45 }), T.tr('Texte pas encore traduit'), T.LOC()], ['Start', '6 exercises · ~45 min', 'Texte pas encore traduit', 'en-US']);
+    expect(T.fmtDate('2026-12-21', { weekday: 'long' }), 'Monday');
+    T.setLang('xx');
+    expect(T.getLang(), 'fr');
+  } finally { T.setLang('fr'); }
+});
+test('dictionnaire anglais : mêmes {variables} des deux côtés, et chaque clé sert encore dans le code', () => {
+  const src = fs.readdirSync(path.join(root, 'js')).filter((f) => f.endsWith('.ts') && f !== 'i18n-en.ts').map((f) => fs.readFileSync(path.join(root, 'js', f), 'utf8')).join('\n');
+  const dict = T.DICT_EN;
+  const vars = (x) => (x.match(/\{\w+\}/g) || []).sort().join(',');
+  expect(Object.entries(dict).filter(([fr, en]) => typeof en !== 'string' || !en || vars(fr) !== vars(en)).map(([fr]) => fr), []);
+  const lit = (k) => [`'${k.replace(/'/g, "\\'")}'`, `"${k}"`].some((q) => src.includes(q));
+  expect(Object.keys(dict).filter((k) => !lit(k)), []);
+});
+
 console.log('\nDécisions produit (v0.9.73)');
 test('chaque exercice du catalogue a une consigne, et presque tous une démo animée', () => {
   const all = Object.values(T.CATALOG).flat().map((c) => c[0]);

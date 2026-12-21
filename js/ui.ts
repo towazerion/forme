@@ -1,3 +1,4 @@
+import { tr } from './i18n.ts';
 import { cardioTick } from './cardio.ts';
 import { $, S, esc, fmtDur, kg } from './core.ts';
 import { stopScan } from './nutrition.ts';
@@ -291,7 +292,7 @@ export function applyTheme(animate = false) {
   document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => { m.removeAttribute('media'); m.content = dark ? '#050506' : '#f4f3f7'; });
 }
 /** La phrase sous le réglage du thème. */
-export const themeTxt = (t) => (t === 'dark' ? 'Toujours sombre' : t === 'light' ? 'Toujours clair' : 'Suit le réglage du téléphone');
+export const themeTxt = (t) => tr(t === 'dark' ? 'Toujours sombre' : t === 'light' ? 'Toujours clair' : 'Suit le réglage du téléphone');
 darkQuery?.addEventListener?.('change', () => applyTheme(true));
 
 export const IC = {

@@ -1,3 +1,4 @@
+import { tr } from './i18n.ts';
 import { AFTER, TABS, TAB_ORDER } from './consts.ts';
 import { ACTIONS_AMIS, addSessionPhoto, sumPhotoFeed, sumPhotoPick } from './amis.ts';
 import { CARDIO, CARDIO_LV, CARDIO_MODES, TRACKS, cardioPlan, cardioSplit, cardioTemplate, cdGo, cdPause, cdSkip, cdStop, clampStage, finishCardio, setTrack, stageLabel, stageMinutes, stageTxt, startStage, timelineHTML, tplDuration, tplReady, trackBlocks, trackOf } from './cardio.ts';
@@ -249,7 +250,7 @@ export function renderTabs() {
   const nav = $('#tabs');
   if (!nav.dataset.ready) {
     nav.innerHTML = '<span class="tab-ind" aria-hidden="true"></span>' + TABS.map(([id, label]) => `<button data-action="goto" data-tab="${id}">
-      ${ic(id === 'friends' ? 'users' : id)}<span>${label}</span></button>`).join('');
+      ${ic(id === 'friends' ? 'users' : id)}<span>${tr(label)}</span></button>`).join('');
     nav.dataset.ready = '1';
   }
   const i = TABS.findIndex(([id]) => id === UI.tab);
@@ -396,6 +397,11 @@ export const ACTIONS = {
   'ob-skip': () => { UI.obP = obDraft(); obFinish(true); toast('Programme de départ créé : tout se règle dans Profil'); },
   'ob-close': () => { UI.ob = 0; UI.obP = null; UI.obOpen = false; renderOnboard(); },
   // v0.10.1 · changer de thème ne redessine plus tout l'écran : le bouton choisi et la phrase dessous changent sur place
+  // v0.10.12 · langue : on redessine tout, barre d'onglets comprise
+  'lang-set': (b) => {
+    if ((S.settings.lang || 'fr') === b.dataset.l) return;
+    S.settings.lang = b.dataset.l === 'en' ? 'en' : 'fr'; save(); buzz(8); render();   // render() applique la langue et refait les onglets
+  },
   theme: (b) => {
     if (S.settings.theme === b.dataset.t) return;
     S.settings.theme = b.dataset.t; save(); applyTheme(true); buzz(8);
