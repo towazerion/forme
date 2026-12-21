@@ -70,18 +70,18 @@ export function obChoice(key, val, cur, html) { return `<button class="ob-choice
 /** v0.9.99 · Après une pesée : la moyenne sur 7 jours, pour qu'une pesée isolée ne fasse pas paniquer. */
 export function weighToast(d, before) {
   const a = avg7(d);
-  if (before == null || a == null || S.weights.filter((w) => w.date >= addDays(d, -6) && w.date <= d).length < 2) return 'Pesée enregistrée';
+  if (before == null || a == null || S.weights.filter((w) => w.date >= addDays(d, -6) && w.date <= d).length < 2) return tr('Pesée enregistrée');
   const dd = a - before, r1 = (v) => kg(Math.round(bwv(v) * 10) / 10);   // une décimale : 79,0 kg, pas 78,98
-  return `Pesée enregistrée · moyenne 7 jours : ${r1(a)}\u00a0${BU()}${Math.abs(dd) >= 0.05 ? ` (${dd > 0 ? '+' : '−'}${r1(Math.abs(dd))})` : ''}`;
+  return `${tr('Pesée enregistrée · moyenne 7 jours : {v}', { v: `${r1(a)}\u00a0${BU()}` })}${Math.abs(dd) >= 0.05 ? ` (${dd > 0 ? '+' : '−'}${r1(Math.abs(dd))})` : ''}`;
 }
 /** À la butée des calories : rappeler qu'on peut toujours régler ses calories à la main (Profil › Mon plan, sans limite). */
 export function manualHint(n) {
-  if (n.under) return 'Un médecin ou un diététicien te conseille autre chose ? Tes calories se règlent à la main dans Profil.';
-  if (n.red) return 'Ton médecin te conseille autre chose ? Tu peux régler tes calories à la main dans Profil.';
-  if (n.minor) return 'Un médecin ou un diététicien te conseille autre chose ? Tes calories se règlent à la main dans Profil.';
-  if (n.dir > 0) return 'Besoin de plus (métier physique, sport intense) ? Tu peux régler tes calories à la main dans Profil.';
-  return n.obese ? 'Accompagné par un médecin qui te conseille moins ? Tu peux régler tes calories à la main dans Profil.'
-    : 'Suivi par un médecin qui te conseille moins ? Tu peux régler tes calories à la main dans Profil.';
+  if (n.under) return tr('Un médecin ou un diététicien te conseille autre chose ? Tes calories se règlent à la main dans Profil.');
+  if (n.red) return tr('Ton médecin te conseille autre chose ? Tu peux régler tes calories à la main dans Profil.');
+  if (n.minor) return tr('Un médecin ou un diététicien te conseille autre chose ? Tes calories se règlent à la main dans Profil.');
+  if (n.dir > 0) return tr('Besoin de plus (métier physique, sport intense) ? Tu peux régler tes calories à la main dans Profil.');
+  return tr(n.obese ? 'Accompagné par un médecin qui te conseille moins ? Tu peux régler tes calories à la main dans Profil.'
+    : 'Suivi par un médecin qui te conseille moins ? Tu peux régler tes calories à la main dans Profil.');
 }
 export function obStepHTML(step, d) {
   if (step === 'hello') return `<div class="ob-hello"><div class="ob-lumi" data-lumi>${lumi('happy', 150, 'bob')}</div></div>
@@ -149,9 +149,9 @@ export function obStepHTML(step, d) {
   const bump = d.bump; d.bump = 0;
   const mamaOb = d.cycle === 'preg' || d.cycle === 'post';   // v0.9.90 : enceinte ou jeune maman : ni déficit ni objectif de perte affichés
   const limTxt = !n || n.zone === 'ok' ? '' : n.zone === 'max'
-    ? `<p class="ob-limit max">${ic('lock')}<span><b>Limite atteinte.</b> ${n.under ? `Ton poids est déjà ${n.minor ? 'dans la zone de ton âge' : 'bas pour ta taille'} : Forme ne propose pas de perte de poids. Construis plutôt du muscle, à calories stables ou en légère hausse.` : n.red ? `Pas de règles depuis plus de 3 mois : ça peut venir d'un manque d'énergie. Forme ne propose pas de déficit tant que c'est le cas, et t'invite à en parler à un médecin.` : n.minor ? `Avant 18 ans, Forme reste dans la zone conseillée : ton corps grandit encore et a besoin de cette énergie.` : n.dir < 0 ? `Forme ne descend pas sous ${n.lo.toLocaleString('fr-FR')} kcal par jour : ${n.obese ? 'perdre plus d\'environ 1 kg par semaine se fait avec un suivi médical.' : 'en dessous, tu perdrais surtout du muscle et de l\'énergie.'}` : `Forme ne va pas au-delà de ${n.hi.toLocaleString('fr-FR')} kcal par jour : au-delà, c'est surtout du gras.`}${n.capped ? ` À ce rythme, l'objectif ne sera pas atteint en ${d.months} mois : allonge la durée ou rapproche l'objectif.` : ''}
+    ? `<p class="ob-limit max">${ic('lock')}<span><b>${tr('Limite atteinte.')}</b> ${n.under ? tr(n.minor ? 'Ton poids est déjà dans la zone de ton âge : Forme ne propose pas de perte de poids. Construis plutôt du muscle, à calories stables ou en légère hausse.' : 'Ton poids est déjà bas pour ta taille : Forme ne propose pas de perte de poids. Construis plutôt du muscle, à calories stables ou en légère hausse.') : n.red ? tr('Pas de règles depuis plus de 3 mois : ça peut venir d\'un manque d\'énergie. Forme ne propose pas de déficit tant que c\'est le cas, et t\'invite à en parler à un médecin.') : n.minor ? tr('Avant 18 ans, Forme reste dans la zone conseillée : ton corps grandit encore et a besoin de cette énergie.') : n.dir < 0 ? tr(n.obese ? 'Forme ne descend pas sous {k} kcal par jour : perdre plus d\'environ 1 kg par semaine se fait avec un suivi médical.' : 'Forme ne descend pas sous {k} kcal par jour : en dessous, tu perdrais surtout du muscle et de l\'énergie.', { k: nf(n.lo) }) : tr('Forme ne va pas au-delà de {k} kcal par jour : au-delà, c\'est surtout du gras.', { k: nf(n.hi) })}${n.capped ? ` ${tr('À ce rythme, l\'objectif ne sera pas atteint en {m} mois : allonge la durée ou rapproche l\'objectif.', { m: d.months })}` : ''}
       <span class="ob-manual">${manualHint(n)}</span></span></p>`
-    : `<p class="ob-limit warn">${ic('info')}<span>${n.dir < 0 ? '<b>Déficit plus fort que conseillé.</b> Faim, fatigue et perte de muscle deviennent plus probables : à tenir sur une courte période.' : '<b>Surplus plus fort que conseillé.</b> Tu prendras davantage de gras avec le muscle.'}</span></p>`;
+    : `<p class="ob-limit warn">${ic('info')}<span>${n.dir < 0 ? `<b>${tr('Déficit plus fort que conseillé.')}</b> ${tr('Faim, fatigue et perte de muscle deviennent plus probables : à tenir sur une courte période.')}` : `<b>${tr('Surplus plus fort que conseillé.')}</b> ${tr('Tu prendras davantage de gras avec le muscle.')}`}</span></p>`;
   return `<div class="ob-plan">
     <div class="ob-sec"><div class="ob-lab">${tr('{n} séances par semaine', { n: tpls.length })} · ${esc(tr(EQUIPS[d.equip].name).toLowerCase())}</div>
       ${tpls.map((t, i) => (t.cardio ? `<button class="ob-tpl ${d.openTpl === i ? 'open' : ''}" data-action="ob-tpl" data-i="${i}" aria-expanded="${d.openTpl === i}"><span class="grow"><b>${esc(tr(t.name))}</b><small>${tr('cardio')} · ${stageLabel(t.cardio)} · ${tplDuration(t)} min</small></span><span class="mrow"><span class="cd-ic sm">${ic(CARDIO[trackOf(t.cardio.track).act].icon)}</span></span>${ic('chevR', 'chev')}</button>

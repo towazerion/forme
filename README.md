@@ -232,6 +232,7 @@ Tout marche **sans compte ni serveur**. Ce qui s'échange tient dans un lien (ou
 - **Carte profil en anglais (v0.10.28)** : en anglais : la carte profil à partager (image), le titre du bilan du mois et les textes de partage.
 - **Cartes à partager en anglais (v0.10.29)** : en anglais : cartes de séance, de défi, de série et du bilan du mois, options de partage, lien d'invitation ; noms des groupes du dos.
 - **Cycle et grossesse en anglais (v0.10.30)** : en anglais : suivi du cycle, conseils et alertes santé, grossesse et après la naissance, blocs d'entraînement.
+- **Limites de calories en anglais (v0.10.31)** : en anglais : les limites de calories de la présentation (déficit, surplus, moins de 18 ans, sans règles) et le message de pesée.
 - **Défis** : modèles en tuiles (séances du mois, duel, cardio, en équipe). **Duel de la semaine** à deux, chacun en % de son propre programme (100 % au plus) : on peut gagner quel que soit son niveau.
 - **Pas au top aujourd'hui ?** (v0.9.29) : depuis la carte de la séance, trois touches (énergie, sommeil, courbatures) et l'app conseille la séance normale, la version douce (une série de moins), la séance courte (les 3 exercices principaux) ou le repos et une marche douce. « Malade ou blessé ? » donne des repères prudents et met le rang en pause. Les réponses ne sont ni enregistrées ni partagées.
 - **Reprise après une coupure** (v0.9.29) : 10 jours ou plus sans muscu, la première séance repart à 90 % des charges (80 % et une série de moins après 3 semaines, 70 % après 6), puis remonte de 15 points si ça passe.
