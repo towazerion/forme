@@ -127,7 +127,7 @@ VIEWS.settings = () => {
       ${t.cardio ? `<span class="mrow"><span class="cd-ic sm">${ic(CARDIO[trackOf(t.cardio.track).act].icon)}</span></span>` : `<span class="mrow">${[...new Set<any>(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))].map((g) => muscleBadge(g, 22)).join('')}</span>`}</span>${ic('chevR', 'chev')}</button>`).join('')}
     ${UI.progOpen ? `<button class="plain block" data-action="t-add" style="margin-top:8px">+ ${tr('Nouvelle séance')}</button>` : ''}
   </div>
-  ${S.settings.advanced ? `<div class="card list period-card"><button class="plan-head prog-head" data-action="period-open"><span class="prog-ic pz-ic">${ic('activity')}</span><span class="grow"><b>Cycle de progression</b><small>${periodAt() ? `Semaine ${periodAt().wi + 1} sur ${periodAt().len} · bloc ${PZ_PHASES[periodAt().ph].n}` : periodDone() ? 'Terminé : vois ton bilan' : S.settings.period ? `Démarre le ${fmtDate(S.settings.period.start, { weekday: 'long', day: 'numeric', month: 'long' })}` : '8 ou 12 semaines par blocs, pour les confirmés'}</small></span>${ic('chevR', 'chev')}</button></div>` : ''}
+  ${S.settings.advanced ? `<div class="card list period-card"><button class="plan-head prog-head" data-action="period-open"><span class="prog-ic pz-ic">${ic('activity')}</span><span class="grow"><b>${tr('Cycle de progression')}</b><small>${periodAt() ? `${tr('Semaine {w} sur {n}', { w: periodAt().wi + 1, n: periodAt().len })} · ${tr('bloc {b}', { b: tr(PZ_PHASES[periodAt().ph].n) })}` : periodDone() ? tr('Terminé : vois ton bilan') : S.settings.period ? tr('Démarre le {d}', { d: fmtDate(S.settings.period.start, { weekday: 'long', day: 'numeric', month: 'long' }) }) : tr('8 ou 12 semaines par blocs, pour les confirmés')}</small></span>${ic('chevR', 'chev')}</button></div>` : ''}
   <div class="section-label">${tr('Mon plan')}</div>
   ${planCard}
   <div class="section-label">${tr('Réglages')}</div>
@@ -169,10 +169,10 @@ export function dataHTML(inAccount = false) {
   const here = ['La séance en cours, jusqu\'à ce que tu la valides', ...(bl ? ['Repas, pesées et mensurations (ton choix, ci-dessous)'] : [])];
   if (S.care?.zones?.length || S.care?.sick) here.push('Blessure ou maladie notée (donnée de santé)');
   if (cy && !ok) here.push(inAccount ? 'Ton cycle : « Sauvegarder mon cycle » est coupé, plus haut' : 'Ton cycle : tu n\'as pas accepté de le sauvegarder (Compte et données)');
-  const li = (xs) => `<ul class="data-list">${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
-  return `${inAccount ? '' : `<p class="small muted" style="margin-bottom:12px">Tes données vivent sur ton compte. Ce téléphone en garde une copie pour s'ouvrir tout de suite et marcher sans réseau ; chaque appareil connecté voit les mêmes données.</p>`}
-    <div class="data-where"><b>Sur ton compte</b>${li(online)}<b>Seulement sur ce téléphone</b>${li(here)}</div>
-    <label class="switch-row" style="margin-top:6px"><span><b>Garder poids, mensurations et repas sur ce téléphone</b><small>${bl ? 'Ils ne partent plus en ligne : seul un fichier exporté les garde si tu changes de téléphone.' : 'Ce sont des données de santé : coche pour qu\'elles ne quittent plus ce téléphone.'}</small></span><input type="checkbox" class="switch" data-action="body-local" ${bl ? 'checked' : ''}></label>
+  const li = (xs) => `<ul class="data-list">${xs.map((x) => `<li>${esc(tr(x))}</li>`).join('')}</ul>`;
+  return `${inAccount ? '' : `<p class="small muted" style="margin-bottom:12px">${tr('Tes données vivent sur ton compte. Ce téléphone en garde une copie pour s\'ouvrir tout de suite et marcher sans réseau ; chaque appareil connecté voit les mêmes données.')}</p>`}
+    <div class="data-where"><b>${tr('Sur ton compte')}</b>${li(online)}<b>${tr('Seulement sur ce téléphone')}</b>${li(here)}</div>
+    <label class="switch-row" style="margin-top:6px"><span><b>${tr('Garder poids, mensurations et repas sur ce téléphone')}</b><small>${tr(bl ? 'Ils ne partent plus en ligne : seul un fichier exporté les garde si tu changes de téléphone.' : 'Ce sont des données de santé : coche pour qu\'elles ne quittent plus ce téléphone.')}</small></span><input type="checkbox" class="switch" data-action="body-local" ${bl ? 'checked' : ''}></label>
     ${inAccount ? '' : syncLine()}${file}`;
 }
 
@@ -196,21 +196,21 @@ export function remindIcs(cfg, link = '', now = new Date()) {
   };
   const weigh = cfg.weigh === 'daily' ? [0, 1, 2, 3, 4, 5, 6] : cfg.weigh === 'weekly' ? [1] : [];
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Forme//Rappels//FR', 'CALSCALE:GREGORIAN',
-    ...event('seance', 'Séance Forme', 'Ta séance est prête : ouvre Forme.', cfg.days, cfg.time, 60),
-    ...event('pesee', 'Pesée du matin', 'À jeun. Note ton poids dans Forme.', weigh, '07:30', 5),
+    ...event('seance', tr('Séance Forme'), tr('Ta séance est prête : ouvre Forme.'), cfg.days, cfg.time, 60),
+    ...event('pesee', tr('Pesée du matin'), tr('À jeun. Note ton poids dans Forme.'), weigh, '07:30', 5),
     'END:VCALENDAR'].join('\r\n') + '\r\n';
 }
 export function downloadReminders() {
   const cfg = remindCfg();
-  if (!cfg.days.length && !cfg.weigh) { toast('Choisis au moins un jour'); return; }
+  if (!cfg.days.length && !cfg.weigh) { toast(tr('Choisis au moins un jour')); return; }
   const blob = new Blob([remindIcs(cfg, appUrl())], { type: 'text/calendar' }), a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = 'forme-rappels.ics'; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  toast('Ouvre le fichier : ton agenda ajoute les rappels');
+  toast(tr('Ouvre le fichier : ton agenda ajoute les rappels'));
 }
 
 /** Résumé d'un exercice du programme : « 3 × 6-10 reps · 50 kg · repos 120 s ». */
-export const xSummary = (x) => `${x.sets} × ${x.min === x.max ? x.reps : `${x.min}-${x.max}`} reps${x.w ? ` · ${x.bw ? `${x.w > 0 ? '+' : '−'}${kg(Math.abs(x.w))}` : kg(x.w)} ${U()}` : ''} · repos ${x.rest} s${x.prog && S.settings.advanced ? ` · ${x.prog === 'linear' ? 'linéaire' : 'manuelle'}` : ''}${x.ss && S.settings.advanced ? ' · enchaîné au suivant' : ''}`;
+export const xSummary = (x) => `${x.sets} × ${x.min === x.max ? x.reps : `${x.min}-${x.max}`} reps${x.w ? ` · ${x.bw ? `${x.w > 0 ? '+' : '−'}${kg(Math.abs(x.w))}` : kg(x.w)} ${U()}` : ''} · ${tr('repos {n} s', { n: x.rest })}${x.prog && S.settings.advanced ? ` · ${tr(x.prog === 'linear' ? 'linéaire' : 'manuelle')}` : ''}${x.ss && S.settings.advanced ? ` · ${tr('enchaîné au suivant')}` : ''}`;
 /* Édition d'une séance : chaque exercice tient sur une ligne (nom + résumé) ; on le touche pour le déplier et le régler. */
 export function editTplView(t) {
   if (!t) { UI.editTpl = null; return VIEWS.settings(); }
@@ -218,34 +218,34 @@ export function editTplView(t) {
   const f = (x, k, label, attrs = 'type="number" inputmode="decimal"') => `<label class="field"><span>${label}</span><input ${attrs} value="${esc(x[k] ?? '')}" data-xid="${esc(x.id)}" data-xf="${k}"></label>`;
   const n = t.exercises.length;
   return `
-  <button class="plain" data-action="edit-tpl" data-id="" style="margin:0 0 10px 0">${ic('chevL')}Profil</button>
+  <button class="plain" data-action="edit-tpl" data-id="" style="margin:0 0 10px 0">${ic('chevL')}${tr('Profil')}</button>
   <div class="card">
-    <label class="field"><span>Nom de la séance</span><input value="${esc(t.name)}" data-tid="${t.id}" data-tf="name"></label>
-    <label class="switch-row" style="margin-top:8px"><span><b>Dans la rotation</b><small>Proposée à son tour sur l'accueil</small></span><input type="checkbox" class="switch" data-tid="${t.id}" data-tf="rotation" ${t.rotation ? 'checked' : ''}></label>
+    <label class="field"><span>${tr('Nom de la séance')}</span><input value="${esc(t.name)}" data-tid="${t.id}" data-tf="name"></label>
+    <label class="switch-row" style="margin-top:8px"><span><b>${tr('Dans la rotation')}</b><small>${tr('Proposée à son tour sur l\'accueil')}</small></span><input type="checkbox" class="switch" data-tid="${t.id}" data-tf="rotation" ${t.rotation ? 'checked' : ''}></label>
   </div>
-  ${n ? `<div class="section-label">${n} exercice${n > 1 ? 's' : ''} · touche pour régler</div>` : ''}
+  ${n ? `<div class="section-label">${tr(pl(n) ? '{n} exercices' : '{n} exercice', { n })} · ${tr('touche pour régler')}</div>` : ''}
   ${t.exercises.map((x, i) => { const open = UI.openX === x.id; return `<div class="card xcard ${open ? 'open' : ''}">
     <button class="xhead" data-action="x-open" data-id="${x.id}" aria-expanded="${open}">${muscleBadge(groupOf(x.name), 36)}<span class="grow"><b>${esc(tr(x.name))}</b><br><span class="small muted">${xSummary(x)}</span></span>${ic('chevR', 'chev')}</button>
     ${open ? `<div class="xbody">
-      <label class="field"><span>Nom</span><input value="${esc(x.name)}" data-xid="${x.id}" data-xf="name" style="font-weight:650"></label>
-      <div class="grid3" style="margin-top:10px">${f(x, 'sets', 'Séries', 'type="number" inputmode="numeric"')}${f(x, 'w', x.bw ? `Lest / aide (${U()})` : `Charge (${U()})`, x.bw ? 'type="text" inputmode="text" placeholder="0"' : undefined)}${f(x, 'inc', `Palier (${U()})`)}
-        ${f(x, 'min', 'Reps min', 'type="number" inputmode="numeric"')}${f(x, 'reps', 'Reps visées', 'type="number" inputmode="numeric"')}${f(x, 'max', 'Reps max', 'type="number" inputmode="numeric"')}
-        ${f(x, 'rest', 'Repos (s)', 'type="number" inputmode="numeric"')}</div>
-      <input style="margin-top:10px" value="${esc(x.note)}" placeholder="Note (optionnelle)" data-xid="${x.id}" data-xf="note" aria-label="Note">
-      ${S.settings.advanced ? `<div class="x-prog"><span class="small muted">Progression</span><div class="seg">${[['auto', 'Auto'], ['linear', 'Linéaire'], ['manual', 'Manuelle']].map(([v, l]) => `<button class="${(x.prog || 'auto') === v ? 'on' : ''}" data-action="x-prog" data-id="${x.id}" data-v="${v}">${l}</button>`).join('')}</div>
-        <p class="small muted">${{ auto: 'Une rep de plus à chaque réussite, la charge monte en haut de fourchette.', linear: 'La charge monte d\'un palier à chaque réussite, les reps restent.', manual: 'L\'app ne change rien : tu règles charge et reps toi-même.' }[x.prog || 'auto']}</p>
-        <span class="small muted" style="display:block;margin-top:12px">Technique</span><div class="seg n5">${[['none', 'Aucune'], ...Object.entries(TECHS).map(([k, v]) => [k, v[0]])].map(([v, l]) => `<button class="${(x.tech || 'none') === v ? 'on' : ''}" data-action="x-tech" data-id="${x.id}" data-v="${v}">${l}</button>`).join('')}</div>
-        ${x.tech ? `<p class="small muted">${TECHS[x.tech][2]}</p>` : ''}
-        <button class="x-ss ${uniOf(x) ? 'on' : ''}" data-action="x-uni" data-id="${x.id}" aria-pressed="${uniOf(x)}"><span class="grow"><b>Un côté à la fois</b><small>reps notées à gauche et à droite, écart suivi</small></span><i class="x-ss-sw"></i></button>
-        ${i < n - 1 ? `<button class="x-ss ${x.ss ? 'on' : ''}" data-action="x-ss" data-id="${x.id}" aria-pressed="${!!x.ss}"><span class="grow"><b>Enchaîner avec le suivant</b><small>${esc(t.exercises[i + 1].name)} sans repos · superset à 2, circuit à 3 ou plus</small></span><i class="x-ss-sw"></i></button>` : ''}</div>` : ''}
-      <div class="xacts"><button class="plain with-ic" data-action="x-up" data-i="${i}" ${i ? '' : 'disabled'}>${ic('up')}Monter</button>
-        <button class="plain with-ic" data-action="x-down" data-i="${i}" ${i < n - 1 ? '' : 'disabled'}>${ic('up', 'flip')}Descendre</button>
-        <button class="plain danger-text" data-action="x-del" data-i="${i}">Retirer</button></div>
-      <button class="plain block with-ic x-fiche" data-action="ex-sheet" data-name="${esc(x.name)}">${ic('progress')}Fiche : records, courbe, réglages</button>
+      <label class="field"><span>${tr('Nom')}</span><input value="${esc(x.name)}" data-xid="${x.id}" data-xf="name" style="font-weight:650"></label>
+      <div class="grid3" style="margin-top:10px">${f(x, 'sets', tr('Séries'), 'type="number" inputmode="numeric"')}${f(x, 'w', `${tr(x.bw ? 'Lest / aide' : 'Charge')} (${U()})`, x.bw ? 'type="text" inputmode="text" placeholder="0"' : undefined)}${f(x, 'inc', `${tr('Palier')} (${U()})`)}
+        ${f(x, 'min', tr('Reps min'), 'type="number" inputmode="numeric"')}${f(x, 'reps', tr('Reps visées'), 'type="number" inputmode="numeric"')}${f(x, 'max', tr('Reps max'), 'type="number" inputmode="numeric"')}
+        ${f(x, 'rest', tr('Repos (s)'), 'type="number" inputmode="numeric"')}</div>
+      <input style="margin-top:10px" value="${esc(x.note)}" placeholder="${tr('Note (optionnelle)')}" data-xid="${x.id}" data-xf="note" aria-label="${tr('Note')}">
+      ${S.settings.advanced ? `<div class="x-prog"><span class="small muted">${tr('Progression')}</span><div class="seg">${[['auto', 'Auto'], ['linear', 'Linéaire'], ['manual', 'Manuelle']].map(([v, l]) => `<button class="${(x.prog || 'auto') === v ? 'on' : ''}" data-action="x-prog" data-id="${x.id}" data-v="${v}">${tr(l)}</button>`).join('')}</div>
+        <p class="small muted">${tr({ auto: 'Une rep de plus à chaque réussite, la charge monte en haut de fourchette.', linear: 'La charge monte d\'un palier à chaque réussite, les reps restent.', manual: 'L\'app ne change rien : tu règles charge et reps toi-même.' }[x.prog || 'auto'])}</p>
+        <span class="small muted" style="display:block;margin-top:12px">${tr('Technique')}</span><div class="seg n5">${[['none', 'Aucune'], ...Object.entries(TECHS).map(([k, v]) => [k, v[0]])].map(([v, l]) => `<button class="${(x.tech || 'none') === v ? 'on' : ''}" data-action="x-tech" data-id="${x.id}" data-v="${v}">${tr(l)}</button>`).join('')}</div>
+        ${x.tech ? `<p class="small muted">${tr(TECHS[x.tech][2])}</p>` : ''}
+        <button class="x-ss ${uniOf(x) ? 'on' : ''}" data-action="x-uni" data-id="${x.id}" aria-pressed="${uniOf(x)}"><span class="grow"><b>${tr('Un côté à la fois')}</b><small>${tr('reps notées à gauche et à droite, écart suivi')}</small></span><i class="x-ss-sw"></i></button>
+        ${i < n - 1 ? `<button class="x-ss ${x.ss ? 'on' : ''}" data-action="x-ss" data-id="${x.id}" aria-pressed="${!!x.ss}"><span class="grow"><b>${tr('Enchaîner avec le suivant')}</b><small>${tr('{x} sans repos · superset à 2, circuit à 3 ou plus', { x: esc(tr(t.exercises[i + 1].name)) })}</small></span><i class="x-ss-sw"></i></button>` : ''}</div>` : ''}
+      <div class="xacts"><button class="plain with-ic" data-action="x-up" data-i="${i}" ${i ? '' : 'disabled'}>${ic('up')}${tr('Monter')}</button>
+        <button class="plain with-ic" data-action="x-down" data-i="${i}" ${i < n - 1 ? '' : 'disabled'}>${ic('up', 'flip')}${tr('Descendre')}</button>
+        <button class="plain danger-text" data-action="x-del" data-i="${i}">${tr('Retirer')}</button></div>
+      <button class="plain block with-ic x-fiche" data-action="ex-sheet" data-name="${esc(x.name)}">${ic('progress')}${tr('Fiche : records, courbe, réglages')}</button>
     </div>` : ''}
   </div>`; }).join('')}
-  <button class="primary block big with-ic" data-action="x-add">${ic('plus')}Ajouter un exercice</button>
-  <button class="block danger" style="margin-top:10px" data-action="t-del">Supprimer cette séance</button>`;
+  <button class="primary block big with-ic" data-action="x-add">${ic('plus')}${tr('Ajouter un exercice')}</button>
+  <button class="block danger" style="margin-top:10px" data-action="t-del">${tr('Supprimer cette séance')}</button>`;
 }
 
 /** v0.9.58 · vers le niveau d'entraînement suivant : les critères, cochés au fur et à mesure. */

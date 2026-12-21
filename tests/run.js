@@ -3556,6 +3556,18 @@ test('Séries par muscle : moyenne par semaine sur 4 ou 12 semaines (v0.10.42)',
     T.UI.mvSpan = 7; expect(/Moyenne par semaine/.test(T.muscleVolumeCard()), false);
   } finally { T.S.sessions = was; T.UI.mvSpan = undefined; }
 });
+test('Édition d\'une séance et données du compte en anglais (v0.10.43)', () => {
+  const x = { sets: 3, min: 8, max: 12, reps: 10, w: 40, rest: 90, prog: 'linear', ss: true };
+  const adv = T.S.settings.advanced; T.S.settings.advanced = true;
+  try {
+    expect(T.xSummary(x).includes('repos 90 s · linéaire · enchaîné au suivant'), true);
+    T.setLang('en');
+    expect(T.xSummary(x).includes('rest 90 s · linear · linked to the next'), true);
+    const t = T.S.templates.find((t) => !t.cardio && t.exercises.length);
+    const html = T.editTplView(t);
+    expect([/Workout name/.test(html), /Add an exercise/.test(html), /Delete this workout/.test(html), /Nom de la séance|Ajouter un exercice/.test(html)], [true, true, true, false]);
+  } finally { T.setLang('fr'); T.S.settings.advanced = adv; }
+});
 test('export CSV : une ligne par série, cardio et pesées, au format français', () => {
   T.S.sessions = [mkS(day(2), [{ name: 'Squat barre', sets: 2, reps: 5, w: 82.5, outcome: 'done' }, { name: 'Curl barre EZ', sets: 3, reps: 10, w: 20, outcome: 'skip' }]),
     { id: 'c', name: 'Course; facile', date: day(1), cardio: { track: 'run' }, duration: 1800, results: [] }];
