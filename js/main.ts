@@ -921,7 +921,7 @@ export const ACTIONS = {
     S.settings.bodyLocal = on; save(); buzz(8); render(); toast(tr(on ? 'Poids, mensurations et repas : seulement sur ce téléphone' : 'Poids, mensurations et repas : de nouveau sauvegardés'));
   },
   'export-csv': async () => {   // v0.9.73 : séances (une ligne par série) et pesées, pour un tableur
-    const name = `forme-seances-${dk()}.csv`, blob = new Blob([csvExport()], { type: 'text/csv;charset=utf-8' }), file = new File([blob], name, { type: 'text/csv' });
+    const name = `forme-${getLang() === 'en' ? 'workouts' : 'seances'}-${dk()}.csv`, blob = new Blob([csvExport()], { type: 'text/csv;charset=utf-8' }), file = new File([blob], name, { type: 'text/csv' });
     try {
       if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: tr('Séances Forme') });
       else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }

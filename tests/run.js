@@ -3618,6 +3618,16 @@ test('export CSV (v0.10.9) : repas, bilan du jour, sports et mensurations', () =
   expect(rows[4], `mensuration;${day(1)};;Taille;;;;;;;;;;;82,5 cm`);
   T.S.meals = {}; T.S.activities = {}; T.S.measures = [];
 });
+test('export CSV en anglais (v0.10.55) : virgules, point décimal, en-têtes et noms traduits', () => {
+  T.S.sessions = [mkS(day(2), [{ name: 'Squat barre', sets: 1, reps: 5, w: 82.5, outcome: 'done' }])];
+  T.S.weights = [{ date: day(1), kg: 71.4 }];
+  T.setLang('en');
+  const rows = T.csvExport().replace(/^\ufeff/, '').trim().split('\r\n');
+  T.setLang('fr');
+  expect(rows[0].startsWith('type,date,workout,name,muscle,set,reps,load,unit,result'), true);
+  expect(rows[1], `set,${day(2)},Push,Barbell squat,Quads,1,5,82.5,kg,done,,,,,`);
+  expect(rows[2], `weigh-in,${day(1)},,,,,,,,,,71.4,,,`);
+});
 test('santé : poids, mensurations et repas gardés sur le téléphone si choisi', () => {
   const d = { settings: { bodyLocal: true, healthCloud: true }, weights: [1], measures: [1], meals: { a: 1 }, sessions: [], cycle: {} };
   const out = T.sendable(d);

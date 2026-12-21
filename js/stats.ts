@@ -1,4 +1,4 @@
-import { LOC, nf, pl, tr } from './i18n.ts';
+import { LOC, getLang, nf, pl, tr } from './i18n.ts';
 import { WHO_MIN } from './consts.ts';
 import { bestHeartWeek } from './cardio.ts';
 import { cloudCache } from './cloud.ts';
@@ -144,30 +144,34 @@ export function muscleVolumeCard() {
    Une ligne par série (séries notées quand elles existent), une par séance de cardio et une par pesée.
    Séparateur « ; » et virgule décimale : le fichier s'ouvre tel quel dans Excel ou LibreOffice en français. */
 export function csvExport() {
-  const cell = (v) => { const t = v == null ? '' : typeof v === 'number' ? String(Math.round(v * 100) / 100).replace('.', ',') : String(v); return /[;"\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
-  const res = { done: 'réussi', easy: 'facile', fail: 'raté', skip: 'passé' }, u = U();
+  // v0.10.55 : en anglais, fichier au format des tableurs anglais (virgule entre colonnes, point décimal), en-têtes et noms traduits
+  const en = getLang() === 'en', SEP = en ? ',' : ';', dec = (x) => (en ? String(x) : String(x).replace('.', ','));
+  const T = (x) => (en && typeof x === 'string' && x ? tr(x) : x);
+  const cell = (v) => { const t = v == null ? '' : typeof v === 'number' ? dec(Math.round(v * 100) / 100) : String(v); return (en ? /[,"\n\r]/ : /[;"\n\r]/).test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+  const res = en ? { done: 'done', easy: 'easy', fail: 'missed', skip: 'skipped' } : { done: 'réussi', easy: 'facile', fail: 'raté', skip: 'passé' }, u = U();
+  const K = en ? { cardio: 'cardio', set: 'set', weigh: 'weigh-in', meal: 'meal', sport: 'activity', day: 'day', meas: 'measurement' } : { cardio: 'cardio', set: 'série', weigh: 'pesée', meal: 'repas', sport: 'sport', day: 'jour', meas: 'mensuration' };
   // v0.10.9 : + repas, bilan calories du jour, sports en plus et mensurations (3 colonnes de plus : kcal, protéines, détail)
-  const rows: any[][] = [['type', 'date', 'séance', 'nom', 'muscle', 'série', 'reps', 'charge', 'unité', 'résultat', 'durée (min)', 'poids (kg)', 'kcal', 'protéines (g)', 'détail']];
+  const rows: any[][] = [en ? ['type', 'date', 'workout', 'name', 'muscle', 'set', 'reps', 'load', 'unit', 'result', 'duration (min)', 'body weight (kg)', 'kcal', 'protein (g)', 'detail'] : ['type', 'date', 'séance', 'nom', 'muscle', 'série', 'reps', 'charge', 'unité', 'résultat', 'durée (min)', 'poids (kg)', 'kcal', 'protéines (g)', 'détail']];
   for (const s of [...S.sessions].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))) {
-    if (s.cardio) { rows.push(['cardio', s.date, s.name, '', '', '', '', '', '', '', Math.round((s.duration || 0) / 60), '']); continue; }
+    if (s.cardio) { rows.push([K.cardio, s.date, T(s.name), '', '', '', '', '', '', '', Math.round((s.duration || 0) / 60), '']); continue; }
     for (const r of s.results || []) {
       if (!r.outcome || r.outcome === 'skip') continue;
       const g = groupOf(r.name) || '', sets = r.log?.length ? r.log.map((l) => ({ reps: l.l != null ? Math.min(l.l, l.r) : l.reps, w: l.w ?? r.w })) : Array.from({ length: r.sets || 0 }, () => ({ reps: repsOf(r), w: r.w }));
-      sets.forEach((x, i) => rows.push(['série', s.date, s.name, r.name, g, i + 1, x.reps, x.w ?? '', x.w != null ? u : '', res[r.outcome] || r.outcome, '', '']));
+      sets.forEach((x, i) => rows.push([K.set, s.date, T(s.name), T(r.name), T(g), i + 1, x.reps, x.w ?? '', x.w != null ? u : '', res[r.outcome] || r.outcome, '', '']));
     }
   }
-  for (const w of [...S.weights].sort((a, b) => (a.date < b.date ? -1 : 1))) rows.push(['pesée', w.date, '', '', '', '', '', '', '', '', '', w.kg]);
-  const ST = { ok: 'atteint', mid: 'presque', no: 'non' }, days = [...new Set([...Object.keys(S.meals || {}), ...Object.keys(S.food || {}), ...Object.keys(S.activities || {})])].sort();
+  for (const w of [...S.weights].sort((a, b) => (a.date < b.date ? -1 : 1))) rows.push([K.weigh, w.date, '', '', '', '', '', '', '', '', '', w.kg]);
+  const ST = en ? { ok: 'reached', mid: 'almost', no: 'no' } : { ok: 'atteint', mid: 'presque', no: 'non' }, days = [...new Set([...Object.keys(S.meals || {}), ...Object.keys(S.food || {}), ...Object.keys(S.activities || {})])].sort();
   for (const d of days) {
-    for (const m of mealsOf(d)) rows.push(['repas', d, '', m.name, '', '', '', '', '', '', '', '', m.kcal, m.p, [m.slot, m.g ? `${String(m.g).replace('.', ',')} ${m.u || 'g'}` : m.q && m.q !== 1 ? `× ${String(m.q).replace('.', ',')}` : ''].filter(Boolean).join(' · ')]);
-    for (const a of actsOf(d)) rows.push(['sport', d, '', a.name, '', '', '', '', '', '', a.min || '', '', a.kcal, '', '']);
+    for (const m of mealsOf(d)) rows.push([K.meal, d, '', T(m.name), '', '', '', '', '', '', '', '', m.kcal, m.p, [T(m.slot), m.g ? `${dec(m.g)} ${m.u || 'g'}` : m.q && m.q !== 1 ? `× ${dec(m.q)}` : ''].filter(Boolean).join(' · ')]);
+    for (const a of actsOf(d)) rows.push([K.sport, d, '', T(a.name), '', '', '', '', '', '', a.min || '', '', a.kcal, '', '']);
     const st = foodStatus(d);
-    if (st || mealsOf(d).length) rows.push(['jour', d, '', 'calories du jour', '', '', '', '', '', ST[st] || '', '', '', kcalOf(d), protOf(d), `objectif ${kcalGoalOf(d)} kcal`]);
+    if (st || mealsOf(d).length) rows.push([K.day, d, '', en ? 'daily calories' : 'calories du jour', '', '', '', '', '', ST[st] || '', '', '', kcalOf(d), protOf(d), en ? `goal ${kcalGoalOf(d)} kcal` : `objectif ${kcalGoalOf(d)} kcal`]);
   }
   for (const m of [...(S.measures || [])].sort((a, b) => (a.date < b.date ? -1 : 1)))
-    for (const [k, l] of MEASURES) if (m[k] != null) rows.push(['mensuration', m.date, '', l, '', '', '', '', '', '', '', '', '', '', `${String(m[k]).replace('.', ',')} cm`]);
+    for (const [k, l] of MEASURES) if (m[k] != null) rows.push([K.meas, m.date, '', T(l), '', '', '', '', '', '', '', '', '', '', `${dec(m[k])} cm`]);
   const n = rows[0].length;   // chaque ligne a toutes les colonnes (un tableur aligne mieux)
-  return '\ufeff' + rows.map((r) => [...r, ...Array(Math.max(0, n - r.length)).fill('')].map(cell).join(';')).join('\r\n') + '\r\n';
+  return '\ufeff' + rows.map((r) => [...r, ...Array(Math.max(0, n - r.length)).fill('')].map(cell).join(SEP)).join('\r\n') + '\r\n';
 }
 
 /* ---------- Calendrier d'activité (style « contributions ») ---------- */
