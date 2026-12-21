@@ -1256,9 +1256,11 @@ export function boot() {
   renderOnboard();
   if (RESTORED) { save(); toast(tr('Données récupérées depuis la copie de secours')); }
   // Lien de défi ou de résumé d'un ami : à l'ouverture, ou quand l'app est déjà ouverte
-  incomingFromUrl();
+  // v0.10.99 · l'écran du compte est dessiné avant la lecture du lien : on le redessine pour annoncer le défi, la séance ou le programme reçus
+  const linkIn = () => { incomingFromUrl(); if (UI.pendingLink && $('#gate')) renderGate(); };
+  linkIn();
   shortcutFromUrl();
-  window.addEventListener('hashchange', incomingFromUrl);
+  window.addEventListener('hashchange', linkIn);
   if (S.active) { keepAwake(true); restoreRest(); }
   loadPhotos().then(() => { if (PHOTOS.length && UI.tab === 'progress' && !S.active) render(); });
   // Demande au navigateur de ne pas effacer les données de l'app pour faire de la place.

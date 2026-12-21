@@ -3550,6 +3550,18 @@ test('« Annuler » après un programme reçu : séances ajoutées retirées, ro
     expect(JSON.stringify(T.S.templates), before);
   } finally { T.S.templates = keep; }
 });
+test('écran d\'accueil : un programme reçu avant la présentation est annoncé (v0.10.99)', () => {
+  const keep = T.UI.pendingLink;
+  try {
+    T.UI.pendingLink = T.programLink([{ name: 'Haut', rotation: true, exercises: [{ name: 'Squat', sets: 3, min: 8, max: 12, rest: 90 }] }, { name: 'Bas', rotation: true, exercises: [{ name: 'Squat', sets: 3, min: 8, max: 12, rest: 90 }] }]);
+    const k = T.inviteKey();
+    expect([k.kind, k.P.program, T.invitePreviewName()], ['t', true, '']);
+    const h = T.invitePreviewHTML();
+    expect([h.includes('Un programme pour toi'), h.includes('Haut · Bas')], [true, true]);
+    T.UI.pendingLink = '#t=abcdefghij';
+    expect(T.inviteKey(), null);
+  } finally { T.UI.pendingLink = keep; }
+});
 test('courbes : phrase lue par TalkBack (titre, première et dernière valeur, dates) (v0.10.90)', () => {
   const o = { title: 'Poids', unit: 'kg', labels: ['1/12', '8/12', '15/12'], series: [{ data: [80, 80, 80] }, { data: [null, 79.44, 78.96] }] };
   expect(T.chartLabel(o), 'Poids\u00a0: 79,4\u00a0kg le 8/12, 79\u00a0kg le 15/12');

@@ -13,7 +13,7 @@ import { avOf, heroHTML, monthYear, showcaseHTML, syncProfile } from './profile.
 import { PDB, setPhotos } from './progress.ts';
 import { friendFollowHTML, isPubEvent, modLineHTML, myPub, pubCheer, pubForMe, pubOn, pubSettingsHTML, refreshFollowBtn, reportItem } from './public.ts';
 import { PAGES, canRerender, render } from './render.ts';
-import { CH_TYPES, activeDuel, addChallenge, appUrl, chGoal, chName, chPeriodTxt, chVal, challengeState, cleanStr, isDay, myName, openShareLink, parseChallenge, readLink, social } from './social.ts';
+import { CH_TYPES, activeDuel, addChallenge, appUrl, chGoal, chName, chPeriodTxt, chVal, challengeState, cleanStr, isDay, myName, openShareLink, parseChallenge, parseTemplate, readLink, social } from './social.ts';
 import { BACKUP_MAX, backupNow, backupShare, backupSoon, clearBase, forgetVault, hasSecret, healthOk, healthToAsk, moTxt, phoneIsEmpty, photoSync, restoreBackup, setOnSynced, slimMeals, syncAfterSignIn, unlockVault } from './sync.ts';
 import { buzz, closeSheet, ic, openChoices, showSheet, toast } from './ui.ts';
 
@@ -321,6 +321,7 @@ export function inviteKey() {
   if (o.clubInvite) return { kind: 'c', code: o.clubInvite, by: o.clubInviter || '' };
   if (o.invite) return { kind: 'f', code: o.invite, by: '' };
   const L = UI.pendingLink ? readLink(UI.pendingLink) : null;
+  if (L?.kind === 't') { const T = parseTemplate(L.data); return T ? { kind: 't', P: T } : null; }   // v0.10.99 · séance ou programme reçus
   const P = L?.kind === 'd' ? parseChallenge(L.data) : null;
   return P ? { kind: 'd', P } : null;
 }
@@ -329,6 +330,7 @@ export function invitePreviewName() {
   const k: any = inviteKey();
   if (!k) return null;
   if (k.kind === 'd') return k.P.peer?.n || '';
+  if (k.kind === 't') return '';
   const P = UI.invPrev;
   return P?.key === `${k.kind}:${k.code}:${k.by}` ? (k.kind === 'f' ? P.r?.name : P.by?.name) || '' : '';
 }
@@ -341,6 +343,10 @@ export function invitePreviewHTML() {
     const { c, peer } = k.P;
     return box(peer ? avatar(`p-${peer.pid}`, peer.n) : `<span class="inv-ic">${ic('flag')}</span>`, peer ? tr('{x} te lance un défi', { x: esc(peer.n) }) : tr('Un défi pour toi'), esc(chName(c)),
       `${chPeriodTxt(c.s, c.e)}${peer?.v ? ` · ${tr('{x} en est à {v}', { x: esc(peer.n), v: chVal(c, peer.v) })}` : ''}`);
+  }
+  if (k.kind === 't') {
+    const P = k.P, tpls = P.program ? P.tpls : [P];
+    return box(`<span class="inv-ic">${ic('dumbbell')}</span>`, tr(P.program ? 'Un programme pour toi' : 'Une séance pour toi'), esc(tpls.map((t) => t.name).join(' · ')), tr('Il t\'attend juste après la présentation.'));
   }
   const key = `${k.kind}:${k.code}:${k.by}`;
   if (UI.invPrev?.key !== key) {

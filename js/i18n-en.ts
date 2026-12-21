@@ -625,6 +625,10 @@ export default {
   'Fichier : une copie complète (photos comprises), à garder où tu veux. Importer un fichier remplace les données, ici et sur ton compte.': 'File: a full copy (photos included), to keep wherever you like. Importing a file replaces your data, here and on your account.',
   'Fichier : une copie complète (photos comprises), à garder où tu veux. Importer un fichier remplace les données.': 'File: a full copy (photos included), to keep wherever you like. Importing a file replaces your data.',
   'Exporter': 'Export',
+  // Séance ou programme reçus avant la présentation (v0.10.99)
+  'Un programme pour toi': 'A program for you',
+  'Une séance pour toi': 'A workout for you',
+  'Il t\'attend juste après la présentation.': 'It\'s waiting for you right after the introduction.',
   // Aide : nouvelles questions (v0.10.95)
   'Je viens de Strong ou Hevy': 'I\'m coming from Strong or Hevy',
   'Exporte ton historique en CSV depuis l\'autre appli, puis dans Profil › Réglages › Données (ou Compte et données) : « Importer depuis Strong ou Hevy ». Tout se passe sur ton téléphone, rien n\'est envoyé.': 'Export your history as CSV from the other app, then in Profile › Settings › Data (or Account and data): “Import from Strong or Hevy”. Everything happens on your phone; nothing is sent.',
