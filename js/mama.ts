@@ -1,3 +1,4 @@
+import { getLang, pl, tr } from './i18n.ts';
 import { $, BU, CATALOG, S, SWAP_RESET, UI, addDays, bwN, catalogOf, daysBetween, dk, equipSet, esc, exerciseSetup, fmtDate, groupOf, norm, round1, save, weightStatus } from './core.ts';
 import { cyLogOf, cyc, cycleOn, healthWhere } from './cycle.ts';
 import { GOALS, cueOf, nutritionFor, profileOf } from './plan.ts';
@@ -88,18 +89,18 @@ export function mamaRestHero(k = dk(), tplId = '') {
   const I = postInfo(k);
   if (!I?.birth || I.stage !== 'rest') return '';
   const pf = !!cyc().pf?.[k], early = I.wk < 6;
-  const when = I.wk < 1 ? `${I.days} jour${I.days > 1 ? 's' : ''}` : `${I.wk} semaine${I.wk > 1 ? 's' : ''}`;
+  const when = I.wk < 1 ? tr(pl(I.days) ? '{n} jours' : '{n} jour', { n: I.days }) : tr(pl(I.wk) ? '{n} semaines' : '{n} semaine', { n: I.wk });
   return `<div class="card rest-hero" id="hero">
-    <span class="sub">Récupération · ${when} après la naissance</span>
-    <span class="hero-title">Repos actif</span>
-    <p class="rest-intro">${early ? 'Pas de séance de muscu pour l\'instant : ton corps se répare. Voici ce qui aide dès maintenant.' : 'La muscu reprendra avec le feu vert de la consultation postnatale. En attendant :'}</p>
+    <span class="sub">${tr('Récupération · {w} après la naissance', { w: when })}</span>
+    <span class="hero-title">${tr('Repos actif')}</span>
+    <p class="rest-intro">${tr(early ? 'Pas de séance de muscu pour l\'instant : ton corps se répare. Voici ce qui aide dès maintenant.' : 'La muscu reprendra avec le feu vert de la consultation postnatale. En attendant :')}</p>
     <div class="rest-list">
-      <div class="rest-row"><span class="rest-ic walk">${ic('steps')}</span><span class="grow"><b>Marche · ${restWalk(I)} min</b><small>À ton allure, la poussette compte. Un peu plus chaque semaine${I.csec ? ', la cicatrice d\'abord' : ''}.</small></span></div>
-      <button class="rest-row" data-action="mama-pf"><span class="rest-ic pf">${ic(pf ? 'check' : 'heart')}</span><span class="grow"><b>Périnée${pf ? ' · fait aujourd\'hui' : ''}</b><small>3 minutes, trois fois par jour</small></span>${ic('chevR', 'chev')}</button>
-      <div class="rest-row"><span class="rest-ic br">${ic('waves')}</span><span class="grow"><b>Respiration</b><small>Une main sur le ventre : inspire en le laissant gonfler, expire en rentrant le nombril et en remontant le périnée. 10 fois.</small></span></div>
+      <div class="rest-row"><span class="rest-ic walk">${ic('steps')}</span><span class="grow"><b>${tr('Marche · {n} min', { n: restWalk(I) })}</b><small>${tr(I.csec ? 'À ton allure, la poussette compte. Un peu plus chaque semaine, la cicatrice d\'abord.' : 'À ton allure, la poussette compte. Un peu plus chaque semaine.')}</small></span></div>
+      <button class="rest-row" data-action="mama-pf"><span class="rest-ic pf">${ic(pf ? 'check' : 'heart')}</span><span class="grow"><b>${tr('Périnée')}${pf ? tr(' · fait aujourd\'hui') : ''}</b><small>${tr('3 minutes, trois fois par jour')}</small></span>${ic('chevR', 'chev')}</button>
+      <div class="rest-row"><span class="rest-ic br">${ic('waves')}</span><span class="grow"><b>${tr('Respiration')}</b><small>${tr('Une main sur le ventre : inspire en le laissant gonfler, expire en rentrant le nombril et en remontant le périnée. 10 fois.')}</small></span></div>
     </div>
-    ${early ? '' : `<button class="primary block" data-action="mama-ok">J'ai eu le feu vert : reprendre la muscu</button>`}
-    ${!early && tplId ? `<button class="plain hero-feel" data-action="start-soft" data-tpl="${esc(tplId)}">Faire quand même une séance douce</button>` : ''}
+    ${early ? '' : `<button class="primary block" data-action="mama-ok">${tr('J\'ai eu le feu vert : reprendre la muscu')}</button>`}
+    ${!early && tplId ? `<button class="plain hero-feel" data-action="start-soft" data-tpl="${esc(tplId)}">${tr('Faire quand même une séance douce')}</button>` : ''}
   </div>`;
 }
 
@@ -127,7 +128,7 @@ export function mamaFlag(name, k = dk(), G = pregInfo(k), I = postInfo(k)) {
   return null;
 }
 /** Conseil pour un exercice selon la grossesse ou le post-partum (ou ''). */
-export const mamaNote = (name, k = dk()) => mamaFlag(name, k)?.txt || '';
+export const mamaNote = (name, k = dk()) => tr(mamaFlag(name, k)?.txt || '');
 
 /* v0.9.96 · Les exercices à adapter sont remplacés d'office pour la séance (sur le dos, abdos en flexion, sauts,
    à plat ventre) : même muscle, matériel du profil, même mouvement de préférence, sans repère actif.
@@ -160,8 +161,8 @@ export function mamaAdjust(items, k = dk()) {
 export function mamaSwapNote(a) {
   if (!a.mamaSw?.length) return '';
   const G = pregInfo(a.date);
-  const why = G ? (G.tri === 1 ? '1er trimestre' : `${G.tri}ᵉ trimestre`) : 'Après l\'accouchement';
-  return `<p class="soft-note mama-sn">${ic('heart')}<span>${why} : ${a.mamaSw.map((c) => `${esc(c.from)} → <b>${esc(c.to)}</b>`).join(', ')}. L'exercice prévu reviendra quand il sera de nouveau adapté.</span></p>`;
+  const why = G ? tr(G.tri === 1 ? '1er trimestre' : G.tri === 2 ? '2ᵉ trimestre' : '3ᵉ trimestre') : tr('Après l\'accouchement');
+  return `<p class="soft-note mama-sn">${ic('heart')}<span>${why}${tr(' :')} ${a.mamaSw.map((c) => `${esc(tr(c.from))} → <b>${esc(tr(c.to))}</b>`).join(', ')}. ${tr('L\'exercice prévu reviendra quand il sera de nouveau adapté.')}</span></p>`;
 }
 
 /* ---------- Nutrition ----------
@@ -208,14 +209,14 @@ export function pregGain(k = dk()) {
 export function mamaFoodTips(k = dk()) {
   const G = pregInfo(k), I = postInfo(k), out = [];
   if (G && G.sa != null) {
-    if (G.tri === 1) out.push({ t: 'Acide folique', p: 'Un comprimé de 400 µg par jour, idéalement dès le projet de grossesse et jusqu\'à la fin du 3e mois : il protège contre certaines malformations. Les légumes verts en apportent aussi.' });
-    out.push({ t: 'Ce qu\'on évite', p: 'Alcool : zéro. Lait cru et fromages au lait cru (le comté et les pâtes pressées cuites passent), fromages à croûte fleurie ou persillés, rillettes, pâtés, foie gras, poisson cru ou fumé, sushis, coquillages crus, œufs crus, graines germées crues : listériose et salmonelle. Viande bien cuite, légumes lavés deux fois (toxoplasmose). Pas de régime, et pas de complément sans avis médical.' });
-    out.push({ t: 'Poisson, iode, fer', p: 'Deux portions de poisson par semaine dont un gras (sardine, maquereau, saumon), mais pas d\'espadon, marlin, siki ou requin, et peu de thon (mercure). Sel iodé. Le fer est surveillé par prise de sang ; viande, lentilles et vitamine C aident.', key: 'o3' });
-    out.push({ t: 'Calories', p: G.tri === 1 ? 'Pas besoin de manger plus au 1er trimestre. Nausées : petits repas fréquents, ce qui passe.' : `Environ ${PREG_KCAL[G.tri]} kcal de plus par jour au ${G.tri}e trimestre : une collation en plus suffit. « Deux fois mieux, pas deux fois plus. » Café : pas plus de 3 tasses par jour.` });
+    if (G.tri === 1) out.push({ t: tr('Acide folique'), p: tr('Un comprimé de 400 µg par jour, idéalement dès le projet de grossesse et jusqu\'à la fin du 3e mois : il protège contre certaines malformations. Les légumes verts en apportent aussi.') });
+    out.push({ t: tr('Ce qu\'on évite'), p: tr('Alcool : zéro. Lait cru et fromages au lait cru (le comté et les pâtes pressées cuites passent), fromages à croûte fleurie ou persillés, rillettes, pâtés, foie gras, poisson cru ou fumé, sushis, coquillages crus, œufs crus, graines germées crues : listériose et salmonelle. Viande bien cuite, légumes lavés deux fois (toxoplasmose). Pas de régime, et pas de complément sans avis médical.') });
+    out.push({ t: tr('Poisson, iode, fer'), p: tr('Deux portions de poisson par semaine dont un gras (sardine, maquereau, saumon), mais pas d\'espadon, marlin, siki ou requin, et peu de thon (mercure). Sel iodé. Le fer est surveillé par prise de sang ; viande, lentilles et vitamine C aident.'), key: 'o3' });
+    out.push({ t: tr('Calories'), p: G.tri === 1 ? tr('Pas besoin de manger plus au 1er trimestre. Nausées : petits repas fréquents, ce qui passe.') : tr('Environ {k} kcal de plus par jour au {t} trimestre : une collation en plus suffit. « Deux fois mieux, pas deux fois plus. » Café : pas plus de 3 tasses par jour.', { k: PREG_KCAL[G.tri], t: tr(G.tri === 2 ? '2e' : '3e') }) });
   } else if (I && I.birth && I.stage !== 'done') {
-    if (I.breast) out.push({ t: 'Allaitement', p: `Le lait demande de l'énergie : environ ${I.days < 183 ? 330 : 400} kcal de plus par jour, déjà comptées dans ton objectif. Bois à ta soif. Le sport ne change ni la quantité ni la qualité du lait.` });
-    out.push({ t: 'Fer et poisson', p: 'Après l\'accouchement, le fer remonte avec la viande, les lentilles et la vitamine C. Le poisson gras (sardine, maquereau) apporte des oméga-3, utiles aussi pendant l\'allaitement.', key: 'fe' });
-    out.push({ t: 'Perdre du poids ?', p: I.wk < 8 ? 'Pas maintenant : la récupération passe d\'abord. On en reparle après 2 mois.' : I.breast ? 'Doucement : jusqu\'à environ 0,5 kg par semaine ne gêne pas l\'allaitement. Forme ne propose pas plus.' : 'C\'est possible, au rythme habituel de Forme, avec beaucoup de protéines.' });
+    if (I.breast) out.push({ t: tr('Allaitement'), p: tr('Le lait demande de l\'énergie : environ {k} kcal de plus par jour, déjà comptées dans ton objectif. Bois à ta soif. Le sport ne change ni la quantité ni la qualité du lait.', { k: I.days < 183 ? 330 : 400 }) });
+    out.push({ t: tr('Fer et poisson'), p: tr('Après l\'accouchement, le fer remonte avec la viande, les lentilles et la vitamine C. Le poisson gras (sardine, maquereau) apporte des oméga-3, utiles aussi pendant l\'allaitement.'), key: 'fe' });
+    out.push({ t: tr('Perdre du poids ?'), p: I.wk < 8 ? tr('Pas maintenant : la récupération passe d\'abord. On en reparle après 2 mois.') : I.breast ? tr('Doucement : jusqu\'à environ 0,5 kg par semaine ne gêne pas l\'allaitement. Forme ne propose pas plus.') : tr('C\'est possible, au rythme habituel de Forme, avec beaucoup de protéines.') });
   }
   return out;
 }
@@ -274,16 +275,16 @@ export const PREG_TIPS = {
 export function mamaTip(k = dk()) {
   const G = pregInfo(k), I = postInfo(k), day = daysBetween('2024-01-01', k);
   if (G) {
-    if (!G.due) return 'Indique ta date prévue d\'accouchement pour un suivi semaine par semaine.';
-    if (G.over) return 'Bébé est arrivé ? Passe en « Après l\'accouchement » dans les réglages.';
-    if (!pregOf().ok) return 'Avant de t\'entraîner, demande l\'accord de ta sage-femme ou de ton médecin, puis coche-le dans les réglages. Certaines situations le contre-indiquent (voir « Quand arrêter »).';
+    if (!G.due) return tr('Indique ta date prévue d\'accouchement pour un suivi semaine par semaine.');
+    if (G.over) return tr('Bébé est arrivé ? Passe en « Après l\'accouchement » dans les réglages.');
+    if (!pregOf().ok) return tr('Avant de t\'entraîner, demande l\'accord de ta sage-femme ou de ton médecin, puis coche-le dans les réglages. Certaines situations le contre-indiquent (voir « Quand arrêter »).');
     const T = PREG_TIPS[G.tri];
-    return T[day % T.length];
+    return tr(T[day % T.length]);
   }
   if (I) {
-    if (!I.birth) return 'Indique la date de l\'accouchement pour une reprise étape par étape.';
-    if (I.stage === 'rest' && I.wk >= 6 && !I.ok) return 'Après la consultation postnatale et avec le feu vert, coche « Feu vert pour reprendre » dans les réglages.';
-    return POST_STAGES[I.stage].body;
+    if (!I.birth) return tr('Indique la date de l\'accouchement pour une reprise étape par étape.');
+    if (I.stage === 'rest' && I.wk >= 6 && !I.ok) return tr('Après la consultation postnatale et avec le feu vert, coche « Feu vert pour reprendre » dans les réglages.');
+    return tr(POST_STAGES[I.stage].body);
   }
   return '';
 }
@@ -302,28 +303,28 @@ export function mamaCard() {
   const color = G ? '#a78bfa' : '#f0abfc';
   let ring, sub, head;
   if (G && G.due) {
-    ring = mamaRing(G.days / PREG_DAYS, G.sa, 'SA', color);
-    sub = `${G.tri === 1 ? '1er' : `${G.tri}e`} trimestre`;
-    head = G.over ? 'Terme dépassé' : G.left <= 0 ? 'C\'est le terme' : `${G.sa} SA${G.d ? ` + ${G.d} j` : ''} · terme dans ${G.left > 13 ? `${Math.round(G.left / 7)} semaines` : `${G.left} jour${G.left > 1 ? 's' : ''}`}`;
+    ring = mamaRing(G.days / PREG_DAYS, G.sa, tr('SA'), color);
+    sub = tr(G.tri === 1 ? '1er trimestre' : G.tri === 2 ? '2e trimestre' : '3e trimestre');
+    head = G.over ? tr('Terme dépassé') : G.left <= 0 ? tr('C\'est le terme') : `${tr('{n} SA', { n: G.sa })}${G.d ? ` + ${tr('{n} j', { n: G.d })}` : ''} · ${tr('terme dans {x}', { x: G.left > 13 ? tr('{n} semaines', { n: Math.round(G.left / 7) }) : tr(pl(G.left) ? '{n} jours' : '{n} jour', { n: G.left }) })}`;
   } else if (I && I.birth) {
-    ring = mamaRing(Math.min(1, I.wk / 12), I.wk, 'sem.', color);
-    sub = 'Après l\'accouchement';
-    head = POST_STAGES[I.stage].name;
+    ring = mamaRing(Math.min(1, I.wk / 12), I.wk, tr('sem.'), color);
+    sub = tr('Après l\'accouchement');
+    head = tr(POST_STAGES[I.stage].name);
   } else {
     ring = `<span class="cy-badge">${ic('heart')}</span>`;
-    sub = G ? 'Grossesse' : 'Après l\'accouchement';
-    head = G ? 'Ta date de terme ?' : 'Date de l\'accouchement ?';
+    sub = tr(G ? 'Grossesse' : 'Après l\'accouchement');
+    head = tr(G ? 'Ta date de terme ?' : 'Date de l\'accouchement ?');
   }
   const danger = mamaDanger(today), born = G && G.due && G.sa >= 37;
   return `<div class="card cycle-card mama-card" style="--cy:${color}">
     <div class="cy-top">${ring}
       <span class="grow"><span class="sub">${esc(sub)}</span><b class="cy-head">${esc(head)}</b><span class="cy-tip">${esc(mamaTip(today))}</span></span></div>
-    ${danger ? `<button class="cy-alert warn" data-action="mama-signs">${ic('info')}<span class="grow">Symptôme à signaler : arrête le sport et appelle ta maternité ou ton médecin (urgence : 15)</span>${ic('chevR', 'chev')}</button>` : ''}
-    ${born ? `<button class="primary block with-ic mama-born" data-action="mama-born">${ic('heart')}Bébé est né</button>` : ''}
+    ${danger ? `<button class="cy-alert warn" data-action="mama-signs">${ic('info')}<span class="grow">${tr('Symptôme à signaler : arrête le sport et appelle ta maternité ou ton médecin (urgence : 15)')}</span>${ic('chevR', 'chev')}</button>` : ''}
+    ${born ? `<button class="primary block with-ic mama-born" data-action="mama-born">${ic('heart')}${tr('Bébé est né')}</button>` : ''}
     <div class="cy-acts">
-      ${(G && !G.due) || (I && !I.birth) ? `<button class="tinted with-ic" data-action="goto-cycle-settings">${ic('cal')}Indiquer la date</button>` : `<button class="tinted with-ic ${pf ? 'on' : ''}" data-action="mama-pf" aria-label="Exercices du périnée">${ic(pf ? 'check' : 'heart')}Périnée</button>`}
-      <button class="tinted with-ic" data-action="cycle-checkin" aria-label="Noter mon ressenti du jour">${ic(L ? 'check' : 'plus')}Ressenti</button>
-      <button class="icon cy-go" data-action="mama-open" aria-label="Voir le détail">${ic('chevR')}</button>
+      ${(G && !G.due) || (I && !I.birth) ? `<button class="tinted with-ic" data-action="goto-cycle-settings">${ic('cal')}${tr('Indiquer la date')}</button>` : `<button class="tinted with-ic ${pf ? 'on' : ''}" data-action="mama-pf" aria-label="${tr('Exercices du périnée')}">${ic(pf ? 'check' : 'heart')}${tr('Périnée')}</button>`}
+      <button class="tinted with-ic" data-action="cycle-checkin" aria-label="${tr('Noter mon ressenti du jour')}">${ic(L ? 'check' : 'plus')}${tr('Ressenti')}</button>
+      <button class="icon cy-go" data-action="mama-open" aria-label="${tr('Voir le détail')}">${ic('chevR')}</button>
     </div>
   </div>`;
 }
@@ -337,34 +338,34 @@ export const PF_STEPS = [
 ];
 export function openPelvic() {
   const P = postInfo();
-  $('#sheet-title').textContent = 'Exercices du périnée';
-  $('#sheet-body').innerHTML = `<p class="small muted" style="margin:2px 0 10px">Commencés pendant la grossesse, ils réduisent nettement les fuites urinaires de fin de grossesse (risque divisé par 2,5) et des mois qui suivent (revue Cochrane 2020).${P ? ' Après l\'accouchement, reprends-les dès que tu peux. Fuites, pesanteur ou gêne : parles-en à ta sage-femme ou ton médecin, une rééducation avec une sage-femme ou un ou une kiné peut être prescrite.' : ''}</p>
-    ${PF_STEPS.map(([t, p], i) => `<div class="cy-ft"><b>${i + 1}. ${esc(t)}</b><p class="small muted">${esc(p)}</p></div>`).join('')}
-    <p class="small muted" style="margin-top:8px">Douleur, ou tu n\'arrives pas à sentir la contraction : parles-en à ta sage-femme.</p>
-    <button class="primary block big" data-action="mama-pf-done" style="margin-top:14px">${cyc().pf?.[dk()] ? 'Fait aujourd\'hui ✓' : 'C\'est fait pour aujourd\'hui'}</button>`;
+  $('#sheet-title').textContent = tr('Exercices du périnée');
+  $('#sheet-body').innerHTML = `<p class="small muted" style="margin:2px 0 10px">${tr('Commencés pendant la grossesse, ils réduisent nettement les fuites urinaires de fin de grossesse (risque divisé par 2,5) et des mois qui suivent (revue Cochrane 2020).')}${P ? tr(' Après l\'accouchement, reprends-les dès que tu peux. Fuites, pesanteur ou gêne : parles-en à ta sage-femme ou ton médecin, une rééducation avec une sage-femme ou un ou une kiné peut être prescrite.') : ''}</p>
+    ${PF_STEPS.map(([t, p], i) => `<div class="cy-ft"><b>${i + 1}. ${esc(tr(t))}</b><p class="small muted">${esc(tr(p))}</p></div>`).join('')}
+    <p class="small muted" style="margin-top:8px">${tr('Douleur, ou tu n\'arrives pas à sentir la contraction : parles-en à ta sage-femme.')}</p>
+    <button class="primary block big" data-action="mama-pf-done" style="margin-top:14px">${tr(cyc().pf?.[dk()] ? 'Fait aujourd\'hui ✓' : 'C\'est fait pour aujourd\'hui')}</button>`;
   showSheet();
 }
 export function openSigns() {
   const G = cyc().mode === 'preg';
-  $('#sheet-title').textContent = G ? 'Quand arrêter' : 'Quand consulter';
-  $('#sheet-body').innerHTML = `<p class="small muted" style="margin:2px 0 10px">${G ? 'Arrête l\'effort et appelle ta maternité, ta sage-femme ou ton médecin si tu as :' : 'Parles-en à ta sage-femme, ton médecin ou un ou une kiné si tu as :'}</p>
-    <ul class="mama-list">${(G ? PREG_STOP : POST_SEE).map((s) => `<li>${esc(s)}</li>`).join('')}</ul>
-    <p class="note warn" style="margin-top:12px">Urgence : 15 (ou 112).${G ? '' : ' Idées noires : 3114, jour et nuit, gratuit.'}</p>
-    ${G ? '<p class="small muted" style="margin-top:10px">Avant de t\'entraîner, demande l\'accord de ta sage-femme ou de ton médecin : certaines situations le contre-indiquent (poche des eaux rompue, menace d\'accouchement prématuré, saignements persistants, placenta bas après 28 SA, pré-éclampsie, col qui s\'ouvre, retard de croissance du bébé, triplés ou plus, diabète, tension ou thyroïde mal équilibrés, maladie grave du cœur ou des poumons). D\'autres demandent d\'en parler d\'abord : fausses couches à répétition, accouchement prématuré passé, hypertension de grossesse, anémie, jumeaux après 28 SA, trouble alimentaire.</p>' : ''}
-    <button class="plain block" data-action="sheet-close" style="margin-top:8px">Fermer</button>`;
+  $('#sheet-title').textContent = tr(G ? 'Quand arrêter' : 'Quand consulter');
+  $('#sheet-body').innerHTML = `<p class="small muted" style="margin:2px 0 10px">${tr(G ? 'Arrête l\'effort et appelle ta maternité, ta sage-femme ou ton médecin si tu as :' : 'Parles-en à ta sage-femme, ton médecin ou un ou une kiné si tu as :')}</p>
+    <ul class="mama-list">${(G ? PREG_STOP : POST_SEE).map((s) => `<li>${esc(tr(s))}</li>`).join('')}</ul>
+    <p class="note warn" style="margin-top:12px">${tr('Urgence : 15 (ou 112).')}${G ? '' : tr(' Idées noires : 3114, jour et nuit, gratuit.')}</p>
+    ${G ? `<p class="small muted" style="margin-top:10px">${tr('Avant de t\'entraîner, demande l\'accord de ta sage-femme ou de ton médecin : certaines situations le contre-indiquent (poche des eaux rompue, menace d\'accouchement prématuré, saignements persistants, placenta bas après 28 SA, pré-éclampsie, col qui s\'ouvre, retard de croissance du bébé, triplés ou plus, diabète, tension ou thyroïde mal équilibrés, maladie grave du cœur ou des poumons). D\'autres demandent d\'en parler d\'abord : fausses couches à répétition, accouchement prématuré passé, hypertension de grossesse, anémie, jumeaux après 28 SA, trouble alimentaire.')}</p>` : ''}
+    <button class="plain block" data-action="sheet-close" style="margin-top:8px">${tr('Fermer')}</button>`;
   showSheet();
 }
 export function openMama() {
   const G = pregInfo(), I = postInfo(), gain = pregGain();
-  const stages = I ? Object.entries<any>(POST_STAGES).filter(([k]) => k !== 'done').map(([k, s]) => `<div class="mama-stage ${I.stage === k ? 'on' : ''}"><b>${esc(s.name)}</b><small>${k === 'rest' ? '0 à 6 semaines, jusqu\'au feu vert' : k === 'rebuild' ? '6 à 12 semaines' : 'à partir de 12 semaines'}</small></div>`).join('') : '';
-  $('#sheet-title').textContent = G ? 'Ma grossesse' : 'Après l\'accouchement';
+  const stages = I ? Object.entries<any>(POST_STAGES).filter(([k]) => k !== 'done').map(([k, s]) => `<div class="mama-stage ${I.stage === k ? 'on' : ''}"><b>${esc(tr(s.name))}</b><small>${tr(k === 'rest' ? '0 à 6 semaines, jusqu\'au feu vert' : k === 'rebuild' ? '6 à 12 semaines' : 'à partir de 12 semaines')}</small></div>`).join('') : '';
+  $('#sheet-title').textContent = tr(G ? 'Ma grossesse' : 'Après l\'accouchement');
   $('#sheet-body').innerHTML = `
-    ${G && G.due ? `<div class="cy-stats"><div><b>${G.sa}<small> SA</small></b><span>${G.d ? `+ ${G.d} j` : 'pile'}</span></div><div><b>${G.tri}<small>${G.tri === 1 ? 'er' : 'e'}</small></b><span>trimestre</span></div><div><b>${fmtDate(G.due, { day: 'numeric', month: 'short' })}</b><span>terme prévu</span></div></div>` : ''}
+    ${G && G.due ? `<div class="cy-stats"><div><b>${G.sa}<small> ${tr('SA')}</small></b><span>${G.d ? `+ ${tr('{n} j', { n: G.d })}` : tr('pile')}</span></div><div><b>${G.tri}<small>${getLang() === 'en' ? ['st', 'nd', 'rd'][G.tri - 1] : G.tri === 1 ? 'er' : 'e'}</small></b><span>${tr('trimestre')}</span></div><div><b>${fmtDate(G.due, { day: 'numeric', month: 'short' })}</b><span>${tr('terme prévu')}</span></div></div>` : ''}
     ${I && I.birth ? `<div class="mama-stages">${stages}</div>` : ''}
-    ${gain ? `<div class="cy-ft"><b>Prise de poids : ${gain.gained >= 0 ? '+' : ''}${bwN(gain.gained)} ${BU()}</b><p class="small muted">Repère à ce terme (${esc(gain.band.name)} avant la grossesse) : ${bwN(gain.lo)} à ${bwN(gain.hi)} ${BU()}, ${bwN(gain.band.tot[0])} à ${bwN(gain.band.tot[1])} ${BU()} au total (IOM). Un écart se discute avec ta sage-femme : Forme ne fixe pas d'objectif de poids pendant la grossesse.</p></div>` : G && G.due ? '<p class="small muted">Pèse-toi de temps en temps et indique ta taille dans Profil : Forme comparera ta prise de poids aux repères.</p>' : ''}
-    <div class="cy-ft"><b>Ta séance</b><p class="small muted">${G ? 'Ton programme continue : charges gardées (les répétitions peuvent encore monter), un conseil sur les exercices à adapter selon le terme. Tu dois pouvoir parler (mais pas chanter) pendant l\'effort. Repère : au moins 150 minutes d\'activité modérée par semaine, sur au moins 3 jours, muscu comprise.' : I && I.stage === 'rest' ? 'Marche, respiration et périnée. Si tu fais une séance, elle sera en version douce, charges gardées.' : 'Version douce (une série de moins) jusqu\'à 12 semaines. À ta première séance, les charges repartent à 70 % de celles d\'avant puis remontent normalement.'}</p></div>
-    <div class="grid2" style="margin-top:12px"><button class="tinted" data-action="mama-pf">Périnée</button><button class="tinted" data-action="mama-signs">${G ? 'Quand arrêter' : 'Quand consulter'}</button></div>
-    <div class="grid2" style="margin-top:8px"><button class="tinted" data-action="mama-learn">Comprendre</button><button class="tinted" data-action="goto-cycle-settings">Réglages</button></div>`;
+    ${gain ? `<div class="cy-ft"><b>${tr('Prise de poids : {g}', { g: `${gain.gained >= 0 ? '+' : ''}${bwN(gain.gained)} ${BU()}` })}</b><p class="small muted">${tr('Repère à ce terme ({b} avant la grossesse) : {lo} à {hi} {u}, {t0} à {t1} {u} au total (IOM). Un écart se discute avec ta sage-femme : Forme ne fixe pas d\'objectif de poids pendant la grossesse.', { b: esc(tr(gain.band.name)), lo: bwN(gain.lo), hi: bwN(gain.hi), t0: bwN(gain.band.tot[0]), t1: bwN(gain.band.tot[1]), u: BU() })}</p></div>` : G && G.due ? `<p class="small muted">${tr('Pèse-toi de temps en temps et indique ta taille dans Profil : Forme comparera ta prise de poids aux repères.')}</p>` : ''}
+    <div class="cy-ft"><b>${tr('Ta séance')}</b><p class="small muted">${tr(G ? 'Ton programme continue : charges gardées (les répétitions peuvent encore monter), un conseil sur les exercices à adapter selon le terme. Tu dois pouvoir parler (mais pas chanter) pendant l\'effort. Repère : au moins 150 minutes d\'activité modérée par semaine, sur au moins 3 jours, muscu comprise.' : I && I.stage === 'rest' ? 'Marche, respiration et périnée. Si tu fais une séance, elle sera en version douce, charges gardées.' : 'Version douce (une série de moins) jusqu\'à 12 semaines. À ta première séance, les charges repartent à 70 % de celles d\'avant puis remontent normalement.')}</p></div>
+    <div class="grid2" style="margin-top:12px"><button class="tinted" data-action="mama-pf">${tr('Périnée')}</button><button class="tinted" data-action="mama-signs">${tr(G ? 'Quand arrêter' : 'Quand consulter')}</button></div>
+    <div class="grid2" style="margin-top:8px"><button class="tinted" data-action="mama-learn">${tr('Comprendre')}</button><button class="tinted" data-action="goto-cycle-settings">${tr('Réglages')}</button></div>`;
   showSheet();
 }
 
@@ -397,11 +398,11 @@ export const MAMA_SOURCES = [
   'Lovelady et al. 2000, N Engl J Med : perte de poids et allaitement',
 ];
 export function openMamaLearn() {
-  $('#sheet-title').textContent = cyc().mode === 'preg' ? 'Grossesse et sport' : 'Après l\'accouchement';
-  $('#sheet-body').innerHTML = `<p class="small muted" style="margin:2px 0 8px">Ce que disent les recommandations officielles. Forme ne remplace pas ta sage-femme ni ton médecin.</p>
-    ${MAMA_LEARN.map(([t, p]) => `<details class="cy-learn"><summary>${esc(t)}${ic('chevR', 'chev')}</summary><p>${esc(p)}</p></details>`).join('')}
-    <details class="cy-learn"><summary>Sources${ic('chevR', 'chev')}</summary><ul class="cy-src">${MAMA_SOURCES.map((s) => `<li>${esc(s)}</li>`).join('')}</ul></details>
-    <button class="plain block" data-action="sheet-close" style="margin-top:8px">Fermer</button>`;
+  $('#sheet-title').textContent = tr(cyc().mode === 'preg' ? 'Grossesse et sport' : 'Après l\'accouchement');
+  $('#sheet-body').innerHTML = `<p class="small muted" style="margin:2px 0 8px">${tr('Ce que disent les recommandations officielles. Forme ne remplace pas ta sage-femme ni ton médecin.')}</p>
+    ${MAMA_LEARN.map(([t, p]) => `<details class="cy-learn"><summary>${esc(tr(t))}${ic('chevR', 'chev')}</summary><p>${esc(tr(p))}</p></details>`).join('')}
+    <details class="cy-learn"><summary>${tr('Sources')}${ic('chevR', 'chev')}</summary><ul class="cy-src">${MAMA_SOURCES.map((s) => `<li>${esc(tr(s))}</li>`).join('')}</ul></details>
+    <button class="plain block" data-action="sheet-close" style="margin-top:8px">${tr('Fermer')}</button>`;
   showSheet();
 }
 
@@ -411,19 +412,19 @@ export function mamaSettingsHTML() {
   if (c.mode === 'preg') {
     const P = pregOf();
     return `<div class="grid2" style="margin-top:10px">
-      <label class="field"><span>Terme prévu</span><input type="date" data-mama="due" min="${dk()}" max="${addDays(dk(), PREG_DAYS)}" value="${esc(P.due || '')}"></label>
-      <label class="field"><span>Poids avant (kg)</span><input type="number" inputmode="decimal" step="0.1" min="30" max="250" data-mama="w0" value="${esc(P.w0 || '')}"></label></div>
-      <label class="switch-row"><span><b>Accord pour m'entraîner</b><small>donné par ta sage-femme ou ton médecin</small></span><input type="checkbox" class="switch" data-mama="ok" ${P.ok ? 'checked' : ''}></label>
-      <p class="small muted" style="margin-top:6px">Le terme figure sur ton compte rendu d'échographie. Le poids d'avant la grossesse sert aux calories et aux repères de prise de poids.</p>`;
+      <label class="field"><span>${tr('Terme prévu')}</span><input type="date" data-mama="due" min="${dk()}" max="${addDays(dk(), PREG_DAYS)}" value="${esc(P.due || '')}"></label>
+      <label class="field"><span>${tr('Poids avant (kg)')}</span><input type="number" inputmode="decimal" step="0.1" min="30" max="250" data-mama="w0" value="${esc(P.w0 || '')}"></label></div>
+      <label class="switch-row"><span><b>${tr('Accord pour m\'entraîner')}</b><small>${tr('donné par ta sage-femme ou ton médecin')}</small></span><input type="checkbox" class="switch" data-mama="ok" ${P.ok ? 'checked' : ''}></label>
+      <p class="small muted" style="margin-top:6px">${tr('Le terme figure sur ton compte rendu d\'échographie. Le poids d\'avant la grossesse sert aux calories et aux repères de prise de poids.')}</p>`;
   }
   if (c.mode === 'post') {
     const P = postOf();
     return `<div class="grid2" style="margin-top:10px">
-      <label class="field"><span>Accouchement le</span><input type="date" data-mama="birth" max="${dk()}" min="${addDays(dk(), -730)}" value="${esc(P.birth || '')}"></label>
-      <label class="field"><span>Poids avant (kg)</span><input type="number" inputmode="decimal" step="0.1" min="30" max="250" data-mama="w0" value="${esc(P.w0 || '')}"></label></div>
-      <label class="switch-row"><span><b>Césarienne</b><small>la cicatrice demande un peu plus de temps</small></span><input type="checkbox" class="switch" data-mama="csec" ${P.csec ? 'checked' : ''}></label>
-      <label class="switch-row"><span><b>J'allaite</b><small>calories en plus, perte de poids lente seulement</small></span><input type="checkbox" class="switch" data-mama="breast" ${P.breast ? 'checked' : ''}></label>
-      <label class="switch-row"><span><b>Feu vert pour reprendre</b><small>donné à la consultation postnatale</small></span><input type="checkbox" class="switch" data-mama="ok" ${P.ok ? 'checked' : ''}></label>`;
+      <label class="field"><span>${tr('Accouchement le')}</span><input type="date" data-mama="birth" max="${dk()}" min="${addDays(dk(), -730)}" value="${esc(P.birth || '')}"></label>
+      <label class="field"><span>${tr('Poids avant (kg)')}</span><input type="number" inputmode="decimal" step="0.1" min="30" max="250" data-mama="w0" value="${esc(P.w0 || '')}"></label></div>
+      <label class="switch-row"><span><b>${tr('Césarienne')}</b><small>${tr('la cicatrice demande un peu plus de temps')}</small></span><input type="checkbox" class="switch" data-mama="csec" ${P.csec ? 'checked' : ''}></label>
+      <label class="switch-row"><span><b>${tr('J\'allaite')}</b><small>${tr('calories en plus, perte de poids lente seulement')}</small></span><input type="checkbox" class="switch" data-mama="breast" ${P.breast ? 'checked' : ''}></label>
+      <label class="switch-row"><span><b>${tr('Feu vert pour reprendre')}</b><small>${tr('donné à la consultation postnatale')}</small></span><input type="checkbox" class="switch" data-mama="ok" ${P.ok ? 'checked' : ''}></label>`;
   }
   return '';
 }
@@ -455,12 +456,12 @@ export function mamaSwitch(mode, { born = false } = {}) {
 export function openMamaDate() {
   const G = cyc().mode === 'preg', P = G ? pregOf() : postOf();
   UI.mamaBreast = !!postOf().breast;
-  $('#sheet-title').textContent = G ? 'Ta grossesse' : 'Bienvenue au bébé';
-  $('#sheet-body').innerHTML = `<p class="small muted" style="margin:2px 0 12px">${G ? 'Forme adapte tes séances semaine par semaine, tes calories et ton assiette.' : 'Forme passe en reprise progressive : périnée d\'abord, puis la muscu en douceur.'} ${healthWhere()}</p>
-    <label class="field"><span>${G ? 'Date prévue de l\'accouchement (sur l\'échographie)' : 'Date de l\'accouchement'}</span><input type="date" id="mama-date" ${G ? `min="${dk()}" max="${addDays(dk(), PREG_DAYS)}"` : `max="${dk()}" min="${addDays(dk(), -730)}"`} value="${esc((G ? P.due : P.birth) || '')}"></label>
-    ${G ? '' : `<div class="section-label">Tu allaites ?</div><div class="seg mini portion-mode" role="group" aria-label="Allaitement"><button class="${UI.mamaBreast ? 'on' : ''}" data-action="mama-breast" data-v="1">Oui</button><button class="${UI.mamaBreast ? '' : 'on'}" data-action="mama-breast" data-v="0">Non</button></div>`}
-    <p class="small muted" style="margin-top:10px">${G ? 'Avant de t\'entraîner, demande l\'accord de ta sage-femme ou de ton médecin.' : 'Césarienne, feu vert de la consultation postnatale : dans Profil › Réglages › Cycle menstruel.'}</p>
-    <button class="primary block big" data-action="mama-date-save" style="margin-top:14px">Enregistrer</button>`;
+  $('#sheet-title').textContent = tr(G ? 'Ta grossesse' : 'Bienvenue au bébé');
+  $('#sheet-body').innerHTML = `<p class="small muted" style="margin:2px 0 12px">${tr(G ? 'Forme adapte tes séances semaine par semaine, tes calories et ton assiette.' : 'Forme passe en reprise progressive : périnée d\'abord, puis la muscu en douceur.')} ${healthWhere()}</p>
+    <label class="field"><span>${tr(G ? 'Date prévue de l\'accouchement (sur l\'échographie)' : 'Date de l\'accouchement')}</span><input type="date" id="mama-date" ${G ? `min="${dk()}" max="${addDays(dk(), PREG_DAYS)}"` : `max="${dk()}" min="${addDays(dk(), -730)}"`} value="${esc((G ? P.due : P.birth) || '')}"></label>
+    ${G ? '' : `<div class="section-label">${tr('Tu allaites ?')}</div><div class="seg mini portion-mode" role="group" aria-label="${tr('Allaitement')}"><button class="${UI.mamaBreast ? 'on' : ''}" data-action="mama-breast" data-v="1">${tr('Oui')}</button><button class="${UI.mamaBreast ? '' : 'on'}" data-action="mama-breast" data-v="0">${tr('Non')}</button></div>`}
+    <p class="small muted" style="margin-top:10px">${tr(G ? 'Avant de t\'entraîner, demande l\'accord de ta sage-femme ou de ton médecin.' : 'Césarienne, feu vert de la consultation postnatale : dans Profil › Réglages › Cycle menstruel.')}</p>
+    <button class="primary block big" data-action="mama-date-save" style="margin-top:14px">${tr('Enregistrer')}</button>`;
   showSheet();
 }
 
@@ -473,34 +474,34 @@ export const ACTIONS_MAMA = {
     if (/^\d{4}-\d{2}-\d{2}$/.test(v || '')) { if (G) pregOf().due = v; else postOf().birth = v; }
     if (!G) postOf().breast = !!UI.mamaBreast;
     save(); closeSheet(); render(); buzz(10);
-    toast(G ? 'Mode grossesse activé' : 'Mode après l\'accouchement activé');
+    toast(tr(G ? 'Mode grossesse activé' : 'Mode après l\'accouchement activé'));
   },
   'mama-open': () => openMama(),
   'mama-learn': () => openMamaLearn(),
   'mama-signs': () => openSigns(),
   'mama-pf': () => openPelvic(),
-  'mama-ok': () => { postOf().ok = true; save(); buzz(10); render(); toast('Feu vert noté : la muscu reprend en douceur'); },
+  'mama-ok': () => { postOf().ok = true; save(); buzz(10); render(); toast(tr('Feu vert noté : la muscu reprend en douceur')); },
   'mama-pf-done': () => {
     const c = cyc(), k = dk();
     if (!c.pf || typeof c.pf !== 'object') c.pf = {};
     if (c.pf[k]) delete c.pf[k]; else c.pf[k] = true;
     save(); buzz(10); closeSheet(); render();
-    if (c.pf[k]) toast('Périnée : c\'est noté pour aujourd\'hui');
+    if (c.pf[k]) toast(tr('Périnée : c\'est noté pour aujourd\'hui'));
   },
 };
 
 /** Carte poids de l'accueil pendant la grossesse : la prise de poids et son repère, sans objectif. */
 export function mamaWeightCard() {
   const W = weightStatus(), g = pregGain();
-  return `<button class="card weight-card" data-action="goto" data-tab="progress" data-p="body" aria-label="Poids : voir ma courbe">
-    <div class="row between nowrap"><div><div class="sub">Poids</div><div class="metric">${W.now != null ? bwN(W.now) : '–'}<small>${BU()}</small></div></div>
-      <div style="text-align:right"><div class="sub">Depuis le début</div><div class="metric dim">${g ? `${g.gained >= 0 ? '+' : ''}${bwN(g.gained)}` : '–'}<small>${BU()}</small></div></div></div>
-    <p class="small muted" style="margin-top:8px">${g ? `Repère à ce terme : ${bwN(g.lo)} à ${bwN(g.hi)} ${BU()} (IOM, ${esc(g.band.name)}). Pas d'objectif de poids pendant la grossesse.` : 'Indique ton poids d\'avant la grossesse (Réglages › Cycle) et ta taille pour suivre ta prise de poids.'}</p>
+  return `<button class="card weight-card" data-action="goto" data-tab="progress" data-p="body" aria-label="${tr('Poids : voir ma courbe')}">
+    <div class="row between nowrap"><div><div class="sub">${tr('Poids')}</div><div class="metric">${W.now != null ? bwN(W.now) : '–'}<small>${BU()}</small></div></div>
+      <div style="text-align:right"><div class="sub">${tr('Depuis le début')}</div><div class="metric dim">${g ? `${g.gained >= 0 ? '+' : ''}${bwN(g.gained)}` : '–'}<small>${BU()}</small></div></div></div>
+    <p class="small muted" style="margin-top:8px">${g ? tr('Repère à ce terme : {lo} à {hi} {u} (IOM, {b}). Pas d\'objectif de poids pendant la grossesse.', { lo: bwN(g.lo), hi: bwN(g.hi), u: BU(), b: esc(tr(g.band.name)) }) : tr('Indique ton poids d\'avant la grossesse (Réglages › Cycle) et ta taille pour suivre ta prise de poids.')}</p>
   </button>`;
 }
 /** Note sous la courbe de poids (Progrès › Corps). */
 export function mamaGainNote() {
   const g = pregGain();
   if (!pregInfo()?.due) return '';
-  return `<p class="note info cy-water">${ic('heart')}<span>${g ? `Grossesse : ${g.gained >= 0 ? '+' : ''}${bwN(g.gained)} ${BU()} depuis le début, repère à ce terme ${bwN(g.lo)} à ${bwN(g.hi)} ${BU()}. La ligne d'objectif ne s'applique pas pendant la grossesse.` : 'Grossesse : la ligne d\'objectif ne s\'applique pas. Indique ton poids d\'avant dans les réglages pour voir ta prise de poids.'}</span></p>`;
+  return `<p class="note info cy-water">${ic('heart')}<span>${g ? tr('Grossesse : {g} depuis le début, repère à ce terme {lo} à {hi} {u}. La ligne d\'objectif ne s\'applique pas pendant la grossesse.', { g: `${g.gained >= 0 ? '+' : ''}${bwN(g.gained)} ${BU()}`, lo: bwN(g.lo), hi: bwN(g.hi), u: BU() }) : tr('Grossesse : la ligne d\'objectif ne s\'applique pas. Indique ton poids d\'avant dans les réglages pour voir ta prise de poids.')}</span></p>`;
 }

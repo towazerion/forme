@@ -1,3 +1,4 @@
+import { pl, tr } from './i18n.ts';
 import { $, S, U, addDays, catalogOf, daysBetween, dk, esc, fmtDate, kg, norm, round1, save, weekStart } from './core.ts';
 import { mamaSoft, pregInfo } from './mama.ts';
 import { render } from './render.ts';
@@ -84,28 +85,28 @@ export function periodNext(it) {
 /** Ligne de la carte « Prochaine séance ». */
 export function periodHero(today = dk()) {
   const at = periodAt(today);
-  if (periodDone(today)) return `<button class="rec-note period-note" data-action="period-open">${ic('trophy')}<span class="grow"><b>Cycle de ${S.settings.period.len} semaines terminé</b> : vois ton bilan</span>${ic('chevR', 'go-ic')}</button>`;
+  if (periodDone(today)) return `<button class="rec-note period-note" data-action="period-open">${ic('trophy')}<span class="grow">${tr('<b>Cycle de {n} semaines terminé</b> : vois ton bilan', { n: S.settings.period.len })}</span>${ic('chevR', 'go-ic')}</button>`;
   if (!at) return '';
   const P = PZ_PHASES[at.ph];
-  return `<button class="rec-note period-note ${P.c}" data-action="period-open">${ic('activity')}<span class="grow"><b>Semaine ${at.wi + 1} sur ${at.len} · ${P.n}</b> : ${at.ph === 'dl' ? P.s : `${P.s}, garde ${RIR_WAVE[Math.min(at.k, 2)]} rep${RIR_WAVE[Math.min(at.k, 2)] > 1 ? 's' : ''} en réserve`}</span>${ic('chevR', 'go-ic')}</button>`;
+  return `<button class="rec-note period-note ${P.c}" data-action="period-open">${ic('activity')}<span class="grow"><b>${tr('Semaine {w} sur {n}', { w: at.wi + 1, n: at.len })} · ${tr(P.n)}</b>${tr(' :')} ${at.ph === 'dl' ? tr(P.s) : tr(pl(RIR_WAVE[Math.min(at.k, 2)]) ? '{s}, garde {r} reps en réserve' : '{s}, garde {r} rep en réserve', { s: tr(P.s), r: RIR_WAVE[Math.min(at.k, 2)] })}</span>${ic('chevR', 'go-ic')}</button>`;
 }
 /** Note en tête de séance. */
 export function periodNote(a) {
   if (!a.items.some((it) => it.pz)) return '';
   const P = PZ_PHASES[a.items.find((it) => it.pz).pz], r = a.items.find((it) => it.pz).prir;
-  return `<p class="soft-note period-sn">${ic('activity')}<span>Bloc ${P.n} : sur les exercices de base, arrête-toi quand il t'en reste ${r} (tu pourrais en faire ${r} de plus). Note-le d'un appui : la suite s'ajuste.</span></p>`;
+  return `<p class="soft-note period-sn">${ic('activity')}<span>${tr('Bloc {b} : sur les exercices de base, arrête-toi quand il t\'en reste {r} (tu pourrais en faire {r} de plus). Note-le d\'un appui : la suite s\'ajuste.', { b: tr(P.n), r })}</span></p>`;
 }
 /** Repère sous un exercice du cycle. */
-export const periodHint = (it) => (it.pz && !it.setsDone && !it.outcome ? `<div class="tech-line period-line">${ic('activity')}<span>Cycle : ${it.reps} reps, garde-en <b>${it.prir}</b> en réserve${it.base ? ` · charge habituelle ${kg(it.base)} ${U()}` : ''}</span></div>` : '');
+export const periodHint = (it) => (it.pz && !it.setsDone && !it.outcome ? `<div class="tech-line period-line">${ic('activity')}<span>${tr('Cycle : {n} reps, garde-en <b>{r}</b> en réserve', { n: it.reps, r: it.prir })}${it.base ? ` · ${tr('charge habituelle {w}', { w: `${kg(it.base)} ${U()}` })}` : ''}</span></div>` : '');
 
 /* ---------- Feuille du cycle ---------- */
 export function openPeriod() {
-  $('#sheet-title').textContent = 'Cycle de progression';
+  $('#sheet-title').textContent = tr('Cycle de progression');
   $('#sheet-body').innerHTML = periodHTML();
   showSheet();
 }
-const strip = (len, cur = -1) => `<div class="pz-strip n${len}">${PLAN[len].map((ph, i) => `<span class="${PZ_PHASES[ph].c} ${i === cur ? 'cur' : ''} ${i < cur ? 'past' : ''}" title="Semaine ${i + 1} · ${PZ_PHASES[ph].n}"></span>`).join('')}</div>
-  <div class="pz-legend">${[...new Set<any>(PLAN[len])].map((ph) => `<span><i class="${PZ_PHASES[ph].c}"></i>${PZ_PHASES[ph].n}</span>`).join('')}</div>`;
+const strip = (len, cur = -1) => `<div class="pz-strip n${len}">${PLAN[len].map((ph, i) => `<span class="${PZ_PHASES[ph].c} ${i === cur ? 'cur' : ''} ${i < cur ? 'past' : ''}" title="${tr('Semaine {n}', { n: i + 1 })} · ${tr(PZ_PHASES[ph].n)}"></span>`).join('')}</div>
+  <div class="pz-legend">${[...new Set<any>(PLAN[len])].map((ph) => `<span><i class="${PZ_PHASES[ph].c}"></i>${tr(PZ_PHASES[ph].n)}</span>`).join('')}</div>`;
 /** Bilan : force estimée des exercices de base au début du cycle et maintenant. */
 export function periodReport() {
   const p = S.settings.period, end = addDays(p.start, p.len * 7 - 1);
@@ -117,30 +118,30 @@ export function periodHTML() {
   const at = periodAt(), p = S.settings.period;
   if (periodDone()) {
     const rep = periodReport();
-    return `<p class="small muted center" style="margin:2px 0 12px">Cycle de ${p.len} semaines, du ${fmtDate(p.start, { day: 'numeric', month: 'long' })} au ${fmtDate(addDays(p.start, p.len * 7 - 1), { day: 'numeric', month: 'long' })}</p>
+    return `<p class="small muted center" style="margin:2px 0 12px">${tr('Cycle de {n} semaines, du {a} au {b}', { n: p.len, a: fmtDate(p.start, { day: 'numeric', month: 'long' }), b: fmtDate(addDays(p.start, p.len * 7 - 1), { day: 'numeric', month: 'long' }) })}</p>
       ${strip(p.len, p.len)}
-      <div class="section-label">Force estimée (1 rep)</div>
+      <div class="section-label">${tr('Force estimée (1 rep)')}</div>
       ${rep.length ? `<div class="pz-rep">${rep.map((r) => { const d = round1(r.b - r.a); return `<div class="list-item"><span class="grow">${esc(r.n)}</span><span class="muted small">${kg(r.a)} →</span><b>${kg(r.b)} ${U()}</b><span class="pill ${d > 0 ? 'green' : ''}">${d >= 0 ? '+' : ''}${kg(d)}</span></div>`; }).join('')}</div>`
-        : '<p class="small muted">Pas assez de séances notées au début et à la fin du cycle pour comparer.</p>'}
-      <button class="primary block" data-action="period-start" data-n="${p.len}" style="margin-top:14px">Enchaîner un nouveau cycle</button>
-      <button class="plain block" data-action="period-stop">Revenir à la progression habituelle</button>`;
+        : `<p class="small muted">${tr('Pas assez de séances notées au début et à la fin du cycle pour comparer.')}</p>`}
+      <button class="primary block" data-action="period-start" data-n="${p.len}" style="margin-top:14px">${tr('Enchaîner un nouveau cycle')}</button>
+      <button class="plain block" data-action="period-stop">${tr('Revenir à la progression habituelle')}</button>`;
   }
   if (at) {
-    return `<p class="small muted center" style="margin:2px 0 12px">Semaine ${at.wi + 1} sur ${at.len} · jusqu'au ${fmtDate(at.end, { day: 'numeric', month: 'long' })}</p>
+    return `<p class="small muted center" style="margin:2px 0 12px">${tr('Semaine {w} sur {n}', { w: at.wi + 1, n: at.len })} · ${tr('jusqu\'au {d}', { d: fmtDate(at.end, { day: 'numeric', month: 'long' }) })}</p>
       ${strip(at.len, at.wi)}
-      <div class="pz-now ${PZ_PHASES[at.ph].c}"><b>${PZ_PHASES[at.ph].n}</b><span>${PZ_PHASES[at.ph].s}${at.ph === 'dl' ? '' : ` · garde ${RIR_WAVE[Math.min(at.k, 2)]} rep${RIR_WAVE[Math.min(at.k, 2)] > 1 ? 's' : ''} en réserve`}</span></div>
+      <div class="pz-now ${PZ_PHASES[at.ph].c}"><b>${tr(PZ_PHASES[at.ph].n)}</b><span>${tr(PZ_PHASES[at.ph].s)}${at.ph === 'dl' ? '' : ` · ${tr(pl(RIR_WAVE[Math.min(at.k, 2)]) ? 'garde {r} reps en réserve' : 'garde {r} rep en réserve', { r: RIR_WAVE[Math.min(at.k, 2)] })}`}</span></div>
       ${howHTML()}
-      <button class="plain block danger-text" data-action="period-stop" style="margin-top:10px">Arrêter le cycle</button>`;
+      <button class="plain block danger-text" data-action="period-stop" style="margin-top:10px">${tr('Arrêter le cycle')}</button>`;
   }
-  return `<p class="small muted" style="margin:2px 0 12px">Au lieu de monter un peu à chaque séance, le programme avance par blocs de 3 semaines, chacun suivi d'une semaine plus légère. Pour les pratiquants confirmés qui stagnent avec la progression habituelle.</p>
-    <button class="block choice" data-action="period-start" data-n="8"><b>8 semaines</b><span class="small muted">Volume puis Force</span>${strip(8)}</button>
-    <button class="block choice" data-action="period-start" data-n="12"><b>12 semaines</b><span class="small muted">Volume, Force puis Pic</span>${strip(12)}</button>
+  return `<p class="small muted" style="margin:2px 0 12px">${tr('Au lieu de monter un peu à chaque séance, le programme avance par blocs de 3 semaines, chacun suivi d\'une semaine plus légère. Pour les pratiquants confirmés qui stagnent avec la progression habituelle.')}</p>
+    <button class="block choice" data-action="period-start" data-n="8"><b>${tr('{n} semaines', { n: 8 })}</b><span class="small muted">${tr('Volume puis Force')}</span>${strip(8)}</button>
+    <button class="block choice" data-action="period-start" data-n="12"><b>${tr('{n} semaines', { n: 12 })}</b><span class="small muted">${tr('Volume, Force puis Pic')}</span>${strip(12)}</button>
     ${howHTML()}`;
 }
-const howHTML = () => `<details class="feel-more pz-how"><summary>Comment ça marche</summary>
-  <p class="small">Dans un bloc, les reps en réserve visées baissent chaque semaine (3, 2 puis 1) : la charge monte un peu. Seuls les exercices de base (développés, tirages, squats, soulevés, fentes) suivent le cycle ; l'isolation garde sa progression habituelle.</p>
-  <p class="small">La charge vient de ta force estimée des 4 dernières semaines. Note les reps qu'il te restait (un appui après chaque série) : si tu en gardes plus que prévu, la suite monte.</p>
-  <p class="small">Le cycle commence lundi prochain s'il est lancé en fin de semaine, sinon cette semaine. À la fin, un bilan compare ta force au début et à la fin.</p></details>`;
+const howHTML = () => `<details class="feel-more pz-how"><summary>${tr('Comment ça marche')}</summary>
+  <p class="small">${tr('Dans un bloc, les reps en réserve visées baissent chaque semaine (3, 2 puis 1) : la charge monte un peu. Seuls les exercices de base (développés, tirages, squats, soulevés, fentes) suivent le cycle ; l\'isolation garde sa progression habituelle.')}</p>
+  <p class="small">${tr('La charge vient de ta force estimée des 4 dernières semaines. Note les reps qu\'il te restait (un appui après chaque série) : si tu en gardes plus que prévu, la suite monte.')}</p>
+  <p class="small">${tr('Le cycle commence lundi prochain s\'il est lancé en fin de semaine, sinon cette semaine. À la fin, un bilan compare ta force au début et à la fin.')}</p></details>`;
 
 export const ACTIONS_PERIOD = {
   'period-open': () => openPeriod(),
@@ -150,7 +151,7 @@ export const ACTIONS_PERIOD = {
     S.settings.period = { start, len: n };
     delete S.settings.deload?.snooze;
     save(); buzz(10); closeSheet(); render();
-    toast(start > today ? `Cycle de ${n} semaines : il démarre lundi` : `Cycle de ${n} semaines lancé : bloc Volume`);
+    toast(start > today ? tr('Cycle de {n} semaines : il démarre lundi', { n }) : tr('Cycle de {n} semaines lancé : bloc Volume', { n }));
   },
-  'period-stop': () => { delete S.settings.period; save(); buzz(8); closeSheet(); render(); toast('Progression habituelle'); },
+  'period-stop': () => { delete S.settings.period; save(); buzz(8); closeSheet(); render(); toast(tr('Progression habituelle')); },
 };
