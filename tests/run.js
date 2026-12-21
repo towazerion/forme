@@ -3574,7 +3574,19 @@ test('« Annuler » après un programme reçu : séances ajoutées retirées, ro
     const one = T.acceptTemplate(T.parseTemplate([1, 'Solo', [['Squat', 3, 8, 12, 90]]]));
     T.undoAccept(one);
     expect(JSON.stringify(T.S.templates), before);
+    // v0.10.104 : une rotation retouchée entre l'ajout et « Annuler » est gardée
+    const again = T.acceptTemplate(P, true);
+    T.S.templates.find((t) => t.id === 'u3').rotation = false;   // Run retiré à la main pendant les 5 secondes
+    T.undoAccept(again);
+    expect(T.S.templates.map((t) => [t.id, t.rotation]), [['u1', true], ['u2', false], ['u3', false]]);
   } finally { T.S.templates = keep; }
+});
+test('lien reçu avant la présentation, puis sauvegarde d\'un compte existant : le lien est ouvert quand même (v0.10.104)', () => {
+  const src = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8');
+  const ro = src.slice(src.indexOf('export function renderOnboard'), src.indexOf('export function renderOnboard') + 1200);
+  expect(/S\.onboarded && !UI\.obOpen && !gateNeeded\(\) && UI\.pendingLink\) \{ const l = UI\.pendingLink; UI\.pendingLink = null; setTimeout\(\(\) => handleIncoming\(l, true\)/.test(ro), true);
+  expect((src.match(/handleIncoming\(l, true\)/g) || []).length, 1);   // un seul endroit : pas de double ouverture après la présentation
+  expect(/renderGate\(\); \};.*sans effacer/.test(src) && /!\$\('#si-code'\)\?\.value\) renderGate/.test(src), true);
 });
 test('écran d\'accueil : un programme reçu avant la présentation est annoncé (v0.10.99)', () => {
   const keep = T.UI.pendingLink;

@@ -190,7 +190,13 @@ export function obRead(d) {
 export function renderOnboard(soft = false) {
   let el = $('#onboard');
   const prevCard = el?.querySelector('.ob-card'), keepScroll = soft && prevCard ? prevCard.scrollTop : 0;
-  if ((S.onboarded && !UI.obOpen) || gateNeeded()) { if (el) { el.classList.add('closing'); setTimeout(() => el.remove(), 350); } return; }   // compte d'abord (friends.ts)
+  if ((S.onboarded && !UI.obOpen) || gateNeeded()) {   // compte d'abord (friends.ts)
+    if (el) { el.classList.add('closing'); setTimeout(() => el.remove(), 350); }
+    // v0.10.104 · lien reçu avant la présentation : ouvert dès que l'app est prête, après la présentation OU après le retour
+    // d'une sauvegarde (compte existant, la présentation est alors sautée et le lien était perdu)
+    if (S.onboarded && !UI.obOpen && !gateNeeded() && UI.pendingLink) { const l = UI.pendingLink; UI.pendingLink = null; setTimeout(() => handleIncoming(l, true), 450); }
+    return;
+  }
   if (!el) { el = document.createElement('div'); el.id = 'onboard'; el.className = 'onboard'; document.body.appendChild(el); UI.ob = UI.ob || 0; }
   UI.obP = UI.obP || obDraft();
   const k = UI.ob || 0, step = OB_STEPS[k], last = k === OB_STEPS.length - 1, d = UI.obP;
@@ -246,7 +252,6 @@ export function obFinish(apply) {
   S.onboarded = true; UI.ob = 0; UI.obP = null; UI.obOpen = false;
   save(); render(true); renderOnboard();
   if (apply) toast(first ? tr('Programme prêt, {x} !', { x: S.settings.name || tr('bienvenue') }) : tr('Programme et nutrition refaits'));
-  if (UI.pendingLink) { const l = UI.pendingLink; UI.pendingLink = null; setTimeout(() => handleIncoming(l, true), 450); }
 }
 
 /** Barre d'onglets construite une fois : l'indicateur glisse d'un onglet à l'autre. */
@@ -1257,7 +1262,7 @@ export function boot() {
   if (RESTORED) { save(); toast(tr('Données récupérées depuis la copie de secours')); }
   // Lien de défi ou de résumé d'un ami : à l'ouverture, ou quand l'app est déjà ouverte
   // v0.10.99 · l'écran du compte est dessiné avant la lecture du lien : on le redessine pour annoncer le défi, la séance ou le programme reçus
-  const linkIn = async () => { await incomingFromUrl(); if (UI.pendingLink && $('#gate')) renderGate(); };
+  const linkIn = async () => { await incomingFromUrl(); if (UI.pendingLink && $('#gate') && !$('#si-email')?.value && !$('#si-name')?.value && !$('#si-code')?.value) renderGate(); };   // v0.10.104 : sans effacer ce qui est en cours de saisie
   linkIn();
   shortcutFromUrl();
   window.addEventListener('hashchange', linkIn);

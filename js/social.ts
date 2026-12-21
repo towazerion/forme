@@ -47,7 +47,8 @@ export async function zipLink(url) {
 export const Z_MAX = 16000;   // octets décompressés au plus (le plus long lien lisible fait ~12 000 caractères en base64, ~9 000 en clair)
 export async function expandLink(text) {
   const m = /(?:^|[#?&\s])z=([A-Za-z0-9_-]{8,4000})/.exec(String(text || '').trim());
-  if (!m || !zOk()) return text;
+  if (!m) return text;
+  if (!zOk()) return '';   // v0.10.104 : navigateur trop ancien pour décompresser → « Lien non reconnu » plutôt que rien
   try {
     const bin = Uint8Array.from(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
     const ds = new DecompressionStream('deflate-raw'), w = ds.writable.getWriter();
@@ -479,7 +480,8 @@ export function undoAccept(t) {
   if (!t) return;
   const ids = new Set((t.all || [t]).map((x) => x.id));
   S.templates = S.templates.filter((x) => !ids.has(x.id));
-  if (t.prevRot) for (const x of S.templates) if (x.id in t.prevRot) x.rotation = t.prevRot[x.id];
+  // v0.10.104 : seulement ce que l'ajout a changé ; une rotation retouchée entre-temps dans Réglages est gardée
+  if (t.prevRot) for (const x of S.templates) if (x.id in t.prevRot && (!t.postRot || x.rotation === t.postRot[x.id])) x.rotation = t.prevRot[x.id];
   if (ids.has(UI.editTpl)) UI.editTpl = null;
   save();
 }
@@ -496,7 +498,7 @@ export function acceptTemplate(P = UI.incomingTpl, asMine = false) {
       for (const t of S.templates) if (!t.cardio && !t.emergency) t.rotation = got.has(t.id);
       save();
     }
-    return { ...all[0], all, asMine, prevRot };
+    return { ...all[0], all, asMine, prevRot, postRot: Object.fromEntries(S.templates.map((t) => [t.id, t.rotation])) };
   }
   const exercises = P.ex.map((r) => { const x = newExercise(r.name); return { ...x, sets: r.sets, min: r.min, max: r.max, reps: Math.min(r.max, Math.max(r.min, x.reps || r.min)), rest: r.rest }; });
   // même nom qu'une séance déjà là : « Full body A (2) », pour les distinguer dans la liste
