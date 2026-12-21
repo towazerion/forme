@@ -1,4 +1,4 @@
-import { LOC, getLang, pl, tr } from './i18n.ts';
+import { LANGS, LOC, getLang, pl, tr } from './i18n.ts';
 import { AV_COLORS, amisFeedHTML, avatar, dropSessionPhoto } from './amis.ts';
 import { CLOUD, cleanEmail, cloudAddFriend, cloudAnswerFriend, cloudBlock, cloudBoot, cloudCache, cloudCheer, cloudDeleteAccount, cloudGoogle, cloudInvitePreview, cloudJoinChallenge, cloudMsg, cloudNonce, cloudNudge, cloudOn, cloudPostSession, cloudPushScores, cloudPushSummary, cloudPut, cloudQueue, cloudRefresh, cloudRemoveFriend, cloudReport, cloudRpc, cloudSendCode, cloudSignOut, cloudState, cloudUnpost, cloudUser, cloudVerify, validEmail } from './cloud.ts';
 import { clubInvites, confirmClubJoin } from './clubs.ts';
@@ -280,7 +280,7 @@ export function gateHTML() {
     return `<h2 class="ob-title" id="gate-title">${title}</h2>
       <p class="ob-text">${esc(text)}</p>
       <div class="gate-google" id="g-btn"></div>
-      ${gateSkipHTML()}
+      ${gateSkipHTML()}${gateLangHTML()}
       <p class="small muted gate-fine">${tr('Forme ne reçoit de Google que ton prénom et ton adresse e-mail.')} ${tr('Tes charges, ton poids, tes repas et ton cycle ne sont jamais montrés à tes amis.')} <a href="confidentialite.html" target="_blank" rel="noopener">${tr('Confidentialité')}</a></p>`;
   }
   return `<h2 class="ob-title" id="gate-title">${title}</h2>
@@ -290,10 +290,12 @@ export function gateHTML() {
     <label class="field"><span>${tr('Ton e-mail')}</span><input id="si-email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" value="${esc(si.email || '')}"></label>
     <button class="primary block big" data-action="si-send">${tr('Recevoir mon code')}</button>
     <button class="plain block gate-alt" data-action="${old ? 'gate-new' : 'gate-old'}">${old ? tr('Créer un compte') : tr('J\'ai déjà un compte')}</button>
-    ${gateSkipHTML()}
+    ${gateSkipHTML()}${gateLangHTML()}
     <p class="small muted gate-fine">${tr('Pas de mot de passe : un code à 6 chiffres arrive par e-mail.')} ${tr('Tes charges, ton poids, tes repas et ton cycle ne sont jamais montrés à tes amis.')} <a href="confidentialite.html" target="_blank" rel="noopener">${tr('Confidentialité')}</a></p>`;
 }
 /** Compte facultatif : on peut passer (ou refermer l'écran si on l'a rouvert soi-même). */
+/** v0.10.88 · Français / English dès le premier écran (avant, seulement à l'étape suivante). */
+const gateLangHTML = () => `<div class="seg mini portion-mode ob-lang gate-lang" role="group" aria-label="${tr('Langue')}">${LANGS.map(([v, l]) => `<button class="${getLang() === v ? 'on' : ''}" data-action="lang-set" data-l="${v}" lang="${v}">${l}</button>`).join('')}</div>`;
 export function gateSkipHTML() {
   if (CLOUD.required) return '';
   return UI.gateOpen && cloudState().skip ? `<button class="plain block gate-alt" data-action="gate-skip">${tr('Plus tard')}</button>`

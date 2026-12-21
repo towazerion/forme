@@ -19,7 +19,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.87';
+export const APP_VERSION = '0.10.88';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -691,6 +691,12 @@ export function readStore(k) {
 export let RESTORED = false;
 /** v0.9.69 · la donnée principale était lisible mais inutilisable : on ne la recopie surtout pas dans la copie de secours. */
 let LOAD_FAILED = false;
+/** v0.10.88 · langue du téléphone : 'fr' si le français vient en tête de ses langues, sinon 'en'. */
+export function phoneLang(langs = (typeof navigator !== 'undefined' && (navigator.languages?.length ? navigator.languages : [navigator.language])) || []) {
+  return /^fr\b/i.test(String(langs[0] || 'fr')) ? 'fr' : 'en';
+}
+/** Rien d'enregistré sur ce téléphone (ni données, ni copie de secours) : vraie première ouverture. */
+export function phoneLangFresh() { try { return !localStorage.getItem(KEY) && !localStorage.getItem(BAK); } catch (e) { return false; } }
 export function load() {
   LOAD_FAILED = false;
   for (const k of [KEY, BAK]) {

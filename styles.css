@@ -3496,3 +3496,5 @@ body.kb .sheet-panel { max-height: calc(100dvh - var(--kb, 0px) - 24px); padding
 .tpl-in-count { margin: 0 0 10px; text-align: center; }
 .tpl-in-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .tpl-in-list li { display: flex; flex-direction: column; gap: 1px; padding: 10px 12px; border-radius: 14px; background: var(--fill-2); }
+/* v0.10.88 · choix de langue sur l'écran du compte */
+.gate-lang { margin: 10px auto 4px; }

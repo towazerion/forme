@@ -11,7 +11,7 @@ import { ACTIONS_CYCLE, CY, cyPeriods, cyc } from './cycle.ts';
 import { errorsBoot, logAppError } from './errors.ts';
 import { ACTIONS_FEEDLIFE, findPost, refreshPost } from './feedlife.ts';
 import { ACTIONS_FEEL } from './feel.ts';
-import { ACTIONS_FRIENDS, accountChange, gateNeeded, onlineBoot } from './friends.ts';
+import { ACTIONS_FRIENDS, accountChange, gateNeeded, onlineBoot, renderGate } from './friends.ts';
 import { ambient, mountLumi } from './fx.ts';
 import { SLOTS, lumi, mealListHTML, slotNow } from './home.ts';
 import { keepOldRank, levelKeep, oldRankBadge, onlineLevel } from './level.ts';
@@ -438,6 +438,9 @@ export const ACTIONS = {
     if ((S.settings.lang || 'fr') === b.dataset.l) return;
     S.settings.lang = b.dataset.l === 'en' ? 'en' : 'fr'; save(); buzz(8); if (S.settings.lang === 'en') loadEN().catch(() => {}).finally(() => render()); else render();   // v0.10.75 : anglais chargé à la demande   // render() applique la langue et refait les onglets
     if ($('#onboard')) renderOnboard(true);   // v0.10.21 : choisie dès l'accueil de la présentation
+    if ($('#gate')) { const go = () => { renderGate(); ($('#gate .gate-lang .on') as HTMLElement | null)?.focus(); };   // v0.10.88 : et dès l'écran du compte (le focus reste sur le choix)
+      if (S.settings.lang === 'en') loadEN().catch(() => {}).finally(go); else go();
+    }
   },
   theme: (b) => {
     if (S.settings.theme === b.dataset.t) return;

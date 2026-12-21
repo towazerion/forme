@@ -3459,6 +3459,11 @@ test('écran qui plante : message et sortie au lieu d\'une page vide, erreur rem
   const r = fs.readFileSync(path.join(root, 'js/render.ts'), 'utf8');
   expect([/safeView\(sessionView\)/, /safeView\(summaryView\)/, /safeView\(levelView\)/, /safeView\(\(\) => VIEWS\[UI\.tab\]\(\)\)/].map((x) => x.test(r)), [true, true, true, true]);
 });
+test('première ouverture : langue du téléphone (français en tête → fr, sinon en) ; choix de langue sur l\'écran du compte (v0.10.88)', () => {
+  expect([T.phoneLang(['fr-FR', 'en']), T.phoneLang(['FR']), T.phoneLang(['en-US', 'fr']), T.phoneLang(['es-ES']), T.phoneLang([]), T.phoneLang(['fr-CA'])], ['fr', 'fr', 'en', 'en', 'fr', 'fr']);
+  const src = fs.readFileSync(path.join(root, 'js/friends.ts'), 'utf8');
+  expect((src.match(/gateSkipHTML\(\)\}\$\{gateLangHTML\(\)\}/g) || []).length, 2);
+});
 test('partager une séance par lien : nom, séries, reps, repos, jamais les charges ; valeurs bornées à l\'arrivée (v0.10.86)', () => {
   const t = { id: 'tx', name: 'Haut <b>du</b> corps', rotation: true, exercises: [{ id: 'a', name: 'Développé couché', sets: 4, min: 6, max: 8, reps: 7, rest: 150, w: 82.5, inc: 2.5, note: 'perso' }] };
   const url = T.templateLink(t);

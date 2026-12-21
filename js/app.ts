@@ -5,7 +5,7 @@ import './consts.ts';
 import './foods.ts';
 import './rank.ts';
 import { loadEN } from './i18n.ts';
-import { S } from './core.ts';
+import { S, phoneLang, phoneLangFresh } from './core.ts';
 import './ui.ts';
 import './home.ts';
 import './nutrition.ts';
@@ -41,5 +41,9 @@ import './settings.ts';
 import './fx.ts';
 import './render.ts';
 
+// v0.10.88 · première ouverture (rien d'enregistré sur ce téléphone) : la langue suit celle du téléphone,
+// français si elle est en tête de ses langues, anglais sinon. Les données déjà là gardent leur langue ; on change
+// dès le premier écran (choix Français / English) et dans Réglages.
+if (S.settings && !S.settings.lang && !S.onboarded && phoneLangFresh()) S.settings.lang = phoneLang();
 // v0.10.75 · dictionnaire anglais chargé à la demande : attendu avant le premier affichage si l'app est en anglais (pas de flash en français)
 if (S.settings?.lang === 'en') loadEN().catch(() => {}).finally(boot); else boot();
