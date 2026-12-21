@@ -6,7 +6,7 @@ import { ACTIONS_CARDS_LAZY, cardChange, openCard } from './cardsLazy.ts';
 import { ACTIONS_CARE } from './care.ts';
 import { CLOUD, CloudError, cloudMsg, cloudOn, cloudPushScores, cloudPushSummary, cloudState, cloudUser, resetOnline } from './cloud.ts';
 import { ACTIONS_CLUBS } from './clubs.ts';
-import { $, actsOf, addDays, APP_VERSION, avg7, BU, bwk, bwN, bwv, capacityOf, CATALOG, convertLoads, daysBetween, defaults, distK, dk, DU, E, equipPickHTML, esc, exerciseSetup, exListHTML, fday, fmtDate, foodStatus, forgetLocal, gear, groupOf, haveToggle, hydrate, KEY, kg, LEN, mealsOf, MODELS, muscleBadge, newExercise, nextTemplate, norm, num, nutritionAdvice, openCustomEx, openExPicker, openGear, openPlates, placeDefaults, placeOf, PLATES, PLATES_LB, platesList, RESTORED, round1, round2, S, save, saveCustomEx, setKcal, setPerWeek, setS, SWAP_RESET, tplById, U, UI, uid, variantOf, weightStatus } from './core.ts';
+import { $, actsOf, addDays, APP_VERSION, avg7, BU, keepBefore, bwk, bwN, bwv, capacityOf, CATALOG, convertLoads, daysBetween, defaults, distK, dk, DU, E, equipPickHTML, esc, exerciseSetup, exListHTML, fday, fmtDate, foodStatus, forgetLocal, gear, groupOf, haveToggle, hydrate, KEY, kg, LEN, mealsOf, MODELS, muscleBadge, newExercise, nextTemplate, norm, num, nutritionAdvice, openCustomEx, openExPicker, openGear, openPlates, placeDefaults, placeOf, PLATES, PLATES_LB, platesList, RESTORED, round1, round2, S, save, saveCustomEx, setKcal, setPerWeek, setS, SWAP_RESET, tplById, U, UI, uid, variantOf, weightStatus } from './core.ts';
 import { ACTIONS_CYCLE, CY, cyPeriods, cyc } from './cycle.ts';
 import { errorsBoot, logAppError } from './errors.ts';
 import { ACTIONS_FEEDLIFE, findPost, refreshPost } from './feedlife.ts';
@@ -943,6 +943,18 @@ export const ACTIONS = {
     } catch (e) { /* partage annulé */ }
   },
   import: () => $('#import-file').click(),
+  // v0.10.82 · revenir aux données d'avant un import (sans compte seulement : avec un compte, la synchro et la fusion s'en chargeraient mal)
+  'undo-import': () => {
+    const raw = localStorage.getItem(KEY + '.avant');
+    if (!raw || cloudUser()) return;
+    if (!confirm(tr('Remettre les données d\'avant l\'import ? Celles d\'aujourd\'hui sont gardées à leur place : tu pourras revenir en arrière. Les photos ne changent pas.'))) return;
+    const prev = JSON.parse(raw);
+    if (!prev || !Array.isArray(prev.sessions) || !Array.isArray(prev.templates)) { toast(tr('Fichier invalide')); return; }
+    keepBefore();
+    const next = hydrate({ ...prev, owner: S.owner, active: S.active || null, care: S.care });
+    localStorage.setItem(KEY, JSON.stringify(next));
+    setS(next); save(); render(true); toast(tr('Données d\'avant remises'));
+  },
   reset: async () => {
     const acct = !!cloudUser();
     if (!confirm(acct
@@ -1174,6 +1186,7 @@ export function boot() {
         if (!confirm(tr(cloudUser() ? 'Remplacer tes données par celles du fichier, sur ce téléphone et sur ton compte ?' : 'Remplacer les données actuelles par celles du fichier ?'))) return;
         const photos = Array.isArray(d.photos) ? d.photos : null;
         delete d.photos;
+        if (!cloudUser()) keepBefore();   // v0.10.82 : sans compte, l'import peut s'annuler (Réglages › Données)
         // v0.9.69 : le compte, la séance en cours et les zones ménagées restent ceux de ce téléphone ; le fichier doit se lire en entier
         Object.assign(d, { owner: S.owner, active: S.active || null, care: S.care });
         const next = hydrate(d);

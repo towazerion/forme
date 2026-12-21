@@ -19,7 +19,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.81';
+export const APP_VERSION = '0.10.82';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -749,6 +749,15 @@ export function dropOldCopies(now = Date.now()) {
     if (!at) localStorage.setItem(KEY + '.avant.at', String(now));
     else if (now - at > 14 * 864e5) { localStorage.removeItem(KEY + '.avant'); localStorage.removeItem(KEY + '.avant.at'); }
   } catch (e) { /* rien */ }
+}
+
+/** v0.10.82 · copie de l'état actuel avant un remplacement (fichier importé, retour en arrière) ; gardée 14 jours (dropOldCopies). */
+export function keepBefore() {
+  try { localStorage.setItem(KEY + '.avant', JSON.stringify(S)); localStorage.setItem(KEY + '.avant.at', String(Date.now())); } catch (e) { /* stockage plein : pas de copie */ }
+}
+/** Date de la copie d'avant, ou 0 s'il n'y en a pas (lecture légère : le contenu n'est pas relu). */
+export function beforeAt() {
+  try { return localStorage.getItem(KEY + '.avant') ? +localStorage.getItem(KEY + '.avant.at') || Date.now() : 0; } catch (e) { return 0; }
 }
 
 export let S: State = load();

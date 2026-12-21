@@ -2,7 +2,7 @@ import { VIEWS } from './consts.ts';
 import { avatar } from './amis.ts';
 import { CARDIO, editCardioView, stageLabel, tplDuration, trackOf } from './cardio.ts';
 import { cloudOn, cloudState, cloudUser } from './cloud.ts';
-import { APP_VERSION, BU, bwN, equipPickHTML, esc, fmtDate, groupOf, heightT, kg, muscleBadge, S, tplById, U, UI, z2 } from './core.ts';
+import { APP_VERSION, BU, beforeAt, bwN, equipPickHTML, esc, fmtDate, groupOf, heightT, kg, muscleBadge, S, tplById, U, UI, z2 } from './core.ts';
 import { importNote } from './importcsv.ts';
 import { AVOID, DIETS } from './home.ts';
 import { cycleSettingsHTML, cycleSummary } from './cycle.ts';
@@ -156,10 +156,17 @@ export function dataSummary() {
   return S.lastBackup ? tr('sur ce téléphone · exporté le {d}', { d: fmtDate(S.lastBackup, { day: 'numeric', month: 'long' }) }) : tr('sur ce téléphone · jamais exporté');
 }
 /** inAccount : affiché sous le compte (v0.9.32, groupe « Compte et données ») : sans redire la synchro ni « Créer un compte » */
+/** v0.10.82 · après un import de fichier (sans compte) : revenir aux données d'avant, pendant 14 jours. */
+export function undoImportHTML() {
+  const at = cloudUser() ? 0 : beforeAt();
+  if (!at) return '';
+  return `<button class="plain block with-ic" data-action="undo-import" style="margin-top:8px">${ic('history')}${tr('Revenir aux données d\'avant l\'import')}</button>
+    <p class="small muted center" style="margin:4px 0 0">${tr('Copie du {d}, gardée 14 jours.', { d: new Date(at).toLocaleDateString(LOC(), { day: 'numeric', month: 'long' }) })}</p>`;
+}
 export function dataHTML(inAccount = false) {
   const file = `<p class="small muted" style="margin:14px 0 8px">${tr(cloudUser() ? 'Fichier : une copie complète (photos comprises), à garder où tu veux. Importer un fichier remplace les données, ici et sur ton compte.' : 'Fichier : une copie complète (photos comprises), à garder où tu veux. Importer un fichier remplace les données.')}</p>
     <div class="grid3"><button data-action="export">${tr('Exporter')}</button><button data-action="import">${tr('Importer')}</button><button class="danger" data-action="reset">${tr('Effacer')}</button></div>
-    <button class="plain block with-ic" data-action="export-csv" style="margin-top:8px">${ic('share')}${tr('Tout en tableau (CSV) : séances, repas, pesées')}</button>${importNote()}`;
+    <button class="plain block with-ic" data-action="export-csv" style="margin-top:8px">${ic('share')}${tr('Tout en tableau (CSV) : séances, repas, pesées')}</button>${importNote()}${undoImportHTML()}`;
   if (!cloudUser()) {
     return `<p class="small muted" style="margin-bottom:12px">${tr('Sans compte, tout reste sur ce téléphone, photos comprises : rien n\'est envoyé. Si tu le perds ou changes de téléphone, seul un fichier exporté permet de tout retrouver.')}</p>
       ${cloudOn() && !inAccount ? `<button class="tinted block" data-action="fr-signin">${tr('Créer un compte : tout sera sauvegardé')}</button>` : ''}${file}`;

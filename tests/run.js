@@ -3459,6 +3459,20 @@ test('écran qui plante : message et sortie au lieu d\'une page vide, erreur rem
   const r = fs.readFileSync(path.join(root, 'js/render.ts'), 'utf8');
   expect([/safeView\(sessionView\)/, /safeView\(summaryView\)/, /safeView\(levelView\)/, /safeView\(\(\) => VIEWS\[UI\.tab\]\(\)\)/].map((x) => x.test(r)), [true, true, true, true]);
 });
+test('annuler un import de fichier (sans compte) : copie d\'avant gardée, retour puis re-retour (v0.10.82)', () => {
+  ctx.localStorage.removeItem(T.KEY + '.avant'); ctx.localStorage.removeItem(T.KEY + '.avant.at');
+  expect(T.beforeAt(), 0);
+  T.S.sessions = [{ id: 'a1', date: day(3), name: 'Avant', results: [] }]; T.save(); T.saveFlush();
+  T.keepBefore();                                   // ce que fait l'import juste avant de remplacer
+  T.S.sessions = [{ id: 'b1', date: day(1), name: 'Importée', results: [] }, { id: 'b2', date: day(0), name: 'Importée 2', results: [] }]; T.save(); T.saveFlush();
+  expect(T.beforeAt() > 0, true);
+  T.ACTIONS['undo-import']();
+  expect(T.S.sessions.map((x) => x.id), ['a1'], 'données d\'avant :');
+  T.ACTIONS['undo-import']();                       // et on peut revenir à l'import
+  expect(T.S.sessions.map((x) => x.id), ['b1', 'b2'], 'retour à l\'import :');
+  expect(/undoImportHTML\(\)/.test(fs.readFileSync(path.join(root, 'js/settings.ts'), 'utf8')) && /if \(!cloudUser\(\)\) keepBefore\(\)/.test(fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8')), true);
+  ctx.localStorage.removeItem(T.KEY + '.avant'); ctx.localStorage.removeItem(T.KEY + '.avant.at');
+});
 test('bouton qui plante : message, erreur signalée, l\'app continue ; promesse rejetée aussi (v0.10.80)', () => {
   const ce = console.error; let logged = 0; console.error = () => { logged++; };
   let thrown = false;
