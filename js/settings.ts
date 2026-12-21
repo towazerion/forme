@@ -135,7 +135,7 @@ VIEWS.settings = () => {
     ${group('goal', 'target', 'Objectif à la main', `${bwN(plan[0]?.kg)} → ${bwN(plan[plan.length - 1]?.kg)} ${BU()} · ${nf(st.kcal)} kcal · ${st.protein} g`, goal)}
     ${group('general', 'settings', 'Général', `${esc(st.name || tr('Sans prénom'))} · ${tr('{n} séances / sem.', { n: st.perWeek })}`, general)}
     ${group('cycle', 'drop', 'Cycle menstruel', esc(cycleSummary()), cycleSettingsHTML())}
-    ${cloudOn() ? group('account', 'users', 'Compte et données', accountSummary(), accountHTML(`<div class="set-sub">Tes données</div>${dataHTML(true)}`) + (cloudUser() ? '' : `<div class="set-sub" style="margin-top:16px">Tes données</div>${dataHTML(true)}`)) : ''}   <!-- v0.9.73 : sans compte aussi, exporter et importer -->
+    ${cloudOn() ? group('account', 'users', 'Compte et données', accountSummary(), accountHTML(`<div class="set-sub">${tr('Tes données')}</div>${dataHTML(true)}`) + (cloudUser() ? '' : `<div class="set-sub" style="margin-top:16px">${tr('Tes données')}</div>${dataHTML(true)}`)) : ''}   <!-- v0.9.73 : sans compte aussi, exporter et importer -->
     ${group('remind', 'bell', 'Rappels', nDays ? `${tr(pl(nDays) ? '{n} jours' : '{n} jour', { n: nDays })} · ${esc(remindCfg().time)}` : tr('aucun jour choisi'), remind)}
     ${cloudOn() ? '' : group('data', 'database', 'Données', dataSummary(), data)}
     ${group('help', 'info', 'Aide et contact', tr('Questions fréquentes · nous écrire'), helpHTML())}

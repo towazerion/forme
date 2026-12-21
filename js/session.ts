@@ -107,7 +107,7 @@ export function sessionView() {
       ${techLine(it, a, i) && it.setsDone < it.sets && !it.outcome ? `<div class="tech-line">${ic('zap')}<span>${techLine(it, a, i)}</span></div>` : ''}
       ${careHint(it)}
       ${periodHint(it)}
-      ${adv && uniOf(it) && !it.setsDone && sideGap(it.name)?.weak ? `<div class="tech-line">${ic('info')}<span><b>Un côté à la fois</b> : côté ${sideGap(it.name).weak} plus faible (${String(sideGap(it.name).d).replace('.', ',')} rep de moins par série). Commence par lui, et fais le même nombre de l'autre côté.</span></div>` : ''}
+      ${adv && uniOf(it) && !it.setsDone && sideGap(it.name)?.weak ? `<div class="tech-line">${ic('info')}<span>${tr('<b>Un côté à la fois</b> : côté {s} plus faible ({d} rep de moins par série). Commence par lui, et fais le même nombre de l\'autre côté.', { s: tr(sideGap(it.name).weak), d: nf(sideGap(it.name).d) })}</span></div>` : ''}
       ${it.log?.length ? `<div class="set-log">${it.log.map((l, k) => `<button class="set-chip ${l.reps < it.reps ? 'low' : ''}" data-action="set-edit" data-i="${i}" data-k="${k}"><small>S${k + 1}</small>${logTxt(l)}</button>`).join('')}</div>` : ''}
       ${adv && it.log?.length && !it.outcome && it.log[it.log.length - 1].rir == null ? `<div class="rir-quick"><span>${tr('Série {n} : il t\'en restait combien ?', { n: it.log.length })}</span><div class="rq-btns">${[0, 1, 2, 3, 4].map((v) => `<button data-action="rir-quick" data-i="${i}" data-v="${v}" aria-label="${tr(v === 4 ? '4 ou plus en réserve' : '{n} en réserve', { n: v })}">${v === 4 ? '4+' : v}</button>`).join('')}</div></div>` : ''}
       ${it.setsDone && !it.outcome ? `<button class="plain undo-set" data-action="set-undo" data-i="${i}">${ic('history')}${tr('Annuler la dernière série')}</button>` : ''}
@@ -284,13 +284,13 @@ export function chainOf(items, i) {
 export function techLine(it, a, i) {
   if (!S.settings.advanced) return null;
   const k = it.setsDone, last = k === it.sets - 1, out = [];
-  if (it.tech === 'topset' && it.w) out.push(k === 0 ? `<b>Top set</b> : ${it.reps} × ${kg(it.w)} ${U()}, la série lourde` : `<b>Série allégée</b> : ${it.reps} × ${kg(backoffW(it))} ${U()} (90\u00a0%)`);
-  if (it.tech === 'amrap' && last) out.push(`<b>Dernière série au max</b> : au moins ${it.reps} reps, autant que possible en restant propre`);
-  if (it.tech === 'drop' && last) out.push(`<b>Puis drop set</b> : enchaîne à ${it.w ? `${kg(Math.max(it.inc || 1, roundTo(it.w * 0.8, it.inc || 1)))} ${U()}` : '80\u00a0%'} jusqu'à l'échec`);
-  if (it.tech === 'rp' && last) out.push('<b>Puis repos-pause</b> : 15 s de pause, encore quelques reps, deux fois');
+  if (it.tech === 'topset' && it.w) out.push(k === 0 ? tr('<b>Top set</b> : {r} × {w}, la série lourde', { r: it.reps, w: `${kg(it.w)} ${U()}` }) : tr('<b>Série allégée</b> : {r} × {w} (90 %)', { r: it.reps, w: `${kg(backoffW(it))} ${U()}` }));
+  if (it.tech === 'amrap' && last) out.push(tr('<b>Dernière série au max</b> : au moins {r} reps, autant que possible en restant propre', { r: it.reps }));
+  if (it.tech === 'drop' && last) out.push(tr('<b>Puis drop set</b> : enchaîne à {w} jusqu\'à l\'échec', { w: it.w ? `${kg(Math.max(it.inc || 1, roundTo(it.w * 0.8, it.inc || 1)))} ${U()}` : '80 %' }));
+  if (it.tech === 'rp' && last) out.push(tr('<b>Puis repos-pause</b> : 15 s de pause, encore quelques reps, deux fois'));
   const [gs, ge] = chainOf(a.items, i), kind = ge - gs >= 2 ? 'Circuit' : 'Superset';
-  if (ge > gs && i < ge) out.push(`<b>${kind}</b> : enchaîne avec ${esc(a.items[i + 1].name)} sans repos`);
-  else if (ge > gs) out.push(`<b>${kind}</b> : fin du tour, repos puis ${esc(a.items[gs].name)}`);
+  if (ge > gs && i < ge) out.push(tr('<b>{k}</b> : enchaîne avec {x} sans repos', { k: kind, x: esc(tr(a.items[i + 1].name)) }));
+  else if (ge > gs) out.push(tr('<b>{k}</b> : fin du tour, repos puis {x}', { k: kind, x: esc(tr(a.items[gs].name)) }));
   return out.length ? out.join('<br>') : null;
 }
 export function logOutcome(it) {
