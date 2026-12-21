@@ -1,5 +1,5 @@
 import { CloudError, cloudFetch, cloudGet, cloudPut, cloudRpc, cloudState, cloudUser } from './cloud.ts';
-import { APP_VERSION, DATA_V, KEY, S, convertData, defaults, hydrate, keepBefore, save, setS } from './core.ts';
+import { APP_VERSION, BAK, DATA_V, KEY, S, convertData, defaults, hydrate, keepBefore, save, setS } from './core.ts';
 import { logAppError } from './errors.ts';
 import { merge3, same } from './merge.ts';
 import { PDB, PHOTOS, loadPhotos } from './progress.ts';
@@ -110,8 +110,17 @@ export function readBase(uid) {
   try { const b = JSON.parse(localStorage.getItem(baseKey()) || 'null'); return b && b.uid === uid && b.data ? b : null; } catch (e) { return null; }
 }
 export function writeBase(uid, at, data) {
-  try { localStorage.setItem(baseKey(), JSON.stringify({ uid, at, data })); }
-  catch (e) { try { localStorage.removeItem(baseKey()); } catch (e2) { /* rien */ } }   // mémoire pleine : sans base, la fusion garde tout (rien ne se perd)
+  const json = JSON.stringify({ uid, at, data });
+  // v0.10.106 · mémoire pleine : sans base, chaque synchro donnait raison au compte (programme, réglages, progression de
+  // ce téléphone défaits à chaque fois). On libère d'abord les copies de confort (copie d'avant un import ou une
+  // connexion, puis la copie du jour), qui comptent moins que la base ; on ne renonce à la base qu'en dernier.
+  const drop = [[KEY + '.avant', KEY + '.avant.at', KEY + '.avant.why'], [BAK]];
+  for (let i = 0; i <= drop.length; i++) {
+    try { localStorage.setItem(baseKey(), json); return true; }
+    catch (e) { if (i < drop.length) for (const k of drop[i]) { try { localStorage.removeItem(k); } catch (e2) { /* rien */ } } }
+  }
+  try { localStorage.removeItem(baseKey()); } catch (e2) { /* rien */ }
+  return false;
 }
 export function clearBase() { try { localStorage.removeItem(baseKey()); } catch (e) { /* rien */ } }
 
@@ -249,6 +258,8 @@ async function syncOnce() {
 export const cloudBackup = async () => (await cloudGet('backups', 'select=data,vault,app,updated_at'))[0] || null;
 /** Ce téléphone n'a encore rien d'important (nouveau téléphone, ou présentation à peine faite). */
 export const phoneIsEmpty = () => !S.sessions.length && !S.weights.length && !Object.keys(S.meals || {}).length;
+/** v0.10.106 · données privées qui ne comptent pas dans phoneIsEmpty : cycle, grossesse, mensurations. */
+export const phoneHasPrivate = () => !!(S.cycle?.on || S.cycle?.periods?.length || S.measures?.length);
 export const backupCount = (d) => (Array.isArray(d?.sessions) ? d.sessions.length : 0);
 
 /** Remplace les données du téléphone par la sauvegarde en ligne. Une copie de l'état d'avant reste à part. */
@@ -261,7 +272,10 @@ export async function restoreBackup(b, code = cloudState().rc) {
   }
   const keepAct = S.active;
   const health = b.data?.cycle ? true : S.settings.healthCloud;   // la sauvegarde contient le cycle : l'accord avait été donné
-  setS(hydrate({ ...b.data, cycle: cycle || { on: false }, active: keepAct || null, care: S.care }));
+  // v0.10.106 : sauvegarde sans cycle lisible → le cycle suivi sur ce téléphone reste (il ne part jamais sans accord) ;
+  // seulement si ce téléphone n'appartient pas à un autre compte
+  const mine = !S.owner || S.owner === cloudUser()?.id;
+  setS(hydrate({ ...b.data, cycle: cycle || (mine && S.cycle?.on ? S.cycle : { on: false }), active: keepAct || null, care: S.care }));
   if (typeof health === 'boolean' && typeof S.settings.healthCloud !== 'boolean') S.settings.healthCloud = health;
   o.restoring = false; o.vaultLocked = locked; if (locked) delete o.rc; else if (code) { o.rc = code; o.rcAck = true; }
   o.backupAt = b.updated_at; cloudPut(o);
@@ -382,7 +396,8 @@ export async function syncAfterSignIn() {
   const id = cloudUser()?.id;
   // v0.9.89 : le contrôle « autre compte » passe avant tout appel réseau (une lecture en échec ne doit jamais laisser
   // les données d'un autre compte partir dans celui-ci)
-  const other = !!(S.owner && id && S.owner !== id && !phoneIsEmpty());
+  // v0.10.106 : aussi quand l'autre compte n'a noté que son cycle ou ses mensurations (sinon elles partaient dans ce compte-ci)
+  const other = !!(S.owner && id && S.owner !== id && (!phoneIsEmpty() || phoneHasPrivate()));
   const b = await cloudBackup();
   if (other) return { other: true, backup: b };   // données d'un autre compte : on ne mélange pas
   if (id && S.owner !== id) { S.owner = id; save(); }

@@ -2451,6 +2451,19 @@ atest('déconnexion : l\'ancien code et l\'état de la sauvegarde partent avec l
   const o = T.cloudState();
   expect([o.rc, o.rcAck, o.backupAt, o.session, o.invite], [undefined, undefined, undefined, undefined, 'ABCD2345']);
 });
+atest('autre compte qui n\'a noté que son cycle : rien ne part dans ce compte ; même compte : le cycle du téléphone reste (v0.10.106)', async () => {
+  cloudConf(); signedIn(); store.delete(T.baseKey());
+  T.S = { ...T.defaults(), onboarded: true, owner: 'autre-compte', cycle: { on: true, mode: 'natural', len: 29 } };
+  const srv = backupServer();
+  const r = await T.syncAfterSignIn();
+  expect([r.other, srv.puts], [true, 0], 'cycle d\'un autre compte : on demande, rien n\'est envoyé');
+  // même compte (ou téléphone sans propriétaire), sauvegarde sans cycle : le cycle suivi ici n'est pas effacé
+  T.S = { ...T.defaults(), onboarded: true, cycle: { on: true, mode: 'natural', len: 31 } };
+  const noCy = { ...T.defaults(), onboarded: true, sessions: [sess('compte')] }; delete noCy.cycle;   // sans accord, le cycle n'est jamais en ligne
+  backupServer({ data: noCy, vault: null, updated_at: 't' });
+  expect(await T.syncAfterSignIn(), 'restored');
+  expect([T.S.sessions.length, T.S.cycle.on, T.S.cycle.len], [1, true, 31]);
+});
 atest('compte avec données des deux côtés : réunies sans rien perdre ; sans sauvegarde : on envoie', async () => {
   cloudConf(); signedIn(); store.delete(T.baseKey());
   T.S.onboarded = true; T.S.sessions = [sess('local')];
@@ -2460,6 +2473,19 @@ atest('compte avec données des deux côtés : réunies sans rien perdre ; sans 
   const srv2 = backupServer();
   expect(await T.syncAfterSignIn(), 'saved');
   expect(srv2.puts, 1);
+});
+test('mémoire pleine : la base de fusion passe avant les copies de confort (v0.10.106)', () => {
+  const keep = ctx.localStorage.setItem;
+  store.set(T.KEY + '.avant', 'x'.repeat(10)); store.set(T.KEY + '.avant.at', '1'); store.set(T.KEY + '.avant.why', 'sync'); store.set(T.BAK, 'y');
+  let room = 1;   // place pour la base seulement après avoir retiré une copie
+  ctx.localStorage.setItem = (k, v) => { if (k === T.baseKey() && store.has(T.KEY + '.avant') && room) throw new Error('QuotaExceededError'); store.set(k, String(v)); };
+  try {
+    expect(T.writeBase('u1', 't1', { sessions: [] }), true);
+    expect([!!T.readBase('u1'), store.has(T.KEY + '.avant'), store.has(T.BAK)], [true, false, true], 'copie d\'avant retirée, copie du jour gardée');
+    ctx.localStorage.setItem = (k) => { if (k === T.baseKey()) throw new Error('QuotaExceededError'); };
+    expect(T.writeBase('u1', 't2', {}), false);
+    expect([T.readBase('u1'), store.has(T.BAK)], [null, false], 'en dernier recours seulement, plus de base');
+  } finally { ctx.localStorage.setItem = keep; store.delete(T.baseKey()); }
 });
 test('fusion : changement d\'un seul côté gardé, suppression sans trace, modification jamais perdue', () => {
   const B = { sessions: [sess('a'), sess('b')], settings: { kcal: 2000, name: 'Léa' }, meals: { d1: [{ id: 'm1', kcal: 100 }] } };
