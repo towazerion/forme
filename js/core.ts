@@ -2,7 +2,7 @@ import { tplReady } from './cardio.ts';
 import { cycleRedFlag, cycleWater } from './cycle.ts';
 import { mamaKcal, pregGain } from './mama.ts';
 import { advisedNutrition, cueOf, profileOf } from './plan.ts';
-import { LOC, tr } from './i18n.ts';
+import { LOC, getLang, tr } from './i18n.ts';
 import { roundTo } from './session.ts';
 import { backupSoon } from './sync.ts';
 import { IC, ic, showSheet, toast } from './ui.ts';
@@ -19,7 +19,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.13';
+export const APP_VERSION = '0.10.14';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -38,7 +38,9 @@ export const num = (v) => { if (v === '' || v == null) return null; const n = pa
 export const round1 = (n) => Math.round(n * 10) / 10;
 /** v0.9.69 · charges : au centième, pour que les paliers de 1,25 kg tombent juste (51,25 et non 51,3). */
 export const round2 = (n) => Math.round(n * 100) / 100;
-export const kg = (n) => String(round2(n)).replace('.', ',');   // v0.9.69 : 51,25 et non 51,3
+/** v0.10.14 · séparateur décimal de la langue : 51,25 en français, 51.25 en anglais (num() relit les deux). */
+export const dec = (x) => (getLang() === 'en' ? String(x) : String(x).replace('.', ','));
+export const kg = (n) => dec(round2(n));   // v0.9.69 : 51,25 et non 51,3
 /* v0.9.43 · unité des charges : kg ou livres. Les charges sont gardées dans l'unité choisie (changer d'unité convertit
    programme et historique une fois, js/main.ts unit-set) ; le poids du corps et la nutrition restent en kg.
    Le tonnage, lui, se calcule toujours en kg (défis et comparaisons entre amis) et s'affiche dans l'unité. */
@@ -835,7 +837,7 @@ export const platesList = () => (gear().plates?.length ? [...gear().plates].sort
 export const barW = (type) => (type === 'bar' ? gear().bar ?? (U() === 'lb' ? 45 : 20) : type === 'ez' ? (U() === 'lb' ? 25 : 10) : 0);
 /** Couleur du disque : la même échelle en livres (45 lb ≈ 20 kg…). */
 const discCls = (p) => (U() === 'lb' ? ({ 55: 'd25', 45: 'd20', 35: 'd15', 25: 'd10', 10: 'd5', 5: 'd2_5', 2.5: 'd1_25' }[p] || 'd5') : `d${String(p).replace('.', '_')}`);
-export const kgP = (p) => String(p).replace('.', ',');   // 1,25 reste 1,25 (kg() arrondit au dixième)
+export const kgP = (p) => dec(p);   // 1,25 reste 1,25 (kg() arrondit au dixième)
 export const BARS = {
   bar: { label: 'Barre olympique', sub: 'barre standard (réglable dans Mes disques)', w: 20 },
   ez: { label: 'Barre EZ', sub: 'barre coudée', w: 10 },

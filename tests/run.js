@@ -3442,9 +3442,10 @@ test('tr : français par défaut, anglais si le dictionnaire connaît le texte, 
     T.setLang('en');
     expect([T.tr('Démarrer'), T.tr('{n} exercices · ~{min} min', { n: 6, min: 45 }), T.tr('Texte pas encore traduit'), T.LOC()], ['Start', '6 exercises · ~45 min', 'Texte pas encore traduit', 'en-US']);
     expect(T.fmtDate('2026-12-21', { weekday: 'long' }), 'Monday');
-    expect([T.pl(0), T.pl(1), T.pl(2), T.levelName(1), T.weightTxt({ gap: 0, dir: 0 }).text], [true, false, true, 'Silver', 'steady']);   // 0 weeks, 1 week
+    expect([T.pl(0), T.pl(1), T.pl(2), T.levelName(1), T.weightTxt({ gap: 0, dir: 0 }).text], [true, false, true, 'Silver', 'steady']);
+    expect([T.kg(51.25), T.num(T.kg(51.25))], ['51.25', 51.25]);   // 0 weeks, 1 week
     T.setLang('fr');
-    expect([T.pl(0), T.pl(1), T.pl(2), T.levelName(1)], [false, false, true, 'Argent']);   // 0 semaine, 2 semaines
+    expect([T.pl(0), T.pl(1), T.pl(2), T.levelName(1), T.kg(51.25)], [false, false, true, 'Argent', '51,25']);   // 0 semaine, 2 semaines
     T.setLang('en');
     T.setLang('xx');
     expect(T.getLang(), 'fr');

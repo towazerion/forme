@@ -140,16 +140,16 @@ export function render(scrollTop = false, anim = null) {
   repaintColors();
   let reused = false;
   if (S.active) {
-    $('#subtitle').textContent = 'Séance en cours';
+    $('#subtitle').textContent = tr('Séance en cours');
     $('#title').textContent = S.active.name;
     v.innerHTML = sessionView();
   } else if (UI.summary) {
-    $('#subtitle').textContent = 'Bravo';
-    $('#title').textContent = 'Séance validée';
+    $('#subtitle').textContent = tr('Bravo');
+    $('#title').textContent = tr('Séance validée');
     v.innerHTML = summaryView();
   } else if (UI.rank) {
-    $('#subtitle').textContent = 'Force';
-    $('#title').textContent = 'Ton niveau';
+    $('#subtitle').textContent = tr('Force');
+    $('#title').textContent = tr('Ton niveau');
     v.innerHTML = levelView();
   } else {
     $('#subtitle').textContent = UI.tab === 'home' ? new Date().toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' }) : '';

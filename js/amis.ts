@@ -1,3 +1,4 @@
+import { tr } from './i18n.ts';
 import { AFTER, VIEWS } from './consts.ts';
 import { drawCard, loadImg, openCard, sessionContent } from './cardsLazy.ts';
 import { CloudError, cloudCache, cloudFetch, cloudFlush, cloudGet, cloudMsg, cloudOn, cloudPut, cloudRpc, cloudState, cloudUser } from './cloud.ts';
@@ -280,7 +281,7 @@ export function sumPhotoHTML() {
   const s = UI.summary;
   if (!s || S.settings.feedPhoto === false) return '';
   const feed = !!(cloudUser() && s.posted && !s.unposted);
-  if (!s.pic) return `<label class="card sum-pic-add">${ic('camera')}<span class="grow"><b>Ajoute une photo</b><small>Tes chiffres viennent dessus${feed ? ', et tes amis la voient dans le fil' : ''}</small></span>${ic('chevR', 'chev')}
+  if (!s.pic) return `<label class="card sum-pic-add">${ic('camera')}<span class="grow"><b>${tr('Ajoute une photo')}</b><small>${tr(feed ? 'Tes chiffres viennent dessus, et tes amis la voient dans le fil' : 'Tes chiffres viennent dessus')}</small></span>${ic('chevR', 'chev')}
     <input type="file" accept="image/*" id="sum-photo-file" hidden></label>`;
   return `<div class="card sum-pic">
     <div class="sum-pic-img${s.picCard ? ' ready' : ''}" style="background-image:url('${s.picCard || s.pic}')"><button class="sum-pic-open" data-action="sum-photo-share" aria-label="Partager sur ma photo"></button></div>

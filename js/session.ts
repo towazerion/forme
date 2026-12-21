@@ -1,3 +1,4 @@
+import { nf, tr } from './i18n.ts';
 import { sumPhotoHTML } from './amis.ts';
 import { cardioGroups, cardioSummaryView, cardioView, isCardio, startCardio } from './cardio.ts';
 import { careAdjust, careHint, careNote, recovLeft } from './care.ts';
@@ -28,14 +29,14 @@ export function sessionView() {
   const doneN = a.items.filter((it) => it.outcome).length;
   const cards = a.items.map((it, i) => {
     if (i !== openIdx) {
-      const badge = { done: `<span class="pill green">${ic('check')}Fait</span>`, easy: `<span class="pill blue">${ic('plus')}${it.actual} reps</span>`, fail: `<span class="pill orange">${ic('x')}${it.actual} reps</span>`, skip: `<span class="pill">${ic('skip')}Passé</span>` }[it.outcome] || '';
+      const badge = { done: `<span class="pill green">${ic('check')}${tr('Fait')}</span>`, easy: `<span class="pill blue">${ic('plus')}${it.actual} reps</span>`, fail: `<span class="pill orange">${ic('x')}${it.actual} reps</span>`, skip: `<span class="pill">${ic('skip')}${tr('Passé')}</span>` }[it.outcome] || '';
       return `<button class="ex-row ${it.outcome ? 'validated' : ''} ${S.settings.advanced && it.ss ? 'ss-a' : ''} ${S.settings.advanced && a.items[i - 1]?.ss ? 'ss-b' : ''} ${UI.justDone === i ? `just-done ${it.outcome}` : ''}" data-action="open-ex" data-i="${i}">
         <span class="grow"><b>${esc(it.name)}</b><br><span class="small muted">${it.sets} × ${it.reps}${loadTxt(it.w, it.bw) ? ` · ${loadTxt(it.w, it.bw)}` : ''}${S.settings.advanced && chainOf(a.items, i)[1] > chainOf(a.items, i)[0] ? (chainOf(a.items, i)[1] - chainOf(a.items, i)[0] >= 2 ? ' · circuit' : ' · superset') : ''}${S.settings.advanced && it.tech ? ` · ${TECHS[it.tech][0].toLowerCase()}` : ''}</span></span>${badge}</button>`;
     }
     const warm = !it.setsDone && !it.outcome ? warmupSets(it, i, a.items) : null;
     const bt = barOf(it.name), wd = it.warmDone || 0;
     const last = lastResult(it.name);
-    const lastTxt = last ? `${{ done: 'Réussi', easy: `Facile (${last.actual} reps)`, fail: `Raté (${last.actual} reps)` }[last.outcome] || ''} : ${last.sets}×${last.reps}${last.w ? ` · ${kg(last.w)} ${U()}` : ''}` : null;
+    const lastTxt = last ? `${{ done: tr('Réussi'), easy: tr('Facile ({n} reps)', { n: last.actual }), fail: tr('Raté ({n} reps)', { n: last.actual }) }[last.outcome] || ''} : ${last.sets}×${last.reps}${last.w ? ` · ${kg(last.w)} ${U()}` : ''}` : null;
     const dots = [...Array(it.sets)].map((_, k) => `<i class="${k < it.setsDone ? 'on' : ''} ${UI.justSet === i && k === it.setsDone - 1 ? 'just' : ''}"></i>`).join('');
     const pop = UI.lastOpen !== i;
     UI.lastOpen = i;
@@ -43,79 +44,79 @@ export function sessionView() {
     const sug = it.w == null && !it.bw ? suggestWeight(it.name) : null;
     const needW = it.w == null && !it.bw && sug == null;
     const primary = it.setsDone < it.sets
-      ? `<button class="primary block big" data-action="set-done" data-i="${i}" ${needW ? 'disabled' : ''}>Série ${it.setsDone + 1} terminée</button>`
-      : `<button class="primary block big" data-action="outcome" data-o="done" data-i="${i}">${ic('check')}Exercice réussi</button>`;
+      ? `<button class="primary block big" data-action="set-done" data-i="${i}" ${needW ? 'disabled' : ''}>${tr('Série {n} terminée', { n: it.setsDone + 1 })}</button>`
+      : `<button class="primary block big" data-action="outcome" data-o="done" data-i="${i}">${ic('check')}${tr('Exercice réussi')}</button>`;
     // en haut, ce qui sert à chaque série ; le reste (échauffement, disques, dernière fois, remplacer) dans « Détails »
     const warmLeft = warm && wd < warm.length;
-    const peek = [warm ? `échauffement ${Math.min(wd, warm.length)}/${warm.length}` : '', last ? `dernière fois ${last.sets}×${last.reps}${last.w ? ` · ${kg(last.w)} ${U()}` : ''}` : '', !needW && bt !== 'none' ? 'disques' : ''].filter(Boolean);
+    const peek = [warm ? `${tr('échauffement')} ${Math.min(wd, warm.length)}/${warm.length}` : '', last ? `${tr('dernière fois')} ${last.sets}×${last.reps}${last.w ? ` · ${kg(last.w)} ${U()}` : ''}` : '', !needW && bt !== 'none' ? tr('disques') : ''].filter(Boolean);
     const canSwap = !it.outcome && !it.setsDone;
     // variantes voisines : plus facile ou plus dure, selon le ressenti (et conseillées après un échec ou en haut de fourchette)
     const easier = canSwap ? variantOf(it.name, -1) : null, harder = canSwap ? variantOf(it.name, 1) : null;
     const lastTop = last && it.bw && (last.outcome === 'easy' || (last.outcome === 'done' && last.reps >= it.max));
-    const vHint = canSwap && harder && it.w === 0 && /tractions assist/i.test(it.name) ? `<div class="hint var-hint">${ic('up')}<span class="grow">Tu n'as plus besoin d'assistance : passe aux vraies tractions.</span><button class="tinted" data-action="variant" data-i="${i}" data-d="1">${esc(harder)}</button></div>`
-      : canSwap && it.fails && easier ? `<div class="hint var-hint">${ic('info')}<span class="grow">Raté la dernière fois : la variante plus facile peut t'aider à progresser.</span><button class="tinted" data-action="variant" data-i="${i}" data-d="-1">${esc(easier)}</button></div>`
-      : canSwap && lastTop && harder ? `<div class="hint var-hint">${ic('up')}<span class="grow">Tu es en haut de ta fourchette : prêt pour plus dur ?</span><button class="tinted" data-action="variant" data-i="${i}" data-d="1">${esc(harder)}</button></div>` : '';
-    const variants = easier || harder ? `<div class="variants">${easier ? `<button class="plain with-ic" data-action="variant" data-i="${i}" data-d="-1">${ic('up', 'flip')}Plus facile</button>` : '<span></span>'}
-      ${harder ? `<button class="plain with-ic" data-action="variant" data-i="${i}" data-d="1">${ic('up')}Plus dur</button>` : ''}</div>` : '';
+    const vHint = canSwap && harder && it.w === 0 && /tractions assist/i.test(it.name) ? `<div class="hint var-hint">${ic('up')}<span class="grow">${tr('Tu n\'as plus besoin d\'assistance : passe aux vraies tractions.')}</span><button class="tinted" data-action="variant" data-i="${i}" data-d="1">${esc(harder)}</button></div>`
+      : canSwap && it.fails && easier ? `<div class="hint var-hint">${ic('info')}<span class="grow">${tr('Raté la dernière fois : la variante plus facile peut t\'aider à progresser.')}</span><button class="tinted" data-action="variant" data-i="${i}" data-d="-1">${esc(easier)}</button></div>`
+      : canSwap && lastTop && harder ? `<div class="hint var-hint">${ic('up')}<span class="grow">${tr('Tu es en haut de ta fourchette : prêt pour plus dur ?')}</span><button class="tinted" data-action="variant" data-i="${i}" data-d="1">${esc(harder)}</button></div>` : '';
+    const variants = easier || harder ? `<div class="variants">${easier ? `<button class="plain with-ic" data-action="variant" data-i="${i}" data-d="-1">${ic('up', 'flip')}${tr('Plus facile')}</button>` : '<span></span>'}
+      ${harder ? `<button class="plain with-ic" data-action="variant" data-i="${i}" data-d="1">${ic('up')}${tr('Plus dur')}</button>` : ''}</div>` : '';
     const det = UI.exDetails, adv = !!S.settings.advanced;
     const tweak = adv ? `<div class="sx-tools">
-        <button class="plain" data-action="sx-set" data-i="${i}" data-d="1">${ic('plus')}Série</button>
-        <button class="plain" data-action="sx-set" data-i="${i}" data-d="-1" ${it.sets <= Math.max(1, it.setsDone) ? 'disabled' : ''}>${ic('minus')}Série</button>
-        <button class="plain" data-action="sx-move" data-i="${i}" data-d="-1" ${i ? '' : 'disabled'} aria-label="Monter l'exercice">${ic('up')}</button>
-        <button class="plain" data-action="sx-move" data-i="${i}" data-d="1" ${i < a.items.length - 1 ? '' : 'disabled'} aria-label="Descendre l'exercice">${ic('up', 'flip')}</button>
-        ${!it.setsDone && !it.outcome ? `<button class="plain danger-text" data-action="sx-del" data-i="${i}" aria-label="Retirer de la séance">${ic('x')}</button>` : ''}</div>` : '';
+        <button class="plain" data-action="sx-set" data-i="${i}" data-d="1">${ic('plus')}${tr('Série')}</button>
+        <button class="plain" data-action="sx-set" data-i="${i}" data-d="-1" ${it.sets <= Math.max(1, it.setsDone) ? 'disabled' : ''}>${ic('minus')}${tr('Série')}</button>
+        <button class="plain" data-action="sx-move" data-i="${i}" data-d="-1" ${i ? '' : 'disabled'} aria-label="${tr('Monter l\'exercice')}">${ic('up')}</button>
+        <button class="plain" data-action="sx-move" data-i="${i}" data-d="1" ${i < a.items.length - 1 ? '' : 'disabled'} aria-label="${tr('Descendre l\'exercice')}">${ic('up', 'flip')}</button>
+        ${!it.setsDone && !it.outcome ? `<button class="plain danger-text" data-action="sx-del" data-i="${i}" aria-label="${tr('Retirer de la séance')}">${ic('x')}</button>` : ''}</div>` : '';
     const details = `<div class="ex-det ${det ? 'open' : ''}">
-      <button class="ex-det-h" data-action="ex-details" aria-expanded="${!!det}"><span class="grow"><b>Détails</b><small class="${warmLeft ? 'warm-left' : ''}">${peek.join(' · ') || (adv ? 'séries, ordre, remplacer' : canSwap ? 'remplacer, mes réglages' : 'mes réglages')}</small></span>${ic('chevR', 'chev')}</button>
+      <button class="ex-det-h" data-action="ex-details" aria-expanded="${!!det}"><span class="grow"><b>${tr('Détails')}</b><small class="${warmLeft ? 'warm-left' : ''}">${peek.join(' · ') || tr(adv ? 'séries, ordre, remplacer' : canSwap ? 'remplacer, mes réglages' : 'mes réglages')}</small></span>${ic('chevR', 'chev')}</button>
       ${det ? `<div class="ex-det-b">
         ${tweak}
-        ${memoOf(it.name) ? '' : `<button class="plain swap" data-action="memo-edit" data-name="${esc(it.name)}">${ic('sliders')}Noter mes réglages (siège, prise…)</button>`}
-        ${canSwap ? `<button class="plain swap" data-action="swap" data-i="${i}">${ic('swap')}Machine prise ? Remplacer</button>` : ''}
+        ${memoOf(it.name) ? '' : `<button class="plain swap" data-action="memo-edit" data-name="${esc(it.name)}">${ic('sliders')}${tr('Noter mes réglages (siège, prise…)')}</button>`}
+        ${canSwap ? `<button class="plain swap" data-action="swap" data-i="${i}">${ic('swap')}${tr('Machine prise ? Remplacer')}</button>` : ''}
         ${!needW && bt !== 'none' ? platesHTML(it.w, bt) : ''}
-        ${lastTxt ? `<div class="hint with-ic last">${ic('history')}<span>La dernière fois : ${lastTxt}</span></div>` : ''}
+        ${lastTxt ? `<div class="hint with-ic last">${ic('history')}<span>${tr('La dernière fois : {x}', { x: lastTxt })}</span></div>` : ''}
         ${it.fails && !it.outcome ? `<div class="hint">Raté la dernière fois : si tu rates encore, l'app ${it.w ? 'allégera la charge' : 'baissera les reps et te proposera une variante plus facile'}.</div>` : ''}
         ${warm ? `<div class="warm ${wd >= warm.length ? 'done' : ''}">
-          <div class="warm-head">${ic('flame')}<b>Échauffement</b><span class="small muted">${wd >= warm.length ? 'fait, place aux séries' : 'touche chaque série faite · 1 min de repos'}</span></div>
+          <div class="warm-head">${ic('flame')}<b>${tr('Échauffement')}</b><span class="small muted">${tr(wd >= warm.length ? 'fait, place aux séries' : 'touche chaque série faite · 1 min de repos')}</span></div>
           ${warm.map((x, k) => `<button class="warm-set ${k < wd ? 'on' : ''}" data-action="warm-set" data-i="${i}" data-k="${k}">
             <span class="warm-check">${ic('check')}</span><b>${x.reps} ×</b><span class="grow">${kg(x.w)} ${U()}</span>${bt !== 'none' ? `<span class="small muted">${plateTxt(x.w, bt)}</span>` : ''}</button>`).join('')}
         </div>` : ''}
       </div>` : ''}
     </div>`;   // toujours là : réglages de machine, remplacer, retouches
     return `<div class="card ex-open ${pop ? 'pop' : ''}">
-      <div class="row between"><span class="sub">Exercice ${i + 1} / ${a.items.length}${it.outcome ? ' · modification' : ''}</span><button class="ex-fiche" data-action="ex-sheet" data-name="${esc(it.name)}">${ic('progress')}Fiche</button></div>
+      <div class="row between"><span class="sub">${tr('Exercice {i} / {n}', { i: i + 1, n: a.items.length })}${it.outcome ? ` · ${tr('modification')}` : ''}</span><button class="ex-fiche" data-action="ex-sheet" data-name="${esc(it.name)}">${ic('progress')}${tr('Fiche')}</button></div>
       <h2 class="ex-name">${esc(it.name)}</h2>
-      ${it.orig ? `<div class="sub" style="margin:-10px 0 12px">remplace ${esc(it.orig)}</div>` : ''}
+      ${it.orig ? `<div class="sub" style="margin:-10px 0 12px">${tr('remplace {x}', { x: esc(it.orig) })}</div>` : ''}
       ${memoOf(it.name) ? `<button class="ex-memo" data-action="memo-edit" data-name="${esc(it.name)}">${ic('sliders')}<span class="grow">${esc(memoOf(it.name))}</span></button>` : ''}
       ${it.note ? `<div class="note ex-note">${esc(it.note)}</div>` : ''}
       ${mamaNote(it.name) ? `<div class="note warn ex-note mama-note">${esc(mamaNote(it.name))}</div>` : ''}
       <div class="target">
-        <div><div class="big-num">${it.sets}<small>×</small>${it.reps}</div><div class="sub">séries × reps${it.max > it.min ? ` · ${it.min}-${it.max}` : ''}</div></div>
+        <div><div class="big-num">${it.sets}<small>×</small>${it.reps}</div><div class="sub">${tr('séries × reps')}${it.max > it.min ? ` · ${it.min}-${it.max}` : ''}</div></div>
         <div>${needW
-          ? `<button class="tinted" data-action="set-w" data-i="${i}">Choisir la charge</button><div class="sub" style="margin-top:6px">1re fois</div>`
-          : sug != null ? `<button class="big-num as-btn sug" data-action="set-w" data-i="${i}" aria-label="Changer la charge suggérée">${kg(sug)}<small>${U()}</small></button><div class="sub">suggestion · touche pour changer</div>`
-          : it.bw && !it.w ? `<div class="big-num bw-mark">${ic('user')}</div><div class="sub">poids du corps${/secondes/i.test(it.name) ? ' · en secondes' : ''}</div>${adv && !/secondes/i.test(it.name) ? `<button class="plain mini bw-add" data-action="set-w" data-i="${i}">${ic('plus')}lest ou assistance</button>` : ''}`
-          : it.bw ? `<button class="big-num as-btn" data-action="set-w" data-i="${i}" aria-label="Changer le lest ou l'assistance">${it.w > 0 ? '+' : '−'}${kg(Math.abs(it.w))}<small>${U()}</small></button><div class="sub">${it.w > 0 ? 'lest' : 'assistance'} · poids du corps</div>`
-          : `<button class="big-num as-btn" data-action="set-w" data-i="${i}" aria-label="Changer la charge">${kg(it.w)}<small>${U()}</small></button><div class="sub">charge · <button class="plain mini" data-action="plates" data-i="${i}">disques</button></div>`}</div>
+          ? `<button class="tinted" data-action="set-w" data-i="${i}">${tr('Choisir la charge')}</button><div class="sub" style="margin-top:6px">${tr('1re fois')}</div>`
+          : sug != null ? `<button class="big-num as-btn sug" data-action="set-w" data-i="${i}" aria-label="${tr('Changer la charge suggérée')}">${kg(sug)}<small>${U()}</small></button><div class="sub">${tr('suggestion · touche pour changer')}</div>`
+          : it.bw && !it.w ? `<div class="big-num bw-mark">${ic('user')}</div><div class="sub">${tr('poids du corps')}${/secondes/i.test(it.name) ? ` · ${tr('en secondes')}` : ''}</div>${adv && !/secondes/i.test(it.name) ? `<button class="plain mini bw-add" data-action="set-w" data-i="${i}">${ic('plus')}${tr('lest ou assistance')}</button>` : ''}`
+          : it.bw ? `<button class="big-num as-btn" data-action="set-w" data-i="${i}" aria-label="${tr('Changer le lest ou l\'assistance')}">${it.w > 0 ? '+' : '−'}${kg(Math.abs(it.w))}<small>${U()}</small></button><div class="sub">${tr(it.w > 0 ? 'lest' : 'assistance')} · ${tr('poids du corps')}</div>`
+          : `<button class="big-num as-btn" data-action="set-w" data-i="${i}" aria-label="${tr('Changer la charge')}">${kg(it.w)}<small>${U()}</small></button><div class="sub">${tr('charge')} · <button class="plain mini" data-action="plates" data-i="${i}">${tr('disques')}</button></div>`}</div>
       </div>
       ${vHint}
-      ${!needW && it.w > 0 && bt !== 'none' && !it.outcome && platesFor(it.w, bt).rest > 0 ? (() => { const nl = nearLoads(it.w, bt); return `<div class="hint var-hint plate-miss">${ic('info')}<span class="grow">${kg(it.w)} ${U()} : pas faisable avec tes disques.</span>${[nl.lo, nl.hi].filter(Boolean).map((v) => `<button class="tinted" data-action="set-w-to" data-i="${i}" data-w="${v}">${kg(v)}</button>`).join('')}</div>`; })() : ''}
+      ${!needW && it.w > 0 && bt !== 'none' && !it.outcome && platesFor(it.w, bt).rest > 0 ? (() => { const nl = nearLoads(it.w, bt); return `<div class="hint var-hint plate-miss">${ic('info')}<span class="grow">${tr('{w} : pas faisable avec tes disques.', { w: `${kg(it.w)} ${U()}` })}</span>${[nl.lo, nl.hi].filter(Boolean).map((v) => `<button class="tinted" data-action="set-w-to" data-i="${i}" data-w="${v}">${kg(v)}</button>`).join('')}</div>`; })() : ''}
       ${!needW && it.w > 0 && !it.outcome && catalogOf(it.name)?.equip === 'd' && nearDumbbells(it.w) ? (() => { const nd = nearDumbbells(it.w); return `<div class="hint var-hint plate-miss">${ic('info')}<span class="grow">${nd.over ? `${kg(it.w)} ${U()} : plus lourd que tes haltères. Prends la plus lourde et fais plus de reps, ou passe à la variante plus dure.` : `Pas de paire de ${kg(it.w)} ${U()}.`}</span>${[nd.lo, nd.hi].filter(Boolean).map((v) => `<button class="tinted" data-action="set-w-to" data-i="${i}" data-w="${v}">${kg(v)}</button>`).join('')}</div>`; })() : ''}
-      ${needW || sug != null || (it.firstW && !it.setsDone && !it.outcome) ? `<div class="hint">1re fois : prends une charge qui te laisse 2 à 3 reps en réserve${sug != null || it.firstW ? ' ; trop lourd ou trop léger, ajuste avant la 1re série' : ''}.</div>` : ''}
-      ${stagnation(it.name) && !it.outcome && !it.setsDone ? `<div class="stuck"><span class="grow"><b>Tu stagnes sur cet exercice</b><br><span class="small">Pas de progrès depuis 4 séances.</span></span>
-        <button class="tinted" data-action="stuck" data-i="${i}">Solutions</button></div>` : ''}
+      ${needW || sug != null || (it.firstW && !it.setsDone && !it.outcome) ? `<div class="hint">${tr(sug != null || it.firstW ? '1re fois : prends une charge qui te laisse 2 à 3 reps en réserve ; trop lourd ou trop léger, ajuste avant la 1re série.' : '1re fois : prends une charge qui te laisse 2 à 3 reps en réserve.')}</div>` : ''}
+      ${stagnation(it.name) && !it.outcome && !it.setsDone ? `<div class="stuck"><span class="grow"><b>${tr('Tu stagnes sur cet exercice')}</b><br><span class="small">${tr('Pas de progrès depuis 4 séances.')}</span></span>
+        <button class="tinted" data-action="stuck" data-i="${i}">${tr('Solutions')}</button></div>` : ''}
       <div class="dots">${dots}</div>
       ${techLine(it, a, i) && it.setsDone < it.sets && !it.outcome ? `<div class="tech-line">${ic('zap')}<span>${techLine(it, a, i)}</span></div>` : ''}
       ${careHint(it)}
       ${periodHint(it)}
       ${adv && uniOf(it) && !it.setsDone && sideGap(it.name)?.weak ? `<div class="tech-line">${ic('info')}<span><b>Un côté à la fois</b> : côté ${sideGap(it.name).weak} plus faible (${String(sideGap(it.name).d).replace('.', ',')} rep de moins par série). Commence par lui, et fais le même nombre de l'autre côté.</span></div>` : ''}
       ${it.log?.length ? `<div class="set-log">${it.log.map((l, k) => `<button class="set-chip ${l.reps < it.reps ? 'low' : ''}" data-action="set-edit" data-i="${i}" data-k="${k}"><small>S${k + 1}</small>${logTxt(l)}</button>`).join('')}</div>` : ''}
-      ${adv && it.log?.length && !it.outcome && it.log[it.log.length - 1].rir == null ? `<div class="rir-quick"><span>Série ${it.log.length} : il t'en restait combien ?</span><div class="rq-btns">${[0, 1, 2, 3, 4].map((v) => `<button data-action="rir-quick" data-i="${i}" data-v="${v}" aria-label="${v === 4 ? '4 ou plus' : v} en réserve">${v === 4 ? '4+' : v}</button>`).join('')}</div></div>` : ''}
-      ${it.setsDone && !it.outcome ? `<button class="plain undo-set" data-action="set-undo" data-i="${i}">${ic('history')}Annuler la dernière série</button>` : ''}
+      ${adv && it.log?.length && !it.outcome && it.log[it.log.length - 1].rir == null ? `<div class="rir-quick"><span>${tr('Série {n} : il t\'en restait combien ?', { n: it.log.length })}</span><div class="rq-btns">${[0, 1, 2, 3, 4].map((v) => `<button data-action="rir-quick" data-i="${i}" data-v="${v}" aria-label="${v === 4 ? '4 ou plus' : v} en réserve">${v === 4 ? '4+' : v}</button>`).join('')}</div></div>` : ''}
+      ${it.setsDone && !it.outcome ? `<button class="plain undo-set" data-action="set-undo" data-i="${i}">${ic('history')}${tr('Annuler la dernière série')}</button>` : ''}
       ${primary}
       <div class="outcomes ${it.setsDone < it.sets ? 'n4' : 'n3'}">
-        ${it.setsDone < it.sets ? `<button data-action="outcome" data-o="done" data-i="${i}">${ic('check')}<span>Tout fait</span></button>` : ''}
-        <button data-action="outcome" data-o="easy" data-i="${i}">${ic('plus')}<span>Trop facile</span></button>
-        <button data-action="outcome" data-o="fail" data-i="${i}">${ic('x')}<span>Raté</span></button>
-        <button data-action="outcome" data-o="skip" data-i="${i}">${ic('skip')}<span>Passer</span></button>
+        ${it.setsDone < it.sets ? `<button data-action="outcome" data-o="done" data-i="${i}">${ic('check')}<span>${tr('Tout fait')}</span></button>` : ''}
+        <button data-action="outcome" data-o="easy" data-i="${i}">${ic('plus')}<span>${tr('Trop facile')}</span></button>
+        <button data-action="outcome" data-o="fail" data-i="${i}">${ic('x')}<span>${tr('Raté')}</span></button>
+        <button data-action="outcome" data-o="skip" data-i="${i}">${ic('skip')}<span>${tr('Passer')}</span></button>
       </div>
       ${variants}
       ${details}
@@ -123,12 +124,12 @@ export function sessionView() {
   }).join('');
   const all = doneN === a.items.length && a.items.length > 0;
   // v0.9.73 : ajouter un exercice en séance, mode avancé ou non
-  const addBtn = `<button class="tinted block with-ic sx-add" data-action="sx-add">${ic('plus')}Ajouter un exercice</button>`;
-  const empty = !a.items.length ? `<div class="card empty-hero sx-empty"><h2>Séance libre</h2><p class="small muted">Ajoute les exercices au fil de la séance : charges et progression sont reprises si tu les as déjà faits.</p></div>` : '';
+  const addBtn = `<button class="tinted block with-ic sx-add" data-action="sx-add">${ic('plus')}${tr('Ajouter un exercice')}</button>`;
+  const empty = !a.items.length ? `<div class="card empty-hero sx-empty"><h2>${tr('Séance libre')}</h2><p class="small muted">${tr('Ajoute les exercices au fil de la séance : charges et progression sont reprises si tu les as déjà faits.')}</p></div>` : '';
   return `
     <div class="row between session-head">
-      <div><div class="sub">${doneN} / ${a.items.length} exercices</div><div class="chrono" data-since="${a.start}"></div></div>
-      <button class="icon" data-action="quit" aria-label="Quitter la séance">${ic('x')}</button>
+      <div><div class="sub">${tr('{a} / {b} exercices', { a: doneN, b: a.items.length })}</div><div class="chrono" data-since="${a.start}"></div></div>
+      <button class="icon" data-action="quit" aria-label="${tr('Quitter la séance')}">${ic('x')}</button>
     </div>
     ${bar(doneN, Math.max(1, a.items.length))}
     ${a.mama || a.reset || pregInfo()?.due ? `<p class="soft-note mama-sn">${ic('heart')}<span>${a.reset ? 'Première séance depuis la naissance : charges à 70 % de celles d\'avant, une série de moins. ' : a.mama ? 'Reprise après l\'accouchement : une série de moins. ' : 'Grossesse : charges gardées, tu dois pouvoir parler. '}Arrête-toi au moindre signe inhabituel. <button class="linkish" data-action="mama-signs">Quand arrêter</button></span></p>` : ''}
@@ -141,7 +142,7 @@ export function sessionView() {
     ${a.back ? `<p class="soft-note">${ic('history')}<span>${comebackTxt(a.back)}</span></p>` : ''}
     <div style="margin-top:14px">${empty}${cards}</div>
     ${addBtn}
-    <button class="${all ? 'primary' : ''} block big" style="margin-top:6px" data-action="finish" ${doneN ? '' : 'disabled'}>Valider la séance</button>`;
+    <button class="${all ? 'primary' : ''} block big" style="margin-top:6px" data-action="finish" ${doneN ? '' : 'disabled'}>${tr('Valider la séance')}</button>`;
 }
 
 /** soft : version douce (jour difficile noté, js/cycle.ts) : une série de moins par exercice, charges gardées.
@@ -619,7 +620,7 @@ export function liftFun(vol) {
   const o = LIFT_FUN.find(([w]) => vol >= w);
   if (!o) return '';
   const n = Math.floor(vol / o[0]);
-  return `soit le poids ${n > 1 ? `de ${n} ${o[2]}` : o[1]}`;
+  return n > 1 ? tr('soit le poids de {n} {x}', { n, x: tr(o[2]) }) : tr('soit le poids {x}', { x: tr(o[1]) });
 }
 export function confettiHTML(colors, n = 28) {
   return [...Array(n)].map(() => {
@@ -634,51 +635,51 @@ export function summaryView() {
   const sets = res.reduce((n, r) => n + (r.sets || 0), 0);
   const vol = sessionVolume({ results: res });
   const strong = s.strength || [];
-  const say = s.records?.length ? 'Nouveau record ! Tu deviens costaud.' : strong.length ? 'Plus fort que la dernière fois !' : res.length ? 'Séance validée. Bien joué !' : 'C\'est noté. À la prochaine !';
+  const say = tr(s.records?.length ? 'Nouveau record ! Tu deviens costaud.' : strong.length ? 'Plus fort que la dernière fois !' : res.length ? 'Séance validée. Bien joué !' : 'C\'est noté. À la prochaine !');
   const first = !s.shown; s.shown = true;   // confettis et défilement : seulement à l'arrivée
   const cnt = (v) => (first ? `data-from="0"` : '');
-  const tile = (val, unit, label, cls = '', i = 0) => `<div class="stat ${cls}" style="--d:${i * 90}ms"><b><span ${cnt(val)} ${val >= 1000 ? 'data-fmt="sp"' : ''}>${val >= 1000 ? val.toLocaleString('fr-FR') : val}</span><small>${unit}</small></b><span>${label}</span></div>`;
+  const tile = (val, unit, label, cls = '', i = 0) => `<div class="stat ${cls}" style="--d:${i * 90}ms"><b><span ${cnt(val)} ${val >= 1000 ? 'data-fmt="sp"' : ''}>${val >= 1000 ? nf(val) : val}</span><small>${unit}</small></b><span>${label}</span></div>`;
   return `${first ? `<div class="sum-confetti" aria-hidden="true">${confettiHTML(['#5b9bff', '#2f5bea', '#ffd60a', '#34c759', '#ff9500', '#ffffff'], 36)}</div>` : ''}
     <div class="card hero sum-hero" style="text-align:center">
       <div class="sum-glow"></div>
       <div class="sum-say">${lumi(s.records?.length || strong.length ? 'cheer' : 'happy', 54, 'bob')}<div class="sum-bubble">${say}</div></div>
       ${glassSlot('sum', 'sum-obj', 'data-spin="9"')}
-      <div class="hero-title" style="margin-top:10px">${esc(s.name)} terminé</div>
-      <div class="sub">prochaine séance : ${esc(s.next || '–')}</div>
+      <div class="hero-title" style="margin-top:10px">${tr('{x} terminé', { x: esc(s.name) })}</div>
+      <div class="sub">${tr('prochaine séance : {x}', { x: esc(s.next || '–') })}</div>
     </div>
     <div class="card sum-stats">
       <div class="stats">
-        ${tile(Math.max(1, Math.round(s.duration / 60)), 'min', 'durée', '', 0)}
-        ${tile(sets, '', 'séries', '', 1)}
-        ${tile(U() === 'lb' ? Math.round(fromKg(vol)) : vol, U(), 'soulevés', 'good', 2)}
-        ${tile(s.changes.filter((c) => c.up).length, '', 'progrès', s.changes.some((c) => c.up) ? 'good' : '', 3)}
+        ${tile(Math.max(1, Math.round(s.duration / 60)), 'min', tr('durée'), '', 0)}
+        ${tile(sets, '', tr('séries'), '', 1)}
+        ${tile(U() === 'lb' ? Math.round(fromKg(vol)) : vol, U(), tr('soulevés'), 'good', 2)}
+        ${tile(s.changes.filter((c) => c.up).length, '', tr('progrès'), s.changes.some((c) => c.up) ? 'good' : '', 3)}
       </div>
       ${vol ? `<p class="small muted center sum-fun">${liftFun(vol)}</p>` : ''}
     </div>
     ${levelGainHTML(s)}
     ${badgesWonHTML(s)}
-    ${s.records?.length ? `<div class="card record-card shine"><h2 class="with-ic" style="margin-bottom:6px">${ic('trophy', 'gold')}Nouveau${s.records.length > 1 ? 'x' : ''} record${s.records.length > 1 ? 's' : ''}</h2>
+    ${s.records?.length ? `<div class="card record-card shine"><h2 class="with-ic" style="margin-bottom:6px">${ic('trophy', 'gold')}${tr(s.records.length > 1 ? 'Nouveaux records' : 'Nouveau record')}</h2>
       ${s.records.map((r, i) => `<div class="list-item stagger" style="--d:${300 + i * 120}ms"><span class="grow">${esc(r.name)}</span><span class="small muted">${kg(r.prev)} → <b style="color:var(--text)">${kg(r.w)} ${U()}</b></span></div>`).join('')}
     </div>` : ''}
-    ${strong.length ? `<div class="card strength-card"><h2 class="with-ic" style="margin-bottom:2px">${ic('up', 'up')}Plus fort qu'avant</h2>
-      <p class="small muted" style="margin-bottom:4px">Ta force max estimée (sur 1 rep) a monté :</p>
+    ${strong.length ? `<div class="card strength-card"><h2 class="with-ic" style="margin-bottom:2px">${ic('up', 'up')}${tr('Plus fort qu\'avant')}</h2>
+      <p class="small muted" style="margin-bottom:4px">${tr('Ta force max estimée (sur 1 rep) a monté :')}</p>
       ${strong.map((x, i) => `<div class="list-item stagger" style="--d:${400 + i * 120}ms"><span class="grow">${esc(x.name)}</span><span class="small"><span class="muted">${kg(x.from)} →</span> <b class="up">${kg(x.to)} ${U()}</b> <span class="pill green">+${kg(round1(x.to - x.from))}</span></span></div>`).join('')}
     </div>` : ''}
-    <div class="card"><h2 style="margin-bottom:6px">La prochaine fois</h2>
-      ${s.changes.map((c, i) => `<div class="list-item stagger" style="--d:${500 + i * 90}ms"><span class="grow">${esc(c.name)}</span><span class="${c.up ? 'up' : 'muted'} small with-ic">${c.up ? ic('up') : ''}${esc(c.txt)}</span></div>`).join('') || '<p class="empty">Aucun changement.</p>'}
+    <div class="card"><h2 style="margin-bottom:6px">${tr('La prochaine fois')}</h2>
+      ${s.changes.map((c, i) => `<div class="list-item stagger" style="--d:${500 + i * 90}ms"><span class="grow">${esc(c.name)}</span><span class="${c.up ? 'up' : 'muted'} small with-ic">${c.up ? ic('up') : ''}${esc(c.txt)}</span></div>`).join('') || `<p class="empty">${tr('Aucun changement.')}</p>`}
     </div>
-    ${s.free && !s.kept && res.length ? `<div class="card soft row nowrap sx-keep">${ic('plus')}<span class="grow"><b>Garder cette séance ?</b><br><span class="small muted">Elle rejoint ton programme, avec ces exercices et ces séries.</span></span><button class="tinted" data-action="free-keep">Garder</button></div>` : ''}
+    ${s.free && !s.kept && res.length ? `<div class="card soft row nowrap sx-keep">${ic('plus')}<span class="grow"><b>${tr('Garder cette séance ?')}</b><br><span class="small muted">${tr('Elle rejoint ton programme, avec ces exercices et ces séries.')}</span></span><button class="tinted" data-action="free-keep">${tr('Garder')}</button></div>` : ''}
     ${onlineSumLine()}
     ${sumPhotoHTML()}
     ${backupDue() ? backupCard() : ''}
-    <div class="sum-actions"><button class="tinted with-ic" data-action="session-share" data-id="${S.sessions[S.sessions.length - 1]?.id || ''}">${ic('share')}Partager</button>
-      <button class="primary big grow" data-action="summary-close">Terminer</button></div>`;
+    <div class="sum-actions"><button class="tinted with-ic" data-action="session-share" data-id="${S.sessions[S.sessions.length - 1]?.id || ''}">${ic('share')}${tr('Partager')}</button>
+      <button class="primary big grow" data-action="summary-close">${tr('Terminer')}</button></div>`;
 }
 
 
 /** Badges débloqués pendant la séance. */
 export function badgesWonHTML(s) {
-  return `${s.badges?.length ? `<div class="card badge-won">${s.badges.map((id, i) => { const b = BADGES.find((x) => x.id === id); return b ? `<div class="badge-won-row stagger" style="--d:${250 + i * 150}ms"><span class="badge on"><span class="badge-ic">${ic(b.ic)}</span></span><span class="grow"><span class="sub">Badge débloqué</span><b>${esc(b.name)}</b><br><span class="small muted">${esc(b.desc)}</span></span></div>` : ''; }).join('')}</div>` : ''}`;
+  return `${s.badges?.length ? `<div class="card badge-won">${s.badges.map((id, i) => { const b = BADGES.find((x) => x.id === id); return b ? `<div class="badge-won-row stagger" style="--d:${250 + i * 150}ms"><span class="badge on"><span class="badge-ic">${ic(b.ic)}</span></span><span class="grow"><span class="sub">${tr('Badge débloqué')}</span><b>${esc(b.name)}</b><br><span class="small muted">${esc(b.desc)}</span></span></div>` : ''; }).join('')}</div>` : ''}`;
 }
 
 /* ---------- Série (streak) ----------
