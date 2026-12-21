@@ -96,10 +96,23 @@ export function canRerender() {
 }
 if (typeof document.addEventListener === 'function') document.addEventListener('focusout', () => setTimeout(() => { if (pendingRender && canRerender()) { pendingRender = false; render(); } }, 50));
 /** anim : 'fwd' | 'back' (glissement latéral), 'up' (entrée en séance), 'zoom' ; null = simple mise à jour */
+/** v0.10.45 · textes fixes d'index.html (minuteur, cloche, rang, navigation) dans la langue choisie. */
+let staticLang = '';
+function syncStatic() {
+  if (staticLang === getLang() || typeof document === 'undefined') return;
+  staticLang = getLang();
+  const set = (sel, attr, fr) => { const el = document.querySelector(sel); if (!el) return; if (attr) el.setAttribute(attr, tr(fr)); else el.textContent = tr(fr); };
+  set('#rank-badge', 'aria-label', 'Voir mon rang');
+  set('[data-action="timer-add"][data-sec="-15"]', 'aria-label', 'Retirer 15 secondes');
+  set('[data-action="timer-add"][data-sec="15"]', 'aria-label', 'Ajouter 15 secondes');
+  set('#timerbar [data-action="timer-stop"]', '', 'Passer');
+  set('#tabs', 'aria-label', 'Navigation principale');
+}
 /** Avatar en haut à droite : ouvre le Profil (v0.9.31). Caché en séance, sur le rang et sur le Profil lui-même. */
 function syncMe() {
   let b = $('#me-btn');
-  if (!b) { $('#topbar').insertAdjacentHTML('beforeend', '<button id="me-btn" class="me-btn" data-action="goto" data-tab="settings" aria-label="Mon profil et mes réglages" hidden></button>'); b = $('#me-btn'); }
+  if (!b) { $('#topbar').insertAdjacentHTML('beforeend', '<button id="me-btn" class="me-btn" data-action="goto" data-tab="settings" hidden></button>'); b = $('#me-btn'); }
+  b.setAttribute('aria-label', tr('Mon profil et mes réglages'));   // v0.10.45 : dans la langue choisie
   const off = !!S.active || !!UI.summary || !!UI.rank || UI.tab === 'settings';
   b.hidden = off;
   $('#topbar').classList.toggle('has-me', !off);
@@ -164,6 +177,7 @@ export function render(scrollTop = false, anim = null) {
   const badge = $('#rank-badge');
   syncBell();   // cloche des notifications (js/feedlife.ts)
   syncMe();
+  syncStatic();
   badge.hidden = true;   // v0.9.11 : le rang est une pastille dans la carte du jour (js/home.ts)
   v.className = '';
   if (anim) {

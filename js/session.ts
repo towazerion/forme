@@ -109,7 +109,7 @@ export function sessionView() {
       ${periodHint(it)}
       ${adv && uniOf(it) && !it.setsDone && sideGap(it.name)?.weak ? `<div class="tech-line">${ic('info')}<span><b>Un côté à la fois</b> : côté ${sideGap(it.name).weak} plus faible (${String(sideGap(it.name).d).replace('.', ',')} rep de moins par série). Commence par lui, et fais le même nombre de l'autre côté.</span></div>` : ''}
       ${it.log?.length ? `<div class="set-log">${it.log.map((l, k) => `<button class="set-chip ${l.reps < it.reps ? 'low' : ''}" data-action="set-edit" data-i="${i}" data-k="${k}"><small>S${k + 1}</small>${logTxt(l)}</button>`).join('')}</div>` : ''}
-      ${adv && it.log?.length && !it.outcome && it.log[it.log.length - 1].rir == null ? `<div class="rir-quick"><span>${tr('Série {n} : il t\'en restait combien ?', { n: it.log.length })}</span><div class="rq-btns">${[0, 1, 2, 3, 4].map((v) => `<button data-action="rir-quick" data-i="${i}" data-v="${v}" aria-label="${v === 4 ? '4 ou plus' : v} en réserve">${v === 4 ? '4+' : v}</button>`).join('')}</div></div>` : ''}
+      ${adv && it.log?.length && !it.outcome && it.log[it.log.length - 1].rir == null ? `<div class="rir-quick"><span>${tr('Série {n} : il t\'en restait combien ?', { n: it.log.length })}</span><div class="rq-btns">${[0, 1, 2, 3, 4].map((v) => `<button data-action="rir-quick" data-i="${i}" data-v="${v}" aria-label="${tr(v === 4 ? '4 ou plus en réserve' : '{n} en réserve', { n: v })}">${v === 4 ? '4+' : v}</button>`).join('')}</div></div>` : ''}
       ${it.setsDone && !it.outcome ? `<button class="plain undo-set" data-action="set-undo" data-i="${i}">${ic('history')}${tr('Annuler la dernière série')}</button>` : ''}
       ${primary}
       <div class="outcomes ${it.setsDone < it.sets ? 'n4' : 'n3'}">
@@ -308,19 +308,19 @@ export function logOutcome(it) {
 export function setEditHTML() {
   const e = UI.setEd, it = S.active.items[e.i];
   const row = (f, label, val) => `<div class="se-row"><span class="grow"><b>${label}</b></span>
-    <button class="icon" data-action="se-step" data-f="${f}" data-d="-1" aria-label="Moins">${ic('minus')}</button><b class="se-val">${val}</b>
-    <button class="icon" data-action="se-step" data-f="${f}" data-d="1" aria-label="Plus">${ic('plus')}</button></div>`;
-  return `<p class="small muted center" style="margin:2px 0 12px">${esc(tr(it.name))} · objectif ${it.reps} reps${it.w != null ? ` à ${kg(it.w)} ${U()}` : ''}</p>
-    ${e.l != null ? `${row('l', 'Gauche', e.l)}${row('r', 'Droite', e.r)}` : row('reps', 'Reps faites', e.reps)}
-    ${it.bw && e.w == null ? '' : row('w', it.bw ? (e.w < 0 ? 'Assistance' : 'Lest') : 'Charge', it.bw ? loadTxt(e.w, true) || `0 ${U()}` : `${kg(e.w ?? 0)} ${U()}`)}
-    <div class="se-rir"><span class="small muted">Reps en réserve (facultatif) : combien tu aurais pu en faire de plus</span>
+    <button class="icon" data-action="se-step" data-f="${f}" data-d="-1" aria-label="${tr('Moins')}">${ic('minus')}</button><b class="se-val">${val}</b>
+    <button class="icon" data-action="se-step" data-f="${f}" data-d="1" aria-label="${tr('Plus')}">${ic('plus')}</button></div>`;
+  return `<p class="small muted center" style="margin:2px 0 12px">${esc(tr(it.name))} · ${it.w != null ? tr('objectif {n} reps à {w}', { n: it.reps, w: `${kg(it.w)} ${U()}` }) : tr('objectif {n} reps', { n: it.reps })}</p>
+    ${e.l != null ? `${row('l', tr('Gauche'), e.l)}${row('r', tr('Droite'), e.r)}` : row('reps', tr('Reps faites'), e.reps)}
+    ${it.bw && e.w == null ? '' : row('w', tr(it.bw ? (e.w < 0 ? 'Assistance' : 'Lest') : 'Charge'), it.bw ? loadTxt(e.w, true) || `0 ${U()}` : `${kg(e.w ?? 0)} ${U()}`)}
+    <div class="se-rir"><span class="small muted">${tr('Reps en réserve (facultatif) : combien tu aurais pu en faire de plus')}</span>
       <div class="chips">${[0, 1, 2, 3, 4].map((v) => `<button class="chip ${e.rir === v ? 'on' : ''}" data-action="se-rir" data-v="${v}">${v === 4 ? '4+' : v}</button>`).join('')}</div></div>
-    <button class="primary block" data-action="se-ok" style="margin-top:14px">Enregistrer</button>`;
+    <button class="primary block" data-action="se-ok" style="margin-top:14px">${tr('Enregistrer')}</button>`;
 }
 export function openSetEdit(i, k) {
   const it = S.active.items[i], l = it.log[k];
   UI.setEd = { i, k, reps: l.reps, w: l.w, rir: l.rir ?? null, ...(l.l != null ? { l: l.l, r: l.r } : {}) };
-  $('#sheet-title').textContent = `Série ${k + 1}`;
+  $('#sheet-title').textContent = tr('Série {n}', { n: k + 1 });
   $('#sheet-body').innerHTML = setEditHTML();
   showSheet();
 }

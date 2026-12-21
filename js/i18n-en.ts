@@ -3374,4 +3374,22 @@ export default {
   'Pizza (moitié)': 'Pizza (half)',
   'Kebab': 'Kebab',
   'Sushis (12 pièces)': 'Sushi (12 pieces)',
+  // Séance : série notée et profil en anglais (v0.10.45)
+  '4 ou plus en réserve': '4 or more in reserve',
+  '{n} en réserve': '{n} in reserve',
+  'objectif {n} reps à {w}': 'target {n} reps at {w}',
+  'objectif {n} reps': 'target {n} reps',
+  'Gauche': 'Left',
+  'Droite': 'Right',
+  'Reps faites': 'Reps done',
+  'Assistance': 'Assist',
+  'Lest': 'Added weight',
+  'Reps en réserve (facultatif) : combien tu aurais pu en faire de plus': 'Reps in reserve (optional): how many more you could have done',
+  'Série {n}': 'Set {n}',
+  'Mon profil et mes réglages': 'My profile and settings',
+  // Boutons fixes de la page en anglais (v0.10.45)
+  'Voir mon rang': 'See my rank',
+  'Retirer 15 secondes': 'Remove 15 seconds',
+  'Ajouter 15 secondes': 'Add 15 seconds',
+  'Navigation principale': 'Main navigation',
 };
