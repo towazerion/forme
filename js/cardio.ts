@@ -496,7 +496,7 @@ export function bestHeartWeek() {
   return best;
 }
 export const heartBar = (m) => `<div class="heart-row"><span class="heart-ic">${ic('heart')}</span><span class="grow"><span class="bar heart-bar"><i style="width:${Math.min(100, (m / WHO_MIN) * 100)}%"></i></span>
-    <span class="small muted">${m >= WHO_MIN ? `<b class="up">${m} min</b> : repère de l'OMS atteint (${WHO_MIN} min d'effort soutenu par semaine)` : `<b>${m} / ${WHO_MIN} min</b> d'effort soutenu · le repère de l'OMS pour le cœur`}</span></span></div>`;
+    <span class="small muted">${m >= WHO_MIN ? tr('<b class="up">{m} min</b> : repère de l\'OMS atteint ({w} min d\'effort soutenu par semaine)', { m, w: WHO_MIN }) : tr('<b>{m} / {w} min</b> d\'effort soutenu · le repère de l\'OMS pour le cœur', { m, w: WHO_MIN })}</span></span></div>`;
 /** Carte du cardio dans Progrès › Activité : la semaine, les parcours en cours, le mois. */
 export function cardioCard() {
   const tracks = [...new Map<any, any>(S.templates.filter((t) => t.cardio).map((t) => [t.cardio.track, t.cardio])).values()];
@@ -504,11 +504,11 @@ export function cardioCard() {
   if (!tracks.length && !S.sessions.some((s) => s.cardio) && !Object.keys(S.activities || {}).length) return '';
   const min = Math.round(month.reduce((t, s) => t + (s.duration || 0), 0) / 60), km = round1(month.reduce((t, s) => t + (s.cardio.km || 0), 0));
   return `<div class="card">
-    <div class="row between" style="margin-bottom:10px"><h2>Cardio</h2><span class="small muted">7 derniers jours</span></div>
+    <div class="row between" style="margin-bottom:10px"><h2>${tr('Cardio')}</h2><span class="small muted">${tr('7 derniers jours')}</span></div>
     ${heartBar(heartMinutes())}
     ${tracks.map((c) => { const T = trackOf(c.track), n = T.stages.length, s = clampStage(c.track, c.stage); return `<div class="cd-track"><span class="cd-ic sm">${ic(CARDIO[T.act].icon)}</span>
-      <span class="grow"><b>${esc(T.name)}</b><span class="bar"><i style="width:${Math.round(((s + 1) / n) * 100)}%"></i></span><small>palier ${s + 1} / ${n} · ${esc(stageTxt(c.track, s))}</small></span></div>`; }).join('')}
-    ${month.length ? `<p class="small muted center" style="margin-top:10px">Ce mois-ci : ${month.length} séance${month.length > 1 ? 's' : ''} de cardio · ${fmtMin(min * 60)}${km ? ` · ${kg(km)} km` : ''}</p>` : ''}
+      <span class="grow"><b>${esc(tr(T.name))}</b><span class="bar"><i style="width:${Math.round(((s + 1) / n) * 100)}%"></i></span><small>${tr('palier {a} / {b}', { a: s + 1, b: n })} · ${esc(stageTxt(c.track, s))}</small></span></div>`; }).join('')}
+    ${month.length ? `<p class="small muted center" style="margin-top:10px">${tr(month.length > 1 ? 'Ce mois-ci : {n} séances de cardio' : 'Ce mois-ci : {n} séance de cardio', { n: month.length })} · ${fmtMin(min * 60)}${km ? ` · ${kg(km)} km` : ''}</p>` : ''}
   </div>`;
 }
 

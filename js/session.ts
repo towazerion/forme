@@ -31,7 +31,7 @@ export function sessionView() {
     if (i !== openIdx) {
       const badge = { done: `<span class="pill green">${ic('check')}${tr('Fait')}</span>`, easy: `<span class="pill blue">${ic('plus')}${it.actual} reps</span>`, fail: `<span class="pill orange">${ic('x')}${it.actual} reps</span>`, skip: `<span class="pill">${ic('skip')}${tr('Passé')}</span>` }[it.outcome] || '';
       return `<button class="ex-row ${it.outcome ? 'validated' : ''} ${S.settings.advanced && it.ss ? 'ss-a' : ''} ${S.settings.advanced && a.items[i - 1]?.ss ? 'ss-b' : ''} ${UI.justDone === i ? `just-done ${it.outcome}` : ''}" data-action="open-ex" data-i="${i}">
-        <span class="grow"><b>${esc(it.name)}</b><br><span class="small muted">${it.sets} × ${it.reps}${loadTxt(it.w, it.bw) ? ` · ${loadTxt(it.w, it.bw)}` : ''}${S.settings.advanced && chainOf(a.items, i)[1] > chainOf(a.items, i)[0] ? (chainOf(a.items, i)[1] - chainOf(a.items, i)[0] >= 2 ? ' · circuit' : ' · superset') : ''}${S.settings.advanced && it.tech ? ` · ${TECHS[it.tech][0].toLowerCase()}` : ''}</span></span>${badge}</button>`;
+        <span class="grow"><b>${esc(tr(it.name))}</b><br><span class="small muted">${it.sets} × ${it.reps}${loadTxt(it.w, it.bw) ? ` · ${loadTxt(it.w, it.bw)}` : ''}${S.settings.advanced && chainOf(a.items, i)[1] > chainOf(a.items, i)[0] ? (chainOf(a.items, i)[1] - chainOf(a.items, i)[0] >= 2 ? ' · circuit' : ' · superset') : ''}${S.settings.advanced && it.tech ? ` · ${TECHS[it.tech][0].toLowerCase()}` : ''}</span></span>${badge}</button>`;
     }
     const warm = !it.setsDone && !it.outcome ? warmupSets(it, i, a.items) : null;
     const bt = barOf(it.name), wd = it.warmDone || 0;
@@ -83,7 +83,7 @@ export function sessionView() {
     </div>`;   // toujours là : réglages de machine, remplacer, retouches
     return `<div class="card ex-open ${pop ? 'pop' : ''}">
       <div class="row between"><span class="sub">${tr('Exercice {i} / {n}', { i: i + 1, n: a.items.length })}${it.outcome ? ` · ${tr('modification')}` : ''}</span><button class="ex-fiche" data-action="ex-sheet" data-name="${esc(it.name)}">${ic('progress')}${tr('Fiche')}</button></div>
-      <h2 class="ex-name">${esc(it.name)}</h2>
+      <h2 class="ex-name">${esc(tr(it.name))}</h2>
       ${it.orig ? `<div class="sub" style="margin:-10px 0 12px">${tr('remplace {x}', { x: esc(it.orig) })}</div>` : ''}
       ${memoOf(it.name) ? `<button class="ex-memo" data-action="memo-edit" data-name="${esc(it.name)}">${ic('sliders')}<span class="grow">${esc(memoOf(it.name))}</span></button>` : ''}
       ${it.note ? `<div class="note ex-note">${esc(it.note)}</div>` : ''}
@@ -310,7 +310,7 @@ export function setEditHTML() {
   const row = (f, label, val) => `<div class="se-row"><span class="grow"><b>${label}</b></span>
     <button class="icon" data-action="se-step" data-f="${f}" data-d="-1" aria-label="Moins">${ic('minus')}</button><b class="se-val">${val}</b>
     <button class="icon" data-action="se-step" data-f="${f}" data-d="1" aria-label="Plus">${ic('plus')}</button></div>`;
-  return `<p class="small muted center" style="margin:2px 0 12px">${esc(it.name)} · objectif ${it.reps} reps${it.w != null ? ` à ${kg(it.w)} ${U()}` : ''}</p>
+  return `<p class="small muted center" style="margin:2px 0 12px">${esc(tr(it.name))} · objectif ${it.reps} reps${it.w != null ? ` à ${kg(it.w)} ${U()}` : ''}</p>
     ${e.l != null ? `${row('l', 'Gauche', e.l)}${row('r', 'Droite', e.r)}` : row('reps', 'Reps faites', e.reps)}
     ${it.bw && e.w == null ? '' : row('w', it.bw ? (e.w < 0 ? 'Assistance' : 'Lest') : 'Charge', it.bw ? loadTxt(e.w, true) || `0 ${U()}` : `${kg(e.w ?? 0)} ${U()}`)}
     <div class="se-rir"><span class="small muted">Reps en réserve (facultatif) : combien tu aurais pu en faire de plus</span>
@@ -417,7 +417,7 @@ export function tplFatigue(t, rec = recovery()) {
 }
 export const shortGroup = (g) => g.replace(/ \(.*\)/, '').replace('Arrière d\'épaule', 'Arr. d\'épaule');
 /** « Pectoraux, Dos » : noms courts, sans doublon (les deux dos ne font qu'un). */
-export const groupsTxt = (gs) => [...new Set<any>(gs.map(shortGroup))].join(', ');
+export const groupsTxt = (gs) => [...new Set<any>(gs.map(shortGroup))].map((g) => tr(g)).join(', ');
 export const leftTxt = (h) => (h >= 24 ? `~${Math.round(h / 24)} ${tr('j')}` : `~${h} h`);
 /** Silhouettes face et dos : chaque zone prend l'état de récupération du muscle qui la couvre (le plus fatigué l'emporte). */
 export function bodyMap(rec, view, label) {
@@ -659,14 +659,14 @@ export function summaryView() {
     ${levelGainHTML(s)}
     ${badgesWonHTML(s)}
     ${s.records?.length ? `<div class="card record-card shine"><h2 class="with-ic" style="margin-bottom:6px">${ic('trophy', 'gold')}${tr(s.records.length > 1 ? 'Nouveaux records' : 'Nouveau record')}</h2>
-      ${s.records.map((r, i) => `<div class="list-item stagger" style="--d:${300 + i * 120}ms"><span class="grow">${esc(r.name)}</span><span class="small muted">${kg(r.prev)} → <b style="color:var(--text)">${kg(r.w)} ${U()}</b></span></div>`).join('')}
+      ${s.records.map((r, i) => `<div class="list-item stagger" style="--d:${300 + i * 120}ms"><span class="grow">${esc(tr(r.name))}</span><span class="small muted">${kg(r.prev)} → <b style="color:var(--text)">${kg(r.w)} ${U()}</b></span></div>`).join('')}
     </div>` : ''}
     ${strong.length ? `<div class="card strength-card"><h2 class="with-ic" style="margin-bottom:2px">${ic('up', 'up')}${tr('Plus fort qu\'avant')}</h2>
       <p class="small muted" style="margin-bottom:4px">${tr('Ta force max estimée (sur 1 rep) a monté :')}</p>
-      ${strong.map((x, i) => `<div class="list-item stagger" style="--d:${400 + i * 120}ms"><span class="grow">${esc(x.name)}</span><span class="small"><span class="muted">${kg(x.from)} →</span> <b class="up">${kg(x.to)} ${U()}</b> <span class="pill green">+${kg(round1(x.to - x.from))}</span></span></div>`).join('')}
+      ${strong.map((x, i) => `<div class="list-item stagger" style="--d:${400 + i * 120}ms"><span class="grow">${esc(tr(x.name))}</span><span class="small"><span class="muted">${kg(x.from)} →</span> <b class="up">${kg(x.to)} ${U()}</b> <span class="pill green">+${kg(round1(x.to - x.from))}</span></span></div>`).join('')}
     </div>` : ''}
     <div class="card"><h2 style="margin-bottom:6px">${tr('La prochaine fois')}</h2>
-      ${s.changes.map((c, i) => `<div class="list-item stagger" style="--d:${500 + i * 90}ms"><span class="grow">${esc(c.name)}</span><span class="${c.up ? 'up' : 'muted'} small with-ic">${c.up ? ic('up') : ''}${esc(c.txt)}</span></div>`).join('') || `<p class="empty">${tr('Aucun changement.')}</p>`}
+      ${s.changes.map((c, i) => `<div class="list-item stagger" style="--d:${500 + i * 90}ms"><span class="grow">${esc(tr(c.name))}</span><span class="${c.up ? 'up' : 'muted'} small with-ic">${c.up ? ic('up') : ''}${esc(c.txt)}</span></div>`).join('') || `<p class="empty">${tr('Aucun changement.')}</p>`}
     </div>
     ${s.free && !s.kept && res.length ? `<div class="card soft row nowrap sx-keep">${ic('plus')}<span class="grow"><b>${tr('Garder cette séance ?')}</b><br><span class="small muted">${tr('Elle rejoint ton programme, avec ces exercices et ces séries.')}</span></span><button class="tinted" data-action="free-keep">${tr('Garder')}</button></div>` : ''}
     ${onlineSumLine()}
@@ -679,7 +679,7 @@ export function summaryView() {
 
 /** Badges débloqués pendant la séance. */
 export function badgesWonHTML(s) {
-  return `${s.badges?.length ? `<div class="card badge-won">${s.badges.map((id, i) => { const b = BADGES.find((x) => x.id === id); return b ? `<div class="badge-won-row stagger" style="--d:${250 + i * 150}ms"><span class="badge on"><span class="badge-ic">${ic(b.ic)}</span></span><span class="grow"><span class="sub">${tr('Badge débloqué')}</span><b>${esc(b.name)}</b><br><span class="small muted">${esc(b.desc)}</span></span></div>` : ''; }).join('')}</div>` : ''}`;
+  return `${s.badges?.length ? `<div class="card badge-won">${s.badges.map((id, i) => { const b = BADGES.find((x) => x.id === id); return b ? `<div class="badge-won-row stagger" style="--d:${250 + i * 150}ms"><span class="badge on"><span class="badge-ic">${ic(b.ic)}</span></span><span class="grow"><span class="sub">${tr('Badge débloqué')}</span><b>${esc(tr(b.name))}</b><br><span class="small muted">${esc(b.desc)}</span></span></div>` : ''; }).join('')}</div>` : ''}`;
 }
 
 /* ---------- Série (streak) ----------

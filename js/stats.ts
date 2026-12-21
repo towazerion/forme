@@ -92,7 +92,7 @@ export function openMuscle(g) {
     <div class="seg mv-prio">${Object.entries(PRIO).map(([k, [l]]) => `<button class="${cur === k ? 'on' : ''}" data-action="mv-prio" data-g="${esc(g)}" data-v="${k}">${l}</button>`).join('')}</div>
     <p class="small muted" style="margin-top:6px">${PRIO[cur][1][0].toUpperCase() + PRIO[cur][1].slice(1)} : ${lo} à ${hi} séries par semaine.</p>
     <div class="section-label" style="margin:16px 0 4px">${adv === 'add' ? `Il manque ${lo - P} série${lo - P > 1 ? 's' : ''} par semaine` : adv === 'cut' ? `${P - hi} série${P - hi > 1 ? 's' : ''} de trop par semaine` : 'Dans ton programme'}</div>
-    ${exs.length ? exs.map(({ t, x }) => `<div class="list-item mv-ex"><span class="grow">${esc(x.name)}<br><span class="small muted">${esc(t.name)} · ${x.sets} série${x.sets > 1 ? 's' : ''}</span></span>
+    ${exs.length ? exs.map(({ t, x }) => `<div class="list-item mv-ex"><span class="grow">${esc(tr(x.name))}<br><span class="small muted">${esc(tr(t.name))} · ${x.sets} série${x.sets > 1 ? 's' : ''}</span></span>
       <button class="icon" data-action="mv-set" data-id="${x.id}" data-d="-1" ${x.sets <= 1 ? 'disabled' : ''} aria-label="Une série de moins">${ic('minus')}</button>
       <button class="icon ${adv === 'add' ? 'tinted' : ''}" data-action="mv-set" data-id="${x.id}" data-d="1" ${x.sets >= 8 ? 'disabled' : ''} aria-label="Une série de plus">${ic('plus')}</button></div>`).join('')
       : '<p class="small muted">Aucun exercice pour ce muscle dans ta rotation : ajoutes-en un dans Profil › Mon programme.</p>'}

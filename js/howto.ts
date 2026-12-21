@@ -1,3 +1,4 @@
+import { tr } from './i18n.ts';
 import { catalogOf, esc } from './core.ts';
 import { ic } from './ui.ts';
 /* Forme · howto.ts : « Bien faire » chaque exercice (v0.10.11).
@@ -215,8 +216,8 @@ export function howtoHTML(name) {
   if (!h) return '';
   const row = (title, body) => `<details><summary><span class="grow">${esc(title)}</span>${ic('chevR', 'chev')}</summary>${body}</details>`;
   return `<div class="faq ex-howto">
-    ${h.setup ? row('Bien se placer', `<p>${esc(h.setup)}</p>`) : ''}
-    ${h.errors.length ? row('Erreurs à éviter', `<ul class="howto-list">${h.errors.map((e) => `<li>${esc(e)}</li>`).join('')}</ul>`) : ''}
-    ${row('Respiration et sécurité', `<p>${esc(h.breath)}</p>${h.safety ? `<p>${esc(h.safety)}</p>` : ''}<p>${esc(h.pain)}</p>`)}
+    ${h.setup ? row(tr('Bien se placer'), `<p>${esc(h.setup)}</p>`) : ''}
+    ${h.errors.length ? row(tr('Erreurs à éviter'), `<ul class="howto-list">${h.errors.map((e) => `<li>${esc(e)}</li>`).join('')}</ul>`) : ''}
+    ${row(tr('Respiration et sécurité'), `<p>${esc(h.breath)}</p>${h.safety ? `<p>${esc(h.safety)}</p>` : ''}<p>${esc(h.pain)}</p>`)}
   </div>`;
 }

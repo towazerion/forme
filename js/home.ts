@@ -97,12 +97,12 @@ VIEWS.home = () => {
       <div class="hero-obj glass-obj" data-glass="hero"></div>
       <button class="fold-head" data-action="hero-toggle" aria-expanded="${open}">
         <span class="grow"><span class="sub">${tr(sessionToday ? 'Séance du jour faite · prochaine' : 'Prochaine séance')}</span>
-          <span class="hero-title ${nx.name.length > 9 ? 'long' : ''}">${esc(nx.name)}</span>
+          <span class="hero-title ${nx.name.length > 9 ? 'long' : ''}">${esc(tr(nx.name))}</span>
           <span class="hero-meta">${cd ? `${CARDIO[T.act].name} · ${stageLabel(cd)} · ${mins} min` : tr('{n} exercices · ~{min} min', { n: nx.exercises.length, min: mins })}<span class="fold-chev">${ic('chevR')}</span></span></span>
       </button>
       ${cd ? `<div class="hero-cardio"><span class="cd-ic">${ic(CARDIO[T.act].icon)}</span><span class="grow"><b>${esc(stageTxt(cd.track, cd.stage))}</b>${timelineHTML(trackBlocks(cd.track, cd.stage))}</span></div>`
         : `<div class="hero-muscles">${groups.map((g) => `<span class="mrec ${recState(rec, g)}">${muscleBadge(g, 30)}</span>`).join('')}</div>`}
-      ${busy.length ? `<div class="rec-note tired">${ic('history')}<span>${cd ? 'Jambes encore fatiguées : garde une allure facile aujourd\'hui, ou choisis une autre séance.' : `${groupsTxt(busy)} travaillés il y a peu : vas-y plus doucement, ou choisis une autre séance.`}</span></div>` : ''}
+      ${busy.length ? `<div class="rec-note tired">${ic('history')}<span>${cd ? tr('Jambes encore fatiguées : garde une allure facile aujourd\'hui, ou choisis une autre séance.') : tr('{g} travaillés il y a peu : vas-y plus doucement, ou choisis une autre séance.', { g: groupsTxt(busy) })}</span></div>` : ''}
       ${!cd && !sessionToday && cycleRough(today) && !mamaSoft(today) ? `<div class="soft-offer">${ic('heart')}<span class="grow">Journée difficile notée. La version douce garde le rythme : une série de moins, charges gardées.</span><button class="tinted" data-action="start-soft" data-tpl="${nx.id}">Version douce</button></div>` : ''}
       ${careHeroNote(nx, today)}
       ${!cd ? periodHero(today) : ''}
@@ -111,7 +111,7 @@ VIEWS.home = () => {
       ${!cd && !sessionToday && comeback() ? `<div class="rec-note">${ic('history')}<span>${comebackTxt(comeback())}</span></div>` : !cd && catchUp() ? `<div class="rec-note catch-note">${ic('up')}<span>${catchUpTxt(catchUp())}</span></div>` : ''}
       <div class="fold-body"><div>
         ${cd ? `<div class="cd-rows">${stageRows(cd.track, cd.stage)}</div>`
-          : `<div class="plan-list">${nx.exercises.map((x) => `<div class="plan-row">${muscleBadge(groupOf(x.name))}<span>${esc(x.name)}</span><b>${x.sets}×${x.reps}${x.w ? ` · ${kg(x.w)} ${U()}` : ''}</b></div>`).join('')}</div>`}
+          : `<div class="plan-list">${nx.exercises.map((x) => `<div class="plan-row">${muscleBadge(groupOf(x.name))}<span>${esc(tr(x.name))}</span><b>${x.sets}×${x.reps}${x.w ? ` · ${kg(x.w)} ${U()}` : ''}</b></div>`).join('')}</div>`}
       </div></div>
       <div class="hero-go"><button class="primary big with-ic" data-action="start" data-tpl="${nx.id}">${ic('play')}${tr('Démarrer')}</button>
         <button class="hero-other" data-action="other-session">${ic('swap')}<span>${tr('Autre<br>séance')}</span></button></div>
