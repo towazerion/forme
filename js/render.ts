@@ -29,7 +29,7 @@ export function chart(id, o) {
   const vals = o.series.flatMap((s) => s.data).filter((v) => v != null);
   if (!o.labels.length || !vals.length) {
     g.fillStyle = col('--muted'); g.textAlign = 'center'; g.font = font(14);
-    g.fillText('Pas encore de données', W / 2, H / 2);
+    g.fillText(tr('Pas encore de données'), W / 2, H / 2);
     return;
   }
   const pad = { l: 38, r: 6, t: 10, b: 22 };

@@ -44,7 +44,7 @@ export async function scanDetector() {
   SCAN.det = new BarcodeDetector({ formats });
   return SCAN.det;
 }
-export function scanMsg(t) { const m = $('#scan-msg'); if (m) m.textContent = t; }
+export function scanMsg(t, vars?) { const m = $('#scan-msg'); if (m) m.textContent = tr(t, vars); }   // v0.10.52 : traduit à l'affichage
 /** Un code lu : on vérifie, puis on cherche le produit. */
 export function scanHit(raw, sure = false) {
   const code = String(raw).replace(/\D/g, '');
@@ -57,13 +57,13 @@ export function scanHit(raw, sure = false) {
 export async function openScanner() {
   const det = await scanDetector();
   const cam = !!(det && navigator.mediaDevices?.getUserMedia);
-  $('#sheet-title').textContent = 'Scanner un produit';
+  $('#sheet-title').textContent = tr('Scanner un produit');
   $('#sheet-body').innerHTML = `
     ${cam ? '<div class="scan-view"><video id="scan-video" playsinline muted></video><i class="scan-frame"></i></div>' : ''}
-    <p class="small muted center" id="scan-msg">${cam ? 'Démarrage de la caméra…' : 'La lecture en direct n\'est pas disponible ici : prends le code en photo ou tape les chiffres.'}</p>
-    ${det ? `<label class="tinted block scan-photo">${ic('camera')}Prendre le code en photo<input id="scan-file" type="file" accept="image/*" capture="environment" hidden></label>` : ''}
-    <div class="row nowrap" style="gap:8px;margin-top:10px"><input id="scan-code" class="grow" inputmode="numeric" placeholder="Chiffres sous le code-barres" autocomplete="off">
-      <button class="tinted" data-action="scan-lookup">Chercher</button></div>
+    <p class="small muted center" id="scan-msg">${tr(cam ? 'Démarrage de la caméra…' : 'La lecture en direct n\'est pas disponible ici : prends le code en photo ou tape les chiffres.')}</p>
+    ${det ? `<label class="tinted block scan-photo">${ic('camera')}${tr('Prendre le code en photo')}<input id="scan-file" type="file" accept="image/*" capture="environment" hidden></label>` : ''}
+    <div class="row nowrap" style="gap:8px;margin-top:10px"><input id="scan-code" class="grow" inputmode="numeric" placeholder="${tr('Chiffres du code-barres')}" autocomplete="off">
+      <button class="tinted" data-action="scan-lookup">${tr('Chercher')}</button></div>
     <button class="plain block" data-action="meal-back" style="margin-top:6px">${tr('Retour à la liste')}</button>`;
   showSheet();
   $('#scan-file')?.addEventListener('change', (e: Ev) => scanPhoto(e.target.files?.[0]));
@@ -114,18 +114,18 @@ export async function scanPhoto(file) {
 export async function lookupBarcode(code) {
   code = String(code).replace(/\D/g, '');
   if (code.length === 12) code = `0${code}`; // UPC-A → EAN-13
-  if (code.length < 8) { toast('Code-barres incomplet'); return; }
+  if (code.length < 8) { toast(tr('Code-barres incomplet')); return; }
   if (!$('#scan-msg')) openScanner();
   const field = $('#scan-code'); if (field) field.value = code;
-  scanMsg(`Code ${code} lu · recherche du produit…`);
+  scanMsg('Code {c} lu · recherche du produit…', { c: code });
   try {
     const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name_fr,product_name,generic_name_fr,brands,nutriments,serving_quantity`);
     const d = await r.json();
     const pr = d.product, n = pr?.nutriments || {};
     const kj = n['energy-kj_100g'] ?? n.energy_100g;
     const k100 = n['energy-kcal_100g'] ?? (kj != null ? kj / 4.184 : null);
-    if (d.status !== 1 || !pr) { scanMsg(`Code ${code} lu, mais produit absent d'Open Food Facts. Ajoute-le en repas perso.`); return; }
-    if (k100 == null) { scanMsg(`Produit trouvé, mais sans calories renseignées. Ajoute-le en repas perso.`); return; }
+    if (d.status !== 1 || !pr) { scanMsg('Code {c} lu, mais produit absent d\'Open Food Facts. Ajoute-le en repas perso.', { c: code }); return; }
+    if (k100 == null) { scanMsg('Produit trouvé, mais sans calories renseignées. Ajoute-le en repas perso.'); return; }
     const g = +pr.serving_quantity > 0 && +pr.serving_quantity < 1000 ? Math.round(+pr.serving_quantity) : 100;
     const name = (pr.product_name_fr || pr.product_name || pr.generic_name_fr || 'Produit').trim(), brand = (pr.brands || '').split(',')[0].trim();
     openPortion({ name: `${name}${brand && !name.toLowerCase().includes(brand.toLowerCase()) ? ` · ${brand}` : ''}`, kcal: Math.round(k100 * g / 100), p: Math.round((n.proteins_100g || 0) * g / 10) / 10,
