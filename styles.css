@@ -3437,3 +3437,6 @@ body.kb .sheet-panel { max-height: calc(100dvh - var(--kb, 0px) - 24px); padding
 .imp-sum { display: flex; flex-direction: column; gap: 4px; margin: 0 0 12px; }
 .imp-sum small { color: var(--muted); font-size: 0.8125rem; line-height: 1.35; }
 .imp-unit { margin-bottom: 4px; }
+/* v0.10.34 · « disques » sous la charge : zone d'appui agrandie (19 px de haut à l'œil, environ 44 px au doigt), sans déborder sur la charge au-dessus */
+.sub button.plain.mini[data-action="plates"] { position: relative; }
+.sub button.plain.mini[data-action="plates"]::before { content: ""; position: absolute; inset: 0 -10px -24px; }

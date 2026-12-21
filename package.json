@@ -1,14 +1,15 @@
 {
   "name": "forme",
   "private": true,
-  "version": "0.10.33",
+  "version": "0.10.34",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "check": "tsc --noEmit -p .",
     "test": "tsc --noEmit -p . && node tests/run.js",
-    "verify": "tsc --noEmit -p . && node tests/run.js && vite build"
+    "verify": "tsc --noEmit -p . && node tests/run.js && npm run -s test:tz && vite build",
+    "test:tz": "node --import \"data:text/javascript,process.env.TZ='Pacific/Honolulu'\" tests/run.js && node --import \"data:text/javascript,process.env.TZ='Pacific/Kiritimati'\" tests/run.js"
   },
   "devDependencies": {
     "typescript": "^7.0.2",
