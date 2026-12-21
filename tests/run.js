@@ -3618,6 +3618,11 @@ test('Résumé d\'une journée de repas allégée traduit en anglais (v0.10.67)'
   try { T.setLang('en'); expect([n, T.tr(n), T.tr('Journée (2 aliments) en plus')], ['Journée (2 aliments)', 'Day (2 foods)', 'Journée (2 aliments) en plus']); } finally { T.setLang('fr'); }
   expect(T.tr(n), 'Journée (2 aliments)');
 });
+test('unités choisies à l\'inscription sur une installation neuve : seule l\'unité change (v0.10.68)', () => {
+  const d = { settings: {}, templates: [], sessions: [] };
+  T.convertData(d, 'lb');
+  expect([d.settings.unit, d.templates.length, d.sessions.length], ['lb', 0, 0]);
+});
 test('Bien faire : consigne selon l\'âge (v0.10.47)', () => {
   const H = T.ageNote;
   expect([H(15) === T.AGE_NOTES.young, H(17) === T.AGE_NOTES.young, H(18), H(64), H(65) === T.AGE_NOTES.senior, H(0), H(null)], [true, true, '', '', true, '', '']);
