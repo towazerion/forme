@@ -1676,8 +1676,8 @@ test('assiette : fer pendant les règles (Ciqual), calcium avant les règles, m�
 });
 test('confidentialité : le cycle ne sort jamais dans le résumé, les liens ni le mode en ligne', () => {
   cycOn(4); T.cycleLog(T.dk(), { sym: ['cramps'], flow: 3 });
-  const out = JSON.stringify([T.profileSummary(), T.cloudSummary()]) + T.profileLink();
-  expect(/cycle|period|flow|cramps|menses/i.test(out), false);
+  const out = JSON.stringify([T.profileSummary(), T.cloudSummary(), T.readLink(T.profileLink()).data]);   // lien décodé (en base64, des lettres peuvent former « flow » par hasard)
+  expect(/cycle|period|flow|cramps|menses/i.test(out), false, out.slice(0, 300));
 });
 test('anciennes données sans cycle : lues sans erreur, suivi coupé', () => {
   const old = T.defaults(); delete old.cycle;
