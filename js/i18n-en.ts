@@ -3209,4 +3209,8 @@ export default {
   'Bilan de l\'année': 'Year in review',
   'Bilan de l\'année en cours': 'Year so far',
   'Partager le bilan de {y}': 'Share your {y} in review',
+  // Mensurations : hanches et mollet (v0.10.39)
+  'Hanches': 'Hips',
+  'au plus large des fesses, pieds joints': 'widest point of the buttocks, feet together',
+  'Mollet': 'Calf',
 };

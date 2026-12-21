@@ -19,7 +19,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.38';
+export const APP_VERSION = '0.10.39';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -608,7 +608,7 @@ export function defaults() {
     lastBackup: null,
     library: {},    // progression des exercices hors programme (remplacements)
     meals: {},      // { 'AAAA-MM-JJ': [{ id, name, kcal, p, slot }] }
-    measures: [],   // { date, arm, chest, waist, thigh } en cm, une fois par mois environ
+    measures: [],   // { date, arm, chest, waist, thigh, hips, calf } en cm, une fois par mois environ
     activities: {}, // { 'AAAA-MM-JJ': [{ id, sport, name, min, int, kcal, own }] } : sports en plus du programme
     social: { pid: uid(), challenges: [], friends: [] },   // défis et résumés d'amis reçus par lien (voir social.ts)
     cycle: { on: false },   // cycle menstruel (voir cycle.ts) : { on, mode, len, plen, periods: [{ s, e }], log: { 'AAAA-MM-JJ': { flow, sym, en } } }

@@ -131,8 +131,12 @@ export function weighListHTML() {
 /* ---------- Mensurations ----------
    Une fois par mois : bras, poitrine, taille, cuisse. En prise de masse, c'est ce qui dit si le poids
    gagné va dans les muscles (bras, poitrine, cuisses qui montent) ou dans le ventre (taille qui monte vite). */
-export const MEASURES = [['arm', 'Bras', 'contracté, au plus gros'], ['chest', 'Poitrine', 'sous les aisselles, poumons vides'], ['waist', 'Taille', 'au nombril, ventre relâché'], ['thigh', 'Cuisse', 'au plus gros, debout']];
-export const cm = (v) => String(round1(v)).replace('.', ',');
+export const MEASURES = [['arm', 'Bras', 'contracté, au plus gros'], ['chest', 'Poitrine', 'sous les aisselles, poumons vides'], ['waist', 'Taille', 'au nombril, ventre relâché'], ['thigh', 'Cuisse', 'au plus gros, debout'],
+  // v0.10.39 · hanches et mollet, facultatifs comme les autres
+  ['hips', 'Hanches', 'au plus large des fesses, pieds joints'], ['calf', 'Mollet', 'au plus gros, debout']];
+/** Mesures dont la hausse n'est pas forcément du muscle : pas de vert quand elles montent. */
+const NEUTRAL_UP = new Set(['waist', 'hips']);
+export const cm = (v) => dec(round1(v));   // v0.10.39 : 34.5 en anglais, 34,5 en français
 export function measuresCard() {
   const M = [...(S.measures || [])].sort((a, b) => a.date.localeCompare(b.date));
   const last = M[M.length - 1], first = M[0];
@@ -150,7 +154,7 @@ export function measuresCard() {
   return `<div class="card">
     <div class="row between" style="margin-bottom:${M.length ? 12 : 6}px"><h2>${tr('Mensurations')}</h2><button class="tinted with-ic" data-action="measure-add">${ic('ruler')}${tr(last ? 'Mesurer' : 'Commencer')}</button></div>
     ${!M.length ? `<p class="small muted">${tr('Un mètre ruban, une fois par mois, le matin : bras, poitrine, taille, cuisse. C\'est le meilleur moyen de savoir si tu prends du muscle ou du gras.')}</p>` : `
-    <div class="stats measures">${MEASURES.map(([k, l]) => { const v = last[k], dd = d(k); return `<button class="stat ${k === sel ? 'sel' : ''} ${dd > 0 && k !== 'waist' ? 'good' : ''}" data-action="measure-key" data-k="${k}"><b>${v != null ? cm(v) : '–'}<small>cm</small></b><span>${tr(l)}${dd != null && dd !== 0 ? ` <span class="${(k === 'waist' ? dd < 0 : dd > 0) ? 'up' : 'muted'}">${dd > 0 ? '+' : ''}${cm(dd)}</span>` : ''}</span></button>`; }).join('')}</div>
+    <div class="stats measures">${MEASURES.map(([k, l]) => { const v = last[k], dd = d(k); return `<button class="stat ${k === sel ? 'sel' : ''} ${dd > 0 && !NEUTRAL_UP.has(k) ? 'good' : ''}" data-action="measure-key" data-k="${k}"><b>${v != null ? cm(v) : '–'}<small>cm</small></b><span>${tr(l)}${dd != null && dd !== 0 ? ` <span class="${(NEUTRAL_UP.has(k) ? dd < 0 : dd > 0) ? 'up' : 'muted'}">${dd > 0 ? '+' : ''}${cm(dd)}</span>` : ''}</span></button>`; }).join('')}</div>
     ${M.length >= 2 ? `<canvas class="chart small-chart" id="ch-measure" style="margin-top:12px"></canvas>` : ''}
     ${read ? `<div class="hint with-ic ${read[0]}" style="margin-top:12px">${ic(read[0] === 'warn' ? 'info' : 'up', read[0] === 'warn' ? 'warn' : 'ok')}<span>${read[1]}</span></div>` : ''}
     <p class="small muted" style="margin-top:10px">${due ? (last ? tr('Dernière mesure le {d} : c\'est le moment de remesurer.', { d: fmtDate(last.date, { day: 'numeric', month: 'long' }) }) : '') : tr('Prochaine mesure vers le {d}.', { d: fmtDate(addDays(last.date, 30), { day: 'numeric', month: 'long' }) })}</p>`}

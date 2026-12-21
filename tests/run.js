@@ -3501,6 +3501,14 @@ test('Bilan de l\'année : séances par mois, semaines actives, plus gros progr�
   T.S.sessions = [];
   expect(T.yearToShare('2026-12-21'), null);
 });
+test('Mensurations : hanches et mollet, chiffres à la décimale de la langue (v0.10.39)', () => {
+  expect(T.MEASURES.map((m) => m[0]), ['arm', 'chest', 'waist', 'thigh', 'hips', 'calf']);
+  T.S.measures = [{ date: day(40), hips: 98, calf: 36.5 }, { date: day(2), hips: 97.5, calf: 37 }];
+  const csv = T.csvExport();
+  expect([/mensuration;[^\n]*Hanches[^\n]*97,5 cm/.test(csv), /Mollet[^\n]*36,5 cm/.test(csv), T.cm(36.5)], [true, true, '36,5']);
+  try { T.setLang('en'); expect([T.cm(36.5), /Hips/.test(T.measuresCard())], ['36.5', true]); } finally { T.setLang('fr'); }
+  T.S.measures = [];
+});
 test('export CSV : une ligne par série, cardio et pesées, au format français', () => {
   T.S.sessions = [mkS(day(2), [{ name: 'Squat barre', sets: 2, reps: 5, w: 82.5, outcome: 'done' }, { name: 'Curl barre EZ', sets: 3, reps: 10, w: 20, outcome: 'skip' }]),
     { id: 'c', name: 'Course; facile', date: day(1), cardio: { track: 'run' }, duration: 1800, results: [] }];
