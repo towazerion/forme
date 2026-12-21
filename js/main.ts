@@ -568,7 +568,8 @@ export const ACTIONS = {
         onOk: (v) => ACTIONS['set-done']({ dataset: { i, reps: String(v) } }) });
     }
     if (it.setsDone < it.sets) { const n = el.dataset.reps != null ? +el.dataset.reps : it.reps; it.log = it.log || [];   // v0.9.71 : chaque série est notée, mode avancé ou non
-      it.log.length = it.setsDone; it.log.push({ reps: n, w: setWeight(it, it.setsDone), ...(it.uni ? { l: n, r: n } : {}) }); }   // v0.9.36 : série notée à l'objectif, corrigeable
+      it.log.length = Math.min(it.log.length, it.setsDone); while (it.log.length < it.setsDone) it.log.push({ reps: it.reps, w: setWeight(it, it.log.length), ...(it.uni ? { l: it.reps, r: it.reps } : {}) });   // v0.10.130 : jamais de case vide (séries validées par « Tout fait » puis une annulée)
+      it.log.push({ reps: n, w: setWeight(it, it.setsDone), ...(it.uni ? { l: n, r: n } : {}) }); }   // v0.9.36 : série notée à l'objectif, corrigeable
     it.setsDone = Math.min(it.sets, it.setsDone + 1);
     buzz(30);
     // v0.9.38 · superset (2 exercices) ou circuit (v0.9.42, 3 ou plus) : on enchaîne sans repos, le repos vient après le tour

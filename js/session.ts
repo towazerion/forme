@@ -326,6 +326,7 @@ export function setEditHTML() {
 }
 export function openSetEdit(i, k) {
   const it = S.active.items[i], l = it.log[k];
+  if (!l) return;   // v0.10.130
   UI.setEd = { i, k, reps: l.reps, w: l.w, rir: l.rir ?? null, ...(l.l != null ? { l: l.l, r: l.r } : {}) };
   $('#sheet-title').textContent = tr('Série {n}', { n: k + 1 });
   $('#sheet-body').innerHTML = setEditHTML();

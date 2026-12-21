@@ -4545,6 +4545,54 @@ test('robustesse (v0.10.130) : copie du compte abîmée au hasard, la fusion et 
   expect([...fails].slice(0, 8), []);
 });
 
+test('robustesse (v0.10.130) : 200 séances jouées au hasard (séries, annulations, charges, résultats, fin) : pas de plantage, séance enregistrée cohérente', () => {
+  let seed = +process.env.FUZZ_SEED || 2718; const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+  const pick = (a) => a[Math.floor(rnd() * a.length)];
+  const ACTS = ['set-done', 'set-done', 'set-done', 'set-undo', 'outcome', 'outcome', 'set-w', 'set-w-to', 'warm-set', 'rir-quick', 'x-uni', 'open-ex', 'sheet-ok', 'sheet-close', 'set-edit', 'se-step', 'se-rir', 'se-ok', 'stuck', 'timer-add', 'timer-stop'];
+  const fails = new Set(), bad = new Set();
+  const keep = T.S;
+  for (let g = 0, G = +process.env.FUZZ_N || 200; g < G; g++) {
+    T.S = T.defaults(); T.S.onboarded = true; T.saveFlush();
+    const tpl = pick(T.S.templates); let where = 'start';
+    try {
+      T.startSession(tpl.id);
+      const n = T.S.active.items.length;
+      for (let k = 0; k < 40 && T.S.active; k++) {
+        const act = pick(ACTS), i = Math.floor(rnd() * n);
+        const el = { dataset: { i: String(i), o: pick(['done', 'easy', 'fail', 'skip']), d: pick(['1', '-1', '2.5', '-2.5']), k: String(Math.floor(rnd() * 4)), v: String(Math.floor(rnd() * 12)), w: String(Math.round(rnd() * 100)), n: String(Math.floor(rnd() * 5)) }, value: String(Math.floor(rnd() * 15)), checked: rnd() > 0.5, closest: () => null };
+        // comme à l'écran : les boutons de l'éditeur de série n'existent que s'il est ouvert, et « modifier » vise une série notée
+        if (/^se-/.test(act) && !T.UI.setEd) continue;
+        if (act === 'set-edit') { const L = T.S.active.items[i].log || []; if (!L.length) continue; el.dataset.k = String(Math.floor(rnd() * L.length)); }
+        where = act; const fn = T.ACTIONS[act]; if (fn) fn(el, { target: el, preventDefault() {} });
+        if (T.S.active) { where = 'écran ' + act; T.sessionView(); }
+      }
+      where = 'fin'; if (T.S.active) { for (let i = 0; i < T.S.active.items.length; i++) if (!T.S.active.items[i].outcome) T.ACTIONS.outcome({ dataset: { i: String(i), o: 'done' } }); T.ACTIONS.finish(); T.ACTIONS['sheet-ok']?.({ dataset: {} }); }
+      const s = T.S.sessions.at(-1);
+      if (s) for (const r of s.results) {
+        if (!(Number.isInteger(r.sets) && r.sets >= 0 && r.sets <= 20)) bad.add('séries ' + r.sets);
+        if (!(r.w == null || Number.isFinite(r.w))) bad.add('charge ' + r.w);
+        if (r.outcome && !['done', 'easy', 'fail', 'skip'].includes(r.outcome)) bad.add('résultat ' + r.outcome);
+        for (const l of r.log || []) if (!(Number.isFinite(l.reps ?? l.l) && (l.w == null || Number.isFinite(l.w)))) bad.add('série notée ' + JSON.stringify(l));
+      }
+      where = 'progression'; T.VIEWS.home(); T.UI.pTab = 'strength'; T.VIEWS.progress();
+    } catch (e) { fails.add(`${where} · ${String(e.message).slice(0, 70)}${process.env.FUZZ_N ? ' @ ' + String(e.stack).split('\n')[1].trim().replace(/.*\/js\//, '') : ''}`); }
+    T.S.active = null; T.UI.open = undefined; T.UI.summary = null; T.UI.setEd = null; T.UI.step = null;
+  }
+  T.UI.pTab = undefined; T.S = keep;
+  expect([[...fails].slice(0, 8), [...bad].slice(0, 6)], [[], []]);
+});
+
+test('séries (v0.10.130) : séries validées sans être notées, une annulée puis refaite : aucune case vide dans le carnet', () => {
+  const keep = T.S; T.S = T.defaults(); T.S.onboarded = true;
+  T.startSession(T.S.templates[0].id);
+  const it = T.S.active.items[0]; it.w = it.w ?? 20; it.log = undefined; it.setsDone = it.sets; it.outcome = 'fail';
+  T.ACTIONS['set-undo']({ dataset: { i: '0' } }); T.ACTIONS['set-done']({ dataset: { i: '0' } });
+  const ok = it.log.length === it.sets && [...it.log.keys()].every((k) => it.log[k] && Number.isFinite(it.log[k].reps));
+  T.openSetEdit(0, 99);   // série qui n'existe pas : rien ne casse
+  T.S.active = null; T.S = keep;
+  expect(ok, true);
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;
