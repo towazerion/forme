@@ -99,7 +99,7 @@ export function sessionView() {
       </div>
       ${vHint}
       ${!needW && it.w > 0 && bt !== 'none' && !it.outcome && platesFor(it.w, bt).rest > 0 ? (() => { const nl = nearLoads(it.w, bt); return `<div class="hint var-hint plate-miss">${ic('info')}<span class="grow">${tr('{w} : pas faisable avec tes disques.', { w: `${kg(it.w)} ${U()}` })}</span>${[nl.lo, nl.hi].filter(Boolean).map((v) => `<button class="tinted" data-action="set-w-to" data-i="${i}" data-w="${v}">${kg(v)}</button>`).join('')}</div>`; })() : ''}
-      ${!needW && it.w > 0 && !it.outcome && catalogOf(it.name)?.equip === 'd' && nearDumbbells(it.w) ? (() => { const nd = nearDumbbells(it.w); return `<div class="hint var-hint plate-miss">${ic('info')}<span class="grow">${nd.over ? `${kg(it.w)} ${U()} : plus lourd que tes haltères. Prends la plus lourde et fais plus de reps, ou passe à la variante plus dure.` : `Pas de paire de ${kg(it.w)} ${U()}.`}</span>${[nd.lo, nd.hi].filter(Boolean).map((v) => `<button class="tinted" data-action="set-w-to" data-i="${i}" data-w="${v}">${kg(v)}</button>`).join('')}</div>`; })() : ''}
+      ${!needW && it.w > 0 && !it.outcome && catalogOf(it.name)?.equip === 'd' && nearDumbbells(it.w) ? (() => { const nd = nearDumbbells(it.w); return `<div class="hint var-hint plate-miss">${ic('info')}<span class="grow">${nd.over ? tr('{w} : plus lourd que tes haltères. Prends la plus lourde et fais plus de reps, ou passe à la variante plus dure.', { w: `${kg(it.w)} ${U()}` }) : tr('Pas de paire de {w}.', { w: `${kg(it.w)} ${U()}` })}</span>${[nd.lo, nd.hi].filter(Boolean).map((v) => `<button class="tinted" data-action="set-w-to" data-i="${i}" data-w="${v}">${kg(v)}</button>`).join('')}</div>`; })() : ''}
       ${needW || sug != null || (it.firstW && !it.setsDone && !it.outcome) ? `<div class="hint">${tr(sug != null || it.firstW ? '1re fois : prends une charge qui te laisse 2 à 3 reps en réserve ; trop lourd ou trop léger, ajuste avant la 1re série.' : '1re fois : prends une charge qui te laisse 2 à 3 reps en réserve.')}</div>` : ''}
       ${stagnation(it.name) && !it.outcome && !it.setsDone ? `<div class="stuck"><span class="grow"><b>${tr('Tu stagnes sur cet exercice')}</b><br><span class="small">${tr('Pas de progrès depuis 4 séances.')}</span></span>
         <button class="tinted" data-action="stuck" data-i="${i}">${tr('Solutions')}</button></div>` : ''}
@@ -162,7 +162,7 @@ export function catchUp(tpls = S.templates) {
   if (!xs.length) return null;
   return { pct: Math.round(xs.reduce((n, x) => n + x.w, 0) / xs.reduce((n, x) => n + x.pre, 0) * 100), n: xs.length };
 }
-export const catchUpTxt = (c) => `Retour à tes charges d'avant : ${c.pct}\u00a0%. Chaque séance réussie remonte de 10\u00a0% (15\u00a0% si c'est facile), jusqu'à les retrouver.`;
+export const catchUpTxt = (c) => tr('Retour à tes charges d\'avant : {p} %. Chaque séance réussie remonte de 10 % (15 % si c\'est facile), jusqu\'à les retrouver.', { p: c.pct });
 export const comebackTxt = (b) => tr(b.minus ? 'Reprise après {t} : charges à {p} %, une série de moins. Si ça passe, on remonte dès la prochaine séance.' : 'Reprise après {t} : charges à {p} %. Si ça passe, on remonte dès la prochaine séance.',
   { t: b.days >= 14 ? tr('{n} semaines', { n: Math.round(b.days / 7) }) : tr('{n} jours', { n: b.days }), p: Math.round(b.f * 100) });   // v0.10.51 : traduit
 export function startSession(tplId, { soft = false, tpl = null, short = false }: any = {}) {

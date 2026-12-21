@@ -107,7 +107,7 @@ export function bodyTab() {
     ${mamaGainNote()}
     ${cycleWater() ? `<p class="note info cy-water">${ic('drop')}<span>${tr('Jours de rétention d\'eau (avant et au début des règles) : le poids peut monter sans que ce soit du gras.')}</span></p>` : ''}
   </div>
-  ${cycleTracks() ? `<button class="card cy-link" data-action="cycle-open">${ic('drop', 'big-ic')}<span class="grow"><b>${tr('Mon cycle')}</b><small>${(() => { const U = cycleUsual(), C = cycleDay(); return C && !C.hormonal ? `${PHASES[C.phase].name} · jour ${C.day} · cycle de ${U.len} j${U.n ? '' : ' (réglage)'}` : `${U.known} règles notées`; })()}</small></span>${ic('chevR', 'chev')}</button>` : ''}
+  ${cycleTracks() ? `<button class="card cy-link" data-action="cycle-open">${ic('drop', 'big-ic')}<span class="grow"><b>${tr('Mon cycle')}</b><small>${(() => { const U = cycleUsual(), C = cycleDay(); return C && !C.hormonal ? `${tr(PHASES[C.phase].name)} · ${tr('jour {n}', { n: C.day })} · ${tr('cycle de {n} j', { n: U.len })}${U.n ? '' : ` (${tr('réglage')})`}` : tr('{n} règles notées', { n: U.known }); })()}</small></span>${ic('chevR', 'chev')}</button>` : ''}
   ${weighListHTML()}
   ${typeof measuresCard === 'function' ? measuresCard() : ''}
   ${photosCard()}`;

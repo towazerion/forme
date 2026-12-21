@@ -3494,4 +3494,11 @@ export default {
   'Semaine légère': 'Lighter week',
   'Superset': 'Superset',
   'Circuit': 'Circuit',
+  // Carte cardio, retour aux charges, ligne du cycle, haltères (v0.10.54)
+  'Retour à tes charges d\'avant : {p} %. Chaque séance réussie remonte de 10 % (15 % si c\'est facile), jusqu\'à les retrouver.': 'Back to your previous loads: {p}%. Each successful workout adds 10% (15% if it\'s easy) until you\'re back.',
+  '{w} : plus lourd que tes haltères. Prends la plus lourde et fais plus de reps, ou passe à la variante plus dure.': '{w}: heavier than your dumbbells. Take the heaviest pair and do more reps, or switch to the harder variation.',
+  'Pas de paire de {w}.': 'No {w} pair.',
+  'jour {n}': 'day {n}',
+  'réglage': 'setting',
+  '{n} règles notées': '{n} periods logged',
 };

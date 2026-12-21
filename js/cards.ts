@@ -313,7 +313,7 @@ export async function sessionContent(s) {
   if (s.cardio) {
     const cols = AURA_SCREEN.cardio[1], x = s.cardio;
     return { cols, art: await glassShot(cols, 'disque'), eyebrow: 'Cardio', title: tr(s.name), date, chips: chipsL,
-      stats: [[`${min}`, 'min', 'd\'effort'], [`${x.kcal || 0}`, 'kcal', 'brûlées'], x.km ? [kg(x.km), 'km', 'distance'] : [`${(x.stage || 0) + 1}`, '', 'palier']] };
+      stats: [[`${min}`, 'min', tr('d\'effort')], [`${x.kcal || 0}`, 'kcal', tr('brûlées')], x.km ? [kg(x.km), 'km', tr('distance')] : [`${(x.stage || 0) + 1}`, '', tr('palier')]] };
   }
   const cols = auraOf(groups, true);
   const recs = s.results.filter((r) => r.record), done = s.results.filter((r) => r.outcome !== 'skip');
