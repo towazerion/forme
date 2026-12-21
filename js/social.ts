@@ -435,9 +435,19 @@ export function openTemplateInvite(P) {
     <button class="plain block" data-action="sheet-close" style="margin-top:6px">${tr('Non merci')}</button>`;
   showSheet();
 }
+/** v0.10.98 · « Annuler » juste après l'ajout : retire les séances ajoutées et remet la rotation d'avant. */
+export function undoAccept(t) {
+  if (!t) return;
+  const ids = new Set((t.all || [t]).map((x) => x.id));
+  S.templates = S.templates.filter((x) => !ids.has(x.id));
+  if (t.prevRot) for (const x of S.templates) if (x.id in t.prevRot) x.rotation = t.prevRot[x.id];
+  if (ids.has(UI.editTpl)) UI.editTpl = null;
+  save();
+}
 export function acceptTemplate(P = UI.incomingTpl, asMine = false) {
   if (!P) return null;
   if (P.program) {
+    const prevRot = Object.fromEntries(S.templates.map((t) => [t.id, t.rotation]));   // pour « Annuler »
     const all = P.tpls.map((t) => acceptTemplate(t));
     UI.incomingTpl = null;
     if (!all[0]) return null;
@@ -447,7 +457,7 @@ export function acceptTemplate(P = UI.incomingTpl, asMine = false) {
       for (const t of S.templates) if (!t.cardio && !t.emergency) t.rotation = got.has(t.id);
       save();
     }
-    return { ...all[0], all, asMine };
+    return { ...all[0], all, asMine, prevRot };
   }
   const exercises = P.ex.map((r) => { const x = newExercise(r.name); return { ...x, sets: r.sets, min: r.min, max: r.max, reps: Math.min(r.max, Math.max(r.min, x.reps || r.min)), rest: r.rest }; });
   // même nom qu'une séance déjà là : « Full body A (2) », pour les distinguer dans la liste
@@ -669,11 +679,11 @@ export const ACTIONS_SOCIAL = {
     closeSheet();
     if (t.all) {   // programme : la liste des séances, ouverte, pour les mettre dans la rotation
       if (!S.active) { UI.tab = 'settings'; UI.editTpl = null; UI.progOpen = true; render(true, 'fwd'); setTimeout(() => $('#view .prog-card')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 120); }
-      toast(t.asMine ? tr('Nouveau programme : tes anciennes séances restent dans la liste') : tr('{n} séances ajoutées, hors rotation', { n: t.all.length }));
+      toast(t.asMine ? tr('Nouveau programme : tes anciennes séances restent dans la liste') : tr('{n} séances ajoutées, hors rotation', { n: t.all.length }), () => { undoAccept(t); if (!S.active) render(); });
       return;
     }
     if (!S.active) { UI.tab = 'settings'; UI.editTpl = t.id; UI.openX = null; render(true, 'fwd'); }
-    toast(tr('Séance ajoutée, hors rotation'));
+    toast(tr('Séance ajoutée, hors rotation'), () => { undoAccept(t); if (!S.active) render(); });
   },
   'prog-share': () => {
     const tpls = shareableProgram();

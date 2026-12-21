@@ -3534,6 +3534,22 @@ test('liens reçus : 3 000 contenus au hasard ne font jamais planter la lecture,
   }
   expect(ok > 300, true);   // assez de cas valides pour que les bornes soient vraiment éprouvées
 });
+test('« Annuler » après un programme reçu : séances ajoutées retirées, rotation d\'avant remise (v0.10.98)', () => {
+  const mk = (id, name, rot, extra = {}) => ({ id, name, rotation: rot, exercises: [{ id: id + 'x', name: 'Squat', sets: 3, min: 6, max: 8, reps: 7, rest: 120, w: 100 }], ...extra });
+  const keep = T.S.templates;
+  T.S.templates = [mk('u1', 'A', true), mk('u2', 'B', false), mk('u3', 'Run', true, { cardio: { track: 'run' } })];
+  try {
+    const before = JSON.stringify(T.S.templates);
+    const P = T.parseTemplate(T.readLink(T.programLink([mk('z1', 'Haut', true), mk('z2', 'Bas', true)])).data);
+    const got = T.acceptTemplate(P, true);
+    expect(T.S.templates.length, 5);
+    T.undoAccept(got);
+    expect(JSON.stringify(T.S.templates), before);
+    const one = T.acceptTemplate(T.parseTemplate([1, 'Solo', [['Squat', 3, 8, 12, 90]]]));
+    T.undoAccept(one);
+    expect(JSON.stringify(T.S.templates), before);
+  } finally { T.S.templates = keep; }
+});
 test('courbes : phrase lue par TalkBack (titre, première et dernière valeur, dates) (v0.10.90)', () => {
   const o = { title: 'Poids', unit: 'kg', labels: ['1/12', '8/12', '15/12'], series: [{ data: [80, 80, 80] }, { data: [null, 79.44, 78.96] }] };
   expect(T.chartLabel(o), 'Poids\u00a0: 79,4\u00a0kg le 8/12, 79\u00a0kg le 15/12');
