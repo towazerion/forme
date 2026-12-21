@@ -203,7 +203,7 @@ export const slotNow = () => { const d = new Date(), h = d.getHours() + d.getMin
 export function mealListHTML(q = '') {
   const f = fold(q), slot = UI.mealSlot || slotNow(), code = SLOT_CODE[slot] || '';
   const row = (x) => `<button class="food-row" data-action="meal-pick" data-name="${esc(x.n)}" data-kcal="${x.k}" data-p="${x.p}"${x.c != null ? ` data-c="${x.c}" data-f="${x.f}"` : ''}${x.g ? ` data-g="${x.g}" data-u="${x.u || 'g'}"` : ''}${x.q && x.q !== 1 ? ` data-q="${x.q}"` : ''}${x.m ? ` data-m="${x.m}"` : ''}>
-    <span class="grow"><b>${esc(x.n)}</b><br><span class="small muted">${x.g ? `${x.g} ${x.u || 'g'} · ` : ''}${x.k} kcal · ${Math.round(x.p)} g prot.</span></span>${ic('plus')}</button>`;
+    <span class="grow"><b>${esc(x.n)}</b><br><span class="small muted">${x.g ? `${x.g} ${x.u || 'g'} · ` : ''}${x.k} kcal · ${tr('{n} g prot.', { n: Math.round(x.p) })}</span></span>${ic('plus')}</button>`;
   const fromMeal = (m) => ({ n: m.name, k: m.kcal, p: m.p, c: m.c, f: m.f, g: m.g, u: m.u, q: m.q, m: m.m });
   const match = (n) => !f || folded(n).includes(f);
   // tes repas déjà notés : ceux de ce moment de la journée d'abord
@@ -228,18 +228,18 @@ export function mealListHTML(q = '') {
     .sort((a, b) => (folded(a[0]).startsWith(f) ? 0 : 1) - (folded(b[0]).startsWith(f) ? 0 : 1) || a[0].length - b[0].length)
     .slice(0, 25 - base.length)
     .map(([n, k, p, c, fat]) => ({ n, k, p, c, f: fat, g: 100 }));
-  const lower = slot === 'Petit-déj' ? 'le petit-déj' : slot === 'Collation' ? 'la collation' : `le ${slot.toLowerCase()}`;
+  const lower = tr(slot === 'Petit-déj' ? 'le petit-déj' : slot === 'Collation' ? 'la collation' : slot === 'Déjeuner' ? 'le déjeuner' : 'le dîner');
   // « Comme hier » : refaire le même repas qu'hier à ce moment, en un geste
   const y = f ? [] : mealsOf(addDays(fday(), -1)).filter((m) => m.slot === slot);
-  const copy = y.length ? `<button class="copy-meal" data-action="meal-copy" data-s="${slot}">${ic('history')}<span class="grow"><b>${fday() === dk() ? 'Comme hier' : 'Comme la veille'}</b><br><span class="small muted">${esc(y.map((m) => m.name).join(' + '))} · ${y.reduce((s, m) => s + m.kcal, 0)} kcal</span></span>${ic('plus')}</button>` : '';
+  const copy = y.length ? `<button class="copy-meal" data-action="meal-copy" data-s="${slot}">${ic('history')}<span class="grow"><b>${tr(fday() === dk() ? 'Comme hier' : 'Comme la veille')}</b><br><span class="small muted">${esc(y.map((m) => m.name).join(' + '))} · ${y.reduce((s, m) => s + m.kcal, 0)} kcal</span></span>${ic('plus')}</button>` : '';
   const out = copy + [
-    rec.length ? `<div class="section-label">Tes repas</div>${rec.map((m) => row(fromMeal(m))).join('')}` : '',
-    fit.length ? `<div class="section-label">Pour ${lower}</div>${fit.map(row).join('')}` : '',
-    other.length ? `<div class="section-label">Autres idées</div>${other.map(row).join('')}` : '',
-    base.length ? `<div class="section-label">Aliments</div>${base.map(row).join('')}` : '',
-    ciq.length ? `<div class="section-label">Table Ciqual · pour 100 g</div>${ciq.map(row).join('')}` : '',
+    rec.length ? `<div class="section-label">${tr('Tes repas')}</div>${rec.map((m) => row(fromMeal(m))).join('')}` : '',
+    fit.length ? `<div class="section-label">${tr('Pour {x}', { x: lower })}</div>${fit.map(row).join('')}` : '',
+    other.length ? `<div class="section-label">${tr('Autres idées')}</div>${other.map(row).join('')}` : '',
+    base.length ? `<div class="section-label">${tr('Aliments')}</div>${base.map(row).join('')}` : '',
+    ciq.length ? `<div class="section-label">${tr('Table Ciqual · pour 100 g')}</div>${ciq.map(row).join('')}` : '',
   ].join('');
-  return out || '<p class="empty">Rien trouvé. Crée-le avec « Créer un repas perso ».</p>';
+  return out || `<p class="empty">${tr('Rien trouvé. Crée-le avec « Créer un repas perso ».')}</p>`;
 }
 /** Les ~3 100 aliments Ciqual (ciqual.ts, 200 Ko) ne servent qu'en recherche : on les charge à la
     première recherche, pas à l'ouverture. Une fois chargés, la recherche en cours se relance. */
