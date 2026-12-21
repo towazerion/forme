@@ -141,7 +141,7 @@ export function render(scrollTop = false, anim = null) {
   let reused = false;
   if (S.active) {
     $('#subtitle').textContent = tr('Séance en cours');
-    $('#title').textContent = S.active.name;
+    $('#title').textContent = tr(S.active.name);
     v.innerHTML = sessionView();
   } else if (UI.summary) {
     $('#subtitle').textContent = tr('Bravo');

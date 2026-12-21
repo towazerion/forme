@@ -1,4 +1,4 @@
-import { tr } from './i18n.ts';
+import { LOC, getLang, tr } from './i18n.ts';
 import { WHO_MIN } from './consts.ts';
 import { sumPhotoHTML } from './amis.ts';
 import { S, UI, addDays, capacityOf, dk, esc, fmtDur, fmtMin, kg, metKcalNet, nextTemplate, round1, save, tplById, uid, weightStatus, z2 } from './core.ts';
@@ -83,16 +83,16 @@ export const TRACKS = {
     stages: [iv(8, 20, 40), iv(8, 30, 30), iv(10, 30, 30), iv(8, 45, 30), iv(10, 45, 30), iv(8, 60, 30), iv(10, 60, 30), iv(8, 90, 30), iv(6, 120, 30), iv(8, 120, 30)] },
 };
 // Vélo, elliptique, rameur : même trame (endurance, puis fractionné), consignes propres à chaque machine.
-for (const [k, verb, cue] of [
-  ['bike', 'Pédalage', 'Selle à hauteur de hanche : la jambe presque tendue en bas. Une résistance qui te laisse parler.'],
-  ['ellip', 'Elliptique', 'Dos droit, pousse et tire aussi avec les bras ; les talons restent sur les pédales.'],
-  ['row', 'Rameur', 'Jambes, puis buste, puis bras ; au retour, l\'inverse. La force vient des jambes, pas du dos.'],
+for (const [k, cue, endu, int, calm, steady, hard] of [
+  ['bike', 'Selle à hauteur de hanche : la jambe presque tendue en bas. Une résistance qui te laisse parler.', 'Vélo : endurance', 'Vélo : fractionné', 'Pédalage tranquille', 'Pédalage soutenu', 'Pédalage intense'],
+  ['ellip', 'Dos droit, pousse et tire aussi avec les bras ; les talons restent sur les pédales.', 'Vélo elliptique : endurance', 'Vélo elliptique : fractionné', 'Elliptique tranquille', 'Elliptique soutenu', 'Elliptique intense'],
+  ['row', 'Jambes, puis buste, puis bras ; au retour, l\'inverse. La force vient des jambes, pas du dos.', 'Rameur : endurance', 'Rameur : fractionné', 'Rameur tranquille', 'Rameur soutenu', 'Rameur intense'],
 ]) {
-  TRACKS[k] = { act: k, name: `${CARDIO[k].name} : endurance`, type: 'endu', warm: 3, cool: 2, I: { main: 1 },
-    L: { warm: `${verb} tranquille`, main: `${verb} soutenu`, cool: `${verb} tranquille` }, cue,
+  TRACKS[k] = { act: k, name: endu, type: 'endu', warm: 3, cool: 2, I: { main: 1 },
+    L: { warm: calm, main: steady, cool: calm }, cue,
     stages: [15, 20, 25, 30, 35, 40, 45, 50, 60].map(st) };
-  TRACKS[`${k}-int`] = { act: k, name: `${CARDIO[k].name} : fractionné`, type: 'int', warm: 5, cool: 5, I: { on: 2, off: 0 },
-    L: { warm: `${verb} tranquille`, on: `${verb} intense`, off: `${verb} tranquille`, cool: `${verb} tranquille` },
+  TRACKS[`${k}-int`] = { act: k, name: int, type: 'int', warm: 5, cool: 5, I: { on: 2, off: 0 },
+    L: { warm: calm, on: hard, off: calm, cool: calm },
     cue: 'Sur l\'effort, monte la résistance ou la cadence jusqu\'à ne plus dire que quelques mots. Récupère vraiment entre deux.',
     stages: [iv(5, 60, 120), iv(6, 60, 120), iv(8, 60, 120), iv(6, 120, 120), iv(8, 120, 120), iv(6, 180, 120), iv(7, 180, 120), iv(6, 240, 120), iv(7, 240, 120)] };
 }
@@ -114,12 +114,13 @@ export const blocksSec = (blocks) => blocks.reduce((t, b) => t + b.s, 0);
 export const stageMinutes = (key, stage) => Math.round(blocksSec(trackBlocks(key, stage)) / 60);
 /** « 1 min 30 », « 45 s », « 5 min ». */
 export const fmtSec = (s) => (s < 60 ? `${s} s` : s % 60 ? `${Math.floor(s / 60)} min ${z2(s % 60)}` : `${s / 60} min`);
-export const sayDur = (s) => (s < 60 ? `${s} secondes` : `${Math.floor(s / 60)} minute${s >= 120 ? 's' : ''}${s % 60 ? ` ${s % 60}` : ''}`);
+export const sayDur = (s) => (s < 60 ? tr('{n} secondes', { n: s }) : `${tr(s >= 120 ? '{n} minutes' : '{n} minute', { n: Math.floor(s / 60) })}${s % 60 ? ` ${s % 60}` : ''}`);
 export const lc = (s) => s.charAt(0).toLowerCase() + s.slice(1);
 export const de = (s) => (/^[aeiouyéèh]/i.test(s) ? `d'${lc(s)}` : `de ${lc(s)}`);
 /** Le palier en une ligne : « 30 min de marche rapide », « 8 × (1 min course lente + 1 min 30 marche) ». */
 export function stageTxt(key, stage) {
   const T = trackOf(key), s = T.stages[clampStage(key, stage)];
+  if (getLang() === 'en') return s.m ? `${s.m} min ${lc(tr(T.L.main))}` : `${s.r} × (${fmtSec(s.on)} ${lc(tr(T.L.on))} + ${fmtSec(s.off)} ${lc(tr(T.L.off))})`;
   return s.m ? `${s.m} min ${de(T.L.main)}` : `${s.r} × (${fmtSec(s.on)} ${lc(T.L.on)} + ${fmtSec(s.off)} ${lc(T.L.off)})`;
 }
 /** Calories d'une liste de blocs au poids donné (dépense nette, comme pour les autres sports). */
@@ -160,8 +161,8 @@ export function nextStage(c, feel, full = true) {
 /** La suite expliquée : « Palier 4 : 5 × (3 min course lente + 1 min 30 marche) ». */
 export function nextStageTxt(track, o) {
   const p = `palier ${o.stage + 1}`;
-  return { up: `Palier suivant (${o.stage + 1}) : ${stageTxt(track, o.stage)}`, again: 'Encore une séance « Bien » à ce palier pour le valider', retry: 'On refait ce palier : pas de souci, c\'est normal',
-    down: `On revient au ${p}, plus accessible`, top: 'Dernier palier atteint : va un peu plus vite à effort égal, ou essaie le fractionné' }[o.kind];
+  return { up: tr('Palier suivant ({n}) : {t}', { n: o.stage + 1, t: stageTxt(track, o.stage) }), again: tr('Encore une séance « Bien » à ce palier pour le valider'), retry: tr('On refait ce palier : pas de souci, c\'est normal'),
+    down: tr('On revient au {p}, plus accessible', { p }), top: tr('Dernier palier atteint : va un peu plus vite à effort égal, ou essaie le fractionné') }[o.kind];
 }
 
 /* ---------- Le cardio d'un profil ----------
@@ -255,7 +256,7 @@ export function say(txt) {
     if (!sp || typeof SpeechSynthesisUtterance !== 'function') return;
     sp.cancel();
     const u = new SpeechSynthesisUtterance(txt);
-    u.lang = 'fr-FR'; u.rate = 1.05;
+    u.lang = LOC(); u.rate = 1.05;
     sp.speak(u);
   } catch (e) { /* pas de voix */ }
 }
@@ -263,7 +264,7 @@ export function cdAnnounce(a, i) {
   const b = a.blocks[i];
   if (!b) return;
   beep(1000, 0.18); setTimeout(() => beep(1300, 0.3), 200); buzz([180, 90, 180]);
-  say(`${b.l}, ${sayDur(b.s)}. ${b.i ? EFFORT[b.i].name : ''}`);
+  say(`${tr(b.l)}, ${sayDur(b.s)}. ${b.i ? tr(EFFORT[b.i].name) : ''}`);
 }
 export const cdGo = () => {
   const a = S.active;
@@ -276,8 +277,8 @@ export const cdGo = () => {
 export function cdPause() {
   const a = S.active;
   if (!a?.run || a.ended) return;
-  if (a.run.pause) { a.run.paused += Date.now() - a.run.pause; a.run.pause = null; say('C\'est reparti'); }
-  else { a.run.pause = Date.now(); say('Pause'); }
+  if (a.run.pause) { a.run.paused += Date.now() - a.run.pause; a.run.pause = null; say(tr('C\'est reparti')); }
+  else { a.run.pause = Date.now(); say(tr('Pause')); }
   buzz(10); save(); render();
 }
 export function cdSkip() {
@@ -301,7 +302,7 @@ export function cdStop(early) {
     a.run.pause = early ? Date.now() : Math.min(Date.now(), endAt);
   }
   a.ended = true; a.early = !!early || !a.run;
-  if (!early) { buzz([60, 60, 60, 60, 160]); beep(880, 0.12); setTimeout(() => beep(1175, 0.12), 130); setTimeout(() => beep(1568, 0.3), 260); say('Séance terminée. Bravo !'); }
+  if (!early) { buzz([60, 60, 60, 60, 160]); beep(880, 0.12); setTimeout(() => beep(1175, 0.12), 130); setTimeout(() => beep(1568, 0.3), 260); say(tr('Séance terminée. Bravo !')); }
   save(); render(true);
 }
 /** Appelé 4 fois par seconde (ui.ts) : met à jour le chrono sans redessiner, et annonce chaque nouveau bloc. */
@@ -320,7 +321,7 @@ export function cardioTick() {
   if (a.run.pause) return;
   const left = Math.ceil(at.left), b = a.blocks[at.i];
   if (left <= 3 && left >= 1 && left !== CD.beep) { CD.beep = left; beep(660, 0.08, 0.15); buzz(12); }
-  if (b.s >= 300 && left === 60 && CD.min1 !== at.i) { CD.min1 = at.i; say('Encore une minute'); }
+  if (b.s >= 300 && left === 60 && CD.min1 !== at.i) { CD.min1 = at.i; say(tr('Encore une minute')); }
   const el = (id) => document.getElementById?.(id);
   const t = el('cd-time'); if (t) t.textContent = fmtDur(left);
   el('cd-ring')?.style.setProperty('--p', Math.min(1, at.into / b.s).toFixed(3));
@@ -335,8 +336,8 @@ if (typeof document.addEventListener === 'function') document.addEventListener('
   if (document.visibilityState === 'visible' || a?.kind !== 'cardio' || !a.run || a.run.pause || a.ended) return;
   if (!S.settings.notif || !('Notification' in window) || Notification.permission !== 'granted') return;
   const at = cdAt(a, cdPos(a)), nb = a.blocks[at.i + 1];
-  cdBg = setTimeout(() => navigator.serviceWorker?.ready.then((reg) => reg.showNotification(nb ? nb.l : 'Séance terminée', {
-    body: nb ? `${EFFORT[nb.i].name} · ${fmtSec(nb.s)}` : 'Bravo ! Dis-moi comment c\'était.', tag: 'forme-cardio', renotify: true,
+  cdBg = setTimeout(() => navigator.serviceWorker?.ready.then((reg) => reg.showNotification(nb ? tr(nb.l) : tr('Séance terminée'), {
+    body: nb ? `${tr(EFFORT[nb.i].name)} · ${fmtSec(nb.s)}` : tr('Bravo ! Dis-moi comment c\'était.'), tag: 'forme-cardio', renotify: true,
     vibrate: [200, 100, 200], icon: 'icons/app-192.png', badge: 'icons/app-192.png' })).catch(() => {}), Math.max(0, at.left * 1000));
 });
 
@@ -349,32 +350,32 @@ export function timelineHTML(blocks, pos = null) {
 /** Le palier en 3 lignes : échauffement, corps de séance, retour au calme. */
 export function stageRows(key, stage) {
   const T = trackOf(key), s = T.stages[clampStage(key, stage)], I = intensities(T);
-  const row = (when, what, dur, i) => `<div class="cd-row"><i class="cd-dot e${i}"></i><span class="grow"><b>${esc(what)}</b><small>${esc(when)}</small></span><span class="cd-dur">${dur}</span></div>`;
-  return [T.warm ? row('Échauffement', T.L.warm, `${T.warm} min`, I.warm) : '',
-    s.m ? row(`${EFFORT[I.main].name} · ${lc(EFFORT[I.main].talk.replace('.', ''))}`, T.L.main, `${s.m} min`, I.main)
-      : row(`${s.r} fois, puis ${lc(T.L.off)} ${fmtSec(s.off)} entre deux`, `${T.L.on} · ${EFFORT[I.on].name.toLowerCase()}`, `${s.r} × ${fmtSec(s.on)}`, I.on),
-    T.cool ? row('Retour au calme', T.L.cool, `${T.cool} min`, 0) : ''].join('');
+  const row = (when, what, dur, i) => `<div class="cd-row"><i class="cd-dot e${i}"></i><span class="grow"><b>${esc(tr(what))}</b><small>${esc(when)}</small></span><span class="cd-dur">${dur}</span></div>`;
+  return [T.warm ? row(tr('Échauffement'), T.L.warm, `${T.warm} min`, I.warm) : '',
+    s.m ? row(`${tr(EFFORT[I.main].name)} · ${lc(tr(EFFORT[I.main].talk).replace('.', ''))}`, T.L.main, `${s.m} min`, I.main)
+      : row(tr('{n} fois, puis {w} {d} entre deux', { n: s.r, w: lc(tr(T.L.off)), d: fmtSec(s.off) }), `${tr(T.L.on)} · ${tr(EFFORT[I.on].name).toLowerCase()}`, `${s.r} × ${fmtSec(s.on)}`, I.on),
+    T.cool ? row(tr('Retour au calme'), T.L.cool, `${T.cool} min`, 0) : ''].join('');
 }
-export const effortLegend = () => `<div class="cd-legend">${EFFORT.map((e, i) => `<div><i class="cd-dot e${i}"></i><b>${e.name}</b><span>${e.talk}</span></div>`).join('')}</div>`;
+export const effortLegend = () => `<div class="cd-legend">${EFFORT.map((e, i) => `<div><i class="cd-dot e${i}"></i><b>${tr(e.name)}</b><span>${tr(e.talk)}</span></div>`).join('')}</div>`;
 
 export function cardioView() {
   const a = S.active, T = trackOf(a.track), act = CARDIO[T.act], total = blocksSec(a.blocks);
   const raw = cdRaw(a), paused = !!a.run?.pause;
   const head = `<div class="row between session-head">
-      <div><div class="sub">${esc(act.name)} · ${stageLabel({ track: a.track, stage: a.stage })}</div>
+      <div><div class="sub">${esc(tr(act.name))} · ${stageLabel({ track: a.track, stage: a.stage })}</div>
         <div class="chrono" ${a.run && !paused && !a.ended ? `data-since="${a.run.t0 + a.run.paused}"` : ''}>${fmtDur(raw)}</div></div>
-      <button class="icon" data-action="quit" aria-label="Quitter la séance">${ic('x')}</button></div>`;
+      <button class="icon" data-action="quit" aria-label="${tr('Quitter la séance')}">${ic('x')}</button></div>`;
   if (!a.run && !a.ended) {
     const warn = act.impact && capacityOf(profileOf()).gentle;
     return `${head}<div class="card cd-card cd-intro">
-      <div class="cd-act"><span class="cd-ic">${ic(act.icon)}</span><span class="grow"><b>${esc(T.name)}</b><small>${esc(stageTxt(a.track, a.stage))} · ${Math.round(total / 60)} min en tout</small></span></div>
+      <div class="cd-act"><span class="cd-ic">${ic(act.icon)}</span><span class="grow"><b>${esc(tr(T.name))}</b><small>${esc(stageTxt(a.track, a.stage))} · ${tr('{n} min en tout', { n: Math.round(total / 60) })}</small></span></div>
       ${timelineHTML(a.blocks)}
       <div class="cd-rows">${stageRows(a.track, a.stage)}</div>
       ${effortLegend()}
-      ${T.cue ? `<div class="note ex-note">${esc(T.cue)}</div>` : ''}
-      ${warn ? `<div class="note warn">Sport à impact : démarre tout doucement. Une gêne aux genoux ou aux chevilles ? Passe au vélo ou à l'elliptique.</div>` : ''}
-      <button class="primary block big with-ic" data-action="cd-go">${ic('play')}Lancer le chrono</button>
-      <p class="small muted center cd-help">Un bip, une vibration${S.settings.sound && S.settings.voice !== false ? ' et une voix' : ''} annoncent chaque changement. L'écran reste allumé.</p>
+      ${T.cue ? `<div class="note ex-note">${esc(tr(T.cue))}</div>` : ''}
+      ${warn ? `<div class="note warn">${tr('Sport à impact : démarre tout doucement. Une gêne aux genoux ou aux chevilles ? Passe au vélo ou à l\'elliptique.')}</div>` : ''}
+      <button class="primary block big with-ic" data-action="cd-go">${ic('play')}${tr('Lancer le chrono')}</button>
+      <p class="small muted center cd-help">${tr(S.settings.sound && S.settings.voice !== false ? 'Un bip, une vibration et une voix annoncent chaque changement. L\'écran reste allumé.' : 'Un bip, une vibration annoncent chaque changement. L\'écran reste allumé.')}</p>
     </div>`;
   }
   if (a.ended) {
@@ -383,26 +384,26 @@ export function cardioView() {
     const c = tplById(a.tplId)?.cardio || { track: a.track, stage: a.stage };
     const full = cdFull(a), nx = a.feel ? nextStage({ ...c, stage: a.stage }, a.feel, full) : null;
     return `${head}<div class="card cd-card cd-end">
-      <div class="cd-say">${lumi(full ? 'cheer' : 'happy', 60, 'bob')}<div><b>${full ? 'Séance terminée !' : 'Séance arrêtée'}</b><small>${fmtMin(raw)} d'effort · ~${kc} kcal</small></div></div>
-      <h2>Comment c'était ?</h2>
-      <div class="cd-feel">${feel.map(([k, i, n, sub]) => `<button class="${a.feel === k ? 'on' : ''} f-${k}" data-action="cd-feel" data-f="${k}">${ic(i)}<b>${n}</b><small>${sub}</small></button>`).join('')}</div>
-      ${nx ? `<p class="small cd-next-txt">${ic(nx.kind === 'up' ? 'up' : 'history')}<span>${esc(nextStageTxt(a.track, nx))}</span></p>` : `<p class="small muted">${!full ? 'Arrêtée avant la fin : le palier sera refait, c\'est normal.' : 'Ta réponse règle le palier de la prochaine fois.'}</p>`}
-      ${act.km ? `<label class="field cd-km"><span>Distance (facultatif)</span><input id="cd-km" type="number" inputmode="decimal" step="0.1" min="0" max="300" placeholder="km" value="${a.km ?? ''}"></label>` : ''}
-      <button class="primary block big" data-action="finish" ${a.feel ? '' : 'disabled'}>Valider la séance</button>
+      <div class="cd-say">${lumi(full ? 'cheer' : 'happy', 60, 'bob')}<div><b>${tr(full ? 'Séance terminée !' : 'Séance arrêtée')}</b><small>${tr('{t} d\'effort', { t: fmtMin(raw) })} · ~${kc} kcal</small></div></div>
+      <h2>${tr('Comment c\'était ?')}</h2>
+      <div class="cd-feel">${feel.map(([k, i, n, sub]) => `<button class="${a.feel === k ? 'on' : ''} f-${k}" data-action="cd-feel" data-f="${k}">${ic(i)}<b>${tr(n)}</b><small>${tr(sub)}</small></button>`).join('')}</div>
+      ${nx ? `<p class="small cd-next-txt">${ic(nx.kind === 'up' ? 'up' : 'history')}<span>${esc(nextStageTxt(a.track, nx))}</span></p>` : `<p class="small muted">${tr(!full ? 'Arrêtée avant la fin : le palier sera refait, c\'est normal.' : 'Ta réponse règle le palier de la prochaine fois.')}</p>`}
+      ${act.km ? `<label class="field cd-km"><span>${tr('Distance (facultatif)')}</span><input id="cd-km" type="number" inputmode="decimal" step="0.1" min="0" max="300" placeholder="km" value="${a.km ?? ''}"></label>` : ''}
+      <button class="primary block big" data-action="finish" ${a.feel ? '' : 'disabled'}>${tr('Valider la séance')}</button>
     </div>`;
   }
   const pos = cdPos(a), at = cdAt(a, pos), b = a.blocks[Math.min(at.i, a.blocks.length - 1)], nb = a.blocks[at.i + 1];
   CD.bi = at.i;
   return `${head}<div class="card cd-card cd-run e${b.i} ${paused ? 'paused' : ''}">
-    <div class="row between"><span class="sub">Bloc ${at.i + 1} / ${a.blocks.length}</span><span class="pill cd-pill e${b.i}">${EFFORT[b.i].name}</span></div>
-    <h2 class="cd-label">${esc(b.l)}</h2>
-    <div class="cd-ring" id="cd-ring" style="--p:${Math.min(1, at.into / b.s).toFixed(3)}"><div><span class="cd-time" id="cd-time">${fmtDur(Math.ceil(at.left))}</span><small>${paused ? 'en pause' : 'dans ce bloc'}</small></div></div>
-    <p class="cd-talk">${ic('info')}<span>${EFFORT[b.i].talk}</span></p>
-    <div class="cd-next">${nb ? `Ensuite : <b>${esc(nb.l)}</b> · ${fmtSec(nb.s)}` : '<b>Dernier bloc !</b>'}</div>
+    <div class="row between"><span class="sub">${tr('Bloc {a} / {b}', { a: at.i + 1, b: a.blocks.length })}</span><span class="pill cd-pill e${b.i}">${tr(EFFORT[b.i].name)}</span></div>
+    <h2 class="cd-label">${esc(tr(b.l))}</h2>
+    <div class="cd-ring" id="cd-ring" style="--p:${Math.min(1, at.into / b.s).toFixed(3)}"><div><span class="cd-time" id="cd-time">${fmtDur(Math.ceil(at.left))}</span><small>${tr(paused ? 'en pause' : 'dans ce bloc')}</small></div></div>
+    <p class="cd-talk">${ic('info')}<span>${tr(EFFORT[b.i].talk)}</span></p>
+    <div class="cd-next">${nb ? `${tr('Ensuite :')} <b>${esc(tr(nb.l))}</b> · ${fmtSec(nb.s)}` : `<b>${tr('Dernier bloc !')}</b>`}</div>
     ${timelineHTML(a.blocks, pos)}
-    <div class="row between small muted cd-tot"><span>${esc(stageTxt(a.track, a.stage))}</span><span>reste <b id="cd-left">${fmtDur(total - pos)}</b></span></div>
-    <div class="cd-ctrl"><button class="${paused ? 'primary' : 'tinted'} big with-ic" data-action="cd-pause">${paused ? `${ic('play')}Reprendre` : `${ic('pause')}Pause`}</button>
-      <button class="plain with-ic" data-action="cd-skip" ${paused ? 'disabled' : ''}>${ic('skip')}Bloc suivant</button></div>
+    <div class="row between small muted cd-tot"><span>${esc(stageTxt(a.track, a.stage))}</span><span>${tr('reste')} <b id="cd-left">${fmtDur(total - pos)}</b></span></div>
+    <div class="cd-ctrl"><button class="${paused ? 'primary' : 'tinted'} big with-ic" data-action="cd-pause">${paused ? `${ic('play')}${tr('Reprendre')}` : `${ic('pause')}${tr('Pause')}`}</button>
+      <button class="plain with-ic" data-action="cd-skip" ${paused ? 'disabled' : ''}>${ic('skip')}${tr('Bloc suivant')}</button></div>
   </div>`;
 }
 
@@ -441,7 +442,7 @@ export function paceTxt(act, sec, km) {
 }
 export function cardioSummaryView(s, first) {
   const T = trackOf(s.track), n = T.stages.length, nx = s.nx;
-  const say = nx.kind === 'up' ? 'Palier validé : tu progresses !' : nx.kind === 'top' ? 'Tout en haut du parcours. Respect.' : s.full ? 'Séance faite. Bien joué !' : 'Chaque minute compte. À la prochaine !';
+  const say = tr(nx.kind === 'up' ? 'Palier validé : tu progresses !' : nx.kind === 'top' ? 'Tout en haut du parcours. Respect.' : s.full ? 'Séance faite. Bien joué !' : 'Chaque minute compte. À la prochaine !');
   // seuls les nombres entiers défilent à l'arrivée (« 2,1 » km reste tel quel)
   const tile = (val, unit, label, cls = '', i = 0) => `<div class="stat ${cls}" style="--d:${i * 90}ms"><b><span ${first && Number.isInteger(val) ? 'data-from="0"' : ''}>${val}</span><small>${unit}</small></b><span>${label}</span></div>`;
   const pace = paceTxt(T.act, s.duration, s.km);
@@ -451,29 +452,29 @@ export function cardioSummaryView(s, first) {
       <div class="sum-glow"></div>
       <div class="sum-say">${lumi(nx.kind === 'up' || nx.kind === 'top' ? 'cheer' : 'happy', 54, 'bob')}<div class="sum-bubble">${say}</div></div>
       ${glassSlot('sum', 'sum-obj', 'data-spin="9"')}
-      <div class="hero-title ${s.name.length > 12 ? 'long' : ''}" style="margin-top:10px">${esc(s.name)}</div>
-      <div class="sub">séance terminée · prochaine : ${esc(s.next || '–')}</div>
+      <div class="hero-title ${tr(s.name).length > 12 ? 'long' : ''}" style="margin-top:10px">${esc(tr(s.name))}</div>
+      <div class="sub">${tr('séance terminée · prochaine : {n}', { n: esc(tr(s.next || '–')) })}</div>
     </div>
     <div class="card sum-stats">
       <div class="stats">
-        ${tile(Math.max(1, Math.round(s.duration / 60)), 'min', 'd\'effort', '', 0)}
-        ${tile(s.kcal, 'kcal', 'brûlées', 'good', 1)}
-        ${s.km ? tile(kg(s.km), 'km', pace || 'distance', '', 2) : tile(s.stage + 1, `/${n}`, 'palier', '', 2)}
+        ${tile(Math.max(1, Math.round(s.duration / 60)), 'min', tr('d\'effort'), '', 0)}
+        ${tile(s.kcal, 'kcal', tr('brûlées'), 'good', 1)}
+        ${s.km ? tile(kg(s.km), 'km', pace || tr('distance'), '', 2) : tile(s.stage + 1, `/${n}`, tr('palier'), '', 2)}
       </div>
-      <p class="small muted center sum-fun">Déjà compté dans ton objectif de calories : rien à noter dans Nutrition.</p>
+      <p class="small muted center sum-fun">${tr('Déjà compté dans ton objectif de calories : rien à noter dans Nutrition.')}</p>
     </div>
     ${badgesWonHTML(s)}
-    <div class="card"><h2 style="margin-bottom:8px">Ton parcours</h2>
+    <div class="card"><h2 style="margin-bottom:8px">${tr('Ton parcours')}</h2>
       <div class="cd-stages">${T.stages.map((_, i) => `<i class="${i < nx.stage ? 'done' : i === nx.stage ? 'now' : ''}"></i>`).join('')}</div>
-      <div class="list-item stagger" style="--d:400ms"><span class="grow"><b>${esc(T.name)}</b><br><span class="small muted">${esc(nextStageTxt(s.track, nx))}</span></span>${nx.kind === 'up' ? `<span class="pill green">${ic('up')}palier ${nx.stage + 1}</span>` : ''}</div>
+      <div class="list-item stagger" style="--d:400ms"><span class="grow"><b>${esc(tr(T.name))}</b><br><span class="small muted">${esc(nextStageTxt(s.track, nx))}</span></span>${nx.kind === 'up' ? `<span class="pill green">${ic('up')}${tr('palier {n}', { n: nx.stage + 1 })}</span>` : ''}</div>
     </div>
-    <div class="card"><div class="row between" style="margin-bottom:8px"><h2>Cœur en forme</h2><span class="small muted">7 derniers jours</span></div>
+    <div class="card"><div class="row between" style="margin-bottom:8px"><h2>${tr('Cœur en forme')}</h2><span class="small muted">${tr('7 derniers jours')}</span></div>
       ${heartBar(hm)}</div>
     ${onlineSumLine()}
     ${sumPhotoHTML()}
     ${backupDue() ? backupCard() : ''}
-    <div class="sum-actions"><button class="tinted with-ic" data-action="session-share" data-id="${S.sessions[S.sessions.length - 1]?.id || ''}">${ic('share')}Partager</button>
-      <button class="primary big grow" data-action="summary-close">Terminer</button></div>`;
+    <div class="sum-actions"><button class="tinted with-ic" data-action="session-share" data-id="${S.sessions[S.sessions.length - 1]?.id || ''}">${ic('share')}${tr('Partager')}</button>
+      <button class="primary big grow" data-action="summary-close">${tr('Terminer')}</button></div>`;
 }
 
 /* ---------- Cœur en forme : le repère de l'OMS ----------
@@ -517,27 +518,27 @@ export function editCardioView(t) {
   const c = t.cardio, T = trackOf(c.track), n = T.stages.length, s = clampStage(c.track, c.stage);
   const acts = Object.entries<any>(CARDIO), types = Object.keys(TRACKS).filter((k) => TRACKS[k].act === T.act);
   return `
-  <button class="plain" data-action="edit-tpl" data-id="" style="margin:0 0 10px 0">${ic('chevL')}Profil</button>
+  <button class="plain" data-action="edit-tpl" data-id="" style="margin:0 0 10px 0">${ic('chevL')}${tr('Profil')}</button>
   <div class="card">
-    <label class="field"><span>Nom de la séance</span><input value="${esc(t.name)}" data-tid="${t.id}" data-tf="name"></label>
-    <label class="switch-row" style="margin-top:8px"><span><b>Dans la rotation</b><small>Proposée à son tour sur l'accueil</small></span><input type="checkbox" class="switch" data-tid="${t.id}" data-tf="rotation" ${t.rotation ? 'checked' : ''}></label>
+    <label class="field"><span>${tr('Nom de la séance')}</span><input value="${esc(t.name)}" data-tid="${t.id}" data-tf="name"></label>
+    <label class="switch-row" style="margin-top:8px"><span><b>${tr('Dans la rotation')}</b><small>${tr('Proposée à son tour sur l\'accueil')}</small></span><input type="checkbox" class="switch" data-tid="${t.id}" data-tf="rotation" ${t.rotation ? 'checked' : ''}></label>
   </div>
-  <div class="section-label">Activité</div>
+  <div class="section-label">${tr('Activité')}</div>
   <div class="card">
-    <div class="cd-acts">${acts.map(([k, a]) => `<button class="${T.act === k ? 'on' : ''}" data-action="cd-act" data-v="${k}">${ic(a.icon)}<span>${esc(a.name)}</span></button>`).join('')}</div>
-    ${types.length > 1 ? `<div class="seg mini portion-mode cd-type" role="group" aria-label="Type de séance">${types.map((k) => `<button class="${k === c.track ? 'on' : ''}" data-action="cd-track" data-v="${k}">${esc(TRACKS[k].type === 'endu' ? 'Endurance' : k === 'run0' ? 'De zéro' : 'Fractionné')}</button>`).join('')}</div>` : ''}
-    <p class="small muted" style="margin-top:8px">${esc(T.cue)}</p>
+    <div class="cd-acts">${acts.map(([k, a]) => `<button class="${T.act === k ? 'on' : ''}" data-action="cd-act" data-v="${k}">${ic(a.icon)}<span>${esc(tr(a.name))}</span></button>`).join('')}</div>
+    ${types.length > 1 ? `<div class="seg mini portion-mode cd-type" role="group" aria-label="${tr('Type de séance')}">${types.map((k) => `<button class="${k === c.track ? 'on' : ''}" data-action="cd-track" data-v="${k}">${esc(tr(TRACKS[k].type === 'endu' ? 'Endurance' : k === 'run0' ? 'De zéro' : 'Fractionné'))}</button>`).join('')}</div>` : ''}
+    <p class="small muted" style="margin-top:8px">${esc(tr(T.cue))}</p>
   </div>
-  <div class="section-label">Palier</div>
+  <div class="section-label">${tr('Palier')}</div>
   <div class="card">
-    <div class="cd-stepper"><button class="icon" data-action="cd-stage" data-d="-1" ${s ? '' : 'disabled'} aria-label="Palier plus facile">${ic('minus')}</button>
-      <span class="grow center"><b>Palier ${s + 1} / ${n}</b><small>${esc(stageTxt(c.track, s))} · ${stageMinutes(c.track, s)} min</small></span>
-      <button class="icon" data-action="cd-stage" data-d="1" ${s < n - 1 ? '' : 'disabled'} aria-label="Palier plus dur">${ic('plus')}</button></div>
+    <div class="cd-stepper"><button class="icon" data-action="cd-stage" data-d="-1" ${s ? '' : 'disabled'} aria-label="${tr('Palier plus facile')}">${ic('minus')}</button>
+      <span class="grow center"><b>${tr('Palier {a} / {b}', { a: s + 1, b: n })}</b><small>${esc(stageTxt(c.track, s))} · ${stageMinutes(c.track, s)} min</small></span>
+      <button class="icon" data-action="cd-stage" data-d="1" ${s < n - 1 ? '' : 'disabled'} aria-label="${tr('Palier plus dur')}">${ic('plus')}</button></div>
     ${timelineHTML(trackBlocks(c.track, s))}
     <div class="cd-rows">${stageRows(c.track, s)}</div>
-    <p class="small muted" style="margin-top:8px">L'app monte d'un palier après 2 séances « Bien » (ou une « Facile »), et le refait si c'était trop dur. Change-le ici si besoin.</p>
+    <p class="small muted" style="margin-top:8px">${tr('L\'app monte d\'un palier après 2 séances « Bien » (ou une « Facile »), et le refait si c\'était trop dur. Change-le ici si besoin.')}</p>
   </div>
-  <button class="block danger" style="margin-top:10px" data-action="t-del">Supprimer cette séance</button>`;
+  <button class="block danger" style="margin-top:10px" data-action="t-del">${tr('Supprimer cette séance')}</button>`;
 }
 /** Change le parcours d'une séance en gardant à peu près la même place (en proportion). */
 export function setTrack(t, key) {

@@ -3444,6 +3444,7 @@ test('tr : français par défaut, anglais si le dictionnaire connaît le texte, 
     expect(T.fmtDate('2026-12-21', { weekday: 'long' }), 'Monday');
     expect([T.pl(0), T.pl(1), T.pl(2), T.levelName(1), T.weightTxt({ gap: 0, dir: 0 }).text], [true, false, true, 'Silver', 'steady']);
     expect([T.kg(51.25), T.num(T.kg(51.25))], ['51.25', 51.25]);   // 0 weeks, 1 week
+    expect([T.stageTxt('walk', 0), T.stageTxt('run0', 0), T.sayDur(90), T.tr('Presse à cuisses')], ['15 min brisk walking', '8 × (1 min slow running + 1 min 30 walking)', '1 minute 30', 'Leg press']);
     T.setLang('fr');
     expect([T.pl(0), T.pl(1), T.pl(2), T.levelName(1), T.kg(51.25)], [false, false, true, 'Argent', '51,25']);   // 0 semaine, 2 semaines
     T.setLang('en');
