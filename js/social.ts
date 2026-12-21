@@ -30,9 +30,9 @@ export const appUrl = () => { try { return location.href.split('#')[0].split('?'
 export const packLink = (kind, arr) => `${appUrl()}#${kind}=${b64uEnc(JSON.stringify(arr))}`;
 /** Lit un lien ou un code reçu : { kind: 'd' (défi) | 'p' (profil), data } ou null. */
 export function readLink(text) {
-  const m = /(?:^|[#?&\s])([dpt])=([A-Za-z0-9_-]{8,4000})/.exec(String(text || '').trim());
+  const m = /(?:^|[#?&\s])([dpt])=([A-Za-z0-9_-]{8,12000})/.exec(String(text || '').trim());
   if (!m) return null;
-  try { const data = JSON.parse(b64uDec(m[2])); return Array.isArray(data) && (data[0] === 1 || (m[1] === 'p' && data[0] === 2)) ? { kind: m[1], data } : null; } catch (e) { return null; }   // p, version 2 : résumé avec le niveau de force (v0.9.55)
+  try { const data = JSON.parse(b64uDec(m[2])); return Array.isArray(data) && (data[0] === 1 || ((m[1] === 'p' || m[1] === 't') && data[0] === 2)) ? { kind: m[1], data } : null; } catch (e) { return null; }   // p, version 2 : résumé avec le niveau de force (v0.9.55)
 }
 /* Tout ce qui vient d'un lien est vérifié et borné avant d'entrer dans les données. */
 /** v0.9.69 · chiffres d'une ligne de fil venue d'un autre compte : toujours des nombres, jamais du texte (protection contre l'injection de code). */
@@ -389,8 +389,16 @@ export function profileSummary() {
    Le lien porte le nom de la séance et, pour chaque exercice, le nom, les séries, la fourchette de reps et le repos.
    Jamais les charges, l'historique ni les notes. À l'arrivée, chaque valeur est vérifiée et bornée ; les charges
    de départ viennent du niveau de la personne qui reçoit (newExercise), comme pour un exercice ajouté à la main. */
-export const templateLink = (t) => packLink('t', [1, cleanStr(t.name, 40), t.exercises.slice(0, 15).map((x) => [cleanStr(x.name, 60), x.sets, x.min, x.max, x.rest])]);
+const exRows = (t) => t.exercises.slice(0, 15).map((x) => [cleanStr(x.name, 60), x.sets, x.min, x.max, x.rest]);
+export const templateLink = (t) => packLink('t', [1, cleanStr(t.name, 40), exRows(t)]);
+/** v0.10.91 · séances qu'on peut partager comme programme : celles de la rotation, avec des exercices (ni cardio ni séance express). */
+export const shareableProgram = () => S.templates.filter((t) => t.rotation && !t.cardio && !t.emergency && t.exercises?.length).slice(0, 7);
+export const programLink = (tpls = shareableProgram()) => packLink('t', [2, tpls.map((t) => [cleanStr(t.name, 40), exRows(t)])]);
 export function parseTemplate(d) {
+  if (Array.isArray(d) && d[0] === 2 && Array.isArray(d[1])) {   // programme : plusieurs séances
+    const tpls = d[1].slice(0, 7).map((t) => (Array.isArray(t) ? parseTemplate([1, t[0], t[1]]) : null)).filter(Boolean);
+    return tpls.length ? { program: true, tpls } : null;
+  }
   if (!Array.isArray(d) || d[0] !== 1 || !Array.isArray(d[2])) return null;
   const int = (v, a, b) => { const n = cleanNum(v, a, b); return n == null ? null : Math.round(n); };
   const ex = d[2].slice(0, 15).map((r) => {
@@ -405,6 +413,17 @@ export function parseTemplate(d) {
 /** Feuille « Séance reçue » : aperçu, puis « Ajouter à mes séances » (hors rotation : le programme ne change pas). */
 export function openTemplateInvite(P) {
   UI.incomingTpl = P;
+  if (P.program) {   // v0.10.91 · programme reçu : une ligne par séance
+    const k = P.tpls.length;
+    $('#sheet-title').textContent = tr('Programme reçu');
+    $('#sheet-body').innerHTML = `<p class="small muted tpl-in-count">${tr(pl(k) ? '{n} séances' : '{n} séance', { n: k })}</p>
+      <ul class="tpl-in-list">${P.tpls.map((t) => `<li><b>${esc(t.name)}</b><span class="small muted">${esc(t.ex.map((x) => tr(x.name)).join(' · '))}</span></li>`).join('')}</ul>
+      <p class="small muted" style="margin:12px 0 14px">${tr('Tes charges de départ viennent de ton niveau : seuls les exercices, séries, reps et repos sont repris. Les séances arrivent hors rotation : ton programme ne change pas tant que tu ne les y mets pas.')}</p>
+      <button class="primary block big" data-action="tpl-accept">${tr('Ajouter à mes séances')}</button>
+      <button class="plain block" data-action="sheet-close" style="margin-top:6px">${tr('Non merci')}</button>`;
+    showSheet();
+    return;
+  }
   const n = P.ex.length;
   $('#sheet-title').textContent = tr('Séance reçue');
   $('#sheet-body').innerHTML = `<h3 class="tpl-in-name">${esc(P.name)}</h3>
@@ -417,6 +436,7 @@ export function openTemplateInvite(P) {
 }
 export function acceptTemplate(P = UI.incomingTpl) {
   if (!P) return null;
+  if (P.program) { const all = P.tpls.map((t) => acceptTemplate(t)); UI.incomingTpl = null; return all[0] ? { ...all[0], all } : null; }
   const exercises = P.ex.map((r) => { const x = newExercise(r.name); return { ...x, sets: r.sets, min: r.min, max: r.max, reps: Math.min(r.max, Math.max(r.min, x.reps || r.min)), rest: r.rest }; });
   // même nom qu'une séance déjà là : « Full body A (2) », pour les distinguer dans la liste
   let name = P.name;
@@ -635,8 +655,19 @@ export const ACTIONS_SOCIAL = {
     const t = acceptTemplate();
     if (!t) return;
     closeSheet();
+    if (t.all) {   // programme : la liste des séances, ouverte, pour les mettre dans la rotation
+      if (!S.active) { UI.tab = 'settings'; UI.editTpl = null; UI.progOpen = true; render(true, 'fwd'); setTimeout(() => $('#view .prog-card')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 120); }
+      toast(tr('{n} séances ajoutées, hors rotation', { n: t.all.length }));
+      return;
+    }
     if (!S.active) { UI.tab = 'settings'; UI.editTpl = t.id; UI.openX = null; render(true, 'fwd'); }
     toast(tr('Séance ajoutée, hors rotation'));
+  },
+  'prog-share': () => {
+    const tpls = shareableProgram();
+    if (!tpls.length) return;
+    openShareLink({ title: tr('Partager mon programme'), url: programLink(tpls), text: tr('Mon programme sur Forme'),
+      note: tr('Le lien contient les séances de ta rotation et leurs exercices (séries, reps, repos), jamais tes charges ni ton historique.') });
   },
   'link-open': () => { const v = $('#link-in')?.value || ''; if (!v.trim()) { toast(tr('Colle d\'abord le lien reçu')); return; } handleIncoming(v); },
   'profile-card': () => shareProfile(),

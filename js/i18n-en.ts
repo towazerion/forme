@@ -625,6 +625,13 @@ export default {
   'Fichier : une copie complète (photos comprises), à garder où tu veux. Importer un fichier remplace les données, ici et sur ton compte.': 'File: a full copy (photos included), to keep wherever you like. Importing a file replaces your data, here and on your account.',
   'Fichier : une copie complète (photos comprises), à garder où tu veux. Importer un fichier remplace les données.': 'File: a full copy (photos included), to keep wherever you like. Importing a file replaces your data.',
   'Exporter': 'Export',
+  // Partager son programme (v0.10.91)
+  'Programme reçu': 'Program received',
+  'Partager mon programme': 'Share my program',
+  'Mon programme sur Forme': 'My program on Forme',
+  '{n} séances ajoutées, hors rotation': '{n} workouts added, outside the rotation',
+  'Tes charges de départ viennent de ton niveau : seuls les exercices, séries, reps et repos sont repris. Les séances arrivent hors rotation : ton programme ne change pas tant que tu ne les y mets pas.': 'Your starting loads come from your level: only the exercises, sets, reps and rest are copied. The workouts arrive outside the rotation, so your program doesn\'t change until you add them.',
+  'Le lien contient les séances de ta rotation et leurs exercices (séries, reps, repos), jamais tes charges ni ton historique.': 'The link holds the workouts in your rotation and their exercises (sets, reps, rest), never your loads or your history.',
   // Courbes lues par TalkBack (v0.10.90)
   '{t} : {v} le {d}': '{t}: {v} on {d}',
   '{t} : {a} le {d1}, {b} le {d2}': '{t}: {a} on {d1}, {b} on {d2}',

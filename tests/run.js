@@ -3459,6 +3459,25 @@ test('écran qui plante : message et sortie au lieu d\'une page vide, erreur rem
   const r = fs.readFileSync(path.join(root, 'js/render.ts'), 'utf8');
   expect([/safeView\(sessionView\)/, /safeView\(summaryView\)/, /safeView\(levelView\)/, /safeView\(\(\) => VIEWS\[UI\.tab\]\(\)\)/].map((x) => x.test(r)), [true, true, true, true]);
 });
+test('partager son programme : séances de la rotation (sans cardio), une seule fois chacune, ajoutées hors rotation (v0.10.91)', () => {
+  const mk = (id, name, rot, extra = {}) => ({ id, name, rotation: rot, exercises: [{ id: id + 'x', name: 'Squat', sets: 3, min: 6, max: 8, reps: 7, rest: 120, w: 100 }], ...extra });
+  const tpls = [mk('p1', 'A', true), mk('p2', 'B', true), mk('p3', 'C', false), mk('p4', 'Cardio', true, { cardio: { track: 'run' } })];
+  const keep = T.S.templates; T.S.templates = tpls;
+  try {
+    expect(T.shareableProgram().map((t) => t.name), ['A', 'B']);
+    const url = T.programLink();
+    expect(url.includes('100'), false);
+    const P = T.parseTemplate(T.readLink(url).data);
+    expect([P.program, P.tpls.map((t) => t.name), P.tpls[0].ex[0].sets], [true, ['A', 'B'], 3]);
+    const got = T.acceptTemplate(P);
+    expect([got.all.length, T.S.templates.length, got.all.every((t) => !t.rotation), got.all.map((t) => t.name)], [2, 6, true, ['A (2)', 'B (2)']]);
+    expect([T.parseTemplate([2, []]), T.parseTemplate([2, [['x', []]]])], [null, null]);
+    // le plus gros programme possible (7 séances × 15 exercices, noms longs) se relit
+    const big = { rotation: true, exercises: [...Array(15)].map((_, i) => ({ name: `Développé couché incliné haltères ${i}`, sets: 4, min: 8, max: 12, rest: 120 })) };
+    const bigUrl = T.programLink([...Array(7)].map((_, i) => ({ ...big, name: `Séance du jour n°${i}` })));
+    expect(T.parseTemplate(T.readLink(bigUrl).data).tpls.length, 7);
+  } finally { T.S.templates = keep; }
+});
 test('courbes : phrase lue par TalkBack (titre, première et dernière valeur, dates) (v0.10.90)', () => {
   const o = { title: 'Poids', unit: 'kg', labels: ['1/12', '8/12', '15/12'], series: [{ data: [80, 80, 80] }, { data: [null, 79.44, 78.96] }] };
   expect(T.chartLabel(o), 'Poids\u00a0: 79,4\u00a0kg le 8/12, 79\u00a0kg le 15/12');
