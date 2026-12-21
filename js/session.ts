@@ -22,6 +22,10 @@ import { bar, beep, buzz, ic, keepAwake, setModal, showSheet, stopTimer, toast }
    Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
 
 /* ---------- Séance guidée ---------- */
+
+// v0.10.72 · la charge en gros chiffres rétrécit si elle est longue (« 102.5 », « +27.5 ») au lieu de sortir de sa carte à 320 px
+// --n = largeur du nombre en chiffres (point ou virgule ≈ un demi-chiffre) ; la règle CSS .target .big-num[style] fait le calcul
+function bnFit(v: string, sign = 0) { const n = [...String(v)].reduce((a, c) => a + (/[.,\u00a0\u202f]/.test(c) ? 0.45 : 1), sign); return ` style="--n:${n.toFixed(2)}"`; }
 export function sessionView() {
   if (S.active.kind === 'cardio') return cardioView();
   const a = S.active;
@@ -89,13 +93,13 @@ export function sessionView() {
       ${it.note ? `<div class="note ex-note">${esc(tr(it.note))}</div>` : ''}
       ${mamaNote(it.name) ? `<div class="note warn ex-note mama-note">${esc(mamaNote(it.name))}</div>` : ''}
       <div class="target">
-        <div><div class="big-num">${it.sets}<small>×</small>${it.reps}</div><div class="sub">${tr('séries × reps')}${it.max > it.min ? `\u00a0· ${it.min}\u2011${it.max}` : ''}</div></div>
+        <div><div class="big-num" style="--n:${(String(it.sets).length + String(it.reps).length + 0.75).toFixed(2)};--u:0px">${it.sets}<small>×</small>${it.reps}</div><div class="sub">${tr('séries × reps')}${it.max > it.min ? `\u00a0· ${it.min}\u2011${it.max}` : ''}</div></div>
         <div>${needW
           ? `<button class="tinted" data-action="set-w" data-i="${i}">${tr('Choisir la charge')}</button><div class="sub" style="margin-top:6px">${tr('1re fois')}</div>`
-          : sug != null ? `<button class="big-num as-btn sug" data-action="set-w" data-i="${i}" aria-label="${tr('Changer la charge suggérée')}">${kg(sug)}<small>${U()}</small></button><div class="sub">${tr('suggestion · touche pour changer')}</div>`
+          : sug != null ? `<button class="big-num as-btn sug" data-action="set-w" data-i="${i}"${bnFit(kg(sug))} aria-label="${tr('Changer la charge suggérée')}">${kg(sug)}<small>${U()}</small></button><div class="sub">${tr('suggestion · touche pour changer')}</div>`
           : it.bw && !it.w ? `<div class="big-num bw-mark">${ic('user')}</div><div class="sub">${tr('poids du corps')}${/secondes/i.test(it.name) ? ` · ${tr('en secondes')}` : ''}</div>${adv && !/secondes/i.test(it.name) ? `<button class="plain mini bw-add" data-action="set-w" data-i="${i}">${ic('plus')}${tr('lest ou assistance')}</button>` : ''}`
-          : it.bw ? `<button class="big-num as-btn" data-action="set-w" data-i="${i}" aria-label="${tr('Changer le lest ou l\'assistance')}">${it.w > 0 ? '+' : '−'}${kg(Math.abs(it.w))}<small>${U()}</small></button><div class="sub">${tr(it.w > 0 ? 'lest' : 'assistance')} · ${tr('poids du corps')}</div>`
-          : `<button class="big-num as-btn" data-action="set-w" data-i="${i}" aria-label="${tr('Changer la charge')}">${kg(it.w)}<small>${U()}</small></button><div class="sub">${tr('charge')} · <button class="plain mini" data-action="plates" data-i="${i}">${tr('disques')}</button></div>`}</div>
+          : it.bw ? `<button class="big-num as-btn" data-action="set-w" data-i="${i}"${bnFit(kg(Math.abs(it.w)), 1)} aria-label="${tr('Changer le lest ou l\'assistance')}">${it.w > 0 ? '+' : '−'}${kg(Math.abs(it.w))}<small>${U()}</small></button><div class="sub">${tr(it.w > 0 ? 'lest' : 'assistance')} · ${tr('poids du corps')}</div>`
+          : `<button class="big-num as-btn" data-action="set-w" data-i="${i}"${bnFit(kg(it.w))} aria-label="${tr('Changer la charge')}">${kg(it.w)}<small>${U()}</small></button><div class="sub">${tr('charge')} · <button class="plain mini" data-action="plates" data-i="${i}">${tr('disques')}</button></div>`}</div>
       </div>
       ${vHint}
       ${!needW && it.w > 0 && bt !== 'none' && !it.outcome && platesFor(it.w, bt).rest > 0 ? (() => { const nl = nearLoads(it.w, bt); return `<div class="hint var-hint plate-miss">${ic('info')}<span class="grow">${tr('{w} : pas faisable avec tes disques.', { w: `${kg(it.w)} ${U()}` })}</span>${[nl.lo, nl.hi].filter(Boolean).map((v) => `<button class="tinted" data-action="set-w-to" data-i="${i}" data-w="${v}">${kg(v)}</button>`).join('')}</div>`; })() : ''}

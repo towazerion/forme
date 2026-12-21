@@ -3095,6 +3095,10 @@ details > summary .chev { transition: transform .3s var(--ease); }
 .step-tip { text-align: center; margin: 4px 0 14px; }
 
 /* v0.9.71 · charge suggérée (1re fois) : déjà prise, soulignée en pointillé pour inviter à l'ajuster */
+/* v0.10.72 · deux colonnes qui ne débordent jamais ; une charge longue (« 102.5 lb ») rétrécit pour tenir dans sa carte (≈ 0,58 em par chiffre, place de l'unité en rem pour suivre le texte agrandi) ; idem pour « séries × reps », sans unité */
+.target { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.target > div { container-type: inline-size; min-width: 0; }
+.target .big-num[style] { white-space: nowrap; font-size: min(3rem, calc((100cqi - var(--u, 1.125rem * 1.45)) / (var(--n) * 0.58))); }
 .big-num.as-btn.sug { color: var(--muted); text-decoration: underline dashed; text-decoration-thickness: 2px; text-underline-offset: 7px; }
 /* présentation : « Suivant » toujours visible en bas de la feuille, même quand l'étape est longue */
 .ob-card > button.primary.big { position: sticky; bottom: 0; z-index: 2; box-shadow: 0 -14px 22px -6px var(--bg, #000); }
