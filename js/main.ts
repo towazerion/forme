@@ -181,7 +181,7 @@ export function obRead(d) {
   if (has('ob-due')) d.due = has('ob-due').value;
   if (has('ob-birth')) d.birth = has('ob-birth').value;
   // v0.10.63 : poids saisi dans l'unité choisie (lb ou kg), taille en pieds + pouces ou en cm ; toujours stockés en kg et en cm
-  if (has('ob-age')) { d.age = v('ob-age'); const wv = v('ob-weight'); d.weight = d.weight != null && wv === round1(bwv(d.weight)) ? d.weight : bwk(wv); d.height = has('ob-ft') ? (v('ob-ft') != null ? Math.round(((v('ob-ft') || 0) * 12 + (v('ob-in') || 0)) * 2.54) : null) : v('ob-height'); }
+  if (has('ob-age')) { d.age = v('ob-age'); const wv = v('ob-weight'); d.weight = d.weight != null && wv === round1(bwv(d.weight)) ? d.weight : bwk(wv); d.height = has('ob-ft') ? (v('ob-ft') != null || v('ob-in') != null ? Math.round(((v('ob-ft') || 0) * 12 + (v('ob-in') || 0)) * 2.54) : null) : v('ob-height'); }
   if (d.age != null && (d.age < 12 || d.age > 99)) d.age = null;
   if (d.height != null && (d.height < 120 || d.height > 230)) d.height = null;
   if (d.weight != null && (d.weight < 30 || d.weight > 250)) d.weight = null;
@@ -860,7 +860,7 @@ export const ACTIONS = {
     document.querySelectorAll<HTMLInputElement>('.chips .chip').forEach((c) => c.classList.toggle('on', c.dataset.s === UI.mealSlot));
     const l = $('#meal-list'); if (l) { l.innerHTML = mealListHTML($('#meal-q')?.value || ''); l.scrollTop = 0; l.classList.remove('swap'); void l.offsetWidth; l.classList.add('swap'); }
   },
-  'meal-pick': (el) => openPortion({ name: el.dataset.name, kcal: +el.dataset.kcal, p: +el.dataset.p, c: el.dataset.c != null ? +el.dataset.c : undefined, f: el.dataset.f != null ? +el.dataset.f : undefined, g: +el.dataset.g || 0, unit: el.dataset.u, ...(el.dataset.q ? { q: +el.dataset.q } : {}), ...(el.dataset.m ? { mode: el.dataset.m } : {}) }),   // v0.9.90 : la quantité de la dernière fois
+  'meal-pick': (el) => openPortion({ name: el.dataset.name, kcal: +el.dataset.kcal, p: +el.dataset.p, c: el.dataset.c != null ? +el.dataset.c : undefined, f: el.dataset.f != null ? +el.dataset.f : undefined, g: +el.dataset.g || 0, unit: el.dataset.u, ...(el.dataset.q ? { q: +el.dataset.q } : {}), ...(el.dataset.m ? { mode: el.dataset.m } : {}), ...(el.dataset.pu ? { pu: 1 } : {}) }),   // v0.9.90 : la quantité de la dernière fois
   'meal-back': () => openMealSheet(),
   'meal-custom-open': () => openCustomMeal($('#meal-q')?.value.trim() || ''),
   'scan': () => openScanner(),
@@ -887,7 +887,7 @@ export const ACTIONS = {
     if (!(P.q > 0)) { toast(tr('Indique une quantité')); return; }   // v0.9.59 : eau, thé… (0 kcal) s'ajoutent quand même ; v0.10.111 : 2 g d'un aliment léger (arrondi à 0 kcal) aussi
     closeSheet();
     const extra = P.g ? { g: P.g, u: P.unit || 'g', m: P.mode } : {};
-    if (!P.id) return addMeal(P.name, P.kcal, P.p, P.q, { ...extra, c: P.c, f: P.f });
+    if (!P.id) return addMeal(P.name, P.kcal, P.p, P.q, { ...extra, c: P.c, f: P.f, ...(P.pu ? { pu: 1 } : {}) });   // v0.10.123 : protéines inconnues, toujours
     const k = P.day || fday(), m = mealsOf(k).find((x) => x.id === P.id); if (!m) return;
     const sBefore = streak().n, wasOk = foodStatus(k) === 'ok';
     const moved = P.slot != null && P.slot !== (m.slot || '') ? P.slot : null;

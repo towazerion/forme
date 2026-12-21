@@ -215,7 +215,7 @@ export function recentMeals(limit = 8) {
   for (const d of days) for (const m of S.meals[d]) {
     const k = norm(m.name), e = n.get(k) || { count: 0, score: 0, slots: new Set<any>() };
     // la quantité de la dernière fois (gramme ou portions) revient, avec ses valeurs
-    Object.assign(e, { name: m.name, kcal: m.bk ?? m.kcal, p: m.bp ?? m.p, c: m.bc, f: m.bf, g: m.g, u: m.u, q: m.q, m: m.m });
+    Object.assign(e, { name: m.name, kcal: m.bk ?? m.kcal, p: m.bp ?? m.p, c: m.bc, f: m.bf, g: m.g, u: m.u, q: m.q, m: m.m, pu: m.pu ? 1 : undefined });   // v0.10.123 : « protéines inconnues » suit
     e.count++; e.score += 1 / (1 + Math.max(0, daysBetween(d, last)) / 30); if (m.slot) e.slots.add(m.slot); n.set(k, e);
   }
   return [...n.values()].sort((a, b) => b.score - a.score).slice(0, limit);
@@ -228,9 +228,9 @@ export const slotNow = () => { const d = new Date(), h = d.getHours() + d.getMin
 
 export function mealListHTML(q = '') {
   const f = fold(q), slot = UI.mealSlot || slotNow(), code = SLOT_CODE[slot] || '';
-  const row = (x) => `<button class="food-row" data-action="meal-pick" data-name="${esc(x.n)}" data-kcal="${x.k}" data-p="${x.p}"${x.c != null ? ` data-c="${x.c}" data-f="${x.f}"` : ''}${x.g ? ` data-g="${x.g}" data-u="${x.u || 'g'}"` : ''}${x.q && x.q !== 1 ? ` data-q="${x.q}"` : ''}${x.m ? ` data-m="${x.m}"` : ''}>
+  const row = (x) => `<button class="food-row" data-action="meal-pick" data-name="${esc(x.n)}" data-kcal="${x.k}" data-p="${x.p}"${x.pu ? ' data-pu="1"' : ''}${x.c != null ? ` data-c="${x.c}" data-f="${x.f}"` : ''}${x.g ? ` data-g="${x.g}" data-u="${x.u || 'g'}"` : ''}${x.q && x.q !== 1 ? ` data-q="${x.q}"` : ''}${x.m ? ` data-m="${x.m}"` : ''}>
     <span class="grow"><b>${esc(tr(x.n))}</b><br><span class="small muted">${x.g ? `${x.g} ${x.u || 'g'} · ` : ''}${x.k} kcal · ${tr('{n} g prot.', { n: Math.round(x.p) })}</span></span>${ic('plus')}</button>`;
-  const fromMeal = (m) => ({ n: m.name, k: m.kcal, p: m.p, c: m.c, f: m.f, g: m.g, u: m.u, q: m.q, m: m.m });
+  const fromMeal = (m) => ({ n: m.name, k: m.kcal, p: m.p, c: m.c, f: m.f, g: m.g, u: m.u, q: m.q, m: m.m, pu: m.pu });
   // v0.10.44 : en anglais, le nom traduit compte aussi (« chicken » trouve « Blanc de poulet »)
   const match = (n) => !f || folded(n).includes(f) || (getLang() === 'en' && fold(tr(n)).includes(f));
   // tes repas déjà notés : ceux de ce moment de la journée d'abord

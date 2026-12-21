@@ -3422,6 +3422,17 @@ test('en ligne (v0.10.118) : jamais public sous 18 ans, déconnexion sans reste 
   expect([/cloudQueue\('leave_challenge'/.test(cl), /\.\.\.\(PUB\.extras\?\.comments \|\| \[\]\)\]\.find/.test(fl)], [true, true]);
   T.S.settings = keep; T.S.settings.profile = prof;
 });
+test('repas (v0.10.123) : un aliment aux protéines inconnues le reste quand on le reprend dans « Tes repas »', () => {
+  const keep = T.S.meals; const d = T.dk();
+  T.S.meals = { [d]: [{ id: 'z1', name: 'Gâteau maison', kcal: 300, p: 0, q: 1, pu: 1 }] };
+  const r = T.recentMeals(8).find((m) => m.name === 'Gâteau maison');
+  expect(r.pu, 1);
+  const html = T.mealListHTML('');
+  expect(/data-name="Gâteau maison"[^>]*data-pu="1"/.test(html), true);
+  const src = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8');
+  expect([/\.\.\.\(el\.dataset\.pu \? \{ pu: 1 \} : \{\}\)/.test(src), /f: P\.f, \.\.\.\(P\.pu \? \{ pu: 1 \} : \{\}\) \}\);/.test(src), /v\('ob-ft'\) != null \|\| v\('ob-in'\) != null/.test(src)], [true, true, true]);
+  T.S.meals = keep;
+});
 test('interface (v0.10.122) : un « Annuler » disparu ne sert plus, et ne sert qu\'une fois', () => {
   const src = fs.readFileSync(path.join(root, 'js/ui.ts'), 'utf8');
   expect([/b\.onclick = \(\) => \{ b\.onclick = null; b\.remove\(\);/.test(src), /querySelectorAll\('\.toast-undo'\)\.forEach\(\(x: any\) => \{ x\.onclick = null; x\.remove\(\); \}\)/.test(src), /const fromSig = sheetFrom \? focusSig\(sheetFrom\) : null;/.test(src)], [true, true, true]);
