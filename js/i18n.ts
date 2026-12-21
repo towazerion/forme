@@ -18,6 +18,11 @@ export const getLang = () => lang;
 export function setLang(l) {
   lang = l === 'en' ? 'en' : 'fr';
   try { if (typeof document !== 'undefined' && document.documentElement) document.documentElement.lang = lang; } catch (e) { /* ignoré */ }
+  // v0.10.48 · le manifest suit la langue : installée en anglais, l'app a son nom, sa description et ses raccourcis en anglais
+  try {
+    const m = typeof document !== 'undefined' && document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+    if (m) { const h = m.getAttribute('href') || '', n = h.replace(/manifest(-en)?\.webmanifest/, lang === 'en' ? 'manifest-en.webmanifest' : 'manifest.webmanifest'); if (n !== h) m.setAttribute('href', n); }
+  } catch (e) { /* ignoré */ }
   return lang;
 }
 /** Locale des dates et des nombres. */

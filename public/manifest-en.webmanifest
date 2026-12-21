@@ -1,0 +1,77 @@
+{
+  "name": "Forme: gym coach",
+  "short_name": "Forme",
+  "description": "Your gym coach: it tells you what to do, you check it off.",
+  "lang": "en",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f3f7",
+  "theme_color": "#f4f3f7",
+  "icons": [
+    {
+      "src": "icons/app-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/app-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "icons/app-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icons/app-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "id": "./",
+  "shortcuts": [
+    {
+      "name": "Start the workout",
+      "short_name": "Workout",
+      "url": "./?go=session",
+      "icons": [
+        {
+          "src": "icons/app-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Add a meal",
+      "short_name": "Meal",
+      "url": "./?go=meal",
+      "icons": [
+        {
+          "src": "icons/app-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Log my weight",
+      "short_name": "Weigh-in",
+      "url": "./?go=weigh",
+      "icons": [
+        {
+          "src": "icons/app-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ]
+}

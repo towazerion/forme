@@ -3436,6 +3436,12 @@ test('service worker : repli HTML seulement pour les pages ; manifest et textes 
 });
 
 console.log('\nLangues (v0.10.12)');
+test('manifest anglais : mêmes icônes, id et raccourcis que le français, textes en anglais (v0.10.48)', () => {
+  const fr = JSON.parse(fs.readFileSync(path.join(root, 'public/manifest.webmanifest'), 'utf8')), en = JSON.parse(fs.readFileSync(path.join(root, 'public/manifest-en.webmanifest'), 'utf8'));
+  const keep = (m) => JSON.stringify({ ...m, name: 0, description: 0, lang: 0, shortcuts: m.shortcuts.map((x) => ({ ...x, name: 0, short_name: 0 })) });
+  expect([keep(en) === keep(fr), en.lang, /[éèàç]/.test(JSON.stringify(en))], [true, 'en', false]);
+  expect(/manifest-en\.webmanifest/.test(fs.readFileSync(path.join(root, 'js/i18n.ts'), 'utf8')), true);
+});
 test('tr : français par défaut, anglais si le dictionnaire connaît le texte, variables remplacées', () => {
   try {
     expect([T.getLang(), T.tr('Démarrer'), T.tr('{n} exercices · ~{min} min', { n: 6, min: 45 })], ['fr', 'Démarrer', '6 exercices · ~45 min']);
