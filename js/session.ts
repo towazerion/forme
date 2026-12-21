@@ -41,7 +41,8 @@ export function sessionView() {
     const bt = barOf(it.name), wd = it.warmDone || 0;
     const last = lastResult(it.name);
     const lastTxt = last ? `${{ done: tr('Réussi'), easy: tr('Facile ({n} reps)', { n: last.actual }), fail: tr('Raté ({n} reps)', { n: last.actual }) }[last.outcome] || ''} : ${last.sets}×${last.reps}${last.w ? ` · ${kg(last.w)} ${U()}` : ''}` : null;
-    const dots = [...Array(it.sets)].map((_, k) => `<i class="${k < it.setsDone ? 'on' : ''} ${UI.justSet === i && k === it.setsDone - 1 ? 'just' : ''}"></i>`).join('');
+    // v0.10.128 : nombre de séries abîmé (négatif, énorme) → borné
+    const dots = [...Array(Math.max(0, Math.min(20, it.sets | 0)))].map((_, k) => `<i class="${k < it.setsDone ? 'on' : ''} ${UI.justSet === i && k === it.setsDone - 1 ? 'just' : ''}"></i>`).join('');
     const pop = UI.lastOpen !== i;
     UI.lastOpen = i;
     // v0.9.71 : 1re fois, la charge suggérée est déjà là (on la change d'un appui) ; sans suggestion, il faut la choisir

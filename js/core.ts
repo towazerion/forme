@@ -19,7 +19,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.127';
+export const APP_VERSION = '0.10.128';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -737,7 +737,7 @@ export function sanitize(d) {
   if (obj(out.settings)) {
     const st = { ...out.settings };
     for (const k of ['perWeek', 'kcal', 'protein']) if (st[k] != null && !Number.isFinite(+st[k])) delete st[k]; else if (st[k] != null) st[k] = +st[k];
-    if (st.plan != null && !Array.isArray(st.plan)) delete st.plan;
+    if (st.plan !== undefined && !Array.isArray(st.plan)) delete st.plan;   // v0.10.128 : null aussi
     out.settings = st;
   }
   for (const k of ['food', 'library', 'meals', 'activities', 'customEx']) if (d[k] != null && !obj(d[k])) delete out[k];
@@ -746,10 +746,17 @@ export function sanitize(d) {
   const dayList = (m, fix) => { const o = {}; let ch = false; for (const [k, v] of Object.entries(m)) { if (!Array.isArray(v)) { ch = true; continue; } const l = v.filter(obj).map(fix); if (l.length !== v.length || l.some((x, i) => x !== v[i])) ch = true; o[k] = l; } return ch ? o : m; };
   if (obj(out.meals)) out.meals = dayList(out.meals, (m) => (typeof m.kcal === 'number' && Number.isFinite(m.kcal) && typeof m.p === 'number' && Number.isFinite(m.p) && typeof m.name === 'string' ? m : { ...m, name: typeof m.name === 'string' ? m.name : String(m.name ?? ''), kcal: num(m.kcal), p: num(m.p) }));
   if (obj(out.activities)) out.activities = dayList(out.activities, (a) => a);
+  // v0.10.128 · cycle : symptômes d'un jour toujours une liste
+  if (obj(d.cycle) && obj(d.cycle.log) && Object.values(d.cycle.log).some((L: any) => !obj(L) || (L.sym !== undefined && !Array.isArray(L.sym)))) {
+    const log = {}; for (const [k, L] of Object.entries<any>(d.cycle.log)) if (obj(L)) log[k] = L.sym === undefined || Array.isArray(L.sym) ? L : (({ sym, ...x }) => x)(L);
+    out.cycle = { ...d.cycle, log };
+  }
   if (obj(out.social)) { const so = { ...out.social }; let ch = false; for (const k of ['friends', 'challenges']) if (so[k] != null && !(Array.isArray(so[k]) && so[k].every(obj))) { so[k] = Array.isArray(so[k]) ? so[k].filter(obj) : []; ch = true; } if (ch) out.social = so; } else if (d.social != null) delete out.social;
   if (d.measures != null) out.measures = Array.isArray(d.measures) ? d.measures.filter((m) => obj(m) && day(m.date)) : [];
   if (obj(out.settings) && Array.isArray(out.settings.plan) && !out.settings.plan.every((p) => obj(p) && day(p.date) && Number.isFinite(p.kg))) out.settings = { ...out.settings, plan: out.settings.plan.filter((p) => obj(p) && day(p.date) && Number.isFinite(+p.kg)).map((p) => (typeof p.kg === 'number' ? p : { ...p, kg: +p.kg })) };
-  if (d.active != null && !(obj(d.active) && Array.isArray(d.active.items || []))) out.active = null;
+  // v0.10.128 : séance en cours sans liste d'exercices lisible → abandonnée ; un exercice illisible part seul
+  if (d.active != null && !obj(d.active)) out.active = null;
+  else if (obj(d.active) && !(Array.isArray(d.active.items) ? d.active.items.every(obj) : d.active.kind === 'cardio' && d.active.items == null)) out.active = { ...d.active, items: Array.isArray(d.active.items) ? d.active.items.filter(obj) : [] };
   return out;
 }
 export function hydrate(d) {

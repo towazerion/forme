@@ -1,6 +1,6 @@
 import { pl, tr } from './i18n.ts';
 import { cloudUser } from './cloud.ts';
-import { $, addDays, daysBetween, dec, dk, esc, fmtDate, round1, S, save, smooth, UI } from './core.ts';
+import { $, addDays, daysBetween, dec, dk, esc, fmtDate, fromKey, round1, S, save, smooth, UI } from './core.ts';
 import { go } from './main.ts';
 import { MAMA_DANGER, POST_SYM, PREG_SYM, mamaCard, mamaEnter, mamaFoodTips, mamaOn, mamaRough, mamaSettingsHTML, mamaSyms, mamaTip, openMama, openMamaLearn } from './mama.ts';
 import { GOALS, profileOf } from './plan.ts';
@@ -82,8 +82,12 @@ export function cyc() {
   if (!S.cycle || typeof S.cycle !== 'object') S.cycle = { on: false };
   const c = S.cycle;
   if (!Array.isArray(c.periods)) c.periods = [];
-  if (!c.log || typeof c.log !== 'object') c.log = {};
+  else if (!c.periods.every((p) => p && typeof p === 'object')) c.periods = c.periods.filter((p) => p && typeof p === 'object');   // v0.10.128 : élément illisible
+  if (!c.log || typeof c.log !== 'object' || Array.isArray(c.log)) c.log = {};
   if (!CY_MODES[c.mode]) c.mode = 'natural';
+  // v0.10.128 : durées réglées hors de toute réalité (1 milliard de jours) → valeur par défaut (sinon boucle sans fin jour par jour)
+  if (c.len != null && !(Number.isFinite(c.len) && c.len >= 15 && c.len <= 90)) delete c.len;
+  if (c.plen != null && !(Number.isFinite(c.plen) && c.plen >= 1 && c.plen <= 15)) delete c.plen;
   return c;
 }
 export const cycleOn = () => !!S.cycle?.on;
@@ -97,7 +101,8 @@ export function cyPeriods() {
   return [...c.periods].filter((p) => isDayKey(p.s)).sort((a, b) => a.s.localeCompare(b.s))
     .map((p) => ({ s: p.s, e: isDayKey(p.e) && p.e >= p.s ? p.e : null, open: !p.e, end: isDayKey(p.e) && p.e >= p.s ? p.e : addDays(p.s, plen - 1) }));
 }
-export const isDayKey = (k) => typeof k === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(k);
+// v0.10.128 : « 2026-13-45 » a la bonne forme mais n'est pas une date : il faisait tourner sans fin les boucles jour par jour
+export const isDayKey = (k) => typeof k === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(k) && !Number.isNaN(fromKey(k).getTime());
 export const median = (a) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 
 /** Durées des cycles notés (entre deux débuts de règles). */
@@ -216,7 +221,7 @@ export function cycleRough(k = dk()) {
   if (mamaOn()) return mamaRough(k);
   const L = cyLogOf(k);
   if (!L) return false;
-  const sym = L.sym || [];
+  const sym = Array.isArray(L.sym) ? L.sym : [];
   return (L.en && L.en <= 2) || sym.includes('pain') || sym.filter((s) => ['cramps', 'fatigue', 'head', 'back', 'sleep'].includes(s)).length >= 2;
 }
 /** Jour avec des symptômes notés : un échec ce jour-là ne fait pas baisser la charge. */
