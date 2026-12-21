@@ -160,7 +160,7 @@ export function dataSummary() {
 export function undoImportHTML() {
   const at = cloudUser() ? 0 : beforeAt();
   if (!at) return '';
-  return `<button class="plain block with-ic" data-action="undo-import" style="margin-top:8px">${ic('history')}${tr('Revenir aux données d\'avant l\'import')}</button>
+  return `<button class="plain block with-ic" data-action="undo-import" style="margin-top:8px">${ic('undo')}${tr('Revenir aux données d\'avant l\'import')}</button>
     <p class="small muted center" style="margin:4px 0 0">${tr('Copie du {d}, gardée 14 jours.', { d: new Date(at).toLocaleDateString(LOC(), { day: 'numeric', month: 'long' }) })}</p>`;
 }
 export function dataHTML(inAccount = false) {

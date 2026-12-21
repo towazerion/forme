@@ -2939,7 +2939,7 @@ export default {
   'Carte profil': 'Profile card',
   'J\'ai un lien': 'I have a link',
   'Tu as reçu un lien ?': 'Got a link?',
-  'Un défi ou le résumé d\'un ami : colle le lien ou le code ici.': 'A challenge or a friend\'s summary: paste the link or code here.',
+  'Un défi, une séance ou le résumé d\'un ami : colle le lien ou le code ici.': 'A challenge, a workout or a friend\'s summary: paste the link or code here.',
   'Colle-le ici': 'Paste it here',
   'Ouvrir': 'Open',
   'Sur quel exercice ?': 'Which exercise?',
