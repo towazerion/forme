@@ -3515,4 +3515,7 @@ export default {
   'bras presque tendus, ramener les mains des hauteurs jusqu\'aux cuisses': 'arms almost straight, bring your hands down from overhead to your thighs',
   'bras presque tendus, descendre la charge derrière la tête, puis la ramener au-dessus de la poitrine': 'arms almost straight, lower the weight behind your head, then bring it back over your chest',
   'buste penché, coude collé au corps, tendre le bras vers l\'arrière': 'torso bent forward, elbow tucked in, straighten your arm back',
+  // Démos d'équilibre (v0.10.59)
+  'sur une jambe, genou d\'appui souple, une main près du mur, regard fixe': 'on one leg, standing knee soft, one hand near the wall, eyes fixed ahead',
+  'poser le talon juste devant les orteils, un pas après l\'autre, le long du mur': 'place your heel right in front of your toes, one step at a time, along the wall',
 };

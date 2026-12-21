@@ -17,6 +17,7 @@ const s = (o: Partial<Pose>): Pose => ({ ...STAND, ...o });
 const BENCH = '<rect x="22" y="84" width="74" height="6" rx="3" class="demo-prop"/><rect x="54" y="90" width="5" height="26" class="demo-prop"/>';
 const SEAT = '<rect x="38" y="84" width="34" height="6" rx="3" class="demo-prop"/><rect x="52" y="90" width="5" height="26" class="demo-prop"/>';
 const BARS_DIP = '<rect x="40" y="63" width="44" height="3" rx="1.5" class="demo-prop"/><rect x="80" y="66" width="3" height="50" class="demo-prop"/>';
+const WALL = '<rect x="36" y="30" width="4" height="86" rx="2" class="demo-prop"/>';
 const BAR_TOP = '<rect x="30" y="4" width="60" height="3" rx="1.5" class="demo-prop"/>';
 
 export const DEMOS: Record<string, Demo> = {
@@ -102,6 +103,13 @@ export const DEMOS: Record<string, Demo> = {
   tkick: { label: 'buste penché, coude collé au corps, tendre le bras vers l\'arrière',
     a: { h: [90, 46], n: [80, 50], p: [52, 64], k: [60, 90], f: [60, 116], e: [64, 56], w: [64, 72] },
     b: { h: [90, 46], n: [80, 50], p: [52, 64], k: [60, 90], f: [60, 116], e: [64, 56], w: [48, 61] } },
+  // v0.10.59 · équilibre : un mur à portée de main (comme la consigne), seul un léger balancement anime la silhouette.
+  balance: { label: 'sur une jambe, genou d\'appui souple, une main près du mur, regard fixe', prop: WALL,
+    a: { h: [60, 26], n: [60, 38], p: [59, 68], k: [61, 92], f: [60, 116], k2: [72, 84], f2: [68, 104], e: [52, 52], w: [44, 58] },
+    b: { h: [62, 26], n: [61, 38], p: [59, 68], k: [61, 92], f: [60, 116], k2: [72, 83], f2: [68, 103], e: [53, 52], w: [44, 57] } },
+  tandem: { label: 'poser le talon juste devant les orteils, un pas après l\'autre, le long du mur', prop: WALL,
+    a: { h: [58, 26], n: [58, 38], p: [57, 68], k: [56, 92], f: [52, 116], k2: [62, 92], f2: [64, 116], e: [50, 52], w: [44, 58] },
+    b: { h: [66, 26], n: [66, 38], p: [65, 68], k: [68, 91], f: [75, 116], k2: [64, 92], f2: [64, 116], e: [56, 52], w: [44, 58] } },
   legext: { label: 'tendre la jambe, marquer une pause en haut, redescendre lentement', prop: SEAT,
     a: { h: [48, 44], n: [48, 56], p: [48, 84], k: [72, 84], f: [72, 110], e: [52, 70], w: [60, 82] },
     b: { h: [48, 44], n: [48, 56], p: [48, 84], k: [72, 84], f: [96, 80], e: [52, 70], w: [60, 82] } },
@@ -118,7 +126,7 @@ export function demoKey(name) {
   const c = catalogOf(name);
   if (!c) return null;
   const p = c.pattern, g = c.g || '', n = String(name).toLowerCase();
-  if (p === 'balance') return null;
+  if (p === 'balance') return /talon/.test(n) ? 'tandem' : 'balance';
   if (p === 'core' && /secondes/.test(n)) return 'plank';
   if (/^pompes/.test(n) && !/piquées/.test(n)) return 'pushup';
   if (/^dips( sur banc)?$/.test(n)) return 'dips';
