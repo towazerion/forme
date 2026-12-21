@@ -3459,6 +3459,26 @@ test('écran qui plante : message et sortie au lieu d\'une page vide, erreur rem
   const r = fs.readFileSync(path.join(root, 'js/render.ts'), 'utf8');
   expect([/safeView\(sessionView\)/, /safeView\(summaryView\)/, /safeView\(levelView\)/, /safeView\(\(\) => VIEWS\[UI\.tab\]\(\)\)/].map((x) => x.test(r)), [true, true, true, true]);
 });
+test('partager une séance par lien : nom, séries, reps, repos, jamais les charges ; valeurs bornées à l\'arrivée (v0.10.86)', () => {
+  const t = { id: 'tx', name: 'Haut <b>du</b> corps', rotation: true, exercises: [{ id: 'a', name: 'Développé couché', sets: 4, min: 6, max: 8, reps: 7, rest: 150, w: 82.5, inc: 2.5, note: 'perso' }] };
+  const url = T.templateLink(t);
+  expect(url.includes('82.5') || url.includes('perso'), false);
+  const L = T.readLink(url);
+  expect(L.kind, 't');
+  const P = T.parseTemplate(L.data);
+  expect([P.name, P.ex[0].name, P.ex[0].sets, P.ex[0].min, P.ex[0].max, P.ex[0].rest], ['Haut bdu/b corps', 'Développé couché', 4, 6, 8, 150]);
+  // valeurs hostiles : bornées ou rejetées
+  const bad = T.parseTemplate([1, 'x', [['Squat', 99, 0, -5, 9999], ['', 3, 8, 10, 90], 'oups', [42, 3, 8, 10, 90]]]);
+  expect(bad.ex.map((x) => [x.name, x.sets, x.min, x.max, x.rest]), [['Squat', 10, 1, 1, 600], ['42', 3, 8, 10, 90]]);
+  expect([T.parseTemplate([1, 'x', []]), T.parseTemplate([2, 'x', [['Squat', 3, 8, 10, 90]]]), T.parseTemplate('nope')], [null, null, null]);
+  const n0 = T.S.templates.length;
+  const got = T.acceptTemplate(P);
+  try {
+    expect(T.acceptTemplate({ name: got.name, ex: P.ex }).name, `${got.name} (2)`);
+    T.S.templates.pop();
+    expect([T.S.templates.length - n0, got.rotation, got.exercises[0].sets, got.exercises[0].rest, got.exercises[0].w !== 82.5, got.exercises[0].reps >= 6 && got.exercises[0].reps <= 8], [1, false, 4, 150, true, true]);
+  } finally { T.S.templates = T.S.templates.filter((x) => x.id !== got.id); }
+});
 test('nom d\'exercice modifié en anglais : affiché traduit, gardé tel quel s\'il ne change pas, relié au catalogue (v0.10.84)', () => {
   T.S.settings.lang = 'en'; T.setLang('en');
   try {

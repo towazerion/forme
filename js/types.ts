@@ -40,6 +40,7 @@ export interface UiState {
   healthAsked?: any;
   histN?: any;
   incoming?: any;
+  incomingTpl?: any;
   justDone?: any;
   justSet?: any;
   lastFoodDay?: any;

@@ -253,6 +253,7 @@ export function editTplView(t) {
     </div>` : ''}
   </div>`; }).join('')}
   <button class="primary block big with-ic" data-action="x-add">${ic('plus')}${tr('Ajouter un exercice')}</button>
+  ${n ? `<button class="tinted block with-ic" style="margin-top:10px" data-action="tpl-share" data-id="${t.id}">${ic('share')}${tr('Partager cette séance')}</button>` : ''}
   <button class="block danger" style="margin-top:10px" data-action="t-del">${tr('Supprimer cette séance')}</button>`;
 }
 

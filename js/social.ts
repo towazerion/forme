@@ -4,7 +4,7 @@ import { avatar } from './amis.ts';
 import { openCard } from './cardsLazy.ts';
 import { cloudCache, cloudPushChallenge, cloudPut, cloudQueue, cloudState, cloudUser } from './cloud.ts';
 import { onlineClubInvite } from './clubs.ts';
-import { $, S, U, UI, addDays, daysBetween, dk, esc, exName, fmtDate, fromKey, fromKg, kg, norm, round1, save, toKg, uid } from './core.ts';
+import { $, S, U, UI, addDays, daysBetween, dk, esc, exName, fmtDate, fromKey, fromKg, kg, newExercise, norm, round1, save, toKg, uid } from './core.ts';
 import { nameOf, onlineInvite, teamTotal } from './friends.ts';
 import { friendLv, levelForFriends, lvEmblem, lvLabel } from './level.ts';
 import { go } from './main.ts';
@@ -30,7 +30,7 @@ export const appUrl = () => { try { return location.href.split('#')[0].split('?'
 export const packLink = (kind, arr) => `${appUrl()}#${kind}=${b64uEnc(JSON.stringify(arr))}`;
 /** Lit un lien ou un code reçu : { kind: 'd' (défi) | 'p' (profil), data } ou null. */
 export function readLink(text) {
-  const m = /(?:^|[#?&\s])([dp])=([A-Za-z0-9_-]{8,4000})/.exec(String(text || '').trim());
+  const m = /(?:^|[#?&\s])([dpt])=([A-Za-z0-9_-]{8,4000})/.exec(String(text || '').trim());
   if (!m) return null;
   try { const data = JSON.parse(b64uDec(m[2])); return Array.isArray(data) && (data[0] === 1 || (m[1] === 'p' && data[0] === 2)) ? { kind: m[1], data } : null; } catch (e) { return null; }   // p, version 2 : résumé avec le niveau de force (v0.9.55)
 }
@@ -385,6 +385,48 @@ export function profileSummary() {
     ws: weekStreak(), vol: round1(all.reduce((t, s) => t + sessionVolume(s), 0) / 1000), rec: all.reduce((t, s) => t + sessionRecords(s), 0), bd: earnedBadges().length, d: today, top,
     last: all.reduce((m, s) => (s.date > m ? s.date : m), '') || undefined };
 }
+/* ---------- v0.10.86 · Partager une séance par lien ----------
+   Le lien porte le nom de la séance et, pour chaque exercice, le nom, les séries, la fourchette de reps et le repos.
+   Jamais les charges, l'historique ni les notes. À l'arrivée, chaque valeur est vérifiée et bornée ; les charges
+   de départ viennent du niveau de la personne qui reçoit (newExercise), comme pour un exercice ajouté à la main. */
+export const templateLink = (t) => packLink('t', [1, cleanStr(t.name, 40), t.exercises.slice(0, 15).map((x) => [cleanStr(x.name, 60), x.sets, x.min, x.max, x.rest])]);
+export function parseTemplate(d) {
+  if (!Array.isArray(d) || d[0] !== 1 || !Array.isArray(d[2])) return null;
+  const int = (v, a, b) => { const n = cleanNum(v, a, b); return n == null ? null : Math.round(n); };
+  const ex = d[2].slice(0, 15).map((r) => {
+    if (!Array.isArray(r)) return null;
+    const name = cleanStr(r[0], 60);
+    if (!name) return null;
+    const min = int(r[2], 1, 50) ?? 8, max = Math.max(min, int(r[3], 1, 50) ?? min);
+    return { name, sets: int(r[1], 1, 10) ?? 3, min, max, rest: int(r[4], 0, 600) ?? 90 };
+  }).filter(Boolean);
+  return ex.length ? { name: cleanStr(d[1], 40) || tr('Séance reçue'), ex } : null;
+}
+/** Feuille « Séance reçue » : aperçu, puis « Ajouter à mes séances » (hors rotation : le programme ne change pas). */
+export function openTemplateInvite(P) {
+  UI.incomingTpl = P;
+  const n = P.ex.length;
+  $('#sheet-title').textContent = tr('Séance reçue');
+  $('#sheet-body').innerHTML = `<h3 class="tpl-in-name">${esc(P.name)}</h3>
+    <p class="small muted tpl-in-count">${tr(pl(n) ? '{n} exercices' : '{n} exercice', { n })}</p>
+    <ul class="tpl-in-list">${P.ex.map((x) => `<li><b>${esc(tr(x.name))}</b><span class="small muted">${x.sets} × ${x.min === x.max ? x.min : `${x.min}–${x.max}`} · ${tr('repos {s} s', { s: x.rest })}</span></li>`).join('')}</ul>
+    <p class="small muted" style="margin:12px 0 14px">${tr('Tes charges de départ viennent de ton niveau : seuls les exercices, séries, reps et repos sont repris. La séance arrive hors rotation, ton programme ne change pas.')}</p>
+    <button class="primary block big" data-action="tpl-accept">${tr('Ajouter à mes séances')}</button>
+    <button class="plain block" data-action="sheet-close" style="margin-top:6px">${tr('Non merci')}</button>`;
+  showSheet();
+}
+export function acceptTemplate(P = UI.incomingTpl) {
+  if (!P) return null;
+  const exercises = P.ex.map((r) => { const x = newExercise(r.name); return { ...x, sets: r.sets, min: r.min, max: r.max, reps: Math.min(r.max, Math.max(r.min, x.reps || r.min)), rest: r.rest }; });
+  // même nom qu'une séance déjà là : « Full body A (2) », pour les distinguer dans la liste
+  let name = P.name;
+  for (let i = 2; S.templates.some((x) => x.name === name); i++) name = `${P.name.slice(0, 34)} (${i})`;
+  const t = { id: uid(), name, rotation: false, exercises };
+  S.templates.push(t);
+  UI.incomingTpl = null;
+  save();
+  return t;
+}
 export const profileLink = (p = profileSummary()) => packLink('p', [2, p.pid, p.n, p.lv ?? -1, p.total, p.m28, p.ws, p.vol, p.rec, p.bd, p.d, p.top]);
 export function parseProfile(d) {
   const [ver, pid, n, lv, total, m28, ws, vol, rec, bd, day, top] = d;
@@ -444,6 +486,12 @@ export function handleIncoming(text, quiet = false) {
   if (club) { onlineClubInvite(club[1], club[2]); return true; }   // invitation dans un club (js/clubs.ts)
   const L = readLink(text);
   if (!L) { if (!quiet) toast(tr('Lien non reconnu')); return false; }
+  if (L.kind === 't') {
+    const P = parseTemplate(L.data);
+    if (!P) { toast(tr('Séance illisible')); return false; }
+    openTemplateInvite(P);
+    return true;
+  }
   const o = social();
   if (L.kind === 'd') {
     const P = parseChallenge(L.data);
@@ -479,7 +527,7 @@ export function handleIncoming(text, quiet = false) {
 export function incomingFromUrl() {
   let h = '';
   try { h = location.hash || ''; } catch (e) { return; }
-  if (!/^#[dpfc]=/.test(h)) return;
+  if (!/^#[dpfct]=/.test(h)) return;   // t = séance partagée (v0.10.86)
   try { history.replaceState(null, '', appUrl()); } catch (e) { /* ignoré */ }
   if (!S.onboarded) { UI.pendingLink = h; return; }   // d'abord la présentation ; le lien est repris juste après
   handleIncoming(h, true);
@@ -577,6 +625,19 @@ export const ACTIONS_SOCIAL = {
   'friend-del': (el) => { const o = social(); o.friends = o.friends.filter((f) => f.pid !== el.dataset.id); save(); closeSheet(); render(); toast(tr('Ami retiré')); },
   'link-share': async () => { const L = UI.shareLink; if (!L) return; try { await navigator.share({ text: L.text, url: L.url }); } catch (e) { /* partage annulé */ } },
   'link-copy': () => copyLink(),
+  'tpl-share': (el) => {
+    const t = S.templates.find((x) => x.id === el.dataset.id);
+    if (!t || !t.exercises?.length) return;
+    openShareLink({ title: tr('Partager cette séance'), url: templateLink(t), text: tr('Ma séance « {n} » sur Forme', { n: t.name }),
+      note: tr('Le lien contient le nom de la séance et ses exercices (séries, reps, repos), jamais tes charges ni ton historique.') });
+  },
+  'tpl-accept': () => {
+    const t = acceptTemplate();
+    if (!t) return;
+    closeSheet();
+    if (!S.active) { UI.tab = 'settings'; UI.editTpl = t.id; UI.openX = null; render(true, 'fwd'); }
+    toast(tr('Séance ajoutée, hors rotation'));
+  },
   'link-open': () => { const v = $('#link-in')?.value || ''; if (!v.trim()) { toast(tr('Colle d\'abord le lien reçu')); return; } handleIncoming(v); },
   'profile-card': () => shareProfile(),
   'month-card': () => {

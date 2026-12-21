@@ -3491,3 +3491,8 @@ body.kb .sheet-panel { max-height: calc(100dvh - var(--kb, 0px) - 24px); padding
 /* v0.10.85 · allure du bilan cardio (« 17:23 /mi ») sur une ligne, même à 320 px */
 .stat .pace { font-style: normal; white-space: nowrap; }
 @media (max-width: 359px) { .sum-stats .stat { padding-left: 4px; padding-right: 4px; } .sum-stats .stat .pace { font-size: 0.6875rem; letter-spacing: -.01em; } }
+/* v0.10.86 · séance reçue par lien */
+.tpl-in-name { margin: 2px 0 2px; font-size: 1.25rem; text-align: center; }
+.tpl-in-count { margin: 0 0 10px; text-align: center; }
+.tpl-in-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.tpl-in-list li { display: flex; flex-direction: column; gap: 1px; padding: 10px 12px; border-radius: 14px; background: var(--fill-2); }
