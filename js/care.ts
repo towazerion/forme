@@ -211,7 +211,7 @@ export const ACTIONS_CARE = {
     const c = care(), z = UI.care.z, today = dk();
     c.zones = c.zones.filter((x) => x.z !== z && (!x.e || x.e >= today));
     c.zones.push({ z, s: today, e: UI.care.len ? addDays(today, UI.care.len - 1) : null });
-    save(); buzz(10); closeSheet(); render(); toast(`On ménage ${ZONES[z].de}`);
+    save(); buzz(10); closeSheet(); render(); toast(tr('On ménage {z}', { z: tr(ZONES[z].de) }));
   },
   'care-end': (el) => {
     const c = care(), z = el.dataset.z, today = dk();

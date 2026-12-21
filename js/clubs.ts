@@ -6,7 +6,7 @@ import { agoTxt, busy, isFriendCode, nameOf, onlineSync, openSignIn } from './fr
 import { go } from './main.ts';
 import { countedActDays } from './rank.ts';
 import { render } from './render.ts';
-import { appUrl, chGoal, chVal, challengeTitle, challengeValue, feedNums, monthSpan, myName, openShareLink, pickChallenge, social } from './social.ts';
+import { appUrl, chGoal, chName, chTitleTr, chVal, challengeValue, feedNums, monthSpan, myName, openShareLink, pickChallenge, social } from './social.ts';
 import { buzz, closeSheet, ic, openChoices, showSheet, toast } from './ui.ts';
 /* Forme · clubs.ts : les clubs privés, sur invitation (onglet Amis › Clubs).
    · Un club = ta bande (la salle, les collègues, la famille) : 30 membres au plus, 5 clubs par personne.
@@ -189,7 +189,7 @@ export function clubPageHTML(id, c = cloudCache()) {
   const { x, local } = k, n = 10, full = k.v > 0 ? Math.max(1, Math.round(k.pct * n)) : 0;   // une case dès la 1re séance
   const right = k.won ? tr('réussi, bravo à vous tous') : !local ? tr('tu ne participes pas') : k.soon ? tr('commence le {d}', { d: fmtDate(x.s, { day: 'numeric', month: 'long' }) }) : tr('tu en as fait {v}', { v: chVal(x, k.mine) });
   return `<div class="card cl-ch" style="${col}">
-      <button class="cl-top plain-row" ${local ? `data-action="ch-open" data-id="${esc(x.id)}"` : 'disabled'}><span class="cl-ico" aria-hidden="true">${ic(k.won ? 'check' : 'flag')}</span><span class="grow"><b>${esc(x.n)}</b><small>${tr('lancé par {x}', { x: esc(x.owner === cloudUser()?.id ? tr('toi') : nameOf(x.owner, c)) })} · ${k.left === 0 ? tr('dernier jour') : tr('jusqu\'au {d}', { d: fmtDate(x.e, { day: 'numeric', month: 'short' }) })}</small></span>${local ? ic('chevR', 'chev') : ''}</button>
+      <button class="cl-top plain-row" ${local ? `data-action="ch-open" data-id="${esc(x.id)}"` : 'disabled'}><span class="cl-ico" aria-hidden="true">${ic(k.won ? 'check' : 'flag')}</span><span class="grow"><b>${esc(chName(x))}</b><small>${tr('lancé par {x}', { x: esc(x.owner === cloudUser()?.id ? tr('toi') : nameOf(x.owner, c)) })} · ${k.left === 0 ? tr('dernier jour') : tr('jusqu\'au {d}', { d: fmtDate(x.e, { day: 'numeric', month: 'short' }) })}</small></span>${local ? ic('chevR', 'chev') : ''}</button>
       <div class="cl-gauge" role="img" aria-label="${tr('{a} sur {b}', { a: chVal(x, k.v), b: chGoal(x) })}">${[...Array(n)].map((_, i) => `<i class="${i < full ? 'f' : ''}"></i>`).join('')}</div>
       <div class="cl-line"><span><b>${chVal(x, k.v)}/${chGoal(x)}</b></span><span>${right}</span></div>
       ${local ? '' : `<button class="primary block" data-action="fr-join" data-id="${esc(x.id)}">${tr('Participer')}</button>`}
@@ -273,8 +273,8 @@ export const ACTIONS_CLUBS = {
     const g = clubOf(el.dataset.id); if (!g) return;
     const ms = clubMembers(g), k = clubChallengeGoals(clubWeek(ms), ms.length);
     openChoices(tr('Défi du club'), [
-      { action: 'club-ch-pick', data: { id: g.id, t: 's', g: k.s1, s: k.s, e: k.e }, html: `<b>${tr('{x} à vous tous', { x: challengeTitle('s', k.s1, k.s, k.e) })}</b><span class="small muted">${tr('Chaque séance de chacun compte (une par jour et par personne)')}</span>` },
-      { action: 'club-ch-pick', data: { id: g.id, t: 'c', g: k.c1, s: k.s, e: k.e }, html: `<b>${tr('{x} à vous tous', { x: challengeTitle('c', k.c1, k.s, k.e) })}</b><span class="small muted">${tr('Séances cardio et sports notés, additionnés')}</span>` },
+      { action: 'club-ch-pick', data: { id: g.id, t: 's', g: k.s1, s: k.s, e: k.e }, html: `<b>${tr('{x} à vous tous', { x: chTitleTr('s', k.s1, k.s, k.e) })}</b><span class="small muted">${tr('Chaque séance de chacun compte (une par jour et par personne)')}</span>` },
+      { action: 'club-ch-pick', data: { id: g.id, t: 'c', g: k.c1, s: k.s, e: k.e }, html: `<b>${tr('{x} à vous tous', { x: chTitleTr('c', k.c1, k.s, k.e) })}</b><span class="small muted">${tr('Séances cardio et sports notés, additionnés')}</span>` },
     ]);
   },
   'club-ch-pick': (el) => { const d = el.dataset; pickChallenge(d.t, +d.g, d.s, d.e, '', true, d.id); },

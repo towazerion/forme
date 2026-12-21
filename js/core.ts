@@ -2,7 +2,7 @@ import { tplReady } from './cardio.ts';
 import { cycleRedFlag, cycleWater } from './cycle.ts';
 import { mamaKcal, pregGain } from './mama.ts';
 import { advisedNutrition, cueOf, profileOf } from './plan.ts';
-import { LOC, getLang, tr } from './i18n.ts';
+import { LOC, getLang, nf, pl, tr } from './i18n.ts';
 import { roundTo } from './session.ts';
 import { backupSoon } from './sync.ts';
 import { IC, ic, showSheet, toast } from './ui.ts';
@@ -19,7 +19,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.34';
+export const APP_VERSION = '0.10.35';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -485,41 +485,41 @@ export function newExercise(name) {
 export function exListHTML(q = '') {
   const f = fold(q), inTpl = new Set<any>(((UI.pickFor === 'session' ? S.active?.items : tplById(UI.editTpl)?.exercises) || []).map((x) => norm(x.name)));
   const out = Object.entries<any>(CATALOG).map(([g, list]) => {
-    const rows = list.filter(([n]) => !f || fold(n).includes(f) || fold(g).includes(f));
+    const rows = list.filter(([n]) => !f || fold(n).includes(f) || fold(g).includes(f) || fold(tr(n)).includes(f) || fold(tr(g)).includes(f));   // recherche aussi en anglais
     if (!rows.length) return '';
-    return `<div class="ex-group"><div class="ex-group-head">${muscleBadge(g, 26)}<b>${g}</b></div>
+    return `<div class="ex-group"><div class="ex-group-head">${muscleBadge(g, 26)}<b>${tr(g)}</b></div>
       ${rows.map(([n]) => { const has = inTpl.has(norm(n)), st = exerciseSetup(n);
-        return `<button class="food-row ${has ? 'has' : ''}" data-action="x-pick" data-name="${esc(n)}"><span class="grow"><b>${esc(n)}</b><br>
-          <span class="small muted">${has ? 'déjà dans la séance' : `${st.min}-${st.max} reps${st.w ? ` · ${kg(st.w)} ${U()}` : ''}`}</span></span>${ic(has ? 'check' : 'plus')}</button>`; }).join('')}</div>`;
+        return `<button class="food-row ${has ? 'has' : ''}" data-action="x-pick" data-name="${esc(n)}"><span class="grow"><b>${esc(tr(n))}</b><br>
+          <span class="small muted">${has ? tr('déjà dans la séance') : `${st.min}-${st.max} reps${st.w ? ` · ${kg(st.w)} ${U()}` : ''}`}</span></span>${ic(has ? 'check' : 'plus')}</button>`; }).join('')}</div>`;
   }).join('');
-  return out || '<p class="empty">Aucun exercice trouvé.</p>';
+  return out || `<p class="empty">${tr('Aucun exercice trouvé.')}</p>`;
 }
 export function openExPicker() {
-  $('#sheet-title').textContent = 'Ajouter un exercice';
+  $('#sheet-title').textContent = tr('Ajouter un exercice');
   $('#sheet-body').innerHTML = `
-    <input id="ex-q" type="search" placeholder="Rechercher (presse, curl, dos…)" autocomplete="off" style="margin-top:10px">
+    <input id="ex-q" type="search" placeholder="${tr('Rechercher (presse, curl, dos…)')}" autocomplete="off" style="margin-top:10px">
     <div id="ex-list" class="food-list tall">${exListHTML()}</div>
-    <button class="block" data-action="cx-open" style="margin-top:10px">Exercice perso</button>
-    <button class="plain block" data-action="sheet-close" style="margin-top:6px">Fermer</button>`;
+    <button class="block" data-action="cx-open" style="margin-top:10px">${tr('Exercice perso')}</button>
+    <button class="plain block" data-action="sheet-close" style="margin-top:6px">${tr('Fermer')}</button>`;
   showSheet();
 }
 
 /** v0.9.71 · fiche « exercice perso » : nom, muscle, matériel, type ; il compte alors partout (séries par muscle, récupération, blessure). */
 export function openCustomEx() {
   const c = UI.cx = UI.cx || { name: '', g: 'Pectoraux', equip: 'm', kind: 'comp' };
-  const chip = (k, v, label) => `<button class="chip ${c[k] === v ? 'on' : ''}" data-action="cx-set" data-k="${k}" data-v="${esc(v)}">${esc(label)}</button>`;
-  $('#sheet-title').textContent = 'Exercice perso';
+  const chip = (k, v, label) => `<button class="chip ${c[k] === v ? 'on' : ''}" data-action="cx-set" data-k="${k}" data-v="${esc(v)}">${esc(tr(label))}</button>`;
+  $('#sheet-title').textContent = tr('Exercice perso');
   $('#sheet-body').innerHTML = `
-    <label class="ob-lab" for="cx-name">Nom</label>
-    <input id="cx-name" type="text" maxlength="60" placeholder="Ex. : Presse à cuisses inclinée" value="${esc(c.name)}" autocomplete="off">
-    <div class="ob-lab" style="margin-top:12px">Muscle principal</div>
+    <label class="ob-lab" for="cx-name">${tr('Nom')}</label>
+    <input id="cx-name" type="text" maxlength="60" placeholder="${tr('Ex. : Presse à cuisses inclinée')}" value="${esc(c.name)}" autocomplete="off">
+    <div class="ob-lab" style="margin-top:12px">${tr('Muscle principal')}</div>
     <div class="chips">${Object.keys(CATALOG).map((g) => chip('g', g, g)).join('')}</div>
-    <div class="ob-lab" style="margin-top:12px">Matériel</div>
+    <div class="ob-lab" style="margin-top:12px">${tr('Matériel')}</div>
     <div class="chips">${Object.entries(CUSTOM_EQUIP).map(([k, l]) => chip('equip', k, l)).join('')}</div>
-    ${CUSTOM_PATTERN[c.g] ? `<div class="ob-lab" style="margin-top:12px">Type</div>
+    ${CUSTOM_PATTERN[c.g] ? `<div class="ob-lab" style="margin-top:12px">${tr('Type')}</div>
     <div class="chips">${chip('kind', 'comp', 'Plusieurs articulations (développé, rowing, squat…)')}${chip('kind', 'iso', 'Une seule (curl, extension…)')}</div>` : ''}
-    <button class="primary block" data-action="cx-save" style="margin-top:16px">Ajouter</button>
-    <button class="plain block" data-action="sheet-close" style="margin-top:6px">Annuler</button>`;
+    <button class="primary block" data-action="cx-save" style="margin-top:16px">${tr('Ajouter')}</button>
+    <button class="plain block" data-action="sheet-close" style="margin-top:6px">${tr('Annuler')}</button>`;
   showSheet();
 }
 /** Enregistre la fiche ; rend le nom de l'exercice, ou null si le nom manque. */
@@ -773,7 +773,7 @@ function writeNow() {
     SAVE_STATS.bytes = json.length;
     if (json.length > STORE_WARN && localStorage.getItem(KEY + '.warn') !== dk() && typeof toast === 'function') {
       localStorage.setItem(KEY + '.warn', dk());
-      toast('Mémoire du téléphone presque pleine pour Forme : exporte une sauvegarde dans Profil');
+      toast(tr('Mémoire du téléphone presque pleine pour Forme : exporte une sauvegarde dans Profil'));
     }
     try { localStorage.setItem(KEY, json); }
     catch (e) { for (const k of [BAK, KEY + '.avant', KEY + '.corrupt']) localStorage.removeItem(k); localStorage.setItem(KEY, json); }   // place libérée, un essai de plus
@@ -784,7 +784,7 @@ function writeNow() {
     }
   } catch (e) {
     // mémoire du navigateur pleine : on prévient au lieu de perdre la saisie en silence
-    if (typeof toast === 'function') toast('Mémoire pleine : exporte une sauvegarde dans Profil › Réglages › Données');
+    if (typeof toast === 'function') toast(tr('Mémoire pleine : exporte une sauvegarde dans Profil › Réglages › Données'));
   } finally {
     if (typeof backupSoon === 'function') backupSoon();   // sauvegarde en ligne, si un compte est connecté (sync.ts)
   }
@@ -881,40 +881,40 @@ export function nearLoads(total, type) {
   }
   return { lo, hi };
 }
-export const plateTxt = (w, type) => { const P = platesFor(w, type); return P.empty ? 'barre seule' : P.list.map(kgP).join(' + ') || '–'; };
+export const plateTxt = (w, type) => { const P = platesFor(w, type); return P.empty ? tr('barre seule') : P.list.map(kgP).join(' + ') || '–'; };
 export function platesHTML(w, type, big = false) {
   const P = platesFor(w, type);
   const discs = P.list.map((p) => `<i class="disc ${discCls(p)}" title="${kgP(p)} ${U()}"><b>${kgP(p)}</b></i>`).join('');
   const near = P.rest > 0 ? nearLoads(w, type) : null;
   return `<div class="plates ${big ? 'big' : ''}">
-    <div class="plate-bar">${P.bar ? '<span class="bar-end"></span>' : ''}${discs || '<span class="small muted">barre seule</span>'}</div>
-    <span class="small muted">${P.empty ? '' : `<b class="plate-txt">${P.list.map(kgP).join(' + ')}</b> par côté`}${P.bar ? ` · ${BARS[type].label.toLowerCase()} ${kgP(P.bar)} ${U()}` : ''}${P.rest > 0 ? ` · manque ${kg(P.rest * 2)} ${U()}` : ''}</span>
-    ${near && (near.lo || near.hi) ? `<span class="small plate-near">Avec tes disques : ${[near.lo, near.hi].filter(Boolean).map((v) => `<b>${kg(v)} ${U()}</b>`).join(' ou ')}</span>` : ''}</div>`;
+    <div class="plate-bar">${P.bar ? '<span class="bar-end"></span>' : ''}${discs || `<span class="small muted">${tr('barre seule')}</span>`}</div>
+    <span class="small muted">${P.empty ? '' : tr('{x} par côté', { x: `<b class="plate-txt">${P.list.map(kgP).join(' + ')}</b>` })}${P.bar ? ` · ${tr(BARS[type].label).toLowerCase()} ${kgP(P.bar)} ${U()}` : ''}${P.rest > 0 ? ` · ${tr('manque {w}', { w: `${kg(P.rest * 2)} ${U()}` })}` : ''}</span>
+    ${near && (near.lo || near.hi) ? `<span class="small plate-near">${tr('Avec tes disques : {x}', { x: [near.lo, near.hi].filter(Boolean).map((v) => `<b>${kg(v)} ${U()}</b>`).join(` ${tr('ou')} `) })}</span>` : ''}</div>`;
 }
 export function openPlates(i) {
   const it = S.active.items[i], cur = barOf(it.name);
-  $('#sheet-title').textContent = 'Disques';
+  $('#sheet-title').textContent = tr('Disques');
   UI.gearI = i;
-  $('#sheet-body').innerHTML = `<p class="small muted center" style="margin-top:4px">${esc(it.name)} · ${kg(it.w)} ${U()}</p>
+  $('#sheet-body').innerHTML = `<p class="small muted center" style="margin-top:4px">${esc(tr(it.name))} · ${kg(it.w)} ${U()}</p>
     ${cur !== 'none' && it.w ? platesHTML(it.w, cur, true) : ''}
-    <div class="section-label">Avec quoi tu charges ?</div>
-    ${Object.entries<any>(BARS).map(([k, b]) => `<button class="block choice ${k === cur ? 'on' : ''}" data-action="plate-type" data-i="${i}" data-t="${k}"><b>${b.label}</b><span class="small muted">${k === 'bar' || k === 'ez' ? `barre de ${kgP(barW(k))} ${U()}` : b.sub}</span></button>`).join('')}
+    <div class="section-label">${tr('Avec quoi tu charges ?')}</div>
+    ${Object.entries<any>(BARS).map(([k, b]) => `<button class="block choice ${k === cur ? 'on' : ''}" data-action="plate-type" data-i="${i}" data-t="${k}"><b>${tr(b.label)}</b><span class="small muted">${k === 'bar' || k === 'ez' ? tr('barre de {w}', { w: `${kgP(barW(k))} ${U()}` }) : tr(b.sub)}</span></button>`).join('')}
     ${cur !== 'none' ? gearHTML() : ''}
-    <button class="plain block" data-action="sheet-close" style="margin-top:8px">Fermer</button>`;
+    <button class="plain block" data-action="sheet-close" style="margin-top:8px">${tr('Fermer')}</button>`;
   showSheet();
 }
 /** Mes disques et ma barre (v0.9.43) : depuis la feuille Disques d'un exercice, ou Profil › Réglages › Général. */
 export function gearHTML() {
   const have = new Set(platesList()), all = U() === 'lb' ? PLATES_LB : PLATES, bar = barW('bar'), db = dbGear();
-  return `<div class="section-label">Les disques que j'ai <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:500">· touche ceux que tu n'as pas</span></div>
+  return `<div class="section-label">${tr('Les disques que j\'ai')} <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:500">· ${tr('touche ceux que tu n\'as pas')}</span></div>
     <div class="gear-plates">${all.map((p) => `<button class="disc-chip ${have.has(p) ? 'on' : ''}" data-action="gear-plate" data-p="${p}" aria-pressed="${have.has(p)}"><i class="disc ${discCls(p)}"></i><b>${kgP(p)}</b></button>`).join('')}</div>
-    <div class="section-label">Ma barre olympique</div>
+    <div class="section-label">${tr('Ma barre olympique')}</div>
     <div class="seg gear-bar">${BAR_CHOICES[U()].map((b) => `<button class="${bar === b ? 'on' : ''}" data-action="gear-bar" data-b="${b}">${b} ${U()}</button>`).join('')}</div>
-    <p class="small muted" style="margin-top:6px">L'app te dit quoi mettre de chaque côté avec tes disques, et propose la charge faisable la plus proche quand il manque un disque.</p>
-    <div class="section-label">Mes haltères</div>
-    <div class="seg gear-db">${[['all', 'Tous'], ...DB_STEPS[U()].map((s) => [String(s), `tous les ${kgP(s)} ${U()}`])].map(([v, l]) => `<button class="${String(db?.step ?? 'all') === v ? 'on' : ''}" data-action="gear-db" data-k="step" data-v="${v}">${l}</button>`).join('')}</div>
+    <p class="small muted" style="margin-top:6px">${tr('L\'app te dit quoi mettre de chaque côté avec tes disques, et propose la charge faisable la plus proche quand il manque un disque.')}</p>
+    <div class="section-label">${tr('Mes haltères')}</div>
+    <div class="seg gear-db">${[['all', tr('Tous')], ...DB_STEPS[U()].map((s) => [String(s), tr('tous les {w}', { w: `${kgP(s)} ${U()}` })])].map(([v, l]) => `<button class="${String(db?.step ?? 'all') === v ? 'on' : ''}" data-action="gear-db" data-k="step" data-v="${v}">${l}</button>`).join('')}</div>
     ${db ? `<div class="seg gear-db" style="margin-top:6px">${DB_MAX[U()].map((m) => `<button class="${db.max === m ? 'on' : ''}" data-action="gear-db" data-k="max" data-v="${m}">${m} ${U()} max</button>`).join('')}</div>` : ''}
-    <p class="small muted" style="margin-top:6px">${db ? `Paires de ${kgP(db.step)} à ${db.max} ${U()} : l'app propose la paire la plus proche quand la charge prévue n'existe pas.` : 'Salle bien équipée : toutes les charges sont possibles.'}</p>`;
+    <p class="small muted" style="margin-top:6px">${db ? tr('Paires de {a} à {b} : l\'app propose la paire la plus proche quand la charge prévue n\'existe pas.', { a: kgP(db.step), b: `${db.max} ${U()}` }) : tr('Salle bien équipée : toutes les charges sont possibles.')}</p>`;
 }
 /** v0.9.71 · inventaire d'haltères : écart entre deux paires et la plus lourde (null = salle complète). */
 export const DB_STEPS = { kg: [1, 2, 2.5], lb: [2.5, 5] };
@@ -931,8 +931,8 @@ export function nearDumbbells(w) {
 }
 export function openGear() {
   UI.gearI = null;
-  $('#sheet-title').textContent = 'Mes disques';
-  $('#sheet-body').innerHTML = `${gearHTML()}<button class="plain block" data-action="sheet-close" style="margin-top:8px">Fermer</button>`;
+  $('#sheet-title').textContent = tr('Mes disques');
+  $('#sheet-body').innerHTML = `${gearHTML()}<button class="plain block" data-action="sheet-close" style="margin-top:8px">${tr('Fermer')}</button>`;
   showSheet();
 }
 /** Change l'unité des charges : programme, historique, séance en cours et paliers convertis une fois. */
@@ -1070,48 +1070,48 @@ export function foodWeek(k = dk()) {
  */
 export function nutritionAdvice(base = nutritionAdviceBase) {
   // cycle (js/cycle.ts) : plus de règles depuis 3 mois = jamais de déficit proposé ; rétention d'eau = on ne juge pas la balance
-  if (typeof cycleRedFlag === 'function' && cycleRedFlag()) return { tone: 'warn', text: 'Pas de règles depuis plus de 3 mois : parles-en à un médecin. Manger trop peu pour ce que l\'on dépense est une cause fréquente chez les sportives. Forme ne te proposera pas de baisser tes calories.', action: 'cycle-open', label: 'Voir mon cycle' };
+  if (typeof cycleRedFlag === 'function' && cycleRedFlag()) return { tone: 'warn', text: tr('Pas de règles depuis plus de 3 mois : parles-en à un médecin. Manger trop peu pour ce que l\'on dépense est une cause fréquente chez les sportives. Forme ne te proposera pas de baisser tes calories.'), action: 'cycle-open', label: tr('Voir mon cycle') };
   // grossesse, début du post-partum, allaitement : calories fixées par js/mama.ts, pas de conseil fondé sur la balance
   if (typeof mamaKcal === 'function' && mamaKcal(dk()) != null) {
     const g = pregGain();
-    if (g && g.gained > g.hi + 1) return { tone: 'info', text: `Ta prise de poids (${bwN(g.gained)} ${BU()}) est au-dessus du repère à ce terme (${bwN(g.lo)} à ${bwN(g.hi)} ${BU()}). Parles-en à ta sage-femme : pas de régime pendant la grossesse.` };
-    if (g && g.gained < g.lo - 1) return { tone: 'info', text: `Ta prise de poids (${bwN(g.gained)} ${BU()}) est sous le repère à ce terme (${bwN(g.lo)} à ${bwN(g.hi)} ${BU()}). Parles-en à ta sage-femme, et vérifie que tu manges assez pour ton activité.` };
+    if (g && g.gained > g.hi + 1) return { tone: 'info', text: tr('Ta prise de poids ({g}) est au-dessus du repère à ce terme ({lo} à {hi}). Parles-en à ta sage-femme : pas de régime pendant la grossesse.', { g: `${bwN(g.gained)} ${BU()}`, lo: bwN(g.lo), hi: `${bwN(g.hi)} ${BU()}` }) };
+    if (g && g.gained < g.lo - 1) return { tone: 'info', text: tr('Ta prise de poids ({g}) est sous le repère à ce terme ({lo} à {hi}). Parles-en à ta sage-femme, et vérifie que tu manges assez pour ton activité.', { g: `${bwN(g.gained)} ${BU()}`, lo: bwN(g.lo), hi: `${bwN(g.hi)} ${BU()}` }) };
     return null;
   }
   const adv: any = base();
-  if (adv?.action === 'kcal-down' && typeof cycleWater === 'function' && cycleWater()) return { tone: 'info', text: 'Ton poids monte, mais tu es dans les jours de rétention d\'eau (avant et au début des règles) : ce n\'est pas du gras. On refait le point après tes règles.' };
+  if (adv?.action === 'kcal-down' && typeof cycleWater === 'function' && cycleWater()) return { tone: 'info', text: tr('Ton poids monte, mais tu es dans les jours de rétention d\'eau (avant et au début des règles) : ce n\'est pas du gras. On refait le point après tes règles.') };
   return adv;
 }
 export function nutritionAdviceBase() {
-  const K = (n) => n.toLocaleString('fr-FR');   // v0.10.8 : 1 950 kcal, comme ailleurs
+  const K = (n) => nf(n);   // v0.10.8 : 1 950 kcal, comme ailleurs (1,950 en anglais)
   const W = weightStatus(), F = foodWeek(), st = S.settings;
   // v0.9.90 · objectif de poids atteint, ou plan terminé : on ne continue pas le déficit (ou le surplus) indéfiniment
   if (W.dir !== 0 && W.now != null && W.final && !(typeof mamaKcal === 'function' && mamaKcal() != null)) {
     const reached = W.dir < 0 ? W.now <= W.final.kg + 0.2 : W.now >= W.final.kg - 0.2, over = W.final.date < dk();
-    if (reached || over) return { goal: reached ? 'reached' : 'over', kg: W.final.kg, early: reached ? daysBetween(dk(), W.final.date) : 0, tone: reached ? 'good' : 'info', text: reached ? `Objectif atteint : ${String(W.final.kg).replace('.', ',')} kg ! Passe en maintien pour garder ce résultat, ou fixe-toi un nouvel objectif dans Profil.` : 'Ton plan de poids est terminé. Passe en maintien, ou fixe-toi un nouvel objectif dans Profil.', action: 'goal-set', label: 'Passer en maintien', g: 'fit' };
+    if (reached || over) return { goal: reached ? 'reached' : 'over', kg: W.final.kg, early: reached ? daysBetween(dk(), W.final.date) : 0, tone: reached ? 'good' : 'info', text: reached ? tr('Objectif atteint : {w} kg ! Passe en maintien pour garder ce résultat, ou fixe-toi un nouvel objectif dans Profil.', { w: dec(W.final.kg) }) : tr('Ton plan de poids est terminé. Passe en maintien, ou fixe-toi un nouvel objectif dans Profil.'), action: 'goal-set', label: tr('Passer en maintien'), g: 'fit' };
   }
   const settled = daysBetween(st.kcalSince || '2000-01-01', dk()) >= 14;
   // v0.9.88 : le conseil ne propose jamais de passer la butée (plancher, zone d'un mineur, sous-poids)
   const A: any = typeof advisedNutrition === 'function' ? advisedNutrition() : null;
   const lo = A ? (A.minor || A.under || A.red ? Math.max(A.lo || 0, A.under || A.red ? A.tdee - 25 : 0) : A.lo || 0) : 0, hi = A?.hi ?? Infinity;
   const upTo = Math.min(st.kcal + 200, hi), downTo = Math.max(st.kcal - 150, Math.ceil(lo / 50) * 50);
-  const up = upTo > st.kcal ? { action: 'kcal-up', label: `Passer à ${K(upTo)}\u00a0kcal`, kcal: upTo } : {}, down = downTo < st.kcal ? { action: 'kcal-down', label: `Passer à ${K(downTo)}\u00a0kcal`, kcal: downTo } : {};
+  const up = upTo > st.kcal ? { action: 'kcal-up', label: tr('Passer à {k} kcal', { k: K(upTo) }), kcal: upTo } : {}, down = downTo < st.kcal ? { action: 'kcal-down', label: tr('Passer à {k} kcal', { k: K(downTo) }), kcal: downTo } : {};
   const atFloor = !('action' in down), atTop = !('action' in up);
   if (W.dir > 0) {   // le poids doit monter
     if (W.behind) {
-      if (F.logged >= 4 && F.ok < 5) return { tone: 'warn', text: `Tu es sous la courbe, mais tu n'as atteint tes ${K(st.kcal)}\u00a0kcal que ${F.ok} jour${F.ok > 1 ? 's' : ''} sur 7. Avant d'augmenter, vise la régularité.` };
-      if (settled && atTop) return { tone: 'info', text: 'Sous la courbe depuis 2 semaines, mais tes calories sont déjà au maximum conseillé : allonge plutôt la durée de ton objectif.' };
-      if (settled) return { tone: 'warn', text: `Sous la courbe depuis 2 semaines malgré tes calories : passe à ${K(upTo)}\u00a0kcal. Par exemple un grand verre de lait entier et 40 g de flocons d'avoine en plus.`, ...up };
+      if (F.logged >= 4 && F.ok < 5) return { tone: 'warn', text: tr(pl(F.ok) ? 'Tu es sous la courbe, mais tu n\'as atteint tes {k} kcal que {n} jours sur 7. Avant d\'augmenter, vise la régularité.' : 'Tu es sous la courbe, mais tu n\'as atteint tes {k} kcal que {n} jour sur 7. Avant d\'augmenter, vise la régularité.', { k: K(st.kcal), n: F.ok }) };
+      if (settled && atTop) return { tone: 'info', text: tr('Sous la courbe depuis 2 semaines, mais tes calories sont déjà au maximum conseillé : allonge plutôt la durée de ton objectif.') };
+      if (settled) return { tone: 'warn', text: tr('Sous la courbe depuis 2 semaines malgré tes calories : passe à {k} kcal. Par exemple un grand verre de lait entier et 40 g de flocons d\'avoine en plus.', { k: K(upTo) }), ...up };
     }
-    if (W.ahead && settled && !atFloor) return { tone: 'info', text: `Tu prends un peu vite, ce qui ajoute surtout du gras : passe à ${K(downTo)}\u00a0kcal.`, ...down };
+    if (W.ahead && settled && !atFloor) return { tone: 'info', text: tr('Tu prends un peu vite, ce qui ajoute surtout du gras : passe à {k} kcal.', { k: K(downTo) }), ...down };
   } else if (W.dir < 0) {   // le poids doit descendre
-    if (W.behind && F.logged >= 4 && F.ok < 5) return { tone: 'warn', text: `Le poids ne descend pas comme prévu, mais tu n'as tenu tes ${K(st.kcal)}\u00a0kcal que ${F.ok} jour${F.ok > 1 ? 's' : ''} sur 7. Avant de baisser, vise la régularité.` };
-    if (W.behind && settled && atFloor) return { tone: 'info', text: 'Le poids ne descend pas comme prévu, mais tes calories sont déjà au plus bas conseillé : bouge un peu plus (marche) ou allonge la durée de ton objectif.' };
-    if (W.behind && settled) return { tone: 'warn', text: `Le poids ne descend pas comme prévu depuis 2 semaines : passe à ${K(downTo)}\u00a0kcal, en gardant les protéines.`, ...down };
-    if (W.ahead && settled && !atTop) return { tone: 'info', text: `Tu perds plus vite que prévu : au-delà, tu perds aussi du muscle. Remonte à ${K(upTo)}\u00a0kcal.`, ...up };
+    if (W.behind && F.logged >= 4 && F.ok < 5) return { tone: 'warn', text: tr(pl(F.ok) ? 'Le poids ne descend pas comme prévu, mais tu n\'as tenu tes {k} kcal que {n} jours sur 7. Avant de baisser, vise la régularité.' : 'Le poids ne descend pas comme prévu, mais tu n\'as tenu tes {k} kcal que {n} jour sur 7. Avant de baisser, vise la régularité.', { k: K(st.kcal), n: F.ok }) };
+    if (W.behind && settled && atFloor) return { tone: 'info', text: tr('Le poids ne descend pas comme prévu, mais tes calories sont déjà au plus bas conseillé : bouge un peu plus (marche) ou allonge la durée de ton objectif.') };
+    if (W.behind && settled) return { tone: 'warn', text: tr('Le poids ne descend pas comme prévu depuis 2 semaines : passe à {k} kcal, en gardant les protéines.', { k: K(downTo) }), ...down };
+    if (W.ahead && settled && !atTop) return { tone: 'info', text: tr('Tu perds plus vite que prévu : au-delà, tu perds aussi du muscle. Remonte à {k} kcal.', { k: K(upTo) }), ...up };
   } else if (W.drift && settled) {
     if (W.gap > 0 ? atFloor : atTop) return null;
-    return W.gap > 0 ? { tone: 'info', text: `Le poids monte doucement : passe à ${K(downTo)}\u00a0kcal pour rester stable.`, ...down } : { tone: 'info', text: `Le poids descend doucement : passe à ${K(upTo)}\u00a0kcal pour rester stable.`, ...up };
+    return W.gap > 0 ? { tone: 'info', text: tr('Le poids monte doucement : passe à {k} kcal pour rester stable.', { k: K(downTo) }), ...down } : { tone: 'info', text: tr('Le poids descend doucement : passe à {k} kcal pour rester stable.', { k: K(upTo) }), ...up };
   }
   return null;
 }
