@@ -681,7 +681,7 @@ export function summaryView() {
 
 /** Badges débloqués pendant la séance. */
 export function badgesWonHTML(s) {
-  return `${s.badges?.length ? `<div class="card badge-won">${s.badges.map((id, i) => { const b = BADGES.find((x) => x.id === id); return b ? `<div class="badge-won-row stagger" style="--d:${250 + i * 150}ms"><span class="badge on"><span class="badge-ic">${ic(b.ic)}</span></span><span class="grow"><span class="sub">${tr('Badge débloqué')}</span><b>${esc(tr(b.name))}</b><br><span class="small muted">${esc(b.desc)}</span></span></div>` : ''; }).join('')}</div>` : ''}`;
+  return `${s.badges?.length ? `<div class="card badge-won">${s.badges.map((id, i) => { const b = BADGES.find((x) => x.id === id); return b ? `<div class="badge-won-row stagger" style="--d:${250 + i * 150}ms"><span class="badge on"><span class="badge-ic">${ic(b.ic)}</span></span><span class="grow"><span class="sub">${tr('Badge débloqué')}</span><b>${esc(tr(b.name))}</b><br><span class="small muted">${esc(tr(b.desc))}</span></span></div>` : ''; }).join('')}</div>` : ''}`;
 }
 
 /* ---------- Série (streak) ----------
