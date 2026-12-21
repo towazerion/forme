@@ -1587,7 +1587,7 @@ export default {
   'coudes légèrement fléchis, ouvrir les bras en arc jusqu\'à hauteur des épaules, puis refermer': 'elbows slightly bent, open your arms in an arc down to shoulder height, then bring them back together',
   'vue de face, assis : écarter les genoux contre la résistance, puis revenir lentement': 'front view, seated: push your knees apart against the resistance, then return slowly',
   'vue de face, assis : ramener les genoux l\'un vers l\'autre, puis rouvrir lentement': 'front view, seated: squeeze your knees together, then open slowly',
-  'Démo : {x}': 'Demo: {x}',
+  'Objet en verre : fais-le tourner du doigt': 'Glass object: spin it with your finger',
   // Pas au top aujourd'hui (v0.10.25)
   'Énergie': 'Energy',
   'Bonne': 'Good',

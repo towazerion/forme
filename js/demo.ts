@@ -175,6 +175,6 @@ export function demoSvg(name, still = typeof matchMedia === 'function' && matchM
   const q = still ? d.b : d.a;
   const body = lines.map(([cls, keys]) => `<polyline class="demo-${cls}" points="${pts(q, ...keys)}">${anim('points', pts(d.a, ...keys), pts(d.b, ...keys))}</polyline>`).join('');
   const head = `<circle class="demo-head" r="7" cx="${q.h[0]}" cy="${q.h[1]}">${anim('cx', d.a.h[0], d.b.h[0])}${anim('cy', d.a.h[1], d.b.h[1])}</circle>`;
-  return `<figure class="ex-demo"><svg viewBox="0 0 120 120" role="img" aria-label="${esc(tr('Démo : {x}', { x: tr(d.label) }))}">
+  return `<figure class="ex-demo"><svg viewBox="0 0 120 120" aria-hidden="true">
     <line x1="4" y1="117" x2="116" y2="117" class="demo-floor"/>${d.prop || ''}${body}${head}</svg><figcaption>${esc(tr(d.label))}</figcaption></figure>`;
 }

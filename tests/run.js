@@ -3422,6 +3422,11 @@ test('en ligne (v0.10.118) : jamais public sous 18 ans, déconnexion sans reste 
   expect([/cloudQueue\('leave_challenge'/.test(cl), /\.\.\.\(PUB\.extras\?\.comments \|\| \[\]\)\]\.find/.test(fl)], [true, true]);
   T.S.settings = keep; T.S.settings.profile = prof;
 });
+test('interface (v0.10.122) : un « Annuler » disparu ne sert plus, et ne sert qu\'une fois', () => {
+  const src = fs.readFileSync(path.join(root, 'js/ui.ts'), 'utf8');
+  expect([/b\.onclick = \(\) => \{ b\.onclick = null; b\.remove\(\);/.test(src), /querySelectorAll\('\.toast-undo'\)\.forEach\(\(x: any\) => \{ x\.onclick = null; x\.remove\(\); \}\)/.test(src), /const fromSig = sheetFrom \? focusSig\(sheetFrom\) : null;/.test(src)], [true, true, true]);
+  expect(/if \(!FX\.ok \|\| !fxOn\(\)\) return;   \/\/ v0\.10\.122/.test(fs.readFileSync(path.join(root, 'js/fx.ts'), 'utf8')), true);
+});
 test('import (v0.10.121) : en-têtes Strong récents avec unité, heures AM/PM, séparateurs de milliers', () => {
   const csv = 'Workout #,Date,Workout Name,Duration (sec),Exercise Name,Set Order,Weight (lbs),Reps,Distance (meters),Seconds,RPE\n1,2026-01-15 18:30:00,Push,3600,Bench Press (Barbell),1,135,8,,,\n1,2026-01-15 18:30:00,Push,3600,Bench Press (Barbell),2,135,8,,,\n';
   const P = T.readExport(csv);
@@ -3924,7 +3929,7 @@ test('chaque exercice du catalogue a une consigne, et presque tous une démo ani
   const withDemo = all.filter((n) => T.demoKey(n)).length;
   expect(all.filter((n) => !T.demoKey(n)), []);   // v0.10.76 : tous les exercices ont leur démo (écarté, abducteurs, adducteurs)
   const svg = T.demoSvg('Squat barre', false);
-  expect([/<animate attributeName="points"/.test(svg), /aria-label="Démo/.test(svg), T.demoSvg('Squat barre', true).includes('<animate')], [true, true, false]);
+  expect([/<animate attributeName="points"/.test(svg), /aria-hidden="true"/.test(svg) && /<figcaption>/.test(svg), T.demoSvg('Squat barre', true).includes('<animate')], [true, true, false]);   // v0.10.122 : la légende suffit (pas lue deux fois)
 });
 test('« Bien faire » : chaque exercice du catalogue a ses erreurs à éviter, sa respiration et sa sécurité (v0.10.11)', () => {
   const all = Object.values(T.CATALOG).flat();

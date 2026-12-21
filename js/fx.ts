@@ -1,6 +1,7 @@
 import { MUSCLES, S, UI, groupOf, nextTemplate, save } from './core.ts';
 import { RANK_3D, RANK_IMG } from './rank.ts';
 import type { Ev } from './types.ts';
+import { tr } from './i18n.ts';
 
 /* Forme · fx.ts : fond animé « aurore » et objets 3D en verre (WebGL 1, aucune dépendance, aucun service externe).
    FX.aurora(canvas, options) et FX.glass(canvas, options) renvoient null si WebGL est absent : l'app garde alors
@@ -575,7 +576,7 @@ export function mountGlass(root, cols, dark, shape) {
     const sh = slot.dataset.shape || shape;
     if (!o) {
       const cv = document.createElement('canvas');
-      cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'Objet en verre : fais-le tourner du doigt');
+      cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', tr('Objet en verre : fais-le tourner du doigt'));
       slot.appendChild(cv);
       const fx = FX.glass(cv, { colors: c, dark, shape: sh, spin: slot.dataset.spin ? +slot.dataset.spin : undefined });
       if (!fx) { slot.classList.add('no-gl'); return; }
@@ -647,7 +648,7 @@ export function mountLumi(root = document) {
   } else if (LUMI.cv.parentNode !== slot) { slot.appendChild(LUMI.cv); slot.classList.add('has-gl'); }
 }
 export function mountSpin() {
-  if (!FX.ok) return;
+  if (!FX.ok || !fxOn()) return;   // v0.10.122 : effets coupés → l'emblème reste une image, comme l'objet en verre et Lumi
   const box = document.querySelector<HTMLInputElement>('.rank-spin');
   if (!box || box.dataset.ready) return;
   box.dataset.ready = '1';

@@ -3,6 +3,7 @@ import { cardioTick } from './cardio.ts';
 import { $, esc, fmtDur, kg, S, smooth } from './core.ts';
 import { stopScan } from './nutrition.ts';
 import type { Ev } from './types.ts';
+import { focusSig } from './render.ts';
 
 /* Forme · ui.ts : Son, vibrations, minuteur de repos, petits composants (icônes, feuilles, mascotte).
    Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
@@ -177,12 +178,14 @@ export function toast(msg, undo?: () => void) {
   if (undo) {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'toast-undo'; b.textContent = tr('Annuler');
-    b.onclick = () => { clearTimeout(toastTimer); t.classList.remove('show'); undo(); };
+    // v0.10.122 : une seule fois, et plus jamais après la disparition du message (sinon un ancien « Annuler », encore
+    // atteignable au clavier ou au lecteur d'écran, remettait une vieille liste par-dessus les ajouts suivants)
+    b.onclick = () => { b.onclick = null; b.remove(); clearTimeout(toastTimer); t.classList.remove('show', 'has-undo'); undo(); };
     t.append(' ', b);
   }
   t.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), undo ? 5000 : Math.min(6000, 2200 + String(msg).length * 40));   // v0.9.89 : le temps de lire
+  toastTimer = setTimeout(() => { t.classList.remove('show'); t.querySelectorAll('.toast-undo').forEach((x: any) => { x.onclick = null; x.remove(); }); }, undo ? 5000 : Math.min(6000, 2200 + String(msg).length * 40));   // v0.9.89 : le temps de lire
 }
 
 export const bar = (value, goal) => `<div class="bar"><i style="width:${goal ? Math.max(0, Math.min(100, (value / goal) * 100)) : 0}%"></i></div>`;
@@ -259,10 +262,13 @@ export function closeSheet() {
   if (s.hidden) return;
   s.classList.add('closing');
   clearTimeout(sheetTimer);
+  const fromSig = sheetFrom ? focusSig(sheetFrom) : null;
   sheetTimer = setTimeout(() => {
     s.hidden = true; s.classList.remove('closing', 'top'); if (!$('#celebrate')) setModal(false);
     const p = s.querySelector?.('.sheet-panel'); if (p?.style) p.style.transform = '';
-    if (sheetFrom?.isConnected) sheetFrom.focus?.({ preventScroll: true });
+    // v0.10.122 : l'écran a souvent été redessiné entre-temps : on retrouve le même bouton par ses attributs
+    const back = sheetFrom?.isConnected ? sheetFrom : (fromSig && document.querySelector?.('#view')?.querySelector(fromSig));
+    if (back) try { back.focus?.({ preventScroll: true }); } catch (e) { /* ignoré */ }
     sheetFrom = null;
     globalThis.dispatchEvent?.(new Event('forme:sheet'));
   }, 240);
