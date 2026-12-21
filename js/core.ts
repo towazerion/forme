@@ -19,7 +19,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.107';
+export const APP_VERSION = '0.10.108';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -648,7 +648,7 @@ export const RENAMED = {
 const RENAMED_N = Object.fromEntries(Object.entries(RENAMED).map(([a, b]) => [norm(a), b]));
 /** Nom actuel d'un exercice (un ancien nom est traduit, sans tenir compte des majuscules). */
 /** v0.9.69 · à remettre à zéro quand un exercice en remplace un autre en séance : charge d'avant, cycle, technique… */
-export const SWAP_RESET = { tech: undefined, ss: undefined, prog: undefined, base: undefined, back: undefined, pz: undefined, prir: undefined, br: undefined, pw: undefined };
+export const SWAP_RESET = { tech: undefined, ss: undefined, prog: undefined, base: undefined, back: undefined, pre: undefined, pz: undefined, prir: undefined, br: undefined, pw: undefined };   // v0.10.108 : pre aussi (sinon l'exercice remplaçant « rattrapait » la charge de l'ancien)
 export const exName = (n) => (typeof n === 'string' && RENAMED_N[norm(n)]) || n;
 function renameExercises(d) {
   const fix = (o) => { if (!o) return; if (o.name) o.name = exName(o.name); if (o.orig) o.orig = exName(o.orig); };
@@ -1001,10 +1001,11 @@ export function convertData(S, to) {
   // charge prévue : arrondie au palier de l'exercice dans la nouvelle unité (faisable avec les disques), historique au dixième
   const plan = (v, i) => { if (v == null) return v; const g = Math.max(to === 'lb' ? 1 : 0.5, i || (to === 'lb' ? 5 : 2.5)); return round2(Math.round((v * f) / g) * g); };
   const hist = (v) => (v == null ? v : round1(v * f));
-  for (const t of S.templates || []) for (const x of t.exercises || []) { x.inc = inc(x.inc); x.w = plan(x.w, x.inc); }
-  for (const k of Object.keys(S.library || {})) { const l = S.library[k]; l.inc = inc(l.inc); l.w = plan(l.w, l.inc); }
+  // v0.10.108 : la charge d'avant à rattraper (pre) change d'unité avec le reste (sinon +18 kg par séance ou rattrapage figé)
+  for (const t of S.templates || []) for (const x of t.exercises || []) { x.inc = inc(x.inc); x.w = plan(x.w, x.inc); if (x.pre != null) x.pre = plan(x.pre, x.inc); }
+  for (const k of Object.keys(S.library || {})) { const l = S.library[k]; l.inc = inc(l.inc); l.w = plan(l.w, l.inc); if (l.pre != null) l.pre = plan(l.pre, l.inc); }
   for (const s of S.sessions || []) for (const r of s.results || []) { r.w = hist(r.w); for (const l of r.log || []) l.w = hist(l.w); }
-  if (S.active?.items) for (const it of S.active.items) { it.inc = inc(it.inc); it.w = plan(it.w, it.inc); if (it.base != null) it.base = plan(it.base, it.inc); if (it.back != null) it.back = plan(it.back, it.inc); for (const l of it.log || []) l.w = hist(l.w); }
+  if (S.active?.items) for (const it of S.active.items) { it.inc = inc(it.inc); it.w = plan(it.w, it.inc); if (it.base != null) it.base = plan(it.base, it.inc); if (it.back != null) it.back = plan(it.back, it.inc); if (it.pre != null) it.pre = plan(it.pre, it.inc); for (const l of it.log || []) l.w = hist(l.w); }
   S.settings.unit = to;
 }
 

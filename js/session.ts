@@ -557,7 +557,11 @@ export function finishSession(light = false) {
     // charge d'avant (15 % si c'était facile), sans la dépasser. Un échec arrête le rattrapage : progression normale.
     const pre = it.back || it.pre, f0 = a.back ? a.back.f : a.reset ? 0.7 : 0;
     let preNext;
-    if (pre && it.outcome !== 'skip' && it.outcome !== 'fail' && (it.outcome === 'done' || it.outcome === 'easy')) {
+    // v0.10.108 : semaine de décharge, retour de maladie, séance douce : la charge ne monte pas (comme l'annoncent ces
+    // séances) ; le rattrapage reprend à la séance normale suivante
+    const calm = !!(a.deload || a.recov || a.soft) && !a.back;
+    if (pre && calm && it.outcome !== 'skip') preNext = pre;
+    else if (pre && it.outcome !== 'skip' && it.outcome !== 'fail' && (it.outcome === 'done' || it.outcome === 'easy')) {
       const up = Math.min(pre, it.back && f0 ? roundTo(pre * Math.min(1, f0 + 0.15), it.inc || 1) : roundTo(it.w + pre * (it.outcome === 'easy' ? 0.15 : 0.1), it.inc || 1));
       if (up > p.w) Object.assign(p, { w: up, reps: it.reps, kind: 'weight' });   // la charge remonte : les reps restent celles d'aujourd'hui
       if (p.w < pre - 0.01) preNext = pre;

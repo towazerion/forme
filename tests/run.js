@@ -1870,6 +1870,25 @@ test('rattrapage (v0.9.97) : après une coupure, +10 % de la charge d\'avant par
   run('fail'); expect([x.pre, x.w <= 80], [undefined, true], 'échec :');
   T.S.active = null;
 });
+test('rattrapage (v0.10.108) : pas pendant une séance douce, converti avec l\'unité, jamais hérité par un exercice remplaçant', () => {
+  T.S.cycle = { on: false, periods: [], log: {} };
+  const t = T.S.templates.find((x) => !x.cardio && x.exercises.length >= 4), x = t.exercises[0];
+  T.S.sessions = [{ id: 'old2', name: t.name, date: T.addDays(T.dk(), -3), results: [{ name: x.name, outcome: 'done', w: 50, sets: 3, reps: 10 }] }];
+  // séance douce : la charge ne monte pas, le rattrapage attend la séance suivante
+  Object.assign(x, { w: 50, inc: 2.5, bw: false, pre: 80 });
+  T.startSession(t.id); T.S.active.soft = true;
+  for (const it of T.S.active.items) { it.outcome = it.name === x.name ? 'done' : 'skip'; it.setsDone = it.sets; }
+  T.finishSession();
+  expect([x.w <= 50, x.pre], [true, 80], 'séance douce :');
+  // changement d'unité : pre suit (80 kg → 175 lb environ, puis retour)
+  T.convertLoads('lb');
+  expect([T.S.settings.unit, x.pre > 170 && x.pre < 180], ['lb', true], 'en lb :');
+  T.convertLoads('kg');
+  expect([T.S.settings.unit, Math.abs(x.pre - 80) <= 2.5], ['kg', true], 'retour en kg :');
+  // remplacement : rien du rattrapage ne passe à l'exercice remplaçant
+  expect('pre' in T.SWAP_RESET && T.SWAP_RESET.pre === undefined, true);
+  Object.assign(x, { pre: undefined }); T.S.active = null;
+});
 test('post-partum (v0.9.97) : « Repos actif » à la place de la séance jusqu\'au feu vert, puis reprise guidée', () => {
   postAt(3);
   let h = T.VIEWS.home();

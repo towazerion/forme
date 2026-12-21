@@ -509,7 +509,7 @@ export const ACTIONS = {
       Object.assign(it, { name, w: st.w, reps: st.reps, min: st.min, max: st.max, inc: st.inc, fails: st.fails, bw: !!st.bw, note: cueOf(name), orig: norm(name) === norm(orig) ? null : orig, ...SWAP_RESET, log: undefined, setsDone: 0 });   // v0.9.69 : rien ne reste de l'ancien exercice (décharge, reprise, cycle)
       if (forever && it.orig) {
         const t = tplById(S.active.tplId), x = t?.exercises.find((e) => norm(e.name) === norm(orig));
-        if (x) { Object.assign(x, { name, w: st.w, reps: st.reps, min: st.min, max: st.max, inc: st.inc, fails: st.fails, note: cueOf(name) }); if (st.bw) x.bw = true; else delete x.bw; }
+        if (x) { Object.assign(x, { name, w: st.w, reps: st.reps, min: st.min, max: st.max, inc: st.inc, fails: st.fails, note: cueOf(name) }); if (st.bw) x.bw = true; else delete x.bw; delete x.pre; }   // v0.10.108 : pas de rattrapage hérité de l'ancien exercice
         it.orig = null;
       }
       closeSheet(); save(); UI.lastOpen = null; render();
@@ -675,6 +675,8 @@ export const ACTIONS = {
     const it = curItem(el);
     let o = el.dataset.o;
     const commit = (actual = null) => {
+      // v0.10.108 : « Raté » avec moins de reps que des séries déjà notées : ces séries ne disent plus vrai (record et tonnage faussés)
+      if (o === 'fail' && actual != null && it.log?.some((l) => l && l.reps > actual)) it.log = undefined;
       it.outcome = o; it.actual = actual; it.setsDone = it.sets;
       UI.open = null; UI.justDone = o === 'skip' ? null : +el.dataset.i; stopTimer(); buzz(40); save(); render(); UI.justDone = null;
       document.querySelector<HTMLInputElement>('.ex-open')?.scrollIntoView({ behavior: smooth(), block: 'center' });
