@@ -3394,4 +3394,7 @@ export default {
   'Navigation principale': 'Main navigation',
   // Bien faire depuis la liste des exercices (v0.10.46)
   'Bien faire : {x}': 'How to do it: {x}',
+  // Consigne selon l'âge dans « Bien faire » (v0.10.47)
+  'Moins de 18 ans : la technique passe avant la charge. Apprends chaque mouvement avec un adulte formé (coach, professeur d\'EPS) et garde toujours 2 ou 3 reps en réserve : pas de série jusqu\'à l\'échec ni de charge maximale.': 'Under 18: technique comes before load. Learn each movement with a trained adult (coach, PE teacher) and always keep 2 or 3 reps in reserve: no sets to failure and no maximal loads.',
+  '65 ans et plus : garde un appui à portée de main (mur, chaise, barre) pour les exercices debout, et relève-toi lentement après un exercice au sol ou assis : la tension peut baisser d\'un coup.': '65 and over: keep something to hold within reach (wall, chair, bar) for standing exercises, and get up slowly after an exercise on the floor or seated: your blood pressure can drop suddenly.',
 };

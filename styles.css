@@ -1217,6 +1217,9 @@ label.measure-field > span { display: flex; margin: 0; flex-direction: column; f
 .measure-field small { color: var(--muted); font-size: 0.7812rem; font-weight: 500; }
 .measure-field input { text-align: center; font-size: 1.125rem; font-weight: 650; }
 .hint.good { background: rgba(52, 199, 89, .12); } .hint.warn { background: rgba(255, 149, 0, .13); }
+/* v0.10.47 · consigne selon l'âge dans « Bien faire » : icône en haut du texte, de l'air avant les blocs repliés */
+.hint.howto-age { display: flex; align-items: flex-start; margin: 2px 0 12px; text-align: left; }
+.hint.howto-age .ic { flex: none; margin-top: 2px; }
 .badge-won-row .sub { display: block; font-size: 0.7812rem; font-weight: 650; color: var(--orange-ink); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 1px; }
 html.dark .badge-won-row .sub { color: #ffb340; }
 

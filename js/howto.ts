@@ -1,5 +1,6 @@
 import { tr } from './i18n.ts';
-import { catalogOf, esc } from './core.ts';
+import { S, catalogOf, esc } from './core.ts';
+import { ageNow } from './plan.ts';
 import { ic } from './ui.ts';
 /* Forme · howto.ts : « Bien faire » chaque exercice (v0.10.11).
    La fiche exercice avait déjà une démo animée (js/demo.ts) et une consigne d'une ligne (CUES, js/plan.ts).
@@ -210,12 +211,28 @@ export function howtoOf(name) {
   return { setup: HOWTO_SETUP[key] || '', errors, breath: HOWTO_BREATH[kind] || BREATH_DEFAULT, safety: HOWTO_SAFETY[c.equip] || '', pain: PAIN };
 }
 
+/* v0.10.47 · une consigne selon l'âge, visible au-dessus des blocs repliés (2.3.9 et 2.3.10 du a-faire).
+   Moins de 18 ans : la technique avant la charge, encadrement, pas d'échec ni de charge maximale
+   (Faigenbaum et al., NSCA Youth Resistance Training position statement, 2009 ; Stricker et al., AAP, Pediatrics 2020).
+   65 ans et plus : un appui à portée de main pour l'équilibre, se relever lentement (hypotension orthostatique fréquente :
+   ACSM, Guidelines for Exercise Testing and Prescription, 11e éd., adultes âgés). Pas un avis médical. */
+export const AGE_NOTES = {
+  young: 'Moins de 18 ans : la technique passe avant la charge. Apprends chaque mouvement avec un adulte formé (coach, professeur d\'EPS) et garde toujours 2 ou 3 reps en réserve : pas de série jusqu\'à l\'échec ni de charge maximale.',
+  senior: '65 ans et plus : garde un appui à portée de main (mur, chaise, barre) pour les exercices debout, et relève-toi lentement après un exercice au sol ou assis : la tension peut baisser d\'un coup.',
+};
+/** La consigne d'âge du profil, ou '' (âge inconnu, ou entre 18 et 64 ans). */
+export function ageNote(age = ageNow(S.settings.profile || {})) {
+  const a = +age || 0;
+  return !a ? '' : a < 18 ? AGE_NOTES.young : a >= 65 ? AGE_NOTES.senior : '';
+}
+
 /** Bloc replié de la fiche exercice, ou '' s'il n'y a rien à dire. */
 export function howtoHTML(name) {
   const h = howtoOf(name);
   if (!h) return '';
   const row = (title, body) => `<details><summary><span class="grow">${esc(title)}</span>${ic('chevR', 'chev')}</summary>${body}</details>`;
-  return `<div class="faq ex-howto">
+  const note = ageNote();
+  return `${note ? `<div class="hint with-ic howto-age">${ic('info')}<span>${esc(tr(note))}</span></div>` : ''}<div class="faq ex-howto">
     ${h.setup ? row(tr('Bien se placer'), `<p>${esc(tr(h.setup))}</p>`) : ''}
     ${h.errors.length ? row(tr('Erreurs à éviter'), `<ul class="howto-list">${h.errors.map((e) => `<li>${esc(tr(e))}</li>`).join('')}</ul>`) : ''}
     ${row(tr('Respiration et sécurité'), `<p>${esc(tr(h.breath))}</p>${h.safety ? `<p>${esc(tr(h.safety))}</p>` : ''}<p>${esc(tr(h.pain))}</p>`)}

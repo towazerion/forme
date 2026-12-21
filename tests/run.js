@@ -3578,6 +3578,10 @@ test('Aliments courants en anglais, recherche par le nom anglais (v0.10.44)', ()
   } finally { T.setLang('fr'); }
   expect(/Riz cuit/.test(T.mealListHTML('')), true);
 });
+test('Bien faire : consigne selon l\'âge (v0.10.47)', () => {
+  const H = T.ageNote;
+  expect([H(15) === T.AGE_NOTES.young, H(17) === T.AGE_NOTES.young, H(18), H(64), H(65) === T.AGE_NOTES.senior, H(0), H(null)], [true, true, '', '', true, '', '']);
+});
 test('Liste des exercices : bouton « Bien faire » sur chaque ligne (v0.10.46)', () => {
   const html = T.exListHTML('presse');
   expect([/data-action="ex-peek" data-name="Presse à cuisses"/.test(html), /aria-label="Bien faire : Presse à cuisses"/.test(html), (html.match(/ex-pick-row/g) || []).length === (html.match(/data-action="x-pick"/g) || []).length], [true, true, true]);
