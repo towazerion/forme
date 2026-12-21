@@ -490,6 +490,7 @@ export default {
   'Autres idées': 'Other ideas',
   'Aliments': 'Foods',
   'Table Ciqual · pour 100 g': 'Ciqual table · per 100 g',
+  'Table Ciqual · noms officiels en français · pour 100 g': 'Ciqual table · French names',
   'Rien trouvé. Crée-le avec « Créer un repas perso ».': 'Nothing found. Create it with "Create a custom meal".',
   'Rechercher (pâtes, poulet…)': 'Search (pasta, chicken…)',
   'Scanner un code-barres': 'Scan a barcode',

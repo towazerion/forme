@@ -3602,6 +3602,15 @@ test('Base d\'aliments en anglais : traduite et cherchable par le nom anglais (v
     expect([/Ground beef 5% fat, cooked/.test(html), /data-name="Steak haché 5 % cuit"/.test(html)], [true, true]);   // affiché en anglais, enregistré en français
   } finally { T.setLang('fr'); }
 });
+test('Table Ciqual cherchable en anglais par un lexique (v0.10.66)', () => {
+  T.useCiqual([['Ail, cru', 135, 6, 25, 0.5], ['Volaille, aile, rôtie', 230, 25, 0, 14], ['Poulet, filet, sans peau, cuit', 121, 26, 0, 1.6], ['Veau, escalope, cuite', 150, 30, 0, 3], ['Saumon, cru, élevage', 200, 20, 0, 13]]);
+  try {
+    T.setLang('en');
+    const g = T.mealListHTML('garlic'), c = T.mealListHTML('chicken breast cooked'), s = T.mealListHTML('raw salmon');
+    expect([/Ail, cru/.test(g), /Volaille/.test(g), /Poulet, filet/.test(c), /Saumon, cru/.test(s), /French names/.test(g)], [true, false, true, true, true]);
+  } finally { T.setLang('fr'); }
+  expect(/Ail, cru/.test(T.mealListHTML('garlic')), false);   // en français, pas de lexique
+});
 test('Bien faire : consigne selon l\'âge (v0.10.47)', () => {
   const H = T.ageNote;
   expect([H(15) === T.AGE_NOTES.young, H(17) === T.AGE_NOTES.young, H(18), H(64), H(65) === T.AGE_NOTES.senior, H(0), H(null)], [true, true, '', '', true, '', '']);

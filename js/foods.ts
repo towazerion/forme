@@ -177,3 +177,35 @@ export const BASE: any[][] = [
   ["Bière",39,0.4,3.1,0,330,"ml"],
   ["Vin rouge",76,0.2,0,0,150,"ml"],
 ];
+
+/** v0.10.66 · lexique anglais → français pour chercher dans la table Ciqual (noms officiels en français) en anglais.
+    Chaque mot anglais tapé cherche aussi ses équivalents français (sans accents, en minuscules). */
+export const EN_FOOD_WORDS: Record<string, string[]> = {
+  chicken: ['poulet'], turkey: ['dinde'], beef: ['boeuf'], pork: ['porc'], lamb: ['agneau'], veal: ['veau'], duck: ['canard'], rabbit: ['lapin'],
+  ham: ['jambon'], bacon: ['lard', 'bacon'], sausage: ['saucisse'], sausages: ['saucisse'], salami: ['saucisson', 'salami'], steak: ['steak', 'bifteck'],
+  ground: ['hache'], minced: ['hache'], liver: ['foie'], breast: ['blanc', 'filet', 'poitrine'], thigh: ['cuisse'], wing: ['aile'], meat: ['viande'],
+  fish: ['poisson'], salmon: ['saumon'], tuna: ['thon'], cod: ['cabillaud', 'morue'], trout: ['truite'], sardine: ['sardine'], sardines: ['sardine'],
+  mackerel: ['maquereau'], hake: ['merlu', 'colin'], shrimp: ['crevette'], prawn: ['crevette'], prawns: ['crevette'], mussels: ['moule'], oyster: ['huitre'],
+  egg: ['oeuf'], eggs: ['oeuf'], milk: ['lait'], cheese: ['fromage'], yogurt: ['yaourt'], yoghurt: ['yaourt'], cream: ['creme'], butter: ['beurre'],
+  goat: ['chevre'], skimmed: ['ecreme'], skim: ['ecreme'], whole: ['entier', 'complet'],
+  rice: ['riz'], pasta: ['pates'], noodles: ['nouilles'], bread: ['pain'], wholemeal: ['complet'], wholewheat: ['complet'], wholegrain: ['complet'],
+  flour: ['farine'], oats: ['avoine'], oat: ['avoine'], oatmeal: ['avoine'], cereal: ['cereale'], cereals: ['cereale'], wheat: ['ble ', 'ble,'], corn: ['mais ', 'mais,'],
+  potato: ['pomme de terre'], potatoes: ['pomme de terre'], fries: ['frite'], lentils: ['lentille'], beans: ['haricot'], bean: ['haricot'], chickpeas: ['pois chiche'],
+  peas: ['petit pois', 'pois'], tofu: ['tofu'], soy: ['soja'], soya: ['soja'],
+  apple: ['pomme'], apples: ['pomme'], pear: ['poire'], banana: ['banane'], orange: ['orange'], lemon: ['citron'], grapes: ['raisin'], grape: ['raisin'],
+  strawberry: ['fraise'], strawberries: ['fraise'], raspberry: ['framboise'], raspberries: ['framboise'], blueberries: ['myrtille'], cherry: ['cerise'],
+  cherries: ['cerise'], peach: ['peche'], apricot: ['abricot'], plum: ['prune'], pineapple: ['ananas'], mango: ['mangue'], melon: ['melon'],
+  watermelon: ['pasteque'], kiwi: ['kiwi'], fig: ['figue'], dates: ['datte'], raisins: ['raisin sec'], coconut: ['coco'], avocado: ['avocat'], fruit: ['fruit'],
+  vegetable: ['legume'], vegetables: ['legume'], tomato: ['tomate'], tomatoes: ['tomate'], carrot: ['carotte'], carrots: ['carotte'], onion: ['oignon'],
+  garlic: ['ail,', 'ail '], lettuce: ['laitue', 'salade'], salad: ['salade'], spinach: ['epinard'], broccoli: ['brocoli'], cabbage: ['chou'], cauliflower: ['chou-fleur'],
+  zucchini: ['courgette'], courgette: ['courgette'], eggplant: ['aubergine'], aubergine: ['aubergine'], cucumber: ['concombre'], pepper: ['poivron', 'poivre'],
+  mushroom: ['champignon'], mushrooms: ['champignon'], leek: ['poireau'], pumpkin: ['potiron', 'citrouille'], beetroot: ['betterave'], asparagus: ['asperge'],
+  nuts: ['noix'], walnut: ['noix'], walnuts: ['noix'], almond: ['amande'], almonds: ['amande'], hazelnut: ['noisette'], hazelnuts: ['noisette'],
+  peanut: ['cacahuete', 'arachide'], peanuts: ['cacahuete', 'arachide'], cashew: ['cajou'], pistachio: ['pistache'], seeds: ['graine'],
+  oil: ['huile'], olive: ['olive'], sugar: ['sucre'], honey: ['miel'], jam: ['confiture'], chocolate: ['chocolat'], cocoa: ['cacao'], biscuit: ['biscuit'],
+  cookie: ['cookie', 'biscuit'], cake: ['gateau'], pie: ['tarte'], tart: ['tarte'], ice: ['glace'], sauce: ['sauce'], soup: ['soupe', 'potage'],
+  juice: ['jus'], coffee: ['cafe'], tea: ['the ', 'the,'], wine: ['vin'], beer: ['biere'], drink: ['boisson'], salt: ['sel,', 'sel '], vinegar: ['vinaigre'],
+  raw: ['cru'], cooked: ['cuit'], boiled: ['bouilli', 'cuit a l\'eau'], fried: ['frit'], grilled: ['grille'], roasted: ['roti'], roast: ['roti'],
+  baked: ['cuit au four'], steamed: ['vapeur'], smoked: ['fume'], canned: ['appertise', 'conserve'], frozen: ['surgele'], dried: ['sec', 'seche'],
+  fresh: ['frais'], light: ['allege', 'leger'], plain: ['nature'], low: ['allege', 'reduit'], fat: ['gras', 'matiere grasse'], sweet: ['sucre', 'doux'],
+};
