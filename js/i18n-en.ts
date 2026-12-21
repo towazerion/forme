@@ -3392,4 +3392,6 @@ export default {
   'Retirer 15 secondes': 'Remove 15 seconds',
   'Ajouter 15 secondes': 'Add 15 seconds',
   'Navigation principale': 'Main navigation',
+  // Bien faire depuis la liste des exercices (v0.10.46)
+  'Bien faire : {x}': 'How to do it: {x}',
 };

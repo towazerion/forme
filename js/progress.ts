@@ -406,6 +406,16 @@ export function repRecords(name) {
 /** Meilleure série sans charge (poids du corps) : le plus de reps. */
 export const bestReps = (name) => Math.max(0, ...exHistory(name).flatMap(({ r }) => setsOfResult(r).filter((x) => !(x.w > 0)).map((x) => x.reps)));
 
+/** v0.10.46 · « Bien faire » depuis la liste des exercices : schéma, consigne, erreurs, puis Ajouter ou revenir à la liste (recherche gardée). */
+export function openExPeek(name, q = '') {
+  UI.peekQ = q;
+  $('#sheet-title').textContent = tr(name);
+  $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 12px">${groupOf(name) ? esc(tr(groupOf(name))) : ''}</p>
+    ${demoSvg(name)}${cueOf(name) ? `<p class="ex-cue">${esc(tr(cueOf(name)))}</p>` : ''}${howtoHTML(name)}
+    <button class="primary block with-ic" data-action="x-pick" data-name="${esc(name)}" style="margin-top:14px">${ic('plus')}${tr('Ajouter')}</button>
+    <button class="plain block" data-action="ex-peek-back">${tr('Retour à la liste')}</button>`;
+  showSheet();
+}
 export function openExSheet(name) {
   const H = exHistory(name), g = groupOf(name), memo = memoOf(name), now = bestE1rm(name), recs = repRecords(name), br = bestReps(name);
   const today = dk(), last = H.slice(-8).reverse();

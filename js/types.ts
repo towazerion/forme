@@ -3,7 +3,8 @@
 /** État de l'interface (écran ouvert, brouillons, feuilles…), jamais sauvegardé. */
 export interface UiState {
   tab: string;
-  mvSpan?: number;   // v0.10.42 : séries par muscle sur 7, 28 ou 84 jours
+  mvSpan?: number;
+  peekQ?: string;   // v0.10.46 : recherche gardée en revenant de « Bien faire »   // v0.10.42 : séries par muscle sur 7, 28 ou 84 jours
   cx?: any;   // v0.9.71 : fiche « exercice perso » en cours
   pe?: any;   // fiche « Modifier le profil » en cours (js/profile.ts)
   act?: any;

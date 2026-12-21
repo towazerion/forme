@@ -21,7 +21,7 @@ import { ACTIONS_PERIOD } from './period.ts';
 import { DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, applyPlan, buildProgram, cueOf, kcalWhy, nutritionFor, profileOf, recompChoiceHTML, setBands, setEquip, suggestWeight, tplMinutes, weightGoalFor } from './plan.ts';
 import { ACTIONS_IMPORT, openImport } from './importcsv.ts';
 import { ACTIONS_PROFILE, onAvFile, watchAvatars } from './profile.ts';
-import { PDB, PHOTOS, compressPhoto, loadPhotos, openExSheet, openMeasures, openSession, saveMeasures, setPhotos, switchRecap } from './progress.ts';
+import { PDB, PHOTOS, compressPhoto, loadPhotos, openExPeek, openExSheet, openMeasures, openSession, saveMeasures, setPhotos, switchRecap } from './progress.ts';
 import { ACTIONS_PUBLIC } from './public.ts';
 import { pauseOn, pauseSet } from './rank.ts';
 import { canRerender, countUp, render, repaintColors } from './render.ts';
@@ -321,6 +321,11 @@ export const ACTIONS = {
   // v0.9.39 : réglages de machine, gardés par exercice et montrés à chaque séance
   'memo-edit': (el) => openMemo(el.dataset.name),
   'ex-sheet': (el) => openExSheet(el.dataset.name),
+  'ex-peek': (el) => openExPeek(el.dataset.name, document.querySelector<HTMLInputElement>('#ex-q')?.value || ''),
+  'ex-peek-back': () => {   // retour à la liste des exercices, avec la recherche en cours
+    openExPicker(); const q = document.querySelector<HTMLInputElement>('#ex-q');
+    if (q && UI.peekQ) { q.value = UI.peekQ; $('#ex-list').innerHTML = exListHTML(UI.peekQ); }
+  },
   // v0.9.43 : unité des charges et mes disques
   'unit-set': (el) => {
     const to = el.dataset.u; if (to === U()) return;

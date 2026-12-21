@@ -487,6 +487,10 @@ button.plain.swap .ic { width: 16px; height: 16px; margin-right: 6px; }
 .food-row b { font-weight: 650; font-size: 0.9375rem; }
 .food-row > .ic { color: var(--blue); width: 20px; height: 20px; margin: 0; flex-shrink: 0; }
 .food-row.has { opacity: .55; }
+/* v0.10.46 · liste des exercices : la ligne + un bouton « Bien faire » à droite */
+.ex-pick-row { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+.ex-pick-row .food-row { margin-top: 0; flex: 1; min-width: 0; }
+.ex-pick-row .ex-peek { flex: none; width: 44px; height: 44px; color: var(--muted); }
 .food-row.has > .ic { color: var(--green-ink); }
 .ex-group { margin-top: 14px; }
 .ex-group-head { display: flex; align-items: center; gap: 8px; font-size: 0.875rem; }

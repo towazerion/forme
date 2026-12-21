@@ -3578,6 +3578,10 @@ test('Aliments courants en anglais, recherche par le nom anglais (v0.10.44)', ()
   } finally { T.setLang('fr'); }
   expect(/Riz cuit/.test(T.mealListHTML('')), true);
 });
+test('Liste des exercices : bouton « Bien faire » sur chaque ligne (v0.10.46)', () => {
+  const html = T.exListHTML('presse');
+  expect([/data-action="ex-peek" data-name="Presse à cuisses"/.test(html), /aria-label="Bien faire : Presse à cuisses"/.test(html), (html.match(/ex-pick-row/g) || []).length === (html.match(/data-action="x-pick"/g) || []).length], [true, true, true]);
+});
 test('export CSV : une ligne par série, cardio et pesées, au format français', () => {
   T.S.sessions = [mkS(day(2), [{ name: 'Squat barre', sets: 2, reps: 5, w: 82.5, outcome: 'done' }, { name: 'Curl barre EZ', sets: 3, reps: 10, w: 20, outcome: 'skip' }]),
     { id: 'c', name: 'Course; facile', date: day(1), cardio: { track: 'run' }, duration: 1800, results: [] }];

@@ -19,7 +19,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.45';
+export const APP_VERSION = '0.10.46';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -489,8 +489,10 @@ export function exListHTML(q = '') {
     if (!rows.length) return '';
     return `<div class="ex-group"><div class="ex-group-head">${muscleBadge(g, 26)}<b>${tr(g)}</b></div>
       ${rows.map(([n]) => { const has = inTpl.has(norm(n)), st = exerciseSetup(n);
-        return `<button class="food-row ${has ? 'has' : ''}" data-action="x-pick" data-name="${esc(n)}"><span class="grow"><b>${esc(tr(n))}</b><br>
-          <span class="small muted">${has ? tr('déjà dans la séance') : `${st.min}-${st.max} reps${st.w ? ` · ${kg(st.w)} ${U()}` : ''}`}</span></span>${ic(has ? 'check' : 'plus')}</button>`; }).join('')}</div>`;
+        // v0.10.46 · à côté de chaque exercice, « Bien faire » : consignes et schéma avant de l'ajouter
+        return `<div class="ex-pick-row"><button class="food-row ${has ? 'has' : ''}" data-action="x-pick" data-name="${esc(n)}"><span class="grow"><b>${esc(tr(n))}</b><br>
+          <span class="small muted">${has ? tr('déjà dans la séance') : `${st.min}-${st.max} reps${st.w ? ` · ${kg(st.w)} ${U()}` : ''}`}</span></span>${ic(has ? 'check' : 'plus')}</button>
+          <button class="icon ex-peek" data-action="ex-peek" data-name="${esc(n)}" aria-label="${esc(tr('Bien faire : {x}', { x: tr(n) }))}">${ic('info')}</button></div>`; }).join('')}</div>`;
   }).join('');
   return out || `<p class="empty">${tr('Aucun exercice trouvé.')}</p>`;
 }
