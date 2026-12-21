@@ -3433,3 +3433,7 @@ body.kb .sheet-panel { max-height: calc(100dvh - var(--kb, 0px) - 24px); padding
 @media (max-width: 359px) { .feel-chips .chip { white-space: normal; line-height: 1.15; } }
 /* v0.10.27 · Modifier le profil : « Photo » et « Lumi » (boutons .plain) n'avaient aucune marge intérieure */
 .p-choice button.mini { padding: 0 14px; }
+/* v0.10.32 · Import Strong / Hevy : le résumé, une ligne par information */
+.imp-sum { display: flex; flex-direction: column; gap: 4px; margin: 0 0 12px; }
+.imp-sum small { color: var(--muted); font-size: 0.8125rem; line-height: 1.35; }
+.imp-unit { margin-bottom: 4px; }

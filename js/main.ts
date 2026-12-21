@@ -19,6 +19,7 @@ import { ACTIONS_MAMA, mamaChange, mamaEnter, postOf, pregOf } from './mama.ts';
 import { actKcal, addMeal, addMeals, lookupBarcode, openActivity, openCustomMeal, openMealSheet, openPortion, openScanner, openSlot, openSnacks, portionGrams, portionNums, refreshActivity, refreshPortion, saveActivity, typePortionGrams } from './nutrition.ts';
 import { ACTIONS_PERIOD } from './period.ts';
 import { DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, applyPlan, buildProgram, cueOf, kcalWhy, nutritionFor, profileOf, recompChoiceHTML, setBands, setEquip, suggestWeight, tplMinutes, weightGoalFor } from './plan.ts';
+import { ACTIONS_IMPORT, openImport } from './importcsv.ts';
 import { ACTIONS_PROFILE, onAvFile, watchAvatars } from './profile.ts';
 import { PDB, PHOTOS, compressPhoto, loadPhotos, openExSheet, openMeasures, openSession, saveMeasures, setPhotos, switchRecap } from './progress.ts';
 import { ACTIONS_PUBLIC } from './public.ts';
@@ -1005,7 +1006,7 @@ export async function forceUpdate(btn) {
 /** Démarrage de l'app : appelé par js/app.ts une fois tous les modules chargés. */
 export function boot() {
   errorsBoot();   // erreurs non prévues : envoyées pour qu'on les corrige (errors.ts)
-  Object.assign(ACTIONS, ACTIONS_FEEL, ACTIONS_CARE, ACTIONS_PERIOD, ACTIONS_SOCIAL, ACTIONS_FRIENDS, ACTIONS_AMIS, ACTIONS_CLUBS, ACTIONS_CARDS_LAZY, ACTIONS_FEEDLIFE, ACTIONS_PUBLIC, ACTIONS_PROFILE);
+  Object.assign(ACTIONS, ACTIONS_FEEL, ACTIONS_CARE, ACTIONS_PERIOD, ACTIONS_SOCIAL, ACTIONS_FRIENDS, ACTIONS_AMIS, ACTIONS_CLUBS, ACTIONS_CARDS_LAZY, ACTIONS_FEEDLIFE, ACTIONS_PUBLIC, ACTIONS_IMPORT, ACTIONS_PROFILE);
   watchAvatars();   // photos de profil chargées à la demande (profile.ts)
   try { kbWatch(); } catch (e) { /* hors navigateur */ }   // v0.10.1 : clavier ouvert (ui.ts)
   // v0.9.55 : l'ancien rang devient un badge ; le niveau de force du jour est retenu (sans fête, v0.9.56 : il peut baisser)
@@ -1126,6 +1127,12 @@ export function boot() {
       return;
     }
     if (t.id === 'stat-ex') { UI.statEx = t.value; render(); }
+    if (t.id === 'csv-file') {   // v0.10.32 : historique Strong ou Hevy (js/importcsv.ts)
+      const f = t.files[0];
+      if (f) f.text().then(openImport).catch(() => toast(tr('Fichier invalide')));
+      t.value = '';
+      return;
+    }
     if (t.id === 'import-file') {
       const f = t.files[0];
       if (!f) return;

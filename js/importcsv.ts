@@ -1,0 +1,205 @@
+/* Forme · importcsv.ts (v0.10.32) : reprendre son historique depuis Strong ou Hevy.
+   L'utilisateur exporte un CSV depuis l'autre app (Strong : Réglages › Exporter les données ; Hevy : Profil › Réglages ›
+   Exporter les séances), puis le choisit ici. Tout se passe sur le téléphone : rien n'est envoyé, rien n'est remplacé.
+   Les séances sont AJOUTÉES (jamais d'écrasement) ; chacune garde une étiquette « src » : réimporter le même fichier n'ajoute rien.
+   Les noms d'exercices reconnus prennent le nom du catalogue Forme (records et graphiques continus) ; les autres gardent leur nom.
+   Échauffements et lignes de cardio (distance ou durée sans répétitions) sont ignorés. */
+import { $, CATALOG, S, U, dk, fold, fromKg, save, uid } from './core.ts';
+import { DICT_EN, LOC, nf, pl, tr } from './i18n.ts';
+import { render } from './render.ts';
+import { closeSheet, ic, showSheet, toast } from './ui.ts';
+
+const LB = 0.45359237;
+
+/** CSV → lignes de cellules (guillemets, guillemets doublés, retours à la ligne entre guillemets ; virgule ou point-virgule). */
+export function parseCSV(text: string): string[][] {
+  const t = String(text || '').replace(/^\uFEFF/, '');
+  const first = t.split(/\r?\n/, 1)[0] || '';
+  const sep = (first.match(/;/g) || []).length > (first.match(/,/g) || []).length ? ';' : ',';
+  const rows: string[][] = []; let row: string[] = [], cell = '', q = false;
+  for (let i = 0; i < t.length; i++) {
+    const ch = t[i];
+    if (q) {
+      if (ch === '"') { if (t[i + 1] === '"') { cell += '"'; i++; } else q = false; }
+      else cell += ch;
+    } else if (ch === '"') q = true;
+    else if (ch === sep) { row.push(cell); cell = ''; }
+    else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && t[i + 1] === '\n') i++;
+      row.push(cell); cell = '';
+      if (row.some((c) => c.trim() !== '')) rows.push(row);
+      row = [];
+    } else cell += ch;
+  }
+  row.push(cell);
+  if (row.some((c) => c.trim() !== '')) rows.push(row);
+  return rows;
+}
+
+const num = (v) => { const n = parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : null; };
+const MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+/** « 2023-01-15 10:30:00 », « 2023-01-15T10:30 », « 15 Jan 2023, 10:30 » → Date locale (ou null). */
+export function parseWhen(v): Date | null {
+  const s = String(v || '').trim();
+  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+  if (m) return new Date(+m[1], +m[2] - 1, +m[3], +(m[4] || 12), +(m[5] || 0), +(m[6] || 0));
+  m = s.match(/^(\d{1,2}) ([A-Za-z]{3})[a-z]* (\d{4}),? ?(\d{1,2})?:?(\d{2})?/);
+  if (m && MON[m[2].toLowerCase()]) return new Date(+m[3], MON[m[2].toLowerCase()] - 1, +m[1], +(m[4] || 12), +(m[5] || 0));
+  const d = new Date(s);
+  return isNaN(+d) ? null : d;
+}
+/** Durée Strong : « 1h 5m », « 45m », « 30s » ou un nombre de secondes. */
+export function parseDur(v): number {
+  const s = String(v || '').trim();
+  if (/^\d+(\.\d+)?$/.test(s)) return Math.round(+s);
+  const h = +(s.match(/(\d+)\s*h/)?.[1] || 0), mi = +(s.match(/(\d+)\s*m(?!s)/)?.[1] || 0), se = +(s.match(/(\d+)\s*s/)?.[1] || 0);
+  return h * 3600 + mi * 60 + se;
+}
+
+/* ---------- Noms d'exercices : de l'anglais de Strong/Hevy vers le catalogue ---------- */
+const STOP = new Set(['the', 'a', 'de', 'du', 'la', 'le', 'des', 'a', 'au', 'avec', 'with', 'on', 'en', 'et', 'and']);
+const SYN: Record<string, string> = { barbell: 'barre', dumbbell: 'halteres', dumbbells: 'halteres', cable: 'poulie', machine: 'machine', smith: 'smith', bodyweight: '', weighted: 'leste', incline: 'incline', decline: 'decline', seated: 'assis', standing: 'debout', 'ez': 'ez' };
+/** Clé de comparaison : mots en minuscules, sans accents ni ponctuation, triés (l'ordre « Bench Press (Barbell) » / « Barbell bench press » n'importe pas). */
+export const exKey = (n) => [...new Set(fold(n).replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter((w) => w && !STOP.has(w)))].sort().join(' ');
+/** Noms courants de Strong et Hevy qui ne se déduisent pas mot à mot. */
+const ALIAS: Record<string, string> = {
+  'bench press barbell': 'Développé couché barre', 'bench press dumbbell': 'Développé couché haltères', 'incline bench press barbell': 'Développé incliné barre',
+  'incline bench press dumbbell': 'Développé incliné haltères', 'squat barbell': 'Squat barre', 'back squat barbell': 'Squat barre', 'deadlift barbell': 'Soulevé de terre',
+  'romanian deadlift barbell': 'Soulevé de terre roumain', 'romanian deadlift dumbbell': 'Soulevé de terre roumain haltères', 'overhead press barbell': 'Développé militaire barre',
+  'shoulder press dumbbell': 'Développé militaire haltères', 'overhead press dumbbell': 'Développé militaire haltères', 'lat pulldown cable': 'Tirage vertical',
+  'lat pulldown machine': 'Tirage vertical machine', 'seated row cable': 'Rowing assis', 'leg press': 'Presse à cuisses', 'leg press machine': 'Presse à cuisses',
+  'leg extension machine': 'Leg extension', 'lying leg curl machine': 'Leg curl allongé', 'seated leg curl machine': 'Leg curl assis', 'pull up': 'Tractions', 'chin up': 'Tractions supination',
+  'bicep curl barbell': 'Curl barre', 'bicep curl dumbbell': 'Curl haltères', 'hammer curl dumbbell': 'Curl marteau', 'triceps pushdown cable': 'Extension triceps poulie',
+  'hip thrust barbell': 'Hip thrust barre', 'lateral raise dumbbell': 'Élévations latérales', 'chest fly dumbbell': 'Écarté haltères', 'bent over row barbell': 'Rowing barre',
+  'push up': 'Pompes', 'plank': 'Gainage', 'dip': 'Dips', 'dips': 'Dips', 'calf raise standing': 'Mollets debout', 'standing calf raise': 'Mollets debout',
+};
+let NAMES: Map<string, string> | null = null;
+/** Index : clé → nom du catalogue, à partir des noms français ET de leur traduction anglaise. */
+function names() {
+  if (NAMES) return NAMES;
+  NAMES = new Map();
+  const all = Object.values(CATALOG).flat().map((x: any) => x[0]);
+  for (const fr of all) {
+    NAMES.set(exKey(fr), fr);
+    if (DICT_EN[fr]) NAMES.set(exKey(DICT_EN[fr]), fr);
+  }
+  for (const [k, fr] of Object.entries(ALIAS)) if (all.includes(fr)) NAMES.set(exKey(k), fr);
+  return NAMES;
+}
+/** Nom Forme pour un nom venu d'ailleurs (null si inconnu : on garde alors le nom d'origine). */
+export function matchEx(name: string): string | null {
+  const N = names(), k = exKey(name);
+  if (N.has(k)) return N.get(k);
+  const syn = exKey(k.split(' ').map((w) => SYN[w] ?? w).join(' '));   // « barbell » → « barre », etc.
+  return N.get(syn) || null;
+}
+
+/* ---------- Lecture d'un export ---------- */
+type Row = { key: string, title: string, when: Date, dur: number, ex: string, w: number | null, reps: number | null };
+export type Parsed = { app: 'strong' | 'hevy', rows: Row[], warm: number, cardio: number, unitKnown: boolean, unit: 'kg' | 'lb' };
+export function readExport(text: string): Parsed | null {
+  const rows = parseCSV(text);
+  if (rows.length < 2) return null;
+  const H = rows[0].map((h) => h.trim().toLowerCase()), col = (n) => H.indexOf(n);
+  const out: Row[] = []; let warm = 0, cardio = 0;
+  if (col('exercise_title') >= 0 && col('start_time') >= 0) {   // Hevy
+    const lbs = col('weight_lbs') >= 0, wc = lbs ? col('weight_lbs') : col('weight_kg');
+    for (const r of rows.slice(1)) {
+      const when = parseWhen(r[col('start_time')]); if (!when) continue;
+      if (/warm/i.test(r[col('set_type')] || '')) { warm++; continue; }
+      const reps = num(r[col('reps')]);
+      if (!reps) { cardio++; continue; }
+      const end = parseWhen(r[col('end_time')]);
+      out.push({ key: `${r[col('title')]}|${r[col('start_time')]}`, title: r[col('title')] || 'Séance', when, dur: end ? Math.max(0, Math.round((+end - +when) / 1000)) : 0,
+        ex: (r[col('exercise_title')] || '').trim(), w: num(r[wc]), reps });
+    }
+    return out.length ? { app: 'hevy', rows: out, warm, cardio, unitKnown: wc >= 0, unit: lbs ? 'lb' : 'kg' } : null;
+  }
+  if (col('exercise name') >= 0 && col('date') >= 0) {   // Strong
+    for (const r of rows.slice(1)) {
+      const when = parseWhen(r[col('date')]); if (!when) continue;
+      if (/^w/i.test((r[col('set order')] || '').trim())) { warm++; continue; }
+      const reps = num(r[col('reps')]);
+      if (!reps) { cardio++; continue; }
+      out.push({ key: `${r[col('workout name')]}|${r[col('date')]}`, title: r[col('workout name')] || 'Séance', when, dur: parseDur(r[col('duration')]),
+        ex: (r[col('exercise name')] || '').trim(), w: num(r[col('weight')]), reps });
+    }
+    return out.length ? { app: 'strong', rows: out, warm, cardio, unitKnown: false, unit: U() } : null;
+  }
+  return null;
+}
+/** Lignes → séances Forme (poids convertis dans l'unité de l'app). Les séances déjà importées sont écartées. */
+export function toSessions(P: Parsed, unit: 'kg' | 'lb' = P.unit) {
+  const have = new Set(S.sessions.map((s) => s.src).filter(Boolean));
+  const byW = new Map<string, Row[]>();
+  for (const r of P.rows) { if (!byW.has(r.key)) byW.set(r.key, []); byW.get(r.key).push(r); }
+  const conv = (w) => (w == null || w <= 0 ? 0 : Math.round(fromKg(unit === 'lb' ? w * LB : w) * 100) / 100);
+  const sessions = [], matched = new Set<string>(), kept = new Set<string>(); let dup = 0;
+  for (const [key, rs] of byW) {
+    const src = `${P.app}:${key}`;
+    if (have.has(src)) { dup++; continue; }
+    const byEx = new Map<string, Row[]>();
+    for (const r of rs) { if (!r.ex) continue; if (!byEx.has(r.ex)) byEx.set(r.ex, []); byEx.get(r.ex).push(r); }
+    const results = [...byEx].map(([ex, sets]) => {
+      const fr = matchEx(ex); (fr ? matched : kept).add(ex);
+      const log = sets.map((x) => ({ w: conv(x.w), reps: Math.round(x.reps) }));
+      const top = log.reduce((a, b) => (b.w > a.w || (b.w === a.w && b.reps > a.reps) ? b : a));
+      return { name: fr || ex, sets: log.length, reps: top.reps, w: top.w || null, outcome: 'done', actual: null, next: null, record: false, log, bw: !top.w, imp: P.app };
+    });
+    if (!results.length) continue;
+    const w0 = rs[0].when;
+    sessions.push({ id: uid(), name: rs[0].title, date: dk(w0), end: +w0 + (rs[0].dur || 0) * 1000, duration: rs[0].dur || 0, results, src });
+  }
+  sessions.sort((a, b) => a.date.localeCompare(b.date) || a.end - b.end);
+  return { sessions, dup, matched: matched.size, kept: kept.size };
+}
+/** Ajoute les séances (triées par date avec celles déjà là). Jamais de suppression ni de remplacement. */
+export function addSessions(list) {
+  if (!list.length) return 0;
+  S.sessions = [...S.sessions, ...list].sort((a, b) => String(a.date).localeCompare(String(b.date)) || (a.end || 0) - (b.end || 0));
+  save();
+  return list.length;
+}
+
+/* ---------- Écran ---------- */
+let PENDING: Parsed | null = null, UNIT: 'kg' | 'lb' = 'kg';
+const fmtD = (d) => new Date(`${d}T12:00`).toLocaleDateString(LOC(), { day: 'numeric', month: 'short', year: 'numeric' });
+function sheetHTML() {
+  const P = PENDING, R = toSessions(P, UNIT), n = R.sessions.length;
+  const span = !n ? '' : R.sessions[0].date === R.sessions[n - 1].date ? fmtD(R.sessions[0].date) : `${fmtD(R.sessions[0].date)} → ${fmtD(R.sessions[n - 1].date)}`;
+  const skipped = [P.warm ? tr(pl(P.warm) ? '{n} séries d\'échauffement' : '{n} série d\'échauffement', { n: nf(P.warm) }) : '', P.cardio ? tr(pl(P.cardio) ? '{n} lignes de cardio' : '{n} ligne de cardio', { n: nf(P.cardio) }) : ''].filter(Boolean).join(' · ');
+  return `<p class="small muted" style="margin:0 0 12px">${tr('Fichier {a} : les séances s\'ajoutent à ton historique. Rien n\'est remplacé ni envoyé.', { a: P.app === 'hevy' ? 'Hevy' : 'Strong' })}</p>
+    <div class="card soft imp-sum">
+      <b>${n ? tr(pl(n) ? '{n} séances à ajouter' : '{n} séance à ajouter', { n: nf(n) }) : tr('Rien de nouveau à ajouter')}</b>
+      ${span ? `<small>${span}</small>` : ''}
+      ${R.matched || R.kept ? `<small>${[R.matched ? tr(pl(R.matched) ? '{n} exercices reconnus' : '{n} exercice reconnu', { n: R.matched }) : '', R.kept ? tr(pl(R.kept) ? '{n} gardés sous leur nom' : '{n} gardé sous son nom', { n: R.kept }) : ''].filter(Boolean).join(' · ')}</small>` : ''}
+      ${R.dup ? `<small>${tr(pl(R.dup) ? '{n} séances déjà importées, ignorées' : '{n} séance déjà importée, ignorée', { n: R.dup })}</small>` : ''}
+      ${skipped ? `<small>${tr('Ignoré : {x}', { x: skipped })}</small>` : ''}
+    </div>
+    ${P.unitKnown ? '' : `<div class="section-label">${tr('Unité des charges dans ce fichier')}</div>
+      <div class="seg mini portion-mode imp-unit" role="group" aria-label="${tr('Unité des charges dans ce fichier')}">${(['kg', 'lb'] as const).map((u) => `<button class="${UNIT === u ? 'on' : ''}" data-action="imp-unit" data-u="${u}" aria-pressed="${UNIT === u}">${u}</button>`).join('')}</div>`}
+    <p class="small muted" style="margin:12px 2px">${tr('Les séances importées comptent dans tes records, tes graphiques, tes badges, ta série et ton niveau de force. Ton programme ne change pas.')}</p>
+    <button class="primary block" data-action="imp-go" ${n ? '' : 'disabled'}>${tr('Ajouter à mon historique')}</button>
+    <button class="plain block" data-action="imp-cancel">${tr('Annuler')}</button>`;
+}
+export function openImport(text: string) {
+  const P = readExport(text);
+  if (!P) { toast(tr('Ce fichier n\'est pas un export Strong ou Hevy reconnu')); return; }
+  PENDING = P; UNIT = P.unit;
+  $('#sheet-title').textContent = tr('Importer mon historique');
+  $('#sheet-body').innerHTML = sheetHTML();
+  showSheet();
+}
+export const ACTIONS_IMPORT = {
+  'imp-pick': () => $('#csv-file')?.click(),
+  'imp-unit': (el) => { UNIT = el.dataset.u === 'lb' ? 'lb' : 'kg'; $('#sheet-body').innerHTML = sheetHTML(); },
+  'imp-cancel': () => { PENDING = null; closeSheet(); },
+  'imp-go': () => {
+    if (!PENDING) return;
+    const R = toSessions(PENDING, UNIT), n = addSessions(R.sessions);
+    PENDING = null; closeSheet(); render();
+    toast(tr(pl(n) ? '{n} séances ajoutées à ton historique' : '{n} séance ajoutée à ton historique', { n: nf(n) }));
+  },
+};
+export const importNote = () => `<button class="plain block with-ic" data-action="imp-pick" style="margin-top:4px">${ic('history')}${tr('Importer depuis Strong ou Hevy (CSV)')}</button>
+  <input type="file" id="csv-file" accept=".csv,text/csv,text/comma-separated-values" hidden>`;

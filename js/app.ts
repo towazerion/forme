@@ -36,6 +36,7 @@ import './friends.ts';
 import './amis.ts';
 import './public.ts';
 import './profile.ts';
+import './importcsv.ts';   // v0.10.32 : historique Strong ou Hevy
 import './settings.ts';
 import './fx.ts';
 import './render.ts';

@@ -3,6 +3,7 @@ import { avatar } from './amis.ts';
 import { CARDIO, editCardioView, stageLabel, tplDuration, trackOf } from './cardio.ts';
 import { cloudOn, cloudState, cloudUser } from './cloud.ts';
 import { APP_VERSION, BU, S, U, UI, bwN, equipPickHTML, esc, fmtDate, groupOf, kg, muscleBadge, tplById, z2 } from './core.ts';
+import { importNote } from './importcsv.ts';
 import { cycleSettingsHTML, cycleSummary } from './cycle.ts';
 import { accountHTML, accountSummary, agoTxt, syncLine } from './friends.ts';
 import { fxOn } from './fx.ts';
@@ -151,7 +152,7 @@ export function dataSummary() {
 export function dataHTML(inAccount = false) {
   const file = `<p class="small muted" style="margin:14px 0 8px">${tr(cloudUser() ? 'Fichier : une copie complète (photos comprises), à garder où tu veux. Importer un fichier remplace les données, ici et sur ton compte.' : 'Fichier : une copie complète (photos comprises), à garder où tu veux. Importer un fichier remplace les données.')}</p>
     <div class="grid3"><button data-action="export">${tr('Exporter')}</button><button data-action="import">${tr('Importer')}</button><button class="danger" data-action="reset">${tr('Effacer')}</button></div>
-    <button class="plain block with-ic" data-action="export-csv" style="margin-top:8px">${ic('share')}${tr('Tout en tableau (CSV) : séances, repas, pesées')}</button>`;
+    <button class="plain block with-ic" data-action="export-csv" style="margin-top:8px">${ic('share')}${tr('Tout en tableau (CSV) : séances, repas, pesées')}</button>${importNote()}`;
   if (!cloudUser()) {
     return `<p class="small muted" style="margin-bottom:12px">${tr('Sans compte, tout reste sur ce téléphone, photos comprises : rien n\'est envoyé. Si tu le perds ou changes de téléphone, seul un fichier exporté permet de tout retrouver.')}</p>
       ${cloudOn() && !inAccount ? `<button class="tinted block" data-action="fr-signin">${tr('Créer un compte : tout sera sauvegardé')}</button>` : ''}${file}`;

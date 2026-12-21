@@ -3665,6 +3665,42 @@ test('Modifier le profil (v0.9.80) : les badges de la vitrine en tête de liste,
   T.UI.pe = null;
 });
 
+test('Import Strong (v0.10.32) : séances ajoutées, échauffements et cardio ignorés, noms du catalogue, réimport sans doublon', () => {
+  T.S.settings.unit = 'kg';
+  const before = T.S.sessions.length;
+  const csv = 'Date;Workout Name;Duration;Exercise Name;Set Order;Weight;Reps;Distance;Seconds;Notes;Workout Notes;RPE\n'
+    + '2026-03-02 18:00:00;"Push, day";1h 5m;Bench Press (Barbell);W;40;10;0;0;;;\n'
+    + '2026-03-02 18:00:00;"Push, day";1h 5m;Bench Press (Barbell);1;80;8;0;0;;;\n'
+    + '2026-03-02 18:00:00;"Push, day";1h 5m;Bench Press (Barbell);2;82,5;6;0;0;;;\n'
+    + '2026-03-02 18:00:00;"Push, day";1h 5m;Zercher Wobble;1;30;12;0;0;;;\n'
+    + '2026-03-02 18:00:00;"Push, day";1h 5m;Running;1;0;0;5;1500;;;\n'
+    + '2026-02-27 07:30:00;Legs;45m;Leg Press;1;120;10;0;0;;;\n';
+  const P = T.readExport(csv);
+  expect([P.app, P.rows.length, P.warm, P.cardio], ['strong', 4, 1, 1]);
+  const R = T.toSessions(P, 'kg');
+  expect([R.sessions.length, R.sessions[0].date, R.sessions[1].name, R.sessions[1].duration, R.matched, R.kept], [2, '2026-02-27', 'Push, day', 3900, 2, 1]);
+  const bench = R.sessions[1].results[0];
+  expect([bench.name, bench.sets, bench.w, bench.reps, bench.log.length, R.sessions[1].results[1].name], ['Développé couché barre', 2, 82.5, 6, 2, 'Zercher Wobble']);
+  expect(T.addSessions(R.sessions), 2);
+  expect([T.S.sessions.length - before, T.bestWeight('Développé couché barre'), T.sessionVolume(T.S.sessions.find((s) => s.name === 'Push, day'))], [2, 82.5, 80 * 8 + 82.5 * 6 + 30 * 12]);
+  const again = T.toSessions(T.readExport(csv), 'kg');
+  expect([again.sessions.length, again.dup], [0, 2], 'réimport :');
+});
+
+test('Import Hevy (v0.10.32) : dates « 15 Jan 2026, 10:30 », livres converties, inconnu → null', () => {
+  T.S.settings.unit = 'kg';
+  const csv = '"title","start_time","end_time","description","exercise_title","superset_id","exercise_notes","set_index","set_type","weight_lbs","reps","distance_miles","duration_seconds","rpe"\n'
+    + '"Upper","15 Jan 2026, 10:30","15 Jan 2026, 11:20","","Lat Pulldown (Cable)","","","0","warmup","50","12","","",""\n'
+    + '"Upper","15 Jan 2026, 10:30","15 Jan 2026, 11:20","","Lat Pulldown (Cable)","","","1","normal","100","10","","",""\n';
+  const P = T.readExport(csv);
+  expect([P.app, P.unit, P.unitKnown, P.warm], ['hevy', 'lb', true, 1]);
+  const R = T.toSessions(P);
+  const r = R.sessions[0].results[0];
+  expect([R.sessions[0].date, R.sessions[0].duration, r.w], ['2026-01-15', 3000, 45.36]);
+  expect([T.readExport('a,b\n1,2'), T.matchEx('Totally Unknown Move')], [null, null]);
+  expect(T.parseCSV('a,"b ""c"", d"\n1,2').map((x) => x.length), [2, 2]);
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;
