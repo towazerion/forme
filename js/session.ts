@@ -418,7 +418,7 @@ export function tplFatigue(t, rec = recovery()) {
 export const shortGroup = (g) => g.replace(/ \(.*\)/, '').replace('Arrière d\'épaule', 'Arr. d\'épaule');
 /** « Pectoraux, Dos » : noms courts, sans doublon (les deux dos ne font qu'un). */
 export const groupsTxt = (gs) => [...new Set<any>(gs.map(shortGroup))].join(', ');
-export const leftTxt = (h) => (h >= 24 ? `~${Math.round(h / 24)} j` : `~${h} h`);
+export const leftTxt = (h) => (h >= 24 ? `~${Math.round(h / 24)} ${tr('j')}` : `~${h} h`);
 /** Silhouettes face et dos : chaque zone prend l'état de récupération du muscle qui la couvre (le plus fatigué l'emporte). */
 export function bodyMap(rec, view, label) {
   const rank = { ready: 0, mid: 1, tired: 2 }, colors = {};
@@ -440,11 +440,11 @@ export function recoveryCard() {
   }
   const busy = Object.entries<any>(merged).map(([k, v]) => [k, v[1], v[0]]).sort((a, b) => b[1].left - a[1].left);
   return `<div class="card recovery">
-    <div class="row between" style="margin-bottom:6px"><h2>Récupération</h2><span class="pill ${busy.length ? 'orange' : 'green'}">${busy.length ? `${busy.length} en récup` : 'tout est prêt'}</span></div>
-    <div class="body-maps">${bodyMap(rec, 'f', 'Face')}${bodyMap(rec, 'b', 'Dos')}</div>
-    <div class="legend center"><span><i class="lg-ready"></i>prêt</span><span><i class="lg-mid"></i>en récupération</span><span><i class="lg-tired"></i>fatigué</span></div>
-    ${busy.length ? busy.map(([k, o, g]) => `<div class="list-item">${muscleBadge(g, 28)}<span class="grow">${esc(k)}</span><span class="small muted">prêt dans ${leftTxt(o.left)}</span></div>`).join('')
-      : '<p class="small muted center" style="margin-top:8px">Tous tes muscles ont récupéré : tu peux tout travailler.</p>'}
+    <div class="row between" style="margin-bottom:6px"><h2>${tr('Récupération')}</h2><span class="pill ${busy.length ? 'orange' : 'green'}">${busy.length ? tr('{n} en récup', { n: busy.length }) : tr('tout est prêt')}</span></div>
+    <div class="body-maps">${bodyMap(rec, 'f', tr('Face'))}${bodyMap(rec, 'b', tr('Dos'))}</div>
+    <div class="legend center"><span><i class="lg-ready"></i>${tr('prêt')}</span><span><i class="lg-mid"></i>${tr('en récupération')}</span><span><i class="lg-tired"></i>${tr('fatigué')}</span></div>
+    ${busy.length ? busy.map(([k, o, g]) => `<div class="list-item">${muscleBadge(g, 28)}<span class="grow">${esc(tr(k))}</span><span class="small muted">${tr('prêt dans {x}', { x: leftTxt(o.left) })}</span></div>`).join('')
+      : `<p class="small muted center" style="margin-top:8px">${tr('Tous tes muscles ont récupéré : tu peux tout travailler.')}</p>`}
   </div>`;
 }
 

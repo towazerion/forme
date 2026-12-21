@@ -1,3 +1,4 @@
+import { LOC, tr } from './i18n.ts';
 import { AFTER, VIEWS } from './consts.ts';
 import { CARDIO, cardioCard, paceTxt, stageTxt, trackOf } from './cardio.ts';
 import { cloudUser } from './cloud.ts';
@@ -24,7 +25,7 @@ import { bar, buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
 export const PTABS = [['activity', 'Activité'], ['strength', 'Muscles'], ['body', 'Corps']];
 VIEWS.progress = () => {
   const tab = PTABS.some(([k]) => k === UI.pTab) ? UI.pTab : 'activity';
-  const seg = `<div class="ptabs" role="tablist" style="--i:${PTABS.findIndex(([k]) => k === tab)}">${PTABS.map(([k, l]) => `<button role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" data-action="ptab" data-t="${k}">${l}</button>`).join('')}</div>`;
+  const seg = `<div class="ptabs" role="tablist" style="--i:${PTABS.findIndex(([k]) => k === tab)}">${PTABS.map(([k, l]) => `<button role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" data-action="ptab" data-t="${k}">${tr(l)}</button>`).join('')}</div>`;
   return seg + `<div class="ptab-body">${tab === 'strength' ? strengthTab() : tab === 'body' ? bodyTab() : activityTab()}</div>`;
 };
 
@@ -32,16 +33,16 @@ VIEWS.progress = () => {
 export function activityTab() {
   const ws = weekStreak();
   // nouvel utilisateur : un mot d'accueil plutôt qu'un mur de zéros (les badges montrent déjà ce qui l'attend)
-  if (!S.sessions.length) return `<div class="card empty-hero">${glassSlot('empty', 'empty-obj')}<h2>Ton activité s'affichera ici</h2>
-    <p class="small muted">Régularité, bilan de la semaine et du mois, historique : tout se remplit dès ta première séance.</p>
-    <button class="primary block with-ic" data-action="goto" data-tab="home">${ic('play')}Voir ma séance du jour</button></div>`;
+  if (!S.sessions.length) return `<div class="card empty-hero">${glassSlot('empty', 'empty-obj')}<h2>${tr('Ton activité s\'affichera ici')}</h2>
+    <p class="small muted">${tr('Régularité, bilan de la semaine et du mois, historique : tout se remplit dès ta première séance.')}</p>
+    <button class="primary block with-ic" data-action="goto" data-tab="home">${ic('play')}${tr('Voir ma séance du jour')}</button></div>`;
   // le calendrier d'abord : c'est la vue la plus parlante (régularité d'un coup d'œil)
   const paused = pauseOn();
   return `<div class="card">
-    <div class="row between" style="margin-bottom:12px"><h2>Régularité</h2>${ws ? `<span class="pill green with-ic">${ic('flame')}${ws} sem. d'affilée</span>` : ''}</div>
+    <div class="row between" style="margin-bottom:12px"><h2>${tr('Régularité')}</h2>${ws ? `<span class="pill green with-ic">${ic('flame')}${tr('{n} sem. d\'affilée', { n: ws })}</span>` : ''}</div>
     ${activityGrid()}
-    <div class="ag-legend small muted"><span><i></i>repos</span><span><i class="l1"></i>séance</span><span><i class="l2"></i>2 séances</span></div>
-    ${paused ? `<div class="ag-pause small muted"><span class="grow">Série en pause jusqu'à ta prochaine séance, au plus tard le ${fmtDate(pauseCap(), { day: 'numeric', month: 'long' })}.</span><button class="plain" data-action="rank-pause">Reprendre</button></div>` : ''}
+    <div class="ag-legend small muted"><span><i></i>${tr('repos')}</span><span><i class="l1"></i>${tr('séance')}</span><span><i class="l2"></i>${tr('2 séances')}</span></div>
+    ${paused ? `<div class="ag-pause small muted"><span class="grow">${tr('Série en pause jusqu\'à ta prochaine séance, au plus tard le {d}.', { d: fmtDate(pauseCap(), { day: 'numeric', month: 'long' }) })}</span><button class="plain" data-action="rank-pause">${tr('Reprendre')}</button></div>` : ''}
   </div>
   ${recapCard()}
   ${cardioCard()}
@@ -51,15 +52,15 @@ export function activityTab() {
 export function historyCard() {
   const all = [...S.sessions].reverse(), shown = all.slice(0, UI.histN || 6);
   return `<div class="card">
-    <h2 style="margin-bottom:6px">Historique</h2>
+    <h2 style="margin-bottom:6px">${tr('Historique')}</h2>
     ${shown.length ? shown.map((s) => {
       const rec = sessionRecords(s), vol = sessionVolume(s);
       return `<button class="hist-row" data-action="session-open" data-id="${s.id}">
         <span class="hist-day"><b>${fromKey(s.date).getDate()}</b><small>${fmtDate(s.date, { month: 'short' }).replace('.', '')}</small></span>
         <span class="grow"><b>${esc(s.name)}</b><br><span class="small muted">${fmtDate(s.date, { weekday: 'long' })} · ${fmtMin(s.duration)}${vol ? ` · ${fmtTons(vol)}` : ''}${s.cardio ? ` · ${s.cardio.km ? `${kg(s.cardio.km)} km · ` : ''}${s.cardio.kcal} kcal` : ''}</span></span>
-        ${rec ? `<span class="pill gold with-ic">${ic('trophy')}${rec}</span>` : ''}${s.cardio?.up ? `<span class="pill green with-ic">${ic('up')}palier</span>` : ''}${ic('chevR', 'chev')}</button>`;
-    }).join('') : '<p class="empty">Aucune séance pour l\'instant.</p>'}
-    ${all.length > shown.length ? `<button class="plain block" data-action="hist-more">Voir plus (${all.length - shown.length})</button>` : ''}
+        ${rec ? `<span class="pill gold with-ic">${ic('trophy')}${rec}</span>` : ''}${s.cardio?.up ? `<span class="pill green with-ic">${ic('up')}${tr('palier')}</span>` : ''}${ic('chevR', 'chev')}</button>`;
+    }).join('') : `<p class="empty">${tr('Aucune séance pour l\'instant.')}</p>`}
+    ${all.length > shown.length ? `<button class="plain block" data-action="hist-more">${tr('Voir plus ({n})', { n: all.length - shown.length })}</button>` : ''}
   </div>`;
 }
 
@@ -72,22 +73,22 @@ export function strengthTab() {
   return `${levelCard()}${recoveryCard()}
   ${muscleVolumeCard()}
   <div class="card">
-    <h2 style="margin-bottom:6px">Charges</h2>
-    ${names.length ? `<select id="stat-ex" aria-label="Exercice">${names.map((n) => `<option ${n === UI.statEx ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
+    <h2 style="margin-bottom:6px">${tr('Charges')}</h2>
+    ${names.length ? `<select id="stat-ex" aria-label="${tr('Exercice')}">${names.map((n) => `<option ${n === UI.statEx ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
       ${strengthTiles(UI.statEx)}
       <canvas class="chart" id="ch-ex" style="margin-top:12px"></canvas>
-      <div class="legend"><span><i style="background:var(--brand)"></i>force max estimée</span><span><i class="dash"></i>charge utilisée</span></div>
-      <button class="tinted block with-ic" data-action="ex-sheet" data-name="${esc(UI.statEx)}" style="margin-top:12px">${ic('trophy')}Records par reps et historique</button>` : ''}
-    ${prog.length ? `<div class="section-label" style="margin:18px 0 2px">Depuis le début</div>${(UI.allProg ? prog : prog.slice(0, 5)).map((p) => `<div class="list-item"><span class="grow">${esc(p.name)}</span><span class="small muted">${kg(p.from)} → <b style="color:var(--text)">${kg(p.to)} ${U()}</b>${p.to > p.from ? ` <span class="pill green">+${Math.round(((p.to - p.from) / p.from) * 100)} %</span>` : ''}</span></div>`).join('')}
-      ${prog.length > 5 ? `<button class="plain block" data-action="more" data-k="allProg">${UI.allProg ? 'Voir moins' : `Voir les ${prog.length} exercices`}</button>` : ''}`
-      : '<p class="empty">Tes progrès apparaîtront après ta première séance.</p>'}
+      <div class="legend"><span><i style="background:var(--brand)"></i>${tr('force max estimée')}</span><span><i class="dash"></i>${tr('charge utilisée')}</span></div>
+      <button class="tinted block with-ic" data-action="ex-sheet" data-name="${esc(UI.statEx)}" style="margin-top:12px">${ic('trophy')}${tr('Records par reps et historique')}</button>` : ''}
+    ${prog.length ? `<div class="section-label" style="margin:18px 0 2px">${tr('Depuis le début')}</div>${(UI.allProg ? prog : prog.slice(0, 5)).map((p) => `<div class="list-item"><span class="grow">${esc(p.name)}</span><span class="small muted">${kg(p.from)} → <b style="color:var(--text)">${kg(p.to)} ${U()}</b>${p.to > p.from ? ` <span class="pill green">+${Math.round(((p.to - p.from) / p.from) * 100)} %</span>` : ''}</span></div>`).join('')}
+      ${prog.length > 5 ? `<button class="plain block" data-action="more" data-k="allProg">${UI.allProg ? tr('Voir moins') : tr('Voir les {n} exercices', { n: prog.length })}</button>` : ''}`
+      : `<p class="empty">${tr('Tes progrès apparaîtront après ta première séance.')}</p>`}
   </div>
-  ${recs.length ? `<div class="card"><h2 class="with-ic" style="margin-bottom:6px">${ic('trophy', 'gold')}Records</h2>
+  ${recs.length ? `<div class="card"><h2 class="with-ic" style="margin-bottom:6px">${ic('trophy', 'gold')}${tr('Records')}</h2>
     ${(UI.allRecs ? recs : recs.slice(0, 5)).map((r) => `<button class="list-item as-row" data-action="ex-sheet" data-name="${esc(r.name)}">${muscleBadge(groupOf(r.name), 28)}<span class="grow">${esc(r.name)}</span><b>${kg(r.w)} ${U()}</b>${ic('chevR', 'chev')}</button>`).join('')}
-    ${recs.length > 5 ? `<button class="plain block" data-action="more" data-k="allRecs">${UI.allRecs ? 'Voir moins' : `Voir les ${recs.length} records`}</button>` : ''}</div>` : ''}
-  ${stuck.length ? `<div class="card"><h2 style="margin-bottom:6px">À surveiller</h2>
-    ${stuck.map((n) => `<div class="list-item"><span class="grow">${esc(n)}<br><span class="small muted">pas de progrès depuis 4 séances</span></span><span class="pill orange">stagne</span></div>`).join('')}
-    <p class="small muted" style="margin-top:10px">À ta prochaine séance, l'app te proposera d'alléger ou de changer d'exercice. Vérifie aussi ton sommeil et tes calories.</p></div>` : ''}`;
+    ${recs.length > 5 ? `<button class="plain block" data-action="more" data-k="allRecs">${UI.allRecs ? tr('Voir moins') : tr('Voir les {n} records', { n: recs.length })}</button>` : ''}</div>` : ''}
+  ${stuck.length ? `<div class="card"><h2 style="margin-bottom:6px">${tr('À surveiller')}</h2>
+    ${stuck.map((n) => `<div class="list-item"><span class="grow">${esc(n)}<br><span class="small muted">${tr('pas de progrès depuis 4 séances')}</span></span><span class="pill orange">${tr('stagne')}</span></div>`).join('')}
+    <p class="small muted" style="margin-top:10px">${tr('À ta prochaine séance, l\'app te proposera d\'alléger ou de changer d\'exercice. Vérifie aussi ton sommeil et tes calories.')}</p></div>` : ''}`;
 }
 
 export function bodyTab() {
@@ -95,18 +96,18 @@ export function bodyTab() {
   const W = weightStatus();
   const gained = W.now != null && W.start ? W.now - W.start.kg : 0, toGo = W.final && W.start ? W.final.kg - W.start.kg : 0;
   return `<div class="card">
-    <div class="row between nowrap"><div><div class="sub">Poids</div><div class="metric">${W.now != null ? bwN(W.now) : '–'}<small>${BU()}</small></div></div>
-      <div style="text-align:right"><div class="sub">Objectif</div><div class="metric dim">${W.final ? bwN(W.final.kg) : '–'}<small>${BU()}</small></div></div></div>
+    <div class="row between nowrap"><div><div class="sub">${tr('Poids')}</div><div class="metric">${W.now != null ? bwN(W.now) : '–'}<small>${BU()}</small></div></div>
+      <div style="text-align:right"><div class="sub">${tr('Objectif')}</div><div class="metric dim">${W.final ? bwN(W.final.kg) : '–'}<small>${BU()}</small></div></div></div>
     <div style="margin:12px 0 6px">${bar(gained, toGo)}</div>
-    <div class="row between small muted"><span>${toGo ? `${gained >= 0 ? '+' : ''}${bwN(gained)} ${BU()} sur ${toGo > 0 ? '+' : ''}${bwN(toGo)}` : `${gained >= 0 ? '+' : ''}${bwN(gained)} ${BU()} depuis le départ`}</span>
+    <div class="row between small muted"><span>${toGo ? tr('{a} sur {b}', { a: `${gained >= 0 ? '+' : ''}${bwN(gained)} ${BU()}`, b: `${toGo > 0 ? '+' : ''}${bwN(toGo)}` }) : tr('{a} depuis le départ', { a: `${gained >= 0 ? '+' : ''}${bwN(gained)} ${BU()}` })}</span>
       <span style="color:${{ good: 'var(--green-ink)', warn: 'var(--orange-ink)' }[weightTxt(W).tone] || 'inherit'}">${weightTxt(W).text}</span></div>
-    <button class="tinted block with-ic" style="margin-top:12px" data-action="weigh">${ic('scale')}${W.today ? 'Corriger la pesée du jour' : 'Me peser'}</button>
+    <button class="tinted block with-ic" style="margin-top:12px" data-action="weigh">${ic('scale')}${tr(W.today ? 'Corriger la pesée du jour' : 'Me peser')}</button>
     <canvas class="chart" id="ch-weight" style="margin-top:16px"></canvas>
-    <div class="legend"><span><i style="background:var(--blue)"></i>ton poids (moy. 7 j)</span><span><i class="dash"></i>objectif</span></div>
+    <div class="legend"><span><i style="background:var(--blue)"></i>${tr('ton poids (moy. 7 j)')}</span><span><i class="dash"></i>${tr('objectif')}</span></div>
     ${mamaGainNote()}
-    ${cycleWater() ? `<p class="note info cy-water">${ic('drop')}<span>Jours de rétention d'eau (avant et au début des règles) : le poids peut monter sans que ce soit du gras.</span></p>` : ''}
+    ${cycleWater() ? `<p class="note info cy-water">${ic('drop')}<span>${tr('Jours de rétention d\'eau (avant et au début des règles) : le poids peut monter sans que ce soit du gras.')}</span></p>` : ''}
   </div>
-  ${cycleTracks() ? `<button class="card cy-link" data-action="cycle-open">${ic('drop', 'big-ic')}<span class="grow"><b>Mon cycle</b><small>${(() => { const U = cycleUsual(), C = cycleDay(); return C && !C.hormonal ? `${PHASES[C.phase].name} · jour ${C.day} · cycle de ${U.len} j${U.n ? '' : ' (réglage)'}` : `${U.known} règles notées`; })()}</small></span>${ic('chevR', 'chev')}</button>` : ''}
+  ${cycleTracks() ? `<button class="card cy-link" data-action="cycle-open">${ic('drop', 'big-ic')}<span class="grow"><b>${tr('Mon cycle')}</b><small>${(() => { const U = cycleUsual(), C = cycleDay(); return C && !C.hormonal ? `${PHASES[C.phase].name} · jour ${C.day} · cycle de ${U.len} j${U.n ? '' : ' (réglage)'}` : `${U.known} règles notées`; })()}</small></span>${ic('chevR', 'chev')}</button>` : ''}
   ${weighListHTML()}
   ${typeof measuresCard === 'function' ? measuresCard() : ''}
   ${photosCard()}`;
@@ -118,12 +119,12 @@ export function weighListHTML() {
   if (L.length < 2) return '';
   const shown = L.slice(0, UI.weighAll ? 60 : 5);
   return `<div class="card weigh-card">
-    <div class="row between" style="margin-bottom:6px"><h2>Mes pesées</h2><span class="small muted">touche pour corriger</span></div>
+    <div class="row between" style="margin-bottom:6px"><h2>${tr('Mes pesées')}</h2><span class="small muted">${tr('touche pour corriger')}</span></div>
     ${shown.map((w) => { const prev = L[L.indexOf(w) + 1], dd = prev ? round1(w.kg - prev.kg) : null;
       return `<button class="hist-row" data-action="weigh-edit" data-d="${w.date}">
         <span class="hist-day"><b>${fromKey(w.date).getDate()}</b><small>${fmtDate(w.date, { month: 'short' }).replace('.', '')}</small></span>
-        <span class="grow"><b>${bwN(w.kg)} ${BU()}</b><br><span class="small muted">${fmtDate(w.date, { weekday: 'long' })}${dd ? ` · ${dd > 0 ? '+' : '−'}${bwN(Math.abs(dd))} ${BU()}` : dd === 0 ? ' · stable' : ''}</span></span>${ic('chevR', 'chev')}</button>`; }).join('')}
-    ${L.length > 5 ? `<button class="plain block" data-action="more" data-k="weighAll" aria-expanded="${!!UI.weighAll}">${UI.weighAll ? 'Voir moins' : `Voir tout (${L.length})`}</button>` : ''}
+        <span class="grow"><b>${bwN(w.kg)} ${BU()}</b><br><span class="small muted">${fmtDate(w.date, { weekday: 'long' })}${dd ? ` · ${dd > 0 ? '+' : '−'}${bwN(Math.abs(dd))} ${BU()}` : dd === 0 ? ` · ${tr('stable')}` : ''}</span></span>${ic('chevR', 'chev')}</button>`; }).join('')}
+    ${L.length > 5 ? `<button class="plain block" data-action="more" data-k="weighAll" aria-expanded="${!!UI.weighAll}">${UI.weighAll ? tr('Voir moins') : tr('Voir tout ({n})', { n: L.length })}</button>` : ''}
   </div>`;
 }
 
@@ -142,37 +143,37 @@ export function measuresCard() {
   let read: any = '';
   if (M.length >= 2 && d('waist') != null && (d('arm') != null || d('chest') != null)) {
     const muscle = Math.max(d('arm') ?? -9, d('chest') ?? -9, d('thigh') ?? -9), waist = d('waist');
-    read = waist <= 0.5 && muscle > 0 ? ['good', 'Les mensurations montent sans que la taille bouge : tu prends surtout du muscle.']
-      : waist > 2 && waist > muscle * 1.5 ? ['warn', 'La taille monte plus vite que le reste : tu prends un peu de gras. Baisse légèrement les calories.']
-      : muscle > 0 ? ['info', (S.settings.goal === 'fat' ? 'Les mensurations montent : si la taille suit, revois les calories.' : 'Ça monte partout, à un rythme normal pour une prise de muscle.')] : waist < -0.5 && muscle >= -0.3 ? ['good', 'La taille descend et les bras tiennent : tu perds du gras, pas du muscle.'] : '';
+    read = waist <= 0.5 && muscle > 0 ? ['good', tr('Les mensurations montent sans que la taille bouge : tu prends surtout du muscle.')]
+      : waist > 2 && waist > muscle * 1.5 ? ['warn', tr('La taille monte plus vite que le reste : tu prends un peu de gras. Baisse légèrement les calories.')]
+      : muscle > 0 ? ['info', tr(S.settings.goal === 'fat' ? 'Les mensurations montent : si la taille suit, revois les calories.' : 'Ça monte partout, à un rythme normal pour une prise de muscle.')] : waist < -0.5 && muscle >= -0.3 ? ['good', tr('La taille descend et les bras tiennent : tu perds du gras, pas du muscle.')] : '';
   }
   return `<div class="card">
-    <div class="row between" style="margin-bottom:${M.length ? 12 : 6}px"><h2>Mensurations</h2><button class="tinted with-ic" data-action="measure-add">${ic('ruler')}${last ? 'Mesurer' : 'Commencer'}</button></div>
-    ${!M.length ? '<p class="small muted">Un mètre ruban, une fois par mois, le matin : bras, poitrine, taille, cuisse. C\'est le meilleur moyen de savoir si tu prends du muscle ou du gras.</p>' : `
-    <div class="stats measures">${MEASURES.map(([k, l]) => { const v = last[k], dd = d(k); return `<button class="stat ${k === sel ? 'sel' : ''} ${dd > 0 && k !== 'waist' ? 'good' : ''}" data-action="measure-key" data-k="${k}"><b>${v != null ? cm(v) : '–'}<small>cm</small></b><span>${l}${dd != null && dd !== 0 ? ` <span class="${(k === 'waist' ? dd < 0 : dd > 0) ? 'up' : 'muted'}">${dd > 0 ? '+' : ''}${cm(dd)}</span>` : ''}</span></button>`; }).join('')}</div>
+    <div class="row between" style="margin-bottom:${M.length ? 12 : 6}px"><h2>${tr('Mensurations')}</h2><button class="tinted with-ic" data-action="measure-add">${ic('ruler')}${tr(last ? 'Mesurer' : 'Commencer')}</button></div>
+    ${!M.length ? `<p class="small muted">${tr('Un mètre ruban, une fois par mois, le matin : bras, poitrine, taille, cuisse. C\'est le meilleur moyen de savoir si tu prends du muscle ou du gras.')}</p>` : `
+    <div class="stats measures">${MEASURES.map(([k, l]) => { const v = last[k], dd = d(k); return `<button class="stat ${k === sel ? 'sel' : ''} ${dd > 0 && k !== 'waist' ? 'good' : ''}" data-action="measure-key" data-k="${k}"><b>${v != null ? cm(v) : '–'}<small>cm</small></b><span>${tr(l)}${dd != null && dd !== 0 ? ` <span class="${(k === 'waist' ? dd < 0 : dd > 0) ? 'up' : 'muted'}">${dd > 0 ? '+' : ''}${cm(dd)}</span>` : ''}</span></button>`; }).join('')}</div>
     ${M.length >= 2 ? `<canvas class="chart small-chart" id="ch-measure" style="margin-top:12px"></canvas>` : ''}
     ${read ? `<div class="hint with-ic ${read[0]}" style="margin-top:12px">${ic(read[0] === 'warn' ? 'info' : 'up', read[0] === 'warn' ? 'warn' : 'ok')}<span>${read[1]}</span></div>` : ''}
-    <p class="small muted" style="margin-top:10px">${due ? `${last ? 'Dernière mesure le ' + fmtDate(last.date, { day: 'numeric', month: 'long' }) + ' : c\'est le moment de remesurer.' : ''}` : `Prochaine mesure vers le ${fmtDate(addDays(last.date, 30), { day: 'numeric', month: 'long' })}.`}</p>`}
+    <p class="small muted" style="margin-top:10px">${due ? (last ? tr('Dernière mesure le {d} : c\'est le moment de remesurer.', { d: fmtDate(last.date, { day: 'numeric', month: 'long' }) }) : '') : tr('Prochaine mesure vers le {d}.', { d: fmtDate(addDays(last.date, 30), { day: 'numeric', month: 'long' }) })}</p>`}
   </div>`;
 }
 export function openMeasures() {
   const M = [...(S.measures || [])].sort((a, b) => a.date.localeCompare(b.date)), last = M[M.length - 1] || {};
   const today = M.find((m) => m.date === dk());
-  $('#sheet-title').textContent = 'Mensurations';
-  $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 12px">En centimètres. Laisse vide ce que tu ne mesures pas.</p>
-    ${MEASURES.map(([k, l, how]) => `<label class="field measure-field"><span><b>${l}</b><small>${how}</small></span>
+  $('#sheet-title').textContent = tr('Mensurations');
+  $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 12px">${tr('En centimètres. Laisse vide ce que tu ne mesures pas.')}</p>
+    ${MEASURES.map(([k, l, how]) => `<label class="field measure-field"><span><b>${tr(l)}</b><small>${tr(how)}</small></span>
       <input type="number" inputmode="decimal" step="0.5" min="10" max="250" data-m="${k}" value="${esc((today || last)[k] ?? '')}" placeholder="${last[k] != null ? cm(last[k]) : ''}"></label>`).join('')}
-    <button class="primary block" data-action="measure-save" style="margin-top:14px">Enregistrer</button>
-    ${today ? `<button class="plain block danger-text" data-action="measure-del">Supprimer la mesure du jour</button>` : ''}`;
+    <button class="primary block" data-action="measure-save" style="margin-top:14px">${tr('Enregistrer')}</button>
+    ${today ? `<button class="plain block danger-text" data-action="measure-del">${tr('Supprimer la mesure du jour')}</button>` : ''}`;
   showSheet();
 }
 export function saveMeasures() {
   const m = { date: dk() };
   let any = false;
   document.querySelectorAll<HTMLInputElement>('#sheet-body [data-m]').forEach((i) => { const v = num(i.value); if (v != null && v >= 10 && v <= 250) { m[i.dataset.m] = round1(v); any = true; } });
-  if (!any) { toast('Entre au moins une mesure'); return; }
+  if (!any) { toast(tr('Entre au moins une mesure')); return; }
   S.measures = (S.measures || []).filter((x) => x.date !== m.date).concat(m);
-  save(); closeSheet(); buzz(20); render(); toast('Mensurations enregistrées');
+  save(); closeSheet(); buzz(20); render(); toast(tr('Mensurations enregistrées'));
 }
 
 /* ---------- Détail d'une séance (depuis l'historique) ---------- */
@@ -182,34 +183,34 @@ export function openSession(id) {
   const icon ={ done: ic('check', 'ok'), easy: ic('plus', 'blue'), fail: ic('x', 'warn'), skip: ic('skip', 'dim') };
   const vol = sessionVolume(s);
   $('#sheet-title').textContent = s.name;
-  $('#sheet-body').innerHTML = `<p class="small muted center" style="margin-top:2px">${fmtDate(s.date, { weekday: 'long', day: 'numeric', month: 'long' })}${s.end ? ` · ${new Date(s.end).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : ''}</p>
+  $('#sheet-body').innerHTML = `<p class="small muted center" style="margin-top:2px">${fmtDate(s.date, { weekday: 'long', day: 'numeric', month: 'long' })}${s.end ? ` · ${new Date(s.end).toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit' })}` : ''}</p>
     <div class="stats three" style="margin:14px 0 6px">
-      <div class="stat"><b>${Math.max(1, Math.round((s.duration || 0) / 60))}<small>min</small></b><span>durée</span></div>
-      <div class="stat"><b>${sessionSets(s)}</b><span>séries</span></div>
-      <div class="stat good"><b>${fmtTons(vol).replace(/ (t|kg|lb)$/, '<small>$1</small>')}</b><span>soulevés</span></div>
+      <div class="stat"><b>${Math.max(1, Math.round((s.duration || 0) / 60))}<small>min</small></b><span>${tr('durée')}</span></div>
+      <div class="stat"><b>${sessionSets(s)}</b><span>${tr('séries')}</span></div>
+      <div class="stat good"><b>${fmtTons(vol).replace(/ (t|kg|lb)$/, '<small>$1</small>')}</b><span>${tr('soulevés')}</span></div>
     </div>
     ${s.results.map((r) => `<div class="list-item">${muscleBadge(groupOf(r.name), 28)}<span class="grow"><span class="with-ic">${esc(r.name)}${r.record ? ic('trophy', 'gold') : ''}</span><br>
-      <span class="small muted">${r.outcome === 'skip' ? 'passé' : r.log?.length ? r.log.map((l) => `${l.reps}${l.w != null && l.w !== r.w ? ` à ${kg(l.w)}` : ''}`).join(' · ') + ` reps${r.w ? ` · ${kg(r.w)} ${U()}` : ''}` : `${r.sets} × ${r.outcome === 'fail' || r.outcome === 'easy' ? `${r.actual ?? r.reps}` : r.reps}${r.w ? ` · ${kg(r.w)} ${U()}` : ''}`}</span></span>${icon[r.outcome] || ''}</div>`).join('')}
-    <button class="primary block with-ic" data-action="session-share" data-id="${s.id}" style="margin-top:16px">${ic('share')}Partager</button>
-    <button class="plain block danger-text" data-action="session-del" data-id="${s.id}">Supprimer cette séance</button>`;
+      <span class="small muted">${r.outcome === 'skip' ? tr('passé') : r.log?.length ? r.log.map((l) => `${l.reps}${l.w != null && l.w !== r.w ? ` ${tr('à')} ${kg(l.w)}` : ''}`).join(' · ') + ` reps${r.w ? ` · ${kg(r.w)} ${U()}` : ''}` : `${r.sets} × ${r.outcome === 'fail' || r.outcome === 'easy' ? `${r.actual ?? r.reps}` : r.reps}${r.w ? ` · ${kg(r.w)} ${U()}` : ''}`}</span></span>${icon[r.outcome] || ''}</div>`).join('')}
+    <button class="primary block with-ic" data-action="session-share" data-id="${s.id}" style="margin-top:16px">${ic('share')}${tr('Partager')}</button>
+    <button class="plain block danger-text" data-action="session-del" data-id="${s.id}">${tr('Supprimer cette séance')}</button>`;
   showSheet();
 }
 
 /** Détail d'une séance cardio : durée, calories, distance, parcours, palier et ressenti. */
 export function openCardioSession(s) {
   const c = s.cardio, T = trackOf(c.track), pace = paceTxt(c.act, s.duration, c.km);
-  const feel = { easy: 'Facile', ok: 'Bien', hard: 'Trop dur' }[c.feel] || '–';
+  const feel = tr({ easy: 'Facile', ok: 'Bien', hard: 'Trop dur' }[c.feel] || '–');
   $('#sheet-title').textContent = s.name;
-  $('#sheet-body').innerHTML = `<p class="small muted center" style="margin-top:2px">${fmtDate(s.date, { weekday: 'long', day: 'numeric', month: 'long' })}${s.end ? ` · ${new Date(s.end).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : ''}</p>
+  $('#sheet-body').innerHTML = `<p class="small muted center" style="margin-top:2px">${fmtDate(s.date, { weekday: 'long', day: 'numeric', month: 'long' })}${s.end ? ` · ${new Date(s.end).toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit' })}` : ''}</p>
     <div class="stats three" style="margin:14px 0 6px">
-      <div class="stat"><b>${Math.max(1, Math.round((s.duration || 0) / 60))}<small>min</small></b><span>d'effort</span></div>
-      <div class="stat good"><b>${c.kcal}<small>kcal</small></b><span>brûlées</span></div>
-      ${c.km ? `<div class="stat"><b>${kg(c.km)}<small>km</small></b><span>${pace || 'distance'}</span></div>` : `<div class="stat"><b>${(c.mod || 0) + (c.vig || 0)}<small>min</small></b><span>soutenues</span></div>`}
+      <div class="stat"><b>${Math.max(1, Math.round((s.duration || 0) / 60))}<small>min</small></b><span>${tr('d\'effort')}</span></div>
+      <div class="stat good"><b>${c.kcal}<small>kcal</small></b><span>${tr('brûlées')}</span></div>
+      ${c.km ? `<div class="stat"><b>${kg(c.km)}<small>km</small></b><span>${pace || tr('distance')}</span></div>` : `<div class="stat"><b>${(c.mod || 0) + (c.vig || 0)}<small>min</small></b><span>${tr('soutenues')}</span></div>`}
     </div>
-    <div class="list-item"><span class="cd-ic sm">${ic(CARDIO[c.act]?.icon || 'heart')}</span><span class="grow"><b>${esc(T.name)}</b><br><span class="small muted">palier ${c.stage + 1} / ${c.n || T.stages.length} · ${esc(stageTxt(c.track, c.stage))}</span></span></div>
-    <div class="list-item"><span class="grow">Ressenti</span><b>${feel}${c.full ? '' : ' · arrêtée avant la fin'}</b></div>
-    <button class="primary block with-ic" data-action="session-share" data-id="${s.id}" style="margin-top:16px">${ic('share')}Partager</button>
-    <button class="plain block danger-text" data-action="session-del" data-id="${s.id}">Supprimer cette séance</button>`;
+    <div class="list-item"><span class="cd-ic sm">${ic(CARDIO[c.act]?.icon || 'heart')}</span><span class="grow"><b>${esc(T.name)}</b><br><span class="small muted">${tr('palier')} ${c.stage + 1} / ${c.n || T.stages.length} · ${esc(stageTxt(c.track, c.stage))}</span></span></div>
+    <div class="list-item"><span class="grow">${tr('Ressenti')}</span><b>${feel}${c.full ? '' : ` · ${tr('arrêtée avant la fin')}`}</b></div>
+    <button class="primary block with-ic" data-action="session-share" data-id="${s.id}" style="margin-top:16px">${ic('share')}${tr('Partager')}</button>
+    <button class="plain block danger-text" data-action="session-del" data-id="${s.id}">${tr('Supprimer cette séance')}</button>`;
   showSheet();
 }
 
@@ -221,14 +222,14 @@ export function strengthTiles(name) {
   const first = bestE1rm(name, S.sessions.slice(0, S.sessions.findIndex((s) => s.results.some((r) => norm(r.name) === norm(name))) + 1));
   const d = old != null ? round1(now - old) : first != null ? round1(now - first) : null;
   return `<div class="stats two" style="margin-top:12px">
-    <div class="stat good"><b>${kg(now)}<small>${U()}</small></b><span>force max estimée (1 rep)</span></div>
-    <div class="stat ${d > 0 ? 'good' : ''}"><b>${d == null ? '–' : `${d >= 0 ? '+' : ''}${kg(d)}`}<small>${U()}</small></b><span>${old != null ? 'en 30 jours' : 'depuis le début'}</span></div>
+    <div class="stat good"><b>${kg(now)}<small>${U()}</small></b><span>${tr('force max estimée (1 rep)')}</span></div>
+    <div class="stat ${d > 0 ? 'good' : ''}"><b>${d == null ? '–' : `${d >= 0 ? '+' : ''}${kg(d)}`}<small>${U()}</small></b><span>${tr(old != null ? 'en 30 jours' : 'depuis le début')}</span></div>
   </div>`;
 }
 /** v0.9.58 · bilan : la semaine et le mois dans une seule carte, au choix. */
 export function recapCard() {
   const k = UI.recap === 'month' ? 'month' : 'week';
-  const seg = `<div class="seg mini portion-mode recap-seg" role="group" aria-label="Période du bilan">${[['week', 'Semaine'], ['month', 'Mois']].map(([v, l]) => `<button class="${k === v ? 'on' : ''}" data-action="recap" data-k="${v}" aria-pressed="${k === v}">${l}</button>`).join('')}</div>`;
+  const seg = `<div class="seg mini portion-mode recap-seg" role="group" aria-label="${tr('Période du bilan')}">${[['week', 'Semaine'], ['month', 'Mois']].map(([v, l]) => `<button class="${k === v ? 'on' : ''}" data-action="recap" data-k="${v}" aria-pressed="${k === v}">${tr(l)}</button>`).join('')}</div>`;
   return (k === 'month' ? monthCard(seg) : weekRecap(seg)).replace('<div class="card">', '<div class="card recap-card">');
 }
 /** v0.9.78 · changer Semaine ↔ Mois sur place : seul le contenu de la carte change (fondu), la pastille glisse et
@@ -273,15 +274,15 @@ export function weekRecap(seg = '') {
   const foodOk = [...Array(nDays)].filter((_, i) => foodStatus(addDays(ws, i)) === 'ok').length;
   const tile = (val, label, good) => `<div class="stat ${good ? 'good' : ''}"><b>${val}</b><span>${label}</span></div>`;
   return `<div class="card">
-    <div class="row between recap-head"><h2>Bilan</h2>${seg}</div>
-    <p class="small muted recap-sub">Cette semaine, depuis lundi</p>
+    <div class="row between recap-head"><h2>${tr('Bilan')}</h2>${seg}</div>
+    <p class="small muted recap-sub">${tr('Cette semaine, depuis lundi')}</p>
     <div class="stats">
-      ${tile(`${nW}<small>/${perWeekOf()}</small>`, 'séances', nW >= perWeekOf())}
-      ${tile(dW == null ? '–' : `${dW >= 0 ? '+' : ''}${bwN(dW)}<small>${BU()}</small>`, 'poids (7 j)', dW != null && wDir !== 0 && Math.sign(round1(dW)) === wDir)}
-      ${tile(ups, ups > 1 ? 'progressions' : 'progression', ups > 0)}
-      ${tile(`${foodOk}<small>/${nDays}</small>`, 'jours kcal ok', foodOk === nDays)}
+      ${tile(`${nW}<small>/${perWeekOf()}</small>`, tr('séances'), nW >= perWeekOf())}
+      ${tile(dW == null ? '–' : `${dW >= 0 ? '+' : ''}${bwN(dW)}<small>${BU()}</small>`, tr('poids (7 j)'), dW != null && wDir !== 0 && Math.sign(round1(dW)) === wDir)}
+      ${tile(ups, tr(ups > 1 ? 'progressions' : 'progression'), ups > 0)}
+      ${tile(`${foodOk}<small>/${nDays}</small>`, tr('jours kcal ok'), foodOk === nDays)}
     </div>
-    ${recs ? `<div class="hint with-ic" style="margin-top:12px">${ic('trophy', 'gold')}<span>${recs} nouveau${recs > 1 ? 'x' : ''} record${recs > 1 ? 's' : ''} cette semaine</span></div>` : ''}
+    ${recs ? `<div class="hint with-ic" style="margin-top:12px">${ic('trophy', 'gold')}<span>${tr(recs > 1 ? '{n} nouveaux records cette semaine' : '{n} nouveau record cette semaine', { n: recs })}</span></div>` : ''}
   </div>`;
 }
 
@@ -335,9 +336,9 @@ export function photosCard() {
   const first = PHOTOS[0], last = PHOTOS[PHOTOS.length - 1];
   const fig = (p, label) => `<button class="photo" data-action="photo-open" data-id="${p.id}"><img src="${p.data}" alt="${label}" loading="lazy"><span>${label} · ${fmtDate(p.date, { day: 'numeric', month: 'short' })}</span></button>`;
   return `<div class="card">
-    <div class="row between" style="margin-bottom:10px"><h2>Photos</h2><button class="tinted with-ic" data-action="photo-add">${ic('camera')}Ajouter</button></div>
-    ${!thisMonth ? `<p class="small muted" style="margin-bottom:${PHOTOS.length ? 12 : 0}px">${PHOTOS.length ? 'Pas encore de photo ce mois-ci.' : 'Une photo par mois, même pose, même lumière : c\'est la meilleure mesure de ta transformation.' + (cloudUser() ? ' Elles sont sauvegardées avec ton compte.' : ' Elles restent sur ton téléphone.')}</p>` : ''}
-    ${PHOTOS.length >= 2 ? `<div class="compare">${fig(first, 'Avant')}${fig(last, 'Maintenant')}</div>` : ''}
+    <div class="row between" style="margin-bottom:10px"><h2>${tr('Photos')}</h2><button class="tinted with-ic" data-action="photo-add">${ic('camera')}${tr('Ajouter')}</button></div>
+    ${!thisMonth ? `<p class="small muted" style="margin-bottom:${PHOTOS.length ? 12 : 0}px">${PHOTOS.length ? tr('Pas encore de photo ce mois-ci.') : tr('Une photo par mois, même pose, même lumière : c\'est la meilleure mesure de ta transformation.') + ' ' + tr(cloudUser() ? 'Elles sont sauvegardées avec ton compte.' : 'Elles restent sur ton téléphone.')}</p>` : ''}
+    ${PHOTOS.length >= 2 ? `<div class="compare">${fig(first, tr('Avant'))}${fig(last, tr('Maintenant'))}</div>` : ''}
     ${PHOTOS.length ? `<div class="thumbs">${[...PHOTOS].reverse().map((p) => `<button class="thumb" data-action="photo-open" data-id="${p.id}"><img src="${p.data}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
   </div>`;
 }
@@ -426,7 +427,7 @@ export function openExSheet(name) {
       <div class="rep-recs">${recs.map((o) => `<div class="rep-rec ${o.date === today ? 'new' : ''}"><span class="rr-n">${o.reps >= 15 ? '15+' : o.reps}<small>rep${o.reps > 1 ? 's' : ''}</small></span><b>${kg(o.w)}<small>${U()}</small></b><span class="rr-d">${o.date === today ? 'aujourd\'hui' : fmtDate(o.date, { day: 'numeric', month: 'short' })}</span></div>`).join('')}</div>
       <p class="small muted" style="margin-top:6px">La charge la plus lourde tenue pour ce nombre de reps (ou plus).</p>` : ''}
     ${H.filter(({ r }) => e1rm(r)).length >= 2 ? `<div class="section-label" style="margin:16px 0 4px">Courbe</div><canvas class="chart" id="ch-exs"></canvas>
-      <div class="legend"><span><i style="background:var(--brand)"></i>force max estimée</span><span><i class="dash"></i>charge utilisée</span></div>` : ''}
+      <div class="legend"><span><i style="background:var(--brand)"></i>${tr('force max estimée')}</span><span><i class="dash"></i>${tr('charge utilisée')}</span></div>` : ''}
     <div class="section-label" style="margin:16px 0 2px">Dernières fois</div>
     ${last.map(({ date, r }) => `<div class="list-item"><span class="grow">${fmtDate(date, { weekday: 'short', day: 'numeric', month: 'short' })}<br><span class="small muted">${setsTxt(r)}</span></span>${r.record ? ic('trophy', 'gold') : ''}${icon[r.outcome] || ''}</div>`).join('')}`}
     <button class="plain block" data-action="sheet-close" style="margin-top:10px">Fermer</button>`;

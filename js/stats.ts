@@ -1,3 +1,4 @@
+import { LOC, nf, tr } from './i18n.ts';
 import { WHO_MIN } from './consts.ts';
 import { bestHeartWeek } from './cardio.ts';
 import { cloudCache } from './cloud.ts';
@@ -17,7 +18,7 @@ export const sessionSets = (s) => s.results.filter(counted).reduce((n, r) => n +
 /** Tonnage : séries × reps × charge, en kg. */
 export const sessionVolume = (s) => Math.round(toKg(s.results.filter(counted).reduce((n, r) => n + (r.log?.length ? r.log.reduce((m, l) => m + Math.max(0, l.w || 0) * (l.l != null ? l.l + l.r : l.reps), 0) : r.w > 0 ? r.sets * repsOf(r) * r.w : 0), 0)));   // toujours en kg (défis, badges, amis)   // séries notées une à une (mode avancé) : le vrai tonnage
 export const sessionRecords = (s) => s.results.filter((r) => r.record).length;
-export const fmtTons = (kgs) => (U() === 'lb' ? `${Math.round(fromKg(kgs)).toLocaleString('fr-FR')} lb` : kgs >= 1000 ? `${String(round1(kgs / 1000)).replace('.', ',')} t` : `${kgs} kg`);
+export const fmtTons = (kgs) => (U() === 'lb' ? `${nf(Math.round(fromKg(kgs)))} lb` : kgs >= 1000 ? `${nf(round1(kgs / 1000))} t` : `${kgs} kg`);
 
 /* ---------- Séries par muscle sur 7 jours glissants ----------
    Repères courants en musculation : ~10 à 20 séries par semaine pour un gros muscle,
@@ -110,17 +111,17 @@ export function muscleVolumeCard() {
     const n = sets[g] || 0, [lo, hi] = muscleRange(g), pr = S.settings.musclePrio?.[g];
     const st = n === 0 ? 'none' : n < lo ? 'low' : n > hi ? 'high' : 'ok';
     const full = Object.keys(MUSCLES).find((m) => shortGroup(m) === g);
-    const inner = `${muscleBadge(full, 26)}<span class="mv-name">${esc(g)}${adv && pr && pr !== 'norm' ? `<small class="mv-pr ${pr}">${PRIO[pr][0]}</small>` : ''}</span>
+    const inner = `${muscleBadge(full, 26)}<span class="mv-name">${esc(tr(g))}${adv && pr && pr !== 'norm' ? `<small class="mv-pr ${pr}">${tr(PRIO[pr][0])}</small>` : ''}</span>
       <span class="mv-bar"><i class="mv-zone" style="left:${(lo / max) * 100}%;width:${((hi - lo) / max) * 100}%"></i><i class="mv-fill" style="width:${(n / max) * 100}%"></i>${adv && plan[g] != null ? `<i class="mv-plan" style="left:${Math.min(100, (plan[g] / max) * 100)}%"></i>` : ''}</span>
       <b class="mv-n">${n}</b>`;
     return adv ? `<button class="mv-row as-btn ${st}" style="--mc:${muscleColor(full)}" data-action="mv-open" data-g="${esc(g)}">${inner}</button>` : `<div class="mv-row ${st}" style="--mc:${muscleColor(full)}">${inner}</div>`;
   };
   const low = groups.filter((g) => (sets[g] || 0) < muscleRange(g)[0]);
   return `<div class="card">
-    <div class="row between" style="margin-bottom:4px"><h2>Séries par muscle</h2><span class="small muted">7 derniers jours</span></div>
-    <p class="small muted" style="margin-bottom:10px">La zone claire est la fourchette conseillée pour progresser.${S.settings.advanced ? ' Le trait : ce que ton programme prévoit par semaine. Touche un muscle pour régler son objectif.' : ''}</p>
+    <div class="row between" style="margin-bottom:4px"><h2>${tr('Séries par muscle')}</h2><span class="small muted">${tr('7 derniers jours')}</span></div>
+    <p class="small muted" style="margin-bottom:10px">${tr('La zone claire est la fourchette conseillée pour progresser.')}${S.settings.advanced ? ' ' + tr('Le trait : ce que ton programme prévoit par semaine. Touche un muscle pour régler son objectif.') : ''}</p>
     ${groups.map(row).join('')}
-    ${S.sessions.length >= 3 && low.length && low.length < groups.length ? `<div class="hint with-ic" style="margin-top:12px">${ic('info', 'blue')}<span>Un peu juste cette semaine : ${esc(low.slice(0, 3).join(', '))}.</span></div>` : ''}
+    ${S.sessions.length >= 3 && low.length && low.length < groups.length ? `<div class="hint with-ic" style="margin-top:12px">${ic('info', 'blue')}<span>${tr('Un peu juste cette semaine : {x}.', { x: esc(low.slice(0, 3).map((g) => tr(g)).join(', ')) })}</span></div>` : ''}
   </div>`;
 }
 
@@ -166,7 +167,7 @@ export function activityGrid(weeks = 18) {
       const k = addDays(start, w * 7 + d);
       const n = byDay[k] || 0;
       const cls = `${k > today ? 'fut' : n ? (n > 1 ? 'l2' : 'l1') : ''}${k === today ? ' today' : ''}`;
-      const tip = `${fmtDate(k, { weekday: 'long', day: 'numeric', month: 'long' })}${n ? ` · ${n} séance${n > 1 ? 's' : ''}` : ''}`;
+      const tip = `${fmtDate(k, { weekday: 'long', day: 'numeric', month: 'long' })}${n ? ` · ${tr(n > 1 ? '{n} séances' : '{n} séance', { n })}` : ''}`;
       // un jour avec séance s'ouvre d'un geste sur son détail
       days.push(n ? `<i role="button" tabindex="0" class="${cls}" data-action="session-open" data-id="${idOf[k]}" aria-label="${tip}"></i>` : `<i class="${cls}" title="${tip}"></i>`);
     }
@@ -174,7 +175,7 @@ export function activityGrid(weeks = 18) {
     const label = (w === 0 || first.slice(8) <= '07') && w < weeks - 2 ? fmtDate(first, { month: 'short' }).replace('.', '') : '';
     cols.push(`<div class="ag-col"><span class="ag-m">${label}</span>${days.join('')}</div>`);
   }
-  return `<div class="ag" role="img" aria-label="Séances des ${weeks} dernières semaines">${cols.join('')}</div>`;
+  return `<div class="ag" role="img" aria-label="${tr('Séances des {n} dernières semaines', { n: weeks })}">${cols.join('')}</div>`;
 }
 /** Semaines d'affilée à ton objectif : la série de js/session.ts (joker et pauses compris). */
 export const weekStreak = () => streak().n;
@@ -196,19 +197,19 @@ export function monthCard(seg = '') {
   const prevStart = monthStart(addDays(ms, -1)), prevSame = addDays(prevStart, daysBetween(ms, today));
   const a = periodStats(ms, today), b = periodStats(prevStart, [prevSame, addDays(ms, -1)].sort()[0]);
   const delta = (x, y) => { if (!y) return ''; const p = Math.round(((x - y) / y) * 100); return p === 0 ? '<span class="muted">=</span>' : `<span class="${p > 0 ? 'up' : 'muted'}">${p > 0 ? '▲' : '▼'} ${Math.abs(p)} %</span>`; };
-  const name = fromKey(today).toLocaleDateString('fr-FR', { month: 'long' });
+  const name = fromKey(today).toLocaleDateString(LOC(), { month: 'long' });
   const total = S.sessions.length, allVol = S.sessions.reduce((t, s) => t + sessionVolume(s), 0);
   return `<div class="card">
-    <div class="row between recap-head"><h2>Bilan</h2>${seg}</div>
-    <p class="small muted recap-sub">${name[0].toUpperCase() + name.slice(1)}, comparé au même moment en ${fromKey(prevStart).toLocaleDateString('fr-FR', { month: 'long' })}</p>
+    <div class="row between recap-head"><h2>${tr('Bilan')}</h2>${seg}</div>
+    <p class="small muted recap-sub">${tr('{m}, comparé au même moment en {p}', { m: name[0].toUpperCase() + name.slice(1), p: fromKey(prevStart).toLocaleDateString(LOC(), { month: 'long' }) })}</p>
     <div class="stats">
-      <div class="stat"><b>${a.n}</b><span>séances ${delta(a.n, b.n)}</span></div>
-      <div class="stat"><b>${a.min >= 60 ? `${Math.floor(a.min / 60)}<small>h</small>${z2(a.min % 60)}` : `${a.min}<small>min</small>`}</b><span>d'entraînement ${delta(a.min, b.min)}</span></div>
-      <div class="stat good"><b>${fmtTons(a.vol).replace(/ (t|kg|lb)$/, '<small>$1</small>')}</b><span>soulevés ${delta(a.vol, b.vol)}</span></div>
-      <div class="stat ${a.rec ? 'good' : ''}"><b>${a.rec}</b><span>records</span></div>
+      <div class="stat"><b>${a.n}</b><span>${tr('séances')} ${delta(a.n, b.n)}</span></div>
+      <div class="stat"><b>${a.min >= 60 ? `${Math.floor(a.min / 60)}<small>h</small>${z2(a.min % 60)}` : `${a.min}<small>min</small>`}</b><span>${tr('d\'entraînement')} ${delta(a.min, b.min)}</span></div>
+      <div class="stat good"><b>${fmtTons(a.vol).replace(/ (t|kg|lb)$/, '<small>$1</small>')}</b><span>${tr('soulevés')} ${delta(a.vol, b.vol)}</span></div>
+      <div class="stat ${a.rec ? 'good' : ''}"><b>${a.rec}</b><span>${tr('records')}</span></div>
     </div>
-    ${total ? `<p class="small muted center" style="margin-top:12px">Depuis le début : ${total} séance${total > 1 ? 's' : ''} · ${fmtTons(allVol)} soulevés</p>` : ''}
-    ${a.n ? `<button class="plain block with-ic" data-action="month-card" style="margin-top:6px">${ic('share')}Partager le bilan du mois</button>` : ''}
+    ${total ? `<p class="small muted center" style="margin-top:12px">${tr(total > 1 ? 'Depuis le début : {n} séances · {v} soulevés' : 'Depuis le début : {n} séance · {v} soulevés', { n: total, v: fmtTons(allVol) })}</p>` : ''}
+    ${a.n ? `<button class="plain block with-ic" data-action="month-card" style="margin-top:6px">${ic('share')}${tr('Partager le bilan du mois')}</button>` : ''}
   </div>`;
 }
 
@@ -249,8 +250,8 @@ export function badgesCard() {
   // le prochain à débloquer : celui dont on est le plus proche
   const next = BADGES.filter((b) => !badgeDone(b)).map((b) => ({ b, p: Math.min(1, b.v() / b.goal) })).sort((x, y) => y.p - x.p)[0];
   return `<div class="card">
-    <div class="row between" style="margin-bottom:12px"><h2>Badges</h2><span class="pill">${done.length} / ${BADGES.length}</span></div>
-    <div class="badges">${BADGES.map((b) => `<div class="badge ${badgeDone(b) ? 'on' : ''}" title="${esc(b.desc)}"><span class="badge-ic">${ic(b.ic)}</span><span class="badge-name">${esc(b.name)}</span></div>`).join('')}</div>
-    ${next ? `<div class="badge-next"><span class="small"><b>Prochain : ${esc(next.b.name)}</b> · ${esc(next.b.desc)}</span><span class="bar"><i style="width:${Math.round(next.p * 100)}%"></i></span></div>` : ''}
+    <div class="row between" style="margin-bottom:12px"><h2>${tr('Badges')}</h2><span class="pill">${done.length} / ${BADGES.length}</span></div>
+    <div class="badges">${BADGES.map((b) => `<div class="badge ${badgeDone(b) ? 'on' : ''}" title="${esc(tr(b.desc))}"><span class="badge-ic">${ic(b.ic)}</span><span class="badge-name">${esc(tr(b.name))}</span></div>`).join('')}</div>
+    ${next ? `<div class="badge-next"><span class="small"><b>${tr('Prochain : {x}', { x: esc(tr(next.b.name)) })}</b> · ${esc(tr(next.b.desc))}</span><span class="bar"><i style="width:${Math.round(next.p * 100)}%"></i></span></div>` : ''}
   </div>`;
 }

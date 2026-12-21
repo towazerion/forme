@@ -253,17 +253,17 @@ export function levelCard() {
   // le prochain pas utile : la famille la plus en retard (celle qui retient le niveau global)
   const lag = L.fams.filter((f) => !f.top).sort((a, b) => a.t - b.t || a.pct - b.pct)[0];
   const warn = levelWarn(L);
-  const sub = cur < 0 ? (L.needWeight ? 'Note ton poids pour le calculer' : L.best >= 0 ? `Meilleur : ${LV_NAMES[L.best]}. Il revient avec tes prochaines séances` : 'Il apparaît après tes premières séances')
-    : warn ? `<span class="lv-warn">${warn}</span>` : lag ? `${esc(lag.label)} : ${esc(lag.next)} pour ${LV_NAMES[lag.t + 1]}` : 'Tout en haut';
-  return `<button class="card p-rank-card" data-action="rank-open" aria-label="Voir mon niveau de force">${emblem(Math.max(0, cur), 60, cur < 0 ? 'off' : '')}
-    <span class="grow"><span class="sub">Niveau de force</span><b>${levelName(cur)}</b>${cur >= 0 && cur < LV_MAX ? `<span class="bar"><i style="width:${Math.round(L.pct * 100)}%"></i></span>` : ''}
+  const sub = cur < 0 ? (L.needWeight ? tr('Note ton poids pour le calculer') : L.best >= 0 ? tr('Meilleur : {x}. Il revient avec tes prochaines séances', { x: tr(LV_NAMES[L.best]) }) : tr('Il apparaît après tes premières séances'))
+    : warn ? `<span class="lv-warn">${warn}</span>` : lag ? tr('{a} : {b} pour {c}', { a: esc(tr(lag.label)), b: esc(lag.next), c: tr(LV_NAMES[lag.t + 1]) }) : tr('Tout en haut');
+  return `<button class="card p-rank-card" data-action="rank-open" aria-label="${tr('Voir mon niveau de force')}">${emblem(Math.max(0, cur), 60, cur < 0 ? 'off' : '')}
+    <span class="grow"><span class="sub">${tr('Niveau de force')}</span><b>${levelName(cur)}</b>${cur >= 0 && cur < LV_MAX ? `<span class="bar"><i style="width:${Math.round(L.pct * 100)}%"></i></span>` : ''}
       <span class="small muted">${sub}</span></span>${ic('chevR', 'chev')}</button>`;
 }
 /** Ligne du profil. */
 export function levelRow() {
   const L = levelState();
   const who = { none: 'visible par toi seul', friends: 'visible par tes amis', all: 'visible par tous' }[lvlShow() || 'none'];
-  return `<button class="me-rank small-rank" data-action="rank-open" aria-label="Voir mon niveau de force">${emblem(Math.max(0, L.t), 34, L.t < 0 ? 'off' : '')}
+  return `<button class="me-rank small-rank" data-action="rank-open" aria-label="${tr('Voir mon niveau de force')}">${emblem(Math.max(0, L.t), 34, L.t < 0 ? 'off' : '')}
     <span class="grow"><b class="p-rank">${levelName(L.t)}</b><span class="small muted">niveau de force · ${who}</span></span>${ic('chevR', 'chev')}</button>`;
 }
 /** Choix « qui voit mon niveau », demandé une fois (aucune réponse cochée d'avance). */
@@ -310,7 +310,7 @@ export function levelGainHTML(s) {
   const lag = L.fams.filter((f) => !f.top).sort((a, b) => a.t - b.t || a.pct - b.pct)[0];
   return `<button class="card rank-gain ${up ? 'promo' : ''}" data-action="rank-open" style="--rk:${RANK_TIERS[t].c[1]}">
     ${emblem(t, up ? 92 : 56, up ? 'promo-em' : '')}
-    <span class="grow">${up ? `<span class="sub">${s.lvAgain ? 'Niveau retrouvé !' : 'Nouveau niveau !'}</span>` : '<span class="sub">Niveau de force</span>'}<b class="rank-name sm">${LV_NAMES[t]}</b>
-      <span class="small muted">${lag ? `${esc(lag.label)} : ${esc(lag.next)} pour ${LV_NAMES[lag.t + 1]}` : 'Tout en haut'}</span>
+    <span class="grow">${up ? `<span class="sub">${tr(s.lvAgain ? 'Niveau retrouvé !' : 'Nouveau niveau !')}</span>` : `<span class="sub">${tr('Niveau de force')}</span>`}<b class="rank-name sm">${tr(LV_NAMES[t])}</b>
+      <span class="small muted">${lag ? tr('{a} : {b} pour {c}', { a: esc(tr(lag.label)), b: esc(lag.next), c: tr(LV_NAMES[lag.t + 1]) }) : tr('Tout en haut')}</span>
       ${t < LV_MAX ? `<span class="bar rank-bar" style="margin-top:8px"><i style="width:${Math.round(L.pct * 100)}%"></i></span>` : ''}</span></button>`;
 }

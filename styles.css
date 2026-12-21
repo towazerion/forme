@@ -1207,8 +1207,9 @@ button.plain.danger-text, .danger-text { color: var(--red); }
 .stats.measures .stat { text-align: left; min-height: 0; box-shadow: none; font-weight: inherit; transition: box-shadow .2s, transform .2s; }
 .stats.measures .stat.sel { box-shadow: inset 0 0 0 2px var(--brand); }
 .small-chart { height: 140px; }
-.measure-field { display: grid; grid-template-columns: 1fr 110px; align-items: center; gap: 12px; margin-top: 10px; }
-.measure-field > span { display: flex; flex-direction: column; }
+/* v0.10.15 : label.measure-field, sinon label.field (plus précis) remettait tout en bloc */
+label.measure-field { display: grid; grid-template-columns: 1fr 110px; align-items: center; gap: 12px; margin-top: 10px; }
+label.measure-field > span { display: flex; margin: 0; flex-direction: column; font-size: 0.9375rem; color: var(--text); }
 .measure-field small { color: var(--muted); font-size: 0.7812rem; font-weight: 500; }
 .measure-field input { text-align: center; font-size: 1.125rem; font-weight: 650; }
 .hint.good { background: rgba(52, 199, 89, .12); } .hint.warn { background: rgba(255, 149, 0, .13); }
