@@ -3,6 +3,7 @@ import { avatar } from './amis.ts';
 import { $, DATA_V, S, UI, dk, esc, fmtDur, kg } from './core.ts';
 import { LOC, enLoaded, getLang, loadEN, setLang, tr } from './i18n.ts';
 import { syncBell } from './feedlife.ts';
+import { logAppError } from './errors.ts';
 import { syncGate } from './friends.ts';
 import { ambient, ambientFor, mountSpin } from './fx.ts';
 import { levelView } from './level.ts';
@@ -135,6 +136,21 @@ function restoreFocus(sig, fallback) {
   if (el && el !== document.activeElement) try { el.focus({ preventScroll: true }); } catch (e) { /* ignoré */ }
 }
 
+/** v0.10.79 · un écran qui plante en se dessinant (donnée abîmée, cas imprévu) ne laisse pas une page vide ou figée :
+    un message, une sauvegarde à portée de main, réessayer ou revenir à l'accueil. L'erreur part comme les autres (errors.ts). */
+export function safeView(fn: () => string): string {
+  try { return fn(); }
+  catch (e) {
+    console.error(e); logAppError(e);
+    const home = !S.active && !UI.summary && !UI.rank && UI.tab !== 'home';
+    return `<div class="card view-err" role="alert"><h2>${tr('Cet écran n\'a pas pu s\'afficher')}</h2>
+      <p class="muted">${tr('Tes données ne sont pas touchées. Par précaution, exporte une sauvegarde, puis réessaie.')}</p>
+      <button class="tinted block" data-action="export">${ic('share')}${tr('Exporter')}</button>
+      <button class="plain block" data-action="view-retry">${tr('Réessayer')}</button>
+      ${home ? `<button class="plain block" data-action="goto" data-tab="home">${tr('Accueil')}</button>` : ''}</div>`;
+  }
+}
+
 export function render(scrollTop = false, anim = null) {
   // v0.10.12 · la langue suit le réglage (il peut aussi arriver d'un autre appareil par la synchro) : pages gardées et onglets à refaire
   if (getLang() !== (S.settings.lang === 'en' ? 'en' : 'fr')) { setLang(S.settings.lang); for (const k of Object.keys(PAGES)) delete PAGES[k]; const tb = document.getElementById('tabs'); if (tb) tb.dataset.ready = ''; }
@@ -157,21 +173,21 @@ export function render(scrollTop = false, anim = null) {
   if (S.active) {
     $('#subtitle').textContent = tr('Séance en cours');
     $('#title').textContent = tr(S.active.name);
-    v.innerHTML = sessionView();
+    v.innerHTML = safeView(sessionView);
   } else if (UI.summary) {
     $('#subtitle').textContent = tr('Bravo');
     $('#title').textContent = tr('Séance validée');
-    v.innerHTML = summaryView();
+    v.innerHTML = safeView(summaryView);
   } else if (UI.rank) {
     $('#subtitle').textContent = tr('Force');
     $('#title').textContent = tr('Ton niveau');
-    v.innerHTML = levelView();
+    v.innerHTML = safeView(levelView);
   } else {
     $('#subtitle').textContent = UI.tab === 'home' ? new Date().toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' }) : '';
     $('#title').textContent = UI.tab === 'home' ? (S.settings.name ? tr('Salut {name}', { name: S.settings.name }) : tr('Salut')) : tr(TITLES[UI.tab]);
     if (UI.tab === 'settings' && !UI.editTpl) $('#subtitle').innerHTML = `<button class="back-link" data-action="profile-back">${ic('chevL')}${tr('Retour')}</button>`;
     if (leaving && pageValid(key)) { v.replaceChildren(...PAGES[key].nodes); reused = true; }
-    else v.innerHTML = VIEWS[UI.tab]();
+    else v.innerHTML = safeView(() => VIEWS[UI.tab]());
   }
   if (key) delete PAGES[key];
   LAST = { key, v: DATA_V, day: dk() };

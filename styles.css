@@ -3483,3 +3483,8 @@ body.kb .sheet-panel { max-height: calc(100dvh - var(--kb, 0px) - 24px); padding
 .rung .emblem { width: min(46px, 100%); height: auto; aspect-ratio: 1; }
 .rung span { white-space: nowrap; }
 @media (max-width: 359px) { .ladder { gap: 0; margin-inline: -12px; } .rung span { font-size: 0.6rem; letter-spacing: -0.01em; } }
+
+/* v0.10.79 · écran en erreur (render.ts safeView) : message centré, actions empilées */
+.view-err { display: grid; gap: 10px; text-align: center; margin-top: 8px; }
+.view-err h2 { margin: 4px 0 0; font-size: 1.15rem; }
+.view-err p { margin: 0 0 6px; }

@@ -625,6 +625,8 @@ export default {
   'Fichier : une copie complète (photos comprises), à garder où tu veux. Importer un fichier remplace les données, ici et sur ton compte.': 'File: a full copy (photos included), to keep wherever you like. Importing a file replaces your data, here and on your account.',
   'Fichier : une copie complète (photos comprises), à garder où tu veux. Importer un fichier remplace les données.': 'File: a full copy (photos included), to keep wherever you like. Importing a file replaces your data.',
   'Exporter': 'Export',
+  'Cet écran n\'a pas pu s\'afficher': 'This screen couldn\'t be displayed',
+  'Tes données ne sont pas touchées. Par précaution, exporte une sauvegarde, puis réessaie.': 'Your data is untouched. Just in case, export a backup, then try again.',
   'Importer': 'Import',
   'Effacer': 'Erase',
   'Tout en tableau (CSV) : séances, repas, pesées': 'Everything as a spreadsheet (CSV): workouts, meals, weigh-ins',

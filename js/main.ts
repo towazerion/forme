@@ -587,6 +587,7 @@ export const ACTIONS = {
     S.settings.profile = { ...(S.settings.profile || {}), daily: b.dataset.v }; save(); buzz(8); render();
   },
   'force-update': (el) => forceUpdate(el),
+  'view-retry': () => location.reload(),   // v0.10.79 : écran en erreur (render.ts safeView)
   'ex-details': () => { UI.exDetails = !UI.exDetails; buzz(6); unfold('[data-action="ex-details"]', () => render()); },
   'set-open': (el) => { UI.setOpen = UI.setOpen === el.dataset.k ? null : el.dataset.k; buzz(6); unfold(`[data-action="set-open"][data-k="${el.dataset.k}"]`, () => render()); },
   'profile-back': () => go(UI.backTab && UI.backTab !== 'settings' ? UI.backTab : 'home'),

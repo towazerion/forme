@@ -3450,6 +3450,13 @@ test('manifest anglais : mêmes icônes, id et raccourcis que le français, text
   expect([keep(en) === keep(fr), en.lang, /[éèàç]/.test(JSON.stringify(en))], [true, 'en', false]);
   expect(/manifest-en\.webmanifest/.test(fs.readFileSync(path.join(root, 'js/i18n.ts'), 'utf8')), true);
 });
+test('écran qui plante : message et sortie au lieu d\'une page vide, erreur remontée (v0.10.79)', () => {
+  expect(T.safeView(() => '<p>ok</p>'), '<p>ok</p>');
+  const out = T.safeView(() => { throw new Error('boom'); });
+  expect([/role="alert"/.test(out), /data-action="export"/.test(out), /data-action="view-retry"/.test(out)], [true, true, true]);
+  const r = fs.readFileSync(path.join(root, 'js/render.ts'), 'utf8');
+  expect([/safeView\(sessionView\)/, /safeView\(summaryView\)/, /safeView\(levelView\)/, /safeView\(\(\) => VIEWS\[UI\.tab\]\(\)\)/].map((x) => x.test(r)), [true, true, true, true]);
+});
 test('lecteur d\'écran : chaque champ de saisie sans étiquette visible a un nom (aria-label ou aria-labelledby) (v0.10.77)', () => {
   const src = fs.readdirSync(path.join(root, 'js')).filter((f) => f.endsWith('.ts')).map((f) => fs.readFileSync(path.join(root, 'js', f), 'utf8')).join('\n');
   const ids = ['club-name', 'club-code', 'fr-code', 'ex-q', 'ob-name', 'scan-code', 'meal-q', 'link-in'];
