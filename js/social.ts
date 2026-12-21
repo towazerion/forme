@@ -418,8 +418,9 @@ export function openTemplateInvite(P) {
     $('#sheet-title').textContent = tr('Programme reçu');
     $('#sheet-body').innerHTML = `<p class="small muted tpl-in-count">${tr(pl(k) ? '{n} séances' : '{n} séance', { n: k })}</p>
       <ul class="tpl-in-list">${P.tpls.map((t) => `<li><b>${esc(t.name)}</b><span class="small muted">${esc(t.ex.map((x) => tr(x.name)).join(' · '))}</span></li>`).join('')}</ul>
-      <p class="small muted" style="margin:12px 0 14px">${tr('Tes charges de départ viennent de ton niveau : seuls les exercices, séries, reps et repos sont repris. Les séances arrivent hors rotation : ton programme ne change pas tant que tu ne les y mets pas.')}</p>
-      <button class="primary block big" data-action="tpl-accept">${tr('Ajouter à mes séances')}</button>
+      <p class="small muted" style="margin:12px 0 14px">${tr('Tes charges de départ viennent de ton niveau : seuls les exercices, séries, reps et repos sont repris. Tes séances actuelles ne sont jamais supprimées : elles restent dans la liste, hors rotation si tu prends ce programme.')}</p>
+      <button class="primary block big" data-action="tpl-accept" data-mine="1">${tr('En faire mon programme')}</button>
+      <button class="tinted block" data-action="tpl-accept" style="margin-top:8px">${tr('Juste ajouter les séances')}</button>
       <button class="plain block" data-action="sheet-close" style="margin-top:6px">${tr('Non merci')}</button>`;
     showSheet();
     return;
@@ -434,9 +435,20 @@ export function openTemplateInvite(P) {
     <button class="plain block" data-action="sheet-close" style="margin-top:6px">${tr('Non merci')}</button>`;
   showSheet();
 }
-export function acceptTemplate(P = UI.incomingTpl) {
+export function acceptTemplate(P = UI.incomingTpl, asMine = false) {
   if (!P) return null;
-  if (P.program) { const all = P.tpls.map((t) => acceptTemplate(t)); UI.incomingTpl = null; return all[0] ? { ...all[0], all } : null; }
+  if (P.program) {
+    const all = P.tpls.map((t) => acceptTemplate(t));
+    UI.incomingTpl = null;
+    if (!all[0]) return null;
+    // v0.10.92 · « En faire mon programme » : les séances reçues entrent dans la rotation, les anciennes (muscu) en sortent ; rien n'est supprimé
+    if (asMine) {
+      const got = new Set(all.map((t) => t.id));
+      for (const t of S.templates) if (!t.cardio && !t.emergency) t.rotation = got.has(t.id);
+      save();
+    }
+    return { ...all[0], all, asMine };
+  }
   const exercises = P.ex.map((r) => { const x = newExercise(r.name); return { ...x, sets: r.sets, min: r.min, max: r.max, reps: Math.min(r.max, Math.max(r.min, x.reps || r.min)), rest: r.rest }; });
   // même nom qu'une séance déjà là : « Full body A (2) », pour les distinguer dans la liste
   let name = P.name;
@@ -651,13 +663,13 @@ export const ACTIONS_SOCIAL = {
     openShareLink({ title: tr('Partager cette séance'), url: templateLink(t), text: tr('Ma séance « {n} » sur Forme', { n: t.name }),
       note: tr('Le lien contient le nom de la séance et ses exercices (séries, reps, repos), jamais tes charges ni ton historique.') });
   },
-  'tpl-accept': () => {
-    const t = acceptTemplate();
+  'tpl-accept': (b) => {
+    const t = acceptTemplate(UI.incomingTpl, b?.dataset?.mine === '1');
     if (!t) return;
     closeSheet();
     if (t.all) {   // programme : la liste des séances, ouverte, pour les mettre dans la rotation
       if (!S.active) { UI.tab = 'settings'; UI.editTpl = null; UI.progOpen = true; render(true, 'fwd'); setTimeout(() => $('#view .prog-card')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 120); }
-      toast(tr('{n} séances ajoutées, hors rotation', { n: t.all.length }));
+      toast(t.asMine ? tr('Nouveau programme : tes anciennes séances restent dans la liste') : tr('{n} séances ajoutées, hors rotation', { n: t.all.length }));
       return;
     }
     if (!S.active) { UI.tab = 'settings'; UI.editTpl = t.id; UI.openX = null; render(true, 'fwd'); }

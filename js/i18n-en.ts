@@ -630,7 +630,10 @@ export default {
   'Partager mon programme': 'Share my program',
   'Mon programme sur Forme': 'My program on Forme',
   '{n} séances ajoutées, hors rotation': '{n} workouts added, outside the rotation',
-  'Tes charges de départ viennent de ton niveau : seuls les exercices, séries, reps et repos sont repris. Les séances arrivent hors rotation : ton programme ne change pas tant que tu ne les y mets pas.': 'Your starting loads come from your level: only the exercises, sets, reps and rest are copied. The workouts arrive outside the rotation, so your program doesn\'t change until you add them.',
+  'Tes charges de départ viennent de ton niveau : seuls les exercices, séries, reps et repos sont repris. Tes séances actuelles ne sont jamais supprimées : elles restent dans la liste, hors rotation si tu prends ce programme.': 'Your starting loads come from your level: only the exercises, sets, reps and rest are copied. Your current workouts are never deleted: they stay in the list, outside the rotation if you take this program.',
+  'En faire mon programme': 'Make it my program',
+  'Juste ajouter les séances': 'Just add the workouts',
+  'Nouveau programme : tes anciennes séances restent dans la liste': 'New program: your old workouts stay in the list',
   'Le lien contient les séances de ta rotation et leurs exercices (séries, reps, repos), jamais tes charges ni ton historique.': 'The link holds the workouts in your rotation and their exercises (sets, reps, rest), never your loads or your history.',
   // Courbes lues par TalkBack (v0.10.90)
   '{t} : {v} le {d}': '{t}: {v} on {d}',

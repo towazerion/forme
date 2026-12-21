@@ -3478,6 +3478,17 @@ test('partager son programme : séances de la rotation (sans cardio), une seule 
     expect(T.parseTemplate(T.readLink(bigUrl).data).tpls.length, 7);
   } finally { T.S.templates = keep; }
 });
+test('programme reçu « En faire mon programme » : les reçues entrent dans la rotation, les anciennes en sortent, rien n\'est supprimé, cardio intact (v0.10.92)', () => {
+  const mk = (id, name, rot, extra = {}) => ({ id, name, rotation: rot, exercises: [{ id: id + 'x', name: 'Squat', sets: 3, min: 6, max: 8, reps: 7, rest: 120, w: 100 }], ...extra });
+  const keep = T.S.templates;
+  T.S.templates = [mk('q1', 'A', true), mk('q2', 'B', true), mk('q3', 'Run', true, { cardio: { track: 'run' } }), mk('q4', 'Express', false, { emergency: true })];
+  try {
+    const P = T.parseTemplate(T.readLink(T.programLink([mk('z1', 'Haut', true), mk('z2', 'Bas', true)])).data);
+    const got = T.acceptTemplate(P, true);
+    expect([got.asMine, T.S.templates.length], [true, 6]);
+    expect(T.S.templates.map((t) => [t.name, t.rotation]), [['A', false], ['B', false], ['Run', true], ['Express', false], ['Haut', true], ['Bas', true]]);
+  } finally { T.S.templates = keep; }
+});
 test('courbes : phrase lue par TalkBack (titre, première et dernière valeur, dates) (v0.10.90)', () => {
   const o = { title: 'Poids', unit: 'kg', labels: ['1/12', '8/12', '15/12'], series: [{ data: [80, 80, 80] }, { data: [null, 79.44, 78.96] }] };
   expect(T.chartLabel(o), 'Poids\u00a0: 79,4\u00a0kg le 8/12, 79\u00a0kg le 15/12');
