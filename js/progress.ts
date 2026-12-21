@@ -2,7 +2,7 @@ import { LOC, pl, tr } from './i18n.ts';
 import { AFTER, VIEWS } from './consts.ts';
 import { CARDIO, cardioCard, paceTxt, stageTxt, trackOf } from './cardio.ts';
 import { cloudUser } from './cloud.ts';
-import { $, addDays, avg7, BU, bwN, daysBetween, dec, distT, distV, dk, DU, esc, fmtDate, fmtMin, foodStatus, fromKey, groupOf, kg, LB, LEN, lenK, lenV, muscleBadge, norm, num, progressList, round1, S, save, stagnation, targetAt, U, UI, weekStart, weightStatus, weightTxt, fromKg } from './core.ts';
+import { $, addDays, avg7, BU, bwN, daysBetween, dec, distT, distV, dk, DU, esc, fmtDate, fmtMin, foodStatus, fromKey, groupOf, kg, LB, LEN, lenK, lenV, muscleBadge, norm, num, progressList, round1, S, save, stagnation, targetAt, U, UI, weekStart, weightStatus, weightTxt } from './core.ts';
 import { PHASES, cycleDay, cycleTracks, cycleUsual, cycleWater } from './cycle.ts';
 import { demoSvg } from './demo.ts';
 import { howtoHTML } from './howto.ts';
@@ -66,7 +66,7 @@ export function historyCard() {
 
 export function strengthTab() {
   const prog = progressList();
-  const names = [...new Set<any>(S.sessions.flatMap((s) => s.results.filter((r) => r.w).map((r) => r.name)))];
+  const names = [...new Set<any>(S.sessions.flatMap((s) => s.results.filter((r) => r.w > 0).map((r) => r.name)))];   // v0.10.114 : pas les tractions assistées (charge négative : pas de force estimée)
   if (!names.includes(UI.statEx)) UI.statEx = names[0] || '';
   const recs = [...new Set<any>(S.sessions.flatMap((s) => s.results.map((r) => r.name)))].map((n) => ({ name: n, w: bestWeight(n) })).filter((r) => r.w).sort((a, b) => b.w - a.w);
   const stuck = [...new Set<any>(S.templates.filter((t) => t.rotation).flatMap((t) => t.exercises.map((x) => x.name)))].filter((n) => stagnation(n));
@@ -356,8 +356,8 @@ AFTER.progress = () => {
     chart('ch-measure', { title: tr(MEASURES.find(([x]) => x === k)?.[1] || 'Mesure'), unit: LEN(), labels: M.map((m) => fmtDate(m.date, { day: 'numeric', month: 'short' })), series: [{ data: M.map((m) => lenV(m[k])), color: k === 'waist' ? '--orange' : '--green', width: 2.6 }] });
   }
   if (UI.statEx && $('#ch-ex')) {
-    const pts = S.sessions.map((s) => ({ date: s.date, r: s.results.find((r) => r.name === UI.statEx && r.w && r.outcome !== 'skip') })).filter((p) => p.r);
-    chart('ch-ex', { title: tr('Force estimée sur {x}', { x: tr(UI.statEx) }), unit: U(), conv: fromKg, labels: pts.map((p) => fmtDate(p.date, { day: 'numeric', month: 'numeric' })),
+    const pts = S.sessions.map((s) => ({ date: s.date, r: s.results.find((r) => r.name === UI.statEx && r.w > 0 && r.outcome !== 'skip') })).filter((p) => p.r);
+    chart('ch-ex', { title: tr('Force estimée sur {x}', { x: tr(UI.statEx) }), unit: U(), labels: pts.map((p) => fmtDate(p.date, { day: 'numeric', month: 'numeric' })),
       series: [{ data: pts.map((p) => p.r.w), color: '--faint', dash: true, width: 1.8 }, { data: pts.map((p) => e1rm(p.r)), color: '--brand', width: 2.8 }] });
   }
 };
@@ -449,6 +449,6 @@ export function openExSheet(name) {
     <button class="plain block" data-action="sheet-close" style="margin-top:10px">${tr('Fermer')}</button>`;
   showSheet();
   const pts = H.filter(({ r }) => e1rm(r));
-  if (pts.length >= 2) setTimeout(() => chart('ch-exs', { title: tr('Force estimée sur {x}', { x: tr(name) }), unit: U(), conv: fromKg, labels: pts.map((p) => fmtDate(p.date, { day: 'numeric', month: 'numeric' })),
+  if (pts.length >= 2) setTimeout(() => chart('ch-exs', { title: tr('Force estimée sur {x}', { x: tr(name) }), unit: U(), labels: pts.map((p) => fmtDate(p.date, { day: 'numeric', month: 'numeric' })),
     series: [{ data: pts.map((p) => (p.r.w > 0 ? p.r.w : null)), color: '--faint', dash: true, width: 1.8 }, { data: pts.map((p) => e1rm(p.r)), color: '--brand', width: 2.8 }] }), 60);
 }

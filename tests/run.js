@@ -3373,6 +3373,11 @@ test('amis (v0.10.112) : rien qui vienne des charges ne part (badges de tonnage,
   expect(T.medalsSummary().map((m) => m.n), ['12 séances']);
   T.social().medals = [];
 });
+test('graphiques de force (v0.10.114) : charge déjà dans l\'unité choisie (pas convertie deux fois), sans les exercices assistés', () => {
+  const src = fs.readFileSync(path.join(root, 'js/progress.ts'), 'utf8');
+  expect([/conv: fromKg/.test(src), /filter\(\(r\) => r\.w > 0\)\.map\(\(r\) => r\.name\)/.test(src)], [false, true]);
+  expect(/100\slb/.test(T.chartLabel({ title: 'F', unit: 'lb', labels: ['1/1'], series: [{ data: [100] }] })), true);
+});
 test('repas (v0.10.110) : annuler une suppression ne fait rien perdre, protéines inconnues copiées, valeurs bornées', () => {
   const src = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8');
   expect([/now\.splice\(Math\.min\(i, now\.length\), 0, gone\)/.test(src), /m: m\.m, pu: m\.pu \}\)\)\);   \/\/ v0\.10\.110/.test(src),
