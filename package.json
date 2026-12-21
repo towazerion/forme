@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "check": "tsc --noEmit -p .",
-    "test": "tsc --noEmit -p . && node tests/run.js"
+    "test": "tsc --noEmit -p . && node tests/run.js",
+    "verify": "tsc --noEmit -p . && node tests/run.js && vite build"
   },
   "devDependencies": {
     "typescript": "^7.0.2",

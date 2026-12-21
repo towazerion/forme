@@ -287,7 +287,8 @@ test('séries par muscle sur 7 jours (Dos regroupé)', () => {
 });
 test('semaines d\'affilée à l\'objectif', () => {
   T.S.settings.perWeek = 2;
-  const ws = (n) => T.addDays(T.dk(), -7 * n);
+  // Lundi de la semaine d'il y a n semaines : « aujourd'hui − 7n − 1 » tombait dans la semaine d'avant un lundi (test fragile).
+  const ws = (n) => T.addDays(T.weekStart(T.dk()), 1 - 7 * n);
   T.S.sessions = [mkS(ws(1), []), mkS(T.addDays(ws(1), -1), []), mkS(ws(2), []), mkS(T.addDays(ws(2), -1), []), mkS(ws(4), [])];
   const n = T.weekStreak();
   if (n < 1 || n > 2) throw new Error(`attendu 1 ou 2 selon le jour de la semaine, obtenu ${n}`);
