@@ -8,7 +8,7 @@ import { CLOUD, CloudError, cloudMsg, cloudOn, cloudPushScores, cloudPushSummary
 import { ACTIONS_CLUBS } from './clubs.ts';
 import { $, actsOf, addDays, APP_VERSION, avg7, BU, bwk, bwN, bwv, capacityOf, CATALOG, convertLoads, daysBetween, defaults, distK, dk, DU, E, equipPickHTML, esc, exerciseSetup, exListHTML, fday, fmtDate, foodStatus, forgetLocal, gear, groupOf, haveToggle, hydrate, KEY, kg, LEN, mealsOf, MODELS, muscleBadge, newExercise, nextTemplate, norm, num, nutritionAdvice, openCustomEx, openExPicker, openGear, openPlates, placeDefaults, placeOf, PLATES, PLATES_LB, platesList, RESTORED, round1, round2, S, save, saveCustomEx, setKcal, setPerWeek, setS, SWAP_RESET, tplById, U, UI, uid, variantOf, weightStatus } from './core.ts';
 import { ACTIONS_CYCLE, CY, cyPeriods, cyc } from './cycle.ts';
-import { errorsBoot } from './errors.ts';
+import { errorsBoot, logAppError } from './errors.ts';
 import { ACTIONS_FEEDLIFE, findPost, refreshPost } from './feedlife.ts';
 import { ACTIONS_FEEL } from './feel.ts';
 import { ACTIONS_FRIENDS, accountChange, gateNeeded, onlineBoot } from './friends.ts';
@@ -296,6 +296,13 @@ function equipChanged(r) {
   buzz(8); render();
   const rep = r.n ? tr(pl(r.n) ? '{n} exercices remplacés pour ton matériel' : '{n} exercice remplacé pour ton matériel', { n: r.n }) : '';
   toast(rep && r.more ? tr('{x} · « Refaire mon programme » profitera du reste', { x: rep }) : rep || tr(r.more ? 'Matériel noté : « Refaire mon programme » s\'en servira' : 'Matériel noté'));
+}
+/** v0.10.80 · un bouton qui plante ne reste pas muet : un message court, l'erreur signalée (errors.ts), l'app continue.
+    Vaut aussi pour les actions asynchrones (promesse rejetée). */
+export function runAction(fn, el) {
+  const fail = (e) => { console.error(e); logAppError(e); toast(tr('Ça n\'a pas marché. Réessaie ; si ça continue, exporte une sauvegarde dans Profil.')); };
+  try { const r = fn(el); if (r && typeof r.catch === 'function') r.catch(fail); return r; }
+  catch (e) { fail(e); return undefined; }
 }
 export const ACTIONS = {
   goto: (el) => { if (el.dataset.p) UI.pTab = el.dataset.p; go(el.dataset.tab); },
@@ -1051,7 +1058,7 @@ export function boot() {
     if (ONCE.has(el.dataset.action) && key === lastTap.key && Date.now() - lastTap.at < 400) { ev.preventDefault(); return; }
     lastTap = { key, at: Date.now() };
     const fn = ACTIONS[el.dataset.action];
-    if (fn) { ev.preventDefault(); fn(el); }
+    if (fn) { ev.preventDefault(); runAction(fn, el); }
   });
   // Recherche en direct (repas, exercices)
   document.addEventListener('input', (ev: Ev) => {

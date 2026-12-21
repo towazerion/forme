@@ -3452,10 +3452,21 @@ test('manifest anglais : mêmes icônes, id et raccourcis que le français, text
 });
 test('écran qui plante : message et sortie au lieu d\'une page vide, erreur remontée (v0.10.79)', () => {
   expect(T.safeView(() => '<p>ok</p>'), '<p>ok</p>');
+  const ce = console.error; console.error = () => {};   // erreur voulue : pas de bruit dans la sortie
   const out = T.safeView(() => { throw new Error('boom'); });
+  console.error = ce;
   expect([/role="alert"/.test(out), /data-action="export"/.test(out), /data-action="view-retry"/.test(out)], [true, true, true]);
   const r = fs.readFileSync(path.join(root, 'js/render.ts'), 'utf8');
   expect([/safeView\(sessionView\)/, /safeView\(summaryView\)/, /safeView\(levelView\)/, /safeView\(\(\) => VIEWS\[UI\.tab\]\(\)\)/].map((x) => x.test(r)), [true, true, true, true]);
+});
+test('bouton qui plante : message, erreur signalée, l\'app continue ; promesse rejetée aussi (v0.10.80)', () => {
+  const ce = console.error; let logged = 0; console.error = () => { logged++; };
+  let thrown = false;
+  try { T.runAction(() => { throw new Error('boom'); }, {}); } catch (e) { thrown = true; }
+  T.runAction(() => ({ catch: (f) => f(new Error('boom async')) }), {});   // promesse rejetée (simulée sans attente)
+  console.error = ce;
+  expect([thrown, logged, T.runAction((el) => el.v * 2, { v: 21 })], [false, 2, 42]);
+  expect(/runAction\(fn, el\)/.test(fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8')), true);
 });
 test('lecteur d\'écran : chaque champ de saisie sans étiquette visible a un nom (aria-label ou aria-labelledby) (v0.10.77)', () => {
   const src = fs.readdirSync(path.join(root, 'js')).filter((f) => f.endsWith('.ts')).map((f) => fs.readFileSync(path.join(root, 'js', f), 'utf8')).join('\n');
