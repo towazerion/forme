@@ -1541,6 +1541,9 @@ export default {
   'tendre la jambe, marquer une pause en haut, redescendre lentement': 'straighten your leg, pause at the top, lower slowly',
   'plier le genou pour ramener le talon sous les fesses, puis tendre': 'bend your knee to bring your heel under your glutes, then straighten',
   'pousser la jambe vers l\'arrière en serrant le fessier, sans cambrer': 'push your leg back by squeezing your glute, without arching',
+  'coudes légèrement fléchis, ouvrir les bras en arc jusqu\'à hauteur des épaules, puis refermer': 'elbows slightly bent, open your arms in an arc down to shoulder height, then bring them back together',
+  'vue de face, assis : écarter les genoux contre la résistance, puis revenir lentement': 'front view, seated: push your knees apart against the resistance, then return slowly',
+  'vue de face, assis : ramener les genoux l\'un vers l\'autre, puis rouvrir lentement': 'front view, seated: squeeze your knees together, then open slowly',
   'Démo : {x}': 'Demo: {x}',
   // Pas au top aujourd'hui (v0.10.25)
   'Énergie': 'Energy',

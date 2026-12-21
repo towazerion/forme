@@ -119,6 +119,17 @@ export const DEMOS: Record<string, Demo> = {
   kickback: { label: 'pousser la jambe vers l\'arrière en serrant le fessier, sans cambrer',
     a: { h: [84, 40], n: [78, 46], p: [54, 62], k: [58, 88], f: [58, 116], k2: [56, 86], f2: [54, 112], e: [80, 64], w: [82, 80] },
     b: { h: [84, 40], n: [78, 46], p: [54, 62], k: [58, 88], f: [58, 116], k2: [32, 70], f2: [12, 72], e: [80, 64], w: [82, 80] } },
+  // v0.10.76 · les 4 derniers exercices sans démo. Écarté : de profil sur le banc, bras au-dessus de la poitrine puis ouverts.
+  flybench: { label: 'coudes légèrement fléchis, ouvrir les bras en arc jusqu\'à hauteur des épaules, puis refermer', prop: BENCH,
+    a: { h: [28, 76], n: [38, 80], p: [76, 80], k: [96, 72], f: [100, 116], e: [40, 64], w: [41, 50] },
+    b: { h: [28, 76], n: [38, 80], p: [76, 80], k: [96, 72], f: [100, 116], e: [34, 82], w: [37, 93] } },   // pas plus bas que l'épaule (consigne), d'où un bras court vu de profil
+  // Abducteurs et adducteurs : seule démo de face (de profil, l'écart des genoux ne se voit pas). Assis, mains aux poignées.
+  abduct: { label: 'vue de face, assis : écarter les genoux contre la résistance, puis revenir lentement', prop: SEAT,
+    a: { h: [60, 42], n: [60, 54], p: [60, 82], k: [50, 88], f: [52, 114], k2: [70, 88], f2: [68, 114], e: [48, 68], w: [44, 80] },
+    b: { h: [60, 42], n: [60, 54], p: [60, 82], k: [36, 88], f: [42, 114], k2: [84, 88], f2: [78, 114], e: [48, 68], w: [44, 80] } },
+  adduct: { label: 'vue de face, assis : ramener les genoux l\'un vers l\'autre, puis rouvrir lentement', prop: SEAT,
+    a: { h: [60, 42], n: [60, 54], p: [60, 82], k: [36, 88], f: [42, 114], k2: [84, 88], f2: [78, 114], e: [48, 68], w: [44, 80] },
+    b: { h: [60, 42], n: [60, 54], p: [60, 82], k: [52, 88], f: [53, 114], k2: [68, 88], f2: [67, 114], e: [48, 68], w: [44, 80] } },
 };
 
 /** La démo qui correspond à un exercice du catalogue (ou d'une fiche perso), ou null. */
@@ -132,7 +143,7 @@ export function demoKey(name) {
   if (/^dips( sur banc)?$/.test(n)) return 'dips';
   if (/hip thrust|glute bridge|pont fessier/.test(n)) return 'bridge';
   if (/^shrugs/.test(n)) return 'shrug';
-  if (/adducteur/.test(n)) return null;
+  if (/adducteur/.test(n)) return 'adduct';
   if (/^face pull/.test(n)) return 'facepull';
   if (/^relevés de (jambes|genoux)/.test(n)) return 'legraise';
   if (/^pullover poulie/.test(n)) return 'pullover';
@@ -145,10 +156,10 @@ export function demoKey(name) {
   if (g === 'Arrière d\'épaule') return 'rearfly';
   if (g === 'Quadriceps') return 'legext';
   if (g === 'Ischios') return /lombaire|good morning/.test(n) ? 'hinge' : 'legcurl';
-  if (g === 'Fessiers') return /abduct/.test(n) ? null : 'kickback';
+  if (g === 'Fessiers') return /abduct/.test(n) ? 'abduct' : 'kickback';
   if (g === 'Mollets') return 'calf';
   if (g === 'Abdos') return 'core';
-  if (g === 'Pectoraux') return /pec deck|butterfly/.test(n) ? 'flyseat' : /poulie|câble/.test(n) ? 'flycable' : /écarté/.test(n) ? null : 'hpush';
+  if (g === 'Pectoraux') return /pec deck|butterfly/.test(n) ? 'flyseat' : /poulie|câble/.test(n) ? 'flycable' : /écarté/.test(n) ? 'flybench' : 'hpush';
   if (g.startsWith('Dos')) return 'vpull';
   return null;
 }
