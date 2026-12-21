@@ -2,7 +2,7 @@ import { LOC, pl, tr } from './i18n.ts';
 import { AFTER, VIEWS } from './consts.ts';
 import { CARDIO, cardioCard, paceTxt, stageTxt, trackOf } from './cardio.ts';
 import { cloudUser } from './cloud.ts';
-import { $, addDays, avg7, BU, bwN, daysBetween, dec, distT, distV, dk, DU, esc, fmtDate, fmtMin, foodStatus, fromKey, groupOf, kg, LB, LEN, lenK, lenV, muscleBadge, norm, num, progressList, round1, S, save, stagnation, targetAt, U, UI, weekStart, weightStatus, weightTxt } from './core.ts';
+import { $, addDays, avg7, BU, bwN, daysBetween, dec, distT, distV, dk, DU, esc, fmtDate, fmtMin, foodStatus, fromKey, groupOf, kg, LB, LEN, lenK, lenV, muscleBadge, norm, num, progressList, round1, S, save, stagnation, targetAt, U, UI, weekStart, weightStatus, weightTxt, fromKg } from './core.ts';
 import { PHASES, cycleDay, cycleTracks, cycleUsual, cycleWater } from './cycle.ts';
 import { demoSvg } from './demo.ts';
 import { howtoHTML } from './howto.ts';
@@ -353,11 +353,11 @@ AFTER.progress = () => {
   if ($('#ch-measure')) {
     const k = MEASURES.some(([x]) => x === UI.mKey) ? UI.mKey : 'arm';
     const M = [...S.measures].sort((a, b) => a.date.localeCompare(b.date)).filter((m) => m[k] != null);
-    chart('ch-measure', { labels: M.map((m) => fmtDate(m.date, { day: 'numeric', month: 'short' })), series: [{ data: M.map((m) => lenV(m[k])), color: k === 'waist' ? '--orange' : '--green', width: 2.6 }] });
+    chart('ch-measure', { title: tr(MEASURES.find(([x]) => x === k)?.[1] || 'Mesure'), unit: LEN(), labels: M.map((m) => fmtDate(m.date, { day: 'numeric', month: 'short' })), series: [{ data: M.map((m) => lenV(m[k])), color: k === 'waist' ? '--orange' : '--green', width: 2.6 }] });
   }
   if (UI.statEx && $('#ch-ex')) {
     const pts = S.sessions.map((s) => ({ date: s.date, r: s.results.find((r) => r.name === UI.statEx && r.w && r.outcome !== 'skip') })).filter((p) => p.r);
-    chart('ch-ex', { labels: pts.map((p) => fmtDate(p.date, { day: 'numeric', month: 'numeric' })),
+    chart('ch-ex', { title: tr('Force estimée sur {x}', { x: tr(UI.statEx) }), unit: U(), conv: fromKg, labels: pts.map((p) => fmtDate(p.date, { day: 'numeric', month: 'numeric' })),
       series: [{ data: pts.map((p) => p.r.w), color: '--faint', dash: true, width: 1.8 }, { data: pts.map((p) => e1rm(p.r)), color: '--brand', width: 2.8 }] });
   }
 };
@@ -371,6 +371,7 @@ export function weightChart(id) {
   const days = [...Array(daysBetween(start, end) + 1)].map((_, i) => addDays(start, i));
   const cv = (v) => (v == null ? v : BU() === 'lb' ? v * LB : v);
   chart(id, {
+    title: tr('Poids, moyenne sur 7 jours'), unit: BU(),
     labels: days.map((d) => fmtDate(d, { day: 'numeric', month: 'numeric' })),
     series: [
       // v0.9.99 : en livres, la courbe est convertie sans arrondi (sinon elle fait des marches)
@@ -448,6 +449,6 @@ export function openExSheet(name) {
     <button class="plain block" data-action="sheet-close" style="margin-top:10px">${tr('Fermer')}</button>`;
   showSheet();
   const pts = H.filter(({ r }) => e1rm(r));
-  if (pts.length >= 2) setTimeout(() => chart('ch-exs', { labels: pts.map((p) => fmtDate(p.date, { day: 'numeric', month: 'numeric' })),
+  if (pts.length >= 2) setTimeout(() => chart('ch-exs', { title: tr('Force estimée sur {x}', { x: tr(name) }), unit: U(), conv: fromKg, labels: pts.map((p) => fmtDate(p.date, { day: 'numeric', month: 'numeric' })),
     series: [{ data: pts.map((p) => (p.r.w > 0 ? p.r.w : null)), color: '--faint', dash: true, width: 1.8 }, { data: pts.map((p) => e1rm(p.r)), color: '--brand', width: 2.8 }] }), 60);
 }

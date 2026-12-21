@@ -625,6 +625,11 @@ export default {
   'Fichier : une copie complète (photos comprises), à garder où tu veux. Importer un fichier remplace les données, ici et sur ton compte.': 'File: a full copy (photos included), to keep wherever you like. Importing a file replaces your data, here and on your account.',
   'Fichier : une copie complète (photos comprises), à garder où tu veux. Importer un fichier remplace les données.': 'File: a full copy (photos included), to keep wherever you like. Importing a file replaces your data.',
   'Exporter': 'Export',
+  // Courbes lues par TalkBack (v0.10.90)
+  '{t} : {v} le {d}': '{t}: {v} on {d}',
+  '{t} : {a} le {d1}, {b} le {d2}': '{t}: {a} on {d1}, {b} on {d2}',
+  'Force estimée sur {x}': 'Estimated strength on {x}',
+  'Poids, moyenne sur 7 jours': 'Weight, 7-day average',
   // Partager une séance (v0.10.86)
   'Séance reçue': 'Workout received',
   'Séance illisible': 'Unreadable workout',

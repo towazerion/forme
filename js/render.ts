@@ -16,9 +16,21 @@ import type { Ev } from './types.ts';
    Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
 
 /* ---------- Graphiques (canvas, sans dépendance) ---------- */
+/** v0.10.90 · ce que TalkBack lit pour une courbe (un canvas ne dit rien) : titre, première et dernière valeur de la
+    courbe principale (la dernière série), avec leurs dates. */
+export function chartLabel(o) {
+  const main = o.series?.[o.series.length - 1]?.data || [];
+  const idx = main.map((v, i) => (v == null || Number.isNaN(+v) ? -1 : i)).filter((i) => i >= 0);
+  if (!idx.length) return o.title || '';
+  const f = (v) => `${(Math.round(+(o.conv ? o.conv(+v) : v) * 10) / 10).toLocaleString(LOC())}${o.unit ? `\u00a0${o.unit}` : ''}`;
+  const a = idx[0], b = idx[idx.length - 1];
+  return a === b ? tr('{t} : {v} le {d}', { t: o.title || '', v: f(main[a]), d: o.labels?.[a] ?? '' })
+    : tr('{t} : {a} le {d1}, {b} le {d2}', { t: o.title || '', a: f(main[a]), d1: o.labels?.[a] ?? '', b: f(main[b]), d2: o.labels?.[b] ?? '' });
+}
 export function chart(id, o) {
   const c = document.getElementById(id) as HTMLCanvasElement;
   if (!c) return;
+  if (o.title) { c.setAttribute('role', 'img'); c.setAttribute('aria-label', chartLabel(o)); }
   const css = getComputedStyle(document.documentElement);
   const col = (v) => (v.startsWith('--') ? css.getPropertyValue(v).trim() : v);
   const dpr = window.devicePixelRatio || 1;

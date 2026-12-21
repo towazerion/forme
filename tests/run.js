@@ -3459,6 +3459,13 @@ test('écran qui plante : message et sortie au lieu d\'une page vide, erreur rem
   const r = fs.readFileSync(path.join(root, 'js/render.ts'), 'utf8');
   expect([/safeView\(sessionView\)/, /safeView\(summaryView\)/, /safeView\(levelView\)/, /safeView\(\(\) => VIEWS\[UI\.tab\]\(\)\)/].map((x) => x.test(r)), [true, true, true, true]);
 });
+test('courbes : phrase lue par TalkBack (titre, première et dernière valeur, dates) (v0.10.90)', () => {
+  const o = { title: 'Poids', unit: 'kg', labels: ['1/12', '8/12', '15/12'], series: [{ data: [80, 80, 80] }, { data: [null, 79.44, 78.96] }] };
+  expect(T.chartLabel(o), 'Poids\u00a0: 79,4\u00a0kg le 8/12, 79\u00a0kg le 15/12');
+  expect(T.chartLabel({ title: 'Bras', unit: 'cm', labels: ['3/12'], series: [{ data: [34] }] }), 'Bras\u00a0: 34\u00a0cm le 3/12');
+  expect(T.chartLabel({ title: 'Vide', series: [{ data: [null] }] }), 'Vide');
+  expect(T.chartLabel({ title: 'x', unit: 'lb', conv: (v) => v * 2, labels: ['a', 'b'], series: [{ data: [10, 20] }] }), 'x\u00a0: 20\u00a0lb le a, 40\u00a0lb le b');
+});
 test('première ouverture : langue du téléphone (français en tête → fr, sinon en) ; choix de langue sur l\'écran du compte (v0.10.88)', () => {
   expect([T.phoneLang(['fr-FR', 'en']), T.phoneLang(['FR']), T.phoneLang(['en-US', 'fr']), T.phoneLang(['es-ES']), T.phoneLang([]), T.phoneLang(['fr-CA'])], ['fr', 'fr', 'en', 'en', 'fr', 'fr']);
   const src = fs.readFileSync(path.join(root, 'js/friends.ts'), 'utf8');
