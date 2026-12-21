@@ -279,6 +279,9 @@ export const FAQ: [string, string][] = [
   ['Je n\'ai pas le matériel pour un exercice', 'Pendant la séance, « Remplacer » propose un exercice qui travaille les mêmes muscles. Pour tout le programme, change ton matériel dans Profil › Mon plan.'],
   ['Où sont mes données ?', 'Sur ton téléphone. Avec un compte, une copie est aussi sauvegardée en ligne. Le cycle n\'y va qu\'avec ton accord ; blessures et maladie restent sur le téléphone. Tes amis ne voient jamais tes charges, ton poids, tes repas ni ton cycle.'],
   ['Mon niveau de force a baissé', 'Il se calcule sur tes 3 derniers mois, il peut donc baisser après une pause. Blessure, maladie ou vacances : mets ta série en pause depuis « Pas au top aujourd\'hui ? ».'],
+  ['Je viens de Strong ou Hevy', 'Exporte ton historique en CSV depuis l\'autre appli, puis dans Profil › Réglages › Données (ou Compte et données) : « Importer depuis Strong ou Hevy ». Tout se passe sur ton téléphone, rien n\'est envoyé.'],
+  ['Partager mon programme avec un ami', 'Dans Profil › Mon programme : « Partager mon programme », ou « Partager cette séance » en ouvrant une de tes séances. Le lien contient les exercices, séries, reps et repos, jamais tes charges ni ton historique. Ton ami choisit d\'en faire son programme ou de juste ajouter les séances.'],
+  ['Passer Forme en anglais', 'Profil › Réglages › Général › Langue. Tes propres noms de séances et tes notes restent comme tu les as écrits.'],
   ['Installer Forme sur mon téléphone', 'Dans le menu du navigateur : « Ajouter à l\'écran d\'accueil » (Safari : bouton Partager). Forme s\'ouvre alors comme une app, même hors ligne.'],
 ];
 /** Infos utiles pour un signalement : version et appareil, rien de personnel. */

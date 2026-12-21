@@ -625,6 +625,13 @@ export default {
   'Fichier : une copie complète (photos comprises), à garder où tu veux. Importer un fichier remplace les données, ici et sur ton compte.': 'File: a full copy (photos included), to keep wherever you like. Importing a file replaces your data, here and on your account.',
   'Fichier : une copie complète (photos comprises), à garder où tu veux. Importer un fichier remplace les données.': 'File: a full copy (photos included), to keep wherever you like. Importing a file replaces your data.',
   'Exporter': 'Export',
+  // Aide : nouvelles questions (v0.10.95)
+  'Je viens de Strong ou Hevy': 'I\'m coming from Strong or Hevy',
+  'Exporte ton historique en CSV depuis l\'autre appli, puis dans Profil › Réglages › Données (ou Compte et données) : « Importer depuis Strong ou Hevy ». Tout se passe sur ton téléphone, rien n\'est envoyé.': 'Export your history as CSV from the other app, then in Profile › Settings › Data (or Account and data): “Import from Strong or Hevy”. Everything happens on your phone; nothing is sent.',
+  'Partager mon programme avec un ami': 'Share my program with a friend',
+  'Dans Profil › Mon programme : « Partager mon programme », ou « Partager cette séance » en ouvrant une de tes séances. Le lien contient les exercices, séries, reps et repos, jamais tes charges ni ton historique. Ton ami choisit d\'en faire son programme ou de juste ajouter les séances.': 'In Profile › My program: “Share my program”, or “Share this workout” after opening one of your workouts. The link holds the exercises, sets, reps and rest, never your loads or your history. Your friend chooses to make it their program or just add the workouts.',
+  'Passer Forme en anglais': 'Switch Forme to French',
+  'Profil › Réglages › Général › Langue. Tes propres noms de séances et tes notes restent comme tu les as écrits.': 'Profile › Settings › General › Language. Your own workout names and notes stay as you wrote them.',
   // Partager son programme (v0.10.91)
   'Programme reçu': 'Program received',
   'Partager mon programme': 'Share my program',
