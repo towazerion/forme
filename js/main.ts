@@ -16,7 +16,7 @@ import { ambient, mountLumi } from './fx.ts';
 import { SLOTS, lumi, mealListHTML, slotNow } from './home.ts';
 import { keepOldRank, levelKeep, oldRankBadge, onlineLevel } from './level.ts';
 import { ACTIONS_MAMA, mamaChange, mamaEnter, postOf, pregOf } from './mama.ts';
-import { actKcal, addMeal, addMeals, lookupBarcode, openActivity, openCustomMeal, openMealSheet, openPortion, openScanner, openSlot, openSnacks, portionGrams, portionNums, refreshActivity, refreshPortion, saveActivity, typePortionGrams } from './nutrition.ts';
+import { actKcal, addMeal, addMeals, lookupBarcode, openActivity, openCustomMeal, openMealSheet, openPortion, openScanner, openSlot, openSnacks, portionGrams, refreshActivity, refreshPortion, saveActivity, typePortionGrams } from './nutrition.ts';
 import { ACTIONS_PERIOD } from './period.ts';
 import { DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, applyPlan, buildProgram, cueOf, kcalWhy, nutritionFor, profileOf, recompChoiceHTML, setBands, setEquip, suggestWeight, tplMinutes, weightGoalFor } from './plan.ts';
 import { ACTIONS_IMPORT, openImport } from './importcsv.ts';
@@ -878,7 +878,7 @@ export const ACTIONS = {
   'portion-gset': (el) => { UI.portion.q = +el.dataset.g / UI.portion.g; buzz(10); refreshPortion(); },
   'portion-ok': () => {
     const P = UI.portion;
-    if (!(P.q > 0) || (portionNums().kc <= 0 && P.kcal > 0)) { toast(tr('Indique une quantité')); return; }   // v0.9.59 : eau, thé… (0 kcal) s'ajoutent quand même
+    if (!(P.q > 0)) { toast(tr('Indique une quantité')); return; }   // v0.9.59 : eau, thé… (0 kcal) s'ajoutent quand même ; v0.10.111 : 2 g d'un aliment léger (arrondi à 0 kcal) aussi
     closeSheet();
     const extra = P.g ? { g: P.g, u: P.unit || 'g', m: P.mode } : {};
     if (!P.id) return addMeal(P.name, P.kcal, P.p, P.q, { ...extra, c: P.c, f: P.f });
@@ -895,7 +895,7 @@ export const ACTIONS = {
   'portion-del': () => { const id = UI.portion.id, k = UI.portion.day || fday(); closeSheet(); delMeal(k, id); slotReturn(); },
   // v0.9.99 · copier toute une journée : un jour passé vers aujourd'hui, ou hier vers aujourd'hui
   'day-copy': (el) => {
-    const from = el.dataset.d, list = mealsOf(from);
+    const from = el.dataset.y ? addDays(dk(), -1) : el.dataset.d, list = mealsOf(from);   // v0.10.111 : « Même menu qu'hier » touché après minuit : la veille du nouveau jour
     if (!list.length) return;
     UI.foodDay = null;
     addMeals(list.map((m) => ({ name: m.name, kcal: m.bk ?? m.kcal, p: m.bp ?? m.p, c: m.bc, f: m.bf, q: m.q || 1, slot: m.slot, g: m.g, u: m.u, m: m.m, pu: m.pu })));

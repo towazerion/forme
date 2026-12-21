@@ -428,7 +428,7 @@ export function dayCopyBtn(day, today, meals) {
   const from = day !== today ? (meals.length ? day : null) : !meals.length && mealsOf(addDays(today, -1)).length ? addDays(today, -1) : null;
   if (!from) return '';
   const L = mealsOf(from), kc = L.reduce((a, m) => a + m.kcal, 0);
-  return `<button class="plain block day-copy" aria-label="${tr(day !== today ? 'Copier ce jour sur aujourd\'hui' : 'Même menu qu\'hier')}, ${tr(pl(L.length) ? '{n} aliments' : '{n} aliment', { n: L.length })}, ${kc} kcal" data-action="day-copy" data-d="${from}">${ic('copy')}<span>${tr(day !== today ? 'Copier ce jour sur aujourd\'hui' : 'Même menu qu\'hier')}</span><small>${tr(pl(L.length) ? '{n} aliments' : '{n} aliment', { n: L.length })} · ${kc} kcal</small></button>`;
+  return `<button class="plain block day-copy" aria-label="${tr(day !== today ? 'Copier ce jour sur aujourd\'hui' : 'Même menu qu\'hier')}, ${tr(pl(L.length) ? '{n} aliments' : '{n} aliment', { n: L.length })}, ${kc} kcal" data-action="day-copy" data-d="${from}"${day === today ? ' data-y="1"' : ''}>${ic('copy')}<span>${tr(day !== today ? 'Copier ce jour sur aujourd\'hui' : 'Même menu qu\'hier')}</span><small>${tr(pl(L.length) ? '{n} aliments' : '{n} aliment', { n: L.length })} · ${kc} kcal</small></button>`;
 }
 /** v0.9.92 · objectif de poids atteint (ou plan terminé) : une carte à part, en vert, avec les deux suites possibles. */
 export function goalCardHTML(a) {
