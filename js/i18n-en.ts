@@ -3247,4 +3247,10 @@ export default {
   '80 g de houmous, 1 pain pita, quelques crudités': '80 g hummus, 1 pita bread, a few raw veggies',
   'Edamame': 'Edamame',
   '150 g de fèves de soja (surgelées, 5 min à l\'eau bouillante), une pincée de sel': '150 g soybeans (frozen, 5 min in boiling water), a pinch of salt',
+  // Allergies et intolérances (v0.10.41)
+  'Allergies et intolérances': 'Allergies and intolerances',
+  'Sans gluten': 'Gluten-free',
+  'Sans lactose': 'Lactose-free',
+  'Sans fruits à coque': 'Nut-free',
+  'Vérifie toujours l\'étiquette : un plat peut contenir des traces.': 'Always check the label: a dish may contain traces.',
 };

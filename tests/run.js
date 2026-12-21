@@ -3527,6 +3527,22 @@ test('Régime alimentaire : les idées suivent le choix, la recherche trouve tou
     expect([T.dietOk('Saumon'), /Blanc de poulet/.test(T.mealListHTML(''))], [true, true]);
   } finally { T.S.settings.diet = was; }
 });
+test('Allergies : sans gluten, sans lactose, sans fruits à coque (v0.10.41)', () => {
+  const was = [T.S.settings.diet, T.S.settings.avoid];
+  try {
+    T.S.settings.diet = undefined; T.S.settings.avoid = ['g'];
+    expect([T.dietOk('Pâtes cuites'), T.dietOk('Pain'), T.dietOk('Riz cuit'), T.dietOk('Croissant')], [false, false, true, false]);
+    T.S.settings.avoid = ['l'];
+    expect([T.dietOk('Yaourt nature'), T.dietOk('Fromage'), T.dietOk('Blanc de poulet')], [false, false, true]);
+    T.S.settings.avoid = ['n'];
+    expect([T.dietOk('Amandes'), T.dietOk('Beurre de cacahuète'), T.dietOk('Shaker maison'), T.dietOk('Banane')], [false, false, false, true]);
+    // régime et allergies se cumulent ; la recherche trouve toujours tout
+    T.S.settings.diet = 'vegan'; T.S.settings.avoid = ['g', 'n'];
+    const list = T.mealListHTML('');
+    expect([/Pâtes cuites/.test(list), /Amandes/.test(list), /Riz cuit/.test(list), /Pâtes cuites/.test(T.mealListHTML('pâtes'))], [false, false, true, true]);
+    expect((T.snacksCard('ok').match(/add-snack/g) || []).length >= 1, true);
+  } finally { [T.S.settings.diet, T.S.settings.avoid] = was; }
+});
 test('export CSV : une ligne par série, cardio et pesées, au format français', () => {
   T.S.sessions = [mkS(day(2), [{ name: 'Squat barre', sets: 2, reps: 5, w: 82.5, outcome: 'done' }, { name: 'Curl barre EZ', sets: 3, reps: 10, w: 20, outcome: 'skip' }]),
     { id: 'c', name: 'Course; facile', date: day(1), cardio: { track: 'run' }, duration: 1800, results: [] }];

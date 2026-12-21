@@ -565,6 +565,10 @@ export const ACTIONS = {
     setKcal(n.kcal); S.settings.protein = n.protein; save(); buzz(8); render();
     toast(tr('Nouvel objectif : {k} kcal · {p} g de protéines', { k: nf(n.kcal), p: n.protein }));
   },
+  'avoid-set': (b) => {   // v0.10.41 · allergies : chacune s'allume ou s'éteint
+    const v = b.dataset.v, cur = S.settings.avoid || [];
+    S.settings.avoid = cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v]; save(); buzz(8); render();
+  },
   'diet-set': (b) => {   // v0.10.40 · régime : filtre les idées de repas et de collations
     S.settings.diet = b.dataset.v; save(); buzz(8); render();
   },

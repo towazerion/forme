@@ -133,6 +133,7 @@ export interface Settings {
   unit?: 'kg' | 'lb';   // v0.9.43 : unité des charges
   bwUnit?: 'kg' | 'lb';   // v0.9.99 : unité du poids du corps (stocké en kg)
   diet?: 'all' | 'vege' | 'vegan' | 'nopork';   // v0.10.40 : régime, filtre les idées de repas
+  avoid?: string[];   // v0.10.41 : allergies ou intolérances (g gluten, l lactose, n fruits à coque)
   gear?: Record<string, { plates?: number[]; bar?: number; db?: { step?: number; max?: number } }>;   // v0.9.43 : mes disques et ma barre, par unité
   musclePrio?: Record<string, string>;   // v0.9.42 : objectif par muscle (« up » priorité, « keep » entretien)   // v0.9.39 : tractions assistées passées en assistance négative (fait une fois)   // v0.9.35 : mode avancé (séance libre, retouches en séance, saisie par série, progression au choix, techniques)
   deload?: any;   // v0.9.37 : semaine de décharge { start, end, snooze }

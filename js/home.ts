@@ -168,19 +168,28 @@ export const SNACKS = [
   { n: 'Houmous et pain pita', d: '80 g de houmous, 1 pain pita, quelques crudités', kcal: 400, p: 11, c: 50, f: 17 },
   { n: 'Edamame', d: '150 g de fèves de soja (surgelées, 5 min à l\'eau bouillante), une pincée de sel', kcal: 180, p: 18, c: 13, f: 8 },
 ];
-/* v0.10.40 · Ce que contient un aliment proposé : m viande, k porc, f poisson, d produit laitier, e œuf.
+/* v0.10.40 · Ce que contient un aliment proposé : m viande, k porc, f poisson, d produit laitier, e œuf ;
+   v0.10.41 : g gluten (blé, avoine), n fruits à coque ou arachide.
    Sert à filtrer les idées selon le régime choisi (Profil › Mon plan). La recherche, elle, trouve toujours tout. */
 export const DIET_TAGS: Record<string, string> = {
-  'Bol de céréales + lait': 'd', 'Flocons d\'avoine + lait': 'd', 'Tartines beurre-confiture (2)': 'd', 'Croissant': 'de', 'Café au lait': 'd', 'Lait entier': 'd',
+  'Bol de céréales + lait': 'dg', 'Flocons d\'avoine + lait': 'dg', 'Tartines beurre-confiture (2)': 'dg', 'Croissant': 'deg', 'Café au lait': 'd', 'Lait entier': 'd',
   'Whey (1 dose) + lait': 'd', 'Yaourt nature': 'd', 'Fromage blanc': 'd', 'Blanc de poulet': 'm', 'Steak haché 5 %': 'm', 'Saumon': 'f', 'Thon en boîte': 'f',
-  'Assiette poulet-riz': 'm', 'Salade composée': 'me', 'Omelette 3 œufs': 'e', '2 œufs': 'e', 'Fromage': 'd', 'Sandwich jambon-beurre': 'mkd',
-  'Burger fast-food': 'md', 'Menu burger + frites': 'md', 'Pizza (moitié)': 'mkd', 'Kebab': 'md', 'Sushis (12 pièces)': 'f',
-  'Shaker maison': 'd', 'Fromage blanc gourmand': 'd', 'Œufs et pain': 'ed', 'Wrap thon': 'fe', 'Riz au lait': 'd', 'Skyr et fruits secs': 'd', 'Lait chocolaté': 'd',
+  'Assiette poulet-riz': 'm', 'Salade composée': 'meg', 'Omelette 3 œufs': 'e', '2 œufs': 'e', 'Fromage': 'd', 'Sandwich jambon-beurre': 'mkdg',
+  'Burger fast-food': 'mdg', 'Menu burger + frites': 'mdg', 'Pizza (moitié)': 'mkdg', 'Kebab': 'mdg', 'Sushis (12 pièces)': 'fg', 'Pain': 'g', 'Pâtes cuites': 'g',
+  'Amandes': 'n', 'Beurre de cacahuète': 'n',
+  'Shaker maison': 'dgn', 'Fromage blanc gourmand': 'dgn', 'Tartines beurre de cacahuète': 'gn', 'Œufs et pain': 'edg', 'Wrap thon': 'feg', 'Poignée d\'oléagineux': 'n',
+  'Riz au lait': 'd', 'Skyr et fruits secs': 'd', 'Lait chocolaté': 'd', 'Shaker végétal': 'gn', 'Houmous et pain pita': 'g',
 };
+/** v0.10.41 · Allergies et intolérances : ce que chacune écarte (le lactose suit les produits laitiers). */
+export const AVOID = { g: 'Sans gluten', l: 'Sans lactose', n: 'Sans fruits à coque' };
+const AVOID_TAG = { g: 'g', l: 'd', n: 'n' };
 /** Régimes : ce que chacun écarte des idées. */
 export const DIETS = { all: { name: 'Tout', no: '' }, vege: { name: 'Végétarien', no: 'mkf' }, vegan: { name: 'Végan', no: 'mkfde' }, nopork: { name: 'Sans porc', no: 'k' } };
 /** L'aliment proposé convient-il au régime choisi ? */
-export const dietOk = (name, diet = S.settings.diet) => { const no = DIETS[diet]?.no || ''; return !no || ![...(DIET_TAGS[name] || '')].some((t) => no.includes(t)); };
+export const dietOk = (name, diet = S.settings.diet, avoid = S.settings.avoid) => {
+  const no = (DIETS[diet]?.no || '') + (avoid || []).map((a) => AVOID_TAG[a] || '').join('');
+  return !no || ![...(DIET_TAGS[name] || '')].some((t) => no.includes(t));
+};
 
 /* Aliments et plats courants (portion type, valeurs approximatives). */
 // [nom, kcal, protéines, glucides, lipides (pour 1 portion), moments (P petit-déj, D déjeuner, C collation, S dîner), grammes (ou ml) d'une portion, unité]
