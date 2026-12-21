@@ -3431,3 +3431,5 @@ body.kb .sheet-panel { max-height: calc(100dvh - var(--kb, 0px) - 24px); padding
 .ob-step-hello .ob-slide { padding-top: 22px; }
 /* v0.10.25 · « Mauvaise nuit » était coupé à 320 px : le texte des pastilles passe à la ligne si besoin */
 @media (max-width: 359px) { .feel-chips .chip { white-space: normal; line-height: 1.15; } }
+/* v0.10.27 · Modifier le profil : « Photo » et « Lumi » (boutons .plain) n'avaient aucune marge intérieure */
+.p-choice button.mini { padding: 0 14px; }

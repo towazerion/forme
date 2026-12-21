@@ -1,3 +1,4 @@
+import { LOC, getLang, tr } from './i18n.ts';
 import { avatar } from './amis.ts';
 import { CloudError, cloudCache, cloudFetch, cloudMsg, cloudPut, cloudRpc, cloudState, cloudUser } from './cloud.ts';
 import { $, S, UI, esc, save } from './core.ts';
@@ -100,28 +101,28 @@ export function avatarHTML(id, letter, colors, me = false, cls = '') {
 
 /* ---------- Morceaux de fiche ---------- */
 const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
-export const monthYear = (d) => { const x = new Date(d); return isNaN(+x) ? '' : `${MONTHS[x.getMonth()]} ${x.getFullYear()}`; };
+export const monthYear = (d) => { const x = new Date(d); return isNaN(+x) ? '' : getLang() === 'fr' ? `${MONTHS[x.getMonth()]} ${x.getFullYear()}` : x.toLocaleDateString(LOC(), { month: 'long', year: 'numeric' }); };
 /** « Prendre du muscle », « 4×/sem. » : seulement si la personne l'a choisi (goal vide sinon). */
 export function goalTags(goal, perWeek) {
   const g = GOALS[goal];
   if (!g) return '';
-  return `<div class="p-tags">${`<span>${ic('target')}${esc(g.name)}</span>`}${+perWeek ? `<span>${ic('calendar')}${+perWeek}×/sem.</span>` : ''}</div>`;
+  return `<div class="p-tags">${`<span>${ic('target')}${esc(tr(g.name))}</span>`}${+perWeek ? `<span>${ic('calendar')}${tr('{n}×/sem.', { n: +perWeek })}</span>` : ''}</div>`;
 }
 export function showcaseHTML(ids, title, edit = false) {
   const list = showcaseOf(ids).map((id) => BADGES.find((b) => b.id === id));
   if (!list.length && !edit) return '';
-  const tiles = list.map((b) => `<div><span class="bi">${ic(b.ic)}</span>${esc(b.name)}</div>`).join('');
-  const empty = edit && list.length < 3 ? `<button class="pick" data-action="prof-edit" data-f="badges"><span class="bi">${ic('plus')}</span>${list.length ? 'Ajouter' : 'Choisir mes badges'}</button>` : '';
-  return `<div class="card p-show"><div class="p-show-h"><span>${title}</span>${edit && list.length ? '<button class="link" data-action="prof-edit" data-f="badges">Changer</button>' : ''}</div>
+  const tiles = list.map((b) => `<div><span class="bi">${ic(b.ic)}</span>${esc(tr(b.name))}</div>`).join('');
+  const empty = edit && list.length < 3 ? `<button class="pick" data-action="prof-edit" data-f="badges"><span class="bi">${ic('plus')}</span>${tr(list.length ? 'Ajouter' : 'Choisir mes badges')}</button>` : '';
+  return `<div class="card p-show"><div class="p-show-h"><span>${tr(title)}</span>${edit && list.length ? `<button class="link" data-action="prof-edit" data-f="badges">${tr('Changer')}</button>` : ''}</div>
     <div class="p-badges">${tiles}${empty}</div></div>`;
 }
 /** Haut de fiche commun : photo, nom, @pseudo et date, bio, objectif. p : { id, name, handle, bio, goal, per_week, line, me } */
 export function heroHTML(p, avatar) {
   return `<div class="p-hero">
-    ${p.me ? `<button class="p-ph-btn" data-action="prof-edit" data-f="photo" aria-label="Changer ma photo de profil">${avatar}<span class="cam">${ic('camera')}</span></button>` : `<span class="p-ph-btn">${avatar}</span>`}
+    ${p.me ? `<button class="p-ph-btn" data-action="prof-edit" data-f="photo" aria-label="${tr('Changer ma photo de profil')}">${avatar}<span class="cam">${ic('camera')}</span></button>` : `<span class="p-ph-btn">${avatar}</span>`}
     <h2 class="p-name">${esc(p.name)}</h2>
     ${p.handle || p.line ? `<div class="p-handle">${[p.handle ? `@${esc(p.handle)}` : '', p.line || ''].filter(Boolean).join(' · ')}</div>` : ''}
-    ${p.bio ? `<p class="p-bio">${esc(p.bio)}</p>` : p.me ? '<button class="link p-bio-add" data-action="prof-edit" data-f="bio">Ajoute quelques mots sur toi</button>' : ''}
+    ${p.bio ? `<p class="p-bio">${esc(p.bio)}</p>` : p.me ? `<button class="link p-bio-add" data-action="prof-edit" data-f="bio">${tr('Ajoute quelques mots sur toi')}</button>` : ''}
     ${goalTags(p.goal, p.per_week)}
   </div>`;
 }
@@ -129,7 +130,7 @@ export function heroHTML(p, avatar) {
 export function myPublicCard() {
   const st = S.settings, prof = cloudState().profile || {};
   return {
-    id: cloudUser()?.id || 'me', name: st.name || prof.name || 'Moi', handle: prof.pub && prof.handle ? prof.handle : '',
+    id: cloudUser()?.id || 'me', name: st.name || prof.name || tr('Moi'), handle: prof.pub && prof.handle ? prof.handle : '',
     bio: st.bio || '', goal: st.showGoal ? profileOf().goal : '', per_week: st.showGoal ? +st.perWeek || 0 : 0,
     showcase: showcaseOf(st.showcase), since: prof.created_at || null,
   };
@@ -140,7 +141,7 @@ export function openProfileEdit(focus = '') {
   const st = S.settings;
   UI.pe = { av: st.av === 'photo' && st.avPhoto ? 'photo' : st.av === 'lumi' ? 'lumi' : '', photo: st.avPhoto || '', newPhoto: false,
     showGoal: !!st.showGoal, showcase: showcaseOf(st.showcase), name: st.name || cloudState().profile?.name || '', bio: st.bio || '' };
-  $('#sheet-title').textContent = 'Modifier le profil';
+  $('#sheet-title').textContent = tr('Modifier le profil');
   $('#sheet-body').innerHTML = profileEditHTML();
   showSheet();
   if (focus === 'photo') $('#av-file')?.click();
@@ -158,8 +159,8 @@ export function peShowcaseHTML(pe, choices = showcaseChoices()) {
   const chosen = showcaseOf(pe.showcase).map((id) => BADGES.find((b) => b.id === id)).filter(Boolean);
   const slots = [0, 1, 2].map((i) => {
     const b = chosen[i];
-    return b ? `<button class="slot" data-action="pe-badge" data-id="${b.id}" aria-label="Retirer ${esc(b.name)} de ma vitrine"><span class="bi">${ic(b.ic)}</span>${esc(b.name)}<i class="slot-x" aria-hidden="true">${ic('x')}</i></button>`
-      : `<div class="pick slot-empty" aria-hidden="true"><span class="bi">${ic('plus')}</span>Libre</div>`;
+    return b ? `<button class="slot" data-action="pe-badge" data-id="${b.id}" aria-label="${tr('Retirer {x} de ma vitrine', { x: esc(tr(b.name)) })}"><span class="bi">${ic(b.ic)}</span>${esc(tr(b.name))}<i class="slot-x" aria-hidden="true">${ic('x')}</i></button>`
+      : `<div class="pick slot-empty" aria-hidden="true"><span class="bi">${ic('plus')}</span>${tr('Libre')}</div>`;
   }).join('');
   // v0.9.79 · beaucoup de badges : repliés à 6 (une rangée de 3 × 2), « Voir les N autres » déplie, « Replier » range
   // v0.9.80 · les badges de la vitrine d'abord (dans son ordre), puis les autres : toujours visibles même liste repliée
@@ -168,29 +169,29 @@ export function peShowcaseHTML(pe, choices = showcaseChoices()) {
   const FOLD = 6, folded = choices.length > FOLD + 1 && !pe.allBadges;
   const shown = folded ? choices.slice(0, FOLD) : choices;
   const more = choices.length > FOLD + 1
-    ? `<button class="plain block pe-more" data-action="pe-more" aria-expanded="${!folded}">${folded ? `Voir les ${choices.length - FOLD} autres badges` : 'Replier'}${ic('chevR', folded ? 'chev' : 'chev open')}</button>` : '';
+    ? `<button class="plain block pe-more" data-action="pe-more" aria-expanded="${!folded}">${folded ? tr('Voir les {n} autres badges', { n: choices.length - FOLD }) : tr('Replier')}${ic('chevR', folded ? 'chev' : 'chev open')}</button>` : '';
   const grid = shown.map((b) => {
     const n = pe.showcase.indexOf(b.id);
-    return `<button class="${n >= 0 ? 'sel' : ''}" data-action="pe-badge" data-id="${b.id}" aria-pressed="${n >= 0}"><span class="bi">${ic(b.ic)}</span>${esc(b.name)}${n >= 0 ? `<i class="pe-n" aria-hidden="true">${n + 1}</i>` : ''}</button>`;
+    return `<button class="${n >= 0 ? 'sel' : ''}" data-action="pe-badge" data-id="${b.id}" aria-pressed="${n >= 0}"><span class="bi">${ic(b.ic)}</span>${esc(tr(b.name))}${n >= 0 ? `<i class="pe-n" aria-hidden="true">${n + 1}</i>` : ''}</button>`;
   }).join('');
-  return `<div class="section-label" id="pe-badges">Ma vitrine · ${chosen.length}/3</div>
+  return `<div class="section-label" id="pe-badges">${tr('Ma vitrine')} · ${chosen.length}/3</div>
     <div class="card p-show pe-show"><div class="p-badges">${slots}</div>
-      <p class="small muted pe-show-tip">${chosen.length ? 'Touche un badge de ta vitrine pour le retirer.' : 'Choisis jusqu\'à 3 badges dans la liste : ils s\'affichent sur ton profil, dans cet ordre.'}</p></div>
-    ${choices.length ? `<div class="section-label">Tes badges gagnés · ${choices.length}</div><div class="p-badges pe-grid">${grid}</div>${more}`
-      : '<p class="small muted">Tes badges gagnés apparaîtront ici. Les badges de tonnage restent privés.</p>'}`;
+      <p class="small muted pe-show-tip">${tr(chosen.length ? 'Touche un badge de ta vitrine pour le retirer.' : 'Choisis jusqu\'à 3 badges dans la liste : ils s\'affichent sur ton profil, dans cet ordre.')}</p></div>
+    ${choices.length ? `<div class="section-label">${tr('Tes badges gagnés')} · ${choices.length}</div><div class="p-badges pe-grid">${grid}</div>${more}`
+      : `<p class="small muted">${tr('Tes badges gagnés apparaîtront ici. Les badges de tonnage restent privés.')}</p>`}`;
 }
 export function profileEditHTML(pe = UI.pe) {
   const G = GOALS[profileOf().goal] || GOALS.muscle, choices = showcaseChoices();
   const opt = (v, l) => `<button class="${pe.av === v ? 'tinted' : 'plain'} mini" data-action="pe-av" data-v="${v}" aria-pressed="${pe.av === v}">${l}</button>`;
   return `<div class="p-form">
-    <div class="p-hero edit"><label class="p-ph-btn" aria-label="Choisir une photo">${peAvatar(pe)}<span class="cam">${ic('camera')}</span><input type="file" id="av-file" accept="image/*" hidden></label></div>
-    <div class="p-choice">${opt('photo', pe.photo ? 'Ma photo' : 'Photo')}${opt('lumi', 'Lumi')}${opt('', 'Initiale')}</div>
-    <label class="field"><span>Prénom ou pseudo</span><input id="pe-name" maxlength="20" autocomplete="nickname" value="${esc(pe.name)}"></label>
-    <label class="field"><span>Bio <i class="p-count" id="pe-count">${pe.bio.length}/${BIO_MAX}</i></span><textarea id="pe-bio" maxlength="${BIO_MAX}" rows="3" placeholder="Ce que tu vises, ton sport, ta salle…">${esc(pe.bio)}</textarea></label>
-    <label class="switch-row"><span><b>Montrer mon objectif</b><small>« ${esc(G.name)} » et ${+S.settings.perWeek || 0} séances par semaine</small></span><input type="checkbox" class="switch" id="pe-goal" ${pe.showGoal ? 'checked' : ''}></label>
+    <div class="p-hero edit"><label class="p-ph-btn" aria-label="${tr('Choisir une photo')}">${peAvatar(pe)}<span class="cam">${ic('camera')}</span><input type="file" id="av-file" accept="image/*" hidden></label></div>
+    <div class="p-choice">${opt('photo', tr(pe.photo ? 'Ma photo' : 'Photo'))}${opt('lumi', 'Lumi')}${opt('', tr('Initiale'))}</div>
+    <label class="field"><span>${tr('Prénom ou pseudo')}</span><input id="pe-name" maxlength="20" autocomplete="nickname" value="${esc(pe.name)}"></label>
+    <label class="field"><span>Bio <i class="p-count" id="pe-count">${pe.bio.length}/${BIO_MAX}</i></span><textarea id="pe-bio" maxlength="${BIO_MAX}" rows="3" placeholder="${tr('Ce que tu vises, ton sport, ta salle…')}">${esc(pe.bio)}</textarea></label>
+    <label class="switch-row"><span><b>${tr('Montrer mon objectif')}</b><small>${tr('« {g} » et {n} séances par semaine', { g: esc(tr(G.name)), n: +S.settings.perWeek || 0 })}</small></span><input type="checkbox" class="switch" id="pe-goal" ${pe.showGoal ? 'checked' : ''}></label>
     ${peShowcaseHTML(pe, choices)}
-    <p class="p-fine">Ta photo, ta bio et ta vitrine se voient par tes amis et tes clubs, et par les adultes inscrits si ton profil est public. Jamais ton poids, tes charges, tes repas ni ton cycle.</p>
-    <button class="primary block" data-action="pe-save">Enregistrer</button>
+    <p class="p-fine">${tr('Ta photo, ta bio et ta vitrine se voient par tes amis et tes clubs, et par les adultes inscrits si ton profil est public. Jamais ton poids, tes charges, tes repas ni ton cycle.')}</p>
+    <button class="primary block" data-action="pe-save">${tr('Enregistrer')}</button>
   </div>`;
 }
 /** Garde ce qui est tapé avant de redessiner la fiche. */
@@ -209,9 +210,9 @@ export function onAvFile(t) {
   compressPhoto(f, 1600, 0.9).then((src) => {
     const img = new Image();
     img.onload = () => { UI.pe.crop = { src, w: img.naturalWidth, h: img.naturalHeight, zoom: 1, x: null, y: null }; openCrop(); };
-    img.onerror = () => toast('Impossible de lire cette photo');
+    img.onerror = () => toast(tr('Impossible de lire cette photo'));
     img.src = src;
-  }).catch(() => toast('Impossible de lire cette photo'));
+  }).catch(() => toast(tr('Impossible de lire cette photo')));
 }
 
 /* ---------- Recadrage (v0.9.54) : glisser pour placer, pincer ou curseur pour zoomer ----------
@@ -244,10 +245,10 @@ export function cropRect(c, B) {
 function cropHTML() {
   const c = UI.pe.crop;
   return `<div class="crop">
-    <p class="small muted center">Fais glisser pour placer ta photo, pince ou utilise le curseur pour zoomer.</p>
+    <p class="small muted center">${tr('Fais glisser pour placer ta photo, pince ou utilise le curseur pour zoomer.')}</p>
     <div class="crop-box" id="crop-box"><img id="crop-img" src="${c.src}" alt="" draggable="false"><span class="crop-ring" aria-hidden="true"></span></div>
     <label class="crop-zoom">${ic('minus')}<input type="range" id="crop-zoom" min="1" max="${CROP_MAX}" step="0.01" value="${c.zoom}" aria-label="Zoom">${ic('plus')}</label>
-    <div class="p-edit"><button class="plain" data-action="crop-cancel">Annuler</button><button class="primary" data-action="crop-ok">Valider</button></div>
+    <div class="p-edit"><button class="plain" data-action="crop-cancel">${tr('Annuler')}</button><button class="primary" data-action="crop-ok">${tr('Valider')}</button></div>
   </div>`;
 }
 const cropSize = () => $('#crop-box')?.clientWidth || 280;
@@ -261,7 +262,7 @@ function cropPaint() {
   const z = $('#crop-zoom'); if (z && +z.value !== c.zoom) z.value = String(c.zoom);
 }
 function openCrop() {
-  $('#sheet-title').textContent = 'Recadrer';
+  $('#sheet-title').textContent = tr('Recadrer');
   $('#sheet-body').innerHTML = cropHTML();
   const box = $('#crop-box');
   cropPaint();
@@ -304,7 +305,7 @@ export function cropToJpeg(c, B, size = 256, q = 0.82) {
 }
 function backToEdit() {
   UI.pe.crop = null;
-  $('#sheet-title').textContent = 'Modifier le profil';
+  $('#sheet-title').textContent = tr('Modifier le profil');
   $('#sheet-body').innerHTML = profileEditHTML();
 }
 
@@ -352,7 +353,7 @@ export async function syncProfile(p) {
     Renvoie 'ok', 'later' (gardé ici, envoyé plus tard) ou le message d'un refus (rien n'est gardé). */
 export async function saveProfile(pe) {
   const name = cleanStr(pe.name, 20), bio = cleanStr(String(pe.bio || '').replace(/\s+/g, ' '), BIO_MAX);
-  if (!name) return 'Choisis un prénom ou un pseudo';
+  if (!name) return tr('Choisis un prénom ou un pseudo');
   const st = S.settings, photo = pe.av === 'photo' && pe.photo;
   const next = { ...st, name, bio, av: pe.av === 'photo' && !pe.photo ? '' : pe.av || '', avPhoto: photo ? pe.photo : '',
     avPending: !!photo && (!!pe.newPhoto || !!st.avPending), showGoal: !!pe.showGoal, showcase: showcaseOf(pe.showcase) };
@@ -360,7 +361,7 @@ export async function saveProfile(pe) {
   if (cloudUser()) {
     try { await pushProfile(next); }
     catch (e) {
-      if (e instanceof CloudError && e.status && e.status < 500) return e.code === 'bad_words' ? 'Ton nom ou ta bio contient un mot refusé.' : cloudMsg(e);
+      if (e instanceof CloudError && e.status && e.status < 500) return e.code === 'bad_words' ? tr('Ton nom ou ta bio contient un mot refusé.') : cloudMsg(e);
       later = true;
     }
   }
@@ -374,7 +375,7 @@ export const ACTIONS_PROFILE = {
   'crop-ok': async (el) => {
     el.disabled = true;
     try { UI.pe.photo = await cropToJpeg(UI.pe.crop, cropSize()); UI.pe.av = 'photo'; UI.pe.newPhoto = true; backToEdit(); }
-    catch (e) { el.disabled = false; toast('Impossible de lire cette photo'); }
+    catch (e) { el.disabled = false; toast(tr('Impossible de lire cette photo')); }
   },
   'prof-preview': () => openPreview(),
   'pe-av': (el) => {
@@ -391,7 +392,7 @@ export const ACTIONS_PROFILE = {
     peKeep();
     const id = el.dataset.id, s = UI.pe.showcase;
     if (s.includes(id)) UI.pe.showcase = s.filter((x) => x !== id);
-    else if (s.length >= 3) { toast('3 badges au plus : retire-en un d\'abord'); return; }
+    else if (s.length >= 3) { toast(tr('3 badges au plus : retire-en un d\'abord')); return; }
     else UI.pe.showcase = [...s, id];
     peRedraw();
   },
@@ -401,18 +402,18 @@ export const ACTIONS_PROFILE = {
     const r = await saveProfile(UI.pe);
     if (r !== 'ok' && r !== 'later') { toast(r); el.disabled = false; return; }
     UI.pe = null; closeSheet(); render();
-    toast(r === 'later' ? 'Enregistré ici, envoyé dès que tu auras du réseau' : 'Profil enregistré');
+    toast(tr(r === 'later' ? 'Enregistré ici, envoyé dès que tu auras du réseau' : 'Profil enregistré'));
   },
 };
 /** Aperçu : ma fiche telle que mes amis la voient. */
 export function previewHTML() {
   const p = myPublicCard();
-  return `${heroHTML({ ...p, line: p.since ? `membre depuis ${monthYear(p.since)}` : '' }, avatar(p.id, p.name, true, 'xl'))}
+  return `${heroHTML({ ...p, line: p.since ? tr('membre depuis {x}', { x: monthYear(p.since) }) : '' }, avatar(p.id, p.name, true, 'xl'))}
     ${showcaseHTML(p.showcase, 'Sa vitrine')}
-    <p class="small muted center" style="margin:14px 8px">${ic('eye')} C'est ce que voient tes amis et tes clubs${p.handle ? ', et les adultes qui ouvrent ton profil public' : ''}. Tes chiffres (séances, semaines, rang) s'affichent en dessous, comme aujourd'hui.</p>`;
+    <p class="small muted center" style="margin:14px 8px">${ic('eye')} ${tr(p.handle ? 'C\'est ce que voient tes amis et tes clubs, et les adultes qui ouvrent ton profil public. Tes chiffres (séances, semaines, rang) s\'affichent en dessous, comme aujourd\'hui.' : 'C\'est ce que voient tes amis et tes clubs. Tes chiffres (séances, semaines, rang) s\'affichent en dessous, comme aujourd\'hui.')}</p>`;
 }
 export function openPreview() {
-  $('#sheet-title').textContent = 'Aperçu';
+  $('#sheet-title').textContent = tr('Aperçu');
   $('#sheet-body').innerHTML = previewHTML();
   showSheet();
 }
