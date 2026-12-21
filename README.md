@@ -298,6 +298,7 @@ Tout marche **sans compte ni serveur**. Ce qui s'échange tient dans un lien (ou
 - **Titres des écrans plein cadre (v0.10.94)** : accessibilité : la séance, le cardio, le bilan de fin et le niveau de force ont un titre principal annoncé par les lecteurs d'écran.
 - **Aide : trois questions de plus (v0.10.95)** : aide : trois questions fréquentes de plus (venir de Strong ou Hevy, partager son programme, changer de langue).
 - **Boutons du profil à 320 px (v0.10.96)** : petits écrans : « Modifier le profil » ne passe plus sur deux lignes.
+- **Liens reçus éprouvés (v0.10.97)** : solidité : un test lit 3 000 liens reçus au hasard ou abîmés (séance, programme, résumé, défi) : jamais de plantage, tout reste borné.
 - **Défis** : modèles en tuiles (séances du mois, duel, cardio, en équipe). **Duel de la semaine** à deux, chacun en % de son propre programme (100 % au plus) : on peut gagner quel que soit son niveau.
 - **Pas au top aujourd'hui ?** (v0.9.29) : depuis la carte de la séance, trois touches (énergie, sommeil, courbatures) et l'app conseille la séance normale, la version douce (une série de moins), la séance courte (les 3 exercices principaux) ou le repos et une marche douce. « Malade ou blessé ? » donne des repères prudents et met le rang en pause. Les réponses ne sont ni enregistrées ni partagées.
 - **Reprise après une coupure** (v0.9.29) : 10 jours ou plus sans muscu, la première séance repart à 90 % des charges (80 % et une série de moins après 3 semaines, 70 % après 6), puis remonte de 15 points si ça passe.

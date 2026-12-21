@@ -3505,6 +3505,35 @@ test('écrans plein cadre : séance, cardio, bilan et rang ont un titre principa
   expect([/<h1 class="sr-only">\$\{esc\(tr\(a\.name \|\| 'Séance libre'\)\)\}<\/h1>/.test(rd('session.ts')), /<h1 class="sr-only">/.test(rd('cardio.ts')),
     /hero-title" role="heading" aria-level="1"/.test(rd('session.ts')), /<h1 class="sr-only">\$\{tr\('Mon niveau de force'\)\}<\/h1>/.test(rd('level.ts'))], [true, true, true, true]);
 });
+test('liens reçus : 3 000 contenus au hasard ne font jamais planter la lecture, et ce qui passe reste borné (v0.10.97)', () => {
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const pick = (a) => a[Math.floor(rnd() * a.length)];
+  const atom = () => pick([0, 1, 2, -1, 1e9, -1e9, 3.7, 0.5, 600, 601, 51, '', 'x', '<img src=x onerror=alert(1)>', 'Squat', 'abcd1234', '2026-12-21', '2026-02-30', null, true, {}, { a: 1 }]);
+  const val = (d = 0) => (d < 3 && rnd() < 0.45 ? Array.from({ length: Math.floor(rnd() * 18) }, () => val(d + 1)) : atom());
+  // moitié du temps : une vraie séance (ou un vrai programme) dont on abîme une valeur au hasard
+  const mutate = () => {
+    const row = () => ['Squat', 4, 8, 12, 90].map((v) => (rnd() < 0.25 ? atom() : v));
+    const tpl = () => [rnd() < 0.2 ? atom() : 'Full body', Array.from({ length: 1 + Math.floor(rnd() * 4) }, row)];
+    return rnd() < 0.5 ? [1, ...tpl()] : [2, Array.from({ length: 1 + Math.floor(rnd() * 3) }, tpl)];
+  };
+  const shaped = () => { if (rnd() < 0.5) return mutate(); const v = val(); if (!Array.isArray(v)) return [pick([1, 2]), v]; v[0] = pick([1, 2, 1, 3]); return v; };
+  let ok = 0;
+  for (let k = 0; k < 3000; k++) {
+    const d = shaped();
+    for (const f of [T.parseTemplate, T.parseProfile, T.parseChallenge]) {
+      let r;
+      try { r = f(d); } catch (e) { throw new Error(`${f.name} a planté sur ${JSON.stringify(d).slice(0, 200)} : ${e.message}`); }
+      if (!r) continue;
+      ok++;
+      const txt = JSON.stringify(r);
+      if (/[<>]/.test(txt)) throw new Error(`${f.name} laisse passer < ou > : ${txt.slice(0, 200)}`);
+      if (f === T.parseTemplate) for (const t of r.program ? r.tpls : [r]) for (const x of t.ex) {
+        if (!(x.sets >= 1 && x.sets <= 10 && x.min >= 1 && x.max <= 50 && x.max >= x.min && x.rest >= 0 && x.rest <= 600)) throw new Error('séance hors bornes : ' + JSON.stringify(x));
+      }
+    }
+  }
+  expect(ok > 300, true);   // assez de cas valides pour que les bornes soient vraiment éprouvées
+});
 test('courbes : phrase lue par TalkBack (titre, première et dernière valeur, dates) (v0.10.90)', () => {
   const o = { title: 'Poids', unit: 'kg', labels: ['1/12', '8/12', '15/12'], series: [{ data: [80, 80, 80] }, { data: [null, 79.44, 78.96] }] };
   expect(T.chartLabel(o), 'Poids\u00a0: 79,4\u00a0kg le 8/12, 79\u00a0kg le 15/12');
