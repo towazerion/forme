@@ -3422,6 +3422,14 @@ test('en ligne (v0.10.118) : jamais public sous 18 ans, déconnexion sans reste 
   expect([/cloudQueue\('leave_challenge'/.test(cl), /\.\.\.\(PUB\.extras\?\.comments \|\| \[\]\)\]\.find/.test(fl)], [true, true]);
   T.S.settings = keep; T.S.settings.profile = prof;
 });
+test('amis (v0.10.125) : un ami déjà lundi chez lui reste dans le classement de ma semaine', () => {
+  const today = '2026-12-20';   // dimanche ici
+  const theirMonday = '2026-12-21';
+  const w = T.weeksOf({ w0: theirMonday, wk: [0, 3, 2, 1], pw: 3 }, today);
+  expect(w && w.wk.slice(0, 3), [3, 2, 1]);
+  expect(T.weeksOf({ w0: '2026-12-28', wk: [1, 2], pw: 3 }, today), null);   // deux semaines d'avance : incohérent
+  expect(T.weeksOf({ w0: '2026-12-14', wk: [2, 1], pw: 3 }, today).wk.slice(0, 2), [2, 1]);   // même semaine : inchangé
+});
 test('unités (v0.10.124) : kg → lb → kg ne change plus les charges des séances passées', () => {
   const mk = (unit, w) => ({ settings: { unit }, templates: [], sessions: [{ id: 'a', date: '2026-01-01', results: [{ name: 'Squat barre', w, log: [{ w, reps: 5 }] }] }] });
   for (const w of [51.25, 61.25, 33.75, 101.25, 100, 2.5]) {

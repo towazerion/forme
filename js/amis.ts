@@ -39,8 +39,12 @@ export function weekCounts(n = FRIEND_WEEKS, sessions = S.sessions, today = dk()
 export function weeksOf(sum, today = dk()) {
   if (!sum || !Array.isArray(sum.wk) || !isDay(sum.w0)) return null;
   const shift = Math.round(daysBetween(sum.w0, weekStart(today)) / 7);
-  if (shift < 0) return null;
-  const wk = [...Array(shift).fill(0), ...sum.wk.map((v) => Math.max(0, +v || 0))].slice(0, FRIEND_WEEKS);
+  // v0.10.125 : un ami en avance d'un fuseau (déjà lundi chez lui, encore dimanche ici) : sa semaine 0 est « la prochaine »
+  // pour nous ; on la saute au lieu de le faire disparaître du classement jusqu'à notre lundi
+  if (shift < -1) return null;
+  const vals = sum.wk.map((v) => Math.max(0, +v || 0));
+  const wk = (shift < 0 ? vals.slice(1) : [...Array(shift).fill(0), ...vals]).slice(0, FRIEND_WEEKS);
+  if (!wk.length) return null;
   return { wk, pw: Math.min(14, Math.max(1, +sum.pw || 3)) };
 }
 export const myWeeks = () => ({ wk: weekCounts(), pw: S.settings.perWeek || 3 });
