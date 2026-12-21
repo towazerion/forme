@@ -320,6 +320,13 @@ export function typedExName(v, old) {
 }
 /** v0.10.83 · champ → bouton que la touche Entrée déclenche (feuilles à un seul champ). */
 export const ENTER_GO = { 'fr-code': 'fr-add-go', 'club-code': 'club-join-go', 'link-in': 'link-open', 'scan-code': 'scan-lookup', 'club-name': 'club-rename-go' };
+/** v0.10.110 · supprimer un repas ; « Annuler » le remet à sa place sans effacer ce qui a été noté entre-temps. */
+function delMeal(k, id) {
+  const list = mealsOf(k), i = list.findIndex((m) => m.id === id); if (i < 0) return;
+  const gone = list[i];
+  S.meals[k] = list.filter((m) => m.id !== id); save(); render();
+  toast(tr('Repas supprimé'), () => { const now = mealsOf(k); if (now.some((m) => m.id === id)) return; now.splice(Math.min(i, now.length), 0, gone); S.meals[k] = now; save(); render(); });
+}
 export const ACTIONS = {
   goto: (el) => { if (el.dataset.p) UI.pTab = el.dataset.p; go(el.dataset.tab); },
   start: (el) => { closeSheet(); startSession(el.dataset.tpl); },
@@ -856,7 +863,7 @@ export const ACTIONS = {
   'meal-edit': (el) => {
     const m = mealsOf(fday()).find((x) => x.id === el.dataset.id); if (!m) return;
     UI.slotBack = el.closest('#sheet') ? (SLOTS.includes(m.slot) ? m.slot : '') : null;   // v0.9.93 : ouvert depuis un moment, on y revient après
-    openPortion({ id: m.id, name: m.name, kcal: m.bk ?? m.kcal, p: m.bp ?? m.p, c: m.bc, f: m.bf, q: m.q || 1, g: m.g || 0, unit: m.u, mode: m.m, slot: m.slot || '', pu: m.pu });
+    openPortion({ id: m.id, name: m.name, kcal: m.bk ?? m.kcal, p: m.bp ?? m.p, c: m.bc, f: m.bf, q: m.q || 1, g: m.g || 0, unit: m.u, mode: m.m, slot: m.slot || '', pu: m.pu, day: fday() });   // v0.10.110 : le jour du repas, pour un enregistrement après minuit
   },
   'portion-slot': (el) => { UI.portion.slot = el.dataset.s; document.querySelectorAll<HTMLElement>('[data-action="portion-slot"]').forEach((c) => c.classList.toggle('on', c === el)); buzz(6); },   // v0.9.99 : déplacer vers un autre moment
   'portion-q': (el) => { UI.portion.q = +el.dataset.q; buzz(10); refreshPortion(); },
@@ -875,7 +882,7 @@ export const ACTIONS = {
     closeSheet();
     const extra = P.g ? { g: P.g, u: P.unit || 'g', m: P.mode } : {};
     if (!P.id) return addMeal(P.name, P.kcal, P.p, P.q, { ...extra, c: P.c, f: P.f });
-    const k = fday(), m = mealsOf(k).find((x) => x.id === P.id); if (!m) return;
+    const k = P.day || fday(), m = mealsOf(k).find((x) => x.id === P.id); if (!m) return;
     const sBefore = streak().n, wasOk = foodStatus(k) === 'ok';
     const moved = P.slot != null && P.slot !== (m.slot || '') ? P.slot : null;
     if (moved != null) { m.slot = moved; if (UI.slotBack != null) UI.slotBack = moved; }
@@ -885,7 +892,7 @@ export const ACTIONS = {
     if (foodStatus(k) === 'ok' && !wasOk) streakAfter(sBefore);
     else slotReturn();
   },
-  'portion-del': () => { const id = UI.portion.id; closeSheet(); const k = fday(), was = mealsOf(k); S.meals[k] = was.filter((m) => m.id !== id); save(); render(); toast(tr('Repas supprimé'), () => { S.meals[k] = was; save(); render(); });  slotReturn(); },
+  'portion-del': () => { const id = UI.portion.id, k = UI.portion.day || fday(); closeSheet(); delMeal(k, id); slotReturn(); },
   // v0.9.99 · copier toute une journée : un jour passé vers aujourd'hui, ou hier vers aujourd'hui
   'day-copy': (el) => {
     const from = el.dataset.d, list = mealsOf(from);
@@ -895,18 +902,14 @@ export const ACTIONS = {
   },
   'meal-copy': (el) => {
     const from = mealsOf(addDays(fday(), -1)).filter((m) => m.slot === el.dataset.s);
-    closeSheet(); addMeals(from.map((m) => ({ name: m.name, kcal: m.bk ?? m.kcal, p: m.bp ?? m.p, c: m.bc, f: m.bf, q: m.q || 1, slot: m.slot, g: m.g, u: m.u, m: m.m })));
+    closeSheet(); addMeals(from.map((m) => ({ name: m.name, kcal: m.bk ?? m.kcal, p: m.bp ?? m.p, c: m.bc, f: m.bf, q: m.q || 1, slot: m.slot, g: m.g, u: m.u, m: m.m, pu: m.pu })));   // v0.10.110 : protéines inconnues gardées, comme pour la journée
   },  'meal-custom': () => {
-    const n = $('#meal-n').value.trim(), k = num($('#meal-k').value), pIn = $('#meal-p').value.trim(), p = num(pIn) || 0;   // v0.9.99 : protéines vides = inconnues, pas 0
-    if (!n || $('#meal-k').value.trim() === '' || !(k >= 0)) { toast(tr('Indique au moins un nom et les calories')); return; }
-    const g = Math.round(num($('#meal-g')?.value) || 0);
+    const n = $('#meal-n').value.trim(), k = num($('#meal-k').value), pIn = $('#meal-p').value.trim(), p = Math.min(500, Math.max(0, num(pIn) || 0));   // v0.10.110 : ni négatif ni démesuré   // v0.9.99 : protéines vides = inconnues, pas 0
+    if (!n || $('#meal-k').value.trim() === '' || !(k >= 0) || k > 10000) { toast(tr('Indique au moins un nom et les calories')); return; }
+    const g = Math.min(3000, Math.max(0, Math.round(num($('#meal-g')?.value) || 0)));
     closeSheet(); addMeal(n, k, p, 1, { ...(g ? { g, u: 'g', m: 'q' } : {}), ...(pIn === '' ? { pu: 1 } : {}) });
   },
-  'meal-del': (el) => {
-    const k = fday(), was = mealsOf(k);
-    S.meals[k] = was.filter((m) => m.id !== el.dataset.id);
-    save(); render(); toast(tr('Repas supprimé'), () => { S.meals[k] = was; save(); render(); });   // v0.9.90 : « Annuler » pendant 5 s
-  },
+  'meal-del': (el) => delMeal(fday(), el.dataset.id),   // v0.9.90 : « Annuler » pendant 5 s
   'hero-toggle': () => { S.settings.heroOpen = !S.settings.heroOpen; save(); const h = $('#hero'); h?.classList.toggle('open', S.settings.heroOpen); h?.querySelector('.fold-head')?.setAttribute('aria-expanded', S.settings.heroOpen); buzz(10); },
   'hero-open': () => { if (!S.settings.heroOpen) ACTIONS['hero-toggle'](); $('#hero')?.scrollIntoView({ behavior: smooth(), block: 'start' }); },
   'rank-open': () => { closeSheet(); UI.summary = null; UI.tab = 'home'; UI.rank = true; render(true, 'fwd'); },

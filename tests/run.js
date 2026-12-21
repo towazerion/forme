@@ -3349,6 +3349,11 @@ test('sauvegarde coupée ou exercice abîmé : rien n\'est perdu (v0.10.107)', (
   for (const k of [T.KEY, T.BAK, T.BAK_DAY, T.KEY + '.corrupt']) ctx.localStorage.removeItem(k);
   T.load();
 });
+test('repas (v0.10.110) : annuler une suppression ne fait rien perdre, protéines inconnues copiées, valeurs bornées', () => {
+  const src = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8');
+  expect([/now\.splice\(Math\.min\(i, now\.length\), 0, gone\)/.test(src), /m: m\.m, pu: m\.pu \}\)\)\);   \/\/ v0\.10\.110/.test(src),
+    /Math\.min\(500, Math\.max\(0, num\(pIn\) \|\| 0\)\)/.test(src), /const k = P\.day \|\| fday\(\)/.test(src)], [true, true, true, true]);
+});
 test('deux fenêtres : celle restée derrière ne réécrit pas par-dessus l\'autre (v0.10.107)', () => {
   const src = fs.readFileSync(path.join(root, 'js/core.ts'), 'utf8');
   expect([/addEventListener\('storage', \(e\) => \{ if \(e\.key === KEY && e\.newValue\) OUTDATED = true; \}\)/.test(src),
