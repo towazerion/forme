@@ -1,3 +1,4 @@
+import { tr } from './i18n.ts';
 import { feedPhotoTidy, feedPhotoWipe, weekCounts } from './amis.ts';
 import { S, addDays, dk, groupOf, round1, save, uid, weekStart } from './core.ts';
 import { defaultVis } from './feedlife.ts';
@@ -98,7 +99,7 @@ export const CLOUD_MSG = {
   not_public: 'Active d\'abord ton profil public.',
   suspended: 'Ton profil public est suspendu pour 30 jours après un signalement.',
 };
-export const cloudMsg = (e) => CLOUD_MSG[e?.code] || 'Le serveur ne répond pas comme prévu.';
+export const cloudMsg = (e) => tr(CLOUD_MSG[e?.code] || 'Le serveur ne répond pas comme prévu.');   // CLOUD_MSG : clés françaises, traduites à l'affichage
 export function cloudCode(status, data) {
   const m = String((data && (data.message || data.msg || data.error_description || data.error_code || data.error)) || '');
   if (/^[a-z_]{3,30}$/.test(m) && CLOUD_MSG[m]) return m;                              // erreur levée par schema.sql
@@ -264,7 +265,7 @@ export function cloudFlush() {
         // v0.9.90 : un défi refusé par le serveur ne reste pas marqué « en ligne » sans rien dire
         if (q.fn === 'put_challenge' || q.fn === 'join_challenge') {
           const c = social().challenges.find((x) => x.id === q.args?.p_id);
-          if (c) { c.online = false; c.err = String(e.message || e.code || 'refusé').slice(0, 40); save(); toast(`Défi « ${String(c.n).slice(0, 30)} » : pas pu être partagé (${cloudMsg(e)})`); }
+          if (c) { c.online = false; c.err = String(e.message || e.code || 'refusé').slice(0, 40); save(); toast(tr('Défi « {n} » : pas pu être partagé ({m})', { n: String(c.n).slice(0, 30), m: cloudMsg(e) })); }
         }
       }
       const o = cloudState();

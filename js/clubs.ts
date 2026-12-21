@@ -1,3 +1,4 @@
+import { pl, tr } from './i18n.ts';
 import { AV_COLORS, FRIEND_WEEKS, avatar, myWeeks, weeksOf } from './amis.ts';
 import { cloudCache, cloudCreateGuild, cloudGuildCode, cloudGuildColor, cloudInvitePreview, cloudJoinGuild, cloudKick, cloudLeaveGuild, cloudMsg, cloudOn, cloudPut, cloudRenameGuild, cloudReport, cloudRpc, cloudState, cloudUser } from './cloud.ts';
 import { $, S, UI, addDays, daysBetween, dk, esc, fmtDate, kg, round1, weekStart } from './core.ts';
@@ -33,7 +34,7 @@ export function clubMembers(g, c = cloudCache(), me = cloudUser()?.id, today = d
   let k = 0;
   return (c.gmembers || []).filter((m) => m.guild_id === g.id).map((m) => {
     const isMe = m.user_id === me;
-    return { id: m.user_id, me: isMe, owner: m.user_id === g.owner, name: isMe ? 'Toi' : c.names?.[m.user_id] || 'Un membre', col: isMe ? ME_COLOR : AV_COLORS[k++ % AV_COLORS.length],
+    return { id: m.user_id, me: isMe, owner: m.user_id === g.owner, name: isMe ? tr('Toi') : c.names?.[m.user_id] || tr('Un membre'), col: isMe ? ME_COLOR : AV_COLORS[k++ % AV_COLORS.length],
       w: isMe ? myWeeks() : weeksOf(c.sums?.[m.user_id], today), m28: isMe ? S.sessions.filter((s) => s.date > addDays(today, -28)).length + countedActDays(addDays(today, -27), today).length : +c.sums?.[m.user_id]?.m28 || 0 };
   });
 }
@@ -65,8 +66,8 @@ export function clubInviteList(g, c = cloudCache(), me = cloudUser()?.id) {
     .sort((a, b) => ['free', 'sent', 'member'].indexOf(a.st) - ['free', 'sent', 'member'].indexOf(b.st) || a.name.localeCompare(b.name, 'fr'));
 }
 const invCard = (n, c) => `<div class="card cl-inv"><div class="cl-top"><span class="cl-ico" style="${colorVars(AV_COLORS[1])}" aria-hidden="true">${esc([...(n.data.n || '?')][0].toUpperCase())}</span>
-    <span class="grow"><b>${esc(n.data.n || 'Un club')}</b><small>${esc(nameOf(n.from_user, c))} t'invite dans son club</small></span></div>
-    <div class="cl-two"><button class="primary" data-action="club-inv-yes" data-id="${n.id}">Rejoindre</button><button class="tinted" data-action="club-inv-no" data-id="${n.id}">Non merci</button></div></div>`;
+    <span class="grow"><b>${esc(n.data.n || tr('Un club'))}</b><small>${tr('{x} t\'invite dans son club', { x: esc(nameOf(n.from_user, c)) })}</small></span></div>
+    <div class="cl-two"><button class="primary" data-action="club-inv-yes" data-id="${n.id}">${tr('Rejoindre')}</button><button class="tinted" data-action="club-inv-no" data-id="${n.id}">${tr('Non merci')}</button></div></div>`;
 
 /** Mes clubs, avec leur semaine. */
 export function myClubs(c = cloudCache()) {
@@ -95,7 +96,8 @@ export function clubChallengeGoals(wk, members, today = dk()) {
 }
 
 /* ---------- Écrans ---------- */
-const leftTxt = (d) => (d > 1 ? `${d} jours` : 'dernier jour');
+const leftTxt = (d) => (d > 1 ? tr('{n} jours', { n: d }) : tr('dernier jour'));
+const membersTxt = (n) => tr(pl(n) ? '{n} membres' : '{n} membre', { n });
 function gaugeCells(ms, wk) {
   const cells: string[] = [];
   for (const m of [...ms].sort((a, b) => (b.w?.wk[0] || 0) - (a.w?.wk[0] || 0))) {
@@ -108,22 +110,22 @@ function gaugeCells(ms, wk) {
 function clubCard({ g, ms, wk }) {
   const cells = [...Array(wk.goal)].map((_, i) => `<i class="${i < wk.done ? 'f' : ''}"></i>`).join('');
   return `<button class="card cl-card" style="${colorVars(clubColor(g))}" data-action="club-open" data-id="${g.id}">
-    <span class="cl-top"><span class="cl-ico" aria-hidden="true">${esc([...g.name][0].toUpperCase())}</span><span class="grow"><b>${esc(g.name)}</b><small>${ms.length} membre${ms.length > 1 ? 's' : ''}</small></span>
-      ${wk.n ? `<span class="cl-streak" aria-label="${wk.n} semaines d'affilée">${ic('flame')}${wk.n}</span>` : ''}</span>
+    <span class="cl-top"><span class="cl-ico" aria-hidden="true">${esc([...g.name][0].toUpperCase())}</span><span class="grow"><b>${esc(g.name)}</b><small>${membersTxt(ms.length)}</small></span>
+      ${wk.n ? `<span class="cl-streak" aria-label="${tr(pl(wk.n) ? '{n} semaines d\'affilée' : '{n} semaine d\'affilée', { n: wk.n })}">${ic('flame')}${wk.n}</span>` : ''}</span>
     <span class="cl-gauge" aria-hidden="true">${cells}</span>
-    <span class="cl-line"><span><b>${wk.done}/${wk.goal}</b> séances cette semaine</span><span>${wk.now ? 'objectif atteint' : `encore ${wk.need} · ${leftTxt(wk.left)}`}</span></span></button>`;
+    <span class="cl-line"><span><b>${wk.done}/${wk.goal}</b> ${tr('séances cette semaine')}</span><span>${wk.now ? tr('objectif atteint') : `${tr('encore {n}', { n: wk.need })} · ${leftTxt(wk.left)}`}</span></span></button>`;
 }
 export function clubsListHTML(c = cloudCache()) {
-  if (!c) return '<div class="card social-card"><p class="small muted center">Chargement…</p></div>';
+  if (!c) return `<div class="card social-card"><p class="small muted center">${tr('Chargement…')}</p></div>`;
   const list = myClubs(c);
   const intro = `<div class="card cl-empty">
       <span class="cl-ico" style="${colorVars(AV_COLORS[2])}" aria-hidden="true">${ic('users')}</span>
-      <p>Un club, c'est ta bande : la salle, les collègues, la famille. Un objectif commun chaque semaine, et chacun compte.</p>
-      <button class="primary block with-ic" data-action="club-new">${ic('plus')}Créer un club</button>
-      <button class="plain block" data-action="club-join">J'ai un code d'invitation</button></div>`;
-  const inv = clubInvites(c), invs = inv.length ? `<div class="section-label">Invitations</div>${inv.map((n) => invCard(n, c)).join('')}` : '';
-  const more = list.length >= CLUBS_PER_USER ? '' : `<div class="cl-two"><button class="tinted with-ic" data-action="club-new">${ic('plus')}Créer un club</button><button class="tinted" data-action="club-join">J'ai un code</button></div>`;
-  return invs + (list.length ? `<div class="section-label">Tes clubs</div>${list.map(clubCard).join('')}${more}` : intro);
+      <p>${tr('Un club, c\'est ta bande : la salle, les collègues, la famille. Un objectif commun chaque semaine, et chacun compte.')}</p>
+      <button class="primary block with-ic" data-action="club-new">${ic('plus')}${tr('Créer un club')}</button>
+      <button class="plain block" data-action="club-join">${tr('J\'ai un code d\'invitation')}</button></div>`;
+  const inv = clubInvites(c), invs = inv.length ? `<div class="section-label">${tr('Invitations')}</div>${inv.map((n) => invCard(n, c)).join('')}` : '';
+  const more = list.length >= CLUBS_PER_USER ? '' : `<div class="cl-two"><button class="tinted with-ic" data-action="club-new">${ic('plus')}${tr('Créer un club')}</button><button class="tinted" data-action="club-join">${tr('J\'ai un code')}</button></div>`;
+  return invs + (list.length ? `<div class="section-label">${tr('Tes clubs')}</div>${list.map(clubCard).join('')}${more}` : intro);
 }
 export function clubPageHTML(id, c = cloudCache()) {
   const g = (c?.guilds || []).find((x) => x.id === id);
@@ -135,79 +137,79 @@ export function clubPageHTML(id, c = cloudCache()) {
   const feed = clubFeed(g, c), weekStartIso = weekStart(dk());
   const byId = new Map<any, any>(ms.map((m) => [m.id, m]));
   const ev = (e) => {
-    const d = e.data || {}, mine = e.user_id === me, who = mine ? 'Toi' : nameOf(e.user_id, c);
+    const d = e.data || {}, mine = e.user_id === me, who = mine ? tr('Toi') : nameOf(e.user_id, c);
     const cheers = (c.cheers || []).filter((x) => x.event_id === e.id), my = cheers.find((x) => x.from_user === me)?.kind;
     const v = feedNums(d);   // v0.9.69 : jamais de texte brut venu d'un autre compte
-    const bits = esc([agoTxt(e.created_at), `${v.min} min`, e.kind === 'cardio' ? (v.km ? `${kg(v.km)} km` : '') : v.sets ? `${v.sets} séries` : '', v.rec ? `${v.rec} record${v.rec > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · '));
+    const bits = esc([agoTxt(e.created_at), `${v.min} min`, e.kind === 'cardio' ? (v.km ? `${kg(v.km)} km` : '') : v.sets ? tr(pl(v.sets) ? '{n} séries' : '{n} série', { n: v.sets }) : '', v.rec ? tr(pl(v.rec) ? '{n} records' : '{n} record', { n: v.rec }) : ''].filter(Boolean).join(' · '));
     const thisWeek = dk(new Date(e.created_at)) >= weekStartIso;
-    const side = mine ? (cheers.length ? `<span class="am-chip">${ic('heart')}<small>${cheers.length}</small></span>` : thisWeek ? '<span class="cl-plus">+1 pour le club</span>' : '')
-      : `<button class="am-chip ${my ? 'on' : ''}" data-action="fr-cheer" data-id="${e.id}" data-k="${my || 'bravo'}" aria-pressed="${!!my}" aria-label="${my ? 'Retirer ton bravo' : 'Dire bravo'}">${ic('thumb')}${cheers.length ? `<small>${cheers.length}</small>` : ''}</button>`;
-    return `<div class="cl-ev">${byId.has(e.user_id) ? memberAv(byId.get(e.user_id)) : avatar(e.user_id, who, mine)}<span class="grow"><b>${esc(who)} · ${esc(d.n || (e.kind === 'cardio' ? 'Cardio' : 'Séance'))}</b><small>${esc(bits)}</small></span>${side}</div>`;
+    const side = mine ? (cheers.length ? `<span class="am-chip">${ic('heart')}<small>${cheers.length}</small></span>` : thisWeek ? `<span class="cl-plus">${tr('+1 pour le club')}</span>` : '')
+      : `<button class="am-chip ${my ? 'on' : ''}" data-action="fr-cheer" data-id="${e.id}" data-k="${my || 'bravo'}" aria-pressed="${!!my}" aria-label="${tr(my ? 'Retirer ton bravo' : 'Dire bravo')}">${ic('thumb')}${cheers.length ? `<small>${cheers.length}</small>` : ''}</button>`;
+    return `<div class="cl-ev">${byId.has(e.user_id) ? memberAv(byId.get(e.user_id)) : avatar(e.user_id, who, mine)}<span class="grow"><b>${esc(who)} · ${esc(tr(d.n || (e.kind === 'cardio' ? 'Cardio' : 'Séance')))}</b><small>${esc(bits)}</small></span>${side}</div>`;
   };
-  return `<button class="plain" data-action="club-back" style="margin:0 0 8px 0">${ic('chevL')}Clubs</button>
+  return `<button class="plain" data-action="club-back" style="margin:0 0 8px 0">${ic('chevL')}${tr('Clubs')}</button>
     <div class="card cl-hero" style="${col}">
       <span class="cl-ico big" aria-hidden="true">${esc([...g.name][0].toUpperCase())}</span>
-      <h2>${esc(g.name)}</h2><small>${ms.length} membre${ms.length > 1 ? 's' : ''}${owner ? ` · créé par ${esc(owner.me ? 'toi' : owner.name)}` : ''}</small>
+      <h2>${esc(g.name)}</h2><small>${membersTxt(ms.length)}${owner ? ` · ${tr('créé par {x}', { x: esc(owner.me ? tr('toi') : owner.name) })}` : ''}</small>
       <div class="cl-avs" aria-hidden="true">${ms.slice(0, 8).map(memberAv).join('')}${ms.length > 8 ? `<span class="am-av more">+${ms.length - 8}</span>` : ''}</div>
     </div>
-    <div class="section-label">Objectif de la semaine</div>
+    <div class="section-label">${tr('Objectif de la semaine')}</div>
     <div class="card cl-goal">
-      <div class="cl-goal-h"><span><small>à vous tous</small><b class="n">${wk.done} <span>/ ${wk.goal} séance${wk.goal > 1 ? 's' : ''}</span></b></span><span class="small muted">${wk.left > 1 ? `fin dans ${wk.left} jours` : 'dernier jour'}</span></div>
-      <div class="cl-gauge big" role="img" aria-label="${wk.done} séances sur ${wk.goal}">${gaugeCells(ms, wk).join('')}</div>
+      <div class="cl-goal-h"><span><small>${tr('à vous tous')}</small><b class="n">${wk.done} <span>/ ${tr(pl(wk.goal) ? '{n} séances' : '{n} séance', { n: wk.goal })}</span></b></span><span class="small muted">${wk.left > 1 ? tr('fin dans {n} jours', { n: wk.left }) : tr('dernier jour')}</span></div>
+      <div class="cl-gauge big" role="img" aria-label="${tr('{a} séances sur {b}', { a: wk.done, b: wk.goal })}">${gaugeCells(ms, wk).join('')}</div>
       <div class="cl-who">${ms.filter((m) => m.w).map((m) => `<span style="${colorVars(m.col)}"><i></i>${esc(m.name)} ${m.w.wk[0]}</span>`).join('')}</div>
-      ${wk.now ? `<div class="cl-note ok">${ic('check')}<span><b>Objectif atteint.</b> Bravo à vous tous : la série du club continue.</span></div>`
-        : wk.danger ? `<div class="cl-note">${ic('flame')}<span>Plus que <b>${wk.need} séance${wk.need > 1 ? 's' : ''}</b> ${wk.left > 1 ? `en ${wk.left} jours` : 'd\'ici ce soir'} pour garder la série du club.</span></div>` : ''}
+      ${wk.now ? `<div class="cl-note ok">${ic('check')}<span>${tr('<b>Objectif atteint.</b> Bravo à vous tous : la série du club continue.')}</span></div>`
+        : wk.danger ? `<div class="cl-note">${ic('flame')}<span>${tr(pl(wk.need) ? 'Plus que <b>{n} séances</b> {when} pour garder la série du club.' : 'Plus que <b>{n} séance</b> {when} pour garder la série du club.', { n: wk.need, when: wk.left > 1 ? tr('en {n} jours', { n: wk.left }) : tr('d\'ici ce soir') })}</span></div>` : ''}
     </div>
     <div class="cl-stats">
-      <div class="card cl-stat"><b>${ic('flame')}${wk.n}</b><small>semaine${wk.n > 1 ? 's' : ''} d'affilée avec l'objectif atteint</small>
+      <div class="card cl-stat"><b>${ic('flame')}${wk.n}</b><small>${tr(pl(wk.n) ? 'semaines d\'affilée avec l\'objectif atteint' : 'semaine d\'affilée avec l\'objectif atteint')}</small>
         <span class="cl-weeks" aria-hidden="true">${wk.weeks.map((x) => `<i class="${x ? '' : 'no'}"></i>`).join('')}<i class="${wk.now ? '' : 'now'}"></i></span></div>
-      <div class="card cl-stat"><b>${ic('dumbbell')}${ms.reduce((t, m) => t + m.m28, 0)}</b><small>séances à vous tous ces 4 dernières semaines</small></div>
+      <div class="card cl-stat"><b>${ic('dumbbell')}${ms.reduce((t, m) => t + m.m28, 0)}</b><small>${tr('séances à vous tous ces 4 dernières semaines')}</small></div>
     </div>
     ${rows.length > 1 ? `<div class="card am-lb">
-      <div class="am-lb-h"><span><b>Régularité de la semaine</b><small>séances faites sur prévues · jamais les charges</small></span>${ic('trophy')}</div>
+      <div class="am-lb-h"><span><b>${tr('Régularité de la semaine')}</b><small>${tr('séances faites sur prévues · jamais les charges')}</small></span>${ic('trophy')}</div>
       ${rows.map((r, i) => `<div class="am-lb-row ${r.me ? 'me' : ''}"><span class="pos">${i + 1}</span>${memberAv(r)}<span class="grow">${esc(r.name)}</span>
-        <span class="am-bar" aria-hidden="true"><i style="width:${Math.round(r.ratio * 100)}%"></i></span><span class="pts" aria-label="${r.done} séances sur ${r.goal}">${r.done}/${r.goal}</span></div>`).join('')}
+        <span class="am-bar" aria-hidden="true"><i style="width:${Math.round(r.ratio * 100)}%"></i></span><span class="pts" aria-label="${tr('{a} séances sur {b}', { a: r.done, b: r.goal })}">${r.done}/${r.goal}</span></div>`).join('')}
     </div>` : ''}
-    <div class="section-label">Défi du club</div>
+    <div class="section-label">${tr('Défi du club')}</div>
     ${clubChallengeHTML(g, c, col)}
-    <div class="section-label">Dans le club</div>
-    <div class="card cl-feed">${feed.length ? feed.map(ev).join('') : '<p class="small muted center" style="margin:12px 0">Rien pour l\'instant. La prochaine séance de chacun apparaîtra ici.</p>'}</div>
-    <div class="section-label">Membres</div>
+    <div class="section-label">${tr('Dans le club')}</div>
+    <div class="card cl-feed">${feed.length ? feed.map(ev).join('') : `<p class="small muted center" style="margin:12px 0">${tr('Rien pour l\'instant. La prochaine séance de chacun apparaîtra ici.')}</p>`}</div>
+    <div class="section-label">${tr('Membres')}</div>
     <div class="card social-card">
-      ${ms.length < 2 ? '<p class="small muted soc-note">Tu es seul pour l\'instant : invite ta bande, le club prend vie à partir de deux.</p>' : ''}
-      <div class="soc-share three"><button class="with-ic" data-action="club-invite" data-id="${g.id}">${ic('share')}Inviter</button><button class="with-ic" data-action="club-code" data-id="${g.id}">${ic('copy')}Code du club</button><button class="with-ic" data-action="club-settings" data-id="${g.id}">${ic('settings')}Réglages</button></div>
-      <p class="small muted soc-note" style="margin-top:10px">Jusqu'à ${CLUB_MAX} membres. Chacun voit les séances et la régularité des autres, jamais leurs charges, leur poids ni leur cycle. Tu peux quitter le club à tout moment.</p>
+      ${ms.length < 2 ? `<p class="small muted soc-note">${tr('Tu es seul pour l\'instant : invite ta bande, le club prend vie à partir de deux.')}</p>` : ''}
+      <div class="soc-share three"><button class="with-ic" data-action="club-invite" data-id="${g.id}">${ic('share')}${tr('Inviter')}</button><button class="with-ic" data-action="club-code" data-id="${g.id}">${ic('copy')}${tr('Code du club')}</button><button class="with-ic" data-action="club-settings" data-id="${g.id}">${ic('settings')}${tr('Réglages')}</button></div>
+      <p class="small muted soc-note" style="margin-top:10px">${tr('Jusqu\'à {n} membres. Chacun voit les séances et la régularité des autres, jamais leurs charges, leur poids ni leur cycle. Tu peux quitter le club à tout moment.', { n: CLUB_MAX })}</p>
     </div>`;
 }
  function clubChallengeHTML(g, c, col) {
   const k = clubChallenge(g, c);
   if (!k) return `<div class="card cl-ch" style="${col}">
-      <div class="cl-top"><span class="cl-ico" aria-hidden="true">${ic('flag')}</span><span class="grow"><b>Pas de défi en cours</b><small>Un objectif commun sur le mois : chaque séance de chacun compte.</small></span></div>
-      <button class="tinted block with-ic" data-action="club-ch-new" data-id="${g.id}">${ic('plus')}Lancer un défi du club</button></div>`;
+      <div class="cl-top"><span class="cl-ico" aria-hidden="true">${ic('flag')}</span><span class="grow"><b>${tr('Pas de défi en cours')}</b><small>${tr('Un objectif commun sur le mois : chaque séance de chacun compte.')}</small></span></div>
+      <button class="tinted block with-ic" data-action="club-ch-new" data-id="${g.id}">${ic('plus')}${tr('Lancer un défi du club')}</button></div>`;
   const { x, local } = k, n = 10, full = k.v > 0 ? Math.max(1, Math.round(k.pct * n)) : 0;   // une case dès la 1re séance
-  const right = k.won ? 'réussi, bravo à vous tous' : !local ? 'tu ne participes pas' : k.soon ? `commence le ${fmtDate(x.s, { day: 'numeric', month: 'long' })}` : `tu en as fait ${chVal(x, k.mine)}`;
+  const right = k.won ? tr('réussi, bravo à vous tous') : !local ? tr('tu ne participes pas') : k.soon ? tr('commence le {d}', { d: fmtDate(x.s, { day: 'numeric', month: 'long' }) }) : tr('tu en as fait {v}', { v: chVal(x, k.mine) });
   return `<div class="card cl-ch" style="${col}">
-      <button class="cl-top plain-row" ${local ? `data-action="ch-open" data-id="${esc(x.id)}"` : 'disabled'}><span class="cl-ico" aria-hidden="true">${ic(k.won ? 'check' : 'flag')}</span><span class="grow"><b>${esc(x.n)}</b><small>lancé par ${esc(x.owner === cloudUser()?.id ? 'toi' : nameOf(x.owner, c))} · ${k.left === 0 ? 'dernier jour' : `jusqu'au ${fmtDate(x.e, { day: 'numeric', month: 'short' })}`}</small></span>${local ? ic('chevR', 'chev') : ''}</button>
-      <div class="cl-gauge" role="img" aria-label="${chVal(x, k.v)} sur ${chGoal(x)}">${[...Array(n)].map((_, i) => `<i class="${i < full ? 'f' : ''}"></i>`).join('')}</div>
+      <button class="cl-top plain-row" ${local ? `data-action="ch-open" data-id="${esc(x.id)}"` : 'disabled'}><span class="cl-ico" aria-hidden="true">${ic(k.won ? 'check' : 'flag')}</span><span class="grow"><b>${esc(x.n)}</b><small>${tr('lancé par {x}', { x: esc(x.owner === cloudUser()?.id ? tr('toi') : nameOf(x.owner, c)) })} · ${k.left === 0 ? tr('dernier jour') : tr('jusqu\'au {d}', { d: fmtDate(x.e, { day: 'numeric', month: 'short' }) })}</small></span>${local ? ic('chevR', 'chev') : ''}</button>
+      <div class="cl-gauge" role="img" aria-label="${tr('{a} sur {b}', { a: chVal(x, k.v), b: chGoal(x) })}">${[...Array(n)].map((_, i) => `<i class="${i < full ? 'f' : ''}"></i>`).join('')}</div>
       <div class="cl-line"><span><b>${chVal(x, k.v)}/${chGoal(x)}</b></span><span>${right}</span></div>
-      ${local ? '' : `<button class="primary block" data-action="fr-join" data-id="${esc(x.id)}">Participer</button>`}
+      ${local ? '' : `<button class="primary block" data-action="fr-join" data-id="${esc(x.id)}">${tr('Participer')}</button>`}
     </div>`;
 }
 export const clubsTabHTML = (c = cloudCache()) => (UI.club ? clubPageHTML(UI.club, c) : clubsListHTML(c));
 
 /* ---------- Feuilles ---------- */
 const clubOf = (id) => (cloudCache()?.guilds || []).find((g) => g.id === id);
-const swatches = (on) => `<div class="cl-sw" role="radiogroup" aria-label="Couleur">${AV_COLORS.map((c, i) => `<button class="${i === on ? 'on' : ''}" style="${colorVars(c)}" data-action="club-swatch" data-k="${i}" role="radio" aria-checked="${i === on}" aria-label="Couleur ${i + 1}"></button>`).join('')}</div>`;
+const swatches = (on) => `<div class="cl-sw" role="radiogroup" aria-label="${tr('Couleur')}">${AV_COLORS.map((c, i) => `<button class="${i === on ? 'on' : ''}" style="${colorVars(c)}" data-action="club-swatch" data-k="${i}" role="radio" aria-checked="${i === on}" aria-label="${tr('Couleur {n}', { n: i + 1 })}"></button>`).join('')}</div>`;
 function openCreate() {
   UI.clubColor = UI.clubColor ?? Math.floor(Math.random() * AV_COLORS.length);
-  $('#sheet-title').textContent = 'Créer un club';
-  $('#sheet-body').innerHTML = `<div class="cl-lbl">Nom</div>
-    <input id="club-name" class="cl-field" maxlength="30" placeholder="La team du soir" autocomplete="off">
-    <div class="cl-lbl">Couleur</div>${swatches(UI.clubColor)}
-    <div class="cl-lbl">Objectif de la semaine</div>
-    <div class="cl-auto"><b>Calculé tout seul</b><small>Chaque semaine, Forme additionne les séances prévues par chaque membre et fixe un objectif atteignable (environ 8 sur 10). Personne n'a à le régler : il suit le club quand quelqu'un arrive ou part.</small></div>
-    <button class="primary block big" data-action="club-create-go">Créer et inviter</button>
-    <button class="plain block" data-action="sheet-close" style="margin-top:6px">Annuler</button>`;
+  $('#sheet-title').textContent = tr('Créer un club');
+  $('#sheet-body').innerHTML = `<div class="cl-lbl">${tr('Nom')}</div>
+    <input id="club-name" class="cl-field" maxlength="30" placeholder="${tr('La team du soir')}" autocomplete="off">
+    <div class="cl-lbl">${tr('Couleur')}</div>${swatches(UI.clubColor)}
+    <div class="cl-lbl">${tr('Objectif de la semaine')}</div>
+    <div class="cl-auto"><b>${tr('Calculé tout seul')}</b><small>${tr('Chaque semaine, Forme additionne les séances prévues par chaque membre et fixe un objectif atteignable (environ 8 sur 10). Personne n\'a à le régler : il suit le club quand quelqu\'un arrive ou part.')}</small></div>
+    <button class="primary block big" data-action="club-create-go">${tr('Créer et inviter')}</button>
+    <button class="plain block" data-action="sheet-close" style="margin-top:6px">${tr('Annuler')}</button>`;
   showSheet(); setTimeout(() => $('#club-name')?.focus(), 250);
 }
 export async function openClubAfterJoin(g) {
@@ -218,8 +220,8 @@ export async function openClubAfterJoin(g) {
 /** Lien d'invitation reçu (#c=CODE) : rejoindre, ou d'abord se connecter (repris après la connexion). */
 export async function onlineClubInvite(code, by = '') {
   code = String(code || '').trim().toUpperCase(); by = String(by || '').trim().toUpperCase();
-  if (!isFriendCode(code)) { toast('Lien non reconnu'); return false; }
-  if (!cloudOn()) { toast('Le mode en ligne n\'est pas encore ouvert'); return false; }
+  if (!isFriendCode(code)) { toast(tr('Lien non reconnu')); return false; }
+  if (!cloudOn()) { toast(tr('Le mode en ligne n\'est pas encore ouvert')); return false; }
   if (!cloudUser()) { const o = cloudState(); o.clubInvite = code; if (isFriendCode(by)) o.clubInviter = by; else delete o.clubInviter; cloudPut(o); openSignIn(); return true; }
   return confirmClubJoin(code);
 }
@@ -227,52 +229,52 @@ export async function onlineClubInvite(code, by = '') {
 export async function confirmClubJoin(code) {
   let p = null;
   try { p = await cloudInvitePreview('c', code); } catch (e) { /* hors ligne : on confirme quand même, sans le nom */ }
-  if (!p && navigator.onLine !== false) { toast('Ce lien de club ne marche plus'); return false; }
+  if (!p && navigator.onLine !== false) { toast(tr('Ce lien de club ne marche plus')); return false; }
   if (UI.tab === 'friends') UI.amisTab = 'clubs';
-  $('#sheet-title').textContent = p ? `Rejoindre « ${p.name} » ?` : 'Rejoindre ce club ?';
-  $('#sheet-body').innerHTML = `${p ? `<p class="small muted center" style="margin:0 0 10px">${+p.members || 0} membre${+p.members > 1 ? 's' : ''}</p>` : ''}
-    <p class="small soc-note" style="margin:0 2px 12px">Les membres verront tes séances (nom, durée, séries) et ta régularité. Jamais tes charges, ton poids, tes repas ni ton cycle. Tu peux quitter le club à tout moment.</p>
-    <button class="primary block" data-action="club-join-ok" data-code="${esc(code)}">Rejoindre</button>
-    <button class="plain block" data-action="sheet-close" style="margin-top:6px">Non merci</button>`;
+  $('#sheet-title').textContent = p ? tr('Rejoindre « {x} » ?', { x: p.name }) : tr('Rejoindre ce club ?');
+  $('#sheet-body').innerHTML = `${p ? `<p class="small muted center" style="margin:0 0 10px">${membersTxt(+p.members || 0)}</p>` : ''}
+    <p class="small soc-note" style="margin:0 2px 12px">${tr('Les membres verront tes séances (nom, durée, séries) et ta régularité. Jamais tes charges, ton poids, tes repas ni ton cycle. Tu peux quitter le club à tout moment.')}</p>
+    <button class="primary block" data-action="club-join-ok" data-code="${esc(code)}">${tr('Rejoindre')}</button>
+    <button class="plain block" data-action="sheet-close" style="margin-top:6px">${tr('Non merci')}</button>`;
   showSheet();
   return true;
 }
 /** Feuille « Inviter dans le club » : mes amis d'un geste, ou un lien pour les autres. */
 export function openClubInvite(g) {
   const c = cloudCache(), list = clubInviteList(g, c);
-  const row = (f) => `<div class="fr-row">${avatar(f.id, f.name)}<span class="grow"><b>${esc(f.name)}</b>${f.st === 'member' ? '<small>déjà dans le club</small>' : ''}</span>
-      ${f.st === 'free' ? `<button class="primary mini" data-action="club-inv-send" data-id="${g.id}" data-u="${f.id}">Inviter</button>`
-        : f.st === 'sent' ? `<span class="cl-sent">${ic('check')}Invité</span>` : ''}</div>`;
-  $('#sheet-title').textContent = 'Inviter dans le club';
-  $('#sheet-body').innerHTML = `${list.length ? `<div class="section-label" style="margin-top:0">Tes amis</div><div class="card social-card cl-inv-list" style="margin:0">${list.map(row).join('')}</div>
-      <p class="small muted soc-note" style="margin:8px 2px 0">Ils reçoivent l'invitation dans Forme et rejoignent d'un geste.</p>`
-      : '<p class="small muted center" style="margin:4px 0 12px">Pas encore d\'amis dans Forme : envoie-leur un lien.</p>'}
-    <div class="section-label">Quelqu'un d'autre</div>
-    <button class="tinted block with-ic" data-action="club-link" data-id="${g.id}">${ic('share')}Envoyer un lien d'invitation</button>`;
+  const row = (f) => `<div class="fr-row">${avatar(f.id, f.name)}<span class="grow"><b>${esc(f.name)}</b>${f.st === 'member' ? `<small>${tr('déjà dans le club')}</small>` : ''}</span>
+      ${f.st === 'free' ? `<button class="primary mini" data-action="club-inv-send" data-id="${g.id}" data-u="${f.id}">${tr('Inviter')}</button>`
+        : f.st === 'sent' ? `<span class="cl-sent">${ic('check')}${tr('Invité')}</span>` : ''}</div>`;
+  $('#sheet-title').textContent = tr('Inviter dans le club');
+  $('#sheet-body').innerHTML = `${list.length ? `<div class="section-label" style="margin-top:0">${tr('Tes amis')}</div><div class="card social-card cl-inv-list" style="margin:0">${list.map(row).join('')}</div>
+      <p class="small muted soc-note" style="margin:8px 2px 0">${tr('Ils reçoivent l\'invitation dans Forme et rejoignent d\'un geste.')}</p>`
+      : `<p class="small muted center" style="margin:4px 0 12px">${tr('Pas encore d\'amis dans Forme : envoie-leur un lien.')}</p>`}
+    <div class="section-label">${tr('Quelqu\'un d\'autre')}</div>
+    <button class="tinted block with-ic" data-action="club-link" data-id="${g.id}">${ic('share')}${tr('Envoyer un lien d\'invitation')}</button>`;
   showSheet();
 }
 function openMembers(g) {
   const c = cloudCache(), ms = clubMembers(g, c), boss = g.owner === cloudUser()?.id;
-  $('#sheet-title').textContent = 'Membres';
-  $('#sheet-body').innerHTML = `<div class="card social-card" style="margin:0">${ms.map((m) => `<div class="fr-row">${memberAv(m)}<span class="grow"><b>${esc(m.name)}</b><small>${m.owner ? 'créateur du club' : 'membre'}</small></span>
-      ${!m.me && boss ? `<button class="plain mini" data-action="club-kick" data-id="${g.id}" data-u="${m.id}">Retirer</button>` : ''}
-      ${!m.me ? `<button class="plain mini" data-action="club-report" data-id="${g.id}" data-u="${m.id}" aria-label="Signaler ${esc(m.name)}">${ic('flag')}</button>` : ''}</div>`).join('')}</div>
-    <button class="plain block" data-action="sheet-close" style="margin-top:10px">Fermer</button>`;
+  $('#sheet-title').textContent = tr('Membres');
+  $('#sheet-body').innerHTML = `<div class="card social-card" style="margin:0">${ms.map((m) => `<div class="fr-row">${memberAv(m)}<span class="grow"><b>${esc(m.name)}</b><small>${tr(m.owner ? 'créateur du club' : 'membre')}</small></span>
+      ${!m.me && boss ? `<button class="plain mini" data-action="club-kick" data-id="${g.id}" data-u="${m.id}">${tr('Retirer')}</button>` : ''}
+      ${!m.me ? `<button class="plain mini" data-action="club-report" data-id="${g.id}" data-u="${m.id}" aria-label="${tr('Signaler {x}', { x: esc(m.name) })}">${ic('flag')}</button>` : ''}</div>`).join('')}</div>
+    <button class="plain block" data-action="sheet-close" style="margin-top:10px">${tr('Fermer')}</button>`;
   showSheet();
 }
 
 export const ACTIONS_CLUBS = {
   'club-join-ok': async (el) => {
     const code = el.dataset.code; busy(el, true);
-    try { const g = await cloudJoinGuild(code); closeSheet(); toast(`Bienvenue dans « ${g.name} »`); buzz([30, 40, 60]); await openClubAfterJoin(g); }
+    try { const g = await cloudJoinGuild(code); closeSheet(); toast(tr('Bienvenue dans « {x} »', { x: g.name })); buzz([30, 40, 60]); await openClubAfterJoin(g); }
     catch (e) { busy(el, false); toast(cloudMsg(e)); }
   },
   'club-ch-new': (el) => {
     const g = clubOf(el.dataset.id); if (!g) return;
     const ms = clubMembers(g), k = clubChallengeGoals(clubWeek(ms), ms.length);
-    openChoices('Défi du club', [
-      { action: 'club-ch-pick', data: { id: g.id, t: 's', g: k.s1, s: k.s, e: k.e }, html: `<b>${challengeTitle('s', k.s1, k.s, k.e)} à vous tous</b><span class="small muted">Chaque séance de chacun compte (une par jour et par personne)</span>` },
-      { action: 'club-ch-pick', data: { id: g.id, t: 'c', g: k.c1, s: k.s, e: k.e }, html: `<b>${challengeTitle('c', k.c1, k.s, k.e)} à vous tous</b><span class="small muted">Séances cardio et sports notés, additionnés</span>` },
+    openChoices(tr('Défi du club'), [
+      { action: 'club-ch-pick', data: { id: g.id, t: 's', g: k.s1, s: k.s, e: k.e }, html: `<b>${tr('{x} à vous tous', { x: challengeTitle('s', k.s1, k.s, k.e) })}</b><span class="small muted">${tr('Chaque séance de chacun compte (une par jour et par personne)')}</span>` },
+      { action: 'club-ch-pick', data: { id: g.id, t: 'c', g: k.c1, s: k.s, e: k.e }, html: `<b>${tr('{x} à vous tous', { x: challengeTitle('c', k.c1, k.s, k.e) })}</b><span class="small muted">${tr('Séances cardio et sports notés, additionnés')}</span>` },
     ]);
   },
   'club-ch-pick': (el) => { const d = el.dataset; pickChallenge(d.t, +d.g, d.s, d.e, '', true, d.id); },
@@ -282,27 +284,27 @@ export const ACTIONS_CLUBS = {
   'club-swatch': (el) => { UI.clubColor = +el.dataset.k; el.parentElement.querySelectorAll('button').forEach((b) => { const on = b === el; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }); },
   'club-create-go': async (el) => {
     const name = ($('#club-name')?.value || '').trim();
-    if ([...name].length < 3) { toast('Un nom de 3 caractères au moins'); return; }
+    if ([...name].length < 3) { toast(tr('Un nom de 3 caractères au moins')); return; }
     busy(el);
     try {
       const g = await cloudCreateGuild(name);
       if (UI.clubColor) await cloudGuildColor(g.id, UI.clubColor).catch(() => {});
-      UI.clubColor = null; closeSheet(); toast('Club créé'); buzz([30, 40, 60]);
+      UI.clubColor = null; closeSheet(); toast(tr('Club créé')); buzz([30, 40, 60]);
       await openClubAfterJoin(g);
       ACTIONS_CLUBS['club-invite']({ dataset: { id: g.id } });
     } catch (e) { toast(cloudMsg(e)); busy(el, false); }
   },
   'club-join': () => {
-    $('#sheet-title').textContent = 'Rejoindre un club';
-    $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:4px 0 12px">Entre le code du club (8 caractères) ou colle le lien d'invitation.</p>
-      <div class="row nowrap" style="gap:8px"><input id="club-code" class="grow mono" maxlength="200" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="ABCD2345"><button class="primary" data-action="club-join-go">Rejoindre</button></div>`;
+    $('#sheet-title').textContent = tr('Rejoindre un club');
+    $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:4px 0 12px">${tr('Entre le code du club (8 caractères) ou colle le lien d\'invitation.')}</p>
+      <div class="row nowrap" style="gap:8px"><input id="club-code" class="grow mono" maxlength="200" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="ABCD2345"><button class="primary" data-action="club-join-go">${tr('Rejoindre')}</button></div>`;
     showSheet(); setTimeout(() => $('#club-code')?.focus(), 250);
   },
   'club-join-go': async (el) => {
     const v = $('#club-code')?.value || '', m = /#c=([A-Za-z0-9]{8})/.exec(v), code = (m ? m[1] : v).trim().toUpperCase();
-    if (!isFriendCode(code)) { toast('Code non reconnu : 8 lettres et chiffres'); return; }
+    if (!isFriendCode(code)) { toast(tr('Code non reconnu : 8 lettres et chiffres')); return; }
     busy(el);
-    try { const g = await cloudJoinGuild(code); closeSheet(); toast(`Bienvenue dans « ${g.name} »`); buzz([30, 40, 60]); await openClubAfterJoin(g); }
+    try { const g = await cloudJoinGuild(code); closeSheet(); toast(tr('Bienvenue dans « {x} »', { x: g.name })); buzz([30, 40, 60]); await openClubAfterJoin(g); }
     catch (e) { toast(cloudMsg(e)); busy(el, false); }
   },
   'club-invite': (el) => { const g = clubOf(el.dataset.id); if (g) openClubInvite(g); },
@@ -312,68 +314,68 @@ export const ACTIONS_CLUBS = {
     try {
       await cloudRpc('club_invite', { p_guild: g.id, p_other: u });
       const o = cloudState(); o.cache.nudges = [{ id: -Date.now(), from_user: cloudUser()?.id, to_user: u, kind: 'club', data: { g: g.id, n: g.name }, created_at: new Date().toISOString() }, ...(o.cache.nudges || [])]; cloudPut(o);
-      buzz(10); toast(`Invitation envoyée à ${nameOf(u)}`); openClubInvite(g);
-    } catch (e) { busy(el, false); toast(e.code === 'too_many' ? 'Déjà invité cette semaine' : cloudMsg(e)); }
+      buzz(10); toast(tr('Invitation envoyée à {x}', { x: nameOf(u) })); openClubInvite(g);
+    } catch (e) { busy(el, false); toast(e.code === 'too_many' ? tr('Déjà invité cette semaine') : cloudMsg(e)); }
   },
   'club-inv-yes': async (el) => {
     busy(el);
-    try { const g = await cloudRpc('club_answer', { p_id: +el.dataset.id, p_yes: true }); closeSheet(); toast(`Bienvenue dans « ${g?.name || 'le club'} »`); buzz([30, 40, 60]); await openClubAfterJoin(g); }
+    try { const g = await cloudRpc('club_answer', { p_id: +el.dataset.id, p_yes: true }); closeSheet(); toast(tr('Bienvenue dans « {x} »', { x: g?.name || tr('le club') })); buzz([30, 40, 60]); await openClubAfterJoin(g); }
     catch (e) { busy(el, false); toast(cloudMsg(e)); if (e.code === 'gone') onlineSync(true).then(() => render()); }
   },
   'club-inv-no': async (el) => {
     const id = +el.dataset.id, o = cloudState(), n = (o.cache?.nudges || []).find((x) => x.id === id);
     if (o.cache) { o.cache.nudges = o.cache.nudges.filter((x) => !(x.kind === 'club' && x.to_user === n?.to_user && x.data?.g === n?.data?.g)); cloudPut(o); }
-    render(); toast('Invitation refusée');
+    render(); toast(tr('Invitation refusée'));
     try { await cloudRpc('club_answer', { p_id: id, p_yes: false }); } catch (e) { /* déjà retirée */ }
   },
   'club-inv-see': () => { UI.amisTab = 'clubs'; UI.club = null; if (UI.tab !== 'friends') go('friends'); else render(true); },
   'club-link': (el) => {
     const g = clubOf(el.dataset.id); if (!g) return;
-    openShareLink({ title: 'Inviter dans le club', url: clubLink(g.code), text: `${myName()} t'invite dans le club « ${g.name} » sur Forme`,
-      note: `La personne ouvre le lien, crée son compte si besoin, et rejoint le club. Tu peux aussi lui donner le code : <b class="mono">${esc(g.code)}</b>.` });
+    openShareLink({ title: tr('Inviter dans le club'), url: clubLink(g.code), text: tr('{x} t\'invite dans le club « {c} » sur Forme', { x: myName(), c: g.name }),
+      note: tr('La personne ouvre le lien, crée son compte si besoin, et rejoint le club. Tu peux aussi lui donner le code : {code}.', { code: `<b class="mono">${esc(g.code)}</b>` }) });
   },
   'club-code': (el) => {
     const g = clubOf(el.dataset.id); if (!g) return;
     const boss = g.owner === cloudUser()?.id;
-    $('#sheet-title').textContent = 'Code du club';
-    $('#sheet-body').innerHTML = `<div class="rc-box big">${esc(g.code)}</div><p class="small muted center" style="margin:10px 0 14px">À taper dans Amis › Clubs › « J'ai un code ».</p>
-      <button class="primary block with-ic" data-action="club-link" data-id="${g.id}">${ic('share')}Envoyer un lien d'invitation</button>
-      ${boss ? `<button class="plain block" data-action="club-newcode" data-id="${g.id}" style="margin-top:6px">Changer le code (l'ancien ne marchera plus)</button>` : ''}`;
+    $('#sheet-title').textContent = tr('Code du club');
+    $('#sheet-body').innerHTML = `<div class="rc-box big">${esc(g.code)}</div><p class="small muted center" style="margin:10px 0 14px">${tr('À taper dans Amis › Clubs › « J\'ai un code ».')}</p>
+      <button class="primary block with-ic" data-action="club-link" data-id="${g.id}">${ic('share')}${tr('Envoyer un lien d\'invitation')}</button>
+      ${boss ? `<button class="plain block" data-action="club-newcode" data-id="${g.id}" style="margin-top:6px">${tr('Changer le code (l\'ancien ne marchera plus)')}</button>` : ''}`;
     showSheet();
   },
   'club-newcode': async (el) => {
-    const g = clubOf(el.dataset.id); if (!g || !confirm('Changer le code ? L\'ancien code et les liens déjà envoyés ne marcheront plus.')) return;
+    const g = clubOf(el.dataset.id); if (!g || !confirm(tr('Changer le code ? L\'ancien code et les liens déjà envoyés ne marcheront plus.'))) return;
     busy(el);
-    try { await cloudGuildCode(g.id); await onlineSync(true); toast('Nouveau code prêt'); ACTIONS_CLUBS['club-code']({ dataset: { id: g.id } }); }
+    try { await cloudGuildCode(g.id); await onlineSync(true); toast(tr('Nouveau code prêt')); ACTIONS_CLUBS['club-code']({ dataset: { id: g.id } }); }
     catch (e) { toast(cloudMsg(e)); busy(el, false); }
   },
   'club-settings': (el) => {
     const g = clubOf(el.dataset.id); if (!g) return;
     const boss = g.owner === cloudUser()?.id, d = { id: g.id };
     openChoices(g.name, [
-      ...(boss ? [{ action: 'club-rename', html: 'Renommer le club', data: d }, { action: 'club-colors', html: 'Changer la couleur', data: d }] : []),
-      { action: 'club-members', html: boss ? 'Gérer les membres' : 'Voir les membres', data: d },
-      { action: 'club-leave', html: 'Quitter le club', data: d },
+      ...(boss ? [{ action: 'club-rename', html: tr('Renommer le club'), data: d }, { action: 'club-colors', html: tr('Changer la couleur'), data: d }] : []),
+      { action: 'club-members', html: tr(boss ? 'Gérer les membres' : 'Voir les membres'), data: d },
+      { action: 'club-leave', html: tr('Quitter le club'), data: d },
     ]);
   },
   'club-rename': (el) => {
     const g = clubOf(el.dataset.id); if (!g) return;
-    $('#sheet-title').textContent = 'Renommer le club';
+    $('#sheet-title').textContent = tr('Renommer le club');
     $('#sheet-body').innerHTML = `<input id="club-name" class="cl-field" maxlength="30" value="${esc(g.name)}" autocomplete="off">
-      <button class="primary block" data-action="club-rename-go" data-id="${g.id}">Enregistrer</button>`;
+      <button class="primary block" data-action="club-rename-go" data-id="${g.id}">${tr('Enregistrer')}</button>`;
     showSheet(); setTimeout(() => $('#club-name')?.focus(), 250);
   },
   'club-rename-go': async (el) => {
     const name = ($('#club-name')?.value || '').trim();
-    if ([...name].length < 3) { toast('Un nom de 3 caractères au moins'); return; }
+    if ([...name].length < 3) { toast(tr('Un nom de 3 caractères au moins')); return; }
     busy(el);
-    try { await cloudRenameGuild(el.dataset.id, name); closeSheet(); await onlineSync(true); render(); toast('Club renommé'); } catch (e) { toast(cloudMsg(e)); busy(el, false); }
+    try { await cloudRenameGuild(el.dataset.id, name); closeSheet(); await onlineSync(true); render(); toast(tr('Club renommé')); } catch (e) { toast(cloudMsg(e)); busy(el, false); }
   },
   'club-colors': (el) => {
     const g = clubOf(el.dataset.id); if (!g) return;
     UI.clubColor = +g.color || 0;
-    $('#sheet-title').textContent = 'Couleur du club';
-    $('#sheet-body').innerHTML = `${swatches(UI.clubColor)}<button class="primary block" data-action="club-color-go" data-id="${g.id}">Enregistrer</button>`;
+    $('#sheet-title').textContent = tr('Couleur du club');
+    $('#sheet-body').innerHTML = `${swatches(UI.clubColor)}<button class="primary block" data-action="club-color-go" data-id="${g.id}">${tr('Enregistrer')}</button>`;
     showSheet();
   },
   'club-color-go': async (el) => {
@@ -383,18 +385,18 @@ export const ACTIONS_CLUBS = {
   'club-members': (el) => { const g = clubOf(el.dataset.id); if (g) openMembers(g); },
   'club-kick': async (el) => {
     const g = clubOf(el.dataset.id), name = nameOf(el.dataset.u);
-    if (!g || !confirm(`Retirer ${name} du club ? Pour l'empêcher de revenir, change aussi le code du club.`)) return;
+    if (!g || !confirm(tr('Retirer {x} du club ? Pour l\'empêcher de revenir, change aussi le code du club.', { x: name }))) return;
     busy(el);
-    try { await cloudKick(g.id, el.dataset.u); await onlineSync(true); toast(`${name} ne fait plus partie du club`); openMembers(clubOf(g.id) || g); render(); } catch (e) { toast(cloudMsg(e)); busy(el, false); }
+    try { await cloudKick(g.id, el.dataset.u); await onlineSync(true); toast(tr('{x} ne fait plus partie du club', { x: name })); openMembers(clubOf(g.id) || g); render(); } catch (e) { toast(cloudMsg(e)); busy(el, false); }
   },
   'club-report': async (el) => {
     const name = nameOf(el.dataset.u);
-    if (!confirm(`Signaler le pseudo de ${name} à l'équipe de Forme ?`)) return;
-    try { await cloudReport(el.dataset.u, el.dataset.id, 'signalé depuis un club'); toast('Merci, c\'est signalé'); } catch (e) { toast(cloudMsg(e)); }
+    if (!confirm(tr('Signaler le pseudo de {x} à l\'équipe de Forme ?', { x: name }))) return;
+    try { await cloudReport(el.dataset.u, el.dataset.id, 'signalé depuis un club'); toast(tr('Merci, c\'est signalé')); } catch (e) { toast(cloudMsg(e)); }
   },
   'club-leave': async (el) => {
     const g = clubOf(el.dataset.id), ms = clubMembers(g);
-    if (!g || !confirm(ms.length < 2 ? `Quitter « ${g.name} » ? Tu es seul : le club sera supprimé.` : `Quitter « ${g.name} » ?${g.owner === cloudUser()?.id ? ' Le membre le plus ancien deviendra créateur.' : ''}`)) return;
-    try { await cloudLeaveGuild(g.id); closeSheet(); UI.club = null; await onlineSync(true); render(true); toast('Tu as quitté le club'); } catch (e) { toast(cloudMsg(e)); }
+    if (!g || !confirm(ms.length < 2 ? tr('Quitter « {x} » ? Tu es seul : le club sera supprimé.', { x: g.name }) : g.owner === cloudUser()?.id ? tr('Quitter « {x} » ? Le membre le plus ancien deviendra créateur.', { x: g.name }) : tr('Quitter « {x} » ?', { x: g.name }))) return;
+    try { await cloudLeaveGuild(g.id); closeSheet(); UI.club = null; await onlineSync(true); render(true); toast(tr('Tu as quitté le club')); } catch (e) { toast(cloudMsg(e)); }
   },
 };
