@@ -415,7 +415,7 @@ export function openExSheet(name) {
   UI.exSheet = name;
   $('#sheet-title').textContent = tr(name);
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 12px">${g ? esc(tr(g)) : tr('exercice perso')}${H.length ? ' · ' + tr(pl(H.length) ? 'fait {n} fois' : 'fait {n} fois ', { n: H.length }).trim() : ''}</p>
-    ${demoSvg(name)}${cueOf(name) ? `<p class="ex-cue">${esc(cueOf(name))}</p>` : ''}${howtoHTML(name)}
+    ${demoSvg(name)}${cueOf(name) ? `<p class="ex-cue">${esc(tr(cueOf(name)))}</p>` : ''}${howtoHTML(name)}
     <button class="ex-memo" data-action="memo-edit" data-name="${esc(name)}">${ic('sliders')}<span class="grow">${memo ? esc(memo) : `<span class="muted">${tr('Noter mes réglages (siège, prise…)')}</span>`}</span>${ic('chevR', 'chev')}</button>
     ${!H.length ? `<p class="empty" style="margin-top:14px">${tr('Pas encore fait : records et courbe apparaîtront après ta première séance.')}</p>` : `
     <div class="stats two" style="margin:12px 0 4px">

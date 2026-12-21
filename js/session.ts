@@ -86,7 +86,7 @@ export function sessionView() {
       <h2 class="ex-name">${esc(tr(it.name))}</h2>
       ${it.orig ? `<div class="sub" style="margin:-10px 0 12px">${tr('remplace {x}', { x: esc(it.orig) })}</div>` : ''}
       ${memoOf(it.name) ? `<button class="ex-memo" data-action="memo-edit" data-name="${esc(it.name)}">${ic('sliders')}<span class="grow">${esc(memoOf(it.name))}</span></button>` : ''}
-      ${it.note ? `<div class="note ex-note">${esc(it.note)}</div>` : ''}
+      ${it.note ? `<div class="note ex-note">${esc(tr(it.note))}</div>` : ''}
       ${mamaNote(it.name) ? `<div class="note warn ex-note mama-note">${esc(mamaNote(it.name))}</div>` : ''}
       <div class="target">
         <div><div class="big-num">${it.sets}<small>×</small>${it.reps}</div><div class="sub">${tr('séries × reps')}${it.max > it.min ? ` · ${it.min}-${it.max}` : ''}</div></div>

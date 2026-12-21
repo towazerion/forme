@@ -1,3 +1,4 @@
+import { tr } from './i18n.ts';
 import { catalogOf, esc } from './core.ts';
 /* Forme · demo.ts : petites démos animées des exercices (v0.9.73).
    Une silhouette en traits, vue de profil, qui va et vient entre la position de départ et celle d'arrivée.
@@ -106,6 +107,6 @@ export function demoSvg(name, still = typeof matchMedia === 'function' && matchM
   const q = still ? d.b : d.a;
   const body = lines.map(([cls, keys]) => `<polyline class="demo-${cls}" points="${pts(q, ...keys)}">${anim('points', pts(d.a, ...keys), pts(d.b, ...keys))}</polyline>`).join('');
   const head = `<circle class="demo-head" r="7" cx="${q.h[0]}" cy="${q.h[1]}">${anim('cx', d.a.h[0], d.b.h[0])}${anim('cy', d.a.h[1], d.b.h[1])}</circle>`;
-  return `<figure class="ex-demo"><svg viewBox="0 0 120 120" role="img" aria-label="${esc(`Démo : ${d.label}`)}">
-    <line x1="4" y1="117" x2="116" y2="117" class="demo-floor"/>${d.prop || ''}${body}${head}</svg><figcaption>${esc(d.label)}</figcaption></figure>`;
+  return `<figure class="ex-demo"><svg viewBox="0 0 120 120" role="img" aria-label="${esc(tr('Démo : {x}', { x: tr(d.label) }))}">
+    <line x1="4" y1="117" x2="116" y2="117" class="demo-floor"/>${d.prop || ''}${body}${head}</svg><figcaption>${esc(tr(d.label))}</figcaption></figure>`;
 }
