@@ -460,7 +460,7 @@ export function cardioSummaryView(s, first) {
       <div class="stats">
         ${tile(Math.max(1, Math.round(s.duration / 60)), 'min', tr('d\'effort'), '', 0)}
         ${tile(s.kcal, 'kcal', tr('brûlées'), 'good', 1)}
-        ${s.km ? tile(kg(distV(s.km)), DU(), pace || tr('distance'), '', 2) : tile(s.stage + 1, `/${n}`, tr('palier'), '', 2)}
+        ${s.km ? tile(kg(distV(s.km)), DU(), pace ? `<i class="pace">${pace}</i>` : tr('distance'), '', 2) : tile(s.stage + 1, `/${n}`, tr('palier'), '', 2)}
       </div>
       <p class="small muted center sum-fun">${tr('Déjà compté dans ton objectif de calories : rien à noter dans Nutrition.')}</p>
     </div>

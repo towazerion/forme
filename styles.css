@@ -3488,3 +3488,6 @@ body.kb .sheet-panel { max-height: calc(100dvh - var(--kb, 0px) - 24px); padding
 .view-err { display: grid; gap: 10px; text-align: center; margin-top: 8px; }
 .view-err h2 { margin: 4px 0 0; font-size: 1.15rem; }
 .view-err p { margin: 0 0 6px; }
+/* v0.10.85 · allure du bilan cardio (« 17:23 /mi ») sur une ligne, même à 320 px */
+.stat .pace { font-style: normal; white-space: nowrap; }
+@media (max-width: 359px) { .sum-stats .stat { padding-left: 4px; padding-right: 4px; } .sum-stats .stat .pace { font-size: 0.6875rem; letter-spacing: -.01em; } }
