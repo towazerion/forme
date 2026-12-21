@@ -1,7 +1,7 @@
 import { CloudError, cloudFetch, cloudGet, cloudPut, cloudRpc, cloudState, cloudUser } from './cloud.ts';
 import { APP_VERSION, BAK, DATA_V, KEY, S, convertData, defaults, hydrate, keepBefore, save, setS } from './core.ts';
 import { logAppError } from './errors.ts';
-import { merge3, same } from './merge.ts';
+import { merge3, same, withIds } from './merge.ts';
 import { PDB, PHOTOS, loadPhotos } from './progress.ts';
 
 /* Forme · sync.ts : avec un compte, les données vivent sur le compte ; chaque téléphone en garde une copie (ouverture
@@ -223,7 +223,8 @@ async function syncOnce() {
     const uOf = (d) => (d?.settings?.unit === 'lb' ? 'lb' : 'kg');
     const unit = merge3(base ? uOf(base.data) : undefined, uOf(local), uOf(online), base ? 'local' : 'remote');
     const inUnit = (d) => { if (!d || uOf(d) === unit) return d; const c = JSON.parse(JSON.stringify(d)); convertData(c, unit); return c; };
-    merged = merge3(noCy(inUnit(base?.data)), noCy(inUnit(local)), noCy(inUnit(online)), base ? 'local' : 'remote');
+    // v0.10.119 : les éléments sans id reçoivent le même id (tiré de leur contenu) dans les trois versions
+    merged = merge3(withIds(noCy(inUnit(base?.data))), withIds(noCy(inUnit(local))), withIds(noCy(inUnit(online))), base ? 'local' : 'remote');
     if (!consent && local.cycle !== undefined) merged.cycle = local.cycle;
     if (bodyLocal) for (const k of BODY_KEYS) if (local[k] !== undefined) merged[k] = local[k];
     if (!same(merged, local)) {

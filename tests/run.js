@@ -3422,6 +3422,23 @@ test('en ligne (v0.10.118) : jamais public sous 18 ans, déconnexion sans reste 
   expect([/cloudQueue\('leave_challenge'/.test(cl), /\.\.\.\(PUB\.extras\?\.comments \|\| \[\]\)\]\.find/.test(fl)], [true, true]);
   T.S.settings = keep; T.S.settings.profile = prof;
 });
+test('fusion (v0.10.119) : une vieille séance sans id ne fait plus perdre les séances de l\'autre appareil', () => {
+  const legacy = { date: '2026-01-01', name: 'Push', results: [] };
+  const base = { sessions: [legacy] }, local = { sessions: [legacy, { id: 'l', date: '2026-02-01', results: [] }] }, remote = { sessions: [legacy, { id: 'r', date: '2026-02-02', results: [] }] };
+  const m = T.merge3(T.withIds(base), T.withIds(local), T.withIds(remote), 'local');
+  expect([m.sessions.length, m.sessions.map((x) => x.id).filter((x) => x === 'l' || x === 'r').sort()], [3, ['l', 'r']]);
+  // même contenu → même id partout ; rien ne change quand tout a déjà un id ; doublon exact gardé une fois
+  expect(T.withIds(base).sessions[0].id === T.withIds(remote).sessions[0].id, true);
+  const ok = { sessions: [{ id: 'a', date: '2026-01-01' }] };
+  expect(T.withIds(ok) === ok, true);
+  expect(T.withIds({ sessions: [{ id: 'a', date: 'x' }, { id: 'a', date: 'x' }] }).sessions.length, 1);
+  // fusion de son propre résultat : stable (pas de synchro sans fin)
+  const again = T.merge3(T.withIds(m), T.withIds(m), T.withIds(m), 'local');
+  expect(T.same(again, m), true);
+  // séance sans id supprimée d'un côté : elle part
+  const del = T.merge3(T.withIds(base), T.withIds({ sessions: [] }), T.withIds(base), 'local');
+  expect(del.sessions.length, 0);
+});
 test('repas (v0.10.110) : annuler une suppression ne fait rien perdre, protéines inconnues copiées, valeurs bornées', () => {
   const src = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8');
   expect([/now\.splice\(Math\.min\(i, now\.length\), 0, gone\)/.test(src), /m: m\.m, pu: m\.pu \}\)\)\);   \/\/ v0\.10\.110/.test(src),

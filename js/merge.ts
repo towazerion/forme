@@ -36,6 +36,39 @@ export function same(a, b): boolean {
   return false;
 }
 
+/* v0.10.119 · Éléments sans id (vieilles sauvegardes, imports anciens) : une seule séance sans id faisait traiter toute la
+   liste d'un bloc (les ajouts de l'autre appareil étaient perdus). Avant la fusion, chaque élément sans id reçoit un id
+   tiré de son contenu : le même élément a donc le même id dans la base, sur ce téléphone et sur le compte. Les règles de
+   la fusion ne changent pas. Un doublon exact (même id, même contenu : séance envoyée deux fois) n'est gardé qu'une fois. */
+const stable = (v) => (Array.isArray(v) ? `[${v.map(stable).join(',')}]` : isObj(v) ? `{${Object.keys(v).filter((k) => v[k] !== undefined).sort().map((k) => `${JSON.stringify(k)}:${stable(v[k])}`).join(',')}}` : JSON.stringify(v) ?? 'null');
+function hashId(txt: string) { let h = 0x811c9dc5; for (let i = 0; i < txt.length; i++) { h ^= txt.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return 'h' + h.toString(36) + txt.length.toString(36); }
+function idList(l) {
+  if (!Array.isArray(l) || l.every((x) => !isObj(x) || typeof x.id === 'string' || typeof x.id === 'number')) return dedupe(l);
+  const used = new Set<any>(l.map((x) => x?.id).filter((v) => v != null)), out = [];
+  for (const x of l) {
+    if (!isObj(x) || x.id != null) { out.push(x); continue; }
+    let id = hashId(stable(x)), n = 1;
+    while (used.has(id)) id = `${hashId(stable(x))}-${++n}`;
+    used.add(id); out.push({ ...x, id });
+  }
+  return dedupe(out);
+}
+function dedupe(l) {
+  if (!Array.isArray(l)) return l;
+  const seen = new Map<any, any>(), out = [];
+  for (const x of l) { const k = isObj(x) ? x.id : undefined; if (k != null && seen.has(k) && same(seen.get(k), x)) continue; if (k != null && !seen.has(k)) seen.set(k, x); out.push(x); }
+  return out.length === l.length ? l : out;
+}
+/** Copie où séances, repas et exercices du programme ont tous un id (voir plus haut). Rend d tel quel s'il n'y a rien à faire. */
+export function withIds(d) {
+  if (!isObj(d)) return d;
+  const o = { ...d };
+  if (Array.isArray(d.sessions)) o.sessions = idList(d.sessions);
+  if (isObj(d.meals)) { const m = {}; for (const [k, v] of Object.entries(d.meals)) m[k] = idList(v); o.meals = m; }
+  if (Array.isArray(d.templates)) o.templates = d.templates.map((t) => (isObj(t) && Array.isArray(t.exercises) ? { ...t, exercises: idList(t.exercises) } : t));
+  return same(o, d) ? d : o;
+}
+
 /** Clé qui identifie les éléments d'une liste, ou null : la liste se traite alors d'un bloc (ex. la courbe d'objectif). */
 export function listKey(path: string, ...lists: any[][]): string | null {
   const all = lists.filter(Array.isArray).flat();
