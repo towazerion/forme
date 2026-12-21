@@ -203,8 +203,8 @@ const swatches = (on) => `<div class="cl-sw" role="radiogroup" aria-label="${tr(
 function openCreate() {
   UI.clubColor = UI.clubColor ?? Math.floor(Math.random() * AV_COLORS.length);
   $('#sheet-title').textContent = tr('Créer un club');
-  $('#sheet-body').innerHTML = `<div class="cl-lbl">${tr('Nom')}</div>
-    <input id="club-name" class="cl-field" maxlength="30" placeholder="${tr('La team du soir')}" autocomplete="off">
+  $('#sheet-body').innerHTML = `<div class="cl-lbl" id="club-name-lbl">${tr('Nom')}</div>
+    <input id="club-name" aria-labelledby="club-name-lbl" class="cl-field" maxlength="30" placeholder="${tr('La team du soir')}" autocomplete="off">
     <div class="cl-lbl">${tr('Couleur')}</div>${swatches(UI.clubColor)}
     <div class="cl-lbl">${tr('Objectif de la semaine')}</div>
     <div class="cl-auto"><b>${tr('Calculé tout seul')}</b><small>${tr('Chaque semaine, Forme additionne les séances prévues par chaque membre et fixe un objectif atteignable (environ 8 sur 10). Personne n\'a à le régler : il suit le club quand quelqu\'un arrive ou part.')}</small></div>
@@ -297,7 +297,7 @@ export const ACTIONS_CLUBS = {
   'club-join': () => {
     $('#sheet-title').textContent = tr('Rejoindre un club');
     $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:4px 0 12px">${tr('Entre le code du club (8 caractères) ou colle le lien d\'invitation.')}</p>
-      <div class="row nowrap" style="gap:8px"><input id="club-code" class="grow mono" maxlength="200" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="ABCD2345"><button class="primary" data-action="club-join-go">${tr('Rejoindre')}</button></div>`;
+      <div class="row nowrap" style="gap:8px"><input id="club-code" aria-label="${tr('Code du club')}" class="grow mono" maxlength="200" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="ABCD2345"><button class="primary" data-action="club-join-go">${tr('Rejoindre')}</button></div>`;
     showSheet(); setTimeout(() => $('#club-code')?.focus(), 250);
   },
   'club-join-go': async (el) => {

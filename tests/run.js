@@ -3448,6 +3448,11 @@ test('manifest anglais : mêmes icônes, id et raccourcis que le français, text
   expect([keep(en) === keep(fr), en.lang, /[éèàç]/.test(JSON.stringify(en))], [true, 'en', false]);
   expect(/manifest-en\.webmanifest/.test(fs.readFileSync(path.join(root, 'js/i18n.ts'), 'utf8')), true);
 });
+test('lecteur d\'écran : chaque champ de saisie sans étiquette visible a un nom (aria-label ou aria-labelledby) (v0.10.77)', () => {
+  const src = fs.readdirSync(path.join(root, 'js')).filter((f) => f.endsWith('.ts')).map((f) => fs.readFileSync(path.join(root, 'js', f), 'utf8')).join('\n');
+  const ids = ['club-name', 'club-code', 'fr-code', 'ex-q', 'ob-name', 'scan-code', 'meal-q', 'link-in'];
+  expect(ids.filter((id) => !new RegExp(`<input id="${id}" aria-label(ledby)?="`).test(src)), []);
+});
 test('dictionnaire anglais chargé à la demande (v0.10.75) : pas d\'import fixe, attendu au démarrage en anglais et avant un import Strong / Hevy', () => {
   const i18n = fs.readFileSync(path.join(root, 'js/i18n.ts'), 'utf8'), app = fs.readFileSync(path.join(root, 'js/app.ts'), 'utf8'), main = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8');
   expect([/^import .*i18n-en/m.test(i18n), /import\('\.\/i18n-en\.ts'\)/.test(i18n), /lang === 'en'\) loadEN\(\)[^;]*boot/.test(app), /await loadEN\(\)[^;]*; openImport/.test(main), T.enLoaded(), Object.keys(T.DICT_EN).length > 1000], [false, true, true, true, true, true]);

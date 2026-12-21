@@ -90,7 +90,7 @@ export function obStepHTML(step, d) {
   if (step === 'goal') return `<div class="ob-grid">${Object.entries<any>(GOALS).map(([k, g]) => obChoice('goal', k, d.goal, `<span class="ob-ic">${ic(g.icon)}</span><b>${tr(g.name)}</b>`)).join('')}</div>
     <p class="ob-note">${esc(tr(GOALS[d.goal].desc))}</p>`;
   if (step === 'you') return `<div class="ob-form">
-      <input id="ob-name" maxlength="20" placeholder="${tr('Ton prénom ou pseudo')}" value="${esc(d.name)}" autocomplete="nickname">
+      <input id="ob-name" aria-label="${tr('Ton prénom ou pseudo')}" maxlength="20" placeholder="${tr('Ton prénom ou pseudo')}" value="${esc(d.name)}" autocomplete="nickname">
       <div class="seg mini portion-mode ob-seg" role="group" aria-label="${tr('Sexe')}">${[['m', 'Homme'], ['f', 'Femme'], ['x', 'Autre']].map(([v, l]) => `<button class="${d.sex === v ? 'on' : ''}" data-action="ob-set" data-k="sex" data-v="${v}">${tr(l)}</button>`).join('')}</div>
       <div class="seg mini portion-mode ob-seg ob-units" role="group" aria-label="${tr('Unités')}">${[['m', 'kg · cm'], ['i', 'lb · ft']].map(([v, l]) => `<button class="${(BU() === 'lb') === (v === 'i') ? 'on' : ''}" data-action="ob-units" data-v="${v}">${l}</button>`).join('')}</div>
       <div class="grid3">

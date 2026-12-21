@@ -19,7 +19,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.76';
+export const APP_VERSION = '0.10.77';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -512,7 +512,7 @@ export function exListHTML(q = '') {
 export function openExPicker() {
   $('#sheet-title').textContent = tr('Ajouter un exercice');
   $('#sheet-body').innerHTML = `
-    <input id="ex-q" type="search" placeholder="${tr('Rechercher (presse, curl, dos…)')}" autocomplete="off" style="margin-top:10px">
+    <input id="ex-q" aria-label="${tr('Rechercher un exercice')}" type="search" placeholder="${tr('Rechercher (presse, curl, dos…)')}" autocomplete="off" style="margin-top:10px">
     <div id="ex-list" class="food-list tall">${exListHTML()}</div>
     <button class="block" data-action="cx-open" style="margin-top:10px">${tr('Exercice perso')}</button>
     <button class="plain block" data-action="sheet-close" style="margin-top:6px">${tr('Fermer')}</button>`;
