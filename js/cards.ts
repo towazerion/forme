@@ -2,7 +2,7 @@ import { LOC, getLang, pl, tr } from './i18n.ts';
 import { loadImg } from './cardsLazy.ts';
 import { cloudState, cloudUser } from './cloud.ts';
 import { clubLink } from './clubs.ts';
-import { $, distV, dk, DU, esc, fmtDate, fromKey, groupOf, kg, S, save } from './core.ts';
+import { $, distV, dk, DU, esc, fmtDate, fromKey, groupOf, kg, S, save, U } from './core.ts';
 import { inviteLink } from './friends.ts';
 import { AURA_SCREEN, FX, auraOf, fxOn, objOf } from './fx.ts';
 import { LV_NAMES, levelForFriends } from './level.ts';
@@ -318,7 +318,7 @@ export async function sessionContent(s) {
   const cols = auraOf(groups, true);
   const recs = s.results.filter((r) => r.record), done = s.results.filter((r) => r.outcome !== 'skip');
   const stats = [[`${min}`, 'min', tr('durée')], [`${sessionSets(s)}`, '', tr('séries')], kgOn() ? [...tonsParts(sessionVolume(s)), tr('soulevés')] : [`${done.length}`, '', tr('exercices')]];
-  const gold = recs.length ? `🏆  ${recs.length > 1 ? `${tr('{n} records', { n: recs.length })} · ` : `${tr('Record')} · `}${tr(recs[0].name)}${kgOn() && recs[0].w ? ` · ${kg(recs[0].w)} kg` : ''}` : '';
+  const gold = recs.length ? `🏆  ${recs.length > 1 ? `${tr('{n} records', { n: recs.length })} · ` : `${tr('Record')} · `}${tr(recs[0].name)}${kgOn() && recs[0].w ? ` · ${kg(recs[0].w)} ${U()}` : ''}` : '';
   return { cols, art: await glassShot(cols, objOf(groups)), eyebrow: groups.slice(0, 3).map((x) => tr(x)).join(' · ') || tr('Séance'), title: tr(s.name), date, stats, gold, chips: chipsL };
 }
 export async function challengeContent(ch) {

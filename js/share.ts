@@ -5,7 +5,7 @@ import { LV_NAMES, levelForFriends } from './level.ts';
 import { emblemSrc } from './rank.ts';
 import { bestE1rm, bestWeight } from './session.ts';
 import { BADGES, badgeDone, monthStart, periodStats, sessionRecords, sessionVolume, weekStreak } from './stats.ts';
-import { ic, showSheet } from './ui.ts';
+import { ic, showSheet, toast } from './ui.ts';
 
 /* Forme · share.ts : images à partager (séance, carte profil, bilan du mois), dessinées sur un canvas.
    Aucune donnée ne part tant que l'utilisateur ne choisit pas lui-même où partager.
@@ -87,7 +87,9 @@ export async function profileImage() {
   }
 
   const vol = all.reduce((t, s) => t + sessionVolume(s), 0), recs = all.reduce((t, s) => t + sessionRecords(s), 0);
-  tiles([[`${all.length}`, '', tr('séances')], [...tonsParts(vol), tr('soulevés')], [`${recs}`, '', tr('records')], [`${weekStreak()}`, tr('sem.'), tr('d\'affilée')]], 430, 180);
+  // v0.10.120 : charges (tonnage, meilleures charges) seulement avec « Montrer les charges », comme sur la carte de séance
+  const kgOn = S.settings.shareKg === true, nEx = new Set<any>(all.flatMap((s) => s.results.filter((r) => r.outcome !== 'skip').map((r) => r.name))).size;
+  tiles([[`${all.length}`, '', tr('séances')], kgOn ? [...tonsParts(vol), tr('soulevés')] : [`${nEx}`, '', tr('exercices')], [`${recs}`, '', tr('records')], [`${weekStreak()}`, tr('sem.'), tr('d\'affilée')]], 430, 180);
 
   // régularité : 16 semaines, une colonne par semaine
   const weeks = 16, cell = 44, gap = 10, x0 = 80 + (W - 160 - (weeks * cell + (weeks - 1) * gap)) / 2, y0 = 700;
@@ -101,7 +103,7 @@ export async function profileImage() {
     roundRect(g, x0 + w * (cell + gap), y0 + 10 + d * (cell + gap), cell, cell, 10); g.fill();
   }
   // meilleurs records
-  const best = [...new Set<any>(all.flatMap((s) => s.results.map((x) => x.name)))].map((n) => ({ n, w: bestWeight(n) })).filter((x) => x.w).sort((a, b) => b.w - a.w).slice(0, 2);
+  const best = !kgOn ? [] : [...new Set<any>(all.flatMap((s) => s.results.map((x) => x.name)))].map((n) => ({ n, w: bestWeight(n) })).filter((x) => x.w).sort((a, b) => b.w - a.w).slice(0, 2);
   let y = 1158;
   for (const b of best) {
     g.fillStyle = '#ffd60a'; g.font = F(650, 36); g.fillText(fitText(g, `★ ${tr(b.n)}`, 640), 84, y);
@@ -171,7 +173,7 @@ export async function openShareImage(title, make, file, alt, text) {
 }
 export const slug = (t) => fold(t).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 export function shareSession(id) {
-  const s = S.sessions.find((x) => x.id === id) || S.sessions[S.sessions.length - 1];
+  const s = id ? S.sessions.find((x) => x.id === id) : S.sessions[S.sessions.length - 1];   // v0.10.120 : séance introuvable : rien, pas la dernière à sa place
   if (!s) return;
   // v0.9.85 · depuis l'écran de fin, la photo déjà choisie est reprise
   const pic = UI.summary?.pic && s === S.sessions[S.sessions.length - 1] ? UI.summary.pic : '';
@@ -187,5 +189,5 @@ export async function shareSend() {
   if (!SHARE.blob) return;
   const file = new File([SHARE.blob], SHARE.name, { type: 'image/png' });
   try { await navigator.share({ files: [file], text: SHARE.text || tr('Séance terminée avec Forme 💪') }); }
-  catch (e) { /* partage annulé */ }
+  catch (e) { if (e?.name !== 'AbortError') toast(tr('Partage impossible : enregistre l\'image puis envoie-la')); }   // annulé : rien ; autre erreur : on le dit (v0.10.120)
 }
