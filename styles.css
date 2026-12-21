@@ -1798,6 +1798,9 @@ body.no-intro #view *, body.no-intro #topbar *, .page-peek *, .page-out * { anim
 .ob-chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .ob-chips.center { justify-content: center; margin-top: 10px; }
 .ob-chips .chip { min-width: 44px; justify-content: center; }
+/* v0.10.69 · séances par semaine et temps par séance : une seule rangée de puces égales (« 75 min » ne passe plus seul à la ligne à 320 px) */
+.ob-chips.fill { flex-wrap: nowrap; }
+.ob-chips.fill .chip { flex: 1 1 0; min-width: 0; padding-left: 6px; padding-right: 6px; white-space: nowrap; }
 .ob-plan { margin-top: 12px; display: grid; gap: 12px; }
 .ob-sec { padding: 12px 14px; border-radius: 20px; background: var(--fill-2); box-shadow: inset 0 0 0 1px var(--hair); }
 .ob-sec .ob-lab { margin: 0 0 8px; }
