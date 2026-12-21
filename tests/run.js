@@ -3593,6 +3593,15 @@ test('Aliments courants en anglais, recherche par le nom anglais (v0.10.44)', ()
   } finally { T.setLang('fr'); }
   expect(/Riz cuit/.test(T.mealListHTML('')), true);
 });
+test('Base d\'aliments en anglais : traduite et cherchable par le nom anglais (v0.10.65)', () => {
+  try {
+    T.setLang('en');
+    const fr = T.BASE.filter(([n]) => !(n in T.DICT_EN) && !/^(Croissant|Kebab)$/.test(n)).map((x) => x[0]);
+    expect(fr, []);
+    const html = T.mealListHTML('ground beef');
+    expect([/Ground beef 5% fat, cooked/.test(html), /data-name="Steak haché 5 % cuit"/.test(html)], [true, true]);   // affiché en anglais, enregistré en français
+  } finally { T.setLang('fr'); }
+});
 test('Bien faire : consigne selon l\'âge (v0.10.47)', () => {
   const H = T.ageNote;
   expect([H(15) === T.AGE_NOTES.young, H(17) === T.AGE_NOTES.young, H(18), H(64), H(65) === T.AGE_NOTES.senior, H(0), H(null)], [true, true, '', '', true, '', '']);

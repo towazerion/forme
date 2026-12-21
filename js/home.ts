@@ -245,8 +245,9 @@ export function mealListHTML(q = '') {
   const other = [...recOther.map(fromMeal), ...items.filter((x) => !x.s.includes(code) && !known.has(norm(x.n)))];
   // en recherche : la base d'aliments (foods.ts), une portion habituelle, réglable au gramme
   const seen = new Set<any>([...recAll.map((m) => norm(m.name)), ...items.map((x) => norm(x.n))]);
-  const base = !f ? [] : BASE.filter(([n]) => folded(n).includes(f) && !seen.has(norm(n)))
-    .sort((a, b) => (folded(a[0]).startsWith(f) ? 0 : 1) - (folded(b[0]).startsWith(f) ? 0 : 1)).slice(0, 25)
+  const starts = (n) => folded(n).startsWith(f) || (getLang() === 'en' && fold(tr(n)).startsWith(f));   // v0.10.65 : en anglais, le nom traduit compte aussi
+  const base = !f ? [] : BASE.filter(([n]) => match(n) && !seen.has(norm(n)))
+    .sort((a, b) => (starts(a[0]) ? 0 : 1) - (starts(b[0]) ? 0 : 1)).slice(0, 25)
     .map(([n, k, p, c, fat, g, u]) => ({ n, k: Math.round((k * g) / 100), p: round1((p * g) / 100), c: round1((c * g) / 100), f: round1((fat * g) / 100), g, u }));
   // puis le reste de la table Ciqual (noms officiels, 100 g proposés) : tous les mots tapés doivent y être
   const words = f.split(/\s+/).filter(Boolean);
