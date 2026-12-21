@@ -1,5 +1,6 @@
+import { LOC, pl, tr } from './i18n.ts';
 import { loadImg, openCard } from './cardsLazy.ts';
-import { $, S, U, UI, addDays, dk, esc, fold, fromKey, fromKg, kg, round1, weekStart } from './core.ts';
+import { $, S, U, UI, addDays, dec, dk, esc, fold, fromKey, fromKg, kg, round1, weekStart } from './core.ts';
 import { LV_NAMES, levelForFriends } from './level.ts';
 import { emblemSrc } from './rank.ts';
 import { bestE1rm, bestWeight } from './session.ts';
@@ -66,32 +67,32 @@ export async function shareCanvas() {
   const sign = () => {
     g.fillStyle = 'rgba(255,255,255,.9)'; g.font = F(800, 44); g.fillText('Forme', 80, H - 70);
     const fw = g.measureText('Forme').width;
-    g.fillStyle = 'rgba(255,255,255,.55)'; g.font = F(600, 30); g.fillText('· ton coach de salle', 80 + fw + 16, H - 72);
+    g.fillStyle = 'rgba(255,255,255,.55)'; g.font = F(600, 30); g.fillText(tr('· ton coach de salle'), 80 + fw + 16, H - 72);
   };
   const blob = () => new Promise<any>((res) => c.toBlob((b) => res(b), 'image/png'));
   return { W, H, g, F, head, tiles, box, sign, blob };
 }
-export const tonsParts = (kgs) => (U() === 'lb' ? [Math.round(fromKg(kgs)).toLocaleString('fr-FR'), 'lb'] : kgs >= 1000 ? [String(round1(kgs / 1000)).replace('.', ','), 't'] : [`${Math.round(kgs)}`, 'kg']);
+export const tonsParts = (kgs) => (U() === 'lb' ? [Math.round(fromKg(kgs)).toLocaleString(LOC()), 'lb'] : kgs >= 1000 ? [dec(round1(kgs / 1000)), 't'] : [`${Math.round(kgs)}`, 'kg']);
 
 /* ---------- Carte profil : rang, chiffres, régularité, meilleurs records, badges ---------- */
 export async function profileImage() {
   const { W, g, F, head, tiles, box, sign, blob } = await shareCanvas();
   const lv = levelForFriends(), all = S.sessions;   // niveau de force : seulement s'il est montré (v0.9.55)
-  head('Profil', S.settings.name || 'Mon profil', 600);
+  head(tr('Profil'), S.settings.name || tr('Mon profil'), 600);
   if (lv != null) {
     const em = await new Promise<any>((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = emblemSrc(lv); });
     if (em) g.drawImage(em, W - 372, 36, 300, 300);
     g.fillStyle = '#fff'; g.font = F(800, 40);
-    const lbl = LV_NAMES[lv]; g.fillText(lbl, W - 222 - g.measureText(lbl).width / 2, 392);
+    const lbl = tr(LV_NAMES[lv]); g.fillText(lbl, W - 222 - g.measureText(lbl).width / 2, 392);
   }
 
   const vol = all.reduce((t, s) => t + sessionVolume(s), 0), recs = all.reduce((t, s) => t + sessionRecords(s), 0);
-  tiles([[`${all.length}`, '', 'séances'], [...tonsParts(vol), 'soulevés'], [`${recs}`, '', 'records'], [`${weekStreak()}`, 'sem.', 'd\'affilée']], 430, 180);
+  tiles([[`${all.length}`, '', tr('séances')], [...tonsParts(vol), tr('soulevés')], [`${recs}`, '', tr('records')], [`${weekStreak()}`, tr('sem.'), tr('d\'affilée')]], 430, 180);
 
   // régularité : 16 semaines, une colonne par semaine
   const weeks = 16, cell = 44, gap = 10, x0 = 80 + (W - 160 - (weeks * cell + (weeks - 1) * gap)) / 2, y0 = 700;
   box(640, 7 * (cell + gap) + 70 - gap + 30);
-  g.fillStyle = 'rgba(255,255,255,.7)'; g.font = F(700, 28); g.fillText('RÉGULARITÉ · 16 SEMAINES', 120, 686);
+  g.fillStyle = 'rgba(255,255,255,.7)'; g.font = F(700, 28); g.fillText(tr('RÉGULARITÉ · 16 SEMAINES'), 120, 686);
   const today = dk(), start = addDays(weekStart(today), -7 * (weeks - 1)), days = new Set<any>(all.map((s) => s.date));
   for (let w = 0; w < weeks; w++) for (let d = 0; d < 7; d++) {
     const k = addDays(start, w * 7 + d);
@@ -103,14 +104,14 @@ export async function profileImage() {
   const best = [...new Set<any>(all.flatMap((s) => s.results.map((x) => x.name)))].map((n) => ({ n, w: bestWeight(n) })).filter((x) => x.w).sort((a, b) => b.w - a.w).slice(0, 2);
   let y = 1158;
   for (const b of best) {
-    g.fillStyle = '#ffd60a'; g.font = F(650, 36); g.fillText(fitText(g, `★ ${b.n}`, 640), 84, y);
+    g.fillStyle = '#ffd60a'; g.font = F(650, 36); g.fillText(fitText(g, `★ ${tr(b.n)}`, 640), 84, y);
     g.fillStyle = '#fff'; g.font = F(800, 38); const t = `${kg(b.w)} ${U()}`; g.fillText(t, W - 84 - g.measureText(t).width, y);
     y += 54;
   }
   // badges gagnés
   const done = BADGES.filter(badgeDone);
   if (done.length) {
-    const t = `${done.length} badge${done.length > 1 ? 's' : ''} : ${done.slice(-3).map((b) => b.name).join(', ')}`;
+    const t = tr(pl(done.length) ? '{n} badges : {x}' : '{n} badge : {x}', { n: done.length, x: done.slice(-3).map((b) => tr(b.name)).join(', ') });
     g.fillStyle = 'rgba(255,255,255,.75)'; g.font = F(600, 30);
     const bt = fitText(g, t, W - 640); g.fillText(bt, W - 84 - g.measureText(bt).width, 1280);
   }
@@ -136,17 +137,17 @@ export function monthFacts(day = dk()) {
 /** Aperçu de l'image, puis « Partager » (feuille de partage du téléphone) ou « Enregistrer ». */
 export async function openShareImage(title, make, file, alt, text) {
   $('#sheet-title').textContent = title;
-  $('#sheet-body').innerHTML = '<div class="share-wait">Préparation de l\'image…</div>';
+  $('#sheet-body').innerHTML = `<div class="share-wait">${tr('Préparation de l\'image…')}</div>`;
   showSheet();
   let blob = null;
   try { blob = await make(); } catch (e) { blob = null; }
-  if (!blob) { $('#sheet-body').innerHTML = '<p class="empty">Image impossible à créer sur cet appareil.</p>'; return; }
+  if (!blob) { $('#sheet-body').innerHTML = `<p class="empty">${tr('Image impossible à créer sur cet appareil.')}</p>`; return; }
   if (SHARE.url) URL.revokeObjectURL(SHARE.url);
   Object.assign(SHARE, { blob, url: URL.createObjectURL(blob), name: file, text });
   const canShare = !!navigator.canShare?.({ files: [new File([blob], file, { type: 'image/png' })] });
   $('#sheet-body').innerHTML = `<img class="share-preview" src="${SHARE.url}" alt="${esc(alt)}">
-    ${canShare ? `<button class="primary block with-ic" data-action="share-send">${ic('share')}Partager</button>` : ''}
-    <a class="${canShare ? 'plain' : 'primary'} block share-dl" href="${SHARE.url}" download="${file}">Enregistrer l'image</a>`;
+    ${canShare ? `<button class="primary block with-ic" data-action="share-send">${ic('share')}${tr('Partager')}</button>` : ''}
+    <a class="${canShare ? 'plain' : 'primary'} block share-dl" href="${SHARE.url}" download="${file}">${tr('Enregistrer l\'image')}</a>`;
 }
 export const slug = (t) => fold(t).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 export function shareSession(id) {
@@ -154,17 +155,17 @@ export function shareSession(id) {
   if (!s) return;
   // v0.9.85 · depuis l'écran de fin, la photo déjà choisie est reprise
   const pic = UI.summary?.pic && s === S.sessions[S.sessions.length - 1] ? UI.summary.pic : '';
-  if (pic) return loadImg(pic).then((img) => openCard('session', s, 'Partager ta séance', { photo: img }));
-  return openCard('session', s, 'Partager ta séance');
+  if (pic) return loadImg(pic).then((img) => openCard('session', s, tr('Partager ta séance'), { photo: img }));
+  return openCard('session', s, tr('Partager ta séance'));
 }
-export const shareProfile = () => openShareImage('Ta carte profil', profileImage, `forme-profil-${dk()}.png`, 'Carte profil : rang, séances, records et régularité', 'Mon profil Forme 💪');
+export const shareProfile = () => openShareImage(tr('Ta carte profil'), profileImage, `forme-profil-${dk()}.png`, tr('Carte profil : rang, séances, records et régularité'), tr('Mon profil Forme 💪'));
 export function shareMonth(day = dk()) {
-  const name = fromKey(monthStart(day)).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
-  return openCard('month', day, `Bilan de ${name}`);
+  const name = fromKey(monthStart(day)).toLocaleDateString(LOC(), { month: 'long', year: 'numeric' });
+  return openCard('month', day, tr('Bilan de {x}', { x: name }));
 }
 export async function shareSend() {
   if (!SHARE.blob) return;
   const file = new File([SHARE.blob], SHARE.name, { type: 'image/png' });
-  try { await navigator.share({ files: [file], text: SHARE.text || 'Séance terminée avec Forme 💪' }); }
+  try { await navigator.share({ files: [file], text: SHARE.text || tr('Séance terminée avec Forme 💪') }); }
   catch (e) { /* partage annulé */ }
 }
