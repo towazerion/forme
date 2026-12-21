@@ -1085,7 +1085,8 @@ export function boot() {
   oldRankBadge();
   // défis, liens (social.ts) ; amis en ligne, compte (friends.ts) ; onglet Amis (amis.ts)
   Object.assign(ACTIONS, ACTIONS_CYCLE, ACTIONS_MAMA);
-  const ONCE = new Set(['set-done', 'celeb-close', 'finish', 'meal-copy', 'day-copy', 'meal-custom', 'act-add', 'x-pick', 'portion-ok', 'sheet-ok', 'amrap-ok', 'meal-add']);
+  const CSV_MAX = 20e6, BACKUP_MAX = 100e6;   // historique CSV : 20 Mo ; sauvegarde (photos comprises, une par mois pendant des années) : 100 Mo
+  const ONCE = new Set(['set-done', 'celeb-close', 'finish', 'meal-copy', 'day-copy', 'meal-custom', 'act-add', 'x-pick', 'portion-ok', 'sheet-ok', 'amrap-ok', 'meal-add', 'finish-light']);   // v0.10.109 : finish-light aussi (double toucher)
   let lastTap = { key: '', at: 0 };
   document.addEventListener('click', (ev: Ev) => {
     const el = ev.target.closest<HTMLInputElement>('[data-action]');
@@ -1202,6 +1203,7 @@ export function boot() {
     if (t.id === 'stat-ex') { UI.statEx = t.value; render(); }
     if (t.id === 'csv-file') {   // v0.10.32 : historique Strong ou Hevy (js/importcsv.ts)
       const f = t.files[0];
+      if (f && f.size > CSV_MAX) { toast(tr('Fichier trop lourd')); t.value = ''; return; }   // v0.10.109 : un fichier énorme figeait le téléphone
       if (f) f.text().then(async (txt) => { await loadEN().catch(() => {}); openImport(txt); }).catch(() => toast(tr('Fichier invalide')));   // v0.10.75 : les noms anglais (Strong, Hevy) se reconnaissent avec le dictionnaire
       t.value = '';
       return;
@@ -1209,6 +1211,7 @@ export function boot() {
     if (t.id === 'import-file') {
       const f = t.files[0];
       if (!f) return;
+      if (f.size > BACKUP_MAX) { toast(tr('Fichier trop lourd')); t.value = ''; return; }
       f.text().then(async (txt) => {
         const d = JSON.parse(txt);
         if (!d || !Array.isArray(d.templates) || !Array.isArray(d.sessions)) throw new Error('format');

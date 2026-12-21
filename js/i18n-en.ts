@@ -2406,6 +2406,7 @@ export default {
   '{n} séance ajoutée à ton historique': '{n} workout added to your history',
   'Importer depuis Strong ou Hevy (CSV)': 'Import from Strong or Hevy (CSV)',
   'Fichier invalide': 'Invalid file',
+  'Fichier trop lourd': 'File too large',
   // Import Strong et Hevy, pluriels (v0.10.32)
   '{n} exercices reconnus': '{n} exercises recognized',
   '{n} exercice reconnu': '{n} exercise recognized',
