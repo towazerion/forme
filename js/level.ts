@@ -187,7 +187,7 @@ export function levelWarn(L = levelState()) {
   if (L.dropTo == null || mamaOn()) return '';   // enceinte ou après la naissance : pas d'incitation à soulever lourd
   const f = L.fams.filter((x) => x.drop).sort((a, b) => a.exp.localeCompare(b.exp))[0];
   if (!f) return '';
-  return `Pour garder ${LV_NAMES[L.t]}, refais ${esc(f.best)} (${esc(f.ex.toLowerCase())}) avant le ${fmtDate(f.exp, { day: 'numeric', month: 'long' })}.`;
+  return tr('Pour garder {l}, refais {b} ({e}) avant le {d}.', { l: tr(LV_NAMES[L.t]), b: esc(f.best), e: esc(tr(f.ex).toLowerCase()), d: fmtDate(f.exp, { day: 'numeric', month: 'long' }) });
 }
 export const levelName = (t) => tr(t >= 0 ? LV_NAMES[Math.min(LV_MAX, t)] : 'Pas encore de niveau');   // v0.10.13 : traduit à l'affichage
 
@@ -236,10 +236,10 @@ export function oldRankBadge() {
 }
 
 /* ---------- Écrans ---------- */
-const famRow = (f: FamState) => `<div class="lv-row">${emblem(f.t, 40)}<span class="grow"><b>${esc(f.label)}</b>
-  <small>${esc(f.ex)} · ${esc(f.best)}</small>${f.drop && !mamaOn() ? `<small class="lv-exp">compte jusqu'au ${fmtDate(f.exp, { day: 'numeric', month: 'long' })}</small>` : ''}
-  ${f.top ? '<small>Tout en haut</small>' : `<span class="bar"><i style="width:${Math.round(f.pct * 100)}%"></i></span><small>${LV_NAMES[f.t + 1]} : ${esc(f.next)}</small>`}</span>
-  <span class="lv-pill">${LV_NAMES[f.t]}</span></div>`;
+const famRow = (f: FamState) => `<div class="lv-row">${emblem(f.t, 40)}<span class="grow"><b>${esc(tr(f.label))}</b>
+  <small>${esc(tr(f.ex))} · ${esc(f.best)}</small>${f.drop && !mamaOn() ? `<small class="lv-exp">${tr('compte jusqu\'au {d}', { d: fmtDate(f.exp, { day: 'numeric', month: 'long' }) })}</small>` : ''}
+  ${f.top ? `<small>${tr('Tout en haut')}</small>` : `<span class="bar"><i style="width:${Math.round(f.pct * 100)}%"></i></span><small>${tr('{a} : {b}', { a: tr(LV_NAMES[f.t + 1]), b: esc(f.next) })}</small>`}</span>
+  <span class="lv-pill">${tr(LV_NAMES[f.t])}</span></div>`;
 
 /** Petite pastille de l'accueil. */
 export function levelChip() {
@@ -262,45 +262,45 @@ export function levelCard() {
 /** Ligne du profil. */
 export function levelRow() {
   const L = levelState();
-  const who = { none: 'visible par toi seul', friends: 'visible par tes amis', all: 'visible par tous' }[lvlShow() || 'none'];
+  const who = tr({ none: 'visible par toi seul', friends: 'visible par tes amis', all: 'visible par tous' }[lvlShow() || 'none']);
   return `<button class="me-rank small-rank" data-action="rank-open" aria-label="${tr('Voir mon niveau de force')}">${emblem(Math.max(0, L.t), 34, L.t < 0 ? 'off' : '')}
-    <span class="grow"><b class="p-rank">${levelName(L.t)}</b><span class="small muted">niveau de force · ${who}</span></span>${ic('chevR', 'chev')}</button>`;
+    <span class="grow"><b class="p-rank">${levelName(L.t)}</b><span class="small muted">${tr('niveau de force')} · ${who}</span></span>${ic('chevR', 'chev')}</button>`;
 }
 /** Choix « qui voit mon niveau », demandé une fois (aucune réponse cochée d'avance). */
 function showChoice() {
   const s = lvlShow(), opts: [string, string][] = [['none', 'Personne'], ['friends', 'Mes amis'], ...(!minor() ? [['all', 'Tout le monde'] as [string, string]] : [])];
-  return `<div class="lv-show ${s ? '' : 'ask'}"><b>${s ? 'Qui voit ton niveau' : 'Qui peut voir ton niveau ?'}</b>
-    <div class="seg lv-seg">${opts.map(([k, l]) => `<button class="${s === k ? 'on' : ''}" data-action="lvl-show" data-k="${k}" aria-pressed="${s === k}">${l}</button>`).join('')}</div>
-    <small>${s === 'all' ? 'Sur ta fiche publique et pour tes amis.' : s === 'friends' ? 'Sur ta fiche, pour tes amis.' : 'Seulement le nom du niveau, jamais ton poids ni tes charges.'}</small></div>`;
+  return `<div class="lv-show ${s ? '' : 'ask'}"><b>${tr(s ? 'Qui voit ton niveau' : 'Qui peut voir ton niveau ?')}</b>
+    <div class="seg lv-seg">${opts.map(([k, l]) => `<button class="${s === k ? 'on' : ''}" data-action="lvl-show" data-k="${k}" aria-pressed="${s === k}">${tr(l)}</button>`).join('')}</div>
+    <small>${tr(s === 'all' ? 'Sur ta fiche publique et pour tes amis.' : s === 'friends' ? 'Sur ta fiche, pour tes amis.' : 'Seulement le nom du niveau, jamais ton poids ni tes charges.')}</small></div>`;
 }
 /** Écran du niveau (remplace l'écran du rang). */
 export function levelView() {
   const L = levelState(), cur = L.t, t = Math.max(0, cur), old = +(S.settings.oldRank ?? -1);
-  const sub = cur < 0 ? (L.needWeight ? 'Note ton poids (Accueil › Pesée) : le niveau se calcule par rapport à lui.' : 'Fais une séance avec un des mouvements ci-dessous pour l\'obtenir.')
-    : cur < LV_MAX ? `${Math.round(L.pct * 100)} % vers ${LV_NAMES[cur + 1]}` : 'Le plus haut niveau';
+  const sub = cur < 0 ? tr(L.needWeight ? 'Note ton poids (Accueil › Pesée) : le niveau se calcule par rapport à lui.' : 'Fais une séance avec un des mouvements ci-dessous pour l\'obtenir.')
+    : cur < LV_MAX ? tr('{p} % vers {l}', { p: Math.round(L.pct * 100), l: tr(LV_NAMES[cur + 1]) }) : tr('Le plus haut niveau');
   return `
-  <button class="plain" data-action="rank-close" style="margin:0 0 10px 0">${ic('chevL')}Retour</button>
+  <button class="plain" data-action="rank-close" style="margin:0 0 10px 0">${ic('chevL')}${tr('Retour')}</button>
   <div class="card rank-hero tier-${t}" style="--rk:${RANK_TIERS[t].c[1]}">
-    <div class="rank-emblem"><div class="rank-spin ${cur < 0 ? 'off' : ''}" data-tier="${t}" aria-label="Emblème ${levelName(cur)} : fais-le tourner du doigt" role="img">${emblem(t, 180, cur < 0 ? 'off' : '')}</div></div>
+    <div class="rank-emblem"><div class="rank-spin ${cur < 0 ? 'off' : ''}" data-tier="${t}" aria-label="${tr('Emblème {l} : fais-le tourner du doigt', { l: levelName(cur) })}" role="img">${emblem(t, 180, cur < 0 ? 'off' : '')}</div></div>
     <div class="rank-name">${levelName(cur)}</div>
     <div class="sub">${sub}</div>
     ${cur >= 0 && cur < LV_MAX ? `<div class="bar rank-bar" style="margin:14px 0 4px"><i style="width:${Math.round(L.pct * 100)}%"></i></div>` : ''}
     ${levelWarn(L) ? `<div class="lv-note warn">${ic('clock')}<span>${levelWarn(L)}</span></div>` : ''}
-    ${L.best > cur ? `<div class="lv-best">${emblem(L.best, 26)}<span>Meilleur niveau atteint : <b>${LV_NAMES[L.best]}</b></span></div>` : ''}
+    ${L.best > cur ? `<div class="lv-best">${emblem(L.best, 26)}<span>${tr('Meilleur niveau atteint :')} <b>${tr(LV_NAMES[L.best])}</b></span></div>` : ''}
     ${showChoice()}
   </div>
   <div class="card">
-    <h2 style="margin-bottom:4px">Tes mouvements</h2>
-    <p class="small muted" style="margin:0 0 6px">Ta meilleure série de chaque famille sur les 3 derniers mois, comparée à des repères pour ton poids du moment, ton âge et ton sexe.</p>
-    ${L.fams.length ? L.fams.map(famRow).join('') : '<p class="empty">Pas encore de mouvement compté.</p>'}
-    ${FAMS.filter((F) => !L.fams.some((f) => f.k === F.k)).length ? `<p class="small muted" style="margin-top:8px">Pas encore compté : ${FAMS.filter((F) => !L.fams.some((f) => f.k === F.k)).map((F) => F.label.toLowerCase()).join(', ')}.</p>` : ''}
+    <h2 style="margin-bottom:4px">${tr('Tes mouvements')}</h2>
+    <p class="small muted" style="margin:0 0 6px">${tr('Ta meilleure série de chaque famille sur les 3 derniers mois, comparée à des repères pour ton poids du moment, ton âge et ton sexe.')}</p>
+    ${L.fams.length ? L.fams.map(famRow).join('') : `<p class="empty">${tr('Pas encore de mouvement compté.')}</p>`}
+    ${FAMS.filter((F) => !L.fams.some((f) => f.k === F.k)).length ? `<p class="small muted" style="margin-top:8px">${tr('Pas encore compté : {x}.', { x: FAMS.filter((F) => !L.fams.some((f) => f.k === F.k)).map((F) => tr(F.label).toLowerCase()).join(', ') })}</p>` : ''}
   </div>
   <div class="card">
-    <h2 style="margin-bottom:12px">Les niveaux</h2>
-    <div class="ladder">${LV_NAMES.map((x, i) => `<div class="rung ${i === cur ? 'cur' : i > cur ? 'locked' : ''}">${emblem(i, 46)}<span>${x}</span></div>`).join('')}</div>
-    <p class="small muted" style="margin-top:10px">Ton niveau est celui de la majorité de tes familles de mouvements. Il compte tes 3 derniers mois : il monte quand tu deviens plus fort, et redescend si tu ne retrouves pas ta force. Les semaines de pause ne comptent pas dans ces 3 mois. Ton meilleur niveau reste affiché.</p>
+    <h2 style="margin-bottom:12px">${tr('Les niveaux')}</h2>
+    <div class="ladder">${LV_NAMES.map((x, i) => `<div class="rung ${i === cur ? 'cur' : i > cur ? 'locked' : ''}">${emblem(i, 46)}<span>${tr(x)}</span></div>`).join('')}</div>
+    <p class="small muted" style="margin-top:10px">${tr('Ton niveau est celui de la majorité de tes familles de mouvements. Il compte tes 3 derniers mois : il monte quand tu deviens plus fort, et redescend si tu ne retrouves pas ta force. Les semaines de pause ne comptent pas dans ces 3 mois. Ton meilleur niveau reste affiché.')}</p>
   </div>
-  ${old >= 0 ? `<div class="card soft row nowrap">${emblem(old, 40)}<span class="grow"><b>Ancien rang : ${RANK_TIERS[old].name}</b><br><span class="small muted">Le rang d'avant est devenu un badge : il reste dans tes badges.</span></span></div>` : ''}`;
+  ${old >= 0 ? `<div class="card soft row nowrap">${emblem(old, 40)}<span class="grow"><b>${tr('Ancien rang : {r}', { r: tr(RANK_TIERS[old].name) })}</b><br><span class="small muted">${tr('Le rang d\'avant est devenu un badge : il reste dans tes badges.')}</span></span></div>` : ''}`;
 }
 
 /** Après une séance : le niveau a-t-il monté ? (carte du récap) */
