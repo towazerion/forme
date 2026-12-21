@@ -19,7 +19,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.125';
+export const APP_VERSION = '0.10.126';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -1030,7 +1030,10 @@ export function avg7(k) {
 export function weightStatus() {
   const k = dk();
   const plan = [...S.settings.plan].sort((a, b) => a.date.localeCompare(b.date));
-  const now = avg7(k) ?? [...S.weights].sort((a, b) => a.date.localeCompare(b.date)).pop()?.kg ?? null;
+  const lastW = [...S.weights].sort((a, b) => a.date.localeCompare(b.date)).pop();
+  const now = avg7(k) ?? lastW?.kg ?? null;
+  // v0.10.126 : sans pesée depuis plus de 2 semaines, pas de verdict (« au-dessus du plan ») tiré d'un vieux chiffre
+  const stale = avg7(k) == null && lastW ? daysBetween(lastW.date, k) : 0;
   const prev = avg7(addDays(k, -7));
   const t = targetAt(k);
   const cur = avg7(k), tPrev = targetAt(addDays(k, -7));
@@ -1040,11 +1043,12 @@ export function weightStatus() {
   const behind = dir !== 0 && d(cur, t) != null && d(cur, t) < -0.2 && d(prev, tPrev) < -0.2;
   const ahead = dir !== 0 && d(cur, t) != null && d(cur, t) > 0.8 && d(prev, tPrev) > 0.8;
   const drift = dir === 0 && cur != null && prev != null && Math.abs(cur - t) > 1.5 && Math.abs(prev - tPrev) > 1.5;
-  return { now, target: t, gap: now != null && t != null ? now - t : null, dir, behind, ahead, drift, start: plan[0], final: plan[plan.length - 1], today: S.weights.find((w) => w.date === k) };
+  return { now, stale: stale > 14 ? stale : 0, target: t, gap: now != null && t != null ? now - t : null, dir, behind, ahead, drift, start: plan[0], final: plan[plan.length - 1], today: S.weights.find((w) => w.date === k) };
 }
 /** Lecture du poids par rapport au plan : « dans les temps », « 0,8 kg de retard », « stable »… et sa couleur. */
 export function weightTxt(W) {
   if (W.gap == null) return { text: '', tone: '' };
+  if (W.stale) return { text: tr('dernière pesée il y a {n} jours', { n: W.stale }), tone: '' };   // v0.10.126
   const g = round1(W.gap);
   if (W.dir === 0) return Math.abs(g) <= 1 ? { text: tr('stable'), tone: 'good' } : { text: tr('{w} par rapport au plan', { w: `${g > 0 ? '+' : ''}${bwN(g)} ${BU()}` }), tone: 'warn' };
   // v0.9.92 · objectif atteint : on le dit, en vert (plus « plus vite que prévu » en orange)

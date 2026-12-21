@@ -3422,6 +3422,19 @@ test('en ligne (v0.10.118) : jamais public sous 18 ans, déconnexion sans reste 
   expect([/cloudQueue\('leave_challenge'/.test(cl), /\.\.\.\(PUB\.extras\?\.comments \|\| \[\]\)\]\.find/.test(fl)], [true, true]);
   T.S.settings = keep; T.S.settings.profile = prof;
 });
+test('poids (v0.10.126) : pas de verdict tiré d\'une pesée vieille de plus de 2 semaines', () => {
+  const keepW = T.S.weights, keepP = T.S.settings.plan, k = T.dk();
+  T.S.settings.plan = [{ date: T.addDays(k, -100), kg: 80 }, { date: T.addDays(k, 100), kg: 70 }];
+  T.S.weights = [{ date: T.addDays(k, -90), kg: 84 }];
+  let W = T.weightStatus();
+  expect([W.stale, T.weightTxt(W).text, T.weightTxt(W).tone], [90, 'dernière pesée il y a 90 jours', '']);
+  T.S.weights = [{ date: T.addDays(k, -10), kg: 84 }];
+  W = T.weightStatus();
+  expect([W.stale, T.weightTxt(W).text !== ''], [0, true]);
+  T.S.weights = keepW; T.S.settings.plan = keepP;
+  const src = fs.readFileSync(path.join(root, 'js/progress.ts'), 'utf8');
+  expect([/tx\.onabort = /.test(src), /typeof p\.date === 'string' \? p : \{ \.\.\.p, date: '0000-00-00' \}/.test(src)], [true, true]);
+});
 test('amis (v0.10.125) : un ami déjà lundi chez lui reste dans le classement de ma semaine', () => {
   const today = '2026-12-20';   // dimanche ici
   const theirMonday = '2026-12-21';

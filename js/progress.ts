@@ -307,6 +307,7 @@ export const PDB = {
     return new Promise<any>((res, rej) => {
       const tx = db.transaction('photos', mode); const req = fn(tx.objectStore('photos'));
       tx.oncomplete = () => res(req?.result); tx.onerror = () => rej(tx.error);
+      tx.onabort = () => rej(tx.error || new Error('abort'));   // v0.10.126 : stockage plein → la transaction est annulée sans onerror
     });
   },
   all() { return this.run('readonly', (s) => s.getAll()); },
@@ -315,7 +316,8 @@ export const PDB = {
   clear() { return this.run('readwrite', (s) => s.clear()); },
 };
 export async function loadPhotos() {
-  try { PHOTOS = ((await PDB.all()) || []).sort((a, b) => a.date.localeCompare(b.date)); } catch (e) { PHOTOS = []; }
+  // v0.10.126 : une photo sans date (sauvegarde abîmée) ne fait plus disparaître toutes les autres
+  try { PHOTOS = ((await PDB.all()) || []).filter((p) => p && typeof p.data === 'string').map((p) => (typeof p.date === 'string' ? p : { ...p, date: '0000-00-00' })).sort((a, b) => a.date.localeCompare(b.date)); } catch (e) { PHOTOS = []; }
 }
 
 /** Réduit la photo (1280 px max, JPEG) pour qu'elle prenne peu de place. */

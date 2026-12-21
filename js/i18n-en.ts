@@ -1798,6 +1798,7 @@ export default {
   'Ton coach de salle, gratuit': 'Your gym coach, free',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  'dernière pesée il y a {n} jours': 'last weigh-in {n} days ago',
   'Partage impossible : enregistre l\'image puis envoie-la': 'Sharing failed: save the image, then send it',
   'Partage indisponible pour le moment, réessaie': 'Sharing is unavailable right now, try again',
   '{n} records': '{n} records',
