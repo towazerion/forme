@@ -3562,6 +3562,12 @@ test('écran d\'accueil : un programme reçu avant la présentation est annoncé
     expect(T.inviteKey(), null);
   } finally { T.UI.pendingLink = keep; }
 });
+test('limites « petit écran » en em, pour suivre le grand texte du téléphone (v0.10.100)', () => {
+  const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8');
+  const px = [...css.matchAll(/@media \(max-width: (\d+)px\)/g)].map((m) => +m[1]).filter((v) => v < 420);
+  expect(px, []);
+  expect(/@media \(max-width: 22\.49em\) \{ \.remind-grid \{ --cols: 1; \} \}/.test(css), true);
+});
 test('courbes : phrase lue par TalkBack (titre, première et dernière valeur, dates) (v0.10.90)', () => {
   const o = { title: 'Poids', unit: 'kg', labels: ['1/12', '8/12', '15/12'], series: [{ data: [80, 80, 80] }, { data: [null, 79.44, 78.96] }] };
   expect(T.chartLabel(o), 'Poids\u00a0: 79,4\u00a0kg le 8/12, 79\u00a0kg le 15/12');
