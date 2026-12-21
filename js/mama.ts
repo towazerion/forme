@@ -447,6 +447,12 @@ export function mamaEnter(mode) {
 /** Passer en grossesse ou en post-partum depuis l'accueil ou la fiche « Mon cycle », puis demander la date. */
 export function mamaSwitch(mode, { born = false } = {}) {
   const c = cyc();
+  // v0.10.113 · nouvelle grossesse ou nouveau bébé : rien de la précédente ne reste (terme dépassé, feu vert, césarienne,
+  // 1re séance à 70 % déjà faite, poids d'avant)
+  if (c.mode !== mode) {
+    if (mode === 'preg' && c.preg?.due && c.preg.due < dk()) c.preg = {};
+    if (mode === 'post' && c.post?.birth && (born || daysBetween(c.post.birth, dk()) > 280)) c.post = {};
+  }
   c.on = true; c.asked = true; c.mode = mode;
   mamaEnter(mode);
   if (mode === 'post' && born) postOf().birth = dk();

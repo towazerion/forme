@@ -1,6 +1,7 @@
 import { tr } from './i18n.ts';
 import { $, CATALOG, JOINT, S, SWAP_RESET, UI, addDays, bodySvg, capacityOf, catalogOf, daysBetween, dk, equipSet, esc, exerciseSetup, fmtDate, fold, groupOf, lvOf, norm, save } from './core.ts';
 import { cueOf, profileOf } from './plan.ts';
+import { mamaFlag } from './mama.ts';
 import { pauseSet } from './rank.ts';
 import { render } from './render.ts';
 import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
@@ -86,7 +87,7 @@ export function careSwap(name, taken, zones = careZones()) {
   const known = (n) => !!exerciseSetup(n).w;
   // v0.9.70 : un remplaçant à la portée (niveau, âge) : jamais plus dur que ce que le profil permet
   const { cap, gentle } = capacityOf(profileOf());
-  const list = CATALOG[g].filter((c) => ok.includes(c[5]) && !taken.has(norm(c[0])) && norm(c[0]) !== norm(name) && lvOf(c) <= cap && !(gentle && JOINT.has(c[0])))
+  const list = CATALOG[g].filter((c) => ok.includes(c[5]) && !taken.has(norm(c[0])) && norm(c[0]) !== norm(name) && lvOf(c) <= cap && !(gentle && JOINT.has(c[0])) && !mamaFlag(c[0]))   // v0.10.113 : jamais un exercice que la grossesse ou le post-partum écarte (sur le dos, abdos, sauts)
     .map((c) => ({ n: c[0], l: careLoad(c[0], zones).l, same: c[6] === P }))
     .filter((c) => c.l < 2)
     .sort((a, b) => a.l - b.l || +b.same - +a.same || +known(b.n) - +known(a.n));
@@ -106,7 +107,7 @@ export function careAdjust(items, zones = careZones()) {
     if (!alt) { changes.push({ from: it.name, to: null }); continue; }
     taken.add(norm(alt));
     const st = exerciseSetup(alt), cz = careLoad(alt, zones).hit;
-    out.push({ ...it, name: alt, w: st.w, reps: st.reps, min: st.min, max: st.max, inc: st.inc, fails: st.fails, bw: !!st.bw, note: cueOf(alt), orig: it.name,
+    out.push({ ...it, name: alt, w: st.w, reps: st.reps, min: st.min, max: st.max, inc: st.inc, fails: st.fails, bw: !!st.bw, note: cueOf(alt), orig: it.orig || it.name,   // v0.10.113 : déjà remplacé pour la grossesse : l'exercice du programme reste la référence
       ...SWAP_RESET, ...(cz.length ? { cz } : {}) });
     changes.push({ from: it.name, to: alt });
   }

@@ -1690,6 +1690,21 @@ test('anciennes données sans cycle : lues sans erreur, suivi coupé', () => {
 console.log('\nGrossesse et après l\'accouchement');
 const pregAt = (sa, extra = {}) => { T.S.cycle = { on: true, mode: 'preg', periods: [], log: {}, preg: { due: T.addDays(T.dk(), 280 - sa * 7), ...extra } }; };
 const postAt = (wk, extra = {}) => { T.S.cycle = { on: true, mode: 'post', periods: [], log: {}, post: { birth: day(wk * 7), ...extra } }; };
+test('grossesse + zone ménagée, nouvelle grossesse (v0.10.113)', () => {
+  // le remplaçant d'une blessure ne peut pas être un exercice que la grossesse écarte
+  pregAt(20);
+  const sw = T.careSwap('Pompes', new Set(), [{ z: 'wrist' }]);
+  expect([!!T.mamaFlag('Écarté haltères'), sw == null || !T.mamaFlag(sw)], [true, true], 'remplaçant ' + sw + ' :');
+  const out = T.careAdjust([{ name: 'Écarté haltères', orig: 'Développé couché', sets: 3, reps: 10, w: 8 }], [{ z: 'shoulder' }]).items;
+  expect(out.every((x) => !x.orig || x.orig === 'Développé couché'), true, 'orig gardé :');
+  // nouvelle grossesse : l'ancien terme dépassé et son feu vert ne restent pas
+  T.S.cycle = { on: true, mode: 'normal', periods: [], log: {}, preg: { due: day(400), ok: true }, post: { birth: day(300), ok: true, reset: true, csec: true } };
+  T.mamaSwitch('preg');
+  expect([T.S.cycle.preg.due, T.S.cycle.preg.ok], [undefined, undefined]);
+  T.mamaSwitch('post', { born: true });
+  expect([T.S.cycle.post.ok, T.S.cycle.post.reset, T.S.cycle.post.csec, T.S.cycle.post.birth], [undefined, undefined, undefined, T.dk()]);
+  T.closeSheet?.(); T.S.cycle = { on: false, periods: [], log: {} };
+});
 test('grossesse : semaines d\'aménorrhée et trimestres depuis le terme prévu', () => {
   pregAt(10); expect([T.pregInfo().sa, T.pregInfo().tri, T.pregInfo().left], [10, 1, 210]);
   pregAt(14); expect(T.pregInfo().tri, 2);

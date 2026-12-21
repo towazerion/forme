@@ -596,9 +596,10 @@ export const ACTIONS_CYCLE = {
   'period-past': () => {
     const v = $('#cy-past')?.value;
     if (!isDayKey(v) || v > dk()) { toast(tr('Choisis une date')); return; }
+    const hadFlow = cyc().log[v]?.flow;
     if (!periodStart(v)) { toast(tr('Déjà noté')); return; }
     const p = cyc().periods.find((x) => x.s === v);
-    if (p && v < dk()) { const next = cyc().periods.find((x) => x.s > v); p.e = addDays(v, Math.min((cyc().plen || CY.plen) - 1, next ? daysBetween(v, next.s) - 1 : 99, daysBetween(v, dk()))); delete cyc().log[v]; save(); }
+    if (p && v < dk()) { const next = cyc().periods.find((x) => x.s > v); p.e = addDays(v, Math.min((cyc().plen || CY.plen) - 1, next ? daysBetween(v, next.s) - 1 : 99, daysBetween(v, dk()))); const L = cyc().log[v]; if (L && !hadFlow) { delete L.flow; if (!Object.keys(L).length) delete cyc().log[v]; } save(); }   // v0.10.113 : symptômes et énergie du jour gardés
     openCycle(); render();
   },
   'cy-ask-yes': () => {
