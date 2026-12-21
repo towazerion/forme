@@ -1,4 +1,4 @@
-import { LOC, nf, tr } from './i18n.ts';
+import { LOC, nf, pl, tr } from './i18n.ts';
 import { WHO_MIN } from './consts.ts';
 import { bestHeartWeek } from './cardio.ts';
 import { cloudCache } from './cloud.ts';
@@ -85,24 +85,38 @@ export function openMuscle(g) {
   const exs = muscleExercises(g);
   const adv = P < lo ? 'add' : P > hi ? 'cut' : null;
   UI.mvOpen = g;
-  $('#sheet-title').textContent = g;
+  $('#sheet-title').textContent = tr(g);
   $('#sheet-body').innerHTML = `<div class="mv-sheet-head"><div class="stats three grow">
-      <div class="stat"><b>${n}</b><span>ces 7 jours</span></div><div class="stat ${P >= lo && P <= hi ? 'good' : ''}"><b>${P}</b><span>prévu / semaine</span></div><div class="stat"><b>${lo}–${hi}</b><span>conseillé</span></div></div></div>
-    <div class="section-label" style="margin:14px 0 6px">Objectif pour ce muscle</div>
-    <div class="seg mv-prio">${Object.entries(PRIO).map(([k, [l]]) => `<button class="${cur === k ? 'on' : ''}" data-action="mv-prio" data-g="${esc(g)}" data-v="${k}">${l}</button>`).join('')}</div>
-    <p class="small muted" style="margin-top:6px">${PRIO[cur][1][0].toUpperCase() + PRIO[cur][1].slice(1)} : ${lo} à ${hi} séries par semaine.</p>
-    <div class="section-label" style="margin:16px 0 4px">${adv === 'add' ? `Il manque ${lo - P} série${lo - P > 1 ? 's' : ''} par semaine` : adv === 'cut' ? `${P - hi} série${P - hi > 1 ? 's' : ''} de trop par semaine` : 'Dans ton programme'}</div>
-    ${exs.length ? exs.map(({ t, x }) => `<div class="list-item mv-ex"><span class="grow">${esc(tr(x.name))}<br><span class="small muted">${esc(tr(t.name))} · ${x.sets} série${x.sets > 1 ? 's' : ''}</span></span>
-      <button class="icon" data-action="mv-set" data-id="${x.id}" data-d="-1" ${x.sets <= 1 ? 'disabled' : ''} aria-label="Une série de moins">${ic('minus')}</button>
-      <button class="icon ${adv === 'add' ? 'tinted' : ''}" data-action="mv-set" data-id="${x.id}" data-d="1" ${x.sets >= 8 ? 'disabled' : ''} aria-label="Une série de plus">${ic('plus')}</button></div>`).join('')
-      : '<p class="small muted">Aucun exercice pour ce muscle dans ta rotation : ajoutes-en un dans Profil › Mon programme.</p>'}
-    ${exs.length ? `<p class="small muted" style="margin-top:8px">${adv === 'add' ? 'Ajoute une série à un exercice : le prévu se met à jour.' : adv === 'cut' ? 'Trop de séries récupèrent mal : retires-en une ou deux.' : 'Le programme est dans la fourchette.'}</p>` : ''}
-    <button class="plain block" data-action="sheet-close" style="margin-top:8px">Fermer</button>`;
+      <div class="stat"><b>${n}</b><span>${tr('ces 7 jours')}</span></div><div class="stat ${P >= lo && P <= hi ? 'good' : ''}"><b>${P}</b><span>${tr('prévu / semaine')}</span></div><div class="stat"><b>${lo}–${hi}</b><span>${tr('conseillé')}</span></div></div></div>
+    <div class="section-label" style="margin:14px 0 6px">${tr('Objectif pour ce muscle')}</div>
+    <div class="seg mv-prio">${Object.entries(PRIO).map(([k, [l]]) => `<button class="${cur === k ? 'on' : ''}" data-action="mv-prio" data-g="${esc(g)}" data-v="${k}">${tr(l)}</button>`).join('')}</div>
+    <p class="small muted" style="margin-top:6px">${tr('{x} : {a} à {b} séries par semaine.', { x: tr(PRIO[cur][1]).replace(/^./, (c) => c.toUpperCase()), a: lo, b: hi })}</p>
+    <div class="section-label" style="margin:16px 0 4px">${adv === 'add' ? tr(pl(lo - P) ? 'Il manque {n} séries par semaine' : 'Il manque {n} série par semaine', { n: lo - P }) : adv === 'cut' ? tr(pl(P - hi) ? '{n} séries de trop par semaine' : '{n} série de trop par semaine', { n: P - hi }) : tr('Dans ton programme')}</div>
+    ${exs.length ? exs.map(({ t, x }) => `<div class="list-item mv-ex"><span class="grow">${esc(tr(x.name))}<br><span class="small muted">${esc(tr(t.name))} · ${tr(pl(x.sets) ? '{n} séries' : '{n} série', { n: x.sets })}</span></span>
+      <button class="icon" data-action="mv-set" data-id="${x.id}" data-d="-1" ${x.sets <= 1 ? 'disabled' : ''} aria-label="${tr('Une série de moins')}">${ic('minus')}</button>
+      <button class="icon ${adv === 'add' ? 'tinted' : ''}" data-action="mv-set" data-id="${x.id}" data-d="1" ${x.sets >= 8 ? 'disabled' : ''} aria-label="${tr('Une série de plus')}">${ic('plus')}</button></div>`).join('')
+      : `<p class="small muted">${tr('Aucun exercice pour ce muscle dans ta rotation : ajoutes-en un dans Profil › Mon programme.')}</p>`}
+    ${exs.length ? `<p class="small muted" style="margin-top:8px">${tr(adv === 'add' ? 'Ajoute une série à un exercice : le prévu se met à jour.' : adv === 'cut' ? 'Trop de séries récupèrent mal : retires-en une ou deux.' : 'Le programme est dans la fourchette.')}</p>` : ''}
+    <button class="plain block" data-action="sheet-close" style="margin-top:8px">${tr('Fermer')}</button>`;
   showSheet();
 }
+/** v0.10.42 · séries par semaine en moyenne sur span jours (7, 28 ou 84), comptées depuis la première séance si elle est plus récente. */
+export function muscleWeekly(span = 7, today = dk()) {
+  if (span <= 7) return muscleSets(addDays(today, -6), today);
+  const from = addDays(today, -(span - 1)), first = S.sessions.reduce((m, s) => (!m || s.date < m ? s.date : m), '');
+  const days = Math.max(7, Math.min(span, first ? daysBetween(first, today) + 1 : span));
+  const out = {}, raw = {};
+  for (const s of S.sessions) {
+    if (s.date < from || s.date > today) continue;
+    for (const r of s.results) if (counted(r)) for (const [k, v] of setCredit(r.name, r.sets || 0)) raw[k] = (raw[k] || 0) + v;
+  }
+  for (const k of Object.keys(raw)) out[k] = Math.round((raw[k] * 7) / days);
+  return out;
+}
+export const MV_SPANS: [number, string][] = [[7, '7 jours'], [28, '4 semaines'], [84, '12 semaines']];
 export function muscleVolumeCard() {
-  const from = addDays(dk(), -6);
-  const sets = muscleSets(from);
+  const span = [7, 28, 84].includes(UI.mvSpan) ? UI.mvSpan : 7;
+  const sets = muscleWeekly(span);
   const groups = [...new Set<any>([...programGroups(), ...Object.keys(sets)])].filter((g) => MUSCLE_RANGE[g]);
   if (!groups.length) return '';
   const max = Math.max(22, ...groups.map((g) => Math.max(sets[g] || 0, muscleRange(g)[1] + 2, S.settings.advanced ? plannedSets()[g] || 0 : 0)));
@@ -118,10 +132,11 @@ export function muscleVolumeCard() {
   };
   const low = groups.filter((g) => (sets[g] || 0) < muscleRange(g)[0]);
   return `<div class="card">
-    <div class="row between" style="margin-bottom:4px"><h2>${tr('Séries par muscle')}</h2><span class="small muted">${tr('7 derniers jours')}</span></div>
-    <p class="small muted" style="margin-bottom:10px">${tr('La zone claire est la fourchette conseillée pour progresser.')}${S.settings.advanced ? ' ' + tr('Le trait : ce que ton programme prévoit par semaine. Touche un muscle pour régler son objectif.') : ''}</p>
+    <h2 style="margin-bottom:8px">${tr('Séries par muscle')}</h2>
+    <div class="seg mini portion-mode mv-span" role="group" aria-label="${tr('Période')}">${MV_SPANS.map(([v, l]) => `<button class="${span === v ? 'on' : ''}" data-action="mv-span" data-v="${v}" aria-pressed="${span === v}">${tr(l)}</button>`).join('')}</div>
+    <p class="small muted" style="margin:8px 0 10px">${span > 7 ? `${tr('Moyenne par semaine.')} ` : ''}${tr('La zone claire est la fourchette conseillée pour progresser.')}${S.settings.advanced ? ' ' + tr('Le trait : ce que ton programme prévoit par semaine. Touche un muscle pour régler son objectif.') : ''}</p>
     ${groups.map(row).join('')}
-    ${S.sessions.length >= 3 && low.length && low.length < groups.length ? `<div class="hint with-ic" style="margin-top:12px">${ic('info', 'blue')}<span>${tr('Un peu juste cette semaine : {x}.', { x: esc(low.slice(0, 3).map((g) => tr(g)).join(', ')) })}</span></div>` : ''}
+    ${S.sessions.length >= 3 && low.length && low.length < groups.length ? `<div class="hint with-ic" style="margin-top:12px">${ic('info', 'blue')}<span>${tr(span > 7 ? 'Un peu juste en moyenne : {x}.' : 'Un peu juste cette semaine : {x}.', { x: esc(low.slice(0, 3).map((g) => tr(g)).join(', ')) })}</span></div>` : ''}
   </div>`;
 }
 

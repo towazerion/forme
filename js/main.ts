@@ -345,6 +345,7 @@ export const ACTIONS = {
   'gear-bar': (el) => { const u = U(); S.settings.gear = { ...(S.settings.gear || {}), [u]: { ...gear(), bar: +el.dataset.b } }; buzz(6); save(); render(); UI.gearI != null && S.active ? openPlates(UI.gearI) : openGear(); },
   // v0.9.42 : objectifs par muscle
   'mv-open': (el) => openMuscle(el.dataset.g),
+  'mv-span': (el) => { UI.mvSpan = +el.dataset.v; buzz(6); render(); },   // v0.10.42 · séries par muscle : 7 jours, 4 ou 12 semaines
   'mv-prio': (el) => { S.settings.musclePrio = { ...(S.settings.musclePrio || {}) }; if (el.dataset.v === 'norm') delete S.settings.musclePrio[el.dataset.g]; else S.settings.musclePrio[el.dataset.g] = el.dataset.v; buzz(8); save(); render(); openMuscle(el.dataset.g); },
   'mv-set': (el) => { const x = S.templates.flatMap((t) => t.exercises).find((e) => e.id === el.dataset.id); if (!x) return; x.sets = Math.max(1, Math.min(8, x.sets + +el.dataset.d)); buzz(8); save(); render(); openMuscle(UI.mvOpen); },   // v0.9.40 : fiche de l'exercice
   'memo-chip': (el) => { const t = $('#memo-txt') as HTMLTextAreaElement; if (!t) return; const v = t.value.trim(); t.value = `${v}${v && !/[,;]$/.test(v) ? ', ' : v ? ' ' : ''}${el.dataset.t.toLowerCase()} `; t.focus(); t.setSelectionRange(t.value.length, t.value.length); },

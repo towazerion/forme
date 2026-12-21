@@ -3543,6 +3543,19 @@ test('Allergies : sans gluten, sans lactose, sans fruits à coque (v0.10.41)', (
     expect((T.snacksCard('ok').match(/add-snack/g) || []).length >= 1, true);
   } finally { [T.S.settings.diet, T.S.settings.avoid] = was; }
 });
+test('Séries par muscle : moyenne par semaine sur 4 ou 12 semaines (v0.10.42)', () => {
+  const was = T.S.sessions;
+  try {
+    // 8 semaines d'historique, 1 séance par semaine avec 4 séries de pectoraux (Chest press)
+    T.S.sessions = [...Array(8)].map((_, i) => mkS(day(i * 7 + 1), [{ name: 'Chest press', sets: 4, reps: 10, w: 40, outcome: 'done' }]));
+    expect([T.muscleWeekly(7)['Pectoraux'], T.muscleWeekly(28)['Pectoraux'], T.muscleWeekly(84)['Pectoraux']], [4, 4, 4]);
+    // historique de 11 jours seulement : 12 séries sur 11 jours ≈ 8 par semaine (pas 12 / 12 = 1)
+    T.S.sessions = [mkS(day(1), [{ name: 'Chest press', sets: 6, reps: 10, w: 40, outcome: 'done' }]), mkS(day(10), [{ name: 'Chest press', sets: 6, reps: 10, w: 40, outcome: 'done' }])];
+    expect(T.muscleWeekly(84)['Pectoraux'], 8);
+    T.UI.mvSpan = 84; expect(/Moyenne par semaine/.test(T.muscleVolumeCard()), true);
+    T.UI.mvSpan = 7; expect(/Moyenne par semaine/.test(T.muscleVolumeCard()), false);
+  } finally { T.S.sessions = was; T.UI.mvSpan = undefined; }
+});
 test('export CSV : une ligne par série, cardio et pesées, au format français', () => {
   T.S.sessions = [mkS(day(2), [{ name: 'Squat barre', sets: 2, reps: 5, w: 82.5, outcome: 'done' }, { name: 'Curl barre EZ', sets: 3, reps: 10, w: 20, outcome: 'skip' }]),
     { id: 'c', name: 'Course; facile', date: day(1), cardio: { track: 'run' }, duration: 1800, results: [] }];

@@ -2724,6 +2724,9 @@ button.hero-feel { padding: 3px 4px; min-height: 32px; }
 .mv-ex .icon:disabled { opacity: .3; }
 .mv-sheet-head .stat b { white-space: nowrap; }
 .mv-sheet-head .stat span { white-space: nowrap; }
+/* v0.10.42 · à 320 px en anglais, les 3 cases tiennent dans la feuille : colonnes égales, légende sur deux lignes si besoin */
+.mv-sheet-head .stats.three { grid-template-columns: repeat(3, minmax(0, 1fr)); min-width: 0; }
+@media (max-width: 359px) { .mv-sheet-head .stat span { white-space: normal; } }
 
 /* v0.9.43 · unité des charges et mes disques */
 .unit-row { align-items: center; }
@@ -3019,6 +3022,8 @@ button.link { background: none; color: var(--brand); font-weight: 650; min-heigh
 /* v0.9.58 · bilan semaine / mois dans une seule carte */
 .recap-head { margin-bottom: 2px; align-items: center; }
 .recap-seg.portion-mode { flex: none; margin: 0; }
+.mv-span.portion-mode { margin: 0; }
+.mv-span.portion-mode button { padding: 6px 8px; font-size: 0.8125rem; }
 .recap-seg.portion-mode button { padding: 6px 14px; font-size: 0.8125rem; }
 .recap-sub { margin: 0 0 12px; }
 
