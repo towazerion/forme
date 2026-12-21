@@ -309,6 +309,7 @@ export default {
   'Biceps': 'Biceps',
   'Triceps': 'Triceps',
   'Arr. d\'épaule': 'Rear delts',
+  'Arrière d\'épaule': 'Rear delts',   // v0.10.60 : le nom complet du groupe manquait (fiches Oiseau, Face pull…)
   'Abdos': 'Abs',
   'Mollets': 'Calves',
   'Priorité': 'Priority',

@@ -3622,6 +3622,10 @@ test('export CSV (v0.10.9) : repas, bilan du jour, sports et mensurations', () =
   expect(rows[4], `mensuration;${day(1)};;Taille;;;;;;;;;;;82,5 cm`);
   T.S.meals = {}; T.S.activities = {}; T.S.measures = [];
 });
+test('anglais (v0.10.60) : chaque groupe musculaire du catalogue est traduit', () => {
+  const groups = [...new Set(Object.values(T.CATALOG).flat().map((c) => T.groupOf(c[0])).filter(Boolean))];
+  expect(groups.filter((g) => !T.DICT_EN[g]), []);
+});
 test('export CSV en anglais (v0.10.55) : virgules, point décimal, en-têtes et noms traduits', () => {
   T.S.sessions = [mkS(day(2), [{ name: 'Squat barre', sets: 1, reps: 5, w: 82.5, outcome: 'done' }])];
   T.S.weights = [{ date: day(1), kg: 71.4 }];
