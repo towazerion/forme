@@ -3500,6 +3500,11 @@ test('intertitres : rôle titre, niveau 2 dans un écran et 3 dans une feuille, 
   const src = fs.readdirSync(path.join(root, 'js')).filter((f) => f.endsWith('.ts')).map((f) => fs.readFileSync(path.join(root, 'js', f), 'utf8')).join('\n');
   expect(/<button[^>]*>[^<]*<div class="section-label/.test(src), false);
 });
+test('écrans plein cadre : séance, cardio, bilan et rang ont un titre principal pour TalkBack (v0.10.94)', () => {
+  const rd = (f) => fs.readFileSync(path.join(root, 'js', f), 'utf8');
+  expect([/<h1 class="sr-only">\$\{esc\(tr\(a\.name \|\| 'Séance libre'\)\)\}<\/h1>/.test(rd('session.ts')), /<h1 class="sr-only">/.test(rd('cardio.ts')),
+    /hero-title" role="heading" aria-level="1"/.test(rd('session.ts')), /<h1 class="sr-only">\$\{tr\('Mon niveau de force'\)\}<\/h1>/.test(rd('level.ts'))], [true, true, true, true]);
+});
 test('courbes : phrase lue par TalkBack (titre, première et dernière valeur, dates) (v0.10.90)', () => {
   const o = { title: 'Poids', unit: 'kg', labels: ['1/12', '8/12', '15/12'], series: [{ data: [80, 80, 80] }, { data: [null, 79.44, 78.96] }] };
   expect(T.chartLabel(o), 'Poids\u00a0: 79,4\u00a0kg le 8/12, 79\u00a0kg le 15/12');

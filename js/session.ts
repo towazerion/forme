@@ -131,6 +131,7 @@ export function sessionView() {
   const addBtn = `<button class="tinted block with-ic sx-add" data-action="sx-add">${ic('plus')}${tr('Ajouter un exercice')}</button>`;
   const empty = !a.items.length ? `<div class="card empty-hero sx-empty"><h2>${tr('Séance libre')}</h2><p class="small muted">${tr('Ajoute les exercices au fil de la séance : charges et progression sont reprises si tu les as déjà faits.')}</p></div>` : '';
   return `
+    <h1 class="sr-only">${esc(tr(a.name || 'Séance libre'))}</h1>
     <div class="row between session-head">
       <div><div class="sub">${tr('{a} / {b} exercices', { a: doneN, b: a.items.length })}</div><div class="chrono" data-since="${a.start}"></div></div>
       <button class="icon" data-action="quit" aria-label="${tr('Quitter la séance')}">${ic('x')}</button>
@@ -650,7 +651,7 @@ export function summaryView() {
       <div class="sum-glow"></div>
       <div class="sum-say">${lumi(s.records?.length || strong.length ? 'cheer' : 'happy', 54, 'bob')}<div class="sum-bubble">${say}</div></div>
       ${glassSlot('sum', 'sum-obj', 'data-spin="9"')}
-      <div class="hero-title" style="margin-top:10px">${tr('{x} terminé', { x: esc(s.name) })}</div>
+      <div class="hero-title" role="heading" aria-level="1" style="margin-top:10px">${tr('{x} terminé', { x: esc(s.name) })}</div>
       <div class="sub">${tr('prochaine séance : {x}', { x: esc(s.next || '–') })}</div>
     </div>
     <div class="card sum-stats">

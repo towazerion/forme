@@ -279,6 +279,7 @@ export function levelView() {
   const sub = cur < 0 ? tr(L.needWeight ? 'Note ton poids (Accueil › Pesée) : le niveau se calcule par rapport à lui.' : 'Fais une séance avec un des mouvements ci-dessous pour l\'obtenir.')
     : cur < LV_MAX ? tr('{p} % vers {l}', { p: Math.round(L.pct * 100), l: tr(LV_NAMES[cur + 1]) }) : tr('Le plus haut niveau');
   return `
+  <h1 class="sr-only">${tr('Mon niveau de force')}</h1>
   <button class="plain" data-action="rank-close" style="margin:0 0 10px 0">${ic('chevL')}${tr('Retour')}</button>
   <div class="card rank-hero tier-${t}" style="--rk:${RANK_TIERS[t].c[1]}">
     <div class="rank-emblem"><div class="rank-spin ${cur < 0 ? 'off' : ''}" data-tier="${t}" aria-label="${tr('Emblème {l} : fais-le tourner du doigt', { l: levelName(cur) })}" role="img">${emblem(t, 180, cur < 0 ? 'off' : '')}</div></div>
