@@ -6,7 +6,7 @@ import { $, bodySvg, daysBetween, distT, dk, DU, esc, fmtDate, kg, muscleColor, 
 import { ACTIONS_FRIENDS, agoTxt, busy, duelProposals, idleDays, nameOf, shareOn } from './friends.ts';
 import { friendLv, levelForFriends, levelForPublic, lvLabel } from './level.ts';
 import { go } from './main.ts';
-import { PUB, myPub, pubCache, pubOn, reportItem } from './public.ts';
+import { PUB, isAdult, myPub, pubCache, pubOn, reportItem } from './public.ts';
 import { emblem, rankOf } from './rank.ts';
 import { render } from './render.ts';
 import { shortGroup, startSession } from './session.ts';
@@ -24,7 +24,7 @@ import { buzz, closeSheet, ic, openChoices, showSheet, toast, unfold } from './u
 export const VIS = { a: { ic: 'users', label: 'Amis et clubs' }, f: { ic: 'user', label: 'Amis' }, m: { ic: 'lock', label: 'Moi' }, p: { ic: 'eye', label: 'Public' } };   // libellés traduits à l'affichage
 export const visOf = (e) => (['a', 'f', 'm', 'p'].includes(e?.data?.v) ? e.data.v : 'a');
 /** Visibilité des nouvelles lignes (Réglages › Compte) : amis et clubs, amis seulement, ou public (profil public, v0.9.49). */
-export const defaultVis = () => (S.settings.feedVis === 'f' ? 'f' : S.settings.feedVis === 'p' && pubOn() && myPub().pub ? 'p' : 'a');
+export const defaultVis = () => (S.settings.feedVis === 'f' ? 'f' : S.settings.feedVis === 'p' && pubOn() && myPub().pub && isAdult() ? 'p' : 'a');   // v0.10.118 : jamais public en dessous de 18 ans, même si le serveur ne le sait pas encore
 export function visChip(e) {
   const v = visOf(e), x = VIS[v];
   return `<button class="am-vis-chip" data-action="post-vis" data-id="${esc(e.data?.u || '')}" aria-label="${tr('Visible par : {x}. Changer', { x: tr(x.label) })}">${ic(x.ic)}${tr(x.label)}</button>`;
@@ -342,11 +342,13 @@ export const ACTIONS_FEEDLIFE = {
     const id = +el.dataset.id;
     if (!confirm(tr('Supprimer ce commentaire ?'))) return;
     const o = cloudState(), prev = o.cache?.comments || [];
-    o.cache.comments = prev.filter((x) => x.id !== id); cloudPut(o); render(); refreshPost();
+    o.cache.comments = prev.filter((x) => x.id !== id); cloudPut(o);
+    if (PUB.extras?.comments) PUB.extras.comments = PUB.extras.comments.filter((x) => x.id !== id);   // v0.10.118 : sous un post public aussi
+    render(); refreshPost();
     try { if (id > 0) await cloudRpc('delete_comment', { p_id: id }); } catch (e) { const o2 = cloudState(); o2.cache.comments = prev; cloudPut(o2); render(); refreshPost(); toast(cloudMsg(e)); }
   },
   'cm-report': async (el) => {
-    const id = +el.dataset.id, x = (cloudCache()?.comments || []).find((y) => y.id === id);
+    const id = +el.dataset.id, x = [...(cloudCache()?.comments || []), ...(PUB.extras?.comments || [])].find((y) => y.id === id);   // v0.10.118 : commentaires sous les posts publics (Découvrir, abonnements) aussi
     if (!x || !confirm(tr('Signaler ce commentaire à l\'équipe de Forme ? Il disparaîtra de ton fil.'))) return;
     const o = cloudState(); o.cmHidden = [...(o.cmHidden || []), id].slice(-200); cloudPut(o); render(); refreshPost();
     try { await reportItem('comment', id, null, `commentaire : ${cleanStr(x.body, 150)}`); toast(tr('Signalé, merci')); } catch (e) { toast(cloudMsg(e)); }

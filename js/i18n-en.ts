@@ -2728,6 +2728,7 @@ export default {
   'Adresse e-mail invalide.': 'Invalid email address.',
   'Code incorrect ou expiré.': 'Wrong or expired code.',
   'Ce nom n\'est pas accepté.': 'This name isn\'t allowed.',
+  'Texte refusé : trop long ou caractères non permis.': 'Text refused: too long or characters not allowed.',
   'Choisis d\'abord ton prénom.': 'Choose your first name first.',
   'Aucun profil ni club avec ce code.': 'No profile or club with this code.',
   'C\'est ton propre code.': 'That\'s your own code.',

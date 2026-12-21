@@ -75,6 +75,7 @@ export const CLOUD_MSG = {
   bad_email: 'Adresse e-mail invalide.',
   bad_code: 'Code incorrect ou expiré.',
   bad_name: 'Ce nom n\'est pas accepté.',
+  bad_data: 'Texte refusé : trop long ou caractères non permis.',
   no_profile: 'Choisis d\'abord ton prénom.',
   unknown_code: 'Aucun profil ni club avec ce code.',
   own_code: 'C\'est ton propre code.',

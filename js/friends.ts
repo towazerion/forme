@@ -11,7 +11,7 @@ import { onlineLevel } from './level.ts';
 import { renderOnboard } from './main.ts';
 import { avOf, heroHTML, monthYear, showcaseHTML, syncProfile } from './profile.ts';
 import { PDB, setPhotos } from './progress.ts';
-import { friendFollowHTML, isPubEvent, modLineHTML, myPub, pubCheer, pubForMe, pubOn, pubSettingsHTML, refreshFollowBtn, reportItem } from './public.ts';
+import { friendFollowHTML, isPubEvent, modLineHTML, myPub, pubCheer, pubForMe, pubOn, pubSettingsHTML, refreshFollowBtn, reportItem, resetPub, syncAdult } from './public.ts';
 import { PAGES, canRerender, render } from './render.ts';
 import { CH_TYPES, activeDuel, addChallenge, appUrl, chGoal, chName, chPeriodTxt, chVal, challengeState, cleanStr, isDay, myName, openShareLink, parseChallenge, parseTemplate, readLink, social } from './social.ts';
 import { BACKUP_MAX, backupNow, backupShare, backupSoon, clearBase, forgetVault, hasSecret, healthOk, healthToAsk, moTxt, phoneIsEmpty, photoSync, restoreBackup, setOnSynced, slimMeals, syncAfterSignIn, unlockVault } from './sync.ts';
@@ -59,7 +59,8 @@ export function onlineSync(force = false) {
   if (!force && Date.now() - onlineLast < 120e3) return Promise.resolve(cloudCache());
   onlineLast = Date.now();
   onlineBusy = cloudRefresh()
-    .then((c) => { syncChallenges(c); syncProfile(c?.me).then(() => { onlineLevel(c?.me); if (UI.tab === 'settings' && canRerender()) render(); }).catch(() => {}); photoSync().then((n) => { if (n && UI.tab === 'progress' && !S.active) render(); }); healthAskSoon();
+    .then((c) => { syncChallenges(c); syncAdult();   // v0.10.118 : un âge passé sous 18 ans retire aussi le profil public (Découvrir n'est alors plus ouvert pour le faire)
+      syncProfile(c?.me).then(() => { onlineLevel(c?.me); if (UI.tab === 'settings' && canRerender()) render(); }).catch(() => {}); photoSync().then((n) => { if (n && UI.tab === 'progress' && !S.active) render(); }); healthAskSoon();
       delete (PAGES as any).friends;   // v0.9.90 : la page Amis gardée en mémoire sera refaite avec le fil frais
       if (['home', 'settings', 'friends'].includes(UI.tab) && canRerender()) render(); return c; })
     .catch(() => null)
@@ -747,7 +748,7 @@ export async function signOutNow(el, wipe) {
   busy(el);
   if (S.onboarded && !(await backupNow())) { busy(el, false); toast(tr('Synchronisation impossible ({x}) : reste connecté pour ne rien perdre', { x: cloudMsg({ code: cloudState().backupErr }) })); return; }
   if (wipe) await photoSync();   // les photos d'ici sont en ligne avant de les retirer
-  await cloudSignOut();
+  await cloudSignOut(); resetPub();
   if (wipe) {
     forgetLocal(); setS(defaults()); await PDB.clear().catch(() => {}); setPhotos([]); clearBase(); UI.tab = 'home'; UI.ob = 0;
     save();

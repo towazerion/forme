@@ -70,6 +70,11 @@ export async function syncAdult() {
 
 /* ---------- Fil : Tout, Amis, Clubs, Découvrir (v0.9.86 : les abonnements entrent dans « Tout ») ---------- */
 export const PUB: any = { follow: null, discover: null, people: null, extras: { cheers: [], comments: [], names: {} }, busy: {} };
+/** v0.10.118 · déconnexion : rien du fil public ni de la modération de l'ancien compte ne reste pour le suivant. */
+export function resetPub() {
+  Object.assign(PUB, { follow: null, discover: null, people: null, extras: { cheers: [], comments: [], names: {} }, busy: {} });
+  Object.assign(MOD, { admin: null, checking: false, queue: null });
+}
 export function feedTabs(c = cloudCache()) {
   return [['all', 'Tout'], ['friends', 'Amis'], ...((c?.guilds || []).length ? [['clubs', 'Clubs']] : []), ...(pubForMe() ? [['discover', 'Découvrir']] : [])];   // libellés traduits à l'affichage
 }

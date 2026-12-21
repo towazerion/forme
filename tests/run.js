@@ -3412,6 +3412,16 @@ test('éditeur (v0.10.117) : déplacer un exercice défait l\'enchaînement touc
   expect(t.exercises[t.exercises.length - 1].ss, false);
   T.S.templates = T.S.templates.filter((x) => x !== t); T.UI.editTpl = null;
 });
+test('en ligne (v0.10.118) : jamais public sous 18 ans, déconnexion sans reste du fil public, club quitté = défi quitté', () => {
+  const keep = { ...T.S.settings }, prof = T.S.settings.profile;
+  T.S.settings.feedVis = 'p'; T.S.settings.profile = { ...(prof || {}), age: 16 };
+  expect(T.defaultVis() === 'p', false, '16 ans :');
+  T.PUB.follow = { rows: [1], at: 1 }; T.MOD.admin = true; T.resetPub();
+  expect([T.PUB.follow, T.MOD.admin], [null, null]);
+  const cl = fs.readFileSync(path.join(root, 'js/clubs.ts'), 'utf8'), fl = fs.readFileSync(path.join(root, 'js/feedlife.ts'), 'utf8');
+  expect([/cloudQueue\('leave_challenge'/.test(cl), /\.\.\.\(PUB\.extras\?\.comments \|\| \[\]\)\]\.find/.test(fl)], [true, true]);
+  T.S.settings = keep; T.S.settings.profile = prof;
+});
 test('repas (v0.10.110) : annuler une suppression ne fait rien perdre, protéines inconnues copiées, valeurs bornées', () => {
   const src = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8');
   expect([/now\.splice\(Math\.min\(i, now\.length\), 0, gone\)/.test(src), /m: m\.m, pu: m\.pu \}\)\)\);   \/\/ v0\.10\.110/.test(src),

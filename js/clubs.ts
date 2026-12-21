@@ -1,7 +1,7 @@
 import { pl, tr } from './i18n.ts';
 import { AV_COLORS, FRIEND_WEEKS, avatar, myWeeks, weeksOf } from './amis.ts';
-import { cloudCache, cloudCreateGuild, cloudGuildCode, cloudGuildColor, cloudInvitePreview, cloudJoinGuild, cloudKick, cloudLeaveGuild, cloudMsg, cloudOn, cloudPut, cloudRenameGuild, cloudReport, cloudRpc, cloudState, cloudUser } from './cloud.ts';
-import { $, addDays, daysBetween, distT, dk, esc, fmtDate, round1, S, UI, weekStart } from './core.ts';
+import { cloudCache, cloudCreateGuild, cloudGuildCode, cloudGuildColor, cloudInvitePreview, cloudJoinGuild, cloudKick, cloudLeaveGuild, cloudMsg, cloudOn, cloudPut, cloudQueue, cloudRenameGuild, cloudReport, cloudRpc, cloudState, cloudUser } from './cloud.ts';
+import { $, addDays, daysBetween, distT, dk, esc, fmtDate, round1, S, save, UI, weekStart } from './core.ts';
 import { agoTxt, busy, isFriendCode, nameOf, onlineSync, openSignIn } from './friends.ts';
 import { go } from './main.ts';
 import { countedActDays } from './rank.ts';
@@ -397,6 +397,12 @@ export const ACTIONS_CLUBS = {
   'club-leave': async (el) => {
     const g = clubOf(el.dataset.id), ms = clubMembers(g);
     if (!g || !confirm(ms.length < 2 ? tr('Quitter « {x} » ? Tu es seul : le club sera supprimé.', { x: g.name }) : g.owner === cloudUser()?.id ? tr('Quitter « {x} » ? Le membre le plus ancien deviendra créateur.', { x: g.name }) : tr('Quitter « {x} » ?', { x: g.name }))) return;
-    try { await cloudLeaveGuild(g.id); closeSheet(); UI.club = null; await onlineSync(true); render(true); toast(tr('Tu as quitté le club')); } catch (e) { toast(cloudMsg(e)); }
+    try {
+      await cloudLeaveGuild(g.id);
+      // v0.10.118 : je quitte aussi ses défis en cours (sinon mes séances y comptaient encore), et on ne m'y réinscrit pas
+      const o = social(), mineCh = o.challenges.filter((c) => c.guild === g.id);
+      for (const c of mineCh) { if (c.online) cloudQueue('leave_challenge', { p_id: c.id }, `ch:${c.id}`); o.chLeft = { ...(o.chLeft || {}), [c.id]: dk() }; }
+      if (mineCh.length) { o.challenges = o.challenges.filter((c) => c.guild !== g.id); save(); }
+      closeSheet(); UI.club = null; await onlineSync(true); render(true); toast(tr('Tu as quitté le club')); } catch (e) { toast(cloudMsg(e)); }
   },
 };
