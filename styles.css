@@ -1790,6 +1790,10 @@ body.no-intro #view *, body.no-intro #topbar *, .page-peek *, .page-out * { anim
 .ob-form { margin-top: 12px; display: grid; gap: 10px; }
 .ob-form #ob-name { margin: 0; text-align: left; font-size: 1rem; font-weight: 600; }
 .ob-seg { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0; }
+/* v0.10.63 · unités à l'inscription (2 choix) et taille en pieds + pouces */
+.ob-seg.ob-units { grid-template-columns: repeat(2, 1fr); margin: 10px 0 0; }
+.ob-ftin { display: flex; gap: 6px; }
+.ob-ftin input { flex: 1; min-width: 0; padding-left: 4px; padding-right: 4px; text-align: center; }
 .ob-lab { font-size: 0.75rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); margin: 4px 2px 0; }
 .ob-chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .ob-chips.center { justify-content: center; margin-top: 10px; }

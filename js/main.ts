@@ -6,7 +6,7 @@ import { ACTIONS_CARDS_LAZY, cardChange, openCard } from './cardsLazy.ts';
 import { ACTIONS_CARE } from './care.ts';
 import { CLOUD, CloudError, cloudMsg, cloudOn, cloudPushScores, cloudPushSummary, cloudState, cloudUser, resetOnline } from './cloud.ts';
 import { ACTIONS_CLUBS } from './clubs.ts';
-import { $, actsOf, addDays, APP_VERSION, avg7, BU, bwk, bwv, capacityOf, CATALOG, convertLoads, daysBetween, defaults, distK, dk, DU, E, equipPickHTML, esc, exerciseSetup, exListHTML, fday, fmtDate, foodStatus, forgetLocal, gear, groupOf, haveToggle, hydrate, KEY, kg, mealsOf, MODELS, muscleBadge, newExercise, nextTemplate, norm, num, nutritionAdvice, openCustomEx, openExPicker, openGear, openPlates, placeDefaults, placeOf, PLATES, PLATES_LB, platesList, RESTORED, round1, round2, S, save, saveCustomEx, setKcal, setPerWeek, setS, SWAP_RESET, tplById, U, UI, uid, variantOf, weightStatus } from './core.ts';
+import { $, actsOf, addDays, APP_VERSION, avg7, BU, bwk, bwN, bwv, capacityOf, CATALOG, convertLoads, daysBetween, defaults, distK, dk, DU, E, equipPickHTML, esc, exerciseSetup, exListHTML, fday, fmtDate, foodStatus, forgetLocal, gear, groupOf, haveToggle, hydrate, KEY, kg, mealsOf, MODELS, muscleBadge, newExercise, nextTemplate, norm, num, nutritionAdvice, openCustomEx, openExPicker, openGear, openPlates, placeDefaults, placeOf, PLATES, PLATES_LB, platesList, RESTORED, round1, round2, S, save, saveCustomEx, setKcal, setPerWeek, setS, SWAP_RESET, tplById, U, UI, uid, variantOf, weightStatus } from './core.ts';
 import { ACTIONS_CYCLE, CY, cyPeriods, cyc } from './cycle.ts';
 import { errorsBoot } from './errors.ts';
 import { ACTIONS_FEEDLIFE, findPost, refreshPost } from './feedlife.ts';
@@ -92,10 +92,11 @@ export function obStepHTML(step, d) {
   if (step === 'you') return `<div class="ob-form">
       <input id="ob-name" maxlength="20" placeholder="${tr('Ton prénom ou pseudo')}" value="${esc(d.name)}" autocomplete="nickname">
       <div class="seg mini portion-mode ob-seg" role="group" aria-label="${tr('Sexe')}">${[['m', 'Homme'], ['f', 'Femme'], ['x', 'Autre']].map(([v, l]) => `<button class="${d.sex === v ? 'on' : ''}" data-action="ob-set" data-k="sex" data-v="${v}">${tr(l)}</button>`).join('')}</div>
+      <div class="seg mini portion-mode ob-seg ob-units" role="group" aria-label="${tr('Unités')}">${[['m', 'kg · cm'], ['i', 'lb · ft']].map(([v, l]) => `<button class="${(BU() === 'lb') === (v === 'i') ? 'on' : ''}" data-action="ob-units" data-v="${v}">${l}</button>`).join('')}</div>
       <div class="grid3">
         <label class="field"><span>${tr('Âge')}</span><input id="ob-age" type="number" inputmode="numeric" min="12" max="99" placeholder="${tr('ans')}" value="${d.age ?? ''}"></label>
-        <label class="field"><span>${getLang() === 'en' ? 'Height' : 'Taille'}</span><input id="ob-height" type="number" inputmode="numeric" min="120" max="230" placeholder="cm" value="${d.height ?? ''}"></label>
-        <label class="field"><span>${tr('Poids')}</span><input id="ob-weight" type="number" inputmode="decimal" step="0.1" min="30" max="250" placeholder="kg" value="${d.weight ?? ''}"></label>
+        <label class="field"><span>${getLang() === 'en' ? 'Height' : 'Taille'}</span>${BU() === 'lb' ? (() => { const t = d.height ? Math.round(d.height / 2.54) : null; return `<div class="ob-ftin"><input id="ob-ft" type="number" inputmode="numeric" min="4" max="7" placeholder="ft" aria-label="${tr('Pieds')}" value="${t != null ? Math.floor(t / 12) : ''}"><input id="ob-in" type="number" inputmode="numeric" min="0" max="11" placeholder="in" aria-label="${tr('Pouces')}" value="${t != null ? t % 12 : ''}"></div>`; })() : `<input id="ob-height" type="number" inputmode="numeric" min="120" max="230" placeholder="cm" value="${d.height ?? ''}">`}</label>
+        <label class="field"><span>${tr('Poids')}</span><input id="ob-weight" type="number" inputmode="decimal" step="0.1" min="${Math.round(bwv(30))}" max="${Math.round(bwv(250))}" placeholder="${BU()}" value="${d.weight != null ? round1(bwv(d.weight)) : ''}"></label>
       </div>
       <p class="ob-note">${tr('Le sexe, l\'âge et la taille affinent le calcul des calories ; tu peux les laisser vides.')}</p>
       ${d.sex === 'f' ? `<div class="ob-lab">${tr('Ton cycle')}</div>
@@ -165,10 +166,10 @@ export function obStepHTML(step, d) {
       <div class="ob-tiles"><div class="ob-kcal ${n.zone}${bump ? ' bump' : ''}"><b>${n.zone === 'max' ? ic('lock') : ''}${nf(n.kcal)}</b><small>${tr('kcal / jour')}</small></div><div><b>${n.protein} g</b><small>${tr('protéines')}</small></div><div><b>${nf(n.tdee)}</b><small>${tr('dépense estimée')}</small></div></div>
       ${n.recompAsk ? recompChoiceHTML(n, 'ob-bulk') : limTxt}<p class="ob-note">${kcalWhy(n, g)}</p></div>
     ${n.recomp ? '' : `<div class="ob-sec"><div class="ob-lab">${tr('Objectif de poids')}</div>
-      <div class="ob-goal"><span class="ob-kg">${kg(w)}<small>kg</small></span><span class="ob-arrow">${ic('chevR')}</span>
-        <span class="ob-step"><button class="icon ${stuck(-0.5) ? 'at-limit' : ''}${bump === -1 ? ' bump' : ''}" data-action="ob-goalkg" data-d="-0.5" aria-label="${tr('Moins')}">${ic('minus')}</button><b>${kg(d.goalKg)}<small>kg</small></b><button class="icon ${stuck(0.5) ? 'at-limit' : ''}${bump === 1 ? ' bump' : ''}" data-action="ob-goalkg" data-d="0.5" aria-label="${tr('Plus')}">${ic('plus')}</button></span></div>
-      <div class="chips ob-chips center">${[3, 6, 9, 12].map((m) => `<button class="chip ${d.months === m ? 'on' : ''}" data-action="ob-set" data-k="months" data-v="${m}">${tr('{n} mois', { n: m })}</button>`).join('')}</div>
-      <p class="ob-note">${g.dir === 0 ? tr('Rester autour de ce poids.') : `${tr('{r} kg par mois', { r: `${rate > 0 ? '+' : ''}${kg(rate)}` })}${Math.abs(rate) > Math.abs(wg.rate) + 0.05 ? tr(g.dir < 0 ? ' : plus vite que conseillé, tu risques de perdre du muscle' : ' : plus vite que conseillé, tu prendras aussi du gras') : g.dir < 0 ? tr(' : un rythme qui préserve le muscle') : n?.recompAsk ? '' : tr(' : un rythme qui limite le gras')}. ${tr('Arrivée vers le {d}.', { d: fmtDate(end, { day: 'numeric', month: 'long' }) })} ${tr('Les calories suivent ce rythme.')}`}</p></div>`}`
+      <div class="ob-goal"><span class="ob-kg">${bwN(w)}<small>${BU()}</small></span><span class="ob-arrow">${ic('chevR')}</span>
+        <span class="ob-step"><button class="icon ${stuck(-0.5) ? 'at-limit' : ''}${bump === -1 ? ' bump' : ''}" data-action="ob-goalkg" data-d="-0.5" aria-label="${tr('Moins')}">${ic('minus')}</button><b>${bwN(d.goalKg)}<small>${BU()}</small></b><button class="icon ${stuck(0.5) ? 'at-limit' : ''}${bump === 1 ? ' bump' : ''}" data-action="ob-goalkg" data-d="0.5" aria-label="${tr('Plus')}">${ic('plus')}</button></span></div>
+      <div class="chips ob-chips center">${[3, 6, 9, 12].map((m) => `<button class="chip ${d.months === m ? 'on' : ''}" data-action="ob-set" data-k="months" data-v="${m}" aria-label="${tr('{n} mois', { n: m })}">${getLang() === 'en' ? `${m} mo` : tr('{n} mois', { n: m })}</button>`).join('')}</div>
+      <p class="ob-note">${g.dir === 0 ? tr('Rester autour de ce poids.') : `${tr('{r} {u} par mois', { r: `${rate > 0 ? '+' : ''}${bwN(rate)}`, u: BU() })}${Math.abs(rate) > Math.abs(wg.rate) + 0.05 ? tr(g.dir < 0 ? ' : plus vite que conseillé, tu risques de perdre du muscle' : ' : plus vite que conseillé, tu prendras aussi du gras') : g.dir < 0 ? tr(' : un rythme qui préserve le muscle') : n?.recompAsk ? '' : tr(' : un rythme qui limite le gras')}. ${tr('Arrivée vers le {d}.', { d: fmtDate(end, { day: 'numeric', month: 'long' }) })} ${tr('Les calories suivent ce rythme.')}`}</p></div>`}`
     : `<p class="ob-note">${tr('Sans ton poids, je garde les calories actuelles : tu pourras les régler dans Profil.')}</p>`}
   </div>`;
 }
@@ -179,7 +180,8 @@ export function obRead(d) {
   if (has('ob-period')) d.lastPeriod = has('ob-period').value;
   if (has('ob-due')) d.due = has('ob-due').value;
   if (has('ob-birth')) d.birth = has('ob-birth').value;
-  if (has('ob-age')) { d.age = v('ob-age'); d.height = v('ob-height'); d.weight = v('ob-weight'); }
+  // v0.10.63 : poids saisi dans l'unité choisie (lb ou kg), taille en pieds + pouces ou en cm ; toujours stockés en kg et en cm
+  if (has('ob-age')) { d.age = v('ob-age'); const wv = v('ob-weight'); d.weight = d.weight != null && wv === round1(bwv(d.weight)) ? d.weight : bwk(wv); d.height = has('ob-ft') ? (v('ob-ft') != null ? Math.round(((v('ob-ft') || 0) * 12 + (v('ob-in') || 0)) * 2.54) : null) : v('ob-height'); }
   if (d.age != null && (d.age < 12 || d.age > 99)) d.age = null;
   if (d.height != null && (d.height < 120 || d.height > 230)) d.height = null;
   if (d.weight != null && (d.weight < 30 || d.weight > 250)) d.weight = null;
@@ -399,6 +401,8 @@ export const ACTIONS = {
   'ob-set': (b) => { const d = UI.obP, k = b.dataset.k, v = b.dataset.v; obRead(d); d[k] = ['days', 'minutes', 'months', 'cardioLv', 'cardioDays'].includes(k) ? +v : k === 'bands' ? v === '1' : v; if (k === 'equip') d.bands = undefined; if (k !== 'months') d.goalKg = null; buzz(6); renderOnboard(true); },
   'ob-cy': (b) => { const d = UI.obP, k = b.dataset.k; obRead(d); d[k] = Math.min(k === 'plen' ? 10 : 45, Math.max(k === 'plen' ? 2 : 20, (d[k] || CY[k]) + +b.dataset.d)); buzz(6); renderOnboard(true); },
   'ob-tpl': (b) => { const d = UI.obP; d.openTpl = d.openTpl === +b.dataset.i ? null : +b.dataset.i; buzz(6); unfold(`[data-action="ob-tpl"][data-i="${b.dataset.i}"]`, () => renderOnboard(true)); },
+  // v0.10.63 · choix des unités dès l'inscription : poids du corps et distances (les charges se règlent dans Réglages, car elles se convertissent)
+  'ob-units': (b) => { const d = UI.obP; obRead(d); const imp = b.dataset.v === 'i'; S.settings.bwUnit = imp ? 'lb' : 'kg'; S.settings.distUnit = imp ? 'mi' : 'km'; save(); buzz(6); renderOnboard(true); },
   'ob-goalkg': (b) => {
     const d = UI.obP, next = round1((d.goalKg ?? d.weight) + +b.dataset.d), g = GOALS[d.goal];
     // au-delà de la butée des calories : on ne bouge pas, on le montre (chiffre et bouton qui secouent, vibration)
