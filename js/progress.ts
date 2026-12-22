@@ -66,7 +66,7 @@ export function historyCard() {
 
 export function strengthTab() {
   const prog = progressList();
-  const names = [...new Set<any>(S.sessions.flatMap((s) => s.results.filter((r) => r.w > 0).map((r) => r.name)))];   // v0.10.114 : pas les tractions assistées (charge négative : pas de force estimée)
+  const names = [...new Set<any>(S.sessions.flatMap((s) => s.results.filter((r) => r.w > 0 && r.outcome !== 'skip').map((r) => r.name)))];   // v0.10.114 : pas les tractions assistées (charge négative : pas de force estimée)
   if (!names.includes(UI.statEx)) UI.statEx = names[0] || '';
   const recs = [...new Set<any>(S.sessions.flatMap((s) => s.results.map((r) => r.name)))].map((n) => ({ name: n, w: bestWeight(n) })).filter((r) => r.w).sort((a, b) => b.w - a.w);
   const stuck = [...new Set<any>(S.templates.filter((t) => t.rotation).flatMap((t) => t.exercises.map((x) => x.name)))].filter((n) => stagnation(n));
@@ -131,6 +131,8 @@ export function weighListHTML() {
 /* ---------- Mensurations ----------
    Une fois par mois : bras, poitrine, taille, cuisse. En prise de masse, c'est ce qui dit si le poids
    gagné va dans les muscles (bras, poitrine, cuisses qui montent) ou dans le ventre (taille qui monte vite). */
+/** v0.10.149 · une vraie photo : identifiant simple et données base64 (rien d'autre ne peut entrer dans src="…" ; le type peut venir du stockage en ligne) */
+export const isPhoto = (p) => p && typeof p.id === 'string' && /^[\w-]{1,64}$/.test(p.id) && typeof p.data === 'string' && /^data:[\w/+.-]+;base64,[A-Za-z0-9+/=\s]+$/.test(p.data);
 export const MEASURES = [['arm', 'Bras', 'contracté, au plus gros'], ['chest', 'Poitrine', 'sous les aisselles, poumons vides'], ['waist', 'Taille', 'au nombril, ventre relâché'], ['thigh', 'Cuisse', 'au plus gros, debout'],
   // v0.10.39 · hanches et mollet, facultatifs comme les autres
   ['hips', 'Hanches', 'au plus large des fesses, pieds joints'], ['calf', 'Mollet', 'au plus gros, debout']];
@@ -341,12 +343,12 @@ export function photosCard() {
   const month = dk().slice(0, 7);
   const thisMonth = PHOTOS.some((p) => p.date.startsWith(month));
   const first = PHOTOS[0], last = PHOTOS[PHOTOS.length - 1];
-  const fig = (p, label) => `<button class="photo" data-action="photo-open" data-id="${p.id}"><img src="${p.data}" alt="${label}" loading="lazy"><span>${label} · ${fmtDate(p.date, { day: 'numeric', month: 'short' })}</span></button>`;
+  const fig = (p, label) => `<button class="photo" data-action="photo-open" data-id="${esc(p.id)}"><img src="${esc(p.data)}" alt="${label}" loading="lazy"><span>${label} · ${fmtDate(p.date, { day: 'numeric', month: 'short' })}</span></button>`;
   return `<div class="card">
     <div class="row between" style="margin-bottom:10px"><h2>${tr('Photos')}</h2><button class="tinted with-ic" data-action="photo-add">${ic('camera')}${tr('Ajouter')}</button></div>
     ${!thisMonth ? `<p class="small muted" style="margin-bottom:${PHOTOS.length ? 12 : 0}px">${PHOTOS.length ? tr('Pas encore de photo ce mois-ci.') : tr('Une photo par mois, même pose, même lumière : c\'est la meilleure mesure de ta transformation.') + ' ' + tr(cloudUser() ? 'Elles sont sauvegardées avec ton compte.' : 'Elles restent sur ton téléphone.')}</p>` : ''}
     ${PHOTOS.length >= 2 ? `<div class="compare">${fig(first, tr('Avant'))}${fig(last, tr('Maintenant'))}</div>` : ''}
-    ${PHOTOS.length ? `<div class="thumbs">${[...PHOTOS].reverse().map((p) => `<button class="thumb" data-action="photo-open" data-id="${p.id}"><img src="${p.data}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
+    ${PHOTOS.length ? `<div class="thumbs">${[...PHOTOS].reverse().map((p) => `<button class="thumb" data-action="photo-open" data-id="${esc(p.id)}"><img src="${esc(p.data)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
   </div>`;
 }
 

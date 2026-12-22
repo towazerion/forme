@@ -21,7 +21,7 @@ import { ACTIONS_PERIOD } from './period.ts';
 import { DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, applyPlan, buildProgram, cueOf, kcalWhy, nutritionFor, profileOf, recompChoiceHTML, setBands, setEquip, suggestWeight, tplMinutes, weightGoalFor } from './plan.ts';
 import { ACTIONS_IMPORT, openImport } from './importcsv.ts';
 import { ACTIONS_PROFILE, onAvFile, watchAvatars } from './profile.ts';
-import { PDB, PHOTOS, compressPhoto, loadPhotos, openExPeek, openExSheet, openMeasures, openSession, saveMeasures, setPhotos, switchRecap } from './progress.ts';
+import { PDB, PHOTOS, compressPhoto, isPhoto, loadPhotos, openExPeek, openExSheet, openMeasures, openSession, saveMeasures, setPhotos, switchRecap } from './progress.ts';
 import { ACTIONS_PUBLIC } from './public.ts';
 import { pauseOn, pauseSet } from './rank.ts';
 import { canRerender, countUp, render, repaintColors } from './render.ts';
@@ -1256,7 +1256,8 @@ export function boot() {
         localStorage.setItem(KEY, JSON.stringify(next));
         setS(next); save();
         // v0.10.141 : seulement de vraies images (un fichier fabriqué pouvait glisser du code dans la page)
-        const good = (photos || []).filter((p) => typeof p?.id === 'string' && /^[\w-]{1,64}$/.test(p.id) && typeof p.data === 'string' && p.data.startsWith('data:image/'));
+        // v0.10.149 : image base64 stricte (« data:image/x" onerror=… » passait) et date valide
+        const good = (photos || []).filter((p) => isPhoto(p) && typeof p.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p.date));
         if (good.length) { await PDB.clear(); for (const p of good) await PDB.put(p); await loadPhotos(); }   // v0.10.142 : sans photo lisible dans le fichier, les tiennes restent
         render(true); toast(tr('Données restaurées') + (kept ? '' : ` · ${tr('pas de place pour une copie : import non annulable')}`));
       }).catch(() => toast(tr('Fichier invalide')));

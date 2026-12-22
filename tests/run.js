@@ -3376,7 +3376,7 @@ test('amis (v0.10.112) : rien qui vienne des charges ne part (badges de tonnage,
 });
 test('graphiques de force (v0.10.114) : charge déjà dans l\'unité choisie (pas convertie deux fois), sans les exercices assistés', () => {
   const src = fs.readFileSync(path.join(root, 'js/progress.ts'), 'utf8');
-  expect([/conv: fromKg/.test(src), /filter\(\(r\) => r\.w > 0\)\.map\(\(r\) => r\.name\)/.test(src)], [false, true]);
+  expect([/conv: fromKg/.test(src), /filter\(\(r\) => r\.w > 0( && r\.outcome !== 'skip')?\)\.map\(\(r\) => r\.name\)/.test(src)], [false, true]);
   expect(/100\slb/.test(T.chartLabel({ title: 'F', unit: 'lb', labels: ['1/1'], series: [{ data: [100] }] })), true);
 });
 test('refaire son programme (v0.10.115) : poids du corps et rattrapage gardés, « prendre du poids » gardé, remplaçants à la portée', () => {
@@ -4928,7 +4928,7 @@ test('relecture 22 (v0.10.141) : remplacer suit le côté par côté, enchaînem
   let crash = null; try { T.ACTIONS['t-del'](); T.ACTIONS['x-up']({ dataset: { i: 1 } }); T.ACTIONS['x-down']({ dataset: { i: 0 } }); } catch (e) { crash = e.message; }
   T.UI.editTpl = keep;
   const src = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8');
-  expect([it.uni, it.warmDone, ss, crash, /p\.data\.startsWith\('data:image\/'\)\);\s*if \(good\.length\) \{ await PDB\.clear\(\); for \(const p of good\) await PDB\.put\(p\); await loadPhotos\(\); \}/.test(src), /src="\$\{esc\(p\.data\)\}"/.test(src)], [false, 0, [false, false, false], null, true, true]);
+  expect([it.uni, it.warmDone, ss, crash, /(p\.data\.startsWith\('data:image\/'\)|isPhoto\(p\) && typeof p\.date === 'string' && \/\^\\d\{4\}-\\d\{2\}-\\d\{2\}\$\/\.test\(p\.date\))\);\s*if \(good\.length\) \{ await PDB\.clear\(\); for \(const p of good\) await PDB\.put\(p\); await loadPhotos\(\); \}/.test(src), /src="\$\{esc\(p\.data\)\}"/.test(src)], [false, 0, [false, false, false], null, true, true]);
 });
 
 test('relecture 23 (v0.10.142) : profil abîmé ou fabriqué ramené à des valeurs connues ; double appui de fin de présentation ignoré', () => {
@@ -5028,6 +5028,16 @@ test('cardio (v0.10.148) : allure jamais en « :60 », minute arrondie juste, jo
   T.S.settings.distUnit = u;
   const src = fs.readFileSync(path.join(root, 'js/cardio.ts'), 'utf8');
   expect([a, b, /a\.date = dk\(\); a\.start = Date\.now\(\);\n  a\.run = /.test(src)], ['3:00 /km', '6:00', true]);
+});
+
+test('Progrès (v0.10.149) : photo piégée refusée et échappée, mensurations sans NaN, graphique sans exercice passé', () => {
+  const bad = { id: 'p1', date: '2026-01-01', data: 'data:image/x" onerror="alert(1)' };
+  const ok = { id: 'p2', date: '2026-01-01', data: 'data:image/jpeg;base64,/9j/4AAQ==' };
+  const oct = { id: 'p3', date: '2026-01-01', data: 'data:application/octet-stream;base64,/9j/4AAQ==' };
+  const src = fs.readFileSync(path.join(root, 'js/progress.ts'), 'utf8');
+  const o = T.sanitize({ ...JSON.parse(JSON.stringify(T.S)), measures: [{ date: '2026-01-01', arm: '35,5', waist: 80 }] });
+  expect([T.isPhoto(bad), T.isPhoto(ok), T.isPhoto(oct), (src.match(/<img src="\$\{esc\(p\.data\)\}"/g) || []).length, JSON.stringify(o.measures), /r\.w > 0 && r\.outcome !== 'skip'/.test(src)],
+    [false, true, true, 2, '[{"date":"2026-01-01","waist":80}]', true]);
 });
 
 (async () => {

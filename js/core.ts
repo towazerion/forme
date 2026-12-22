@@ -19,7 +19,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.148';
+export const APP_VERSION = '0.10.149';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -813,7 +813,8 @@ export function sanitize(d) {
     out.cycle = { ...d.cycle, log };
   }
   if (obj(out.social)) { const so = { ...out.social }; let ch = false; for (const k of ['friends', 'challenges']) if (so[k] != null && !(Array.isArray(so[k]) && so[k].every(obj))) { so[k] = Array.isArray(so[k]) ? so[k].filter(obj) : []; ch = true; } if (ch) out.social = so; } else if (d.social != null) delete out.social;
-  if (d.measures != null) out.measures = Array.isArray(d.measures) ? d.measures.filter((m) => obj(m) && day(m.date)) : [];
+  // v0.10.149 : mensurations : seulement des nombres (« 35,5 » écrit à la main affichait NaN)
+  if (d.measures != null) out.measures = Array.isArray(d.measures) ? d.measures.filter((m) => obj(m) && day(m.date)).map((m) => Object.fromEntries(Object.entries(m).filter(([k, v]) => k === 'date' || (typeof v === 'number' && Number.isFinite(v) && v > 0)))) : [];
   if (obj(out.settings) && Array.isArray(out.settings.plan) && !out.settings.plan.every((p) => obj(p) && day(p.date) && Number.isFinite(p.kg))) out.settings = { ...out.settings, plan: out.settings.plan.filter((p) => obj(p) && day(p.date) && Number.isFinite(+p.kg)).map((p) => (typeof p.kg === 'number' ? p : { ...p, kg: +p.kg })) };
   // v0.10.128 : séance en cours sans liste d'exercices lisible → abandonnée ; un exercice illisible part seul
   if (d.active != null && !obj(d.active)) out.active = null;
