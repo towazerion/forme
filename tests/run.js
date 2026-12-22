@@ -5208,8 +5208,30 @@ test('liens et éditeur (v0.10.161) : noms « constructor »/« __proto__ » san
   expect([T.num('−5'), T.num('–2,5'), T.num('12')], [-5, -2.5, 12]);
   const mn = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8'), sh = fs.readFileSync(path.join(root, 'js/share.ts'), 'utf8');
   for (const [re, what] of [[/x\.reps = Math\.min\(x\.max, Math\.max\(x\.min, x\.reps\)\)/, 'reps visées dans la fourchette'], [/x\.inc = Math\.min\(50, Math\.max\(0\.5,/, 'palier borné'], [/Math\.max\(-500, num\(t\.value\)\)/, 'assistance bornée'],
-    [/t\.dataset\.remind === 'time' && !\/\^\\d\\d:\\d\\d\$\/\.test\(t\.value\)/, 'heure de rappel vidée'], [/'finish-light', 'share-send'\]\)/, 'double toucher sur Partager'], [/share-wait\[data-g=/, 'image de partage qui écrase une autre feuille']])
+    [/t\.dataset\.remind === 'time' && !\/\^\\d\\d:\\d\\d\$\/\.test\(t\.value\)/, 'heure de rappel vidée'], [/'finish-light', 'share-send'/, 'double toucher sur Partager'], [/share-wait\[data-g=/, 'image de partage qui écrase une autre feuille']])
     if (!re.test(mn + sh)) throw new Error(what);
+});
+
+test('nutrition (v0.10.162) : caméra arrêtée si le scanner est fermé au démarrage, petites portions en base 100 g, quantité mangée dans le CSV, résumés non reproposés', () => {
+  const nu = fs.readFileSync(path.join(root, 'js/nutrition.ts'), 'utf8'), mn = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8');
+  if (!/if \(gen !== SCAN\.gen \|\| !sh \|\| sh\.hidden \|\| sh\.classList\.contains\('closing'\)\) \{ stream\.getTracks\(\)\.forEach\(\(t\) => t\.stop\(\)\); return; \}/.test(nu)) throw new Error('caméra : arrêt si la feuille est fermée pendant le démarrage');
+  if (!/serving_quantity >= 20/.test(nu)) throw new Error('petite portion : base 100 g');
+  if (!/UI\.customDay \|\| ''\);/.test(mn) || !/'share-send', 'food'\]/.test(mn)) throw new Error('repas perso après minuit / double appui sur la note du jour');
+  const g0 = T.SCAN.gen; T.stopScan(); expect(T.SCAN.gen, g0 + 1, 'stopScan prévient une ouverture en attente');
+  const keep = T.S.meals;
+  try {
+    T.S.meals = { [day(40)]: [{ id: `sum-${day(40)}`, name: 'Journée (7 aliments)', kcal: 2400, bk: 2400, q: 1 }], [day(1)]: [{ id: 'r1', name: 'Riz', bk: 260, kcal: 390, q: 1.5, g: 200, u: 'g', m: 'g', p: 8, bp: 5 }] };
+    expect(T.recentMeals().map((m) => m.name), ['Riz']);
+    if (!/Math\.round\(\(m\.q \?\? 1\) \* m\.g\)/.test(fs.readFileSync(path.join(root, 'js/stats.ts'), 'utf8'))) throw new Error('CSV : quantité mangée attendue (300 g)');
+  } finally { T.S.meals = keep; }
+});
+
+test('rappels (v0.10.162) : lignes de l\'agenda pliées à 75 octets, rien de perdu', () => {
+  const url = 'https://exemple.org/forme/' + 'a'.repeat(120);
+  const ics = T.remindIcs({ days: [1, 3], time: '18:30', weigh: 'weekly' }, url);
+  const lines = ics.split('\r\n');
+  expect(lines.every((l) => Buffer.byteLength(l, 'utf8') <= 75), true, 'toutes les lignes ≤ 75 octets');
+  expect(ics.replace(/\r\n /g, '').includes('URL:' + url), true, 'l\'adresse se recolle entière');
 });
 
 (async () => {

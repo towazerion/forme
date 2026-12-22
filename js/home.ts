@@ -213,6 +213,7 @@ export const SLOT_CODE = { 'Petit-déj': 'P', 'Déjeuner': 'D', 'Collation': 'C'
 export function recentMeals(limit = 8) {
   const n = new Map<any, any>(), days = Object.keys(S.meals || {}).sort(), last = days[days.length - 1] || '';
   for (const d of days) for (const m of S.meals[d]) {
+    if (String(m.id).startsWith('sum-')) continue;   // v0.10.162 : « Journée (7 aliments) » (historique allégé) n'est pas un aliment à reproposer
     const k = norm(m.name), e = n.get(k) || { count: 0, score: 0, slots: new Set<any>() };
     // la quantité de la dernière fois (gramme ou portions) revient, avec ses valeurs
     Object.assign(e, { name: m.name, kcal: m.bk ?? m.kcal, p: m.bp ?? m.p, c: m.bc, f: m.bf, g: m.g, u: m.u, q: m.q, m: m.m, pu: m.pu ? 1 : undefined });   // v0.10.123 : « protéines inconnues » suit

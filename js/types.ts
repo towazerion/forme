@@ -62,6 +62,7 @@ export interface UiState {
   cmOpen?: number | null;   // ligne du fil dont les commentaires sont ouverts (js/feedlife.ts)
   invPrev?: any;   // aperçu d'une invitation reçue avant d'avoir un compte (js/friends.ts)
   portion?: any;
+  customDay?: string;
   prevFood?: any;
   rank?: any;
   restore?: any;

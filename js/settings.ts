@@ -206,12 +206,13 @@ export function remindIcs(cfg, link = '', now = new Date()) {
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Forme//Rappels//FR', 'CALSCALE:GREGORIAN',
     ...event('seance', tr('Séance Forme'), tr('Ta séance est prête : ouvre Forme.'), cfg.days, cfg.time, 60),
     ...event('pesee', tr('Pesée du matin'), tr('À jeun. Note ton poids dans Forme.'), weigh, '07:30', 5),
-    'END:VCALENDAR'].join('\r\n') + '\r\n';
+    // v0.10.162 : lignes longues pliées (norme des agendas : 75 octets au plus, suite précédée d'un espace)
+    'END:VCALENDAR'].map((l) => (l.length > 60 ? l.match(/.{1,60}/gu).join('\r\n ') : l)).join('\r\n') + '\r\n';
 }
 export function downloadReminders() {
   const cfg = remindCfg();
   if (!cfg.days.length && !cfg.weigh) { toast(tr('Choisis au moins un jour')); return; }
-  const blob = new Blob([remindIcs(cfg, appUrl())], { type: 'text/calendar' }), a = document.createElement('a');
+  const blob = new Blob([remindIcs(cfg, appUrl())], { type: 'text/calendar;charset=utf-8' }), a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = 'forme-rappels.ics'; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   toast(tr('Ouvre le fichier : ton agenda ajoute les rappels'));

@@ -163,7 +163,8 @@ export function csvExport() {
   for (const w of [...S.weights].sort((a, b) => (a.date < b.date ? -1 : 1))) rows.push([K.weigh, w.date, '', '', '', '', '', '', '', '', '', w.kg]);
   const ST = en ? { ok: 'reached', mid: 'almost', no: 'no' } : { ok: 'atteint', mid: 'presque', no: 'non' }, days = [...new Set([...Object.keys(S.meals || {}), ...Object.keys(S.food || {}), ...Object.keys(S.activities || {})])].sort();
   for (const d of days) {
-    for (const m of mealsOf(d)) rows.push([K.meal, d, '', T(m.name), '', '', '', '', '', '', '', '', m.kcal, m.p, [T(m.slot), m.g ? `${dec(m.g)} ${m.u || 'g'}` : m.q && m.q !== 1 ? `× ${dec(m.q)}` : ''].filter(Boolean).join(' · ')]);
+    for (const m of mealsOf(d)) rows.push([K.meal, d, '', T(m.name), '', '', '', '', '', '', '', '', m.kcal, m.p, [T(m.slot), // v0.10.162 : la quantité mangée (300 g de riz), pas le poids d'une portion (200 g)
+      m.g ? `${dec(Math.round((m.q ?? 1) * m.g))} ${m.u || 'g'}` : m.q && m.q !== 1 ? `× ${dec(m.q)}` : ''].filter(Boolean).join(' · ')]);
     for (const a of actsOf(d)) rows.push([K.sport, d, '', T(a.name), '', '', '', '', '', '', a.min || '', '', a.kcal, '', '']);
     const st = foodStatus(d);
     if (st || mealsOf(d).length) rows.push([K.day, d, '', en ? 'daily calories' : 'calories du jour', '', '', '', '', '', ST[st] || '', '', '', kcalOf(d), protOf(d), en ? `goal ${kcalGoalOf(d)} kcal` : `objectif ${kcalGoalOf(d)} kcal`]);

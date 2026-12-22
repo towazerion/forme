@@ -933,7 +933,7 @@ export const ACTIONS = {
     const n = $('#meal-n').value.trim(), k = num($('#meal-k').value), pIn = $('#meal-p').value.trim(), p = Math.min(500, Math.max(0, num(pIn) || 0));   // v0.10.110 : ni négatif ni démesuré   // v0.9.99 : protéines vides = inconnues, pas 0
     if (!n || $('#meal-k').value.trim() === '' || !(k >= 0) || k > 10000) { toast(tr('Indique au moins un nom et les calories')); return; }
     const g = Math.min(3000, Math.max(0, Math.round(num($('#meal-g')?.value) || 0)));
-    closeSheet(); addMeal(n, k, p, 1, { ...(g ? { g, u: 'g', m: 'q' } : {}), ...(pIn === '' ? { pu: 1 } : {}) });
+    closeSheet(); addMeal(n, k, p, 1, { ...(g ? { g, u: 'g', m: 'q' } : {}), ...(pIn === '' ? { pu: 1 } : {}) }, UI.customDay || '');
   },
   'meal-del': (el) => delMeal(fday(), el.dataset.id),   // v0.9.90 : « Annuler » pendant 5 s
   'hero-toggle': () => { S.settings.heroOpen = !S.settings.heroOpen; save(); const h = $('#hero'); h?.classList.toggle('open', S.settings.heroOpen); h?.querySelector('.fold-head')?.setAttribute('aria-expanded', S.settings.heroOpen); buzz(10); },
@@ -1126,7 +1126,7 @@ export function boot() {
   // défis, liens (social.ts) ; amis en ligne, compte (friends.ts) ; onglet Amis (amis.ts)
   Object.assign(ACTIONS, ACTIONS_CYCLE, ACTIONS_MAMA);
   const CSV_MAX = 20e6, BACKUP_MAX = 100e6;   // historique CSV : 20 Mo ; sauvegarde (photos comprises, une par mois pendant des années) : 100 Mo
-  const ONCE = new Set(['ob-end', 'ob-skip', 'set-done', 'celeb-close', 'finish', 'meal-copy', 'day-copy', 'meal-custom', 'act-add', 'x-pick', 'portion-ok', 'sheet-ok', 'amrap-ok', 'meal-add', 'finish-light', 'share-send']);   // v0.10.109 : finish-light aussi (double toucher)
+  const ONCE = new Set(['ob-end', 'ob-skip', 'set-done', 'celeb-close', 'finish', 'meal-copy', 'day-copy', 'meal-custom', 'act-add', 'x-pick', 'portion-ok', 'sheet-ok', 'amrap-ok', 'meal-add', 'finish-light', 'share-send', 'food']);   // v0.10.109 : finish-light aussi (double toucher)
   let lastTap = { key: '', at: 0 };
   document.addEventListener('click', (ev: Ev) => {
     const el = ev.target.closest<HTMLInputElement>('[data-action]');

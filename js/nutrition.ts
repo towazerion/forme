@@ -22,8 +22,9 @@ import type { Ev } from './types.ts';
    Fiabilité : image HD, mise au point continue, léger zoom, lecture limitée à la zone visée,
    code accepté seulement si sa clé de contrôle est bonne et qu'il est lu deux fois de suite.
    En secours : une photo (mise au point de l'appareil photo) ou les chiffres tapés. */
-export const SCAN = { stream: null, timer: null, last: '', det: null };
+export const SCAN = { stream: null, timer: null, last: '', det: null, gen: 0 };
 export function stopScan() {
+  SCAN.gen++;   // v0.10.162 : une ouverture encore en attente de la caméra saura qu'elle doit s'arrêter
   clearInterval(SCAN.timer); SCAN.timer = null; SCAN.last = '';
   SCAN.stream?.getTracks().forEach((t) => t.stop()); SCAN.stream = null;
 }
@@ -55,7 +56,10 @@ export function scanHit(raw, sure = false) {
   return true;
 }
 export async function openScanner() {
+  stopScan();   // v0.10.162 : double appui : le scanner précédent est arrêté
+  const gen = SCAN.gen;
   const det = await scanDetector();
+  if (gen !== SCAN.gen) return;
   const cam = !!(det && navigator.mediaDevices?.getUserMedia);
   $('#sheet-title').textContent = tr('Scanner un produit');
   $('#sheet-body').innerHTML = `
@@ -69,8 +73,12 @@ export async function openScanner() {
   $('#scan-file')?.addEventListener('change', (e: Ev) => scanPhoto(e.target.files?.[0]));
   if (!cam) return;
   try {
-    SCAN.stream = await navigator.mediaDevices.getUserMedia({ audio: false,
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: false,
       video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+    // v0.10.162 : feuille fermée (ou scanner rouvert) pendant le démarrage : la caméra s'éteint aussitôt au lieu de lire en arrière-plan
+    const sh = $('#sheet');
+    if (gen !== SCAN.gen || !sh || sh.hidden || sh.classList.contains('closing')) { stream.getTracks().forEach((t) => t.stop()); return; }
+    SCAN.stream = stream;
     const v = $('#scan-video'); if (!v) return stopScan();
     v.srcObject = SCAN.stream; await v.play();
     // mise au point continue et léger zoom si le téléphone le permet (un code-barres est petit)
@@ -82,6 +90,7 @@ export async function openScanner() {
     // on lit seulement la bande du milieu, agrandie : plus rapide et plus fiable
     const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
     let busy = false, tries = 0;
+    if (gen !== SCAN.gen) return;   // fermé pendant la mise au point : pas de lecture qui tourne pour rien
     SCAN.timer = setInterval(async () => {
       if (busy || !SCAN.stream || v.readyState < 2 || !v.videoWidth) return;
       busy = true;
@@ -127,7 +136,8 @@ export async function lookupBarcode(code) {
     if (d.status !== 1 || !pr) { scanMsg('Code {c} lu, mais produit absent d\'Open Food Facts. Ajoute-le en repas perso.', { c: code }); return; }
     if (k100 == null) { scanMsg('Produit trouvé, mais sans calories renseignées. Ajoute-le en repas perso.'); return; }
     if ($('#scan-code')?.value !== code) return;   // v0.10.146 : réponse arrivée après un autre choix ou la fermeture
-    const g = +pr.serving_quantity > 0 && +pr.serving_quantity < 1000 ? Math.round(+pr.serving_quantity) : 100;
+    // v0.10.162 : portion de moins de 20 g (1 g, 0,4 g…) : base 100 g, sinon les valeurs arrondies par portion faussaient tout (0 kcal, 250 au lieu de 270)
+    const g = +pr.serving_quantity >= 20 && +pr.serving_quantity < 1000 ? Math.round(+pr.serving_quantity) : 100;
     const name = (pr.product_name_fr || pr.product_name || pr.generic_name_fr || 'Produit').trim(), brand = (pr.brands || '').split(',')[0].trim();
     openPortion({ name: `${name}${brand && !name.toLowerCase().includes(brand.toLowerCase()) ? ` · ${brand}` : ''}`, kcal: Math.round(k100 * g / 100), p: Math.round((n.proteins_100g || 0) * g / 10) / 10,
       c: Math.round((n.carbohydrates_100g || 0) * g / 10) / 10, f: Math.round((n.fat_100g || 0) * g / 10) / 10, g, unit: 'g', mode: 'g' });
@@ -151,6 +161,7 @@ export function openMealSheet() {
 
 /** Repas perso : un nom et des calories suffisent. Le nom reprend ce qu'on vient de chercher. */
 export function openCustomMeal(name = '') {
+  UI.customDay = fday();   // v0.10.162 : le jour affiché à l'ouverture, comme la portion et l'activité (validé après minuit)
   $('#sheet-title').textContent = tr('Repas perso');
   $('#sheet-body').innerHTML = `<div class="custom-meal" style="margin-top:10px">
       <input id="meal-n" placeholder="${tr('Nom (ex. : pâtes bolognaise)')}" maxlength="40" value="${esc(name)}" aria-label="${tr('Nom du repas')}">
