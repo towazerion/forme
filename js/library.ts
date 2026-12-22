@@ -8,7 +8,7 @@
    r charge de départ, en part du poids du corps (js/plan.ts) ·
    z sollicitation par zone, 1 un peu, 2 fort : s épaule, e coude, w poignet, b bas du dos, h hanche, k genou, a cheville (js/care.ts) ·
    f repères grossesse et post-partum : B sur le dos, A abdos en flexion, J sauts, P à plat ventre, H charge lourde,
-   E équilibre, V charge sur le ventre, S balistique (js/mama.ts). */
+   E équilibre, V charge sur le ventre, S balistique, F chute (js/mama.ts). */
 
 export interface LibEx { cue: string; lv: number; j?: number; k?: number; t?: number; d?: string; h?: string; r?: number; z?: string; f?: string }
 
@@ -229,8 +229,8 @@ export const LIB: Record<string, LibEx> = {
   'Pullover poulie à la corde': { cue: 'Buste un peu penché, bras presque tendus, écarte la corde en bas.', lv: 1, z: 's2' },
   'Pullover élastique': { cue: 'Élastique accroché en hauteur, bras presque tendus, ramène les mains aux cuisses.', lv: 1, z: 's2', d: 'pullover', h: 'pullover' },
   'Tractions prise large': { cue: 'Mains nettement plus larges que les épaules, poitrine vers le haut, sans élan.', lv: 3, z: 's2e1w1', t: 1 },
-  'Tractions avec élastique': { cue: 'Élastique sous un pied ou un genou : plus il est épais, plus il t\'aide.', lv: 2, z: 's1e1w1', t: 1 },
-  'Tractions négatives': { cue: 'Monte en t\'aidant d\'une chaise, puis redescends en 4 à 5 secondes.', lv: 2, z: 's2e2w1', t: 1 },
+  'Tractions avec élastique': { cue: 'Élastique sous un pied ou un genou : plus il est épais, plus il t\'aide.', lv: 2, z: 's1e1w1', t: 1, j: 1, f: 'F' },
+  'Tractions négatives': { cue: 'Monte en t\'aidant d\'une chaise, puis redescends en 4 à 5 secondes.', lv: 2, z: 's2e2w1', t: 1, j: 1, f: 'F' },
   'Suspension (secondes)': { cue: 'Suspends-toi bras tendus, épaules légèrement engagées. Développe la poigne avant les tractions.', lv: 2, z: 's2e1w1', t: 1, d: 'hang', h: 'hang' },
   'Rowing Pendlay': { cue: 'Buste parallèle au sol, la barre repart du sol à chaque répétition.', lv: 3, z: 's1e1w1b2', f: 'H', d: 'bentrow', j: 1 },
   'Rowing à la Smith machine': { cue: 'Buste penché, dos plat, tire la barre vers le nombril.', lv: 2, z: 's1e1b2', d: 'bentrow', r: 0.35 },

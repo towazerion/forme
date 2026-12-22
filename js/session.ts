@@ -777,7 +777,7 @@ export function closeCeleb() {
   const el = $('#celebrate');
   if (!el) return;
   el.classList.add('closing');
-  setTimeout(() => { el.remove(); CELEB.shift(); if (CELEB.length) showCeleb(); else if ($('#sheet')?.hidden !== false) setModal(false); }, 320);
+  setTimeout(() => { el.remove(); CELEB.shift(); if (CELEB.length) showCeleb(); else if ($('#sheet')?.hidden !== false) ($('#flow')?.isConnected === true ? setModal(true, '#flow') : setModal(false)); }, 320);
 }
 /** Nouveau niveau de force : l'emblème change, comme l'ancienne promotion de rang. */
 export function celebrateLevel(from, to, again = false) {

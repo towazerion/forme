@@ -20,29 +20,33 @@ export function meters(a: { la: number; lo: number }, b: { la: number; lo: numbe
 /* Le GPS tremble : additionner les points bruts comptait jusqu'à 2 km par demi-heure immobile, et 24 % de trop en marchant (v0.10.213).
    Chaque point est donc lissé (filtre de Kalman, selon sa précision et l'allure du sport), et la distance ne monte que par tronçons
    plus longs que l'imprécision, à une vitesse de déplacement réelle. Simulé : moins de 1 % d'écart en courant, 2 à 4 % en moins
-   en marchant avec un signal moyen, moins de 50 m par demi-heure immobile. */
-const Q = { walk: 0.5, run: 1, bike: 2 }, ACC_MAX = 30, VMIN = 0.45;
-export interface GpsAt { la: number; lo: number; v: number; t: number; ala: number; alo: number; at: number; bad: number; rla: number; rlo: number }
+   en marchant avec un signal moyen, moins de 50 m par demi-heure immobile.
+   v0.10.218 : un feu rouge ou une pause courte sort du temps du tronçon (sinon, trop lent, il était jeté : 5 à 17 % de moins en ville). */
+const Q = { walk: 0.5, run: 1, bike: 2 }, ACC_MAX = 30, VMIN = 0.45, GAP = 3 * 3600, STEP = 4, STAY = 8, OFF_MAX = 40;
+export interface GpsAt { la: number; lo: number; v: number; t: number; ala: number; alo: number; at: number; bad: number; rla: number; rlo: number; sla: number; slo: number; sat: number; off: number }
 /** Un nouveau point : mètres à ajouter, et l'état suivant (position lissée, début du tronçon). */
 export function gpsStep(st: GpsAt | null, p: { la: number; lo: number; t: number; acc: number }, act: string): { m: number; st: GpsAt | null } {
   if (!(p.acc > 0) || p.acc > ACC_MAX || !Number.isFinite(p.la + p.lo + p.t)) return { m: 0, st };
-  const acc = Math.max(3, p.acc), fresh = { la: p.la, lo: p.lo, v: acc * acc, t: p.t, ala: p.la, alo: p.lo, at: p.t, bad: 0, rla: p.la, rlo: p.lo };
+  const acc = Math.max(3, p.acc), fresh = { la: p.la, lo: p.lo, v: acc * acc, t: p.t, ala: p.la, alo: p.lo, at: p.t, bad: 0, rla: p.la, rlo: p.lo, sla: p.la, slo: p.lo, sat: p.t, off: 0 };
   if (!st) return { m: 0, st: fresh };
   const dt = (p.t - st.t) / 1000;
   if (dt <= 0) return { m: 0, st };
+  if (dt > GAP) return { m: 0, st: fresh };   // téléphone endormi des heures : pas de ligne droite jusqu'ici
   // saut impossible à la vitesse du sport : ignoré ; s'il dure (10 points), on repart de là sans rien compter
   if (meters({ la: st.rla, lo: st.rlo }, p) > (VMAX[act] || 8) * dt + 3 * acc) return st.bad >= 9 ? { m: 0, st: fresh } : { m: 0, st: { ...st, bad: st.bad + 1 } };
   const v0 = st.v + dt * (Q[act] || 1) ** 2, k = v0 / (v0 + 2 * acc * acc);
   const n = { ...st, la: st.la + k * (p.la - st.la), lo: st.lo + k * (p.lo - st.lo), v: (1 - k) * v0, t: p.t, bad: 0, rla: p.la, rlo: p.lo };
+  // à l'arrêt : le temps passé sur place au-delà de 8 s, dans la limite de 40 s par tronçon (au-delà, c'est la position qui dérive)
+  if (meters({ la: st.sla, lo: st.slo }, n) >= STEP) { n.off = Math.min(OFF_MAX, st.off + Math.max(0, (p.t - st.sat) / 1000 - STAY)); n.sla = n.la; n.slo = n.lo; n.sat = p.t; }
   const d = meters({ la: st.ala, lo: st.alo }, n);
   if (d < Math.max(10, 1.5 * acc)) return { m: 0, st: n };
-  const ok = d / ((p.t - st.at) / 1000) >= VMIN;   // plus lent que ça : c'est la position qui dérive
-  return { m: ok ? d : 0, st: { ...n, ala: n.la, alo: n.lo, at: p.t } };
+  const ok = d / Math.max(1, (p.t - st.at) / 1000 - n.off) >= VMIN;   // plus lent que ça : c'est la position qui dérive
+  return { m: ok ? d : 0, st: { ...n, ala: n.la, alo: n.lo, at: p.t, off: 0 } };
 }
 /** Le lissage a un peu de retard : à la pause ou à la fin, le bout de chemin jusqu'au dernier point s'ajoute. */
 export function gpsRest(st: GpsAt | null) {
   if (!st) return 0;
-  const d = meters({ la: st.ala, lo: st.alo }, { la: st.rla, lo: st.rlo }), s = (st.t - st.at) / 1000;
+  const d = meters({ la: st.ala, lo: st.alo }, { la: st.rla, lo: st.rlo }), s = (st.t - st.at) / 1000 - st.off;
   return d >= 10 && (s <= 0 || d / s >= VMIN) ? d : 0;
 }
 /** src : ce qui avance (séance cardio ou sortie libre), ou null quand c'est fini · onUnit : un kilomètre ou un mile de plus. */

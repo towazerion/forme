@@ -4,7 +4,7 @@
    Les séances sont AJOUTÉES (jamais d'écrasement) ; chacune garde une étiquette « src » : réimporter le même fichier n'ajoute rien.
    Les noms d'exercices reconnus prennent le nom du catalogue Forme (records et graphiques continus) ; les autres gardent leur nom.
    Échauffements et lignes de cardio (distance ou durée sans répétitions) sont ignorés ; v0.10.133 : planche/gainage en durée gardés (secondes). */
-import { $, CATALOG, S, U, dk, fold, fromKg, keepBefore, save } from './core.ts';
+import { catalogOf, $, CATALOG, S, U, dk, fold, fromKg, keepBefore, save } from './core.ts';
 import { cloudUser } from './cloud.ts';
 import { DICT_EN, LOC, enLoaded, nf, pl, tr } from './i18n.ts';
 import { levelKeep } from './level.ts';
@@ -175,10 +175,11 @@ export function matchEx(name: string): string | null {
 }
 
 /* ---------- Lecture d'un export ---------- */
-type Row = { key: string, title: string, when: Date, dur: number, ex: string, w: number | null, reps: number | null };
+type Row = { key: string, title: string, when: Date, dur: number, ex: string, w: number | null, reps: number | null, sec?: boolean };
 export type Parsed = { app: 'strong' | 'hevy', rows: Row[], warm: number, cardio: number, unitKnown: boolean, unit: 'kg' | 'lb' };
 /** v0.10.133 · planche et gainage notés en durée (sans répétitions ni distance) : dans Forme, ces exercices « (secondes) » comptent les secondes à la place des répétitions. */
-const timedReps = (ex: string, sec, dist) => (num(sec) > 0 && !(num(dist) > 0) && / \(secondes\)$/.test(matchEx((ex || '').trim()) || '') ? Math.min(600, Math.round(num(sec))) : 0);
+const isTimed = (ex: string) => / \(secondes\)$/.test(matchEx((ex || '').trim()) || '');
+const timedReps = (ex: string, sec, dist) => (num(sec) > 0 && !(num(dist) > 0) && isTimed(ex) ? Math.min(600, Math.round(num(sec))) : 0);
 export function readExport(text: string): Parsed | null {
   const rows = parseCSV(text);
   if (rows.length < 2) return null;
@@ -189,11 +190,11 @@ export function readExport(text: string): Parsed | null {
     for (const r of rows.slice(1)) {
       const when = parseWhen(r[col('start_time')], ord); if (!when || +when > Date.now() + 864e5) continue;
       if (/warm/i.test(r[col('set_type')] || '')) { warm++; continue; }
-      const reps = (num(r[col('reps')]) > 0 ? num(r[col('reps')]) : 0) || timedReps(r[col('exercise_title')], r[col('duration_seconds')], r[col('distance_km')] ?? r[col('distance_miles')]);
+      const own = num(r[col('reps')]) > 0 ? num(r[col('reps')]) : 0, reps = own || timedReps(r[col('exercise_title')], r[col('duration_seconds')], r[col('distance_km')] ?? r[col('distance_miles')]);
       if (!reps) { cardio++; continue; }
       const end = parseWhen(r[col('end_time')], ord);
       out.push({ key: `${r[col('title')]}|${r[col('start_time')]}`, title: r[col('title')] || 'Séance', when, dur: end ? Math.max(0, Math.round((+end - +when) / 1000)) : 0,
-        ex: (r[col('exercise_title')] || '').trim(), w: num(r[wc]), reps });
+        ex: (r[col('exercise_title')] || '').trim(), w: num(r[wc]), reps, sec: !own });
     }
     return out.length ? { app: 'hevy', rows: out, warm, cardio, unitKnown: wc >= 0, unit: lbs ? 'lb' : 'kg' } : null;
   }
@@ -205,10 +206,10 @@ export function readExport(text: string): Parsed | null {
     for (const r of rows.slice(1)) {
       const when = parseWhen(r[col('date')], ord); if (!when || +when > Date.now() + 864e5) continue;
       if (/^w/i.test((r[col('set order')] || '').trim())) { warm++; continue; }
-      const reps = (num(r[col('reps')]) > 0 ? num(r[col('reps')]) : 0) || timedReps(r[col('exercise name')], r[pre('seconds')], r[pre('distance')]);
+      const own = num(r[col('reps')]) > 0 ? num(r[col('reps')]) : 0, reps = own || timedReps(r[col('exercise name')], r[pre('seconds')], r[pre('distance')]);
       if (!reps) { cardio++; continue; }
       out.push({ key: `${r[col('workout name')]}|${r[col('date')]}`, title: r[col('workout name')] || 'Séance', when, dur: parseDur(r[di]),
-        ex: (r[col('exercise name')] || '').trim(), w: num(r[wi]), reps });
+        ex: (r[col('exercise name')] || '').trim(), w: num(r[wi]), reps, sec: !own });
     }
     return out.length ? { app: 'strong', rows: out, warm, cardio, unitKnown: !!su, unit: su || U() } : null;
   }
@@ -237,7 +238,8 @@ export function toSessions(P: Parsed, unit: 'kg' | 'lb' = P.unit) {
     const byEx = new Map<string, Row[]>();
     for (const r of rs) { if (!r.ex) continue; if (!byEx.has(r.ex)) byEx.set(r.ex, []); byEx.get(r.ex).push(r); }
     const results = [...byEx].map(([ex, sets]) => {
-      const fr = matchEx(ex); (fr ? matched : kept).add(ex);
+      // v0.10.218 : noté en répétitions (sans durée), un exercice « (secondes) » garde son nom d'origine : 30 reps ne sont pas 30 s
+      const m = matchEx(ex), fr = m && isTimed(ex) && !sets.some((x) => x.sec) ? null : m; (fr ? matched : kept).add(ex);
       // v0.10.188 : une série au-delà de 500 kg (faute de frappe « 1000 » pour « 100,0 ») est écartée : sinon ce record faux ne serait jamais battu
       const ok = sets.filter((x) => !(x.w > 0 && (unit === 'lb' ? x.w * LB : x.w) > 500));
       if (!ok.length) return null;
@@ -256,6 +258,21 @@ export function toSessions(P: Parsed, unit: 'kg' | 'lb' = P.unit) {
 /** Ajoute les séances (triées par date avec celles déjà là). Jamais de suppression ni de remplacement. */
 export function addSessions(list) {
   if (!list.length) return 0;
+  // v0.10.218 : un nom gardé tel quel par un ancien import, reconnu depuis : renommé, sinon l'exercice aurait deux courbes
+  const names = new Set(list.flatMap((s) => s.results.map((r) => r.name)));
+  S.sessions = S.sessions.map((s) => {
+    if (!(s.results || []).some((r) => r.imp)) return s;
+    let ch = false;
+    const results = s.results.map((r) => {
+      const fr = r.imp && !catalogOf(r.name) ? matchEx(r.name) : null;
+      if (!fr || !names.has(fr) || / \(secondes\)$/.test(fr)) return r;
+      ch = true;
+      if (!/assist/i.test(fr)) return { ...r, name: fr };
+      const log = (r.log || []).map((x) => ({ ...x, w: x.w > 0 ? -x.w : x.w || 0 })), top = log.reduce((a, b) => (!a || b.w > a.w || (b.w === a.w && b.reps > a.reps) ? b : a), null);
+      return { ...r, name: fr, log, ...(top ? { w: top.w || null, reps: top.reps, bw: !top.w } : {}) };
+    });
+    return ch ? { ...s, results } : s;
+  });
   S.sessions = [...S.sessions, ...list].sort((a, b) => String(a.date).localeCompare(String(b.date)) || (a.end || 0) - (b.end || 0));
   save();
   return list.length;

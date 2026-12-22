@@ -269,6 +269,7 @@ export function showSheet() {
   // v0.10.183 : feuille remplacée sur place (fin de séance, remplacement d'exercice) : l'heure est notée pour que le 2e toucher d'un double appui ne frappe pas le nouveau bouton au même endroit (main.ts)
   if (!s.hidden) s.dataset.swap = String(Date.now());
   s.classList.remove('closing');
+  s.classList.toggle?.('over', !!document.querySelector?.('#flow'));   // v0.10.218 : par-dessus un lecteur plein écran (z-index 85), sinon la question s'ouvre dessous, invisible
   if (s.hidden) { sheetFrom = document.activeElement; s.hidden = false; setModal(true); s.querySelector?.('.sheet-panel')?.focus?.({ preventScroll: true }); }
   // v0.10.164 : feuille remplacée pendant sa fermeture (le bouton touché a disparu) : le focus revient dans la feuille au lieu de tomber sur la page
   else if (!s.contains?.(document.activeElement)) s.querySelector?.('.sheet-panel')?.focus?.({ preventScroll: true });

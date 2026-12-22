@@ -127,6 +127,9 @@ export const MAMA_FLAGS = [
     txt: 'Équilibre : prends un appui ou une version à deux jambes.' },
   { c: 'S', re: /^$/, preg: 0, post: 'rebuild', swap: true,
     txt: 'Mouvement balistique : prends plutôt un soulevé de terre léger et contrôlé.' },
+  // v0.10.218 : quitter une chaise suspendue à la barre, ou se tenir dans un élastique tendu
+  { c: 'F', re: /^$/, preg: 0, post: 'rebuild', swap: true,
+    txt: 'Risque de chute : prends un tirage ou un rowing, les pieds au sol.' },
   { c: 'V', re: /^hip thrust (barre|machine)$/i, preg: 14,
     txt: 'Pas de barre ni de ceinture sur le ventre : prends la version sans charge.' },
 ];

@@ -5,6 +5,7 @@ import fs from 'fs';
 import path from 'path';
 import { pathToFileURL } from 'url';
 import zlib from 'zlib';
+import { spawnSync } from 'child_process';
 
 /* ---------- Faux navigateur : tout objet DOM est un « bouchon » qui accepte tout ---------- */
 const stub = new Proxy(function () {}, {
@@ -6158,6 +6159,39 @@ test('recherche d\'exercice et récents (v0.10.217) : abréviations, noms anglai
   T.S.activities = { [T.dk()]: [{ id: 'o', sport: 'run', min: 30, km: 5.2, out: true, kcal: 1 }] };
   T.S.sessions.push({ id: 'c', date: T.dk(), name: 'Marche', duration: 1800, results: [], cardio: { km: 3 } });
   expect([T.cardioKm(T.dk()), /2 séances de cardio/.test(T.cardioCard()), /8,2 km/.test(T.cardioCard())], [8.2, true, true]);
+});
+
+test('relecture 4 (v0.10.218) : sortie oubliée, arrêts au GPS, recherche, tractions à la chaise, vieux noms importés', () => {
+  const now = Date.now();
+  T.S.outing = { act: 'walk', km: 2, laps: [], seen: now - 5 * 3600e3, run: { t0: now - 5.5 * 3600e3, paused: 0, pause: null } };
+  expect([T.outGone(now), Math.round(T.cdRaw(T.S.outing) / 60), T.outGone(now)], [true, 30, false]);
+  T.S.outing.run.pause = null; T.S.outing.seen = now - 3600e3; expect(T.outGone(now), false, 'une heure écran éteint : rien à demander'); T.S.outing = null;
+  // marche en ville, GPS précis : dix feux de 45 s
+  let st = null, m = 0, x = 0; for (let t = 0; t < 1800; t++) { if (t % 180 >= 45) x += 1.3; const r = T.gpsStep(st, { la: 45 + x / 111195, lo: 5, t: 1e12 + t * 1000, acc: 4 }, 'walk'); st = r.st; m += r.m; } m += T.gpsRest(st);
+  expect(Math.abs(m / x - 1) < 0.03, true, `${m} pour ${x}`);
+  expect(T.gpsStep(st, { la: 46, lo: 5, t: 1e12 + 2e7, acc: 4 }, 'walk').m, 0, 'des heures plus tard');
+  T.UI.pickFor = null; T.UI.editTpl = null; T.UI.exE = ''; T.UI.exG = '';
+  const names = (q) => [...T.exListHTML(q).matchAll(/data-action="x-pick" data-name="([^"]+)"/g)].map((y) => y[1]);
+  expect([names('gainage').includes('Gainage latéral (secondes)'), names('gainage').includes('Planche (secondes)'), names('di').includes('Dips')], [true, true, true]);
+  for (const o of [{ level: 'mid', age: 70 }, { level: 'adv', age: 70 }]) for (const bands of [true, false]) {
+    const c = T.candidates('vpull', 'Dos (tirage vertical)', { ...T.defaultProfile(), ...o, place: 'home', equip: 'home', pbar: true, bands });
+    expect(c.some((y) => /élastique$|négatives/.test(y[0]) && /^Tractions/.test(y[0])), false, JSON.stringify([o, bands, c.map((y) => y[0])]));
+  }
+  T.S.cycle = { on: true, mode: 'preg', preg: { due: T.addDays(T.dk(), 200) } };
+  expect(['Tractions négatives', 'Tractions avec élastique'].map((n) => !!T.mamaFlag(n)?.swap), [true, true]); T.S.cycle = { on: false };
+  T.S.sessions = [{ id: 'o', date: day(9), name: 'x', src: 'strong:a', results: [{ name: 'Pull Up (Assisted)', imp: 'strong', w: 20, reps: 8, log: [{ w: 20, reps: 8 }, { w: 15, reps: 6 }] }] }];
+  T.addSessions([{ id: 'n', date: day(1), name: 'x', src: 'strong:b', results: [{ name: 'Tractions assistées', imp: 'strong', w: -10, reps: 8, log: [{ w: -10, reps: 8 }] }] }]);
+  expect([T.S.sessions[0].results[0].name, T.S.sessions[0].results[0].w, T.S.sessions[0].results[0].log[0].w], ['Tractions assistées', -15, -20]);
+  const P = T.readExport('title,start_time,end_time,exercise_title,set_type,weight_kg,reps,duration_seconds,distance_km\nA,"1 Dec 2026, 10:00","1 Dec 2026, 11:00",Flutter Kicks,normal,,30,,\nA,"1 Dec 2026, 10:00","1 Dec 2026, 11:00",Plank,normal,,,45,\n');
+  expect(T.toSessions(P).sessions[0].results.map((r) => [r.name, r.reps]), [['Flutter Kicks', 30], ['Planche (secondes)', 45]]);
+});
+test('démarrage sur des données abîmées (v0.10.218) : aucune constante lue avant sa définition, rien n\'est mis de côté', () => {
+  const bad = JSON.stringify({ ...T.defaults(), onboarded: true, activities: { [today]: [{ id: 'a', sport: 'run', name: null, min: 20, kcal: 100 }, { id: 'b', sport: 'x', name: 5, min: 'z', kcal: null, km: 'q' }] }, goals: [{ x: 'Dips', w: 'a', r: 5, at: today }], recipes: [{ id: 4, name: 3 }], shop: [{ n: 3 }], mob: { [today]: [{ r: 5, min: 'x' }] }, water: { [today]: 'x' }, outing: { act: 'run', run: {} }, sessions: [{ id: 's', date: day(3), name: 'P', note: 5, results: [] }] });
+  const code = `const s = new Map([['forme.v3', process.env.BAD]]), stub = new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => '' : k === 'then' ? undefined : k === 'length' ? 0 : stub), set: () => true, apply: () => stub, construct: () => stub });
+    for (const [k, v] of Object.entries({ localStorage: { getItem: (k) => s.get(k) ?? null, setItem: (k, v) => s.set(k, String(v)), removeItem: (k) => s.delete(k) }, document: stub, navigator: {}, location: { protocol: 'file:' }, indexedDB: stub, matchMedia: () => ({ matches: false }), addEventListener() {}, window: globalThis, getComputedStyle: () => ({ getPropertyValue: () => '' }) })) Object.defineProperty(globalThis, k, { value: v, writable: true, configurable: true });
+    const c = await import(${JSON.stringify(pathToFileURL(path.join(root, 'js/core.ts')).href)}); process.stdout.write(JSON.stringify([c.S.sessions.length, Object.values(c.S.activities)[0]?.map((a) => a.name), s.has('forme.v3.corrupt')])); process.exit(0);`;
+  const r = spawnSync(process.execPath, ['--input-type=module', '-e', code], { env: { ...process.env, BAD: bad }, encoding: 'utf8' });
+  expect(JSON.parse(r.stdout || JSON.stringify(r.stderr.slice(0, 400))), [1, ['Sport', 'Sport'], false]);
 });
 
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même

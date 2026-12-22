@@ -1138,10 +1138,10 @@ export const ACTIONS = {
    l'app ne se quitte que depuis l'accueil. Pour cela une entrée « garde » est posée dans l'historique tant qu'il y a
    quelque chose à fermer : Retour la consomme, on ferme, et on la repose s'il reste autre chose. */
 export function backTarget() {
+  if ($('#celebrate')?.isConnected === true) return () => closeCeleb();   // v0.10.218 : la fête passe devant les lecteurs plein écran
   if (UI.outOn && ($('#sheet').hidden || $('#sheet').classList.contains('closing'))) return () => ACTIONS[S.outing ? 'out-quit' : 'out-close']();   // v0.10.214 : sortie libre
   if (FL.o && ($('#sheet').hidden || $('#sheet').classList.contains('closing'))) return () => ACTIONS['flow-quit']();   // v0.10.206 : lecteur minuté ; une feuille ouverte par-dessus se ferme d'abord
   if (!$('#sheet').hidden && !$('#sheet').classList.contains('closing')) return () => ACTIONS['sheet-close']();
-  if ($('#celebrate')) return () => closeCeleb();
   if ($('#gate') && UI.gateOpen && cloudState().skip && !CLOUD.required) return () => ACTIONS['gate-skip']();
   // v0.9.89 · présentation : Retour revient à l'étape d'avant (ou referme « Revoir la présentation ») au lieu de quitter l'app
   if ($('#onboard') && (UI.ob || 0) > 0) return () => ACTIONS['ob-back']();
@@ -1457,7 +1457,7 @@ export function boot() {
       if (e.target.type === 'search') { e.preventDefault(); e.target.blur(); (e.target.closest('.sheet-panel') as HTMLElement | null)?.focus({ preventScroll: true }); return; }   // le focus reste dans la feuille
     }
     if (e.key !== 'Escape') return;
-    if (!$('#sheet').hidden) ACTIONS['sheet-close'](); else if (UI.outOn) ACTIONS[S.outing ? 'out-quit' : 'out-close'](); else if (FL.o) ACTIONS['flow-quit'](); else if ($('#celebrate')) closeCeleb();
+    if ($('#celebrate')) closeCeleb(); else if (!$('#sheet').hidden) ACTIONS['sheet-close'](); else if (UI.outOn) ACTIONS[S.outing ? 'out-quit' : 'out-close'](); else if (FL.o) ACTIONS['flow-quit'](); else if ($('#celebrate')) closeCeleb();
   });
   window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => !S.active && AFTER[UI.tab]?.(), 150); });
   applyTheme();

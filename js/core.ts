@@ -21,7 +21,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.217';
+export const APP_VERSION = '0.10.218';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -563,7 +563,7 @@ export function recentEx(skip: Set<string>, n = 6): string[] {
 }
 export function exListHTML(q = '') {
   const look = UI.pickFor === 'browse';   // v0.10.213 : on consulte, on n'ajoute rien
-  const f0 = fold(q).trim(), f = own(SEARCH, f0) ?? f0, alias = searchNames(f0), inTpl = new Set<any>(((look ? [] : UI.pickFor === 'session' ? S.active?.items : UI.pickFor === 'hist' ? UI.hE?.items : UI.pickFor === 'ob' ? UI.obP?.mine?.[UI.obPick]?.ex : tplById(UI.editTpl)?.exercises) || []).map((x) => norm(x.name)));
+  const f0 = fold(q).trim(), f = f0, syn = own(SEARCH, f0), hit = (t) => { const x = fold(t); return x.includes(f0) || (!!syn && x.includes(syn)); }, alias = searchNames(f0), inTpl = new Set<any>(((look ? [] : UI.pickFor === 'session' ? S.active?.items : UI.pickFor === 'hist' ? UI.hE?.items : UI.pickFor === 'ob' ? UI.obP?.mine?.[UI.obPick]?.ex : tplById(UI.editTpl)?.exercises) || []).map((x) => norm(x.name)));
   // v0.10.205 : filtres (muscle, matériel) et exercices perso dans leur groupe ; une recherche passe outre le muscle choisi
   const eq = UI.exE || '', allow = eq === 'mine' ? equipSet(UI.pickFor === 'ob' ? UI.obP : profileOf()) : '', mine = Object.values<any>(S.customEx || {});
   const okEq = (c) => !eq || (eq === 'mine' ? fits(allow, c[0], c[5]) : eq === 'w' ? 'wg'.includes(c[5]) : c[5] === eq);
@@ -576,7 +576,7 @@ export function exListHTML(q = '') {
   const recent = rec.length ? `<div class="ex-group"><div class="ex-group-head">${ic('history')}<b>${tr('Récents')}</b></div>${rec.map(row).join('')}</div>` : '';
   const out = recent + Object.entries<any>(CATALOG).filter(([g]) => f || !UI.exG || UI.exG === g).map(([g, base]) => {
     const list = [...mine.filter((x) => x?.g === g && x.name && !CAT_IDX.has(norm(x.name))).map((x) => [x.name, 0, 0, 0, 0, x.equip]), ...base];
-    const rows = list.filter((c) => okEq(c)).filter(([n]) => !f || alias.has(norm(n)) || fold(n).includes(f) || fold(g).includes(f) || fold(tr(n)).includes(f) || fold(tr(g)).includes(f));   // recherche aussi en anglais
+    const rows = list.filter((c) => okEq(c)).filter(([n]) => !f || alias.has(norm(n)) || hit(n) || hit(g) || hit(tr(n)) || hit(tr(g)));   // recherche aussi en anglais
     if (!rows.length) return '';
     return `<div class="ex-group"><div class="ex-group-head">${muscleBadge(g, 26)}<b>${tr(g)}</b></div>
       ${rows.map(row).join('')}</div>`;
@@ -906,7 +906,7 @@ export function sanitize(d) {
     // v0.10.216 : nom, durée, dépense et distance lisibles (une activité correcte n'est pas touchée)
     const bad = ['min', 'kcal', 'km'].filter((k) => (k !== 'km' || a[k] !== undefined) && !Number.isFinite(a[k]));
     if (!bad.length && (a.name === undefined || typeof a.name === 'string')) return a;
-    const b = { ...a }; for (const k of bad) b[k] = num(a[k]); if (b.name !== undefined && typeof b.name !== 'string') b.name = SPORT[a.sport]?.name || 'Sport';
+    const b = { ...a }; for (const k of bad) b[k] = num(a[k]); if (b.name !== undefined && typeof b.name !== 'string') b.name = 'Sport';   // pas de SPORT ici : sanitize tourne au chargement, avant sa définition
     return b;
   });
   if (obj(out.water)) { const w = {}; for (const [k, v] of Object.entries(out.water)) if (day(k) && num(v) > 0) w[k] = Math.min(15000, Math.round(num(v))); out.water = w; }
