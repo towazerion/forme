@@ -457,7 +457,7 @@ export function cycleStrip() {
   const C = (c.mode === 'meno' || c.mode === 'pause') ? null : cycleDay(today), ph = C && C.phase ? PHASES[C.phase] : null;
   const title = c.mode === 'meno' || c.mode === 'pause' ? tr(CY_MODES[c.mode].name) : !C ? tr('Cycle') : tr('Cycle · jour {n}', { n: C.day });
   const sub = !C ? tr(c.mode === 'meno' || c.mode === 'pause' ? 'Conseils d\'entraînement adaptés' : 'Note le début de tes prochaines règles') : C.hormonal ? tr('Depuis les derniers saignements') : `${ph ? tr(ph.name) : ''}${C.next ? ` · ${tr('règles dans ~{n} j', { n: daysBetween(today, C.next) })}` : ''}`;
-  return `<span class="duo-strip" role="button" data-action="cycle-open"><span class="duo-dot" style="background:${ph ? ph.color : 'var(--muted)'}"></span>
+  return `<span class="duo-strip" role="button" tabindex="0" data-action="cycle-open"><span class="duo-dot" style="background:${ph ? ph.color : 'var(--muted)'}"></span>
     <span class="grow"><b>${esc(title)}</b><small>${esc(sub)}</small></span>${ic('chevR', 'chev')}</span>`;
 }
 

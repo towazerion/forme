@@ -5603,6 +5603,13 @@ test('accessibilité (v0.10.193) : choix maison annoncés, menus pas en bascule,
     [/input\.switch:focus-visible \{ outline:/.test(css), 'contour interrupteur']]) if (!cond) throw new Error(what);
 });
 
+test('accessibilité (v0.10.194) : carte Poids de l\'accueil sans bouton dans un bouton, bandeau cycle et conseil nutrition joignables', () => {
+  const hm = fs.readFileSync(path.join(root, 'js/home.ts'), 'utf8'), cy = fs.readFileSync(path.join(root, 'js/cycle.ts'), 'utf8');
+  if (!/const weightCard = \(foot = ''\) => `<div class="card weight-card"><button class="wc-main"/.test(hm)) throw new Error('carte bouton');
+  if ((hm.match(/home-goal" role="button" tabindex="0"/g) || []).length !== 2) throw new Error('conseil nutrition');
+  if (!/class="duo-strip" role="button" tabindex="0" data-action="cycle-open"/.test(cy)) throw new Error('bandeau cycle');
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });

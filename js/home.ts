@@ -122,15 +122,16 @@ VIEWS.home = () => {
   const gained = W.now != null && W.start ? W.now - W.start.kg : 0;
   const toGo = W.final && W.start ? W.final.kg - W.start.kg : 0;
   // v0.9.94 · cycle et poids dans une seule 3e carte : ce qui compte aujourd'hui en grand, l'autre en une ligne en bas
-  const weightCard = (foot = '') => `<button class="card weight-card" data-action="goto" data-tab="progress" data-p="body" aria-label="${tr('Poids : voir ma courbe')}">
+  // v0.10.194 : la carte n'est plus un bouton qui en contient d'autres (conseil nutrition, bandeau cycle : injoignables au lecteur d'écran) ; le haut est le bouton vers la courbe
+  const weightCard = (foot = '') => `<div class="card weight-card"><button class="wc-main" data-action="goto" data-tab="progress" data-p="body">
     <div class="row between nowrap"><div><div class="sub">${tr('Poids')}</div><div class="metric">${W.now != null ? bwN(W.now) : '–'}<small>${BU()}</small></div></div>
       <div style="text-align:right"><div class="sub">${tr('Objectif')}</div><div class="metric dim">${W.final ? bwN(W.final.kg) : '–'}<small>${BU()}</small></div></div></div>
     <div style="margin:12px 0 6px">${bar(gained, toGo)}</div>
     <div class="row between small muted"><span>${toGo ? tr('{a} sur {b}', { a: `${gained >= 0 ? '+' : ''}${bwN(gained)} ${BU()}`, b: `${toGo > 0 ? '+' : ''}${bwN(toGo)}` }) : tr('{a} depuis le départ', { a: `${gained >= 0 ? '+' : ''}${bwN(gained)} ${BU()}` })}</span>
-      <span style="color:${{ good: 'var(--green-ink)', warn: 'var(--orange-ink)' }[weightTxt(W).tone] || 'inherit'}">${weightTxt(W).text}</span></div>
-    ${(() => { const a: any = nutritionAdvice(); return !a ? '' : a.goal === 'reached' ? `<span class="note good home-goal" role="button" data-action="goto" data-tab="food">${ic('trophy')}<span class="grow">${tr('Bravo ! Et maintenant ?')}</span>${ic("chevR")}</span>` : `<span class="note info home-goal" role="button" data-action="goto" data-tab="food">${ic('bulb')}<span class="grow">${tr('Un conseil nutrition t\'attend')}</span>${ic('chevR')}</span>`; })()}
+      <span style="color:${{ good: 'var(--green-ink)', warn: 'var(--orange-ink)' }[weightTxt(W).tone] || 'inherit'}">${weightTxt(W).text}</span></div></button>
+    ${(() => { const a: any = nutritionAdvice(); return !a ? '' : a.goal === 'reached' ? `<span class="note good home-goal" role="button" tabindex="0" data-action="goto" data-tab="food">${ic('trophy')}<span class="grow">${tr('Bravo ! Et maintenant ?')}</span>${ic("chevR")}</span>` : `<span class="note info home-goal" role="button" tabindex="0" data-action="goto" data-tab="food">${ic('bulb')}<span class="grow">${tr('Un conseil nutrition t\'attend')}</span>${ic('chevR')}</span>`; })()}
 ${foot}
-  </button>`;
+  </div>`;
   const weightFoot = `<button class="duo-strip" data-action="goto" data-tab="progress" data-p="body"><span class="duo-dot" style="background:var(--blue)"></span>
     <span class="grow"><b>${tr('Poids')} · ${W.now != null ? `${bwN(W.now)} ${BU()}` : tr('pas encore pesé')}</b><small>${toGo ? tr('{a} sur {b}', { a: `${gained >= 0 ? '+' : ''}${bwN(gained)} ${BU()}`, b: `${toGo > 0 ? '+' : ''}${bwN(toGo)}` }) : ''}${toGo && weightTxt(W).text ? ' · ' : ''}${weightTxt(W).text}</small></span>${ic('chevR', 'chev')}</button>`;
   const duo = pregInfo() ? `${cycleCard()}${mamaWeightCard()}`

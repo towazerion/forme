@@ -682,6 +682,11 @@ span.bar { display: block; }
 .fold.open .hero-muscles { opacity: 0; height: 0; margin: 0; overflow: hidden; }
 .fold > .primary { margin-top: 16px; }
 .weight-card { display: block; width: 100%; text-align: left; color: inherit; font: inherit; }
+/* v0.10.194 : le haut de la carte Poids est un vrai bouton, sans aucun style propre (la carte garde son apparence et son effet d'appui) */
+div.weight-card { font-weight: 620; }
+.weight-card > .wc-main { all: unset; display: block; width: 100%; box-sizing: border-box; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.weight-card > .wc-main:focus-visible { outline: 2.5px solid rgba(47,107,255,.6); outline-offset: 4px; border-radius: 12px; }
+.weight-card:has(> .wc-main.pressed) { transform: scale(.985); filter: none; background-color: rgba(118, 118, 128, .14); }
 .weight-card:active { transform: scale(.985); }
 .weight-card .note { display: flex; align-items: center; gap: 8px; }
 .weight-card .note .ic { margin: 0; flex-shrink: 0; }
