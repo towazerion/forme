@@ -6,7 +6,7 @@ import { agoTxt, busy, isFriendCode, nameOf, onlineSync, openSignIn } from './fr
 import { go } from './main.ts';
 import { countedActDays } from './rank.ts';
 import { render } from './render.ts';
-import { appUrl, chGoal, chName, chTitleTr, chVal, challengeValue, feedNums, monthSpan, myName, openShareLink, pickChallenge, social } from './social.ts';
+import { appUrl, chGoal, chName, chTitleTr, chVal, challengeValue, feedNums, monthSpan, myName, openShareLink, pickChallenge, social, myShown } from './social.ts';
 import { buzz, closeSheet, ic, openChoices, showSheet, toast } from './ui.ts';
 /* Forme · clubs.ts : les clubs privés, sur invitation (onglet Amis › Clubs).
    · Un club = ta bande (la salle, les collègues, la famille) : 30 membres au plus, 5 clubs par personne.
@@ -340,7 +340,7 @@ export const ACTIONS_CLUBS = {
   'club-inv-see': () => { UI.amisTab = 'clubs'; UI.club = null; if (UI.tab !== 'friends') go('friends'); else render(true); },
   'club-link': (el) => {
     const g = clubOf(el.dataset.id); if (!g) return;
-    openShareLink({ title: tr('Inviter dans le club'), url: clubLink(g.code), text: tr('{x} t\'invite dans le club « {c} » sur Forme', { x: myName(), c: g.name }),
+    openShareLink({ title: tr('Inviter dans le club'), url: clubLink(g.code), text: tr('{x} t\'invite dans le club « {c} » sur Forme', { x: myShown(), c: g.name }),
       note: tr('La personne ouvre le lien, crée son compte si besoin, et rejoint le club. Tu peux aussi lui donner le code : {code}.', { code: `<b class="mono">${esc(g.code)}</b>` }) });
   },
   'club-code': (el) => {

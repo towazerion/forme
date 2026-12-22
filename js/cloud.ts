@@ -341,7 +341,8 @@ export function cloudFriendList(me, links, people, sums) {
   return (links || []).map((l) => {
     const other = l.a === me ? l.b : l.a, p = who.get(other) || {}, s = sum.get(other);
     const status = l.status === 'accepted' ? 'friend' : l.a === me ? 'sent' : 'received';
-    return { id: other, name: p.name || 'Un ami', code: p.code || '', handle: p.pub && p.handle ? p.handle : '', status,
+    // v0.10.192 : ami sans pseudo : repli dans la langue de l'app (liste refaite à chaque synchro, jamais envoyée)
+    return { id: other, name: p.name || tr('Un ami'), code: p.code || '', handle: p.pub && p.handle ? p.handle : '', status,
       bio: p.bio || '', goal: p.show_goal ? p.goal || '' : '', per_week: p.show_goal ? +p.per_week || 0 : 0, showcase: p.showcase || [], joined: p.created_at || null, sum: s ? s.data : null, at: s ? s.updated_at : null, since: l.created_at || null };
   }).sort((x, y) => ['received', 'friend', 'sent'].indexOf(x.status) - ['received', 'friend', 'sent'].indexOf(y.status) || x.name.localeCompare(y.name, 'fr'));
 }

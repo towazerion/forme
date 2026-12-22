@@ -5585,6 +5585,13 @@ test('anglais (v0.10.191) : séances des programmes 4-5 jours, notes du programm
   if (/toLocaleString\('fr-FR'/.test(fs.readFileSync(path.join(root, 'js/sync.ts'), 'utf8'))) throw new Error('Mo en dur');
 });
 
+test('anglais (v0.10.192) : repli « Un ami » traduit à l\'affichage et dans les textes partagés, gardé en français dans ce qui est enregistré', () => {
+  T.S.settings.name = '';
+  expect([T.myName(), T.myShown()], ['Un ami', 'Un ami']);
+  for (const f of ['cards', 'clubs', 'friends']) if (/\{ x: myName\(\)/.test(fs.readFileSync(path.join(root, `js/${f}.ts`), 'utf8'))) throw new Error(f);
+  if (!/name: p\.name \|\| tr\('Un ami'\)/.test(fs.readFileSync(path.join(root, 'js/cloud.ts'), 'utf8'))) throw new Error('ami sans pseudo');
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });

@@ -10,7 +10,7 @@ import { drawQR } from './qr.ts';
 import { RANK_TIERS, emblemSrc } from './rank.ts';
 import { streak } from './session.ts';
 import { SHARE, fitText, logoImage, monthFacts, roundRect, slug, tonsParts, yearFacts } from './share.ts';
-import { appUrl, chGoal, chVal, challengeLink, challengeState, myName, openShareLink } from './social.ts';
+import { appUrl, chGoal, chVal, challengeLink, challengeState, openShareLink, myShown } from './social.ts';
 import { sessionSets, sessionVolume } from './stats.ts';
 import { ic, showSheet, toast } from './ui.ts';
 
@@ -324,7 +324,7 @@ export async function sessionContent(s) {
 }
 export async function challengeContent(ch) {
   const cols = AURA_SCREEN.rank[1], st = challengeState(ch), days = Math.max(0, Math.round((+new Date(`${ch.e}T12:00`) - +new Date(`${dk()}T12:00`)) / 864e5));
-  const board = [{ n: myName(), v: st.v }, ...Object.values<any>(ch.peers || {})].sort((a, b) => b.v - a.v).slice(0, 3);
+  const board = [{ n: myShown(), v: st.v }, ...Object.values<any>(ch.peers || {})].sort((a, b) => b.v - a.v).slice(0, 3);
   const panel = (c, g, x, y, w, h0, up) => {
     const h = board.length > 1 ? 330 : 190, top = up ? y - h : y;
     frost(c, g, x, top, w, h, 40);
@@ -414,10 +414,10 @@ export const CARD = { kind: '', ref: null as any, fmt: 'story', photo: null as a
 const contentOf = () => (CARD.kind === 'session' ? sessionContent(CARD.ref) : CARD.kind === 'challenge' ? challengeContent(CARD.ref) : CARD.kind === 'month' ? monthContent(CARD.ref) : CARD.kind === 'year' ? yearContent(CARD.ref) : momentContent(CARD.ref));
 function linkFor() {
   if (!linkOn()) return null;
-  if (CARD.kind === 'challenge' && CARD.ref.clubCode) return { url: clubLink(CARD.ref.clubCode), title: tr('Rejoins le club'), sub: tr('{x} t\'invite dans « {c} »', { x: myName(), c: CARD.ref.clubName }), small: `${shortUrl(appUrl())} · ${tr('code {c}', { c: CARD.ref.clubCode })}` };
+  if (CARD.kind === 'challenge' && CARD.ref.clubCode) return { url: clubLink(CARD.ref.clubCode), title: tr('Rejoins le club'), sub: tr('{x} t\'invite dans « {c} »', { x: myShown(), c: CARD.ref.clubName }), small: `${shortUrl(appUrl())} · ${tr('code {c}', { c: CARD.ref.clubCode })}` };
   if (CARD.kind === 'challenge' && !CARD.ref.guild) {
     const u = challengeLink(CARD.ref);
-    return { url: u, title: tr('Rejoins le défi'), sub: tr('{x} te lance le défi sur Forme', { x: myName() }), small: shortUrl(appUrl()) };
+    return { url: u, title: tr('Rejoins le défi'), sub: tr('{x} te lance le défi sur Forme', { x: myShown() }), small: shortUrl(appUrl()) };
   }
   return myInvite();
 }
@@ -464,7 +464,7 @@ async function makeCard() {
   const file = `forme-${CARD.kind}-${slug(CARD.title || 'carte')}-${CARD.fmt === 'photo' ? `${CARD.style}-${CARD.ratio}` : CARD.fmt}.png`;
   if (SHARE.url) URL.revokeObjectURL(SHARE.url);
   const link = linkFor();
-  Object.assign(SHARE, { blob, url: URL.createObjectURL(blob), name: file, text: `${CARD.kind === 'challenge' ? tr('{x} te lance un défi sur Forme', { x: myName() }) : tr('Avec Forme 💪')}${link ? ` ${link.url}` : ''}` });
+  Object.assign(SHARE, { blob, url: URL.createObjectURL(blob), name: file, text: `${CARD.kind === 'challenge' ? tr('{x} te lance un défi sur Forme', { x: myShown() }) : tr('Avec Forme 💪')}${link ? ` ${link.url}` : ''}` });
   stage.innerHTML = `<img class="share-preview" src="${SHARE.url}" alt="${esc(tr(CARD.title))}">`;
   const canShare = !!navigator.canShare?.({ files: [new File([blob], file, { type: 'image/png' })] });
   const canCopy = CARD.fmt === 'sticker' && typeof ClipboardItem !== 'undefined' && !!navigator.clipboard?.write;

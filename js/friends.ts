@@ -13,7 +13,7 @@ import { avOf, heroHTML, monthYear, showcaseHTML, syncProfile } from './profile.
 import { PDB, setPhotos } from './progress.ts';
 import { friendFollowHTML, isAdult, isPubEvent, modLineHTML, myPub, pubCheer, pubForMe, pubOn, pubSettingsHTML, refreshFollowBtn, reportItem, resetPub, syncAdult } from './public.ts';
 import { PAGES, canRerender, render } from './render.ts';
-import { CH_TYPES, activeDuel, addChallenge, appUrl, chGoal, chName, chPeriodTxt, chVal, challengeState, cleanStr, isDay, myName, openShareLink, parseChallenge, parseTemplate, readLink, social } from './social.ts';
+import { CH_TYPES, activeDuel, addChallenge, appUrl, chGoal, chName, chPeriodTxt, chVal, challengeState, cleanStr, isDay, myName, openShareLink, parseChallenge, parseTemplate, readLink, social, myShown } from './social.ts';
 import { BACKUP_MAX, backupNow, backupShare, backupSoon, clearBase, forgetVault, hasSecret, healthOk, healthToAsk, moTxt, phoneIsEmpty, photoSync, restoreBackup, setOnSynced, slimMeals, syncAfterSignIn, unlockVault } from './sync.ts';
 import { buzz, closeSheet, ic, openChoices, showSheet, toast } from './ui.ts';
 
@@ -638,7 +638,7 @@ export const ACTIONS_FRIENDS = {
   'fr-invite': () => {
     const code = cloudState().profile?.code;
     if (!code) { toast(tr('Code ami pas encore prêt')); return; }
-    openShareLink({ title: tr('Inviter un ami'), url: inviteLink(code), text: tr('{x} t\'invite à s\'entraîner ensemble sur Forme', { x: myName() }),
+    openShareLink({ title: tr('Inviter un ami'), url: inviteLink(code), text: tr('{x} t\'invite à s\'entraîner ensemble sur Forme', { x: myShown() }),
       note: tr('Ton ami ouvre le lien, crée son compte, et tu reçois sa demande. Tu peux aussi lui donner ton code : {c}.', { c: `<b class="mono">${esc(code)}</b>` }) });
   },
   'fr-mycode': () => {

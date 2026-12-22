@@ -94,6 +94,8 @@ export function social() {
   return o;
 }
 export const myName = () => S.settings.name || 'Un ami';
+// v0.10.192 : pour l'affichage et les textes partagés (le repli suit la langue ; myName() reste pour ce qui est enregistré)
+export const myShown = () => S.settings.name || tr('Un ami');
 
 /* =========================================================
    Défis
