@@ -412,7 +412,10 @@ button.plain.swap .ic { width: 16px; height: 16px; margin-right: 6px; }
 .stuck { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 10px 12px; border-radius: 14px;
   background: rgba(255, 149, 0, .1); color: var(--orange-ink); font-size: 0.875rem; line-height: 1.35; }
 .stuck b { font-weight: 680; }
-.stuck button { flex-shrink: 0; }
+/* v0.10.178 : en grand texte, « Solutions » passe sous le message au lieu de le serrer sur une colonne étroite (une seule ligne à taille normale) */
+.stuck { flex-wrap: wrap; }
+.stuck > .grow { flex: 1 1 7em; }
+.stuck button { flex-shrink: 0; margin-left: auto; }
 
 /* Collations */
 .snack .grow { line-height: 1.35; }

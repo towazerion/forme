@@ -5434,6 +5434,11 @@ test('grand texte (v0.10.177) : activités sur deux colonnes au plus trois, inte
   if (!/\.portion-mode\.daily-seg \{ grid-template-columns: repeat\(3, minmax\(min-content, 1fr\)\); \}/.test(css)) throw new Error('intensité');
 });
 
+test('grand texte (v0.10.178) : « Solutions » passe sous le message de stagnation', () => {
+  const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8');
+  if (!/\.stuck \{ flex-wrap: wrap; \}\s*\.stuck > \.grow \{ flex: 1 1 7em; \}\s*\.stuck button \{ flex-shrink: 0; margin-left: auto; \}/.test(css)) throw new Error('carte de stagnation');
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;
