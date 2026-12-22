@@ -19,7 +19,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.183';
+export const APP_VERSION = '0.10.184';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -676,6 +676,7 @@ export function migrate(d) {
     if (!Array.isArray(t.exercises)) t.exercises = [];   // séance cardio : un parcours, pas d'exercices
     if (t.id === 'legs' && !t.exercises.length && !t.cardio) t.exercises = defaultLegs();
     for (const x of t.exercises) {
+      if (!Number.isFinite(x.reps)) x.reps = 10;   // v0.10.184 : exercice importé sans reps (fourchette NaN sinon)
       if (x.min == null) x.min = Math.max(1, x.reps - 2);
       if (x.max == null) x.max = x.reps + 2;
       if (x.fails == null) x.fails = 0;
@@ -711,19 +712,21 @@ export function phoneLang(langs = (typeof navigator !== 'undefined' && (navigato
 }
 /** Rien d'enregistré sur ce téléphone (ni données, ni copie de secours) : vraie première ouverture. */
 export function phoneLangFresh() { try { return !localStorage.getItem(KEY) && !localStorage.getItem(BAK); } catch (e) { return false; } }
+/** v0.10.184 · copie de la donnée abîmée : si la mémoire est pleine, on libère d'abord les copies de moindre valeur (jamais la copie de secours, lue juste après) */
+const keepCorrupt = (raw) => { for (const drop of [null, KEY + '.avant', KEY + '.base']) { try { if (drop) localStorage.removeItem(drop); localStorage.setItem(KEY + '.corrupt', raw); return; } catch (e) { /* encore pleine */ } } };
 export function load() {
   LOAD_FAILED = false;
   for (const k of [KEY, BAK]) {
     const d = readStore(k);
     if (!d) {
       // v0.10.107 · écriture coupée (JSON illisible) : gardée à part comme une donnée abîmée, et jamais recopiée en copie de secours
-      if (k === KEY) { let raw = null; try { raw = localStorage.getItem(KEY); } catch (e) { /* rien */ } if (raw) { LOAD_FAILED = true; try { localStorage.setItem(KEY + '.corrupt', raw); } catch (e2) { /* mémoire pleine */ } } }
+      if (k === KEY) { let raw = null; try { raw = localStorage.getItem(KEY); } catch (e) { /* rien */ } if (raw) { LOAD_FAILED = true; keepCorrupt(raw); } }
       continue;
     }
     try { const st = hydrate(d); if (k === BAK) RESTORED = true; return st; }
     catch (e) {
       // gardée à part pour pouvoir la récupérer, puis on essaie la copie de secours (avant v0.9.69 : départ à zéro, et la copie était écrasée)
-      if (k === KEY) { LOAD_FAILED = true; try { localStorage.setItem(KEY + '.corrupt', localStorage.getItem(KEY)); } catch (e2) { /* mémoire pleine */ } }
+      if (k === KEY) { LOAD_FAILED = true; let raw = null; try { raw = localStorage.getItem(KEY); } catch (e2) { /* rien */ } if (raw) keepCorrupt(raw); }
     }
   }
   return defaults();
@@ -759,7 +762,8 @@ function deepClean(out) {
   out.sessions = out.sessions.map((x) => {
     x = ID(N(x, ['duration', 'end', 'start']));
     if (Array.isArray(x.results)) x = { ...x, results: x.results.map((r) => { r = N(r, ['sets', 'reps', 'w', 'actual', 'min', 'max']); return obj(r) && Array.isArray(r.log) ? { ...r, log: r.log.map(LOG) } : r; }) };
-    if (obj(x.cardio)) x = { ...x, cardio: N(x.cardio, ['kcal', 'km', 'n', 'mod', 'vig', 'stage', 'full']) };
+    // v0.10.184 : « full » (séance cardio allée au bout) est un booléen : passé dans N, il était effacé à chaque chargement (« arrêtée avant la fin » partout)
+    if (obj(x.cardio)) { x = { ...x, cardio: N(x.cardio, ['kcal', 'km', 'n', 'mod', 'vig', 'stage']) }; if (x.cardio.full != null && typeof x.cardio.full !== 'boolean') { const { full, ...c } = x.cardio; x = { ...x, cardio: c }; } }
     return x;
   });
   if (obj(out.active)) { out.active = N(out.active, ['start']); if (Array.isArray(out.active.items)) out.active = { ...out.active, items: out.active.items.map(item) }; }
@@ -813,6 +817,8 @@ export function sanitize(d) {
     if (st.plan !== undefined && !Array.isArray(st.plan)) delete st.plan;   // v0.10.128 : null aussi
     // v0.10.166 : prénom, langue, thème, unité… qui ne sont pas du texte → valeur par défaut (un prénom abîmé bloquait tous les onglets)
     for (const k of ['name', 'lang', 'theme', 'unit', 'goal', 'kcalSince', 'seasonStart']) if (st[k] != null && typeof st[k] !== 'string') delete st[k];
+    // v0.10.184 : journaux des objectifs et pauses du rang : une liste d'objets, sinon l'accueil plantait (« .find is not a function »)
+    for (const k of ['kcalLog', 'perWeekLog', 'rankPauses']) if (st[k] !== undefined && !Array.isArray(st[k])) delete st[k]; else if (st[k]) st[k] = st[k].filter(obj);
     out.settings = st;
   }
   for (const k of ['food', 'library', 'meals', 'activities', 'customEx']) if (d[k] != null && !obj(d[k])) delete out[k];
@@ -935,7 +941,8 @@ function writeNow() {
     }
     try { localStorage.setItem(KEY, json); }
     // v0.10.169 : la base de synchro aussi (copie entière ; sans elle, la synchro suivante réunit au lieu d'écraser)
-    catch (e) { for (const k of [BAK, KEY + '.avant', KEY + '.corrupt', KEY + '.base']) localStorage.removeItem(k); localStorage.setItem(KEY, json); }   // place libérée, un essai de plus
+    // v0.10.184 : la donnée abîmée n'est pas effacée tant qu'elle n'a pas été récupérée (LOAD_FAILED : c'est peut-être la seule copie des derniers jours)
+    catch (e) { for (const k of [BAK, KEY + '.avant', ...(LOAD_FAILED ? [] : [KEY + '.corrupt']), KEY + '.base']) localStorage.removeItem(k); localStorage.setItem(KEY, json); }   // place libérée, un essai de plus
     if (prev) {
       try { localStorage.setItem(BAK, prev); }
       catch (e) { localStorage.removeItem(BAK); }
@@ -1110,7 +1117,7 @@ export function convertData(S, to) {
   const hist = (v) => (v == null ? v : Math.round(v * f * 1000) / 1000);
   // v0.10.108 : la charge d'avant à rattraper (pre) change d'unité avec le reste (sinon +18 kg par séance ou rattrapage figé)
   for (const t of S.templates || []) for (const x of t.exercises || []) { x.inc = inc(x.inc); x.w = plan(x.w, x.inc); if (x.pre != null) x.pre = plan(x.pre, x.inc); }
-  for (const k of Object.keys(S.library || {})) { const l = S.library[k]; l.inc = inc(l.inc); l.w = plan(l.w, l.inc); if (l.pre != null) l.pre = plan(l.pre, l.inc); }
+  for (const k of Object.keys(S.library || {})) { const l = S.library[k]; if (!l || typeof l !== 'object') continue; l.inc = inc(l.inc); l.w = plan(l.w, l.inc); if (l.pre != null) l.pre = plan(l.pre, l.inc); }
   for (const s of S.sessions || []) for (const r of s.results || []) { r.w = hist(r.w); for (const l of r.log || []) l.w = hist(l.w); }
   if (S.active?.items) for (const it of S.active.items) { it.inc = inc(it.inc); it.w = plan(it.w, it.inc); if (it.base != null) it.base = plan(it.base, it.inc); if (it.back != null) it.back = plan(it.back, it.inc); if (it.pre != null) it.pre = plan(it.pre, it.inc); for (const l of it.log || []) l.w = hist(l.w); }
   S.settings.unit = to;

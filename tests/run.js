@@ -5333,7 +5333,7 @@ test('synchro (v0.10.169) : rien d\'un autre compte envoyé, copies figées, acc
     [/photoSync\(\) \{\n  if \(!cloudUser\(\)\) return Promise\.resolve\(0\);\n  if \(S\.owner && S\.owner !== cloudUser\(\)\.id\)/.test(sy), 'photos d\'un autre compte'],
     [/const bodyLocal = local\.settings\?\.bodyLocal === true && !\(base && merge3\(/.test(sy), 'réglage poids/repas réuni'],
     [/healthCloud: S\.settings\.healthCloud, bodyLocal: S\.settings\.bodyLocal \};/.test(mn) && /const saved = keepBefore\(cloudUser\(\) \? 'import-compte' : 'import'\);/.test(mn), 'import : accords et copie'],
-    [/KEY \+ '\.corrupt', KEY \+ '\.base'\]/.test(co), 'base libérée']]) if (!cond) throw new Error(what);
+    [/KEY \+ '\.corrupt'\]\), KEY \+ '\.base'\]/.test(co), 'base libérée']]) if (!cond) throw new Error(what);
   const keep = T.S.owner;
   try { T.S.owner = 'autre-compte'; expect(T.foreignData(), true); expect(T.cloudPushSummary(), false); } finally { T.S.owner = keep; }
   // la règle du réglage, telle qu'écrite : décoché ailleurs depuis la base → plus gardé ici ; sans base ou sans avis ailleurs → reste gardé
@@ -5481,6 +5481,23 @@ test('double appui et minuit (v0.10.183) : feuille remplacée protégée 400 ms,
   if (!/max: U\(\) === 'lb' \? 880 : 400/.test(main)) throw new Error('plafond en livres');
   if (!/'measure-del': \(\) => \{ const k = UI\.mDay \|\| dk\(\)/.test(main) || !/UI\.mDay = dk\(\);/.test(pr) || !/const mDay = UI\.mDay \|\| dk\(\), m = \{ date: mDay \}/.test(pr)) throw new Error('jour des mensurations');
   if (!/UI\.slotDay = fday\(\);/.test(nu) || !/const day = el\.closest\('#sheet'\) && UI\.slotDay \? UI\.slotDay : fday\(\);/.test(main)) throw new Error('jour du moment');
+});
+
+test('chargement (v0.10.184) : « full » des séances cardio gardé, journaux abîmés écartés, exercice sans reps, bibliothèque nulle', () => {
+  const old = T.defaults();
+  old.sessions = [{ id: 'c1', name: 'Marche', date: day(2), duration: 1800, results: [], cardio: { track: 'walk', stage: 2, n: 8, full: true, kcal: 120 } },
+    { id: 'c2', name: 'Marche', date: day(1), duration: 900, results: [], cardio: { track: 'walk', stage: 2, n: 8, full: false, kcal: 60 } }];
+  old.settings.kcalLog = {}; old.settings.perWeekLog = [null, { until: day(3), v: 3 }]; old.settings.rankPauses = 'x';
+  old.templates = [{ id: 't1', name: 'A', exercises: [{ id: 'e', name: 'Chest press', sets: 3, w: 40, inc: 2.5 }] }];
+  old.library = { squat: null };
+  const d = T.hydrate(JSON.parse(JSON.stringify(old)));
+  expect(d.sessions.map((s) => s.cardio.full), [true, false], 'full gardé');
+  expect([d.settings.kcalLog, d.settings.perWeekLog.length, d.settings.rankPauses], [undefined, 1, undefined], 'journaux');
+  const x = d.templates[0].exercises[0];
+  expect([Number.isFinite(x.min), Number.isFinite(x.max)], [true, true], 'fourchette sans NaN');
+  const keep = T.S; T.S = d; try { T.convertData('lb'); } finally { T.S = keep; }
+  const core = fs.readFileSync(path.join(root, 'js/core.ts'), 'utf8');
+  if (!/\.\.\.\(LOAD_FAILED \? \[\] : \[KEY \+ '\.corrupt'\]\)/.test(core) || !/const keepCorrupt = /.test(core)) throw new Error('copie de la donnée abîmée');
 });
 
 (async () => {

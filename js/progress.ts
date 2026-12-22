@@ -216,7 +216,7 @@ export function openCardioSession(s) {
       ${c.km ? `<div class="stat"><b>${kg(distV(c.km))}<small>${DU()}</small></b><span>${pace || tr('distance')}</span></div>` : `<div class="stat"><b>${(c.mod || 0) + (c.vig || 0)}<small>min</small></b><span>${tr('soutenues')}</span></div>`}
     </div>
     <div class="list-item"><span class="cd-ic sm">${ic(CARDIO[c.act]?.icon || 'heart')}</span><span class="grow"><b>${esc(tr(T.name))}</b><br><span class="small muted">${tr('palier')} ${c.stage + 1} / ${c.n || T.stages.length} · ${esc(stageTxt(c.track, c.stage))}</span></span></div>
-    <div class="list-item"><span class="grow">${tr('Ressenti')}</span><b>${feel}${c.full ? '' : ` · ${tr('arrêtée avant la fin')}`}</b></div>
+    <div class="list-item"><span class="grow">${tr('Ressenti')}</span><b>${feel}${c.full === false ? ` · ${tr('arrêtée avant la fin')}` : ''}</b></div>
     <button class="primary block with-ic" data-action="session-share" data-id="${esc(s.id)}" style="margin-top:16px">${ic('share')}${tr('Partager')}</button>
     <button class="plain block danger-text" data-action="session-del" data-id="${esc(s.id)}">${tr('Supprimer cette séance')}</button>`;
   showSheet();
