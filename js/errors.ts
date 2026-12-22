@@ -36,7 +36,8 @@ export function ignoredError(msg: string, stack = '') {
 /** Ce qui part au serveur : textes raccourcis, adresses e-mail masquées, chemins réduits au nom du fichier. */
 export function errorPayload(err, screen = screenTxt(), device = deviceTxt()) {
   const msg = String(err?.message ?? err ?? '').replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, '[e-mail]').slice(0, 300);
-  const stack = String(err?.stack || '').replace(/https?:\/\/[^\s)]*\/([^/\s)]+)/g, '$1').replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, '[e-mail]').slice(0, 1500);
+  // v0.10.165 : les lignes de pile de Safari et Firefox (« fn@index.js:12:34 ») ne sont plus prises pour des e-mails
+  const stack = String(err?.stack || '').replace(/https?:\/\/[^\s)]*\/([^/\s)]+)/g, '$1').split('\n').map((l) => (/:\d+:\d+\)?$/.test(l.trim()) ? l : l.replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, '[e-mail]'))).join('\n').slice(0, 1500);
   return { p_app: APP_VERSION, p_screen: String(screen || '').slice(0, 40), p_msg: msg, p_stack: stack, p_device: device };
 }
 

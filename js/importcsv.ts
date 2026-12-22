@@ -79,6 +79,8 @@ export function parseWhen(v, order: 'dmy' | 'mdy' = 'dmy'): Date | null {
   }
   m = s.match(/^(\d{1,2}) ([^\d\s,]+) (\d{4}),? ?(?:à )?(\d{1,2})?[:h]?(\d{2})?\s*([AaPp][Mm])?/);
   if (m && monthOf(m[2])) return new Date(+m[3], monthOf(m[2]) - 1, +m[1], h24(m[4], m[6]), +(m[5] || 0));
+  // v0.10.165 : sans année lisible (ligne décalée : « 12 », « 3 »), pas de séance fantôme en 2001
+  if (!/\b(19|20)\d{2}\b/.test(s)) return null;
   const d = new Date(s);
   return isNaN(+d) ? null : d;
 }
@@ -145,7 +147,7 @@ export function readExport(text: string): Parsed | null {
     for (const r of rows.slice(1)) {
       const when = parseWhen(r[col('start_time')], ord); if (!when) continue;
       if (/warm/i.test(r[col('set_type')] || '')) { warm++; continue; }
-      const reps = num(r[col('reps')]) || timedReps(r[col('exercise_title')], r[col('duration_seconds')], r[col('distance_km')] ?? r[col('distance_miles')]);
+      const reps = (num(r[col('reps')]) > 0 ? num(r[col('reps')]) : 0) || timedReps(r[col('exercise_title')], r[col('duration_seconds')], r[col('distance_km')] ?? r[col('distance_miles')]);
       if (!reps) { cardio++; continue; }
       const end = parseWhen(r[col('end_time')], ord);
       out.push({ key: `${r[col('title')]}|${r[col('start_time')]}`, title: r[col('title')] || 'Séance', when, dur: end ? Math.max(0, Math.round((+end - +when) / 1000)) : 0,
@@ -161,7 +163,7 @@ export function readExport(text: string): Parsed | null {
     for (const r of rows.slice(1)) {
       const when = parseWhen(r[col('date')], ord); if (!when) continue;
       if (/^w/i.test((r[col('set order')] || '').trim())) { warm++; continue; }
-      const reps = num(r[col('reps')]) || timedReps(r[col('exercise name')], r[pre('seconds')], r[pre('distance')]);
+      const reps = (num(r[col('reps')]) > 0 ? num(r[col('reps')]) : 0) || timedReps(r[col('exercise name')], r[pre('seconds')], r[pre('distance')]);
       if (!reps) { cardio++; continue; }
       out.push({ key: `${r[col('workout name')]}|${r[col('date')]}`, title: r[col('workout name')] || 'Séance', when, dur: parseDur(r[di]),
         ex: (r[col('exercise name')] || '').trim(), w: num(r[wi]), reps });
@@ -180,13 +182,16 @@ export function importId(src: string) {
 /** Lignes → séances Forme (poids convertis dans l'unité de l'app). Les séances déjà importées sont écartées. */
 export function toSessions(P: Parsed, unit: 'kg' | 'lb' = P.unit) {
   const have = new Set(S.sessions.map((s) => s.src).filter(Boolean));
+  // v0.10.165 : même séance réimportée depuis un export dans une autre langue ou après un renommage : reconnue à son heure de début (à la minute)
+  const minute = (t) => Math.round(t / 60000);
+  const haveAt = new Set(S.sessions.filter((s) => typeof s.src === 'string' && s.src.startsWith(`${P.app}:`) && Number.isFinite(s.end)).map((s) => minute(s.end - (s.duration || 0) * 1000)));
   const byW = new Map<string, Row[]>();
   for (const r of P.rows) { if (!byW.has(r.key)) byW.set(r.key, []); byW.get(r.key).push(r); }
   const conv = (w) => (w == null || w <= 0 ? 0 : Math.round(fromKg(unit === 'lb' ? w * LB : w) * 100) / 100);
   const sessions = [], matched = new Set<string>(), kept = new Set<string>(); let dup = 0;
   for (const [key, rs] of byW) {
     const src = `${P.app}:${key}`;
-    if (have.has(src)) { dup++; continue; }
+    if (have.has(src) || haveAt.has(minute(+rs[0].when))) { dup++; continue; }
     const byEx = new Map<string, Row[]>();
     for (const r of rs) { if (!r.ex) continue; if (!byEx.has(r.ex)) byEx.set(r.ex, []); byEx.get(r.ex).push(r); }
     const results = [...byEx].map(([ex, sets]) => {

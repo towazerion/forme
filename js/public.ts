@@ -72,7 +72,8 @@ export async function syncAdult() {
 export const PUB: any = { follow: null, discover: null, people: null, extras: { cheers: [], comments: [], names: {} }, busy: {} };
 /** v0.10.118 · déconnexion : rien du fil public ni de la modération de l'ancien compte ne reste pour le suivant. */
 export function resetPub() {
-  Object.assign(PUB, { follow: null, discover: null, people: null, extras: { cheers: [], comments: [], names: {} }, busy: {} });
+  // v0.10.165 : les abonnements de l'ancien compte aussi
+  Object.assign(PUB, { follow: null, discover: null, people: null, extras: { cheers: [], comments: [], names: {} }, busy: {}, following: null, followingAt: 0 });
   Object.assign(MOD, { admin: null, checking: false, queue: null });
 }
 export function feedTabs(c = cloudCache()) {
@@ -88,15 +89,17 @@ export function feedChips(c = cloudCache()) {
 export async function loadPub(mode, force = false) {
   if (PUB.busy[mode] || (PUB[mode] && !force && Date.now() - PUB[mode].at < 120e3)) return;
   PUB.busy[mode] = true;
+  const who = cloudUser()?.id;
   try {
     await syncAdult();
     const [rows, people] = await Promise.all([cloudRpc('public_feed', { p_mode: mode }), mode === 'discover' ? cloudRpc('public_people', { p_limit: 12 }) : null]);
+    if (cloudUser()?.id !== who) return;   // v0.10.165 : déconnecté (ou autre compte) pendant la lecture : rien de l'ancien compte ne revient
     PUB[mode] = { rows: Array.isArray(rows) ? rows : [], at: Date.now() };
     if (people) PUB.people = Array.isArray(people) ? people : [];
     noteAvs([...(Array.isArray(rows) ? rows.map((r) => ({ id: r.user_id, av: r.av, av_v: r.av_v })) : []), ...(PUB.people || [])]);
     await loadExtras(PUB[mode].rows.map((r) => r.id));
-  } catch (e) { PUB[mode] = { rows: [], at: Date.now(), err: cloudMsg(e) }; }
-  PUB.busy[mode] = false;
+  } catch (e) { if (cloudUser()?.id === who) PUB[mode] = { rows: [], at: Date.now(), err: cloudMsg(e) }; }
+  finally { PUB.busy[mode] = false; }
   if (UI.tab === 'friends') render();
 }
 export async function loadExtras(ids) {
@@ -121,8 +124,10 @@ export function pubCache(c, rows) {
 }
 export const followBtn = (id, on) => `<button class="${on ? 'plain' : 'pub-follow'} mini" data-action="pub-follow" data-id="${esc(id)}" aria-pressed="${!!on}">${tr(on ? 'Abonné' : 'Suivre')}</button>`;
 export function pubFeedHTML(c, me) {
-  const mode = 'discover', st = PUB[mode];
-  if (!st) { loadPub(mode); return `<div class="card"><p class="small muted center">${tr('Chargement…')}</p></div>`; }
+  const mode = 'discover';
+  loadPub(mode);   // v0.10.165 : rechargé au plus toutes les 2 minutes (et tout de suite après « Suivre ») ; avant, seulement la première fois
+  const st = PUB[mode];
+  if (!st) { return `<div class="card"><p class="small muted center">${tr('Chargement…')}</p></div>`; }
   const m = myPub();
   const banner = !m.pub ? `<div class="card pub-banner">${ic('eye')}<span class="grow small">${tr('Ton profil est privé. Passe-le en public pour apparaître ici.')}</span><button class="tinted mini" data-action="pub-open">${tr('Activer')}</button></div>` : '';
   const people = PUB.people?.length ? `<div class="section-label">${tr('Profils à suivre')}</div><div class="pub-people">${PUB.people.map((p) => `<div class="pub-person">${avatar(p.id, p.name)}<b>${esc(p.name)}</b><small>@${esc(p.handle)}${+p.sum?.m28 ? ` · ${tr(pl(+p.sum.m28) ? '{n} séances en 28 j' : '{n} séance en 28 j', { n: +p.sum.m28 })}` : ''}</small>${followBtn(p.id, p.following)}</div>`).join('')}</div>` : '';
@@ -140,6 +145,9 @@ export function pubCheer(id, k) {
   cloudCheer(id, k).catch((e) => { PUB.extras.cheers = prev; render(); toast(cloudMsg(e)); });
 }
 export async function toggleFollow(id) {
+  // v0.10.165 : un double toucher n'envoie pas « suivre » puis « ne plus suivre » en même temps
+  if (PUB.busy['f' + id]) return;
+  PUB.busy['f' + id] = true;
   const on = [...(PUB.people || []), ...(PUB.follow?.rows || []), ...(PUB.discover?.rows || [])].find((x) => (x.user_id || x.id) === id)?.following;
   const set = (v) => {
     for (const p of PUB.people || []) if (p.id === id) { p.following = v; p.followers = Math.max(0, +p.followers + (v ? 1 : -1)); }
@@ -150,6 +158,7 @@ export async function toggleFollow(id) {
     await cloudRpc(on ? 'unfollow' : 'follow', { p_user: id }); if (PUB.follow) PUB.follow.at = 0;
     if (PUB.following) { if (on) PUB.following.delete(id); else PUB.following.add(id); }
   } catch (e) { set(!!on); render(); toast(cloudMsg(e)); }
+  finally { delete PUB.busy['f' + id]; }
 }
 
 /* ---------- Fiche d'un profil public ---------- */
@@ -174,14 +183,18 @@ export function pubProfileHTML(p) {
     ${(p.events || []).length ? `<div class="card pub-rows">${p.events.map(pubRow).join('')}</div>` : `<div class="card"><p class="small muted center">${tr('Pas de séance publique ce mois-ci.')}</p></div>`}
     ${mine ? '' : `<div class="pub-prof-foot"><button class="plain mini" data-action="pub-report" data-k="profile" data-id="${esc(p.id)}">${tr('Signaler')}</button><button class="plain mini danger" data-action="pub-block" data-id="${esc(p.id)}" data-n="${esc(p.name)}">${tr('Bloquer')}</button></div>`}`;
 }
+/** v0.10.165 · feuille qui attend le serveur : marquée, pour qu'une réponse lente n'écrase pas une autre fiche ouverte entre-temps (boutons Bloquer/Signaler sur la mauvaise personne). */
+let pubGen = 0;
+function sheetWait() { const g = String(++pubGen); $('#sheet-body').innerHTML = `<p class="small muted center" data-g="${g}">${tr('Chargement…')}</p>`; showSheet(); return g; }
+const sheetStill = (g) => !$('#sheet')?.hidden && !!$('#sheet-body')?.querySelector?.(`[data-g="${g}"]`);
 export async function openPubProfile(id) {
   $('#sheet-title').textContent = tr('Profil');
-  $('#sheet-body').innerHTML = `<p class="small muted center">${tr('Chargement…')}</p>`;
-  showSheet();
+  const g = sheetWait();
   try {
     const p = await cloudRpc('public_profile', { p_user: id });
+    if (!sheetStill(g)) return;
     $('#sheet-body').innerHTML = p ? pubProfileHTML(p) : `<p class="small muted center">${tr('Ce profil n\'est plus public.')}</p>`;
-  } catch (e) { $('#sheet-body').innerHTML = `<p class="small muted center">${esc(cloudMsg(e))}</p>`; }
+  } catch (e) { if (sheetStill(g)) $('#sheet-body').innerHTML = `<p class="small muted center">${esc(cloudMsg(e))}</p>`; }
 }
 
 /* ---------- Mes abonnés et abonnements ---------- */
@@ -195,10 +208,9 @@ export function followsHTML(f) {
 }
 export async function openFollows() {
   $('#sheet-title').textContent = tr('Abonnés et abonnements');
-  $('#sheet-body').innerHTML = `<p class="small muted center">${tr('Chargement…')}</p>`;
-  showSheet();
-  try { $('#sheet-body').innerHTML = followsHTML(await cloudRpc('my_follows', {}) || {}); }
-  catch (e) { $('#sheet-body').innerHTML = `<p class="small muted center">${esc(cloudMsg(e))}</p>`; }
+  const g = sheetWait();
+  try { const f = await cloudRpc('my_follows', {}) || {}; if (sheetStill(g)) $('#sheet-body').innerHTML = followsHTML(f); }
+  catch (e) { if (sheetStill(g)) $('#sheet-body').innerHTML = `<p class="small muted center">${esc(cloudMsg(e))}</p>`; }
 }
 
 /* ---------- Signaler : un commentaire, une séance, un profil (le serveur retrouve l'auteur) ---------- */
@@ -233,10 +245,9 @@ export function modHTML(q) {
 }
 export async function openMod() {
   $('#sheet-title').textContent = tr('Modération');
-  $('#sheet-body').innerHTML = `<p class="small muted center">${tr('Chargement…')}</p>`;
-  showSheet();
-  try { MOD.queue = await cloudRpc('mod_queue', {}) || []; noteAvs(MOD.queue.filter((r) => r.kind === 'profile').map((r) => ({ id: r.target, av: r.av, av_v: r.av_v }))); $('#sheet-body').innerHTML = `<p class="small muted" style="margin:2px 0 10px">${tr('Un commentaire signalé par 3 personnes est déjà caché du fil public. « Suspendre » coupe le profil public 30 jours et retire ses séances publiques.')}</p>${modHTML(MOD.queue)}`; }
-  catch (e) { $('#sheet-body').innerHTML = `<p class="small muted center">${esc(cloudMsg(e))}</p>`; }
+  const g = sheetWait();
+  try { MOD.queue = await cloudRpc('mod_queue', {}) || []; if (!sheetStill(g)) return; noteAvs(MOD.queue.filter((r) => r.kind === 'profile').map((r) => ({ id: r.target, av: r.av, av_v: r.av_v }))); $('#sheet-body').innerHTML = `<p class="small muted" style="margin:2px 0 10px">${tr('Un commentaire signalé par 3 personnes est déjà caché du fil public. « Suspendre » coupe le profil public 30 jours et retire ses séances publiques.')}</p>${modHTML(MOD.queue)}`; }
+  catch (e) { if (sheetStill(g)) $('#sheet-body').innerHTML = `<p class="small muted center">${esc(cloudMsg(e))}</p>`; }
 }
 
 /* ---------- Suivre un ami (v0.9.52) : possible s'il a un profil public ---------- */
@@ -245,6 +256,7 @@ export async function loadFollowing(force = false) {
   if (!force && PUB.following && Date.now() - PUB.followingAt < 120e3) return PUB.following;
   const me = cloudUser()?.id;
   const rows = await cloudGet('follows', `select=followee&follower=eq.${me}`).catch(() => null);
+  if (cloudUser()?.id !== me) return new Set<any>();   // v0.10.165 : autre compte entre-temps
   if (Array.isArray(rows)) { PUB.following = new Set<any>(rows.map((r) => r.followee)); PUB.followingAt = Date.now(); }
   return PUB.following || new Set<any>();
 }

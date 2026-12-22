@@ -5255,6 +5255,27 @@ test('cardio (v0.10.164) : séance cardio abîmée abandonnée au chargement ; d
     [/if \(!wakeWant\) \{ await l\.release\(\); return; \}/.test(ui), 'verrou d\'écran relâché après une demande en cours']]) if (!cond) throw new Error(what);
 });
 
+test('import et fil public (v0.10.165) : séance renommée réimportée reconnue, date sans année refusée, piles Safari lisibles, objectif piégé ignoré', () => {
+  T.S.settings.unit = 'kg';
+  const keep = T.S.sessions;
+  try {
+    const head = 'Date;Workout Name;Duration;Exercise Name;Set Order;Weight;Reps;Distance;Seconds;Notes;Workout Notes;RPE\n';
+    const a = head + '2026-04-06 18:00:00;Push;1h;Leg Press;1;100;10;0;0;;;\n';
+    expect(T.addSessions(T.toSessions(T.readExport(a), 'kg').sessions), 1);
+    const renamed = head + '2026-04-06 18:00:00;Poussée;1h;Leg Press;1;100;10;0;0;;;\n' + '12;Push;1h;Leg Press;1;100;-3;0;0;;;\n';
+    const R = T.toSessions(T.readExport(renamed), 'kg');
+    expect([R.sessions.length, R.dup], [0, 1], 'même heure de début : déjà importée');
+  } finally { T.S.sessions = keep; }
+  expect([T.parseWhen('12'), T.parseWhen('3')], [null, null]);
+  const e = new Error('x'); e.stack = 'f@https://towazerion.github.io/forme/assets/index-ab12.js:1:2345\ng@index-ab12.js:3:4';
+  const st = T.errorPayload(e, 'home', 'iPhone').p_stack;
+  expect([st.includes('f@index-ab12.js:1:2345'), st.includes('[e-mail]')], [true, false]);
+  expect([T.goalTags('constructor', 0), T.goalTags('__proto__', 0)], ['', '']);
+  const pu = fs.readFileSync(path.join(root, 'js/public.ts'), 'utf8');
+  for (const [re, what] of [[/if \(PUB\.busy\['f' \+ id\]\) return;/, 'double toucher sur Suivre'], [/following: null, followingAt: 0 \}\);/, 'abonnements de l\'ancien compte'], [/if \(cloudUser\(\)\?\.id !== who\) return;/, 'lecture d\'un autre compte'], [/if \(!sheetStill\(g\)\) return;/, 'réponse lente sur une autre fiche']])
+    if (!re.test(pu)) throw new Error(what);
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;

@@ -1,4 +1,4 @@
-import { LOC, getLang, tr } from './i18n.ts';
+import { LOC, getLang, own, tr } from './i18n.ts';
 import { avatar } from './amis.ts';
 import { CloudError, cloudCache, cloudFetch, cloudMsg, cloudPut, cloudRpc, cloudState, cloudUser } from './cloud.ts';
 import { $, esc, S, save, smooth, UI } from './core.ts';
@@ -104,7 +104,7 @@ const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet'
 export const monthYear = (d) => { const x = new Date(d); return isNaN(+x) ? '' : getLang() === 'fr' ? `${MONTHS[x.getMonth()]} ${x.getFullYear()}` : x.toLocaleDateString(LOC(), { month: 'long', year: 'numeric' }); };
 /** « Prendre du muscle », « 4×/sem. » : seulement si la personne l'a choisi (goal vide sinon). */
 export function goalTags(goal, perWeek) {
-  const g = GOALS[goal];
+  const g = own(GOALS, goal);   // v0.10.165 : « constructor » envoyé par un autre compte n'affiche plus « Object »
   if (!g) return '';
   return `<div class="p-tags">${`<span>${ic('target')}${esc(tr(g.name))}</span>`}${+perWeek ? `<span>${ic('calendar')}${tr('{n}×/sem.', { n: +perWeek })}</span>` : ''}</div>`;
 }
