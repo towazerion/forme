@@ -3811,3 +3811,10 @@ h2 + .lg-row { border-top: 0; }
 
 /* v0.10.222 · résumé d'import : une ligne longue reste centrée */
 .imp-sum small { text-align: center; }
+
+/* ---------- v0.10.223 · repas écrit en une phrase ---------- */
+.mt { margin-bottom: 6px; }
+.mt .primary { margin-top: 10px; }
+.mt-row:disabled { opacity: 1; }
+.mt-no { opacity: .7; }
+.mt-tip { margin: 8px 0 4px; }

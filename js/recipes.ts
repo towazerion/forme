@@ -50,7 +50,7 @@ export const recFits = (tags = '', diet = S.settings.diet, avoid = S.settings.av
 
 const FILT: [string, string][] = [['', 'Toutes'], ['P', 'Petit-déj'], ['DS', 'Repas'], ['C', 'Collation'], ['fast', '15 min max'], ['prot', '30 g de protéines'], ['vege', 'Sans viande']];
 const okF = (r: Rec, f: string, v) => (!f ? true : f === 'fast' ? r.min <= 15 : f === 'prot' ? v.p >= 30 : f === 'vege' ? !/[mkf]/.test(r.tags || '') : [...f].some((c) => (r.slots || '').includes(c)));
-const recRow = (r: Rec) => { const v = perPortion(r); return `<button class="food-row mob-row" data-action="rc-view" data-id="${esc(r.id)}"><span class="grow"><b>${esc(tr(r.name))}</b><br><span class="small muted">${r.min ? `${r.min} min · ` : ''}${v.k} kcal · ${tr('{n} g prot.', { n: v.p })}</span></span>${ic('chevR', 'chev')}</button>`; };
+export const recRow = (r: Rec) => { const v = perPortion(r); return `<button class="food-row mob-row" data-action="rc-view" data-id="${esc(r.id)}"><span class="grow"><b>${esc(tr(r.name))}</b><br><span class="small muted">${r.min ? `${r.min} min · ` : ''}${v.k} kcal · ${tr('{n} g prot.', { n: v.p })}</span></span>${ic('chevR', 'chev')}</button>`; };
 export function recListHTML(q = '') {
   const f = fold(q).trim(), F = UI.rcF || '', hit = (r) => !f || fold(tr(r.name)).includes(f) || r.ing.some((x) => fold(tr(x[0])).includes(f));
   const mine = mineRecs().filter(hit), all = RECIPES.map(forme).filter((r) => recFits(r.tags) && hit(r) && okF(r, F, perPortion(r)));

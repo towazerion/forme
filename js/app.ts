@@ -3,6 +3,7 @@
 import { boot } from './main.ts';
 import './consts.ts';
 import './mobdata.ts';   // v0.10.206 : mouvements et routines de mobilité
+import './mealtext.ts';   // v0.10.223 : repas écrit en une phrase
 import './content.ts';   // v0.10.222 : recettes, fiches et placements, chargés après l'ouverture
 import './library.ts';   // v0.10.205 : suite du catalogue d'exercices
 import './foods.ts';

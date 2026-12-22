@@ -6259,6 +6259,26 @@ test('bouton Retour (v0.10.222) : deux événements rapprochés ne reculent qu\'
   } finally { T.NAV.skip = 0; Object.defineProperty(globalThis, 'history', { configurable: true, writable: true, value: old }); }
 });
 
+test('repas écrit en une phrase (v0.10.223) : quantités, unités, pluriels, français et anglais, sans prendre une recherche pour une liste', () => {
+  const read = (q) => T.parseMeal(q).map((it) => { const p = T.pickOf(it); return p ? `${p.name} ${p.g}` : `?${it.said}`; });
+  expect(read('200 g de poulet, 150 g de riz et 1 banane'), ['Blanc de poulet cuit 200', 'Riz blanc cuit 150', 'Banane 120']);
+  expect(read('deux œufs avec 2 tranches de pain complet'), ['Œuf entier 110', 'Pain complet 80']);
+  expect(read('1,5 l de lait'), ['Lait demi-écrémé 1500']); expect(read('½ avocat + 1 c. à soupe d’huile d’olive'), ['Avocat 75', "Huile d'olive 13"]);
+  expect(read('riz 200g'), ['Riz blanc cuit 200']); expect(read('café et croissant'), ['Café noir 150', 'Croissant 60']); expect(read('dattes, noix'), ['Dattes 30', 'Noix 30']);
+  for (const q of ['poulet', 'poulet riz', 'steak haché 5 %', 'omelette 3 œufs', 'pain au chocolat', '', '12', '300 g de xyzabc', 'a, b', '99999999 g de riz'.slice(0, 0)]) expect(read(q), [], q);
+  expect(read('200 g de riz, xyzabc'), ['Riz blanc cuit 200', '?xyzabc']);
+  const p = T.pickOf(T.parseMeal('200 g de riz')[0]); expect([p.kcal, p.p > 4], [310, true]);
+  // une ligne touchée essaie l'aliment suivant ; ajout au jour affiché, au gramme
+  T.S.meals = {}; T.UI.mealSlot = 'Dîner'; T.UI.foodDay = null; let h = T.mealListHTML('200 g de riz, 2 œufs'); expect([/mt-add/.test(h), T.UI.mt.list.length], [true, 2]);
+  const first = T.UI.mt.list[0].name; T.ACTIONS_MT['mt-alt']({ dataset: { i: '0' } }); T.mealListHTML('200 g de riz, 2 œufs'); expect(T.UI.mt.list[0].name !== first, true);
+  T.mealListHTML('200 g de poulet, 1 pomme'); T.ACTIONS_MT['mt-add']({ dataset: {} });
+  expect(T.S.meals[T.dk()].map((m) => [m.name, m.g, m.kcal, m.slot]), [['Blanc de poulet cuit', 200, 282, 'Dîner'], ['Pomme', 150, 81, 'Dîner']]); expect(T.UI.mt, null);
+  expect([/Assiette poulet-riz/.test(T.mealListHTML('poulet riz')), /rc-view/.test(T.mealListHTML('poulet riz')), T.UI.mt], [true, true, null]);
+  T.setLang('en'); try { expect(read('6 oz salmon and 2 slices of bread'), ['Saumon cuit 170', 'Pain complet 80']); } finally { T.setLang('fr'); }
+  // textes bizarres : jamais d'erreur
+  for (const q of ['((((', '1/0 pomme', '½', ',,,,', '5 g', 'de de de', "d'", 'constructor, 2 toString', '1 '.repeat(200), 'é'.repeat(500)]) T.mealListHTML(q);
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });

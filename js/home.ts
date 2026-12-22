@@ -6,6 +6,9 @@ import { cloudState, cloudUser } from './cloud.ts';
 import { $, BU, S, U, UI, addDays, bwN, daysBetween, dk, esc, fday, fmtDate, fold, foodStatus, fromKey, groupOf, kcalGoalOf, kcalToday, kg, mealsOf, muscleBadge, nextTemplate, norm, nutritionAdvice, round1, weekStart, weightStatus, weightTxt } from './core.ts';
 import { cycleCard, cycleLead, cycleOn, cycleRough, cycleStrip } from './cycle.ts';
 import { BASE, EN_FOOD_WORDS } from './foods.ts';
+import { RECIPES, contentOk } from './content.ts';
+import { mealTextHTML } from './mealtext.ts';
+import { forme, mineRecs, recRow } from './recipes.ts';
 import { onlineHomeInvite, onlineHomeLine } from './friends.ts';
 import { levelChip } from './level.ts';
 import { mamaOn, mamaRestHero, mamaSoft, mamaWeightCard, pregInfo } from './mama.ts';
@@ -234,7 +237,9 @@ export function mealListHTML(q = '') {
     <span class="grow"><b>${esc(tr(x.n))}</b><br><span class="small muted">${x.g ? `${x.g} ${x.u || 'g'} · ` : ''}${x.k} kcal · ${tr('{n} g prot.', { n: Math.round(x.p) })}</span></span>${ic('plus')}</button>`;
   const fromMeal = (m) => ({ n: m.name, k: m.kcal, p: m.p, c: m.c, f: m.f, g: m.g, u: m.u, q: m.q, m: m.m, pu: m.pu });
   // v0.10.44 : en anglais, le nom traduit compte aussi (« chicken » trouve « Blanc de poulet »)
-  const match = (n) => !f || folded(n).includes(f) || (getLang() === 'en' && fold(tr(n)).includes(f));
+  // v0.10.223 : tous les mots tapés, dans n'importe quel ordre (« poulet riz » trouve « Assiette poulet-riz »)
+  const parts = f.split(/\s+/).filter(Boolean), all = (x) => x.includes(f) || (parts.length > 1 && parts.every((w) => x.includes(w)));
+  const match = (n) => !f || all(folded(n)) || (getLang() === 'en' && all(fold(tr(n))));
   // tes repas déjà notés : ceux de ce moment de la journée d'abord
   const recAll = recentMeals(Infinity).filter((m) => match(m.name)).slice(0, f ? 20 : 8);
   const rec = recAll.filter((m) => m.slots.has(slot)), recOther = recAll.filter((m) => !m.slots.has(slot));
@@ -264,10 +269,13 @@ export function mealListHTML(q = '') {
   // « Comme hier » : refaire le même repas qu'hier à ce moment, en un geste
   const y = f ? [] : mealsOf(addDays(fday(), -1)).filter((m) => m.slot === slot);
   const copy = y.length ? `<button class="copy-meal" data-action="meal-copy" data-s="${slot}">${ic('history')}<span class="grow"><b>${tr(fday() === dk() ? 'Comme hier' : 'Comme la veille')}</b><br><span class="small muted">${esc(y.map((m) => tr(m.name)).join(' + '))} · ${y.reduce((s, m) => s + m.kcal, 0)} kcal</span></span>${ic('plus')}</button>` : '';
-  const out = copy + [
+  // v0.10.223 : un repas écrit en une phrase (js/mealtext.ts) ; les recettes qui portent ces mots
+  const text = f ? mealTextHTML(q) : '', recs = f.length > 2 && contentOk ? [...mineRecs(), ...RECIPES.map(forme)].filter((r) => match(r.name)).slice(0, 5) : [];
+  const out = copy + text + [
     rec.length ? `<div class="section-label">${tr('Tes repas')}</div>${rec.map((m) => row(fromMeal(m))).join('')}` : '',
     fit.length ? `<div class="section-label">${tr('Pour {x}', { x: lower })}</div>${fit.map(row).join('')}` : '',
     other.length ? `<div class="section-label">${tr('Autres idées')}</div>${other.map(row).join('')}` : '',
+    recs.length ? `<div class="section-label">${tr('Recettes')}</div>${recs.map(recRow).join('')}` : '',
     base.length ? `<div class="section-label">${tr('Aliments')}</div>${base.map(row).join('')}` : '',
     ciq.length ? `<div class="section-label">${tr(getLang() === 'en' ? 'Table Ciqual · noms officiels en français · pour 100 g' : 'Table Ciqual · pour 100 g')}</div>${ciq.map(row).join('')}` : '',
   ].join('');
