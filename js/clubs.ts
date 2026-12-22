@@ -23,7 +23,8 @@ export const CLUB_LINK = 'c';   // lien d'invitation : …#c=CODE
     la même sur leur rond et dans la jauge, pour qu'on les reconnaisse. */
 export const ME_COLOR = ['#ff8f6b', '#e8456f'];
 export const memberAv = (m) => `<span class="am-av" style="--a1:${m.col[0]};--a2:${m.col[1]}" aria-hidden="true">${esc(([...(m.me ? myName() || 'Moi' : m.name)][0] || '?').toUpperCase())}</span>`;
-export const clubColor = (g) => AV_COLORS[Math.min(AV_COLORS.length - 1, Math.max(0, +g?.color || 0))];
+// v0.10.150 : couleur du serveur illisible (texte) → première couleur, au lieu de AV_COLORS[NaN] qui plantait
+export const clubColor = (g) => AV_COLORS[Math.min(AV_COLORS.length - 1, Math.max(0, Math.floor(+g?.color) || 0))];
 export const colorVars = (c) => `--c1:${c[0]};--c2:${c[1]}`;
 // …#c=CODE~MONCODE : le club, et qui invite (pour l'aperçu sans compte et le parrainage)
 export const clubLink = (code) => { const my = cloudState().profile?.code; return `${appUrl()}#${CLUB_LINK}=${code}${my ? `~${my}` : ''}`; };

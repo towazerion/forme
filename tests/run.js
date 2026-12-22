@@ -5040,6 +5040,11 @@ test('Progrès (v0.10.149) : photo piégée refusée et échappée, mensurations
     [false, true, true, 2, '[{"date":"2026-01-01","waist":80}]', true]);
 });
 
+test('clubs (v0.10.150) : une couleur de club illisible ne plante pas', () => {
+  const c = [T.clubColor({ color: 'rouge' }), T.clubColor({ color: 2.7 }), T.clubColor({ color: -3 }), T.clubColor({ color: 99 }), T.clubColor(null)];
+  expect(c.every((x) => Array.isArray(x) && x.length >= 2), true);
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;
