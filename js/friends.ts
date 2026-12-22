@@ -1,6 +1,6 @@
 import { LANGS, LOC, getLang, pl, tr } from './i18n.ts';
 import { AV_COLORS, amisFeedHTML, avatar, dropSessionPhoto } from './amis.ts';
-import { CLOUD, cleanEmail, cloudAddFriend, cloudAnswerFriend, cloudBlock, cloudBoot, cloudCache, cloudCheer, cloudDeleteAccount, cloudGoogle, cloudInvitePreview, cloudJoinChallenge, cloudMsg, cloudNonce, cloudNudge, cloudOn, cloudPostSession, cloudPushScores, cloudPushSummary, cloudPut, cloudQueue, cloudRefresh, cloudRemoveFriend, cloudReport, cloudRpc, cloudSendCode, cloudSignOut, cloudState, cloudUnpost, cloudUser, cloudVerify, validEmail } from './cloud.ts';
+import { cleanEmail, CLOUD, cloudAddFriend, cloudAnswerFriend, cloudBlock, cloudBoot, cloudCache, cloudCheer, cloudDeleteAccount, cloudGoogle, cloudInvitePreview, cloudJoinChallenge, cloudMsg, cloudNonce, cloudNudge, cloudOn, cloudPostSession, cloudPushScores, cloudPushSummary, cloudPut, cloudQueue, cloudRefresh, cloudRemoveFriend, cloudReport, cloudRpc, cloudSendCode, cloudSignOut, cloudState, cloudUnpost, cloudUser, cloudVerify, foreignData, validEmail } from './cloud.ts';
 import { clubInvites, confirmClubJoin } from './clubs.ts';
 import { $, S, UI, addDays, daysBetween, defaults, dk, esc, exName, fmtDate, forgetLocal, fromKey, round1, save, setS, weekStart } from './core.ts';
 import { cyc } from './cycle.ts';
@@ -61,8 +61,10 @@ export function onlineSync(force = false) {
   if (onlineBusy) return !force ? onlineBusy : (onlineNext ||= onlineBusy.then(() => { onlineNext = null; return onlineSync(true); }));
   if (!force && Date.now() - onlineLast < 120e3) return Promise.resolve(cloudCache());
   onlineLast = Date.now();
+  const who = cloudUser()?.id;
   onlineBusy = cloudRefresh()
-    .then((c) => { syncChallenges(c); syncAdult();   // v0.10.118 : un âge passé sous 18 ans retire aussi le profil public (Découvrir n'est alors plus ouvert pour le faire)
+    // v0.10.186 : rien n'est appliqué si le compte a changé entre-temps, ni sur les données d'un autre compte (défis du club, profil copié dans les réglages)
+    .then((c) => { if (cloudUser()?.id !== who || foreignData()) return c; syncChallenges(c); syncAdult();   // v0.10.118 : un âge passé sous 18 ans retire aussi le profil public (Découvrir n'est alors plus ouvert pour le faire)
       syncProfile(c?.me).then(() => { onlineLevel(c?.me); if (UI.tab === 'settings' && canRerender()) render(); }).catch(() => {}); photoSync().then((n) => { if (n && UI.tab === 'progress' && !S.active) render(); }); healthAskSoon();
       delete (PAGES as any).friends;   // v0.9.90 : la page Amis gardée en mémoire sera refaite avec le fil frais
       if (['home', 'settings', 'friends'].includes(UI.tab) && canRerender()) render(); return c; })

@@ -1,6 +1,6 @@
 import { LOC, getLang, own, tr } from './i18n.ts';
 import { avatar } from './amis.ts';
-import { CloudError, cloudCache, cloudFetch, cloudMsg, cloudPut, cloudRpc, cloudState, cloudUser } from './cloud.ts';
+import { CloudError, cloudCache, cloudFetch, cloudMsg, cloudPut, cloudRpc, cloudState, cloudUser, foreignData } from './cloud.ts';
 import { $, esc, S, save, smooth, UI } from './core.ts';
 import { lumi } from './home.ts';
 import { GOALS, profileOf } from './plan.ts';
@@ -317,7 +317,8 @@ export function profileArgs(st = S.settings, newPhoto = false) {
 /** Envoie mon profil (et ma photo si elle est neuve). Renvoie la ligne du serveur. */
 export async function pushProfile(st = S.settings) {
   const me = cloudUser()?.id;
-  if (!me) return null;
+  // v0.10.186 : jamais le profil des données d'un autre compte vers celui-ci
+  if (!me || foreignData()) return null;
   const fresh = st.av === 'photo' && st.avPhoto && st.avPending;
   if (fresh) await cloudFetch(`/storage/v1/object/${AV_BUCKET}/${avPath(me)}`, { method: 'POST', raw: dataUrlBlob(st.avPhoto), headers: { 'Content-Type': 'image/jpeg', 'x-upsert': 'true' } });
   const p = await cloudRpc('set_profile_card', profileArgs(st, fresh));
@@ -330,7 +331,7 @@ export async function pushProfile(st = S.settings) {
 /** Après un rafraîchissement : le compte fait foi, sauf si une modification d'ici attend d'être envoyée. */
 export async function syncProfile(p) {
   const st = S.settings;
-  if (!p || !cloudUser() || !('bio' in p)) return;
+  if (!p || !cloudUser() || !('bio' in p) || foreignData()) return;
   if (st.profDirty) { await pushProfile().catch(() => {}); return; }
   let ch = false;
   const set = (k, v) => { if (JSON.stringify(st[k] ?? null) !== JSON.stringify(v ?? null)) { st[k] = v; ch = true; } };

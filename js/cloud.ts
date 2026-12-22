@@ -159,7 +159,7 @@ export async function cloudFinishSignIn(d, name, fallback = '') {
   cloudSaveSession(d);
   // v0.9.89 : une lecture en échec n'est pas « pas de profil » (sinon le pseudo choisi serait remplacé par le prénom Google)
   const known = name ? null : await withAdult((await cloudGet('profiles', `select=${PROFILE_COLS}&id=eq.${cloudUser().id}`))[0]);
-  const p = known || await cloudRpc('set_profile', { p_name: cleanStr(name || fallback || myName() || 'Moi', 20) || 'Moi' });
+  const p = known || await cloudRpc('set_profile', { p_name: cleanStr(name || fallback || (foreignData() ? '' : myName()) || 'Moi', 20) || 'Moi' });
   const o = cloudState(); o.profile = p; cloudPut(o);
   cloudPushSummary();
   return p;
@@ -253,6 +253,8 @@ export function cloudQueue(fn, args, key = '') {
   return true;
 }
 export let cloudFlushing = null;
+// v0.10.186 : élément de la file en cours d'envoi (« Ne pas partager » pendant ce temps : il faut quand même l'effacer côté serveur)
+let cloudSendingId = null;
 export function cloudFlush() {
   if (!cloudUser()) return Promise.resolve(0);
   if (cloudFlushing) return cloudFlushing;
@@ -261,7 +263,9 @@ export function cloudFlush() {
     for (let i = 0; i < 200; i++) {
       const q = cloudState().queue[0];
       if (!q) break;
+      cloudSendingId = q.id;
       try { await cloudRpc(q.fn, q.args); sent++; } catch (e) {
+        cloudSendingId = null;
         const retry = !e.status || e.status === 401 || e.status === 408 || e.status === 429 || e.status >= 500;
         if (retry) break;
         // v0.9.90 : un défi refusé par le serveur ne reste pas marqué « en ligne » sans rien dire
@@ -270,6 +274,7 @@ export function cloudFlush() {
           if (c) { c.online = false; c.err = String(e.message || e.code || 'refusé').slice(0, 40); save(); toast(tr('Défi « {n} » : pas pu être partagé ({m})', { n: String(c.n).slice(0, 30), m: cloudMsg(e) })); }
         }
       }
+      cloudSendingId = null;
       const o = cloudState();
       if (o.queue[0]?.id === q.id) { o.queue.shift(); cloudPut(o); }
     }
@@ -308,13 +313,15 @@ export function cloudPostSession(s) {
 /** « Ne pas partager » : encore dans la file → on l'en retire ; déjà parti → on demande au serveur de l'effacer. */
 export function cloudUnpost(id) {
   const o = cloudState(), key = `ev:${String(id).slice(0, 24)}`, before = o.queue.length;
+  const sending = o.queue.some((q) => q.key === key && q.id === cloudSendingId);
   o.queue = o.queue.filter((q) => q.key !== key);
   cloudPut(o);
-  if (o.queue.length < before) return true;
+  if (o.queue.length < before && !sending) return true;
   return cloudQueue('delete_event', { p_u: String(id).slice(0, 24) }, `del:${key}`);
 }
 /** Défis : le défi lui-même (une fois), puis mon score (remplacé à chaque envoi). */
 export function cloudPushChallenge(c) {
+  if (foreignData()) return false;   // v0.10.186 : un score calculé sur les séances d'un autre compte ne part pas
   if (!cloudQueue('put_challenge', { p_id: c.id, p_t: c.t, p_g: c.g, p_s: c.s, p_e: c.e, p_n: c.n, p_x: c.x || '', p_team: !!c.team, ...(c.guild ? { p_guild: c.guild } : {}) }, `ch:${c.id}`)) return false;
   return cloudQueue('set_score', { p_id: c.id, p_value: challengeValue(c) }, `score:${c.id}`);
 }
@@ -388,6 +395,8 @@ export async function cloudRefresh() {
   // v0.9.90 : prénoms de ceux qui réagissent à mes séances publiques sans être amis (sinon « Quelqu'un »)
   const unknown = [...new Set<string>([...cache.cheers.filter((x) => x.to_user === me).map((x) => x.from_user), ...cache.comments.filter((x) => x.to_user === me).map((x) => x.user_id)])].filter((id) => id && id !== me && !cache.names[id]).slice(0, 100);
   if (unknown.length) { const r = await cloudRpc('public_names', { p_ids: unknown }).catch(() => null); for (const x of Array.isArray(r) ? r : []) if (x?.id && x.name) cache.names[x.id] = x.name; }
+  // v0.10.186 : compte changé pendant le rafraîchissement : les amis, le fil et le profil de l'ancien compte ne sont pas rangés chez le nouveau
+  if (cloudUser()?.id !== me) throw new CloudError(401, 'not_signed_in');
   const o = cloudState(); o.cache = cache; if (cache.me) o.profile = cache.me; cloudPut(o);
   feedPhotoTidy().catch(() => {});   // v0.9.76 : photos de séances qui ne sont plus dans le fil (une fois par jour)
   return cache;

@@ -2730,6 +2730,7 @@ atest('séance partagée puis « Ne pas partager » : retirée de la file, ou ef
   ctx.fetch = () => Promise.reject(new Error('hors ligne'));
   T.cloudPostSession({ id: 's9', name: 'Push', duration: 600, results: [] });
   expect(T.cloudState().queue.map((q) => q.key), ['ev:s9']);
+  for (let i = 0; i < 30; i++) await Promise.resolve();   // v0.10.186 : l'envoi hors ligne a échoué (pendant l'envoi, un effacement serait demandé par prudence)
   T.cloudUnpost('s9');
   expect(T.cloudState().queue.length, 0, 'jamais parti');
   T.cloudUnpost('s8');
@@ -5510,6 +5511,17 @@ test('valeurs en texte et allers-retours d\'unités (v0.10.185) : pesée « 80,5
   const main = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8');
   if (!/kg: v === bwv\(w\.kg\) \? w\.kg : bwk\(v\)/.test(main)) throw new Error('pesée qui dérive');
   if (!/const ftIn = \(inches, prev\) => \(prev != null && inches === Math\.round\(prev \/ 2\.54\) \? prev : Math\.round\(inches \* 2\.54\)\);/.test(main)) throw new Error('taille qui dérive');
+});
+
+test('comptes et fil (v0.10.186) : « Ne pas partager » pendant l\'envoi efface quand même, rien de l\'ancien compte rangé chez le nouveau, profil et défis jamais depuis les données d\'un autre', () => {
+  const cl = fs.readFileSync(path.join(root, 'js/cloud.ts'), 'utf8'), fr = fs.readFileSync(path.join(root, 'js/friends.ts'), 'utf8'), pr = fs.readFileSync(path.join(root, 'js/profile.ts'), 'utf8');
+  for (const [cond, what] of [
+    [/cloudSendingId = q\.id;\s*try \{ await cloudRpc\(q\.fn, q\.args\);/.test(cl) && /if \(o\.queue\.length < before && !sending\) return true;/.test(cl), 'ligne en cours d\'envoi'],
+    [/if \(cloudUser\(\)\?\.id !== me\) throw new CloudError\(401, 'not_signed_in'\);\s*const o = cloudState\(\); o\.cache = cache;/.test(cl), 'rafraîchissement d\'un ancien compte'],
+    [/export function cloudPushChallenge\(c\) \{\s*if \(foreignData\(\)\) return false;/.test(cl), 'défi depuis un autre compte'],
+    [/\(foreignData\(\) \? '' : myName\(\)\)/.test(cl), 'pseudo pris chez un autre'],
+    [/if \(cloudUser\(\)\?\.id !== who \|\| foreignData\(\)\) return c;/.test(fr), 'synchro appliquée au mauvais compte'],
+    [/if \(!me \|\| foreignData\(\)\) return null;/.test(pr) && /!\('bio' in p\) \|\| foreignData\(\)\) return;/.test(pr), 'profil d\'un autre compte']]) if (!cond) throw new Error(what);
 });
 
 (async () => {
