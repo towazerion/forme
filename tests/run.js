@@ -5643,6 +5643,13 @@ test('reprise de séance (v0.10.198) : l\'exercice ouvert est retenu, sauf s\'il
   if (!/if \(UI\.open != null && a\.open !== UI\.open\) \{ a\.open = UI\.open; save\(\); \}/.test(ss)) throw new Error('retenu');
 });
 
+test('grossesse (v0.10.199) : rowing inversé et relevés de genoux reconnus, pas de rattrapage ni de passage de niveau qui alourdit', () => {
+  const back = T.MAMA_FLAGS.find((f) => /couché/.test(f.re.source)), flex = T.MAMA_FLAGS.find((f) => /crunch/.test(f.re.source));
+  expect([back.re.test('Rowing inversé (sous une table ou une barre)'), flex.re.test('Relevés de genoux allongé'), flex.post], [true, true, 'rebuild']);
+  const ss = fs.readFileSync(path.join(root, 'js/session.ts'), 'utf8');
+  if (!/if \(it\.back && !hold && \[/.test(ss) || !/if \(pre && \(calm \|\| hold\) && it\.outcome !== 'skip'\) preNext = pre;/.test(ss) || !/const stage = mamaHold\(\) \? null : levelUpApply\(\);/.test(ss)) throw new Error('charge qui monte');
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });

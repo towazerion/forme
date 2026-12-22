@@ -107,9 +107,10 @@ export function mamaRestHero(k = dk(), tplId = '') {
 /* Exercices à adapter. Repères : OMS 2020 (pas d'exercice sur le dos après le 1er trimestre ; sports avec risque de
    chute), recommandation canadienne 2019, et le bon sens du ventre qui grossit (équilibre, abdos en flexion). */
 export const MAMA_FLAGS = [
-  { re: /couché|barre au front|écarté haltères|pullover haltère|dead bug|allongé|glute bridge|pont fessier|floor press/i, preg: 13, swap: true,
+  // v0.10.199 : « rowing inversé » se fait sur le dos (sous une table ou une barre) ; « relevés de genoux » est aussi un abdo en flexion
+  { re: /couché|barre au front|écarté haltères|pullover haltère|dead bug|allongé|glute bridge|pont fessier|floor press|rowing inversé/i, preg: 13, swap: true,
     txt: 'Sur le dos : à partir du 2e trimestre, fais-le sur un banc incliné (30 à 45°), assise ou sur le côté. Arrête si la tête tourne.' },
-  { re: /crunch|relevés de jambes|crunch machine|sit-up|v-up|russian twist|roulette abdominale|ab wheel/i, preg: 14, post: 'rebuild', swap: true,
+  { re: /crunch|relevés de jambes|relevés de genoux|crunch machine|sit-up|v-up|russian twist|roulette abdominale|ab wheel/i, preg: 14, post: 'rebuild', swap: true,
     txt: 'Abdos en flexion : remplace par du gainage adapté (planche sur les genoux, gainage latéral). Si le ventre forme un dôme, c\'est trop.' },
   { re: /saut|burpee|jump|box|corde à sauter/i, preg: 14, post: 'rebuild', swap: true,
     txt: 'Sauts : prends la version sans saut. Pendant la grossesse l\'équilibre change ; après l\'accouchement, pas d\'impacts avant 12 semaines.' },

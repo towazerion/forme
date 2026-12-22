@@ -563,7 +563,8 @@ export function finishSession(light = false) {
     const first = !it.pz && !a.deload && !a.recov && !a.back && !a.reset && !S.sessions.some((x) => x.results?.some((r) => norm(r.name) === norm(it.name) && r.outcome && r.outcome !== 'skip'));   // v0.9.90 : 1re fois de cet exercice
     const p = nextPrescription({ ...it, first, prog: S.settings.advanced ? it.prog : undefined, soft: !!a.soft, dlw: !!a.deload || !!a.recov, gentle, hold, ...(it.pz ? { pw: periodNext(it) } : {}) });
     // reprise : si la charge allégée passe, on remonte d'un coup vers celle d'avant (+15 points, sans la dépasser)
-    if (it.back && ['soft', 'manual', 'gentle', 'hold', 'limit', 'same'].includes(p.kind)) p.w = it.back;   // v0.9.58 : la charge d'avant reste celle du programme
+    // v0.10.199 : grossesse ou repos post-partum (hold) : la charge reste celle du jour, pas de retour d'un coup à la charge d'avant
+    if (it.back && !hold && ['soft', 'manual', 'gentle', 'hold', 'limit', 'same'].includes(p.kind)) p.w = it.back;   // v0.9.58 : la charge d'avant reste celle du programme
     // v0.9.97 · rattrapage : après une coupure ou un accouchement, la force revient plus vite qu'elle ne s'est construite.
     // 1re séance réussie : +15 points vers la charge d'avant ; ensuite, chaque séance réussie remonte de 10 % de la
     // charge d'avant (15 % si c'était facile), sans la dépasser. Un échec arrête le rattrapage : progression normale.
@@ -573,7 +574,8 @@ export function finishSession(light = false) {
     // v0.10.108 : semaine de décharge, retour de maladie, séance douce : la charge ne monte pas (comme l'annoncent ces
     // séances) ; le rattrapage reprend à la séance normale suivante
     const calm = !!(a.deload || a.recov || a.soft) && !a.back;
-    if (pre && calm && it.outcome !== 'skip') preNext = pre;
+    // v0.10.199 : pendant la grossesse (hold), le rattrapage ne fait pas monter la charge ; il reprendra plus tard
+    if (pre && (calm || hold) && it.outcome !== 'skip') preNext = pre;
     else if (pre && it.outcome !== 'skip' && it.outcome !== 'fail' && (it.outcome === 'done' || it.outcome === 'easy')) {
       const up = Math.min(pre, it.back && f0 ? roundTo(pre * Math.min(1, f0 + 0.15), it.inc || 1) : roundTo(it.w + pre * (it.outcome === 'easy' ? 0.15 : 0.1), it.inc || 1));
       if (up > p.w) Object.assign(p, { w: up, reps: it.reps, kind: 'weight' });   // la charge remonte : les reps restent celles d'aujourd'hui
@@ -626,7 +628,8 @@ export function finishSession(light = false) {
   save();
   const promo = levelKeep(); save();   // niveau de force sur 3 mois (js/level.ts)
   const lvAfter = levelState().t, lvAgain = lvAfter <= lvBest;
-  const stage = levelUpApply(); if (stage) save();   // v0.9.58 : débutant → intermédiaire → confirmé (js/plan.ts)
+  // v0.10.199 : pas de passage de niveau automatique (charges et reps recalculées plus lourd) pendant la grossesse ou le repos post-partum
+  const stage = mamaHold() ? null : levelUpApply(); if (stage) save();   // v0.9.58 : débutant → intermédiaire → confirmé (js/plan.ts)
   const badges = earnedBadges().filter((id) => !badgesBefore.includes(id));
   UI.summary = { id: a.id, free: !!a.free, name: a.name, date: a.date, changes, records, strength, badges, results, duration: sessionDuration(a), next: nextTemplate()?.name, lvBefore, lvAfter, lvAgain };
   onlineAfterSession(S.sessions[S.sessions.length - 1]);   // amis, défis en ligne (js/friends.ts)
