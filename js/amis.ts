@@ -176,8 +176,9 @@ export function feedByDay(list, c, me, opts = (e) => ({})) {
 export function minPerKm(min, km) {
   if (!km) return '–';
   // v0.10.61 : par mile si choisi
-  const p = (min || 0) / (DU() === 'mi' ? km / MI : km), m = Math.floor(p), s = Math.round((p - m) * 60);
-  return `${m}:${String(s === 60 ? 0 : s).padStart(2, '0')}`;
+  // v0.10.148 : 5,99 min donnait « 5:00 » au lieu de « 6:00 »
+  const t = Math.round((min || 0) * 60 / (DU() === 'mi' ? km / MI : km)), m = Math.floor(t / 60), s = t % 60;
+  return `${m}:${String(s).padStart(2, '0')}`;
 }
 
 /* ---------- Photos de séance : espace « feed », lisible par mes amis seulement (supabase/schema.sql) ---------- */

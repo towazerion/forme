@@ -269,6 +269,8 @@ export function cdAnnounce(a, i) {
 export const cdGo = () => {
   const a = S.active;
   if (!a || a.run) return;
+  // v0.10.148 : la séance compte le jour où le chrono démarre (intro ouverte avant minuit)
+  a.date = dk(); a.start = Date.now();
   a.run = { t0: Date.now(), paused: 0, pause: null, skip: 0 };
   CD.bi = 0; CD.beep = null; CD.min1 = null;
   cdAnnounce(a, 0);
@@ -438,8 +440,9 @@ export function paceTxt(act, sec, km) {
   if (!km || !sec) return '';
   const d = DU() === 'mi' ? km / MI : km;   // v0.10.61 : allure par mile, vitesse en mph
   if (act === 'bike') return `${kg(round1(d / (sec / 3600)))} ${DU() === 'mi' ? 'mph' : 'km/h'}`;
-  const p = sec / d;
-  return `${Math.floor(p / 60)}:${z2(Math.round(p % 60))} /${DU()}`;
+  // v0.10.148 : arrondi d'abord (2:59,6 donnait « 2:60 »)
+  const p = Math.round(sec / d);
+  return `${Math.floor(p / 60)}:${z2(p % 60)} /${DU()}`;
 }
 export function cardioSummaryView(s, first) {
   const T = trackOf(s.track), n = T.stages.length, nx = s.nx;

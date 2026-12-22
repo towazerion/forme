@@ -5021,6 +5021,15 @@ test('assistance remise à 0 gardée, « Annuler » d\'activité sans effacer la
   expect([/tractions assist\/i\.test\(x\.name\) && !S\.sessions\.some/.test(src), /const cur = actsOf\(k\)\.slice\(\); if \(gone && !cur\.some/.test(m)], [true, true]);
 });
 
+test('cardio (v0.10.148) : allure jamais en « :60 », minute arrondie juste, jour pris au lancement du chrono', () => {
+  const u = T.S.settings.distUnit; T.S.settings.distUnit = 'km';
+  const a = T.paceTxt('run', 179.6, 1);
+  const b = T.minPerKm(5.995, 1);
+  T.S.settings.distUnit = u;
+  const src = fs.readFileSync(path.join(root, 'js/cardio.ts'), 'utf8');
+  expect([a, b, /a\.date = dk\(\); a\.start = Date\.now\(\);\n  a\.run = /.test(src)], ['3:00 /km', '6:00', true]);
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;
