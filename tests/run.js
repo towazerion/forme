@@ -4593,6 +4593,45 @@ test('séries (v0.10.130) : séries validées sans être notées, une annulée p
   expect(ok, true);
 });
 
+test('robustesse (v0.10.130) : 150 séances cardio jouées au hasard (chrono, pauses, blocs passés, temps qui avance, arrêt) : pas de plantage, séance cohérente', () => {
+  let seed = +process.env.FUZZ_SEED || 161; const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+  const pick = (a) => a[Math.floor(rnd() * a.length)];
+  const realNow = Date.now, keep = T.S, fails = new Set(), bad = new Set();
+  let now = realNow(), made = 0;
+  Date.now = () => now;
+  try {
+    for (let g = 0, G = +process.env.FUZZ_N || 150; g < G; g++) {
+      T.S = T.defaults(); T.S.onboarded = true;
+      T.applyPlan(prof({ goal: 'fat', cardio: 'main', cardioAct: pick(['run', 'walk', 'bike', 'ellip', 'row']), cardioLv: Math.floor(rnd() * 3), days: 4 }), 80, null, 6);
+      const tpl = T.S.templates.find((t) => t.cardio); if (!tpl) continue;
+      tpl.cardio.stage = Math.floor(rnd() * 20);
+      let where = 'start';
+      try {
+        T.startSession(tpl.id);
+        for (let k = 0; k < 25 && T.S.active && !T.S.active.ended; k++) {
+          const act = pick(['go', 'pause', 'pause', 'skip', 'skip', 'wait', 'wait', 'wait', 'stop']);
+          where = act;
+          if (act === 'go') T.cdGo(); else if (act === 'pause') T.cdPause(); else if (act === 'skip') T.cdSkip();
+          else if (act === 'wait') { now += Math.floor(rnd() * (rnd() < 0.1 ? 7200e3 : 240e3)); T.cardioTick?.(); }
+          else T.cdStop(rnd() < 0.5);
+          if (T.S.active) { where = 'écran ' + act; T.sessionView(); }
+        }
+        where = 'fin';
+        if (T.S.active) { if (!T.S.active.ended) T.cdStop(true); T.S.active.feel = pick(['easy', 'ok', 'hard', null]); T.S.active.km = pick([null, 0, 3.2, 1e9]); T.finishCardio(); }
+        const s = T.S.sessions.at(-1);
+        if (s?.cardio) made++;
+        if (s) {
+          if (!(Number.isFinite(s.duration) && s.duration >= 0 && s.duration <= 86400)) bad.add('durée ' + s.duration);
+          if (s.cardio && !(Number.isFinite(s.cardio.kcal) && s.cardio.kcal >= 0)) bad.add('kcal ' + s.cardio.kcal);
+        }
+        where = 'écrans'; T.VIEWS.home(); T.UI.pTab = 'activity'; T.VIEWS.progress(); T.summaryView?.();
+      } catch (e) { fails.add(`${where} · ${String(e.message).slice(0, 70)}${process.env.FUZZ_N ? ' @ ' + String(e.stack).split('\n')[1].trim().replace(/.*\/js\//, '') : ''}`); }
+      T.S.active = null; T.UI.summary = null;
+    }
+  } finally { Date.now = realNow; T.UI.pTab = undefined; T.S = keep; }
+  expect([[...fails].slice(0, 8), [...bad].slice(0, 6), made > (+process.env.FUZZ_N || 150) * 0.8], [[], [], true]);
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;
