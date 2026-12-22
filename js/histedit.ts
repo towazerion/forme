@@ -160,7 +160,7 @@ export const ACTIONS_HIST: Record<string, (el: any) => any> = {
   'he-sadd': (el) => { edRead(); const x = ed()?.items[+el.dataset.j]; if (!x) return; x.sets.push({ ...(x.sets.at(-1) || { reps: 10, w: null }) }); buzz(6); keepY(); },
   'he-sdel': (el) => { edRead(); const x = ed()?.items[+el.dataset.j]; if (!x) return; x.sets.splice(+el.dataset.k, 1); buzz(6); keepY(); },
   'he-xdel': (el) => { edRead(); ed()?.items.splice(+el.dataset.j, 1); buzz(6); keepY(); },
-  'he-xadd': () => { edRead(); openExPicker(); UI.pickFor = 'hist'; },
+  'he-xadd': () => { edRead(); UI.pickFor = 'hist'; openExPicker(); },
   'he-save': () => { const was = !!ed()?.id, s = edSave(); if (!s) return; closeSheet(); buzz(20); render(); toast(tr(was ? 'Séance corrigée' : 'Séance ajoutée à ton historique')); },
   'he-cancel': () => { const id = ed()?.id; UI.hE = null; if (id) openSession(id); else closeSheet(); },
   'note-open': (el) => openNote(el.dataset.id),

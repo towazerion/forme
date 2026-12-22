@@ -1,3 +1,4 @@
+import { ROUTINES } from './mobdata.ts';
 import { LOC, getLang, nf, pl, tr } from './i18n.ts';
 import { WHO_MIN } from './consts.ts';
 import { bestHeartWeek } from './cardio.ts';
@@ -151,10 +152,11 @@ export function csvExport() {
   // v0.10.168 : un texte qui commence par = + - @ n'est pas lu comme une formule par le tableur
   const cell = (v) => { let t = v == null ? '' : typeof v === 'number' ? dec(Math.round(v * 100) / 100) : String(v); if (typeof v === 'string' && /^[=+\-@\t\r]/.test(t)) t = `'${t}`; return (en ? /[,"\n\r]/ : /[;"\n\r]/).test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
   const res = en ? { done: 'done', easy: 'easy', fail: 'missed', skip: 'skipped' } : { done: 'réussi', easy: 'facile', fail: 'raté', skip: 'passé' }, u = U();
-  const K = en ? { cardio: 'cardio', set: 'set', weigh: 'weigh-in', meal: 'meal', sport: 'activity', day: 'day', meas: 'measurement' } : { cardio: 'cardio', set: 'série', weigh: 'pesée', meal: 'repas', sport: 'sport', day: 'jour', meas: 'mensuration' };
+  const K = en ? { cardio: 'cardio', set: 'set', weigh: 'weigh-in', meal: 'meal', sport: 'activity', day: 'day', meas: 'measurement', mob: 'mobility', water: 'water', note: 'note' } : { cardio: 'cardio', set: 'série', weigh: 'pesée', meal: 'repas', sport: 'sport', day: 'jour', meas: 'mensuration', mob: 'mobilité', water: 'eau', note: 'note' };
   // v0.10.9 : + repas, bilan calories du jour, sports en plus et mensurations (3 colonnes de plus : kcal, protéines, détail)
   const rows: any[][] = [en ? ['type', 'date', 'workout', 'name', 'muscle', 'set', 'reps', 'load', 'unit', 'result', 'duration (min)', 'body weight (kg)', 'kcal', 'protein (g)', 'detail'] : ['type', 'date', 'séance', 'nom', 'muscle', 'série', 'reps', 'charge', 'unité', 'résultat', 'durée (min)', 'poids (kg)', 'kcal', 'protéines (g)', 'détail']];
   for (const s of [...S.sessions].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))) {
+    if (s.note) rows.push([K.note, s.date, T(s.name), '', '', '', '', '', '', '', '', '', '', '', String(s.note)]);
     if (s.cardio) { rows.push([K.cardio, s.date, T(s.name), '', '', '', '', '', '', '', Math.round((s.duration || 0) / 60), '']); continue; }
     for (const r of s.results || []) {
       if (!r.outcome || r.outcome === 'skip') continue;
@@ -173,6 +175,8 @@ export function csvExport() {
   }
   for (const m of [...(S.measures || [])].sort((a, b) => (a.date < b.date ? -1 : 1)))
     for (const [k, l] of MEASURES) if (m[k] != null) rows.push([K.meas, m.date, '', T(l), '', '', '', '', '', '', '', '', '', '', `${dec(m[k])} cm`]);
+  for (const [d, l] of Object.entries<any>(S.mob || {}).sort((a, b) => (a[0] < b[0] ? -1 : 1))) for (const x of Array.isArray(l) ? l : []) rows.push([K.mob, d, '', T(ROUTINES.find((r) => r.id === x.r)?.name || x.r || ''), '', '', '', '', '', '', x.min || '']);
+  for (const [d, v] of Object.entries<any>(S.water || {}).sort((a, b) => (a[0] < b[0] ? -1 : 1))) rows.push([K.water, d, '', '', '', '', '', '', '', '', '', '', '', '', `${dec(Math.round(v / 10) / 100)} L`]);
   const n = rows[0].length;   // chaque ligne a toutes les colonnes (un tableur aligne mieux)
   return '\ufeff' + rows.map((r) => [...r, ...Array(Math.max(0, n - r.length)).fill('')].map(cell).join(SEP)).join('\r\n') + '\r\n';
 }
@@ -262,6 +266,9 @@ export const BADGES = [
   { id: 'c10h', ic: 'heart', name: 'Dix heures de cardio', desc: '10 h de séances cardio au total', v: () => S.sessions.reduce((t, s) => t + (s.cardio ? s.duration || 0 : 0), 0) / 3600, goal: 10 },
   { id: 'who', ic: 'activity', name: 'Cœur en forme', desc: '150 min d\'effort soutenu en 7 jours (repère de l\'OMS)', v: () => bestHeartWeek(), goal: WHO_MIN },
   { id: 'ctop', ic: 'flag', name: 'Au sommet', desc: 'Valide le dernier palier d\'un parcours cardio', v: () => (S.sessions.some((s) => s.cardio?.next === 'top' || (s.cardio?.up && s.cardio.stage + 2 >= (s.cardio.n || 99))) ? 1 : 0), goal: 1 },
+  { id: 'km42', ic: 'steps', name: 'Marathon', desc: '42 km de cardio au total', v: () => S.sessions.reduce((t, s) => t + (+s.cardio?.km || 0), 0), goal: 42 },   // v0.10.213
+  { id: 'mob10', ic: 'waves', name: 'Souple', desc: '10 routines de mobilité', v: () => Object.values<any>(S.mob || {}).reduce((t, l) => t + (Array.isArray(l) ? l.length : 0), 0), goal: 10 },
+  { id: 'goal1', ic: 'target', name: 'Parole tenue', desc: 'Atteins un objectif de charge', v: () => (Array.isArray(S.goals) ? S.goals : []).filter((g) => g?.done).length, goal: 1 },
   { id: 'early', ic: 'sun', name: 'Lève-tôt', desc: 'Une séance finie avant 9 h', v: () => (S.sessions.some((s) => s.end && new Date(s.end).getHours() < 9) ? 1 : 0), goal: 1 },
   { id: 'inv3', ic: 'users', name: 'Recruteur', desc: '3 personnes inscrites avec ton lien d\'invitation', v: () => +(cloudCache()?.invited || 0), goal: 3 },
   { id: 'duel1', ic: 'swords', name: 'Duelliste', desc: 'Gagne un duel de la semaine', v: () => social().challenges.filter((c) => c.t === 'p' && c.done).length, goal: 1 },

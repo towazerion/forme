@@ -2,7 +2,7 @@ import { exGoalRow, liftGoalsCard } from './lifts.ts';
 import { exLoads } from './tools.ts';
 import { histMatch } from './histedit.ts';
 import { mobWeekTxt } from './mobility.ts';
-import { LOC, pl, tr } from './i18n.ts';
+import { LOC, own, pl, tr } from './i18n.ts';
 import { AFTER, VIEWS } from './consts.ts';
 import { CARDIO, cardioCard, paceTxt, stageTxt, trackOf } from './cardio.ts';
 import { cloudUser } from './cloud.ts';
@@ -90,6 +90,7 @@ export function strengthTab() {
       <div class="legend"><span><i style="background:var(--brand)"></i>${tr('force max estimée')}</span><span><i class="dash"></i>${tr('charge utilisée')}</span></div>
       <button class="tinted block with-ic" data-action="ex-sheet" data-name="${esc(UI.statEx)}" style="margin-top:12px">${ic('trophy')}${tr('Records par reps et historique')}</button>` : ''}
     <button class="plain block with-ic" data-action="mx-open">${ic('scale')}${tr('Calculer mon max')}</button>
+    <button class="plain block with-ic" data-action="ex-browse">${ic('dumbbell')}${tr('Tous les exercices')}</button>
     ${prog.length ? `<div class="section-label" style="margin:18px 0 2px">${tr('Depuis le début')}</div>${(UI.allProg ? prog : prog.slice(0, 5)).map((p) => `<div class="list-item"><span class="grow">${esc(tr(p.name))}</span><span class="small muted">${kg(p.from)} → <b style="color:var(--text)">${kg(p.to)} ${U()}</b>${p.to > p.from ? ` <span class="pill green">+${Math.round(((p.to - p.from) / p.from) * 100)} %</span>` : ''}</span></div>`).join('')}
       ${prog.length > 5 ? `<button class="plain block" data-action="more" data-k="allProg">${UI.allProg ? tr('Voir moins') : tr('Voir les {n} exercices', { n: prog.length })}</button>` : ''}`
       : `<p class="empty">${tr('Tes progrès apparaîtront après ta première séance.')}</p>`}
@@ -470,7 +471,8 @@ export function openExSheet(name) {
       <div class="legend"><span><i style="background:var(--brand)"></i>${tr('force max estimée')}</span><span><i class="dash"></i>${tr('charge utilisée')}</span></div>` : ''}
     <div class="section-label" style="margin:16px 0 2px">${tr('Dernières fois')}</div>
     ${last.map(({ date, r }) => `<div class="list-item"><span class="grow">${fmtDate(date, { weekday: 'short', day: 'numeric', month: 'short' })}<br><span class="small muted">${setsTxt(r)}</span></span>${r.record ? ic('trophy', 'gold') : ''}${icon[r.outcome] || ''}</div>`).join('')}`}
-    <button class="plain block" data-action="sheet-close" style="margin-top:10px">${tr('Fermer')}</button>`;
+    ${own(S.customEx, norm(name)) ? `<div class="grid2 he-acts" style="margin-top:14px"><button class="tinted with-ic" data-action="cx-edit" data-name="${esc(name)}">${ic('sliders')}${tr('Modifier la fiche')}</button><button class="tinted danger-text" data-action="cx-del" data-name="${esc(name)}">${tr('Supprimer')}</button></div>` : ''}
+    ${UI.pickFor === 'browse' ? `<button class="plain block" data-action="ex-browse-back" style="margin-top:10px">${tr('Retour à la liste')}</button>` : `<button class="plain block" data-action="sheet-close" style="margin-top:10px">${tr('Fermer')}</button>`}`;
   showSheet();
   const pts = H.filter(({ r }) => e1rm(r));
   if (pts.length >= 2) setTimeout(() => chart('ch-exs', { title: tr('Force estimée sur {x}', { x: tr(name) }), unit: U(), labels: pts.map((p) => fmtDate(p.date, { day: 'numeric', month: 'numeric' })),

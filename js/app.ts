@@ -21,6 +21,7 @@ import './water.ts';   // v0.10.210
 import './tools.ts';
 import './session.ts';
 import './cardio.ts';
+import './gps.ts';   // v0.10.213
 import './flow.ts';   // v0.10.206 : lecteur à blocs minutés
 import './mobility.ts';
 import './cycle.ts';

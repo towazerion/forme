@@ -6045,6 +6045,36 @@ test('objectifs de charge (v0.10.214) : poids du corps, secondes, sauvegarde, ja
   expect(T.checkGoals(false), 0, 'série ratée');
 });
 
+test('GPS (v0.10.213) : mètres justes, sur place rien, sauts ignorés, pause ignorée', () => {
+  const at = (m, t, acc = 8) => ({ la: 48 + m / 111195, lo: 2, t: t * 1000, acc });
+  expect(Math.round(T.meters(at(0, 0), at(1000, 0))), 1000);
+  const run = (pts, act = 'run') => { let last = null, m = 0; for (const p of pts) { const r = T.gpsStep(last, p, act); last = r.last; m += r.m; } return m; };
+  // 1 km à 10 km/h, un point par seconde, avec ±2 m de bruit
+  let s = 7; const noise = () => { s = (s * 16807) % 2147483647; return ((s % 400) - 200) / 100; };
+  const km = run(Array.from({ length: 361 }, (_, i) => at(i * 2.7778 + noise(), i)));
+  if (Math.abs(km - 1000) > 40) throw new Error(`1 km mesuré ${Math.round(km)} m`);
+  expect(run(Array.from({ length: 300 }, (_, i) => at(noise(), i))), 0, 'immobile 5 min');
+  expect(run([at(0, 0), at(500, 5), at(12, 8)]) < 15, true, 'saut de 500 m en 5 s');
+  expect(run([at(0, 0), at(30, 10, 80)]), 0, 'point trop imprécis');
+  expect(Math.round(run([at(0, 0), at(800, 300)])), 800, 'après une veille : ligne droite plausible');
+});
+test('fréquence cardiaque (v0.10.213) : selon l\'âge, absente sans âge ou pendant la grossesse', () => {
+  expect([T.hrZone(1, 30), T.hrZone(2, 30), T.hrZone(1, 70), T.hrZone(1, null)], [[120, 145], [145, 180], [100, 120], null]);
+  T.S.cycle = { on: true, mode: 'preg', preg: { due: T.addDays(T.dk(), 90) } }; expect(T.hrZone(1, 30), null); T.S.cycle = { on: false };
+});
+
+test('bibliothèque d\'exercices (v0.10.213) : consultation sans ajout, exercice perso visible, badges et export des nouveautés', () => {
+  T.S.customEx = { [T.norm('Curl maison')]: { name: 'Curl maison', g: 'Biceps', equip: 'd', pattern: 'iso' } };
+  T.UI.exG = ''; T.UI.exE = ''; T.UI.pickFor = 'browse';
+  const look = T.exListHTML('curl'); T.UI.pickFor = null; const add = T.exListHTML('curl');
+  expect([/data-action="(x-pick|ex-peek)"/.test(look), /data-action="ex-sheet"[^>]*data-name="Curl maison"/.test(look), /data-action="x-pick"[^>]*data-name="Curl maison"/.test(add)], [false, true, true]);
+  T.S.customEx = {};
+  T.S.mob = { [day(2)]: [{ id: 'a', r: 'desk', min: 4 }] }; T.S.water = { [day(2)]: 1500 };
+  T.S.sessions = [{ id: 's', date: day(3), name: 'Push', duration: 60, note: '=1+1', results: [] }, { id: 'c', date: day(2), name: 'Marche', duration: 1800, results: [], cardio: { km: 3.2 } }];
+  const csv = T.csvExport();
+  expect([csv.includes(`mobilité;${day(2)};;Pause bureau`), csv.includes(`eau;${day(2)}`), csv.includes("'=1+1"), T.BADGES.find((b) => b.id === 'km42').v()], [true, true, true, 3.2]);
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });

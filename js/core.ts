@@ -20,7 +20,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.212';
+export const APP_VERSION = '0.10.213';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -545,7 +545,8 @@ export function newExercise(name) {
 }
 
 export function exListHTML(q = '') {
-  const f = fold(q), inTpl = new Set<any>(((UI.pickFor === 'session' ? S.active?.items : UI.pickFor === 'hist' ? UI.hE?.items : UI.pickFor === 'ob' ? UI.obP?.mine?.[UI.obPick]?.ex : tplById(UI.editTpl)?.exercises) || []).map((x) => norm(x.name)));
+  const look = UI.pickFor === 'browse';   // v0.10.213 : on consulte, on n'ajoute rien
+  const f = fold(q), inTpl = new Set<any>(((look ? [] : UI.pickFor === 'session' ? S.active?.items : UI.pickFor === 'hist' ? UI.hE?.items : UI.pickFor === 'ob' ? UI.obP?.mine?.[UI.obPick]?.ex : tplById(UI.editTpl)?.exercises) || []).map((x) => norm(x.name)));
   // v0.10.205 : filtres (muscle, matériel) et exercices perso dans leur groupe ; une recherche passe outre le muscle choisi
   const eq = UI.exE || '', allow = eq === 'mine' ? equipSet(UI.pickFor === 'ob' ? UI.obP : profileOf()) : '', mine = Object.values<any>(S.customEx || {});
   const okEq = (c) => !eq || (eq === 'mine' ? fits(allow, c[0], c[5]) : eq === 'w' ? 'wg'.includes(c[5]) : c[5] === eq);
@@ -556,9 +557,9 @@ export function exListHTML(q = '') {
     return `<div class="ex-group"><div class="ex-group-head">${muscleBadge(g, 26)}<b>${tr(g)}</b></div>
       ${rows.map(([n, , , , , e]) => { const has = inTpl.has(norm(n)), st = exerciseSetup(n);
         // v0.10.46 · à côté de chaque exercice, « Bien faire » : consignes et schéma avant de l'ajouter
-        return `<div class="ex-pick-row"><button class="food-row ${has ? 'has' : ''}" data-action="x-pick" data-name="${esc(n)}"><span class="grow"><b>${esc(tr(n))}</b><br>
-          <span class="small muted">${has ? tr('déjà dans la séance') : `${st.min}-${st.max} ${/\(secondes/.test(n) ? 's' : /\(pas\)/.test(n) ? tr('pas') : 'reps'} · ${equipTxt(e)}${st.w ? ` · ${kg(st.w)}\u00a0${U()}` : ''}`}</span></span>${ic(has ? 'check' : 'plus')}</button>
-          <button class="icon ex-peek" data-action="ex-peek" data-name="${esc(n)}" aria-label="${esc(tr('Bien faire : {x}', { x: tr(n) }))}">${ic('info')}</button></div>`; }).join('')}</div>`;
+        return `<div class="ex-pick-row"><button class="food-row ${has ? 'has' : ''}" data-action="${look ? 'ex-sheet' : 'x-pick'}" data-name="${esc(n)}"><span class="grow"><b>${esc(tr(n))}</b><br>
+          <span class="small muted">${has ? tr('déjà dans la séance') : `${st.min}-${st.max} ${/\(secondes/.test(n) ? 's' : /\(pas\)/.test(n) ? tr('pas') : 'reps'} · ${equipTxt(e)}${st.w ? ` · ${kg(st.w)}\u00a0${U()}` : ''}`}</span></span>${ic(has ? 'check' : look ? 'chevR' : 'plus')}</button>${look ? '' : `
+          <button class="icon ex-peek" data-action="ex-peek" data-name="${esc(n)}" aria-label="${esc(tr('Bien faire : {x}', { x: tr(n) }))}">${ic('info')}</button>`}</div>`; }).join('')}</div>`;
   }).join('');
   return out || `<p class="empty">${tr('Aucun exercice trouvé.')}</p>${eq || UI.exG ? `<button class="tinted block" data-action="ex-filt" data-k="0">${tr('Retirer les filtres')}</button>` : ''}`;
 }
@@ -572,7 +573,7 @@ export function exFiltersHTML() {
 export function openExPicker(keep = false) {
   // à la maison ou au poids du corps, la liste s'ouvre sur ce qu'on a
   if (!keep) { UI.exG = ''; UI.exE = placeOf(UI.pickFor === 'ob' ? UI.obP : profileOf()) !== 'gym' ? 'mine' : ''; }
-  $('#sheet-title').textContent = tr('Ajouter un exercice');
+  $('#sheet-title').textContent = tr(UI.pickFor === 'browse' ? 'Tous les exercices' : 'Ajouter un exercice');
   $('#sheet-body').innerHTML = `
     <input id="ex-q" enterkeyhint="search" aria-label="${tr('Rechercher un exercice')}" type="search" placeholder="${tr('Rechercher (presse, curl, dos…)')}" autocomplete="off" style="margin-top:10px">
     <div id="ex-filts">${exFiltersHTML()}</div>
@@ -586,17 +587,17 @@ export function openExPicker(keep = false) {
 export function openCustomEx() {
   const c = UI.cx = UI.cx || { name: '', g: 'Pectoraux', equip: 'm', kind: 'comp' };
   const chip = (k, v, label) => `<button class="chip ${c[k] === v ? 'on' : ''}" data-action="cx-set" data-k="${k}" data-v="${esc(v)}">${esc(tr(label))}</button>`;
-  $('#sheet-title').textContent = tr('Exercice perso');
+  $('#sheet-title').textContent = tr(c.edit ? 'Modifier ma fiche' : 'Exercice perso');
   $('#sheet-body').innerHTML = `
     <label class="ob-lab" for="cx-name">${tr('Nom')}</label>
-    <input id="cx-name" type="text" maxlength="60" placeholder="${tr('Ex. : Presse à cuisses inclinée')}" value="${esc(c.name)}" autocomplete="off">
+    <input id="cx-name" type="text" maxlength="60" ${c.edit ? 'readonly' : ''} placeholder="${tr('Ex. : Presse à cuisses inclinée')}" value="${esc(c.name)}" autocomplete="off">
     <div class="ob-lab" style="margin-top:12px">${tr('Muscle principal')}</div>
     <div class="chips">${Object.keys(CATALOG).map((g) => chip('g', g, g)).join('')}</div>
     <div class="ob-lab" style="margin-top:12px">${tr('Matériel')}</div>
     <div class="chips">${Object.entries(CUSTOM_EQUIP).map(([k, l]) => chip('equip', k, l)).join('')}</div>
     ${CUSTOM_PATTERN[c.g] ? `<div class="ob-lab" style="margin-top:12px">${tr('Type')}</div>
     <div class="chips">${chip('kind', 'comp', 'Plusieurs articulations (développé, rowing, squat…)')}${chip('kind', 'iso', 'Une seule (curl, extension…)')}</div>` : ''}
-    <button class="primary block" data-action="cx-save" style="margin-top:16px">${tr('Ajouter')}</button>
+    <button class="primary block" data-action="cx-save" style="margin-top:16px">${tr(c.edit ? 'Enregistrer' : 'Ajouter')}</button>
     <button class="plain block" data-action="sheet-close" style="margin-top:6px">${tr('Annuler')}</button>`;
   showSheet();
 }

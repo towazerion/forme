@@ -3769,3 +3769,8 @@ h2 + .lg-row { border-top: 0; }
 .lg-row .ic { width: 14px; height: 14px; margin: 0 5px 0 0; vertical-align: -2px; }
 .ex-memo + .ex-memo { margin-top: 8px; }
 .mob-mv { padding: 10px 0; }
+
+/* ---------- v0.10.213 · cardio : GPS et fréquence cardiaque ---------- */
+.cd-gps { margin: 4px 0 2px; font-size: 1.125rem; font-weight: 750; font-variant-numeric: tabular-nums; }
+.cd-gps-sw { margin: 10px 0 14px; }
+.cd-hr { margin: 8px 0 12px; }

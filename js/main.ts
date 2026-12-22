@@ -1,4 +1,4 @@
-import { LANGS, getLang, loadEN, nf, pl, tr } from './i18n.ts';
+import { LANGS, getLang, loadEN, nf, own, pl, tr } from './i18n.ts';
 import { AFTER, TABS, TAB_ORDER } from './consts.ts';
 import { ACTIONS_AMIS, addSessionPhoto, sumPhotoFeed, sumPhotoPick } from './amis.ts';
 import { CARDIO, CARDIO_LV, CARDIO_MODES, TRACKS, cardioPlan, cardioSplit, cardioTemplate, cdGo, cdPause, cdSkip, cdStop, clampStage, finishCardio, setTrack, stageLabel, stageMinutes, stageTxt, startStage, timelineHTML, tplDuration, tplReady, trackBlocks, trackOf } from './cardio.ts';
@@ -20,6 +20,7 @@ import { actKcal, addMeal, addMeals, lookupBarcode, openActivity, openCustomMeal
 import { ACTIONS_PERIOD } from './period.ts';
 import { DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, applyPlan, cueOf, kcalWhy, nutritionFor, profileOf, recompChoiceHTML, setBands, setEquip, suggestWeight, tplMinutes, weightGoalFor } from './plan.ts';
 import { ACTIONS_OBPLAN, goalFloor, goalMonths, goalReset, mineConvert, mineHTML, mineOk, minePick, mineRead, mineTemplates, obExRows, obSteps, obTemplates, readTarget } from './obplan.ts';
+import { gpsStop } from './gps.ts';
 import { ACTIONS_LIFTS } from './lifts.ts';
 import { ACTIONS_CIRC } from './circuits.ts';
 import { ACTIONS_LEARN } from './learn.ts';
@@ -406,7 +407,7 @@ export const ACTIONS = {
   'free-start': () => { closeSheet(); startFree(); },
   // v0.9.39 : réglages de machine, gardés par exercice et montrés à chaque séance
   'memo-edit': (el) => openMemo(el.dataset.name),
-  'ex-sheet': (el) => openExSheet(el.dataset.name),
+  'ex-sheet': (el) => { if (UI.pickFor === 'browse' && $('#ex-list') && el.closest?.('#ex-list')) UI.peekQ = $('#ex-q')?.value || ''; else if (!el.closest?.('#sheet')) UI.pickFor = UI.pickFor === 'browse' ? null : UI.pickFor; openExSheet(el.dataset.name); },
   'ex-peek': (el) => openExPeek(el.dataset.name, document.querySelector<HTMLInputElement>('#ex-q')?.value || ''),
   'ex-peek-back': () => {   // retour à la liste des exercices, avec la recherche en cours
     openExPicker(true); const q = document.querySelector<HTMLInputElement>('#ex-q');
@@ -804,7 +805,7 @@ export const ACTIONS = {
     { action: 'finish', html: `<b>${tr('Valider ce qui est fait')}</b><span class="small muted">${tr('Les exercices non validés sont ignorés')}</span>` },
     { action: 'abandon', html: abandonHTML() },
   ])),
-  abandon: () => { closeSheet(); S.active = null; stopTimer(); keepAwake(false); save(); render(true, 'zoom'); },
+  abandon: () => { closeSheet(); gpsStop(); S.active = null; stopTimer(); keepAwake(false); save(); render(true, 'zoom'); },
   finish: () => {
     closeSheet();
     if (S.active?.kind === 'cardio') {
@@ -923,10 +924,20 @@ export const ACTIONS = {
   'cx-open': () => { UI.cx = null; openCustomEx(); },
   'cx-set': (el) => { const v = $('#cx-name')?.value; if (typeof v === 'string') UI.cx.name = v; UI.cx[el.dataset.k] = el.dataset.v; buzz(6); openCustomEx(); },
   'cx-save': () => {
-    const name = saveCustomEx(); if (!name) { toast(tr('Donne-lui un nom')); return; }
-    save(); ACTIONS['x-pick']({ dataset: { name } });
+    const was = UI.cx?.edit, name = saveCustomEx(); if (!name) { toast(tr('Donne-lui un nom')); return; }
+    save(); if (was) { render(); openExSheet(name); return toast(tr('Fiche enregistrée')); } ACTIONS['x-pick']({ dataset: { name } });
   },
+  'cx-edit': (el) => { const x = own(S.customEx, norm(el.dataset.name)); if (!x) return; UI.cx = { name: x.name, g: x.g, equip: x.equip, kind: x.pattern === 'iso' ? 'iso' : 'comp', edit: true }; openCustomEx(); },
+  'cx-del': (el) => {
+    const k = norm(el.dataset.name), x = own(S.customEx, k); if (!x) return;
+    if (!confirm(tr('Supprimer la fiche « {x} » ? Tes séances et ton historique la gardent, mais sans muscle ni matériel.', { x: x.name }))) return;
+    const { [k]: gone, ...rest } = S.customEx; S.customEx = rest; save(); closeSheet(); render();
+    toast(tr('Fiche supprimée'), () => { S.customEx = { ...(S.customEx || {}), [k]: gone }; save(); render(); });
+  },
+  'ex-browse': () => { UI.pickFor = 'browse'; openExPicker(); },
+  'ex-browse-back': () => { UI.pickFor = 'browse'; openExPicker(true); const q = document.querySelector<HTMLInputElement>('#ex-q'); if (q && UI.peekQ) { q.value = UI.peekQ; $('#ex-list').innerHTML = exListHTML(UI.peekQ); } },
   'x-pick': (el) => {
+    if (UI.pickFor === 'browse') { if (el.dataset.name) openExSheet(el.dataset.name); return; }
     if (UI.pickFor === 'hist') { const n = el.dataset.name || (prompt(tr('Nom de l\'exercice')) || '').trim().slice(0, 60); if (n) histPick(n); return; }   // v0.10.208 : séance de l'historique
     if (UI.pickFor === 'ob' && UI.obP) { if (el.dataset.name) minePick(el.dataset.name); return; }   // v0.10.201 : programme recopié dans la présentation
     if (UI.pickFor === 'session' && S.active) {   // ajout pendant la séance (mode avancé)
@@ -1325,6 +1336,11 @@ export function boot() {
       if (k === 'name') { S.settings.name = t.value.trim(); return save(); }
       if (k === 'fx') { S.settings.fx = val === '1'; S.settings.fxSet = true; save(); ambient(); return render(); }   // v0.9.95 : le choix fait ici l'emporte sur la détection
       if (k === 'bands') { const n = setBands(val === '1'); render(); toast(val === '1' ? tr(profileOf().equip === 'gym' ? 'Élastiques notés : ils serviront aux remplacements' : 'Élastiques notés') : n ? tr(pl(n) ? 'Élastiques retirés : {n} exercices remplacés' : 'Élastiques retirés : {n} exercice remplacé', { n }) : tr('Élastiques retirés')); return; }
+      if (k === 'gps') {   // la question du téléphone arrive ici, pas au premier pas
+        S.settings.gps = val === '1'; save();
+        if (val === '1') navigator.geolocation?.getCurrentPosition?.(() => {}, (e) => { if (e.code === 1) { S.settings.gps = false; save(); if (t.isConnected) t.checked = false; toast(tr('Position refusée par le téléphone')); } }, { enableHighAccuracy: true, timeout: 15000 });
+        return;
+      }
       if (k === 'waterOff') { if (val === '1') delete S.settings.waterOff; else S.settings.waterOff = true; save(); return; }
       if (k === 'advanced') { S.settings.advanced = val === '1'; save(); toast(tr(val === '1' ? 'Mode avancé activé' : 'Mode avancé coupé')); return; }
       if (k === 'perWeek') { const v = num(val); if (v != null && v > 0) setPerWeek(v); t.value = String(S.settings.perWeek); return save(); }   // 7 jours au plus ; le passé garde son objectif

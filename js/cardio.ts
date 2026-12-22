@@ -4,7 +4,9 @@ import { sumPhotoHTML } from './amis.ts';
 import { addDays, capacityOf, distT, distV, dk, DU, esc, fmtDur, fmtMin, kg, metKcalNet, MI, nextTemplate, round1, S, save, tplById, UI, uid, weightStatus, z2, summarySession } from './core.ts';
 import { onlineAfterSession, onlineSumLine } from './friends.ts';
 import { backupCard, backupDue, glassSlot, lumi } from './home.ts';
-import { profileOf, tplMinutes } from './plan.ts';
+import { GPS, gpsAble, gpsStart, gpsStop, gpsTxt } from './gps.ts';
+import { postInfo, pregInfo } from './mama.ts';
+import { ageNow, profileOf, tplMinutes } from './plan.ts';
 import { render } from './render.ts';
 import { badgesWonHTML, confettiHTML, streak, streakAfter } from './session.ts';
 import { checkChallenges } from './social.ts';
@@ -275,6 +277,7 @@ export const cdGo = () => {
   a.run = { t0: Date.now(), paused: 0, pause: null, skip: 0 };
   CD.bi = 0; CD.beep = null; CD.min1 = null;
   cdAnnounce(a, 0);
+  const act = trackOf(a.track).act; if (S.settings.gps && gpsAble(act)) gpsStart(act);
   save(); render();
 };
 export function cdPause() {
@@ -304,6 +307,8 @@ export function cdStop(early) {
     const endAt = a.run.t0 + a.run.paused + Math.max(0, blocksSec(a.blocks) - (a.run.skip || 0)) * 1000;
     a.run.pause = early ? Date.now() : Math.min(Date.now(), endAt);
   }
+  gpsStop();
+  if (a.km) a.km = Math.round(a.km * 100) / 100;
   a.ended = true; a.early = !!early || !a.run;
   if (!early) { buzz([60, 60, 60, 60, 160]); beep(880, 0.12); setTimeout(() => beep(1175, 0.12), 130); setTimeout(() => beep(1568, 0.3), 260); say(tr('Séance terminée. Bravo !')); }
   save(); render(true);
@@ -330,6 +335,9 @@ export function cardioTick() {
   el('cd-ring')?.style.setProperty('--p', Math.min(1, at.into / b.s).toFixed(3));
   const total = blocksSec(a.blocks), mk = el('cd-mark'); if (mk) mk.style.left = `${Math.min(100, (pos / total) * 100).toFixed(2)}%`;
   const l = el('cd-left'); if (l) l.textContent = fmtDur(total - pos);
+  const act = trackOf(a.track).act;
+  if (S.settings.gps && GPS.id == null && GPS.state !== 'denied' && gpsAble(act)) gpsStart(act);   // app rouverte en pleine sortie
+  const g = el('cd-gps'); if (g) { const x = gpsTxt(a, act); if (g.textContent !== x) g.textContent = x; }
 }
 // L'app passe en arrière-plan pendant un bloc : notification (avec vibration) à chaque changement de bloc.
 // v0.10.164 : tous les changements restants (avant : seulement le suivant), et au retour on reprend sans annoncer un bloc déjà commencé
@@ -368,7 +376,18 @@ export function stageRows(key, stage) {
       : row(tr('{n} fois, puis {w} {d} entre deux', { n: s.r, w: lc(tr(T.L.off)), d: fmtSec(s.off) }), `${tr(T.L.on)} · ${tr(EFFORT[I.on].name).toLowerCase()}`, `${s.r} × ${fmtSec(s.on)}`, I.on),
     T.cool ? row(tr('Retour au calme'), T.L.cool, `${T.cool} min`, 0) : ''].join('');
 }
-export const effortLegend = () => `<div class="cd-legend">${EFFORT.map((e, i) => `<div><i class="cd-dot e${i}"></i><b>${tr(e.name)}</b><span>${tr(e.talk)}</span></div>`).join('')}</div>`;
+export const effortLegend = () => `<div class="cd-legend">${EFFORT.map((e, i) => `<div><i class="cd-dot e${i}"></i><b>${tr(e.name)}</b><span>${tr(e.talk)}${hrTxt(i) ? ` ${hrTxt(i)}` : ''}</span></div>`).join('')}</div>`;
+const act_ = (a) => trackOf(a.track).act;
+/* v0.10.213 · Fréquence cardiaque : un repère en plus du souffle, pour qui a une montre.
+   Maximum estimé 208 − 0,7 × âge (Tanaka et coll., 2001, à une dizaine de battements près) ; modéré 64 à 76 %, intense 77 à 95 % (ACSM).
+   Rien sans âge connu ni pendant la grossesse ou le post-partum : le souffle est alors le bon repère. */
+export function hrZone(i: number, age = ageNow(S.settings.profile || {}), today = dk()): [number, number] | null {
+  if (!(age >= 14 && age <= 100) || pregInfo(today) || ((postInfo(today) as any)?.birth && (postInfo(today) as any).stage !== 'done')) return null;
+  const m = 208 - 0.7 * age, z = [[0.5, 0.64], [0.64, 0.77], [0.77, 0.95]][i], r = (x) => Math.round((m * x) / 5) * 5;
+  return z ? [r(z[0]), r(z[1])] : null;
+}
+export const hrTxt = (i: number) => { const z = hrZone(i); return z ? tr('{a} à {b} bpm.', { a: z[0], b: z[1] }) : ''; };
+const hrNote = () => (hrZone(0) ? `<p class="small muted cd-hr">${tr('Battements par minute estimés d\'après ton âge, à une dizaine près. Problème de cœur ou médicament qui le ralentit : fie-toi au souffle et à ton médecin.')}</p>` : '');
 
 export function cardioView() {
   const a = S.active, T = trackOf(a.track), act = CARDIO[T.act], total = blocksSec(a.blocks);
@@ -384,8 +403,10 @@ export function cardioView() {
       ${timelineHTML(a.blocks)}
       <div class="cd-rows">${stageRows(a.track, a.stage)}</div>
       ${effortLegend()}
+      ${hrNote()}
       ${T.cue ? `<div class="note ex-note">${esc(tr(T.cue))}</div>` : ''}
       ${warn ? `<div class="note warn">${tr('Sport à impact : démarre tout doucement. Une gêne aux genoux ou aux chevilles ? Passe au vélo ou à l\'elliptique.')}</div>` : ''}
+      ${gpsAble(T.act) ? `<label class="switch-row cd-gps-sw"><span><b>${tr('Mesurer la distance')}</b><small>${tr('Avec le GPS, écran allumé. Le trajet n\'est ni gardé ni envoyé.')}</small></span><input type="checkbox" class="switch" data-setting="gps" ${S.settings.gps ? 'checked' : ''}></label>` : ''}
       <button class="primary block big with-ic" data-action="cd-go">${ic('play')}${tr('Lancer le chrono')}</button>
       <p class="small muted center cd-help">${tr(S.settings.sound && S.settings.voice !== false ? 'Un bip, une vibration et une voix annoncent chaque changement. L\'écran reste allumé.' : 'Un bip, une vibration annoncent chaque changement. L\'écran reste allumé.')}</p>
     </div>`;
@@ -410,7 +431,8 @@ export function cardioView() {
     <div class="row between"><span class="sub">${tr('Bloc {a} / {b}', { a: at.i + 1, b: a.blocks.length })}</span><span class="pill cd-pill e${b.i}">${tr(EFFORT[b.i].name)}</span></div>
     <h2 class="cd-label">${esc(tr(b.l))}</h2>
     <div class="cd-ring" id="cd-ring" style="--p:${Math.min(1, at.into / b.s).toFixed(3)}"><div><span class="cd-time" id="cd-time">${fmtDur(Math.ceil(at.left))}</span><small>${tr(paused ? 'en pause' : 'dans ce bloc')}</small></div></div>
-    <p class="cd-talk">${ic('info')}<span>${tr(EFFORT[b.i].talk)}</span></p>
+    <p class="cd-talk">${ic('info')}<span>${tr(EFFORT[b.i].talk)}${hrTxt(b.i) ? ` ${hrTxt(b.i)}` : ''}</span></p>
+    ${S.settings.gps && gpsAble(act_(a)) ? `<p class="cd-gps" id="cd-gps">${gpsTxt(a, act_(a))}</p>` : ''}
     <div class="cd-next">${nb ? `${tr('Ensuite :')} <b>${esc(tr(nb.l))}</b> · ${fmtSec(nb.s)}` : `<b>${tr('Dernier bloc !')}</b>`}</div>
     ${timelineHTML(a.blocks, pos)}
     <div class="row between small muted cd-tot"><span>${esc(stageTxt(a.track, a.stage))}</span><span>${tr('reste')} <b id="cd-left">${fmtDur(total - pos)}</b></span></div>
