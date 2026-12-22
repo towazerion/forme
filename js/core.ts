@@ -19,7 +19,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.200';
+export const APP_VERSION = '0.10.201';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -57,6 +57,16 @@ export const bwv = (v) => (v == null ? v : BU() === 'lb' ? Math.round(v * LB * 1
 export const bwk = (v) => (v == null ? v : BU() === 'lb' ? Math.round(v / LB * 100) / 100 : round1(v));   // unité choisie → kg
 export const bwN = (v) => (v == null ? '–' : kg(Math.round(bwv(v) * 10) / 10));   // v0.10.8 : poids du corps à 0,1 près (80,2 et non 80,17)
 export const bwT = (v) => `${bwN(v)} ${BU()}`;
+/* v0.10.201 · Première ouverture : les unités suivent l'endroit où est le téléphone (son fuseau horaire, sans GPS ni réseau).
+   Livres, pieds et miles aux États-Unis ; kilos, centimètres et kilomètres partout ailleurs. On change d'un appui dans la présentation. */
+export function phoneImperial(tz?: string) {
+  try { tz = tz ?? Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { tz = ''; }
+  return /^US\/|^America\/(New_York|Detroit|Chicago|Denver|Boise|Phoenix|Los_Angeles|Anchorage|Juneau|Sitka|Metlakatla|Yakutat|Nome|Adak|Menominee|Puerto_Rico|Shiprock|Louisville|Indianapolis|Fort_Wayne|Knox_IN|Kentucky\/|Indiana\/|North_Dakota\/)|^Pacific\/(Honolulu|Johnston)$/.test(tz || '');
+}
+export function setUnits(imp: boolean) {
+  S.settings.bwUnit = imp ? 'lb' : 'kg'; S.settings.distUnit = imp ? 'mi' : 'km';
+  if (U() !== (imp ? 'lb' : 'kg')) convertLoads(imp ? 'lb' : 'kg');
+}
 /* v0.10.61 · Unité des distances (S.settings.distUnit : km ou miles). Tout reste stocké en km : seuls l'affichage et la saisie changent,
    et le fil des amis affiche leurs distances dans MON unité. */
 export const MI = 1.609344;
@@ -237,6 +247,12 @@ export const CUSTOM_PATTERN = { 'Pectoraux': 'hpush', 'Épaules': 'vpush', 'Dos 
 export const CUSTOM_EQUIP = { m: 'Machine ou poulie', d: 'Haltères', b: 'Barre', w: 'Poids du corps', e: 'Élastique' };
 /** Matériel disponible selon le lieu d'entraînement (profil) : les codes du catalogue autorisés. */
 export const EQUIP_SETS = { gym: 'mbdwg', home: 'dwe', bw: 'we', none: 'w' };   // v0.9.59 : « none » = sans aucun matériel, pas même un élastique
+/** v0.10.201 · Exercices aux haltères qui demandent en plus un banc (à la maison, on n'en a pas toujours). Les autres se font debout ou sur une chaise. */
+export const BENCH = new Set<string>(['Développé couché haltères', 'Développé incliné haltères', 'Écarté haltères', 'Pullover haltère', 'Curl incliné haltères']);
+/** A-t-on un banc ? Les profils d'avant (« Haltères et banc » d'un bloc) le gardent. */
+export const hasBench = (p) => (!p?.equip || p.equip === 'gym' ? true : p.bench != null ? !!p.bench : p.equip === 'home');
+/** Un exercice est-il faisable avec ce matériel ? allow : la chaîne d'equipSet (« k » = banc). */
+export const fits = (allow, name, equip) => allow.includes(equip) && (!BENCH.has(name) || allow.includes('k'));
 /** v0.9.98 · Élastiques : un réglage à part (profile.bands). Par défaut oui à la maison et au poids du corps, non en salle et sans matériel. */
 export const hasBands = (p) => (p?.bands != null ? !!p.bands : p?.equip === 'home' || p?.equip === 'bw');
 /* v0.10.4 · Le matériel en deux temps : le lieu (salle, maison, poids du corps), puis ce qu'on a, en pastilles.
@@ -245,27 +261,28 @@ export const hasBands = (p) => (p?.bands != null ? !!p.bands : p?.equip === 'hom
 export const PLACES = { gym: { name: 'Salle', sub: 'tout le matériel', icon: 'dumbbell' }, home: { name: 'Maison', sub: 'ton matériel', icon: 'home' }, bw: { name: 'Poids du corps', sub: 'le sol, une chaise', icon: 'steps' } };
 export const placeOf = (p) => (p?.place && PLACES[p.place] ? p.place : !p?.equip || p.equip === 'gym' ? 'gym' : p.equip === 'home' ? 'home' : 'bw');
 /** Les pastilles d'un lieu : [clé, nom]. */
-export const haveChips = (place) => (place === 'gym' ? [['bands', 'Élastiques']] : place === 'home' ? [['db', 'Haltères et banc'], ['bands', 'Élastiques']] : [['bands', 'Élastique']]);
+export const haveChips = (place) => (place === 'gym' ? [['bands', 'Élastiques']] : place === 'home' ? [['db', 'Haltères'], ['bench', 'Banc'], ['bands', 'Élastiques']] : [['bands', 'Élastique']]);
 /** Lieu + ce qu'on a → { place, equip, bands }. */
-export function equipFrom(place, db, bands) {
+export function equipFrom(place, db, bands, bench = false) {
   if (place === 'gym') return { place, equip: 'gym', bands: !!bands };
-  if (place === 'home' && db) return { place, equip: 'home', bands: !!bands };
+  if (place === 'home') return { place, equip: db ? 'home' : bands ? 'bw' : 'none', bands: !!bands, bench: !!bench };
   return { place, equip: bands ? 'bw' : 'none', bands: !!bands };
 }
 /** Ce qu'on a coché (pour les pastilles). */
-export const haveOf = (p) => ({ db: p?.equip === 'home', bands: hasBands(p) });
-/** Nouveau lieu : ce qu'on y a d'habitude (maison : haltères et élastiques ; ailleurs : rien en plus). */
+export const haveOf = (p) => ({ db: p?.equip === 'home', bench: hasBench(p), bands: hasBands(p) });
+/** Nouveau lieu : ce qu'on y a d'habitude (maison : haltères et élastiques, le banc se coche ; ailleurs : rien en plus). */
 export const placeDefaults = (place) => equipFrom(place, place === 'home', place === 'home');
 /** Ce qu'on a, après un appui sur une pastille. */
 export function haveToggle(p, k) {
   const h = haveOf(p);
   h[k] = !h[k];
-  return equipFrom(placeOf(p), h.db, h.bands);
+  return equipFrom(placeOf(p), h.db, h.bands, h.bench);
 }
 /** La phrase sous le choix : ce que le programme va utiliser. */
 export function equipNote(p) {
   const pl = placeOf(p), b = hasBands(p);
   if (pl === 'gym') return b ? 'Machines, poulies, barres et haltères. Les élastiques servent à remplacer une machine prise ou à ménager une zone.' : 'Machines, poulies, barres et haltères.';
+  if (p?.equip === 'home' && !hasBench(p)) return b ? 'Le programme utilise tes haltères et tes élastiques, sans exercice sur banc.' : 'Le programme utilise tes haltères, sans exercice sur banc.';
   if (p?.equip === 'home') return b ? 'Le programme utilise tes haltères, ton banc et tes élastiques.' : 'Le programme utilise tes haltères et ton banc.';
   return b ? 'Le programme utilise ton poids du corps et un élastique de résistance.' : 'Rien à acheter : le sol, une chaise, une porte et une serviette.';
 }
@@ -283,7 +300,7 @@ export function equipPickHTML(p, actPlace, actHave, compact = false) {
 }
 /** Matériel permis. build : pour construire le programme ; en salle, les élastiques servent aux remplacements, pas au programme. */
 export function equipSet(p, build = false) {
-  const base = (EQUIP_SETS[p?.equip] || EQUIP_SETS.gym).replace('e', '');
+  const base = (EQUIP_SETS[p?.equip] || EQUIP_SETS.gym).replace('e', '') + (hasBench(p) ? 'k' : '');   // k : banc (v0.10.201)
   return hasBands(p) && !(build && (p?.equip || 'gym') === 'gym') ? base + 'e' : base;
 }
 
@@ -364,7 +381,7 @@ export function variantOf(name, dir, equip = (typeof profileOf === 'function' ? 
   for (const chain of CHAINS) {
     const i = chain.findIndex((n) => norm(n) === norm(name));
     if (i < 0) continue;
-    for (let j = i + dir; j >= 0 && j < chain.length; j += dir) { const c = catalogOf(chain[j]); if (c && allow.includes(c.equip)) return c.name; }
+    for (let j = i + dir; j >= 0 && j < chain.length; j += dir) { const c = catalogOf(chain[j]); if (c && fits(allow, c.name, c.equip)) return c.name; }
     return null;
   }
   return null;
@@ -511,7 +528,7 @@ export function newExercise(name) {
 }
 
 export function exListHTML(q = '') {
-  const f = fold(q), inTpl = new Set<any>(((UI.pickFor === 'session' ? S.active?.items : tplById(UI.editTpl)?.exercises) || []).map((x) => norm(x.name)));
+  const f = fold(q), inTpl = new Set<any>(((UI.pickFor === 'session' ? S.active?.items : UI.pickFor === 'ob' ? UI.obP?.mine?.[UI.obPick]?.ex : tplById(UI.editTpl)?.exercises) || []).map((x) => norm(x.name)));
   const out = Object.entries<any>(CATALOG).map(([g, list]) => {
     const rows = list.filter(([n]) => !f || fold(n).includes(f) || fold(g).includes(f) || fold(tr(n)).includes(f) || fold(tr(g)).includes(f));   // recherche aussi en anglais
     if (!rows.length) return '';

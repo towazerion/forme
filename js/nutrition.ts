@@ -3,6 +3,7 @@ import { VIEWS } from './consts.ts';
 import { cloudPushScores, cloudPushSummary, cloudUser } from './cloud.ts';
 import { $, INTENSITY, S, SPORT, SPORTS, UI, actKcalOf, actsOf, addDays, bwT, carbOf, daysBetween, dec, dk, esc, fatOf, fday, fmtDate, foodOver, foodStatus, foodWeek, fromKey, kcalGoalOf, kcalOf, mealsOf, num, nutritionAdvice, protOf, round1, save, sportKcal, uid, weekStart, z2 } from './core.ts';
 import { cycleFoodCard } from './cycle.ts';
+import { ownDetector } from './ean.ts';
 import { SLOTS, SNACKS, dietOk, mealListHTML, slotNow } from './home.ts';
 import { mamaKcal } from './mama.ts';
 import { GOALS } from './plan.ts';
@@ -17,7 +18,7 @@ import type { Ev } from './types.ts';
    Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
 
 /* ---------- Scanner un code-barres (Open Food Facts) ----------
-   La caméra lit le code (BarcodeDetector de Chrome Android). Seul le code-barres est envoyé à
+   La caméra lit le code (BarcodeDetector de Chrome Android, sinon notre lecteur : ean.ts, v0.10.201, pour l'iPhone). Seul le code-barres est envoyé à
    Open Food Facts, base ouverte et gratuite, pour obtenir calories et protéines.
    Fiabilité : image HD, mise au point continue, léger zoom, lecture limitée à la zone visée,
    code accepté seulement si sa clé de contrôle est bonne et qu'il est lu deux fois de suite.
@@ -37,11 +38,12 @@ export function validEAN(code) {
 }
 export async function scanDetector() {
   if (SCAN.det) return SCAN.det;
-  if (!('BarcodeDetector' in window)) return null;
+  // v0.10.201 : pas de lecteur dans le navigateur (iPhone, Firefox, ordinateur) ou lecteur sans les codes de produits : le nôtre
+  if (!('BarcodeDetector' in window)) return (SCAN.det = ownDetector);
   const want = ['ean_13', 'ean_8', 'upc_a', 'upc_e'];
   const have = await BarcodeDetector.getSupportedFormats?.().catch(() => want) || want;
   const formats = want.filter((f) => have.includes(f));
-  if (!formats.length) return null;
+  if (!formats.length) return (SCAN.det = ownDetector);
   SCAN.det = new BarcodeDetector({ formats });
   return SCAN.det;
 }
@@ -70,7 +72,7 @@ export async function openScanner() {
       <button class="tinted" data-action="scan-lookup">${tr('Chercher')}</button></div>
     <button class="plain block" data-action="meal-back" style="margin-top:6px">${tr('Retour à la liste')}</button>`;
   showSheet();
-  $('#scan-file')?.addEventListener('change', (e: Ev) => scanPhoto(e.target.files?.[0]));
+  $('#scan-file')?.addEventListener('change', (e: Ev) => { const f = e.target.files?.[0]; e.target.value = ''; scanPhoto(f); });   // v0.10.201 : reprendre la même photo relance la lecture
   if (!cam) return;
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: false,
@@ -84,9 +86,10 @@ export async function openScanner() {
     // mise au point continue et léger zoom si le téléphone le permet (un code-barres est petit)
     const track = SCAN.stream.getVideoTracks()[0], caps: any = track.getCapabilities?.() || {}, adv: any = {};
     if (caps.focusMode?.includes('continuous')) adv.focusMode = 'continuous';
-    if (caps.zoom) adv.zoom = Math.min(caps.zoom.max, Math.max(caps.zoom.min, 1.6));
+    // v0.10.201 : zoom 2 avec notre lecteur (les iPhone récents ne font pas le point de très près : on lit d'un peu plus loin)
+    if (caps.zoom) adv.zoom = Math.min(caps.zoom.max, Math.max(caps.zoom.min, det.own ? 2 : 1.6));
     if (Object.keys(adv).length) await track.applyConstraints({ advanced: [adv] }).catch(() => {});
-    scanMsg('Vise le code-barres, à 10–15 cm, bien éclairé');
+    scanMsg(det.own ? 'Vise le code-barres, à 15–25 cm, bien éclairé' : 'Vise le code-barres, à 10–15 cm, bien éclairé');
     // on lit seulement la bande du milieu, agrandie : plus rapide et plus fiable
     const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
     let busy = false, tries = 0;
@@ -109,13 +112,22 @@ export async function openScanner() {
     scanMsg(e?.name === 'NotAllowedError' ? 'Caméra refusée : autorise-la dans les réglages du site, ou prends le code en photo.' : 'Caméra indisponible : prends le code en photo ou tape les chiffres.');
   }
 }
+/** v0.10.201 · la photo choisie, prête à lire : createImageBitmap, sinon une balise image (anciens iPhone, photos HEIC). */
+async function photoImage(file) {
+  try { return await createImageBitmap(file); } catch (e) {
+    const url = URL.createObjectURL(file), im = new Image();
+    try { im.src = url; await im.decode(); return im; } finally { setTimeout(() => URL.revokeObjectURL(url), 10000); }
+  }
+}
 /** Secours : une photo nette (mise au point de l'appareil photo), lue en entier. */
 export async function scanPhoto(file) {
   if (!file) return;
   stopScan(); scanMsg('Lecture de la photo…');
   try {
-    const det = await scanDetector(), img = await createImageBitmap(file);
-    const codes = await det.detect(img);
+    const det = await scanDetector(), img = await photoImage(file);
+    // v0.10.201 : notre lecteur en second avis, et à la place de celui du navigateur quand il n'existe pas (iPhone)
+    let codes = det.own ? [] : await det.detect(img).catch(() => []);
+    if (!codes.some((c) => validEAN(String(c.rawValue).replace(/\D/g, '')))) codes = await ownDetector.detectPhoto(img);
     for (const c of codes) if (scanHit(c.rawValue, true)) return;
     scanMsg(codes.length ? 'Code illisible : reprends la photo plus près, ou tape les chiffres.' : 'Aucun code trouvé : cadre-le bien au centre, ou tape les chiffres.');
   } catch (e) { scanMsg('Photo illisible : tape les chiffres sous le code-barres.'); }

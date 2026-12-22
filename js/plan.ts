@@ -1,6 +1,6 @@
 import { nf, tr } from './i18n.ts';
 import { cardioKcalAvg, cardioPlan, cardioSplit, cardioTemplate, interleave } from './cardio.ts';
-import { CATALOG, E, JOINT, S, addDays, barOf, barW, capacityOf, catalogOf, daysBetween, dec, dk, equipSet, exerciseSetup, fold, fromKg, groupOf, incU, lvOf, metKcalNet, norm, round1, save, setKcal, setPerWeek, uid, weekStart, weightStatus } from './core.ts';
+import { CATALOG, E, JOINT, S, addDays, barOf, barW, capacityOf, catalogOf, daysBetween, dec, dk, equipSet, exerciseSetup, fits, fold, fromKg, groupOf, incU, lvOf, metKcalNet, norm, round1, save, setKcal, setPerWeek, uid, weekStart, weightStatus } from './core.ts';
 import { cycleRedFlag } from './cycle.ts';
 import { levelState } from './level.ts';
 import { roundTo } from './session.ts';
@@ -223,7 +223,7 @@ export const COMPOUND = ['hpush', 'vpush', 'hpull', 'vpull', 'squat', 'hinge', '
 export function candidates(pattern, group, p) {
   const allow = equipSet(p, true);
   // v0.9.59 : les exercices à la serviette sont la solution sans élastique ; avec un élastique, on garde l'élastique
-  const list = (CATALOG[group] || []).filter((c) => allow.includes(c[5]) && !(allow.includes('e') && /serviette|y-t-w/i.test(c[0])));
+  const list = (CATALOG[group] || []).filter((c) => fits(allow, c[0], c[5]) && !(allow.includes('e') && /serviette|y-t-w/i.test(c[0])));
   const byPat = list.filter((c) => c[6] === pattern);
   const pool = byPat.length ? byPat : list.filter((c) => (pattern === 'iso' ? true : COMPOUND.includes(c[6])));
   let out = pool.length ? pool : list;
@@ -262,6 +262,10 @@ export function slotExercise([pattern, group, variant], p, used) {
   if (c && variant > 0 && c[7] === 'bw' && all[0]?.[7] === 'bw') c = all.find(free) || c;
   if (!c) return null;
   used.add(norm(c[0]));
+  return planExercise(c, p);
+}
+/** Un exercice du catalogue réglé pour ce profil : séries, fourchette, repos. */
+export function planExercise(c, p) {
   const compound = COMPOUND.includes(c[6]), bw = c[7] === 'bw';
   let [min, reps, max] = [c[1], c[2], c[3]], inc = c[4] || 2.5;
   const older = p.age >= 55, K = capacityOf(p);
@@ -284,6 +288,26 @@ export function slotExercise([pattern, group, variant], p, used) {
   if (bw) x.bw = true;
   if (bw && /assist/i.test(c[0])) x.w = suggestWeight(c[0], p, p.weight || weightStatus().now) ?? null;   // v0.9.59 : assistance de départ
   return x;
+}
+/** v0.10.201 · Exercices proches (même muscle), faisables avec le matériel et à la portée du profil : le même mouvement d'abord. */
+export function similarTo(name, p, taken = new Set<string>()) {
+  const g = groupOf(name), P = catalogOf(name)?.pattern, allow = equipSet(p, true), { cap, gentle } = capacityOf(p);
+  const list = (CATALOG[g] || []).filter((c) => fits(allow, c[0], c[5]) && norm(c[0]) !== norm(name) && !taken.has(norm(c[0])));
+  const ok = list.filter((c) => lvOf(c) <= cap && !(gentle && JOINT.has(c[0])));
+  return (ok.length ? ok : list).sort((a, b) => +(b[6] === P) - +(a[6] === P) || +'we'.includes(a[5]) - +'we'.includes(b[5]) || lvOf(a) - lvOf(b));
+}
+/** v0.10.201 · Remplacements choisis dans la présentation : { « séance|exercice prévu » : nouveau }. Ce qui ne va plus
+    (réponses changées : autre matériel, autre trame) est ignoré ; le nombre de séries prévu reste. */
+export function applySwaps(tpls, swaps, p) {
+  const allow = equipSet(p, true);
+  for (const t of tpls) if (!t.cardio && t.rotation !== false) t.exercises = t.exercises.map((x) => {
+    const to = swaps?.[`${t.name}|${norm(x.name)}`];
+    if (!to || t.exercises.some((y) => norm(y.name) === norm(to))) return x;
+    const c = (CATALOG[groupOf(to)] || []).find((r) => norm(r[0]) === norm(to));
+    if (!c || !fits(allow, c[0], c[5])) return x;
+    return { ...planExercise(c, p), sets: x.sets, swapOf: x.name };
+  });
+  return tpls;
 }
 /** Durée estimée d'une séance (minutes), comme sur l'accueil. */
 /** v0.9.70 : + 30 s d'installation par exercice et 2 min d'échauffement (avant : seulement séries × (repos + 45 s), ~10 min de moins que la réalité). */
@@ -522,12 +546,12 @@ export function suggestWeight(name, p = profileOf(), bodyweight = weightStatus()
 }
 
 /** Applique un profil complet : programme, nutrition, objectif de poids, pesée du jour. */
-export function applyPlan(p, weight, goalKg, months, { keepProgram = false } = {}) {
+export function applyPlan(p, weight, goalKg, months, { keepProgram = false, swaps = null, mine = null }: { keepProgram?: boolean; swaps?: any; mine?: any[] | null } = {}) {
   const k = dk();
   const prev = S.settings.profile || {};
   // v0.10.138 : p.age est déjà vieilli (profileOf) ; s'il n'a pas changé, on garde l'âge donné ET sa date, sinon l'âge comptait deux fois
   const ref = prev.ageAt || prev.builtAt, same = !!ref && p.age === ageNow(prev);
-  S.settings.profile = { goal: p.goal, sex: p.sex, age: same ? prev.age : p.age, ageAt: same ? ref : k, height: p.height, level: p.level, equip: p.equip, ...((p.place || prev.place) ? { place: p.place || prev.place } : {}), ...(p.bands != null ? { bands: !!p.bands } : {}), ...(p.bulk != null ? { bulk: !!p.bulk } : prev.bulk != null ? { bulk: prev.bulk } : {}), /* v0.10.115 : « prendre du poids quand même » gardé */ days: p.days, minutes: p.minutes, daily: p.daily || 'sit',
+  S.settings.profile = { goal: p.goal, sex: p.sex, age: same ? prev.age : p.age, ageAt: same ? ref : k, height: p.height, level: p.level, equip: p.equip, ...((p.place || prev.place) ? { place: p.place || prev.place } : {}), ...(p.bands != null ? { bands: !!p.bands } : {}), ...(p.bench != null ? { bench: !!p.bench } : {}), ...(mine ? { own: true } : {}), /* v0.10.201 : banc à part ; own = programme recopié par la personne */ ...(p.bulk != null ? { bulk: !!p.bulk } : prev.bulk != null ? { bulk: prev.bulk } : {}), /* v0.10.115 : « prendre du poids quand même » gardé */ days: p.days, minutes: p.minutes, daily: p.daily || 'sit',
     cardio: p.cardio || 'none', cardioAct: p.cardioAct || 'walk', cardioLv: p.cardioLv ?? 0, cardioDays: p.cardioDays || 1, builtAt: k,
     // date du dernier changement de niveau (le passage automatique attend 8 semaines après)
     levelSince: S.settings.profile?.level && S.settings.profile.level !== p.level ? k : S.settings.profile?.levelSince };
@@ -543,13 +567,15 @@ export function applyPlan(p, weight, goalKg, months, { keepProgram = false } = {
     const end = addDays(k, Math.round((months || 6) * 30.4));
     S.settings.plan = [{ date: k, kg: weight }, { date: end, kg: target }];
   }
-  if (!keepProgram) {
+  if (mine) S.templates = mine;   // v0.10.201 : « J'ai déjà mon programme »
+  else if (!keepProgram) {
     // les charges déjà connues (ancien programme, remplacements) sont reprises exercice par exercice
     const known = new Map<any, any>();
     // v0.9.90 : d'abord la mémoire des exercices déjà faits (S.library : remplacements, programmes d'avant), puis le programme actuel
     for (const [k, l] of Object.entries<any>(S.library || {})) if (l && (l.w != null || l.bw)) known.set(k, { ...l });
     for (const x of S.templates.flatMap((t) => t.exercises)) if (x.w != null || !known.has(norm(x.name))) known.set(norm(x.name), x);
-    const next = buildProgram(p);
+    const next = applySwaps(buildProgram(p), swaps, p);
+    for (const t of next) for (const x of t.exercises) delete x.swapOf;
     // v0.9.58 : la charge est reprise, mais dans la fourchette du nouveau programme (objectif ou âge changés) :
     // même force estimée, au nombre de reps visé ; le poids du corps garde sa fourchette (elle a progressé)
     for (const t of next) t.exercises = t.exercises.map((x) => {
@@ -613,7 +639,8 @@ export function levelUpApply(today = dk()) {
   else {
     // programme retouché : on garde les exercices, on met le nombre de séries du nouveau niveau
     S.settings.profile = { ...S.settings.profile, level: u.to };
-    for (const t of S.templates) if (!t.cardio && t.rotation !== false) for (const x of t.exercises) {
+    // v0.10.201 : programme recopié par la personne : ses séries restent les siennes
+    for (const t of S.templates) if (!S.settings.profile.own && !t.cardio && t.rotation !== false) for (const x of t.exercises) {
       const c = catalogOf(x.name), compound = COMPOUND.includes(c?.pattern);
       if (c?.pattern === 'balance') continue;
       let sets = u.to === 'adv' ? (compound ? 4 : 3) : 3;
@@ -633,7 +660,7 @@ export function levelUpApply(today = dk()) {
 /** v0.10.115 · remplaçant pour un changement de matériel : permis, pas déjà dans la séance, même mouvement de préférence,
     et à la portée du niveau et de l'âge (comme à la création du programme) quand il en existe un. */
 export function altFor(g, pattern, allow, taken) {
-  const all = CATALOG[g].filter((a) => allow.includes(a[5]) && !taken.has(norm(a[0])));
+  const all = CATALOG[g].filter((a) => fits(allow, a[0], a[5]) && !taken.has(norm(a[0])));
   const { cap, gentle } = capacityOf(profileOf());
   const fit = all.filter((a) => lvOf(a) <= cap && !(gentle && JOINT.has(a[0])));
   return (fit.length ? fit : all).sort((a, b) => +(b[6] === pattern) - +(a[6] === pattern) || lvOf(a) - lvOf(b))[0]?.[0];
@@ -648,7 +675,7 @@ export function setEquip(next, dry = false) {
     const taken = new Set<any>(t.exercises.map((y) => norm(y.name)));
     for (const x of t.exercises) {
       const c = catalogOf(x.name), g = groupOf(x.name);
-      if (!c?.equip || allow.includes(c.equip) || !g) continue;
+      if (!c?.equip || fits(allow, c.name, c.equip) || !g) continue;
       const alt = altFor(g, c.pattern, allow, taken);
       if (!alt) { stuck.add(x.name); continue; }
       taken.add(norm(alt));

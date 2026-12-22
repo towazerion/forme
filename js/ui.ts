@@ -448,6 +448,9 @@ export function kbWatch() {
     const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
     const on = kb > 120;   // en dessous : barre d'outils du navigateur, pas un clavier
     document.documentElement.style.setProperty('--kb', `${on ? kb : 0}px`);
+    // v0.10.201 : iPhone, clavier ouvert : la page visible commence plus bas ; la présentation suit (Retour restait au-dessus de l'écran)
+    document.documentElement.style.setProperty('--vt', `${on ? Math.max(0, Math.round(vv.offsetTop)) : 0}px`);
+    if (!on && document.body.classList.contains('kb') && document.getElementById('onboard')) window.scrollTo(0, 0);
     if (document.body.classList.contains('kb') !== on) document.body.classList.toggle('kb', on);
     if (on) keepFieldVisible();
   };

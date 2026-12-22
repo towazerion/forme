@@ -50,6 +50,7 @@ export interface UiState {
   mealSlot?: any;
   ob?: any;
   obOpen?: any;
+  obPick?: number;   // présentation : séance à laquelle on ajoute un exercice (js/obplan.ts)
   obP?: any;
   open?: any;
   openX?: any;

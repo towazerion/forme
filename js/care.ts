@@ -1,5 +1,5 @@
 import { tr } from './i18n.ts';
-import { $, CATALOG, JOINT, S, SWAP_RESET, UI, addDays, bodySvg, capacityOf, catalogOf, daysBetween, dk, equipSet, esc, exerciseSetup, fmtDate, fold, groupOf, lvOf, norm, save } from './core.ts';
+import { $, CATALOG, JOINT, S, SWAP_RESET, UI, addDays, bodySvg, capacityOf, catalogOf, daysBetween, dk, equipSet, esc, exerciseSetup, fits, fmtDate, fold, groupOf, lvOf, norm, save } from './core.ts';
 import { cueOf, profileOf } from './plan.ts';
 import { mamaFlag } from './mama.ts';
 import { pauseSet } from './rank.ts';
@@ -88,7 +88,7 @@ export function careSwap(name, taken, zones = careZones()) {
   const known = (n) => !!exerciseSetup(n).w;
   // v0.9.70 : un remplaçant à la portée (niveau, âge) : jamais plus dur que ce que le profil permet
   const { cap, gentle } = capacityOf(profileOf());
-  const list = CATALOG[g].filter((c) => ok.includes(c[5]) && !taken.has(norm(c[0])) && norm(c[0]) !== norm(name) && lvOf(c) <= cap && !(gentle && JOINT.has(c[0])) && !mamaFlag(c[0]))   // v0.10.113 : jamais un exercice que la grossesse ou le post-partum écarte (sur le dos, abdos, sauts)
+  const list = CATALOG[g].filter((c) => fits(ok, c[0], c[5]) && !taken.has(norm(c[0])) && norm(c[0]) !== norm(name) && lvOf(c) <= cap && !(gentle && JOINT.has(c[0])) && !mamaFlag(c[0]))   // v0.10.113 : jamais un exercice que la grossesse ou le post-partum écarte (sur le dos, abdos, sauts)
     .map((c) => ({ n: c[0], l: careLoad(c[0], zones).l, same: c[6] === P }))
     .filter((c) => c.l < 2)
     .sort((a, b) => a.l - b.l || +b.same - +a.same || +known(b.n) - +known(a.n));

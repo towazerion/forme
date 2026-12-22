@@ -1326,10 +1326,10 @@ test('calories : zone conseillée, zone avec avertissement, butée qui bloque (v
   // sans taille, 150 kg : protéines comptées sur 90 kg au plus
   expect(T.nutritionFor({ ...T.defaultProfile(), sex: 'm', age: 40, height: null, goal: 'fat' }, 150, null).protein <= 200, true, 'sans taille :');
   // démarrage : le bouton qui irait au-delà est grisé, l'appuyer ne bouge pas l'objectif
-  T.UI.obP = { ...T.obDraft(), goal: 'fat', sex: 'm', age: 25, height: 178, weight: 70, months: 3, goalKg: 70 };
+  T.UI.obP = { ...T.obDraft(), goal: 'fat', sex: 'm', age: 25, height: 178, weight: 90, months: 3, goalKg: 90 };
   for (let i = 0; i < 80; i++) T.ACTIONS['ob-goalkg']({ dataset: { d: '-0.5' } });
   const kgAt = T.UI.obP.goalKg;
-  expect(kgAt > 55 && T.nutritionFor(T.obProfile(T.UI.obP), 70, (kgAt - 70) / 3).capped, false, 'arrêté juste avant la butée :');
+  expect(kgAt > 55 && T.nutritionFor(T.obProfile(T.UI.obP), 90, (kgAt - 90) / 3).capped, false, 'arrêté juste avant la butée :');
   const html = T.obStepHTML('plan', T.UI.obP);
   expect(['ob-kcal max', 'Limite atteinte', 'at-limit', 'ob-manual'].map((x) => html.includes(x)), [true, true, true, true]);
   // v0.9.61 : objectif fixé sur 12 mois puis durée ramenée à 3 mois : au-delà de la butée, on peut revenir vers son poids
@@ -1830,7 +1830,7 @@ test('nutrition (v0.9.99) : protéines inconnues, déplacer un aliment, copier u
 });
 test('élastiques (v0.9.98) : réglage à part ; en salle pour les remplacements, coupés à la maison = exercices remplacés', () => {
   expect([T.equipSet({ equip: 'gym' }), T.equipSet({ equip: 'gym', bands: true }), T.equipSet({ equip: 'gym', bands: true }, true), T.equipSet({ equip: 'home' }), T.equipSet({ equip: 'home', bands: false }), T.equipSet({ equip: 'none', bands: true })],
-    ['mbdwg', 'mbdwge', 'mbdwg', 'dwe', 'dw', 'we']);
+    ['mbdwgk', 'mbdwgke', 'mbdwgk', 'dwke', 'dwk', 'we']);
   const isBand = (n) => T.catalogOf(n)?.equip === 'e';
   const home = { ...T.defaultProfile(), equip: 'home', days: 3 };
   expect([T.buildProgram(home).some((t) => (t.exercises || []).some((x) => isBand(x.name))), T.buildProgram({ ...home, bands: false }).some((t) => (t.exercises || []).some((x) => isBand(x.name)))], [true, false], 'programme maison :');
@@ -1851,11 +1851,11 @@ test('matériel (v0.10.4) : le lieu puis ce qu\'on a, ramené aux 4 cas du progr
   // une pastille : la maison sans haltères devient le programme élastique, le lieu reste « maison »
   const h = T.haveToggle({ equip: 'home', bands: true, place: 'home' }, 'db');
   expect([h.place, h.equip, h.bands], ['home', 'bw', true]);
-  expect(T.haveChips('home').map((c) => c[1]), ['Haltères et banc', 'Élastiques']);
+  expect(T.haveChips('home').map((c) => c[1]), ['Haltères', 'Banc', 'Élastiques']);
   // démarrage : tuiles de lieu et pastilles, plus de grande case « J'ai des élastiques »
   T.UI.obP = { ...T.obDraft(), equip: 'home', bands: true, place: 'home' };
   const ob = T.obStepHTML ? T.obStepHTML('equip', T.UI.obP) : T.equipPickHTML(T.UI.obP, 'ob-place', 'ob-have');
-  expect([ob.includes('eq-place on'), ob.includes('Haltères et banc'), ob.includes('ob-band')], [true, true, false], 'démarrage :');
+  expect([ob.includes('eq-place on'), ob.includes('Haltères'), ob.includes('ob-band')], [true, true, false], 'démarrage :');
   T.ACTIONS['ob-place']({ dataset: { v: 'bw' } });
   expect([T.UI.obP.place, T.UI.obP.equip, T.UI.obP.bands, T.obProfile(T.UI.obP).place], ['bw', 'none', false, 'bw'], 'démarrage, poids du corps :');
   // Profil : le compte annoncé est celui qui est fait
@@ -5653,6 +5653,97 @@ test('grossesse (v0.10.199) : rowing inversé et relevés de genoux reconnus, pa
 test('très grand texte (v0.10.200) : tâches du jour, onglets Progrès, chiffres, compteurs du profil et défis en colonnes qui rétrécissent', () => {
   const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8');
   for (const r of [/\.tks \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); \}/, /\.ptabs \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); \}/, /\.stats \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/, /\.me-stats \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); \}/, /\.ch-tpl \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/, /\.tk b \{ font-size: min\(0\.8438rem, 5vw\)/]) if (!r.test(css)) throw new Error(String(r));
+});
+
+// ---------- v0.10.201 : nouvelle présentation ----------
+test('présentation (v0.10.201) : unités selon le fuseau, étapes, textes tous traduits', () => {
+  expect(['America/New_York', 'America/Indiana/Knox', 'Pacific/Honolulu', 'Indian/Reunion', 'Europe/Paris', 'America/Toronto', 'America/Martinique', 'Europe/London', ''].map((z) => T.phoneImperial(z)), [true, true, true, false, false, false, false, false, false]);
+  T.setUnits(true); expect([T.BU(), T.DU(), T.U()], ['lb', 'mi', 'lb']); T.setUnits(false); expect([T.BU(), T.DU(), T.U()], ['kg', 'km', 'kg']);
+  const you = T.obStepHTML('you', T.obDraft());
+  expect([/ob-units"[^>]*>kg · cm/.test(you), you.includes('ob-unit"'), you.includes('id="ob-target"')], [false, true, true]);
+  expect([T.obSteps({}).includes('mine'), T.obSteps({ own: true }).includes('mine'), T.obSteps({ own: true }).includes('cardio')], [false, true, false]);
+  const src = ['js/obplan.ts', 'js/main.ts'].map((f) => fs.readFileSync(path.join(root, f), 'utf8')).join('\n'), miss = [];
+  T.setLang('en');
+  for (const m of src.matchAll(/tr\('((?:[^'\\]|\\.)+)'/g)) { const k = m[1].replace(/\\'/g, "'"); if (T.tr(k) === k && /[a-zéèà]{3} /.test(k)) miss.push(k); }
+  T.setLang('fr');
+  expect(miss, []);
+});
+test('présentation (v0.10.201) : séries et reps en clair, jamais une unité de poids', () => {
+  const d = { ...T.obDraft(), weight: 72, days: 4, minutes: 60, openTpl: 0 }, html = T.obStepHTML('plan', d), rows = html.match(/<div class="ob-exs">[\s\S]*?<p class/)[0];
+  expect([/\d séries · \d+ à \d+ reps/.test(rows), /× \d/.test(rows), />kg</.test(rows), (rows.match(/ob-swap/g) || []).length >= 5], [true, false, false, true]);
+  expect([T.setsTxt({ name: 'Planche (secondes)', sets: 2, min: 20, max: 40, reps: 30 }), T.setsTxt({ name: 'X', sets: 1, min: 5, max: 5, reps: 5 })], ['2 séries · 20 à 40 s', '1 série · 5 reps']);
+});
+test('présentation (v0.10.201) : poids visé au chiffre près, gardé quand une réponse change, jamais sous la zone santé', () => {
+  const d = { ...T.obDraft(), goal: 'fat', weight: 80, height: 178, age: 30, sex: 'm' };
+  T.readTarget(d, '73,4', (v) => v); expect([d.goalKg, d.goalPick], [73.4, true]);
+  T.goalReset(d); expect(d.goalKg, 73.4, 'choisi : gardé');
+  T.goalMonths(d); expect([3, 6, 9, 12].includes(d.months) && Math.abs(73.4 - 80) / d.months <= 2, true, 'durée raisonnable');
+  T.readTarget(d, '40', (v) => v); expect(d.goalKg, T.minHealthyKg({ height: 178 }), 'plancher');
+  T.readTarget(d, '', (v) => v); expect([d.goalKg, d.goalPick], [null, false], 'vidé : l\'app propose');
+  // recomposition (IMC 30+) : l'objectif de poids n'est plus caché
+  expect(T.obStepHTML('plan', { ...T.obDraft(), goal: 'muscle', weight: 110, height: 175, age: 30, sex: 'm' }).includes('id="ob-target"'), true, 'recomposition');
+  T.applyPlan(T.obProfile({ ...d, goalKg: 73.4 }), 80, 73.4, 6); expect(T.S.settings.plan[1].kg, 73.4, 'enregistré');
+});
+test('matériel (v0.10.201) : banc à part ; sans banc aucun exercice sur banc, les anciens profils gardent le leur', () => {
+  const home = { ...T.defaultProfile(), equip: 'home', place: 'home', bands: false };
+  expect([T.hasBench(home), T.hasBench({ ...home, bench: false }), T.hasBench({}), T.hasBench({ equip: 'none', bench: false })], [true, false, true, false]);
+  for (const level of ['new', 'mid', 'adv']) for (const days of [2, 3, 4, 5, 6]) for (const goal of ['muscle', 'fat', 'strength', 'fit']) {
+    const ts = T.buildProgram({ ...home, bench: false, level, days, goal });
+    for (const t of ts) for (const x of t.exercises) if (T.BENCH.has(x.name)) throw new Error(`${x.name} sans banc`);
+    if (ts.some((t) => !t.cardio && t.exercises.length < 3)) throw new Error('séance trop vide sans banc');
+  }
+  const h = T.haveToggle({ ...home, bench: true }, 'bench'); expect([h.equip, h.bench], ['home', false]);
+  T.S.settings.profile = { ...home, bench: true, days: 3 }; T.S.templates = [{ id: 'a', name: 'A', rotation: true, exercises: [T.newExercise('Développé couché haltères')] }];
+  T.setEquip({ place: 'home', equip: 'home', bands: false, bench: false });
+  expect([T.S.settings.profile.bench, T.BENCH.has(T.S.templates[0].exercises[0].name)], [false, false], 'Profil : remplacé');
+  T.applyPlan({ ...home, bench: false }, 70, 72, 6); expect(T.S.settings.profile.bench, false, 'enregistré');
+});
+test('présentation (v0.10.201) : un exercice du plan se remplace par un proche, et le programme créé le garde', () => {
+  const d = T.UI.obP = { ...T.obDraft(), weight: 72, days: 4, minutes: 60, openTpl: 0 }, p = T.obProfile(d);
+  const t = T.obTemplates(d)[0], x = t.exercises[0], alt = T.similarTo(x.name, p, new Set(t.exercises.map((y) => T.norm(y.name))))[0][0];
+  expect(T.groupOf(alt), T.groupOf(x.name), 'même muscle');
+  T.ACTIONS['ob-swap-pick']({ dataset: { t: t.name, x: x.name, name: alt } });
+  const after = T.obTemplates(d)[0].exercises;
+  expect([after[0].name, after[0].sets, after[0].swapOf, after.length], [alt, x.sets, x.name, t.exercises.length]);
+  T.applyPlan(p, 72, 75, 6, { swaps: d.swaps });
+  expect([T.S.templates[0].exercises[0].name, 'swapOf' in T.S.templates[0].exercises[0]], [alt, false]);
+  // matériel changé ensuite : un choix devenu impossible est ignoré
+  d.swaps = { [`${t.name}|${T.norm(x.name)}`]: 'Chest press' };
+  for (const y of T.applySwaps(T.buildProgram({ ...p, equip: 'none', bands: false }), d.swaps, { ...p, equip: 'none', bands: false }).flatMap((z) => z.exercises)) if (y.name === 'Chest press') throw new Error('machine sans salle');
+  T.ACTIONS['ob-swap-pick']({ dataset: { t: t.name, x: x.name, name: '' } }); expect(Object.keys(d.swaps).length, 0, 'revenir');
+  T.UI.obP = null;
+});
+test('présentation (v0.10.201) : « J\'ai déjà mon programme » : recopié tel quel, charges comprises, prêt à démarrer', () => {
+  T.S.onboarded = false;
+  const d = T.UI.obP = { ...T.obDraft(), weight: 80, goal: 'fat', own: true };
+  expect([T.obCardio(d), T.mineOk({ ...d, mine: [{ id: 'z', name: '', ex: [] }] })], ['none', false], 'vide refusé');
+  d.mine = [{ id: 'm1', name: 'Pecs', ex: [{ name: 'Chest press', sets: 4, min: 6, max: 9, w: 62.5 }, { name: 'Tractions assistées', sets: 3, min: 5, max: 8, w: 20, bw: true }] }, { id: 'm2', name: '', ex: [{ name: 'Presse à cuisses', sets: 3, min: 10, max: 12, w: null }] }, { id: 'm3', name: 'Vide', ex: [] }];
+  T.UI.obPick = 1; T.UI.pickFor = 'ob'; T.ACTIONS['x-pick']({ dataset: { name: 'Leg curl' } });
+  expect(d.mine[1].ex.map((x) => x.name), ['Presse à cuisses', 'Leg curl'], 'ajout depuis la liste');
+  expect([T.mineOk(d), d.days], [true, 2]);
+  const plan = T.obStepHTML('plan', d); expect([plan.includes('Pecs'), plan.includes('ob-swap')], [true, false]);
+  T.obFinish(true);
+  const x = T.S.templates[0].exercises;
+  expect([T.S.onboarded, T.S.templates.map((t) => t.name), x[0].sets, x[0].min, x[0].max, x[0].w, x[1].w, T.S.templates[1].exercises[0].w, T.S.settings.profile.own, T.S.settings.perWeek], [true, ['Pecs', 'Séance B'], 4, 6, 9, 62.5, -20, null, true, 2]);
+  T.startSession(T.S.templates[0].id); expect([T.S.active.items.length, T.S.active.items[0].w], [2, 62.5], 'séance');
+  T.S.active = null;
+});
+test('code-barres (v0.10.201) : lu sans l\'aide du navigateur (iPhone), droit, retourné, flou ; rien d\'inventé', () => {
+  const L = ['0001101', '0011001', '0010011', '0111101', '0100011', '0110001', '0101111', '0111011', '0110111', '0001011'], F = ['000000', '001011', '001101', '001110', '010011', '011001', '011100', '010101', '010110', '011010'];
+  const inv = (s) => [...s].map((c) => (c === '1' ? '0' : '1')).join(''), rev = (s) => [...s].reverse().join('');
+  const bits = (c) => (c.length === 8 ? '101' + [...c.slice(0, 4)].map((k) => L[k]).join('') + '01010' + [...c.slice(4)].map((k) => inv(L[k])).join('') + '101'
+    : '101' + [...c.slice(1, 7)].map((k, i) => (F[+c[0]][i] === '1' ? rev(inv(L[k])) : L[k])).join('') + '01010' + [...c.slice(7)].map((k) => inv(L[k])).join('') + '101');
+  const img = (c, { m = 4, flip = false, blur = 0, turn = false } = {}) => {
+    let b = bits(c); if (flip) b = rev(b);
+    const w = 640, h = 640, d = new Float32Array(w * h), x0 = Math.floor((w - b.length * m) / 2);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = Math.floor((x - x0) / m); const v = y > 200 && y < 440 && b[i] === '1' ? 40 : 230; d[turn ? x * w + y : y * w + x] = v; }
+    let q = d; for (let p = 0; p < blur; p++) { const e = Float32Array.from(q); for (let i = 1; i < q.length - 1; i++) e[i] = (q[i - 1] + q[i] + q[i + 1]) / 3; q = e; }
+    return { d: Uint8ClampedArray.from(q), w, h };
+  };
+  for (const c of ['3017620422003', '5449000000996', '3274080005003', '0012345678905', '96385074'])
+    for (const o of [{}, { flip: true }, { blur: 4 }, { turn: true }, { m: 2 }]) expect(T.decodeEAN(img(c, o)), c, JSON.stringify(o));
+  const noise = new Uint8Array(500 * 300); let s = 3; for (let i = 0; i < noise.length; i++) { s = (s * 16807) % 2147483647; noise[i] = s % 255; }
+  expect([T.decodeEAN({ d: noise, w: 500, h: 300 }), T.decodeEAN({ d: new Uint8Array(500 * 300).fill(200), w: 500, h: 300 })], [null, null]);
 });
 
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même

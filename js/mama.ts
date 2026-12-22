@@ -1,5 +1,5 @@
 import { getLang, pl, tr } from './i18n.ts';
-import { $, BU, CATALOG, JOINT, S, SWAP_RESET, UI, addDays, bwN, capacityOf, catalogOf, lvOf, daysBetween, dk, equipSet, esc, exerciseSetup, fmtDate, groupOf, norm, round1, save, weightStatus } from './core.ts';
+import { $, BU, CATALOG, JOINT, S, SWAP_RESET, UI, addDays, bwN, capacityOf, catalogOf, lvOf, daysBetween, dk, equipSet, esc, exerciseSetup, fits, fmtDate, groupOf, norm, round1, save, weightStatus } from './core.ts';
 import { cyLogOf, cyc, cycleOn, healthWhere } from './cycle.ts';
 import { GOALS, cueOf, nutritionFor, profileOf } from './plan.ts';
 import { render } from './render.ts';
@@ -141,7 +141,7 @@ export function mamaSwap(name, taken, k = dk()) {
   const G = pregInfo(k), I = postInfo(k), known = (n) => !!exerciseSetup(n).w;
   // v0.10.173 : à la portée du profil (niveau, âge), comme pour une zone ménagée
   const { cap, gentle } = capacityOf(profileOf());
-  const list = CATALOG[g].filter((c) => ok.includes(c[5]) && !taken.has(norm(c[0])) && norm(c[0]) !== norm(name) && !mamaFlag(c[0], k, G, I)?.swap && lvOf(c) <= cap && !(gentle && JOINT.has(c[0])))
+  const list = CATALOG[g].filter((c) => fits(ok, c[0], c[5]) && !taken.has(norm(c[0])) && norm(c[0]) !== norm(name) && !mamaFlag(c[0], k, G, I)?.swap && lvOf(c) <= cap && !(gentle && JOINT.has(c[0])))
     .sort((a, b) => +(b[6] === P) - +(a[6] === P) || +known(b[0]) - +known(a[0]));
   return list[0]?.[0] || null;
 }

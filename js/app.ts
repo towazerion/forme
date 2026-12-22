@@ -8,6 +8,7 @@ import { loadEN } from './i18n.ts';
 import { S, phoneLang, phoneLangFresh } from './core.ts';
 import './ui.ts';
 import './home.ts';
+import './ean.ts';   // v0.10.201 : code-barres sans BarcodeDetector (iPhone)
 import './nutrition.ts';
 import './session.ts';
 import './cardio.ts';
@@ -37,6 +38,7 @@ import './amis.ts';
 import './public.ts';
 import './profile.ts';
 import './importcsv.ts';   // v0.10.32 : historique Strong ou Hevy
+import './obplan.ts';   // v0.10.201 : présentation, programme déjà fait et exercices remplacés
 import './settings.ts';
 import './fx.ts';
 import './render.ts';
