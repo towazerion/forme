@@ -4632,6 +4632,49 @@ test('robustesse (v0.10.130) : 150 séances cardio jouées au hasard (chrono, pa
   expect([[...fails].slice(0, 8), [...bad].slice(0, 6), made > (+process.env.FUZZ_N || 150) * 0.8], [[], [], true]);
 });
 
+test('robustesse (v0.10.130) : 300 parcours repas au hasard (ajout, portions, grammes, déplacement, copie de journée, suppression) : jamais de calories ou protéines impossibles', () => {
+  let seed = +process.env.FUZZ_SEED || 515; const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+  const pick = (a) => a[Math.floor(rnd() * a.length)];
+  const FOODS = [{ name: 'Riz', kcal: 130, p: 2.7, c: 28, f: 0.3, g: 100 }, { name: 'Eau', kcal: 0, p: 0 }, { name: 'Poulet', kcal: 165, p: 31, g: 100 }, { name: 'Pomme', kcal: 52, p: 0.3 }];
+  const keep = T.S, fails = new Set(), bad = new Set();
+  for (let g = 0, G = +process.env.FUZZ_N || 300; g < G; g++) {
+    T.S = T.defaults(); T.S.onboarded = true; T.UI.foodDay = null; T.UI.tab = 'food';
+    let where = 'start';
+    try {
+      for (let k = 0; k < 14; k++) {
+        const act = pick(['add', 'add', 'step', 'g', 'gset', 'mode', 'q', 'ok', 'ok', 'edit', 'slot', 'del', 'copy', 'day']);
+        where = act;
+        const m0 = T.mealsOf(T.fday())[0];
+        if (act === 'add') { const f = pick(FOODS); T.openPortion({ ...f, q: 1, ...(f.g ? { unit: 'g', mode: pick(['q', 'g']) } : {}) }); }
+        else if (act === 'edit' && m0) T.ACTIONS['meal-edit']({ dataset: { id: m0.id }, closest: () => null });
+        else if (act === 'del' && m0) T.ACTIONS['meal-del']({ dataset: { id: m0.id } });
+        else if (act === 'copy') T.ACTIONS['day-copy']({ dataset: { y: '1' } });
+        else if (act === 'day') { const d = T.addDays(T.dk(), -Math.floor(rnd() * 3)); T.ACTIONS['food-day']({ dataset: { d } }); }
+        else if (T.UI.portion) {
+          if (act === 'step') T.ACTIONS['portion-step']({ dataset: { d: pick(['0.5', '-0.5', '1', '-1']) } });
+          else if (act === 'g') T.ACTIONS['portion-g']({ dataset: { d: pick(['5', '-5', '50', '-50', '-1000']) } });
+          else if (act === 'gset' && T.UI.portion.g) T.ACTIONS['portion-gset']({ dataset: { g: pick(['5', '100', '250', '3000']) } });
+          else if (act === 'mode') T.ACTIONS['portion-mode']({ dataset: { m: pick(['q', 'g']) } });
+          else if (act === 'q') T.ACTIONS['portion-q']({ dataset: { q: pick(['0.5', '1', '2']) } });
+          else if (act === 'slot') T.ACTIONS['portion-slot']({ dataset: { s: pick(['', 'Petit-déjeuner', 'Déjeuner', 'Dîner', 'Collation']) } });
+          else if (act === 'ok') T.ACTIONS['portion-ok']();
+        }
+        where = 'écran ' + act; T.VIEWS.food();
+      }
+      for (const [d, L] of Object.entries(T.S.meals)) for (const m of L) {
+        if (!(Number.isFinite(m.kcal) && m.kcal >= 0 && m.kcal < 100000)) bad.add('kcal ' + m.kcal);
+        if (!(Number.isFinite(m.p) && m.p >= 0 && m.p < 10000)) bad.add('protéines ' + m.p);
+        if (!(m.q > 0 && m.q < 1000)) bad.add('quantité ' + m.q);
+        if (d > T.dk()) bad.add('repas dans le futur ' + d);
+      }
+      where = 'accueil'; T.VIEWS.home();
+    } catch (e) { fails.add(`${where} · ${String(e.message).slice(0, 70)}${process.env.FUZZ_N ? ' @ ' + String(e.stack).split('\n')[1].trim().replace(/.*\/js\//, '') : ''}`); }
+    T.UI.portion = null; T.UI.foodDay = null;
+  }
+  T.UI.tab = 'home'; T.S = keep;
+  expect([[...fails].slice(0, 8), [...bad].slice(0, 6)], [[], []]);
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;

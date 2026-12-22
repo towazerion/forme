@@ -881,11 +881,11 @@ export const ACTIONS = {
     if (P.mode === 'q') P.q = Math.max(0.5, Math.round(P.q * 2) / 2); // retour aux portions : la demi-portion la plus proche
     buzz(10); refreshPortion();
   },
-  'portion-g': (el) => { const P = UI.portion, g = Math.max(5, Math.min(3000, Math.round((portionGrams(P) + +el.dataset.d) / 5) * 5)); P.q = g / P.g; buzz(10); refreshPortion(); },
-  'portion-gset': (el) => { UI.portion.q = +el.dataset.g / UI.portion.g; buzz(10); refreshPortion(); },
+  'portion-g': (el) => { const P = UI.portion; if (!(P?.g > 0)) return; const g = Math.max(5, Math.min(3000, Math.round((portionGrams(P) + +el.dataset.d) / 5) * 5)); P.q = g / P.g; buzz(10); refreshPortion(); },
+  'portion-gset': (el) => { if (!(UI.portion?.g > 0)) return; UI.portion.q = +el.dataset.g / UI.portion.g; buzz(10); refreshPortion(); },
   'portion-ok': () => {
     const P = UI.portion;
-    if (!(P.q > 0)) { toast(tr('Indique une quantité')); return; }   // v0.9.59 : eau, thé… (0 kcal) s'ajoutent quand même ; v0.10.111 : 2 g d'un aliment léger (arrondi à 0 kcal) aussi
+    if (!(P.q > 0) || !Number.isFinite(P.q)) { toast(tr('Indique une quantité')); return; }   // v0.9.59 : eau, thé… (0 kcal) s'ajoutent quand même ; v0.10.111 : 2 g d'un aliment léger (arrondi à 0 kcal) aussi ; v0.10.130 : jamais une quantité infinie
     closeSheet();
     const extra = P.g ? { g: P.g, u: P.unit || 'g', m: P.mode } : {};
     if (!P.id) return addMeal(P.name, P.kcal, P.p, P.q, { ...extra, c: P.c, f: P.f, ...(P.pu ? { pu: 1 } : {}) });   // v0.10.123 : protéines inconnues, toujours
