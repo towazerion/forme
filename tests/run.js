@@ -5056,6 +5056,11 @@ test('Réglages (v0.10.151) : objectif de poids saisi dans l\'unité choisie, «
   expect([shown, saved, lang, Math.round(kgBack)], [true, true, true, 82]);
 });
 
+test('programme (v0.10.152) : 6 jours de muscu + cardio en complément ne dépassent pas 7 séances', () => {
+  const a = T.cardioSplit({ days: 6, cardio: 'add', cardioDays: 2 }), b = T.cardioSplit({ days: 4, cardio: 'add', cardioDays: 2 }), c = T.cardioSplit({ days: 3, cardio: 'main' });
+  expect([a.cardio, b.cardio, c.cardio + c.renfo], [1, 2, 3]);
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;

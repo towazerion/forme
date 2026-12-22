@@ -121,7 +121,7 @@ export function obStepHTML(step, d) {
       <div class="ob-acts">${Object.entries<any>(CARDIO).map(([k, a]) => `<button class="ob-act ${act === k ? 'on' : ''}" data-action="ob-set" data-k="cardioAct" data-v="${k}">${ic(a.icon)}<b>${esc(tr(a.name))}</b><small>${esc(tr(a.sub))}</small></button>`).join('')}</div>
       <div class="ob-lab">${tr('Ta forme en cardio')}</div>
       <div class="ob-list compact">${CARDIO_LV.map((l, i) => obChoice('cardioLv', String(i), String(d.cardioLv ?? 0), `<span class="grow"><b>${tr(l.name)}</b><small>${tr(l.sub)}</small></span>`)).join('')}</div>
-      ${mode === 'add' ? `<div class="ob-lab">${tr('Séances de cardio par semaine')}</div><div class="chips ob-chips">${[1, 2].map((n) => `<button class="chip ${(d.cardioDays || 1) === n ? 'on' : ''}" data-action="ob-set" data-k="cardioDays" data-v="${n}">${n}</button>`).join('')}</div>` : ''}
+      ${mode === 'add' ? `<div class="ob-lab">${tr('Séances de cardio par semaine')}</div><div class="chips ob-chips">${(+d.days >= 6 ? [1] : [1, 2]).map((n) => `<button class="chip ${(d.cardioDays || 1) === n || +d.days >= 6 ? 'on' : ''}" data-action="ob-set" data-k="cardioDays" data-v="${n}">${n}</button>`).join('')}</div>` : ''}
       <p class="ob-note">${plan.length ? `${plan.map((c) => `${esc(tr(trackOf(c.track).name))} (${stageMinutes(c.track, c.stage)} min)`).join(' · ')}. ` : ''}${tr('La durée monte palier par palier, à ton rythme : tu dis si c\'était facile ou trop dur.')}${CARDIO[act].machine ? ' ' + tr('Il faut la machine : à la salle, ou chez toi.') : ''}${CARDIO[act].impact && gentle ? ' ' + tr('Sport à impact : on commence tout doucement.') : ''}</p>`}
     </div>`;
   }

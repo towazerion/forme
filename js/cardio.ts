@@ -172,7 +172,8 @@ export function cardioSplit(p) {
   const d = Math.min(6, Math.max(2, p.days || 3));
   // v0.9.70 : au moins 2 séances de renforcement dès 3 jours (repère OMS : 2 jours de renforcement par semaine), 1 à 2 jours
   if (p.cardio === 'main') { const renfo = d >= 3 ? 2 : 1; return { cardio: d - renfo, renfo }; }
-  return { cardio: p.cardio === 'add' ? Math.min(2, Math.max(1, p.cardioDays || 1)) : 0, renfo: 0 };
+  // v0.10.152 : jamais plus de 7 séances par semaine (6 muscu + 2 cardio en faisait 8)
+  return { cardio: p.cardio === 'add' ? Math.min(2, Math.max(1, p.cardioDays || 1), 7 - d) : 0, renfo: 0 };
 }
 /** Dernier palier permis : la séance doit tenir dans le temps choisi (sauf « de zéro à 30 min », dont c'est le but). */
 export function topStage(key, p) {
