@@ -220,6 +220,9 @@ export const PSLOTS = {
 };
 export const COMPOUND = ['hpush', 'vpush', 'hpull', 'vpull', 'squat', 'hinge', 'lunge'];
 
+/** Règles d'avant la v0.10.228, le temps de reconnaître un programme jamais retouché construit avec elles (levelUpApply). */
+let oldRules = false;
+const asBefore = (p) => { oldRules = true; try { return buildProgram(p); } finally { oldRules = false; } };
 /** Candidats du catalogue pour un créneau, du plus adapté au moins adapté (niveau, âge et matériel). */
 export function candidates(pattern, group, p) {
   const allow = equipSet(p, true);
@@ -229,6 +232,8 @@ export function candidates(pattern, group, p) {
   const pool = byPat.length ? byPat : list.filter((c) => (pattern === 'iso' ? true : COMPOUND.includes(c[6])));
   let out = pool.length ? pool : list;
   // en salle, le poids du corps et l'élastique seulement s'il n'y a rien d'autre
+  // v0.10.228 : à la maison avec des haltères, les gros mouvements des jambes restent chargés, quitte à refaire le même
+  if (!oldRules && p.equip === 'home' && (pattern === 'hinge' || pattern === 'squat')) { const kit = out.filter((c) => !'we'.includes(c[5])); if (kit.length) out = kit; }
   if (p.equip === 'gym') { const kit = out.filter((c) => !'we'.includes(c[5])); if (kit.length) out = kit; }
   // à la portée du niveau (et de l'âge) ; si rien ne convient, le plus accessible qui existe
   const { cap, gentle, heavy } = capacityOf(p);
@@ -250,7 +255,9 @@ export function candidates(pattern, group, p) {
   // jeunes et plus de 65 ans : machines et haltères d'abord, le plus accessible d'abord, quel que soit le niveau
   const { kid, senior } = capacityOf(p), easyFirst = p.level === 'new' || kid || senior;
   const pref = p.level === 'adv' && !kid && !senior ? 'bdcmgwe' : 'mdcbgwe';
-  return out.slice().sort((a, b) => pref.indexOf(a[5]) - pref.indexOf(b[5]) || (easyFirst ? lvOf(a) - lvOf(b) : p.level === 'mid' ? lvOf(b) - lvOf(a) : 0));
+  // v0.10.228 : débutant de 65 ans et plus : le squat sur chaise avant le squat libre
+  const chair = (c) => (!oldRules && senior && p.level === 'new' && /sur chaise/i.test(c[0]) ? 0 : 1);
+  return out.slice().sort((a, b) => pref.indexOf(a[5]) - pref.indexOf(b[5]) || chair(a) - chair(b) || (easyFirst ? lvOf(a) - lvOf(b) : p.level === 'mid' ? lvOf(b) - lvOf(a) : 0));
 }
 
 /** Un exercice de programme pour un créneau, réglé selon l'objectif et le niveau. */
@@ -357,7 +364,21 @@ export function buildProgram(p) {
     const n = cardioSplit(p).renfo, q = { ...p, minutes: Math.min(30, p.minutes || 45) };
     const renfo = ['fullA', 'fullB'].slice(0, n).map((k, i) => make(n > 1 ? `Renfo ${'AB'[i]}` : 'Renfo', k, true, q));
     out = interleave(cardio, renfo);
-  } else out = interleave(split.map(([name, slotKey]) => make(name, slotKey)), cardio);
+  } else {
+    const days = split.map(([name, slotKey]) => make(name, slotKey));
+    // v0.10.228 : au moins un passage d'abdos par semaine (et de mollets à partir de 3 séances), même quand les gros mouvements remplissent tout :
+    // ajouté à la séance la plus courte, une série de moins aux mouvements qui en ont 4 s'il le faut
+    const need: [string, string][] = [['core', 'Abdos'], ...(key >= 3 ? [['calf', 'Mollets'] as [string, string]] : [])], minutes = p.minutes || 45;
+    if (minutes >= 45 && !oldRules) for (const [pat, g] of need) {
+      if (days.some((t) => t.exercises.some((x) => groupOf(x.name) === g && catalogOf(x.name)?.pattern !== 'balance'))) continue;
+      const t = [...days].sort((a, b) => tplMinutes(a.exercises) - tplMinutes(b.exercises) || b.exercises.length - a.exercises.length)[0], x = slotExercise([pat, g, 0], p, new Set<any>(t.exercises.map((e) => norm(e.name))));
+      if (!x) continue;
+      x.sets = Math.min(x.sets, 2); t.exercises.push(x);
+      for (let i = 0; i < 12 && tplMinutes(t.exercises) > minutes + 4; i++) { const b = [...t.exercises].reverse().find((e) => e.sets > 3) || [...t.exercises].reverse().find((e) => e.sets > 2); if (!b) break; b.sets--; }
+      if (tplMinutes(t.exercises) > minutes + 4) t.exercises.pop();   // la durée choisie passe avant
+    }
+    out = interleave(days, cardio);
+  }
   // v0.9.89 : construite pour 20 min (repos de 90 s au plus), pas avec la durée et les repos du profil
   const ex = make('Express (20 min)', 'express', false, { ...p, minutes: 20 });
   ex.exercises = ex.exercises.slice(0, 4).map((x) => ({ ...x, sets: 2, rest: Math.min(x.rest || 90, 90) }));
@@ -534,7 +555,7 @@ export function suggestWeight(name, p = profileOf(), bodyweight = weightStatus()
   let r = START_RATIO[c.pattern]?.[eq] ?? START_RATIO.iso[eq] ?? 0.1;
   const n = fold(name);
   if (/hack squat/.test(n)) r = 0.5; if (/leg extension|leg curl/.test(n)) r = 0.3; if (/hip thrust/.test(n) && c.equip !== 'd') r = 0.6;
-  if (/lateral raise|elevations laterales|frontales|oiseau|kickback/.test(n)) r = c.equip === 'd' ? 0.04 : 0.1;
+  if (/lateral raise|elevations laterales|frontales|oiseau|kickback/.test(n)) r = c.equip === 'd' ? 0.04 : /poulie/.test(n) && !/kickback/.test(n) ? 0.05 : 0.1;
   if (/pec deck|ecarte poulie|abducteurs|adducteurs|crunch machine|rotation du buste|mollets/.test(n) && c.equip !== 'd') r = Math.max(r, 0.3);
   if (/shrugs/.test(n)) r = c.equip === 'd' ? 0.15 : 0.5;
   r = LIB[c.name]?.r ?? r;
@@ -636,7 +657,7 @@ export function levelUpApply(today = dk()) {
   if (!u?.ready) return null;
   const p = profileOf(), np = { ...p, level: u.to };
   const names = (ts) => ts.filter((t) => t.rotation !== false && !t.cardio).map((t) => t.exercises.map((x) => norm(x.name)).join('|')).join('/');
-  const untouched = names(S.templates) === names(buildProgram(p));
+  const now = names(S.templates), untouched = now === names(buildProgram(p)) || now === names(asBefore(p));
   // v0.10.168 : l'objectif de séances par semaine réglé à la main reste
   if (untouched) { const pw = S.settings.perWeek; applyPlan(np, null, null, null, { keepProgram: false }); if (pw != null) S.settings.perWeek = pw; }
   else {

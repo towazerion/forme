@@ -21,7 +21,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.227';
+export const APP_VERSION = '0.10.228';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -661,6 +661,8 @@ export function stagnation(name) {
   };
   const before = Math.max(...res.slice(0, -4).map(score));
   const recent = Math.max(...res.slice(-4).map(score));
+  // v0.10.228 : après une montée de charge, les reps repartent du bas et l'ancienne force estimée n'est pas encore rattrapée : quatre réussites qui montent, ce n'est pas stagner
+  const L4 = res.slice(-4); if (L4.every((r) => r.outcome === 'done' || r.outcome === 'easy') && L4.every((r, i) => !i || score(r) >= score(L4[i - 1]) - 1e-9) && score(L4[3]) > score(L4[0]) + 1e-9) return null;
   return recent <= before + 1e-9 ? { since: 4 } : null;
 }
 
@@ -731,7 +733,7 @@ export const RENAMED = {
 const RENAMED_N = Object.fromEntries(Object.entries(RENAMED).map(([a, b]) => [norm(a), b]));
 /** Nom actuel d'un exercice (un ancien nom est traduit, sans tenir compte des majuscules). */
 /** v0.9.69 · à remettre à zéro quand un exercice en remplace un autre en séance : charge d'avant, cycle, technique… */
-export const SWAP_RESET = { firstW: undefined, limit: undefined, tech: undefined, ss: undefined, prog: undefined, base: undefined, back: undefined, pre: undefined, pz: undefined, prir: undefined, br: undefined, pw: undefined };   // v0.10.108 : pre aussi (sinon l'exercice remplaçant « rattrapait » la charge de l'ancien)
+export const SWAP_RESET = { firstW: undefined, gap: undefined, gapF: undefined, limit: undefined, tech: undefined, ss: undefined, prog: undefined, base: undefined, back: undefined, pre: undefined, pz: undefined, prir: undefined, br: undefined, pw: undefined };   // v0.10.108 : pre aussi (sinon l'exercice remplaçant « rattrapait » la charge de l'ancien)
 export const exName = (n) => (typeof n === 'string' && own(RENAMED_N, norm(n))) || n;
 function renameExercises(d) {
   const fix = (o) => { if (!o) return; if (o.name) o.name = exName(o.name); if (o.orig) o.orig = exName(o.orig); };

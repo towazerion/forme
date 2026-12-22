@@ -124,7 +124,7 @@ function mergeObj(base, local, remote, prefer: Side, path: string) {
   }
   return out;
 }
-const PROG = ['w', 'reps', 'min', 'max', 'fails', 'limit'];
+const PROG = ['w', 'reps', 'min', 'max', 'fails', 'limit', 'pre'];   // pre (v0.10.228) : la charge d'avant une coupure voyage avec la charge allégée
 const PROG_PATH = /^(templates\.exercises|library\.[^.]+)$/;
 
 function mergeList(base, local: any[], remote: any[], key: string, prefer: Side, path: string) {

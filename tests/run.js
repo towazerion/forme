@@ -2069,7 +2069,8 @@ test('relectures v0.9.58 : progression et réglages sans valeurs aberrantes', ()
   const dl = T.nextPrescription({ name: 'Développé couché barre', sets: 3, min: 6, reps: 6, max: 8, w: 20, inc: 2.5, fails: 1, outcome: 'fail' });
   expect([dl.kind, dl.w >= 20], ['deload', true], 'jamais sous la barre vide');
   const lr = T.nextPrescription({ name: 'Élévations latérales haltères', sets: 3, min: 10, reps: 12, max: 15, w: 4, inc: 2, fails: 1, outcome: 'fail' });
-  expect(lr.w, 2, 'allègement : au moins un palier de moins');
+  expect([lr.w, lr.reps], [4, 10], 'gros palier (4 → 2 kg) : le bas de la fourchette d\'abord');
+  const lr2 = T.nextPrescription({ name: 'Élévations latérales haltères', sets: 3, min: 10, reps: 10, max: 15, w: 4, inc: 2, fails: 1, outcome: 'fail' }); expect([lr2.w, lr2.reps], [2, 15], 'puis la charge du dessous, en haut de la fourchette');
   const f = { ...T.defaultProfile(), sex: 'm', age: 30, height: 178, goal: 'fat', days: 3 };
   expect(T.nutritionFor(f, 76, 0.3).kcal >= T.nutritionFor(f, 76, 0).kcal, true, 'objectif dépassé : maintien, pas de déficit');
   T.S.sessions = [{ id: 'a', date: day(30), results: [{ name: 'Tractions assistées', w: -30, reps: 8, sets: 3 }] }];
@@ -5649,7 +5650,7 @@ test('grossesse (v0.10.199) : rowing inversé et relevés de genoux reconnus, pa
   const back = T.MAMA_FLAGS.find((f) => /couché/.test(f.re.source)), flex = T.MAMA_FLAGS.find((f) => /crunch/.test(f.re.source));
   expect([back.re.test('Rowing inversé (sous une table ou une barre)'), flex.re.test('Relevés de genoux allongé'), flex.post], [true, true, 'rebuild']);
   const ss = fs.readFileSync(path.join(root, 'js/session.ts'), 'utf8');
-  if (!/if \(it\.back && !hold && \[/.test(ss) || !/if \(pre && \(calm \|\| hold\) && it\.outcome !== 'skip'\) preNext = pre;/.test(ss) || !/const stage = mamaHold\(\) \? null : levelUpApply\(\);/.test(ss)) throw new Error('charge qui monte');
+  if (!/if \(it\.back && !hold && \[/.test(ss) || !/if \(pre && \(calm \|\| frozen\) && it\.outcome !== 'skip'\) preNext = pre;/.test(ss) || !/const frozen = hold \|\| /.test(ss) || !/const stage = mamaHold\(\) \? null : levelUpApply\(\);/.test(ss)) throw new Error('charge qui monte');
 });
 
 test('très grand texte (v0.10.200) : tâches du jour, onglets Progrès, chiffres, compteurs du profil et défis en colonnes qui rétrécissent', () => {
@@ -6331,6 +6332,82 @@ test('repas en une phrase (v0.10.226) : poids toujours respecté, demi-écrémé
 test('mouvement sur la carte en séance (v0.10.227) : cadré, sans légende, limité à cinq allers-retours, pour tout le catalogue', () => {
   for (const c of Object.values(T.CATALOG).flat()) { const h = T.demoThumb(c[0]), m = /viewBox="(-?\d+) (-?\d+) (\d+) (\d+)"/.exec(h); if (!m || /figcaption|indefinite/.test(h) || +m[1] < 0 || +m[1] + +m[3] > 121 || +m[3] < 60) throw new Error(`${c[0]} : ${m?.[0]}`); }
   expect(T.demoThumb('Exercice inventé'), '');
+});
+
+test('coach (v0.10.228) : après une coupure, tout le programme repart allégé puis remonte, jamais seulement la première séance', () => {
+  T.S.cycle = { on: false }; const [A, B] = T.S.templates.filter((t) => !t.cardio && t.exercises.length >= 4), h = B.exercises.find((x) => !A.exercises.some((y) => y.name === x.name));
+  Object.assign(h, { w: 150, inc: 2.5, bw: false, pre: undefined }); T.S.library = { [T.norm('Hack squat machine')]: { w: 100, inc: 5, reps: 8 } };
+  T.S.sessions = [{ id: 'o', name: A.name, date: day(70), results: [...A.exercises, h].map((x) => ({ name: x.name, outcome: 'done', w: x.w, sets: 3, reps: 8 })) }];
+  const play = (t, o, opt = {}) => { T.startSession(t.id, opt); const it = T.S.active.items.map((x) => ({ n: x.name, w: x.w })); for (const x of T.S.active.items) { x.outcome = o; x.setsDone = x.sets; } T.finishSession(); return it; };
+  play(A, 'done'); expect([h.w, h.pre, T.S.library[T.norm('Hack squat machine')].w], [105, 150, 70], 'dès la reprise, les autres exercices aussi');
+  expect(play(B, 'done').find((x) => x.n === h.name).w, 105, 'séance B allégée'); expect([h.w, h.pre], [120, 150]); play(B, 'easy'); expect(h.w, 142.5); play(B, 'done'); expect([h.w, h.pre], [150, undefined], 'retrouvée');
+  // reprise en version douce : la charge d'avant ne revient pas d'un coup
+  Object.assign(h, { w: 150, pre: undefined }); T.S.sessions = [{ id: 'o', name: A.name, date: day(30), results: [{ name: h.name, outcome: 'done', w: 150, sets: 3, reps: 8 }] }];
+  play(B, 'done', { soft: true }); expect([h.w, h.pre], [120, 150], 'douce'); T.S.active = null;
+});
+test('coach (v0.10.228) : exercice laissé de côté, aperçu de l\'accueil, zone ménagée', () => {
+  T.S.cycle = { on: false }; T.S.settings.perWeek = 3; const t = T.S.templates.find((x) => !x.cardio && x.exercises.length >= 4), x = t.exercises[0]; Object.assign(x, { w: 60, inc: 2.5, bw: false, pre: undefined });
+  T.S.sessions = [{ id: 'o', name: 'v', date: day(35), results: [{ name: x.name, outcome: 'done', w: 60, sets: 3, reps: 8 }] }, ...[33, 31, 28, 26, 24, 21, 19, 17, 14, 12, 10, 7, 5, 3].map((n) => ({ id: 's' + n, name: 'autre', date: day(n), results: [{ name: 'Curl marteau', outcome: 'done', w: 8, sets: 3, reps: 10 }] }))];
+  expect([T.comeback(), T.longGap(x.name)?.f, T.todayLoad(x).w], [null, 0.9, 55]); T.startSession(t.id); expect([T.S.active.items[0].w, T.S.active.items[0].back, T.S.active.items[0].gap], [55, 60, 35]); T.S.active = null;
+  Object.assign(x, { w: 20, inc: 5 }); T.startSession(t.id); expect([T.S.active.items[0].w, T.S.active.items[0].gap], [20, undefined], 'arrondi à la même charge : aucun message'); T.S.active = null; Object.assign(x, { w: 60, inc: 2.5 });
+  T.S.sessions[0].date = day(20); expect(T.longGap(x.name), null);
+  T.S.sessions = [{ id: 'o', name: 'v', date: day(25), results: [{ name: x.name, outcome: 'done', w: 60, sets: 3, reps: 8 }] }]; expect([T.todayLoad(x).w, T.todayLoad(x).sets], [47.5, x.sets - 1], 'aperçu : la charge et les séries du jour');
+});
+test('coach (v0.10.228) : échecs dans la fourchette, gros paliers, haltères réels, recalage', () => {
+  const N = T.nextPrescription, bw = { name: 'Pompes', bw: true, sets: 3, min: 8, max: 20, w: null };
+  let p = N({ ...bw, reps: 13, fails: 1, outcome: 'fail', actual: 12 }); expect([p.reps, p.easier], [11, undefined], '12 pompes sur 13');
+  p = N({ ...bw, name: 'Planche (secondes)', min: 20, max: 60, reps: 59, fails: 1, outcome: 'fail', actual: 57 }); expect(p.reps, 54);
+  p = N({ ...bw, reps: 13, fails: 1, outcome: 'fail', actual: 5 }); expect(p.reps, 4, 'vrai échec');
+  p = N(ex({ w: 60, reps: 11, fails: 1, outcome: 'fail', actual: 10 })); expect([p.w, p.reps, p.kind], [60, 9, 'deload'], 'dans la fourchette : même charge');
+  p = N(ex({ w: 60, reps: 8, fails: 1, outcome: 'fail', actual: 5 })); expect([p.w, p.reps], [55, 8]);
+  const mil = { name: 'Développé militaire haltères', sets: 3, min: 8, max: 12, inc: 2, fails: 0 };
+  p = N({ ...mil, w: 4, reps: 12, outcome: 'done' }); expect([p.w, p.reps, p.toward], [4, 13, 6], '4 → 6 kg : quelques reps de plus d\'abord');
+  p = N({ ...mil, w: 4, reps: 20, outcome: 'done' }); expect([p.w, p.reps], [6, 8]); p = N({ ...mil, w: 20, reps: 12, outcome: 'done' }); expect([p.w, p.reps], [22, 8], 'petit palier : comme avant');
+  // recalage : facile de très loin, plafonné ; reps absurdes à la première fois
+  p = N(ex({ w: 70, min: 4, reps: 5, max: 6, outcome: 'easy', actual: 14 })); expect([p.w, p.reps], [85, 4]); p = N(ex({ w: 35, reps: 10, first: true, outcome: 'easy', actual: 60 })); expect(p.w <= 52.5, true, `${p.w}`);
+  p = N({ ...bw, name: 'Squat poids du corps', min: 10, max: 20, reps: 15, first: true, outcome: 'fail', actual: 10 }); expect([p.reps, p.kind], [10, 'calib']);
+  const was = T.S.settings.db; const G = T.dbGear; void was; void G;
+});
+test('coach (v0.10.228) : programme de 45 min avec abdos et mollets, poulie latérale légère, chaise à 67 ans', () => {
+  const G = (p) => T.buildProgram({ ...T.defaultProfile(), ...p }).filter((t) => t.rotation !== false && !t.cardio).flatMap((t) => t.exercises.map((x) => T.groupOf(x.name)));
+  for (const level of ['new', 'mid', 'adv']) { const g = G({ level, days: 3, minutes: 45, age: 28 }); expect([g.includes('Abdos'), g.includes('Mollets')], [true, true], level); }
+  expect(G({ level: 'new', days: 2, minutes: 45, age: 28 }).includes('Abdos'), true);
+  expect(T.suggestWeight('Élévations latérales poulie', { ...T.defaultProfile(), level: 'adv', sex: 'm', age: 28 }, 80) <= 7.5, true);
+  expect(T.candidates('squat', 'Quadriceps', { ...T.defaultProfile(), level: 'new', age: 67, equip: 'bw', place: 'bw' })[0][0], 'Squat sur chaise (assis-debout)');
+});
+
+test('coach (v0.10.228) : relecture : rythme lent sans blocage, allègement jamais compté deux fois, séance libre, synchro, haltères réels', () => {
+  T.S.cycle = { on: false }; T.S.settings.perWeek = 4; const base = T.S.templates.find((x) => !x.cardio && x.exercises.length >= 4);
+  const X = { ...base.exercises[0], name: 'Presse à cuisses', w: 100, inc: 2.5, min: 8, max: 8, reps: 8, bw: false, pre: undefined, fails: 0 };
+  // une séance par semaine, 4 séances au programme : chaque exercice revient tous les 28 jours, ce n'est pas une coupure
+  T.S.templates = ['A', 'B', 'C', 'D'].map((n, i) => ({ ...base, id: 't' + n, name: n, rotation: true, exercises: [i ? { ...X, name: 'Curl marteau', w: 8 } : { ...X }] }));
+  T.S.sessions = Array.from({ length: 20 }, (_, i) => ({ id: 'z' + i, name: 'x', date: day(7 * (i + 1)), results: [{ name: (i + 1) % 4 ? 'Curl marteau' : X.name, outcome: 'done', w: 100, sets: 3, reps: 8 }] })).reverse();
+  expect([T.longGap(X.name), T.todayLoad(T.S.templates[0].exercises[0]).w], [null, 100]);
+  T.S.sessions = Array.from({ length: 6 }, (_, i) => ({ id: 'y' + i, name: 'x', date: day(12 * (i + 1)), results: [{ name: X.name, outcome: 'done', w: 100, sets: 3, reps: 8 }] })).reverse(); expect(T.comeback(), null, 'tous les 12 jours : son rythme');
+  T.S.sessions = T.S.sessions.map((s, i) => ({ ...s, date: day(12 + 3 * (5 - i)) })); expect(T.comeback()?.f, 0.9, 'vraie coupure');
+  // allègement : toujours une part de la charge de référence
+  Object.assign(T.S.templates[0].exercises[0], { w: 70, pre: 100 }); T.S.sessions = [{ id: 'q', name: 'x', date: day(25), results: [{ name: X.name, outcome: 'done', w: 70, sets: 3, reps: 8 }] }];
+  expect(T.todayLoad(T.S.templates[0].exercises[0]).w, 70); T.startSession('tA'); expect([T.S.active.items[0].w, T.S.active.items[0].back], [70, 100]); T.S.active = null;
+  // séance libre après une coupure
+  T.startFree(); const it = T.sessionItem(X.name); expect([!!T.S.active.back, it.w, it.back], [true, 70, 100]); T.S.active = null;
+  // remplaçant : l'explication ne suit pas
+  expect(['gap' in T.SWAP_RESET, 'gapF' in T.SWAP_RESET], [true, true]);
+  // force + zone ménagée : la charge habituelle ne monte pas
+  expect(T.nextPrescription({ name: 'Tirage vertical', sets: 3, min: 4, max: 6, reps: 3, br: 5, base: 100, pw: 105, w: 95, inc: 2.5, pz: 'f', hold: true, outcome: 'easy', fails: 0 }).w <= 100, true);
+  const L = T.nextPrescription(ex({ w: 30, reps: 10, first: false, outcome: 'easy', actual: 30 })); expect(L.w <= 37.5, true, `${L.w}`);
+});
+test('coach (v0.10.228) : durée des séances respectée et épaules gardées, 65 ans et plus compris', () => {
+  for (const age of [28, 67]) for (const level of ['new', 'mid', 'adv']) for (const equip of ['gym', 'home', 'bw']) for (const days of [2, 3, 4]) for (const minutes of [45, 60]) {
+    const P = T.buildProgram({ ...T.defaultProfile(), level, age, equip, place: equip, days, minutes }).filter((t) => t.rotation !== false && !t.cardio);
+    for (const t of P) if (T.tplMinutes(t.exercises) > minutes + 5) throw new Error(`${age} ${level} ${equip} ${days}j ${minutes} : ${T.tplMinutes(t.exercises)} min`);
+  }
+});
+
+test('coach (v0.10.228) : première séance libre depuis la naissance à 70 %, puis tout le programme remonte ; décharge identique à l\'accueil', () => {
+  const x = T.S.templates.find((t) => !t.cardio && t.exercises.length >= 4).exercises[0]; Object.assign(x, { w: 40, inc: 2.5, bw: false, pre: undefined });
+  T.S.settings.profile = { ...(T.S.settings.profile || T.defaultProfile()), sex: 'f' }; T.S.cycle = { on: true, mode: 'post', post: { birth: day(120), ok: true } };
+  { expect(T.mamaReset(), true); T.startFree(); expect([T.S.active.reset, T.sessionItem(x.name).w], [true, 27.5]); T.S.active = null; }
+  expect(T.todayLoad({ ...x, w: 80, pre: 100 }, { f: 0.9, minus: true, now: true }).w, 72.5);
 });
 
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même

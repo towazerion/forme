@@ -14,7 +14,7 @@ import { levelChip } from './level.ts';
 import { mamaOn, mamaRestHero, mamaSoft, mamaWeightCard, pregInfo } from './mama.ts';
 import { periodAt, periodHero } from './period.ts';
 import { pauseOn, perWeekOf, weekLog } from './rank.ts';
-import { catchUp, catchUpTxt, comeback, comebackTxt, deloadDue, deloadEnd, deloadOn, deloadWhy, groupsTxt, recState, recovery, streak, trainWeeks } from './session.ts';
+import { dayEase, todayLoad, catchUp, catchUpTxt, comeback, comebackTxt, deloadDue, deloadEnd, deloadOn, deloadWhy, groupsTxt, recState, recovery, streak, trainWeeks } from './session.ts';
 import { challengeLine } from './social.ts';
 import { bar, ic } from './ui.ts';
 
@@ -114,7 +114,7 @@ VIEWS.home = () => {
       ${!cd && !sessionToday && comeback() ? `<div class="rec-note">${ic('history')}<span>${comebackTxt(comeback())}</span></div>` : !cd && catchUp() ? `<div class="rec-note catch-note">${ic('up')}<span>${catchUpTxt(catchUp())}</span></div>` : ''}
       <div class="fold-body"><div>
         ${cd ? `<div class="cd-rows">${stageRows(cd.track, cd.stage)}</div>`
-          : `<div class="plan-list">${nx.exercises.map((x) => `<div class="plan-row">${muscleBadge(groupOf(x.name))}<span>${esc(tr(x.name))}</span><b>${x.sets}×${x.reps}${x.w ? ` · ${kg(x.w)} ${U()}` : ''}</b></div>`).join('')}</div>`}
+          : `<div class="plan-list">${(() => { const E = dayEase(); return nx.exercises.map((x) => { const d = todayLoad(x, E); return `<div class="plan-row">${muscleBadge(groupOf(x.name))}<span>${esc(tr(x.name))}</span><b>${d.sets}×${x.reps}${d.w ? ` · ${kg(d.w)} ${U()}` : ''}</b></div>`; }).join(''); })()}</div>`}
       </div></div>
       <div class="hero-go"><button class="primary big with-ic" data-action="start" data-tpl="${nx.id}">${ic('play')}${tr('Démarrer')}</button>
         <button class="hero-other" data-action="other-session">${ic('swap')}<span>${tr('Autre<br>séance')}</span></button></div>
