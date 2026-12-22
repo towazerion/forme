@@ -138,14 +138,60 @@ const INCLINE = '<polygon points="34,104 41,106 92,54 86,49" class="demo-prop"/>
 const BOX = '<rect x="74" y="92" width="38" height="24" rx="2" class="demo-prop"/>', STEP = '<rect x="68" y="100" width="40" height="16" rx="2" class="demo-prop"/>';
 const BAR_MID = '<rect x="30" y="21" width="60" height="3" rx="1.5" class="demo-prop"/>';
 const WALLR = '<rect x="98" y="24" width="4" height="92" rx="2" class="demo-prop"/>';
-const PROPS = { WALLR, SEAT, BENCH, WALL, BAR_TOP, INCLINE, BOX, STEP, BAR_MID };
+const SUPL = '<rect x="12" y="86" width="38" height="30" rx="2" class="demo-prop"/>';
+const LOWBAR = '<rect x="20" y="60" width="42" height="3" rx="1.5" class="demo-prop"/><rect x="20" y="63" width="3" height="53" class="demo-prop"/>';
+const SEATINC = SEAT + '<polygon points="42,86 48,86 30,44 24,46" class="demo-prop"/>';
+const PROPS = { SUPL, LOWBAR, SEATINC, WALLR, SEAT, BENCH, WALL, BAR_TOP, INCLINE, BOX, STEP, BAR_MID };
 for (const [k, d] of Object.entries(MORE_DEMOS)) DEMOS[k] = { label: d.label, prop: PROPS[d.prop] || '', a: s(d.a), b: s({ ...d.a, ...d.b }) };
 
+/** v0.10.221 · Exercices dont la démo se choisit par le nom : le schéma ou le muscle en donnait une voisine (pompes au mur dessinées au sol, relevés suspendus dessinés allongé…). */
+const BY_NAME: Record<string, string> = {
+  'Pompes contre un mur': 'wallpush',
+  'Pompes surélevées (mains sur un support)': 'incpush',
+  'Pompes sur les genoux': 'kneepush',
+  'Pompes déclinées (pieds surélevés)': 'decpush',
+  'Dips sur banc': 'benchdip',
+  'Dips machine': 'dipseat',
+  'Pompes piquées mains surélevées': 'pike',
+  'Pompes piquées': 'pike',
+  'Pompes piquées pieds surélevés': 'pike',
+  'Rowing inversé (sous une table ou une barre)': 'invrow',
+  'Rowing à la serviette (porte)': 'towelrow',
+  'Tirage allongé à la serviette': 'pronepull',
+  'Y-T-W allongé au sol': 'ytw',
+  'Dead bug': 'deadbug',
+  'Crunch machine': 'seatcrunch',
+  'Crunch poulie': 'kneelcrunch',
+  'Roulette abdominale': 'abwheel',
+  'Rotation du buste machine': 'seattwist',
+  'Relevés de jambes': 'hangleg',
+  'Relevés de genoux allongé': 'kneeraise',
+  'Planche sur les genoux (secondes)': 'kneeplank',
+  'Gainage latéral (secondes)': 'sidehold',
+  'Gainage latéral sur les genoux (secondes)': 'sideknee',
+  'Extensions lombaires (banc à 45°)': 'backext',
+  'Nordic curl': 'nordic',
+  'Leg curl allongé': 'pronecurlleg',
+  'Squat sur chaise (assis-debout)': 'sitstand',
+  'Fentes bulgares': 'bulgarian',
+  'Squat bulgare (poids du corps)': 'bulgarian',
+  'Squat bulgare à la Smith machine': 'bulgarian',
+  'Oiseau machine': 'revfly',
+  'Curl pupitre machine': 'preacher',
+  'Curl biceps machine': 'preacher',
+  'Curl incliné haltères': 'incurl',
+  'Curl concentré': 'conccurl',
+  'Développé épaules machine': 'vpushseat',
+  'Développé Arnold': 'vpushseat',
+  'Pistol squat assisté': 'pistol',
+  'Abductions élastique': 'abduct',
+};
 /** La démo qui correspond à un exercice du catalogue (ou d'une fiche perso), ou null. */
 export function demoKey(name) {
   const c = catalogOf(name);
   if (!c) return null;
   const p = c.pattern, g = c.g || '', n = String(name).toLowerCase();
+  if (Object.hasOwn(BY_NAME, c.name)) return BY_NAME[c.name];
   if (LIB[c.name]?.d) return LIB[c.name].d;
   // v0.10.205 : ces exercices montraient un mouvement voisin (tirage assis pour les tractions, rowing assis pour le buste penché…)
   if (/^tractions(?! assist)/.test(n)) return 'pullup';

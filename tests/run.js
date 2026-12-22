@@ -3985,12 +3985,12 @@ test('« Bien faire » : chaque exercice du catalogue a ses erreurs à éviter, 
   expect([...Object.keys(T.HOWTO_SETUP), ...Object.keys(T.HOWTO_EXTRA)].filter((n) => !names.has(n)), []);   // pas de nom mal orthographié
   expect([T.howtoKind('Planche (secondes)'), T.howtoKind('Shrugs haltères'), T.howtoKind('Extensions lombaires (banc à 45°)'), T.howtoKind('Écarté haltères')], ['hold', 'shrug', 'backext', 'fly']);
   expect([T.demoKey('Pec deck (butterfly)'), T.demoKey('Écarté poulie vis-à-vis'), T.demoKey('Écarté haltères'), T.demoKey('Développé couché haltères')], ['flyseat', 'flycable', 'flybench', 'hpush']);   // v0.10.56
-  expect(['Pompes', 'Pompes sur les genoux', 'Pompes piquées', 'Dips', 'Dips sur banc', 'Hip thrust barre', 'Glute bridge', 'Shrugs haltères', 'Adducteurs machine', 'Soulevé de terre'].map((n) => T.demoKey(n)), ['pushup', 'pushup', 'vpush', 'dips', 'dips', 'bridge', 'bridge', 'shrug', 'adduct', 'hinge']);   // v0.10.57 (adducteurs : démo de face en v0.10.76)
-  expect(['Face pull', 'Face pull élastique', 'Relevés de jambes', 'Relevés de genoux allongé', 'Pullover poulie haute', 'Pullover haltère', 'Kickback haltère', 'Kickback poulie', 'Crunch'].map((n) => T.demoKey(n)), ['facepull', 'facepull', 'legraise', 'legraise', 'pullover', 'pullbench', 'tkick', 'kickback', 'core']);   // v0.10.58
+  expect(['Pompes', 'Pompes sur les genoux', 'Pompes piquées', 'Dips', 'Dips sur banc', 'Hip thrust barre', 'Glute bridge', 'Shrugs haltères', 'Adducteurs machine', 'Soulevé de terre'].map((n) => T.demoKey(n)), ['pushup', 'kneepush', 'pike', 'dips', 'benchdip', 'bridge', 'bridge', 'shrug', 'adduct', 'hinge']);   // v0.10.57 (adducteurs : démo de face en v0.10.76)
+  expect(['Face pull', 'Face pull élastique', 'Relevés de jambes', 'Relevés de genoux allongé', 'Pullover poulie haute', 'Pullover haltère', 'Kickback haltère', 'Kickback poulie', 'Crunch'].map((n) => T.demoKey(n)), ['facepull', 'facepull', 'hangleg', 'kneeraise', 'pullover', 'pullbench', 'tkick', 'kickback', 'core']);   // v0.10.58
   expect([T.demoKey('Équilibre sur une jambe (secondes par jambe)'), T.demoKey('Marche talon-pointe (pas)')], ['balance', 'tandem']);   // v0.10.59
-  expect([T.demoKey('Planche (secondes)'), T.demoKey('Gainage latéral sur les genoux (secondes)'), T.demoKey('Crunch')], ['plank', 'plank', 'core']);   // la planche n'a plus la démo du crunch
+  expect([T.demoKey('Planche (secondes)'), T.demoKey('Gainage latéral sur les genoux (secondes)'), T.demoKey('Crunch')], ['plank', 'sideknee', 'core']);   // la planche n'a plus la démo du crunch
   const html = T.howtoHTML('Soulevé de terre');
-  expect([/Bien se placer/.test(html), (html.match(/<li>/g) || []).length, T.howtoHTML('Exercice inventé'), T.howtoOf('Curl marteau').setup], [true, 4, '', '']);
+  expect([/Bien se placer/.test(html), (html.match(/<li>/g) || []).length, T.howtoHTML('Exercice inventé'), T.howtoOf('Curl marteau croisé').setup], [true, 4, '', '']);
 });
 test('« Bien faire » : un exercice perso a aussi ses erreurs, sa respiration et sa sécurité, d\'après sa famille (v0.10.37)', () => {
   T.S.customEx = { [T.norm('Rowing T-bar perso')]: { name: 'Rowing T-bar perso', g: 'Dos (tirage horizontal)', equip: 'b', pattern: 'hpull' }, [T.norm('Curl araignée')]: { name: 'Curl araignée', g: 'Biceps', equip: 'd', pattern: 'iso' } };
@@ -6219,6 +6219,18 @@ test('exercices assis et circuit sur chaise (v0.10.220) : complet pour tous, en 
   T.S.settings.profile = { ...T.defaultProfile(), level: 'mid', age: 30 }; expect(T.circuitList()[0].id, 'wake');
   for (const n of C.x) { const c = T.catalogOf(n); expect([T.autoPick([c.name, 0, 0, 0, 0, c.equip, c.pattern], 'w'), !!T.demoSvg(n)], [false, true], n); }
   T.S.cycle = { on: true, mode: 'preg', preg: { due: T.addDays(T.dk(), 40) } }; expect(T.circuitMoves(C).ok, true); T.S.cycle = { on: false };
+});
+
+test('« Bien se placer » (v0.10.221) : chaque exercice que Forme choisit seule a son placement', () => {
+  expect(Object.values(T.CATALOG).flat().filter((c) => !T.LIB[c[0]] && !T.howtoOf(c[0]).setup).map((c) => c[0]), []);
+  expect(Object.values(T.HOWTO_SETUP).filter((x) => x.length > 320), []);
+});
+
+test('démos (v0.10.221) : chaque exercice a un dessin qui existe, et les mouvements au mur, suspendus ou au sol le montrent', () => {
+  for (const c of Object.values(T.CATALOG).flat()) { const k = T.demoKey(c[0]); if (!k || !T.DEMOS[k]) throw new Error(`${c[0]} : ${k}`); }
+  expect(['Pompes contre un mur', 'Relevés de jambes', 'Dead bug', 'Rowing inversé (sous une table ou une barre)', 'Nordic curl', 'Marche assise'].map(T.demoKey), ['wallpush', 'hangleg', 'deadbug', 'invrow', 'nordic', 'seatmarch']);
+  for (const [k, d] of Object.entries(T.DEMOS)) for (const q of [d.a, d.b]) for (const p of Object.values(q)) if (!(p[0] >= 2 && p[0] <= 118 && p[1] >= 2 && p[1] <= 118)) throw new Error(`${k} : hors du cadre ${p}`);
+  expect(T.howtoOf('Mollets assis').errors.some((x) => /Plier les genoux/.test(x)), false);
 });
 
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
