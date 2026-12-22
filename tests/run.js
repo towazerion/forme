@@ -5419,6 +5419,15 @@ test('grand texte (v0.10.175) : langue et thème passent sous leur titre (requê
   if (!/\.set-b \{ container-type: inline-size; \}/.test(css) || !/@container \(max-width: 15em\) \{ \.theme-row \{ flex-wrap: wrap; \} \.theme-row > span \{ flex: 1 1 100%; \} \}/.test(css)) throw new Error('langue et thème en grand texte');
 });
 
+test('grand texte (v0.10.176) : onglets plafonnés à la largeur de l\'écran, boutons du cycle sur deux lignes (règle après celles qu\'elle remplace), flèche centrée', () => {
+  const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8');
+  if (!/\.tabs button \{ font-size: min\(0\.75rem, 4\.2vw\); \}/.test(css)) throw new Error('onglets');
+  if (!/\.cy-acts \.cy-go \{ flex: none; display: grid; place-items: center; \}/.test(css)) throw new Error('flèche centrée');
+  const cq = css.indexOf('@container (max-width: 15em) { .cy-acts'), old = css.indexOf('.cy-acts .tinted[data-action^="period-"] { flex: 1.45;');
+  if (cq < 0 || old < 0 || cq < old || !/\.cycle-card \{ container-type: inline-size; \}/.test(css)) throw new Error('boutons du cycle en grand texte');
+  if (!/\.cy-top \.grow \{ min-width: 0; overflow-wrap: break-word; \}/.test(css) || !/\.metric small \{ display: inline-block;/.test(css)) throw new Error('mots longs et unités en grand texte');
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;

@@ -187,7 +187,8 @@ label.field > span { display: block; font-size: 0.75rem; font-weight: 620; color
 .plan-row > span:not(.mbadge) { color: rgba(29, 29, 31, .82); min-width: 0; flex: 1; }
 .plan-row b { font-weight: 680; white-space: nowrap; }
 .metric { font-size: 2.125rem; font-weight: 700; letter-spacing: -.04em; line-height: 1.1; }
-.metric small { font-size: 0.9375rem; font-weight: 620; color: var(--muted); margin-left: 3px; letter-spacing: 0; }
+/* v0.10.176 : unité en bloc en ligne : en grand texte, « kcal » passe sous le chiffre au lieu de sortir de la carte (texte au même endroit à taille normale) */
+.metric small { display: inline-block; font-size: 0.9375rem; font-weight: 620; color: var(--muted); margin-left: 3px; letter-spacing: 0; }
 .metric.dim { color: rgba(29, 29, 31, .35); }
 
 .week { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; }
@@ -303,6 +304,8 @@ body.in-session .tabs { transform: translateY(140%); opacity: 0; pointer-events:
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   font-size: 0.75rem; font-weight: 680; color: var(--muted); transition: color .3s, transform .35s var(--spring);
 }
+/* v0.10.176 : en grand texte, les libellés d'onglets grandissent jusqu'à la largeur de l'écran puis s'arrêtent (« AccueilNutritionProgrès » se touchaient), comme les barres d'onglets du système */
+.tabs button { font-size: min(0.75rem, 4.2vw); }
 .tabs .ic { width: 22px; height: 22px; stroke-width: 1.8; }
 .tabs button[aria-current=page] { color: var(--text); }
 .tabs button[aria-current=page] .ic { stroke: var(--blue); }
@@ -2115,7 +2118,7 @@ html.dark .cy-alert { color: #6fb1ff; } html.dark .cy-alert.warn { color: #ffb35
 .cy-acts { display: flex; gap: 8px; margin-top: 14px; }
 .cy-acts .tinted { flex: 1; min-width: 0; font-size: 0.875rem; padding-left: 8px; padding-right: 8px; white-space: nowrap; }
 .cy-acts .tinted .ic { width: 16px; height: 16px; }
-.cy-acts .cy-go { flex: none; }
+.cy-acts .cy-go { flex: none; display: grid; place-items: center; }
 .cy-energy { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
 .cy-energy button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 9px 2px; border-radius: 14px; background: var(--fill); }
 .cy-energy b { font-size: 1.0625rem; font-weight: 760; }
@@ -2183,6 +2186,11 @@ html.dark .cy-alert { color: #6fb1ff; } html.dark .cy-alert.warn { color: #ffb35
 .cy-acts .tinted { white-space: normal; line-height: 1.15; }
 .cy-acts .tinted[data-action^="period-"] { flex: 1.45; white-space: nowrap; }   /* « J'ai mes règles » sur une ligne */
 @media (max-width: 22.49em) { .cy-acts .tinted[data-action^="period-"] { white-space: normal; } }   /* très petits écrans : sur deux lignes plutôt que coupé */
+/* v0.10.176 : grand texte (jamais à taille normale) : les boutons du cycle et de la grossesse passent sur deux lignes au lieu de déborder l'un sur l'autre */
+.cycle-card { container-type: inline-size; }
+/* v0.10.176 : titre trop long pour sa place en grand texte (« l'accouchement ») : passe à la ligne au lieu de sortir de la carte */
+.cy-top .grow { min-width: 0; overflow-wrap: break-word; }
+@container (max-width: 15em) { .cy-acts { flex-wrap: wrap; } .cy-acts .tinted, .cy-acts .tinted[data-action^="period-"] { flex: 1 1 8em; white-space: normal; } }
 .cy-flow button { padding-left: 4px; padding-right: 4px; font-size: 0.8125rem; min-width: 0; }
 .soft-offer { flex-wrap: wrap; }
 .soft-offer > .grow { flex: 1 1 170px; }
