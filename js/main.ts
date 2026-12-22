@@ -624,7 +624,7 @@ export const ACTIONS = {
   'measure-add': () => openMeasures(),
   'measure-save': () => saveMeasures(),
   // v0.10.164 : « Annuler » remet seulement la mesure supprimée (une synchro ou une saisie pendant le message reste)
-  'measure-del': () => { const k = dk(), gone = S.measures.find((m) => m.date === k); S.measures = S.measures.filter((m) => m.date !== k); save(); closeSheet(); render(); toast(tr('Mesure supprimée'), () => { if (gone && !S.measures.some((m) => m.date === k)) S.measures = [...S.measures, gone].sort((a, b) => a.date.localeCompare(b.date)); save(); render(); }); },
+  'measure-del': () => { const k = UI.mDay || dk(), gone = S.measures.find((m) => m.date === k); S.measures = S.measures.filter((m) => m.date !== k); save(); closeSheet(); render(); toast(tr('Mesure supprimée'), () => { if (gone && !S.measures.some((m) => m.date === k)) S.measures = [...S.measures, gone].sort((a, b) => a.date.localeCompare(b.date)); save(); render(); }); },
   'measure-key': (el) => { UI.mKey = el.dataset.k; render(); },
   ptab: (el) => { UI.pTab = el.dataset.t; buzz(6); render(true); },
   // bilan : semaine ou mois (v0.9.58) ; v0.9.78 : changé sur place, sans redessiner la page
@@ -680,7 +680,7 @@ export const ACTIONS = {
       onOk: (v) => { it.w = round2(v) || null; logW(it); save(); render(); },
     });
     openStepper({ steps,
-      title: tr(it.name), sub: tr(it.w == null ? 'Première fois : la charge proposée laisse 2 à 3 reps en réserve. Ajuste si besoin.' : 'Charge utilisée'), value: it.w ?? suggestWeight(it.name) ?? 10, step: it.inc || 1, min: 0, max: 400, unit: U(),
+      title: tr(it.name), sub: tr(it.w == null ? 'Première fois : la charge proposée laisse 2 à 3 reps en réserve. Ajuste si besoin.' : 'Charge utilisée'), value: it.w ?? suggestWeight(it.name) ?? 10, step: it.inc || 1, min: 0, max: U() === 'lb' ? 880 : 400, unit: U(),
       onOk: (v) => { if (it.w == null) it.firstW = true; it.w = round2(v); logW(it); save(); render(); },
     });
   },
@@ -901,9 +901,11 @@ export const ACTIONS = {
   'scan-lookup': () => lookupBarcode($('#scan-code')?.value || ''),
   'meal-slot-open': (el) => openSlot(el.dataset.s || ''),
   'meal-edit': (el) => {
-    const m = mealsOf(fday()).find((x) => x.id === el.dataset.id); if (!m) return;
+    // v0.10.183 : depuis la feuille d'un moment ouverte avant minuit, le jour de la feuille (sinon le repas n'était plus trouvé)
+    const day = el.closest('#sheet') && UI.slotDay ? UI.slotDay : fday();
+    const m = mealsOf(day).find((x) => x.id === el.dataset.id); if (!m) return;
     UI.slotBack = el.closest('#sheet') ? (SLOTS.includes(m.slot) ? m.slot : '') : null;   // v0.9.93 : ouvert depuis un moment, on y revient après
-    openPortion({ id: m.id, name: m.name, kcal: m.bk ?? m.kcal, p: m.bp ?? m.p, c: m.bc, f: m.bf, q: m.q || 1, g: m.g || 0, unit: m.u, mode: m.m, slot: m.slot || '', pu: m.pu, day: fday() });   // v0.10.110 : le jour du repas, pour un enregistrement après minuit
+    openPortion({ id: m.id, name: m.name, kcal: m.bk ?? m.kcal, p: m.bp ?? m.p, c: m.bc, f: m.bf, q: m.q || 1, g: m.g || 0, unit: m.u, mode: m.m, slot: m.slot || '', pu: m.pu, day });   // v0.10.110 : le jour du repas, pour un enregistrement après minuit
   },
   'portion-slot': (el) => { UI.portion.slot = el.dataset.s; document.querySelectorAll<HTMLElement>('[data-action="portion-slot"]').forEach((c) => c.classList.toggle('on', c === el)); buzz(6); },   // v0.9.99 : déplacer vers un autre moment
   'portion-q': (el) => { UI.portion.q = +el.dataset.q; buzz(10); refreshPortion(); },
@@ -1140,13 +1142,15 @@ export function boot() {
   // défis, liens (social.ts) ; amis en ligne, compte (friends.ts) ; onglet Amis (amis.ts)
   Object.assign(ACTIONS, ACTIONS_CYCLE, ACTIONS_MAMA);
   const CSV_MAX = 20e6, BACKUP_MAX = 100e6;   // historique CSV : 20 Mo ; sauvegarde (photos comprises, une par mois pendant des années) : 100 Mo
-  const ONCE = new Set(['ob-end', 'ob-skip', 'set-done', 'celeb-close', 'finish', 'meal-copy', 'day-copy', 'meal-custom', 'act-add', 'x-pick', 'portion-ok', 'sheet-ok', 'amrap-ok', 'meal-add', 'finish-light', 'share-send', 'food', 'cd-skip', 'cd-pause', 'ob-next', 'ob-back']);   // v0.10.109 : finish-light aussi (double toucher)
+  const ONCE = new Set(['ob-end', 'ob-skip', 'set-done', 'celeb-close', 'finish', 'meal-copy', 'day-copy', 'meal-custom', 'act-add', 'x-pick', 'portion-ok', 'sheet-ok', 'amrap-ok', 'meal-add', 'finish-light', 'share-send', 'food', 'cd-skip', 'cd-pause', 'ob-next', 'ob-back', 'set-undo']);   // v0.10.109 : finish-light aussi (double toucher)
   let lastTap = { key: '', at: 0 };
   document.addEventListener('click', (ev: Ev) => {
     const el = ev.target.closest<HTMLInputElement>('[data-action]');
     if (!el || el.disabled) return;
     // v0.9.89 · une feuille qui se ferme n'accepte plus rien (double appui = repas ou série en double)
     if (el.closest('#sheet.closing, .celebrate.closing, #onboard.closing')) { ev.preventDefault(); return; }
+    // v0.10.183 : feuille remplacée il y a moins de 400 ms : toucher ignoré (« Valider ce qui est fait » touché deux fois tombait sur « Garder les charges et arrêter »)
+    if (el.closest('#sheet') && Date.now() - +($('#sheet').dataset.swap || 0) < 400) { ev.preventDefault(); return; }
     // et les gestes qui ajoutent ou valident ne comptent qu'une fois en cas de double appui
     const key = `${el.dataset.action}|${el.dataset.i ?? ''}|${el.dataset.k ?? ''}`;
     if (ONCE.has(el.dataset.action) && key === lastTap.key && Date.now() - lastTap.at < 400) { ev.preventDefault(); return; }

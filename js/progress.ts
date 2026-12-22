@@ -164,7 +164,8 @@ export function measuresCard() {
 }
 export function openMeasures() {
   const M = [...(S.measures || [])].sort((a, b) => a.date.localeCompare(b.date)), last = M[M.length - 1] || {};
-  const today = M.find((m) => m.date === dk());
+  UI.mDay = dk();   // v0.10.183 : le jour de la feuille : enregistrer ou supprimer après minuit vise la mesure affichée
+  const today = M.find((m) => m.date === UI.mDay);
   $('#sheet-title').textContent = tr('Mensurations');
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 12px">${tr(LEN() === 'in' ? 'En pouces. Laisse vide ce que tu ne mesures pas.' : 'En centimètres. Laisse vide ce que tu ne mesures pas.')}</p>
     ${MEASURES.map(([k, l, how]) => `<label class="field measure-field"><span><b>${tr(l)}</b><small>${tr(how)}</small></span>
@@ -174,7 +175,7 @@ export function openMeasures() {
   showSheet();
 }
 export function saveMeasures() {
-  const m = { date: dk() }, prev = [...(S.measures || [])].sort((a, b) => a.date.localeCompare(b.date)).find((x) => x.date === dk()) || [...(S.measures || [])].sort((a, b) => a.date.localeCompare(b.date)).pop() || {};
+  const mDay = UI.mDay || dk(), m = { date: mDay }, prev = [...(S.measures || [])].sort((a, b) => a.date.localeCompare(b.date)).find((x) => x.date === mDay) || [...(S.measures || [])].sort((a, b) => a.date.localeCompare(b.date)).pop() || {};
   let any = false;
   document.querySelectorAll<HTMLInputElement>('#sheet-body [data-m]').forEach((i) => { const k = i.dataset.m, u = num(i.value), v = u != null && prev[k] != null && u === lenV(prev[k]) ? prev[k] : lenK(u);   // v0.10.64 : en pouces ou en cm, valeur inchangée gardée telle quelle
     if (v != null && v >= 10 && v <= 250) { m[k] = LEN() === 'in' ? v : round1(v); any = true; } });

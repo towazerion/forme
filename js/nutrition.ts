@@ -418,7 +418,8 @@ VIEWS.food = () => {
 
 /** v0.9.93 · un moment de la journée (petit-déj, déjeuner…) : ses aliments, à modifier un par un, et « Ajouter ». */
 export function openSlot(slot) {
-  const ms = mealsOf(fday()).filter((m) => (SLOTS.includes(m.slot) ? m.slot : '') === slot);
+  UI.slotDay = fday();   // v0.10.183 : le jour de la feuille, pour un toucher après minuit
+  const ms = mealsOf(UI.slotDay).filter((m) => (SLOTS.includes(m.slot) ? m.slot : '') === slot);
   if (!ms.length) { closeSheet(); return; }
   $('#sheet-title').textContent = tr(slot || 'Autre');
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:-4px 0 6px">${ms.reduce((a, m) => a + m.kcal, 0)} kcal · ${tr('{n} g de protéines', { n: ms.reduce((a, m) => a + (m.p || 0), 0) })}</p>

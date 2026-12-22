@@ -5472,6 +5472,17 @@ test('grand texte en anglais (v0.10.182) : lignes du plan, série, énergie du c
   if (T.EN?.['Épuisée'] && T.EN['Épuisée'] !== 'Drained') throw new Error('libellé trop long pour une case');
 });
 
+test('double appui et minuit (v0.10.183) : feuille remplacée protégée 400 ms, « Annuler la série » une fois, 880 lb, jour de la feuille retenu', () => {
+  const main = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8'), ui = fs.readFileSync(path.join(root, 'js/ui.ts'), 'utf8');
+  const nu = fs.readFileSync(path.join(root, 'js/nutrition.ts'), 'utf8'), pr = fs.readFileSync(path.join(root, 'js/progress.ts'), 'utf8');
+  if (!/if \(!s\.hidden\) s\.dataset\.swap = String\(Date\.now\(\)\);\s*s\.classList\.remove\('closing'\);/.test(ui)) throw new Error('heure du remplacement');
+  if (!/if \(el\.closest\('#sheet'\) && Date\.now\(\) - \+\(\$\('#sheet'\)\.dataset\.swap \|\| 0\) < 400\) \{ ev\.preventDefault\(\); return; \}/.test(main)) throw new Error('toucher sur feuille remplacée');
+  if (!/const ONCE = new Set\(\[[^\]]*'set-undo'/.test(main)) throw new Error('set-undo hors ONCE');
+  if (!/max: U\(\) === 'lb' \? 880 : 400/.test(main)) throw new Error('plafond en livres');
+  if (!/'measure-del': \(\) => \{ const k = UI\.mDay \|\| dk\(\)/.test(main) || !/UI\.mDay = dk\(\);/.test(pr) || !/const mDay = UI\.mDay \|\| dk\(\), m = \{ date: mDay \}/.test(pr)) throw new Error('jour des mensurations');
+  if (!/UI\.slotDay = fday\(\);/.test(nu) || !/const day = el\.closest\('#sheet'\) && UI\.slotDay \? UI\.slotDay : fday\(\);/.test(main)) throw new Error('jour du moment');
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;

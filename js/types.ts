@@ -63,6 +63,8 @@ export interface UiState {
   invPrev?: any;   // aperçu d'une invitation reçue avant d'avoir un compte (js/friends.ts)
   portion?: any;
   customDay?: string;
+  slotDay?: string;
+  mDay?: string;
   prevFood?: any;
   rank?: any;
   restore?: any;
