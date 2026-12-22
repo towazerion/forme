@@ -5302,7 +5302,7 @@ test('progression (v0.10.167) : lest retiré au 2e échec, assistance linéaire 
   T.logW(it);
   expect(it.log.map((l) => l.w), [60, 60]);
   const mn = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8');
-  if (!/'set-w-to': \(el\) => \{ const it = curItem\(el\); it\.w = \+el\.dataset\.w; logW\(it\)/.test(mn) || !/if \(o === 'easy' && actual != null\) for \(const l of it\.log/.test(mn) || !/round2\(\(e\.w \?\? it\.w \?\? 0\) \+ d/.test(mn)) throw new Error('trop facile / éditeur de série');
+  if (!/'set-w-to': \(el\) => \{ const it = curItem\(el\), old = it\.w; it\.w = \+el\.dataset\.w; logW\(it, old\)/.test(mn) || !/if \(o === 'easy' && actual != null\) for \(const l of it\.log/.test(mn) || !/round2\(\(e\.w \?\? it\.w \?\? 0\) \+ d/.test(mn)) throw new Error('trop facile / éditeur de série');
 });
 
 test('présentation et progrès (v0.10.168) : objectif/semaine gardé au passage de niveau, assistance en lb, lieu gardé, formules CSV neutralisées', () => {
@@ -5477,7 +5477,7 @@ test('double appui et minuit (v0.10.183) : feuille remplacée protégée 400 ms,
   const main = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8'), ui = fs.readFileSync(path.join(root, 'js/ui.ts'), 'utf8');
   const nu = fs.readFileSync(path.join(root, 'js/nutrition.ts'), 'utf8'), pr = fs.readFileSync(path.join(root, 'js/progress.ts'), 'utf8');
   if (!/if \(!s\.hidden\) s\.dataset\.swap = String\(Date\.now\(\)\);\s*s\.classList\.remove\('closing'\);/.test(ui)) throw new Error('heure du remplacement');
-  if (!/if \(el\.closest\('#sheet'\) && Date\.now\(\) - \+\(\$\('#sheet'\)\.dataset\.swap \|\| 0\) < 400\) \{ ev\.preventDefault\(\); return; \}/.test(main)) throw new Error('toucher sur feuille remplacée');
+  if (!/if \(el\.closest\('#sheet'\) && key !== lastTap\.key && Date\.now\(\) - \+\(\$\('#sheet'\)\.dataset\.swap \|\| 0\) < 400\) \{ ev\.preventDefault\(\); return; \}/.test(main)) throw new Error('toucher sur feuille remplacée');
   if (!/const ONCE = new Set\(\[[^\]]*'set-undo'/.test(main)) throw new Error('set-undo hors ONCE');
   if (!/max: U\(\) === 'lb' \? 880 : 400/.test(main)) throw new Error('plafond en livres');
   if (!/'measure-del': \(\) => \{ const k = UI\.mDay \|\| dk\(\)/.test(main) || !/UI\.mDay = dk\(\);/.test(pr) || !/const mDay = UI\.mDay \|\| dk\(\), m = \{ date: mDay \}/.test(pr)) throw new Error('jour des mensurations');
@@ -5616,6 +5616,16 @@ test('Progrès (v0.10.195) : « depuis le début » part d\'une charge soulevée
   expect(T.progressList().map((x) => [x.from, x.to]), [[30, 35]]);
   const pg = fs.readFileSync(path.join(root, 'js/progress.ts'), 'utf8'), hm = fs.readFileSync(path.join(root, 'js/home.ts'), 'utf8');
   if (!/\(l\.w \|\| null\) !== \(r\.w \|\| null\) && l\.w != null/.test(pg) || !/p\.date !== '0000-00-00'/.test(pg) || !/tr\(CARDIO\[T\.act\]\.name\)/.test(hm)) throw new Error('affichage');
+});
+
+test('régressions du jour (v0.10.196) : charge revalidée sans changement, série corrigée gardée, double « + » compté dans une feuille, présentation lue depuis le titre', () => {
+  const it = { name: 'Chest press', sets: 3, setsDone: 3, w: 60, log: [{ reps: 10, w: 60 }, { reps: 10, w: 60 }, { reps: 8, w: 57.5 }] };
+  T.logW(it, 60);
+  expect(it.log.map((l) => l.w), [60, 60, 57.5], 'inchangée');
+  it.w = 62.5; T.logW(it, 60);
+  expect(it.log.map((l) => l.w), [62.5, 62.5, 57.5], 'série corrigée gardée');
+  const mn = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8');
+  if (!/\|\$\{el\.dataset\.v \?\? ''\}`;/.test(mn) || !/\['ob-next', 'ob-back', 'ob-end', 'ob-skip'\]\.includes/.test(mn)) throw new Error('garde');
 });
 
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même

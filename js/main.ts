@@ -334,7 +334,12 @@ export function typedExName(v, old) {
 /** v0.10.167 · charge corrigée après un exercice déjà validé : les séries notées suivent (sinon progression à 60, force et tonnage à 50). */
 /** Heure du dernier pas de la présentation (garde contre le double toucher, v0.10.168). */
 let obAt = 0;
-export function logW(it) { if (it.setsDone >= it.sets && Array.isArray(it.log)) it.log.forEach((l, k) => { if (l) l.w = setWeight(it, k); }); }
+// v0.10.196 : seulement si la charge a changé, et seulement les séries qui portaient l'ancienne charge (une série corrigée à la main garde sa valeur)
+export function logW(it, old = undefined) {
+  if (old === it.w || it.setsDone < it.sets || !Array.isArray(it.log)) return;
+  const now = it.w;
+  it.log.forEach((l, k) => { if (!l) return; let was = null; if (old != null) { it.w = old; was = setWeight(it, k); it.w = now; } if (old === undefined || old == null || l.w == null || Math.abs(l.w - was) < 1e-9) l.w = setWeight(it, k); });
+}
 export const xIndex = (a, el) => (el.dataset.id ? a.findIndex((e) => e.id === el.dataset.id) : (+el.dataset.i >= 0 && +el.dataset.i < a.length ? +el.dataset.i : -1));
 export const ENTER_GO = { 'fr-code': 'fr-add-go', 'club-code': 'club-join-go', 'link-in': 'link-open', 'scan-code': 'scan-lookup', 'club-name': 'club-rename-go' };
 /** v0.10.110 · supprimer un repas ; « Annuler » le remet à sa place sans effacer ce qui a été noté entre-temps. */
@@ -394,7 +399,7 @@ export const ACTIONS = {
     S.settings.gear = { ...(S.settings.gear || {}), [u]: { ...g, db } };
     buzz(6); save(); render(); UI.gearI != null && S.active ? openPlates(UI.gearI) : openGear();
   },
-  'set-w-to': (el) => { const it = curItem(el); it.w = +el.dataset.w; logW(it); buzz(8); save(); render(); toast(tr('Charge : {w}', { w: `${kg(it.w)} ${U()}` })); },
+  'set-w-to': (el) => { const it = curItem(el), old = it.w; it.w = +el.dataset.w; logW(it, old); buzz(8); save(); render(); toast(tr('Charge : {w}', { w: `${kg(it.w)} ${U()}` })); },
   'gear-plate': (el) => {
     const u = U(), p = +el.dataset.p, all = u === 'lb' ? PLATES_LB : PLATES, have = new Set(platesList());
     if (have.has(p)) { if (have.size <= 1) { toast(tr('Garde au moins un disque')); return; } have.delete(p); } else have.add(p);
@@ -679,11 +684,11 @@ export const ACTIONS = {
     const steps = U() === 'lb' ? [1, 2.5, 5, 10] : [0.5, 1, 2.5, 5];   // crans de − et + ; la valeur exacte se tape aussi
     if (it.bw) return openStepper({ steps,   // v0.9.39 : lest (+) ou assistance (−) sur un exercice au poids du corps
       title: tr(it.name), sub: tr('Lest : charge ajoutée (ceinture, gilet). Assistance : en négatif (machine, élastique). 0 = poids du corps seul.'), value: it.w || 0, step: it.inc || 2.5, min: -100, max: 200, unit: U(),
-      onOk: (v) => { it.w = round2(v) || null; logW(it); save(); render(); },
+      onOk: (v) => { const old = it.w; it.w = round2(v) || null; logW(it, old); save(); render(); },
     });
     openStepper({ steps,
       title: tr(it.name), sub: tr(it.w == null ? 'Première fois : la charge proposée laisse 2 à 3 reps en réserve. Ajuste si besoin.' : 'Charge utilisée'), value: it.w ?? suggestWeight(it.name) ?? 10, step: it.inc || 1, min: 0, max: U() === 'lb' ? 880 : 400, unit: U(),
-      onOk: (v) => { if (it.w == null) it.firstW = true; it.w = round2(v); logW(it); save(); render(); },
+      onOk: (v) => { const old = it.w; if (it.w == null) it.firstW = true; it.w = round2(v); logW(it, old); save(); render(); },
     });
   },
   'warm-set': (el) => {
@@ -1161,9 +1166,10 @@ export function boot() {
     // v0.9.89 · une feuille qui se ferme n'accepte plus rien (double appui = repas ou série en double)
     if (el.closest('#sheet.closing, .celebrate.closing, #onboard.closing')) { ev.preventDefault(); return; }
     // v0.10.183 : feuille remplacée il y a moins de 400 ms : toucher ignoré (« Valider ce qui est fait » touché deux fois tombait sur « Garder les charges et arrêter »)
-    if (el.closest('#sheet') && Date.now() - +($('#sheet').dataset.swap || 0) < 400) { ev.preventDefault(); return; }
+    // v0.10.196 : seulement si le 2e toucher vise une autre action (« + » touché deux fois vite dans une feuille qui se redessine compte deux fois) ; data-v distingue les choix d'une même action
+    const key = `${el.dataset.action}|${el.dataset.i ?? ''}|${el.dataset.k ?? ''}|${el.dataset.v ?? ''}`;
+    if (el.closest('#sheet') && key !== lastTap.key && Date.now() - +($('#sheet').dataset.swap || 0) < 400) { ev.preventDefault(); return; }
     // et les gestes qui ajoutent ou valident ne comptent qu'une fois en cas de double appui
-    const key = `${el.dataset.action}|${el.dataset.i ?? ''}|${el.dataset.k ?? ''}`;
     if (ONCE.has(el.dataset.action) && key === lastTap.key && Date.now() - lastTap.at < 400) { ev.preventDefault(); return; }
     lastTap = { key, at: Date.now() };
     const fn = ACTIONS[el.dataset.action];
@@ -1334,7 +1340,8 @@ export function boot() {
     document.addEventListener('click', (e: Ev) => {
       const el = e.target.closest?.('[data-action]'), root = el?.closest?.('#sheet-body, #onboard');
       const attrs = el ? [...el.attributes].filter((a) => a.name.startsWith('data-') && a.name !== 'data-from' && a.name !== 'data-to') : [];
-      back = root && attrs.length ? { root, sig: el.tagName.toLowerCase() + attrs.map((a) => `[${a.name}="${CSS.escape(a.value)}"]`).join('') } : null;
+      // v0.10.196 : pas pour les pas de la présentation (Suivant, Retour) : la lecture doit repartir du titre de la nouvelle étape
+      back = root && attrs.length && !['ob-next', 'ob-back', 'ob-end', 'ob-skip'].includes(el.getAttribute('data-action')) ? { root, sig: el.tagName.toLowerCase() + attrs.map((a) => `[${a.name}="${CSS.escape(a.value)}"]`).join('') } : null;
       if (back) setTimeout(() => { const b = back; back = null; if (!b || (document.activeElement && document.activeElement !== document.body)) return; const n = b.root.isConnected && b.root.querySelector(b.sig); if (n) try { n.focus({ preventScroll: true }); } catch (x) {} }, 0);
     }, true);
   }
