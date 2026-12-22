@@ -4928,7 +4928,16 @@ test('relecture 22 (v0.10.141) : remplacer suit le côté par côté, enchaînem
   let crash = null; try { T.ACTIONS['t-del'](); T.ACTIONS['x-up']({ dataset: { i: 1 } }); T.ACTIONS['x-down']({ dataset: { i: 0 } }); } catch (e) { crash = e.message; }
   T.UI.editTpl = keep;
   const src = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8');
-  expect([it.uni, it.warmDone, ss, crash, /p\.data\.startsWith\('data:image\/'\)\) await PDB\.put\(p\); await loadPhotos\(\); \}/.test(src), /src="\$\{esc\(p\.data\)\}"/.test(src)], [false, 0, [false, false, false], null, true, true]);
+  expect([it.uni, it.warmDone, ss, crash, /p\.data\.startsWith\('data:image\/'\)\);\s*if \(good\.length\) \{ await PDB\.clear\(\); for \(const p of good\) await PDB\.put\(p\); await loadPhotos\(\); \}/.test(src), /src="\$\{esc\(p\.data\)\}"/.test(src)], [false, 0, [false, false, false], null, true, true]);
+});
+
+test('relecture 23 (v0.10.142) : profil abîmé ou fabriqué ramené à des valeurs connues ; double appui de fin de présentation ignoré', () => {
+  const keep = JSON.stringify(T.S.settings);
+  T.S.settings.goal = 'x'; T.S.settings.profile = { goal: 'x', equip: 'yacht', level: '<b>', daily: null, minutes: '<img src=x onerror=alert(1)>', days: 'abc', age: { a: 1 }, height: '172' };
+  const p = T.profileOf();
+  T.S.settings = JSON.parse(keep);
+  const src = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8');
+  expect([p.goal, p.equip, p.level, p.daily, p.minutes, typeof p.days, p.age, p.height, /ONCE = new Set\(\['ob-end', 'ob-skip'/.test(src), /#onboard\.closing/.test(src)], ['muscle', 'gym', 'new', 'sit', 45, 'number', null, 172, true, true]);
 });
 
 (async () => {

@@ -33,7 +33,17 @@ export const EQUIPS = { gym: { name: 'Salle de sport', sub: 'machines, poulies, 
 export const defaultProfile = () => ({ goal: 'muscle', sex: null, age: null, height: null, level: 'new', equip: 'gym', days: 3, minutes: 45, daily: 'sit', cardio: 'none', cardioAct: 'walk', cardioLv: 0, cardioDays: 1 });
 /** v0.9.88 · l'âge vieillit : âge donné + années écoulées depuis qu'on l'a donné (ageAt). */
 export const ageNow = (pr) => (pr?.age == null ? pr?.age : pr.age + ((pr.ageAt || pr.builtAt) ? Math.max(0, Math.floor(daysBetween(pr.ageAt || pr.builtAt, dk()) / 365.25)) : 0));
-export const profileOf = () => { const pr = S.settings.profile || {}; return { ...defaultProfile(), days: Math.min(6, Math.max(2, S.settings.perWeek || 3)), ...pr, age: ageNow(pr), goal: S.settings.goal || pr.goal || 'muscle' }; };
+export const profileOf = () => {
+  const pr = S.settings.profile || {}, def = defaultProfile();
+  const o = { ...def, days: Math.min(6, Math.max(2, S.settings.perWeek || 3)), ...pr, age: ageNow(pr), goal: S.settings.goal || pr.goal || 'muscle' };
+  // v0.10.142 · un fichier importé (ou abîmé) ne fait plus planter ni n'injecte rien : valeurs connues et nombres seulement
+  if (!GOALS[o.goal]) o.goal = 'muscle';
+  if (!EQUIPS[o.equip]) o.equip = 'gym';
+  if (!LEVELS[o.level]) o.level = 'new';
+  if (!DAILY[o.daily]) o.daily = 'sit';
+  for (const k of ['days', 'minutes', 'age', 'height', 'cardioLv', 'cardioDays']) if (o[k] != null) o[k] = Number.isFinite(+o[k]) && typeof o[k] !== 'object' ? +o[k] : def[k] ?? null;
+  return o;
+};
 
 /* ---------- Nutrition : dépense estimée, calories cibles, protéines ----------
    Dépense = métabolisme de base (Mifflin-St Jeor) × activité de la journée (DAILY), + la dépense des séances

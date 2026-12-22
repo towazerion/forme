@@ -1109,13 +1109,13 @@ export function boot() {
   // défis, liens (social.ts) ; amis en ligne, compte (friends.ts) ; onglet Amis (amis.ts)
   Object.assign(ACTIONS, ACTIONS_CYCLE, ACTIONS_MAMA);
   const CSV_MAX = 20e6, BACKUP_MAX = 100e6;   // historique CSV : 20 Mo ; sauvegarde (photos comprises, une par mois pendant des années) : 100 Mo
-  const ONCE = new Set(['set-done', 'celeb-close', 'finish', 'meal-copy', 'day-copy', 'meal-custom', 'act-add', 'x-pick', 'portion-ok', 'sheet-ok', 'amrap-ok', 'meal-add', 'finish-light']);   // v0.10.109 : finish-light aussi (double toucher)
+  const ONCE = new Set(['ob-end', 'ob-skip', 'set-done', 'celeb-close', 'finish', 'meal-copy', 'day-copy', 'meal-custom', 'act-add', 'x-pick', 'portion-ok', 'sheet-ok', 'amrap-ok', 'meal-add', 'finish-light']);   // v0.10.109 : finish-light aussi (double toucher)
   let lastTap = { key: '', at: 0 };
   document.addEventListener('click', (ev: Ev) => {
     const el = ev.target.closest<HTMLInputElement>('[data-action]');
     if (!el || el.disabled) return;
     // v0.9.89 · une feuille qui se ferme n'accepte plus rien (double appui = repas ou série en double)
-    if (el.closest('#sheet.closing, .celebrate.closing')) { ev.preventDefault(); return; }
+    if (el.closest('#sheet.closing, .celebrate.closing, #onboard.closing')) { ev.preventDefault(); return; }
     // et les gestes qui ajoutent ou valident ne comptent qu'une fois en cas de double appui
     const key = `${el.dataset.action}|${el.dataset.i ?? ''}|${el.dataset.k ?? ''}`;
     if (ONCE.has(el.dataset.action) && key === lastTap.key && Date.now() - lastTap.at < 400) { ev.preventDefault(); return; }
@@ -1165,7 +1165,9 @@ export function boot() {
     }
     if (t.dataset.plan !== undefined) {
       const p = S.settings.plan[+t.dataset.plan];
-      p[t.dataset.pf] = t.dataset.pf === 'kg' ? num(t.value) : t.value;
+      const v = t.dataset.pf === 'kg' ? num(t.value) : t.value;
+      if (t.dataset.pf === 'kg' ? !(+v > 0) : !/^\d{4}-\d{2}-\d{2}$/.test(String(v))) return;   // v0.10.142 : un champ vidé ne met plus l'objectif à 0 kg ni n'efface l'étape
+      p[t.dataset.pf] = v;
       return save();
     }
     if (t.dataset.remind) { remindCfg()[t.dataset.remind] = t.value; save(); return; }
@@ -1185,7 +1187,7 @@ export function boot() {
       const off = () => { if (t.type === 'checkbox') t.checked = false; else t.value = '0'; };
       if (k === 'notif' && val === '1') {
         if (!('Notification' in window)) { toast(tr('Notifications non disponibles ici')); off(); return; }
-        Notification.requestPermission().then((p) => {
+        Promise.resolve(Notification.requestPermission()).then((p) => {   // v0.10.142 : anciens Safari sans promesse
           S.settings.notif = p === 'granted'; save();
           if (p !== 'granted') { off(); toast(tr('Notifications refusées par le téléphone')); }
         });
@@ -1195,7 +1197,7 @@ export function boot() {
       if (k === 'fx') { S.settings.fx = val === '1'; S.settings.fxSet = true; save(); ambient(); return render(); }   // v0.9.95 : le choix fait ici l'emporte sur la détection
       if (k === 'bands') { const n = setBands(val === '1'); render(); toast(val === '1' ? tr(profileOf().equip === 'gym' ? 'Élastiques notés : ils serviront aux remplacements' : 'Élastiques notés') : n ? tr(pl(n) ? 'Élastiques retirés : {n} exercices remplacés' : 'Élastiques retirés : {n} exercice remplacé', { n }) : tr('Élastiques retirés')); return; }
       if (k === 'advanced') { S.settings.advanced = val === '1'; save(); toast(tr(val === '1' ? 'Mode avancé activé' : 'Mode avancé coupé')); return; }
-      if (k === 'perWeek') { setPerWeek(num(val)); t.value = String(S.settings.perWeek); return save(); }   // 7 jours au plus ; le passé garde son objectif
+      if (k === 'perWeek') { const v = num(val); if (v != null && v > 0) setPerWeek(v); t.value = String(S.settings.perWeek); return save(); }   // 7 jours au plus ; le passé garde son objectif
       if (k === 'kcal') { const v = num(val); if (v != null && v > 0) setKcal(Math.min(6000, Math.max(1000, v))); t.value = String(S.settings.kcal); return save(); }
       if (k === 'protein') { const v = num(val); if (v != null && v > 0) S.settings.protein = Math.min(400, Math.max(20, Math.round(v))); t.value = String(S.settings.protein); return save(); }   // v0.9.89 : vide = inchangé
       S.settings[k] = k === 'sound' || k === 'notif' || k === 'voice' ? val === '1' : Math.max(1, num(val) || 1);
@@ -1248,7 +1250,8 @@ export function boot() {
         localStorage.setItem(KEY, JSON.stringify(next));
         setS(next); save();
         // v0.10.141 : seulement de vraies images (un fichier fabriqué pouvait glisser du code dans la page)
-        if (photos) { await PDB.clear(); for (const p of photos) if (typeof p?.id === 'string' && /^[\w-]{1,64}$/.test(p.id) && typeof p.data === 'string' && p.data.startsWith('data:image/')) await PDB.put(p); await loadPhotos(); }
+        const good = (photos || []).filter((p) => typeof p?.id === 'string' && /^[\w-]{1,64}$/.test(p.id) && typeof p.data === 'string' && p.data.startsWith('data:image/'));
+        if (good.length) { await PDB.clear(); for (const p of good) await PDB.put(p); await loadPhotos(); }   // v0.10.142 : sans photo lisible dans le fichier, les tiennes restent
         render(true); toast(tr('Données restaurées') + (kept ? '' : ` · ${tr('pas de place pour une copie : import non annulable')}`));
       }).catch(() => toast(tr('Fichier invalide')));
       t.value = '';
