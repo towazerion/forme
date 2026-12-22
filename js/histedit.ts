@@ -115,11 +115,15 @@ export function edSave() {
 /** Trophées des séances suivantes, pour les exercices touchés : une charge corrigée ou ajoutée avant change qui a battu le record. */
 function redoRecords(names: Set<string>, from: string) {
   const best = new Map<string, number>();
-  for (const s of S.sessions) for (const r of s.results || []) {
-    const k = norm(r.name); if (!names.has(k) || !r.w || !(r.outcome === 'done' || r.outcome === 'easy')) continue;
-    const b = best.get(k);
-    if (s.date >= from) r.record = b != null && r.w > b;
-    best.set(k, Math.max(b ?? r.w, r.w));
+  for (const s of S.sessions) {
+    const seen: [string, number][] = [];
+    for (const r of s.results || []) {
+      const k = norm(r.name); if (!names.has(k) || !r.w || !(r.outcome === 'done' || r.outcome === 'easy')) continue;
+      const b = best.get(k);
+      if (s.date >= from) r.record = b != null && r.w > b;
+      seen.push([k, r.w]);
+    }
+    for (const [k, w] of seen) best.set(k, Math.max(best.get(k) ?? 0, w));   // même règle que session.ts › bestWeight
   }
 }
 

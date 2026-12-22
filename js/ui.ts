@@ -304,12 +304,14 @@ document.addEventListener('pointermove', (e: Ev) => {
   sheetDrag.panel.style.transition = 'none';
   sheetDrag.panel.style.transform = `translateY(${sheetDrag.dy}px)`;
 }, { passive: true });
+let sheetExit = () => closeSheet();
+export const setSheetExit = (fn: () => void) => { sheetExit = fn; };
 export function endSheetDrag() {
   if (!sheetDrag) return;
   const { panel, dy } = sheetDrag;
   sheetDrag = null;
   panel.style.transition = '';
-  if (dy > 90) { buzz(8); closeSheet(); } else panel.style.transform = '';
+  if (dy > 90) { buzz(8); panel.style.transform = ''; sheetExit(); } else panel.style.transform = '';
 }
 document.addEventListener('pointerup', endSheetDrag, { passive: true });
 document.addEventListener('pointercancel', endSheetDrag, { passive: true });

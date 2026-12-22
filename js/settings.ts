@@ -1,3 +1,4 @@
+import { newsNew } from './news.ts';
 import { FICHES } from './learndata.ts';
 import { VIEWS } from './consts.ts';
 import { avatar } from './amis.ts';
@@ -145,6 +146,7 @@ VIEWS.settings = () => {
     ${cloudOn() ? '' : group('data', 'database', 'Données', dataSummary(), data)}
     ${group('help', 'info', 'Aide et contact', tr('Questions fréquentes · nous écrire'), helpHTML())}
   </div>
+  <button class="plain block with-ic news-btn" data-action="news-open">${ic('bulb')}${tr('Quoi de neuf')}${newsNew() ? `<span class="pill green">${tr('nouveau')}</span>` : ''}</button>
   <div class="app-version"><span>Forme v${APP_VERSION}</span><button class="tinted" data-action="force-update">${ic('history')}${tr('Mettre à jour')}</button></div>
   <input type="file" id="import-file" accept="application/json,.json" hidden>`;
 };

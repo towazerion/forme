@@ -20,7 +20,7 @@ export interface FlowOpts {
   silentEnd?: boolean;   // pas d'écran de fin (exercice tenu)
   done?: (r: { full: boolean; sec: number; rounds: number; held: number }) => string | void;   // appelé une fois ; rend une phrase pour l'écran de fin
 }
-export const FL: { o: FlowOpts | null; i: number; t0: number; pause: number; beep: number | null; rounds: number; sec: number; end: string | null; from: any } = { o: null, i: 0, t0: 0, pause: 0, beep: null, rounds: 0, sec: 0, end: null, from: null };
+export const FL: { o: FlowOpts | null; i: number; t0: number; pause: number; beep: number | null; rounds: number; sec: number; held: number; end: string | null; from: any } = { o: null, i: 0, t0: 0, pause: 0, beep: null, rounds: 0, sec: 0, held: 0, end: null, from: null };
 let tick: any = 0;
 
 export const flowSec = (blocks: FlowBlock[]) => blocks.reduce((t, b) => t + b.s, 0);
@@ -34,7 +34,7 @@ const box = () => $('#flow');
 
 export function openFlow(o: FlowOpts) {
   if (!o.blocks.length || typeof document.createElement !== 'function') return;
-  Object.assign(FL, { o, i: 0, t0: Date.now(), pause: 0, beep: null, rounds: 0, sec: 0, end: null, from: null });
+  Object.assign(FL, { o, i: 0, t0: Date.now(), pause: 0, beep: null, rounds: 0, sec: 0, held: 0, end: null, from: null });
   // le bouton touché est souvent dans une feuille qui se ferme : le focus reviendra à celui de l'écran qui l'avait ouverte
   const a: any = document.activeElement, src = a?.closest?.('#sheet') ? sheetFrom : a; FL.from = src ? { el: src, sig: focusSig(src) } : null;
   let el = box();
@@ -61,7 +61,7 @@ export function flowTick(now = Date.now()) {
   if (at.i !== FL.i) {
     for (let k = FL.i; k < at.i; k++) FL.sec += o.blocks[k].s;
     Object.assign(FL, at, { beep: null });
-    if (FL.i >= o.blocks.length) return finish(true);
+    if (FL.i >= o.blocks.length) return finish(true, FL.held);
     draw(); announce(); return;
   }
   const b = o.blocks[FL.i], left = Math.ceil(b.s - (now - FL.t0) / 1000);
@@ -152,7 +152,14 @@ export const ACTIONS_FLOW: Record<string, (el: any) => any> = {
   'flow-prev': () => { buzz(8); jump(-1); },
   'flow-round': () => { FL.rounds++; buzz(12); draw(); },
   // exercice tenu : on s'arrête ici, les secondes tenues comptent
-  'flow-stop': () => { const s = Math.floor(into()); FL.sec += s; finish(true, Math.max(1, s)); },
+  'flow-stop': () => {
+    const o = FL.o; if (!o || FL.end != null) return;
+    const s = Math.max(1, Math.floor(into())); FL.sec += s; FL.held = Math.min(FL.held || Infinity, s);
+    // un deuxième côté reste à faire : on y passe, le côté le plus court compte
+    const k = o.blocks.findIndex((b, i) => i > FL.i && b.k === 'rest');
+    if (k > 0 && o.blocks.slice(k).some((b) => b.k === 'work')) { Object.assign(FL, { i: k, t0: Date.now(), pause: 0, beep: null }); draw(); announce(); return; }
+    finish(true, FL.held);
+  },
   // fermer en cours de route : ce qui est fait compte si c'est au moins la moitié
   'flow-quit': () => { if (!FL.o) return; if (FL.end != null) return closeFlow(); FL.sec += into(); if (!FL.o.silentEnd && FL.sec >= 0.5 * flowSec(FL.o.blocks)) return finish(true); if (FL.o.silentEnd) FL.o.done = undefined; finish(false); },
   'flow-close': () => closeFlow(),

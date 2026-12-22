@@ -16,6 +16,8 @@ import './ean.ts';   // v0.10.201 : code-barres sans BarcodeDetector (iPhone)
 import './nutrition.ts';
 import './recipes.ts';
 import './circuits.ts';   // v0.10.213 : circuits guidés
+import './outing.ts';   // v0.10.214 : sortie libre
+import './news.ts';
 import './learn.ts';
 import './water.ts';   // v0.10.210
 import './tools.ts';

@@ -5,7 +5,7 @@ import { $, JOINT, S, UI, actsOf, capacityOf, catalogOf, dk, equipSet, esc, lvOf
 import { demoSvg } from './demo.ts';
 import { openFlow } from './flow.ts';
 import type { FlowBlock } from './flow.ts';
-import { mamaFlag, mamaNote, postInfo } from './mama.ts';
+import { mamaFlag, mamaNote, postInfo, pregInfo } from './mama.ts';
 import { fmtSec } from './cardio.ts';
 import { cueOf, profileOf } from './plan.ts';
 import { weekLog } from './rank.ts';
@@ -41,8 +41,9 @@ export const CIRCUITS: Circuit[] = [
 export const softDefault = (p = profileOf()) => p.level === 'new' || capacityOf(p).gentle;
 /** Les exercices du circuit pour cette personne : { x: noms, off: retirés }. Un exercice écarté laisse place à sa version douce, sinon il part. */
 export function circuitMoves(C: Circuit, soft = softDefault(), p = profileOf()) {
-  const { cap, gentle } = capacityOf(p), rest = (postInfo() as any)?.birth && (postInfo() as any).stage === 'rest';
-  const bad = (n: string) => { const c = catalogOf(n), row = [c.name, 0, 0, 0, 0, c.equip, c.pattern]; return !!mamaFlag(n)?.swap || careLoad(n).l >= 2 || (gentle && JOINT.has(c.name)) || (gentle && lvOf(row) > cap); };
+  const { cap, gentle } = capacityOf(p), G = pregInfo(), rest = (postInfo() as any)?.birth && (postInfo() as any).stage === 'rest';
+  const bad = (n: string) => { const c = catalogOf(n), row = [c.name, 0, 0, 0, 0, c.equip, c.pattern]; return !!mamaFlag(n, dk(), G && G.sa == null ? { ...G, sa: 14 } as any : G)?.swap ||   // terme inconnu : précautions du 2e trimestre
+     careLoad(n).l >= 2 || (gentle && JOINT.has(c.name)) || (gentle && lvOf(row) > cap); };
   const x: string[] = []; let off = 0;
   for (const l of C.x) {
     const [hard, easy] = l.split(' > ');
@@ -84,6 +85,12 @@ export function openCircuit(id: string) {
     <button class="plain block" data-action="ci-list">${tr('Tous les circuits')}</button>`;
   showSheet();
 }
+/** Après une activité notée (circuit, sortie libre) : amis, série, défis, comme js/nutrition.ts › saveActivity. */
+export function afterActivity(streakBefore: number) {
+  if (cloudUser()) { cloudPushSummary(); cloudPushScores(); }
+  if (weekLog(dk()).some((w) => (w.acts || []).includes(dk()))) setTimeout(() => streakAfter(streakBefore), 2600);
+  checkChallenges();
+}
 /** Note le circuit comme activité du jour (même format que js/nutrition.ts › saveActivity). */
 export function logCircuit(C: Circuit, sec: number) {
   const k = dk(), min = Math.max(1, Math.round(sec / 60)), kcal = metKcalNet(C.met, weightStatus().now || S.settings.plan?.[0]?.kg || 70, min);
@@ -99,9 +106,7 @@ export function startCircuit(id: string, soft: boolean) {
     if (!full) return;
     const before = streak(), r = logCircuit(C, sec);
     if (!S.active) render();
-    if (cloudUser()) { cloudPushSummary(); cloudPushScores(); }
-    if (weekLog(dk()).some((w) => (w.acts || []).includes(dk()))) setTimeout(() => streakAfter(before.n), 2600);
-    checkChallenges();
+    afterActivity(before.n);
     return tr('{m} min · {k} kcal, ajoutées à ta journée', { m: r.min, k: r.kcal });
   } });
 }

@@ -33,7 +33,7 @@ function mxOut(w, r) {
 export function mxInput() { const w = num($('#mx-w')?.value) || 0, r = Math.round(num($('#mx-r')?.value) || 0); $('#mx-out').innerHTML = mxOut(Math.min(2000, w), Math.min(50, r)); }
 /** Dans la fiche d'un exercice : les charges conseillées d'après ta meilleure série récente, repliées. */
 export function exLoads(name: string) {
-  const m = bestE1rm(name);
+  const m = catalogOf(name)?.bw ? null : bestE1rm(name);   // lesté : la formule ne verrait que le lest, pas le poids du corps
   return m ? `<details class="faq mx-d"><summary><span class="grow">${tr('Charges selon les reps')}</span>${ic('chevR', 'chev')}</summary>${loadTableHTML(m, name)}<p class="small muted" style="margin-top:8px">${tr('D\'après ta meilleure série. Garde 1 à 3 reps en réserve sur tes séries de travail.')}</p></details>` : '';
 }
 export const ACTIONS_TOOLS: Record<string, (el: any) => any> = { 'mx-open': () => { buzz(6); openMaxCalc(); } };

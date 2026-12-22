@@ -16,10 +16,12 @@ export const MAX_GOALS = 5;
 export const goalsOn = (): LiftGoal[] => (Array.isArray(S.goals) ? S.goals : []).filter((g) => g && typeof g.x === 'string' && g.r > 0);
 const score = (w: number, r: number, timedX = false) => (w > 0 && !timedX ? w * (1 + Math.min(30, r) / 30) : r);
 /** Séries faites d'un exercice, en kg : [{ date, w, r }]. */
-const setsKg = (name: string) => exHistory(name).flatMap(({ date, r }) => (r.outcome === 'fail' && !r.log?.length ? [] : setsOfResult(r)).map((x) => ({ date, w: Math.max(0, toKg(x.w) || 0), r: +x.reps || 0 })));
+const setsKg = (name: string) => exHistory(name).flatMap(({ date, r }) => (r.outcome === 'fail' && !r.log?.length ? [] : setsOfResult(r)).filter((x) => !(x.w < 0)).map((x) => ({ date, w: toKg(x.w) || 0, r: +x.reps || 0 })));   // assistance (charge négative) : ne compte pas
+/** Une série qui dit quelque chose de l'objectif : avec une charge, et en secondes, à au moins 80 % de la charge visée. */
+const useful = (g: { x: string; w: number }, s: { w: number }) => (g.w > 0 ? (timed(g.x) ? s.w >= g.w * 0.8 : s.w > 0) : true);
 /** Meilleure valeur d'une période, sur l'échelle de l'objectif : force estimée avec une charge, reps (ou secondes) sans. */
 export function liftNow(g: { x: string; w: number }, from = addDays(dk(), -60)) {
-  const L = setsKg(g.x).filter((s) => s.date >= from && s.r > 0 && (g.w > 0 ? s.w > 0 : true));
+  const L = setsKg(g.x).filter((s) => s.date >= from && s.r > 0 && useful(g, s));
   return L.length ? Math.max(...L.map((s) => (g.w > 0 ? score(s.w, s.r, timed(g.x)) : s.r))) : 0;
 }
 export const goalAim = (g: { x: string; w: number; r: number }) => (g.w > 0 ? score(g.w, g.r, timed(g.x)) : g.r);
@@ -33,7 +35,7 @@ export function goalState(g: LiftGoal, today = dk()) {
 /** Date estimée : pente des 90 derniers jours (meilleure série de chaque séance), au moins 4 séances sur 3 semaines ; null si ça ne monte pas ou si c'est à plus d'un an. */
 export function goalEta(g: LiftGoal, today = dk()) {
   const from = addDays(today, -90), best = new Map<string, number>();
-  for (const s of setsKg(g.x)) if (s.date >= from && s.r > 0 && (g.w > 0 ? s.w > 0 : true)) best.set(s.date, Math.max(best.get(s.date) || 0, g.w > 0 ? score(s.w, s.r, timed(g.x)) : s.r));
+  for (const s of setsKg(g.x)) if (s.date >= from && s.r > 0 && useful(g, s)) best.set(s.date, Math.max(best.get(s.date) || 0, g.w > 0 ? score(s.w, s.r, timed(g.x)) : s.r));
   const P = [...best].map(([d, v]) => [daysBetween(from, d), v]);
   if (P.length < 4 || Math.max(...P.map((p) => p[0])) - Math.min(...P.map((p) => p[0])) < 21) return null;
   const mx = P.reduce((a, p) => a + p[0], 0) / P.length, my = P.reduce((a, p) => a + p[1], 0) / P.length;
@@ -89,7 +91,7 @@ export function saveGoal(w: number | null, r: number | null) {
   const list = goalsOn(), old = list.find((g) => g.id === e.id);
   if (!old && list.filter((g) => !g.done).length >= MAX_GOALS) { toast(tr('{n} objectifs à la fois, pas plus : termine ou supprime-en un', { n: MAX_GOALS })); return null; }
   const base = { x: e.x, w: round2(W), r: R };
-  const g: LiftGoal = old ? { ...old, ...base } : { id: uid(), ...base, at: dk(), s0: round2(liftNow(base)) };
+  const g: LiftGoal = old ? { ...old, ...base, ...(old.w > 0 !== base.w > 0 ? { s0: round2(liftNow(base)) } : {}) } : { id: uid(), ...base, at: dk(), s0: round2(liftNow(base)) };
   if (!old && setsKg(e.x).some((s) => s.r >= R && s.w >= W * 0.995 && s.date >= addDays(dk(), -90))) { toast(tr('Déjà fait ces 3 derniers mois : vise un peu plus haut')); return null; }
   S.goals = old ? list.map((x) => (x.id === g.id ? g : x)) : [...list, g];
   UI.lgE = null; save();
@@ -110,6 +112,6 @@ export function checkGoals(party = true) {
 export const ACTIONS_LIFTS: Record<string, (el: any) => any> = {
   'lg-new': (el) => openGoal('', el.dataset.name),
   'lg-open': (el) => openGoal(el.dataset.id),
-  'lg-save': () => { const was = !!UI.lgE?.id, g = saveGoal(num($('#lg-w')?.value), num($('#lg-r')?.value)); if (!g) return; closeSheet(); buzz(20); render(); toast(tr(was ? 'Objectif modifié' : 'Objectif fixé : {x}', { x: aimTxt(g) })); },
+  'lg-save': () => { const was = !!UI.lgE?.id, g = saveGoal(num($('#lg-w')?.value), num($('#lg-r')?.value)); if (!g) return; closeSheet(); buzz(20); if (checkGoals()) { render(); return; } render(); toast(tr(was ? 'Objectif modifié' : 'Objectif fixé : {x}', { x: aimTxt(g) })); },
   'lg-del': (el) => { const g = goalsOn().find((x) => x.id === el.dataset.id); if (!g) return; S.goals = goalsOn().filter((x) => x !== g); save(); closeSheet(); render(); toast(tr('Objectif supprimé'), () => { S.goals = [...goalsOn(), g]; save(); render(); }); },
 };

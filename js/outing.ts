@@ -1,0 +1,117 @@
+import { tr } from './i18n.ts';
+import { cdRaw, paceTxt, say, sayDur } from './cardio.ts';
+import { afterActivity } from './circuits.ts';
+import { $, DU, S, SPORT, UI, actsOf, distT, dk, esc, fmtDur, metKcalNet, save, uid, weightStatus } from './core.ts';
+import { GPS, gpsAble, gpsStart, gpsStop, gpsTxt } from './gps.ts';
+import { lumi } from './home.ts';
+import { render } from './render.ts';
+import { streak } from './session.ts';
+import { beep, buzz, closeSheet, ic, keepAwake, openChoices, setModal, showSheet } from './ui.ts';
+/* Forme · outing.ts (v0.10.214) : sortie libre, marche, course ou vélo, sans programme.
+   Un chrono, la distance au GPS si on veut, l'allure et un tour par kilomètre. La sortie en cours est gardée sur ce téléphone
+   (S.outing, jamais synchronisée) : l'app fermée par erreur la retrouve. À la fin, elle devient une activité du jour, avec les règles
+   des activités (js/rank.ts) : 20 min ou plus comptent comme séance une fois par semaine.
+   Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
+
+export const OUT_ACTS: [string, string][] = [['walk', 'Marche'], ['run', 'Course'], ['bike', 'Vélo']];
+/** Dépense d'après la vitesse moyenne quand la distance est connue, sinon la valeur moyenne du sport (Compendium of Physical Activities). */
+export function outMet(act: string, sec: number, km = 0) {
+  const v = km > 0 && sec > 60 ? km / (sec / 3600) : 0;
+  if (!v) return { walk: 3.5, run: 8.3, bike: 6.8 }[act] || 4;
+  if (act === 'run') return Math.min(16, Math.max(6, v));   // en course, à peu près un MET par km/h
+  if (act === 'bike') return v < 16 ? 4.5 : v < 19 ? 6.8 : v < 22.5 ? 8 : v < 26 ? 10 : 12;
+  return v < 4 ? 3 : v < 5.5 ? 3.5 : v < 6.5 ? 4.5 : 6;
+}
+const O = () => (S.outing?.run ? S.outing : null);
+let tick: any = 0;
+export function openOuting() {
+  $('#sheet-title').textContent = tr('Sortie libre');
+  $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 10px">${tr('Tu pars, l\'app compte. Rien à préparer.')}</p>
+    ${OUT_ACTS.map(([k, l]) => `<button class="food-row mob-row" data-action="out-go" data-k="${k}"><span class="learn-ic">${ic(SPORT[k].icon)}</span><span class="grow"><b>${tr(l)}</b></span>${ic('play')}</button>`).join('')}
+    ${gpsAble('run') ? `<label class="switch-row cd-gps-sw"><span><b>${tr('Mesurer la distance')}</b><small>${tr('Avec le GPS, écran allumé. Le trajet n\'est ni gardé ni envoyé.')}</small></span><input type="checkbox" class="switch" data-setting="gps" ${S.settings.gps ? 'checked' : ''}></label>` : ''}
+    <button class="plain block" data-action="sheet-close">${tr('Fermer')}</button>`;
+  showSheet();
+}
+export function startOuting(act: string) {
+  if (S.outing || !OUT_ACTS.some(([k]) => k === act)) return;
+  S.outing = { act, km: 0, laps: [], seen: Date.now(), run: { t0: Date.now(), paused: 0, pause: null } };
+  save(); buzz(30); beep(1000, 0.2); showOuting();
+}
+/** Affiche la sortie en cours (au lancement, ou quand l'app se rouvre). */
+export function showOuting() {
+  if (!O() || typeof document.createElement !== 'function' || UI.outOn) return;
+  // app fermée depuis plus de 3 h sans pause : la sortie s'est arrêtée là où on l'a quittée
+  const o = O(); if (!o.run.pause && o.seen && Date.now() - o.seen > 3 * 3600e3) o.run.pause = o.seen;
+  const el = document.createElement('div');
+  el.id = 'flow'; el.className = 'flow e1'; el.tabIndex = -1; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', tr('Sortie libre'));
+  document.body.appendChild(el); UI.outOn = true;
+  draw(); setModal(true, '#flow'); el.focus?.({ preventScroll: true }); keepAwake(true); gps();
+  clearInterval(tick); tick = setInterval(outTick, 500);
+  globalThis.dispatchEvent?.(new Event('forme:sheet'));
+}
+const gps = () => { const o = O(); if (o && S.settings.gps && GPS.id == null && GPS.state !== 'denied' && gpsAble(o.act)) gpsStart(o.act, () => O(), lap); };
+/** Un kilomètre (ou un mile) de plus : le tour est noté et dit. */
+function lap(n: number) {
+  const o = O(); if (!o) return;
+  const t = Math.round(cdRaw(o)), prev = (o.laps || []).reduce((a, x) => a + x, 0), s = Math.max(1, t - prev);
+  o.laps = [...(o.laps || []), s]; save(); draw();
+  say(`${tr(DU() === 'mi' ? 'Mile {n}' : 'Kilomètre {n}', { n })}, ${sayDur(s)}`);
+}
+function outTick() {
+  const o = O(); if (!o) return;
+  gps();
+  if (Date.now() - (o.seen || 0) > 60000) { o.seen = Date.now(); save(); }
+  const t = $('#out-t'), x = fmtDur(cdRaw(o)); if (t && t.textContent !== x) t.textContent = x;
+  const d = $('#out-d'), y = distLine(o); if (d && d.textContent !== y) d.textContent = y;
+}
+const distLine = (o) => (S.settings.gps && gpsAble(o.act) ? gpsTxt(o, o.act) : '');
+function draw() {
+  const el = $('#flow'), o = O(); if (!el || !o) return;
+  const p = !!o.run.pause, name = OUT_ACTS.find(([k]) => k === o.act)?.[1] || 'Sortie libre';
+  el.innerHTML = `<div class="flow-head"><div class="grow"><b>${tr(name)}</b><div class="sub">${tr(p ? 'en pause' : 'en cours')}</div></div><button class="icon" data-action="out-quit" aria-label="${tr('Arrêter')}">${ic('x')}</button></div>
+    <div class="flow-body"><div class="out-main ${p ? 'paused' : ''}"><span class="out-t" id="out-t">${fmtDur(cdRaw(o))}</span><p class="out-d" id="out-d" aria-live="off">${distLine(o)}</p></div>
+      ${o.laps?.length ? `<div class="out-laps">${o.laps.map((s, i) => `<div><span>${i + 1} ${DU()}</span><b>${fmtDur(s)}</b></div>`).reverse().slice(0, 6).join('')}</div>` : ''}</div>
+    <div class="flow-ctrl two"><button class="${p ? 'primary' : 'tinted'} big with-ic" data-action="out-pause">${ic(p ? 'play' : 'pause')}${tr(p ? 'Reprendre' : 'Pause')}</button><button class="big" data-action="out-end">${tr('Terminer')}</button></div>`;
+}
+/** Ferme l'écran sans toucher aux données. */
+export function hideOuting() {
+  clearInterval(tick); gpsStop(); UI.outOn = false; $('#flow')?.remove?.();
+  if ($('#sheet')?.hidden !== false) setModal(false);
+  if (!S.active) keepAwake(false);
+  globalThis.dispatchEvent?.(new Event('forme:sheet'));
+}
+/** La sortie devient une activité du jour. Moins d'une minute : rien n'est gardé. */
+export function endOuting() {
+  const o = O(); if (!o) return null;
+  gpsStop();
+  const sec = cdRaw(o), km = o.km > 0.02 ? Math.round(o.km * 100) / 100 : 0, before = streak();
+  S.outing = null;
+  if (sec < 60) { save(); return null; }
+  // le jour du départ, comme une séance commencée avant minuit
+  const k = dk(new Date(o.run.t0)), min = Math.max(1, Math.round(sec / 60)), kcal = metKcalNet(outMet(o.act, sec, km), weightStatus().now || S.settings.plan?.[0]?.kg || 70, min);
+  const rec = { id: uid(), sport: o.act, name: SPORT[o.act].name, min, int: 'mid', kcal, at: Date.now(), own: true, out: true, ...(km ? { km } : {}) };
+  S.activities = { ...(S.activities || {}), [k]: [...actsOf(k), rec] };
+  save();
+  return { rec, sec, before };
+}
+export const ACTIONS_OUT: Record<string, (el: any) => any> = {
+  'out-open': () => openOuting(),
+  'out-go': (el) => { closeSheet(); startOuting(el.dataset.k); },
+  'out-pause': () => { const o = O(); if (!o) return; const r = o.run; if (r.pause) { r.paused += Date.now() - r.pause; r.pause = null; } else r.pause = Date.now(); buzz(10); save(); draw(); },
+  'out-quit': () => {
+    const o = O(); if (!o) return hideOuting();
+    openChoices(tr('Arrêter la sortie ?'), [{ action: 'out-end', html: `<b>${tr('Terminer et enregistrer')}</b>` }, { action: 'out-drop', html: `<b style="color:var(--red)">${tr('Abandonner')}</b><span class="small muted">${tr('Rien n\'est enregistré')}</span>` }]);
+  },
+  'out-drop': () => { S.outing = null; save(); closeSheet(); hideOuting(); render(); },
+  'out-end': () => {
+    closeSheet(); const r = endOuting(); clearInterval(tick); gpsStop();
+    const el = $('#flow');
+    if (!r || !el) { hideOuting(); render(); return; }
+    const { rec, sec } = r, pace = rec.km ? paceTxt(rec.sport, sec, rec.km) : '';
+    el.className = 'flow end';
+    el.innerHTML = `<div class="flow-body"><div class="flow-fin">${lumi('cheer', 110, 'bob')}<h2>${tr('C\'est fait !')}</h2><p class="sub">${[fmtDur(sec), rec.km ? distT(rec.km) : '', pace, `${rec.kcal} kcal`].filter(Boolean).map(esc).join(' · ')}</p></div></div><div class="flow-ctrl one"><button class="primary big block" data-action="out-close">${tr('Terminer')}</button></div>`;
+    buzz([60, 60, 160]); beep(880, 0.12); setTimeout(() => beep(1175, 0.25), 130);
+    render(); afterActivity(r.before.n);
+  },
+  'out-close': () => hideOuting(),
+};

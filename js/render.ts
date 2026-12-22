@@ -1,3 +1,4 @@
+import { newsNew } from './news.ts';
 import { AFTER, TAB_ORDER, TITLES, VIEWS } from './consts.ts';
 import { avatar } from './amis.ts';
 import { $, DATA_V, S, UI, dk, esc, fmtDur, kg } from './core.ts';
@@ -127,7 +128,7 @@ function syncMe() {
   if (!b) { $('#topbar').insertAdjacentHTML('beforeend', '<button id="me-btn" class="me-btn" data-action="goto" data-tab="settings" hidden></button>'); b = $('#me-btn'); }
   b.setAttribute('aria-label', tr('Mon profil et mes réglages'));   // v0.10.45 : dans la langue choisie
   const off = !!S.active || !!UI.summary || !!UI.rank || UI.tab === 'settings';
-  b.hidden = off;
+  b.hidden = off; b.classList.toggle('has-news', newsNew());   // v0.10.214 : pastille des nouveautés
   $('#topbar').classList.toggle('has-me', !off);
   const l = esc(((S.settings.name || '').trim()[0] || '?').toUpperCase()), k = `${l}|${S.settings.av || ''}|${(S.settings.avPhoto || '').length}`;
   if (b.dataset.l !== k) { b.innerHTML = avatar('me', S.settings.name, true); b.dataset.l = k; }   // ma photo, Lumi ou mon initiale (profile.ts)

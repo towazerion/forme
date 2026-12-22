@@ -20,7 +20,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.213';
+export const APP_VERSION = '0.10.214';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -884,8 +884,10 @@ export function sanitize(d) {
   if (obj(out.meals)) out.meals = dayList(out.meals, (m) => (typeof m.kcal === 'number' && Number.isFinite(m.kcal) && typeof m.p === 'number' && Number.isFinite(m.p) && typeof m.name === 'string' ? m : { ...m, name: typeof m.name === 'string' ? m.name : String(m.name ?? ''), kcal: num(m.kcal), p: num(m.p) }));
   if (obj(out.activities)) out.activities = dayList(out.activities, (a) => a);
   if (obj(out.water)) { const w = {}; for (const [k, v] of Object.entries(out.water)) if (day(k) && num(v) > 0) w[k] = Math.min(15000, Math.round(num(v))); out.water = w; }
+  // v0.10.214 · sortie libre en cours : complète, sinon oubliée
+  if (out.outing != null) { const o = out.outing, r = o?.run; out.outing = obj(o) && obj(r) && ['walk', 'run', 'bike'].includes(o.act) && num(r.t0) > 0 && num(r.t0) <= Date.now() ? { act: o.act, km: Math.max(0, num(o.km)), seen: num(o.seen), laps: (Array.isArray(o.laps) ? o.laps : []).map(num).filter((x) => x > 0), run: { t0: num(r.t0), paused: Math.max(0, num(r.paused)), pause: r.pause ? num(r.pause) || null : null } } : null; }
   // v0.10.209 · recettes et courses : des listes d'objets, ingrédients [nom, nombres…]
-  if (out.goals !== undefined) out.goals = (Array.isArray(out.goals) ? out.goals : []).filter((g) => obj(g) && typeof g.x === 'string' && num(g.r) > 0 && day(g.at)).map((g) => ({ id: g.id, x: g.x, w: Math.max(0, num(g.w)), r: Math.round(num(g.r)), at: g.at, s0: num(g.s0), ...(day(g.done) ? { done: g.done } : {}) }));
+  if (out.goals !== undefined) out.goals = (Array.isArray(out.goals) ? out.goals : []).filter((g) => obj(g) && typeof g.x === 'string' && num(g.r) > 0 && day(g.at) && !isNaN(+fromKey(g.at))).map((g) => ({ id: typeof g.id === 'string' && g.id ? g.id : uid(), x: g.x, w: Math.min(1000, Math.max(0, num(g.w))), r: Math.min(600, Math.max(1, Math.round(num(g.r)))), at: g.at, s0: num(g.s0), ...(day(g.done) ? { done: g.done } : {}) }));
   for (const k of ['recipes', 'shop'] as const) if (out[k] !== undefined) out[k] = Array.isArray(out[k]) ? out[k].filter(obj) : [];
   if (out.recipes) out.recipes = out.recipes.map((r) => ({ id: r.id, name: String(r.name ?? ''), n: Math.max(1, num(r.n)), ing: (Array.isArray(r.ing) ? r.ing : []).filter((x) => Array.isArray(x) && typeof x[0] === 'string').map((x) => [x[0], ...[1, 2, 3, 4, 5].map((i) => num(x[i]))]), steps: (Array.isArray(r.steps) ? r.steps : []).filter((x) => typeof x === 'string') }));
   if (out.shop) out.shop = out.shop.map((x) => (x.g === undefined || typeof x.g === 'number' ? x : { ...x, g: num(x.g) }));

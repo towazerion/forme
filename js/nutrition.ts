@@ -2,7 +2,7 @@ import { waterRow } from './water.ts';
 import { LOC, nf, pl, tr } from './i18n.ts';
 import { VIEWS } from './consts.ts';
 import { cloudPushScores, cloudPushSummary, cloudUser } from './cloud.ts';
-import { $, INTENSITY, S, SPORT, SPORTS, UI, actKcalOf, actsOf, addDays, bwT, carbOf, daysBetween, dec, dk, esc, fatOf, fday, fmtDate, foodOver, foodStatus, foodWeek, fromKey, kcalGoalOf, kcalOf, mealsOf, num, nutritionAdvice, protOf, round1, save, sportKcal, uid, weekStart, z2 } from './core.ts';
+import { $, distT, INTENSITY, S, SPORT, SPORTS, UI, actKcalOf, actsOf, addDays, bwT, carbOf, daysBetween, dec, dk, esc, fatOf, fday, fmtDate, foodOver, foodStatus, foodWeek, fromKey, kcalGoalOf, kcalOf, mealsOf, num, nutritionAdvice, protOf, round1, save, sportKcal, uid, weekStart, z2 } from './core.ts';
 import { cycleFoodCard } from './cycle.ts';
 import { ownDetector } from './ean.ts';
 import { SLOTS, SNACKS, dietOk, mealListHTML, slotNow } from './home.ts';
@@ -329,7 +329,7 @@ export function saveActivity() {
   S.activities = S.activities || {};
   const day = (S.activities[k] = actsOf(k).slice());
   const old = day.find((x) => x.id === A.id);
-  const rec = { id: A.id || uid(), sport: A.sport, name: SPORT[A.sport]?.name || 'Sport', min: A.min, int: A.int, kcal: kc, at: old?.at || (k === dk() ? Date.now() : undefined), ...(A.own != null ? { own: true } : {}), ...(old?.circ && old.sport === A.sport ? { name: old.name, circ: old.circ } : {}) };   // v0.10.213 : un circuit guidé garde son nom
+  const rec = { id: A.id || uid(), sport: A.sport, name: SPORT[A.sport]?.name || 'Sport', min: A.min, int: A.int, kcal: kc, at: old?.at || (k === dk() ? Date.now() : undefined), ...(A.own != null ? { own: true } : {}), ...(old?.circ && old.sport === A.sport ? { name: old.name, circ: old.circ } : {}), ...(old?.out && old.sport === A.sport ? { out: true, ...(old.km ? { km: old.km } : {}) } : {}) };   // v0.10.213 : un circuit guidé garde son nom
   const before = streak();
   const i = day.findIndex((x) => x.id === rec.id);
   if (i >= 0) day[i] = rec; else day.push(rec);
@@ -347,7 +347,7 @@ export function activitiesBlock(day) {
   const add = `<button class="act-add" data-action="act-add" aria-label="${tr('Ajouter une activité sportive en plus du programme')}">${ic('plus')}<span class="act-add-txt">${tr('Sport')}</span></button>`;
   if (!acts.length) return `<div class="act-strip empty">${ic('activity')}<span class="grow small muted">${tr('Du sport en plus ?')}</span>${add}</div>`;
   return `<div class="act-strip">${ic('activity')}<div class="grow">
-    ${acts.map((a) => `<button class="act-row" data-action="act-edit" data-id="${a.id}" aria-label="${esc(tr(a.name))}, ${a.kcal} kcal : ${tr('modifier ou supprimer')}"><span class="grow"><b>${esc(tr(a.name))}</b><br><span class="small muted">${fmtActMin(a.min)} · ${a.circ ? tr('circuit guidé') : a.own ? tr('chiffre de la montre') : tr(INTENSITY[a.int]?.name || 'Normal').toLowerCase()}</span></span>
+    ${acts.map((a) => `<button class="act-row" data-action="act-edit" data-id="${a.id}" aria-label="${esc(tr(a.name))}, ${a.kcal} kcal : ${tr('modifier ou supprimer')}"><span class="grow"><b>${esc(tr(a.name))}</b><br><span class="small muted">${fmtActMin(a.min)}${a.km > 0 ? ` · ${distT(a.km)}` : ''} · ${a.out ? tr('sortie libre') : a.circ ? tr('circuit guidé') : a.own ? tr('chiffre de la montre') : tr(INTENSITY[a.int]?.name || 'Normal').toLowerCase()}</span></span>
       <span class="act-kcal">+${a.kcal}<small>kcal</small></span></button>`).join('')}</div>${add}</div>`;
 }
 

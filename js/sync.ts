@@ -25,7 +25,7 @@ import { LOC, tr } from './i18n.ts';
 export const VAULT_KEYS = ['cycle'];     // données de santé : seulement avec l'accord (healthCloud)
 export const BACKUP_SKIP = ['active'];   // séance en cours : inutile en ligne
 /** Ce qui n'a de sens que sur ce téléphone : jamais envoyé, jamais remplacé par le compte. */
-export const LOCAL_ONLY = ['active', 'owner', 'lastBackup', 'care'];   // care : blessure ou maladie notée (v0.9.44), donnée de santé
+export const LOCAL_ONLY = ['active', 'owner', 'lastBackup', 'care', 'outing'];   // care : blessure ou maladie notée (v0.9.44), donnée de santé
 
 /* ---------- Ancien code de récupération (v0.9.0–0.9.1), gardé pour relire les sauvegardes chiffrées : 20 octets au hasard → 32 caractères (sans I, O, 0, 1), par groupes de 4 ---------- */
 export const RC_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -149,7 +149,7 @@ export function setOnSynced(fn) { onSynced = fn; }
 function applyMerged(m) {
   const cycle = m.settings?.healthCloud === true ? (m.cycle || { on: false }) : S.cycle;
   if (m.settings?.bodyLocal === true) m = { ...m, weights: S.weights, measures: S.measures, meals: S.meals, water: S.water };   // v0.9.73 : jamais remplacés par le compte
-  setS(hydrate({ ...m, cycle, active: S.active, owner: S.owner, lastBackup: S.lastBackup, care: S.care }));
+  setS(hydrate({ ...m, cycle, active: S.active, owner: S.owner, lastBackup: S.lastBackup, care: S.care, outing: S.outing }));
   save();
   onSynced?.();
 }

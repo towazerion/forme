@@ -6045,18 +6045,16 @@ test('objectifs de charge (v0.10.214) : poids du corps, secondes, sauvegarde, ja
   expect(T.checkGoals(false), 0, 'série ratée');
 });
 
-test('GPS (v0.10.213) : mètres justes, sur place rien, sauts ignorés, pause ignorée', () => {
-  const at = (m, t, acc = 8) => ({ la: 48 + m / 111195, lo: 2, t: t * 1000, acc });
-  expect(Math.round(T.meters(at(0, 0), at(1000, 0))), 1000);
-  const run = (pts, act = 'run') => { let last = null, m = 0; for (const p of pts) { const r = T.gpsStep(last, p, act); last = r.last; m += r.m; } return m; };
-  // 1 km à 10 km/h, un point par seconde, avec ±2 m de bruit
-  let s = 7; const noise = () => { s = (s * 16807) % 2147483647; return ((s % 400) - 200) / 100; };
-  const km = run(Array.from({ length: 361 }, (_, i) => at(i * 2.7778 + noise(), i)));
-  if (Math.abs(km - 1000) > 40) throw new Error(`1 km mesuré ${Math.round(km)} m`);
-  expect(run(Array.from({ length: 300 }, (_, i) => at(noise(), i))), 0, 'immobile 5 min');
-  expect(run([at(0, 0), at(500, 5), at(12, 8)]) < 15, true, 'saut de 500 m en 5 s');
-  expect(run([at(0, 0), at(30, 10, 80)]), 0, 'point trop imprécis');
-  expect(Math.round(run([at(0, 0), at(800, 300)])), 800, 'après une veille : ligne droite plausible');
+test('GPS (v0.10.214) : distances justes avec un signal qui tremble, presque rien à l\'arrêt, sauts ignorés', () => {
+  expect(Math.round(T.meters({ la: 48, lo: 2 }, { la: 48 + 1000 / 111195, lo: 2 })), 1000);
+  let s = 5; const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }, g = () => Math.sqrt(-2 * Math.log(rnd())) * Math.cos(2 * Math.PI * rnd());
+  // 30 min, un point par seconde, bruit corrélé comme un vrai GPS
+  const go = (speed, acc, act) => { let st = null, m = 0, ex = 0, ey = 0; for (let i = 0; i < 1800; i++) { ex = 0.97 * ex + 0.243 * (acc / 1.5) * g(); ey = 0.97 * ey + 0.243 * (acc / 1.5) * g(); const r = T.gpsStep(st, { la: 48 + (i * speed + ex) / 111195, lo: 2 + ey / (111195 * Math.cos((48 * Math.PI) / 180)), t: i * 1000, acc }, act); st = r.st; m += r.m; } return m + T.gpsRest(st); };
+  for (const [v, a, act, lo, hi] of [[3, 5, 'run', 0.97, 1.02], [3, 15, 'run', 0.95, 1.03], [1.4, 15, 'walk', 0.93, 1.03], [7, 10, 'bike', 0.97, 1.02]]) { const k = go(v, a, act) / (v * 1800); if (k < lo || k > hi) throw new Error(`${act} ${v} m/s, précision ${a} : ${k.toFixed(3)}`); }
+  for (const a of [5, 15, 25]) { const m = go(0, a, 'run'); if (m > 150) throw new Error(`immobile, précision ${a} : ${Math.round(m)} m`); }
+  const at = (m, t, acc = 8) => ({ la: 48 + m / 111195, lo: 2, t: t * 1000, acc }), run = (pts) => { let st = null, m = 0; for (const p of pts) { const r = T.gpsStep(st, p, 'run'); st = r.st; m += r.m; } return m + T.gpsRest(st); };
+  expect([run([at(0, 0), at(500, 5), at(3, 8)]), run([at(0, 0), at(60, 10, 80)])], [0, 0]);
+  if (Math.abs(run([at(0, 0), at(800, 300)]) - 800) > 60) throw new Error('après une veille');
 });
 test('fréquence cardiaque (v0.10.213) : selon l\'âge, absente sans âge ou pendant la grossesse', () => {
   expect([T.hrZone(1, 30), T.hrZone(2, 30), T.hrZone(1, 70), T.hrZone(1, null)], [[120, 145], [145, 180], [100, 120], null]);
@@ -6073,6 +6071,41 @@ test('bibliothèque d\'exercices (v0.10.213) : consultation sans ajout, exercice
   T.S.sessions = [{ id: 's', date: day(3), name: 'Push', duration: 60, note: '=1+1', results: [] }, { id: 'c', date: day(2), name: 'Marche', duration: 1800, results: [], cardio: { km: 3.2 } }];
   const csv = T.csvExport();
   expect([csv.includes(`mobilité;${day(2)};;Pause bureau`), csv.includes(`eau;${day(2)}`), csv.includes("'=1+1"), T.BADGES.find((b) => b.id === 'km42').v()], [true, true, true, 3.2]);
+});
+
+test('sortie libre (v0.10.214) : devient une activité du jour, distance et dépense plausibles, jamais synchronisée en cours', () => {
+  T.S.weights = [{ date: T.dk(), kg: 70 }];
+  T.S.outing = { act: 'run', km: 5.004, laps: [330, 350], run: { t0: Date.now() - 30 * 60000, paused: 0, pause: null } };
+  expect(T.syncable(T.S).outing, undefined, 'reste sur ce téléphone');
+  const d = T.sanitize(JSON.parse(JSON.stringify(T.S))); expect([d.outing.km, d.outing.laps, T.sanitize({ ...T.S, outing: { act: 'x' } }).outing], [5.004, [330, 350], null]);
+  const r = T.endOuting(), k = T.dk(new Date(Date.now() - 30 * 60000)), a = T.actsOf(k).at(-1);
+  expect([T.S.outing, a.km, a.min, a.sport, a.kcal > 270 && a.kcal < 350, T.actCounts(a), r.rec === a], [null, 5, 30, 'run', true, true, true]);
+  T.S.outing = { act: 'walk', km: 0, run: { t0: Date.now() - 20000, paused: 0, pause: null } }; expect([T.endOuting(), T.S.outing], [null, null], 'moins d\'une minute');
+  expect([T.outMet('walk', 3600, 5), T.outMet('run', 3600, 12), T.outMet('bike', 3600, 20), T.outMet('run', 3600, 0)], [3.5, 12, 8, 8.3]);
+});
+test('nouveautés (v0.10.214) : chaque ligne mène à une vraie action, pastille seulement si on a déjà utilisé l\'app', () => {
+  for (const x of T.NEWS) { if (!T.ACTIONS[x.a[0]]) throw new Error(x.a[0]); if (!T.IC[x.ic] || !T.DICT_EN[x.d]) throw new Error(x.t); }
+  T.S.sessions = []; expect(T.newsNew(), false);
+  T.S.sessions = [{ id: 'a', date: T.dk(), name: 'x', results: [] }]; expect(T.newsNew(), true);
+  T.S.settings.news = T.NEWS_N; expect(T.newsNew(), false);
+});
+
+test('relecture 2 (v0.10.214) : terme inconnu, assistance, lest, barre légère, trophées, objectif importé', () => {
+  T.S.settings.profile = { ...T.defaultProfile(), level: 'mid' };
+  T.S.cycle = { on: true, mode: 'preg', preg: {} };
+  expect(T.circuitMoves(T.CIRCUITS.find((c) => c.id === 'hiit'), false).x.filter((n) => /saut|Burpees$|Grimpeur/i.test(n) && !/sans saut/.test(n)), []);
+  T.S.cycle = { on: false };
+  const S1 = (n, w, reps, name = 'Tractions') => ({ id: 'z' + n, date: day(n), name: 'x', duration: 60, results: [{ name, sets: 1, reps, w, outcome: 'done', record: false, log: [{ reps, w }] }] });
+  T.S.sessions = [S1(20, -30, 10), S1(10, -20, 10), S1(5, -10, 10)];
+  T.S.goals = [{ id: 'g', x: 'Tractions', w: 0, r: 10, at: day(30), s0: 0 }];
+  expect([T.checkGoals(false), T.liftNow(T.S.goals[0])], [0, 0], 'tractions assistées');
+  T.editOld('z20'); T.UI.hE.items[0].sets[0].reps = 9; T.edSave();
+  expect(T.S.sessions.map((s) => s.results[0].record), [false, false, false]);
+  T.S.sessions = [S1(3, 10, 8)]; expect(T.exLoads('Tractions'), '');
+  T.S.templates = [{ id: 't', name: 'x', rotation: true, exercises: [ex({ name: 'Développé couché barre', w: 15, reps: 10, min: 8, max: 12 })] }];
+  expect(T.acceptTemplate({ name: 'Long', ex: [{ name: 'Développé couché barre', sets: 3, min: 12, max: 15, rest: 60 }] }).exercises[0].w, 15);
+  const d = T.sanitize(JSON.parse(JSON.stringify({ ...T.S, goals: [{ id: 7, x: 'Dips', r: 1e9, w: 1e9, at: T.dk() }, { id: 'a', x: 'Dips', r: 5, w: 0, at: '2026-99-99' }] })));
+  expect([d.goals.length, typeof d.goals[0].id, d.goals[0].r, d.goals[0].w], [1, 'string', 600, 1000]);
 });
 
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même

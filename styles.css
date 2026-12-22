@@ -3767,10 +3767,29 @@ h2 + .lg-row { border-top: 0; }
 .lg-row .bar { display: block; margin: 0; }
 .lg-row .bar i { display: block; }
 .lg-row .ic { width: 14px; height: 14px; margin: 0 5px 0 0; vertical-align: -2px; }
-.ex-memo + .ex-memo { margin-top: 8px; }
+#sheet-body .ex-memo + .ex-memo { margin-top: 8px; }
+#sheet-body .s-note { margin-top: 14px; }
 .mob-mv { padding: 10px 0; }
 
 /* ---------- v0.10.213 · cardio : GPS et fréquence cardiaque ---------- */
 .cd-gps { margin: 4px 0 2px; font-size: 1.125rem; font-weight: 750; font-variant-numeric: tabular-nums; }
 .cd-gps-sw { margin: 10px 0 14px; }
 .cd-hr { margin: 8px 0 12px; }
+
+/* ---------- v0.10.214 · sortie libre, nouveautés ---------- */
+.out-main { text-align: center; }
+.out-t { display: block; font-size: min(5.25rem, 23vw); font-weight: 780; letter-spacing: -.045em; line-height: 1; font-variant-numeric: tabular-nums; }
+.out-main.paused .out-t { animation: cd-blink 1.4s ease-in-out infinite; }
+.out-d { margin: 16px 0 0; min-height: 1.4em; font-size: 1.375rem; font-weight: 720; font-variant-numeric: tabular-nums; }
+.out-laps { margin: 26px auto 0; width: min(260px, 100%); }
+.out-laps > div { display: flex; justify-content: space-between; padding: 9px 2px; border-top: 1px solid var(--hair); font-variant-numeric: tabular-nums; }
+.out-laps > div:first-child { border-top: 0; }
+.me-btn.has-news::after { content: ''; position: absolute; top: 0; right: 0; width: 13px; height: 13px; border-radius: 50%; background: var(--green); border: 2.5px solid var(--bg); }
+.news-btn { margin-top: 16px; }
+.news-btn .pill { margin-left: 8px; }
+#flow .flow-ctrl .big { min-height: 56px; }
+.tm-row { flex-wrap: wrap; justify-content: flex-end; }
+.tm-row > span { flex: 1 1 6.5em; }
+@media (max-width: 17em) { .tm-row > span { flex-basis: 100%; } .tm-row .se-val { flex: 1; min-width: 0; } }
+/* très grand texte ou très petit écran : le chrono et la consigne d'abord */
+@media (max-width: 16em) { .flow .ex-demo, .flow .cd-next { display: none; } .flow .cd-label { font-size: 1.0625rem; } .flow-cue { font-size: .875rem; margin-top: 10px; } .flow-ctrl .big { font-size: .9375rem; } .out-t { font-size: 20vw; } }

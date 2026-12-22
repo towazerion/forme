@@ -21,6 +21,8 @@ import { ACTIONS_PERIOD } from './period.ts';
 import { DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, applyPlan, cueOf, kcalWhy, nutritionFor, profileOf, recompChoiceHTML, setBands, setEquip, suggestWeight, tplMinutes, weightGoalFor } from './plan.ts';
 import { ACTIONS_OBPLAN, goalFloor, goalMonths, goalReset, mineConvert, mineHTML, mineOk, minePick, mineRead, mineTemplates, obExRows, obSteps, obTemplates, readTarget } from './obplan.ts';
 import { gpsStop } from './gps.ts';
+import { ACTIONS_OUT, showOuting } from './outing.ts';
+import { ACTIONS_NEWS } from './news.ts';
 import { ACTIONS_LIFTS } from './lifts.ts';
 import { ACTIONS_CIRC } from './circuits.ts';
 import { ACTIONS_LEARN } from './learn.ts';
@@ -44,7 +46,7 @@ import { shareSend, shareSession } from './share.ts';
 import { ACTIONS_SOCIAL, handleIncoming, incomingFromUrl, social } from './social.ts';
 import { csvExport, openMuscle } from './stats.ts';
 import { cloudWipeData, photoForget, photoSync } from './sync.ts';
-import { SH, T, applyTheme, buzz, closeSheet, ic, kbWatch, keepAwake, openChoices, openStepper, renderStep, restWords, restoreRest, shiftTimer, showSheet, srSay, startRest, stopTimer, themeTxt, watchHeadings, toast, unfold } from './ui.ts';
+import { SH, T, setSheetExit, applyTheme, buzz, closeSheet, ic, kbWatch, keepAwake, openChoices, openStepper, renderStep, restWords, restoreRest, shiftTimer, showSheet, srSay, startRest, stopTimer, themeTxt, watchHeadings, toast, unfold } from './ui.ts';
 import type { Ev } from './types.ts';
 
 /* Forme · main.ts : Présentation, actions (data-action) et démarrage de l'app.
@@ -392,7 +394,8 @@ export const ACTIONS = {
         <span class="small ${f.busy.length ? 'rec-warn' : 'rec-ok'}">${t.cardio ? `${tr('cardio')} · ${stageLabel(t.cardio)} · ${tplDuration(t)} min${f.busy.length ? ` · ${tr('jambes fatiguées')}` : ''}` : `${tr(pl(t.exercises.length) ? '{n} exercices' : '{n} exercice', { n: t.exercises.length })} · ${f.busy.length ? tr('{x} en récup', { x: groupsTxt(f.busy) }) : tr('muscles reposés')}`}</span>`,
     })), { action: 'free-start', html: `<b>${ic('plus', 'cd-ic-in')}${tr('Séance libre')}</b><span class="small muted">${tr('tu choisis les exercices au fil de la séance')}</span>` },   // v0.9.73 : sans le mode avancé aussi
     { action: 'ci-list', html: `<b>${ic('zap', 'cd-ic-in')}${tr('Circuits guidés')}</b><span class="small muted">${tr('8 à 20 min chez toi, au chrono : HIIT, abdos, fessiers…')}</span>` },
-    { action: 'act-other', html: `<b>${ic('steps', 'cd-ic-in')}${tr('Une autre activité')}</b><span class="small muted">${tr('marche, vélo, elliptique, natation, sport collectif… à noter avant ou après')}</span>` },
+    { action: 'out-open', html: `<b>${ic('steps', 'cd-ic-in')}${tr('Sortie libre')}</b><span class="small muted">${tr('marche, course ou vélo : temps, distance et allure')}</span>` },
+    { action: 'act-other', html: `<b>${ic('activity', 'cd-ic-in')}${tr('Une autre activité')}</b><span class="small muted">${tr('marche, vélo, elliptique, natation, sport collectif… à noter avant ou après')}</span>` },
     { action: 'mob-list', html: `<b>${ic('waves', 'cd-ic-in')}${tr('Mobilité et étirements')}</b><span class="small muted">${tr('routines guidées de 4 à 8 min')}</span>` },
     { action: 'tm-open', html: `<b>${ic('clock', 'cd-ic-in')}${tr('Minuteur')}</b><span class="small muted">${tr('Tabata, EMOM, AMRAP ou à ta façon')}</span>` },
     { action: 'prog-go', html: `<b>${ic('sliders', 'cd-ic-in')}${tr('Modifier mon programme')}</b><span class="small muted">${tr('séances, exercices, séries')}</span>` }]);
@@ -887,7 +890,7 @@ export const ACTIONS = {
     const fn = SH.onOk; closeSheet(); fn?.(v);
   },
   // v0.10.211 : fermer la liste d'exercices pendant la saisie d'une séance passée ramène à la saisie (elle n'est pas perdue)
-  'sheet-close': () => { if (UI.pickFor === 'hist' && UI.hE && $('#ex-list')) return edSheet(); closeSheet(); },
+  'sheet-close': () => { if (UI.pickFor === 'hist' && UI.hE) return edSheet(); closeSheet(); },
   'timer-add': (el) => shiftTimer(+el.dataset.sec),
   'timer-stop': () => stopTimer(),
 
@@ -1135,6 +1138,7 @@ export const ACTIONS = {
    l'app ne se quitte que depuis l'accueil. Pour cela une entrée « garde » est posée dans l'historique tant qu'il y a
    quelque chose à fermer : Retour la consomme, on ferme, et on la repose s'il reste autre chose. */
 export function backTarget() {
+  if (UI.outOn && ($('#sheet').hidden || $('#sheet').classList.contains('closing'))) return () => ACTIONS[S.outing ? 'out-quit' : 'out-close']();   // v0.10.214 : sortie libre
   if (FL.o && ($('#sheet').hidden || $('#sheet').classList.contains('closing'))) return () => ACTIONS['flow-quit']();   // v0.10.206 : lecteur minuté ; une feuille ouverte par-dessus se ferme d'abord
   if (!$('#sheet').hidden && !$('#sheet').classList.contains('closing')) return () => ACTIONS['sheet-close']();
   if ($('#celebrate')) return () => closeCeleb();
@@ -1226,7 +1230,7 @@ export function boot() {
   if (S.onboarded) { const a = keepOldRank(), was = JSON.stringify(S.settings.lvl ?? null); levelKeep(); if (a || JSON.stringify(S.settings.lvl) !== was) save(); }
   oldRankBadge();
   // défis, liens (social.ts) ; amis en ligne, compte (friends.ts) ; onglet Amis (amis.ts)
-  Object.assign(ACTIONS, ACTIONS_CYCLE, ACTIONS_MAMA, ACTIONS_OBPLAN, ACTIONS_FLOW, ACTIONS_MOB, ACTIONS_PROG, ACTIONS_HIST, ACTIONS_REC, ACTIONS_WATER, ACTIONS_TOOLS, ACTIONS_LEARN, ACTIONS_CIRC, ACTIONS_LIFTS);
+  Object.assign(ACTIONS, ACTIONS_CYCLE, ACTIONS_MAMA, ACTIONS_OBPLAN, ACTIONS_FLOW, ACTIONS_MOB, ACTIONS_PROG, ACTIONS_HIST, ACTIONS_REC, ACTIONS_WATER, ACTIONS_TOOLS, ACTIONS_LEARN, ACTIONS_CIRC, ACTIONS_LIFTS, ACTIONS_OUT, ACTIONS_NEWS);
   const CSV_MAX = 20e6, BACKUP_MAX = 100e6;   // historique CSV : 20 Mo ; sauvegarde (photos comprises, une par mois pendant des années) : 100 Mo
   const ONCE = new Set(['ob-end', 'ob-skip', 'set-done', 'celeb-close', 'finish', 'meal-copy', 'day-copy', 'meal-custom', 'act-add', 'x-pick', 'portion-ok', 'sheet-ok', 'amrap-ok', 'meal-add', 'finish-light', 'share-send', 'food', 'cd-skip', 'cd-pause', 'ob-next', 'ob-back', 'set-undo']);   // v0.10.109 : finish-light aussi (double toucher)
   let lastTap = { key: '', at: 0 };
@@ -1453,7 +1457,7 @@ export function boot() {
       if (e.target.type === 'search') { e.preventDefault(); e.target.blur(); (e.target.closest('.sheet-panel') as HTMLElement | null)?.focus({ preventScroll: true }); return; }   // le focus reste dans la feuille
     }
     if (e.key !== 'Escape') return;
-    if (!$('#sheet').hidden) ACTIONS['sheet-close'](); else if (FL.o) ACTIONS['flow-quit'](); else if ($('#celebrate')) closeCeleb();
+    if (!$('#sheet').hidden) ACTIONS['sheet-close'](); else if (UI.outOn) ACTIONS[S.outing ? 'out-quit' : 'out-close'](); else if (FL.o) ACTIONS['flow-quit'](); else if ($('#celebrate')) closeCeleb();
   });
   window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => !S.active && AFTER[UI.tab]?.(), 150); });
   applyTheme();
@@ -1467,7 +1471,9 @@ export function boot() {
   linkIn();
   shortcutFromUrl();
   window.addEventListener('hashchange', linkIn);
+  setSheetExit(() => ACTIONS['sheet-close']());   // tirer la feuille vers le bas suit le même chemin que « Fermer »
   if (S.active) { keepAwake(true); restoreRest(); }
+  if (S.outing && S.onboarded) showOuting();   // v0.10.214 : l'app fermée pendant une sortie la retrouve
   loadPhotos().then(() => { if (PHOTOS.length && UI.tab === 'progress' && !S.active) render(); });
   // Demande au navigateur de ne pas effacer les données de l'app pour faire de la place.
   navigator.storage?.persist?.().catch(() => {});

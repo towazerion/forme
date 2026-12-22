@@ -8,6 +8,7 @@ export interface UiState {
   hE?: any; noteFor?: string | null; histQ?: string;   // v0.10.208 : séance de l'historique en cours de saisie, note, recherche
   ciId?: string | null; ciSoft?: boolean;   // v0.10.213 : circuit ouvert, version douce
   lgE?: { id: string | null; x: string } | null;   // v0.10.214 : objectif de charge en cours de saisie
+  outOn?: boolean;   // v0.10.214 : écran de la sortie libre affiché
   plPlace?: string;   // v0.10.207 : lieu choisi dans les programmes tout prêts
   exG?: string; exE?: string;   // v0.10.205 : filtres de la liste d'exercices (muscle, matériel ; 'mine' = ce que j'ai)
   peekQ?: string;   // v0.10.46 : recherche gardée en revenant de « Bien faire »   // v0.10.42 : séries par muscle sur 7, 28 ou 84 jours
@@ -152,6 +153,7 @@ export interface Settings {
   gear?: Record<string, { plates?: number[]; bar?: number; db?: { step?: number; max?: number } }>;   // v0.9.43 : mes disques et ma barre, par unité
   musclePrio?: Record<string, string>;   // v0.9.42 : objectif par muscle (« up » priorité, « keep » entretien)   // v0.9.39 : tractions assistées passées en assistance négative (fait une fois)   // v0.9.35 : mode avancé (séance libre, retouches en séance, saisie par série, progression au choix, techniques)
   waterOff?: boolean; waterGoal?: number; waterGlass?: number;   // v0.10.210 : eau (masquée, repère et verre en ml)
+  news?: number;   // v0.10.214 : dernières nouveautés vues
   gps?: boolean;   // v0.10.213 : mesurer la distance avec le téléphone (cardio dehors)
   timer?: { w: number; r: number; n: number };   // v0.10.206 : minuteur d'intervalles à ta façon (effort, repos, tours)
   deload?: any;   // v0.9.37 : semaine de décharge { start, end, snooze }
@@ -228,6 +230,7 @@ export interface State {
   meals: Record<string, any[]>;
   measures: any[];
   activities: Record<string, any[]>;
+  outing?: any;   // v0.10.214 : sortie libre en cours (sur ce téléphone seulement)
   water?: Record<string, number>;   // v0.10.210 : eau bue par jour, en ml
   goals?: { id: string; x: string; w: number; r: number; at: string; s0: number; done?: string }[];   // v0.10.214 : objectifs de charge (js/lifts.ts)
   recipes?: { id: string; name: string; n: number; ing: any[][]; steps: string[] }[];   // v0.10.209 : recettes de l'utilisateur (js/recipes.ts)
