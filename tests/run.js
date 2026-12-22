@@ -5818,6 +5818,34 @@ test('exercices comptés en secondes (v0.10.206) : ni tonnage, ni force estimée
   expect([T.sessionVolume(T.S.sessions[0]), T.e1rm(r), T.bestE1rm(r.name), T.repRecords(r.name), T.repRecords('Goblet squat').length > 0], [200, null, null, [], true]);
 });
 
+test('programmes tout prêts (v0.10.207) : exercices du catalogue, bon matériel, traduits, muscles équilibrés', () => {
+  const same = new Set(['Push', 'Pull', 'Legs', 'Express A', 'Express B', 'Express C', 'Push A', 'Pull A', 'Legs A', 'Push B', 'Pull B', 'Legs B', 'Squat', 'Kettlebell', 'Kettlebell A', 'Kettlebell B']);
+  const eq = { gym: 'mbdwgctk', home: 'dwek', bw: 'wt' };
+  for (const P of T.PROGS) {
+    for (const x of [P.name, P.sub, P.who, ...P.s.map(([n]) => n)]) if (!T.DICT_EN[x] && !same.has(x)) throw new Error(`pas traduit : ${x}`);
+    for (const [n, l] of P.s) {
+      for (const line of l) { const m = /^(.+)\|\d+×(\d+)-(\d+)\/\d+$/.exec(line); if (!m || !T.catalogOf(m[1]) || +m[2] > +m[3]) throw new Error(`${P.id} ${n} : ${line}`); }
+      const names = l.map((x) => x.split('|')[0]);
+      expect(new Set(names).size, names.length, `doublon ${P.id} ${n}`);
+      expect(names.filter((x) => { const c = T.catalogOf(x); return !T.fits(eq[P.place] + (P.id === 'kb3' ? 'c' : ''), x, c.equip); }), [], `${P.id} matériel`);
+    }
+    const g = new Set(P.s.flatMap(([, l]) => l.map((x) => T.groupOf(x.split('|')[0]))));
+    expect([g.has('Pectoraux'), [...g].some((x) => /^Dos/.test(x)), g.has('Quadriceps') || g.has('Fessiers'), g.has('Ischios') || g.has('Fessiers')], [true, true, true, true], P.id);
+  }
+});
+test('programme tout prêt (v0.10.207) : adapté au matériel et à l\'âge, appliqué, puis annulé à l\'identique', () => {
+  T.S.settings.profile = { ...T.defaultProfile(), equip: 'home', place: 'home', bench: false, bands: false, level: 'new', age: 15, ageAt: T.dk() };
+  for (const P of T.PROGS) {
+    const F = T.fitProg(P), allow = T.equipSet(T.profileOf());
+    for (const t of F.tpls) for (const x of t.ex) { const c = T.catalogOf(x.name); if (!T.fits(allow, c.name, c.equip)) throw new Error(`${P.id} : ${x.name}`); if (!c.bw && x.min < 10) throw new Error(`${P.id} : ${x.name} ${x.min} reps à 15 ans`); if (T.JOINT.has(x.name)) throw new Error(`${P.id} : ${x.name} dur pour les articulations`); }
+  }
+  T.S.settings.perWeek = 2; const before = JSON.stringify([T.S.templates, T.S.settings.perWeek]);
+  const r = T.takeProg('db3');
+  expect([T.S.settings.perWeek, T.S.templates.filter((t) => t.rotation).map((t) => t.name), T.S.templates.length], [3, ['Maison A', 'Maison B', 'Maison C'], JSON.parse(before)[0].length + 3]);
+  r.undo();
+  expect(JSON.stringify([T.S.templates, T.S.settings.perWeek]) === before, true, 'annuler');
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });

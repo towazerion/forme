@@ -43,6 +43,7 @@ import './public.ts';
 import './profile.ts';
 import './importcsv.ts';   // v0.10.32 : historique Strong ou Hevy
 import './obplan.ts';   // v0.10.201 : présentation, programme déjà fait et exercices remplacés
+import './proglib.ts';   // v0.10.207 : programmes tout prêts
 import './settings.ts';
 import './fx.ts';
 import './render.ts';

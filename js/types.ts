@@ -4,6 +4,7 @@
 export interface UiState {
   tab: string;
   mvSpan?: number;
+  plPlace?: string;   // v0.10.207 : lieu choisi dans les programmes tout prêts
   exG?: string; exE?: string;   // v0.10.205 : filtres de la liste d'exercices (muscle, matériel ; 'mine' = ce que j'ai)
   peekQ?: string;   // v0.10.46 : recherche gardée en revenant de « Bien faire »   // v0.10.42 : séries par muscle sur 7, 28 ou 84 jours
   cx?: any;   // v0.9.71 : fiche « exercice perso » en cours

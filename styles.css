@@ -3671,3 +3671,13 @@ button.plain.prog-redo { font-size: 0.8125rem; font-weight: 500; color: var(--mu
 .tm-row .se-val { min-width: 92px; font-size: 1.0625rem; }
 .flow-fin > :first-child { display: block; margin: 0 auto; }
 .flow-ctrl.two { grid-template-columns: 1fr 1fr; }
+
+/* ---------- v0.10.207 · programmes tout prêts ---------- */
+.pl-seg { margin: 4px 0 10px; display: flex; }
+.pl-seg button { flex: 1 1 auto; }
+.pl-row { margin-top: 6px; line-height: 1.45; }
+.pl-who { margin: 0 0 12px; text-align: center; }
+.pl-s { margin-top: 6px; }
+.pl-s summary { gap: 8px; }
+.pl-s summary b { display: block; }
+.pl-s summary small { color: var(--muted); font-size: .8125rem; font-weight: 500; }
