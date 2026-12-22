@@ -36,6 +36,13 @@ export const CIRCUITS: Circuit[] = [
   { id: 'full', name: 'Corps entier', sub: 'une vraie séance, sans matériel', w: 40, r: 20, n: 3, br: 60, met: 5, x: ['Squat poids du corps > Squat sur chaise (assis-debout)', 'Pompes > Pompes sur les genoux', 'Fentes arrière avec appui', 'Grimpeur (mountain climber) > Bird dog', 'Glute bridge', 'Planche (secondes) > Planche sur les genoux (secondes)'] },
   { id: 'db', name: 'Haltères', sub: 'corps entier, charges légères', w: 40, r: 25, n: 3, br: 60, met: 5, kit: 'd', x: ['Goblet squat', 'Rowing haltères buste penché', 'Développé militaire haltères', 'Soulevé de terre roumain haltères', 'Fentes arrière haltères > Squat haltères', 'Curl marteau'] },
   { id: 'kb', name: 'Kettlebell', sub: 'force et souffle', hard: true, w: 30, r: 30, n: 3, br: 60, met: 6, kit: 'c', x: ['Soulevé de terre kettlebell', 'Goblet squat kettlebell', 'Rowing kettlebell un bras', 'Swing kettlebell > Soulevé de terre kettlebell', 'Développé kettlebell un bras'] },
+  // v0.10.219
+  { id: 'five', name: 'Cinq minutes', sub: 'entre deux réunions, sans se changer', w: 35, r: 15, n: 1, br: 0, met: 3.3, x: ['Squat poids du corps > Squat sur chaise (assis-debout)', 'Pompes surélevées (mains sur un support) > Pompes contre un mur', 'Fentes arrière avec appui', 'Good morning poids du corps', 'Rowing à la serviette (porte)', 'Mollets debout (poids du corps)'] },
+  { id: 'desk', name: 'Pause bureau', sub: 'dos et épaules, après des heures assis', w: 30, r: 15, n: 2, br: 20, met: 3, x: ['Good morning poids du corps', 'Pompes contre un mur', 'Rowing à la serviette (porte)', 'Squat sur chaise (assis-debout)', 'Relevés de pointes contre un mur'] },
+  { id: 'back', name: 'Dos et posture', sub: 'le haut du dos et la chaîne arrière', w: 35, r: 20, n: 2, br: 45, met: 3.3, x: ['Y-T-W allongé au sol', 'Bird dog', 'Superman (secondes)', 'Rowing à la serviette (porte)', 'Glute bridge', 'Good morning poids du corps'] },
+  { id: 'side', name: 'Hanches', sub: 'au sol, côtés et fessiers', w: 40, r: 15, n: 2, br: 30, met: 3, x: ['Coquillage', 'Abduction allongé sur le côté', 'Adduction allongé sur le côté', 'Extension de hanche à quatre pattes', 'Abduction à quatre pattes', 'Glute bridge'] },
+  { id: 'balance', name: 'Équilibre et jambes', sub: 'pour rester stable, avec un appui', w: 30, r: 30, n: 2, br: 60, met: 2.8, x: ['Squat sur chaise (assis-debout)', 'Équilibre sur une jambe (secondes par jambe)', 'Mollets debout (poids du corps)', 'Fentes arrière avec appui', 'Relevés de pointes contre un mur'] },
+  { id: 'abs2', name: 'Abdos, le niveau au-dessus', sub: 'plus long, plus exigeant', w: 40, r: 15, n: 3, br: 45, met: 3.8, x: ['Gainage creux (secondes) > Dead bug', 'Planche toucher d\'épaules > Planche sur les genoux (secondes)', 'Relevés de jambes allongé > Relevés de genoux allongé', 'Planche latérale dynamique > Gainage latéral sur les genoux (secondes)', 'Russian twist > Crunch obliques'] },
 ];
 /** Faut-il partir sur les versions douces ? Débutant, articulations à ménager, moins de 16 ans, grossesse, première année après la naissance, ou choisi. */
 export const softDefault = (p = profileOf()) => p.level === 'new' || capacityOf(p).gentle || !!pregInfo() || (!!(postInfo() as any)?.birth && (postInfo() as any).stage !== 'done');
@@ -53,7 +60,7 @@ export function circuitMoves(C: Circuit, soft = softDefault(), p = profileOf()) 
   }
   return { x, off, ok: x.length >= 3 && !rest };
 }
-const ONE = /un bras|une jambe|latéral|coquillage|quatre pattes|bird dog|équilibre|step-up|fentes arrière/i;
+const ONE = /un bras|une jambe|latéral|coquillage|quatre pattes|sur le côté|bird dog|équilibre|step-up|fentes arrière/i;
 export function circuitBlocks(C: Circuit, x: string[]): FlowBlock[] {
   const out: FlowBlock[] = [], hold = pregInfo() ? 25 : 0;   // grossesse : pas de longs maintiens immobiles (HAS, 2022)
   for (let n = 1; n <= C.n; n++) x.forEach((name, i) => {
@@ -63,7 +70,7 @@ export function circuitBlocks(C: Circuit, x: string[]): FlowBlock[] {
   });
   return out;
 }
-export const circuitSec = (C: Circuit, x: string[]) => 10 + C.n * x.length * C.w + (C.n * (x.length - 1)) * C.r + (C.n - 1) * C.br;
+export const circuitSec = (C: Circuit, x: string[]) => 10 + C.n * x.reduce((t, n) => t + (pregInfo() && timed(n) ? Math.min(25, C.w) : C.w), 0) + (C.n * (x.length - 1)) * C.r + (C.n - 1) * C.br;
 const kitOk = (C: Circuit) => !C.kit || equipSet(profileOf()).includes(C.kit);
 
 export function openCircuits() {
@@ -82,7 +89,9 @@ export function openCircuit(id: string) {
     ${hasSoft ? `<div class="seg mini portion-mode pl-seg" role="radiogroup" aria-label="${tr('Version')}">${[[0, 'Normale'], [1, 'Douce']].map(([v, l]) => `<button class="${soft === !!v ? 'on' : ''}" role="radio" aria-checked="${soft === !!v}" data-action="ci-soft" data-v="${v}">${tr(l as string)}</button>`).join('')}</div>` : ''}
     ${M.off ? `<div class="hint with-ic">${ic('heart')}<span>${tr(pl(M.off) ? '{n} mouvements retirés pour s\'adapter à toi (grossesse, reprise ou zone ménagée).' : '{n} mouvement retiré pour s\'adapter à toi (grossesse, reprise ou zone ménagée).', { n: M.off })}</span></div>` : ''}
     ${C.hard ? `<div class="hint with-ic">${ic('heart')}<span>${tr('Maladie du cœur, tension élevée ou longue période sans sport : demande d\'abord un avis médical. Douleur dans la poitrine, vertige ou malaise : arrête et appelle le 15 ou le 112.')}</span></div>` : ''}
-    ${capacityOf(profileOf()).senior ? `<div class="hint with-ic">${ic('info')}<span>${tr('Garde un appui à portée de main pour les mouvements debout, et relève-toi lentement.')}</span></div>` : ''}
+    ${capacityOf(profileOf()).senior && id !== 'balance' ? `<div class="hint with-ic">${ic('info')}<span>${tr('Garde un appui à portée de main pour les mouvements debout, et relève-toi lentement.')}</span></div>` : ''}
+    ${id === 'abs' || id === 'abs2' ? `<div class="hint with-ic">${ic('info')}<span>${tr('Si le bas du dos se décolle du sol ou tire, passe en version douce. Ostéoporose ou fracture d\'une vertèbre : évite les flexions et torsions répétées du buste, et demande un avis médical.')}</span></div>` : ''}
+    ${id === 'balance' ? `<div class="hint with-ic">${ic('info')}<span>${tr('Fais-le à côté d\'un plan de travail ou d\'un mur. Si tu es tombé cette année ou si tu as des vertiges, parles-en d\'abord à ton médecin.')}${pregInfo() ? ` ${tr('Enceinte : garde une main sur l\'appui.')}` : ''}</span></div>` : ''}
     <div class="mob-list">${M.x.map((n) => `<div class="mob-mv">${demoSvg(n, true)}<span class="grow"><b>${esc(tr(n).replace(/ \((secondes|seconds)[^)]*\)/, ''))}</b><small>${esc(mamaNote(n) || tr(cueOf(n)))}</small></span></div>`).join('')}</div>
     ${M.ok ? `<button class="primary block big with-ic" data-action="ci-go" data-id="${id}" style="margin-top:14px">${ic('play')}${tr('Commencer')}</button>` : `<p class="empty">${tr('Ce circuit ne te convient pas en ce moment. Regarde plutôt les routines de mobilité.')}</p>`}
     <button class="plain block" data-action="ci-list">${tr('Tous les circuits')}</button>`;

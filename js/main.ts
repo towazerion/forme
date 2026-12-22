@@ -6,7 +6,7 @@ import { ACTIONS_CARDS_LAZY, cardChange, openCard } from './cardsLazy.ts';
 import { ACTIONS_CARE, careLoad } from './care.ts';
 import { CLOUD, CloudError, cloudMsg, cloudOn, cloudPushScores, cloudPushSummary, cloudState, cloudUser, resetOnline } from './cloud.ts';
 import { ACTIONS_CLUBS } from './clubs.ts';
-import { $, actsOf, addDays, catalogOf, APP_VERSION, avg7, beforeAt, BU, bwk, bwN, bwv, capacityOf, CATALOG, convertLoads, daysBetween, defaults, distK, dk, DU, E, equipPickHTML, esc, equipSet, exerciseSetup, exFiltersHTML, exListHTML, fits, equipTxt, fday, fmtDate, foodStatus, forgetLocal, gear, groupOf, haveToggle, hydrate, keepBefore, KEY, kg, LEN, mealsOf, MODELS, muscleBadge, newExercise, nextTemplate, norm, num, nutritionAdvice, phoneImperial, setUnits, openCustomEx, openExPicker, openGear, openPlates, placeDefaults, placeOf, PLATES, PLATES_LB, platesList, RESTORED, round1, round2, S, save, saveCustomEx, setKcal, setPerWeek, setS, smooth, SWAP_RESET, tplById, U, UI, uid, variantOf, weightStatus, summarySession } from './core.ts';
+import { $, actsOf, addDays, APP_VERSION, avg7, beforeAt, BU, bwk, bwN, bwv, capacityOf, CATALOG, convertLoads, daysBetween, defaults, distK, dk, DU, E, equipPickHTML, esc, equipSet, exerciseSetup, exFiltersHTML, exListHTML, fits, equipTxt, fday, fmtDate, foodStatus, forgetLocal, gear, groupOf, haveToggle, hydrate, keepBefore, KEY, kg, LEN, mealsOf, MODELS, muscleBadge, newExercise, nextTemplate, norm, num, nutritionAdvice, phoneImperial, setUnits, openCustomEx, openExPicker, openGear, openPlates, placeDefaults, placeOf, PLATES, PLATES_LB, platesList, RESTORED, round1, round2, S, save, saveCustomEx, setKcal, setPerWeek, setS, smooth, SWAP_RESET, tplById, U, UI, uid, variantOf, weightStatus, summarySession } from './core.ts';
 import { ACTIONS_CYCLE, CY, cyPeriods, cyc, periodStart } from './cycle.ts';
 import { errorsBoot, logAppError } from './errors.ts';
 import { ACTIONS_FEEDLIFE, findPost, refreshPost, setPostPhoto } from './feedlife.ts';
@@ -18,7 +18,7 @@ import { keepOldRank, levelKeep, oldRankBadge, onlineLevel } from './level.ts';
 import { ACTIONS_MAMA, mamaChange, mamaFlag, mamaEnter, mamaFresh, mamaSetDate, postOf, pregOf } from './mama.ts';
 import { actKcal, addMeal, addMeals, lookupBarcode, openActivity, openCustomMeal, openMealSheet, openPortion, openScanner, openSlot, openSnacks, portionGrams, refreshActivity, refreshPortion, saveActivity, typePortionGrams } from './nutrition.ts';
 import { ACTIONS_PERIOD } from './period.ts';
-import { DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, applyPlan, cueOf, kcalWhy, nutritionFor, profileOf, recompChoiceHTML, setBands, setEquip, suggestWeight, tplMinutes, weightGoalFor } from './plan.ts';
+import { swapRank, DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, applyPlan, cueOf, kcalWhy, nutritionFor, profileOf, recompChoiceHTML, setBands, setEquip, suggestWeight, tplMinutes, weightGoalFor } from './plan.ts';
 import { ACTIONS_OBPLAN, goalFloor, goalMonths, goalReset, mineConvert, mineHTML, mineOk, minePick, mineRead, mineTemplates, obExRows, obSteps, obTemplates, readTarget } from './obplan.ts';
 import { gpsStop } from './gps.ts';
 import { ACTIONS_OUT, showOuting } from './outing.ts';
@@ -568,8 +568,8 @@ export const ACTIONS = {
     // v0.10.197 : aussi les exercices du programme absents d'une séance courte (sinon « pour toujours » doublait un exercice) ; jamais un exercice écarté (grossesse, zone ménagée)
     const inSession = new Set<any>([...S.active.items, ...(tplById(S.active.tplId)?.exercises || [])].map((x) => norm(x.name)));
     // v0.10.205 : hors salle, seulement ce qui se fait avec le matériel qu'on a (s'il en reste) ; le même mouvement d'abord, et le matériel est écrit
-    const P = catalogOf(name)?.pattern, allow = equipSet(profileOf()), can = groups.flatMap((gr) => CATALOG[gr]).some((c) => fits(allow, c[0], c[5]) && !inSession.has(norm(c[0])));
-    const items = groups.flatMap((gr) => CATALOG[gr].filter((c) => !can || fits(allow, c[0], c[5])).sort((a, b) => +(b[6] === P) - +(a[6] === P)).filter(([n]) => !inSession.has(norm(n)) && norm(n) !== norm(name) && !mamaFlag(n)?.swap && careLoad(n).l < 2).map(([n, , , , , e]) => {
+    const allow = equipSet(profileOf()), can = groups.flatMap((gr) => CATALOG[gr]).some((c) => fits(allow, c[0], c[5]) && !inSession.has(norm(c[0])));
+    const items = groups.flatMap((gr) => CATALOG[gr].filter((c) => !can || fits(allow, c[0], c[5])).map((c) => [swapRank(c, name), c]).sort((a, b) => a[0] - b[0]).map(([, c]) => c).filter(([n]) => !inSession.has(norm(n)) && norm(n) !== norm(name) && !mamaFlag(n)?.swap && careLoad(n).l < 2).map(([n, , , , , e]) => {
       const st = exerciseSetup(n);
       return { action: 'swap-pick', data: { i, name: n }, html: `<b>${esc(tr(n))}</b><span class="small muted">${g ? '' : `${tr(gr)} · `}${equipTxt(e)}${st.w ? ` · ${kg(st.w)} ${U()}` : ''}</span>` };
     }));

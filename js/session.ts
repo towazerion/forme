@@ -82,7 +82,7 @@ export function sessionView() {
       ${det ? `<div class="ex-det-b">
         ${tweak}
         ${memoOf(it.name) ? '' : `<button class="plain swap" data-action="memo-edit" data-name="${esc(it.name)}">${ic('sliders')}${tr('Noter mes réglages (siège, prise…)')}</button>`}
-        ${canSwap ? `<button class="plain swap" data-action="swap" data-i="${i}">${ic('swap')}${tr('Machine prise ? Remplacer')}</button>` : ''}
+        ${canSwap ? `<button class="plain swap" data-action="swap" data-i="${i}">${ic('swap')}${tr('we'.includes(catalogOf(it.name)?.equip || 'x') ? 'Remplacer cet exercice' : 'Machine prise ? Remplacer')}</button>` : ''}
         ${!needW && bt !== 'none' ? platesHTML(it.w, bt) : ''}
         ${lastTxt ? `<div class="hint with-ic last">${ic('history')}<span>${tr('La dernière fois : {x}', { x: lastTxt })}</span></div>` : ''}
         ${it.fails && !it.outcome ? `<div class="hint">${tr(it.w ? 'Raté la dernière fois : si tu rates encore, l\'app allégera la charge.' : 'Raté la dernière fois : si tu rates encore, l\'app baissera les reps et te proposera une variante plus facile.')}</div>` : ''}
@@ -105,7 +105,7 @@ export function sessionView() {
         <div>${needW
           ? `<button class="tinted" data-action="set-w" data-i="${i}">${tr('Choisir la charge')}</button><div class="sub" style="margin-top:6px">${tr('1re fois')}</div>`
           : sug != null ? `<button class="big-num as-btn sug" data-action="set-w" data-i="${i}"${bnFit(kg(sug))} aria-label="${tr('Changer la charge suggérée')}">${kg(sug)}<small>${U()}</small></button><div class="sub">${tr('suggestion · touche pour changer')}</div>`
-          : it.bw && !it.w ? `<div class="big-num bw-mark">${ic('user')}</div><div class="sub">${tr('poids du corps')}${/secondes/i.test(it.name) ? ` · ${tr('en secondes')}` : ''}</div>${adv && !/secondes/i.test(it.name) ? `<button class="plain mini bw-add" data-action="set-w" data-i="${i}">${ic('plus')}${tr('lest ou assistance')}</button>` : ''}`
+          : it.bw && !it.w ? `<div class="big-num bw-mark">${ic('user')}</div><div class="sub">${tr('poids du corps')}</div>${adv && !/secondes/i.test(it.name) ? `<button class="plain mini bw-add" data-action="set-w" data-i="${i}">${ic('plus')}${tr('lest ou assistance')}</button>` : ''}`
           : it.bw ? `<button class="big-num as-btn" data-action="set-w" data-i="${i}"${bnFit(kg(Math.abs(it.w)), 1)} aria-label="${tr('Changer le lest ou l\'assistance')}">${it.w > 0 ? '+' : '−'}${kg(Math.abs(it.w))}<small>${U()}</small></button><div class="sub">${tr(it.w > 0 ? 'lest' : 'assistance')} · ${tr('poids du corps')}</div>`
           : `<button class="big-num as-btn" data-action="set-w" data-i="${i}"${bnFit(kg(it.w))} aria-label="${tr('Changer la charge')}">${kg(it.w)}<small>${U()}</small></button><div class="sub">${tr('charge')} · <button class="plain mini" data-action="plates" data-i="${i}">${tr('disques')}</button></div>`}</div>
       </div>

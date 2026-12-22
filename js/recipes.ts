@@ -20,6 +20,7 @@ const BY = new Map<string, any[]>(BASE.map((b) => [b[0], b]));
 const unitOf = (name: string) => (BY.get(name)?.[6] === 'ml' ? 'ml' : 'g');
 /** Aliments pesés cuits : ce qu'on achète cru pèse plus lourd (perte à la cuisson, environ un quart pour les viandes et poissons). */
 const RAW: Record<string, [string, number]> = {
+  'Steak de bœuf cuit': ['Steak de bœuf', 1.35], 'Escalope de dinde cuite': ['Escalope de dinde', 1.35], 'Chipolata cuite': ['Chipolatas', 1.25], 'Boulgour cuit': ['Boulgour', 0.4],
   'Blanc de poulet cuit': ['Blanc de poulet', 1.35], 'Cuisse de poulet cuite': ['Cuisse de poulet', 1.35], 'Steak haché 5 % cuit': ['Steak haché 5 %', 1.35], 'Filet mignon de porc cuit': ['Filet mignon de porc', 1.35],
   'Saumon cuit': ['Saumon', 1.2], 'Cabillaud cuit': ['Cabillaud', 1.2], 'Patate douce cuite': ['Patate douce', 1.05], 'Pommes de terre vapeur': ['Pommes de terre', 1.05], 'Riz basmati cuit': ['Riz basmati', 0.38], 'Riz blanc cuit': ['Riz blanc', 0.38], 'Quinoa cuit': ['Quinoa', 0.36], 'Semoule cuite': ['Semoule', 0.42],
 };
@@ -76,14 +77,16 @@ const filt = () => FILT.map(([k, l]) => `<button class="chip ${(UI.rcF || '') ==
 /** v0.10.211 · Pendant la grossesse : ce qu'il faut changer dans cette recette (Santé.fr, NHS). */
 export function recPreg(r: Rec): string[] {
   const has = (re: RegExp) => r.ing.some((x) => re.test(x[0])), out = [];
-  if (r.steps.some((s) => /mollets/.test(s))) out.push('Œufs bien cuits : 10 minutes, jaune ferme.');
+  if (r.steps.some((s) => /mollets|casse un œuf/.test(s))) out.push('Œufs bien cuits, blanc et jaune fermes.');
+  if (has(/^Steak de bœuf/)) out.push('Bœuf bien cuit à cœur, sans rose.');
+  if (has(/^Jambon blanc/)) out.push('Jambon : seulement bien chaud, jamais froid.');
   if (has(/^Blanc de dinde \(tranches\)|^Jambon cru|^Saucisson/)) out.push('Remplace la charcuterie froide par de la viande que tu viens de cuire.');
   if (has(/^Saumon fumé|^Surimi/)) out.push('Pas de poisson fumé ni de surimi : prends du poisson bien cuit.');
   if (has(/^Crevettes/)) out.push('Achète les crevettes crues et cuis-les bien.');
   if (has(/^(Feta|Mozzarella|Camembert|Fromage de chèvre)/)) out.push('Fromage au lait pasteurisé seulement.');
   if (has(/^Fromage râpé/)) out.push('Râpe le fromage toi-même plutôt qu\'un sachet, ou fais-le bien cuire.');
   if (has(/^Thon/)) out.push('Thon : à limiter (mercure).');
-  if (has(/^(Salade verte|Tomate|Concombre|Carottes|Fraises|Poivron|Pomme$)/)) out.push('Lave bien les fruits et les crudités.');
+  if (has(/^(Salade verte|Tomate|Concombre|Carottes|Fraises|Poivron|Poire|Mangue|Avocat|Courgette|Pomme$)/)) out.push('Lave bien les fruits et les crudités.');
   return out;
 }
 export function openRecipe(id: string, n = 0) {
@@ -94,9 +97,10 @@ export function openRecipe(id: string, n = 0) {
     <div class="portion-val rc-val"><b>${v.k}</b><small>kcal</small><span>${macroLine({ pr: v.p, cc: v.c, ff: v.f })}</span></div>
     <div class="row between rc-n"><b>${tr('Ingrédients')}</b><span class="rc-step"><button class="icon" data-action="rc-n" data-d="-1" ${N <= 1 ? 'disabled' : ''} aria-label="${tr('Moins')}">${ic('minus')}</button><span>${tr(pl(N) ? '{n} portions' : '{n} portion', { n: N })}</span><button class="icon" data-action="rc-n" data-d="1" ${N >= 12 ? 'disabled' : ''} aria-label="${tr('Plus')}">${ic('plus')}</button></span></div>
     <ul class="rc-ing">${r.ing.map(([a, g]) => { const [nm, w] = rawOf(a, (g * N) / r.n); return `<li><span>${esc(tr(nm))}</span><b>${qtyTxt(a in RAW ? nm : a, w)}</b></li>`; }).join('')}</ul>
+    ${r.mine ? '' : `<p class="small muted" style="margin:8px 0 0">${tr('Les herbes, épices, citron et sauces cités dans les étapes ne sont pas dans la liste.')}</p>`}
     ${r.steps.length ? `<div class="section-label" style="margin:14px 0 4px">${tr('Préparation')}</div><ol class="rc-steps">${r.steps.map((s) => `<li>${esc(tr(s))}</li>`).join('')}</ol>` : ''}
     ${pregInfo() && recPreg(r).length ? `<div class="hint with-ic" style="margin-top:12px">${ic('heart')}<span><b>${tr('Pendant ta grossesse')}</b><br>${recPreg(r).map((x) => esc(tr(x))).join('<br>')}</span></div>` : ''}
-    ${/[gdn]/.test(r.tags || '') || (S.settings.avoid || []).length ? `<p class="small muted" style="margin:10px 0 0">${tr('Vérifie toujours l\'étiquette : un plat peut contenir des traces.')}</p>` : ''}
+    ${/[gdnk]/.test(r.tags || '') || (S.settings.avoid || []).length ? `<p class="small muted" style="margin:10px 0 0">${tr('Vérifie toujours l\'étiquette : un plat peut contenir des traces.')}</p>` : ''}
     <button class="primary block big" data-action="rc-eat" data-id="${esc(id)}" style="margin-top:14px">${tr('Ajouter à ma journée')}</button>
     <div class="grid2 he-acts"><button class="tinted with-ic" data-action="rc-shop" data-id="${esc(id)}">${ic('check')}${tr('Aux courses')}</button><button class="tinted with-ic" data-action="rc-edit" data-id="${esc(id)}">${ic('sliders')}${tr(r.mine ? 'Modifier' : 'Adapter')}</button></div>
     <button class="plain block" data-action="rc-open">${tr('Toutes les recettes')}</button>`;

@@ -113,6 +113,9 @@ export const MAMA_FLAGS = [
     txt: 'Sur le dos : à partir du 2e trimestre, fais-le sur un banc incliné (30 à 45°), assise ou sur le côté. Arrête si la tête tourne.' },
   { c: 'A', re: /crunch|relevés de jambes|relevés de genoux|crunch machine|sit-up|v-up|russian twist|roulette abdominale|ab wheel/i, preg: 14, post: 'rebuild', swap: true,
     txt: 'Abdos en flexion : remplace par du gainage adapté (planche sur les genoux, gainage latéral). Si le ventre forme un dôme, c\'est trop.' },
+  // v0.10.219 : ces deux crunchs se font aussi sur le dos : dès 13 SA
+  { c: 'C', re: /crunch obliques|^crunch$/i, preg: 13, swap: true,
+    txt: 'Abdos en flexion : remplace par du gainage adapté (planche sur les genoux, gainage latéral). Si le ventre forme un dôme, c\'est trop.' },
   { c: 'J', re: /saut|burpee|jump|box|corde à sauter/i, preg: 14, post: 'rebuild', swap: true,
     txt: 'Sauts : prends la version sans saut. Pendant la grossesse l\'équilibre change ; après l\'accouchement, pas d\'impacts avant 12 semaines.' },
   { c: 'p', re: /^leg curl$|leg curl allongé|leg curl couché/i, preg: 14, swap: true,

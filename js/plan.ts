@@ -662,6 +662,13 @@ export function levelUpApply(today = dk()) {
     « Refaire mon programme » s'en sert. Rend { n: remplacés, more: du matériel a été ajouté }. */
 /** v0.10.115 · remplaçant pour un changement de matériel : permis, pas déjà dans la séance, même mouvement de préférence,
     et à la portée du niveau et de l'âge (comme à la création du programme) quand il en existe un. */
+/** v0.10.219 · Ordre des remplaçants proposés en séance, du plus proche au moins proche (petit d'abord) : même mouvement ; en salle, le poids
+    du corps après les machines et les charges ; ce qui dépasse le niveau, ou est dur pour des articulations à ménager, plus bas ; déjà fait, un peu devant. */
+export function swapRank(c, name, p = profileOf()) {
+  const from = catalogOf(name), { cap, gentle } = capacityOf(p), light = (e) => 'we'.includes(e || '');
+  return (c[6] === from?.pattern ? 0 : 4) + ((p.equip || 'gym') === 'gym' && light(c[5]) && !light(from?.equip) ? 5 : 0)
+    + (lvOf(c) > cap ? 3 : 0) + (gentle && JOINT.has(c[0]) ? 3 : 0) - (exerciseSetup(c[0]).w ? 1 : 0);
+}
 export function altFor(g, pattern, allow, taken) {
   const all = CATALOG[g].filter((a) => autoPick(a, allow) && fits(allow, a[0], a[5]) && !taken.has(norm(a[0])));
   const { cap, gentle } = capacityOf(profileOf());

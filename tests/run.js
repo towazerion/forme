@@ -5886,7 +5886,7 @@ test('recettes (v0.10.209) : ingrédients de la table, calories plausibles, tout
     if (v.k < 180 || v.k > 850 || Math.abs(calc - v.k) > v.k * 0.18) throw new Error(`${r.name} : ${JSON.stringify(v)}`);
     for (const x of [r.name, ...r.steps]) if (!T.DICT_EN[x]) throw new Error(`pas traduit : ${x}`);
     // les étiquettes ne mentent pas : viande, poisson, œuf, lait, gluten et fruits à coque se lisent dans les ingrédients
-    const all = r.ing.map(([n]) => n).join('|'), want = { m: /poulet|dinde|steak|porc|jambon/i, k: /porc|jambon/i, f: /thon|saumon|cabillaud|crevette|maquereau/i, e: /œuf/i, d: /lait |skyr|fromage|feta|emmental|mozzarella|beurre$|purée|whey/im, g: /avoine|pain|pâtes|tortilla|gnocchi|semoule|granola/i, n: /amande|noix|cacahu|granola/i };
+    const all = r.ing.map(([n]) => n).join('|'), want = { m: /poulet|dinde|steak|porc|jambon/i, k: /porc|jambon/i, f: /thon|saumon|cabillaud|crevette|maquereau/i, e: /(?<!b)œuf/i, d: /lait |skyr|fromage|feta|emmental|mozzarella|beurre$|purée|whey/im, g: /avoine|pain|pâtes|tortilla|gnocchi|semoule|granola/i, n: /amande|noix|cacahu|granola/i };
     for (const [t, re] of Object.entries(want)) if (r.ing.some(([n]) => re.test(n) && !(t === 'd' && /cacahuète|cuit|soja/.test(n))) && !r.tags.includes(t)) throw new Error(`${r.name} : étiquette ${t} (${all})`);
   }
   T.S.settings.diet = 'vegan'; const vg = T.RECIPES.filter((r) => T.recFits(r.tags));
@@ -5975,7 +5975,7 @@ test('relecture santé (v0.10.211) : terme inconnu prudent, repères ajoutés, a
   T.S.cycle = { on: true, mode: 'preg', preg: { due: T.addDays(T.dk(), 100) } };
   expect(['Swing kettlebell', 'Fentes barre', 'Sit-up', 'Fentes croisées haltères'].map((n) => !!T.mamaFlag(n)?.swap), [true, true, true, true]);
   expect([!!T.mamaFlag('Hip thrust barre'), !!T.mamaFlag('Hip thrust barre')?.swap, !!T.mamaFlag('Rowing assis')], [true, false, false]);
-  expect(T.recPreg(T.recOf(T.RECIPES.find((r) => /avocat et œufs/.test(r.name)).id))[0], 'Œufs bien cuits : 10 minutes, jaune ferme.');
+  expect(T.recPreg(T.recOf(T.RECIPES.find((r) => /avocat et œufs/.test(r.name)).id))[0], 'Œufs bien cuits, blanc et jaune fermes.');
   T.S.cycle = { on: false };
   for (const r of T.RECIPES) if (r.ing.some(([n]) => /^(Blanc|Cuisse) de poulet cuit|^Steak haché/.test(n)) && !/plus rosé|plus de rose|dorer|mijote|Mijote|Enfourne/.test(r.steps.join(' '))) throw new Error(`${r.name} : cuisson de la viande`);
   expect([T.zoneLoad('Soulevé de terre barre hexagonale', 'lowback'), T.zoneLoad('Sit-up', 'lowback'), T.barOf('Développé landmine')], [2, 2, 'machine']);
@@ -5996,7 +5996,7 @@ test('circuits guidés (v0.10.213) : exercices connus, durées, versions douces,
   for (const C of T.CIRCUITS) {
     for (const x of [C.name, C.sub]) if (!T.DICT_EN[x]) throw new Error(`pas traduit : ${x}`);
     const M = T.circuitMoves(C, false, { ...T.defaultProfile(), level: 'mid', age: 30 }), min = T.circuitSec(C, M.x) / 60;
-    expect([T.flowSec(T.circuitBlocks(C, M.x)), M.off, min >= 6 && min <= 22], [T.circuitSec(C, M.x), 0, true], C.id);
+    expect([T.flowSec(T.circuitBlocks(C, M.x)), M.off, min >= 4.5 && min <= 22], [T.circuitSec(C, M.x), 0, true], C.id);
   }
   const hiit = T.CIRCUITS.find((C) => C.id === 'hiit');
   expect(T.circuitMoves(hiit, true).x, ['Squat poids du corps', 'Planche toucher d\'épaules', 'Fentes arrière avec appui', 'Burpees sans saut']);
@@ -6192,6 +6192,24 @@ test('démarrage sur des données abîmées (v0.10.218) : aucune constante lue a
     const c = await import(${JSON.stringify(pathToFileURL(path.join(root, 'js/core.ts')).href)}); process.stdout.write(JSON.stringify([c.S.sessions.length, Object.values(c.S.activities)[0]?.map((a) => a.name), s.has('forme.v3.corrupt')])); process.exit(0);`;
   const r = spawnSync(process.execPath, ['--input-type=module', '-e', code], { env: { ...process.env, BAD: bad }, encoding: 'utf8' });
   expect(JSON.parse(r.stdout || JSON.stringify(r.stderr.slice(0, 400))), [1, ['Sport', 'Sport'], false]);
+});
+
+test('remplacer en séance (v0.10.219) : le plus proche d\'abord, le poids du corps en dernier en salle', () => {
+  const list = (n, p) => T.CATALOG[T.groupOf(n)].map((c) => [T.swapRank(c, n, { ...T.defaultProfile(), ...p }), c]).sort((a, b) => a[0] - b[0]).map(([, c]) => c);
+  const a = list('Presse à cuisses', { level: 'mid', age: 30 }), i = (n) => a.findIndex((c) => c[0] === n);
+  expect([i('Hack squat machine') < 5, i('Leg extension') < i('Squat poids du corps'), i('Leg extension') < i('Pistol squat assisté')], [true, true, true]);
+  const f = a.findIndex((c) => c[5] === 'w'); expect(a.slice(f).every((c) => 'we'.includes(c[5]) || T.lvOf(c) > 2), true);
+});
+
+test('recettes et circuits ajoutés (v0.10.219) : quantités crues, repères grossesse, côtés annoncés, durée juste enceinte', () => {
+  const R = (re) => T.recOf(T.RECIPES.find((r) => re.test(r.name)).id);
+  // une viande ou un poisson que les étapes font cuire est demandé cru
+  expect(['Steak de bœuf cuit', 'Escalope de dinde cuite', 'Chipolata cuite', 'Boulgour cuit'].map((n) => /cuit/.test(T.rawOf(n, 100)[0])), [false, false, false, false]);
+  expect([T.recPreg(R(/Shakshuka/)).some((x) => /Œufs/.test(x)), T.recPreg(R(/Bœuf sauté/)).some((x) => /Bœuf/.test(x)), T.recPreg(R(/Pizza/)).some((x) => /Jambon/.test(x))], [true, true, true]);
+  const H = T.CIRCUITS.find((c) => c.id === 'side'), b = T.circuitBlocks(H, ['Abduction allongé sur le côté']).find((x) => x.k === 'work'); expect(/côté/.test(b.sub), true);
+  T.S.cycle = { on: true, mode: 'preg', preg: { due: T.addDays(T.dk(), 140) } };
+  for (const C of T.CIRCUITS) { const M = T.circuitMoves(C); if (M.x.length) expect(T.flowSec(T.circuitBlocks(C, M.x)), T.circuitSec(C, M.x), C.id); }
+  expect(!!T.mamaFlag('Crunch obliques', T.dk(), { sa: 13 }, null)?.swap, true); T.S.cycle = { on: false };
 });
 
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
