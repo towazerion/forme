@@ -3729,3 +3729,20 @@ button.plain.prog-redo { font-size: 0.8125rem; font-weight: 500; color: var(--mu
 /* v0.10.209 · zones de texte (note de séance, réglages, préparation d'une recette) : le même style que les champs */
 #sheet-body textarea { width: 100%; min-height: 88px; padding: 12px 14px; font: inherit; font-size: 1rem; line-height: 1.4; border-radius: 14px; border: 1px solid transparent; background: var(--fill-2); color: var(--text); box-shadow: none; }
 #sheet-body textarea:focus { outline: none; border-color: color-mix(in srgb, var(--text) 40%, transparent); box-shadow: 0 0 0 4px var(--fill); }
+
+/* ---------- v0.10.210 · eau, calcul du max ---------- */
+.act-strip.water { background: color-mix(in srgb, var(--blue) 10%, transparent); }
+.act-strip.water > .ic, html.dark .act-strip.water > .ic { color: var(--blue); display: block; }
+.act-strip.water + .act-strip { margin-top: 8px; }
+.act-strip.water .act-row { display: block; }
+.act-strip.water .act-row b { font-size: .9375rem; font-variant-numeric: tabular-nums; }
+.act-strip.water .bar { display: block; margin-top: 6px; }
+.act-strip.water .bar i { display: block; background: var(--blue); }
+.act-strip.water .act-add, html.dark .act-strip.water .act-add { color: var(--blue); padding: 0 10px; width: auto; white-space: nowrap; }
+.mx-t { display: grid; margin-top: 6px; }
+.mx-t > div { display: grid; grid-template-columns: 1fr 1fr 1fr; align-items: baseline; padding: 9px 2px; border-top: 1px solid var(--hair); font-variant-numeric: tabular-nums; }
+.mx-t > div:first-child { border-top: 0; }
+.mx-t small { margin-left: 3px; color: var(--muted); font-size: .75rem; font-weight: 600; }
+.mx-t b { text-align: center; font-size: 1.0625rem; }
+.mx-t .muted { text-align: right; font-size: .875rem; }
+.mx-d { margin-top: 14px; }

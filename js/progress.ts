@@ -1,3 +1,4 @@
+import { exLoads } from './tools.ts';
 import { histMatch } from './histedit.ts';
 import { mobWeekTxt } from './mobility.ts';
 import { LOC, pl, tr } from './i18n.ts';
@@ -87,6 +88,7 @@ export function strengthTab() {
       <canvas class="chart" id="ch-ex" style="margin-top:12px"></canvas>
       <div class="legend"><span><i style="background:var(--brand)"></i>${tr('force max estimée')}</span><span><i class="dash"></i>${tr('charge utilisée')}</span></div>
       <button class="tinted block with-ic" data-action="ex-sheet" data-name="${esc(UI.statEx)}" style="margin-top:12px">${ic('trophy')}${tr('Records par reps et historique')}</button>` : ''}
+    <button class="plain block with-ic" data-action="mx-open">${ic('scale')}${tr('Calculer mon max')}</button>
     ${prog.length ? `<div class="section-label" style="margin:18px 0 2px">${tr('Depuis le début')}</div>${(UI.allProg ? prog : prog.slice(0, 5)).map((p) => `<div class="list-item"><span class="grow">${esc(tr(p.name))}</span><span class="small muted">${kg(p.from)} → <b style="color:var(--text)">${kg(p.to)} ${U()}</b>${p.to > p.from ? ` <span class="pill green">+${Math.round(((p.to - p.from) / p.from) * 100)} %</span>` : ''}</span></div>`).join('')}
       ${prog.length > 5 ? `<button class="plain block" data-action="more" data-k="allProg">${UI.allProg ? tr('Voir moins') : tr('Voir les {n} exercices', { n: prog.length })}</button>` : ''}`
       : `<p class="empty">${tr('Tes progrès apparaîtront après ta première séance.')}</p>`}
@@ -461,6 +463,7 @@ export function openExSheet(name) {
     ${recs.length ? `<div class="section-label" style="margin:16px 0 4px">${tr('Records par reps')}</div>
       <div class="rep-recs">${recs.map((o) => `<div class="rep-rec ${o.date === today ? 'new' : ''}"><span class="rr-n">${o.reps >= 15 ? '15+' : o.reps}<small>${tr(o.reps > 1 ? 'reps' : 'rep')}</small></span><b>${kg(o.w)}<small>${U()}</small></b><span class="rr-d">${o.date === today ? tr('aujourd\'hui') : fmtDate(o.date, { day: 'numeric', month: 'short' })}</span></div>`).join('')}</div>
       <p class="small muted" style="margin-top:6px">${tr('La charge la plus lourde tenue pour ce nombre de reps (ou plus).')}</p>` : ''}
+    ${exLoads(name)}
     ${H.filter(({ r }) => e1rm(r)).length >= 2 ? `<div class="section-label" style="margin:16px 0 4px">${tr('Courbe')}</div><canvas class="chart" id="ch-exs"></canvas>
       <div class="legend"><span><i style="background:var(--brand)"></i>${tr('force max estimée')}</span><span><i class="dash"></i>${tr('charge utilisée')}</span></div>` : ''}
     <div class="section-label" style="margin:16px 0 2px">${tr('Dernières fois')}</div>

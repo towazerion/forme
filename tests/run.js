@@ -5907,6 +5907,26 @@ test('ma recette et mes courses (v0.10.209) : calcul par portion, quantités cru
   expect(T.foodHits('poulet').length > 3 && T.foodHits('poulet').every((h) => h.length === 6), true);
 });
 
+test('eau (v0.10.210) : repère, verres, unités, sauvegarde ; aucune influence sur la série', () => {
+  T.S.settings.profile = { ...T.defaultProfile(), sex: 'f', age: 30 };
+  const s0 = JSON.stringify(T.streak());
+  expect([T.waterGoal(), T.waterGlass(), T.waterTxt(250), T.waterTxt(1250), T.waterTxt(2000)], [1600, 250, '25 cl', '1,25 L', '2 L']);
+  T.waterAdd(250); T.waterAdd(250); T.waterAdd(-1000);
+  expect(T.S.water, {});
+  T.waterAdd(330); expect([T.S.water[T.dk()], JSON.stringify(T.streak()) === s0], [330, true]);
+  T.S.cycle = { on: true, mode: 'preg', preg: { due: T.addDays(T.dk(), 100) } }; expect(T.waterAuto(), 1900); T.S.cycle = { on: false };
+  T.S.settings.distUnit = 'mi'; expect([T.waterTxt(237), T.waterGlass()], ['8 fl oz', 237]); delete T.S.settings.distUnit;
+  expect(T.sanitize(JSON.parse(JSON.stringify({ ...T.S, water: { [T.dk()]: 'x', hier: 5, [day(1)]: 400.4 } }))).water, { [day(1)]: 400 });
+  T.S.settings.bodyLocal = true; expect(T.sendable(T.syncable(T.S)).water, undefined, 'reste sur le téléphone'); delete T.S.settings.bodyLocal;
+  T.S.settings.waterOff = true; expect(T.waterRow(T.dk()), '');
+});
+test('calcul du max (v0.10.210) : même formule que l\'app, charges au palier, jamais sous la barre', () => {
+  expect([T.maxOf(100, 1), T.maxOf(100, 10) > 133 && T.maxOf(100, 10) < 134, T.maxOf(0, 5), T.maxOf(50, -1)], [100, true, 0, 0]);
+  const t = T.loadTable(100, 'Squat barre');
+  expect([t[0], t.find((x) => x[0] === 10), t.every((x, i) => !i || x[1] <= t[i - 1][1])], [[1, 100, 100], [10, 75, 75], true]);
+  expect(T.loadTable(22, 'Squat barre').at(-1)[1], 20);
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });

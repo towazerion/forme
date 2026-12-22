@@ -1,3 +1,4 @@
+import { waterRow } from './water.ts';
 import { LOC, nf, pl, tr } from './i18n.ts';
 import { VIEWS } from './consts.ts';
 import { cloudPushScores, cloudPushSummary, cloudUser } from './cloud.ts';
@@ -411,6 +412,7 @@ VIEWS.food = () => {
         <span class="meal-kcal">${kc}<small>kcal</small></span>${ic('chevR', 'chev')}</button>`;
     }).join('')}</div>` : ''}
     ${dayCopyBtn(day, today, meals)}
+    ${waterRow(day)}
     ${activitiesBlock(day)}
     <div class="quick-rate"><span class="small muted">${tr('Sans tout noter, ta journée')}${!v && status ? ` <span class="nowrap-txt">(${tr('repas : {x}', { x: tr(foodOver(day) ? 'dépassé' : { ok: 'atteint', mid: 'presque', no: 'non atteint' }[status] || '') })})</span>` : ''}${tr(' :')}</span>
       <div class="seg mini">${opt('ok', tr('Atteint'), 'check')}${opt('mid', tr('Presque'), 'minus')}${opt('no', tr('Non'), 'x')}</div></div>

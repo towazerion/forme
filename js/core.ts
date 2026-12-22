@@ -20,7 +20,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.209';
+export const APP_VERSION = '0.10.210';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -875,12 +875,13 @@ export function sanitize(d) {
     for (const k of ['kcalLog', 'perWeekLog', 'rankPauses']) if (st[k] !== undefined && !Array.isArray(st[k])) delete st[k]; else if (st[k]) st[k] = st[k].filter(obj);
     out.settings = st;
   }
-  for (const k of ['food', 'library', 'meals', 'activities', 'customEx', 'mob']) if (d[k] != null && !obj(d[k])) delete out[k];
+  for (const k of ['food', 'library', 'meals', 'activities', 'customEx', 'mob', 'water']) if (d[k] != null && !obj(d[k])) delete out[k];
   // v0.10.127 · repas et activités par jour : une liste d'objets ; pesées de plan et mesures : des objets datés
   const num = (v) => (Number.isFinite(+v) && v !== '' && v !== null && typeof v !== 'object' ? +v : 0);
   const dayList = (m, fix) => { const o = {}; let ch = false; for (const [k, v] of Object.entries(m)) { if (!Array.isArray(v)) { ch = true; continue; } const l = v.filter(obj).map(fix); if (l.length !== v.length || l.some((x, i) => x !== v[i])) ch = true; o[k] = l; } return ch ? o : m; };
   if (obj(out.meals)) out.meals = dayList(out.meals, (m) => (typeof m.kcal === 'number' && Number.isFinite(m.kcal) && typeof m.p === 'number' && Number.isFinite(m.p) && typeof m.name === 'string' ? m : { ...m, name: typeof m.name === 'string' ? m.name : String(m.name ?? ''), kcal: num(m.kcal), p: num(m.p) }));
   if (obj(out.activities)) out.activities = dayList(out.activities, (a) => a);
+  if (obj(out.water)) { const w = {}; for (const [k, v] of Object.entries(out.water)) if (day(k) && num(v) > 0) w[k] = Math.min(15000, Math.round(num(v))); out.water = w; }
   // v0.10.209 · recettes et courses : des listes d'objets, ingrédients [nom, nombres…]
   for (const k of ['recipes', 'shop'] as const) if (out[k] !== undefined) out[k] = Array.isArray(out[k]) ? out[k].filter(obj) : [];
   if (out.recipes) out.recipes = out.recipes.map((r) => ({ ...r, name: String(r.name ?? ''), n: Math.max(1, num(r.n)), ing: (Array.isArray(r.ing) ? r.ing : []).filter((x) => Array.isArray(x) && typeof x[0] === 'string').map((x) => [x[0], ...[1, 2, 3, 4, 5].map((i) => num(x[i]))]), steps: (Array.isArray(r.steps) ? r.steps : []).filter((x) => typeof x === 'string') }));

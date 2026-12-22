@@ -139,7 +139,7 @@ export function sendable(d) {
   return o;
 }
 /** v0.9.73 · poids, mensurations et repas : en ligne par défaut, ou seulement sur ce téléphone (settings.bodyLocal). */
-export const BODY_KEYS = ['weights', 'measures', 'meals'];
+export const BODY_KEYS = ['weights', 'measures', 'meals', 'water'];
 /** Le compte n'a encore rien d'important. */
 const thin = (d) => !backupCount(d) && !(d?.weights || []).length && !Object.keys(d?.meals || {}).length;
 
@@ -148,7 +148,7 @@ export let onSynced: (() => void) | null = null;
 export function setOnSynced(fn) { onSynced = fn; }
 function applyMerged(m) {
   const cycle = m.settings?.healthCloud === true ? (m.cycle || { on: false }) : S.cycle;
-  if (m.settings?.bodyLocal === true) m = { ...m, weights: S.weights, measures: S.measures, meals: S.meals };   // v0.9.73 : jamais remplacés par le compte
+  if (m.settings?.bodyLocal === true) m = { ...m, weights: S.weights, measures: S.measures, meals: S.meals, water: S.water };   // v0.9.73 : jamais remplacés par le compte
   setS(hydrate({ ...m, cycle, active: S.active, owner: S.owner, lastBackup: S.lastBackup, care: S.care }));
   save();
   onSynced?.();
