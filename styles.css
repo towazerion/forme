@@ -758,6 +758,8 @@ body.in-session .update-bar { bottom: calc(env(safe-area-inset-bottom) + 18px); 
 @keyframes scanline { 50% { transform: translateY(-18px); } }
 .backup-card.urgent { background: rgba(255, 149, 0, .12); box-shadow: inset 0 0 0 1px rgba(255, 149, 0, .35); }
 .backup-card.urgent .big-ic { color: var(--orange-ink); }
+/* v0.10.160 : petit écran (320 px) : le bouton passe sous le texte (titre sur une ligne, carte moins haute) */
+@media (max-width: 22.49em) { .backup-card.row.nowrap { flex-wrap: wrap; } .backup-card > button { flex: 1 0 100%; } }
 .scan-photo { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; cursor: pointer; }
 .scan-photo .ic { width: 18px; height: 18px; margin: 0; }
 #scan-msg { min-height: 2.6em; margin: 8px 0 0; }

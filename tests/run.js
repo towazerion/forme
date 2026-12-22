@@ -5180,6 +5180,11 @@ test('clubs (v0.10.159) : défi fini hier en France mais pas encore à UTC-12 �
   expect(T.clubChallengeLock(g, { challenges: [{ guild: 'g1', e: 'x' }, { guild: 'g2', e: '2099-01-01' }] }, Date.now()), 0, 'date illisible ou autre club : rien');
 });
 
+test('sauvegarde (v0.10.160) : sous 360 px (22,49 em), le bouton « Sauver » passe sous le texte', () => {
+  const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8');
+  if (!/@media \(max-width: 22\.49em\) \{ \.backup-card\.row\.nowrap \{ flex-wrap: wrap; \} \.backup-card > button \{ flex: 1 0 100%; \} \}/.test(css)) throw new Error('règle petit écran de la carte de sauvegarde absente');
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;
