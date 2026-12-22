@@ -23,7 +23,8 @@ self.addEventListener('install', (e) => {
 self.addEventListener('message', (e) => { if (e.data === 'skip') self.skipWaiting(); });
 
 self.addEventListener('activate', (e) => {
-  const mine = (k) => k.endsWith(`@${SCOPE}`) || (OLD.test(k) && !/\/next\/$/.test(SCOPE));
+  // v0.10.190 : jamais un cache qui ne commence pas par « forme- » (ceux des autres apps du même domaine restent intacts)
+  const mine = (k) => k.startsWith('forme-') && (k.endsWith(`@${SCOPE}`) || (OLD.test(k) && !/\/next\/$/.test(SCOPE)));
   // 'forme-fonts' : l'ancien cache de Google Fonts (la police est dans l'app depuis longtemps)
   e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => (k !== CACHE && mine(k)) || k === 'forme-fonts').map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });

@@ -5566,6 +5566,15 @@ test('fin de séance (v0.10.189) : dernière série juste faite comptée avant l
     [/streak\(s\.date \|\| dk\(\)\)/.test(cd), 'série à la date de la séance']]) if (!cond) throw new Error(what);
 });
 
+test('mises à jour (v0.10.190) : worker relu au toucher, pas de rechargement forcé en séance ou en saisie, seuls les caches « forme- » rangés', () => {
+  const mn = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8'), sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  if (!/getRegistration\(\)\.then\(\(r\) => \{ const w = r\?\.waiting \|\| worker;/.test(mn)) throw new Error('worker figé');
+  if (/setTimeout\(\(\) => location\.reload\(\), 10000\)/.test(mn) || !/if \(!S\.active && !typing\) location\.reload\(\)/.test(mn)) throw new Error('rechargement forcé');
+  const m = sw.match(/const mine = \(k\) => (.+);/); const SCOPE = '/forme/', OLD = /^forme-\d+\.\d+\.\d+$/;
+  const mine = new Function('k', 'SCOPE', 'OLD', `return ${m[1]};`);
+  expect([mine('forme-0.10.1@/forme/', SCOPE, OLD), mine('nacre-1@/forme/', SCOPE, OLD), mine('forme-0.9.0', SCOPE, OLD)], [true, false, true]);
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });

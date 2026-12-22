@@ -1100,7 +1100,9 @@ export function showUpdate(worker) {
   el.querySelector<HTMLInputElement>('button').onclick = () => {
     let done = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (!done) { done = true; location.reload(); } });
-    worker.postMessage('skip');
+    // v0.10.190 : le worker en attente est relu au toucher (celui de l'affichage a pu être remplacé par une version plus récente, ou déjà activé par une autre fenêtre : le bouton restait sur « … »)
+    navigator.serviceWorker.getRegistration().then((r) => { const w = r?.waiting || worker; if (w && w.state !== 'redundant' && w.state !== 'activated') w.postMessage('skip'); else if (!done) { done = true; location.reload(); } }).catch(() => worker.postMessage('skip'));
+    setTimeout(() => { if (!done && !S.active) { done = true; location.reload(); } }, 10000);
     el.querySelector<HTMLInputElement>('button').textContent = '…';
   };
   document.body.appendChild(el);
@@ -1128,7 +1130,10 @@ export async function forceUpdate(btn) {
       btn.textContent = tr('Installation…');
       const apply = () => { navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true }); w.postMessage('skip'); };
       if (w.state === 'installed') apply(); else w.addEventListener('statechange', () => { if (w.state === 'installed') apply(); });
-      setTimeout(() => location.reload(), 10000);   // filet : on recharge quoi qu'il arrive
+      // v0.10.190 : installation ratée → on le dit et on ne recharge pas ; filet de 10 s seulement hors séance et sans saisie en cours (sinon la barre de mise à jour reste proposée)
+      let gone = false;
+      w.addEventListener('statechange', () => { if (w.state === 'redundant' && !gone) { gone = true; btn.disabled = false; btn.textContent = tr('Mettre à jour'); toast(tr('Pas de connexion : réessaie plus tard')); } });
+      setTimeout(() => { if (gone) return; const typing = document.activeElement?.matches?.('input, textarea, select'); if (!S.active && !typing) location.reload(); else if (reg.waiting) showUpdate(reg.waiting); }, 10000);
       return;
     }
     toast(tr('Forme est à jour (v{v})', { v: APP_VERSION }));
