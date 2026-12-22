@@ -1,4 +1,4 @@
-import { tr } from './i18n.ts';
+import { own, tr } from './i18n.ts';
 import { cloudPushSummary, cloudPut, cloudQueue, cloudState, cloudUser } from './cloud.ts';
 import { S, U, addDays, avg7, dk, esc, fmtDate, fromKey, fromKg, kg, norm, toKg, weekStart } from './core.ts';
 import { mamaOn } from './mama.ts';
@@ -128,7 +128,7 @@ export function levelCalc(sessions = S.sessions, today = dk()) {
     let pick = null;
     const seen: Record<string, { v: number, r: number, w: number, n: number, reps: number, bw: boolean, f: number, inc: number, at: number, d: string }> = {};
     for (const s of sessions) for (const r of s.results || []) {
-      const m = LV_EX[norm(r.name)];
+      const m = own(LV_EX, norm(r.name));
       if (!m || m[0] !== F.k) continue;
       const b = bestOf(r, m[2]);
       if (!b) continue;
@@ -163,7 +163,7 @@ export function levelCalc(sessions = S.sessions, today = dk()) {
   const t = ts.length ? ts[Math.floor((ts.length - 1) / 2)] : -1;
   // avancée globale : part des familles déjà au niveau suivant, plus l'avancée de celles qui y vont
   const pct = t < 0 || t >= LV_MAX ? (t >= LV_MAX ? 1 : 0) : fams.reduce((n, f) => n + (f.t > t ? 1 : f.t === t ? f.pct : 0), 0) / Math.max(1, fams.length);
-  return { t, pct, fams, bw, from, needWeight: !bw && sessions.some((s) => (s.results || []).some((r) => { const m = LV_EX[norm(r.name)]; return m && !m[2]; })) };
+  return { t, pct, fams, bw, from, needWeight: !bw && sessions.some((s) => (s.results || []).some((r) => { const m = own(LV_EX, norm(r.name)); return m && !m[2]; })) };
 }
 
 /** Le meilleur niveau jamais atteint (avant v0.9.56, lvl.t était déjà ce meilleur). */

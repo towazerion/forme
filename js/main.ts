@@ -1126,7 +1126,7 @@ export function boot() {
   // défis, liens (social.ts) ; amis en ligne, compte (friends.ts) ; onglet Amis (amis.ts)
   Object.assign(ACTIONS, ACTIONS_CYCLE, ACTIONS_MAMA);
   const CSV_MAX = 20e6, BACKUP_MAX = 100e6;   // historique CSV : 20 Mo ; sauvegarde (photos comprises, une par mois pendant des années) : 100 Mo
-  const ONCE = new Set(['ob-end', 'ob-skip', 'set-done', 'celeb-close', 'finish', 'meal-copy', 'day-copy', 'meal-custom', 'act-add', 'x-pick', 'portion-ok', 'sheet-ok', 'amrap-ok', 'meal-add', 'finish-light']);   // v0.10.109 : finish-light aussi (double toucher)
+  const ONCE = new Set(['ob-end', 'ob-skip', 'set-done', 'celeb-close', 'finish', 'meal-copy', 'day-copy', 'meal-custom', 'act-add', 'x-pick', 'portion-ok', 'sheet-ok', 'amrap-ok', 'meal-add', 'finish-light', 'share-send']);   // v0.10.109 : finish-light aussi (double toucher)
   let lastTap = { key: '', at: 0 };
   document.addEventListener('click', (ev: Ev) => {
     const el = ev.target.closest<HTMLInputElement>('[data-action]');
@@ -1158,24 +1158,35 @@ export function boot() {
     if (t.id === 'act-own-on' && UI.act) { UI.act.own = t.checked ? actKcal(UI.act) : null; refreshActivity(); if (t.checked) $('#act-own')?.select(); return; }
     if (t.dataset.xid) {
       const x = S.templates.flatMap((tp) => tp.exercises).find((e) => e.id === t.dataset.xid);
+      if (!x) return;   // v0.10.161 : exercice retiré entre-temps (synchro)
       const f = t.dataset.xf;
       if (['sets', 'reps', 'rest', 'min', 'max'].includes(f)) {
         x[f] = Math.min({ sets: 20, rest: 900 }[f] ?? 100, Math.max(f === 'rest' ? 0 : 1, parseInt(t.value, 10) || 0));   // v0.10.117 : plafonds (20 séries, 15 min de repos, 100 reps)
         if (f === 'min' && x.max < x.min) x.max = x.min;
         if (f === 'max' && x.min > x.max) x.min = x.max;
+        // v0.10.161 : les reps visées restent dans la fourchette (50 visées pour un max de 12 montait la charge tout de suite)
+        if (['reps', 'min', 'max'].includes(f) && x.min != null && x.max != null) x.reps = Math.min(x.max, Math.max(x.min, x.reps));
       }
-      else if (f === 'w') x.w = Math.min(1000, x.bw ? num(t.value) : Math.max(0, num(t.value) || 0));   // v0.10.117 : charge négative seulement pour l'assistance (poids du corps)
-      else if (f === 'inc') x.inc = Math.max(0.5, num(t.value) || 2.5);
+      // v0.10.161 : assistance bornée à -500 (on pouvait taper -5000)
+      else if (f === 'w') x.w = Math.min(1000, x.bw ? (num(t.value) == null ? null : Math.max(-500, num(t.value))) : Math.max(0, num(t.value) || 0));   // v0.10.117 : charge négative seulement pour l'assistance (poids du corps)
+      // v0.10.161 : palier entre 0,5 et 50 (250 ajoutait 250 kg à la réussite suivante ; 0 devient 0,5)
+      else if (f === 'inc') x.inc = Math.min(50, Math.max(0.5, num(t.value) ?? x.inc ?? 2.5));
       else if (f === 'name') x.name = typedExName(t.value, x.name);
       else if (f === 'note') { const v = t.value.trim(); if (!x.note || v !== tr(x.note)) x.note = v; }   // conseil du catalogue affiché traduit : gardé tel quel s'il n'a pas bougé
       else x[f] = t.value.trim();
       // l'en-tête de la ligne suit, sans redessiner l'écran (le champ suivant garde le focus)
       const head = t.closest?.('.xcard')?.querySelector<HTMLInputElement>('.xhead');
+      // v0.10.161 : les champs chiffrés montrent la valeur retenue (bornée), pas celle tapée
+      for (const k of ['sets', 'reps', 'rest', 'min', 'max', 'inc']) {
+        const inp = document.querySelector?.<HTMLInputElement>(`[data-xid="${x.id}"][data-xf="${k}"]`);
+        if (inp && x[k] != null && num(inp.value) !== x[k]) inp.value = String(x[k]);
+      }
       if (head) { head.querySelector<HTMLInputElement>('b').textContent = tr(x.name); head.querySelector<HTMLInputElement>('.small').textContent = xSummary(x); }
       return save();
     }
     if (t.dataset.tid) {
       const tp = tplById(t.dataset.tid);
+      if (!tp) return;   // v0.10.161 : séance retirée entre-temps
       if (t.dataset.tf === 'name') tp.name = t.value.trim() || 'Séance';
       if (t.dataset.tf === 'rotation') tp.rotation = t.checked;
       return save();
@@ -1188,7 +1199,8 @@ export function boot() {
       p[t.dataset.pf] = v;
       return save();
     }
-    if (t.dataset.remind) { remindCfg()[t.dataset.remind] = t.value; save(); return; }
+    // v0.10.161 : heure de rappel vidée : on remet l'heure gardée dans le champ au lieu d'enregistrer un vide (18:00 en silence)
+    if (t.dataset.remind) { if (t.dataset.remind === 'time' && !/^\d\d:\d\d$/.test(t.value)) { t.value = remindCfg().time; return; } remindCfg()[t.dataset.remind] = t.value; save(); return; }
     if (t.dataset.card) return cardChange(t);   // feuille de partage des cartes (js/cards.ts)
     if (t.dataset.cloud) return accountChange(t);   // compte en ligne (js/friends.ts)
     if (t.dataset.mama) return mamaChange(t);   // grossesse, post-partum (js/mama.ts)

@@ -5185,6 +5185,33 @@ test('sauvegarde (v0.10.160) : sous 360 px (22,49 em), le bouton « Sauver » pa
   if (!/@media \(max-width: 22\.49em\) \{ \.backup-card\.row\.nowrap \{ flex-wrap: wrap; \} \.backup-card > button \{ flex: 1 0 100%; \} \}/.test(css)) throw new Error('règle petit écran de la carte de sauvegarde absente');
 });
 
+test('performance (v0.10.160) : fin de séance et bilan avec 3 ans d\'historique (600 séances) en moins de 300 ms', () => {
+  const keep = JSON.stringify({ sessions: T.S.sessions, templates: T.S.templates, settings: T.S.settings });
+  try {
+    const t0 = T.S.templates.find((t) => !t.cardio && t.exercises?.length);
+    T.S.sessions = Array.from({ length: 600 }, (_, i) => ({ id: 'h' + i, tplId: t0.id, name: t0.name, date: T.addDays(T.dk(), -(600 - i) * 2), duration: 3000, results: t0.exercises.map((x) => ({ name: x.name, sets: 3, reps: 10, w: 20 + i / 10, outcome: 'done', next: 'reps' })) }));
+    T.startSession(t0.id);
+    for (const it of T.S.active.items) Object.assign(it, { outcome: 'done', setsDone: it.sets });
+    const a = Date.now(); T.finishSession(); const ms = Date.now() - a;
+    if (process.env.PERF) console.log('fin de séance, 600 séances :', ms, 'ms');
+    expect([T.S.sessions.length, ms < 300], [601, true]);
+  } finally { const k = JSON.parse(keep); T.S.sessions = k.sessions; T.S.templates = k.templates; T.S.settings = k.settings; T.S.active = null; T.UI.summary = null; }
+});
+
+test('liens et éditeur (v0.10.161) : noms « constructor »/« __proto__ » sans valeur héritée, signe − lu, palier et reps bornés, rappel vidé', () => {
+  for (const n of ['constructor', 'toString', 'valueOf', '__proto__', 'hasOwnProperty']) {
+    const x = T.exerciseSetup(n);
+    if (typeof x.inc !== 'number' || typeof x.w === 'function') throw new Error(`réglages hérités pour « ${n} » : ${JSON.stringify(x)}`);
+    expect([T.memoOf(n), T.exName(n), T.groupOf(n)], ['', n, null], n);
+  }
+  try { T.setLang('en'); expect([T.tr('constructor'), T.tr('toString')], ['constructor', 'toString']); } finally { T.setLang('fr'); }
+  expect([T.num('−5'), T.num('–2,5'), T.num('12')], [-5, -2.5, 12]);
+  const mn = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8'), sh = fs.readFileSync(path.join(root, 'js/share.ts'), 'utf8');
+  for (const [re, what] of [[/x\.reps = Math\.min\(x\.max, Math\.max\(x\.min, x\.reps\)\)/, 'reps visées dans la fourchette'], [/x\.inc = Math\.min\(50, Math\.max\(0\.5,/, 'palier borné'], [/Math\.max\(-500, num\(t\.value\)\)/, 'assistance bornée'],
+    [/t\.dataset\.remind === 'time' && !\/\^\\d\\d:\\d\\d\$\/\.test\(t\.value\)/, 'heure de rappel vidée'], [/'finish-light', 'share-send'\]\)/, 'double toucher sur Partager'], [/share-wait\[data-g=/, 'image de partage qui écrase une autre feuille']])
+    if (!re.test(mn + sh)) throw new Error(what);
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;

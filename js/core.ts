@@ -2,7 +2,7 @@ import { tplReady } from './cardio.ts';
 import { cycleRedFlag, cycleWater } from './cycle.ts';
 import { mamaKcal, pregGain } from './mama.ts';
 import { advisedNutrition, cueOf, profileOf } from './plan.ts';
-import { LOC, getLang, nf, pl, tr } from './i18n.ts';
+import { LOC, getLang, nf, own, pl, tr } from './i18n.ts';
 import { roundTo } from './session.ts';
 import { backupSoon } from './sync.ts';
 import { IC, ic, showSheet, toast } from './ui.ts';
@@ -19,7 +19,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.160';
+export const APP_VERSION = '0.10.161';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -36,7 +36,8 @@ export const uid = () => Date.now().toString(36) + Math.random().toString(36).sl
 export const norm = (s) => String(s || '').trim().toLowerCase();
 /** Pour la recherche : sans accents ni majuscules (« pates » trouve « Pâtes »). */
 export const fold = (s) => norm(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe');
-export const num = (v) => { if (v === '' || v == null) return null; const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n : null; };
+// v0.10.161 : le signe « − » affiché par l'app (et le tiret « – ») recopiés sont lus comme un moins
+export const num = (v) => { if (v === '' || v == null) return null; const n = parseFloat(String(v).replace(',', '.').replace(/[−–]/g, '-')); return Number.isFinite(n) ? n : null; };
 export const round1 = (n) => Math.round(n * 10) / 10;
 /** v0.9.69 · charges : au centième, pour que les paliers de 1,25 kg tombent juste (51,25 et non 51,3). */
 export const round2 = (n) => Math.round(n * 100) / 100;
@@ -225,8 +226,8 @@ export const CATALOG = {
 export const catalogOf = (name) => {
   for (const [g, list] of Object.entries<any>(CATALOG)) { const c = list.find(([n]) => norm(n) === norm(name)); if (c) return { g, name: c[0], min: c[1], reps: c[2], max: c[3], inc: c[4], equip: c[5], pattern: c[6], bw: c[7] === 'bw', lv: lvOf(c) }; }
   // v0.9.71 · exercice perso décrit par sa fiche (muscle, matériel, type)
-  const x = S?.customEx?.[norm(name)];
-  return x && CATALOG[x.g] ? { g: x.g, name: x.name, min: 8, reps: 10, max: 12, inc: x.equip === 'd' ? 2 : 2.5, equip: x.equip, pattern: x.pattern, bw: x.equip === 'w', lv: 2, custom: true } : null;
+  const x = own(S?.customEx, norm(name));
+  return x && own(CATALOG, x.g) ? { g: x.g, name: x.name, min: 8, reps: 10, max: 12, inc: x.equip === 'd' ? 2 : 2.5, equip: x.equip, pattern: x.pattern, bw: x.equip === 'w', lv: 2, custom: true } : null;
 };
 /** v0.9.71 · schéma d'un exercice perso polyarticulaire, selon le muscle choisi. */
 export const CUSTOM_PATTERN = { 'Pectoraux': 'hpush', 'Épaules': 'vpush', 'Dos (tirage vertical)': 'vpull', 'Dos (tirage horizontal)': 'hpull', 'Quadriceps': 'squat', 'Ischios': 'hinge', 'Fessiers': 'hinge', 'Mollets': 'calf', 'Abdos': 'core' };
@@ -485,7 +486,7 @@ export function muscleBadge(group, size = 30) {
   return `<span class="mbadge" style="width:${size}px;height:${size}px;--mc:${muscleColor(group)}" title="${esc(group)}">${bodySvg(m.v, Object.fromEntries(m[m.v].map((z) => [z, 'var(--mc)'])), BADGE_CROP[group])}</span>`;
 }
 
-export const groupOf = (name) => Object.keys(CATALOG).find((g) => CATALOG[g].some(([n]) => norm(n) === norm(name))) || (CATALOG[S?.customEx?.[norm(name)]?.g] ? S.customEx[norm(name)].g : null);
+export const groupOf = (name) => Object.keys(CATALOG).find((g) => CATALOG[g].some(([n]) => norm(n) === norm(name))) || (own(CATALOG, own(S?.customEx, norm(name))?.g) ? S.customEx[norm(name)].g : null);
 
 /* Modèles de séances, pour créer un programme en un geste. */
 export const MODELS = {
@@ -561,7 +562,7 @@ export function saveCustomEx() {
 
 /** Réglages connus pour un exercice (programme actuel, sinon catalogue). */
 export function exerciseSetup(name) {
-  const known = S.templates.flatMap((t) => t.exercises).find((x) => norm(x.name) === norm(name)) || S.library?.[norm(name)];
+  const known = S.templates.flatMap((t) => t.exercises).find((x) => norm(x.name) === norm(name)) || own(S.library, norm(name));
   if (known) return { w: known.w, reps: known.reps, min: known.min, max: known.max, inc: known.inc, fails: known.fails || 0, bw: !!known.bw || !!catalogOf(name)?.bw };
   const c = catalogOf(name);
   return c ? { w: null, min: c.min, reps: c.reps, max: c.max, inc: incU(c.inc || 2.5), fails: 0, bw: c.bw } : { w: null, min: 8, reps: 10, max: 12, inc: incU(2.5), fails: 0 };
@@ -577,7 +578,7 @@ export function stagnation(name) {
   const ss = [...S.sessions].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   const cut = ss.reduce((k, s, i) => (s.back || s.deload || s.recov ? i : k), -1);
   // v0.9.89 : « Alléger et repartir » remet aussi le compteur de cet exercice à zéro (sinon la carte revient à chaque séance)
-  const reset = S.stuckReset?.[norm(name)] || '';
+  const reset = own(S.stuckReset, norm(name)) || '';
   const res = ss.slice(cut + 1).filter((s) => !s.soft && !s.short && s.date > reset).flatMap((s) => s.results.filter((r) => norm(r.name) === norm(name) && r.outcome !== 'skip'));
   if (res.length < 5) return null;
   // assistance (charge négative, ex. tractions assistées) : moins d'assistance = mieux, et plus de reps = mieux aussi
@@ -658,7 +659,7 @@ const RENAMED_N = Object.fromEntries(Object.entries(RENAMED).map(([a, b]) => [no
 /** Nom actuel d'un exercice (un ancien nom est traduit, sans tenir compte des majuscules). */
 /** v0.9.69 · à remettre à zéro quand un exercice en remplace un autre en séance : charge d'avant, cycle, technique… */
 export const SWAP_RESET = { tech: undefined, ss: undefined, prog: undefined, base: undefined, back: undefined, pre: undefined, pz: undefined, prir: undefined, br: undefined, pw: undefined };   // v0.10.108 : pre aussi (sinon l'exercice remplaçant « rattrapait » la charge de l'ancien)
-export const exName = (n) => (typeof n === 'string' && RENAMED_N[norm(n)]) || n;
+export const exName = (n) => (typeof n === 'string' && own(RENAMED_N, norm(n))) || n;
 function renameExercises(d) {
   const fix = (o) => { if (!o) return; if (o.name) o.name = exName(o.name); if (o.orig) o.orig = exName(o.orig); };
   for (const t of d.templates || []) for (const x of t.exercises || []) fix(x);
@@ -997,7 +998,7 @@ export const BARS = {
 };
 /** Type de charge d'un exercice : réglé par l'utilisateur, sinon deviné d'après le nom. */
 export function barOf(name) {
-  const set = S.settings.bars?.[norm(name)];
+  const set = own(S.settings.bars, norm(name));
   if (set) return set;
   const n = fold(name);
   if (/\bez\b/.test(n)) return 'ez';

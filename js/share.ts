@@ -160,12 +160,16 @@ export function yearFacts(y = +dk().slice(0, 4)) {
 }
 export const shareYear = (y) => openCard('year', +y, tr('Bilan de {x}', { x: String(y) }));
 /** Aperçu de l'image, puis « Partager » (feuille de partage du téléphone) ou « Enregistrer ». */
+let shareGen = 0;
 export async function openShareImage(title, make, file, alt, text) {
   $('#sheet-title').textContent = title;
-  $('#sheet-body').innerHTML = `<div class="share-wait">${tr('Préparation de l\'image…')}</div>`;
+  const g = String(++shareGen);
+  $('#sheet-body').innerHTML = `<div class="share-wait" data-g="${g}">${tr('Préparation de l\'image…')}</div>`;
   showSheet();
   let blob = null;
   try { blob = await make(); } catch (e) { blob = null; }
+  // v0.10.161 : feuille fermée ou remplacée (autre partage) pendant la préparation : on ne l'écrase pas
+  if ($('#sheet')?.hidden || !$('#sheet-body')?.querySelector?.(`.share-wait[data-g="${g}"]`)) return;
   if (!blob) { $('#sheet-body').innerHTML = `<p class="empty">${tr('Image impossible à créer sur cet appareil.')}</p>`; return; }
   if (SHARE.url) URL.revokeObjectURL(SHARE.url);
   Object.assign(SHARE, { blob, url: URL.createObjectURL(blob), name: file, text });

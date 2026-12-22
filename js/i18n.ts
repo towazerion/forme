@@ -38,8 +38,10 @@ export const LOC = () => (lang === 'en' ? 'en-US' : 'fr-FR');
 /** Texte traduit ; {nom} est remplacé par vars.nom. */
 /** v0.10.67 · noms enregistrés avec un nombre (on ne peut pas les mettre au dictionnaire) : résumé d'une journée de repas allégée. */
 const dynEN = (fr) => { const m = typeof fr === 'string' && /^Journée \((\d+) aliments\)$/.exec(fr); return m ? `Day (${m[1]} foods)` : null; };
+/** v0.10.161 · valeur propre d'un dictionnaire : un nom venu d'un lien (« constructor », « toString », « __proto__ ») ne doit pas trouver ce qu'Object hérite. */
+export const own = (o, k) => (o && typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined);
 export function tr(fr: string, vars?: Record<string, unknown>) {
-  let s = (lang === 'en' && ((EN as Record<string, string>)[fr] || dynEN(fr))) || fr;
+  let s = (lang === 'en' && (own(EN, fr) || dynEN(fr))) || fr;
   if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
   // v0.10.54 · « 77 % » ne se coupe jamais en fin de ligne : espace insécable entre le nombre et %
   if (typeof s !== 'string') return s;

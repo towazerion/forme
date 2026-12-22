@@ -1,4 +1,4 @@
-import { nf, tr } from './i18n.ts';
+import { nf, own, tr } from './i18n.ts';
 import { sumPhotoHTML } from './amis.ts';
 import { cardioGroups, cardioSummaryView, cardioView, isCardio, startCardio } from './cardio.ts';
 import { careAdjust, careHint, careNote, careZones, recovLeft } from './care.ts';
@@ -224,7 +224,7 @@ export function sideGap(name, sessions = S.sessions) {
 }
 
 /* v0.9.39 · réglages de machine (pour tous) et lest ou assistance (mode avancé) */
-export const memoOf = (name) => S.exMemo?.[norm(name)] || '';
+export const memoOf = (name) => own(S.exMemo, norm(name)) || '';
 /** Charge lisible : « 60 kg », ou pour un exercice au poids du corps « +10 kg » (lest) et « −20 kg » (assistance). */
 export const loadTxt = (w, bw = false) => (w == null || (bw && !w) ? '' : bw ? `${w > 0 ? '+' : '−'}${kg(Math.abs(w))} ${U()}` : `${kg(w)} ${U()}`);
 export function openMemo(name) {
