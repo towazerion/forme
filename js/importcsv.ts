@@ -48,13 +48,37 @@ const num = (v) => {
 /** v0.10.121 · « 6:30 PM » → 18 h 30 (exports en anglais américain). */
 const h24 = (h, ap) => { let x = +(h || 12); if (/p/i.test(ap || '') && x < 12) x += 12; if (/a/i.test(ap || '') && x === 12) x = 0; return x; };
 const MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
-/** « 2023-01-15 10:30:00 », « 2023-01-15T10:30 », « 15 Jan 2023, 10:30 » → Date locale (ou null). */
-export function parseWhen(v): Date | null {
+/** v0.10.134 · mois en anglais ou en français, abrégés ou non (« Jan », « janv. », « février », « août »…). */
+const monthOf = (w: string) => {
+  const k = w.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f.]/g, '');
+  if (/^juil/.test(k)) return 7;
+  if (/^juin/.test(k)) return 6;
+  if (/^fev/.test(k)) return 2;
+  if (/^avr/.test(k)) return 4;
+  if (/^mai$/.test(k)) return 5;
+  if (/^aou/.test(k)) return 8;
+  return MON[k.slice(0, 3)] || 0;
+};
+/** Ordre jour/mois des dates « 05/03/2026 » d'un fichier : un nombre > 12 tranche ; sinon jour d'abord, sauf téléphone réglé en anglais américain. */
+export function dateOrder(values: string[]): 'dmy' | 'mdy' {
+  let d = false, m = false;
+  for (const v of values) { const x = String(v || '').trim().match(/^(\d{1,2})[/.-](\d{1,2})[/.-]\d{2,4}/); if (x) { if (+x[1] > 12) d = true; if (+x[2] > 12) m = true; } }
+  if (d !== m) return d ? 'dmy' : 'mdy';
+  return /^en-us/i.test(globalThis.navigator?.language || '') ? 'mdy' : 'dmy';
+}
+/** « 2023-01-15 10:30:00 », « 2023-01-15T10:30 », « 15 Jan 2023, 10:30 », « 15 janv. 2023 10:30 », « 15/01/2023 10:30 » → Date locale (ou null). */
+export function parseWhen(v, order: 'dmy' | 'mdy' = 'dmy'): Date | null {
   const s = String(v || '').trim();
   let m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AaPp][Mm])?)?/);
   if (m) return new Date(+m[1], +m[2] - 1, +m[3], h24(m[4], m[7]), +(m[5] || 0), +(m[6] || 0));
-  m = s.match(/^(\d{1,2}) ([A-Za-z]{3})[a-z]* (\d{4}),? ?(\d{1,2})?:?(\d{2})?\s*([AaPp][Mm])?/);
-  if (m && MON[m[2].toLowerCase()]) return new Date(+m[3], MON[m[2].toLowerCase()] - 1, +m[1], h24(m[4], m[6]), +(m[5] || 0));
+  m = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})(?![\d])(?:[ T,]+(\d{1,2})[:h](\d{2})(?::(\d{2}))?\s*([AaPp][Mm])?)?/);   // v0.10.134
+  if (m) {
+    const day = order === 'mdy' ? +m[2] : +m[1], mon = order === 'mdy' ? +m[1] : +m[2], y = m[3].length === 2 ? 2000 + +m[3] : +m[3];
+    const d = new Date(y, mon - 1, day, h24(m[4], m[7]), +(m[5] || 0), +(m[6] || 0));
+    return mon >= 1 && mon <= 12 && d.getDate() === day ? d : null;
+  }
+  m = s.match(/^(\d{1,2}) ([^\d\s,]+) (\d{4}),? ?(?:à )?(\d{1,2})?[:h]?(\d{2})?\s*([AaPp][Mm])?/);
+  if (m && monthOf(m[2])) return new Date(+m[3], monthOf(m[2]) - 1, +m[1], h24(m[4], m[6]), +(m[5] || 0));
   const d = new Date(s);
   return isNaN(+d) ? null : d;
 }
@@ -117,13 +141,13 @@ export function readExport(text: string): Parsed | null {
   const H = rows[0].map((h) => h.trim().toLowerCase()), col = (n) => H.indexOf(n);
   const out: Row[] = []; let warm = 0, cardio = 0;
   if (col('exercise_title') >= 0 && col('start_time') >= 0) {   // Hevy
-    const lbs = col('weight_lbs') >= 0, wc = lbs ? col('weight_lbs') : col('weight_kg');
+    const ord = dateOrder(rows.slice(1).map((r) => r[col('start_time')])), lbs = col('weight_lbs') >= 0, wc = lbs ? col('weight_lbs') : col('weight_kg');
     for (const r of rows.slice(1)) {
-      const when = parseWhen(r[col('start_time')]); if (!when) continue;
+      const when = parseWhen(r[col('start_time')], ord); if (!when) continue;
       if (/warm/i.test(r[col('set_type')] || '')) { warm++; continue; }
       const reps = num(r[col('reps')]) || timedReps(r[col('exercise_title')], r[col('duration_seconds')], r[col('distance_km')] ?? r[col('distance_miles')]);
       if (!reps) { cardio++; continue; }
-      const end = parseWhen(r[col('end_time')]);
+      const end = parseWhen(r[col('end_time')], ord);
       out.push({ key: `${r[col('title')]}|${r[col('start_time')]}`, title: r[col('title')] || 'Séance', when, dur: end ? Math.max(0, Math.round((+end - +when) / 1000)) : 0,
         ex: (r[col('exercise_title')] || '').trim(), w: num(r[wc]), reps });
     }
@@ -131,11 +155,11 @@ export function readExport(text: string): Parsed | null {
   }
   if (col('exercise name') >= 0 && col('date') >= 0) {   // Strong
     // v0.10.121 : les exports récents écrivent l'unité dans l'en-tête (« Weight (kg) », « Weight (lbs) », « Duration (sec) »)
-    const pre = (n) => H.findIndex((h) => h === n || h.startsWith(n + ' (')), wi = pre('weight'), di = pre('duration'), ui = col('weight unit');
+    const ord = dateOrder(rows.slice(1).map((r) => r[col('date')])), pre = (n) => H.findIndex((h) => h === n || h.startsWith(n + ' (')), wi = pre('weight'), di = pre('duration'), ui = col('weight unit');
     const hu = (H[wi] || '').match(/\((kgs?|lbs?)\)/)?.[1], fu = ui >= 0 ? (rows.slice(1).map((r) => (r[ui] || '').trim().toLowerCase()).find(Boolean) || '') : '';
     const su: 'kg' | 'lb' | null = hu ? (hu.startsWith('lb') ? 'lb' : 'kg') : /^lb/.test(fu) ? 'lb' : /^kg/.test(fu) ? 'kg' : null;
     for (const r of rows.slice(1)) {
-      const when = parseWhen(r[col('date')]); if (!when) continue;
+      const when = parseWhen(r[col('date')], ord); if (!when) continue;
       if (/^w/i.test((r[col('set order')] || '').trim())) { warm++; continue; }
       const reps = num(r[col('reps')]) || timedReps(r[col('exercise name')], r[pre('seconds')], r[pre('distance')]);
       if (!reps) { cardio++; continue; }

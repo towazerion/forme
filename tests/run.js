@@ -4828,6 +4828,18 @@ test('import (v0.10.133) : planche et gainage notés en durée gardés en second
   expect([pl.sets, pl.reps, pl.bw, pl.log.map((l) => l.reps)], [2, 75, true, [60, 75]]);
 });
 
+test('import (v0.10.134) : dates « 15/01/2026 », « 01/15/2026 », « 15.01.26 », mois en français ; l\'ordre jour/mois se déduit du fichier', () => {
+  const f = (d) => (d ? `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()} ${d.getHours()}:${d.getMinutes()}` : null);
+  expect([f(T.parseWhen('15/01/2026 10:30')), f(T.parseWhen('01/15/2026 6:05 PM', 'mdy')), f(T.parseWhen('15.01.26 08h45')), f(T.parseWhen('31/02/2026')), f(T.parseWhen('13/13/2026'))],
+    ['2026-1-15 10:30', '2026-1-15 18:5', '2026-1-15 8:45', null, null]);
+  expect([f(T.parseWhen('15 janv. 2026, 10:00')), f(T.parseWhen('3 février 2026 à 7:15')), f(T.parseWhen('12 août 2026')), f(T.parseWhen('1 juil. 2026')), f(T.parseWhen('1 juin 2026')), f(T.parseWhen('15 Jan 2026, 6:30 PM'))],
+    ['2026-1-15 10:0', '2026-2-3 7:15', '2026-8-12 12:0', '2026-7-1 12:0', '2026-6-1 12:0', '2026-1-15 18:30']);
+  expect([T.dateOrder(['05/03/2026', '20/03/2026']), T.dateOrder(['03/05/2026', '03/20/2026']), T.dateOrder(['05/03/2026'])], ['dmy', 'mdy', 'dmy']);
+  // un fichier Strong aux dates américaines : 03/05 = 5 mars, compris grâce à la ligne du 20
+  const P = T.readExport('Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps\n03/05/2026 10:00,A,1h,Squat (Barbell),1,100,5\n03/20/2026 10:00,B,1h,Squat (Barbell),1,100,5\n');
+  expect(P.rows.map((r) => f(r.when)), ['2026-3-5 10:0', '2026-3-20 10:0']);
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;
