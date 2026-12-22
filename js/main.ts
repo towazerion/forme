@@ -650,7 +650,9 @@ export const ACTIONS = {
   'session-del': (el) => {
     const s = S.sessions.find((x) => x.id === el.dataset.id); if (!s) return;
     if (!confirm(tr('Supprimer la séance « {x} » du {d} ? Elle sort de l\'historique et de la série. Les charges déjà ajustées pour la prochaine fois ne changent pas.', { x: tr(s.name), d: fmtDate(s.date, { day: 'numeric', month: 'long' }) }))) return;
+    // v0.10.154 : le résumé et les scores envoyés aux amis suivent tout de suite (avant : à la synchro suivante)
     S.sessions = S.sessions.filter((x) => x !== s); save(); closeSheet(); render(); toast(tr('Séance supprimée'));
+    if (cloudUser()) { cloudPushSummary(); cloudPushScores(); }
   },
   'set-w': (el) => {
     const it = curItem(el);

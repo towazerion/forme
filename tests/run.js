@@ -5066,6 +5066,11 @@ test('présentation (v0.10.153) : poids hors limites, message propre', () => {
   expect(/toast\(typed \? tr\('Poids entre \{a\} et \{b\} \{u\}'/.test(m), true);
 });
 
+test('historique (v0.10.154) : identifiants échappés, résumé des amis mis à jour après suppression', () => {
+  const src = fs.readFileSync(path.join(root, 'js/progress.ts'), 'utf8'), m = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8');
+  expect([/data-id="\$\{s\.id\}"/.test(src), (src.match(/data-id="\$\{esc\(s\.id\)\}"/g) || []).length, /toast\(tr\('Séance supprimée'\)\);\n    if \(cloudUser\(\)\) \{ cloudPushSummary\(\); cloudPushScores\(\); \}/.test(m)], [false, 5, true]);
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;
