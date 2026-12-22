@@ -8,11 +8,13 @@ export let RECIPES: Recipe[] = [];
 export let FICHES: Fiche[] = [];
 export let HOWTO_SETUP: Record<string, string> = {};
 /** Nombre de fiches, écrit ici pour l'afficher sans attendre (un test le vérifie). */
+/** Vocabulaire du repas écrit en une phrase (js/mealwords.ts). */
+export let WORDS: Pick<typeof import('./mealwords.ts'), 'MORE_FOODS' | 'USUAL' | 'USUAL_EN' | 'PIECE' | 'SLICE' | 'CUP'> = { MORE_FOODS: [], USUAL: {}, USUAL_EN: {}, PIECE: {}, SLICE: {}, CUP: {} };
 export const FICHES_N = 20;
 export let contentOk = false;
 let P: Promise<void> | null = null;
 export function loadContent(): Promise<void> {
-  return (P ||= import('./contentdata.ts').then((m) => { RECIPES = m.RECIPES; FICHES = m.FICHES; HOWTO_SETUP = m.HOWTO_SETUP; contentOk = true; }).catch((e) => { P = null; throw e; }));
+  return (P ||= import('./contentdata.ts').then((m) => { RECIPES = m.RECIPES; FICHES = m.FICHES; HOWTO_SETUP = m.HOWTO_SETUP; WORDS = m; contentOk = true; }).catch((e) => { P = null; throw e; }));
 }
 /** Lance fn tout de suite si le contenu est là, sinon dès qu'il arrive. */
 export function withContent(fn: () => void) {

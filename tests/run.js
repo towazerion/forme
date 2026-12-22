@@ -6265,18 +6265,38 @@ test('repas écrit en une phrase (v0.10.223) : quantités, unités, pluriels, fr
   expect(read('deux œufs avec 2 tranches de pain complet'), ['Œuf entier 110', 'Pain complet 80']);
   expect(read('1,5 l de lait'), ['Lait demi-écrémé 1500']); expect(read('½ avocat + 1 c. à soupe d’huile d’olive'), ['Avocat 75', "Huile d'olive 13"]);
   expect(read('riz 200g'), ['Riz blanc cuit 200']); expect(read('café et croissant'), ['Café noir 150', 'Croissant 60']); expect(read('dattes, noix'), ['Dattes 30', 'Noix 30']);
-  for (const q of ['poulet', 'poulet riz', 'steak haché 5 %', 'omelette 3 œufs', 'pain au chocolat', '', '12', '300 g de xyzabc', 'a, b', '99999999 g de riz'.slice(0, 0)]) expect(read(q), [], q);
+  for (const q of ['poulet', 'poulet riz', 'steak haché 5 %', 'pain au chocolat', 'pizza', 'yaourt grec', '', '12', '300 g de xyzabc', 'a, b', '99999999 g de riz'.slice(0, 0)]) expect(read(q), [], q);
   expect(read('200 g de riz, xyzabc'), ['Riz blanc cuit 200', '?xyzabc']);
   const p = T.pickOf(T.parseMeal('200 g de riz')[0]); expect([p.kcal, p.p > 4], [310, true]);
   // une ligne touchée essaie l'aliment suivant ; ajout au jour affiché, au gramme
   T.S.meals = {}; T.UI.mealSlot = 'Dîner'; T.UI.foodDay = null; let h = T.mealListHTML('200 g de riz, 2 œufs'); expect([/mt-add/.test(h), T.UI.mt.list.length], [true, 2]);
-  const first = T.UI.mt.list[0].name; T.ACTIONS_MT['mt-alt']({ dataset: { i: '0' } }); T.mealListHTML('200 g de riz, 2 œufs'); expect(T.UI.mt.list[0].name !== first, true);
+  const first = T.UI.mt.list[0].name; T.ACTIONS_MT['mt-alt']({ dataset: { i: '0', w: 'riz' } }); T.mealListHTML('200 g de riz, 2 œufs, 1 kiwi'); expect([T.UI.mt.list[0].name !== first, T.UI.mt.list.length], [true, 3], 'le choix tient quand on continue à taper');
   T.mealListHTML('200 g de poulet, 1 pomme'); T.ACTIONS_MT['mt-add']({ dataset: {} });
   expect(T.S.meals[T.dk()].map((m) => [m.name, m.g, m.kcal, m.slot]), [['Blanc de poulet cuit', 200, 282, 'Dîner'], ['Pomme', 150, 81, 'Dîner']]); expect(T.UI.mt, null);
   expect([/Assiette poulet-riz/.test(T.mealListHTML('poulet riz')), /rc-view/.test(T.mealListHTML('poulet riz')), T.UI.mt], [true, true, null]);
   T.setLang('en'); try { expect(read('6 oz salmon and 2 slices of bread'), ['Saumon cuit 170', 'Pain complet 80']); } finally { T.setLang('fr'); }
   // textes bizarres : jamais d'erreur
   for (const q of ['((((', '1/0 pomme', '½', ',,,,', '5 g', 'de de de', "d'", 'constructor, 2 toString', '1 '.repeat(200), 'é'.repeat(500)]) T.mealListHTML(q);
+});
+
+test('repas en une phrase (v0.10.225) : mot à mot, petites pièces, dictée, régime, inconnus', () => {
+  const read = (q) => T.parseMeal(q).map((it) => { const p = T.pickOf(it); return p ? `${p.name} ${p.g}` : `?${it.said}`; });
+  for (const [q, r] of Object.entries({
+    '500 g de moules': ['Moules cuites 500'], '25 cl de rosé': ['Vin rosé 250'], '150 g de cerises': ['Cerises 150'], '100 g de radis': ['Radis 100'], '50 g de chips': ['Chips 50'],
+    '10 amandes': ['Amandes 12'], '8 sushis': ['Sushis 240'], '1/2 baguette': ['Baguette 125'], '2 petits beurre': ['Petit-beurre 16'], '100 g de lait': ['Lait demi-écrémé 100'],
+    'poulet 200g riz 150g brocoli 100g': ['Blanc de poulet cuit 200', 'Riz blanc cuit 150', 'Brocoli 100'], 'deux cent cinquante grammes de pâtes': ['Pâtes cuites 250'],
+    'trois œufs une tranche de jambon et un yaourt': ['Œuf entier 165', 'Jambon blanc 40', 'Yaourt nature 125'], "ce midi j'ai pris un steak avec des frites": ['Steak haché 5 % cuit 125', 'Frites 150'],
+    'pâtes, 200 g': ['Pâtes cuites 200'], 'une entrecôte de 250 g': ['Entrecôte 250'], 'une assiette de pâtes au beurre': ['Pâtes cuites 250', 'Beurre 10'], '1 verre de vin rouge': ['Vin rouge 125'], '150 g de poulet cru': ['Blanc de poulet cru 150'],
+  })) expect(read(q), r, q);
+  expect(read('steak haché 5 %, cuit'), []); expect(read('Poulet, filet, sans peau, cuit').length < 3, true);
+  // un croissant après en avoir noté trois ; glucides inconnus jamais écrits comme 0
+  T.S.meals = { [T.dk()]: [{ id: 'a', name: 'Croissant', g: 180, u: 'g', kcal: 742, p: 13, slot: 'Dîner' }] }; const p = T.pickOf(T.parseMeal('1 croissant')[0]); expect([p.g, p.kcal, 'c' in p], [60, 247, false]);
+  // recettes de la recherche : régime respecté, les miennes toujours là
+  T.S.settings.diet = 'vegan'; T.S.recipes = [{ id: 'mine1', name: 'Poulet de mamie', n: 1, ing: [], steps: [] }]; const h = T.mealListHTML('poulet');
+  expect([/mine1/.test(h), T.RECIPES.filter((r) => h.includes(`data-id="${r.id}"`)).every((r) => T.recFits(r.tags))], [true, true]);
+  // tous les mots mènent à un aliment qui existe
+  const N = new Set([...T.BASE, ...T.WORDS.MORE_FOODS].map((b) => b[0])); expect([...Object.values(T.WORDS.USUAL), ...Object.values(T.WORDS.USUAL_EN), ...Object.keys(T.WORDS.PIECE)].filter((n) => !N.has(n)), []);
+  for (const f of T.WORDS.MORE_FOODS) if (Math.abs(f[2] * 4 + f[3] * 4 + f[4] * 9 - f[1]) > Math.max(25, f[1] * 0.25) && !/vin|whisky|vodka|rhum|pastis|champagne|cocktail/i.test(f[0])) throw new Error(`${f[0]} : calories et nutriments ne vont pas ensemble`);
 });
 
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même

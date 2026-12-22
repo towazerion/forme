@@ -1,7 +1,7 @@
 import { tr } from './i18n.ts';
 import { S, catalogOf, esc } from './core.ts';
 import { ageNow } from './plan.ts';
-import { HOWTO_SETUP } from './content.ts';
+import { HOWTO_SETUP, contentOk, loadContent } from './content.ts';
 import { LIB, MORE_ERRORS } from './library.ts';
 import { ic } from './ui.ts';
 /* Forme · howto.ts : « Bien faire » chaque exercice (v0.10.11).
@@ -194,6 +194,7 @@ const PAIN = 'Une douleur vive, ou dans une articulation, n\'est pas la brûlure
 export function howtoOf(name) {
   const c = catalogOf(name), kind = howtoKind(name);
   if (!c || !kind) return null;
+  if (!contentOk) loadContent().catch(() => {});   // chargement manqué à l'ouverture : on réessaie
   const key = c.name || name;
   const errors = [...(HOWTO_ERRORS[kind] || MORE_ERRORS[kind] || [])];
   if (/^mollets assis/i.test(key)) errors.splice(errors.findIndex((x) => /^Plier les genoux/.test(x)), 1, 'Pieds trop avancés : garde les talons sous les genoux.');   // v0.10.221 : assis, les genoux sont pliés

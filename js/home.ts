@@ -6,9 +6,9 @@ import { cloudState, cloudUser } from './cloud.ts';
 import { $, BU, S, U, UI, addDays, bwN, daysBetween, dk, esc, fday, fmtDate, fold, foodStatus, fromKey, groupOf, kcalGoalOf, kcalToday, kg, mealsOf, muscleBadge, nextTemplate, norm, nutritionAdvice, round1, weekStart, weightStatus, weightTxt } from './core.ts';
 import { cycleCard, cycleLead, cycleOn, cycleRough, cycleStrip } from './cycle.ts';
 import { BASE, EN_FOOD_WORDS } from './foods.ts';
-import { RECIPES, contentOk } from './content.ts';
+import { RECIPES } from './content.ts';
 import { mealTextHTML } from './mealtext.ts';
-import { forme, mineRecs, recRow } from './recipes.ts';
+import { forme, mineRecs, recFits, recRow } from './recipes.ts';
 import { onlineHomeInvite, onlineHomeLine } from './friends.ts';
 import { levelChip } from './level.ts';
 import { mamaOn, mamaRestHero, mamaSoft, mamaWeightCard, pregInfo } from './mama.ts';
@@ -270,7 +270,7 @@ export function mealListHTML(q = '') {
   const y = f ? [] : mealsOf(addDays(fday(), -1)).filter((m) => m.slot === slot);
   const copy = y.length ? `<button class="copy-meal" data-action="meal-copy" data-s="${slot}">${ic('history')}<span class="grow"><b>${tr(fday() === dk() ? 'Comme hier' : 'Comme la veille')}</b><br><span class="small muted">${esc(y.map((m) => tr(m.name)).join(' + '))} · ${y.reduce((s, m) => s + m.kcal, 0)} kcal</span></span>${ic('plus')}</button>` : '';
   // v0.10.223 : un repas écrit en une phrase (js/mealtext.ts) ; les recettes qui portent ces mots
-  const text = f ? mealTextHTML(q) : '', recs = f.length > 2 && contentOk ? [...mineRecs(), ...RECIPES.map(forme)].filter((r) => match(r.name)).slice(0, 5) : [];
+  const text = f ? mealTextHTML(q) : '', recs = f.length > 2 ? [...mineRecs(), ...RECIPES.map(forme)].filter((r) => match(r.name) && (r.mine || recFits(r.tags))).slice(0, 5) : [];
   const out = copy + text + [
     rec.length ? `<div class="section-label">${tr('Tes repas')}</div>${rec.map((m) => row(fromMeal(m))).join('')}` : '',
     fit.length ? `<div class="section-label">${tr('Pour {x}', { x: lower })}</div>${fit.map(row).join('')}` : '',

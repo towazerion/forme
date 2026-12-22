@@ -63,7 +63,7 @@ export interface UiState {
   openX?: any;
   otherBackup?: any;
   pTab?: any;
-  mt?: { key: string; q: string; alt: Record<number, number>; list: any[] } | null;   // repas écrit en une phrase (v0.10.223)
+  mt?: { q: string; alt: Record<string, number>; list: any[] } | null;   // repas écrit en une phrase (v0.10.223)
   recap?: 'week' | 'month';   // bilan de Progrès › Activité (v0.9.58)
   pastCh?: any;
   pendingLink?: any;
