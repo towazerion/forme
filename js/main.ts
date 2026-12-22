@@ -7,7 +7,7 @@ import { ACTIONS_CARE } from './care.ts';
 import { CLOUD, CloudError, cloudMsg, cloudOn, cloudPushScores, cloudPushSummary, cloudState, cloudUser, resetOnline } from './cloud.ts';
 import { ACTIONS_CLUBS } from './clubs.ts';
 import { $, actsOf, addDays, APP_VERSION, avg7, beforeAt, BU, bwk, bwN, bwv, capacityOf, CATALOG, convertLoads, daysBetween, defaults, distK, dk, DU, E, equipPickHTML, esc, exerciseSetup, exListHTML, fday, fmtDate, foodStatus, forgetLocal, gear, groupOf, haveToggle, hydrate, keepBefore, KEY, kg, LEN, mealsOf, MODELS, muscleBadge, newExercise, nextTemplate, norm, num, nutritionAdvice, openCustomEx, openExPicker, openGear, openPlates, placeDefaults, placeOf, PLATES, PLATES_LB, platesList, RESTORED, round1, round2, S, save, saveCustomEx, setKcal, setPerWeek, setS, smooth, SWAP_RESET, tplById, U, UI, uid, variantOf, weightStatus } from './core.ts';
-import { ACTIONS_CYCLE, CY, cyPeriods, cyc } from './cycle.ts';
+import { ACTIONS_CYCLE, CY, cyPeriods, cyc, periodStart } from './cycle.ts';
 import { errorsBoot, logAppError } from './errors.ts';
 import { ACTIONS_FEEDLIFE, findPost, refreshPost, setPostPhoto } from './feedlife.ts';
 import { ACTIONS_FEEL } from './feel.ts';
@@ -15,7 +15,7 @@ import { ACTIONS_FRIENDS, accountChange, gateNeeded, onlineBoot, renderGate } fr
 import { ambient, mountLumi } from './fx.ts';
 import { SLOTS, lumi, mealListHTML, slotNow } from './home.ts';
 import { keepOldRank, levelKeep, oldRankBadge, onlineLevel } from './level.ts';
-import { ACTIONS_MAMA, mamaChange, mamaEnter, postOf, pregOf } from './mama.ts';
+import { ACTIONS_MAMA, mamaChange, mamaEnter, mamaFresh, mamaSetDate, postOf, pregOf } from './mama.ts';
 import { actKcal, addMeal, addMeals, lookupBarcode, openActivity, openCustomMeal, openMealSheet, openPortion, openScanner, openSlot, openSnacks, portionGrams, refreshActivity, refreshPortion, saveActivity, typePortionGrams } from './nutrition.ts';
 import { ACTIONS_PERIOD } from './period.ts';
 import { DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, applyPlan, buildProgram, cueOf, kcalWhy, nutritionFor, profileOf, recompChoiceHTML, setBands, setEquip, suggestWeight, tplMinutes, weightGoalFor } from './plan.ts';
@@ -239,13 +239,20 @@ export function obFinish(apply) {
   if (apply) applyPlan(obProfile(d), d.weight, d.goalKg, d.months, { keepProgram: false });
   if (d.sex === 'f' && d.cycle) {   // cycle menstruel : réglé à la présentation (js/cycle.ts)
     const c = cyc(); c.asked = true; c.on = d.cycle !== 'off';
+    if (c.on && (d.cycle === 'preg' || d.cycle === 'post')) mamaFresh(d.cycle);   // v0.10.158 : rien de la grossesse d'avant
     if (c.on) c.mode = d.cycle;
     if (c.on && d.cycle === 'natural') { c.plen = d.plen || CY.plen; c.len = d.len || CY.len; }
-    if (c.on && d.cycle === 'preg' && /^\d{4}-\d{2}-\d{2}$/.test(d.due || '')) pregOf().due = d.due;
-    if (c.on && d.cycle === 'post' && /^\d{4}-\d{2}-\d{2}$/.test(d.birth || '')) postOf().birth = d.birth;
+    if (c.on && d.cycle === 'preg' && /^\d{4}-\d{2}-\d{2}$/.test(d.due || '')) mamaSetDate(pregOf(), 'due', d.due);
+    if (c.on && d.cycle === 'post' && /^\d{4}-\d{2}-\d{2}$/.test(d.birth || '')) mamaSetDate(postOf(), 'birth', d.birth);
     if (c.on) mamaEnter(d.cycle);
+    // v0.10.158 : par periodStart (présentation refaite : pas de doublon à un jour près, les règles encore ouvertes sont closes) ; sans flux ajouté au journal
     if (c.on && /^\d{4}-\d{2}-\d{2}$/.test(d.lastPeriod || '') && d.lastPeriod <= dk() && !c.periods.some((p) => p.s === d.lastPeriod)) {
-      c.periods.push({ s: d.lastPeriod, e: daysBetween(d.lastPeriod, dk()) >= (c.plen || CY.plen) ? addDays(d.lastPeriod, (c.plen || CY.plen) - 1) : null });
+      const hadLog = !!c.log[d.lastPeriod];
+      if (periodStart(d.lastPeriod)) {
+        if (!hadLog) delete cyc().log[d.lastPeriod];
+        const p = cyc().periods.find((x) => x.s === d.lastPeriod);
+        if (p && daysBetween(d.lastPeriod, dk()) >= (c.plen || CY.plen)) p.e = addDays(d.lastPeriod, (c.plen || CY.plen) - 1);
+      }
     }
   }
   const first = !S.onboarded;

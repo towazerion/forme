@@ -2,7 +2,7 @@ import { pl, tr } from './i18n.ts';
 import { cloudUser } from './cloud.ts';
 import { $, addDays, daysBetween, dec, dk, esc, fmtDate, fromKey, round1, S, save, smooth, UI } from './core.ts';
 import { go } from './main.ts';
-import { MAMA_DANGER, POST_SYM, PREG_SYM, mamaCard, mamaEnter, mamaFoodTips, mamaOn, mamaRough, mamaSettingsHTML, mamaSyms, mamaTip, openMama, openMamaLearn } from './mama.ts';
+import { MAMA_DANGER, POST_SYM, PREG_SYM, mamaCard, mamaEnter, mamaFresh, mamaFoodTips, mamaOn, mamaRough, mamaSettingsHTML, mamaSyms, mamaTip, openMama, openMamaLearn } from './mama.ts';
 import { GOALS, profileOf } from './plan.ts';
 import { render } from './render.ts';
 import { startSession } from './session.ts';
@@ -644,14 +644,15 @@ export const ACTIONS_CYCLE = {
     const d = UI.cyDraft;
     cycleLog(d.k, { flow: d.flow, sym: d.sym, en: d.en });
     // saignements notés sans règles en cours : on propose de noter le début
+    // v0.10.158 : pas pendant des règles encore ouvertes (moins de 10 jours, la borne de cycleDay) : elles étaient coupées en deux
     const P = cyPeriods(), last = P[P.length - 1];
-    if (d.flow >= 2 && cycleTracks() && (!last || daysBetween(last.end, d.k) > 3) && cyc().mode === 'natural' && d.k === dk() && confirm(tr('Ce sont tes règles ? Noter leur début aujourd\'hui'))) periodStart(d.k);
+    if (d.flow >= 2 && cycleTracks() && (!last || daysBetween(last.end, d.k) > 3) && !(last?.open && daysBetween(last.s, d.k) < 10) && cyc().mode === 'natural' && d.k === dk() && confirm(tr('Ce sont tes règles ? Noter leur début aujourd\'hui'))) periodStart(d.k);
     closeSheet(); render();
     toast(cycleRough(d.k) ? tr('Noté. Une version douce de ta séance t\'attend') : tr('Ressenti noté'));
   },
   'cycle-open': () => (mamaOn() ? openMama() : openCycle()),
   'cycle-learn': () => (mamaOn() ? openMamaLearn() : openLearn()),
-  'cycle-mode': (el) => { cyc().mode = el.dataset.v; mamaEnter(el.dataset.v); save(); render(); },
+  'cycle-mode': (el) => { mamaFresh(el.dataset.v); cyc().mode = el.dataset.v; mamaEnter(el.dataset.v); save(); render(); },
   'cycle-wipe': () => {
     if (!confirm(tr('Effacer toutes les données du cycle (règles, ressentis) ? Action irréversible.'))) return;
     S.cycle = { on: false }; save(); render(); toast(tr('Données du cycle effacées'));

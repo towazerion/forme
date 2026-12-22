@@ -433,7 +433,8 @@ export function mamaChange(el) {
   const k = el.dataset.mama, P = cyc().mode === 'preg' ? pregOf() : postOf();
   if (el.type === 'checkbox') P[k] = el.checked;
   else if (k === 'w0') { const v = parseFloat(String(el.value).replace(',', '.')); if (v >= 30 && v <= 250) P.w0 = round1(v); else delete P.w0; }
-  else if (el.value) P[k] = el.value; else delete P[k];
+  else if (el.value) { if (k === 'due' || k === 'birth') mamaSetDate(P, k, el.value); else P[k] = el.value; }
+  else delete P[k];
   save(); render();
 }
 /** Passage en mode grossesse ou post-partum : on note le poids actuel comme poids d'avant, s'il manque. */
@@ -445,14 +446,22 @@ export function mamaEnter(mode) {
 }
 
 /** Passer en grossesse ou en post-partum depuis l'accueil ou la fiche « Mon cycle », puis demander la date. */
+/** v0.10.113 · nouvelle grossesse ou nouveau bébé : rien de la précédente ne reste (terme dépassé, feu vert, césarienne,
+    1re séance à 70 % déjà faite, poids d'avant). v0.10.158 : aussi depuis Réglages › Cycle (avant, seul l'accueil le faisait). */
+export function mamaFresh(mode, born = false) {
+  const c = cyc();
+  if (c.mode === mode) return;
+  if (mode === 'preg' && c.preg?.due && c.preg.due < dk()) c.preg = {};
+  if (mode === 'post' && c.post?.birth && (born || daysBetween(c.post.birth, dk()) > 280)) c.post = {};
+}
+/** v0.10.158 · terme ou date de naissance : une date d'une autre grossesse (plus de 280 jours d'écart) repart de zéro, comme un nouveau bébé. */
+export function mamaSetDate(P, k, v) {
+  if (P[k] && /^\d{4}-\d{2}-\d{2}$/.test(String(P[k])) && /^\d{4}-\d{2}-\d{2}$/.test(v) && Math.abs(daysBetween(P[k], v)) > 280) for (const x of Object.keys(P)) delete P[x];
+  P[k] = v;
+}
 export function mamaSwitch(mode, { born = false } = {}) {
   const c = cyc();
-  // v0.10.113 · nouvelle grossesse ou nouveau bébé : rien de la précédente ne reste (terme dépassé, feu vert, césarienne,
-  // 1re séance à 70 % déjà faite, poids d'avant)
-  if (c.mode !== mode) {
-    if (mode === 'preg' && c.preg?.due && c.preg.due < dk()) c.preg = {};
-    if (mode === 'post' && c.post?.birth && (born || daysBetween(c.post.birth, dk()) > 280)) c.post = {};
-  }
+  mamaFresh(mode, born);
   c.on = true; c.asked = true; c.mode = mode;
   mamaEnter(mode);
   if (mode === 'post' && born) postOf().birth = dk();

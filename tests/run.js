@@ -5146,6 +5146,32 @@ test('amis (v0.10.157) : photo ajoutée ou retirée gardée dans le cache ; jama
   if (!/mark\(on\); render\(\)/.test(fr)) throw new Error('bravo : le bouton touché doit changer tout de suite (fiche d\'un défi)');
 });
 
+test('grossesse et bébé (v0.10.158) : nouveau bébé depuis Réglages ou la présentation, rien du précédent ; règles de la présentation sans doublon', () => {
+  const was = JSON.stringify({ cycle: T.S.cycle, onb: T.S.onboarded, settings: T.S.settings, templates: T.S.templates, weights: T.S.weights });
+  try {
+    T.S.cycle = { on: true, mode: 'natural', periods: [], log: {}, post: { birth: day(400), ok: true, reset: true, w0: 60 } };
+    T.ACTIONS_CYCLE['cycle-mode']({ dataset: { v: 'post' } });
+    expect([T.cyc().post.ok, T.cyc().post.reset, T.cyc().post.birth], [undefined, undefined, undefined], 'Réglages › Après l\'accouchement : ancien bébé oublié');
+    // même bébé, date corrigée de 2 jours : le feu vert reste ; une date d'une autre grossesse repart de zéro
+    T.S.cycle.post = { birth: day(40), ok: true };
+    T.mamaChange({ dataset: { mama: 'birth' }, value: day(42), type: 'date' });
+    expect([T.cyc().post.ok, T.cyc().post.birth], [true, day(42)]);
+    T.S.cycle.mode = 'preg'; T.S.cycle.preg = { due: T.addDays(T.dk(), -350), ok: true, w0: 58 };
+    T.mamaChange({ dataset: { mama: 'due' }, value: T.addDays(T.dk(), 100), type: 'date' });
+    expect(T.cyc().preg, { due: T.addDays(T.dk(), 100) });
+    // présentation refaite : règles ouvertes depuis 2 jours, nouvelle date la veille → pas de doublon
+    T.S.cycle = { on: true, mode: 'natural', periods: [{ s: day(2), e: null }], log: {} };
+    const d = T.obDraft(); Object.assign(d, { weight: 60, age: 30, height: 165, sex: 'f', cycle: 'natural', lastPeriod: day(1) });
+    T.UI.obP = d; T.obFinish(false);
+    expect([T.cyc().periods.length, T.cyc().log[day(1)]], [1, undefined]);
+    // ressenti « Moyen » au 9e jour de règles encore ouvertes : pas de question « Ce sont tes règles ? »
+    T.S.cycle = { on: true, mode: 'natural', plen: 5, periods: [{ s: day(8), e: null }], log: {} };
+    let asked = 0; const cf = globalThis.confirm; globalThis.confirm = () => { asked++; return true; };
+    try { T.UI.cyDraft = { k: T.dk(), flow: 2, sym: [], en: 0 }; T.ACTIONS_CYCLE['cy-save'](); } finally { globalThis.confirm = cf; }
+    expect([asked, T.cyc().periods.length], [0, 1]);
+  } finally { const w = JSON.parse(was); Object.assign(T.S, { cycle: w.cycle, onboarded: w.onb, settings: w.settings, templates: w.templates, weights: w.weights }); }
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;
