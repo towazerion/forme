@@ -5038,7 +5038,7 @@ test('Progrès (v0.10.149) : photo piégée refusée et échappée, mensurations
   const src = fs.readFileSync(path.join(root, 'js/progress.ts'), 'utf8');
   const o = T.sanitize({ ...JSON.parse(JSON.stringify(T.S)), measures: [{ date: '2026-01-01', arm: '35,5', waist: 80 }] });
   expect([T.isPhoto(bad), T.isPhoto(ok), T.isPhoto(oct), (src.match(/<img src="\$\{esc\(p\.data\)\}"/g) || []).length, JSON.stringify(o.measures), /r\.w > 0 && r\.outcome !== 'skip'/.test(src)],
-    [false, true, true, 2, '[{"date":"2026-01-01","waist":80}]', true]);
+    [false, true, true, 2, '[{"date":"2026-01-01","arm":35.5,"waist":80}]', true]);
 });
 
 test('clubs (v0.10.150) : une couleur de club illisible ne plante pas', () => {
@@ -5498,6 +5498,18 @@ test('chargement (v0.10.184) : « full » des séances cardio gardé, journaux a
   const keep = T.S; T.S = d; try { T.convertData('lb'); } finally { T.S = keep; }
   const core = fs.readFileSync(path.join(root, 'js/core.ts'), 'utf8');
   if (!/\.\.\.\(LOAD_FAILED \? \[\] : \[KEY \+ '\.corrupt'\]\)/.test(core) || !/const keepCorrupt = /.test(core)) throw new Error('copie de la donnée abîmée');
+});
+
+test('valeurs en texte et allers-retours d\'unités (v0.10.185) : pesée « 80,5 » relue, mensuration « 35.5 » gardée ; pesée et taille sans dérive', () => {
+  const old = T.defaults();
+  old.weights = [{ date: day(2), kg: '80,5' }, { date: day(1), kg: 'abc' }];
+  old.measures = [{ date: day(1), waist: '82,5', arm: '35.5', neck: 'x' }];
+  const d = T.hydrate(JSON.parse(JSON.stringify(old)));
+  expect(d.weights.map((w) => w.kg), [80.5], 'pesées');
+  expect([d.measures[0].waist, d.measures[0].arm, 'neck' in d.measures[0]], [82.5, 35.5, false], 'mensurations');
+  const main = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8');
+  if (!/kg: v === bwv\(w\.kg\) \? w\.kg : bwk\(v\)/.test(main)) throw new Error('pesée qui dérive');
+  if (!/const ftIn = \(inches, prev\) => \(prev != null && inches === Math\.round\(prev \/ 2\.54\) \? prev : Math\.round\(inches \* 2\.54\)\);/.test(main)) throw new Error('taille qui dérive');
 });
 
 (async () => {

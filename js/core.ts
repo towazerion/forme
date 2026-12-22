@@ -19,7 +19,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.184';
+export const APP_VERSION = '0.10.185';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -39,6 +39,8 @@ export const norm = (s) => String(s || '').trim().toLowerCase();
 export const fold = (s) => norm(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe').replace(/[’‘ʼ`´]/g, "'");
 // v0.10.161 : le signe « − » affiché par l'app (et le tiret « – ») recopiés sont lus comme un moins
 export const num = (v) => { if (v === '' || v == null) return null; const n = parseFloat(String(v).replace(',', '.').replace(/[−–]/g, '-')); return Number.isFinite(n) ? n : null; };
+// v0.10.185 : même lecture sous un autre nom, pour sanitize (qui a sa propre fonction « num »)
+const numText = num;
 export const round1 = (n) => Math.round(n * 10) / 10;
 /** v0.9.69 · charges : au centième, pour que les paliers de 1,25 kg tombent juste (51,25 et non 51,3). */
 export const round2 = (n) => Math.round(n * 100) / 100;
@@ -801,7 +803,8 @@ export function sanitize(d) {
   const fine = (r) => (!Array.isArray(r.log) ? (r.log === undefined ? r : (({ log, ...x }) => x)(r)) : r.log.every(obj) ? r : { ...r, log: r.log.filter(obj) });
   out.sessions = (Array.isArray(d.sessions) ? d.sessions : []).filter((s) => obj(s) && day(s.date)).map((s) => (Array.isArray(s.results) ? (s.results.every((r) => obj(r) && (r.log === undefined || (Array.isArray(r.log) && r.log.every(obj)))) ? s : { ...s, results: s.results.filter(obj).map(fine) }) : { ...s, results: [] }));
   out.templates = (Array.isArray(d.templates) ? d.templates : []).filter(obj).map((t) => (typeof t.name === 'string' ? t : { ...t, name: String(t.name ?? '') || 'Séance' })).map((t) => (Array.isArray(t.exercises) ? (t.exercises.every(obj) ? t : { ...t, exercises: t.exercises.filter(obj) }) : { ...t, exercises: [] }));   // v0.10.107 : un exercice abîmé (null, texte) est retiré seul, au lieu de faire rejeter toute la sauvegarde
-  out.weights = (Array.isArray(d.weights) ? d.weights : []).filter((w) => obj(w) && day(w.date) && Number.isFinite(+w.kg) && +w.kg > 0).map((w) => (typeof w.kg === 'number' ? w : { ...w, kg: +w.kg }));
+  // v0.10.185 : une pesée écrite en texte avec une virgule (« 80,5 », fichier retouché ou d'un autre outil) est relue au lieu d'être jetée
+  out.weights = (Array.isArray(d.weights) ? d.weights : []).filter((w) => obj(w) && day(w.date) && (numText(w.kg) ?? 0) > 0).map((w) => (typeof w.kg === 'number' ? w : { ...w, kg: numText(w.kg) }));
   // v0.10.140 · données de santé sorties des parties synchronisées : séance « retour de maladie » → décharge (même effet),
   // pause de série « pour maladie » → marque gardée dans care (local seulement)
   if (out.sessions.some((s) => s.recov)) out.sessions = out.sessions.map((s) => (s.recov ? (({ recov, ...x }) => ({ ...x, deload: true }))(s) : s));
@@ -834,7 +837,7 @@ export function sanitize(d) {
   }
   if (obj(out.social)) { const so = { ...out.social }; let ch = false; for (const k of ['friends', 'challenges']) if (so[k] != null && !(Array.isArray(so[k]) && so[k].every(obj))) { so[k] = Array.isArray(so[k]) ? so[k].filter(obj) : []; ch = true; } if (ch) out.social = so; } else if (d.social != null) delete out.social;
   // v0.10.149 : mensurations : seulement des nombres (« 35,5 » écrit à la main affichait NaN)
-  if (d.measures != null) out.measures = Array.isArray(d.measures) ? d.measures.filter((m) => obj(m) && day(m.date)).map((m) => Object.fromEntries(Object.entries(m).filter(([k, v]) => k === 'date' || (typeof v === 'number' && Number.isFinite(v) && v > 0)))) : [];
+  if (d.measures != null) out.measures = Array.isArray(d.measures) ? d.measures.filter((m) => obj(m) && day(m.date)).map((m) => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, k === 'date' || typeof v === 'number' ? v : typeof v === 'string' ? numText(v) : null]).filter(([k, v]) => k === 'date' || (typeof v === 'number' && Number.isFinite(v) && v > 0)))) : [];
   if (obj(out.settings) && Array.isArray(out.settings.plan) && !out.settings.plan.every((p) => obj(p) && day(p.date) && Number.isFinite(p.kg))) out.settings = { ...out.settings, plan: out.settings.plan.filter((p) => obj(p) && day(p.date) && Number.isFinite(+p.kg)).map((p) => (typeof p.kg === 'number' ? p : { ...p, kg: +p.kg })) };
   // v0.10.128 : séance en cours sans liste d'exercices lisible → abandonnée ; un exercice illisible part seul
   if (d.active != null && !obj(d.active)) out.active = null;

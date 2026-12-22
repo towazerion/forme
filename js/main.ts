@@ -180,8 +180,10 @@ export function obRead(d) {
   if (has('ob-period')) d.lastPeriod = has('ob-period').value;
   if (has('ob-due')) d.due = has('ob-due').value;
   if (has('ob-birth')) d.birth = has('ob-birth').value;
+  // v0.10.185 : taille revalidée sans changement en pieds et pouces : la taille en cm d'origine est gardée (177 cm → 5'10" → 178 cm)
+  const ftIn = (inches, prev) => (prev != null && inches === Math.round(prev / 2.54) ? prev : Math.round(inches * 2.54));
   // v0.10.63 : poids saisi dans l'unité choisie (lb ou kg), taille en pieds + pouces ou en cm ; toujours stockés en kg et en cm
-  if (has('ob-age')) { d.age = v('ob-age'); const wv = v('ob-weight'); d.weight = d.weight != null && wv === round1(bwv(d.weight)) ? d.weight : bwk(wv); d.height = has('ob-ft') ? (v('ob-ft') != null || v('ob-in') != null ? Math.round(((v('ob-ft') || 0) * 12 + (v('ob-in') || 0)) * 2.54) : null) : v('ob-height'); }
+  if (has('ob-age')) { d.age = v('ob-age'); const wv = v('ob-weight'); d.weight = d.weight != null && wv === round1(bwv(d.weight)) ? d.weight : bwk(wv); d.height = has('ob-ft') ? (v('ob-ft') != null || v('ob-in') != null ? ftIn((v('ob-ft') || 0) * 12 + (v('ob-in') || 0), d.height) : null) : v('ob-height'); }
   if (d.age != null && (d.age < 12 || d.age > 99)) d.age = null;
   if (d.height != null && (d.height < 120 || d.height > 230)) d.height = null;
   if (d.weight != null && (d.weight < 30 || d.weight > 250)) d.weight = null;
@@ -804,7 +806,8 @@ export const ACTIONS = {
     openStepper({
       title: tr('Pesée du {d}', { d: fmtDate(d, { day: 'numeric', month: 'long' }) }), sub: tr('Corrige la valeur'), value: bwv(w.kg), step: 0.1, min: bwv(30), max: bwv(250), unit: BU(), ok: tr('Enregistrer'),
       extra: `<button class="plain block danger-text" style="margin:-4px 0 10px" data-action="weigh-del" data-d="${d}">${tr('Supprimer cette pesée')}</button>`,
-      onOk: (v) => { S.weights = S.weights.filter((x) => x.date !== d).concat({ date: d, kg: bwk(v) }); levelKeep(); save(); render(); toast(tr('Pesée corrigée')); },   // correction : niveau recalculé sans fête
+      // v0.10.185 : validée sans changement en livres, la pesée ne dérive plus (80 kg → 176,4 lb → 80,01 kg)
+      onOk: (v) => { S.weights = S.weights.filter((x) => x.date !== d).concat({ date: d, kg: v === bwv(w.kg) ? w.kg : bwk(v) }); levelKeep(); save(); render(); toast(tr('Pesée corrigée')); },   // correction : niveau recalculé sans fête
     });
   },
   'weigh-del': (el) => {
