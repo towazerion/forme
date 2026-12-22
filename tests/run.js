@@ -4104,7 +4104,7 @@ test('Table Ciqual cherchable en anglais par un lexique (v0.10.66)', () => {
   try {
     T.setLang('en');
     const g = T.mealListHTML('garlic'), c = T.mealListHTML('chicken breast cooked'), s = T.mealListHTML('raw salmon');
-    expect([/Ail, cru/.test(g), /Volaille/.test(g), /Poulet, filet/.test(c), /Saumon, cru/.test(s), /French names/.test(g)], [true, false, true, true, true]);
+    expect([/Ail, cru/.test(g), /Volaille/.test(g), /Poulet, filet/.test(c), /Saumon, cru/.test(s), /names in French/.test(g)], [true, false, true, true, true]);
   } finally { T.setLang('fr'); }
   expect(/Ail, cru/.test(T.mealListHTML('garlic')), false);   // en français, pas de lexique
 });
