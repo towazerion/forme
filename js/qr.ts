@@ -150,9 +150,12 @@ export function qrSvg(text) {
 export function drawQR(g, text, x, y, s, dark = '#000', light = '#fff') {
   const M = qrMatrix(text);
   if (!M) return false;
-  const k = s / (M.length + 4);
+  // v0.10.172 : modules entiers d'au moins 3 px (sinon illisible sur une photo de la carte : pas de QR, le lien reste écrit)
+  const k = Math.floor(s / (M.length + 4));
+  if (k < 3) return false;
+  const o = Math.floor((s - k * (M.length + 4)) / 2);
   g.fillStyle = light; g.fillRect(x, y, s, s);
   g.fillStyle = dark;
-  M.forEach((row, j) => row.forEach((v, i) => { if (v) g.fillRect(Math.floor(x + (i + 2) * k), Math.floor(y + (j + 2) * k), Math.ceil(k), Math.ceil(k)); }));
+  M.forEach((row, j) => row.forEach((v, i) => { if (v) g.fillRect(x + o + (i + 2) * k, y + o + (j + 2) * k, k, k); }));
   return true;
 }

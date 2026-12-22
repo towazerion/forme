@@ -18,6 +18,8 @@ export function howtoKind(name) {
   if (!c) return null;
   const p = c.pattern, g = c.g || '', n = String(c.name || name).toLowerCase();
   if (/secondes/.test(n) && p === 'core') return 'hold';
+  // v0.10.172 : hip thrust et ponts : genoux fléchis, la fiche du soulevé de terre ne convient pas
+  if (/hip thrust|glute bridge|pont fessier/.test(n)) return 'bridge';
   if (p !== 'iso') return p || null;
   if (g === 'Biceps') return 'curl';
   if (g === 'Triceps') return 'triceps';
@@ -123,6 +125,11 @@ export const HOWTO_ERRORS: Record<string, string[]> = {
     'Amplitude partielle : va jusqu\'au bout dans les deux sens.',
     'Boudin mal placé : il se cale juste au-dessus des talons.',
   ],
+  bridge: [
+    'Cambrer le bas du dos en haut : finis côtes basses et bassin rentré, le corps droit des épaules aux genoux.',
+    'Pieds mal placés : en haut, les tibias sont à la verticale (trop loin, ce sont les ischios qui travaillent).',
+    'Pousser sur la pointe des pieds ou genoux qui rentrent : pousse dans les talons, genoux dans l\'axe des pieds.',
+  ],
   glute: [
     'Cambrer le bas du dos pour aller plus loin : c\'est la hanche qui bouge, pas le dos.',
     'Utiliser l\'élan : marque une pause en fin de mouvement.',
@@ -150,6 +157,7 @@ const BREATH_DEFAULT = 'Expire pendant l\'effort, inspire en revenant à la posi
 export const HOWTO_BREATH: Record<string, string> = {
   squat: 'Inspire et gaine le ventre en haut, garde ce gainage en descendant, expire en remontant.',
   hinge: 'Inspire et gaine le ventre avant de descendre, expire en te redressant.',
+  bridge: 'Inspire en bas, expire en montant ; serre les fessiers une seconde en haut avant de redescendre.',
   hold: 'Respire calmement et régulièrement pendant tout le maintien, sans bloquer.',
   balance: 'Respire normalement : bloquer sa respiration fait perdre l\'équilibre.',
 };

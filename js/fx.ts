@@ -71,7 +71,8 @@ export const FX = (() => {
   function add(it, canvas) {
     canvas.__fx = it; it.visible = true; it.dirty = true;
     items.add(it); io.observe(canvas); ro.observe(canvas);
-    canvas.addEventListener('webglcontextlost', (e: Ev) => { e.preventDefault(); items.delete(it); canvas.dispatchEvent(new Event('fx-lost', { bubbles: true })); });
+    // v0.10.172 : le canvas perdu n'est plus observé (il restait suivi à chaque recréation)
+    canvas.addEventListener('webglcontextlost', (e: Ev) => { e.preventDefault(); items.delete(it); io.unobserve(canvas); ro.unobserve(canvas); canvas.dispatchEvent(new Event('fx-lost', { bubbles: true })); });
     kick();
     return it;
   }
@@ -476,8 +477,14 @@ void main(){
     return add(it, canvas);
   }
 
+  /** v0.10.172 · libère un canvas qui ne sert plus (son contexte WebGL compte dans la limite du navigateur, ~16). */
+  function drop(canvas) {
+    if (!canvas) return;
+    items.delete(canvas.__fx); io.unobserve(canvas); ro.unobserve(canvas);
+    try { canvas.getContext('webgl')?.getExtension('WEBGL_lose_context')?.loseContext(); } catch (e) { /* déjà perdu */ }
+  }
   return {
-    aurora, glass, mesh, ok: true,
+    aurora, glass, mesh, drop, ok: true,
     get reduced() { return reduced; },
     set reduced(v) { reduced = !!v; items.forEach((it) => { it.dirty = true; }); kick(); },
   };
@@ -581,6 +588,8 @@ export function mountGlass(root, cols, dark, shape) {
       const fx = FX.glass(cv, { colors: c, dark, shape: sh, spin: slot.dataset.spin ? +slot.dataset.spin : undefined });
       if (!fx) { slot.classList.add('no-gl'); return; }
       o = AMB.objs[key] = { cv, fx, slot };
+      // v0.10.172 : contexte perdu (iOS en arrière-plan) : l'image de secours revient au lieu d'une case vide
+      cv.addEventListener('fx-lost', () => { if (AMB.objs[key]?.cv === cv) delete AMB.objs[key]; cv.closest('[data-glass]')?.classList.remove('has-gl'); cv.remove(); });
     } else {
       slot.appendChild(o.cv);
       o.fx.colors = c; o.fx.dark = dark; o.fx.shape = sh;
@@ -645,6 +654,8 @@ export function mountLumi(root = document) {
     slot.appendChild(LUMI.cv);
     LUMI.fx = FX.mesh(LUMI.cv, { url: 'icons/lumi.bin', colors: LUMI_COLORS, kind: 'mascot', scale: 1.9, eyeY: 0.12, onready: () => LUMI.cv.closest('[data-lumi]')?.classList.add('has-gl'), onfail: () => { LUMI.cv.remove(); LUMI.cv = null; } });
     if (!LUMI.fx) { LUMI.cv.remove(); LUMI.cv = null; }
+    // v0.10.172 : contexte perdu : Lumi redevient l'image (au lieu d'une case vide), et sera recréé au prochain affichage
+    else { const cv = LUMI.cv; cv.addEventListener('fx-lost', () => { if (LUMI.cv === cv) { LUMI.cv = null; LUMI.fx = null; } cv.closest('[data-lumi]')?.classList.remove('has-gl'); cv.remove(); }); }
   } else if (LUMI.cv.parentNode !== slot) { slot.appendChild(LUMI.cv); slot.classList.add('has-gl'); }
 }
 export function mountSpin() {
@@ -653,10 +664,18 @@ export function mountSpin() {
   if (!box || box.dataset.ready) return;
   box.dataset.ready = '1';
   const t = +box.dataset.tier || 0;
+  // v0.10.172 : un seul emblème 3D gardé et replacé (avant : un nouveau contexte WebGL à chaque ouverture de l'écran ;
+  // vers la 16e, le navigateur supprimait le plus ancien, le fond animé)
+  if (SPIN.cv && SPIN.t === t) { box.prepend(SPIN.cv); if (SPIN.ready) box.classList.add('spinning'); return; }
+  if (SPIN.cv) { FX.drop(SPIN.cv); SPIN.cv.remove(); SPIN.cv = null; }
   const cv = document.createElement('canvas');
   cv.setAttribute('aria-hidden', 'true');
   box.prepend(cv);
+  Object.assign(SPIN, { cv, t, ready: false });
+  const gone = () => { if (SPIN.cv === cv) SPIN.cv = null; cv.remove(); };
   const m = FX.mesh(cv, { url: `icons/rangs/${RANK_IMG[t]}.bin`, colors: RANK_3D[t],
-    onready: () => box.classList.add('spinning'), onfail: () => cv.remove() });
-  if (!m) cv.remove();
+    onready: () => { if (SPIN.cv === cv) SPIN.ready = true; cv.closest('.rank-spin')?.classList.add('spinning'); }, onfail: gone });
+  if (!m) gone();
+  else cv.addEventListener('fx-lost', () => { cv.closest('.rank-spin')?.classList.remove('spinning'); gone(); });
 }
+export const SPIN: { cv: HTMLCanvasElement | null, t: number, ready: boolean } = { cv: null, t: -1, ready: false };

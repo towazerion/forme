@@ -252,7 +252,7 @@ export function mealListHTML(q = '') {
     .map(([n, k, p, c, fat, g, u]) => ({ n, k: Math.round((k * g) / 100), p: round1((p * g) / 100), c: round1((c * g) / 100), f: round1((fat * g) / 100), g, u }));
   // puis le reste de la table Ciqual (noms officiels, 100 g proposés) : tous les mots tapés doivent y être
   // v0.10.66 : en anglais, chaque mot cherche aussi ses équivalents français (« chicken » → « poulet »)
-  const words = f.split(/\s+/).filter(Boolean).map((w) => (getLang() === 'en' && EN_FOOD_WORDS[w] ? [w, ...EN_FOOD_WORDS[w]] : [w]));
+  const words = f.split(/\s+/).filter(Boolean).map((w) => (getLang() === 'en' && Object.prototype.hasOwnProperty.call(EN_FOOD_WORDS, w) ? [w, ...EN_FOOD_WORDS[w]] : [w]));
   if (f && !ciqualRows) loadCiqual();
   const ciq = !f || base.length >= 25 ? [] : (ciqualRows || [])
     .filter(([n]) => { const x = folded(n); return words.every((alts) => alts.some((w) => x.includes(w))); })

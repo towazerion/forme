@@ -19,7 +19,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.171';
+export const APP_VERSION = '0.10.172';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -35,7 +35,8 @@ export const daysBetween = (a, b) => Math.round((fromKey(b).getTime() - fromKey(
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 export const norm = (s) => String(s || '').trim().toLowerCase();
 /** Pour la recherche : sans accents ni majuscules (« pates » trouve « Pâtes »). */
-export const fold = (s) => norm(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe');
+// v0.10.172 : l'apostrophe courbe du clavier de l'iPhone (« huile d’olive ») trouve « huile d'olive »
+export const fold = (s) => norm(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe').replace(/[’‘ʼ`´]/g, "'");
 // v0.10.161 : le signe « − » affiché par l'app (et le tiret « – ») recopiés sont lus comme un moins
 export const num = (v) => { if (v === '' || v == null) return null; const n = parseFloat(String(v).replace(',', '.').replace(/[−–]/g, '-')); return Number.isFinite(n) ? n : null; };
 export const round1 = (n) => Math.round(n * 10) / 10;

@@ -5376,6 +5376,21 @@ test('rang et défis (v0.10.171) : 0 rep n\'est pas un 1RM, pause refermée par 
   } finally { T.S.settings.rankPauses = keep.p; T.S.sessions = keep.s; T.S.activities = keep.a; T.S.settings.perWeek = keep.pw; T.S.settings.perWeekLog = keep.log; }
 });
 
+test('fond 3D, QR et recherche (v0.10.172) : un seul emblème 3D gardé, contexte perdu géré, QR lisible ou absent, apostrophe courbe, fiche du hip thrust', () => {
+  const fx = fs.readFileSync(path.join(root, 'js/fx.ts'), 'utf8');
+  for (const [re, what] of [[/if \(SPIN\.cv && SPIN\.t === t\) \{ box\.prepend\(SPIN\.cv\);/, 'emblème réutilisé'], [/if \(SPIN\.cv\) \{ FX\.drop\(SPIN\.cv\);/, 'ancien emblème libéré'],
+    [/items\.delete\(it\); io\.unobserve\(canvas\); ro\.unobserve\(canvas\);/, 'canvas perdu plus observé'], [/cv\.addEventListener\('fx-lost', \(\) => \{ if \(AMB\.objs\[key\]\?\.cv === cv\)/, 'objet en verre perdu']])
+    if (!re.test(fx)) throw new Error(what);
+  expect([T.fold('Huile d’olive'), T.fold('JUS D‘ORANGE')], ['huile d\'olive', 'jus d\'orange']);
+  const calls = []; const g = { fillRect: (...a) => calls.push(a), set fillStyle(v) {} };
+  expect(T.drawQR(g, 'x'.repeat(600), 0, 0, 140), false, 'lien très long : pas de QR illisible');
+  calls.length = 0;
+  expect(T.drawQR(g, 'https://exemple.org/#d=abc', 0, 0, 140), true);
+  expect(calls.slice(1).every((c) => Number.isInteger(c[0]) && Number.isInteger(c[1]) && c[2] === c[3] && c[2] >= 3), true, 'modules entiers d\'au moins 3 px');
+  expect([T.howtoKind('Hip thrust barre'), T.howtoKind('Soulevé de terre')], ['bridge', 'hinge']);
+  try { T.setLang('en'); T.mealListHTML?.('constructor'); } finally { T.setLang('fr'); }
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;
