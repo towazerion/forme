@@ -412,11 +412,11 @@ export const ACTIONS = {
   'sx-set': (el) => { const it = curItem(el); it.sets = Math.max(Math.max(1, it.setsDone), Math.min(12, it.sets + +el.dataset.d)); buzz(8); save(); render(); },
   'sx-move': (el) => {
     const a = S.active.items, i = +el.dataset.i, j = i + +el.dataset.d; if (j < 0 || j >= a.length) return;
-    [a[i], a[j]] = [a[j], a[i]]; UI.open = j; UI.lastOpen = j; buzz(8); save(); render();
+    [a[i], a[j]] = [a[j], a[i]]; ssTidy(a, Math.min(i, j)); UI.open = j; UI.lastOpen = j; buzz(8); save(); render();   // v0.10.141 : enchaînements défaits comme dans l'éditeur
   },
   'sx-del': (el) => {
     const a = S.active.items, i = +el.dataset.i, it = a[i]; if (!it || it.setsDone || it.outcome) return;
-    a.splice(i, 1); UI.open = null; UI.lastOpen = null; buzz(15); save(); render(); toast(tr('{x} retiré de la séance', { x: tr(it.name) }));
+    a.splice(i, 1); if (a[i - 1]?.ss) a[i - 1].ss = false; ssTidy(a); UI.open = null; UI.lastOpen = null; buzz(15); save(); render(); toast(tr('{x} retiré de la séance', { x: tr(it.name) }));
   },
   'free-keep': () => {
     const last = S.sessions[S.sessions.length - 1], res = (last?.results || []).filter((r) => r.outcome !== 'skip');
@@ -521,11 +521,12 @@ export const ACTIONS = {
     const orig = it.orig || it.name;
     const apply = (forever) => {
       const st = exerciseSetup(name);
-      Object.assign(it, { name, w: st.w, reps: st.reps, min: st.min, max: st.max, inc: st.inc, fails: st.fails, bw: !!st.bw, note: cueOf(name), orig: norm(name) === norm(orig) ? null : orig, ...SWAP_RESET, log: undefined, setsDone: 0 });   // v0.9.69 : rien ne reste de l'ancien exercice (décharge, reprise, cycle)
+      Object.assign(it, { name, w: st.w, reps: st.reps, min: st.min, max: st.max, inc: st.inc, fails: st.fails, bw: !!st.bw, note: cueOf(name), orig: norm(name) === norm(orig) ? null : orig, ...SWAP_RESET, log: undefined, setsDone: 0, uni: uniOf({ name }), warmDone: 0 });   // v0.10.141 : côté par côté et échauffement suivent le nouvel exercice   // v0.9.69 : rien ne reste de l'ancien exercice (décharge, reprise, cycle)
       if (forever && it.orig) {
         const t = tplById(S.active.tplId), x = t?.exercises.find((e) => norm(e.name) === norm(orig));
         if (x) { Object.assign(x, { name, w: st.w, reps: st.reps, min: st.min, max: st.max, inc: st.inc, fails: st.fails, note: cueOf(name) }); if (st.bw) x.bw = true; else delete x.bw; delete x.pre; }   // v0.10.108 : pas de rattrapage hérité de l'ancien exercice
         it.orig = null;
+        if (!x) forever = false;   // v0.10.141 : séance libre ou exercice ajouté en séance : rien à mettre à jour dans le programme
       }
       closeSheet(); save(); UI.lastOpen = null; render();
       toast(tr(forever ? 'Programme mis à jour' : 'Remplacé pour aujourd\'hui'));
@@ -818,7 +819,7 @@ export const ACTIONS = {
     closeSheet(); save(); UI.editTpl = id; render(true, 'fwd'); toast(m ? tr('Séance {x} créée : ajuste-la si besoin', { x: tr(m) }) : tr('Séance créée'));
   },
   't-del': () => {
-    const t = tplById(UI.editTpl);
+    const t = tplById(UI.editTpl); if (!t) return;   // v0.10.141 : séance retirée entre-temps (synchro)
     if (!confirm(tr('Supprimer la séance « {x} » ? L\'historique est conservé.', { x: tr(t.name) }))) return;
     S.templates = S.templates.filter((x) => x !== t); UI.editTpl = null; save(); render(true, 'back');
   },
@@ -843,9 +844,9 @@ export const ACTIONS = {
     closeSheet(); save(); render(); toast(el.dataset.name ? tr('{x} ajouté', { x: tr(el.dataset.name) }) : tr('Exercice ajouté : renomme-le'));
     setTimeout(() => document.querySelector<HTMLInputElement>('#view .card:last-of-type')?.scrollIntoView({ behavior: smooth(), block: 'center' }), 50);
   },
-  'x-del': (el) => { const a = tplById(UI.editTpl).exercises, i = +el.dataset.i; if (confirm(tr('Retirer « {x} » ?', { x: tr(a[i].name) }))) { const [gone] = a.splice(i, 1); if (a[i - 1]?.ss && !gone?.ss) a[i - 1].ss = false; ssTidy(a); save(); render(); } },
-  'x-up': (el) => { const a = tplById(UI.editTpl).exercises, i = +el.dataset.i; if (!(i >= 1 && i < a.length)) return; [a[i - 1], a[i]] = [a[i], a[i - 1]]; ssTidy(a, i - 1); save(); buzz(8); render(); },
-  'x-down': (el) => { const a = tplById(UI.editTpl).exercises, i = +el.dataset.i; if (!(i >= 0 && i < a.length - 1)) return; [a[i + 1], a[i]] = [a[i], a[i + 1]]; ssTidy(a, i); save(); buzz(8); render(); },
+  'x-del': (el) => { const a = tplById(UI.editTpl)?.exercises; if (!a) return; const i = +el.dataset.i; if (confirm(tr('Retirer « {x} » ?', { x: tr(a[i].name) }))) { const [gone] = a.splice(i, 1); if (a[i - 1]?.ss && !gone?.ss) a[i - 1].ss = false; ssTidy(a); save(); render(); } },
+  'x-up': (el) => { const a = tplById(UI.editTpl)?.exercises; if (!a) return; const i = +el.dataset.i; if (!(i >= 1 && i < a.length)) return; [a[i - 1], a[i]] = [a[i], a[i - 1]]; ssTidy(a, i - 1); save(); buzz(8); render(); },
+  'x-down': (el) => { const a = tplById(UI.editTpl)?.exercises; if (!a) return; const i = +el.dataset.i; if (!(i >= 0 && i < a.length - 1)) return; [a[i + 1], a[i]] = [a[i], a[i + 1]]; ssTidy(a, i); save(); buzz(8); render(); },
   'x-open': (el) => { UI.openX = UI.openX === el.dataset.id ? null : el.dataset.id; buzz(6); unfold(`[data-action="x-open"][data-id="${el.dataset.id}"]`, () => render()); },
 
   food: (el) => {
@@ -940,8 +941,8 @@ export const ACTIONS = {
     const p = PHOTOS.find((x) => x.id === el.dataset.id);
     if (!p) return;
     $('#sheet-title').textContent = fmtDate(p.date, { day: 'numeric', month: 'long', year: 'numeric' });
-    $('#sheet-body').innerHTML = `<img class="photo-big" src="${p.data}" alt="">
-      <button class="block danger" data-action="photo-del" data-id="${p.id}">${tr('Supprimer la photo')}</button>
+    $('#sheet-body').innerHTML = `<img class="photo-big" src="${esc(p.data)}" alt="">
+      <button class="block danger" data-action="photo-del" data-id="${esc(p.id)}">${tr('Supprimer la photo')}</button>
       <button class="plain block" data-action="sheet-close" style="margin-top:6px">${tr('Fermer')}</button>`;
     showSheet();
   },
@@ -1246,7 +1247,8 @@ export function boot() {
         const next = hydrate(d);
         localStorage.setItem(KEY, JSON.stringify(next));
         setS(next); save();
-        if (photos) { await PDB.clear(); for (const p of photos) if (p?.id && p.data) await PDB.put(p); await loadPhotos(); }
+        // v0.10.141 : seulement de vraies images (un fichier fabriqué pouvait glisser du code dans la page)
+        if (photos) { await PDB.clear(); for (const p of photos) if (typeof p?.id === 'string' && /^[\w-]{1,64}$/.test(p.id) && typeof p.data === 'string' && p.data.startsWith('data:image/')) await PDB.put(p); await loadPhotos(); }
         render(true); toast(tr('Données restaurées') + (kept ? '' : ` · ${tr('pas de place pour une copie : import non annulable')}`));
       }).catch(() => toast(tr('Fichier invalide')));
       t.value = '';

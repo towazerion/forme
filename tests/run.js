@@ -4915,6 +4915,22 @@ test('santé hors du compte (v0.10.140) : pause « maladie » et retour de malad
   expect([a, b, c, d, /recov: true/.test(src)], [[false, true, 1], [0, false], 1, [undefined, true, false, true], false]);
 });
 
+test('relecture 22 (v0.10.141) : remplacer suit le côté par côté, enchaînements défaits en séance, séance disparue sans plantage, photos importées filtrées', () => {
+  const tpl = T.S.templates[0];
+  T.S.active = { id: 'a', tplId: null, name: 'Libre', date: T.dk(), start: Date.now(), items: [{ id: 'q1', name: 'Fentes bulgares', sets: 3, reps: 10, min: 8, max: 12, w: 10, inc: 1, uni: true, warmDone: 2, setsDone: 0 }, { id: 'q2', name: 'Squat', sets: 3, reps: 8, min: 6, max: 10, w: 60, inc: 2.5, ss: true }, { id: 'q3', name: 'Curl marteau', sets: 3, reps: 10, min: 8, max: 12, w: 10, inc: 1 }, { id: 'q4', name: 'Dips', sets: 3, reps: 10, min: 8, max: 12, w: 0, inc: 1 }] };
+  T.ACTIONS['swap-pick']({ dataset: { i: 0, name: 'Leg extension' } });
+  T.ACTIONS['swap-scope']?.({ dataset: { f: '1' } });
+  const it = T.S.active.items[0];
+  T.ACTIONS['sx-del']({ dataset: { i: 2 } });   // Curl retiré : Squat ne s'enchaîne plus avec Dips
+  const ss = T.S.active.items.map((x) => !!x.ss);
+  T.S.active = null;
+  const keep = T.UI.editTpl; T.UI.editTpl = 'introuvable';
+  let crash = null; try { T.ACTIONS['t-del'](); T.ACTIONS['x-up']({ dataset: { i: 1 } }); T.ACTIONS['x-down']({ dataset: { i: 0 } }); } catch (e) { crash = e.message; }
+  T.UI.editTpl = keep;
+  const src = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8');
+  expect([it.uni, it.warmDone, ss, crash, /p\.data\.startsWith\('data:image\/'\)\) await PDB\.put\(p\); await loadPhotos\(\); \}/.test(src), /src="\$\{esc\(p\.data\)\}"/.test(src)], [false, 0, [false, false, false], null, true, true]);
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;
