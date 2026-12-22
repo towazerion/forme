@@ -1,5 +1,5 @@
 import { CloudError, cloudFetch, cloudGet, cloudPut, cloudRpc, cloudState, cloudUser } from './cloud.ts';
-import { APP_VERSION, BAK, DATA_V, KEY, S, convertData, defaults, hydrate, keepBefore, save, setS } from './core.ts';
+import { APP_VERSION, BAK, DATA_V, KEY, S, convertData, defaults, hydrate, isOutdated, keepBefore, save, setS } from './core.ts';
 import { logAppError } from './errors.ts';
 import { merge3, same, withIds } from './merge.ts';
 import { PDB, PHOTOS, loadPhotos } from './progress.ts';
@@ -157,6 +157,7 @@ function applyMerged(m) {
     Si un autre appareil écrit pendant l'échange, le serveur refuse (« conflict ») : on relit, on réunit, on renvoie. */
 export function backupNow() {
   if (!cloudUser() || cloudState().restoring || !S.onboarded) return Promise.resolve(false);   // pas l'état vide d'une présentation en cours
+  if (isOutdated()) return Promise.resolve(false);   // v0.10.169 : fenêtre restée derrière une version plus récente (autre onglet) : elle n'envoie pas son vieil état
   if (S.owner && S.owner !== cloudUser().id) return Promise.resolve(false);   // v0.9.89 : données d'un autre compte, jamais envoyées dans celui-ci
   if (backupBusy) return backupBusy;
   clearTimeout(backupTimer);
@@ -208,7 +209,8 @@ async function syncOnce() {
   // téléphone vidé (données du navigateur effacées, app réinstallée) alors que la base parle de séances :
   // ce n'est pas « tout supprimer », c'est un téléphone neuf → on reprend le compte sans rien effacer
   if (base && phoneIsEmpty() && !thin(base.data)) base = null;
-  const local = syncable(S);
+  // v0.10.169 : copies figées (une séance terminée pendant l'aller-retour ne doit pas entrer dans la base sans être partie)
+  const local = JSON.parse(JSON.stringify(syncable(S)));
   let merged = local, online = base ? base.data : null;
   if (head && head.updated_at !== base?.at) {
     // le compte a changé depuis la dernière fois (autre appareil) : on le relit et on réunit
@@ -217,7 +219,9 @@ async function syncOnce() {
     const seen = b?.updated_at || head.updated_at;
     // sans accord pour le cycle, ni ici ni sur le compte : il reste hors de la fusion (et sur ce téléphone)
     const consent = local.settings?.healthCloud === true || online.settings?.healthCloud === true;
-    const bodyLocal = local.settings?.bodyLocal === true;
+    // v0.10.169 : le réglage lui-même est réuni d'abord (décoché sur un appareil, il ne fait plus effacer les pesées de l'autre)
+    // jamais de départ en ligne par défaut : seul un « décoché » explicite ailleurs depuis la base commune l'emporte
+    const bodyLocal = local.settings?.bodyLocal === true && !(base && merge3(base.data?.settings?.bodyLocal, true, online.settings?.bodyLocal, 'local') === false);
     const noCy = (d) => { if (!d || (consent && !bodyLocal)) return d; const c = { ...d }; if (!consent) delete c.cycle; if (bodyLocal) for (const k of BODY_KEYS) delete c[k]; return c; };
     // v0.9.70 : les trois versions dans la même unité avant de les réunir (sinon des kg et des lb se mélangent)
     const uOf = (d) => (d?.settings?.unit === 'lb' ? 'lb' : 'kg');
@@ -236,7 +240,7 @@ async function syncOnce() {
     writeBase(uid, seen, online);
     head.updated_at = seen;
   }
-  const out = sendable(merged);
+  const out = JSON.parse(JSON.stringify(sendable(merged)));
   const o = cloudState();
   let at = head?.updated_at;
   const size = jsonBytes(out);
@@ -345,6 +349,7 @@ export function photoKnown(uid) { const k = cloudState().photoKnown; return new 
     Renvoie le nombre de photos changées ici. */
 export function photoSync() {
   if (!cloudUser()) return Promise.resolve(0);
+  if (S.owner && S.owner !== cloudUser().id) return Promise.resolve(0);   // v0.10.169 : photos d'un autre compte jamais envoyées dans celui-ci
   if (photoBusy) return photoBusy;
   photoBusy = (async () => {
     const uid = cloudUser().id;

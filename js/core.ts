@@ -19,7 +19,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.168';
+export const APP_VERSION = '0.10.169';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -932,7 +932,8 @@ function writeNow() {
       toast(tr('Mémoire du téléphone presque pleine pour Forme : exporte une sauvegarde dans Profil'));
     }
     try { localStorage.setItem(KEY, json); }
-    catch (e) { for (const k of [BAK, KEY + '.avant', KEY + '.corrupt']) localStorage.removeItem(k); localStorage.setItem(KEY, json); }   // place libérée, un essai de plus
+    // v0.10.169 : la base de synchro aussi (copie entière ; sans elle, la synchro suivante réunit au lieu d'écraser)
+    catch (e) { for (const k of [BAK, KEY + '.avant', KEY + '.corrupt', KEY + '.base']) localStorage.removeItem(k); localStorage.setItem(KEY, json); }   // place libérée, un essai de plus
     if (prev) {
       try { localStorage.setItem(BAK, prev); }
       catch (e) { localStorage.removeItem(BAK); }

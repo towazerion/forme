@@ -1286,9 +1286,13 @@ export function boot() {
         if (!confirm(tr(cloudUser() ? 'Remplacer tes données par celles du fichier, sur ce téléphone et sur ton compte ?' : 'Remplacer les données actuelles par celles du fichier ?'))) return;
         const photos = Array.isArray(d.photos) ? d.photos : null;
         delete d.photos;
-        const kept = cloudUser() || keepBefore();   // v0.10.82 : sans compte, l'import peut s'annuler (Réglages › Données) ; v0.10.136 : false si pas de place
+        // v0.10.169 : avec un compte aussi, une copie d'avant l'import reste sur le téléphone (récupérable, sans bouton Annuler)
+        const saved = keepBefore(cloudUser() ? 'import-compte' : 'import');
+        const kept = cloudUser() || saved;   // v0.10.82 : sans compte, l'import peut s'annuler (Réglages › Données) ; v0.10.136 : false si pas de place
         // v0.9.69 : le compte, la séance en cours et les zones ménagées restent ceux de ce téléphone ; le fichier doit se lire en entier
         Object.assign(d, { owner: S.owner, active: S.active || null, care: S.care });
+        // v0.10.169 : les accords de ce téléphone (cycle en ligne, poids et repas gardés ici) ne viennent jamais d'un fichier
+        d.settings = { ...(d.settings && typeof d.settings === 'object' ? d.settings : {}), healthCloud: S.settings.healthCloud, bodyLocal: S.settings.bodyLocal };
         const next = hydrate(d);
         localStorage.setItem(KEY, JSON.stringify(next));
         setS(next); save();

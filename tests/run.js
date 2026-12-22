@@ -3891,7 +3891,7 @@ test('annuler un import de fichier (sans compte) : copie d\'avant gardée, retou
   expect(T.S.sessions.map((x) => x.id), ['a1'], 'données d\'avant :');
   T.ACTIONS['undo-import']();                       // et on peut revenir à l'import
   expect(T.S.sessions.map((x) => x.id), ['b1', 'b2'], 'retour à l\'import :');
-  expect(/undoImportHTML\(\)/.test(fs.readFileSync(path.join(root, 'js/settings.ts'), 'utf8')) && /const kept = cloudUser\(\) \|\| keepBefore\(\)/.test(fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8')), true);
+  expect(/undoImportHTML\(\)/.test(fs.readFileSync(path.join(root, 'js/settings.ts'), 'utf8')) && /const kept = cloudUser\(\) \|\| saved/.test(fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8')), true);
   ctx.localStorage.removeItem(T.KEY + '.avant'); ctx.localStorage.removeItem(T.KEY + '.avant.at');
 });
 test('annuler un import (v0.10.105) : séances faites depuis gardées ; copie de synchro ou données liées à un compte jamais proposées', () => {
@@ -5323,6 +5323,22 @@ test('présentation et progrès (v0.10.168) : objectif/semaine gardé au passage
   } finally { T.S.settings.profile = keepS.p; T.S.settings.perWeek = keepS.pw; T.S.weights = keepS.w; T.S.templates = keepS.t; T.S.sessions = keepS.s; T.S.settings.unit = keepS.u; T.S.meals = keepS.meals; }
   const mn = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8');
   if (!/'ob-end': \(\) => \{ if \(Date\.now\(\) - obAt < 400\) return;/.test(mn) || !/mamaOb = d\.sex === 'f' &&/.test(mn)) throw new Error('présentation : double toucher / grossesse pour un homme');
+});
+
+test('synchro (v0.10.169) : rien d\'un autre compte envoyé, copies figées, accords jamais pris d\'un fichier, base libérée si mémoire pleine', () => {
+  const sy = fs.readFileSync(path.join(root, 'js/sync.ts'), 'utf8'), mn = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8'), co = fs.readFileSync(path.join(root, 'js/core.ts'), 'utf8');
+  for (const [cond, what] of [
+    [/const local = JSON\.parse\(JSON\.stringify\(syncable\(S\)\)\)/.test(sy) && /const out = JSON\.parse\(JSON\.stringify\(sendable\(merged\)\)\)/.test(sy), 'copies figées'],
+    [/if \(isOutdated\(\)\) return Promise\.resolve\(false\);/.test(sy), 'fenêtre périmée'],
+    [/photoSync\(\) \{\n  if \(!cloudUser\(\)\) return Promise\.resolve\(0\);\n  if \(S\.owner && S\.owner !== cloudUser\(\)\.id\)/.test(sy), 'photos d\'un autre compte'],
+    [/const bodyLocal = local\.settings\?\.bodyLocal === true && !\(base && merge3\(/.test(sy), 'réglage poids/repas réuni'],
+    [/healthCloud: S\.settings\.healthCloud, bodyLocal: S\.settings\.bodyLocal \};/.test(mn) && /const saved = keepBefore\(cloudUser\(\) \? 'import-compte' : 'import'\);/.test(mn), 'import : accords et copie'],
+    [/KEY \+ '\.corrupt', KEY \+ '\.base'\]/.test(co), 'base libérée']]) if (!cond) throw new Error(what);
+  const keep = T.S.owner;
+  try { T.S.owner = 'autre-compte'; expect(T.foreignData(), true); expect(T.cloudPushSummary(), false); } finally { T.S.owner = keep; }
+  // la règle du réglage, telle qu'écrite : décoché ailleurs depuis la base → plus gardé ici ; sans base ou sans avis ailleurs → reste gardé
+  const rule = (base, local, online) => local === true && !(base !== null && T.merge3(base, true, online, 'local') === false);
+  expect([rule(true, true, false), rule(null, true, false), rule(true, true, undefined), rule(undefined, true, false), rule(true, false, true)], [false, true, true, true, false]);
 });
 
 (async () => {

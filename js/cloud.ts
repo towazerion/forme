@@ -279,7 +279,9 @@ export function cloudFlush() {
 }
 
 /* ---------- Ce que l'app envoie ---------- */
-export const cloudPushSummary = () => cloudQueue('put_summary', { p_data: cloudSummary() }, 'summary');
+/** v0.10.169 · données d'un autre compte sur ce téléphone (avant le choix « Un autre compte ») : ni résumé ni scores calculés dessus. */
+export const foreignData = () => !!S.owner && S.owner !== cloudUser()?.id;
+export const cloudPushSummary = () => (foreignData() ? false : cloudQueue('put_summary', { p_data: cloudSummary() }, 'summary'));
 
 /** Ligne de fil après une séance : son nom, sa durée, le nombre de séries et de records, les exercices faits. Jamais les charges
     ni les répétitions. « u » : l'identifiant de la séance sur le téléphone (pour pouvoir la retirer). */
@@ -318,6 +320,7 @@ export function cloudPushChallenge(c) {
 }
 /** Mes scores de défis en ligne, après une séance (seulement les défis déjà envoyés). */
 export function cloudPushScores() {
+  if (foreignData()) return;
   for (const c of social().challenges) if (c.online && c.t !== 'v' && dk() <= addDays(c.e, 1)) cloudQueue('set_score', { p_id: c.id, p_value: challengeValue(c) }, `score:${c.id}`);
 }
 
