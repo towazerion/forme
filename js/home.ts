@@ -6,7 +6,7 @@ import { cloudState, cloudUser } from './cloud.ts';
 import { $, BU, S, U, UI, addDays, bwN, daysBetween, dk, esc, fday, fmtDate, fold, foodStatus, fromKey, groupOf, kcalGoalOf, kcalToday, kg, mealsOf, muscleBadge, nextTemplate, norm, nutritionAdvice, round1, weekStart, weightStatus, weightTxt } from './core.ts';
 import { cycleCard, cycleLead, cycleOn, cycleRough, cycleStrip } from './cycle.ts';
 import { BASE, EN_FOOD_WORDS } from './foods.ts';
-import { RECIPES } from './content.ts';
+import { RECIPES, contentOk, loadContent } from './content.ts';
 import { mealTextHTML } from './mealtext.ts';
 import { forme, mineRecs, recFits, recRow } from './recipes.ts';
 import { onlineHomeInvite, onlineHomeLine } from './friends.ts';
@@ -270,6 +270,7 @@ export function mealListHTML(q = '') {
   const y = f ? [] : mealsOf(addDays(fday(), -1)).filter((m) => m.slot === slot);
   const copy = y.length ? `<button class="copy-meal" data-action="meal-copy" data-s="${slot}">${ic('history')}<span class="grow"><b>${tr(fday() === dk() ? 'Comme hier' : 'Comme la veille')}</b><br><span class="small muted">${esc(y.map((m) => tr(m.name)).join(' + '))} · ${y.reduce((s, m) => s + m.kcal, 0)} kcal</span></span>${ic('plus')}</button>` : '';
   // v0.10.223 : un repas écrit en une phrase (js/mealtext.ts) ; les recettes qui portent ces mots
+  if (f && !contentOk) loadContent().then(() => { const i = $('#meal-q'); if (i?.value?.trim?.()) i.dispatchEvent(new Event('input', { bubbles: true })); }).catch(() => {});
   const text = f ? mealTextHTML(q) : '', recs = f.length > 2 ? [...mineRecs(), ...RECIPES.map(forme)].filter((r) => match(r.name) && (r.mine || recFits(r.tags))).slice(0, 5) : [];
   const out = copy + text + [
     rec.length ? `<div class="section-label">${tr('Tes repas')}</div>${rec.map((m) => row(fromMeal(m))).join('')}` : '',
@@ -279,7 +280,7 @@ export function mealListHTML(q = '') {
     base.length ? `<div class="section-label">${tr('Aliments')}</div>${base.map(row).join('')}` : '',
     ciq.length ? `<div class="section-label">${tr(getLang() === 'en' ? 'Table Ciqual · noms officiels en français · pour 100 g' : 'Table Ciqual · pour 100 g')}</div>${ciq.map(row).join('')}` : '',
   ].join('');
-  return out || `<p class="empty">${tr('Rien trouvé. Crée-le avec « Repas perso ».')}</p>`;
+  return out || (f ? mealTextHTML(q, true) : '') || `<p class="empty">${tr('Rien trouvé. Crée-le avec « Repas perso ».')}</p>`;
 }
 /** v0.10.209 · aliments trouvés pour une recette : [nom, kcal, prot., gluc., lip. pour 100 g, portion habituelle], aliments courants d'abord. */
 export function foodHits(q: string, limit = 12): any[][] {

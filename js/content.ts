@@ -1,4 +1,5 @@
 import { tr } from './i18n.ts';
+import { $, S, UI } from './core.ts';
 import type { Fiche } from './learndata.ts';
 import type { Recipe } from './recipedata.ts';
 import { toast } from './ui.ts';
@@ -19,5 +20,6 @@ export function loadContent(): Promise<void> {
 /** Lance fn tout de suite si le contenu est là, sinon dès qu'il arrive. */
 export function withContent(fn: () => void) {
   if (contentOk) return fn();
-  loadContent().then(fn, () => toast(tr('Contenu pas encore chargé : réessaie avec du réseau')));
+  const at = `${UI.tab}|${!!S.active}|${$('#sheet')?.hidden}`;   // parti ailleurs entre-temps (réseau lent) : on n'ouvre rien
+  loadContent().then(() => { if (at === `${UI.tab}|${!!S.active}|${$('#sheet')?.hidden}`) fn(); }, () => toast(tr('Contenu pas encore chargé : réessaie avec du réseau')));
 }

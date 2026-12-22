@@ -3818,3 +3818,8 @@ h2 + .lg-row { border-top: 0; }
 .mt-row:disabled { opacity: 1; }
 .mt-no { opacity: .7; }
 .mt-tip { margin: 8px 0 4px; }
+
+/* v0.10.226 · « Repas perso » et « Recettes » tiennent sur une ligne à 320 px */
+.meal-more .tinted { padding-inline: 8px; }
+@media (min-width: 18em) { .meal-more .tinted { white-space: nowrap; } }
+@media (max-width: 22em) { .meal-more .tinted { font-size: .875rem; gap: 5px; } }

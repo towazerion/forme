@@ -6296,7 +6296,36 @@ test('repas en une phrase (v0.10.225) : mot à mot, petites pièces, dictée, r�
   expect([/mine1/.test(h), T.RECIPES.filter((r) => h.includes(`data-id="${r.id}"`)).every((r) => T.recFits(r.tags))], [true, true]);
   // tous les mots mènent à un aliment qui existe
   const N = new Set([...T.BASE, ...T.WORDS.MORE_FOODS].map((b) => b[0])); expect([...Object.values(T.WORDS.USUAL), ...Object.values(T.WORDS.USUAL_EN), ...Object.keys(T.WORDS.PIECE)].filter((n) => !N.has(n)), []);
-  for (const f of T.WORDS.MORE_FOODS) if (Math.abs(f[2] * 4 + f[3] * 4 + f[4] * 9 - f[1]) > Math.max(25, f[1] * 0.25) && !/vin|whisky|vodka|rhum|pastis|champagne|cocktail/i.test(f[0])) throw new Error(`${f[0]} : calories et nutriments ne vont pas ensemble`);
+  for (const f of T.WORDS.MORE_FOODS) if (Math.abs(f[2] * 4 + f[3] * 4 + f[4] * 9 - f[1]) > Math.max(25, f[1] * 0.25) && !/vin|whisky|vodka|rhum|pastis|champagne|cocktail|punch|cidre/i.test(f[0])) throw new Error(`${f[0]} : calories et nutriments ne vont pas ensemble`);
+});
+
+test('import (v0.10.226) : le programme et les charges connues suivent aussi un exercice renommé', () => {
+  T.S.sessions = [{ id: 'o', date: day(9), name: 'x', src: 'strong:a', results: [{ name: 'Leg Press (Machine)', imp: 'strong', w: 80, reps: 8, sets: 1, log: [{ w: 80, reps: 8 }] }] }];
+  T.S.templates = [{ id: 't', name: 'A', exercises: [{ name: 'Leg Press (Machine)', sets: 3, reps: 8 }] }]; T.S.library = { [T.norm('Leg Press (Machine)')]: { w: 80 } };
+  T.renameOld(); expect([T.S.templates[0].exercises[0].name, T.S.library], ['Presse à cuisses', { [T.norm('Presse à cuisses')]: { w: 80 } }]);
+});
+
+test('repas en une phrase (v0.10.226) : pièces au-delà de cinq, dictée, plat le plus proche annoncé, texte très long', () => {
+  const read = (q) => T.parseMeal(q).map((it) => { const p = T.pickOf(it); return p ? `${p.name} ${p.g}` : `?${it.said}`; });
+  for (const [q, r] of Object.entries({
+    '6 merguez': ['Merguez cuite 330'], '5 croissants': ['Croissant 300'], '6 bières': ['Bière 1980'], '6 blancs doeufs': ["Blanc d'œuf 198"],
+    'dinde 250 g riz 150 g brocolis': ['Escalope de dinde cuite 250', 'Riz blanc cuit 150', 'Brocoli 150'], "porridge 60g avoine 250 ml lait d'amande": ["Flocons d'avoine 60", "Lait d'amande 250"],
+    'une pizza et demie': ['Pizza margherita 525'], 'butter chicken 300g': ['Poulet curry coco 300'], 'apéro : chips et une bière': ['Chips 30', 'Bière 330'], '3 tomates cerises': ['Tomates cerises 36'],
+  })) expect(read(q), r, q);
+  const n = T.parseMeal('200 g de quiche aux poireaux'); expect([n[0].near, T.pickOf(n[0]).name], [true, 'Quiche lorraine']);
+  expect([/le plus proche de/.test(T.mealListHTML('200 g de quiche aux poireaux')), /Ajouter 1 sur 2/.test(T.mealListHTML('200 g de riz, xyzabc'))], [true, true]);
+  expect(T.parseMeal('pomme '.repeat(200)).length <= T.MT_MAX, true);
+  T.setLang('en'); try { expect(read('a glass of 2% milk and 100g cod'), ['Lait demi-écrémé 200', 'Cabillaud cuit 100']); expect(read('2% milk'), []); } finally { T.setLang('fr'); }
+});
+
+test('repas en une phrase (v0.10.226) : poids toujours respecté, demi-écrémé, plat et ingrédients, seul dans la recherche', () => {
+  const read = (q) => T.parseMeal(q).map((it) => { const p = T.pickOf(it); return p ? `${p.name} ${p.g}` : `?${it.said}`; });
+  for (const [q, r] of Object.entries({
+    '200 ml de lait demi-écrémé': ['Lait demi-écrémé 200'], 'lait demi écrémé 200 ml, 1 banane': ['Lait demi-écrémé 200', 'Banane 120'], 'un demi avocat': ['Avocat 75'],
+    'pavé de saumon 200g': ['Saumon cuit 200'], 'quinoa 150g cuit': ['Quinoa cuit 150'], 'un steak 150g': ['Steak haché 5 % cuit 150'], 'riz et rôti de porc': ['Riz blanc cuit 200', 'Rôti de porc 120'],
+    'un tacos au poulet': ['Kebab 350'], 'une galette complète jambon oeuf fromage': ['Galette complète 200'], 'soupe de potiron deux tranches de pain': ['Soupe de légumes 300', 'Pain complet 80'],
+  })) expect(read(q), r, q);
+  expect(/Estimation/.test(T.mealListHTML('2 œufs')), true);
 });
 
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même

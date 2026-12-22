@@ -286,6 +286,9 @@ export function renameOld() {
   for (const [a, b] of m) {
     if (!/assist/i.test(b) && Array.isArray(S.goals)) S.goals = S.goals.map((g) => (g.x === a && !S.goals.some((o) => o.x === b) ? { ...g, x: b } : g));
     const memo = S.exMemo; if (memo?.[norm(a)] && !memo[norm(b)]) { S.exMemo = { ...memo, [norm(b)]: memo[norm(a)] }; delete S.exMemo[norm(a)]; }
+    if (/assist/i.test(b)) continue;   // la charge y change de sens : le programme garde son nom
+    for (const t of S.templates || []) if (!t.exercises?.some((x) => norm(x.name) === norm(b))) for (const x of t.exercises || []) if (norm(x.name) === norm(a)) x.name = b;
+    for (const o of [S.library, S.settings?.bars]) if (o && norm(a) in o) { if (!(norm(b) in o)) o[norm(b)] = o[norm(a)]; delete o[norm(a)]; }
   }
   return m.size;
 }
