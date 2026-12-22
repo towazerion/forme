@@ -4815,6 +4815,19 @@ test('anglais (v0.10.133) : les fenêtres du bas (fiche exercice, muscle, mesure
   expect([fails, [...out.keys()].slice(0, 12)], [[], []]);
 });
 
+test('import (v0.10.133) : planche et gainage notés en durée gardés en secondes ; course (distance) toujours écartée', () => {
+  const H = '"title","start_time","end_time","description","exercise_title","superset_id","exercise_notes","set_index","set_type","weight_kg","reps","distance_km","duration_seconds","rpe"\n';
+  const row = (ex, reps, dist, sec, i = 0) => `"Core","15 Jan 2026, 10:00","15 Jan 2026, 11:00","","${ex}","","",${i},"normal",,${reps},${dist},${sec},\n`;
+  const P = T.readExport(H + row('Plank', '', '', 60) + row('Plank', '', '', 75, 1) + row('Side Plank', '', '', 30, 2) + row('Running', '', 5, 1800, 3) + row('Push Up', 12, '', '', 4));
+  expect([P.cardio, P.rows.map((r) => [T.matchEx(r.ex), r.reps])], [1, [['Planche (secondes)', 60], ['Planche (secondes)', 75], ['Gainage latéral (secondes)', 30], ['Pompes', 12]]]);
+  const S2 = T.readExport('Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps,Distance,Seconds\n2026-01-15 10:00:00,Core,1h,Plank,1,0,0,0,45\n2026-01-15 10:00:00,Core,1h,Treadmill,2,0,0,3,1200\n');
+  expect([S2.cardio, S2.rows.map((r) => r.reps)], [1, [45]]);
+  const keep = T.S; T.S = T.defaults();
+  const s = T.toSessions(P, 'kg').sessions[0], pl = s.results.find((r) => r.name === 'Planche (secondes)');
+  T.S = keep;
+  expect([pl.sets, pl.reps, pl.bw, pl.log.map((l) => l.reps)], [2, 75, true, [60, 75]]);
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;

@@ -3,7 +3,7 @@
    Exporter les séances), puis le choisit ici. Tout se passe sur le téléphone : rien n'est envoyé, rien n'est remplacé.
    Les séances sont AJOUTÉES (jamais d'écrasement) ; chacune garde une étiquette « src » : réimporter le même fichier n'ajoute rien.
    Les noms d'exercices reconnus prennent le nom du catalogue Forme (records et graphiques continus) ; les autres gardent leur nom.
-   Échauffements et lignes de cardio (distance ou durée sans répétitions) sont ignorés. */
+   Échauffements et lignes de cardio (distance ou durée sans répétitions) sont ignorés ; v0.10.133 : planche/gainage en durée gardés (secondes). */
 import { $, CATALOG, S, U, dk, fold, fromKg, keepBefore, save } from './core.ts';
 import { cloudUser } from './cloud.ts';
 import { DICT_EN, LOC, nf, pl, tr } from './i18n.ts';
@@ -81,7 +81,7 @@ const ALIAS: Record<string, string> = {
   'leg extension machine': 'Leg extension', 'lying leg curl machine': 'Leg curl allongé', 'seated leg curl machine': 'Leg curl assis', 'pull up': 'Tractions', 'chin up': 'Tractions supination',
   'bicep curl barbell': 'Curl barre EZ', 'bicep curl dumbbell': 'Curl biceps haltère', 'hammer curl dumbbell': 'Curl marteau', 'triceps pushdown cable': 'Extension triceps poulie',
   'hip thrust barbell': 'Hip thrust barre', 'lateral raise dumbbell': 'Élévations latérales haltères', 'chest fly dumbbell': 'Écarté haltères', 'bent over row barbell': 'Rowing barre buste penché',
-  'push up': 'Pompes', 'plank': 'Planche (secondes)', 'dip': 'Dips', 'dips': 'Dips', 'calf raise standing': 'Mollets debout machine', 'standing calf raise': 'Mollets debout machine',
+  'push up': 'Pompes', 'plank': 'Planche (secondes)', 'side plank': 'Gainage latéral (secondes)', 'dip': 'Dips', 'dips': 'Dips', 'calf raise standing': 'Mollets debout machine', 'standing calf raise': 'Mollets debout machine',
 };
 /** v0.10.50 · alias vérifiés contre le catalogue (les tests le garantissent) : avant, 8 visaient des noms absents et restaient sans effet. */
 export const IMPORT_ALIAS = ALIAS;
@@ -109,6 +109,8 @@ export function matchEx(name: string): string | null {
 /* ---------- Lecture d'un export ---------- */
 type Row = { key: string, title: string, when: Date, dur: number, ex: string, w: number | null, reps: number | null };
 export type Parsed = { app: 'strong' | 'hevy', rows: Row[], warm: number, cardio: number, unitKnown: boolean, unit: 'kg' | 'lb' };
+/** v0.10.133 · planche et gainage notés en durée (sans répétitions ni distance) : dans Forme, ces exercices « (secondes) » comptent les secondes à la place des répétitions. */
+const timedReps = (ex: string, sec, dist) => (num(sec) > 0 && !(num(dist) > 0) && / \(secondes\)$/.test(matchEx((ex || '').trim()) || '') ? Math.min(600, Math.round(num(sec))) : 0);
 export function readExport(text: string): Parsed | null {
   const rows = parseCSV(text);
   if (rows.length < 2) return null;
@@ -119,7 +121,7 @@ export function readExport(text: string): Parsed | null {
     for (const r of rows.slice(1)) {
       const when = parseWhen(r[col('start_time')]); if (!when) continue;
       if (/warm/i.test(r[col('set_type')] || '')) { warm++; continue; }
-      const reps = num(r[col('reps')]);
+      const reps = num(r[col('reps')]) || timedReps(r[col('exercise_title')], r[col('duration_seconds')], r[col('distance_km')] ?? r[col('distance_miles')]);
       if (!reps) { cardio++; continue; }
       const end = parseWhen(r[col('end_time')]);
       out.push({ key: `${r[col('title')]}|${r[col('start_time')]}`, title: r[col('title')] || 'Séance', when, dur: end ? Math.max(0, Math.round((+end - +when) / 1000)) : 0,
@@ -135,7 +137,7 @@ export function readExport(text: string): Parsed | null {
     for (const r of rows.slice(1)) {
       const when = parseWhen(r[col('date')]); if (!when) continue;
       if (/^w/i.test((r[col('set order')] || '').trim())) { warm++; continue; }
-      const reps = num(r[col('reps')]);
+      const reps = num(r[col('reps')]) || timedReps(r[col('exercise name')], r[pre('seconds')], r[pre('distance')]);
       if (!reps) { cardio++; continue; }
       out.push({ key: `${r[col('workout name')]}|${r[col('date')]}`, title: r[col('workout name')] || 'Séance', when, dur: parseDur(r[di]),
         ex: (r[col('exercise name')] || '').trim(), w: num(r[wi]), reps });
