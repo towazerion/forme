@@ -5414,6 +5414,11 @@ test('grand texte (v0.10.174) : boutons − et + qui gardent leur taille, chiffr
     [/\.quick-rate \.seg\.mini \{ display: flex; flex-wrap: wrap; max-width: 100%;/.test(css), 'choix de la journée'], [/if \(el\.scrollWidth > el\.clientWidth \+ 1\) el\.style\.fontSize/.test(ui), 'chiffre ajusté']]) if (!cond) throw new Error(what);
 });
 
+test('grand texte (v0.10.175) : langue et thème passent sous leur titre (requête de conteneur en em, jamais à taille normale)', () => {
+  const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8');
+  if (!/\.set-b \{ container-type: inline-size; \}/.test(css) || !/@container \(max-width: 15em\) \{ \.theme-row \{ flex-wrap: wrap; \} \.theme-row > span \{ flex: 1 1 100%; \} \}/.test(css)) throw new Error('langue et thème en grand texte');
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;

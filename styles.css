@@ -1126,6 +1126,9 @@ button.plain.mini::before { inset: -2px -10px -12px; }   /* sous le gros chiffre
 .theme-row { padding-bottom: 8px; }
 .theme-row .portion-mode { margin: 0; flex-shrink: 0; }
 .theme-row .portion-mode button { padding: 7px 12px; font-size: 0.8438rem; }
+/* v0.10.175 : grand texte sur petit écran (jamais à taille normale) : le sélecteur passe sous son titre au lieu de sortir de l'écran */
+.set-b { container-type: inline-size; }
+@container (max-width: 15em) { .theme-row { flex-wrap: wrap; } .theme-row > span { flex: 1 1 100%; } }
 html.theme-fade, html.theme-fade body, html.theme-fade .card, html.theme-fade .tabs, html.theme-fade .backdrop { transition: background-color .4s, color .4s; }
 
 /* =========================================================
