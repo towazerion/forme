@@ -1,5 +1,5 @@
 import { getLang, pl, tr } from './i18n.ts';
-import { $, BU, CATALOG, S, SWAP_RESET, UI, addDays, bwN, catalogOf, daysBetween, dk, equipSet, esc, exerciseSetup, fmtDate, groupOf, norm, round1, save, weightStatus } from './core.ts';
+import { $, BU, CATALOG, JOINT, S, SWAP_RESET, UI, addDays, bwN, capacityOf, catalogOf, lvOf, daysBetween, dk, equipSet, esc, exerciseSetup, fmtDate, groupOf, norm, round1, save, weightStatus } from './core.ts';
 import { cyLogOf, cyc, cycleOn, healthWhere } from './cycle.ts';
 import { GOALS, cueOf, nutritionFor, profileOf } from './plan.ts';
 import { render } from './render.ts';
@@ -109,7 +109,7 @@ export function mamaRestHero(k = dk(), tplId = '') {
 export const MAMA_FLAGS = [
   { re: /couché|barre au front|écarté haltères|pullover haltère|dead bug|allongé|glute bridge|pont fessier|floor press/i, preg: 13, swap: true,
     txt: 'Sur le dos : à partir du 2e trimestre, fais-le sur un banc incliné (30 à 45°), assise ou sur le côté. Arrête si la tête tourne.' },
-  { re: /crunch|relevés de jambes|crunch machine|sit-up|v-up|russian twist/i, preg: 14, post: 'rebuild', swap: true,
+  { re: /crunch|relevés de jambes|crunch machine|sit-up|v-up|russian twist|roulette abdominale|ab wheel/i, preg: 14, post: 'rebuild', swap: true,
     txt: 'Abdos en flexion : remplace par du gainage adapté (planche sur les genoux, gainage latéral). Si le ventre forme un dôme, c\'est trop.' },
   { re: /saut|burpee|jump|box|corde à sauter/i, preg: 14, post: 'rebuild', swap: true,
     txt: 'Sauts : prends la version sans saut. Pendant la grossesse l\'équilibre change ; après l\'accouchement, pas d\'impacts avant 12 semaines.' },
@@ -138,7 +138,9 @@ export function mamaSwap(name, taken, k = dk()) {
   const g = groupOf(name), P = catalogOf(name)?.pattern, ok = equipSet(profileOf());
   if (!g) return null;
   const G = pregInfo(k), I = postInfo(k), known = (n) => !!exerciseSetup(n).w;
-  const list = CATALOG[g].filter((c) => ok.includes(c[5]) && !taken.has(norm(c[0])) && norm(c[0]) !== norm(name) && !mamaFlag(c[0], k, G, I)?.swap)
+  // v0.10.173 : à la portée du profil (niveau, âge), comme pour une zone ménagée
+  const { cap, gentle } = capacityOf(profileOf());
+  const list = CATALOG[g].filter((c) => ok.includes(c[5]) && !taken.has(norm(c[0])) && norm(c[0]) !== norm(name) && !mamaFlag(c[0], k, G, I)?.swap && lvOf(c) <= cap && !(gentle && JOINT.has(c[0])))
     .sort((a, b) => +(b[6] === P) - +(a[6] === P) || +known(b[0]) - +known(a[0]));
   return list[0]?.[0] || null;
 }

@@ -186,7 +186,7 @@ export function startSession(tplId, { soft = false, tpl = null, short = false }:
   S.active = {
     id: uid(), tplId: t.id, name: t.name, date: dk(), start: Date.now(), soft, short, mama, reset, back, deload, recov,
     items: (short ? t.exercises.slice(0, SHORT_N) : t.exercises).map((x) => ({ name: x.name, sets: fewer || deload || recov ? Math.max(1, x.sets - 1) : x.sets, prog: x.prog,
-      ...(deload || recov ? { base: x.w } : {}), reps: x.reps, min: x.min ?? x.reps, max: x.max ?? x.reps, fails: x.fails || 0, limit: x.limit, tech: x.tech, ss: x.ss, uni: uniOf(x),
+      ...(deload || recov || soft ? { base: x.w } : {}), reps: x.reps, min: x.min ?? x.reps, max: x.max ?? x.reps, fails: x.fails || 0, limit: x.limit, tech: x.tech, ss: x.ss, uni: uniOf(x),
       w: (deload || recov) && lift(x) ? Math.max(lowW(x), roundTo(x.w * 0.9, x.inc || 1)) : reset && lift(x) ? Math.max(lowW(x), roundTo(x.w * 0.7, x.inc || 1)) : back && lift(x) ? Math.max(lowW(x), roundTo(x.w * back.f, x.inc || 1)) : x.w,
       ...((back || reset) && lift(x) ? { back: x.w } : x.pre && lift(x) ? { pre: x.pre } : {}), inc: x.inc, rest: x.rest, note: x.note, bw: !!x.bw, setsDone: 0, outcome: null, actual: null })),
   };
@@ -471,7 +471,8 @@ export function nextPrescription(it) {
   const lo = it.min ?? it.reps, hi = it.max ?? it.reps;
   if (it.dlw && it.outcome !== 'skip') { p.w = it.base ?? it.w; p.kind = 'rest'; return p; }   // semaine de décharge : on reprend la charge d'avant
   if (it.pz && it.outcome !== 'skip') { p.w = it.pw ?? it.base; p.reps = it.br; p.fails = 0; p.kind = 'period'; return p; }   // cycle : la charge du programme suit la force
-  if (it.soft && it.outcome !== 'skip') { p.kind = 'soft'; return p; }
+  // v0.10.173 : séance douce : la charge du programme reste celle d'avant, même si elle a été changée pendant la séance
+  if (it.soft && it.outcome !== 'skip') { p.w = it.base ?? it.w; p.kind = 'soft'; return p; }
   if (it.prog === 'manual' && it.outcome !== 'skip') { p.kind = 'manual'; return p; }   // progression manuelle : l'app ne change rien
   if (it.gentle && it.outcome === 'fail') { p.kind = 'gentle'; return p; }
   // v0.9.41 · reps en réserve notées : « à la limite » (0 à la dernière) on consolide ; 3 ou plus partout, on avance plus vite
@@ -549,7 +550,8 @@ export function finishSession(light = false) {
   const changes = [], records = [], strength = [];
   const gentle = cycleGentle(a.date);   // jour difficile noté : un échec ne fait pas baisser la charge (js/cycle.ts)
   const hold = mamaHold(a.date);        // grossesse : plus de charge en plus (js/mama.ts)
-  if (a.reset) postOf().reset = true;
+  // v0.10.173 : une séance douce, courte ou trop courte ne « consomme » pas la reprise à 70 % après l'accouchement
+  if (a.reset && !a.soft && !a.short && !light) postOf().reset = true;
   if ((a.recov || a.back) && S.care?.after > 0) S.care.after = a.back ? 0 : S.care.after - 1;   // retour de maladie : une séance allégée de moins ; v0.9.89 : une reprise après coupure la remplace (pas d'allègement en double)
   // v0.10.145 · filet : un exercice aux séries toutes faites mais pas encore validé (« Valider la séance » touché juste après) compte
   for (const it of a.items) if (!it.outcome && it.sets > 0 && it.setsDone >= it.sets && it.log?.length) { while (it.log.length < it.sets) it.log.push({ reps: it.reps, w: it.w }); const r = logOutcome(it); it.outcome = r.o; it.actual = r.o === 'done' ? null : r.actual; if (r.w != null) it.w = r.w; }

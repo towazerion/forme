@@ -28,9 +28,10 @@ export const ZONES = {
   knee: { n: 'Genou', de: 'le genou', p: [39, 155] },
   ankle: { n: 'Cheville', de: 'la cheville', p: [38.5, 198] },
 };
-export const care = () => (S.care ||= { zones: [], sick: null, after: 0 });
+// v0.10.173 : un objet incomplet (vieille sauvegarde : { pauseS } seul) est complété, sinon « Ménager » plantait
+export const care = () => { const c = (S.care ||= { zones: [], sick: null, after: 0 }); if (!Array.isArray(c.zones)) c.zones = []; if (!(c.after >= 0)) c.after = 0; return c; };
 /** Zones ménagées aujourd'hui (la date de fin est comprise). */
-export const careZones = (today = dk()) => (S.care?.zones || []).filter((z) => z.s <= today && (!z.e || z.e >= today));
+export const careZones = (today = dk()) => (Array.isArray(S.care?.zones) ? S.care.zones : []).filter((z) => z && ZONES[z.z] && z.s <= today && (!z.e || z.e >= today));
 export const sickOn = () => S.care?.sick || null;
 
 /** Schéma d'un exercice hors catalogue, deviné d'après son nom. */
@@ -104,7 +105,8 @@ export function careAdjust(items, zones = careZones()) {
     const { l, hit } = careLoad(it.name, zones);
     if (l < 2) { out.push(l ? { ...it, cz: hit } : it); continue; }
     const alt = careSwap(it.name, taken, zones);
-    if (!alt) { changes.push({ from: it.name, to: null }); continue; }
+    // v0.10.173 : exercice retiré : celui d'avant ne s'enchaîne plus avec le suivant (ils n'étaient pas prévus ensemble)
+    if (!alt) { changes.push({ from: it.name, to: null }); if (out.length && out[out.length - 1].ss) out[out.length - 1] = { ...out[out.length - 1], ss: false }; continue; }
     taken.add(norm(alt));
     const st = exerciseSetup(alt), cz = careLoad(alt, zones).hit;
     out.push({ ...it, name: alt, w: st.w, reps: st.reps, min: st.min, max: st.max, inc: st.inc, fails: st.fails, bw: !!st.bw, note: cueOf(alt), orig: it.orig || it.name,   // v0.10.113 : déjà remplacé pour la grossesse : l'exercice du programme reste la référence

@@ -5391,6 +5391,23 @@ test('fond 3D, QR et recherche (v0.10.172) : un seul emblème 3D gardé, context
   try { T.setLang('en'); T.mealListHTML?.('constructor'); } finally { T.setLang('fr'); }
 });
 
+test('soins et grossesse (v0.10.173) : séance douce sans effet sur le programme ni sur la reprise post-partum, roulette signalée, soins incomplets réparés, enchaînement coupé', () => {
+  const p = T.nextPrescription(ex({ soft: true, w: 45, base: 60, outcome: 'done', log: [] }));
+  expect([p.kind, p.w], ['soft', 60], 'séance douce : la charge du programme reste 60');
+  const keep = { care: T.S.care, preg: T.S.cycle?.preg };
+  try {
+    T.S.care = { pauseS: day(3) };
+    const c = T.care(); expect([Array.isArray(c.zones), c.after], [true, 0]);
+    T.S.care = { zones: [{ z: 'inconnue', s: day(3) }, { z: 'knee', s: day(3) }] };
+    expect(T.careZones().map((z) => z.z), ['knee']);
+    const ca = fs.readFileSync(path.join(root, 'js/care.ts'), 'utf8');
+    if (!/if \(out\.length && out\[out\.length - 1\]\.ss\) out\[out\.length - 1\] = \{ \.\.\.out\[out\.length - 1\], ss: false \};/.test(ca)) throw new Error('enchaînement coupé après un exercice retiré');
+  } finally { T.S.care = keep.care; }
+  expect(T.MAMA_FLAGS.some((f) => f.re.test('Roulette abdominale') && f.swap), true);
+  const se = fs.readFileSync(path.join(root, 'js/session.ts'), 'utf8'), mn = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8');
+  if (!/if \(a\.reset && !a\.soft && !a\.short && !light\) postOf\(\)\.reset = true;/.test(se) || !/if \(it\.orig && careLoad\(it\.orig\)\.l < 2 && !mamaFlag\(it\.orig\)\?\.swap\)/.test(mn)) throw new Error('reprise post-partum / retour vers un exercice écarté');
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;
