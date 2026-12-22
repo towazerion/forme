@@ -1056,7 +1056,7 @@ export let rz;
 export function showUpdate(worker) {
   if ($('#update')) return;
   const el = document.createElement('div');
-  el.id = 'update'; el.className = 'update-bar';
+  el.id = 'update'; el.className = 'update-bar'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');   // v0.10.144 : annoncée par les lecteurs d'écran
   el.innerHTML = `<span>${ic('zap')}${tr('Nouvelle version prête')}</span><button class="primary">${tr('Mettre à jour')}</button>`;
   el.querySelector<HTMLInputElement>('button').onclick = () => {
     let done = false;
@@ -1071,7 +1071,7 @@ export function showUpdate(worker) {
 export function showReload() {
   if ($('#update')) return;
   const el = document.createElement('div');
-  el.id = 'update'; el.className = 'update-bar';
+  el.id = 'update'; el.className = 'update-bar'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');   // v0.10.144 : annoncée par les lecteurs d'écran
   el.innerHTML = `<span>${ic('zap')}${tr('Nouvelle version installée')}</span><button class="primary">${tr('Recharger')}</button>`;
   el.querySelector<HTMLInputElement>('button').onclick = () => location.reload();
   document.body.appendChild(el);

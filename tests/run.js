@@ -4969,6 +4969,11 @@ test('nettoyage au chargement (v0.10.143) : 3 000 séances complètes en moins d
   expect([o.sessions.length, ms < 400], [3000, true]);
 });
 
+test('barres de mise à jour annoncées aux lecteurs d\'écran (v0.10.144)', () => {
+  const src = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8');
+  expect((src.match(/el\.className = 'update-bar'; el\.setAttribute\('role', 'status'\); el\.setAttribute\('aria-live', 'polite'\)/g) || []).length, 2);
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;
