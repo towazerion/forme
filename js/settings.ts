@@ -247,9 +247,9 @@ export function editTplView(t) {
         ${x.tech ? `<p class="small muted">${tr(TECHS[x.tech][2])}</p>` : ''}
         <button class="x-ss ${uniOf(x) ? 'on' : ''}" data-action="x-uni" data-id="${x.id}" aria-pressed="${uniOf(x)}"><span class="grow"><b>${tr('Un côté à la fois')}</b><small>${tr('reps notées à gauche et à droite, écart suivi')}</small></span><i class="x-ss-sw"></i></button>
         ${i < n - 1 ? `<button class="x-ss ${x.ss ? 'on' : ''}" data-action="x-ss" data-id="${x.id}" aria-pressed="${!!x.ss}"><span class="grow"><b>${tr('Enchaîner avec le suivant')}</b><small>${tr('{x} sans repos · superset à 2, circuit à 3 ou plus', { x: esc(tr(t.exercises[i + 1].name)) })}</small></span><i class="x-ss-sw"></i></button>` : ''}</div>` : ''}
-      <div class="xacts"><button class="plain with-ic" data-action="x-up" data-i="${i}" ${i ? '' : 'disabled'}>${ic('up')}${tr('Monter')}</button>
-        <button class="plain with-ic" data-action="x-down" data-i="${i}" ${i < n - 1 ? '' : 'disabled'}>${ic('up', 'flip')}${tr('Descendre')}</button>
-        <button class="plain danger-text" data-action="x-del" data-i="${i}">${tr('Retirer')}</button></div>
+      <div class="xacts"><button class="plain with-ic" data-action="x-up" data-i="${i}" data-id="${esc(x.id)}" ${i ? '' : 'disabled'}>${ic('up')}${tr('Monter')}</button>
+        <button class="plain with-ic" data-action="x-down" data-i="${i}" data-id="${esc(x.id)}" ${i < n - 1 ? '' : 'disabled'}>${ic('up', 'flip')}${tr('Descendre')}</button>
+        <button class="plain danger-text" data-action="x-del" data-i="${i}" data-id="${esc(x.id)}">${tr('Retirer')}</button></div>
       <button class="plain block with-ic x-fiche" data-action="ex-sheet" data-name="${esc(x.name)}">${ic('progress')}${tr('Fiche : records, courbe, réglages')}</button>
     </div>` : ''}
   </div>`; }).join('')}

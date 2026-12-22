@@ -328,6 +328,8 @@ export function typedExName(v, old) {
   return s;
 }
 /** v0.10.83 · champ → bouton que la touche Entrée déclenche (feuilles à un seul champ). */
+/** v0.10.163 · exercice visé par son identifiant (la liste a pu changer entre l'affichage et le toucher : synchro), sinon par sa place. */
+export const xIndex = (a, el) => (el.dataset.id ? a.findIndex((e) => e.id === el.dataset.id) : (+el.dataset.i >= 0 && +el.dataset.i < a.length ? +el.dataset.i : -1));
 export const ENTER_GO = { 'fr-code': 'fr-add-go', 'club-code': 'club-join-go', 'link-in': 'link-open', 'scan-code': 'scan-lookup', 'club-name': 'club-rename-go' };
 /** v0.10.110 · supprimer un repas ; « Annuler » le remet à sa place sans effacer ce qui a été noté entre-temps. */
 function delMeal(k, id) {
@@ -860,9 +862,9 @@ export const ACTIONS = {
     closeSheet(); save(); render(); toast(el.dataset.name ? tr('{x} ajouté', { x: tr(el.dataset.name) }) : tr('Exercice ajouté : renomme-le'));
     setTimeout(() => document.querySelector<HTMLInputElement>('#view .card:last-of-type')?.scrollIntoView({ behavior: smooth(), block: 'center' }), 50);
   },
-  'x-del': (el) => { const a = tplById(UI.editTpl)?.exercises; if (!a) return; const i = +el.dataset.i; if (confirm(tr('Retirer « {x} » ?', { x: tr(a[i].name) }))) { const [gone] = a.splice(i, 1); if (a[i - 1]?.ss && !gone?.ss) a[i - 1].ss = false; ssTidy(a); save(); render(); } },
-  'x-up': (el) => { const a = tplById(UI.editTpl)?.exercises; if (!a) return; const i = +el.dataset.i; if (!(i >= 1 && i < a.length)) return; [a[i - 1], a[i]] = [a[i], a[i - 1]]; ssTidy(a, i - 1); save(); buzz(8); render(); },
-  'x-down': (el) => { const a = tplById(UI.editTpl)?.exercises; if (!a) return; const i = +el.dataset.i; if (!(i >= 0 && i < a.length - 1)) return; [a[i + 1], a[i]] = [a[i], a[i + 1]]; ssTidy(a, i); save(); buzz(8); render(); },
+  'x-del': (el) => { const a = tplById(UI.editTpl)?.exercises; if (!a) return; const i = xIndex(a, el); if (i < 0) return; if (confirm(tr('Retirer « {x} » ?', { x: tr(a[i].name) }))) { const [gone] = a.splice(i, 1); if (a[i - 1]?.ss && !gone?.ss) a[i - 1].ss = false; ssTidy(a); save(); render(); } },
+  'x-up': (el) => { const a = tplById(UI.editTpl)?.exercises; if (!a) return; const i = xIndex(a, el); if (!(i >= 1 && i < a.length)) return; [a[i - 1], a[i]] = [a[i], a[i - 1]]; ssTidy(a, i - 1); save(); buzz(8); render(); },
+  'x-down': (el) => { const a = tplById(UI.editTpl)?.exercises; if (!a) return; const i = xIndex(a, el); if (!(i >= 0 && i < a.length - 1)) return; [a[i + 1], a[i]] = [a[i], a[i + 1]]; ssTidy(a, i); save(); buzz(8); render(); },
   'x-open': (el) => { UI.openX = UI.openX === el.dataset.id ? null : el.dataset.id; buzz(6); unfold(`[data-action="x-open"][data-id="${el.dataset.id}"]`, () => render()); },
 
   food: (el) => {
@@ -1313,7 +1315,8 @@ export function boot() {
     // v0.10.83 · Entrée (touche « OK » du clavier du téléphone) valide les champs à un seul bouton, et ferme le clavier dans les recherches
     if (e.key === 'Enter' && e.target.tagName === 'INPUT') {
       const go = ENTER_GO[e.target.id];
-      if (go) { e.preventDefault(); ($(`#sheet [data-action="${go}"]`) as HTMLElement | null)?.click(); return; }
+      // v0.10.163 : sans bouton à valider (nom d'un nouveau club : la couleur reste à choisir), Entrée ferme le clavier
+      if (go) { e.preventDefault(); const b = $(`#sheet [data-action="${go}"]`) as HTMLElement | null; if (b) b.click(); else e.target.blur(); return; }
       if (e.target.type === 'search') { e.preventDefault(); e.target.blur(); (e.target.closest('.sheet-panel') as HTMLElement | null)?.focus({ preventScroll: true }); return; }   // le focus reste dans la feuille
     }
     if (e.key !== 'Escape') return;

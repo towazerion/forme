@@ -5234,6 +5234,13 @@ test('rappels (v0.10.162) : lignes de l\'agenda pliées à 75 octets, rien de pe
   expect(ics.replace(/\r\n /g, '').includes('URL:' + url), true, 'l\'adresse se recolle entière');
 });
 
+test('éditeur (v0.10.163) : Retirer/Monter/Descendre visent l\'exercice par son identifiant, même si la liste a changé', () => {
+  const a = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+  expect([T.xIndex(a, { dataset: { id: 'c', i: '0' } }), T.xIndex(a, { dataset: { id: 'zz', i: '1' } }), T.xIndex(a, { dataset: { i: '1' } }), T.xIndex(a, { dataset: { i: '7' } })], [2, -1, 1, -1]);
+  const st = fs.readFileSync(path.join(root, 'js/settings.ts'), 'utf8');
+  for (const act of ['x-up', 'x-down', 'x-del']) if (!st.includes(`data-action="${act}" data-i="\${i}" data-id="\${esc(x.id)}"`)) throw new Error(act + ' sans data-id');
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;
