@@ -486,14 +486,14 @@ export function nextPrescription(it) {
   }
   const roomy = it.outcome === 'done' && rirs.length > 0 && rirs.length >= Math.min(2, it.log.length) && Math.min(...rirs) >= 3;
   // linéaire : +1 palier à chaque réussite (+2 s'il restait de la marge partout)
-  if (it.prog === 'linear' && it.w && (it.outcome === 'done' || it.outcome === 'easy')) { p.fails = 0; if (it.hold) { p.kind = 'hold'; return p; } p.w = round2(it.w + (roomy ? 2 : 1) * it.inc); p.kind = 'weight'; if (roomy) p.why = 'rir'; return p; }
+  if (it.prog === 'linear' && it.w && (it.outcome === 'done' || it.outcome === 'easy')) { p.fails = 0; if (it.hold) { p.kind = 'hold'; return p; } p.w = round2(it.w + (roomy ? 2 : 1) * (it.inc || 2.5)); p.kind = 'weight'; if (it.w < 0 && p.w > 0) { p.w = 0; p.harder = variantOf(it.name, 1) || null; } if (roomy) p.why = 'rir'; return p; }
   if (it.outcome === 'done' || it.outcome === 'easy') {
     p.fails = 0;
     if (roomy) p.why = 'rir';
     const got = it.outcome === 'easy' ? Math.max(it.reps + 1, it.actual ?? it.reps) : it.reps + (roomy ? 2 : 1);
     if (got > hi && it.w && it.hold) { p.reps = hi; p.kind = 'hold'; }   // grossesse : la charge ne monte plus
     else if (got > hi && it.w < 0 && round2(it.w + (it.inc || 5)) >= 0) { p.w = 0; p.reps = lo; p.kind = 'weight'; p.harder = variantOf(it.name, 1) || null; }   // plus d'assistance : place aux vraies tractions
-    else if (got > hi && it.w) { p.w = round2(it.w + it.inc); p.reps = lo; p.kind = 'weight'; }
+    else if (got > hi && it.w) { p.w = round2(it.w + (it.inc || 2.5)); p.reps = lo; p.kind = 'weight'; }
     else if (got > hi && it.bw) {
       // poids du corps : la fourchette monte (secondes : +5 s, jusqu'à 120 s ; reps : +2, jusqu'à 30, puis la variante plus dure est proposée)
       const secs = /secondes/i.test(it.name || ''), cap = secs ? 120 : 30, step = secs ? 5 : 2;
@@ -506,7 +506,8 @@ export function nextPrescription(it) {
     p.fails += 1;
     if (p.fails >= 2 && it.w) {
       // au moins un palier de moins, jamais sous la barre vide ; assistance (charge négative) : on en remet un peu
-      const floor = Math.max(it.inc || 1, barW(barOf(it.name)));
+      // v0.10.167 : au poids du corps, le dernier palier de lest peut être retiré (avant : il restait, et la variante plus facile était proposée)
+      const floor = it.bw ? 0 : Math.max(it.inc || 1, barW(barOf(it.name)));
       p.w = it.w > 0 ? Math.max(floor, Math.min(round2(it.w - (it.inc || 1)), roundTo(it.w * 0.9, it.inc || 1))) : round2(it.w - Math.max(it.inc || 2.5, roundTo(-it.w * 0.1, it.inc || 2.5)));
       if (p.w >= it.w) { p.w = it.w; p.reps = Math.max(1, lo - 2); p.easier = variantOf(it.name, -1) || null; }   // déjà au plus léger : moins de reps cette fois (v0.9.70 : la fourchette, elle, ne baisse plus pour de bon)
       else p.reps = lo;
@@ -562,6 +563,7 @@ export function finishSession(light = false) {
     // charge d'avant (15 % si c'était facile), sans la dépasser. Un échec arrête le rattrapage : progression normale.
     const pre = it.back || it.pre, f0 = a.back ? a.back.f : a.reset ? 0.7 : 0;
     let preNext;
+    // v0.10.167 : un exercice qui ne connaissait pas le rattrapage (remis après un remplacement, ajouté en séance) ne l'efface pas du programme
     // v0.10.108 : semaine de décharge, retour de maladie, séance douce : la charge ne monte pas (comme l'annoncent ces
     // séances) ; le rattrapage reprend à la séance normale suivante
     const calm = !!(a.deload || a.recov || a.soft) && !a.back;
@@ -575,7 +577,7 @@ export function finishSession(light = false) {
     const was = bestE1rm(it.name), now = e1rm(it);
     if (was && now && now > was + 0.05) strength.push({ name: it.name, from: was, to: now });
     if (it.outcome !== 'skip') {
-      for (const t of S.templates) for (const x of t.exercises) if (norm(x.name) === norm(it.name)) { x.w = p.w; x.reps = p.reps; x.fails = p.fails; x.limit = p.limit || undefined; x.pre = preNext; if (p.max) { x.min = p.min; x.max = p.max; } }
+      for (const t of S.templates) for (const x of t.exercises) if (norm(x.name) === norm(it.name)) { x.w = p.w; x.reps = p.reps; x.fails = p.fails; x.limit = p.limit || undefined; if (pre != null || !x.pre) x.pre = preNext; if (p.max) { x.min = p.min; x.max = p.max; } }
       // exercices hors programme (remplacements) : on garde leur progression pour la prochaine fois
       S.library = S.library || {};
       S.library[norm(it.name)] = { w: p.w, reps: p.reps, min: p.min ?? it.min, max: p.max ?? it.max, inc: it.inc, fails: p.fails, bw: !!it.bw, ...(preNext ? { pre: preNext } : {}) };

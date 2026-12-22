@@ -329,6 +329,8 @@ export function typedExName(v, old) {
 }
 /** v0.10.83 · champ → bouton que la touche Entrée déclenche (feuilles à un seul champ). */
 /** v0.10.163 · exercice visé par son identifiant (la liste a pu changer entre l'affichage et le toucher : synchro), sinon par sa place. */
+/** v0.10.167 · charge corrigée après un exercice déjà validé : les séries notées suivent (sinon progression à 60, force et tonnage à 50). */
+export function logW(it) { if (it.setsDone >= it.sets && Array.isArray(it.log)) it.log.forEach((l, k) => { if (l) l.w = setWeight(it, k); }); }
 export const xIndex = (a, el) => (el.dataset.id ? a.findIndex((e) => e.id === el.dataset.id) : (+el.dataset.i >= 0 && +el.dataset.i < a.length ? +el.dataset.i : -1));
 export const ENTER_GO = { 'fr-code': 'fr-add-go', 'club-code': 'club-join-go', 'link-in': 'link-open', 'scan-code': 'scan-lookup', 'club-name': 'club-rename-go' };
 /** v0.10.110 · supprimer un repas ; « Annuler » le remet à sa place sans effacer ce qui a été noté entre-temps. */
@@ -567,7 +569,8 @@ export const ACTIONS = {
   },
   'stuck-light': (el) => {
     const it = S.active.items[+el.dataset.i];
-    it.w = Math.max(it.inc, roundTo(it.w * 0.9, it.inc)); it.reps = it.min; it.fails = 0;
+    const inc = it.inc || 2.5;
+    it.w = Math.max(inc, roundTo(it.w * 0.9, inc)); it.reps = it.min; it.fails = 0;
     (S.stuckReset || (S.stuckReset = {}))[norm(it.name)] = dk();   // v0.9.89 : la stagnation se recompte à partir d'ici
     closeSheet(); save(); render(); toast(tr('Charge allégée pour repartir'));
   },
@@ -669,11 +672,11 @@ export const ACTIONS = {
     const steps = U() === 'lb' ? [1, 2.5, 5, 10] : [0.5, 1, 2.5, 5];   // crans de − et + ; la valeur exacte se tape aussi
     if (it.bw) return openStepper({ steps,   // v0.9.39 : lest (+) ou assistance (−) sur un exercice au poids du corps
       title: tr(it.name), sub: tr('Lest : charge ajoutée (ceinture, gilet). Assistance : en négatif (machine, élastique). 0 = poids du corps seul.'), value: it.w || 0, step: it.inc || 2.5, min: -100, max: 200, unit: U(),
-      onOk: (v) => { it.w = round1(v) || null; save(); render(); },
+      onOk: (v) => { it.w = round2(v) || null; logW(it); save(); render(); },
     });
     openStepper({ steps,
       title: tr(it.name), sub: tr(it.w == null ? 'Première fois : la charge proposée laisse 2 à 3 reps en réserve. Ajuste si besoin.' : 'Charge utilisée'), value: it.w ?? suggestWeight(it.name) ?? 10, step: it.inc || 1, min: 0, max: 400, unit: U(),
-      onOk: (v) => { if (it.w == null) it.firstW = true; it.w = round2(v); save(); render(); },
+      onOk: (v) => { if (it.w == null) it.firstW = true; it.w = round2(v); logW(it); save(); render(); },
     });
   },
   'warm-set': (el) => {
@@ -695,7 +698,7 @@ export const ACTIONS = {
     const e = UI.setEd, it = S.active.items[e.i], d = +el.dataset.d;
     const f = el.dataset.f;
     if (f === 'reps' || f === 'l' || f === 'r') { e[f] = Math.max(0, Math.min(100, e[f] + d)); if (e.l != null) e.reps = Math.min(e.l, e.r); }
-    else e.w = Math.max(it.bw ? -100 : 0, round1((e.w ?? it.w ?? 0) + d * (it.inc || 1)));
+    else e.w = Math.max(it.bw ? -100 : 0, round2((e.w ?? it.w ?? 0) + d * (it.inc || 1)));   // v0.10.167 : au centième (palier 1,25 : 63,75 et non 63,8)
     buzz(6); $('#sheet-body').innerHTML = setEditHTML();
   },
   'se-rir': (el) => { const e = UI.setEd, v = +el.dataset.v; e.rir = e.rir === v ? null : v; buzz(6); $('#sheet-body').innerHTML = setEditHTML(); },
@@ -712,6 +715,8 @@ export const ACTIONS = {
     const commit = (actual = null) => {
       // v0.10.108 : « Raté » avec moins de reps que des séries déjà notées : ces séries ne disent plus vrai (record et tonnage faussés)
       if (o === 'fail' && actual != null && it.log?.some((l) => l && l.reps > actual)) it.log = undefined;
+      // v0.10.167 : « Trop facile : 15 reps » après des séries notées à 10 : le carnet suit (force estimée, niveau et tonnage lisent le carnet)
+      if (o === 'easy' && actual != null) for (const l of it.log || []) if (l && l.reps < actual) { l.reps = actual; if (l.l != null) l.l = l.r = actual; }
       it.outcome = o; it.actual = actual; it.setsDone = it.sets;
       UI.open = null; UI.justDone = o === 'skip' ? null : +el.dataset.i; stopTimer(); buzz(40); save(); render(); UI.justDone = null;
       document.querySelector<HTMLInputElement>('.ex-open')?.scrollIntoView({ behavior: smooth(), block: 'center' });

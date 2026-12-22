@@ -5286,6 +5286,24 @@ test('réglages abîmés (v0.10.166) : prénom, langue ou thème qui ne sont pas
   expect([ok.settings.name, ok.settings.theme], ['Léa', 'dark']);
 });
 
+test('progression (v0.10.167) : lest retiré au 2e échec, assistance linéaire sans lest, palier absent, remplaçant pas « 1re fois », carnet qui suit la charge', () => {
+  const adv = T.S.settings.advanced; T.S.settings.advanced = true;
+  try {
+    const a = T.nextPrescription(ex({ name: 'Tractions', bw: true, w: 2.5, inc: 2.5, fails: 1, outcome: 'fail', actual: 4, log: [] }));
+    expect([a.kind, a.w], ['deload', 0], 'lest +2,5 retiré');
+    const b = T.nextPrescription(ex({ name: 'Tractions', bw: true, w: -2.5, inc: 2.5, prog: 'linear', outcome: 'done', log: [{ reps: 10, w: -2.5, rir: 4 }, { reps: 10, w: -2.5, rir: 4 }, { reps: 10, w: -2.5, rir: 3 }] }));
+    expect(b.w <= 0, true, 'assistance → jamais de lest d\'un coup : ' + b.w);
+    const c = T.nextPrescription(ex({ reps: 12, inc: undefined, outcome: 'done', log: [] }));
+    expect(Number.isFinite(c.w), true, 'palier absent : ' + c.w);
+  } finally { T.S.settings.advanced = adv; }
+  expect(['firstW' in T.SWAP_RESET, 'limit' in T.SWAP_RESET], [true, true]);
+  const it = { name: 'Chest press', sets: 2, setsDone: 2, w: 60, log: [{ reps: 10, w: 50 }, { reps: 10, w: 50 }] };
+  T.logW(it);
+  expect(it.log.map((l) => l.w), [60, 60]);
+  const mn = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8');
+  if (!/if \(o === 'easy' && actual != null\) for \(const l of it\.log/.test(mn) || !/round2\(\(e\.w \?\? it\.w \?\? 0\) \+ d/.test(mn)) throw new Error('trop facile / éditeur de série');
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;
