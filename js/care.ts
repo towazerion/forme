@@ -184,7 +184,7 @@ export function careHTML() {
   const cur = on.get(sel);
   return `<div class="care">
     <p class="small muted center" style="margin:0 0 6px">${tr('Touche l\'endroit qui fait mal : Forme adapte tes séances autour, le temps qu\'il faut.')}</p>
-    <div class="care-fig"><svg class="bodyfig" viewBox="11 1 78 215" aria-hidden="false"><use href="#bd-f"/>${dots}</svg>
+    <div class="care-fig"><svg class="bodyfig" viewBox="11 1 78 215" aria-hidden="true"><use href="#bd-f"/>${dots}</svg>
       <div class="care-list">${Object.entries<any>(ZONES).map(([k, Z]) => `<button class="chip ${k === sel ? 'on' : ''}" data-action="care-z" data-z="${k}" aria-pressed="${k === sel}">${tr(Z.n)}${on.has(k) ? ` ${ic('check')}` : ''}</button>`).join('')}</div></div>
     ${sel ? `${cur ? `<div class="care-cur">${ic('shield')}<span class="grow">${tr(sel === 'hip' || sel === 'ankle' ? '{z} ménagée' : '{z} ménagé', { z: tr(ZONES[sel].n) })} ${cur.e ? tr('jusqu\'au {d}', { d: fmtDate(cur.e, { day: 'numeric', month: 'long' }) }) : tr('sans date de fin')}</span><button class="tinted" data-action="care-end" data-z="${sel}">${tr('C\'est fini')}</button></div>` : `
       <div class="section-label">${tr('Pendant')}</div>

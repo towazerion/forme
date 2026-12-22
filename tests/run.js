@@ -5592,6 +5592,17 @@ test('anglais (v0.10.192) : repli « Un ami » traduit à l\'affichage et dans l
   if (!/name: p\.name \|\| tr\('Un ami'\)/.test(fs.readFileSync(path.join(root, 'js/cloud.ts'), 'utf8'))) throw new Error('ami sans pseudo');
 });
 
+test('accessibilité (v0.10.193) : choix maison annoncés, menus pas en bascule, focus gardé dans les feuilles, valeur du stepper dite, Annuler du toast plus long', () => {
+  const mn = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8'), ui = fs.readFileSync(path.join(root, 'js/ui.ts'), 'utf8'), css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8');
+  for (const [cond, what] of [
+    [/\.cy-energy button, \.cd-feel button, \.cd-acts button, button\.ob-choice, button\.ob-act/.test(mn) && /attributeFilter: \['class'\]/.test(mn), 'choix maison'],
+    [/button\.choice:not\(\[role\]\):not\(\.menu-item\)/.test(mn) && /class="block choice menu-item"/.test(ui), 'menus'],
+    [/closest\?\.\('#sheet-body, #onboard'\)/.test(mn), 'focus dans les feuilles'],
+    [/srSay\(`\$\{el\.value\} \$\{SH\.unit \|\| ''\}`\.trim\(\)\)/.test(ui), 'stepper'],
+    [/undo \? 8000/.test(ui) && /t\.onfocusin = \(\) => clearTimeout\(toastTimer\)/.test(ui), 'toast'],
+    [/input\.switch:focus-visible \{ outline:/.test(css), 'contour interrupteur']]) if (!cond) throw new Error(what);
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });

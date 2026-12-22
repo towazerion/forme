@@ -216,7 +216,7 @@ export function portionHTML() {
   return `<div class="portion">
     <div class="portion-name">${esc(tr(P.name))}</div>
     <div class="portion-val"><b id="pv-k">${kc}</b><small>kcal</small><span id="pv-p">${P.pu && N.cc == null ? tr('protéines inconnues') : macroLine(N)}</span></div>
-    ${P.g ? `<div class="seg mini portion-mode" role="tablist">
+    ${P.g ? `<div class="seg mini portion-mode" role="group" aria-label="${tr('Quantité')}">
       <button class="${byG ? '' : 'on'}" data-action="portion-mode" data-m="q">${tr('Portions')}</button>
       <button class="${byG ? 'on' : ''}" data-action="portion-mode" data-m="g">${tr(u === 'ml' ? 'Millilitres' : 'Grammes')}</button></div>` : ''}
     ${byG ? `

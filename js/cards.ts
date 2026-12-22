@@ -431,7 +431,7 @@ export function openCard(kind, ref, title, o: any = {}) {
 }
 function cardSheet() {
   const sw = (k, on, b, sub) => `<label class="switch-row"><span><b>${b}</b><small>${sub}</small></span><input type="checkbox" class="switch" data-card="${k}" ${on ? 'checked' : ''}></label>`;
-  const seg = (lab, act, cur, opts, cls = '') => `<div class="seg mini portion-mode ${cls}" role="tablist" aria-label="${lab}">${Object.entries<any>(opts).map(([k, l]) => `<button role="tab" class="${cur === k ? 'on' : ''}" data-action="${act}" data-f="${k}" aria-selected="${cur === k}">${tr(typeof l === 'string' ? l : l.label)}</button>`).join('')}</div>`;
+  const seg = (lab, act, cur, opts, cls = '') => `<div class="seg mini portion-mode ${cls}" role="group" aria-label="${lab}">${Object.entries<any>(opts).map(([k, l]) => `<button class="${cur === k ? 'on' : ''}" data-action="${act}" data-f="${k}" aria-pressed="${cur === k}">${tr(typeof l === 'string' ? l : l.label)}</button>`).join('')}</div>`;
   const fmts = Object.fromEntries(Object.entries(CARD_FMTS).filter(([k]) => k !== 'sticker' || CARD.kind === 'session'));
   const inv = myInvite(), chal = CARD.kind === 'challenge' && !CARD.ref.guild;
   $('#sheet-body').innerHTML = `${seg(tr('Format'), 'card-fmt', CARD.fmt, fmts, 'share-fmt')}

@@ -1324,8 +1324,19 @@ export function boot() {
   // Lecteur d'écran : les choix à bascule (segments, pastilles, options) annoncent s'ils sont sélectionnés.
   if (typeof MutationObserver === 'function') {
     let raf = 0;
-    const sync = () => { raf = 0; document.querySelectorAll<HTMLInputElement>('.seg button, button.chip, button.choice').forEach((b) => b.setAttribute('aria-pressed', String(b.classList.contains('on')))); };
-    new MutationObserver(() => { if (!raf) raf = requestAnimationFrame(sync); }).observe(document.body, { childList: true, subtree: true });
+    // v0.10.193 : aussi les choix maison (énergie, ressenti cardio, présentation) ; jamais les simples actions (menus, boutons à rôle propre) ;
+    // suivi aussi quand seule la classe « on » change (pesée Hier/Aujourd'hui, cran du stepper)
+    const PICK = '.seg button:not([role]), button.chip:not([role]), button.choice:not([role]):not(.menu-item), .cy-energy button, .cd-feel button, .cd-acts button, button.ob-choice, button.ob-act';
+    const sync = () => { raf = 0; document.querySelectorAll<HTMLInputElement>(PICK).forEach((b) => { const v = String(b.classList.contains('on')); if (b.getAttribute('aria-pressed') !== v) b.setAttribute('aria-pressed', v); }); };
+    new MutationObserver(() => { if (!raf) raf = requestAnimationFrame(sync); }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+    // v0.10.193 : feuille ou présentation redessinée sur place après un choix : le focus revient sur le même bouton (sinon il retombait en haut de page)
+    let back = null;
+    document.addEventListener('click', (e: Ev) => {
+      const el = e.target.closest?.('[data-action]'), root = el?.closest?.('#sheet-body, #onboard');
+      const attrs = el ? [...el.attributes].filter((a) => a.name.startsWith('data-') && a.name !== 'data-from' && a.name !== 'data-to') : [];
+      back = root && attrs.length ? { root, sig: el.tagName.toLowerCase() + attrs.map((a) => `[${a.name}="${CSS.escape(a.value)}"]`).join('') } : null;
+      if (back) setTimeout(() => { const b = back; back = null; if (!b || (document.activeElement && document.activeElement !== document.body)) return; const n = b.root.isConnected && b.root.querySelector(b.sig); if (n) try { n.focus({ preventScroll: true }); } catch (x) {} }, 0);
+    }, true);
   }
   // Clavier : les éléments qui ne sont pas de vrais boutons (cases du calendrier) se déclenchent aussi avec Entrée ou Espace.
   document.addEventListener('keydown', (e: Ev) => {

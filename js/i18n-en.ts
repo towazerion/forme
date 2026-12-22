@@ -1798,6 +1798,7 @@ export default {
   'Ton coach de salle, gratuit': 'Your gym coach, free',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  'Quantité': 'Quantity',
   'Haut A': 'Upper A',
   'Bas A': 'Lower A',
   'Haut B': 'Upper B',

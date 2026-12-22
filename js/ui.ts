@@ -192,7 +192,10 @@ export function toast(msg, undo?: () => void) {
   }
   t.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { t.classList.remove('show'); t.querySelectorAll('.toast-undo').forEach((x: any) => { x.onclick = null; x.remove(); }); }, undo ? 5000 : Math.min(6000, 2200 + String(msg).length * 40));   // v0.9.89 : le temps de lire
+  // v0.10.193 : « Annuler » reste tant qu'il a le focus (lecteur d'écran, clavier), puis 8 s au lieu de 5
+  if (undo) { t.onfocusin = () => clearTimeout(toastTimer); t.onfocusout = () => { clearTimeout(toastTimer); toastTimer = setTimeout(hide, 3000); }; } else t.onfocusin = t.onfocusout = null;
+  const hide = () => { t.classList.remove('show'); t.querySelectorAll('.toast-undo').forEach((x: any) => { x.onclick = null; x.remove(); }); };
+  toastTimer = setTimeout(hide, undo ? 8000 : Math.min(6000, 2200 + String(msg).length * 40));   // v0.9.89 : le temps de lire
 }
 
 export const bar = (value, goal) => `<div class="bar"><i style="width:${goal ? Math.max(0, Math.min(100, (value / goal) * 100)) : 0}%"></i></div>`;
@@ -225,11 +228,12 @@ export function renderStep(bump = false) {
   el.value = Number.isInteger(SH.value) ? String(SH.value) : kg(SH.value);
   // v0.10.174 : valeur trop large pour la place (grand texte, petit écran, « 100,5 ») : le chiffre rapetisse au lieu d'être coupé
   try { el.style.fontSize = ''; if (el.scrollWidth > el.clientWidth + 1) el.style.fontSize = `${Math.max(20, Math.floor(parseFloat(getComputedStyle(el).fontSize) * el.clientWidth / el.scrollWidth))}px`; } catch (e) { /* sans mise en page (tests) */ }
-  if (bump) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+  // v0.10.193 : valeur annoncée après + ou −
+  if (bump) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); srSay(`${el.value} ${SH.unit || ''}`.trim()); }
 }
 export function openChoices(title, items) {
   $('#sheet-title').textContent = title;
-  $('#sheet-body').innerHTML = items.map((it) => `<button class="block choice" data-action="${it.action}" ${Object.entries<any>(it.data || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')}>${it.html}</button>`).join('') +
+  $('#sheet-body').innerHTML = items.map((it) => `<button class="block choice menu-item" data-action="${it.action}" ${Object.entries<any>(it.data || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')}>${it.html}</button>`).join('') +
     `<button class="plain block" data-action="sheet-close" style="margin-top:6px">${tr('Annuler')}</button>`;
   showSheet();
 }
