@@ -4746,7 +4746,9 @@ for (const [VAR, lbl] of [['fr', ''], ['en', ' — en anglais, en livres, cycle 
           if (T.S.active.kind === 'cardio') { T.S.active.run = { t0: now - 1800e3, paused: 0, pause: null, skip: 0 }; T.cdStop(false); T.S.active.feel = 'ok'; T.finishCardio(); }
           else {
             for (let i = 0; i < T.S.active.items.length; i++) { const it = T.S.active.items[i]; if (it.w == null && !it.bw) it.w = 20; for (let k = 0; k < it.sets; k++) T.ACTIONS['set-done']({ dataset: { i: String(i) } }); T.ACTIONS.outcome({ dataset: { i: String(i), o: rnd() < 0.15 ? 'fail' : 'done' } }); if (T.UI.step) T.UI.step = null; }
+            if (process.env.EN_SCAN && VAR === 'en') fs.appendFileSync(process.env.EN_SCAN, T.sessionView() + '\n');
             now += 3000e3; T.ACTIONS.finish(); T.ACTIONS['sheet-ok']?.({ dataset: {} });
+            if (process.env.EN_SCAN && VAR === 'en' && T.UI.summary) fs.appendFileSync(process.env.EN_SCAN, T.summaryView() + '\n' + (globalThis.document?.querySelector?.('#sheet-body')?.innerHTML || '') + '\n');
           }
           if (!T.S.active) sess++;   // tout « raté » : l'app demande les reps, rien n'est validé, elle refuse de finir (normal)
           T.S.active = null; T.UI.summary = null; T.UI.step = null;
@@ -4768,6 +4770,37 @@ for (const [VAR, lbl] of [['fr', ''], ['en', ' — en anglais, en livres, cycle 
     if (T.S.sessions.length !== sess) bad.add(`séances ${T.S.sessions.length}/${sess}`);
   } finally { globalThis.Date = RD; T.UI.pTab = undefined; T.S = keep; T.setLang('fr'); }
   expect([[...fails].slice(0, 8), [...bad].slice(0, 6)], [[], []]);
+});
+
+test('anglais (v0.10.133) : les fenêtres du bas (fiche exercice, muscle, mesures, cycle, matériel, repas, activité, réglages…) ne gardent pas de français', () => {
+  const keep = T.S, out = new Map();
+  T.S = T.defaults(); T.S.onboarded = true;
+  T.applyPlan(prof({ goal: 'muscle', days: 3, sex: 'f' }), 70, null, 6);
+  T.S.cycle = { on: true, mode: 'normal', periods: [{ start: T.addDays(T.dk(), -10), len: 5 }], log: {}, len: 28, plen: 5 };
+  T.S.sessions = [0, 3, 6].map((n, i) => ({ id: 's' + i, date: T.addDays(T.dk(), -n), name: 'Full body A', duration: 2400, results: [{ name: 'Presse à cuisses', sets: 3, reps: 10, w: 60, outcome: 'done', log: [{ reps: 10, w: 60 }] }] }));
+  T.S.settings.lang = 'en'; T.setLang('en');
+  // faux document qui garde ce que chaque fenêtre écrit (le stub habituel oublie tout)
+  const rec = {}, oldDoc = globalThis.document;
+  const el = (sel) => (rec[sel] ||= new Proxy({ innerHTML: '', textContent: '', value: '' }, { get: (o, k) => (k in o ? o[k] : stub), set: (o, k, v) => { o[k] = v; return true; } }));
+  globalThis.document = new Proxy(stub, { get: (t, k) => (k === 'querySelector' ? (q) => el(q) : k === 'getElementById' ? (q) => el('#' + q) : stub) });
+  const sheet = () => rec['#sheet-body']?.innerHTML || '';
+  const calls = [['fiche exercice', () => T.openExSheet('Presse à cuisses')], ['muscle', () => T.openMuscle('Quadriceps')], ['mesures', () => T.openMeasures()], ['cycle', () => T.openCycle()],
+    ['règles', () => T.openPeriod()], ['matériel', () => T.openGear()], ['collations', () => T.openSnacks()], ['comprendre', () => T.openLearn()], ['activité', () => T.openActivity()],
+    ['ressenti', () => T.openFeel(T.S.templates[0].id)], ['pépin', () => T.openCare()], ['note', () => T.openMemo('Presse à cuisses')], ['choix exercice', () => T.openExPicker()],
+    ['repas', () => T.openMealSheet()], ['repas perso', () => T.openCustomMeal()], ['exercice perso', () => T.openCustomEx()], ['nouveau défi', () => T.openNewChallenge()],
+    ['rappels', () => T.openNotifs()], ['profil', () => T.openProfileEdit()], ['santé', () => T.openHealthAsk()], ['périnée', () => T.openPelvic()]];
+  const fails = [];
+  try {
+    for (const [k, fn] of calls) {
+      if (rec['#sheet-body']) rec['#sheet-body'].innerHTML = '';
+      try { fn(); } catch (e) { fails.push(`${k} : ${String(e.message).slice(0, 60)}`); continue; }
+      const txt = sheet().replace(/<(script|style)[\s\S]*?<\/\1>/g, '').replace(/<[^>]+>/g, '\n');
+      for (const line of txt.split('\n').map((x) => x.trim()).filter((x) => x.length > 2))
+        if (/[éèàùêçâôû]|\b(de|la|le|les|des|une|et|ton|ta|tes|séance|semaine|jours?|avec|pour|sur|tu|ce|cette|ou)\b/.test(line.replace(/\bet al\./g, ''))) out.set(line.slice(0, 90), k);
+    }
+  } finally { globalThis.document = oldDoc; T.S.settings.lang = 'fr'; T.setLang('fr'); T.S = keep; }
+  if (process.env.EN_LIST) for (const [l, k] of out) console.log('   FR', k, '·', l);
+  expect([fails, [...out.keys()].slice(0, 12)], [[], []]);
 });
 
 (async () => {
