@@ -331,17 +331,26 @@ export function cardioTick() {
   const total = blocksSec(a.blocks), mk = el('cd-mark'); if (mk) mk.style.left = `${Math.min(100, (pos / total) * 100).toFixed(2)}%`;
   const l = el('cd-left'); if (l) l.textContent = fmtDur(total - pos);
 }
-// L'app passe en arrière-plan pendant un bloc : notification (avec vibration) au changement suivant.
-export let cdBg = null;
+// L'app passe en arrière-plan pendant un bloc : notification (avec vibration) à chaque changement de bloc.
+// v0.10.164 : tous les changements restants (avant : seulement le suivant), et au retour on reprend sans annoncer un bloc déjà commencé
+export let cdBg = [];
 if (typeof document.addEventListener === 'function') document.addEventListener('visibilitychange', () => {
-  clearTimeout(cdBg);
+  for (const t of cdBg) clearTimeout(t);
+  cdBg = [];
   const a = S.active;
-  if (document.visibilityState === 'visible' || a?.kind !== 'cardio' || !a.run || a.run.pause || a.ended) return;
+  if (document.visibilityState === 'visible' || a?.kind !== 'cardio' || !a.run || a.ended) return;
+  CD.bi = null;
+  if (a.run.pause || !Array.isArray(a.blocks)) return;
   if (!S.settings.notif || !('Notification' in window) || Notification.permission !== 'granted') return;
-  const at = cdAt(a, cdPos(a)), nb = a.blocks[at.i + 1];
-  cdBg = setTimeout(() => navigator.serviceWorker?.ready.then((reg) => reg.showNotification(nb ? tr(nb.l) : tr('Séance terminée'), {
-    body: nb ? `${tr(EFFORT[nb.i].name)} · ${fmtSec(nb.s)}` : tr('Bravo ! Dis-moi comment c\'était.'), tag: 'forme-cardio', renotify: true,
-    vibrate: [200, 100, 200], icon: 'icons/app-192.png', badge: 'icons/app-192.png' })).catch(() => {}), Math.max(0, at.left * 1000));
+  const at = cdAt(a, cdPos(a));
+  let wait = at.left;
+  for (let i = at.i + 1; i <= a.blocks.length && i <= at.i + 60; i++) {
+    const nb = a.blocks[i], ms = Math.max(0, wait * 1000);
+    cdBg.push(setTimeout(() => navigator.serviceWorker?.ready.then((reg) => reg.showNotification(nb ? tr(nb.l) : tr('Séance terminée'), {
+      body: nb ? `${tr(EFFORT[nb.i]?.name || '')} · ${fmtSec(nb.s)}` : tr('Bravo ! Dis-moi comment c\'était.'), tag: 'forme-cardio', renotify: true,
+      vibrate: [200, 100, 200], icon: 'icons/app-192.png', badge: 'icons/app-192.png' })).catch(() => {}), ms));
+    if (nb) wait += nb.s;
+  }
 });
 
 /* ---------- Affichage ---------- */

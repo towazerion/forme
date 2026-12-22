@@ -127,13 +127,19 @@ export const announceRest = (left) => srSay(tr('Repos : {t}', { t: restWords(lef
 
 /* Écran allumé pendant la séance (Wake Lock), redemandé quand on revient sur l'app. */
 export let wakeLock = null;
+// v0.10.164 : une demande en cours compte (« Abandonner » juste après le démarrage relâche l'écran dès qu'elle aboutit ; pas de 2e demande)
+let wakeAsk = null, wakeWant = false;
 export async function keepAwake(on) {
+  wakeWant = !!on;
   try {
-    if (on && 'wakeLock' in navigator && !wakeLock && document.visibilityState === 'visible') {
-      wakeLock = await navigator.wakeLock.request('screen');
-      wakeLock.addEventListener('release', () => { wakeLock = null; });
-    } else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
-  } catch (e) { wakeLock = null; }
+    if (on && 'wakeLock' in navigator && !wakeLock && !wakeAsk && document.visibilityState === 'visible') {
+      wakeAsk = navigator.wakeLock.request('screen');
+      const l = await wakeAsk; wakeAsk = null;
+      if (!wakeWant) { await l.release(); return; }
+      wakeLock = l;
+      wakeLock.addEventListener('release', () => { if (wakeLock === l) wakeLock = null; });
+    } else if (!on && wakeLock) { const l = wakeLock; wakeLock = null; await l.release(); }
+  } catch (e) { wakeAsk = null; wakeLock = null; }
 }
 
 /* Si l'app passe en arrière-plan pendant un repos : notification (avec vibration) à la fin du repos. */
@@ -253,6 +259,8 @@ export function showSheet() {
   clearTimeout(sheetTimer);
   s.classList.remove('closing');
   if (s.hidden) { sheetFrom = document.activeElement; s.hidden = false; setModal(true); s.querySelector?.('.sheet-panel')?.focus?.({ preventScroll: true }); }
+  // v0.10.164 : feuille remplacée pendant sa fermeture (le bouton touché a disparu) : le focus revient dans la feuille au lieu de tomber sur la page
+  else if (!s.contains?.(document.activeElement)) s.querySelector?.('.sheet-panel')?.focus?.({ preventScroll: true });
   globalThis.dispatchEvent?.(new Event('forme:sheet'));   // v0.9.89 : la garde du bouton Retour suit l'ouverture (main.ts)
   const body = $('#sheet-body'); if (body) body.scrollTop = 0;   // un nouveau contenu commence en haut
 }

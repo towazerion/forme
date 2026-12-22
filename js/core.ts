@@ -19,7 +19,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.163';
+export const APP_VERSION = '0.10.164';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -828,6 +828,8 @@ export function sanitize(d) {
   if (obj(out.settings) && Array.isArray(out.settings.plan) && !out.settings.plan.every((p) => obj(p) && day(p.date) && Number.isFinite(p.kg))) out.settings = { ...out.settings, plan: out.settings.plan.filter((p) => obj(p) && day(p.date) && Number.isFinite(+p.kg)).map((p) => (typeof p.kg === 'number' ? p : { ...p, kg: +p.kg })) };
   // v0.10.128 : séance en cours sans liste d'exercices lisible → abandonnée ; un exercice illisible part seul
   if (d.active != null && !obj(d.active)) out.active = null;
+  // v0.10.164 : séance cardio sans blocs lisibles → abandonnée (sinon l'écran plantait à chaque ouverture, sans sortie)
+  else if (obj(d.active) && d.active.kind === 'cardio' && !(Array.isArray(d.active.blocks) && d.active.blocks.length && d.active.blocks.every((b) => obj(b) && Number.isFinite(b.s) && b.s > 0))) out.active = null;
   else if (obj(d.active) && !(Array.isArray(d.active.items) ? d.active.items.every(obj) : d.active.kind === 'cardio' && d.active.items == null)) out.active = { ...d.active, items: Array.isArray(d.active.items) ? d.active.items.filter(obj) : [] };
   deepClean(out);   // v0.10.143
 

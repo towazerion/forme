@@ -5216,7 +5216,7 @@ test('nutrition (v0.10.162) : caméra arrêtée si le scanner est fermé au dém
   const nu = fs.readFileSync(path.join(root, 'js/nutrition.ts'), 'utf8'), mn = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8');
   if (!/if \(gen !== SCAN\.gen \|\| !sh \|\| sh\.hidden \|\| sh\.classList\.contains\('closing'\)\) \{ stream\.getTracks\(\)\.forEach\(\(t\) => t\.stop\(\)\); return; \}/.test(nu)) throw new Error('caméra : arrêt si la feuille est fermée pendant le démarrage');
   if (!/serving_quantity >= 20/.test(nu)) throw new Error('petite portion : base 100 g');
-  if (!/UI\.customDay \|\| ''\);/.test(mn) || !/'share-send', 'food'\]/.test(mn)) throw new Error('repas perso après minuit / double appui sur la note du jour');
+  if (!/UI\.customDay \|\| ''\);/.test(mn) || !/'share-send', 'food'/.test(mn)) throw new Error('repas perso après minuit / double appui sur la note du jour');
   const g0 = T.SCAN.gen; T.stopScan(); expect(T.SCAN.gen, g0 + 1, 'stopScan prévient une ouverture en attente');
   const keep = T.S.meals;
   try {
@@ -5239,6 +5239,20 @@ test('éditeur (v0.10.163) : Retirer/Monter/Descendre visent l\'exercice par son
   expect([T.xIndex(a, { dataset: { id: 'c', i: '0' } }), T.xIndex(a, { dataset: { id: 'zz', i: '1' } }), T.xIndex(a, { dataset: { i: '1' } }), T.xIndex(a, { dataset: { i: '7' } })], [2, -1, 1, -1]);
   const st = fs.readFileSync(path.join(root, 'js/settings.ts'), 'utf8');
   for (const act of ['x-up', 'x-down', 'x-del']) if (!st.includes(`data-action="${act}" data-i="\${i}" data-id="\${esc(x.id)}"`)) throw new Error(act + ' sans data-id');
+});
+
+test('cardio (v0.10.164) : séance cardio abîmée abandonnée au chargement ; double toucher sur Bloc suivant ; retour silencieux ; annulations ciblées', () => {
+  const base = JSON.parse(JSON.stringify(T.S));
+  for (const blocks of [undefined, 'x', [], [{ s: 'abc' }], [null]]) {
+    const o = T.sanitize({ ...base, active: { kind: 'cardio', start: Date.now(), run: { t0: Date.now() }, blocks } });
+    expect(o.active, null, JSON.stringify(blocks));
+  }
+  const ok = T.sanitize({ ...base, active: { kind: 'cardio', start: Date.now(), blocks: [{ s: 60, i: 1, l: 'Marche' }] } });
+  expect(Array.isArray(ok.active?.blocks), true, 'une séance cardio saine reste');
+  const mn = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8'), cd = fs.readFileSync(path.join(root, 'js/cardio.ts'), 'utf8'), ui = fs.readFileSync(path.join(root, 'js/ui.ts'), 'utf8');
+  for (const [cond, what] of [[/'cd-skip', 'cd-pause'\]\)/.test(mn), 'double toucher Bloc suivant / Pause'], [/CD\.bi = null;\n  if \(a\.run\.pause/.test(cd), 'retour sur l\'app sans annonce'],
+    [/for \(let i = at\.i \+ 1; i <= a\.blocks\.length/.test(cd), 'tous les changements de bloc notifiés'], [/S\.weights = \[\.\.\.S\.weights, gone\]/.test(mn) && /S\.measures = \[\.\.\.S\.measures, gone\]/.test(mn), 'annulation ciblée pesée/mesure'],
+    [/if \(!wakeWant\) \{ await l\.release\(\); return; \}/.test(ui), 'verrou d\'écran relâché après une demande en cours']]) if (!cond) throw new Error(what);
 });
 
 (async () => {

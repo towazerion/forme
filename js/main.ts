@@ -615,7 +615,8 @@ export const ACTIONS = {
   },
   'measure-add': () => openMeasures(),
   'measure-save': () => saveMeasures(),
-  'measure-del': () => { const was = S.measures; S.measures = S.measures.filter((m) => m.date !== dk()); save(); closeSheet(); render(); toast(tr('Mesure supprimée'), () => { S.measures = was; save(); render(); }); },
+  // v0.10.164 : « Annuler » remet seulement la mesure supprimée (une synchro ou une saisie pendant le message reste)
+  'measure-del': () => { const k = dk(), gone = S.measures.find((m) => m.date === k); S.measures = S.measures.filter((m) => m.date !== k); save(); closeSheet(); render(); toast(tr('Mesure supprimée'), () => { if (gone && !S.measures.some((m) => m.date === k)) S.measures = [...S.measures, gone].sort((a, b) => a.date.localeCompare(b.date)); save(); render(); }); },
   'measure-key': (el) => { UI.mKey = el.dataset.k; render(); },
   ptab: (el) => { UI.pTab = el.dataset.t; buzz(6); render(true); },
   // bilan : semaine ou mois (v0.9.58) ; v0.9.78 : changé sur place, sans redessiner la page
@@ -797,9 +798,10 @@ export const ACTIONS = {
     });
   },
   'weigh-del': (el) => {
-    const d = el.dataset.d, was = S.weights;
+    const d = el.dataset.d, gone = S.weights.find((x) => x.date === d);
     S.weights = S.weights.filter((x) => x.date !== d); closeSheet(); save(); render();
-    levelKeep(); save(); toast(tr('Pesée supprimée'), () => { S.weights = was; levelKeep(); save(); render(); });
+    // v0.10.164 : « Annuler » remet seulement la pesée supprimée (une nouvelle pesée ou une synchro pendant le message reste)
+    levelKeep(); save(); toast(tr('Pesée supprimée'), () => { if (gone && !S.weights.some((x) => x.date === d)) S.weights = [...S.weights, gone].sort((a, b) => a.date.localeCompare(b.date)); levelKeep(); save(); render(); });
   },
   'weigh-day': (el) => { UI.weighDay = el.dataset.d; document.querySelectorAll<HTMLInputElement>('[data-action="weigh-day"]').forEach((c) => c.classList.toggle('on', c === el)); const w = S.weights.find((x) => x.date === UI.weighDay); if (w) { SH.value = bwv(w.kg); renderStep(true); } },
   'dist-set': (el) => { S.settings.distUnit = el.dataset.u === 'mi' ? 'mi' : 'km'; save(); buzz(6); render(); toast(tr('Distances en {u}', { u: DU() })); },
@@ -1128,7 +1130,7 @@ export function boot() {
   // défis, liens (social.ts) ; amis en ligne, compte (friends.ts) ; onglet Amis (amis.ts)
   Object.assign(ACTIONS, ACTIONS_CYCLE, ACTIONS_MAMA);
   const CSV_MAX = 20e6, BACKUP_MAX = 100e6;   // historique CSV : 20 Mo ; sauvegarde (photos comprises, une par mois pendant des années) : 100 Mo
-  const ONCE = new Set(['ob-end', 'ob-skip', 'set-done', 'celeb-close', 'finish', 'meal-copy', 'day-copy', 'meal-custom', 'act-add', 'x-pick', 'portion-ok', 'sheet-ok', 'amrap-ok', 'meal-add', 'finish-light', 'share-send', 'food']);   // v0.10.109 : finish-light aussi (double toucher)
+  const ONCE = new Set(['ob-end', 'ob-skip', 'set-done', 'celeb-close', 'finish', 'meal-copy', 'day-copy', 'meal-custom', 'act-add', 'x-pick', 'portion-ok', 'sheet-ok', 'amrap-ok', 'meal-add', 'finish-light', 'share-send', 'food', 'cd-skip', 'cd-pause']);   // v0.10.109 : finish-light aussi (double toucher)
   let lastTap = { key: '', at: 0 };
   document.addEventListener('click', (ev: Ev) => {
     const el = ev.target.closest<HTMLInputElement>('[data-action]');
