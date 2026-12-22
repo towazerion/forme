@@ -2,7 +2,7 @@ import { LOC, getLang, nf, pl, tr } from './i18n.ts';
 import { WHO_MIN } from './consts.ts';
 import { bestHeartWeek } from './cardio.ts';
 import { cloudCache } from './cloud.ts';
-import { $, MUSCLES, S, U, UI, actsOf, addDays, catalogOf, daysBetween, dk, esc, fmtDate, foodStatus, fromKey, fromKg, groupOf, kcalGoalOf, kcalOf, mealsOf, muscleBadge, muscleColor, protOf, round1, toKg, weekStart, z2 } from './core.ts';
+import { timed, $, MUSCLES, S, U, UI, actsOf, addDays, catalogOf, daysBetween, dk, esc, fmtDate, foodStatus, fromKey, fromKg, groupOf, kcalGoalOf, kcalOf, mealsOf, muscleBadge, muscleColor, protOf, round1, toKg, weekStart, z2 } from './core.ts';
 import { MEASURES } from './progress.ts';
 import { repsOf, shortGroup, streak } from './session.ts';
 import { social } from './social.ts';
@@ -16,7 +16,7 @@ export const counted = (r) => r.outcome && r.outcome !== 'skip';
 /** Séries réellement faites dans une séance. */
 export const sessionSets = (s) => s.results.filter(counted).reduce((n, r) => n + (r.sets || 0), 0);
 /** Tonnage : séries × reps × charge, en kg. */
-export const sessionVolume = (s) => Math.round(toKg(s.results.filter(counted).reduce((n, r) => n + (r.log?.length ? r.log.reduce((m, l) => m + Math.max(0, l.w || 0) * (l.l != null ? l.l + l.r : l.reps), 0) : r.w > 0 ? r.sets * repsOf(r) * r.w : 0), 0)));   // toujours en kg (défis, badges, amis)   // séries notées une à une (mode avancé) : le vrai tonnage
+export const sessionVolume = (s) => Math.round(toKg(s.results.filter((r) => counted(r) && !timed(r.name)).reduce((n, r) => n + (r.log?.length ? r.log.reduce((m, l) => m + Math.max(0, l.w || 0) * (l.l != null ? l.l + l.r : l.reps), 0) : r.w > 0 ? r.sets * repsOf(r) * r.w : 0), 0)));   // toujours en kg (défis, badges, amis)   // séries notées une à une (mode avancé) : le vrai tonnage
 export const sessionRecords = (s) => s.results.filter((r) => r.record).length;
 export const fmtTons = (kgs) => (U() === 'lb' ? `${nf(Math.round(fromKg(kgs)))} lb` : kgs >= 1000 ? `${nf(round1(kgs / 1000))} t` : `${kgs} kg`);
 

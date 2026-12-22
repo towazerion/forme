@@ -281,7 +281,7 @@ export function closeSheet() {
   clearTimeout(sheetTimer);
   const fromSig = sheetFrom ? focusSig(sheetFrom) : null;
   sheetTimer = setTimeout(() => {
-    s.hidden = true; s.classList.remove('closing', 'top'); if (!$('#celebrate')) setModal(false);
+    s.hidden = true; s.classList.remove('closing', 'top'); if (document.getElementById?.('flow')?.isConnected === true) setModal(true, '#flow'); else if (!$('#celebrate')) setModal(false);   // v0.10.206 : le lecteur minuté s'ouvre depuis une feuille
     const p = s.querySelector?.('.sheet-panel'); if (p?.style) p.style.transform = '';
     // v0.10.122 : l'écran a souvent été redessiné entre-temps : on retrouve le même bouton par ses attributs
     const back = sheetFrom?.isConnected ? sheetFrom : (fromSig && document.querySelector?.('#view')?.querySelector(fromSig));

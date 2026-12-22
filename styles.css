@@ -3624,3 +3624,50 @@ body.kb .ob-foot { padding-top: 10px; padding-bottom: 10px; }
 @media (max-width: 19.9em) { .mine-f { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* v0.10.204 · « Refaire mon programme » dans la carte du programme : discret, tout en bas */
 button.plain.prog-redo { font-size: 0.8125rem; font-weight: 500; color: var(--muted); }
+
+/* ---------- v0.10.206 · lecteur minuté (mobilité, minuteur, exercices tenus) ---------- */
+.flow { position: fixed; inset: 0; z-index: 85; display: flex; flex-direction: column; gap: 6px; background: var(--bg); color: var(--text); outline: none; animation: fade .3s var(--ease) both;
+  padding: calc(env(safe-area-inset-top) + 14px) 18px calc(env(safe-area-inset-bottom) + 14px); --ec: var(--e0); }
+.flow.e1 { --ec: var(--e1); }
+.flow.e2 { --ec: var(--e2); }
+.flow::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(90% 46% at 50% 34%, color-mix(in srgb, var(--ec) 22%, transparent), transparent 72%); transition: background .4s; }
+.flow > * { position: relative; width: 100%; max-width: 480px; margin-inline: auto; }
+.flow-head { display: flex; align-items: center; gap: 10px; }
+.flow-head b { font-size: 1.0625rem; }
+.flow-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; justify-content: safe center; }
+.flow .ex-demo { max-width: 190px; margin: 0 auto; }
+.flow .ex-demo svg { max-width: min(190px, 24vh); }
+.flow .ex-demo figcaption { display: none; }
+.flow .cd-label { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; margin: 6px 0 12px; font-size: 1.375rem; text-align: center; }
+.flow .cd-ring { width: min(190px, 26vh); height: min(190px, 26vh); }
+.flow .cd-ring > div { width: calc(100% - 26px); height: calc(100% - 26px); }
+.flow .cd-time { font-size: min(3.125rem, 8vh); }
+.flow-cue { margin: 14px auto 0; max-width: 34ch; font-size: 1rem; line-height: 1.4; }
+.flow-round { margin: 18px auto 0; display: inline-flex; }
+.flow-foot { text-align: center; }
+.flow-ctrl { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; margin-top: 14px; }
+.flow-ctrl.one { grid-template-columns: 1fr; }
+.flow-ctrl .big { min-height: 56px; margin: 0; }
+.flow-ctrl .icon { width: 56px; height: 56px; }
+.flow-fin { text-align: center; }
+.flow-fin h2 { font-size: 1.75rem; margin: 14px 0 4px; }
+@media (max-height: 620px) { .flow .cd-label { font-size: 1.1875rem; margin: 2px 0 6px; } .flow-cue { font-size: .9062rem; margin-top: 8px; } .flow-ctrl { margin-top: 8px; } }
+.mob-row { margin-top: 6px; }
+.mob-min { flex: none; font-weight: 750; font-variant-numeric: tabular-nums; }
+.mob-min small { margin-left: 2px; font-size: .75rem; color: var(--muted); font-weight: 600; }
+.mob-tip { margin-top: 16px; }
+.mob-list { display: grid; gap: 2px; margin-top: 8px; }
+.mob-mv { display: flex; align-items: center; gap: 12px; padding: 6px 0; border-top: 1px solid var(--hair); }
+.mob-mv:first-child { border-top: 0; }
+.mob-mv .ex-demo { flex: none; width: 58px; margin: 0; }
+.mob-mv small { display: block; color: var(--muted); font-size: .8125rem; }
+.mob-card { text-align: left; width: 100%; gap: 12px; }
+.mob-card small { display: block; color: var(--muted); font-size: .8125rem; font-weight: 500; }
+.warm-row { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 12px; padding: 12px 14px; border-radius: 16px; background: var(--fill); text-align: left; font-weight: 650; }
+.warm-row .ic { margin: 0; }
+.sum-stretch { margin: 0 0 12px; }
+.hold-go { margin-bottom: 8px; }
+.tm-row > span { flex: 1; }
+.tm-row .se-val { min-width: 92px; font-size: 1.0625rem; }
+.flow-fin > :first-child { display: block; margin: 0 auto; }
+.flow-ctrl.two { grid-template-columns: 1fr 1fr; }

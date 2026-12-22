@@ -20,7 +20,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.205';
+export const APP_VERSION = '0.10.206';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -253,6 +253,8 @@ export const catalogOf = (name) => {
 export const CUSTOM_PATTERN = { 'Pectoraux': 'hpush', 'Épaules': 'vpush', 'Dos (tirage vertical)': 'vpull', 'Dos (tirage horizontal)': 'hpull', 'Quadriceps': 'squat', 'Ischios': 'hinge', 'Fessiers': 'hinge', 'Mollets': 'calf', 'Abdos': 'core' };
 export const CUSTOM_EQUIP = { m: 'Machine ou poulie', d: 'Haltères', b: 'Barre', w: 'Poids du corps', e: 'Élastique', c: 'Kettlebell' };
 /** Nom court du matériel d'un exercice du catalogue (listes). */
+/** v0.10.206 · Exercice tenu ou porté, compté en secondes (planche, marche du fermier) : ni tonnage, ni force estimée, ni record par reps. */
+export const timed = (name) => /\(secondes/.test(String(name || ''));
 export const equipTxt = (e) => tr(e === 'm' ? 'Machine' : CUSTOM_EQUIP[e] || 'Agrès');
 /** Matériel disponible selon le lieu d'entraînement (profil) : les codes du catalogue autorisés. */
 export const EQUIP_SETS = { gym: 'mbdwgct', home: 'dwe', bw: 'we', none: 'w' };   // v0.9.59 : « none » = sans aucun matériel, pas même un élastique
@@ -818,6 +820,7 @@ function deepClean(out) {
   const MEAL = ['kcal', 'p', 'c', 'f', 'q', 'g', 'bk', 'bp', 'bc', 'bf'];
   if (obj(out.meals)) { const m = {}; for (const [k, L] of Object.entries<any>(out.meals)) m[k] = Array.isArray(L) ? L.map((x) => { x = ID(N(x, MEAL)); if (obj(x) && x.u != null && x.u !== 'g' && x.u !== 'ml') x = (({ u, ...y }) => y)(x); if (obj(x) && x.m != null && x.m !== 'q' && x.m !== 'g') x = (({ m: _, ...y }) => y)(x); return x; }) : L; out.meals = m; }
   if (obj(out.activities)) { const m = {}; for (const [k, L] of Object.entries<any>(out.activities)) m[k] = Array.isArray(L) ? L.map((x) => ID(N(x, ['kcal', 'min', 'km']))) : L; out.activities = m; }
+  if (obj(out.mob)) { const m = {}; for (const [k, L] of Object.entries<any>(out.mob)) m[k] = Array.isArray(L) ? L.map((x) => ID(N(x, ['min']))) : L; out.mob = m; }
   if (obj(out.food)) { const f = {}; for (const [k, v] of Object.entries(out.food)) if (v === 'ok' || v === 'mid' || v === 'no') f[k] = v; out.food = f; }
   if (obj(out.social)) {
     const so = { ...out.social };
@@ -870,12 +873,13 @@ export function sanitize(d) {
     for (const k of ['kcalLog', 'perWeekLog', 'rankPauses']) if (st[k] !== undefined && !Array.isArray(st[k])) delete st[k]; else if (st[k]) st[k] = st[k].filter(obj);
     out.settings = st;
   }
-  for (const k of ['food', 'library', 'meals', 'activities', 'customEx']) if (d[k] != null && !obj(d[k])) delete out[k];
+  for (const k of ['food', 'library', 'meals', 'activities', 'customEx', 'mob']) if (d[k] != null && !obj(d[k])) delete out[k];
   // v0.10.127 · repas et activités par jour : une liste d'objets ; pesées de plan et mesures : des objets datés
   const num = (v) => (Number.isFinite(+v) && v !== '' && v !== null && typeof v !== 'object' ? +v : 0);
   const dayList = (m, fix) => { const o = {}; let ch = false; for (const [k, v] of Object.entries(m)) { if (!Array.isArray(v)) { ch = true; continue; } const l = v.filter(obj).map(fix); if (l.length !== v.length || l.some((x, i) => x !== v[i])) ch = true; o[k] = l; } return ch ? o : m; };
   if (obj(out.meals)) out.meals = dayList(out.meals, (m) => (typeof m.kcal === 'number' && Number.isFinite(m.kcal) && typeof m.p === 'number' && Number.isFinite(m.p) && typeof m.name === 'string' ? m : { ...m, name: typeof m.name === 'string' ? m.name : String(m.name ?? ''), kcal: num(m.kcal), p: num(m.p) }));
   if (obj(out.activities)) out.activities = dayList(out.activities, (a) => a);
+  if (obj(out.mob)) out.mob = dayList(out.mob, (a) => (typeof a.min === 'number' && Number.isFinite(a.min) ? a : { ...a, min: num(a.min) }));
   // v0.10.128 · cycle : symptômes d'un jour toujours une liste
   if (obj(d.cycle) && obj(d.cycle.log) && Object.values(d.cycle.log).some((L: any) => !obj(L) || (L.sym !== undefined && !Array.isArray(L.sym)))) {
     const log = {}; for (const [k, L] of Object.entries<any>(d.cycle.log)) if (obj(L)) log[k] = L.sym === undefined || Array.isArray(L.sym) ? L : (({ sym, ...x }) => x)(L);

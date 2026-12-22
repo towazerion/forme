@@ -145,6 +145,7 @@ export interface Settings {
   avoid?: string[];   // v0.10.41 : allergies ou intolérances (g gluten, l lactose, n fruits à coque)
   gear?: Record<string, { plates?: number[]; bar?: number; db?: { step?: number; max?: number } }>;   // v0.9.43 : mes disques et ma barre, par unité
   musclePrio?: Record<string, string>;   // v0.9.42 : objectif par muscle (« up » priorité, « keep » entretien)   // v0.9.39 : tractions assistées passées en assistance négative (fait une fois)   // v0.9.35 : mode avancé (séance libre, retouches en séance, saisie par série, progression au choix, techniques)
+  timer?: { w: number; r: number; n: number };   // v0.10.206 : minuteur d'intervalles à ta façon (effort, repos, tours)
   deload?: any;   // v0.9.37 : semaine de décharge { start, end, snooze }
   name: string;
   perWeek: number;
@@ -219,6 +220,7 @@ export interface State {
   meals: Record<string, any[]>;
   measures: any[];
   activities: Record<string, any[]>;
+  mob?: Record<string, { id: string; r: string; min: number }[]>;   // v0.10.206 : routines de mobilité faites, par jour
   social: { pid: string; challenges: any[]; friends: any[]; chLeft?: Record<string, string> };
   cycle: Cycle;
   onboarded: boolean;

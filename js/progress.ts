@@ -1,8 +1,9 @@
+import { mobWeekTxt } from './mobility.ts';
 import { LOC, pl, tr } from './i18n.ts';
 import { AFTER, VIEWS } from './consts.ts';
 import { CARDIO, cardioCard, paceTxt, stageTxt, trackOf } from './cardio.ts';
 import { cloudUser } from './cloud.ts';
-import { $, addDays, avg7, BU, bwN, daysBetween, dec, distT, distV, dk, DU, esc, fmtDate, fmtMin, foodStatus, fromKey, groupOf, kg, LB, LEN, lenK, lenV, muscleBadge, norm, num, progressList, round1, S, save, stagnation, targetAt, U, UI, weekStart, weightStatus, weightTxt } from './core.ts';
+import { timed, $, addDays, avg7, BU, bwN, daysBetween, dec, distT, distV, dk, DU, esc, fmtDate, fmtMin, foodStatus, fromKey, groupOf, kg, LB, LEN, lenK, lenV, muscleBadge, norm, num, progressList, round1, S, save, stagnation, targetAt, U, UI, weekStart, weightStatus, weightTxt } from './core.ts';
 import { PHASES, cycleDay, cycleTracks, cycleUsual, cycleWater } from './cycle.ts';
 import { demoSvg } from './demo.ts';
 import { howtoHTML } from './howto.ts';
@@ -46,6 +47,7 @@ export function activityTab() {
   </div>
   ${recapCard()}
   ${cardioCard()}
+  <button class="card mob-card row nowrap" data-action="mob-list"><span class="cd-ic">${ic('waves')}</span><span class="grow"><b>${tr('Mobilité et étirements')}</b><small>${mobWeekTxt()}</small></span>${ic('chevR', 'chev')}</button>
   ${historyCard()}`;
 }
 
@@ -401,6 +403,7 @@ export function setsOfResult(r) {
 export const exHistory = (name) => S.sessions.flatMap((s) => s.results.filter((r) => norm(r.name) === norm(name) && r.outcome && r.outcome !== 'skip').map((r) => ({ date: s.date, r })));
 /** Records par nombre de reps : pour chaque repère, la meilleure charge tenue au moins autant de reps. */
 export function repRecords(name) {
+  if (timed(name)) return [];
   const out = [];
   const all = exHistory(name).flatMap(({ date, r }) => setsOfResult(r).filter((x) => x.w > 0).map((x) => ({ ...x, date })));
   for (const n of REP_MARKS) {

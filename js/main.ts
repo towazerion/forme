@@ -20,6 +20,9 @@ import { actKcal, addMeal, addMeals, lookupBarcode, openActivity, openCustomMeal
 import { ACTIONS_PERIOD } from './period.ts';
 import { DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, applyPlan, cueOf, kcalWhy, nutritionFor, profileOf, recompChoiceHTML, setBands, setEquip, suggestWeight, tplMinutes, weightGoalFor } from './plan.ts';
 import { ACTIONS_OBPLAN, goalFloor, goalMonths, goalReset, mineConvert, mineHTML, mineOk, minePick, mineRead, mineTemplates, obExRows, obSteps, obTemplates, readTarget } from './obplan.ts';
+import { ACTIONS_FLOW, FL, openFlow } from './flow.ts';
+import { ACTIONS_MOB, holdBlocks } from './mobility.ts';
+import { demoSvg } from './demo.ts';
 import { ACTIONS_IMPORT, openImport } from './importcsv.ts';
 import { ACTIONS_PROFILE, onAvFile, watchAvatars } from './profile.ts';
 import { PDB, PHOTOS, compressPhoto, isPhoto, loadPhotos, openExPeek, openExSheet, openMeasures, openSession, saveMeasures, setPhotos, switchRecap } from './progress.ts';
@@ -380,6 +383,8 @@ export const ACTIONS = {
         <span class="small ${f.busy.length ? 'rec-warn' : 'rec-ok'}">${t.cardio ? `${tr('cardio')} · ${stageLabel(t.cardio)} · ${tplDuration(t)} min${f.busy.length ? ` · ${tr('jambes fatiguées')}` : ''}` : `${tr(pl(t.exercises.length) ? '{n} exercices' : '{n} exercice', { n: t.exercises.length })} · ${f.busy.length ? tr('{x} en récup', { x: groupsTxt(f.busy) }) : tr('muscles reposés')}`}</span>`,
     })), { action: 'free-start', html: `<b>${ic('plus', 'cd-ic-in')}${tr('Séance libre')}</b><span class="small muted">${tr('tu choisis les exercices au fil de la séance')}</span>` },   // v0.9.73 : sans le mode avancé aussi
     { action: 'act-other', html: `<b>${ic('steps', 'cd-ic-in')}${tr('Une autre activité')}</b><span class="small muted">${tr('marche, vélo, elliptique, natation, sport collectif… à noter avant ou après')}</span>` },
+    { action: 'mob-list', html: `<b>${ic('waves', 'cd-ic-in')}${tr('Mobilité et étirements')}</b><span class="small muted">${tr('routines guidées de 4 à 8 min')}</span>` },
+    { action: 'tm-open', html: `<b>${ic('clock', 'cd-ic-in')}${tr('Minuteur')}</b><span class="small muted">${tr('Tabata, EMOM, AMRAP ou à ta façon')}</span>` },
     { action: 'prog-go', html: `<b>${ic('sliders', 'cd-ic-in')}${tr('Modifier mon programme')}</b><span class="small muted">${tr('séances, exercices, séries')}</span>` }]);
   },
   'prog-go': () => {   // v0.9.73 : le programme en un geste depuis l'accueil (il vit dans Profil)
@@ -609,6 +614,15 @@ export const ACTIONS = {
     it.w = Math.max(inc, roundTo(it.w * 0.9, inc)); it.reps = it.min; it.fails = 0;
     (S.stuckReset || (S.stuckReset = {}))[norm(it.name)] = dk();   // v0.9.89 : la stagnation se recompte à partir d'ici
     closeSheet(); save(); render(); toast(tr('Charge allégée pour repartir'));
+  },
+  // v0.10.206 · exercice tenu (planche, gainage…) : chrono plein écran, la série se valide à la fin (ou aux secondes tenues)
+  'hold-go': (el) => {
+    const it = curItem(el), i = +el.dataset.i;
+    takeSuggested(it);
+    if (it.w == null && !it.bw) { toast(tr('Choisis d\'abord la charge')); return; }
+    stopTimer();
+    openFlow({ title: tr('Série {n}', { n: it.setsDone + 1 }), blocks: holdBlocks(it.name, it.reps, demoSvg(it.name)), stopTxt: 'J\'arrête', silentEnd: true,
+      done: ({ held }) => { const x = S.active?.items?.[i]; if (x === it) ACTIONS['set-done']({ dataset: { i, ...(held && held < it.reps ? { reps: String(held) } : {}) } }); } });
   },
   'set-done': (el) => {
     const it = curItem(el), i = +el.dataset.i, adv = !!S.settings.advanced;
@@ -1098,6 +1112,7 @@ export const ACTIONS = {
    l'app ne se quitte que depuis l'accueil. Pour cela une entrée « garde » est posée dans l'historique tant qu'il y a
    quelque chose à fermer : Retour la consomme, on ferme, et on la repose s'il reste autre chose. */
 export function backTarget() {
+  if (FL.o) return () => ACTIONS['flow-quit']();   // v0.10.206 : lecteur minuté
   if (!$('#sheet').hidden && !$('#sheet').classList.contains('closing')) return () => closeSheet();
   if ($('#celebrate')) return () => closeCeleb();
   if ($('#gate') && UI.gateOpen && cloudState().skip && !CLOUD.required) return () => ACTIONS['gate-skip']();
@@ -1188,7 +1203,7 @@ export function boot() {
   if (S.onboarded) { const a = keepOldRank(), was = JSON.stringify(S.settings.lvl ?? null); levelKeep(); if (a || JSON.stringify(S.settings.lvl) !== was) save(); }
   oldRankBadge();
   // défis, liens (social.ts) ; amis en ligne, compte (friends.ts) ; onglet Amis (amis.ts)
-  Object.assign(ACTIONS, ACTIONS_CYCLE, ACTIONS_MAMA, ACTIONS_OBPLAN);
+  Object.assign(ACTIONS, ACTIONS_CYCLE, ACTIONS_MAMA, ACTIONS_OBPLAN, ACTIONS_FLOW, ACTIONS_MOB);
   const CSV_MAX = 20e6, BACKUP_MAX = 100e6;   // historique CSV : 20 Mo ; sauvegarde (photos comprises, une par mois pendant des années) : 100 Mo
   const ONCE = new Set(['ob-end', 'ob-skip', 'set-done', 'celeb-close', 'finish', 'meal-copy', 'day-copy', 'meal-custom', 'act-add', 'x-pick', 'portion-ok', 'sheet-ok', 'amrap-ok', 'meal-add', 'finish-light', 'share-send', 'food', 'cd-skip', 'cd-pause', 'ob-next', 'ob-back', 'set-undo']);   // v0.10.109 : finish-light aussi (double toucher)
   let lastTap = { key: '', at: 0 };

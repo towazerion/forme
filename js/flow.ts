@@ -1,0 +1,155 @@
+import { tr } from './i18n.ts';
+import { fmtSec, say, sayDur } from './cardio.ts';
+import { $, S, esc, fmtDur } from './core.ts';
+import { lumi } from './home.ts';
+import { beep, buzz, ic, keepAwake, setModal } from './ui.ts';
+/* Forme · flow.ts (v0.10.206) : le lecteur plein écran à blocs minutés.
+   Il sert aux routines de mobilité (js/mobility.ts), au minuteur d'intervalles et aux exercices tenus en séance (planche…).
+   Il vit à part de la séance en cours (S.active) : on peut s'échauffer ou lancer un minuteur au milieu d'une séance.
+   Rien n'est sauvegardé pendant la lecture ; c'est `done` qui note le résultat.
+   Le temps vient de l'horloge : écran verrouillé ou app en arrière-plan, le bloc en cours reste juste au retour.
+   Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
+
+/** Un bloc : l titre · s secondes · k rest (récupération, mise en place), move, work · sub précision · cue consigne · art dessin · say texte dit. */
+export interface FlowBlock { l: string; s: number; k: 'rest' | 'move' | 'work'; sub?: string; cue?: string; art?: string; say?: string; side?: string }
+export interface FlowOpts {
+  title: string; blocks: FlowBlock[];
+  rounds?: boolean;      // compteur de tours (AMRAP)
+  stopTxt?: string;      // bouton « j'arrête ici » (exercice tenu) : rend les secondes tenues
+  silentEnd?: boolean;   // pas d'écran de fin (exercice tenu)
+  done?: (r: { full: boolean; sec: number; rounds: number; held: number }) => string | void;   // appelé une fois ; rend une phrase pour l'écran de fin
+}
+export const FL: { o: FlowOpts | null; i: number; t0: number; pause: number; beep: number | null; rounds: number; sec: number; end: string | null; from: any } = { o: null, i: 0, t0: 0, pause: 0, beep: null, rounds: 0, sec: 0, end: null, from: null };
+let tick: any = 0;
+
+export const flowSec = (blocks: FlowBlock[]) => blocks.reduce((t, b) => t + b.s, 0);
+/** Avance d'autant de blocs que le temps écoulé en couvre. Rend { i, t0 } ; i = nombre de blocs quand c'est fini. */
+export function flowAt(blocks: FlowBlock[], i: number, t0: number, now: number) {
+  while (i < blocks.length && now - t0 >= blocks[i].s * 1000) { t0 += blocks[i].s * 1000; i++; }
+  return { i, t0 };
+}
+const CLS = { rest: 'e0', move: 'e1', work: 'e2' };
+const box = () => $('#flow');
+
+export function openFlow(o: FlowOpts) {
+  if (!o.blocks.length || typeof document.createElement !== 'function') return;
+  Object.assign(FL, { o, i: 0, t0: Date.now(), pause: 0, beep: null, rounds: 0, sec: 0, end: null, from: document.activeElement });
+  let el = box();
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'flow'; el.className = 'flow'; el.tabIndex = -1;
+    el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', o.title);
+    document.body.appendChild(el);
+  }
+  draw(); setModal(true, '#flow'); el.focus?.({ preventScroll: true });
+  announce(); keepAwake(true);
+  clearInterval(tick); tick = setInterval(flowTick, 200);
+  globalThis.dispatchEvent?.(new Event('forme:sheet'));   // la garde du bouton Retour suit (main.ts)
+}
+function announce() {
+  const b = FL.o?.blocks[FL.i]; if (!b) return;
+  beep(b.k === 'rest' ? 700 : 1000, 0.18); if (b.k !== 'rest') setTimeout(() => beep(1300, 0.25), 180);
+  buzz(b.k === 'rest' ? 60 : [120, 60, 120]);
+  if (b.say) say(b.say);
+}
+export function flowTick(now = Date.now()) {
+  const o = FL.o; if (!o || FL.pause || FL.end != null) return;
+  const at = flowAt(o.blocks, FL.i, FL.t0, now);
+  if (at.i !== FL.i) {
+    for (let k = FL.i; k < at.i; k++) FL.sec += o.blocks[k].s;
+    Object.assign(FL, at, { beep: null });
+    if (FL.i >= o.blocks.length) return finish(true);
+    draw(); announce(); return;
+  }
+  const b = o.blocks[FL.i], left = Math.ceil(b.s - (now - FL.t0) / 1000);
+  if (left <= 3 && left >= 1 && left !== FL.beep && b.s > 5) { FL.beep = left; beep(660, 0.08, 0.15); buzz(12); }
+  const t = $('#fl-time'), txt = fmtDur(left); if (t && t.textContent !== txt) t.textContent = txt;
+  $('#fl-ring')?.style?.setProperty('--p', Math.min(1, (now - FL.t0) / 1000 / b.s).toFixed(3));
+  const L = $('#fl-left'); if (L) L.textContent = fmtDur(flowSec(o.blocks.slice(FL.i)) - (now - FL.t0) / 1000);
+  const m = $('#fl-mark'); if (m) m.style.left = `${Math.min(100, ((flowSec(o.blocks.slice(0, FL.i)) + (now - FL.t0) / 1000) / flowSec(o.blocks)) * 100).toFixed(2)}%`;
+}
+/** Secondes passées dans le bloc en cours. */
+const into = () => Math.max(0, ((FL.pause || Date.now()) - FL.t0) / 1000);
+function draw() {
+  const el = box(), o = FL.o; if (!el || !o) return;
+  if (FL.end != null) {
+    el.className = 'flow end';
+    el.innerHTML = `<div class="flow-body"><div class="flow-fin">${lumi('cheer', 110, 'bob')}<h2>${tr('C\'est fait !')}</h2><p class="sub">${FL.end}</p></div></div>
+      <div class="flow-ctrl one"><button class="primary big block" data-action="flow-close">${tr('Terminer')}</button></div>`;
+    el.querySelector?.('button')?.focus?.({ preventScroll: true });
+    return;
+  }
+  const b = o.blocks[FL.i], paused = !!FL.pause, tot = flowSec(o.blocks), work = o.blocks.filter((x) => x.k !== 'rest');
+  const n = o.blocks.slice(0, FL.i + 1).filter((x) => x.k !== 'rest').length + (b.k === 'rest' ? 1 : 0);
+  const nx = o.blocks.slice(FL.i + 1).find((x) => x.k !== 'rest' && (x.l !== b.l || (b.k !== 'rest' && x.side !== b.side))), left = Math.ceil(b.s - into());
+  const same = el.dataset.i !== undefined && document.activeElement?.closest?.('#flow') ? (document.activeElement as any).dataset?.action : null;
+  el.className = `flow ${CLS[b.k]} ${paused ? 'paused' : ''}`;
+  el.dataset.i = String(FL.i);
+  el.innerHTML = `<div class="flow-head"><div class="grow"><b>${esc(o.title)}</b><div class="sub">${work.length > 1 ? `${Math.min(n, work.length)} / ${work.length} · ` : ''}${tr('reste')} <span id="fl-left">${fmtDur(flowSec(o.blocks.slice(FL.i)) - into())}</span></div></div>
+      <button class="icon" data-action="flow-quit" aria-label="${tr('Arrêter')}">${ic('x')}</button></div>
+    <div class="flow-body">
+      ${b.art || ''}
+      <div class="cd-run ${CLS[b.k]} ${paused ? 'paused' : ''}">
+        <h2 class="cd-label" aria-live="polite">${esc(b.l)}${b.side ? `<span class="pill cd-pill ${CLS[b.k]}">${esc(b.side)}</span>` : ''}</h2>
+        <div class="cd-ring" id="fl-ring" style="--p:${Math.min(1, into() / b.s).toFixed(3)}"><div><span class="cd-time" id="fl-time">${fmtDur(left)}</span><small>${tr(paused ? 'en pause' : b.sub || (b.k === 'rest' ? 'prépare-toi' : 'tiens bon'))}</small></div></div>
+        ${b.cue ? `<p class="flow-cue">${esc(b.cue)}</p>` : ''}
+        ${o.rounds ? `<button class="tinted big with-ic flow-round" data-action="flow-round">${ic('plus')}${tr('Un tour de plus')} · <b>${FL.rounds}</b></button>` : ''}
+      </div>
+    </div>
+    <div class="flow-foot">
+      <div class="cd-next">${nx ? `${tr('Ensuite :')} <b>${esc(nx.l)}${nx.side ? ` (${esc(nx.side.toLowerCase())})` : ''}</b> · ${fmtSec(nx.s)}` : (o.stopTxt ? '' : `<b>${tr('Dernier bloc !')}</b>`)}</div>
+      ${o.blocks.length > 1 ? `<div class="cd-line" aria-hidden="true">${o.blocks.map((x) => `<i class="${CLS[x.k]}" style="flex-grow:${x.s}"></i>`).join('')}<b class="cd-mark" id="fl-mark" style="left:${(((flowSec(o.blocks.slice(0, FL.i)) + into()) / tot) * 100).toFixed(2)}%"></b></div>` : ''}
+      <div class="flow-ctrl ${o.stopTxt && b.k !== 'rest' ? 'two' : ''}">
+        ${o.stopTxt && b.k !== 'rest' ? '' : `<button class="icon" data-action="flow-prev" aria-label="${tr('Bloc précédent')}">${ic('chevL')}</button>`}
+        <button class="${paused ? 'primary' : 'tinted'} big with-ic" data-action="flow-pause">${ic(paused ? 'play' : 'pause')}${tr(paused ? 'Reprendre' : 'Pause')}</button>
+        ${o.stopTxt && b.k !== 'rest' ? `<button class="big" data-action="flow-stop">${tr(o.stopTxt)}</button>` : `<button class="icon" data-action="flow-next" aria-label="${tr('Bloc suivant')}">${ic('chevR')}</button>`}
+      </div>
+    </div>`;
+  if (same) el.querySelector?.(`[data-action="${same}"]`)?.focus?.({ preventScroll: true });
+}
+function finish(full: boolean, held = 0) {
+  const o = FL.o; if (!o) return;
+  clearInterval(tick);
+  const msg = o.done?.({ full, sec: Math.round(FL.sec), rounds: FL.rounds, held });
+  if (o.silentEnd || !full) return closeFlow();
+  buzz([60, 60, 60, 60, 160]); beep(880, 0.12); setTimeout(() => beep(1175, 0.12), 130); setTimeout(() => beep(1568, 0.3), 260);
+  say(tr('Terminé. Bravo !'));
+  FL.end = msg || tr('{t} d\'effort', { t: fmtSec(Math.round(FL.sec)) }); draw();
+}
+export function closeFlow() {
+  clearInterval(tick);
+  const el = box(); FL.o = null; FL.end = null;
+  if (el) el.remove?.();
+  if ($('#sheet')?.hidden !== false && !$('#celebrate')) setModal(false);
+  if (!S.active) keepAwake(false);
+  try { FL.from?.isConnected && FL.from.focus?.({ preventScroll: true }); } catch (e) { /* ignoré */ }
+  FL.from = null;
+  globalThis.dispatchEvent?.(new Event('forme:sheet'));
+}
+/** Va au bloc précédent (ou suivant) ; après 3 s dans un bloc, « précédent » le recommence. */
+function jump(d: number) {
+  const o = FL.o; if (!o || FL.end != null) return;
+  const k = d < 0 ? (into() > 3 || !FL.i ? FL.i : FL.i - 1) : FL.i + 1;
+  if (d > 0) FL.sec += Math.min(o.blocks[FL.i].s, into());
+  FL.i = k; FL.t0 = Date.now(); FL.beep = null; if (FL.pause) FL.pause = FL.t0;
+  if (k >= o.blocks.length) return finish(FL.sec >= 0.5 * flowSec(o.blocks));
+  draw(); announce();
+}
+/** Dessin → texte dit pour un bloc : « Chat-vache, 40 secondes ». */
+export const flowSay = (l: string, s: number, side = '') => `${l}${side ? `, ${side}` : ''}, ${sayDur(s)}`;
+
+export const ACTIONS_FLOW: Record<string, (el: any) => any> = {
+  'flow-pause': () => {
+    if (!FL.o || FL.end != null) return;
+    if (FL.pause) { FL.t0 += Date.now() - FL.pause; FL.pause = 0; } else FL.pause = Date.now();
+    buzz(10); draw();
+  },
+  'flow-next': () => { buzz(8); jump(1); },
+  'flow-prev': () => { buzz(8); jump(-1); },
+  'flow-round': () => { FL.rounds++; buzz(12); draw(); },
+  // exercice tenu : on s'arrête ici, les secondes tenues comptent
+  'flow-stop': () => { const s = Math.floor(into()); FL.sec += s; finish(true, Math.max(1, s)); },
+  // fermer en cours de route : ce qui est fait compte si c'est au moins la moitié
+  'flow-quit': () => { if (!FL.o) return; FL.sec += into(); if (!FL.o.silentEnd && FL.sec >= 0.5 * flowSec(FL.o.blocks)) return finish(true); if (FL.o.silentEnd) FL.o.done = undefined; finish(false); },
+  'flow-close': () => closeFlow(),
+};

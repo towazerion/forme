@@ -137,7 +137,8 @@ export const DEMOS: Record<string, Demo> = {
 const INCLINE = '<polygon points="34,104 41,106 92,54 86,49" class="demo-prop"/><rect x="60" y="82" width="5" height="34" class="demo-prop"/>';
 const BOX = '<rect x="74" y="92" width="38" height="24" rx="2" class="demo-prop"/>', STEP = '<rect x="68" y="100" width="40" height="16" rx="2" class="demo-prop"/>';
 const BAR_MID = '<rect x="30" y="21" width="60" height="3" rx="1.5" class="demo-prop"/>';
-const PROPS = { SEAT, BENCH, WALL, BAR_TOP, INCLINE, BOX, STEP, BAR_MID };
+const WALLR = '<rect x="98" y="24" width="4" height="92" rx="2" class="demo-prop"/>';
+const PROPS = { WALLR, SEAT, BENCH, WALL, BAR_TOP, INCLINE, BOX, STEP, BAR_MID };
 for (const [k, d] of Object.entries(MORE_DEMOS)) DEMOS[k] = { label: d.label, prop: PROPS[d.prop] || '', a: s(d.a), b: s({ ...d.a, ...d.b }) };
 
 /** La démo qui correspond à un exercice du catalogue (ou d'une fiche perso), ou null. */
@@ -189,12 +190,19 @@ const pts = (q: Pose, ...keys: (keyof Pose)[]) => keys.map((k) => (q[k] || (k ==
 /** SVG de la démo (animée sauf mouvement réduit), ou '' si l'exercice n'en a pas. */
 export function demoSvg(name, still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) {
   const key = demoKey(name), d = key ? DEMOS[key] : null;
-  if (!d) return '';
+  return d ? poseSvg(d, still, 2.6, tr(d.label)) : '';
+}
+/** Dessin d'un mouvement de mobilité (js/mobdata.ts) : immobile dans les listes, lent et sans légende dans le lecteur. */
+export function moveSvg(m, still = false) {
+  const calm = still || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  return poseSvg({ prop: PROPS[m.prop] || '', a: s(m.a), b: s({ ...m.a, ...m.b }), label: '' }, calm, 4.6);
+}
+function poseSvg(d: Demo, still: boolean, dur: number, caption = '') {
   const lines: [string, (keyof Pose)[]][] = [['leg2', ['f2', 'k2', 'p']], ['leg', ['f', 'k', 'p']], ['torso', ['p', 'n']], ['arm', ['n', 'e', 'w']]];
-  const anim = (attr, A, B) => (still ? '' : `<animate attributeName="${attr}" values="${A};${B};${A}" dur="2.6s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.5;1" keySplines=".45 0 .55 1;.45 0 .55 1"/>`);
+  const anim = (attr, A, B) => (still ? '' : `<animate attributeName="${attr}" values="${A};${B};${A}" dur="${dur}s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.5;1" keySplines=".45 0 .55 1;.45 0 .55 1"/>`);
   const q = still ? d.b : d.a;
   const body = lines.map(([cls, keys]) => `<polyline class="demo-${cls}" points="${pts(q, ...keys)}">${anim('points', pts(d.a, ...keys), pts(d.b, ...keys))}</polyline>`).join('');
   const head = `<circle class="demo-head" r="7" cx="${q.h[0]}" cy="${q.h[1]}">${anim('cx', d.a.h[0], d.b.h[0])}${anim('cy', d.a.h[1], d.b.h[1])}</circle>`;
   return `<figure class="ex-demo"><svg viewBox="0 0 120 120" aria-hidden="true">
-    <line x1="4" y1="117" x2="116" y2="117" class="demo-floor"/>${d.prop || ''}${body}${head}</svg><figcaption>${esc(tr(d.label))}</figcaption></figure>`;
+    <line x1="4" y1="117" x2="116" y2="117" class="demo-floor"/>${d.prop || ''}${body}${head}</svg>${caption ? `<figcaption>${esc(caption)}</figcaption>` : ''}</figure>`;
 }

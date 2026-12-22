@@ -5777,6 +5777,47 @@ test('kettlebell et barre de traction à la maison (v0.10.205) : proposés seule
   expect([T.S.settings.profile.kb, T.S.settings.profile.pbar, T.suggestWeight('Goblet squat kettlebell', { ...T.defaultProfile(), level: 'new' }, 70) > 0], [true, true, true]);
 });
 
+test('mobilité (v0.10.206) : routines complètes, durées, traduction, adaptation à la grossesse et aux zones ménagées', () => {
+  const R = T.ROUTINES, M = T.MOVES;
+  expect(R.flatMap((r) => r.mv.map(([k]) => k)).filter((k) => !M[k]), []);
+  expect(Object.keys(M).filter((k) => !R.some((r) => r.mv.some(([x]) => x === k))), ['seatedtwist', 'sphinx'].filter((k) => !R.some((r) => r.mv.some(([x]) => x === k))));
+  expect(R.filter((r) => T.routineMin(r) < 3 || T.routineMin(r) > 10).map((r) => `${r.id} ${T.routineMin(r)}`), []);
+  expect([...R.flatMap((r) => [r.name, r.sub]), ...Object.values(M).flatMap((m) => [m.name, m.cue])].filter((x) => !T.DICT_EN[x]), []);
+  expect([T.routineFor(['Chest press', 'Tirage vertical'], 'before').id, T.routineFor(['Presse à cuisses', 'Leg curl', 'Planche (secondes)'], 'after').id, T.routineFor(['Chest press', 'Leg curl'], 'before').id, T.routineFor(['Inconnu'], 'after').id], ['wup', 'clow', 'wfull', 'cfull']);
+  // de chaque côté : deux blocs tenus et un changement
+  const b = T.routineBlocks([['crossarm', 25]]);
+  expect([b.length, b.filter((x) => x.k === 'move').length, T.flowSec(b)], [4, 2, 6 + 25 + 4 + 25]);
+  T.S.cycle = { on: true, mode: 'preg', preg: { due: T.addDays(T.dk(), 100) } };
+  const ids = R.flatMap((r) => T.routineMoves(r).mv.map(([k]) => k));
+  expect(ids.filter((k) => /[BPT]/.test(M[k].f || '')), []);
+  T.S.cycle = { on: false };
+  T.S.care = { zones: [{ z: 'knee', s: T.dk(), e: null }], sick: null, after: 0 };
+  expect(R.flatMap((r) => T.routineMoves(r).mv.map(([k]) => k)).filter((k) => ['pigeon', 'deepsq', 'quadst'].includes(k)), []);
+});
+test('lecteur minuté (v0.10.206) : le temps suit l\'horloge, plusieurs blocs passés d\'un coup, minuteurs', () => {
+  const b = [{ l: 'a', s: 10, k: 'rest' }, { l: 'b', s: 20, k: 'work' }, { l: 'c', s: 5, k: 'rest' }];
+  expect([T.flowAt(b, 0, 0, 9999), T.flowAt(b, 0, 0, 10000), T.flowAt(b, 0, 0, 31000), T.flowAt(b, 0, 0, 1e9).i], [{ i: 0, t0: 0 }, { i: 1, t0: 10000 }, { i: 2, t0: 30000 }, 3]);
+  const tab = T.timerBlocks(T.PRESETS[0][2]), emom = T.timerBlocks(T.PRESETS[3][2]);
+  expect([T.flowSec(tab) - 10, tab.filter((x) => x.k === 'work').length, tab.at(-1).k, emom.length, T.flowSec(emom) - 10], [8 * 20 + 7 * 10, 8, 'work', 11, 600]);
+  expect(T.holdBlocks('Planche (secondes)', 45).map((x) => x.s), [5, 45]);
+});
+test('mobilité faite (v0.10.206) : notée à part, sans toucher la série ni la semaine ; relue et fusionnée', () => {
+  const before = [T.streak().n, T.streak().week];
+  T.S.mob = { [T.dk()]: [{ id: 'a', r: 'desk', min: 4 }], [day(3)]: [{ id: 'b', r: 'hips', min: 8 }], [day(9)]: [{ id: 'c', r: 'hips', min: 8 }] };
+  expect([T.streak().n, T.streak().week], before);
+  expect(T.mobWeek(), { n: 2, min: 12 });
+  const d = T.sanitize({ ...JSON.parse(JSON.stringify(T.S)), mob: { [T.dk()]: [{ id: 'a', r: 'x', min: 'abc' }, null], hier: 5 } });
+  expect(d.mob, { [T.dk()]: [{ id: 'a', r: 'x', min: 0 }] });
+  const base = { mob: {} }, L = { mob: { j: [{ id: '1', min: 4 }] } }, R = { mob: { j: [{ id: '2', min: 6 }] } };
+  expect(T.merge3(base, L, R).mob.j.map((x) => x.id).sort(), ['1', '2']);
+});
+
+test('exercices comptés en secondes (v0.10.206) : ni tonnage, ni force estimée, ni record par reps', () => {
+  const r = { name: 'Marche du fermier haltères (secondes)', sets: 3, reps: 30, w: 20, outcome: 'done', log: [{ reps: 30, w: 20 }] };
+  T.S.sessions = [{ id: 'a', date: T.dk(), name: 'x', duration: 60, results: [r, { name: 'Goblet squat', sets: 2, reps: 10, w: 10, outcome: 'done' }] }];
+  expect([T.sessionVolume(T.S.sessions[0]), T.e1rm(r), T.bestE1rm(r.name), T.repRecords(r.name), T.repRecords('Goblet squat').length > 0], [200, null, null, [], true]);
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });

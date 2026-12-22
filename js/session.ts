@@ -2,7 +2,7 @@ import { nf, own, tr } from './i18n.ts';
 import { sumPhotoHTML } from './amis.ts';
 import { cardioGroups, cardioSummaryView, cardioView, isCardio, startCardio } from './cardio.ts';
 import { careAdjust, careHint, careNote, careZones, recovLeft } from './care.ts';
-import { $, MUSCLES, S, U, UI, addDays, barOf, barW, bodySvg, catalogOf, daysBetween, dk, esc, fmtDate, fold, fromKg, groupOf, kg, muscleBadge, nearDumbbells, nearLoads, newExercise, nextTemplate, norm, platesFor, platesHTML, plateTxt, round1, round2, save, stagnation, summarySession, tplById, uid, variantOf, warmupSets, weekStart } from './core.ts';
+import { timed, $, MUSCLES, S, U, UI, addDays, barOf, barW, bodySvg, catalogOf, daysBetween, dk, esc, fmtDate, fold, fromKg, groupOf, kg, muscleBadge, nearDumbbells, nearLoads, newExercise, nextTemplate, norm, platesFor, platesHTML, plateTxt, round1, round2, save, stagnation, summarySession, tplById, uid, variantOf, warmupSets, weekStart } from './core.ts';
 import { cycleGentle } from './cycle.ts';
 import { postMoment } from './feedlife.ts';
 import { SHORT_N } from './feel.ts';
@@ -16,6 +16,7 @@ import { ACT_MIN, RANK_TIERS, emblem, perWeekOf, weekLog } from './rank.ts';
 import { render } from './render.ts';
 import { checkChallenges } from './social.ts';
 import { BADGES, earnedBadges, sessionVolume } from './stats.ts';
+import { routineFor, routineMin } from './mobility.ts';
 import { bar, beep, buzz, ic, keepAwake, setModal, showSheet, stopTimer, toast } from './ui.ts';
 
 /* Forme · session.ts : Séance guidée, force max, récupération, récap de fin de séance, rang, série, fêtes.
@@ -52,7 +53,7 @@ export function sessionView() {
     const sug = it.w == null && !it.bw ? suggestWeight(it.name) : null;
     const needW = it.w == null && !it.bw && sug == null;
     const primary = it.setsDone < it.sets
-      ? `<button class="primary block big" data-action="set-done" data-i="${i}" ${needW ? 'disabled' : ''}>${tr('Série {n} terminée', { n: it.setsDone + 1 })}</button>`
+      ? `${/\(secondes/.test(it.name) ? `<button class="tinted block big with-ic hold-go" data-action="hold-go" data-i="${i}" ${needW ? 'disabled' : ''}>${ic('clock')}${tr('Lancer le chrono ({n} s)', { n: it.reps })}</button>` : ''}<button class="primary block big" data-action="set-done" data-i="${i}" ${needW ? 'disabled' : ''}>${tr('Série {n} terminée', { n: it.setsDone + 1 })}</button>`
       : `<button class="primary block big" data-action="outcome" data-o="done" data-i="${i}">${ic('check')}${tr('Exercice réussi')}</button>`;
     // en haut, ce qui sert à chaque série ; le reste (échauffement, disques, dernière fois, remplacer) dans « Détails »
     const warmLeft = warm && wd < warm.length;
@@ -149,11 +150,18 @@ export function sessionView() {
     ${a.recov ? `<p class="soft-note">${ic('heart')}<span>${tr('Retour après la maladie : une série de moins, charges à 90 %. La progression reprend quand tu es d\'attaque.')}</span></p>` : ''}
     ${a.deload ? `<p class="soft-note">${ic('history')}<span>${tr('Semaine de décharge : une série de moins, charges à 90 %. Tes charges habituelles reviennent la semaine prochaine.')}</span></p>` : ''}
     ${a.back ? `<p class="soft-note">${ic('history')}<span>${comebackTxt(a.back)}</span></p>` : ''}
+    ${warmRow(a)}
     <div style="margin-top:14px">${empty}${cards}</div>
     ${addBtn}
     <button class="${all ? 'primary' : ''} block big" style="margin-top:6px" data-action="finish" ${doneN ? '' : 'disabled'}>${tr('Valider la séance')}</button>`;
 }
 
+/** v0.10.206 · avant la première série : l'échauffement guidé qui va avec la séance. */
+function warmRow(a) {
+  if (!a.items.length || a.items.some((x) => x.outcome || x.setsDone || x.warmDone)) return '';
+  const r = routineFor(a.items.map((x) => x.name), 'before');
+  return r ? `<button class="warm-row" data-action="mob-open" data-id="${r.id}">${ic('waves')}<span class="grow">${tr('Échauffement guidé')}</span><span class="small muted">${routineMin(r)} min</span>${ic('chevR', 'chev')}</button>` : '';
+}
 /** soft : version douce (jour difficile noté, js/cycle.ts) : une série de moins par exercice, charges gardées.
     tpl : séance hors programme (« Faire cette séance » d'un ami, séance à deux : js/feedlife.ts). */
 /* Reprise après une coupure (v0.9.29) : 10 jours ou plus sans séance de muscu, la première repart plus léger
@@ -371,6 +379,7 @@ export const roundTo = (v, inc) => round2(Math.round(v / inc) * inc);
    Elle monte si la charge OU les reps montent : c'est la vraie mesure du progrès. */
 export const repsOf = (r) => (r.outcome === 'fail' || r.outcome === 'easy' ? (r.actual ?? r.reps) : r.reps);
 export const e1rm = (r) => {
+  if (timed(r?.name)) return null;
   if (!r || !r.outcome || r.outcome === 'skip') return null;
   // v0.10.171 : 0 rep (série ratée) n'est pas une force max
   if (r.log?.length) { const best = Math.max(...r.log.map((l) => (l.w > 0 && l.reps > 0 ? l.w * (1 + l.reps / 30) : 0))); return best ? round1(best) : null; }   // la meilleure série notée
@@ -599,7 +608,7 @@ export function finishSession(light = false) {
         range: /secondes/i.test(it.name) ? tr('fourchette relevée : {a}-{b} s', { a: p.min, b: p.max }) : tr('fourchette relevée : {a}-{b} reps', { a: p.min, b: p.max }),
         calib: tr('1re fois : charge recalée sur ta série, {a} → {b} · {r} reps', { a: kg(it.w), b: `${kg(p.w)} ${U()}`, r: p.reps }),
         deload: !it.w ? tr('moins de reps : {a} → {b}', { a: it.reps, b: p.reps }) + (p.easier ? ` · ${tr('essaie {x}', { x: tr(p.easier) })}` : '') : it.w < 0 ? tr('plus d\'assistance : {a} → {b}', { a: loadTxt(it.w, true), b: loadTxt(p.w, true) }) : tr('on allège : {a} → {b}', { a: kg(it.w), b: `${kg(p.w)} ${U()}` }),
-        retry: tr('on retente {x}', { x: it.w ? `${kg(it.w)} ${U()}` : `${it.reps} reps` }),
+        retry: tr('on retente {x}', { x: it.w ? `${kg(it.w)} ${U()}`  : `${it.reps} ${timed(it.name) ? 's' : 'reps'}` }),
         soft: tr('séance douce : inchangé'),
         rest: tr('semaine de décharge : charge d\'avant gardée'),
         manual: tr('progression manuelle : à toi de régler'),
@@ -701,6 +710,7 @@ export function summaryView() {
     ${onlineSumLine()}
     ${sumPhotoHTML()}
     ${backupDue() ? backupCard() : ''}
+    ${(() => { const r = !s.cardio && res.length ? routineFor(res.map((x) => x.name), 'after') : null; return r ? `<button class="warm-row sum-stretch" data-action="mob-open" data-id="${r.id}">${ic('waves')}<span class="grow">${tr('S\'étirer maintenant')}</span><span class="small muted">${routineMin(r)} min</span>${ic('chevR', 'chev')}</button>` : ''; })()}
     <div class="sum-actions"><button class="tinted with-ic" data-action="session-share" data-id="${summarySession()?.id || ''}">${ic('share')}${tr('Partager')}</button>
       <button class="primary big grow" data-action="summary-close">${tr('Terminer')}</button></div>`;
 }

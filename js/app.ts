@@ -2,6 +2,7 @@
 // L'ordre compte : chaque module exécute son code de premier niveau à l'import.
 import { boot } from './main.ts';
 import './consts.ts';
+import './mobdata.ts';   // v0.10.206 : mouvements et routines de mobilité
 import './library.ts';   // v0.10.205 : suite du catalogue d'exercices
 import './foods.ts';
 import './rank.ts';
@@ -13,6 +14,8 @@ import './ean.ts';   // v0.10.201 : code-barres sans BarcodeDetector (iPhone)
 import './nutrition.ts';
 import './session.ts';
 import './cardio.ts';
+import './flow.ts';   // v0.10.206 : lecteur à blocs minutés
+import './mobility.ts';
 import './cycle.ts';
 import './feel.ts';
 import './care.ts';
