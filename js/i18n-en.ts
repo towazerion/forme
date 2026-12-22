@@ -1798,6 +1798,7 @@ export default {
   'Ton coach de salle, gratuit': 'Your gym coach, free',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  'Nouveau défi possible à partir de {h}': 'New challenge possible from {h}',
   'Poids entre {a} et {b} {u}': 'Weight between {a} and {b} {u}',
   'Déjà dans la séance : ajoute-lui des séries': 'Already in this session: add sets to it instead',
   'Séance adaptée': 'Session adapted',

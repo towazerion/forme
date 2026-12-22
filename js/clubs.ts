@@ -1,4 +1,4 @@
-import { pl, tr } from './i18n.ts';
+import { LOC, pl, tr } from './i18n.ts';
 import { AV_COLORS, FRIEND_WEEKS, avatar, myWeeks, weeksOf } from './amis.ts';
 import { cloudCache, cloudCreateGuild, cloudGuildCode, cloudGuildColor, cloudInvitePreview, cloudJoinGuild, cloudKick, cloudLeaveGuild, cloudMsg, cloudOn, cloudPut, cloudQueue, cloudRenameGuild, cloudReport, cloudRpc, cloudState, cloudUser } from './cloud.ts';
 import { $, addDays, daysBetween, distT, dk, esc, fmtDate, round1, S, save, UI, weekStart } from './core.ts';
@@ -81,6 +81,13 @@ export function clubFeed(g, c = cloudCache(), n = 8) {
     .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).slice(0, n);
 }
 
+/** v0.10.159 · le serveur refuse un nouveau défi du club tant que le précédent n'est fini nulle part sur Terre (jour à UTC-12) :
+    le 1er au matin, on dit à partir de quelle heure c'est possible au lieu d'un bouton qui échoue. Renvoie l'heure (ms) ou 0. */
+export function clubChallengeLock(g, c = cloudCache(), now = Date.now()) {
+  const srv = new Date(now - 12 * 3600e3).toISOString().slice(0, 10);
+  const ends = (c?.challenges || []).filter((y) => y.guild === g.id && typeof y.e === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(y.e) && y.e >= srv).map((y) => y.e).sort();
+  return ends.length ? Date.parse(`${addDays(ends[ends.length - 1], 1)}T12:00:00Z`) : 0;
+}
 /** Le défi du club en cours (un seul à la fois, voulu par le serveur), avec le total de tous et ma part. */
 export function clubChallenge(g, c = cloudCache(), today = dk()) {
   const x = (c?.challenges || []).filter((y) => y.guild === g.id && y.e >= today).sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))[0];
@@ -186,7 +193,8 @@ export function clubPageHTML(id, c = cloudCache()) {
   const k = clubChallenge(g, c);
   if (!k) return `<div class="card cl-ch" style="${col}">
       <div class="cl-top"><span class="cl-ico" aria-hidden="true">${ic('flag')}</span><span class="grow"><b>${tr('Pas de défi en cours')}</b><small>${tr('Un objectif commun sur le mois : chaque séance de chacun compte.')}</small></span></div>
-      <button class="tinted block with-ic" data-action="club-ch-new" data-id="${g.id}">${ic('plus')}${tr('Lancer un défi du club')}</button></div>`;
+      ${(() => { const at = clubChallengeLock(g, c); return at ? `<p class="small muted soc-note">${tr('Nouveau défi possible à partir de {h}', { h: new Date(at).toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit' }) })}</p>`
+        : `<button class="tinted block with-ic" data-action="club-ch-new" data-id="${g.id}">${ic('plus')}${tr('Lancer un défi du club')}</button>`; })()}</div>`;
   const { x, local } = k, n = 10, full = k.v > 0 ? Math.max(1, Math.round(k.pct * n)) : 0;   // une case dès la 1re séance
   const right = k.won ? tr('réussi, bravo à vous tous') : !local ? tr('tu ne participes pas') : k.soon ? tr('commence le {d}', { d: fmtDate(x.s, { day: 'numeric', month: 'long' }) }) : tr('tu en as fait {v}', { v: chVal(x, k.mine) });
   return `<div class="card cl-ch" style="${col}">

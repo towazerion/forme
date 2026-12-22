@@ -5172,6 +5172,14 @@ test('grossesse et bébé (v0.10.158) : nouveau bébé depuis Réglages ou la pr
   } finally { const w = JSON.parse(was); Object.assign(T.S, { cycle: w.cycle, onboarded: w.onb, settings: w.settings, templates: w.templates, weights: w.weights }); }
 });
 
+test('clubs (v0.10.159) : défi fini hier en France mais pas encore à UTC-12 → pas de bouton, l\'heure à partir de laquelle c\'est possible', () => {
+  const g = { id: 'g1' }, c = { challenges: [{ id: 'abcd', guild: 'g1', s: '2026-12-01', e: '2026-12-31' }] };
+  // 1er janvier, 9 h à Paris (8 h UTC) : à UTC-12 on est encore le 31
+  expect(T.clubChallengeLock(g, c, Date.parse('2027-01-01T08:00:00Z')), Date.parse('2027-01-01T12:00:00Z'));
+  expect(T.clubChallengeLock(g, c, Date.parse('2027-01-01T12:00:01Z')), 0, 'ensuite, plus de verrou');
+  expect(T.clubChallengeLock(g, { challenges: [{ guild: 'g1', e: 'x' }, { guild: 'g2', e: '2099-01-01' }] }, Date.now()), 0, 'date illisible ou autre club : rien');
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;
