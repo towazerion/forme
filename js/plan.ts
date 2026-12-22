@@ -618,7 +618,7 @@ export function levelUpApply(today = dk()) {
     « Refaire mon programme » s'en sert. Rend { n: remplacés, more: du matériel a été ajouté }. */
 /** v0.10.115 · remplaçant pour un changement de matériel : permis, pas déjà dans la séance, même mouvement de préférence,
     et à la portée du niveau et de l'âge (comme à la création du programme) quand il en existe un. */
-function altFor(g, pattern, allow, taken) {
+export function altFor(g, pattern, allow, taken) {
   const all = CATALOG[g].filter((a) => allow.includes(a[5]) && !taken.has(norm(a[0])));
   const { cap, gentle } = capacityOf(profileOf());
   const fit = all.filter((a) => lvOf(a) <= cap && !(gentle && JOINT.has(a[0])));
@@ -628,7 +628,7 @@ export function setEquip(next, dry = false) {
   const pr = S.settings.profile || (S.settings.profile = {} as any), before = equipSet(profileOf(), true);
   const allow = equipSet({ ...profileOf(), ...next }, true), more = [...allow].some((c) => !before.includes(c));
   // les remplacements d'abord (dry : on compte seulement, pour demander avant de toucher au programme)
-  const swaps = [];
+  const swaps = [], stuck = new Set<string>();   // v0.10.135 : stuck = exercices sans équivalent avec ce matériel (gardés, signalés)
   for (const t of S.templates) {
     if (t.cardio || !t.exercises) continue;
     const taken = new Set<any>(t.exercises.map((y) => norm(y.name)));
@@ -636,12 +636,12 @@ export function setEquip(next, dry = false) {
       const c = catalogOf(x.name), g = groupOf(x.name);
       if (!c?.equip || allow.includes(c.equip) || !g) continue;
       const alt = altFor(g, c.pattern, allow, taken);
-      if (!alt) continue;
+      if (!alt) { stuck.add(x.name); continue; }
       taken.add(norm(alt));
       swaps.push([x, alt]);
     }
   }
-  if (dry) return { n: swaps.length, more };
+  if (dry) return { n: swaps.length, more, stuck: [...stuck] };
   Object.assign(pr, next);
   for (const [x, alt] of swaps) {
     const st = exerciseSetup(alt);
@@ -650,7 +650,7 @@ export function setEquip(next, dry = false) {
     delete x.pre;
   }
   save();
-  return { n: swaps.length, more };
+  return { n: swaps.length, more, stuck: [...stuck] };
 }
 /** v0.9.98 · « J'ai des élastiques » (Profil › Mon plan). Coupé : les exercices à l'élastique du programme sont remplacés
     (même muscle, même mouvement de préférence, matériel permis). Rend le nombre d'exercices remplacés. */

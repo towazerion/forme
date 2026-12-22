@@ -4840,6 +4840,19 @@ test('import (v0.10.134) : dates « 15/01/2026 », « 01/15/2026 », « 15.01.26
   expect(P.rows.map((r) => f(r.when)), ['2026-3-5 10:0', '2026-3-20 10:0']);
 });
 
+test('matériel (v0.10.135) : un exercice sans équivalent avec le nouveau matériel est gardé et signalé, pas passé sous silence', () => {
+  const pf0 = T.S.settings.profile, tp0 = T.S.templates;
+  const gym = { ...T.defaultProfile(), equip: 'gym', place: 'gym', days: 3 };
+  T.S.settings.profile = { ...gym };
+  T.S.templates = T.buildProgram(gym).map((t, i) => ({ ...t, id: 'q' + i }));
+  T.S.templates[0].exercises.push(...['Curl biceps haltère', 'Curl marteau', 'Curl barre EZ', 'Curl pupitre machine'].filter((n) => T.catalogOf(n)).map((n) => T.newExercise(n)));
+  const next = { ...T.placeDefaults('bw'), bands: false }, dry = T.setEquip(next, true), done = T.setEquip(next);
+  const allow = T.equipSet(T.profileOf(), true);
+  const left = T.S.templates.flatMap((t) => t.exercises || []).filter((x) => T.catalogOf(x.name)?.equip && !allow.includes(T.catalogOf(x.name).equip)).map((x) => x.name);
+  T.S.settings = { ...T.S.settings, profile: pf0 }; T.S.templates = tp0;
+  expect([done.stuck.length > 0, JSON.stringify(dry.stuck), [...new Set(left)].sort().join('|')], [true, JSON.stringify(done.stuck), [...done.stuck].sort().join('|')]);
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;

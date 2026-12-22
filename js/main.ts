@@ -300,6 +300,8 @@ function equipAsk(next) {
 function equipChanged(r) {
   buzz(8); render();
   const rep = r.n ? tr(pl(r.n) ? '{n} exercices remplacés pour ton matériel' : '{n} exercice remplacé pour ton matériel', { n: r.n }) : '';
+  const k = r.stuck?.length || 0;   // v0.10.135 : un exercice sans équivalent reste ; on le dit au lieu de se taire
+  if (k) return toast((r.n ? tr(pl(r.n) ? '{n} remplacés' : '{n} remplacé', { n: r.n }) + ' · ' : '') + (k > 1 ? tr('{n} exercices gardés (pas d\'équivalent sans ce matériel) : vois ton programme', { n: k }) : tr('{x} gardé (pas d\'équivalent sans ce matériel) : vois ton programme', { x: tr(r.stuck[0]) })));
   toast(rep && r.more ? tr('{x} · « Refaire mon programme » profitera du reste', { x: rep }) : rep || tr(r.more ? 'Matériel noté : « Refaire mon programme » s\'en servira' : 'Matériel noté'));
 }
 /** v0.10.80 · un bouton qui plante ne reste pas muet : un message court, l'erreur signalée (errors.ts), l'app continue.
