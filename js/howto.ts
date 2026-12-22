@@ -1,6 +1,7 @@
 import { tr } from './i18n.ts';
 import { S, catalogOf, esc } from './core.ts';
 import { ageNow } from './plan.ts';
+import { LIB, MORE_ERRORS } from './library.ts';
 import { ic } from './ui.ts';
 /* Forme · howto.ts : « Bien faire » chaque exercice (v0.10.11).
    La fiche exercice avait déjà une démo animée (js/demo.ts) et une consigne d'une ligne (CUES, js/plan.ts).
@@ -16,6 +17,7 @@ import { ic } from './ui.ts';
 export function howtoKind(name) {
   const c = catalogOf(name);
   if (!c) return null;
+  if (LIB[c.name]?.h) return LIB[c.name].h;   // v0.10.205
   const p = c.pattern, g = c.g || '', n = String(c.name || name).toLowerCase();
   if (/secondes/.test(n) && p === 'core') return 'hold';
   // v0.10.172 : hip thrust et ponts : genoux fléchis, la fiche du soulevé de terre ne convient pas
@@ -159,6 +161,8 @@ export const HOWTO_BREATH: Record<string, string> = {
   hinge: 'Inspire et gaine le ventre avant de descendre, expire en te redressant.',
   bridge: 'Inspire en bas, expire en montant ; serre les fessiers une seconde en haut avant de redescendre.',
   hold: 'Respire calmement et régulièrement pendant tout le maintien, sans bloquer.',
+  hang: 'Respire calmement et régulièrement pendant tout le maintien, sans bloquer.',
+  carry: 'Respire régulièrement pendant toute la marche, ventre serré, sans bloquer.',
   balance: 'Respire normalement : bloquer sa respiration fait perdre l\'équilibre.',
 };
 
@@ -203,6 +207,7 @@ export const HOWTO_SAFETY: Record<string, string> = {
   b: 'Barre lourde : règle les sécurités du rack ou demande une parade, et mets des colliers sur les disques.',
   m: 'Règle la machine avant de commencer : l\'axe de rotation est aligné avec l\'articulation qui travaille. Tu peux noter tes réglages dans la fiche.',
   d: 'Ramène les haltères près du corps avant de te relever ou de les poser ; ne les lâche pas de haut.',
+  c: 'Kettlebell : garde le poignet droit et de la place autour de toi. Pose-la au sol, ne la lâche pas.',
   e: 'Vérifie l\'élastique avant chaque séance (fissures, usure) et accroche-le solidement : un élastique qui lâche peut blesser.',
   w: 'Choisis la variante qui te permet de faire toutes tes reps proprement, puis passe à la plus difficile.',
   g: 'Choisis la variante qui te permet de faire toutes tes reps proprement ; une assistance ou un élastique aide au début.',
@@ -214,7 +219,7 @@ export function howtoOf(name) {
   const c = catalogOf(name), kind = howtoKind(name);
   if (!c || !kind) return null;
   const key = c.name || name;
-  const errors = [...(HOWTO_ERRORS[kind] || [])];
+  const errors = [...(HOWTO_ERRORS[kind] || MORE_ERRORS[kind] || [])];
   if (HOWTO_EXTRA[key]) errors.push(HOWTO_EXTRA[key]);
   return { setup: HOWTO_SETUP[key] || '', errors, breath: HOWTO_BREATH[kind] || BREATH_DEFAULT, safety: HOWTO_SAFETY[c.equip] || '', pain: PAIN };
 }

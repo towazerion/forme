@@ -1204,7 +1204,7 @@ test('sans navigateur ni WebGL, le module de fond ne casse rien', () => {
 console.log('\nProfil et programme (plan.ts)');
 test('catalogue : chaque exercice a un matériel et un schéma connus, les sans-charge sont marqués', () => {
   const all = Object.values(T.CATALOG).flat();
-  const bad = all.filter((c) => !'mbdwge'.includes(c[5]) || !['hpush', 'vpush', 'hpull', 'vpull', 'squat', 'hinge', 'lunge', 'iso', 'core', 'calf', 'balance'].includes(c[6]));
+  const bad = all.filter((c) => !'mbdwgec'.includes(c[5]) || !['hpush', 'vpush', 'hpull', 'vpull', 'squat', 'hinge', 'lunge', 'iso', 'core', 'calf', 'balance'].includes(c[6]));
   expect(bad.map((c) => c[0]), []);
   expect(all.filter((c) => c[4] === 0 && c[7] !== 'bw').map((c) => c[0]), [], 'palier 0 sans drapeau bw');
   expect(all.length >= 90, true, 'au moins 90 exercices');
@@ -1830,7 +1830,7 @@ test('nutrition (v0.9.99) : protéines inconnues, déplacer un aliment, copier u
 });
 test('élastiques (v0.9.98) : réglage à part ; en salle pour les remplacements, coupés à la maison = exercices remplacés', () => {
   expect([T.equipSet({ equip: 'gym' }), T.equipSet({ equip: 'gym', bands: true }), T.equipSet({ equip: 'gym', bands: true }, true), T.equipSet({ equip: 'home' }), T.equipSet({ equip: 'home', bands: false }), T.equipSet({ equip: 'none', bands: true })],
-    ['mbdwgk', 'mbdwgke', 'mbdwgk', 'dwke', 'dwk', 'we']);
+    ['mbdwgctk', 'mbdwgctke', 'mbdwgctk', 'dwke', 'dwk', 'we']);
   const isBand = (n) => T.catalogOf(n)?.equip === 'e';
   const home = { ...T.defaultProfile(), equip: 'home', days: 3 };
   expect([T.buildProgram(home).some((t) => (t.exercises || []).some((x) => isBand(x.name))), T.buildProgram({ ...home, bands: false }).some((t) => (t.exercises || []).some((x) => isBand(x.name)))], [true, false], 'programme maison :');
@@ -1851,7 +1851,7 @@ test('matériel (v0.10.4) : le lieu puis ce qu\'on a, ramené aux 4 cas du progr
   // une pastille : la maison sans haltères devient le programme élastique, le lieu reste « maison »
   const h = T.haveToggle({ equip: 'home', bands: true, place: 'home' }, 'db');
   expect([h.place, h.equip, h.bands], ['home', 'bw', true]);
-  expect(T.haveChips('home').map((c) => c[1]), ['Haltères', 'Banc', 'Élastiques']);
+  expect(T.haveChips('home').map((c) => c[1]), ['Haltères', 'Banc', 'Kettlebell', 'Barre de traction', 'Élastiques']);
   // démarrage : tuiles de lieu et pastilles, plus de grande case « J'ai des élastiques »
   T.UI.obP = { ...T.obDraft(), equip: 'home', bands: true, place: 'home' };
   const ob = T.obStepHTML ? T.obStepHTML('equip', T.UI.obP) : T.equipPickHTML(T.UI.obP, 'ob-place', 'ob-have');
@@ -2143,7 +2143,7 @@ test('catalogue cohérent : noms uniques, sans ancien nom, réglages et listes q
   for (const n of Object.values(T.RENAMED)) if (!T.catalogOf(n)) throw new Error(`${n} : nouveau nom absent du catalogue`);
   const PATS = ['hpush', 'vpush', 'hpull', 'vpull', 'squat', 'hinge', 'lunge', 'iso', 'core', 'calf', 'balance'];
   for (const c of all) {
-    if (!PATS.includes(c[6]) || !'mbdwge'.includes(c[5]) || !(c[1] <= c[2] && c[2] <= c[3])) throw new Error(`${c[0]} : fiche invalide`);
+    if (!PATS.includes(c[6]) || !'mbdwgec'.includes(c[5]) || !(c[1] <= c[2] && c[2] <= c[3])) throw new Error(`${c[0]} : fiche invalide`);
     if (c[7] === 'bw' ? c[4] !== 0 && c[0] !== 'Tractions assistées' : !(c[4] > 0)) throw new Error(`${c[0]} : palier de charge invalide`);
   }
   for (const n of [...Object.keys(T.LV), ...T.JOINT, ...T.CHAINS.flat(), ...Object.keys(T.CUES)]) if (!T.catalogOf(n)) throw new Error(`${n} : référence hors catalogue`);
@@ -5750,6 +5750,31 @@ test('Mon programme (v0.10.203) : « Refaire mon programme » est dans la carte 
   const n = () => (T.VIEWS.settings().match(/data-action="ob-replay"/g) || []).length;
   T.UI.progOpen = false; const shut = n(); T.UI.progOpen = true; const open = n(); T.UI.progOpen = false;
   expect(open - shut, 1);
+});
+
+test('suite du catalogue (v0.10.205) : fiches complètes, démos distinctes, jamais choisies d\'office, repères de santé écrits', () => {
+  const all = Object.values(T.CATALOG).flat(), lib = Object.keys(T.LIB);
+  expect([all.length >= 285, lib.length >= 140, lib.filter((n) => !T.catalogOf(n)), lib.filter((n) => !T.DICT_EN[n] || !T.DICT_EN[T.LIB[n].cue])], [true, true, [], []]);
+  expect(Object.values(T.LIB).filter((x) => x.d && !T.DEMOS[x.d]).map((x) => x.d), [], 'démo inconnue');
+  expect(lib.filter((n) => { const h = T.howtoOf(n); return !h || h.errors.length < 3; }), [], 'erreurs à éviter');
+  // tout ce qui se fait sur le dos, sur le ventre, en sautant ou en enroulant les abdos porte son repère grossesse
+  const flag = { B: /au sol (haltères|barre)|couché|décliné barre|neutre$|serré haltères|front haltères|bridge|frog|glissé/i, J: /saut(é|\b)|burpees$|explosives/i, P: /appui poitrine|araignée|en Y|superman/i, A: /crunch|sit-up|v-ups|russian|battements|creux|relevés de (genoux|jambes)|grimpeur/i };
+  for (const [c, re] of Object.entries(flag)) expect(lib.filter((n) => re.test(n) && !(T.LIB[n].f || '').includes(c)).filter((n) => !/sans saut|vertical/.test(n)), [], `repère ${c}`);
+  expect([T.zoneLoad('Squat haltères', 'knee'), T.zoneLoad('Belt squat', 'lowback'), T.zoneLoad('Rack pull', 'lowback'), T.zoneLoad('Pallof press poulie', 'shoulder')], [2, 0, 2, 0]);
+  // le programme construit reste celui des exercices de base
+  for (const equip of ['gym', 'home', 'bw']) for (const level of ['new', 'mid', 'adv']) {
+    const names = T.buildProgram({ ...T.defaultProfile(), equip, level, days: 5, minutes: 75 }).flatMap((t) => t.exercises.map((x) => x.name));
+    expect(names.filter((n) => T.LIB[n]), [], `${equip} ${level}`);
+  }
+});
+test('kettlebell et barre de traction à la maison (v0.10.205) : proposés seulement si on les a', () => {
+  const home = { equip: 'home', place: 'home', bands: false }, has = (p, n) => { const c = T.catalogOf(n); return T.fits(T.equipSet(p), n, c.equip); };
+  expect([has(home, 'Swing kettlebell'), has(home, 'Tractions'), has({ ...home, kb: true }, 'Swing kettlebell'), has({ ...home, pbar: true }, 'Tractions'), has({ ...home, pbar: true }, 'Dips'), has({ equip: 'gym' }, 'Swing kettlebell')], [false, false, true, true, false, true]);
+  const kb = T.haveToggle(T.haveToggle(T.placeDefaults('home'), 'db'), 'kb');
+  const prog = T.buildProgram({ ...T.defaultProfile(), ...kb, level: 'mid' }).flatMap((t) => t.exercises.map((x) => x.name));
+  expect([kb.kb, T.placeDefaults('gym').kb, prog.some((n) => /kettlebell/i.test(n))], [true, false, true]);
+  T.applyPlan({ ...T.defaultProfile(), ...kb, pbar: true }, 70, 70, 6);
+  expect([T.S.settings.profile.kb, T.S.settings.profile.pbar, T.suggestWeight('Goblet squat kettlebell', { ...T.defaultProfile(), level: 'new' }, 70) > 0], [true, true, true]);
 });
 
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même

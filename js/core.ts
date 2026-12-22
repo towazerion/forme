@@ -6,6 +6,7 @@ import { LOC, getLang, nf, own, pl, tr } from './i18n.ts';
 import { roundTo } from './session.ts';
 import { backupSoon } from './sync.ts';
 import { IC, ic, showSheet, toast } from './ui.ts';
+import { LIB, MORE } from './library.ts';
 import type { State, UiState } from './types.ts';
 
 /* Forme · core.ts : Données, programme de départ, calculs (progression, échauffement, disques, repas).
@@ -19,7 +20,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.204';
+export const APP_VERSION = '0.10.205';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -235,24 +236,37 @@ export const CATALOG = {
     ['Mollets à la Smith machine', 12, 15, 20, 5, 'm', 'calf'],
   ],
 };
+// v0.10.205 : la suite du catalogue (js/library.ts), après les exercices de base de chaque muscle
+for (const [g, rows] of Object.entries(MORE)) CATALOG[g].push(...rows);
+/** Index nom → ligne du catalogue (près de 290 exercices : on ne relit pas toute la liste à chaque appel). */
+const CAT_IDX = new Map<string, { g: string; c: any[] }>();
+for (const [g, list] of Object.entries<any>(CATALOG)) for (const c of list) if (!CAT_IDX.has(norm(c[0]))) CAT_IDX.set(norm(c[0]), { g, c });
 /** Fiche catalogue d'un exercice (nom exact ou approché), ou null. */
 export const catalogOf = (name) => {
-  for (const [g, list] of Object.entries<any>(CATALOG)) { const c = list.find(([n]) => norm(n) === norm(name)); if (c) return { g, name: c[0], min: c[1], reps: c[2], max: c[3], inc: c[4], equip: c[5], pattern: c[6], bw: c[7] === 'bw', lv: lvOf(c) }; }
+  const hit = CAT_IDX.get(norm(name));
+  if (hit) { const { g, c } = hit; return { g, name: c[0], min: c[1], reps: c[2], max: c[3], inc: c[4], equip: c[5], pattern: c[6], bw: c[7] === 'bw', lv: lvOf(c) }; }
   // v0.9.71 · exercice perso décrit par sa fiche (muscle, matériel, type)
   const x = own(S?.customEx, norm(name));
   return x && own(CATALOG, x.g) ? { g: x.g, name: x.name, min: 8, reps: 10, max: 12, inc: x.equip === 'd' ? 2 : 2.5, equip: x.equip, pattern: x.pattern, bw: x.equip === 'w', lv: 2, custom: true } : null;
 };
 /** v0.9.71 · schéma d'un exercice perso polyarticulaire, selon le muscle choisi. */
 export const CUSTOM_PATTERN = { 'Pectoraux': 'hpush', 'Épaules': 'vpush', 'Dos (tirage vertical)': 'vpull', 'Dos (tirage horizontal)': 'hpull', 'Quadriceps': 'squat', 'Ischios': 'hinge', 'Fessiers': 'hinge', 'Mollets': 'calf', 'Abdos': 'core' };
-export const CUSTOM_EQUIP = { m: 'Machine ou poulie', d: 'Haltères', b: 'Barre', w: 'Poids du corps', e: 'Élastique' };
+export const CUSTOM_EQUIP = { m: 'Machine ou poulie', d: 'Haltères', b: 'Barre', w: 'Poids du corps', e: 'Élastique', c: 'Kettlebell' };
+/** Nom court du matériel d'un exercice du catalogue (listes). */
+export const equipTxt = (e) => tr(e === 'm' ? 'Machine' : CUSTOM_EQUIP[e] || 'Agrès');
 /** Matériel disponible selon le lieu d'entraînement (profil) : les codes du catalogue autorisés. */
-export const EQUIP_SETS = { gym: 'mbdwg', home: 'dwe', bw: 'we', none: 'w' };   // v0.9.59 : « none » = sans aucun matériel, pas même un élastique
+export const EQUIP_SETS = { gym: 'mbdwgct', home: 'dwe', bw: 'we', none: 'w' };   // v0.9.59 : « none » = sans aucun matériel, pas même un élastique
 /** v0.10.201 · Exercices aux haltères qui demandent en plus un banc (à la maison, on n'en a pas toujours). Les autres se font debout ou sur une chaise. */
-export const BENCH = new Set<string>(['Développé couché haltères', 'Développé incliné haltères', 'Écarté haltères', 'Pullover haltère', 'Curl incliné haltères']);
+export const BENCH = new Set<string>(['Développé couché haltères', 'Développé incliné haltères', 'Écarté haltères', 'Pullover haltère', 'Curl incliné haltères', ...Object.keys(LIB).filter((n) => LIB[n].k)]);
+/** v0.10.205 · Exercices d'agrès faisables avec une simple barre de traction (« t » dans equipSet). */
+export const PULLBAR = new Set<string>(['Tractions', 'Tractions prise neutre', 'Tractions supination', 'Relevés de jambes', ...Object.keys(LIB).filter((n) => LIB[n].t)]);
 /** A-t-on un banc ? Les profils d'avant (« Haltères et banc » d'un bloc) le gardent. */
 export const hasBench = (p) => (!p?.equip || p.equip === 'gym' ? true : p.bench != null ? !!p.bench : p.equip === 'home');
 /** Un exercice est-il faisable avec ce matériel ? allow : la chaîne d'equipSet (« k » = banc). */
-export const fits = (allow, name, equip) => allow.includes(equip) && (!BENCH.has(name) || allow.includes('k'));
+export const fits = (allow, name, equip) => (allow.includes(equip) || (PULLBAR.has(name) && allow.includes('t'))) && (!BENCH.has(name) || allow.includes('k'));
+/** v0.10.205 · Ce que Forme peut choisir toute seule (programme, remplacement d'office) : les exercices de base. Ceux de js/library.ts
+    se choisissent à la main ; exception : les kettlebells quand on n'a pas d'haltères. */
+export const autoPick = (c, allow) => !LIB[c[0]] || (c[5] === 'c' && !allow.includes('d'));
 /** v0.9.98 · Élastiques : un réglage à part (profile.bands). Par défaut oui à la maison et au poids du corps, non en salle et sans matériel. */
 export const hasBands = (p) => (p?.bands != null ? !!p.bands : p?.equip === 'home' || p?.equip === 'bw');
 /* v0.10.4 · Le matériel en deux temps : le lieu (salle, maison, poids du corps), puis ce qu'on a, en pastilles.
@@ -261,22 +275,22 @@ export const hasBands = (p) => (p?.bands != null ? !!p.bands : p?.equip === 'hom
 export const PLACES = { gym: { name: 'Salle', sub: 'tout le matériel', icon: 'dumbbell' }, home: { name: 'Maison', sub: 'ton matériel', icon: 'home' }, bw: { name: 'Poids du corps', sub: 'le sol, une chaise', icon: 'steps' } };
 export const placeOf = (p) => (p?.place && PLACES[p.place] ? p.place : !p?.equip || p.equip === 'gym' ? 'gym' : p.equip === 'home' ? 'home' : 'bw');
 /** Les pastilles d'un lieu : [clé, nom]. */
-export const haveChips = (place) => (place === 'gym' ? [['bands', 'Élastiques']] : place === 'home' ? [['db', 'Haltères'], ['bench', 'Banc'], ['bands', 'Élastiques']] : [['bands', 'Élastique']]);
+export const haveChips = (place) => (place === 'gym' ? [['bands', 'Élastiques']] : place === 'home' ? [['db', 'Haltères'], ['bench', 'Banc'], ['kb', 'Kettlebell'], ['pbar', 'Barre de traction'], ['bands', 'Élastiques']] : [['bands', 'Élastique'], ['pbar', 'Barre de traction']]);
 /** Lieu + ce qu'on a → { place, equip, bands }. */
-export function equipFrom(place, db, bands, bench = false) {
-  if (place === 'gym') return { place, equip: 'gym', bands: !!bands };
-  if (place === 'home') return { place, equip: db ? 'home' : bands ? 'bw' : 'none', bands: !!bands, bench: !!bench };
-  return { place, equip: bands ? 'bw' : 'none', bands: !!bands };
+export function equipFrom(place, db, bands, bench = false, kb = false, pbar = false) {
+  if (place === 'gym') return { place, equip: 'gym', bands: !!bands, kb: false, pbar: false };
+  if (place === 'home') return { place, equip: db ? 'home' : bands ? 'bw' : 'none', bands: !!bands, bench: !!bench, kb: !!kb, pbar: !!pbar };
+  return { place, equip: bands ? 'bw' : 'none', bands: !!bands, kb: false, pbar: !!pbar };
 }
 /** Ce qu'on a coché (pour les pastilles). */
-export const haveOf = (p) => ({ db: p?.equip === 'home', bench: hasBench(p), bands: hasBands(p) });
+export const haveOf = (p) => ({ db: p?.equip === 'home', bench: hasBench(p), bands: hasBands(p), kb: !!p?.kb, pbar: !!p?.pbar });
 /** Nouveau lieu : ce qu'on y a d'habitude (maison : haltères et élastiques, le banc se coche ; ailleurs : rien en plus). */
 export const placeDefaults = (place) => equipFrom(place, place === 'home', place === 'home');
 /** Ce qu'on a, après un appui sur une pastille. */
 export function haveToggle(p, k) {
   const h = haveOf(p);
   h[k] = !h[k];
-  return equipFrom(placeOf(p), h.db, h.bands, h.bench);
+  return equipFrom(placeOf(p), h.db, h.bands, h.bench, h.kb, h.pbar);
 }
 /** La phrase sous le choix : ce que le programme va utiliser. */
 export function equipNote(p) {
@@ -296,11 +310,11 @@ export function equipPickHTML(p, actPlace, actHave, compact = false) {
     ${compact ? '' : `<div class="eq-lab">${tr('Où t\'entraînes-tu ?')}</div>`}${places}
     <div class="eq-lab">${tr(pl === 'gym' ? 'En plus, si tu veux' : 'Ce que tu as')}</div>
     <div class="eq-have">${haveChips(pl).map(([k, n]) => `<button class="chip ${h[k] ? 'on' : ''}" aria-pressed="${!!h[k]}" data-action="${actHave}" data-k="${k}">${ic(h[k] ? 'check' : 'plus')}${tr(n)}</button>`).join('')}</div>
-    <p class="eq-note">${tr(equipNote(p))}</p></div>`;
+    <p class="eq-note">${tr(equipNote(p))}${pl !== 'gym' && (p?.kb || p?.pbar) ? ` ${tr('Le reste de ton matériel apparaît dans la liste des exercices.')}` : ''}</p></div>`;
 }
 /** Matériel permis. build : pour construire le programme ; en salle, les élastiques servent aux remplacements, pas au programme. */
 export function equipSet(p, build = false) {
-  const base = (EQUIP_SETS[p?.equip] || EQUIP_SETS.gym).replace('e', '') + (hasBench(p) ? 'k' : '');   // k : banc (v0.10.201)
+  const base = (EQUIP_SETS[p?.equip] || EQUIP_SETS.gym).replace('e', '') + (hasBench(p) ? 'k' : '') + (p?.equip && p.equip !== 'gym' ? (p.kb ? 'c' : '') + (p.pbar ? 't' : '') : '');   // k : banc (v0.10.201)
   return hasBands(p) && !(build && (p?.equip || 'gym') === 'gym') ? base + 'e' : base;
 }
 
@@ -323,12 +337,13 @@ export const LV = {
   'Tractions assistées': 1, 'Dips machine': 1,
   // v0.9.68 : nouveaux exercices
   'Extensions lombaires (banc à 45°)': 1, 'Roulette abdominale': 3, 'Crunch obliques': 1, 'Fentes arrière haltères': 1,
+  ...Object.fromEntries(Object.entries(LIB).map(([n, x]) => [n, x.lv])),   // v0.10.205
 };
 export const lvOf = (c) => LV[c[0]] ?? ({ m: 1, e: 1, b: 2, g: 3, w: 2 }[c[5]] ?? (c[6] === 'iso' || c[6] === 'calf' ? 1 : 2));
 /* Articulations : sauts, appuis tête en bas, épaules en extension forcée, dos chargé en flexion. Écartés d'un programme
    à partir de 60 ans, et dès 45 ans pour un débutant ; restent possibles à la main (Remplacer, Profil). */
 export const JOINT = new Set<any>(['Squat sauté', 'Pistol squat assisté', 'Nordic curl', 'Dips', 'Dips sur banc', 'Pompes piquées', 'Pompes piquées pieds surélevés',
-  'Pompes déclinées (pieds surélevés)', 'Good morning barre', 'Soulevé de terre', 'Relevés de jambes', 'Barre au front (EZ)', 'Développé militaire barre', 'Front squat', 'Extension triceps haltère nuque', 'Roulette abdominale']);
+  'Pompes déclinées (pieds surélevés)', 'Good morning barre', 'Soulevé de terre', 'Relevés de jambes', 'Barre au front (EZ)', 'Développé militaire barre', 'Front squat', 'Extension triceps haltère nuque', 'Roulette abdominale', ...Object.keys(LIB).filter((n) => LIB[n].j)]);
 /** Difficulté maximale d'un profil, et s'il faut ménager les articulations. */
 /** Ce que le programme peut demander, selon le niveau, l'âge et la corpulence (v0.9.58).
     - moins de 16 ans : exercices les plus simples, technique d'abord ; 16-17 ans : pas au-delà d'intermédiaire ;
@@ -506,7 +521,7 @@ export function muscleBadge(group, size = 30) {
   return `<span class="mbadge" style="width:${size}px;height:${size}px;--mc:${muscleColor(group)}" title="${esc(tr(group))}">${bodySvg(m.v, Object.fromEntries(m[m.v].map((z) => [z, 'var(--mc)'])), BADGE_CROP[group])}</span>`;
 }
 
-export const groupOf = (name) => Object.keys(CATALOG).find((g) => CATALOG[g].some(([n]) => norm(n) === norm(name))) || (own(CATALOG, own(S?.customEx, norm(name))?.g) ? S.customEx[norm(name)].g : null);
+export const groupOf = (name) => CAT_IDX.get(norm(name))?.g || (own(CATALOG, own(S?.customEx, norm(name))?.g) ? S.customEx[norm(name)].g : null);
 
 /* Modèles de séances, pour créer un programme en un geste. */
 export const MODELS = {
@@ -529,22 +544,36 @@ export function newExercise(name) {
 
 export function exListHTML(q = '') {
   const f = fold(q), inTpl = new Set<any>(((UI.pickFor === 'session' ? S.active?.items : UI.pickFor === 'ob' ? UI.obP?.mine?.[UI.obPick]?.ex : tplById(UI.editTpl)?.exercises) || []).map((x) => norm(x.name)));
-  const out = Object.entries<any>(CATALOG).map(([g, list]) => {
-    const rows = list.filter(([n]) => !f || fold(n).includes(f) || fold(g).includes(f) || fold(tr(n)).includes(f) || fold(tr(g)).includes(f));   // recherche aussi en anglais
+  // v0.10.205 : filtres (muscle, matériel) et exercices perso dans leur groupe ; une recherche passe outre le muscle choisi
+  const eq = UI.exE || '', allow = eq === 'mine' ? equipSet(UI.pickFor === 'ob' ? UI.obP : profileOf()) : '', mine = Object.values<any>(S.customEx || {});
+  const okEq = (c) => !eq || (eq === 'mine' ? fits(allow, c[0], c[5]) : eq === 'w' ? 'wg'.includes(c[5]) : c[5] === eq);
+  const out = Object.entries<any>(CATALOG).filter(([g]) => f || !UI.exG || UI.exG === g).map(([g, base]) => {
+    const list = [...mine.filter((x) => x?.g === g && x.name && !CAT_IDX.has(norm(x.name))).map((x) => [x.name, 0, 0, 0, 0, x.equip]), ...base];
+    const rows = list.filter((c) => okEq(c)).filter(([n]) => !f || fold(n).includes(f) || fold(g).includes(f) || fold(tr(n)).includes(f) || fold(tr(g)).includes(f));   // recherche aussi en anglais
     if (!rows.length) return '';
     return `<div class="ex-group"><div class="ex-group-head">${muscleBadge(g, 26)}<b>${tr(g)}</b></div>
-      ${rows.map(([n]) => { const has = inTpl.has(norm(n)), st = exerciseSetup(n);
+      ${rows.map(([n, , , , , e]) => { const has = inTpl.has(norm(n)), st = exerciseSetup(n);
         // v0.10.46 · à côté de chaque exercice, « Bien faire » : consignes et schéma avant de l'ajouter
         return `<div class="ex-pick-row"><button class="food-row ${has ? 'has' : ''}" data-action="x-pick" data-name="${esc(n)}"><span class="grow"><b>${esc(tr(n))}</b><br>
-          <span class="small muted">${has ? tr('déjà dans la séance') : `${st.min}-${st.max} reps${st.w ? ` · ${kg(st.w)} ${U()}` : ''}`}</span></span>${ic(has ? 'check' : 'plus')}</button>
+          <span class="small muted">${has ? tr('déjà dans la séance') : `${st.min}-${st.max} ${/\(secondes/.test(n) ? 's' : /\(pas\)/.test(n) ? tr('pas') : 'reps'} · ${equipTxt(e)}${st.w ? ` · ${kg(st.w)}\u00a0${U()}` : ''}`}</span></span>${ic(has ? 'check' : 'plus')}</button>
           <button class="icon ex-peek" data-action="ex-peek" data-name="${esc(n)}" aria-label="${esc(tr('Bien faire : {x}', { x: tr(n) }))}">${ic('info')}</button></div>`; }).join('')}</div>`;
   }).join('');
-  return out || `<p class="empty">${tr('Aucun exercice trouvé.')}</p>`;
+  return out || `<p class="empty">${tr('Aucun exercice trouvé.')}</p>${eq || UI.exG ? `<button class="tinted block" data-action="ex-filt" data-k="0">${tr('Retirer les filtres')}</button>` : ''}`;
 }
-export function openExPicker() {
+/** v0.10.205 · Filtres de la liste : matériel, puis muscle (deux rangées qui défilent). */
+export function exFiltersHTML() {
+  const own = UI.pickFor === 'ob' ? UI.obP : profileOf(), chip = (k, v, l, cur) => `<button class="chip ${(cur || '') === v ? 'on' : ''}" aria-pressed="${(cur || '') === v}" data-action="ex-filt" data-k="${k}" data-v="${esc(v)}">${esc(tr(l))}</button>`;
+  const eqs = [['', 'Tout'], ...(placeOf(own) !== 'gym' ? [['mine', 'Mon matériel']] : []), ['m', 'Machine'], ['d', 'Haltères'], ['b', 'Barre'], ['w', 'Poids du corps'], ['c', 'Kettlebell'], ['e', 'Élastique']];
+  return `<div class="ex-filt" role="group" aria-label="${tr('Matériel')}">${eqs.map(([v, l]) => chip('exE', v, l, UI.exE)).join('')}</div>
+    <div class="ex-filt" role="group" aria-label="${tr('Muscle principal')}">${chip('exG', '', 'Tous les muscles', UI.exG)}${Object.keys(CATALOG).map((g) => chip('exG', g, g, UI.exG)).join('')}</div>`;
+}
+export function openExPicker(keep = false) {
+  // à la maison ou au poids du corps, la liste s'ouvre sur ce qu'on a
+  if (!keep) { UI.exG = ''; UI.exE = placeOf(UI.pickFor === 'ob' ? UI.obP : profileOf()) !== 'gym' ? 'mine' : ''; }
   $('#sheet-title').textContent = tr('Ajouter un exercice');
   $('#sheet-body').innerHTML = `
     <input id="ex-q" enterkeyhint="search" aria-label="${tr('Rechercher un exercice')}" type="search" placeholder="${tr('Rechercher (presse, curl, dos…)')}" autocomplete="off" style="margin-top:10px">
+    <div id="ex-filts">${exFiltersHTML()}</div>
     <div id="ex-list" class="food-list tall">${exListHTML()}</div>
     <button class="block" data-action="cx-open" style="margin-top:10px">${tr('Exercice perso')}</button>
     <button class="plain block" data-action="sheet-close" style="margin-top:6px">${tr('Fermer')}</button>`;

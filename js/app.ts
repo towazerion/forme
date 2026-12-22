@@ -2,6 +2,7 @@
 // L'ordre compte : chaque module exécute son code de premier niveau à l'import.
 import { boot } from './main.ts';
 import './consts.ts';
+import './library.ts';   // v0.10.205 : suite du catalogue d'exercices
 import './foods.ts';
 import './rank.ts';
 import { loadEN } from './i18n.ts';

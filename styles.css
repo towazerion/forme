@@ -505,6 +505,11 @@ button.plain.swap .ic { width: 16px; height: 16px; margin-right: 6px; }
 .ex-pick-row .food-row { margin-top: 0; flex: 1; min-width: 0; }
 .ex-pick-row .ex-peek { flex: none; width: 44px; height: 44px; color: var(--muted); }
 .food-row.has > .ic { color: var(--green-ink); }
+/* v0.10.205 · filtres de la liste d'exercices : deux rangées qui défilent, bords fondus */
+.ex-filt { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 8px -4px 0; padding: 0 4px 2px; -webkit-mask: linear-gradient(90deg, #000 calc(100% - 26px), transparent); mask: linear-gradient(90deg, #000 calc(100% - 26px), transparent); }
+.ex-filt .chip { flex: none; white-space: nowrap; min-height: 36px; }
+.ex-filt .chip:last-child { margin-right: 22px; }
+#ex-list { max-height: 45vh; }   /* « Fermer » reste visible sous la liste */
 .ex-group { margin-top: 14px; }
 .ex-group-head { display: flex; align-items: center; gap: 8px; font-size: 0.875rem; }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; }

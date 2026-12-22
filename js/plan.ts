@@ -1,6 +1,7 @@
 import { nf, tr } from './i18n.ts';
 import { cardioKcalAvg, cardioPlan, cardioSplit, cardioTemplate, interleave } from './cardio.ts';
-import { CATALOG, E, JOINT, S, addDays, barOf, barW, capacityOf, catalogOf, daysBetween, dec, dk, equipSet, exerciseSetup, fits, fold, fromKg, groupOf, incU, lvOf, metKcalNet, norm, round1, save, setKcal, setPerWeek, uid, weekStart, weightStatus } from './core.ts';
+import { LIB } from './library.ts';
+import { CATALOG, E, autoPick, JOINT, S, addDays, barOf, barW, capacityOf, catalogOf, daysBetween, dec, dk, equipSet, exerciseSetup, fits, fold, fromKg, groupOf, incU, lvOf, metKcalNet, norm, round1, save, setKcal, setPerWeek, uid, weekStart, weightStatus } from './core.ts';
 import { cycleRedFlag } from './cycle.ts';
 import { levelState } from './level.ts';
 import { roundTo } from './session.ts';
@@ -223,7 +224,7 @@ export const COMPOUND = ['hpush', 'vpush', 'hpull', 'vpull', 'squat', 'hinge', '
 export function candidates(pattern, group, p) {
   const allow = equipSet(p, true);
   // v0.9.59 : les exercices à la serviette sont la solution sans élastique ; avec un élastique, on garde l'élastique
-  const list = (CATALOG[group] || []).filter((c) => fits(allow, c[0], c[5]) && !(allow.includes('e') && /serviette|y-t-w/i.test(c[0])));
+  const list = (CATALOG[group] || []).filter((c) => fits(allow, c[0], c[5]) && !(allow.includes('e') && /serviette|y-t-w/i.test(c[0])) && autoPick(c, allow));
   const byPat = list.filter((c) => c[6] === pattern);
   const pool = byPat.length ? byPat : list.filter((c) => (pattern === 'iso' ? true : COMPOUND.includes(c[6])));
   let out = pool.length ? pool : list;
@@ -248,7 +249,7 @@ export function candidates(pattern, group, p) {
   // À matériel égal : le plus accessible d'abord pour un débutant, l'ordre du catalogue sinon.
   // jeunes et plus de 65 ans : machines et haltères d'abord, le plus accessible d'abord, quel que soit le niveau
   const { kid, senior } = capacityOf(p), easyFirst = p.level === 'new' || kid || senior;
-  const pref = p.level === 'adv' && !kid && !senior ? 'bdmgwe' : 'mdbgwe';
+  const pref = p.level === 'adv' && !kid && !senior ? 'bdcmgwe' : 'mdcbgwe';
   return out.slice().sort((a, b) => pref.indexOf(a[5]) - pref.indexOf(b[5]) || (easyFirst ? lvOf(a) - lvOf(b) : p.level === 'mid' ? lvOf(b) - lvOf(a) : 0));
 }
 
@@ -510,7 +511,7 @@ export const CUES = {
   'Mollets debout haltères': 'Avant des pieds sur une marche, descends les talons sous la marche, monte sur la pointe des pieds.',
   'Mollets une jambe (poids du corps)': 'Sur une jambe, une main en appui, monte sur la pointe du pied, redescends lentement.',
 };
-export const cueOf = (name) => CUES[name] || '';
+export const cueOf = (name) => CUES[name] || LIB[name]?.cue || '';
 
 /* ---------- Charge de départ suggérée ----------
    Pour une première fois sur un exercice : une fraction prudente du poids de corps, selon le mouvement et le
@@ -529,12 +530,14 @@ export function suggestWeight(name, p = profileOf(), bodyweight = weightStatus()
     return -Math.min(roundTo(fromKg(bodyweight * 0.7), 5), Math.max(roundTo(fromKg(5), 5), roundTo(fromKg(bodyweight * f), 5)));
   }
   if (!c || c.bw || !bodyweight) return null;
-  let r = START_RATIO[c.pattern]?.[c.equip] ?? START_RATIO.iso[c.equip] ?? 0.1;
+  const eq = c.equip === 'c' ? 'd' : c.equip;
+  let r = START_RATIO[c.pattern]?.[eq] ?? START_RATIO.iso[eq] ?? 0.1;
   const n = fold(name);
   if (/hack squat/.test(n)) r = 0.5; if (/leg extension|leg curl/.test(n)) r = 0.3; if (/hip thrust/.test(n) && c.equip !== 'd') r = 0.6;
   if (/lateral raise|elevations laterales|frontales|oiseau|kickback/.test(n)) r = c.equip === 'd' ? 0.04 : 0.1;
   if (/pec deck|ecarte poulie|abducteurs|adducteurs|crunch machine|rotation du buste|mollets/.test(n) && c.equip !== 'd') r = Math.max(r, 0.3);
   if (/shrugs/.test(n)) r = c.equip === 'd' ? 0.15 : 0.5;
+  r = LIB[c.name]?.r ?? r;
   r *= { new: 1, mid: 1.35, adv: 1.7 }[p.level] || 1;
   if (p.sex === 'f') r *= 0.75;
   if (p.age >= 65) r *= 0.7; else if (p.age >= 50) r *= 0.85;   // on démarre plus prudemment : tendons et articulations s'adaptent moins vite
@@ -551,7 +554,7 @@ export function applyPlan(p, weight, goalKg, months, { keepProgram = false, swap
   const prev = S.settings.profile || {};
   // v0.10.138 : p.age est déjà vieilli (profileOf) ; s'il n'a pas changé, on garde l'âge donné ET sa date, sinon l'âge comptait deux fois
   const ref = prev.ageAt || prev.builtAt, same = !!ref && p.age === ageNow(prev);
-  S.settings.profile = { goal: p.goal, sex: p.sex, age: same ? prev.age : p.age, ageAt: same ? ref : k, height: p.height, level: p.level, equip: p.equip, ...((p.place || prev.place) ? { place: p.place || prev.place } : {}), ...(p.bands != null ? { bands: !!p.bands } : {}), ...(p.bench != null ? { bench: !!p.bench } : {}), ...(mine ? { own: true } : {}), /* v0.10.201 : banc à part ; own = programme recopié par la personne */ ...(p.bulk != null ? { bulk: !!p.bulk } : prev.bulk != null ? { bulk: prev.bulk } : {}), /* v0.10.115 : « prendre du poids quand même » gardé */ days: p.days, minutes: p.minutes, daily: p.daily || 'sit',
+  S.settings.profile = { goal: p.goal, sex: p.sex, age: same ? prev.age : p.age, ageAt: same ? ref : k, height: p.height, level: p.level, equip: p.equip, ...((p.place || prev.place) ? { place: p.place || prev.place } : {}), ...(p.bands != null ? { bands: !!p.bands } : {}), ...(p.bench != null ? { bench: !!p.bench } : {}), ...(p.kb ? { kb: true } : {}), ...(p.pbar ? { pbar: true } : {}), ...(mine ? { own: true } : {}), /* v0.10.201 : banc à part ; own = programme recopié par la personne */ ...(p.bulk != null ? { bulk: !!p.bulk } : prev.bulk != null ? { bulk: prev.bulk } : {}), /* v0.10.115 : « prendre du poids quand même » gardé */ days: p.days, minutes: p.minutes, daily: p.daily || 'sit',
     cardio: p.cardio || 'none', cardioAct: p.cardioAct || 'walk', cardioLv: p.cardioLv ?? 0, cardioDays: p.cardioDays || 1, builtAt: k,
     // date du dernier changement de niveau (le passage automatique attend 8 semaines après)
     levelSince: S.settings.profile?.level && S.settings.profile.level !== p.level ? k : S.settings.profile?.levelSince };
@@ -660,7 +663,7 @@ export function levelUpApply(today = dk()) {
 /** v0.10.115 · remplaçant pour un changement de matériel : permis, pas déjà dans la séance, même mouvement de préférence,
     et à la portée du niveau et de l'âge (comme à la création du programme) quand il en existe un. */
 export function altFor(g, pattern, allow, taken) {
-  const all = CATALOG[g].filter((a) => fits(allow, a[0], a[5]) && !taken.has(norm(a[0])));
+  const all = CATALOG[g].filter((a) => autoPick(a, allow) && fits(allow, a[0], a[5]) && !taken.has(norm(a[0])));
   const { cap, gentle } = capacityOf(profileOf());
   const fit = all.filter((a) => lvOf(a) <= cap && !(gentle && JOINT.has(a[0])));
   return (fit.length ? fit : all).sort((a, b) => +(b[6] === pattern) - +(a[6] === pattern) || lvOf(a) - lvOf(b))[0]?.[0];

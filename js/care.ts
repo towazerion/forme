@@ -1,6 +1,7 @@
 import { tr } from './i18n.ts';
-import { $, CATALOG, JOINT, S, SWAP_RESET, UI, addDays, bodySvg, capacityOf, catalogOf, daysBetween, dk, equipSet, esc, exerciseSetup, fits, fmtDate, fold, groupOf, lvOf, norm, save } from './core.ts';
+import { $, CATALOG, autoPick, JOINT, S, SWAP_RESET, UI, addDays, bodySvg, capacityOf, catalogOf, daysBetween, dk, equipSet, esc, exerciseSetup, fits, fmtDate, fold, groupOf, lvOf, norm, save } from './core.ts';
 import { cueOf, profileOf } from './plan.ts';
+import { LIB } from './library.ts';
 import { mamaFlag } from './mama.ts';
 import { pauseSet } from './rank.ts';
 import { render } from './render.ts';
@@ -42,9 +43,12 @@ function guess(n) {
         : /crunch|planche|gainage|releve/.test(n) ? 'core' : 'iso';
   return { pattern: p, equip: /barre/.test(n) ? 'b' : /haltere/.test(n) ? 'd' : 'm' };
 }
+const Z_CODE = { shoulder: 's', elbow: 'e', wrist: 'w', lowback: 'b', hip: 'h', knee: 'k', ankle: 'a' };
 /** Sollicitation d'une zone par un exercice : 2 fort (remplacé), 1 un peu (gardé avec un repère), 0 rien. */
 export function zoneLoad(name, z) {
   const n = fold(name), c: any = catalogOf(name) || guess(n), g = catalogOf(name)?.g || groupOf(name) || '', P = c.pattern, b = c.equip === 'b';
+  const lib = LIB[c.name];   // v0.10.205 : fiche écrite exercice par exercice
+  if (lib) return +(new RegExp(Z_CODE[z] + '(\\d)').exec(lib.z || '')?.[1] || 0);
   const push = P === 'hpush' || P === 'vpush', pull = P === 'hpull' || P === 'vpull';
   switch (z) {
     case 'shoulder':
@@ -88,7 +92,7 @@ export function careSwap(name, taken, zones = careZones()) {
   const known = (n) => !!exerciseSetup(n).w;
   // v0.9.70 : un remplaçant à la portée (niveau, âge) : jamais plus dur que ce que le profil permet
   const { cap, gentle } = capacityOf(profileOf());
-  const list = CATALOG[g].filter((c) => fits(ok, c[0], c[5]) && !taken.has(norm(c[0])) && norm(c[0]) !== norm(name) && lvOf(c) <= cap && !(gentle && JOINT.has(c[0])) && !mamaFlag(c[0]))   // v0.10.113 : jamais un exercice que la grossesse ou le post-partum écarte (sur le dos, abdos, sauts)
+  const list = CATALOG[g].filter((c) => autoPick(c, ok) && fits(ok, c[0], c[5]) && !taken.has(norm(c[0])) && norm(c[0]) !== norm(name) && lvOf(c) <= cap && !(gentle && JOINT.has(c[0])) && !mamaFlag(c[0]))   // v0.10.113 : jamais un exercice que la grossesse ou le post-partum écarte (sur le dos, abdos, sauts)
     .map((c) => ({ n: c[0], l: careLoad(c[0], zones).l, same: c[6] === P }))
     .filter((c) => c.l < 2)
     .sort((a, b) => a.l - b.l || +b.same - +a.same || +known(b.n) - +known(a.n));

@@ -6,7 +6,7 @@ import { ACTIONS_CARDS_LAZY, cardChange, openCard } from './cardsLazy.ts';
 import { ACTIONS_CARE, careLoad } from './care.ts';
 import { CLOUD, CloudError, cloudMsg, cloudOn, cloudPushScores, cloudPushSummary, cloudState, cloudUser, resetOnline } from './cloud.ts';
 import { ACTIONS_CLUBS } from './clubs.ts';
-import { $, actsOf, addDays, APP_VERSION, avg7, beforeAt, BU, bwk, bwN, bwv, capacityOf, CATALOG, convertLoads, daysBetween, defaults, distK, dk, DU, E, equipPickHTML, esc, exerciseSetup, exListHTML, fday, fmtDate, foodStatus, forgetLocal, gear, groupOf, haveToggle, hydrate, keepBefore, KEY, kg, LEN, mealsOf, MODELS, muscleBadge, newExercise, nextTemplate, norm, num, nutritionAdvice, phoneImperial, setUnits, openCustomEx, openExPicker, openGear, openPlates, placeDefaults, placeOf, PLATES, PLATES_LB, platesList, RESTORED, round1, round2, S, save, saveCustomEx, setKcal, setPerWeek, setS, smooth, SWAP_RESET, tplById, U, UI, uid, variantOf, weightStatus, summarySession } from './core.ts';
+import { $, actsOf, addDays, catalogOf, APP_VERSION, avg7, beforeAt, BU, bwk, bwN, bwv, capacityOf, CATALOG, convertLoads, daysBetween, defaults, distK, dk, DU, E, equipPickHTML, esc, equipSet, exerciseSetup, exFiltersHTML, exListHTML, fits, equipTxt, fday, fmtDate, foodStatus, forgetLocal, gear, groupOf, haveToggle, hydrate, keepBefore, KEY, kg, LEN, mealsOf, MODELS, muscleBadge, newExercise, nextTemplate, norm, num, nutritionAdvice, phoneImperial, setUnits, openCustomEx, openExPicker, openGear, openPlates, placeDefaults, placeOf, PLATES, PLATES_LB, platesList, RESTORED, round1, round2, S, save, saveCustomEx, setKcal, setPerWeek, setS, smooth, SWAP_RESET, tplById, U, UI, uid, variantOf, weightStatus, summarySession } from './core.ts';
 import { ACTIONS_CYCLE, CY, cyPeriods, cyc, periodStart } from './cycle.ts';
 import { errorsBoot, logAppError } from './errors.ts';
 import { ACTIONS_FEEDLIFE, findPost, refreshPost, setPostPhoto } from './feedlife.ts';
@@ -47,7 +47,7 @@ export const OB_STEPS = ['hello', 'goal', 'you', 'level', 'equip', 'cardio', 'rh
 export function obDraft() {
   const p = profileOf(), last = [...S.weights].sort((a, b) => a.date.localeCompare(b.date)).pop();
   return { name: S.settings.name || '', goal: p.goal, sex: p.sex, age: p.age, height: p.height, weight: last?.kg ?? null,
-    level: p.level, equip: p.equip, bands: p.bands, bench: p.bench, place: placeOf(p), bulk: !!p.bulk, days: p.days, minutes: p.minutes, daily: p.daily || 'sit', goalKg: null, months: 6,
+    level: p.level, equip: p.equip, bands: p.bands, bench: p.bench, kb: p.kb, pbar: p.pbar, place: placeOf(p), bulk: !!p.bulk, days: p.days, minutes: p.minutes, daily: p.daily || 'sit', goalKg: null, months: 6,
     // jamais choisi : rien par défaut, le choix est proposé selon l'objectif (voir obCardio)
     cardio: S.settings.profile?.cardio || null, cardioAct: p.cardioAct || 'walk', cardioLv: p.cardioLv ?? 0, cardioDays: p.cardioDays || 1,
     // cycle menstruel (js/cycle.ts) : proposé si « Femme » ; null = pas encore répondu
@@ -67,7 +67,7 @@ export const obSay = {
 };
 /** Place du cardio : celle choisie, sinon une proposition selon l'objectif (perdre du gras ou rester en forme : en complément). */
 export const obCardio = (d) => (d.own ? 'none' : null) || d.cardio || (d.goal === 'fat' || d.goal === 'fit' ? 'add' : 'none');
-export const obProfile = (d) => ({ goal: d.goal, sex: d.sex, age: d.age, height: d.height, weight: d.weight, level: d.level, equip: d.equip, bands: d.bands, bench: d.bench, place: placeOf(d), bulk: !!d.bulk, days: d.days, minutes: d.minutes, daily: d.daily,
+export const obProfile = (d) => ({ goal: d.goal, sex: d.sex, age: d.age, height: d.height, weight: d.weight, level: d.level, equip: d.equip, bands: d.bands, bench: d.bench, kb: d.kb, pbar: d.pbar, place: placeOf(d), bulk: !!d.bulk, days: d.days, minutes: d.minutes, daily: d.daily,
   cardio: obCardio(d), cardioAct: d.cardioAct, cardioLv: d.cardioLv, cardioDays: d.cardioDays });
 export function obChoice(key, val, cur, html) { return `<button class="ob-choice ${cur === val ? 'on' : ''}" data-action="ob-set" data-k="${key}" data-v="${esc(val)}">${html}${cur === val ? `<span class="ob-tick">${ic('check')}</span>` : ''}</button>`; }
 /** v0.9.99 · Après une pesée : la moyenne sur 7 jours, pour qu'une pesée isolée ne fasse pas paniquer. */
@@ -395,7 +395,7 @@ export const ACTIONS = {
   'ex-sheet': (el) => openExSheet(el.dataset.name),
   'ex-peek': (el) => openExPeek(el.dataset.name, document.querySelector<HTMLInputElement>('#ex-q')?.value || ''),
   'ex-peek-back': () => {   // retour à la liste des exercices, avec la recherche en cours
-    openExPicker(); const q = document.querySelector<HTMLInputElement>('#ex-q');
+    openExPicker(true); const q = document.querySelector<HTMLInputElement>('#ex-q');
     if (q && UI.peekQ) { q.value = UI.peekQ; $('#ex-list').innerHTML = exListHTML(UI.peekQ); }
   },
   // v0.9.43 : unité des charges et mes disques
@@ -549,9 +549,11 @@ export const ACTIONS = {
     const groups = g ? [g] : Object.keys(CATALOG);
     // v0.10.197 : aussi les exercices du programme absents d'une séance courte (sinon « pour toujours » doublait un exercice) ; jamais un exercice écarté (grossesse, zone ménagée)
     const inSession = new Set<any>([...S.active.items, ...(tplById(S.active.tplId)?.exercises || [])].map((x) => norm(x.name)));
-    const items = groups.flatMap((gr) => CATALOG[gr].filter(([n]) => !inSession.has(norm(n)) && norm(n) !== norm(name) && !mamaFlag(n)?.swap && careLoad(n).l < 2).map(([n]) => {
+    // v0.10.205 : hors salle, seulement ce qui se fait avec le matériel qu'on a (s'il en reste) ; le même mouvement d'abord, et le matériel est écrit
+    const P = catalogOf(name)?.pattern, allow = equipSet(profileOf()), can = groups.flatMap((gr) => CATALOG[gr]).some((c) => fits(allow, c[0], c[5]) && !inSession.has(norm(c[0])));
+    const items = groups.flatMap((gr) => CATALOG[gr].filter((c) => !can || fits(allow, c[0], c[5])).sort((a, b) => +(b[6] === P) - +(a[6] === P)).filter(([n]) => !inSession.has(norm(n)) && norm(n) !== norm(name) && !mamaFlag(n)?.swap && careLoad(n).l < 2).map(([n, , , , , e]) => {
       const st = exerciseSetup(n);
-      return { action: 'swap-pick', data: { i, name: n }, html: `<b>${esc(tr(n))}</b><span class="small muted">${g ? '' : `${tr(gr)} · `}${st.w ? `${kg(st.w)} ${U()}` : st.bw ? tr('poids du corps') : tr('charge à choisir')}</span>` };
+      return { action: 'swap-pick', data: { i, name: n }, html: `<b>${esc(tr(n))}</b><span class="small muted">${g ? '' : `${tr(gr)} · `}${equipTxt(e)}${st.w ? ` · ${kg(st.w)} ${U()}` : ''}</span>` };
     }));
     // v0.10.173 : pas de retour proposé vers un exercice écarté pour une zone ménagée ou la grossesse
     if (it.orig && careLoad(it.orig).l < 2 && !mamaFlag(it.orig)?.swap) items.unshift({ action: 'swap-pick', data: { i, name: it.orig }, html: `<b>${tr('Revenir à {x}', { x: esc(tr(it.orig)) })}</b><span class="small muted">${tr('exercice prévu')}</span>` });
@@ -884,6 +886,13 @@ export const ACTIONS = {
     const t = tplById(UI.editTpl); if (!t) return;   // v0.10.141 : séance retirée entre-temps (synchro)
     if (!confirm(tr('Supprimer la séance « {x} » ? L\'historique est conservé.', { x: tr(t.name) }))) return;
     S.templates = S.templates.filter((x) => x !== t); UI.editTpl = null; save(); render(true, 'back');
+  },
+  'ex-filt': (el) => {
+    if (el.dataset.k === '0') { UI.exE = ''; UI.exG = ''; } else UI[el.dataset.k] = el.dataset.v || '';
+    buzz(6);
+    const box = $('#ex-filts'), at = [...box.querySelectorAll('.ex-filt')].map((x: any) => x.scrollLeft);
+    box.innerHTML = exFiltersHTML(); [...box.querySelectorAll('.ex-filt')].forEach((x: any, i) => { x.scrollLeft = at[i] || 0; });
+    $('#ex-list').innerHTML = exListHTML($('#ex-q')?.value || ''); $('#ex-list').scrollTop = 0;
   },
   'x-add': () => { UI.pickFor = null; openExPicker(); },
   'cx-open': () => { UI.cx = null; openCustomEx(); },

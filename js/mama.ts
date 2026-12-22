@@ -1,5 +1,6 @@
 import { getLang, pl, tr } from './i18n.ts';
-import { $, BU, CATALOG, JOINT, S, SWAP_RESET, UI, addDays, bwN, capacityOf, catalogOf, lvOf, daysBetween, dk, equipSet, esc, exerciseSetup, fits, fmtDate, groupOf, norm, round1, save, weightStatus } from './core.ts';
+import { LIB } from './library.ts';
+import { $, BU, CATALOG, autoPick, JOINT, S, SWAP_RESET, UI, addDays, bwN, capacityOf, catalogOf, lvOf, daysBetween, dk, equipSet, esc, exerciseSetup, fits, fmtDate, groupOf, norm, round1, save, weightStatus } from './core.ts';
 import { cyLogOf, cyc, cycleOn, healthWhere } from './cycle.ts';
 import { GOALS, cueOf, nutritionFor, profileOf } from './plan.ts';
 import { render } from './render.ts';
@@ -108,21 +109,25 @@ export function mamaRestHero(k = dk(), tplId = '') {
    chute), recommandation canadienne 2019, et le bon sens du ventre qui grossit (équilibre, abdos en flexion). */
 export const MAMA_FLAGS = [
   // v0.10.199 : « rowing inversé » se fait sur le dos (sous une table ou une barre) ; « relevés de genoux » est aussi un abdo en flexion
-  { re: /couché|barre au front|écarté haltères|pullover haltère|dead bug|allongé|glute bridge|pont fessier|floor press|rowing inversé/i, preg: 13, swap: true,
+  { c: 'B', re: /couché|barre au front|écarté haltères|pullover haltère|dead bug|allongé|glute bridge|pont fessier|floor press|rowing inversé/i, preg: 13, swap: true,
     txt: 'Sur le dos : à partir du 2e trimestre, fais-le sur un banc incliné (30 à 45°), assise ou sur le côté. Arrête si la tête tourne.' },
-  { re: /crunch|relevés de jambes|relevés de genoux|crunch machine|sit-up|v-up|russian twist|roulette abdominale|ab wheel/i, preg: 14, post: 'rebuild', swap: true,
+  { c: 'A', re: /crunch|relevés de jambes|relevés de genoux|crunch machine|sit-up|v-up|russian twist|roulette abdominale|ab wheel/i, preg: 14, post: 'rebuild', swap: true,
     txt: 'Abdos en flexion : remplace par du gainage adapté (planche sur les genoux, gainage latéral). Si le ventre forme un dôme, c\'est trop.' },
-  { re: /saut|burpee|jump|box|corde à sauter/i, preg: 14, post: 'rebuild', swap: true,
+  { c: 'J', re: /saut|burpee|jump|box|corde à sauter/i, preg: 14, post: 'rebuild', swap: true,
     txt: 'Sauts : prends la version sans saut. Pendant la grossesse l\'équilibre change ; après l\'accouchement, pas d\'impacts avant 12 semaines.' },
-  { re: /^leg curl$|leg curl allongé|leg curl couché/i, preg: 14, swap: true,
+  { c: 'p', re: /^leg curl$|leg curl allongé|leg curl couché/i, preg: 14, swap: true,
     txt: 'À plat ventre : prends le leg curl assis.' },
-  { re: /soulevé de terre$|squat barre|front squat|militaire barre|good morning barre/i, preg: 0, post: 'rebuild',
+  { c: 'H', re: /soulevé de terre$|squat barre|front squat|militaire barre|good morning barre/i, preg: 0, post: 'rebuild',
     txt: 'Charge lourde : garde 2 ou 3 répétitions en réserve, souffle pendant l\'effort, ne bloque pas ta respiration.' },
+  // v0.10.205 : exercices de js/library.ts posés sur le ventre (banc incliné, sol)
+  { c: 'P', re: /^$/, preg: 14, swap: true,
+    txt: 'À plat ventre : à partir du 2e trimestre, prends une version assise ou debout.' },
 ];
 /** Repère actif pour un exercice selon la grossesse ou le post-partum (ou null). */
 export function mamaFlag(name, k = dk(), G = pregInfo(k), I = postInfo(k)) {
+  const lib = LIB[catalogOf(name)?.name];   // v0.10.205 : repères écrits dans la fiche ; sinon, d'après le nom
   for (const f of MAMA_FLAGS) {
-    if (!f.re.test(name)) continue;
+    if (lib ? !(lib.f || '').includes(f.c) : !f.re.test(name)) continue;
     if (G && G.sa != null && f.preg != null && G.sa >= f.preg) return f;
     if (I && I.birth && f.post && (I.stage === 'rest' || I.stage === f.post)) return f;
   }
@@ -141,7 +146,7 @@ export function mamaSwap(name, taken, k = dk()) {
   const G = pregInfo(k), I = postInfo(k), known = (n) => !!exerciseSetup(n).w;
   // v0.10.173 : à la portée du profil (niveau, âge), comme pour une zone ménagée
   const { cap, gentle } = capacityOf(profileOf());
-  const list = CATALOG[g].filter((c) => fits(ok, c[0], c[5]) && !taken.has(norm(c[0])) && norm(c[0]) !== norm(name) && !mamaFlag(c[0], k, G, I)?.swap && lvOf(c) <= cap && !(gentle && JOINT.has(c[0])))
+  const list = CATALOG[g].filter((c) => autoPick(c, ok) && fits(ok, c[0], c[5]) && !taken.has(norm(c[0])) && norm(c[0]) !== norm(name) && !mamaFlag(c[0], k, G, I)?.swap && lvOf(c) <= cap && !(gentle && JOINT.has(c[0])))
     .sort((a, b) => +(b[6] === P) - +(a[6] === P) || +known(b[0]) - +known(a[0]));
   return list[0]?.[0] || null;
 }

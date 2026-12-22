@@ -1,5 +1,6 @@
 import { tr } from './i18n.ts';
 import { catalogOf, esc } from './core.ts';
+import { LIB, MORE_DEMOS } from './library.ts';
 /* Forme · demo.ts : petites démos animées des exercices (v0.9.73).
    Une silhouette en traits, vue de profil, qui va et vient entre la position de départ et celle d'arrivée.
    Une démo par type de mouvement (≈ 15), choisie d'après le catalogue : schéma (squat, tirage…) et, pour
@@ -132,11 +133,30 @@ export const DEMOS: Record<string, Demo> = {
     b: { h: [60, 42], n: [60, 54], p: [60, 82], k: [52, 88], f: [53, 114], k2: [68, 88], f2: [67, 114], e: [48, 68], w: [44, 80] } },
 };
 
+// v0.10.205 · démos de js/library.ts : les points absents viennent de la position de départ, puis de la silhouette debout
+const INCLINE = '<polygon points="34,104 41,106 92,54 86,49" class="demo-prop"/><rect x="60" y="82" width="5" height="34" class="demo-prop"/>';
+const BOX = '<rect x="74" y="92" width="38" height="24" rx="2" class="demo-prop"/>', STEP = '<rect x="68" y="100" width="40" height="16" rx="2" class="demo-prop"/>';
+const BAR_MID = '<rect x="30" y="21" width="60" height="3" rx="1.5" class="demo-prop"/>';
+const PROPS = { SEAT, BENCH, WALL, BAR_TOP, INCLINE, BOX, STEP, BAR_MID };
+for (const [k, d] of Object.entries(MORE_DEMOS)) DEMOS[k] = { label: d.label, prop: PROPS[d.prop] || '', a: s(d.a), b: s({ ...d.a, ...d.b }) };
+
 /** La démo qui correspond à un exercice du catalogue (ou d'une fiche perso), ou null. */
 export function demoKey(name) {
   const c = catalogOf(name);
   if (!c) return null;
   const p = c.pattern, g = c.g || '', n = String(name).toLowerCase();
+  if (LIB[c.name]?.d) return LIB[c.name].d;
+  // v0.10.205 : ces exercices montraient un mouvement voisin (tirage assis pour les tractions, rowing assis pour le buste penché…)
+  if (/^tractions(?! assist)/.test(n)) return 'pullup';
+  if (/buste penché|t-bar|rowing haltère un bras/.test(n)) return 'bentrow';
+  if (/^barre au front/.test(n)) return 'skull';
+  if (/^extension triceps .*nuque/.test(n)) return 'overtri';
+  if (/^step-up/.test(n)) return 'stepup';
+  if (/^squat sauté/.test(n)) return 'jumpsquat';
+  if (/^(chest press|développé incliné machine|pec press)/.test(n)) return 'chestseat';
+  if (/^presse à cuisses/.test(n)) return 'legpress';
+  if (/^mollets assis/.test(n)) return 'seatcalf';
+  if (/roumain une jambe/.test(n)) return 'slrdl';
   if (p === 'balance') return /talon/.test(n) ? 'tandem' : 'balance';
   if (p === 'core' && /secondes/.test(n)) return 'plank';
   if (/^pompes/.test(n) && !/piquées/.test(n)) return 'pushup';
