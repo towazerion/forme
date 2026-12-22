@@ -3890,7 +3890,7 @@ test('annuler un import de fichier (sans compte) : copie d\'avant gardée, retou
   expect(T.S.sessions.map((x) => x.id), ['a1'], 'données d\'avant :');
   T.ACTIONS['undo-import']();                       // et on peut revenir à l'import
   expect(T.S.sessions.map((x) => x.id), ['b1', 'b2'], 'retour à l\'import :');
-  expect(/undoImportHTML\(\)/.test(fs.readFileSync(path.join(root, 'js/settings.ts'), 'utf8')) && /if \(!cloudUser\(\)\) keepBefore\(\)/.test(fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8')), true);
+  expect(/undoImportHTML\(\)/.test(fs.readFileSync(path.join(root, 'js/settings.ts'), 'utf8')) && /const kept = cloudUser\(\) \|\| keepBefore\(\)/.test(fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8')), true);
   ctx.localStorage.removeItem(T.KEY + '.avant'); ctx.localStorage.removeItem(T.KEY + '.avant.at');
 });
 test('annuler un import (v0.10.105) : séances faites depuis gardées ; copie de synchro ou données liées à un compte jamais proposées', () => {
@@ -3912,7 +3912,7 @@ test('annuler un import (v0.10.105) : séances faites depuis gardées ; copie de
     T.S.owner = 'u-123'; expect(T.beforeAt(), 0);
     const before = JSON.stringify(T.S.sessions); T.ACTIONS['undo-import'](); expect(JSON.stringify(T.S.sessions), before);
     // l'import Strong/Hevy garde aussi sa copie
-    expect(/if \(!cloudUser\(\) && !S\.owner\) keepBefore\(\);/.test(fs.readFileSync(path.join(root, 'js/importcsv.ts'), 'utf8')), true);
+    expect(/const kept = cloudUser\(\) \|\| S\.owner \|\| keepBefore\(\);/.test(fs.readFileSync(path.join(root, 'js/importcsv.ts'), 'utf8')), true);
     expect((fs.readFileSync(path.join(root, 'js/sync.ts'), 'utf8').match(/keepBefore\('sync'\)/g) || []).length, 2);
   } finally { T.S.owner = keepOwner; rm(); }
 });
@@ -4851,6 +4851,20 @@ test('matériel (v0.10.135) : un exercice sans équivalent avec le nouveau maté
   const left = T.S.templates.flatMap((t) => t.exercises || []).filter((x) => T.catalogOf(x.name)?.equip && !allow.includes(T.catalogOf(x.name).equip)).map((x) => x.name);
   T.S.settings = { ...T.S.settings, profile: pf0 }; T.S.templates = tp0;
   expect([done.stuck.length > 0, JSON.stringify(dry.stuck), [...new Set(left)].sort().join('|')], [true, JSON.stringify(done.stuck), [...done.stuck].sort().join('|')]);
+});
+
+test('copie d\'avant import (v0.10.136) : stockage plein → pas de copie, et l\'ancienne copie n\'est pas proposée à l\'annulation', () => {
+  const keep = T.S, LS = globalThis.localStorage, set0 = LS.setItem;
+  T.S = T.defaults(); T.S.owner = null;
+  T.S.sessions = [{ id: 'vieux', date: T.dk(), name: 'A', results: [] }];
+  const ok1 = T.keepBefore(), at1 = T.beforeAt() > 0;
+  T.S.sessions = [{ id: 'recent', date: T.dk(), name: 'B', results: [] }];
+  LS.setItem = (k, v) => { if (/\.avant$/.test(k)) throw new Error('QuotaExceededError'); return set0(k, v); };
+  let ok2; try { ok2 = T.keepBefore(); } finally { LS.setItem = set0; }
+  const left = [LS.getItem(T.KEY + '.avant'), LS.getItem(T.KEY + '.avant.at'), LS.getItem(T.KEY + '.avant.why')];
+  const at2 = T.beforeAt();
+  T.S = keep;
+  expect([ok1, at1, ok2, left, at2], [true, true, false, [null, null, null], 0]);
 });
 
 (async () => {

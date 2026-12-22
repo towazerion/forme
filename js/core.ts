@@ -19,7 +19,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.135';
+export const APP_VERSION = '0.10.136';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -783,7 +783,14 @@ export function dropOldCopies(now = Date.now()) {
 
 /** v0.10.82 · copie de l'état actuel avant un remplacement (fichier importé, retour en arrière) ; gardée 14 jours (dropOldCopies). */
 export function keepBefore(why = 'import') {   // v0.10.105 : la raison de la copie ; seul un import se propose à l'annulation
-  try { localStorage.setItem(KEY + '.avant', JSON.stringify(S)); localStorage.setItem(KEY + '.avant.at', String(Date.now())); localStorage.setItem(KEY + '.avant.why', why); } catch (e) { /* stockage plein : pas de copie */ }
+  // v0.10.136 : stockage plein → aucune copie, et surtout pas l'ANCIENNE copie laissée en place (« Annuler l'import » remettait
+  // alors des données plus vieilles que celles d'avant l'import). Rend false pour que l'appelant puisse le dire.
+  const ks = [KEY + '.avant', KEY + '.avant.at', KEY + '.avant.why'];
+  try {
+    for (const k of ks) localStorage.removeItem(k);
+    localStorage.setItem(KEY + '.avant', JSON.stringify(S)); localStorage.setItem(KEY + '.avant.at', String(Date.now())); localStorage.setItem(KEY + '.avant.why', why);
+    return true;
+  } catch (e) { try { for (const k of ks) localStorage.removeItem(k); } catch (e2) { /* rien */ } return false; }
 }
 /** Date de la copie d'avant, ou 0 s'il n'y en a pas (lecture légère : le contenu n'est pas relu). */
 export function beforeAt() {

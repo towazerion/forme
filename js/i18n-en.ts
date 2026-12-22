@@ -1798,6 +1798,7 @@ export default {
   'Ton coach de salle, gratuit': 'Your gym coach, free',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  'pas de place pour une copie : import non annulable': 'no room for a backup copy: this import can\'t be undone',
   '{n} remplacés': '{n} replaced',
   '{n} remplacé': '{n} replaced',
   '{n} exercices gardés (pas d\'équivalent sans ce matériel) : vois ton programme': '{n} exercises kept (no equivalent without this equipment): check your program',

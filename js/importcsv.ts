@@ -246,10 +246,10 @@ export const ACTIONS_IMPORT = {
   'imp-go': () => {
     if (!PENDING) return;
     const R = toSessions(PENDING, UNIT);
-    if (!cloudUser() && !S.owner) keepBefore();   // v0.10.105 : l'import Strong/Hevy s'annule aussi (Réglages › Données), comme un fichier
+    const kept = cloudUser() || S.owner || keepBefore();   // v0.10.105 : l'import Strong/Hevy s'annule aussi (Réglages › Données), comme un fichier
     const n = addSessions(R.sessions);
     PENDING = null; closeSheet(); render();
-    toast(tr(pl(n) ? '{n} séances ajoutées à ton historique' : '{n} séance ajoutée à ton historique', { n: nf(n) }));
+    toast(tr(pl(n) ? '{n} séances ajoutées à ton historique' : '{n} séance ajoutée à ton historique', { n: nf(n) }) + (kept ? '' : ` · ${tr('pas de place pour une copie : import non annulable')}`));   // v0.10.136
   },
 };
 export const importNote = () => `<button class="plain block with-ic" data-action="imp-pick" style="margin-top:4px">${ic('history')}${tr('Importer depuis Strong ou Hevy (CSV)')}</button>

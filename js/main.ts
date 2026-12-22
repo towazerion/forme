@@ -1230,14 +1230,14 @@ export function boot() {
         if (!confirm(tr(cloudUser() ? 'Remplacer tes données par celles du fichier, sur ce téléphone et sur ton compte ?' : 'Remplacer les données actuelles par celles du fichier ?'))) return;
         const photos = Array.isArray(d.photos) ? d.photos : null;
         delete d.photos;
-        if (!cloudUser()) keepBefore();   // v0.10.82 : sans compte, l'import peut s'annuler (Réglages › Données)
+        const kept = cloudUser() || keepBefore();   // v0.10.82 : sans compte, l'import peut s'annuler (Réglages › Données) ; v0.10.136 : false si pas de place
         // v0.9.69 : le compte, la séance en cours et les zones ménagées restent ceux de ce téléphone ; le fichier doit se lire en entier
         Object.assign(d, { owner: S.owner, active: S.active || null, care: S.care });
         const next = hydrate(d);
         localStorage.setItem(KEY, JSON.stringify(next));
         setS(next); save();
         if (photos) { await PDB.clear(); for (const p of photos) if (p?.id && p.data) await PDB.put(p); await loadPhotos(); }
-        render(true); toast(tr('Données restaurées'));
+        render(true); toast(tr('Données restaurées') + (kept ? '' : ` · ${tr('pas de place pour une copie : import non annulable')}`));
       }).catch(() => toast(tr('Fichier invalide')));
       t.value = '';
     }
