@@ -4675,6 +4675,55 @@ test('robustesse (v0.10.130) : 300 parcours repas au hasard (ajout, portions, gr
   expect([[...fails].slice(0, 8), [...bad].slice(0, 6)], [[], []]);
 });
 
+test('robustesse (v0.10.131) : 300 programmes modifiés au hasard (séances, exercices ajoutés/retirés/déplacés, enchaînements, techniques) puis joués : pas de plantage', () => {
+  let seed = +process.env.FUZZ_SEED || 333; const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+  const pick = (a) => a[Math.floor(rnd() * a.length)];
+  const keep = T.S, conf = globalThis.confirm, fails = new Set(), bad = new Set();
+  globalThis.confirm = () => true;
+  const NAMES = ['Squat barre', 'Développé couché', 'Tractions', 'Curl biceps haltère', 'Gainage', 'Fentes', 'Dips'];
+  try {
+    for (let g = 0, G = +process.env.FUZZ_N || 300; g < G; g++) {
+      T.S = T.defaults(); T.S.onboarded = true; T.UI.tab = 'settings';
+      let where = 'start';
+      try {
+        for (let k = 0; k < 16; k++) {
+          const act = pick(['model', 'edit', 'pick', 'pick', 'del', 'up', 'down', 'ss', 'ss', 'tech', 'uni', 'tdel', 'back']);
+          const t = T.tplById(T.UI.editTpl), xs = t?.exercises || [], i = Math.floor(rnd() * Math.max(1, xs.length + 1)) - (rnd() < 0.1 ? 1 : 0), x = xs[Math.max(0, i)];
+          where = act;
+          if (act === 'model') T.ACTIONS['t-model']({ dataset: { m: pick([...Object.keys(T.MODELS), '']) } });
+          else if (act === 'edit') { const tp = pick(T.S.templates.filter((y) => !y.cardio)); if (tp) T.ACTIONS['edit-tpl']({ dataset: { id: tp.id } }); }
+          else if (act === 'back') T.ACTIONS['edit-tpl']({ dataset: {} });
+          else if (!t) continue;
+          else if (act === 'pick') { T.UI.pickFor = null; T.ACTIONS['x-pick']({ dataset: rnd() < 0.8 ? { name: pick(NAMES) } : {} }); }
+          else if (act === 'del' && xs[i]) T.ACTIONS['x-del']({ dataset: { i: String(i) } });
+          else if (act === 'up') T.ACTIONS['x-up']({ dataset: { i: String(i) } });
+          else if (act === 'down') T.ACTIONS['x-down']({ dataset: { i: String(i) } });
+          else if (act === 'ss' && x) T.ACTIONS['x-ss']({ dataset: { id: x.id } });
+          else if (act === 'tech' && x) T.ACTIONS['x-tech']({ dataset: { id: x.id, v: pick(['none', 'amrap', 'drop', 'rp', 'pyr']) } });
+          else if (act === 'uni' && x) T.ACTIONS['x-uni']({ dataset: { id: x.id } });
+          else if (act === 'tdel') T.ACTIONS['t-del']();
+          where = 'écran ' + act; T.VIEWS.settings(); if (T.tplById(T.UI.editTpl)) T.editTplView(T.tplById(T.UI.editTpl));
+        }
+        for (const t of T.S.templates) for (const x of t.exercises || []) {
+          if (!x || !x.id || !x.name) bad.add('exercice sans nom/id');
+          if (!(x.sets >= 1 && x.sets <= 20)) bad.add('séries ' + x.sets);
+        }
+        where = 'séance';
+        const tp = pick(T.S.templates.filter((y) => !y.cardio && y.exercises?.length));
+        if (tp) {
+          T.UI.editTpl = null; T.startSession(tp.id); T.sessionView();
+          for (let i = 0; i < T.S.active.items.length; i++) { const it = T.S.active.items[i]; if (it.w == null && !it.bw) it.w = 20; T.ACTIONS['set-done']({ dataset: { i: String(i) } }); T.sessionView(); }
+          for (let i = 0; i < T.S.active.items.length; i++) if (!T.S.active.items[i].outcome) T.ACTIONS.outcome({ dataset: { i: String(i), o: 'done' } });
+          T.ACTIONS.finish(); T.ACTIONS['sheet-ok']?.({ dataset: {} });
+          where = 'après séance'; T.VIEWS.home(); T.UI.pTab = 'strength'; T.VIEWS.progress();
+        }
+      } catch (e) { fails.add(`${where} · ${String(e.message).slice(0, 70)}${process.env.FUZZ_N ? ' @ ' + String(e.stack).split('\n')[1].trim().replace(/.*\/js\//, '') : ''}`); }
+      T.S.active = null; T.UI.editTpl = null; T.UI.openX = null; T.UI.summary = null; T.UI.open = undefined;
+    }
+  } finally { globalThis.confirm = conf; T.UI.tab = 'home'; T.UI.pTab = undefined; T.S = keep; }
+  expect([[...fails].slice(0, 8), [...bad].slice(0, 6)], [[], []]);
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;

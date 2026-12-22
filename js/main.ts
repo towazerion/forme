@@ -842,8 +842,8 @@ export const ACTIONS = {
     setTimeout(() => document.querySelector<HTMLInputElement>('#view .card:last-of-type')?.scrollIntoView({ behavior: smooth(), block: 'center' }), 50);
   },
   'x-del': (el) => { const a = tplById(UI.editTpl).exercises, i = +el.dataset.i; if (confirm(tr('Retirer « {x} » ?', { x: tr(a[i].name) }))) { const [gone] = a.splice(i, 1); if (a[i - 1]?.ss && !gone?.ss) a[i - 1].ss = false; ssTidy(a); save(); render(); } },
-  'x-up': (el) => { const a = tplById(UI.editTpl).exercises, i = +el.dataset.i; if (i < 1) return; [a[i - 1], a[i]] = [a[i], a[i - 1]]; ssTidy(a, i - 1); save(); buzz(8); render(); },
-  'x-down': (el) => { const a = tplById(UI.editTpl).exercises, i = +el.dataset.i; if (i >= a.length - 1) return; [a[i + 1], a[i]] = [a[i], a[i + 1]]; ssTidy(a, i); save(); buzz(8); render(); },
+  'x-up': (el) => { const a = tplById(UI.editTpl).exercises, i = +el.dataset.i; if (!(i >= 1 && i < a.length)) return; [a[i - 1], a[i]] = [a[i], a[i - 1]]; ssTidy(a, i - 1); save(); buzz(8); render(); },
+  'x-down': (el) => { const a = tplById(UI.editTpl).exercises, i = +el.dataset.i; if (!(i >= 0 && i < a.length - 1)) return; [a[i + 1], a[i]] = [a[i], a[i + 1]]; ssTidy(a, i); save(); buzz(8); render(); },
   'x-open': (el) => { UI.openX = UI.openX === el.dataset.id ? null : el.dataset.id; buzz(6); unfold(`[data-action="x-open"][data-id="${el.dataset.id}"]`, () => render()); },
 
   food: (el) => {
