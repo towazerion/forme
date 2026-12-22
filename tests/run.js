@@ -4940,6 +4940,27 @@ test('relecture 23 (v0.10.142) : profil abîmé ou fabriqué ramené à des vale
   expect([p.goal, p.equip, p.level, p.daily, p.minutes, typeof p.days, p.age, p.height, /ONCE = new Set\(\['ob-end', 'ob-skip'/.test(src), /#onboard\.closing/.test(src)], ['muscle', 'gym', 'new', 'sit', 45, 'number', null, 172, true, true]);
 });
 
+test('sauvegarde fabriquée (v0.10.143) : nombres, identifiants et valeurs de liste nettoyés ; données saines inchangées', () => {
+  const real = JSON.parse(JSON.stringify(T.S));
+  const t0 = real.templates.find((t) => t.exercises?.length);
+  real.sessions = [...real.sessions, { id: 'ok1', tplId: t0.id, name: t0.name, date: T.dk(), duration: 3000, end: Date.now(), results: t0.exercises.map((x) => ({ name: x.name, sets: x.sets, reps: x.reps, w: x.w, outcome: 'done', actual: x.reps, log: [{ reps: x.reps, w: x.w }, { reps: x.reps - 1, w: x.w, rir: 2 }] })) }];
+  real.meals = { [T.dk()]: [{ id: 'm1', name: 'Riz', kcal: 200, p: 4, q: 1.5, g: 100, u: 'g', m: 'g' }] };
+  const sr = T.sanitize(real), same = ['templates', 'sessions', 'meals', 'activities', 'food', 'social'].every((k) => JSON.stringify(sr[k] ?? null) === JSON.stringify(real[k] ?? null)) && (real.sessions.length > 0);
+  const bad = '"><img src=x onerror=alert(1)>';
+  const d = { ...JSON.parse(JSON.stringify(T.defaults())),
+    templates: [{ id: bad, name: 'A', exercises: [{ id: 'e1', name: 'Squat', sets: bad, reps: '8', min: 6, max: 10, w: 60, inc: 2.5, rest: bad, fails: 0, note: '' }] }],
+    sessions: [{ id: 's1', date: T.dk(), name: 'A', results: [{ name: 'Squat', sets: bad, reps: 8, w: 60, actual: bad, log: [{ reps: bad, w: '60' }] }], cardio: { kcal: bad, km: '3' } }],
+    meals: { [T.dk()]: [{ id: bad, name: 'x', kcal: 100, p: 5, u: bad, m: 'g', g: 100, q: 1 }] },
+    activities: { [T.dk()]: [{ id: 'a1', kcal: bad, min: 30 }] },
+    food: { [T.dk()]: bad }, social: { friends: [{ pid: bad, m28: bad }], challenges: [{ id: 'c1', g: bad }] } };
+  d.settings.gear = { kg: { bar: bad, db: { step: 2, max: bad }, plates: [20, bad, 10] } };
+  const o = T.sanitize(d);
+  const all = JSON.stringify(o);
+  const x = o.templates[0].exercises[0], r = o.sessions[0].results[0];
+  expect([same, all.includes('onerror'), x.sets, x.reps, x.rest, r.sets, r.actual, r.log[0].reps, r.log[0].w, o.sessions[0].cardio.km, o.meals[T.dk()][0].u, o.food[T.dk()], o.settings.gear.kg.plates],
+    [true, false, 3, 8, 90, undefined, undefined, undefined, 60, 3, undefined, undefined, [20, 10]]);
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;

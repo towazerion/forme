@@ -19,7 +19,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.142';
+export const APP_VERSION = '0.10.143';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -720,6 +720,59 @@ export function load() {
 /** v0.9.72 · données lues (téléphone, sauvegarde importée, compte) remises d'aplomb avant usage : les listes sont des listes,
     une séance a une date et des résultats, une pesée a une date et un poids, les réglages chiffrés sont des nombres.
     Ce qui ne peut pas servir est écarté plutôt que de faire planter l'app. */
+/** v0.10.143 · un fichier de sauvegarde peut venir de n'importe qui : les nombres restent des nombres, les identifiants des
+    identifiants simples, les valeurs de liste des valeurs connues. Sinon un texte (« "><img onerror=…> ») finissait dans la page.
+    Une valeur saine n'est jamais modifiée ; seul ce qui ne se lit pas comme prévu est remplacé ou retiré. */
+function deepClean(out) {
+  const obj = (v) => v && typeof v === 'object' && !Array.isArray(v);
+  const N = (o, keys, defs = {}) => {
+    if (!obj(o)) return o;
+    let c = null;
+    for (const k of keys) {
+      const v = o[k];
+      if (v == null || (typeof v === 'number' && Number.isFinite(v))) continue;
+      const n = typeof v === 'string' && v.trim() !== '' ? +v : typeof v === 'boolean' ? NaN : NaN;
+      c ||= { ...o };
+      if (Number.isFinite(n)) c[k] = n; else if (k in defs) c[k] = defs[k]; else delete c[k];
+    }
+    return c || o;
+  };
+  const okId = (v) => (typeof v === 'number' && Number.isFinite(v)) || (typeof v === 'string' && /^[\w-]{1,64}$/.test(v));
+  const ID = (o, k = 'id') => (obj(o) && o[k] != null && !okId(o[k]) ? { ...o, [k]: uid() } : o);
+  const LOG = (l) => N(l, ['reps', 'w', 'l', 'r', 'rir']);
+  const EX = ['sets', 'min', 'reps', 'max', 'w', 'inc', 'rest', 'fails', 'pre', 'base', 'back', 'setsDone', 'warmDone', 'actual'];
+  const EXD = { sets: 3, reps: 10, rest: 90, inc: 2.5, fails: 0 };
+  const item = (x) => { if (!obj(x)) return x; x = ID(N(x, EX, EXD)); return Array.isArray(x.log) ? { ...x, log: x.log.map(LOG) } : x; };
+  out.templates = out.templates.map((t) => { t = ID(t); return Array.isArray(t.exercises) ? { ...t, exercises: t.exercises.map(item) } : t; });
+  out.sessions = out.sessions.map((x) => {
+    x = ID(N(x, ['duration', 'end', 'start']));
+    if (Array.isArray(x.results)) x = { ...x, results: x.results.map((r) => { r = N(r, ['sets', 'reps', 'w', 'actual', 'min', 'max']); return obj(r) && Array.isArray(r.log) ? { ...r, log: r.log.map(LOG) } : r; }) };
+    if (obj(x.cardio)) x = { ...x, cardio: N(x.cardio, ['kcal', 'km', 'n', 'mod', 'vig', 'stage', 'full']) };
+    return x;
+  });
+  if (obj(out.active)) { out.active = N(out.active, ['start']); if (Array.isArray(out.active.items)) out.active = { ...out.active, items: out.active.items.map(item) }; }
+  const MEAL = ['kcal', 'p', 'c', 'f', 'q', 'g', 'bk', 'bp', 'bc', 'bf'];
+  if (obj(out.meals)) { const m = {}; for (const [k, L] of Object.entries<any>(out.meals)) m[k] = Array.isArray(L) ? L.map((x) => { x = ID(N(x, MEAL)); if (obj(x) && x.u != null && x.u !== 'g' && x.u !== 'ml') x = (({ u, ...y }) => y)(x); if (obj(x) && x.m != null && x.m !== 'q' && x.m !== 'g') x = (({ m: _, ...y }) => y)(x); return x; }) : L; out.meals = m; }
+  if (obj(out.activities)) { const m = {}; for (const [k, L] of Object.entries<any>(out.activities)) m[k] = Array.isArray(L) ? L.map((x) => ID(N(x, ['kcal', 'min', 'km']))) : L; out.activities = m; }
+  if (obj(out.food)) { const f = {}; for (const [k, v] of Object.entries(out.food)) if (v === 'ok' || v === 'mid' || v === 'no') f[k] = v; out.food = f; }
+  if (obj(out.social)) {
+    const so = { ...out.social };
+    if (Array.isArray(so.friends)) so.friends = so.friends.map((f) => ID(ID(N(f, ['m28', 'ws', 'total', 'rec', 'bd'])), 'pid'));
+    if (Array.isArray(so.challenges)) so.challenges = so.challenges.map((c) => ID(N(c, ['g'])));
+    out.social = so;
+  }
+  if (obj(out.settings) && obj(out.settings.gear)) {
+    const g = {};
+    for (const [u, v] of Object.entries<any>(out.settings.gear)) {
+      if (!obj(v)) continue;
+      let x = N(v, ['bar']);
+      if (obj(x.db)) x = { ...x, db: N(x.db, ['step', 'max']) };
+      if (x.plates != null) x = { ...x, plates: Array.isArray(x.plates) ? x.plates.map(Number).filter((n) => Number.isFinite(n) && n > 0) : [] };
+      g[u] = x;
+    }
+    out.settings = { ...out.settings, gear: g };
+  }
+}
 export function sanitize(d) {
   if (!d || typeof d !== 'object' || Array.isArray(d)) throw new Error('données illisibles');
   const day = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -765,6 +818,8 @@ export function sanitize(d) {
   // v0.10.128 : séance en cours sans liste d'exercices lisible → abandonnée ; un exercice illisible part seul
   if (d.active != null && !obj(d.active)) out.active = null;
   else if (obj(d.active) && !(Array.isArray(d.active.items) ? d.active.items.every(obj) : d.active.kind === 'cardio' && d.active.items == null)) out.active = { ...d.active, items: Array.isArray(d.active.items) ? d.active.items.filter(obj) : [] };
+  deepClean(out);   // v0.10.143
+
   return out;
 }
 export function hydrate(d) {
