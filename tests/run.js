@@ -4756,8 +4756,9 @@ for (const [VAR, lbl] of [['fr', ''], ['en', ' — en anglais, en livres, cycle 
         T.save();
         if (d % 7 === 0 || rnd() < 0.1) {
           where = day + ' écrans';
-          for (const v of ['home', 'food', 'friends', 'settings']) T.VIEWS[v]();
-          for (const pt of ['activity', 'strength', 'body']) { T.UI.pTab = pt; T.VIEWS.progress(); }
+          const H = []; for (const v of ['home', 'food', 'friends', 'settings']) H.push(T.VIEWS[v]());
+          for (const pt of ['activity', 'strength', 'body']) { T.UI.pTab = pt; H.push(T.VIEWS.progress()); }
+          if (process.env.EN_SCAN && VAR === 'en') fs.appendFileSync(process.env.EN_SCAN, H.join('\n') + '\n');
           const st = T.streak?.(); if (st && !(Number.isFinite(st.n) && st.n >= 0)) bad.add('série ' + JSON.stringify(st));
         }
       } catch (e) { fails.add(`${where} · ${String(e.message).slice(0, 70)}${process.env.FUZZ_N ? ' @ ' + String(e.stack).split('\n')[1].trim().replace(/.*\/js\//, '') : ''}`); T.S.active = null; }

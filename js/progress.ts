@@ -74,7 +74,7 @@ export function strengthTab() {
   ${muscleVolumeCard()}
   <div class="card">
     <h2 style="margin-bottom:6px">${tr('Charges')}</h2>
-    ${names.length ? `<select id="stat-ex" aria-label="${tr('Exercice')}">${names.map((n) => `<option ${n === UI.statEx ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
+    ${names.length ? `<select id="stat-ex" aria-label="${tr('Exercice')}">${names.map((n) => `<option value="${esc(n)}" ${n === UI.statEx ? 'selected' : ''}>${esc(tr(n))}</option>`).join('')}</select>
       ${strengthTiles(UI.statEx)}
       <canvas class="chart" id="ch-ex" style="margin-top:12px"></canvas>
       <div class="legend"><span><i style="background:var(--brand)"></i>${tr('force max estimée')}</span><span><i class="dash"></i>${tr('charge utilisée')}</span></div>
@@ -87,7 +87,7 @@ export function strengthTab() {
     ${(UI.allRecs ? recs : recs.slice(0, 5)).map((r) => `<button class="list-item as-row" data-action="ex-sheet" data-name="${esc(r.name)}">${muscleBadge(groupOf(r.name), 28)}<span class="grow">${esc(tr(r.name))}</span><b>${kg(r.w)} ${U()}</b>${ic('chevR', 'chev')}</button>`).join('')}
     ${recs.length > 5 ? `<button class="plain block" data-action="more" data-k="allRecs">${UI.allRecs ? tr('Voir moins') : tr('Voir les {n} records', { n: recs.length })}</button>` : ''}</div>` : ''}
   ${stuck.length ? `<div class="card"><h2 style="margin-bottom:6px">${tr('À surveiller')}</h2>
-    ${stuck.map((n) => `<div class="list-item"><span class="grow">${esc(n)}<br><span class="small muted">${tr('pas de progrès depuis 4 séances')}</span></span><span class="pill orange">${tr('stagne')}</span></div>`).join('')}
+    ${stuck.map((n) => `<div class="list-item"><span class="grow">${esc(tr(n))}<br><span class="small muted">${tr('pas de progrès depuis 4 séances')}</span></span><span class="pill orange">${tr('stagne')}</span></div>`).join('')}
     <p class="small muted" style="margin-top:10px">${tr('À ta prochaine séance, l\'app te proposera d\'alléger ou de changer d\'exercice. Vérifie aussi ton sommeil et tes calories.')}</p></div>` : ''}`;
 }
 
