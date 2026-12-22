@@ -5439,6 +5439,12 @@ test('grand texte (v0.10.178) : « Solutions » passe sous le message de stagnat
   if (!/\.stuck \{ flex-wrap: wrap; \}\s*\.stuck > \.grow \{ flex: 1 1 7em; \}\s*\.stuck button \{ flex-shrink: 0; margin-left: auto; \}/.test(css)) throw new Error('carte de stagnation');
 });
 
+test('« Relancer » depuis la fiche d\'un défi (v0.10.179) : la fiche reste, le bouton passe à « Relancé » ; seule la fiche de l\'ami est refaite', () => {
+  const src = fs.readFileSync(path.join(root, 'js/friends.ts'), 'utf8');
+  const i = src.indexOf("'fr-nudge': async"), body = src.slice(i, src.indexOf("'fr-cheer'", i));
+  if (!/el\.classList\.contains\('fr-nudge-big'\)\) openFriend\(el\.dataset\.id\); else \{ busy\(el, false\); el\.disabled = true; el\.textContent = tr\('Relancé'\);/.test(body)) throw new Error('la fiche du défi serait remplacée');
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;

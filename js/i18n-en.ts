@@ -1798,6 +1798,7 @@ export default {
   'Ton coach de salle, gratuit': 'Your gym coach, free',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  'Relancé': 'Nudged',
   'Cambrer le bas du dos en haut : finis côtes basses et bassin rentré, le corps droit des épaules aux genoux.': 'Arching your lower back at the top: finish ribs down and pelvis tucked, body straight from shoulders to knees.',
   'Pieds mal placés : en haut, les tibias sont à la verticale (trop loin, ce sont les ischios qui travaillent).': 'Feet in the wrong place: at the top your shins are vertical (too far away and your hamstrings take over).',
   'Pousser sur la pointe des pieds ou genoux qui rentrent : pousse dans les talons, genoux dans l\'axe des pieds.': 'Pushing through your toes or knees caving in: drive through your heels, knees in line with your feet.',

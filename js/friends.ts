@@ -678,7 +678,9 @@ export const ACTIONS_FRIENDS = {
   },
   'fr-nudge': async (el) => {
     busy(el);
-    try { await cloudNudge(el.dataset.id); toast(tr('Message envoyé : « Je t\'attends pour ta prochaine séance »')); buzz(20); await onlineSync(true); render(); if (el.closest('#sheet')) openFriend(el.dataset.id); }
+    try { await cloudNudge(el.dataset.id); toast(tr('Message envoyé : « Je t\'attends pour ta prochaine séance »')); buzz(20); await onlineSync(true); render();
+      // v0.10.179 : depuis la fiche d'un défi (« Relancer »), la fiche reste ouverte et le bouton dit que c'est fait ; seule la fiche de l'ami se refait
+      if (el.closest('#sheet')) { if (el.classList.contains('fr-nudge-big')) openFriend(el.dataset.id); else { busy(el, false); el.disabled = true; el.textContent = tr('Relancé'); } } }
     catch (e) { toast(e.code === 'too_many' ? tr('Déjà motivé aujourd\'hui') : cloudMsg(e)); busy(el, false); }
   },
   'fr-cheer': async (el) => {
