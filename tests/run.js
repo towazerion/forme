@@ -5061,6 +5061,11 @@ test('programme (v0.10.152) : 6 jours de muscu + cardio en complément ne dépas
   expect([a.cardio, b.cardio, c.cardio + c.renfo], [1, 2, 3]);
 });
 
+test('présentation (v0.10.153) : poids hors limites, message propre', () => {
+  const m = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8');
+  expect(/toast\(typed \? tr\('Poids entre \{a\} et \{b\} \{u\}'/.test(m), true);
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;

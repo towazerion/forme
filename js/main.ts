@@ -430,7 +430,8 @@ export const ACTIONS = {
 
   'ob-next': () => {
     const d = UI.obP; obRead(d);
-    if (OB_STEPS[UI.ob || 0] === 'you' && d.weight == null) { toast(tr('Indique ton poids : il sert à tout le reste')); $('#ob-weight')?.focus(); return; }
+    // v0.10.153 : un poids saisi mais hors limites a son propre message (avant : « Indique ton poids », comme si le champ était vide)
+    if (OB_STEPS[UI.ob || 0] === 'you' && d.weight == null) { const typed = ($('#ob-weight') as HTMLInputElement)?.value.trim(); toast(typed ? tr('Poids entre {a} et {b} {u}', { a: Math.round(bwv(30)), b: Math.round(bwv(250)), u: BU() }) : tr('Indique ton poids : il sert à tout le reste')); $('#ob-weight')?.focus(); return; }
     if (OB_STEPS[UI.ob || 0] === 'rhythm') d.goalKg = null;   // le récap recalcule l'objectif proposé
     if (OB_STEPS[UI.ob || 0] === 'cardio') d.cardio = obCardio(d);   // la proposition devient un choix
     UI.ob = (UI.ob || 0) + 1; buzz(6); renderOnboard();
