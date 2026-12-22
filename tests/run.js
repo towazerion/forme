@@ -5524,12 +5524,21 @@ test('comptes et fil (v0.10.186) : « Ne pas partager » pendant l\'envoi efface
     [/if \(!me \|\| foreignData\(\)\) return null;/.test(pr) && /!\('bio' in p\) \|\| foreignData\(\)\) return;/.test(pr), 'profil d\'un autre compte']]) if (!cond) throw new Error(what);
 });
 
+test('fond animé (v0.10.187) : écouteurs de la fenêtre retirés quand le contexte graphique est perdu', () => {
+  const fx = fs.readFileSync(path.join(root, 'js/fx.ts'), 'utf8');
+  if (!/canvas\.addEventListener\('fx-lost', \(\) => ac\.abort\(\), \{ once: true \}\);/.test(fx) || (fx.match(/signal: ac\.signal/g) || []).length < 2) throw new Error('écouteurs empilés');
+});
+
+// v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
+let ended = false, running = '';
+process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });
 (async () => {
   for (const [name, fn] of atests) {
-    T.S = T.defaults(); T.S.onboarded = true;
+    T.S = T.defaults(); T.S.onboarded = true; running = name;
     try { await fn(); pass++; console.log(`  ✓ ${name}`); } catch (e) { fail++; console.log(`  ✗ ${name}\n      ${e.message}`); }
   }
   cloudReset();
   console.log(`\n${pass} réussi${pass > 1 ? 's' : ''}, ${fail} échoué${fail > 1 ? 's' : ''}\n`);
+  ended = true;
   process.exit(fail ? 1 : 0);
 })();

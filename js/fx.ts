@@ -143,8 +143,11 @@ void main(){
       const r = win ? { left: 0, top: 0, width: innerWidth, height: innerHeight } : host.getBoundingClientRect();
       return [(e.clientX - r.left) / r.width, 1 - (e.clientY - r.top) / r.height];
     };
-    host.addEventListener('pointermove', (e: Ev) => { s.ptrT = rel(e); kick(); }, { passive: true });
-    (win ? document.documentElement : host).addEventListener('pointerleave', () => { s.ptrT = [0.5, 0.5]; kick(); });
+    // v0.10.187 : écouteurs retirés quand le contexte est perdu (le fond est alors recréé : sinon ils s'empilaient sur la fenêtre et réveillaient l'ancien fond)
+    const ac = new AbortController();
+    canvas.addEventListener('fx-lost', () => ac.abort(), { once: true });
+    host.addEventListener('pointermove', (e: Ev) => { s.ptrT = rel(e); kick(); }, { passive: true, signal: ac.signal });
+    (win ? document.documentElement : host).addEventListener('pointerleave', () => { s.ptrT = [0.5, 0.5]; kick(); }, { signal: ac.signal });
     const it: any = {
       set colors(list) { setColors(s.cs, list); kick(); },
       set focus(v) { s.focusT = v; kick(); },
@@ -617,7 +620,7 @@ export function ambient() {
     AMB.bg = c ? FX.aurora(c, { host: window, colors: cols, dark, focus, energy, scale: 0.5 }) : null;
     if (!AMB.bg) return;
     document.body.classList.add('fx-on');
-    c.addEventListener('fx-lost', () => { AMB.bg = null; document.body.classList.remove('fx-on'); });
+    c.addEventListener('fx-lost', () => { AMB.bg = null; document.body.classList.remove('fx-on'); }, { once: true });
   }
   const key = cols.join() + dark;
   if (key !== AMB.key) { AMB.bg.colors = cols; AMB.key = key; }
