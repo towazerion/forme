@@ -20,7 +20,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.215';
+export const APP_VERSION = '0.10.216';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -885,16 +885,23 @@ export function sanitize(d) {
   const num = (v) => (Number.isFinite(+v) && v !== '' && v !== null && typeof v !== 'object' ? +v : 0);
   const dayList = (m, fix) => { const o = {}; let ch = false; for (const [k, v] of Object.entries(m)) { if (!Array.isArray(v)) { ch = true; continue; } const l = v.filter(obj).map(fix); if (l.length !== v.length || l.some((x, i) => x !== v[i])) ch = true; o[k] = l; } return ch ? o : m; };
   if (obj(out.meals)) out.meals = dayList(out.meals, (m) => (typeof m.kcal === 'number' && Number.isFinite(m.kcal) && typeof m.p === 'number' && Number.isFinite(m.p) && typeof m.name === 'string' ? m : { ...m, name: typeof m.name === 'string' ? m.name : String(m.name ?? ''), kcal: num(m.kcal), p: num(m.p) }));
-  if (obj(out.activities)) out.activities = dayList(out.activities, (a) => a);
+  if (obj(out.activities)) out.activities = dayList(out.activities, (a) => {
+    // v0.10.216 : nom, durée, dépense et distance lisibles (une activité correcte n'est pas touchée)
+    const bad = ['min', 'kcal', 'km'].filter((k) => (k !== 'km' || a[k] !== undefined) && !Number.isFinite(a[k]));
+    if (!bad.length && (a.name === undefined || typeof a.name === 'string')) return a;
+    const b = { ...a }; for (const k of bad) b[k] = num(a[k]); if (b.name !== undefined && typeof b.name !== 'string') b.name = SPORT[a.sport]?.name || 'Sport';
+    return b;
+  });
   if (obj(out.water)) { const w = {}; for (const [k, v] of Object.entries(out.water)) if (day(k) && num(v) > 0) w[k] = Math.min(15000, Math.round(num(v))); out.water = w; }
   // v0.10.214 · sortie libre en cours : complète, sinon oubliée
   if (out.outing != null) { const o = out.outing, r = o?.run; out.outing = obj(o) && obj(r) && ['walk', 'run', 'bike'].includes(o.act) && num(r.t0) > 0 && num(r.t0) <= Date.now() ? { act: o.act, km: Math.max(0, num(o.km)), seen: num(o.seen), laps: (Array.isArray(o.laps) ? o.laps : []).map(num).filter((x) => x > 0), run: { t0: num(r.t0), paused: Math.max(0, num(r.paused)), pause: r.pause ? num(r.pause) || null : null } } : null; }
+  if (out.sessions.some((x) => x.note !== undefined && typeof x.note !== 'string')) out.sessions = out.sessions.map((x) => (typeof x.note === 'string' || x.note === undefined ? x : (({ note, ...y }) => y)(x)));
   // v0.10.209 · recettes et courses : des listes d'objets, ingrédients [nom, nombres…]
   if (out.goals !== undefined) out.goals = (Array.isArray(out.goals) ? out.goals : []).filter((g) => obj(g) && typeof g.x === 'string' && num(g.r) > 0 && day(g.at) && !isNaN(+fromKey(g.at))).map((g) => ({ id: typeof g.id === 'string' && g.id ? g.id : uid(), x: g.x, w: Math.min(1000, Math.max(0, num(g.w))), r: Math.min(600, Math.max(1, Math.round(num(g.r)))), at: g.at, s0: num(g.s0), ...(day(g.done) ? { done: g.done } : {}) }));
   for (const k of ['recipes', 'shop'] as const) if (out[k] !== undefined) out[k] = Array.isArray(out[k]) ? out[k].filter(obj) : [];
-  if (out.recipes) out.recipes = out.recipes.map((r) => ({ id: r.id, name: String(r.name ?? ''), n: Math.max(1, num(r.n)), ing: (Array.isArray(r.ing) ? r.ing : []).filter((x) => Array.isArray(x) && typeof x[0] === 'string').map((x) => [x[0], ...[1, 2, 3, 4, 5].map((i) => num(x[i]))]), steps: (Array.isArray(r.steps) ? r.steps : []).filter((x) => typeof x === 'string') }));
-  if (out.shop) out.shop = out.shop.map((x) => (x.g === undefined || typeof x.g === 'number' ? x : { ...x, g: num(x.g) }));
-  if (obj(out.mob)) out.mob = dayList(out.mob, (a) => (typeof a.min === 'number' && Number.isFinite(a.min) ? a : { ...a, min: num(a.min) }));
+  if (out.recipes) out.recipes = out.recipes.map((r) => ({ id: typeof r.id === 'string' && r.id ? r.id : uid(), name: typeof r.name === 'string' ? r.name : '', n: Math.max(1, num(r.n)), ing: (Array.isArray(r.ing) ? r.ing : []).filter((x) => Array.isArray(x) && typeof x[0] === 'string').map((x) => [x[0], ...[1, 2, 3, 4, 5].map((i) => num(x[i]))]), steps: (Array.isArray(r.steps) ? r.steps : []).filter((x) => typeof x === 'string') }));
+  if (out.shop) out.shop = out.shop.filter((x) => typeof x.n === 'string').map((x) => ((x.g === undefined || Number.isFinite(x.g)) && typeof x.id === 'string' ? x : { ...x, g: num(x.g), id: typeof x.id === 'string' ? x.id : uid() }));
+  if (obj(out.mob)) out.mob = dayList(out.mob, (a) => (typeof a.min === 'number' && Number.isFinite(a.min) && typeof a.r === 'string' ? a : { ...a, min: num(a.min), r: typeof a.r === 'string' ? a.r : '' }));
   // v0.10.128 · cycle : symptômes d'un jour toujours une liste
   if (obj(d.cycle) && obj(d.cycle.log) && Object.values(d.cycle.log).some((L: any) => !obj(L) || (L.sym !== undefined && !Array.isArray(L.sym)))) {
     const log = {}; for (const [k, L] of Object.entries<any>(d.cycle.log)) if (obj(L)) log[k] = L.sym === undefined || Array.isArray(L.sym) ? L : (({ sym, ...x }) => x)(L);

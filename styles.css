@@ -3794,3 +3794,12 @@ h2 + .lg-row { border-top: 0; }
 /* très grand texte ou très petit écran : le chrono et la consigne d'abord */
 @media (max-width: 16em) { .flow .ex-demo, .flow .cd-next { display: none; } .flow .cd-label { font-size: 1.0625rem; } .flow-cue { font-size: .875rem; margin-top: 10px; } .flow-ctrl .big { font-size: .9375rem; } .out-t { font-size: 20vw; } }
 #sheet-body .he-add, #sheet-body [data-action="water-glass"] { min-height: 40px; }
+
+/* ---------- v0.10.216 · fiche d'exercice : démo et muscles côte à côte ---------- */
+.ex-top { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: start; margin: 4px 0 8px; }
+.ex-top .ex-demo { margin: 0 auto; }
+.ex-mus { margin: 0; text-align: center; }
+.ex-mus > div { display: flex; justify-content: center; gap: 10px; }
+.ex-mus .bodyfig { width: auto; height: min(150px, 38vw); }
+.ex-mus figcaption { margin-top: 6px; font-size: .8125rem; line-height: 1.35; color: var(--muted); }
+.ex-mus figcaption b { color: var(--text); }

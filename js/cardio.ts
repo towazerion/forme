@@ -383,7 +383,7 @@ const act_ = (a) => trackOf(a.track).act;
    Rien sans âge connu ni pendant la grossesse ou le post-partum : le souffle est alors le bon repère. */
 export function hrZone(i: number, age = ageNow(S.settings.profile || {}), today = dk()): [number, number] | null {
   if (!(age >= 14 && age <= 100) || pregInfo(today) || ((postInfo(today) as any)?.birth && (postInfo(today) as any).stage !== 'done')) return null;
-  const m = 208 - 0.7 * age, z = [[0.5, 0.64], [0.64, 0.77], [0.77, 0.95]][i], r = (x) => Math.round((m * x) / 5) * 5;
+  const m = 208 - 0.7 * age, z = [[0.57, 0.64], [0.64, 0.77], [0.77, 0.95]][i], r = (x) => Math.round((m * x) / 5) * 5;
   return z ? [r(z[0]), r(z[1])] : null;
 }
 export const hrTxt = (i: number) => { const z = hrZone(i); return z ? tr('{a} à {b} bpm.', { a: z[0], b: z[1] }) : ''; };

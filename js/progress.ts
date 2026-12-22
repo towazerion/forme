@@ -6,7 +6,7 @@ import { LOC, own, pl, tr } from './i18n.ts';
 import { AFTER, VIEWS } from './consts.ts';
 import { CARDIO, cardioCard, paceTxt, stageTxt, trackOf } from './cardio.ts';
 import { cloudUser } from './cloud.ts';
-import { timed, $, addDays, avg7, BU, bwN, daysBetween, dec, distT, distV, dk, DU, esc, fmtDate, fmtMin, foodStatus, fromKey, groupOf, kg, LB, LEN, lenK, lenV, muscleBadge, norm, num, progressList, round1, S, save, stagnation, targetAt, U, UI, weekStart, weightStatus, weightTxt } from './core.ts';
+import { MUSCLES, bodySvg, catalogOf, muscleColor, timed, $, addDays, avg7, BU, bwN, daysBetween, dec, distT, distV, dk, DU, esc, fmtDate, fmtMin, foodStatus, fromKey, groupOf, kg, LB, LEN, lenK, lenV, muscleBadge, norm, num, progressList, round1, S, save, stagnation, targetAt, U, UI, weekStart, weightStatus, weightTxt } from './core.ts';
 import { PHASES, cycleDay, cycleTracks, cycleUsual, cycleWater } from './cycle.ts';
 import { demoSvg } from './demo.ts';
 import { howtoHTML } from './howto.ts';
@@ -16,7 +16,7 @@ import { mamaGainNote } from './mama.ts';
 import { cueOf } from './plan.ts';
 import { pauseCap, pauseOn, perWeekOf, weekLog } from './rank.ts';
 import { chart, render } from './render.ts';
-import { bestE1rm, bestWeight, e1rm, loadTxt, memoOf, recoveryCard, repsOf, sideGap } from './session.ts';
+import { shortGroup, bestE1rm, bestWeight, e1rm, loadTxt, memoOf, recoveryCard, repsOf, sideGap } from './session.ts';
 import { activityGrid, fmtTons, monthCard, muscleVolumeCard, sessionRecords, sessionSets, sessionVolume, weekStreak } from './stats.ts';
 import { bar, buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
 
@@ -432,12 +432,30 @@ export function repRecords(name) {
 /** Meilleure série sans charge (poids du corps) : le plus de reps. */
 export const bestReps = (name) => Math.max(0, ...exHistory(name).flatMap(({ r }) => setsOfResult(r).filter((x) => !(x.w > 0)).map((x) => x.reps)));
 
+/** v0.10.216 · Muscles d'un exercice : le principal en couleur, ceux qui aident en plus clair (pour montrer ; le compte des séries
+    garde ses propres règles, js/stats.ts › SECONDARY). */
+const HELPERS = { hpush: ['Triceps', 'Épaules'], vpush: ['Triceps'], hpull: ['Biceps', 'Arrière d\'épaule'], vpull: ['Biceps', 'Dos (tirage horizontal)'], squat: ['Fessiers'], lunge: ['Fessiers', 'Ischios'], hinge: ['Fessiers', 'Ischios'] };
+/** Quand le muscle principal n'est pas celui du schéma (triceps au développé, fessiers au squat…) ; par nom pour l'isolation qui n'en est pas une. */
+const HELP_G = { 'Triceps|hpush': ['Pectoraux', 'Épaules'], 'Fessiers|squat': ['Quadriceps'], 'Fessiers|lunge': ['Quadriceps', 'Ischios'], 'Biceps|vpull': ['Dos (tirage vertical)'], 'Arrière d\'épaule|hpull': ['Dos (tirage horizontal)', 'Biceps'] };
+const HELP_N = Object.fromEntries(['Pompes diamant', 'Pompes prise serrée', 'Dips sur banc', 'Dips machine'].map((n) => [n, ['Pectoraux', 'Épaules']]));
+export function exMuscles(name) {
+  const g = groupOf(name); if (!g) return null;
+  return { main: g, help: (HELP_N[catalogOf(name)?.name] || HELP_G[`${g}|${catalogOf(name)?.pattern}`] || HELPERS[catalogOf(name)?.pattern] || []).filter((x) => x !== g) };
+}
+export function musclesFig(name) {
+  const m = exMuscles(name); if (!m) return '';
+  const c = { f: {}, b: {} }, put = (g, v) => { for (const s of ['f', 'b']) for (const z of MUSCLES[g]?.[s] || []) c[s][z] ??= v; };
+  put(m.main, muscleColor(m.main)); for (const h of m.help) put(h, `color-mix(in srgb, ${muscleColor(m.main)} 38%, var(--fill))`);
+  const say = [tr(shortGroup(m.main)), ...m.help.map((h) => tr(shortGroup(h)).toLowerCase())];
+  return `<figure class="ex-mus"><div>${bodySvg('f', c.f)}${bodySvg('b', c.b)}</div><figcaption><b>${esc(say[0])}</b>${say.length > 1 ? `<br>${esc(tr('avec {x}', { x: say.slice(1).join(', ') }))}` : ''}</figcaption></figure>`;
+}
+/** Démo et muscles côte à côte. */
+const topFig = (name) => { const d = demoSvg(name), m = musclesFig(name); return d && m ? `<div class="ex-top">${d}${m}</div>` : d || m; };
 /** v0.10.46 · « Bien faire » depuis la liste des exercices : schéma, consigne, erreurs, puis Ajouter ou revenir à la liste (recherche gardée). */
 export function openExPeek(name, q = '') {
   UI.peekQ = q;
   $('#sheet-title').textContent = tr(name);
-  $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 12px">${groupOf(name) ? esc(tr(groupOf(name))) : ''}</p>
-    ${demoSvg(name)}${cueOf(name) ? `<p class="ex-cue">${esc(tr(cueOf(name)))}</p>` : ''}${howtoHTML(name)}
+  $('#sheet-body').innerHTML = `    ${topFig(name)}${cueOf(name) ? `<p class="ex-cue">${esc(tr(cueOf(name)))}</p>` : ''}${howtoHTML(name)}
     <button class="primary block with-ic" data-action="x-pick" data-name="${esc(name)}" style="margin-top:14px">${ic('plus')}${tr('Ajouter')}</button>
     <button class="plain block" data-action="ex-peek-back">${tr('Retour à la liste')}</button>`;
   showSheet();
@@ -454,8 +472,8 @@ export function openExSheet(name) {
   const icon = { done: ic('check', 'ok'), easy: ic('plus', 'blue'), fail: ic('x', 'warn') };
   UI.exSheet = name;
   $('#sheet-title').textContent = tr(name);
-  $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 12px">${g ? esc(tr(g)) : tr('exercice perso')}${H.length ? ' · ' + tr(pl(H.length) ? 'fait {n} fois' : 'fait {n} fois ', { n: H.length }).trim() : ''}</p>
-    ${demoSvg(name)}${cueOf(name) ? `<p class="ex-cue">${esc(tr(cueOf(name)))}</p>` : ''}${howtoHTML(name)}
+  $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 12px">${g ? '' : tr('exercice perso')}${H.length ? (g ? '' : ' · ') + tr(pl(H.length) ? 'fait {n} fois' : 'fait {n} fois ', { n: H.length }).trim() : ''}</p>
+    ${topFig(name)}${cueOf(name) ? `<p class="ex-cue">${esc(tr(cueOf(name)))}</p>` : ''}${howtoHTML(name)}
     <button class="ex-memo" data-action="memo-edit" data-name="${esc(name)}">${ic('sliders')}<span class="grow">${memo ? esc(memo) : `<span class="muted">${tr('Noter mes réglages (siège, prise…)')}</span>`}</span>${ic('chevR', 'chev')}</button>
     ${exGoalRow(name)}
     ${!H.length ? `<p class="empty" style="margin-top:14px">${tr('Pas encore fait : records et courbe apparaîtront après ta première séance.')}</p>` : `

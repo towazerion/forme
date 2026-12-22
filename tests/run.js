@@ -6120,6 +6120,36 @@ test('import Strong et Hevy (v0.10.215) : noms courants reconnus, tractions assi
   expect([r.name, r.w, r.log.map((l) => l.w)], ['Tractions assistées', -20, [-30, -20]]);
 });
 
+test('robustesse (v0.10.216) : 600 sauvegardes aux nouvelles données abîmées, chaque écran et chaque fiche s\'affiche', () => {
+  let s = 20261222; const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }, pick = (a) => a[Math.floor(rnd() * a.length)];
+  const junk = () => pick([null, undefined, 0, -5, 1e12, NaN, '', 'abc', '<i>zz', [], {}, [null], [5], { id: 1 }, true, '2026-99-99', T.dk()]);
+  const bend = (v, d = 0) => (rnd() < 0.18 ? junk() : Array.isArray(v) ? v.map((x) => bend(x, d + 1)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, bend(x, d + 1)])) : v);
+  const good = () => ({ mob: { [day(1)]: [{ id: 'a', r: 'desk', min: 4 }] }, water: { [T.dk()]: 500 }, goals: [{ id: 'g', x: 'Chest press', w: 80, r: 5, at: day(20), s0: 60 }], recipes: [{ id: 'r', name: 'x', n: 2, ing: [['Riz cru', 100, 350, 7, 77, 1]], steps: ['a'] }], shop: [{ id: 's', n: 'Riz', g: 200, u: 'g' }], outing: { act: 'run', km: 1, laps: [300], run: { t0: Date.now() - 1e6, paused: 0, pause: null } },
+    activities: { [T.dk()]: [{ id: 'c', sport: 'cardio', name: 'Abdos', min: 8, kcal: 40, circ: 'abs', km: 2, out: true }] }, sessions: [{ id: 'z', date: day(2), name: 'Push', duration: 60, note: 'ok', results: [{ name: 'Chest press', sets: 1, reps: 5, w: 70, outcome: 'done', log: [{ reps: 5, w: 70 }] }] }] });
+  for (let i = 0; i < 600; i++) {
+    const g = good(), raw = { ...T.defaults(), onboarded: true, ...Object.fromEntries(Object.entries(g).map(([k, v]) => [k, k === 'sessions' ? [{ ...v[0], note: bend('ok') }] : bend(v)])) };
+    let d; try { d = T.hydrate(JSON.parse(JSON.stringify(raw))); } catch (e) { if (/abîmées|illisibles/.test(e.message)) continue; throw e; }
+    T.S = d;
+    try {
+      const html = [T.VIEWS.food(), T.VIEWS.progress(), T.VIEWS.settings(), T.VIEWS.home(), T.liftGoalsCard(), T.waterRow(T.dk()), T.mobWeekTxt(), T.recListHTML(''), T.shopTxt().replace(/<i>zz/g, ''), T.csvExport().replace(/<i>zz/g, ''), T.exGoalRow('Chest press'), ...T.mineRecs().map((r) => JSON.stringify(T.perPortion(r)))].join('');
+      if (/<i>zz|NaN|\[object Object\]/.test(html.replace(/&lt;i&gt;zz/g, ''))) throw new Error('texte abîmé : ' + /[\s\S]{0,90}(<i>zz|NaN|\[object Object\])[\s\S]{0,30}/.exec(html)?.[0]);
+      T.checkGoals(false); T.histMatch(T.S.sessions[0] || { name: 'x' }, 'a'); T.lastNote({ name: 'Push' });
+    } catch (e) { throw new Error(`tirage ${i} : ${e.message}\n${(e.stack || '').split('\n')[1]}`); }
+  }
+});
+
+test('relecture 3 (v0.10.216) : circuits doux et grossesse, muscles montrés, dépense', () => {
+  T.S.settings.profile = { ...T.defaultProfile(), level: 'new', kb: true };
+  expect(T.CIRCUITS.map((C) => [C.id, T.circuitMoves(C, true).off]).filter((x) => x[1]), [], 'aucun faux retrait en version douce');
+  T.S.weights = [{ date: T.dk(), kg: 70 }];
+  const H = T.CIRCUITS.find((c) => c.id === 'hiit'); const a = T.logCircuit(H, 780, true).kcal, b = T.logCircuit(H, 780).kcal; expect(a < b * 0.8, true);
+  T.S.settings.profile = { ...T.defaultProfile(), level: 'adv' };
+  expect(T.softDefault(), false); T.S.cycle = { on: true, mode: 'preg', preg: { due: T.addDays(T.dk(), 230) } };
+  const A = T.CIRCUITS.find((c) => c.id === 'core'), bl = T.circuitBlocks(A, ['Planche (secondes)', 'Bird dog']).filter((x) => x.k === 'work');
+  expect([T.softDefault(), bl[0].s, bl[1].s], [true, 25, 35]); T.S.cycle = { on: false };
+  expect(['Développé couché prise serrée', 'Pompes diamant', 'Squat sumo haltère', 'Tractions supination', 'Développé couché barre', 'Leg extension'].map((n) => T.exMuscles(n).help), [['Pectoraux', 'Épaules'], ['Pectoraux', 'Épaules'], ['Quadriceps'], ['Dos (tirage vertical)'], ['Triceps', 'Épaules'], []]);
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });

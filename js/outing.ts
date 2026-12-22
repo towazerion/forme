@@ -19,7 +19,7 @@ export function outMet(act: string, sec: number, km = 0) {
   const v = km > 0 && sec > 60 ? km / (sec / 3600) : 0;
   if (!v) return { walk: 3.5, run: 8.3, bike: 6.8 }[act] || 4;
   if (act === 'run') return Math.min(16, Math.max(6, v));   // en course, à peu près un MET par km/h
-  if (act === 'bike') return v < 16 ? 4.5 : v < 19 ? 6.8 : v < 22.5 ? 8 : v < 26 ? 10 : 12;
+  if (act === 'bike') return v < 16 ? 4 : v < 19 ? 6.8 : v < 22.5 ? 8 : v < 26 ? 10 : 12;
   return v < 4 ? 3 : v < 5.5 ? 3.5 : v < 6.5 ? 4.5 : 6;
 }
 const O = () => (S.outing?.run ? S.outing : null);
@@ -27,7 +27,7 @@ let tick: any = 0;
 export function openOuting() {
   $('#sheet-title').textContent = tr('Sortie libre');
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 10px">${tr('Tu pars, l\'app compte. Rien à préparer.')}</p>
-    ${OUT_ACTS.map(([k, l]) => `<button class="food-row mob-row" data-action="out-go" data-k="${k}"><span class="learn-ic">${ic(SPORT[k].icon)}</span><span class="grow"><b>${tr(l)}</b></span>${ic('play')}</button>`).join('')}
+    ${OUT_ACTS.map(([k, l]) => `<button class="food-row mob-row" data-action="out-go" data-k="${k}"><span class="learn-ic">${ic(SPORT[k].icon)}</span><span class="grow"><b>${tr(l)}</b>${k === 'bike' ? `<br><span class="small muted">${tr('électrique : la dépense affichée sera trop haute')}</span>` : ''}</span>${ic('play')}</button>`).join('')}
     ${gpsAble('run') ? `<label class="switch-row cd-gps-sw"><span><b>${tr('Mesurer la distance')}</b><small>${tr('Avec le GPS, écran allumé. Le trajet n\'est ni gardé ni envoyé.')}</small></span><input type="checkbox" class="switch" data-setting="gps" ${S.settings.gps ? 'checked' : ''}></label>` : ''}
     <button class="plain block" data-action="sheet-close">${tr('Fermer')}</button>`;
   showSheet();
