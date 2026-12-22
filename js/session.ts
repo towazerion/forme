@@ -16,6 +16,8 @@ import { ACT_MIN, RANK_TIERS, emblem, perWeekOf, weekLog } from './rank.ts';
 import { render } from './render.ts';
 import { checkChallenges } from './social.ts';
 import { BADGES, earnedBadges, sessionVolume } from './stats.ts';
+import { lastNote } from './histedit.ts';
+import { noteRow } from './progress.ts';
 import { routineFor, routineMin } from './mobility.ts';
 import { bar, beep, buzz, ic, keepAwake, setModal, showSheet, stopTimer, toast } from './ui.ts';
 
@@ -150,6 +152,7 @@ export function sessionView() {
     ${a.recov ? `<p class="soft-note">${ic('heart')}<span>${tr('Retour après la maladie : une série de moins, charges à 90 %. La progression reprend quand tu es d\'attaque.')}</span></p>` : ''}
     ${a.deload ? `<p class="soft-note">${ic('history')}<span>${tr('Semaine de décharge : une série de moins, charges à 90 %. Tes charges habituelles reviennent la semaine prochaine.')}</span></p>` : ''}
     ${a.back ? `<p class="soft-note">${ic('history')}<span>${comebackTxt(a.back)}</span></p>` : ''}
+    ${(() => { const n = !doneN ? lastNote(a) : null; return n ? `<p class="soft-note">${ic('chat')}<span><b>${tr('Ta note du {d}', { d: fmtDate(n.date, { day: 'numeric', month: 'long' }) })}</b><br>${esc(n.note)}</span></p>` : ''; })()}
     ${warmRow(a)}
     <div style="margin-top:14px">${empty}${cards}</div>
     ${addBtn}
@@ -707,6 +710,7 @@ export function summaryView() {
       ${s.changes.map((c, i) => `<div class="list-item stagger" style="--d:${500 + i * 90}ms"><span class="grow">${esc(tr(c.name))}</span><span class="${c.up ? 'up' : 'muted'} small with-ic">${c.up ? ic('up') : ''}${esc(c.txt)}</span></div>`).join('') || `<p class="empty">${tr('Aucun changement.')}</p>`}
     </div>
     ${s.free && !s.kept && res.length ? `<div class="card soft row nowrap sx-keep">${ic('plus')}<span class="grow"><b>${tr('Garder cette séance ?')}</b><br><span class="small muted">${tr('Elle rejoint ton programme, avec ces exercices et ces séries.')}</span></span><button class="tinted" data-action="free-keep">${tr('Garder')}</button></div>` : ''}
+    ${summarySession()?.id === s.id ? noteRow(summarySession()) : ''}
     ${onlineSumLine()}
     ${sumPhotoHTML()}
     ${backupDue() ? backupCard() : ''}

@@ -27,6 +27,7 @@ import './plan.ts';
 import './demo.ts';
 import './howto.ts';
 import './progress.ts';
+import './histedit.ts';   // v0.10.208 : séance passée, correction, note
 import './share.ts';
 import './qr.ts';
 import './cardsLazy.ts';   // v0.10.1 : cards.ts ne se charge qu'au premier partage

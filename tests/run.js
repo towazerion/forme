@@ -5070,7 +5070,7 @@ test('présentation (v0.10.153) : poids hors limites, message propre', () => {
 
 test('historique (v0.10.154) : identifiants échappés, résumé des amis mis à jour après suppression', () => {
   const src = fs.readFileSync(path.join(root, 'js/progress.ts'), 'utf8'), m = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8');
-  expect([/data-id="\$\{s\.id\}"/.test(src), (src.match(/data-id="\$\{esc\(s\.id\)\}"/g) || []).length, /toast\(tr\('Séance supprimée'\)\);\n    if \(cloudUser\(\)\) \{ cloudPushSummary\(\); cloudPushScores\(\); \}/.test(m)], [false, 5, true]);
+  expect([/data-id="\$\{s\.id\}"/.test(src), (src.match(/data-id="\$\{esc\(s\.id\)\}"/g) || []).length, /toast\(tr\('Séance supprimée'\)\);\n    if \(cloudUser\(\)\) \{ cloudPushSummary\(\); cloudPushScores\(\); \}/.test(m)], [false, 8, true]);
 });
 
 test('performance (v0.10.155) : dates et nombres identiques avec les formateurs gardés, la langue est suivie', () => {
@@ -5844,6 +5844,36 @@ test('programme tout prêt (v0.10.207) : adapté au matériel et à l\'âge, app
   expect([T.S.settings.perWeek, T.S.templates.filter((t) => t.rotation).map((t) => t.name), T.S.templates.length], [3, ['Maison A', 'Maison B', 'Maison C'], JSON.parse(before)[0].length + 3]);
   r.undo();
   expect(JSON.stringify([T.S.templates, T.S.settings.perWeek]) === before, true, 'annuler');
+});
+
+test('historique corrigé (v0.10.208) : séance passée rangée par date, résultats justes, programme inchangé', () => {
+  T.S.sessions = [{ id: 'a', date: day(5), name: 'Push', duration: 3000, results: [{ name: 'Chest press', sets: 3, reps: 8, w: 40, outcome: 'done', record: false }] }, { id: 'c', date: day(1), name: 'Pull', duration: 3000, results: [] }];
+  const t = T.S.templates[0]; t.exercises[0].w = 50; t.exercises[1].w = null;
+  const plan = t.exercises[0].w;
+  T.editNew(t.id);
+  T.UI.hE.date = day(3); T.UI.hE.items = [{ name: 'Chest press', bw: false, sets: [{ reps: 8, w: 45 }, { reps: 8, w: 45 }, { reps: null, w: 45 }] }, { name: t.exercises[1].name, bw: false, sets: [{ reps: 10, w: 30 }] }, { name: 'Curl marteau', bw: false, sets: [] }];
+  const res = T.edResults(T.UI.hE.items, T.S.sessions.filter((s) => s.date < day(3)));
+  expect(res.map((r) => [r.name, r.sets, r.reps, r.w, r.outcome, r.record]), [['Chest press', 2, 8, 45, 'done', true], [t.exercises[1].name, 1, 10, 30, 'done', false]]);
+  const s = T.edSave();
+  expect([T.S.sessions.map((x) => x.id), s.date, t.exercises[0].w, t.exercises[1].w], [['a', s.id, 'c'], day(3), plan, 30]);
+  // modifier : rien touché = résultats identiques ; une charge corrigée = record et résultat suivent
+  const same = JSON.stringify(T.S.sessions[0].results);
+  T.editOld('a'); T.edSave();
+  expect(JSON.stringify(T.S.sessions[0].results) === same, true, 'inchangé');
+  T.editOld('a'); T.UI.hE.items[0].sets[2].reps = 5; T.edSave();
+  const r = T.S.sessions[0].results[0];
+  expect([r.outcome, r.actual, r.log.map((l) => l.reps), r.reps], ['fail', 5, [8, 8, 5], 8]);
+  // une date à venir est refusée
+  T.editOld('a'); T.UI.hE.date = T.addDays(T.dk(), 1);
+  expect(T.edSave(), null); T.UI.hE = null;
+});
+test('note de séance et recherche (v0.10.208) : gardée, jamais envoyée au fil, retrouvée la fois d\'après', () => {
+  T.S.sessions = [{ id: 'a', tplId: 'push', date: day(5), name: 'Push', duration: 60, note: 'coude qui tire', results: [{ name: 'Chest press', sets: 3, reps: 8, w: 40, outcome: 'done' }] }];
+  expect([T.lastNote({ tplId: 'push' }).note, T.lastNote({ tplId: 'pull' })], ['coude qui tire', null]);
+  expect([T.histMatch(T.S.sessions[0], 'COUDE'), T.histMatch(T.S.sessions[0], 'chest'), T.histMatch(T.S.sessions[0], 'squat'), T.histMatch(T.S.sessions[0], '')], [true, true, false, true]);
+  const src = fs.readFileSync(path.join(root, 'js/cloud.ts'), 'utf8') + fs.readFileSync(path.join(root, 'js/feedlife.ts'), 'utf8');
+  expect(/\bs\.note\b/.test(src), false);
+  expect(T.sanitize(JSON.parse(JSON.stringify(T.S))).sessions[0].note, 'coude qui tire');
 });
 
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même

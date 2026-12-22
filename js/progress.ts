@@ -1,3 +1,4 @@
+import { histMatch } from './histedit.ts';
 import { mobWeekTxt } from './mobility.ts';
 import { LOC, pl, tr } from './i18n.ts';
 import { AFTER, VIEWS } from './consts.ts';
@@ -52,18 +53,23 @@ export function activityTab() {
 }
 
 export function historyCard() {
-  const all = [...S.sessions].reverse(), shown = all.slice(0, UI.histN || 6);
   return `<div class="card">
-    <h2 style="margin-bottom:6px">${tr('Historique')}</h2>
-    ${shown.length ? shown.map((s) => {
+    <div class="row between" style="margin-bottom:6px"><h2>${tr('Historique')}</h2><button class="plain with-ic hist-add" data-action="he-past">${ic('plus')}${tr('Séance passée')}</button></div>
+    ${S.sessions.length >= 10 || UI.histQ ? `<input id="hist-q" type="search" enterkeyhint="search" autocomplete="off" aria-label="${tr('Rechercher dans l\'historique')}" placeholder="${tr('Séance, exercice ou note')}" value="${esc(UI.histQ || '')}">` : ''}
+    <div id="hist-list">${historyListHTML()}</div>
+  </div>`;
+}
+/** v0.10.208 · la liste seule : la recherche la redessine sans toucher au champ. */
+export function historyListHTML() {
+  const q = UI.histQ || '', all = [...S.sessions].reverse().filter((s) => histMatch(s, q)), shown = all.slice(0, UI.histN || 6);
+  return `${shown.length ? shown.map((s) => {
       const rec = sessionRecords(s), vol = sessionVolume(s);
       return `<button class="hist-row" data-action="session-open" data-id="${esc(s.id)}">
         <span class="hist-day"><b>${fromKey(s.date).getDate()}</b><small>${fmtDate(s.date, { month: 'short' }).replace('.', '')}</small></span>
         <span class="grow"><b>${esc(tr(s.name))}</b><br><span class="small muted">${fmtDate(s.date, { weekday: 'long' })} · ${fmtMin(s.duration)}${vol ? ` · ${fmtTons(vol)}` : ''}${s.cardio ? ` · ${s.cardio.km ? `${distT(s.cardio.km)} · ` : ''}${s.cardio.kcal} kcal` : ''}</span></span>
         ${rec ? `<span class="pill gold with-ic">${ic('trophy')}${rec}</span>` : ''}${s.cardio?.up ? `<span class="pill green with-ic">${ic('up')}${tr('palier')}</span>` : ''}${ic('chevR', 'chev')}</button>`;
-    }).join('') : `<p class="empty">${tr('Aucune séance pour l\'instant.')}</p>`}
-    ${all.length > shown.length ? `<button class="plain block" data-action="hist-more">${tr('Voir plus ({n})', { n: all.length - shown.length })}</button>` : ''}
-  </div>`;
+    }).join('') : `<p class="empty">${tr(q ? 'Aucune séance trouvée.' : 'Aucune séance pour l\'instant.')}</p>`}
+    ${all.length > shown.length ? `<button class="plain block" data-action="hist-more">${tr('Voir plus ({n})', { n: all.length - shown.length })}</button>` : ''}`;
 }
 
 export function strengthTab() {
@@ -201,10 +207,14 @@ export function openSession(id) {
     </div>
     ${s.results.map((r) => `<div class="list-item">${muscleBadge(groupOf(r.name), 28)}<span class="grow"><span class="with-ic">${esc(tr(r.name))}${r.record ? ic('trophy', 'gold') : ''}</span><br>
       <span class="small muted">${r.outcome === 'skip' ? tr('passé') : r.log?.length ? r.log.map((l) => `${l.reps}${(l.w || null) !== (r.w || null) && l.w != null ? ` ${tr('à')} ${kg(l.w)}` : ''}`).join(' · ') + ` reps${r.w ? ` · ${kg(r.w)} ${U()}` : ''}` : `${r.sets} × ${r.outcome === 'fail' || r.outcome === 'easy' ? `${r.actual ?? r.reps}` : r.reps}${r.w ? ` · ${kg(r.w)} ${U()}` : ''}`}</span></span>${icon[r.outcome] || ''}</div>`).join('')}
-    <button class="primary block with-ic" data-action="session-share" data-id="${esc(s.id)}" style="margin-top:16px">${ic('share')}${tr('Partager')}</button>
+    ${noteRow(s)}
+    ${S.active || !s.results.some((r) => r.outcome !== 'skip') ? '' : `<button class="primary block with-ic" data-action="he-again" data-id="${esc(s.id)}" style="margin-top:16px">${ic('play')}${tr('Refaire cette séance')}</button>`}
+    <div class="grid2 he-acts"><button class="tinted with-ic" data-action="he-edit" data-id="${esc(s.id)}">${ic('sliders')}${tr('Modifier')}</button><button class="tinted with-ic" data-action="session-share" data-id="${esc(s.id)}">${ic('share')}${tr('Partager')}</button></div>
     <button class="plain block danger-text" data-action="session-del" data-id="${esc(s.id)}">${tr('Supprimer cette séance')}</button>`;
   showSheet();
 }
+/** v0.10.208 · la note d'une séance, ou de quoi en ajouter une. */
+export const noteRow = (s) => `<button class="ex-memo s-note" data-action="note-open" data-id="${esc(s.id)}">${ic('chat')}<span class="grow">${s.note ? esc(s.note) : `<span class="muted">${tr('Ajouter une note')}</span>`}</span>${ic('chevR', 'chev')}</button>`;
 
 /** Détail d'une séance cardio : durée, calories, distance, parcours, palier et ressenti. */
 export function openCardioSession(s) {
@@ -219,6 +229,7 @@ export function openCardioSession(s) {
     </div>
     <div class="list-item"><span class="cd-ic sm">${ic(CARDIO[c.act]?.icon || 'heart')}</span><span class="grow"><b>${esc(tr(T.name))}</b><br><span class="small muted">${tr('palier')} ${c.stage + 1} / ${c.n || T.stages.length} · ${esc(stageTxt(c.track, c.stage))}</span></span></div>
     <div class="list-item"><span class="grow">${tr('Ressenti')}</span><b>${feel}${c.full === false ? ` · ${tr('arrêtée avant la fin')}` : ''}</b></div>
+    ${noteRow(s)}
     <button class="primary block with-ic" data-action="session-share" data-id="${esc(s.id)}" style="margin-top:16px">${ic('share')}${tr('Partager')}</button>
     <button class="plain block danger-text" data-action="session-del" data-id="${esc(s.id)}">${tr('Supprimer cette séance')}</button>`;
   showSheet();

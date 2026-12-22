@@ -4,6 +4,7 @@
 export interface UiState {
   tab: string;
   mvSpan?: number;
+  hE?: any; noteFor?: string | null; histQ?: string;   // v0.10.208 : séance de l'historique en cours de saisie, note, recherche
   plPlace?: string;   // v0.10.207 : lieu choisi dans les programmes tout prêts
   exG?: string; exE?: string;   // v0.10.205 : filtres de la liste d'exercices (muscle, matériel ; 'mine' = ce que j'ai)
   peekQ?: string;   // v0.10.46 : recherche gardée en revenant de « Bien faire »   // v0.10.42 : séries par muscle sur 7, 28 ou 84 jours
@@ -129,6 +130,7 @@ export interface Session {
   date: string;          // AAAA-MM-JJ
   duration?: number;     // secondes
   results: any[];        // { name, sets, reps, w, outcome, actual, next, record }
+  note?: string;         // v0.10.208 : note personnelle, jamais partagée
   cardio?: any;          // { track, stage, feel, kcal, km, mod, vig, up }
   [k: string]: any;
 }

@@ -20,7 +20,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.207';
+export const APP_VERSION = '0.10.208';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -545,7 +545,7 @@ export function newExercise(name) {
 }
 
 export function exListHTML(q = '') {
-  const f = fold(q), inTpl = new Set<any>(((UI.pickFor === 'session' ? S.active?.items : UI.pickFor === 'ob' ? UI.obP?.mine?.[UI.obPick]?.ex : tplById(UI.editTpl)?.exercises) || []).map((x) => norm(x.name)));
+  const f = fold(q), inTpl = new Set<any>(((UI.pickFor === 'session' ? S.active?.items : UI.pickFor === 'hist' ? UI.hE?.items : UI.pickFor === 'ob' ? UI.obP?.mine?.[UI.obPick]?.ex : tplById(UI.editTpl)?.exercises) || []).map((x) => norm(x.name)));
   // v0.10.205 : filtres (muscle, matériel) et exercices perso dans leur groupe ; une recherche passe outre le muscle choisi
   const eq = UI.exE || '', allow = eq === 'mine' ? equipSet(UI.pickFor === 'ob' ? UI.obP : profileOf()) : '', mine = Object.values<any>(S.customEx || {});
   const okEq = (c) => !eq || (eq === 'mine' ? fits(allow, c[0], c[5]) : eq === 'w' ? 'wg'.includes(c[5]) : c[5] === eq);

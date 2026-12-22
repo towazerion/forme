@@ -1,0 +1,159 @@
+import { pl, tr } from './i18n.ts';
+import { cloudPushScores, cloudPushSummary, cloudUser } from './cloud.ts';
+import { $, S, U, UI, addDays, catalogOf, dk, esc, fmtDate, fold, newExercise, norm, num, openExPicker, round2, save, timed, uid } from './core.ts';
+import { levelKeep } from './level.ts';
+import { openSession } from './progress.ts';
+import { render } from './render.ts';
+import { bestWeight, logOutcome, startSession } from './session.ts';
+import { buzz, closeSheet, ic, openChoices, showSheet, toast } from './ui.ts';
+/* Forme · histedit.ts (v0.10.208) : l'historique se corrige.
+   - ajouter une séance passée (oubliée, ou faite sans le téléphone), depuis une séance du programme ou de zéro ;
+   - modifier une séance : date, durée, séries, reps, charges, exercices ;
+   - une note par séance ; refaire une séance déjà faite.
+   Une séance ajoutée ou corrigée compte dans l'historique, les records, la série et le niveau comme une autre, mais ne change pas
+   les charges prévues la prochaine fois, et n'est pas publiée dans le fil des amis.
+   Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
+
+const MIN_DAY = '2000-01-01', MAX_SETS = 12, MAX_X = 20;
+/** Un exercice du brouillon : ses séries une à une. base : le résultat d'origine (séance modifiée). */
+interface EdItem { name: string; bw: boolean; sets: { reps: number | null; w: number | null }[]; base?: any }
+const ed = () => UI.hE as { id: string | null; date: string; min: number; name: string; tplId?: string; items: EdItem[] } | null;
+
+const setsOf = (r): { reps: number; w: number | null }[] => (r.log?.length ? r.log.map((l) => ({ reps: l.reps, w: l.w ?? r.w ?? null })) : Array.from({ length: Math.min(MAX_SETS, r.sets || 1) }, () => ({ reps: r.outcome === 'fail' || r.outcome === 'easy' ? r.actual ?? r.reps : r.reps, w: r.w ?? null })));
+const fromPlan = (x): EdItem => ({ name: x.name, bw: !!x.bw, sets: Array.from({ length: Math.min(MAX_SETS, x.sets || 3) }, () => ({ reps: x.reps, w: x.w ?? null })) });
+
+/** Choix de départ d'une séance passée : une séance du programme (ses exercices et ses charges) ou une feuille vide. */
+export function openPast() {
+  const tpls = S.templates.filter((t) => !t.cardio && t.exercises?.length);
+  openChoices(tr('Quelle séance as-tu faite ?'), [...tpls.map((t) => ({ action: 'he-new', data: { tpl: t.id }, html: `<b>${esc(tr(t.name))}</b><span class="small muted">${tr(pl(t.exercises.length) ? '{n} exercices' : '{n} exercice', { n: t.exercises.length })}</span>` })),
+    { action: 'he-new', data: {}, html: `<b>${ic('plus', 'cd-ic-in')}${tr('Une autre séance')}</b><span class="small muted">${tr('tu ajoutes les exercices un par un')}</span>` }]);
+}
+export function editNew(tplId?: string) {
+  const t = S.templates.find((x) => x.id === tplId);
+  UI.hE = { id: null, date: addDays(dk(), -1), min: 45, name: t?.name || 'Séance libre', tplId: t?.id, items: (t?.exercises || []).map(fromPlan) };
+  edSheet();
+}
+export function editOld(id: string) {
+  const s = S.sessions.find((x) => x.id === id); if (!s || s.cardio) return;
+  UI.hE = { id, date: s.date, min: Math.max(1, Math.round((s.duration || 0) / 60)), name: s.name, tplId: s.tplId,
+    items: s.results.map((r) => ({ name: r.name, bw: !!catalogOf(r.name)?.bw, sets: r.outcome === 'skip' ? [] : setsOf(r), base: r })) };
+  edSheet();
+}
+const val = (v) => (v == null ? '' : String(v).replace('.', ','));
+export function edSheet() {
+  const e = ed(); if (!e) return;
+  UI.pickFor = null;
+  $('#sheet-title').textContent = tr(e.id ? 'Modifier la séance' : 'Séance passée');
+  $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 10px">${esc(tr(e.name))}</p>
+    <div class="grid2"><label class="field"><span>${tr('Date')}</span><input type="date" id="he-date" value="${esc(e.date)}" min="${MIN_DAY}" max="${dk()}"></label>
+      <label class="field"><span>${tr('Durée (min)')}</span><input type="text" inputmode="numeric" id="he-min" value="${e.min}" maxlength="3"></label></div>
+    ${e.items.map((x, j) => `<div class="he-x"><div class="mine-h"><b>${esc(tr(x.name))}</b><button class="icon" data-action="he-xdel" data-j="${j}" aria-label="${esc(tr('Retirer {x}', { x: tr(x.name) }))}">${ic('x')}</button></div>
+      ${x.sets.map((s, k) => `<div class="he-set"><span class="he-n">${k + 1}</span>
+        <label><input type="text" inputmode="numeric" data-he="reps" data-j="${j}" data-k="${k}" value="${val(s.reps)}" maxlength="4" aria-label="${tr(timed(x.name) ? 'Secondes, série {n}' : 'Reps, série {n}', { n: k + 1 })}"><small>${timed(x.name) ? 's' : 'reps'}</small></label>
+        <label><input type="text" inputmode="decimal" data-he="w" data-j="${j}" data-k="${k}" value="${val(s.w)}" maxlength="6" placeholder="${x.bw ? '0' : ''}" aria-label="${tr(x.bw ? 'Lest, série {n}' : 'Charge, série {n}', { n: k + 1 })}"><small>${U()}</small></label>
+        <button class="icon" data-action="he-sdel" data-j="${j}" data-k="${k}" aria-label="${tr('Retirer la série {n}', { n: k + 1 })}">${ic('minus')}</button></div>`).join('')}
+      ${x.sets.length < MAX_SETS ? `<button class="plain he-add with-ic" data-action="he-sadd" data-j="${j}">${ic('plus')}${tr('Série')}</button>` : ''}</div>`).join('')}
+    ${e.items.length < MAX_X ? `<button class="tinted block with-ic" data-action="he-xadd" style="margin-top:12px">${ic('plus')}${tr('Ajouter un exercice')}</button>` : ''}
+    <p class="small muted" style="margin:14px 0 10px">${tr('Les charges prévues pour la prochaine fois ne changent pas.')}</p>
+    <button class="primary block big" data-action="he-save">${tr('Enregistrer')}</button>
+    <button class="plain block" data-action="he-cancel">${tr('Annuler')}</button>`;
+  showSheet();
+}
+/** Ce qui est tapé entre dans le brouillon (avant chaque nouveau dessin et à l'enregistrement). */
+export function edRead() {
+  const e = ed(); if (!e) return;
+  const d = $('#he-date')?.value; if (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)) e.date = d;
+  const m = num($('#he-min')?.value); if (m != null) e.min = Math.min(600, Math.max(1, Math.round(m)));
+  document.querySelectorAll<HTMLInputElement>('#sheet-body [data-he]').forEach((el) => { const s = e.items[+el.dataset.j]?.sets[+el.dataset.k]; if (s) s[el.dataset.he] = num(el.value); });
+}
+/** Le brouillon vérifié → les résultats de la séance. Une série sans reps est ignorée, un exercice sans série aussi. */
+export function edResults(items: EdItem[], before = S.sessions) {
+  const out = [];
+  for (const x of items) {
+    if (x.base?.outcome === 'skip' && !x.sets.length) { out.push(x.base); continue; }
+    const log = x.sets.filter((s) => s.reps != null && s.reps > 0).slice(0, MAX_SETS).map((s) => ({ reps: Math.min(1000, Math.round(s.reps)), w: s.w == null ? null : round2(Math.min(2000, Math.max(x.bw ? -300 : 0, s.w))) || (x.bw ? null : 0) }));
+    if (!log.length) continue;
+    const b = x.base;
+    // rien de changé : le résultat d'origine reste tel quel (reps en réserve, côtés, technique)
+    if (b && b.outcome !== 'skip' && JSON.stringify(setsOf(b).map((s) => [s.reps, s.w || null])) === JSON.stringify(log.map((s) => [s.reps, s.w || null]))) { out.push(b); continue; }
+    const aim = b && b.outcome !== 'skip' ? b.reps : Math.min(...log.map((l) => l.reps));
+    const r = logOutcome({ sets: log.length, reps: aim, w: log[0].w, log });
+    const prev = bestWeight(x.name, before), record = r.o !== 'fail' && !!r.w && prev != null && r.w > prev;
+    out.push({ name: x.name, sets: log.length, reps: aim, w: r.w || null, outcome: r.o, actual: r.o === 'done' ? null : r.actual, next: b?.next || 'same', record, log });
+  }
+  return out;
+}
+export function edSave() {
+  const e = ed(); if (!e) return null;
+  edRead();
+  if (e.date > dk() || e.date < MIN_DAY) { toast(tr('Choisis une date passée')); return null; }
+  const old = e.id ? S.sessions.find((x) => x.id === e.id) : null;
+  const results = edResults(e.items, S.sessions.filter((x) => x !== old && x.date < e.date));
+  if (!results.some((r) => r.outcome !== 'skip')) { toast(tr('Ajoute au moins une série')); return null; }
+  const end = (d: string) => new Date(`${d}T18:00:00`).getTime();
+  const s: any = old ? { ...old, date: e.date, duration: e.min * 60 === Math.round((old.duration || 0) / 60) * 60 ? old.duration : e.min * 60, results, ...(old.date !== e.date ? { end: end(e.date) } : {}) }
+    : { id: uid(), tplId: e.tplId, name: e.name, date: e.date, end: Math.min(Date.now(), end(e.date)), duration: e.min * 60, results };
+  // à sa place dans l'historique : par date, après les séances du même jour (tri stable)
+  S.sessions = (old ? S.sessions.map((x) => (x === old ? s : x)) : [...S.sessions, s]).map((x, i) => ({ x, i })).sort((a, b) => a.x.date.localeCompare(b.x.date) || a.i - b.i).map(({ x }) => x);
+  // un exercice du programme encore sans charge prend celle-ci comme point de départ
+  if (!old) for (const r of results) if (r.w > 0) for (const t of S.templates) for (const x of t.exercises || []) if (norm(x.name) === norm(r.name) && x.w == null) x.w = r.w;
+  UI.hE = null; save(); levelKeep(); save();
+  if (cloudUser()) { cloudPushSummary(); cloudPushScores(); }
+  return s;
+}
+
+/* ---------- Note de séance ---------- */
+export const NOTE_MAX = 500;
+export function openNote(id: string) {
+  const s = S.sessions.find((x) => x.id === id); if (!s) return;
+  UI.noteFor = id;
+  $('#sheet-title').textContent = tr('Note de la séance');
+  $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 10px">${esc(tr(s.name))} · ${fmtDate(s.date, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+    <textarea id="s-note" rows="5" maxlength="${NOTE_MAX}" aria-label="${tr('Note de la séance')}" placeholder="${tr('Sensations, sommeil, un détail technique à retrouver la prochaine fois…')}">${esc(s.note || '')}</textarea>
+    <p class="small muted" style="margin:8px 0 12px">${tr('Pour toi seul : jamais montrée à tes amis. Elle revient au début de la prochaine séance du même nom.')}</p>
+    <button class="primary block big" data-action="note-save">${tr('Enregistrer')}</button>
+    <button class="plain block" data-action="sheet-close">${tr('Annuler')}</button>`;
+  showSheet();
+}
+/** La note de la dernière fois, pour la même séance (affichée au début), ou null. */
+export function lastNote(a) {
+  const s = [...S.sessions].reverse().find((x) => (a.tplId ? x.tplId === a.tplId : x.name === a.name) && x.results?.length);
+  return s?.note && typeof s.note === 'string' ? { note: s.note, date: s.date } : null;
+}
+/** Refaire une séance déjà faite : mêmes exercices, mêmes séries, charges d'aujourd'hui. */
+export function repeatSession(id: string) {
+  const s = S.sessions.find((x) => x.id === id), res = (s?.results || []).filter((r) => r.outcome !== 'skip');
+  if (!res.length || S.active) return;
+  startSession(null, { tpl: { id: s.tplId || uid(), name: s.name, exercises: res.map((r) => ({ ...newExercise(r.name), sets: r.sets || 3 })) } });
+}
+/** Recherche dans l'historique : nom de la séance, exercice ou note (en français ou dans la langue affichée). */
+export function histMatch(s, q: string) {
+  const f = fold(q).trim(); if (!f) return true;
+  return [s.name, tr(s.name), s.note || '', ...(s.results || []).flatMap((r) => [r.name, tr(r.name)])].some((x) => fold(x).includes(f));
+}
+
+export const ACTIONS_HIST: Record<string, (el: any) => any> = {
+  'he-past': () => openPast(),
+  'he-new': (el) => editNew(el.dataset.tpl),
+  'he-edit': (el) => editOld(el.dataset.id),
+  'he-sadd': (el) => { edRead(); const x = ed()?.items[+el.dataset.j]; if (!x) return; x.sets.push({ ...(x.sets.at(-1) || { reps: 10, w: null }) }); buzz(6); keepY(); },
+  'he-sdel': (el) => { edRead(); const x = ed()?.items[+el.dataset.j]; if (!x) return; x.sets.splice(+el.dataset.k, 1); buzz(6); keepY(); },
+  'he-xdel': (el) => { edRead(); ed()?.items.splice(+el.dataset.j, 1); buzz(6); keepY(); },
+  'he-xadd': () => { edRead(); openExPicker(); UI.pickFor = 'hist'; },
+  'he-save': () => { const was = !!ed()?.id, s = edSave(); if (!s) return; closeSheet(); buzz(20); render(); toast(tr(was ? 'Séance corrigée' : 'Séance ajoutée à ton historique')); },
+  'he-cancel': () => { const id = ed()?.id; UI.hE = null; if (id) openSession(id); else closeSheet(); },
+  'note-open': (el) => openNote(el.dataset.id),
+  'note-save': () => {
+    const s = S.sessions.find((x) => x.id === UI.noteFor), t = String($('#s-note')?.value || '').trim().slice(0, NOTE_MAX); if (!s) return;
+    if (t) s.note = t; else delete s.note;
+    UI.noteFor = null; save(); closeSheet(); buzz(12); render(); toast(tr(t ? 'Note enregistrée' : 'Note effacée'));
+  },
+  'he-again': (el) => { closeSheet(); repeatSession(el.dataset.id); },
+};
+function keepY() { const b = $('#sheet-body'), y = b?.scrollTop; edSheet(); if (b && y) b.scrollTop = y; }
+/** Exercice choisi dans la liste (main.ts › x-pick). */
+export function histPick(name: string) {
+  const e = ed(); if (!e) return;
+  if (e.items.some((x) => norm(x.name) === norm(name))) toast(tr('Déjà dans la séance : ajoute-lui des séries')); else e.items.push(fromPlan(newExercise(name)));
+  edSheet(); $('#sheet-body').scrollTop = 1e6;
+}

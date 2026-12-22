@@ -3681,3 +3681,19 @@ button.plain.prog-redo { font-size: 0.8125rem; font-weight: 500; color: var(--mu
 .pl-s summary { gap: 8px; }
 .pl-s summary b { display: block; }
 .pl-s summary small { color: var(--muted); font-size: .8125rem; font-weight: 500; }
+
+/* ---------- v0.10.208 · séance passée, correction, note ---------- */
+.hist-add { min-height: 36px; padding: 0 4px; margin: 0; font-size: .875rem; }
+#hist-q { margin: 4px 0 8px; }
+.he-x { padding: 12px 0 6px; border-bottom: 1px solid var(--hair); }
+.he-set { display: grid; grid-template-columns: 18px 1fr 1fr 40px; gap: 8px; align-items: center; margin-top: 6px; }
+.he-n { color: var(--muted); font-weight: 650; font-variant-numeric: tabular-nums; text-align: center; }
+.he-set label { position: relative; display: block; }
+.he-set input { min-width: 0; width: 100%; text-align: center; padding: 0 34px 0 10px; min-height: 44px; font-variant-numeric: tabular-nums; font-weight: 650; }
+.he-set label small { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: .75rem; pointer-events: none; }
+.he-set .icon { width: 40px; height: 40px; min-height: 40px; background: none; box-shadow: none; color: var(--muted); }
+.he-add { min-height: 40px; margin: 2px 0 0; padding: 0 10px 0 6px; overflow: visible; }
+.he-acts { margin-top: 8px; gap: 8px; }
+.s-note { margin-top: 14px; }
+.s-note .grow { white-space: pre-line; text-align: left; overflow-wrap: anywhere; }
+#s-note { width: 100%; resize: vertical; min-height: 120px; }
