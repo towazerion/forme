@@ -6328,6 +6328,11 @@ test('repas en une phrase (v0.10.226) : poids toujours respecté, demi-écrémé
   expect(/Estimation/.test(T.mealListHTML('2 œufs')), true);
 });
 
+test('mouvement sur la carte en séance (v0.10.227) : cadré, sans légende, limité à cinq allers-retours, pour tout le catalogue', () => {
+  for (const c of Object.values(T.CATALOG).flat()) { const h = T.demoThumb(c[0]), m = /viewBox="(-?\d+) (-?\d+) (\d+) (\d+)"/.exec(h); if (!m || /figcaption|indefinite/.test(h) || +m[1] < 0 || +m[1] + +m[3] > 121 || +m[3] < 60) throw new Error(`${c[0]} : ${m?.[0]}`); }
+  expect(T.demoThumb('Exercice inventé'), '');
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });

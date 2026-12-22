@@ -740,7 +740,7 @@ export const ACTIONS = {
       onOk: (v) => { const old = it.w; it.w = round2(v) || null; logW(it, old); save(); render(); },
     });
     openStepper({ steps,
-      title: tr(it.name), sub: tr(it.w == null ? 'Première fois : la charge proposée laisse 2 à 3 reps en réserve. Ajuste si besoin.' : 'Charge utilisée'), value: it.w ?? suggestWeight(it.name) ?? 10, step: it.inc || 1, min: 0, max: U() === 'lb' ? 880 : 400, unit: U(),
+      title: tr(it.name), sub: tr(it.w == null ? 'Première fois : tu devrais pouvoir encore faire 2 ou 3 reps à la fin. Ajuste si besoin.' : 'Charge utilisée'), value: it.w ?? suggestWeight(it.name) ?? 10, step: it.inc || 1, min: 0, max: U() === 'lb' ? 880 : 400, unit: U(),
       onOk: (v) => { const old = it.w; if (it.w == null) it.firstW = true; it.w = round2(v); logW(it, old); save(); render(); },
     });
   },

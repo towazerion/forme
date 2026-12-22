@@ -3823,3 +3823,11 @@ h2 + .lg-row { border-top: 0; }
 .meal-more .tinted { padding-inline: 8px; }
 @media (min-width: 18em) { .meal-more .tinted { white-space: nowrap; } }
 @media (max-width: 22em) { .meal-more .tinted { font-size: .875rem; gap: 5px; } }
+
+/* ---------- v0.10.227 · en séance : le mouvement à côté de la consigne ---------- */
+.ex-cue { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: -4px 0 12px; }
+.ex-cue .ex-note { flex: 1; min-width: 0; margin: 0; text-align: left; }
+.ex-thumb { flex: none; width: 76px; height: 76px; min-height: 0; padding: 4px; border-radius: 16px; background: var(--fill); display: grid; place-items: center; }
+.ex-thumb .ex-demo { margin: 0; width: 66px; }
+@media (max-width: 22em) { .ex-thumb { width: 64px; height: 64px; } .ex-thumb .ex-demo { width: 56px; } }
+@media (max-width: 16em) { .ex-thumb { display: none; } }

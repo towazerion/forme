@@ -238,6 +238,13 @@ export function demoSvg(name, still = typeof matchMedia === 'function' && matchM
   const key = demoKey(name), d = key ? DEMOS[key] : null;
   return d ? poseSvg(d, still, 2.6, tr(d.label)) : '';
 }
+/** v0.10.227 · Petite démo cadrée sur le mouvement, pour la carte de l'exercice en séance : 5 allers-retours, puis immobile. */
+export function demoThumb(name) {
+  const d = DEMOS[demoKey(name) || '']; if (!d) return '';
+  const P = [d.a, d.b].flatMap((q) => Object.entries(q).map(([k, [x, y]]) => (k === 'h' ? [x - 8, y - 8, x + 8] : [x - 3, y - 3, x + 3])));
+  const x0 = Math.min(...P.map((p) => p[0])), x1 = Math.max(...P.map((p) => p[2])), y0 = Math.min(...P.map((p) => p[1])), s = Math.min(120, Math.max(x1 - x0, 119 - y0, 64)), cx = Math.min(120 - s / 2, Math.max(s / 2, (x0 + x1) / 2));
+  return demoSvg(name).replace('viewBox="0 0 120 120"', `viewBox="${Math.round(cx - s / 2)} ${Math.round(119 - s)} ${Math.round(s)} ${Math.round(s)}"`).replace(/<figcaption>.*?<\/figcaption>/, '').replaceAll('repeatCount="indefinite"', 'repeatCount="5"');
+}
 /** Dessin d'un mouvement de mobilité (js/mobdata.ts) : immobile dans les listes, lent et sans légende dans le lecteur. */
 export function moveSvg(m, still = false) {
   const calm = still || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
