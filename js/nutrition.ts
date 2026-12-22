@@ -166,7 +166,7 @@ export function openMealSheet() {
     <div class="row nowrap" style="gap:8px;margin-top:10px"><input id="meal-q" enterkeyhint="search" aria-label="${tr('Rechercher un aliment')}" class="grow" type="search" placeholder="${tr('Rechercher (pâtes, poulet…)')}" autocomplete="off">
       <button class="icon scan-btn" data-action="scan" aria-label="${tr('Scanner un code-barres')}">${ic('barcode')}</button></div>
     <div id="meal-list" class="food-list meals">${mealListHTML()}</div>
-    <button class="tinted block with-ic" data-action="meal-custom-open" style="margin-top:10px">${ic('plus')}${tr('Créer un repas perso')}</button>
+    <div class="grid2 meal-more"><button class="tinted with-ic" data-action="meal-custom-open">${ic('plus')}${tr('Repas perso')}</button><button class="tinted with-ic" data-action="rc-open">${ic('food')}${tr('Recettes')}</button></div>
     <button class="plain block" data-action="sheet-close" style="margin-top:6px">${tr('Fermer')}</button>`;
   showSheet();
 }
@@ -414,6 +414,7 @@ VIEWS.food = () => {
     ${activitiesBlock(day)}
     <div class="quick-rate"><span class="small muted">${tr('Sans tout noter, ta journée')}${!v && status ? ` <span class="nowrap-txt">(${tr('repas : {x}', { x: tr(foodOver(day) ? 'dépassé' : { ok: 'atteint', mid: 'presque', no: 'non atteint' }[status] || '') })})</span>` : ''}${tr(' :')}</span>
       <div class="seg mini">${opt('ok', tr('Atteint'), 'check')}${opt('mid', tr('Presque'), 'minus')}${opt('no', tr('Non'), 'x')}</div></div>
+    <button class="snack-btn" data-action="rc-open">${ic('food')}<span class="grow">${tr('Recettes et courses')}</span>${ic('chevR', 'chev')}</button>
     ${(GOALS[S.settings.goal] || GOALS.muscle).dir > 0 ? `<button class="snack-btn ${v === 'mid' || v === 'no' || status === 'mid' ? 'need' : ''}" data-action="snacks-open">${ic('bulb')}<span class="grow">${tr(v === 'mid' || v === 'no' || status === 'mid' ? 'Il te manque des calories ? Idées de collations' : 'Idées de collations pour atteindre tes calories')}</span>${ic('chevR', 'chev')}</button>`
       : `<p class="small muted" style="margin-top:10px">${S.settings.goal === 'fat' && mamaKcal(day) == null ? tr('Vise d\'abord tes {n} g de protéines : elles calent et protègent le muscle.', { n: S.settings.protein }) : tr('Des repas réguliers et assez de protéines : le reste suit.')}</p>`}
   </div>

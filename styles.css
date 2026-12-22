@@ -3697,3 +3697,35 @@ button.plain.prog-redo { font-size: 0.8125rem; font-weight: 500; color: var(--mu
 .s-note { margin-top: 14px; }
 .s-note .grow { white-space: pre-line; text-align: left; overflow-wrap: anywhere; }
 #s-note { width: 100%; resize: vertical; min-height: 120px; }
+
+/* ---------- v0.10.209 · recettes et liste de courses ---------- */
+.meal-more { margin-top: 10px; gap: 8px; }
+.rc-val { margin: 6px 0 12px; text-align: center; }
+.rc-n { margin-top: 6px; }
+.rc-step { display: flex; align-items: center; gap: 8px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.rc-step .icon { width: 40px; height: 40px; min-height: 40px; }
+.rc-ing { list-style: none; margin: 6px 0 0; padding: 0; }
+.rc-ing li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--hair); }
+.rc-ing li:first-child { border-top: 0; }
+.rc-ing b { flex: none; font-variant-numeric: tabular-nums; }
+.rc-steps { margin: 6px 0 0; padding-left: 22px; display: grid; gap: 8px; line-height: 1.45; }
+.rc-steps li::marker { font-weight: 750; color: var(--brand); }
+.rc-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--hair); }
+.rc-row .grow { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.rc-row label { position: relative; flex: none; width: 104px; }
+.rc-row input { width: 100%; min-width: 0; min-height: 44px; text-align: center; padding: 0 28px 0 8px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.rc-row label small { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: .75rem; pointer-events: none; }
+.rc-row .icon { flex: none; width: 40px; height: 40px; min-height: 40px; background: none; box-shadow: none; color: var(--muted); }
+.rc-hits { max-height: 34vh; }
+#rc-steps { width: 100%; resize: vertical; }
+.shop-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 4px; background: none; box-shadow: none; border-radius: 0; border-top: 1px solid var(--hair); text-align: left; font-weight: 600; }
+.shop-row:first-child { border-top: 0; }
+.shop-row b { flex: none; font-variant-numeric: tabular-nums; }
+.shop-box { flex: none; width: 24px; height: 24px; border-radius: 8px; border: 2px solid var(--faint); display: grid; place-items: center; }
+.shop-box .ic { width: 15px; height: 15px; margin: 0; color: #fff; }
+.shop-row.ok { opacity: .55; }
+.shop-row.ok .grow { text-decoration: line-through; }
+.shop-row.ok .shop-box { background: var(--green); border-color: var(--green); }
+/* v0.10.209 · zones de texte (note de séance, réglages, préparation d'une recette) : le même style que les champs */
+#sheet-body textarea { width: 100%; min-height: 88px; padding: 12px 14px; font: inherit; font-size: 1rem; line-height: 1.4; border-radius: 14px; border: 1px solid transparent; background: var(--fill-2); color: var(--text); box-shadow: none; }
+#sheet-body textarea:focus { outline: none; border-color: color-mix(in srgb, var(--text) 40%, transparent); box-shadow: 0 0 0 4px var(--fill); }

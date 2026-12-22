@@ -271,7 +271,18 @@ export function mealListHTML(q = '') {
     base.length ? `<div class="section-label">${tr('Aliments')}</div>${base.map(row).join('')}` : '',
     ciq.length ? `<div class="section-label">${tr(getLang() === 'en' ? 'Table Ciqual · noms officiels en français · pour 100 g' : 'Table Ciqual · pour 100 g')}</div>${ciq.map(row).join('')}` : '',
   ].join('');
-  return out || `<p class="empty">${tr('Rien trouvé. Crée-le avec « Créer un repas perso ».')}</p>`;
+  return out || `<p class="empty">${tr('Rien trouvé. Crée-le avec « Repas perso ».')}</p>`;
+}
+/** v0.10.209 · aliments trouvés pour une recette : [nom, kcal, prot., gluc., lip. pour 100 g, portion habituelle], aliments courants d'abord. */
+export function foodHits(q: string, limit = 12): any[][] {
+  const f = fold(q).trim(); if (!f) return [];
+  if (!ciqualRows) loadCiqual();
+  const en = getLang() === 'en', words = f.split(/\s+/).map((w) => (en && Object.prototype.hasOwnProperty.call(EN_FOOD_WORDS, w) ? [w, ...EN_FOOD_WORDS[w]] : [w]));
+  const at = (n) => (folded(n).startsWith(f) || (en && fold(tr(n)).startsWith(f)) ? 0 : 1);
+  const base = BASE.filter(([n]) => words.every((a) => a.some((w) => folded(n).includes(w))) || (en && fold(tr(n)).includes(f))).sort((a, b) => at(a[0]) - at(b[0])).map((b) => b.slice(0, 6));
+  if (base.length >= limit) return base.slice(0, limit);
+  const more = (ciqualRows || []).filter(([n]) => { const x = folded(n); return words.every((a) => a.some((w) => x.includes(w))); }).sort((a, b) => at(a[0]) - at(b[0]) || a[0].length - b[0].length).slice(0, limit - base.length).map((r) => [...r.slice(0, 5), 100]);
+  return [...base, ...more];
 }
 /** Les ~3 100 aliments Ciqual (ciqual.ts, 200 Ko) ne servent qu'en recherche : on les charge à la
     première recherche, pas à l'ouverture. Une fois chargés, la recherche en cours se relance. */
@@ -285,6 +296,6 @@ export function loadCiqual() {
   import('./ciqual.ts').then((m) => {
     useCiqual(m.CIQUAL);
     const q = typeof document.querySelector === 'function' && $('#meal-q');
-    if (q && q.value.trim()) q.dispatchEvent(new Event('input', { bubbles: true }));
+    for (const x of [q, typeof document.querySelector === 'function' && $('#rc-iq')]) if (x && x.value?.trim?.()) x.dispatchEvent(new Event('input', { bubbles: true }));
   }, () => { ciqualLoading = false; });
 }

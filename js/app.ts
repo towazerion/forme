@@ -3,6 +3,7 @@
 import { boot } from './main.ts';
 import './consts.ts';
 import './mobdata.ts';   // v0.10.206 : mouvements et routines de mobilité
+import './recipedata.ts';   // v0.10.209 : recettes
 import './library.ts';   // v0.10.205 : suite du catalogue d'exercices
 import './foods.ts';
 import './rank.ts';
@@ -12,6 +13,7 @@ import './ui.ts';
 import './home.ts';
 import './ean.ts';   // v0.10.201 : code-barres sans BarcodeDetector (iPhone)
 import './nutrition.ts';
+import './recipes.ts';
 import './session.ts';
 import './cardio.ts';
 import './flow.ts';   // v0.10.206 : lecteur à blocs minutés

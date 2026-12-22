@@ -1,0 +1,199 @@
+import { pl, tr } from './i18n.ts';
+import { $, S, UI, dec, esc, fold, norm, num, round1, save, uid } from './core.ts';
+import { BASE } from './foods.ts';
+import { AVOID, DIETS, SLOT_CODE, foodHits, slotNow } from './home.ts';
+import { macroLine, openPortion } from './nutrition.ts';
+import { RECIPES } from './recipedata.ts';
+import { buzz, ic, showSheet, toast } from './ui.ts';
+/* Forme · recipes.ts (v0.10.209) : recettes et liste de courses.
+   - les recettes de Forme (js/recipedata.ts), filtrées par le régime et les allergies choisis dans Mon plan ;
+   - tes recettes (S.recipes) : ingrédients au gramme, calories et macros calculées ; chaque ingrédient garde ses valeurs
+     pour 100 g, la recette ne change donc pas si la table change ;
+   - une liste de courses (S.shop), cochable, qui additionne les quantités.
+   Une portion ajoutée à la journée devient un repas ordinaire (js/nutrition.ts) : modifier la recette ne réécrit pas le passé.
+   Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
+
+/** Une recette prête à afficher : ing [nom, grammes, kcal, prot., gluc., lip. pour 100 g]. */
+export interface Rec { id: string; name: string; n: number; ing: any[][]; steps: string[]; mine?: boolean; slots?: string; min?: number; tags?: string }
+const BY = new Map<string, any[]>(BASE.map((b) => [b[0], b]));
+const unitOf = (name: string) => (BY.get(name)?.[6] === 'ml' ? 'ml' : 'g');
+/** Aliments pesés cuits : ce qu'on achète cru pèse plus lourd (perte à la cuisson, environ un quart pour les viandes et poissons). */
+const RAW: Record<string, [string, number]> = {
+  'Blanc de poulet cuit': ['Blanc de poulet', 1.35], 'Cuisse de poulet cuite': ['Cuisse de poulet', 1.35], 'Steak haché 5 % cuit': ['Steak haché 5 %', 1.35], 'Filet mignon de porc cuit': ['Filet mignon de porc', 1.35],
+  'Saumon cuit': ['Saumon', 1.2], 'Cabillaud cuit': ['Cabillaud', 1.2], 'Patate douce cuite': ['Patate douce', 1.05], 'Pommes de terre vapeur': ['Pommes de terre', 1.05], 'Riz basmati cuit': ['Riz basmati', 0.38], 'Riz blanc cuit': ['Riz blanc', 0.38], 'Quinoa cuit': ['Quinoa', 0.36], 'Semoule cuite': ['Semoule', 0.42],
+};
+/** Aliments qui se comptent : poids d'une pièce. */
+const PIECE: Record<string, number> = { 'Œuf entier': 55, 'Banane': 120, 'Tortilla (wrap)': 60, 'Pomme': 150, 'Kiwi': 80, 'Avocat': 150 };
+const r5 = (g: number) => (g >= 50 ? Math.round(g / 5) * 5 : Math.round(g));
+/** Nom et quantité à acheter ou à préparer (cru quand la valeur est donnée pour un aliment cuit). */
+export function rawOf(name: string, g: number): [string, number] { const r = RAW[name]; return r ? [r[0], r5(g * r[1])] : [name, r5(g)]; }
+export function qtyTxt(name: string, g: number) {
+  const p = PIECE[name], n = p ? Math.round((g / p) * 2) / 2 : 0;
+  return p && n >= 0.5 && Math.abs(n * p - g) <= p * 0.12 ? `${n === 0.5 ? '½' : dec(n)}` : `${r5(g)}\u00a0${unitOf(name)}`;
+}
+
+export const forme = (r): Rec => ({ ...r, ing: r.ing.map(([n, g]) => { const b = BY.get(n); return [n, g, b[1], b[2], b[3], b[4]]; }) });
+export const mineRecs = (): Rec[] => (Array.isArray(S.recipes) ? S.recipes : []).filter((r) => r && r.id && Array.isArray(r.ing)).map((r) => ({ ...r, n: Math.max(1, +r.n || 1), steps: Array.isArray(r.steps) ? r.steps : [], mine: true }));
+export const recOf = (id: string): Rec | null => mineRecs().find((r) => r.id === id) || (RECIPES.find((r) => r.id === id) ? forme(RECIPES.find((r) => r.id === id)) : null);
+/** Valeurs d'une portion : { k, p, c, f }, arrondies. */
+export function perPortion(r: Rec) {
+  const t = [0, 0, 0, 0];
+  for (const x of r.ing) for (let i = 0; i < 4; i++) t[i] += ((+x[i + 2] || 0) * (+x[1] || 0)) / 100;
+  const n = Math.max(1, r.n);
+  return { k: Math.round(t[0] / n), p: Math.round(t[1] / n), c: Math.round(t[2] / n), f: Math.round(t[3] / n) };
+}
+const AV = { g: 'g', l: 'd', n: 'n' };
+/** Convient au régime et aux allergies du profil ? */
+export const recFits = (tags = '', diet = S.settings.diet, avoid = S.settings.avoid) => { const no = (DIETS[diet]?.no || '') + (avoid || []).map((a) => AV[a] || '').join(''); return ![...tags].some((t) => no.includes(t)); };
+
+const FILT: [string, string][] = [['', 'Toutes'], ['P', 'Petit-déj'], ['DS', 'Repas'], ['C', 'Collation'], ['fast', '15 min max'], ['prot', '30 g de protéines'], ['vege', 'Sans viande']];
+const okF = (r: Rec, f: string, v) => (!f ? true : f === 'fast' ? r.min <= 15 : f === 'prot' ? v.p >= 30 : f === 'vege' ? !/[mkf]/.test(r.tags || '') : [...f].some((c) => (r.slots || '').includes(c)));
+const recRow = (r: Rec) => { const v = perPortion(r); return `<button class="food-row mob-row" data-action="rc-view" data-id="${esc(r.id)}"><span class="grow"><b>${esc(tr(r.name))}</b><br><span class="small muted">${r.min ? `${r.min} min · ` : ''}${v.k} kcal · ${tr('{n} g prot.', { n: v.p })}</span></span>${ic('chevR', 'chev')}</button>`; };
+export function recListHTML(q = '') {
+  const f = fold(q).trim(), F = UI.rcF || '', hit = (r) => !f || fold(tr(r.name)).includes(f) || r.ing.some((x) => fold(tr(x[0])).includes(f));
+  const mine = mineRecs().filter(hit), all = RECIPES.map(forme).filter((r) => recFits(r.tags) && hit(r) && okF(r, F, perPortion(r)));
+  // le moment de la journée d'abord
+  const code = SLOT_CODE[slotNow()]; if (!F && !f) all.sort((a, b) => +b.slots.includes(code) - +a.slots.includes(code));
+  return `${mine.length && !F ? `<div class="section-label" style="margin:14px 0 4px">${tr('Tes recettes')}</div>${mine.map(recRow).join('')}` : ''}
+    ${all.length ? `<div class="section-label" style="margin:14px 0 4px">${tr('Recettes de Forme')}</div>${all.map(recRow).join('')}` : ''}
+    ${!mine.length && !all.length ? `<p class="empty">${tr('Aucune recette trouvée.')}</p>` : ''}`;
+}
+export function openRecipes() {
+  const d = S.settings.diet && S.settings.diet !== 'all' ? tr(DIETS[S.settings.diet]?.name || '') : '', av = (S.settings.avoid || []).map((a) => tr(AVOID[a] || '')).filter(Boolean);
+  const n = shopList().filter((x) => !x.ok).length;
+  $('#sheet-title').textContent = tr('Recettes');
+  $('#sheet-body').innerHTML = `<input id="rc-q" type="search" enterkeyhint="search" autocomplete="off" aria-label="${tr('Rechercher une recette')}" placeholder="${tr('Recette ou ingrédient')}" style="margin-top:10px">
+    <div class="ex-filt" id="rc-f" role="group" aria-label="${tr('Filtrer')}">${filt()}</div>
+    ${d || av.length ? `<p class="small muted" style="margin:8px 2px 0">${tr('Selon ton plan : {x}', { x: [d, ...av].filter(Boolean).join(' · ') })}</p>` : ''}
+    <div id="rc-list" class="food-list meals">${recListHTML()}</div>
+    <div class="grid2" style="margin-top:10px"><button class="tinted with-ic" data-action="rc-new">${ic('plus')}${tr('Ma recette')}</button><button class="tinted with-ic" data-action="shop-open">${ic('check')}${tr('Courses')}${n ? `\u00a0(${n})` : ''}</button></div>
+    <button class="plain block" data-action="sheet-close" style="margin-top:6px">${tr('Fermer')}</button>`;
+  showSheet();
+}
+const filt = () => FILT.map(([k, l]) => `<button class="chip ${(UI.rcF || '') === k ? 'on' : ''}" aria-pressed="${(UI.rcF || '') === k}" data-action="rc-f" data-v="${k}">${tr(l)}</button>`).join('');
+
+export function openRecipe(id: string, n = 0) {
+  const r = recOf(id); if (!r) return openRecipes();
+  const N = n || (UI.rcN?.id === id ? UI.rcN.n : r.n), v = perPortion(r); UI.rcN = { id, n: N };
+  $('#sheet-title').textContent = tr(r.name);
+  $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 8px">${[r.min ? `${r.min} min` : '', tr('par portion')].filter(Boolean).join(' · ')}</p>
+    <div class="portion-val rc-val"><b>${v.k}</b><small>kcal</small><span>${macroLine({ pr: v.p, cc: v.c, ff: v.f })}</span></div>
+    <div class="row between rc-n"><b>${tr('Ingrédients')}</b><span class="rc-step"><button class="icon" data-action="rc-n" data-d="-1" ${N <= 1 ? 'disabled' : ''} aria-label="${tr('Moins')}">${ic('minus')}</button><span>${tr(pl(N) ? '{n} portions' : '{n} portion', { n: N })}</span><button class="icon" data-action="rc-n" data-d="1" ${N >= 12 ? 'disabled' : ''} aria-label="${tr('Plus')}">${ic('plus')}</button></span></div>
+    <ul class="rc-ing">${r.ing.map(([a, g]) => { const [nm, w] = rawOf(a, (g * N) / r.n); return `<li><span>${esc(tr(nm))}</span><b>${qtyTxt(a in RAW ? nm : a, w)}</b></li>`; }).join('')}</ul>
+    ${r.steps.length ? `<div class="section-label" style="margin:14px 0 4px">${tr('Préparation')}</div><ol class="rc-steps">${r.steps.map((s) => `<li>${esc(tr(s))}</li>`).join('')}</ol>` : ''}
+    ${/[gdn]/.test(r.tags || '') || (S.settings.avoid || []).length ? `<p class="small muted" style="margin:10px 0 0">${tr('Vérifie toujours l\'étiquette : un plat peut contenir des traces.')}</p>` : ''}
+    <button class="primary block big" data-action="rc-eat" data-id="${esc(id)}" style="margin-top:14px">${tr('Ajouter à ma journée')}</button>
+    <div class="grid2 he-acts"><button class="tinted with-ic" data-action="rc-shop" data-id="${esc(id)}">${ic('check')}${tr('Aux courses')}</button><button class="tinted with-ic" data-action="rc-edit" data-id="${esc(id)}">${ic('sliders')}${tr(r.mine ? 'Modifier' : 'Adapter')}</button></div>
+    <button class="plain block" data-action="rc-open">${tr('Toutes les recettes')}</button>`;
+  showSheet();
+}
+
+/* ---------- Écrire sa recette ---------- */
+export function openRecEdit(id = '') {
+  const r = id ? recOf(id) : null;
+  UI.rcE = r ? { id: r.mine ? r.id : null, name: r.mine ? r.name : tr(r.name), n: r.n, ing: r.ing.map((x) => [...x]), steps: r.steps.map((s) => tr(s)).join('\n') } : { id: null, name: '', n: 2, ing: [], steps: '' };
+  recEdit();
+}
+function recEdit() {
+  const e = UI.rcE; if (!e) return;
+  const v = perPortion(e);
+  $('#sheet-title').textContent = tr(e.id ? 'Modifier ma recette' : 'Ma recette');
+  $('#sheet-body').innerHTML = `<label class="field" style="margin-top:8px"><span>${tr('Nom')}</span><input id="rc-name" type="text" maxlength="60" autocomplete="off" value="${esc(e.name)}" placeholder="${tr('Ex. : gratin du dimanche')}"></label>
+    <div class="se-row tm-row"><span>${tr('Portions')}</span><button class="icon" data-action="rc-en" data-d="-1" aria-label="${tr('Moins')}">${ic('minus')}</button><b class="se-val">${e.n}</b><button class="icon" data-action="rc-en" data-d="1" aria-label="${tr('Plus')}">${ic('plus')}</button></div>
+    <div class="section-label" style="margin:14px 0 2px">${tr('Ingrédients')}</div>
+    ${e.ing.map((x, i) => `<div class="rc-row"><span class="grow">${esc(tr(x[0]))}</span><label><input type="text" inputmode="numeric" maxlength="5" data-rc="${i}" value="${Math.round(x[1])}" aria-label="${esc(tr('Quantité de {x}', { x: tr(x[0]) }))}"><small>${unitOf(x[0])}</small></label><button class="icon" data-action="rc-idel" data-i="${i}" aria-label="${esc(tr('Retirer {x}', { x: tr(x[0]) }))}">${ic('x')}</button></div>`).join('') || `<p class="small muted" style="margin:6px 0">${tr('Cherche un aliment, puis règle les grammes.')}</p>`}
+    <input id="rc-iq" type="search" enterkeyhint="search" autocomplete="off" aria-label="${tr('Ajouter un ingrédient')}" placeholder="${tr('Ajouter un ingrédient (riz, œuf…)')}" style="margin-top:8px"><div id="rc-hits" class="food-list rc-hits"></div>
+    <label class="field" style="margin-top:12px"><span>${tr('Préparation (facultatif)')}</span><textarea id="rc-steps" rows="3" maxlength="1500">${esc(e.steps)}</textarea></label>
+    <div class="portion-val rc-val" id="rc-tot">${totHTML(v)}</div>
+    <button class="primary block big" data-action="rc-save">${tr('Enregistrer')}</button>
+    ${e.id ? `<button class="plain block danger-text" data-action="rc-del" data-id="${esc(e.id)}">${tr('Supprimer cette recette')}</button>` : ''}
+    <button class="plain block" data-action="rc-open">${tr('Annuler')}</button>`;
+  showSheet();
+}
+const totHTML = (v) => `<b>${v.k}</b><small>${tr('kcal par portion')}</small><span>${macroLine({ pr: v.p, cc: v.c, ff: v.f })}</span>`;
+export function recRead() {
+  const e = UI.rcE; if (!e) return;
+  const nm = $('#rc-name')?.value, st = $('#rc-steps')?.value;
+  if (typeof nm === 'string') e.name = nm.trim().slice(0, 60);
+  if (typeof st === 'string') e.steps = st.slice(0, 1500);
+  document.querySelectorAll<HTMLInputElement>('#sheet-body [data-rc]').forEach((el) => { const x = e.ing[+el.dataset.rc]; if (x) x[1] = Math.min(10000, Math.max(0, num(el.value) || 0)); });
+}
+/** Saisie en direct (main.ts) : total recalculé, ou aliments trouvés. */
+export function recInput(el: HTMLInputElement) {
+  if (el.id === 'rc-q') $('#rc-list').innerHTML = recListHTML(el.value);
+  else if (el.dataset.rc != null) { recRead(); $('#rc-tot').innerHTML = totHTML(perPortion(UI.rcE)); }
+  else if (el.id === 'rc-iq') {
+    const hits = foodHits(el.value, 12);
+    $('#rc-hits').innerHTML = hits.map((h) => `<button class="food-row" data-action="rc-iadd" data-x="${esc(JSON.stringify(h))}"><span class="grow"><b>${esc(tr(h[0]))}</b><br><span class="small muted">${Math.round(h[1])} kcal · ${tr('{n} g prot.', { n: dec(round1(h[2])) })} · 100 ${unitOf(h[0])}</span></span>${ic('plus')}</button>`).join('') || (el.value.trim() ? `<p class="empty">${tr('Aucun aliment trouvé.')}</p>` : '');
+  }
+}
+export function saveRecipe() {
+  const e = UI.rcE; if (!e) return null;
+  recRead();
+  const ing = e.ing.filter((x) => x[1] > 0);
+  if (!e.name) { toast(tr('Donne un nom à ta recette')); return null; }
+  if (!ing.length) { toast(tr('Ajoute au moins un ingrédient')); return null; }
+  const r = { id: e.id || uid(), name: e.name, n: e.n, ing, steps: e.steps.split('\n').map((s) => s.trim()).filter(Boolean).slice(0, 20) };
+  const list = Array.isArray(S.recipes) ? S.recipes : [];
+  S.recipes = list.some((x) => x.id === r.id) ? list.map((x) => (x.id === r.id ? r : x)) : [...list, r];
+  UI.rcE = null; UI.rcN = null; save();
+  return r;
+}
+
+/* ---------- Liste de courses ---------- */
+export const shopList = (): { id: string; n: string; g?: number; u?: string; ok?: boolean }[] => (Array.isArray(S.shop) ? S.shop : []).filter((x) => x && typeof x.n === 'string');
+/** Ajoute les ingrédients d'une recette pour n portions ; un aliment déjà sur la liste (pas encore coché) voit sa quantité monter. */
+export function shopAdd(r: Rec, n = r.n) {
+  const L = shopList().map((x) => ({ ...x }));
+  for (const [a, g] of r.ing) {
+    const [nm, w] = rawOf(a, (g * n) / r.n), old = L.find((x) => !x.ok && x.g && norm(x.n) === norm(nm));
+    if (old) old.g = r5(old.g + w); else L.push({ id: uid(), n: nm, g: w, u: unitOf(a) });
+  }
+  S.shop = L; save();
+  return r.ing.length;
+}
+export const shopTxt = () => shopList().filter((x) => !x.ok).map((x) => `- ${tr(x.n)}${x.g ? ` : ${qtyTxt(x.n, x.g)}` : ''}`).join('\n');
+export function openShop() {
+  const L = [...shopList()].sort((a, b) => +!!a.ok - +!!b.ok), left = L.filter((x) => !x.ok).length;
+  $('#sheet-title').textContent = tr('Liste de courses');
+  $('#sheet-body').innerHTML = `${L.length ? `<div class="shop">${L.map((x) => `<button class="shop-row ${x.ok ? 'ok' : ''}" role="checkbox" aria-checked="${!!x.ok}" data-action="shop-tick" data-id="${esc(x.id)}"><span class="shop-box">${x.ok ? ic('check') : ''}</span><span class="grow">${esc(tr(x.n))}</span>${x.g ? `<b>${esc(qtyTxt(x.n, +x.g || 0))}</b>` : ''}</button>`).join('')}</div>` : `<p class="empty">${tr('Rien sur la liste. Ouvre une recette et touche « Aux courses ».')}</p>`}
+    <div class="row nowrap" style="gap:8px;margin-top:12px"><input id="shop-in" class="grow" type="text" maxlength="60" enterkeyhint="done" autocomplete="off" aria-label="${tr('Ajouter un article')}" placeholder="${tr('Ajouter un article')}"><button class="icon scan-btn" data-action="shop-add" aria-label="${tr('Ajouter')}">${ic('plus')}</button></div>
+    ${left ? `<button class="tinted block with-ic" data-action="shop-send" style="margin-top:12px">${ic('share')}${tr('Envoyer la liste')}</button>` : ''}
+    ${L.length > left ? `<button class="plain block" data-action="shop-clean">${tr('Retirer ce qui est coché')}</button>` : ''}
+    <button class="plain block" data-action="rc-open">${tr('Voir les recettes')}</button>`;
+  showSheet();
+}
+
+export const ACTIONS_REC: Record<string, (el: any) => any> = {
+  'rc-open': () => { UI.rcE = null; openRecipes(); },
+  'rc-f': (el) => { UI.rcF = el.dataset.v; buzz(6); const x = $('#rc-f').scrollLeft; $('#rc-f').innerHTML = filt(); $('#rc-f').scrollLeft = x; $('#rc-list').innerHTML = recListHTML($('#rc-q')?.value || ''); $('#rc-list').scrollTop = 0; },
+  'rc-view': (el) => openRecipe(el.dataset.id),
+  'rc-n': (el) => { const c = UI.rcN; if (!c) return; buzz(6); const y = $('#sheet-body').scrollTop; openRecipe(c.id, Math.min(12, Math.max(1, c.n + +el.dataset.d))); $('#sheet-body').scrollTop = y; },
+  'rc-eat': (el) => { const r = recOf(el.dataset.id); if (!r) return; const v = perPortion(r); openPortion({ name: r.mine ? r.name : tr(r.name), kcal: v.k, p: v.p, c: v.c, f: v.f, g: 0 }); },
+  'rc-shop': (el) => { const r = recOf(el.dataset.id); if (!r) return; const n = shopAdd(r, UI.rcN?.id === r.id ? UI.rcN.n : r.n); buzz(12); toast(tr(pl(n) ? '{n} ingrédients ajoutés aux courses' : '{n} ingrédient ajouté aux courses', { n })); },
+  'rc-new': () => openRecEdit(),
+  'rc-edit': (el) => openRecEdit(el.dataset.id),
+  'rc-en': (el) => { recRead(); UI.rcE.n = Math.min(20, Math.max(1, UI.rcE.n + +el.dataset.d)); buzz(6); keep(); },
+  'rc-idel': (el) => { recRead(); UI.rcE.ing.splice(+el.dataset.i, 1); buzz(6); keep(); },
+  'rc-iadd': (el) => {
+    recRead(); let h; try { h = JSON.parse(el.dataset.x); } catch (e) { return; }
+    if (UI.rcE.ing.length >= 30) return;
+    UI.rcE.ing.push([String(h[0]).slice(0, 120), h[5] || 100, ...h.slice(1, 5).map((x) => +x || 0)]); buzz(8); keep();
+  },
+  'rc-save': () => { const r = saveRecipe(); if (r) { buzz(20); openRecipe(r.id); toast(tr('Recette enregistrée')); } },
+  'rc-del': (el) => {
+    const r = (S.recipes || []).find((x) => x.id === el.dataset.id); if (!r) return;
+    S.recipes = S.recipes.filter((x) => x !== r); save(); UI.rcE = null; openRecipes();
+    toast(tr('Recette supprimée'), () => { S.recipes = [...(S.recipes || []), r]; save(); });
+  },
+  'shop-open': () => openShop(),
+  'shop-tick': (el) => { S.shop = shopList().map((x) => (x.id === el.dataset.id ? { ...x, ok: !x.ok } : x)); save(); buzz(10); const y = $('#sheet-body').scrollTop; openShop(); $('#sheet-body').scrollTop = y; },
+  'shop-add': () => { const v = String($('#shop-in')?.value || '').trim().slice(0, 60); if (!v) return; S.shop = [...shopList(), { id: uid(), n: v }]; save(); buzz(8); openShop(); $('#shop-in')?.focus?.(); },
+  'shop-clean': () => { const old = S.shop; S.shop = shopList().filter((x) => !x.ok); save(); openShop(); toast(tr('Articles cochés retirés'), () => { S.shop = old; save(); if ($('#shop-in')) openShop(); }); },
+  'shop-send': async () => {
+    const text = `${tr('Liste de courses')}\n${shopTxt()}`;
+    try { if (navigator.share) { await navigator.share({ text }); return; } } catch (e) { if ((e as any)?.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(text); toast(tr('Liste copiée')); } catch (e) { toast(tr('Impossible de copier la liste')); }
+  },
+};
+function keep() { const b = $('#sheet-body'), y = b?.scrollTop; recEdit(); if (b && y) b.scrollTop = y; }

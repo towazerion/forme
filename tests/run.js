@@ -5876,6 +5876,37 @@ test('note de séance et recherche (v0.10.208) : gardée, jamais envoyée au fil
   expect(T.sanitize(JSON.parse(JSON.stringify(T.S))).sessions[0].note, 'coude qui tire');
 });
 
+test('recettes (v0.10.209) : ingrédients de la table, calories plausibles, tout traduit, régimes respectés', () => {
+  const names = new Set(T.BASE.map((b) => b[0]));
+  expect([T.RECIPES.length >= 40, new Set(T.RECIPES.map((r) => r.id)).size === T.RECIPES.length], [true, true]);
+  for (const r of T.RECIPES) {
+    if (r.ing.some(([n, g]) => !names.has(n) || !(g > 0))) throw new Error(`${r.name} : ingrédient`);
+    const v = T.perPortion(T.forme(r)), calc = v.p * 4 + v.c * 4 + v.f * 9;
+    if (v.k < 180 || v.k > 850 || Math.abs(calc - v.k) > v.k * 0.18) throw new Error(`${r.name} : ${JSON.stringify(v)}`);
+    for (const x of [r.name, ...r.steps]) if (!T.DICT_EN[x]) throw new Error(`pas traduit : ${x}`);
+    // les étiquettes ne mentent pas : viande, poisson, œuf, lait, gluten et fruits à coque se lisent dans les ingrédients
+    const all = r.ing.map(([n]) => n).join('|'), want = { m: /poulet|dinde|steak|porc|jambon/i, k: /porc|jambon/i, f: /thon|saumon|cabillaud|crevette|maquereau/i, e: /œuf/i, d: /lait |skyr|fromage|feta|emmental|mozzarella|beurre$|purée|whey/im, g: /avoine|pain|pâtes|tortilla|gnocchi|semoule|granola/i, n: /amande|noix|cacahu|granola/i };
+    for (const [t, re] of Object.entries(want)) if (r.ing.some(([n]) => re.test(n) && !(t === 'd' && /cacahuète|cuit|soja/.test(n))) && !r.tags.includes(t)) throw new Error(`${r.name} : étiquette ${t} (${all})`);
+  }
+  T.S.settings.diet = 'vegan'; const vg = T.RECIPES.filter((r) => T.recFits(r.tags));
+  expect([vg.length >= 7, vg.some((r) => /[mkfde]/.test(r.tags))], [true, false]);
+  T.S.settings.diet = 'all'; T.S.settings.avoid = ['g', 'n'];
+  expect(T.RECIPES.filter((r) => T.recFits(r.tags)).some((r) => /[gn]/.test(r.tags)), false);
+});
+test('ma recette et mes courses (v0.10.209) : calcul par portion, quantités crues additionnées, sauvegarde relue', () => {
+  T.UI.rcE = { id: null, name: 'Essai', n: 2, ing: [['Riz cru', 160, 350, 7, 77.5, 0.8], ['Blanc de poulet cuit', 300, 150, 30, 0, 3]], steps: 'a\n\nb' };
+  const r = T.saveRecipe();
+  expect([T.perPortion(T.recOf(r.id)), r.steps, T.S.recipes.length], [{ k: 505, p: 51, c: 62, f: 5 }, ['a', 'b'], 1]);
+  T.shopAdd(T.recOf(r.id), 2); T.shopAdd(T.recOf(r.id), 1);
+  expect(T.S.shop.map((x) => [x.n, x.g]), [['Riz cru', 240], ['Blanc de poulet', 610]]);
+  T.S.shop[0].ok = true; T.shopAdd(T.recOf(r.id), 2);
+  expect([T.S.shop.length, T.shopTxt().split('\n').length], [3, 2]);
+  expect([T.qtyTxt('Œuf entier', 165), T.qtyTxt('Avocat', 75), T.qtyTxt('Riz cru', 163)], ['3', '½', '165\u00a0g']);
+  const d = T.sanitize(JSON.parse(JSON.stringify({ ...T.S, recipes: [...T.S.recipes, null, { id: 'x', ing: [['a', 'z'], 5] }], shop: 'non' })));
+  expect([d.recipes.length, d.recipes[1].ing, d.shop, T.perPortion(T.recOf(r.id)).k], [2, [['a', 0, 0, 0, 0, 0]], [], 505]);
+  expect(T.foodHits('poulet').length > 3 && T.foodHits('poulet').every((h) => h.length === 6), true);
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });

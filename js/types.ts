@@ -4,6 +4,7 @@
 export interface UiState {
   tab: string;
   mvSpan?: number;
+  rcF?: string; rcN?: { id: string; n: number } | null; rcE?: any;   // v0.10.209 : recettes (filtre, portions affichées, saisie)
   hE?: any; noteFor?: string | null; histQ?: string;   // v0.10.208 : séance de l'historique en cours de saisie, note, recherche
   plPlace?: string;   // v0.10.207 : lieu choisi dans les programmes tout prêts
   exG?: string; exE?: string;   // v0.10.205 : filtres de la liste d'exercices (muscle, matériel ; 'mine' = ce que j'ai)
@@ -223,6 +224,8 @@ export interface State {
   meals: Record<string, any[]>;
   measures: any[];
   activities: Record<string, any[]>;
+  recipes?: { id: string; name: string; n: number; ing: any[][]; steps: string[] }[];   // v0.10.209 : recettes de l'utilisateur (js/recipes.ts)
+  shop?: { id: string; n: string; g?: number; u?: string; ok?: boolean }[];   // liste de courses
   mob?: Record<string, { id: string; r: string; min: number }[]>;   // v0.10.206 : routines de mobilité faites, par jour
   social: { pid: string; challenges: any[]; friends: any[]; chLeft?: Record<string, string> };
   cycle: Cycle;
