@@ -2324,7 +2324,8 @@ atest('connexion par code : session rangée à part, profil créé, résumé env
   expect([p.code, T.cloudUser().id, log[1].body.token, log[0].body.email], ['ABCD2345', 'u1', '123456', 'lea@exemple.fr']);
   expect([log[2].h.Authorization, log[2].h.apikey, log.some((l) => l.u === '/rest/v1/rpc/put_summary'), T.cloudState().queue.length], ['Bearer acc1', 'cle-publique', true, 0]);
   T.save();
-  expect([store.get(T.KEY).includes('acc1'), store.get(T.KEY).includes('ref1')], [false, false]);
+  // jetons cherchés comme valeurs exactes : un identifiant aléatoire peut contenir « acc1 » par hasard (CI rouge du 22/12 à 04 h 30)
+  expect([store.get(T.KEY).includes('"acc1"'), store.get(T.KEY).includes('"ref1"')], [false, false]);
 });
 atest('effacer avec un compte (v0.9.62) : défis en cours quittés, publications effacées au choix', async () => {
   cloudConf();
