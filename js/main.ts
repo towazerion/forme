@@ -1154,14 +1154,16 @@ export function backTarget() {
   if (UI.tab !== 'home') return () => go('home');
   return null;
 }
-export const NAV = { skip: 0 };
+export const NAV = { skip: 0, at: 0 };
 export const hasGuard = () => { try { return !!history.state?.formeGuard; } catch (e) { return false; } };
 /** Pose ou retire la garde selon qu'il y a quelque chose à fermer. */
 export function syncBack() {
+  // v0.10.222 : un retour est déjà parti (il n'agit qu'un instant plus tard) : deux événements rapprochés reculaient deux fois, hors de l'app
+  if (NAV.skip) { if (Date.now() - NAV.at < 1500) return; NAV.skip = 0; }
   try {
     const need = !!backTarget();
     if (need && !hasGuard()) history.pushState({ formeGuard: 1 }, '');
-    else if (!need && hasGuard()) { NAV.skip++; history.back(); }
+    else if (!need && hasGuard()) { NAV.skip = 1; NAV.at = Date.now(); history.back(); }
   } catch (e) { /* historique indisponible */ }
 }
 
@@ -1440,7 +1442,7 @@ export function boot() {
   addEventListener('forme:nav', () => setTimeout(syncBack, 0));   // v0.10.170 : onglet changé par un balayage (pas de clic)
   addEventListener('forme:fx', () => { if (canRerender()) render(); });   // v0.9.95 : fond coupé car trop lent : on redessine sans la 3D
   window.addEventListener('popstate', () => {
-    if (NAV.skip) { NAV.skip--; return; }
+    if (NAV.skip) { NAV.skip = 0; syncBack(); return; }
     const fn = backTarget();
     if (fn) { fn(); setTimeout(syncBack, 0); }
   });

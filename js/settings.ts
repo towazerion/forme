@@ -1,5 +1,5 @@
 import { newsNew } from './news.ts';
-import { FICHES } from './learndata.ts';
+import { FICHES_N } from './content.ts';
 import { VIEWS } from './consts.ts';
 import { avatar } from './amis.ts';
 import { CARDIO, editCardioView, stageLabel, tplDuration, trackOf } from './cardio.ts';
@@ -135,7 +135,7 @@ VIEWS.settings = () => {
   <div class="section-label">${tr('Mon plan')}</div>
   ${planCard}
   <div class="section-label">${tr('Comprendre')}</div>
-  <button class="card mob-card row nowrap" data-action="learn-list"><span class="cd-ic">${ic('bulb')}</span><span class="grow"><b>${tr('Pourquoi ton programme est comme ça')}</b><small>${tr('Séries, repos, protéines, sommeil : {n} fiches courtes et sourcées', { n: FICHES.length })}</small></span>${ic('chevR', 'chev')}</button>
+  <button class="card mob-card row nowrap" data-action="learn-list"><span class="cd-ic">${ic('bulb')}</span><span class="grow"><b>${tr('Pourquoi ton programme est comme ça')}</b><small>${tr('Séries, repos, protéines, sommeil : {n} fiches courtes et sourcées', { n: FICHES_N })}</small></span>${ic('chevR', 'chev')}</button>
   <div class="section-label">${tr('Réglages')}</div>
   <div class="card list set-groups">
     ${group('goal', 'target', 'Objectif à la main', `${bwN(plan[0]?.kg)} → ${bwN(plan[plan.length - 1]?.kg)} ${BU()} · ${nf(st.kcal)} kcal · ${st.protein} g`, goal)}

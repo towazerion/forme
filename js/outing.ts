@@ -54,9 +54,11 @@ export function outGone(now = Date.now()) {
   const o = O(); if (!o || o.run.pause || !o.seen || now - o.seen <= 3 * 3600e3) return false;
   o.run.pause = o.seen; save(); return true;
 }
+/** Au-delà de 12 h depuis le départ, « toujours en sortie » n'est plus proposé : c'est un oubli. */
+export const outMay = (o = O(), now = Date.now()) => !!o && now - o.run.t0 < 12 * 3600e3;
 const askGone = () => { const o = O(); if (o) openChoices(tr('Tu es encore en sortie ?'), [
-  { action: 'out-end', html: `<b>${tr('Non, terminée')}</b><span class="small muted">${tr('Dernier signe à {t} : {d} enregistrées', { t: new Date(o.run.pause).toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit' }), d: fmtDur(cdRaw(o)) })}</span>` },
-  { action: 'out-still', html: `<b>${tr('Oui, toujours')}</b><span class="small muted">${tr('Tout le temps écoulé compte')}</span>` }]); };
+  { action: 'out-end', html: `<b>${tr('Non, terminée')}</b><span class="small muted">${cdRaw(o) < 60 ? tr('Rien n\'est enregistré') : tr('Dernier signe à {t} : {d} enregistrées', { t: new Date(o.run.pause).toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit' }), d: fmtDur(cdRaw(o)) })}</span>` },
+  ...(outMay(o) ? [{ action: 'out-still', html: `<b>${tr('Oui, toujours')}</b><span class="small muted">${tr('Tout le temps écoulé compte : {d}', { d: fmtDur((Date.now() - o.run.t0 - (o.run.paused || 0)) / 1000) })}</span>` }] : [])]); };
 const gps = () => { const o = O(); if (o && S.settings.gps && GPS.id == null && GPS.state !== 'denied' && gpsAble(o.act)) gpsStart(o.act, () => O(), lap); };
 /** Un kilomètre (ou un mile) de plus : le tour est noté et dit. */
 function lap(n: number) {
@@ -107,7 +109,7 @@ export const ACTIONS_OUT: Record<string, (el: any) => any> = {
   'out-open': () => openOuting(),
   'out-go': (el) => { closeSheet(); startOuting(el.dataset.k); },
   'out-pause': () => { const o = O(); if (!o) return; const r = o.run; if (r.pause) { r.paused += Date.now() - r.pause; r.pause = null; } else r.pause = Date.now(); buzz(10); save(); draw(); },
-  'out-still': () => { const o = O(); closeSheet(); if (!o) return; o.run.pause = null; o.seen = Date.now(); save(); draw(); },
+  'out-still': () => { const o = O(); closeSheet(); if (!o || !outMay(o)) return; o.run.pause = null; o.seen = Date.now(); save(); draw(); },
   'out-quit': () => {
     const o = O(); if (!o) return hideOuting();
     openChoices(tr('Arrêter la sortie ?'), [{ action: 'out-end', html: `<b>${tr('Terminer et enregistrer')}</b>` }, { action: 'out-drop', html: `<b style="color:var(--red)">${tr('Abandonner')}</b><span class="small muted">${tr('Rien n\'est enregistré')}</span>` }]);

@@ -1,6 +1,6 @@
 import { getLang, tr } from './i18n.ts';
 import { $, esc } from './core.ts';
-import { FICHES } from './learndata.ts';
+import { FICHES, contentOk, withContent } from './content.ts';
 import type { Fiche } from './learndata.ts';
 import { ic, showSheet } from './ui.ts';
 /* Forme · learn.ts (v0.10.212) : « Comprendre », des fiches courtes et sourcées sur l'entraînement, la nutrition et la récupération.
@@ -9,6 +9,7 @@ import { ic, showSheet } from './ui.ts';
 
 export const CATS: [Fiche['cat'], string][] = [['train', 'S\'entraîner'], ['food', 'Manger'], ['rest', 'Récupérer']];
 export function openLearn() {
+  if (!contentOk) return withContent(openLearn);
   $('#sheet-title').textContent = tr('Comprendre');
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 4px">${tr('Une minute par fiche, avec les études.')}</p>
     ${CATS.map(([c, l]) => `<div class="section-label" style="margin:16px 0 6px">${tr(l)}</div>${FICHES.filter((f) => f.cat === c).map((f) => `<button class="food-row mob-row" data-action="learn" data-id="${f.id}"><span class="learn-ic">${ic(f.ic)}</span><span class="grow"><b>${esc(tr(f.t))}</b><br><span class="small muted">${esc(tr(f.s))}</span></span>${ic('chevR', 'chev')}</button>`).join('')}`).join('')}
@@ -16,6 +17,7 @@ export function openLearn() {
   showSheet();
 }
 export function openFiche(id: string) {
+  if (!contentOk) return withContent(() => openFiche(id));
   const f = FICHES.find((x) => x.id === id); if (!f) return openLearn();
   const same = FICHES.filter((x) => x.cat === f.cat), next = same[(same.indexOf(f) + 1) % same.length];
   $('#sheet-title').textContent = tr(f.t);

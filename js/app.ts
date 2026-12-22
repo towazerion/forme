@@ -3,11 +3,11 @@
 import { boot } from './main.ts';
 import './consts.ts';
 import './mobdata.ts';   // v0.10.206 : mouvements et routines de mobilité
-import './recipedata.ts';   // v0.10.209 : recettes
-import './learndata.ts';   // v0.10.212 : fiches « Comprendre »
+import './content.ts';   // v0.10.222 : recettes, fiches et placements, chargés après l'ouverture
 import './library.ts';   // v0.10.205 : suite du catalogue d'exercices
 import './foods.ts';
 import './rank.ts';
+import { loadContent } from './content.ts';
 import { loadEN } from './i18n.ts';
 import { S, phoneLang, phoneLangFresh } from './core.ts';
 import './ui.ts';
@@ -66,3 +66,5 @@ import './render.ts';
 if (S.settings && !S.settings.lang && !S.onboarded && phoneLangFresh()) S.settings.lang = phoneLang();
 // v0.10.75 · dictionnaire anglais chargé à la demande : attendu avant le premier affichage si l'app est en anglais (pas de flash en français)
 if (S.settings?.lang === 'en') loadEN().catch(() => {}).finally(boot); else boot();
+// v0.10.222 · les gros textes ensuite : le premier affichage ne les attend pas
+setTimeout(() => loadContent().catch(() => {}), 300);

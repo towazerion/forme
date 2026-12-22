@@ -769,15 +769,16 @@ export function showCeleb() {
       ${c.share ? `<button class="plain block with-ic cel-share" data-action="celeb-share">${ic('share')}${tr('Partager')}</button>` : ''}
     </div>`;
   document.body.appendChild(el);
+  globalThis.dispatchEvent?.(new Event('forme:sheet'));   // v0.10.222 : garde du bouton Retour, la fête s'ouvre souvent sans appui
   setModal(true, '#celebrate'); el.querySelector<HTMLElement>('[data-action="celeb-close"]')?.focus?.({ preventScroll: true });
   buzz([70, 60, 70, 60, 220]);
   [659, 784, 1047, 1568].forEach((f, i) => setTimeout(() => beep(f, i === 3 ? 0.45 : 0.12, 0.22), 250 + i * 130));
 }
 export function closeCeleb() {
   const el = $('#celebrate');
-  if (!el) return;
+  if (!el || el.classList.contains('closing') === true) return;   // v0.10.222 : Retour deux fois de suite n'en saute pas une
   el.classList.add('closing');
-  setTimeout(() => { el.remove(); CELEB.shift(); if (CELEB.length) showCeleb(); else if ($('#sheet')?.hidden !== false) ($('#flow')?.isConnected === true ? setModal(true, '#flow') : setModal(false)); }, 320);
+  setTimeout(() => { el.remove(); CELEB.shift(); if (CELEB.length) showCeleb(); else if ($('#sheet')?.hidden !== false) ($('#flow')?.isConnected === true ? setModal(true, '#flow') : setModal(false)); globalThis.dispatchEvent?.(new Event('forme:sheet')); }, 320);
 }
 /** Nouveau niveau de force : l'emblème change, comme l'ancienne promotion de rang. */
 export function celebrateLevel(from, to, again = false) {

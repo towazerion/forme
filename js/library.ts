@@ -345,7 +345,7 @@ export const LIB: Record<string, LibEx> = {
   'Marche latérale élastique (pas)': { cue: 'Élastique au-dessus des genoux, genoux fléchis, fais des pas de côté sans les laisser rentrer.', lv: 1, z: 'h1k1', d: 'latwalk' },
   'Mollets debout barre': { cue: 'Barre sur le haut du dos dans le rack, monte sur la pointe et marque une pause.', lv: 2, z: 'a2b1', r: 0.4 },
   'Mollets à la hack squat': { cue: 'Avant des pieds au bord de la plateforme, jambes presque tendues.', lv: 1, z: 'a2' },
-  'Mollets assis haltères': { cue: 'Assis, un haltère sur chaque genou, avant des pieds sur une cale.', lv: 1, z: 'a2', d: 'seatcalf' },
+  'Mollets assis haltères': { cue: 'Assis, un haltère sur le bas de chaque cuisse, avant des pieds sur une cale.', lv: 1, z: 'a2', d: 'seatcalf' },
   'Mollets une jambe haltère': { cue: 'Une main en appui, haltère de l\'autre côté, descends le talon sous la marche.', lv: 2, z: 'a2', r: 0.1 },
   'Relevés de pointes contre un mur': { cue: 'Dos au mur, pieds en avant, monte les pointes vers toi : renforce l\'avant du tibia.', lv: 1, z: 'a2', d: 'tibialis', h: 'tibialis' },
   'Mollets assis (poids du corps)': { cue: 'Assis, pieds à plat : monte les talons le plus haut possible, marque une pause, redescends lentement.', lv: 1, z: 'a1', d: 'seatcalf' },

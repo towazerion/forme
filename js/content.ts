@@ -1,0 +1,21 @@
+import { tr } from './i18n.ts';
+import type { Fiche } from './learndata.ts';
+import type { Recipe } from './recipedata.ts';
+import { toast } from './ui.ts';
+/* Forme · content.ts (v0.10.222) : recettes, fiches « Comprendre » et placements, chargés juste après le premier affichage
+   (contentdata.ts) pour que l'app s'ouvre plus vite. Vides tant que ce n'est pas fini : un écran qui en dépend passe par withContent. */
+export let RECIPES: Recipe[] = [];
+export let FICHES: Fiche[] = [];
+export let HOWTO_SETUP: Record<string, string> = {};
+/** Nombre de fiches, écrit ici pour l'afficher sans attendre (un test le vérifie). */
+export const FICHES_N = 20;
+export let contentOk = false;
+let P: Promise<void> | null = null;
+export function loadContent(): Promise<void> {
+  return (P ||= import('./contentdata.ts').then((m) => { RECIPES = m.RECIPES; FICHES = m.FICHES; HOWTO_SETUP = m.HOWTO_SETUP; contentOk = true; }).catch((e) => { P = null; throw e; }));
+}
+/** Lance fn tout de suite si le contenu est là, sinon dès qu'il arrive. */
+export function withContent(fn: () => void) {
+  if (contentOk) return fn();
+  loadContent().then(fn, () => toast(tr('Contenu pas encore chargé : réessaie avec du réseau')));
+}

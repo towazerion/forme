@@ -20,9 +20,9 @@ export function meters(a: { la: number; lo: number }, b: { la: number; lo: numbe
 /* Le GPS tremble : additionner les points bruts comptait jusqu'à 2 km par demi-heure immobile, et 24 % de trop en marchant (v0.10.213).
    Chaque point est donc lissé (filtre de Kalman, selon sa précision et l'allure du sport), et la distance ne monte que par tronçons
    plus longs que l'imprécision, à une vitesse de déplacement réelle. Simulé : moins de 1 % d'écart en courant, 2 à 4 % en moins
-   en marchant avec un signal moyen, moins de 50 m par demi-heure immobile.
+   en marchant avec un signal moyen, moins de 50 m par demi-heure immobile en moyenne.
    v0.10.218 : un feu rouge ou une pause courte sort du temps du tronçon (sinon, trop lent, il était jeté : 5 à 17 % de moins en ville). */
-const Q = { walk: 0.5, run: 1, bike: 2 }, ACC_MAX = 30, VMIN = 0.45, GAP = 3 * 3600, STEP = 4, STAY = 8, OFF_MAX = 40;
+const Q = { walk: 0.5, run: 1, bike: 2 }, ACC_MAX = 30, VMIN = 0.45, GAP = 3 * 3600, STEP = 4, STAY = 8, OFF_MAX = { walk: 40, run: 40, bike: 20 };
 export interface GpsAt { la: number; lo: number; v: number; t: number; ala: number; alo: number; at: number; bad: number; rla: number; rlo: number; sla: number; slo: number; sat: number; off: number }
 /** Un nouveau point : mètres à ajouter, et l'état suivant (position lissée, début du tronçon). */
 export function gpsStep(st: GpsAt | null, p: { la: number; lo: number; t: number; acc: number }, act: string): { m: number; st: GpsAt | null } {
@@ -36,8 +36,8 @@ export function gpsStep(st: GpsAt | null, p: { la: number; lo: number; t: number
   if (meters({ la: st.rla, lo: st.rlo }, p) > (VMAX[act] || 8) * dt + 3 * acc) return st.bad >= 9 ? { m: 0, st: fresh } : { m: 0, st: { ...st, bad: st.bad + 1 } };
   const v0 = st.v + dt * (Q[act] || 1) ** 2, k = v0 / (v0 + 2 * acc * acc);
   const n = { ...st, la: st.la + k * (p.la - st.la), lo: st.lo + k * (p.lo - st.lo), v: (1 - k) * v0, t: p.t, bad: 0, rla: p.la, rlo: p.lo };
-  // à l'arrêt : le temps passé sur place au-delà de 8 s, dans la limite de 40 s par tronçon (au-delà, c'est la position qui dérive)
-  if (meters({ la: st.sla, lo: st.slo }, n) >= STEP) { n.off = Math.min(OFF_MAX, st.off + Math.max(0, (p.t - st.sat) / 1000 - STAY)); n.sla = n.la; n.slo = n.lo; n.sat = p.t; }
+  // à l'arrêt : le temps passé sur place au-delà de 8 s, dans la limite de 40 s par tronçon (20 s à vélo) (au-delà, c'est la position qui dérive)
+  if (meters({ la: st.sla, lo: st.slo }, n) >= STEP) { n.off = Math.min(OFF_MAX[act] ?? 40, st.off + Math.max(0, (p.t - st.sat) / 1000 - STAY)); n.sla = n.la; n.slo = n.lo; n.sat = p.t; }
   const d = meters({ la: st.ala, lo: st.alo }, n);
   if (d < Math.max(10, 1.5 * acc)) return { m: 0, st: n };
   const ok = d / Math.max(1, (p.t - st.at) / 1000 - n.off) >= VMIN;   // plus lent que ça : c'est la position qui dérive

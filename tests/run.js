@@ -34,6 +34,7 @@ const mods = [];
 for (const f of order) mods.push([f, await import(pathToFileURL(path.join(root, 'js', f + '.ts')).href)]);
 const M = Object.fromEntries(mods);
 M.home.useCiqual(M.ciqual.CIQUAL);
+await M.content.loadContent();   // v0.10.222 : recettes, fiches, placements
 await M.i18n.loadEN();   // v0.10.75 : dictionnaire anglais chargé à la demande dans l'app
 M.main.boot();   // comme dans le navigateur (js/app.ts)
 // T : tout ce que les modules exportent. T.S lit et remplace l'état de l'app (core.ts).
@@ -3990,7 +3991,7 @@ test('« Bien faire » : chaque exercice du catalogue a ses erreurs à éviter, 
   expect([T.demoKey('Équilibre sur une jambe (secondes par jambe)'), T.demoKey('Marche talon-pointe (pas)')], ['balance', 'tandem']);   // v0.10.59
   expect([T.demoKey('Planche (secondes)'), T.demoKey('Gainage latéral sur les genoux (secondes)'), T.demoKey('Crunch')], ['plank', 'sideknee', 'core']);   // la planche n'a plus la démo du crunch
   const html = T.howtoHTML('Soulevé de terre');
-  expect([/Bien se placer/.test(html), (html.match(/<li>/g) || []).length, T.howtoHTML('Exercice inventé'), T.howtoOf('Curl marteau croisé').setup], [true, 4, '', '']);
+  expect([/Bien se placer/.test(html), (html.match(/<li>/g) || []).length, T.howtoHTML('Exercice inventé')], [true, 4, '']);
 });
 test('« Bien faire » : un exercice perso a aussi ses erreurs, sa respiration et sa sécurité, d\'après sa famille (v0.10.37)', () => {
   T.S.customEx = { [T.norm('Rowing T-bar perso')]: { name: 'Rowing T-bar perso', g: 'Dos (tirage horizontal)', equip: 'b', pattern: 'hpull' }, [T.norm('Curl araignée')]: { name: 'Curl araignée', g: 'Biceps', equip: 'd', pattern: 'iso' } };
@@ -5543,7 +5544,7 @@ test('import et récap (v0.10.188) : dates impossibles ou futures écartées, s�
   const R = T.toSessions(P, 'kg');
   expect([R.sessions.length, R.sessions[0].results[0].w, R.sessions[0].results[0].sets], [1, 80, 1]);
   const im = fs.readFileSync(path.join(root, 'js/importcsv.ts'), 'utf8'), ss = fs.readFileSync(path.join(root, 'js/session.ts'), 'utf8'), rd = fs.readFileSync(path.join(root, 'js/render.ts'), 'utf8');
-  if (!/addSessions\(R\.sessions\);\s*\/\/[^\n]*\n\s*levelKeep\(\);/.test(im)) throw new Error('niveau pas recalé');
+  if (!/addSessions\(R\.sessions\),[^\n]*\n\s*\/\/[^\n]*\n\s*levelKeep\(\);/.test(im)) throw new Error('niveau pas recalé');
   if (!/data-to="\$\{val\}"/.test(ss) || !/j\.sp \? nf\(v\)/.test(rd)) throw new Error('tonnage NaN en anglais');
 });
 
@@ -6221,8 +6222,8 @@ test('exercices assis et circuit sur chaise (v0.10.220) : complet pour tous, en 
   T.S.cycle = { on: true, mode: 'preg', preg: { due: T.addDays(T.dk(), 40) } }; expect(T.circuitMoves(C).ok, true); T.S.cycle = { on: false };
 });
 
-test('« Bien se placer » (v0.10.221) : chaque exercice que Forme choisit seule a son placement', () => {
-  expect(Object.values(T.CATALOG).flat().filter((c) => !T.LIB[c[0]] && !T.howtoOf(c[0]).setup).map((c) => c[0]), []);
+test('« Bien se placer » (v0.10.221) : chaque exercice du catalogue a son placement', () => {
+  expect(Object.values(T.CATALOG).flat().filter((c) => !T.howtoOf(c[0]).setup).map((c) => c[0]), []);
   expect(Object.values(T.HOWTO_SETUP).filter((x) => x.length > 320), []);
 });
 
@@ -6231,6 +6232,31 @@ test('démos (v0.10.221) : chaque exercice a un dessin qui existe, et les mouvem
   expect(['Pompes contre un mur', 'Relevés de jambes', 'Dead bug', 'Rowing inversé (sous une table ou une barre)', 'Nordic curl', 'Marche assise'].map(T.demoKey), ['wallpush', 'hangleg', 'deadbug', 'invrow', 'nordic', 'seatmarch']);
   for (const [k, d] of Object.entries(T.DEMOS)) for (const q of [d.a, d.b]) for (const p of Object.values(q)) if (!(p[0] >= 2 && p[0] <= 118 && p[1] >= 2 && p[1] <= 118)) throw new Error(`${k} : hors du cadre ${p}`);
   expect(T.howtoOf('Mollets assis').errors.some((x) => /Plier les genoux/.test(x)), false);
+});
+
+test('relecture 5 (v0.10.222) : renommage complet à l\'import, sortie oubliée deux jours, planche mixte, contenu à part', () => {
+  const R = (name, w, reps) => ({ name, imp: 'strong', w, reps, sets: 1, log: [{ w, reps }] });
+  T.S.sessions = [{ id: 'o', date: day(9), name: 'x', src: 'strong:a', results: [R('Pull Up (Weighted)', 10, 5), R('Tractions', 15, 3)] }, { id: 'p', date: day(8), name: 'x', src: 'strong:c', results: [R('Leg Extension (Machine)', 40, 10)] }];
+  T.S.sessions[1].results[0].name = 'Leg Press (Machine)';
+  T.S.goals = [{ id: 'g', x: 'Pull Up (Weighted)', w: 20, r: 5, at: day(5), s0: 0 }]; T.S.exMemo = { [T.norm('Pull Up (Weighted)')]: 'ceinture' };
+  expect([...T.oldNames().values()], ['Tractions', 'Presse à cuisses']); T.renameOld();
+  expect([T.S.sessions[0].results.map((r) => [r.name, r.w, r.sets]), T.S.sessions[1].results[0].name, T.S.goals[0].x, T.S.exMemo], [[['Tractions', 15, 2]], 'Presse à cuisses', 'Tractions', { [T.norm('Tractions')]: 'ceinture' }]);
+  expect(T.oldNames().size, 0, 'rien à refaire');
+  const now = Date.now(), o = { act: 'walk', run: { t0: now - 48 * 3600e3, paused: 0, pause: now - 47 * 3600e3 } };
+  expect([T.outMay(o, now), T.outMay({ ...o, run: { ...o.run, t0: now - 5 * 3600e3 } }, now)], [false, true]);
+  const P = T.readExport('title,start_time,end_time,exercise_title,set_type,weight_kg,reps,duration_seconds,distance_km\nA,"1 Dec 2026, 10:00","1 Dec 2026, 11:00",Plank,normal,,1,60,\nA,"1 Dec 2026, 10:00","1 Dec 2026, 11:00",Plank,normal,,30,,\n');
+  expect(T.toSessions(P).sessions[0].results.map((r) => [r.name, r.reps]), [['Planche (secondes)', 60], ['Plank', 30]]);
+  expect([T.contentOk, T.FICHES.length, T.RECIPES.length > 50], [true, T.FICHES_N, true]);
+});
+
+test('bouton Retour (v0.10.222) : deux événements rapprochés ne reculent qu\'une fois', () => {
+  const old = globalThis.history; let state = { formeGuard: 1 }, backs = 0;
+  Object.defineProperty(globalThis, 'history', { configurable: true, writable: true, value: { get state() { return state; }, back() { backs++; }, pushState(s) { state = s; }, replaceState() {} } });
+  try {
+    T.UI.outOn = false; T.UI.tab = 'home'; T.S.active = null; T.NAV.skip = 0;
+    const need = !!T.backTarget(); T.syncBack(); T.syncBack(); T.syncBack();
+    expect([need, backs], need ? [true, 0] : [false, 1]);
+  } finally { T.NAV.skip = 0; Object.defineProperty(globalThis, 'history', { configurable: true, writable: true, value: old }); }
 });
 
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même

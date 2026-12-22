@@ -3808,3 +3808,6 @@ h2 + .lg-row { border-top: 0; }
 .sheet.over { z-index: 90; }
 .celebrate { z-index: 92; }
 .flow-ctrl.two .big { padding-inline: 10px; }
+
+/* v0.10.222 · résumé d'import : une ligne longue reste centrée */
+.imp-sum small { text-align: center; }

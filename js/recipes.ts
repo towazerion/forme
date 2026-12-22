@@ -4,7 +4,7 @@ import { BASE } from './foods.ts';
 import { AVOID, DIETS, SLOT_CODE, foodHits, slotNow } from './home.ts';
 import { pregInfo } from './mama.ts';
 import { macroLine, openPortion } from './nutrition.ts';
-import { RECIPES } from './recipedata.ts';
+import { RECIPES, contentOk, withContent } from './content.ts';
 import { buzz, ic, showSheet, toast } from './ui.ts';
 /* Forme · recipes.ts (v0.10.209) : recettes et liste de courses.
    - les recettes de Forme (js/recipedata.ts), filtrées par le régime et les allergies choisis dans Mon plan ;
@@ -61,6 +61,7 @@ export function recListHTML(q = '') {
     ${!mine.length && !all.length ? `<p class="empty">${tr('Aucune recette trouvée.')}</p>` : ''}`;
 }
 export function openRecipes() {
+  if (!contentOk) return withContent(openRecipes);
   const d = S.settings.diet && S.settings.diet !== 'all' ? tr(DIETS[S.settings.diet]?.name || '') : '', av = (S.settings.avoid || []).map((a) => tr(AVOID[a] || '')).filter(Boolean);
   const n = shopList().filter((x) => !x.ok).length;
   $('#sheet-title').textContent = tr('Recettes');
@@ -90,6 +91,7 @@ export function recPreg(r: Rec): string[] {
   return out;
 }
 export function openRecipe(id: string, n = 0) {
+  if (!contentOk) return withContent(() => openRecipe(id, n));
   const r = recOf(id); if (!r) return openRecipes();
   const N = n || (UI.rcN?.id === id ? UI.rcN.n : r.n), v = perPortion(r); UI.rcN = { id, n: N };
   $('#sheet-title').textContent = tr(r.name);

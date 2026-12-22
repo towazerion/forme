@@ -4,7 +4,7 @@
    Les séances sont AJOUTÉES (jamais d'écrasement) ; chacune garde une étiquette « src » : réimporter le même fichier n'ajoute rien.
    Les noms d'exercices reconnus prennent le nom du catalogue Forme (records et graphiques continus) ; les autres gardent leur nom.
    Échauffements et lignes de cardio (distance ou durée sans répétitions) sont ignorés ; v0.10.133 : planche/gainage en durée gardés (secondes). */
-import { catalogOf, $, CATALOG, S, U, dk, fold, fromKg, keepBefore, save } from './core.ts';
+import { catalogOf, norm, $, CATALOG, S, U, dk, fold, fromKg, keepBefore, save } from './core.ts';
 import { cloudUser } from './cloud.ts';
 import { DICT_EN, LOC, enLoaded, nf, pl, tr } from './i18n.ts';
 import { levelKeep } from './level.ts';
@@ -190,11 +190,11 @@ export function readExport(text: string): Parsed | null {
     for (const r of rows.slice(1)) {
       const when = parseWhen(r[col('start_time')], ord); if (!when || +when > Date.now() + 864e5) continue;
       if (/warm/i.test(r[col('set_type')] || '')) { warm++; continue; }
-      const own = num(r[col('reps')]) > 0 ? num(r[col('reps')]) : 0, reps = own || timedReps(r[col('exercise_title')], r[col('duration_seconds')], r[col('distance_km')] ?? r[col('distance_miles')]);
+      const own = num(r[col('reps')]) > 0 ? num(r[col('reps')]) : 0, sec = timedReps(r[col('exercise_title')], r[col('duration_seconds')], r[col('distance_km')] ?? r[col('distance_miles')]), reps = sec || own;
       if (!reps) { cardio++; continue; }
       const end = parseWhen(r[col('end_time')], ord);
       out.push({ key: `${r[col('title')]}|${r[col('start_time')]}`, title: r[col('title')] || 'Séance', when, dur: end ? Math.max(0, Math.round((+end - +when) / 1000)) : 0,
-        ex: (r[col('exercise_title')] || '').trim(), w: num(r[wc]), reps, sec: !own });
+        ex: (r[col('exercise_title')] || '').trim(), w: num(r[wc]), reps, sec: sec > 0 });
     }
     return out.length ? { app: 'hevy', rows: out, warm, cardio, unitKnown: wc >= 0, unit: lbs ? 'lb' : 'kg' } : null;
   }
@@ -206,10 +206,10 @@ export function readExport(text: string): Parsed | null {
     for (const r of rows.slice(1)) {
       const when = parseWhen(r[col('date')], ord); if (!when || +when > Date.now() + 864e5) continue;
       if (/^w/i.test((r[col('set order')] || '').trim())) { warm++; continue; }
-      const own = num(r[col('reps')]) > 0 ? num(r[col('reps')]) : 0, reps = own || timedReps(r[col('exercise name')], r[pre('seconds')], r[pre('distance')]);
+      const own = num(r[col('reps')]) > 0 ? num(r[col('reps')]) : 0, sec = timedReps(r[col('exercise name')], r[pre('seconds')], r[pre('distance')]), reps = sec || own;
       if (!reps) { cardio++; continue; }
       out.push({ key: `${r[col('workout name')]}|${r[col('date')]}`, title: r[col('workout name')] || 'Séance', when, dur: parseDur(r[di]),
-        ex: (r[col('exercise name')] || '').trim(), w: num(r[wi]), reps, sec: !own });
+        ex: (r[col('exercise name')] || '').trim(), w: num(r[wi]), reps, sec: sec > 0 });
     }
     return out.length ? { app: 'strong', rows: out, warm, cardio, unitKnown: !!su, unit: su || U() } : null;
   }
@@ -236,8 +236,9 @@ export function toSessions(P: Parsed, unit: 'kg' | 'lb' = P.unit) {
     const src = `${P.app}:${key}`;
     if (have.has(src) || haveAt.has(minute(+rs[0].when))) { dup++; continue; }
     const byEx = new Map<string, Row[]>();
-    for (const r of rs) { if (!r.ex) continue; if (!byEx.has(r.ex)) byEx.set(r.ex, []); byEx.get(r.ex).push(r); }
-    const results = [...byEx].map(([ex, sets]) => {
+    for (const r of rs) { if (!r.ex) continue; const k = isTimed(r.ex) && !r.sec ? `${r.ex}\u0001` : r.ex; if (!byEx.has(k)) byEx.set(k, []); byEx.get(k).push(r); }   // un exercice tenu : les lignes en secondes d'un côté, celles en répétitions de l'autre
+    const results = [...byEx].map(([kx, sets]) => {
+      const ex = kx.replace('\u0001', '');
       // v0.10.218 : noté en répétitions (sans durée), un exercice « (secondes) » garde son nom d'origine : 30 reps ne sont pas 30 s
       const m = matchEx(ex), fr = m && isTimed(ex) && !sets.some((x) => x.sec) ? null : m; (fr ? matched : kept).add(ex);
       // v0.10.188 : une série au-delà de 500 kg (faute de frappe « 1000 » pour « 100,0 ») est écartée : sinon ce record faux ne serait jamais battu
@@ -255,24 +256,43 @@ export function toSessions(P: Parsed, unit: 'kg' | 'lb' = P.unit) {
   sessions.sort((a, b) => a.date.localeCompare(b.date) || a.end - b.end);
   return { sessions, dup, matched: matched.size, kept: kept.size };
 }
+/** v0.10.222 · Noms gardés tels quels par un ancien import et reconnus depuis : ancien nom → nom de Forme. */
+export function oldNames(): Map<string, string> {
+  const m = new Map<string, string>();
+  for (const s of S.sessions) for (const r of s.results || []) {
+    if (!r.imp || m.has(r.name) || catalogOf(r.name)) continue;
+    const fr = matchEx(r.name); if (fr && !/ \(secondes\)$/.test(fr)) m.set(r.name, fr);
+  }
+  return m;
+}
+const topSet = (log) => log.reduce((a, b) => (!a || b.w > a.w || (b.w === a.w && b.reps > a.reps) ? b : a), null);
+/** Les renomme partout : séances, objectif de charge et note de réglages. Sinon l'exercice aurait deux courbes, et l'objectif n'avancerait plus. */
+export function renameOld() {
+  const m = oldNames(); if (!m.size) return 0;
+  S.sessions = S.sessions.map((s) => {
+    if (!(s.results || []).some((r) => r.imp && m.has(r.name))) return s;
+    const results = [], renamed = new Set(s.results.filter((r) => r.imp && m.has(r.name)).map((r) => m.get(r.name)));
+    for (const r of s.results) {
+      const fr = r.imp ? m.get(r.name) || (renamed.has(r.name) ? r.name : null) : null; if (!fr) { results.push(r); continue; }
+      let x = { ...r, name: fr };
+      if (/assist/i.test(fr) && r.name !== fr) { const log = (r.log || []).map((l) => ({ ...l, w: l.w > 0 ? -l.w : l.w || 0 })), t = topSet(log); x = { ...x, log, ...(t ? { w: t.w || null, reps: t.reps, bw: !t.w } : {}) }; }
+      // déjà un résultat de ce nom dans la séance : les séries sont réunies
+      const k = results.findIndex((y) => y.name === fr && y.imp && y.log && x.log);
+      if (k < 0) { results.push(x); continue; }
+      const log = [...results[k].log, ...x.log], t = topSet(log); results[k] = { ...results[k], log, sets: log.length, w: t.w || null, reps: t.reps, bw: !t.w };
+    }
+    return { ...s, results };
+  });
+  for (const [a, b] of m) {
+    if (!/assist/i.test(b) && Array.isArray(S.goals)) S.goals = S.goals.map((g) => (g.x === a && !S.goals.some((o) => o.x === b) ? { ...g, x: b } : g));
+    const memo = S.exMemo; if (memo?.[norm(a)] && !memo[norm(b)]) { S.exMemo = { ...memo, [norm(b)]: memo[norm(a)] }; delete S.exMemo[norm(a)]; }
+  }
+  return m.size;
+}
 /** Ajoute les séances (triées par date avec celles déjà là). Jamais de suppression ni de remplacement. */
 export function addSessions(list) {
   if (!list.length) return 0;
-  // v0.10.218 : un nom gardé tel quel par un ancien import, reconnu depuis : renommé, sinon l'exercice aurait deux courbes
-  const names = new Set(list.flatMap((s) => s.results.map((r) => r.name)));
-  S.sessions = S.sessions.map((s) => {
-    if (!(s.results || []).some((r) => r.imp)) return s;
-    let ch = false;
-    const results = s.results.map((r) => {
-      const fr = r.imp && !catalogOf(r.name) ? matchEx(r.name) : null;
-      if (!fr || !names.has(fr) || / \(secondes\)$/.test(fr)) return r;
-      ch = true;
-      if (!/assist/i.test(fr)) return { ...r, name: fr };
-      const log = (r.log || []).map((x) => ({ ...x, w: x.w > 0 ? -x.w : x.w || 0 })), top = log.reduce((a, b) => (!a || b.w > a.w || (b.w === a.w && b.reps > a.reps) ? b : a), null);
-      return { ...r, name: fr, log, ...(top ? { w: top.w || null, reps: top.reps, bw: !top.w } : {}) };
-    });
-    return ch ? { ...s, results } : s;
-  });
+  renameOld();
   S.sessions = [...S.sessions, ...list].sort((a, b) => String(a.date).localeCompare(String(b.date)) || (a.end || 0) - (b.end || 0));
   save();
   return list.length;
@@ -282,7 +302,7 @@ export function addSessions(list) {
 let PENDING: Parsed | null = null, UNIT: 'kg' | 'lb' = 'kg';
 const fmtD = (d) => new Date(`${d}T12:00`).toLocaleDateString(LOC(), { day: 'numeric', month: 'short', year: 'numeric' });
 function sheetHTML() {
-  const P = PENDING, R = toSessions(P, UNIT), n = R.sessions.length;
+  const P = PENDING, R = toSessions(P, UNIT), n = R.sessions.length, old = oldNames().size;
   const span = !n ? '' : R.sessions[0].date === R.sessions[n - 1].date ? fmtD(R.sessions[0].date) : `${fmtD(R.sessions[0].date)} → ${fmtD(R.sessions[n - 1].date)}`;
   const skipped = [P.warm ? tr(pl(P.warm) ? '{n} séries d\'échauffement' : '{n} série d\'échauffement', { n: nf(P.warm) }) : '', P.cardio ? tr(pl(P.cardio) ? '{n} lignes de cardio' : '{n} ligne de cardio', { n: nf(P.cardio) }) : ''].filter(Boolean).join(' · ');
   return `<p class="small muted" style="margin:0 0 12px">${tr('Fichier {a} : les séances s\'ajoutent à ton historique. Rien n\'est remplacé ni envoyé.', { a: P.app === 'hevy' ? 'Hevy' : 'Strong' })}</p>
@@ -291,12 +311,13 @@ function sheetHTML() {
       ${span ? `<small>${span}</small>` : ''}
       ${R.matched || R.kept ? `<small>${[R.matched ? tr(pl(R.matched) ? '{n} exercices reconnus' : '{n} exercice reconnu', { n: R.matched }) : '', R.kept ? tr(pl(R.kept) ? '{n} gardés sous leur nom' : '{n} gardé sous son nom', { n: R.kept }) : ''].filter(Boolean).join(' · ')}</small>` : ''}
       ${R.dup ? `<small>${tr(pl(R.dup) ? '{n} séances déjà importées, ignorées' : '{n} séance déjà importée, ignorée', { n: R.dup })}</small>` : ''}
+      ${old ? `<small>${tr(pl(old) ? '{n} exercices d\'un ancien import reconnus : leur nom sera mis à jour' : '{n} exercice d\'un ancien import reconnu : son nom sera mis à jour', { n: old })}</small>` : ''}
       ${skipped ? `<small>${tr('Ignoré : {x}', { x: skipped })}</small>` : ''}
     </div>
     ${P.unitKnown ? '' : `<div class="section-label">${tr('Unité des charges dans ce fichier')}</div>
       <div class="seg mini portion-mode imp-unit" role="group" aria-label="${tr('Unité des charges dans ce fichier')}">${(['kg', 'lb'] as const).map((u) => `<button class="${UNIT === u ? 'on' : ''}" data-action="imp-unit" data-u="${u}" aria-pressed="${UNIT === u}">${u}</button>`).join('')}</div>`}
     <p class="small muted" style="margin:12px 2px">${tr('Les séances importées comptent dans tes records, tes graphiques, tes badges, ta série et ton niveau de force. Ton programme ne change pas.')}</p>
-    <button class="primary block" data-action="imp-go" ${n ? '' : 'disabled'}>${tr('Ajouter à mon historique')}</button>
+    <button class="primary block" data-action="imp-go" ${n || old ? '' : 'disabled'}>${tr(n || !old ? 'Ajouter à mon historique' : 'Mettre à jour les noms')}</button>
     <button class="plain block" data-action="imp-cancel">${tr('Annuler')}</button>`;
 }
 export function openImport(text: string) {
@@ -316,11 +337,11 @@ export const ACTIONS_IMPORT = {
     if (!PENDING) return;
     const R = toSessions(PENDING, UNIT);
     const kept = cloudUser() || S.owner || keepBefore();   // v0.10.105 : l'import Strong/Hevy s'annule aussi (Réglages › Données), comme un fichier
-    const n = addSessions(R.sessions);
+    const n = addSessions(R.sessions), fixed = n ? 0 : renameOld(); if (fixed) save();
     // v0.10.188 : niveau recalé sans fête (sinon la séance suivante fêtait « Or → Or »)
     levelKeep();
     PENDING = null; closeSheet(); render();
-    toast(tr(pl(n) ? '{n} séances ajoutées à ton historique' : '{n} séance ajoutée à ton historique', { n: nf(n) }) + (kept ? '' : ` · ${tr('pas de place pour une copie : import non annulable')}`));   // v0.10.136
+    toast((fixed ? tr('Noms mis à jour') : tr(pl(n) ? '{n} séances ajoutées à ton historique' : '{n} séance ajoutée à ton historique', { n: nf(n) })) + (kept ? '' : ` · ${tr('pas de place pour une copie : import non annulable')}`));   // v0.10.136
   },
 };
 export const importNote = () => `<button class="plain block with-ic" data-action="imp-pick" style="margin-top:4px">${ic('history')}${tr('Importer depuis Strong ou Hevy (CSV)')}</button>
