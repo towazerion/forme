@@ -5610,6 +5610,14 @@ test('accessibilité (v0.10.194) : carte Poids de l\'accueil sans bouton dans un
   if (!/class="duo-strip" role="button" tabindex="0" data-action="cycle-open"/.test(cy)) throw new Error('bandeau cycle');
 });
 
+test('Progrès (v0.10.195) : « depuis le début » part d\'une charge soulevée, pas de « à 0 » au poids du corps importé, photo sans date, cardio traduit', () => {
+  T.S.templates = [{ id: 't1', name: 'A', exercises: [{ name: 'Squat barre', w: 35, sets: 3, reps: 8 }] }];
+  T.S.sessions = [{ id: 'a', date: day(9), results: [{ name: 'Squat barre', w: 40, outcome: 'skip', sets: 3, reps: 8 }] }, { id: 'b', date: day(5), results: [{ name: 'Squat barre', w: 30, outcome: 'done', sets: 3, reps: 8 }] }];
+  expect(T.progressList().map((x) => [x.from, x.to]), [[30, 35]]);
+  const pg = fs.readFileSync(path.join(root, 'js/progress.ts'), 'utf8'), hm = fs.readFileSync(path.join(root, 'js/home.ts'), 'utf8');
+  if (!/\(l\.w \|\| null\) !== \(r\.w \|\| null\) && l\.w != null/.test(pg) || !/p\.date !== '0000-00-00'/.test(pg) || !/tr\(CARDIO\[T\.act\]\.name\)/.test(hm)) throw new Error('affichage');
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });

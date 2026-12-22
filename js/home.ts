@@ -98,7 +98,7 @@ VIEWS.home = () => {
       <button class="fold-head" data-action="hero-toggle" aria-expanded="${open}">
         <span class="grow"><span class="sub">${tr(sessionToday ? 'Séance du jour faite · prochaine' : 'Prochaine séance')}</span>
           <span class="hero-title ${nx.name.length > 9 ? 'long' : ''}">${esc(tr(nx.name))}</span>
-          <span class="hero-meta">${cd ? `${CARDIO[T.act].name} · ${stageLabel(cd)} · ${mins} min` : tr('{n} exercices · ~{min} min', { n: nx.exercises.length, min: mins })}<span class="fold-chev">${ic('chevR')}</span></span></span>
+          <span class="hero-meta">${cd ? `${tr(CARDIO[T.act].name)} · ${stageLabel(cd)} · ${mins} min` : tr('{n} exercices · ~{min} min', { n: nx.exercises.length, min: mins })}<span class="fold-chev">${ic('chevR')}</span></span></span>
       </button>
       ${cd ? `<div class="hero-cardio"><span class="cd-ic">${ic(CARDIO[T.act].icon)}</span><span class="grow"><b>${esc(stageTxt(cd.track, cd.stage))}</b>${timelineHTML(trackBlocks(cd.track, cd.stage))}</span></div>`
         : `<div class="hero-muscles">${groups.map((g) => `<span class="mrec ${recState(rec, g)}">${muscleBadge(g, 30)}</span>`).join('')}</div>`}

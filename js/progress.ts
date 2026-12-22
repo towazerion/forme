@@ -198,7 +198,7 @@ export function openSession(id) {
       <div class="stat good"><b>${fmtTons(vol).replace(/ (t|kg|lb)$/, '<small>$1</small>')}</b><span>${tr('soulevés')}</span></div>
     </div>
     ${s.results.map((r) => `<div class="list-item">${muscleBadge(groupOf(r.name), 28)}<span class="grow"><span class="with-ic">${esc(tr(r.name))}${r.record ? ic('trophy', 'gold') : ''}</span><br>
-      <span class="small muted">${r.outcome === 'skip' ? tr('passé') : r.log?.length ? r.log.map((l) => `${l.reps}${l.w != null && l.w !== r.w ? ` ${tr('à')} ${kg(l.w)}` : ''}`).join(' · ') + ` reps${r.w ? ` · ${kg(r.w)} ${U()}` : ''}` : `${r.sets} × ${r.outcome === 'fail' || r.outcome === 'easy' ? `${r.actual ?? r.reps}` : r.reps}${r.w ? ` · ${kg(r.w)} ${U()}` : ''}`}</span></span>${icon[r.outcome] || ''}</div>`).join('')}
+      <span class="small muted">${r.outcome === 'skip' ? tr('passé') : r.log?.length ? r.log.map((l) => `${l.reps}${(l.w || null) !== (r.w || null) && l.w != null ? ` ${tr('à')} ${kg(l.w)}` : ''}`).join(' · ') + ` reps${r.w ? ` · ${kg(r.w)} ${U()}` : ''}` : `${r.sets} × ${r.outcome === 'fail' || r.outcome === 'easy' ? `${r.actual ?? r.reps}` : r.reps}${r.w ? ` · ${kg(r.w)} ${U()}` : ''}`}</span></span>${icon[r.outcome] || ''}</div>`).join('')}
     <button class="primary block with-ic" data-action="session-share" data-id="${esc(s.id)}" style="margin-top:16px">${ic('share')}${tr('Partager')}</button>
     <button class="plain block danger-text" data-action="session-del" data-id="${esc(s.id)}">${tr('Supprimer cette séance')}</button>`;
   showSheet();
@@ -344,7 +344,7 @@ export function photosCard() {
   const month = dk().slice(0, 7);
   const thisMonth = PHOTOS.some((p) => p.date.startsWith(month));
   const first = PHOTOS[0], last = PHOTOS[PHOTOS.length - 1];
-  const fig = (p, label) => `<button class="photo" data-action="photo-open" data-id="${esc(p.id)}"><img src="${esc(p.data)}" alt="${label}" loading="lazy"><span>${label} · ${fmtDate(p.date, { day: 'numeric', month: 'short' })}</span></button>`;
+  const fig = (p, label) => `<button class="photo" data-action="photo-open" data-id="${esc(p.id)}"><img src="${esc(p.data)}" alt="${label}" loading="lazy"><span>${label}${p.date !== '0000-00-00' ? ` · ${fmtDate(p.date, { day: 'numeric', month: 'short' })}` : ''}</span></button>`;
   return `<div class="card">
     <div class="row between" style="margin-bottom:10px"><h2>${tr('Photos')}</h2><button class="tinted with-ic" data-action="photo-add">${ic('camera')}${tr('Ajouter')}</button></div>
     ${!thisMonth ? `<p class="small muted" style="margin-bottom:${PHOTOS.length ? 12 : 0}px">${PHOTOS.length ? tr('Pas encore de photo ce mois-ci.') : tr('Une photo par mois, même pose, même lumière : c\'est la meilleure mesure de ta transformation.') + ' ' + tr(cloudUser() ? 'Elles sont sauvegardées avec ton compte.' : 'Elles restent sur ton téléphone.')}</p>` : ''}

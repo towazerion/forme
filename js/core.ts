@@ -19,7 +19,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.194';
+export const APP_VERSION = '0.10.195';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -1296,7 +1296,8 @@ export function nutritionAdviceBase() {
 /** Évolution de chaque exercice : charge de la 1re séance → charge prescrite aujourd'hui. */
 export function progressList() {
   const first = new Map<any, any>();
-  for (const s of S.sessions) for (const r of s.results) if (r.w > 0 && !first.has(norm(r.name))) first.set(norm(r.name), r.w);   // assistance (charge négative) : hors liste
+  // v0.10.195 : le point de départ est une charge vraiment soulevée (un exercice passé ne compte pas)
+  for (const s of S.sessions) for (const r of s.results) if (r.w > 0 && r.outcome && r.outcome !== 'skip' && !first.has(norm(r.name))) first.set(norm(r.name), r.w);   // assistance (charge négative) : hors liste
   const seen = new Set<any>(), out = [];
   for (const t of S.templates) for (const x of t.exercises) {
     const n = norm(x.name);
