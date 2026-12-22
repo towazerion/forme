@@ -5276,6 +5276,16 @@ test('import et fil public (v0.10.165) : séance renommée réimportée reconnue
     if (!re.test(pu)) throw new Error(what);
 });
 
+test('réglages abîmés (v0.10.166) : prénom, langue ou thème qui ne sont pas du texte → valeur par défaut, l\'app s\'affiche', () => {
+  const base = JSON.parse(JSON.stringify(T.S));
+  for (const v of [-1, true, {}, [], 12]) {
+    const o = T.hydrate({ ...base, settings: { ...base.settings, name: v, lang: v, theme: v, unit: v, goal: v, kcalSince: v } });
+    expect([typeof o.settings.name, o.settings.lang === undefined || typeof o.settings.lang === 'string', typeof o.settings.theme, typeof o.settings.goal], ['string', true, 'string', 'string'], JSON.stringify(v));
+  }
+  const ok = T.hydrate({ ...base, settings: { ...base.settings, name: 'Léa', theme: 'dark' } });
+  expect([ok.settings.name, ok.settings.theme], ['Léa', 'dark']);
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;
