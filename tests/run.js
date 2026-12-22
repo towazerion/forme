@@ -5637,6 +5637,12 @@ test('remplacer en séance (v0.10.197) : pas d\'exercice écarté proposé, pas 
     [/if \(name && \(mamaFlag\(name\)\?\.swap \|\| careLoad\(name\)\.l >= 2\)\)/.test(mn), 'variante écartée']]) if (!cond) throw new Error(what);
 });
 
+test('reprise de séance (v0.10.198) : l\'exercice ouvert est retenu, sauf s\'il est déjà validé ou hors liste', () => {
+  const ss = fs.readFileSync(path.join(root, 'js/session.ts'), 'utf8');
+  if (!/const kept = Number\.isInteger\(a\.open\) && a\.open >= 0 && a\.open < a\.items\.length && !a\.items\[a\.open\]\.outcome \? a\.open : -1;/.test(ss)) throw new Error('reprise');
+  if (!/if \(UI\.open != null && a\.open !== UI\.open\) \{ a\.open = UI\.open; save\(\); \}/.test(ss)) throw new Error('retenu');
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });

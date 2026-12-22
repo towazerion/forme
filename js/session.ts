@@ -29,7 +29,10 @@ function bnFit(v: string, sign = 0) { const n = [...String(v)].reduce((a, c) => 
 export function sessionView() {
   if (S.active.kind === 'cardio') return cardioView();
   const a = S.active;
-  const openIdx = UI.open ?? a.items.findIndex((it) => !it.outcome);
+  // v0.10.198 : l'exercice ouvert est retenu dans la séance : après une fermeture de l'app au milieu d'un superset, on revient sur celui en cours (B), pas sur le premier non validé
+  const kept = Number.isInteger(a.open) && a.open >= 0 && a.open < a.items.length && !a.items[a.open].outcome ? a.open : -1;
+  const openIdx = UI.open ?? (kept >= 0 ? kept : a.items.findIndex((it) => !it.outcome));
+  if (UI.open != null && a.open !== UI.open) { a.open = UI.open; save(); }
   const doneN = a.items.filter((it) => it.outcome).length;
   const cards = a.items.map((it, i) => {
     if (i !== openIdx) {
