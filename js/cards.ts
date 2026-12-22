@@ -306,9 +306,10 @@ async function rankChip() {
 export async function sessionContent(s) {
   const groups = [...new Set<any>((s.results || []).map((r) => groupOf(r.name)).filter(Boolean))];
   const date = fmtDate(s.date, { weekday: 'short', day: 'numeric', month: 'short' });
-  const st = streak(), chipsL = [];
+  // v0.10.189 : carte d'une ancienne séance : la série comptée à sa date, et le niveau seulement pour la séance la plus récente
+  const st = streak(s.date || dk()), chipsL = [];
   if (st.n >= 2) chipsL.push({ txt: `🔥 ${tr('{n} semaines d\'affilée', { n: st.n })}` });
-  const lc = await rankChip(); if (lc) chipsL.push(lc);
+  const lc = S.sessions.some((x) => x.date > s.date) ? null : await rankChip(); if (lc) chipsL.push(lc);
   const min = Math.max(1, Math.round((s.duration || 0) / 60));
   if (s.cardio) {
     const cols = AURA_SCREEN.cardio[1], x = s.cardio;

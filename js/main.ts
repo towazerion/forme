@@ -6,7 +6,7 @@ import { ACTIONS_CARDS_LAZY, cardChange, openCard } from './cardsLazy.ts';
 import { ACTIONS_CARE, careLoad } from './care.ts';
 import { CLOUD, CloudError, cloudMsg, cloudOn, cloudPushScores, cloudPushSummary, cloudState, cloudUser, resetOnline } from './cloud.ts';
 import { ACTIONS_CLUBS } from './clubs.ts';
-import { $, actsOf, addDays, APP_VERSION, avg7, beforeAt, BU, bwk, bwN, bwv, capacityOf, CATALOG, convertLoads, daysBetween, defaults, distK, dk, DU, E, equipPickHTML, esc, exerciseSetup, exListHTML, fday, fmtDate, foodStatus, forgetLocal, gear, groupOf, haveToggle, hydrate, keepBefore, KEY, kg, LEN, mealsOf, MODELS, muscleBadge, newExercise, nextTemplate, norm, num, nutritionAdvice, openCustomEx, openExPicker, openGear, openPlates, placeDefaults, placeOf, PLATES, PLATES_LB, platesList, RESTORED, round1, round2, S, save, saveCustomEx, setKcal, setPerWeek, setS, smooth, SWAP_RESET, tplById, U, UI, uid, variantOf, weightStatus } from './core.ts';
+import { $, actsOf, addDays, APP_VERSION, avg7, beforeAt, BU, bwk, bwN, bwv, capacityOf, CATALOG, convertLoads, daysBetween, defaults, distK, dk, DU, E, equipPickHTML, esc, exerciseSetup, exListHTML, fday, fmtDate, foodStatus, forgetLocal, gear, groupOf, haveToggle, hydrate, keepBefore, KEY, kg, LEN, mealsOf, MODELS, muscleBadge, newExercise, nextTemplate, norm, num, nutritionAdvice, openCustomEx, openExPicker, openGear, openPlates, placeDefaults, placeOf, PLATES, PLATES_LB, platesList, RESTORED, round1, round2, S, save, saveCustomEx, setKcal, setPerWeek, setS, smooth, SWAP_RESET, tplById, U, UI, uid, variantOf, weightStatus, summarySession } from './core.ts';
 import { ACTIONS_CYCLE, CY, cyPeriods, cyc, periodStart } from './cycle.ts';
 import { errorsBoot, logAppError } from './errors.ts';
 import { ACTIONS_FEEDLIFE, findPost, refreshPost, setPostPhoto } from './feedlife.ts';
@@ -25,7 +25,7 @@ import { PDB, PHOTOS, compressPhoto, isPhoto, loadPhotos, openExPeek, openExShee
 import { ACTIONS_PUBLIC } from './public.ts';
 import { pauseOn, pauseSet } from './rank.ts';
 import { canRerender, countUp, render, repaintColors } from './render.ts';
-import { CELEB, chainOf, closeCeleb, finishSession, groupsTxt, levelAfter, logOutcome, openMemo, openSetEdit, recovery, roundTo, sessionEnough, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, takeSuggested, tplFatigue, uniOf } from './session.ts';
+import { CELEB, chainOf, closeCeleb, finishSession, groupsTxt, levelAfter, logOutcome, openMemo, openSetEdit, recovery, roundTo, sessionEnough, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, takeSuggested, tplFatigue, uniOf, settleItems } from './session.ts';
 import { bugInfo, downloadReminders, remindCfg, xSummary } from './settings.ts';
 import { shareSend, shareSession } from './share.ts';
 import { ACTIONS_SOCIAL, handleIncoming, incomingFromUrl, social } from './social.ts';
@@ -434,7 +434,7 @@ export const ACTIONS = {
     a.splice(i, 1); if (a[i - 1]?.ss) a[i - 1].ss = false; ssTidy(a); UI.open = null; UI.lastOpen = null; buzz(15); save(); render(); toast(tr('{x} retiré de la séance', { x: tr(it.name) }));
   },
   'free-keep': () => {
-    const last = S.sessions[S.sessions.length - 1], res = (last?.results || []).filter((r) => r.outcome !== 'skip');
+    const last = summarySession(), res = (last?.results || []).filter((r) => r.outcome !== 'skip');
     if (!res.length) return;
     const name = (prompt(tr('Nom de la séance dans ton programme'), tr('Ma séance')) || '').trim(); if (!name) return;
     S.templates.push({ id: uid(), name: name.slice(0, 40), rotation: true, exercises: res.map((r) => ({ ...newExercise(r.name), sets: r.sets })) });
@@ -724,6 +724,8 @@ export const ACTIONS = {
       if (o === 'fail' && actual != null && it.log?.some((l) => l && l.reps > actual)) it.log = undefined;
       // v0.10.167 : « Trop facile : 15 reps » après des séries notées à 10 : le carnet suit (force estimée, niveau et tonnage lisent le carnet)
       if (o === 'easy' && actual != null) for (const l of it.log || []) if (l && l.reps < actual) { l.reps = actual; if (l.l != null) l.l = l.r = actual; }
+      // v0.10.189 : « Trop facile » ou « Raté » après quelques séries notées : le carnet est complété (sinon le tonnage du récap ne comptait que les séries notées)
+      if ((o === 'easy' || o === 'fail') && it.log?.length) while (it.log.length < it.sets) { const n = actual ?? it.reps, side = it.log.some((l) => l?.l != null); it.log.push({ reps: n, w: setWeight(it, it.log.length), ...(side ? { l: n, r: n } : {}) }); }
       it.outcome = o; it.actual = actual; it.setsDone = it.sets;
       UI.open = null; UI.justDone = o === 'skip' ? null : +el.dataset.i; stopTimer(); buzz(40); save(); render(); UI.justDone = null;
       document.querySelector<HTMLInputElement>('.ex-open')?.scrollIntoView({ behavior: smooth(), block: 'center' });
@@ -757,6 +759,7 @@ export const ACTIONS = {
       if (!S.active.feel) { toast(tr('Dis-moi d\'abord comment c\'était')); return; }
       finishCardio(); return;
     }
+    settleItems(S.active);
     if (!S.active.items.some((it) => it.outcome && it.outcome !== 'skip')) { toast(tr('Fais au moins un exercice, ou abandonne la séance')); return; }
     // v0.9.69 : une séance presque entièrement passée ne compte pas pour la série, les défis et les badges
     if (!sessionEnough(S.active)) {

@@ -2,7 +2,7 @@ import { nf, own, tr } from './i18n.ts';
 import { sumPhotoHTML } from './amis.ts';
 import { cardioGroups, cardioSummaryView, cardioView, isCardio, startCardio } from './cardio.ts';
 import { careAdjust, careHint, careNote, careZones, recovLeft } from './care.ts';
-import { $, MUSCLES, S, U, UI, addDays, barOf, barW, bodySvg, catalogOf, daysBetween, dk, esc, fmtDate, fold, fromKg, groupOf, kg, muscleBadge, nearDumbbells, nearLoads, newExercise, nextTemplate, norm, plateTxt, platesFor, platesHTML, round1, round2, save, stagnation, tplById, uid, variantOf, warmupSets, weekStart } from './core.ts';
+import { $, MUSCLES, S, U, UI, addDays, barOf, barW, bodySvg, catalogOf, daysBetween, dk, esc, fmtDate, fold, fromKg, groupOf, kg, muscleBadge, nearDumbbells, nearLoads, newExercise, nextTemplate, norm, platesFor, platesHTML, plateTxt, round1, round2, save, stagnation, summarySession, tplById, uid, variantOf, warmupSets, weekStart } from './core.ts';
 import { cycleGentle } from './cycle.ts';
 import { postMoment } from './feedlife.ts';
 import { SHORT_N } from './feel.ts';
@@ -552,9 +552,9 @@ export function finishSession(light = false) {
   const hold = mamaHold(a.date);        // grossesse : plus de charge en plus (js/mama.ts)
   // v0.10.173 : une séance douce, courte ou trop courte ne « consomme » pas la reprise à 70 % après l'accouchement
   if (a.reset && !a.soft && !a.short && !light) postOf().reset = true;
-  if ((a.recov || a.back) && S.care?.after > 0) S.care.after = a.back ? 0 : S.care.after - 1;   // retour de maladie : une séance allégée de moins ; v0.9.89 : une reprise après coupure la remplace (pas d'allègement en double)
-  // v0.10.145 · filet : un exercice aux séries toutes faites mais pas encore validé (« Valider la séance » touché juste après) compte
-  for (const it of a.items) if (!it.outcome && it.sets > 0 && it.setsDone >= it.sets && it.log?.length) { while (it.log.length < it.sets) it.log.push({ reps: it.reps, w: it.w }); const r = logOutcome(it); it.outcome = r.o; it.actual = r.o === 'done' ? null : r.actual; if (r.w != null) it.w = r.w; }
+  // v0.10.189 : une séance trop courte (light) ne consomme pas non plus une séance allégée après maladie
+  if ((a.recov || a.back) && S.care?.after > 0 && !light) S.care.after = a.back ? 0 : S.care.after - 1;   // retour de maladie : une séance allégée de moins ; v0.9.89 : une reprise après coupure la remplace (pas d'allègement en double)
+  settleItems(a);
   const results = a.items.filter((it) => it.outcome).map((it) => {
     // v0.9.47 : hors mode avancé, la progression choisie (linéaire, manuelle) est ignorée mais gardée
     const first = !it.pz && !a.deload && !a.recov && !a.back && !a.reset && !S.sessions.some((x) => x.results?.some((r) => norm(r.name) === norm(it.name) && r.outcome && r.outcome !== 'skip'));   // v0.9.90 : 1re fois de cet exercice
@@ -578,18 +578,20 @@ export function finishSession(light = false) {
     }
     let record = false;
     const was = bestE1rm(it.name), now = e1rm(it);
-    if (was && now && now > was + 0.05) strength.push({ name: it.name, from: was, to: now });
+    // v0.10.189 : au poids du corps lesté, la force estimée ne compterait que le lest (« Tractions 3,2 → 6,3 kg ») : pas de carte
+    if (!it.bw && was && now && now > was + 0.05) strength.push({ name: it.name, from: was, to: now });
     if (it.outcome !== 'skip') {
       for (const t of S.templates) for (const x of t.exercises) if (norm(x.name) === norm(it.name)) { x.w = p.w; x.reps = p.reps; x.fails = p.fails; x.limit = p.limit || undefined; if (pre != null || !x.pre) x.pre = preNext; if (p.max) { x.min = p.min; x.max = p.max; } }
       // exercices hors programme (remplacements) : on garde leur progression pour la prochaine fois
       S.library = S.library || {};
       S.library[norm(it.name)] = { w: p.w, reps: p.reps, min: p.min ?? it.min, max: p.max ?? it.max, inc: it.inc, fails: p.fails, bw: !!it.bw, ...(preNext ? { pre: preNext } : {}) };
+      // v0.10.189 : exercices tenus « (secondes) » : la progression se lit en secondes, pas en reps
       const txt = {
         // v0.10.51 : traduit (ces lignes ne vivent que dans l'écran de fin, rien n'est enregistré)
         weight: it.bw && it.w < 0 ? tr('moins d\'assistance : {a} → {b}', { a: loadTxt(it.w, true), b: loadTxt(p.w, true) || tr('poids du corps') }) : it.bw ? tr('lest : {a} → {b} · {r} reps', { a: loadTxt(it.w, true), b: loadTxt(p.w, true), r: p.reps }) : `${kg(it.w)} → ${kg(p.w)} ${U()} · ${p.reps} reps`,
-        reps: `${it.reps} → ${p.reps} reps`,
+        reps: /secondes/i.test(it.name) ? `${it.reps} → ${p.reps} s` : `${it.reps} → ${p.reps} reps`,
         max: tr('haut de fourchette : monte la charge'),
-        range: tr('fourchette relevée : {a}-{b} reps', { a: p.min, b: p.max }),
+        range: /secondes/i.test(it.name) ? tr('fourchette relevée : {a}-{b} s', { a: p.min, b: p.max }) : tr('fourchette relevée : {a}-{b} reps', { a: p.min, b: p.max }),
         calib: tr('1re fois : charge recalée sur ta série, {a} → {b} · {r} reps', { a: kg(it.w), b: `${kg(p.w)} ${U()}`, r: p.reps }),
         deload: !it.w ? tr('moins de reps : {a} → {b}', { a: it.reps, b: p.reps }) + (p.easier ? ` · ${tr('essaie {x}', { x: tr(p.easier) })}` : '') : it.w < 0 ? tr('plus d\'assistance : {a} → {b}', { a: loadTxt(it.w, true), b: loadTxt(p.w, true) }) : tr('on allège : {a} → {b}', { a: kg(it.w), b: `${kg(p.w)} ${U()}` }),
         retry: tr('on retente {x}', { x: it.w ? `${kg(it.w)} ${U()}` : `${it.reps} reps` }),
@@ -623,7 +625,7 @@ export function finishSession(light = false) {
   const lvAfter = levelState().t, lvAgain = lvAfter <= lvBest;
   const stage = levelUpApply(); if (stage) save();   // v0.9.58 : débutant → intermédiaire → confirmé (js/plan.ts)
   const badges = earnedBadges().filter((id) => !badgesBefore.includes(id));
-  UI.summary = { free: !!a.free, name: a.name, date: a.date, changes, records, strength, badges, results, duration: sessionDuration(a), next: nextTemplate()?.name, lvBefore, lvAfter, lvAgain };
+  UI.summary = { id: a.id, free: !!a.free, name: a.name, date: a.date, changes, records, strength, badges, results, duration: sessionDuration(a), next: nextTemplate()?.name, lvBefore, lvAfter, lvAgain };
   onlineAfterSession(S.sessions[S.sessions.length - 1]);   // amis, défis en ligne (js/friends.ts)
   if (promo) onlineLevel();
   if (!promo && records.length) { buzz([60, 60, 60, 60, 120]); beep(880, 0.12); setTimeout(() => beep(1175, 0.12), 130); setTimeout(() => beep(1568, 0.3), 260); }
@@ -665,8 +667,8 @@ export function summaryView() {
       <div class="sum-glow"></div>
       <div class="sum-say">${lumi(s.records?.length || strong.length ? 'cheer' : 'happy', 54, 'bob')}<div class="sum-bubble">${say}</div></div>
       ${glassSlot('sum', 'sum-obj', 'data-spin="9"')}
-      <div class="hero-title" role="heading" aria-level="1" style="margin-top:10px">${tr('{x} terminé', { x: esc(s.name) })}</div>
-      <div class="sub">${tr('prochaine séance : {x}', { x: esc(s.next || '–') })}</div>
+      <div class="hero-title" role="heading" aria-level="1" style="margin-top:10px">${tr('{x} terminé', { x: esc(tr(s.name)) })}</div>
+      <div class="sub">${tr('prochaine séance : {x}', { x: esc(s.next ? tr(s.next) : '–') })}</div>
     </div>
     <div class="card sum-stats">
       <div class="stats">
@@ -693,7 +695,7 @@ export function summaryView() {
     ${onlineSumLine()}
     ${sumPhotoHTML()}
     ${backupDue() ? backupCard() : ''}
-    <div class="sum-actions"><button class="tinted with-ic" data-action="session-share" data-id="${S.sessions[S.sessions.length - 1]?.id || ''}">${ic('share')}${tr('Partager')}</button>
+    <div class="sum-actions"><button class="tinted with-ic" data-action="session-share" data-id="${summarySession()?.id || ''}">${ic('share')}${tr('Partager')}</button>
       <button class="primary big grow" data-action="summary-close">${tr('Terminer')}</button></div>`;
 }
 
@@ -708,6 +710,11 @@ export function badgesWonHTML(s) {
    faites. La semaine joker et les pauses la gardent (js/rank.ts › weekLog). La semaine en cours compte dès
    qu'elle est complète. */
 export const STREAK_STEPS = [2, 4, 8, 12, 26, 52];
+// v0.10.145 · filet : un exercice aux séries toutes faites mais pas encore validé (« Valider la séance » touché juste après) compte
+// v0.10.189 : appelé aussi avant les gardes de « Valider la séance » (sinon « Séance très courte » s'ouvrait à tort)
+export function settleItems(a) {
+  for (const it of a?.items || []) if (!it.outcome && it.sets > 0 && it.setsDone >= it.sets && it.log?.length) { while (it.log.length < it.sets) it.log.push({ reps: it.reps, w: it.w }); const r = logOutcome(it); it.outcome = r.o; it.actual = r.o === 'done' ? null : r.actual; if (r.w != null) it.w = r.w; }
+}
 export function streak(today = dk()) {
   const log = weekLog(today), last = log[log.length - 1];
   const todayOn = last?.status === 'full' && last.ws === weekStart(today);

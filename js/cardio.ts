@@ -1,7 +1,7 @@
 import { LOC, getLang, tr } from './i18n.ts';
 import { WHO_MIN } from './consts.ts';
 import { sumPhotoHTML } from './amis.ts';
-import { addDays, capacityOf, distT, distV, dk, DU, esc, fmtDur, fmtMin, kg, metKcalNet, MI, nextTemplate, round1, S, save, tplById, UI, uid, weightStatus, z2 } from './core.ts';
+import { addDays, capacityOf, distT, distV, dk, DU, esc, fmtDur, fmtMin, kg, metKcalNet, MI, nextTemplate, round1, S, save, tplById, UI, uid, weightStatus, z2, summarySession } from './core.ts';
 import { onlineAfterSession, onlineSumLine } from './friends.ts';
 import { backupCard, backupDue, glassSlot, lumi } from './home.ts';
 import { profileOf, tplMinutes } from './plan.ts';
@@ -437,7 +437,7 @@ export function finishCardio() {
   stopTimer(); keepAwake(false);
   save();
   const badges = earnedBadges().filter((id) => !badgesBefore.includes(id));
-  UI.summary = { kind: 'cardio', name: a.name, track: a.track, stage: a.stage, duration: raw, kcal, km, feel: a.feel, full, nx,
+  UI.summary = { id: a.id, kind: 'cardio', name: a.name, track: a.track, stage: a.stage, duration: raw, kcal, km, feel: a.feel, full, nx,
     badges, results: [], changes: [], records: [], strength: [], next: nextTemplate()?.name };
   onlineAfterSession(S.sessions[S.sessions.length - 1]);
   { buzz([40, 50, 80]); beep(784, 0.1, 0.18); setTimeout(() => beep(1047, 0.22, 0.18), 120); }
@@ -487,7 +487,7 @@ export function cardioSummaryView(s, first) {
     ${onlineSumLine()}
     ${sumPhotoHTML()}
     ${backupDue() ? backupCard() : ''}
-    <div class="sum-actions"><button class="tinted with-ic" data-action="session-share" data-id="${S.sessions[S.sessions.length - 1]?.id || ''}">${ic('share')}${tr('Partager')}</button>
+    <div class="sum-actions"><button class="tinted with-ic" data-action="session-share" data-id="${summarySession()?.id || ''}">${ic('share')}${tr('Partager')}</button>
       <button class="primary big grow" data-action="summary-close">${tr('Terminer')}</button></div>`;
 }
 

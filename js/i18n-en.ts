@@ -1798,6 +1798,7 @@ export default {
   'Ton coach de salle, gratuit': 'Your gym coach, free',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  'fourchette relevée : {a}-{b} s': 'range raised: {a}-{b} s',
   'En pause pendant la grossesse et le post-partum': 'Paused during pregnancy and postpartum',
   'Relancé': 'Nudged',
   'Cambrer le bas du dos en haut : finis côtes basses et bassin rentré, le corps droit des épaules aux genoux.': 'Arching your lower back at the top: finish ribs down and pelvis tucked, body straight from shoulders to knees.',

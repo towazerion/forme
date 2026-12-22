@@ -3,7 +3,7 @@ import { AFTER, VIEWS } from './consts.ts';
 import { drawCard, loadImg, openCard, sessionContent } from './cardsLazy.ts';
 import { CloudError, cloudCache, cloudFetch, cloudFlush, cloudGet, cloudMsg, cloudOn, cloudPut, cloudRpc, cloudState, cloudUser } from './cloud.ts';
 import { clubsTabHTML } from './clubs.ts';
-import { $, addDays, daysBetween, distT, dk, DU, esc, MI, S, UI, weekStart } from './core.ts';
+import { $, addDays, daysBetween, distT, dk, DU, esc, MI, S, UI, weekStart, summarySession } from './core.ts';
 import { commentsHTML, dayOf, groupsOf, momentCard, reactBar, recOf, visChip, workedFigure } from './feedlife.ts';
 import { NUDGE_DAYS, agoTxt, duelHTML, duelProposals, duelPropsHTML, friendChallengeRows, friendsOnly, idleDays, nameOf, onlineCard, openFriendChallenges, recruitHTML } from './friends.ts';
 import { friendLv, lvEmblem, lvLabel } from './level.ts';
@@ -317,7 +317,7 @@ export async function sumPhotoFeed(on) {
 }
 /** Aperçu tout de suite : tes chiffres déjà posés sur la photo (style choisi, format 4:5). */
 async function sumPhotoPreview(s) {
-  const last = S.sessions[S.sessions.length - 1], pic = s.pic;
+  const last = summarySession(), pic = s.pic;
   try {
     const img = await loadImg(pic); if (!img || !last) return;
     const c = await drawCard('photo', await sessionContent(last), img, { style: S.settings.photoStyle || 'chiffres', ratio: 'post' });
@@ -492,7 +492,7 @@ export const ACTIONS_AMIS = {
     Object.assign(s, { pic: null, picCard: null, picFile: null, photoFeed: false }); render();
   },
   'sum-photo-share': async () => {
-    const s = UI.summary, last = S.sessions[S.sessions.length - 1]; if (!s?.pic || !last) return;
+    const s = UI.summary, last = summarySession(); if (!s?.pic || !last) return;
     const img = await loadImg(s.pic);
     openCard('session', last, tr('Partager ta séance'), { photo: img });
   },

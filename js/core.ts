@@ -19,7 +19,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.188';
+export const APP_VERSION = '0.10.189';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -960,6 +960,8 @@ function writeNow() {
 }
 
 export const UI: UiState = { tab: 'home', open: null, summary: null, statEx: '', editTpl: null, lastOpen: null, justSet: null, rank: false };
+/** v0.10.189 : la séance du récap, retrouvée par son id (la synchro trie les séances par date : ce n'est pas toujours la dernière). */
+export const summarySession = () => (UI.summary?.id ? S.sessions.find((x) => x.id === UI.summary.id) : null) || S.sessions[S.sessions.length - 1];
 
 /* ---------------- Calculs ---------------- */
 

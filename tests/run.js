@@ -5546,6 +5546,26 @@ test('import et récap (v0.10.188) : dates impossibles ou futures écartées, s�
   if (!/data-to="\$\{val\}"/.test(ss) || !/j\.sp \? nf\(v\)/.test(rd)) throw new Error('tonnage NaN en anglais');
 });
 
+test('fin de séance (v0.10.189) : dernière série juste faite comptée avant les gardes, récap retrouvé par id, carnet complété, pas de « plus fort » au lest', () => {
+  const a = { items: [{ name: 'Squat barre', sets: 3, setsDone: 3, reps: 8, w: 60, log: [{ reps: 8, w: 60 }, { reps: 8, w: 60 }, { reps: 8, w: 60 }] }, { name: 'Rowing', sets: 3, setsDone: 1, reps: 10, w: 40, log: [{ reps: 10, w: 40 }] }] };
+  T.settleItems(a);
+  expect([a.items[0].outcome, a.items[1].outcome], ['done', undefined]);
+  T.S.sessions = [{ id: 'x1', date: day(2), results: [] }, { id: 'x2', date: day(1), results: [] }];
+  T.UI.summary = { id: 'x1' };
+  expect(T.summarySession().id, 'x1', 'séance du récap');
+  T.UI.summary = {};
+  expect(T.summarySession().id, 'x2', 'repli');
+  T.UI.summary = null;
+  const ss = fs.readFileSync(path.join(root, 'js/session.ts'), 'utf8'), mn = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8'), cd = fs.readFileSync(path.join(root, 'js/cards.ts'), 'utf8');
+  for (const [cond, what] of [
+    [/settleItems\(S\.active\);\s*if \(!S\.active\.items\.some/.test(mn), 'filet avant les gardes'],
+    [/\(o === 'easy' \|\| o === 'fail'\) && it\.log\?\.length\) while \(it\.log\.length < it\.sets\)/.test(mn), 'carnet complété'],
+    [/if \(!it\.bw && was && now && now > was \+ 0\.05\) strength\.push\(/.test(ss), 'lest'],
+    [/S\.care\?\.after > 0 && !light\)/.test(ss), 'séance allégée gardée'],
+    [/esc\(tr\(s\.name\)\)/.test(ss), 'nom traduit'],
+    [/streak\(s\.date \|\| dk\(\)\)/.test(cd), 'série à la date de la séance']]) if (!cond) throw new Error(what);
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });

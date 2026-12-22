@@ -1,6 +1,6 @@
 import { LOC, pl, tr } from './i18n.ts';
 import { loadImg, openCard } from './cardsLazy.ts';
-import { $, S, U, UI, addDays, dec, dk, esc, fold, fromKey, fromKg, kg, round1, weekStart } from './core.ts';
+import { $, S, U, UI, addDays, dec, dk, esc, fold, fromKey, fromKg, kg, round1, weekStart, summarySession } from './core.ts';
 import { LV_NAMES, levelForFriends } from './level.ts';
 import { emblemSrc } from './rank.ts';
 import { bestE1rm, bestWeight } from './session.ts';
@@ -185,7 +185,7 @@ export function shareSession(id) {
   const s = id ? S.sessions.find((x) => x.id === id) : S.sessions[S.sessions.length - 1];   // v0.10.120 : séance introuvable : rien, pas la dernière à sa place
   if (!s) return;
   // v0.9.85 · depuis l'écran de fin, la photo déjà choisie est reprise
-  const pic = UI.summary?.pic && s === S.sessions[S.sessions.length - 1] ? UI.summary.pic : '';
+  const pic = UI.summary?.pic && s === summarySession() ? UI.summary.pic : '';
   if (pic) return loadImg(pic).then((img) => openCard('session', s, tr('Partager ta séance'), { photo: img }));
   return openCard('session', s, tr('Partager ta séance'));
 }
