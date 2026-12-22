@@ -1,7 +1,7 @@
 import { AFTER, TAB_ORDER, TITLES, VIEWS } from './consts.ts';
 import { avatar } from './amis.ts';
 import { $, DATA_V, S, UI, dk, esc, fmtDur, kg } from './core.ts';
-import { LOC, enLoaded, getLang, loadEN, setLang, tr } from './i18n.ts';
+import { LOC, enLoaded, getLang, loadEN, nf, setLang, tr } from './i18n.ts';
 import { syncBell } from './feedlife.ts';
 import { logAppError } from './errors.ts';
 import { syncGate } from './friends.ts';
@@ -233,12 +233,13 @@ export function render(scrollTop = false, anim = null) {
 export function countUp(root = document) {
   const els = [...root.querySelectorAll<HTMLInputElement>('[data-from]')];
   if (!els.length || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const jobs = els.map((el) => ({ el, a: +el.dataset.from, b: +el.textContent.replace(/\s/g, ''), sp: el.dataset.fmt === 'sp' }));
+  // v0.10.188 : valeur finale lue dans data-to (en anglais « 1,234 » relu donnait NaN), puis écrite dans la langue choisie
+  const jobs = els.map((el) => ({ el, a: +el.dataset.from, b: el.dataset.to != null ? +el.dataset.to : +el.textContent.replace(/\s/g, ''), sp: el.dataset.fmt === 'sp' })).filter((j) => Number.isFinite(j.a) && Number.isFinite(j.b));
   els.forEach((el) => el.removeAttribute('data-from'));
   const t0 = performance.now(), D = 650;
   const step = (t) => {
     const k = Math.max(0, Math.min(1, (t - t0) / D)), e = 1 - (1 - k) ** 3;   // le 1er instant peut précéder t0 : pas de valeur négative
-    for (const j of jobs) { const v = Math.round(j.a + (j.b - j.a) * e); j.el.textContent = j.sp ? v.toLocaleString('fr-FR') : String(v); }
+    for (const j of jobs) { const v = Math.round(j.a + (j.b - j.a) * e); j.el.textContent = j.sp ? nf(v) : String(v); }
     if (k < 1) requestAnimationFrame(step);
   };
   requestAnimationFrame(step);

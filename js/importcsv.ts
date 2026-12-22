@@ -6,7 +6,8 @@
    Échauffements et lignes de cardio (distance ou durée sans répétitions) sont ignorés ; v0.10.133 : planche/gainage en durée gardés (secondes). */
 import { $, CATALOG, S, U, dk, fold, fromKg, keepBefore, save } from './core.ts';
 import { cloudUser } from './cloud.ts';
-import { DICT_EN, LOC, nf, pl, tr } from './i18n.ts';
+import { DICT_EN, LOC, enLoaded, nf, pl, tr } from './i18n.ts';
+import { levelKeep } from './level.ts';
 import { render } from './render.ts';
 import { closeSheet, ic, showSheet, toast } from './ui.ts';
 
@@ -70,7 +71,8 @@ export function dateOrder(values: string[]): 'dmy' | 'mdy' {
 export function parseWhen(v, order: 'dmy' | 'mdy' = 'dmy'): Date | null {
   const s = String(v || '').trim();
   let m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AaPp][Mm])?)?/);
-  if (m) return new Date(+m[1], +m[2] - 1, +m[3], h24(m[4], m[7]), +(m[5] || 0), +(m[6] || 0));
+  // v0.10.188 : jour vérifié comme pour jj/mm (« 2023-02-30 » ne devient plus le 2 mars)
+  if (m) { const d = new Date(+m[1], +m[2] - 1, +m[3], h24(m[4], m[7]), +(m[5] || 0), +(m[6] || 0)); return d.getDate() === +m[3] && d.getMonth() === +m[2] - 1 ? d : null; }
   m = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})(?![\d])(?:[ T,]+(\d{1,2})[:h](\d{2})(?::(\d{2}))?\s*([AaPp][Mm])?)?/);   // v0.10.134
   if (m) {
     const day = order === 'mdy' ? +m[2] : +m[1], mon = order === 'mdy' ? +m[1] : +m[2], y = m[3].length === 2 ? 2000 + +m[3] : +m[3];
@@ -78,7 +80,7 @@ export function parseWhen(v, order: 'dmy' | 'mdy' = 'dmy'): Date | null {
     return mon >= 1 && mon <= 12 && d.getDate() === day ? d : null;
   }
   m = s.match(/^(\d{1,2}) ([^\d\s,]+) (\d{4}),? ?(?:à )?(\d{1,2})?[:h]?(\d{2})?\s*([AaPp][Mm])?/);
-  if (m && monthOf(m[2])) return new Date(+m[3], monthOf(m[2]) - 1, +m[1], h24(m[4], m[6]), +(m[5] || 0));
+  if (m && monthOf(m[2])) { const d = new Date(+m[3], monthOf(m[2]) - 1, +m[1], h24(m[4], m[6]), +(m[5] || 0)); return d.getDate() === +m[1] ? d : null; }
   // v0.10.165 : sans année lisible (ligne décalée : « 12 », « 3 »), pas de séance fantôme en 2001
   if (!/\b(19|20)\d{2}\b/.test(s)) return null;
   const d = new Date(s);
@@ -115,14 +117,16 @@ let NAMES: Map<string, string> | null = null;
 /** Index : clé → nom du catalogue, à partir des noms français ET de leur traduction anglaise. */
 function names() {
   if (NAMES) return NAMES;
-  NAMES = new Map();
+  // v0.10.188 : index gardé seulement une fois les noms anglais chargés (sinon un premier essai hors ligne le figeait sans eux)
+  const map = new Map<string, string>();
+  if (enLoaded()) NAMES = map;
   const all = Object.values(CATALOG).flat().map((x: any) => x[0]);
   for (const fr of all) {
-    NAMES.set(exKey(fr), fr);
-    if (DICT_EN[fr]) NAMES.set(exKey(DICT_EN[fr]), fr);
+    map.set(exKey(fr), fr);
+    if (DICT_EN[fr]) map.set(exKey(DICT_EN[fr]), fr);
   }
-  for (const [k, fr] of Object.entries(ALIAS)) if (all.includes(fr)) NAMES.set(exKey(k), fr);
-  return NAMES;
+  for (const [k, fr] of Object.entries(ALIAS)) if (all.includes(fr)) map.set(exKey(k), fr);
+  return map;
 }
 /** Nom Forme pour un nom venu d'ailleurs (null si inconnu : on garde alors le nom d'origine). */
 export function matchEx(name: string): string | null {
@@ -145,7 +149,7 @@ export function readExport(text: string): Parsed | null {
   if (col('exercise_title') >= 0 && col('start_time') >= 0) {   // Hevy
     const ord = dateOrder(rows.slice(1).map((r) => r[col('start_time')])), lbs = col('weight_lbs') >= 0, wc = lbs ? col('weight_lbs') : col('weight_kg');
     for (const r of rows.slice(1)) {
-      const when = parseWhen(r[col('start_time')], ord); if (!when) continue;
+      const when = parseWhen(r[col('start_time')], ord); if (!when || +when > Date.now() + 864e5) continue;
       if (/warm/i.test(r[col('set_type')] || '')) { warm++; continue; }
       const reps = (num(r[col('reps')]) > 0 ? num(r[col('reps')]) : 0) || timedReps(r[col('exercise_title')], r[col('duration_seconds')], r[col('distance_km')] ?? r[col('distance_miles')]);
       if (!reps) { cardio++; continue; }
@@ -161,7 +165,7 @@ export function readExport(text: string): Parsed | null {
     const hu = (H[wi] || '').match(/\((kgs?|lbs?)\)/)?.[1], fu = ui >= 0 ? (rows.slice(1).map((r) => (r[ui] || '').trim().toLowerCase()).find(Boolean) || '') : '';
     const su: 'kg' | 'lb' | null = hu ? (hu.startsWith('lb') ? 'lb' : 'kg') : /^lb/.test(fu) ? 'lb' : /^kg/.test(fu) ? 'kg' : null;
     for (const r of rows.slice(1)) {
-      const when = parseWhen(r[col('date')], ord); if (!when) continue;
+      const when = parseWhen(r[col('date')], ord); if (!when || +when > Date.now() + 864e5) continue;
       if (/^w/i.test((r[col('set order')] || '').trim())) { warm++; continue; }
       const reps = (num(r[col('reps')]) > 0 ? num(r[col('reps')]) : 0) || timedReps(r[col('exercise name')], r[pre('seconds')], r[pre('distance')]);
       if (!reps) { cardio++; continue; }
@@ -196,10 +200,13 @@ export function toSessions(P: Parsed, unit: 'kg' | 'lb' = P.unit) {
     for (const r of rs) { if (!r.ex) continue; if (!byEx.has(r.ex)) byEx.set(r.ex, []); byEx.get(r.ex).push(r); }
     const results = [...byEx].map(([ex, sets]) => {
       const fr = matchEx(ex); (fr ? matched : kept).add(ex);
-      const log = sets.map((x) => ({ w: conv(x.w), reps: Math.round(x.reps) }));
+      // v0.10.188 : une série au-delà de 500 kg (faute de frappe « 1000 » pour « 100,0 ») est écartée : sinon ce record faux ne serait jamais battu
+      const ok = sets.filter((x) => !(x.w > 0 && (unit === 'lb' ? x.w * LB : x.w) > 500));
+      if (!ok.length) return null;
+      const log = ok.map((x) => ({ w: conv(x.w), reps: Math.round(x.reps) }));
       const top = log.reduce((a, b) => (b.w > a.w || (b.w === a.w && b.reps > a.reps) ? b : a));
       return { name: fr || ex, sets: log.length, reps: top.reps, w: top.w || null, outcome: 'done', actual: null, next: null, record: false, log, bw: !top.w, imp: P.app };
-    });
+    }).filter(Boolean);
     if (!results.length) continue;
     const w0 = rs[0].when;
     sessions.push({ id: importId(src), name: rs[0].title, date: dk(w0), end: +w0 + (rs[0].dur || 0) * 1000, duration: rs[0].dur || 0, results, src });
@@ -246,13 +253,16 @@ export function openImport(text: string) {
 }
 export const ACTIONS_IMPORT = {
   'imp-pick': () => $('#csv-file')?.click(),
-  'imp-unit': (el) => { UNIT = el.dataset.u === 'lb' ? 'lb' : 'kg'; $('#sheet-body').innerHTML = sheetHTML(); },
+  // v0.10.188 : le focus reste sur l'unité choisie (le contenu de la feuille est refait)
+  'imp-unit': (el) => { UNIT = el.dataset.u === 'lb' ? 'lb' : 'kg'; $('#sheet-body').innerHTML = sheetHTML(); $(`#sheet-body [data-action="imp-unit"][data-u="${UNIT}"]`)?.focus({ preventScroll: true }); },
   'imp-cancel': () => { PENDING = null; closeSheet(); },
   'imp-go': () => {
     if (!PENDING) return;
     const R = toSessions(PENDING, UNIT);
     const kept = cloudUser() || S.owner || keepBefore();   // v0.10.105 : l'import Strong/Hevy s'annule aussi (Réglages › Données), comme un fichier
     const n = addSessions(R.sessions);
+    // v0.10.188 : niveau recalé sans fête (sinon la séance suivante fêtait « Or → Or »)
+    levelKeep();
     PENDING = null; closeSheet(); render();
     toast(tr(pl(n) ? '{n} séances ajoutées à ton historique' : '{n} séance ajoutée à ton historique', { n: nf(n) }) + (kept ? '' : ` · ${tr('pas de place pour une copie : import non annulable')}`));   // v0.10.136
   },

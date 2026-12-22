@@ -5529,6 +5529,23 @@ test('fond animé (v0.10.187) : écouteurs de la fenêtre retirés quand le cont
   if (!/canvas\.addEventListener\('fx-lost', \(\) => ac\.abort\(\), \{ once: true \}\);/.test(fx) || (fx.match(/signal: ac\.signal/g) || []).length < 2) throw new Error('écouteurs empilés');
 });
 
+test('import et récap (v0.10.188) : dates impossibles ou futures écartées, série à 1000 kg écartée, niveau recalé sans fête, tonnage anglais sans NaN', () => {
+  expect([T.parseWhen('2023-02-30 10:00'), T.parseWhen('45 Jan 2023, 10:00'), T.parseWhen('2023-02-28 10:00')?.getDate()], [null, null, 28]);
+  const fut = new Date(Date.now() + 10 * 864e5), iso = `${fut.getFullYear()}-${String(fut.getMonth() + 1).padStart(2, '0')}-${String(fut.getDate()).padStart(2, '0')} 10:00:00`;
+  const csv = 'Date;Workout Name;Duration;Exercise Name;Set Order;Weight;Reps;Distance;Seconds;Notes;Workout Notes;RPE\n'
+    + '2026-03-02 18:00:00;Push;1h;Bench Press (Barbell);1;80;8;0;0;;;\n'
+    + '2026-03-02 18:00:00;Push;1h;Bench Press (Barbell);2;1000;8;0;0;;;\n'
+    + '2026-03-03 18:00:00;Typo;1h;Squat (Barbell);1;1000;5;0;0;;;\n'
+    + `${iso};Futur;1h;Squat (Barbell);1;100;5;0;0;;;\n`;
+  const P = T.readExport(csv);
+  expect(P.rows.length, 3, 'date future écartée');
+  const R = T.toSessions(P, 'kg');
+  expect([R.sessions.length, R.sessions[0].results[0].w, R.sessions[0].results[0].sets], [1, 80, 1]);
+  const im = fs.readFileSync(path.join(root, 'js/importcsv.ts'), 'utf8'), ss = fs.readFileSync(path.join(root, 'js/session.ts'), 'utf8'), rd = fs.readFileSync(path.join(root, 'js/render.ts'), 'utf8');
+  if (!/addSessions\(R\.sessions\);\s*\/\/[^\n]*\n\s*levelKeep\(\);/.test(im)) throw new Error('niveau pas recalé');
+  if (!/data-to="\$\{val\}"/.test(ss) || !/j\.sp \? nf\(v\)/.test(rd)) throw new Error('tonnage NaN en anglais');
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });
