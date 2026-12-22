@@ -4898,6 +4898,23 @@ test('relecture 20 (v0.10.139) : commentaire en cours d\'envoi non supprimable, 
   expect([asked, /pubOn\(\) && myPub\(\)\.pub && isAdult\(\) \? \['a', 'f', 'm', 'p'\]/.test(fl), /\$\{kg\(v\.km\)\} km/.test(fl), /fmtDate\(addDays\(f\.exp, -1\)/.test(lv), /while \(fs > 36 && vw \+ uw > sw - 24\)/.test(sh)], [1, true, false, true, true]);
 });
 
+test('santé hors du compte (v0.10.140) : pause « maladie » et retour de maladie jamais dans les parties synchronisées', () => {
+  const keepP = T.S.settings.rankPauses, keepC = T.S.care;
+  T.S.settings.rankPauses = []; T.S.care = { zones: [], sick: null, after: 0 };
+  T.pauseSet(true, true);
+  const a = [JSON.stringify(T.S.settings.rankPauses).includes('care'), T.S.care.pauseS === T.dk(), T.S.settings.rankPauses.filter((p) => !p.e).length];
+  T.pauseSet(false, true);
+  const b = [T.S.settings.rankPauses.filter((p) => !p.e).length, 'pauseS' in T.S.care];
+  T.S.settings.rankPauses = [{ s: T.addDays(T.dk(), -3) }]; T.S.care = { zones: [], sick: null, after: 0 };   // pause posée à la main
+  T.pauseSet(false, true);
+  const c = T.S.settings.rankPauses.filter((p) => !p.e).length;
+  const h = T.hydrate({ ...T.defaults(), sessions: [{ id: 'r1', date: T.dk(), name: 'A', results: [], recov: true }], settings: { ...T.defaults().settings, rankPauses: [{ s: T.addDays(T.dk(), -2), care: true }, { s: '2026-01-01', e: '2026-01-05', care: true }] } });
+  const d = [h.sessions[0].recov, h.sessions[0].deload, JSON.stringify(h.settings.rankPauses).includes('care'), h.care?.pauseS === T.addDays(T.dk(), -2)];
+  T.S.settings.rankPauses = keepP; T.S.care = keepC;
+  const src = fs.readFileSync(path.join(root, 'js/session.ts'), 'utf8');
+  expect([a, b, c, d, /recov: true/.test(src)], [[false, true, 1], [0, false], 1, [undefined, true, false, true], false]);
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;

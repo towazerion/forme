@@ -1,7 +1,7 @@
 import { nf, tr } from './i18n.ts';
 import { sumPhotoHTML } from './amis.ts';
 import { cardioGroups, cardioSummaryView, cardioView, isCardio, startCardio } from './cardio.ts';
-import { careAdjust, careHint, careNote, recovLeft } from './care.ts';
+import { careAdjust, careHint, careNote, careZones, recovLeft } from './care.ts';
 import { $, MUSCLES, S, U, UI, addDays, barOf, barW, bodySvg, catalogOf, daysBetween, dk, esc, fmtDate, fold, fromKg, groupOf, kg, muscleBadge, nearDumbbells, nearLoads, newExercise, nextTemplate, norm, plateTxt, platesFor, platesHTML, round1, round2, save, stagnation, tplById, uid, variantOf, warmupSets, weekStart } from './core.ts';
 import { cycleGentle } from './cycle.ts';
 import { postMoment } from './feedlife.ts';
@@ -196,7 +196,7 @@ export function startSession(tplId, { soft = false, tpl = null, short = false }:
   const mz = mamaAdjust(S.active.items);
   if (mz.changes.length) { S.active.items = mz.items; S.active.mamaSw = mz.changes; }
   const cz = careAdjust(S.active.items);
-  if (cz.changes.length || cz.items.some((x) => x.cz)) { S.active.items = cz.items; S.active.care = cz.changes; }
+  if (cz.changes.length || cz.items.some((x) => x.cz)) { S.active.items = cz.items; S.active.care = cz.changes; S.active.careZ = careZones().map((z) => z.z); }   // v0.10.140 : zones du début (séance locale seulement)
   // v0.9.96 · un exercice remplacé suit l'allègement de la séance (décharge, retour de maladie, reprise, après l'accouchement)
   const f = deload || recov ? 0.9 : reset ? 0.7 : back ? back.f : 1;
   if (f < 1) for (const it of S.active.items) if (it.orig && lift(it)) {
@@ -606,7 +606,7 @@ export function finishSession(light = false) {
     render(true, 'zoom');
     return;
   }
-  S.sessions.push({ id: a.id, tplId: a.tplId, name: a.name, date: a.date, end: Math.min(Date.now(), a.start + sessionDuration(a) * 1000), duration: sessionDuration(a), results, ...(a.soft ? { soft: true } : {}), ...(a.short ? { short: true } : {}), ...(a.back ? { back: a.back.days } : {}), ...(a.deload ? { deload: true } : {}), ...(a.recov ? { recov: true } : {}) });
+  S.sessions.push({ id: a.id, tplId: a.tplId, name: a.name, date: a.date, end: Math.min(Date.now(), a.start + sessionDuration(a) * 1000), duration: sessionDuration(a), results, ...(a.soft ? { soft: true } : {}), ...(a.short ? { short: true } : {}), ...(a.back ? { back: a.back.days } : {}), ...(a.deload || a.recov ? { deload: true } : {}) });   // v0.10.140 : plus de « recov » (retour de maladie) dans l'historique synchronisé ; même effet que deload
   S.active = null;
   stopTimer();
   keepAwake(false);

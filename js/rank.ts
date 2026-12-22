@@ -111,10 +111,13 @@ export function pauseSet(on: boolean, care = false, today = dk()) {
   if (on) {
     if (open) return true;
     if (pauseLeft(today) <= 0) return false;
-    list.push(care ? { s: today, care: true } : { s: today });
+    list.push({ s: today });
+    // v0.10.140 : « posée pour maladie » est une donnée de santé → dans S.care (jamais synchronisé), plus dans les réglages
+    if (care) S.care = { zones: [], sick: null, after: 0, ...(S.care || {}), pauseS: today };
     return true;
   }
-  if (open && (!care || open.care)) { if (open.s === today) list.splice(list.indexOf(open), 1); else open.e = addDays(today, -1); }
+  if (open && (!care || open.care || S.care?.pauseS === open.s)) { if (open.s === today) list.splice(list.indexOf(open), 1); else open.e = addDays(today, -1); }
+  if (S.care?.pauseS && (!open || !care || open.care || S.care.pauseS === open.s)) { const { pauseS, ...rest } = S.care; S.care = rest; }
   return true;
 }
 /** Une semaine [ws, we] touchée par une pause qui compte. */

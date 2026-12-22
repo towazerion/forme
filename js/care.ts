@@ -118,7 +118,7 @@ const zonesTxt = (zs) => { const n = [...new Set<any>(zs.map((z) => tr(ZONES[z.z
 export function careNote(a) {
   if (!a.care?.length) return '';
   const sw = a.care.filter((c) => c.to), rm = a.care.filter((c) => !c.to);
-  return `<p class="soft-note care-sn">${ic('shield')}<span>${tr('On ménage {z}', { z: zonesTxt(careZones()) })}${sw.length ? `${tr(' :')} ${sw.map((c) => `${esc(tr(c.from))} → <b>${esc(tr(c.to))}</b>`).join(', ')}` : ''}${rm.length ? `${sw.length ? ' ;' : tr(' :')} ${tr(rm.length > 1 ? '{x} retirés pour l\'instant' : '{x} retiré pour l\'instant', { x: rm.map((c) => esc(tr(c.from))).join(', ') })}` : ''}.</span></p>`;
+  return `<p class="soft-note care-sn">${ic('shield')}<span>${(() => { const zs = a.careZ?.length ? a.careZ : careZones(); return zs.length ? tr('On ménage {z}', { z: zonesTxt(zs) }) : tr('Séance adaptée'); })()}${sw.length ? `${tr(' :')} ${sw.map((c) => `${esc(tr(c.from))} → <b>${esc(tr(c.to))}</b>`).join(', ')}` : ''}${rm.length ? `${sw.length ? ' ;' : tr(' :')} ${tr(rm.length > 1 ? '{x} retirés pour l\'instant' : '{x} retiré pour l\'instant', { x: rm.map((c) => esc(tr(c.from))).join(', ') })}` : ''}.</span></p>`;
 }
 /** Repère sous un exercice gardé qui sollicite un peu la zone. */
 export const careHint = (it) => (it.cz?.length && !it.setsDone && !it.outcome ? `<div class="tech-line care-line">${ic('shield')}<span>${tr('Sollicite un peu {z} : une gêne jusqu\'à 3 sur 10 qui ne s\'aggrave pas, ça va. Au-delà, <b>Remplacer</b> (dans Détails).', { z: zonesTxt(it.cz) })}</span></div>` : '');

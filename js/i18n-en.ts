@@ -1798,6 +1798,7 @@ export default {
   'Ton coach de salle, gratuit': 'Your gym coach, free',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  'Séance adaptée': 'Session adapted',
   'Envoi en cours, réessaie dans un instant': 'Still sending, try again in a moment',
   'Ton meilleur rang, avant le niveau de force': 'Your best rank, before the strength level',
   'Nouvelle version installée': 'New version installed',

@@ -345,10 +345,12 @@ export function settleChallenges(today = dk()) {
     if (!k) continue;
     const b = Object.keys(c.peers || {}).length && !c.team && c.t !== 'p' ? chBoard(c, mine) : null;
     c.md = k;
-    medals().push({ id: c.id, n: cleanStr(c.n, 60), t: c.team ? 'e' : c.t, ...(c.t === 'v' ? { v: 1 } : {}), k, d: k === 'or' ? c.done || today : c.e, ...(b ? { r: b.findIndex((x) => x.me) + 1, of: b.length } : {}) });
+    // v0.10.140 : un défi gagné vu tard (onglet Défis ouvert des semaines après) est daté de sa fin, pas d'aujourd'hui, et ne part pas dans le fil
+    const won = c.done || (st.over ? c.e : today); if (k === 'or' && !c.done) c.done = won;
+    medals().push({ id: c.id, n: cleanStr(c.n, 60), t: c.team ? 'e' : c.t, ...(c.t === 'v' ? { v: 1 } : {}), k, d: k === 'or' ? won : c.e, ...(b ? { r: b.findIndex((x) => x.me) + 1, of: b.length } : {}) });
     n++;
     // dans le fil : seulement une victoire récente (pas les anciens défis rattrapés à la mise à jour)
-    if (k === 'or' && cloudUser() && S.settings.share !== false && c.t !== 'v' && (c.done || today) >= addDays(today, -3)) cloudQueue('post_event', { p_kind: 'challenge', p_data: { n: cleanStr(c.n, 60), id: c.id, w: 1, t: c.team ? 'e' : c.t } });
+    if (k === 'or' && cloudUser() && S.settings.share !== false && c.t !== 'v' && won >= addDays(today, -3)) cloudQueue('post_event', { p_kind: 'challenge', p_data: { n: cleanStr(c.n, 60), id: c.id, w: 1, t: c.team ? 'e' : c.t } });
   }
   if (n) save();
   return n;

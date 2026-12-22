@@ -19,7 +19,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.139';
+export const APP_VERSION = '0.10.140';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -733,6 +733,14 @@ export function sanitize(d) {
   out.sessions = (Array.isArray(d.sessions) ? d.sessions : []).filter((s) => obj(s) && day(s.date)).map((s) => (Array.isArray(s.results) ? (s.results.every((r) => obj(r) && (r.log === undefined || (Array.isArray(r.log) && r.log.every(obj)))) ? s : { ...s, results: s.results.filter(obj).map(fine) }) : { ...s, results: [] }));
   out.templates = (Array.isArray(d.templates) ? d.templates : []).filter(obj).map((t) => (typeof t.name === 'string' ? t : { ...t, name: String(t.name ?? '') || 'Séance' })).map((t) => (Array.isArray(t.exercises) ? (t.exercises.every(obj) ? t : { ...t, exercises: t.exercises.filter(obj) }) : { ...t, exercises: [] }));   // v0.10.107 : un exercice abîmé (null, texte) est retiré seul, au lieu de faire rejeter toute la sauvegarde
   out.weights = (Array.isArray(d.weights) ? d.weights : []).filter((w) => obj(w) && day(w.date) && Number.isFinite(+w.kg) && +w.kg > 0).map((w) => (typeof w.kg === 'number' ? w : { ...w, kg: +w.kg }));
+  // v0.10.140 · données de santé sorties des parties synchronisées : séance « retour de maladie » → décharge (même effet),
+  // pause de série « pour maladie » → marque gardée dans care (local seulement)
+  if (out.sessions.some((s) => s.recov)) out.sessions = out.sessions.map((s) => (s.recov ? (({ recov, ...x }) => ({ ...x, deload: true }))(s) : s));
+  if (obj(d.settings) && Array.isArray(d.settings.rankPauses) && d.settings.rankPauses.some((p) => p?.care)) {
+    const open = d.settings.rankPauses.find((p) => p?.care && !p.e);
+    out.settings = { ...d.settings, rankPauses: d.settings.rankPauses.map((p) => (p?.care ? (({ care, ...x }) => x)(p) : p)) };
+    if (open && day(open.s)) out.care = { ...(obj(d.care) ? d.care : {}), pauseS: open.s };
+  }
   if (d.settings != null && !obj(d.settings)) out.settings = {};
   if (obj(out.settings)) {
     const st = { ...out.settings };
