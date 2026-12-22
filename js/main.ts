@@ -590,8 +590,11 @@ export const ACTIONS = {
     // v0.10.1 · lecteur d'écran : ce qui vient de se passer, en une phrase
     srSay(`${tr('Série {i} sur {n} validée', { i: it.setsDone, n: it.sets })}${it.setsDone < it.sets && T.on ? `. ${tr('Repos {t}', { t: restWords(Math.round(it.rest)) })}` : it.setsDone === it.sets ? `. ${tr('{x} terminé', { x: tr(it.name) })}` : ''}`);
     // v0.9.71 : dernière série faite (hors enchaînement) : l'exercice se valide seul ; « Trop facile » ou « Raté » restent possibles en le rouvrant
-    if (it.setsDone === it.sets && !it.outcome && nextIn < 0 && (firstIn < 0 || firstIn === i) && !(adv && it.tech === 'rp')) {
-      setTimeout(() => { if (S.active?.items?.[i] === it && !it.outcome && it.setsDone === it.sets) ACTIONS.outcome({ dataset: { o: 'done', i: String(i) } }); }, 650);
+    // v0.10.145 : en fin d'enchaînement, TOUS les exercices du tour finis se valident (avant : seul le dernier, les autres pouvaient disparaître)
+    if (nextIn < 0 && (firstIn < 0 || firstIn === i)) {
+      const idx = adv && ge > gs ? Array.from({ length: ge - gs + 1 }, (_, k) => gs + k) : [i];
+      idx.forEach((j, n) => { const x = a[j];
+        if (x && x.setsDone === x.sets && !x.outcome && !(adv && x.tech === 'rp')) setTimeout(() => { if (S.active?.items?.[j] === x && !x.outcome && x.setsDone === x.sets) ACTIONS.outcome({ dataset: { o: 'done', i: String(j) } }); }, 650 + n * 30); });
     }
   },
   'x-tech': (el) => { const x = S.templates.flatMap((t) => t.exercises).find((e) => e.id === el.dataset.id); if (!x) return; if (el.dataset.v === 'none') delete x.tech; else x.tech = el.dataset.v; buzz(6); save(); render(); },
@@ -686,6 +689,8 @@ export const ACTIONS = {
   'se-ok': () => {
     const e = UI.setEd, it = S.active.items[e.i];
     it.log[e.k] = { reps: e.reps, w: e.w, ...(e.l != null ? { l: e.l, r: e.r } : {}), ...(e.rir != null ? { rir: e.rir } : {}) };
+    // v0.10.145 : série corrigée après validation → le résultat suit le carnet (avant : « fait » restait et la charge montait)
+    if (it.outcome && it.outcome !== 'skip' && it.log.length >= it.sets) { const r = logOutcome(it); it.outcome = r.o; it.actual = r.o === 'done' ? null : r.actual; if (r.w != null) it.w = r.w; }
     UI.setEd = null; closeSheet(); save(); render();
   },
   outcome: (el) => {
@@ -833,6 +838,7 @@ export const ACTIONS = {
   'x-pick': (el) => {
     if (UI.pickFor === 'session' && S.active) {   // ajout pendant la séance (mode avancé)
       const name = el.dataset.name || (prompt(tr('Nom de l\'exercice')) || '').trim(); if (!name) return;
+      if (S.active.items.some((x) => norm(x.name) === norm(name))) { toast(tr('Déjà dans la séance : ajoute-lui des séries')); return; }   // v0.10.145 : un doublon réécrivait la charge du programme
       S.active.items.push(sessionItem(name)); UI.open = S.active.items.length - 1; UI.lastOpen = null; UI.pickFor = null;
       closeSheet(); save(); render(); toast(tr('{x} ajouté à la séance', { x: tr(name) }));
       setTimeout(() => document.querySelector<HTMLInputElement>('.ex-open')?.scrollIntoView({ behavior: smooth(), block: 'center' }), 60);

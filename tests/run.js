@@ -4974,6 +4974,30 @@ test('barres de mise à jour annoncées aux lecteurs d\'écran (v0.10.144)', () 
   expect((src.match(/el\.className = 'update-bar'; el\.setAttribute\('role', 'status'\); el\.setAttribute\('aria-live', 'polite'\)/g) || []).length, 2);
 });
 
+test('moteur de séance, 2e passe (v0.10.145) : enchaînement fini jamais perdu, série corrigée suivie, pas de doublon', () => {
+  const keepS = T.S.sessions.length, keepT = JSON.stringify(T.S.templates), keepL = JSON.stringify(T.S.library || {});
+  T.startSession(T.S.templates.find((t) => t.exercises?.length >= 2).id);
+  const [A, B] = T.S.active.items;
+  for (const x of [A, B]) { x.w = x.w ?? 20; x.setsDone = x.sets; x.log = Array.from({ length: x.sets }, () => ({ reps: x.reps, w: x.w })); }
+  B.outcome = 'done';   // seul le dernier du tour a été validé (ancien comportement)
+  const nm = A.name;
+  T.finishSession();
+  const last = T.S.sessions[T.S.sessions.length - 1];
+  const kept = last.results.some((r) => r.name === nm && r.outcome === 'done');
+  // série corrigée à 0 rep après validation
+  T.startSession(T.S.templates.find((t) => t.exercises?.length >= 2).id);
+  const it = T.S.active.items[0]; it.w = it.w ?? 20; it.setsDone = it.sets; it.log = Array.from({ length: it.sets }, () => ({ reps: it.reps, w: it.w })); it.outcome = 'done';
+  T.UI.setEd = { i: 0, k: 1, reps: 0, w: it.w };
+  T.ACTIONS['se-ok']();
+  const o2 = it.outcome;
+  T.UI.pickFor = 'session'; const n0 = T.S.active.items.length;
+  T.ACTIONS['x-pick']({ dataset: { name: it.name } });
+  const n1 = T.S.active.items.length;
+  T.S.active = null; T.UI.pickFor = null;
+  T.S.sessions.length = keepS; T.S.templates = JSON.parse(keepT); T.S.library = JSON.parse(keepL);
+  expect([kept, o2, n1 === n0], [true, 'fail', true]);
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;

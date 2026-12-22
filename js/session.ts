@@ -548,6 +548,8 @@ export function finishSession(light = false) {
   const hold = mamaHold(a.date);        // grossesse : plus de charge en plus (js/mama.ts)
   if (a.reset) postOf().reset = true;
   if ((a.recov || a.back) && S.care?.after > 0) S.care.after = a.back ? 0 : S.care.after - 1;   // retour de maladie : une séance allégée de moins ; v0.9.89 : une reprise après coupure la remplace (pas d'allègement en double)
+  // v0.10.145 · filet : un exercice aux séries toutes faites mais pas encore validé (« Valider la séance » touché juste après) compte
+  for (const it of a.items) if (!it.outcome && it.sets > 0 && it.setsDone >= it.sets && it.log?.length) { while (it.log.length < it.sets) it.log.push({ reps: it.reps, w: it.w }); const r = logOutcome(it); it.outcome = r.o; it.actual = r.o === 'done' ? null : r.actual; if (r.w != null) it.w = r.w; }
   const results = a.items.filter((it) => it.outcome).map((it) => {
     // v0.9.47 : hors mode avancé, la progression choisie (linéaire, manuelle) est ignorée mais gardée
     const first = !it.pz && !a.deload && !a.recov && !a.back && !a.reset && !S.sessions.some((x) => x.results?.some((r) => norm(r.name) === norm(it.name) && r.outcome && r.outcome !== 'skip'));   // v0.9.90 : 1re fois de cet exercice
