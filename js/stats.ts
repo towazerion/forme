@@ -268,7 +268,8 @@ export const BADGES = [
 export const badgeDone = (b) => (S.settings.badgesWon || []).includes(b.id) || b.v() >= b.goal;
 export function earnedBadges() {
   const ids = BADGES.filter(badgeDone).map((b) => b.id), won = S.settings.badgesWon || [];
-  if (ids.length > won.length) S.settings.badgesWon = ids;   // enregistré à la prochaine sauvegarde
+  const all = [...new Set([...won, ...ids])];   // v0.10.138 : union (un badge inconnu de cette version, venu d'un autre appareil, n'est plus effacé)
+  if (all.length > won.length) S.settings.badgesWon = all;   // enregistré à la prochaine sauvegarde
   return ids;
 }
 export function badgesCard() {

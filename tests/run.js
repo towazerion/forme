@@ -4873,6 +4873,24 @@ test('mise à jour (v0.10.137) : une partie chargée à la demande introuvable p
   T.showReload();   // sans document réel : ne casse rien
 });
 
+test('âge (v0.10.138) : refaire son programme un an après ne compte pas l\'âge deux fois ; badges gagnés = union', () => {
+  const keep = JSON.stringify(T.S.settings);
+  const ago = T.addDays(T.dk(), -400);
+  T.S.settings.profile = { ...T.defaultProfile(), sex: 'f', age: 30, ageAt: ago, height: 165, builtAt: ago, level: 'mid', equip: 'gym', days: 3 };
+  const a0 = T.profileOf().age;
+  T.applyPlan({ ...T.profileOf() }, null, null, 6, { keepProgram: true });
+  const a1 = T.profileOf().age;
+  T.applyPlan({ ...T.profileOf() }, null, null, 6, { keepProgram: true });
+  const a2 = T.profileOf().age;
+  T.applyPlan({ ...T.profileOf(), age: 40 }, null, null, 6, { keepProgram: true });
+  const a3 = T.profileOf().age, at3 = T.S.settings.profile.ageAt;
+  T.S.settings.badgesWon = ['inconnu-futur'];
+  T.earnedBadges();
+  const kept = T.S.settings.badgesWon.includes('inconnu-futur');
+  T.S.settings = JSON.parse(keep);
+  expect([a0, a1, a2, a3, at3 === T.dk(), kept], [31, 31, 31, 40, true, true]);
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;

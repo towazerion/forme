@@ -479,7 +479,8 @@ export function cardChange(t) {
   if (k === 'photo') {
     const f = t.files?.[0]; if (!f) return;
     const u = URL.createObjectURL(f);
-    loadImg(u).then((img) => { if (!img) { toast(tr('Photo illisible')); return; } CARD.photo = img; cardSheet(); });
+    loadImg(u).then((img) => { URL.revokeObjectURL(u); if (!img) {   // v0.10.138 : l'image décodée reste ; l'adresse temporaire est libérée
+       toast(tr('Photo illisible')); return; } CARD.photo = img; cardSheet(); });
     return;
   }
   makeCard();

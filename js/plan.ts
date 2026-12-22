@@ -514,7 +514,9 @@ export function suggestWeight(name, p = profileOf(), bodyweight = weightStatus()
 export function applyPlan(p, weight, goalKg, months, { keepProgram = false } = {}) {
   const k = dk();
   const prev = S.settings.profile || {};
-  S.settings.profile = { goal: p.goal, sex: p.sex, age: p.age, ageAt: p.age !== ageNow(prev) || !(prev.ageAt || prev.builtAt) ? k : prev.ageAt || prev.builtAt, height: p.height, level: p.level, equip: p.equip, ...(p.bands != null ? { bands: !!p.bands } : {}), ...(p.bulk != null ? { bulk: !!p.bulk } : prev.bulk != null ? { bulk: prev.bulk } : {}), /* v0.10.115 : « prendre du poids quand même » gardé */ days: p.days, minutes: p.minutes, daily: p.daily || 'sit',
+  // v0.10.138 : p.age est déjà vieilli (profileOf) ; s'il n'a pas changé, on garde l'âge donné ET sa date, sinon l'âge comptait deux fois
+  const ref = prev.ageAt || prev.builtAt, same = !!ref && p.age === ageNow(prev);
+  S.settings.profile = { goal: p.goal, sex: p.sex, age: same ? prev.age : p.age, ageAt: same ? ref : k, height: p.height, level: p.level, equip: p.equip, ...(p.bands != null ? { bands: !!p.bands } : {}), ...(p.bulk != null ? { bulk: !!p.bulk } : prev.bulk != null ? { bulk: prev.bulk } : {}), /* v0.10.115 : « prendre du poids quand même » gardé */ days: p.days, minutes: p.minutes, daily: p.daily || 'sit',
     cardio: p.cardio || 'none', cardioAct: p.cardioAct || 'walk', cardioLv: p.cardioLv ?? 0, cardioDays: p.cardioDays || 1, builtAt: k,
     // date du dernier changement de niveau (le passage automatique attend 8 semaines après)
     levelSince: S.settings.profile?.level && S.settings.profile.level !== p.level ? k : S.settings.profile?.levelSince };

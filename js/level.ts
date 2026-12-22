@@ -232,7 +232,8 @@ export function keepOldRank() {
 export function oldRankBadge() {
   const t = +(S.settings.oldRank ?? -1);
   if (t < 0 || BADGES.some((b) => b.id === 'rk')) return;
-  BADGES.push({ id: 'rk', ic: 'shield', name: `Rang ${RANK_TIERS[t].name}`, desc: 'Ton meilleur rang, avant le niveau de force', v: () => 1, goal: 1 });
+  // v0.10.138 : nom calculé à la lecture, donc traduit (avant : « Rang Or » même en anglais)
+  BADGES.push({ id: 'rk', ic: 'shield', get name() { return tr('Ancien rang : {r}', { r: tr(RANK_TIERS[t].name) }); }, desc: 'Ton meilleur rang, avant le niveau de force', v: () => 1, goal: 1 });
 }
 
 /* ---------- Écrans ---------- */
