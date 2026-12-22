@@ -1889,7 +1889,9 @@ button.ob-tpl { width: 100%; min-height: 0; background: none; box-shadow: none; 
 .act-kcal small { margin-left: 3px; font-size: 0.75rem; font-weight: 600; color: var(--muted); }
 html.dark .act-strip > .ic, html.dark .act-add, html.dark .act-kcal, html.dark .ring .ring-act { color: #30d158; }
 .act-sheet { padding-top: 8px; }
-.act-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+/* v0.10.177 : trois colonnes à taille normale, deux en grand texte (les noms d'activités sortaient de la feuille) */
+.act-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(5em, 30%), 1fr)); gap: 6px; }
+.act-grid .act-sport { min-width: 0; overflow-wrap: break-word; }
 .act-sport { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-height: 66px; padding: 8px 4px; border-radius: 16px;
   background: var(--fill); box-shadow: none; color: var(--text); font-size: 0.7188rem; font-weight: 650; line-height: 1.15; text-align: center; }
 .act-sport .ic { width: 20px; height: 20px; margin: 0; color: var(--muted); }
@@ -1944,6 +1946,9 @@ html.dark .act-strip > .ic, html.dark .act-add, html.dark .act-kcal, html.dark .
 .plan-why { font-size: 0.8125rem; }
 .plan-lab { margin: 16px 0 6px; font-size: 0.75rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
 .daily-seg button { min-height: 40px; }
+/* v0.10.177 : en grand texte, « Tranquille » sortait de sa case : marges réduites (plus spécifique que la règle des petits écrans) et colonnes au moins aussi larges que leur mot (égales à taille normale) */
+.portion-mode.daily-seg button { padding-left: 3px; padding-right: 3px; }
+.portion-mode.daily-seg { grid-template-columns: repeat(3, minmax(min-content, 1fr)); }
 
 .social-card { padding: 6px 16px 14px; }
 .soc-h { display: flex; align-items: center; gap: 10px; padding: 10px 0 4px; }

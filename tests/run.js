@@ -5428,6 +5428,12 @@ test('grand texte (v0.10.176) : onglets plafonnés à la largeur de l\'écran, b
   if (!/\.cy-top \.grow \{ min-width: 0; overflow-wrap: break-word; \}/.test(css) || !/\.metric small \{ display: inline-block;/.test(css)) throw new Error('mots longs et unités en grand texte');
 });
 
+test('grand texte (v0.10.177) : activités sur deux colonnes au plus trois, intensité à colonnes au moins aussi larges que leur mot', () => {
+  const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8');
+  if (!/\.act-grid \{ display: grid; grid-template-columns: repeat\(auto-fill, minmax\(max\(5em, 30%\), 1fr\)\);/.test(css)) throw new Error('grille des activités');
+  if (!/\.portion-mode\.daily-seg \{ grid-template-columns: repeat\(3, minmax\(min-content, 1fr\)\); \}/.test(css)) throw new Error('intensité');
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;
