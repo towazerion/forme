@@ -4724,6 +4724,50 @@ test('robustesse (v0.10.131) : 300 programmes modifiés au hasard (séances, exe
   expect([[...fails].slice(0, 8), [...bad].slice(0, 6)], [[], []]);
 });
 
+test('simulation (v0.10.132) : 15 mois d\'utilisation jour après jour (changements d\'heure, nouvel an, 29 février) : séances, repas, pesées, écrans sans plantage', () => {
+  let seed = +process.env.FUZZ_SEED || 1515; const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+  const RD = Date, keep = T.S, fails = new Set(), bad = new Set();
+  let now = new RD(2027, 9, 20, 18, 30).getTime();   // octobre 2027 → janvier 2029 : 2 passages à l'heure d'hiver, 1 à l'heure d'été, 29 février 2028
+  class FD extends RD { constructor(...a) { if (a.length) super(...a); else super(now); } static now() { return now; } }
+  globalThis.Date = FD;
+  try {
+    T.S = T.defaults(); T.S.onboarded = true;
+    T.applyPlan(prof({ goal: 'muscle', days: 3 }), 80, null, 6);
+    let kg = 80, sess = 0;
+    for (let d = 0, D = +process.env.FUZZ_N || 460; d < D; d++) {
+      now += 86400e3 + Math.floor((rnd() - 0.5) * 4 * 3600e3);
+      const day = T.dk(); let where = day + ' début';
+      try {
+        if (rnd() < 0.45) {
+          where = day + ' séance';
+          const tp = T.S.templates.filter((t) => !t.cardio && t.exercises?.length)[Math.floor(rnd() * 3)] || T.S.templates[0];
+          T.startSession(tp.id);
+          if (T.S.active.kind === 'cardio') { T.S.active.run = { t0: now - 1800e3, paused: 0, pause: null, skip: 0 }; T.cdStop(false); T.S.active.feel = 'ok'; T.finishCardio(); }
+          else {
+            for (let i = 0; i < T.S.active.items.length; i++) { const it = T.S.active.items[i]; if (it.w == null && !it.bw) it.w = 20; for (let k = 0; k < it.sets; k++) T.ACTIONS['set-done']({ dataset: { i: String(i) } }); T.ACTIONS.outcome({ dataset: { i: String(i), o: rnd() < 0.15 ? 'fail' : 'done' } }); if (T.UI.step) T.UI.step = null; }
+            now += 3000e3; T.ACTIONS.finish(); T.ACTIONS['sheet-ok']?.({ dataset: {} });
+          }
+          if (!T.S.active) sess++;   // tout « raté » : l'app demande les reps, rien n'est validé, elle refuse de finir (normal)
+          T.S.active = null; T.UI.summary = null; T.UI.step = null;
+        }
+        if (rnd() < 0.6) { where = day + ' repas'; T.addMeals([{ name: 'Riz', kcal: 130, p: 3, q: 1 + Math.floor(rnd() * 3), slot: 'Déjeuner' }, { name: 'Poulet', kcal: 165, p: 31, q: 1 }]); }
+        if (rnd() < 0.3) { where = day + ' pesée'; kg += (rnd() - 0.45) * 0.4; T.S.weights = T.S.weights.filter((w) => w.date !== day).concat({ date: day, kg: Math.round(kg * 10) / 10 }); }
+        T.save();
+        if (d % 7 === 0 || rnd() < 0.1) {
+          where = day + ' écrans';
+          for (const v of ['home', 'food', 'friends', 'settings']) T.VIEWS[v]();
+          for (const pt of ['activity', 'strength', 'body']) { T.UI.pTab = pt; T.VIEWS.progress(); }
+          const st = T.streak?.(); if (st && !(Number.isFinite(st.n) && st.n >= 0)) bad.add('série ' + JSON.stringify(st));
+        }
+      } catch (e) { fails.add(`${where} · ${String(e.message).slice(0, 70)}${process.env.FUZZ_N ? ' @ ' + String(e.stack).split('\n')[1].trim().replace(/.*\/js\//, '') : ''}`); T.S.active = null; }
+    }
+    const dates = T.S.sessions.map((x) => x.date);
+    if (dates.some((x, i) => i && x < dates[i - 1])) bad.add('séances dans le désordre');
+    if (T.S.sessions.length !== sess) bad.add(`séances ${T.S.sessions.length}/${sess}`);
+  } finally { globalThis.Date = RD; T.UI.pTab = undefined; T.S = keep; }
+  expect([[...fails].slice(0, 8), [...bad].slice(0, 6)], [[], []]);
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;
