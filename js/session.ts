@@ -369,8 +369,9 @@ export const roundTo = (v, inc) => round2(Math.round(v / inc) * inc);
 export const repsOf = (r) => (r.outcome === 'fail' || r.outcome === 'easy' ? (r.actual ?? r.reps) : r.reps);
 export const e1rm = (r) => {
   if (!r || !r.outcome || r.outcome === 'skip') return null;
-  if (r.log?.length) { const best = Math.max(...r.log.map((l) => (l.w > 0 ? l.w * (1 + l.reps / 30) : 0))); return best ? round1(best) : null; }   // la meilleure série notée
-  return r.w > 0 ? round1(r.w * (1 + repsOf(r) / 30)) : null;
+  // v0.10.171 : 0 rep (série ratée) n'est pas une force max
+  if (r.log?.length) { const best = Math.max(...r.log.map((l) => (l.w > 0 && l.reps > 0 ? l.w * (1 + l.reps / 30) : 0))); return best ? round1(best) : null; }   // la meilleure série notée
+  return r.w > 0 && repsOf(r) > 0 ? round1(r.w * (1 + repsOf(r) / 30)) : null;
 };
 export function bestE1rm(name, sessions = S.sessions) {
   let best = null;

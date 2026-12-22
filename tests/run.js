@@ -5357,6 +5357,25 @@ test('navigation (v0.10.170) : balayage qui pose la garde Retour, Entrée du ste
   } finally { C.periods = keep; }
 });
 
+test('rang et défis (v0.10.171) : 0 rep n\'est pas un 1RM, pause refermée par une séance le jour même, lien piégé refusé, objectif changé avec seulement des sports', () => {
+  expect([T.e1rm({ outcome: 'fail', w: 100, reps: 5, actual: 0 }), T.e1rm({ outcome: 'fail', w: 100, reps: 5, log: [{ w: 100, reps: 0 }] }), T.e1rm({ outcome: 'done', w: 100, reps: 5 }) > 100], [null, null, true]);
+  const arr = [1, 'abc123', 's', 12, '2026-02-01', '2026-02-28', '12 séances', '', 'pid001', 'Léa', 4];
+  const bad = (i, v) => { const a = [...arr]; a[i] = v; return T.parseChallenge(a); };
+  expect([bad(4, '2026-02-31'), bad(2, 'constructor'), bad(2, '__proto__'), bad(4, '9999-01-01') && bad(5, '9999-03-01')], [null, null, null, null]);
+  expect(T.parseChallenge(arr) != null, true, 'un lien sain passe');
+  const keep = JSON.parse(JSON.stringify({ p: T.S.settings.rankPauses, s: T.S.sessions, a: T.S.activities, pw: T.S.settings.perWeek, log: T.S.settings.perWeekLog }));
+  try {
+    T.S.sessions = [{ id: 'x1', date: day(20), name: 'A', results: [], end: Date.now() - 20 * 864e5 }];
+    T.S.settings.rankPauses = []; T.pauseSet(true);
+    expect(T.pauseOn(), true);
+    T.S.sessions = [...T.S.sessions, { id: 'x2', date: T.dk(), name: 'B', results: [], end: Date.now() + 1000 }];
+    expect(T.pauseOn(), false, 'séance le soir du jour de la pause : pause refermée');
+    T.S.sessions = []; T.S.activities = { [day(20)]: [{ id: 'a', sport: 'run', min: 30 }] }; T.S.settings.perWeek = 2; T.S.settings.perWeekLog = [];
+    T.setPerWeek(4);
+    expect([T.S.settings.perWeekLog.length, T.S.settings.perWeekLog[0]?.n], [1, 2], 'le passé fait de sports garde son objectif');
+  } finally { T.S.settings.rankPauses = keep.p; T.S.sessions = keep.s; T.S.activities = keep.a; T.S.settings.perWeek = keep.pw; T.S.settings.perWeekLog = keep.log; }
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;

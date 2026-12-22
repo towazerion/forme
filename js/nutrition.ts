@@ -325,7 +325,8 @@ export function saveActivity() {
   const st = streak(), counted = weekLog(k).some((w) => (w.acts || []).includes(k));
   if (A.home && counted) toast(tr('{x} : séance {a}/{b} de la semaine', { x: tr(rec.name), a: st.week, b: st.goal }));
   else toast(tr('{x} : objectif du jour {k} kcal', { x: tr(rec.name), k: nf(kcalGoalOf(k)) }));
-  if (counted) { setTimeout(() => streakAfter(before.n), 2600); checkChallenges(); }   // laisse le temps de lire le premier message
+  if (counted) setTimeout(() => streakAfter(before.n), 2600);   // laisse le temps de lire le premier message
+  checkChallenges();   // v0.10.171 : un défi cardio atteint par un sport qui ne compte pas comme séance est fêté aussi   // laisse le temps de lire le premier message
 }
 /** Sport en plus du programme : une bande discrète sous les repas, « Ajouter un repas » reste le seul gros bouton. */
 export function activitiesBlock(day) {

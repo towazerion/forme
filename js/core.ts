@@ -19,7 +19,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.170';
+export const APP_VERSION = '0.10.171';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -598,7 +598,8 @@ export function setPerWeek(n) {
   const old = +S.settings.perWeek || 3, nv = Math.min(7, Math.max(1, Math.round(+n) || 1));
   if (old === nv) return;
   const until = addDays(weekStart(dk()), -1), log = S.settings.perWeekLog || (S.settings.perWeekLog = []);
-  if (S.sessions.some((s) => s.date <= until) && !(log.length && log[log.length - 1].until >= until)) log.push({ until, n: old });
+  // v0.10.171 : les sports notés comptent aussi comme passé (sinon l'objectif changé rejugeait les semaines d'avant)
+  if ((S.sessions.some((s) => s.date <= until) || Object.keys(S.activities || {}).some((d) => d <= until && (S.activities[d] || []).length)) && !(log.length && log[log.length - 1].until >= until)) log.push({ until, n: old });
   S.settings.perWeek = nv;
 }
 /** v0.9.88 · change l'objectif de calories sans rejuger le passé : les jours d'avant gardent l'objectif d'alors

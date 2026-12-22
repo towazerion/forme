@@ -104,7 +104,8 @@ function bestOf(r, bw) {
   const sets = r.log?.length ? r.log.map((l) => ({ w: +l.w || 0, n: +l.reps || 0 })) : [{ w: +r.w || 0, n: +reps || 0 }];
   if (bw) { const n = Math.max(0, ...sets.map((x) => x.n)); return n ? { v: n, w: 0, n } : null; }
   let best = null;
-  for (const x of sets) if (x.w > 0) { const v = e1(toKg(x.w), x.n); if (!best || v > best.v) best = { v, w: x.w, n: x.n }; }
+  // v0.10.171 : une série ratée à 0 rep n'est pas un 1RM
+  for (const x of sets) if (x.w > 0 && x.n > 0) { const v = e1(toKg(x.w), x.n); if (!best || v > best.v) best = { v, w: x.w, n: x.n }; }
   return best;   // v : force max estimée (kg) ; w × n : la série elle-même (unité de l'utilisateur)
 }
 

@@ -1,4 +1,4 @@
-import { LOC, getLang, pl, tr } from './i18n.ts';
+import { LOC, getLang, own, pl, tr } from './i18n.ts';
 import { WHO_MIN } from './consts.ts';
 import { avatar } from './amis.ts';
 import { openCard } from './cardsLazy.ts';
@@ -80,7 +80,8 @@ const nn = (v, max = 100000) => Math.max(0, Math.min(max, Math.round(+v || 0)));
 export const feedNums = (d) => ({ min: nn(d?.min, 1440), sets: nn(d?.sets, 500), rec: nn(d?.rec, 100), km: Math.max(0, Math.min(1000, Math.round((+d?.km || 0) * 100) / 100)) });
 export const cleanStr = (s, max) => String(s ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, max);
 export const cleanNum = (v, min, max) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : null);
-export const isDay = (k) => typeof k === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(k) && !Number.isNaN(fromKey(k).getTime());
+// v0.10.171 : une date impossible (31 février, venue d'un lien) est refusée au lieu de glisser au 3 mars
+export const isDay = (k) => typeof k === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(k) && !Number.isNaN(fromKey(k).getTime()) && dk(fromKey(k)) === k;
 export const isId = (s) => typeof s === 'string' && /^[a-z0-9]{4,20}$/.test(s);
 
 /** Données sociales : identifiant anonyme de ce téléphone, défis, amis (leurs résumés). */
@@ -155,7 +156,8 @@ export const challengeLink = (c) => packLink('d', [1, c.id, c.t, c.g, c.s, c.e, 
 export function parseChallenge(d) {
   const [, id, t, g, s, e, n, x, pid, name, v] = d;
   const c = { id, t, g: cleanNum(g, 0.5, 100000), s, e, n: cleanStr(n, 60), x: exName(cleanStr(x, 60)) };
-  if (!isId(id) || !CH_TYPES[t] || t === 'p' || c.g == null || !isDay(s) || !isDay(e) || e < s || daysBetween(s, e) > 400 || !c.n || (t === 'l' && !c.x)) return null;
+  // v0.10.171 : type hérité (« constructor ») et début dans plus d'un an refusés
+  if (!isId(id) || !own(CH_TYPES, t) || t === 'p' || s > addDays(dk(), 400) || c.g == null || !isDay(s) || !isDay(e) || e < s || daysBetween(s, e) > 400 || !c.n || (t === 'l' && !c.x)) return null;
   const peer = isId(pid) ? { pid, n: cleanStr(name, 20) || 'Un ami', v: cleanNum(v, 0, 100000) ?? 0 } : null;
   return { c, peer };
 }
@@ -338,7 +340,8 @@ export function settleChallenges(today = dk()) {
     if (c.online && (c.t === 'p' || Object.keys(c.peers || {}).length) && today <= c.e) { const st0 = challengeState(c, today); if (c.t === 'p' || !st0.won) continue; }
     if (c.online && (c.t === 'p' || Object.keys(c.peers || {}).length) && today > c.e) {
       const at = cloudState().cache?.at || 0;
-      if (today < addDays(c.e, 2) || at < new Date(addDays(c.e, 2) + 'T00:00').getTime()) continue;
+      // v0.10.171 : déconnecté (cache vidé) : on n'attend plus le serveur, le défi se règle avec ce qu'on a
+      if (today < addDays(c.e, 2) || (cloudUser() && at < new Date(addDays(c.e, 2) + 'T00:00').getTime())) continue;
     }
     const st = challengeState(c, today), mine = challengeValue(c);
     const k = st.won && (c.t !== 'p' || st.over) ? 'or' : st.over && mine > 0 ? 'fini' : '';

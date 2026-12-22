@@ -51,7 +51,7 @@ export function seasonList(upto = dk()) {
 }
 
 /* ---------- Pauses ---------- */
-export const rankPauses = (): { s: string, e?: string, care?: boolean }[] => (Array.isArray(S.settings.rankPauses) ? S.settings.rankPauses : []);
+export const rankPauses = (): { s: string, e?: string, care?: boolean, t?: number }[] => (Array.isArray(S.settings.rankPauses) ? S.settings.rankPauses : []);
 /* v0.9.57 : la pause a des limites. Elle s'arrête à la première séance qui suit, et toutes les pauses
    ensemble ne dépassent pas 4 semaines sur 12 mois (une maladie déclarée compte dedans). Plus de pause
    automatique pendant une grossesse ou après la naissance : la série suit les mêmes règles que pour tous,
@@ -67,7 +67,8 @@ function pauseUsed(list: PauseEff[], from: string) {
 let effMemo = { k: '', v: [] as PauseEff[] };
 /** Les pauses telles qu'elles comptent : coupées à la première séance qui suit et au plafond de 4 semaines sur 12 mois. */
 export function pausesEff(today = dk()): PauseEff[] {
-  const raw = rankPauses(), key = `${today}|${S.sessions.length}|${JSON.stringify(raw)}`;
+  // v0.10.171 : les dates des séances dans la clé (une séance remplacée par une autre, à nombre égal, après une synchro)
+  const raw = rankPauses(), key = `${today}|${S.sessions.map((x) => x.date).join()}|${JSON.stringify(raw)}`;
   if (effMemo.k === key) return effMemo.v;
   const days = [...new Set<string>(S.sessions.map((x) => x.date))].sort(), out: PauseEff[] = [];
   for (const p of [...raw].sort((a, b) => a.s.localeCompare(b.s))) {
@@ -80,6 +81,8 @@ export function pausesEff(today = dk()): PauseEff[] {
     const cap = addDays(ws, wl * 7 - 1);
     let e = p.e && p.e < today ? p.e : today;
     const next = days.find((d) => d > p.s);
+    // v0.10.171 : séance faite le jour même, après la pause posée : elle la referme aussi
+    if (p.t && S.sessions.some((x) => x.date === p.s && +x.end > p.t)) continue;
     if (next && addDays(next, -1) < e) e = addDays(next, -1);
     if (cap < e) e = cap;
     if (e >= p.s) out.push({ s: p.s, e, on: !p.e && e === today, cap });
@@ -111,7 +114,7 @@ export function pauseSet(on: boolean, care = false, today = dk()) {
   if (on) {
     if (open) return true;
     if (pauseLeft(today) <= 0) return false;
-    list.push({ s: today });
+    list.push({ s: today, t: Date.now() });
     // v0.10.140 : « posée pour maladie » est une donnée de santé → dans S.care (jamais synchronisé), plus dans les réglages
     if (care) S.care = { zones: [], sick: null, after: 0, ...(S.care || {}), pauseS: today };
     return true;
