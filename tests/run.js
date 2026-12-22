@@ -4961,6 +4961,14 @@ test('sauvegarde fabriquée (v0.10.143) : nombres, identifiants et valeurs de li
     [true, false, 3, 8, 90, undefined, undefined, undefined, 60, 3, undefined, undefined, [20, 10]]);
 });
 
+test('nettoyage au chargement (v0.10.143) : 3 000 séances complètes en moins de 400 ms', () => {
+  const t0 = T.S.templates.find((t) => t.exercises?.length);
+  const big = { ...JSON.parse(JSON.stringify(T.S)), sessions: Array.from({ length: 3000 }, (_, i) => ({ id: 'b' + i, tplId: t0.id, name: t0.name, date: T.addDays(T.dk(), -i), duration: 3000, results: t0.exercises.map((x) => ({ name: x.name, sets: 4, reps: 10, w: 50, outcome: 'done', actual: 10, log: [1, 2, 3, 4].map(() => ({ reps: 10, w: 50 })) })) })) };
+  const a = Date.now(); const o = T.sanitize(big); const ms = Date.now() - a;
+  if (process.env.PERF) console.log('sanitize 3000 séances :', ms, 'ms');
+  expect([o.sessions.length, ms < 400], [3000, true]);
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;
