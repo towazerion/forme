@@ -4773,7 +4773,7 @@ for (const [VAR, lbl] of [['fr', ''], ['en', ' — en anglais, en livres, cycle 
 });
 
 test('anglais (v0.10.133) : les fenêtres du bas (fiche exercice, muscle, mesures, cycle, matériel, repas, activité, réglages…) ne gardent pas de français', () => {
-  const keep = T.S, out = new Map();
+  const keep = T.S, out = new Map(), ui0 = { ...T.UI };
   T.S = T.defaults(); T.S.onboarded = true;
   T.applyPlan(prof({ goal: 'muscle', days: 3, sex: 'f' }), 70, null, 6);
   T.S.cycle = { on: true, mode: 'normal', periods: [{ start: T.addDays(T.dk(), -10), len: 5 }], log: {}, len: 28, plen: 5 };
@@ -4788,7 +4788,13 @@ test('anglais (v0.10.133) : les fenêtres du bas (fiche exercice, muscle, mesure
     ['règles', () => T.openPeriod()], ['matériel', () => T.openGear()], ['collations', () => T.openSnacks()], ['comprendre', () => T.openLearn()], ['activité', () => T.openActivity()],
     ['ressenti', () => T.openFeel(T.S.templates[0].id)], ['pépin', () => T.openCare()], ['note', () => T.openMemo('Presse à cuisses')], ['choix exercice', () => T.openExPicker()],
     ['repas', () => T.openMealSheet()], ['repas perso', () => T.openCustomMeal()], ['exercice perso', () => T.openCustomEx()], ['nouveau défi', () => T.openNewChallenge()],
-    ['rappels', () => T.openNotifs()], ['profil', () => T.openProfileEdit()], ['santé', () => T.openHealthAsk()], ['périnée', () => T.openPelvic()]];
+    ['rappels', () => T.openNotifs()], ['profil', () => T.openProfileEdit()], ['santé', () => T.openHealthAsk()], ['périnée', () => T.openPelvic()],
+    ['bilan du jour', () => T.openCheckin()], ['connexion', () => T.openSignIn()], ['déconnexion', () => T.openSignOut()], ['coller un lien', () => T.openLinkPaste()],
+    ['inviter', () => T.openInvite()], ['autre téléphone', () => T.openOtherPhone()], ['moment repas', () => T.openSlot('Déjeuner')],
+    ['grossesse : comprendre', () => { T.S.cycle = { ...T.S.cycle, mode: 'preg', preg: { due: T.addDays(T.dk(), 150), ok: true } }; T.openMamaLearn(); }], ['grossesse', () => T.openMama()],
+    ['grossesse : date', () => T.openMamaDate()], ['grossesse : signes', () => T.openSigns()],
+    ['défi', () => { T.S.social.challenges = [{ id: 'abcd1234', t: 's', g: 12, s: T.addDays(T.dk(), -3), e: T.addDays(T.dk(), 20), n: '12 séances en 24 jours', x: '' }]; T.openChallenge('abcd1234'); }],
+    ['ami', () => { T.S.social.friends = [{ id: 'f1', pid: 'zz99zz99', n: 'Léa', name: 'Léa', lv: 2, total: 40, m28: 6, ws: [2, 3, 1, 0], rec: 5, bd: [], at: T.dk() }]; T.openFriend('f1'); }]];
   const fails = [];
   try {
     for (const [k, fn] of calls) {
@@ -4796,9 +4802,9 @@ test('anglais (v0.10.133) : les fenêtres du bas (fiche exercice, muscle, mesure
       try { fn(); } catch (e) { fails.push(`${k} : ${String(e.message).slice(0, 60)}`); continue; }
       const txt = sheet().replace(/<(script|style)[\s\S]*?<\/\1>/g, '').replace(/<[^>]+>/g, '\n');
       for (const line of txt.split('\n').map((x) => x.trim()).filter((x) => x.length > 2))
-        if (/[éèàùêçâôû]|\b(de|la|le|les|des|une|et|ton|ta|tes|séance|semaine|jours?|avec|pour|sur|tu|ce|cette|ou)\b/.test(line.replace(/\bet al\./g, ''))) out.set(line.slice(0, 90), k);
+        if (/[éèàùêçâôû]|\b(de|la|le|les|des|une|et|ton|ta|tes|séance|semaine|jours?|avec|pour|sur|tu|ce|cette|ou)\b/.test(line.replace(/\bet al\.|Santé publique France/g, ''))) out.set(line.slice(0, 90), k);
     }
-  } finally { globalThis.document = oldDoc; T.S.settings.lang = 'fr'; T.setLang('fr'); T.S = keep; }
+  } finally { globalThis.document = oldDoc; T.S.settings.lang = 'fr'; T.setLang('fr'); T.S = keep; for (const k of Object.keys(T.UI)) if (!(k in ui0)) delete T.UI[k]; Object.assign(T.UI, ui0); }
   if (process.env.EN_LIST) for (const [l, k] of out) console.log('   FR', k, '·', l);
   expect([fails, [...out.keys()].slice(0, 12)], [[], []]);
 });
