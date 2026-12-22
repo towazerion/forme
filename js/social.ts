@@ -620,7 +620,7 @@ export async function incomingFromUrl() {
   let h = '';
   try { h = location.hash || ''; } catch (e) { return; }
   if (!/^#[dpfctz]=/.test(h)) return;   // t = séance partagée (v0.10.86), z = lien compressé d'un QR code (v0.10.102)
-  try { history.replaceState(null, '', appUrl()); } catch (e) { /* ignoré */ }
+  try { history.replaceState(history.state, '', appUrl()); } catch (e) { /* ignoré */ }   // v0.10.170 : la garde du bouton Retour reste
   if (h.startsWith('#z=')) { h = await expandLink(h); if (!h) { toast(tr('Lien non reconnu')); return; } }
   if (!S.onboarded) { UI.pendingLink = h; return; }   // d'abord la présentation ; le lien est repris juste après
   handleIncoming(h, true);

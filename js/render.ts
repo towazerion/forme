@@ -321,7 +321,7 @@ if (typeof document !== 'undefined' && document.addEventListener) {
     const fast = Math.abs(dx) / Math.max(1, performance.now() - SW.t0) > 0.35;
     if (Math.abs(dx) < (fast ? 50 : 90) || Math.abs(dx) < Math.abs(dy) * 1.5) return;   // geste trop court ou plutôt vertical
     const to = TAB_ORDER[TAB_ORDER.indexOf(UI.tab) + (dx < 0 ? 1 : -1)];
-    if (to) { releasePress(true); buzz(6); go(to); }
+    if (to) { releasePress(true); buzz(6); go(to); globalThis.dispatchEvent?.(new Event('forme:nav')); }
   }, { passive: true });
   document.addEventListener('touchcancel', () => { SW.ok = false; }, { passive: true });
 }

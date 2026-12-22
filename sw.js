@@ -14,7 +14,9 @@ self.addEventListener('install', (e) => {
   // cache: 'reload' : on prend les fichiers frais sur le serveur, pas une vieille copie du navigateur.
   // v0.9.72 : la page d'accueil doit être là ; un autre fichier manquant ne bloque plus l'installation (il viendra du réseau)
   const get = (c, f) => c.add(new Request(f, { cache: 'reload' }));
-  e.waitUntil(caches.open(CACHE).then((c) => get(c, './').then(() => Promise.all(FILES.filter((f) => f !== './').map((f) => get(c, f).catch(() => null))))));
+  // v0.10.170 : le JS et le CSS de l'app aussi (sans eux, la nouvelle version ne démarrait pas : écran blanc) ; images et données restent facultatives
+  const must = (f) => /\.(js|css)$/.test(f);
+  e.waitUntil(caches.open(CACHE).then((c) => get(c, './').then(() => Promise.all(FILES.filter((f) => f !== './').map((f) => (must(f) ? get(c, f) : get(c, f).catch(() => null)))))));
 });
 
 // La page demande d'appliquer la nouvelle version (bouton « Mettre à jour »).
@@ -29,7 +31,8 @@ self.addEventListener('activate', (e) => {
 // Toucher la notification de fin de repos ramène sur l'app.
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
-  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => (list[0] ? list[0].focus() : self.clients.openWindow('./'))));
+  // v0.10.170 : une fenêtre de CETTE app (pas une autre page du même site)
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => { const mine = list.find((c) => c.url.startsWith(self.registration.scope)); return mine ? mine.focus() : self.clients.openWindow('./'); }));
 });
 
 self.addEventListener('fetch', (e) => {

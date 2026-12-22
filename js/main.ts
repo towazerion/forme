@@ -222,7 +222,7 @@ export function shortcutFromUrl() {
   let to = '';
   try { to = new URLSearchParams(location.search).get('go') || ''; } catch (e) { return; }
   if (!to) return;
-  try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) { /* ignoré */ }
+  try { history.replaceState(history.state, '', location.pathname + location.hash); } catch (e) { /* ignoré */ }   // v0.10.170 : la garde du bouton Retour reste
   if (!S.onboarded) return;
   if (to === 'session') { if (S.active) return render(); const t = nextTemplate(); if (t) startSession(t.id); }
   else if (to === 'meal') { go('food'); ACTIONS['meal-add']({ dataset: {} }); }
@@ -1318,6 +1318,7 @@ export function boot() {
   });
   document.addEventListener('click', () => setTimeout(syncBack, 0));
   addEventListener('forme:sheet', () => setTimeout(syncBack, 0));
+  addEventListener('forme:nav', () => setTimeout(syncBack, 0));   // v0.10.170 : onglet changé par un balayage (pas de clic)
   addEventListener('forme:fx', () => { if (canRerender()) render(); });   // v0.9.95 : fond coupé car trop lent : on redessine sans la 3D
   window.addEventListener('popstate', () => {
     if (NAV.skip) { NAV.skip--; return; }
@@ -1326,7 +1327,8 @@ export function boot() {
   });
   document.addEventListener('focusin', (e: Ev) => { if (e.target.id === 'step-val') e.target.select(); });   // taper remplace la valeur
   document.addEventListener('keydown', (e: Ev) => {
-    if (e.key === 'Enter' && e.target.id === 'step-val') { e.preventDefault(); (ACTIONS['sheet-ok'] as () => void)(); return; }
+    // v0.10.170 : Entrée répétée pendant la fermeture de la feuille ne valide pas deux fois (deux défis, deux séries)
+    if (e.key === 'Enter' && e.target.id === 'step-val') { e.preventDefault(); if ($('#sheet')?.classList.contains('closing') || $('#sheet')?.hidden) return; (ACTIONS['sheet-ok'] as () => void)(); return; }
     // v0.10.83 · Entrée (touche « OK » du clavier du téléphone) valide les champs à un seul bouton, et ferme le clavier dans les recherches
     if (e.key === 'Enter' && e.target.tagName === 'INPUT') {
       const go = ENTER_GO[e.target.id];

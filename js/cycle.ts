@@ -600,6 +600,14 @@ export function periodsUndo() {
   const before = JSON.parse(JSON.stringify(cyc().periods));
   return () => { cyc().periods = before; save(); render(); toast(tr('Annulé')); };
 }
+/** v0.10.170 · « Annuler » de « Fin des règles » : seule la fin posée est retirée (des règles passées ajoutées ou une synchro pendant le message restent). */
+export function periodEndUndo() {
+  const before = JSON.parse(JSON.stringify(cyc().periods));
+  return () => {
+    for (const b of before) { const cur = cyc().periods.find((x) => x?.s === b?.s); if (cur) { if (b.e === undefined) delete cur.e; else cur.e = b.e; } }
+    save(); render(); toast(tr('Annulé'));
+  };
+}
 export const ACTIONS_CYCLE = {
   'period-start': () => {
     // v0.10.156 : « Annuler » du message fait comme le bouton de l'accueil (le flux « Moyen » du jour part aussi)
@@ -614,7 +622,7 @@ export const ACTIONS_CYCLE = {
     if (!last || !confirm(tr('Annuler les règles notées le {d} ?', { d: fmtDate(last.s, { day: 'numeric', month: 'long' }) }))) return;
     periodUndo(); openCycle(); render(); toast(tr('Annulé'));
   },
-  'period-end': () => { const undo = periodsUndo(); periodEnd(dk()); buzz(8); render(); toast(tr('Fin des règles notée'), undo); },
+  'period-end': () => { const undo = periodEndUndo(); periodEnd(dk()); buzz(8); render(); toast(tr('Fin des règles notée'), undo); },
   'period-past': () => {
     const v = $('#cy-past')?.value;
     if (!isDayKey(v) || v > dk()) { toast(tr('Choisis une date')); return; }

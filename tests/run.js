@@ -5341,6 +5341,22 @@ test('synchro (v0.10.169) : rien d\'un autre compte envoyé, copies figées, acc
   expect([rule(true, true, false), rule(null, true, false), rule(true, true, undefined), rule(undefined, true, false), rule(true, false, true)], [false, true, true, true, false]);
 });
 
+test('navigation (v0.10.170) : balayage qui pose la garde Retour, Entrée du stepper pendant la fermeture, service worker complet, annuler la fin des règles ciblé', () => {
+  const rd = fs.readFileSync(path.join(root, 'js/render.ts'), 'utf8'), mn = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8'), sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8'), so = fs.readFileSync(path.join(root, 'js/social.ts'), 'utf8'), ui = fs.readFileSync(path.join(root, 'js/ui.ts'), 'utf8');
+  for (const [cond, what] of [[/go\(to\); globalThis\.dispatchEvent\?\.\(new Event\('forme:nav'\)\)/.test(rd) && /addEventListener\('forme:nav'/.test(mn), 'balayage'],
+    [/if \(\$\('#sheet'\)\?\.classList\.contains\('closing'\) \|\| \$\('#sheet'\)\?\.hidden\) return; \(ACTIONS\['sheet-ok'\]/.test(mn), 'Entrée du stepper'],
+    [/must\(f\) \? get\(c, f\) : get\(c, f\)\.catch/.test(sw) && /c\.url\.startsWith\(self\.registration\.scope\)/.test(sw), 'service worker'],
+    [!/replaceState\(null/.test(mn + so), 'garde gardée'], [/else if \(BG\.notes\.length\) \{ const end = BG\.end; cancelRestBeeps\(\);/.test(ui), 'bips en retard']]) if (!cond) throw new Error(what);
+  const C = T.cyc(), keep = JSON.parse(JSON.stringify(C.periods));
+  try {
+    C.periods = [{ s: day(4) }];
+    const undo = T.periodEndUndo(); T.periodEnd(T.dk());
+    C.periods.push({ s: day(40), e: day(35) });   // règles passées ajoutées pendant le message
+    undo();
+    expect([C.periods.length, C.periods.find((p) => p.s === day(4)).e, C.periods.some((p) => p.s === day(40))], [2, undefined, true]);
+  } finally { C.periods = keep; }
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;

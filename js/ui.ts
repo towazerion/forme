@@ -149,7 +149,8 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') {
     if (S.active) keepAwake(true);
     // les bips programmés qui n'ont pas encore sonné sont annulés : le minuteur de l'écran reprend
-    if (BG.notes.length && T.end - Date.now() > 300) { cancelRestBeeps(); BG.end = 0; } else BG.notes = [];
+    // v0.10.170 : repos fini pendant la veille : les bips restés en file sont arrêtés aussi (ils sonnaient en retard au retour)
+    if (BG.notes.length && T.end - Date.now() > 300) { cancelRestBeeps(); BG.end = 0; } else if (BG.notes.length) { const end = BG.end; cancelRestBeeps(); BG.end = end; }
     updateTimer();
     return;
   }
