@@ -198,7 +198,7 @@ export function remindIcs(cfg, link = '', now = new Date()) {
     if (!days.length) return [];
     const d = new Date(now);   // première fois : le prochain jour choisi (aujourd'hui compris)
     for (let i = 0; i < 7 && !days.includes(d.getDay()); i++) d.setDate(d.getDate() + 1);
-    return ['BEGIN:VEVENT', `UID:${id}@forme`, `DTSTAMP:${stamp}`, `DTSTART:${d.getFullYear()}${z2(d.getMonth() + 1)}${z2(d.getDate())}T${time.replace(':', '')}00`, `DURATION:PT${mins}M`,
+    return ['BEGIN:VEVENT', `UID:${id}@forme`, `SEQUENCE:${Math.floor(+now / 60e3)}`, `DTSTAMP:${stamp}`, `DTSTART:${d.getFullYear()}${z2(d.getMonth() + 1)}${z2(d.getDate())}T${time.replace(':', '')}00`, `DURATION:PT${mins}M`,
       `RRULE:FREQ=WEEKLY;BYDAY=${days.map((x) => BY[x]).join(',')}`, `SUMMARY:${title}`, `DESCRIPTION:${desc}`, ...(link ? [`URL:${link}`] : []),
       'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${title}`, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT'];
   };

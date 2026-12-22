@@ -5454,6 +5454,16 @@ test('cycle lancé pour lundi prochain (v0.10.180) : la feuille le montre et pro
   if (!/data-action="period-stop"/.test(h) || /data-action="pz-start"/.test(h)) throw new Error('cycle à venir introuvable dans sa feuille');
 });
 
+test('fil (v0.10.181) : retirer une autre séance ne touche pas le récap ; « Record » exact ; « Public » jamais sous 18 ans ; rappels .ics versionnés', () => {
+  const fr = fs.readFileSync(path.join(root, 'js/friends.ts'), 'utf8'), fl = fs.readFileSync(path.join(root, 'js/feedlife.ts'), 'utf8');
+  if (!/if \(UI\.summary && String\(UI\.summary\.posted\) === el\.dataset\.id\) \{ UI\.summary\.posted = null;/.test(fr)) throw new Error('récap touché par une autre séance');
+  if (!/o\.cache\.gfeed = o\.cache\.gfeed\.filter\(mineOut\)/.test(fr)) throw new Error('fil du club pas nettoyé');
+  if (!/myPub\(\)\.pub && isAdult\(\) \? \[\['p', 'Public'\]\]/.test(fr)) throw new Error('Public proposé sous 18 ans');
+  if (!/const isRec = \(n\) => rn\.some\(\(r\) => cleanStr\(r, 32\) === n\);/.test(fl)) throw new Error('Record par préfixe');
+  const ics = T.remindIcs({ days: [1], time: '18:30', weigh: '' }, '', new Date(2026, 11, 22, 10));
+  if (!/\r\nSEQUENCE:\d+\r\n/.test(ics)) throw new Error('SEQUENCE absent');
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;

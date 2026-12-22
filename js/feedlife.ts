@@ -159,7 +159,7 @@ export function postDetailHTML(e, c, me, pub = null) {
   const t = new Date(e.created_at), hm = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
   const big = cardio ? [['Durée', `${v.min} min`], ...(v.km ? [['Distance', distT(v.km)], ['Allure', `${minPerKm(v.min, v.km)} /${DU()}`]] : [])]
     : [['Durée', `${v.min} min`], ['Séries', v.sets], ...(ex.length ? [['Exercices', ex.length]] : []), ['Records', v.rec]];
-  const isRec = (n) => rn.some((r) => r === n || r.startsWith(n));
+  const isRec = (n) => rn.some((r) => cleanStr(r, 32) === n);
   const n = cheers.length;
   return `<div class="pd" data-post="${e.id}">
     <div class="am-post-h">${avatar(e.user_id, who, mine)}<span class="grow"><b>${mine ? tr('Toi') : esc(who)}</b><small>${tr('{d} à {t}', { d: dayOf(e.created_at), t: hm })} · ${tr(cardio ? 'Cardio' : 'Musculation')}</small></span>${mine && d.u ? visChip(e) : ''}</div>

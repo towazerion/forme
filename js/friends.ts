@@ -11,7 +11,7 @@ import { onlineLevel } from './level.ts';
 import { renderOnboard } from './main.ts';
 import { avOf, heroHTML, monthYear, showcaseHTML, syncProfile } from './profile.ts';
 import { PDB, setPhotos } from './progress.ts';
-import { friendFollowHTML, isPubEvent, modLineHTML, myPub, pubCheer, pubForMe, pubOn, pubSettingsHTML, refreshFollowBtn, reportItem, resetPub, syncAdult } from './public.ts';
+import { friendFollowHTML, isAdult, isPubEvent, modLineHTML, myPub, pubCheer, pubForMe, pubOn, pubSettingsHTML, refreshFollowBtn, reportItem, resetPub, syncAdult } from './public.ts';
 import { PAGES, canRerender, render } from './render.ts';
 import { CH_TYPES, activeDuel, addChallenge, appUrl, chGoal, chName, chPeriodTxt, chVal, challengeState, cleanStr, isDay, myName, openShareLink, parseChallenge, parseTemplate, readLink, social } from './social.ts';
 import { BACKUP_MAX, backupNow, backupShare, backupSoon, clearBase, forgetVault, hasSecret, healthOk, healthToAsk, moTxt, phoneIsEmpty, photoSync, restoreBackup, setOnSynced, slimMeals, syncAfterSignIn, unlockVault } from './sync.ts';
@@ -531,7 +531,7 @@ export function accountHTML(extra = '') {
     <div class="acc-line"><span class="small muted">${tr('Code ami')}</span><b class="mono">${esc(p.code || '…')}</b></div>
     <label class="switch-row" style="margin-top:8px"><span><b>${tr('Partager mes séances')}</b><small>${tr('Nom, durée, séries et records. Jamais les charges.')}</small></span><input type="checkbox" class="switch" data-cloud="share" ${shareOn() ? 'checked' : ''}></label>
     <div class="acc-vis"><span><b>${tr('Qui voit tes nouvelles séances')}</b><small>${tr('Chacune peut aussi passer en « Moi » depuis le fil.')}</small></span>
-      <div class="seg mini portion-mode" role="group" aria-label="${tr('Qui voit tes nouvelles séances')}">${[['a', 'Amis et clubs'], ['f', 'Amis'], ...(pubOn() && myPub().pub ? [['p', 'Public']] : [])].map(([k, l]) => `<button class="${defaultVis() === k ? 'on' : ''}" aria-pressed="${defaultVis() === k}" data-action="acc-vis" data-k="${k}">${tr(l)}</button>`).join('')}</div></div>
+      <div class="seg mini portion-mode" role="group" aria-label="${tr('Qui voit tes nouvelles séances')}">${[['a', 'Amis et clubs'], ['f', 'Amis'], ...(pubOn() && myPub().pub && isAdult() ? [['p', 'Public']] : [])].map(([k, l]) => `<button class="${defaultVis() === k ? 'on' : ''}" aria-pressed="${defaultVis() === k}" data-action="acc-vis" data-k="${k}">${tr(l)}</button>`).join('')}</div></div>
     ${pubSettingsHTML()}
     ${modLineHTML()}
     <label class="switch-row" style="margin-top:8px"><span><b>${tr('Publier mes moments')}</b><small>${tr('Nouveau rang, séries de semaines : une ligne dans le fil de tes amis.')}</small></span><input type="checkbox" class="switch" data-cloud="moments" ${momentsOn() ? 'checked' : ''}></label>
@@ -697,7 +697,7 @@ export const ACTIONS_FRIENDS = {
     const o = cloudState(); o.cache = c; cloudPut(o); buzz(10); mark(on); render(); refreshPost();
     try { await cloudCheer(id, k); } catch (e) { const o2 = cloudState(); o2.cache.cheers = prev; cloudPut(o2); mark(!!had); render(); refreshPost(); toast(cloudMsg(e)); }
   },
-  'fr-unpost': (el) => { closeSheet(); cloudUnpost(el.dataset.id); dropSessionPhoto(el.dataset.id); const c = cloudCache(); if (c) { const o = cloudState(); o.cache.feed = c.feed.filter((e) => e.data?.u !== el.dataset.id || e.user_id !== cloudUser().id); cloudPut(o); } if (UI.summary) { UI.summary.posted = null; UI.summary.unposted = true; } render(); toast(tr('Séance retirée de ton activité')); },
+  'fr-unpost': (el) => { closeSheet(); cloudUnpost(el.dataset.id); dropSessionPhoto(el.dataset.id); const c = cloudCache(); if (c) { const o = cloudState(); const mineOut = (e) => e.data?.u !== el.dataset.id || e.user_id !== cloudUser().id; o.cache.feed = c.feed.filter(mineOut); if (Array.isArray(o.cache.gfeed)) o.cache.gfeed = o.cache.gfeed.filter(mineOut); cloudPut(o); } if (UI.summary && String(UI.summary.posted) === el.dataset.id) { UI.summary.posted = null; UI.summary.unposted = true; } render(); toast(tr('Séance retirée de ton activité')); },
   'fr-join': async (el) => {
     const c = cloudCache(), x = c?.challenges.find((y) => y.id === el.dataset.id);
     if (!x) return;
