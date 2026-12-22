@@ -4800,6 +4800,12 @@ test('anglais (v0.10.133) : les fenêtres du bas (fiche exercice, muscle, mesure
     for (const [k, fn] of calls) {
       if (rec['#sheet-body']) rec['#sheet-body'].innerHTML = '';
       try { fn(); } catch (e) { fails.push(`${k} : ${String(e.message).slice(0, 60)}`); continue; }
+      for (const m of sheet().matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)) {   // accessibilité : tout bouton a un nom lisible par un lecteur d'écran
+        if (/aria-label|title=/.test(m[1])) continue;
+        const inner = m[2].replace(/<svg[\s\S]*?<\/svg>/g, '');
+        if (!inner.replace(/<[^>]+>/g, '').trim() && !/<img[^>]*alt="[^"]+"/.test(inner)) out.set('bouton sans nom ' + (m[1].match(/data-action="[^"]*"/)?.[0] || m[1].slice(0, 50)), k);
+      }
+      for (const m of sheet().matchAll(/<img\b([^>]*)>/g)) if (!/\balt=/.test(m[1])) out.set('image sans alt ' + m[1].slice(0, 50), k);
       const txt = sheet().replace(/<(script|style)[\s\S]*?<\/\1>/g, '').replace(/<[^>]+>/g, '\n');
       for (const line of txt.split('\n').map((x) => x.trim()).filter((x) => x.length > 2))
         if (/[éèàùêçâôû]|\b(de|la|le|les|des|une|et|ton|ta|tes|séance|semaine|jours?|avec|pour|sur|tu|ce|cette|ou)\b/.test(line.replace(/\bet al\.|Santé publique France/g, ''))) out.set(line.slice(0, 90), k);
