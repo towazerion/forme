@@ -20,7 +20,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.214';
+export const APP_VERSION = '0.10.215';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -268,7 +268,9 @@ export const hasBench = (p) => (!p?.equip || p.equip === 'gym' ? true : p.bench 
 export const fits = (allow, name, equip) => (allow.includes(equip) || (PULLBAR.has(name) && allow.includes('t'))) && (!BENCH.has(name) || allow.includes('k'));
 /** v0.10.205 · Ce que Forme peut choisir toute seule (programme, remplacement d'office) : les exercices de base. Ceux de js/library.ts
     se choisissent à la main ; exception : les kettlebells quand on n'a pas d'haltères. */
-export const autoPick = (c, allow) => !LIB[c[0]] || (c[5] === 'c' && !allow.includes('d'));
+export const autoPick = (c, allow) => !LIB[c[0]] || (c[5] === 'c' && !allow.includes('d'))
+  // v0.10.215 : une barre de traction chez soi : tractions avec l'élastique, sinon en négatif, plutôt que le tirage à la serviette
+  || (allow.includes('t') && !allow.includes('g') && c[0] === (allow.includes('e') ? 'Tractions avec élastique' : 'Tractions négatives'));
 /** v0.9.98 · Élastiques : un réglage à part (profile.bands). Par défaut oui à la maison et au poids du corps, non en salle et sans matériel. */
 export const hasBands = (p) => (p?.bands != null ? !!p.bands : p?.equip === 'home' || p?.equip === 'bw');
 /* v0.10.4 · Le matériel en deux temps : le lieu (salle, maison, poids du corps), puis ce qu'on a, en pastilles.
@@ -298,6 +300,7 @@ export function haveToggle(p, k) {
 export function equipNote(p) {
   const pl = placeOf(p), b = hasBands(p);
   if (pl === 'gym') return b ? 'Machines, poulies, barres et haltères. Les élastiques servent à remplacer une machine prise ou à ménager une zone.' : 'Machines, poulies, barres et haltères.';
+  if (pl === 'home' && p?.equip !== 'home' && p?.kb) return b ? 'Le programme utilise ta kettlebell, ton poids du corps et tes élastiques.' : 'Le programme utilise ta kettlebell et ton poids du corps.';   // v0.10.215
   if (p?.equip === 'home' && !hasBench(p)) return b ? 'Le programme utilise tes haltères et tes élastiques, sans exercice sur banc.' : 'Le programme utilise tes haltères, sans exercice sur banc.';
   if (p?.equip === 'home') return b ? 'Le programme utilise tes haltères, ton banc et tes élastiques.' : 'Le programme utilise tes haltères et ton banc.';
   return b ? 'Le programme utilise ton poids du corps et un élastique de résistance.' : 'Rien à acheter : le sol, une chaise, une porte et une serviette.';
@@ -312,7 +315,7 @@ export function equipPickHTML(p, actPlace, actHave, compact = false) {
     ${compact ? '' : `<div class="eq-lab">${tr('Où t\'entraînes-tu ?')}</div>`}${places}
     <div class="eq-lab">${tr(pl === 'gym' ? 'En plus, si tu veux' : 'Ce que tu as')}</div>
     <div class="eq-have">${haveChips(pl).map(([k, n]) => `<button class="chip ${h[k] ? 'on' : ''}" aria-pressed="${!!h[k]}" data-action="${actHave}" data-k="${k}">${ic(h[k] ? 'check' : 'plus')}${tr(n)}</button>`).join('')}</div>
-    <p class="eq-note">${tr(equipNote(p))}${pl !== 'gym' && (p?.kb || p?.pbar) ? ` ${tr('Le reste de ton matériel apparaît dans la liste des exercices.')}` : ''}</p></div>`;
+    <p class="eq-note">${tr(equipNote(p))}${pl !== 'gym' && ((p?.kb && p?.equip === 'home') || p?.pbar) ? ` ${tr('Le reste de ton matériel apparaît dans la liste des exercices.')}` : ''}</p></div>`;
 }
 /** Matériel permis. build : pour construire le programme ; en salle, les élastiques servent aux remplacements, pas au programme. */
 export function equipSet(p, build = false) {

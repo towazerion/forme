@@ -107,9 +107,47 @@ const ALIAS: Record<string, string> = {
   'shoulder press dumbbell': 'Développé militaire haltères', 'overhead press dumbbell': 'Développé militaire haltères', 'lat pulldown cable': 'Tirage vertical',
   'lat pulldown machine': 'Tirage vertical machine', 'seated row cable': 'Rowing assis', 'leg press': 'Presse à cuisses', 'leg press machine': 'Presse à cuisses',
   'leg extension machine': 'Leg extension', 'lying leg curl machine': 'Leg curl allongé', 'seated leg curl machine': 'Leg curl assis', 'pull up': 'Tractions', 'chin up': 'Tractions supination',
-  'bicep curl barbell': 'Curl barre EZ', 'bicep curl dumbbell': 'Curl biceps haltère', 'hammer curl dumbbell': 'Curl marteau', 'triceps pushdown cable': 'Extension triceps poulie',
+  'bicep curl dumbbell': 'Curl biceps haltère', 'hammer curl dumbbell': 'Curl marteau', 'triceps pushdown cable': 'Extension triceps poulie',
   'hip thrust barbell': 'Hip thrust barre', 'lateral raise dumbbell': 'Élévations latérales haltères', 'chest fly dumbbell': 'Écarté haltères', 'bent over row barbell': 'Rowing barre buste penché',
   'push up': 'Pompes', 'plank': 'Planche (secondes)', 'side plank': 'Gainage latéral (secondes)', 'dip': 'Dips', 'dips': 'Dips', 'calf raise standing': 'Mollets debout machine', 'standing calf raise': 'Mollets debout machine',
+  // v0.10.215 · noms de Hevy et Strong, un par un (un export type : sur 212 noms courants, 99 reconnus avant, 202 après)
+  'ab wheel': 'Roulette abdominale', 'arnold press dumbbell': 'Développé Arnold', 'back extension hyperextension': 'Extensions lombaires (banc à 45°)', 'bench dip': 'Dips sur banc',
+  'bench press cable': 'Développé debout à la poulie', 'bench press close grip barbell': 'Développé couché prise serrée', 'close grip bench press': 'Développé couché prise serrée',
+  'bicep curl barbell': 'Curl barre droite', 'bicep curl cable': 'Curl poulie', 'bicep curl machine': 'Curl biceps machine', 'bicycle crunch': 'Crunch bicyclette',
+  'bulgarian split squat': 'Fentes bulgares', 'bulgarian split squat dumbbell': 'Fentes bulgares', 'burpee': 'Burpees', 'cable fly crossovers': 'Écarté poulie vis-à-vis',
+  'cable crossover': 'Écarté poulie vis-à-vis', 'cable pull through': 'Pull-through à la poulie', 'calf press machine': 'Mollets à la presse', 'calf press on leg press': 'Mollets à la presse',
+  'chest dip': 'Dips', 'chest dip weighted': 'Dips', 'triceps dip': 'Dips', 'triceps dip weighted': 'Dips', 'chest fly machine': 'Pec deck (butterfly)', 'chest press machine': 'Chest press',
+  'iso lateral chest press machine': 'Chest press convergente', 'chest supported incline row dumbbell': 'Rowing haltères appui poitrine', 'dead hang': 'Suspension (secondes)',
+  'decline bench press barbell': 'Développé décliné barre', 'decline chest press machine': 'Développé décliné machine', 'decline push up': 'Pompes déclinées (pieds surélevés)',
+  'diamond push up': 'Pompes diamant', 'ez bar biceps curl': 'Curl barre EZ', 'bicep curl ez bar': 'Curl barre EZ', 'farmers walk': 'Marche du fermier haltères (secondes)',
+  'farmer s walk': 'Marche du fermier haltères (secondes)', 'hammer curl cable': 'Curl poulie à la corde', 'hanging knee raise': 'Relevés de genoux suspendu',
+  'hanging leg raise': 'Relevés de jambes', 'incline bench press smith machine': 'Développé incliné à la Smith machine', 'incline chest fly dumbbell': 'Écarté incliné haltères',
+  'incline chest press machine': 'Développé incliné machine', 'incline push up': 'Pompes surélevées (mains sur un support)', 'incline push ups': 'Pompes surélevées (mains sur un support)',
+  'inverted row': 'Rowing inversé (sous une table ou une barre)', 'iso lateral row machine': 'Rowing machine appui pectoral', 'lat pulldown close grip cable': 'Tirage prise serrée',
+  'lat pulldown wide grip cable': 'Tirage vertical prise large', 'lat pulldown underhand cable': 'Tirage vertical supination', 'reverse grip lat pulldown cable': 'Tirage vertical supination',
+  'leg press horizontal machine': 'Presse à cuisses horizontale', 'seated leg press machine': 'Presse à cuisses horizontale', 'leg raise parallel bars': 'Relevés de genoux à la chaise romaine',
+  'knee raise captain s chair': 'Relevés de genoux à la chaise romaine', 'lunge dumbbell': 'Fentes haltères', 'lying leg raise': 'Relevés de jambes allongé',
+  'mountain climber': 'Grimpeur (mountain climber)', 'nordic hamstrings curls': 'Nordic curl', 'nordic hamstring curl': 'Nordic curl',
+  'overhead press smith machine': 'Développé épaules à la Smith machine', 'pallof press': 'Pallof press poulie', 'pallof press cable': 'Pallof press poulie', 'pendlay row barbell': 'Rowing Pendlay',
+  'preacher curl barbell': 'Curl pupitre barre EZ', 'preacher curl ez bar': 'Curl pupitre barre EZ', 'pull up assisted': 'Tractions assistées', 'chin up assisted': 'Tractions assistées',
+  'pull up weighted': 'Tractions', 'chin up weighted': 'Tractions supination', 'wide pull up': 'Tractions prise large', 'push up knees': 'Pompes sur les genoux', 'push up weighted': 'Pompes',
+  'rear delt reverse fly cable': 'Oiseau poulie vis-à-vis', 'rear delt reverse fly dumbbell': 'Oiseau haltères', 'rear delt reverse fly machine': 'Oiseau machine',
+  'reverse fly dumbbell': 'Oiseau haltères', 'reverse fly machine': 'Oiseau machine', 'renegade row dumbbell': 'Rowing renégat', 'reverse curl barbell': 'Curl inversé barre EZ',
+  'reverse lunge dumbbell': 'Fentes arrière haltères', 'rope straight arm pulldown': 'Pullover poulie à la corde', 'straight arm lat pulldown cable': 'Pullover poulie haute',
+  'russian twist weighted': 'Russian twist', 'seated cable row v grip cable': 'Rowing assis', 'seated cable row bar wide grip': 'Rowing poulie prise large',
+  'seated row machine': 'Rowing machine appui pectoral', 'seated dip machine': 'Dips machine', 'seated incline curl dumbbell': 'Curl incliné haltères',
+  'seated overhead press dumbbell': 'Développé militaire haltères', 'shoulder press machine': 'Développé épaules machine', 'shoulder press machine plates': 'Développé épaules machine',
+  'shoulder taps': 'Planche toucher d\'épaules', 'shrug barbell': 'Shrugs barre', 'shrug dumbbell': 'Shrugs haltères', 'shrug machine': 'Shrugs machine',
+  'single arm cable row': 'Rowing poulie basse un bras', 'single arm lat pulldown': 'Tirage vertical un bras', 'single arm triceps pushdown cable': 'Extension triceps poulie un bras',
+  'single leg extensions': 'Leg extension une jambe', 'single leg press machine': 'Presse à cuisses une jambe', 'single leg standing calf raise dumbbell': 'Mollets une jambe haltère',
+  'sissy squat weighted': 'Sissy squat', 'skullcrusher barbell': 'Barre au front (EZ)', 'skullcrusher dumbbell': 'Barre au front haltères', 'standing calf raise barbell': 'Mollets debout barre',
+  'standing calf raise smith': 'Mollets à la Smith machine', 'step up': 'Step-up (poids du corps)', 'straight leg deadlift': 'Soulevé de terre jambes tendues',
+  'stiff leg deadlift barbell': 'Soulevé de terre jambes tendues', 'triceps extension dumbbell': 'Extension triceps haltère nuque',
+  'triceps kickback dumbbell': 'Kickback haltère', 'triceps pushdown': 'Extension triceps poulie', 'triceps pushdown cable straight bar': 'Extension triceps poulie',
+  'upright row barbell': 'Tirage menton barre EZ', 'v up': 'V-ups', 'wall sit': 'Chaise contre un mur (secondes)', 'zottman curl dumbbell': 'Curl Zottman', 'dumbbell row': 'Rowing haltère un bras',
+  'bent over one arm row dumbbell': 'Rowing haltère un bras', 'good morning': 'Good morning barre', 'hip abductor machine': 'Abducteurs machine', 'hip adductor machine': 'Adducteurs machine',
+  'goblet squat kettlebell': 'Goblet squat kettlebell', 'kettlebell swing': 'Swing kettlebell', 'copenhagen plank': 'Planche Copenhague (secondes)', 'hollow hold': 'Gainage creux (secondes)',
+  'flutter kicks': 'Battements de jambes (secondes)',
 };
 /** v0.10.50 · alias vérifiés contre le catalogue (les tests le garantissent) : avant, 8 visaient des noms absents et restaient sans effet. */
 export const IMPORT_ALIAS = ALIAS;
@@ -203,7 +241,8 @@ export function toSessions(P: Parsed, unit: 'kg' | 'lb' = P.unit) {
       // v0.10.188 : une série au-delà de 500 kg (faute de frappe « 1000 » pour « 100,0 ») est écartée : sinon ce record faux ne serait jamais battu
       const ok = sets.filter((x) => !(x.w > 0 && (unit === 'lb' ? x.w * LB : x.w) > 500));
       if (!ok.length) return null;
-      const log = ok.map((x) => ({ w: conv(x.w), reps: Math.round(x.reps) }));
+      const help = /assist/i.test(fr || '') ? -1 : 1;   // v0.10.215 : dans ces applis, la charge des tractions assistées est l'aide ; dans Forme elle est négative
+      const log = ok.map((x) => ({ w: conv(x.w) * help || 0, reps: Math.round(x.reps) }));
       const top = log.reduce((a, b) => (b.w > a.w || (b.w === a.w && b.reps > a.reps) ? b : a));
       return { name: fr || ex, sets: log.length, reps: top.reps, w: top.w || null, outcome: 'done', actual: null, next: null, record: false, log, bw: !top.w, imp: P.app };
     }).filter(Boolean);

@@ -6108,6 +6108,18 @@ test('relecture 2 (v0.10.214) : terme inconnu, assistance, lest, barre légère,
   expect([d.goals.length, typeof d.goals[0].id, d.goals[0].r, d.goals[0].w], [1, 'string', 600, 1000]);
 });
 
+test('barre de traction chez soi (v0.10.215) : le programme s\'en sert, selon le niveau', () => {
+  const v = (o) => T.buildProgram({ ...T.defaultProfile(), place: 'bw', equip: 'none', bands: false, pbar: true, ...o }).flatMap((t) => t.exercises.map((x) => x.name)).filter((n) => /^Tractions/.test(n))[0];
+  expect([v({ level: 'mid' }), v({ level: 'mid', equip: 'bw', bands: true }), v({ level: 'adv' }), v({ level: 'new' }), v({ level: 'mid', pbar: false }), v({ level: 'mid', equip: 'gym', place: 'gym' })], ['Tractions négatives', 'Tractions avec élastique', 'Tractions', undefined, undefined, undefined]);
+});
+
+test('import Strong et Hevy (v0.10.215) : noms courants reconnus, tractions assistées en négatif', () => {
+  expect(['Bulgarian Split Squat', 'Hanging Leg Raise', 'Pendlay Row (Barbell)', 'Shrug (Dumbbell)', 'Bicep Curl (Barbell)', 'Triceps Pushdown', 'Lat Pulldown - Close Grip (Cable)'].map((n) => T.matchEx(n)), ['Fentes bulgares', 'Relevés de jambes', 'Rowing Pendlay', 'Shrugs haltères', 'Curl barre droite', 'Extension triceps poulie', 'Tirage prise serrée']);
+  const csv = 'title,start_time,end_time,exercise_title,set_index,set_type,weight_kg,reps,distance_km,duration_seconds\n"Pull","15 Jan 2026, 10:00","15 Jan 2026, 11:00","Pull Up (Assisted)",0,"normal",30,8,,\n"Pull","15 Jan 2026, 10:00","15 Jan 2026, 11:00","Pull Up (Assisted)",1,"normal",20,6,,\n';
+  const r = T.toSessions(T.readExport(csv)).sessions[0].results[0];
+  expect([r.name, r.w, r.log.map((l) => l.w)], ['Tractions assistées', -20, [-30, -20]]);
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });

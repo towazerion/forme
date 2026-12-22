@@ -3793,3 +3793,4 @@ h2 + .lg-row { border-top: 0; }
 @media (max-width: 17em) { .tm-row > span { flex-basis: 100%; } .tm-row .se-val { flex: 1; min-width: 0; } }
 /* très grand texte ou très petit écran : le chrono et la consigne d'abord */
 @media (max-width: 16em) { .flow .ex-demo, .flow .cd-next { display: none; } .flow .cd-label { font-size: 1.0625rem; } .flow-cue { font-size: .875rem; margin-top: 10px; } .flow-ctrl .big { font-size: .9375rem; } .out-t { font-size: 20vw; } }
+#sheet-body .he-add, #sheet-body [data-action="water-glass"] { min-height: 40px; }
