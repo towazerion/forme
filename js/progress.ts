@@ -1,3 +1,4 @@
+import { exGoalRow, liftGoalsCard } from './lifts.ts';
 import { exLoads } from './tools.ts';
 import { histMatch } from './histedit.ts';
 import { mobWeekTxt } from './mobility.ts';
@@ -79,7 +80,7 @@ export function strengthTab() {
   if (!names.includes(UI.statEx)) UI.statEx = names[0] || '';
   const recs = [...new Set<any>(S.sessions.flatMap((s) => s.results.map((r) => r.name)))].map((n) => ({ name: n, w: bestWeight(n) })).filter((r) => r.w).sort((a, b) => b.w - a.w);
   const stuck = [...new Set<any>(S.templates.filter((t) => t.rotation).flatMap((t) => t.exercises.map((x) => x.name)))].filter((n) => stagnation(n));
-  return `${levelCard()}${recoveryCard()}
+  return `${levelCard()}${liftGoalsCard()}${recoveryCard()}
   ${muscleVolumeCard()}
   <div class="card">
     <h2 style="margin-bottom:6px">${tr('Charges')}</h2>
@@ -454,6 +455,7 @@ export function openExSheet(name) {
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 12px">${g ? esc(tr(g)) : tr('exercice perso')}${H.length ? ' · ' + tr(pl(H.length) ? 'fait {n} fois' : 'fait {n} fois ', { n: H.length }).trim() : ''}</p>
     ${demoSvg(name)}${cueOf(name) ? `<p class="ex-cue">${esc(tr(cueOf(name)))}</p>` : ''}${howtoHTML(name)}
     <button class="ex-memo" data-action="memo-edit" data-name="${esc(name)}">${ic('sliders')}<span class="grow">${memo ? esc(memo) : `<span class="muted">${tr('Noter mes réglages (siège, prise…)')}</span>`}</span>${ic('chevR', 'chev')}</button>
+    ${exGoalRow(name)}
     ${!H.length ? `<p class="empty" style="margin-top:14px">${tr('Pas encore fait : records et courbe apparaîtront après ta première séance.')}</p>` : `
     <div class="stats two" style="margin:12px 0 4px">
       ${now ? `<div class="stat good"><b>${kg(now)}<small>${U()}</small></b><span>${tr('force max estimée')}</span></div>` : `<div class="stat good"><b>${br}<small>${tr('reps')}</small></b><span>${tr('meilleure série')}</span></div>`}

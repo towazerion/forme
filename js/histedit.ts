@@ -1,6 +1,7 @@
 import { pl, tr } from './i18n.ts';
 import { cloudPushScores, cloudPushSummary, cloudUser } from './cloud.ts';
 import { $, S, U, UI, addDays, catalogOf, dk, esc, fmtDate, fold, newExercise, norm, num, openExPicker, round2, save, timed, uid } from './core.ts';
+import { checkGoals } from './lifts.ts';
 import { levelKeep } from './level.ts';
 import { openSession } from './progress.ts';
 import { render } from './render.ts';
@@ -106,6 +107,7 @@ export function edSave() {
   if (!old) for (const r of results) if (r.w > 0) for (const t of S.templates) for (const x of t.exercises || []) if (norm(x.name) === norm(r.name) && x.w == null) x.w = r.w;
   redoRecords(new Set([...results, ...(old?.results || [])].map((r) => norm(r.name))), old && old.date < s.date ? old.date : s.date);
   UI.hE = null; save(); levelKeep(); save();
+  checkGoals(false);
   if (cloudUser()) { cloudPushSummary(); cloudPushScores(); }
   return s;
 }

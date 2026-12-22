@@ -20,6 +20,9 @@ import { actKcal, addMeal, addMeals, lookupBarcode, openActivity, openCustomMeal
 import { ACTIONS_PERIOD } from './period.ts';
 import { DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, applyPlan, cueOf, kcalWhy, nutritionFor, profileOf, recompChoiceHTML, setBands, setEquip, suggestWeight, tplMinutes, weightGoalFor } from './plan.ts';
 import { ACTIONS_OBPLAN, goalFloor, goalMonths, goalReset, mineConvert, mineHTML, mineOk, minePick, mineRead, mineTemplates, obExRows, obSteps, obTemplates, readTarget } from './obplan.ts';
+import { ACTIONS_LIFTS } from './lifts.ts';
+import { ACTIONS_CIRC } from './circuits.ts';
+import { ACTIONS_LEARN } from './learn.ts';
 import { ACTIONS_WATER } from './water.ts';
 import { ACTIONS_TOOLS, mxInput } from './tools.ts';
 import { ACTIONS_REC, recInput } from './recipes.ts';
@@ -387,6 +390,7 @@ export const ACTIONS = {
       html: `<b>${t.emergency ? ic('zap', 'zap') : t.cardio ? ic(CARDIO[trackOf(t.cardio.track).act].icon, 'cd-ic-in') : ''}${esc(tr(t.name))}${t === best.t && list.length > 1 ? ` <span class="pill green">${tr('conseillée')}</span>` : ''}</b>
         <span class="small ${f.busy.length ? 'rec-warn' : 'rec-ok'}">${t.cardio ? `${tr('cardio')} · ${stageLabel(t.cardio)} · ${tplDuration(t)} min${f.busy.length ? ` · ${tr('jambes fatiguées')}` : ''}` : `${tr(pl(t.exercises.length) ? '{n} exercices' : '{n} exercice', { n: t.exercises.length })} · ${f.busy.length ? tr('{x} en récup', { x: groupsTxt(f.busy) }) : tr('muscles reposés')}`}</span>`,
     })), { action: 'free-start', html: `<b>${ic('plus', 'cd-ic-in')}${tr('Séance libre')}</b><span class="small muted">${tr('tu choisis les exercices au fil de la séance')}</span>` },   // v0.9.73 : sans le mode avancé aussi
+    { action: 'ci-list', html: `<b>${ic('zap', 'cd-ic-in')}${tr('Circuits guidés')}</b><span class="small muted">${tr('8 à 20 min chez toi, au chrono : HIIT, abdos, fessiers…')}</span>` },
     { action: 'act-other', html: `<b>${ic('steps', 'cd-ic-in')}${tr('Une autre activité')}</b><span class="small muted">${tr('marche, vélo, elliptique, natation, sport collectif… à noter avant ou après')}</span>` },
     { action: 'mob-list', html: `<b>${ic('waves', 'cd-ic-in')}${tr('Mobilité et étirements')}</b><span class="small muted">${tr('routines guidées de 4 à 8 min')}</span>` },
     { action: 'tm-open', html: `<b>${ic('clock', 'cd-ic-in')}${tr('Minuteur')}</b><span class="small muted">${tr('Tabata, EMOM, AMRAP ou à ta façon')}</span>` },
@@ -1211,7 +1215,7 @@ export function boot() {
   if (S.onboarded) { const a = keepOldRank(), was = JSON.stringify(S.settings.lvl ?? null); levelKeep(); if (a || JSON.stringify(S.settings.lvl) !== was) save(); }
   oldRankBadge();
   // défis, liens (social.ts) ; amis en ligne, compte (friends.ts) ; onglet Amis (amis.ts)
-  Object.assign(ACTIONS, ACTIONS_CYCLE, ACTIONS_MAMA, ACTIONS_OBPLAN, ACTIONS_FLOW, ACTIONS_MOB, ACTIONS_PROG, ACTIONS_HIST, ACTIONS_REC, ACTIONS_WATER, ACTIONS_TOOLS);
+  Object.assign(ACTIONS, ACTIONS_CYCLE, ACTIONS_MAMA, ACTIONS_OBPLAN, ACTIONS_FLOW, ACTIONS_MOB, ACTIONS_PROG, ACTIONS_HIST, ACTIONS_REC, ACTIONS_WATER, ACTIONS_TOOLS, ACTIONS_LEARN, ACTIONS_CIRC, ACTIONS_LIFTS);
   const CSV_MAX = 20e6, BACKUP_MAX = 100e6;   // historique CSV : 20 Mo ; sauvegarde (photos comprises, une par mois pendant des années) : 100 Mo
   const ONCE = new Set(['ob-end', 'ob-skip', 'set-done', 'celeb-close', 'finish', 'meal-copy', 'day-copy', 'meal-custom', 'act-add', 'x-pick', 'portion-ok', 'sheet-ok', 'amrap-ok', 'meal-add', 'finish-light', 'share-send', 'food', 'cd-skip', 'cd-pause', 'ob-next', 'ob-back', 'set-undo']);   // v0.10.109 : finish-light aussi (double toucher)
   let lastTap = { key: '', at: 0 };

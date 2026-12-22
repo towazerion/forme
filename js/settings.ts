@@ -1,3 +1,4 @@
+import { FICHES } from './learndata.ts';
 import { VIEWS } from './consts.ts';
 import { avatar } from './amis.ts';
 import { CARDIO, editCardioView, stageLabel, tplDuration, trackOf } from './cardio.ts';
@@ -132,6 +133,8 @@ VIEWS.settings = () => {
   ${S.settings.advanced ? `<div class="card list period-card"><button class="plan-head prog-head" data-action="period-open"><span class="prog-ic pz-ic">${ic('activity')}</span><span class="grow"><b>${tr('Cycle de progression')}</b><small>${periodAt() ? `${tr('Semaine {w} sur {n}', { w: periodAt().wi + 1, n: periodAt().len })} · ${tr('bloc {b}', { b: tr(PZ_PHASES[periodAt().ph].n) })}` : periodDone() ? tr('Terminé : vois ton bilan') : S.settings.period ? tr('Démarre le {d}', { d: fmtDate(S.settings.period.start, { weekday: 'long', day: 'numeric', month: 'long' }) }) : tr('8 ou 12 semaines par blocs, pour les confirmés')}</small></span>${ic('chevR', 'chev')}</button></div>` : ''}
   <div class="section-label">${tr('Mon plan')}</div>
   ${planCard}
+  <div class="section-label">${tr('Comprendre')}</div>
+  <button class="card mob-card row nowrap" data-action="learn-list"><span class="cd-ic">${ic('bulb')}</span><span class="grow"><b>${tr('Pourquoi ton programme est comme ça')}</b><small>${tr('Séries, repos, protéines, sommeil : {n} fiches courtes et sourcées', { n: FICHES.length })}</small></span>${ic('chevR', 'chev')}</button>
   <div class="section-label">${tr('Réglages')}</div>
   <div class="card list set-groups">
     ${group('goal', 'target', 'Objectif à la main', `${bwN(plan[0]?.kg)} → ${bwN(plan[plan.length - 1]?.kg)} ${BU()} · ${nf(st.kcal)} kcal · ${st.protein} g`, goal)}

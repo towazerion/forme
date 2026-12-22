@@ -16,6 +16,7 @@ import { ACT_MIN, RANK_TIERS, emblem, perWeekOf, weekLog } from './rank.ts';
 import { render } from './render.ts';
 import { checkChallenges } from './social.ts';
 import { BADGES, earnedBadges, sessionVolume } from './stats.ts';
+import { checkGoals } from './lifts.ts';
 import { lastNote } from './histedit.ts';
 import { noteRow } from './progress.ts';
 import { routineFor, routineMin } from './mobility.ts';
@@ -650,7 +651,7 @@ export function finishSession(light = false) {
   else if (!promo) { buzz([40, 50, 80]); beep(784, 0.1, 0.18); setTimeout(() => beep(1047, 0.22, 0.18), 120); }
   render(true, 'zoom');
   // Fêtes après le récap : promotion, puis palier de série
-  setTimeout(() => { if (promo) celebrateLevel(lvBefore, lvAfter, lvAgain); if (stage) celebrateStage(stage); streakAfter(streakBefore); checkChallenges(); }, 650);
+  setTimeout(() => { if (promo) celebrateLevel(lvBefore, lvAfter, lvAgain); if (stage) celebrateStage(stage); checkGoals(); streakAfter(streakBefore); checkChallenges(); }, 650);
 }
 
 /* ---------- Récap de fin de séance : la récompense ----------

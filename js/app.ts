@@ -4,6 +4,7 @@ import { boot } from './main.ts';
 import './consts.ts';
 import './mobdata.ts';   // v0.10.206 : mouvements et routines de mobilité
 import './recipedata.ts';   // v0.10.209 : recettes
+import './learndata.ts';   // v0.10.212 : fiches « Comprendre »
 import './library.ts';   // v0.10.205 : suite du catalogue d'exercices
 import './foods.ts';
 import './rank.ts';
@@ -14,6 +15,8 @@ import './home.ts';
 import './ean.ts';   // v0.10.201 : code-barres sans BarcodeDetector (iPhone)
 import './nutrition.ts';
 import './recipes.ts';
+import './circuits.ts';   // v0.10.213 : circuits guidés
+import './learn.ts';
 import './water.ts';   // v0.10.210
 import './tools.ts';
 import './session.ts';
@@ -31,6 +34,7 @@ import './plan.ts';
 import './demo.ts';
 import './howto.ts';
 import './progress.ts';
+import './lifts.ts';   // v0.10.214 : objectifs de charge
 import './histedit.ts';   // v0.10.208 : séance passée, correction, note
 import './share.ts';
 import './qr.ts';

@@ -5980,6 +5980,71 @@ test('relecture santé (v0.10.211) : terme inconnu prudent, repères ajoutés, a
   expect([T.zoneLoad('Soulevé de terre barre hexagonale', 'lowback'), T.zoneLoad('Sit-up', 'lowback'), T.barOf('Développé landmine')], [2, 2, 'machine']);
 });
 
+test('fiches « Comprendre » (v0.10.212) : traduites, sourcées par des liens https, icônes connues', () => {
+  expect([T.FICHES.length >= 15, new Set(T.FICHES.map((f) => f.id)).size === T.FICHES.length], [true, true]);
+  for (const f of T.FICHES) {
+    if (!T.IC[f.ic]) throw new Error(`${f.id} : icône`);
+    for (const x of [f.t, f.s, ...f.p, ...(f.app ? [f.app] : [])]) if (!T.DICT_EN[x]) throw new Error(`pas traduit : ${x}`);
+    if (f.src.some(([n, u]) => !n || !/^https:\/\/[\w.-]+\/\S+$/.test(u))) throw new Error(`${f.id} : source`);
+  }
+});
+
+test('circuits guidés (v0.10.213) : exercices connus, durées, versions douces, grossesse et genou', () => {
+  const all = T.CIRCUITS.flatMap((C) => C.x.flatMap((l) => l.split(' > ')));
+  expect(all.filter((n) => !T.catalogOf(n)), []);
+  for (const C of T.CIRCUITS) {
+    for (const x of [C.name, C.sub]) if (!T.DICT_EN[x]) throw new Error(`pas traduit : ${x}`);
+    const M = T.circuitMoves(C, false, { ...T.defaultProfile(), level: 'mid', age: 30 }), min = T.circuitSec(C, M.x) / 60;
+    expect([T.flowSec(T.circuitBlocks(C, M.x)), M.off, min >= 6 && min <= 22], [T.circuitSec(C, M.x), 0, true], C.id);
+  }
+  const hiit = T.CIRCUITS.find((C) => C.id === 'hiit');
+  expect(T.circuitMoves(hiit, true).x, ['Squat poids du corps', 'Planche toucher d\'épaules', 'Fentes arrière avec appui', 'Burpees sans saut']);
+  T.S.settings.profile = { ...T.defaultProfile(), level: 'adv', age: 68, ageAt: T.dk() };
+  expect(T.CIRCUITS.flatMap((C) => T.circuitMoves(C, false).x).filter((n) => T.JOINT.has(n)), [], 'rien de dur pour les articulations à 68 ans');
+  T.S.settings.profile = { ...T.defaultProfile(), level: 'mid' };
+  T.S.cycle = { on: true, mode: 'preg', preg: { due: T.addDays(T.dk(), 90) } };
+  expect(T.CIRCUITS.flatMap((C) => T.circuitMoves(C).x).filter((n) => T.mamaFlag(n)?.swap), []);
+  T.S.cycle = { on: true, mode: 'post', post: { birth: day(10) } };
+  expect(T.CIRCUITS.some((C) => T.circuitMoves(C).ok), false, 'pas de circuit avant l\'accord de reprise');
+  T.S.cycle = { on: false };
+  T.S.care = { zones: [{ z: 'knee', s: T.dk(), e: null }], sick: null, after: 0 };
+  expect(T.CIRCUITS.flatMap((C) => T.circuitMoves(C).x).filter((n) => T.zoneLoad(n, 'knee') === 2), []);
+});
+test('circuit fini (v0.10.213) : noté comme une activité, une séance par semaine au plus', () => {
+  T.S.weights = [{ date: T.dk(), kg: 70 }];
+  const C = T.CIRCUITS.find((x) => x.id === 'full');
+  const r = T.logCircuit(C, 1260), a = T.actsOf(T.dk())[0];
+  expect([r.min, a.kcal, a.name, a.circ, T.actCounts(a)], [21, 98, 'Corps entier', 'full', true]);
+  T.logCircuit(C, 1260);
+  expect(T.countedActDays(T.weekStart(T.dk()), T.dk()).length, 1);
+});
+
+test('objectifs de charge (v0.10.214) : fixés, suivis, atteints par une vraie série, dans les deux unités', () => {
+  const S1 = (n, w, reps, o = 'done', name = 'Développé couché barre') => ({ id: 'g' + n, date: day(n), name: 'x', duration: 60, results: [{ name, sets: 1, reps, w, outcome: o, log: [{ reps, w }] }] });
+  T.S.sessions = [S1(60, 60, 5), S1(45, 65, 5), S1(30, 70, 5), S1(10, 75, 5)];
+  T.UI.lgE = { id: null, x: 'Développé couché barre' }; expect(T.saveGoal(70, 5), null, 'déjà fait');
+  T.UI.lgE = { id: null, x: 'Développé couché barre' }; const g = T.saveGoal(100, 5);
+  const st = T.goalState(g);
+  expect([g.w, st.pct, st.eta > T.dk(), T.checkGoals(false)], [100, 0, true, 0]);
+  T.S.sessions.push(S1(0, 87.5, 5)); expect(T.goalState(g).pct, 50);
+  T.S.sessions.push(S1(0, 120, 3)); expect(T.checkGoals(false), 0, 'force estimée plus haute, mais pas la série demandée');
+  // en livres : l'objectif reste en kg, une série à 220,5 lb l'atteint
+  T.convertLoads('lb'); expect(T.aimTxt(g), '220,5 lb × 5');
+  T.S.sessions.push(S1(0, 220.5, 6)); expect([T.checkGoals(false), T.S.goals[0].done], [1, T.dk()]);
+  T.S.settings.unit = 'kg';
+});
+test('objectifs de charge (v0.10.214) : poids du corps, secondes, sauvegarde, jamais dans le résumé des amis', () => {
+  T.S.sessions = [{ id: 'a', date: day(3), name: 'x', duration: 60, results: [{ name: 'Tractions', sets: 1, reps: 6, w: null, outcome: 'done', log: [{ reps: 6, w: null }] }] }];
+  expect(T.suggestGoal('Tractions'), { w: 0, r: 9 });
+  T.UI.lgE = { id: null, x: 'Tractions' }; const g = T.saveGoal(0, 10);
+  expect([T.goalEta(g), T.aimTxt(g), JSON.stringify(T.profileSummary()).includes('Tractions')], [null, '10 reps', false]);
+  T.UI.lgE = { id: null, x: 'Chest press' }; expect(T.saveGoal(0, 10), null, 'charge obligatoire');
+  const d = T.sanitize(JSON.parse(JSON.stringify({ ...T.S, goals: [...T.S.goals, { x: 'Pompes', r: 'a' }, null, { id: 'z', x: 'Dips', r: 5, w: -3, at: T.dk(), evil: 1 }] })));
+  expect([d.goals.length, Object.keys(d.goals[1]).sort(), d.goals[1].w], [2, ['at', 'id', 'r', 's0', 'w', 'x'], 0]);
+  T.S.sessions.push({ id: 'b', date: T.dk(), name: 'x', duration: 60, results: [{ name: 'Tractions', sets: 1, reps: 10, w: null, outcome: 'fail', actual: 9 }] });
+  expect(T.checkGoals(false), 0, 'série ratée');
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });

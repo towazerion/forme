@@ -137,6 +137,7 @@ export function muscleVolumeCard() {
     <p class="small muted" style="margin:8px 0 10px">${span > 7 ? `${tr('Moyenne par semaine.')} ` : ''}${tr('La zone claire est la fourchette conseillée pour progresser.')}${S.settings.advanced ? ' ' + tr('Le trait : ce que ton programme prévoit par semaine. Touche un muscle pour régler son objectif.') : ''}</p>
     ${groups.map(row).join('')}
     ${S.sessions.length >= 3 && low.length && low.length < groups.length ? `<div class="hint with-ic" style="margin-top:12px">${ic('info', 'blue')}<span>${tr(span > 7 ? 'Un peu juste en moyenne : {x}.' : 'Un peu juste cette semaine : {x}.', { x: esc(low.slice(0, 3).map((g) => tr(g)).join(', ')) })}</span></div>` : ''}
+    <button class="plain block learn-link" data-action="learn" data-id="volume">${tr('Combien de séries par semaine ?')}</button>
   </div>`;
 }
 

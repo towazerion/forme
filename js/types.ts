@@ -6,6 +6,8 @@ export interface UiState {
   mvSpan?: number;
   rcF?: string; rcN?: { id: string; n: number } | null; rcE?: any;   // v0.10.209 : recettes (filtre, portions affichées, saisie)
   hE?: any; noteFor?: string | null; histQ?: string;   // v0.10.208 : séance de l'historique en cours de saisie, note, recherche
+  ciId?: string | null; ciSoft?: boolean;   // v0.10.213 : circuit ouvert, version douce
+  lgE?: { id: string | null; x: string } | null;   // v0.10.214 : objectif de charge en cours de saisie
   plPlace?: string;   // v0.10.207 : lieu choisi dans les programmes tout prêts
   exG?: string; exE?: string;   // v0.10.205 : filtres de la liste d'exercices (muscle, matériel ; 'mine' = ce que j'ai)
   peekQ?: string;   // v0.10.46 : recherche gardée en revenant de « Bien faire »   // v0.10.42 : séries par muscle sur 7, 28 ou 84 jours
@@ -226,6 +228,7 @@ export interface State {
   measures: any[];
   activities: Record<string, any[]>;
   water?: Record<string, number>;   // v0.10.210 : eau bue par jour, en ml
+  goals?: { id: string; x: string; w: number; r: number; at: string; s0: number; done?: string }[];   // v0.10.214 : objectifs de charge (js/lifts.ts)
   recipes?: { id: string; name: string; n: number; ing: any[][]; steps: string[] }[];   // v0.10.209 : recettes de l'utilisateur (js/recipes.ts)
   shop?: { id: string; n: string; g?: number; u?: string; ok?: boolean }[];   // liste de courses
   mob?: Record<string, { id: string; r: string; min: number }[]>;   // v0.10.206 : routines de mobilité faites, par jour

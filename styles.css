@@ -3746,3 +3746,26 @@ button.plain.prog-redo { font-size: 0.8125rem; font-weight: 500; color: var(--mu
 .mx-t b { text-align: center; font-size: 1.0625rem; }
 .mx-t .muted { text-align: right; font-size: .875rem; }
 .mx-d { margin-top: 14px; }
+
+/* ---------- v0.10.212 · fiches « Comprendre » ---------- */
+.learn-ic { flex: none; width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; background: var(--fill); }
+.learn-ic .ic { width: 18px; height: 18px; margin: 0; color: var(--text); }
+.learn-s { margin: 4px 0 14px; font-size: 1.125rem; font-weight: 700; line-height: 1.35; text-align: center; }
+.learn-p { margin: 0 0 12px; line-height: 1.5; }
+.learn-app { margin: 14px 0; }
+.learn-src { margin: 12px 0 0; line-height: 1.6; }
+.learn-src a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.learn-link { margin-top: 8px; font-size: .875rem; color: var(--muted); }
+.learn-p { text-align: left; }
+.mob-mv figcaption { display: none; }
+
+/* ---------- v0.10.214 · objectifs de charge ---------- */
+.lg-row { display: grid; gap: 7px; width: 100%; padding: 12px 0; background: none; box-shadow: none; border-radius: 0; border-top: 1px solid var(--hair); text-align: left; }
+h2 + .lg-row { border-top: 0; }
+.lg-row b { min-width: 0; overflow-wrap: anywhere; }
+.lg-aim { flex: none; font-weight: 700; font-variant-numeric: tabular-nums; }
+.lg-row .bar { display: block; margin: 0; }
+.lg-row .bar i { display: block; }
+.lg-row .ic { width: 14px; height: 14px; margin: 0 5px 0 0; vertical-align: -2px; }
+.ex-memo + .ex-memo { margin-top: 8px; }
+.mob-mv { padding: 10px 0; }
