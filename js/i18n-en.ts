@@ -1926,7 +1926,7 @@ export default {
   'Fringales': 'Cravings',
   'Moral en baisse': 'Low mood',
   'Mal dormi': 'Slept badly',
-  'Épuisée': 'Exhausted',
+  'Épuisée': 'Drained',
   'Basse': 'Low',
   'Normale': 'Normal',
   'Au top': 'Great',

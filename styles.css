@@ -186,6 +186,10 @@ label.field > span { display: block; font-size: 0.75rem; font-weight: 620; color
 .plan-row:first-child { border-top: 0; }
 .plan-row > span:not(.mbadge) { color: rgba(29, 29, 31, .82); min-width: 0; flex: 1; }
 .plan-row b { font-weight: 680; white-space: nowrap; }
+/* v0.10.182 : en grand texte, un nom long (« Dumbbell Romanian deadlift ») passait sous « 3×12 · 20 kg » : la charge passe à la ligne, à droite ; un mot trop long se coupe au lieu de déborder (une seule ligne à taille normale) */
+.plan-row { flex-wrap: wrap; }
+.plan-row > span:not(.mbadge) { flex: 1 1 6em; overflow-wrap: break-word; }
+.plan-row > b { margin-left: auto; }
 .metric { font-size: 2.125rem; font-weight: 700; letter-spacing: -.04em; line-height: 1.1; }
 /* v0.10.176 : unité en bloc en ligne : en grand texte, « kcal » passe sous le chiffre au lieu de sortir de la carte (texte au même endroit à taille normale) */
 .metric small { display: inline-block; font-size: 0.9375rem; font-weight: 620; color: var(--muted); margin-left: 3px; letter-spacing: 0; }
@@ -1649,6 +1653,9 @@ button.today-hint { width: 100%; min-height: 0; padding: 8px 0 0; background: no
 .streak-hero.on .flame-b { color: #fff; background: linear-gradient(160deg, #ffc35c, #ff7a1a 60%, #ff3d5a); box-shadow: 0 8px 18px -8px rgba(255, 110, 30, .65), inset 0 1px 0 rgba(255, 255, 255, .45); }
 .today-card.lit .flame-b .ic { fill: rgba(255, 255, 255, .35); }
 .streak-hero .grow { display: flex; flex-direction: column; min-width: 0; }
+/* v0.10.182 : grand texte (jamais à taille normale) : la puce du rang passe sous la série au lieu de la serrer sur une colonne de 55 px */
+.today-card { container-type: inline-size; }
+@container (max-width: 15em) { .streak-hero { flex-wrap: wrap; } .streak-hero .grow { flex: 1 1 calc(100% - 49px); } .streak-hero > :last-child:not(.grow) { margin-left: 49px; } }
 .streak-n { font-size: 1.1875rem; font-weight: 740; letter-spacing: -.03em; line-height: 1.15; }
 .streak-n small { font-size: 0.8438rem; font-weight: 640; letter-spacing: -.01em; color: var(--muted); }
 .streak-sub { font-size: 0.7812rem; font-weight: 560; color: var(--muted); margin-top: 1px; }
@@ -2127,7 +2134,10 @@ html.dark .cy-alert { color: #6fb1ff; } html.dark .cy-alert.warn { color: #ffb35
 .cy-acts .tinted { flex: 1; min-width: 0; font-size: 0.875rem; padding-left: 8px; padding-right: 8px; white-space: nowrap; }
 .cy-acts .tinted .ic { width: 16px; height: 16px; }
 .cy-acts .cy-go { flex: none; display: grid; place-items: center; }
-.cy-energy { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+/* v0.10.182 : cinq cases égales à taille normale (« Exhausted » élargissait la première), trois ou quatre par ligne en grand texte au lieu de sortir de la feuille ; un mot trop long se coupe avec un trait d'union */
+.cy-energy { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(3.2em, 17%), 1fr)); gap: 6px; }
+.cy-energy button { min-width: 0; }
+.cy-energy small { hyphens: auto; overflow-wrap: break-word; max-width: 100%; }
 .cy-energy button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 9px 2px; border-radius: 14px; background: var(--fill); }
 .cy-energy b { font-size: 1.0625rem; font-weight: 760; }
 .cy-energy small { font-size: 0.6875rem; color: var(--muted); font-weight: 600; }

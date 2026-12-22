@@ -5464,6 +5464,14 @@ test('fil (v0.10.181) : retirer une autre séance ne touche pas le récap ; « R
   if (!/\r\nSEQUENCE:\d+\r\n/.test(ics)) throw new Error('SEQUENCE absent');
 });
 
+test('grand texte en anglais (v0.10.182) : lignes du plan, série, énergie du cycle', () => {
+  const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8');
+  if (!/\.plan-row \{ flex-wrap: wrap; \}\s*\.plan-row > span:not\(\.mbadge\) \{ flex: 1 1 6em; overflow-wrap: break-word; \}\s*\.plan-row > b \{ margin-left: auto; \}/.test(css)) throw new Error('lignes du plan');
+  if (!/\.today-card \{ container-type: inline-size; \}/.test(css) || !/@container \(max-width: 15em\) \{ \.streak-hero \{ flex-wrap: wrap; \}/.test(css)) throw new Error('série');
+  if (!/\.cy-energy \{ display: grid; grid-template-columns: repeat\(auto-fit, minmax\(max\(3\.2em, 17%\), 1fr\)\);/.test(css)) throw new Error('énergie');
+  if (T.EN?.['Épuisée'] && T.EN['Épuisée'] !== 'Drained') throw new Error('libellé trop long pour une case');
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;
