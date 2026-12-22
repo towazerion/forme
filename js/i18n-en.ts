@@ -1795,6 +1795,7 @@ export default {
   'Ton coach de salle, gratuit': 'Your gym coach, free',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  'Récents': 'Recent',
   'court et intense, avec ou sans sauts': 'short and intense, with or without jumps',
   'Maladie du cœur, tension élevée ou longue période sans sport : demande d\'abord un avis médical. Douleur dans la poitrine, vertige ou malaise : arrête et appelle le 15 ou le 112.': 'Heart disease, high blood pressure or a long time without exercise: get medical advice first. Chest pain, dizziness or feeling faint: stop and call emergency services (112 in Europe).',
   'électrique : la dépense affichée sera trop haute': 'e-bike: the calories shown will be too high',

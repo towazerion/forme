@@ -266,7 +266,7 @@ export const BADGES = [
   { id: 'c10h', ic: 'heart', name: 'Dix heures de cardio', desc: '10 h de séances cardio au total', v: () => S.sessions.reduce((t, s) => t + (s.cardio ? s.duration || 0 : 0), 0) / 3600, goal: 10 },
   { id: 'who', ic: 'activity', name: 'Cœur en forme', desc: '150 min d\'effort soutenu en 7 jours (repère de l\'OMS)', v: () => bestHeartWeek(), goal: WHO_MIN },
   { id: 'ctop', ic: 'flag', name: 'Au sommet', desc: 'Valide le dernier palier d\'un parcours cardio', v: () => (S.sessions.some((s) => s.cardio?.next === 'top' || (s.cardio?.up && s.cardio.stage + 2 >= (s.cardio.n || 99))) ? 1 : 0), goal: 1 },
-  { id: 'km42', ic: 'steps', name: 'Marathon', desc: '42 km de cardio au total', v: () => S.sessions.reduce((t, s) => t + (+s.cardio?.km || 0), 0), goal: 42 },   // v0.10.213
+  { id: 'km42', ic: 'steps', name: 'Marathon', desc: '42 km de cardio au total', v: () => cardioKm('0000-01-01'), goal: 42 },   // v0.10.213
   { id: 'mob10', ic: 'waves', name: 'Souple', desc: '10 routines de mobilité', v: () => Object.values<any>(S.mob || {}).reduce((t, l) => t + (Array.isArray(l) ? l.length : 0), 0), goal: 10 },
   { id: 'goal1', ic: 'target', name: 'Parole tenue', desc: 'Atteins un objectif de charge', v: () => (Array.isArray(S.goals) ? S.goals : []).filter((g) => g?.done).length, goal: 1 },
   { id: 'early', ic: 'sun', name: 'Lève-tôt', desc: 'Une séance finie avant 9 h', v: () => (S.sessions.some((s) => s.end && new Date(s.end).getHours() < 9) ? 1 : 0), goal: 1 },
@@ -275,6 +275,8 @@ export const BADGES = [
   { id: 'night', ic: 'moon', name: 'Oiseau de nuit', desc: 'Une séance finie après 21 h', v: () => (S.sessions.some((s) => s.end && new Date(s.end).getHours() >= 21) ? 1 : 0), goal: 1 },
 ];
 /* v0.9.70 : un badge gagné le reste (séance supprimée, objectif changé, ami parti...) : on garde la liste dans settings.badgesWon */
+/** Kilomètres de cardio depuis un jour : séances et sorties libres. */
+export const cardioKm = (from: string, to = dk()) => S.sessions.reduce((t, s) => t + (s.date >= from && s.date <= to ? +s.cardio?.km || 0 : 0), 0) + Object.entries<any>(S.activities || {}).reduce((t, [d, l]) => t + (d >= from && d <= to && Array.isArray(l) ? l.reduce((u, a) => u + (a?.km > 0 ? +a.km : 0), 0) : 0), 0);
 export const badgeDone = (b) => (S.settings.badgesWon || []).includes(b.id) || b.v() >= b.goal;
 export function earnedBadges() {
   const ids = BADGES.filter(badgeDone).map((b) => b.id), won = S.settings.badgesWon || [];

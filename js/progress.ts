@@ -40,7 +40,7 @@ export function activityTab() {
   if (!S.sessions.length) return `<div class="card empty-hero">${glassSlot('empty', 'empty-obj')}<h2>${tr('Ton activité s\'affichera ici')}</h2>
     <p class="small muted">${tr('Régularité, bilan de la semaine et du mois, historique : tout se remplit dès ta première séance.')}</p>
     <button class="primary block with-ic" data-action="goto" data-tab="home">${ic('play')}${tr('Voir ma séance du jour')}</button>
-    <button class="plain block" data-action="he-past">${tr('Ajouter une séance passée')}</button></div>`;
+    <button class="plain block" data-action="he-past">${tr('Ajouter une séance passée')}</button></div>${cardioCard()}`;
   // le calendrier d'abord : c'est la vue la plus parlante (régularité d'un coup d'œil)
   const paused = pauseOn();
   return `<div class="card">

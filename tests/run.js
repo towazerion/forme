@@ -6150,6 +6150,16 @@ test('relecture 3 (v0.10.216) : circuits doux et grossesse, muscles montrés, d�
   expect(['Développé couché prise serrée', 'Pompes diamant', 'Squat sumo haltère', 'Tractions supination', 'Développé couché barre', 'Leg extension'].map((n) => T.exMuscles(n).help), [['Pectoraux', 'Épaules'], ['Pectoraux', 'Épaules'], ['Quadriceps'], ['Dos (tirage vertical)'], ['Triceps', 'Épaules'], []]);
 });
 
+test('recherche d\'exercice et récents (v0.10.217) : abréviations, noms anglais en français, kilomètres des sorties', () => {
+  const names = (q) => { T.UI.pickFor = null; T.UI.editTpl = null; T.UI.exE = ''; T.UI.exG = ''; return [...T.exListHTML(q).matchAll(/data-action="x-pick" data-name="([^"]+)"/g)].map((m) => m[1]); };
+  expect([names('dc').includes('Développé couché barre'), names('sdt').includes('Soulevé de terre'), names('rdl').every((n) => /roumain/.test(n)), names('bench').includes('Développé couché barre'), names('pull up').includes('Tractions'), names('lat pulldown').includes('Tirage vertical'), names('zzz')], [true, true, true, true, true, true, []]);
+  T.S.sessions = [{ id: 'a', date: day(2), name: 'x', results: [{ name: 'Curl marteau', outcome: 'done' }, { name: 'Dips', outcome: 'skip' }] }, { id: 'b', date: day(1), name: 'x', results: [{ name: 'Goblet squat', outcome: 'done' }] }];
+  expect([T.recentEx(new Set()), T.recentEx(new Set(['goblet squat'])), names('').slice(0, 2)], [['Goblet squat', 'Curl marteau'], ['Curl marteau'], ['Goblet squat', 'Curl marteau']]);
+  T.S.activities = { [T.dk()]: [{ id: 'o', sport: 'run', min: 30, km: 5.2, out: true, kcal: 1 }] };
+  T.S.sessions.push({ id: 'c', date: T.dk(), name: 'Marche', duration: 1800, results: [], cardio: { km: 3 } });
+  expect([T.cardioKm(T.dk()), /2 séances de cardio/.test(T.cardioCard()), /8,2 km/.test(T.cardioCard())], [8.2, true, true]);
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });

@@ -6,6 +6,7 @@ import { LOC, getLang, nf, own, pl, tr } from './i18n.ts';
 import { roundTo } from './session.ts';
 import { backupSoon } from './sync.ts';
 import { IC, ic, showSheet, toast } from './ui.ts';
+import { IMPORT_ALIAS } from './importcsv.ts';
 import { LIB, MORE } from './library.ts';
 import type { State, UiState } from './types.ts';
 
@@ -20,7 +21,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.216';
+export const APP_VERSION = '0.10.217';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -547,22 +548,38 @@ export function newExercise(name) {
   return { id: uid(), name, sets: 3, min: st.min, reps: st.reps, max: st.max, w: st.w, inc: st.inc, rest: BIG.includes(g) ? 120 : 75, note: typeof cueOf === 'function' ? cueOf(name) : '', fails: st.fails || 0, ...(st.bw ? { bw: true } : {}) };
 }
 
+/** v0.10.217 · Façons courantes de chercher un exercice : abréviations de salle et noms anglais (les alias de l'import, js/importcsv.ts). */
+const SEARCH: Record<string, string> = { dc: 'developpe couche', dm: 'developpe militaire', di: 'developpe incline', sdt: 'souleve de terre', rdl: 'souleve de terre roumain', ohp: 'developpe militaire', abdos: 'abdos', gainage: 'planche', ischio: 'ischios', fesses: 'fessiers', cuisses: 'quadriceps', pecs: 'pectoraux', trapezes: 'shrugs', 'avant-bras': 'poignets', lombaires: 'lombaires' };
+let ALIAS_N: [string, string][] | null = null;
+export function searchNames(f: string): Set<string> {
+  ALIAS_N ||= Object.entries(IMPORT_ALIAS).map(([k, v]) => [` ${k}`, norm(v)]);
+  return f.length < 3 ? new Set() : new Set(ALIAS_N.filter(([k]) => k.includes(` ${f}`)).map(([, v]) => v));
+}
+/** Exercices faits le plus récemment (6 au plus), hors de ceux déjà dans la séance. */
+export function recentEx(skip: Set<string>, n = 6): string[] {
+  const out = new Map<string, string>();
+  for (let i = S.sessions.length - 1; i >= 0 && i >= S.sessions.length - 40 && out.size < n; i--) for (const r of S.sessions[i].results || []) { const k = norm(r.name); if (out.size < n && r.outcome && r.outcome !== 'skip' && CAT_IDX.has(k) && !skip.has(k)) out.set(k, CAT_IDX.get(k).c[0]); }
+  return [...out.values()];
+}
 export function exListHTML(q = '') {
   const look = UI.pickFor === 'browse';   // v0.10.213 : on consulte, on n'ajoute rien
-  const f = fold(q), inTpl = new Set<any>(((look ? [] : UI.pickFor === 'session' ? S.active?.items : UI.pickFor === 'hist' ? UI.hE?.items : UI.pickFor === 'ob' ? UI.obP?.mine?.[UI.obPick]?.ex : tplById(UI.editTpl)?.exercises) || []).map((x) => norm(x.name)));
+  const f0 = fold(q).trim(), f = own(SEARCH, f0) ?? f0, alias = searchNames(f0), inTpl = new Set<any>(((look ? [] : UI.pickFor === 'session' ? S.active?.items : UI.pickFor === 'hist' ? UI.hE?.items : UI.pickFor === 'ob' ? UI.obP?.mine?.[UI.obPick]?.ex : tplById(UI.editTpl)?.exercises) || []).map((x) => norm(x.name)));
   // v0.10.205 : filtres (muscle, matériel) et exercices perso dans leur groupe ; une recherche passe outre le muscle choisi
   const eq = UI.exE || '', allow = eq === 'mine' ? equipSet(UI.pickFor === 'ob' ? UI.obP : profileOf()) : '', mine = Object.values<any>(S.customEx || {});
   const okEq = (c) => !eq || (eq === 'mine' ? fits(allow, c[0], c[5]) : eq === 'w' ? 'wg'.includes(c[5]) : c[5] === eq);
-  const out = Object.entries<any>(CATALOG).filter(([g]) => f || !UI.exG || UI.exG === g).map(([g, base]) => {
+  const row = ([n, , , , , e]) => { const has = inTpl.has(norm(n)), st = exerciseSetup(n);
+    // v0.10.46 · à côté de chaque exercice, « Bien faire » : consignes et schéma avant de l'ajouter
+    return `<div class="ex-pick-row"><button class="food-row ${has ? 'has' : ''}" data-action="${look ? 'ex-sheet' : 'x-pick'}" data-name="${esc(n)}"><span class="grow"><b>${esc(tr(n))}</b><br>
+          <span class="small muted">${has ? tr('déjà dans la séance') : `${st.min}-${st.max} ${/\(secondes/.test(n) ? 's' : /\(pas\)/.test(n) ? tr('pas') : 'reps'} · ${equipTxt(e)}${st.w ? ` · ${kg(st.w)}\u00a0${U()}` : ''}`}</span></span>${ic(has ? 'check' : look ? 'chevR' : 'plus')}</button>${look ? '' : `
+          <button class="icon ex-peek" data-action="ex-peek" data-name="${esc(n)}" aria-label="${esc(tr('Bien faire : {x}', { x: tr(n) }))}">${ic('info')}</button>`}</div>`; };
+  const rec = !f && !UI.exG ? recentEx(inTpl).map((n) => CAT_IDX.get(norm(n)).c).filter(okEq) : [];
+  const recent = rec.length ? `<div class="ex-group"><div class="ex-group-head">${ic('history')}<b>${tr('Récents')}</b></div>${rec.map(row).join('')}</div>` : '';
+  const out = recent + Object.entries<any>(CATALOG).filter(([g]) => f || !UI.exG || UI.exG === g).map(([g, base]) => {
     const list = [...mine.filter((x) => x?.g === g && x.name && !CAT_IDX.has(norm(x.name))).map((x) => [x.name, 0, 0, 0, 0, x.equip]), ...base];
-    const rows = list.filter((c) => okEq(c)).filter(([n]) => !f || fold(n).includes(f) || fold(g).includes(f) || fold(tr(n)).includes(f) || fold(tr(g)).includes(f));   // recherche aussi en anglais
+    const rows = list.filter((c) => okEq(c)).filter(([n]) => !f || alias.has(norm(n)) || fold(n).includes(f) || fold(g).includes(f) || fold(tr(n)).includes(f) || fold(tr(g)).includes(f));   // recherche aussi en anglais
     if (!rows.length) return '';
     return `<div class="ex-group"><div class="ex-group-head">${muscleBadge(g, 26)}<b>${tr(g)}</b></div>
-      ${rows.map(([n, , , , , e]) => { const has = inTpl.has(norm(n)), st = exerciseSetup(n);
-        // v0.10.46 · à côté de chaque exercice, « Bien faire » : consignes et schéma avant de l'ajouter
-        return `<div class="ex-pick-row"><button class="food-row ${has ? 'has' : ''}" data-action="${look ? 'ex-sheet' : 'x-pick'}" data-name="${esc(n)}"><span class="grow"><b>${esc(tr(n))}</b><br>
-          <span class="small muted">${has ? tr('déjà dans la séance') : `${st.min}-${st.max} ${/\(secondes/.test(n) ? 's' : /\(pas\)/.test(n) ? tr('pas') : 'reps'} · ${equipTxt(e)}${st.w ? ` · ${kg(st.w)}\u00a0${U()}` : ''}`}</span></span>${ic(has ? 'check' : look ? 'chevR' : 'plus')}</button>${look ? '' : `
-          <button class="icon ex-peek" data-action="ex-peek" data-name="${esc(n)}" aria-label="${esc(tr('Bien faire : {x}', { x: tr(n) }))}">${ic('info')}</button>`}</div>`; }).join('')}</div>`;
+      ${rows.map(row).join('')}</div>`;
   }).join('');
   return out || `<p class="empty">${tr('Aucun exercice trouvé.')}</p>${eq || UI.exG ? `<button class="tinted block" data-action="ex-filt" data-k="0">${tr('Retirer les filtres')}</button>` : ''}`;
 }
