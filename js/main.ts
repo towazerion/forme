@@ -619,7 +619,7 @@ export const ACTIONS = {
   'act-step': (el) => { UI.act.min = Math.max(5, Math.min(600, (UI.act.min || 0) + +el.dataset.d)); buzz(8); refreshActivity(); },
   'act-int': (el) => { UI.act.int = el.dataset.v; buzz(8); refreshActivity(); },
   'act-ok': () => saveActivity(),
-  'act-del': () => { const id = UI.act?.id, k = fday(), was = actsOf(k); closeSheet(); S.activities[k] = actsOf(k).filter((a) => a.id !== id); if (!S.activities[k].length) delete S.activities[k]; save(); render(); toast(tr('Activité supprimée'), () => { S.activities[k] = was; save(); render(); if (cloudUser()) { cloudPushSummary(); cloudPushScores(); } }); if (cloudUser()) { cloudPushSummary(); cloudPushScores(); } },
+  'act-del': () => { const id = UI.act?.id, k = UI.act?.day || fday(), was = actsOf(k); closeSheet(); S.activities[k] = actsOf(k).filter((a) => a.id !== id); if (!S.activities[k].length) delete S.activities[k]; save(); render(); toast(tr('Activité supprimée'), () => { S.activities[k] = was; save(); render(); if (cloudUser()) { cloudPushSummary(); cloudPushScores(); } }); if (cloudUser()) { cloudPushSummary(); cloudPushScores(); } },
   // calories conseillées recalculées (Profil › Objectif et nutrition)
   'kcal-advised': () => {
     const n = advisedNutrition(); if (!n) { toast(tr('Pèse-toi d\'abord : le calcul part de ton poids')); return; }
@@ -897,7 +897,7 @@ export const ACTIONS = {
     if (!(P.q > 0) || !Number.isFinite(P.q)) { toast(tr('Indique une quantité')); return; }   // v0.9.59 : eau, thé… (0 kcal) s'ajoutent quand même ; v0.10.111 : 2 g d'un aliment léger (arrondi à 0 kcal) aussi ; v0.10.130 : jamais une quantité infinie
     closeSheet();
     const extra = P.g ? { g: P.g, u: P.unit || 'g', m: P.mode } : {};
-    if (!P.id) return addMeal(P.name, P.kcal, P.p, P.q, { ...extra, c: P.c, f: P.f, ...(P.pu ? { pu: 1 } : {}) });   // v0.10.123 : protéines inconnues, toujours
+    if (!P.id) return addMeal(P.name, P.kcal, P.p, P.q, { ...extra, c: P.c, f: P.f, ...(P.pu ? { pu: 1 } : {}) }, P.day);   // v0.10.123 : protéines inconnues, toujours
     const k = P.day || fday(), m = mealsOf(k).find((x) => x.id === P.id); if (!m) return;
     const sBefore = streak().n, wasOk = foodStatus(k) === 'ok';
     const moved = P.slot != null && P.slot !== (m.slot || '') ? P.slot : null;
@@ -918,7 +918,7 @@ export const ACTIONS = {
   },
   'meal-copy': (el) => {
     const from = mealsOf(addDays(fday(), -1)).filter((m) => m.slot === el.dataset.s);
-    closeSheet(); addMeals(from.map((m) => ({ name: m.name, kcal: m.bk ?? m.kcal, p: m.bp ?? m.p, c: m.bc, f: m.bf, q: m.q || 1, slot: m.slot, g: m.g, u: m.u, m: m.m, pu: m.pu })));   // v0.10.110 : protéines inconnues gardées, comme pour la journée
+    closeSheet(); if (!from.length) return; addMeals(from.map((m) => ({ name: m.name, kcal: m.bk ?? m.kcal, p: m.bp ?? m.p, c: m.bc, f: m.bf, q: m.q || 1, slot: m.slot, g: m.g, u: m.u, m: m.m, pu: m.pu })));   // v0.10.110 : protéines inconnues gardées, comme pour la journée
   },  'meal-custom': () => {
     const n = $('#meal-n').value.trim(), k = num($('#meal-k').value), pIn = $('#meal-p').value.trim(), p = Math.min(500, Math.max(0, num(pIn) || 0));   // v0.10.110 : ni négatif ni démesuré   // v0.9.99 : protéines vides = inconnues, pas 0
     if (!n || $('#meal-k').value.trim() === '' || !(k >= 0) || k > 10000) { toast(tr('Indique au moins un nom et les calories')); return; }

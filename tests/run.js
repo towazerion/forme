@@ -3462,7 +3462,7 @@ test('repas (v0.10.123) : un aliment aux protéines inconnues le reste quand on 
   const html = T.mealListHTML('');
   expect(/data-name="Gâteau maison"[^>]*data-pu="1"/.test(html), true);
   const src = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8');
-  expect([/\.\.\.\(el\.dataset\.pu \? \{ pu: 1 \} : \{\}\)/.test(src), /f: P\.f, \.\.\.\(P\.pu \? \{ pu: 1 \} : \{\}\) \}\);/.test(src), /v\('ob-ft'\) != null \|\| v\('ob-in'\) != null/.test(src)], [true, true, true]);
+  expect([/\.\.\.\(el\.dataset\.pu \? \{ pu: 1 \} : \{\}\)/.test(src), /f: P\.f, \.\.\.\(P\.pu \? \{ pu: 1 \} : \{\}\) \}(, P\.day)?\);/.test(src), /v\('ob-ft'\) != null \|\| v\('ob-in'\) != null/.test(src)], [true, true, true]);
   T.S.meals = keep;
 });
 test('interface (v0.10.122) : un « Annuler » disparu ne sert plus, et ne sert qu\'une fois', () => {
@@ -4996,6 +4996,24 @@ test('moteur de séance, 2e passe (v0.10.145) : enchaînement fini jamais perdu,
   T.S.active = null; T.UI.pickFor = null;
   T.S.sessions.length = keepS; T.S.templates = JSON.parse(keepT); T.S.library = JSON.parse(keepL);
   expect([kept, o2, n1 === n0], [true, 'fail', true]);
+});
+
+test('nutrition, 2e passe (v0.10.146) : activité et repas sur le jour affiché, « Comme hier » vide sans plantage, collations complètes', () => {
+  const a0 = T.S.activities, m0 = T.S.meals, fd0 = T.UI.foodDay;
+  const y = T.addDays(T.dk(), -1);
+  T.S.activities = { [y]: [{ id: 'a1', sport: 'run', name: 'Course', min: 30, int: 'mid', kcal: 300 }] };
+  T.UI.foodDay = y; T.openActivity(T.S.activities[y][0]);
+  T.UI.foodDay = null;   // « minuit » : le jour affiché a changé entre l'ouverture et l'enregistrement
+  T.UI.act.min = 40; T.saveActivity();
+  const acts = [T.S.activities[y]?.length, T.S.activities[T.dk()]?.length || 0, T.S.activities[y]?.[0].min];
+  T.S.meals = {};
+  T.UI.foodDay = y; T.openPortion({ name: 'Pomme', kcal: 50, p: 0, g: 150, unit: 'g', mode: 'g' }); const d = T.UI.portion.day;
+  T.UI.foodDay = null; T.addMeal('Pomme', 50, 0, 1, {}, d);
+  const meals = [T.S.meals[y]?.length, (T.S.meals[T.dk()] || []).length];
+  let ok = true; try { T.addMeals([]); } catch (e) { ok = false; }
+  const html = T.snackHTML ? T.snackHTML() : fs.readFileSync(path.join(root, 'js/nutrition.ts'), 'utf8');
+  T.S.activities = a0; T.S.meals = m0; T.UI.foodDay = fd0; T.UI.act = null; T.UI.portion = null; T.closeSheet?.();
+  expect([acts, meals, ok, /data-c="\$\{s\.c\}" data-f="\$\{s\.f\}"/.test(html)], [[1, 0, 40], [1, 0], true, true]);
 });
 
 (async () => {

@@ -126,6 +126,7 @@ export async function lookupBarcode(code) {
     const k100 = n['energy-kcal_100g'] ?? (kj != null ? kj / 4.184 : null);
     if (d.status !== 1 || !pr) { scanMsg('Code {c} lu, mais produit absent d\'Open Food Facts. Ajoute-le en repas perso.', { c: code }); return; }
     if (k100 == null) { scanMsg('Produit trouvé, mais sans calories renseignées. Ajoute-le en repas perso.'); return; }
+    if ($('#scan-code')?.value !== code) return;   // v0.10.146 : réponse arrivée après un autre choix ou la fermeture
     const g = +pr.serving_quantity > 0 && +pr.serving_quantity < 1000 ? Math.round(+pr.serving_quantity) : 100;
     const name = (pr.product_name_fr || pr.product_name || pr.generic_name_fr || 'Produit').trim(), brand = (pr.brands || '').split(',')[0].trim();
     openPortion({ name: `${name}${brand && !name.toLowerCase().includes(brand.toLowerCase()) ? ` · ${brand}` : ''}`, kcal: Math.round(k100 * g / 100), p: Math.round((n.proteins_100g || 0) * g / 10) / 10,
@@ -164,8 +165,9 @@ export function openCustomMeal(name = '') {
 }
 
 /** Ajoute un ou plusieurs repas du jour (q = nombre de portions), avec fête si l'objectif est atteint. */
-export function addMeals(list) {
-  const k = fday(), sBefore = streak().n, wasOk = foodStatus(k) === 'ok';
+export function addMeals(list, on = '') {
+  if (!list.length) return;   // v0.10.146 : « Comme hier » vide après minuit plantait
+  const k = on || fday(), sBefore = streak().n, wasOk = foodStatus(k) === 'ok';
   S.meals = S.meals || {};
   const day = (S.meals[k] = S.meals[k] || []);
   for (const m of list) {
@@ -180,7 +182,7 @@ export function addMeals(list) {
   else toast(list.length > 1 ? tr('{n} aliments : +{k} kcal', { n: list.length, k: added }) : tr('{x} : +{k} kcal', { x: list[0].name, k: added }));
   if (nowOk && !wasOk) streakAfter(sBefore);
 }
-export const addMeal = (name, kcal, p, q = 1, extra = {}) => addMeals([{ name, kcal, p, q, ...extra }]);
+export const addMeal = (name, kcal, p, q = 1, extra = {}, on = '') => addMeals([{ name, kcal, p, q, ...extra }], on);
 
 /* ---------- Quantité d'un aliment : en portions, ou au gramme près ----------
    P = { name, kcal, p (pour 1 portion), g (grammes d'une portion, si connu), unit ('g' ou 'ml'), mode ('q' ou 'g'), q (nb de portions) }.
@@ -228,7 +230,7 @@ export function portionHTML() {
 }
 export function openPortion(P) {
   stopScan();
-  UI.portion = { q: 1, ...P };
+  UI.portion = { q: 1, day: fday(), ...P };   // v0.10.146 : le jour affiché à l'ouverture (ajout validé après minuit)
   if (!UI.portion.g) UI.portion.mode = 'q';
   else if (!UI.portion.mode) UI.portion.mode = 'g'; // un aliment qui se pèse : en grammes d'abord
   $('#sheet-title').textContent = tr(P.id ? 'Modifier la quantité' : 'Quelle quantité ?');
@@ -289,6 +291,7 @@ export function openActivity(a = null, home = false) {
   UI.act = a ? { id: a.id, sport: a.sport, min: a.min, int: a.int || 'mid', own: a.own ? a.kcal : null }
     : { sport: home ? (last?.sport && last.sport !== 'work' ? last.sport : 'walk') : last?.sport || 'run', min: home ? Math.max(30, last?.min || 30) : last?.min || 45, int: 'mid', own: null };   // reprend le dernier sport noté
   if (home) UI.act.home = true;
+  UI.act.day = fday();   // v0.10.146 : enregistrée sur le jour affiché, même après minuit
   $('#sheet-title').textContent = tr(a ? 'Modifier l\'activité' : home ? 'Une autre activité' : 'Activité en plus');
   $('#sheet-body').innerHTML = activityHTML();
   showSheet();
@@ -296,7 +299,7 @@ export function openActivity(a = null, home = false) {
 export const refreshActivity = () => { const y = $('#sheet-body')?.scrollTop; $('#sheet-body').innerHTML = activityHTML(); if (y) $('#sheet-body').scrollTop = y; };
 /** Enregistre l'activité du jour affiché, puis met à jour l'objectif du jour. */
 export function saveActivity() {
-  const A = UI.act, kc = actKcal(A), k = fday();
+  const A = UI.act, kc = actKcal(A), k = A.day || fday();
   if (!(A.min > 0) && A.own == null) { toast(tr('Indique une durée')); return; }
   if (!kc) { toast(tr('Indique les calories')); return; }
   S.activities = S.activities || {};
@@ -333,7 +336,7 @@ export function snacksCard(v) {
     <p class="small muted center" style="margin:4px 0 6px">${tr(need ? 'Une de ces collations avant de dormir suffit souvent.' : 'Des collations faciles, qui calent peu. Elles changent chaque jour.')}</p>
     ${pick.map((s) => `<div class="list-item snack"><span class="grow"><b>${esc(tr(s.n))}</b><br><span class="small muted">${esc(tr(s.d))}</span></span>
       <span class="snack-kcal"><b>${s.kcal}</b><small>kcal</small><small>${tr('{n} g prot.', { n: s.p })}</small></span>
-      <button class="icon add-snack" data-action="meal-pick" data-name="${esc(s.n)}" data-kcal="${s.kcal}" data-p="${s.p}" aria-label="${tr('Ajouter {x}', { x: esc(tr(s.n)) })}">${ic('plus')}</button></div>`).join('')}
+      <button class="icon add-snack" data-action="meal-pick" data-name="${esc(s.n)}" data-kcal="${s.kcal}" data-p="${s.p}" data-c="${s.c}" data-f="${s.f}" aria-label="${tr('Ajouter {x}', { x: esc(tr(s.n)) })}">${ic('plus')}</button></div>`).join('')}
   </div>`;
 }
 
