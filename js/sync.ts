@@ -3,6 +3,7 @@ import { APP_VERSION, BAK, DATA_V, KEY, S, convertData, defaults, hydrate, isOut
 import { logAppError } from './errors.ts';
 import { merge3, same, withIds } from './merge.ts';
 import { PDB, PHOTOS, loadPhotos } from './progress.ts';
+import { LOC, tr } from './i18n.ts';
 
 /* Forme · sync.ts : avec un compte, les données vivent sur le compte ; chaque téléphone en garde une copie (ouverture
    immédiate, hors ligne). Tout revient sur un nouveau téléphone, sans code, et plusieurs appareils restent d'accord.
@@ -184,7 +185,7 @@ export const jsonBytes = (d) => { const t = JSON.stringify(d); try { return new 
 /** Part utilisée (0 à 1), d'après la dernière synchronisation. */
 export const backupShare = () => (cloudState().backupSize || 0) / BACKUP_MAX;
 /** « 2,4 Mo » */
-export const moTxt = (b) => `${(Math.floor(b / 1e5) / 10).toLocaleString('fr-FR', { minimumFractionDigits: b >= 1e6 && b % 1e6 ? 1 : 0 })} Mo`;   // vers le bas : 2,9 Mo, jamais « 3 Mo sur 3 Mo » avant d'y être
+export const moTxt = (b) => tr('{n} Mo', { n: (Math.floor(b / 1e5) / 10).toLocaleString(LOC(), { minimumFractionDigits: b >= 1e6 && b % 1e6 ? 1 : 0 }) });   // vers le bas : 2,9 Mo, jamais « 3 Mo sur 3 Mo » avant d'y être
 /** Alléger : les repas de plus d'un an deviennent un seul résumé par jour (mêmes calories et protéines, même série).
     Ce qui grossit le plus vite, ce sont les repas (5 à 10 aliments par jour, tous les jours). Rien d'autre n'est touché. */
 export function slimMeals(d = S, days = 365, today = new Date()) {

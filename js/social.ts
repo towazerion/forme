@@ -462,7 +462,7 @@ export function openTemplateInvite(P) {
     const k = P.tpls.length;
     $('#sheet-title').textContent = tr('Programme reçu');
     $('#sheet-body').innerHTML = `<p class="small muted tpl-in-count">${tr(pl(k) ? '{n} séances' : '{n} séance', { n: k })}</p>
-      <ul class="tpl-in-list">${P.tpls.map((t) => `<li><b>${esc(t.name)}</b><span class="small muted">${esc(t.ex.map((x) => tr(x.name)).join(' · '))}</span></li>`).join('')}</ul>
+      <ul class="tpl-in-list">${P.tpls.map((t) => `<li><b>${esc(tr(t.name))}</b><span class="small muted">${esc(t.ex.map((x) => tr(x.name)).join(' · '))}</span></li>`).join('')}</ul>
       <p class="small muted" style="margin:12px 0 14px">${tr('Tes charges de départ viennent de ton niveau : seuls les exercices, séries, reps et repos sont repris. Tes séances actuelles ne sont jamais supprimées : elles restent dans la liste, hors rotation si tu prends ce programme.')}</p>
       <button class="primary block big" data-action="tpl-accept" data-mine="1">${tr('En faire mon programme')}</button>
       <button class="tinted block" data-action="tpl-accept" style="margin-top:8px">${tr('Juste ajouter les séances')}</button>

@@ -5575,6 +5575,16 @@ test('mises à jour (v0.10.190) : worker relu au toucher, pas de rechargement fo
   expect([mine('forme-0.10.1@/forme/', SCOPE, OLD), mine('nacre-1@/forme/', SCOPE, OLD), mine('forme-0.9.0', SCOPE, OLD)], [true, false, true]);
 });
 
+test('anglais (v0.10.191) : séances des programmes 4-5 jours, notes du programme de départ, objectif force, Mo, QR traduits', () => {
+  const en = fs.readFileSync(path.join(root, 'js/i18n-en.ts'), 'utf8');
+  for (const k of ['Haut A', 'Bas B', 'Haut', 'Sans aucun matériel', 'Léger, focus posture.', 'QR code du lien', '{n} Mo']) if (!en.includes(`'${k}':`)) throw new Error(k);
+  const plan = fs.readFileSync(path.join(root, 'js/plan.ts'), 'utf8'), desc = plan.match(/desc: '(Des séries plus courtes[^']+)'/)[1];
+  if (!en.includes(`'${desc}':`)) throw new Error('objectif force');
+  const core = fs.readFileSync(path.join(root, 'js/core.ts'), 'utf8');
+  for (const n of core.matchAll(/E\('[^']+', \d+, [^)]*?, '((?:[^'\\]|\\')+)'\)/g)) if (!en.includes(`'${n[1]}':`)) throw new Error('note : ' + n[1]);
+  if (/toLocaleString\('fr-FR'/.test(fs.readFileSync(path.join(root, 'js/sync.ts'), 'utf8'))) throw new Error('Mo en dur');
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });

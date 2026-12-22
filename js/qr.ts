@@ -2,6 +2,7 @@
    Norme ISO/IEC 18004 : mode octets, correction d'erreurs de niveau L, versions 1 à 20 (jusqu'à ~850 caractères).
    Sert à montrer un défi ou un résumé à un ami qui le scanne avec son téléphone.
    Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
+import { tr } from './i18n.ts';
 
 // Par version (1 à 20), au niveau L : octets de correction par bloc, et nombre de blocs.
 export const QR_ECC = [7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28];
@@ -143,7 +144,7 @@ export function qrSvg(text) {
   const n = M.length;
   let d = '';
   M.forEach((row, y) => row.forEach((v, x) => { if (v) d += `M${x} ${y}h1v1h-1z`; }));
-  return `<svg class="qr" viewBox="-4 -4 ${n + 8} ${n + 8}" role="img" aria-label="QR code du lien" shape-rendering="crispEdges"><rect x="-4" y="-4" width="${n + 8}" height="${n + 8}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+  return `<svg class="qr" viewBox="-4 -4 ${n + 8} ${n + 8}" role="img" aria-label="${tr('QR code du lien')}" shape-rendering="crispEdges"><rect x="-4" y="-4" width="${n + 8}" height="${n + 8}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
 }
 
 /** QR code dessiné sur un canvas 2D (cartes à partager) : carré de côté s, marge blanche de 2 modules (la carte autour est claire). */
