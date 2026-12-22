@@ -9,7 +9,7 @@ import { ACTIONS_CLUBS } from './clubs.ts';
 import { $, actsOf, addDays, APP_VERSION, avg7, beforeAt, BU, bwk, bwN, bwv, capacityOf, CATALOG, convertLoads, daysBetween, defaults, distK, dk, DU, E, equipPickHTML, esc, exerciseSetup, exListHTML, fday, fmtDate, foodStatus, forgetLocal, gear, groupOf, haveToggle, hydrate, keepBefore, KEY, kg, LEN, mealsOf, MODELS, muscleBadge, newExercise, nextTemplate, norm, num, nutritionAdvice, openCustomEx, openExPicker, openGear, openPlates, placeDefaults, placeOf, PLATES, PLATES_LB, platesList, RESTORED, round1, round2, S, save, saveCustomEx, setKcal, setPerWeek, setS, smooth, SWAP_RESET, tplById, U, UI, uid, variantOf, weightStatus } from './core.ts';
 import { ACTIONS_CYCLE, CY, cyPeriods, cyc } from './cycle.ts';
 import { errorsBoot, logAppError } from './errors.ts';
-import { ACTIONS_FEEDLIFE, findPost, refreshPost } from './feedlife.ts';
+import { ACTIONS_FEEDLIFE, findPost, refreshPost, setPostPhoto } from './feedlife.ts';
 import { ACTIONS_FEEL } from './feel.ts';
 import { ACTIONS_FRIENDS, accountChange, gateNeeded, onlineBoot, renderGate } from './friends.ts';
 import { ambient, mountLumi } from './fx.ts';
@@ -1219,7 +1219,7 @@ export function boot() {
       const f = t.files[0], p = findPost(+t.dataset.id); t.value = '';
       if (!f || !p?.e.data?.u) return;
       toast(tr('Envoi de la photo…'));
-      addSessionPhoto(f, p.e.data.u).then(() => { p.e.data.ph = 1; toast(tr('Photo ajoutée à ta séance')); refreshPost(); render(); })
+      addSessionPhoto(f, p.e.data.u).then(() => { setPostPhoto(p, 1); toast(tr('Photo ajoutée à ta séance')); refreshPost(); render(); })
         .catch((e) => toast(e instanceof CloudError ? cloudMsg(e) : tr('Impossible de lire cette photo')));
       return;
     }

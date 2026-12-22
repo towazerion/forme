@@ -5129,6 +5129,23 @@ test('périodisation (v0.10.156) : cycle abîmé (durée 10, date illisible) ign
   } finally { Object.assign(T.S.settings, JSON.parse(was)); if (!JSON.parse(was).period) delete T.S.settings.period; }
 });
 
+test('amis (v0.10.157) : photo ajoutée ou retirée gardée dans le cache ; jamais « il y a -1 jours » ; synchro forcée relancée ; photos des clubs gardées', () => {
+  store.set(T.CLOUD_STORE, JSON.stringify({ queue: [], cache: { feed: [{ id: 7, user_id: 'me', data: { u: 'abc', ph: 1 } }], gfeed: [{ id: 9, user_id: 'x', data: { u: 'def' } }] } }));
+  try {
+    let p = T.findPost(7); T.setPostPhoto(p, 0);
+    expect(T.findPost(7).e.data.ph, 0, 'retrait relu depuis le cache');
+    p = T.findPost(9); T.setPostPhoto(p, 1);
+    expect(T.findPost(9).e.data.ph, 1, 'ajout (fil des clubs) relu depuis le cache');
+  } finally { store.delete(T.CLOUD_STORE); }
+  expect([T.idleDays({ sum: { last: T.addDays(T.dk(), 1) } }), T.idleDays({ sum: { last: day(3) } })], [0, 3]);
+  const fr = fs.readFileSync(path.join(root, 'js/friends.ts'), 'utf8'), am = fs.readFileSync(path.join(root, 'js/amis.ts'), 'utf8'), cl = fs.readFileSync(path.join(root, 'js/clubs.ts'), 'utf8'), mn = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8');
+  if (!/if \(onlineBusy\) return !force \? onlineBusy :/.test(fr)) throw new Error('onlineSync(true) doit relancer une synchro après celle en cours');
+  if (!/c\.gfeed \|\| \[\]\), \.\.\.pubRows\]/.test(am)) throw new Error('les photos du fil des clubs doivent rester en cache');
+  if (/<small>\$\{esc\(bits\)\}<\/small>/.test(cl)) throw new Error('texte du fil du club échappé deux fois (« à l&#39;instant »)');
+  if (/p\.e\.data\.ph = 1/.test(mn)) throw new Error('photo ajoutée : passer par setPostPhoto');
+  if (!/mark\(on\); render\(\)/.test(fr)) throw new Error('bravo : le bouton touché doit changer tout de suite (fiche d\'un défi)');
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;

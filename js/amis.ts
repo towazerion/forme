@@ -221,7 +221,8 @@ export async function loadFeedPhotos(root = document) {
   const c = cloudCache();
   // les photos publiques ouvertes restent aussi en cache tant que leur séance est affichée
   const pubRows = [...(PUB.follow?.rows || []), ...(PUB.discover?.rows || [])];
-  if (c?.feed) feedCachePrune([...c.feed, ...pubRows].filter((e) => e.data?.ph).flatMap((e) => [feedPhotoPath(e.user_id, e.data.u), feedThumbPath(e.user_id, e.data.u)])).catch(() => {});
+  // v0.10.157 : les photos du fil des clubs aussi (sinon retéléchargées à chaque lancement)
+  if (c?.feed) feedCachePrune([...c.feed, ...(c.gfeed || []), ...pubRows].filter((e) => e.data?.ph).flatMap((e) => [feedPhotoPath(e.user_id, e.data.u), feedThumbPath(e.user_id, e.data.u)])).catch(() => {});
 }
 /** Photo prise sur l'écran de fin de séance : envoyée, puis la ligne du fil est marquée « avec photo ». */
 export async function addSessionPhoto(file, u) {

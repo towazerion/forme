@@ -145,7 +145,7 @@ export function clubPageHTML(id, c = cloudCache()) {
     const thisWeek = dk(new Date(e.created_at)) >= weekStartIso;
     const side = mine ? (cheers.length ? `<span class="am-chip">${ic('heart')}<small>${cheers.length}</small></span>` : thisWeek ? `<span class="cl-plus">${tr('+1 pour le club')}</span>` : '')
       : `<button class="am-chip ${my ? 'on' : ''}" data-action="fr-cheer" data-id="${e.id}" data-k="${my || 'bravo'}" aria-pressed="${!!my}" aria-label="${tr(my ? 'Retirer ton bravo' : 'Dire bravo')}">${ic('thumb')}${cheers.length ? `<small>${cheers.length}</small>` : ''}</button>`;
-    return `<div class="cl-ev">${byId.has(e.user_id) ? memberAv(byId.get(e.user_id)) : avatar(e.user_id, who, mine)}<span class="grow"><b>${esc(who)} · ${esc(tr(d.n || (e.kind === 'cardio' ? 'Cardio' : 'Séance')))}</b><small>${esc(bits)}</small></span>${side}</div>`;
+    return `<div class="cl-ev">${byId.has(e.user_id) ? memberAv(byId.get(e.user_id)) : avatar(e.user_id, who, mine)}<span class="grow"><b>${esc(who)} · ${esc(tr(d.n || (e.kind === 'cardio' ? 'Cardio' : 'Séance')))}</b><small>${bits}</small></span>${side}</div>`;
   };
   return `<button class="plain" data-action="club-back" style="margin:0 0 8px 0">${ic('chevL')}${tr('Clubs')}</button>
     <div class="card cl-hero" style="${col}">

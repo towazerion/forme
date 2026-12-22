@@ -190,6 +190,13 @@ export function openPost(id, refresh = false) {
   return true;
 }
 /** Après un bravo ou un commentaire : le détail ouvert se met à jour. */
+/** v0.10.157 · photo ajoutée ou retirée : notée dans le cache enregistré (cloudCache() en relit une copie, la changer ne servait à rien). */
+export function setPostPhoto(p, v) {
+  p.e.data.ph = v;
+  if (p.pub) return;
+  const o = cloudState(), id = p.e.id, fix = (L) => (Array.isArray(L) ? L.map((x) => (x?.id === id && x.data ? { ...x, data: { ...x.data, ph: v } } : x)) : L);
+  if (o.cache) { o.cache.feed = fix(o.cache.feed); o.cache.gfeed = fix(o.cache.gfeed); cloudPut(o); }
+}
 export function refreshPost() {
   const box: any = document.querySelector?.('#sheet-body .pd[data-post]');
   if (box && !$('#sheet')?.hidden) openPost(+box.dataset.post, true);
@@ -331,7 +338,7 @@ export const ACTIONS_FEEDLIFE = {
   'post-menu': (el) => openPostMenu(+el.dataset.id),
   'post-photo-del': async (el) => {
     const p = findPost(+el.dataset.id), u = p?.e.data?.u; if (!u) return;
-    p.e.data.ph = 0; refreshPost(); render();
+    setPostPhoto(p, 0); refreshPost(); render();
     try { await cloudRpc('set_event_photo', { p_u: String(u).slice(0, 24), p_on: false }); } catch (e) { /* hors ligne : l'image manquera */ }
     dropSessionPhoto(u);
   },

@@ -45,7 +45,8 @@ export function agoTxt(iso, now = Date.now()) {
   return d === 1 ? tr('hier') : d < 7 ? tr('il y a {n} jours', { n: d }) : tr('le {d}', { d: new Date(t).toLocaleDateString(LOC(), { day: 'numeric', month: 'short' }) });
 }
 /** Jours depuis la dernière séance d'un ami (d'après son résumé), ou null. */
-export const idleDays = (f) => (f?.sum?.last && isDay(f.sum.last) ? daysBetween(f.sum.last, dk()) : null);
+// v0.10.157 : jamais négatif (un ami en avance d'un fuseau peut déjà être « demain »)
+export const idleDays = (f) => (f?.sum?.last && isDay(f.sum.last) ? Math.max(0, daysBetween(f.sum.last, dk())) : null);
 export const nameOf = (id, c = cloudCache(), raw = false) => (id === cloudUser()?.id ? (raw ? 'Toi' : tr('Toi')) : c?.names?.[id] || (c?.friends?.some((f) => f.id === id) ? (raw ? 'Un ami' : tr('Un ami')) : (raw ? 'Quelqu\'un' : tr('Quelqu\'un'))));   // raw : version enregistrée (en français)   // v0.9.90 : un inconnu n'est pas « un ami »
 /** Amis déjà relancés (« Motiver ») ces 20 dernières heures. */
 export const nudgedToday = (c = cloudCache(), me = cloudUser()?.id) => new Set<any>((c?.nudges || []).filter((n) => (n.kind || 'nudge') === 'nudge' && n.from_user === me && Date.now() - Date.parse(n.created_at) < 20 * 3600e3).map((n) => n.to_user));
@@ -53,9 +54,11 @@ export const friendsOnly = (c = cloudCache()) => (c?.friends || []).filter((f) =
 
 /* ---------- Rafraîchir : au démarrage, au retour dans l'app (2 min au plus souvent), après une action ---------- */
 export let onlineBusy = null, onlineLast = 0;
+let onlineNext = null;
 export function onlineSync(force = false) {
   if (!cloudUser()) return Promise.resolve(null);
-  if (onlineBusy) return onlineBusy;
+  // v0.10.157 : synchro demandée juste après une action (rejoindre un club, accepter un ami) pendant une synchro déjà partie : on en relance une après, sinon on rendait les données d'avant l'action
+  if (onlineBusy) return !force ? onlineBusy : (onlineNext ||= onlineBusy.then(() => { onlineNext = null; return onlineSync(true); }));
   if (!force && Date.now() - onlineLast < 120e3) return Promise.resolve(cloudCache());
   onlineLast = Date.now();
   onlineBusy = cloudRefresh()
@@ -687,8 +690,10 @@ export const ACTIONS_FRIENDS = {
     const had = c.cheers.find((x) => x.event_id === id && x.from_user === me);
     c.cheers = c.cheers.filter((x) => !(x.event_id === id && x.from_user === me));
     if (!had || had.kind !== k) c.cheers.unshift({ event_id: id, from_user: me, to_user: [...c.feed, ...(c.gfeed || [])].find((e) => e.id === id)?.user_id, kind: k, created_at: new Date().toISOString() });
-    const o = cloudState(); o.cache = c; cloudPut(o); buzz(10); render(); refreshPost();
-    try { await cloudCheer(id, k); } catch (e) { const o2 = cloudState(); o2.cache.cheers = prev; cloudPut(o2); render(); refreshPost(); toast(cloudMsg(e)); }
+    // v0.10.157 : le bouton touché change tout de suite, même dans une fiche que render() ne refait pas (fiche d'un défi) : sinon on retouchait et le bravo partait
+    const on = !had || had.kind !== k, mark = (v) => { el.classList?.toggle('on', v); el.setAttribute?.('aria-pressed', String(v)); };
+    const o = cloudState(); o.cache = c; cloudPut(o); buzz(10); mark(on); render(); refreshPost();
+    try { await cloudCheer(id, k); } catch (e) { const o2 = cloudState(); o2.cache.cheers = prev; cloudPut(o2); mark(!!had); render(); refreshPost(); toast(cloudMsg(e)); }
   },
   'fr-unpost': (el) => { closeSheet(); cloudUnpost(el.dataset.id); dropSessionPhoto(el.dataset.id); const c = cloudCache(); if (c) { const o = cloudState(); o.cache.feed = c.feed.filter((e) => e.data?.u !== el.dataset.id || e.user_id !== cloudUser().id); cloudPut(o); } if (UI.summary) { UI.summary.posted = null; UI.summary.unposted = true; } render(); toast(tr('Séance retirée de ton activité')); },
   'fr-join': async (el) => {
