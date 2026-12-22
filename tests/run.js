@@ -4724,7 +4724,7 @@ test('robustesse (v0.10.131) : 300 programmes modifiés au hasard (séances, exe
   expect([[...fails].slice(0, 8), [...bad].slice(0, 6)], [[], []]);
 });
 
-test('simulation (v0.10.132) : 15 mois d\'utilisation jour après jour (changements d\'heure, nouvel an, 29 février) : séances, repas, pesées, écrans sans plantage', () => {
+for (const [VAR, lbl] of [['fr', ''], ['en', ' — en anglais, en livres, cycle suivi']]) test('simulation (v0.10.132) : 15 mois d\'utilisation jour après jour (changements d\'heure, nouvel an, 29 février) : séances, repas, pesées, écrans sans plantage' + lbl, () => {
   let seed = +process.env.FUZZ_SEED || 1515; const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
   const RD = Date, keep = T.S, fails = new Set(), bad = new Set();
   let now = new RD(2027, 9, 20, 18, 30).getTime();   // octobre 2027 → janvier 2029 : 2 passages à l'heure d'hiver, 1 à l'heure d'été, 29 février 2028
@@ -4734,6 +4734,7 @@ test('simulation (v0.10.132) : 15 mois d\'utilisation jour après jour (changeme
     T.S = T.defaults(); T.S.onboarded = true;
     T.applyPlan(prof({ goal: 'muscle', days: 3 }), 80, null, 6);
     let kg = 80, sess = 0;
+    if (VAR === 'en') { T.S.settings.lang = 'en'; T.setLang('en'); T.convertData?.(T.S, 'lb'); T.S.settings.unit = 'lb'; T.S.cycle = { on: true, mode: 'normal', periods: [{ start: T.addDays(T.dk(), -10), len: 5 }], log: {}, len: 28, plen: 5 }; }
     for (let d = 0, D = +process.env.FUZZ_N || 460; d < D; d++) {
       now += 86400e3 + Math.floor((rnd() - 0.5) * 4 * 3600e3);
       const day = T.dk(); let where = day + ' début';
@@ -4764,7 +4765,7 @@ test('simulation (v0.10.132) : 15 mois d\'utilisation jour après jour (changeme
     const dates = T.S.sessions.map((x) => x.date);
     if (dates.some((x, i) => i && x < dates[i - 1])) bad.add('séances dans le désordre');
     if (T.S.sessions.length !== sess) bad.add(`séances ${T.S.sessions.length}/${sess}`);
-  } finally { globalThis.Date = RD; T.UI.pTab = undefined; T.S = keep; }
+  } finally { globalThis.Date = RD; T.UI.pTab = undefined; T.S = keep; T.setLang('fr'); }
   expect([[...fails].slice(0, 8), [...bad].slice(0, 6)], [[], []]);
 });
 
