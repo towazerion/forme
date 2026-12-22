@@ -2,6 +2,7 @@ import { pl, tr } from './i18n.ts';
 import { $, S, UI, dec, esc, fold, norm, num, round1, save, uid } from './core.ts';
 import { BASE } from './foods.ts';
 import { AVOID, DIETS, SLOT_CODE, foodHits, slotNow } from './home.ts';
+import { pregInfo } from './mama.ts';
 import { macroLine, openPortion } from './nutrition.ts';
 import { RECIPES } from './recipedata.ts';
 import { buzz, ic, showSheet, toast } from './ui.ts';
@@ -72,6 +73,19 @@ export function openRecipes() {
 }
 const filt = () => FILT.map(([k, l]) => `<button class="chip ${(UI.rcF || '') === k ? 'on' : ''}" aria-pressed="${(UI.rcF || '') === k}" data-action="rc-f" data-v="${k}">${tr(l)}</button>`).join('');
 
+/** v0.10.211 · Pendant la grossesse : ce qu'il faut changer dans cette recette (Santé.fr, NHS). */
+export function recPreg(r: Rec): string[] {
+  const has = (re: RegExp) => r.ing.some((x) => re.test(x[0])), out = [];
+  if (r.steps.some((s) => /mollets/.test(s))) out.push('Œufs bien cuits : 10 minutes, jaune ferme.');
+  if (has(/^Blanc de dinde \(tranches\)|^Jambon cru|^Saucisson/)) out.push('Remplace la charcuterie froide par de la viande que tu viens de cuire.');
+  if (has(/^Saumon fumé|^Surimi/)) out.push('Pas de poisson fumé ni de surimi : prends du poisson bien cuit.');
+  if (has(/^Crevettes/)) out.push('Achète les crevettes crues et cuis-les bien.');
+  if (has(/^(Feta|Mozzarella|Camembert|Fromage de chèvre)/)) out.push('Fromage au lait pasteurisé seulement.');
+  if (has(/^Fromage râpé/)) out.push('Râpe le fromage toi-même plutôt qu\'un sachet, ou fais-le bien cuire.');
+  if (has(/^Thon/)) out.push('Thon : à limiter (mercure).');
+  if (has(/^(Salade verte|Tomate|Concombre|Carottes|Fraises|Poivron|Pomme$)/)) out.push('Lave bien les fruits et les crudités.');
+  return out;
+}
 export function openRecipe(id: string, n = 0) {
   const r = recOf(id); if (!r) return openRecipes();
   const N = n || (UI.rcN?.id === id ? UI.rcN.n : r.n), v = perPortion(r); UI.rcN = { id, n: N };
@@ -81,6 +95,7 @@ export function openRecipe(id: string, n = 0) {
     <div class="row between rc-n"><b>${tr('Ingrédients')}</b><span class="rc-step"><button class="icon" data-action="rc-n" data-d="-1" ${N <= 1 ? 'disabled' : ''} aria-label="${tr('Moins')}">${ic('minus')}</button><span>${tr(pl(N) ? '{n} portions' : '{n} portion', { n: N })}</span><button class="icon" data-action="rc-n" data-d="1" ${N >= 12 ? 'disabled' : ''} aria-label="${tr('Plus')}">${ic('plus')}</button></span></div>
     <ul class="rc-ing">${r.ing.map(([a, g]) => { const [nm, w] = rawOf(a, (g * N) / r.n); return `<li><span>${esc(tr(nm))}</span><b>${qtyTxt(a in RAW ? nm : a, w)}</b></li>`; }).join('')}</ul>
     ${r.steps.length ? `<div class="section-label" style="margin:14px 0 4px">${tr('Préparation')}</div><ol class="rc-steps">${r.steps.map((s) => `<li>${esc(tr(s))}</li>`).join('')}</ol>` : ''}
+    ${pregInfo() && recPreg(r).length ? `<div class="hint with-ic" style="margin-top:12px">${ic('heart')}<span><b>${tr('Pendant ta grossesse')}</b><br>${recPreg(r).map((x) => esc(tr(x))).join('<br>')}</span></div>` : ''}
     ${/[gdn]/.test(r.tags || '') || (S.settings.avoid || []).length ? `<p class="small muted" style="margin:10px 0 0">${tr('Vérifie toujours l\'étiquette : un plat peut contenir des traces.')}</p>` : ''}
     <button class="primary block big" data-action="rc-eat" data-id="${esc(id)}" style="margin-top:14px">${tr('Ajouter à ma journée')}</button>
     <div class="grid2 he-acts"><button class="tinted with-ic" data-action="rc-shop" data-id="${esc(id)}">${ic('check')}${tr('Aux courses')}</button><button class="tinted with-ic" data-action="rc-edit" data-id="${esc(id)}">${ic('sliders')}${tr(r.mine ? 'Modifier' : 'Adapter')}</button></div>
@@ -165,7 +180,7 @@ export function openShop() {
 }
 
 export const ACTIONS_REC: Record<string, (el: any) => any> = {
-  'rc-open': () => { UI.rcE = null; openRecipes(); },
+  'rc-open': (el) => { UI.rcE = null; if (el?.closest?.('#view')) UI.mealSlot = slotNow(); openRecipes(); },   // depuis l'écran Nutrition : le moment présent, pas le dernier ouvert
   'rc-f': (el) => { UI.rcF = el.dataset.v; buzz(6); const x = $('#rc-f').scrollLeft; $('#rc-f').innerHTML = filt(); $('#rc-f').scrollLeft = x; $('#rc-list').innerHTML = recListHTML($('#rc-q')?.value || ''); $('#rc-list').scrollTop = 0; },
   'rc-view': (el) => openRecipe(el.dataset.id),
   'rc-n': (el) => { const c = UI.rcN; if (!c) return; buzz(6); const y = $('#sheet-body').scrollTop; openRecipe(c.id, Math.min(12, Math.max(1, c.n + +el.dataset.d))); $('#sheet-body').scrollTop = y; },
@@ -189,7 +204,7 @@ export const ACTIONS_REC: Record<string, (el: any) => any> = {
   'shop-open': () => openShop(),
   'shop-tick': (el) => { S.shop = shopList().map((x) => (x.id === el.dataset.id ? { ...x, ok: !x.ok } : x)); save(); buzz(10); const y = $('#sheet-body').scrollTop; openShop(); $('#sheet-body').scrollTop = y; },
   'shop-add': () => { const v = String($('#shop-in')?.value || '').trim().slice(0, 60); if (!v) return; S.shop = [...shopList(), { id: uid(), n: v }]; save(); buzz(8); openShop(); $('#shop-in')?.focus?.(); },
-  'shop-clean': () => { const old = S.shop; S.shop = shopList().filter((x) => !x.ok); save(); openShop(); toast(tr('Articles cochés retirés'), () => { S.shop = old; save(); if ($('#shop-in')) openShop(); }); },
+  'shop-clean': () => { const gone = shopList().filter((x) => x.ok); S.shop = shopList().filter((x) => !x.ok); save(); openShop(); toast(tr('Articles cochés retirés'), () => { S.shop = [...shopList(), ...gone]; save(); if ($('#shop-in')) openShop(); }); },
   'shop-send': async () => {
     const text = `${tr('Liste de courses')}\n${shopTxt()}`;
     try { if (navigator.share) { await navigator.share({ text }); return; } } catch (e) { if ((e as any)?.name === 'AbortError') return; }

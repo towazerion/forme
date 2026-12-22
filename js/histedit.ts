@@ -15,11 +15,13 @@ import { buzz, closeSheet, ic, openChoices, showSheet, toast } from './ui.ts';
    Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
 
 const MIN_DAY = '2000-01-01', MAX_SETS = 12, MAX_X = 20;
-/** Un exercice du brouillon : ses séries une à une. base : le résultat d'origine (séance modifiée). */
-interface EdItem { name: string; bw: boolean; sets: { reps: number | null; w: number | null }[]; base?: any }
+/** Un exercice du brouillon : ses séries une à une. base : le résultat d'origine (séance modifiée) ; o : la série d'origine
+    (côtés, reps en réserve) ; was : les séries telles qu'ouvertes, pour savoir si quelque chose a changé. */
+interface EdItem { name: string; bw: boolean; sets: { reps: number | null; w: number | null; o?: any }[]; base?: any; was?: string }
 const ed = () => UI.hE as { id: string | null; date: string; min: number; name: string; tplId?: string; items: EdItem[] } | null;
 
-const setsOf = (r): { reps: number; w: number | null }[] => (r.log?.length ? r.log.map((l) => ({ reps: l.reps, w: l.w ?? r.w ?? null })) : Array.from({ length: Math.min(MAX_SETS, r.sets || 1) }, () => ({ reps: r.outcome === 'fail' || r.outcome === 'easy' ? r.actual ?? r.reps : r.reps, w: r.w ?? null })));
+const sig = (sets) => JSON.stringify(sets.map((s) => [s.reps, s.w]));
+const setsOf = (r): { reps: number; w: number | null; o?: any }[] => (r.log?.length ? r.log.map((l) => ({ reps: l.reps, w: l.w ?? r.w ?? null, o: l })) : Array.from({ length: Math.min(MAX_SETS, r.sets || 1) }, () => ({ reps: r.outcome === 'fail' || r.outcome === 'easy' ? r.actual ?? r.reps : r.reps, w: r.w ?? null })));
 const fromPlan = (x): EdItem => ({ name: x.name, bw: !!x.bw, sets: Array.from({ length: Math.min(MAX_SETS, x.sets || 3) }, () => ({ reps: x.reps, w: x.w ?? null })) });
 
 /** Choix de départ d'une séance passée : une séance du programme (ses exercices et ses charges) ou une feuille vide. */
@@ -36,7 +38,7 @@ export function editNew(tplId?: string) {
 export function editOld(id: string) {
   const s = S.sessions.find((x) => x.id === id); if (!s || s.cardio) return;
   UI.hE = { id, date: s.date, min: Math.max(1, Math.round((s.duration || 0) / 60)), name: s.name, tplId: s.tplId,
-    items: s.results.map((r) => ({ name: r.name, bw: !!catalogOf(r.name)?.bw, sets: r.outcome === 'skip' ? [] : setsOf(r), base: r })) };
+    items: s.results.map((r) => { const sets = r.outcome === 'skip' ? [] : setsOf(r); return { name: r.name, bw: !!catalogOf(r.name)?.bw, sets, base: r, was: sig(sets) }; }) };
   edSheet();
 }
 const val = (v) => (v == null ? '' : String(v).replace('.', ','));
@@ -71,15 +73,20 @@ export function edResults(items: EdItem[], before = S.sessions) {
   const out = [];
   for (const x of items) {
     if (x.base?.outcome === 'skip' && !x.sets.length) { out.push(x.base); continue; }
-    const log = x.sets.filter((s) => s.reps != null && s.reps > 0).slice(0, MAX_SETS).map((s) => ({ reps: Math.min(1000, Math.round(s.reps)), w: s.w == null ? null : round2(Math.min(2000, Math.max(x.bw ? -300 : 0, s.w))) || (x.bw ? null : 0) }));
-    if (!log.length) continue;
     const b = x.base;
     // rien de changé : le résultat d'origine reste tel quel (reps en réserve, côtés, technique)
-    if (b && b.outcome !== 'skip' && JSON.stringify(setsOf(b).map((s) => [s.reps, s.w || null])) === JSON.stringify(log.map((s) => [s.reps, s.w || null]))) { out.push(b); continue; }
+    if (b && b.outcome !== 'skip' && x.was === sig(x.sets)) { out.push(b); continue; }
+    // une série d'origine à 0 rep (ratée) reste ; une série touchée garde ses reps en réserve et ses côtés
+    const log = x.sets.filter((s) => s.reps != null && (s.reps > 0 || s.o)).slice(0, MAX_SETS).map((s) => {
+      const reps = Math.min(1000, Math.max(0, Math.round(s.reps))), o = s.o || {}, d = reps - (o.reps ?? reps);
+      const w = s.w == null ? null : s.o && s.w === s.o.w ? s.w : round2(Math.min(2000, Math.max(x.bw ? -300 : 0, s.w))) || (x.bw ? null : 0);
+      return { ...o, reps, w, ...(o.l != null ? { l: Math.max(0, o.l + d), r: Math.max(0, o.r + d) } : {}) };
+    });
+    if (!log.some((l) => l.reps > 0)) continue;
     const aim = b && b.outcome !== 'skip' ? b.reps : Math.min(...log.map((l) => l.reps));
     const r = logOutcome({ sets: log.length, reps: aim, w: log[0].w, log });
     const prev = bestWeight(x.name, before), record = r.o !== 'fail' && !!r.w && prev != null && r.w > prev;
-    out.push({ name: x.name, sets: log.length, reps: aim, w: r.w || null, outcome: r.o, actual: r.o === 'done' ? null : r.actual, next: b?.next || 'same', record, log });
+    out.push({ ...(b && b.outcome !== 'skip' ? b : { next: 'same' }), name: x.name, sets: log.length, reps: aim, w: r.w || null, outcome: r.o, actual: r.o === 'done' ? null : r.actual, record, log });
   }
   return out;
 }
@@ -91,15 +98,27 @@ export function edSave() {
   const results = edResults(e.items, S.sessions.filter((x) => x !== old && x.date < e.date));
   if (!results.some((r) => r.outcome !== 'skip')) { toast(tr('Ajoute au moins une série')); return null; }
   const end = (d: string) => new Date(`${d}T18:00:00`).getTime();
-  const s: any = old ? { ...old, date: e.date, duration: e.min * 60 === Math.round((old.duration || 0) / 60) * 60 ? old.duration : e.min * 60, results, ...(old.date !== e.date ? { end: end(e.date) } : {}) }
+  const s: any = old ? { ...old, date: e.date, duration: e.min * 60 === Math.round((old.duration || 0) / 60) * 60 ? old.duration : e.min * 60, results, ...(old.date !== e.date ? { end: Math.min(Date.now(), end(e.date)) } : {}) }
     : { id: uid(), tplId: e.tplId, name: e.name, date: e.date, end: Math.min(Date.now(), end(e.date)), duration: e.min * 60, results };
   // à sa place dans l'historique : par date, après les séances du même jour (tri stable)
   S.sessions = (old ? S.sessions.map((x) => (x === old ? s : x)) : [...S.sessions, s]).map((x, i) => ({ x, i })).sort((a, b) => a.x.date.localeCompare(b.x.date) || a.i - b.i).map(({ x }) => x);
   // un exercice du programme encore sans charge prend celle-ci comme point de départ
   if (!old) for (const r of results) if (r.w > 0) for (const t of S.templates) for (const x of t.exercises || []) if (norm(x.name) === norm(r.name) && x.w == null) x.w = r.w;
+  redoRecords(new Set([...results, ...(old?.results || [])].map((r) => norm(r.name))), old && old.date < s.date ? old.date : s.date);
   UI.hE = null; save(); levelKeep(); save();
   if (cloudUser()) { cloudPushSummary(); cloudPushScores(); }
   return s;
+}
+
+/** Trophées des séances suivantes, pour les exercices touchés : une charge corrigée ou ajoutée avant change qui a battu le record. */
+function redoRecords(names: Set<string>, from: string) {
+  const best = new Map<string, number>();
+  for (const s of S.sessions) for (const r of s.results || []) {
+    const k = norm(r.name); if (!names.has(k) || !r.w || !(r.outcome === 'done' || r.outcome === 'easy')) continue;
+    const b = best.get(k);
+    if (s.date >= from) r.record = b != null && r.w > b;
+    best.set(k, Math.max(b ?? r.w, r.w));
+  }
 }
 
 /* ---------- Note de séance ---------- */
@@ -117,7 +136,7 @@ export function openNote(id: string) {
 }
 /** La note de la dernière fois, pour la même séance (affichée au début), ou null. */
 export function lastNote(a) {
-  const s = [...S.sessions].reverse().find((x) => (a.tplId ? x.tplId === a.tplId : x.name === a.name) && x.results?.length);
+  const L = [...S.sessions].reverse().filter((x) => x.results?.length), s = (a.tplId && L.find((x) => x.tplId === a.tplId)) || L.find((x) => x.name === a.name);
   return s?.note && typeof s.note === 'string' ? { note: s.note, date: s.date } : null;
 }
 /** Refaire une séance déjà faite : mêmes exercices, mêmes séries, charges d'aujourd'hui. */

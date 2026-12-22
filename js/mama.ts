@@ -122,16 +122,24 @@ export const MAMA_FLAGS = [
   // v0.10.205 : exercices de js/library.ts posés sur le ventre (banc incliné, sol)
   { c: 'P', re: /^$/, preg: 14, swap: true,
     txt: 'À plat ventre : à partir du 2e trimestre, prends une version assise ou debout.' },
+  // v0.10.211 : équilibre (HAS 2022 : éviter les activités à risque de chute) et charge posée sur le bas-ventre
+  { c: 'E', re: /^$/, preg: 14, swap: true,
+    txt: 'Équilibre : prends un appui ou une version à deux jambes.' },
+  { c: 'S', re: /^$/, preg: 0, post: 'rebuild', swap: true,
+    txt: 'Mouvement balistique : prends plutôt un soulevé de terre léger et contrôlé.' },
+  { c: 'V', re: /^hip thrust (barre|machine)$/i, preg: 14,
+    txt: 'Pas de barre ni de ceinture sur le ventre : prends la version sans charge.' },
 ];
 /** Repère actif pour un exercice selon la grossesse ou le post-partum (ou null). */
 export function mamaFlag(name, k = dk(), G = pregInfo(k), I = postInfo(k)) {
   const lib = LIB[catalogOf(name)?.name];   // v0.10.205 : repères écrits dans la fiche ; sinon, d'après le nom
+  let soft = null;   // un simple conseil laisse la place à un remplacement, s'il y en a un aussi
   for (const f of MAMA_FLAGS) {
     if (lib ? !(lib.f || '').includes(f.c) : !f.re.test(name)) continue;
-    if (G && G.sa != null && f.preg != null && G.sa >= f.preg) return f;
-    if (I && I.birth && f.post && (I.stage === 'rest' || I.stage === f.post)) return f;
+    if (G && G.sa != null && f.preg != null && G.sa >= f.preg) { if (f.swap) return f; soft ||= f; continue; }
+    if (I && I.birth && f.post && (I.stage === 'rest' || I.stage === f.post)) { if (f.swap) return f; soft ||= f; }
   }
-  return null;
+  return soft;
 }
 /** Conseil pour un exercice selon la grossesse ou le post-partum (ou ''). */
 export const mamaNote = (name, k = dk()) => tr(mamaFlag(name, k)?.txt || '');

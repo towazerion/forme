@@ -2,7 +2,8 @@ import { tr } from './i18n.ts';
 import { fmtSec, say, sayDur } from './cardio.ts';
 import { $, S, esc, fmtDur } from './core.ts';
 import { lumi } from './home.ts';
-import { beep, buzz, ic, keepAwake, setModal } from './ui.ts';
+import { focusSig } from './render.ts';
+import { beep, buzz, ic, keepAwake, setModal, sheetFrom } from './ui.ts';
 /* Forme · flow.ts (v0.10.206) : le lecteur plein écran à blocs minutés.
    Il sert aux routines de mobilité (js/mobility.ts), au minuteur d'intervalles et aux exercices tenus en séance (planche…).
    Il vit à part de la séance en cours (S.active) : on peut s'échauffer ou lancer un minuteur au milieu d'une séance.
@@ -33,7 +34,9 @@ const box = () => $('#flow');
 
 export function openFlow(o: FlowOpts) {
   if (!o.blocks.length || typeof document.createElement !== 'function') return;
-  Object.assign(FL, { o, i: 0, t0: Date.now(), pause: 0, beep: null, rounds: 0, sec: 0, end: null, from: document.activeElement });
+  Object.assign(FL, { o, i: 0, t0: Date.now(), pause: 0, beep: null, rounds: 0, sec: 0, end: null, from: null });
+  // le bouton touché est souvent dans une feuille qui se ferme : le focus reviendra à celui de l'écran qui l'avait ouverte
+  const a: any = document.activeElement, src = a?.closest?.('#sheet') ? sheetFrom : a; FL.from = src ? { el: src, sig: focusSig(src) } : null;
   let el = box();
   if (!el) {
     el = document.createElement('div');
@@ -122,7 +125,8 @@ export function closeFlow() {
   if (el) el.remove?.();
   if ($('#sheet')?.hidden !== false && !$('#celebrate')) setModal(false);
   if (!S.active) keepAwake(false);
-  try { FL.from?.isConnected && FL.from.focus?.({ preventScroll: true }); } catch (e) { /* ignoré */ }
+  const back = FL.from?.el?.isConnected ? FL.from.el : FL.from?.sig ? document.querySelector<HTMLElement>('#view')?.querySelector<HTMLElement>(FL.from.sig) : null;
+  try { back?.focus?.({ preventScroll: true }); } catch (e) { /* ignoré */ }
   FL.from = null;
   globalThis.dispatchEvent?.(new Event('forme:sheet'));
 }
@@ -150,6 +154,6 @@ export const ACTIONS_FLOW: Record<string, (el: any) => any> = {
   // exercice tenu : on s'arrête ici, les secondes tenues comptent
   'flow-stop': () => { const s = Math.floor(into()); FL.sec += s; finish(true, Math.max(1, s)); },
   // fermer en cours de route : ce qui est fait compte si c'est au moins la moitié
-  'flow-quit': () => { if (!FL.o) return; FL.sec += into(); if (!FL.o.silentEnd && FL.sec >= 0.5 * flowSec(FL.o.blocks)) return finish(true); if (FL.o.silentEnd) FL.o.done = undefined; finish(false); },
+  'flow-quit': () => { if (!FL.o) return; if (FL.end != null) return closeFlow(); FL.sec += into(); if (!FL.o.silentEnd && FL.sec >= 0.5 * flowSec(FL.o.blocks)) return finish(true); if (FL.o.silentEnd) FL.o.done = undefined; finish(false); },
   'flow-close': () => closeFlow(),
 };

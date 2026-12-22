@@ -20,7 +20,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.210';
+export const APP_VERSION = '0.10.211';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -884,7 +884,7 @@ export function sanitize(d) {
   if (obj(out.water)) { const w = {}; for (const [k, v] of Object.entries(out.water)) if (day(k) && num(v) > 0) w[k] = Math.min(15000, Math.round(num(v))); out.water = w; }
   // v0.10.209 · recettes et courses : des listes d'objets, ingrédients [nom, nombres…]
   for (const k of ['recipes', 'shop'] as const) if (out[k] !== undefined) out[k] = Array.isArray(out[k]) ? out[k].filter(obj) : [];
-  if (out.recipes) out.recipes = out.recipes.map((r) => ({ ...r, name: String(r.name ?? ''), n: Math.max(1, num(r.n)), ing: (Array.isArray(r.ing) ? r.ing : []).filter((x) => Array.isArray(x) && typeof x[0] === 'string').map((x) => [x[0], ...[1, 2, 3, 4, 5].map((i) => num(x[i]))]), steps: (Array.isArray(r.steps) ? r.steps : []).filter((x) => typeof x === 'string') }));
+  if (out.recipes) out.recipes = out.recipes.map((r) => ({ id: r.id, name: String(r.name ?? ''), n: Math.max(1, num(r.n)), ing: (Array.isArray(r.ing) ? r.ing : []).filter((x) => Array.isArray(x) && typeof x[0] === 'string').map((x) => [x[0], ...[1, 2, 3, 4, 5].map((i) => num(x[i]))]), steps: (Array.isArray(r.steps) ? r.steps : []).filter((x) => typeof x === 'string') }));
   if (out.shop) out.shop = out.shop.map((x) => (x.g === undefined || typeof x.g === 'number' ? x : { ...x, g: num(x.g) }));
   if (obj(out.mob)) out.mob = dayList(out.mob, (a) => (typeof a.min === 'number' && Number.isFinite(a.min) ? a : { ...a, min: num(a.min) }));
   // v0.10.128 · cycle : symptômes d'un jour toujours une liste
@@ -1079,6 +1079,7 @@ export function barOf(name) {
   const n = fold(name);
   if (/\bez\b/.test(n)) return 'ez';
   if (/\bbarre\b/.test(n)) return 'bar';
+  if (/landmine/.test(n)) return 'machine';   // v0.10.211 : un bout de barre au sol, pas 20 kg à soulever
   if (/presse a cuisses|hack squat|t-bar|mollets a la presse|smith/.test(n)) return 'machine';
   if (catalogOf(name)?.equip === 'b') return 'bar';   // v0.9.43 : exercice à la barre du catalogue, même sans « barre » dans le nom
   return 'none';

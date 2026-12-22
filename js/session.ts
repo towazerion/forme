@@ -496,7 +496,7 @@ export function nextPrescription(it) {
   if (it.outcome === 'done' && rirs.length && lastRir === 0 && it.prog !== 'linear' && !it.limit && it.w && it.reps + 1 > hi) { p.fails = 0; p.kind = 'limit'; p.limit = true; return p; }
   // v0.9.90 · 1re fois avec une charge suggérée : « trop facile » ou raté, on recale tout de suite la charge sur la force
   // estimée de la série faite (Epley), visée en bas de fourchette avec 2 reps en réserve, au lieu d'avancer palier par palier
-  if ((it.firstW || it.first) && it.w > 0 && !it.bw && it.prog !== 'manual' && (it.outcome === 'easy' || it.outcome === 'fail') && it.actual != null) {
+  if ((it.firstW || it.first) && it.w > 0 && !it.bw && !timed(it.name) && it.prog !== 'manual' && (it.outcome === 'easy' || it.outcome === 'fail') && it.actual != null) {
     const e1 = it.w * (1 + Math.max(1, it.actual) / 30), inc = it.inc || 1;
     const w = Math.max(inc, barW(barOf(it.name)), roundTo(e1 / (1 + (lo + 2) / 30), inc));
     if (it.outcome === 'easy' ? w > it.w + inc && !it.hold : w < it.w) { p.w = w; p.reps = lo; p.fails = 0; p.kind = 'calib'; return p; }
@@ -605,7 +605,7 @@ export function finishSession(light = false) {
       // v0.10.189 : exercices tenus « (secondes) » : la progression se lit en secondes, pas en reps
       const txt = {
         // v0.10.51 : traduit (ces lignes ne vivent que dans l'écran de fin, rien n'est enregistré)
-        weight: it.bw && it.w < 0 ? tr('moins d\'assistance : {a} → {b}', { a: loadTxt(it.w, true), b: loadTxt(p.w, true) || tr('poids du corps') }) : it.bw ? tr('lest : {a} → {b} · {r} reps', { a: loadTxt(it.w, true), b: loadTxt(p.w, true), r: p.reps }) : `${kg(it.w)} → ${kg(p.w)} ${U()} · ${p.reps} reps`,
+        weight: it.bw && it.w < 0 ? tr('moins d\'assistance : {a} → {b}', { a: loadTxt(it.w, true), b: loadTxt(p.w, true) || tr('poids du corps') }) : it.bw ? tr('lest : {a} → {b} · {r} reps', { a: loadTxt(it.w, true), b: loadTxt(p.w, true), r: p.reps }) : `${kg(it.w)} → ${kg(p.w)} ${U()} · ${p.reps} ${timed(it.name) ? 's' : 'reps'}`,
         reps: /secondes/i.test(it.name) ? `${it.reps} → ${p.reps} s` : `${it.reps} → ${p.reps} reps`,
         max: tr('haut de fourchette : monte la charge'),
         range: /secondes/i.test(it.name) ? tr('fourchette relevée : {a}-{b} s', { a: p.min, b: p.max }) : tr('fourchette relevée : {a}-{b} reps', { a: p.min, b: p.max }),

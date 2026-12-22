@@ -22,19 +22,22 @@ const PREP = 6, SWITCH = 4;   // secondes pour se mettre en place, puis pour cha
 
 /** Mouvements à écarter pour chaque zone ménagée (js/care.ts › ZONES). */
 const ZONE_OFF: Record<string, string[]> = {
-  shoulder: ['doorway', 'dislocate', 'wallslide', 'scappush', 'triover', 'inchworm', 'armcirc'],
-  elbow: ['scappush', 'inchworm', 'triover'],
+  shoulder: ['doorway', 'dislocate', 'wallslide', 'scappush', 'triover', 'inchworm', 'armcirc', 'crossarm', 'threadn', 'lungerot', 'chairext', 'child', 'sidebendst'],
+  elbow: ['scappush', 'inchworm', 'triover', 'sphinx', 'lungerot'],
   wrist: ['wristflex', 'wristext', 'wristcirc', 'scappush', 'inchworm', 'catcow', 'threadn', 'lungerot'],
-  lowback: ['fold', 'inchworm', 'seatedtwist', 'lungerot', 'sphinx', 'hip9090'],
-  hip: ['pigeon', 'hip9090', 'fig4', 'fig4lie', 'lungerot', 'deepsq', 'legswing', 'latswing'],
-  knee: ['pigeon', 'quadst', 'deepsq', 'hip9090', 'lungerot', 'hipflex', 'slowsq', 'child', 'catcow', 'threadn'],
-  ankle: ['anklewall', 'deepsq', 'calfst', 'soleus', 'legswing', 'latswing', 'march', 'inchworm', 'lungerot'],
+  lowback: ['fold', 'inchworm', 'seatedtwist', 'lungerot', 'sphinx', 'hip9090', 'hamst', 'deepsq', 'sidebendst', 'chairext'],
+  hip: ['pigeon', 'hip9090', 'fig4', 'fig4lie', 'lungerot', 'deepsq', 'legswing', 'latswing', 'hipflex', 'adductk', 'kneechest', 'child', 'seatedtwist'],
+  knee: ['pigeon', 'quadst', 'deepsq', 'hip9090', 'lungerot', 'hipflex', 'slowsq', 'child', 'catcow', 'threadn', 'anklewall', 'kneechest', 'seatedtwist', 'adductk'],
+  ankle: ['anklewall', 'deepsq', 'calfst', 'soleus', 'legswing', 'latswing', 'march', 'inchworm', 'lungerot', 'child', 'quadst'],
 };
+/** Pas avant l'accord de reprise après la naissance. */
+const POST_OFF = ['inchworm', 'scappush', 'lungerot', 'sphinx', 'deepsq'];
 /** La routine adaptée à la personne : { mv: [[id, secondes]], off: nombre retiré }. */
 export function routineMoves(r: Routine, k = dk()) {
-  const G = pregInfo(k), sa = G ? (G as any).sa ?? 0 : null, zones = careZones(k).map((z) => z.z);
+  // terme inconnu : on prend les précautions du 2e trimestre
+  const G = pregInfo(k), sa = G ? (G as any).sa ?? 14 : null, P: any = postInfo(k), rest = !!P?.birth && P.stage === 'rest', zones = careZones(k).map((z) => z.z);
   // grossesse : rien sur le dos à partir de 13 SA, à plat ventre à partir de 14 SA, ni torsion ou ventre comprimé
-  const bad = (id: string) => { const f = MOVES[id].f || ''; return (sa != null && (f.includes('T') || (sa >= 13 && f.includes('B')) || (sa >= 14 && f.includes('P')))) || zones.some((z) => ZONE_OFF[z]?.includes(id)); };
+  const bad = (id: string) => { const f = MOVES[id].f || ''; return (sa != null && (f.includes('T') || (sa >= 13 && f.includes('B')) || (sa >= 14 && f.includes('P')))) || (rest && POST_OFF.includes(id)) || zones.some((z) => ZONE_OFF[z]?.includes(id)); };
   const mv = r.mv.filter(([id]) => !bad(id)).map(([id, s]) => [id, s || MOVES[id].sec] as [string, number]);
   return { mv, off: r.mv.length - mv.length };
 }
@@ -72,7 +75,7 @@ export function openMobility() {
     ${FAMS.map(([f, l]) => `<div class="section-label" style="margin:16px 0 6px">${tr(l)}</div>${ROUTINES.filter((r) => r.fam === f).map((r) => `<button class="food-row mob-row" data-action="mob-open" data-id="${r.id}"><span class="grow"><b>${tr(r.name)}</b><br><span class="small muted">${tr(r.sub)}</span></span><span class="mob-min">${routineMin(r)}<small>min</small></span></button>`).join('')}`).join('')}
     <details class="faq mob-tip"><summary><span class="grow">${tr('Bon à savoir')}</span>${ic('chevR', 'chev')}</summary>
       <p>${tr('Avant l\'effort, bouge plutôt que de tenir : les étirements longs (plus d\'une minute) font perdre un peu de force juste après. Garde-les pour la fin ou un autre moment.')}</p>
-      <p>${tr('Pour gagner en souplesse : 2 à 3 fois par semaine, 10 à 30 secondes par étirement, jusqu\'à une tension légère, jamais une douleur.')}</p>
+      <p>${tr('Pour gagner en souplesse : 2 à 3 fois par semaine, 10 à 30 secondes par étirement (30 à 60 après 65 ans), jusqu\'à une tension légère, jamais une douleur.')}</p>
       <p>${tr('Les étirements ne suppriment presque pas les courbatures : fais-les pour la souplesse et le calme.')}</p></details>
     <button class="plain block" data-action="sheet-close" style="margin-top:10px">${tr('Fermer')}</button>`;
   showSheet();
@@ -82,7 +85,7 @@ export function openRoutine(id: string) {
   const { mv, off } = routineMoves(r), P = postInfo(), rest = P && (P as any).birth && (P as any).stage === 'rest';
   $('#sheet-title').textContent = tr(r.name);
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 10px">${tr(r.sub)} · ${routineMin(r)} min</p>
-    ${off ? `<div class="hint with-ic">${ic('heart')}<span>${tr(pl(off) ? '{n} mouvements retirés pour s\'adapter à toi (grossesse ou zone ménagée).' : '{n} mouvement retiré pour s\'adapter à toi (grossesse ou zone ménagée).', { n: off })}</span></div>` : ''}
+    ${off ? `<div class="hint with-ic">${ic('heart')}<span>${tr(pl(off) ? '{n} mouvements retirés pour s\'adapter à toi (grossesse, reprise ou zone ménagée).' : '{n} mouvement retiré pour s\'adapter à toi (grossesse, reprise ou zone ménagée).', { n: off })}</span></div>` : ''}
     ${rest ? `<div class="hint with-ic">${ic('info')}<span>${tr('Après la naissance, commence tout doucement, et demande d\'abord l\'avis de ta sage-femme ou de ton médecin.')}</span></div>` : ''}
     ${capacityOf(profileOf()).senior ? `<div class="hint with-ic">${ic('info')}<span>${tr('Garde un appui à portée de main pour les mouvements debout, et relève-toi lentement.')}</span></div>` : ''}
     <div class="mob-list">${mv.map(([k, s]) => `<div class="mob-mv">${moveSvg(MOVES[k], true)}<span class="grow"><b>${esc(tr(MOVES[k].name))}</b><small>${fmtSec(s)}${MOVES[k].two ? ` · ${tr('de chaque côté')}` : ''}</small></span></div>`).join('')}</div>
@@ -111,10 +114,12 @@ export const PRESETS: [string, string, { w: number; r: number; n: number; m?: st
   ['AMRAP 12 min', 'le plus de tours possible, tu les comptes d\'un appui', { w: 720, r: 0, n: 1, m: 'amrap' }],
 ];
 export function timerBlocks({ w, r, n, m }: { w: number; r: number; n: number; m?: string }): FlowBlock[] {
+  // grossesse, après la naissance, moins de 16 ans ou articulations à ménager : pas « à fond »
+  const easy = !!pregInfo() || !!(postInfo() as any)?.birth && (postInfo() as any).stage !== 'done' || capacityOf(profileOf()).gentle;
   const out: FlowBlock[] = [{ l: tr('Prépare-toi'), s: 10, k: 'rest', say: tr('Prépare-toi') }];
   for (let i = 1; i <= n; i++) {
     const l = m === 'emom' ? tr('Minute {n}', { n: i }) : m === 'amrap' ? tr('Le plus de tours possible') : n > 1 ? tr('Effort {n}', { n: i }) : tr('Effort');
-    out.push({ l, s: w, k: 'work', sub: 'à fond, mais propre', say: m === 'emom' ? l : tr('C\'est parti') });
+    out.push({ l, s: w, k: 'work', sub: easy ? 'à ton rythme' : 'à fond, mais propre', say: m === 'emom' ? l : tr('C\'est parti') });
     if (r && i < n) out.push({ l: tr('Récupère'), s: r, k: 'rest', sub: 'souffle', say: tr('Récupère') });
   }
   return out;
@@ -135,7 +140,12 @@ export function startTimer(p: { w: number; r: number; n: number; m?: string }, t
     done: ({ sec, rounds }) => (p.m === 'amrap' ? tr(pl(rounds) ? '{n} tours en {t}' : '{n} tour en {t}', { n: rounds, t: fmtSec(Math.max(0, sec - 10)) }) : undefined) });
 }
 /** Exercice tenu en séance (planche…) : 5 s pour se placer, puis le chrono ; à la fin, la série est validée toute seule. */
+export const twoSided = (name: string) => /par jambe|latéral|copenhague|valise/i.test(name);
 export function holdBlocks(name: string, sec: number, art = ''): FlowBlock[] {
+  const s = Math.max(5, sec), l = tr(name);
+  // un côté puis l'autre : la série est finie après les deux
+  if (twoSided(name)) return [{ l, s: 5, k: 'rest', art, side: tr('Côté gauche'), say: tr('Prépare-toi') }, { l, s, k: 'work', sub: 'tiens bon', art, side: tr('Côté gauche'), say: tr('C\'est parti') },
+    { l, s: 6, k: 'rest', sub: 'change de côté', art, side: tr('Côté droit'), say: tr('Change de côté') }, { l, s, k: 'work', sub: 'tiens bon', art, side: tr('Côté droit'), say: tr('C\'est parti') }];
   return [{ l: tr(name), s: 5, k: 'rest', art, say: tr('Prépare-toi') }, { l: tr(name), s: Math.max(5, sec), k: 'work', sub: 'tiens bon', art, say: tr('C\'est parti') }];
 }
 

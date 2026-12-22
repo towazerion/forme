@@ -147,7 +147,7 @@ export let bgTimer = null;
 document.addEventListener('visibilitychange', () => {
   clearTimeout(bgTimer);
   if (document.visibilityState === 'visible') {
-    if (S.active) keepAwake(true);
+    if (S.active || document.getElementById?.('flow')?.isConnected === true) keepAwake(true);   // v0.10.211 : le lecteur minuté aussi, hors séance
     // les bips programmés qui n'ont pas encore sonné sont annulés : le minuteur de l'écran reprend
     // v0.10.170 : repos fini pendant la veille : les bips restés en file sont arrêtés aussi (ils sonnaient en retard au retour)
     if (BG.notes.length && T.end - Date.now() > 300) { cancelRestBeeps(); BG.end = 0; } else if (BG.notes.length) { const end = BG.end; cancelRestBeeps(); BG.end = end; }
@@ -244,7 +244,9 @@ let sheetTimer = 0;
     les annonces (toast) et la fenêtre elle-même restent actives. */
 export function setModal(on, keep = '#sheet') {
   for (const el of Array.from<any>(document.body?.children || [])) {
-    if (!el?.matches || el.matches(`${keep}, script, [aria-live], #celebrate, #sheet`)) continue;
+    if (!el?.matches) continue;
+    if (el.matches(keep)) { el.inert = false; continue; }   // v0.10.211 : rendu actif s'il avait été mis de côté par une autre fenêtre
+    if (el.matches('script, [aria-live], #celebrate, #sheet')) continue;
     el.inert = !!on;
   }
 }

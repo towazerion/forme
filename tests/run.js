@@ -5927,6 +5927,59 @@ test('calcul du max (v0.10.210) : même formule que l\'app, charges au palier, j
   expect(T.loadTable(22, 'Squat barre').at(-1)[1], 20);
 });
 
+test('relecture (v0.10.211) : corriger une séance garde côtés, réserve, séries ratées et charges converties', () => {
+  const bul = { name: 'Fentes bulgares', sets: 3, reps: 10, w: 27.558, outcome: 'done', actual: null, next: 'reps', record: false, pz: 'v', log: [{ reps: 10, w: 27.558, l: 10, r: 10, rir: 2 }, { reps: 10, w: 27.558, l: 10, r: 10, rir: 2 }, { reps: 10, w: 27.558, l: 10, r: 10, rir: 1 }] };
+  const zero = { name: 'Chest press', sets: 3, reps: 8, w: 40, outcome: 'fail', actual: 0, record: false, log: [{ reps: 8, w: 40 }, { reps: 8, w: 40 }, { reps: 0, w: 40 }] };
+  T.S.sessions = [{ id: 'a', date: day(5), name: 'x', duration: 60, results: [bul, zero] }];
+  const before = JSON.stringify(T.S.sessions[0].results);
+  T.editOld('a'); T.UI.hE.date = day(4); T.edSave();
+  expect([T.S.sessions[0].date, JSON.stringify(T.S.sessions[0].results) === before], [day(4), true]);
+  T.editOld('a'); T.UI.hE.items[0].sets[2].reps = 11; T.edSave();
+  const r = T.S.sessions[0].results[0];
+  expect([r.log[0], r.log[2], r.pz], [{ reps: 10, w: 27.558, l: 10, r: 10, rir: 2 }, { reps: 11, w: 27.558, l: 11, r: 11, rir: 1 }, 'v']);
+  expect(T.S.sessions[0].results[1].log.map((l) => l.reps), [8, 8, 0]);
+});
+test('relecture (v0.10.211) : une charge corrigée rend leurs trophées aux séances suivantes', () => {
+  const s = (id, d, w, record) => ({ id, date: day(d), name: 'x', duration: 60, end: 1, results: [{ name: 'Chest press', sets: 1, reps: 8, w, outcome: 'done', record, log: [{ reps: 8, w }] }] });
+  T.S.sessions = [s('a', 9, 60, false), s('b', 6, 650, true), s('c', 3, 65, false)];
+  T.editOld('b'); T.UI.hE.items[0].sets[0].w = 62.5; T.edSave();
+  expect(T.S.sessions.map((x) => x.results[0].record), [false, true, true]);
+  T.editOld('c'); T.UI.hE.date = T.dk(); T.edSave();
+  expect(T.S.sessions.at(-1).end <= Date.now(), true, 'jamais dans le futur');
+});
+test('relecture (v0.10.211) : programme reçu ou tout prêt, la charge suit la nouvelle fourchette', () => {
+  T.S.templates = [{ id: 't', name: 'Force', rotation: true, exercises: [{ ...ex({ name: 'Presse à cuisses', w: 200, reps: 4, min: 3, max: 5, inc: 5 }), id: 'e' }] }];
+  const t = T.acceptTemplate({ name: 'Doux', ex: [{ name: 'Presse à cuisses', sets: 2, min: 10, max: 15, rest: 120 }] });
+  expect([t.exercises[0].reps, t.exercises[0].w], [10, 170]);
+  // âge et niveau : pas de séries de 3 à 5 pour un débutant, un ado ou un senior
+  for (const p of [{ level: 'new', age: 30 }, { level: 'adv', age: 17 }, { level: 'adv', age: 70 }, { level: 'mid', age: 58 }]) {
+    T.S.settings.profile = { ...T.defaultProfile(), ...p, ageAt: T.dk() };
+    for (const P of T.PROGS) for (const x of T.fitProg(P).tpls.flatMap((q) => q.ex)) if (!T.catalogOf(x.name).bw && (x.min < 6 || (p.age === 70 && x.sets > 3))) throw new Error(`${JSON.stringify(p)} ${P.id} ${x.name} ${x.sets}×${x.min}`);
+  }
+  T.S.settings.profile = { ...T.defaultProfile(), age: 70, ageAt: T.dk(), level: 'adv' };
+  expect(T.PROGS.filter((P) => !T.progOk(P)).map((P) => P.id), ['pb4', 'ppl6']);
+});
+test('relecture (v0.10.211) : secondes, chrono des deux côtés, recette abîmée, note d\'une séance libre', () => {
+  const p = T.nextPrescription(ex({ name: 'Marche du fermier haltères (secondes)', min: 20, reps: 30, max: 45, w: 20, inc: 2, firstW: true, outcome: 'easy', actual: 60 }));
+  expect(p.w <= 22, true, 'pas de recalage de la charge sur des secondes');
+  expect([T.holdBlocks('Gainage latéral (secondes)', 30).filter((b) => b.k === 'work').length, T.holdBlocks('Planche (secondes)', 30).filter((b) => b.k === 'work').length], [2, 1]);
+  const d = T.sanitize(JSON.parse(JSON.stringify({ ...T.S, recipes: [{ id: 'a', name: 'x', n: 1, ing: [], steps: [], min: '<img src=x onerror=1>', tags: '<b>' }] })));
+  expect(Object.keys(d.recipes[0]), ['id', 'name', 'n', 'ing', 'steps']);
+  T.S.sessions = [{ id: 'a', tplId: 'vieux', name: 'Séance libre', date: day(2), duration: 60, note: 'ok', results: [{ name: 'Chest press', outcome: 'done', sets: 1, reps: 5, w: 10 }] }];
+  expect(T.lastNote({ tplId: 'neuf', name: 'Séance libre' })?.note, 'ok');
+});
+test('relecture santé (v0.10.211) : terme inconnu prudent, repères ajoutés, aucune viande crue sans cuisson', () => {
+  T.S.cycle = { on: true, mode: 'preg', preg: {} };
+  expect(T.ROUTINES.flatMap((r) => T.routineMoves(r).mv.map(([k]) => k)).filter((k) => /[BPT]/.test(T.MOVES[k].f || '')), []);
+  T.S.cycle = { on: true, mode: 'preg', preg: { due: T.addDays(T.dk(), 100) } };
+  expect(['Swing kettlebell', 'Fentes barre', 'Sit-up', 'Fentes croisées haltères'].map((n) => !!T.mamaFlag(n)?.swap), [true, true, true, true]);
+  expect([!!T.mamaFlag('Hip thrust barre'), !!T.mamaFlag('Hip thrust barre')?.swap, !!T.mamaFlag('Rowing assis')], [true, false, false]);
+  expect(T.recPreg(T.recOf(T.RECIPES.find((r) => /avocat et œufs/.test(r.name)).id))[0], 'Œufs bien cuits : 10 minutes, jaune ferme.');
+  T.S.cycle = { on: false };
+  for (const r of T.RECIPES) if (r.ing.some(([n]) => /^(Blanc|Cuisse) de poulet cuit|^Steak haché/.test(n)) && !/plus rosé|plus de rose|dorer|mijote|Mijote|Enfourne/.test(r.steps.join(' '))) throw new Error(`${r.name} : cuisson de la viande`);
+  expect([T.zoneLoad('Soulevé de terre barre hexagonale', 'lowback'), T.zoneLoad('Sit-up', 'lowback'), T.barOf('Développé landmine')], [2, 2, 'machine']);
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });

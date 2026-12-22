@@ -38,7 +38,7 @@ export const PROGS: Prog[] = [
     ['Haut B', ['Développé incliné haltères|4×8-12/120', 'Tractions|4×5-10/120', 'Rowing assis|3×8-12/90', 'Élévations latérales haltères|4×12-15/60', 'Curl marteau|3×8-12/60', 'Extension triceps poulie nuque|3×10-15/60']],
     ['Bas B', ['Presse à cuisses|4×8-12/120', 'Hip thrust barre|4×8-12/120', 'Fentes bulgares|3×8-12/90', 'Leg curl assis|3×10-15/75', 'Mollets assis|4×12-20/60', 'Relevés de jambes|3×8-15/60']],
   ] },
-  { id: 'ppl3', name: 'Push / Pull / Legs', sub: 'pousser, tirer, jambes', who: 'Une famille de muscles par séance. À faire une fois par semaine, ou deux tours si tu as 6 jours.', place: 'gym', lv: 'mid', days: 3, s: [
+  { id: 'ppl3', name: 'Push / Pull / Legs', sub: 'pousser, tirer, jambes', who: 'Une famille de muscles par séance. À faire une fois par semaine, ou deux tours si tu as 6 jours ; avec 3 jours, un corps entier travaille chaque muscle plus souvent.', place: 'gym', lv: 'mid', days: 3, s: [
     ['Push', ['Développé couché barre|4×6-10/150', 'Développé incliné haltères|3×8-12/120', 'Développé épaules machine|3×8-12/90', 'Élévations latérales poulie|4×12-20/60', 'Extension triceps poulie|3×10-15/60', 'Extension triceps poulie nuque|2×10-15/60']],
     ['Pull', ['Tractions|4×5-10/150', 'Rowing machine appui pectoral|4×8-12/120', 'Tirage vertical prise neutre|3×8-12/90', 'Face pull|3×12-20/60', 'Curl barre EZ|3×8-12/60', 'Curl marteau|2×10-12/60']],
     ['Legs', ['Squat barre|4×6-10/150', 'Soulevé de terre roumain barre|4×8-10/120', 'Presse à cuisses|3×10-15/120', 'Leg curl|3×10-15/75', 'Mollets debout machine|4×10-15/60', 'Crunch poulie|3×10-15/60']],
@@ -68,10 +68,10 @@ export const PROGS: Prog[] = [
     ['Pull B', ['Tractions|4×5-10/150', 'Rowing assis|4×8-12/90', 'Pullover poulie haute|3×10-15/75', 'Face pull|3×12-20/60', 'Curl incliné haltères|3×8-12/75']],
     ['Legs B', ['Soulevé de terre roumain barre|4×6-10/150', 'Presse à cuisses|4×10-15/120', 'Hip thrust barre|3×8-12/120', 'Fentes marchées haltères|3×8-12/90', 'Mollets assis|4×12-20/60']],
   ] },
-  { id: 'db3', name: 'Haltères à la maison', sub: 'corps entier, sans banc', who: 'Une paire d\'haltères et un peu de place suffisent.', place: 'home', lv: 'new', days: 3, s: [
-    ['Maison A', ['Goblet squat|3×8-12/90', 'Développé au sol haltères|3×8-12/90', 'Rowing haltères buste penché|3×8-12/90', 'Glute bridge haltère|3×10-15/75', 'Curl biceps haltère|2×8-12/60', 'Planche (secondes)|2×30-60/60']],
+  { id: 'db3', name: 'Haltères à la maison', sub: 'corps entier, sans banc', who: 'Une paire d\'haltères, une marche et un peu de place suffisent.', place: 'home', lv: 'new', days: 3, s: [
+    ['Maison A', ['Goblet squat|3×8-12/90', 'Développé au sol haltères|3×8-12/90', 'Rowing haltères buste penché|3×8-12/90', 'Glute bridge haltère|3×10-15/75', 'Curl biceps haltère|2×8-12/60', 'Planche (secondes)|2×20-40/60']],
     ['Maison B', ['Soulevé de terre roumain haltères|3×8-12/90', 'Développé militaire haltères|3×8-12/90', 'Rowing haltère un bras|3×8-12/75', 'Step-up haltères|3×8-12/75', 'Extension triceps haltère nuque|2×10-15/60', 'Bird dog|2×8-12/45']],
-    ['Maison C', ['Squat sumo haltère|3×10-15/90', 'Pompes|3×8-20/75', 'Rowing coudes ouverts haltères|3×10-15/75', 'Fentes arrière haltères|3×8-12/75', 'Élévations latérales haltères|3×12-15/60', 'Crunch inversé|2×10-20/45']],
+    ['Maison C', ['Squat sumo haltère|3×10-15/90', 'Pompes sur les genoux|3×8-20/75', 'Rowing coudes ouverts haltères|3×10-15/75', 'Fentes arrière haltères|3×8-12/75', 'Élévations latérales haltères|3×12-15/60', 'Crunch inversé|2×10-20/45']],
   ] },
   { id: 'dbb4', name: 'Haltères et banc', sub: 'haut / bas, 4 séances', who: 'Un vrai programme de prise de muscle à la maison, avec un banc réglable.', place: 'home', lv: 'mid', days: 4, s: [
     ['Haut A', ['Développé couché haltères|4×8-12/120', 'Rowing haltère un bras|4×8-12/75', 'Développé militaire haltères|3×8-12/90', 'Pullover haltère|3×10-15/75', 'Curl incliné haltères|3×8-12/60', 'Barre au front haltères|3×10-15/60']],
@@ -80,8 +80,8 @@ export const PROGS: Prog[] = [
     ['Bas B', ['Squat haltères|4×8-12/90', 'Soulevé de terre roumain une jambe haltère|3×8-12/75', 'Fentes marchées haltères|3×10-12/90', 'Glute bridge haltère|3×12-15/60', 'Mollets une jambe haltère|3×10-15/60', 'Relevés de jambes allongé|3×8-20/60']],
   ] },
   { id: 'kb3', name: 'Kettlebell', sub: 'force et souffle, corps entier', who: 'Une ou deux kettlebells, un peu d\'espace. Apprends d\'abord le soulevé de terre avant le swing.', place: 'home', lv: 'mid', days: 3, s: [
-    ['Kettlebell A', ['Goblet squat kettlebell|4×8-12/90', 'Rowing kettlebell un bras|4×8-12/75', 'Développé kettlebell un bras|3×6-10/90', 'Swing kettlebell|4×10-20/75', 'Planche (secondes)|3×30-60/60']],
-    ['Kettlebell B', ['Soulevé de terre kettlebell|4×8-15/90', 'Pompes|4×8-20/75', 'Rowing kettlebell un bras|3×8-12/75', 'Fentes arrière avec appui|3×8-12/75', 'Marche du fermier kettlebells (secondes)|3×20-45/75']],
+    ['Kettlebell A', ['Soulevé de terre kettlebell|4×8-15/90', 'Pompes|4×8-20/75', 'Rowing kettlebell un bras|3×8-12/75', 'Fentes arrière avec appui|3×8-12/75', 'Marche valise kettlebell (secondes)|3×20-40/75']],
+    ['Kettlebell B', ['Goblet squat kettlebell|4×8-12/90', 'Swing kettlebell|4×10-20/75', 'Rowing kettlebell un bras|4×8-12/75', 'Développé kettlebell un bras|3×6-10/90', 'Planche (secondes)|3×30-60/60']],
   ] },
   { id: 'bw3', name: 'Poids du corps', sub: 'sans matériel, chez toi', who: 'Rien à acheter : le sol, une chaise et une table solide. Les variantes suivent tes progrès.', place: 'bw', lv: 'new', days: 3, s: [
     ['Corps A', ['Squat poids du corps|3×12-20/75', 'Pompes surélevées (mains sur un support)|3×8-20/75', 'Rowing inversé (sous une table ou une barre)|3×6-15/90', 'Glute bridge|3×12-20/60', 'Dead bug|2×10-15/45', 'Mollets debout (poids du corps)|2×15-25/45']],
@@ -89,15 +89,15 @@ export const PROGS: Prog[] = [
     ['Corps C', ['Step-up (poids du corps)|3×10-20/75', 'Pompes contre un mur|3×10-25/60', 'Rowing à la serviette (porte)|3×8-15/75', 'Chaise contre un mur (secondes)|3×20-60/60', 'Pont fessier une jambe|3×10-15/60', 'Planche (secondes)|2×30-60/45']],
   ] },
   { id: 'cali3', name: 'Tractions et pompes', sub: 'progresser au poids du corps', who: 'Une barre de traction et de la patience : tractions, pompes difficiles et gainage.', place: 'bw', lv: 'mid', days: 3, s: [
-    ['Tirer', ['Tractions|5×3-8/150', 'Tractions négatives|3×3-8/120', 'Rowing inversé (sous une table ou une barre)|3×8-15/90', 'Suspension (secondes)|3×15-45/60', 'Relevés de genoux suspendu|3×8-15/60']],
+    ['Tirer', ['Tractions|5×3-8/150', 'Rowing inversé (sous une table ou une barre)|3×8-15/90', 'Suspension (secondes)|3×15-45/60', 'Relevés de genoux suspendu|3×8-15/60']],
     ['Pousser', ['Pompes déclinées (pieds surélevés)|4×6-15/90', 'Pompes piquées mains surélevées|4×6-15/90', 'Pompes prise serrée|3×8-15/75', 'Planche toucher d\'épaules|3×10-24/60', 'Gainage creux (secondes)|3×15-40/60']],
-    ['Jambes', ['Squat bulgare (poids du corps)|4×8-15/90', 'Soulevé de terre roumain une jambe (poids du corps)|3×8-12/75', 'Leg curl glissé (serviette)|3×6-12/75', 'Chaise contre un mur (secondes)|3×30-60/60', 'Mollets une jambe (poids du corps)|4×12-20/45']],
+    ['Jambes et négatives', ['Tractions négatives|3×3-8/120', 'Squat bulgare (poids du corps)|4×8-15/90', 'Soulevé de terre roumain une jambe (poids du corps)|3×8-12/75', 'Leg curl glissé (serviette)|3×6-12/75', 'Chaise contre un mur (secondes)|3×30-60/60', 'Mollets une jambe (poids du corps)|4×12-20/45']],
   ] },
 ];
 const parse = (l: string) => { const m = /^(.+)\|(\d+)×(\d+)-(\d+)\/(\d+)$/.exec(l)!; return { name: m[1], sets: +m[2], min: +m[3], max: +m[4], rest: +m[5] }; };
 /** Le programme adapté à la personne : { tpls, n: exercices changés, off: retirés faute d'équivalent }. */
 export function fitProg(P: Prog, p = profileOf()) {
-  const allow = equipSet(p), { cap, gentle, kid, young } = capacityOf(p);
+  const allow = equipSet(p), { cap, gentle, kid, young, senior } = capacityOf(p), careful = gentle || p.level === 'new' || (p.age || 0) >= 55;
   let n = 0, off = 0;
   const tpls = P.s.map(([name, lines]) => {
     const taken = new Set<string>(lines.map((l) => norm(parse(l).name))), ex = [];
@@ -105,7 +105,7 @@ export function fitProg(P: Prog, p = profileOf()) {
       const c = catalogOf(x.name);
       if (!c) continue;
       const row = [c.name, 0, 0, 0, 0, c.equip, c.pattern];
-      if (!fits(allow, c.name, c.equip) || lvOf(row) > cap + 1 || (gentle && JOINT.has(c.name))) {
+      if (!fits(allow, c.name, c.equip) || lvOf(row) > cap + (gentle || kid ? 0 : 1) || (gentle && JOINT.has(c.name))) {
         const alt = altFor(c.g, c.pattern, allow, taken);
         if (!alt || (gentle && JOINT.has(alt))) { off++; continue; }
         taken.add(norm(alt)); n++;
@@ -117,18 +117,22 @@ export function fitProg(P: Prog, p = profileOf()) {
       ex.push(x);
     }
     // moins de 18 ans : pas de séries courtes et lourdes (même règle que plan.ts › planExercise)
-    const lo = kid ? 10 : young && p.level !== 'adv' ? 8 : 0;
-    return { name, ex: ex.map((x) => (lo && x.min < lo && !catalogOf(x.name)?.bw ? { ...x, min: lo, max: Math.max(lo + 4, x.max) } : x)) };
+    // v0.10.211 : débutant, 55 ans et plus, articulations à ménager ou 16-17 ans confirmé : jamais sous 6 reps avec une charge ; 3 séries au plus avant 16 ans et dès 65 ans
+    const lo = kid ? 10 : young && p.level !== 'adv' ? 8 : careful || young ? 6 : 0;
+    return { name, ex: ex.map((x) => ({ ...x, ...(lo && x.min < lo && !catalogOf(x.name)?.bw ? { min: lo, max: Math.max(lo + (lo > 6 ? 4 : 2), x.max) } : {}), ...(kid || senior ? { sets: Math.min(3, x.sets) } : {}) })) };
   });
   return { program: true, tpls, n, off };
 }
+/** Programmes à éviter à cet âge : gros volume 6 jours sur 7, ou très lourd. */
+const HARD = new Set(['ppl6', 'pb4']);
+export const progOk = (P: Prog, p = profileOf()) => { const { kid, senior } = capacityOf(p); return !(HARD.has(P.id) && (kid || senior)); };
 const place = () => UI.plPlace || placeOf(profileOf());
 export const progMin = (P: Prog) => { const m = P.s.map(([, l]) => tplMinutes(l.map(parse))); return Math.round(m.reduce((a, b) => a + b, 0) / m.length / 5) * 5; };
 const daysTxt = (n) => tr('{n} séances / sem.', { n });
 
 export function openProgs() {
   const cur = place(), rank = { new: 0, mid: 1, adv: 2 }, me = rank[profileOf().level] ?? 0;
-  const list = PROGS.filter((P) => P.place === cur).sort((a, b) => Math.abs(rank[a.lv] - me) - Math.abs(rank[b.lv] - me));
+  const list = PROGS.filter((P) => P.place === cur && progOk(P)).sort((a, b) => Math.abs(rank[a.lv] - me) - Math.abs(rank[b.lv] - me));
   $('#sheet-title').textContent = tr('Programmes tout prêts');
   $('#sheet-body').innerHTML = `<div class="seg mini portion-mode pl-seg" role="radiogroup" aria-label="${tr('Où t\'entraînes-tu ?')}">${[['gym', 'Salle'], ['home', 'Maison'], ['bw', 'Poids du corps']].map(([k, l]) => `<button class="${cur === k ? 'on' : ''}" role="radio" aria-checked="${cur === k}" data-action="pl-place" data-v="${k}">${tr(l)}</button>`).join('')}</div>
     ${list.map((P) => `<button class="food-row pl-row" data-action="pl-open" data-id="${P.id}"><span class="grow"><b>${tr(P.name)}</b><br><span class="small muted">${tr(P.sub)}</span><br><span class="small muted">${daysTxt(P.days)} · ~${progMin(P)} min · ${tr(LEVELS[P.lv].name)}</span></span>${ic('chevR', 'chev')}</button>`).join('')}

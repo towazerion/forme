@@ -23,7 +23,7 @@ import { ACTIONS_OBPLAN, goalFloor, goalMonths, goalReset, mineConvert, mineHTML
 import { ACTIONS_WATER } from './water.ts';
 import { ACTIONS_TOOLS, mxInput } from './tools.ts';
 import { ACTIONS_REC, recInput } from './recipes.ts';
-import { ACTIONS_HIST, histPick } from './histedit.ts';
+import { ACTIONS_HIST, edSheet, histPick } from './histedit.ts';
 import { ACTIONS_PROG } from './proglib.ts';
 import { ACTIONS_FLOW, FL, openFlow } from './flow.ts';
 import { ACTIONS_MOB, holdBlocks } from './mobility.ts';
@@ -626,8 +626,9 @@ export const ACTIONS = {
     takeSuggested(it);
     if (it.w == null && !it.bw) { toast(tr('Choisis d\'abord la charge')); return; }
     stopTimer();
+    const id = S.active.id, k = it.setsDone, nm = norm(it.name);   // une synchro peut recréer les objets pendant le chrono : on retrouve la série par son contenu
     openFlow({ title: tr('Série {n}', { n: it.setsDone + 1 }), blocks: holdBlocks(it.name, it.reps, demoSvg(it.name)), stopTxt: 'J\'arrête', silentEnd: true,
-      done: ({ held }) => { const x = S.active?.items?.[i]; if (x === it) ACTIONS['set-done']({ dataset: { i, ...(held && held < it.reps ? { reps: String(held) } : {}) } }); } });
+      done: ({ held }) => { const x = S.active?.items?.[i]; if (x && S.active.id === id && norm(x.name) === nm && x.setsDone === k) ACTIONS['set-done']({ dataset: { i, ...(held && held < it.reps ? { reps: String(held) } : {}) } }); } });
   },
   'set-done': (el) => {
     const it = curItem(el), i = +el.dataset.i, adv = !!S.settings.advanced;
@@ -880,7 +881,8 @@ export const ACTIONS = {
     if (typed != null && v !== typed) toast(tr('Valeur ramenée à {v}', { v: `${kg(v)} ${SH.unit}`.trim() }));
     const fn = SH.onOk; closeSheet(); fn?.(v);
   },
-  'sheet-close': () => closeSheet(),
+  // v0.10.211 : fermer la liste d'exercices pendant la saisie d'une séance passée ramène à la saisie (elle n'est pas perdue)
+  'sheet-close': () => { if (UI.pickFor === 'hist' && UI.hE && $('#ex-list')) return edSheet(); closeSheet(); },
   'timer-add': (el) => shiftTimer(+el.dataset.sec),
   'timer-stop': () => stopTimer(),
 
@@ -1118,8 +1120,8 @@ export const ACTIONS = {
    l'app ne se quitte que depuis l'accueil. Pour cela une entrée « garde » est posée dans l'historique tant qu'il y a
    quelque chose à fermer : Retour la consomme, on ferme, et on la repose s'il reste autre chose. */
 export function backTarget() {
-  if (FL.o) return () => ACTIONS['flow-quit']();   // v0.10.206 : lecteur minuté
-  if (!$('#sheet').hidden && !$('#sheet').classList.contains('closing')) return () => closeSheet();
+  if (FL.o && ($('#sheet').hidden || $('#sheet').classList.contains('closing'))) return () => ACTIONS['flow-quit']();   // v0.10.206 : lecteur minuté ; une feuille ouverte par-dessus se ferme d'abord
+  if (!$('#sheet').hidden && !$('#sheet').classList.contains('closing')) return () => ACTIONS['sheet-close']();
   if ($('#celebrate')) return () => closeCeleb();
   if ($('#gate') && UI.gateOpen && cloudState().skip && !CLOUD.required) return () => ACTIONS['gate-skip']();
   // v0.9.89 · présentation : Retour revient à l'étape d'avant (ou referme « Revoir la présentation ») au lieu de quitter l'app
@@ -1431,7 +1433,7 @@ export function boot() {
       if (e.target.type === 'search') { e.preventDefault(); e.target.blur(); (e.target.closest('.sheet-panel') as HTMLElement | null)?.focus({ preventScroll: true }); return; }   // le focus reste dans la feuille
     }
     if (e.key !== 'Escape') return;
-    if (!$('#sheet').hidden) closeSheet(); else if ($('#celebrate')) closeCeleb();
+    if (!$('#sheet').hidden) ACTIONS['sheet-close'](); else if (FL.o) ACTIONS['flow-quit'](); else if ($('#celebrate')) closeCeleb();
   });
   window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => !S.active && AFTER[UI.tab]?.(), 150); });
   applyTheme();
