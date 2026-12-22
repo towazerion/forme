@@ -147,7 +147,8 @@ export function csvExport() {
   // v0.10.55 : en anglais, fichier au format des tableurs anglais (virgule entre colonnes, point décimal), en-têtes et noms traduits
   const en = getLang() === 'en', SEP = en ? ',' : ';', dec = (x) => (en ? String(x) : String(x).replace('.', ','));
   const T = (x) => (en && typeof x === 'string' && x ? tr(x) : x);
-  const cell = (v) => { const t = v == null ? '' : typeof v === 'number' ? dec(Math.round(v * 100) / 100) : String(v); return (en ? /[,"\n\r]/ : /[;"\n\r]/).test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+  // v0.10.168 : un texte qui commence par = + - @ n'est pas lu comme une formule par le tableur
+  const cell = (v) => { let t = v == null ? '' : typeof v === 'number' ? dec(Math.round(v * 100) / 100) : String(v); if (typeof v === 'string' && /^[=+\-@\t\r]/.test(t)) t = `'${t}`; return (en ? /[,"\n\r]/ : /[;"\n\r]/).test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
   const res = en ? { done: 'done', easy: 'easy', fail: 'missed', skip: 'skipped' } : { done: 'réussi', easy: 'facile', fail: 'raté', skip: 'passé' }, u = U();
   const K = en ? { cardio: 'cardio', set: 'set', weigh: 'weigh-in', meal: 'meal', sport: 'activity', day: 'day', meas: 'measurement' } : { cardio: 'cardio', set: 'série', weigh: 'pesée', meal: 'repas', sport: 'sport', day: 'jour', meas: 'mensuration' };
   // v0.10.9 : + repas, bilan calories du jour, sports en plus et mensurations (3 colonnes de plus : kcal, protéines, détail)

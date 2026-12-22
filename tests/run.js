@@ -5250,7 +5250,7 @@ test('cardio (v0.10.164) : séance cardio abîmée abandonnée au chargement ; d
   const ok = T.sanitize({ ...base, active: { kind: 'cardio', start: Date.now(), blocks: [{ s: 60, i: 1, l: 'Marche' }] } });
   expect(Array.isArray(ok.active?.blocks), true, 'une séance cardio saine reste');
   const mn = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8'), cd = fs.readFileSync(path.join(root, 'js/cardio.ts'), 'utf8'), ui = fs.readFileSync(path.join(root, 'js/ui.ts'), 'utf8');
-  for (const [cond, what] of [[/'cd-skip', 'cd-pause'\]\)/.test(mn), 'double toucher Bloc suivant / Pause'], [/CD\.bi = null;\n  if \(a\.run\.pause/.test(cd), 'retour sur l\'app sans annonce'],
+  for (const [cond, what] of [[/'cd-skip', 'cd-pause'[,\]]/.test(mn), 'double toucher Bloc suivant / Pause'], [/CD\.bi = null;\n  if \(a\.run\.pause/.test(cd), 'retour sur l\'app sans annonce'],
     [/for \(let i = at\.i \+ 1; i <= a\.blocks\.length/.test(cd), 'tous les changements de bloc notifiés'], [/S\.weights = \[\.\.\.S\.weights, gone\]/.test(mn) && /S\.measures = \[\.\.\.S\.measures, gone\]/.test(mn), 'annulation ciblée pesée/mesure'],
     [/if \(!wakeWant\) \{ await l\.release\(\); return; \}/.test(ui), 'verrou d\'écran relâché après une demande en cours']]) if (!cond) throw new Error(what);
 });
@@ -5301,7 +5301,28 @@ test('progression (v0.10.167) : lest retiré au 2e échec, assistance linéaire 
   T.logW(it);
   expect(it.log.map((l) => l.w), [60, 60]);
   const mn = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8');
-  if (!/if \(o === 'easy' && actual != null\) for \(const l of it\.log/.test(mn) || !/round2\(\(e\.w \?\? it\.w \?\? 0\) \+ d/.test(mn)) throw new Error('trop facile / éditeur de série');
+  if (!/'set-w-to': \(el\) => \{ const it = curItem\(el\); it\.w = \+el\.dataset\.w; logW\(it\)/.test(mn) || !/if \(o === 'easy' && actual != null\) for \(const l of it\.log/.test(mn) || !/round2\(\(e\.w \?\? it\.w \?\? 0\) \+ d/.test(mn)) throw new Error('trop facile / éditeur de série');
+});
+
+test('présentation et progrès (v0.10.168) : objectif/semaine gardé au passage de niveau, assistance en lb, lieu gardé, formules CSV neutralisées', () => {
+  const keepS = JSON.parse(JSON.stringify({ p: T.S.settings.profile, pw: T.S.settings.perWeek, w: T.S.weights, t: T.S.templates, s: T.S.sessions, u: T.S.settings.unit, meals: T.S.meals }));
+  try {
+    T.S.settings.profile = { ...T.defaultProfile(), level: 'new', age: 30, sex: 'm', days: 3, minutes: 45, equip: 'gym', place: 'gym' };
+    T.S.settings.perWeek = 4; T.S.weights = [{ date: day(400), kg: 75 }];
+    T.S.templates = T.buildProgram(T.profileOf());
+    T.S.sessions = [...Array(30)].map((_, i) => mkSet(day(7 * i + 1), 'Squat barre', 100, 5)).concat([mkSet(day(2), 'Développé couché barre', 80, 5), mkSet(day(3), 'Tractions', 0, 8)]);
+    const r = T.levelUpApply();
+    expect([r?.rebuilt, T.S.settings.perWeek, T.S.settings.profile.place], [true, 4, 'gym'], 'objectif 4/sem. et lieu gardés');
+    T.S.settings.unit = 'kg'; const kgA = T.suggestWeight('Tractions assistées', { level: 'new', sex: 'm', age: 30 }, 80);
+    T.S.settings.unit = 'lb'; const lbA = T.suggestWeight('Tractions assistées', { level: 'new', sex: 'm', age: 30 }, 80);
+    expect([kgA, lbA <= -85 && lbA >= -90], [-40, true], 'assistance en lb : ' + lbA);
+    T.S.settings.unit = 'kg';
+    T.S.meals = { [today]: [{ id: 'm1', name: '=HYPERLINK("x")', kcal: 100, p: 1 }] };
+    const csv = T.csvExport();
+    expect([csv.includes(`'=HYPERLINK`), /;=HYPERLINK/.test(csv)], [true, false]);
+  } finally { T.S.settings.profile = keepS.p; T.S.settings.perWeek = keepS.pw; T.S.weights = keepS.w; T.S.templates = keepS.t; T.S.sessions = keepS.s; T.S.settings.unit = keepS.u; T.S.meals = keepS.meals; }
+  const mn = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8');
+  if (!/'ob-end': \(\) => \{ if \(Date\.now\(\) - obAt < 400\) return;/.test(mn) || !/mamaOb = d\.sex === 'f' &&/.test(mn)) throw new Error('présentation : double toucher / grossesse pour un homme');
 });
 
 (async () => {

@@ -117,7 +117,7 @@ export function bodyTab() {
 export function weighListHTML() {
   const L = [...S.weights].sort((a, b) => b.date.localeCompare(a.date));
   if (L.length < 2) return '';
-  const shown = L.slice(0, UI.weighAll ? 60 : 5);
+  const shown = L.slice(0, UI.weighAll ? L.length : 5);   // v0.10.168 : « Voir tout » montre tout (avant : 60)
   return `<div class="card weigh-card">
     <div class="row between" style="margin-bottom:6px"><h2>${tr('Mes pesées')}</h2><span class="small muted">${tr('touche pour corriger')}</span></div>
     ${shown.map((w) => { const prev = L[L.indexOf(w) + 1], dd = prev ? round1(w.kg - prev.kg) : null;

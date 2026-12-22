@@ -501,7 +501,8 @@ export function suggestWeight(name, p = profileOf(), bodyweight = weightStatus()
     let f = { new: 0.5, mid: 0.3, adv: 0.15 }[p.level] ?? 0.5;
     if (p.sex === 'f') f += 0.1;
     if (p.age >= 60 || (p.age && p.age < 16)) f += 0.1;
-    return -Math.min(roundTo(bodyweight * 0.7, 5), Math.max(5, roundTo(bodyweight * f, 5)));
+    // v0.10.168 : converti dans l'unité choisie (en lb, l'assistance était deux fois trop faible)
+    return -Math.min(roundTo(fromKg(bodyweight * 0.7), 5), Math.max(roundTo(fromKg(5), 5), roundTo(fromKg(bodyweight * f), 5)));
   }
   if (!c || c.bw || !bodyweight) return null;
   let r = START_RATIO[c.pattern]?.[c.equip] ?? START_RATIO.iso[c.equip] ?? 0.1;
@@ -526,7 +527,7 @@ export function applyPlan(p, weight, goalKg, months, { keepProgram = false } = {
   const prev = S.settings.profile || {};
   // v0.10.138 : p.age est déjà vieilli (profileOf) ; s'il n'a pas changé, on garde l'âge donné ET sa date, sinon l'âge comptait deux fois
   const ref = prev.ageAt || prev.builtAt, same = !!ref && p.age === ageNow(prev);
-  S.settings.profile = { goal: p.goal, sex: p.sex, age: same ? prev.age : p.age, ageAt: same ? ref : k, height: p.height, level: p.level, equip: p.equip, ...(p.bands != null ? { bands: !!p.bands } : {}), ...(p.bulk != null ? { bulk: !!p.bulk } : prev.bulk != null ? { bulk: prev.bulk } : {}), /* v0.10.115 : « prendre du poids quand même » gardé */ days: p.days, minutes: p.minutes, daily: p.daily || 'sit',
+  S.settings.profile = { goal: p.goal, sex: p.sex, age: same ? prev.age : p.age, ageAt: same ? ref : k, height: p.height, level: p.level, equip: p.equip, ...((p.place || prev.place) ? { place: p.place || prev.place } : {}), ...(p.bands != null ? { bands: !!p.bands } : {}), ...(p.bulk != null ? { bulk: !!p.bulk } : prev.bulk != null ? { bulk: prev.bulk } : {}), /* v0.10.115 : « prendre du poids quand même » gardé */ days: p.days, minutes: p.minutes, daily: p.daily || 'sit',
     cardio: p.cardio || 'none', cardioAct: p.cardioAct || 'walk', cardioLv: p.cardioLv ?? 0, cardioDays: p.cardioDays || 1, builtAt: k,
     // date du dernier changement de niveau (le passage automatique attend 8 semaines après)
     levelSince: S.settings.profile?.level && S.settings.profile.level !== p.level ? k : S.settings.profile?.levelSince };
@@ -607,7 +608,8 @@ export function levelUpApply(today = dk()) {
   const p = profileOf(), np = { ...p, level: u.to };
   const names = (ts) => ts.filter((t) => t.rotation !== false && !t.cardio).map((t) => t.exercises.map((x) => norm(x.name)).join('|')).join('/');
   const untouched = names(S.templates) === names(buildProgram(p));
-  if (untouched) applyPlan(np, null, null, null, { keepProgram: false });
+  // v0.10.168 : l'objectif de séances par semaine réglé à la main reste
+  if (untouched) { const pw = S.settings.perWeek; applyPlan(np, null, null, null, { keepProgram: false }); if (pw != null) S.settings.perWeek = pw; }
   else {
     // programme retouché : on garde les exercices, on met le nombre de séries du nouveau niveau
     S.settings.profile = { ...S.settings.profile, level: u.to };

@@ -149,7 +149,7 @@ export function obStepHTML(step, d) {
   // v0.9.61 : bloqué seulement si on s'éloigne encore du poids actuel ; au-delà de la butée (durée raccourcie), on peut toujours revenir
   const stuck = (dl) => !!w && g.dir !== 0 && Math.abs(round1(d.goalKg + dl) - w) > Math.abs(d.goalKg - w) && nutritionFor(pf, w, round1((round1(d.goalKg + dl) - w) / d.months)).capped;
   const bump = d.bump; d.bump = 0;
-  const mamaOb = d.cycle === 'preg' || d.cycle === 'post';   // v0.9.90 : enceinte ou jeune maman : ni déficit ni objectif de perte affichés
+  const mamaOb = d.sex === 'f' && (d.cycle === 'preg' || d.cycle === 'post');   // v0.10.168 : « Enceinte » touché puis « Homme » : plan normal   // v0.9.90 : enceinte ou jeune maman : ni déficit ni objectif de perte affichés
   const limTxt = !n || n.zone === 'ok' ? '' : n.zone === 'max'
     ? `<p class="ob-limit max">${ic('lock')}<span><b>${tr('Limite atteinte.')}</b> ${n.under ? tr(n.minor ? 'Ton poids est déjà dans la zone de ton âge : Forme ne propose pas de perte de poids. Construis plutôt du muscle, à calories stables ou en légère hausse.' : 'Ton poids est déjà bas pour ta taille : Forme ne propose pas de perte de poids. Construis plutôt du muscle, à calories stables ou en légère hausse.') : n.red ? tr('Pas de règles depuis plus de 3 mois : ça peut venir d\'un manque d\'énergie. Forme ne propose pas de déficit tant que c\'est le cas, et t\'invite à en parler à un médecin.') : n.minor ? tr('Avant 18 ans, Forme reste dans la zone conseillée : ton corps grandit encore et a besoin de cette énergie.') : n.dir < 0 ? tr(n.obese ? 'Forme ne descend pas sous {k} kcal par jour : perdre plus d\'environ 1 kg par semaine se fait avec un suivi médical.' : 'Forme ne descend pas sous {k} kcal par jour : en dessous, tu perdrais surtout du muscle et de l\'énergie.', { k: nf(n.lo) }) : tr('Forme ne va pas au-delà de {k} kcal par jour : au-delà, c\'est surtout du gras.', { k: nf(n.hi) })}${n.capped ? ` ${tr('À ce rythme, l\'objectif ne sera pas atteint en {m} mois : allonge la durée ou rapproche l\'objectif.', { m: d.months })}` : ''}
       <span class="ob-manual">${manualHint(n)}</span></span></p>`
@@ -330,6 +330,8 @@ export function typedExName(v, old) {
 /** v0.10.83 · champ → bouton que la touche Entrée déclenche (feuilles à un seul champ). */
 /** v0.10.163 · exercice visé par son identifiant (la liste a pu changer entre l'affichage et le toucher : synchro), sinon par sa place. */
 /** v0.10.167 · charge corrigée après un exercice déjà validé : les séries notées suivent (sinon progression à 60, force et tonnage à 50). */
+/** Heure du dernier pas de la présentation (garde contre le double toucher, v0.10.168). */
+let obAt = 0;
 export function logW(it) { if (it.setsDone >= it.sets && Array.isArray(it.log)) it.log.forEach((l, k) => { if (l) l.w = setWeight(it, k); }); }
 export const xIndex = (a, el) => (el.dataset.id ? a.findIndex((e) => e.id === el.dataset.id) : (+el.dataset.i >= 0 && +el.dataset.i < a.length ? +el.dataset.i : -1));
 export const ENTER_GO = { 'fr-code': 'fr-add-go', 'club-code': 'club-join-go', 'link-in': 'link-open', 'scan-code': 'scan-lookup', 'club-name': 'club-rename-go' };
@@ -390,7 +392,7 @@ export const ACTIONS = {
     S.settings.gear = { ...(S.settings.gear || {}), [u]: { ...g, db } };
     buzz(6); save(); render(); UI.gearI != null && S.active ? openPlates(UI.gearI) : openGear();
   },
-  'set-w-to': (el) => { const it = curItem(el); it.w = +el.dataset.w; buzz(8); save(); render(); toast(tr('Charge : {w}', { w: `${kg(it.w)} ${U()}` })); },
+  'set-w-to': (el) => { const it = curItem(el); it.w = +el.dataset.w; logW(it); buzz(8); save(); render(); toast(tr('Charge : {w}', { w: `${kg(it.w)} ${U()}` })); },
   'gear-plate': (el) => {
     const u = U(), p = +el.dataset.p, all = u === 'lb' ? PLATES_LB : PLATES, have = new Set(platesList());
     if (have.has(p)) { if (have.size <= 1) { toast(tr('Garde au moins un disque')); return; } have.delete(p); } else have.add(p);
@@ -440,14 +442,15 @@ export const ACTIONS = {
   'open-ex': (el) => { UI.open = +el.dataset.i; render(); },
 
   'ob-next': () => {
+    if (Date.now() - obAt < 400) return;
     const d = UI.obP; obRead(d);
     // v0.10.153 : un poids saisi mais hors limites a son propre message (avant : « Indique ton poids », comme si le champ était vide)
     if (OB_STEPS[UI.ob || 0] === 'you' && d.weight == null) { const typed = ($('#ob-weight') as HTMLInputElement)?.value.trim(); toast(typed ? tr('Poids entre {a} et {b} {u}', { a: Math.round(bwv(30)), b: Math.round(bwv(250)), u: BU() }) : tr('Indique ton poids : il sert à tout le reste')); $('#ob-weight')?.focus(); return; }
     if (OB_STEPS[UI.ob || 0] === 'rhythm') d.goalKg = null;   // le récap recalcule l'objectif proposé
     if (OB_STEPS[UI.ob || 0] === 'cardio') d.cardio = obCardio(d);   // la proposition devient un choix
-    UI.ob = (UI.ob || 0) + 1; buzz(6); renderOnboard();
+    UI.ob = (UI.ob || 0) + 1; obAt = Date.now(); buzz(6); renderOnboard();
   },
-  'ob-back': () => { obRead(UI.obP); UI.ob = Math.max(0, (UI.ob || 0) - 1); renderOnboard(); },
+  'ob-back': () => { if (Date.now() - obAt < 400) return; obAt = Date.now(); obRead(UI.obP); UI.ob = Math.max(0, (UI.ob || 0) - 1); renderOnboard(); },
   'ob-set': (b) => { const d = UI.obP, k = b.dataset.k, v = b.dataset.v; obRead(d); d[k] = ['days', 'minutes', 'months', 'cardioLv', 'cardioDays'].includes(k) ? +v : k === 'bands' ? v === '1' : v; if (k === 'equip') d.bands = undefined; if (k !== 'months') d.goalKg = null; buzz(6); renderOnboard(true); },
   'ob-cy': (b) => { const d = UI.obP, k = b.dataset.k; obRead(d); d[k] = Math.min(k === 'plen' ? 10 : 45, Math.max(k === 'plen' ? 2 : 20, (d[k] || CY[k]) + +b.dataset.d)); buzz(6); renderOnboard(true); },
   'ob-tpl': (b) => { const d = UI.obP; d.openTpl = d.openTpl === +b.dataset.i ? null : +b.dataset.i; buzz(6); unfold(`[data-action="ob-tpl"][data-i="${b.dataset.i}"]`, () => renderOnboard(true)); },
@@ -461,7 +464,8 @@ export const ACTIONS = {
     if (d.weight && g?.dir && away && nutritionFor(obProfile(d), d.weight, round1((next - d.weight) / d.months)).capped) { d.bump = Math.sign(+b.dataset.d); buzz([25, 50, 25]); renderOnboard(true); return; }
     d.goalKg = next; buzz(6); renderOnboard(true);
   },
-  'ob-end': () => obFinish(true),
+  // v0.10.168 : un double toucher sur « Suivant » ne saute pas d'étape et ne termine pas la présentation sans montrer le plan
+  'ob-end': () => { if (Date.now() - obAt < 400) return; obFinish(true); },
   'ob-skip': () => { UI.obP = obDraft(); obFinish(true); toast(tr('Programme de départ créé : tout se règle dans Profil')); },
   'ob-close': () => { UI.ob = 0; UI.obP = null; UI.obOpen = false; renderOnboard(); },
   // v0.10.1 · changer de thème ne redessine plus tout l'écran : le bouton choisi et la phrase dessous changent sur place
@@ -1135,7 +1139,7 @@ export function boot() {
   // défis, liens (social.ts) ; amis en ligne, compte (friends.ts) ; onglet Amis (amis.ts)
   Object.assign(ACTIONS, ACTIONS_CYCLE, ACTIONS_MAMA);
   const CSV_MAX = 20e6, BACKUP_MAX = 100e6;   // historique CSV : 20 Mo ; sauvegarde (photos comprises, une par mois pendant des années) : 100 Mo
-  const ONCE = new Set(['ob-end', 'ob-skip', 'set-done', 'celeb-close', 'finish', 'meal-copy', 'day-copy', 'meal-custom', 'act-add', 'x-pick', 'portion-ok', 'sheet-ok', 'amrap-ok', 'meal-add', 'finish-light', 'share-send', 'food', 'cd-skip', 'cd-pause']);   // v0.10.109 : finish-light aussi (double toucher)
+  const ONCE = new Set(['ob-end', 'ob-skip', 'set-done', 'celeb-close', 'finish', 'meal-copy', 'day-copy', 'meal-custom', 'act-add', 'x-pick', 'portion-ok', 'sheet-ok', 'amrap-ok', 'meal-add', 'finish-light', 'share-send', 'food', 'cd-skip', 'cd-pause', 'ob-next', 'ob-back']);   // v0.10.109 : finish-light aussi (double toucher)
   let lastTap = { key: '', at: 0 };
   document.addEventListener('click', (ev: Ev) => {
     const el = ev.target.closest<HTMLInputElement>('[data-action]');
