@@ -273,12 +273,15 @@ export function earnedBadges() {
   return ids;
 }
 export function badgesCard() {
-  const done = BADGES.filter(badgeDone);
+  // v0.10.155 : chaque valeur calculée une seule fois (la série était recalculée 3 fois par badge : 37 ms avec 3 ans d'historique)
+  const won = S.settings.badgesWon || [], val = new Map(BADGES.map((b) => [b.id, b.v()]));
+  const isDone = (b) => won.includes(b.id) || val.get(b.id) >= b.goal;
+  const done = BADGES.filter(isDone);
   // le prochain à débloquer : celui dont on est le plus proche
-  const next = BADGES.filter((b) => !badgeDone(b)).map((b) => ({ b, p: Math.min(1, b.v() / b.goal) })).sort((x, y) => y.p - x.p)[0];
+  const next = BADGES.filter((b) => !isDone(b)).map((b) => ({ b, p: Math.min(1, val.get(b.id) / b.goal) })).sort((x, y) => y.p - x.p)[0];
   return `<div class="card">
     <div class="row between" style="margin-bottom:12px"><h2>${tr('Badges')}</h2><span class="pill">${done.length} / ${BADGES.length}</span></div>
-    <div class="badges">${BADGES.map((b) => `<div class="badge ${badgeDone(b) ? 'on' : ''}" title="${esc(tr(b.desc))}"><span class="badge-ic">${ic(b.ic)}</span><span class="badge-name">${esc(tr(b.name))}</span></div>`).join('')}</div>
+    <div class="badges">${BADGES.map((b) => `<div class="badge ${isDone(b) ? 'on' : ''}" title="${esc(tr(b.desc))}"><span class="badge-ic">${ic(b.ic)}</span><span class="badge-name">${esc(tr(b.name))}</span></div>`).join('')}</div>
     ${next ? `<div class="badge-next"><span class="small"><b>${tr('Prochain : {x}', { x: esc(tr(next.b.name)) })}</b> · ${esc(tr(next.b.desc))}</span><span class="bar"><i style="width:${Math.round(next.p * 100)}%"></i></span></div>` : ''}
   </div>`;
 }

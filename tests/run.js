@@ -5072,6 +5072,23 @@ test('historique (v0.10.154) : identifiants échappés, résumé des amis mis à
   expect([/data-id="\$\{s\.id\}"/.test(src), (src.match(/data-id="\$\{esc\(s\.id\)\}"/g) || []).length, /toast\(tr\('Séance supprimée'\)\);\n    if \(cloudUser\(\)\) \{ cloudPushSummary\(\); cloudPushScores\(\); \}/.test(m)], [false, 5, true]);
 });
 
+test('performance (v0.10.155) : dates et nombres identiques avec les formateurs gardés, la langue est suivie', () => {
+  const opts = [undefined, { day: 'numeric', month: 'numeric' }, { weekday: 'long' }, { month: 'short' }, { weekday: 'long', day: 'numeric', month: 'long' }];
+  try {
+    for (const l of ['fr', 'en']) {
+      T.setLang(l);
+      const loc = l === 'en' ? 'en-US' : 'fr-FR';
+      for (const o of opts) for (const k of ['2026-01-05', '2026-12-22', '2024-02-29']) {
+        const want = new Date(`${k}T12:00`).toLocaleDateString(loc, o || { weekday: 'short', day: 'numeric', month: 'short' });
+        expect(T.fmtDate(k, o), want, `fmtDate ${l} ${k} ${JSON.stringify(o)}`);
+      }
+      for (const n of [0, 1234, 1234567.5, -12.25]) expect(T.nf(n), Number(n).toLocaleString(loc), `nf ${l} ${n}`);
+    }
+  } finally { T.setLang('fr'); }
+  const src = fs.readFileSync(path.join(root, "js/stats.ts"), 'utf8'), card = src.slice(src.indexOf('export function badgesCard'), src.indexOf('export function badgesCard') + 1200);
+  if (/badgeDone\(/.test(card)) throw new Error('badgesCard recalcule les badges (badgeDone) au lieu de garder les valeurs');
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;

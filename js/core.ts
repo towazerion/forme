@@ -19,7 +19,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.154';
+export const APP_VERSION = '0.10.155';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -74,7 +74,16 @@ export const incToLb = (i) => INC_LB[i] ?? (Math.max(1, Math.round((i * LB) / 2.
 export const incToKg = (i) => INC_KG[i] ?? (Math.max(0.5, Math.round((i / LB) * 2) / 2));
 /** Palier du catalogue (en kg) dans l'unité choisie. */
 export const incU = (i) => (U() === 'lb' ? incToLb(i) : i);
-export const fmtDate = (k, opts: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short' }) => fromKey(k).toLocaleDateString(LOC(), opts);
+// v0.10.155 : un formateur gardé par langue et par options (toLocaleDateString en recrée un à chaque appel : 30 ms pour la courbe de poids sur 3 ans)
+const DTF = new Map<string, Intl.DateTimeFormat>();
+export const fmtDate = (k, opts: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short' }) => {
+  const key = LOC() + JSON.stringify(opts);
+  let f = DTF.get(key);
+  if (!f) { f = new Intl.DateTimeFormat(LOC(), opts); DTF.set(key, f); }
+  // date invalide : même texte qu'avant (« Invalid Date ») au lieu d'une erreur
+  const d = fromKey(k);
+  return isNaN(+d) ? d.toLocaleDateString(LOC(), opts) : f.format(d);
+};
 /** Durée parlante : « 55 min », « 1 h 05 ». */
 export const fmtMin = (sec) => { const m = Math.max(1, Math.round((sec || 0) / 60)); return m >= 60 ? `${Math.floor(m / 60)} h ${z2(m % 60)}` : `${m} min`; };
 export const fmtDur = (sec) => { sec = Math.max(0, Math.round(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60; return h ? `${h}:${z2(m)}:${z2(s)}` : `${m}:${z2(s)}`; };
