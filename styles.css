@@ -737,7 +737,7 @@ input.switch:focus { box-shadow: none; }
   box-shadow: 0 14px 40px rgba(0, 0, 0, .25); animation: sheet-up .5s var(--spring); }
 .update-bar span { display: flex; align-items: center; gap: 8px; }
 .update-bar .ic { width: 16px; height: 16px; margin: 0; color: #ffd60a; }
-.update-bar button { min-height: 0; padding: 9px 16px; border-radius: 99px; background: #fff; color: #1d1d1f; font-size: 0.875rem; }
+.update-bar button { min-height: 0; padding: 9px 16px; border-radius: 99px; background: #fff; color: #1d1d1f; font-size: 0.875rem; flex-shrink: 0; white-space: nowrap; }   /* v0.10.137 : ne rétrécit plus à 320 px (texte débordant, décentré) */
 body.in-session .update-bar { bottom: calc(env(safe-area-inset-bottom) + 18px); }
 
 /* Nutrition : changer de jour */

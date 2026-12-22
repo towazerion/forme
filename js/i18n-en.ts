@@ -1798,6 +1798,8 @@ export default {
   'Ton coach de salle, gratuit': 'Your gym coach, free',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  'Nouvelle version installée': 'New version installed',
+  'Recharger': 'Reload',
   'pas de place pour une copie : import non annulable': 'no room for a backup copy: this import can\'t be undone',
   '{n} remplacés': '{n} replaced',
   '{n} remplacé': '{n} replaced',

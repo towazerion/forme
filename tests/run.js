@@ -4867,6 +4867,12 @@ test('copie d\'avant import (v0.10.136) : stockage plein → pas de copie, et l\
   expect([ok1, at1, ok2, left, at2], [true, true, false, [null, null, null], 0]);
 });
 
+test('mise à jour (v0.10.137) : une partie chargée à la demande introuvable propose de recharger (jamais sans le demander)', () => {
+  const src = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8');
+  expect([/addEventListener\('vite:preloadError'/.test(src), /export function showReload\(\)[\s\S]{0,600}onclick = \(\) => location\.reload\(\)/.test(src), typeof T.showReload], [true, true, 'function']);
+  T.showReload();   // sans document réel : ne casse rien
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;

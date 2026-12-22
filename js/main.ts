@@ -1065,6 +1065,16 @@ export function showUpdate(worker) {
   };
   document.body.appendChild(el);
 }
+/** v0.10.137 · une partie chargée à la demande (traduction anglaise, aliments Ciqual, cartes de partage) introuvable : une
+    nouvelle version a remplacé l'ancienne pendant que cette fenêtre restait ouverte. On propose de recharger (jamais sans le demander). */
+export function showReload() {
+  if ($('#update')) return;
+  const el = document.createElement('div');
+  el.id = 'update'; el.className = 'update-bar';
+  el.innerHTML = `<span>${ic('zap')}${tr('Nouvelle version installée')}</span><button class="primary">${tr('Recharger')}</button>`;
+  el.querySelector<HTMLInputElement>('button').onclick = () => location.reload();
+  document.body.appendChild(el);
+}
 /** Bouton « Mettre à jour » du Profil : va chercher la dernière version tout de suite et l'installe ;
     si l'app est déjà à jour, le dit. */
 export async function forceUpdate(btn) {
@@ -1293,6 +1303,7 @@ export function boot() {
   onlineBoot();
   // pas de service worker en développement (vite) : il garderait d'anciennes versions des fichiers
   if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !import.meta.env?.DEV) {
+    window.addEventListener('vite:preloadError', () => { if (navigator.onLine !== false) showReload(); });   // v0.10.137 : l'erreur suit son cours (chaque appel a son repli)
     navigator.serviceWorker.register('sw.js').then((reg) => {
       const watch = (w) => w && w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) showUpdate(w); });
       if (reg.waiting && navigator.serviceWorker.controller) showUpdate(reg.waiting);
