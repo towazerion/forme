@@ -5089,6 +5089,46 @@ test('performance (v0.10.155) : dates et nombres identiques avec les formateurs 
   if (/badgeDone\(/.test(card)) throw new Error('badgesCard recalcule les badges (badgeDone) au lieu de garder les valeurs');
 });
 
+test('actions (v0.10.156) : aucun nom d\'action en double entre modules (le cycle remplaçait la périodisation)', () => {
+  // ACTIONS_CARDS : chargé à la demande, ACTIONS_CARDS_LAZY le relaie sous les mêmes noms (voulu)
+  const seen = new Map(), dup = [];
+  for (const [f, m] of mods) for (const [k, v] of Object.entries(m)) if (/^ACTIONS_/.test(k) && k !== 'ACTIONS_CARDS' && v && typeof v === 'object')
+    for (const a of Object.keys(v)) { if (seen.has(a)) dup.push(`${a} : ${seen.get(a)} / ${f}.${k}`); else seen.set(a, `${f}.${k}`); }
+  expect(dup, []);
+  const src = fs.readFileSync(path.join(root, 'js/period.ts'), 'utf8');
+  if (/data-action="period-start"/.test(src)) throw new Error('la périodisation utilise encore period-start');
+});
+
+test('cycle (v0.10.156) : annuler tard garde les règles notées depuis ; ressenti abîmé sans planter ; « Annuler » du message remet le flux', () => {
+  T.S.cycle = { on: true, mode: 'natural', periods: [{ s: day(60), e: day(56) }, { s: day(30), e: null }], log: {} };
+  expect(T.periodStartUndoable(day(2), Date.now() - 2 * 864e5), true);
+  // depuis : une règle passée oubliée ajoutée, l'ancienne du jour 60 supprimée
+  T.cyc().periods.push({ s: day(90), e: day(86) }); T.periodDel(day(60));
+  expect(T.periodUndo(), true);
+  const P = T.cyc().periods.map((p) => [p.s, p.e]).sort();
+  expect(P, [[day(30), null], [day(90), day(86)]].sort(), 'les changements faits depuis restent, la règle close est rouverte');
+  // ressenti abîmé (import ou compte) : l'accueil s'affiche
+  T.S.cycle = { on: true, mode: 'natural', periods: [{ s: day(3), e: null }], log: { [T.dk()]: { sym: 'cramps', en: 7, flow: '2' }, [day(1)]: 'x', [day(2)]: { sym: ['fatigue', 3] } } };
+  const h = T.cycleCard();
+  expect(typeof h, 'string');
+  expect([T.cyc().log[T.dk()], T.cyc().log[day(1)], T.cyc().log[day(2)].sym], [{}, undefined, ['fatigue']]);
+  const src = fs.readFileSync(path.join(root, 'js/cycle.ts'), 'utf8'), a = src.slice(src.indexOf("'period-start': () => {"), src.indexOf("'period-undo': ()"));
+  if (/periodsUndo\(\)/.test(a) || !/periodUndo\(\)/.test(a)) throw new Error('« Annuler » du message après « J\'ai mes règles » doit passer par periodUndo (flux compris)');
+});
+
+test('périodisation (v0.10.156) : cycle abîmé (durée 10, date illisible) ignoré sans planter', () => {
+  const was = JSON.stringify(T.S.settings);
+  try {
+    T.S.settings.advanced = true;
+    for (const bad of [{ start: T.dk(), len: 10 }, { start: 'hier', len: 8 }, { start: 12, len: 12 }, { start: '2026-13-45', len: 8 }]) {
+      T.S.settings.period = bad;
+      expect([T.periodAt(), T.periodDone()], [null, false], JSON.stringify(bad));
+    }
+    T.S.settings.period = { start: T.weekStart(T.dk()), len: 8 };
+    expect(T.periodAt()?.wi, 0, 'un cycle valide marche toujours');
+  } finally { Object.assign(T.S.settings, JSON.parse(was)); if (!JSON.parse(was).period) delete T.S.settings.period; }
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;

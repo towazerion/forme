@@ -32,9 +32,11 @@ const BASE = ['hpush', 'vpush', 'hpull', 'vpull', 'squat', 'hinge', 'lunge'];
 export const inPeriod = (x) => !x.bw && x.w > 0 && x.prog !== 'manual' && BASE.includes(catalogOf(x.name)?.pattern);
 
 /** Où en est le cycle : semaine (0…), bloc, semaine dans le bloc ; null sans cycle ou une fois fini. */
+/** v0.10.156 · cycle lisible : 8 ou 12 semaines et une vraie date (une sauvegarde abîmée faisait planter Accueil et Réglages). */
+const periodOk = (p) => !!(p && PLAN[p.len] && typeof p.start === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p.start) && !isNaN(+new Date(p.start)));
 export function periodAt(today = dk()) {
   const p = S.settings.period;
-  if (!p?.start || !S.settings.advanced) return null;
+  if (!periodOk(p) || !S.settings.advanced) return null;
   if (pregInfo(today) || mamaSoft(today)) return null;   // v0.9.89 : grossesse, post-partum : pas de blocs de force (charges gardées)
   const wi = Math.floor(daysBetween(p.start, weekStart(today)) / 7);
   if (wi < 0 || wi >= p.len) return null;
@@ -43,7 +45,7 @@ export function periodAt(today = dk()) {
   return { wi, ph, k, len: p.len, plan, end: addDays(p.start, p.len * 7 - 1) };
 }
 /** Le cycle est fini (et pas encore refermé) : on montre le bilan. */
-export const periodDone = (today = dk()) => { const p = S.settings.period; return !!(p?.start && S.settings.advanced && weekStart(today) >= addDays(p.start, p.len * 7)); };
+export const periodDone = (today = dk()) => { const p = S.settings.period; return !!(periodOk(p) && S.settings.advanced && weekStart(today) >= addDays(p.start, p.len * 7)); };
 
 /** Force estimée d'une séance, reps en réserve comprises (notées, ou visées par le cycle). */
 export function perfE(r) {
@@ -123,7 +125,7 @@ export function periodHTML() {
       <div class="section-label">${tr('Force estimée (1 rep)')}</div>
       ${rep.length ? `<div class="pz-rep">${rep.map((r) => { const d = round1(r.b - r.a); return `<div class="list-item"><span class="grow">${esc(r.n)}</span><span class="muted small">${kg(r.a)} →</span><b>${kg(r.b)} ${U()}</b><span class="pill ${d > 0 ? 'green' : ''}">${d >= 0 ? '+' : ''}${kg(d)}</span></div>`; }).join('')}</div>`
         : `<p class="small muted">${tr('Pas assez de séances notées au début et à la fin du cycle pour comparer.')}</p>`}
-      <button class="primary block" data-action="period-start" data-n="${p.len}" style="margin-top:14px">${tr('Enchaîner un nouveau cycle')}</button>
+      <button class="primary block" data-action="pz-start" data-n="${p.len}" style="margin-top:14px">${tr('Enchaîner un nouveau cycle')}</button>
       <button class="plain block" data-action="period-stop">${tr('Revenir à la progression habituelle')}</button>`;
   }
   if (at) {
@@ -134,8 +136,8 @@ export function periodHTML() {
       <button class="plain block danger-text" data-action="period-stop" style="margin-top:10px">${tr('Arrêter le cycle')}</button>`;
   }
   return `<p class="small muted" style="margin:2px 0 12px">${tr('Au lieu de monter un peu à chaque séance, le programme avance par blocs de 3 semaines, chacun suivi d\'une semaine plus légère. Pour les pratiquants confirmés qui stagnent avec la progression habituelle.')}</p>
-    <button class="block choice" data-action="period-start" data-n="8"><b>${tr('{n} semaines', { n: 8 })}</b><span class="small muted">${tr('Volume puis Force')}</span>${strip(8)}</button>
-    <button class="block choice" data-action="period-start" data-n="12"><b>${tr('{n} semaines', { n: 12 })}</b><span class="small muted">${tr('Volume, Force puis Pic')}</span>${strip(12)}</button>
+    <button class="block choice" data-action="pz-start" data-n="8"><b>${tr('{n} semaines', { n: 8 })}</b><span class="small muted">${tr('Volume puis Force')}</span>${strip(8)}</button>
+    <button class="block choice" data-action="pz-start" data-n="12"><b>${tr('{n} semaines', { n: 12 })}</b><span class="small muted">${tr('Volume, Force puis Pic')}</span>${strip(12)}</button>
     ${howHTML()}`;
 }
 const howHTML = () => `<details class="feel-more pz-how"><summary>${tr('Comment ça marche')}</summary>
@@ -145,7 +147,8 @@ const howHTML = () => `<details class="feel-more pz-how"><summary>${tr('Comment 
 
 export const ACTIONS_PERIOD = {
   'period-open': () => openPeriod(),
-  'period-start': (el) => {
+  // v0.10.156 : nom à part (« period-start » est le bouton « J'ai mes règles » du cycle, qui le remplaçait)
+  'pz-start': (el) => {
     const n = +el.dataset.n, today = dk(), ws = weekStart(today);
     const start = daysBetween(ws, today) >= 4 ? addDays(ws, 7) : ws;   // vendredi ou plus tard : on démarre lundi prochain
     S.settings.period = { start, len: n };

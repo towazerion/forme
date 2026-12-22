@@ -78,12 +78,25 @@ export const PHASES = {
 };
 
 /* ---------- Données : S.cycle ---------- */
+/** v0.10.156 · ressenti venu d'une sauvegarde ou du compte : symptômes en liste, énergie 1-5, flux 0-3 (sinon l'accueil plantait).
+    Vérifié une fois par journal (l'app n'écrit que des valeurs propres ; un import ou une synchro remplace l'objet). */
+let logChecked = null;
+function cleanLog(log) {
+  for (const [k, L] of Object.entries<any>(log)) {
+    if (!L || typeof L !== 'object' || Array.isArray(L)) { delete log[k]; continue; }
+    if (L.sym != null) { if (Array.isArray(L.sym)) { if (!L.sym.every((x) => typeof x === 'string')) L.sym = L.sym.filter((x) => typeof x === 'string'); } else delete L.sym; }
+    if (L.en != null && !(Number.isInteger(L.en) && L.en >= 1 && L.en <= 5)) delete L.en;
+    if (L.flow != null && !(Number.isInteger(L.flow) && L.flow >= 0 && L.flow <= 3)) delete L.flow;
+  }
+  logChecked = log;
+}
 export function cyc() {
   if (!S.cycle || typeof S.cycle !== 'object') S.cycle = { on: false };
   const c = S.cycle;
   if (!Array.isArray(c.periods)) c.periods = [];
   else if (!c.periods.every((p) => p && typeof p === 'object')) c.periods = c.periods.filter((p) => p && typeof p === 'object');   // v0.10.128 : élément illisible
   if (!c.log || typeof c.log !== 'object' || Array.isArray(c.log)) c.log = {};
+  if (c.log !== logChecked) cleanLog(c.log);
   if (!CY_MODES[c.mode]) c.mode = 'natural';
   // v0.10.128 : durées réglées hors de toute réalité (1 milliard de jours) → valeur par défaut (sinon boucle sans fin jour par jour)
   if (c.len != null && !(Number.isFinite(c.len) && c.len >= 15 && c.len <= 90)) delete c.len;
@@ -194,7 +207,10 @@ export function periodUndo() {
   if (!last || !last.open) return false;
   const u = c.undo;
   if (u && u.k === last.s && Array.isArray(u.periods)) {
-    c.periods = u.periods;
+    // v0.10.156 : on retire ces règles et on rouvre seulement celles qu'elles avaient closes ; les règles notées ou supprimées depuis restent comme elles sont
+    const reopen = new Set(u.periods.filter((p) => p && !p.e && p.s < u.k).map((p) => p.s));
+    c.periods = c.periods.filter((p) => p.s !== u.k);
+    for (const p of c.periods) if (reopen.has(p.s) && p.e && p.e < u.k) p.e = null;
     const L = c.log[u.k];
     if (L) { if (u.flow) L.flow = u.flow; else delete L.flow; if (!L.flow && !(L.sym || []).length && !L.en) delete c.log[u.k]; }
   } else c.periods = c.periods.filter((p) => p.s !== last.s);
@@ -586,7 +602,8 @@ export function periodsUndo() {
 }
 export const ACTIONS_CYCLE = {
   'period-start': () => {
-    const C = cycleDay(), undo = periodsUndo();
+    // v0.10.156 : « Annuler » du message fait comme le bouton de l'accueil (le flux « Moyen » du jour part aussi)
+    const C = cycleDay(), undo = () => { if (periodUndo()) { render(); toast(tr('Annulé')); } };
     if (!periodStartUndoable(dk())) { toast(tr('Déjà noté')); return; }
     buzz(8); render();
     toast(C && C.phase === 'follicular' && C.day < 12 ? tr('Règles notées. Rapprochées : si ça se répète, parles-en à un médecin') : tr('Règles notées aujourd\'hui'), undo);
