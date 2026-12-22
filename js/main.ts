@@ -531,8 +531,9 @@ export const ACTIONS = {
     const i = +el.dataset.i, it = S.active.items[i];
     const name = it.orig || it.name, g = groupOf(name);
     const groups = g ? [g] : Object.keys(CATALOG);
-    const inSession = new Set<any>(S.active.items.map((x) => norm(x.name)));
-    const items = groups.flatMap((gr) => CATALOG[gr].filter(([n]) => !inSession.has(norm(n)) && norm(n) !== norm(name)).map(([n]) => {
+    // v0.10.197 : aussi les exercices du programme absents d'une séance courte (sinon « pour toujours » doublait un exercice) ; jamais un exercice écarté (grossesse, zone ménagée)
+    const inSession = new Set<any>([...S.active.items, ...(tplById(S.active.tplId)?.exercises || [])].map((x) => norm(x.name)));
+    const items = groups.flatMap((gr) => CATALOG[gr].filter(([n]) => !inSession.has(norm(n)) && norm(n) !== norm(name) && !mamaFlag(n)?.swap && careLoad(n).l < 2).map(([n]) => {
       const st = exerciseSetup(n);
       return { action: 'swap-pick', data: { i, name: n }, html: `<b>${esc(tr(n))}</b><span class="small muted">${g ? '' : `${tr(gr)} · `}${st.w ? `${kg(st.w)} ${U()}` : st.bw ? tr('poids du corps') : tr('charge à choisir')}</span>` };
     }));
@@ -544,11 +545,14 @@ export const ACTIONS = {
     const i = +el.dataset.i, it = S.active.items[i], name = el.dataset.name;
     const orig = it.orig || it.name;
     const apply = (forever) => {
-      const st = exerciseSetup(name);
+      // v0.10.197 : le lien de superset appartient à l'emplacement (gardé) ; le repos suit le nouvel exercice
+      const st = exerciseSetup(name), ss = it.ss, rest = (tplById(S.active.tplId)?.exercises.find((e) => norm(e.name) === norm(name)) || newExercise(name)).rest;
       Object.assign(it, { name, w: st.w, reps: st.reps, min: st.min, max: st.max, inc: st.inc, fails: st.fails, bw: !!st.bw, note: cueOf(name), orig: norm(name) === norm(orig) ? null : orig, ...SWAP_RESET, cz: careLoad(name).hit.length ? careLoad(name).hit : undefined, log: undefined, setsDone: 0, uni: uniOf({ name }), warmDone: 0 });   // v0.10.141 : côté par côté et échauffement suivent le nouvel exercice   // v0.9.69 : rien ne reste de l'ancien exercice (décharge, reprise, cycle)
+      if (ss !== undefined) it.ss = ss;
+      if (rest) it.rest = rest;
       if (forever && it.orig) {
         const t = tplById(S.active.tplId), x = t?.exercises.find((e) => norm(e.name) === norm(orig));
-        if (x) { Object.assign(x, { name, w: st.w, reps: st.reps, min: st.min, max: st.max, inc: st.inc, fails: st.fails, note: cueOf(name) }); if (st.bw) x.bw = true; else delete x.bw; delete x.pre; }   // v0.10.108 : pas de rattrapage hérité de l'ancien exercice
+        if (x) { Object.assign(x, { name, w: st.w, reps: st.reps, min: st.min, max: st.max, inc: st.inc, fails: st.fails, note: cueOf(name), ...(rest ? { rest } : {}) }); if (st.bw) x.bw = true; else delete x.bw; delete x.pre; }   // v0.10.108 : pas de rattrapage hérité de l'ancien exercice
         it.orig = null;
         if (!x) forever = false;   // v0.10.141 : séance libre ou exercice ajouté en séance : rien à mettre à jour dans le programme
       }
@@ -565,6 +569,8 @@ export const ACTIONS = {
   // variante plus facile (−1) ou plus dure (+1) du même mouvement, avec le même choix de portée que Remplacer
   variant: (el) => {
     const i = +el.dataset.i, name = variantOf(S.active.items[i].name, +el.dataset.d);
+    // v0.10.197 : une variante écartée (grossesse, zone ménagée) n'est pas prise
+    if (name && (mamaFlag(name)?.swap || careLoad(name).l >= 2)) { toast(tr('Pas conseillé en ce moment')); return; }
     if (name) ACTIONS['swap-pick']({ dataset: { i, name } });
   },
   'swap-scope': (el) => { UI.swapApply?.(el.dataset.f === '1'); UI.swapApply = null; },

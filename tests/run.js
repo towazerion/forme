@@ -5628,6 +5628,15 @@ test('régressions du jour (v0.10.196) : charge revalidée sans changement, sér
   if (!/\|\$\{el\.dataset\.v \?\? ''\}`;/.test(mn) || !/\['ob-next', 'ob-back', 'ob-end', 'ob-skip'\]\.includes/.test(mn)) throw new Error('garde');
 });
 
+test('remplacer en séance (v0.10.197) : pas d\'exercice écarté proposé, pas de doublon au programme, superset et repos suivis', () => {
+  const mn = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8');
+  for (const [cond, what] of [
+    [/norm\(n\) !== norm\(name\) && !mamaFlag\(n\)\?\.swap && careLoad\(n\)\.l < 2\)/.test(mn), 'exercice écarté proposé'],
+    [/\[\.\.\.S\.active\.items, \.\.\.\(tplById\(S\.active\.tplId\)\?\.exercises \|\| \[\]\)\]/.test(mn), 'doublon au programme'],
+    [/if \(ss !== undefined\) it\.ss = ss;\s*if \(rest\) it\.rest = rest;/.test(mn), 'superset ou repos'],
+    [/if \(name && \(mamaFlag\(name\)\?\.swap \|\| careLoad\(name\)\.l >= 2\)\)/.test(mn), 'variante écartée']]) if (!cond) throw new Error(what);
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });
