@@ -238,7 +238,7 @@ export function oldRankBadge() {
 
 /* ---------- Écrans ---------- */
 const famRow = (f: FamState) => `<div class="lv-row">${emblem(f.t, 40)}<span class="grow"><b>${esc(tr(f.label))}</b>
-  <small>${esc(tr(f.ex))} · ${esc(f.best)}</small>${f.drop && !mamaOn() ? `<small class="lv-exp">${tr('compte jusqu\'au {d}', { d: fmtDate(f.exp, { day: 'numeric', month: 'long' }) })}</small>` : ''}
+  <small>${esc(tr(f.ex))} · ${esc(f.best)}</small>${f.drop && !mamaOn() ? `<small class="lv-exp">${tr('compte jusqu\'au {d}', { d: fmtDate(addDays(f.exp, -1), { day: 'numeric', month: 'long' }) })}</small>` : ''}
   ${f.top ? `<small>${tr('Tout en haut')}</small>` : `<span class="bar"><i style="width:${Math.round(f.pct * 100)}%"></i></span><small>${tr('{a} : {b}', { a: tr(LV_NAMES[f.t + 1]), b: esc(f.next) })}</small>`}</span>
   <span class="lv-pill">${tr(LV_NAMES[f.t])}</span></div>`;
 

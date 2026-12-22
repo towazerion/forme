@@ -4891,6 +4891,13 @@ test('âge (v0.10.138) : refaire son programme un an après ne compte pas l\'âg
   expect([a0, a1, a2, a3, at3 === T.dk(), kept], [31, 31, 31, 40, true, true]);
 });
 
+test('relecture 20 (v0.10.139) : commentaire en cours d\'envoi non supprimable, Public réservé aux majeurs, date de niveau, distance', () => {
+  let asked = 0; const c0 = globalThis.confirm; globalThis.confirm = () => { asked++; return false; };
+  try { T.ACTIONS['cm-del']({ dataset: { id: '-3' } }); T.ACTIONS['cm-del']({ dataset: { id: '7' } }); } finally { globalThis.confirm = c0; }
+  const fl = fs.readFileSync(path.join(root, 'js/feedlife.ts'), 'utf8'), lv = fs.readFileSync(path.join(root, 'js/level.ts'), 'utf8'), sh = fs.readFileSync(path.join(root, 'js/share.ts'), 'utf8');
+  expect([asked, /pubOn\(\) && myPub\(\)\.pub && isAdult\(\) \? \['a', 'f', 'm', 'p'\]/.test(fl), /\$\{kg\(v\.km\)\} km/.test(fl), /fmtDate\(addDays\(f\.exp, -1\)/.test(lv), /while \(fs > 36 && vw \+ uw > sw - 24\)/.test(sh)], [1, true, false, true, true]);
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;

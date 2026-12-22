@@ -64,7 +64,7 @@ function avUrl(id, v) {
     return Promise.resolve(myUrl);
   }
   const k = `${id}:${v}`;
-  if (!URLS.has(k)) URLS.set(k, fetchAv(id, v).catch(() => null));
+  if (!URLS.has(k)) URLS.set(k, fetchAv(id, v).catch(() => { URLS.delete(k); return null; }));   // v0.10.139 : un échec (hors ligne) se retente au rendu suivant
   return URLS.get(k);
 }
 /** Remplit les avatars à photo présents dans la page (appelé après chaque rendu, et par l'observateur). */

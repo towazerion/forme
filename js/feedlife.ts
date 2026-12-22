@@ -2,7 +2,7 @@ import { pl, tr } from './i18n.ts';
 import { FRIEND_WEEKS, avatar, dropSessionPhoto, duoStreak, feedPhotoPath, loadFeedPhotos, minPerKm, myWeeks, weeksOf } from './amis.ts';
 import { isCardio } from './cardio.ts';
 import { cloudCache, cloudMsg, cloudPut, cloudQueue, cloudRpc, cloudState, cloudUser } from './cloud.ts';
-import { $, bodySvg, daysBetween, distT, dk, DU, esc, fmtDate, kg, muscleColor, MUSCLES, newExercise, nextTemplate, S, smooth, tplById, UI, uid, weekStart } from './core.ts';
+import { $, bodySvg, daysBetween, distT, dk, DU, esc, fmtDate, muscleColor, MUSCLES, newExercise, nextTemplate, S, smooth, tplById, UI, uid, weekStart } from './core.ts';
 import { ACTIONS_FRIENDS, agoTxt, busy, duelProposals, idleDays, nameOf, shareOn } from './friends.ts';
 import { friendLv, levelForFriends, levelForPublic, lvLabel } from './level.ts';
 import { go } from './main.ts';
@@ -257,7 +257,7 @@ export function friendExtrasHTML(f, c = cloudCache()) {
   const tiles = `<div class="fr-tiles"><div class="card"><b>${+s.m28 || 0}</b><small>${tr('séances en 28 j')}</small></div><div class="card"><b>${+s.rec || 0}</b><small>${tr('records')}</small></div><div class="card"><b>${+s.bd || 0}</b><small>${tr('badges')}</small></div></div>`;
   const last = (c?.feed || []).filter((e) => e.user_id === f.id && ['session', 'cardio'].includes(e.kind)).slice(0, 3);
   const recent = last.length ? `<div class="section-label">${tr('Dernières séances')}</div><div class="card fr-last">${last.map((e) => { const v = feedNums(e.data);
-    return `<button data-action="post-open" data-id="${e.id}"><span class="grow"><b>${esc(tr(cleanStr(e.data?.n, 40) || (e.kind === 'cardio' ? 'Cardio' : 'Séance')))}</b><small>${dayOf(e.created_at)} · ${v.min} min${e.kind === 'session' ? ` · ${tr(pl(v.sets) ? '{n} séries' : '{n} série', { n: v.sets })}` : v.km ? ` · ${kg(v.km)} km` : ''}</small></span>${v.rec ? `<span class="pd-rec">${tr('Record')}</span>` : ''}${ic('chevR', 'chev')}</button>`; }).join('')}</div>` : '';
+    return `<button data-action="post-open" data-id="${e.id}"><span class="grow"><b>${esc(tr(cleanStr(e.data?.n, 40) || (e.kind === 'cardio' ? 'Cardio' : 'Séance')))}</b><small>${dayOf(e.created_at)} · ${v.min} min${e.kind === 'session' ? ` · ${tr(pl(v.sets) ? '{n} séries' : '{n} série', { n: v.sets })}` : v.km ? ` · ${distT(v.km)}` : ''}</small></span>${v.rec ? `<span class="pd-rec">${tr('Record')}</span>` : ''}${ic('chevR', 'chev')}</button>`; }).join('')}</div>` : '';
   // v0.9.87 · médailles des défis (les 12 dernières, envoyées dans le résumé)
   const md = (Array.isArray(s.md) ? s.md : []).filter((m) => m && typeof m === 'object').slice(-12).reverse();
   const meds = md.length ? `<div class="section-label">${tr('Médailles')}</div><div class="medals">${md.map((m) => `<span class="medal-i">${medalSvg(m.k === 'o' ? 'or' : 'fini', String(m.t || 's').slice(0, 1))}<small>${esc(cleanStr(m.n, 40))}</small><i>${tr(m.k === 'o' ? 'Réussi' : 'Terminé')}</i></span>`).join('')}</div>` : '';
@@ -340,6 +340,7 @@ export const ACTIONS_FEEDLIFE = {
   'cm-send': (el) => sendComment(+el.dataset.id, el.closest('form')),
   'cm-del': async (el) => {
     const id = +el.dataset.id;
+    if (!(id > 0)) { toast(tr('Envoi en cours, réessaie dans un instant')); return; }   // v0.10.139 : pas encore sur le serveur, il reviendrait
     if (!confirm(tr('Supprimer ce commentaire ?'))) return;
     const o = cloudState(), prev = o.cache?.comments || [];
     o.cache.comments = prev.filter((x) => x.id !== id); cloudPut(o);
@@ -356,7 +357,8 @@ export const ACTIONS_FEEDLIFE = {
   'post-vis': async (el) => {
     const u = el.dataset.id, c = cloudCache(), me = cloudUser()?.id, e = c?.feed.find((x) => x.user_id === me && x.data?.u === u);
     if (!e) return;
-    const order = pubOn() && myPub().pub ? ['a', 'f', 'm', 'p'] : ['a', 'f', 'm'], v = order[(Math.max(0, order.indexOf(visOf(e))) + 1) % order.length];
+    const order = pubOn() && myPub().pub && isAdult() ? ['a', 'f', 'm', 'p']   // v0.10.139 : jamais « Public » en dessous de 18 ans (comme defaultVis)
+      : ['a', 'f', 'm'], v = order[(Math.max(0, order.indexOf(visOf(e))) + 1) % order.length];
     const o = cloudState(); o.cache.feed = o.cache.feed.map((x) => (x.id === e.id ? { ...x, data: { ...x.data, v } } : x)); cloudPut(o); render(); refreshPost();
     toast(tr(v === 'p' ? 'Publique : visible dans Découvrir et par tes abonnés' : v === 'm' ? 'Visible par toi seul' : v === 'f' ? 'Visible par tes amis seulement' : 'Visible par tes amis et tes clubs'));
     try { await cloudRpc('set_event_vis', { p_u: u, p_v: v }); } catch (err) { toast(cloudMsg(err)); }

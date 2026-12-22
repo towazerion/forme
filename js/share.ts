@@ -55,10 +55,13 @@ export async function shareCanvas() {
       const x = 80 + i * (sw + 20);
       g.fillStyle = 'rgba(255,255,255,.1)'; roundRect(g, x, y, sw, h, 36); g.fill();
       g.strokeStyle = 'rgba(255,255,255,.14)'; g.lineWidth = 2; g.stroke();
-      g.fillStyle = '#fff'; g.font = F(800, big); const vw = g.measureText(v).width;
       g.font = F(700, 34); const uw = u ? g.measureText(u).width + 8 : 0;
+      // v0.10.139 : un grand chiffre (tonnage en lb : « 12 345 lb ») débordait sur la tuile voisine → police réduite pour tenir
+      let fs = big; g.font = F(800, fs); let vw = g.measureText(v).width;
+      while (fs > 36 && vw + uw > sw - 24) { fs -= 4; g.font = F(800, fs); vw = g.measureText(v).width; }
+      g.fillStyle = '#fff';
       const x0 = x + (sw - vw - uw) / 2;
-      g.font = F(800, big); g.fillText(v, x0, y + h * .59);
+      g.fillText(v, x0, y + h * .59);
       if (u) { g.font = F(700, 34); g.fillStyle = 'rgba(255,255,255,.75)'; g.fillText(u, x0 + vw + 8, y + h * .59); }
       g.fillStyle = 'rgba(255,255,255,.7)'; g.font = F(600, stats.length > 3 ? 28 : 32); const lw = g.measureText(l).width; g.fillText(l, x + (sw - lw) / 2, y + h * .84);
     });
