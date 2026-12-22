@@ -5408,6 +5408,12 @@ test('soins et grossesse (v0.10.173) : séance douce sans effet sur le programme
   if (!/if \(a\.reset && !a\.soft && !a\.short && !light\) postOf\(\)\.reset = true;/.test(se) || !/if \(it\.orig && careLoad\(it\.orig\)\.l < 2 && !mamaFlag\(it\.orig\)\?\.swap\)/.test(mn)) throw new Error('reprise post-partum / retour vers un exercice écarté');
 });
 
+test('grand texte (v0.10.174) : boutons − et + qui gardent leur taille, chiffre qui rapetisse, choix de la journée qui passent à la ligne', () => {
+  const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8'), ui = fs.readFileSync(path.join(root, 'js/ui.ts'), 'utf8');
+  for (const [cond, what] of [[/\.step-btn \{ flex-shrink: 0;/.test(css), 'boutons − et +'], [/\.step-val \{ min-width: 0; flex: 1 1 auto;/.test(css), 'chiffre souple'],
+    [/\.quick-rate \.seg\.mini \{ display: flex; flex-wrap: wrap; max-width: 100%;/.test(css), 'choix de la journée'], [/if \(el\.scrollWidth > el\.clientWidth \+ 1\) el\.style\.fontSize/.test(ui), 'chiffre ajusté']]) if (!cond) throw new Error(what);
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;

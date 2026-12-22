@@ -271,8 +271,9 @@ body.has-timer:not(.in-session) .timerbar { bottom: calc(var(--nav-h) + env(safe
 .sheet-panel h2 { font-size: 1.3125rem; text-align: center; }
 .sheet-panel > div > p { text-align: center; }
 .stepper { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 22px 0; }
-.step-btn { width: 72px; height: 72px; min-height: 0; border-radius: 50%; padding: 0; display: grid; place-items: center; background: #fff; box-shadow: var(--shadow); }
-.step-val { text-align: center; font-size: 3.5rem; font-weight: 720; letter-spacing: -.05em; font-variant-numeric: tabular-nums; line-height: 1; }
+.step-btn { flex-shrink: 0; width: 72px; height: 72px; min-height: 0; border-radius: 50%; padding: 0; display: grid; place-items: center; background: #fff; box-shadow: var(--shadow); }
+/* v0.10.174 : en grand texte, le chiffre cède la place, les boutons − et + gardent leur taille (ils tombaient à 2 px) */
+.step-val { min-width: 0; flex: 1 1 auto; text-align: center; font-size: 3.5rem; font-weight: 720; letter-spacing: -.05em; font-variant-numeric: tabular-nums; line-height: 1; }
 .step-val span { display: inline-block; }
 .step-val span.bump { animation: bump .3s var(--spring); }
 .step-val small { display: block; font-size: 0.9375rem; font-weight: 620; color: var(--muted); margin-top: 6px; letter-spacing: 0; }
@@ -1608,7 +1609,8 @@ button.today-hint { width: 100%; min-height: 0; padding: 8px 0 0; background: no
 
 /* Nutrition : notation rapide en ligne, idées de collations en feuille */
 .quick-rate { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--hair); }
-.quick-rate .seg.mini { display: flex; gap: 4px; margin: 0; }
+/* v0.10.174 : en grand texte, les trois choix passent à la ligne au lieu de sortir de la carte */
+.quick-rate .seg.mini { display: flex; flex-wrap: wrap; max-width: 100%; gap: 4px; margin: 0; }
 .quick-rate .seg.mini button { min-height: 36px; padding: 0 10px; font-size: 0.7812rem; flex-direction: row; gap: 5px; }
 .quick-rate .seg.mini .ic { width: 14px; height: 14px; margin: 0; }
 .snack-btn { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 10px; min-height: 48px; padding: 0 14px; text-align: left; font-size: 0.875rem; font-weight: 640;

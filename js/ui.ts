@@ -223,6 +223,8 @@ export function openStepper({ title, sub = '', value, step = 1, min = 0, max = 9
 export function renderStep(bump = false) {
   const el = $('#step-val');
   el.value = Number.isInteger(SH.value) ? String(SH.value) : kg(SH.value);
+  // v0.10.174 : valeur trop large pour la place (grand texte, petit écran, « 100,5 ») : le chiffre rapetisse au lieu d'être coupé
+  try { el.style.fontSize = ''; if (el.scrollWidth > el.clientWidth + 1) el.style.fontSize = `${Math.max(20, Math.floor(parseFloat(getComputedStyle(el).fontSize) * el.clientWidth / el.scrollWidth))}px`; } catch (e) { /* sans mise en page (tests) */ }
   if (bump) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
 }
 export function openChoices(title, items) {
