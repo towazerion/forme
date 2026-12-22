@@ -6410,6 +6410,18 @@ test('coach (v0.10.228) : première séance libre depuis la naissance à 70 %, p
   expect(T.todayLoad({ ...x, w: 80, pre: 100 }, { f: 0.9, minus: true, now: true }).w, 72.5);
 });
 
+test('calories (v0.10.229) : en perte, jamais remontées au-dessus du calcul conseillé ; un plancher en maintien', () => {
+  T.S.cycle = { on: false }; const W = (f) => { T.S.weights = Array.from({ length: 15 }, (_, i) => ({ date: day(14 - i), kg: f(14 - i) })); };
+  T.S.settings.profile = { ...T.defaultProfile(), goal: 'fat', sex: 'm', age: 40, height: 180, level: 'new' }; Object.assign(T.S.settings, { goal: 'fat', kcalSince: day(40), plan: [{ date: day(28), kg: 130 }, { date: T.addDays(T.dk(), 150), kg: 118 }] });
+  W((n) => 126 + n * 0.05); const A = T.advisedNutrition(); T.S.settings.kcal = A.kcal; expect(T.weightStatus().ahead, true); expect(T.nutritionAdviceBase()?.action === 'kcal-up', false, 'déjà au calcul conseillé');
+  T.S.settings.kcal = A.kcal - 300; expect((T.nutritionAdviceBase()?.kcal || 0) <= A.kcal, true);
+  // en retard sur la courbe mais la descente a repris : on ne baisse pas
+  W((n) => 131 + n * 0.12); T.S.settings.kcal = 2600; expect([T.weightStatus().behind, T.weightStatus().onPace, T.nutritionAdviceBase()], [true, true, null]);
+  // maintien : le poids au-dessus de la courbe ne fait jamais passer sous la butée
+  T.S.settings.profile = { ...T.defaultProfile(), goal: 'fit', sex: 'f', age: 30, height: 167, level: 'new' }; Object.assign(T.S.settings, { goal: 'fit', kcal: 1200, plan: [{ date: day(60), kg: 58 }, { date: T.addDays(T.dk(), 100), kg: 58 }] });
+  W(() => 60.5); expect([T.weightStatus().drift, T.nutritionAdviceBase()?.action], [true, undefined]);
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });

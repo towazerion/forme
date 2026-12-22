@@ -1,7 +1,7 @@
 import { tplReady } from './cardio.ts';
 import { cycleRedFlag, cycleWater } from './cycle.ts';
 import { mamaKcal, pregGain } from './mama.ts';
-import { advisedNutrition, cueOf, profileOf } from './plan.ts';
+import { advisedNutrition, cueOf, kcalBounds, profileOf } from './plan.ts';
 import { LOC, getLang, nf, own, pl, tr } from './i18n.ts';
 import { roundTo } from './session.ts';
 import { backupSoon } from './sync.ts';
@@ -21,7 +21,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.228';
+export const APP_VERSION = '0.10.229';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -1253,7 +1253,9 @@ export function weightStatus() {
   const behind = dir !== 0 && d(cur, t) != null && d(cur, t) < -0.2 && d(prev, tPrev) < -0.2;
   const ahead = dir !== 0 && d(cur, t) != null && d(cur, t) > 0.8 && d(prev, tPrev) > 0.8;
   const drift = dir === 0 && cur != null && prev != null && Math.abs(cur - t) > 1.5 && Math.abs(prev - tPrev) > 1.5;
-  return { now, stale: stale > 14 ? stale : 0, target: t, gap: now != null && t != null ? now - t : null, dir, behind, ahead, drift, start: plan[0], final: plan[plan.length - 1], today: S.weights.find((w) => w.date === k) };
+  // v0.10.229 : la vitesse actuelle compte aussi, pas seulement l'écart accumulé (vacances, eau) : au moins 80 % de la baisse prévue sur 7 jours
+  const onPace = cur != null && prev != null && t != null && tPrev != null && (cur - prev) * (dir || 1) >= (t - tPrev) * (dir || 1) * 0.8;
+  return { now, onPace, stale: stale > 14 ? stale : 0, target: t, gap: now != null && t != null ? now - t : null, dir, behind, ahead, drift, start: plan[0], final: plan[plan.length - 1], today: S.weights.find((w) => w.date === k) };
 }
 /** Lecture du poids par rapport au plan : « dans les temps », « 0,8 kg de retard », « stable »… et sa couleur. */
 export function weightTxt(W) {
@@ -1362,7 +1364,9 @@ export function nutritionAdviceBase() {
   const settled = daysBetween(st.kcalSince || '2000-01-01', dk()) >= 14;
   // v0.9.88 : le conseil ne propose jamais de passer la butée (plancher, zone d'un mineur, sous-poids)
   const A: any = typeof advisedNutrition === 'function' ? advisedNutrition() : null;
-  const lo = A ? (A.minor || A.under || A.red ? Math.max(A.lo || 0, A.under || A.red ? A.tdee - 25 : 0) : A.lo || 0) : 0, hi = A?.hi ?? Infinity;
+  const lo = A ? (A.minor || A.under || A.red ? Math.max(A.lo || 0, A.under || A.red ? A.tdee - 25 : 0) : A.dir === 0 ? kcalBounds(-1, A.tdee, A.bmr, profileOf().sex, profileOf().level).hard.lo : A.lo || 0) : 0,
+    // v0.10.229 : en perte de poids, jamais au-dessus du calcul conseillé (l'eau perdue au début faisait remonter les calories jusqu'à la dépense) ; en maintien, un plancher
+    hi = A && A.dir < 0 && !A.red && !A.under ? Math.max(A.kcal, st.kcal) : A?.hi ?? Infinity;
   const upTo = Math.min(st.kcal + 200, hi), downTo = Math.max(st.kcal - 150, Math.ceil(lo / 50) * 50);
   const up = upTo > st.kcal ? { action: 'kcal-up', label: tr('Passer à {k} kcal', { k: K(upTo) }), kcal: upTo } : {}, down = downTo < st.kcal ? { action: 'kcal-down', label: tr('Passer à {k} kcal', { k: K(downTo) }), kcal: downTo } : {};
   const atFloor = !('action' in down), atTop = !('action' in up);
@@ -1374,6 +1378,7 @@ export function nutritionAdviceBase() {
     }
     if (W.ahead && settled && !atFloor) return { tone: 'info', text: tr('Tu prends un peu vite, ce qui ajoute surtout du gras : passe à {k} kcal.', { k: K(downTo) }), ...down };
   } else if (W.dir < 0) {   // le poids doit descendre
+    if (W.behind && W.onPace) return null;
     if (W.behind && F.logged >= 4 && F.ok < 5) return { tone: 'warn', text: tr(pl(F.ok) ? 'Le poids ne descend pas comme prévu, mais tu n\'as tenu tes {k} kcal que {n} jours sur 7. Avant de baisser, vise la régularité.' : 'Le poids ne descend pas comme prévu, mais tu n\'as tenu tes {k} kcal que {n} jour sur 7. Avant de baisser, vise la régularité.', { k: K(st.kcal), n: F.ok }) };
     if (W.behind && settled && atFloor) return { tone: 'info', text: tr('Le poids ne descend pas comme prévu, mais tes calories sont déjà au plus bas conseillé : bouge un peu plus (marche) ou allonge la durée de ton objectif.') };
     if (W.behind && settled) return { tone: 'warn', text: tr('Le poids ne descend pas comme prévu depuis 2 semaines : passe à {k} kcal, en gardant les protéines.', { k: K(downTo) }), ...down };
