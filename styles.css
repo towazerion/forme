@@ -1600,6 +1600,10 @@ html.dark { --faint: rgba(245, 242, 255, .53); }
 .tk.ok .tk-ring::before { -webkit-mask: none; mask: none; background: var(--c); box-shadow: 0 6px 16px -6px var(--c); }
 .tk b { font-size: 0.8438rem; font-weight: 680; }
 .tk small { font-size: 0.75rem; font-weight: 580; color: var(--muted); }
+/* v0.10.200 : très grand texte (200 %) sur petit écran : les 3 tâches du jour restent dans la carte (taille plafonnée à la largeur de l'écran ; inchangé en taille normale) */
+.tks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tk b { font-size: min(0.8438rem, 5vw); max-width: 100%; overflow-wrap: anywhere; }
+.tk small { font-size: min(0.75rem, 4.3vw); max-width: 100%; overflow-wrap: anywhere; }
 .tk.t-sess .tk-ring { --c: #2f6bea; } .tk.t-food .tk-ring { --c: #ea7a12; } .tk.t-weigh .tk-ring { --c: #1f9d57; }
 html.dark .tk.t-sess .tk-ring { --c: #7da8ff; } html.dark .tk.t-food .tk-ring { --c: #ff9a52; } html.dark .tk.t-weigh .tk-ring { --c: #4fd08a; }
 html.dark .tk.ok .tk-ring { color: #0b0a10; }
@@ -3546,3 +3550,18 @@ body.kb .sheet-panel { max-height: calc(100dvh - var(--kb, 0px) - 24px); padding
 .tpl-in-list li { display: flex; flex-direction: column; gap: 1px; padding: 10px 12px; border-radius: 14px; background: var(--fill-2); }
 /* v0.10.88 · choix de langue sur l'écran du compte */
 .gate-lang { margin: 10px auto 4px; }
+
+/* v0.10.200 : très grand texte (200 %) sur petit écran : rangées en colonnes qui ne débordent plus (tailles plafonnées à la largeur de l'écran, choisies pour être inchangées en taille normale dès 320 px) */
+.ptabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ptabs button { font-size: min(0.9062rem, 4.6vw); min-width: 0; overflow-wrap: anywhere; }
+.stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.stat { min-width: 0; }
+.stat b { font-size: min(1.625rem, 8.2vw); overflow-wrap: anywhere; }
+.stat span { font-size: min(0.7812rem, 4.6vw); overflow-wrap: break-word; }
+.me-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.me-stats > * { min-width: 0; }
+.me-stats b { font-size: min(1.3125rem, 6.6vw); }
+.me-stats small { font-size: min(0.7188rem, 3.8vw); max-width: 100%; overflow-wrap: anywhere; }
+.ch-tpl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ch-tile { min-width: 0; }
+.ch-tile b, .ch-tile small { max-width: 100%; overflow-wrap: anywhere; }

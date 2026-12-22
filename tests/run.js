@@ -5650,6 +5650,11 @@ test('grossesse (v0.10.199) : rowing inversé et relevés de genoux reconnus, pa
   if (!/if \(it\.back && !hold && \[/.test(ss) || !/if \(pre && \(calm \|\| hold\) && it\.outcome !== 'skip'\) preNext = pre;/.test(ss) || !/const stage = mamaHold\(\) \? null : levelUpApply\(\);/.test(ss)) throw new Error('charge qui monte');
 });
 
+test('très grand texte (v0.10.200) : tâches du jour, onglets Progrès, chiffres, compteurs du profil et défis en colonnes qui rétrécissent', () => {
+  const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8');
+  for (const r of [/\.tks \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); \}/, /\.ptabs \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); \}/, /\.stats \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/, /\.me-stats \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); \}/, /\.ch-tpl \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/, /\.tk b \{ font-size: min\(0\.8438rem, 5vw\)/]) if (!r.test(css)) throw new Error(String(r));
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });
