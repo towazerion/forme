@@ -5746,6 +5746,12 @@ test('code-barres (v0.10.201) : lu sans l\'aide du navigateur (iPhone), droit, r
   expect([T.decodeEAN({ d: noise, w: 500, h: 300 }), T.decodeEAN({ d: new Uint8Array(500 * 300).fill(200), w: 500, h: 300 })], [null, null]);
 });
 
+test('Objectif à la main (v0.10.202) : « Refaire mon programme » est aussi là, pas seulement cité', () => {
+  const k = Object.keys(T.UI).length, n = () => (T.VIEWS.settings().match(/data-action="ob-replay"/g) || []).length;
+  T.UI.setOpen = null; const shut = n(); T.UI.setOpen = 'goal'; const open = n(); T.UI.setOpen = null;
+  expect([open - shut, k > 0], [1, true]);
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });

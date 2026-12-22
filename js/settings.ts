@@ -35,6 +35,7 @@ VIEWS.settings = () => {
   const pf = profileOf(), G = GOALS[pf.goal] || GOALS.muscle;
   // réglages fins de l'objectif (à la main) : dates et poids du plan, calories et protéines
   const goal = `<p class="small muted" style="margin-bottom:10px">${tr('Pour régler toi-même le plan. Le plus simple reste « Refaire mon programme ».')}</p>
+    <button class="tinted block with-ic" data-action="ob-replay" style="margin-bottom:14px">${ic('history')}${tr('Refaire mon programme')}</button>
     ${st.plan.map((p, i) => `<div class="grid2" style="margin-bottom:8px">
       <label class="field"><span>${tr(i === 0 ? 'Départ' : i === st.plan.length - 1 ? 'Objectif' : 'Étape')}</span><input type="date" data-plan="${i}" data-pf="date" value="${p.date}"></label>
       <label class="field"><span>${BU()}</span><input type="number" inputmode="decimal" step="0.1" data-plan="${i}" data-pf="kg" value="${bwv(p.kg)}"></label></div>`).join('')}
