@@ -5445,6 +5445,15 @@ test('« Relancer » depuis la fiche d\'un défi (v0.10.179) : la fiche reste, l
   if (!/el\.classList\.contains\('fr-nudge-big'\)\) openFriend\(el\.dataset\.id\); else \{ busy\(el, false\); el\.disabled = true; el\.textContent = tr\('Relancé'\);/.test(body)) throw new Error('la fiche du défi serait remplacée');
 });
 
+test('cycle lancé pour lundi prochain (v0.10.180) : la feuille le montre et propose de l\'arrêter, sans reproposer d\'en lancer un', () => {
+  const adv = T.S.settings.advanced, per = T.S.settings.period;
+  T.S.settings.advanced = true;
+  T.S.settings.period = { start: T.addDays(T.weekStart(today), 7), len: 8 };
+  const h = T.periodHTML();
+  T.S.settings.advanced = adv; if (per) T.S.settings.period = per; else delete T.S.settings.period;
+  if (!/data-action="period-stop"/.test(h) || /data-action="pz-start"/.test(h)) throw new Error('cycle à venir introuvable dans sa feuille');
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;

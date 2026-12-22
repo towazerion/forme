@@ -135,6 +135,14 @@ export function periodHTML() {
       ${howHTML()}
       <button class="plain block danger-text" data-action="period-stop" style="margin-top:10px">${tr('Arrêter le cycle')}</button>`;
   }
+  // v0.10.180 : cycle lancé en fin de semaine (il démarre lundi) ou mis en pause par une grossesse : la feuille le montre et permet de l'arrêter, au lieu de reproposer d'en lancer un (qui écrasait le premier)
+  if (periodOk(p)) {
+    const paused = pregInfo() || mamaSoft();
+    return `<p class="small muted center" style="margin:2px 0 12px">${paused ? tr('En pause pendant la grossesse et le post-partum') : tr('Démarre le {d}', { d: fmtDate(p.start, { weekday: 'long', day: 'numeric', month: 'long' }) })} · ${tr('{n} semaines', { n: p.len })}</p>
+      ${strip(p.len)}
+      ${howHTML()}
+      <button class="plain block danger-text" data-action="period-stop" style="margin-top:10px">${tr('Arrêter le cycle')}</button>`;
+  }
   return `<p class="small muted" style="margin:2px 0 12px">${tr('Au lieu de monter un peu à chaque séance, le programme avance par blocs de 3 semaines, chacun suivi d\'une semaine plus légère. Pour les pratiquants confirmés qui stagnent avec la progression habituelle.')}</p>
     <button class="block choice" data-action="pz-start" data-n="8"><b>${tr('{n} semaines', { n: 8 })}</b><span class="small muted">${tr('Volume puis Force')}</span>${strip(8)}</button>
     <button class="block choice" data-action="pz-start" data-n="12"><b>${tr('{n} semaines', { n: 12 })}</b><span class="small muted">${tr('Volume, Force puis Pic')}</span>${strip(12)}</button>
