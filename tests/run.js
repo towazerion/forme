@@ -5045,6 +5045,17 @@ test('clubs (v0.10.150) : une couleur de club illisible ne plante pas', () => {
   expect(c.every((x) => Array.isArray(x) && x.length >= 2), true);
 });
 
+test('Réglages (v0.10.151) : objectif de poids saisi dans l\'unité choisie, « tout effacer » garde la langue', () => {
+  const st = T.S.settings, bu = st.bwUnit, plan = JSON.parse(JSON.stringify(st.plan || []));
+  st.bwUnit = 'lb'; st.plan = [{ date: '2026-01-01', kg: 90 }, { date: '2026-06-01', kg: 80 }];
+  const html = T.settingsHTML ? T.settingsHTML() : '';
+  const src = fs.readFileSync(path.join(root, 'js/settings.ts'), 'utf8'), m = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8');
+  const shown = /value="\$\{bwv\(p\.kg\)\}"/.test(src), saved = /t\.dataset\.pf === 'kg' \? bwk\(num\(t\.value\)\)/.test(m), lang = /const lang = S\.settings\?\.lang; forgetLocal\(\); setS\(defaults\(\)\); if \(lang\) S\.settings\.lang = lang;/.test(m);
+  const kgBack = T.bwk(180);
+  st.bwUnit = bu; st.plan = plan;
+  expect([shown, saved, lang, Math.round(kgBack)], [true, true, true, 82]);
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;

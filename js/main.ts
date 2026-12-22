@@ -1015,7 +1015,8 @@ export const ACTIONS = {
         await cloudWipeData();
       } catch (e) { toast(tr('Connexion nécessaire pour effacer aussi ton compte ({e})', { e: cloudMsg(e) })); return; }
     }
-    forgetLocal(); setS(defaults());
+    // v0.10.151 : tout effacer garde la langue (un anglophone retombait sur l'accueil en français)
+    const lang = S.settings?.lang; forgetLocal(); setS(defaults()); if (lang) S.settings.lang = lang;
     if (left.length) social().chLeft = Object.fromEntries(left.map((id) => [id, dk()]));   // défis de club quittés : pas de réinscription d'office
     save(); await PDB.clear().catch(() => {}); setPhotos([]); UI.tab = 'home'; render(true); renderOnboard(); toast(tr('Données effacées'));
   },
@@ -1171,7 +1172,8 @@ export function boot() {
     }
     if (t.dataset.plan !== undefined) {
       const p = S.settings.plan[+t.dataset.plan];
-      const v = t.dataset.pf === 'kg' ? num(t.value) : t.value;
+      // v0.10.151 : saisi dans l'unité du poids du corps (en lb, 180 devenait 180 kg)
+      const v = t.dataset.pf === 'kg' ? bwk(num(t.value)) : t.value;
       if (t.dataset.pf === 'kg' ? !(+v > 0) : !/^\d{4}-\d{2}-\d{2}$/.test(String(v))) return;   // v0.10.142 : un champ vidé ne met plus l'objectif à 0 kg ni n'efface l'étape
       p[t.dataset.pf] = v;
       return save();
