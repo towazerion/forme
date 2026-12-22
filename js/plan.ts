@@ -605,7 +605,7 @@ export function applyPlan(p, weight, goalKg, months, { keepProgram = false, swap
    (6 des 8 dernières semaines) et niveau de force Argent ou plus.
    Intermédiaire → Confirmé : 2 ans, au moins 70 semaines entraînées, régulier, niveau de force Or ou plus.
    Jamais avant 8 semaines après un changement de niveau (fait à la main ou par l'app), jamais en arrière.
-   Moins de 18 ans : pas de passage à Confirmé. Le programme est reconstruit (charges gardées) s'il n'a pas été
+   Moins de 16 ans : pas de passage à Confirmé. Le programme est reconstruit (charges gardées) s'il n'a pas été
    retouché ; sinon on garde tes exercices et on ajuste seulement le nombre de séries. */
 export const LEVEL_UP = {
   new: { to: 'mid', weeks: 26, trained: 20, lv: 1 },

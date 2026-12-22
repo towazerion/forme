@@ -42,6 +42,7 @@ export const CIRCUITS: Circuit[] = [
   { id: 'back', name: 'Dos et posture', sub: 'le haut du dos et la chaîne arrière', w: 35, r: 20, n: 2, br: 45, met: 3.3, x: ['Y-T-W allongé au sol', 'Bird dog', 'Superman (secondes)', 'Rowing à la serviette (porte)', 'Glute bridge', 'Good morning poids du corps'] },
   { id: 'side', name: 'Hanches', sub: 'au sol, côtés et fessiers', w: 40, r: 15, n: 2, br: 30, met: 3, x: ['Coquillage', 'Abduction allongé sur le côté', 'Adduction allongé sur le côté', 'Extension de hanche à quatre pattes', 'Abduction à quatre pattes', 'Glute bridge'] },
   { id: 'balance', name: 'Équilibre et jambes', sub: 'pour rester stable, avec un appui', w: 30, r: 30, n: 2, br: 60, met: 2.8, x: ['Squat sur chaise (assis-debout)', 'Équilibre sur une jambe (secondes par jambe)', 'Mollets debout (poids du corps)', 'Fentes arrière avec appui', 'Relevés de pointes contre un mur'] },
+  { id: 'chair', name: 'Sur une chaise', sub: 'assis du début à la fin', w: 30, r: 20, n: 2, br: 45, met: 2.3, x: ['Marche assise', 'Boxe assise', 'Extension de genou assis', 'Montées de bras assis', 'Rotation du buste assis', 'Mollets assis (poids du corps)', 'Serrage d\'omoplates assis'] },
   { id: 'abs2', name: 'Abdos, le niveau au-dessus', sub: 'plus long, plus exigeant', w: 40, r: 15, n: 3, br: 45, met: 3.8, x: ['Gainage creux (secondes) > Dead bug', 'Planche toucher d\'épaules > Planche sur les genoux (secondes)', 'Relevés de jambes allongé > Relevés de genoux allongé', 'Planche latérale dynamique > Gainage latéral sur les genoux (secondes)', 'Russian twist > Crunch obliques'] },
 ];
 /** Faut-il partir sur les versions douces ? Débutant, articulations à ménager, moins de 16 ans, grossesse, première année après la naissance, ou choisi. */
@@ -73,10 +74,13 @@ export function circuitBlocks(C: Circuit, x: string[]): FlowBlock[] {
 export const circuitSec = (C: Circuit, x: string[]) => 10 + C.n * x.reduce((t, n) => t + (pregInfo() && timed(n) ? Math.min(25, C.w) : C.w), 0) + (C.n * (x.length - 1)) * C.r + (C.n - 1) * C.br;
 const kitOk = (C: Circuit) => !C.kit || equipSet(profileOf()).includes(C.kit);
 
+/** v0.10.220 · Dès 65 ans, les circuits les plus sûrs en tête (chaise, équilibre, reprise). */
+const GENTLE1 = ['chair', 'balance', 'soft'];
+export const circuitList = () => { const L = CIRCUITS.filter(kitOk), f = (C: Circuit) => (GENTLE1.includes(C.id) ? GENTLE1.indexOf(C.id) : 9); return capacityOf(profileOf()).senior ? [...L].sort((a, b) => f(a) - f(b)) : L; };
 export function openCircuits() {
   $('#sheet-title').textContent = tr('Circuits guidés');
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 8px">${tr('Tu suis l\'écran, il compte pour toi.')}</p>
-    ${CIRCUITS.filter(kitOk).map((C) => { const M = circuitMoves(C); return `<button class="food-row mob-row" data-action="ci-open" data-id="${C.id}"><span class="grow"><b>${tr(C.name)}</b><br><span class="small muted">${tr(C.sub)}</span></span><span class="mob-min">${Math.round(circuitSec(C, M.x) / 60)}<small>min</small></span></button>`; }).join('')}
+    ${circuitList().map((C) => { const M = circuitMoves(C); return `<button class="food-row mob-row" data-action="ci-open" data-id="${C.id}"><span class="grow"><b>${tr(C.name)}</b><br><span class="small muted">${tr(C.sub)}</span></span><span class="mob-min">${Math.round(circuitSec(C, M.x) / 60)}<small>min</small></span></button>`; }).join('')}
     <button class="plain block" data-action="sheet-close" style="margin-top:10px">${tr('Fermer')}</button>`;
   showSheet();
 }
@@ -89,9 +93,10 @@ export function openCircuit(id: string) {
     ${hasSoft ? `<div class="seg mini portion-mode pl-seg" role="radiogroup" aria-label="${tr('Version')}">${[[0, 'Normale'], [1, 'Douce']].map(([v, l]) => `<button class="${soft === !!v ? 'on' : ''}" role="radio" aria-checked="${soft === !!v}" data-action="ci-soft" data-v="${v}">${tr(l as string)}</button>`).join('')}</div>` : ''}
     ${M.off ? `<div class="hint with-ic">${ic('heart')}<span>${tr(pl(M.off) ? '{n} mouvements retirés pour s\'adapter à toi (grossesse, reprise ou zone ménagée).' : '{n} mouvement retiré pour s\'adapter à toi (grossesse, reprise ou zone ménagée).', { n: M.off })}</span></div>` : ''}
     ${C.hard ? `<div class="hint with-ic">${ic('heart')}<span>${tr('Maladie du cœur, tension élevée ou longue période sans sport : demande d\'abord un avis médical. Douleur dans la poitrine, vertige ou malaise : arrête et appelle le 15 ou le 112.')}</span></div>` : ''}
-    ${capacityOf(profileOf()).senior && id !== 'balance' ? `<div class="hint with-ic">${ic('info')}<span>${tr('Garde un appui à portée de main pour les mouvements debout, et relève-toi lentement.')}</span></div>` : ''}
+    ${capacityOf(profileOf()).senior && id !== 'balance' && id !== 'chair' ? `<div class="hint with-ic">${ic('info')}<span>${tr('Garde un appui à portée de main pour les mouvements debout, et relève-toi lentement.')}</span></div>` : ''}
     ${id === 'abs' || id === 'abs2' ? `<div class="hint with-ic">${ic('info')}<span>${tr('Si le bas du dos se décolle du sol ou tire, passe en version douce. Ostéoporose ou fracture d\'une vertèbre : évite les flexions et torsions répétées du buste, et demande un avis médical.')}</span></div>` : ''}
     ${id === 'balance' ? `<div class="hint with-ic">${ic('info')}<span>${tr('Fais-le à côté d\'un plan de travail ou d\'un mur. Si tu es tombé cette année ou si tu as des vertiges, parles-en d\'abord à ton médecin.')}${pregInfo() ? ` ${tr('Enceinte : garde une main sur l\'appui.')}` : ''}</span></div>` : ''}
+    ${id === 'chair' ? `<div class="hint with-ic">${ic('info')}<span>${tr('Prends une chaise stable, sans roulettes, calée contre un mur. Pieds à plat au sol. Relève-toi lentement à la fin. Douleur dans la poitrine, vertige ou malaise : arrête et appelle le 15 ou le 112.')}</span></div>` : ''}
     <div class="mob-list">${M.x.map((n) => `<div class="mob-mv">${demoSvg(n, true)}<span class="grow"><b>${esc(tr(n).replace(/ \((secondes|seconds)[^)]*\)/, ''))}</b><small>${esc(mamaNote(n) || tr(cueOf(n)))}</small></span></div>`).join('')}</div>
     ${M.ok ? `<button class="primary block big with-ic" data-action="ci-go" data-id="${id}" style="margin-top:14px">${ic('play')}${tr('Commencer')}</button>` : `<p class="empty">${tr('Ce circuit ne te convient pas en ce moment. Regarde plutôt les routines de mobilité.')}</p>`}
     <button class="plain block" data-action="ci-list">${tr('Tous les circuits')}</button>`;

@@ -6,17 +6,18 @@ import { ic, showSheet } from './ui.ts';
    Une pastille sur l'avatar tant qu'on ne l'a pas ouvert (seulement si on a déjà utilisé l'app), jamais de fenêtre qui s'impose.
    n : numéro de la dernière livraison de nouveautés ; à augmenter quand on ajoute une ligne en tête de liste.
    a : le bouton qui y mène [data-action, attributs]. */
-export const NEWS_N = 1;
+export const NEWS_N = 2;
 export const NEWS: { ic: string; t: string; d: string; a: [string, Record<string, string>?] }[] = [
+  { ic: 'heart', t: 'Sur une chaise', d: 'Un circuit assis du début à la fin, pour reprendre ou bouger en douceur.', a: ['ci-open', { id: 'chair' }] },
   { ic: 'zap', t: 'Circuits guidés', d: '8 à 20 minutes chez toi : l\'app compte et montre chaque mouvement.', a: ['ci-list'] },
   { ic: 'waves', t: 'Mobilité et étirements', d: 'Avant la séance, après, ou au bureau : 15 routines de 5 à 9 min.', a: ['mob-list'] },
   { ic: 'dumbbell', t: '15 programmes tout prêts', d: 'Haltères à la maison, force, fessiers, reprise… adaptés à ton matériel.', a: ['pl-list'] },
-  { ic: 'food', t: 'Recettes et courses', d: '42 recettes selon ton régime, les tiennes, et la liste de courses.', a: ['rc-open'] },
+  { ic: 'food', t: 'Recettes et courses', d: '60 recettes selon ton régime, les tiennes, et la liste de courses.', a: ['rc-open'] },
   { ic: 'target', t: 'Objectifs de charge', d: 'Ouvre un exercice, puis « Fixer un objectif ».', a: ['ex-browse'] },
   { ic: 'history', t: 'Séance oubliée ?', d: 'Ajoute-la après coup, corrige une ancienne, garde une note.', a: ['he-past'] },
   { ic: 'steps', t: 'Sortie libre et GPS', d: 'Marche, course ou vélo : temps, distance, allure. Le trajet n\'est jamais gardé.', a: ['out-open'] },
   { ic: 'clock', t: 'Minuteur', d: 'Tabata, EMOM, AMRAP ou à ta façon', a: ['tm-open'] },
-  { ic: 'bulb', t: 'Comprendre', d: '16 fiches d\'une minute, avec les études.', a: ['learn-list'] },
+  { ic: 'bulb', t: 'Comprendre', d: '20 fiches d\'une minute, avec les études.', a: ['learn-list'] },
 ];
 export const newsNew = () => S.onboarded && S.sessions.length > 0 && (+S.settings.news || 0) < NEWS_N;
 export function openNews() {

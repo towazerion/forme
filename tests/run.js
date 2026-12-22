@@ -6212,6 +6212,15 @@ test('recettes et circuits ajoutés (v0.10.219) : quantités crues, repères gro
   expect(!!T.mamaFlag('Crunch obliques', T.dk(), { sa: 13 }, null)?.swap, true); T.S.cycle = { on: false };
 });
 
+test('exercices assis et circuit sur chaise (v0.10.220) : complet pour tous, en tête dès 65 ans, jamais choisis d\'office', () => {
+  const C = T.CIRCUITS.find((c) => c.id === 'chair');
+  T.S.settings.profile = { ...T.defaultProfile(), level: 'new', age: 78 };
+  expect([T.circuitMoves(C).x.length, T.circuitMoves(C).off, T.circuitList()[0].id], [7, 0, 'chair']);
+  T.S.settings.profile = { ...T.defaultProfile(), level: 'mid', age: 30 }; expect(T.circuitList()[0].id, 'wake');
+  for (const n of C.x) { const c = T.catalogOf(n); expect([T.autoPick([c.name, 0, 0, 0, 0, c.equip, c.pattern], 'w'), !!T.demoSvg(n)], [false, true], n); }
+  T.S.cycle = { on: true, mode: 'preg', preg: { due: T.addDays(T.dk(), 40) } }; expect(T.circuitMoves(C).ok, true); T.S.cycle = { on: false };
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });
