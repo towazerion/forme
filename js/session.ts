@@ -180,7 +180,8 @@ export function startSession(tplId, { soft = false, tpl = null, short = false }:
   const deload = !soft && !mama && !reset && !back && deloadOn();   // semaine de décharge (mode avancé) : une série de moins, charges à 90 %
   const recov = !deload && !reset && !back && recovLeft() > 0;   // v0.9.44 · retour de maladie : comme une décharge, le temps de 2 séances
   const lift = (x) => !!(x.w && !x.bw);
-  for (const x of t.exercises) if (x.bw && x.w == null && /tractions assist/i.test(x.name)) x.w = suggestWeight(x.name) ?? null;   // v0.9.59 : programmes d'avant, assistance de départ
+  // v0.10.147 : seulement si jamais faites (une assistance remise à 0 par l'utilisateur ne revient plus)
+  for (const x of t.exercises) if (x.bw && x.w == null && /tractions assist/i.test(x.name) && !S.sessions.some((z) => z.results?.some((r) => norm(r.name) === norm(x.name) && r.outcome && r.outcome !== 'skip'))) x.w = suggestWeight(x.name) ?? null;   // v0.9.59 : programmes d'avant, assistance de départ
   const lowW = (x) => Math.min(x.w, Math.max(x.inc || 1, barW(barOf(x.name))));   // jamais sous la barre vide (ni au-dessus de la charge d'avant)   // reprise : même en version douce ou courte, jamais plus lourd que la séance normale
   S.active = {
     id: uid(), tplId: t.id, name: t.name, date: dk(), start: Date.now(), soft, short, mama, reset, back, deload, recov,

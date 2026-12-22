@@ -619,7 +619,7 @@ export const ACTIONS = {
   'act-step': (el) => { UI.act.min = Math.max(5, Math.min(600, (UI.act.min || 0) + +el.dataset.d)); buzz(8); refreshActivity(); },
   'act-int': (el) => { UI.act.int = el.dataset.v; buzz(8); refreshActivity(); },
   'act-ok': () => saveActivity(),
-  'act-del': () => { const id = UI.act?.id, k = UI.act?.day || fday(), was = actsOf(k); closeSheet(); S.activities[k] = actsOf(k).filter((a) => a.id !== id); if (!S.activities[k].length) delete S.activities[k]; save(); render(); toast(tr('Activité supprimée'), () => { S.activities[k] = was; save(); render(); if (cloudUser()) { cloudPushSummary(); cloudPushScores(); } }); if (cloudUser()) { cloudPushSummary(); cloudPushScores(); } },
+  'act-del': () => { const id = UI.act?.id, k = UI.act?.day || fday(), was = actsOf(k), gone = was.find((a) => a.id === id), at = was.indexOf(gone); closeSheet(); S.activities[k] = actsOf(k).filter((a) => a.id !== id); if (!S.activities[k].length) delete S.activities[k]; save(); render(); toast(tr('Activité supprimée'), () => { const cur = actsOf(k).slice(); if (gone && !cur.some((a) => a.id === id)) cur.splice(Math.min(at, cur.length), 0, gone); S.activities[k] = cur; save(); render(); if (cloudUser()) { cloudPushSummary(); cloudPushScores(); } }); if (cloudUser()) { cloudPushSummary(); cloudPushScores(); } },
   // calories conseillées recalculées (Profil › Objectif et nutrition)
   'kcal-advised': () => {
     const n = advisedNutrition(); if (!n) { toast(tr('Pèse-toi d\'abord : le calcul part de ton poids')); return; }

@@ -5016,6 +5016,11 @@ test('nutrition, 2e passe (v0.10.146) : activité et repas sur le jour affiché,
   expect([acts, meals, ok, /data-c="\$\{s\.c\}" data-f="\$\{s\.f\}"/.test(html)], [[1, 0, 40], [1, 0], true, true]);
 });
 
+test('assistance remise à 0 gardée, « Annuler » d\'activité sans effacer la suivante (v0.10.147)', () => {
+  const src = fs.readFileSync(path.join(root, 'js/session.ts'), 'utf8'), m = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8');
+  expect([/tractions assist\/i\.test\(x\.name\) && !S\.sessions\.some/.test(src), /const cur = actsOf\(k\)\.slice\(\); if \(gone && !cur\.some/.test(m)], [true, true]);
+});
+
 (async () => {
   for (const [name, fn] of atests) {
     T.S = T.defaults(); T.S.onboarded = true;
