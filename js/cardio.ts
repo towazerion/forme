@@ -1,3 +1,4 @@
+import { recovLeft } from './care.ts';
 import { routineMin } from './mobility.ts';
 import { ROUTINES } from './mobdata.ts';
 import { inSess, miniCd } from './pace.ts';
@@ -272,14 +273,16 @@ function mamaCd(c, today): { c: any; why: 'preg' | 'post' | 'again' } | null {
   return null;
 }
 /** Le cardio d'aujourd'hui : palier allégé après une coupure, marche à la place de la course quand il le faut. */
-export function cdPlan(c, today = dk()) { const m = mamaCd(c, today); if (m) return { c: m.c, why: m.why, back: null }; const back = cdBack(c, today); return { c: back ? { ...c, stage: back.stage } : c, why: null, back }; }
+export function cdPlan(c, today = dk()): any { const m = mamaCd(c, today); if (m) return { c: m.c, why: m.why, back: null }; const back = cdBack(c, today), at = clampStage(c.track, c.stage), ill = !back && recovLeft() > 0;   // v0.10.251 : retour de maladie : un palier plus facile, comme les séances de muscu allégées
+  return { c: back ? { ...c, stage: back.stage } : ill && at ? { ...c, stage: at - 1 } : c, why: null, back, ill }; }
 export const cdToday = (c, today = dk()) => cdPlan(c, today).c;
 export const mamaCdTxt = (why) => tr(why === 'preg' ? '3e trimestre : une marche à la place de la course. Tu préfères courir ? Vois d\'abord avec ta sage-femme.' : why === 'post' ? 'Pas de course ni de sauts avant 12 semaines : une marche à la place, le périnée d\'abord.' : 'Retour à la course : on repart du tout début. Fuites, sensation de poids dans le bassin ou douleur : arrête et parles-en à ta sage-femme.');
 export const cdBackTxt = (b) => tr(mamaHold() ? 'Reprise après {t} : on repart au palier {n}. On reste à ce niveau, sans remonter.' : 'Reprise après {t} : on repart au palier {n}. Si ça passe, tu remontes dès la prochaine séance.', { t: b.days >= 14 ? tr('{n} semaines', { n: Math.round(b.days / 7) }) : tr('{n} jours', { n: b.days }), n: b.stage + 1 });
 export function startCardio(t, soft = false) {
   const pl0 = cdPlan(t.cardio), c = pl0.why ? pl0.c : t.cardio, back = pl0.back, swap = pl0.why === 'preg' || pl0.why === 'post' ? pl0.why : '';
+  if (pl0.ill) soft = true;
   const full = clampStage(c.track, c.stage), stage = Math.max(0, (back ? back.stage : full) - (soft ? 1 : 0));
-  S.active = { id: uid(), tplId: t.id, name: swap ? trackOf('walk').name : t.name, date: dk(), start: Date.now(), kind: 'cardio', track: c.track, stage, ...(swap ? { swap } : pl0.why ? { again: true } : {}), blocks: trackBlocks(c.track, stage), ...(back ? { back } : soft && full ? { soft: { from: full } } : {}),
+  S.active = { id: uid(), tplId: t.id, name: swap ? trackOf('walk').name : t.name, date: dk(), start: Date.now(), kind: 'cardio', track: c.track, stage, ...(swap ? { swap } : pl0.why ? { again: true } : {}), blocks: trackBlocks(c.track, stage), ...(back ? { back } : soft && full ? { soft: { from: full } } : {}), ...(recovLeft() > 0 ? { recov: true } : {}),
     items: [], run: null, ended: false, early: false, feel: null, km: null };
   CD.bi = null;
   UI.open = null;
@@ -511,6 +514,7 @@ export function finishCardio() {
   const km = a.km > 0 ? Math.round(a.km * 100) / 100 : null;   // v0.10.61 : 2 décimales, sinon 3,1 mi saisis revenaient en 3,11
   S.sessions.push({ id: a.id, tplId: a.tplId, name: a.name, date: a.date, end: Math.min(Date.now(), a.run?.pause || Date.now()), duration: raw, results: [],
     cardio: { track: a.track, act: T.act, stage: a.stage, n: T.stages.length, feel: a.feel || 'ok', full, kcal, km, ...effortMin(did.blocks, did.frac), next: nx.kind, up: nx.kind === 'up' } });
+  if (a.recov && full && S.care?.after > 0) S.care.after--;   // une séance de reprise de moins, comme en muscu
   S.active = null;
   stopTimer(); keepAwake(false);
   save();

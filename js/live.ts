@@ -35,7 +35,7 @@ export function lastLine(name) {
 }
 /** Pourquoi cette charge aujourd'hui ? Seulement si elle vient bien de la dernière séance : ni changée à la main, ni allégée, ni d'un cycle. */
 export function whyLine(it) {
-  const a = S.active, r: any = lastResult(it.name); if (!a || !r?.next || it.outcome || it.orig || it.back || it.gap || it.pz || it.pre || a.soft || a.deload || a.recov || a.back || a.reset) return null;
+  const a = S.active, r: any = lastResult(it.name); if (!a || !r?.next || it.outcome || it.cz?.length || it.orig || it.back || it.gap || it.pz || it.pre || a.soft || a.deload || a.recov || a.back || a.reset) return null;
   const x = tplById(a.tplId)?.exercises?.find((e) => norm(e.name) === norm(it.name)); if (!x || x.w !== it.w || x.reps !== it.reps) return null;
   // le programme vaut exactement ce que l'app avait calculé à la dernière séance ; sinon il a été réglé à la main, refait, ou vient d'une autre séance (lourd et léger)
   if (!Array.isArray(r.nx) || (r.nx[0] ?? null) !== (x.w ?? null) || r.nx[1] !== x.reps || (r.outcome === 'fail') !== ['deload', 'retry', 'gentle'].includes(r.next) && r.next !== 'calib') return null;

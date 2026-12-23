@@ -401,7 +401,7 @@ VIEWS.food = () => {
     <div class="day-nav"><button class="icon" data-action="food-day" data-d="${addDays(day, -1)}" aria-label="${tr('Jour précédent')}">${ic('chevL')}</button>
       <b>${dayLabel}</b>
       <button class="icon" data-action="food-day" data-d="${addDays(day, 1)}" ${day >= today ? 'disabled' : ''} aria-label="${tr('Jour suivant')}">${ic('chevR')}</button></div>
-    ${day !== today ? `<p class="small muted center" style="margin:-4px 0 10px">${tr('Tu complètes un jour passé : tout compte pour ta série.')}</p>` : ''}
+    ${day !== today ? `<p class="small muted center" style="margin:-4px 0 10px">${tr('Tu complètes un jour passé. Le sport noté ici compte pour ta semaine.')}</p>` : ''}
     <div class="row nowrap" style="gap:16px">
       <div class="ring ${over ? 'over' : kc >= goal ? 'full' : ''}"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="${R}" class="ring-bg"/>
         <circle cx="60" cy="60" r="${R}" class="ring-fg ${pf.kPct !== kPct ? 'anim' : ''}" style="stroke-dasharray:${C};stroke-dashoffset:${C * (1 - kPct / 100)};--from:${C * (1 - pf.kPct / 100)}"/></svg>
@@ -438,9 +438,9 @@ VIEWS.food = () => {
   ${adv?.goal ? goalCardHTML(adv) : adv ? `<div class="card"><h2 style="margin-bottom:4px">${tr('Conseil')}</h2><div class="note ${adv.tone}">${esc(adv.text)}</div>
     ${adv.action ? `<button class="tinted block" style="margin-top:10px" data-action="${adv.action}"${adv.g ? ` data-g="${adv.g}"` : ''}>${esc(adv.label)}</button>` : ''}</div>` : ''}
   <div class="card">
-    <div class="row between" style="margin-bottom:4px"><h2>${tr('Tes calories')}</h2><span class="pill ${F.ok >= 6 ? 'green' : ''}">${tr('{n} jours sur 7', { n: F.ok })}</span></div>
+    <div class="row between" style="margin-bottom:4px"><h2>${tr('Tes calories')}</h2><span class="pill ${F.ok >= 6 ? 'green' : ''}">${tr(pl(F.ok) ? '{n} jours sur 7' : '{n} jour sur 7', { n: F.ok })}</span></div>
     ${weekAvgHTML(today)}
-    <p class="small muted" style="margin-bottom:12px">${last28.length ? tr('Sur 4 semaines : objectif atteint {a} jour(s) sur {b} notés. Touche un jour pour le compléter.', { a: ok28, b: last28.length }).replace('jour(s)', ok28 > 1 ? 'jours' : 'jour').replace('day(s)', ok28 === 1 ? 'day' : 'days') : tr('Aucune journée validée pour l\'instant. Touche un jour passé pour le compléter.')}</p>
+    <p class="small muted" style="margin-bottom:12px">${last28.length ? tr(last28.length === 1 ? 'Sur 4 semaines : objectif atteint {a} jour(s) sur {b} noté. Touche un jour pour le compléter.' : 'Sur 4 semaines : objectif atteint {a} jour(s) sur {b} notés. Touche un jour pour le compléter.', { a: ok28, b: last28.length }).replace('jour(s)', ok28 > 1 ? 'jours' : 'jour').replace('day(s)', ok28 === 1 ? 'day' : 'days') : tr('Aucune journée validée pour l\'instant. Touche un jour passé pour le compléter.')}</p>
     <div class="food-month">${[...Array(7)].map((_, i) => `<span>${fromKey(addDays(ws, i)).toLocaleDateString(LOC(), { weekday: 'narrow' })}</span>`).join('')}${month}</div>
     <div class="legend" style="margin-top:12px"><span><i style="background:var(--green)"></i>${tr('atteint')}</span><span><i style="background:var(--orange)"></i>${tr(['fat', 'fit'].includes(S.settings.goal) && mamaKcal() == null ? 'presque ou dépassé' : 'presque')}</span><span><i style="background:#aeaeb2"></i>${tr('non')}</span></div>
   </div>`;

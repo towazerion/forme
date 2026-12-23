@@ -120,7 +120,7 @@ function syncStatic() {
   set('#rank-badge', 'aria-label', 'Voir mon rang');
   set('[data-action="timer-add"][data-sec="-15"]', 'aria-label', 'Retirer 15 secondes');
   set('[data-action="timer-add"][data-sec="15"]', 'aria-label', 'Ajouter 15 secondes');
-  set('#timerbar [data-action="timer-stop"]', '', 'Passer');
+  set('#timerbar [data-action="timer-stop"]', '', 'Stop');
   set('#timerbar .tb-main', 'title', 'Voir le repos en grand');
   set('#tabs', 'aria-label', 'Navigation principale');
 }

@@ -33,14 +33,18 @@ const ZONE_OFF: Record<string, string[]> = {
 };
 /** Pas avant l'accord de reprise après la naissance. */
 const POST_OFF = ['inchworm', 'scappush', 'lungerot', 'sphinx', 'deepsq'];
+/** v0.10.251 · 65 ans et plus, ou reprise fragile (45 ans et débutant, forte corpulence) : rien tête en bas ni en fente profonde. Remplacé par un geste debout avec appui, ou retiré s'il y est déjà. */
+const EASY: Record<string, string> = { inchworm: 'latswing', lungerot: 'legswing', deepsq: 'slowsq', scappush: 'wallslide' };
 /** La routine adaptée à la personne : { mv: [[id, secondes]], off: nombre retiré }. */
 export function routineMoves(r: Routine, k = dk()) {
   // terme inconnu : on prend les précautions du 2e trimestre
   const G = pregInfo(k), sa = G ? (G as any).sa ?? 14 : null, rest = postRest(k), zones = careZones(k).map((z) => z.z);
   // grossesse : rien sur le dos à partir de 13 SA, à plat ventre à partir de 14 SA, ni torsion ou ventre comprimé
   const bad = (id: string) => { const f = MOVES[id].f || ''; return (sa != null && (f.includes('T') || (sa >= 13 && f.includes('B')) || (sa >= 14 && f.includes('P')))) || (rest && POST_OFF.includes(id)) || zones.some((z) => ZONE_OFF[z]?.includes(id)); };
-  const mv = r.mv.filter(([id]) => !bad(id)).map(([id, s]) => [id, s || MOVES[id].sec] as [string, number]);
-  return { mv, off: r.mv.length - mv.length };
+  const C = capacityOf(profileOf()), easy = C.senior || (C.gentle && !C.kid), has = new Set(r.mv.map(([id]) => id));
+  const all = !easy ? r.mv : r.mv.flatMap(([id, s]) => { const to = EASY[id]; if (!to) return [[id, s] as [string, number?]]; if (has.has(to)) return []; has.add(to); return [[to] as [string, number?]]; });
+  const mv = all.filter(([id]) => !bad(id)).map(([id, s]) => [id, s || MOVES[id].sec] as [string, number]);
+  return { mv, off: all.length - mv.length };
 }
 /** Les blocs minutés : se placer, tenir, changer de côté. */
 export function routineBlocks(mv: [string, number][]): FlowBlock[] {

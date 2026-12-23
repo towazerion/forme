@@ -1,6 +1,7 @@
+import { gearNow } from './away.ts';
 import { tr } from './i18n.ts';
 import { S, catalogOf, esc } from './core.ts';
-import { ageNow } from './plan.ts';
+import { ageNow, noBench, CHAIR_ROW } from './plan.ts';
 import { HOWTO_SETUP, contentOk, loadContent } from './content.ts';
 import { LIB, MORE_ERRORS } from './library.ts';
 import { ic } from './ui.ts';
@@ -182,6 +183,7 @@ export const HOWTO_EXTRA: Record<string, string> = {
 export const HOWTO_SAFETY: Record<string, string> = {
   b: 'Barre lourde : règle les sécurités du rack ou demande à quelqu\'un de t\'assurer, et bloque les disques avec des colliers.',
   m: 'Règle la machine avant de commencer : l\'axe de rotation est aligné avec l\'articulation qui travaille. Tu peux noter tes réglages dans la fiche.',
+  m2: 'Règle le siège et le dossier avant de commencer. Tu peux noter tes réglages dans la fiche.',   // l'axe de rotation : seulement les machines à pivot
   d: 'Ramène les haltères près du corps avant de te relever ou de les poser ; ne les lâche pas de haut.',
   c: 'Kettlebell : garde le poignet droit et de la place autour de toi. Pose-la au sol, ne la lâche pas.',
   e: 'Vérifie l\'élastique avant chaque séance (fissures, usure) et accroche-le solidement : un élastique qui lâche peut blesser.',
@@ -199,7 +201,7 @@ export function howtoOf(name) {
   const errors = [...(HOWTO_ERRORS[kind] || MORE_ERRORS[kind] || [])];
   if (/^mollets assis/i.test(key)) errors.splice(errors.findIndex((x) => /^Plier les genoux/.test(x)), 1, 'Pieds trop avancés : garde les talons sous les genoux.');   // v0.10.221 : assis, les genoux sont pliés
   if (HOWTO_EXTRA[key]) errors.push(HOWTO_EXTRA[key]);
-  return { setup: HOWTO_SETUP[key] || '', errors, breath: HOWTO_BREATH[kind] || BREATH_DEFAULT, safety: HOWTO_SAFETY[c.equip] || '', pain: PAIN };
+  return { setup: noBench(key, gearNow()) ? CHAIR_ROW : HOWTO_SETUP[key] || '', errors, breath: HOWTO_BREATH[kind] || BREATH_DEFAULT, safety: c.equip === 'm' && !/leg curl|leg extension|abducteurs|adducteurs|pec deck|curl|crunch/i.test(c.name) ? HOWTO_SAFETY.m2 : HOWTO_SAFETY[c.equip] || '', pain: PAIN };
 }
 
 /* v0.10.47 · une consigne selon l'âge, visible au-dessus des blocs repliés (2.3.9 et 2.3.10 du a-faire).

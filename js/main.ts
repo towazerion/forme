@@ -2,7 +2,7 @@ import { ACTIONS_FIND, paintFind } from './find.ts';
 import { ACTIONS_OTHER } from './other.ts';
 import { ACTIONS_AWAY, gearNow } from './away.ts';
 import { ACTIONS_REST, RB, closeBig, nextWords } from './restbig.ts';
-import { ACTIONS_PACE, inSess, quitExtra, dropSession } from './pace.ts';
+import { ACTIONS_PACE, inSess, quitExtra, dropSession, markPace } from './pace.ts';
 import { ACTIONS_FOODLOG, keepScan, readCustom, scanOf, trayAdd, trayStart } from './foodlog.ts';
 import { ACTIONS_DAY } from './day.ts';
 import { ACTIONS_STEPS, stepInput, stepsAsk } from './steps.ts';
@@ -15,7 +15,7 @@ import { ACTIONS_CARDS_LAZY, cardChange, openCard } from './cardsLazy.ts';
 import { ACTIONS_CARE, careLoad } from './care.ts';
 import { CLOUD, CloudError, cloudMsg, cloudOn, cloudPushScores, cloudPushSummary, cloudState, cloudUser, resetOnline } from './cloud.ts';
 import { ACTIONS_CLUBS } from './clubs.ts';
-import { timed, $, actsOf, addDays, APP_VERSION, avg7, beforeAt, BU, bwk, bwN, bwT, bwv, capacityOf, CATALOG, convertLoads, daysBetween, defaults, distK, dk, DU, E, equipPickHTML, esc, equipSet, exerciseSetup, exFiltersHTML, exListHTML, fits, equipTxt, fday, fmtDate, foodStatus, forgetLocal, gear, groupOf, haveToggle, hydrate, keepBefore, KEY, kg, LEN, mealsOf, MODELS, muscleBadge, newExercise, nextTemplate, norm, num, nutritionAdvice, phoneImperial, setUnits, openCustomEx, openExPicker, openGear, openPlates, placeDefaults, placeOf, PLATES, PLATES_LB, platesList, RESTORED, round1, round2, S, save, saveCustomEx, setKcal, setPerWeek, setS, smooth, SWAP_RESET, tplById, U, UI, uid, weightStatus, summarySession, dbGear, catalogOf, activeFor } from './core.ts';
+import { timed, $, actsOf, addDays, APP_VERSION, avg7, beforeAt, BU, bwk, bwN, bwT, bwv, capacityOf, CATALOG, convertLoads, daysBetween, defaults, distK, dk, DU, E, equipPickHTML, esc, equipSet, exerciseSetup, exFiltersHTML, exListHTML, fits, equipTxt, fday, fmtDate, foodStatus, forgetLocal, gear, groupOf, haveToggle, hydrate, keepBefore, KEY, kg, LEN, mealsOf, MODELS, muscleBadge, newExercise, nextTemplate, norm, num, nutritionAdvice, phoneImperial, setUnits, openCustomEx, openExPicker, openGear, openPlates, placeDefaults, placeOf, PLATES, PLATES_LB, platesList, RESTORED, round1, round2, S, save, saveCustomEx, setKcal, setPerWeek, setS, smooth, SWAP_RESET, tplById, U, UI, uid, weightStatus, summarySession, dbGear, catalogOf, activeFor, onePair } from './core.ts';
 import { ACTIONS_CYCLE, CY, cyPeriods, cyc, periodStart } from './cycle.ts';
 import { errorsBoot, logAppError } from './errors.ts';
 import { ACTIONS_FEEDLIFE, findPost, refreshPost, setPostPhoto } from './feedlife.ts';
@@ -27,7 +27,7 @@ import { keepOldRank, levelKeep, oldRankBadge, onlineLevel } from './level.ts';
 import { ACTIONS_MAMA, mamaChange, mamaFlag, mamaEnter, mamaBoot, mamaFresh, mamaHold, mamaLeave, mamaSetDate, postOf, pregOf, mamaAlertHero, mamaRestHero } from './mama.ts';
 import { actKcal, addMeal, addMeals, lookupBarcode, openActivity, openCustomMeal, openMealSheet, openPortion, openScanner, openSlot, openSnacks, portionGrams, refreshActivity, refreshPortion, saveActivity, typePortionGrams, portionNums } from './nutrition.ts';
 import { ACTIONS_PERIOD } from './period.ts';
-import { swapRank, DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, applyPlan, cueOf, kcalWhy, nutritionFor, profileOf, recompChoiceHTML, setBands, setEquip, tplMinutes, weightGoalFor } from './plan.ts';
+import { swapRank, DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, applyPlan, cueOf, kcalWhy, nutritionFor, profileOf, recompChoiceHTML, setBands, setEquip, tplMinutes, weightGoalFor, noteOf } from './plan.ts';
 import { ACTIONS_OBPLAN, floorTxt, goalFloor, goalMonths, goalReset, mineConvert, mineHTML, mineOk, minePick, mineRead, mineTemplates, obExRows, obSteps, obTemplates, readTarget } from './obplan.ts';
 import { gpsStop } from './gps.ts';
 import { ACTIONS_MT } from './mealtext.ts';
@@ -186,6 +186,7 @@ export function obStepHTML(step, d) {
       <span class="ob-manual">${manualHint(n)}</span></span></p>`
     : `<p class="ob-limit warn">${ic('info')}<span>${n.dir < 0 ? `<b>${tr('Déficit plus fort que conseillé.')}</b> ${tr('Faim, fatigue et perte de muscle deviennent plus probables : à tenir sur une courte période.')}` : `<b>${tr('Surplus plus fort que conseillé.')}</b> ${tr('Tu prendras davantage de gras avec le muscle.')}`}</span></p>`;
   return `<div class="ob-plan">
+    ${capacityOf(pf).senior ? `<p class="ob-note ob-doc">${ic('heart')}<span>${tr('Tension, cœur ou chute récente ? Parles-en à ton médecin avant de commencer.')}</span></p>` : ''}
     <div class="ob-sec"><div class="ob-lab">${tr('{n} séances par semaine', { n: d.own ? d.days : tpls.length })} · ${esc(tr(d.kb && d.equip !== 'home' && placeOf(d) === 'home' ? 'Kettlebell et poids du corps' : EQUIPS[d.equip].name).toLowerCase())}</div>
       ${tpls.map((t, i) => (t.cardio ? `<button class="ob-tpl ${d.openTpl === i ? 'open' : ''}" data-action="ob-tpl" data-i="${i}" aria-expanded="${d.openTpl === i}"><span class="grow"><b>${esc(tr(t.name))}</b><small>${tr('cardio')} · ${stageLabel(t.cardio)} · ${tplDuration(t)} min</small></span><span class="mrow"><span class="cd-ic sm">${ic(CARDIO[trackOf(t.cardio.track).act].icon)}</span></span>${ic('chevR', 'chev')}</button>
         ${d.openTpl === i ? `<div class="ob-exs"><div><span class="grow">${esc(stageTxt(t.cardio.track, t.cardio.stage))}</span></div>${timelineHTML(trackBlocks(t.cardio.track, t.cardio.stage))}</div>` : ''}`
@@ -277,8 +278,8 @@ function slotReturn() { const b = UI.slotBack; UI.slotBack = null; if (b != null
 /** v0.10.236 · à la maison avec des haltères : jusqu'où vont-ils ? Facultatif ; se règle aussi dans Profil › Général. */
 function obDumbbells(d) {
   if (placeOf(d) !== 'home' || d.equip !== 'home') return '';
-  const cur = d.dbAsked ? d.db : dbGear()?.max ?? null;
-  return `<div class="eq-pick"><div class="eq-lab">${tr('Tes haltères vont jusqu\'à')}</div><div class="eq-have">${(U() === 'lb' ? [15, 25, 50, 75, 100] : [5, 8, 10, 20, 30, 40]).map((v) => `<button class="chip ${cur === v ? 'on' : ''}" aria-pressed="${cur === v}" data-action="ob-db" data-v="${v}">${v} ${U()}</button>`).join('')}<button class="chip ${d.dbAsked && !d.db ? 'on' : ''}" data-action="ob-db" data-v="0">${tr('Je ne sais pas')}</button></div></div>`;
+  const G = dbGear(), cur = d.dbAsked ? d.db : G?.max ?? null, one = d.dbOne ?? onePair();
+  return `<div class="eq-pick"><div class="eq-lab">${tr('Tes haltères vont jusqu\'à')}</div><div class="eq-have">${[...new Set([...(U() === 'lb' ? [10, 15, 25, 50, 75, 100] : [5, 6, 8, 10, 12, 20, 30, 40]), ...(cur ? [cur] : [])])].sort((x, y) => x - y).map((v) => `<button class="chip ${cur === v ? 'on' : ''}" aria-pressed="${cur === v}" data-action="ob-db" data-v="${v}">${v} ${U()}</button>`).join('')}<button class="chip ${d.dbAsked && !d.db ? 'on' : ''}" data-action="ob-db" data-v="0">${tr('Je ne sais pas')}</button>${cur ? `<button class="chip db-one ${one ? 'on' : ''}" aria-pressed="${one}" data-action="ob-db-one">${one ? ic('check') : ''}${tr('C\'est ma seule paire')}</button>` : ''}</div></div>`;
 }
 /** v0.10.231 · nouvel objectif depuis le Profil : le poids visé d'abord, puis les calories au rythme de ce poids
     (calculées sans rythme, elles différaient aussitôt du « calcul conseillé »). */
@@ -302,7 +303,7 @@ export function obFinish(apply) {
   if (d.name) S.settings.name = d.name;
   if (d.level === 'adv' && S.settings.advanced == null) S.settings.advanced = true;   // v0.9.35 : confirmé → mode avancé d'office (réglable)
   // v0.10.236 : les haltères qu'on a vraiment à la maison (toute la progression en dépend)
-  if (apply && d.db && placeOf(d) === 'home') S.settings.gear = { ...(S.settings.gear || {}), [U()]: { ...gear(), db: { step: U() === 'lb' ? 5 : 2, max: d.db } } };
+  if (apply && d.db && placeOf(d) === 'home') S.settings.gear = { ...(S.settings.gear || {}), [U()]: { ...gear(), db: { step: d.dbOne ? d.db : U() === 'lb' ? 5 : 2, max: d.db } } };   // une seule paire : l'écart vaut la paire
   if (apply) applyPlan(obProfile(d), d.weight, d.goalKg, d.months, { keepProgram: false, swaps: d.swaps, mine: d.own && mineTemplates(d).length ? mineTemplates(d) : null });
   if (d.sex === 'f' && d.cycle) {   // cycle menstruel : réglé à la présentation (js/cycle.ts)
     const c = cyc(); c.asked = true;
@@ -468,7 +469,9 @@ export const ACTIONS = {
   'gear-open': () => openGear(),
   'gear-db': (el) => {   // v0.9.71 : inventaire d'haltères
     const u = U(), g = gear(), k = el.dataset.k, v = el.dataset.v;
-    const db = k === 'step' ? (v === 'all' ? undefined : { ...(g.db || {}), step: +v }) : { ...(g.db || {}), max: +v };
+    // v0.10.251 · une seule paire : l'écart vaut la paire, donc rien d'autre n'existe
+    const was = dbGear(), one = onePair(), std = u === 'lb' ? 5 : 2;
+    const db = k === 'one' ? (was ? { ...(g.db || {}), step: one ? std : was.max, max: was.max } : g.db) : k === 'step' ? (v === 'all' ? undefined : { ...(g.db || {}), step: +v }) : { ...(g.db || {}), max: +v, ...(one ? { step: +v } : {}) };
     S.settings.gear = { ...(S.settings.gear || {}), [u]: { ...g, db } };
     buzz(6); save(); render(); UI.gearI != null && S.active ? openPlates(UI.gearI) : openGear();
   },
@@ -538,7 +541,8 @@ export const ACTIONS = {
     // v0.10.236 : le champ qui vient de s'ouvrir (date des règles, du terme, de la naissance) se voit ; il restait sous le bouton Suivant
     if (k === 'cycle') setTimeout(() => document.querySelector('#onboard .ob-period')?.scrollIntoView({ behavior: smooth(), block: 'center' }), 80);
   },
-  'ob-db': (b) => { const d = UI.obP; obRead(d); d.db = +b.dataset.v || null; d.dbAsked = true; buzz(6); renderOnboard(true); },
+  'ob-db': (b) => { const d = UI.obP; obRead(d); d.dbOne ??= onePair(); d.db = +b.dataset.v || null; d.dbAsked = true; buzz(6); renderOnboard(true); },
+  'ob-db-one': () => { const d = UI.obP, G = dbGear(); obRead(d); d.dbOne = !(d.dbOne ?? onePair()); if (!d.dbAsked) { d.db = G?.max || null; d.dbAsked = true; } buzz(6); renderOnboard(true); },
   'ob-cy': (b) => { const d = UI.obP, k = b.dataset.k; obRead(d); d[k] = Math.min(k === 'plen' ? 10 : 45, Math.max(k === 'plen' ? 2 : 20, (d[k] || CY[k]) + +b.dataset.d)); buzz(6); renderOnboard(true); },
   'ob-tpl': (b) => { const d = UI.obP; d.openTpl = d.openTpl === +b.dataset.i ? null : +b.dataset.i; buzz(6); unfold(`[data-action="ob-tpl"][data-i="${b.dataset.i}"]`, () => renderOnboard(true)); },
   // v0.10.63 · choix des unités dès l'inscription : poids du corps et distances (les charges se règlent dans Réglages, car elles se convertissent)
@@ -637,7 +641,7 @@ export const ACTIONS = {
       if (rest) it.rest = rest;
       // v0.10.232 : reprise, décharge, après l'accouchement : le remplaçant suit l'allègement annoncé (avant : 100 % de la charge), et la charge normale revient ensuite
       it.w0 = undefined;
-      { const li: any = sessionItem(name); if (li.w != null && li.w < (st.w ?? Infinity)) Object.assign(it, { w: li.w, back: li.back, base: li.base, gap: li.gap, gapF: li.gapF }); else if (S.active.soft || S.active.deload || S.active.recov) it.base = st.w; }
+      { const li: any = sessionItem(name); if (li.w != null && li.w < (st.w ?? Infinity)) Object.assign(it, { w: li.w, back: li.back, base: li.base, gap: li.gap, gapF: li.gapF }); else if (li.bk) Object.assign(it, { reps: li.reps, bk: li.bk, gap: li.gap }); else if (S.active.soft || S.active.deload || S.active.recov) it.base = st.w; }
       if (norm(name) === norm(orig)) { const x = tplById(S.active.tplId)?.exercises.find((e) => norm(e.name) === norm(name)); if (x) { it.prog = x.prog; it.tech = x.tech; if (x.pre && !it.back) it.pre = x.pre; } }
       it.w0 = it.w ?? null;
       if (forever && it.orig) {
@@ -704,7 +708,7 @@ export const ACTIONS = {
     if (it.setsDone < it.sets) { const n = el.dataset.reps != null ? +el.dataset.reps : it.reps; it.log = it.log || [];   // v0.9.71 : chaque série est notée, mode avancé ou non
       it.log.length = Math.min(it.log.length, it.setsDone); while (it.log.length < it.setsDone) it.log.push({ reps: it.reps, w: setWeight(it, it.log.length), ...(it.uni ? { l: it.reps, r: it.reps } : {}) });   // v0.10.130 : jamais de case vide (séries validées par « Tout fait » puis une annulée)
       it.log.push({ reps: n, w: setWeight(it, it.setsDone), ...(it.uni ? { l: n, r: n } : {}) }); }   // v0.9.36 : série notée à l'objectif, corrigeable
-    it.setsDone = Math.min(it.sets, it.setsDone + 1);
+    it.setsDone = Math.min(it.sets, it.setsDone + 1); markPace(S.active, it);
     // v0.10.232 : « + Série » faite sur un exercice déjà validé : le résultat suit le carnet
     if (it.outcome && it.outcome !== 'skip' && it.setsDone === it.sets && it.log?.length >= it.sets) { const r = logOutcome(it); it.outcome = r.o; it.actual = r.o === 'done' ? null : r.actual; if (r.w != null) it.w = r.w; }
     buzz(30); UI.rep = null;
@@ -717,12 +721,14 @@ export const ACTIONS = {
     if (nextIn >= 0) { stopTimer(); UI.open = nextIn; UI.lastOpen = null; toast(`${said}${tr('Enchaîne : {x}', { x: tr(a[nextIn].name) })}`); }
     else if (firstIn >= 0 && firstIn !== i) { startRest(it.rest, tr('{x} ensuite', { x: tr(a[firstIn].name) }), it.name); UI.open = firstIn; UI.lastOpen = null; }
     else if (adv && it.tech === 'rp' && it.setsDone === it.sets) startRest(15, tr('Repos-pause : encore quelques reps'));   // v0.9.42
-    else if (it.setsDone < it.sets) startRest(it.rest, tr('Série {i}/{n} ensuite', { i: it.setsDone + 1, n: it.sets }), it.name);
+    else if (it.setsDone < it.sets) startRest(it.rest, tr('Repos · série {i}/{n}', { i: it.setsDone + 1, n: it.sets }), it.name);
     // v0.10.232 : le repos continue entre deux exercices (il est compté dans la durée annoncée, mais n'était pas chronométré)
     else { const nx = a.find((x) => x !== it && !x.outcome && (x.setsDone < x.sets || (adv && x.tech === 'rp'))); if (nx) startRest(it.rest, tr('{x} ensuite', { x: tr(nx.name) }), it.name); else stopTimer(); }
     UI.justSet = i;
     save(); render();
     UI.justSet = null;
+    // v0.10.251 · deux reps ou plus sous l'objectif : proposer plus léger, une fois par exercice (avant, seulement après « Raté »)
+    if (el.dataset.reps != null && !el.dataset.q && !it.la && !timed(it.name) && +el.dataset.reps <= it.reps - 2 && it.setsDone < it.sets && it.tech !== 'amrap' && nextIn < 0) { it.la = true; lighterAsk(i, it); }
     // v0.10.1 · lecteur d'écran : ce qui vient de se passer, en une phrase
     srSay(`${tr('Série {i} sur {n} validée', { i: it.setsDone, n: it.sets })}${it.setsDone < it.sets && T.on ? `. ${tr('Repos {t}', { t: restWords(Math.round(it.rest)) })}` : it.setsDone === it.sets ? `. ${tr('{x} terminé', { x: tr(it.name) })}. ${nextWords()}` : ''}`);
     // v0.9.71 : dernière série faite (hors enchaînement) : l'exercice se valide seul ; « Trop facile » ou « Raté » restent possibles en le rouvrant
@@ -868,9 +874,10 @@ export const ACTIONS = {
       document.querySelector<HTMLInputElement>('.ex-open')?.scrollIntoView({ behavior: smooth(), block: 'start' });
       // v0.10.232 : « Annuler » remet l'exercice comme avant l'appui
       const undo = auto ? undefined : () => { if (!again()) return; S.active.items[i] = JSON.parse(was); UI.open = i; UI.lastOpen = null; save(); render(); };
-      if (o === 'done' && !fromLog) toast(tr('{x} : validé', { x: tr(it.name) }), undo);
-      else if (o === 'skip') toast(tr(partOf(it) ? (pl(it.setsDone) ? '{x} : tes {n} séries sont gardées' : '{x} : ta série est gardée') : '{x} : passé', { x: tr(it.name), n: it.setsDone }), undo);
-      else if (!fromLog) toast(tr(o === 'easy' ? '{x} : noté, trop facile' : '{x} : noté, raté', { x: tr(it.name) }), undo);
+      const nm = tr(it.name).replace(/ \([^)]*\)$/, '');   // v0.10.251 : sans la parenthèse, le message cachait la croix en grand texte
+      if (o === 'done' && !fromLog) toast(tr('{x} : validé', { x: nm }), undo);
+      else if (o === 'skip') toast(tr(partOf(it) ? (pl(it.setsDone) ? '{x} : tes {n} séries sont gardées' : '{x} : ta série est gardée') : '{x} : passé', { x: nm, n: it.setsDone }), undo);
+      else if (!fromLog) toast(tr(o === 'easy' ? '{x} : noté, trop facile' : '{x} : noté, raté', { x: nm }), undo);
     };
     if (o !== 'skip') takeSuggested(it);
     if (it.w == null && !it.bw && o !== 'skip') { toast(tr('Choisis d\'abord la charge')); return; }   // v0.9.69 : le poids du corps n'a pas de charge
@@ -882,22 +889,28 @@ export const ACTIONS = {
       while (it.log.length < it.sets) it.log.push({ reps: it.reps, w: setWeight(it, it.log.length), ...(it.uni ? { l: it.reps, r: it.reps } : {}) });
       const r = logOutcome(it);
       if (r.w != null) it.w = r.w;
-      if (r.o !== 'done') { o = r.o; toast(tr(r.o === 'fail' ? (it.fails >= 1 ? '{n} {u} à la série la plus dure : la prochaine fois, un peu plus léger' : '{n} {u} à la série la plus dure : on retente la prochaine fois') : '{n} {u} minimum : plus facile que prévu', { n: r.actual, u: timed(it.name) ? 's' : 'reps' })); commit(r.actual, true); return; }
+      if (r.o !== 'done') { o = r.o; toast(tr(r.o === 'fail' ? (it.firstW ? '{n} {u} à la série la plus dure : la charge sera recalée' : it.fails >= 1 ? '{n} {u} à la série la plus dure : la prochaine fois, un peu plus léger' : '{n} {u} à la série la plus dure : on retente la prochaine fois') : '{n} {u} minimum : plus facile que prévu', { n: r.actual, u: timed(it.name) ? 's' : 'reps' })); commit(r.actual, true); return; }
     }
     const secs = timed(it.name), unit = secs ? 's' : 'reps', top = secs ? 600 : Math.max(100, it.reps + 20), partial = it.setsDone > 0 && it.setsDone < it.sets && it.log?.length > 0;
     // v0.10.232 : en cours d'exercice, « Raté » parle de la série du moment : elle est notée, les autres restent ; s'il en reste, on propose plus léger
-    if (o === 'fail' && partial) return openStepper({ title: tr(secs ? 'Combien de secondes à la série {n} ?' : 'Combien de reps à la série {n} ?', { n: it.setsDone + 1 }), sub: tr('Objectif : {n} {u}', { n: it.reps, u: unit }), value: Math.max(0, it.reps - 2), min: 0, max: Math.max(0, it.reps - 1), unit,
-      onOk: (v) => { if (!again()) return; ACTIONS['set-done']({ dataset: { i: String(i), reps: String(v) } }); const x = again(); if (x && !x.outcome && x.setsDone < x.sets) lighterAsk(i, x); } });
+    // v0.10.251 · rien de coché encore : la première série seulement, ou tout l'exercice (fait sans cocher) ? Avant, les séries restantes étaient comptées comme faites
+    if (o === 'fail' && !it.setsDone && it.sets > 1 && !el.dataset.one && !el.dataset.all) return openChoices(tr('Qu\'est-ce qui a raté ?'), [
+      { action: 'outcome', data: { o: 'fail', i, one: 1 }, html: `<b>${tr('La 1re série')}</b><span class="small muted">${tr('On la note, et on adapte la suite')}</span>` },
+      { action: 'outcome', data: { o: 'fail', i, all: 1 }, html: `<b>${tr('Tout l\'exercice')}</b><span class="small muted">${tr('Les {n} séries sont faites', { n: it.sets })}</span>` }]);
+    if (o === 'fail' && (partial || el.dataset.one)) return openStepper({ title: tr(secs ? 'Combien de secondes à la série {n} ?' : 'Combien de reps à la série {n} ?', { n: it.setsDone + 1 }), sub: tr('Objectif : {n} {u}', { n: it.reps, u: unit }), value: Math.max(0, it.reps - 2), min: 0, max: Math.max(0, it.reps - 1), unit,
+      onOk: (v) => { if (!again()) return; ACTIONS['set-done']({ dataset: { i: String(i), reps: String(v), q: '1' } }); const x = again(); if (x && !x.outcome && x.setsDone < x.sets) lighterAsk(i, x); } });
     if (o === 'easy' && partial && !el.dataset.all) { const up = heavierFor(it); if (up) return openChoices(tr('Trop facile ?'), [
       { action: 'easy-up', data: { i, w: up }, html: `<b>${tr('Monter à {w} pour la suite', { w: `${kg(up)} ${U()}` })}</b><span class="small muted">${tr('Les séries déjà faites gardent leur charge')}</span>` },
-      ...(catalogOf(it.name)?.equip === 'd' ? [{ action: 'db-top', data: { i, w: it.w }, html: `<b>${tr('Je n\'ai pas plus lourd')}</b><span class="small muted">${tr('{w} : ta paire la plus lourde. L\'app fera monter les reps.', { w: `${kg(it.w)} ${U()}` })}</span>` }] : []),
+      ...(catalogOf(it.name)?.equip === 'd' && !(dbGear() && it.w < dbGear()!.max) ? [{ action: 'db-top', data: { i, w: it.w }, html: `<b>${tr('Je n\'ai pas plus lourd')}</b><span class="small muted">${tr('{w} : ta paire la plus lourde. L\'app fera monter les reps.', { w: `${kg(it.w)} ${U()}` })}</span>` }] : []),
       { action: 'outcome', data: { o: 'easy', i, all: 1 }, html: `<b>${tr('Tout l\'exercice est trop facile')}</b><span class="small muted">${tr('Il est validé, et la prochaine séance montera')}</span>` }]); }
     if (o === 'fail') return openStepper({ title: tr(secs ? 'Combien de secondes à ta série la plus dure ?' : 'Combien de reps à ta série la plus dure ?'), sub: tr('Objectif : {n} {u}', { n: it.reps, u: unit }), value: Math.max(0, it.reps - 2), min: 0, max: Math.max(0, it.reps - 1), unit, onOk: (v) => commit(v) });
     if (o === 'easy') return openStepper({ title: tr(secs ? 'Combien de secondes tu as tenu ?' : 'Combien de reps tu as pu faire ?'), sub: tr('Objectif : {n} {u}', { n: it.reps, u: unit }), value: it.reps + (secs ? 5 : 2), min: it.reps + 1, max: top, unit, onOk: (v) => commit(v) });
     commit();
   },
   // v0.10.245 · « Je n'ai pas plus lourd » : la paire du jour devient la plus lourde, l'exercice continue en reps
-  'db-top': (el) => { const u = U(), db = dbGear(); S.settings.gear = { ...(S.settings.gear || {}), [u]: { ...gear(), db: { step: db?.step || (u === 'lb' ? 5 : 2), max: +el.dataset.w } } }; save(); closeSheet(); setTimeout(() => ACTIONS.outcome({ dataset: { o: 'easy', i: el.dataset.i, all: 1 } }), 300); },
+  'db-top': (el) => { const u = U(), db = dbGear(); S.settings.gear = { ...(S.settings.gear || {}), [u]: { ...gear(), db: { step: onePair() ? +el.dataset.w : db?.step || (u === 'lb' ? 5 : 2), max: +el.dataset.w } } }; save(); closeSheet(); setTimeout(() => ACTIONS.outcome({ dataset: { o: 'easy', i: el.dataset.i, all: 1 } }), 300); },
+  // v0.10.251 · « J'ai bien du 6 kg » : la charge réglée au-dessus de l'inventaire devient la plus lourde
+  'db-have': (el) => { const u = U(), db = dbGear(), w = +el.dataset.w; if (!(w > 0)) return; S.settings.gear = { ...(S.settings.gear || {}), [u]: { ...gear(), db: { step: db && db.step !== db.max ? db.step : u === 'lb' ? 5 : 2, max: w } } }; save(); buzz(10); render(); toast(tr('Noté : tes haltères vont jusqu\'à {w}', { w: `${kg(w)} ${U()}` })); },
   'part-stop': (el) => { closeSheet(); ACTIONS.outcome({ dataset: { o: 'skip', i: el.dataset.i } }); },
   'easy-up': (el) => { closeSheet(); ACTIONS['set-w-to'](el); },
   quit: () => (S.active?.kind === 'cardio' ? openChoices(tr('Quitter la séance ?'), [
@@ -1429,7 +1442,7 @@ export function boot() {
       // v0.10.161 : palier entre 0,5 et 50 (250 ajoutait 250 kg à la réussite suivante ; 0 devient 0,5)
       else if (f === 'inc') x.inc = Math.min(50, Math.max(0.5, num(t.value) ?? x.inc ?? 2.5));
       else if (f === 'name') x.name = typedExName(t.value, x.name);
-      else if (f === 'note') { const v = t.value.trim(); if (!x.note || v !== tr(x.note)) x.note = v; }   // conseil du catalogue affiché traduit : gardé tel quel s'il n'a pas bougé
+      else if (f === 'note') { const v = t.value.trim(); if (!x.note || v !== tr(noteOf(x))) x.note = v; }   // conseil du catalogue affiché traduit : gardé tel quel s'il n'a pas bougé
       else x[f] = t.value.trim();
       // l'en-tête de la ligne suit, sans redessiner l'écran (le champ suivant garde le focus)
       const head = t.closest?.('.xcard')?.querySelector<HTMLInputElement>('.xhead');

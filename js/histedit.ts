@@ -9,7 +9,7 @@ import { checkGoals, goalHit, goalsOn } from './lifts.ts';
 import { levelKeep } from './level.ts';
 import { openSession } from './progress.ts';
 import { render } from './render.ts';
-import { bestWeight, logOutcome, startSession, nextPrescription, sameSlot, backoffW } from './session.ts';
+import { bestWeight, logOutcome, startSession, nextPrescription, roundTo, sameSlot, snapUp, backoffW } from './session.ts';
 import { buzz, closeSheet, ic, openChoices, showSheet, toast } from './ui.ts';
 /* Forme · histedit.ts (v0.10.208) : l'historique se corrige.
    - ajouter une séance passée (oubliée, ou faite sans le téléphone), depuis une séance du programme ou de zéro ;
@@ -129,9 +129,18 @@ export function reNext(old, s) {
     const moved = !r || r.outcome === 'skip' || r.w !== o.w || r.outcome !== o.outcome;   // la correction compte-t-elle pour la suite ?
     const later = S.sessions.some((x) => x !== s && x.date >= s.date && (x.date > s.date || x.end > s.end) && x.results?.some((y) => norm(y.name) === norm(o.name) && y.outcome !== 'skip'));
     if (later) continue;
+    // v0.10.251 · « Raté » saisi par erreur le jour d'une reprise : l'échec avait arrêté la remontée ; corrigé, elle repart (+15 points, comme une reprise réussie)
+    if (s.back && o.outcome === 'fail' && o.was > o.w && r && (r.outcome === 'done' || r.outcome === 'easy') && r.w > 0 && Array.isArray(o.nx) && !hold0 && !careLoad(r.name).l) {
+      const top = o.was; let hit = false;
+      const go1 = (x) => { const was = { w: x.w, reps: x.reps, fails: x.fails, pre: x.pre }; const w = Math.min(top, snapUp({ name: r.name, w: r.w }, roundTo(r.w + top * 0.15, x.inc || 1))); Object.assign(x, { w, reps: r.reps, fails: 0 }); if (w < top - 0.01) x.pre = top; undo.push(() => Object.assign(x, was)); if (!hit) said.push(`${tr(r.name)} ${kg(w)} ${U()}`); hit = true; r.nx = [w, r.reps]; r.next = 'weight'; };
+      const ok = (x) => !x.pre && x.prog !== 'manual' && (x.w ?? null) === (o.nx[0] ?? null) && x.reps === o.nx[1];
+      for (const t of S.templates) for (const x of t.exercises || []) if (norm(x.name) === norm(r.name) && ok(x)) go1(x);
+      const lib = S.library?.[norm(r.name)]; if (lib && ok(lib)) go1(lib);
+      if (hit) { undo.push(() => { r.nx = o.nx; r.next = o.next; }); continue; }
+    }
     // exercice retiré, cycle, séance allégée, fourchette relevée, exercice tenu enceinte : on ne devine pas, on prévient
     if (!r || r.outcome === 'skip' || !Array.isArray(o.nx) || o.pz || s.soft || s.deload || s.recov || s.back || o.next === 'range' || (pregInfo(s.date) && timed(o.name))) { kept ||= moved; continue; }
-    const next = (x) => { const p = nextPrescription({ ...x, name: r.name, first: o.next === 'calib', hold: hold0 || careLoad(r.name).l > 0, gentle, w: r.w, reps: r.reps, fails: o.next === 'deload' ? 1 : Math.max(0, (x.fails || 0) - (o.outcome === 'fail' ? 1 : 0)), outcome: r.outcome, actual: r.actual, log: r.log, prog: S.settings.advanced ? x.prog : undefined });
+    const next = (x) => { const p = nextPrescription({ ...x, name: r.name, first: o.next === 'calib', hold: hold0 || careLoad(r.name).l > 0, gentle, w: r.w, reps: r.reps, fails: o.next === 'deload' ? 1 : Math.max(0, (x.fails || 0) - (o.outcome === 'fail' ? 1 : 0)), outcome: r.outcome, actual: r.actual, log: r.log, cz: careLoad(r.name).hit, prog: S.settings.advanced ? x.prog : undefined });
       return p.w === x.w && p.reps === x.reps ? null : o.next === 'weight' && r.outcome !== 'fail' && r.w >= o.w && p.w < x.w ? null : p; };
     const same = (x) => (x.w ?? null) === (o.nx[0] ?? null) && x.reps === o.nx[1], ref = S.templates.find((t) => t.id === s.tplId)?.exercises?.find((y) => norm(y.name) === norm(r.name));
     let done = false;

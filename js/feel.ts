@@ -5,7 +5,7 @@ import { $, UI, dk, esc, fmtDate, save, tplById } from './core.ts';
 import { openActivity, refreshActivity } from './nutrition.ts';
 import { pauseCap, pauseLeft, pauseOn, pauseSet } from './rank.ts';
 import { render } from './render.ts';
-import { startSession } from './session.ts';
+import { startSession, tplFatigue, recovery } from './session.ts';
 import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
 /* =========================================================
    « Pas au top aujourd'hui ? » (v0.9.29) : une seule entrée, depuis la carte de la séance.
@@ -48,7 +48,7 @@ const refresh = () => { const y = $('#sheet-body')?.scrollTop; $('#sheet-body').
 export function feelHTML() {
   const f = UI.feel;
   if (f.view === 'sick') return sickHTML();
-  const t = tplById(f.tpl), cd = t?.cardio, adv = feelAdvice(f), best = cd && adv === 'short' ? 'soft' : adv;
+  const t = tplById(f.tpl), cd = t?.cardio, sore = f.c === 2 && t && !cd && tplFatigue(t, recovery()).busy.length > 0, adv = sore ? 'rest' : feelAdvice(f), best = cd && adv === 'short' ? 'soft' : adv;
   const order = ['normal', 'soft', ...(cd ? [] : ['short']), 'rest'].filter((k) => k !== best);
   // v0.10.245 : avant un cardio, la version douce est le palier du dessous, juste pour aujourd'hui (ou une marche, au tout premier palier)
   const OPTS = cd ? { ...OPT, soft: cd.stage > 0 ? { ic: 'heart', t: 'Un palier plus facile', s: 'Juste aujourd\'hui : ta progression ne bouge pas.' } : { ic: 'steps', t: 'Une marche à la place', s: '20 minutes suffisent, ton palier t\'attend.' } } : OPT;
@@ -57,6 +57,7 @@ export function feelHTML() {
   return `<div class="feel">
     ${FEEL_Q.map((q) => `<div class="feel-q"><span class="section-label">${tr(q.label)}</span>
       <div class="chips feel-chips" role="group" aria-label="${tr(q.label)}">${q.opts.map((o, i) => `<button class="chip ${f[q.k] === i ? 'on' : ''}" data-action="feel-set" data-k="${q.k}" data-v="${i}" aria-pressed="${f[q.k] === i}">${tr(o)}</button>`).join('')}</div></div>`).join('')}
+    ${f.c > 0 ? `<p class="soft-note" style="margin:10px 0 0">${ic('info')}<span>${tr('C\'est normal après un effort nouveau, et ça passe en quelques jours.')} <button class="linkish" data-action="learn" data-id="courbatures">${tr('En savoir plus')}</button></span></p>` : ''}
     <div class="section-label" style="margin:16px 0 6px">${t ? tr('Pour ta séance {n}', { n: esc(tr(t.name)) }) : tr('Aujourd\'hui')}</div>
     ${row(best, true)}
     <details class="feel-more"><summary>${tr('Autres choix')}</summary>${order.map((k) => row(k)).join('')}</details>

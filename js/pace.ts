@@ -18,10 +18,13 @@ export const inSess = () => !!S.active && UI.mini !== S.active.id;
 /* ---------- Temps restant ---------- */
 const WORK = 45, MOVE = 30;   // comme tplMinutes (plan.ts) : 45 s par série, 30 s d'installation par exercice
 const cost = (sets, rest) => (sets > 0 ? sets * ((rest || 90) + WORK) + MOVE : 0);
+const planOf = (a) => a.items.reduce((t, x) => t + (x.setsDone > 0 ? cost(x.setsDone, x.rest) : 0), 0);
+/** v0.10.251 · Première série finie : le rythme se lit à partir de là (l'échauffement guidé passait pour de la lenteur : le temps restant remontait). */
+export function markPace(a, it) { if (a && !a.t1) { a.t1 = Date.now(); a.t1n = Math.max(0, planOf(a) - (it.rest || 90)); } }
 /** Rythme réel : 1 = comme prévu. Lu seulement après 8 minutes prévues, et borné (une pause au bar ne double pas le reste). */
 export function paceOf(a, now = Date.now()) {
-  const plan = a.items.reduce((t, x) => t + (x.setsDone > 0 ? cost(x.setsDone, x.rest) : 0), 0);
-  return plan < 480 ? 1 : Math.max(0.75, Math.min(1.4, (now - a.start) / 1000 / (plan + 120)));
+  const plan = planOf(a) - (a.t1 ? a.t1n || 0 : 0);
+  return plan < 480 ? 1 : Math.max(0.75, Math.min(1.4, a.t1 ? (now - a.t1) / 1000 / plan : (now - a.start) / 1000 / (plan + 120)));
 }
 /** Secondes de travail qui restent, sans arrondi. */
 export const leftSec = (items, k = 1) => items.reduce((t, x) => t + (x.outcome ? 0 : cost(x.sets - (x.setsDone || 0), x.rest)), 0) * k;

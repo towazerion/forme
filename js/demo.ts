@@ -344,7 +344,7 @@ function demoOf(name) {
 }
 /** SVG de la démo (animée sauf mouvement réduit), ou '' si l'exercice n'en a pas. */
 /** v0.10.248 · Le geste en une phrase simple (la légende de la démo), ou ''. */
-export const moveTxt = (name) => { const l = tr(demoOf(name)?.d.label || ''); return l ? l[0].toUpperCase() + l.slice(1) : ''; };
+export const moveTxt = (name) => { const D = demoOf(name), l = tr(D?.key === 'vpull' && D.c?.equip === 'e' ? 'tirer l\'élastique vers le haut de la poitrine en abaissant les coudes' : D?.d.label || '').replace(/^(?:vue de (?:face|dos)|(?:front|back) view)\s*[:,]\s*/i, ''); return l ? l[0].toUpperCase() + l.slice(1) : ''; };
 export function demoSvg(name, still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) {
   const D = demoOf(name); if (!D) return '';
   return poseSvg(D.d, still, 2.6, tr(D.d.label), D.c ? { name: D.c.name, key: D.key, eq: D.c.equip, g: D.c.g } : null, D.top);

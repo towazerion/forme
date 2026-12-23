@@ -14,7 +14,7 @@ import { LANGS, LOC, getLang, nf, pl, tr } from './i18n.ts';
 import { levelRow } from './level.ts';
 import { PZ_PHASES, periodAt, periodDone } from './period.ts';
 import { mamaKcal, postInfo, pregInfo, mamaNoGoal } from './mama.ts';
-import { DAILY, GOALS, LEVELS, advisedNutrition, kcalWhy, levelUpState, profileOf, recompChoiceHTML } from './plan.ts';
+import { DAILY, GOALS, LEVELS, advisedNutrition, kcalWhy, levelUpState, profileOf, recompChoiceHTML, noteOf } from './plan.ts';
 import { heroHTML, monthYear, myPublicCard } from './profile.ts';
 import { TECHS, streak, uniOf } from './session.ts';
 import { appUrl, shareableProgram } from './social.ts';
@@ -254,7 +254,7 @@ export function editTplView(t) {
       <div class="grid3" style="margin-top:10px">${f(x, 'sets', tr('Séries'), 'type="number" inputmode="numeric"')}${f(x, 'w', `${tr(x.bw ? 'Lest / aide' : 'Charge')} (${U()})`, x.bw ? 'type="text" inputmode="text" placeholder="0"' : undefined)}${f(x, 'inc', `${tr('Palier')} (${U()})`)}
         ${f(x, 'min', tr('Reps min'), 'type="number" inputmode="numeric"')}${f(x, 'reps', tr('Reps visées'), 'type="number" inputmode="numeric"')}${f(x, 'max', tr('Reps max'), 'type="number" inputmode="numeric"')}
         ${f(x, 'rest', tr('Repos (s)'), 'type="number" inputmode="numeric"')}</div>
-      <input style="margin-top:10px" value="${esc(x.note ? tr(x.note) : '')}" placeholder="${tr('Note (optionnelle)')}" data-xid="${x.id}" data-xf="note" aria-label="${tr('Note')}">
+      <input style="margin-top:10px" value="${esc(x.note ? tr(noteOf(x)) : '')}" placeholder="${tr('Note (optionnelle)')}" data-xid="${x.id}" data-xf="note" aria-label="${tr('Note')}">
       ${S.settings.advanced ? `<div class="x-prog"><span class="small muted">${tr('Progression')}</span><div class="seg">${[['auto', 'Auto'], ['linear', 'Linéaire'], ['manual', 'Manuelle']].map(([v, l]) => `<button class="${(x.prog || 'auto') === v ? 'on' : ''}" data-action="x-prog" data-id="${x.id}" data-v="${v}">${tr(l)}</button>`).join('')}</div>
         <p class="small muted">${tr({ auto: 'Une rep de plus à chaque réussite, la charge monte en haut de fourchette.', linear: 'La charge monte d\'un palier à chaque réussite, les reps restent.', manual: 'L\'app ne change rien : tu règles charge et reps toi-même.' }[x.prog || 'auto'])}</p>
         <span class="small muted" style="display:block;margin-top:12px">${tr('Technique')}</span><div class="seg n5">${[['none', 'Aucune'], ...Object.entries(TECHS).map(([k, v]) => [k, v[0]])].map(([v, l]) => `<button class="${(x.tech || 'none') === v ? 'on' : ''}" data-action="x-tech" data-id="${x.id}" data-v="${v}">${tr(l)}</button>`).join('')}</div>

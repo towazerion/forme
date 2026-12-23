@@ -48,7 +48,7 @@ function draw() {
         <p class="rb-aim">${n.rp ? tr('Encore quelques reps') : `<b>${n.reps}</b> ${timed(it.name) ? 's' : 'reps'}${w ? ` · <b>${it.bw ? loadTxt(w, true) : `${kg(w)} ${U()}`}</b>${n.sug ? ` <small class="muted">${tr('suggestion')}</small>` : ''}` : it.bw ? '' : ` · ${tr('charge à choisir')}`}`}</p></div></div>
       ${w > 0 && bt !== 'none' ? platesHTML(w, bt) : ''}
       ${lastLine(it.name) ? `<p class="small muted center rb-last">${esc(lastLine(it.name))}</p>` : ''}` : ''}</div>
-    <div class="rb-ctrl"><button class="big" data-action="timer-add" data-sec="-15" aria-label="${tr('Retirer 15 secondes')}">−15</button><button class="big" data-action="timer-add" data-sec="15" aria-label="${tr('Ajouter 15 secondes')}">+15</button><button class="primary big" data-action="timer-stop">${tr('Passer')}</button></div>`;
+    <div class="rb-ctrl"><button class="big" data-action="timer-add" data-sec="-15" aria-label="${tr('Retirer 15 secondes')}">−15</button><button class="big" data-action="timer-add" data-sec="15" aria-label="${tr('Ajouter 15 secondes')}">+15</button><button class="primary big" data-action="timer-stop">${tr('Reprendre')}</button></div>`;
   tickBig();
 }
 let from: any = null;

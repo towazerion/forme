@@ -1,3 +1,4 @@
+import { profileOf } from './plan.ts';
 import { getLang, tr } from './i18n.ts';
 import { $, esc } from './core.ts';
 import { FICHES, contentOk, withContent } from './content.ts';
@@ -19,7 +20,9 @@ export function openLearn() {
 export function openFiche(id: string) {
   if (!contentOk) return withContent(() => openFiche(id));
   const f = FICHES.find((x) => x.id === id); if (!f) return openLearn();
-  const same = FICHES.filter((x) => x.cat === f.cat), next = same[(same.indexOf(f) + 1) % same.length];
+  // v0.10.251 : pas de fiche qui ne le concerne pas (ménopause pour un homme, moins de 18 ans à 68 ans)
+  const p = profileOf(), age = +p.age || 30, skip = (x) => x !== f && ((/^(?:femmes|menopause)$/.test(x.id) && p.sex !== 'f') || (x.id === 'menopause' && age < 40) || (x.id === 'ados' && age >= 18) || (x.id === 'senior' && age < 55));
+  const same = FICHES.filter((x) => x.cat === f.cat && !skip(x)), next = same[(same.indexOf(f) + 1) % same.length];
   $('#sheet-title').textContent = tr(f.t);
   $('#sheet-body').innerHTML = `<p class="learn-s">${esc(tr(f.s))}</p>
     ${f.p.map((p) => `<p class="learn-p">${esc(tr(p))}</p>`).join('')}

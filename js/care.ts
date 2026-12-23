@@ -1,3 +1,4 @@
+import { cdPlan } from './cardio.ts';
 import { gearNow } from './away.ts';
 import { tr } from './i18n.ts';
 import { $, CATALOG, autoPick, JOINT, S, SWAP_RESET, UI, addDays, bodySvg, capacityOf, catalogOf, daysBetween, dk, equipSet, esc, exerciseSetup, fits, fmtDate, fold, groupOf, lvOf, norm, save } from './core.ts';
@@ -146,7 +147,7 @@ export const recovLeft = () => (!sickOn() && S.care?.after > 0 ? S.care.after : 
 
 /** Ligne de la carte « Prochaine séance » : maladie en cours, retour, zones ménagées. */
 export function careHeroNote(tpl, today = dk()) {
-  const s = sickOn(), zs = careZones(today);
+  const s = sickOn(), zs = careZones(today), cd: any = tpl?.cardio ? cdPlan(tpl.cardio, today) : null;   // coupure longue ou grossesse : leur propre phrase suffit
   let h = '';
   if (s) {
     const d = sickDays(today);
@@ -155,16 +156,21 @@ export function careHeroNote(tpl, today = dk()) {
       : `<b>${d > 1 ? tr('Rhume léger, {d}ᵉ jour', { d }) : tr('Rhume léger')}</b>${tr(' : une séance douce ou une marche tranquille, si tu te sens d\'attaque.')}`}
       ${sickLong(today) ? `<br><span class="care-doc">${tr('Ça dure : pense à consulter un médecin.')}</span>` : ''}</span>
       <span class="so-btns">${s.k === 'light' ? `<button class="tinted" data-action="start-soft" data-tpl="${tpl?.id || ''}">${tr('Version douce')}</button>` : ''}<button class="${s.k === 'light' ? 'plain mini' : 'tinted'}" data-action="care-better">${tr('Je vais mieux')}</button></span></div>`;
-  } else if (recovLeft()) {
-    h += `<div class="rec-note">${ic('history')}<span class="grow">${tr(recovLeft() > 1 ? 'Retour en douceur : encore {n} séances allégées (une série de moins, charges à 90 %).' : 'Retour en douceur : encore {n} séance allégée (une série de moins, charges à 90 %).', { n: recovLeft() })}</span></div>`;
+  } else if (recovLeft() && (!cd || cd.ill)) {
+    h += `<div class="rec-note">${ic('history')}<span class="grow">${tpl?.cardio ? tr(cd.c.stage < tpl.cardio.stage ? 'Retour en douceur : un palier plus facile aujourd\'hui.' : 'Retour en douceur : va tranquillement aujourd\'hui.') : tr(recovLeft() > 1 ? 'Retour en douceur : encore {n} séances allégées (une série de moins, charges à 90 %).' : 'Retour en douceur : encore {n} séance allégée (une série de moins, charges à 90 %).', { n: recovLeft() })}</span></div>`;
   }
   if (zs.length) {
     const p = tpl && !tpl.cardio ? carePreview(tpl, zs) : null, n = p ? p.sw.length + p.rm.length : 0;
     const end = zs.every((z) => z.e) ? zs.map((z) => z.e).sort().at(-1) : null;
     h += `<button class="rec-note care-note" data-action="care-open">${ic('shield')}<span class="grow">${tr('On ménage {z}', { z: zonesTxt(zs) })}${end ? ' ' + tr('jusqu\'au {d}', { d: fmtDate(end, { day: 'numeric', month: 'short' }) }) : ''}${n ? ' · ' + tr(n > 1 ? '{n} exercices adaptés aujourd\'hui' : '{n} exercice adapté aujourd\'hui', { n }) : ''}</span>${ic('chevR', 'go-ic')}</button>`;
   }
+  // v0.10.251 · la date de fin est passée : on demande une fois, avant de reprendre comme si de rien n'était
+  const q = zs.length || s ? null : careAsk(today);
+  if (q) h += `<div class="soft-offer">${ic('shield')}<span class="grow">${tr('{z} : ça va mieux ?', { z: tr(ZONES[q.z].n) })}</span><span class="so-btns"><button class="tinted" data-action="care-fine" data-z="${q.z}">${tr('Oui, ça va')}</button><button class="plain mini" data-action="care-more" data-z="${q.z}">${tr('Encore 2 semaines')}</button></span></div>`;
   return h;
 }
+/** La dernière zone ménagée dont la date est passée depuis deux semaines au plus, sans réponse. */
+export const careAsk = (today = dk()) => (Array.isArray(S.care?.zones) ? S.care.zones : []).filter((z) => z && ZONES[z.z] && z.e && z.e < today && !z.q && daysBetween(z.e, today) <= 14).at(-1) || null;
 
 /* ---------- Feuille « Ménager une zone » ---------- */
 export const CARE_LEN = [[7, '1 sem.'], [14, '2 sem.'], [28, '4 sem.'], [0, 'Sans date']];
@@ -214,6 +220,8 @@ function carePause(on) {
 export const ACTIONS_CARE = {
   'care-open': (el) => openCare(el?.dataset?.z || null),
   'care-z': (el) => { UI.care.z = el.dataset.z; buzz(6); careRefresh(); },
+  'care-fine': (el) => { for (const x of care().zones) if (x.z === el.dataset.z) x.q = 1; save(); buzz(10); render(); toast(tr('{z} : retour à la normale', { z: tr(ZONES[el.dataset.z].n) })); },
+  'care-more': (el) => { const c = care(), z = el.dataset.z, today = dk(); c.zones = c.zones.filter((x) => x.z !== z).concat({ z, s: today, e: addDays(today, 13) }); save(); buzz(10); render(); toast(tr('On ménage {z}', { z: tr(ZONES[z].de) })); },
   'care-len': (el) => { UI.care.len = +el.dataset.d; buzz(6); careRefresh(); },
   'care-save': () => {
     const c = care(), z = UI.care.z, today = dk();
@@ -223,7 +231,7 @@ export const ACTIONS_CARE = {
   },
   'care-end': (el) => {
     const c = care(), z = el.dataset.z, today = dk();
-    c.zones = c.zones.filter((x) => !(x.z === z && x.s === today)).map((x) => (x.z === z && (!x.e || x.e >= today) ? { ...x, e: addDays(today, -1) } : x)).filter((x) => !x.e || x.e >= x.s);
+    c.zones = c.zones.filter((x) => !(x.z === z && x.s === today)).map((x) => (x.z === z && (!x.e || x.e >= today) ? { ...x, e: addDays(today, -1), q: 1 } : x)).filter((x) => !x.e || x.e >= x.s);
     save(); buzz(8); render(); careRefresh(); toast(tr('{z} : retour à la normale', { z: tr(ZONES[z].n) }));
   },
   'care-sick': (el) => {

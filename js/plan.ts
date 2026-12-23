@@ -3,7 +3,7 @@ import { mamaHold, mamaSoft } from './mama.ts';
 import { nf, tr } from './i18n.ts';
 import { cardioKcalAvg, cardioPlan, cardioSplit, cardioTemplate, interleave } from './cardio.ts';
 import { LIB } from './library.ts';
-import { CATALOG, E, autoPick, JOINT, S, addDays, barOf, barW, capacityOf, catalogOf, daysBetween, dec, dk, equipSet, exerciseSetup, fits, fold, fromKg, groupOf, incU, lvOf, metKcalNet, norm, round1, save, setKcal, setPerWeek, uid, weekStart, weightStatus, nearLoad, alignLoads, timed } from './core.ts';
+import { CATALOG, E, autoPick, JOINT, S, addDays, barOf, barW, capacityOf, catalogOf, daysBetween, dec, dk, equipSet, exerciseSetup, fits, fold, fromKg, groupOf, incU, lvOf, metKcalNet, norm, round1, save, setKcal, setPerWeek, uid, weekStart, weightStatus, nearLoad, alignLoads, timed, hasBench, upOk } from './core.ts';
 import { cycleRedFlag } from './cycle.ts';
 import { levelState } from './level.ts';
 import { roundTo, longGap } from './session.ts';
@@ -396,7 +396,7 @@ export function buildProgram(p) {
 /* ---------- Consignes techniques ----------
    Une phrase par exercice courant, affichée sur la carte pendant la séance (note de l'exercice créé par le programme). */
 export const CUES = {
-  'Chest press': 'Omoplates serrées, poignées à hauteur de poitrine, descends en contrôlant.',
+  'Chest press': 'Omoplates serrées, poignées à hauteur de poitrine : pousse, puis reviens lentement.',
   'Chest press convergente': 'Pousse en serrant les coudes vers l\'avant, sans verrouiller.',
   'Développé incliné machine': 'Dos plaqué, poignées au niveau du haut des pectoraux.',
   'Développé couché barre': 'Omoplates serrées, pieds au sol, la barre touche le bas des pectoraux. Si tu charges lourd, demande à quelqu\'un de t\'assurer.',
@@ -457,7 +457,7 @@ export const CUES = {
   'Gainage latéral (secondes)': 'Coude sous l\'épaule, hanches hautes et alignées.',
   'Dead bug': 'Bas du dos plaqué au sol, bras et jambe opposés qui s\'éloignent lentement.',
   'Relevés de genoux allongé': 'Bas du dos au sol, ramène les genoux vers la poitrine, redescends lentement.',
-  'Presse à cuisses': 'Pieds largeur d\'épaules, descends jusqu\'à ~90°, ne verrouille pas les genoux en haut.',
+  'Presse à cuisses': 'Pieds largeur d\'épaules, descends jusqu\'à plier les genoux à angle droit, puis pousse sans tendre les jambes à fond.',
   'Hack squat machine': 'Dos plaqué, pieds un peu en avant, descends jusqu\'à 90°.',
   'Leg extension': 'Monte en contrôlant, marque 1 s en haut.',
   'Squat barre': 'Barre sur les trapèzes, pieds largeur d\'épaules, descends jusqu\'à avoir les cuisses au moins parallèles au sol, dos droit.',
@@ -500,7 +500,7 @@ export const CUES = {
   'Abducteurs machine': 'Écarte les genoux lentement, marque une pause, reviens en freinant.',
   'Mollets debout machine': 'Amplitude complète : étire bien en bas, monte sur la pointe.',
   'Mollets à la presse': 'Talons dans le vide, amplitude complète.',
-  'Mollets debout (poids du corps)': 'Sur une marche, talons dans le vide, 1 s en haut.',
+  'Mollets debout (poids du corps)': 'Debout, une main sur un dossier ou un mur : monte sur la pointe des pieds, 1 s en haut, redescends lentement. Plus dur : sur une marche, en te tenant.',
   'Good morning poids du corps': 'Mains sur les hanches, genoux souples : pousse les fesses en arrière, dos plat, jusqu\'à sentir l\'arrière des cuisses.',
   // v0.9.73 : les 35 exercices qui n'avaient pas de consigne
   'Pec deck (butterfly)': 'Coudes légèrement fléchis et fixes, ramène les bras devant toi en serrant les pectoraux, reviens lentement.',
@@ -539,6 +539,15 @@ export const CUES = {
   'Mollets debout haltères': 'Avant des pieds sur une marche, descends les talons sous la marche, monte sur la pointe des pieds.',
   'Mollets une jambe (poids du corps)': 'Sur une jambe, une main en appui, monte sur la pointe du pied, redescends lentement.',
 };
+/** v0.10.251 · Empreintes des consignes d'avant (docs : outils/cues.py). Un programme enregistré garde le texte du jour où il a été fait :
+    sans cela, l'ancienne phrase restait, et en français dans l'app en anglais. */
+const CUE_OLD = new Set('12co07o 12xi6fk 1356emj 14jtra8 15bospz 15riq26 16kqfg3 18c05xm 1ewwgqv 1fg36oz 1fkw1ue 1gd60tp 1h3gh90 1h3nc56 1h6po8d 1h7nq3t 1ishjmw 1jwqyh5 1k4po2w 1kin1jw 1l657qi 1n745bw 1oemqh5 1pbqs3f 1r7xf0j 1t6pbab 1wuirmv 1x0qfue 4j130b 5x476j aodvro b9s9xs bzbp78 c9s13 hgvvtx jevwj2 jhpnpy jzsr5s k7nsf2 lxvxs9 pxzfb4 r2en9n scheew tcxprh vlaayy xpjglh ybg4lu yhkk7k'.split(' '));
+const cueHash = (s: string) => { let x = 5381; for (let i = 0; i < s.length; i++) x = (Math.imul(x, 33) + s.charCodeAt(i)) >>> 0; return x.toString(36); };
+/** La consigne à afficher pour un exercice du programme : la sienne, ou celle du catalogue si c'est une ancienne version de celle-ci. */
+export const noteOf = (x) => (typeof x?.note === 'string' && CUE_OLD.has(cueHash(x.note)) ? cueOf(x.name) || x.note : x?.note || '');
+/** v0.10.251 · Rowing un bras sans banc : la chaise, partout (carte, fiche, placement). Avant, « un genou sur le banc » s'affichait à côté. */
+export const noBench = (name, p) => name === 'Rowing haltère un bras' && !hasBench(p);
+export const CHAIR_ROW = 'Une main en appui sur une chaise calée contre un mur, dos plat, tire le coude vers la hanche.';
 export const cueOf = (name) => CUES[name] || LIB[name]?.cue || '';
 
 /* ---------- Charge de départ suggérée ----------
@@ -573,7 +582,7 @@ const KIN: [string, RegExp][] = [['leg curl', /leg curl/], ['leg extension', /le
 /** Un bras ou une jambe à la machine : la moitié à peu près. */
 const oneSide = (c, name) => !['d', 'c'].includes(c.equip) && /un bras|une jambe|unilateral/.test(fold(name));
 const kinOf = (c, name) => (/renegat/.test(fold(name)) ? null : ['hpush', 'vpush', 'hpull', 'vpull', 'squat', 'lunge'].includes(c.pattern) ? c.pattern : KIN.find(([, re]) => re.test(fold(name)))?.[0] || null);
-export function neighborLift(name, today = dk()): { from: string; e: number; n: number } | null {
+export function neighborLift(name, today = dk()): { from: string; e: number; n: number; fail?: boolean } | null {
   const c = catalogOf(name); if (!c || c.bw || c.equip === 'e' || timed(name)) return null;
   // la Smith se comporte comme une barre, pas comme une presse
   const eqOf = (x, nm) => (/smith/i.test(nm) ? 'b' : x.equip === 'c' ? 'd' : x.equip), g = groupOf(name), eq = eqOf(c, name), kin = kinOf(c, name), fam = { hpush: 'push', vpush: 'push', hpull: 'pull', vpull: 'pull', squat: 'squat' }[c.pattern];
@@ -592,10 +601,10 @@ export function neighborLift(name, today = dk()): { from: string; e: number; n: 
       const reps = Math.min(15, r.outcome === 'done' ? r.reps : r.actual ?? (r.outcome === 'fail' ? 0 : r.reps)); if (!(reps > 0)) { seen.set(k, null); continue; }
       const be = eqOf(b, r.name), f = be === eq ? (startRatio(c, name) / startRatio(b, r.name)) * (kin === 'sdt' ? 0.7 : 0.85) : fam ? (CROSS[fam][`${be}>${eq}`] || 0) * scale(c, name) / scale(b, r.name) : 0; if (!f) { seen.set(k, null); continue; }
       const half = +oneSide(c, name) - +oneSide(b, r.name), e = r.w * (1 + reps / 30) * f * (half > 0 && startRatio(c, name) === startRatio(b, r.name) ? 0.45 : half < 0 ? 1.5 : 1) * (longGap(r.name, today)?.f ?? 1), score = (be === eq ? 2 : 0) - daysBetween(s.date, today) / 90;
-      const o = { from: r.name, e, score, n: 1 }; seen.set(k, o); if (!best || score > best.score) best = o;
+      const o = { from: r.name, e, score, n: 1, fail: r.outcome === 'fail' }; seen.set(k, o); if (!best || score > best.score) best = o;
     }
   }
-  return best && { from: best.from, e: best.e, n: best.n };
+  return best && { from: best.from, e: best.e, n: best.n, fail: best.fail };
 }
 /** reps : objectif de l'exercice (10 sans précision) ; on garde 3 reps en réserve. */
 export function suggestWeight(name, p = profileOf(), bodyweight = weightStatus().now, reps = 10, near1 = true) {
@@ -623,8 +632,9 @@ export function suggestWeight(name, p = profileOf(), bodyweight = weightStatus()
   const nw = nb ? roundTo(Math.min(cap, (nb.e / (1 + (Math.min(20, reps || 10) + 3) / 30)) * day), inc) : null;
   // au-dessus du départ habituel : une série réussie suffit ; en dessous : après 3 séances du voisin (les premières charges d'un débutant sont légères exprès)
   // enceinte, jeune maman ou zone ménagée : jamais plus que le départ prudent
-  const w0 = Math.max(bar, inc, nw == null || (nw < own && nb.n < 3) ? own : mamaHold() || mamaSoft() || careLoad(name).l > 0 ? Math.min(own, nw) : nw), near = nearLoad(name, w0);   // v0.10.238 : une charge qui existe (haltères réglés, crans)
-  return near ? near.lo || near.hi || w0 : w0;   // poids du corps en kg, charge dans l'unité choisie
+  const w0 = Math.max(bar, inc, nw == null || (nw < own && nb.n < 3 && !nb.fail) ? own : mamaHold() || mamaSoft() || careLoad(name).l > 0 ? Math.min(own, nw) : nw), near = nearLoad(name, w0);   // v0.10.238 : une charge qui existe (haltères réglés, crans)
+  // v0.10.251 : pas plus léger chez lui : la paire du dessus seulement si elle est proche (6 kg à la place de 2 pour des élévations, c'est non : la carte dit quoi faire)
+  return near ? near.lo || (upOk(name, w0, near.hi) ? near.hi : w0) : w0;   // poids du corps en kg, charge dans l'unité choisie
 }
 
 /** Applique un profil complet : programme, nutrition, objectif de poids, pesée du jour. */
@@ -745,7 +755,7 @@ export function levelUpApply(today = dk()) {
 export function swapRank(c, name, p = profileOf()) {
   const from = catalogOf(name), { cap, gentle } = capacityOf(p), light = (e) => 'we'.includes(e || '');
   return (c[6] === from?.pattern ? 0 : 4) + ((p.equip || 'gym') === 'gym' && light(c[5]) && !light(from?.equip) ? 5 : 0)
-    + (lvOf(c) > cap ? 3 : 0) + (gentle && JOINT.has(c[0]) ? 3 : 0) - (exerciseSetup(c[0]).w ? 1 : 0);
+    + (lvOf(c) > cap ? 6 : 0) + (gentle && JOINT.has(c[0]) ? 3 : 0) - (exerciseSetup(c[0]).w ? 1 : 0);
 }
 export function altFor(g, pattern, allow, taken) {
   const all = CATALOG[g].filter((a) => autoPick(a, allow) && fits(allow, a[0], a[5]) && !taken.has(norm(a[0])));

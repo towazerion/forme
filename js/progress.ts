@@ -20,7 +20,7 @@ import { mamaGainNote, pregInfo, mamaNoGoal } from './mama.ts';
 import { cueOf } from './plan.ts';
 import { pauseCap, pauseOn, perWeekOf, weekLog, actCounts } from './rank.ts';
 import { chart, render } from './render.ts';
-import { shortGroup, bestE1rm, bestWeight, e1rm, loadTxt, memoOf, recoveryCard, repsOf, sideGap } from './session.ts';
+import { shortGroup, bestE1rm, bestWeight, e1rm, loadTxt, memoOf, recoveryCard, repsOf, sideGap, comeback } from './session.ts';
 import { activityGrid, fmtTons, monthCard, muscleVolumeCard, sessionRecords, sessionSets, sessionVolume, weekStreak } from './stats.ts';
 import { bar, buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
 
@@ -90,7 +90,7 @@ export function strengthTab() {
   const names = [...new Set<any>(S.sessions.flatMap((s) => s.results.filter((r) => r.w > 0 && r.outcome !== 'skip').map((r) => r.name)))];   // v0.10.114 : pas les tractions assistées (charge négative : pas de force estimée)
   if (!names.includes(UI.statEx)) UI.statEx = names[0] || '';
   const recs = [...new Set<any>(S.sessions.flatMap((s) => s.results.map((r) => r.name)))].map((n) => ({ name: n, w: bestWeight(n) })).filter((r) => r.w).sort((a, b) => b.w - a.w);
-  const stuck = [...new Set<any>(S.templates.filter((t) => t.rotation).flatMap((t) => t.exercises.map((x) => x.name)))].filter((n) => stagnation(n));
+  const stuck = [...new Set<any>(S.templates.filter((t) => t.rotation).flatMap((t) => t.exercises.map((x) => x.name)))].filter((n) => !comeback() && stagnation(n));
   // v0.10.240 : les courbes de charge juste après le niveau (c'est ce qu'on vient chercher ici)
   return `${levelCard()}
   <div class="card">
@@ -308,7 +308,7 @@ export function weekRecap(seg = '') {
   if (off) {
     const w0 = addDays(ws, off * 7), F = weekFacts(w0, today), wDir = weightStatus().dir || 0, t = (val, label, good) => `<div class="stat ${good ? 'good' : ''}"><b>${val}</b><span>${label}</span></div>`;
     return `<div class="card"><div class="row between recap-head"><h2>${tr('Bilan')}</h2>${seg}</div>${nav(tr('Semaine {x}', { x: weekSpan(w0) }), first < w0)}
-    <div class="stats">${t(`${F.n}<small>/${F.goal}</small>`, tr(pl(F.n) ? 'séances' : 'séance'), F.n >= F.goal)}
+    <div class="stats">${t(`${F.n}<small>/${F.goal}</small>`, tr(pl(F.goal) ? 'séances' : 'séance'), F.n >= F.goal)}
       ${t(F.dW == null || pregInfo() ? '–' : `${F.dW > 0 ? '+' : ''}${bwN(F.dW)}<small>${BU()}</small>`, tr('poids (7 j)'), F.dW != null && !mamaNoGoal() && wDir !== 0 && Math.sign(F.dW) === wDir)}
       ${t(F.ups, tr(F.ups > 1 ? 'progressions' : 'progression'), F.ups > 0)}
       ${t(F.kcal == null ? '–' : nf(F.kcal), tr('kcal par jour'), false)}</div>

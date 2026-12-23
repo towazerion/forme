@@ -36,7 +36,7 @@ export const FICHES: Fiche[] = [
       'Après 65 ans, l\'effet se voit déjà entre 1,2 et 1,6 g par kilo, quand on fait aussi du renforcement.',
       'Le total de la journée compte plus que l\'heure. Œufs, viande, poisson, laitages, soja, légumineuses avec des céréales : tout marche. La poudre est pratique, jamais obligatoire.',
       'Maladie des reins, grossesse, moins de 18 ans : demande d\'abord l\'avis de ton médecin.'],
-    app: 'Ton objectif de protéines suit ton poids et ton but. Il est un peu au-dessus de 1,6 g, par marge, surtout quand tu manges moins. Les recettes « 30 g de protéines » aident à l\'atteindre.',
+    app: 'Ton objectif de protéines suit ton but : plus haut quand tu veux du muscle ou que tu manges moins. Au-dessus de ton poids de forme, il est calculé sur un poids un peu plus bas. Les recettes « 30 g de protéines » aident à l\'atteindre.',
     src: [['Morton et coll., 2018', 'https://pubmed.ncbi.nlm.nih.gov/28698222/'], ['Nunes et coll., 2022', 'https://pubmed.ncbi.nlm.nih.gov/35187864/'], ['Schoenfeld et coll., 2013', 'https://pubmed.ncbi.nlm.nih.gov/24299050/']] },
   { id: 'seche', ic: 'target', cat: 'food', t: 'Perdre du gras sans perdre son muscle', s: 'Un déficit modéré, des protéines, et on garde les charges.',
     p: ['En mangeant moins, on construit moins de muscle ; la force, elle, peut continuer à monter. Autour de 500 kcal de déficit par jour, la prise de muscle s\'arrête en moyenne : mieux vaut ne pas dépasser cet écart.',

@@ -20,14 +20,15 @@ export const SPOTS: Go[] = [
   ['home', 'La même séance, ailleurs', 'Accueil › Autre séance', 'away-open', {}, 'maison hotel voyage vacances materiel travel hotel home'],
   ['plus', 'Séance libre', 'Accueil › Autre séance', 'other-session', {}, 'vide improviser freestyle empty'],
   ['history', 'Ajouter une séance passée', 'Progrès › Historique', 'he-past', {}, 'oubliee oublie rattraper past forgotten log'],
+  ['history', 'Corriger ou supprimer une séance', 'Progrès › Historique', 'goto', { tab: 'progress', p: 'activity' }, 'modifier effacer erreur anciennes seances historique passee passees edit delete history past fix'],
   ['calendar', 'Mes jours de séance', 'Accueil › Autre séance', 'days-open', {}, 'a venir prochaines seances semaine upcoming next planning repos semaine lundi schedule days rest'],
   ['sun', 'Je pars quelques jours', 'Mes jours de séance', 'days-open', {}, 'vacances pause serie absence holiday vacation away streak'],
-  ['heart', 'Maladie ou blessure', 'Accueil', 'sick-open', {}, 'fievre rhume douleur blessure genou epaule dos menager sick injury pain'],
+  ['heart', 'Maladie ou blessure', 'Accueil', 'sick-open', {}, 'fievre rhume douleur blessure genou epaule dos menager sick injury'],
   ['shield', 'Ménager une zone', 'Maladie ou blessure', 'care-open', {}, 'douleur genou epaule dos coude poignet injury knee shoulder back'],
   ['sliders', 'Mes disques, ma barre et mes haltères', 'Profil › Réglages › Général', 'gear-open', {}, 'plaques poids materiel plates bar dumbbells equipment gear'],
   ['settings', 'Langue, thème et unités', 'Profil › Réglages › Général', 'find-set', { k: 'general' }, 'anglais english francais sombre clair kg lb livres miles km language theme dark units mode avance advanced son voix vibration batterie fond anime'],
   ['bell', 'Rappels', 'Profil › Réglages', 'find-set', { k: 'remind' }, 'notification agenda alarme heure reminder calendar'],
-  ['database', 'Sauvegarde, export et import', 'Profil › Réglages', 'find-set', { k: 'data' }, 'compte donnees csv strong hevy supprimer effacer telephone backup export import account delete tableur excel'],
+  ['database', 'Sauvegarde, export et import', 'Profil › Réglages', 'find-set', { k: 'data' }, 'sauvegarder sauver enregistrer perdre compte donnees csv strong hevy supprimer effacer telephone backup export import account delete tableur excel'],
   ['drop', 'Cycle, grossesse et ménopause', 'Profil › Réglages', 'find-set', { k: 'cycle' }, 'regles enceinte accouchement post partum period pregnancy menopause'],
   ['info', 'Aide et contact', 'Profil › Réglages', 'find-set', { k: 'help' }, 'question bug probleme ecrire faq support help contact'],
   ['target', 'Mon plan et mes calories', 'Profil', 'goto', { tab: 'settings' }, 'objectif poids perdre prendre muscle seche proteines goal calories protein weight plan materiel regime vegetarien vegan allergie'],
@@ -51,11 +52,11 @@ export const SPOTS: Go[] = [
   ['users', 'Amis, clubs et défis', 'Amis', 'goto', { tab: 'friends' }, 'social ajouter ami partager fil club duel friends share'],
   ['info', 'Quoi de neuf', 'Profil', 'news-open', {}, 'nouveaute version news'],
 ];
-const LINK = /^(?:a|au|aux|la|le|les|l|de|du|des|d|un|une|mon|ma|mes|en|et|ou|sur|pour|the|my|to|an|of|for|in|on|with|and)$/;
+const LINK = /^(?:mettre|faire|voir|comment|je|j|veux|a|au|aux|la|le|les|l|de|du|des|d|un|une|mon|ma|mes|en|et|ou|sur|pour|the|my|to|an|of|for|in|on|with|and)$/;
 const words = (q: string) => { const W = fold(q).split(/[^a-z0-9]+/).filter(Boolean), K = W.filter((w) => !LINK.test(w)); return K.length ? K : W; };
-/** Note d'un texte pour ces mots : tous doivent y être (début d'un mot, ou milieu à partir de 4 lettres). 0 : non. */
-export function hitScore(W: string[], title: string, more = '') {
-  const t = fold(title), m = fold(more), at = (s: string, w: string) => (s.startsWith(w) ? 3 : new RegExp(`[^a-z0-9]${w}`).test(s) ? 2 : w.length > 3 && s.includes(w) ? 1 : 0);
+/** Note d'un texte pour ces mots : tous doivent y être, au début d'un mot. mid : le milieu d'un mot compte aussi (noms d'exercices ; ailleurs, « couché » trouvait l'accouchement et « pause » la ménopause). 0 : non. */
+export function hitScore(W: string[], title: string, more = '', mid = false) {
+  const t = fold(title), m = fold(more), at = (s: string, w: string) => (s.startsWith(w) ? 3 : new RegExp(`[^a-z0-9]${w}`).test(s) ? 2 : mid && s === t && w.length > 3 && s.includes(w) ? 1 : 0);
   const both = (w: string) => at(t, w) * 3 || at(` ${m}`, w);
   let n = 0; for (const w of W) { const a = both(w) || (w.length > 3 && w.endsWith('s') ? both(w.slice(0, -1)) : 0); if (!a) return 0; n += a; }
   return n;
@@ -72,9 +73,9 @@ function findW(W: string[]): { l: string; hits: Hit[] }[] {
   if (!W.length) return [];
   const top = (L: Hit[], max: number) => L.filter((h) => h.n).sort((a, b) => b.n - a.n || a.t.length - b.t.length).slice(0, max);
   const both = (x: string) => (getLang() === 'en' ? x : '');   // en anglais, le nom français reste trouvable
-  const ex: Hit[] = Object.entries<any[]>(CATALOG as any).flatMap(([g, L]) => L.map((c) => ({ ic: 'dumbbell', t: tr(c[0]), s: tr(g), a: 'ex-sheet', d: { name: c[0] }, n: hitScore(W, tr(c[0]), `${tr(g)} ${both(c[0])}`) }))).concat(Object.values<any>(S.customEx || {}).filter((x) => x?.name).map((x) => ({ ic: 'dumbbell', t: x.name, s: tr('Mes exercices'), a: 'ex-sheet', d: { name: x.name }, n: hitScore(W, x.name, tr(x.g || '')) })));
+  const ex: Hit[] = Object.entries<any[]>(CATALOG as any).flatMap(([g, L]) => L.map((c) => ({ ic: 'dumbbell', t: tr(c[0]), s: tr(g), a: 'ex-sheet', d: { name: c[0] }, n: hitScore(W, tr(c[0]), `${tr(g)} ${both(c[0])}`, true) }))).concat(Object.values<any>(S.customEx || {}).filter((x) => x?.name).map((x) => ({ ic: 'dumbbell', t: x.name, s: tr('Mes exercices'), a: 'ex-sheet', d: { name: x.name }, n: hitScore(W, x.name, tr(x.g || ''), true) })));
   const out = [
-    { l: 'Dans l\'app', hits: top(SPOTS.map(([i, t, s, a, d, k]) => ({ ic: i, t: tr(t), s: tr(s), a, d, n: hitScore(W, tr(t), `${tr(s)} ${k} ${both(t)}`) })), 6) },
+    { l: 'Dans l\'app', hits: top(SPOTS.map(([i, t, s, a, d, k]) => ({ ic: i, t: tr(t), s: tr(s), a, d, n: hitScore(W, tr(t), `${tr(s)} ${k} ${both(t)}${a === 'sick-open' ? both(' pain') : ''}`) })), 6) },   // « pain » : un aliment en français
     { l: 'Exercices', hits: top(ex, 8) },
     { l: 'Recettes', hits: top(RECIPES.map((r: any) => ({ ic: 'food', t: tr(r.name), s: tr('recette'), a: 'rc-view', d: { id: r.id }, n: hitScore(W, tr(r.name), `recette recipe ${both(r.name)}`) })), 5) },
     { l: 'Routines et circuits', hits: top([...CIRCUITS.map((c) => ({ ic: 'zap', t: tr(c.name), s: tr(c.sub), a: 'ci-open', d: { id: c.id }, n: hitScore(W, tr(c.name), `${tr(c.sub)} circuit`) })), ...ROUTINES.map((r: any) => ({ ic: 'waves', t: tr(r.name), s: tr(r.sub), a: 'mob-open', d: { id: r.id }, n: hitScore(W, tr(r.name), `${tr(r.sub)} mobilite etirement stretch`) })), ...SKILLS.map((k) => ({ ic: 'target', t: tr(k.name), s: tr(k.sub), a: 'sk-open', d: { id: k.id }, n: hitScore(W, tr(k.name), `${tr(k.sub)} defi challenge`) }))], 5) },

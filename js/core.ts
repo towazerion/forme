@@ -25,7 +25,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.250';
+export const APP_VERSION = '0.10.251';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -119,7 +119,7 @@ export const E = (name, sets, [min, reps, max], w, inc, rest, note = '') => ({ i
 export function defaultLegs() {
   // Que des machines guidées : technique simple et sûre.
   return [
-    E('Presse à cuisses', 3, [8, 10, 12], null, 5, 120, 'Pieds largeur d\'épaules, descends jusqu\'à ~90°, ne verrouille pas les genoux en haut.'),
+    E('Presse à cuisses', 3, [8, 10, 12], null, 5, 120, 'Pieds largeur d\'épaules, descends jusqu\'à plier les genoux à angle droit, puis pousse sans tendre les jambes à fond.'),
     E('Leg extension', 3, [10, 12, 15], null, 2.5, 75, 'Monte en contrôlant, marque 1 s en haut.'),
     E('Leg curl', 3, [10, 12, 15], null, 2.5, 75),
     E('Hip thrust machine', 3, [8, 10, 12], null, 5, 90, 'Si la machine n\'existe pas dans ta salle, passe l\'exercice.'),
@@ -748,7 +748,7 @@ export const RENAMED = {
 const RENAMED_N = Object.fromEntries(Object.entries(RENAMED).map(([a, b]) => [norm(a), b]));
 /** Nom actuel d'un exercice (un ancien nom est traduit, sans tenir compte des majuscules). */
 /** v0.9.69 · à remettre à zéro quand un exercice en remplace un autre en séance : charge d'avant, cycle, technique… */
-export const SWAP_RESET = { rest0: undefined, firstW: undefined, gap: undefined, gapF: undefined, limit: undefined, tech: undefined, ss: undefined, prog: undefined, base: undefined, back: undefined, pre: undefined, pz: undefined, prir: undefined, br: undefined, pw: undefined };   // v0.10.108 : pre aussi (sinon l'exercice remplaçant « rattrapait » la charge de l'ancien)
+export const SWAP_RESET = { rest0: undefined, firstW: undefined, gap: undefined, gapF: undefined, limit: undefined, tech: undefined, ss: undefined, prog: undefined, base: undefined, back: undefined, bk: undefined, pre: undefined, pz: undefined, prir: undefined, br: undefined, pw: undefined };   // v0.10.108 : pre aussi (sinon l'exercice remplaçant « rattrapait » la charge de l'ancien)
 export const exName = (n) => (typeof n === 'string' && own(RENAMED_N, norm(n))) || n;
 function renameExercises(d) {
   const fix = (o) => { if (!o) return; if (o.name) o.name = exName(o.name); if (o.orig) o.orig = exName(o.orig); };
@@ -1186,7 +1186,7 @@ export function platesHTML(w, type, big = false) {
   const discs = P.list.map((p) => `<i class="disc ${discCls(p)}" title="${kgP(p)} ${U()}"><b>${kgP(p)}</b></i>`).join('');
   const near = P.rest > 0 ? nearLoads(w, type) : null;
   return `<div class="plates ${big ? 'big' : ''}">
-    <div class="plate-bar">${P.bar ? '<span class="bar-end"></span>' : ''}${discs || `<span class="small muted">${tr('barre seule')}</span>`}</div>
+    <div class="plate-bar ${discs ? '' : 'none'}">${P.bar ? '<span class="bar-end"></span>' : ''}${discs || `<span class="small muted">${tr(P.bar ? 'barre seule' : 'sans disque')}</span>`}</div>
     <span class="small muted">${P.empty ? '' : tr('{x} par côté', { x: `<b class="plate-txt">${P.list.map(kgP).join(' + ')}</b>` })}${P.bar ? ` · ${tr(BARS[type].label).toLowerCase()} ${kgP(P.bar)} ${U()}` : ''}${P.rest > 0 ? ` · ${tr('manque {w}', { w: `${kg(P.rest * 2)} ${U()}` })}` : ''}</span>
     ${near && (near.lo || near.hi) ? `<span class="small plate-near">${tr('Avec tes disques : {x}', { x: [near.lo, near.hi].filter(Boolean).map((v) => `<b>${kg(v)} ${U()}</b>`).join(` ${tr('ou')} `) })}</span>` : ''}</div>`;
 }
@@ -1217,12 +1217,12 @@ export function dbHTML() {
   const db = dbGear();
   return `<div class="section-label">${tr('Mes haltères')}</div>
     <div class="seg gear-db">${[['all', tr('Tous')], ...DB_STEPS[U()].map((s) => [String(s), tr('tous les {w}', { w: `${kgP(s)} ${U()}` })])].map(([v, l]) => `<button class="${String(db?.step ?? 'all') === v ? 'on' : ''}" aria-pressed="${String(db?.step ?? 'all') === v}" data-action="gear-db" data-k="step" data-v="${v}">${l}</button>`).join('')}</div>
-    ${db ? `<p class="small muted" style="margin:10px 0 6px">${tr('La plus lourde')}</p><div class="chips">${[...new Set([...DB_MAX[U()], db.max])].sort((a, b) => a - b).map((m) => `<button class="chip ${db.max === m ? 'on' : ''}" aria-pressed="${db.max === m}" data-action="gear-db" data-k="max" data-v="${m}">${kgP(m)} ${U()}</button>`).join('')}</div>` : ''}
-    <p class="small muted" style="margin-top:6px">${db ? tr('Paires de {a} à {b} : l\'app propose la paire la plus proche quand la charge prévue n\'existe pas.', { a: kgP(db.step), b: `${db.max} ${U()}` }) : tr('Salle bien équipée : toutes les charges sont possibles.')}</p>`;
+    ${db ? `<p class="small muted" style="margin:10px 0 6px">${tr('La plus lourde')}</p><div class="chips">${[...new Set([...DB_MAX[U()], db.max])].sort((a, b) => a - b).map((m) => `<button class="chip ${db.max === m ? 'on' : ''}" aria-pressed="${db.max === m}" data-action="gear-db" data-k="max" data-v="${m}">${kgP(m)} ${U()}</button>`).join('')}</div><button class="chip db-one ${onePair() ? 'on' : ''}" aria-pressed="${onePair()}" data-action="gear-db" data-k="one">${db.step === db.max ? ic('check') : ''}${tr('C\'est ma seule paire')}</button>` : ''}
+    <p class="small muted" style="margin-top:6px">${db && db.step === db.max ? tr('Une seule paire : l\'app fait monter les reps, pas la charge.') : db ? tr('Paires de {a} à {b} : l\'app propose la paire la plus proche quand la charge prévue n\'existe pas.', { a: kgP(db.step), b: `${db.max} ${U()}` }) : tr('Salle bien équipée : toutes les charges sont possibles.')}</p>`;
 }
 /** v0.9.71 · inventaire d'haltères : écart entre deux paires et la plus lourde (null = salle complète). */
 export const DB_STEPS = { kg: [1, 2, 2.5], lb: [2.5, 5] };
-export const DB_MAX = { kg: [5, 8, 10, 15, 20, 30, 40, 50], lb: [10, 15, 25, 35, 50, 75, 100] };
+export const DB_MAX = { kg: [3, 5, 6, 8, 10, 12, 15, 20, 30, 40, 50], lb: [5, 10, 15, 25, 35, 50, 75, 100] };
 export const dbGear = () => { const d = gear().db; return d?.step > 0 ? { step: d.step, max: d.max || (U() === 'lb' ? 50 : 20) } : null; };
 /* v0.10.238 · Crans d'une machine : beaucoup de piles vont de 5 en 5 ou de 7 en 7, et l'app proposait 42,5 kg partout.
    S.steps[nom] : s (écart) et o (premier cran s'il n'est pas s : 2, 9, 16… 44), ou l (les crans un par un, pour une pile irrégulière). */
@@ -1253,14 +1253,19 @@ export function activeFor(d: any) {
 }
 /** Les charges qui existent autour de w pour cet exercice (haltères réglés, crans de la machine), ou null si w existe ou si on ne sait pas. */
 export const nearLoad = (name, w) => (catalogOf(name)?.equip === 'd' ? nearDumbbells(w) : nearStep(name, w));
+/** v0.10.251 · La paire du dessus remplace-t-elle une charge qui n'existe pas ? Moitié plus lourd au plus (ou +1 kg, +2,5 lb). Haltères seulement : sur une machine, le premier cran est le plus léger possible. */
+export const upOk = (name, w, hi) => hi > 0 && (catalogOf(name)?.equip !== 'd' || hi <= Math.max(w * 1.5, w + (U() === 'lb' ? 2.5 : 1)) + 1e-6);
+/** Une seule paire : l'écart vaut la paire. */
+export const onePair = () => { const d = dbGear(); return !!d && d.step === d.max; };
 /** Les paires les plus proches d'une charge d'haltère (lo, hi), ou null si elle existe ou s'il n'y a pas d'inventaire. */
 export function nearDumbbells(w) {
   const d = dbGear();
   if (!d || !(w > 0)) return null;
   const k = w / d.step;
-  if (Math.abs(k - Math.round(k)) < 1e-6 && w <= d.max + 1e-6) return null;
-  const lo = Math.min(d.max, Math.floor(k + 1e-6) * d.step), hi = Math.ceil(k - 1e-6) * d.step;
-  return { lo: lo >= d.step ? round2(lo) : null, hi: hi <= d.max + 1e-6 ? round2(hi) : null, over: w > d.max + 1e-6 };
+  // v0.10.251 : la plus lourde existe toujours, même hors de l'écart (5 kg avec des paires de 2 en 2 : « Pas de paire de 5 kg » juste après l'avoir prescrite)
+  if ((Math.abs(k - Math.round(k)) < 1e-6 && w <= d.max + 1e-6) || Math.abs(w - d.max) < 1e-6) return null;
+  const over = w > d.max, lo = over ? d.max : Math.floor(k + 1e-6) * d.step, hi = Math.min(d.max, Math.ceil(k - 1e-6) * d.step);
+  return { lo: lo > 0 && (over || lo >= d.step) ? round2(lo) : null, hi: over ? null : round2(hi), over };
 }
 export function openGear() {
   UI.gearI = null;
@@ -1333,7 +1338,8 @@ export function weightStatus() {
   }
   const both = !!(A && B && A.t != null && B.t != null);
   const behind = both && dir !== 0 && d(A.kg, A.t) < -0.2 && d(B.kg, B.t) < -0.2;
-  const ahead = both && dir !== 0 && d(A.kg, A.t) > 0.8 && d(B.kg, B.t) > 0.8;
+  // v0.10.251 : en prise de poids, seulement si le poids monte encore plus vite que prévu (après les fêtes, il redescendait et l'app disait « trop vite »), et au même seuil que « en avance »
+  const ahead = both && dir !== 0 && d(A.kg, A.t) > (dir > 0 ? 1 : 0.8) && d(B.kg, B.t) > 0.8 && (dir < 0 || A.kg - B.kg > A.t - B.t);
   // v0.10.231 : en maintien, seulement si le poids s'éloigne encore depuis trois semaines (un poids stabilisé un peu plus haut n'est pas une dérive)
   const k3 = addDays(k, -21), old = avg7(k3) ?? S.weights.filter((w) => w.date >= addDays(k, -35) && w.date <= addDays(k, -14)).sort((a, b) => Math.abs(daysBetween(a.date, k3)) - Math.abs(daysBetween(b.date, k3)))[0]?.kg;
   const drift = both && dir === 0 && old != null && Math.abs(A.kg - A.t) > 1.5 && Math.abs(B.kg - B.t) > 1.5 && (A.kg - old) * Math.sign(A.kg - A.t) >= (S.weights.filter((w) => w.date > addDays(k, -7) && w.date <= k).length >= 3 ? 0.4 : 0.8);   // une pesée isolée bouge plus qu'une moyenne
