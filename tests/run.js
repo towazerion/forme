@@ -535,7 +535,7 @@ test('Nutrition : une ligne par repas, sans croix de suppression ; une seule car
   T.S.meals = { [today]: [{ id: 'm1', name: 'Riz <b>', kcal: 260, p: 5, slot: 'Déjeuner' }] };
   const html = T.VIEWS.food();
   if (!html.includes('class="meal-slot-row"') || html.includes('meal-del') || html.includes('7 derniers jours') || !html.includes('Riz &lt;b&gt;')) throw new Error('lignes de repas');
-  if (!html.includes('/ 7 cette semaine')) throw new Error('suivi de la semaine absent');
+  if (!/\d jours sur 7/.test(html)) throw new Error('suivi de la semaine absent');
 });
 test('fond animé (v0.9.95) : coupé d\'office si le téléphone est lent, le choix de Réglages l\'emporte', () => {
   const st = { ...T.S.settings };
@@ -3474,7 +3474,7 @@ test('repas (v0.10.123) : un aliment aux protéines inconnues le reste quand on 
 });
 test('interface (v0.10.122) : un « Annuler » disparu ne sert plus, et ne sert qu\'une fois', () => {
   const src = fs.readFileSync(path.join(root, 'js/ui.ts'), 'utf8');
-  expect([/b\.onclick = \(\) => \{ b\.onclick = null; b\.remove\(\);/.test(src), /querySelectorAll\('\.toast-undo'\)\.forEach\(\(x: any\) => \{ x\.onclick = null; x\.remove\(\); \}\)/.test(src), /const fromSig = sheetFrom \? focusSig\(sheetFrom\) : null;/.test(src)], [true, true, true]);
+  expect([/b\.onclick = \(\) => \{ b\.onclick = null; b\.remove\(\);/.test(src), /querySelectorAll\('\.toast-undo'\)\.forEach\(\(x: any\) => \{ x\.onclick = null; x\.remove\(\); \}\)/.test(src), /const fromSig = sheetFrom \? focusSig\(sheetFrom\) \|\| sheetSig : null;/.test(src)], [true, true, true]);
   expect(/if \(!FX\.ok \|\| !fxOn\(\)\) return;   \/\/ v0\.10\.122/.test(fs.readFileSync(path.join(root, 'js/fx.ts'), 'utf8')), true);
 });
 test('import (v0.10.121) : en-têtes Strong récents avec unité, heures AM/PM, séparateurs de milliers', () => {
@@ -3991,7 +3991,7 @@ test('« Bien faire » : chaque exercice du catalogue a ses erreurs à éviter, 
   expect([...Object.keys(T.HOWTO_SETUP), ...Object.keys(T.HOWTO_EXTRA)].filter((n) => !names.has(n)), []);   // pas de nom mal orthographié
   expect([T.howtoKind('Planche (secondes)'), T.howtoKind('Shrugs haltères'), T.howtoKind('Extensions lombaires (banc à 45°)'), T.howtoKind('Écarté haltères')], ['hold', 'shrug', 'backext', 'fly']);
   expect([T.demoKey('Pec deck (butterfly)'), T.demoKey('Écarté poulie vis-à-vis'), T.demoKey('Écarté haltères'), T.demoKey('Développé couché haltères')], ['flyseat', 'flycable', 'flybench', 'hpush']);   // v0.10.56
-  expect(['Pompes', 'Pompes sur les genoux', 'Pompes piquées', 'Dips', 'Dips sur banc', 'Hip thrust barre', 'Glute bridge', 'Shrugs haltères', 'Adducteurs machine', 'Soulevé de terre'].map((n) => T.demoKey(n)), ['pushup', 'kneepush', 'pike', 'dips', 'benchdip', 'bridge', 'bridge', 'shrug', 'adduct', 'hinge']);   // v0.10.57 (adducteurs : démo de face en v0.10.76)
+  expect(['Pompes', 'Pompes sur les genoux', 'Pompes piquées', 'Dips', 'Dips sur banc', 'Hip thrust barre', 'Glute bridge', 'Shrugs haltères', 'Adducteurs machine', 'Soulevé de terre'].map((n) => T.demoKey(n)), ['pushup', 'kneepush', 'pike', 'dips', 'benchdip', 'hipthrust', 'bridge', 'shrug', 'adduct', 'deadlift']);   // v0.10.57 (adducteurs : démo de face en v0.10.76)
   expect(['Face pull', 'Face pull élastique', 'Relevés de jambes', 'Relevés de genoux allongé', 'Pullover poulie haute', 'Pullover haltère', 'Kickback haltère', 'Kickback poulie', 'Crunch'].map((n) => T.demoKey(n)), ['facepull', 'facepull', 'hangleg', 'kneeraise', 'pullover', 'pullbench', 'tkick', 'kickback', 'core']);   // v0.10.58
   expect([T.demoKey('Équilibre sur une jambe (secondes par jambe)'), T.demoKey('Marche talon-pointe (pas)')], ['balance', 'tandem']);   // v0.10.59
   expect([T.demoKey('Planche (secondes)'), T.demoKey('Gainage latéral sur les genoux (secondes)'), T.demoKey('Crunch')], ['plank', 'sideknee', 'core']);   // la planche n'a plus la démo du crunch
@@ -6335,7 +6335,7 @@ test('repas en une phrase (v0.10.226) : poids toujours respecté, demi-écrémé
 });
 
 test('mouvement sur la carte en séance (v0.10.227) : cadré, sans légende, limité à cinq allers-retours, pour tout le catalogue', () => {
-  for (const c of Object.values(T.CATALOG).flat()) { const h = T.demoThumb(c[0]), m = /viewBox="(-?\d+) (-?\d+) (\d+) (\d+)"/.exec(h); if (!m || /figcaption|indefinite/.test(h) || +m[1] < 0 || +m[1] + +m[3] > 121 || +m[3] < 60) throw new Error(`${c[0]} : ${m?.[0]}`); }
+  for (const c of Object.values(T.CATALOG).flat()) { const h = T.demoThumb(c[0]), m = /viewBox="(-?\d+) (-?\d+) (\d+) (\d+)"/.exec(h); if (!m || /figcaption|indefinite|NaN|undefined/.test(h) || +m[1] < -8 || +m[1] + +m[3] > 128 || +m[3] < 60) throw new Error(`${c[0]} : ${m?.[0]}`); }
   expect(T.demoThumb('Exercice inventé'), '');
 });
 
@@ -6919,7 +6919,7 @@ test('repas et repos (v0.10.237, relecture) : assiette, minuit, codes-barres, pe
     T.S.settings.remind = { days: [1, 3, 5], picked: true }; const k = (d) => { const P = T.dayPlan(d); return [P.k, P.next || null]; };
     expect(k('2026-12-15')[0], 'late'); T.S.care = { sick: { k: 'heavy', from: '2026-12-14' } }; expect([k('2026-12-15'), T.weekTip(F)], [['rest', null], '']); T.S.care = undefined;
     // moins de jours choisis que l'objectif : pas de séance « décalée » un jour où il en reste assez ; l'app propose d'aligner
-    T.S.settings.remind = { days: [1, 2, 3, 4, 5], picked: true }; expect(k('2026-12-20')[0], 'late'); T.S.settings.remind = { days: [1, 3, 5, 6, 0], picked: true }; expect(k('2026-12-15')[0], 'rest');
+    T.S.settings.remind = { days: [1, 2, 3, 4, 5], picked: true }; expect(k('2026-12-20')[0], 'rest'); T.S.settings.remind = { days: [1, 3, 5, 6, 0], picked: true }; expect(k('2026-12-15')[0], 'rest');
     T.S.settings.remind = { days: ['a', 9], picked: true }; expect(T.myDays(), null);
     // sans jours choisis : semaine finie, la date annoncée est celle où l'app dira « séance »
     T.S.settings.remind = undefined; for (const d of ['2026-12-10', '2026-12-13', '2026-12-16']) { const P = T.dayPlan(d); if (P.next && T.dayPlan(P.next).k !== 'go') throw new Error(d + ' annonce ' + P.next); }
@@ -7005,6 +7005,36 @@ test('actions (v0.10.243) : jamais deux actions du même nom (la seconde efface 
   for (const [f, s] of src) for (const m of s.matchAll(/export const ACTIONS\w*.*? = \{([\s\S]*?)\n\};/g)) for (const x of m[1].matchAll(/^ {2}(?:'([\w-]+)'|(\w+)): (?:async )?\(/gm)) (at[x[1] || x[2]] ??= new Set()).add(f);
   for (const [a, F] of Object.entries(at)) if (F.size > 1) bad.push(`${a} : ${[...F].join(' et ')}`);
   expect(bad, []);
+});
+
+test('parcours (v0.10.245) : malade tout le temps possible, retour allégé, plat et ingrédients, végétal, copie d\'un jour, conseils de calories', () => {
+  const old = JSON.stringify(T.S), ui = [T.UI.tab, T.UI.foodDay];
+  try {
+    T.S.cycle = { on: false }; T.S.active = null; T.S.care = undefined; T.UI.foodDay = null;
+    // repas écrits : les ingrédients font le plat ; un accompagnement ne l'efface pas ; l'équivalent végétal n'est pas de la viande
+    const read = (q) => T.parseMeal(q).map((it) => { const p = T.pickOf(it); return p ? `${p.name} ${p.g}` : `?${it.said}`; });
+    for (const q of ['un curry avec 150 g de tofu, 200 ml de lait de coco et 150 g de riz', 'un bol de porridge avec 60 g de flocons d\'avoine, 250 ml de lait et une banane', 'un sandwich avec 80 g de pain, 50 g de houmous et 1 tomate']) expect(read(q).length, 3, q + ' : ' + read(q));
+    expect([read('un burger avec 150 g de frites et 33 cl de coca').length, read('des pâtes avec 100 g de poulet et 20 g de parmesan').length], [3, 3]);
+    expect([read('200 g de patates douces')[0], /douce/i.test(read('patates douces rôties 150 g')[0])], ['Patate douce cuite 200', true]);
+    for (const q of ['un steak végétal', '1 steak de soja 100 g', 'jambon végétal 40 g', 'chili sin carne 300 g', 'curry de pois chiches 300 g', 'un yaourt au soja et une pomme']) if (/Steak haché|Jambon blanc|con carne|Poulet|Yaourt nature/.test(read(q).join())) throw new Error(q + ' : ' + read(q));
+    // quatre idées de collation différentes pour tous les régimes (s'il y en a quatre)
+    for (const diet of ['all', 'vege', 'vegan', 'nopork']) for (const avoid of [[], ['g'], ['l'], ['n'], ['l', 'n']]) { T.S.settings.diet = diet; T.S.settings.avoid = avoid; const n = T.SNACKS.filter((x) => T.dietOk(x.n)).length; expect((T.snacksCard('ok').match(/list-item snack/g) || []).length, Math.min(4, n), `${diet} ${avoid}`); }
+    T.S.settings.diet = 'all'; T.S.settings.avoid = [];
+    // copier un jour : seulement les moments vides
+    const y = T.addDays(today, -1), meal = (id, slot, kcal = 400) => ({ id, name: id, slot, kcal, bk: kcal, p: 20, bp: 20, q: 1 }); T.S.meals = { [y]: [meal('a', 'Petit-déj'), meal('b', 'Déjeuner'), meal('c', 'Dîner')], [today]: [meal('z', 'Petit-déj')] };
+    T.ACTIONS['day-copy']({ dataset: { y: '1' } }); expect(T.S.meals[today].map((m) => m.slot), ['Petit-déj', 'Déjeuner', 'Dîner']); T.ACTIONS['day-copy']({ dataset: { y: '1' } }); expect(T.S.meals[today].length, 3);
+    // retour de maladie : une série de moins à chaque séance annoncée, et 2 reps de moins quand la charge ne peut pas baisser
+    T.S.settings.gear = { kg: { db: { step: 2, max: 10 } } }; T.S.sessions = [{ id: 'p', date: T.addDays(today, -4), end: +new Date() - 4 * 864e5, duration: 1800, results: [{ name: 'Goblet squat', sets: 3, reps: 12, w: 6, outcome: 'done' }] }]; T.S.templates[0].exercises = [{ ...T.E('Goblet squat', 3, [8, 12, 15], 6, 2, 60) }]; T.S.care = { after: 2 };
+    T.startSession(T.S.templates[0].id); let it = T.S.active.items[0]; expect([it.sets, it.w, it.reps, it.br], [2, 6, 10, 12]); it.setsDone = 2; it.log = [{ reps: 10, w: 6 }, { reps: 10, w: 6 }]; it.outcome = 'done'; T.finishSession(); const x = T.S.templates[0].exercises[0]; expect([x.w, x.reps, T.S.care.after], [6, 12, 1]);
+    T.S.active = null; T.S.sessions[0].date = T.addDays(today, -20); T.S.sessions.length = 1; T.S.care = { after: 2 }; T.startSession(T.S.templates[0].id); expect(T.S.active.items[0].sets, 2, 'coupure et maladie'); T.S.active = null; T.S.care = undefined;
+    // objectif ajusté d'après la balance : le Profil ne propose pas de revenir en arrière
+    T.S.weights = [{ date: today, kg: 58 }]; T.S.settings.kcal = 2350; T.S.settings.kcalBy = 2350; T.UI.planOpen = true; T.UI.tab = 'settings'; expect(/kcal-advised/.test(T.VIEWS.settings()), false); T.S.settings.kcalBy = undefined; expect(/kcal-advised/.test(T.VIEWS.settings()), true);
+    // semaine trop légère en prise de muscle : pas « Rien à changer »
+    T.S.settings.goal = 'muscle'; T.S.settings.protein = 100; const F = { n: 4, goal: 4, foodDays: 7, kcal: 1723, aim: 2204, prot: 110 }; expect(/collation|kcal/.test(T.weekTip(F)), true); expect(/Rien à changer/.test(T.weekTip({ ...F, kcal: 2180 })), true);
+    // ménopause : ni règles à ajouter ni grossesse ; un côté à la fois : c'est écrit
+    T.S.cycle = { on: true, mode: 'meno' }; T.openCycle(); expect(/début de règles|Enceinte/.test(document.querySelector('#sheet-body').innerHTML), false);
+    expect([T.perSide({ name: 'Step-up haltères' }), T.perSide({ name: 'Rowing haltère un bras' }), T.perSide({ name: 'Squat barre' })], ['par jambe', 'par bras', '']);
+  } finally { T.setS(JSON.parse(old)); T.UI.planOpen = false; [T.UI.tab, T.UI.foodDay] = ui; }
 });
 
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même

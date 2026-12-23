@@ -3,7 +3,7 @@ import { setsHTML } from './foodlog.ts';
 import { dayPlan, myDays, planSub, restMoves, weekCard, weekLeftTxt } from './day.ts';
 import { VIEWS } from './consts.ts';
 import { CARDIO, cardioGroups, stageLabel, stageRows, stageTxt, timelineHTML, tplDuration, trackBlocks, trackOf } from './cardio.ts';
-import { careHeroNote } from './care.ts';
+import { careHeroNote, sickOn, recovLeft } from './care.ts';
 import { LOC, getLang, pl, tr, nf } from './i18n.ts';
 import { cloudState, cloudUser } from './cloud.ts';
 import { $, BU, S, U, UI, addDays, bwN, daysBetween, dk, esc, fday, fmtDate, fold, foodStatus, fromKey, groupOf, kcalGoalOf, kcalToday, kg, mealsOf, muscleBadge, nextTemplate, norm, nutritionAdvice, round1, weekStart, weightStatus, weightTxt } from './core.ts';
@@ -87,7 +87,7 @@ VIEWS.home = () => {
       ${task(foodToday === 'ok', 'food', tr('Calories'), foodToday === 'ok' ? tr('atteintes') : `${kcalToday()} / ${kGoal}`, 'meal-add', 't-food', kPct)}
       ${task(weighed, 'scale', tr('Pesée'), weighed ? `${bwN(W.today.kg)} ${BU()}` : W.now != null && !pregInfo() && W.final ? tr('objectif {w}', { w: `${bwN(W.final.kg)} ${BU()}` }) : tr('à faire'), 'weigh', 't-weigh', 0)}
     </div>
-    <div class="week-strip"><div class="week mini">${week}</div><span class="pill ${nWeek >= goalW ? 'green' : ''}">${nWeek}/${goalW}</span></div>
+    <div class="week-strip"><div class="week mini" role="img" aria-label="${esc((() => { const L = [...Array(7)].map((_, i) => addDays(ws, i)).filter((k) => done.has(k)).map((k) => fromKey(k).toLocaleDateString(LOC(), { weekday: 'long' })); return L.length ? tr('Séances faites : {d}', { d: L.join(', ') }) : tr('Pas encore de séance cette semaine'); })())}">${week}</div><span class="pill ${nWeek >= goalW ? 'green' : ''}">${nWeek}/${goalW}</span></div>
     ${challengeLine()}
     ${onlineHomeLine() || onlineHomeInvite()}
   </div>`;
@@ -115,7 +115,7 @@ VIEWS.home = () => {
       ${!cd ? periodHero(today) : ''}
       ${!cd && deloadOn(today) && !periodAt(today) ? `<div class="rec-note">${ic('history')}<span class="grow">${tr('Semaine de décharge jusqu\'à {d} : une série de moins, charges à 90 %.', { d: fmtDate(deloadEnd(today), { weekday: 'long' }) })}</span><button class="plain mini" data-action="deload-stop">${tr('Arrêter')}</button></div>` : ''}
       ${!cd && !sessionToday && deloadDue(today) ? `<div class="soft-offer">${ic('history')}<span class="grow">${deloadWhy(today).k === 'stall' ? tr('{n} exercices stagnent depuis 4 séances : une semaine plus légère relance souvent la progression.', { n: deloadWhy(today).n }) : tr('{n} semaines d\'entraînement sans semaine légère : en faire une aide le corps à récupérer et relance la progression.', { n: trainWeeks(today) })}</span><span class="so-btns"><button class="tinted" data-action="deload-start">${tr('Semaine légère')}</button><button class="plain mini" data-action="deload-later">${tr('Plus tard')}</button></span></div>` : ''}
-      ${!cd && !sessionToday && comeback() ? `<div class="rec-note">${ic('history')}<span>${comebackTxt(comeback())}</span></div>` : !cd && catchUp() ? `<div class="rec-note catch-note">${ic('up')}<span>${catchUpTxt(catchUp())}</span></div>` : ''}
+      ${!cd && !sessionToday && comeback() && !recovLeft() ? `<div class="rec-note">${ic('history')}<span>${comebackTxt(comeback())}</span></div>` : !cd && catchUp() ? `<div class="rec-note catch-note">${ic('up')}<span>${catchUpTxt(catchUp())}</span></div>` : ''}
       <div class="fold-body" ${open ? '' : 'inert'}><div>
         ${cd ? `<div class="cd-rows">${stageRows(cd.track, cd.stage)}</div>`
           : `<div class="plan-list">${(() => { const E = dayEase(); return nx.exercises.map((x) => { const d: any = todayLoad(x, E), z: any = E.f === 1 && !E.minus && periodAt(today) ? periodItem(x) : null; if (z) { if (z.w > 0) d.w = z.w; if (z.sets) d.sets = z.sets; d.reps = z.reps; } return `<button class="plan-row as-row" data-action="ex-sheet" data-name="${esc(x.name)}">${muscleBadge(groupOf(x.name))}<span>${esc(tr(x.name))}</span><b>${d.sets}×${d.reps || x.reps}${d.w ? ` · ${kg(d.w)} ${U()}` : ''}</b></button>`; }).join(''); })()}</div><button class="plain block plan-edit" data-action="prog-go">${ic('sliders')}${tr('Modifier mon programme')}</button>`}
@@ -123,7 +123,7 @@ VIEWS.home = () => {
       ${off ? restMoves(P) : ''}
       <div class="hero-go"><button class="${off ? 'tinted' : 'primary'} big with-ic" data-action="start" data-tpl="${nx.id}">${ic('play')}${tr('Démarrer')}</button>
         <button class="hero-other" data-action="other-session">${ic('swap')}<span>${tr('Autre<br>séance')}</span></button></div>
-      ${!cd && !sessionToday && !off ? `<button class="plain hero-feel" data-action="feel-open" data-tpl="${nx.id}">${ic('heart')}${tr('Pas au top aujourd\'hui ?')}</button>` : ''}
+      ${!cd && !sessionToday && !off ? `<button class="plain hero-feel" data-action="feel-open" data-tpl="${nx.id}">${ic('heart')}${tr('Pas au top aujourd\'hui ?')}</button>` : !sickOn() ? `<button class="plain hero-feel" data-action="sick-open" data-tpl="${nx.id}">${ic('heart')}${tr('Malade ou blessé ?')}</button>` : ''}
     </div>` : `<div class="card empty-card">${glassSlot('empty', 'empty-obj')}<p class="empty" style="margin-top:6px">${tr('Aucune séance dans ton programme.')}</p><button class="tinted block" style="margin-top:10px" data-action="goto" data-tab="settings">${tr('Créer mon programme')}</button></div>`);
 
   // 3. Poids : une ligne, la barre, l'écart ; un geste ouvre Progrès › Corps
@@ -155,7 +155,7 @@ export const backupAge = () => (S.lastBackup ? daysBetween(S.lastBackup, dk()) :
 // avec un compte, la sauvegarde en ligne (sync.ts) remplace le rappel d'export
 export const onlineSaved = () => !!(cloudUser() && cloudState().backupAt && Date.now() - Date.parse(cloudState().backupAt) < 7 * 864e5);
 export const backupDue = () => S.sessions.length >= 2 && backupAge() >= 7 && !onlineSaved();
-export const backupUrgent = () => backupDue() && (backupAge() >= 14 || (!S.lastBackup && S.sessions.length >= 6));
+export const backupUrgent = () => backupDue() && (S.lastBackup ? backupAge() >= 14 : S.sessions.length >= 6);   // v0.10.245 : jamais sauvegardé : en haut à partir de 6 séances (dès la 2e avant)
 export const backupCard = () => `<div class="card soft backup-card ${backupUrgent() ? 'urgent' : ''} row nowrap">${ic('shield', 'big-ic')}<div class="grow"><b>${tr('Sauvegarde tes données')}</b><br>
     <span class="small muted">${cloudUser() ? tr('La synchronisation avec ton compte ne passe plus depuis une semaine : garde une copie en fichier') : `${S.lastBackup ? tr('Dernier export il y a {n} jours', { n: backupAge() }) : tr('Aucune copie pour l\'instant')} · ${tr('sans compte, tout est sur ce téléphone')}`}</span></div>
     <button class="tinted" data-action="export">${tr('Sauver')}</button></div>`;
@@ -204,7 +204,7 @@ export const dietOk = (name, diet = S.settings.diet, avoid = S.settings.avoid) =
 // [nom, kcal, protéines, glucides, lipides (pour 1 portion), moments (P petit-déj, D déjeuner, C collation, S dîner), grammes (ou ml) d'une portion, unité]
 // Avec un poids, l'aliment se règle aussi au gramme près (riz, pâtes, viande…). La recherche fouille aussi BASE puis CIQUAL (foods.ts, Anses Ciqual 2025).
 export const FOODS: any[][] = [
-  ['Bol de céréales + lait', 350, 10, 60, 6, 'P'], ['Flocons d\'avoine + lait', 380, 16, 50, 12, 'PC', 60], ['Tartines beurre-confiture (2)', 320, 6, 45, 13, 'P'],
+  ['Bol de céréales + lait', 350, 10, 60, 6, 'P'], ['Flocons d\'avoine + lait', 380, 16, 50, 12, 'PC'], ['Tartines beurre-confiture (2)', 320, 6, 45, 13, 'P'],
   ['Croissant', 230, 4, 26, 12, 'P'], ['Jus d\'orange', 110, 2, 24, 0, 'P', 250, 'ml'], ['Café au lait', 70, 4, 6, 3, 'P'],
   ['Lait entier', 160, 8, 12, 9, 'PC', 250, 'ml'], ['Whey (1 dose) + lait', 280, 30, 15, 9, 'PC'],
   ['Yaourt nature', 60, 5, 5, 3, 'PCS'], ['Fromage blanc', 150, 15, 8, 6, 'PCS', 200], ['Banane', 100, 1, 23, 0, 'PC'], ['Pomme', 80, 0, 18, 0, 'C'],

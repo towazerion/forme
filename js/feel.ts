@@ -88,6 +88,8 @@ function sickHTML() {
 
 export const ACTIONS_FEEL = {
   'feel-open': (el) => openFeel(el.dataset.tpl),
+  // v0.10.245 : un jour de cardio, de repos ou après la séance aussi, on peut tomber malade
+  'sick-open': (el) => { openFeel(el.dataset.tpl); (ACTIONS_FEEL['feel-sick'] as any)(el); },
   'feel-set': (el) => { UI.feel[el.dataset.k] = +el.dataset.v; buzz(6); refresh(); },
   'feel-sick': () => { UI.feel.view = 'sick'; $('#sheet-title').textContent = tr('Malade ou blessé'); refresh(); },
   'feel-back': () => { UI.feel.view = 'ask'; $('#sheet-title').textContent = tr('Comment tu te sens ?'); refresh(); },

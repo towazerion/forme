@@ -3,7 +3,7 @@ import { $, DU, S, dec, dk, fday, save } from './core.ts';
 import { postInfo, pregInfo } from './mama.ts';
 import { profileOf } from './plan.ts';
 import { render } from './render.ts';
-import { buzz, ic, showSheet, toast } from './ui.ts';
+import { buzz, ic, showSheet, toast, srSay } from './ui.ts';
 /* Forme · water.ts (v0.10.210) : l'eau bue, un appui par verre.
    Repère par défaut : apports adéquats de l'EFSA (2010) pour un adulte en bonne santé, 2,5 L d'eau par jour pour un homme et
    2 L pour une femme, aliments compris ; environ 20 % vient des aliments, reste 2 L et 1,6 L à boire. Grossesse : +300 ml,
@@ -57,7 +57,7 @@ const again = () => { render(); const y = $('#sheet-body').scrollTop; openWater(
 export const ACTIONS_WATER: Record<string, (el: any) => any> = {
   'water-open': () => openWater(),
   'water-add': (el) => {
-    const day = fday(), was = waterOf(day), v = waterAdd((el.dataset.d === '-1' ? -1 : 1) * waterGlass(), day); buzz(8);
+    const day = fday(), was = waterOf(day), v = waterAdd((el.dataset.d === '-1' ? -1 : 1) * waterGlass(), day); buzz(8); srSay(tr('Eau : {a} sur {b}. Modifier', { a: waterTxt(v), b: waterTxt(waterGoal()) }).split('.')[0]);
     if (el.dataset.s) again(); else render();
     if (was < waterGoal() && v >= waterGoal()) toast(tr('Repère d\'eau atteint'));
   },

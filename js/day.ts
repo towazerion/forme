@@ -1,7 +1,8 @@
+import { GOALS, profileOf } from './plan.ts';
 import { foodNoted } from './foodlog.ts';
-import { sickOn } from './care.ts';
+import { sickOn, recovLeft } from './care.ts';
 import { LOC, nf, pl, tr, getLang } from './i18n.ts';
-import { $, BU, S, U, UI, addDays, avg7, bwN, catalogOf, daysBetween, dk, esc, fmtDate, fromKey, groupOf, kcalOf, kcalGoalOf, kg, nextTemplate, norm, protOf, round1, save, weekStart, perWeekAt, mealsOf, setPerWeek } from './core.ts';
+import { $, BU, S, U, UI, addDays, avg7, bwN, catalogOf, daysBetween, dk, esc, fmtDate, fromKey, groupOf, kcalOf, kcalGoalOf, kg, nextTemplate, norm, protOf, round1, save, weekStart, perWeekAt, mealsOf, setPerWeek, nutritionAdvice } from './core.ts';
 import { pregInfo, mamaOn } from './mama.ts';
 import { weekLog, pauseOn, perWeekOf } from './rank.ts';
 import { render } from './render.ts';
@@ -36,7 +37,7 @@ export function dayPlan(today = dk()): DayPlan | null {
   /** Faut-il s'entraîner le jour k, s'il ne se passe rien d'ici là ? */
   const go = (k) => {
     const here = k < monday; if (here && !left) return false;
-    if (days) return picked(k) || (here && late(k));
+    if (days) return picked(k) || (here && late(k) && musclesReady(k) && left <= 7 - daysBetween(ws, k));   // v0.10.245 : pas le lendemain d'une séance complète, ni quand la semaine ne peut plus être finie
     // semaine encore faisable seulement si on s'entraîne tous les jours qui restent : on y va ; sinon, c'est la récupération qui décide
     return musclesReady(k) || (here && left === 7 - daysBetween(ws, k));
   };
@@ -103,9 +104,14 @@ export function weekTip(F: WeekFacts) {
   const goalP = +S.settings.protein || 0;
   if (F.foodDays >= 4 && goalP && !F.unkP && F.prot < goalP * 0.85) return tr('Vise tes protéines : {a} g par jour en moyenne, pour {b} g prévus.', { a: nf(F.prot), b: nf(goalP) });
   // malade, en pause, après une naissance ou enceinte : aucun conseil d'entraînement
-  if (mamaOn() || sickOn() || pauseOn()) return '';
+  if (mamaOn() || sickOn() || pauseOn() || recovLeft() > 0) return '';
+  // v0.10.245 : les calories d'abord (« Rien à changer » s'affichait après une semaine 500 kcal trop bas) ; un seul avis avec Nutrition
+  const adv: any = nutritionAdvice(), dir = (GOALS[S.settings.goal] || GOALS.muscle).dir;
+  if (/^(?:kcal-|cycle-open)/.test(adv?.action || '')) return adv.text;
+  if (F.foodDays >= 4 && dir > 0 && F.kcal < F.aim * 0.9) return tr('Tu as mangé {a} kcal par jour pour {b} prévues : une collation de plus chaque jour, et le muscle suivra.', { a: nf(F.kcal), b: nf(F.aim) });
+  if (F.foodDays >= 4 && F.kcal > F.aim * 1.12 && (profileOf().age || 30) >= 18) return tr('Tu as mangé {a} kcal par jour pour {b} prévues : allège un repas par jour, sans toucher aux protéines.', { a: nf(F.kcal), b: nf(F.aim) });
   if (F.n && F.n < F.goal) return tr('Bloque dès maintenant tes {n} créneaux de la semaine : c\'est ce qui marche le mieux.', { n: S.settings.perWeek || 3 });
-  if (F.n >= F.goal && F.foodDays < 3) return tr('Tes séances sont là. Note tes repas quelques jours pour voir si tu manges assez.');
+  if (F.n >= F.goal && F.foodDays < 3) return dir < 0 ? tr('Tes séances sont là. Note tes repas quelques jours pour voir où tu en es de tes {k} kcal.', { k: nf(S.settings.kcal) }) : tr('Tes séances sont là. Note tes repas quelques jours pour voir si tu manges assez.');
   return F.n >= F.goal ? tr('Rien à changer : refais la même semaine.') : tr('Une seule séance cette semaine relance tout.');
 }
 export const weekSpan = (ws) => { const we = addDays(ws, 6), same = getLang() !== 'en' && ws.slice(0, 7) === we.slice(0, 7);   // en anglais « from December 14 to December 20 »

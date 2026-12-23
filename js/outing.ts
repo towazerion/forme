@@ -114,7 +114,7 @@ export const ACTIONS_OUT: Record<string, (el: any) => any> = {
   'out-still': () => { const o = O(); closeSheet(); if (!o || !outMay(o)) return; o.run.pause = null; o.seen = Date.now(); save(); draw(); },
   'out-quit': () => {
     const o = O(); if (!o) return hideOuting();
-    openChoices(tr('Arrêter la sortie ?'), [{ action: 'out-end', html: `<b>${tr('Terminer et enregistrer')}</b>` }, { action: 'out-drop', html: `<b style="color:var(--red)">${tr('Abandonner')}</b><span class="small muted">${tr('Rien n\'est enregistré')}</span>` }]);
+    openChoices(tr('Arrêter la sortie ?'), [{ action: 'out-end', html: `<b>${tr('Terminer et enregistrer')}</b>` }, { action: 'out-drop', html: `<b style="color:var(--red-ink)">${tr('Abandonner')}</b><span class="small muted">${tr('Rien n\'est enregistré')}</span>` }]);
   },
   'out-drop': () => { S.outing = null; save(); closeSheet(); hideOuting(); render(); },
   'out-end': () => {

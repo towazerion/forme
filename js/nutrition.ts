@@ -159,7 +159,7 @@ export async function lookupBarcode(code, fresh = false) {
     const g = +pr.serving_quantity >= 20 && +pr.serving_quantity < 1000 ? Math.round(+pr.serving_quantity) : 100;
     const name = (pr.product_name_fr || pr.product_name || pr.generic_name_fr || 'Produit').trim(), brand = (pr.brands || '').split(',')[0].trim();
     const full = `${name}${brand && !name.toLowerCase().includes(brand.toLowerCase()) ? ` · ${brand}` : ''}`.slice(0, 80), was = scanOf(code);
-    keepScan(code, { n: full, k: Math.round(k100 * g / 100), p: Math.round((n.proteins_100g || 0) * g / 10) / 10, c: Math.round((n.carbohydrates_100g || 0) * g / 10) / 10, f: Math.round((n.fat_100g || 0) * g / 10) / 10, g, u: 'g', ...(was?.g === g ? { q: was.q, m: was.m } : {}) });
+    keepScan(code, { n: full, k: Math.round(k100 * g / 100), p: Math.round((n.proteins_100g || 0) * g / 10) / 10, ...(n.carbohydrates_100g != null || n.fat_100g != null ? { c: Math.round((n.carbohydrates_100g || 0) * g / 10) / 10, f: Math.round((n.fat_100g || 0) * g / 10) / 10 } : {}), ...(n.proteins_100g == null ? { pu: 1 } : {}), g, u: 'g', ...(was?.g === g ? { q: was.q, m: was.m } : {}) });
     openKnown(code); if (fresh) toast(tr('Valeurs à jour'));
   } catch (e) {
     if (fresh) { if (here()) toast(tr('Pas de connexion : tes valeurs sont gardées')); return; }
@@ -179,8 +179,8 @@ export function openMealSheet() {
     <div class="chips" style="margin-top:10px">${SLOTS.map((s) => `<button class="chip ${s === UI.mealSlot ? 'on' : ''}" data-action="meal-slot" data-s="${s}">${tr(s)}</button>`).join('')}</div>
     <div class="row nowrap" style="gap:8px;margin-top:10px"><input id="meal-q" enterkeyhint="search" aria-label="${tr('Rechercher un aliment')}" class="grow" type="search" placeholder="${tr('Poulet, 200 g de riz…')}" autocomplete="off">
       <button class="icon scan-btn" data-action="scan" aria-label="${tr('Scanner un code-barres')}">${ic('barcode')}</button></div>
-    <div id="meal-list" class="food-list meals">${mealListHTML()}</div>
-    <div id="meal-tray" class="meal-tray" role="status" ${trayHTML() ? '' : 'hidden'}>${trayHTML()}</div>
+    <div class="meal-wrap"><div id="meal-tray" class="meal-tray" role="status" ${trayHTML() ? '' : 'hidden'}>${trayHTML()}</div>
+    <div id="meal-list" class="food-list meals">${mealListHTML()}</div></div>
     <div class="grid2 meal-more"><button class="tinted with-ic" data-action="meal-custom-open">${ic('plus')}${tr('Repas perso')}</button><button class="tinted with-ic" data-action="rc-open">${ic('food')}${tr('Recettes')}</button></div>
     <button class="plain block" data-action="sheet-close" style="margin-top:6px">${tr('Fermer')}</button>`;
   showSheet();
@@ -368,7 +368,7 @@ export function snacksCard(v) {
   // 4 idées qui changent chaque jour
   const seed = daysBetween('2026-01-01', dk());
   const list = SNACKS.filter((s) => dietOk(s.n)), L = list.length || 1;   // v0.10.40 : selon le régime
-  const pick = [...Array(4)].map((_, i) => list[(seed * 3 + i * 7) % L]).filter((x, i, a) => x && a.indexOf(x) === i);
+  const pick = [...Array(4)].map((_, i) => list[(seed * 3 + i) % L]).filter((x, i, a) => x && a.indexOf(x) === i);
   return `<div class="snacks">
     <p class="small muted center" style="margin:4px 0 6px">${tr(need ? 'Une de ces collations avant de dormir suffit souvent.' : 'Des collations faciles, qui calent peu. Elles changent chaque jour.')}</p>
     ${pick.map((s) => `<div class="list-item snack"><span class="grow"><b>${esc(tr(s.n))}</b><br><span class="small muted">${esc(tr(s.d))}</span></span>
@@ -389,7 +389,7 @@ VIEWS.food = () => {
   const meals = mealsOf(day), kc = kcalOf(day), pr = protOf(day), goal = kcalGoalOf(day), extra = actKcalOf(day);
   const kPct = Math.min(100, Math.round((kc / goal) * 100)), pPct = Math.min(100, Math.round((pr / st.protein) * 100));
   const R = 52, C = 2 * Math.PI * R;
-  const status = foodStatus(day), over = foodOver(day);
+  const status = foodStatus(day), bulk = !foodOver(day) && mamaKcal(day) == null && kc > goal * 1.15, over = foodOver(day) || bulk;   // v0.10.245 : en prise de muscle aussi, un gros dépassement se voit
   // valeurs affichées juste avant : l'anneau et les chiffres glissent de l'ancienne à la nouvelle
   const pf = UI.prevFood?.day === day ? UI.prevFood : { kc: 0, kPct: 0 };
   UI.prevFood = { day, kc, kPct };
@@ -429,14 +429,14 @@ VIEWS.food = () => {
     <div class="quick-rate"><span class="small muted">${tr('Sans tout noter, ta journée')}${!v && status ? ` <span class="nowrap-txt">(${tr('repas : {x}', { x: tr(foodOver(day) ? 'dépassé' : { ok: 'atteint', mid: 'presque', no: 'non atteint' }[status] || '') })})</span>` : ''}${tr(' :')}</span>
       <div class="seg mini">${opt('ok', tr('Atteint'), 'check')}${opt('mid', tr('Presque'), 'minus')}${opt('no', tr('Non'), 'x')}</div></div>
     <button class="snack-btn" data-action="rc-open">${ic('food')}<span class="grow">${tr('Recettes et courses')}</span>${ic('chevR', 'chev')}</button>
-    ${(GOALS[S.settings.goal] || GOALS.muscle).dir > 0 ? `<button class="snack-btn ${v === 'mid' || v === 'no' || status === 'mid' ? 'need' : ''}" data-action="snacks-open">${ic('bulb')}<span class="grow">${tr(v === 'mid' || v === 'no' || status === 'mid' ? 'Il te manque des calories ? Idées de collations' : 'Idées de collations pour atteindre tes calories')}</span>${ic('chevR', 'chev')}</button>`
+    ${(GOALS[S.settings.goal] || GOALS.muscle).dir > 0 ? `<button class="snack-btn ${v === 'mid' || v === 'no' || status === 'mid' ? 'need' : ''}" data-action="snacks-open">${ic('bulb')}<span class="grow">${tr(v === 'mid' || v === 'no' || status === 'mid' ? 'Il te manque des calories ? Idées de collations' : status === 'ok' ? 'Idées de collations' : 'Idées de collations pour atteindre tes calories')}</span>${ic('chevR', 'chev')}</button>`
       : `<p class="small muted" style="margin-top:10px">${S.settings.goal === 'fat' && mamaKcal(day) == null ? tr('Vise d\'abord tes {n} g de protéines : elles calent et protègent le muscle.', { n: S.settings.protein }) : tr('Des repas réguliers et assez de protéines : le reste suit.')}</p>`}
   </div>
   ${cycleFoodCard(day)}
   ${adv?.goal ? goalCardHTML(adv) : adv ? `<div class="card"><h2 style="margin-bottom:4px">${tr('Conseil')}</h2><div class="note ${adv.tone}">${esc(adv.text)}</div>
     ${adv.action ? `<button class="tinted block" style="margin-top:10px" data-action="${adv.action}"${adv.g ? ` data-g="${adv.g}"` : ''}>${esc(adv.label)}</button>` : ''}</div>` : ''}
   <div class="card">
-    <div class="row between" style="margin-bottom:4px"><h2>${tr('Tes calories')}</h2><span class="pill ${F.ok >= 6 ? 'green' : ''}">${tr('{n} / 7 cette semaine', { n: F.ok })}</span></div>
+    <div class="row between" style="margin-bottom:4px"><h2>${tr('Tes calories')}</h2><span class="pill ${F.ok >= 6 ? 'green' : ''}">${tr('{n} jours sur 7', { n: F.ok })}</span></div>
     ${weekAvgHTML(today)}
     <p class="small muted" style="margin-bottom:12px">${last28.length ? tr('Sur 4 semaines : objectif atteint {a} jour(s) sur {b} notés. Touche un jour pour le compléter.', { a: ok28, b: last28.length }).replace('jour(s)', ok28 > 1 ? 'jours' : 'jour').replace('day(s)', ok28 === 1 ? 'day' : 'days') : tr('Aucune journée validée pour l\'instant. Touche un jour passé pour le compléter.')}</p>
     <div class="food-month">${[...Array(7)].map((_, i) => `<span>${fromKey(addDays(ws, i)).toLocaleDateString(LOC(), { weekday: 'narrow' })}</span>`).join('')}${month}</div>

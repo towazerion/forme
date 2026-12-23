@@ -204,7 +204,8 @@ export function activityGrid(weeks = 18) {
     const label = (w === 0 || first.slice(8) <= '07') && w < weeks - 2 ? fmtDate(first, { month: 'short' }).replace('.', '') : '';
     cols.push(`<div class="ag-col"><span class="ag-m">${label}</span>${days.join('')}</div>`);
   }
-  return `<div class="ag" role="img" aria-label="${tr('Séances des {n} dernières semaines', { n: weeks })}">${cols.join('')}</div>`;
+  // v0.10.244 : les cases se touchent, mais ne font plus 49 arrêts au clavier (l'historique, dessous, mène aux mêmes séances)
+  return `<div class="ag" role="group" aria-label="${tr('Séances des {n} dernières semaines', { n: weeks })}">${cols.join('').replaceAll('<button ', '<button tabindex="-1" ')}</div>`;
 }
 /** Semaines d'affilée à ton objectif : la série de js/session.ts (joker et pauses compris). */
 export const weekStreak = () => streak().n;

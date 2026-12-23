@@ -69,7 +69,7 @@ function clean(text: string) {
     // « une entrecôte de 250 g » : le poids est celui de la pièce
     .replace(/ (\d+) ([a-z' ]+?) de (\d+(?:\.\d+)?) ?(g|gr|kg|ml|cl|grammes?)(?= )/g, (_, n, x, g, u) => ` ${+n * +g} ${u} ${x}`)
     .replace(/(\d+) ?% /g, '$1% ').replace(/\b(?:1 )?noix de beurre/g, '10 g beurre').replace(/\b(?:1 )?noisette de beurre/g, '5 g beurre').replace(/\b(?:1 )?(?:filet|trait) d'huile/g, "10 g huile");
-  t = t.replace(/\bmac(?:aroni)? (?:and|n|&) cheese/g, 'macaroni cheese').replace(/\bfish (?:and|n|&) chips/g, 'fish and fries').replace(/\bpeanut butter and (?:jelly|jam) sandwich/g, 'peanut butter sandwich').replace(/\b(\w+) and \w+ sandwich/g, '$1 sandwich').replace(/ (\d+) (?:\w+ )?tacos?(?= )/g, (x, n) => (isEn() ? ` ${+n * 100} g burrito` : x)).replace(/ 1 (?:baked|jacket) potato/g, ' 200 g potato').replace(/\bpatates?(?! douce)/g, 'pomme de terre').replace(/\b3 quarts? (?=d)/g, '0.75 ')
+  t = t.replace(/\bmac(?:aroni)? (?:and|n|&) cheese/g, 'macaroni cheese').replace(/\bfish (?:and|n|&) chips/g, 'fish and fries').replace(/\bpeanut butter and (?:jelly|jam) sandwich/g, 'peanut butter sandwich').replace(/\b(\w+) and \w+ sandwich/g, '$1 sandwich').replace(/ (\d+) (?:\w+ )?tacos?(?= )/g, (x, n) => (isEn() ? ` ${+n * 100} g burrito` : x)).replace(/ 1 (?:baked|jacket) potato/g, ' 200 g potato').replace(/\bpatates?\b(?! douce)/g, 'pomme de terre').replace(/\b3 quarts? (?=d)/g, '0.75 ')
     .replace(/\b(?:petite?s?|grande?s?|gros(?:se)?s?|bon(?:ne)?s?|belle?s?|small|large|big) (?=(?:bols?|verres?|assiettes?|plats?|tasses?|tranches?|morceaux?|parts?|cuilleres?|poignees?|portions?|bowls?|glass|cups?|plates?|slices?|pieces?|handfuls?) )/g, '');
   return t.replace(/\s+/g, ' ').trim();
 }
@@ -173,7 +173,13 @@ function segment(w: string[], recent: any[]): string[] | null {
 /** Vide si ce n'est ni une liste ni une quantité (une recherche normale). */
 export function parseMeal(text: string, alone = false): Item[] {
   if (!contentOk || text.trim().length < 3 || text.length > 1500) return [];
-  const t = clean(text), recent = recentMeals(Infinity);
+  let t = clean(text); const recent = recentMeals(Infinity);
+  // v0.10.245 · « un curry avec 150 g de tofu, 200 ml de lait de coco et 150 g de riz » : les ingrédients font le plat, il ne compte pas en plus
+  const plat = /^(?:1 )?(?:(?:bol|assiette|bowl|plate) (?:de |d'|of ))?([a-z' ]{3,34}?)(?: avec | with | ?: ?)(.+)$/.exec(t);
+  if (plat && /\b(?:curry|porridge|sandwich|wok|gratin|burger|wrap|poke|buddha|bowl|smoothie|tacos?|fajitas?|tajine|chili|salade|salad|stir fry|oatmeal|overnight)\b/.test(plat[1])) {
+    const ing = plat[2].split(/,| et | and /).filter((x) => /\d/.test(x) && !/frite|potatoes|chips|fries|coca|cola|coke|soda|\beau\b|water|biere|beer|\bvin\b|wine|\bjus\b|juice|limonade|glace|compote/.test(x));
+    if (ing.length >= 2) t = plat[2];
+  }
   let parts: string[] = [];
   for (const x of t.split(/\s*(?:[;+&]|,| et | avec | puis | sur | and | with | plus )\s*/).flatMap((x) => deepCut(x, recent)).map((y) => y.trim().replace(/^(?:puis|ensuite|then|entree|plat|dessert|en dessert|en entree|starter|main)(?: :)? (?=[a-z\d])/, '')).filter(Boolean)) {
     // « une glace, 2 boules », « un steak, 150 g »
@@ -222,6 +228,7 @@ export function parseMeal(text: string, alone = false): Item[] {
     if (!hits.length && (q > 0 || sure)) {
       const T2 = tok(words), tries = isEn() ? T2.map((_, i) => T2.slice(i + 1)).filter((x) => x.length) : T2.map((_, i) => T2.slice(0, T2.length - 1 - i)).filter((x) => x.length);
       for (const x of tries) {   // les mots trop vagues ne servent pas à deviner
+        if (T2.some((z) => !x.includes(z) && /^(?:veg|soja|soy|seitan|tempeh|plant|sin$)/.test(z))) continue;   // v0.10.245 : « chili sin carne » n'est pas du chili con carne
         if (/^(?:blanc|filet|sauce|jus|barre|boule|galette|pain|petit|creme|lait|bar|bowl|roll|wrap|pudding|bun|juice|sauce|stick|mix|bol|salade|salad)$/.test(x.join(' '))) continue;
         const h = find(x.join(' '), recent, true, true).filter((y) => x.every((z, i) => (tokOf(y[0])[i] === z) || usual(x.join(' ')) === y[0] || (isEn() && tokOf(tr(y[0])).includes(z)))); if (h.length) { hits = h; close = true; break; } }
     }
@@ -243,11 +250,11 @@ export function pickOf(it: Item, k = 0) {
 }
 /** Le bloc en tête des résultats, ou '' pour une recherche ordinaire. L'aliment choisi d'un toucher tient au texte, pas à la phrase entière. */
 export function mealTextHTML(q: string, alone = false): string {
-  const L = parseMeal(q, alone); if (!L.length) { UI.mt = null; return ''; }
+  const off = UI.mt?.off || [], L = parseMeal(q, alone).filter((x) => !off.includes(x.said)); if (!L.length) { UI.mt = null; return ''; }
   const alt = UI.mt?.alt || {}, P = L.map((it) => pickOf(it, alt[it.said] || 0)), ok = P.filter(Boolean), k = ok.reduce((s, x) => s + x.kcal, 0);
-  UI.mt = { q, alt, list: ok };
+  UI.mt = { q, alt, off, list: ok };
   return `<div class="mt"><div class="section-label">${tr('Ton repas')}</div>
-    ${L.map((it, i) => { const x = P[i]; return x ? `<button class="food-row mt-row" data-action="mt-alt" data-i="${i}" data-w="${esc(it.said)}" ${it.hits.length > 1 ? '' : 'disabled'}><span class="grow"><b>${esc(tr(x.name))}</b><br><span class="small muted">${it.near ? `${tr('le plus proche de « {x} »', { x: esc(it.said) })} · ` : ''}${dec(x.g)} ${x.u}${x.usual ? ` (${tr('portion habituelle')})` : ''} · ${x.kcal} kcal · ${tr('{n} g prot.', { n: Math.round(x.p) })}</span></span>${it.hits.length > 1 ? ic('swap') : ''}</button>`
+    ${L.map((it, i) => { const x = P[i]; return x ? `<div class="mt-line"><button class="food-row mt-row" data-action="mt-alt" data-i="${i}" data-w="${esc(it.said)}" ${it.hits.length > 1 ? '' : 'disabled'}><span class="grow"><b>${esc(tr(x.name))}</b><br><span class="small muted">${it.near ? `${tr('le plus proche de « {x} »', { x: esc(it.said) })} · ` : ''}${dec(x.g)} ${x.u}${x.usual ? ` (${tr('portion habituelle')})` : ''} · ${x.kcal} kcal · ${tr('{n} g prot.', { n: Math.round(x.p) })}</span></span>${it.hits.length > 1 ? ic('swap') : ''}</button>${L.length > 1 ? `<button class="icon" data-action="mt-off" data-w="${esc(it.said)}" aria-label="${esc(tr('Retirer {x}', { x: tr(x.name) }))}">${ic('x')}</button>` : ''}</div>`
       : `<div class="food-row mt-row mt-no"><span class="grow"><b>${esc(it.said)}</b><br><span class="small muted">${tr('pas trouvé : cherche-le seul')}</span></span></div>`; }).join('')}
     ${ok.length ? `<button class="primary block" data-action="mt-add">${ok.length < L.length ? tr('Ajouter {n} sur {m} · {k} kcal', { n: ok.length, m: L.length, k }) : tr(pl(ok.length) ? 'Ajouter les {n} aliments · {k} kcal' : 'Ajouter · {k} kcal', { n: ok.length, k })}</button>` : ''}
     ${L.length >= MT_MAX ? `<p class="small muted center mt-tip">${tr('{n} aliments au plus à la fois.', { n: MT_MAX })}</p>` : ''}
@@ -259,5 +266,7 @@ export const ACTIONS_MT: Record<string, (el: any) => any> = {
     const w = el.dataset.w, i = el.dataset.i; m.alt = { ...m.alt, [w]: (m.alt[w] || 0) + 1 }; buzz(6);
     const l = $('#meal-list'), y = l?.scrollTop || 0; if (l) { l.innerHTML = mealListHTML(m.q); l.scrollTop = y; l.querySelector?.(`[data-action="mt-alt"][data-i="${i}"]`)?.focus?.({ preventScroll: true }); }
   },
+  // v0.10.245 : une ligne de trop se retire
+  'mt-off': (el) => { const m = UI.mt; if (!m) return; m.off = [...(m.off || []), el.dataset.w]; buzz(6); const l = $('#meal-list'), y = l?.scrollTop || 0; if (l) { l.innerHTML = mealListHTML(m.q); l.scrollTop = y; } },
   'mt-add': () => { const m = UI.mt; if (!m?.list?.length) return; UI.mt = null; const day = UI.tray?.day || ''; closeSheet(); addMeals(m.list.map(({ usual, ...x }) => ({ ...x, m: 'g' })), day); },
 };

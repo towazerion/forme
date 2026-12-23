@@ -485,6 +485,15 @@ export function renderCheckin() {
 
 /** Feuille « Mon cycle » : où j'en suis, cycles passés, signaux, réglages rapides. */
 export function openCycle() {
+  // v0.10.245 · ménopause : ses conseils, pas « ajoute tes règles » ni « enceinte ? »
+  if (cyc().mode === 'meno') {
+    $('#sheet-title').textContent = tr('Ménopause');
+    $('#sheet-body').innerHTML = `<div class="note info" style="margin-top:6px">${esc(cycleTrainTip())}</div>
+      <p class="small muted" style="margin:12px 0">${tr('La muscu régulière aide les os, les muscles et le sommeil. Commence léger et monte petit à petit : ton programme s\'en occupe. Ostéoporose connue ou fracture : demande d\'abord à ton médecin quels mouvements éviter.')}</p>
+      <button class="tinted block with-ic" data-action="cycle-learn">${ic('bulb')}${tr('Comprendre')}</button>
+      <button class="plain block" data-action="goto-cycle-settings">${tr('Réglages du cycle')}</button>`;
+    showSheet(); return;
+  }
   const today = dk(), C = cycleDay(today), U = cycleUsual(), P = cyPeriods(), alerts = cycleAlerts(today), c = cyc();
   const lens = cycleLens(P);
   const rows = P.slice(-6).reverse().map((p, i, a) => {

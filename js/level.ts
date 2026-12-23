@@ -1,6 +1,6 @@
 import { own, tr } from './i18n.ts';
 import { cloudPushSummary, cloudPut, cloudQueue, cloudState, cloudUser } from './cloud.ts';
-import { S, U, addDays, avg7, dk, esc, fmtDate, fromKey, fromKg, kg, norm, toKg, weekStart } from './core.ts';
+import { S, U, addDays, avg7, dk, esc, fmtDate, fromKey, fromKg, kg, norm, toKg, weekStart, dbGear, catalogOf } from './core.ts';
 import { mamaOn } from './mama.ts';
 import { RANK_TIERS, emblem, rankOf, rankState, weekPaused } from './rank.ts';
 import { BADGES } from './stats.ts';
@@ -124,7 +124,7 @@ export type FamState = { k: string, label: string, t: number, pct: number, ex: s
 export function levelCalc(sessions = S.sessions, today = dk()) {
   const bw = bodyKg(), from = levelFrom(today), span = daysBetween(from, today);
   sessions = sessions.filter((s) => s.date >= from && s.date <= today);
-  const per: Record<string, { t: number, pct: number, ex: string, best: string, next: string, top: boolean, d: string, exp: string }> = {};
+  const per: Record<string, { t: number, pct: number, ex: string, best: string, next: string, nw?: number, top: boolean, d: string, exp: string }> = {};
   for (const F of FAMS) {
     const sc = lvScale(F.up);
     let pick = null;
@@ -152,14 +152,14 @@ export function levelCalc(sessions = S.sessions, today = dk()) {
         p = place(x.r, thr);
         const need = p.next ? (p.next * (bw || x.at)) / x.f : 0;   // force max à atteindre sur cet exercice, au poids d'aujourd'hui
         const w = need ? Math.ceil(fromKg(need / (1 + x.reps / 30)) / x.inc) * x.inc : 0;
-        p.best = `${kg(x.w)} ${U()} × ${x.n}`;
+        p.nw = w; p.best = `${kg(x.w)} ${U()} × ${x.n}`;
         // v0.10.240 : plus léger qu'à cette série-là, le même poids suffit : on le dit, au lieu d'annoncer un objectif déjà atteint
         p.nextTxt = w ? (x.v >= need * 0.995 ? tr('{x}, à ton poids d\'aujourd\'hui', { x: `${kg(w)} ${U()} × ${x.reps}` }) : `${kg(w)} ${U()} × ${x.reps}`) : '';
       }
       const score = p.t + p.pct;
-      if (!pick || score > pick.score) pick = { score, t: p.t, pct: p.pct, ex: name, best: p.best, next: p.nextTxt, top: !p.next, d: x.d };
+      if (!pick || score > pick.score) pick = { score, nw: x.bw ? 0 : +(p.nw || 0), t: p.t, pct: p.pct, ex: name, best: p.best, next: p.nextTxt, top: !p.next, d: x.d };
     }
-    if (pick) per[F.k] = { t: pick.t, pct: pick.pct, ex: pick.ex, best: pick.best, next: pick.next, top: pick.top, d: pick.d, exp: addDays(pick.d, span + 1) };
+    if (pick) per[F.k] = { t: pick.t, pct: pick.pct, ex: pick.ex, best: pick.best, next: pick.next, nw: pick.nw, top: pick.top, d: pick.d, exp: addDays(pick.d, span + 1) };
   }
   const fams: FamState[] = FAMS.filter((F) => per[F.k]).map((F) => ({ k: F.k, label: F.label, ...per[F.k] }));
   const ts = fams.map((f) => f.t).sort((a, b) => a - b);
@@ -255,19 +255,21 @@ export function levelChip() {
 export function levelCard() {
   const L = levelState(), cur = L.t;
   // le prochain pas utile : la famille la plus en retard (celle qui retient le niveau global)
-  const lag = L.fams.filter((f) => !f.top).sort((a, b) => a.t - b.t || a.pct - b.pct)[0];
+  const lag = lagOf(L);
   const warn = levelWarn(L);
   const sub = cur < 0 ? (L.needWeight ? tr('Note ton poids pour le calculer') : L.best >= 0 ? tr('Meilleur : {x}. Il revient avec tes prochaines séances', { x: tr(LV_NAMES[L.best]) }) : tr('Il apparaît après tes premières séances'))
     : warn ? `<span class="lv-warn">${warn}</span>` : lag ? tr('{a} : {b} pour {c}', { a: esc(tr(lag.label)), b: esc(lag.next), c: tr(LV_NAMES[lag.t + 1]) }) : tr('Tout en haut');
-  return `<button class="card p-rank-card" data-action="rank-open" aria-label="${tr('Voir mon niveau de force')}">${emblem(Math.max(0, cur), 60, cur < 0 ? 'off' : '')}
+  return `<button class="card p-rank-card" data-action="rank-open">${emblem(Math.max(0, cur), 60, cur < 0 ? 'off' : '')}
     <span class="grow"><span class="sub">${tr('Niveau de force')}</span><b>${levelName(cur)}</b>${cur >= 0 && cur < LV_MAX ? `<span class="bar"><i style="width:${Math.round(L.pct * 100)}%"></i></span>` : ''}
       <span class="small muted">${sub}</span></span>${ic('chevR', 'chev')}</button>`;
 }
+/** La famille à travailler ensuite : la plus en retard ; v0.10.245 : de préférence avec une charge qu'on a (haltères de 10 kg : pas « 17,5 kg pour Argent »). */
+const lagOf = (L) => { const A = L.fams.filter((f) => !f.top).sort((a, b) => a.t - b.t || a.pct - b.pct), max = dbGear()?.max; return (max && A.find((f: any) => !(f.nw > max && catalogOf(f.ex)?.equip === 'd'))) || A[0]; };
 /** Ligne du profil. */
 export function levelRow() {
   const L = levelState();
   const who = tr({ none: 'visible par toi seul', friends: 'visible par tes amis', all: 'visible par tous' }[lvlShow() || 'none']);
-  return `<button class="me-rank small-rank" data-action="rank-open" aria-label="${tr('Voir mon niveau de force')}">${emblem(Math.max(0, L.t), 34, L.t < 0 ? 'off' : '')}
+  return `<button class="me-rank small-rank" data-action="rank-open">${emblem(Math.max(0, L.t), 34, L.t < 0 ? 'off' : '')}
     <span class="grow"><b class="p-rank">${levelName(L.t)}</b><span class="small muted">${tr('niveau de force')} · ${who}</span></span>${ic('chevR', 'chev')}</button>`;
 }
 /** Choix « qui voit mon niveau », demandé une fois (aucune réponse cochée d'avance). */
@@ -312,7 +314,7 @@ export function levelView() {
 export function levelGainHTML(s) {
   if (s.lvBefore == null || s.lvAfter == null || s.lvAfter < 0) return '';
   const up = s.lvAfter > s.lvBefore, L = levelState(), t = s.lvAfter;
-  const lag = L.fams.filter((f) => !f.top).sort((a, b) => a.t - b.t || a.pct - b.pct)[0];
+  const lag = lagOf(L);
   return `<button class="card rank-gain ${up ? 'promo' : ''}" data-action="rank-open" style="--rk:${RANK_TIERS[t].c[1]}">
     ${emblem(t, up ? 92 : 56, up ? 'promo-em' : '')}
     <span class="grow">${up ? `<span class="sub">${tr(s.lvAgain ? 'Niveau retrouvé !' : 'Nouveau niveau !')}</span>` : `<span class="sub">${tr('Niveau de force')}</span>`}<b class="rank-name sm">${tr(LV_NAMES[t])}</b>

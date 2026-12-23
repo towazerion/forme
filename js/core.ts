@@ -1,3 +1,6 @@
+import { dietOk } from './home.ts';
+import { weekAvg } from './foodlog.ts';
+import { demoSlot, fillDemos } from './demo.ts';
 import { gearNow } from './away.ts';
 import { tplReady } from './cardio.ts';
 import { cycleRedFlag, cycleWater } from './cycle.ts';
@@ -22,7 +25,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.243';
+export const APP_VERSION = '0.10.244';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -575,7 +578,7 @@ export function exListHTML(q = '') {
   const okEq = (c) => !eq || (eq === 'mine' ? fits(allow, c[0], c[5]) : eq === 'w' ? 'wg'.includes(c[5]) : c[5] === eq);
   const row = ([n, , , , , e]) => { const has = inTpl.has(norm(n)), st = exerciseSetup(n);
     // v0.10.46 · à côté de chaque exercice, « Bien faire » : consignes et schéma avant de l'ajouter
-    return `<div class="ex-pick-row"><button class="food-row ${has ? 'has' : ''}" data-action="${look ? 'ex-sheet' : 'x-pick'}" data-name="${esc(n)}"><span class="grow"><b>${esc(tr(n))}</b><br>
+    return `<div class="ex-pick-row"><button class="food-row ${has ? 'has' : ''}" data-action="${look ? 'ex-sheet' : 'x-pick'}" data-name="${esc(n)}">${demoSlot(n)}<span class="grow"><b>${esc(tr(n))}</b><br>
           <span class="small muted">${has ? tr('déjà dans la séance') : `${st.min}-${st.max} ${/\(secondes/.test(n) ? 's' : /\(pas\)/.test(n) ? tr('pas') : 'reps'} · ${equipTxt(e)}${st.w ? ` · ${kg(st.w)}\u00a0${U()}` : ''}`}</span></span>${ic(has ? 'check' : look ? 'chevR' : 'plus')}</button>${look ? '' : `
           <button class="icon ex-peek" data-action="ex-peek" data-name="${esc(n)}" aria-label="${esc(tr('Bien faire : {x}', { x: tr(n) }))}">${ic('info')}</button>`}</div>`; };
   const rec = !f && !UI.exG ? recentEx(inTpl).map((n) => CAT_IDX.get(norm(n)).c).filter(okEq) : [];
@@ -606,7 +609,7 @@ export function openExPicker(keep = false) {
     <div id="ex-list" class="food-list tall">${exListHTML()}</div>
     <button class="block" data-action="cx-open" style="margin-top:10px">${tr('Exercice perso')}</button>
     <button class="plain block" data-action="sheet-close" style="margin-top:6px">${tr('Fermer')}</button>`;
-  showSheet();
+  showSheet(); fillDemos();
 }
 
 /** v0.9.71 · fiche « exercice perso » : nom, muscle, matériel, type ; il compte alors partout (séries par muscle, récupération, blessure). */
@@ -1203,13 +1206,13 @@ export function gearHTML() {
 export function dbHTML() {
   const db = dbGear();
   return `<div class="section-label">${tr('Mes haltères')}</div>
-    <div class="seg gear-db">${[['all', tr('Tous')], ...DB_STEPS[U()].map((s) => [String(s), tr('tous les {w}', { w: `${kgP(s)} ${U()}` })])].map(([v, l]) => `<button class="${String(db?.step ?? 'all') === v ? 'on' : ''}" data-action="gear-db" data-k="step" data-v="${v}">${l}</button>`).join('')}</div>
-    ${db ? `<div class="seg gear-db" style="margin-top:6px">${DB_MAX[U()].map((m) => `<button class="${db.max === m ? 'on' : ''}" data-action="gear-db" data-k="max" data-v="${m}">${m} ${U()} max</button>`).join('')}</div>` : ''}
+    <div class="seg gear-db">${[['all', tr('Tous')], ...DB_STEPS[U()].map((s) => [String(s), tr('tous les {w}', { w: `${kgP(s)} ${U()}` })])].map(([v, l]) => `<button class="${String(db?.step ?? 'all') === v ? 'on' : ''}" aria-pressed="${String(db?.step ?? 'all') === v}" data-action="gear-db" data-k="step" data-v="${v}">${l}</button>`).join('')}</div>
+    ${db ? `<p class="small muted" style="margin:10px 0 6px">${tr('La plus lourde')}</p><div class="chips">${[...new Set([...DB_MAX[U()], db.max])].sort((a, b) => a - b).map((m) => `<button class="chip ${db.max === m ? 'on' : ''}" aria-pressed="${db.max === m}" data-action="gear-db" data-k="max" data-v="${m}">${kgP(m)} ${U()}</button>`).join('')}</div>` : ''}
     <p class="small muted" style="margin-top:6px">${db ? tr('Paires de {a} à {b} : l\'app propose la paire la plus proche quand la charge prévue n\'existe pas.', { a: kgP(db.step), b: `${db.max} ${U()}` }) : tr('Salle bien équipée : toutes les charges sont possibles.')}</p>`;
 }
 /** v0.9.71 · inventaire d'haltères : écart entre deux paires et la plus lourde (null = salle complète). */
 export const DB_STEPS = { kg: [1, 2, 2.5], lb: [2.5, 5] };
-export const DB_MAX = { kg: [10, 20, 30, 40, 50], lb: [25, 50, 75, 100] };
+export const DB_MAX = { kg: [5, 8, 10, 15, 20, 30, 40, 50], lb: [10, 15, 25, 35, 50, 75, 100] };
 export const dbGear = () => { const d = gear().db; return d?.step > 0 ? { step: d.step, max: d.max || (U() === 'lb' ? 50 : 20) } : null; };
 /* v0.10.238 · Crans d'une machine : beaucoup de piles vont de 5 en 5 ou de 7 en 7, et l'app proposait 42,5 kg partout.
    S.steps[nom] : s (écart) et o (premier cran s'il n'est pas s : 2, 9, 16… 44), ou l (les crans un par un, pour une pile irrégulière). */
@@ -1433,7 +1436,9 @@ export function nutritionAdviceBase() {
     const reached = W.dir < 0 ? W.now <= W.final.kg + 0.2 : W.now >= W.final.kg - 0.2, over = W.final.date < dk();
     if (reached || over) return { goal: reached ? 'reached' : 'over', kg: W.final.kg, early: reached ? daysBetween(dk(), W.final.date) : 0, tone: reached ? 'good' : 'info', text: reached ? tr('Objectif atteint : {w} ! Passe en maintien pour garder ce résultat, ou fixe-toi un nouvel objectif dans Profil.', { w: bwT(W.final.kg) }) : tr('Ton plan de poids est terminé. Passe en maintien, ou fixe-toi un nouvel objectif dans Profil.'), action: 'goal-set', label: tr('Passer en maintien'), g: 'fit' };
   }
-  const settled = daysBetween(st.kcalSince || '2000-01-01', dk()) >= 14;
+  const since = daysBetween(st.kcalSince || '2000-01-01', dk()), settled = since >= 14, F2 = foodWeek(addDays(dk(), -7)), wk = weekAvg();
+  // v0.10.245 : la semaine d'avant compte aussi (« malgré tes calories » après une seule bonne semaine), et pas de reproche dans les 7 jours qui suivent un changement
+  const fresh = since < 7, before = F2.logged >= 4 && F2.ok < 5;
   // v0.9.88 : le conseil ne propose jamais de passer la butée (plancher, zone d'un mineur, sous-poids)
   const A: any = typeof advisedNutrition === 'function' ? advisedNutrition() : null;
   const lo = A ? (A.minor || A.under || A.red ? Math.max(A.lo || 0, A.under || A.red ? A.tdee - 25 : 0) : A.dir === 0 ? kcalBounds(-1, A.tdee, A.bmr, profileOf().sex, profileOf().level).hard.lo : A.lo || 0) : 0,
@@ -1444,16 +1449,20 @@ export function nutritionAdviceBase() {
   const atFloor = !('action' in down), atTop = !('action' in up);
   if (W.dir > 0) {   // le poids doit monter
     if (W.behind) {
+      if (fresh) return null;
       if (F.logged >= 4 && F.ok < 5) return { tone: 'warn', text: tr(pl(F.ok) ? 'Tu es sous la courbe, mais tu n\'as atteint tes {k} kcal que {n} jours sur 7. Avant d\'augmenter, vise la régularité.' : 'Tu es sous la courbe, mais tu n\'as atteint tes {k} kcal que {n} jour sur 7. Avant d\'augmenter, vise la régularité.', { k: K(st.kcal), n: F.ok }) };
+      if (settled && before) return { tone: 'info', text: tr('Tu es sous la courbe, mais la semaine d\'avant était loin de tes calories. Continue comme ces derniers jours : on fait le point dans une semaine.') };
       if (settled && atTop) return { tone: 'info', text: tr('Sous la courbe depuis 2 semaines, mais tes calories sont déjà au maximum conseillé : allonge plutôt la durée de ton objectif.') };
-      if (settled) return { tone: 'warn', text: tr('Sous la courbe depuis 2 semaines malgré tes calories : passe à {k} kcal. Par exemple un grand verre de lait entier et 40 g de flocons d\'avoine en plus.', { k: K(upTo) }), ...up };
+      if (settled) return { tone: 'warn', text: tr('Sous la courbe depuis 2 semaines malgré tes calories : passe à {k} kcal. Par exemple {a} et {b} en plus.', { k: K(upTo), a: tr(dietOk('Lait entier') ? 'un grand verre de lait entier' : 'un grand verre de boisson au soja'), b: tr((st.avoid || []).includes('g') ? 'une banane' : '40 g de flocons d\'avoine') }), ...up };
     }
+    if (W.ahead && wk.n >= 4 && wk.kcal > wk.aim * 1.1) return { tone: 'info', text: tr('Tu prends vite, et tu manges {a} kcal par jour pour {b} prévues : reviens à {b} avant de changer ton objectif.', { a: K(wk.kcal), b: K(wk.aim) }) };
     if (W.ahead && settled && !atFloor) return { tone: 'info', text: tr('Tu prends un peu vite, ce qui ajoute surtout du gras : passe à {k} kcal.', { k: K(downTo) }), ...down };
   } else if (W.dir < 0) {   // le poids doit descendre
     // v0.10.231 : déjà au bas de la zone santé (ancien objectif, ou 70 ans passés entre-temps) : on propose le maintien, pas de bouger plus
     if (A?.under) return { tone: 'info', text: tr(A.minor && A.bmi >= 18.5 ? 'Avant 18 ans, pas besoin de descendre plus : ton corps grandit encore. Passe en maintien.' : profileOf().age >= 70 ? 'Ton poids est déjà bas pour ta taille et ton âge : Forme ne propose pas de descendre plus. Passe en maintien.' : 'Ton poids est déjà bas pour ta taille : Forme ne propose pas de descendre plus. Passe en maintien.'), action: 'goal-set', label: tr('Passer en maintien'), g: 'fit' };
-    if (W.behind && W.onPace) return null;
+    if (W.behind && (W.onPace || fresh)) return null;
     if (W.behind && F.logged >= 4 && F.ok < 5) return { tone: 'warn', text: tr(pl(F.ok) ? 'Le poids ne descend pas comme prévu, mais tu n\'as tenu tes {k} kcal que {n} jours sur 7. Avant de baisser, vise la régularité.' : 'Le poids ne descend pas comme prévu, mais tu n\'as tenu tes {k} kcal que {n} jour sur 7. Avant de baisser, vise la régularité.', { k: K(st.kcal), n: F.ok }) };
+    if (W.behind && settled && before) return { tone: 'info', text: tr('Le poids ne descend pas comme prévu, mais la semaine d\'avant était loin de tes calories. Continue comme ces derniers jours : on fait le point dans une semaine.') };
     if (W.behind && settled && atFloor) return { tone: 'info', text: tr('Le poids ne descend pas comme prévu, mais tes calories sont déjà au plus bas conseillé : bouge un peu plus (marche) ou allonge la durée de ton objectif.') };
     if (W.behind && settled) return { tone: 'warn', text: tr('Le poids ne descend pas comme prévu depuis 2 semaines : passe à {k} kcal, en gardant les protéines.', { k: K(downTo) }), ...down };
     if (W.ahead && settled && !atTop) return { tone: 'info', text: tr('Tu perds plus vite que prévu : au-delà, tu perds aussi du muscle. Remonte à {k} kcal.', { k: K(upTo) }), ...up };

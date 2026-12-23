@@ -16,7 +16,7 @@ import { friendFollowHTML, isAdult, isPubEvent, modLineHTML, myPub, pubCheer, pu
 import { PAGES, canRerender, render } from './render.ts';
 import { CH_TYPES, activeDuel, addChallenge, appUrl, chGoal, chName, chPeriodTxt, chVal, challengeState, cleanStr, isDay, myName, openShareLink, parseChallenge, parseTemplate, readLink, social, myShown } from './social.ts';
 import { BACKUP_MAX, backupNow, backupShare, backupSoon, clearBase, forgetVault, hasSecret, healthOk, healthToAsk, moTxt, onlyHere, phoneHasMore, phoneIsEmpty, photoSync, restoreBackup, setOnSynced, slimMeals, syncAfterSignIn, unlockVault, photoKnown } from './sync.ts';
-import { buzz, closeSheet, ic, openChoices, showSheet, toast } from './ui.ts';
+import { buzz, closeSheet, ic, openChoices, showSheet, toast, setModal } from './ui.ts';
 
 /* Forme · friends.ts : le social en ligne (compte facultatif).
    · Connexion par code e-mail, pseudo, sauvegarde automatique (sync.ts).
@@ -312,6 +312,7 @@ export function renderGate() {
   let el = $('#gate');
   if (!el) { el = document.createElement('div'); el.id = 'gate'; el.className = 'onboard gate'; document.body.appendChild(el); }
   const step = UI.gate?.step || 'new';
+  if ($('#sheet')?.hidden !== false) setModal(true, '#gate');
   el.innerHTML = `<div class="ob-card card gate-card gate-${step}" role="dialog" aria-modal="true" aria-labelledby="gate-title">
     ${step === 'code' ? '' : invitePreviewHTML() || `<div class="gate-lumi" data-lumi>${lumi('happy', 96, 'bob')}</div>`}
     <div class="ob-slide" key="${step}">${gateHTML()}</div></div>`;
@@ -425,7 +426,7 @@ export function syncGate() {
     if (el && el.classList.contains('closing')) { el.remove(); el = null; }   // il partait juste : on le remet
     if (!el) renderGate();
   }
-  else if (el && !el.classList.contains('closing')) { el.classList.add('closing'); setTimeout(() => el.remove(), 320); }
+  else if (el && !el.classList.contains('closing')) { el.classList.add('closing'); setModal(false); setTimeout(() => el.remove(), 320); }
 }
 export async function signInDone() {
   closeSheet();

@@ -137,7 +137,7 @@ function syncMe() {
 }
 
 /** v0.10.1 · l'élément qui a le focus, décrit par ses attributs (le même bouton se retrouve après avoir redessiné l'écran). */
-const FOCUS_ATTRS = ['data-action', 'data-i', 'data-id', 'data-s', 'data-k', 'data-t', 'data-d', 'data-o'];
+const FOCUS_ATTRS = ['data-action', 'data-i', 'data-id', 'data-s', 'data-k', 'data-t', 'data-d', 'data-o', 'data-v', 'data-u', 'data-l', 'data-g', 'data-n'];
 export function focusSig(el) {
   if (!el || !el.closest?.('#view') || el === document.body) return null;
   if (el.id) return `#${CSS.escape(el.id)}`;
@@ -178,7 +178,7 @@ export function render(scrollTop = false, anim = null) {
   let gone = null;
   if (leaving && LAST.key) { gone = [...v.childNodes]; gone.forEach((n) => n.remove()); }
   if (leaving && LAST.key && gone && gone.length) PAGES[LAST.key] = { nodes: gone, v: LAST.v, day: LAST.day };
-  const sess = inSess(), inSession = sess || !!UI.summary;
+  const sess = inSess(), inSession = sess || !!UI.summary, scrWas = document.body.dataset.screen;
   document.body.classList.toggle('in-session', inSession);
   document.body.dataset.screen = sess ? 'session' : UI.summary ? 'summary' : UI.rank ? 'rank' : UI.tab;
   $('#topbar').dataset.screen = document.body.dataset.screen;   // la barre sous le titre garde la couleur de SON écran
@@ -232,6 +232,10 @@ export function render(scrollTop = false, anim = null) {
   else if (scrollTop) window.scrollTo(0, 0);
   // v0.10.1 · en séance, une série validée : le focus va au bouton de la série suivante (ou au même exercice)
   if (sig) restoreFocus(sig, sess ? '[data-action="set-done"], [data-action="outcome"]' : null);
+  // v0.10.244 · nouvel écran : si le bouton touché a disparu, le focus va au titre (le lecteur d'écran annonce où l'on est)
+  if (scrWas && scrWas !== document.body.dataset.screen && (!document.activeElement || document.activeElement === document.body) && $('#sheet')?.hidden !== false) {
+    const h = (sess ? document.querySelector('#view .session-head h1') : $('#title')) as HTMLElement | null; if (h) { h.tabIndex = -1; try { h.focus?.({ preventScroll: true }); } catch (e) { /* ignoré */ } }
+  }
 }
 
 /** Les chiffres qui changent défilent de l'ancienne valeur à la nouvelle (data-from). */

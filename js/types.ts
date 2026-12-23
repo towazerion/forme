@@ -71,7 +71,7 @@ export interface UiState {
   openX?: any;
   otherBackup?: any;
   pTab?: any;
-  mt?: { q: string; alt: Record<string, number>; list: any[] } | null;   // repas écrit en une phrase (v0.10.223)
+  mt?: { q: string; alt: Record<string, number>; off?: string[]; list: any[] } | null;   // repas écrit en une phrase (v0.10.223)
   recap?: 'week' | 'month';   // bilan de Progrès › Activité (v0.9.58)
   pastCh?: any;
   pendingLink?: any;
@@ -173,6 +173,7 @@ export interface Settings {
   sound: boolean;
   voice: boolean;
   away?: any;   // v0.10.241 : dernier matériel choisi pour une séance faite ailleurs
+  kcalBy?: number;   // v0.10.245 : objectif de calories choisi d'après la balance (conseil de Nutrition)
   gymVoice?: boolean;   // v0.10.239 : la voix dit la série à venir à la fin du repos
   notif: boolean;
   theme: string;

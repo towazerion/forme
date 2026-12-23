@@ -117,7 +117,7 @@ export const foodNoted = (d, today = dk()) => kcalOf(d) >= kcalGoalOf(d) * (d ==
 /** Les 7 derniers jours. Un jour resté sous la moitié de l'objectif est sans doute incomplet : montré, pas compté. */
 export function weekAvg(today = dk()) {
   const days = Array.from({ length: 7 }, (_, i) => { const d = addDays(today, i - 6), kc = kcalOf(d), goal = kcalGoalOf(d); return { d, kc, goal, p: protOf(d), on: foodNoted(d, today) }; }), L = days.filter((x) => x.on), av = (f) => (L.length ? Math.round(L.reduce((n, x) => n + f(x), 0) / L.length) : 0);
-  return { days, n: L.length, kcal: av((x) => x.kc), aim: av((x) => x.goal), prot: av((x) => x.p) };
+  return { days, n: L.length, kcal: av((x) => x.kc), aim: av((x) => x.goal), prot: av((x) => x.p), unk: L.some((x) => mealsOf(x.d).some((m) => m.pu)) };
 }
 export function weekAvgHTML(today = dk()) {
   const W = weekAvg(today); if (W.n < 2) return '';
@@ -125,7 +125,7 @@ export function weekAvgHTML(today = dk()) {
   const big = W.days.filter((x) => x.on && x.kc > x.goal * 1.15).sort((a, b) => b.kc / b.goal - a.kc / a.goal)[0], fine = W.kcal <= W.aim * 1.05 && W.kcal >= W.aim * 0.9;
   const label = (x) => `${day(x.d, 'long')}${tr(' :')} ${x.kc ? `${nf(x.kc)} kcal ${tr('sur')} ${nf(x.goal)}` : tr('rien de noté')}${x.kc && !x.on ? ` (${tr('incomplet')})` : ''}`;
   return `<div class="wa"><div class="wa-bars">${W.days.map((x) => `<button data-action="food-day" data-d="${x.d}" class="${x.on ? '' : 'part'}" aria-label="${esc(label(x))}"><span class="wa-col"><i style="height:${((x.kc / max) * 100).toFixed(1)}%"></i><u style="bottom:${((x.goal / max) * 100).toFixed(1)}%"></u></span><small>${day(x.d)}</small></button>`).join('')}</div>
-    <p class="wa-txt"><b>${tr('{a} kcal par jour en moyenne', { a: nf(W.kcal) })}</b>, ${tr('pour {a} prévues', { a: nf(W.aim) })} · ${tr('{n} g de protéines', { n: nf(W.prot) })} <span class="muted">(${tr('{n} jours notés', { n: W.n })})</span></p>
+    <p class="wa-txt"><b>${tr('{a} kcal par jour en moyenne', { a: nf(W.kcal) })}</b>, ${tr('pour {a} prévues', { a: nf(W.aim) })} · ${tr('{n} g de protéines', { n: `${nf(W.prot)}${W.unk ? '+' : ''}` })} <span class="muted">(${tr('{n} jours notés', { n: W.n })})</span></p>
     ${big && fine ? `<p class="small muted wa-ok">${tr('{d} à {k} kcal, et ta semaine reste dans l\'objectif.', { d: day(big.d, 'long')[0].toUpperCase() + day(big.d, 'long').slice(1), k: nf(big.kc) })}</p>` : ''}</div>`;
 }
 

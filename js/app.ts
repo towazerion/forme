@@ -41,6 +41,7 @@ import './howto.ts';
 import './progress.ts';
 import './lifts.ts';   // v0.10.214 : objectifs de charge
 import './foodlog.ts';   // v0.10.237 : ajouts à la suite, codes retenus, repas types, moyenne de la semaine
+import './demogear.ts';   // v0.10.243 : matériel et muscle dans les démos
 import './other.ts';   // v0.10.242 : la feuille « Autre séance »
 import './away.ts';   // v0.10.241 : la même séance avec le matériel du jour
 import './pace.ts';   // v0.10.239 : temps restant, finir plus vite, séance réduite

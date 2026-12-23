@@ -256,10 +256,13 @@ export function openChoices(title, items) {
 }
 /* La feuille prend le focus à l'ouverture (clavier, lecteur d'écran) et le rend à la fermeture. */
 export let sheetFrom = null;
+let sheetSig: string | null = null;
 let sheetTimer = 0;
 /** v0.9.72 · fenêtre ouverte (feuille, célébration) : le reste de la page devient inerte (ni clic, ni Tab, ni lecteur d'écran) ;
     les annonces (toast) et la fenêtre elle-même restent actives. */
 export function setModal(on, keep = '#sheet') {
+  // v0.10.244 : porte du compte ou présentation encore là : l'app derrière reste hors d'atteinte (Tab et lecteur d'écran la lisaient d'abord)
+  if (!on) { const k = ['#gate:not(.closing)', '#onboard:not(.closing)'].find((x) => document.querySelector?.(x)); if (k) { on = true; keep = k; } }
   for (const el of Array.from<any>(document.body?.children || [])) {
     if (!el?.matches) continue;
     if (el.matches(keep)) { el.inert = false; continue; }   // v0.10.211 : rendu actif s'il avait été mis de côté par une autre fenêtre
@@ -287,7 +290,7 @@ export function showSheet() {
   if (!s.hidden) s.dataset.swap = String(Date.now());
   s.classList.remove('closing');
   s.classList.toggle?.('over', !!document.querySelector?.('#flow, #restbig'));   // v0.10.218 : par-dessus un lecteur plein écran (z-index 85), sinon la question s'ouvre dessous, invisible
-  if (s.hidden) { sheetFrom = document.activeElement; s.hidden = false; setModal(true); s.querySelector?.('.sheet-panel')?.focus?.({ preventScroll: true }); }
+  if (s.hidden) { sheetFrom = document.activeElement; sheetSig = focusSig(sheetFrom); s.hidden = false; setModal(true); s.querySelector?.('.sheet-panel')?.focus?.({ preventScroll: true }); }
   // v0.10.164 : feuille remplacée pendant sa fermeture (le bouton touché a disparu) : le focus revient dans la feuille au lieu de tomber sur la page
   else if (!s.contains?.(document.activeElement)) s.querySelector?.('.sheet-panel')?.focus?.({ preventScroll: true });
   globalThis.dispatchEvent?.(new Event('forme:sheet'));   // v0.9.89 : la garde du bouton Retour suit l'ouverture (main.ts)
@@ -299,7 +302,7 @@ export function closeSheet() {
   if (s.hidden) return;
   s.classList.add('closing');
   clearTimeout(sheetTimer);
-  const fromSig = sheetFrom ? focusSig(sheetFrom) : null;
+  const fromSig = sheetFrom ? focusSig(sheetFrom) || sheetSig : null;   // l'écran a pu être redessiné feuille ouverte : la description prise à l'ouverture
   sheetTimer = setTimeout(() => {
     s.hidden = true; s.classList.remove('closing', 'top'); if (document.getElementById?.('flow')?.isConnected === true) setModal(true, '#flow'); else if (document.getElementById?.('restbig')?.isConnected === true) setModal(true, '#restbig'); else if (!$('#celebrate')) setModal(false);   // v0.10.206 : le lecteur minuté s'ouvre depuis une feuille
     const p = s.querySelector?.('.sheet-panel'); if (p?.style) p.style.transform = '';
