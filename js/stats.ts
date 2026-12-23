@@ -1,9 +1,10 @@
+import { actCounts } from './rank.ts';
 import { ROUTINES } from './mobdata.ts';
 import { LOC, getLang, nf, pl, tr } from './i18n.ts';
 import { WHO_MIN } from './consts.ts';
 import { bestHeartWeek } from './cardio.ts';
 import { cloudCache } from './cloud.ts';
-import { timed, $, MUSCLES, S, U, UI, actsOf, addDays, catalogOf, daysBetween, dk, esc, fmtDate, foodStatus, fromKey, fromKg, groupOf, kcalGoalOf, kcalOf, mealsOf, muscleBadge, muscleColor, protOf, round1, toKg, weekStart, z2, round2 } from './core.ts';
+import { timed, $, MUSCLES, S, U, UI, actsOf, addDays, catalogOf, daysBetween, dk, esc, fmtDate, foodStatus, fromKey, fromKg, groupOf, kcalGoalOf, kcalOf, mealsOf, muscleBadge, muscleColor, protOf, round1, toKg, weekStart, z2, round2, BU, bwv, distT } from './core.ts';
 import { MEASURES } from './progress.ts';
 import { repsOf, shortGroup, streak } from './session.ts';
 import { social } from './social.ts';
@@ -157,17 +158,17 @@ export function csvExport() {
   const res = en ? { done: 'done', easy: 'easy', fail: 'missed', skip: 'skipped' } : { done: 'réussi', easy: 'facile', fail: 'raté', skip: 'passé' }, u = U();
   const K = en ? { cardio: 'cardio', set: 'set', weigh: 'weigh-in', meal: 'meal', sport: 'activity', day: 'day', meas: 'measurement', mob: 'mobility', water: 'water', note: 'note' } : { cardio: 'cardio', set: 'série', weigh: 'pesée', meal: 'repas', sport: 'sport', day: 'jour', meas: 'mensuration', mob: 'mobilité', water: 'eau', note: 'note' };
   // v0.10.9 : + repas, bilan calories du jour, sports en plus et mensurations (3 colonnes de plus : kcal, protéines, détail)
-  const rows: any[][] = [en ? ['type', 'date', 'workout', 'name', 'muscle', 'set', 'reps', 'load', 'unit', 'result', 'duration (min)', 'body weight (kg)', 'kcal', 'protein (g)', 'detail'] : ['type', 'date', 'séance', 'nom', 'muscle', 'série', 'reps', 'charge', 'unité', 'résultat', 'durée (min)', 'poids (kg)', 'kcal', 'protéines (g)', 'détail']];
+  const rows: any[][] = [en ? ['type', 'date', 'workout', 'name', 'muscle', 'set', 'reps', 'load', 'unit', 'result', 'duration (min)', `body weight (${BU()})`, 'kcal', 'protein (g)', 'detail'] : ['type', 'date', 'séance', 'nom', 'muscle', 'série', 'reps', 'charge', 'unité', 'résultat', 'durée (min)', 'poids (kg)', 'kcal', 'protéines (g)', 'détail']];
   for (const s of [...S.sessions].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))) {
     if (s.note) rows.push([K.note, s.date, T(s.name), '', '', '', '', '', '', '', '', '', '', '', String(s.note)]);
-    if (s.cardio) { rows.push([K.cardio, s.date, T(s.name), '', '', '', '', '', '', '', Math.round((s.duration || 0) / 60), '']); continue; }
+    if (s.cardio) { rows.push([K.cardio, s.date, T(s.name), '', '', '', '', '', '', '', Math.round((s.duration || 0) / 60), '', s.cardio.kcal ?? '', '', s.cardio.km ? distT(s.cardio.km) : '']); continue; }
     for (const r of s.results || []) {
       if (!r.outcome || r.outcome === 'skip') continue;
       const g = groupOf(r.name) || '', sets = r.log?.length ? r.log.map((l) => ({ reps: l.l != null ? Math.min(l.l, l.r) : l.reps, w: l.w ?? r.w })) : Array.from({ length: r.sets || 0 }, () => ({ reps: repsOf(r), w: r.w }));
       sets.forEach((x, i) => rows.push([K.set, s.date, T(s.name), T(r.name), T(g), i + 1, x.reps, x.w ?? '', x.w != null ? u : '', res[r.outcome] || r.outcome, '', '']));
     }
   }
-  for (const w of [...S.weights].sort((a, b) => (a.date < b.date ? -1 : 1))) rows.push([K.weigh, w.date, '', '', '', '', '', '', '', '', '', w.kg]);
+  for (const w of [...S.weights].sort((a, b) => (a.date < b.date ? -1 : 1))) rows.push([K.weigh, w.date, '', '', '', '', '', '', '', '', '', round1(bwv(w.kg))]);
   const ST = en ? { ok: 'reached', mid: 'almost', no: 'no' } : { ok: 'atteint', mid: 'presque', no: 'non' }, days = [...new Set([...Object.keys(S.meals || {}), ...Object.keys(S.food || {}), ...Object.keys(S.activities || {})])].sort();
   for (const d of days) {
     for (const m of mealsOf(d)) rows.push([K.meal, d, '', T(m.name), '', '', '', '', '', '', '', '', m.kcal, m.p, [T(m.slot), // v0.10.162 : la quantité mangée (300 g de riz), pas le poids d'une portion (200 g)
@@ -185,20 +186,25 @@ export function csvExport() {
 }
 
 /* ---------- Calendrier d'activité (style « contributions ») ---------- */
+/** v0.10.245 · Les badges de tonnage, dits en livres pour qui compte en livres (mêmes seuils). */
+const LB_T: Record<string, [string, string]> = { t10: ['22 000 lb', '22 000 lb soulevées au total'], t100: ['220 000 lb', '220 000 lb soulevées au total'], t500: ['1 100 000 lb', '1 100 000 lb soulevées au total'], big: ['', '11 000 lb soulevées en une séance'] };
+export const badgeName = (b) => tr((U() === 'lb' && LB_T[b.id]?.[0]) || b.name);
+export const badgeDesc = (b) => tr((U() === 'lb' && LB_T[b.id]?.[1]) || b.desc);
 export function activityGrid(weeks = 18) {
   const today = dk(), start = addDays(weekStart(today), -7 * (weeks - 1));
   const byDay = {}, idOf = {};
   for (const s of S.sessions) { byDay[s.date] = (byDay[s.date] || 0) + 1; idOf[s.date] = s.id; }
+  const actOf = (k) => actsOf(k).find(actCounts);   // v0.10.245 : une sortie ou un sport de 20 min se voit aussi
   const cols = [];
   for (let w = 0; w < weeks; w++) {
     const days = [];
     for (let d = 0; d < 7; d++) {
       const k = addDays(start, w * 7 + d);
-      const n = byDay[k] || 0;
-      const cls = `${k > today ? 'fut' : n ? (n > 1 ? 'l2' : 'l1') : ''}${k === today ? ' today' : ''}`;
-      const tip = `${fmtDate(k, { weekday: 'long', day: 'numeric', month: 'long' })}${n ? ` · ${tr(n > 1 ? '{n} séances' : '{n} séance', { n })}` : ''}`;
+      const n = byDay[k] || 0, ac = !n && k <= today ? actOf(k) : null;
+      const cls = `${k > today ? 'fut' : n ? (n > 1 ? 'l2' : 'l1') : ac ? 'l1' : ''}${k === today ? ' today' : ''}`;
+      const tip = `${fmtDate(k, { weekday: 'long', day: 'numeric', month: 'long' })}${n ? ` · ${tr(n > 1 ? '{n} séances' : '{n} séance', { n })}` : ac ? ` · ${esc(tr(ac.name))}` : ''}`;
       // un jour avec séance s'ouvre d'un geste sur son détail
-      days.push(n ? `<i role="button" tabindex="0" class="${cls}" data-action="session-open" data-id="${idOf[k]}" aria-label="${tip}"></i>` : `<i class="${cls}" title="${tip}"></i>`);
+      days.push(n ? `<i role="button" tabindex="0" class="${cls}" data-action="session-open" data-id="${idOf[k]}" aria-label="${tip}"></i>` : ac ? `<i role="button" tabindex="0" class="${cls}" data-action="act-see" data-day="${k}" data-id="${esc(ac.id)}" aria-label="${tip}"></i>` : `<i class="${cls}" title="${tip}"></i>`);
     }
     const first = addDays(start, w * 7);
     const label = (w === 0 || first.slice(8) <= '07') && w < weeks - 2 ? fmtDate(first, { month: 'short' }).replace('.', '') : '';
@@ -232,7 +238,7 @@ export function monthCard(seg = '') {
   const today = dk(), ms = monthStart(today);
   const prevStart = monthStart(addDays(ms, -1)), prevSame = addDays(prevStart, daysBetween(ms, today));
   const a = periodStats(ms, today), b = periodStats(prevStart, [prevSame, addDays(ms, -1)].sort()[0]);
-  const delta = (x, y) => { if (!y) return ''; const p = Math.round(((x - y) / y) * 100); return p === 0 ? '<span class="muted">=</span>' : `<span class="${p > 0 ? 'up' : 'muted'}">${p > 0 ? '▲' : '▼'} ${Math.abs(p)} %</span>`; };
+  const delta = (x, y) => { if (!y) return ''; const p = Math.round(((x - y) / y) * 100); return p === 0 ? '<span class="muted">=</span>' : `<span class="${p > 0 ? 'up' : 'muted'}">${p > 0 ? '▲' : '▼'} ${Math.abs(p)}${tr(' %')}</span>`; };
   const name = fromKey(today).toLocaleDateString(LOC(), { month: 'long' });
   const total = S.sessions.length, allVol = S.sessions.reduce((t, s) => t + sessionVolume(s), 0);
   return `<div class="card">
@@ -297,7 +303,7 @@ export function badgesCard() {
   const next = BADGES.filter((b) => !isDone(b)).map((b) => ({ b, p: Math.min(1, val.get(b.id) / b.goal) })).sort((x, y) => y.p - x.p)[0];
   return `<div class="card">
     <div class="row between" style="margin-bottom:12px"><h2>${tr('Badges')}</h2><span class="pill">${done.length} / ${BADGES.length}</span></div>
-    <div class="badges">${BADGES.map((b) => `<div class="badge ${isDone(b) ? 'on' : ''}" title="${esc(tr(b.desc))}"><span class="badge-ic">${ic(b.ic)}</span><span class="badge-name">${esc(tr(b.name))}</span></div>`).join('')}</div>
-    ${next ? `<div class="badge-next"><span class="small"><b>${tr('Prochain : {x}', { x: esc(tr(next.b.name)) })}</b> · ${esc(tr(next.b.desc))}</span><span class="bar"><i style="width:${Math.round(next.p * 100)}%"></i></span></div>` : ''}
+    <div class="badges">${BADGES.map((b) => `<div class="badge ${isDone(b) ? 'on' : ''}" title="${esc(badgeDesc(b))}"><span class="badge-ic">${ic(b.ic)}</span><span class="badge-name">${esc(badgeName(b))}</span></div>`).join('')}</div>
+    ${next ? `<div class="badge-next"><span class="small"><b>${tr('Prochain : {x}', { x: esc(badgeName(next.b)) })}</b> · ${esc(badgeDesc(next.b))}</span><span class="bar"><i style="width:${Math.round(next.p * 100)}%"></i></span></div>` : ''}
   </div>`;
 }

@@ -120,7 +120,7 @@ export function timerBlocks({ w, r, n, m }: { w: number; r: number; n: number; m
   const out: FlowBlock[] = [{ l: tr('Prépare-toi'), s: 10, k: 'rest', say: tr('Prépare-toi') }];
   for (let i = 1; i <= n; i++) {
     const l = m === 'emom' ? tr('Minute {n}', { n: i }) : m === 'amrap' ? tr('Le plus de tours possible') : n > 1 ? tr('Effort {n}', { n: i }) : tr('Effort');
-    out.push({ l, s: w, k: 'work', sub: easy ? 'à ton rythme' : 'à fond, mais propre', say: m === 'emom' ? l : tr('C\'est parti') });
+    out.push({ l, s: w, k: 'work', sub: m === 'emom' ? 'ta série, puis souffle' : m === 'amrap' ? 'régulier, sans te presser' : easy ? 'à ton rythme' : 'à fond, mais propre', say: m === 'emom' ? l : tr('C\'est parti') });
     if (r && i < n) out.push({ l: tr('Récupère'), s: r, k: 'rest', sub: 'souffle', say: tr('Récupère') });
   }
   return out;

@@ -25,7 +25,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.244';
+export const APP_VERSION = '0.10.245';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -1121,7 +1121,7 @@ export const PLATES_LB = [55, 45, 35, 25, 10, 5, 2.5];
 export const BAR_CHOICES = { kg: [20, 15, 10], lb: [45, 35, 25] };
 /** Mes disques (v0.9.43) : ceux que j'ai vraiment, et le poids de ma barre. Par défaut : tout, barre standard. */
 export const gear = () => S.settings.gear?.[U()] || {};
-export const platesList = () => (gear().plates?.length ? [...gear().plates].sort((a, b) => b - a) : U() === 'lb' ? PLATES_LB : PLATES);
+export const platesList = () => (gear().plates?.length ? [...gear().plates].sort((a, b) => b - a) : U() === 'lb' ? PLATES_LB.filter((p) => p < 55) : PLATES);   // v0.10.245 : le 55 lb est rare, il se coche si la salle en a
 export const barW = (type) => (type === 'bar' ? gear().bar ?? (U() === 'lb' ? 45 : 20) : type === 'ez' ? (U() === 'lb' ? 25 : 10) : 0);
 /** Couleur du disque : la même échelle en livres (45 lb ≈ 20 kg…). */
 const discCls = (p) => (U() === 'lb' ? ({ 55: 'd25', 45: 'd20', 35: 'd15', 25: 'd10', 10: 'd5', 5: 'd2_5', 2.5: 'd1_25' }[p] || 'd5') : `d${String(p).replace('.', '_')}`);

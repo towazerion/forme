@@ -1,7 +1,7 @@
 import { pl, tr } from './i18n.ts';
 import { $, CUSTOM_EQUIP, dec, U, UI, bwN, BU, esc, newExercise, norm, num, openExPicker, round2, uid } from './core.ts';
 import { obProfile, obRead, renderOnboard } from './main.ts';
-import { applySwaps, buildProgram, minHealthyKg, similarTo, tplMinutes, weightGoalFor } from './plan.ts';
+import { applySwaps, buildProgram, minHealthyKg, similarTo, tplMinutes, weightGoalFor, keepStages } from './plan.ts';
 import { buzz, closeSheet, ic, openChoices, toast } from './ui.ts';
 
 /* Forme · obplan.ts : dans la présentation, tout ce qui touche au programme lui-même (v0.10.201) :
@@ -52,7 +52,7 @@ export function setsTxt(x) {
 export function obTemplates(d) {
   if (d.own) return mineTemplates(d);
   const p = obProfile(d);
-  return applySwaps(buildProgram(p), d.swaps, p).filter((t) => t.rotation);
+  return keepStages(applySwaps(buildProgram(p), d.swaps, p).filter((t) => t.rotation));   // v0.10.245 : l'aperçu montre le palier qui sera gardé
 }
 export function obExRows(t, d) {
   return `<div class="ob-exs">${t.exercises.map((x) => `<div class="ob-ex"><span class="grow"><b>${esc(tr(x.name))}</b><small>${setsTxt(x)}${x.w ? ` · ${x.w < 0 ? tr('aide') + ' ' : x.bw ? '+' : ''}${dec(round2(Math.abs(x.w)))} ${U()}` : ''}</small></span>${d.own ? ''

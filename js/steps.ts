@@ -24,7 +24,7 @@ const pvTxt = (pv, w) => (pv.length ? `${pv.map((v) => (v === w ? `<b>${kg(v)}</
 function stepsHTML() {
   const d = UI.stepFor!, L = U() === 'lb' ? [5, 10, 15, 20] : [2.5, 5, 7, 10], was = stepsOf(d.name), i = (S.active?.items || []).findIndex((x) => norm(x.name) === norm(d.name) && !x.outcome);
   const all = d.s && !L.includes(d.s) ? [...L, d.s].sort((a, b) => a - b) : L;
-  return `<p class="small muted center" style="margin:2px 0 14px"><b>${esc(tr(d.name))}</b><br>${tr('Beaucoup de machines montent de 5 en 5 ou de 7 en 7. Dis-le une fois : l\'app ne proposera que des charges qui existent.')}</p>
+  return `<p class="small muted center" style="margin:2px 0 14px"><b>${esc(tr(d.name))}</b><br>${tr(U() === 'lb' ? 'Beaucoup de machines montent de 10 en 10 ou de 15 en 15. Dis-le une fois : l\'app ne proposera que des charges qui existent.' : 'Beaucoup de machines montent de 5 en 5 ou de 7 en 7. Dis-le une fois : l\'app ne proposera que des charges qui existent.')}</p>
     ${d.list ? `<label class="field"><span>${tr('Recopie les crans ({u})', { u: U() })}</span><input id="steps-l" type="text" inputmode="text" autocomplete="off" maxlength="240" placeholder="${tr('Ex. 10 25 35 50')}" value="${esc((d.l || []).map((v) => kg(v)).join('  '))}"></label>`
       : `<div class="section-label">${tr('Écart entre deux crans')}</div><div class="chips">${all.map((s) => `<button class="chip ${d.s === s ? 'on' : ''}" aria-pressed="${d.s === s}" data-action="steps-set" data-s="${s}">${kg(s)} ${U()}</button>`).join('')}</div>
     ${d.s ? `<label class="field" style="margin-top:14px"><span>${tr('Premier cran ({u})', { u: U() })}</span><input id="steps-o" type="text" inputmode="decimal" autocomplete="off" maxlength="6" value="${kg(d.o || d.s)}"></label>` : ''}`}

@@ -25,11 +25,12 @@ export function setsShort(r) {
   s.forEach((x, i) => { const end = s[i + 1]?.w !== x.w; out.push(`${x.reps}${end ? ` ${tr('à')} ${bw ? loadTxt(x.w, true) || tr('poids du corps') : `${kg(x.w || 0)}${i === s.length - 1 ? ` ${U()}` : ''}`}` : ''}`); });
   return out.join(' · ');
 }
+/** La même chose avec la charge : « 10 · 8 · 6 à 40 kg », « 3 × 12 reps ». */
+export function setsLine(r) { const w = loadTxt(r.w, !!catalogOf(r.name)?.bw); return `${setsShort(r)}${mixed(r) ? '' : w ? ` ${tr('à')} ${w}` : ` ${unit(r.name)}`}`; }
 /** « Dernière fois : 10 · 8 · 6 à 40 kg · 14 déc. » */
 export function lastLine(name) {
   const r = lastResult(name); if (!r) return '';
-  const w = loadTxt(r.w, !!catalogOf(name)?.bw);
-  return `${tr('Dernière fois')}${tr(' :')} ${setsShort(r)}${mixed(r) ? '' : w ? ` ${tr('à')} ${w}` : ` ${unit(name)}`} · ${fmtDate(r.date, { day: 'numeric', month: 'short' })}`;
+  return `${tr('Dernière fois')}${tr(' :')} ${setsLine({ ...r, name })} · ${fmtDate(r.date, { day: 'numeric', month: 'short' })}`;
 }
 /** Pourquoi cette charge aujourd'hui ? Seulement si elle vient bien de la dernière séance : ni changée à la main, ni allégée, ni d'un cycle. */
 export function whyLine(it) {
@@ -37,7 +38,7 @@ export function whyLine(it) {
   const x = tplById(a.tplId)?.exercises?.find((e) => norm(e.name) === norm(it.name)); if (!x || x.w !== it.w || x.reps !== it.reps) return null;
   // le programme vaut exactement ce que l'app avait calculé à la dernière séance ; sinon il a été réglé à la main, refait, ou vient d'une autre séance (lourd et léger)
   if (!Array.isArray(r.nx) || (r.nx[0] ?? null) !== (x.w ?? null) || r.nx[1] !== x.reps || (r.outcome === 'fail') !== ['deload', 'retry', 'gentle'].includes(r.next) && r.next !== 'calib') return null;
-  const s = timed(it.name), dw = (it.w || 0) - (r.w || 0), dr = it.reps - r.reps, bw = !!it.bw;
+  const s = timed(it.name), dw = (it.w || 0) - (r.w || 0), dr = it.reps - (r.outcome === 'easy' ? r.actual ?? r.reps : r.reps), bw = !!it.bw;
   if (r.next === 'weight' && dw > 0) return { up: true, t: tr(it.w <= 0 ? 'Tout est passé : moins d\'aide aujourd\'hui' : s ? 'Tout est passé : +{d}' : 'Tout est passé : +{d}, on repart à {n} reps', { d: `${kg(round1(dw * 100) / 100)} ${U()}`, n: it.reps }) };
   if ((r.next === 'reps' || r.next === 'range') && !dw && dr > 0) return { up: true, t: s ? tr('Réussi : {n} s de plus aujourd\'hui', { n: dr }) : tr(pl(dr) ? 'Réussi : {n} reps de plus par série aujourd\'hui' : 'Réussi : une rep de plus par série aujourd\'hui', { n: dr }) };
   if (r.next === 'deload' && (dw < 0 || (!dw && dr < 0))) return { t: tr(dw < 0 && !bw ? 'Raté deux fois : on allège pour mieux repartir' : 'Raté deux fois : un peu moins aujourd\'hui pour mieux repartir') };

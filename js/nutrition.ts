@@ -288,7 +288,7 @@ export function typePortionGrams(v) {
    Un sport, une durée, une intensité : l'app estime la dépense (ou on tape le chiffre de sa montre).
    Elle s'ajoute à l'objectif de calories du jour affiché. */
 export const fmtActMin = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${z2(m % 60)}` : ''}`);
-export const actKcal = (A) => (A.own != null ? Math.max(0, Math.round(A.own)) : sportKcal(A.sport, A.min, A.int));
+export const actKcal = (A) => (A.own != null ? Math.max(0, Math.round(A.own)) : A.est?.sport === A.sport ? Math.round((A.est.kcal * (A.min || 0) / A.est.min) * ((INTENSITY[A.int]?.f || 1) / (INTENSITY[A.est.int]?.f || 1))) : sportKcal(A.sport, A.min, A.int));
 export function activityHTML() {
   const A = UI.act, kc = actKcal(A), own = A.own != null;
   const hasCardio = S.templates.some((t) => t.cardio && t.rotation);
@@ -322,12 +322,14 @@ export function actCountNote(A) {
     : taken ? tr('Ton activité de la semaine est déjà comptée comme séance : celle-ci ajoute des calories et des points de sport.')
     : tr(actAllCount() ? 'Compte comme une séance de ta semaine.' : 'Compte comme une séance de ta semaine (une activité par semaine, la muscu reste le cœur du programme).')}</span></p>`;
 }
-export function openActivity(a = null, home = false) {
+export function openActivity(a = null, home = false, day = fday()) {
   const last = [...Object.keys(S.activities || {})].sort().reverse().map((d) => actsOf(d).at(-1)).find(Boolean);
-  UI.act = a ? { id: a.id, sport: a.sport, min: a.min, int: a.int || 'mid', own: a.own ? a.kcal : null }
+  // v0.10.245 : sortie, circuit ou défi : les calories sont une estimation de l'app, elles suivent la durée (avant : prises pour le chiffre d'une montre)
+  const est = !!a && (a.out || a.circ) && a.min > 0 && a.kcal > 0 && !a.watch;
+  UI.act = a ? { id: a.id, sport: a.sport, min: a.min, int: a.int || 'mid', own: a.own && !est ? a.kcal : null, ...(est ? { est: { sport: a.sport, min: a.min, kcal: a.kcal, int: a.int || 'mid' } } : {}) }
     : { sport: home ? (last?.sport && last.sport !== 'work' ? last.sport : 'walk') : last?.sport || 'run', min: home ? Math.max(30, last?.min || 30) : last?.min || 45, int: 'mid', own: null };   // reprend le dernier sport noté
   if (home) UI.act.home = true;
-  UI.act.day = fday();   // v0.10.146 : enregistrée sur le jour affiché, même après minuit
+  UI.act.day = day;   // v0.10.146 : enregistrée sur le jour affiché, même après minuit
   $('#sheet-title').textContent = tr(a ? 'Modifier l\'activité' : home ? 'Une autre activité' : 'Activité en plus');
   $('#sheet-body').innerHTML = activityHTML();
   showSheet();
@@ -341,7 +343,7 @@ export function saveActivity() {
   S.activities = S.activities || {};
   const day = (S.activities[k] = actsOf(k).slice());
   const old = day.find((x) => x.id === A.id);
-  const rec = { id: A.id || uid(), sport: A.sport, name: SPORT[A.sport]?.name || 'Sport', min: A.min, int: A.int, kcal: kc, at: old?.at || (k === dk() ? Date.now() : undefined), ...(A.own != null ? { own: true } : {}), ...(old?.circ && old.sport === A.sport ? { name: old.name, circ: old.circ } : {}), ...(old?.out && old.sport === A.sport ? { out: true, ...(old.km ? { km: old.km } : {}) } : {}) };   // v0.10.213 : un circuit guidé garde son nom
+  const rec = { id: A.id || uid(), sport: A.sport, name: SPORT[A.sport]?.name || 'Sport', min: A.min, int: A.int, kcal: kc, at: old?.at || (k === dk() ? Date.now() : undefined), ...(A.own != null ? { own: true, ...(old?.out || old?.circ ? { watch: true } : {}) } : A.est?.sport === A.sport ? { own: true } : {}), ...(old?.circ && old.sport === A.sport ? { name: old.name, circ: old.circ } : {}), ...(old?.out && old.sport === A.sport ? { out: true, ...(old.km ? { km: old.km } : {}) } : {}) };   // v0.10.213 : un circuit guidé garde son nom
   const before = streak();
   const i = day.findIndex((x) => x.id === rec.id);
   if (i >= 0) day[i] = rec; else day.push(rec);

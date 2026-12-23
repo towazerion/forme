@@ -9,7 +9,7 @@ import type { FlowBlock } from './flow.ts';
 import { mamaFlag, mamaNote, pregInfo, postRest, postEarly } from './mama.ts';
 import { fmtSec } from './cardio.ts';
 import { cueOf, profileOf } from './plan.ts';
-import { weekLog } from './rank.ts';
+import { weekLog, ACT_MIN } from './rank.ts';
 import { render } from './render.ts';
 import { streak, streakAfter } from './session.ts';
 import { checkChallenges } from './social.ts';
@@ -34,7 +34,7 @@ export const CIRCUITS: Circuit[] = [
   { id: 'glutes', name: 'Fessiers', sub: 'sans matériel', w: 40, r: 20, n: 2, br: 45, met: 3.8, x: ['Glute bridge', 'Fentes arrière avec appui', 'Extension de hanche à quatre pattes', 'Coquillage', 'Pont fessier une jambe > Good morning poids du corps', 'Abduction à quatre pattes'] },
   { id: 'upper', name: 'Haut du corps', sub: 'pompes, bras et épaules', w: 40, r: 20, n: 3, br: 60, met: 4.5, x: ['Pompes > Pompes sur les genoux', 'Planche toucher d\'épaules > Planche sur les genoux (secondes)', 'Pompes prise serrée > Pompes contre un mur', 'Y-T-W allongé au sol', 'Dips sur banc > Pompes surélevées (mains sur un support)'] },
   { id: 'legs', name: 'Jambes', sub: 'cuisses, fesses et mollets', w: 40, r: 20, n: 3, br: 60, met: 5, x: ['Squat poids du corps > Squat sur chaise (assis-debout)', 'Fentes arrière avec appui', 'Chaise contre un mur (secondes)', 'Fentes latérales (poids du corps)', 'Mollets debout (poids du corps)'] },
-  { id: 'full', name: 'Corps entier', sub: 'une vraie séance, sans matériel', w: 40, r: 20, n: 3, br: 60, met: 5, x: ['Squat poids du corps > Squat sur chaise (assis-debout)', 'Pompes > Pompes sur les genoux', 'Fentes arrière avec appui', 'Grimpeur (mountain climber) > Bird dog', 'Glute bridge', 'Planche (secondes) > Planche sur les genoux (secondes)'] },
+  { id: 'full', name: 'Corps entier', sub: 'une vraie séance, sans matériel', w: 40, r: 20, n: 3, br: 90, met: 5, x: ['Squat poids du corps > Squat sur chaise (assis-debout)', 'Pompes > Pompes sur les genoux', 'Fentes arrière avec appui', 'Grimpeur (mountain climber) > Bird dog', 'Glute bridge', 'Planche (secondes) > Planche sur les genoux (secondes)'] },
   { id: 'db', name: 'Haltères', sub: 'corps entier, charges légères', w: 40, r: 25, n: 3, br: 60, met: 5, kit: 'd', x: ['Goblet squat', 'Rowing haltères buste penché', 'Développé militaire haltères', 'Soulevé de terre roumain haltères', 'Fentes arrière haltères > Squat haltères', 'Curl marteau'] },
   { id: 'kb', name: 'Kettlebell', sub: 'force et souffle', hard: true, w: 30, r: 30, n: 3, br: 60, met: 6, kit: 'c', x: ['Soulevé de terre kettlebell', 'Goblet squat kettlebell', 'Rowing kettlebell un bras', 'Swing kettlebell > Soulevé de terre kettlebell', 'Développé kettlebell un bras'] },
   // v0.10.219
@@ -130,7 +130,9 @@ export function startCircuit(id: string, soft: boolean) {
     const before = streak(), r = logCircuit(C, sec, soft);
     if (!inSess()) render();
     afterActivity(before.n);
-    return tr('{m} min · {k} kcal, ajoutées à ta journée', { m: r.min, k: r.kcal });
+    // v0.10.245 : dire pourquoi un circuit court ne coche pas la semaine
+    const k = dk(), short = r.min < ACT_MIN && !S.sessions.some((s) => s.date === k);
+    return `${tr('{m} min · {k} kcal, ajoutées à ta journée', { m: r.min, k: r.kcal })}${short ? `<br><small>${tr('À partir de {n} min, une activité compte aussi comme séance.', { n: ACT_MIN })}</small>` : ''}`;
   } });
 }
 export const ACTIONS_CIRC: Record<string, (el: any) => any> = {

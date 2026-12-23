@@ -1,8 +1,9 @@
 /* v0.10.242 · « Autre séance » : le programme d'abord, puis tout ce qu'on peut faire d'autre, en tuiles.
    Avant : quatorze lignes à faire défiler, « Modifier mon programme » tout en bas. */
+import { dayPlan } from './day.ts';
 import { $, S, UI, esc, nextTemplate } from './core.ts';
 import { pl, tr } from './i18n.ts';
-import { CARDIO, stageLabel, tplDuration, tplReady, trackOf } from './cardio.ts';
+import { CARDIO, stageLabel, tplDuration, tplReady, trackOf, cdToday } from './cardio.ts';
 import { groupsTxt, recovery, tplFatigue } from './session.ts';
 import { ic, showSheet } from './ui.ts';
 
@@ -18,10 +19,15 @@ export const OTHERS: [string, string, string, string][] = [
 ];
 export function openOther() {
   // la séance qui ménage le mieux les muscles encore fatigués est conseillée
-  const rec = recovery(), list = S.templates.filter(tplReady).map((t) => ({ t, f: tplFatigue(t, rec) })), nx = nextTemplate()?.id;
-  const best = [...list].sort((a, b) => a.f.score - b.f.score)[0];
-  const row = ({ t, f }) => `<button class="block choice menu-item" data-action="start" data-tpl="${esc(t.id)}"><b>${t.emergency ? ic('zap', 'zap') : t.cardio ? ic(CARDIO[trackOf(t.cardio.track).act].icon, 'cd-ic-in') : ''}${esc(tr(t.name))}${t === best.t && list.length > 1 ? ` <span class="pill green">${tr('conseillée')}</span>` : t.id === nx ? ` <span class="pill">${tr('prévue')}</span>` : ''}</b>
-    <span class="small ${f.busy.length ? 'rec-warn' : 'rec-ok'}">${t.cardio ? `${tr('cardio')} · ${stageLabel(t.cardio)} · ${tplDuration(t)} min${f.busy.length ? ` · ${tr('jambes fatiguées')}` : ''}` : `${tr(pl(t.exercises.length) ? '{n} exercices' : '{n} exercice', { n: t.exercises.length })} · ${f.busy.length ? tr('{x} en récup', { x: groupsTxt(f.busy) }) : tr('muscles reposés')}`}</span></button>`;
+  const rec = recovery(), nx = nextTemplate()?.id, seen = new Set<string>();
+  // v0.10.245 : trois courses au même palier ne font qu'une ligne (celle qui est prévue d'abord)
+  const list = [...S.templates.filter(tplReady)].sort((a, b) => +(b.id === nx) - +(a.id === nx)).filter((t) => { if (!t.cardio) return true; const k = `${t.cardio.track}/${t.cardio.stage}/${t.name}`; return !seen.has(k) && !!seen.add(k); })
+    .sort((a, b) => S.templates.indexOf(a) - S.templates.indexOf(b)).map((t) => ({ t, f: tplFatigue(t, rec) }));
+  // v0.10.245 : une seule consigne. La séance prévue reste la bonne si ses muscles sont reposés ; un jour de repos, rien n'est conseillé
+  const off = ['rest', 'done'].includes(dayPlan()?.k || ''), plan = list.find(({ t }) => t.id === nx);
+  const best = off ? null : plan && !plan.f.busy.length ? plan : [...list].sort((a, b) => a.f.score - b.f.score)[0];
+  const row = ({ t, f }) => `<button class="block choice menu-item" data-action="start" data-tpl="${esc(t.id)}"><b>${t.emergency ? ic('zap', 'zap') : t.cardio ? ic(CARDIO[trackOf(t.cardio.track).act].icon, 'cd-ic-in') : ''}${esc(tr(t.name))}${t === best?.t && list.length > 1 ? ` <span class="pill green">${tr('conseillée')}</span>` : t.id === nx ? ` <span class="pill">${tr('prévue')}</span>` : ''}</b>
+    <span class="small ${f.busy.length ? 'rec-warn' : 'rec-ok'}">${t.cardio ? `${tr('cardio')} · ${stageLabel(cdToday(t.cardio))} · ${tplDuration({ cardio: cdToday(t.cardio) })} min${f.busy.length ? ` · ${tr('jambes fatiguées')}` : ''}` : `${tr(pl(t.exercises.length) ? '{n} exercices' : '{n} exercice', { n: t.exercises.length })} · ${f.busy.length ? tr('{x} en récup', { x: groupsTxt(f.busy) }) : tr('muscles reposés')}`}</span></button>`;
   UI.away = null;
   $('#sheet-title').textContent = tr('Quelle séance ?');
   $('#sheet-body').innerHTML = `${list.map(row).join('')}

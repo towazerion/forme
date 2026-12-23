@@ -42,6 +42,7 @@ export const profileOf = () => {
   if (!EQUIPS[o.equip]) o.equip = 'gym';
   if (!LEVELS[o.level]) o.level = 'new';
   if (!DAILY[o.daily]) o.daily = 'sit';
+  if (o.renfoN !== 1 && o.renfoN !== 2) delete o.renfoN;
   for (const k of ['days', 'minutes', 'age', 'height', 'cardioLv', 'cardioDays']) if (o[k] != null) o[k] = Number.isFinite(+o[k]) && typeof o[k] !== 'object' ? +o[k] : def[k] ?? null;
   return o;
 };
@@ -581,7 +582,7 @@ export function applyPlan(p, weight, goalKg, months, { keepProgram = false, swap
   // v0.10.138 : p.age est déjà vieilli (profileOf) ; s'il n'a pas changé, on garde l'âge donné ET sa date, sinon l'âge comptait deux fois
   const ref = prev.ageAt || prev.builtAt, same = !!ref && p.age === ageNow(prev);
   S.settings.profile = { goal: p.goal, sex: p.sex, age: same ? prev.age : p.age, ageAt: same ? ref : k, height: p.height, level: p.level, equip: p.equip, ...((p.place || prev.place) ? { place: p.place || prev.place } : {}), ...(p.bands != null ? { bands: !!p.bands } : {}), ...(p.bench != null ? { bench: !!p.bench } : {}), ...(p.kb ? { kb: true } : {}), ...(p.pbar ? { pbar: true } : {}), ...(mine ? { own: true } : {}), /* v0.10.201 : banc à part ; own = programme recopié par la personne */ ...(p.bulk != null ? { bulk: !!p.bulk } : prev.bulk != null ? { bulk: prev.bulk } : {}), /* v0.10.115 : « prendre du poids quand même » gardé */ days: p.days, minutes: p.minutes, daily: p.daily || 'sit',
-    cardio: p.cardio || 'none', cardioAct: p.cardioAct || 'walk', cardioLv: p.cardioLv ?? 0, cardioDays: p.cardioDays || 1, builtAt: k,
+    cardio: p.cardio || 'none', cardioAct: p.cardioAct || 'walk', cardioLv: p.cardioLv ?? 0, cardioDays: p.cardioDays || 1, ...(p.renfoN ? { renfoN: p.renfoN } : {}), builtAt: k,
     // date du dernier changement de niveau (le passage automatique attend 8 semaines après)
     levelSince: S.settings.profile?.level && S.settings.profile.level !== p.level ? k : S.settings.profile?.levelSince };
   S.settings.goal = p.goal;
@@ -618,9 +619,7 @@ export function applyPlan(p, weight, goalKg, months, { keepProgram = false, swap
       const w = reps === o.reps ? o.w : Math.max(inc, roundTo((o.w * (1 + Math.min(12, o.reps) / 30)) / (1 + Math.min(12, reps) / 30), inc));
       return { ...x, w, reps, fails: 0, ...(reps === o.reps ? pre : {}) };
     });
-    // parcours cardio déjà commencés : on garde le palier atteint (s'il est plus loin)
-    const was = new Map<any, any>(S.templates.filter((t) => t.cardio).map((t) => [t.cardio.track, t.cardio]));
-    for (const t of next) if (t.cardio && was.has(t.cardio.track)) { const o = was.get(t.cardio.track); if (o.stage > t.cardio.stage) Object.assign(t.cardio, { stage: Math.min(o.stage, t.cardio.top ?? o.stage), ok: o.ok || 0, bad: o.bad || 0 }); }
+    keepStages(next);
     S.templates = next;
     alignLoads();   // v0.10.238 : charges recalculées, sur les crans
   }
@@ -702,9 +701,18 @@ export function altFor(g, pattern, allow, taken) {
   const fit = all.filter((a) => lvOf(a) <= cap && !(gentle && JOINT.has(a[0])));
   return (fit.length ? fit : all).sort((a, b) => +(b[6] === pattern) - +(a[6] === pattern) || lvOf(a) - lvOf(b))[0]?.[0];
 }
+/** Parcours cardio déjà commencés : on garde le palier atteint (s'il est plus loin). Sert aussi à l'aperçu de « Refaire mon programme ». */
+export function keepStages(next) {
+  const was = new Map<any, any>(S.templates.filter((t) => t.cardio).map((t) => [t.cardio.track, t.cardio]));
+  for (const t of next) if (t.cardio && was.has(t.cardio.track)) { const o = was.get(t.cardio.track); if (o.stage > t.cardio.stage) Object.assign(t.cardio, { stage: Math.min(o.stage, t.cardio.top ?? o.stage), ok: o.ok || 0, bad: o.bad || 0 }); }
+  return next;
+}
+/** Le programme de ce profil, en une ligne : sert à savoir si un nouveau matériel y changerait quelque chose. */
+const progSig = (p) => buildProgram(p).map((t) => (t.exercises || []).map((x) => x.name).join('|')).join('#');
 export function setEquip(next, dry = false) {
   const pr = S.settings.profile || (S.settings.profile = {} as any), before = equipSet(profileOf(), true);
-  const allow = equipSet({ ...profileOf(), ...next }, true), more = [...allow].some((c) => !before.includes(c));
+  // v0.10.245 : « Refaire mon programme s'en servira » n'est dit que si c'est vrai (une barre de traction ne change rien pour un débutant)
+  const allow = equipSet({ ...profileOf(), ...next }, true), more = [...allow].some((c) => !before.includes(c)) && progSig(profileOf()) !== progSig({ ...profileOf(), ...next });
   // les remplacements d'abord (dry : on compte seulement, pour demander avant de toucher au programme)
   const swaps = [], stuck = new Set<string>();   // v0.10.135 : stuck = exercices sans équivalent avec ce matériel (gardés, signalés)
   for (const t of S.templates) {

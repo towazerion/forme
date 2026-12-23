@@ -86,7 +86,9 @@ function draw() {
   }
   const b = o.blocks[FL.i], paused = !!FL.pause, tot = flowSec(o.blocks), work = o.blocks.filter((x) => x.k !== 'rest');
   const n = o.blocks.slice(0, FL.i + 1).filter((x) => x.k !== 'rest').length + (b.k === 'rest' ? 1 : 0);
-  const nx = o.blocks.slice(FL.i + 1).find((x) => x.k !== 'rest' && (x.l !== b.l || (b.k !== 'rest' && x.side !== b.side))), left = Math.ceil(b.s - into());
+  const rest = o.blocks.slice(FL.i + 1).filter((x) => x.k !== 'rest');
+  // v0.10.245 : un défi répète le même nom : « Dernier bloc ! » s'affichait dès la première série
+  const nx = rest.find((x) => x.l !== b.l || (b.k !== 'rest' && x.side !== b.side)) || (rest.length > (b.k === 'rest' ? 1 : 0) ? rest[0] : null), left = Math.ceil(b.s - into());
   const same = el.dataset.i !== undefined && document.activeElement?.closest?.('#flow') ? (document.activeElement as any).dataset?.action : null;
   el.className = `flow ${CLS[b.k]} ${paused ? 'paused' : ''}`;
   el.dataset.i = String(FL.i);
@@ -102,7 +104,7 @@ function draw() {
       </div>
     </div>
     <div class="flow-foot">
-      <div class="cd-next">${nx ? `${tr('Ensuite :')} <b>${nx.side && nx.l === b.l ? esc(nx.side) : `${esc(nx.l)}${nx.side ? ` (${esc(nx.side.toLowerCase())})` : ''}`}</b> · ${nx.reps ? `× ${nx.reps}` : fmtSec(nx.s)}` : (o.stopTxt ? '' : `<b>${tr('Dernier bloc !')}</b>`)}</div>
+      <div class="cd-next">${nx ? `${tr('Ensuite :')} <b>${nx.side && nx.l === b.l ? esc(nx.side) : `${esc(nx.l)}${nx.side ? ` (${esc(nx.side.toLowerCase())})` : ''}`}</b> · ${nx.reps ? `× ${nx.reps}` : fmtSec(nx.s)}` : (o.stopTxt || work.length < 2 ? '' : `<b>${tr('Dernier bloc !')}</b>`)}</div>
       ${o.blocks.length > 1 ? `<div class="cd-line" aria-hidden="true">${o.blocks.map((x) => `<i class="${CLS[x.k]}" style="flex-grow:${x.s}"></i>`).join('')}<b class="cd-mark" id="fl-mark" style="left:${(((flowSec(o.blocks.slice(0, FL.i)) + into()) / tot) * 100).toFixed(2)}%"></b></div>` : ''}
       <div class="flow-ctrl ${o.stopTxt && b.k !== 'rest' ? 'two' : ''}">
         ${o.stopTxt && b.k !== 'rest' ? '' : `<button class="icon" data-action="flow-prev" aria-label="${tr('Bloc précédent')}">${ic('chevL')}</button>`}

@@ -9,7 +9,7 @@ import { bestNow, repsNow, setTxt } from './live.ts';
 import { LANGS, getLang, loadEN, nf, own, pl, tr } from './i18n.ts';
 import { AFTER, TABS, TAB_ORDER } from './consts.ts';
 import { ACTIONS_AMIS, addSessionPhoto, sumPhotoFeed, sumPhotoPick } from './amis.ts';
-import { CARDIO, CARDIO_LV, CARDIO_MODES, TRACKS, cardioPlan, cardioSplit, cardioTemplate, cdGo, cdPause, cdRaw, cdSkip, cdStop, clampStage, finishCardio, setTrack, stageLabel, stageMinutes, stageTxt, startStage, timelineHTML, tplDuration, trackBlocks, trackOf } from './cardio.ts';
+import { CARDIO, CARDIO_LV, CARDIO_MODES, TRACKS, cardioPlan, cardioSplit, cardioTemplate, cdGo, cdPause, cdRaw, cdSkip, cdStop, clampStage, finishCardio, setTrack, stageLabel, stageMinutes, stageTxt, startStage, timelineHTML, tplDuration, trackBlocks, trackOf, sameTrack } from './cardio.ts';
 import { ACTIONS_CARDS_LAZY, cardChange, openCard } from './cardsLazy.ts';
 import { ACTIONS_CARE, careLoad } from './care.ts';
 import { CLOUD, CloudError, cloudMsg, cloudOn, cloudPushScores, cloudPushSummary, cloudState, cloudUser, resetOnline } from './cloud.ts';
@@ -73,7 +73,7 @@ export function obDraft() {
   return { name: S.settings.name || '', goal: p.goal, sex: p.sex, age: p.age, height: p.height, weight: last?.kg ?? null,
     level: p.level, equip: p.equip, bands: p.bands, bench: p.bench, kb: p.kb, pbar: p.pbar, place: placeOf(p), bulk: !!p.bulk, days: p.days, minutes: p.minutes, daily: p.daily || 'sit', goalKg: null, months: 6,
     // jamais choisi : rien par défaut, le choix est proposé selon l'objectif (voir obCardio)
-    cardio: S.settings.profile?.cardio || null, cardioAct: p.cardioAct || 'walk', cardioLv: p.cardioLv ?? 0, cardioDays: p.cardioDays || 1,
+    cardio: S.settings.profile?.cardio || null, cardioAct: p.cardioAct || 'walk', cardioLv: p.cardioLv ?? 0, cardioDays: p.cardioDays || 1, renfoN: S.settings.profile?.renfoN ?? null,
     // cycle menstruel (js/cycle.ts) : proposé si « Femme » ; null = pas encore répondu
     cycle: S.cycle?.on ? S.cycle.mode || 'natural' : S.cycle?.asked ? 'off' : null, lastPeriod: cyPeriods().slice(-1)[0]?.s || '',
     plen: S.cycle?.plen || CY.plen, len: S.cycle?.len || CY.len };
@@ -93,7 +93,7 @@ export const obSay = {
 /** Place du cardio : celle choisie, sinon une proposition selon l'objectif (perdre du gras ou rester en forme : en complément). */
 export const obCardio = (d) => (d.own ? 'none' : null) || d.cardio || (d.goal === 'fat' || d.goal === 'fit' ? 'add' : 'none');
 export const obProfile = (d) => ({ goal: d.goal, sex: d.sex, age: d.age, height: d.height, weight: d.weight, level: d.level, equip: d.equip, bands: d.bands, bench: d.bench, kb: d.kb, pbar: d.pbar, place: placeOf(d), bulk: !!d.bulk, days: d.days, minutes: d.minutes, daily: d.daily,
-  cardio: obCardio(d), cardioAct: d.cardioAct, cardioLv: d.cardioLv, cardioDays: d.cardioDays });
+  cardio: obCardio(d), cardioAct: d.cardioAct, cardioLv: d.cardioLv, cardioDays: d.cardioDays, renfoN: d.renfoN ?? null });
 export function obChoice(key, val, cur, html) { return `<button class="ob-choice ${cur === val ? 'on' : ''}" data-action="ob-set" data-k="${key}" data-v="${esc(val)}">${html}${cur === val ? `<span class="ob-tick">${ic('check')}</span>` : ''}</button>`; }
 /** v0.9.99 · Après une pesée : la moyenne sur 7 jours, pour qu'une pesée isolée ne fasse pas paniquer. */
 export function weighToast(d, before) {
@@ -158,6 +158,7 @@ export function obStepHTML(step, d) {
     const mode = obCardio(d), sp = cardioSplit(obProfile(d));
     return `<div class="ob-form">
       <div class="ob-lab">${tr(mode === 'main' ? 'Séances par semaine (cardio et renfo)' : mode === 'add' ? 'Séances de muscu par semaine' : 'Séances par semaine')}</div><div class="chips ob-chips fill">${[2, 3, 4, 5, 6].map((n) => `<button class="chip ${d.days === n ? 'on' : ''}" data-action="ob-set" data-k="days" data-v="${n}">${n}</button>`).join('')}</div>
+      ${mode === 'main' && d.days >= 3 && !d.own ? `<div class="ob-lab">${tr('Dont renforcement')}</div><div class="chips ob-chips">${[1, 2].map((n) => `<button class="chip ${sp.renfo === n ? 'on' : ''}" data-action="ob-set" data-k="renfoN" data-v="${n}">${n}</button>`).join('')}</div><p class="ob-note">${tr('Pour la santé, 2 par semaine sont conseillées.')}</p>` : ''}
       ${d.own ? '' : `<div class="ob-lab">${tr('Temps par séance')}</div><div class="chips ob-chips fill">${[30, 45, 60, 75].map((n) => `<button class="chip ${d.minutes === n ? 'on' : ''}" data-action="ob-set" data-k="minutes" data-v="${n}">${n} min</button>`).join('')}</div>`}
       <p class="ob-note">${d.own ? tr(pl(mineTemplates(d).length) ? 'Tes {n} séances s\'enchaînent dans l\'ordre, quel que soit le jour.' : 'Ta séance revient à chaque fois.', { n: mineTemplates(d).length }) : mode === 'main' ? (sp.renfo ? tr(pl(sp.cardio) ? '{n} séances de cardio et {r} de renforcement (30 min, tout le corps) pour garder ton muscle.' : '{n} séance de cardio et {r} de renforcement (30 min, tout le corps) pour garder ton muscle.', { n: sp.cardio, r: sp.renfo }) : tr(pl(sp.cardio) ? '{n} séances de cardio.' : '{n} séance de cardio.', { n: sp.cardio }))
         : `${tr(d.days <= 3 ? 'Des séances complètes : tout le corps à chaque fois.' : d.days === 4 ? 'Haut et bas du corps en alternance.' : d.days === 5 ? 'Haut, bas, puis pousser, tirer, jambes.' : 'Pousser, tirer, jambes, deux fois.')}${mode === 'add' ? ' ' + tr(pl(sp.cardio) ? 'Plus {n} séances de cardio : {t} par semaine en tout.' : 'Plus {n} séance de cardio : {t} par semaine en tout.', { n: sp.cardio, t: d.days + sp.cardio }) : ''}`}${mode !== 'none' ? ' ' + tr('Le temps par séance limite aussi la durée du cardio.') : ''}</p>
@@ -323,7 +324,7 @@ export function obFinish(apply) {
     }
   }
   const first = !S.onboarded;
-  S.onboarded = true; UI.ob = 0; UI.obP = null; UI.obOpen = false;
+  S.onboarded = true; UI.ob = 0; UI.obP = null; UI.obOpen = false; keepOldRank();   // v0.10.245 : jamais d'« ancien rang » pour un nouveau
   save(); render(true); renderOnboard();
   if (apply) toast(first ? tr('Programme prêt, {x} !', { x: S.settings.name || tr('bienvenue') }) : tr('Programme et nutrition refaits'));
 }
@@ -532,7 +533,7 @@ export const ACTIONS = {
     UI.ob = (UI.ob || 0) + 1; obAt = Date.now(); buzz(6); renderOnboard();
   },
   'ob-back': () => { if (Date.now() - obAt < 400) return; obAt = Date.now(); obRead(UI.obP); UI.ob = Math.max(0, (UI.ob || 0) - 1); renderOnboard(); },
-  'ob-set': (b) => { const d = UI.obP, k = b.dataset.k, v = b.dataset.v; obRead(d); d[k] = ['days', 'minutes', 'months', 'cardioLv', 'cardioDays'].includes(k) ? +v : k === 'bands' ? v === '1' : v; if (k === 'equip') d.bands = undefined; if (k === 'days') d.daysPick = true; if (k === 'months') d.monthsPick = true; else goalReset(d); buzz(6); renderOnboard(true);
+  'ob-set': (b) => { const d = UI.obP, k = b.dataset.k, v = b.dataset.v; obRead(d); d[k] = ['days', 'minutes', 'months', 'cardioLv', 'cardioDays', 'renfoN'].includes(k) ? +v : k === 'bands' ? v === '1' : v; if (k === 'equip') d.bands = undefined; if (k === 'days') d.daysPick = true; if (k === 'months') d.monthsPick = true; else goalReset(d); buzz(6); renderOnboard(true);
     // v0.10.236 : le champ qui vient de s'ouvrir (date des règles, du terme, de la naissance) se voit ; il restait sous le bouton Suivant
     if (k === 'cycle') setTimeout(() => document.querySelector('#onboard .ob-period')?.scrollIntoView({ behavior: smooth(), block: 'center' }), 80);
   },
@@ -749,6 +750,7 @@ export const ACTIONS = {
   'snacks-open': () => openSnacks(),
   // Activités en plus du programme (Nutrition)
   'act-add': () => openActivity(),
+  'act-see': (el) => { const a = actsOf(el.dataset.day).find((x) => x.id === el.dataset.id); if (a) openActivity(a, false, el.dataset.day); },
   'act-edit': (el) => { const a = actsOf(fday()).find((x) => x.id === el.dataset.id); if (a) openActivity(a); },
   'act-sport': (el) => { UI.act.sport = el.dataset.s; buzz(8); refreshActivity(); },
   'act-min': (el) => { UI.act.min = +el.dataset.m; buzz(8); refreshActivity(); },
@@ -1009,9 +1011,11 @@ export const ACTIONS = {
   't-add': () => openChoices(tr('Nouvelle séance'), [...Object.entries<any>(MODELS).map(([n, list]) => ({ action: 't-model', data: { m: n }, html: `<b>${esc(tr(n))}</b><span class="mrow">${[...new Set<any>(list.map(groupOf))].map((g) => muscleBadge(g, 22)).join('')}</span>` })),
     { action: 't-cardio', html: `<b>${ic('heart', 'cd-ic-in')}${tr('Séance cardio')}</b><span class="small muted">${tr('Marche, course, vélo, elliptique, rameur ou corde, par paliers')}</span>` },
     { action: 't-model', data: { m: '' }, html: `<b>${tr('Séance vide')}</b><span class="small muted">${tr('Tu choisis tes exercices un par un')}</span>` }]),
+  // v0.10.245 : reprise allégée refusée, on garde son palier
+  'cd-full': () => { const a: any = S.active; if (!a?.back || a.run) return; a.stage = a.back.from; delete a.back; a.blocks = trackBlocks(a.track, a.stage); buzz(8); save(); render(); },
   't-cardio': () => {
     const p = profileOf(), act = CARDIO[p.cardioAct] ? p.cardioAct : 'walk', lv = p.cardioLv ?? 0, key = act === 'run' && lv < 2 ? 'run0' : act;
-    const t = cardioTemplate({ track: key, stage: startStage(key, lv, p), ok: 0, bad: 0 });
+    const t = cardioTemplate(sameTrack(key) || { track: key, stage: startStage(key, lv, p), ok: 0, bad: 0 });
     const ex = S.templates.findIndex((x) => x.emergency);   // avant la séance express
     if (ex >= 0) S.templates.splice(ex, 0, t); else S.templates.push(t);
     closeSheet(); save(); UI.editTpl = t.id; render(true, 'fwd'); toast(tr('Séance cardio créée : choisis ton activité'));

@@ -1463,9 +1463,10 @@ test('programme : cardio en complément, réparti entre les séances de muscu', 
 test('programme : surtout du cardio, avec du renforcement ; « de zéro » pour qui ne court pas encore', () => {
   const p = prof({ goal: 'fat', cardio: 'main', cardioAct: 'run', cardioLv: 0, days: 4 });
   const rot = T.buildProgram(p).filter((t) => t.rotation);
-  expect([rot.length, rot.filter((t) => t.cardio).length, rot.filter((t) => !t.cardio).length], [4, 2, 2], 'v0.9.70 : 2 renforcements (repère OMS) :');
+  expect([rot.length, rot.filter((t) => t.cardio).length, rot.filter((t) => !t.cardio).length], [4, 3, 1], 'v0.10.245 : plus de cardio que de renforcement :');
   expect(rot.filter((t) => t.cardio).every((t) => t.cardio.track === 'run0' && t.cardio.stage === 0), true);
-  expect(rot.find((t) => !t.cardio).name, 'Renfo A');
+  expect(rot.find((t) => !t.cardio).name, 'Renfo');
+  expect(T.buildProgram({ ...p, renfoN: 2 }).filter((t) => t.rotation && !t.cardio).map((t) => t.name), ['Renfo A', 'Renfo B'], 'deux renforcements au choix');
   expect(T.tplMinutes(rot.find((t) => !t.cardio).exercises) <= 35, true, 'renfo court');
   expect(T.cardioSplit({ cardio: 'main', days: 2 }), { cardio: 1, renfo: 1 });
   expect(T.cardioSplit({ cardio: 'main', days: 6 }), { cardio: 4, renfo: 2 });
@@ -3616,7 +3617,7 @@ test('protéines sur le poids d\'un IMC de 25 en forte corpulence ; 2 renforceme
   // v0.10.231 : pas de marche en passant l'IMC de 30 (86,7 kg), et jamais moins de protéines en pesant plus
   const pr = (kg) => T.nutritionFor(p, kg).protein; expect(Math.abs(pr(86.5) - pr(87)) <= 5, true); for (let k = 60; k < 140; k++) expect(pr(k + 1) >= pr(k), true, `${k} kg`);
   expect(lean.protein > 0, true);
-  expect(T.cardioSplit({ cardio: 'main', days: 3 }), { cardio: 1, renfo: 2 });
+  expect([{ days: 3 }, { days: 4 }, { days: 5 }, { days: 3, renfoN: 2 }, { days: 4, renfoN: 2 }, { days: 2, renfoN: 2 }].map((x) => { const s = T.cardioSplit({ cardio: 'main', ...x }); return [s.cardio, s.renfo]; }), [[2, 1], [3, 1], [3, 2], [1, 2], [2, 2], [1, 1]], 'v0.10.245 : cardio d\'abord, 2 renforcements au choix');
 });
 test('blessure : le remplaçant reste à la portée du niveau', () => {
   T.S.settings.profile = { ...prof({ level: 'new', equip: 'bw' }) };
@@ -5077,7 +5078,7 @@ test('présentation (v0.10.153) : poids hors limites, message propre', () => {
 
 test('historique (v0.10.154) : identifiants échappés, résumé des amis mis à jour après suppression', () => {
   const src = fs.readFileSync(path.join(root, 'js/progress.ts'), 'utf8'), m = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8');
-  expect([/data-id="\$\{s\.id\}"/.test(src), (src.match(/data-id="\$\{esc\(s\.id\)\}"/g) || []).length, /toast\(tr\('Séance supprimée'\)\);\n    if \(cloudUser\(\)\) \{ cloudPushSummary\(\); cloudPushScores\(\); \}/.test(m)], [false, 8, true]);
+  expect([/data-id="\$\{s\.id\}"/.test(src), (src.match(/data-id="\$\{esc\(s\.id\)\}"/g) || []).length, /toast\(tr\('Séance supprimée'\)\);\n    if \(cloudUser\(\)\) \{ cloudPushSummary\(\); cloudPushScores\(\); \}/.test(m)], [false, 9, true]);
 });
 
 test('performance (v0.10.155) : dates et nombres identiques avec les formateurs gardés, la langue est suivie', () => {
@@ -5623,7 +5624,7 @@ test('Progrès (v0.10.195) : « depuis le début » part d\'une charge soulevée
   T.S.sessions = [{ id: 'a', date: day(9), results: [{ name: 'Squat barre', w: 40, outcome: 'skip', sets: 3, reps: 8 }] }, { id: 'b', date: day(5), results: [{ name: 'Squat barre', w: 30, outcome: 'done', sets: 3, reps: 8 }] }];
   expect(T.progressList().map((x) => [x.from, x.to]), [[30, 35]]);
   const pg = fs.readFileSync(path.join(root, 'js/progress.ts'), 'utf8'), hm = fs.readFileSync(path.join(root, 'js/home.ts'), 'utf8');
-  if (!/\(l\.w \|\| null\) !== \(r\.w \|\| null\) && l\.w != null/.test(pg) || !/p\.date !== '0000-00-00'/.test(pg) || !/tr\(CARDIO\[T\.act\]\.name\)/.test(hm)) throw new Error('affichage');
+  if (!/r\.log\?\.length \? setsLine\(r\)/.test(pg) || !/p\.date !== '0000-00-00'/.test(pg) || !/tr\(CARDIO\[T\.act\]\.name\)/.test(hm)) throw new Error('affichage');
 });
 
 test('régressions du jour (v0.10.196) : charge revalidée sans changement, série corrigée gardée, double « + » compté dans une feuille, présentation lue depuis le titre', () => {
@@ -7035,6 +7036,66 @@ test('parcours (v0.10.245) : malade tout le temps possible, retour allégé, pla
     T.S.cycle = { on: true, mode: 'meno' }; T.openCycle(); expect(/début de règles|Enceinte/.test(document.querySelector('#sheet-body').innerHTML), false);
     expect([T.perSide({ name: 'Step-up haltères' }), T.perSide({ name: 'Rowing haltère un bras' }), T.perSide({ name: 'Squat barre' })], ['par jambe', 'par bras', '']);
   } finally { T.setS(JSON.parse(old)); T.UI.planOpen = false; [T.UI.tab, T.UI.foodDay] = ui; }
+});
+
+test('parcours cardio (v0.10.245) : paliers gardés, reprise après une coupure, un jour entre deux courses, arrêt sans échec', () => {
+  const run = (id, stage) => ({ id, name: 'Course', rotation: true, exercises: [], cardio: { track: 'run0', stage, ok: 1, bad: 0 } });
+  const ses = (n, id = 'r1') => ({ id: `s${n}${id}`, tplId: id, name: 'Course', date: day(n), duration: 1800, results: [], cardio: { track: 'run0', act: 'run', stage: 5, feel: 'ok' } });
+  T.S.settings.profile = prof({ cardio: 'main', cardioAct: 'run', cardioLv: 0, days: 4 }); T.S.activities = {}; T.S.active = null;
+  // une séance ajoutée ou changée de parcours reprend le palier en cours
+  T.S.templates = [run('r1', 5), { id: 'w', name: 'Marche', rotation: true, exercises: [], cardio: { track: 'walk', stage: 0, ok: 0, bad: 0 } }];
+  expect(T.sameTrack('run0'), { track: 'run0', stage: 5, ok: 1, bad: 0, top: undefined });
+  T.setTrack(T.S.templates[1], 'run0'); expect(T.S.templates[1].cardio.stage, 5);
+  // le palier d'une séance plus basse ne fait pas reculer les autres
+  const C = { track: 'run0', stage: 5, ok: 1, bad: 1 };
+  expect(T.nextStage(C, 'ok', false), { stage: 5, ok: 1, bad: 1, kind: 'retry' }, 'arrêtée, notée bien');
+  expect(T.nextStage(C, 'easy', false).stage, 5);
+  expect([T.nextStage(C, 'hard', false).stage, T.nextStage(C, 'hard', false).kind], [4, 'down'], 'trop dur deux fois');
+  expect(T.nextStage({ ...C, stage: 4 }, 'hard', true, { soft: { from: 5 } }), { stage: 5, ok: 1, bad: 1, kind: 'keep' });
+  expect(T.nextStage({ ...C, stage: 3 }, 'ok', true, { back: { from: 5 } }), { stage: 4, ok: 0, bad: 0, kind: 'back' });
+  expect(T.nextStage({ ...C, stage: 4 }, 'easy', true, { back: { from: 5 } }).stage, 5, 'jamais au-dessus du palier d\'avant');
+  // reprise : 10 jours, 3 semaines, 6 semaines
+  for (const [n, want] of [[5, null], [12, 4], [25, 3], [50, 2]]) { T.S.sessions = [ses(n)]; expect(T.cdBack(T.S.templates[0].cardio)?.stage ?? null, want, `${n} jours`); }
+  T.S.sessions = [ses(25)]; T.S.activities = { [day(3)]: [{ id: 'o', sport: 'run', name: 'Course', min: 20, kcal: 200 }] }; expect(T.cdBack(T.S.templates[0].cardio), null, 'une sortie libre compte');
+  T.S.activities = {}; T.S.sessions = [60, 48, 36, 24, 12].map((n) => ses(n)); expect(T.cdBack(T.S.templates[0].cardio), null, 'une course tous les 12 jours : son rythme');
+  // un jour entre deux courses, sauf déjà endurant ou parcours sans impact
+  T.S.templates = [run('r1', 5), run('r2', 5)]; T.S.sessions = [ses(1)];
+  const k0 = T.dayPlan()?.k; T.S.settings.profile.cardioLv = 2; const k2 = T.dayPlan()?.k; T.S.settings.profile.cardioLv = 0;
+  T.S.settings.perWeek = 2; const ws = T.weekStart(today), left = 7 - T.daysBetween(ws, today), wk = T.S.sessions.filter((s) => s.date >= ws).length;
+  if (left > 2 - wk) expect([k0 === 'rest' || left <= 4, k2], [true, 'go']);
+  T.S.templates.forEach((t) => { t.cardio.track = 'walk'; }); expect(T.dayPlan()?.k, 'go', 'la marche se suit d\'un jour à l\'autre');
+});
+test('reprise au poids du corps, activités comptées, calories d\'une sortie corrigée, autre séance (v0.10.245)', () => {
+  T.S.active = null; T.S.activities = {}; T.S.settings.profile = prof({ equip: 'bw' });
+  T.S.templates = [{ id: 'p', name: 'Renfo', rotation: true, exercises: [{ name: 'Pompes', bw: true, w: null, sets: 3, reps: 17, min: 8, max: 20 }, { name: 'Planche (secondes)', bw: true, w: null, sets: 3, reps: 40, min: 20, max: 60 }] }];
+  T.S.sessions = [{ id: 'x', tplId: 'p', name: 'Renfo', date: day(31), duration: 1800, results: [{ name: 'Pompes', outcome: 'done', sets: 3, reps: 17, w: null }] }];
+  T.startSession('p'); const it = T.S.active.items;
+  expect(it.map((x) => [x.sets, x.reps, x.bk]), [[2, 14, 17], [2, 30, 40]], 'reps et secondes allégées');
+  expect(T.nextPrescription({ ...it[0], outcome: 'done' }).reps, 17, 'réussie : on retrouve ses reps');
+  expect(/charge/.test(T.comebackTxt(T.S.active.back, true)), false); T.S.active = null;
+  // activité de 25 min : calendrier, historique, minutes de la semaine
+  T.S.sessions = []; T.S.activities = { [today]: [{ id: 'a1', sport: 'run', name: 'Course à pied', min: 25, kcal: 231, own: true, out: true, km: 4 }] };
+  expect(/act-see/.test(T.activityGrid()), true); expect(/act-see/.test(T.historyListHTML()), true); expect(T.weekFacts(T.weekStart(today)).min, 25);
+  // durée corrigée : prorata ; vrai chiffre de montre : gardé
+  expect(T.actKcal({ sport: 'run', min: 45, int: 'mid', own: null, est: { sport: 'run', min: 25, kcal: 231, int: 'mid' } }), 416);
+  expect(T.actKcal({ sport: 'run', min: 45, int: 'mid', own: 300, est: { sport: 'run', min: 25, kcal: 231, int: 'mid' } }), 300);
+  // charge montée en cours d'exercice et réussie
+  const log = [{ reps: 10, w: 75 }, { reps: 10, w: 75 }, { reps: 10, w: 90 }], o = T.logOutcome({ sets: 3, reps: 10, w: 75, w0: 75, log });
+  expect([o.o, o.w], ['easy', 75]);
+  const nx = T.nextPrescription({ name: 'Développé épaules machine', sets: 3, reps: 10, min: 8, max: 12, inc: 15, w: 75, outcome: 'easy', actual: 10, log }); expect([nx.w, nx.reps, nx.kind], [90, 8, 'weight']);
+  expect(T.nextPrescription({ name: 'Tirage horizontal poulie', sets: 3, reps: 10, min: 8, max: 15, inc: 5, w: 60, outcome: 'easy', actual: 12, log: [12, 12, 12].map((reps) => ({ reps, w: 60 })) }).reps, 13, '« trop facile » à 12 reps : 13, pas 12');
+});
+test('anglais et livres (v0.10.245) : viande 80/20, tranches, « on » et « in », noms traduits', () => {
+  try {
+    T.setLang('en');
+    T.useCiqual(M.ciqual.CIQUAL);
+    const R = (t) => T.parseMeal(t, true).map((x) => T.pickOf(x)), g = (t) => R(t).map((x) => x?.g), k = (t) => R(t).reduce((s, x) => s + (x?.kcal || 0), 0);
+    expect(g('6 oz ground beef 80/20'), [170]); expect(g('ground beef 90/10')[0] < 300, true); expect(g('2 slices of cheddar'), [40]);
+    expect(R('1 scoop of whey in water').some((x) => /Whey/.test(x.name)), true); expect(R('2 tbsp peanut butter on whole wheat toast').length, 2);
+    expect(k('a bag of chips') > 100, true); expect(R('tuna in water').length, 1); expect(R('1/2 cup of rice').length, 1);
+    expect(/^[A-Z][a-z]/.test(R('grilled asparagus, 1 apple')[0].name) && !/Asperge/.test(R('grilled asparagus, 1 apple')[0].name), true, 'pas de nom français');
+  } finally { T.setLang('fr'); }
+  expect(T.parseMeal('150 g de poulet, 1/2 avocat', true).map((x) => x.q), [150, 0.5], 'les vraies fractions restent');
 });
 
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même

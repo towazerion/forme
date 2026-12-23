@@ -138,7 +138,7 @@ export function levelCalc(sessions = S.sessions, today = dk()) {
       if (!m[2] && !at) continue;
       const rr = m[2] ? b.v : (b.v * m[1]) / at;
       const cur = seen[r.name];
-      if (!cur || rr > cur.r) seen[r.name] = { ...b, r: rr, reps: repsCap(r.reps), bw: !!m[2], f: m[1], inc: /haltère/i.test(r.name) ? 2 : 2.5, at, d: s.date };
+      if (!cur || rr > cur.r) seen[r.name] = { ...b, r: rr, reps: repsCap(r.reps), bw: !!m[2], f: m[1], inc: U() === 'lb' ? 5 : /haltère/i.test(r.name) ? 2 : 2.5, at, d: s.date };
     }
     for (const [name, x] of Object.entries(seen)) {
       let p;
@@ -258,7 +258,7 @@ export function levelCard() {
   const lag = lagOf(L);
   const warn = levelWarn(L);
   const sub = cur < 0 ? (L.needWeight ? tr('Note ton poids pour le calculer') : L.best >= 0 ? tr('Meilleur : {x}. Il revient avec tes prochaines séances', { x: tr(LV_NAMES[L.best]) }) : tr('Il apparaît après tes premières séances'))
-    : warn ? `<span class="lv-warn">${warn}</span>` : lag ? tr('{a} : {b} pour {c}', { a: esc(tr(lag.label)), b: esc(lag.next), c: tr(LV_NAMES[lag.t + 1]) }) : tr('Tout en haut');
+    : warn ? `<span class="lv-warn">${warn}</span>` : lag ? lagTxt(lag, cur) : tr('Tout en haut');
   return `<button class="card p-rank-card" data-action="rank-open">${emblem(Math.max(0, cur), 60, cur < 0 ? 'off' : '')}
     <span class="grow"><span class="sub">${tr('Niveau de force')}</span><b>${levelName(cur)}</b>${cur >= 0 && cur < LV_MAX ? `<span class="bar"><i style="width:${Math.round(L.pct * 100)}%"></i></span>` : ''}
       <span class="small muted">${sub}</span></span>${ic('chevR', 'chev')}</button>`;
@@ -310,14 +310,20 @@ export function levelView() {
   ${old >= 0 ? `<div class="card soft row nowrap">${emblem(old, 40)}<span class="grow"><b>${tr('Ancien rang : {r}', { r: tr(RANK_TIERS[old].name) })}</b><br><span class="small muted">${tr('Le rang d\'avant est devenu un badge : il reste dans tes badges.')}</span></span></div>` : ''}`;
 }
 
+/** Le prochain pas : vers le niveau suivant, ou pour rattraper son niveau quand un mouvement est en retard. */
+const lagTxt = (lag, cur) => (lag.t + 1 <= cur ? tr('{a} : {b} pour rattraper ton niveau', { a: esc(tr(lag.label)), b: esc(lag.next) }) : tr('{a} : {b} pour {c}', { a: esc(tr(lag.label)), b: esc(lag.next), c: tr(LV_NAMES[lag.t + 1]) }));
+/** v0.10.245 · Les deux premières semaines, tant que les 5 mouvements ne sont pas mesurés : une estimation, pas une fête (Argent un jour, Bronze le lendemain). */
+export const levelEarly = (L = levelState()) => L.fams.length < FAMS.length && !!S.sessions.length && daysBetween(S.sessions[0].date, dk()) < 14;
 /** Après une séance : le niveau a-t-il monté ? (carte du récap) */
 export function levelGainHTML(s) {
   if (s.lvBefore == null || s.lvAfter == null || s.lvAfter < 0) return '';
   const up = s.lvAfter > s.lvBefore, L = levelState(), t = s.lvAfter;
   const lag = lagOf(L);
-  return `<button class="card rank-gain ${up ? 'promo' : ''}" data-action="rank-open" style="--rk:${RANK_TIERS[t].c[1]}">
-    ${emblem(t, up ? 92 : 56, up ? 'promo-em' : '')}
-    <span class="grow">${up ? `<span class="sub">${tr(s.lvAgain ? 'Niveau retrouvé !' : 'Nouveau niveau !')}</span>` : `<span class="sub">${tr('Niveau de force')}</span>`}<b class="rank-name sm">${tr(LV_NAMES[t])}</b>
-      <span class="small muted">${lag ? tr('{a} : {b} pour {c}', { a: esc(tr(lag.label)), b: esc(lag.next), c: tr(LV_NAMES[lag.t + 1]) }) : tr('Tout en haut')}</span>
+  // v0.10.245 : on est Argent et les jambes sont Bronze : « pour Argent » ne se comprenait pas
+  const pull = lag ? lagTxt(lag, t) : tr('Tout en haut'), early = levelEarly(L);
+  return `<button class="card rank-gain ${up && !early ? 'promo' : ''}" data-action="rank-open" style="--rk:${RANK_TIERS[t].c[1]}">
+    ${emblem(t, up && !early ? 92 : 56, up && !early ? 'promo-em' : '')}
+    <span class="grow">${early ? `<span class="sub">${tr('Première estimation : {a} mouvements sur {b}', { a: L.fams.length, b: FAMS.length })}</span>` : up ? `<span class="sub">${tr(s.lvAgain ? 'Niveau retrouvé !' : 'Nouveau niveau !')}</span>` : `<span class="sub">${tr('Niveau de force')}</span>`}<b class="rank-name sm">${tr(LV_NAMES[t])}</b>
+      <span class="small muted">${pull}</span>
       ${t < LV_MAX ? `<span class="bar rank-bar" style="margin-top:8px"><i style="width:${Math.round(L.pct * 100)}%"></i></span>` : ''}</span></button>`;
 }

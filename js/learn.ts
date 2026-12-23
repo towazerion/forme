@@ -24,7 +24,7 @@ export function openFiche(id: string) {
   $('#sheet-body').innerHTML = `<p class="learn-s">${esc(tr(f.s))}</p>
     ${f.p.map((p) => `<p class="learn-p">${esc(tr(p))}</p>`).join('')}
     ${f.app ? `<div class="hint with-ic learn-app">${ic('check')}<span><b>${tr('Dans Forme')}</b><br>${esc(tr(f.app))}</span></div>` : ''}
-    ${f.src.length ? `<p class="small muted learn-src">${tr('Sources')}${tr(' :')} ${f.src.map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(getLang() === 'en' ? tr(n).replace('et coll.', 'et al.').replace(/ et (?=[A-Z])/, ' and ') : n)}</a>`).join(' · ')}</p>` : ''}
+    ${f.src.length ? `<p class="small muted learn-src">${tr('Sources')}${tr(' :')} ${f.src.map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(getLang() === 'en' ? tr(n).replace('et coll.', 'et al.').replace('(fréquence)', '(frequency)').replace('(charge)', '(load)').replace(/ et (?=[A-Z])/, ' and ') : n)}</a>`).join(' · ')}</p>` : ''}
     <p class="small muted" style="margin:6px 0 12px">${tr('Repères généraux, pas un avis médical.')}</p>
     ${next && next !== f ? `<button class="food-row mob-row" data-action="learn" data-id="${next.id}"><span class="learn-ic">${ic(next.ic)}</span><span class="grow"><span class="small muted">${tr('À lire ensuite')}</span><br><b>${esc(tr(next.t))}</b></span>${ic('chevR', 'chev')}</button>` : ''}
     <button class="plain block" data-action="learn-list">${tr('Toutes les fiches')}</button>`;

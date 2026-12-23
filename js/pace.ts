@@ -3,6 +3,7 @@
    - « Finir plus vite » : moins de séries d'abord, puis moins d'exercices d'isolation ; jambes, poussée et tirage restent. Les charges ne baissent pas,
      et une série retirée n'est jamais un échec (partItems, session.ts).
    - Séance réduite : le reste de l'app reste utilisable, une barre ramène à la séance (UI.mini = identifiant de la séance réduite). */
+import { cdAt, cdPos } from './cardio.ts';
 import { $, S, UI, catalogOf, esc, fmtDur, save } from './core.ts';
 import { pl, tr } from './i18n.ts';
 import { COMPOUND } from './plan.ts';
@@ -103,7 +104,15 @@ export function busySess() {
   if (!S.active || inSess()) return false;   // à l'écran, on ne peut pas en démarrer une autre
   resume(); toast(tr('Tu as déjà une séance en cours')); return true;
 }
-const doneTxt = (a) => (a.kind !== 'cardio' ? tr('{a} / {b} exercices', { a: a.items.filter((x) => x.outcome).length, b: a.items.length }) : tr('Cardio'));
+const doneTxt = (a) => (a.kind !== 'cardio' ? tr('{a} / {b} exercices', { a: a.items.filter((x) => x.outcome).length, b: a.items.length }) : `<span class="mini-cd">${cdNow(a)}</span>`);
+/** v0.10.245 · Cardio réduit : le bloc en cours et ce qui suit (faut-il courir ou marcher ?). */
+function cdNow(a) {
+  if (!a.run || a.ended || !a.blocks?.length) return tr('Cardio');
+  const at = cdAt(a, cdPos(a)), b = a.blocks[Math.min(at.i, a.blocks.length - 1)], nb = a.blocks[at.i + 1];
+  return `${esc(tr(b.l))} · ${fmtDur(Math.ceil(at.left))}${nb ? ` · ${tr('puis {x}', { x: esc(tr(nb.l).toLowerCase()) })}` : ''}`;
+}
+/** Rafraîchi chaque seconde par le chrono du cardio (cardio.ts). */
+export function miniCd() { const a = S.active; if (a?.kind !== 'cardio' || inSess()) return; const h = cdNow(a); document.querySelectorAll?.('.mini-cd').forEach((e) => { if (e.innerHTML !== h) e.innerHTML = h; }); }
 /** Repos restant dans la barre (appelée par le minuteur, ui.ts). */
 export function miniRest(txt = T.on ? fmtDur(Math.max(0, Math.ceil((T.end - Date.now()) / 1000))) : '') {
   const e = document.getElementById?.('mini-rest'); if (!e) return;
@@ -117,7 +126,8 @@ export function syncMini() {
   if (!b) { b = document.createElement('button'); b.id = 'minibar'; b.className = 'minibar'; b.dataset.action = 'sess-back'; document.body.appendChild(b); }
   const since = a.kind === 'cardio' ? '' : ` · <i data-since="${a.start}">${fmtDur((Date.now() - a.start) / 1000)}</i>`;
   const h = `${ic(a.kind === 'cardio' ? 'heart' : 'dumbbell')}<span class="grow"><b>${esc(tr(a.name || 'Séance libre'))}</b><small>${doneTxt(a)}${since}</small></span><span class="mini-go" id="mini-rest"></span>`;
-  if (b.dataset.h !== `${a.id}|${doneTxt(a)}|${document.documentElement.lang}`) { b.dataset.h = `${a.id}|${doneTxt(a)}|${document.documentElement.lang}`; b.innerHTML = h; b.setAttribute('aria-label', tr('Revenir à la séance en cours')); }
+  const key = `${a.id}|${a.kind === 'cardio' ? '' : doneTxt(a)}|${document.documentElement.lang}`;
+  if (b.dataset.h !== key) { b.dataset.h = key; b.innerHTML = h; b.setAttribute('aria-label', tr('Revenir à la séance en cours')); }
   miniRest();
 }
 /** Carte du haut de l'accueil pendant une séance réduite. */

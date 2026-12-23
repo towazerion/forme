@@ -1,6 +1,6 @@
 import { isStack, stepsTxt } from './steps.ts';
 import { weekFacts, weekSpan } from './day.ts';
-import { versusLine } from './live.ts';
+import { versusLine, setsLine } from './live.ts';
 import { skillCard } from './skills.ts';
 import { exGoalRow, liftGoalsCard } from './lifts.ts';
 import { exLoads } from './tools.ts';
@@ -10,7 +10,7 @@ import { LOC, own, pl, tr, nf } from './i18n.ts';
 import { AFTER, VIEWS } from './consts.ts';
 import { CARDIO, cardioCard, paceTxt, stageTxt, trackOf } from './cardio.ts';
 import { cloudUser } from './cloud.ts';
-import { MUSCLES, bodySvg, catalogOf, muscleColor, timed, $, addDays, avg7, BU, bwN, daysBetween, dec, distT, distV, dk, DU, esc, fmtDate, fmtMin, foodStatus, fromKey, groupOf, kg, LB, LEN, lenK, lenV, muscleBadge, norm, num, progressList, round1, S, save, stagnation, targetAt, U, UI, weekStart, weightStatus, weightTxt, bwv } from './core.ts';
+import { MUSCLES, bodySvg, catalogOf, muscleColor, timed, $, addDays, avg7, BU, bwN, daysBetween, dec, distT, distV, dk, DU, esc, fmtDate, fmtMin, foodStatus, fromKey, groupOf, kg, LB, LEN, lenK, lenV, muscleBadge, norm, num, progressList, round1, S, save, stagnation, targetAt, U, UI, weekStart, weightStatus, weightTxt, bwv, actsOf } from './core.ts';
 import { PHASES, cycleDay, cycleTracks, cycleUsual, cycleWater } from './cycle.ts';
 import { demoSvg } from './demo.ts';
 import { howtoHTML } from './howto.ts';
@@ -18,7 +18,7 @@ import { glassSlot } from './home.ts';
 import { levelCard } from './level.ts';
 import { mamaGainNote, pregInfo } from './mama.ts';
 import { cueOf } from './plan.ts';
-import { pauseCap, pauseOn, perWeekOf, weekLog } from './rank.ts';
+import { pauseCap, pauseOn, perWeekOf, weekLog, actCounts } from './rank.ts';
 import { chart, render } from './render.ts';
 import { shortGroup, bestE1rm, bestWeight, e1rm, loadTxt, memoOf, recoveryCard, repsOf, sideGap } from './session.ts';
 import { activityGrid, fmtTons, monthCard, muscleVolumeCard, sessionRecords, sessionSets, sessionVolume, weekStreak } from './stats.ts';
@@ -69,8 +69,13 @@ export function historyCard() {
 }
 /** v0.10.208 · la liste seule : la recherche la redessine sans toucher au champ. */
 export function historyListHTML() {
-  const q = UI.histQ || '', all = [...S.sessions].reverse().filter((s) => histMatch(s, q)), shown = all.slice(0, UI.histN || 6);
+  // v0.10.245 : les activités qui comptent comme séance (sortie, foot, natation…) ont leur ligne
+  const acts = Object.keys(S.activities || {}).flatMap((d) => actsOf(d).filter(actCounts).map((a) => ({ ...a, date: d, act: true })));
+  const q = UI.histQ || '', all: any[] = [...[...S.sessions].reverse(), ...acts].filter((s) => histMatch(s, q)).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)), shown = all.slice(0, UI.histN || 6);
   return `${shown.length ? shown.map((s) => {
+      if (s.act) return `<button class="hist-row" data-action="act-see" data-day="${s.date}" data-id="${esc(s.id)}">
+        <span class="hist-day"><b>${fromKey(s.date).getDate()}</b><small>${fmtDate(s.date, { month: 'short' }).replace('.', '')}</small></span>
+        <span class="grow"><b>${esc(tr(s.name))}</b><br><span class="small muted">${fmtDate(s.date, { weekday: 'long' })} · ${fmtMin(s.min * 60)}${s.km > 0 ? ` · ${distT(s.km)}` : ''} · ${s.kcal} kcal</span></span>${ic('chevR', 'chev')}</button>`;
       const rec = sessionRecords(s), vol = sessionVolume(s);
       return `<button class="hist-row" data-action="session-open" data-id="${esc(s.id)}">
         <span class="hist-day"><b>${fromKey(s.date).getDate()}</b><small>${fmtDate(s.date, { month: 'short' }).replace('.', '')}</small></span>
@@ -97,7 +102,7 @@ export function strengthTab() {
       <button class="tinted block with-ic" data-action="ex-sheet" data-name="${esc(UI.statEx)}" style="margin-top:12px">${ic('trophy')}${tr('Records par reps et historique')}</button>` : ''}
     <button class="plain block with-ic" data-action="mx-open">${ic('scale')}${tr('Calculer mon max')}</button>
     <button class="plain block with-ic" data-action="ex-browse">${ic('dumbbell')}${tr('Tous les exercices')}</button>
-    ${prog.length ? `<div class="section-label" style="margin:18px 0 2px">${tr('Depuis le début')}</div>${(UI.allProg ? prog : prog.slice(0, 5)).map((p) => `<div class="list-item"><span class="grow">${esc(tr(p.name))}</span><span class="small muted">${kg(p.from)} → <b style="color:var(--text)">${kg(p.to)} ${U()}</b>${p.to > p.from && !catalogOf(p.name)?.bw ? ` <span class="pill green">+${Math.round(((p.to - p.from) / p.from) * 100)} %</span>` : ''}</span></div>`).join('')}
+    ${prog.length ? `<div class="section-label" style="margin:18px 0 2px">${tr('Depuis le début')}</div>${(UI.allProg ? prog : prog.slice(0, 5)).map((p) => `<div class="list-item"><span class="grow">${esc(tr(p.name))}</span><span class="small muted">${kg(p.from)} → <b style="color:var(--text)">${kg(p.to)} ${U()}</b>${p.to > p.from && !catalogOf(p.name)?.bw ? ` <span class="pill green">+${Math.round(((p.to - p.from) / p.from) * 100)}${tr(' %')}</span>` : ''}</span></div>`).join('')}
       ${prog.length > 5 ? `<button class="plain block" data-action="more" data-k="allProg">${UI.allProg ? tr('Voir moins') : tr('Voir les {n} exercices', { n: prog.length })}</button>` : ''}`
       : `<p class="empty">${tr('Tes progrès apparaîtront après ta première séance.')}</p>`}
   </div>
@@ -219,7 +224,7 @@ export function openSession(id) {
     </div>
     ${versusLine(s)}
     ${s.results.map((r) => `<div class="list-item">${muscleBadge(groupOf(r.name), 28)}<span class="grow"><span class="with-ic">${esc(tr(r.name))}${r.record ? ic('trophy', 'gold') : ''}</span><br>
-      <span class="small muted">${r.outcome === 'skip' ? tr('passé') : r.log?.length ? r.log.map((l) => `${l.reps}${(l.w || null) !== (r.w || null) && l.w != null ? ` ${tr('à')} ${kg(l.w)}` : ''}`).join(' · ') + ` ${timed(r.name) ? 's' : 'reps'}${r.w ? ` · ${kg(r.w)} ${U()}` : ''}` : `${r.sets} × ${r.outcome === 'fail' || r.outcome === 'easy' ? `${r.actual ?? r.reps}` : r.reps}${timed(r.name) ? ' s' : ''}${r.w ? ` · ${kg(r.w)} ${U()}` : ''}`}</span></span>${icon[r.outcome] || ''}</div>`).join('')}
+      <span class="small muted">${r.outcome === 'skip' ? tr('passé') : r.log?.length ? setsLine(r) : `${r.sets} × ${r.outcome === 'fail' || r.outcome === 'easy' ? `${r.actual ?? r.reps}` : r.reps}${timed(r.name) ? ' s' : ''}${r.w ? ` · ${kg(r.w)} ${U()}` : ''}`}</span></span>${icon[r.outcome] || ''}</div>`).join('')}
     ${noteRow(s)}
     ${S.active || !s.results.some((r) => r.outcome !== 'skip') ? '' : `<button class="primary block with-ic" data-action="he-again" data-id="${esc(s.id)}" style="margin-top:16px">${ic('play')}${tr('Refaire cette séance')}</button>`}
     <div class="grid2 he-acts"><button class="tinted with-ic" data-action="he-edit" data-id="${esc(s.id)}">${ic('sliders')}${tr('Modifier')}</button><button class="tinted with-ic" data-action="session-share" data-id="${esc(s.id)}">${ic('share')}${tr('Partager')}</button></div>
