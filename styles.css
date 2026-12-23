@@ -823,7 +823,7 @@ input.switch:focus-visible { outline: 2.5px solid rgba(47,107,255,.6); outline-o
 .portion-val span { display: block; font-size: 0.875rem; color: var(--muted); font-weight: 600; }
 .stepper-row { display: flex; align-items: center; justify-content: center; gap: 22px; margin: 14px 0 12px; }
 .stepper-row .step-btn { width: 58px; height: 58px; }
-.portion-q { min-width: 92px; }
+.portion-q { min-width: 92px; text-align: center; }
 .portion-q b { display: block; font-size: 1.875rem; font-weight: 750; letter-spacing: -.03em; }
 .portion-q small { font-size: 0.7812rem; color: var(--muted); font-weight: 600; }
 .chips.center { justify-content: center; }
