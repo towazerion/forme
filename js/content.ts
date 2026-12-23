@@ -11,7 +11,7 @@ export let HOWTO_SETUP: Record<string, string> = {};
 /** Nombre de fiches, écrit ici pour l'afficher sans attendre (un test le vérifie). */
 /** Vocabulaire du repas écrit en une phrase (js/mealwords.ts). */
 export let WORDS: Pick<typeof import('./mealwords.ts'), 'MORE_FOODS' | 'USUAL' | 'USUAL_EN' | 'PIECE' | 'SLICE' | 'CUP'> = { MORE_FOODS: [], USUAL: {}, USUAL_EN: {}, PIECE: {}, SLICE: {}, CUP: {} };
-export const FICHES_N = 20;
+export const FICHES_N = 32;
 export let contentOk = false;
 let P: Promise<void> | null = null;
 export function loadContent(): Promise<void> {

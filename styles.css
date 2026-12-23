@@ -4086,3 +4086,6 @@ body:not(.fx-on) .streak-hero.on .flame-b { animation: none; }
 
 /* v0.10.248 · 320 px : ces boutons passaient sur deux lignes, l'icône semblait décalée */
 @media (max-width: 21.9em) { #view button.block.with-ic { font-size: 0.875rem; letter-spacing: -.015em; gap: 6px; } #sheet .feel-chips .chip { font-size: 0.75rem; padding-inline: 4px; } #sheet [data-action="rc-shop"] { font-size: 0.875rem; padding-inline: 8px; } }
+
+/* v0.10.250 : un texte long se lit mieux aligné à gauche */
+#sheet-body .learn-p, #sheet-body .cy-learn p, #sheet-body .learn-app { text-align: left; }
