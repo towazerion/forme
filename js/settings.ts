@@ -90,11 +90,12 @@ VIEWS.settings = () => {
     <div class="switch-row unit-row"><span><b>${tr('Unité des charges')}</b><small>${tr('barres, haltères, machines')}</small></span><div class="seg unit-seg">${['kg', 'lb'].map((u) => `<button class="${(st.unit || 'kg') === u ? 'on' : ''}" data-action="unit-set" data-u="${u}">${u}</button>`).join('')}</div></div>
     <div class="switch-row unit-row"><span><b>${tr('Unité du poids du corps')}</b><small>${tr('pesées, objectif de poids')}</small></span><div class="seg unit-seg">${['kg', 'lb'].map((u) => `<button class="${(st.bwUnit || 'kg') === u ? 'on' : ''}" data-action="bwunit-set" data-u="${u}">${u}</button>`).join('')}</div></div>
     <div class="switch-row unit-row"><span><b>${tr('Unité des distances')}</b><small>${tr('marche, course, vélo, mensurations')}</small></span><div class="seg unit-seg">${['km', 'mi'].map((u) => `<button class="${(st.distUnit || 'km') === u ? 'on' : ''}" data-action="dist-set" data-u="${u}">${u}</button>`).join('')}</div></div>
-    <button class="switch-row as-btn" data-action="gear-open"><span><b>${tr('Mes disques et ma barre')}</b><small>${tr('pour savoir quoi mettre de chaque côté')}</small></span>${ic('chevR', 'go-ic')}</button>
+    <button class="switch-row as-btn" data-action="gear-open"><span><b>${tr('Mes disques, ma barre et mes haltères')}</b><small>${tr('pour ne proposer que des charges qui existent chez toi')}</small></span>${ic('chevR', 'go-ic')}</button>
     <label class="switch-row"><span><b>${tr('Mode avancé')}</b><small>${tr('Séance libre, ajouter un exercice ou une série en séance, changer l\'ordre')}</small></span><input type="checkbox" class="switch" data-setting="advanced" ${st.advanced ? 'checked' : ''}></label>
     <label class="switch-row"><span><b>${tr('Suivre l\'eau')}</b><small>${tr('Une ligne dans Nutrition, un appui par verre')}</small></span><input type="checkbox" class="switch" data-setting="waterOff" ${st.waterOff ? '' : 'checked'}></label>
     <label class="switch-row"><span><b>${tr('Fond animé')}</b><small>${tr(!st.fxSet && st.fx !== false && !fxOn() ? 'Coupé d\'office : ce téléphone est un peu juste pour l\'aurore et la 3D. Tu peux le rallumer.' : 'Aurore et objet en 3D ; coupe-le pour économiser la batterie')}</small></span><input type="checkbox" class="switch" data-setting="fx" ${fxOn() ? 'checked' : ''}></label>
     <label class="switch-row"><span><b>${tr('Sons')}</b><small>${tr('Bip de fin de repos et de record')}</small></span><input type="checkbox" class="switch" data-setting="sound" ${st.sound ? 'checked' : ''}></label>
+    <label class="switch-row"><span><b>${tr('Voix pendant la muscu')}</b><small>${tr('À la fin du repos : « Série 3, 8 répétitions, 60 kilos » ; avec les sons')}</small></span><input type="checkbox" class="switch" data-setting="gymVoice" ${st.gymVoice ? 'checked' : ''}></label>
     <label class="switch-row"><span><b>${tr('Voix pendant le cardio')}</b><small>${tr('Annonce chaque bloc (« Course lente, 2 minutes ») ; avec les sons')}</small></span><input type="checkbox" class="switch" data-setting="voice" ${st.voice !== false ? 'checked' : ''}></label>
     <label class="switch-row"><span><b>${tr('Notification')}</b><small>${tr('Fin de repos et changement de bloc cardio quand l\'app est en arrière-plan')}</small></span><input type="checkbox" class="switch" data-setting="notif" ${st.notif ? 'checked' : ''}></label>
 `;
@@ -108,9 +109,12 @@ VIEWS.settings = () => {
     <p class="small muted" style="margin-top:10px">${tr('Pour changer ou arrêter un rappel, modifie-le dans ton agenda.')}</p>`;
   const data = dataHTML();
   const nDays = remindCfg().days.length;
+  // v0.10.236 : le point vert de l'avatar mène à quelque chose : la nouveauté est en haut tant qu'on ne l'a pas ouverte
+  const newsBtn = `<button class="plain block with-ic news-btn ${newsNew() ? 'fresh' : ''}" data-action="news-open">${ic('bulb')}${tr('Quoi de neuf')}${newsNew() ? `<span class="pill green">${tr('nouveau')}</span>` : ''}</button>`;
   const me = myPublicCard();
   const nSess = S.sessions.length, bDone = BADGES.filter(badgeDone).length;
   return `
+  ${newsNew() ? newsBtn : ''}
   <div class="card me-card">
     ${heroHTML({ ...me, name: st.name || tr('Toi'), me: true, goal: pf.goal, per_week: st.perWeek,
       line: me.since ? tr('membre depuis {x}', { x: monthYear(me.since) }) : esc(tr(LEVELS[pf.level]?.name || 'Débutant')) }, avatar(me.id, st.name, true, 'xl'))}
@@ -149,7 +153,7 @@ VIEWS.settings = () => {
     ${cloudOn() ? '' : group('data', 'database', 'Données', dataSummary(), data)}
     ${group('help', 'info', 'Aide et contact', tr('Questions fréquentes · nous écrire'), helpHTML())}
   </div>
-  <button class="plain block with-ic news-btn" data-action="news-open">${ic('bulb')}${tr('Quoi de neuf')}${newsNew() ? `<span class="pill green">${tr('nouveau')}</span>` : ''}</button>
+  ${newsNew() ? '' : newsBtn}
   <div class="app-version"><span>Forme v${APP_VERSION}</span><button class="tinted" data-action="force-update">${ic('history')}${tr('Mettre à jour')}</button></div>
   <input type="file" id="import-file" accept="application/json,.json" hidden>`;
 };
@@ -286,6 +290,10 @@ export const FAQ: [string, string][] = [
   ['Comment sont calculées mes calories ?', 'Forme estime ta dépense : ton métabolisme au repos × ton activité de la journée, plus tes séances. Puis elle ajoute un léger surplus pour le muscle, ou retire un peu pour la sèche. Le détail est dans Profil › Mon plan.'],
   ['Mes calories changent-elles toutes seules ?', 'Non. Si ton poids s\'écarte de la courbe pendant 2 semaines, un conseil apparaît dans Nutrition avec un bouton « Passer à … kcal ». Rien ne change sans ton appui.'],
   ['Pourquoi la charge proposée a changé ?', 'Quand tu réussis toutes tes séries, la charge ou les répétitions montent à la séance suivante. Si c\'est trop dur, elle reste ou baisse. Après une coupure de 10 jours ou plus, tu reprends un peu plus léger.'],
+  ['Je ne suis pas à la salle aujourd\'hui', 'Accueil › « Autre séance » › « La même séance, ailleurs ». Dis ce que tu as sous la main : l\'app remplace ce qui n\'est pas faisable. Ton programme et tes charges ne changent pas.'],
+  ['Je manque de temps pendant une séance', 'Touche « encore … min » en haut de la séance, puis choisis le temps que tu as. L\'app garde les exercices importants avec moins de séries. La séance compte, et tes charges ne baissent pas.'],
+  ['Ma machine n\'a pas la charge proposée', 'Pendant la séance, touche « crans » sous la charge et dis de combien en combien va ta machine. L\'app ne proposera plus que des charges qui existent.'],
+  ['Pourquoi l\'accueil dit « repos » ?', 'Tes muscles n\'ont pas fini de récupérer, ou ta semaine est complète. Tu peux t\'entraîner quand même. Pour choisir tes jours : « Mes jours », sous la carte de repos.'],
   ['Je n\'ai pas le matériel pour un exercice', 'Pendant la séance, « Remplacer » propose un exercice qui travaille les mêmes muscles. Pour tout le programme, change ton matériel dans Profil › Mon plan.'],
   ['Où sont mes données ?', 'Sur ton téléphone. Avec un compte, une copie est aussi sauvegardée en ligne. Le cycle n\'y va qu\'avec ton accord ; blessures et maladie restent sur le téléphone. Tes amis ne voient jamais tes charges, ton poids, tes repas ni ton cycle.'],
   ['Mon niveau de force a baissé', 'Il se calcule sur tes 3 derniers mois, il peut donc baisser après une pause. Blessure, maladie ou vacances : mets ta série en pause depuis « Pas au top aujourd\'hui ? ».'],

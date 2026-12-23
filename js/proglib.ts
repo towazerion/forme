@@ -1,3 +1,4 @@
+import { inSess } from './pace.ts';
 import { pl, tr } from './i18n.ts';
 import { $, JOINT, S, UI, capacityOf, catalogOf, equipSet, equipTxt, esc, fits, groupOf, lvOf, muscleBadge, norm, placeOf, save, setPerWeek, smooth } from './core.ts';
 import { LEVELS, altFor, profileOf, tplMinutes } from './plan.ts';
@@ -176,7 +177,7 @@ export const ACTIONS_PROG: Record<string, (el: any) => any> = {
     const add = el.dataset.add === '1', r = takeProg(el.dataset.id, add);
     if (!r) return;
     closeSheet(); buzz(20);
-    if (!S.active) { UI.tab = 'settings'; UI.editTpl = null; UI.progOpen = true; render(true, 'fwd'); setTimeout(() => $('#view .prog-card')?.scrollIntoView({ block: 'start', behavior: smooth() }), 120); }
-    toast(add ? tr('{n} séances ajoutées, hors rotation', { n: r.t.all.length }) : tr('Nouveau programme, {n} séances par semaine', { n: S.settings.perWeek }), () => { r.undo(); if (!S.active) render(); });
+    if (!inSess()) { UI.tab = 'settings'; UI.editTpl = null; UI.progOpen = true; render(true, 'fwd'); setTimeout(() => $('#view .prog-card')?.scrollIntoView({ block: 'start', behavior: smooth() }), 120); }
+    toast(add ? tr('{n} séances ajoutées, hors rotation', { n: r.t.all.length }) : tr('Nouveau programme, {n} séances par semaine', { n: S.settings.perWeek }), () => { r.undo(); if (!inSess()) render(); });
   },
 };

@@ -1,12 +1,20 @@
+import { ACTIONS_OTHER } from './other.ts';
+import { ACTIONS_AWAY, gearNow } from './away.ts';
+import { ACTIONS_REST, RB, closeBig } from './restbig.ts';
+import { ACTIONS_PACE, inSess, quitExtra, dropSession } from './pace.ts';
+import { ACTIONS_FOODLOG, keepScan, readCustom, scanOf, trayAdd, trayStart } from './foodlog.ts';
+import { ACTIONS_DAY } from './day.ts';
+import { ACTIONS_STEPS, stepInput, stepsAsk } from './steps.ts';
+import { bestNow, repsNow, setTxt } from './live.ts';
 import { LANGS, getLang, loadEN, nf, own, pl, tr } from './i18n.ts';
 import { AFTER, TABS, TAB_ORDER } from './consts.ts';
 import { ACTIONS_AMIS, addSessionPhoto, sumPhotoFeed, sumPhotoPick } from './amis.ts';
-import { CARDIO, CARDIO_LV, CARDIO_MODES, TRACKS, cardioPlan, cardioSplit, cardioTemplate, cdGo, cdPause, cdSkip, cdStop, clampStage, finishCardio, setTrack, stageLabel, stageMinutes, stageTxt, startStage, timelineHTML, tplDuration, tplReady, trackBlocks, trackOf } from './cardio.ts';
+import { CARDIO, CARDIO_LV, CARDIO_MODES, TRACKS, cardioPlan, cardioSplit, cardioTemplate, cdGo, cdPause, cdRaw, cdSkip, cdStop, clampStage, finishCardio, setTrack, stageLabel, stageMinutes, stageTxt, startStage, timelineHTML, tplDuration, trackBlocks, trackOf } from './cardio.ts';
 import { ACTIONS_CARDS_LAZY, cardChange, openCard } from './cardsLazy.ts';
 import { ACTIONS_CARE, careLoad } from './care.ts';
 import { CLOUD, CloudError, cloudMsg, cloudOn, cloudPushScores, cloudPushSummary, cloudState, cloudUser, resetOnline } from './cloud.ts';
 import { ACTIONS_CLUBS } from './clubs.ts';
-import { $, actsOf, addDays, APP_VERSION, avg7, beforeAt, BU, bwk, bwN, bwT, bwv, capacityOf, CATALOG, convertLoads, daysBetween, defaults, distK, dk, DU, E, equipPickHTML, esc, equipSet, exerciseSetup, exFiltersHTML, exListHTML, fits, equipTxt, fday, fmtDate, foodStatus, forgetLocal, gear, groupOf, haveToggle, hydrate, keepBefore, KEY, kg, LEN, mealsOf, MODELS, muscleBadge, newExercise, nextTemplate, norm, num, nutritionAdvice, phoneImperial, setUnits, openCustomEx, openExPicker, openGear, openPlates, placeDefaults, placeOf, PLATES, PLATES_LB, platesList, RESTORED, round1, round2, S, save, saveCustomEx, setKcal, setPerWeek, setS, smooth, SWAP_RESET, tplById, U, UI, uid, variantOf, weightStatus, summarySession } from './core.ts';
+import { timed, $, actsOf, addDays, APP_VERSION, avg7, beforeAt, BU, bwk, bwN, bwT, bwv, capacityOf, CATALOG, convertLoads, daysBetween, defaults, distK, dk, DU, E, equipPickHTML, esc, equipSet, exerciseSetup, exFiltersHTML, exListHTML, fits, equipTxt, fday, fmtDate, foodStatus, forgetLocal, gear, groupOf, haveToggle, hydrate, keepBefore, KEY, kg, LEN, mealsOf, MODELS, muscleBadge, newExercise, nextTemplate, norm, num, nutritionAdvice, phoneImperial, setUnits, openCustomEx, openExPicker, openGear, openPlates, placeDefaults, placeOf, PLATES, PLATES_LB, platesList, RESTORED, round1, round2, S, save, saveCustomEx, setKcal, setPerWeek, setS, smooth, SWAP_RESET, tplById, U, UI, uid, weightStatus, summarySession, dbGear, catalogOf, activeFor } from './core.ts';
 import { ACTIONS_CYCLE, CY, cyPeriods, cyc, periodStart } from './cycle.ts';
 import { errorsBoot, logAppError } from './errors.ts';
 import { ACTIONS_FEEDLIFE, findPost, refreshPost, setPostPhoto } from './feedlife.ts';
@@ -15,7 +23,7 @@ import { ACTIONS_FRIENDS, accountChange, gateNeeded, onlineBoot, renderGate } fr
 import { ambient, mountLumi } from './fx.ts';
 import { SLOTS, lumi, mealListHTML, slotNow } from './home.ts';
 import { keepOldRank, levelKeep, oldRankBadge, onlineLevel } from './level.ts';
-import { ACTIONS_MAMA, mamaChange, mamaFlag, mamaEnter, mamaBoot, mamaFresh, mamaLeave, mamaSetDate, postOf, pregOf } from './mama.ts';
+import { ACTIONS_MAMA, mamaChange, mamaFlag, mamaEnter, mamaBoot, mamaFresh, mamaHold, mamaLeave, mamaSetDate, postOf, pregOf } from './mama.ts';
 import { actKcal, addMeal, addMeals, lookupBarcode, openActivity, openCustomMeal, openMealSheet, openPortion, openScanner, openSlot, openSnacks, portionGrams, refreshActivity, refreshPortion, saveActivity, typePortionGrams } from './nutrition.ts';
 import { ACTIONS_PERIOD } from './period.ts';
 import { swapRank, DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, applyPlan, cueOf, kcalWhy, nutritionFor, profileOf, recompChoiceHTML, setBands, setEquip, suggestWeight, tplMinutes, weightGoalFor } from './plan.ts';
@@ -31,7 +39,7 @@ import { ACTIONS_LEARN } from './learn.ts';
 import { ACTIONS_WATER } from './water.ts';
 import { ACTIONS_TOOLS, mxInput } from './tools.ts';
 import { ACTIONS_REC, recInput } from './recipes.ts';
-import { ACTIONS_HIST, edSheet, histPick } from './histedit.ts';
+import { ACTIONS_HIST, edSheet, histPick, redoRecords } from './histedit.ts';
 import { ACTIONS_PROG } from './proglib.ts';
 import { ACTIONS_FLOW, FL, openFlow } from './flow.ts';
 import { ACTIONS_MOB, holdBlocks } from './mobility.ts';
@@ -42,12 +50,12 @@ import { PDB, historyListHTML, PHOTOS, compressPhoto, isPhoto, loadPhotos, openE
 import { ACTIONS_PUBLIC } from './public.ts';
 import { pauseOn, pauseSet } from './rank.ts';
 import { canRerender, countUp, render, repaintColors } from './render.ts';
-import { CELEB, chainOf, closeCeleb, finishSession, groupsTxt, levelAfter, logOutcome, openMemo, openSetEdit, recovery, roundTo, sessionEnough, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, takeSuggested, tplFatigue, uniOf, settleItems } from './session.ts';
+import { CELEB, chainOf, closeCeleb, finishSession, levelAfter, logOutcome, openMemo, openSetEdit, roundTo, sessionEnough, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, takeSuggested, uniOf, upLoad, downLoad, freeVariant, partOf, startNow, settleItems } from './session.ts';
 import { bugInfo, downloadReminders, remindCfg, xSummary } from './settings.ts';
 import { shareSend, shareSession } from './share.ts';
 import { ACTIONS_SOCIAL, handleIncoming, incomingFromUrl, social } from './social.ts';
 import { csvExport, openMuscle } from './stats.ts';
-import { cloudWipeData, photoForget, photoSync } from './sync.ts';
+import { cloudWipeData, forgetSync, photoForget, photoSync } from './sync.ts';
 import { SH, T, setSheetExit, applyTheme, buzz, closeSheet, ic, kbWatch, keepAwake, openChoices, openStepper, renderStep, stepAsk, stepClear, restWords, restoreRest, shiftTimer, showSheet, srSay, startRest, stopTimer, themeTxt, watchHeadings, toast, unfold } from './ui.ts';
 import type { Ev } from './types.ts';
 
@@ -71,9 +79,10 @@ export function obDraft() {
     plen: S.cycle?.plen || CY.plen, len: S.cycle?.len || CY.len };
 }
 export const obSay = {
-  hello: 'Salut, moi c\'est Lumi ! Réponds à 6 questions : je te prépare un programme et une nutrition à ta mesure, prêts à l\'emploi.',
+  hello: 'Réponds à 6 questions : je te prépare un programme et une nutrition à ta mesure, prêts à l\'emploi.',
   goal: 'On commence par le plus important : qu\'est-ce que tu veux ?',
   you: 'Quelques repères pour calculer tes calories et ton objectif de poids. Rien ne quitte ton téléphone.',
+  youC: 'Quelques repères pour calculer tes calories et ton objectif de poids. Tes amis n\'en voient rien.',   // avec un compte, les données y sont sauvegardées
   level: 'Pour choisir des exercices à ta portée et le bon nombre de séries.',
   equip: 'Je ne te proposerai que des exercices que tu peux vraiment faire.',
   cardio: 'Le cardio complète la muscu : le cœur, le souffle, et des calories en plus. Quelle place lui donner ?',
@@ -127,9 +136,9 @@ export function obStepHTML(step, d) {
         <div><span>${tr('Durée des règles')}</span><span class="ob-step"><button class="icon" data-action="ob-cy" data-k="plen" data-d="-1" aria-label="${tr('Un jour de moins')}">${ic('minus')}</button><b>${d.plen}<small> ${tr('j')}</small></b><button class="icon" data-action="ob-cy" data-k="plen" data-d="1" aria-label="${tr('Un jour de plus')}">${ic('plus')}</button></span></div>
         <div><span>${tr('Cycle habituel')}</span><span class="ob-step"><button class="icon" data-action="ob-cy" data-k="len" data-d="-1" aria-label="${tr('Un jour de moins')}">${ic('minus')}</button><b>${d.len}<small> ${tr('j')}</small></b><button class="icon" data-action="ob-cy" data-k="len" data-d="1" aria-label="${tr('Un jour de plus')}">${ic('plus')}</button></span></div>
       </div><p class="ob-note">${tr('Une estimation suffit : Forme apprend ensuite de tes vrais cycles.')}</p>` : ''}
-      <p class="ob-note">${tr(d.cycle && d.cycle !== 'off' ? 'Forme adaptera ta séance à ton ressenti, t\'aidera pour le fer et l\'assiette, et te signalera ce qui mérite un médecin. Données de santé : elles ne quittent jamais ton téléphone.' : 'Facultatif : Forme peut tenir compte de ton cycle (séance du jour, assiette, signaux de santé). Modifiable dans Profil.')}</p>` : ''}</div>`;
+      <p class="ob-note">${tr(d.cycle && d.cycle !== 'off' ? 'Forme adaptera ta séance à ton ressenti, t\'aidera pour le fer et l\'assiette, et te signalera ce qui mérite un médecin. Données de santé : elles ne quittent pas ton téléphone sans ton accord.' : 'Facultatif : Forme peut tenir compte de ton cycle (séance du jour, assiette, signaux de santé). Modifiable dans Profil.')}</p>` : ''}</div>`;
   if (step === 'level') return `<div class="ob-list">${Object.entries<any>(LEVELS).map(([k, l]) => obChoice('level', k, d.level, `<span class="grow"><b>${tr(l.name)}</b><small>${tr(l.sub)}</small></span>`)).join('')}</div>`;
-  if (step === 'equip') return equipPickHTML(d, 'ob-place', 'ob-have');   // v0.10.4 : le lieu, puis ce qu'on a
+  if (step === 'equip') return `${equipPickHTML(d, 'ob-place', 'ob-have')}${obDumbbells(d)}`;   // v0.10.4 : le lieu, puis ce qu'on a
   if (step === 'mine') return mineHTML(d);   // v0.10.201 : « J'ai déjà mon programme »
   if (step === 'cardio') {
     const mode = obCardio(d), act = CARDIO[d.cardioAct] ? d.cardioAct : 'walk', pf = obProfile(d);
@@ -178,9 +187,9 @@ export function obStepHTML(step, d) {
     <div class="ob-sec"><div class="ob-lab">${tr('{n} séances par semaine', { n: d.own ? d.days : tpls.length })} · ${esc(tr(d.kb && d.equip !== 'home' && placeOf(d) === 'home' ? 'Kettlebell et poids du corps' : EQUIPS[d.equip].name).toLowerCase())}</div>
       ${tpls.map((t, i) => (t.cardio ? `<button class="ob-tpl ${d.openTpl === i ? 'open' : ''}" data-action="ob-tpl" data-i="${i}" aria-expanded="${d.openTpl === i}"><span class="grow"><b>${esc(tr(t.name))}</b><small>${tr('cardio')} · ${stageLabel(t.cardio)} · ${tplDuration(t)} min</small></span><span class="mrow"><span class="cd-ic sm">${ic(CARDIO[trackOf(t.cardio.track).act].icon)}</span></span>${ic('chevR', 'chev')}</button>
         ${d.openTpl === i ? `<div class="ob-exs"><div><span class="grow">${esc(stageTxt(t.cardio.track, t.cardio.stage))}</span></div>${timelineHTML(trackBlocks(t.cardio.track, t.cardio.stage))}</div>` : ''}`
-        : `<button class="ob-tpl ${d.openTpl === i ? 'open' : ''}" data-action="ob-tpl" data-i="${i}" aria-expanded="${d.openTpl === i}"><span class="grow"><b>${esc(tr(t.name))}</b><small>${tr(pl(t.exercises.length) ? '{n} exercices' : '{n} exercice', { n: t.exercises.length })} · ~${tplMinutes(t.exercises)} min</small></span><span class="mrow">${[...new Set<any>(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))].slice(0, 4).map((gr) => muscleBadge(gr, 22)).join('')}</span>${ic('chevR', 'chev')}</button>
+        : `<button class="ob-tpl ${d.openTpl === i ? 'open' : ''}" data-action="ob-tpl" data-i="${i}" aria-expanded="${d.openTpl === i}"><span class="grow"><b>${esc(tr(t.name))}</b><small>${tr(pl(t.exercises.length) ? '{n} exercices' : '{n} exercice', { n: t.exercises.length })} · ~${Math.round(tplMinutes(t.exercises) / 5) * 5} min</small></span><span class="mrow">${[...new Set<any>(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))].slice(0, 4).map((gr) => muscleBadge(gr, 22)).join('')}</span>${ic('chevR', 'chev')}</button>
         ${d.openTpl === i ? obExRows(t, d) : ''}`)).join('')}
-      ${d.own ? `<p class="ob-note">${tr('Touche une séance pour la voir.')}</p>` : tpls.some((t) => !t.cardio) ? `<p class="ob-note">${tr('{x} : {y}', { x: esc(tr(LEVELS[d.level].name)), y: tr(d.level === 'adv' ? '3 à 4 séries, barres et haltères d\'abord' : d.level === 'mid' ? '3 séries' : d.equip === 'gym' ? '2 à 3 séries, machines et mouvements simples' : '2 à 3 séries, mouvements simples') })} · ${tr('{n} exercices par séance', { n: tpls.find((t) => !t.cardio).exercises.length })}${d.goal === 'strength' ? ' · ' + tr('force : séries courtes et longs repos sur les gros mouvements') : ''}. ${tr('Touche une séance pour la voir ou changer un exercice.')}</p>` : `<p class="ob-note">${tr('Touche une séance pour la voir.')}</p>`}</div>
+      ${d.own ? `<p class="ob-note">${tr('Touche une séance pour la voir.')}</p>` : tpls.some((t) => !t.cardio) ? `<p class="ob-note">${tr('{x} : {y}', { x: esc(tr(LEVELS[d.level].name)), y: tr(d.level === 'adv' ? '3 à 4 séries, barres et haltères d\'abord' : d.level === 'mid' ? '3 séries' : d.equip === 'gym' ? '2 à 3 séries, machines et mouvements simples' : '2 à 3 séries, mouvements simples') })} · ${((L) => { const a = Math.min(...L), b = Math.max(...L); return a === b ? tr('{n} exercices par séance', { n: a }) : tr('{a} à {b} exercices par séance', { a, b }); })(tpls.filter((t) => !t.cardio && t.exercises.length).map((t) => t.exercises.length))}${d.goal === 'strength' ? ' · ' + tr('force : séries courtes et longs repos sur les gros mouvements') : ''}. ${tr('Touche une séance pour la voir ou changer un exercice.')}</p>` : `<p class="ob-note">${tr('Touche une séance pour la voir.')}</p>`}</div>
     ${mamaOb ? `<div class="ob-sec"><div class="ob-lab">${tr('Nutrition')}</div><p class="ob-note">${tr(d.cycle === 'preg' ? 'Pendant la grossesse, pas de perte de poids : tes calories suivent ton entretien, plus le supplément de chaque trimestre.' : 'Après la naissance, pas de déficit tant que tu n\'as pas le feu vert de ton médecin (et pendant l\'allaitement, des calories en plus).')} ${tr('Ton objectif de poids pourra se fixer plus tard dans Profil.')}</p></div>`
     : n ? `<div class="ob-sec"><div class="ob-lab">${tr('Nutrition')} · ${esc(tr(g.short).toLowerCase())}</div>
       <div class="ob-tiles"><div class="ob-kcal ${n.zone}${bump ? ' bump' : ''}"><b>${n.zone === 'max' ? ic('lock') : ''}${nf(n.kcal)}</b><small>${tr('kcal / jour')}</small></div><div><b>${n.protein} g</b><small>${tr('protéines')}</small></div><div><b>${nf(n.tdee)}</b><small>${tr('dépense estimée')}</small></div></div>
@@ -234,7 +243,7 @@ export function renderOnboard(soft = false) {
     <div class="ob-top">${k > (cloudOn() ? 1 : 0) ? `<button class="plain ob-back" data-action="ob-back">${ic('chevL')}${tr('Retour')}</button>` : ''}
     ${(step === 'hello' || (k === 1 && !S.onboarded)) && !UI.obOpen ? `<button class="plain ob-skip" data-action="ob-skip">${tr('Passer')}</button>` : UI.obOpen ? `<button class="plain ob-skip" data-action="ob-close">${tr('Fermer')}</button>` : ''}</div>
     <div class="ob-scroll"><div class="ob-slide" key="${k}">
-      ${step !== 'hello' ? `<div class="ob-say">${lumi(step === 'plan' ? 'cheer' : step === 'goal' ? 'think' : 'happy', 56)}<p>${esc(tr(d.own && step === 'goal' ? 'Très bien, tu gardes ton programme : tu le recopieras dans un instant. D\'abord, ton objectif : il sert à tes calories.' : obSay[step]))}</p></div>` : ''}
+      ${step !== 'hello' ? `<div class="ob-say">${lumi(step === 'plan' ? 'cheer' : step === 'goal' ? 'think' : 'happy', 56)}<p>${esc(tr(d.own && step === 'goal' ? 'Très bien, tu gardes ton programme : tu le recopieras dans un instant. D\'abord, ton objectif : il sert à tes calories.' : step === 'you' && cloudUser() ? obSay.youC : obSay[step]))}</p></div>` : ''}
       <h2 class="ob-title" id="ob-title">${step === 'hello' ? tr('Salut, moi c\'est Lumi') : title}</h2>
       ${step === 'hello' ? `<p class="ob-text">${esc(tr(obSay.hello))}</p>` : ''}
       ${obStepHTML(step, d)}
@@ -260,6 +269,12 @@ export function shortcutFromUrl() {
 }
 /** v0.9.93 · après la modification d'un aliment ouvert depuis un moment de la journée, la feuille de ce moment revient. */
 function slotReturn() { const b = UI.slotBack; UI.slotBack = null; if (b != null && UI.tab === 'food') setTimeout(() => openSlot(b), 280); }
+/** v0.10.236 · à la maison avec des haltères : jusqu'où vont-ils ? Facultatif ; se règle aussi dans Profil › Général. */
+function obDumbbells(d) {
+  if (placeOf(d) !== 'home' || d.equip !== 'home') return '';
+  const cur = d.dbAsked ? d.db : dbGear()?.max ?? null;
+  return `<div class="eq-pick"><div class="eq-lab">${tr('Tes haltères vont jusqu\'à')}</div><div class="eq-have">${(U() === 'lb' ? [25, 50, 75, 100] : [10, 20, 30, 40]).map((v) => `<button class="chip ${cur === v ? 'on' : ''}" aria-pressed="${cur === v}" data-action="ob-db" data-v="${v}">${v} ${U()}</button>`).join('')}<button class="chip ${d.dbAsked && !d.db ? 'on' : ''}" data-action="ob-db" data-v="0">${tr('Je ne sais pas')}</button></div></div>`;
+}
 /** v0.10.231 · nouvel objectif depuis le Profil : le poids visé d'abord, puis les calories au rythme de ce poids
     (calculées sans rythme, elles différaient aussitôt du « calcul conseillé »). */
 export function goalApply(p, kg) {
@@ -281,6 +296,8 @@ export function obFinish(apply) {
   obRead(d);
   if (d.name) S.settings.name = d.name;
   if (d.level === 'adv' && S.settings.advanced == null) S.settings.advanced = true;   // v0.9.35 : confirmé → mode avancé d'office (réglable)
+  // v0.10.236 : les haltères qu'on a vraiment à la maison (toute la progression en dépend)
+  if (apply && d.db && placeOf(d) === 'home') S.settings.gear = { ...(S.settings.gear || {}), [U()]: { ...gear(), db: { step: U() === 'lb' ? 5 : 2, max: d.db } } };
   if (apply) applyPlan(obProfile(d), d.weight, d.goalKg, d.months, { keepProgram: false, swaps: d.swaps, mine: d.own && mineTemplates(d).length ? mineTemplates(d) : null });
   if (d.sex === 'f' && d.cycle) {   // cycle menstruel : réglé à la présentation (js/cycle.ts)
     const c = cyc(); c.asked = true;
@@ -336,6 +353,24 @@ export function go(tab) {
 /* ---------------- Actions ---------------- */
 
 export const curItem = (el) => S.active.items[+el.dataset.i];
+/** v0.10.232 · feuille ouverte sur un exercice : au moment de valider, on le retrouve par séance, place et nom. Une synchro reçue entre-temps
+    recrée les objets, et la réponse se perdait dans l'ancien. */
+export function itemAgain(i) { const id = S.active.id, n = norm(S.active.items[i].name); return () => { const x = S.active?.id === id ? S.active.items[i] : null; return x && norm(x.name) === n ? x : null; }; }
+/** v0.10.232 · charge du dessus pour les séries qui restent, si la monter a un sens aujourd'hui (pas en reprise, décharge, version douce, grossesse, zone ménagée, cycle). */
+function heavierFor(it) {
+  const a = S.active;
+  if (!(it.w > 0) || it.bw || it.cz?.length || it.pz || (S.settings.advanced && it.tech === 'topset') || a.mama || a.soft || a.back || a.reset || a.deload || a.recov || it.gap || mamaHold(a.date)) return null;
+  const w = upLoad(it); return w && w > it.w ? w : null;
+}
+/** v0.10.232 · série ratée et il en reste : garder la charge, alléger, ou s'arrêter là (les séries faites restent). */
+function lighterAsk(i, it) {
+  const w = it.w > 0 && !it.bw && !(S.settings.advanced && it.tech === 'topset') ? downLoad(it) : null;
+  if (!w || w >= it.w) return;
+  openChoices(tr('{x} : et pour la suite ?', { x: tr(it.name) }), [
+    { action: 'easy-up', data: { i, w }, html: `<b>${tr('Alléger à {w}', { w: `${kg(w)} ${U()}` })}</b><span class="small muted">${tr('Les séries déjà faites gardent leur charge')}</span>` },
+    { action: 'sheet-close', html: `<b>${tr('Garder {w}', { w: `${kg(it.w)} ${U()}` })}</b><span class="small muted">${tr('Avec un peu plus de repos si besoin')}</span>` },
+    { action: 'part-stop', data: { i }, html: `<b>${tr('M\'arrêter là pour cet exercice')}</b><span class="small muted">${tr('Les séries faites sont gardées')}</span>` }]);
+}
 /** Choix « Abandonner » des feuilles Quitter la séance. */
 const abandonHTML = () => `<b style="color:var(--red)">${tr('Abandonner')}</b><span class="small muted">${tr('Rien n\'est enregistré')}</span>`;
 
@@ -401,25 +436,8 @@ function ssTidy(a, lo = -1) {
   if (a.length && a[a.length - 1].ss) a[a.length - 1].ss = false;
 }
 export const ACTIONS = {
-  goto: (el) => { if (el.dataset.p) UI.pTab = el.dataset.p; go(el.dataset.tab); },
+  goto: (el) => { if (el.closest?.('#sheet')) closeSheet(); if (el.dataset.p) UI.pTab = el.dataset.p; go(el.dataset.tab); },
   start: (el) => { closeSheet(); startSession(el.dataset.tpl); },
-  'other-session': () => {
-    // la séance qui ménage le mieux les muscles encore fatigués est conseillée
-    const rec = recovery(), list = S.templates.filter(tplReady).map((t) => ({ t, f: tplFatigue(t, rec) }));
-    const best = [...list].sort((a, b) => a.f.score - b.f.score)[0];
-    openChoices(tr('Quelle séance ?'), [...list.map(({ t, f }) => ({
-      action: 'start', data: { tpl: t.id },
-      html: `<b>${t.emergency ? ic('zap', 'zap') : t.cardio ? ic(CARDIO[trackOf(t.cardio.track).act].icon, 'cd-ic-in') : ''}${esc(tr(t.name))}${t === best.t && list.length > 1 ? ` <span class="pill green">${tr('conseillée')}</span>` : ''}</b>
-        <span class="small ${f.busy.length ? 'rec-warn' : 'rec-ok'}">${t.cardio ? `${tr('cardio')} · ${stageLabel(t.cardio)} · ${tplDuration(t)} min${f.busy.length ? ` · ${tr('jambes fatiguées')}` : ''}` : `${tr(pl(t.exercises.length) ? '{n} exercices' : '{n} exercice', { n: t.exercises.length })} · ${f.busy.length ? tr('{x} en récup', { x: groupsTxt(f.busy) }) : tr('muscles reposés')}`}</span>`,
-    })), { action: 'free-start', html: `<b>${ic('plus', 'cd-ic-in')}${tr('Séance libre')}</b><span class="small muted">${tr('tu choisis les exercices au fil de la séance')}</span>` },   // v0.9.73 : sans le mode avancé aussi
-    { action: 'ci-list', html: `<b>${ic('zap', 'cd-ic-in')}${tr('Circuits guidés')}</b><span class="small muted">${tr('8 à 20 min chez toi, au chrono : HIIT, abdos, fessiers…')}</span>` },
-    { action: 'sk-list', html: `<b>${ic('target', 'cd-ic-in')}${tr('Défis solo')}</b><span class="small muted">${tr('première traction, 30 pompes, planche : 5 à 10 min')}</span>` },
-    { action: 'out-open', html: `<b>${ic('steps', 'cd-ic-in')}${tr('Sortie libre')}</b><span class="small muted">${tr('marche, course ou vélo : temps, distance et allure')}</span>` },
-    { action: 'act-other', html: `<b>${ic('activity', 'cd-ic-in')}${tr('Une autre activité')}</b><span class="small muted">${tr('marche, vélo, elliptique, natation, sport collectif… à noter avant ou après')}</span>` },
-    { action: 'mob-list', html: `<b>${ic('waves', 'cd-ic-in')}${tr('Mobilité et étirements')}</b><span class="small muted">${tr('routines guidées de 4 à 8 min')}</span>` },
-    { action: 'tm-open', html: `<b>${ic('clock', 'cd-ic-in')}${tr('Minuteur')}</b><span class="small muted">${tr('Tabata, EMOM, AMRAP ou à ta façon')}</span>` },
-    { action: 'prog-go', html: `<b>${ic('sliders', 'cd-ic-in')}${tr('Modifier mon programme')}</b><span class="small muted">${tr('séances, exercices, séries')}</span>` }]);
-  },
   'prog-go': () => {   // v0.9.73 : le programme en un geste depuis l'accueil (il vit dans Profil)
     closeSheet(); UI.progOpen = true; UI.editTpl = null;
     if (UI.tab === 'settings') render(); else go('settings');
@@ -496,7 +514,8 @@ export const ACTIONS = {
     UI.summary.kept = true; save(); render(); toast(tr('« {x} » ajoutée à ton programme', { x: name }));
   },
 
-  'open-ex': (el) => { UI.open = +el.dataset.i; render(); },
+  // v0.10.232 : un exercice passé qu'on rouvre repart où il en était (avant : il s'affichait comme déjà fait)
+  'open-ex': (el) => { const it = curItem(el); UI.open = +el.dataset.i; if (it?.outcome === 'skip') { it.outcome = null; it.actual = null; save(); } render(); },
 
   'ob-next': () => {
     if (Date.now() - obAt < 400) return;
@@ -510,7 +529,11 @@ export const ACTIONS = {
     UI.ob = (UI.ob || 0) + 1; obAt = Date.now(); buzz(6); renderOnboard();
   },
   'ob-back': () => { if (Date.now() - obAt < 400) return; obAt = Date.now(); obRead(UI.obP); UI.ob = Math.max(0, (UI.ob || 0) - 1); renderOnboard(); },
-  'ob-set': (b) => { const d = UI.obP, k = b.dataset.k, v = b.dataset.v; obRead(d); d[k] = ['days', 'minutes', 'months', 'cardioLv', 'cardioDays'].includes(k) ? +v : k === 'bands' ? v === '1' : v; if (k === 'equip') d.bands = undefined; if (k === 'days') d.daysPick = true; if (k === 'months') d.monthsPick = true; else goalReset(d); buzz(6); renderOnboard(true); },
+  'ob-set': (b) => { const d = UI.obP, k = b.dataset.k, v = b.dataset.v; obRead(d); d[k] = ['days', 'minutes', 'months', 'cardioLv', 'cardioDays'].includes(k) ? +v : k === 'bands' ? v === '1' : v; if (k === 'equip') d.bands = undefined; if (k === 'days') d.daysPick = true; if (k === 'months') d.monthsPick = true; else goalReset(d); buzz(6); renderOnboard(true);
+    // v0.10.236 : le champ qui vient de s'ouvrir (date des règles, du terme, de la naissance) se voit ; il restait sous le bouton Suivant
+    if (k === 'cycle') setTimeout(() => document.querySelector('#onboard .ob-period')?.scrollIntoView({ behavior: smooth(), block: 'center' }), 80);
+  },
+  'ob-db': (b) => { const d = UI.obP; obRead(d); d.db = +b.dataset.v || null; d.dbAsked = true; buzz(6); renderOnboard(true); },
   'ob-cy': (b) => { const d = UI.obP, k = b.dataset.k; obRead(d); d[k] = Math.min(k === 'plen' ? 10 : 45, Math.max(k === 'plen' ? 2 : 20, (d[k] || CY[k]) + +b.dataset.d)); buzz(6); renderOnboard(true); },
   'ob-tpl': (b) => { const d = UI.obP; d.openTpl = d.openTpl === +b.dataset.i ? null : +b.dataset.i; buzz(6); unfold(`[data-action="ob-tpl"][data-i="${b.dataset.i}"]`, () => renderOnboard(true)); },
   // v0.10.63 · choix des unités dès l'inscription : poids du corps et distances (les charges se règlent dans Réglages, car elles se convertissent)
@@ -550,7 +573,7 @@ export const ACTIONS = {
     const sm = b.closest('.theme-row')?.querySelector('small'); if (sm) sm.textContent = themeTxt(b.dataset.t);
     if (document.querySelector('canvas.chart')) render(); else { repaintColors(); ambient(); }   // les courbes se redessinent ; sinon seulement les couleurs de la page
   },
-  'remind-day': (b) => { const c = remindCfg(), d = +b.dataset.d; c.days = c.days.includes(d) ? c.days.filter((x) => x !== d) : [...c.days, d].sort(); save(); buzz(8); render(); },
+  'remind-day': (b) => { const c = remindCfg(), d = +b.dataset.d; c.days = c.days.includes(d) ? c.days.filter((x) => x !== d) : [...c.days, d].sort(); c.picked = c.days.length > 0; save(); buzz(8); render(); },
   'remind-ics': () => downloadReminders(),
   'ob-place': (b) => { const d = UI.obP; obRead(d); if (placeOf(d) === b.dataset.v) return; Object.assign(d, placeDefaults(b.dataset.v)); goalReset(d); buzz(6); renderOnboard(true); },
   'ob-have': (b) => { const d = UI.obP; obRead(d); Object.assign(d, haveToggle(d, b.dataset.k)); buzz(6); renderOnboard(true); },
@@ -586,27 +609,35 @@ export const ACTIONS = {
     // v0.10.197 : aussi les exercices du programme absents d'une séance courte (sinon « pour toujours » doublait un exercice) ; jamais un exercice écarté (grossesse, zone ménagée)
     const inSession = new Set<any>([...S.active.items, ...(tplById(S.active.tplId)?.exercises || [])].map((x) => norm(x.name)));
     // v0.10.205 : hors salle, seulement ce qui se fait avec le matériel qu'on a (s'il en reste) ; le même mouvement d'abord, et le matériel est écrit
-    const allow = equipSet(profileOf()), can = groups.flatMap((gr) => CATALOG[gr]).some((c) => fits(allow, c[0], c[5]) && !inSession.has(norm(c[0])));
+    const allow = equipSet(gearNow()), can = groups.flatMap((gr) => CATALOG[gr]).some((c) => fits(allow, c[0], c[5]) && !inSession.has(norm(c[0])));
     const items = groups.flatMap((gr) => CATALOG[gr].filter((c) => !can || fits(allow, c[0], c[5])).map((c) => [swapRank(c, name), c]).sort((a, b) => a[0] - b[0]).map(([, c]) => c).filter(([n]) => !inSession.has(norm(n)) && norm(n) !== norm(name) && !mamaFlag(n)?.swap && careLoad(n).l < 2).map(([n, , , , , e]) => {
       const st = exerciseSetup(n);
       return { action: 'swap-pick', data: { i, name: n }, html: `<b>${esc(tr(n))}</b><span class="small muted">${g ? '' : `${tr(gr)} · `}${equipTxt(e)}${st.w ? ` · ${kg(st.w)} ${U()}` : ''}</span>` };
     }));
     // v0.10.173 : pas de retour proposé vers un exercice écarté pour une zone ménagée ou la grossesse
-    if (it.orig && careLoad(it.orig).l < 2 && !mamaFlag(it.orig)?.swap) items.unshift({ action: 'swap-pick', data: { i, name: it.orig }, html: `<b>${tr('Revenir à {x}', { x: esc(tr(it.orig)) })}</b><span class="small muted">${tr('exercice prévu')}</span>` });
+    const there = !S.active.at || fits(allow, catalogOf(it.orig)?.name || '', catalogOf(it.orig)?.equip || 'm');   // v0.10.241 : ailleurs, la machine prévue n'est pas là
+    if (there) if (it.orig && careLoad(it.orig).l < 2 && !mamaFlag(it.orig)?.swap) items.unshift({ action: 'swap-pick', data: { i, name: it.orig }, html: `<b>${tr('Revenir à {x}', { x: esc(tr(it.orig)) })}</b><span class="small muted">${tr('exercice prévu')}</span>` });
     openChoices(g ? tr('Remplacer ({g})', { g: tr(g).toLowerCase() }) : tr('Remplacer par'), items);
   },
   'swap-pick': (el) => {
     const i = +el.dataset.i, it = S.active.items[i], name = el.dataset.name;
     const orig = it.orig || it.name;
+    const aid = S.active.id;
     const apply = (forever) => {
+      const it = S.active?.id === aid ? S.active.items[i] : null; if (!it) { closeSheet(); return; }   // v0.10.232 : une synchro a pu recréer la séance pendant le choix
       // v0.10.197 : le lien de superset appartient à l'emplacement (gardé) ; le repos suit le nouvel exercice
       const st = exerciseSetup(name), ss = it.ss, rest = (tplById(S.active.tplId)?.exercises.find((e) => norm(e.name) === norm(name)) || newExercise(name)).rest;
       Object.assign(it, { name, w: st.w, reps: st.reps, min: st.min, max: st.max, inc: st.inc, fails: st.fails, bw: !!st.bw, note: cueOf(name), orig: norm(name) === norm(orig) ? null : orig, ...SWAP_RESET, cz: careLoad(name).hit.length ? careLoad(name).hit : undefined, log: undefined, setsDone: 0, uni: uniOf({ name }), warmDone: 0 });   // v0.10.141 : côté par côté et échauffement suivent le nouvel exercice   // v0.9.69 : rien ne reste de l'ancien exercice (décharge, reprise, cycle)
       if (ss !== undefined) it.ss = ss;
       if (rest) it.rest = rest;
+      // v0.10.232 : reprise, décharge, après l'accouchement : le remplaçant suit l'allègement annoncé (avant : 100 % de la charge), et la charge normale revient ensuite
+      it.w0 = undefined;
+      { const li: any = sessionItem(name); if (li.w != null && li.w < (st.w ?? Infinity)) Object.assign(it, { w: li.w, back: li.back, base: li.base, gap: li.gap, gapF: li.gapF }); else if (S.active.soft || S.active.deload || S.active.recov) it.base = st.w; }
+      if (norm(name) === norm(orig)) { const x = tplById(S.active.tplId)?.exercises.find((e) => norm(e.name) === norm(name)); if (x) { it.prog = x.prog; it.tech = x.tech; if (x.pre && !it.back) it.pre = x.pre; } }
+      it.w0 = it.w ?? null;
       if (forever && it.orig) {
         const t = tplById(S.active.tplId), x = t?.exercises.find((e) => norm(e.name) === norm(orig));
-        if (x) { Object.assign(x, { name, w: st.w, reps: st.reps, min: st.min, max: st.max, inc: st.inc, fails: st.fails, note: cueOf(name), ...(rest ? { rest } : {}) }); if (st.bw) x.bw = true; else delete x.bw; delete x.pre; }   // v0.10.108 : pas de rattrapage hérité de l'ancien exercice
+        if (x) { Object.assign(x, { name, w: st.w, reps: st.reps, min: st.min, max: st.max, inc: st.inc, fails: st.fails, note: cueOf(name), ...(rest ? { rest } : {}) }); if (st.bw) x.bw = true; else delete x.bw; delete x.pre; delete x.uni; delete x.limit; }   // v0.10.108 : pas de rattrapage hérité de l'ancien exercice
         it.orig = null;
         if (!x) forever = false;   // v0.10.141 : séance libre ou exercice ajouté en séance : rien à mettre à jour dans le programme
       }
@@ -615,14 +646,14 @@ export const ACTIONS = {
     };
     if (norm(name) === norm(orig)) return apply(false);
     UI.swapApply = apply;
-    openChoices(tr(name), [
+    openChoices(tr('Remplacer {a} par {b} ?', { a: tr(it.name), b: tr(name) }), [
       { action: 'swap-scope', data: { f: 0 }, html: `<b>${tr('Seulement aujourd\'hui')}</b><span class="small muted">${tr('La prochaine fois, l\'exercice prévu revient')}</span>` },
       { action: 'swap-scope', data: { f: 1 }, html: `<b>${tr('Pour les prochaines séances aussi')}</b><span class="small muted">${tr('Remplace l\'exercice dans le programme')}</span>` },
     ]);
   },
   // variante plus facile (−1) ou plus dure (+1) du même mouvement, avec le même choix de portée que Remplacer
   variant: (el) => {
-    const i = +el.dataset.i, name = variantOf(S.active.items[i].name, +el.dataset.d);
+    const i = +el.dataset.i, name = freeVariant(S.active.items[i], +el.dataset.d);
     // v0.10.197 : une variante écartée (grossesse, zone ménagée) n'est pas prise
     if (name && (mamaFlag(name)?.swap || careLoad(name).l >= 2)) { toast(tr('Pas conseillé en ce moment')); return; }
     if (name) ACTIONS['swap-pick']({ dataset: { i, name } });
@@ -632,7 +663,7 @@ export const ACTIONS = {
   // Stagnation : propositions
   stuck: (el) => {
     const i = +el.dataset.i, it = S.active.items[i];
-    const light = it.w > 0 ? Math.max(it.inc, roundTo(it.w * 0.9, it.inc)) : null;
+    const light = it.w > 0 ? downLoad(it) ?? it.w : null;
     openChoices(tr('Débloquer la progression'), [
       ...(light ? [{ action: 'stuck-light', data: { i }, html: `<b>${tr('Alléger et repartir')}</b><span class="small muted">${tr('{a} → {b}, {n} reps, puis on remonte', { a: kg(it.w), b: `${kg(light)} ${U()}`, n: it.min })}</span>` }] : []),
       { action: 'swap', data: { i }, html: `<b>${tr('Changer d\'exercice')}</b><span class="small muted">${tr('Une variante relance souvent la progression')}</span>` },
@@ -642,7 +673,7 @@ export const ACTIONS = {
   'stuck-light': (el) => {
     const it = S.active.items[+el.dataset.i];
     const inc = it.inc || 2.5;
-    it.w = Math.max(inc, roundTo(it.w * 0.9, inc)); it.reps = it.min; it.fails = 0;
+    it.w = downLoad(it) ?? Math.max(inc, roundTo(it.w * 0.9, inc)); it.reps = it.min; it.fails = 0;
     (S.stuckReset || (S.stuckReset = {}))[norm(it.name)] = dk();   // v0.9.89 : la stagnation se recompte à partir d'ici
     closeSheet(); save(); render(); toast(tr('Charge allégée pour repartir'));
   },
@@ -658,27 +689,32 @@ export const ACTIONS = {
   },
   'set-done': (el) => {
     const it = curItem(el), i = +el.dataset.i, adv = !!S.settings.advanced;
-    takeSuggested(it);
+    startNow(S.active); takeSuggested(it);
     if (it.w == null && !it.bw) { toast(tr('Choisis d\'abord la charge')); return; }
     // v0.9.38 · dernière série au max (AMRAP) : on demande combien de reps
     if (adv && it.tech === 'amrap' && it.setsDone === it.sets - 1 && !el.dataset.reps) {
-      return openStepper({ title: tr('Combien de reps à cette dernière série ?'), sub: tr('Objectif : au moins {n}', { n: it.reps }), value: it.reps, min: 0, max: 100, unit: 'reps',
+      return openStepper({ title: tr(timed(it.name) ? 'Combien de secondes à cette dernière série ?' : 'Combien de reps à cette dernière série ?'), sub: tr('Objectif : au moins {n}', { n: it.reps }), value: it.reps, min: 0, max: timed(it.name) ? 600 : Math.max(100, it.reps + 20), unit: timed(it.name) ? 's' : 'reps',
         onOk: (v) => ACTIONS['set-done']({ dataset: { i, reps: String(v) } }) });
     }
     if (it.setsDone < it.sets) { const n = el.dataset.reps != null ? +el.dataset.reps : it.reps; it.log = it.log || [];   // v0.9.71 : chaque série est notée, mode avancé ou non
       it.log.length = Math.min(it.log.length, it.setsDone); while (it.log.length < it.setsDone) it.log.push({ reps: it.reps, w: setWeight(it, it.log.length), ...(it.uni ? { l: it.reps, r: it.reps } : {}) });   // v0.10.130 : jamais de case vide (séries validées par « Tout fait » puis une annulée)
       it.log.push({ reps: n, w: setWeight(it, it.setsDone), ...(it.uni ? { l: n, r: n } : {}) }); }   // v0.9.36 : série notée à l'objectif, corrigeable
     it.setsDone = Math.min(it.sets, it.setsDone + 1);
-    buzz(30);
+    // v0.10.232 : « + Série » faite sur un exercice déjà validé : le résultat suit le carnet
+    if (it.outcome && it.outcome !== 'skip' && it.setsDone === it.sets && it.log?.length >= it.sets) { const r = logOutcome(it); it.outcome = r.o; it.actual = r.o === 'done' ? null : r.actual; if (r.w != null) it.w = r.w; }
+    buzz(30); UI.rep = null;
+    // v0.10.235 · meilleure série : dite quand elle tombe (une fois, sauf si la suivante fait encore mieux)
+    const best = bestNow(it); if (best && best.k === it.setsDone - 1) { buzz([30, 60, 90]); toast(tr('Meilleure série : {a}', { a: setTxt(best.x) })); } const said = best && best.k === it.setsDone - 1 ? `${tr('Meilleure série : {a}', { a: setTxt(best.x) })} · ` : '';
     // v0.9.38 · superset (2 exercices) ou circuit (v0.9.42, 3 ou plus) : on enchaîne sans repos, le repos vient après le tour
     const a = S.active.items, live = (x) => x && !x.outcome && x.setsDone < x.sets, [gs, ge] = chainOf(a, i);
     const nextIn = adv && ge > gs ? a.findIndex((x, j) => j > i && j <= ge && live(x)) : -1;
     const firstIn = adv && ge > gs && nextIn < 0 ? a.findIndex((x, j) => j >= gs && j <= i && live(x)) : -1;
-    if (nextIn >= 0) { stopTimer(); UI.open = nextIn; UI.lastOpen = null; toast(tr('Enchaîne : {x}', { x: tr(a[nextIn].name) })); }
-    else if (firstIn >= 0 && firstIn !== i) { startRest(it.rest, tr('{x} ensuite', { x: tr(a[firstIn].name) })); UI.open = firstIn; UI.lastOpen = null; }
+    if (nextIn >= 0) { stopTimer(); UI.open = nextIn; UI.lastOpen = null; toast(`${said}${tr('Enchaîne : {x}', { x: tr(a[nextIn].name) })}`); }
+    else if (firstIn >= 0 && firstIn !== i) { startRest(it.rest, tr('{x} ensuite', { x: tr(a[firstIn].name) }), it.name); UI.open = firstIn; UI.lastOpen = null; }
     else if (adv && it.tech === 'rp' && it.setsDone === it.sets) startRest(15, tr('Repos-pause : encore quelques reps'));   // v0.9.42
-    else if (it.setsDone < it.sets) startRest(it.rest, tr('Série {i}/{n} ensuite', { i: it.setsDone + 1, n: it.sets }));
-    else stopTimer();
+    else if (it.setsDone < it.sets) startRest(it.rest, tr('Série {i}/{n} ensuite', { i: it.setsDone + 1, n: it.sets }), it.name);
+    // v0.10.232 : le repos continue entre deux exercices (il est compté dans la durée annoncée, mais n'était pas chronométré)
+    else { const nx = a.find((x) => x !== it && !x.outcome && (x.setsDone < x.sets || (adv && x.tech === 'rp'))); if (nx) startRest(it.rest, tr('{x} ensuite', { x: tr(nx.name) }), it.name); else stopTimer(); }
     UI.justSet = i;
     save(); render();
     UI.justSet = null;
@@ -688,8 +724,9 @@ export const ACTIONS = {
     // v0.10.145 : en fin d'enchaînement, TOUS les exercices du tour finis se valident (avant : seul le dernier, les autres pouvaient disparaître)
     if (nextIn < 0 && (firstIn < 0 || firstIn === i)) {
       const idx = adv && ge > gs ? Array.from({ length: ge - gs + 1 }, (_, k) => gs + k) : [i];
+      const sid = S.active.id;   // v0.10.232 : retrouvé par séance et nom (une synchro recrée les objets)
       idx.forEach((j, n) => { const x = a[j];
-        if (x && x.setsDone === x.sets && !x.outcome && !(adv && x.tech === 'rp')) setTimeout(() => { if (S.active?.items?.[j] === x && !x.outcome && x.setsDone === x.sets) ACTIONS.outcome({ dataset: { o: 'done', i: String(j) } }); }, 650 + n * 30); });
+        if (x && x.setsDone === x.sets && !x.outcome && !(adv && x.tech === 'rp')) setTimeout(() => { if (S.active?.id === sid && S.active.items[j] && norm(S.active.items[j].name) === norm(x.name) && !S.active.items[j].outcome && S.active.items[j].setsDone === S.active.items[j].sets) ACTIONS.outcome({ dataset: { o: 'done', i: String(j), auto: '1' } }); }, 650 + n * 30); });
     }
   },
   'x-tech': (el) => { const x = S.templates.flatMap((t) => t.exercises).find((e) => e.id === el.dataset.id); if (!x) return; if (el.dataset.v === 'none') delete x.tech; else x.tech = el.dataset.v; buzz(6); save(); render(); },
@@ -715,7 +752,7 @@ export const ACTIONS = {
   'act-step': (el) => { UI.act.min = Math.max(5, Math.min(600, (UI.act.min || 0) + +el.dataset.d)); buzz(8); refreshActivity(); },
   'act-int': (el) => { UI.act.int = el.dataset.v; buzz(8); refreshActivity(); },
   'act-ok': () => saveActivity(),
-  'act-del': () => { const id = UI.act?.id, k = UI.act?.day || fday(), was = actsOf(k), gone = was.find((a) => a.id === id), at = was.indexOf(gone); closeSheet(); S.activities[k] = actsOf(k).filter((a) => a.id !== id); if (!S.activities[k].length) delete S.activities[k]; save(); render(); toast(tr('Activité supprimée'), () => { const cur = actsOf(k).slice(); if (gone && !cur.some((a) => a.id === id)) cur.splice(Math.min(at, cur.length), 0, gone); S.activities[k] = cur; save(); render(); if (cloudUser()) { cloudPushSummary(); cloudPushScores(); } }); if (cloudUser()) { cloudPushSummary(); cloudPushScores(); } },
+  'act-del': () => { const id = UI.act?.id, k = UI.act?.day || fday(), was = actsOf(k), gone = was.find((a) => a.id === id), at = was.indexOf(gone); closeSheet(); S.activities[k] = actsOf(k).filter((a) => a.id !== id); save(); render(); toast(tr('Activité supprimée'), () => { const cur = actsOf(k).slice(); if (gone && !cur.some((a) => a.id === id)) cur.splice(Math.min(at, cur.length), 0, gone); S.activities[k] = cur; save(); render(); if (cloudUser()) { cloudPushSummary(); cloudPushScores(); } }); if (cloudUser()) { cloudPushSummary(); cloudPushScores(); } },
   // calories conseillées recalculées (Profil › Objectif et nutrition)
   'kcal-advised': () => {
     const n = advisedNutrition(); if (!n) { toast(tr('Pèse-toi d\'abord : le calcul part de ton poids')); return; }
@@ -746,23 +783,31 @@ export const ACTIONS = {
     const s = S.sessions.find((x) => x.id === el.dataset.id); if (!s) return;
     if (!confirm(tr('Supprimer la séance « {x} » du {d} ? Elle sort de l\'historique et de la série. Les charges déjà ajustées pour la prochaine fois ne changent pas.', { x: tr(s.name), d: fmtDate(s.date, { day: 'numeric', month: 'long' }) }))) return;
     // v0.10.154 : le résumé et les scores envoyés aux amis suivent tout de suite (avant : à la synchro suivante)
-    S.sessions = S.sessions.filter((x) => x !== s); save(); closeSheet(); render(); toast(tr('Séance supprimée'));
+    S.sessions = S.sessions.filter((x) => x !== s);
+    redoRecords(new Set((s.results || []).map((r) => norm(r.name))), s.date); levelKeep();   // v0.10.234 : trophées des séances suivantes et niveau recalculés, comme après une correction
+    save(); closeSheet(); render(); toast(tr('Séance supprimée'));
     if (cloudUser()) { cloudPushSummary(); cloudPushScores(); }
   },
   'set-w': (el) => {
-    const it = curItem(el);
+    const it = curItem(el), again = itemAgain(+el.dataset.i);
     const steps = U() === 'lb' ? [1, 2.5, 5, 10] : [0.5, 1, 2.5, 5];   // crans de − et + ; la valeur exacte se tape aussi
     if (it.bw) return openStepper({ steps,   // v0.9.39 : lest (+) ou assistance (−) sur un exercice au poids du corps
       title: tr(it.name), sub: tr('Lest : charge ajoutée (ceinture, gilet). Assistance : en négatif (machine, élastique). 0 = poids du corps seul.'), value: it.w || 0, step: it.inc || 2.5, min: -100, max: 200, unit: U(),
-      onOk: (v) => { const old = it.w; it.w = round2(v) || null; logW(it, old); save(); render(); },
+      onOk: (v) => {
+        const it = again(); if (!it) return;
+        const old = it.w, now = round2(v) || null;
+        // v0.10.232 : lest ajouté ou retiré en cours d'exercice : les séries déjà faites gardent le leur (0 = sans), sinon « 15 reps à 20 kg » pour des séries sans lest
+        if (it.log?.length && it.setsDone < it.sets && (old || 0) !== (now || 0)) { for (const l of it.log) if (l && l.w == null) l.w = 0; it.w = now ?? 0; } else it.w = now;
+        logW(it, old); save(); render();
+      },
     });
     openStepper({ steps,
       title: tr(it.name), sub: tr(it.w == null ? 'Première fois : tu devrais pouvoir encore faire 2 ou 3 reps à la fin. Ajuste si besoin.' : 'Charge utilisée'), value: it.w ?? suggestWeight(it.name) ?? 10, step: it.inc || 1, min: 0, max: U() === 'lb' ? 880 : 400, unit: U(),
-      onOk: (v) => { const old = it.w; if (it.w == null) it.firstW = true; it.w = round2(v); logW(it, old); save(); render(); },
+      onOk: (v) => { const it = again(); if (!it) return; const old = it.w; if (it.w == null) it.firstW = true; it.w = round2(v); logW(it, old); save(); render(); stepsAsk(it, old ?? suggestWeight(it.name)); },
     });
   },
   'warm-set': (el) => {
-    const it = curItem(el), k = +el.dataset.k;
+    const it = curItem(el), k = +el.dataset.k; startNow(S.active);
     it.warmDone = (it.warmDone || 0) > k ? k : k + 1;   // toucher une série faite la décoche
     buzz(15); save(); render();
   },
@@ -779,7 +824,7 @@ export const ACTIONS = {
   'se-step': (el) => {
     const e = UI.setEd, it = S.active.items[e.i], d = +el.dataset.d;
     const f = el.dataset.f;
-    if (f === 'reps' || f === 'l' || f === 'r') { e[f] = Math.max(0, Math.min(100, e[f] + d)); if (e.l != null) e.reps = Math.min(e.l, e.r); }
+    if (f === 'reps' || f === 'l' || f === 'r') { e[f] = Math.max(0, Math.min(timed(it.name) ? 600 : Math.max(100, e[f]), e[f] + d)); if (e.l != null) e.reps = Math.min(e.l, e.r); }
     else e.w = Math.max(it.bw ? -100 : 0, round2((e.w ?? it.w ?? 0) + d * (it.inc || 1)));   // v0.10.167 : au centième (palier 1,25 : 63,75 et non 63,8)
     buzz(6); $('#sheet-body').innerHTML = setEditHTML();
   },
@@ -792,50 +837,78 @@ export const ACTIONS = {
     UI.setEd = null; closeSheet(); save(); render();
   },
   outcome: (el) => {
-    const it = curItem(el);
+    const it = curItem(el), i = +el.dataset.i, again = itemAgain(i), was = JSON.stringify(it), auto = el.dataset.auto === '1';
     let o = el.dataset.o;
-    const commit = (actual = null) => {
-      // v0.10.108 : « Raté » avec moins de reps que des séries déjà notées : ces séries ne disent plus vrai (record et tonnage faussés)
-      if (o === 'fail' && actual != null && it.log?.some((l) => l && l.reps > actual)) it.log = undefined;
-      // v0.10.167 : « Trop facile : 15 reps » après des séries notées à 10 : le carnet suit (force estimée, niveau et tonnage lisent le carnet)
-      if (o === 'easy' && actual != null) for (const l of it.log || []) if (l && l.reps < actual) { l.reps = actual; if (l.l != null) l.l = l.r = actual; }
+    if (o === 'skip' && it.setsDone >= it.sets && it.log?.length) o = 'done';   // v0.10.232 : toutes les séries sont faites (repos-pause, exercice rouvert) : « Passer » ne les efface pas
+    if (o !== 'skip') startNow(S.active);
+    // fromLog : le résultat vient du carnet (« Tout fait », validation toute seule) ; il est juste tel quel et n'est jamais réécrit
+    const commit = (actual = null, fromLog = false) => {
+      const it = again(); if (!it) return;
+      // v0.10.232 : le carnet garde les séries notées (10, 10 puis « Raté » à 6 = 10 · 10 · 6). S'il est plein et qu'aucune série ne dit la réponse, la dernière la prend
+      if (!fromLog && o === 'fail' && actual != null && it.log?.length >= it.sets && !it.log.some((l) => l && l.reps <= actual)) it.log.length = it.sets - 1;
+      // v0.10.167 : « Trop facile : 15 reps » après toutes les séries notées à l'objectif : le carnet suit (force estimée, niveau et tonnage lisent le carnet)
+      if (!fromLog && o === 'easy' && actual != null && it.log?.length >= it.sets) for (const l of it.log) if (l && l.reps < actual) { l.reps = actual; if (l.l != null) l.l = l.r = actual; }
+      if ((o === 'easy' || o === 'fail') && S.settings.advanced && it.tech === 'topset' && !it.log?.length) it.log = [{ reps: actual ?? it.reps, w: setWeight(it, 0) }];   // v0.10.234 : les séries allégées comptent à leur charge
       // v0.10.189 : « Trop facile » ou « Raté » après quelques séries notées : le carnet est complété (sinon le tonnage du récap ne comptait que les séries notées)
       if ((o === 'easy' || o === 'fail') && it.log?.length) while (it.log.length < it.sets) { const n = actual ?? it.reps, side = it.log.some((l) => l?.l != null); it.log.push({ reps: n, w: setWeight(it, it.log.length), ...(side ? { l: n, r: n } : {}) }); }
-      it.outcome = o; it.actual = actual; it.setsDone = it.sets;
-      UI.open = null; UI.justDone = o === 'skip' ? null : +el.dataset.i; stopTimer(); buzz(40); save(); render(); UI.justDone = null;
-      document.querySelector<HTMLInputElement>('.ex-open')?.scrollIntoView({ behavior: smooth(), block: 'center' });
-      if (o === 'done') toast(tr('{x} : validé', { x: tr(it.name) }));
+      it.outcome = o; it.actual = actual; if (o !== 'skip') it.setsDone = it.sets;
+      UI.open = null; UI.justDone = o === 'skip' ? null : i;
+      // v0.10.232 : s'arrêter après 2 séries ne coupe pas le repos en cours ; il annonce l'exercice suivant
+      if (o === 'skip' && T.on) { const nx = S.active.items.find((x) => !x.outcome); if (nx) T.label = tr('{x} ensuite', { x: tr(nx.name) }); else stopTimer(); } else if (!auto) stopTimer();
+      buzz(40); save(); render(); UI.justDone = null;
+      document.querySelector<HTMLInputElement>('.ex-open')?.scrollIntoView({ behavior: smooth(), block: 'start' });
+      // v0.10.232 : « Annuler » remet l'exercice comme avant l'appui
+      const undo = auto ? undefined : () => { if (!again()) return; S.active.items[i] = JSON.parse(was); UI.open = i; UI.lastOpen = null; save(); render(); };
+      if (o === 'done' && !fromLog) toast(tr('{x} : validé', { x: tr(it.name) }), undo);
+      else if (o === 'skip') toast(tr(partOf(it) ? (pl(it.setsDone) ? '{x} : tes {n} séries sont gardées' : '{x} : ta série est gardée') : '{x} : passé', { x: tr(it.name), n: it.setsDone }), undo);
+      else if (!fromLog) toast(tr(o === 'easy' ? '{x} : noté, trop facile' : '{x} : noté, raté', { x: tr(it.name) }), undo);
     };
     if (o !== 'skip') takeSuggested(it);
     if (it.w == null && !it.bw && o !== 'skip') { toast(tr('Choisis d\'abord la charge')); return; }   // v0.9.69 : le poids du corps n'a pas de charge
     // v0.9.36 · séries notées : « Tout fait » complète les séries restantes à l'objectif, puis le résultat se lit dans les séries
-    if (o === 'done' && it.log?.length) {
-      while (it.log.length < it.sets) it.log.push({ reps: it.reps, w: setWeight(it, it.log.length) });
+    if (o === 'done' && S.settings.advanced && it.tech === 'topset') it.log ||= [];   // v0.10.234 : « Tout fait » sans cocher : les séries allégées comptent à leur charge
+    // v0.10.235 : « − 8 reps + » puis « Tout fait » : la série en cours prend les reps choisies
+    if (o === 'done' && it.setsDone < it.sets && repsNow(it, i) !== it.reps) { const v = repsNow(it, i); it.log ||= []; while (it.log.length < it.setsDone) it.log.push({ reps: it.reps, w: setWeight(it, it.log.length), ...(it.uni ? { l: it.reps, r: it.reps } : {}) }); it.log.length = it.setsDone; it.log.push({ reps: v, w: setWeight(it, it.setsDone), ...(it.uni ? { l: v, r: v } : {}) }); }
+    if (o === 'done' && (it.log?.length || (it.log && S.settings.advanced && it.tech === 'topset'))) {
+      while (it.log.length < it.sets) it.log.push({ reps: it.reps, w: setWeight(it, it.log.length), ...(it.uni ? { l: it.reps, r: it.reps } : {}) });
       const r = logOutcome(it);
       if (r.w != null) it.w = r.w;
-      if (r.o !== 'done') { o = r.o; toast(tr(r.o === 'fail' ? '{n} reps à la série la plus dure : on retente la prochaine fois' : '{n} reps minimum : plus facile que prévu', { n: r.actual })); commit(r.actual); return; }
+      if (r.o !== 'done') { o = r.o; toast(tr(r.o === 'fail' ? '{n} {u} à la série la plus dure : on retente la prochaine fois' : '{n} {u} minimum : plus facile que prévu', { n: r.actual, u: timed(it.name) ? 's' : 'reps' })); commit(r.actual, true); return; }
     }
-    if (o === 'fail') return openStepper({ title: tr('Combien de reps à ta série la plus dure ?'), sub: tr('Objectif : {n} reps', { n: it.reps }), value: Math.max(0, it.reps - 2), min: 0, max: it.reps - 1, unit: 'reps', onOk: commit });
-    if (o === 'easy') return openStepper({ title: tr('Combien de reps tu as pu faire ?'), sub: tr('Objectif : {n} reps', { n: it.reps }), value: it.reps + 2, min: it.reps + 1, max: 100, unit: 'reps', onOk: commit });
+    const secs = timed(it.name), unit = secs ? 's' : 'reps', top = secs ? 600 : Math.max(100, it.reps + 20), partial = it.setsDone > 0 && it.setsDone < it.sets && it.log?.length > 0;
+    // v0.10.232 : en cours d'exercice, « Raté » parle de la série du moment : elle est notée, les autres restent ; s'il en reste, on propose plus léger
+    if (o === 'fail' && partial) return openStepper({ title: tr(secs ? 'Combien de secondes à la série {n} ?' : 'Combien de reps à la série {n} ?', { n: it.setsDone + 1 }), sub: tr('Objectif : {n} {u}', { n: it.reps, u: unit }), value: Math.max(0, it.reps - 2), min: 0, max: Math.max(0, it.reps - 1), unit,
+      onOk: (v) => { if (!again()) return; ACTIONS['set-done']({ dataset: { i: String(i), reps: String(v) } }); const x = again(); if (x && !x.outcome && x.setsDone < x.sets) lighterAsk(i, x); } });
+    if (o === 'easy' && partial && !el.dataset.all) { const up = heavierFor(it); if (up) return openChoices(tr('Trop facile ?'), [
+      { action: 'easy-up', data: { i, w: up }, html: `<b>${tr('Monter à {w} pour la suite', { w: `${kg(up)} ${U()}` })}</b><span class="small muted">${tr('Les séries déjà faites gardent leur charge')}</span>` },
+      { action: 'outcome', data: { o: 'easy', i, all: 1 }, html: `<b>${tr('Tout l\'exercice est trop facile')}</b><span class="small muted">${tr('Il est validé, et la prochaine séance montera')}</span>` }]); }
+    if (o === 'fail') return openStepper({ title: tr(secs ? 'Combien de secondes à ta série la plus dure ?' : 'Combien de reps à ta série la plus dure ?'), sub: tr('Objectif : {n} {u}', { n: it.reps, u: unit }), value: Math.max(0, it.reps - 2), min: 0, max: Math.max(0, it.reps - 1), unit, onOk: (v) => commit(v) });
+    if (o === 'easy') return openStepper({ title: tr(secs ? 'Combien de secondes tu as tenu ?' : 'Combien de reps tu as pu faire ?'), sub: tr('Objectif : {n} {u}', { n: it.reps, u: unit }), value: it.reps + (secs ? 5 : 2), min: it.reps + 1, max: top, unit, onOk: (v) => commit(v) });
     commit();
   },
+  'part-stop': (el) => { closeSheet(); ACTIONS.outcome({ dataset: { o: 'skip', i: el.dataset.i } }); },
+  'easy-up': (el) => { closeSheet(); ACTIONS['set-w-to'](el); },
   quit: () => (S.active?.kind === 'cardio' ? openChoices(tr('Quitter la séance ?'), [
+    ...quitExtra(),
     ...(S.active.run && !S.active.ended ? [{ action: 'cd-stop', html: `<b>${tr('Terminer maintenant')}</b><span class="small muted">${tr('Ce qui est fait est enregistré')}</span>` }] : []),
     { action: 'abandon', html: abandonHTML() },
   ]) : openChoices(tr('Quitter la séance ?'), [
-    { action: 'finish', html: `<b>${tr('Valider ce qui est fait')}</b><span class="small muted">${tr('Les exercices non validés sont ignorés')}</span>` },
+    ...quitExtra(),
+    { action: 'finish', html: `<b>${tr('Valider ce qui est fait')}</b><span class="small muted">${tr('Les séries faites sont gardées')}</span>` },
     { action: 'abandon', html: abandonHTML() },
   ])),
   abandon: () => { closeSheet(); gpsStop(); S.active = null; stopTimer(); keepAwake(false); save(); render(true, 'zoom'); },
   finish: () => {
     closeSheet();
     if (S.active?.kind === 'cardio') {
+      // v0.10.232 : arrêtée dans la première minute : rien ne compte (série, palier, historique), comme une sortie libre trop courte
+      if (S.active.run && cdRaw(S.active) < 60) { (ACTIONS.abandon as any)(); toast(tr('Moins d\'une minute : rien n\'est enregistré')); return; }
       if (!S.active.ended) { cdStop(true); return; }
       if (!S.active.feel) { toast(tr('Dis-moi d\'abord comment c\'était')); return; }
       finishCardio(); return;
     }
     settleItems(S.active);
-    if (!S.active.items.some((it) => it.outcome && it.outcome !== 'skip')) { toast(tr('Fais au moins un exercice, ou abandonne la séance')); return; }
+    if (!S.active.items.some((it) => (it.outcome && it.outcome !== 'skip') || partOf(it))) { toast(tr('Fais au moins une série, ou abandonne la séance')); return; }
     // v0.9.69 : une séance presque entièrement passée ne compte pas pour la série, les défis et les badges
     if (!sessionEnough(S.active)) {
       return openChoices(tr('Séance très courte'), [
@@ -916,7 +989,14 @@ export const ACTIONS = {
   },
   // v0.10.211 : fermer la liste d'exercices pendant la saisie d'une séance passée ramène à la saisie (elle n'est pas perdue)
   'sheet-close': () => { if (UI.pickFor === 'hist' && UI.hE) return edSheet(); closeSheet(); },
-  'timer-add': (el) => shiftTimer(+el.dataset.sec),
+  'timer-add': (el) => {
+    shiftTimer(+el.dataset.sec);
+    // v0.10.235 : le repos réglé vaut pour les séries suivantes du même exercice ; le programme, seulement si on le demande au bilan
+    const it = T.on && T.who ? S.active?.items?.find((x) => norm(x.name) === norm(T.who)) : null;
+    if (it) { it.rest0 ??= it.rest; it.rest = Math.max(15, Math.min(600, Math.round(T.total / 15000) * 15)); save(); }
+  },
+  'rest-keep': () => { const R = UI.summary?.rests || []; for (const r of R) for (const t of S.templates) for (const x of t.exercises || []) if (norm(x.name) === norm(r.name) && (t.id === r.tpl || ((x.min ?? x.reps) === r.min && (x.max ?? x.reps) === r.max))) x.rest = r.to; if (UI.summary) UI.summary.rests = null; save(); buzz(10); render(); toast(tr('Temps de repos gardés')); },
+  'rep-adj': (el) => { const i = +el.dataset.i, it = S.active.items[i], v = Math.max(0, Math.min(Math.max(100, it.reps + 20), repsNow(it, i) + +el.dataset.d)); UI.rep = { id: S.active.id, i, k: it.setsDone, n: it.name, v }; buzz(6); render(); srSay(`${v} reps`); },
   'timer-stop': () => stopTimer(),
 
   'edit-tpl': (el) => { UI.editTpl = el.dataset.id || null; UI.openX = null; render(true, UI.editTpl ? 'fwd' : 'back'); },
@@ -973,7 +1053,7 @@ export const ACTIONS = {
       if (S.active.items.some((x) => norm(x.name) === norm(name))) { toast(tr('Déjà dans la séance : ajoute-lui des séries')); return; }   // v0.10.145 : un doublon réécrivait la charge du programme
       S.active.items.push(sessionItem(name)); UI.open = S.active.items.length - 1; UI.lastOpen = null; UI.pickFor = null;
       closeSheet(); save(); render(); toast(tr('{x} ajouté à la séance', { x: tr(name) }));
-      setTimeout(() => document.querySelector<HTMLInputElement>('.ex-open')?.scrollIntoView({ behavior: smooth(), block: 'center' }), 60);
+      setTimeout(() => document.querySelector<HTMLInputElement>('.ex-open')?.scrollIntoView({ behavior: smooth(), block: 'start' }), 60);
       return;
     }
     const t = tplById(UI.editTpl); if (!t) return;
@@ -995,7 +1075,7 @@ export const ACTIONS = {
   },
   'celeb-close': () => closeCeleb(),
   'celeb-share': () => { const sh = CELEB[0]?.share; closeCeleb(); if (sh) openCard('moment', sh, tr(sh.kind === 'rank' ? 'Partager ton niveau' : 'Partager ta série')); },
-  'meal-add': (el) => { if (UI.tab !== 'food') UI.foodDay = null; UI.mealSlot = el?.dataset?.s || slotNow(); openMealSheet(); },
+  'meal-add': (el) => { if (UI.tab !== 'food') UI.foodDay = null; UI.mealSlot = el?.dataset?.s || slotNow(); trayStart(); openMealSheet(); },
   'food-day': (el) => { const d = el.dataset.d; if (!d || d > dk()) return; UI.foodDay = d === dk() ? null : d; buzz(10); render(false, d < (UI.lastFoodDay || dk()) ? 'back' : 'fwd'); UI.lastFoodDay = d; },
   'meal-slot': (el) => {
     UI.mealSlot = el.dataset.s; buzz(10);
@@ -1029,8 +1109,11 @@ export const ACTIONS = {
   'portion-ok': () => {
     const P = UI.portion;
     if (!(P.q > 0) || !Number.isFinite(P.q)) { toast(tr('Indique une quantité')); return; }   // v0.9.59 : eau, thé… (0 kcal) s'ajoutent quand même ; v0.10.111 : 2 g d'un aliment léger (arrondi à 0 kcal) aussi ; v0.10.130 : jamais une quantité infinie
-    closeSheet();
     const extra = P.g ? { g: P.g, u: P.unit || 'g', m: P.mode } : {};
+    if (!P.id && P.code) { const s = scanOf(P.code); if (s) keepScan(P.code, { ...s, q: P.q, m: P.mode }); }   // v0.10.237 : la quantité de ce produit, pour la prochaine fois
+    // v0.10.237 : venu de « Ajouter un repas », on y revient, l'aliment dans l'assiette
+    if (!P.id && UI.tray) { trayAdd([{ name: P.name, kcal: P.kcal, p: P.p, q: P.q, ...extra, c: P.c, f: P.f, ...(P.pu ? { pu: 1 } : {}) }], P.day); openMealSheet(); return; }
+    closeSheet();
     if (!P.id) return addMeal(P.name, P.kcal, P.p, P.q, { ...extra, c: P.c, f: P.f, ...(P.pu ? { pu: 1 } : {}) }, P.day);   // v0.10.123 : protéines inconnues, toujours
     const k = P.day || fday(), m = mealsOf(k).find((x) => x.id === P.id); if (!m) return;
     const sBefore = streak().n, wasOk = foodStatus(k) === 'ok';
@@ -1051,16 +1134,16 @@ export const ACTIONS = {
     addMeals(list.map((m) => ({ name: m.name, kcal: m.bk ?? m.kcal, p: m.bp ?? m.p, c: m.bc, f: m.bf, q: m.q || 1, slot: m.slot, g: m.g, u: m.u, m: m.m, pu: m.pu })));
   },
   'meal-copy': (el) => {
-    const from = mealsOf(addDays(fday(), -1)).filter((m) => m.slot === el.dataset.s);
-    closeSheet(); if (!from.length) return; addMeals(from.map((m) => ({ name: m.name, kcal: m.bk ?? m.kcal, p: m.bp ?? m.p, c: m.bc, f: m.bf, q: m.q || 1, slot: m.slot, g: m.g, u: m.u, m: m.m, pu: m.pu })));   // v0.10.110 : protéines inconnues gardées, comme pour la journée
+    const day = UI.tray?.day || fday(), from = mealsOf(addDays(day, -1)).filter((m) => m.slot === el.dataset.s);   // v0.10.237 : le jour de la feuille, même après minuit
+    closeSheet(); if (!from.length) return; addMeals(from.map((m) => ({ name: m.name, kcal: m.bk ?? m.kcal, p: m.bp ?? m.p, c: m.bc, f: m.bf, q: m.q || 1, slot: m.slot, g: m.g, u: m.u, m: m.m, pu: m.pu })), day);   // v0.10.110 : protéines inconnues gardées, comme pour la journée
   },  'meal-custom': () => {
-    const n = $('#meal-n').value.trim(), k = num($('#meal-k').value), pIn = $('#meal-p').value.trim(), p = Math.min(500, Math.max(0, num(pIn) || 0));   // v0.10.110 : ni négatif ni démesuré   // v0.9.99 : protéines vides = inconnues, pas 0
-    if (!n || $('#meal-k').value.trim() === '' || !(k >= 0) || k > 10000) { toast(tr('Indique au moins un nom et les calories')); return; }
-    const g = Math.min(3000, Math.max(0, Math.round(num($('#meal-g')?.value) || 0)));
-    closeSheet(); addMeal(n, k, p, 1, { ...(g ? { g, u: 'g', m: 'q' } : {}), ...(pIn === '' ? { pu: 1 } : {}) }, UI.customDay || '');
+    const x = readCustom(); if (!x) return;   // v0.10.237 : par portion ou pour 100 g, macros facultatives (js/foodlog.ts)
+    if (UI.cmCode) keepScan(UI.cmCode, { ...x, u: 'g', own: true });
+    const m = { name: x.n, kcal: x.k, p: x.p, c: x.c, f: x.f, q: x.q || 1, ...(x.g ? { g: x.g, u: 'g', m: x.m || 'q' } : {}), ...(x.pu ? { pu: 1 } : {}) };
+    if (UI.tray) { trayAdd([m], UI.customDay || ''); openMealSheet(); } else { closeSheet(); addMeals([m], UI.customDay || ''); }
   },
   'meal-del': (el) => delMeal(fday(), el.dataset.id),   // v0.9.90 : « Annuler » pendant 5 s
-  'hero-toggle': () => { S.settings.heroOpen = !S.settings.heroOpen; save(); const h = $('#hero'); h?.classList.toggle('open', S.settings.heroOpen); h?.querySelector('.fold-head')?.setAttribute('aria-expanded', S.settings.heroOpen); buzz(10); },
+  'hero-toggle': () => { S.settings.heroOpen = !S.settings.heroOpen; save(); const h = $('#hero'); h?.classList.toggle('open', S.settings.heroOpen); { const b = h?.querySelector('.fold-body') as HTMLElement | null; if (b) b.inert = !S.settings.heroOpen; } h?.querySelector('.fold-head')?.setAttribute('aria-expanded', S.settings.heroOpen); buzz(10); },
   'hero-open': () => { if (!S.settings.heroOpen) ACTIONS['hero-toggle'](); $('#hero')?.scrollIntoView({ behavior: smooth(), block: 'start' }); },
   'rank-open': () => { closeSheet(); UI.summary = null; UI.tab = 'home'; UI.rank = true; render(true, 'fwd'); },
   'rank-close': () => { UI.rank = false; render(true, 'back'); },
@@ -1131,7 +1214,7 @@ export const ACTIONS = {
     // v0.10.105 · les séances faites après l'import (terminées après la copie) ne disparaissent pas avec l'annulation
     const had = new Set(prev.sessions.map((s) => s.id)), since = S.sessions.filter((s) => !had.has(s.id) && +s.end > at);
     keepBefore();
-    const next = hydrate({ ...prev, sessions: [...prev.sessions, ...since], owner: S.owner, active: S.active || null, care: S.care });
+    const next = hydrate({ ...prev, sessions: [...prev.sessions, ...since], owner: S.owner, active: activeFor(prev), care: S.care });
     localStorage.setItem(KEY, JSON.stringify(next));
     setS(next); save(); render(true); toast(tr('Données d\'avant remises'));
   },
@@ -1150,7 +1233,8 @@ export const ACTIONS = {
       } catch (e) { toast(tr('Connexion nécessaire pour effacer aussi ton compte ({e})', { e: cloudMsg(e) })); return; }
     }
     // v0.10.151 : tout effacer garde la langue (un anglophone retombait sur l'accueil en français)
-    const lang = S.settings?.lang; forgetLocal(); setS(defaults()); if (lang) S.settings.lang = lang;
+    const lang = S.settings?.lang; dropSession(); forgetLocal(); setS(defaults()); if (lang) S.settings.lang = lang;
+    if (acct) S.owner = cloudUser()?.id; else forgetSync();   // v0.10.233 : le téléphone sait encore à qui il est ; sans compte connecté, il ne se compare plus à l'ancien état commun
     if (left.length) social().chLeft = Object.fromEntries(left.map((id) => [id, dk()]));   // défis de club quittés : pas de réinscription d'office
     save(); await PDB.clear().catch(() => {}); setPhotos([]); UI.tab = 'home'; render(true); renderOnboard(); toast(tr('Données effacées'));
   },
@@ -1172,7 +1256,8 @@ export function backTarget() {
   if ($('#onboard') && (UI.ob || 0) > 0) return () => ACTIONS['ob-back']();
   if ($('#onboard') && UI.obOpen) return () => ACTIONS['ob-close']();
   if ($('#onboard') || $('#gate')) return null;
-  if (S.active) return () => ACTIONS.quit();   // en séance : on demande avant de quitter
+  if (RB.on) return () => closeBig();   // v0.10.239 : repos en grand
+  if (inSess()) return () => ACTIONS.quit();   // en séance : on demande avant de quitter
   if (UI.summary) return () => ACTIONS['summary-close']();
   if (UI.rank) return () => ACTIONS['rank-close']();
   if (UI.editTpl) return () => { UI.editTpl = null; render(true, 'back'); };
@@ -1258,9 +1343,10 @@ export function boot() {
   oldRankBadge();
   mamaBoot();   // v0.10.231 : supplément d'allaitement après un an (js/mama.ts)
   // défis, liens (social.ts) ; amis en ligne, compte (friends.ts) ; onglet Amis (amis.ts)
-  Object.assign(ACTIONS, ACTIONS_CYCLE, ACTIONS_MAMA, ACTIONS_OBPLAN, ACTIONS_FLOW, ACTIONS_MOB, ACTIONS_PROG, ACTIONS_HIST, ACTIONS_REC, ACTIONS_WATER, ACTIONS_TOOLS, ACTIONS_LEARN, ACTIONS_CIRC, ACTIONS_SKILL, ACTIONS_LIFTS, ACTIONS_OUT, ACTIONS_NEWS, ACTIONS_MT);
+  Object.assign(ACTIONS, ACTIONS_OTHER, ACTIONS_AWAY, ACTIONS_PACE, ACTIONS_REST, ACTIONS_STEPS, ACTIONS_CYCLE, ACTIONS_MAMA, ACTIONS_OBPLAN, ACTIONS_FLOW, ACTIONS_MOB, ACTIONS_PROG, ACTIONS_HIST, ACTIONS_REC, ACTIONS_WATER, ACTIONS_TOOLS, ACTIONS_LEARN, ACTIONS_CIRC, ACTIONS_SKILL, ACTIONS_LIFTS, ACTIONS_OUT, ACTIONS_NEWS, ACTIONS_MT, ACTIONS_DAY, ACTIONS_FOODLOG);
+  ACTIONS['scan-refresh'] = () => { const c = UI.portion?.code; if (c) lookupBarcode(c, true); };
   const CSV_MAX = 20e6, BACKUP_MAX = 100e6;   // historique CSV : 20 Mo ; sauvegarde (photos comprises, une par mois pendant des années) : 100 Mo
-  const ONCE = new Set(['ob-end', 'ob-skip', 'set-done', 'celeb-close', 'finish', 'meal-copy', 'day-copy', 'meal-custom', 'act-add', 'x-pick', 'portion-ok', 'sheet-ok', 'amrap-ok', 'meal-add', 'mt-add', 'finish-light', 'share-send', 'food', 'cd-skip', 'cd-pause', 'ob-next', 'ob-back', 'set-undo']);   // v0.10.109 : finish-light aussi (double toucher)
+  const ONCE = new Set(['ob-end', 'ob-skip', 'set-done', 'celeb-close', 'finish', 'meal-copy', 'day-copy', 'meal-custom', 'act-add', 'x-pick', 'portion-ok', 'sheet-ok', 'amrap-ok', 'meal-add', 'mt-add', 'finish-light', 'share-send', 'food', 'cd-skip', 'cd-pause', 'ob-next', 'ob-back', 'set-undo', 'meal-quick', 'set-add']);   // v0.10.109 : finish-light aussi (double toucher)
   let lastTap = { key: '', at: 0 };
   document.addEventListener('click', (ev: Ev) => {
     const el = ev.target.closest<HTMLInputElement>('[data-action]');
@@ -1269,7 +1355,7 @@ export function boot() {
     if (el.closest('#sheet.closing, .celebrate.closing, #onboard.closing')) { ev.preventDefault(); return; }
     // v0.10.183 : feuille remplacée il y a moins de 400 ms : toucher ignoré (« Valider ce qui est fait » touché deux fois tombait sur « Garder les charges et arrêter »)
     // v0.10.196 : seulement si le 2e toucher vise une autre action (« + » touché deux fois vite dans une feuille qui se redessine compte deux fois) ; data-v distingue les choix d'une même action
-    const key = `${el.dataset.action}|${el.dataset.i ?? ''}|${el.dataset.k ?? ''}|${el.dataset.v ?? ''}`;
+    const key = `${el.dataset.action}|${el.dataset.i ?? ''}|${el.dataset.k ?? ''}|${el.dataset.v ?? ''}|${el.dataset.action === 'set-add' ? el.dataset.id : el.dataset.action === 'meal-quick' ? el.closest('.food-split')?.querySelector<HTMLElement>('[data-name]')?.dataset.name : ''}`;
     if (el.closest('#sheet') && key !== lastTap.key && Date.now() - +($('#sheet').dataset.swap || 0) < 400) { ev.preventDefault(); return; }
     // et les gestes qui ajoutent ou valident ne comptent qu'une fois en cas de double appui
     if (ONCE.has(el.dataset.action) && key === lastTap.key && Date.now() - lastTap.at < 400) { ev.preventDefault(); return; }
@@ -1281,6 +1367,7 @@ export function boot() {
   document.addEventListener('input', (ev: Ev) => runAction(() => {   // v0.10.81 : même filet que les boutons (v0.10.80)
     if (ev.target.id === 'meal-q') $('#meal-list').innerHTML = mealListHTML(ev.target.value);
     if (ev.target.dataset?.rc != null || ev.target.id === 'rc-q' || ev.target.id === 'rc-iq') recInput(ev.target);
+    if (ev.target.id === 'steps-o' || ev.target.id === 'steps-l') stepInput(ev.target);
     if (ev.target.id === 'mx-w' || ev.target.id === 'mx-r') mxInput();
     if (ev.target.id === 'hist-q') { UI.histQ = ev.target.value; UI.histN = 6; $('#hist-list').innerHTML = historyListHTML(); }
     if (ev.target.id === 'ex-q') $('#ex-list').innerHTML = exListHTML(ev.target.value);
@@ -1378,7 +1465,7 @@ export function boot() {
       if (k === 'perWeek') { const v = num(val); if (v != null && v > 0) setPerWeek(v); t.value = String(S.settings.perWeek); return save(); }   // 7 jours au plus ; le passé garde son objectif
       if (k === 'kcal') { const v = num(val); if (v != null && v > 0) setKcal(Math.min(6000, Math.max(1000, v))); t.value = String(S.settings.kcal); return save(); }
       if (k === 'protein') { const v = num(val); if (v != null && v > 0) S.settings.protein = Math.min(400, Math.max(20, Math.round(v))); t.value = String(S.settings.protein); return save(); }   // v0.9.89 : vide = inchangé
-      S.settings[k] = k === 'sound' || k === 'notif' || k === 'voice' ? val === '1' : Math.max(1, num(val) || 1);
+      S.settings[k] = k === 'sound' || k === 'notif' || k === 'voice' || k === 'gymVoice' ? val === '1' : Math.max(1, num(val) || 1);
       return save();
     }
     if (t.id === 'sum-photo-file') { const f = t.files[0]; t.value = ''; sumPhotoPick(f); return; }
@@ -1425,9 +1512,10 @@ export function boot() {
         const saved = keepBefore(cloudUser() ? 'import-compte' : 'import');
         const kept = cloudUser() || saved;   // v0.10.82 : sans compte, l'import peut s'annuler (Réglages › Données) ; v0.10.136 : false si pas de place
         // v0.9.69 : le compte, la séance en cours et les zones ménagées restent ceux de ce téléphone ; le fichier doit se lire en entier
-        Object.assign(d, { owner: S.owner, active: S.active || null, care: S.care });
+        Object.assign(d, { owner: S.owner, active: activeFor(d), care: S.care });
         // v0.10.169 : les accords de ce téléphone (cycle en ligne, poids et repas gardés ici) ne viennent jamais d'un fichier
         d.settings = { ...(d.settings && typeof d.settings === 'object' ? d.settings : {}), healthCloud: S.settings.healthCloud, bodyLocal: S.settings.bodyLocal };
+        if (!cloudUser()) forgetSync();   // v0.10.233 : à la reconnexion, le fichier et le compte sont réunis (avant : les séances absentes du fichier partaient du compte)
         const next = hydrate(d);
         localStorage.setItem(KEY, JSON.stringify(next));
         setS(next); save();
@@ -1485,9 +1573,9 @@ export function boot() {
       if (e.target.type === 'search') { e.preventDefault(); e.target.blur(); (e.target.closest('.sheet-panel') as HTMLElement | null)?.focus({ preventScroll: true }); return; }   // le focus reste dans la feuille
     }
     if (e.key !== 'Escape') return;
-    if ($('#celebrate')) closeCeleb(); else if (!$('#sheet').hidden) ACTIONS['sheet-close'](); else if (UI.outOn) ACTIONS[S.outing ? 'out-quit' : 'out-close'](); else if (FL.o) ACTIONS['flow-quit'](); else if ($('#celebrate')) closeCeleb();
+    if ($('#celebrate')) closeCeleb(); else if (!$('#sheet').hidden) ACTIONS['sheet-close'](); else if (UI.outOn) ACTIONS[S.outing ? 'out-quit' : 'out-close'](); else if (FL.o) ACTIONS['flow-quit'](); else if (RB.on) closeBig(); else if ($('#celebrate')) closeCeleb();
   });
-  window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => !S.active && AFTER[UI.tab]?.(), 150); });
+  window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => !inSess() && AFTER[UI.tab]?.(), 150); });
   applyTheme();
   watchHeadings();
   render(false, 'zoom');
@@ -1502,7 +1590,7 @@ export function boot() {
   setSheetExit(() => ACTIONS['sheet-close']());   // tirer la feuille vers le bas suit le même chemin que « Fermer »
   if (S.active) { keepAwake(true); restoreRest(); }
   if (S.outing && S.onboarded) showOuting();   // v0.10.214 : l'app fermée pendant une sortie la retrouve
-  loadPhotos().then(() => { if (PHOTOS.length && UI.tab === 'progress' && !S.active) render(); });
+  loadPhotos().then(() => { if (PHOTOS.length && UI.tab === 'progress' && !inSess()) render(); });
   // Demande au navigateur de ne pas effacer les données de l'app pour faire de la place.
   navigator.storage?.persist?.().catch(() => {});
   // Mode en ligne (js/cloud.ts, friends.ts) : ne fait rien tant que le projet Supabase n'est pas configuré.

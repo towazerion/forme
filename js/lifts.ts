@@ -45,7 +45,7 @@ export function goalEta(g: LiftGoal, today = dk()) {
   const days = Math.max(7, Math.round(left / k));
   return days <= 365 ? addDays(today, days) : null;
 }
-export const aimTxt = (g: { x: string; w: number; r: number }) => { const u = timed(g.x) ? 's' : tr(g.r > 1 ? 'reps' : 'rep'); return g.w > 0 ? `${kg(round1(fromKg(g.w)))} ${U()} × ${g.r}${timed(g.x) ? ' s' : ''}` : `${g.r} ${u}`; };
+export const aimTxt = (g: { x: string; w: number; r: number }) => { const u = timed(g.x) ? 's' : tr(g.r > 1 ? 'reps' : 'rep'); return g.w > 0 ? `${kg(U() === 'lb' ? round1(fromKg(g.w)) : g.w)} ${U()} × ${g.r}${timed(g.x) ? ' s' : ''}` : `${g.r} ${u}`; };
 
 export function liftGoalsCard() {
   const L = goalsOn(); if (!L.length) return '';
@@ -75,7 +75,7 @@ export function openGoal(id = '', name = '') {
   $('#sheet-title').textContent = tr(g ? 'Mon objectif' : 'Fixer un objectif');
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 12px">${esc(tr(x))}</p>
     ${g?.done ? `<div class="hint with-ic">${ic('trophy', 'gold')}<span>${tr('Atteint le {d}. Bravo !', { d: fmtDate(g.done, { day: 'numeric', month: 'long' }) })}</span></div>` : `
-    <div class="grid2"><label class="field"><span>${tr(bw ? 'Lest' : 'Charge')} (${U()})</span><input id="lg-w" type="text" inputmode="decimal" maxlength="6" value="${s.w ? kg(round1(fromKg(s.w))) : bw ? '0' : ''}"></label>
+    <div class="grid2"><label class="field"><span>${tr(bw ? 'Lest' : 'Charge')} (${U()})</span><input id="lg-w" type="text" inputmode="decimal" maxlength="6" value="${s.w ? kg(U() === 'lb' ? round1(fromKg(s.w)) : s.w) : bw ? '0' : ''}"></label>
       <label class="field"><span>${T ? tr('Secondes') : tr('Reps')}</span><input id="lg-r" type="text" inputmode="numeric" maxlength="3" value="${s.r}"></label></div>
     ${st ? `<div class="bar" style="margin-top:14px"><i style="width:${st.pct}%"></i></div><p class="small muted center" style="margin:8px 0 0">${st.pct} %${st.eta ? ` · ${tr('à ce rythme : {d}', { d: fmtDate(st.eta, { month: 'long', year: 'numeric' }) })}` : ''}</p>` : ''}
     <p class="small muted" style="margin:12px 0">${tr(mamaHold() ? 'Pendant la grossesse et la reprise, garde tes charges : fixe plutôt cet objectif pour plus tard.' : 'Atteint quand tu notes une vraie série à cette charge, avec au moins ces reps. Ton programme ne change pas.')}</p>

@@ -1,3 +1,4 @@
+import { gearNow } from './away.ts';
 import { tr } from './i18n.ts';
 import { $, CATALOG, autoPick, JOINT, S, SWAP_RESET, UI, addDays, bodySvg, capacityOf, catalogOf, daysBetween, dk, equipSet, esc, exerciseSetup, fits, fmtDate, fold, groupOf, lvOf, norm, save } from './core.ts';
 import { cueOf, profileOf } from './plan.ts';
@@ -87,7 +88,7 @@ export function careLoad(name, zones = careZones()) {
 }
 /** Le meilleur remplaçant d'un exercice qui sollicite la zone : même muscle, matériel disponible, zone épargnée. */
 export function careSwap(name, taken, zones = careZones()) {
-  const g = groupOf(name), P = catalogOf(name)?.pattern, ok = equipSet(profileOf());
+  const g = groupOf(name), P = catalogOf(name)?.pattern, ok = equipSet(gearNow());
   if (!g) return null;
   const known = (n) => !!exerciseSetup(n).w;
   // v0.9.70 : un remplaçant à la portée (niveau, âge) : jamais plus dur que ce que le profil permet

@@ -304,7 +304,7 @@ async function rankChip() {
   return lv == null ? null : { img: await loadImg(emblemSrc(lv)), txt: tr(LV_NAMES[lv]) };
 }
 export async function sessionContent(s) {
-  const groups = [...new Set<any>((s.results || []).map((r) => groupOf(r.name)).filter(Boolean))];
+  const groups = [...new Set<any>((s.results || []).filter((r) => r.outcome !== 'skip').map((r) => groupOf(r.name)).filter(Boolean))];   // v0.10.234 : sans les exercices passés
   const date = fmtDate(s.date, { weekday: 'short', day: 'numeric', month: 'short' });
   // v0.10.189 : carte d'une ancienne séance : la série comptée à sa date, et le niveau seulement pour la séance la plus récente
   const st = streak(s.date || dk()), chipsL = [];
@@ -318,7 +318,7 @@ export async function sessionContent(s) {
   }
   const cols = auraOf(groups, true);
   const recs = s.results.filter((r) => r.record), done = s.results.filter((r) => r.outcome !== 'skip');
-  const stats = [[`${min}`, 'min', tr('durée')], [`${sessionSets(s)}`, '', tr('séries')], kgOn() ? [...tonsParts(sessionVolume(s)), tr('soulevés')] : [`${done.length}`, '', tr('exercices')]];
+  const stats = [[`${min}`, 'min', tr('durée')], [`${sessionSets(s)}`, '', tr(pl(sessionSets(s)) ? 'séries' : 'série')], kgOn() ? [...tonsParts(sessionVolume(s)), tr('soulevés')] : [`${done.length}`, '', tr(pl(done.length) ? 'exercices' : 'exercice')]];
   const gold = recs.length ? `🏆  ${recs.length > 1 ? `${tr('{n} records', { n: recs.length })} · ` : `${tr('Record')} · `}${tr(recs[0].name)}${kgOn() && recs[0].w ? ` · ${kg(recs[0].w)} ${U()}` : ''}` : '';
   return { cols, art: await glassShot(cols, objOf(groups)), eyebrow: groups.slice(0, 3).map((x) => tr(x)).join(' · ') || tr('Séance'), title: tr(s.name), date, stats, gold, chips: chipsL };
 }
@@ -367,7 +367,7 @@ export async function monthContent(day) {
   const panel = (c, g, x, y, w, h0, up) => {
     const cell = Math.min(h0 === 1 ? 40 : 64, (w - 80) / 7 - 10), ph = 150 + rows * (cell + 10), top = up ? y - ph : y;
     frost(c, g, x, top, w, ph, 40);
-    const st = [[`${M.st.n}`, tr('séances')], [h.join(''), tr('à la salle')], [`${M.st.rec}`, tr('records')]], cw = w / 3;
+    const st = [[`${M.st.n}`, tr(pl(M.st.n) ? 'séances' : 'séance')], [h.join(''), tr('à la salle')], [`${M.st.rec}`, tr(pl(M.st.rec) ? 'records' : 'record')]], cw = w / 3;
     st.forEach(([v, l], i) => { g.fillStyle = '#fff'; g.font = F(800, 52); g.fillText(v, x + 40 + i * cw, top + 72); g.fillStyle = 'rgba(255,255,255,.65)'; g.font = F(600, 26); g.fillText(l, x + 40 + i * cw, top + 108); });
     const gx = (w - 80 - 7 * cell) / 6;
     for (let d = 1; d <= n; d++) {
@@ -379,7 +379,7 @@ export async function monthContent(day) {
     return ph;
   };
   return { cols, art: await glassShot(cols, 'haltere'), eyebrow: `${tr(M.full ? 'Bilan du mois' : 'Bilan en cours')} · ${fromKey(M.ms).getFullYear()}`, title: name[0].toUpperCase() + name.slice(1),
-    panel, stats: [[`${M.st.n}`, '', tr('séances')]], gold: M.gain ? `★  ${tr('+{p} % de force', { p: M.gain.p })} · ${tr(M.gain.n)}` : '' };
+    panel, stats: [[`${M.st.n}`, '', tr(pl(M.st.n) ? 'séances' : 'séance')]], gold: M.gain ? `★  ${tr('+{p} % de force', { p: M.gain.p })} · ${tr(M.gain.n)}` : '' };
 }
 
 /** v0.10.38 · Bilan de l'année : chiffres, une barre par mois, semaines actives et mois record. */
@@ -390,7 +390,7 @@ export async function yearContent(y) {
   const panel = (c, g, x, y0, w, h0, up) => {
     const sq = h0 === 1, ph = sq ? 350 : 430, top = up ? y0 - ph : y0;
     frost(c, g, x, top, w, ph, 40);
-    const st = [[`${Y.st.n}`, tr('séances')], [time, tr('à la salle')], [`${Y.st.rec}`, tr('records')]], cw = w / 3;
+    const st = [[`${Y.st.n}`, tr(pl(Y.st.n) ? 'séances' : 'séance')], [time, tr('à la salle')], [`${Y.st.rec}`, tr(pl(Y.st.rec) ? 'records' : 'record')]], cw = w / 3;
     st.forEach(([v, l], i) => { g.fillStyle = '#fff'; g.font = F(800, 52); g.fillText(v, x + 40 + i * cw, top + 72); g.fillStyle = 'rgba(255,255,255,.65)'; g.font = F(600, 26); g.fillText(l, x + 40 + i * cw, top + 108); });
     const max = Math.max(1, ...Y.months), n = 12, gap = 10, bw = (w - 80 - gap * (n - 1)) / n, base = top + (sq ? 254 : 330), hmax = sq ? 100 : 170;
     for (let i = 0; i < n; i++) {

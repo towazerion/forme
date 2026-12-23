@@ -1,19 +1,22 @@
+import { isStack, stepsTxt } from './steps.ts';
+import { weekFacts, weekSpan } from './day.ts';
+import { versusLine } from './live.ts';
 import { skillCard } from './skills.ts';
 import { exGoalRow, liftGoalsCard } from './lifts.ts';
 import { exLoads } from './tools.ts';
 import { histMatch } from './histedit.ts';
 import { mobWeekTxt } from './mobility.ts';
-import { LOC, own, pl, tr } from './i18n.ts';
+import { LOC, own, pl, tr, nf } from './i18n.ts';
 import { AFTER, VIEWS } from './consts.ts';
 import { CARDIO, cardioCard, paceTxt, stageTxt, trackOf } from './cardio.ts';
 import { cloudUser } from './cloud.ts';
-import { MUSCLES, bodySvg, catalogOf, muscleColor, timed, $, addDays, avg7, BU, bwN, daysBetween, dec, distT, distV, dk, DU, esc, fmtDate, fmtMin, foodStatus, fromKey, groupOf, kg, LB, LEN, lenK, lenV, muscleBadge, norm, num, progressList, round1, S, save, stagnation, targetAt, U, UI, weekStart, weightStatus, weightTxt } from './core.ts';
+import { MUSCLES, bodySvg, catalogOf, muscleColor, timed, $, addDays, avg7, BU, bwN, daysBetween, dec, distT, distV, dk, DU, esc, fmtDate, fmtMin, foodStatus, fromKey, groupOf, kg, LB, LEN, lenK, lenV, muscleBadge, norm, num, progressList, round1, S, save, stagnation, targetAt, U, UI, weekStart, weightStatus, weightTxt, bwv } from './core.ts';
 import { PHASES, cycleDay, cycleTracks, cycleUsual, cycleWater } from './cycle.ts';
 import { demoSvg } from './demo.ts';
 import { howtoHTML } from './howto.ts';
 import { glassSlot } from './home.ts';
 import { levelCard } from './level.ts';
-import { mamaGainNote } from './mama.ts';
+import { mamaGainNote, pregInfo } from './mama.ts';
 import { cueOf } from './plan.ts';
 import { pauseCap, pauseOn, perWeekOf, weekLog } from './rank.ts';
 import { chart, render } from './render.ts';
@@ -83,8 +86,8 @@ export function strengthTab() {
   if (!names.includes(UI.statEx)) UI.statEx = names[0] || '';
   const recs = [...new Set<any>(S.sessions.flatMap((s) => s.results.map((r) => r.name)))].map((n) => ({ name: n, w: bestWeight(n) })).filter((r) => r.w).sort((a, b) => b.w - a.w);
   const stuck = [...new Set<any>(S.templates.filter((t) => t.rotation).flatMap((t) => t.exercises.map((x) => x.name)))].filter((n) => stagnation(n));
-  return `${levelCard()}${liftGoalsCard()}${recoveryCard()}
-  ${muscleVolumeCard()}
+  // v0.10.240 : les courbes de charge juste après le niveau (c'est ce qu'on vient chercher ici)
+  return `${levelCard()}
   <div class="card">
     <h2 style="margin-bottom:6px">${tr('Charges')}</h2>
     ${names.length ? `<select id="stat-ex" aria-label="${tr('Exercice')}">${names.map((n) => `<option value="${esc(n)}" ${n === UI.statEx ? 'selected' : ''}>${esc(tr(n))}</option>`).join('')}</select>
@@ -94,10 +97,12 @@ export function strengthTab() {
       <button class="tinted block with-ic" data-action="ex-sheet" data-name="${esc(UI.statEx)}" style="margin-top:12px">${ic('trophy')}${tr('Records par reps et historique')}</button>` : ''}
     <button class="plain block with-ic" data-action="mx-open">${ic('scale')}${tr('Calculer mon max')}</button>
     <button class="plain block with-ic" data-action="ex-browse">${ic('dumbbell')}${tr('Tous les exercices')}</button>
-    ${prog.length ? `<div class="section-label" style="margin:18px 0 2px">${tr('Depuis le début')}</div>${(UI.allProg ? prog : prog.slice(0, 5)).map((p) => `<div class="list-item"><span class="grow">${esc(tr(p.name))}</span><span class="small muted">${kg(p.from)} → <b style="color:var(--text)">${kg(p.to)} ${U()}</b>${p.to > p.from ? ` <span class="pill green">+${Math.round(((p.to - p.from) / p.from) * 100)} %</span>` : ''}</span></div>`).join('')}
+    ${prog.length ? `<div class="section-label" style="margin:18px 0 2px">${tr('Depuis le début')}</div>${(UI.allProg ? prog : prog.slice(0, 5)).map((p) => `<div class="list-item"><span class="grow">${esc(tr(p.name))}</span><span class="small muted">${kg(p.from)} → <b style="color:var(--text)">${kg(p.to)} ${U()}</b>${p.to > p.from && !catalogOf(p.name)?.bw ? ` <span class="pill green">+${Math.round(((p.to - p.from) / p.from) * 100)} %</span>` : ''}</span></div>`).join('')}
       ${prog.length > 5 ? `<button class="plain block" data-action="more" data-k="allProg">${UI.allProg ? tr('Voir moins') : tr('Voir les {n} exercices', { n: prog.length })}</button>` : ''}`
       : `<p class="empty">${tr('Tes progrès apparaîtront après ta première séance.')}</p>`}
   </div>
+  ${liftGoalsCard()}${recoveryCard()}
+  ${muscleVolumeCard()}
   ${recs.length ? `<div class="card"><h2 class="with-ic" style="margin-bottom:6px">${ic('trophy', 'gold')}${tr('Records')}</h2>
     ${(UI.allRecs ? recs : recs.slice(0, 5)).map((r) => `<button class="list-item as-row" data-action="ex-sheet" data-name="${esc(r.name)}">${muscleBadge(groupOf(r.name), 28)}<span class="grow">${esc(tr(r.name))}</span><b>${kg(r.w)} ${U()}</b>${ic('chevR', 'chev')}</button>`).join('')}
     ${recs.length > 5 ? `<button class="plain block" data-action="more" data-k="allRecs">${UI.allRecs ? tr('Voir moins') : tr('Voir les {n} records', { n: recs.length })}</button>` : ''}</div>` : ''}
@@ -114,7 +119,7 @@ export function bodyTab() {
     <div class="row between nowrap"><div><div class="sub">${tr('Poids')}</div><div class="metric">${W.now != null ? bwN(W.now) : '–'}<small>${BU()}</small></div></div>
       <div style="text-align:right"><div class="sub">${tr('Objectif')}</div><div class="metric dim">${W.final ? bwN(W.final.kg) : '–'}<small>${BU()}</small></div></div></div>
     <div style="margin:12px 0 6px">${bar(gained, toGo)}</div>
-    <div class="row between small muted"><span>${toGo ? tr('{a} sur {b}', { a: `${gained >= 0 ? '+' : ''}${bwN(gained)} ${BU()}`, b: `${toGo > 0 ? '+' : ''}${bwN(toGo)}` }) : tr('{a} depuis le départ', { a: `${gained >= 0 ? '+' : ''}${bwN(gained)} ${BU()}` })}</span>
+    <div class="row between small muted"><span>${toGo ? tr('{a} sur {b}', { a: `${round1(gained) > 0 ? '+' : ''}${bwN(gained)} ${BU()}`, b: `${toGo > 0 ? '+' : ''}${bwN(toGo)}` }) : W.now == null ? '' : tr('{a} depuis le départ', { a: `${round1(gained) > 0 ? '+' : ''}${bwN(gained)} ${BU()}` })}</span>
       <span style="color:${{ good: 'var(--green-ink)', warn: 'var(--orange-ink)' }[weightTxt(W).tone] || 'inherit'}">${weightTxt(W).text}</span></div>
     <button class="tinted block with-ic" style="margin-top:12px" data-action="weigh">${ic('scale')}${tr(W.today ? 'Corriger la pesée du jour' : 'Me peser')}</button>
     <canvas class="chart" id="ch-weight" style="margin-top:16px"></canvas>
@@ -135,10 +140,10 @@ export function weighListHTML() {
   const shown = L.slice(0, UI.weighAll ? L.length : 5);   // v0.10.168 : « Voir tout » montre tout (avant : 60)
   return `<div class="card weigh-card">
     <div class="row between" style="margin-bottom:6px"><h2>${tr('Mes pesées')}</h2><span class="small muted">${tr('touche pour corriger')}</span></div>
-    ${shown.map((w) => { const prev = L[L.indexOf(w) + 1], dd = prev ? round1(w.kg - prev.kg) : null;
+    ${shown.map((w) => { const prev = L[L.indexOf(w) + 1], dd = prev ? round1(bwv(w.kg) - bwv(prev.kg)) : null;   // v0.10.234 : écart des deux poids affichés (−3 lb, pas −3,1)
       return `<button class="hist-row" data-action="weigh-edit" data-d="${w.date}">
         <span class="hist-day"><b>${fromKey(w.date).getDate()}</b><small>${fmtDate(w.date, { month: 'short' }).replace('.', '')}</small></span>
-        <span class="grow"><b>${bwN(w.kg)} ${BU()}</b><br><span class="small muted">${fmtDate(w.date, { weekday: 'long' })}${dd ? ` · ${dd > 0 ? '+' : '−'}${bwN(Math.abs(dd))} ${BU()}` : dd === 0 ? ` · ${tr('stable')}` : ''}</span></span>${ic('chevR', 'chev')}</button>`; }).join('')}
+        <span class="grow"><b>${bwN(w.kg)} ${BU()}</b><br><span class="small muted">${fmtDate(w.date, { weekday: 'long' })}${dd ? ` · ${dd > 0 ? '+' : '−'}${kg(Math.abs(dd))} ${BU()}` : dd === 0 ? ` · ${tr('stable')}` : ''}</span></span>${ic('chevR', 'chev')}</button>`; }).join('')}
     ${L.length > 5 ? `<button class="plain block" data-action="more" data-k="weighAll" aria-expanded="${!!UI.weighAll}">${UI.weighAll ? tr('Voir moins') : tr('Voir tout ({n})', { n: L.length })}</button>` : ''}
   </div>`;
 }
@@ -171,7 +176,7 @@ export function measuresCard() {
   return `<div class="card">
     <div class="row between" style="margin-bottom:${M.length ? 12 : 6}px"><h2>${tr('Mensurations')}</h2><button class="tinted with-ic" data-action="measure-add">${ic('ruler')}${tr(last ? 'Mesurer' : 'Commencer')}</button></div>
     ${!M.length ? `<p class="small muted">${tr('Un mètre ruban, une fois par mois, le matin : bras, poitrine, taille, cuisse. C\'est le meilleur moyen de savoir si tu prends du muscle ou du gras.')}</p>` : `
-    <div class="stats measures">${MEASURES.map(([k, l]) => { const v = last[k], dd = d(k); return `<button class="stat ${k === sel ? 'sel' : ''} ${dd > 0 && !NEUTRAL_UP.has(k) ? 'good' : ''}" data-action="measure-key" data-k="${k}"><b>${v != null ? cm(lenV(v)) : '–'}<small>${LEN()}</small></b><span>${tr(l)}${dd != null && dd !== 0 ? ` <span class="${(NEUTRAL_UP.has(k) ? dd < 0 : dd > 0) ? 'up' : 'muted'}">${dd > 0 ? '+' : ''}${cm(lenV(dd))}</span>` : ''}</span></button>`; }).join('')}</div>
+    ${'' /* v0.10.234 : une mesure oubliée ce mois-ci garde sa dernière valeur */}<div class="stats measures">${MEASURES.map(([k, l]) => { const S1 = M.filter((m) => m[k] != null), v = S1.at(-1)?.[k], dd = S1.length > 1 ? round1(v - S1[0][k]) : null; return `<button class="stat ${k === sel ? 'sel' : ''} ${dd > 0 && !NEUTRAL_UP.has(k) ? 'good' : ''}" data-action="measure-key" data-k="${k}"><b>${v != null ? cm(lenV(v)) : '–'}<small>${LEN()}</small></b><span>${tr(l)}${dd != null && dd !== 0 ? ` <span class="${(NEUTRAL_UP.has(k) ? dd < 0 : dd > 0) ? 'up' : 'muted'}">${dd > 0 ? '+' : ''}${cm(lenV(dd))}</span>` : ''}</span></button>`; }).join('')}</div>
     ${M.length >= 2 ? `<canvas class="chart small-chart" id="ch-measure" style="margin-top:12px"></canvas>` : ''}
     ${read ? `<div class="hint with-ic ${read[0]}" style="margin-top:12px">${ic(read[0] === 'warn' ? 'info' : 'up', read[0] === 'warn' ? 'warn' : 'ok')}<span>${read[1]}</span></div>` : ''}
     <p class="small muted" style="margin-top:10px">${due ? (last ? tr('Dernière mesure le {d} : c\'est le moment de remesurer.', { d: fmtDate(last.date, { day: 'numeric', month: 'long' }) }) : '') : tr('Prochaine mesure vers le {d}.', { d: fmtDate(addDays(last.date, 30), { day: 'numeric', month: 'long' }) })}</p>`}
@@ -212,8 +217,9 @@ export function openSession(id) {
       <div class="stat"><b>${sessionSets(s)}</b><span>${tr('séries')}</span></div>
       <div class="stat good"><b>${fmtTons(vol).replace(/ (t|kg|lb)$/, '<small>$1</small>')}</b><span>${tr('soulevés')}</span></div>
     </div>
+    ${versusLine(s)}
     ${s.results.map((r) => `<div class="list-item">${muscleBadge(groupOf(r.name), 28)}<span class="grow"><span class="with-ic">${esc(tr(r.name))}${r.record ? ic('trophy', 'gold') : ''}</span><br>
-      <span class="small muted">${r.outcome === 'skip' ? tr('passé') : r.log?.length ? r.log.map((l) => `${l.reps}${(l.w || null) !== (r.w || null) && l.w != null ? ` ${tr('à')} ${kg(l.w)}` : ''}`).join(' · ') + ` reps${r.w ? ` · ${kg(r.w)} ${U()}` : ''}` : `${r.sets} × ${r.outcome === 'fail' || r.outcome === 'easy' ? `${r.actual ?? r.reps}` : r.reps}${r.w ? ` · ${kg(r.w)} ${U()}` : ''}`}</span></span>${icon[r.outcome] || ''}</div>`).join('')}
+      <span class="small muted">${r.outcome === 'skip' ? tr('passé') : r.log?.length ? r.log.map((l) => `${l.reps}${(l.w || null) !== (r.w || null) && l.w != null ? ` ${tr('à')} ${kg(l.w)}` : ''}`).join(' · ') + ` ${timed(r.name) ? 's' : 'reps'}${r.w ? ` · ${kg(r.w)} ${U()}` : ''}` : `${r.sets} × ${r.outcome === 'fail' || r.outcome === 'easy' ? `${r.actual ?? r.reps}` : r.reps}${timed(r.name) ? ' s' : ''}${r.w ? ` · ${kg(r.w)} ${U()}` : ''}`}</span></span>${icon[r.outcome] || ''}</div>`).join('')}
     ${noteRow(s)}
     ${S.active || !s.results.some((r) => r.outcome !== 'skip') ? '' : `<button class="primary block with-ic" data-action="he-again" data-id="${esc(s.id)}" style="margin-top:16px">${ic('play')}${tr('Refaire cette séance')}</button>`}
     <div class="grid2 he-acts"><button class="tinted with-ic" data-action="he-edit" data-id="${esc(s.id)}">${ic('sliders')}${tr('Modifier')}</button><button class="tinted with-ic" data-action="session-share" data-id="${esc(s.id)}">${ic('share')}${tr('Partager')}</button></div>
@@ -247,10 +253,10 @@ export function strengthTiles(name) {
   const now = bestE1rm(name);
   if (!now) return '';
   const old = bestE1rm(name, S.sessions.filter((s) => s.date <= addDays(dk(), -30)));
-  const first = bestE1rm(name, S.sessions.slice(0, S.sessions.findIndex((s) => s.results.some((r) => norm(r.name) === norm(name))) + 1));
+  const first = bestE1rm(name, S.sessions.slice(0, S.sessions.findIndex((s) => s.results.some((r) => norm(r.name) === norm(name) && e1rm(r))) + 1));   // v0.10.234 : la première fois vraiment faite
   const d = old != null ? round1(now - old) : first != null ? round1(now - first) : null;
   return `<div class="stats two" style="margin-top:12px">
-    <div class="stat good"><b>${kg(now)}<small>${U()}</small></b><span>${tr('force max estimée (1 rep)')}</span></div>
+    <div class="stat good"><b>${kg(now)}<small>${U()}</small></b><span>${tr('meilleure force estimée (1 rep)')}</span></div>
     <div class="stat ${d > 0 ? 'good' : ''}"><b>${d == null ? '–' : `${d >= 0 ? '+' : ''}${kg(d)}`}<small>${U()}</small></b><span>${tr(old != null ? 'en 30 jours' : 'depuis le début')}</span></div>
   </div>`;
 }
@@ -290,7 +296,19 @@ export function switchRecap(btn, k) {
 }
 /** Récap de la semaine en cours (lundi → aujourd'hui). */
 export function weekRecap(seg = '') {
-  const today = dk(), ws = weekStart(today);
+  const today = dk(), ws = weekStart(today), off = Math.min(0, UI.recapW || 0), first = [...S.sessions.map((s) => s.date), ...Object.keys(S.meals || {}), ...S.weights.map((w) => w.date)].sort()[0] || today;
+  // v0.10.236 : ‹ › pour relire les semaines passées (le lundi matin, la semaine finie avait disparu)
+  const nav = (txt, back) => `<div class="recap-nav"><button class="icon" data-action="recap-week" data-d="-1" ${back ? '' : 'disabled'} aria-label="${tr('Semaine d\'avant')}">${ic('chevL')}</button><p class="small muted">${txt}</p><button class="icon" data-action="recap-week" data-d="1" ${off ? '' : 'disabled'} aria-label="${tr('Semaine d\'après')}">${ic('chevR')}</button></div>`;
+  if (off) {
+    const w0 = addDays(ws, off * 7), F = weekFacts(w0, today), wDir = weightStatus().dir || 0, t = (val, label, good) => `<div class="stat ${good ? 'good' : ''}"><b>${val}</b><span>${label}</span></div>`;
+    return `<div class="card"><div class="row between recap-head"><h2>${tr('Bilan')}</h2>${seg}</div>${nav(tr('Semaine {x}', { x: weekSpan(w0) }), first < w0)}
+    <div class="stats">${t(`${F.n}<small>/${F.goal}</small>`, tr(pl(F.n) ? 'séances' : 'séance'), F.n >= F.goal)}
+      ${t(F.dW == null || pregInfo() ? '–' : `${F.dW > 0 ? '+' : ''}${bwN(F.dW)}<small>${BU()}</small>`, tr('poids (7 j)'), F.dW != null && wDir !== 0 && Math.sign(F.dW) === wDir)}
+      ${t(F.ups, tr(F.ups > 1 ? 'progressions' : 'progression'), F.ups > 0)}
+      ${t(F.kcal == null ? '–' : nf(F.kcal), tr('kcal par jour'), false)}</div>
+    ${F.gain ? `<div class="hint with-ic" style="margin-top:12px">${ic('up', 'ok')}<span>${esc(tr(F.gain.n))}${tr(' :')} ${F.gain.a} → ${F.gain.b}</span></div>` : ''}
+    ${F.recs ? `<div class="hint with-ic" style="margin-top:12px">${ic('trophy', 'gold')}<span>${tr(pl(F.recs) ? '{n} records' : '{n} record', { n: F.recs })}</span></div>` : ''}</div>`;
+  }
   const ss = S.sessions.filter((s) => s.date >= ws);
   const res = ss.flatMap((s) => s.results);
   const ups = res.filter((r) => r.next === 'weight' || r.next === 'reps' || r.next === 'range').length + ss.filter((s) => s.cardio?.up).length;
@@ -303,7 +321,7 @@ export function weekRecap(seg = '') {
   const tile = (val, label, good) => `<div class="stat ${good ? 'good' : ''}"><b>${val}</b><span>${label}</span></div>`;
   return `<div class="card">
     <div class="row between recap-head"><h2>${tr('Bilan')}</h2>${seg}</div>
-    <p class="small muted recap-sub">${tr('Cette semaine, depuis lundi')}</p>
+    ${nav(tr('Cette semaine, depuis lundi'), first < ws)}
     <div class="stats">
       ${tile(`${nW}<small>/${perWeekOf()}</small>`, tr('séances'), nW >= perWeekOf())}
       ${tile(dW == null ? '–' : `${dW >= 0 ? '+' : ''}${bwN(dW)}<small>${BU()}</small>`, tr('poids (7 j)'), dW != null && wDir !== 0 && Math.sign(round1(dW)) === wDir)}
@@ -432,7 +450,7 @@ export function repRecords(name) {
   return out.filter((o, i) => !out.slice(i + 1).some((p) => p.w >= o.w));
 }
 /** Meilleure série sans charge (poids du corps) : le plus de reps. */
-export const bestReps = (name) => Math.max(0, ...exHistory(name).flatMap(({ r }) => setsOfResult(r).filter((x) => !(x.w > 0)).map((x) => x.reps)));
+export const bestReps = (name) => Math.max(0, ...exHistory(name).flatMap(({ r }) => setsOfResult(r).filter((x) => timed(name) || !(x.w > 0)).map((x) => x.reps)));   // v0.10.234 : la marche du fermier est chargée ET en secondes
 
 /** v0.10.216 · Muscles d'un exercice : le principal en couleur, ceux qui aident en plus clair (pour montrer ; le compte des séries
     garde ses propres règles, js/stats.ts › SECONDARY). */
@@ -468,8 +486,9 @@ export function openExSheet(name) {
   const top = Math.max(0, ...H.filter(({ r }) => r.outcome !== 'fail').flatMap(({ r }) => setsOfResult(r).map((x) => x.w || 0)));   // charge réussie la plus lourde, séries notées comprises
   const setsTxt = (r) => {
     const sets = setsOfResult(r), same = sets.every((x) => x.reps === sets[0].reps && x.w === sets[0].w);
-    const l = r.log?.length ? sets.map((x) => `${x.reps}`).join(' · ') + ' reps' : `${r.sets} × ${repsOf(r)}`;
-    return `${same && r.log?.length ? `${sets.length} × ${sets[0].reps}` : l}${loadTxt(r.w, r.w < 0) ? ` · ${loadTxt(r.w, r.w < 0)}` : ''}`;
+    const s = timed(name) ? ' s' : '', off = (x) => (r.log?.length && x.w != null && (x.w || null) !== (r.w || null) ? ` ${tr('à')} ${kg(x.w)}` : '');   // v0.10.234 : la série plus lourde se voit, et les secondes sont des secondes
+    const l = r.log?.length ? sets.map((x) => `${x.reps}${off(x)}`).join(' · ') + (s || ' reps') : `${r.sets} × ${repsOf(r)}${s}`;
+    return `${same && r.log?.length ? `${sets.length} × ${sets[0].reps}${s}` : l}${loadTxt(r.w, r.w < 0) ? ` · ${loadTxt(r.w, r.w < 0)}` : ''}`;
   };
   const icon = { done: ic('check', 'ok'), easy: ic('plus', 'blue'), fail: ic('x', 'warn') };
   UI.exSheet = name;
@@ -477,10 +496,11 @@ export function openExSheet(name) {
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 12px">${g ? '' : tr('exercice perso')}${H.length ? (g ? '' : ' · ') + tr(pl(H.length) ? 'fait {n} fois' : 'fait {n} fois ', { n: H.length }).trim() : ''}</p>
     ${topFig(name)}${cueOf(name) ? `<p class="ex-cue">${esc(tr(cueOf(name)))}</p>` : ''}${howtoHTML(name)}
     <button class="ex-memo" data-action="memo-edit" data-name="${esc(name)}">${ic('sliders')}<span class="grow">${memo ? esc(memo) : `<span class="muted">${tr('Noter mes réglages (siège, prise…)')}</span>`}</span>${ic('chevR', 'chev')}</button>
+    ${isStack(name) ? `<button class="ex-memo" data-action="steps-open" data-name="${esc(name)}">${ic('sliders')}<span class="grow">${stepsTxt(name) || `<span class="muted">${tr('Crans de cette machine')}</span>`}</span>${ic('chevR', 'chev')}</button>` : ''}
     ${exGoalRow(name)}
     ${!H.length ? `<p class="empty" style="margin-top:14px">${tr('Pas encore fait : records et courbe apparaîtront après ta première séance.')}</p>` : `
     <div class="stats two" style="margin:12px 0 4px">
-      ${now ? `<div class="stat good"><b>${kg(now)}<small>${U()}</small></b><span>${tr('force max estimée')}</span></div>` : `<div class="stat good"><b>${br}<small>${tr('reps')}</small></b><span>${tr('meilleure série')}</span></div>`}
+      ${now ? `<div class="stat good"><b>${kg(now)}<small>${U()}</small></b><span>${tr('force max estimée')}</span></div>` : `<div class="stat good"><b>${br}<small>${timed(name) ? 's' : tr('reps')}</small></b><span>${tr('meilleure série')}</span></div>`}
       <div class="stat"><b>${top > 0 ? `${kg(top)}<small>${U()}</small>` : `${H.length}<small>${tr('fois')}</small>`}</b><span>${tr(top > 0 ? 'charge la plus lourde' : 'séances')}</span></div>
     </div>
     ${sideGap(name) ? `<div class="hint with-ic side-gap ${sideGap(name).weak ? 'warn' : ''}" style="margin-top:12px">${ic(sideGap(name).weak ? 'info' : 'check')}<span>${sideGap(name).weak ? tr('<b>Côté {s} plus faible</b> : {d} rep de moins par série en moyenne. Commence par lui et arrête l\'autre côté au même nombre.', { s: tr(sideGap(name).weak), d: dec(sideGap(name).d) }) : tr('<b>Gauche et droite équilibrés</b> sur tes dernières séries.')}</span></div>` : ''}

@@ -1,0 +1,135 @@
+import { foodNoted } from './foodlog.ts';
+import { sickOn } from './care.ts';
+import { LOC, nf, pl, tr, getLang } from './i18n.ts';
+import { $, BU, S, U, UI, addDays, avg7, bwN, catalogOf, daysBetween, dk, esc, fmtDate, fromKey, groupOf, kcalOf, kcalGoalOf, kg, nextTemplate, norm, protOf, round1, save, weekStart, perWeekAt, mealsOf, setPerWeek } from './core.ts';
+import { pregInfo, mamaOn } from './mama.ts';
+import { weekLog, pauseOn, perWeekOf } from './rank.ts';
+import { render } from './render.ts';
+import { recState, recovery, streak } from './session.ts';
+import { remindCfg } from './settings.ts';
+import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
+
+/* Forme · day.ts (v0.10.236) : que faire aujourd'hui, séance ou repos ?
+   Avant, l'accueil disait « Séance à faire » tous les jours, même le lendemain d'une séance ou la semaine finie.
+   - semaine complète : repos jusqu'à lundi ;
+   - jours choisis (Réglages › Rappels, ou « Mes jours » sur l'accueil) : séance ces jours-là, repos les autres ; une séance manquée se rattrape ;
+   - sinon : repos si la plupart des muscles de la prochaine séance n'ont pas récupéré ce soir, et s'il reste assez de jours pour finir la semaine.
+   Rien n'est bloqué : « Démarrer » reste toujours là. La série et le rang ne changent pas. */
+export type DayPlan = { k: 'done' | 'rest' | 'late' | 'go'; why?: 'week' | 'days' | 'muscles' | 'sick'; next?: string | null };
+
+/** Les jours choisis (0 = dimanche), seulement si la personne les a choisis elle-même (remindCfg en propose d'office pour l'agenda). */
+export const myDays = (): number[] | null => { const r = S.settings.remind, L = r?.picked && Array.isArray(r.days) ? r.days.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6) : []; return L.length ? L : null; };
+const dow = (k) => fromKey(k).getDay();
+/** Les muscles de la prochaine séance seront-ils remis le soir du jour k ? (la plupart suffit) */
+function musclesReady(k) {
+  const nx = nextTemplate(); if (!nx || nx.cardio) return true;
+  const gs = [...new Set<any>((nx.exercises || []).map((x) => groupOf(x.name)).filter(Boolean))], rec = recovery(+new Date(`${k}T22:00:00`));
+  return gs.filter((g) => recState(rec, g) !== 'ready').length * 2 <= gs.length;
+}
+export function dayPlan(today = dk()): DayPlan | null {
+  if (!nextTemplate()) return null;
+  const st = streak(today), days = myDays(), ws = weekStart(today), monday = addDays(ws, 7), doneToday = !!weekLog(today).find((w) => w.ws === ws)?.days.includes(today);
+  const left = st.todayOn ? 0 : Math.max(0, st.goal - st.week), sick = sickOn()?.k === 'heavy', calm = sick || pauseOn(today), picked = (k) => !!days?.includes(dow(k)), first = S.sessions[0]?.date || '';
+  const count = (from, to) => { let n = 0; for (let k = from; k <= to; k = addDays(k, 1)) if (picked(k)) n++; return n; };
+  // un jour choisi est passé sans séance, et les jours choisis qui restent ne suffisent plus : on décale à ce jour-là, sans reproche. Pas la toute première semaine, ni malade ou en pause
+  const late = (k) => !calm && !!first && count(first < ws ? ws : addDays(first, 1), addDays(k, -1)) > st.week - (first >= ws ? 1 : 0) && left > count(addDays(k, 1), addDays(monday, -1));
+  /** Faut-il s'entraîner le jour k, s'il ne se passe rien d'ici là ? */
+  const go = (k) => {
+    const here = k < monday; if (here && !left) return false;
+    if (days) return picked(k) || (here && late(k));
+    // semaine encore faisable seulement si on s'entraîne tous les jours qui restent : on y va ; sinon, c'est la récupération qui décide
+    return musclesReady(k) || (here && left === 7 - daysBetween(ws, k));
+  };
+  const after = () => { for (let i = 1; i <= 9; i++) if (go(addDays(today, i))) return addDays(today, i); return null; };
+  if (doneToday) return { k: 'done', next: sick ? null : after() };
+  if (sick) return { k: 'rest', why: 'sick', next: null };
+  if (!left) return { k: 'rest', why: 'week', next: after() };
+  if (go(today)) return { k: days && !picked(today) ? 'late' : 'go' };
+  return { k: 'rest', why: days ? 'days' : 'muscles', next: after() };
+}
+/** « demain », « vendredi » */
+export const dayName = (k, today = dk()) => (k === addDays(today, 1) ? tr('demain') : fromKey(k).toLocaleDateString(LOC(), { weekday: 'long' }));
+/** Au-dessus du nom de la séance. */
+export function planSub(P: DayPlan | null) {
+  if (!P) return tr('Prochaine séance');
+  const d = P.next ? dayName(P.next) : '';
+  if (P.k === 'done') return d ? tr('Séance du jour faite · prochaine {d}', { d }) : tr('Séance du jour faite · prochaine');
+  if (P.k === 'rest') return d ? tr('Repos · séance {d}', { d }) : tr('Repos aujourd\'hui');
+  return tr(P.k === 'late' ? 'Séance décalée à aujourd\'hui' : 'Prochaine séance');
+}
+/** Bas de la carte un jour de repos : pourquoi, et de quoi bouger un peu si on en a envie. */
+export function restMoves(P: DayPlan) {
+  if (P.why === 'sick') return '';   // la note « Malade » de la carte dit déjà tout (care.ts)
+  return `<div class="rest-note">${ic('moon')}<span>${tr(P.why === 'week' ? 'Toutes tes séances de la semaine sont faites. Le muscle se construit au repos.' : P.why === 'days' ? 'Pas de séance prévue aujourd\'hui. Le muscle se construit au repos.' : 'Tes muscles récupèrent encore. Tu seras plus fort en attendant.')}</span></div>
+    <div class="rest-acts"><button class="chip" data-action="mob-list">${ic('waves')}${tr('Mobilité')}</button><button class="chip" data-action="out-open">${ic('steps')}${tr('Marche')}</button><button class="chip" data-action="days-open">${ic('calendar')}${tr('Mes jours')}</button></div>`;
+}
+/** « Encore 2 séances cette semaine », sauf quand il ne reste plus assez de jours. */
+export function weekLeftTxt(today = dk()) {
+  const st = streak(today), left = Math.max(0, st.goal - st.week), log = weekLog(today), doneToday = !!log.at(-1)?.days.includes(today), room = 6 - daysBetween(weekStart(today), today) + (doneToday ? 0 : 1);
+  const nx = left ? dayPlan(today)?.next : null;   // jours choisis : plus aucun d'ici dimanche
+  if (left > room || (nx && nx > addDays(weekStart(today), 6))) return tr(log.length <= 1 ? 'Ta 1re semaine complète commence lundi' : 'Nouvelle semaine lundi');
+  return tr(pl(left) ? 'Encore {n} séances cette semaine' : 'Encore {n} séance cette semaine', { n: left });
+}
+/** Choisir ses jours, depuis l'accueil. */
+export function openDays() {
+  const days = myDays() || [];
+  $('#sheet-title').textContent = tr('Mes jours de séance');
+  $('#sheet-body').innerHTML = `<p class="small muted" style="margin:2px 0 12px">${tr('L\'accueil te dira « repos » les autres jours. Une séance manquée se décale, sans reproche.')}</p>
+    <div class="chips days" role="group" aria-label="${tr('Jours de séance')}">${[1, 2, 3, 4, 5, 6, 0].map((d) => { const n0 = new Date(2024, 0, 7 + d).toLocaleDateString(LOC(), { weekday: 'long' }), n = n0[0].toUpperCase() + n0.slice(1); return `<button class="chip ${days.includes(d) ? 'on' : ''}" data-action="day-pick" data-d="${d}" aria-pressed="${days.includes(d)}" aria-label="${n}">${n.slice(0, 3)}</button>`; }).join('')}</div>
+    ${days.length && days.length !== perWeekOf() ? `<div class="soft-offer" style="margin-top:14px">${ic('info')}<span class="grow">${tr(pl(days.length) ? 'Tu as choisi {n} jours, et ton objectif est de {g} par semaine.' : 'Tu as choisi {n} jour, et ton objectif est de {g} par semaine.', { n: days.length, g: perWeekOf() })}</span><button class="tinted" data-action="days-goal" data-n="${days.length}">${tr('Passer à {n}', { n: days.length })}</button></div>` : ''}
+    <button class="primary block big" data-action="sheet-close" style="margin-top:16px">${tr('Terminé')}</button>
+    ${days.length ? `<button class="plain block" data-action="days-auto">${tr('Laisser l\'app décider')}</button>` : `<p class="small muted center" style="margin-top:12px">${tr('Sans jours choisis, l\'app décide d\'après ta récupération.')}</p>`}`;
+  showSheet();
+}
+
+/* ---------- Bilan d'une semaine ---------- */
+export type WeekFacts = { ws: string; we: string; n: number; goal: number; ups: number; recs: number; foodDays: number; kcal: number | null; aim: number | null; prot: number | null; dW: number | null; gain: { n: string; a: string; b: string } | null; min: number; unkP: boolean };
+export function weekFacts(ws, today = dk()): WeekFacts {
+  const we = addDays(ws, 6), to = we < today ? we : today, ss = S.sessions.filter((s) => s.date >= ws && s.date <= to), res = ss.flatMap((s) => s.results || []);
+  // jours vraiment notés : un jour resté sous la moitié de l'objectif est sans doute incomplet
+  const days = Array.from({ length: daysBetween(ws, to) + 1 }, (_, i) => addDays(ws, i)).filter((d) => foodNoted(d, today)), av = (f) => (days.length ? Math.round(days.reduce((n, d) => n + f(d), 0) / days.length) : null);
+  const a = avg7(to), b = avg7(addDays(ws, -1));
+  // le progrès le plus net : la charge réussie la plus lourde, comparée à celle d'avant la semaine
+  let gain = null, best = 0;
+  for (const r of res) if ((r.outcome === 'done' || r.outcome === 'easy') && r.w > 0 && !catalogOf(r.name)?.bw) {
+    const was = Math.max(0, ...S.sessions.filter((s) => s.date < ws).flatMap((s) => s.results.filter((x) => norm(x.name) === norm(r.name) && (x.outcome === 'done' || x.outcome === 'easy') && x.w > 0).map((x) => x.w)));
+    if (was && r.w > was && r.w / was - 1 > best) { best = r.w / was - 1; gain = { n: r.name, a: kg(was), b: `${kg(r.w)} ${U()}` }; }
+  }
+  return { ws, we, n: weekLog(today).find((w) => w.ws === ws)?.n || 0, goal: perWeekAt(ws), ups: res.filter((r) => ['weight', 'reps', 'range'].includes(r.next)).length + ss.filter((s) => s.cardio?.up).length, recs: res.filter((r) => r.record).length,
+    foodDays: days.length, kcal: av(kcalOf), aim: av(kcalGoalOf), prot: av(protOf), dW: a != null && b != null ? Math.round((a - b) * 1000) / 1000 : null, unkP: days.some((d) => mealsOf(d).some((m) => m.pu)), gain, min: Math.round(ss.reduce((n, s) => n + (s.duration || 0), 0) / 60) };
+}
+/** Un seul conseil, le plus utile, pour la semaine qui commence. */
+export function weekTip(F: WeekFacts) {
+  const goalP = +S.settings.protein || 0;
+  if (F.foodDays >= 4 && goalP && !F.unkP && F.prot < goalP * 0.85) return tr('Vise tes protéines : {a} g par jour en moyenne, pour {b} g prévus.', { a: nf(F.prot), b: nf(goalP) });
+  // malade, en pause, après une naissance ou enceinte : aucun conseil d'entraînement
+  if (mamaOn() || sickOn() || pauseOn()) return '';
+  if (F.n && F.n < F.goal) return tr('Bloque dès maintenant tes {n} créneaux de la semaine : c\'est ce qui marche le mieux.', { n: S.settings.perWeek || 3 });
+  if (F.n >= F.goal && F.foodDays < 3) return tr('Tes séances sont là. Note tes repas quelques jours pour voir si tu manges assez.');
+  return F.n >= F.goal ? tr('Rien à changer : refais la même semaine.') : tr('Une seule séance cette semaine relance tout.');
+}
+export const weekSpan = (ws) => { const we = addDays(ws, 6), same = getLang() !== 'en' && ws.slice(0, 7) === we.slice(0, 7);   // en anglais « from December 14 to December 20 »
+  return tr('du {a} au {b}', { a: fmtDate(ws, same ? { day: 'numeric' } : { day: 'numeric', month: 'long' }), b: fmtDate(we, { day: 'numeric', month: 'long' }) }); };
+/** Accueil, le lundi et le mardi : la semaine finie en trois lignes, et un conseil. « Vu » la range. */
+export function weekCard(today = dk()) {
+  const g = dow(today), ws = addDays(weekStart(today), -7);
+  if ((g !== 1 && g !== 2) || (S.settings.weekSeen || '') >= ws || S.active) return '';
+  const F = weekFacts(ws, today), first = S.sessions[0]?.date || '';
+  if (!first || first > F.we || (!F.n && !F.foodDays)) return '';   // rien cette semaine-là : on n'en parle pas
+  const line = (icon, txt, sub = '') => `<div class="wk-row">${ic(icon)}<span><b>${txt}</b>${sub ? `<small>${sub}</small>` : ''}</span></div>`;
+  return `<div class="card week-card"><div class="row between nowrap"><h2>${tr('Ta semaine {x}', { x: weekSpan(ws) })}</h2></div>
+    ${F.n ? line('dumbbell', tr(pl(F.n) ? '{a} séances sur {b}' : '{a} séance sur {b}', { a: F.n, b: F.goal }), `${nf(F.min)} min${F.recs ? ` · ${tr(pl(F.recs) ? '{n} records' : '{n} record', { n: F.recs })}` : ''}`) : ''}
+    ${F.gain ? line('up', esc(tr(F.gain.n)), `${F.gain.a} → ${F.gain.b}`) : ''}
+    ${F.foodDays >= 3 ? line('food', tr('{a} kcal par jour en moyenne', { a: nf(F.kcal) }), tr('pour {a} prévues · {p} g de protéines · {n} jours notés', { a: nf(F.aim), p: `${nf(F.prot)}${F.unkP ? '+' : ''}`, n: F.foodDays })) : ''}
+    ${F.dW != null && !pregInfo() ? line('scale', `${round1(F.dW) > 0 ? '+' : ''}${bwN(F.dW)} ${BU()}`, tr('poids moyen, par rapport à la semaine d\'avant')) : ''}
+    ${weekTip(F) ? `<p class="wk-tip">${ic('bulb')}<span>${weekTip(F)}</span></p>` : ''}
+    <button class="tinted block" data-action="week-seen" data-ws="${ws}">${tr('Vu')}</button></div>`;
+}
+export const ACTIONS_DAY: Record<string, (el: any) => any> = {
+  'days-open': () => openDays(),
+  'day-pick': (el) => { const c = remindCfg(), d = +el.dataset.d, cur = myDays() || []; c.days = cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d].sort(); c.picked = c.days.length > 0; save(); buzz(8); render(); openDays(); },
+  'days-goal': (el) => { setPerWeek(+el.dataset.n); save(); buzz(10); render(); openDays(); toast(tr('Objectif : {n} par semaine', { n: S.settings.perWeek })); },
+  'days-auto': () => { const c = remindCfg(); c.picked = false; save(); closeSheet(); render(); toast(tr('L\'app décide d\'après ta récupération')); },
+  'week-seen': (el) => { S.settings.weekSeen = el.dataset.ws; save(); buzz(8); render(); },
+  'recap-week': (el) => { UI.recapW = Math.min(0, (UI.recapW || 0) + +el.dataset.d); buzz(6); render(); },
+};

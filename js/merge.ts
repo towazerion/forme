@@ -88,6 +88,10 @@ export function merge3(base, local, remote, prefer: Side = 'local', path = '') {
   // le programme, sans passé commun (première synchronisation) : on n'en mélange pas deux, on en garde un
   if (base === undefined && WHOLE_WITHOUT_BASE.includes(path)) return prefer === 'local' ? local : remote;
   if (base !== undefined && same(base, local)) return remote;
+  // v0.10.237 : un produit scanné se prend en entier (les valeurs vont ensemble : 80 kcal pour 40 g, pas pour 30), le plus récent des deux
+  // v0.10.238 : les crans d'une machine aussi (un écart de 5 et un départ de 2 pris de deux piles n'existent nulle part)
+  if (path.startsWith('steps.') && isObj(local) && isObj(remote) && !same(base, remote)) return prefer === 'local' ? local : remote;
+  if (/^scans\.\d+$/.test(path) && isObj(local) && isObj(remote) && !same(base, remote)) return (remote.at || 0) > (local.at || 0) ? remote : local;
   if (base !== undefined && same(base, remote)) return local;
   if (isObj(local) && isObj(remote)) return mergeObj(isObj(base) ? base : undefined, local, remote, prefer, path);
   if (Array.isArray(local) && Array.isArray(remote)) {
@@ -119,7 +123,8 @@ function mergeObj(base, local, remote, prefer: Side, path: string) {
   // champ par champ, on pourrait garder la charge d'un appareil et les reps de l'autre, une prescription jamais donnée
   if (PROG_PATH.test(path)) {
     const moved = (o) => PROG.some((f) => !same(base?.[f], o[f]));
-    const mL = moved(local), mR = moved(remote), src = mL && mR ? (prefer === 'local' ? local : remote) : mR ? remote : local;
+    // v0.10.233 : exercice remplacé d'un côté pendant que l'autre progressait sur l'ancien : la charge suit le nom gardé (leg extension proposée à 220 kg, la charge de la presse)
+    const mL = moved(local), mR = moved(remote), src = (local as any).name !== (remote as any).name ? (same((out as any).name, (local as any).name) ? local : remote) : mL && mR ? (prefer === 'local' ? local : remote) : mR ? remote : local;
     for (const f of PROG) { if (src[f] === undefined) delete out[f]; else out[f] = src[f]; }
   }
   return out;

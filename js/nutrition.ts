@@ -1,3 +1,4 @@
+import { customHTML, keepScan, openKnown, scanLinks, scanOf, setKeepBtn, trayHTML, weekAvgHTML } from './foodlog.ts';
 import { waterRow } from './water.ts';
 import { LOC, nf, pl, tr } from './i18n.ts';
 import { VIEWS } from './consts.ts';
@@ -133,30 +134,42 @@ export async function scanPhoto(file) {
     scanMsg(codes.length ? 'Code illisible : reprends la photo plus près, ou tape les chiffres.' : 'Aucun code trouvé : cadre-le bien au centre, ou tape les chiffres.');
   } catch (e) { scanMsg('Photo illisible : tape les chiffres sous le code-barres.'); }
 }
-export async function lookupBarcode(code) {
+export async function lookupBarcode(code, fresh = false) {
   code = String(code).replace(/\D/g, '');
   if (code.length === 12) code = `0${code}`; // UPC-A → EAN-13
   if (code.length < 8) { toast(tr('Code-barres incomplet')); return; }
-  if (!$('#scan-msg')) openScanner();
+  // fresh (v0.10.237, « Actualiser ») : on reste sur la fiche du produit, sans rouvrir la caméra
+  if (!fresh && !$('#scan-msg')) openScanner();
   const field = $('#scan-code'); if (field) field.value = code;
-  scanMsg('Code {c} lu · recherche du produit…', { c: code });
+  const here = () => (fresh ? UI.portion?.code === code && !UI.portion.id && !!$('.scan-links') : $('#scan-code')?.value === code);
+  if (fresh) toast(tr('Recherche du produit…'));
+  if (!fresh && openKnown(code)) return;   // v0.10.237 : déjà scanné : tout de suite, même sans réseau
+  if (!fresh) scanMsg('Code {c} lu · recherche du produit…', { c: code });
   try {
     const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name_fr,product_name,generic_name_fr,brands,nutriments,serving_quantity`);
     const d = await r.json();
     const pr = d.product, n = pr?.nutriments || {};
     const kj = n['energy-kj_100g'] ?? n.energy_100g;
     const k100 = n['energy-kcal_100g'] ?? (kj != null ? kj / 4.184 : null);
-    if (d.status !== 1 || !pr) { scanMsg('Code {c} lu, mais produit absent d\'Open Food Facts. Ajoute-le en repas perso.', { c: code }); return; }
-    if (k100 == null) { scanMsg('Produit trouvé, mais sans calories renseignées. Ajoute-le en repas perso.'); return; }
-    if ($('#scan-code')?.value !== code) return;   // v0.10.146 : réponse arrivée après un autre choix ou la fermeture
+    if (fresh && (d.status !== 1 || !pr || k100 == null)) { if (here()) toast(tr('Produit introuvable : tes valeurs sont gardées')); return; }
+    if (d.status !== 1 || !pr) { scanMsg('Code {c} lu, mais produit absent d\'Open Food Facts.', { c: code }); scanNew(code); return; }
+    if (k100 == null) { scanMsg('Produit trouvé, mais sans calories renseignées.'); scanNew(code); return; }
+    if (!here()) return;   // v0.10.146 : réponse arrivée après un autre choix ou la fermeture
     // v0.10.162 : portion de moins de 20 g (1 g, 0,4 g…) : base 100 g, sinon les valeurs arrondies par portion faussaient tout (0 kcal, 250 au lieu de 270)
     const g = +pr.serving_quantity >= 20 && +pr.serving_quantity < 1000 ? Math.round(+pr.serving_quantity) : 100;
     const name = (pr.product_name_fr || pr.product_name || pr.generic_name_fr || 'Produit').trim(), brand = (pr.brands || '').split(',')[0].trim();
-    openPortion({ name: `${name}${brand && !name.toLowerCase().includes(brand.toLowerCase()) ? ` · ${brand}` : ''}`, kcal: Math.round(k100 * g / 100), p: Math.round((n.proteins_100g || 0) * g / 10) / 10,
-      c: Math.round((n.carbohydrates_100g || 0) * g / 10) / 10, f: Math.round((n.fat_100g || 0) * g / 10) / 10, g, unit: 'g', mode: 'g' });
+    const full = `${name}${brand && !name.toLowerCase().includes(brand.toLowerCase()) ? ` · ${brand}` : ''}`.slice(0, 80), was = scanOf(code);
+    keepScan(code, { n: full, k: Math.round(k100 * g / 100), p: Math.round((n.proteins_100g || 0) * g / 10) / 10, c: Math.round((n.carbohydrates_100g || 0) * g / 10) / 10, f: Math.round((n.fat_100g || 0) * g / 10) / 10, g, u: 'g', ...(was?.g === g ? { q: was.q, m: was.m } : {}) });
+    openKnown(code); if (fresh) toast(tr('Valeurs à jour'));
   } catch (e) {
-    scanMsg('Pas de connexion : réessaie dans un instant, ou ajoute-le en repas perso.');
+    if (fresh) { if (here()) toast(tr('Pas de connexion : tes valeurs sont gardées')); return; }
+    scanMsg('Pas de connexion : réessaie dans un instant, ou recopie l\'étiquette.'); scanNew(code);
   }
+}
+/** v0.10.237 · produit inconnu : on le recopie, et le code est retenu. */
+function scanNew(code) {
+  const m = $('#scan-msg'); if (!m || document.querySelector('#scan-new')) return;
+  const b = document.createElement('button'); b.id = 'scan-new'; b.className = 'tinted block'; b.dataset.action = 'scan-new'; b.dataset.code = code; b.textContent = tr('Recopier l\'étiquette'); b.style.marginTop = '10px'; m.after(b);
 }
 export function openMealSheet() {
   stopScan();
@@ -167,33 +180,28 @@ export function openMealSheet() {
     <div class="row nowrap" style="gap:8px;margin-top:10px"><input id="meal-q" enterkeyhint="search" aria-label="${tr('Rechercher un aliment')}" class="grow" type="search" placeholder="${tr('Poulet, 200 g de riz…')}" autocomplete="off">
       <button class="icon scan-btn" data-action="scan" aria-label="${tr('Scanner un code-barres')}">${ic('barcode')}</button></div>
     <div id="meal-list" class="food-list meals">${mealListHTML()}</div>
+    <div id="meal-tray" class="meal-tray" role="status" ${trayHTML() ? '' : 'hidden'}>${trayHTML()}</div>
     <div class="grid2 meal-more"><button class="tinted with-ic" data-action="meal-custom-open">${ic('plus')}${tr('Repas perso')}</button><button class="tinted with-ic" data-action="rc-open">${ic('food')}${tr('Recettes')}</button></div>
     <button class="plain block" data-action="sheet-close" style="margin-top:6px">${tr('Fermer')}</button>`;
   showSheet();
 }
 
 /** Repas perso : un nom et des calories suffisent. Le nom reprend ce qu'on vient de chercher. */
-export function openCustomMeal(name = '') {
-  UI.customDay = fday();   // v0.10.162 : le jour affiché à l'ouverture, comme la portion et l'activité (validé après minuit)
-  $('#sheet-title').textContent = tr('Repas perso');
-  $('#sheet-body').innerHTML = `<div class="custom-meal" style="margin-top:10px">
-      <input id="meal-n" placeholder="${tr('Nom (ex. : pâtes bolognaise)')}" maxlength="40" value="${esc(name)}" aria-label="${tr('Nom du repas')}">
-      <div class="grid2" style="margin-top:8px"><label class="field"><span>${tr('Calories')}</span><input id="meal-k" type="number" inputmode="numeric" placeholder="kcal"></label>
-        <label class="field"><span>${tr('Protéines (g)')}</span><input id="meal-p" type="number" inputmode="numeric" placeholder="${tr('si tu sais')}"></label></div>
-      <p class="small muted" style="margin-top:6px">${tr('Seules les calories sont obligatoires : sans protéines, le total le signale.')}</p>
-      <label class="field" style="margin-top:8px"><span>${tr('Poids de cette portion (facultatif : pour régler en grammes ensuite)')}</span><input id="meal-g" type="number" inputmode="numeric" placeholder="g"></label>
-    </div>
-    <button class="primary block big" style="margin-top:12px" data-action="meal-custom">${tr('Ajouter ce repas')}</button>
-    <button class="plain block" data-action="meal-back" style="margin-top:6px">${tr('Retour à la liste')}</button>`;
+export function openCustomMeal(name = '', code = '', v: any = {}) {
+  stopScan(); UI.cmCode = code; UI.cmSure = ''; if (!code && !v.k) UI.cmPer = 'one';
+  UI.customDay = UI.tray?.day || fday();   // v0.10.162 : le jour affiché à l'ouverture, comme la portion et l'activité (validé après minuit)
+  $('#sheet-title').textContent = tr(code ? 'Recopier l\'étiquette' : 'Repas perso');
+  $('#sheet-body').innerHTML = customHTML(name, code, v);
   showSheet();
 }
 
 /** Ajoute un ou plusieurs repas du jour (q = nombre de portions), avec fête si l'objectif est atteint. */
-export function addMeals(list, on = '') {
-  if (!list.length) return;   // v0.10.146 : « Comme hier » vide après minuit plantait
+/** quiet (v0.10.237) : sans message (l'assiette le dira à la fin) ; rend les identifiants ajoutés. */
+export function addMeals(list, on = '', quiet = false) {
+  if (!list.length) return [];   // v0.10.146 : « Comme hier » vide après minuit plantait
   const k = on || fday(), sBefore = streak().n, wasOk = foodStatus(k) === 'ok';
   S.meals = S.meals || {};
-  const day = (S.meals[k] = S.meals[k] || []);
+  const day = (S.meals[k] = S.meals[k] || []), n0 = day.length;
   for (const m of list) {
     const q = m.q || 1;
     day.push({ id: uid(), name: m.name, bk: Math.round(m.kcal), bp: round1(m.p || 0), q, kcal: Math.round(m.kcal * q), p: Math.round((m.p || 0) * q), slot: m.slot || UI.mealSlot || slotNow(),
@@ -201,10 +209,13 @@ export function addMeals(list, on = '') {
       ...(m.c != null ? { bc: round1(m.c), bf: round1(m.f || 0), c: Math.round(m.c * q), f: Math.round((m.f || 0) * q) } : {}) });
   }
   save(); render();
+  const ids = day.slice(n0).map((m) => m.id);
+  if (quiet) return ids;
   const nowOk = foodStatus(k) === 'ok', added = list.reduce((s, m) => s + Math.round(m.kcal * (m.q || 1)), 0);
   if (nowOk && !wasOk) toast(tr('Objectif calories atteint !'));
   else toast(list.length > 1 ? tr('{n} aliments : +{k} kcal', { n: list.length, k: added }) : tr('{x} : +{k} kcal', { x: list[0].name, k: added }));
   if (nowOk && !wasOk) streakAfter(sBefore);
+  return ids;
 }
 export const addMeal = (name, kcal, p, q = 1, extra = {}, on = '') => addMeals([{ name, kcal, p, q, ...extra }], on);
 
@@ -248,13 +259,14 @@ export function portionHTML() {
     <div class="chips center">${[0.5, 1, 1.5, 2, 3].map((q) => `<button class="chip ${P.q === q ? 'on' : ''}" data-action="portion-q" data-q="${q}">${fmtQ(q)}</button>`).join('')}</div>
     <p class="small muted center" style="margin-top:8px">${tr('1 portion')} = ${P.g ? `${P.g} ${u} · ` : ''}${P.kcal} kcal</p>`}
     ${P.id ? `<div class="portion-slots"><span class="small muted">${tr('Moment')}</span><div class="chips">${SLOTS.map((s) => `<button class="chip ${(P.slot || '') === s ? 'on' : ''}" data-action="portion-slot" data-s="${s}">${tr(s)}</button>`).join('')}</div></div>` : ''}
+    ${scanLinks(P)}
     <button class="primary block big" data-action="portion-ok" style="margin-top:10px">${P.id ? tr('Enregistrer') : tr('Ajouter · {k} kcal', { k: kc })}</button>
     ${P.id ? `<button class="plain block danger-text" data-action="portion-del" style="margin-top:6px">${tr('Supprimer ce repas')}</button>` : `<button class="plain block" data-action="meal-back" style="margin-top:6px">${tr('Retour à la liste')}</button>`}
   </div>`;
 }
 export function openPortion(P) {
   stopScan();
-  UI.portion = { q: 1, day: fday(), ...P };   // v0.10.146 : le jour affiché à l'ouverture (ajout validé après minuit)
+  UI.portion = { q: 1, day: UI.tray?.day || fday(), ...P };   // v0.10.146 : le jour affiché à l'ouverture (ajout validé après minuit)
   if (!UI.portion.g) UI.portion.mode = 'q';
   else if (!UI.portion.mode) UI.portion.mode = 'g'; // un aliment qui se pèse : en grammes d'abord
   $('#sheet-title').textContent = tr(P.id ? 'Modifier la quantité' : 'Quelle quantité ?');
@@ -425,7 +437,8 @@ VIEWS.food = () => {
     ${adv.action ? `<button class="tinted block" style="margin-top:10px" data-action="${adv.action}"${adv.g ? ` data-g="${adv.g}"` : ''}>${esc(adv.label)}</button>` : ''}</div>` : ''}
   <div class="card">
     <div class="row between" style="margin-bottom:4px"><h2>${tr('Tes calories')}</h2><span class="pill ${F.ok >= 6 ? 'green' : ''}">${tr('{n} / 7 cette semaine', { n: F.ok })}</span></div>
-    <p class="small muted" style="margin-bottom:12px">${last28.length ? tr('Sur 4 semaines : objectif atteint {a} jour(s) sur {b} notés. Touche un jour pour le compléter.', { a: ok28, b: last28.length }).replace('jour(s)', ok28 > 1 ? 'jours' : 'jour').replace('day(s)', ok28 === 1 ? 'day' : 'days') : tr('Rien de noté pour l\'instant. Touche un jour passé pour le compléter.')}</p>
+    ${weekAvgHTML(today)}
+    <p class="small muted" style="margin-bottom:12px">${last28.length ? tr('Sur 4 semaines : objectif atteint {a} jour(s) sur {b} notés. Touche un jour pour le compléter.', { a: ok28, b: last28.length }).replace('jour(s)', ok28 > 1 ? 'jours' : 'jour').replace('day(s)', ok28 === 1 ? 'day' : 'days') : tr('Aucune journée validée pour l\'instant. Touche un jour passé pour le compléter.')}</p>
     <div class="food-month">${[...Array(7)].map((_, i) => `<span>${fromKey(addDays(ws, i)).toLocaleDateString(LOC(), { weekday: 'narrow' })}</span>`).join('')}${month}</div>
     <div class="legend" style="margin-top:12px"><span><i style="background:var(--green)"></i>${tr('atteint')}</span><span><i style="background:var(--orange)"></i>${tr(['fat', 'fit'].includes(S.settings.goal) && mamaKcal() == null ? 'presque ou dépassé' : 'presque')}</span><span><i style="background:#aeaeb2"></i>${tr('non')}</span></div>
   </div>`;
@@ -441,13 +454,14 @@ export function openSlot(slot) {
     <div class="slot-list">${ms.map((m) => `<button class="meal-row" data-action="meal-edit" data-id="${m.id}" aria-label="${esc(tr(m.name))}, ${m.kcal} kcal : ${tr('modifier ou supprimer')}"><span class="grow"><b>${esc(tr(m.name))}</b>${mealQty(m) ? ` <span class="pill">${mealQty(m)}</span>` : ''}${m.pu ? `<br><span class="small muted">${tr('protéines inconnues')}</span>` : m.p ? `<br><span class="small muted">${tr('{n} g de protéines', { n: m.p })}</span>` : ''}</span>
       <span class="meal-kcal">${m.kcal}<small>kcal</small></span>${ic('chevR', 'chev')}</button>`).join('')}</div>
     ${slot ? `<button class="tinted block with-ic" style="margin-top:12px" data-action="meal-add" data-s="${slot}">${ic('plus')}${tr('Ajouter au {x}', { x: esc(tr(slot).toLowerCase()) })}</button>` : ''}
+    ${setKeepBtn(slot, ms)}
     <button class="plain block" data-action="sheet-close">${tr('Fermer')}</button>`;
   showSheet();
 }
 
 /** Idées de collations dans une feuille du bas (au lieu d'une grande carte dans la page). */
 export function openSnacks() {
-  UI.mealSlot = slotNow();   // v0.9.88 : une collation va dans le moment présent, pas dans le dernier ouvert
+  UI.tray = null; UI.mealSlot = slotNow();   // v0.9.88 : une collation va dans le moment présent, pas dans le dernier ouvert
   const v = S.food[fday()] || foodStatus(fday());
   $('#sheet-title').textContent = tr(v === 'mid' || v === 'no' ? 'Il te manque des calories ?' : 'Idées de collations');
   $('#sheet-body').innerHTML = snacksCard(v);

@@ -1,7 +1,10 @@
+import { miniHero } from './pace.ts';
+import { setsHTML } from './foodlog.ts';
+import { dayPlan, myDays, planSub, restMoves, weekCard, weekLeftTxt } from './day.ts';
 import { VIEWS } from './consts.ts';
 import { CARDIO, cardioGroups, stageLabel, stageRows, stageTxt, timelineHTML, tplDuration, trackBlocks, trackOf } from './cardio.ts';
 import { careHeroNote } from './care.ts';
-import { LOC, getLang, pl, tr } from './i18n.ts';
+import { LOC, getLang, pl, tr, nf } from './i18n.ts';
 import { cloudState, cloudUser } from './cloud.ts';
 import { $, BU, S, U, UI, addDays, bwN, daysBetween, dk, esc, fday, fmtDate, fold, foodStatus, fromKey, groupOf, kcalGoalOf, kcalToday, kg, mealsOf, muscleBadge, nextTemplate, norm, nutritionAdvice, round1, weekStart, weightStatus, weightTxt } from './core.ts';
 import { cycleCard, cycleLead, cycleOn, cycleRough, cycleStrip } from './cycle.ts';
@@ -12,7 +15,7 @@ import { forme, mineRecs, recFits, recRow } from './recipes.ts';
 import { onlineHomeInvite, onlineHomeLine } from './friends.ts';
 import { levelChip } from './level.ts';
 import { mamaOn, mamaRestHero, mamaSoft, mamaWeightCard, pregInfo } from './mama.ts';
-import { periodAt, periodHero } from './period.ts';
+import { periodAt, periodHero, periodItem } from './period.ts';
 import { pauseOn, perWeekOf, weekLog } from './rank.ts';
 import { skillHomeCard } from './skills.ts';
 import { dayEase, todayLoad, catchUp, catchUpTxt, comeback, comebackTxt, deloadDue, deloadEnd, deloadOn, deloadWhy, groupsTxt, recState, recovery, streak, trainWeeks } from './session.ts';
@@ -57,8 +60,9 @@ VIEWS.home = () => {
   const nWeek = weekLog(today).find((w) => w.ws === ws)?.n || 0, goalW = perWeekOf();   // v0.9.58 : comme la série (jours entraînés, activités comptées)
   const week = [...Array(7)].map((_, i) => {
     const k = addDays(ws, i);
-    return `<div><div class="d">${fromKey(k).toLocaleDateString(LOC(), { weekday: 'narrow' })}</div><div class="dot ${done.has(k) ? 'done' : ''} ${k === today ? 'today' : ''}"></div></div>`;
+    return `<div><div class="d">${fromKey(k).toLocaleDateString(LOC(), { weekday: 'narrow' })}</div><div class="dot ${done.has(k) ? 'done' : k >= today && myDays()?.includes(fromKey(k).getDay()) ? 'plan' : ''} ${k === today ? 'today' : ''}"></div></div>`;
   }).join('');
+  const P = dayPlan(today), off = P?.k === 'rest';   // v0.10.236 : séance ou repos (js/day.ts)
   const W = weightStatus();
   const st = streak();
   const sessionToday = done.has(today), foodToday = foodStatus(today), weighed = !!W.today;
@@ -68,19 +72,18 @@ VIEWS.home = () => {
   const task = (ok, icon, label, sub, action, cls, p) => `<button class="tk ${cls} ${ok ? 'ok' : ''}" ${action ? `data-action="${action}"` : 'disabled'}>
     <span class="tk-ring" style="--p:${ok ? 100 : p}">${ic(ok ? 'check' : icon)}</span><b>${label}</b><small>${sub}</small></button>`;
   // série en semaines ; à droite, la pastille du niveau de force (ouvre l'écran Niveau, v0.9.55)
-  const left = Math.max(0, st.goal - st.week);
   // v0.9.97 · après l'accouchement, avant le feu vert : « Repos actif » à la place de la séance (js/mama.ts)
   const restH = !sessionToday ? mamaRestHero(today, nx && !nx.cardio ? nx.id : '') : '';
   const streakCard = `<div class="card today-card ${st.todayOn ? 'lit' : ''}">
     <div class="streak-hero ${st.n || st.todayOn ? 'on' : ''}">
       <span class="flame-b">${ic('flame')}</span>
       <span class="grow"><span class="streak-n">${st.n}<small> ${tr(pl(st.n) ? 'semaines d\'affilée' : 'semaine d\'affilée')}</small></span>
-        <span class="streak-sub">${st.todayOn ? tr('Semaine complète') : pauseOn() ? tr('Série en pause') : mamaOn() ? tr('À ton rythme') : tr(pl(left) ? 'Encore {n} séances cette semaine' : 'Encore {n} séance cette semaine', { n: left })}</span></span>
+        <span class="streak-sub">${st.todayOn ? tr('Semaine complète') : pauseOn() ? tr('Série en pause') : mamaOn() ? tr('À ton rythme') : weekLeftTxt(today)}</span></span>
       ${levelChip()}
     </div>
     <div class="today-h"><span class="sub">${tr('Aujourd\'hui')}</span></div>
     <div class="tks">
-      ${task(sessionToday, restH ? 'steps' : 'dumbbell', tr(restH ? 'Repos' : 'Séance'), tr(sessionToday ? 'faite' : restH ? 'actif' : 'à faire'), sessionToday ? '' : 'hero-open', 't-sess', 0)}
+      ${task(sessionToday, restH ? 'steps' : off ? 'moon' : 'dumbbell', tr(restH || (off && !sessionToday) ? 'Repos' : 'Séance'), tr(sessionToday ? 'faite' : restH ? 'actif' : off ? (P.why === 'week' ? 'semaine faite' : 'aujourd\'hui') : 'à faire'), sessionToday ? '' : 'hero-open', 't-sess', off && !restH ? 100 : 0)}
       ${task(foodToday === 'ok', 'food', tr('Calories'), foodToday === 'ok' ? tr('atteintes') : `${kcalToday()} / ${kGoal}`, 'meal-add', 't-food', kPct)}
       ${task(weighed, 'scale', tr('Pesée'), weighed ? `${bwN(W.today.kg)} ${BU()}` : W.now != null && !pregInfo() && W.final ? tr('objectif {w}', { w: `${bwN(W.final.kg)} ${BU()}` }) : tr('à faire'), 'weigh', 't-weigh', 0)}
     </div>
@@ -96,30 +99,31 @@ VIEWS.home = () => {
   const groups = !nx ? [] : cd ? cardioGroups(cd.track) : [...new Set<any>(nx.exercises.map((x) => groupOf(x.name)).filter(Boolean))];
   const open = !!S.settings.heroOpen;
   const rec = recovery(), busy = groups.filter((g) => recState(rec, g) === 'tired');   // v0.9.70 : « en récupération » seul ne mérite pas d'alerte
-  const hero = restH || (nx ? `
+  const hero = S.active ? miniHero() : restH || (nx ? `
     <div class="card hero fold ${open ? 'open' : ''}" id="hero">
       <div class="hero-obj glass-obj" data-glass="hero"></div>
       <button class="fold-head" data-action="hero-toggle" aria-expanded="${open}">
-        <span class="grow"><span class="sub">${tr(sessionToday ? 'Séance du jour faite · prochaine' : 'Prochaine séance')}</span>
+        <span class="grow"><span class="sub">${planSub(P)}</span>
           <span class="hero-title ${nx.name.length > 9 ? 'long' : ''}">${esc(tr(nx.name))}</span>
-          <span class="hero-meta">${cd ? `${tr(CARDIO[T.act].name)} · ${stageLabel(cd)} · ${mins} min` : tr('{n} exercices · ~{min} min', { n: nx.exercises.length, min: mins })}<span class="fold-chev">${ic('chevR')}</span></span></span>
+          <span class="hero-meta">${cd ? `${tr(CARDIO[T.act].name)} · ${stageLabel(cd)} · ${mins} min` : tr(pl(nx.exercises.length) ? '{n} exercices · ~{min} min' : '{n} exercice · ~{min} min', { n: nx.exercises.length, min: mins })}<span class="fold-chev">${ic('chevR')}</span></span></span>
       </button>
       ${cd ? `<div class="hero-cardio"><span class="cd-ic">${ic(CARDIO[T.act].icon)}</span><span class="grow"><b>${esc(stageTxt(cd.track, cd.stage))}</b>${timelineHTML(trackBlocks(cd.track, cd.stage))}</span></div>`
         : `<div class="hero-muscles">${groups.map((g) => `<span class="mrec ${recState(rec, g)}">${muscleBadge(g, 30)}</span>`).join('')}</div>`}
-      ${busy.length ? `<div class="rec-note tired">${ic('history')}<span>${cd ? tr('Jambes encore fatiguées : garde une allure facile aujourd\'hui, ou choisis une autre séance.') : tr('{g} travaillés il y a peu : vas-y plus doucement, ou choisis une autre séance.', { g: groupsTxt(busy) })}</span></div>` : ''}
+      ${busy.length && !off && !sessionToday ? `<div class="rec-note tired">${ic('history')}<span>${cd ? tr('Jambes encore fatiguées : garde une allure facile aujourd\'hui, ou choisis une autre séance.') : tr('{g} travaillés il y a peu : vas-y plus doucement, ou choisis une autre séance.', { g: groupsTxt(busy) })}</span></div>` : ''}
       ${!cd && !sessionToday && cycleRough(today) && !mamaSoft(today) ? `<div class="soft-offer">${ic('heart')}<span class="grow">${tr('Journée difficile notée. La version douce garde le rythme : une série de moins, charges gardées.')}</span><button class="tinted" data-action="start-soft" data-tpl="${nx.id}">${tr('Version douce')}</button></div>` : ''}
       ${careHeroNote(nx, today)}
       ${!cd ? periodHero(today) : ''}
       ${!cd && deloadOn(today) && !periodAt(today) ? `<div class="rec-note">${ic('history')}<span class="grow">${tr('Semaine de décharge jusqu\'à {d} : une série de moins, charges à 90 %.', { d: fmtDate(deloadEnd(today), { weekday: 'long' }) })}</span><button class="plain mini" data-action="deload-stop">${tr('Arrêter')}</button></div>` : ''}
-      ${!cd && !sessionToday && deloadDue(today) ? `<div class="soft-offer">${ic('history')}<span class="grow">${deloadWhy(today).k === 'stall' ? tr('{n} exercices stagnent depuis 4 séances : une semaine plus légère relance souvent la progression.', { n: deloadWhy(today).n }) : tr('{n} semaines d\'entraînement d\'affilée : une semaine plus légère aide le corps à récupérer et relance la progression.', { n: trainWeeks(today) })}</span><span class="so-btns"><button class="tinted" data-action="deload-start">${tr('Semaine légère')}</button><button class="plain mini" data-action="deload-later">${tr('Plus tard')}</button></span></div>` : ''}
+      ${!cd && !sessionToday && deloadDue(today) ? `<div class="soft-offer">${ic('history')}<span class="grow">${deloadWhy(today).k === 'stall' ? tr('{n} exercices stagnent depuis 4 séances : une semaine plus légère relance souvent la progression.', { n: deloadWhy(today).n }) : tr('{n} semaines d\'entraînement sans semaine légère : en faire une aide le corps à récupérer et relance la progression.', { n: trainWeeks(today) })}</span><span class="so-btns"><button class="tinted" data-action="deload-start">${tr('Semaine légère')}</button><button class="plain mini" data-action="deload-later">${tr('Plus tard')}</button></span></div>` : ''}
       ${!cd && !sessionToday && comeback() ? `<div class="rec-note">${ic('history')}<span>${comebackTxt(comeback())}</span></div>` : !cd && catchUp() ? `<div class="rec-note catch-note">${ic('up')}<span>${catchUpTxt(catchUp())}</span></div>` : ''}
-      <div class="fold-body"><div>
+      <div class="fold-body" ${open ? '' : 'inert'}><div>
         ${cd ? `<div class="cd-rows">${stageRows(cd.track, cd.stage)}</div>`
-          : `<div class="plan-list">${(() => { const E = dayEase(); return nx.exercises.map((x) => { const d = todayLoad(x, E); return `<div class="plan-row">${muscleBadge(groupOf(x.name))}<span>${esc(tr(x.name))}</span><b>${d.sets}×${x.reps}${d.w ? ` · ${kg(d.w)} ${U()}` : ''}</b></div>`; }).join(''); })()}</div>`}
+          : `<div class="plan-list">${(() => { const E = dayEase(); return nx.exercises.map((x) => { const d: any = todayLoad(x, E), z: any = E.f === 1 && !E.minus && periodAt(today) ? periodItem(x) : null; if (z) { if (z.w > 0) d.w = z.w; if (z.sets) d.sets = z.sets; d.reps = z.reps; } return `<button class="plan-row as-row" data-action="ex-sheet" data-name="${esc(x.name)}">${muscleBadge(groupOf(x.name))}<span>${esc(tr(x.name))}</span><b>${d.sets}×${d.reps || x.reps}${d.w ? ` · ${kg(d.w)} ${U()}` : ''}</b></button>`; }).join(''); })()}</div><button class="plain block plan-edit" data-action="prog-go">${ic('sliders')}${tr('Modifier mon programme')}</button>`}
       </div></div>
-      <div class="hero-go"><button class="primary big with-ic" data-action="start" data-tpl="${nx.id}">${ic('play')}${tr('Démarrer')}</button>
+      ${off ? restMoves(P) : ''}
+      <div class="hero-go"><button class="${off ? 'tinted' : 'primary'} big with-ic" data-action="start" data-tpl="${nx.id}">${ic('play')}${tr('Démarrer')}</button>
         <button class="hero-other" data-action="other-session">${ic('swap')}<span>${tr('Autre<br>séance')}</span></button></div>
-      ${!cd && !sessionToday ? `<button class="plain hero-feel" data-action="feel-open" data-tpl="${nx.id}">${ic('heart')}${tr('Pas au top aujourd\'hui ?')}</button>` : ''}
+      ${!cd && !sessionToday && !off ? `<button class="plain hero-feel" data-action="feel-open" data-tpl="${nx.id}">${ic('heart')}${tr('Pas au top aujourd\'hui ?')}</button>` : ''}
     </div>` : `<div class="card empty-card">${glassSlot('empty', 'empty-obj')}<p class="empty" style="margin-top:6px">${tr('Aucune séance dans ton programme.')}</p><button class="tinted block" style="margin-top:10px" data-action="goto" data-tab="settings">${tr('Créer mon programme')}</button></div>`);
 
   // 3. Poids : une ligne, la barre, l'écart ; un geste ouvre Progrès › Corps
@@ -131,17 +135,17 @@ VIEWS.home = () => {
     <div class="row between nowrap"><div><div class="sub">${tr('Poids')}</div><div class="metric">${W.now != null ? bwN(W.now) : '–'}<small>${BU()}</small></div></div>
       <div style="text-align:right"><div class="sub">${tr('Objectif')}</div><div class="metric dim">${W.final ? bwN(W.final.kg) : '–'}<small>${BU()}</small></div></div></div>
     <div style="margin:12px 0 6px">${bar(gained, toGo)}</div>
-    <div class="row between small muted"><span>${toGo ? tr('{a} sur {b}', { a: `${gained >= 0 ? '+' : ''}${bwN(gained)} ${BU()}`, b: `${toGo > 0 ? '+' : ''}${bwN(toGo)}` }) : tr('{a} depuis le départ', { a: `${gained >= 0 ? '+' : ''}${bwN(gained)} ${BU()}` })}</span>
+    <div class="row between small muted"><span>${toGo ? tr('{a} sur {b}', { a: `${round1(gained) > 0 ? '+' : ''}${bwN(gained)} ${BU()}`, b: `${toGo > 0 ? '+' : ''}${bwN(toGo)}` }) : W.now == null ? '' : tr('{a} depuis le départ', { a: `${round1(gained) > 0 ? '+' : ''}${bwN(gained)} ${BU()}` })}</span>
       <span style="color:${{ good: 'var(--green-ink)', warn: 'var(--orange-ink)' }[weightTxt(W).tone] || 'inherit'}">${weightTxt(W).text}</span></div></button>
     ${(() => { const a: any = nutritionAdvice(); return !a ? '' : a.goal === 'reached' ? `<span class="note good home-goal" role="button" tabindex="0" data-action="goto" data-tab="food">${ic('trophy')}<span class="grow">${tr('Bravo ! Et maintenant ?')}</span>${ic("chevR")}</span>` : `<span class="note info home-goal" role="button" tabindex="0" data-action="goto" data-tab="food">${ic('bulb')}<span class="grow">${tr('Un conseil nutrition t\'attend')}</span>${ic('chevR')}</span>`; })()}
 ${foot}
   </div>`;
   const weightFoot = `<button class="duo-strip" data-action="goto" data-tab="progress" data-p="body"><span class="duo-dot" style="background:var(--blue)"></span>
-    <span class="grow"><b>${tr('Poids')} · ${W.now != null ? `${bwN(W.now)} ${BU()}` : tr('pas encore pesé')}</b><small>${toGo ? tr('{a} sur {b}', { a: `${gained >= 0 ? '+' : ''}${bwN(gained)} ${BU()}`, b: `${toGo > 0 ? '+' : ''}${bwN(toGo)}` }) : ''}${toGo && weightTxt(W).text ? ' · ' : ''}${weightTxt(W).text}</small></span>${ic('chevR', 'chev')}</button>`;
+    <span class="grow"><b>${tr('Poids')} · ${W.now != null ? `${bwN(W.now)} ${BU()}` : tr('pas encore pesé')}</b><small>${toGo ? tr('{a} sur {b}', { a: `${round1(gained) > 0 ? '+' : ''}${bwN(gained)} ${BU()}`, b: `${toGo > 0 ? '+' : ''}${bwN(toGo)}` }) : ''}${toGo && weightTxt(W).text ? ' · ' : ''}${weightTxt(W).text}</small></span>${ic('chevR', 'chev')}</button>`;
   const duo = pregInfo() ? `${cycleCard()}${mamaWeightCard()}`
     : cycleOn() && !mamaOn() ? (cycleLead() ? cycleCard(weightFoot) : weightCard(cycleStrip()))
     : `${cycleCard()}${weightCard()}`;
-  return `${backupUrgent() ? backupCard() : ''}${hero}${skillHomeCard()}${streakCard}
+  return `${backupUrgent() ? backupCard() : ''}${hero}${weekCard(today)}${skillHomeCard()}${streakCard}
   ${duo}
   ${backupDue() && !backupUrgent() ? backupCard() : ''}`;
 };
@@ -205,11 +209,11 @@ export const FOODS: any[][] = [
   ['Lait entier', 160, 8, 12, 9, 'PC', 250, 'ml'], ['Whey (1 dose) + lait', 280, 30, 15, 9, 'PC'],
   ['Yaourt nature', 60, 5, 5, 3, 'PCS'], ['Fromage blanc', 150, 15, 8, 6, 'PCS', 200], ['Banane', 100, 1, 23, 0, 'PC'], ['Pomme', 80, 0, 18, 0, 'C'],
   ['Amandes', 180, 6, 3, 16, 'C', 30], ['Beurre de cacahuète', 190, 8, 5, 16, 'PC', 32],
-  ['Pâtes cuites', 390, 14, 77, 2, 'DS', 250], ['Riz cuit', 260, 5, 56, 1, 'DS', 200], ['Pommes de terre', 230, 6, 51, 0, 'DS', 300], ['Lentilles cuites', 230, 18, 34, 1, 'DS', 200],
-  ['Blanc de poulet', 165, 35, 0, 4, 'DS', 150], ['Steak haché 5 %', 160, 26, 0, 6, 'DS', 125], ['Saumon', 250, 25, 0, 15, 'DS', 125], ['Thon en boîte', 160, 36, 0, 1, 'DS', 140],
+  ['Pâtes cuites', 390, 14, 77, 2, 'DS', 250], ['Riz cuit', 310, 6, 66, 1, 'DS', 200], ['Pommes de terre', 230, 6, 51, 0, 'DS', 300], ['Lentilles cuites', 230, 18, 34, 1, 'DS', 200],
+  ['Blanc de poulet', 212, 45, 0, 3, 'DS', 150], ['Steak haché 5 %', 194, 32, 0, 7, 'DS', 125], ['Saumon', 250, 25, 0, 15, 'DS', 125], ['Thon en boîte', 200, 38, 0, 6, 'DS', 140],
   ['Assiette poulet-riz', 520, 42, 60, 8, 'DS'], ['Salade composée', 450, 20, 30, 25, 'DS'], ['Omelette 3 œufs', 260, 20, 1, 20, 'PDS'], ['2 œufs', 150, 13, 1, 10, 'PS'],
-  ['Pain', 250, 8, 50, 2, 'PDS', 100], ['Fromage', 110, 7, 0, 9, 'DS', 30], ['Avocat', 240, 3, 2, 22, 'DS'], ['Huile d\'olive (1 c. à soupe)', 120, 0, 0, 13, 'DS'],
-  ['Sandwich jambon-beurre', 420, 18, 50, 16, 'DC'], ['Burger fast-food', 550, 28, 45, 26, 'DS'], ['Menu burger + frites', 1000, 32, 110, 48, 'DS'], ['Pizza (moitié)', 650, 28, 75, 25, 'DS'], ['Kebab', 800, 35, 75, 38, 'DS'], ['Sushis (12 pièces)', 500, 20, 85, 8, 'DS'],
+  ['Pain', 250, 8, 50, 2, 'PDS', 100], ['Fromage', 110, 7, 0, 9, 'DS', 30], ['Avocat', 305, 2, 0, 31, 'DS', 150], ['Huile d\'olive (1 c. à soupe)', 120, 0, 0, 13, 'DS'],
+  ['Sandwich jambon-beurre', 570, 23, 70, 21, 'DC', 200], ['Burger fast-food', 550, 28, 45, 26, 'DS'], ['Menu burger + frites', 1000, 32, 110, 48, 'DS'], ['Pizza (moitié)', 650, 28, 75, 25, 'DS'], ['Kebab', 800, 35, 75, 38, 'DS'], ['Sushis (12 pièces)', 500, 20, 85, 8, 'DS'],
 ];
 export const SLOT_CODE = { 'Petit-déj': 'P', 'Déjeuner': 'D', 'Collation': 'C', 'Dîner': 'S' };
 
@@ -234,8 +238,9 @@ export const slotNow = () => { const d = new Date(), h = d.getHours() + d.getMin
 
 export function mealListHTML(q = '') {
   const f = fold(q), slot = UI.mealSlot || slotNow(), code = SLOT_CODE[slot] || '';
-  const row = (x) => `<button class="food-row" data-action="meal-pick" data-name="${esc(x.n)}" data-kcal="${x.k}" data-p="${x.p}"${x.pu ? ' data-pu="1"' : ''}${x.c != null ? ` data-c="${x.c}" data-f="${x.f}"` : ''}${x.g ? ` data-g="${x.g}" data-u="${x.u || 'g'}"` : ''}${x.q && x.q !== 1 ? ` data-q="${x.q}"` : ''}${x.m ? ` data-m="${x.m}"` : ''}>
-    <span class="grow"><b>${esc(tr(x.n))}</b><br><span class="small muted">${x.g ? `${x.g} ${x.u || 'g'} · ` : ''}${x.k} kcal · ${tr('{n} g prot.', { n: Math.round(x.p) })}</span></span>${ic('plus')}</button>`;
+  // v0.10.237 : toucher le nom règle la quantité ; le + ajoute tout de suite (la dernière quantité), et la liste reste ouverte
+  const row = (x) => `<div class="food-split"><button class="food-row" data-action="meal-pick" data-name="${esc(x.n)}" data-kcal="${x.k}" data-p="${x.p}"${x.pu ? ' data-pu="1"' : ''}${x.c != null ? ` data-c="${x.c}" data-f="${x.f}"` : ''}${x.g ? ` data-g="${x.g}" data-u="${x.u || 'g'}"` : ''}${x.q && x.q !== 1 ? ` data-q="${x.q}"` : ''}${x.m ? ` data-m="${x.m}"` : ''}>
+    <span class="grow"><b>${esc(tr(x.n))}</b><br><span class="small muted">${x.g ? `${Math.round(x.g * (x.q || 1))} ${x.u || 'g'} · ` : x.q && x.q !== 1 ? `× ${nf(round1(x.q))} · ` : ''}${Math.round(x.k * (x.q || 1))} kcal · ${tr('{n} g prot.', { n: Math.round(x.p * (x.q || 1)) })}</span></span></button><button class="icon food-plus" data-action="meal-quick" aria-label="${esc(tr('Ajouter {x}', { x: tr(x.n) }))}">${ic('plus')}</button></div>`;
   const fromMeal = (m) => ({ n: m.name, k: m.kcal, p: m.p, c: m.c, f: m.f, g: m.g, u: m.u, q: m.q, m: m.m, pu: m.pu });
   // v0.10.44 : en anglais, le nom traduit compte aussi (« chicken » trouve « Blanc de poulet »)
   // v0.10.223 : tous les mots tapés, dans n'importe quel ordre (« poulet riz » trouve « Assiette poulet-riz »)
@@ -273,7 +278,7 @@ export function mealListHTML(q = '') {
   // v0.10.223 : un repas écrit en une phrase (js/mealtext.ts) ; les recettes qui portent ces mots
   if (f && !contentOk) loadContent().then(() => { const i = $('#meal-q'); if (i?.value?.trim?.()) i.dispatchEvent(new Event('input', { bubbles: true })); }).catch(() => {});
   const text = f ? mealTextHTML(q) : '', recs = f.length > 2 ? [...mineRecs(), ...RECIPES.map(forme)].filter((r) => match(r.name) && (r.mine || recFits(r.tags))).slice(0, 5) : [];
-  const out = copy + text + [
+  const out = setsHTML(slot, q) + copy + text + [
     rec.length ? `<div class="section-label">${tr('Tes repas')}</div>${rec.map((m) => row(fromMeal(m))).join('')}` : '',
     fit.length ? `<div class="section-label">${tr('Pour {x}', { x: lower })}</div>${fit.map(row).join('')}` : '',
     other.length ? `<div class="section-label">${tr('Autres idées')}</div>${other.map(row).join('')}` : '',

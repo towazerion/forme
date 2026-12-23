@@ -102,7 +102,8 @@ function bestOf(r, bw) {
   if (!r || !r.outcome || r.outcome === 'skip') return null;
   const reps = r.outcome === 'fail' || r.outcome === 'easy' ? (r.actual ?? r.reps) : r.reps;
   const sets = r.log?.length ? r.log.map((l) => ({ w: +l.w || 0, n: +l.reps || 0 })) : [{ w: +r.w || 0, n: +reps || 0 }];
-  if (bw) { const n = Math.max(0, ...sets.map((x) => x.n)); return n ? { v: n, w: 0, n } : null; }
+  // v0.10.234 : une traction assistée n'est pas une traction (« Platine » avec 40 kg d'aide)
+  if (bw) { const n = Math.max(0, ...sets.filter((x) => x.w >= 0).map((x) => x.n)); return n ? { v: n, w: 0, n } : null; }
   let best = null;
   // v0.10.171 : une série ratée à 0 rep n'est pas un 1RM
   for (const x of sets) if (x.w > 0 && x.n > 0) { const v = e1(toKg(x.w), x.n); if (!best || v > best.v) best = { v, w: x.w, n: x.n }; }
@@ -152,7 +153,8 @@ export function levelCalc(sessions = S.sessions, today = dk()) {
         const need = p.next ? (p.next * (bw || x.at)) / x.f : 0;   // force max à atteindre sur cet exercice, au poids d'aujourd'hui
         const w = need ? Math.ceil(fromKg(need / (1 + x.reps / 30)) / x.inc) * x.inc : 0;
         p.best = `${kg(x.w)} ${U()} × ${x.n}`;
-        p.nextTxt = w ? `${kg(w)} ${U()} × ${x.reps}` : '';
+        // v0.10.240 : plus léger qu'à cette série-là, le même poids suffit : on le dit, au lieu d'annoncer un objectif déjà atteint
+        p.nextTxt = w ? (x.v >= need * 0.995 ? tr('{x}, à ton poids d\'aujourd\'hui', { x: `${kg(w)} ${U()} × ${x.reps}` }) : `${kg(w)} ${U()} × ${x.reps}`) : '';
       }
       const score = p.t + p.pct;
       if (!pick || score > pick.score) pick = { score, t: p.t, pct: p.pct, ex: name, best: p.best, next: p.nextTxt, top: !p.next, d: x.d };

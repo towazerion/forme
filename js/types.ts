@@ -7,6 +7,13 @@ export interface UiState {
   rcF?: string; rcN?: { id: string; n: number } | null; rcE?: any;   // v0.10.209 : recettes (filtre, portions affichées, saisie)
   hE?: any; noteFor?: string | null; histQ?: string;   // v0.10.208 : séance de l'historique en cours de saisie, note, recherche
   ciId?: string | null; ciSoft?: boolean;   // v0.10.213 : circuit ouvert, version douce
+  tray?: { day: string; ids: string[]; adds: { name: string; ids: string[] }[]; ok: boolean } | null; cmPer?: string; cmCode?: string; cmSure?: string;   // v0.10.237 (js/foodlog.ts)
+  away?: { tpl: string; at: any } | null;   // v0.10.241 : feuille « La même séance, ailleurs »
+  mini?: string | null;   // v0.10.239 : séance réduite (son identifiant)
+  pace?: number;   // minutes choisies dans « Finir plus vite »
+  stepFor?: { name: string; w: number | null; s: number; o: number; l: number[]; list: boolean } | null;   // v0.10.238 : machine dont on règle les crans
+  recapW?: number;   // v0.10.236 : semaine du bilan (0 = en cours, −1 = la précédente)
+  rep?: { id: string; i: number; k: number; n: string; v: number } | null;   // v0.10.235 : reps choisies pour la série en cours
   skAim?: number | null; skV?: number | null; skFeel?: string | null;   // défis solo (js/skills.ts)
   lgE?: { id: string | null; x: string } | null;   // v0.10.214 : objectif de charge en cours de saisie
   outOn?: boolean;   // v0.10.214 : écran de la sortie libre affiché
@@ -165,6 +172,8 @@ export interface Settings {
   badgesWon?: string[];
   sound: boolean;
   voice: boolean;
+  away?: any;   // v0.10.241 : dernier matériel choisi pour une séance faite ailleurs
+  gymVoice?: boolean;   // v0.10.239 : la voix dit la série à venir à la fin du repos
   notif: boolean;
   theme: string;
   /** v0.10.12 · langue de l'interface : 'fr' (par défaut) ou 'en' */
@@ -185,7 +194,8 @@ export interface Settings {
   plan: { date: string; kg: number }[];   // courbe d'objectif de poids
   profile?: any;         // réponses de la présentation (js/plan.ts)
   goal?: string;
-  remind?: any;          // rappel d'entraînement (agenda)
+  remind?: any;          // rappel d'entraînement (agenda) ; picked : jours choisis par la personne (js/day.ts)
+  weekSeen?: string;     // v0.10.236 : lundi de la dernière semaine dont le bilan a été vu sur l'accueil
   heroOpen?: boolean;
   healthCloud?: boolean; // accord pour sauvegarder le cycle en ligne (null = jamais demandé)
   bodyLocal?: boolean;  // v0.9.73 : poids, mensurations et repas gardés sur ce téléphone (pas dans la sauvegarde en ligne)
@@ -237,6 +247,9 @@ export interface State {
   skills?: { id: string; at: string; k: number; m: number | null; n: number; adj: number; aim: number; last?: string; hist: { id: string; k: number; v: number }[]; done?: string }[];   // v0.10.230 : défis solo (js/skills.ts)
   goals?: { id: string; x: string; w: number; r: number; at: string; s0: number; done?: string }[];   // v0.10.214 : objectifs de charge (js/lifts.ts)
   recipes?: { id: string; name: string; n: number; ing: any[][]; steps: string[] }[];   // v0.10.209 : recettes de l'utilisateur (js/recipes.ts)
+  steps?: Record<string, { s?: number; o?: number; l?: number[] }>;   // v0.10.238 : crans de chaque machine (nom normalisé), dans l'unité des charges ; {} : demandé, inconnu
+  scans?: Record<string, any>;   // v0.10.237 : codes-barres retenus (js/foodlog.ts)
+  mealSets?: any[];              // v0.10.237 : repas types
   shop?: { id: string; n: string; g?: number; u?: string; ok?: boolean }[];   // liste de courses
   mob?: Record<string, { id: string; r: string; min: number }[]>;   // v0.10.206 : routines de mobilité faites, par jour
   social: { pid: string; challenges: any[]; friends: any[]; chLeft?: Record<string, string> };

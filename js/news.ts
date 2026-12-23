@@ -6,8 +6,13 @@ import { ic, showSheet } from './ui.ts';
    Une pastille sur l'avatar tant qu'on ne l'a pas ouvert (seulement si on a déjà utilisé l'app), jamais de fenêtre qui s'impose.
    n : numéro de la dernière livraison de nouveautés ; à augmenter quand on ajoute une ligne en tête de liste.
    a : le bouton qui y mène [data-action, attributs]. */
-export const NEWS_N = 4;
+export const NEWS_N = 6;
 export const NEWS: { ic: string; t: string; d: string; a: [string, Record<string, string>?] }[] = [
+  { ic: 'home', t: 'Pas à la salle aujourd\'hui ?', d: 'La même séance, adaptée à ce que tu as chez toi ou à l\'hôtel. Ton programme ne change pas.', a: ['away-open'] },
+  { ic: 'clock', t: 'Pressé ? Finis plus vite', d: 'En séance, touche le temps restant : moins de séries, les exercices importants restent.', a: ['goto', { tab: 'home' }] },
+  { ic: 'dumbbell', t: 'Une séance plus claire', d: 'La dernière fois sous les yeux, le repos en grand, l\'échauffement, et les vrais crans de tes machines.', a: ['goto', { tab: 'home' }] },
+  { ic: 'moon', t: 'Séance ou repos ?', d: 'L\'accueil le dit chaque jour. Choisis tes jours, ou laisse l\'app décider.', a: ['days-open'] },
+  { ic: 'food', t: 'Repas plus vite', d: 'Le + ajoute sans fermer la liste. Garde ton petit-déj habituel, et tes produits scannés sont retenus.', a: ['meal-add'] },
   { ic: 'target', t: 'Défis solo', d: 'Première traction, 30 pompes d\'affilée, planche : un test, puis l\'app te guide.', a: ['sk-list'] },
   { ic: 'food', t: 'Écris ton repas', d: '« 200 g de poulet, 150 g de riz, 1 banane » : l\'app comprend et compte, même sans réseau.', a: ['meal-add'] },
   { ic: 'heart', t: 'Sur une chaise', d: 'Un circuit assis du début à la fin, pour reprendre ou bouger en douceur.', a: ['ci-open', { id: 'chair' }] },

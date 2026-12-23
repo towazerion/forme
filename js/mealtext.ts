@@ -259,5 +259,5 @@ export const ACTIONS_MT: Record<string, (el: any) => any> = {
     const w = el.dataset.w, i = el.dataset.i; m.alt = { ...m.alt, [w]: (m.alt[w] || 0) + 1 }; buzz(6);
     const l = $('#meal-list'), y = l?.scrollTop || 0; if (l) { l.innerHTML = mealListHTML(m.q); l.scrollTop = y; l.querySelector?.(`[data-action="mt-alt"][data-i="${i}"]`)?.focus?.({ preventScroll: true }); }
   },
-  'mt-add': () => { const m = UI.mt; if (!m?.list?.length) return; UI.mt = null; closeSheet(); addMeals(m.list.map(({ usual, ...x }) => ({ ...x, m: 'g' }))); },
+  'mt-add': () => { const m = UI.mt; if (!m?.list?.length) return; UI.mt = null; const day = UI.tray?.day || ''; closeSheet(); addMeals(m.list.map(({ usual, ...x }) => ({ ...x, m: 'g' })), day); },
 };

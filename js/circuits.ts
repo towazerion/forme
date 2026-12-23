@@ -1,3 +1,4 @@
+import { inSess } from './pace.ts';
 import { pl, tr } from './i18n.ts';
 import { careLoad } from './care.ts';
 import { cloudPushScores, cloudPushSummary, cloudUser } from './cloud.ts';
@@ -5,7 +6,7 @@ import { $, JOINT, S, UI, actsOf, capacityOf, catalogOf, dk, equipSet, esc, lvOf
 import { demoSvg } from './demo.ts';
 import { openFlow } from './flow.ts';
 import type { FlowBlock } from './flow.ts';
-import { mamaFlag, mamaNote, postInfo, pregInfo } from './mama.ts';
+import { mamaFlag, mamaNote, pregInfo, postRest, postEarly } from './mama.ts';
 import { fmtSec } from './cardio.ts';
 import { cueOf, profileOf } from './plan.ts';
 import { weekLog } from './rank.ts';
@@ -46,7 +47,7 @@ export const CIRCUITS: Circuit[] = [
   { id: 'abs2', name: 'Abdos, le niveau au-dessus', sub: 'plus long, plus exigeant', w: 40, r: 15, n: 3, br: 45, met: 3.8, x: ['Gainage creux (secondes) > Dead bug', 'Planche toucher d\'épaules > Planche sur les genoux (secondes)', 'Relevés de jambes allongé > Relevés de genoux allongé', 'Planche latérale dynamique > Gainage latéral sur les genoux (secondes)', 'Russian twist > Crunch obliques'] },
 ];
 /** Faut-il partir sur les versions douces ? Débutant, articulations à ménager, moins de 16 ans, grossesse, première année après la naissance, ou choisi. */
-export const softDefault = (p = profileOf()) => p.level === 'new' || capacityOf(p).gentle || !!pregInfo() || (!!(postInfo() as any)?.birth && (postInfo() as any).stage !== 'done');
+export const softDefault = (p = profileOf()) => p.level === 'new' || capacityOf(p).gentle || !!pregInfo() || postEarly();
 /** Geste à écarter pour cette personne (grossesse, zone ménagée, articulations à ménager). */
 export function moveBad(n: string, p = profileOf()) {
   const { cap, gentle } = capacityOf(p), G = pregInfo(), c = catalogOf(n), row = [c.name, 0, 0, 0, 0, c.equip, c.pattern];
@@ -55,7 +56,7 @@ export function moveBad(n: string, p = profileOf()) {
 }
 /** Les exercices du circuit pour cette personne : { x: noms, off: retirés }. Un exercice écarté laisse place à sa version douce, sinon il part. */
 export function circuitMoves(C: Circuit, soft = softDefault(), p = profileOf()) {
-  const rest = (postInfo() as any)?.birth && (postInfo() as any).stage === 'rest', bad = (n: string) => moveBad(n, p);
+  const rest = postRest(), bad = (n: string) => moveBad(n, p);
   const x: string[] = []; let off = 0;
   for (const l of C.x) {
     const [hard, easy] = l.split(' > ');
@@ -127,7 +128,7 @@ export function startCircuit(id: string, soft: boolean) {
   openFlow({ title: tr(C.name), blocks: circuitBlocks(C, M.x), done: ({ full, sec }) => {
     if (!full) return;
     const before = streak(), r = logCircuit(C, sec, soft);
-    if (!S.active) render();
+    if (!inSess()) render();
     afterActivity(before.n);
     return tr('{m} min · {k} kcal, ajoutées à ta journée', { m: r.min, k: r.kcal });
   } });

@@ -1,10 +1,12 @@
+import { inSess } from './pace.ts';
+import { softAct } from './cardio.ts';
 import { LOC, getLang, own, pl, tr } from './i18n.ts';
 import { WHO_MIN } from './consts.ts';
 import { avatar } from './amis.ts';
 import { openCard } from './cardsLazy.ts';
 import { cloudCache, cloudPushChallenge, cloudPut, cloudQueue, cloudState, cloudUser } from './cloud.ts';
 import { onlineClubInvite } from './clubs.ts';
-import { $, addDays, barOf, barW, timed, daysBetween, dk, esc, exName, fmtDate, fromKey, fromKg, kg, newExercise, norm, round1, S, save, smooth, toKg, U, UI, uid } from './core.ts';
+import { $, addDays, barOf, barW, timed, daysBetween, dk, esc, exName, fmtDate, fromKey, fromKg, kg, newExercise, norm, round1, S, save, smooth, toKg, U, UI, uid, alignLoads } from './core.ts';
 import { nameOf, onlineInvite, teamTotal } from './friends.ts';
 import { friendLv, levelForFriends, lvEmblem, lvLabel } from './level.ts';
 import { go } from './main.ts';
@@ -122,7 +124,7 @@ export function challengeValue(c) {
   if (c.t === 'v') return round1(ss.reduce((t, s) => t + sessionVolume(s), 0) / 1000);
   if (c.t === 'c') {
     let m = ss.reduce((t, s) => t + (s.cardio ? (s.duration || 0) / 60 : 0), 0);
-    for (const [d, list] of Object.entries<any>(S.activities || {})) if (d >= c.s && d <= c.e && Array.isArray(list)) for (const x of list) if (!['yoga', 'work'].includes(x.sport)) m += x.min || 0;
+    for (const [d, list] of Object.entries<any>(S.activities || {})) if (d >= c.s && d <= c.e && Array.isArray(list)) for (const x of list) if (!softAct(x)) m += x.min || 0;
     return Math.round(m);
   }
   const base = challengeBase(c), now = bestE1rm(c.x, ss);
@@ -517,7 +519,7 @@ export function acceptTemplate(P = UI.incomingTpl, asMine = false) {
   let name = P.name;
   for (let i = 2; S.templates.some((x) => x.name === name); i++) name = `${P.name.slice(0, 34)} (${i})`;
   const t = { id: uid(), name, rotation: false, exercises };
-  S.templates.push(t);
+  S.templates.push(t); alignLoads();
   UI.incomingTpl = null;
   save();
   return t;
@@ -601,7 +603,7 @@ export function handleIncoming(text, quiet = false) {
     const { c, peer } = P, have = o.challenges.find((x) => x.id === c.id);
     if (have) {
       if (peer && peer.pid !== o.pid) { have.peers = have.peers || {}; have.peers[peer.pid] = { n: peer.n, v: peer.v, at: dk() }; save(); toast(tr('Score de {x} mis à jour', { x: peer.n })); }
-      UI.tab = 'settings'; UI.editTpl = null; if (!S.active) render(); openChallenge(have.id);
+      UI.tab = 'settings'; UI.editTpl = null; if (!inSess()) render(); openChallenge(have.id);
       return true;
     }
     if (c.e < dk()) { toast(tr('Ce défi est déjà terminé')); return false; }
@@ -621,7 +623,7 @@ export function handleIncoming(text, quiet = false) {
   if (!fr) { toast(tr('Résumé illisible')); return false; }
   if (fr.pid === o.pid) { toast(tr('C\'est ton propre lien')); return false; }
   const known = o.friends.some((f) => f.pid === fr.pid);
-  if (known) { keepFriend(fr); toast(tr('Résumé de {x} mis à jour', { x: fr.n })); if (!S.active && UI.tab === 'progress') render(); }
+  if (known) { keepFriend(fr); toast(tr('Résumé de {x} mis à jour', { x: fr.n })); if (!inSess() && UI.tab === 'progress') render(); }
   openCompare(fr, !known);
   return true;
 }
@@ -724,7 +726,7 @@ export const ACTIONS_SOCIAL = {
       save();
     }
     UI.incoming = null; closeSheet(); UI.tab = 'settings'; UI.editTpl = null;
-    if (!S.active) render(true); toast(tr('Défi relevé. À toi de jouer !')); buzz([30, 40, 60]);
+    if (!inSess()) render(true); toast(tr('Défi relevé. À toi de jouer !')); buzz([30, 40, 60]);
   },
   'profile-link': () => openShareLink({ title: tr('Envoyer mon résumé'), url: profileLink(), text: tr('Mon résumé Forme : on compare ?'),
     note: tr('Le lien contient un résumé : rang, nombre de séances, régularité, tonnage, records et ta force max sur quelques exercices. Jamais le détail de tes séances, ton poids, tes repas ni tes photos.') }),
@@ -744,12 +746,12 @@ export const ACTIONS_SOCIAL = {
     if (!t) return;
     closeSheet();
     if (t.all) {   // programme : la liste des séances, ouverte, pour les mettre dans la rotation
-      if (!S.active) { UI.tab = 'settings'; UI.editTpl = null; UI.progOpen = true; render(true, 'fwd'); setTimeout(() => $('#view .prog-card')?.scrollIntoView({ block: 'start', behavior: smooth() }), 120); }
-      toast(t.asMine ? tr('Nouveau programme : tes anciennes séances restent dans la liste') : tr('{n} séances ajoutées, hors rotation', { n: t.all.length }), () => { undoAccept(t); if (!S.active) render(); });
+      if (!inSess()) { UI.tab = 'settings'; UI.editTpl = null; UI.progOpen = true; render(true, 'fwd'); setTimeout(() => $('#view .prog-card')?.scrollIntoView({ block: 'start', behavior: smooth() }), 120); }
+      toast(t.asMine ? tr('Nouveau programme : tes anciennes séances restent dans la liste') : tr('{n} séances ajoutées, hors rotation', { n: t.all.length }), () => { undoAccept(t); if (!inSess()) render(); });
       return;
     }
-    if (!S.active) { UI.tab = 'settings'; UI.editTpl = t.id; UI.openX = null; render(true, 'fwd'); }
-    toast(tr('Séance ajoutée, hors rotation'), () => { undoAccept(t); if (!S.active) render(); });
+    if (!inSess()) { UI.tab = 'settings'; UI.editTpl = t.id; UI.openX = null; render(true, 'fwd'); }
+    toast(tr('Séance ajoutée, hors rotation'), () => { undoAccept(t); if (!inSess()) render(); });
   },
   'prog-share': () => {
     const tpls = shareableProgram();

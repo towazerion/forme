@@ -1,7 +1,7 @@
 import { nf, tr } from './i18n.ts';
 import { cardioKcalAvg, cardioPlan, cardioSplit, cardioTemplate, interleave } from './cardio.ts';
 import { LIB } from './library.ts';
-import { CATALOG, E, autoPick, JOINT, S, addDays, barOf, barW, capacityOf, catalogOf, daysBetween, dec, dk, equipSet, exerciseSetup, fits, fold, fromKg, groupOf, incU, lvOf, metKcalNet, norm, round1, save, setKcal, setPerWeek, uid, weekStart, weightStatus } from './core.ts';
+import { CATALOG, E, autoPick, JOINT, S, addDays, barOf, barW, capacityOf, catalogOf, daysBetween, dec, dk, equipSet, exerciseSetup, fits, fold, fromKg, groupOf, incU, lvOf, metKcalNet, norm, round1, save, setKcal, setPerWeek, uid, weekStart, weightStatus, nearLoad, alignLoads } from './core.ts';
 import { cycleRedFlag } from './cycle.ts';
 import { levelState } from './level.ts';
 import { roundTo } from './session.ts';
@@ -570,7 +570,8 @@ export function suggestWeight(name, p = profileOf(), bodyweight = weightStatus()
   // forte corpulence : la force suit surtout la masse maigre ; on part du poids d'un IMC de 27 au plus
   if (p.height) bodyweight = Math.min(bodyweight, 27 * (p.height / 100) ** 2);
   const bar = barW(barOf(name)), inc = incU(c.inc || 2.5);
-  return Math.max(bar, inc, roundTo(fromKg(bodyweight * r), inc));   // poids du corps en kg, charge dans l'unité choisie
+  const w0 = Math.max(bar, inc, roundTo(fromKg(bodyweight * r), inc)), near = nearLoad(name, w0);   // v0.10.238 : une charge qui existe (haltères réglés, crans)
+  return near ? near.lo || near.hi || w0 : w0;   // poids du corps en kg, charge dans l'unité choisie
 }
 
 /** Applique un profil complet : programme, nutrition, objectif de poids, pesée du jour. */
@@ -621,6 +622,7 @@ export function applyPlan(p, weight, goalKg, months, { keepProgram = false, swap
     const was = new Map<any, any>(S.templates.filter((t) => t.cardio).map((t) => [t.cardio.track, t.cardio]));
     for (const t of next) if (t.cardio && was.has(t.cardio.track)) { const o = was.get(t.cardio.track); if (o.stage > t.cardio.stage) Object.assign(t.cardio, { stage: Math.min(o.stage, t.cardio.top ?? o.stage), ok: o.ok || 0, bad: o.bad || 0 }); }
     S.templates = next;
+    alignLoads();   // v0.10.238 : charges recalculées, sur les crans
   }
   if (!S.settings.seasonStart) S.settings.seasonStart = k;
 }

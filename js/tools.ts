@@ -1,5 +1,5 @@
 import { tr } from './i18n.ts';
-import { $, U, barOf, barW, catalogOf, incU, kg, num, round1 } from './core.ts';
+import { $, U, barOf, barW, catalogOf, incU, kg, num, round1, S, addDays, dk } from './core.ts';
 import { bestE1rm, roundTo } from './session.ts';
 import { buzz, ic, showSheet } from './ui.ts';
 /* Forme · tools.ts (v0.10.210) : le calculateur de charge maximale.
@@ -33,7 +33,8 @@ function mxOut(w, r) {
 export function mxInput() { const w = num($('#mx-w')?.value) || 0, r = Math.round(num($('#mx-r')?.value) || 0); $('#mx-out').innerHTML = mxOut(Math.min(2000, w), Math.min(50, r)); }
 /** Dans la fiche d'un exercice : les charges conseillées d'après ta meilleure série récente, repliées. */
 export function exLoads(name: string) {
-  const m = catalogOf(name)?.bw ? null : bestE1rm(name);   // lesté : la formule ne verrait que le lest, pas le poids du corps
-  return m ? `<details class="faq mx-d"><summary><span class="grow">${tr('Charges selon les reps')}</span>${ic('chevR', 'chev')}</summary>${loadTableHTML(m, name)}<p class="small muted" style="margin-top:8px">${tr('D\'après ta meilleure série. Garde 1 à 3 reps en réserve sur tes séries de travail.')}</p></details>` : '';
+  // v0.10.234 : la meilleure des 90 derniers jours (avant : de toujours, soit 140 kg conseillés après des années d'arrêt à quelqu'un qui en fait 77)
+  const m = catalogOf(name)?.bw ? null : bestE1rm(name, S.sessions.filter((s) => s.date >= addDays(dk(), -90)));   // lesté : la formule ne verrait que le lest, pas le poids du corps
+  return m ? `<details class="faq mx-d"><summary><span class="grow">${tr('Charges selon les reps')}</span>${ic('chevR', 'chev')}</summary>${loadTableHTML(m, name)}<p class="small muted" style="margin-top:8px">${tr('D\'après ta meilleure série des 3 derniers mois. Garde 1 à 3 reps en réserve sur tes séries de travail.')}</p></details>` : '';
 }
 export const ACTIONS_TOOLS: Record<string, (el: any) => any> = { 'mx-open': () => { buzz(6); openMaxCalc(); } };

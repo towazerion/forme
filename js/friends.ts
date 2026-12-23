@@ -1,3 +1,4 @@
+import { inSess, dropSession } from './pace.ts';
 import { LANGS, LOC, getLang, pl, tr } from './i18n.ts';
 import { AV_COLORS, amisFeedHTML, avatar, dropSessionPhoto } from './amis.ts';
 import { cleanEmail, CLOUD, cloudAddFriend, cloudAnswerFriend, cloudBlock, cloudBoot, cloudCache, cloudCheer, cloudDeleteAccount, cloudGoogle, cloudInvitePreview, cloudJoinChallenge, cloudMsg, cloudNonce, cloudNudge, cloudOn, cloudPostSession, cloudPushScores, cloudPushSummary, cloudPut, cloudQueue, cloudRefresh, cloudRemoveFriend, cloudReport, cloudRpc, cloudSendCode, cloudSignOut, cloudState, cloudUnpost, cloudUser, cloudVerify, foreignData, validEmail } from './cloud.ts';
@@ -10,11 +11,11 @@ import { lumi } from './home.ts';
 import { onlineLevel } from './level.ts';
 import { renderOnboard } from './main.ts';
 import { avOf, heroHTML, monthYear, showcaseHTML, syncProfile } from './profile.ts';
-import { PDB, setPhotos } from './progress.ts';
+import { PDB, setPhotos, PHOTOS } from './progress.ts';
 import { friendFollowHTML, isAdult, isPubEvent, modLineHTML, myPub, pubCheer, pubForMe, pubOn, pubSettingsHTML, refreshFollowBtn, reportItem, resetPub, syncAdult } from './public.ts';
 import { PAGES, canRerender, render } from './render.ts';
 import { CH_TYPES, activeDuel, addChallenge, appUrl, chGoal, chName, chPeriodTxt, chVal, challengeState, cleanStr, isDay, myName, openShareLink, parseChallenge, parseTemplate, readLink, social, myShown } from './social.ts';
-import { BACKUP_MAX, backupNow, backupShare, backupSoon, clearBase, forgetVault, hasSecret, healthOk, healthToAsk, moTxt, phoneIsEmpty, photoSync, restoreBackup, setOnSynced, slimMeals, syncAfterSignIn, unlockVault } from './sync.ts';
+import { BACKUP_MAX, backupNow, backupShare, backupSoon, clearBase, forgetVault, hasSecret, healthOk, healthToAsk, moTxt, onlyHere, phoneHasMore, phoneIsEmpty, photoSync, restoreBackup, setOnSynced, slimMeals, syncAfterSignIn, unlockVault, photoKnown } from './sync.ts';
 import { buzz, closeSheet, ic, openChoices, showSheet, toast } from './ui.ts';
 
 /* Forme · friends.ts : le social en ligne (compte facultatif).
@@ -65,7 +66,7 @@ export function onlineSync(force = false) {
   onlineBusy = cloudRefresh()
     // v0.10.186 : rien n'est appliqué si le compte a changé entre-temps, ni sur les données d'un autre compte (défis du club, profil copié dans les réglages)
     .then((c) => { if (cloudUser()?.id !== who || foreignData()) return c; syncChallenges(c); syncAdult();   // v0.10.118 : un âge passé sous 18 ans retire aussi le profil public (Découvrir n'est alors plus ouvert pour le faire)
-      syncProfile(c?.me).then(() => { onlineLevel(c?.me); if (UI.tab === 'settings' && canRerender()) render(); }).catch(() => {}); photoSync().then((n) => { if (n && UI.tab === 'progress' && !S.active) render(); }); healthAskSoon();
+      syncProfile(c?.me).then(() => { onlineLevel(c?.me); if (UI.tab === 'settings' && canRerender()) render(); }).catch(() => {}); photoSync().then((n) => { if (n && UI.tab === 'progress' && !inSess()) render(); }); healthAskSoon();
       delete (PAGES as any).friends;   // v0.9.90 : la page Amis gardée en mémoire sera refaite avec le fil frais
       if (['home', 'settings', 'friends'].includes(UI.tab) && canRerender()) render(); return c; })
     .catch(() => null)
@@ -432,7 +433,7 @@ export async function signInDone() {
   let r = null;
   try { r = await syncAfterSignIn(); } catch (e) {
     // v0.9.89 : ce téléphone appartient à un autre compte et la vérification n'a pas pu se faire : on ne garde pas la session
-    if (S.owner && S.owner !== cloudUser()?.id && !phoneIsEmpty()) { await cloudSignOut(); toast(tr('Connexion interrompue (réseau) : réessaie.')); UI.gateHold = false; syncGate(); return render(); }
+    if (S.owner && S.owner !== cloudUser()?.id && (!phoneIsEmpty() || phoneHasMore() || PHOTOS.length)) { await cloudSignOut(); toast(tr('Connexion interrompue (réseau) : réessaie.')); UI.gateHold = false; syncGate(); return render(); }
     toast(cloudMsg(e));
   }
   // téléphone d'un autre compte : l'écran de connexion reste par-dessus ses données jusqu'au choix
@@ -611,7 +612,7 @@ export const ACTIONS_FRIENDS = {
   },
   'gate-wipe': async () => {
     const b = UI.otherBackup; UI.otherBackup = null; UI.gateHold = false; UI.gate = null; UI.signin = null; closeSheet();
-    forgetLocal(); setS(defaults()); await PDB.clear().catch(() => {}); setPhotos([]); UI.tab = 'home';
+    dropSession(); forgetLocal(); setS(defaults()); await PDB.clear().catch(() => {}); setPhotos([]); UI.tab = 'home';
     if (b) { const r = await restoreBackup(b); claimPhone(); render(true); renderOnboard(); toast(tr('Tes données sont revenues')); if (r.locked) openUnlock(true); return; }
     claimPhone(); save(); UI.ob = 1; render(true); renderOnboard();
   },
@@ -737,7 +738,7 @@ export const ACTIONS_FRIENDS = {
     if (!confirm(tr('Supprimer ton compte ? Ta sauvegarde en ligne, tes amis, ton activité et les données de ce téléphone seront effacés définitivement. Exporte-les avant (Données › Sauver) si tu veux les garder.'))) return;
     try {
       await cloudDeleteAccount();
-      forgetLocal(); clearBase(); setS(defaults()); save(); await PDB.clear().catch(() => {}); setPhotos([]); UI.tab = 'home'; UI.gate = { step: 'new' }; UI.ob = 0;
+      dropSession(); forgetLocal(); clearBase(); setS(defaults()); save(); await PDB.clear().catch(() => {}); setPhotos([]); UI.tab = 'home'; UI.gate = { step: 'new' }; UI.ob = 0;
       closeSheet(); render(true); toast(tr('Compte supprimé'));
     } catch (e) { toast(cloudMsg(e)); }
   },
@@ -746,20 +747,28 @@ export const ACTIONS_FRIENDS = {
 /** Déconnexion : les données sont sur le compte ; une copie peut rester sur ce téléphone, ou en être retirée. */
 export function openSignOut() {
   $('#sheet-title').textContent = tr('Me déconnecter');
+  const only = onlyHere();   // v0.10.233 : l'écran promettait « ton compte garde tout », même quand ce n'était pas vrai
   $('#sheet-body').innerHTML = `<p class="small muted" style="margin:4px 0 12px">${tr('Tes données sont sur ton compte : tu les retrouveras en te reconnectant, ici ou sur un autre appareil.')}</p>
+    ${only.length ? `<p class="ob-limit warn" style="margin:0 0 12px">${ic('info')}<span><b>${tr('Sauf ce qui n\'est que sur ce téléphone : {x}.', { x: only.join(', ') })}</b> ${tr('Si tu retires tes données, ce sera perdu : exporte-les d\'abord.')}</span></p>
+    <button class="tinted block with-ic" data-action="export" style="margin-bottom:8px">${ic('share')}${tr('Exporter mes données')}</button>` : ''}
     <button class="primary block" data-action="out-keep">${tr('Garder une copie sur ce téléphone')}</button>
     <button class="tinted block danger-text" data-action="out-wipe" style="margin-top:8px">${tr('Retirer mes données de ce téléphone')}</button>
-    <p class="small muted" style="margin-top:12px">${tr('Retire-les si ce téléphone est prêté, partagé ou vendu. Ton compte, lui, garde tout.')}</p>
+    <p class="small muted" style="margin-top:12px">${tr(only.length ? 'Retire-les si ce téléphone est prêté, partagé ou vendu.' : 'Retire-les si ce téléphone est prêté, partagé ou vendu. Ton compte, lui, garde tout.')}</p>
     <button class="plain block" data-action="sheet-close" style="margin-top:4px">${tr('Annuler')}</button>`;
   showSheet();
 }
 export async function signOutNow(el, wipe) {
+  if (wipe && onlyHere().length && !confirm(tr('Perdre {x} ? Rien de cela n\'est sur ton compte.', { x: onlyHere().join(', ') }))) return;
   busy(el);
   if (S.onboarded && !(await backupNow())) { busy(el, false); toast(tr('Synchronisation impossible ({x}) : reste connecté pour ne rien perdre', { x: cloudMsg({ code: cloudState().backupErr }) })); return; }
-  if (wipe) await photoSync();   // les photos d'ici sont en ligne avant de les retirer
+  if (wipe) {
+    await photoSync();   // les photos d'ici sont en ligne avant de les retirer
+    // v0.10.233 : une photo refusée ou un envoi coupé : on n'efface rien
+    const up = photoKnown(cloudUser()?.id); if (PHOTOS.some((p) => !up.has(p.id))) { busy(el, false); toast(tr('Tes photos ne sont pas toutes en ligne : réessaie avec du réseau, ou exporte tes données d\'abord')); return; }
+  }
   await cloudSignOut(); resetPub();
   if (wipe) {
-    forgetLocal(); setS(defaults()); await PDB.clear().catch(() => {}); setPhotos([]); clearBase(); UI.tab = 'home'; UI.ob = 0;
+    dropSession(); forgetLocal(); setS(defaults()); await PDB.clear().catch(() => {}); setPhotos([]); clearBase(); UI.tab = 'home'; UI.ob = 0;
     save();
   }
   UI.gate = { step: 'old' }; closeSheet(); render(true); toast(wipe ? tr('Déconnecté, données retirées de ce téléphone') : tr('Déconnecté'));

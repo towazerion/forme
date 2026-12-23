@@ -36,10 +36,10 @@
 
   <!-- Minuteur de repos -->
   <div id="timerbar" class="timerbar" hidden>
-    <div>
-      <div id="tb-label" class="tb-label">Repos</div>
-      <div id="tb-time" class="tb-time">0:00</div>
-    </div>
+    <button class="tb-main" data-action="rest-big" aria-describedby="tb-label">
+      <span id="tb-label" class="tb-label">Repos</span>
+      <span id="tb-time" class="tb-time">0:00</span>
+    </button>
     <div class="tb-actions">
       <button data-action="timer-add" data-sec="-15" aria-label="Retirer 15 secondes">−15</button>
       <button data-action="timer-add" data-sec="15" aria-label="Ajouter 15 secondes">+15</button>

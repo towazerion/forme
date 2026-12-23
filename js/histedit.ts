@@ -1,3 +1,4 @@
+import { busySess } from './pace.ts';
 import { pl, tr } from './i18n.ts';
 import { cloudPushScores, cloudPushSummary, cloudUser } from './cloud.ts';
 import { $, S, U, UI, addDays, catalogOf, dk, esc, fmtDate, fold, newExercise, norm, num, openExPicker, round2, save, timed, uid } from './core.ts';
@@ -85,9 +86,9 @@ export function edResults(items: EdItem[], before = S.sessions) {
     });
     if (!log.some((l) => l.reps > 0)) continue;
     const aim = b && b.outcome !== 'skip' ? b.reps : Math.min(...log.map((l) => l.reps));
-    const r = logOutcome({ sets: log.length, reps: aim, w: log[0].w, log });
+    const r = logOutcome({ sets: log.length, reps: aim, w: log[0].w, w0: b?.w ?? null, bw: x.bw, log });
     const prev = bestWeight(x.name, before), record = r.o !== 'fail' && !!r.w && prev != null && r.w > prev;
-    out.push({ ...(b && b.outcome !== 'skip' ? b : { next: 'same' }), name: x.name, sets: log.length, reps: aim, w: r.w || null, outcome: r.o, actual: r.o === 'done' ? null : r.actual, record, log });
+    out.push({ ...(b && b.outcome !== 'skip' ? b : { next: 'same' }), nx: undefined, name: x.name, sets: log.length, reps: aim, w: r.w || null, outcome: r.o, actual: r.o === 'done' ? null : r.actual, record, log });
   }
   return out;
 }
@@ -113,7 +114,7 @@ export function edSave() {
 }
 
 /** Trophées des séances suivantes, pour les exercices touchés : une charge corrigée ou ajoutée avant change qui a battu le record. */
-function redoRecords(names: Set<string>, from: string) {
+export function redoRecords(names: Set<string>, from: string) {
   const best = new Map<string, number>();
   for (const s of S.sessions) {
     const seen: [string, number][] = [];
@@ -148,8 +149,8 @@ export function lastNote(a) {
 /** Refaire une séance déjà faite : mêmes exercices, mêmes séries, charges d'aujourd'hui. */
 export function repeatSession(id: string) {
   const s = S.sessions.find((x) => x.id === id), res = (s?.results || []).filter((r) => r.outcome !== 'skip');
-  if (!res.length || S.active) return;
-  startSession(null, { tpl: { id: s.tplId || uid(), name: s.name, exercises: res.map((r) => ({ ...newExercise(r.name), sets: r.sets || 3 })) } });
+  if (busySess() || !res.length || S.active) return;
+  startSession(null, { tpl: { id: s.tplId || uid(), name: s.name, exercises: res.map((r) => ({ ...newExercise(r.name), sets: r.of || r.sets || 3 })) } });
 }
 /** Recherche dans l'historique : nom de la séance, exercice ou note (en français ou dans la langue affichée). */
 export function histMatch(s, q: string) {

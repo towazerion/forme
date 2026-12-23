@@ -1,11 +1,12 @@
+import { inSess } from './pace.ts';
 import { LOC, getLang, tr } from './i18n.ts';
 import { WHO_MIN } from './consts.ts';
 import { sumPhotoHTML } from './amis.ts';
-import { addDays, capacityOf, distT, distV, dk, DU, esc, fmtDur, fmtMin, kg, metKcalNet, MI, nextTemplate, round1, S, save, tplById, UI, uid, weightStatus, z2, summarySession } from './core.ts';
+import { addDays, capacityOf, distT, distV, dk, DU, esc, fmtDur, fmtMin, kg, MI, nextTemplate, round1, S, save, tplById, UI, uid, weightStatus, z2, summarySession } from './core.ts';
 import { onlineAfterSession, onlineSumLine } from './friends.ts';
 import { backupCard, backupDue, glassSlot, lumi } from './home.ts';
 import { GPS, gpsAble, gpsStart, gpsStop, gpsTxt } from './gps.ts';
-import { postInfo, pregInfo } from './mama.ts';
+import { pregInfo, postEarly } from './mama.ts';
 import { ageNow, profileOf, tplMinutes } from './plan.ts';
 import { render } from './render.ts';
 import { badgesWonHTML, confettiHTML, streak, streakAfter, sessionHead } from './session.ts';
@@ -126,7 +127,16 @@ export function stageTxt(key, stage) {
   return s.m ? `${s.m} min ${de(T.L.main)}` : `${s.r} × (${fmtSec(s.on)} ${lc(T.L.on)} + ${fmtSec(s.off)} ${lc(T.L.off)})`;
 }
 /** Calories d'une liste de blocs au poids donné (dépense nette, comme pour les autres sports). */
-export const blocksKcal = (blocks, act, bodyKg) => blocks.reduce((t, b) => t + metKcalNet((CARDIO[act] || CARDIO.walk).met[b.i], bodyKg, b.s / 60), 0);
+// v0.10.234 : additionnées sans arrondir (à la corde, 8 × 20 s arrondis un par un faussaient le total de 12 %)
+export const blocksKcal = (blocks, act, bodyKg) => Math.max(0, Math.round(blocks.reduce((t, b) => t + ((CARDIO[act] || CARDIO.walk).met[b.i] - 1) * bodyKg * b.s / 3600, 0)));
+/** v0.10.234 · les blocs réellement faits quand la séance s'arrête avant la fin : 10 min d'échauffement ne comptent plus comme du fractionné.
+    Un bloc passé : on ne sait plus lesquels, l'ancien calcul (une part de la séance) reste. */
+export function doneBlocks(blocks, sec) {
+  const out = []; let left = sec;
+  for (const b of blocks) { if (left <= 0) break; out.push({ ...b, s: Math.min(b.s, left) }); left -= b.s; }
+  return out;
+}
+const cdDid = (a, raw, frac) => (a.run?.skip ? { blocks: a.blocks, frac } : { blocks: doneBlocks(a.blocks, raw), frac: 1 });
 /** Minutes d'effort soutenu et intense (repère de l'OMS : 150 min soutenues par semaine, une minute intense compte double). */
 export const effortMin = (blocks, frac = 1) => ({
   mod: Math.round(blocks.filter((b) => b.i === 1).reduce((t, b) => t + b.s, 0) * frac / 60),
@@ -252,14 +262,18 @@ export function cdAt(a, pos) {
   return { i: a.blocks.length, left: 0, into: 0 };
 }
 /** Voix (synthèse du téléphone, hors ligne) : seulement si les sons et les annonces sont activés. */
-export function say(txt) {
-  if (!S.settings.sound || S.settings.voice === false) return;
+/** gym : la voix de la muscu a son propre réglage (js/restbig.ts). */
+export function say(txt, gym = false) {
+  if (!S.settings.sound || (!gym && S.settings.voice === false)) return;
   try {
     const sp = window.speechSynthesis;
     if (!sp || typeof SpeechSynthesisUtterance !== 'function') return;
     sp.cancel();
     const u = new SpeechSynthesisUtterance(txt);
     u.lang = LOC(); u.rate = 1.05;
+    // v0.10.239 : une voix du téléphone seulement. Certaines voix de navigateur passent par internet : dans ce cas, on se tait
+    const all = sp.getVoices?.() || [], mine = all.filter((v) => v.lang?.slice(0, 2).toLowerCase() === LOC().slice(0, 2));
+    if (all.length) { const v = mine.find((x) => x.localService && x.default) || mine.find((x) => x.localService); if (!v) return; u.voice = v; }
     sp.speak(u);
   } catch (e) { /* pas de voix */ }
 }
@@ -309,7 +323,7 @@ export function cdStop(early) {
   }
   gpsStop();
   if (a.km) a.km = Math.round(a.km * 100) / 100;
-  a.ended = true; a.early = !!early || !a.run;
+  a.ended = true; a.early = !!early || !a.run; UI.mini = null;
   if (!early) { buzz([60, 60, 60, 60, 160]); beep(880, 0.12); setTimeout(() => beep(1175, 0.12), 130); setTimeout(() => beep(1568, 0.3), 260); say(tr('Séance terminée. Bravo !')); }
   save(); render(true);
 }
@@ -323,7 +337,7 @@ export function cardioTick() {
     const first = CD.bi == null;   // on revient sur l'app : on reprend sans annoncer
     CD.bi = at.i; CD.beep = null; CD.min1 = null;
     if (!first && !a.run.pause) cdAnnounce(a, at.i);
-    render();
+    if (inSess()) render();
     return;
   }
   if (a.run.pause) return;
@@ -382,7 +396,7 @@ const act_ = (a) => trackOf(a.track).act;
    Maximum estimé 208 − 0,7 × âge (Tanaka et coll., 2001, à une dizaine de battements près) ; modéré 64 à 76 %, intense 77 à 95 % (ACSM).
    Rien sans âge connu ni pendant la grossesse ou le post-partum : le souffle est alors le bon repère. */
 export function hrZone(i: number, age = ageNow(S.settings.profile || {}), today = dk()): [number, number] | null {
-  if (!(age >= 14 && age <= 100) || pregInfo(today) || ((postInfo(today) as any)?.birth && (postInfo(today) as any).stage !== 'done')) return null;
+  if (!(age >= 14 && age <= 100) || pregInfo(today) || postEarly(today)) return null;
   const m = 208 - 0.7 * age, z = [[0.57, 0.64], [0.64, 0.77], [0.77, 0.95]][i], r = (x) => Math.round((m * x) / 5) * 5;
   return z ? [r(z[0]), r(z[1])] : null;
 }
@@ -409,7 +423,7 @@ export function cardioView() {
     </div>`;
   }
   if (a.ended) {
-    const frac = total ? Math.min(1, raw / total) : 0, kc = Math.round(blocksKcal(a.blocks, T.act, weightStatus().now || 70) * frac);
+    const frac = total ? Math.min(1, raw / total) : 0, did = cdDid(a, raw, frac), kc = Math.round(blocksKcal(did.blocks, T.act, weightStatus().now || 70) * did.frac);
     const feel = [['easy', 'up', 'Facile', 'J\'aurais pu en faire plus'], ['ok', 'check', 'Bien', 'Dur, mais j\'ai tenu'], ['hard', 'x', 'Trop dur', 'J\'ai dû ralentir ou m\'arrêter']];
     const c = tplById(a.tplId)?.cardio || { track: a.track, stage: a.stage };
     const full = cdFull(a), nx = a.feel ? nextStage({ ...c, stage: a.stage }, a.feel, full) : null;
@@ -445,13 +459,13 @@ export function finishCardio() {
   const total = blocksSec(a.blocks), raw = Math.round(Math.min(cdRaw(a), total)),   // v0.9.69 : jamais plus long que la séance prévue
     frac = total ? Math.min(1, raw / total) : 0;
   const full = cdFull(a), bodyKg = weightStatus().now || 70;
-  const kcal = Math.round(blocksKcal(a.blocks, T.act, bodyKg) * frac);
+  const did = cdDid(a, raw, frac), kcal = Math.round(blocksKcal(did.blocks, T.act, bodyKg) * did.frac);
   const c = tplById(a.tplId)?.cardio || { track: a.track, stage: a.stage, ok: 0, bad: 0 };
   const nx = nextStage({ ...c, stage: a.stage }, a.feel || 'ok', full);
   for (const t of S.templates) if (t.cardio?.track === a.track) Object.assign(t.cardio, { stage: Math.min(nx.stage, t.cardio.top ?? Infinity), ok: nx.ok, bad: nx.bad });
   const km = a.km > 0 ? Math.round(a.km * 100) / 100 : null;   // v0.10.61 : 2 décimales, sinon 3,1 mi saisis revenaient en 3,11
-  S.sessions.push({ id: a.id, tplId: a.tplId, name: a.name, date: a.date, end: Date.now(), duration: raw, results: [],
-    cardio: { track: a.track, act: T.act, stage: a.stage, n: T.stages.length, feel: a.feel || 'ok', full, kcal, km, ...effortMin(a.blocks, frac), next: nx.kind, up: nx.kind === 'up' } });
+  S.sessions.push({ id: a.id, tplId: a.tplId, name: a.name, date: a.date, end: Math.min(Date.now(), a.run?.pause || Date.now()), duration: raw, results: [],
+    cardio: { track: a.track, act: T.act, stage: a.stage, n: T.stages.length, feel: a.feel || 'ok', full, kcal, km, ...effortMin(did.blocks, did.frac), next: nx.kind, up: nx.kind === 'up' } });
   S.active = null;
   stopTimer(); keepAwake(false);
   save();
@@ -518,10 +532,12 @@ export function heartMinutes(from = addDays(dk(), -6), to = dk()) {
   for (const s of S.sessions) if (s.cardio && s.date >= from && s.date <= to) m += (s.cardio.mod || 0) + 2 * (s.cardio.vig || 0);
   for (const [d, list] of Object.entries<any>(S.activities || {})) {
     if (d < from || d > to || !Array.isArray(list)) continue;
-    for (const x of list) if (!['yoga', 'work'].includes(x.sport)) m += (x.min || 0) * (x.int === 'hard' ? 2 : 1);
+    for (const x of list) if (!softAct(x)) m += (x.min || 0) * (x.int === 'hard' ? 2 : 1);
   }
   return Math.round(m);
 }
+/** v0.10.234 · pas un effort soutenu (moins de 3 MET) : yoga, jardinage, et les activités guidées tranquilles (étirements, circuit assis). */
+export const softAct = (x) => ['yoga', 'work'].includes(x.sport) || ['sk-toes', 'chair', 'balance'].includes(x.circ);
 /** Meilleure semaine glissante (pour le badge) : chaque jour d'effort sert de fin de fenêtre. */
 export function bestHeartWeek() {
   const days = new Set<any>([...S.sessions.filter((s) => s.cardio).map((s) => s.date), ...Object.keys(S.activities || {})]);
@@ -535,7 +551,7 @@ export const heartBar = (m) => `<div class="heart-row"><span class="heart-ic">${
 export function cardioCard() {
   const tracks = [...new Map<any, any>(S.templates.filter((t) => t.cardio).map((t) => [t.cardio.track, t.cardio])).values()];
   const ms = `${dk().slice(0, 7)}-01`, month = S.sessions.filter((s) => s.cardio && s.date >= ms);
-  if (!tracks.length && !S.sessions.some((s) => s.cardio) && !Object.keys(S.activities || {}).length) return '';
+  if (!tracks.length && !S.sessions.some((s) => s.cardio) && !Object.values<any>(S.activities || {}).some((l) => l?.length)) return '';
   // v0.10.217 : les sorties libres du mois comptent avec les séances de cardio
   const outs = Object.entries<any>(S.activities || {}).filter(([d, l]) => d >= ms && Array.isArray(l)).flatMap(([, l]) => l.filter((a) => a?.out)), nM = month.length + outs.length;
   const min = Math.round(month.reduce((t, s) => t + (s.duration || 0), 0) / 60) + outs.reduce((t, a) => t + (+a.min || 0), 0), km = cardioKm(ms);   // v0.10.61 : pas d'arrondi avant conversion (4,97 mi au lieu de 5)

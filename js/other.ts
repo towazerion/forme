@@ -1,0 +1,35 @@
+/* v0.10.242 · « Autre séance » : le programme d'abord, puis tout ce qu'on peut faire d'autre, en tuiles.
+   Avant : quatorze lignes à faire défiler, « Modifier mon programme » tout en bas. */
+import { $, S, UI, esc, nextTemplate } from './core.ts';
+import { pl, tr } from './i18n.ts';
+import { CARDIO, stageLabel, tplDuration, tplReady, trackOf } from './cardio.ts';
+import { groupsTxt, recovery, tplFatigue } from './session.ts';
+import { ic, showSheet } from './ui.ts';
+
+/** [action, icône, titre, sous-titre] */
+export const OTHERS: [string, string, string, string][] = [
+  ['free-start', 'plus', 'Séance libre', 'tu choisis au fil de la séance'],
+  ['ci-list', 'zap', 'Circuits guidés', '8 à 20 min, chez toi'],
+  ['sk-list', 'target', 'Défis solo', 'traction, pompes, planche'],
+  ['out-open', 'steps', 'Sortie libre', 'marche, course ou vélo'],
+  ['mob-list', 'waves', 'Mobilité', 'routines de 4 à 9 min'],
+  ['tm-open', 'clock', 'Minuteur', 'Tabata, EMOM, AMRAP'],
+  ['act-other', 'activity', 'Une autre activité', 'natation, foot, vélo… à noter'],
+];
+export function openOther() {
+  // la séance qui ménage le mieux les muscles encore fatigués est conseillée
+  const rec = recovery(), list = S.templates.filter(tplReady).map((t) => ({ t, f: tplFatigue(t, rec) })), nx = nextTemplate()?.id;
+  const best = [...list].sort((a, b) => a.f.score - b.f.score)[0];
+  const row = ({ t, f }) => `<button class="block choice menu-item" data-action="start" data-tpl="${esc(t.id)}"><b>${t.emergency ? ic('zap', 'zap') : t.cardio ? ic(CARDIO[trackOf(t.cardio.track).act].icon, 'cd-ic-in') : ''}${esc(tr(t.name))}${t === best.t && list.length > 1 ? ` <span class="pill green">${tr('conseillée')}</span>` : t.id === nx ? ` <span class="pill">${tr('prévue')}</span>` : ''}</b>
+    <span class="small ${f.busy.length ? 'rec-warn' : 'rec-ok'}">${t.cardio ? `${tr('cardio')} · ${stageLabel(t.cardio)} · ${tplDuration(t)} min${f.busy.length ? ` · ${tr('jambes fatiguées')}` : ''}` : `${tr(pl(t.exercises.length) ? '{n} exercices' : '{n} exercice', { n: t.exercises.length })} · ${f.busy.length ? tr('{x} en récup', { x: groupsTxt(f.busy) }) : tr('muscles reposés')}`}</span></button>`;
+  UI.away = null;
+  $('#sheet-title').textContent = tr('Quelle séance ?');
+  $('#sheet-body').innerHTML = `${list.map(row).join('')}
+    ${list.some(({ t }) => !t.cardio && !t.emergency) ? `<button class="block choice menu-item" data-action="away-open"><b>${ic('home', 'cd-ic-in')}${tr('La même séance, ailleurs')}</b><span class="small muted">${tr('chez toi, à l\'hôtel : adaptée à ce que tu as sous la main')}</span></button>` : ''}
+    <div class="oth-links"><button class="plain with-ic" data-action="days-open">${ic('calendar')}${tr('Mes jours')}</button><button class="plain with-ic" data-action="prog-go">${ic('sliders')}${tr('Mon programme')}</button></div>
+    <div class="section-label" style="margin:14px 0 8px">${tr('Envie d\'autre chose ?')}</div>
+    <div class="oth-grid">${OTHERS.map(([a, i, t, d]) => `<button class="oth" data-action="${a}"><span class="learn-ic">${ic(i)}</span><b>${tr(t)}</b><small>${tr(d)}</small></button>`).join('')}</div>
+    <button class="plain block" data-action="sheet-close" style="margin-top:8px">${tr('Annuler')}</button>`;
+  showSheet();
+}
+export const ACTIONS_OTHER: Record<string, (el: any) => any> = { 'other-session': () => openOther() };

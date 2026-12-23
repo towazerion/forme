@@ -1,3 +1,4 @@
+import { inSess } from './pace.ts';
 import { pl, tr } from './i18n.ts';
 import { FRIEND_WEEKS, avatar, dropSessionPhoto, duoStreak, feedPhotoPath, loadFeedPhotos, minPerKm, myWeeks, weeksOf } from './amis.ts';
 import { isCardio } from './cardio.ts';
@@ -310,7 +311,7 @@ export function bellHTML() {
 export function syncBell() {
   const b = document.getElementById('notif-bell');
   if (!b) return;
-  const on = !!(cloudUser() && cloudCache()) && !S.active;
+  const on = !!(cloudUser() && cloudCache()) && !inSess();
   b.hidden = !on;
   if (!on) return;
   const html = bellHTML(), n = unreadCount();

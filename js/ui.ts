@@ -1,6 +1,8 @@
+import { miniRest } from './pace.ts';
+import { restSaid, tickBig } from './restbig.ts';
 import { pl, tr } from './i18n.ts';
 import { cardioTick } from './cardio.ts';
-import { $, esc, fmtDur, kg, S, smooth } from './core.ts';
+import { $, esc, fmtDur, kg, S, smooth, UI } from './core.ts';
 import { stopScan } from './nutrition.ts';
 import type { Ev } from './types.ts';
 import { focusSig } from './render.ts';
@@ -56,7 +58,7 @@ export function cancelRestBeeps() {
 }
 export const buzz = (p) => { try { navigator.vibrate?.(p); } catch (e) { /* ignoré */ } };
 
-export const T = { on: false, end: 0, total: 0, label: '', lastSec: null };
+export const T = { on: false, end: 0, total: 0, label: '', lastSec: null, who: '' };
 
 /** v0.9.90 · le repos en cours est gardé sur le téléphone : si le système ferme l'app (ou après « Mettre à jour »), il reprend au retour. */
 const REST_KEY = 'forme.rest';
@@ -68,7 +70,8 @@ export function restoreRest() {
     else localStorage.removeItem(REST_KEY);
   } catch (e) { /* rien */ }
 }
-export function startRest(sec, label) { audioOn(); BG.end = 0; Object.assign(T, { on: true, end: Date.now() + sec * 1000, total: sec * 1000, label, lastSec: null }); keepRest(); updateTimer(); announceRest(Math.round(sec)); }
+/** who : l'exercice dont c'est le repos (−15 / +15 le règlent pour ses séries suivantes, js/main.ts › timer-add). */
+export function startRest(sec, label, who = '') { audioOn(); BG.end = 0; Object.assign(T, { who, on: true, end: Date.now() + sec * 1000, total: sec * 1000, label, lastSec: null }); keepRest(); updateTimer(); announceRest(Math.round(sec)); }
 /** ± 15 s : la barre de progression suit (le total change avec la fin). */
 export function shiftTimer(sec) {
   if (!T.on) return;
@@ -80,7 +83,7 @@ export function stopTimer() { T.on = false; cancelRestBeeps(); keepRest(); updat
 
 export function updateTimer() {
   const el = $('#timerbar');
-  if (!T.on) { if (!el.hidden) { el.hidden = true; document.body.classList.remove('has-timer'); } return; }
+  if (!T.on) { if (!el.hidden) { el.hidden = true; document.body.classList.remove('has-timer'); miniRest(''); } tickBig(); return; }
   const left = Math.ceil((T.end - Date.now()) / 1000);
   if (left <= 0) {
     // Si l'app était cachée trop longtemps, on ne sonne pas en retard au retour ; ni deux fois si le bip a déjà sonné caché.
@@ -88,6 +91,7 @@ export function updateTimer() {
     if (document.visibilityState === 'visible' && left > -5) {
       if (!rang) { beep(1000, 0.2); beep(1300, 0.4, 0.25, 0.22); }
       buzz([200, 100, 200]);
+      restSaid();   // v0.10.239 : la voix, si elle est demandée
       toast(tr('Repos terminé : série suivante'));   // le toast est lu par le lecteur d'écran (role status)
     }
     BG.end = 0;
@@ -100,7 +104,8 @@ export function updateTimer() {
   if (el.hidden) { el.hidden = false; document.body.classList.add('has-timer'); P.label = P.txt = P.prog = ''; P.end = null; }
   if (P.end !== (left <= 3)) { P.end = left <= 3; el.classList.toggle('ending', P.end); }
   if (P.label !== T.label) { P.label = T.label; $('#tb-label').textContent = T.label; }
-  if (P.txt !== txt) { P.txt = txt; $('#tb-time').textContent = txt; }
+  if (P.txt !== txt) { P.txt = txt; $('#tb-time').textContent = txt; miniRest(txt); }
+  tickBig();
   if (P.prog !== prog) { P.prog = prog; $('#tb-prog')?.style.setProperty('--p', prog); }
   if (left === 10 && P.said10 !== T.end) { P.said10 = T.end; srSay(tr('Encore 10 secondes de repos')); }
 }
@@ -178,6 +183,7 @@ setInterval(() => {
 
 let toastTimer = 0;
 /** Petit message en haut de l'écran. Avec undo : un bouton « Annuler » (5 s) pour rattraper un appui par erreur. */
+export const hideToast = () => { $('#toast')?.classList.remove('show', 'has-undo'); };
 export function toast(msg, undo?: () => void) {
   const t = $('#toast');
   t.textContent = msg;
@@ -280,7 +286,7 @@ export function showSheet() {
   // v0.10.183 : feuille remplacée sur place (fin de séance, remplacement d'exercice) : l'heure est notée pour que le 2e toucher d'un double appui ne frappe pas le nouveau bouton au même endroit (main.ts)
   if (!s.hidden) s.dataset.swap = String(Date.now());
   s.classList.remove('closing');
-  s.classList.toggle?.('over', !!document.querySelector?.('#flow'));   // v0.10.218 : par-dessus un lecteur plein écran (z-index 85), sinon la question s'ouvre dessous, invisible
+  s.classList.toggle?.('over', !!document.querySelector?.('#flow, #restbig'));   // v0.10.218 : par-dessus un lecteur plein écran (z-index 85), sinon la question s'ouvre dessous, invisible
   if (s.hidden) { sheetFrom = document.activeElement; s.hidden = false; setModal(true); s.querySelector?.('.sheet-panel')?.focus?.({ preventScroll: true }); }
   // v0.10.164 : feuille remplacée pendant sa fermeture (le bouton touché a disparu) : le focus revient dans la feuille au lieu de tomber sur la page
   else if (!s.contains?.(document.activeElement)) s.querySelector?.('.sheet-panel')?.focus?.({ preventScroll: true });
@@ -289,13 +295,13 @@ export function showSheet() {
 }
 export function closeSheet() {
   const s = $('#sheet');
-  stopScan();
+  stopScan(); UI.tray = null;   // v0.10.237 : l'assiette ne survit pas à la feuille (« Retirer » visait un autre jour)
   if (s.hidden) return;
   s.classList.add('closing');
   clearTimeout(sheetTimer);
   const fromSig = sheetFrom ? focusSig(sheetFrom) : null;
   sheetTimer = setTimeout(() => {
-    s.hidden = true; s.classList.remove('closing', 'top'); if (document.getElementById?.('flow')?.isConnected === true) setModal(true, '#flow'); else if (!$('#celebrate')) setModal(false);   // v0.10.206 : le lecteur minuté s'ouvre depuis une feuille
+    s.hidden = true; s.classList.remove('closing', 'top'); if (document.getElementById?.('flow')?.isConnected === true) setModal(true, '#flow'); else if (document.getElementById?.('restbig')?.isConnected === true) setModal(true, '#restbig'); else if (!$('#celebrate')) setModal(false);   // v0.10.206 : le lecteur minuté s'ouvre depuis une feuille
     const p = s.querySelector?.('.sheet-panel'); if (p?.style) p.style.transform = '';
     // v0.10.122 : l'écran a souvent été redessiné entre-temps : on retrouve le même bouton par ses attributs
     const back = sheetFrom?.isConnected ? sheetFrom : (fromSig && document.querySelector?.('#view')?.querySelector(fromSig));
@@ -353,6 +359,8 @@ export const themeTxt = (t) => tr(t === 'dark' ? 'Toujours sombre' : t === 'ligh
 darkQuery?.addEventListener?.('change', () => applyTheme(true));
 
 export const IC = {
+  sound: '<path d="M11 5 6 9H3v6h3l5 4zM15.5 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>',
+  mute: '<path d="M11 5 6 9H3v6h3l5 4zM16 9.5l5 5M21 9.5l-5 5"/>',
   sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',

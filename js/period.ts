@@ -2,7 +2,7 @@ import { pl, tr } from './i18n.ts';
 import { $, S, U, addDays, catalogOf, daysBetween, dk, esc, fmtDate, kg, norm, round1, save, weekStart } from './core.ts';
 import { mamaSoft, pregInfo } from './mama.ts';
 import { render } from './render.ts';
-import { e1rm, roundTo } from './session.ts';
+import { e1rm, roundTo, snapLoad } from './session.ts';
 import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
 /* =========================================================
    v0.9.45 · Cycles de 8 ou 12 semaines (mode avancé) : la périodisation par blocs.
@@ -50,9 +50,10 @@ export const periodDone = (today = dk()) => { const p = S.settings.period; retur
 /** Force estimée d'une séance, reps en réserve comprises (notées, ou visées par le cycle). */
 export function perfE(r) {
   if (!r || !r.outcome || r.outcome === 'skip') return null;
-  const add = (l) => l.rir ?? r.prir ?? 0;
+  const pr = r.outcome === 'fail' ? 0 : r.prir ?? 0;   // v0.10.232 : raté = rien en réserve (le cycle montait la charge séance ratée après séance ratée)
+  const add = (l) => l.rir ?? pr;
   if (r.log?.length) { const b = Math.max(...r.log.map((l) => (l.w > 0 ? l.w * (1 + ((l.l != null ? Math.min(l.l, l.r) : l.reps) + add(l)) / 30) : 0))); return b ? round1(b) : null; }
-  return r.w > 0 ? round1(r.w * (1 + ((r.outcome === 'easy' || r.outcome === 'fail' ? r.actual ?? r.reps : r.reps) + (r.prir ?? 0)) / 30)) : e1rm(r);
+  return r.w > 0 ? round1(r.w * (1 + ((r.outcome === 'easy' || r.outcome === 'fail' ? r.actual ?? r.reps : r.reps) + pr) / 30)) : e1rm(r);
 }
 /** Force de référence : la meilleure des 4 dernières semaines, sinon celle que donne la charge du programme (2 reps en réserve). */
 export function periodE(x, today = dk()) {
@@ -74,14 +75,14 @@ export function periodItem(x, at = periodAt()) {
   const rir = RIR_WAVE[Math.min(at.k, 2)], reps = phaseReps(at.ph, x);
   // bornée autour de la charge habituelle (75 à 115 %) : le cycle change le style de travail, pas d'un coup la charge
   const w = Math.min(roundTo(x.w * 1.15, inc), Math.max(roundTo(x.w * 0.75, inc), roundTo(E / (1 + (reps + rir) / 30), inc)));
-  return { pz: at.ph, prir: rir, base: x.w, br: x.reps, reps, w: Math.max(inc, w) };
+  return { pz: at.ph, prir: rir, base: x.w, br: x.reps, reps, w: Math.max(inc, snapLoad(x, w)) };
 }
 /** Après la séance : la charge du programme suit la force (au plus 2 paliers d'un coup, jamais en dessous). */
 export function periodNext(it) {
   if (it.base == null || !it.br) return it.w;   // exercice remplacé en cours de cycle : rien à suivre
   const E = Math.max(periodE(it) || 0, perfE({ ...it, outcome: it.outcome }) || 0), inc = it.inc || 2.5;
   const w = roundTo(E / (1 + (it.br + 2) / 30), inc);
-  return Math.max(it.base, Math.min(it.base + 2 * inc, w));
+  return Math.max(it.base, snapLoad(it, Math.min(it.base + 2 * inc, w)));
 }
 
 /** Ligne de la carte « Prochaine séance ». */

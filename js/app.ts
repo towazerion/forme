@@ -40,6 +40,14 @@ import './demo.ts';
 import './howto.ts';
 import './progress.ts';
 import './lifts.ts';   // v0.10.214 : objectifs de charge
+import './foodlog.ts';   // v0.10.237 : ajouts à la suite, codes retenus, repas types, moyenne de la semaine
+import './other.ts';   // v0.10.242 : la feuille « Autre séance »
+import './away.ts';   // v0.10.241 : la même séance avec le matériel du jour
+import './pace.ts';   // v0.10.239 : temps restant, finir plus vite, séance réduite
+import './restbig.ts';   // v0.10.239 : repos en grand, voix pendant la muscu
+import './steps.ts';   // v0.10.238 : crans des machines
+import './day.ts';   // v0.10.236 : séance ou repos aujourd'hui, bilan de la semaine
+import './live.ts';   // v0.10.235 : dernière fois, reps, meilleure série, repos, comparaison
 import './histedit.ts';   // v0.10.208 : séance passée, correction, note
 import './share.ts';
 import './qr.ts';

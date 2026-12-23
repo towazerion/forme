@@ -1,3 +1,4 @@
+import { gearNow } from './away.ts';
 import { getLang, nf, pl, tr } from './i18n.ts';
 import { LIB } from './library.ts';
 import { $, BU, CATALOG, autoPick, JOINT, S, SWAP_RESET, UI, addDays, avg7, bwN, capacityOf, catalogOf, lvOf, daysBetween, dk, equipSet, esc, exerciseSetup, fits, fmtDate, groupOf, kcalGoalOf, norm, bwk, bwv, num, round1, save, weightStatus } from './core.ts';
@@ -76,15 +77,18 @@ export const POST_STAGES = {
 /** La séance du jour passe-t-elle en version douce d'office ? Après l'accouchement, tant que les impacts ne sont pas repris. */
 export function mamaSoft(k = dk()) {
   const I = postInfo(k);
-  return !!(I && I.birth && (I.stage === 'rest' || I.stage === 'rebuild'));
+  return !!(I && (!I.birth || I.stage === 'rest' || I.stage === 'rebuild'));   // v0.10.236 : sans la date, on fait comme si c'était récent
 }
 /** Pendant la grossesse (et avant le feu vert postnatal) : les charges ne montent plus. */
 export function mamaHold(k = dk()) {
   const G = pregInfo(k);
   if (G) return true;
   const I = postInfo(k);
-  return !!(I && I.birth && I.stage === 'rest');
+  return !!(I && (!I.birth || I.stage === 'rest'));
 }
+/** v0.10.236 · après une naissance : pas encore tout repris (sans la date, on fait comme si c'était récent), ou encore au repos. */
+export const postEarly = (k = dk()) => { const I = postInfo(k); return !!(I && (!I.birth || I.stage !== 'done')); };
+export const postRest = (k = dk()) => { const I = postInfo(k); return !!(I && (!I.birth || I.stage === 'rest')); };
 /** Première séance après la naissance : on repart à 70 % des charges d'avant (une seule fois). */
 export function mamaReset(k = dk()) {
   const I = postInfo(k);
@@ -152,8 +156,9 @@ export function mamaFlag(name, k = dk(), G = pregInfo(k), I = postInfo(k)) {
   let soft = null;   // un simple conseil laisse la place à un remplacement, s'il y en a un aussi
   for (const f of MAMA_FLAGS) {
     if (lib ? !(lib.f || '').includes(f.c) : !f.re.test(name)) continue;
-    if (G && G.sa != null && f.preg != null && G.sa >= f.preg) { if (f.swap) return f; soft ||= f; continue; }
-    if (I && I.birth && f.post && (I.stage === 'rest' || I.stage === f.post)) { if (f.swap) return f; soft ||= f; }
+    // v0.10.236 : terme pas encore donné : prudence du 2e trimestre (rien sur le dos), et après la naissance, celle des premières semaines
+    if (G && f.preg != null && (G.sa ?? 14) >= f.preg) { if (f.swap) return f; soft ||= f; continue; }
+    if (I && f.post && (!I.birth || I.stage === 'rest' || I.stage === f.post)) { if (f.swap) return f; soft ||= f; }
   }
   return soft;
 }
@@ -165,7 +170,7 @@ export const mamaNote = (name, k = dk()) => tr(mamaFlag(name, k)?.txt || '');
    Le programme ne change pas : le jour où le repère ne s'applique plus, l'exercice prévu revient.
    Rien d'équivalent : l'exercice reste, avec son conseil. Les charges lourdes gardent seulement leur conseil. */
 export function mamaSwap(name, taken, k = dk()) {
-  const g = groupOf(name), P = catalogOf(name)?.pattern, ok = equipSet(profileOf());
+  const g = groupOf(name), P = catalogOf(name)?.pattern, ok = equipSet(gearNow());
   if (!g) return null;
   const G = pregInfo(k), I = postInfo(k), known = (n) => !!exerciseSetup(n).w;
   // v0.10.173 : à la portée du profil (niveau, âge), comme pour une zone ménagée
@@ -176,7 +181,7 @@ export function mamaSwap(name, taken, k = dk()) {
 }
 export function mamaAdjust(items, k = dk()) {
   const G = pregInfo(k), I = postInfo(k);
-  if (!(G && G.sa != null) && !(I && I.birth)) return { items, changes: [] };
+  if (!G && !I) return { items, changes: [] };
   const taken = new Set<any>(items.map((x) => norm(x.name))), out = [], changes = [];
   for (const it of items) {
     if (!mamaFlag(it.name, k, G, I)?.swap) { out.push(it); continue; }
@@ -184,7 +189,7 @@ export function mamaAdjust(items, k = dk()) {
     if (!alt) { out.push(it); continue; }
     taken.add(norm(alt));
     const st = exerciseSetup(alt);
-    out.push({ ...it, name: alt, w: st.w, reps: st.reps, min: st.min, max: st.max, inc: st.inc, fails: st.fails, bw: !!st.bw, note: cueOf(alt), orig: it.name, ...SWAP_RESET });
+    out.push({ ...it, name: alt, w: st.w, reps: st.reps, min: st.min, max: st.max, inc: st.inc, fails: st.fails, bw: !!st.bw, note: cueOf(alt), orig: it.orig || it.name, ...SWAP_RESET });
     changes.push({ from: it.name, to: alt });
   }
   return { items: out, changes };
@@ -193,7 +198,7 @@ export function mamaAdjust(items, k = dk()) {
 export function mamaSwapNote(a) {
   if (!a.mamaSw?.length) return '';
   const G = pregInfo(a.date);
-  const why = G ? tr(G.tri === 1 ? '1er trimestre' : G.tri === 2 ? '2ᵉ trimestre' : '3ᵉ trimestre') : tr('Après l\'accouchement');
+  const why = G ? tr(!G.tri ? 'Grossesse' : G.tri === 1 ? '1er trimestre' : G.tri === 2 ? '2ᵉ trimestre' : '3ᵉ trimestre') : tr('Après l\'accouchement');
   return `<p class="soft-note mama-sn">${ic('heart')}<span>${why}${tr(' :')} ${a.mamaSw.map((c) => `${esc(tr(c.from))} → <b>${esc(tr(c.to))}</b>`).join(', ')}. ${tr('L\'exercice prévu reviendra quand il sera de nouveau adapté.')}</span></p>`;
 }
 

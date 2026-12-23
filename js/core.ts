@@ -1,3 +1,4 @@
+import { gearNow } from './away.ts';
 import { tplReady } from './cardio.ts';
 import { cycleRedFlag, cycleWater } from './cycle.ts';
 import { mamaKcal, postInfo, pregGain } from './mama.ts';
@@ -21,7 +22,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.231';
+export const APP_VERSION = '0.10.242';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -258,6 +259,9 @@ export const CUSTOM_EQUIP = { m: 'Machine ou poulie', d: 'Haltères', b: 'Barre'
 /** Nom court du matériel d'un exercice du catalogue (listes). */
 /** v0.10.206 · Exercice tenu ou porté, compté en secondes (planche, marche du fermier) : ni tonnage, ni force estimée, ni record par reps. */
 export const timed = (name) => /\(secondes/.test(String(name || ''));
+/** v0.10.236 · charge « par main » ou un seul haltère ? Les deux ne se devinent pas au nom (« Curl biceps haltère » se fait à deux). */
+const ONE_DB = /^(goblet squat|squat sumo haltère|hip thrust haltère|glute bridge haltère|fentes latérales haltère|développé un bras haltère|extension triceps haltère nuque|pullover haltère|rowing haltère un bras|flexion latérale haltère|marche valise|curl concentré|kickback haltère|mollets une jambe haltère|mollets debout haltères|soulevé de terre roumain une jambe haltère)/i;
+export const dumbTxt = (name) => { const c = catalogOf(name); return c?.equip !== 'd' ? '' : ONE_DB.test(c.name) ? 'un seul haltère' : 'par haltère'; };
 export const equipTxt = (e) => tr(e === 'm' ? 'Machine' : CUSTOM_EQUIP[e] || 'Agrès');
 /** Matériel disponible selon le lieu d'entraînement (profil) : les codes du catalogue autorisés. */
 export const EQUIP_SETS = { gym: 'mbdwgct', home: 'dwe', bw: 'we', none: 'w' };   // v0.9.59 : « none » = sans aucun matériel, pas même un élastique
@@ -399,8 +403,8 @@ export const CHAINS = [
   ['Leg curl', 'Leg curl assis', 'Leg curl allongé'],
 ];
 /** Variante voisine (dir −1 plus facile, +1 plus dure) que le matériel du profil permet, ou null. */
-export function variantOf(name, dir, equip = (typeof profileOf === 'function' ? profileOf().equip : 'gym')) {
-  const pf = typeof profileOf === 'function' ? profileOf() : {}, allow = equipSet({ ...pf, equip, bands: pf.equip === equip ? pf.bands : undefined });
+export function variantOf(name, dir, equip = (typeof gearNow === 'function' ? gearNow().equip : 'gym')) {
+  const pf: any = typeof gearNow === 'function' ? gearNow() : {}, allow = equipSet({ ...pf, equip, bands: pf.equip === equip ? pf.bands : undefined });
   for (const chain of CHAINS) {
     const i = chain.findIndex((n) => norm(n) === norm(name));
     if (i < 0) continue;
@@ -567,7 +571,7 @@ export function exListHTML(q = '') {
   const look = UI.pickFor === 'browse';   // v0.10.213 : on consulte, on n'ajoute rien
   const f0 = fold(q).trim(), f = f0, syn = own(SEARCH, f0), hit = (t) => { const x = fold(t); return x.includes(f0) || (!!syn && x.includes(syn)); }, alias = searchNames(f0), inTpl = new Set<any>(((look ? [] : UI.pickFor === 'session' ? S.active?.items : UI.pickFor === 'hist' ? UI.hE?.items : UI.pickFor === 'ob' ? UI.obP?.mine?.[UI.obPick]?.ex : tplById(UI.editTpl)?.exercises) || []).map((x) => norm(x.name)));
   // v0.10.205 : filtres (muscle, matériel) et exercices perso dans leur groupe ; une recherche passe outre le muscle choisi
-  const eq = UI.exE || '', allow = eq === 'mine' ? equipSet(UI.pickFor === 'ob' ? UI.obP : profileOf()) : '', mine = Object.values<any>(S.customEx || {});
+  const eq = UI.exE || '', allow = eq === 'mine' ? equipSet(UI.pickFor === 'ob' ? UI.obP : UI.pickFor === 'session' ? gearNow() : profileOf()) : '', mine = Object.values<any>(S.customEx || {});
   const okEq = (c) => !eq || (eq === 'mine' ? fits(allow, c[0], c[5]) : eq === 'w' ? 'wg'.includes(c[5]) : c[5] === eq);
   const row = ([n, , , , , e]) => { const has = inTpl.has(norm(n)), st = exerciseSetup(n);
     // v0.10.46 · à côté de chaque exercice, « Bien faire » : consignes et schéma avant de l'ajouter
@@ -653,10 +657,11 @@ export function stagnation(name) {
   const cut = ss.reduce((k, s, i) => (s.back || s.deload || s.recov ? i : k), -1);
   // v0.9.89 : « Alléger et repartir » remet aussi le compteur de cet exercice à zéro (sinon la carte revient à chaque séance)
   const reset = own(S.stuckReset, norm(name)) || '';
-  const res = ss.slice(cut + 1).filter((s) => !s.soft && !s.short && s.date > reset).flatMap((s) => s.results.filter((r) => norm(r.name) === norm(name) && r.outcome !== 'skip'));
+  const res = ss.slice(cut + 1).filter((s) => !s.soft && !s.short && s.date > reset).flatMap((s) => s.results.filter((r) => norm(r.name) === norm(name) && r.outcome !== 'skip' && r.next !== 'part'));   // v0.10.239 : une séance raccourcie n'est pas une stagnation
   if (res.length < 5) return null;
   // assistance (charge négative, ex. tractions assistées) : moins d'assistance = mieux, et plus de reps = mieux aussi
-  const sc = (w, reps) => (w < 0 ? (100 + w) * (1 + reps / 30) : (w || 1) * (1 + reps / 30));
+  // v0.10.234 : dès qu'il y a eu de l'assistance, la même échelle jusqu'à zéro (sinon « tu stagnes » le jour où on s'en passe enfin)
+  const aid = res.some((r) => r.w < 0), sc = (w, reps) => (aid ? (U() === 'lb' ? 220 : 100) + w : w || 1) * (1 + reps / 30);
   const score = (r) => {
     if (r.log?.length) return Math.max(...r.log.map((l) => sc((l.w ?? r.w) || 0, l.l != null ? Math.min(l.l, l.r) : l.reps || 0)));
     const reps = r.outcome === 'fail' || r.outcome === 'easy' ? (r.actual ?? r.reps) : r.reps; return sc(r.w || 0, reps);
@@ -735,7 +740,7 @@ export const RENAMED = {
 const RENAMED_N = Object.fromEntries(Object.entries(RENAMED).map(([a, b]) => [norm(a), b]));
 /** Nom actuel d'un exercice (un ancien nom est traduit, sans tenir compte des majuscules). */
 /** v0.9.69 · à remettre à zéro quand un exercice en remplace un autre en séance : charge d'avant, cycle, technique… */
-export const SWAP_RESET = { firstW: undefined, gap: undefined, gapF: undefined, limit: undefined, tech: undefined, ss: undefined, prog: undefined, base: undefined, back: undefined, pre: undefined, pz: undefined, prir: undefined, br: undefined, pw: undefined };   // v0.10.108 : pre aussi (sinon l'exercice remplaçant « rattrapait » la charge de l'ancien)
+export const SWAP_RESET = { rest0: undefined, firstW: undefined, gap: undefined, gapF: undefined, limit: undefined, tech: undefined, ss: undefined, prog: undefined, base: undefined, back: undefined, pre: undefined, pz: undefined, prir: undefined, br: undefined, pw: undefined };   // v0.10.108 : pre aussi (sinon l'exercice remplaçant « rattrapait » la charge de l'ancien)
 export const exName = (n) => (typeof n === 'string' && own(RENAMED_N, norm(n))) || n;
 function renameExercises(d) {
   const fix = (o) => { if (!o) return; if (o.name) o.name = exName(o.name); if (o.orig) o.orig = exName(o.orig); };
@@ -798,12 +803,14 @@ export function load() {
       if (k === KEY) { let raw = null; try { raw = localStorage.getItem(KEY); } catch (e) { /* rien */ } if (raw) { LOAD_FAILED = true; keepCorrupt(raw); } }
       continue;
     }
-    try { const st = hydrate(d); if (k === BAK) RESTORED = true; return st; }
+    // v0.10.233 : on repart de la copie de la veille : la base de synchro, elle, date d'aujourd'hui. Elle ferait effacer du compte ce qui a été noté depuis
+    try { const st = hydrate(d); if (k === BAK) { RESTORED = true; try { localStorage.removeItem(KEY + '.base'); } catch (e2) { /* rien */ } } return st; }
     catch (e) {
       // gardée à part pour pouvoir la récupérer, puis on essaie la copie de secours (avant v0.9.69 : départ à zéro, et la copie était écrasée)
       if (k === KEY) { LOAD_FAILED = true; let raw = null; try { raw = localStorage.getItem(KEY); } catch (e2) { /* rien */ } if (raw) keepCorrupt(raw); }
     }
   }
+  if (LOAD_FAILED) try { localStorage.removeItem(KEY + '.base'); } catch (e) { /* rien */ }
   return defaults();
 }
 /** Données lues (téléphone, fichier ou sauvegarde en ligne) → état complet, aux formats de cette version. */
@@ -923,6 +930,14 @@ export function sanitize(d) {
   if (out.sessions.some((x) => x.note !== undefined && typeof x.note !== 'string')) out.sessions = out.sessions.map((x) => (typeof x.note === 'string' || x.note === undefined ? x : (({ note, ...y }) => y)(x)));
   // v0.10.209 · recettes et courses : des listes d'objets, ingrédients [nom, nombres…]
   if (out.goals !== undefined) out.goals = (Array.isArray(out.goals) ? out.goals : []).filter((g) => obj(g) && typeof g.x === 'string' && num(g.r) > 0 && day(g.at) && !isNaN(+fromKey(g.at))).map((g) => ({ id: typeof g.id === 'string' && g.id ? g.id : uid(), x: g.x, w: Math.min(1000, Math.max(0, num(g.w))), r: Math.min(600, Math.max(1, Math.round(num(g.r)))), at: g.at, s0: num(g.s0), ...(day(g.done) ? { done: g.done } : {}) }));
+  // v0.10.238 · crans des machines
+  if (out.steps !== undefined) { const o = {}; if (obj(out.steps)) for (const [k, p] of Object.entries<any>(out.steps)) if (obj(p)) { const l = Array.isArray(p.l) ? [...new Set(p.l.map(num).filter((v) => v > 0 && v <= 1000))].sort((a: any, b: any) => a - b).slice(0, 60) : null, s = num(p.s); o[k] = l?.length ? { l } : s >= 0.25 && s <= 100 ? { s, ...(num(p.o) > 0 && num(p.o) <= 1000 ? { o: num(p.o) } : {}) } : {}; } out.steps = o; }
+  // v0.10.237 · codes-barres retenus et repas types : des nombres bornés et des textes, rien d'autre
+  if (out.scans !== undefined || out.mealSets !== undefined) {
+    const fin = (v, max = 1e4) => Math.min(max, Math.max(0, num(v))), food = (x) => ({ n: String(x.n).slice(0, 80), k: fin(x.k), p: fin(x.p, 1000), ...(x.c != null ? { c: fin(x.c, 1000), f: fin(x.f, 1000) } : {}), ...(num(x.g) > 0 ? { g: fin(x.g, 3000), u: x.u === 'ml' ? 'ml' : 'g' } : {}), ...(num(x.q) > 0 ? { q: Math.min(100, num(x.q)) } : {}), ...(x.m === 'g' || x.m === 'q' ? { m: x.m } : {}), ...(x.pu ? { pu: 1 } : {}) });
+    if (out.scans !== undefined) { const o = {}; if (obj(out.scans)) for (const [k, x] of Object.entries<any>(out.scans)) if (/^\d{8,14}$/.test(k) && obj(x) && typeof x.n === 'string') o[k] = { ...food(x), g: fin(x.g, 3000), at: num(x.at), ...(x.own ? { own: true } : {}) }; out.scans = o; }
+    if (out.mealSets !== undefined) out.mealSets = (Array.isArray(out.mealSets) ? out.mealSets : []).filter((s) => obj(s) && typeof s.name === 'string' && Array.isArray(s.items)).map((s) => ({ id: typeof s.id === 'string' && /^[\w-]{1,64}$/.test(s.id) ? s.id : uid(), name: s.name.slice(0, 40), slot: ['Petit-déj', 'Déjeuner', 'Collation', 'Dîner'].includes(s.slot) ? s.slot : 'Déjeuner', items: s.items.filter((x) => obj(x) && typeof x.n === 'string').map(food) })).filter((s) => s.items.length).slice(0, 60);
+  }
   for (const k of ['recipes', 'shop'] as const) if (out[k] !== undefined) out[k] = Array.isArray(out[k]) ? out[k].filter(obj) : [];
   if (out.recipes) out.recipes = out.recipes.map((r) => ({ id: typeof r.id === 'string' && r.id ? r.id : uid(), name: typeof r.name === 'string' ? r.name : '', n: Math.max(1, num(r.n)), ing: (Array.isArray(r.ing) ? r.ing : []).filter((x) => Array.isArray(x) && typeof x[0] === 'string').map((x) => [x[0], ...[1, 2, 3, 4, 5].map((i) => num(x[i]))]), steps: (Array.isArray(r.steps) ? r.steps : []).filter((x) => typeof x === 'string') }));
   if (out.shop) out.shop = out.shop.filter((x) => typeof x.n === 'string').map((x) => ((x.g === undefined || Number.isFinite(x.g)) && typeof x.id === 'string' ? x : { ...x, g: num(x.g), id: typeof x.id === 'string' ? x.id : uid() }));
@@ -1017,6 +1032,8 @@ const STORE_WARN = 3.5e6;
    écrasait, à sa prochaine sauvegarde, ce que l'autre avait noté. Quand une autre fenêtre enregistre, celle-ci se sait
    périmée : elle n'écrit plus, et se recharge avec les données à jour dès qu'on y revient ou qu'on la touche
    (le geste est alors à refaire, sur des données justes). */
+/** v0.10.233 · base de synchro gardée en mémoire quand elle ne tient plus dans le téléphone (js/sync.ts) : sans elle, chaque synchro défaisait les réglages d'ici. */
+export const MEM: { base: string | null } = { base: null };
 let OUTDATED = false;
 const refresh = (e) => { if (!OUTDATED) return; try { e?.preventDefault?.(); e?.stopPropagation?.(); location.reload(); } catch (e2) { /* rien */ } };
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
@@ -1042,7 +1059,7 @@ function writeNow() {
     try { localStorage.setItem(KEY, json); }
     // v0.10.169 : la base de synchro aussi (copie entière ; sans elle, la synchro suivante réunit au lieu d'écraser)
     // v0.10.184 : la donnée abîmée n'est pas effacée tant qu'elle n'a pas été récupérée (LOAD_FAILED : c'est peut-être la seule copie des derniers jours)
-    catch (e) { for (const k of [BAK, KEY + '.avant', ...(LOAD_FAILED ? [] : [KEY + '.corrupt']), KEY + '.base']) localStorage.removeItem(k); localStorage.setItem(KEY, json); }   // place libérée, un essai de plus
+    catch (e) { MEM.base = localStorage.getItem(KEY + '.base') || MEM.base; for (const k of [BAK, KEY + '.avant', ...(LOAD_FAILED ? [] : [KEY + '.corrupt']), KEY + '.base']) localStorage.removeItem(k); localStorage.setItem(KEY, json); }   // place libérée, un essai de plus
     if (prev) {
       try { localStorage.setItem(BAK, prev); }
       catch (e) { localStorage.removeItem(BAK); }
@@ -1089,7 +1106,7 @@ export function warmupSets(it, i, items) {
   const bar = barW(barOf(it.name)), inc = it.inc || 2.5;
   const out = [];
   for (const [p, reps] of plan) {
-    const w = Math.max(bar, inc, roundTo(it.w * p, inc));
+    const w0 = Math.max(bar, inc, roundTo(it.w * p, inc)), n = nearLoad(it.name, w0), w = n ? n.lo || n.hi || w0 : w0;   // v0.10.238 : un cran qui existe
     if (w < it.w && !out.some((x) => x.w === w)) out.push({ w, reps });
   }
   return out.length ? out : null;
@@ -1162,25 +1179,30 @@ export function platesHTML(w, type, big = false) {
 }
 export function openPlates(i) {
   const it = S.active.items[i], cur = barOf(it.name);
-  $('#sheet-title').textContent = tr('Disques');
+  $('#sheet-title').textContent = tr(cur === 'none' && catalogOf(it.name)?.equip === 'd' ? 'Mes haltères' : 'Disques');
   UI.gearI = i;
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin-top:4px">${esc(tr(it.name))} · ${kg(it.w)} ${U()}</p>
     ${cur !== 'none' && it.w ? platesHTML(it.w, cur, true) : ''}
     <div class="section-label">${tr('Avec quoi tu charges ?')}</div>
     ${Object.entries<any>(BARS).map(([k, b]) => `<button class="block choice ${k === cur ? 'on' : ''}" data-action="plate-type" data-i="${i}" data-t="${k}"><b>${tr(b.label)}</b><span class="small muted">${k === 'bar' || k === 'ez' ? tr('barre de {w}', { w: `${kgP(barW(k))} ${U()}` }) : tr(b.sub)}</span></button>`).join('')}
-    ${cur !== 'none' ? gearHTML() : ''}
+    ${cur !== 'none' ? gearHTML() : catalogOf(it.name)?.equip === 'd' ? dbHTML() : ''}
     <button class="plain block" data-action="sheet-close" style="margin-top:8px">${tr('Fermer')}</button>`;
   showSheet();
 }
 /** Mes disques et ma barre (v0.9.43) : depuis la feuille Disques d'un exercice, ou Profil › Réglages › Général. */
 export function gearHTML() {
-  const have = new Set(platesList()), all = U() === 'lb' ? PLATES_LB : PLATES, bar = barW('bar'), db = dbGear();
+  const have = new Set(platesList()), all = U() === 'lb' ? PLATES_LB : PLATES, bar = barW('bar');
   return `<div class="section-label">${tr('Les disques que j\'ai')} <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:500">· ${tr('touche ceux que tu n\'as pas')}</span></div>
     <div class="gear-plates">${all.map((p) => `<button class="disc-chip ${have.has(p) ? 'on' : ''}" data-action="gear-plate" data-p="${p}" aria-pressed="${have.has(p)}"><i class="disc ${discCls(p)}"></i><b>${kgP(p)}</b></button>`).join('')}</div>
     <div class="section-label">${tr('Ma barre olympique')}</div>
     <div class="seg gear-bar">${BAR_CHOICES[U()].map((b) => `<button class="${bar === b ? 'on' : ''}" data-action="gear-bar" data-b="${b}">${b} ${U()}</button>`).join('')}</div>
     <p class="small muted" style="margin-top:6px">${tr('L\'app te dit quoi mettre de chaque côté avec tes disques, et propose la charge faisable la plus proche quand il manque un disque.')}</p>
-    <div class="section-label">${tr('Mes haltères')}</div>
+    ${dbHTML()}`;
+}
+/** Mes haltères : aussi seule, depuis un exercice aux haltères. */
+export function dbHTML() {
+  const db = dbGear();
+  return `<div class="section-label">${tr('Mes haltères')}</div>
     <div class="seg gear-db">${[['all', tr('Tous')], ...DB_STEPS[U()].map((s) => [String(s), tr('tous les {w}', { w: `${kgP(s)} ${U()}` })])].map(([v, l]) => `<button class="${String(db?.step ?? 'all') === v ? 'on' : ''}" data-action="gear-db" data-k="step" data-v="${v}">${l}</button>`).join('')}</div>
     ${db ? `<div class="seg gear-db" style="margin-top:6px">${DB_MAX[U()].map((m) => `<button class="${db.max === m ? 'on' : ''}" data-action="gear-db" data-k="max" data-v="${m}">${m} ${U()} max</button>`).join('')}</div>` : ''}
     <p class="small muted" style="margin-top:6px">${db ? tr('Paires de {a} à {b} : l\'app propose la paire la plus proche quand la charge prévue n\'existe pas.', { a: kgP(db.step), b: `${db.max} ${U()}` }) : tr('Salle bien équipée : toutes les charges sont possibles.')}</p>`;
@@ -1189,6 +1211,35 @@ export function gearHTML() {
 export const DB_STEPS = { kg: [1, 2, 2.5], lb: [2.5, 5] };
 export const DB_MAX = { kg: [10, 20, 30, 40, 50], lb: [25, 50, 75, 100] };
 export const dbGear = () => { const d = gear().db; return d?.step > 0 ? { step: d.step, max: d.max || (U() === 'lb' ? 50 : 20) } : null; };
+/* v0.10.238 · Crans d'une machine : beaucoup de piles vont de 5 en 5 ou de 7 en 7, et l'app proposait 42,5 kg partout.
+   S.steps[nom] : s (écart) et o (premier cran s'il n'est pas s : 2, 9, 16… 44), ou l (les crans un par un, pour une pile irrégulière). */
+export const stepsOf = (name, P = S.steps) => { const p = own(P, norm(name)); return p && (p.s > 0 || p.l?.length) ? p : null; };
+export function nearStep(name, w, P = S.steps) {
+  const p = stepsOf(name, P); if (!p || !(w > 0)) return null;
+  if (p.l?.length) {
+    if (p.l.some((v) => Math.abs(v - w) < 0.02)) return null;
+    const lo = p.l.filter((v) => v < w).pop() ?? null, hi = p.l.find((v) => v > w) ?? null; return { lo, hi, over: hi == null };
+  }
+  const o = p.o || p.s, k = (w - o) / p.s; if (k >= -0.02 && Math.abs(k - Math.round(k)) < 0.02) return null;
+  return { lo: k > 0 ? round2(Math.floor(k) * p.s + o) : null, hi: round2(Math.max(0, Math.ceil(k)) * p.s + o), over: false };
+}
+/** Charges déjà prévues ramenées sur les crans de leur machine : celui du dessous, sauf si celui du dessus est tout près.
+    À appeler quand des charges arrivent sans passer par snapLoad : unité changée, programme refait ou reçu, crans réglés (only : cet exercice). */
+export function alignLoads(d: any = S, only = '', all = false) {
+  const P = d?.steps; if (!P || typeof P !== 'object' || !Object.keys(P).length) return;
+  const fix = (k, w) => { const n = w > 0 ? nearStep(k, w, P) : null; return !n ? w : n.lo == null || (n.hi != null && n.hi - w <= (n.hi - n.lo) / 4) ? n.hi ?? w : n.lo; };
+  const on = (k, x, F) => { if (!x || typeof x !== 'object' || !stepsOf(k, P) || (only && k !== only)) return; for (const f of F) if (x[f] > 0) x[f] = fix(k, x[f]); };
+  for (const t of d.templates || []) for (const x of t.exercises || []) on(norm(x.name), x, ['w', 'pre']);
+  for (const k of Object.keys(d.library || {})) on(k, d.library[k], ['w', 'pre']);
+  for (const it of d.active?.items || []) if (all || (!it.outcome && !it.setsDone)) on(norm(it.name), it, ['w', 'w0', 'base', 'back', 'pre']); else on(norm(it.name), it, ['back', 'pre', 'base']);
+}
+/** La séance en cours, dans l'unité des données qui vont remplacer celles du téléphone (import, synchro) : une séance en kg posée sur un programme en livres faisait passer 100 kg à 100 lb. */
+export function activeFor(d: any) {
+  const a = S.active, u = (x) => (x?.settings?.unit === 'lb' ? 'lb' : 'kg'); if (!a || u(S) === u(d)) return a || null;
+  const o = { settings: { unit: u(S) }, active: JSON.parse(JSON.stringify(a)) }; convertData(o, u(d)); alignLoads({ steps: d?.steps, active: o.active }, '', true); return o.active;
+}
+/** Les charges qui existent autour de w pour cet exercice (haltères réglés, crans de la machine), ou null si w existe ou si on ne sait pas. */
+export const nearLoad = (name, w) => (catalogOf(name)?.equip === 'd' ? nearDumbbells(w) : nearStep(name, w));
 /** Les paires les plus proches d'une charge d'haltère (lo, hi), ou null si elle existe ou s'il n'y a pas d'inventaire. */
 export function nearDumbbells(w) {
   const d = dbGear();
@@ -1221,9 +1272,11 @@ export function convertData(S, to) {
   // v0.10.108 : la charge d'avant à rattraper (pre) change d'unité avec le reste (sinon +18 kg par séance ou rattrapage figé)
   for (const t of S.templates || []) for (const x of t.exercises || []) { x.inc = inc(x.inc); x.w = plan(x.w, x.inc); if (x.pre != null) x.pre = plan(x.pre, x.inc); }
   for (const k of Object.keys(S.library || {})) { const l = S.library[k]; if (!l || typeof l !== 'object') continue; l.inc = inc(l.inc); l.w = plan(l.w, l.inc); if (l.pre != null) l.pre = plan(l.pre, l.inc); }
+  for (const p of Object.values<any>(S.steps || {})) { if (p?.s) p.s = Math.round(p.s * f * 100) / 100; if (p?.o) p.o = Math.round(p.o * f * 100) / 100; if (p?.l) p.l = p.l.map((v) => Math.round(v * f * 100) / 100); }   // v0.10.238
   for (const s of S.sessions || []) for (const r of s.results || []) { r.w = hist(r.w); for (const l of r.log || []) l.w = hist(l.w); }
-  if (S.active?.items) for (const it of S.active.items) { it.inc = inc(it.inc); it.w = plan(it.w, it.inc); if (it.base != null) it.base = plan(it.base, it.inc); if (it.back != null) it.back = plan(it.back, it.inc); if (it.pre != null) it.pre = plan(it.pre, it.inc); for (const l of it.log || []) l.w = hist(l.w); }
+  if (S.active?.items) for (const it of S.active.items) { it.inc = inc(it.inc); it.w = plan(it.w, it.inc); if (it.w0 != null) it.w0 = plan(it.w0, it.inc); if (it.base != null) it.base = plan(it.base, it.inc); if (it.back != null) it.back = plan(it.back, it.inc); if (it.pre != null) it.pre = plan(it.pre, it.inc); for (const l of it.log || []) l.w = hist(l.w); }
   S.settings.unit = to;
+  alignLoads(S, '', true);   // v0.10.238 : sur les crans des machines, convertis eux aussi
 }
 
 export function targetAt(k) {
@@ -1272,7 +1325,7 @@ export function weightStatus() {
   const k3 = addDays(k, -21), old = avg7(k3) ?? S.weights.filter((w) => w.date >= addDays(k, -35) && w.date <= addDays(k, -14)).sort((a, b) => Math.abs(daysBetween(a.date, k3)) - Math.abs(daysBetween(b.date, k3)))[0]?.kg;
   const drift = both && dir === 0 && old != null && Math.abs(A.kg - A.t) > 1.5 && Math.abs(B.kg - B.t) > 1.5 && (A.kg - old) * Math.sign(A.kg - A.t) >= (S.weights.filter((w) => w.date > addDays(k, -7) && w.date <= k).length >= 3 ? 0.4 : 0.8);   // une pesée isolée bouge plus qu'une moyenne
   const onPace = both && (A.kg - B.kg) * (dir || 1) >= (A.t - B.t) * (dir || 1) * 0.8;
-  return { now, onPace, stale: stale > 14 ? stale : 0, target: t, gap: now != null && t != null ? now - t : null, dir, behind, ahead, drift, start: plan[0], final: plan[plan.length - 1], today: S.weights.find((w) => w.date === k) };
+  return { now, onPace, stale: stale > 14 ? stale : 0, target: t, gap: now != null && t != null ? now - t : null, dir, behind, ahead, drift, start: plan[0] || [...S.weights].sort((a, b) => a.date.localeCompare(b.date))[0], final: plan[plan.length - 1], today: S.weights.find((w) => w.date === k) };
 }
 /** Lecture du poids par rapport au plan : « dans les temps », « 0,8 kg de retard », « stable »… et sa couleur. */
 export function weightTxt(W) {

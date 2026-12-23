@@ -471,7 +471,7 @@ export function openCheckin(k = dk()) {
 export function renderCheckin() {
   const d = UI.cyDraft, C = cycleDay(d.k);
   $('#sheet-title').textContent = d.k === dk() ? tr('Comment je me sens') : fmtDate(d.k, { weekday: 'long', day: 'numeric', month: 'long' });
-  $('#sheet-body').innerHTML = `<p class="small muted" style="margin:2px 0 12px">${tr('Quelques touches suffisent. Ça sert à adapter ta séance du jour et à repérer ce qui revient d\'un cycle à l\'autre. Rien ne quitte ton téléphone.')}</p>
+  $('#sheet-body').innerHTML = `<p class="small muted" style="margin:2px 0 12px">${tr('Quelques touches suffisent. Ça sert à adapter ta séance du jour et à repérer ce qui revient d\'un cycle à l\'autre. Personne d\'autre ne le voit.')}</p>
     <div class="section-label" style="margin-top:4px">${tr('Énergie')}</div>
     <div class="cy-energy" role="group" aria-label="${tr('Énergie')}">${CY_ENERGY.slice(1).map((l, i) => `<button class="${d.en === i + 1 ? 'on' : ''}" data-action="cy-en" data-v="${i + 1}"><b>${i + 1}</b><small>${tr(l)}</small></button>`).join('')}</div>
     ${cycleTracks() ? `<div class="section-label">${tr('Saignements')}</div>

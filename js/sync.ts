@@ -1,5 +1,5 @@
 import { CloudError, cloudFetch, cloudGet, cloudPut, cloudRpc, cloudState, cloudUser } from './cloud.ts';
-import { APP_VERSION, BAK, DATA_V, KEY, S, convertData, defaults, hydrate, isOutdated, keepBefore, save, setS } from './core.ts';
+import { APP_VERSION, BAK, DATA_V, KEY, S, convertData, defaults, hydrate, daysBetween, isOutdated, keepBefore, MEM, save, setS, activeFor } from './core.ts';
 import { logAppError } from './errors.ts';
 import { merge3, same, withIds } from './merge.ts';
 import { PDB, PHOTOS, loadPhotos } from './progress.ts';
@@ -94,6 +94,15 @@ export function backupParts(d = S) {
 /** Accord pour sauvegarder le cycle : true, false, ou null tant qu'on n'a pas demandé. */
 export const healthOk = () => (typeof S.settings.healthCloud === 'boolean' ? S.settings.healthCloud : null);
 /** Faut-il poser la question ? (connecté, suivi du cycle utilisé, jamais répondu) */
+/** v0.10.233 · ce qui n'existe que sur ce téléphone (réglage « garder ici », cycle sans accord, blessure) : à dire avant de le retirer. */
+export function onlyHere() {
+  const out = [];
+  if (S.settings.bodyLocal === true && (S.weights.length || S.measures?.length || Object.keys(S.meals || {}).length)) out.push(tr('tes pesées, mensurations et repas'));
+  if (hasSecret() && healthOk() !== true) out.push(tr('ton suivi du cycle'));
+  if (S.care && (S.care.sick || (S.care.zones || []).length)) out.push(tr('ta blessure ou maladie notée'));
+  if (S.active) out.push(tr('ta séance en cours'));   // v0.10.239 : on peut être ici pendant une séance réduite
+  return out;
+}
 export const healthToAsk = () => !!cloudUser() && hasSecret() && healthOk() === null;
 
 export let backupTimer = 0, backupBusy = null;
@@ -108,7 +117,7 @@ export function backupSoon(ms = 20000) {
 // fonction et pas constante : core.ts (qui définit KEY) importe ce module, KEY n'existe pas encore à son chargement
 export const baseKey = () => KEY + '.base';
 export function readBase(uid) {
-  try { const b = JSON.parse(localStorage.getItem(baseKey()) || 'null'); return b && b.uid === uid && b.data ? b : null; } catch (e) { return null; }
+  try { const b = JSON.parse(localStorage.getItem(baseKey()) || MEM.base || 'null'); return b && b.uid === uid && b.data ? b : null; } catch (e) { return null; }
 }
 export function writeBase(uid, at, data) {
   const json = JSON.stringify({ uid, at, data });
@@ -117,13 +126,17 @@ export function writeBase(uid, at, data) {
   // connexion, puis la copie du jour), qui comptent moins que la base ; on ne renonce à la base qu'en dernier.
   const drop = [[KEY + '.avant', KEY + '.avant.at', KEY + '.avant.why'], [BAK]];
   for (let i = 0; i <= drop.length; i++) {
-    try { localStorage.setItem(baseKey(), json); return true; }
+    try { localStorage.setItem(baseKey(), json); MEM.base = null; return true; }
     catch (e) { if (i < drop.length) for (const k of drop[i]) { try { localStorage.removeItem(k); } catch (e2) { /* rien */ } } }
   }
   try { localStorage.removeItem(baseKey()); } catch (e2) { /* rien */ }
+  MEM.base = json;   // v0.10.233 : au moins jusqu'à la fermeture de l'app
   return false;
 }
-export function clearBase() { try { localStorage.removeItem(baseKey()); } catch (e) { /* rien */ } }
+/** v0.10.233 · ce téléphone n'a plus rien de commun avec le compte (effacé ou remplacé en étant déconnecté) : on oublie le dernier état commun et les
+    photos connues. Sinon, à la reconnexion, tout ce qui manque ici passait pour supprimé, et le compte se vidait sur tous les téléphones. */
+export function forgetSync() { clearBase(); const o = cloudState(); if (o.photoKnown) { delete o.photoKnown; cloudPut(o); } }
+export function clearBase() { MEM.base = null; try { localStorage.removeItem(baseKey()); } catch (e) { /* rien */ } }
 
 /** Ce qui se synchronise : tout, sauf ce qui n'a de sens que sur ce téléphone. */
 export function syncable(d) {
@@ -135,21 +148,52 @@ export function syncable(d) {
 export function sendable(d) {
   const o = { ...d };
   if (o.settings?.healthCloud !== true) delete o.cycle;
-  if (o.settings?.bodyLocal === true) for (const k of BODY_KEYS) delete o[k];   // v0.9.73 : gardés sur le téléphone
+  if (o.settings?.bodyLocal === true) { for (const k of BODY_KEYS) delete o[k]; o.settings = noPlan(o.settings); }   // v0.9.73 : gardés sur le téléphone
   return o;
 }
 /** v0.9.73 · poids, mensurations et repas : en ligne par défaut, ou seulement sur ce téléphone (settings.bodyLocal). */
-export const BODY_KEYS = ['weights', 'measures', 'meals', 'water'];
+/** v0.10.233 : le poids de départ et le poids visé (settings.plan) aussi sont des poids. */
+const noPlan = (s) => { if (!s || s.plan === undefined) return s; const { plan, ...x } = s; return x; };
+export const BODY_KEYS = ['weights', 'measures', 'meals', 'water', 'scans', 'mealSets'];
 /** Le compte n'a encore rien d'important. */
 const thin = (d) => !backupCount(d) && !(d?.weights || []).length && !Object.keys(d?.meals || {}).length;
 
 /** Applique au téléphone le résultat d'une fusion (sans toucher à ce qui reste sur le téléphone). */
 export let onSynced: (() => void) | null = null;
 export function setOnSynced(fn) { onSynced = fn; }
+export function joinPeriods(list) {
+  const out = [];
+  for (const p of [...list].sort((a, b) => String(a?.s).localeCompare(String(b?.s)))) {
+    const last = out[out.length - 1];
+    if (last?.s && p?.s && daysBetween(last.s, p.s) < 3) { const e = [last.e, p.e].filter(Boolean).sort().pop(); out[out.length - 1] = { ...p, ...last, ...(e ? { e } : {}) }; }
+    else out.push(p);
+  }
+  return out.length === list.length ? list : out;
+}
+/** v0.10.233 · programme refait sur un téléphone pendant que l'autre faisait une séance de l'ancien : la fusion gardait les deux (deux rotations, deux
+    « Express »). Un côté qui n'a plus aucune séance de la rotation commune l'a refait : les anciennes partent. Les deux l'ont refait : celui d'ici reste.
+    Une séance ajoutée à la main hors rotation est toujours gardée. */
+export function oneProgram(base, local, remote, merged) {
+  const ids = (d) => new Set((d?.templates || []).map((t) => t.id)), B = (base?.templates || []).filter((t) => t.rotation && !t.cardio), bAll = ids(base);
+  if (!B.length || !Array.isArray(merged?.templates)) return merged;
+  const L = ids(local), R = ids(remote), redone = (s) => !B.some((t) => s.has(t.id)), rL = redone(L), rR = redone(R);
+  if (rL === rR && !rL) return merged;
+  const keep = (t) => (bAll.has(t.id) ? (rL && rR ? L.has(t.id) || R.has(t.id) : (rL ? L : R).has(t.id)) : !(rL && rR) || L.has(t.id) || !(t.rotation || t.emergency));
+  const next = merged.templates.filter(keep);
+  return next.some((t) => t.rotation) ? { ...merged, templates: next } : merged;
+}
+/** Listes de mots (allergies) : ajoutées ou retirées de chaque côté, réunies à trois. */
+export function words3(base, l, r) {
+  if (!Array.isArray(l) && !Array.isArray(r)) return undefined;
+  const B = new Set(base || []), L = new Set(l || []), R = new Set(r || []);
+  return [...new Set([...(l || []), ...(r || [])])].filter((x) => (L.has(x) && R.has(x)) || !B.has(x));
+}
 function applyMerged(m) {
-  const cycle = m.settings?.healthCloud === true ? (m.cycle || { on: false }) : S.cycle;
-  if (m.settings?.bodyLocal === true) m = { ...m, weights: S.weights, measures: S.measures, meals: S.meals, water: S.water };   // v0.9.73 : jamais remplacés par le compte
-  setS(hydrate({ ...m, cycle, active: S.active, owner: S.owner, lastBackup: S.lastBackup, care: S.care, outing: S.outing }));
+  let cycle = m.settings?.healthCloud === true ? (m.cycle || { on: false }) : S.cycle;
+  // v0.10.233 : mêmes règles notées à un jour près sur deux téléphones : une seule. Sur une copie : l'objet peut être celui du compte, comparé ensuite
+  if (m.settings?.healthCloud === true && Array.isArray(cycle?.periods)) cycle = { ...cycle, periods: joinPeriods(cycle.periods) };
+  if (m.settings?.bodyLocal === true) m = { ...m, settings: { ...m.settings, plan: S.settings.plan }, weights: S.weights, measures: S.measures, meals: S.meals, water: S.water, scans: S.scans, mealSets: S.mealSets };   // v0.9.73 : jamais remplacés par le compte
+  setS(hydrate({ ...m, cycle, active: activeFor(m), owner: S.owner, lastBackup: S.lastBackup, care: S.care, outing: S.outing }));
   save();
   onSynced?.();
   save();   // v0.10.218 : l'affichage peut noter un badge ; non enregistré, il passait pour supprimé à l'ouverture suivante
@@ -218,21 +262,38 @@ async function syncOnce() {
     // le compte a changé depuis la dernière fois (autre appareil) : on le relit et on réunit
     const b = await cloudBackup();
     online = syncable(b?.data || {});
+    if (isOutdated()) return false;   // v0.10.233 : une autre fenêtre a enregistré pendant la lecture : la base écrite ici aurait menti sur ce que contient le téléphone
     const seen = b?.updated_at || head.updated_at;
     // sans accord pour le cycle, ni ici ni sur le compte : il reste hors de la fusion (et sur ce téléphone)
-    const consent = local.settings?.healthCloud === true || online.settings?.healthCloud === true;
+    // v0.10.233 : sans base, un refus explicite d'ici ne redevient jamais un accord tout seul
+    const refused = !base && local.settings?.healthCloud === false, consent = !refused && (local.settings?.healthCloud === true || online.settings?.healthCloud === true);
     // v0.10.169 : le réglage lui-même est réuni d'abord (décoché sur un appareil, il ne fait plus effacer les pesées de l'autre)
     // jamais de départ en ligne par défaut : seul un « décoché » explicite ailleurs depuis la base commune l'emporte
     const bodyLocal = local.settings?.bodyLocal === true && !(base && merge3(base.data?.settings?.bodyLocal, true, online.settings?.bodyLocal, 'local') === false);
-    const noCy = (d) => { if (!d || (consent && !bodyLocal)) return d; const c = { ...d }; if (!consent) delete c.cycle; if (bodyLocal) for (const k of BODY_KEYS) delete c[k]; return c; };
+    const noCy = (d) => { if (!d || (consent && !bodyLocal)) return d; const c = { ...d }; if (!consent) delete c.cycle; if (bodyLocal) { for (const k of BODY_KEYS) delete c[k]; c.settings = noPlan(c.settings); } return c; };
     // v0.9.70 : les trois versions dans la même unité avant de les réunir (sinon des kg et des lb se mélangent)
     const uOf = (d) => (d?.settings?.unit === 'lb' ? 'lb' : 'kg');
     const unit = merge3(base ? uOf(base.data) : undefined, uOf(local), uOf(online), base ? 'local' : 'remote');
     const inUnit = (d) => { if (!d || uOf(d) === unit) return d; const c = JSON.parse(JSON.stringify(d)); convertData(c, unit); return c; };
     // v0.10.119 : les éléments sans id reçoivent le même id (tiré de leur contenu) dans les trois versions
-    merged = merge3(withIds(noCy(inUnit(base?.data))), withIds(noCy(inUnit(local))), withIds(noCy(inUnit(online))), base ? 'local' : 'remote');
+    const b3 = withIds(noCy(inUnit(base?.data))), l3 = withIds(noCy(inUnit(local))), r3 = withIds(noCy(inUnit(online)));
+    merged = oneProgram(b3, l3, r3, merge3(b3, l3, r3, base ? 'local' : 'remote'));
+    // seulement si les mots changent : l'ordre seul (décoché puis recoché) faisait se renvoyer la liste sans fin entre deux téléphones
+    const avoid = words3(b3?.settings?.avoid, l3.settings?.avoid, r3.settings?.avoid), set = (l) => [...(l || [])].sort();
+    if (avoid && merged.settings && !same(set(avoid), set(merged.settings.avoid))) merged.settings = { ...merged.settings, avoid };
+    // « garder ici » vient d'être décoché : un téléphone sans courbe de poids (il n'en a jamais reçu) n'efface pas celle de l'autre ; la plus récente l'emporte
+    const planOf = (d) => (d?.settings?.plan?.length ? d.settings.plan : null), was = base?.data?.settings?.bodyLocal === true;
+    if (!bodyLocal && merged.settings && (was || online.settings?.bodyLocal === true)) {
+      const a = planOf(l3), b = planOf(r3), w = a && b ? (was ? (String(b[0].date) >= String(a[0].date) ? b : a) : null) : a || b;
+      if (w) merged.settings = { ...merged.settings, plan: w };
+    }
+    // coché ici : il le reste (sans base, le « décoché » du compte gagnait, et des listes vides partaient effacer les pesées de tout le monde)
+    if (bodyLocal && merged.settings) merged.settings = { ...merged.settings, bodyLocal: true };
+    // le compte a été vidé de ces listes par le réglage : leur absence n'est pas une suppression
+    if (!bodyLocal && online.settings?.bodyLocal === true) for (const k of BODY_KEYS) if (online[k] === undefined && local[k] !== undefined) merged[k] = local[k];
+    if (refused && merged.settings) merged.settings = { ...merged.settings, healthCloud: false };
     if (!consent && local.cycle !== undefined) merged.cycle = local.cycle;
-    if (bodyLocal) for (const k of BODY_KEYS) if (local[k] !== undefined) merged[k] = local[k];
+    if (bodyLocal) { for (const k of BODY_KEYS) if (local[k] !== undefined) merged[k] = local[k]; if (local.settings?.plan !== undefined) merged.settings = { ...merged.settings, plan: local.settings.plan }; }
     if (!same(merged, local)) {
       if (DATA_V !== v0) { backupSoon(1500); return false; }   // modifié pendant l'échange : on recommence dans un instant
       applyMerged(merged);
@@ -256,6 +317,7 @@ async function syncOnce() {
     const r = await putBackup({ p_data: out, p_vault: vault, p_app: APP_VERSION }, head ? head.updated_at : null);
     at = typeof r === 'string' ? r : new Date().toISOString();
   }
+  if (isOutdated()) return false;
   writeBase(uid, at, out);
   const n = cloudState(); n.backupAt = at || new Date().toISOString(); n.syncAt = new Date().toISOString(); n.backupErr = ''; cloudPut(n);
   return true;
@@ -267,6 +329,9 @@ export const cloudBackup = async () => (await cloudGet('backups', 'select=data,v
 export const phoneIsEmpty = () => !S.sessions.length && !S.weights.length && !Object.keys(S.meals || {}).length;
 /** v0.10.106 · données privées qui ne comptent pas dans phoneIsEmpty : cycle, grossesse, mensurations. */
 export const phoneHasPrivate = () => !!(S.cycle?.on || S.cycle?.periods?.length || S.measures?.length);
+/** v0.10.233 · le reste de ce qu'on peut avoir noté sans séance, ni pesée, ni repas : sport, recettes, objectifs, défis solo, fiches… */
+export const phoneHasMore = () => phoneHasPrivate() || Object.values(S.activities || {}).some((l: any) => l?.length > 0)
+  || ['mob', 'water', 'food', 'recipes', 'shop', 'goals', 'skills', 'customEx', 'exMemo', 'scans', 'mealSets'].some((k) => { const v = (S as any)[k]; return v && typeof v === 'object' && (Array.isArray(v) ? v.length : Object.keys(v).length) > 0; });
 export const backupCount = (d) => (Array.isArray(d?.sessions) ? d.sessions.length : 0);
 
 /** Remplace les données du téléphone par la sauvegarde en ligne. Une copie de l'état d'avant reste à part. */
@@ -277,7 +342,7 @@ export async function restoreBackup(b, code = cloudState().rc) {
   if (!cycle && b.vault) {
     if (code) { try { cycle = (await vaultOpen(b.vault, code)).cycle || null; } catch (e) { locked = true; } } else locked = true;
   }
-  const keepAct = S.active;
+  const keepAct = activeFor(b.data);
   const health = b.data?.cycle ? true : S.settings.healthCloud;   // la sauvegarde contient le cycle : l'accord avait été donné
   // v0.10.106 : sauvegarde sans cycle lisible → le cycle suivi sur ce téléphone reste (il ne part jamais sans accord) ;
   // seulement si ce téléphone n'appartient pas à un autre compte
@@ -359,6 +424,8 @@ export function photoSync() {
     if (o.photoDel?.length) { await photoRemove(o.photoDel); const n = cloudState(); n.photoDel = []; cloudPut(n); }
     const remote = await photoList();
     // plus aucune photo ici alors qu'il y en avait (téléphone vidé, app réinstallée) : téléphone neuf, on reprend tout
+    // v0.10.233 : la liste s'oublie tout de suite : téléchargement coupé en route, la suite passait pour supprimée et partait du compte
+    if (!PHOTOS.length) { const n = cloudState(); if (n.photoKnown) { delete n.photoKnown; cloudPut(n); } }
     const known = PHOTOS.length ? photoKnown(uid) : new Set<any>();
     const here = new Set<any>(PHOTOS.map((p) => p.id)), there = new Set<any>(remote.map((p) => p.id));
     let changed = 0;
@@ -405,12 +472,12 @@ export async function syncAfterSignIn() {
   // v0.9.89 : le contrôle « autre compte » passe avant tout appel réseau (une lecture en échec ne doit jamais laisser
   // les données d'un autre compte partir dans celui-ci)
   // v0.10.106 : aussi quand l'autre compte n'a noté que son cycle ou ses mensurations (sinon elles partaient dans ce compte-ci)
-  const other = !!(S.owner && id && S.owner !== id && (!phoneIsEmpty() || phoneHasPrivate()));
+  const other = !!(S.owner && id && S.owner !== id && (!phoneIsEmpty() || phoneHasMore() || PHOTOS.length > 0));
   const b = await cloudBackup();
   if (other) return { other: true, backup: b };   // données d'un autre compte : on ne mélange pas
-  if (id && S.owner !== id) { S.owner = id; save(); }
+  if (id && S.owner !== id) { forgetSync(); S.owner = id; save(); }
   if (!b) { await backupNow(); return 'saved'; }
-  if (phoneIsEmpty()) { const r = await restoreBackup(b); return r.locked ? 'restored-locked' : 'restored'; }
+  if (phoneIsEmpty() && !phoneHasMore()) { const r = await restoreBackup(b); return r.locked ? 'restored-locked' : 'restored'; }
   // ce téléphone et le compte ont chacun des données : on les réunit (une copie de ce téléphone reste à part)
   keepBefore('sync');   // copie de sécurité (v0.10.105 : marquée « synchro », elle ne se propose pas comme annulation d'import)
   await backupNow();

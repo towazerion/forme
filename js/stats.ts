@@ -3,7 +3,7 @@ import { LOC, getLang, nf, pl, tr } from './i18n.ts';
 import { WHO_MIN } from './consts.ts';
 import { bestHeartWeek } from './cardio.ts';
 import { cloudCache } from './cloud.ts';
-import { timed, $, MUSCLES, S, U, UI, actsOf, addDays, catalogOf, daysBetween, dk, esc, fmtDate, foodStatus, fromKey, fromKg, groupOf, kcalGoalOf, kcalOf, mealsOf, muscleBadge, muscleColor, protOf, round1, toKg, weekStart, z2 } from './core.ts';
+import { timed, $, MUSCLES, S, U, UI, actsOf, addDays, catalogOf, daysBetween, dk, esc, fmtDate, foodStatus, fromKey, fromKg, groupOf, kcalGoalOf, kcalOf, mealsOf, muscleBadge, muscleColor, protOf, round1, toKg, weekStart, z2, round2 } from './core.ts';
 import { MEASURES } from './progress.ts';
 import { repsOf, shortGroup, streak } from './session.ts';
 import { social } from './social.ts';
@@ -17,9 +17,9 @@ export const counted = (r) => r.outcome && r.outcome !== 'skip';
 /** Séries réellement faites dans une séance. */
 export const sessionSets = (s) => s.results.filter(counted).reduce((n, r) => n + (r.sets || 0), 0);
 /** Tonnage : séries × reps × charge, en kg. */
-export const sessionVolume = (s) => Math.round(toKg(s.results.filter((r) => counted(r) && !timed(r.name)).reduce((n, r) => n + (r.log?.length ? r.log.reduce((m, l) => m + Math.max(0, l.w || 0) * (l.l != null ? l.l + l.r : l.reps), 0) : r.w > 0 ? r.sets * repsOf(r) * r.w : 0), 0)));   // toujours en kg (défis, badges, amis)   // séries notées une à une (mode avancé) : le vrai tonnage
+export const sessionVolume = (s) => round2(toKg(s.results.filter((r) => counted(r) && !timed(r.name)).reduce((n, r) => n + (r.log?.length ? r.log.reduce((m, l) => m + Math.max(0, l.w || 0) * (l.l != null ? l.l + l.r : l.reps), 0) : r.w > 0 ? r.sets * repsOf(r) * r.w : 0), 0)));   // toujours en kg (défis, badges, amis)   // séries notées une à une (mode avancé) : le vrai tonnage
 export const sessionRecords = (s) => s.results.filter((r) => r.record).length;
-export const fmtTons = (kgs) => (U() === 'lb' ? `${nf(Math.round(fromKg(kgs)))} lb` : kgs >= 1000 ? `${nf(round1(kgs / 1000))} t` : `${kgs} kg`);
+export const fmtTons = (kgs) => (U() === 'lb' ? `${nf(Math.round(fromKg(kgs)))} lb` : kgs >= 1000 ? `${nf(round1(kgs / 1000))} t` : `${Math.round(kgs)} kg`);
 
 /* ---------- Séries par muscle sur 7 jours glissants ----------
    Repères courants en musculation : ~10 à 20 séries par semaine pour un gros muscle,
@@ -82,7 +82,7 @@ export function plannedSets() {
 /** Exercices du programme (rotation) qui travaillent ce muscle. */
 export const muscleExercises = (g) => S.templates.filter((t) => t.rotation && !t.cardio).flatMap((t) => t.exercises.filter((x) => groupOf(x.name) && shortGroup(groupOf(x.name)) === g).map((x) => ({ t, x })));
 export function openMuscle(g) {
-  const n = muscleSets(addDays(dk(), -6))[g] || 0, P = plannedSets()[g] || 0, [lo, hi] = muscleRange(g), cur = S.settings.musclePrio?.[g] || 'norm';
+  const n = muscleWeekly(7)[g] || 0, P = plannedSets()[g] || 0, [lo, hi] = muscleRange(g), cur = S.settings.musclePrio?.[g] || 'norm';
   const exs = muscleExercises(g);
   const adv = P < lo ? 'add' : P > hi ? 'cut' : null;
   UI.mvOpen = g;
@@ -101,9 +101,12 @@ export function openMuscle(g) {
     <button class="plain block" data-action="sheet-close" style="margin-top:8px">${tr('Fermer')}</button>`;
   showSheet();
 }
+/** v0.10.234 · les 7 jours s'arrêtent hier tant que la séance du jour n'est pas faite : sinon la fenêtre n'a que 2 séances sur 3 et l'app reprochait
+    « un peu juste » chaque matin d'entraînement à quelqu'un qui suit son programme. */
+const weekEnd = (today) => (S.sessions.some((s) => s.date === today && !s.cardio && s.results?.length) ? today : addDays(today, -1));
 /** v0.10.42 · séries par semaine en moyenne sur span jours (7, 28 ou 84), comptées depuis la première séance si elle est plus récente. */
 export function muscleWeekly(span = 7, today = dk()) {
-  if (span <= 7) return muscleSets(addDays(today, -6), today);
+  if (span <= 7) { const e = weekEnd(today); return muscleSets(addDays(e, -6), e); }
   const from = addDays(today, -(span - 1)), first = S.sessions.reduce((m, s) => (!m || s.date < m ? s.date : m), '');
   const days = Math.max(7, Math.min(span, first ? daysBetween(first, today) + 1 : span));
   const out = {}, raw = {};
@@ -235,10 +238,10 @@ export function monthCard(seg = '') {
     <div class="row between recap-head"><h2>${tr('Bilan')}</h2>${seg}</div>
     <p class="small muted recap-sub">${tr('{m}, comparé au même moment en {p}', { m: name[0].toUpperCase() + name.slice(1), p: fromKey(prevStart).toLocaleDateString(LOC(), { month: 'long' }) })}</p>
     <div class="stats">
-      <div class="stat"><b>${a.n}</b><span>${tr('séances')} ${delta(a.n, b.n)}</span></div>
+      <div class="stat"><b>${a.n}</b><span>${tr(pl(a.n) ? 'séances' : 'séance')} ${delta(a.n, b.n)}</span></div>
       <div class="stat"><b>${a.min >= 60 ? `${Math.floor(a.min / 60)}<small>h</small>${z2(a.min % 60)}` : `${a.min}<small>min</small>`}</b><span>${tr('d\'entraînement')} ${delta(a.min, b.min)}</span></div>
       <div class="stat good"><b>${fmtTons(a.vol).replace(/ (t|kg|lb)$/, '<small>$1</small>')}</b><span>${tr('soulevés')} ${delta(a.vol, b.vol)}</span></div>
-      <div class="stat ${a.rec ? 'good' : ''}"><b>${a.rec}</b><span>${tr('records')}</span></div>
+      <div class="stat ${a.rec ? 'good' : ''}"><b>${a.rec}</b><span>${tr(pl(a.rec) ? 'records' : 'record')}</span></div>
     </div>
     ${total ? `<p class="small muted center" style="margin-top:12px">${tr(total > 1 ? 'Depuis le début : {n} séances · {v} soulevés' : 'Depuis le début : {n} séance · {v} soulevés', { n: total, v: fmtTons(allVol) })}</p>` : ''}
     ${a.n ? `<button class="plain block with-ic" data-action="month-card" style="margin-top:6px">${ic('share')}${tr('Partager le bilan du mois')}</button>` : ''}
@@ -269,10 +272,10 @@ export const BADGES = [
   { id: 'km42', ic: 'steps', name: 'Marathon', desc: '42 km de cardio au total', v: () => cardioKm('0000-01-01'), goal: 42 },   // v0.10.213
   { id: 'mob10', ic: 'waves', name: 'Souple', desc: '10 routines de mobilité', v: () => Object.values<any>(S.mob || {}).reduce((t, l) => t + (Array.isArray(l) ? l.length : 0), 0), goal: 10 },
   { id: 'goal1', ic: 'target', name: 'Parole tenue', desc: 'Atteins un objectif de charge', v: () => (Array.isArray(S.goals) ? S.goals : []).filter((g) => g?.done).length, goal: 1 },
-  { id: 'early', ic: 'sun', name: 'Lève-tôt', desc: 'Une séance finie avant 9 h', v: () => (S.sessions.some((s) => s.end && new Date(s.end).getHours() < 9) ? 1 : 0), goal: 1 },
+  { id: 'early', ic: 'sun', name: 'Lève-tôt', desc: 'Une séance finie avant 9 h', v: () => (S.sessions.some((s) => { const h = s.end ? new Date(s.end).getHours() : 12; return h >= 4 && h < 9; }) ? 1 : 0), goal: 1 },
   { id: 'inv3', ic: 'users', name: 'Recruteur', desc: '3 personnes inscrites avec ton lien d\'invitation', v: () => +(cloudCache()?.invited || 0), goal: 3 },
   { id: 'duel1', ic: 'swords', name: 'Duelliste', desc: 'Gagne un duel de la semaine', v: () => social().challenges.filter((c) => c.t === 'p' && c.done).length, goal: 1 },
-  { id: 'night', ic: 'moon', name: 'Oiseau de nuit', desc: 'Une séance finie après 21 h', v: () => (S.sessions.some((s) => s.end && new Date(s.end).getHours() >= 21) ? 1 : 0), goal: 1 },
+  { id: 'night', ic: 'moon', name: 'Oiseau de nuit', desc: 'Une séance finie après 21 h', v: () => (S.sessions.some((s) => { const h = s.end ? new Date(s.end).getHours() : 12; return h >= 21 || h < 4; }) ? 1 : 0), goal: 1 },
 ];
 /* v0.9.70 : un badge gagné le reste (séance supprimée, objectif changé, ami parti...) : on garde la liste dans settings.badgesWon */
 /** Kilomètres de cardio depuis un jour : séances et sorties libres. */

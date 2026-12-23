@@ -1,3 +1,4 @@
+import { busySess } from './pace.ts';
 import { LOC, tr } from './i18n.ts';
 import { cdRaw, paceTxt, say, sayDur } from './cardio.ts';
 import { afterActivity } from './circuits.ts';
@@ -25,6 +26,7 @@ export function outMet(act: string, sec: number, km = 0) {
 const O = () => (S.outing?.run ? S.outing : null);
 let tick: any = 0, endAt = 0;
 export function openOuting() {
+  if (busySess()) return;
   $('#sheet-title').textContent = tr('Sortie libre');
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 10px">${tr('Tu pars, l\'app compte. Rien à préparer.')}</p>
     ${OUT_ACTS.map(([k, l]) => `<button class="food-row mob-row" data-action="out-go" data-k="${k}"><span class="learn-ic">${ic(SPORT[k].icon)}</span><span class="grow"><b>${tr(l)}</b>${k === 'bike' ? `<br><span class="small muted">${tr('électrique : la dépense affichée sera trop haute')}</span>` : ''}</span>${ic('play')}</button>`).join('')}

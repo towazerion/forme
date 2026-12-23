@@ -1,6 +1,6 @@
 import { LOC, pl, tr } from './i18n.ts';
 import { loadImg, openCard } from './cardsLazy.ts';
-import { $, S, U, UI, addDays, dec, dk, esc, fold, fromKey, fromKg, kg, round1, weekStart, summarySession } from './core.ts';
+import { $, S, U, UI, addDays, dec, dk, esc, fold, fromKey, fromKg, kg, round1, weekStart, summarySession, catalogOf } from './core.ts';
 import { LV_NAMES, levelForFriends } from './level.ts';
 import { emblemSrc } from './rank.ts';
 import { bestE1rm, bestWeight } from './session.ts';
@@ -92,7 +92,7 @@ export async function profileImage() {
   const vol = all.reduce((t, s) => t + sessionVolume(s), 0), recs = all.reduce((t, s) => t + sessionRecords(s), 0);
   // v0.10.120 : charges (tonnage, meilleures charges) seulement avec « Montrer les charges », comme sur la carte de séance
   const kgOn = S.settings.shareKg === true, nEx = new Set<any>(all.flatMap((s) => s.results.filter((r) => r.outcome !== 'skip').map((r) => r.name))).size;
-  tiles([[`${all.length}`, '', tr('séances')], kgOn ? [...tonsParts(vol), tr('soulevés')] : [`${nEx}`, '', tr('exercices')], [`${recs}`, '', tr('records')], [`${weekStreak()}`, tr('sem.'), tr('d\'affilée')]], 430, 180);
+  tiles([[`${all.length}`, '', tr(pl(all.length) ? 'séances' : 'séance')], kgOn ? [...tonsParts(vol), tr('soulevés')] : [`${nEx}`, '', tr(pl(nEx) ? 'exercices' : 'exercice')], [`${recs}`, '', tr(pl(recs) ? 'records' : 'record')], [`${weekStreak()}`, tr('sem.'), tr('d\'affilée')]], 430, 180);
 
   // régularité : 16 semaines, une colonne par semaine
   const weeks = 16, cell = 44, gap = 10, x0 = 80 + (W - 160 - (weeks * cell + (weeks - 1) * gap)) / 2, y0 = 700;
@@ -133,6 +133,7 @@ export function monthFacts(day = dk()) {
   // l'exercice qui a le plus progressé dans le mois (force max estimée)
   let gain = null;
   for (const n of new Set<any>(ss.flatMap((s) => s.results.map((r) => r.name)))) {
+    if (catalogOf(n)?.bw) continue;   // v0.10.234 : lesté, la formule ne voit que le lest (« +297 % de force » pour 2,5 puis 10 kg)
     const before = bestE1rm(n, S.sessions.filter((s) => s.date < ms)), now = bestE1rm(n, ss);
     if (before && now && now > before) { const p = Math.round(((now - before) / before) * 100); if (p > 0 && (!gain || p > gain.p)) gain = { n, p }; }
   }
@@ -152,6 +153,7 @@ export function yearFacts(y = +dk().slice(0, 4)) {
   // plus gros progrès de force : meilleure force estimée de l'année, comparée à l'année d'avant (ou, à défaut, à sa première séance de l'année)
   let gain = null;
   for (const n of Object.keys(cnt)) {
+    if (catalogOf(n)?.bw) continue;
     const mine = ss.filter((s) => s.results.some((r) => r.name === n));
     const before = bestE1rm(n, S.sessions.filter((s) => s.date < ys)) || (mine.length > 2 ? bestE1rm(n, mine.slice(0, 1)) : null), now = bestE1rm(n, ss);
     if (before && now && now > before) { const p = Math.round(((now - before) / before) * 100); if (p > 0 && p < 400 && (!gain || p > gain.p)) gain = { n, p }; }

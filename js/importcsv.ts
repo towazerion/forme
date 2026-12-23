@@ -4,6 +4,7 @@
    Les séances sont AJOUTÉES (jamais d'écrasement) ; chacune garde une étiquette « src » : réimporter le même fichier n'ajoute rien.
    Les noms d'exercices reconnus prennent le nom du catalogue Forme (records et graphiques continus) ; les autres gardent leur nom.
    Échauffements et lignes de cardio (distance ou durée sans répétitions) sont ignorés ; v0.10.133 : planche/gainage en durée gardés (secondes). */
+import { redoRecords } from './histedit.ts';
 import { catalogOf, norm, $, CATALOG, S, U, dk, fold, fromKg, keepBefore, save } from './core.ts';
 import { cloudUser } from './cloud.ts';
 import { DICT_EN, LOC, enLoaded, nf, pl, tr } from './i18n.ts';
@@ -297,6 +298,7 @@ export function addSessions(list) {
   if (!list.length) return 0;
   renameOld();
   S.sessions = [...S.sessions, ...list].sort((a, b) => String(a.date).localeCompare(String(b.date)) || (a.end || 0) - (b.end || 0));
+  redoRecords(new Set(list.flatMap((s) => (s.results || []).map((r) => norm(r.name)))), list.map((s) => String(s.date)).sort()[0]);   // v0.10.234 : trophées recalculés avec l'historique ajouté
   save();
   return list.length;
 }

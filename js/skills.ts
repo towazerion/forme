@@ -1,3 +1,4 @@
+import { inSess } from './pace.ts';
 import { pl, tr } from './i18n.ts';
 import { careLoad, careZones, sickOn } from './care.ts';
 import { fmtSec } from './cardio.ts';
@@ -196,6 +197,7 @@ function openTest(r: SkillRun) {
 }
 function testDone(r: SkillRun, v: number) {
   if (!v && /assis-debout/.test(moveOf(r))) { closeSheet(); return toast(tr('Aide-toi des mains pour commencer, et refais le test quand tu te lèves sans elles.')); }
+  r = runOf(r.id) || r;   // v0.10.233 : une synchro pendant le test a pu recréer le défi
   const K = skillOf(r.id), before = moveOf(r), o = skillTest(r, v);
   UI.skV = null; save(); render(); buzz(20);
   if (o.won) { closeSheet(); return celebrate({ color: '#ffb300', confetti: ['#ffd60a', '#ff9f0a', '#2f6bff', '#ffffff'], art: `<div class="cel-flame ch-won">${ic('target')}</div>`, eyebrow: tr('Défi réussi'), title: aimTxtOf(K, r.aim), sub: esc(tr(K.name)) }); }
@@ -207,11 +209,12 @@ function startSkill(r: SkillRun) {
   const K = skillOf(r.id); closeSheet();
   openFlow({ title: tr(K.name), blocks: skillBlocks(r), done: ({ full, sec }) => {
     if (!full) return;
+    r = runOf(r.id) || r;
     const before = streak(), min = Math.max(1, Math.round(sec / 60)), kcal = metKcalNet(K.flex ? 2.3 : 3.5, weightStatus().now || S.settings.plan?.[0]?.kg || 70, min), k = dk();
     r.n = (r.n || 0) + 1; r.last = k; UI.skFeel = r.id;
     S.activities = S.activities || {};
     S.activities[k] = [...actsOf(k), { id: uid(), sport: 'cardio', name: K.name, min, int: 'easy', kcal, at: Date.now(), own: true, circ: `sk-${K.id}` }];
-    save(); if (!S.active) render();
+    save(); if (!inSess()) render();
     afterActivity(before.n);
     return tr(r.n >= RETEST ? 'La prochaine fois : nouveau test' : 'Séance {a} sur {b} avant le prochain test', { a: r.n, b: RETEST });
   }, after: () => { if (UI.skFeel !== r.id || K.flex) return; openFeel(r); } });

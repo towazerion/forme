@@ -1,3 +1,4 @@
+import { inSess } from './pace.ts';
 import { pl, tr } from './i18n.ts';
 import { careZones } from './care.ts';
 import { fmtSec } from './cardio.ts';
@@ -5,7 +6,7 @@ import { $, S, addDays, capacityOf, dk, esc, groupOf, save, uid } from './core.t
 import { moveSvg } from './demo.ts';
 import { flowSay, flowSec, openFlow } from './flow.ts';
 import type { FlowBlock } from './flow.ts';
-import { postInfo, pregInfo } from './mama.ts';
+import { pregInfo, postRest, postEarly } from './mama.ts';
 import { MOVES, ROUTINES } from './mobdata.ts';
 import type { Routine } from './mobdata.ts';
 import { profileOf } from './plan.ts';
@@ -35,7 +36,7 @@ const POST_OFF = ['inchworm', 'scappush', 'lungerot', 'sphinx', 'deepsq'];
 /** La routine adaptée à la personne : { mv: [[id, secondes]], off: nombre retiré }. */
 export function routineMoves(r: Routine, k = dk()) {
   // terme inconnu : on prend les précautions du 2e trimestre
-  const G = pregInfo(k), sa = G ? (G as any).sa ?? 14 : null, P: any = postInfo(k), rest = !!P?.birth && P.stage === 'rest', zones = careZones(k).map((z) => z.z);
+  const G = pregInfo(k), sa = G ? (G as any).sa ?? 14 : null, rest = postRest(k), zones = careZones(k).map((z) => z.z);
   // grossesse : rien sur le dos à partir de 13 SA, à plat ventre à partir de 14 SA, ni torsion ou ventre comprimé
   const bad = (id: string) => { const f = MOVES[id].f || ''; return (sa != null && (f.includes('T') || (sa >= 13 && f.includes('B')) || (sa >= 14 && f.includes('P')))) || (rest && POST_OFF.includes(id)) || zones.some((z) => ZONE_OFF[z]?.includes(id)); };
   const mv = r.mv.filter(([id]) => !bad(id)).map(([id, s]) => [id, s || MOVES[id].sec] as [string, number]);
@@ -82,7 +83,7 @@ export function openMobility() {
 }
 export function openRoutine(id: string) {
   const r = ROUTINES.find((x) => x.id === id); if (!r) return;
-  const { mv, off } = routineMoves(r), P = postInfo(), rest = P && (P as any).birth && (P as any).stage === 'rest';
+  const { mv, off } = routineMoves(r), rest = postRest();
   $('#sheet-title').textContent = tr(r.name);
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 10px">${tr(r.sub)} · ${routineMin(r)} min</p>
     ${off ? `<div class="hint with-ic">${ic('heart')}<span>${tr(pl(off) ? '{n} mouvements retirés pour s\'adapter à toi (grossesse, reprise ou zone ménagée).' : '{n} mouvement retiré pour s\'adapter à toi (grossesse, reprise ou zone ménagée).', { n: off })}</span></div>` : ''}
@@ -100,7 +101,7 @@ export function startRoutine(id: string) {
     if (!full) return;
     const min = Math.max(1, Math.round(sec / 60)), k = dk();
     S.mob = S.mob || {}; (S.mob[k] ||= []).push({ id: uid(), r: r.id, min });
-    save(); if (!S.active) render();
+    save(); if (!inSess()) render();
     return `${tr(r.name)} · ${min} min`;
   } });
 }
@@ -115,7 +116,7 @@ export const PRESETS: [string, string, { w: number; r: number; n: number; m?: st
 ];
 export function timerBlocks({ w, r, n, m }: { w: number; r: number; n: number; m?: string }): FlowBlock[] {
   // grossesse, après la naissance, moins de 16 ans ou articulations à ménager : pas « à fond »
-  const easy = !!pregInfo() || !!(postInfo() as any)?.birth && (postInfo() as any).stage !== 'done' || capacityOf(profileOf()).gentle;
+  const easy = !!pregInfo() || postEarly() || capacityOf(profileOf()).gentle;
   const out: FlowBlock[] = [{ l: tr('Prépare-toi'), s: 10, k: 'rest', say: tr('Prépare-toi') }];
   for (let i = 1; i <= n; i++) {
     const l = m === 'emom' ? tr('Minute {n}', { n: i }) : m === 'amrap' ? tr('Le plus de tours possible') : n > 1 ? tr('Effort {n}', { n: i }) : tr('Effort');

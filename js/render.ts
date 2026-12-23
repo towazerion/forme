@@ -1,3 +1,4 @@
+import { inSess, syncMini } from './pace.ts';
 import { newsNew } from './news.ts';
 import { AFTER, TAB_ORDER, TITLES, VIEWS } from './consts.ts';
 import { avatar } from './amis.ts';
@@ -97,7 +98,7 @@ export function chart(id, o) {
    (save() incrémente DATA_V) ou si le jour a changé. */
 export const PAGES = {}, SCROLL = {};
 export let LAST = { key: null, v: -1, day: '' };
-export const pageKey = () => (!S.active && !UI.summary && !UI.rank ? UI.tab + (UI.editTpl ? `:${UI.editTpl}` : '') : null);
+export const pageKey = () => (!inSess() && !UI.summary && !UI.rank ? UI.tab + (UI.editTpl ? `:${UI.editTpl}` : '') : null);
 export const pageValid = (k) => { const c = k && PAGES[k]; return !!c && c.v === DATA_V && c.day === dk() && c.nodes.length > 0; };
 
 /** v0.9.89 · redessiner sans rien casser : pas de séance, de feuille ouverte ni de champ en cours de saisie.
@@ -105,8 +106,8 @@ export const pageValid = (k) => { const c = k && PAGES[k]; return !!c && c.v ===
 let pendingRender = false;
 export function canRerender() {
   const sheet = $('#sheet') && !$('#sheet').hidden, typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '') || !!(document.activeElement as HTMLElement)?.isContentEditable;
-  if (typing && !sheet && !S.active) pendingRender = true;
-  return !S.active && !UI.summary && !sheet && !typing;
+  if (typing && !sheet && !inSess()) pendingRender = true;
+  return !inSess() && !UI.summary && !sheet && !typing;
 }
 if (typeof document.addEventListener === 'function') document.addEventListener('focusout', () => setTimeout(() => { if (pendingRender && canRerender()) { pendingRender = false; render(); } }, 50));
 /** anim : 'fwd' | 'back' (glissement latéral), 'up' (entrée en séance), 'zoom' ; null = simple mise à jour */
@@ -120,6 +121,7 @@ function syncStatic() {
   set('[data-action="timer-add"][data-sec="-15"]', 'aria-label', 'Retirer 15 secondes');
   set('[data-action="timer-add"][data-sec="15"]', 'aria-label', 'Ajouter 15 secondes');
   set('#timerbar [data-action="timer-stop"]', '', 'Passer');
+  set('#timerbar .tb-main', 'title', 'Voir le repos en grand');
   set('#tabs', 'aria-label', 'Navigation principale');
 }
 /** Avatar en haut à droite : ouvre le Profil (v0.9.31). Caché en séance, sur le rang et sur le Profil lui-même. */
@@ -127,7 +129,7 @@ function syncMe() {
   let b = $('#me-btn');
   if (!b) { $('#topbar').insertAdjacentHTML('beforeend', '<button id="me-btn" class="me-btn" data-action="goto" data-tab="settings" hidden></button>'); b = $('#me-btn'); }
   b.setAttribute('aria-label', tr('Mon profil et mes réglages'));   // v0.10.45 : dans la langue choisie
-  const off = !!S.active || !!UI.summary || !!UI.rank || UI.tab === 'settings';
+  const off = inSess() || !!UI.summary || !!UI.rank || UI.tab === 'settings';
   b.hidden = off; b.classList.toggle('has-news', newsNew());   // v0.10.214 : pastille des nouveautés
   $('#topbar').classList.toggle('has-me', !off);
   const l = esc(((S.settings.name || '').trim()[0] || '?').toUpperCase()), k = `${l}|${S.settings.av || ''}|${(S.settings.avPhoto || '').length}`;
@@ -155,7 +157,7 @@ export function safeView(fn: () => string): string {
   try { return fn(); }
   catch (e) {
     console.error(e); logAppError(e);
-    const home = !S.active && !UI.summary && !UI.rank && UI.tab !== 'home';
+    const home = !inSess() && !UI.summary && !UI.rank && UI.tab !== 'home';
     return `<div class="card view-err" role="alert"><h2>${tr('Cet écran n\'a pas pu s\'afficher')}</h2>
       <p class="muted">${tr('Tes données ne sont pas touchées. Par précaution, exporte une sauvegarde, puis réessaie.')}</p>
       <button class="tinted block" data-action="export">${ic('share')}${tr('Exporter')}</button>
@@ -176,15 +178,15 @@ export function render(scrollTop = false, anim = null) {
   let gone = null;
   if (leaving && LAST.key) { gone = [...v.childNodes]; gone.forEach((n) => n.remove()); }
   if (leaving && LAST.key && gone && gone.length) PAGES[LAST.key] = { nodes: gone, v: LAST.v, day: LAST.day };
-  const inSession = !!S.active || !!UI.summary;
+  const sess = inSess(), inSession = sess || !!UI.summary;
   document.body.classList.toggle('in-session', inSession);
-  document.body.dataset.screen = S.active ? 'session' : UI.summary ? 'summary' : UI.rank ? 'rank' : UI.tab;
+  document.body.dataset.screen = sess ? 'session' : UI.summary ? 'summary' : UI.rank ? 'rank' : UI.tab;
   $('#topbar').dataset.screen = document.body.dataset.screen;   // la barre sous le titre garde la couleur de SON écran
   // chaque page a ses couleurs dès sa construction (boutons, barres, calendrier) : rien ne change de couleur sous les yeux
   repaintColors();
-  $('#topbar').hidden = !!S.active;   // v0.10.232 : la séance a son propre en-tête, sur une ligne
+  $('#topbar').hidden = sess;   // v0.10.232 : la séance a son propre en-tête, sur une ligne
   let reused = false;
-  if (S.active) {
+  if (sess) {
     $('#subtitle').textContent = tr('Séance en cours');
     $('#title').textContent = tr(S.active.name);
     v.innerHTML = safeView(sessionView);
@@ -220,6 +222,7 @@ export function render(scrollTop = false, anim = null) {
   }
   if (!inSession && !UI.rank && !reused) AFTER[UI.tab]?.();
   renderTabs();
+  syncMini();   // v0.10.239 : barre « séance en cours »
   document.querySelectorAll<HTMLInputElement>('[data-since]').forEach((el) => { el.textContent = fmtDur((Date.now() - +el.dataset.since) / 1000); });
   if (!reused) countUp();
   ambient();
@@ -228,7 +231,7 @@ export function render(scrollTop = false, anim = null) {
   if (leaving && key && SCROLL[key] != null) window.scrollTo(0, SCROLL[key]);
   else if (scrollTop) window.scrollTo(0, 0);
   // v0.10.1 · en séance, une série validée : le focus va au bouton de la série suivante (ou au même exercice)
-  if (sig) restoreFocus(sig, S.active ? '[data-action="set-done"], [data-action="outcome"]' : null);
+  if (sig) restoreFocus(sig, sess ? '[data-action="set-done"], [data-action="outcome"]' : null);
 }
 
 /** Les chiffres qui changent défilent de l'ancienne valeur à la nouvelle (data-from). */
@@ -295,7 +298,7 @@ export function pageColors(el, cols) {
     (vers la gauche : onglet suivant, vers la droite : onglet précédent). */
 export const SW = { x0: 0, y0: 0, t0: 0, ok: false };
 export function swipeAllowed(target) {
-  if (S.active || UI.summary || UI.rank || UI.editTpl || !S.onboarded) return false;
+  if (inSess() || UI.summary || UI.rank || UI.editTpl || !S.onboarded) return false;
   if (!$('#sheet')?.hidden || document.getElementById('celebrate') || document.getElementById('onboard')) return false;
   if (target.closest?.('input, select, textarea, canvas, .rank-spin, .glass-obj, .tabs, [data-noswipe], .sheet')) return false;
   return !inHScroll(target);
