@@ -5343,7 +5343,7 @@ test('synchro (v0.10.169) : rien d\'un autre compte envoyé, copies figées, acc
     [/photoSync\(\) \{\n  if \(!cloudUser\(\)\) return Promise\.resolve\(0\);\n  if \(S\.owner && S\.owner !== cloudUser\(\)\.id\)/.test(sy), 'photos d\'un autre compte'],
     [/const bodyLocal = local\.settings\?\.bodyLocal === true && !\(base && merge3\(/.test(sy), 'réglage poids/repas réuni'],
     [/healthCloud: S\.settings\.healthCloud, bodyLocal: S\.settings\.bodyLocal \};/.test(mn) && /const saved = keepBefore\(cloudUser\(\) \? 'import-compte' : 'import'\);/.test(mn), 'import : accords et copie'],
-    [/KEY \+ '\.corrupt'\]\), KEY \+ '\.base'\]/.test(co), 'base libérée']]) if (!cond) throw new Error(what);
+    [/KEY \+ '\.corrupt'\]\), BAK, KEY \+ '\.base'\]/.test(co), 'base libérée']]) if (!cond) throw new Error(what);
   const keep = T.S.owner;
   try { T.S.owner = 'autre-compte'; expect(T.foreignData(), true); expect(T.cloudPushSummary(), false); } finally { T.S.owner = keep; }
   // la règle du réglage, telle qu'écrite : décoché ailleurs depuis la base → plus gardé ici ; sans base ou sans avis ailleurs → reste gardé
@@ -7251,6 +7251,36 @@ test('icônes (v0.10.248) : chaque icône nommée dans le code existe', () => {
   const bad = new Set(); for (const f of fs.readdirSync(path.join(root, 'js'))) { const s = fs.readFileSync(path.join(root, 'js', f), 'utf8'); for (const m of s.matchAll(/\bic\('([a-zA-Z0-9]+)'/g)) if (T.ic(m[1]).includes('undefined')) bad.add(`${m[1]} (${f})`); }
   for (const [i] of T.SPOTS) if (T.ic(i).includes('undefined')) bad.add(`${i} (loupe)`); for (const x of T.NEWS) if (T.ic(x.ic).includes('undefined')) bad.add(`${x.ic} (nouveautés)`); for (const [, i] of T.OTHERS) if (T.ic(i).includes('undefined')) bad.add(`${i} (autre séance)`);
   expect([...bad], []);
+});
+
+test('mémoire pleine (v0.10.249) : la copie de secours part d\'abord, la base de synchro reste si ça suffit', () => {
+  const KEY = 'forme.v3', set = localStorage.setItem, keep = Object.fromEntries([KEY, KEY + '.bak', KEY + '.base', KEY + '.avant'].map((k) => [k, localStorage.getItem(k)]));
+  const has = (k) => localStorage.getItem(KEY + k) != null, size = () => ['', '.bak', '.base', '.avant'].reduce((n, k) => n + (localStorage.getItem(KEY + k) || '').length, 0);
+  const run = (cap) => { for (const k of ['.bak', '.base']) set.call(localStorage, KEY + k, 'x'.repeat(4000)); localStorage.setItem = function (k, v) { const was = (localStorage.getItem(k) || '').length; if (k.startsWith(KEY) && size() - was + String(v).length > cap) throw new Error('QuotaExceededError'); return set.call(localStorage, k, v); }; T.S.notesTest = 'y'.repeat(3000); T.save(); T.saveFlush?.(); localStorage.setItem = set; return [has('.bak'), has('.base'), (localStorage.getItem(KEY) || '').includes('yyyy')]; };
+  try { const n = JSON.stringify(T.S).length + 3100; expect(run(n + 4500), [false, true, true], 'la base reste'); expect(run(n + 100), [false, false, true], 'encore trop : la base part aussi'); }
+  finally { localStorage.setItem = set; delete T.S.notesTest; for (const [k, v] of Object.entries(keep)) v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); T.save(); }
+});
+
+test('charge d\'après un voisin (v0.10.249) : jamais dangereuse, pour toutes les paires du catalogue et cinq profils', () => {
+  const keep = T.S.cycle; T.S.active = null; T.S.cycle = { on: false }; T.S.library = {}; T.S.templates = []; T.S.care = {}; const ALL = Object.values(T.CATALOG).flat().map((c) => c[0]), W0 = T.S.weights, bad = [];
+  try {
+    for (const [p, kg, mul] of [[{ level: 'new', sex: 'f', age: 26, height: 165 }, 58, 2.5], [{ level: 'new', sex: 'm', age: 15, height: 170 }, 60, 2.5], [{ level: 'new', sex: 'm', age: 72, height: 172 }, 75, 2.5], [{ level: 'mid', sex: 'm', age: 30, height: 180 }, 80, 2.5], [{ level: 'adv', sex: 'm', age: 32, height: 185 }, 90, 12]]) {
+      T.S.settings.profile = prof({ equip: 'gym', ...p }); T.S.weights = [{ date: today, kg }]; T.S.sessions = []; const own = Object.fromEntries(ALL.map((n) => [n, T.suggestWeight(n)])), max = p.level === 'new' ? 1.5 : 2.2;
+      for (const b of ALL.filter((n, i) => own[n] > 0 && i % 3 === 0)) { T.S.sessions = [{ id: 's', date: day(2), results: [{ name: b, w: Math.round(own[b] * mul), reps: 12, sets: 3, outcome: 'done' }] }]; for (const a of ALL) if (a !== b && own[a] > 0) { const v = T.suggestWeight(a); if (v > own[a] * max * 1.03 + 5) bad.push(`${a} ${own[a]} → ${v} (${b})`); } }
+    }
+    expect(bad.slice(0, 5), []);
+    T.S.settings.profile = prof({ equip: 'gym', level: 'new', sex: 'f', age: 26, height: 165 }); T.S.weights = [{ date: today, kg: 58 }]; T.S.sessions = [{ id: 's', date: day(2), results: [{ name: 'Presse à cuisses', w: 100, reps: 10, sets: 3, outcome: 'done' }, { name: 'Oiseau machine', w: 38, reps: 12, sets: 3, outcome: 'done' }] }];
+    expect(T.suggestWeight('Squat à la Smith machine') <= 35, true, 'une presse à 100 kg ne fait pas un squat à 82'); expect(T.neighborLift('Face pull'), null); expect(T.barOf('Barre au front haltères'), 'none'); expect(T.suggestWeight('Barre au front haltères') < 10, true);
+    // le dernier essai compte, raté compris ; décharge : allégé aussi
+    T.S.settings.profile = prof({ equip: 'gym', level: 'mid', sex: 'm', age: 30, height: 180 }); T.S.weights = [{ date: today, kg: 80 }]; const B = 'Développé couché barre', I = 'Développé incliné barre', R = (n, w, o, reps, actual = null) => ({ id: `r${n}`, date: day(n), results: [{ name: B, w, reps, actual, sets: 3, outcome: o }] });
+    T.S.sessions = [R(9, 100, 'done', 8)]; const hi = T.suggestWeight(I); T.S.sessions = [R(9, 100, 'done', 8), R(5, 80, 'fail', 8, 3), R(2, 80, 'fail', 8, 3)]; const lo = T.suggestWeight(I); expect(lo < hi, true, `${lo} < ${hi}`);
+    T.S.sessions = [R(9, 60, 'done', 8)]; const n0 = T.suggestWeight(I); T.S.active = { recov: true, items: [] }; expect(T.suggestWeight(I) <= n0, true); T.S.active = null;
+  } finally { T.S.cycle = keep; T.S.sessions = []; T.S.weights = W0; T.S.active = null; }
+});
+test('loupe et repas (v0.10.249) : phrases courantes, pluriels, exercices perso, repas corrigé en petite portion', () => {
+  const has = (q, t) => T.findAll(q).some((g) => g.hits.some((h) => h.t === t)); T.S.customEx = { 'mon curl': { name: 'Mon curl à moi', g: 'Biceps' } };
+  for (const [q, t] of [['développé couché à la barre', 'Développé couché barre'], ['mal au dos', 'Ménager une zone'], ['changer de langue', 'Langue, thème et unités'], ['supprimer mon compte', 'Sauvegarde, export et import'], ['l\'eau', 'Eau'], ['squats', 'Squat barre'], ['notifications', 'Rappels'], ['curl à moi', 'Mon curl à moi']]) expect(has(q, t), true, q);
+  expect(/Souvent cherché/.test(T.findHTML('d')), true); T.S.customEx = {};
 });
 
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même

@@ -1,4 +1,5 @@
-import { $, CATALOG, UI, esc, fold } from './core.ts';
+import { slotNow } from './home.ts';
+import { $, CATALOG, UI, esc, fold, S } from './core.ts';
 import { getLang, tr } from './i18n.ts';
 import { FICHES, RECIPES, contentOk, loadContent } from './content.ts';
 import { CIRCUITS } from './circuits.ts';
@@ -50,23 +51,32 @@ export const SPOTS: Go[] = [
   ['users', 'Amis, clubs et défis', 'Amis', 'goto', { tab: 'friends' }, 'social ajouter ami partager fil club duel friends share'],
   ['info', 'Quoi de neuf', 'Profil', 'news-open', {}, 'nouveaute version news'],
 ];
-const words = (q: string) => fold(q).split(/[^a-z0-9]+/).filter(Boolean);
+const LINK = /^(?:a|au|aux|la|le|les|l|de|du|des|d|un|une|mon|ma|mes|en|et|ou|sur|pour|the|my|to|an|of|for|in|on|with|and)$/;
+const words = (q: string) => { const W = fold(q).split(/[^a-z0-9]+/).filter(Boolean), K = W.filter((w) => !LINK.test(w)); return K.length ? K : W; };
 /** Note d'un texte pour ces mots : tous doivent y être (début d'un mot, ou milieu à partir de 4 lettres). 0 : non. */
 export function hitScore(W: string[], title: string, more = '') {
   const t = fold(title), m = fold(more), at = (s: string, w: string) => (s.startsWith(w) ? 3 : new RegExp(`[^a-z0-9]${w}`).test(s) ? 2 : w.length > 3 && s.includes(w) ? 1 : 0);
-  let n = 0; for (const w of W) { const a = at(t, w) * 3 || at(` ${m}`, w); if (!a) return 0; n += a; }
+  const both = (w: string) => at(t, w) * 3 || at(` ${m}`, w);
+  let n = 0; for (const w of W) { const a = both(w) || (w.length > 3 && w.endsWith('s') ? both(w.slice(0, -1)) : 0); if (!a) return 0; n += a; }
   return n;
 }
 export interface Hit { ic: string; t: string; s: string; a: string; d: Record<string, string>; n: number }
 export function findAll(q: string): { l: string; hits: Hit[] }[] {
-  const W = words(q); if (!W.length || (W.length === 1 && W[0].length < 2)) return [];
+  const W = words(q).slice(0, 8); if (!W.length || (W.length === 1 && W[0].length < 2)) return [];
+  const G = findW(W); if (G.length || W.length < 2) return G;
+  // « mal au dos », « changer de langue » : un mot de trop ne doit pas tout faire rater
+  const sum = (x) => x.reduce((n, g) => n + g.hits.reduce((m, h) => m + h.n, 0), 0);
+  return W.map((_, i) => findW(W.filter((_, j) => j !== i && (W.length > 2 || W[1 - i].length > 2)))).sort((a, b) => sum(b) - sum(a))[0] || [];
+}
+function findW(W: string[]): { l: string; hits: Hit[] }[] {
+  if (!W.length) return [];
   const top = (L: Hit[], max: number) => L.filter((h) => h.n).sort((a, b) => b.n - a.n || a.t.length - b.t.length).slice(0, max);
   const both = (x: string) => (getLang() === 'en' ? x : '');   // en anglais, le nom français reste trouvable
-  const ex: Hit[] = Object.entries<any[]>(CATALOG as any).flatMap(([g, L]) => L.map((c) => ({ ic: 'dumbbell', t: tr(c[0]), s: tr(g), a: 'ex-sheet', d: { name: c[0] }, n: hitScore(W, tr(c[0]), `${tr(g)} ${both(c[0])}`) })));
+  const ex: Hit[] = Object.entries<any[]>(CATALOG as any).flatMap(([g, L]) => L.map((c) => ({ ic: 'dumbbell', t: tr(c[0]), s: tr(g), a: 'ex-sheet', d: { name: c[0] }, n: hitScore(W, tr(c[0]), `${tr(g)} ${both(c[0])}`) }))).concat(Object.values<any>(S.customEx || {}).filter((x) => x?.name).map((x) => ({ ic: 'dumbbell', t: x.name, s: tr('Mes exercices'), a: 'ex-sheet', d: { name: x.name }, n: hitScore(W, x.name, tr(x.g || '')) })));
   const out = [
     { l: 'Dans l\'app', hits: top(SPOTS.map(([i, t, s, a, d, k]) => ({ ic: i, t: tr(t), s: tr(s), a, d, n: hitScore(W, tr(t), `${tr(s)} ${k} ${both(t)}`) })), 6) },
     { l: 'Exercices', hits: top(ex, 8) },
-    { l: 'Recettes', hits: top(RECIPES.map((r: any) => ({ ic: 'food', t: tr(r.name), s: tr('recette'), a: 'rc-view', d: { id: r.id }, n: hitScore(W, tr(r.name), both(r.name)) })), 5) },
+    { l: 'Recettes', hits: top(RECIPES.map((r: any) => ({ ic: 'food', t: tr(r.name), s: tr('recette'), a: 'rc-view', d: { id: r.id }, n: hitScore(W, tr(r.name), `recette recipe ${both(r.name)}`) })), 5) },
     { l: 'Routines et circuits', hits: top([...CIRCUITS.map((c) => ({ ic: 'zap', t: tr(c.name), s: tr(c.sub), a: 'ci-open', d: { id: c.id }, n: hitScore(W, tr(c.name), `${tr(c.sub)} circuit`) })), ...ROUTINES.map((r: any) => ({ ic: 'waves', t: tr(r.name), s: tr(r.sub), a: 'mob-open', d: { id: r.id }, n: hitScore(W, tr(r.name), `${tr(r.sub)} mobilite etirement stretch`) })), ...SKILLS.map((k) => ({ ic: 'target', t: tr(k.name), s: tr(k.sub), a: 'sk-open', d: { id: k.id }, n: hitScore(W, tr(k.name), `${tr(k.sub)} defi challenge`) }))], 5) },
     { l: 'Comprendre', hits: top([...FICHES.map((f) => ({ ic: f.ic, t: tr(f.t), s: tr(f.s), a: 'learn', d: { id: f.id }, n: hitScore(W, tr(f.t), tr(f.s)) })), ...FAQ.map(([x, r], i) => ({ ic: 'info', t: tr(x), s: tr('Questions fréquentes'), a: 'find-faq', d: { i: String(i) }, n: hitScore(W, tr(x), W.every((w) => w.length > 3) ? tr(r) : '') }))], 6) },
   ];
@@ -75,11 +85,12 @@ export function findAll(q: string): { l: string; hits: Hit[] }[] {
 const row = (h: Hit) => `<button class="food-row mob-row" data-action="${h.a}" ${Object.entries(h.d).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')}><span class="learn-ic">${ic(h.ic)}</span><span class="grow"><b>${esc(h.t.replace(/ \((?:secondes|seconds)[^)]*\)/, ''))}</b><br><span class="small muted">${esc(h.s)}</span></span>${ic('chevR', 'chev')}</button>`;
 const TRY = ['Mes jours de séance', 'Mes disques, ma barre et mes haltères', 'Langue, thème et unités', 'Sauvegarde, export et import', 'Maladie ou blessure', 'Tous les exercices'];
 export function findHTML(q = UI.findQ || '') {
-  if (!words(q).length) return `<div class="section-label" style="margin:16px 0 6px">${tr('Souvent cherché')}</div>${TRY.map((t) => SPOTS.find((p) => p[1] === t)!).map(([i, t, s, a, d]) => row({ ic: i, t: tr(t), s: tr(s), a, d, n: 1 })).join('')}`;
+  if (fold(q).replace(/[^a-z0-9]/g, '').length < 2) return `<div class="section-label" style="margin:16px 0 6px">${tr('Souvent cherché')}</div>${TRY.map((t) => SPOTS.find((p) => p[1] === t)!).map(([i, t, s, a, d]) => row({ ic: i, t: tr(t), s: tr(s), a, d, n: 1 })).join('')}`;
   const G = findAll(q);
   return G.length ? G.map((g) => `<div class="section-label" style="margin:16px 0 6px">${tr(g.l)}</div>${g.hits.map(row).join('')}`).join('') : `<p class="empty">${tr('Rien trouvé. Essaie un autre mot, plus court.')}</p>`;
 }
 export function openFind() {
+  if (UI.tab !== 'food') UI.foodDay = null; UI.mealSlot = slotNow();   // un repas ajouté d'ici va à aujourd'hui, au moment présent
   UI.findQ = ''; $('#sheet-title').textContent = tr('Chercher');
   $('#sheet-body').innerHTML = `<input id="find-q" type="search" enterkeyhint="search" autocomplete="off" maxlength="60" placeholder="${tr('Un exercice, un réglage, une recette…')}" aria-label="${tr('Chercher dans Forme')}"><div id="find-list" aria-live="polite">${findHTML()}</div>
     <button class="plain block" data-action="sheet-close" style="margin-top:10px">${tr('Fermer')}</button>`;

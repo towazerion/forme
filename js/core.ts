@@ -25,7 +25,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.248';
+export const APP_VERSION = '0.10.249';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -1067,7 +1067,12 @@ function writeNow() {
     try { localStorage.setItem(KEY, json); }
     // v0.10.169 : la base de synchro aussi (copie entière ; sans elle, la synchro suivante réunit au lieu d'écraser)
     // v0.10.184 : la donnée abîmée n'est pas effacée tant qu'elle n'a pas été récupérée (LOAD_FAILED : c'est peut-être la seule copie des derniers jours)
-    catch (e) { MEM.base = localStorage.getItem(KEY + '.base') || MEM.base; for (const k of [BAK, KEY + '.avant', ...(LOAD_FAILED ? [] : [KEY + '.corrupt']), KEY + '.base']) localStorage.removeItem(k); localStorage.setItem(KEY, json); }   // place libérée, un essai de plus
+    // v0.10.249 : une copie à la fois, la base de synchro en dernier (après 2 ou 3 ans de repas, retirer la copie de secours suffit ; avant, tout partait d'un coup)
+    catch (e) {
+      const extra = [KEY + '.avant', ...(LOAD_FAILED ? [] : [KEY + '.corrupt']), BAK, KEY + '.base'].filter((k) => localStorage.getItem(k) != null); let done = false;
+      for (const k of extra) { if (k === KEY + '.base') MEM.base = localStorage.getItem(k) || MEM.base; localStorage.removeItem(k); try { localStorage.setItem(KEY, json); done = true; break; } catch (e2) { /* encore pleine : la suivante */ } }
+      if (!done) throw e;
+    }
     if (prev) {
       try { localStorage.setItem(BAK, prev); }
       catch (e) { localStorage.removeItem(BAK); }
@@ -1143,7 +1148,7 @@ export function barOf(name) {
   if (set) return set;
   const n = fold(name);
   if (/\bez\b/.test(n)) return 'ez';
-  if (/\bbarre\b/.test(n)) return 'bar';
+  if (/\bbarre\b/.test(n) && !['d', 'c'].includes(catalogOf(name)?.equip)) return 'bar';   // v0.10.249 : « Barre au front haltères » n'a pas de barre
   if (/landmine/.test(n)) return 'machine';   // v0.10.211 : un bout de barre au sol, pas 20 kg à soulever
   if (/presse a cuisses|hack squat|t-bar|mollets a la presse|smith/.test(n)) return 'machine';
   if (catalogOf(name)?.equip === 'b') return 'bar';   // v0.9.43 : exercice à la barre du catalogue, même sans « barre » dans le nom

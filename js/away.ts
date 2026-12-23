@@ -6,8 +6,8 @@ import { $, CATALOG, JOINT, S, SWAP_RESET, UI, autoPick, capacityOf, catalogOf, 
 import { pl, tr } from './i18n.ts';
 import { careAdjust } from './care.ts';
 import { mamaAdjust } from './mama.ts';
-import { cueOf, profileOf, suggestWeight } from './plan.ts';
-import { startSession } from './session.ts';
+import { cueOf, profileOf } from './plan.ts';
+import { startSession, sugFor } from './session.ts';
 import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
 
 export type Place = { place?: string; equip?: string; bands?: boolean; bench?: boolean; kb?: boolean; pbar?: boolean };
@@ -50,7 +50,7 @@ export function openAway() {
 }
 function paint() {
   const { tpl, at } = UI.away!, t = tplById(tpl), L = lifts(), A = awayAdjust(t.exercises, at), items = careAdjust(mamaAdjust(A.items).items).items, gone = A.changes.filter((c) => !c.to);
-  const line = (x) => { const w = x.bw ? null : x.w ?? suggestWeight(x.name); return `<div><span>${esc(tr(x.name))}${x.orig ? `<small>${tr('à la place de {x}', { x: esc(tr(x.orig)) })}</small>` : ''}</span><b>${x.sets} × ${x.reps}${timed(x.name) ? ' s' : ''}${w ? ` · ${kg(w)} ${U()}` : ''}</b></div>`; };
+  const line = (x) => { const w = x.bw ? null : x.w ?? sugFor(x); return `<div><span>${esc(tr(x.name))}${x.orig ? `<small>${tr('à la place de {x}', { x: esc(tr(x.orig)) })}</small>` : ''}</span><b>${x.sets} × ${x.reps}${timed(x.name) ? ' s' : ''}${w ? ` · ${kg(w)} ${U()}` : ''}</b></div>`; };
   const y = $('#sheet-body').scrollTop;
   $('#sheet-title').textContent = tr('La même séance, ailleurs');
   $('#sheet-body').innerHTML = `${L.length > 1 ? `<div class="chips away-t">${L.map((x) => `<button class="chip ${x.id === tpl ? 'on' : ''}" aria-pressed="${x.id === tpl}" data-action="away-tpl" data-id="${esc(x.id)}">${esc(tr(x.name))}</button>`).join('')}</div>` : ''}

@@ -47,7 +47,7 @@ export function dayPlan(today = dk()): DayPlan | null {
     return musclesReady(k) || (here && left === 7 - daysBetween(ws, k));
   };
   const after = () => { for (let i = 1; i <= 9; i++) if (go(addDays(today, i))) return addDays(today, i); return null; };
-  if (doneToday) return { k: 'done', next: sick ? null : after() };
+  if (doneToday) return { k: 'done', next: sick || pauseOn(today) ? null : after() };
   if (sick) return { k: 'rest', why: 'sick', next: null };
   if (pauseOn(today) && !sickOn()) return { k: 'rest', why: 'pause', next: null };   // v0.10.246 : en vacances, l'accueil ne réclame rien
   if (!left) return { k: 'rest', why: 'week', next: after() };

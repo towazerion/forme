@@ -64,7 +64,7 @@ export interface UiState {
   mamaBreast?: any;
   findQ?: string;
   mamaCsec?: any; mamaTerm?: any; sickAgo?: number;
-  cmFix?: { id: string; day: string } | null;
+  cmFix?: { id: string; day: string; q?: number } | null;
   mealSlot?: any;
   ob?: any;
   obOpen?: any;

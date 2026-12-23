@@ -187,7 +187,7 @@ export function openMealSheet() {
 }
 
 /** Repas perso : un nom et des calories suffisent. Le nom reprend ce qu'on vient de chercher. */
-export function openCustomMeal(name = '', code = '', v: any = {}, fix: { id: string; day: string } | null = null) {
+export function openCustomMeal(name = '', code = '', v: any = {}, fix: { id: string; day: string; q?: number } | null = null) {
   stopScan(); UI.cmFix = fix; UI.cmCode = code; UI.cmSure = ''; if (!code && !v.k) UI.cmPer = 'one';
   UI.customDay = UI.tray?.day || fday();   // v0.10.162 : le jour affiché à l'ouverture, comme la portion et l'activité (validé après minuit)
   $('#sheet-title').textContent = tr(fix ? 'Corriger le repas' : code ? 'Recopier l\'étiquette' : 'Repas perso');

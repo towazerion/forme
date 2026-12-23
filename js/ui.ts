@@ -184,13 +184,13 @@ setInterval(() => {
 let toastTimer = 0;
 /** Petit message en haut de l'écran. Avec undo : un bouton « Annuler » (5 s) pour rattraper un appui par erreur. */
 export const hideToast = () => { $('#toast')?.classList.remove('show', 'has-undo'); };
-export function toast(msg, undo?: () => void) {
+export function toast(msg, undo?: () => void, label = '') {
   const t = $('#toast');
   t.textContent = msg;
   t.classList.toggle('has-undo', !!undo);
   if (undo) {
     const b = document.createElement('button');
-    b.type = 'button'; b.className = 'toast-undo'; b.textContent = tr('Annuler');
+    b.type = 'button'; b.className = 'toast-undo'; b.textContent = label || tr('Annuler');
     // v0.10.122 : une seule fois, et plus jamais après la disparition du message (sinon un ancien « Annuler », encore
     // atteignable au clavier ou au lecteur d'écran, remettait une vieille liste par-dessus les ajouts suivants)
     b.onclick = () => { b.onclick = null; b.remove(); clearTimeout(toastTimer); t.classList.remove('show', 'has-undo'); undo(); };

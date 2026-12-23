@@ -1762,6 +1762,8 @@ export default {
   'Ton coach de salle, gratuit': 'Your gym coach, free',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  // charge ailleurs (v0.10.249)
+  'Aussi dans {x} ?': 'Also in {x}?',
   // malade depuis (v0.10.248)
   'Il y a 2 j': '2 days ago',
   // cru (v0.10.248)

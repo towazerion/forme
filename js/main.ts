@@ -1157,10 +1157,10 @@ export const ACTIONS = {
   },  'meal-custom': () => {
     const x = readCustom(); if (!x) return;   // v0.10.237 : par portion ou pour 100 g, macros facultatives (js/foodlog.ts)
     if (UI.cmFix) {
-      const { id, day } = UI.cmFix, L = mealsOf(day), i = L.findIndex((y) => y.id === id), o = L[i]; UI.cmFix = null; closeSheet(); if (!o) return;
-      const q = o.q || 1, rd = (v) => Math.round(v * q), next: any = { ...o, name: x.n, bk: Math.round(x.k), bp: x.p, kcal: rd(x.k), p: rd(x.p) };
+      const { id, day, q: q0 } = UI.cmFix, L = mealsOf(day), i = L.findIndex((y) => y.id === id), o = L[i]; UI.cmFix = null; closeSheet(); if (!o) return;
+      const q = (q0 || o.q || 1) * (x.q || 1), rd = (v) => Math.round(v * q), next: any = { ...o, name: x.n, q, bk: Math.round(x.k), bp: x.p, kcal: rd(x.k), p: rd(x.p) };
       for (const k of ['bc', 'bf', 'c', 'f', 'pu']) delete next[k];
-      if (x.c != null) Object.assign(next, { bc: x.c, bf: x.f || 0, c: rd(x.c), f: rd(x.f || 0) }); if (x.pu) next.pu = 1; if (x.g) next.g = x.g;
+      if (x.c != null) Object.assign(next, { bc: x.c, bf: x.f || 0, c: rd(x.c), f: rd(x.f || 0) }); if (x.pu) next.pu = 1; if (x.g) { next.g = x.g; next.u ||= 'g'; next.m = x.q ? 'g' : next.m || 'q'; } else { delete next.g; delete next.u; delete next.m; }
       S.meals[day] = L.map((y) => (y.id === id ? next : y)); save(); buzz(10); render();
       toast(tr('Repas corrigé : {k} kcal', { k: nf(next.kcal) }), () => { S.meals[day] = mealsOf(day).map((y) => (y.id === id ? o : y)); save(); render(); }); return;
     }
@@ -1416,7 +1416,7 @@ export function boot() {
     if (t.dataset.xid) {
       const x = S.templates.flatMap((tp) => tp.exercises).find((e) => e.id === t.dataset.xid);
       if (!x) return;   // v0.10.161 : exercice retiré entre-temps (synchro)
-      const f = t.dataset.xf;
+      const f = t.dataset.xf, w0 = x.w;
       if (['sets', 'reps', 'rest', 'min', 'max'].includes(f)) {
         x[f] = Math.min({ sets: 20, rest: 900 }[f] ?? 100, Math.max(f === 'rest' ? 0 : 1, parseInt(t.value, 10) || 0));   // v0.10.117 : plafonds (20 séries, 15 min de repos, 100 reps)
         if (f === 'min' && x.max < x.min) x.max = x.min;
@@ -1439,6 +1439,11 @@ export function boot() {
         if (inp && x[k] != null && num(inp.value) !== x[k]) inp.value = String(x[k]);
       }
       if (head) { head.querySelector<HTMLInputElement>('b').textContent = tr(x.name); head.querySelector<HTMLInputElement>('.small').textContent = xSummary(x); }
+      // v0.10.249 · charge réglée ici : la même ailleurs, si elle y était égale (Haut corrigé, Push restait à l'ancienne)
+      if (f === 'w' && x.w !== w0 && x.w != null) {
+        const L = S.templates.flatMap((tp) => (tp.exercises || []).filter((y) => y !== x && norm(y.name) === norm(x.name) && y.w === w0 && y.min === x.min && y.max === x.max).map((y) => ({ y, n: tr(tp.name) })));
+        if (L.length) { save(); const v = x.w; toast(tr('Aussi dans {x} ?', { x: [...new Set(L.map((z) => z.n))].join(', ') }), () => { for (const { y } of L) y.w = v; save(); render(); }, tr('Oui')); return; }
+      }
       return save();
     }
     if (t.dataset.tid) {

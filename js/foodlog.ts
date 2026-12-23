@@ -140,7 +140,7 @@ export const ACTIONS_FOODLOG: Record<string, (el: any) => any> = {
   'cm-per': (el) => { const v = { k: val('#meal-k'), p: val('#meal-p'), c: val('#meal-c'), f: val('#meal-f'), g: val('#meal-g') }, n = val('#meal-n'); UI.cmPer = el.dataset.v; buzz(6); $('#sheet-body').innerHTML = customHTML(n, UI.cmCode || '', v); },
   'scan-fix': () => { const P = UI.portion; if (!P?.code) return; const g = scanOf(P.code)?.g || P.g || 0, k100 = (x) => (x == null ? '' : g ? round1((x * 100) / g) : x); UI.cmPer = g ? '100' : 'one'; openCustomMeal(P.name, P.code, { k: g ? Math.round((P.kcal * 100) / g) : P.kcal, p: P.pu ? '' : k100(P.p), c: k100(P.c), f: k100(P.f), g: g || '' }); },
   // v0.10.246 : 62 kcal tapées au lieu de 620 : on corrige sans supprimer (valeurs d'UNE portion ; la quantité ne change pas)
-  'meal-fix': () => { const P = UI.portion; if (!P?.id) return; UI.cmPer = 'one'; openCustomMeal(P.name, '', { k: P.kcal, p: P.pu ? '' : P.p, c: P.c ?? '', f: P.f ?? '', g: P.g || '' }, { id: P.id, day: P.day || fday() }); },
+  'meal-fix': () => { const P = UI.portion; if (!P?.id) return; UI.cmPer = 'one'; openCustomMeal(P.name, '', { k: P.kcal, p: P.pu ? '' : P.p, c: P.c ?? '', f: P.f ?? '', g: P.g || '' }, { id: P.id, day: P.day || fday(), q: P.q }); },
   'scan-new': (el) => { UI.cmPer = '100'; openCustomMeal('', el.dataset.code); },
   'set-keep': (el) => {
     const slot = el.dataset.s, ms = mealsOf(UI.slotDay || fday()).filter((m) => m.slot === slot); if (ms.length < 2) return;

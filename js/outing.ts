@@ -108,7 +108,7 @@ export function endOuting() {
   save();
   return { rec, sec, before };
 }
-let lastRec: { id: string; k: string } | null = null;
+let lastRec: { id: string; k: string; sec: number } | null = null;
 export const ACTIONS_OUT: Record<string, (el: any) => any> = {
   'out-open': () => openOuting(),
   'out-go': (el) => { closeSheet(); startOuting(el.dataset.k); },
@@ -124,13 +124,13 @@ export const ACTIONS_OUT: Record<string, (el: any) => any> = {
     const el = $('#flow');
     if (!r || !el) { hideOuting(); render(); return; }
     const { rec, sec } = r, pace = rec.km ? paceTxt(rec.sport, sec, rec.km) : '';
-    el.className = 'flow end'; endAt = Date.now(); lastRec = { id: rec.id, k: Object.keys(S.activities || {}).find((d) => actsOf(d).some((x) => x.id === rec.id)) || dk() };
+    el.className = 'flow end'; endAt = Date.now(); lastRec = { id: rec.id, sec, k: Object.keys(S.activities || {}).find((d) => actsOf(d).some((x) => x.id === rec.id)) || dk() };
     el.innerHTML = `<div class="flow-body"><div class="flow-fin">${lumi('cheer', 110, 'bob')}<h2>${tr('C\'est fait !')}</h2><p class="sub">${[fmtDur(sec), rec.km ? distT(rec.km) : '', pace, `${rec.kcal} kcal`].filter(Boolean).map(esc).join(' · ')}</p>${!rec.km ? `<label class="field cd-km"><span>${tr('Distance (facultatif)')}</span><input id="out-km" type="number" inputmode="decimal" step="0.1" min="0" max="300" placeholder="${DU()}"></label>` : ''}</div></div><div class="flow-ctrl one"><button class="primary big block" data-action="out-close">${tr('Terminer')}</button></div>`;
     buzz([60, 60, 160]); beep(880, 0.12); setTimeout(() => beep(1175, 0.25), 130);
     render(); afterActivity(r.before.n);
   },
   'out-close': () => {
     if (Date.now() - endAt <= 500) return;
-    const v = distK(num(($('#out-km') as HTMLInputElement | null)?.value)); if (v > 0 && v < 500 && lastRec) { const a = actsOf(lastRec.k).find((x) => x.id === lastRec.id); if (a) { a.km = Math.round(v * 100) / 100; save(); render(); } }
+    const v = distK(num(($('#out-km') as HTMLInputElement | null)?.value)); if (v > 0 && v < 500 && lastRec) { const a = actsOf(lastRec.k).find((x) => x.id === lastRec.id); if (a) { a.km = Math.round(v * 100) / 100; a.kcal = metKcalNet(outMet(a.sport, lastRec.sec, a.km), weightStatus().now || S.settings.plan?.[0]?.kg || 70, a.min); save(); render(); } }
     hideOuting(); },   // double appui sur « Terminer » : l'écran de fin reste
 };
