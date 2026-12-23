@@ -1,3 +1,4 @@
+import { eats } from './home.ts';
 import { gearNow } from './away.ts';
 import { getLang, nf, pl, tr } from './i18n.ts';
 import { LIB } from './library.ts';
@@ -272,14 +273,17 @@ export function pregGain(k = dk()) {
 /** Conseils assiette du jour (même forme que cycleFoodTips : t titre, p texte, key aliments repères). */
 export function mamaFoodTips(k = dk()) {
   const G = pregInfo(k), I = postInfo(k), out = [];
+  if (S.settings.diet === 'vegan' && (G || I?.breast)) out.push({ t: tr('Vitamine B12'), p: tr('Sans aucun produit animal, un complément de vitamine B12 est indispensable, encore plus enceinte ou en allaitant. Vois la dose avec ton médecin ou ta sage-femme.') });
   if (G && G.sa != null) {
     if (G.tri === 1) out.push({ t: tr('Acide folique'), p: tr('Un comprimé de 400 µg par jour, idéalement dès le projet de grossesse et jusqu\'à la fin du 3e mois : il protège contre certaines malformations. Les légumes verts en apportent aussi.') });
     out.push({ t: tr('Ce qu\'on évite'), p: tr('Alcool : zéro. À éviter : lait cru et fromages au lait cru (le comté et les pâtes pressées cuites passent), fromages à croûte fleurie ou persillés, rillettes, pâtés, foie et foie gras (le foie, très riche en vitamine A, s\'évite sous toutes ses formes), poisson cru ou fumé, sushis, coquillages crus, œufs crus, graines germées crues (risque de listériose et de salmonelle). Viande bien cuite, légumes lavés deux fois (toxoplasmose). Pas de régime, et pas de complément sans avis médical.') });
-    out.push({ t: tr('Poisson, iode, fer'), p: tr('Deux portions de poisson par semaine dont un gras (sardine, maquereau, saumon), mais pas d\'espadon, marlin, siki ou requin, et peu de thon (mercure). Sel iodé. Le fer est surveillé par prise de sang ; viande, lentilles et vitamine C aident.'), key: 'o3' });
+    if (!eats('f')) out.push({ t: tr('Iode, oméga-3, fer'), p: tr('Sans poisson, demande à ta sage-femme ou à ton médecin si un complément d\'iode et d\'oméga-3 (algues) est utile. Sel iodé. Le fer est surveillé par prise de sang ; lentilles, tofu et vitamine C aident.') });
+    else out.push({ t: tr('Poisson, iode, fer'), p: tr('Deux portions de poisson par semaine dont un gras (sardine, maquereau, saumon), mais pas d\'espadon, marlin, siki ou requin, et peu de thon (mercure). Sel iodé. Le fer est surveillé par prise de sang ; viande, lentilles et vitamine C aident.'), key: 'o3' });
     out.push({ t: tr('Calories'), p: G.tri === 1 ? tr('Pas besoin de manger plus au 1er trimestre. Nausées : petits repas fréquents, ce qui passe.') : tr('Environ {k} kcal de plus par jour au {t} trimestre : une collation en plus suffit. « Deux fois mieux, pas deux fois plus. » Café : pas plus de 3 tasses par jour.', { k: PREG_KCAL[G.tri], t: tr(G.tri === 2 ? '2e' : '3e') }) });
   } else if (I && I.birth && (I.stage !== 'done' || I.breast)) {
     if (I.breast) out.push({ t: tr('Allaitement'), p: tr('Le lait demande de l\'énergie : environ {k} kcal de plus par jour, déjà comptées dans ton objectif. Bois à ta soif. Le sport ne change ni la quantité ni la qualité du lait.', { k: I.days < 183 ? 330 : 400 }) });
-    out.push({ t: tr('Fer et poisson'), p: tr('Après l\'accouchement, le fer remonte avec la viande, les lentilles et la vitamine C. Le poisson gras (sardine, maquereau) apporte des oméga-3, utiles aussi pendant l\'allaitement.'), key: 'fe' });
+    if (!eats('f')) out.push({ t: tr('Fer et oméga-3'), p: tr('Après l\'accouchement, le fer remonte avec les lentilles, le tofu et la vitamine C. Sans poisson, parle à ton médecin d\'un complément d\'oméga-3 (algues), surtout si tu allaites.'), key: 'fe' });
+    else out.push({ t: tr('Fer et poisson'), p: tr('Après l\'accouchement, le fer remonte avec la viande, les lentilles et la vitamine C. Le poisson gras (sardine, maquereau) apporte des oméga-3, utiles aussi pendant l\'allaitement.'), key: 'fe' });
     out.push({ t: tr('Perdre du poids ?'), p: I.wk < 8 ? tr('Pas maintenant : la récupération passe d\'abord. On en reparle après 2 mois.') : !I.ok && I.stage !== 'done' ? tr('Après la consultation postnatale : coche « Feu vert pour reprendre » dans Réglages › Cycle menstruel. D\'ici là, tu manges de quoi garder ton poids.') : I.breast ? tr('Doucement : jusqu\'à environ 0,5 kg par semaine ne gêne pas l\'allaitement. Forme ne propose pas plus.') : tr('C\'est possible, au rythme habituel de Forme, avec beaucoup de protéines.') });
   }
   return out;

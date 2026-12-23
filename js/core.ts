@@ -1,9 +1,9 @@
 import { dietOk } from './home.ts';
-import { weekAvg } from './foodlog.ts';
+import { weekAvg, foodLow } from './foodlog.ts';
 import { demoSlot, fillDemos } from './demo.ts';
 import { gearNow } from './away.ts';
 import { tplReady } from './cardio.ts';
-import { cycleRedFlag, cycleWater } from './cycle.ts';
+import { cycleRedFlag, cycleWater, cycleLate } from './cycle.ts';
 import { mamaKcal, postInfo, pregGain, mamaNoGoal } from './mama.ts';
 import { advisedNutrition, cueOf, kcalBounds, profileOf } from './plan.ts';
 import { LOC, getLang, nf, own, pl, tr } from './i18n.ts';
@@ -25,7 +25,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.254';
+export const APP_VERSION = '0.10.255';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -1361,7 +1361,7 @@ export function weightTxt(W) {
 
 /* ---------- Repas : total du jour, et statut des calories ----------
    Le statut d'un jour vient du bilan rapide (Atteint / Presque / Non) s'il est donné,
-   sinon des repas notés : ≥ 100 % = atteint, ≥ 85 % = presque, en dessous = non (une fois la journée passée). */
+   sinon des repas notés : ≥ 100 % = atteint (95 % une fois la journée passée), ≥ 85 % = presque, en dessous = non (une fois la journée passée). */
 /** Jour affiché dans Nutrition (aujourd'hui par défaut, ou un jour passé à compléter). */
 export const fday = () => (UI.foodDay && UI.foodDay < dk() ? UI.foodDay : dk());
 export const mealsOf = (d) => S.meals?.[d] || [];
@@ -1404,7 +1404,7 @@ export function foodStatus(d) {
   if (!ms.length) return null;
   const r = kcalOf(d) / kcalGoalOf(d);
   if (foodOver(d)) return 'mid';
-  if (r >= 1) return 'ok';
+  if (r >= (d < dk() ? 0.95 : 1)) return 'ok';   // v0.10.255 : un repas ne se note pas à 5 % près ; le jour même, « Reste à manger » fait foi
   // v0.9.88 : en sèche ou en maintien, 90 à 110 % de l'objectif est un bon jour (manger un peu moins n'est pas un écart)
   if (r >= 0.9 && ['fat', 'fit'].includes(S.settings.goal) && !(typeof mamaKcal === 'function' && mamaKcal(d) != null)) return 'ok';
   if (r >= 0.85) return 'mid';
@@ -1441,7 +1441,8 @@ export function nutritionAdvice(base = nutritionAdviceBase) {
     return null;
   }
   const adv: any = base();
-  if (adv?.action === 'kcal-down' && typeof cycleWater === 'function' && cycleWater()) return { tone: 'info', text: tr('Ton poids monte, mais tu es dans les jours de rétention d\'eau (avant et au début des règles) : ce n\'est pas du gras. On refait le point après tes règles.') };
+  const W1 = adv && !adv.goal && !adv.low && adv.action !== 'goal-set' ? weightStatus() : null;   // v0.10.255 : « le poids ne descend pas » non plus, le premier jour des règles
+  if (W1 && (adv.action === 'kcal-down' || (W1.dir < 0 && W1.behind && !cycleLate())) && typeof cycleWater === 'function' && cycleWater()) return { tone: 'info', text: tr('Tu es dans les jours de rétention d\'eau (avant et au début des règles) : le poids peut monter sans que ce soit du gras. On refait le point après tes règles.') };
   return adv;
 }
 export function nutritionAdviceBase() {
@@ -1453,6 +1454,10 @@ export function nutritionAdviceBase() {
     const reached = W.dir < 0 ? W.now <= W.final.kg + 0.2 : W.now >= W.final.kg - 0.2, over = W.final.date < dk();
     if (reached || over) return { goal: reached ? 'reached' : 'over', kg: W.final.kg, early: reached ? daysBetween(dk(), W.final.date) : 0, tone: reached ? 'good' : 'info', text: reached ? tr('Objectif atteint : {w} ! Passe en maintien pour garder ce résultat, ou fixe-toi un nouvel objectif dans Profil.', { w: bwT(W.final.kg) }) : tr('Ton plan de poids est terminé. Passe en maintien, ou fixe-toi un nouvel objectif dans Profil.'), action: 'goal-set', label: tr('Passer en maintien'), g: 'fit' };
   }
+  // v0.10.255 · trop peu mangé : avant tout le reste (l'app ne disait rien à 900 ou 1 100 kcal par jour). Malade, on mange moins : rien
+  const A0: any = W.dir < 0 && typeof advisedNutrition === 'function' ? advisedNutrition() : null, low = A0?.under ? null : foodLow();
+  if (low) return low.k === 'low' ? { low: 1, tone: 'warn', text: tr('Tu notes environ {a} kcal par jour, pour {b} prévues. Si rien ne manque, c\'est trop peu : remonte vers {b}, tu gardes ton muscle et ton énergie.', { a: K(low.a), b: K(low.b) }) }
+    : { low: 1, tone: 'info', text: tr('Tes journées notées restent bien sous ton objectif. S\'il manque des repas, ajoute-les. Sinon, tu manges trop peu : remonte vers {b} kcal.', { b: K(low.b) }) };
   const since = daysBetween(st.kcalSince || '2000-01-01', dk()), settled = since >= 14, F2 = foodWeek(addDays(dk(), -7)), wk = weekAvg();
   // v0.10.245 : la semaine d'avant compte aussi (« malgré tes calories » après une seule bonne semaine), et pas de reproche dans les 7 jours qui suivent un changement
   const fresh = since < 7, before = F2.logged >= 4 && F2.ok < 5;
@@ -1477,7 +1482,7 @@ export function nutritionAdviceBase() {
   } else if (W.dir < 0) {   // le poids doit descendre
     // v0.10.231 : déjà au bas de la zone santé (ancien objectif, ou 70 ans passés entre-temps) : on propose le maintien, pas de bouger plus
     if (A?.under) return { tone: 'info', text: tr(A.minor && A.bmi >= 18.5 ? 'Avant 18 ans, pas besoin de descendre plus : ton corps grandit encore. Passe en maintien.' : profileOf().age >= 70 ? 'Ton poids est déjà bas pour ta taille et ton âge : Forme ne propose pas de descendre plus. Passe en maintien.' : 'Ton poids est déjà bas pour ta taille : Forme ne propose pas de descendre plus. Passe en maintien.'), action: 'goal-set', label: tr('Passer en maintien'), g: 'fit' };
-    if (W.behind && (W.onPace || fresh)) return null;
+    if (W.behind && (W.onPace || !settled)) return null;   // v0.10.255 : 14 jours, pas 7 (0,3 kg attendus en 9 jours se perdent dans les variations)
     if (W.behind && F.logged >= 4 && F.ok < 5) return { tone: 'warn', text: tr(pl(F.ok) ? 'Le poids ne descend pas comme prévu, mais tu n\'as tenu tes {k} kcal que {n} jours sur 7. Avant de baisser, vise la régularité.' : 'Le poids ne descend pas comme prévu, mais tu n\'as tenu tes {k} kcal que {n} jour sur 7. Avant de baisser, vise la régularité.', { k: K(st.kcal), n: F.ok }) };
     if (W.behind && settled && before) return { tone: 'info', text: tr('Le poids ne descend pas comme prévu, mais tu étais loin de tes calories la semaine d\'avant. Continue comme ces derniers jours : on fait le point dans une semaine.') };
     if (W.behind && settled && atFloor) return { tone: 'info', text: tr('Le poids ne descend pas comme prévu, mais tes calories sont déjà au plus bas conseillé : bouge un peu plus (marche) ou allonge la durée de ton objectif.') };

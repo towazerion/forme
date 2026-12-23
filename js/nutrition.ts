@@ -407,12 +407,12 @@ VIEWS.food = () => {
         <circle cx="60" cy="60" r="${R}" class="ring-fg ${pf.kPct !== kPct ? 'anim' : ''}" style="stroke-dasharray:${C};stroke-dashoffset:${C * (1 - kPct / 100)};--from:${C * (1 - pf.kPct / 100)}"/></svg>
         <div><b ${pf.kc !== kc ? `data-from="${pf.kc}"` : ''}>${kc}</b><small>/ ${goal} kcal</small>${extra ? `<small class="ring-act">${tr('dont {n} sport', { n: extra })}</small>` : ''}</div></div>
       <div class="grow">
-        <div class="sub">${tr(over ? 'Au-dessus de l\'objectif' : 'Reste à manger')}</div>
-        <div class="metric ${over ? 'over' : ''}">${over ? `<span>+${kc - goal}</span>` : `<span ${pf.kc !== kc ? `data-from="${Math.max(0, goal - pf.kc)}"` : ''}>${Math.max(0, goal - kc)}</span>`}<small>kcal</small></div>
+        <div class="sub">${tr(v && !meals.length ? 'Objectif du jour' : over ? 'Au-dessus de l\'objectif' : 'Reste à manger')}</div>
+        <div class="metric ${over ? 'over' : ''}">${v && !meals.length ? `<span>${tr({ ok: 'Atteint', mid: 'Presque', no: 'Non' }[v as string] || 'Atteint')}</span></div>` : `${over ? `<span>+${kc - goal}</span>` : `<span ${pf.kc !== kc ? `data-from="${Math.max(0, goal - pf.kc)}"` : ''}>${Math.max(0, goal - kc)}</span>`}<small>kcal</small></div>`}
         <div class="small muted" style="margin-top:8px">${tr('Protéines :')} <b style="color:var(--text)">${pr}${meals.some((m) => m.pu) ? '+' : ''}</b>\u00a0/\u00a0${st.protein}\u00a0g</div>
-        ${meals.some((m) => m.pu) ? `<div class="small muted pu-note">${tr(pl(meals.filter((m) => m.pu).length) ? '{n} aliments sans protéines' : '{n} aliment sans protéines', { n: meals.filter((m) => m.pu).length })}</div>` : ''}
+        ${meals.some((m) => m.pu) ? `<div class="small muted pu-note">${tr(pl(meals.filter((m) => m.pu).length) ? 'protéines inconnues pour {n} aliments' : 'protéines inconnues pour {n} aliment', { n: meals.filter((m) => m.pu).length })}</div>` : ''}
         <div class="bar thin" style="margin-top:6px"><i style="width:${pPct}%;background:var(--blue)"></i></div>
-        ${meals.some((m) => m.c != null) ? `<div class="macro-line"><span><i class="mdot c"></i>${tr('Gluc.')} <b>${carbOf(day)}</b> g</span><span><i class="mdot f"></i>${tr('Lip.')} <b>${fatOf(day)}</b> g</span></div>` : ''}
+        ${meals.some((m) => m.c != null) ? `<div class="macro-line"><span><i class="mdot c"></i>${tr('Gluc.')} <b>${carbOf(day)}${meals.some((m) => m.c == null && m.kcal > 0) ? '+' : ''}</b> g</span><span><i class="mdot f"></i>${tr('Lip.')} <b>${fatOf(day)}${meals.some((m) => m.f == null && m.kcal > 0) ? '+' : ''}</b> g</span></div>` : ''}
       </div>
     </div>
     <button class="primary big with-ic food-add" data-action="meal-add">${ic('plus')}${tr('Ajouter un repas')}</button>
@@ -473,12 +473,12 @@ export function openSnacks() {
 /** v0.9.99 · Copier une journée : un jour passé vers aujourd'hui, ou hier quand aujourd'hui est vide. */
 export function dayCopyBtn(day, today, meals) {
   if (day !== today && !meals.length) {   // v0.10.246 : un jour oublié et vide se remplit comme la veille
-    const y = addDays(day, -1), M = mealsOf(y); if (!M.length) return ''; const k = M.reduce((a, m) => a + m.kcal, 0);
+    const y = addDays(day, -1), M = mealsOf(y); if (!M.length) return ''; const k = M.reduce((a, m) => a + m.kcal, 0); if (k < kcalGoalOf(day) * 0.6) return '';   // v0.10.255 : pas de « même menu » après une journée bien trop basse
     return `<button class="plain block day-copy" data-action="day-copy" data-d="${y}" data-to="${day}">${ic('copy')}<span>${tr('Même menu que la veille')}</span><small>${tr(pl(M.length) ? '{n} aliments' : '{n} aliment', { n: M.length })} · ${k} kcal</small></button>`;
   }
   const from = day !== today ? (meals.length ? day : null) : !meals.length && mealsOf(addDays(today, -1)).length ? addDays(today, -1) : null;
   if (!from) return '';
-  const L = mealsOf(from), kc = L.reduce((a, m) => a + m.kcal, 0);
+  const L = mealsOf(from), kc = L.reduce((a, m) => a + m.kcal, 0); if (day === today && kc < kcalGoalOf(today) * 0.6) return '';
   return `<button class="plain block day-copy" aria-label="${tr(day !== today ? 'Copier ce jour sur aujourd\'hui' : 'Même menu qu\'hier')}, ${tr(pl(L.length) ? '{n} aliments' : '{n} aliment', { n: L.length })}, ${kc} kcal" data-action="day-copy" data-d="${from}"${day === today ? ' data-y="1"' : ''}>${ic('copy')}<span>${tr(day !== today ? 'Copier ce jour sur aujourd\'hui' : 'Même menu qu\'hier')}</span><small>${tr(pl(L.length) ? '{n} aliments' : '{n} aliment', { n: L.length })} · ${kc} kcal</small></button>`;
 }
 /** v0.9.92 · objectif de poids atteint (ou plan terminé) : une carte à part, en vert, avec les deux suites possibles. */

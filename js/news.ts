@@ -26,7 +26,7 @@ export const NEWS: { ic: string; t: string; d: string; a: [string, Record<string
   { ic: 'zap', t: 'Circuits guidés', d: '8 à 20 minutes chez toi : l\'app compte et montre chaque mouvement.', a: ['ci-list'] },
   { ic: 'waves', t: 'Mobilité et étirements', d: 'Avant la séance, après, ou au bureau : 15 routines de 5 à 9 min.', a: ['mob-list'] },
   { ic: 'dumbbell', t: '15 programmes tout prêts', d: 'Haltères à la maison, force, fessiers, reprise… adaptés à ton matériel.', a: ['pl-list'] },
-  { ic: 'food', t: 'Recettes et courses', d: '84 recettes selon ton régime, les tiennes, et la liste de courses.', a: ['rc-open'] },
+  { ic: 'food', t: 'Recettes et courses', d: '89 recettes selon ton régime, les tiennes, et la liste de courses.', a: ['rc-open'] },
   { ic: 'target', t: 'Objectifs de charge', d: 'Ouvre un exercice, puis « Fixer un objectif ».', a: ['ex-browse'] },
   { ic: 'history', t: 'Séance oubliée ?', d: 'Ajoute-la après coup, corrige une ancienne, garde une note.', a: ['he-past'] },
   { ic: 'steps', t: 'Sortie libre et GPS', d: 'Marche, course ou vélo : temps, distance, allure. Le trajet n\'est jamais gardé.', a: ['out-open'] },

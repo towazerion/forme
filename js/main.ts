@@ -27,7 +27,7 @@ import { keepOldRank, levelKeep, oldRankBadge, onlineLevel } from './level.ts';
 import { ACTIONS_MAMA, mamaChange, mamaFlag, mamaEnter, mamaBoot, mamaFresh, mamaHold, mamaLeave, mamaSetDate, postOf, pregOf, mamaAlertHero, mamaRestHero, mamaNoGoal } from './mama.ts';
 import { actKcal, addMeal, addMeals, lookupBarcode, openActivity, openCustomMeal, openMealSheet, openPortion, openScanner, openSlot, openSnacks, portionGrams, refreshActivity, refreshPortion, saveActivity, typePortionGrams, portionNums } from './nutrition.ts';
 import { ACTIONS_PERIOD } from './period.ts';
-import { swapRank, DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, applyPlan, cueOf, kcalWhy, nutritionFor, profileOf, recompChoiceHTML, setBands, setEquip, tplMinutes, weightGoalFor, noteOf } from './plan.ts';
+import { swapRank, DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, applyPlan, cueOf, kcalWhy, nutritionFor, profileOf, recompChoiceHTML, setBands, setEquip, tplMinutes, weightGoalFor, noteOf, minHealthyKg, kcalFloor } from './plan.ts';
 import { ACTIONS_OBPLAN, floorTxt, goalFloor, goalMonths, goalReset, mineConvert, mineHTML, mineOk, minePick, mineRead, mineTemplates, obExRows, obSteps, obTemplates, readTarget } from './obplan.ts';
 import { gpsStop } from './gps.ts';
 import { ACTIONS_MT } from './mealtext.ts';
@@ -287,9 +287,11 @@ function obDumbbells(d) {
 /** v0.10.231 · nouvel objectif depuis le Profil : le poids visé d'abord, puis les calories au rythme de ce poids
     (calculées sans rythme, elles différaient aussitôt du « calcul conseillé »). */
 export function goalApply(p, kg) {
-  const wg = weightGoalFor(p, kg, 6);
-  S.settings.plan = [{ date: dk(), kg: round1(kg) }, { date: addDays(dk(), 183), kg: wg.kg }];
-  const n = advisedNutrition(p) || nutritionFor(p, kg, wg.rate, S.templates);
+  // v0.10.255 · le poids visé avant, pour le même objectif, revient (72 kg devenait 68,9 après un aller-retour par « Forme ») ; jamais plus vite que le rythme conseillé
+  const wg = weightGoalFor(p, kg, 6), d = (GOALS[p.goal] || GOALS.muscle).dir, aims: any = (S.settings.plan as any)?.[0]?.aims, a = d ? aims?.[p.goal] : null, keep = a > 0 && wg.rate && (a - kg) * d > 0.5 && (d > 0 || a >= (minHealthyKg(p) || 0)) && Math.abs(a - kg) / Math.abs(wg.rate) <= 24;
+  const aim = keep ? a : wg.kg, months = keep ? Math.max(6, Math.abs(a - kg) / Math.abs(wg.rate)) : 6, rate = keep ? round1((a - kg) / months) : wg.rate;
+  S.settings.plan = [{ date: dk(), kg: round1(kg), ...(aims ? { aims } : {}) }, { date: addDays(dk(), Math.round(months * 30.5)), kg: aim }] as any;
+  const n = advisedNutrition(p) || nutritionFor(p, kg, rate, S.templates);
   setKcal(n.kcal); S.settings.protein = n.protein;
 }
 /** v0.10.231 · une pesée loin de la précédente (faute de frappe : 700 → 250 kg, 87 au lieu de 78) se confirme avant d'être gardée. */
@@ -607,10 +609,12 @@ export const ACTIONS = {
     save(); buzz(8); render(); toast(tr(p.bulk ? 'Prise de poids · {k} kcal' : 'Recomposition · {k} kcal', { k: nf(S.settings.kcal) }));
   },
   'goal-set': (b) => {
+    const KEYS = ['goal', 'plan', 'kcal', 'kcalSince', 'kcalLog', 'protein'], St: any = S.settings, was = JSON.stringify(KEYS.map((k) => St[k])), pg = S.settings.profile?.goal, P0: any[] = S.settings.plan || [], d0 = P0.length > 1 ? Math.sign(round1(P0[P0.length - 1].kg - P0[0].kg)) : 0;
+    if (d0 && d0 === (GOALS[S.settings.goal] || GOALS.muscle).dir) P0[0].aims = { ...(P0[0].aims || {}), [S.settings.goal]: P0[P0.length - 1].kg };   // dans le plan : il suit ses règles de confidentialité
     S.settings.goal = b.dataset.g; S.settings.profile = { ...(S.settings.profile || {}), goal: b.dataset.g };
     const W = weightStatus(), p = profileOf();
     if (W.now) goalApply(p, W.now);
-    save(); buzz(8); render(); toast(`${tr('Objectif : {x}', { x: tr(GOALS[b.dataset.g].name).toLowerCase() })}${W.now ? ` · ${nf(S.settings.kcal)} kcal` : ''}${W.now && nutritionFor(p, W.now).recomp ? ` (${tr('recomposition')})` : ''}`);
+    save(); buzz(8); render(); toast(`${tr('Objectif : {x}', { x: tr(GOALS[b.dataset.g].name).toLowerCase() })}${W.now ? ` · ${nf(S.settings.kcal)} kcal` : ''}${W.now && nutritionFor(p, W.now).recomp ? ` (${tr('recomposition')})` : ''}`, () => { const V = JSON.parse(was), X: any = S.settings; KEYS.forEach((k, i) => { if (V[i] == null) delete X[k]; else X[k] = V[i]; }); if (X.profile) X.profile = { ...X.profile, goal: pg }; save(); render(); });
   },
 
   // Remplacer un exercice : alternatives du même groupe musculaire
@@ -1513,7 +1517,7 @@ export function boot() {
       if (k === 'waterOff') { if (val === '1') delete S.settings.waterOff; else S.settings.waterOff = true; save(); return; }
       if (k === 'advanced') { S.settings.advanced = val === '1'; save(); toast(tr(val === '1' ? 'Mode avancé activé' : 'Mode avancé coupé')); return; }
       if (k === 'perWeek') { const v = num(val); if (v != null && v > 0) setPerWeek(v); t.value = String(S.settings.perWeek); return save(); }   // 7 jours au plus ; le passé garde son objectif
-      if (k === 'kcal') { const v = num(val); if (v != null && v > 0) setKcal(Math.min(6000, Math.max(1000, v))); t.value = String(S.settings.kcal); return save(); }
+      if (k === 'kcal') { const v = num(val); if (v != null && v > 0) setKcal(Math.min(6000, Math.max(1000, v))); t.value = String(S.settings.kcal); save(); const lo = kcalFloor(); if (v != null && S.settings.kcal < lo) toast(tr('{k} kcal, c\'est sous le plancher de Forme ({l}). À voir avec un médecin ou un diététicien.', { k: nf(S.settings.kcal), l: nf(lo) })); return; }
       if (k === 'protein') { const v = num(val); if (v != null && v > 0) S.settings.protein = Math.min(400, Math.max(20, Math.round(v))); t.value = String(S.settings.protein); return save(); }   // v0.9.89 : vide = inchangé
       S.settings[k] = k === 'sound' || k === 'notif' || k === 'voice' || k === 'gymVoice' ? val === '1' : Math.max(1, num(val) || 1);
       return save();

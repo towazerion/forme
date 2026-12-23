@@ -151,6 +151,7 @@ export interface Session {
   [k: string]: any;
 }
 export interface Settings {
+
   // profil (v0.9.53, js/profile.ts) : bio, avatar ('' initiale, 'lumi', 'photo'), photo en data URL (256 px), version serveur,
   // objectif montré, vitrine de 3 badges, modification ou photo en attente d'envoi
   bio?: string; av?: string; avPhoto?: string; avV?: number; showGoal?: boolean; showcase?: string[]; profDirty?: boolean; avPending?: boolean;

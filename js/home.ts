@@ -1,3 +1,4 @@
+import { GOALS } from './plan.ts';
 import { miniHero } from './pace.ts';
 import { setsHTML } from './foodlog.ts';
 import { dayPlan, myDays, planSub, restMoves, weekCard, weekLeftTxt } from './day.ts';
@@ -188,7 +189,9 @@ export const DIET_TAGS: Record<string, string> = {
   'Whey (1 dose) + lait': 'd', 'Yaourt nature': 'd', 'Fromage blanc': 'd', 'Blanc de poulet': 'm', 'Steak haché 5 %': 'm', 'Saumon': 'f', 'Thon en boîte': 'f',
   'Assiette poulet-riz': 'm', 'Salade composée': 'meg', 'Omelette 3 œufs': 'e', '2 œufs': 'e', 'Fromage': 'd', 'Sandwich jambon-beurre': 'mkdg',
   'Burger fast-food': 'mdg', 'Menu burger + frites': 'mdg', 'Pizza (moitié)': 'mkdg', 'Kebab': 'mdg', 'Sushis (12 pièces)': 'fg', 'Pain': 'g', 'Pâtes cuites': 'g',
-  'Amandes': 'n', 'Beurre de cacahuète': 'n',
+  'Amandes': 'n', 'Beurre de cacahuète': 'n', 'Seitan': 'g',
+  // aliments repères du cycle (js/cycle.ts, CY_FOODS)
+  'Boudin noir': 'mk', 'Foie de volaille': 'm', 'Moules': 'f', 'Bavette de bœuf': 'm', 'Flocons d\'avoine': 'g', 'Pain complet': 'g', 'Œufs': 'e', 'Sardines à l\'huile': 'f', 'Maquereau': 'f', 'Thon au naturel': 'f', 'Comté': 'd', 'Lait demi-écrémé': 'd',
   'Shaker maison': 'dgn', 'Fromage blanc gourmand': 'dgn', 'Tartines beurre de cacahuète': 'gn', 'Œufs et pain': 'edg', 'Wrap thon': 'feg', 'Poignée d\'oléagineux': 'n',
   'Riz au lait': 'd', 'Skyr et fruits secs': 'd', 'Lait chocolaté': 'd', 'Shaker végétal': 'gn', 'Houmous et pain pita': 'g',
 };
@@ -197,6 +200,8 @@ export const AVOID = { g: 'Sans gluten', l: 'Sans lactose', n: 'Sans fruits à c
 const AVOID_TAG = { g: 'g', l: 'd', n: 'n' };
 /** Régimes : ce que chacun écarte des idées. */
 export const DIETS = { all: { name: 'Tout', no: '' }, vege: { name: 'Végétarien', no: 'mkf' }, vegan: { name: 'Végan', no: 'mkfde' }, nopork: { name: 'Sans porc', no: 'k' } };
+/** v0.10.255 · Mange-t-on de ça (m viande, f poisson, d laitages, e œufs, n fruits à coque…) ? Pour les textes de conseil. */
+export const eats = (tags: string, diet = S.settings.diet, avoid = S.settings.avoid) => { const no = (DIETS[diet]?.no || '') + (avoid || []).map((a) => AVOID_TAG[a] || '').join(''); return ![...tags].some((t) => no.includes(t)); };
 /** L'aliment proposé convient-il au régime choisi ? */
 export const dietOk = (name, diet = S.settings.diet, avoid = S.settings.avoid) => {
   const no = (DIETS[diet]?.no || '') + (avoid || []).map((a) => AVOID_TAG[a] || '').join('');
@@ -207,6 +212,7 @@ export const dietOk = (name, diet = S.settings.diet, avoid = S.settings.avoid) =
 // [nom, kcal, protéines, glucides, lipides (pour 1 portion), moments (P petit-déj, D déjeuner, C collation, S dîner), grammes (ou ml) d'une portion, unité]
 // Avec un poids, l'aliment se règle aussi au gramme près (riz, pâtes, viande…). La recherche fouille aussi BASE puis CIQUAL (foods.ts, Anses Ciqual 2025).
 export const FOODS: any[][] = [
+  ['Tofu', 221, 20, 4, 13, 'DS', 150], ['Tempeh', 157, 16, 8, 5, 'DS', 100], ['Seitan', 134, 21, 7, 3, 'DS', 100],   // Ciqual 2025
   ['Bol de céréales + lait', 350, 10, 60, 6, 'P'], ['Flocons d\'avoine + lait', 380, 16, 50, 12, 'PC'], ['Tartines beurre-confiture (2)', 320, 6, 45, 13, 'P'],
   ['Croissant', 230, 4, 26, 12, 'P'], ['Jus d\'orange', 110, 2, 24, 0, 'P', 250, 'ml'], ['Café au lait', 70, 4, 6, 3, 'P'],
   ['Lait entier', 160, 8, 12, 9, 'PC', 250, 'ml'], ['Whey (1 dose) + lait', 280, 30, 15, 9, 'PC'],
@@ -218,6 +224,8 @@ export const FOODS: any[][] = [
   ['Pain', 250, 8, 50, 2, 'PDS', 100], ['Fromage', 110, 7, 0, 9, 'DS', 30], ['Avocat', 305, 2, 0, 31, 'DS', 150], ['Huile d\'olive (1 c. à soupe)', 120, 0, 0, 13, 'DS'],
   ['Sandwich jambon-beurre', 570, 23, 70, 21, 'DC', 200], ['Burger fast-food', 550, 28, 45, 26, 'DS'], ['Menu burger + frites', 1000, 32, 110, 48, 'DS'], ['Pizza (moitié)', 650, 28, 75, 25, 'DS'], ['Kebab', 800, 35, 75, 38, 'DS'], ['Sushis (12 pièces)', 500, 20, 85, 8, 'DS'],
 ];
+/** Protéines végétales, proposées seulement à qui ne mange pas de viande (la recherche les trouve toujours). */
+const VEG_P = new Set(['Tofu', 'Tempeh', 'Seitan']);
 export const SLOT_CODE = { 'Petit-déj': 'P', 'Déjeuner': 'D', 'Collation': 'C', 'Dîner': 'S' };
 
 /** Repas déjà notés, du plus fréquent au moins fréquent (pour les ajouter en un geste). */
@@ -253,7 +261,8 @@ export function mealListHTML(q = '') {
   const recAll = recentMeals(Infinity).filter((m) => match(m.name)).slice(0, f ? 20 : 8);
   const rec = recAll.filter((m) => m.slots.has(slot)), recOther = recAll.filter((m) => !m.slots.has(slot));
   // v0.10.40 : sans recherche, seules les idées qui conviennent au régime ; en recherche, tout
-  const items = [...FOODS.map(([n, k, p, c, f, s, g, u]) => ({ n, k, p, c, f, s, g, u })), ...SNACKS.map((x) => ({ n: x.n, k: x.kcal, p: x.p, c: x.c, f: x.f, s: 'C' }))].filter((x) => match(x.n) && (f || dietOk(x.n)));
+  const items = [...FOODS.map(([n, k, p, c, f, s, g, u]) => ({ n, k, p, c, f, s, g, u })), ...SNACKS.map((x) => ({ n: x.n, k: x.kcal, p: x.p, c: x.c, f: x.f, s: 'C' }))].filter((x) => match(x.n) && (f || (dietOk(x.n) && (x.n !== 'Huile d\'olive en plus' || (GOALS[S.settings.goal] || GOALS.muscle).dir > 0) && (!VEG_P.has(x.n) || !eats('m')))))
+    .filter((x) => !f || match(x.n.replace(/ \([^)]*\)/, '')) || !/\(1 c\. /.test(x.n));   // v0.10.255 : « soupe » trouvait d'abord « Huile d'olive (1 c. à soupe) »
   const known = new Set<any>(recAll.map((m) => norm(m.name)));
   // au déjeuner et au dîner, les plats passent avant les petits extras (yaourt, œufs…)
   const extra = (x) => (code === 'D' || code === 'S') && /[PC]/.test(x.s) ? 1 : 0;
@@ -270,7 +279,7 @@ export function mealListHTML(q = '') {
   const words = f.split(/\s+/).filter(Boolean).map((w) => (getLang() === 'en' && Object.prototype.hasOwnProperty.call(EN_FOOD_WORDS, w) ? [w, ...EN_FOOD_WORDS[w]] : [w]));
   if (f && !ciqualRows) loadCiqual();
   const ciq = !f || base.length >= 25 ? [] : (ciqualRows || [])
-    .filter(([n]) => { const x = folded(n); return words.every((alts) => alts.some((w) => x.includes(w))); })
+    .filter(([n]) => { const x = folded(n); return !seen.has(norm(n)) && words.every((alts) => alts.some((w) => x.includes(w))); })
     .sort((a, b) => (folded(a[0]).startsWith(f) ? 0 : 1) - (folded(b[0]).startsWith(f) ? 0 : 1) || a[0].length - b[0].length)
     .slice(0, 25 - base.length)
     .map(([n, k, p, c, fat]) => ({ n, k, p, c, f: fat, g: 100 }));

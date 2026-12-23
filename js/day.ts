@@ -133,6 +133,8 @@ export function weekFacts(ws, today = dk()): WeekFacts {
 /** Un seul conseil, le plus utile, pour la semaine qui commence. */
 export function weekTip(F: WeekFacts) {
   const goalP = +S.settings.protein || 0;
+  // v0.10.255 · trop peu mangé, ou objectif atteint : le même avis que Nutrition, avant tout le reste (« Rien à changer » s'affichait à 1 100 kcal par jour)
+  const first: any = mamaOn() || sickOn() ? null : nutritionAdvice(); if (first?.low || first?.goal || first?.action === 'goal-set') return first.text;
   if (F.foodDays >= 4 && goalP && !F.unkP && F.prot < goalP * 0.85) return tr('Vise tes protéines : {a} g par jour en moyenne, pour {b} g prévus.', { a: nf(F.prot), b: nf(goalP) });
   // malade, en pause, après une naissance ou enceinte : aucun conseil d'entraînement
   if (mamaOn() || sickOn() || pauseOn() || recovLeft() > 0) return '';
@@ -144,6 +146,7 @@ export function weekTip(F: WeekFacts) {
   if (F.n && F.n < F.goal) return tr('Bloque dès maintenant tes {n} créneaux de la semaine : c\'est ce qui marche le mieux.', { n: S.settings.perWeek || 3 });
   if (F.n >= F.goal && F.foodDays < 3 && F.ticks >= 4 && F.okDays < 4) return tr('Tes séances sont là. Côté calories, vise un jour réussi de plus que cette semaine.');
   if (F.n >= F.goal && F.foodDays < 3 && F.ticks < 4) return dir < 0 ? tr('Tes séances sont là. Note tes repas quelques jours pour voir où tu en es de tes {k} kcal.', { k: nf(S.settings.kcal) }) : tr('Tes séances sont là. Note tes repas quelques jours pour voir si tu manges assez.');
+  if (F.foodDays >= 4 && F.ticks <= F.foodDays && F.kcal < Math.min(F.aim, +S.settings.kcal || F.aim) * 0.85) return tr('Tes repas notés font {a} kcal par jour pour {b} prévues : il manque peut-être des repas ou des portions.', { a: nf(F.kcal), b: nf(F.aim) });
   return F.n >= F.goal ? tr('Rien à changer : refais la même semaine.') : tr('Une seule séance cette semaine relance tout.');
 }
 export const weekSpan = (ws) => { const we = addDays(ws, 6), same = getLang() !== 'en' && ws.slice(0, 7) === we.slice(0, 7);   // en anglais « from December 14 to December 20 »
@@ -152,7 +155,7 @@ export const weekSpan = (ws) => { const we = addDays(ws, 6), same = getLang() !=
 export function weekCard(today = dk()) {
   const g = dow(today), ws = addDays(weekStart(today), -7);
   if ((g !== 1 && g !== 2) || (S.settings.weekSeen || '') >= ws || S.active) return '';
-  const F = weekFacts(ws, today), first = S.sessions[0]?.date || '';
+  const F = weekFacts(ws, today), first = [S.sessions[0]?.date, Object.keys(S.meals || {}).sort()[0], Object.keys(S.activities || {}).sort()[0]].filter(Boolean).sort()[0] || '';   // v0.10.255 : une semaine de repas et de marche a aussi son bilan
   if (!first || first > F.we || (!F.n && !F.foodDays)) return '';   // rien cette semaine-là : on n'en parle pas
   const line = (icon, txt, sub = '') => `<div class="wk-row">${ic(icon)}<span><b>${txt}</b>${sub ? `<small>${sub}</small>` : ''}</span></div>`;
   return `<div class="card week-card"><div class="row between nowrap"><h2>${tr('Ta semaine {x}', { x: weekSpan(ws) })}</h2></div>

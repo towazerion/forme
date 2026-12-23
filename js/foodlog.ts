@@ -1,5 +1,6 @@
+import { kcalFloor } from './plan.ts';
 import { LOC, nf, pl, tr } from './i18n.ts';
-import { $, S, UI, addDays, dk, esc, fday, fold, foodStatus, fromKey, kcalGoalOf, kcalOf, mealsOf, num, protOf, round1, save, uid } from './core.ts';
+import { $, S, UI, addDays, dk, esc, fday, fold, foodStatus, fromKey, kcalGoalOf, kcalOf, mealsOf, num, protOf, round1, save, uid, weightStatus, avg7, targetAt, kcalBaseAt } from './core.ts';
 import { addMeals, openCustomMeal, openMealSheet, openPortion } from './nutrition.ts';
 import { render } from './render.ts';
 import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
@@ -113,7 +114,26 @@ export function openSet(id: string) {
 
 /* ---------- La semaine en moyenne ---------- */
 /** Journée assez notée pour compter dans une moyenne : la moitié de l'objectif ; aujourd'hui, seulement une fois presque finie. */
-export const foodNoted = (d, today = dk()) => kcalOf(d) >= kcalGoalOf(d) * (d === today ? 0.9 : 0.5);
+const slotsOf = (d) => new Set(mealsOf(d).filter((m) => m.kcal > 0 && m.slot).map((m) => m.slot)), mains = (d) => { const s = slotsOf(d); return s.has('Déjeuner') && s.has('Dîner') ? s.size : 0; };
+// v0.10.255 : trois moments notés dont le déjeuner et le dîner, au moins 30 % de l'objectif : une vraie journée, même très basse (667 kcal en trois repas étaient écartées de la moyenne, sans un mot)
+export const foodNoted = (d, today = dk()) => kcalOf(d) >= kcalGoalOf(d) * (d === today ? 0.9 : 0.5) || (d !== today && mains(d) >= 3 && kcalOf(d) >= kcalGoalOf(d) * 0.3);
+/** v0.10.255 · Trop peu mangé sur les 7 derniers jours (sans aujourd'hui) ? b : l'objectif ACTUEL, jamais un ancien ni celui d'un jour de sport (il poussait au-dessus de la dépense).
+    low : 4 vraies journées à plus de 15 % sous leur objectif. part : des journées incomplètes ou une balance qui ne baisse pas : on demande d'abord s'il manque des repas.
+    Un jour coché à la main ne compte pas ; malade, rien ; en reprise, seulement sous le plancher. */
+export function foodLow(today = dk()): { k: 'low' | 'part'; a: number; b: number } | null {
+  if (S.care?.sick) return null;
+  // la balance : baisse-t-il plus vite que prévu ? null : pas assez de pesées
+  const W = weightStatus(), now = avg7(today), was = avg7(addDays(today, -7)), t = W.target, t0 = targetAt(addDays(today, -7)), plan = t != null && t0 != null ? t - t0 : 0;
+  const falls = now == null || was == null ? null : W.dir < 0 ? now - was < plan - 0.2 || (W.gap != null && W.gap < -0.8) : now - was < -0.3;
+  const av = (f, X) => X.reduce((n, d) => n + f(d), 0) / Math.max(1, X.length), r = (d) => kcalOf(d) / Math.max(1, kcalGoalOf(d)), b = kcalBaseAt(today);
+  // une journée incomplète compte avec deux moments dont le déjeuner ou le dîner (ou si le poids chute) ; un petit-déj seul, non
+  const main = (d) => { const s = slotsOf(d); return s.size >= 2 && (s.has('Déjeuner') || s.has('Dîner')); };
+  const days = Array.from({ length: 7 }, (_, i) => addDays(today, i - 7)).filter((d) => !S.food[d] && kcalOf(d) > 0), L = days.filter((d) => foodNoted(d, today)), half = days.filter((d) => !L.includes(d) && (falls || main(d)));
+  const part = L.length < 4; if (part && (half.length + L.length < 4 || L.some((d) => r(d) >= 0.85))) return null;
+  const X = part ? [...L, ...half] : L, a = Math.round(av(kcalOf, X)); if (a >= b * 0.85 || av(r, X) >= 0.85) return null;
+  if ((falls === false || +S.care?.after > 0) && a >= kcalFloor()) return null;
+  return { k: part || falls === false ? 'part' : 'low', a, b };
+}
 /** Les 7 derniers jours. Un jour resté sous la moitié de l'objectif est sans doute incomplet : montré, pas compté. */
 export function weekAvg(today = dk()) {
   const days = Array.from({ length: 7 }, (_, i) => { const d = addDays(today, i - 6), kc = kcalOf(d), goal = kcalGoalOf(d); return { d, kc, goal, p: protOf(d), on: foodNoted(d, today) }; }), L = days.filter((x) => x.on), av = (f) => (L.length ? Math.round(L.reduce((n, x) => n + f(x), 0) / L.length) : 0);
@@ -126,7 +146,7 @@ export function weekAvgHTML(today = dk()) {
   const label = (x) => `${day(x.d, 'long')}${tr(' :')} ${x.kc ? `${nf(x.kc)} kcal ${tr('sur')} ${nf(x.goal)}` : tr('rien de noté')}${x.kc && !x.on ? ` (${tr('incomplet')})` : ''}`;
   return `<div class="wa"><div class="wa-bars">${W.days.map((x) => `<button data-action="food-day" data-d="${x.d}" class="${x.on ? '' : 'part'}" aria-label="${esc(label(x))}"><span class="wa-col"><i style="height:${((x.kc / max) * 100).toFixed(1)}%"></i><u style="bottom:${((x.goal / max) * 100).toFixed(1)}%"></u></span><small>${day(x.d)}</small></button>`).join('')}</div>
     <p class="wa-txt"><b>${tr('{a} kcal par jour en moyenne', { a: nf(W.kcal) })}</b>, ${tr('pour {a} prévues', { a: nf(W.aim) })} · ${tr('{n} g de protéines', { n: `${nf(W.prot)}${W.unk ? '+' : ''}` })} <span class="muted">(${tr('{n} jours notés', { n: W.n })})</span></p>
-    ${big && fine ? `<p class="small muted wa-ok">${tr('{d} à {k} kcal, et ta semaine reste dans l\'objectif.', { d: day(big.d, 'long')[0].toUpperCase() + day(big.d, 'long').slice(1), k: nf(big.kc) })}</p>` : ''}</div>`;
+    ${big && fine && W.n >= 5 ? `<p class="small muted wa-ok">${tr('{d} à {k} kcal, et ta semaine reste dans l\'objectif.', { d: day(big.d, 'long')[0].toUpperCase() + day(big.d, 'long').slice(1), k: nf(big.kc) })}</p>` : ''}</div>`;
 }
 
 export const ACTIONS_FOODLOG: Record<string, (el: any) => any> = {

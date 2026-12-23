@@ -104,6 +104,11 @@ export const KCAL_HARD = {
   adv: { def: 1750, bmr: 0.75, f: 1000, m: 1300, sur: 2000 },
 };
 export const isMinor = (p) => p?.age != null && p.age < 18;
+/** v0.10.255 · Le plancher de calories de Forme pour cette personne (0 : inconnu), arrondi à 50. */
+export function kcalFloor() {
+  const A: any = advisedNutrition(), p = profileOf(), w = weightStatus().now || 0; if (!A) return 0;
+  return Math.ceil(kcalBounds(-1, A.tdee, A.bmr, p.sex, p.level, A.minor, w && isObese(p, w) ? w : 0).hard.lo / 50) * 50;
+}
 export function kcalBounds(dir, tdee, b, sex, level = 'new', minor = false, obeseKg = 0) {
   const H0 = KCAL_HARD[level] || KCAL_HARD.new;
   const H = obeseKg ? { ...H0, def: Math.max(H0.def, Math.round(obeseKg * 0.01 * 7700 / 7)), bmr: Math.min(H0.bmr, 0.7) } : H0;

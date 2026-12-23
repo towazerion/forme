@@ -1,3 +1,4 @@
+import { dietOk, eats } from './home.ts';
 import { pl, tr } from './i18n.ts';
 import { cloudUser } from './cloud.ts';
 import { $, addDays, daysBetween, dec, dk, esc, fmtDate, fromKey, round1, S, save, smooth, UI } from './core.ts';
@@ -251,6 +252,8 @@ export function cycleGentle(k = dk()) {
   return !!L && ((L.en && L.en <= 2) || (L.sym || []).length > 0);
 }
 /** Rétention d'eau probable (avant et au début des règles, pic le 1er jour : White 2011) : la balance ne dit rien du gras. */
+/** v0.10.255 · Règles en retard de plus d'une semaine : la rétention d'eau n'explique plus un poids qui ne descend pas. */
+export const cycleLate = (k = dk()) => { const C: any = cycleDay(k); return C?.phase === 'late' && (C.late || 0) > 7; };
 export function cycleWater(k = dk()) {
   const C = cycleDay(k);
   if (!C || C.hormonal) return false;
@@ -337,10 +340,10 @@ export const CY_FOODS: any[][] = [
   ['Fraises', 150, '1 bol', 0.19, 12, 18, 0, 54],                            // 13014
 ];
 export const CY_NUT = { fe: 3, mg: 4, ca: 5, o3: 6, vc: 7 };
-/** Les meilleurs aliments pour un nutriment, par portion : [{ n, por, v }]. */
+/** Les meilleurs aliments pour un nutriment, par portion, selon le régime : [{ n, por, v }]. */
 export function cyTop(key, n = 5) {
   const i = CY_NUT[key];
-  return CY_FOODS.map((f) => ({ n: f[0], por: f[2], v: f[i] * f[1] / 100 })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v).slice(0, n);
+  return CY_FOODS.filter((f) => dietOk(f[0])).map((f) => ({ n: f[0], por: f[2], v: f[i] * f[1] / 100 })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v).slice(0, n);
 }
 export const cyAmt = (key, v) => (key === 'o3' ? `${dec(round1(v))} g` : `${v >= 10 ? Math.round(v) : dec(round1(v))} mg`);
 
@@ -357,12 +360,13 @@ export function cycleFoodTips(k = dk()) {
   }
   if (!C) return out;
   const ph = C.phase;
-  if (ph === 'menses' || L.flow) out.push({ t: tr('Fer'), p: tr('Les règles font perdre du fer. Repère Anses : 11 mg par jour, 16 mg si tes règles sont abondantes. Le fer de la viande, du poisson et du boudin passe le mieux ; celui des légumineuses passe mieux avec de la vitamine C dans le même repas (poivron, kiwi, agrumes). Thé et café plutôt à distance des repas.'), key: 'fe' });
+  if (ph === 'menses' || L.flow) out.push({ t: tr('Fer'), p: tr(eats('m') ? 'Les règles font perdre du fer. Repère Anses : 11 mg par jour, 16 mg si tes règles sont abondantes. Le fer de la viande et du poisson passe le mieux ; celui des légumineuses passe mieux avec de la vitamine C dans le même repas (poivron, kiwi, agrumes). Thé et café plutôt à distance des repas.' : 'Les règles font perdre du fer. Repère Anses : 11 mg par jour, 16 mg si tes règles sont abondantes. Sans viande, mise sur les légumineuses, le tofu et les graines, avec de la vitamine C dans le même repas (poivron, kiwi, agrumes). Thé et café plutôt à distance des repas.'), key: 'fe' });
   if (sym.includes('cramps') || sym.includes('pain')) out.push({ t: tr('Contre les crampes'), p: tr('Ce qui a le plus de preuves : bouger (marche, vélo, séance légère). La chaleur sur le ventre soulage beaucoup de femmes. Le gingembre a un petit effet dans quelques études. Si la douleur t\'arrête, parles-en à un médecin.') });
-  if (ph === 'luteal' || ph === 'pms' || ph === 'late' || sym.includes('crave')) out.push({ t: tr('Faim d\'avant les règles'), p: tr('Manger un peu plus avant les règles est fréquent : en moyenne environ 170 kcal de plus par jour dans les études. Des collations riches en protéines et en fibres calent mieux (fromage blanc et fruit, œufs, pois chiches grillés, une poignée d\'amandes).') });
-  if (ph === 'pms' || ph === 'late' || sym.includes('bloat') || sym.includes('mood')) out.push({ t: tr('Calcium'), p: tr('Dans un grand essai, 1 200 mg de calcium par jour ont réduit les symptômes d\'avant les règles (ballonnements, humeur, fringales). Les laitages et certaines eaux minérales en apportent beaucoup.'), key: 'ca' });
+  if (ph === 'luteal' || ph === 'pms' || ph === 'late' || sym.includes('crave')) out.push({ t: tr('Faim d\'avant les règles'), p: tr(eats('den') ? 'Manger un peu plus avant les règles est fréquent : en moyenne environ 170 kcal de plus par jour dans les études. Des collations riches en protéines et en fibres calent mieux (fromage blanc et fruit, œufs, pois chiches grillés, une poignée d\'amandes).' : 'Manger un peu plus avant les règles est fréquent : en moyenne environ 170 kcal de plus par jour dans les études. Des collations riches en protéines et en fibres calent mieux (pois chiches grillés, houmous et crudités, yaourt au soja et fruit).') });
+  if (ph === 'pms' || ph === 'late' || sym.includes('bloat') || sym.includes('mood')) out.push({ t: tr('Calcium'), p: tr(eats('d') ? 'Dans un grand essai, 1 200 mg de calcium par jour ont réduit les symptômes d\'avant les règles (ballonnements, humeur, fringales). Les laitages et certaines eaux minérales en apportent beaucoup.' : 'Dans un grand essai, 1 200 mg de calcium par jour ont réduit les symptômes d\'avant les règles (ballonnements, humeur, fringales). Certaines eaux minérales, le tofu et les boissons végétales enrichies en apportent.'), key: 'ca' });
   if ((ph === 'pms' || ph === 'late') && (sym.includes('bloat') || sym.includes('breast'))) out.push({ t: tr('Ballonnements'), p: tr('Moins de sel, d\'alcool et de café peut aider (conseil courant, peu étudié). Boire assez reste utile : la rétention d\'eau n\'empêche pas de boire.') });
   if (ph === 'luteal') out.push({ t: tr('Protéines'), p: tr('Rien à changer : vise tes protéines tous les jours. Certains experts conseillent d\'être plutôt dans le haut de ta fourchette en phase lutéale.') });
+  if (!out.length && !eats('f')) out.push({ t: tr('Oméga-3'), p: tr('Sans poisson, l\'huile de colza et les graines de lin ou de chia en apportent un peu chaque jour. Des compléments à base d\'algues existent aussi.') });
   if (!out.length) out.push({ t: tr('Oméga-3'), p: tr('Deux portions de poisson par semaine, dont un poisson gras (sardine, maquereau, saumon) : bon pour le cœur, et un léger effet possible sur les douleurs de règles.'), key: 'o3' });
   return out;
 }
@@ -579,8 +583,8 @@ export function cycleFoodCard(k = dk()) {
   const C = cycleDay(k);
   return `<div class="card cy-food">
     <div class="row between" style="margin-bottom:4px"><h2>${tr({ meno: 'Ménopause et assiette', preg: 'Grossesse et assiette', post: 'Après bébé : ton assiette' }[cyc().mode] || 'Ton cycle et ton assiette')}</h2>${C && C.phase ? `<span class="pill" style="color:${PHASES[C.phase].color}">${esc(tr(PHASES[C.phase].name))}</span>` : ''}</div>
-    ${tips.slice(0, 3).map((t) => `<div class="cy-ft"><b>${esc(t.t)}</b><p class="small muted">${esc(t.p)}</p>
-      ${t.key ? `<div class="cy-foods">${cyTop(t.key, pregInfo() ? 8 : 5).filter((f) => !pregInfo() || !/thon/i.test(f.n)).slice(0, 5).map((f) => `<span><b>${esc(tr(f.n))}</b><small>${esc(tr(f.por))} · ${cyAmt(t.key, f.v)}</small></span>`).join('')}</div>` : ''}
+    ${tips.slice(0, S.settings.diet === 'vegan' && mamaOn() ? 4 : 3).map((t) => `<div class="cy-ft"><b>${esc(t.t)}</b><p class="small muted">${esc(t.p)}</p>
+      ${t.key && cyTop(t.key).length ? `<div class="cy-foods">${cyTop(t.key, pregInfo() ? 8 : 5).filter((f) => !pregInfo() || !/thon/i.test(f.n)).slice(0, 5).map((f) => `<span><b>${esc(tr(f.n))}</b><small>${esc(tr(f.por))} · ${cyAmt(t.key, f.v)}</small></span>`).join('')}</div>` : ''}
       ${t.key === 'fe' ? `<div class="cy-foods vc"><span class="cy-lab">${tr('+ vitamine C')}</span>${cyTop('vc', 3).map((f) => `<span><b>${esc(tr(f.n))}</b><small>${esc(tr(f.por))} · ${cyAmt('vc', f.v)}</small></span>`).join('')}</div>` : ''}</div>`).join('')}
     <p class="small muted cy-srcline">${tr('Valeurs : table Ciqual 2025 (Anses), par portion.')}</p>
   </div>`;

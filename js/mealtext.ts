@@ -66,7 +66,10 @@ function clean(text: string) {
     .replace(/(\d+) ([a-z]+) et demie?\b/g, (_, a, u) => `${+a + 0.5} ${u}`).replace(/(\d+) (?:and|et) (?:a |1 )?(?:half|demie?)\b/g, (_, a) => String(+a + 0.5)).replace(/(?:\b1 )?\b(?:demie?|half)(?:-| )(?:of )?(?:1 )?/g, '0.5 ').replace(/(?:\b1 )?\b(?:quart|quarter)(?= d| of)/g, '0.25')
     .replace(/(?:\b1 )?\b(?:douzaine|dozen)\b/g, '12').replace(/(?:\b1 )?\bdizaine\b/g, '10').replace(/(\d) ?x (?=[a-z])/g, '$1 ').replace(/ x ?(\d+)\b/g, ' $1')
     .replace(/(?:environ|about|a peu pres|autour de|roughly) /g, '').replace(/\b1 peu (?:de |d')/g, '');
-  t = t.replace(/\bdoeufs?\b/g, "d'oeuf").replace(/ (?:no|without|sans) (?:the )?[a-z]+(?= )/g, (x) => (/sucre|lactose|gluten|sugar|peau|skin/.test(x) ? x : ''));
+  t = t.replace(/\bquiche sans (?:lardons?|jambon|viande)\b/g, 'quiche legumes').replace(/\bdoeufs?\b/g, "d'oeuf").replace(/ (?:no|without|sans) (?:the )?[a-z]+(?= )/g, (x) => (/sucre|lactose|gluten|sugar|peau|skin/.test(x) ? x : ''));
+  // v0.10.255 · « la moitié d'une pizza », « pizza la moitié », « 3/4 d'une pizza », « un reste de riz », « un tupper de pâtes »
+  t = t.replace(/\b(?:la |1 )?moitie (?:de l'|de la |du |des |de |d')(?:1 )?/g, '0.5 ').replace(/(^ ?|[;,+] ?| et | puis )(?:1 )?((?:(?! et | puis )[a-z' ])+?),? (?:la |1 )?moitie(?= ?[;,+]| et | puis | *$)/g, '$10.5 $2')
+    .replace(/\b(0\.\d+) d(?:e |')(?:1 )?/g, '$1 ').replace(/\b((?:\d+(?:\.\d+)? ?(?:kg|gr?|grammes?|ml|cl)|bols?|assiettes?|portions?|verres?|cuilleres?) (?:de |du |d')?)(?:petits? |grands? |gros |bons? )?(?:restes?|tupper(?:ware)?s?|gamelles?) (?:de la |de l'|du |des |de |d')/g, '$1').replace(/\b(?:1 |le |la |les |des |mon |ma |mes )?(?:petite?s? |grande?s? |gros(?:se)?s? |bon(?:ne)?s? )?(?:restes?|tupper(?:ware)?s?|gamelles?) (?:de la |de l'|du |des |de |d')/g, '1 ');
   // expressions où le nombre fait partie du nom
   t = t.replace(/ (?:1 )?omelet(?:te)? (?:de |aux |a |avec |of |with )?(\d) (?:oeufs?|eggs?)\b/g, (_, n) => ` ${+n * 55} g omelette`).replace(/(\d)[- ]egg omelet(?:te)?/g, (_, n) => `${+n * 55} g omelette`)
     .replace(/\b7 ?up\b/g, 'limonade').replace(/\b(pizzas?|paninis?|pates?|tartes?|gratins?|burgers?)((?: aux)?) \d (fromages?|viandes?|saisons?|cheeses?)/g, '$1').replace(/\b(\d+) (?:fromages?|cheese) pizza/g, 'pizza').replace(/\b(cafes?|thes?) sucres?\b/g, '$1 et sucre')
