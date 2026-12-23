@@ -7524,6 +7524,13 @@ test('trop peu mangé, deuxième relecture (v0.10.255) : deux repas très léger
   } finally { T.S.settings = JSON.parse(St); T.S.meals = M0; T.S.food = F0; T.S.weights = W0; T.S.cycle = C0; T.S.activities = A0; T.S.sessions = X0; T.S.care = {}; }
 });
 
+test('repas en une phrase (v0.10.256) : rougail saucisse, poke bowl, petit pain, croissant au beurre, tuppers', async () => {
+  await T.loadContent(); const p = (q) => T.parseMeal(q, true).map((x) => T.pickOf(x)).filter(Boolean).map((x) => `${x.name} ${x.g}`);
+  expect(p('un croissant au beurre'), ['Croissant 60']); expect(p('deux petits pains'), ['Baguette 120']); expect(p('deux tuppers de riz')[0], 'Riz blanc cuit 400'); expect(p("la moitié d'un reste de riz")[0], 'Riz blanc cuit 100'); expect(p('une grappe de raisin')[0], 'Raisin 150');
+  const r = p('rougail saucisse'); expect([r.length, /^Saucisse/.test(r[0]), / 150$/.test(r[0]), /^Sauce tomate 100/.test(r[1])], [2, true, true, true]); expect(p('un poke bowl au saumon').map((x) => x.split(' ')[0]), ['Riz', 'Saumon', 'Avocat']); expect(p('un wrap falafel').some((x) => /^Falafel/.test(x)), true);
+  expect(p('un pain au chocolat').length, 1); expect(p('un petit pain au lait').some((x) => /^Baguette/.test(x)), false); expect(p('riz et beurre').length, 2);
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });
