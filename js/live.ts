@@ -47,8 +47,16 @@ export function whyLine(it) {
   if (r.next === 'calib' && dw) return { t: tr('Charge recalée sur ta première séance') };
   return null;
 }
+/** v0.10.246 · Les cas où la charge ne vient pas de la dernière séance : cycle, rattrapage, réglage. La raison manquait justement quand la charge surprenait. */
+export function ctxLine(it): { up?: boolean; t: string } | null {
+  const a = S.active; if (!a || it.outcome || it.orig || it.back || it.gap || a.soft || a.deload || a.recov || a.back || a.reset) return null;
+  if (it.pz) return { t: tr('Ton cycle : {n} reps, {r} gardées en réserve', { n: it.reps, r: it.prir ?? 2 }) };
+  if (it.pre > it.w) return { up: true, t: tr('On remonte vers {w}, ta charge d\'avant', { w: `${kg(it.pre)} ${U()}` }) };
+  const r: any = lastResult(it.name); if (r && Array.isArray(r.nx) && it.w > 0 && (r.nx[0] ?? null) !== it.w) return { t: tr('Charge réglée depuis la dernière fois') };
+  return null;
+}
 export function lastHTML(it) {
-  const l = lastLine(it.name), w = whyLine(it);
+  const l = lastLine(it.name), w = whyLine(it) || ctxLine(it);
   return l ? `<div class="ex-last">${ic('history')}<span>${esc(l)}${w ? `<b class="${w.up ? 'up' : ''}">${esc(w.t)}</b>` : ''}</span></div>` : '';
 }
 

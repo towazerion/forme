@@ -13,7 +13,7 @@ import { go } from './main.ts';
 import { qrSvg } from './qr.ts';
 import { countedActDays } from './rank.ts';
 import { render } from './render.ts';
-import { bestE1rm, celebrate, e1rm, roundTo } from './session.ts';
+import { bestE1rm, celebrate, e1rm, roundTo, snapLoad } from './session.ts';
 import { shareMonth, shareProfile, shareYear } from './share.ts';
 import { earnedBadges, monthStart, periodStats, sessionRecords, sessionVolume, weekStreak } from './stats.ts';
 import { buzz, closeSheet, ic, openChoices, openStepper, showSheet, toast } from './ui.ts';
@@ -513,7 +513,7 @@ export function acceptTemplate(P = UI.incomingTpl, asMine = false) {
     const x = newExercise(r.name), reps = Math.min(r.max, Math.max(r.min, x.reps || r.min));
     // v0.10.211 : charge connue pour 4 reps, nouvelle fourchette de 10 à 15 : même force estimée, pas la même charge (comme plan.ts › applyPlan)
     const inc = x.inc || 2.5, w = x.w > 0 && !x.bw && !timed(r.name) && x.reps > 0 && reps !== x.reps ? Math.max(inc, Math.min(x.w, barW(barOf(r.name))), roundTo((x.w * (1 + Math.min(12, x.reps) / 30)) / (1 + Math.min(15, reps) / 30), inc)) : x.w;
-    return { ...x, sets: r.sets, min: r.min, max: r.max, reps, w, rest: r.rest };
+    return { ...x, sets: r.sets, min: r.min, max: r.max, reps, w: w > 0 && !x.bw ? snapLoad({ name: r.name }, w) : w, rest: r.rest };
   });
   // même nom qu'une séance déjà là : « Full body A (2) », pour les distinguer dans la liste
   let name = P.name;

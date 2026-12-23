@@ -20,29 +20,37 @@ export const FX = (() => {
       const o = gl.createShader(type);
       gl.shaderSource(o, src);
       gl.compileShader(o);
-      return gl.getShaderParameter(o, gl.COMPILE_STATUS) ? o : (console.info('FX shader', gl.getShaderInfoLog(o)), null);
+      return o;
     };
-    const v = sh(gl.VERTEX_SHADER, VS), f = sh(gl.FRAGMENT_SHADER, fs);
-    if (!v || !f) return null;
-    const p = gl.createProgram();
+    const v = sh(gl.VERTEX_SHADER, VS), f = sh(gl.FRAGMENT_SHADER, fs), p = gl.createProgram();
     gl.attachShader(p, v); gl.attachShader(p, f); gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) return null;
+    const U: Record<string, WebGLUniformLocation> = {}, P: any = { gl, U, ready: false };
+    // la compilation se fait à côté : demander son état tout de suite bloquerait la page (0,1 à 0,5 s par programme)
+    whenLinked(gl, p, () => {
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { if (!gl.isContextLost()) console.info('FX shader', gl.getShaderInfoLog(f)); canvas.dispatchEvent(new Event('fx-lost', { bubbles: true })); return; }
     gl.useProgram(p);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(p, 'a');
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    const U: Record<string, WebGLUniformLocation> = {};
     for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) {
       const u = gl.getActiveUniform(p, i);
       U[u.name] = gl.getUniformLocation(p, u.name);
     }
-    return { gl, U };
+      P.ready = true; P.onready?.();
+    });
+    return P;
+  }
+  /** Appelle fn quand le programme est lié, sans bloquer si le navigateur sait le dire (KHR_parallel_shader_compile). */
+  function whenLinked(gl, p, fn) {
+    const x = gl.getExtension('KHR_parallel_shader_compile');
+    const look = () => { if (gl.isContextLost()) return; if (!x || gl.getProgramParameter(p, x.COMPLETION_STATUS_KHR)) fn(); else setTimeout(look, 30); };
+    setTimeout(look, 30);
   }
 
   function fit(canvas, gl, scale, cap) {
-    const r = canvas.getBoundingClientRect();
+    const it = canvas.__fx, r = it.box ||= { width: canvas.clientWidth, height: canvas.clientHeight };   // mesuré une fois, puis à chaque changement de taille (ResizeObserver)
     const d = Math.min(devicePixelRatio || 1, cap) * scale;
     const w = Math.max(2, Math.round(r.width * d)), h = Math.max(2, Math.round(r.height * d));
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; gl.viewport(0, 0, w, h); }
@@ -55,19 +63,24 @@ export const FX = (() => {
   const rq = matchMedia('(prefers-reduced-motion: reduce)');
   let reduced = rq.matches;
   rq.addEventListener?.('change', () => { reduced = rq.matches; items.forEach((it) => { it.dirty = true; }); kick(); });
-  let raf = 0, last = 0;
+  let raf = 0, last = 0, tm = 0, seen = performance.now();
+  // v0.10.246 : 30 images par seconde quand rien ne bouge sous le doigt, 60 dès qu'on touche ou défile (deux à trois fois moins de travail pour le téléphone)
+  for (const n of ['pointerdown', 'pointermove', 'keydown', 'scroll']) window.addEventListener(n, () => { seen = performance.now(); }, { passive: true, capture: true });
   function loop(now) {
     raf = 0;
     const dt = last ? Math.min(0.05, (now - last) / 1000) : 1 / 60;
     last = now;
     let more = false;
-    for (const it of items) if (it.visible && it.frame(dt)) more = true;
-    if (more && !document.hidden) raf = requestAnimationFrame(loop); else last = 0;
+    let fast = false;
+    for (const it of items) if (it.visible && it.frame(dt)) { more = true; if (!it.slow) fast = true; }
+    if (!more || document.hidden) { last = 0; return; }
+    if (fast || now - seen < 500) raf = requestAnimationFrame(loop);
+    else { raf = -1; tm = window.setTimeout(() => { tm = 0; raf = requestAnimationFrame(loop); }, 24); }
   }
-  const kick = () => { if (!raf && !document.hidden) raf = requestAnimationFrame(loop); };
+  const kick = () => { if (tm) { clearTimeout(tm); tm = 0; raf = 0; } if (!raf && !document.hidden) raf = requestAnimationFrame(loop); };
   document.addEventListener('visibilitychange', kick);
   const io = new IntersectionObserver((es) => { es.forEach((e) => { if (e.target.__fx) e.target.__fx.visible = e.isIntersecting; }); kick(); });
-  const ro = new ResizeObserver((es) => { es.forEach((e) => { if (e.target.__fx) e.target.__fx.dirty = true; }); kick(); });
+  const ro = new ResizeObserver((es) => { es.forEach((e) => { if (e.target.__fx) { e.target.__fx.dirty = true; e.target.__fx.box = null; } }); kick(); });
   function add(it, canvas) {
     canvas.__fx = it; it.visible = true; it.dirty = true;
     items.add(it); io.observe(canvas); ro.observe(canvas);
@@ -155,6 +168,7 @@ void main(){
       set breathe(v) { s.breathe = !!v; kick(); },
       set dark(v) { s.dark = v ? 1 : 0; it.dirty = true; kick(); },
       frame(dt) {
+        if (!P.ready) return false;
         let more = stepColors(s.cs, dt);
         const kk = 1 - Math.exp(-dt * 7);
         if (Math.abs(s.focusT - s.focus) + Math.abs(s.levelT - s.level) > 0.002) more = true;
@@ -168,7 +182,8 @@ void main(){
         s.acc += dt;
         if (!more && !it.dirty) return false;
         const moving = s.cs.k < 1 || Math.abs(s.focusT - s.focus) + Math.abs(s.levelT - s.level) > 0.01;
-        if (s.acc < (moving ? 0 : 1 / 30) && !it.dirty) return true;       // 30 images/s suffisent pour un fond flou immobile
+        it.slow = !moving && Math.abs(dx) + Math.abs(dy) < 0.01;
+        if (s.acc < (moving ? 0 : 1 / 30 - 0.006) && !it.dirty) return true;       // 30 images/s suffisent pour un fond flou immobile
         s.acc = 0; it.dirty = false;
         fit(canvas, gl, o.scale || 0.5, 2);
         const [c1, c2, c3] = s.cs.cur;
@@ -180,6 +195,7 @@ void main(){
         return more;
       },
     };
+    P.onready = () => { it.ready = true; it.dirty = true; o.onready?.(); kick(); };
     return add(it, canvas);
   }
 
@@ -326,6 +342,7 @@ void main(){
       set dark(v) { s.dark = v ? 1 : 0; it.dirty = true; kick(); },
       spin(v) { s.vy = v; kick(); },
       frame(dt) {
+        if (!P.ready) return false;
         let more = stepColors(s.cs, dt);
         const idle = reduced ? 0 : IDLE;
         if (!s.drag) {
@@ -339,7 +356,8 @@ void main(){
         if (s.pop < 1) { s.pop = Math.min(1, s.pop + dt / 0.55); more = true; }
         s.acc += dt;
         if (!more && !it.dirty) return false;
-        if (s.acc < 1 / 60 - 0.002 && !it.dirty) return true;
+        it.slow = !s.drag && s.pop >= 1 && s.cs.k >= 1 && Math.abs(s.vy - idle) < 0.05 && Math.abs(s.vp) < 0.05;
+        if (s.acc < (it.slow && performance.now() - seen > 500 ? 1 / 30 - 0.006 : 1 / 60 - 0.002) && !it.dirty) return true;
         s.acc = 0; it.dirty = false;
         fit(canvas, gl, 1, 1.75);
         const k = s.pop, back = 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2);   // petit rebond à l'apparition
@@ -352,6 +370,7 @@ void main(){
         return more;
       },
     };
+    P.onready = () => { it.ready = true; it.dirty = true; o.onready?.(); kick(); };
     return add(it, canvas);
   }
 
@@ -403,14 +422,15 @@ void main(){
   function mesh(canvas, o) {
     const gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: true, depth: true, powerPreference: 'low-power' });
     if (!gl) return null;
-    const sh = (t, src) => { const x = gl.createShader(t); gl.shaderSource(x, src); gl.compileShader(x); return gl.getShaderParameter(x, gl.COMPILE_STATUS) ? x : (console.info('FX mesh', gl.getShaderInfoLog(x)), null); };
+    const sh = (t, src) => { const x = gl.createShader(t); gl.shaderSource(x, src); gl.compileShader(x); return x; };
     const vs = sh(gl.VERTEX_SHADER, VS_MESH), fs = sh(gl.FRAGMENT_SHADER, FS_MESH);
-    if (!vs || !fs) return null;
     const pr = gl.createProgram(); gl.attachShader(pr, vs); gl.attachShader(pr, fs); gl.linkProgram(pr);
-    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return null;
-    gl.useProgram(pr);
-    const U: Record<string, WebGLUniformLocation> = {}; ['uR', 'uAsp', 'uDist', 'uF', 'uScale', 'uC1', 'uC2', 'uG', 'uBlink', 'uEyeY'].forEach((n) => { U[n] = gl.getUniformLocation(pr, n); });
-    const A = { p: gl.getAttribLocation(pr, 'aP'), n: gl.getAttribLocation(pr, 'aN'), m: gl.getAttribLocation(pr, 'aM') };
+    const U: Record<string, WebGLUniformLocation> = {}, A = { p: 0, n: 0, m: 0 };
+    const linked = new Promise<void>((ok, ko) => whenLinked(gl, pr, () => {
+      if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return ko(new Error('programme'));
+      gl.useProgram(pr); ['uR', 'uAsp', 'uDist', 'uF', 'uScale', 'uC1', 'uC2', 'uG', 'uBlink', 'uEyeY'].forEach((n) => { U[n] = gl.getUniformLocation(pr, n); });
+      A.p = gl.getAttribLocation(pr, 'aP'); A.n = gl.getAttribLocation(pr, 'aN'); A.m = gl.getAttribLocation(pr, 'aM'); ok();
+    }));
     const soft = o.kind === 'mascot';   // la mascotte se balance et revient de face ; les emblèmes tournent
     const s = { yaw: soft ? 0 : -0.35, pitch: soft ? 0.04 : 0.12, vy: soft ? 0 : 0.5, vp: 0, drag: false, lx: 0, ly: 0, lt: 0, n: 0, big: false, ready: false, pop: 0, cols: o.colors.map(hex), t: Math.random() * 9, blink: 0, nextBlink: 2 + Math.random() * 3 };
     const IDLE = soft ? 0 : 0.45;
@@ -424,7 +444,7 @@ void main(){
     });
     const up = () => { s.drag = false; canvas.classList.remove('grab'); kick(); };
     canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
-    fetch(o.url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status))).then((buf) => {
+    Promise.all([fetch(o.url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status))), linked]).then(([buf]) => {
       const dv = new DataView(buf), nv = dv.getUint32(0, true), ni = dv.getUint32(4, true);
       s.big = nv > 65535;
       if (s.big && !gl.getExtension('OES_element_index_uint')) throw new Error('index 32 bits');
@@ -578,7 +598,7 @@ function watchFps() {
 /** Place un objet en verre dans chaque élément [data-glass] (data-shape, data-c1/data-c2, data-spin facultatifs).
     Le canvas de chaque clé est gardé et replacé à chaque affichage : un seul contexte WebGL par objet. */
 export function mountGlass(root, cols, dark, shape) {
-  if (!FX.ok || !fxOn()) return;
+  if (!FX.ok || !fxOn() || document.querySelector('#gate:not(.closing), #onboard:not(.closing)')) return;   // caché par l'écran du compte ou la présentation : rien à dessiner
   root.querySelectorAll('[data-glass]').forEach((slot) => {
     const key = slot.dataset.glass;
     let o = AMB.objs[key];
@@ -588,7 +608,7 @@ export function mountGlass(root, cols, dark, shape) {
       const cv = document.createElement('canvas');
       cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', tr('Objet en verre : fais-le tourner du doigt'));
       slot.appendChild(cv);
-      const fx = FX.glass(cv, { colors: c, dark, shape: sh, spin: slot.dataset.spin ? +slot.dataset.spin : undefined });
+      const fx = FX.glass(cv, { colors: c, dark, shape: sh, spin: slot.dataset.spin ? +slot.dataset.spin : undefined, onready: () => { cv.closest('[data-glass]')?.classList.add('has-gl'); } });
       if (!fx) { slot.classList.add('no-gl'); return; }
       o = AMB.objs[key] = { cv, fx, slot };
       // v0.10.172 : contexte perdu (iOS en arrière-plan) : l'image de secours revient au lieu d'une case vide
@@ -599,27 +619,28 @@ export function mountGlass(root, cols, dark, shape) {
       if (slot.dataset.spin && o.slot !== slot) o.fx.spin(+slot.dataset.spin);
       o.slot = slot;
     }
-    slot.classList.add('has-gl');
+    if (o.fx.ready) slot.classList.add('has-gl');
     slot.closest('.hero')?.classList.add('has-obj');
   });
 }
+let FX_GO = false, FX_WAIT = false, ROOT_K = '';
+export function rootColors(cols) { const k = cols.join(); if (k === ROOT_K) return; ROOT_K = k; const root = document.documentElement.style; root.setProperty('--a1', cols[0]); root.setProperty('--a2', cols[1]); root.setProperty('--a3', cols[2]); }
 /** Appelée après chaque affichage (render) et à chaque changement de thème ou de minuteur. */
 export function ambient() {
   if (!FX.ok || typeof document === 'undefined' || !document.body) return;
   const on = fxOn();
-  document.body.classList.toggle('fx-on', on && !!AMB.bg);
+  document.body.classList.toggle('fx-on', on && !!AMB.bg?.ready);
   if (!on) { if (AMB.bg) AMB.bg.energy = 0; return; }
   const dark = document.documentElement.classList.contains('dark');
   const { cols, focus, energy, groups } = ambientFor(document.body.dataset.screen || 'home', dark);
-  const root = document.documentElement.style;
-  root.setProperty('--a1', cols[0]); root.setProperty('--a2', cols[1]); root.setProperty('--a3', cols[2]);
-  // fond
+  rootColors(cols);
+  // fond : le tout premier attend que la page soit affichée (contexte WebGL et programmes : du travail pour le téléphone)
+  if (!FX_GO) { if (!FX_WAIT) { FX_WAIT = true; requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => { FX_GO = true; ambient(); mountSpin(); mountLumi(); }, 0))); } return; }
   watchFps();
   if (!AMB.bg) {
     const c = document.getElementById('fx-bg');
-    AMB.bg = c ? FX.aurora(c, { host: window, colors: cols, dark, focus, energy, scale: 0.5 }) : null;
+    AMB.bg = c ? FX.aurora(c, { host: window, colors: cols, dark, focus, energy, scale: 0.5, onready: () => document.body.classList.add('fx-on') }) : null;
     if (!AMB.bg) return;
-    document.body.classList.add('fx-on');
     c.addEventListener('fx-lost', () => { AMB.bg = null; document.body.classList.remove('fx-on'); }, { once: true });
   }
   const key = cols.join() + dark;
@@ -649,7 +670,7 @@ if (FX.ok && typeof MutationObserver === 'function') {
 export const LUMI = { cv: null, fx: null };
 export const LUMI_COLORS = ['#ff9a7a', '#ff5d8f', '#ff6f8a'];   // corps, teinte des ombres, joues
 export function mountLumi(root = document) {
-  if (!FX.ok || !fxOn()) return;
+  if (!FX.ok || !fxOn() || !FX_GO) return;
   const slot = root.querySelector<HTMLInputElement>('[data-lumi]');
   if (!slot) return;
   if (!LUMI.cv) {
@@ -663,6 +684,7 @@ export function mountLumi(root = document) {
 }
 export function mountSpin() {
   if (!FX.ok || !fxOn()) return;   // v0.10.122 : effets coupés → l'emblème reste une image, comme l'objet en verre et Lumi
+  if (!FX_GO) return;
   const box = document.querySelector<HTMLInputElement>('.rank-spin');
   if (!box || box.dataset.ready) return;
   box.dataset.ready = '1';

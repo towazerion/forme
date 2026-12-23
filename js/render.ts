@@ -7,7 +7,7 @@ import { LOC, enLoaded, getLang, loadEN, nf, setLang, tr } from './i18n.ts';
 import { syncBell } from './feedlife.ts';
 import { logAppError } from './errors.ts';
 import { syncGate } from './friends.ts';
-import { ambient, ambientFor, mountSpin } from './fx.ts';
+import { ambient, ambientFor, fxOn, mountSpin, rootColors } from './fx.ts';
 import { levelView } from './level.ts';
 import { go, renderTabs } from './main.ts';
 import { sessionView, summaryView } from './session.ts';
@@ -186,6 +186,9 @@ export function render(scrollTop = false, anim = null) {
   repaintColors();
   $('#topbar').hidden = sess;   // v0.10.232 : la séance a son propre en-tête, sur une ligne
   let reused = false;
+  // v0.10.246 · l'animation d'entrée se relance ici, page vide : un seul calcul de style pour tout l'écran ensuite (avant : trois)
+  const tb = $('#topbar');
+  if (anim) { v.className = ''; tb.classList.remove('anim', 'page-fwd', 'page-back'); if (!leaving) v.replaceChildren(); void v.offsetWidth; }
   if (sess) {
     $('#subtitle').textContent = tr('Séance en cours');
     $('#title').textContent = tr(S.active.name);
@@ -215,10 +218,7 @@ export function render(scrollTop = false, anim = null) {
   badge.hidden = true;   // v0.9.11 : le rang est une pastille dans la carte du jour (js/home.ts)
   v.className = '';
   if (anim) {
-    void v.offsetWidth; // relance l'animation
-    v.classList.add('enter', `enter-${anim}`);
-    const tb = $('#topbar');
-    tb.classList.remove('anim', 'page-fwd', 'page-back'); void tb.offsetWidth; tb.classList.add('anim', `page-${anim}`);
+    v.classList.add('enter', `enter-${anim}`); tb.classList.add('anim', `page-${anim}`);
   }
   if (!inSession && !UI.rank && !reused) AFTER[UI.tab]?.();
   renderTabs();
@@ -286,6 +286,7 @@ window.addEventListener('scroll', () => releasePress(true), { passive: true });
 export function repaintColors() {
   if (typeof ambientFor !== 'function') return;
   const cols = ambientFor(document.body.dataset.screen, document.documentElement.classList.contains('dark')).cols;
+  if (fxOn()) rootColors(cols);   // avant de remplir l'écran : changer une couleur de la racine recalcule tout ce qu'il y a dessous
   [$('#view'), $('#topbar')].forEach((el) => pageColors(el, cols));
 }
 /** Couleurs d'une page, posées sur la page elle-même (la copie qui s'en va et l'aperçu gardent donc les leurs). */

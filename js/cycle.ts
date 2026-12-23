@@ -2,7 +2,7 @@ import { pl, tr } from './i18n.ts';
 import { cloudUser } from './cloud.ts';
 import { $, addDays, daysBetween, dec, dk, esc, fmtDate, fromKey, round1, S, save, smooth, UI } from './core.ts';
 import { go } from './main.ts';
-import { MAMA_DANGER, POST_SYM, PREG_SYM, mamaCard, mamaEnter, mamaFresh, mamaFoodTips, mamaOn, mamaRough, mamaSettingsHTML, mamaSyms, mamaTip, openMama, openMamaLearn } from './mama.ts';
+import { MAMA_DANGER, POST_SYM, PREG_SYM, mamaCard, mamaEnter, mamaFresh, mamaFoodTips, mamaOn, mamaRough, mamaSettingsHTML, mamaSyms, mamaTip, openMama, openMamaLearn, mamaDanger, pregInfo, mamaAlert } from './mama.ts';
 import { GOALS, profileOf } from './plan.ts';
 import { render } from './render.ts';
 import { startSession } from './session.ts';
@@ -119,9 +119,11 @@ export const isDayKey = (k) => typeof k === 'string' && /^\d{4}-\d{2}-\d{2}$/.te
 export const median = (a) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 
 /** Durées des cycles notés (entre deux débuts de règles). */
+/** v0.10.246 · Fin de la dernière grossesse ou naissance : les règles d'avant ne disent plus rien du cycle en cours. '' : jamais. */
+export const cycleBase = () => { const c = cyc(), s = c.preg?.since || '', pu = c.preg?.until, a = [pu && pu >= s && !(c.post?.birth >= s) ? pu : '', c.post?.birth].filter(isDayKey).sort(); return c.mode === 'preg' ? '' : a[a.length - 1] || ''; };
 export function cycleLens(P = cyPeriods()) {
-  const out = [];
-  for (let i = 1; i < P.length; i++) out.push(daysBetween(P[i - 1].s, P[i].s));
+  const out = [], b = cycleBase();
+  for (let i = 1; i < P.length; i++) out.push(b && P[i - 1].s < b && P[i].s >= b ? 0 : daysBetween(P[i - 1].s, P[i].s));   // 0 : une grossesse entre les deux, pas un cycle
   return out;
 }
 /** Mon cycle habituel : durée et règles (médiane des 6 derniers), régularité. */
@@ -144,7 +146,7 @@ export function cycleDay(k = dk()) {
   if (!cycleTracks()) return null;
   const P = cyPeriods().filter((p) => p.s <= k);
   const last = P[P.length - 1];
-  if (!last) return null;
+  if (!last || last.s < cycleBase()) return null;
   const U = cycleUsual(), day = daysBetween(last.s, k) + 1;
   // règles en cours sans fin notée : saignement les jours habituels, puis seulement si un flux est noté (jusqu'à 10 j)
   const flowNear = (cyLogOf(k)?.flow || 0) > 0 || (cyLogOf(addDays(k, -1))?.flow || 0) > 0;
@@ -160,13 +162,15 @@ export function cycleDay(k = dk()) {
   else if (day >= ovDay - 2) phase = 'ovulation';
   else phase = 'follicular';
   const conf = U.n >= 2 && U.regular !== false ? 'ok' : 'low';
-  return { day, start: last.s, next, late: Math.max(0, day - U.len), ov: addDays(last.s, ovDay - 1), ovDay, phase, bleeding, conf, U };
+  return { day, start: last.s, next, late: Math.max(0, day - U.len - 1), ov: addDays(last.s, ovDay - 1), ovDay, phase, bleeding, conf, U };
 }
 
 /* ---------- Saisie ---------- */
 /** Début des règles (aujourd'hui par défaut). Les règles précédentes encore ouvertes sont closes la veille au plus tard. */
 export function periodStart(k = dk()) {
   const c = cyc();
+  // v0.10.246 : règles revenues avant le jour où la fin de la grossesse a été déclarée : c'est elles qui comptent
+  const g = c.preg; if (c.mode !== 'preg' && g?.until && k <= g.until && k >= (g.since || '')) g.until = addDays(k, -1);
   if (c.periods.some((p) => p.s === k)) return false;
   // un début noté dans des règles déjà en cours (deux jours de suite) : on garde le premier
   if (c.periods.some((p) => p.s < k && (p.e || addDays(p.s, 9)) >= k && daysBetween(p.s, k) < 3)) return false;
@@ -257,9 +261,9 @@ export function cycleWater(k = dk()) {
 export function cycleAlerts(k = dk()) {
   if (!cycleTracks()) return [];
   const out = [], c = cyc(), P = cyPeriods(), U = cycleUsual(), age = cyAge(), teen = age && age < 18;
-  const last = P[P.length - 1];
+  const last = P[P.length - 1], base = cycleBase(), after = !!last && last.s < base;
   if (!last) return out;
-  const since = daysBetween(last.s, k);
+  const since = daysBetween(after ? (isDayKey(c.post?.until) && c.post.until > base ? c.post.until : base) : last.s, k);
   const deficit = (GOALS[S.settings.goal] || GOALS.muscle).dir < 0;
   // v0.9.96 · règles en retard ou absentes : on demande d'abord si elles ne sont pas venues sans être notées
   // (« Pas encore » répondu : plus de question pendant 3 semaines)
@@ -267,9 +271,9 @@ export function cycleAlerts(k = dk()) {
   if (c.mode === 'natural') {
     if (since >= CY.amen) out.push({ id: 'amen', tone: 'warn', ask, title: tr('Pas de règles depuis {n} jours', { n: since }),
       text: tr('Trois mois sans règles mérite un rendez-vous chez ton médecin ou ta gynécologue. Une cause fréquente chez les sportives : ne pas manger assez pour ce que l\'on dépense (on parle de REDs). Grossesse, stress, thyroïde ou ovaires polykystiques sont d\'autres pistes.') + (deficit ? tr(' En attendant, Forme ne te proposera plus de baisser tes calories.') : '') });
-    else if (U.n >= 1 && since + 1 > U.len + 7) out.push({ id: 'late', tone: 'info', ask, title: tr('Règles en retard de {n} jours', { n: since + 1 - U.len }),
+    else if (!after && U.n >= 1 && since + 1 > U.len + 7) out.push({ id: 'late', tone: 'info', ask, title: tr('Règles en retard de {n} jours', { n: since - U.len }),
       text: tr('Un retard est fréquent (stress, fatigue, voyage, alimentation, entraînement plus dur). Si une grossesse est possible, un test lève le doute. Au-delà de 3 mois sans règles, parles-en à un médecin.') });
-    const recent = cycleLens(P).slice(-3), m = recent.length >= 3 ? median(recent) : null;
+    const recent = cycleLens(P).filter(Boolean).slice(-3), m = recent.length >= 3 ? median(recent) : null;
     const lo = teen ? CY.teenMin : CY.normMin, hi = teen ? CY.teenMax : CY.normMax;
     if (m != null && (m < lo || m > hi)) out.push({ id: 'range', tone: 'warn', title: tr(m < lo ? 'Cycles courts : {n} jours' : 'Cycles longs : {n} jours', { n: Math.round(m) }),
       text: tr(teen ? 'Un cycle dure d\'habitude de {lo} à {hi} jours les premières années. Plusieurs cycles en dehors de cette plage, c\'est à signaler à un médecin : souvent rien de grave, mais ça se vérifie.' : 'Un cycle dure d\'habitude de {lo} à {hi} jours. Plusieurs cycles en dehors de cette plage, c\'est à signaler à un médecin : souvent rien de grave, mais ça se vérifie.', { lo, hi }) });
@@ -421,7 +425,7 @@ export function cycleCard(foot = '') {
     <div class="cy-top">
       ${C ? cycleRing(C) : `<span class="cy-badge">${ic('drop')}</span>`}
       <span class="grow"><span class="sub">${C ? (C.hormonal ? tr('Contraception hormonale') : ph ? tr(ph.name) : '') : tr('Ton cycle')}${C && !C.hormonal && C.conf === 'low' && C.phase !== 'menses' ? ` <span class="pill">${tr('estimé')}</span>` : ''}</span>
-        <b class="cy-head">${!C ? tr('Note le début de tes prochaines règles') : C.phase === 'menses' ? tr('Jour {n} des règles', { n: C.day }) : C.hormonal ? tr('Jour {n} depuis les derniers saignements', { n: C.day }) : C.phase === 'late' ? tr(pl(C.late) ? 'Règles attendues depuis {n} jours' : 'Règles attendues depuis {n} jour', { n: C.late }) : tr(pl(daysBetween(today, C.next)) ? 'Règles dans ~{n} jours' : 'Règles dans ~{n} jour', { n: daysBetween(today, C.next) })}</b>
+        <b class="cy-head">${!C ? tr('Note le début de tes prochaines règles') : C.phase === 'menses' ? tr('Jour {n} des règles', { n: C.day }) : C.hormonal ? tr('Jour {n} depuis les derniers saignements', { n: C.day }) : C.phase === 'late' ? !C.late ? tr('Règles attendues aujourd\'hui') : tr(pl(C.late) ? 'Règles attendues depuis {n} jours' : 'Règles attendues depuis {n} jour', { n: C.late }) : tr(pl(daysBetween(today, C.next)) ? 'Règles dans ~{n} jours' : 'Règles dans ~{n} jour', { n: daysBetween(today, C.next) })}</b>
         <span class="cy-tip">${esc(alerts.some((a) => a.id === 'amen') ? tr('Tu peux continuer à t\'entraîner. Mange à ta faim et parles-en à un médecin.') : (cycleRough(today) && ph ? tr(ph.body) : cycleTrainTip(today)) || (ph ? tr(ph.body) : tr('Les phases s\'afficheront ici, avec des conseils adaptés.')))}</span></span>
     </div>
     ${feel ? `<p class="cy-feel">${ic('check')}<span>${tr('Aujourd\'hui : {f}', { f: esc(feel) })}</span></p>` : ''}
@@ -503,7 +507,9 @@ export function openCycle() {
       <button class="icon" data-action="period-del" data-s="${p.s}" aria-label="${tr('Supprimer les règles du {d}', { d: fmtDate(p.s, { day: 'numeric', month: 'long' }) })}">${ic('x')}</button></div>`;
   }).join('');
   $('#sheet-title').textContent = tr('Mon cycle');
+  const inP = P.length && P[P.length - 1].open && daysBetween(P[P.length - 1].s, today) < 10;
   $('#sheet-body').innerHTML = `
+    <div class="grid2 cy-quick">${inP ? '' : `<button class="tinted with-ic" data-action="period-start">${ic('drop')}${tr('J\'ai mes règles')}</button>`}<button class="tinted with-ic" data-action="cycle-checkin">${ic(cyLogOf(today) ? 'check' : 'plus')}${tr('Ressenti')}</button></div>
     ${C && !C.hormonal ? `<div class="cy-now" style="--cy:${PHASES[C.phase].color}">${cycleRing(C, 92)}<div class="grow"><b>${tr(PHASES[C.phase].name)}</b>
       <p class="small muted">${esc(tr(PHASES[C.phase].body))}</p>
       <p class="small">${tr('Prochaines règles vers le <b>{d}</b>', { d: fmtDate(C.next, { day: 'numeric', month: 'long' }) })}${C.conf === 'low' ? tr(' (estimation : il faut 2 ou 3 cycles notés pour qu\'elle s\'affine)') : ''}.</p></div></div>` : ''}
@@ -574,7 +580,7 @@ export function cycleFoodCard(k = dk()) {
   return `<div class="card cy-food">
     <div class="row between" style="margin-bottom:4px"><h2>${tr({ meno: 'Ménopause et assiette', preg: 'Grossesse et assiette', post: 'Après bébé : ton assiette' }[cyc().mode] || 'Ton cycle et ton assiette')}</h2>${C && C.phase ? `<span class="pill" style="color:${PHASES[C.phase].color}">${esc(tr(PHASES[C.phase].name))}</span>` : ''}</div>
     ${tips.slice(0, 3).map((t) => `<div class="cy-ft"><b>${esc(t.t)}</b><p class="small muted">${esc(t.p)}</p>
-      ${t.key ? `<div class="cy-foods">${cyTop(t.key, 5).map((f) => `<span><b>${esc(tr(f.n))}</b><small>${esc(tr(f.por))} · ${cyAmt(t.key, f.v)}</small></span>`).join('')}</div>` : ''}
+      ${t.key ? `<div class="cy-foods">${cyTop(t.key, pregInfo() ? 8 : 5).filter((f) => !pregInfo() || !/thon/i.test(f.n)).slice(0, 5).map((f) => `<span><b>${esc(tr(f.n))}</b><small>${esc(tr(f.por))} · ${cyAmt(t.key, f.v)}</small></span>`).join('')}</div>` : ''}
       ${t.key === 'fe' ? `<div class="cy-foods vc"><span class="cy-lab">${tr('+ vitamine C')}</span>${cyTop('vc', 3).map((f) => `<span><b>${esc(tr(f.n))}</b><small>${esc(tr(f.por))} · ${cyAmt('vc', f.v)}</small></span>`).join('')}</div>` : ''}</div>`).join('')}
     <p class="small muted cy-srcline">${tr('Valeurs : table Ciqual 2025 (Anses), par portion.')}</p>
   </div>`;
@@ -658,13 +664,14 @@ export const ACTIONS_CYCLE = {
   'cy-flow': (el) => { UI.cyDraft.flow = +el.dataset.v; buzz(6); renderCheckin(); },
   'cy-sym': (el) => { const d = UI.cyDraft, v = el.dataset.v; d.sym = d.sym.includes(v) ? d.sym.filter((x) => x !== v) : [...d.sym, v]; buzz(6); renderCheckin(); },
   'cy-save': () => {
-    const d = UI.cyDraft;
+    const d = UI.cyDraft, had = new Set(cyLogOf(d.k)?.sym || []), fresh = mamaOn() && d.sym.some((s) => MAMA_DANGER.includes(s) && !had.has(s));   // un NOUVEAU signe d'alerte
     cycleLog(d.k, { flow: d.flow, sym: d.sym, en: d.en });
     // saignements notés sans règles en cours : on propose de noter le début
     // v0.10.158 : pas pendant des règles encore ouvertes (moins de 10 jours, la borne de cycleDay) : elles étaient coupées en deux
     const P = cyPeriods(), last = P[P.length - 1];
     if (d.flow >= 2 && cycleTracks() && (!last || daysBetween(last.end, d.k) > 3) && !(last?.open && daysBetween(last.s, d.k) < 10) && cyc().mode === 'natural' && d.k === dk() && confirm(tr('Ce sont tes règles ? Noter leur début aujourd\'hui'))) periodStart(d.k);
     closeSheet(); render();
+    if (fresh || (mamaDanger(d.k) && mamaAlert(d.k))) { const run: any = S.active?.kind === 'cardio' ? S.active.run : null; if (run && !run.pause) run.pause = Date.now(); if (cyc().advAt >= d.k) cyc().advAt = addDays(d.k, -1); save(); render(); toast(tr('Noté. Pas de sport : appelle ta maternité (urgence : 15)')); return; }
     toast(cycleRough(d.k) ? tr('Noté. Une version douce de ta séance t\'attend') : tr('Ressenti noté'));
   },
   'cycle-open': () => (mamaOn() ? openMama() : openCycle()),

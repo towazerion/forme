@@ -47,7 +47,7 @@ export function openKnown(code: string) {
   return true;
 }
 /** Sous la quantité d'un produit scanné : corriger ce qui est faux, ou relire la base. */
-export const scanLinks = (P) => (P.code ? `<div class="scan-links"><button class="linkish" data-action="scan-fix">${tr('Corriger les valeurs')}</button>${scanOf(P.code)?.own ? '' : `<button class="linkish" data-action="scan-refresh">${tr('Actualiser')}</button>`}</div>` : '');
+export const scanLinks = (P) => (P.id ? `<div class="scan-links"><button class="linkish" data-action="meal-fix">${tr('Corriger les valeurs')}</button></div>` : P.code ? `<div class="scan-links"><button class="linkish" data-action="scan-fix">${tr('Corriger les valeurs')}</button>${scanOf(P.code)?.own ? '' : `<button class="linkish" data-action="scan-refresh">${tr('Actualiser')}</button>`}</div>` : '');
 
 /* ---------- Repas perso, ou étiquette recopiée ---------- */
 /** Les calories annoncées collent-elles aux macros ? (kJ recopiés à la place des kcal : 4,2 fois trop) */
@@ -67,8 +67,8 @@ export function customHTML(name = '', code = '', v: any = {}) {
       <p class="small muted" style="margin-top:6px">${tr('Seules les calories sont obligatoires : sans protéines, le total le signale.')}</p>
       <div id="cm-ask" role="alert"></div>
     </div>
-    <button class="primary block big" style="margin-top:12px" data-action="meal-custom">${tr(code ? 'Retenir et ajouter' : 'Ajouter ce repas')}</button>
-    <button class="plain block" data-action="meal-back" style="margin-top:6px">${tr('Retour à la liste')}</button>`;
+    <button class="primary block big" style="margin-top:12px" data-action="meal-custom">${tr(UI.cmFix ? 'Enregistrer' : code ? 'Retenir et ajouter' : 'Ajouter ce repas')}</button>
+    <button class="plain block" data-action="${UI.cmFix ? 'sheet-close' : 'meal-back'}" style="margin-top:6px">${tr(UI.cmFix ? 'Annuler' : 'Retour à la liste')}</button>`;
 }
 const val = (id) => String($(id)?.value ?? '').trim();
 /** Lit le formulaire : valeurs pour UNE portion. Rend null (avec un message) si ça ne tient pas debout. */
@@ -139,6 +139,8 @@ export const ACTIONS_FOODLOG: Record<string, (el: any) => any> = {
   'tray-ok': () => { const T = UI.tray, L = trayMeals(); closeSheet(); UI.tray = null; if (!T || !L.length) return; toast(!T.ok && foodStatus(T.day) === 'ok' ? tr('Objectif calories atteint !') : tr(pl(L.length) ? '{n} aliments : +{k} kcal' : '{n} aliment : +{k} kcal', { n: L.length, k: nf(L.reduce((n, m) => n + m.kcal, 0)) })); },
   'cm-per': (el) => { const v = { k: val('#meal-k'), p: val('#meal-p'), c: val('#meal-c'), f: val('#meal-f'), g: val('#meal-g') }, n = val('#meal-n'); UI.cmPer = el.dataset.v; buzz(6); $('#sheet-body').innerHTML = customHTML(n, UI.cmCode || '', v); },
   'scan-fix': () => { const P = UI.portion; if (!P?.code) return; const g = scanOf(P.code)?.g || P.g || 0, k100 = (x) => (x == null ? '' : g ? round1((x * 100) / g) : x); UI.cmPer = g ? '100' : 'one'; openCustomMeal(P.name, P.code, { k: g ? Math.round((P.kcal * 100) / g) : P.kcal, p: P.pu ? '' : k100(P.p), c: k100(P.c), f: k100(P.f), g: g || '' }); },
+  // v0.10.246 : 62 kcal tapées au lieu de 620 : on corrige sans supprimer (valeurs d'UNE portion ; la quantité ne change pas)
+  'meal-fix': () => { const P = UI.portion; if (!P?.id) return; UI.cmPer = 'one'; openCustomMeal(P.name, '', { k: P.kcal, p: P.pu ? '' : P.p, c: P.c ?? '', f: P.f ?? '', g: P.g || '' }, { id: P.id, day: P.day || fday() }); },
   'scan-new': (el) => { UI.cmPer = '100'; openCustomMeal('', el.dataset.code); },
   'set-keep': (el) => {
     const slot = el.dataset.s, ms = mealsOf(UI.slotDay || fday()).filter((m) => m.slot === slot); if (ms.length < 2) return;

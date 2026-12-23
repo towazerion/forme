@@ -16,7 +16,7 @@ import { demoSvg } from './demo.ts';
 import { howtoHTML } from './howto.ts';
 import { glassSlot } from './home.ts';
 import { levelCard } from './level.ts';
-import { mamaGainNote, pregInfo } from './mama.ts';
+import { mamaGainNote, pregInfo, mamaNoGoal } from './mama.ts';
 import { cueOf } from './plan.ts';
 import { pauseCap, pauseOn, perWeekOf, weekLog, actCounts } from './rank.ts';
 import { chart, render } from './render.ts';
@@ -120,15 +120,16 @@ export function bodyTab() {
   // résumé du poids (venu de l'accueil) : où j'en suis, l'objectif, et si je suis dans les temps
   const W = weightStatus();
   const gained = W.now != null && W.start ? W.now - W.start.kg : 0, toGo = W.final && W.start ? W.final.kg - W.start.kg : 0;
+  const free = mamaNoGoal();   // v0.10.246 : enceinte ou tout juste maman, rien à viser
   return `<div class="card">
     <div class="row between nowrap"><div><div class="sub">${tr('Poids')}</div><div class="metric">${W.now != null ? bwN(W.now) : '–'}<small>${BU()}</small></div></div>
-      <div style="text-align:right"><div class="sub">${tr('Objectif')}</div><div class="metric dim">${W.final ? bwN(W.final.kg) : '–'}<small>${BU()}</small></div></div></div>
-    <div style="margin:12px 0 6px">${bar(gained, toGo)}</div>
+      ${free ? '' : `<div style="text-align:right"><div class="sub">${tr('Objectif')}</div><div class="metric dim">${W.final ? bwN(W.final.kg) : '–'}<small>${BU()}</small></div></div>`}</div>
+    ${free ? (pregInfo() ? '' : `<p class="small muted" style="margin-top:8px">${tr('Rien à viser pour l\'instant : la récupération d\'abord.')}</p>`) : `<div style="margin:12px 0 6px">${bar(gained, toGo)}</div>
     <div class="row between small muted"><span>${toGo ? tr('{a} sur {b}', { a: `${round1(gained) > 0 ? '+' : ''}${bwN(gained)} ${BU()}`, b: `${toGo > 0 ? '+' : ''}${bwN(toGo)}` }) : W.now == null ? '' : tr('{a} depuis le départ', { a: `${round1(gained) > 0 ? '+' : ''}${bwN(gained)} ${BU()}` })}</span>
-      <span style="color:${{ good: 'var(--green-ink)', warn: 'var(--orange-ink)' }[weightTxt(W).tone] || 'inherit'}">${weightTxt(W).text}</span></div>
+      <span style="color:${{ good: 'var(--green-ink)', warn: 'var(--orange-ink)' }[weightTxt(W).tone] || 'inherit'}">${weightTxt(W).text}</span></div>`}
     <button class="tinted block with-ic" style="margin-top:12px" data-action="weigh">${ic('scale')}${tr(W.today ? 'Corriger la pesée du jour' : 'Me peser')}</button>
     <canvas class="chart" id="ch-weight" style="margin-top:16px"></canvas>
-    <div class="legend"><span><i style="background:var(--blue)"></i>${tr('ton poids (moy. 7 j)')}</span><span><i class="dash"></i>${tr('objectif')}</span></div>
+    <div class="legend"><span><i style="background:var(--blue)"></i>${tr('ton poids (moy. 7 j)')}</span>${free ? '' : `<span><i class="dash"></i>${tr('objectif')}</span>`}</div>
     ${mamaGainNote()}
     ${cycleWater() ? `<p class="note info cy-water">${ic('drop')}<span>${tr('Jours de rétention d\'eau (avant et au début des règles) : le poids peut monter sans que ce soit du gras.')}</span></p>` : ''}
   </div>
@@ -308,7 +309,7 @@ export function weekRecap(seg = '') {
     const w0 = addDays(ws, off * 7), F = weekFacts(w0, today), wDir = weightStatus().dir || 0, t = (val, label, good) => `<div class="stat ${good ? 'good' : ''}"><b>${val}</b><span>${label}</span></div>`;
     return `<div class="card"><div class="row between recap-head"><h2>${tr('Bilan')}</h2>${seg}</div>${nav(tr('Semaine {x}', { x: weekSpan(w0) }), first < w0)}
     <div class="stats">${t(`${F.n}<small>/${F.goal}</small>`, tr(pl(F.n) ? 'séances' : 'séance'), F.n >= F.goal)}
-      ${t(F.dW == null || pregInfo() ? '–' : `${F.dW > 0 ? '+' : ''}${bwN(F.dW)}<small>${BU()}</small>`, tr('poids (7 j)'), F.dW != null && wDir !== 0 && Math.sign(F.dW) === wDir)}
+      ${t(F.dW == null || pregInfo() ? '–' : `${F.dW > 0 ? '+' : ''}${bwN(F.dW)}<small>${BU()}</small>`, tr('poids (7 j)'), F.dW != null && !mamaNoGoal() && wDir !== 0 && Math.sign(F.dW) === wDir)}
       ${t(F.ups, tr(F.ups > 1 ? 'progressions' : 'progression'), F.ups > 0)}
       ${t(F.kcal == null ? '–' : nf(F.kcal), tr('kcal par jour'), false)}</div>
     ${F.gain ? `<div class="hint with-ic" style="margin-top:12px">${ic('up', 'ok')}<span>${esc(tr(F.gain.n))}${tr(' :')} ${F.gain.a} → ${F.gain.b}</span></div>` : ''}
@@ -329,7 +330,7 @@ export function weekRecap(seg = '') {
     ${nav(tr('Cette semaine, depuis lundi'), first < ws)}
     <div class="stats">
       ${tile(`${nW}<small>/${perWeekOf()}</small>`, tr('séances'), nW >= perWeekOf())}
-      ${tile(dW == null ? '–' : `${dW >= 0 ? '+' : ''}${bwN(dW)}<small>${BU()}</small>`, tr('poids (7 j)'), dW != null && wDir !== 0 && Math.sign(round1(dW)) === wDir)}
+      ${tile(dW == null || pregInfo() ? '–' : `${dW >= 0 ? '+' : ''}${bwN(dW)}<small>${BU()}</small>`, tr('poids (7 j)'), dW != null && !mamaNoGoal() && wDir !== 0 && Math.sign(round1(dW)) === wDir)}
       ${tile(ups, tr(ups > 1 ? 'progressions' : 'progression'), ups > 0)}
       ${tile(`${foodOk}<small>/${nDays}</small>`, tr('jours kcal ok'), foodOk === nDays)}
     </div>
@@ -423,7 +424,7 @@ export function weightChart(id) {
     labels: days.map((d) => fmtDate(d, { day: 'numeric', month: 'numeric' })),
     series: [
       // v0.9.99 : en livres, la courbe est convertie sans arrondi (sinon elle fait des marches)
-      { data: days.map((d) => cv(targetAt(d))), color: '--faint', dash: true, dots: false, width: 1.5 },
+      { data: days.map((d) => (mamaNoGoal() ? null : cv(targetAt(d)))), color: '--faint', dash: true, dots: false, width: 1.5 },
       { data: days.map((d) => (d <= today ? cv(avg7(d)) : null)), color: '--blue', dots: false, lastDot: true, width: 2.6 },
     ],
   });

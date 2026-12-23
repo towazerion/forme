@@ -1,8 +1,9 @@
+import { mamaStop } from './mama.ts';
 import { busySess } from './pace.ts';
 import { LOC, tr } from './i18n.ts';
 import { cdRaw, paceTxt, say, sayDur } from './cardio.ts';
 import { afterActivity } from './circuits.ts';
-import { $, DU, S, SPORT, UI, actsOf, distT, dk, esc, fmtDur, metKcalNet, save, uid, weightStatus } from './core.ts';
+import { $, DU, S, SPORT, UI, actsOf, distT, dk, esc, fmtDur, metKcalNet, save, uid, weightStatus, distK, num } from './core.ts';
 import { GPS, gpsAble, gpsStart, gpsStop, gpsTxt } from './gps.ts';
 import { lumi } from './home.ts';
 import { render } from './render.ts';
@@ -35,7 +36,7 @@ export function openOuting() {
   showSheet();
 }
 export function startOuting(act: string) {
-  if (S.outing || !OUT_ACTS.some(([k]) => k === act)) return;
+  if (S.outing || !OUT_ACTS.some(([k]) => k === act) || mamaStop()) return;
   S.outing = { act, km: 0, laps: [], seen: Date.now(), run: { t0: Date.now(), paused: 0, pause: null } };
   save(); buzz(30); beep(1000, 0.2); showOuting();
 }
@@ -107,6 +108,7 @@ export function endOuting() {
   save();
   return { rec, sec, before };
 }
+let lastRec: { id: string; k: string } | null = null;
 export const ACTIONS_OUT: Record<string, (el: any) => any> = {
   'out-open': () => openOuting(),
   'out-go': (el) => { closeSheet(); startOuting(el.dataset.k); },
@@ -122,10 +124,13 @@ export const ACTIONS_OUT: Record<string, (el: any) => any> = {
     const el = $('#flow');
     if (!r || !el) { hideOuting(); render(); return; }
     const { rec, sec } = r, pace = rec.km ? paceTxt(rec.sport, sec, rec.km) : '';
-    el.className = 'flow end'; endAt = Date.now();
-    el.innerHTML = `<div class="flow-body"><div class="flow-fin">${lumi('cheer', 110, 'bob')}<h2>${tr('C\'est fait !')}</h2><p class="sub">${[fmtDur(sec), rec.km ? distT(rec.km) : '', pace, `${rec.kcal} kcal`].filter(Boolean).map(esc).join(' · ')}</p></div></div><div class="flow-ctrl one"><button class="primary big block" data-action="out-close">${tr('Terminer')}</button></div>`;
+    el.className = 'flow end'; endAt = Date.now(); lastRec = { id: rec.id, k: Object.keys(S.activities || {}).find((d) => actsOf(d).some((x) => x.id === rec.id)) || dk() };
+    el.innerHTML = `<div class="flow-body"><div class="flow-fin">${lumi('cheer', 110, 'bob')}<h2>${tr('C\'est fait !')}</h2><p class="sub">${[fmtDur(sec), rec.km ? distT(rec.km) : '', pace, `${rec.kcal} kcal`].filter(Boolean).map(esc).join(' · ')}</p>${!rec.km ? `<label class="field cd-km"><span>${tr('Distance (facultatif)')}</span><input id="out-km" type="number" inputmode="decimal" step="0.1" min="0" max="300" placeholder="${DU()}"></label>` : ''}</div></div><div class="flow-ctrl one"><button class="primary big block" data-action="out-close">${tr('Terminer')}</button></div>`;
     buzz([60, 60, 160]); beep(880, 0.12); setTimeout(() => beep(1175, 0.25), 130);
     render(); afterActivity(r.before.n);
   },
-  'out-close': () => { if (Date.now() - endAt > 500) hideOuting(); },   // double appui sur « Terminer » : l'écran de fin reste
+  'out-close': () => {
+    if (Date.now() - endAt <= 500) return;
+    const v = distK(num(($('#out-km') as HTMLInputElement | null)?.value)); if (v > 0 && v < 500 && lastRec) { const a = actsOf(lastRec.k).find((x) => x.id === lastRec.id); if (a) { a.km = Math.round(v * 100) / 100; save(); render(); } }
+    hideOuting(); },   // double appui sur « Terminer » : l'écran de fin reste
 };

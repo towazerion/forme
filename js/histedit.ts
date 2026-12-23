@@ -1,12 +1,15 @@
+import { cycleGentle } from './cycle.ts';
+import { careLoad } from './care.ts';
+import { mamaHold, pregInfo } from './mama.ts';
 import { busySess } from './pace.ts';
 import { pl, tr } from './i18n.ts';
 import { cloudPushScores, cloudPushSummary, cloudUser } from './cloud.ts';
-import { $, S, U, UI, addDays, catalogOf, dk, esc, fmtDate, fold, newExercise, norm, num, openExPicker, round2, save, timed, uid } from './core.ts';
-import { checkGoals } from './lifts.ts';
+import { $, S, U, UI, addDays, catalogOf, dk, esc, fmtDate, fold, newExercise, norm, num, openExPicker, round2, save, timed, uid, kg } from './core.ts';
+import { checkGoals, goalHit, goalsOn } from './lifts.ts';
 import { levelKeep } from './level.ts';
 import { openSession } from './progress.ts';
 import { render } from './render.ts';
-import { bestWeight, logOutcome, startSession } from './session.ts';
+import { bestWeight, logOutcome, startSession, nextPrescription, sameSlot, backoffW } from './session.ts';
 import { buzz, closeSheet, ic, openChoices, showSheet, toast } from './ui.ts';
 /* Forme · histedit.ts (v0.10.208) : l'historique se corrige.
    - ajouter une séance passée (oubliée, ou faite sans le téléphone), depuis une séance du programme ou de zéro ;
@@ -58,7 +61,7 @@ export function edSheet() {
         <button class="icon" data-action="he-sdel" data-j="${j}" data-k="${k}" aria-label="${tr('Retirer la série {n}', { n: k + 1 })}">${ic('minus')}</button></div>`).join('')}
       ${x.sets.length < MAX_SETS ? `<button class="plain he-add with-ic" data-action="he-sadd" data-j="${j}">${ic('plus')}${tr('Série')}</button>` : ''}</div>`).join('')}
     ${e.items.length < MAX_X ? `<button class="tinted block with-ic" data-action="he-xadd" style="margin-top:12px">${ic('plus')}${tr('Ajouter un exercice')}</button>` : ''}
-    <p class="small muted" style="margin:14px 0 10px">${tr('Les charges prévues pour la prochaine fois ne changent pas.')}</p>
+    <p class="small muted" style="margin:14px 0 10px">${tr('La prochaine charge suit ta correction quand elle vient de cette séance. L\'app te le dira.')}</p>
     <button class="primary block big" data-action="he-save">${tr('Enregistrer')}</button>
     <button class="plain block" data-action="he-cancel">${tr('Annuler')}</button>`;
   showSheet();
@@ -71,7 +74,7 @@ export function edRead() {
   document.querySelectorAll<HTMLInputElement>('#sheet-body [data-he]').forEach((el) => { const s = e.items[+el.dataset.j]?.sets[+el.dataset.k]; if (s) s[el.dataset.he] = num(el.value); });
 }
 /** Le brouillon vérifié → les résultats de la séance. Une série sans reps est ignorée, un exercice sans série aussi. */
-export function edResults(items: EdItem[], before = S.sessions) {
+export function edResults(items: EdItem[], before = S.sessions, tplId?: string) {
   const out = [];
   for (const x of items) {
     if (x.base?.outcome === 'skip' && !x.sets.length) { out.push(x.base); continue; }
@@ -86,7 +89,9 @@ export function edResults(items: EdItem[], before = S.sessions) {
     });
     if (!log.some((l) => l.reps > 0)) continue;
     const aim = b && b.outcome !== 'skip' ? b.reps : Math.min(...log.map((l) => l.reps));
-    const r = logOutcome({ sets: log.length, reps: aim, w: log[0].w, w0: b?.w ?? null, bw: x.bw, log });
+    // top set : la première série est la référence, les suivantes sont allégées
+    const px = S.templates.find((t) => t.id === tplId)?.exercises?.find((y) => norm(y.name) === norm(x.name)), top = log[0].w, tech = px?.tech === 'topset' && log.length > 1 && top > 0 && log.slice(1).every((l) => l.w === backoffW({ ...px, w: top })) ? 'topset' : undefined;
+    const r = logOutcome({ tech, sets: log.length, reps: aim, w: log[0].w, w0: b?.w ?? null, bw: x.bw, log });
     const prev = bestWeight(x.name, before), record = r.o !== 'fail' && !!r.w && prev != null && r.w > prev;
     out.push({ ...(b && b.outcome !== 'skip' ? b : { next: 'same' }), nx: undefined, name: x.name, sets: log.length, reps: aim, w: r.w || null, outcome: r.o, actual: r.o === 'done' ? null : r.actual, record, log });
   }
@@ -97,7 +102,7 @@ export function edSave() {
   edRead();
   if (e.date > dk() || e.date < MIN_DAY) { toast(tr('Choisis une date passée')); return null; }
   const old = e.id ? S.sessions.find((x) => x.id === e.id) : null;
-  const results = edResults(e.items, S.sessions.filter((x) => x !== old && x.date < e.date));
+  const results = edResults(e.items, S.sessions.filter((x) => x !== old && x.date < e.date), e.tplId);
   if (!results.some((r) => r.outcome !== 'skip')) { toast(tr('Ajoute au moins une série')); return null; }
   const end = (d: string) => new Date(`${d}T18:00:00`).getTime();
   const s: any = old ? { ...old, date: e.date, duration: e.min * 60 === Math.round((old.duration || 0) / 60) * 60 ? old.duration : e.min * 60, results, ...(old.date !== e.date ? { end: Math.min(Date.now(), end(e.date)) } : {}) }
@@ -110,7 +115,43 @@ export function edSave() {
   UI.hE = null; save(); levelKeep(); save();
   checkGoals(false);
   if (cloudUser()) { cloudPushSummary(); cloudPushScores(); }
+  if (old) reNext(old, s);
   return s;
+}
+/** v0.10.246 · 95 kg tapé au lieu de 85, corrigé ensuite : la prochaine charge suit la correction, si elle venait bien de cette séance (dernière fois de l'exercice,
+    programme pas touché depuis). L'objectif de force redevient à atteindre s'il ne l'est plus. */
+export function reNext(old, s) {
+  const undo: (() => void)[] = [], said: string[] = []; let kept = false;
+  const gentle = cycleGentle(s.date), hold0 = mamaHold() || mamaHold(s.date);
+  for (const o of old.results || []) {
+    if (!o.outcome || o.outcome === 'skip') continue;
+    const r = s.results.find((x) => norm(x.name) === norm(o.name)); if (r === o) continue;
+    const moved = !r || r.outcome === 'skip' || r.w !== o.w || r.outcome !== o.outcome;   // la correction compte-t-elle pour la suite ?
+    const later = S.sessions.some((x) => x !== s && x.date >= s.date && (x.date > s.date || x.end > s.end) && x.results?.some((y) => norm(y.name) === norm(o.name) && y.outcome !== 'skip'));
+    if (later) continue;
+    // exercice retiré, cycle, séance allégée, fourchette relevée, exercice tenu enceinte : on ne devine pas, on prévient
+    if (!r || r.outcome === 'skip' || !Array.isArray(o.nx) || o.pz || s.soft || s.deload || s.recov || s.back || o.next === 'range' || (pregInfo(s.date) && timed(o.name))) { kept ||= moved; continue; }
+    const next = (x) => { const p = nextPrescription({ ...x, name: r.name, first: o.next === 'calib', hold: hold0 || careLoad(r.name).l > 0, gentle, w: r.w, reps: r.reps, fails: o.next === 'deload' ? 1 : Math.max(0, (x.fails || 0) - (o.outcome === 'fail' ? 1 : 0)), outcome: r.outcome, actual: r.actual, log: r.log, prog: S.settings.advanced ? x.prog : undefined });
+      return p.w === x.w && p.reps === x.reps ? null : o.next === 'weight' && r.outcome !== 'fail' && r.w >= o.w && p.w < x.w ? null : p; };
+    const same = (x) => (x.w ?? null) === (o.nx[0] ?? null) && x.reps === o.nx[1], ref = S.templates.find((t) => t.id === s.tplId)?.exercises?.find((y) => norm(y.name) === norm(r.name));
+    let done = false;
+    const put = (x) => {
+      const p: any = next(x); if (!p) return; const was = { w: x.w, reps: x.reps, fails: x.fails, min: x.min, max: x.max };
+      Object.assign(x, { w: p.w, reps: p.reps, fails: p.fails }); if (p.max) { x.min = p.min; x.max = p.max; }
+      undo.push(() => Object.assign(x, was)); done = true;
+      if (!said.some((z) => z.startsWith(`${tr(r.name)} `))) said.push(`${tr(r.name)} ${p.w > 0 ? `${kg(p.w)} ${U()}` : `${p.reps} ${timed(r.name) ? 's' : 'reps'}`}`);
+      r.nx = [p.w ?? null, p.reps]; r.next = p.kind;
+    };
+    for (const t of S.templates) for (const x of t.exercises || []) if (norm(x.name) === norm(r.name) && !x.pre && x.prog !== 'manual' && same(x) && (!ref || sameSlot({ tplId: s.tplId }, ref, t, x))) put(x);
+    // exercice hors programme (remplacement) : sa charge est retenue à part
+    const lib = S.library?.[norm(r.name)]; if (lib && !lib.pre && same(lib)) put(lib);
+    if (done) undo.push(() => { r.nx = o.nx; r.next = o.next; }); else if (moved && (ref?.pre || (ref && !same(ref)) || (!ref && lib && !same(lib)))) kept = true;
+  }
+  let back = 0; for (const g of goalsOn()) if (g.done && !goalHit(g)) { delete g.done; back++; }
+  if (undo.length || back) save();
+  if (undo.length) setTimeout(() => toast(tr('Prochaine fois : {x}', { x: said.join(', ') }), () => { undo.forEach((f) => f()); save(); render(); }), 400);
+  else if (kept) setTimeout(() => toast(tr('La charge prévue ne change pas : vérifie-la dans ton programme')), 400);
+  return said;
 }
 
 /** Trophées des séances suivantes, pour les exercices touchés : une charge corrigée ou ajoutée avant change qui a battu le record. */

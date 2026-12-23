@@ -1,3 +1,5 @@
+import { routineMin } from './mobility.ts';
+import { ROUTINES } from './mobdata.ts';
 import { inSess, miniCd } from './pace.ts';
 import { LOC, getLang, tr } from './i18n.ts';
 import { WHO_MIN } from './consts.ts';
@@ -6,7 +8,7 @@ import { addDays, capacityOf, distT, distV, dk, DU, esc, fmtDur, fmtMin, kg, MI,
 import { onlineAfterSession, onlineSumLine } from './friends.ts';
 import { backupCard, backupDue, glassSlot, lumi } from './home.ts';
 import { GPS, gpsAble, gpsStart, gpsStop, gpsTxt } from './gps.ts';
-import { pregInfo, postEarly } from './mama.ts';
+import { pregInfo, postEarly, postInfo, mamaHold, restWalk, mamaAlertBar } from './mama.ts';
 import { ageNow, profileOf, tplMinutes } from './plan.ts';
 import { render } from './render.ts';
 import { badgesWonHTML, confettiHTML, streak, streakAfter, sessionHead } from './session.ts';
@@ -161,10 +163,11 @@ export const stageLabel = (c) => tr('palier {a} / {b}', { a: clampStage(c.track,
 export function nextStage(c, feel, full = true, a: any = null) {
   const last = Math.min(trackOf(c.track).stages.length - 1, c.top ?? Infinity);
   const o = { stage: clampStage(c.track, c.stage), ok: c.ok || 0, bad: c.bad || 0, kind: 'again' };
+  if (a?.swap) return { ...o, kind: 'keep' };   // marche à la place de la course : la course garde son palier
   // v0.10.245 · un palier plus facile, juste aujourd'hui : le programme ne bouge pas
   if (a?.soft) return { ...o, stage: a.soft.from, kind: 'keep' };
   // v0.10.245 · reprise après une coupure : si ça passe, on remonte vite vers le palier d'avant
-  if (a?.back) { if (!full || feel === 'hard') return { ...o, ok: 0, bad: 0, kind: 'retry' }; return { stage: Math.min(a.back.from, last, o.stage + (feel === 'easy' ? 2 : 1)), ok: 0, bad: 0, kind: 'back' }; }
+  if (a?.back) { if (!full || feel === 'hard') return { ...o, ok: 0, bad: 0, kind: 'retry' }; if (mamaHold()) return { ...o, ok: 0, bad: 0, kind: 'hold' }; return { stage: Math.min(a.back.from, last, o.stage + (feel === 'easy' ? 2 : 1)), ok: 0, bad: 0, kind: 'back' }; }
   // v0.10.245 : arrêtée avant la fin sans que ce soit trop dur (téléphone, pluie, enfant) : on refait, sans compter un échec
   if (!full && feel !== 'hard') return { ...o, kind: 'retry' };
   if (feel === 'hard') {
@@ -172,7 +175,8 @@ export function nextStage(c, feel, full = true, a: any = null) {
     if (o.bad >= 2 && o.stage > 0) { o.stage--; o.bad = 0; o.kind = 'down'; } else o.kind = 'retry';
   } else if (feel === 'easy' || o.ok + 1 >= 2) {
     o.ok = 0; o.bad = 0;
-    if (o.stage < last) { o.stage++; o.kind = 'up'; } else o.kind = 'top';
+    if (mamaHold()) o.kind = 'hold';   // v0.10.246 : enceinte, le cardio ne monte plus, comme les charges
+    else if (o.stage < last) { o.stage++; o.kind = 'up'; } else o.kind = 'top';
   } else { o.ok++; o.bad = 0; }
   return o;
 }
@@ -180,7 +184,7 @@ export function nextStage(c, feel, full = true, a: any = null) {
 export function nextStageTxt(track, o) {
   const p = `palier ${o.stage + 1}`;
   return { up: tr('Palier suivant ({n}) : {t}', { n: o.stage + 1, t: stageTxt(track, o.stage) }), again: tr('Encore une séance « Bien » à ce palier pour le valider'), retry: tr('On refait ce palier : pas de souci, c\'est normal'),
-    down: tr('On revient au {p}, plus accessible', { p }), keep: tr('Séance plus douce : ton palier ne bouge pas'), back: tr('Reprise réussie : palier {n} la prochaine fois ({t})', { n: o.stage + 1, t: stageTxt(track, o.stage) }), top: tr('Dernier palier atteint : va un peu plus vite à effort égal, ou essaie le fractionné') }[o.kind];
+    down: tr('On revient au {p}, plus accessible', { p }), keep: tr('Séance plus douce : ton palier ne bouge pas'), hold: tr(pregInfo() ? 'Palier gardé (grossesse)' : 'Palier gardé jusqu\'au feu vert'), back: tr('Reprise réussie : palier {n} la prochaine fois ({t})', { n: o.stage + 1, t: stageTxt(track, o.stage) }), top: tr('Dernier palier atteint : va un peu plus vite à effort égal, ou essaie le fractionné') }[o.kind];
 }
 
 /* ---------- Le cardio d'un profil ----------
@@ -250,7 +254,7 @@ export const CD = { bi: null, beep: null, min1: null };
 /** v0.10.245 · Reprise après une coupure : 1 palier de moins après 10 jours sans ce sport, 2 après 3 semaines, 3 après 6 (mêmes seuils que la muscu, session.ts).
     Les sorties libres et les activités notées comptent. null : rien à alléger. */
 export function cdBack(c, today = dk()): { days: number; from: number; stage: number } | null {
-  const from = clampStage(c.track, c.stage), act = trackOf(c.track).act; if (!from || pregInfo(today)?.due || postEarly()) return null;
+  const from = clampStage(c.track, c.stage), act = trackOf(c.track).act; if (!from) return null;
   const D = [...new Set<string>([...S.sessions.filter((s) => s.cardio && (s.cardio.act || trackOf(s.cardio.track).act) === act).map((s) => s.date), ...Object.keys(S.activities || {}).filter((d) => actsOf(d).some((a) => a.sport === act && a.min >= 15))])].filter((d) => d <= today).sort();
   if (!D.length) return null;
   const days = daysBetween(D[D.length - 1], today); if (days < 10) return null;
@@ -258,12 +262,24 @@ export function cdBack(c, today = dk()): { days: number; from: number; stage: nu
   if (days < 21) { const g = D.slice(-6).map((d, i, a) => (i ? daysBetween(a[i - 1], d) : 0)).slice(1).sort((a, b) => a - b); if (g.length >= 4 && days <= g[g.length >> 1] * 1.5) return null; }
   return { days, from, stage: Math.max(0, from - (days < 21 ? 1 : days < 42 ? 2 : 3)) };
 }
-/** Le palier d'aujourd'hui (allégé après une coupure). */
-export const cdToday = (c, today = dk()) => { const b = cdBack(c, today); return b ? { ...c, stage: b.stage } : c; };
-export const cdBackTxt = (b) => tr('Reprise après {t} : on repart au palier {n}. Si ça passe, tu remontes dès la prochaine séance.', { t: b.days >= 14 ? tr('{n} semaines', { n: Math.round(b.days / 7) }) : tr('{n} jours', { n: b.days }), n: b.stage + 1 });
+/** v0.10.246 · Course ou corde : une marche de même durée au 3e trimestre et avant 12 semaines après une naissance ; ensuite, la course repart du tout début (HAS 2022, Goom 2019). */
+function mamaCd(c, today): { c: any; why: 'preg' | 'post' | 'again' } | null {
+  const act = trackOf(c.track).act; if (!CARDIO[act].impact) return null;
+  const G = pregInfo(today), I = postInfo(today), why = G && G.sa >= 28 ? 'preg' : I && (!I.birth || I.stage === 'rest' || I.stage === 'rebuild') ? 'post' : null;
+  if (why) { const min = Math.min(I?.birth && I.stage === 'rest' ? restWalk(I) : 30, stageMinutes(c.track, c.stage)), L = trackOf('walk').stages.map((_, i) => Math.abs(stageMinutes('walk', i) - min)); return { why, c: { ...c, track: 'walk', stage: L.indexOf(Math.min(...L)), top: undefined } }; }
+  // reprise de CE sport depuis la naissance, sorties libres comprises (la corde ne valide pas le retour à la course)
+  if (I?.birth && !S.sessions.some((s) => s.cardio && s.date >= I.birth && trackOf(s.cardio.track).act === act) && !Object.keys(S.activities || {}).some((d) => d >= I.birth && actsOf(d).some((a) => a.sport === act && a.min >= 15))) { const track = act === 'run' ? 'run0' : c.track; return { why: 'again', c: { track, stage: 0, ok: 0, bad: 0, top: track === c.track ? c.top : undefined } }; }
+  return null;
+}
+/** Le cardio d'aujourd'hui : palier allégé après une coupure, marche à la place de la course quand il le faut. */
+export function cdPlan(c, today = dk()) { const m = mamaCd(c, today); if (m) return { c: m.c, why: m.why, back: null }; const back = cdBack(c, today); return { c: back ? { ...c, stage: back.stage } : c, why: null, back }; }
+export const cdToday = (c, today = dk()) => cdPlan(c, today).c;
+export const mamaCdTxt = (why) => tr(why === 'preg' ? '3e trimestre : une marche à la place de la course. Tu préfères courir ? Vois d\'abord avec ta sage-femme.' : why === 'post' ? 'Pas de course ni de sauts avant 12 semaines : une marche à la place, le périnée d\'abord.' : 'Retour à la course : on repart du tout début. Fuites, pesanteur ou douleur : arrête et parles-en à ta sage-femme.');
+export const cdBackTxt = (b) => tr(mamaHold() ? 'Reprise après {t} : on repart au palier {n}. On reste à ce niveau, sans remonter.' : 'Reprise après {t} : on repart au palier {n}. Si ça passe, tu remontes dès la prochaine séance.', { t: b.days >= 14 ? tr('{n} semaines', { n: Math.round(b.days / 7) }) : tr('{n} jours', { n: b.days }), n: b.stage + 1 });
 export function startCardio(t, soft = false) {
-  const c = t.cardio, back = cdBack(c), full = clampStage(c.track, c.stage), stage = Math.max(0, (back ? back.stage : full) - (soft ? 1 : 0));
-  S.active = { id: uid(), tplId: t.id, name: t.name, date: dk(), start: Date.now(), kind: 'cardio', track: c.track, stage, blocks: trackBlocks(c.track, stage), ...(back ? { back } : soft && full ? { soft: { from: full } } : {}),
+  const pl0 = cdPlan(t.cardio), c = pl0.why ? pl0.c : t.cardio, back = pl0.back, swap = pl0.why === 'preg' || pl0.why === 'post' ? pl0.why : '';
+  const full = clampStage(c.track, c.stage), stage = Math.max(0, (back ? back.stage : full) - (soft ? 1 : 0));
+  S.active = { id: uid(), tplId: t.id, name: swap ? trackOf('walk').name : t.name, date: dk(), start: Date.now(), kind: 'cardio', track: c.track, stage, ...(swap ? { swap } : pl0.why ? { again: true } : {}), blocks: trackBlocks(c.track, stage), ...(back ? { back } : soft && full ? { soft: { from: full } } : {}),
     items: [], run: null, ended: false, early: false, feel: null, km: null };
   CD.bi = null;
   UI.open = null;
@@ -425,10 +441,11 @@ export function hrZone(i: number, age = ageNow(S.settings.profile || {}), today 
 export const hrTxt = (i: number) => { const z = hrZone(i); return z ? tr('{a} à {b} bpm.', { a: z[0], b: z[1] }) : ''; };
 const hrNote = () => (hrZone(0) ? `<p class="small muted cd-hr">${tr('Battements par minute estimés d\'après ton âge, à une dizaine près. Problème de cœur ou médicament qui le ralentit : fie-toi au souffle et à ton médecin.')}</p>` : '');
 
+const cdRoutine = (id: string, name: string, cls = '') => { const r = ROUTINES.find((x) => x.id === id); return r ? `<button class="warm-row ${cls}" data-action="mob-open" data-id="${id}">${ic('waves')}<span class="grow">${tr(name)}</span><span class="small muted">${routineMin(r)} min</span>${ic('chevR', 'chev')}</button>` : ''; };
 export function cardioView() {
   const a = S.active, T = trackOf(a.track), act = CARDIO[T.act], total = blocksSec(a.blocks);
   const raw = cdRaw(a), paused = !!a.run?.pause;
-  const head = sessionHead(`${esc(tr(act.name))} · ${stageLabel({ track: a.track, stage: a.stage })}`, a.name || act.name, a.run && !paused && !a.ended ? `data-since="${a.run.t0 + a.run.paused}"` : '', fmtDur(raw));
+  const head = sessionHead(`${esc(tr(act.name))} · ${stageLabel({ track: a.track, stage: a.stage })}`, a.name || act.name, a.run && !paused && !a.ended ? `data-since="${a.run.t0 + a.run.paused}"` : '', fmtDur(raw)) + mamaAlertBar();
   if (!a.run && !a.ended) {
     const warn = act.impact && capacityOf(profileOf()).gentle;
     return `${head}<div class="card cd-card cd-intro">
@@ -438,9 +455,11 @@ export function cardioView() {
       <div class="cd-rows">${stageRows(a.track, a.stage)}</div>
       ${effortLegend()}
       ${hrNote()}
-      ${T.cue ? `<div class="note ex-note">${esc(tr(T.cue))}</div>` : ''}
+      ${pregInfo() || postEarly() ? `<p class="soft-note mama-sn">${ic('heart')}<span>${a.swap || a.again ? `${mamaCdTxt(a.swap || 'again')} ` : ''}${tr('Tu dois pouvoir parler pendant l\'effort. Arrête-toi au moindre signe inhabituel.')} <button class="linkish" data-action="mama-signs">${tr(pregInfo() ? 'Quand arrêter' : 'Quand consulter')}</button></span></p>` : ''}
+      ${T.cue && !pregInfo() ? `<div class="note ex-note">${esc(tr(T.cue))}</div>` : ''}
       ${warn ? `<div class="note warn">${tr('Sport à impact : démarre tout doucement. Une gêne aux genoux ou aux chevilles ? Passe au vélo ou à l\'elliptique.')}</div>` : ''}
       ${gpsAble(T.act) ? `<label class="switch-row cd-gps-sw"><span><b>${tr('Mesurer la distance')}</b><small>${tr('Avec le GPS, écran allumé. Le trajet n\'est ni gardé ni envoyé.')}</small></span><input type="checkbox" class="switch" data-setting="gps" ${S.settings.gps ? 'checked' : ''}></label>` : ''}
+      ${['run', 'rope'].includes(T.act) ? cdRoutine('wrun', 'Avant de courir') : ''}
       <button class="primary block big with-ic" data-action="cd-go">${ic('play')}${tr('Lancer le chrono')}</button>
       <p class="small muted center cd-help">${tr(S.settings.sound && S.settings.voice !== false ? 'Un bip, une vibration et une voix annoncent chaque changement. L\'écran reste allumé.' : 'Un bip, une vibration annoncent chaque changement. L\'écran reste allumé.')}</p>
     </div>`;
@@ -483,10 +502,12 @@ export function finishCardio() {
     frac = total ? Math.min(1, raw / total) : 0;
   const full = cdFull(a), bodyKg = weightStatus().now || 70;
   const did = cdDid(a, raw, frac), kcal = Math.round(blocksKcal(did.blocks, T.act, bodyKg) * did.frac);
-  const c = tplById(a.tplId)?.cardio || { track: a.track, stage: a.stage, ok: 0, bad: 0 };
+  const c = (!a.again && tplById(a.tplId)?.cardio) || { track: a.track, stage: a.stage, ok: 0, bad: 0 };
   const nx = nextStage({ ...c, stage: a.stage }, a.feel || 'ok', full, a);
   // v0.10.245 : une séance faite à un palier plus bas ne fait pas reculer les autres ; une reprise, elle, vaut pour tout le parcours
-  if (nx.kind !== 'keep') for (const t of S.templates) if (t.cardio?.track === a.track && (a.back || t.id === a.tplId || clampStage(a.track, t.cardio.stage) === a.stage)) Object.assign(t.cardio, { stage: Math.min(nx.stage, t.cardio.top ?? Infinity), ok: nx.ok, bad: nx.bad });
+  // retour à la course après une naissance : tous ses parcours repartent du début, une fois la séance faite
+  if (a.again) for (const t of S.templates) if (t.cardio && trackOf(t.cardio.track).act === T.act) t.cardio = { track: a.track, stage: nx.stage, ok: nx.ok, bad: nx.bad, ...(t.cardio.track === a.track && t.cardio.top != null ? { top: t.cardio.top } : {}) };
+  if (nx.kind !== 'keep' && !a.again) for (const t of S.templates) if (t.cardio?.track === a.track && (a.back || t.id === a.tplId || clampStage(a.track, t.cardio.stage) === a.stage)) Object.assign(t.cardio, { stage: Math.min(nx.stage, t.cardio.top ?? Infinity), ok: nx.ok, bad: nx.bad });
   const km = a.km > 0 ? Math.round(a.km * 100) / 100 : null;   // v0.10.61 : 2 décimales, sinon 3,1 mi saisis revenaient en 3,11
   S.sessions.push({ id: a.id, tplId: a.tplId, name: a.name, date: a.date, end: Math.min(Date.now(), a.run?.pause || Date.now()), duration: raw, results: [],
     cardio: { track: a.track, act: T.act, stage: a.stage, n: T.stages.length, feel: a.feel || 'ok', full, kcal, km, ...effortMin(did.blocks, did.frac), next: nx.kind, up: nx.kind === 'up' } });
@@ -544,6 +565,7 @@ export function cardioSummaryView(s, first) {
     ${onlineSumLine()}
     ${sumPhotoHTML()}
     ${backupDue() ? backupCard() : ''}
+    ${['run', 'rope'].includes(T.act) ? cdRoutine('crun', 'Après la course', 'sum-stretch') : ''}
     <div class="sum-actions"><button class="tinted with-ic" data-action="session-share" data-id="${summarySession()?.id || ''}">${ic('share')}${tr('Partager')}</button>
       <button class="primary big grow" data-action="summary-close">${tr('Terminer')}</button></div>`;
 }

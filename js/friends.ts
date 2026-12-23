@@ -6,7 +6,7 @@ import { clubInvites, confirmClubJoin } from './clubs.ts';
 import { $, S, UI, addDays, daysBetween, defaults, dk, esc, exName, fmtDate, forgetLocal, fromKey, round1, save, setS, weekStart } from './core.ts';
 import { cyc } from './cycle.ts';
 import { defaultVis, duoInvites, friendActsHTML, friendExtrasHTML, friendLine, momentsOn, refreshPost } from './feedlife.ts';
-import { mountLumi } from './fx.ts';
+import { mountLumi, ambient } from './fx.ts';
 import { lumi } from './home.ts';
 import { onlineLevel } from './level.ts';
 import { renderOnboard } from './main.ts';
@@ -426,7 +426,7 @@ export function syncGate() {
     if (el && el.classList.contains('closing')) { el.remove(); el = null; }   // il partait juste : on le remet
     if (!el) renderGate();
   }
-  else if (el && !el.classList.contains('closing')) { el.classList.add('closing'); setModal(false); setTimeout(() => el.remove(), 320); }
+  else if (el && !el.classList.contains('closing')) { el.classList.add('closing'); setModal(false); ambient(); setTimeout(() => el.remove(), 320); }
 }
 export async function signInDone() {
   closeSheet();

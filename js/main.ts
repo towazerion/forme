@@ -23,7 +23,7 @@ import { ACTIONS_FRIENDS, accountChange, gateNeeded, onlineBoot, renderGate } fr
 import { ambient, mountLumi } from './fx.ts';
 import { SLOTS, lumi, mealListHTML, slotNow } from './home.ts';
 import { keepOldRank, levelKeep, oldRankBadge, onlineLevel } from './level.ts';
-import { ACTIONS_MAMA, mamaChange, mamaFlag, mamaEnter, mamaBoot, mamaFresh, mamaHold, mamaLeave, mamaSetDate, postOf, pregOf } from './mama.ts';
+import { ACTIONS_MAMA, mamaChange, mamaFlag, mamaEnter, mamaBoot, mamaFresh, mamaHold, mamaLeave, mamaSetDate, postOf, pregOf, mamaAlertHero, mamaRestHero } from './mama.ts';
 import { actKcal, addMeal, addMeals, lookupBarcode, openActivity, openCustomMeal, openMealSheet, openPortion, openScanner, openSlot, openSnacks, portionGrams, refreshActivity, refreshPortion, saveActivity, typePortionGrams, portionNums } from './nutrition.ts';
 import { ACTIONS_PERIOD } from './period.ts';
 import { swapRank, DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, applyPlan, cueOf, kcalWhy, nutritionFor, profileOf, recompChoiceHTML, setBands, setEquip, suggestWeight, tplMinutes, weightGoalFor } from './plan.ts';
@@ -50,7 +50,7 @@ import { PDB, historyListHTML, PHOTOS, compressPhoto, isPhoto, loadPhotos, openE
 import { ACTIONS_PUBLIC } from './public.ts';
 import { pauseOn, pauseSet } from './rank.ts';
 import { canRerender, countUp, render, repaintColors } from './render.ts';
-import { CELEB, chainOf, closeCeleb, finishSession, levelAfter, logOutcome, openMemo, openSetEdit, roundTo, sessionEnough, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, takeSuggested, uniOf, upLoad, downLoad, freeVariant, partOf, startNow, settleItems } from './session.ts';
+import { CELEB, chainOf, closeCeleb, finishSession, levelAfter, logOutcome, openMemo, openSetEdit, roundTo, sessionEnough, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, takeSuggested, uniOf, upLoad, downLoad, freeVariant, partOf, startNow, settleItems, liveW } from './session.ts';
 import { bugInfo, downloadReminders, remindCfg, xSummary } from './settings.ts';
 import { shareSend, shareSession } from './share.ts';
 import { ACTIONS_SOCIAL, handleIncoming, incomingFromUrl, social } from './social.ts';
@@ -130,7 +130,7 @@ export function obStepHTML(step, d) {
       ${d.sex === 'f' ? `<div class="ob-lab">${tr('Ton cycle')}</div>
       <div class="chips ob-chips">${[['natural', 'Règles naturelles'], ['hormonal', 'Contraception hormonale'], ['preg', 'Enceinte'], ['post', 'Jeune maman'], ['meno', 'Ménopause'], ['off', 'Pas maintenant']].map(([v, l]) => `<button class="chip ${d.cycle === v ? 'on' : ''}" data-action="ob-set" data-k="cycle" data-v="${v}">${tr(l)}</button>`).join('')}</div>
       ${d.cycle === 'natural' || d.cycle === 'hormonal' ? `<label class="field ob-period"><span>${tr('Début de tes dernières règles (si tu t\'en souviens)')}</span><input id="ob-period" type="date" max="${dk()}" min="${addDays(dk(), -90)}" value="${esc(d.lastPeriod || '')}"></label>` : ''}
-      ${d.cycle === 'preg' ? `<label class="field ob-period"><span>${tr('Date prévue de l\'accouchement')}</span><input id="ob-due" type="date" min="${dk()}" max="${addDays(dk(), 280)}" value="${esc(d.due || '')}"></label>` : ''}
+      ${d.cycle === 'preg' ? `<label class="field ob-period"><span>${tr('Date prévue de l\'accouchement')}</span><input id="ob-due" type="date" min="${dk()}" max="${addDays(dk(), 287)}" value="${esc(d.due || '')}"></label>` : ''}
       ${d.cycle === 'post' ? `<label class="field ob-period"><span>${tr('Date de l\'accouchement')}</span><input id="ob-birth" type="date" max="${dk()}" min="${addDays(dk(), -730)}" value="${esc(d.birth || '')}"></label>` : ''}
       ${d.cycle === 'natural' ? `<div class="ob-cy-steps">
         <div><span>${tr('Durée des règles')}</span><span class="ob-step"><button class="icon" data-action="ob-cy" data-k="plen" data-d="-1" aria-label="${tr('Un jour de moins')}">${ic('minus')}</button><b>${d.plen}<small> ${tr('j')}</small></b><button class="icon" data-action="ob-cy" data-k="plen" data-d="1" aria-label="${tr('Un jour de plus')}">${ic('plus')}</button></span></div>
@@ -226,7 +226,7 @@ export function renderOnboard(soft = false) {
   let el = $('#onboard');
   const prevCard = el?.querySelector('.ob-scroll'), keepScroll = soft && prevCard ? prevCard.scrollTop : 0;
   if ((S.onboarded && !UI.obOpen) || gateNeeded()) {   // compte d'abord (friends.ts)
-    if (el) { el.classList.add('closing'); setModal(false); setTimeout(() => el.remove(), 350); }
+    if (el) { el.classList.add('closing'); setModal(false); ambient(); setTimeout(() => el.remove(), 350); }
     // v0.10.104 · lien reçu avant la présentation : ouvert dès que l'app est prête, après la présentation OU après le retour
     // d'une sauvegarde (compte existant, la présentation est alors sautée et le lien était perdu)
     if (S.onboarded && !UI.obOpen && !gateNeeded() && UI.pendingLink) { const l = UI.pendingLink; UI.pendingLink = null; setTimeout(() => handleIncoming(l, true), 450); }
@@ -267,7 +267,7 @@ export function shortcutFromUrl() {
   if (!to) return;
   try { history.replaceState(history.state, '', location.pathname + location.hash); } catch (e) { /* ignoré */ }   // v0.10.170 : la garde du bouton Retour reste
   if (!S.onboarded) return;
-  if (to === 'session') { if (S.active) return render(); const t = nextTemplate(); if (t) startSession(t.id); }
+  if (to === 'session') { if (S.active) return render(); if (mamaAlertHero() || mamaRestHero()) return render(); const t = nextTemplate(); if (t) startSession(t.id); }
   else if (to === 'meal') { go('food'); ACTIONS['meal-add']({ dataset: {} }); }
   else if (to === 'weigh') ACTIONS.weigh();
 }
@@ -310,7 +310,7 @@ export function obFinish(apply) {
     c.on = d.cycle !== 'off';
     if (c.on) c.mode = d.cycle;
     if (c.on && d.cycle === 'natural') { c.plen = d.plen || CY.plen; c.len = d.len || CY.len; }
-    if (c.on && d.cycle === 'preg' && /^\d{4}-\d{2}-\d{2}$/.test(d.due || '')) mamaSetDate(pregOf(), 'due', d.due);
+    if (c.on && d.cycle === 'preg' && /^\d{4}-\d{2}-\d{2}$/.test(d.due || '')) { const t = pregOf().term || (getLang() === 'fr' ? 287 : 280); mamaSetDate(pregOf(), 'due', d.due); pregOf().term = t; }
     if (c.on && d.cycle === 'post' && /^\d{4}-\d{2}-\d{2}$/.test(d.birth || '')) mamaSetDate(postOf(), 'birth', d.birth);
     if (c.on) mamaEnter(d.cycle);
     // v0.10.158 : par periodStart (présentation refaite : pas de doublon à un jour près, les règles encore ouvertes sont closes) ; sans flux ajouté au journal
@@ -730,7 +730,7 @@ export const ACTIONS = {
       const idx = adv && ge > gs ? Array.from({ length: ge - gs + 1 }, (_, k) => gs + k) : [i];
       const sid = S.active.id;   // v0.10.232 : retrouvé par séance et nom (une synchro recrée les objets)
       idx.forEach((j, n) => { const x = a[j];
-        if (x && x.setsDone === x.sets && !x.outcome && !(adv && x.tech === 'rp')) setTimeout(() => { if (S.active?.id === sid && S.active.items[j] && norm(S.active.items[j].name) === norm(x.name) && !S.active.items[j].outcome && S.active.items[j].setsDone === S.active.items[j].sets) ACTIONS.outcome({ dataset: { o: 'done', i: String(j), auto: '1' } }); }, 650 + n * 30); });
+        if (x && x.setsDone === x.sets && !x.outcome && !(adv && x.tech === 'rp')) setTimeout(() => { if (S.active?.id === sid && S.active.items[j] && norm(S.active.items[j].name) === norm(x.name) && !S.active.items[j].outcome && S.active.items[j].setsDone === S.active.items[j].sets) ACTIONS.outcome({ dataset: { o: 'done', i: String(j), auto: '1' } }); }, (S.settings.advanced && !timed(x.name) && x.log?.length && x.log[x.log.length - 1].rir == null ? 7000 : 650) + n * 30); });   // v0.10.246 : en mode avancé, 7 s pour dire ce qu'il restait
     }
   },
   'x-tech': (el) => { const x = S.templates.flatMap((t) => t.exercises).find((e) => e.id === el.dataset.id); if (!x) return; if (el.dataset.v === 'none') delete x.tech; else x.tech = el.dataset.v; buzz(6); save(); render(); },
@@ -796,6 +796,8 @@ export const ACTIONS = {
   'set-w': (el) => {
     const it = curItem(el), again = itemAgain(+el.dataset.i);
     const steps = U() === 'lb' ? [1, 2.5, 5, 10] : [0.5, 1, 2.5, 5];   // crans de − et + ; la valeur exacte se tape aussi
+    // v0.10.246 · top set, série lourde faite : c'est la charge des séries allégées qu'on règle ; la lourde reste la référence
+    if (S.settings.advanced && it.tech === 'topset' && it.w > 0 && it.setsDone > 0 && it.setsDone < it.sets) return openStepper({ steps, title: tr(it.name), sub: tr('Charge des séries allégées'), value: liveW(it), step: it.inc || 1, min: 0, max: U() === 'lb' ? 880 : 400, unit: U(), onOk: (v) => { const x = again(); if (!x) return; x.lw = round2(v); save(); render(); } });
     if (it.bw) return openStepper({ steps,   // v0.9.39 : lest (+) ou assistance (−) sur un exercice au poids du corps
       title: tr(it.name), sub: tr('Lest : charge ajoutée (ceinture, gilet). Assistance : en négatif (machine, élastique). 0 = poids du corps seul.'), value: it.w || 0, step: it.inc || 2.5, min: -100, max: 200, unit: U(),
       onOk: (v) => {
@@ -824,7 +826,8 @@ export const ACTIONS = {
   },
   // v0.9.36 : corriger une série notée (reps, charge, reps en réserve)
   'set-edit': (el) => openSetEdit(+el.dataset.i, +el.dataset.k),
-  'rir-quick': (el) => { const it = curItem(el), l = it.log?.[it.log.length - 1]; if (!l) return; l.rir = +el.dataset.v; buzz(8); save(); render(); },   // v0.9.41 : un appui, sans ouvrir la feuille
+  'rir-quick': (el) => { const it = curItem(el), l = it.log?.[it.log.length - 1]; if (!l) return; l.rir = +el.dataset.v; buzz(8); save(); render();
+    if (it.setsDone === it.sets && !it.outcome && it.tech !== 'rp') ACTIONS.outcome({ dataset: { o: 'done', i: el.dataset.i, auto: '1' } }); },   // v0.9.41 : un appui, sans ouvrir la feuille
   'x-uni': (el) => { const x = S.templates.flatMap((t) => t.exercises).find((e) => e.id === el.dataset.id); if (!x) return; x.uni = !uniOf(x); buzz(6); save(); render(); },
   'se-step': (el) => {
     const e = UI.setEd, it = S.active.items[e.i], d = +el.dataset.d;
@@ -878,7 +881,7 @@ export const ACTIONS = {
       while (it.log.length < it.sets) it.log.push({ reps: it.reps, w: setWeight(it, it.log.length), ...(it.uni ? { l: it.reps, r: it.reps } : {}) });
       const r = logOutcome(it);
       if (r.w != null) it.w = r.w;
-      if (r.o !== 'done') { o = r.o; toast(tr(r.o === 'fail' ? '{n} {u} à la série la plus dure : on retente la prochaine fois' : '{n} {u} minimum : plus facile que prévu', { n: r.actual, u: timed(it.name) ? 's' : 'reps' })); commit(r.actual, true); return; }
+      if (r.o !== 'done') { o = r.o; toast(tr(r.o === 'fail' ? (it.fails >= 1 ? '{n} {u} à la série la plus dure : la prochaine fois, un peu plus léger' : '{n} {u} à la série la plus dure : on retente la prochaine fois') : '{n} {u} minimum : plus facile que prévu', { n: r.actual, u: timed(it.name) ? 's' : 'reps' })); commit(r.actual, true); return; }
     }
     const secs = timed(it.name), unit = secs ? 's' : 'reps', top = secs ? 600 : Math.max(100, it.reps + 20), partial = it.setsDone > 0 && it.setsDone < it.sets && it.log?.length > 0;
     // v0.10.232 : en cours d'exercice, « Raté » parle de la série du moment : elle est notée, les autres restent ; s'il en reste, on propose plus léger
@@ -1140,9 +1143,9 @@ export const ACTIONS = {
   'day-copy': (el) => {
     const from = el.dataset.y ? addDays(dk(), -1) : el.dataset.d, list = mealsOf(from);   // v0.10.111 : « Même menu qu'hier » touché après minuit : la veille du nouveau jour
     if (!list.length) return;
-    UI.foodDay = null;
+    if (!el.dataset.to) UI.foodDay = null;
     // v0.10.245 : seulement les moments encore vides (le petit-déj déjà noté était compté deux fois), et un appui pour annuler
-    const k = dk(), have = new Set(mealsOf(k).map((m) => m.slot || '')), add = list.filter((m) => !have.has(m.slot || ''));
+    const k = el.dataset.to || dk(), have = new Set(mealsOf(k).map((m) => m.slot || '')), add = list.filter((m) => !have.has(m.slot || ''));
     if (!add.length) { toast(tr('Ces moments sont déjà notés aujourd\'hui')); return; }
     const ids = addMeals(add.map((m) => ({ name: m.name, kcal: m.bk ?? m.kcal, p: m.bp ?? m.p, c: m.bc, f: m.bf, q: m.q || 1, slot: m.slot, g: m.g, u: m.u, m: m.m, pu: m.pu })), k, true);
     toast(tr(pl(ids.length) ? '{n} aliments copiés' : '{n} aliment copié', { n: ids.length }), () => { S.meals[k] = mealsOf(k).filter((m) => !ids.includes(m.id)); save(); render(); });
@@ -1152,6 +1155,14 @@ export const ACTIONS = {
     closeSheet(); if (!from.length) return; addMeals(from.map((m) => ({ name: m.name, kcal: m.bk ?? m.kcal, p: m.bp ?? m.p, c: m.bc, f: m.bf, q: m.q || 1, slot: m.slot, g: m.g, u: m.u, m: m.m, pu: m.pu })), day);   // v0.10.110 : protéines inconnues gardées, comme pour la journée
   },  'meal-custom': () => {
     const x = readCustom(); if (!x) return;   // v0.10.237 : par portion ou pour 100 g, macros facultatives (js/foodlog.ts)
+    if (UI.cmFix) {
+      const { id, day } = UI.cmFix, L = mealsOf(day), i = L.findIndex((y) => y.id === id), o = L[i]; UI.cmFix = null; closeSheet(); if (!o) return;
+      const q = o.q || 1, rd = (v) => Math.round(v * q), next: any = { ...o, name: x.n, bk: Math.round(x.k), bp: x.p, kcal: rd(x.k), p: rd(x.p) };
+      for (const k of ['bc', 'bf', 'c', 'f', 'pu']) delete next[k];
+      if (x.c != null) Object.assign(next, { bc: x.c, bf: x.f || 0, c: rd(x.c), f: rd(x.f || 0) }); if (x.pu) next.pu = 1; if (x.g) next.g = x.g;
+      S.meals[day] = L.map((y) => (y.id === id ? next : y)); save(); buzz(10); render();
+      toast(tr('Repas corrigé : {k} kcal', { k: nf(next.kcal) }), () => { S.meals[day] = mealsOf(day).map((y) => (y.id === id ? o : y)); save(); render(); }); return;
+    }
     if (UI.cmCode) keepScan(UI.cmCode, { ...x, u: 'g', own: true });
     const m = { name: x.n, kcal: x.k, p: x.p, c: x.c, f: x.f, q: x.q || 1, ...(x.g ? { g: x.g, u: 'g', m: x.m || 'q' } : {}), ...(x.pu ? { pu: 1 } : {}) };
     if (UI.tray) { trayAdd([m], UI.customDay || ''); openMealSheet(); } else { closeSheet(); addMeals([m], UI.customDay || ''); }

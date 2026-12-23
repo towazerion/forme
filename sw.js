@@ -13,7 +13,11 @@ const OLD = /^forme-\d+\.\d+\.\d+$/;   // caches des versions d'avant (sans doss
 self.addEventListener('install', (e) => {
   // cache: 'reload' : on prend les fichiers frais sur le serveur, pas une vieille copie du navigateur.
   // v0.9.72 : la page d'accueil doit être là ; un autre fichier manquant ne bloque plus l'installation (il viendra du réseau)
-  const get = (c, f) => c.add(new Request(f, { cache: 'reload' }));
+  // v0.10.246 : un fichier dont le nom porte son empreinte (assets/…-Dl4AdSN.js) ne change jamais : repris de la version d'avant, sinon du navigateur
+  const HASHED = /^(?:\.\/)?assets\/.+-[\w-]{8}\.(js|css)$/;
+  const kept = async (f) => { for (const k of await caches.keys()) if (k !== CACHE && k.startsWith('forme-')) { const r = await (await caches.open(k)).match(f); if (r) return r; } return null; };
+  // les autres : le navigateur demande s'ils ont changé (réponse vide si non)
+  const get = (c, f) => (HASHED.test(f) ? kept(f).then((r) => (r ? c.put(f, r) : c.add(f))) : c.add(new Request(f, { cache: 'no-cache' })));
   // v0.10.170 : le JS et le CSS de l'app aussi (sans eux, la nouvelle version ne démarrait pas : écran blanc) ; images et données restent facultatives
   const must = (f) => /\.(js|css)$/.test(f);
   e.waitUntil(caches.open(CACHE).then((c) => get(c, './').then(() => Promise.all(FILES.filter((f) => f !== './').map((f) => (must(f) ? get(c, f) : get(c, f).catch(() => null)))))));

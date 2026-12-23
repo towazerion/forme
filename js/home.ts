@@ -2,7 +2,7 @@ import { miniHero } from './pace.ts';
 import { setsHTML } from './foodlog.ts';
 import { dayPlan, myDays, planSub, restMoves, weekCard, weekLeftTxt } from './day.ts';
 import { VIEWS } from './consts.ts';
-import { CARDIO, cardioGroups, stageLabel, stageRows, stageTxt, timelineHTML, tplDuration, trackBlocks, trackOf, cdBack, cdBackTxt } from './cardio.ts';
+import { CARDIO, cardioGroups, stageLabel, stageRows, stageTxt, timelineHTML, tplDuration, trackBlocks, trackOf, cdBackTxt, cdPlan, mamaCdTxt } from './cardio.ts';
 import { careHeroNote, sickOn, recovLeft } from './care.ts';
 import { LOC, getLang, pl, tr, nf } from './i18n.ts';
 import { cloudState, cloudUser } from './cloud.ts';
@@ -14,7 +14,7 @@ import { mealTextHTML } from './mealtext.ts';
 import { forme, mineRecs, recFits, recRow } from './recipes.ts';
 import { onlineHomeInvite, onlineHomeLine } from './friends.ts';
 import { levelChip } from './level.ts';
-import { mamaOn, mamaRestHero, mamaSoft, mamaWeightCard, pregInfo } from './mama.ts';
+import { mamaOn, mamaRestHero, mamaSoft, mamaWeightCard, pregInfo, mamaAlertHero, mamaNoGoal, postWeightCard, mamaHold } from './mama.ts';
 import { periodAt, periodHero, periodItem } from './period.ts';
 import { pauseOn, perWeekOf, weekLog } from './rank.ts';
 import { skillHomeCard } from './skills.ts';
@@ -73,7 +73,7 @@ VIEWS.home = () => {
     <span class="tk-ring" style="--p:${ok ? 100 : p}">${ic(ok ? 'check' : icon)}</span><b>${label}</b><small>${sub}</small></button>`;
   // série en semaines ; à droite, la pastille du niveau de force (ouvre l'écran Niveau, v0.9.55)
   // v0.9.97 · après l'accouchement, avant le feu vert : « Repos actif » à la place de la séance (js/mama.ts)
-  const restH = !sessionToday ? mamaRestHero(today, nx && !nx.cardio ? nx.id : '') : '';
+  const restH = mamaAlertHero(today) || (!sessionToday ? mamaRestHero(today) : '');   // v0.10.246 : un signe d'alerte passe avant tout
   const streakCard = `<div class="card today-card ${st.todayOn ? 'lit' : ''}">
     <div class="streak-hero ${st.n || st.todayOn ? 'on' : ''}">
       <span class="flame-b">${ic('flame')}</span>
@@ -85,7 +85,7 @@ VIEWS.home = () => {
     <div class="tks">
       ${task(sessionToday, restH ? 'steps' : off ? 'moon' : 'dumbbell', tr(restH || (off && !sessionToday) ? 'Repos' : 'Séance'), tr(sessionToday ? 'faite' : restH ? 'actif' : off ? (P.why === 'week' ? 'semaine faite' : 'aujourd\'hui') : 'à faire'), sessionToday ? '' : 'hero-open', 't-sess', off && !restH ? 100 : 0)}
       ${task(foodToday === 'ok', 'food', tr('Calories'), foodToday === 'ok' ? tr('atteintes') : `${kcalToday()} / ${kGoal}`, 'meal-add', 't-food', kPct)}
-      ${task(weighed, 'scale', tr('Pesée'), weighed ? `${bwN(W.today.kg)} ${BU()}` : W.now != null && !pregInfo() && W.final ? tr('objectif {w}', { w: `${bwN(W.final.kg)} ${BU()}` }) : tr('à faire'), 'weigh', 't-weigh', 0)}
+      ${task(weighed, 'scale', tr('Pesée'), weighed ? `${bwN(W.today.kg)} ${BU()}` : W.now != null && !mamaNoGoal(today) && W.final ? tr('objectif {w}', { w: `${bwN(W.final.kg)} ${BU()}` }) : tr('à faire'), 'weigh', 't-weigh', 0)}
     </div>
     <div class="week-strip"><div class="week mini" role="img" aria-label="${esc((() => { const L = [...Array(7)].map((_, i) => addDays(ws, i)).filter((k) => done.has(k)).map((k) => fromKey(k).toLocaleDateString(LOC(), { weekday: 'long' })); return L.length ? tr('Séances faites : {d}', { d: L.join(', ') }) : tr('Pas encore de séance cette semaine'); })())}">${week}</div><span class="pill ${nWeek >= goalW ? 'green' : ''}">${nWeek}/${goalW}</span></div>
     ${challengeLine()}
@@ -94,29 +94,30 @@ VIEWS.home = () => {
 
   // 2. Prochaine séance : repliée (nom, durée, muscles, Démarrer), dépliable pour voir les exercices
   // séance cardio : le parcours, le palier et son ruban à la place des muscles
-  const cb = nx?.cardio ? cdBack(nx.cardio, today) : null, cd = cb ? { ...nx.cardio, stage: cb.stage } : nx?.cardio, T = cd ? trackOf(cd.track) : null;
+  const cp: any = nx?.cardio ? cdPlan(nx.cardio, today) : null, cb = cp?.back, cd = cp?.c, heroName = cp?.why === 'preg' || cp?.why === 'post' ? trackOf(cd.track).name : nx?.name || '', T = cd ? trackOf(cd.track) : null;
   const mins = !nx ? 0 : cd ? tplDuration({ cardio: cd }) : Math.round(tplDuration(nx) / 5) * 5;
   const groups = !nx ? [] : cd ? cardioGroups(cd.track) : [...new Set<any>(nx.exercises.map((x) => groupOf(x.name)).filter(Boolean))];
   const open = !!S.settings.heroOpen;
   const rec = recovery(), busy = groups.filter((g) => recState(rec, g) === 'tired');   // v0.9.70 : « en récupération » seul ne mérite pas d'alerte
-  const hero = S.active ? miniHero() : restH || (nx ? `
+  const hero = S.active ? `${mamaAlertHero(today)}${miniHero()}` : restH || (nx ? `
     <div class="card hero fold ${open ? 'open' : ''}" id="hero">
       <div class="hero-obj glass-obj" data-glass="hero"></div>
       <button class="fold-head" data-action="hero-toggle" aria-expanded="${open}">
         <span class="grow"><span class="sub">${planSub(P)}</span>
-          <span class="hero-title ${nx.name.length > 9 ? 'long' : ''}">${esc(tr(nx.name))}</span>
+          <span class="hero-title ${heroName.length > 9 ? 'long' : ''}">${esc(tr(heroName))}</span>
           <span class="hero-meta">${cd ? `${tr(CARDIO[T.act].name)} · ${stageLabel(cd)} · ${mins} min` : tr(pl(nx.exercises.length) ? '{n} exercices · ~{min} min' : '{n} exercice · ~{min} min', { n: nx.exercises.length, min: mins })}<span class="fold-chev">${ic('chevR')}</span></span></span>
       </button>
       ${cd ? `<div class="hero-cardio"><span class="cd-ic">${ic(CARDIO[T.act].icon)}</span><span class="grow"><b>${esc(stageTxt(cd.track, cd.stage))}</b>${timelineHTML(trackBlocks(cd.track, cd.stage))}</span></div>`
         : `<div class="hero-muscles">${groups.map((g) => `<span class="mrec ${recState(rec, g)}">${muscleBadge(g, 30)}</span>`).join('')}</div>`}
       ${busy.length && !off && !sessionToday ? `<div class="rec-note tired">${ic('history')}<span>${cd ? tr('Jambes encore fatiguées : garde une allure facile aujourd\'hui, ou choisis une autre séance.') : tr('{g} travaillés il y a peu : vas-y plus doucement, ou choisis une autre séance.', { g: groupsTxt(busy) })}</span></div>` : ''}
       ${!cd && !sessionToday && cycleRough(today) && !mamaSoft(today) ? `<div class="soft-offer">${ic('heart')}<span class="grow">${tr('Journée difficile notée. La version douce garde le rythme : une série de moins, charges gardées.')}</span><button class="tinted" data-action="start-soft" data-tpl="${nx.id}">${tr('Version douce')}</button></div>` : ''}
+      ${cp?.why && !sessionToday ? `<div class="rec-note">${ic('heart')}<span>${mamaCdTxt(cp.why)}</span></div>` : ''}
       ${cb && !sessionToday && !off ? `<div class="rec-note">${ic('history')}<span>${cdBackTxt(cb)}</span></div>` : ''}
       ${careHeroNote(nx, today)}
       ${!cd ? periodHero(today) : ''}
       ${!cd && deloadOn(today) && !periodAt(today) ? `<div class="rec-note">${ic('history')}<span class="grow">${tr('Semaine de décharge jusqu\'à {d} : une série de moins, charges à 90 %.', { d: fmtDate(deloadEnd(today), { weekday: 'long' }) })}</span><button class="plain mini" data-action="deload-stop">${tr('Arrêter')}</button></div>` : ''}
-      ${!cd && !sessionToday && deloadDue(today) ? `<div class="soft-offer">${ic('history')}<span class="grow">${deloadWhy(today).k === 'stall' ? tr('{n} exercices stagnent depuis 4 séances : une semaine plus légère relance souvent la progression.', { n: deloadWhy(today).n }) : tr('{n} semaines d\'entraînement sans semaine légère : en faire une aide le corps à récupérer et relance la progression.', { n: trainWeeks(today) })}</span><span class="so-btns"><button class="tinted" data-action="deload-start">${tr('Semaine légère')}</button><button class="plain mini" data-action="deload-later">${tr('Plus tard')}</button></span></div>` : ''}
-      ${!cd && !sessionToday && comeback() && !recovLeft() ? `<div class="rec-note">${ic('history')}<span>${comebackTxt(comeback(), !nx.exercises.some((x) => x.w && !x.bw))}</span></div>` : !cd && catchUp() ? `<div class="rec-note catch-note">${ic('up')}<span>${catchUpTxt(catchUp())}</span></div>` : ''}
+      ${!cd && !sessionToday && P?.why !== 'pause' && deloadDue(today) ? `<div class="soft-offer">${ic('history')}<span class="grow">${deloadWhy(today).k === 'stall' ? tr('{n} exercices stagnent depuis 4 séances : une semaine plus légère relance souvent la progression.', { n: deloadWhy(today).n }) : tr('{n} semaines d\'entraînement sans semaine légère : en faire une aide le corps à récupérer et relance la progression.', { n: trainWeeks(today) })}</span><span class="so-btns"><button class="tinted" data-action="deload-start">${tr('Semaine légère')}</button><button class="plain mini" data-action="deload-later">${tr('Plus tard')}</button></span></div>` : ''}
+      ${!cd && !sessionToday && comeback() && !recovLeft() ? `<div class="rec-note">${ic('history')}<span>${comebackTxt(comeback(), !nx.exercises.some((x) => x.w && !x.bw))}</span></div>` : !cd && !mamaHold() && !deloadOn(today) && catchUp() ? `<div class="rec-note catch-note">${ic('up')}<span>${catchUpTxt(catchUp())}</span></div>` : ''}
       <div class="fold-body" ${open ? '' : 'inert'}><div>
         ${cd ? `<div class="cd-rows">${stageRows(cd.track, cd.stage)}</div>`
           : `<div class="plan-list">${(() => { const E = dayEase(); return nx.exercises.map((x) => { const d: any = todayLoad(x, E), z: any = E.f === 1 && !E.minus && periodAt(today) ? periodItem(x) : null; if (z) { if (z.w > 0) d.w = z.w; if (z.sets) d.sets = z.sets; d.reps = z.reps; } return `<button class="plan-row as-row" data-action="ex-sheet" data-name="${esc(x.name)}">${muscleBadge(groupOf(x.name))}<span>${esc(tr(x.name))}</span><b>${d.sets}×${d.reps || x.reps}${d.w ? ` · ${kg(d.w)} ${U()}` : ''}</b></button>`; }).join(''); })()}</div><button class="plain block plan-edit" data-action="prog-go">${ic('sliders')}${tr('Modifier mon programme')}</button>`}
@@ -145,7 +146,7 @@ ${foot}
     <span class="grow"><b>${tr('Poids')} · ${W.now != null ? `${bwN(W.now)} ${BU()}` : tr('pas encore pesé')}</b><small>${toGo ? tr('{a} sur {b}', { a: `${round1(gained) > 0 ? '+' : ''}${bwN(gained)} ${BU()}`, b: `${toGo > 0 ? '+' : ''}${bwN(toGo)}` }) : ''}${toGo && weightTxt(W).text ? ' · ' : ''}${weightTxt(W).text}</small></span>${ic('chevR', 'chev')}</button>`;
   const duo = pregInfo() ? `${cycleCard()}${mamaWeightCard()}`
     : cycleOn() && !mamaOn() ? (cycleLead() ? cycleCard(weightFoot) : weightCard(cycleStrip()))
-    : `${cycleCard()}${weightCard()}`;
+    : mamaNoGoal(today) ? `${cycleCard()}${postWeightCard()}` : `${cycleCard()}${weightCard()}`;
   return `${backupUrgent() ? backupCard() : ''}${hero}${weekCard(today)}${skillHomeCard()}${streakCard}
   ${duo}
   ${backupDue() && !backupUrgent() ? backupCard() : ''}`;
@@ -222,13 +223,13 @@ export const SLOT_CODE = { 'Petit-déj': 'P', 'Déjeuner': 'D', 'Collation': 'C'
 // v0.9.90 : la dernière fois l'emporte (valeurs corrigées, quantité habituelle) ; sans limite quand on cherche
 export function recentMeals(limit = 8) {
   const n = new Map<any, any>(), days = Object.keys(S.meals || {}).sort(), last = days[days.length - 1] || '';
-  for (const d of days) for (const m of S.meals[d]) {
+  for (const d of days) { const w = 1 / (1 + Math.max(0, daysBetween(d, last)) / 30); for (const m of S.meals[d]) {   // v0.10.246 : le poids du jour calculé une fois, pas par aliment
     if (String(m.id).startsWith('sum-')) continue;   // v0.10.162 : « Journée (7 aliments) » (historique allégé) n'est pas un aliment à reproposer
     const k = norm(m.name), e = n.get(k) || { count: 0, score: 0, slots: new Set<any>() };
     // la quantité de la dernière fois (gramme ou portions) revient, avec ses valeurs
     Object.assign(e, { name: m.name, kcal: m.bk ?? m.kcal, p: m.bp ?? m.p, c: m.bc, f: m.bf, g: m.g, u: m.u, q: m.q, m: m.m, pu: m.pu ? 1 : undefined });   // v0.10.123 : « protéines inconnues » suit
-    e.count++; e.score += 1 / (1 + Math.max(0, daysBetween(d, last)) / 30); if (m.slot) e.slots.add(m.slot); n.set(k, e);
-  }
+    e.count++; e.score += w; if (m.slot) e.slots.add(m.slot); n.set(k, e);
+  } }
   return [...n.values()].sort((a, b) => b.score - a.score).slice(0, limit);
 }
 /** Noms pliés (sans accents ni majuscules) gardés en mémoire : la recherche ne refait pas ce travail à chaque lettre. */

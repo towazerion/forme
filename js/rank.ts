@@ -157,10 +157,13 @@ export function weekLog(today = dk()) {
   if (!days.length) return [];
   const out = [], jokerUsed = new Set<string>();
   const cur = weekStart(today);
+  // v0.10.246 · un seul passage : les jours rangés par semaine (avant, tout l'historique était relu pour chaque semaine : lent après 2 ou 3 ans)
+  const bySess = new Map<string, string[]>(), byAct = new Map<string, string[]>(), one = !actAllCount(), all = S.activities || {};
+  for (const d of days) { const w = weekStart(d), m = sessDays.has(d) ? bySess : Array.isArray(all[d]) ? byAct : null; if (!m) continue; const l = m.get(w); if (l) l.push(d); else m.set(w, [d]); }
   for (let ws = weekStart(days[0]); ws <= cur; ws = addDays(ws, 7)) {
     const we = addDays(ws, 6);
-    const acts = actWeekDays(ws, today, sessDays);
-    const list = [...days.filter((d) => d >= ws && d <= we && sessDays.has(d)), ...acts].sort(), n = list.length;
+    const acts = one ? (byAct.get(ws) || []).slice(0, 1) : byAct.get(ws) || [];
+    const list = [...(bySess.get(ws) || []), ...acts].sort(), n = list.length;
     let status;
     const goal = perWeekAt(ws);   // v0.9.70 : l'objectif de cette semaine-là, pas celui d'aujourd'hui
     if (n >= goal) status = 'full';

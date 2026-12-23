@@ -1915,7 +1915,7 @@ test('post-partum (v0.9.97) : « Repos actif » à la place de la séance jusqu\
   postAt(3, { csec: true }); expect(T.VIEWS.home().includes('Marche · 20 min'), true, 'césarienne :');
   postAt(7);
   h = T.VIEWS.home();
-  expect([h.includes('Repos actif'), h.includes('mama-ok'), h.includes('start-soft')], [true, true, true], '7 semaines sans feu vert :');
+  expect([h.includes('Repos actif'), h.includes('mama-ok'), h.includes('start-soft')], [true, true, false], '7 semaines sans feu vert, plus de séance « quand même » (v0.10.246) :');
   T.ACTIONS['mama-ok']();
   h = T.VIEWS.home();
   expect([T.postInfo().stage, h.includes('Repos actif'), h.includes('data-action="start"')], ['rebuild', false, true], 'feu vert :');
@@ -1991,7 +1991,7 @@ test('prise de poids comparée aux repères IOM selon l\'IMC d\'avant ; conseil 
 test('ressenti : signe grave noté = alerte ; symptômes propres à la grossesse', () => {
   pregAt(25, { ok: true });
   T.cycleLog(T.dk(), { sym: ['bleed'] });
-  expect([T.mamaDanger(), T.cycleRough(), /appelle/.test(T.mamaCard())], [true, true, true]);
+  expect([T.mamaDanger(), T.cycleRough(), /appelle/.test(T.mamaCard())], [true, false, true], 'v0.10.246 : une alerte, pas une simple journée difficile');
   T.cycleLog(T.dk(), { sym: ['back', 'legs'] });
   expect([T.mamaDanger(), T.mamaRough()], [false, true]);
   expect(T.mamaFoodTips().map((t) => t.t).includes('Ce qu\'on évite'), true);
@@ -5622,7 +5622,7 @@ test('accessibilité (v0.10.194) : carte Poids de l\'accueil sans bouton dans un
 test('Progrès (v0.10.195) : « depuis le début » part d\'une charge soulevée, pas de « à 0 » au poids du corps importé, photo sans date, cardio traduit', () => {
   T.S.templates = [{ id: 't1', name: 'A', exercises: [{ name: 'Squat barre', w: 35, sets: 3, reps: 8 }] }];
   T.S.sessions = [{ id: 'a', date: day(9), results: [{ name: 'Squat barre', w: 40, outcome: 'skip', sets: 3, reps: 8 }] }, { id: 'b', date: day(5), results: [{ name: 'Squat barre', w: 30, outcome: 'done', sets: 3, reps: 8 }] }];
-  expect(T.progressList().map((x) => [x.from, x.to]), [[30, 35]]);
+  expect(T.progressList().map((x) => [x.from, x.to]), [[30, 30]]);   // v0.10.246 : 35 est prévu, pas encore fait
   const pg = fs.readFileSync(path.join(root, 'js/progress.ts'), 'utf8'), hm = fs.readFileSync(path.join(root, 'js/home.ts'), 'utf8');
   if (!/r\.log\?\.length \? setsLine\(r\)/.test(pg) || !/p\.date !== '0000-00-00'/.test(pg) || !/tr\(CARDIO\[T\.act\]\.name\)/.test(hm)) throw new Error('affichage');
 });
@@ -6413,7 +6413,7 @@ test('coach (v0.10.228) : première séance libre depuis la naissance à 70 %, p
   const x = T.S.templates.find((t) => !t.cardio && t.exercises.length >= 4).exercises[0]; Object.assign(x, { w: 40, inc: 2.5, bw: false, pre: undefined });
   T.S.settings.profile = { ...(T.S.settings.profile || T.defaultProfile()), sex: 'f' }; T.S.cycle = { on: true, mode: 'post', post: { birth: day(120), ok: true } };
   { expect(T.mamaReset(), true); T.startFree(); expect([T.S.active.reset, T.sessionItem(x.name).w], [true, 27.5]); T.S.active = null; }
-  expect(T.todayLoad({ ...x, w: 80, pre: 100 }, { f: 0.9, minus: true, now: true }).w, 72.5);
+  expect(T.todayLoad({ ...x, w: 80, pre: 100 }, { f: 0.9, minus: true, now: true }).w, 80);   // v0.10.246 : 90 % de la charge habituelle, sans alléger deux fois une charge déjà réduite
 });
 
 test('calories (v0.10.229) : en perte, jamais remontées au-dessus du calcul conseillé ; un plancher en maintien', () => {
@@ -7096,6 +7096,121 @@ test('anglais et livres (v0.10.245) : viande 80/20, tranches, « on » et « in 
     expect(/^[A-Z][a-z]/.test(R('grilled asparagus, 1 apple')[0].name) && !/Asperge/.test(R('grilled asparagus, 1 apple')[0].name), true, 'pas de nom français');
   } finally { T.setLang('fr'); }
   expect(T.parseMeal('150 g de poulet, 1/2 avocat', true).map((x) => x.q), [150, 0.5], 'les vraies fractions restent');
+});
+
+test('santé (v0.10.246) : signe d\'alerte, reprise enceinte, gainage court, course après une naissance, terme à 41 SA', () => {
+  const keep = T.S.cycle; T.S.active = null; T.S.settings.profile = prof({ sex: 'f', equip: 'gym', age: 30, height: 165 }); T.S.settings.goal = 'muscle'; T.S.activities = {}; T.S.care = {};
+  try {
+    // signe d'alerte : plus de séance, même les jours suivants, jusqu'à un avis
+    const preg = (left, extra = {}) => { T.S.cycle = { on: true, asked: true, mode: 'preg', periods: [], log: {}, preg: { due: T.addDays(today, left), since: day(100), ok: true, term: 280, ...extra } }; };
+    T.S.templates = [{ id: 'g', name: 'Full', rotation: true, exercises: [{ name: 'Presse à cuisses', w: 100, sets: 3, reps: 10, min: 8, max: 12, inc: 5 }, { name: 'Planche (secondes)', bw: true, w: null, sets: 2, reps: 45, min: 30, max: 60 }, { name: 'Crunch machine', w: 20, sets: 2, reps: 12, min: 10, max: 15, inc: 2.5 }] }];
+    T.S.sessions = [{ id: 'a', tplId: 'g', name: 'Full', date: day(2), duration: 1800, results: [{ name: 'Presse à cuisses', w: 100, outcome: 'done', sets: 3, reps: 10 }] }];
+    preg(150); T.S.cycle.log[day(2)] = { sym: ['bleed'] };
+    expect(T.mamaAlert(), day(2)); expect(T.dayPlan().k, 'rest'); T.startSession('g'); expect(T.S.active, null, 'aucune séance avant un avis');
+    expect([/Pas de sport/.test(T.mamaAlertHero()), /data-action="start/.test(T.mamaAlertHero())], [true, false]);
+    T.S.cycle.log[today] = { sym: ['bleed'] }; expect(T.mamaRough(), false, 'pas une simple journée difficile');
+    T.S.cycle.advAt = today; expect(T.mamaAlert(), '');
+    // 6 semaines sans séance, enceinte : allégé, et on ne remonte pas
+    T.S.cycle.log = {}; T.S.sessions[0].date = day(45); const b = T.comeback(); expect([b?.f, b?.minus], [0.7, true]);
+    T.startSession('g'); const it = T.S.active.items; expect([it[0].w <= 70, it[0].sets], [true, 2]);
+    // gainage : 25 s au plus, sur les genoux à la place du crunch, sans s'allonger
+    expect([it[1].reps <= 25, it[1].hs], [true, 45]); expect(/genoux/.test(it[2].name) && it[2].reps <= 25, true, it[2].name);
+    const nx = T.nextPrescription({ ...it[1], outcome: 'done', hold: true }); expect([nx.reps, nx.kind], [45, 'hold'], 'le programme garde sa durée'); T.S.active = null;
+    // stagnation : jamais pendant une grossesse
+    T.S.sessions = [30, 25, 20, 15, 10, 5].map((n) => ({ id: `z${n}`, date: day(n), results: [{ name: 'Presse à cuisses', w: 100, outcome: 'done', sets: 3, reps: 10 }] })); expect(T.stagnation('Presse à cuisses'), null);
+    // le cardio ne monte plus ; 3e trimestre : marche
+    const C = { track: 'run0', stage: 5, ok: 1, bad: 0 }; expect([T.nextStage(C, 'ok').kind, T.nextStage(C, 'ok').stage], ['hold', 5]); expect(T.cdPlan(C).why, null);
+    preg(60); expect([T.cdPlan(C).why, T.cdPlan(C).c.track], ['preg', 'walk']);
+    // terme : 41 SA en France, 40 ailleurs
+    const sa = (term) => { preg(140, { term }); return T.pregInfo().sa; }; expect([sa(287), sa(280)], [21, 20]);
+    // après une naissance : marche avant 12 semaines, puis course au tout début ; césarienne : 8 semaines
+    const post = (n, csec = false) => { T.S.cycle = { on: true, asked: true, mode: 'post', periods: [{ s: day(400), e: day(395) }], log: {}, post: { birth: day(n), since: day(n), ok: true, okAt: day(n - 40 > 0 ? n - 40 : 0), csec } }; };
+    post(60); expect([T.cdPlan(C).why, T.cdPlan(C).c.track], ['post', 'walk']); post(90); expect([T.cdPlan(C).why, T.cdPlan(C).c.stage], ['again', 0]);
+    post(46); const v = T.postInfo().stage; post(46, true); expect([v, T.postInfo().stage], ['rebuild', 'rest']);
+    post(5); expect([T.mamaNoGoal(), /Objectif/.test(T.postWeightCard())], [true, false]); post(70); expect(T.mamaNoGoal(), false);
+    // règles naturelles après bébé : on repart de zéro
+    post(200); T.S.cycle.mode = 'natural'; T.S.cycle.post.until = day(1); expect([T.cycleDay(), T.cycleAlerts().length], [null, 0]); T.S.cycle.periods.push({ s: day(3), e: null }); expect(T.cycleDay().day, 4); expect(T.cycleLens(), [0]);
+    // le jour prévu : attendues aujourd'hui, pas « depuis 1 jour »
+    T.S.cycle = { on: true, asked: true, mode: 'natural', len: 28, periods: [{ s: day(28), e: day(24) }], log: {} }; expect([T.cycleDay().phase, T.cycleDay().late], ['late', 0]);
+  } finally { T.S.cycle = keep; T.S.active = null; }
+});
+
+test('force (v0.10.246) : cycle après une absence, correction d\'une séance, manuel, techniques les jours légers, stagnation', () => {
+  T.S.active = null; T.S.activities = {}; T.S.care = {}; T.S.cycle = { on: false }; T.S.settings.profile = prof({ level: 'adv', equip: 'gym' }); T.S.settings.advanced = true; T.S.settings.deload = null;
+  const at = (n) => T.addDays(T.weekStart(today), n);
+  try {
+    T.S.settings.period = { start: at(-7), len: 8 };
+    const x = { name: 'Squat barre', w: 95, pre: 105, sets: 4, reps: 6, min: 4, max: 8, inc: 2.5 };
+    expect(T.periodItem(x), null, 'rattrapage : la charge allégée fait foi'); expect(!!T.periodItem({ ...x, pre: undefined }), true);
+    // 14 jours sans séance : le cycle recule de 2 semaines d'arrêt, il ne saute pas à la semaine légère
+    T.S.settings.period = { start: at(-28), len: 8 }; T.periodShift(14); expect(T.S.settings.period.start, at(-14)); T.periodShift(5); expect(T.S.settings.period.start, at(-14)); T.S.settings.period = null;
+    // techniques au max suspendues à la reprise
+    T.S.templates = [{ id: 'h', name: 'Haut', rotation: true, exercises: [{ id: 'e1', name: 'Développé couché barre', w: 97.5, sets: 4, reps: 4, min: 4, max: 6, inc: 2.5, tech: 'amrap' }] }, { id: 'p', name: 'Pull', rotation: true, exercises: [{ id: 'e2', name: 'Développé couché barre', w: 65, sets: 4, reps: 4, min: 4, max: 6, inc: 2.5, prog: 'manual' }] }];
+    T.S.sessions = [{ id: 'b', date: day(15), results: [{ name: 'Développé couché barre', w: 95, outcome: 'done', sets: 4, reps: 6 }] }];
+    T.startSession('h'); expect(T.S.active.items[0].tech, undefined); expect(T.S.templates[0].exercises[0].tech, 'amrap'); T.S.active = null;
+    // 95 tapé au lieu de 85 : la charge prévue suit la correction, l'objectif se rouvre
+    const res = (w) => ({ name: 'Développé couché barre', w, outcome: 'done', sets: 4, reps: 6, next: 'weight', nx: [97.5, 4], log: [6, 6, 6, 6].map((reps) => ({ reps, w })) });
+    const old = { id: 'c', date: day(3), end: 5, results: [res(95)] }, s = { ...old, results: [{ ...res(85), nx: undefined }] };
+    T.S.sessions = [s]; T.S.goals = [{ id: 'g', x: 'Développé couché barre', w: 95, r: 5, at: day(30), done: day(3) }];
+    T.reNext(old, s); expect([T.S.templates[0].exercises[0].w, T.S.templates[0].exercises[0].reps, T.S.templates[1].exercises[0].w, T.S.goals[0].done], [87.5, 4, 65, undefined]);
+    // charge réglée à la main depuis : on n'y touche pas
+    T.S.templates[0].exercises[0].w = 90; T.reNext(old, s); expect(T.S.templates[0].exercises[0].w, 90);
+    // la charge vient de monter : pas « Tu stagnes »
+    const ses = (n, w, reps, next) => ({ id: `k${n}`, date: day(n), results: [{ name: 'Crunch machine', w, reps, sets: 2, outcome: 'done', next }] });
+    T.S.sessions = [ses(20, 40, 15, 'reps'), ses(16, 40, 12, 'reps'), ses(12, 40, 12, 'reps'), ses(8, 40, 12, 'reps'), ses(4, 40, 12, 'weight')]; expect(T.stagnation('Crunch machine'), null);
+    T.S.sessions[4].results[0].next = 'same'; expect(T.stagnation('Crunch machine'), { since: 4 });
+  } finally { T.S.settings.period = null; T.S.settings.advanced = false; T.S.goals = []; T.S.active = null; T.S.sessions = []; }
+});
+
+test('idées des parcours (v0.10.246) : raison de la charge, pause vacances, onces, terme d\'après les règles', () => {
+  T.S.active = null; T.S.activities = {}; T.S.care = {}; T.S.cycle = { on: false }; T.S.settings.remind = null; T.S.settings.perWeek = 3; const pz = T.S.settings.pauses;
+  T.S.templates = [{ id: 'g', name: 'Full', rotation: true, exercises: [{ name: 'Presse à cuisses', w: 90, pre: 110, sets: 3, reps: 10, min: 8, max: 12, inc: 5 }] }];
+  T.S.sessions = [{ id: 'a', tplId: 'g', name: 'Full', date: day(3), duration: 1800, results: [{ name: 'Presse à cuisses', w: 85, outcome: 'done', sets: 3, reps: 10, next: 'weight', nx: [90, 10] }] }];
+  const it = { name: 'Presse à cuisses', w: 90, pre: 110, reps: 10 }; T.S.active = { id: 'z', tplId: 'g', items: [it] };
+  expect(/110/.test(T.ctxLine(it)?.t || ''), true); expect(T.ctxLine({ ...it, pre: undefined }), null); expect(!!T.ctxLine({ ...it, pre: undefined, w: 100 }), true); expect(/3/.test(T.ctxLine({ ...it, pz: 'vol', prir: 3 }).t), true); T.S.active = null;
+  try {
+    T.S.settings.pauses = []; expect(T.dayPlan()?.why === 'pause', false); expect(T.pauseSet(true), true); expect([T.dayPlan().k, T.dayPlan().why], ['rest', 'pause']); T.pauseSet(false); expect(T.dayPlan()?.why === 'pause', false);
+  } finally { T.S.settings.pauses = pz; }
+  const u = T.S.settings.units; try { T.S.settings.units = 'lb'; expect(/oz\)/.test(T.qtyTxt('Riz blanc', 170)), T.U() === 'lb'); } finally { T.S.settings.units = u; }
+  expect(/oz/.test(T.qtyTxt('Riz blanc', 170)), T.U() === 'lb');
+});
+
+test('relecture (v0.10.246) : planche enceinte, retour à la course, grossesse arrêtée, alerte partout, cycle après absence, corrections', () => {
+  const keep = T.S.cycle; T.S.active = null; T.S.activities = {}; T.S.care = {}; T.S.outing = null; T.S.settings.advanced = false; T.S.settings.profile = prof({ sex: 'f', equip: 'gym', age: 30, height: 165 });
+  const preg = (left, x = {}) => { T.S.cycle = { on: true, asked: true, mode: 'preg', periods: [], log: {}, preg: { due: T.addDays(today, left), since: day(100), ok: true, term: 280, ...x } }; };
+  try {
+    // planche seule, aucun remplacement : 25 s, et le programme garde 45 s
+    T.S.templates = [{ id: 'g', name: 'A', rotation: true, exercises: [{ name: 'Planche (secondes)', bw: true, w: null, sets: 3, reps: 45, min: 30, max: 60 }, { name: 'Leg curl assis', w: 30, sets: 3, reps: 12, min: 10, max: 15, inc: 5 }] }];
+    T.S.sessions = [{ id: 'a', tplId: 'g', name: 'A', date: day(2), duration: 1800, results: [{ name: 'Leg curl assis', w: 30, outcome: 'done', sets: 3, reps: 12 }] }];
+    preg(180); T.startSession('g'); expect([T.S.active.items[0].reps, T.S.active.items[0].hs], [25, 45]); expect(T.nextPrescription({ ...T.S.active.items[0], outcome: 'done', dlw: true, base: null }).reps, 45, 'décharge : 45 s gardées'); T.S.active = null;
+    expect([T.sessionItem('Planche (secondes)').reps <= 25, T.sessionItem('Planche (secondes)').hs > 25], [true, true]);
+    // drop set et série au max : pas enceinte
+    T.S.settings.advanced = true; T.S.templates[0].exercises[1].tech = 'drop'; T.startSession('g'); expect(T.S.active.items[1].tech, undefined); T.S.active = null; delete T.S.templates[0].exercises[1].tech; T.S.settings.advanced = false;
+    // signe d'alerte : séance libre et sortie bloquées aussi
+    T.S.cycle.log[today] = { sym: ['bleed'] }; T.startFree(); expect(T.S.active, null); T.startOuting('run'); expect(!!T.S.outing, false); expect(/mama-adv/.test(T.mamaAlertBar()), true); T.S.cycle.log = {};
+    // après une naissance : chaque parcours de course repart du début, la corde ne le valide pas, une sortie libre oui
+    T.S.cycle = { on: true, asked: true, mode: 'post', periods: [], log: {}, post: { birth: day(95), since: day(95), ok: true, okAt: day(40) } };
+    const C = { track: 'run-int', stage: 5, ok: 0, bad: 0 };
+    T.S.sessions = [{ id: 'c', date: day(2), results: [], cardio: { track: 'rope', act: 'rope', stage: 0 } }]; expect(T.cdPlan(C).why, 'again'); T.S.activities = { [day(5)]: [{ id: 'o', sport: 'run', min: 40, kcal: 300 }] }; expect(T.cdPlan(C).why, null); T.S.activities = {};
+    // grossesse arrêtée : rien ne passe à la suivante ; « Enceinte » touché par erreur : le cycle reste
+    preg(180, { w0: 62 }); T.mamaLeave('preg'); T.S.cycle.preg.stop = true; T.S.cycle.mode = 'natural'; T.mamaFresh('preg'); expect(T.S.cycle.preg.due, undefined);
+    T.S.cycle = { on: true, asked: true, mode: 'natural', periods: [{ s: day(10), e: day(6) }], log: {}, preg: { since: today, until: day(1) } }; expect(T.cycleDay()?.day, 11);
+    T.S.cycle = { on: true, asked: true, mode: 'natural', periods: [], log: {}, preg: { since: day(80), until: day(1) } }; T.periodStart(day(3)); expect(T.cycleDay()?.day, 4, 'règles avant la déclaration');
+    // corriger une séance enceinte ne fait pas monter la charge
+    preg(150); T.S.templates = [{ id: 'g', name: 'A', rotation: true, exercises: [{ name: 'Presse à cuisses', w: 100, sets: 3, reps: 12, min: 8, max: 12, inc: 5 }] }];
+    const R = (reps, o = 'done') => ({ name: 'Presse à cuisses', w: 100, outcome: o, actual: o === 'done' ? null : Math.min(...reps), sets: 3, reps: 12, next: 'hold', nx: [100, 12], log: reps.map((x) => ({ reps: x, w: 100 })) });
+    const old = { id: 'z', tplId: 'g', date: day(1), end: 5, results: [R([12, 12, 12])] }, s = { ...old, results: [{ ...R([13, 13, 13], 'easy'), nx: undefined }] }; T.S.sessions = [s]; T.reNext(old, s); expect(T.S.templates[0].exercises[0].w, 100);
+  } finally { T.S.cycle = keep; T.S.active = null; T.S.outing = null; T.S.settings.advanced = false; }
+  // cycle de force : semaines civiles, une seule fois par absence
+  try {
+    T.S.settings.advanced = true; T.S.cycle = { on: false }; const mon = (n) => T.addDays(T.weekStart(today), n * 7);
+    T.S.settings.period = { start: mon(-4), len: 8 }; const back = T.addDays(mon(0), 0), last = T.addDays(mon(-2), 2), n = T.daysBetween(last, back);   // mercredi → lundi, 12 jours, 2 semaines
+    const was = T.periodAt(last).wi; T.periodShift(n, back); expect(T.periodAt(back).wi, was, 'le cycle reprend à la semaine où il s\'était arrêté'); T.periodShift(n, back); expect(T.periodAt(back).wi, was, 'pas deux fois');
+    // accueil et séance d'accord en décharge
+    const x = { name: 'Presse à cuisses', w: 80, pre: 88, sets: 3, reps: 9, min: 8, max: 12, inc: 5 }; expect([T.todayLoad(x, { f: 0.9, minus: true, now: true }).w, T.todayLoad(x, { f: 0.9, minus: true, now: true }).reps], [80, 7]);
+    // top set : la charge des séries allégées se règle à part
+    const it = { name: 'Développé couché barre', w: 100, tech: 'topset', sets: 3, setsDone: 1, reps: 8, inc: 2.5 }; expect(T.liveW(it), 90); it.lw = 85; expect([T.liveW(it), T.setWeight(it, 0)], [85, 100]);
+  } finally { T.S.settings.period = null; T.S.settings.advanced = false; T.S.cycle = keep; }
 });
 
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même

@@ -13,7 +13,7 @@ import { fxOn } from './fx.ts';
 import { LANGS, LOC, getLang, nf, pl, tr } from './i18n.ts';
 import { levelRow } from './level.ts';
 import { PZ_PHASES, periodAt, periodDone } from './period.ts';
-import { mamaKcal, postInfo, pregInfo } from './mama.ts';
+import { mamaKcal, postInfo, pregInfo, mamaNoGoal } from './mama.ts';
 import { DAILY, GOALS, LEVELS, advisedNutrition, kcalWhy, levelUpState, profileOf, recompChoiceHTML } from './plan.ts';
 import { heroHTML, monthYear, myPublicCard } from './profile.ts';
 import { TECHS, streak, uniOf } from './session.ts';
@@ -47,7 +47,7 @@ VIEWS.settings = () => {
     </div>`;
   // Mon plan : l'objectif, les chiffres du jour, le calcul conseillé, l'activité de la journée
   // v0.10.231 : grossesse et allaitement ont leurs propres calories (js/mama.ts) : ni « perdre du gras », ni poids visé, ni calcul à appliquer
-  const mk = mamaKcal(), preg = mk != null && !!pregInfo(), adv = mk != null ? null : advisedNutrition(pf), end = preg ? null : plan[plan.length - 1], kcalShown = mk ?? st.kcal;
+  const mk = mamaKcal(), preg = mk != null && !!pregInfo(), adv = mk != null ? null : advisedNutrition(pf), end = preg || mamaNoGoal() ? null : plan[plan.length - 1], kcalShown = mk ?? st.kcal;
   const tuned = st.kcalBy != null && st.kcalBy === st.kcal, off = adv && !tuned && Math.abs(adv.kcal - st.kcal) >= 100;
   // objectif saisi à la main au-delà de la butée (plan.ts › kcalBounds) : permis, mais signalé en rouge
   const unsafe = adv && adv.dir !== 0 && (st.kcal < adv.lo || (adv.hi != null && st.kcal > adv.hi));

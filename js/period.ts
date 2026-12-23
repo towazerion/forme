@@ -2,7 +2,7 @@ import { pl, tr } from './i18n.ts';
 import { $, S, U, addDays, catalogOf, daysBetween, dk, esc, fmtDate, kg, norm, round1, save, weekStart } from './core.ts';
 import { mamaSoft, pregInfo } from './mama.ts';
 import { render } from './render.ts';
-import { e1rm, roundTo, snapLoad } from './session.ts';
+import { e1rm, roundTo, snapLoad, comeback } from './session.ts';
 import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
 /* =========================================================
    v0.9.45 · Cycles de 8 ou 12 semaines (mode avancé) : la périodisation par blocs.
@@ -44,6 +44,13 @@ export function periodAt(today = dk()) {
   let k = 0; while (wi - k - 1 >= 0 && plan[wi - k - 1] === ph) k++;
   return { wi, ph, k, len: p.len, plan, end: addDays(p.start, p.len * 7 - 1) };
 }
+/** v0.10.246 · Retour après une absence : le cycle reprend où il s'était arrêté, au lieu de tomber sur sa semaine légère juste après les vacances. */
+export function periodShift(days, today = dk()) {
+  const p: any = S.settings.period, last = addDays(today, -days), n = Math.round(daysBetween(weekStart(last), weekStart(today)) / 7);   // semaines civiles franchies
+  // off : absence déjà prise en compte (séance de retour supprimée puis refaite) ; from : le vrai début, pour le bilan
+  if (days < 7 || n < 1 || p?.off === last || !periodAt(last)) return;
+  p.from ??= p.start; p.start = addDays(p.start, 7 * n); p.off = last;
+}
 /** Le cycle est fini (et pas encore refermé) : on montre le bilan. */
 export const periodDone = (today = dk()) => { const p = S.settings.period; return !!(periodOk(p) && S.settings.advanced && weekStart(today) >= addDays(p.start, p.len * 7)); };
 
@@ -69,7 +76,7 @@ export function phaseReps(ph, x) {
 }
 /** Ce que le cycle prescrit pour un exercice de la séance (ou null : il garde sa prescription). */
 export function periodItem(x, at = periodAt()) {
-  if (!at || at.ph === 'dl' || !inPeriod(x)) return null;
+  if (!at || at.ph === 'dl' || !inPeriod(x) || x.pre > x.w) return null;   // v0.10.246 : tant qu'on remonte après une coupure, la charge allégée fait foi (le cycle demandait plus lourd qu'avant les vacances)
   const E = periodE(x), inc = x.inc || 2.5;
   if (!E) return null;
   const rir = RIR_WAVE[Math.min(at.k, 2)], reps = phaseReps(at.ph, x);
@@ -88,6 +95,8 @@ export function periodNext(it) {
 /** Ligne de la carte « Prochaine séance ». */
 export function periodHero(today = dk()) {
   const at = periodAt(today);
+  // de retour d'une absence en plein cycle : il reprendra après la séance, il n'est pas « terminé »
+  if (periodDone(today)) { const b = comeback(today); if (b && periodAt(addDays(today, -b.days))) return ''; }
   if (periodDone(today)) return `<button class="rec-note period-note" data-action="period-open">${ic('trophy')}<span class="grow">${tr('<b>Cycle de {n} semaines terminé</b> : vois ton bilan', { n: S.settings.period.len })}</span>${ic('chevR', 'go-ic')}</button>`;
   if (!at) return '';
   const P = PZ_PHASES[at.ph];
@@ -115,13 +124,13 @@ export function periodReport() {
   const p = S.settings.period, end = addDays(p.start, p.len * 7 - 1);
   const names = [...new Set<any>(S.templates.flatMap((t) => (t.exercises || []).filter(inPeriod).map((x) => x.name)))];
   const best = (n, from, to) => { let b = null; for (const s of S.sessions) if (s.date >= from && s.date <= to) for (const r of s.results) if (norm(r.name) === norm(n)) { const v = perfE(r); if (v) b = Math.max(b ?? 0, v); } return b; };
-  return names.map((n) => ({ n, a: best(n, addDays(p.start, -28), addDays(p.start, 6)), b: best(n, addDays(end, -13), end) })).filter((r) => r.a && r.b);
+  return names.map((n) => ({ n, a: best(n, addDays((p as any).from || p.start, -28), addDays((p as any).from || p.start, 6)), b: best(n, addDays(end, -13), end) })).filter((r) => r.a && r.b);
 }
 export function periodHTML() {
   const at = periodAt(), p = S.settings.period;
   if (periodDone()) {
     const rep = periodReport();
-    return `<p class="small muted center" style="margin:2px 0 12px">${tr('Cycle de {n} semaines, du {a} au {b}', { n: p.len, a: fmtDate(p.start, { day: 'numeric', month: 'long' }), b: fmtDate(addDays(p.start, p.len * 7 - 1), { day: 'numeric', month: 'long' }) })}</p>
+    return `<p class="small muted center" style="margin:2px 0 12px">${tr('Cycle de {n} semaines, du {a} au {b}', { n: p.len, a: fmtDate((p as any).from || p.start, { day: 'numeric', month: 'long' }), b: fmtDate(addDays(p.start, p.len * 7 - 1), { day: 'numeric', month: 'long' }) })}</p>
       ${strip(p.len, p.len)}
       <div class="section-label">${tr('Force estimée (1 rep)')}</div>
       ${rep.length ? `<div class="pz-rep">${rep.map((r) => { const d = round1(r.b - r.a); return `<div class="list-item"><span class="grow">${esc(r.n)}</span><span class="muted small">${kg(r.a)} →</span><b>${kg(r.b)} ${U()}</b><span class="pill ${d > 0 ? 'green' : ''}">${d >= 0 ? '+' : ''}${kg(d)}</span></div>`; }).join('')}</div>`

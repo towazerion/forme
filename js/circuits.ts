@@ -6,7 +6,7 @@ import { $, JOINT, S, UI, actsOf, capacityOf, catalogOf, dk, equipSet, esc, lvOf
 import { demoSvg } from './demo.ts';
 import { openFlow } from './flow.ts';
 import type { FlowBlock } from './flow.ts';
-import { mamaFlag, mamaNote, pregInfo, postRest, postEarly } from './mama.ts';
+import { mamaFlag, mamaNote, pregInfo, postRest, postEarly, mamaStop } from './mama.ts';
 import { fmtSec } from './cardio.ts';
 import { cueOf, profileOf } from './plan.ts';
 import { weekLog, ACT_MIN } from './rank.ts';
@@ -123,6 +123,7 @@ export function logCircuit(C: Circuit, sec: number, soft = false) {
   return { min, kcal };
 }
 export function startCircuit(id: string, soft: boolean) {
+  if (mamaStop()) return;
   const C = CIRCUITS.find((x) => x.id === id); if (!C) return;
   const M = circuitMoves(C, soft); if (!M.ok) return;
   openFlow({ title: tr(C.name), blocks: circuitBlocks(C, M.x), done: ({ full, sec }) => {

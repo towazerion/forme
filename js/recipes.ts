@@ -1,5 +1,5 @@
 import { pl, tr } from './i18n.ts';
-import { $, S, UI, dec, esc, fold, norm, num, round1, save, uid } from './core.ts';
+import { $, S, UI, dec, esc, fold, norm, num, round1, save, uid, U } from './core.ts';
 import { BASE } from './foods.ts';
 import { AVOID, DIETS, SLOT_CODE, foodHits, slotNow } from './home.ts';
 import { pregInfo } from './mama.ts';
@@ -29,7 +29,8 @@ const PIECE: Record<string, number> = { 'Œuf entier': 55, 'Banane': 120, 'Torti
 const r5 = (g: number) => (g >= 50 ? Math.round(g / 5) * 5 : Math.round(g));
 /** Nom et quantité à acheter ou à préparer (cru quand la valeur est donnée pour un aliment cuit). */
 export function rawOf(name: string, g: number): [string, number] { const r = RAW[name]; return r ? [r[0], r5(g * r[1])] : [name, r5(g)]; }
-export function qtyTxt(name: string, g: number) {
+export function qtyTxt(name: string, g: number) { const t = qtyG(name, g); return U() === 'lb' && /\u00a0g$/.test(t) && g >= 15 ? `${t} (${dec(Math.round(g / 2.835) / 10)} oz)` : t; }   // v0.10.246 : en livres, les onces à côté
+function qtyG(name: string, g: number) {
   const p = PIECE[name], n = p ? Math.round((g / p) * 2) / 2 : 0;
   return p && n >= 0.5 && Math.abs(n * p - g) <= p * 0.12 ? `${n === 0.5 ? '½' : dec(n)}` : `${r5(g)}\u00a0${unitOf(name)}`;
 }

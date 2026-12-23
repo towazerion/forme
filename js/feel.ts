@@ -74,6 +74,7 @@ function sickHTML() {
         <button class="primary block" data-action="care-better">${tr('Je vais mieux')}</button>
         <p class="small muted" style="margin-top:6px">${tr('Après quelques jours, {n} séances allégées pour reprendre en douceur.', { n: RECOV_N })}</p>`
       : `<p>${tr('Dis où ça en est : Forme adapte la carte du jour, met ta série en pause et te fait reprendre en douceur.')}</p>
+        <div class="feel-q"><span class="section-label">${tr('Depuis')}</span><div class="chips feel-chips" role="group" aria-label="${tr('Depuis')}">${['Aujourd\'hui', 'Hier', 'Avant-hier'].map((t, i) => `<button class="chip ${(UI.sickAgo || 0) === i ? 'on' : ''}" data-action="sick-ago" data-n="${i}" aria-pressed="${(UI.sickAgo || 0) === i}">${tr(t)}</button>`).join('')}</div></div>
         <button class="block choice" data-action="care-sick" data-k="light"><b>${tr('Juste au-dessus du cou')}</b><span class="small muted">${tr('Nez qui coule, gorge un peu irritée : séance douce ou marche possibles')}</span></button>
         <button class="block choice" data-action="care-sick" data-k="heavy"><b>${tr('Fièvre, courbatures, toux ou ventre')}</b><span class="small muted">${tr('Repos : pas de séance tant que ça dure')}</span></button>`}
     </div>
@@ -94,7 +95,8 @@ export const ACTIONS_FEEL = {
   // v0.10.245 : un jour de cardio, de repos ou après la séance aussi, on peut tomber malade
   'sick-open': (el) => { openFeel(el.dataset.tpl); (ACTIONS_FEEL['feel-sick'] as any)(el); },
   'feel-set': (el) => { UI.feel[el.dataset.k] = +el.dataset.v; buzz(6); refresh(); },
-  'feel-sick': () => { UI.feel.view = 'sick'; $('#sheet-title').textContent = tr('Malade ou blessé'); refresh(); },
+  'feel-sick': () => { UI.sickAgo = 0; UI.feel.view = 'sick'; $('#sheet-title').textContent = tr('Malade ou blessé'); refresh(); },
+  'sick-ago': (el) => { UI.sickAgo = +el.dataset.n; buzz(6); refresh(); },
   'feel-back': () => { UI.feel.view = 'ask'; $('#sheet-title').textContent = tr('Comment tu te sens ?'); refresh(); },
   'feel-pause': () => {
     const was = pauseOn();

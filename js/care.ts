@@ -227,7 +227,7 @@ export const ACTIONS_CARE = {
     save(); buzz(8); render(); careRefresh(); toast(tr('{z} : retour à la normale', { z: tr(ZONES[z].n) }));
   },
   'care-sick': (el) => {
-    const c = care(); c.sick = { s: dk(), k: el.dataset.k }; c.after = 0;
+    const c = care(); c.sick = { s: addDays(dk(), -(UI.sickAgo || 0)), k: el.dataset.k }; c.after = 0; UI.sickAgo = 0;
     carePause(true); save(); buzz(10); closeSheet(); render();
     toast(tr(el.dataset.k === 'heavy' ? 'Repos. Série en pause, soigne-toi bien' : 'Noté : on y va doucement'));
   },

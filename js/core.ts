@@ -4,10 +4,10 @@ import { demoSlot, fillDemos } from './demo.ts';
 import { gearNow } from './away.ts';
 import { tplReady } from './cardio.ts';
 import { cycleRedFlag, cycleWater } from './cycle.ts';
-import { mamaKcal, postInfo, pregGain } from './mama.ts';
+import { mamaKcal, postInfo, pregGain, mamaNoGoal } from './mama.ts';
 import { advisedNutrition, cueOf, kcalBounds, profileOf } from './plan.ts';
 import { LOC, getLang, nf, own, pl, tr } from './i18n.ts';
-import { roundTo } from './session.ts';
+import { roundTo, liveW } from './session.ts';
 import { backupSoon } from './sync.ts';
 import { IC, ic, showSheet, toast } from './ui.ts';
 import { IMPORT_ALIAS } from './importcsv.ts';
@@ -25,7 +25,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.245';
+export const APP_VERSION = '0.10.246';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -654,14 +654,19 @@ export function exerciseSetup(name) {
  * Performance = charge × (1 + reps / 30) : monte si la charge OU les reps montent.
  */
 export function stagnation(name) {
+  // v0.10.246 : enceinte ou après une naissance, c'est l'app qui garde les charges : ce n'est pas stagner, et ces séances ne comptent pas ensuite
+  const cy: any = S.cycle || {}, mam = cy.on && (cy.mode === 'preg' || cy.mode === 'post'); if (mam) return null;
+  const held = (d) => ['preg', 'post'].some((m) => cy[m]?.since && d >= cy[m].since && (!cy[m].until || d <= cy[m].until));
   // v0.9.70 : par date ; une baisse voulue (reprise, décharge, retour de maladie) remet le compteur à zéro,
   // et les séances douces ou courtes ne comptent pas ; les séries notées font foi quand elles existent
   const ss = [...S.sessions].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   const cut = ss.reduce((k, s, i) => (s.back || s.deload || s.recov ? i : k), -1);
   // v0.9.89 : « Alléger et repartir » remet aussi le compteur de cet exercice à zéro (sinon la carte revient à chaque séance)
   const reset = own(S.stuckReset, norm(name)) || '';
-  const res = ss.slice(cut + 1).filter((s) => !s.soft && !s.short && s.date > reset).flatMap((s) => s.results.filter((r) => norm(r.name) === norm(name) && r.outcome !== 'skip' && r.next !== 'part'));   // v0.10.239 : une séance raccourcie n'est pas une stagnation
+  const res = ss.slice(cut + 1).filter((s) => !s.soft && !s.short && s.date > reset && !held(s.date)).flatMap((s) => s.results.filter((r) => norm(r.name) === norm(name) && r.outcome !== 'skip' && r.next !== 'part'));   // v0.10.239 : une séance raccourcie n'est pas une stagnation
   if (res.length < 5) return null;
+  // v0.10.246 : la charge vient de monter, ou les séances suivaient un cycle : « Tu stagnes » sous « +2,5 kg » se contredisait
+  if (res[res.length - 1].next === 'weight' || res.slice(-4).some((r) => r.pz)) return null;
   // assistance (charge négative, ex. tractions assistées) : moins d'assistance = mieux, et plus de reps = mieux aussi
   // v0.10.234 : dès qu'il y a eu de l'assistance, la même échelle jusqu'à zéro (sinon « tu stagnes » le jour où on s'en passe enfin)
   const aid = res.some((r) => r.w < 0), sc = (w, reps) => (aid ? (U() === 'lb' ? 220 : 100) + w : w || 1) * (1 + reps / 30);
@@ -1184,8 +1189,8 @@ export function openPlates(i) {
   const it = S.active.items[i], cur = barOf(it.name);
   $('#sheet-title').textContent = tr(cur === 'none' && catalogOf(it.name)?.equip === 'd' ? 'Mes haltères' : 'Disques');
   UI.gearI = i;
-  $('#sheet-body').innerHTML = `<p class="small muted center" style="margin-top:4px">${esc(tr(it.name))} · ${kg(it.w)} ${U()}</p>
-    ${cur !== 'none' && it.w ? platesHTML(it.w, cur, true) : ''}
+  $('#sheet-body').innerHTML = `<p class="small muted center" style="margin-top:4px">${esc(tr(it.name))} · ${kg(liveW(it))} ${U()}</p>
+    ${cur !== 'none' && it.w ? platesHTML(liveW(it), cur, true) : ''}
     <div class="section-label">${tr('Avec quoi tu charges ?')}</div>
     ${Object.entries<any>(BARS).map(([k, b]) => `<button class="block choice ${k === cur ? 'on' : ''}" data-action="plate-type" data-i="${i}" data-t="${k}"><b>${tr(b.label)}</b><span class="small muted">${k === 'bar' || k === 'ez' ? tr('barre de {w}', { w: `${kgP(barW(k))} ${U()}` }) : tr(b.sub)}</span></button>`).join('')}
     ${cur !== 'none' ? gearHTML() : catalogOf(it.name)?.equip === 'd' ? dbHTML() : ''}
@@ -1429,6 +1434,7 @@ export function nutritionAdvice(base = nutritionAdviceBase) {
   return adv;
 }
 export function nutritionAdviceBase() {
+  if (typeof mamaNoGoal === 'function' && mamaNoGoal()) return null;   // v0.10.246 : enceinte ou jeune maman : la balance ne donne pas de conseil
   const K = (n) => nf(n);   // v0.10.8 : 1 950 kcal, comme ailleurs (1,950 en anglais)
   const W = weightStatus(), F = foodWeek(), st = S.settings;
   // v0.9.90 · objectif de poids atteint, ou plan terminé : on ne continue pas le déficit (ou le surplus) indéfiniment
@@ -1483,7 +1489,9 @@ export function progressList() {
     const n = norm(x.name);
     if (seen.has(n) || !first.has(n) || !(x.w > 0)) continue;
     seen.add(n);
-    out.push({ name: x.name, from: first.get(n), to: x.w });
+    // v0.10.246 : l'arrivée aussi est une charge réussie, pas celle prévue la prochaine fois
+    const best = Math.max(0, ...S.sessions.flatMap((s) => s.results || []).filter((r) => norm(r.name) === n && r.w > 0 && (r.outcome === 'done' || r.outcome === 'easy')).map((r) => r.w));
+    if (best) out.push({ name: x.name, from: first.get(n), to: best });
   }
   return out.sort((a, b) => (b.to - b.from) / b.from - (a.to - a.from) / a.from);
 }

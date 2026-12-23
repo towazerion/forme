@@ -1836,7 +1836,7 @@ main { touch-action: pan-y; }
 #view .week > div:nth-child(6) .dot { animation-delay: .2s; } #view .week > div:nth-child(7) .dot { animation-delay: .24s; }
 /* la flamme de la série respire doucement quand elle est allumée */
 .streak-hero.on .flame-b { animation: flame-breathe 2.6s ease-in-out infinite; }
-@keyframes flame-breathe { 50% { box-shadow: 0 10px 24px -6px rgba(255, 110, 30, .85), inset 0 1px 0 rgba(255, 255, 255, .45); transform: scale(1.04); } }
+@keyframes flame-breathe { 50% { transform: scale(1.04); } }   /* v0.10.246 : sans l'ombre, recalculée à chaque image */
 /* lignes de réglages et de détails : la flèche tourne, le contenu descend */
 @keyframes drop-in { from { opacity: 0; transform: translateY(-6px); } }
 @media (prefers-reduced-motion: reduce) {
@@ -4050,3 +4050,19 @@ body.has-timer { padding-bottom: calc(env(safe-area-inset-bottom) + 7.5rem); }
 @media (max-width: 21.9em) { .plan-card .goal-chips { grid-template-columns: 1fr 1fr; } }
 
 .rec-note .cd-full { display: block; min-height: 40px; padding: 8px 0; border: 0; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; color: inherit; font: inherit; font-weight: 700; text-align: left; text-decoration: underline; }
+
+.cy-quick { margin: 4px 0 12px; }
+.cy-quick:has(> :only-child) { grid-template-columns: 1fr; }
+.cy-quick button { white-space: nowrap; font-size: min(0.9375rem, 4.1vw); padding-inline: 8px; }
+
+/* v0.10.246 : « Fond animé » coupé doit vraiment économiser la batterie (les halos et la flamme redessinaient l'écran 60 fois par seconde) ; allumé, l'aurore 3D cache les halos */
+body .backdrop i[class] { animation: none; }
+body:not(.fx-on) .streak-hero.on .flame-b { animation: none; }
+[data-lumi].has-gl > .lumi * { animation: none; }
+
+.cd-card .warm-row { margin: 4px 0 12px; }
+.flow-fin .cd-km { width: 220px; margin: 18px auto 0; }
+.flow-fin .cd-km input { text-align: center; }
+
+.mama-bar { margin-bottom: 12px; }
+.feel-card .feel-q { margin-top: 12px; }

@@ -7,7 +7,7 @@ import { $, S, UI, actsOf, addDays, capacityOf, daysBetween, dk, equipSet, esc, 
 import { demoSvg } from './demo.ts';
 import { openFlow } from './flow.ts';
 import type { FlowBlock } from './flow.ts';
-import { postInfo, pregInfo } from './mama.ts';
+import { postInfo, pregInfo, mamaStop } from './mama.ts';
 import { holdBlocks, routineBlocks, routineMoves } from './mobility.ts';
 import { cueOf, profileOf } from './plan.ts';
 import { render } from './render.ts';
@@ -206,6 +206,7 @@ function testDone(r: SkillRun, v: number) {
   else if (o.move < 0) toast(tr('On construit d\'abord la force avec : {b}', { b: short(moveOf(r)) }));
 }
 function startSkill(r: SkillRun) {
+  if (mamaStop()) return;
   const K = skillOf(r.id); closeSheet();
   openFlow({ title: tr(K.name), blocks: skillBlocks(r), done: ({ full, sec }) => {
     if (!full) return;
@@ -244,7 +245,7 @@ export const ACTIONS_SKILL: Record<string, (el: any) => any> = {
     const r: SkillRun = { id: K.id, at: dk(), k: firstStep(K), m: null, n: 0, adj: 1, aim: UI.skAim || K.aims[0], hist: [] };
     S.skills = [...runs().filter((x) => x.id !== K.id), r]; UI.skV = null; save(); render(); openTest(r);
   },
-  'sk-test': (el) => { const r = runOf(el.dataset.id); if (r && !skillBlock(skillOf(r.id))) { UI.skV = null; openTest(r); } },
+  'sk-test': (el) => { const r = runOf(el.dataset.id); if (r && !mamaStop() && !skillBlock(skillOf(r.id))) { UI.skV = null; openTest(r); } },
   'sk-n': (el) => { UI.skV = Math.max(0, Math.min(+el.dataset.m || 300, (UI.skV || 0) + +el.dataset.d)); buzz(6); const v = $('#sk-v'); if (v) v.textContent = String(UI.skV); },
   'sk-val': (el) => { const r = runOf(el.dataset.id); if (r) testDone(r, el.dataset.v ? +el.dataset.v : UI.skV || 0); },
   'sk-go': (el) => { const r = runOf(el.dataset.id); if (r && r.last !== dk() && !skillBlock(skillOf(r.id))) startSkill(r); },

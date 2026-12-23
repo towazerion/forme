@@ -187,10 +187,10 @@ export function openMealSheet() {
 }
 
 /** Repas perso : un nom et des calories suffisent. Le nom reprend ce qu'on vient de chercher. */
-export function openCustomMeal(name = '', code = '', v: any = {}) {
-  stopScan(); UI.cmCode = code; UI.cmSure = ''; if (!code && !v.k) UI.cmPer = 'one';
+export function openCustomMeal(name = '', code = '', v: any = {}, fix: { id: string; day: string } | null = null) {
+  stopScan(); UI.cmFix = fix; UI.cmCode = code; UI.cmSure = ''; if (!code && !v.k) UI.cmPer = 'one';
   UI.customDay = UI.tray?.day || fday();   // v0.10.162 : le jour affiché à l'ouverture, comme la portion et l'activité (validé après minuit)
-  $('#sheet-title').textContent = tr(code ? 'Recopier l\'étiquette' : 'Repas perso');
+  $('#sheet-title').textContent = tr(fix ? 'Corriger le repas' : code ? 'Recopier l\'étiquette' : 'Repas perso');
   $('#sheet-body').innerHTML = customHTML(name, code, v);
   showSheet();
 }
@@ -472,6 +472,10 @@ export function openSnacks() {
 
 /** v0.9.99 · Copier une journée : un jour passé vers aujourd'hui, ou hier quand aujourd'hui est vide. */
 export function dayCopyBtn(day, today, meals) {
+  if (day !== today && !meals.length) {   // v0.10.246 : un jour oublié et vide se remplit comme la veille
+    const y = addDays(day, -1), M = mealsOf(y); if (!M.length) return ''; const k = M.reduce((a, m) => a + m.kcal, 0);
+    return `<button class="plain block day-copy" data-action="day-copy" data-d="${y}" data-to="${day}">${ic('copy')}<span>${tr('Même menu que la veille')}</span><small>${tr(pl(M.length) ? '{n} aliments' : '{n} aliment', { n: M.length })} · ${k} kcal</small></button>`;
+  }
   const from = day !== today ? (meals.length ? day : null) : !meals.length && mealsOf(addDays(today, -1)).length ? addDays(today, -1) : null;
   if (!from) return '';
   const L = mealsOf(from), kc = L.reduce((a, m) => a + m.kcal, 0);
