@@ -14,6 +14,7 @@ import { levelChip } from './level.ts';
 import { mamaOn, mamaRestHero, mamaSoft, mamaWeightCard, pregInfo } from './mama.ts';
 import { periodAt, periodHero } from './period.ts';
 import { pauseOn, perWeekOf, weekLog } from './rank.ts';
+import { skillHomeCard } from './skills.ts';
 import { dayEase, todayLoad, catchUp, catchUpTxt, comeback, comebackTxt, deloadDue, deloadEnd, deloadOn, deloadWhy, groupsTxt, recState, recovery, streak, trainWeeks } from './session.ts';
 import { challengeLine } from './social.ts';
 import { bar, ic } from './ui.ts';
@@ -140,7 +141,7 @@ ${foot}
   const duo = pregInfo() ? `${cycleCard()}${mamaWeightCard()}`
     : cycleOn() && !mamaOn() ? (cycleLead() ? cycleCard(weightFoot) : weightCard(cycleStrip()))
     : `${cycleCard()}${weightCard()}`;
-  return `${backupUrgent() ? backupCard() : ''}${hero}${streakCard}
+  return `${backupUrgent() ? backupCard() : ''}${hero}${skillHomeCard()}${streakCard}
   ${duo}
   ${backupDue() && !backupUrgent() ? backupCard() : ''}`;
 };

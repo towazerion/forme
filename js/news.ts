@@ -6,8 +6,9 @@ import { ic, showSheet } from './ui.ts';
    Une pastille sur l'avatar tant qu'on ne l'a pas ouvert (seulement si on a déjà utilisé l'app), jamais de fenêtre qui s'impose.
    n : numéro de la dernière livraison de nouveautés ; à augmenter quand on ajoute une ligne en tête de liste.
    a : le bouton qui y mène [data-action, attributs]. */
-export const NEWS_N = 3;
+export const NEWS_N = 4;
 export const NEWS: { ic: string; t: string; d: string; a: [string, Record<string, string>?] }[] = [
+  { ic: 'target', t: 'Défis solo', d: 'Première traction, 30 pompes d\'affilée, planche : un test, puis l\'app te guide.', a: ['sk-list'] },
   { ic: 'food', t: 'Écris ton repas', d: '« 200 g de poulet, 150 g de riz, 1 banane » : l\'app comprend et compte, même sans réseau.', a: ['meal-add'] },
   { ic: 'heart', t: 'Sur une chaise', d: 'Un circuit assis du début à la fin, pour reprendre ou bouger en douceur.', a: ['ci-open', { id: 'chair' }] },
   { ic: 'zap', t: 'Circuits guidés', d: '8 à 20 minutes chez toi : l\'app compte et montre chaque mouvement.', a: ['ci-list'] },

@@ -47,11 +47,15 @@ export const CIRCUITS: Circuit[] = [
 ];
 /** Faut-il partir sur les versions douces ? Débutant, articulations à ménager, moins de 16 ans, grossesse, première année après la naissance, ou choisi. */
 export const softDefault = (p = profileOf()) => p.level === 'new' || capacityOf(p).gentle || !!pregInfo() || (!!(postInfo() as any)?.birth && (postInfo() as any).stage !== 'done');
+/** Geste à écarter pour cette personne (grossesse, zone ménagée, articulations à ménager). */
+export function moveBad(n: string, p = profileOf()) {
+  const { cap, gentle } = capacityOf(p), G = pregInfo(), c = catalogOf(n), row = [c.name, 0, 0, 0, 0, c.equip, c.pattern];
+  return !!mamaFlag(n, dk(), G && G.sa == null ? { ...G, sa: 14 } as any : G)?.swap ||   // terme inconnu : précautions du 2e trimestre
+    careLoad(n).l >= 2 || (gentle && JOINT.has(c.name)) || (gentle && lvOf(row) > cap);
+}
 /** Les exercices du circuit pour cette personne : { x: noms, off: retirés }. Un exercice écarté laisse place à sa version douce, sinon il part. */
 export function circuitMoves(C: Circuit, soft = softDefault(), p = profileOf()) {
-  const { cap, gentle } = capacityOf(p), G = pregInfo(), rest = (postInfo() as any)?.birth && (postInfo() as any).stage === 'rest';
-  const bad = (n: string) => { const c = catalogOf(n), row = [c.name, 0, 0, 0, 0, c.equip, c.pattern]; return !!mamaFlag(n, dk(), G && G.sa == null ? { ...G, sa: 14 } as any : G)?.swap ||   // terme inconnu : précautions du 2e trimestre
-     careLoad(n).l >= 2 || (gentle && JOINT.has(c.name)) || (gentle && lvOf(row) > cap); };
+  const rest = (postInfo() as any)?.birth && (postInfo() as any).stage === 'rest', bad = (n: string) => moveBad(n, p);
   const x: string[] = []; let off = 0;
   for (const l of C.x) {
     const [hard, easy] = l.split(' > ');

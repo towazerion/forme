@@ -26,6 +26,7 @@ import { ACTIONS_OUT, showOuting } from './outing.ts';
 import { ACTIONS_NEWS } from './news.ts';
 import { ACTIONS_LIFTS } from './lifts.ts';
 import { ACTIONS_CIRC } from './circuits.ts';
+import { ACTIONS_SKILL } from './skills.ts';
 import { ACTIONS_LEARN } from './learn.ts';
 import { ACTIONS_WATER } from './water.ts';
 import { ACTIONS_TOOLS, mxInput } from './tools.ts';
@@ -395,6 +396,7 @@ export const ACTIONS = {
         <span class="small ${f.busy.length ? 'rec-warn' : 'rec-ok'}">${t.cardio ? `${tr('cardio')} · ${stageLabel(t.cardio)} · ${tplDuration(t)} min${f.busy.length ? ` · ${tr('jambes fatiguées')}` : ''}` : `${tr(pl(t.exercises.length) ? '{n} exercices' : '{n} exercice', { n: t.exercises.length })} · ${f.busy.length ? tr('{x} en récup', { x: groupsTxt(f.busy) }) : tr('muscles reposés')}`}</span>`,
     })), { action: 'free-start', html: `<b>${ic('plus', 'cd-ic-in')}${tr('Séance libre')}</b><span class="small muted">${tr('tu choisis les exercices au fil de la séance')}</span>` },   // v0.9.73 : sans le mode avancé aussi
     { action: 'ci-list', html: `<b>${ic('zap', 'cd-ic-in')}${tr('Circuits guidés')}</b><span class="small muted">${tr('8 à 20 min chez toi, au chrono : HIIT, abdos, fessiers…')}</span>` },
+    { action: 'sk-list', html: `<b>${ic('target', 'cd-ic-in')}${tr('Défis solo')}</b><span class="small muted">${tr('première traction, 30 pompes, planche : 5 à 10 min')}</span>` },
     { action: 'out-open', html: `<b>${ic('steps', 'cd-ic-in')}${tr('Sortie libre')}</b><span class="small muted">${tr('marche, course ou vélo : temps, distance et allure')}</span>` },
     { action: 'act-other', html: `<b>${ic('activity', 'cd-ic-in')}${tr('Une autre activité')}</b><span class="small muted">${tr('marche, vélo, elliptique, natation, sport collectif… à noter avant ou après')}</span>` },
     { action: 'mob-list', html: `<b>${ic('waves', 'cd-ic-in')}${tr('Mobilité et étirements')}</b><span class="small muted">${tr('routines guidées de 4 à 8 min')}</span>` },
@@ -1233,7 +1235,7 @@ export function boot() {
   if (S.onboarded) { const a = keepOldRank(), was = JSON.stringify(S.settings.lvl ?? null); levelKeep(); if (a || JSON.stringify(S.settings.lvl) !== was) save(); }
   oldRankBadge();
   // défis, liens (social.ts) ; amis en ligne, compte (friends.ts) ; onglet Amis (amis.ts)
-  Object.assign(ACTIONS, ACTIONS_CYCLE, ACTIONS_MAMA, ACTIONS_OBPLAN, ACTIONS_FLOW, ACTIONS_MOB, ACTIONS_PROG, ACTIONS_HIST, ACTIONS_REC, ACTIONS_WATER, ACTIONS_TOOLS, ACTIONS_LEARN, ACTIONS_CIRC, ACTIONS_LIFTS, ACTIONS_OUT, ACTIONS_NEWS, ACTIONS_MT);
+  Object.assign(ACTIONS, ACTIONS_CYCLE, ACTIONS_MAMA, ACTIONS_OBPLAN, ACTIONS_FLOW, ACTIONS_MOB, ACTIONS_PROG, ACTIONS_HIST, ACTIONS_REC, ACTIONS_WATER, ACTIONS_TOOLS, ACTIONS_LEARN, ACTIONS_CIRC, ACTIONS_SKILL, ACTIONS_LIFTS, ACTIONS_OUT, ACTIONS_NEWS, ACTIONS_MT);
   const CSV_MAX = 20e6, BACKUP_MAX = 100e6;   // historique CSV : 20 Mo ; sauvegarde (photos comprises, une par mois pendant des années) : 100 Mo
   const ONCE = new Set(['ob-end', 'ob-skip', 'set-done', 'celeb-close', 'finish', 'meal-copy', 'day-copy', 'meal-custom', 'act-add', 'x-pick', 'portion-ok', 'sheet-ok', 'amrap-ok', 'meal-add', 'mt-add', 'finish-light', 'share-send', 'food', 'cd-skip', 'cd-pause', 'ob-next', 'ob-back', 'set-undo']);   // v0.10.109 : finish-light aussi (double toucher)
   let lastTap = { key: '', at: 0 };

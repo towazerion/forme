@@ -6421,6 +6421,38 @@ test('calories (v0.10.229) : en perte, jamais remontées au-dessus du calcul con
   T.S.settings.profile = { ...T.defaultProfile(), goal: 'fit', sex: 'f', age: 30, height: 167, level: 'new' }; Object.assign(T.S.settings, { goal: 'fit', kcal: 1200, plan: [{ date: day(60), kg: 58 }, { date: T.addDays(T.dk(), 100), kg: 58 }] });
   W(() => 60.5); expect([T.weightStatus().drift, T.nutritionAdviceBase()?.action], [true, undefined]);
 });
+test('défis solo (v0.10.230) : test, séances calculées, versions du geste, but atteint', () => {
+  T.S.cycle = { on: false }; T.S.settings.profile = { ...T.defaultProfile(), level: 'new', age: 30, equip: 'bw', place: 'bw' };
+  const K = T.skillOf('push'), r = { id: 'push', at: day(60), k: T.firstStep(K), m: null, n: 0, adj: 1, aim: 20, hist: [] };
+  expect([K.steps[r.k][0], T.needTest(r), T.skillDue(r)], ['Pompes surélevées (mains sur un support)', true, true]);
+  expect(T.skillTest(r, 12, day(40)), { won: false, move: 0 }); r.last = T.dk(); expect([r.m, T.skillSets(r)], [12, { sets: 5, reps: 6, rest: 60 }]);
+  for (let n = 0; n < 6; n++) { r.n = n; const z = T.skillSets(r); expect(z.reps <= 12 * [0.6, 0.7, 0.5][n % 3] && z.reps >= 1, true, JSON.stringify(z)); }
+  r.n = 6; expect(T.needTest(r), true); expect(T.skillTest(r, 16, day(20)).move, 1); expect([T.moveOf(r), r.m, T.skillDue(r)], ['Pompes sur les genoux', null, true], 'le nouveau test attend le lendemain du repos'); r.last = T.dk(); expect(T.skillDue(r), false); r.last = undefined;
+  T.skillTest(r, 20, day(18)); expect(T.moveOf(r), 'Pompes'); expect(T.skillTest(r, 1, day(15)).move, -1); expect([T.moveOf(r), r.m], ['Pompes sur les genoux', 20], 'le dernier test de cette version');
+  T.skillTest(r, 15, day(10)); expect(T.skillTest(r, 20, day(5)), { won: true, move: 0 }); expect([r.done, T.skillPct(r), T.skillDue(r)], [day(5), 100, false]);
+  // ressenti, repos d'un jour, ressenti borné
+  const q = { ...r, done: undefined, m: 10, n: 0, adj: 1, last: day(1) }; expect(T.skillDue(q), false); q.last = day(2); expect(T.skillDue(q), true);
+  for (let i = 0; i < 9; i++) T.skillFeel(q, 'hard'); expect([q.adj, T.skillSets(q).reps], [0.6, 3]);
+  // plafonds par geste, longue pause, but suivant
+  const vol = (id, k, m, adj = 1) => Math.max(...[0, 1, 2, 3, 4, 5].map((n) => { const z = T.skillSets({ id, k, m, n, adj, last: day(2) }); return z.sets * z.reps; }));
+  expect([vol('push', 3, 300, 1.4) <= 150, vol('squat', 1, 300, 1.4) <= 180, vol('pull', 1, 6, 1.4), vol('plank', 1, 600, 1.4) <= 360], [true, true, 9, true]);
+  const z = { id: 'push', k: 3, m: 20, n: 1, adj: 1, last: day(180), aim: 30 }; expect(T.needTest(z), true); z.last = day(12); expect(T.needTest(z), false); const w = T.skillSets(z).reps; z.last = day(2); expect(w < T.skillSets(z).reps, true); z.last = T.addDays(T.dk(), 5); expect(T.skillDue(z), true, 'horloge changée');
+  // sans élastique, la version à l'élastique se saute dans les deux sens
+  const p = { id: 'pull', at: day(9), k: 1, m: null, n: 0, adj: 1, aim: 1, hist: [] }; T.S.settings.profile.gear = undefined; T.skillTest(p, 6); expect(/élastique/.test(T.moveOf(p)), /[eg]/.test(T.equipSet(T.profileOf())));
+});
+test('défis solo (v0.10.230) : blocs à répétitions, garde-fous, sauvegarde abîmée, fusion', () => {
+  T.S.cycle = { on: false }; T.S.settings.profile = { ...T.defaultProfile(), level: 'mid', age: 30, equip: 'gym' };
+  const r = { id: 'push', at: day(9), k: 3, m: 10, n: 0, adj: 1, aim: 20, hist: [] }, B = T.skillBlocks(r); expect([B.length, B[1].reps, B[3].k], [10, 5, 'work']);
+  expect([T.flowAt(B, 0, 0, 1e9).i, T.flowAt(B, 2, 0, 1e9).i], [1, 3], 'un bloc à répétitions attend');
+  for (const K of T.SKILLS) { expect([K.id, T.skillBlock(K)], [K.id, null]); const x = { id: K.id, at: day(1), k: 0, m: 10, n: 0, adj: 1, aim: K.aims[0], hist: [] }; const m = T.skillMin(x); expect(m >= 2 && m <= 12, true, `${K.id} ${m} min`); for (const [n] of K.steps) if (!K.flex) expect(!!T.catalogOf(n), true, n); }
+  T.S.settings.profile.sex = 'f'; T.S.cycle = { on: true, mode: 'post', post: { birth: day(100), ok: true } }; expect(T.skillBlock(T.skillOf('push')), 'mama'); expect(T.skillHomeCard(), '');
+  T.S.cycle = { on: false }; T.S.care = { sick: { s: T.dk(), k: 'light' }, zones: [] }; expect(T.skillBlock(T.skillOf('push')), 'sick');
+  T.S.care = undefined; T.S.settings.profile = { ...T.S.settings.profile, level: 'new', age: 50 }; expect([T.skillBlock(T.skillOf('pull')), T.skillBlock(T.skillOf('push'))], ['level', null]); T.S.settings.profile.age = 15; expect(T.skillBlock(T.skillOf('pull')), null);
+  T.S.skills = [{ id: 'squat', at: day(3), k: 0, m: 9, n: 0, adj: 1, aim: 20, hist: [] }]; expect([T.twin(T.skillOf('chair')), T.twin(T.skillOf('push'))], ['twin', null]); T.S.skills = [];
+  T.S.cycle = { on: false }; const d = T.sanitize(JSON.parse(JSON.stringify({ ...T.S, skills: [r, { ...r }, null, { id: 'x' }, { id: 'plank', at: day(3), m: 'a', k: -4, hist: [{ id: 'non', v: 1 }, { id: day(2), v: 40, k: 0 }], adj: 99 }] })));
+  expect(d.skills.map((x) => [x.id, x.k, x.m, x.adj, x.hist.length]), [['push', 3, 10, 1, 0], ['plank', 0, null, 1.4, 1]]);
+  const b = { skills: [r] }, L = { skills: [{ ...r, n: 1 }] }, R = { skills: [r, { ...r, id: 'plank' }] }; expect(T.merge3(b, L, R).skills.map((x) => [x.id, x.n]), [['push', 1], ['plank', 0]]);
+});
 
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';

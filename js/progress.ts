@@ -1,3 +1,4 @@
+import { skillCard } from './skills.ts';
 import { exGoalRow, liftGoalsCard } from './lifts.ts';
 import { exLoads } from './tools.ts';
 import { histMatch } from './histedit.ts';
@@ -52,6 +53,7 @@ export function activityTab() {
   ${recapCard()}
   ${cardioCard()}
   <button class="card mob-card row nowrap" data-action="mob-list"><span class="cd-ic">${ic('waves')}</span><span class="grow"><b>${tr('Mobilité et étirements')}</b><small>${mobWeekTxt()}</small></span>${ic('chevR', 'chev')}</button>
+  ${skillCard()}
   ${historyCard()}`;
 }
 

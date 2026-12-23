@@ -21,7 +21,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.229';
+export const APP_VERSION = '0.10.230';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -844,6 +844,10 @@ function deepClean(out) {
   if (obj(out.meals)) { const m = {}; for (const [k, L] of Object.entries<any>(out.meals)) m[k] = Array.isArray(L) ? L.map((x) => { x = ID(N(x, MEAL)); if (obj(x) && x.u != null && x.u !== 'g' && x.u !== 'ml') x = (({ u, ...y }) => y)(x); if (obj(x) && x.m != null && x.m !== 'q' && x.m !== 'g') x = (({ m: _, ...y }) => y)(x); return x; }) : L; out.meals = m; }
   if (obj(out.activities)) { const m = {}; for (const [k, L] of Object.entries<any>(out.activities)) m[k] = Array.isArray(L) ? L.map((x) => ID(N(x, ['kcal', 'min', 'km']))) : L; out.activities = m; }
   if (Array.isArray(out.goals)) out.goals = out.goals.map(ID);
+  if (out.skills !== undefined) {   // v0.10.230 : défis solo (js/skills.ts)
+    const n = (v, a, b, d) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d), D = (v) => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v), seen = new Set<string>();
+    out.skills = (Array.isArray(out.skills) ? out.skills : []).filter((r) => r && typeof r === 'object' && typeof r.id === 'string' && !seen.has(r.id) && seen.add(r.id) && D(r.at)).map((r) => ({ id: r.id, at: r.at, k: Math.round(n(r.k, 0, 9, 0)), m: r.m == null ? null : n(r.m, 1, 600, null), n: Math.round(n(r.n, 0, 99, 0)), adj: n(r.adj, 0.6, 1.4, 1), aim: Math.round(n(r.aim, 1, 600, 10)), ...(D(r.last) ? { last: r.last } : {}), ...(D(r.done) ? { done: r.done } : {}), hist: (Array.isArray(r.hist) ? r.hist : []).filter((h) => h && D(h.id) && typeof h.v === 'number').map((h) => ({ id: h.id, k: Math.round(n(h.k, 0, 9, 0)), v: n(h.v, 0, 600, 0) })).slice(-60) }));
+  }
   if (Array.isArray(out.recipes)) out.recipes = out.recipes.map(ID);
   if (Array.isArray(out.shop)) out.shop = out.shop.map((x) => { x = ID(N(x, ['g'])); return obj(x) && x.u != null && x.u !== 'g' && x.u !== 'ml' ? (({ u, ...y }) => y)(x) : x; });
   if (obj(out.mob)) { const m = {}; for (const [k, L] of Object.entries<any>(out.mob)) m[k] = Array.isArray(L) ? L.map((x) => ID(N(x, ['min']))) : L; out.mob = m; }

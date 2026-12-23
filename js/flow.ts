@@ -11,14 +11,15 @@ import { beep, buzz, ic, keepAwake, setModal, sheetFrom } from './ui.ts';
    Le temps vient de l'horloge : écran verrouillé ou app en arrière-plan, le bloc en cours reste juste au retour.
    Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
 
-/** Un bloc : l titre · s secondes · k rest (récupération, mise en place), move, work · sub précision · cue consigne · art dessin · say texte dit. */
-export interface FlowBlock { l: string; s: number; k: 'rest' | 'move' | 'work'; sub?: string; cue?: string; art?: string; say?: string; side?: string }
+/** Un bloc : l titre · s secondes · k rest (récupération, mise en place), move, work · sub précision · cue consigne · art dessin · say texte dit · reps : un bloc à répétitions (v0.10.230), qui attend « C'est fait » au lieu de finir au chrono (s : durée estimée). */
+export interface FlowBlock { l: string; s: number; k: 'rest' | 'move' | 'work'; sub?: string; cue?: string; art?: string; say?: string; side?: string; reps?: number }
 export interface FlowOpts {
   title: string; blocks: FlowBlock[];
   rounds?: boolean;      // compteur de tours (AMRAP)
   stopTxt?: string;      // bouton « j'arrête ici » (exercice tenu) : rend les secondes tenues
   silentEnd?: boolean;   // pas d'écran de fin (exercice tenu)
   done?: (r: { full: boolean; sec: number; rounds: number; held: number }) => string | void;   // appelé une fois ; rend une phrase pour l'écran de fin
+  after?: () => void;    // appelé quand l'écran de fin se ferme
 }
 export const FL: { o: FlowOpts | null; i: number; t0: number; pause: number; beep: number | null; rounds: number; sec: number; held: number; end: string | null; from: any } = { o: null, i: 0, t0: 0, pause: 0, beep: null, rounds: 0, sec: 0, held: 0, end: null, from: null };
 let tick: any = 0;
@@ -26,7 +27,7 @@ let tick: any = 0;
 export const flowSec = (blocks: FlowBlock[]) => blocks.reduce((t, b) => t + b.s, 0);
 /** Avance d'autant de blocs que le temps écoulé en couvre. Rend { i, t0 } ; i = nombre de blocs quand c'est fini. */
 export function flowAt(blocks: FlowBlock[], i: number, t0: number, now: number) {
-  while (i < blocks.length && now - t0 >= blocks[i].s * 1000) { t0 += blocks[i].s * 1000; i++; }
+  while (i < blocks.length && !blocks[i].reps && now - t0 >= blocks[i].s * 1000) { t0 += blocks[i].s * 1000; i++; }
   return { i, t0 };
 }
 const CLS = { rest: 'e0', move: 'e1', work: 'e2' };
@@ -65,6 +66,7 @@ export function flowTick(now = Date.now()) {
     draw(); announce(); return;
   }
   const b = o.blocks[FL.i], left = Math.ceil(b.s - (now - FL.t0) / 1000);
+  if (b.reps) return;
   if (left <= 3 && left >= 1 && left !== FL.beep && b.s > 5) { FL.beep = left; beep(660, 0.08, 0.15); buzz(12); }
   const t = $('#fl-time'), txt = fmtDur(left); if (t && t.textContent !== txt) t.textContent = txt;
   $('#fl-ring')?.style?.setProperty('--p', Math.min(1, (now - FL.t0) / 1000 / b.s).toFixed(3));
@@ -94,17 +96,17 @@ function draw() {
       ${b.art || ''}
       <div class="cd-run ${CLS[b.k]} ${paused ? 'paused' : ''}">
         <h2 class="cd-label" aria-live="polite">${esc(b.l)}${b.side ? `<span class="pill cd-pill ${CLS[b.k]}">${esc(b.side)}</span>` : ''}</h2>
-        <div class="cd-ring" id="fl-ring" style="--p:${Math.min(1, into() / b.s).toFixed(3)}"><div><span class="cd-time" id="fl-time">${fmtDur(left)}</span><small>${tr(paused ? 'en pause' : b.sub || (b.k === 'rest' ? 'prépare-toi' : 'tiens bon'))}</small></div></div>
+        <div class="cd-ring" id="fl-ring" style="--p:${Math.min(1, into() / b.s).toFixed(3)}"><div><span class="cd-time" id="fl-time">${b.reps || fmtDur(left)}</span><small>${tr(b.reps ? (b.reps > 1 ? 'répétitions' : 'répétition') : paused ? 'en pause' : b.sub || (b.k === 'rest' ? 'prépare-toi' : 'tiens bon'))}</small></div></div>
         ${b.cue ? `<p class="flow-cue">${esc(b.cue)}</p>` : ''}
         ${o.rounds ? `<button class="tinted big with-ic flow-round" data-action="flow-round">${ic('plus')}${tr('Un tour de plus')} · <b>${FL.rounds}</b></button>` : ''}
       </div>
     </div>
     <div class="flow-foot">
-      <div class="cd-next">${nx ? `${tr('Ensuite :')} <b>${esc(nx.l)}${nx.side ? ` (${esc(nx.side.toLowerCase())})` : ''}</b> · ${fmtSec(nx.s)}` : (o.stopTxt ? '' : `<b>${tr('Dernier bloc !')}</b>`)}</div>
+      <div class="cd-next">${nx ? `${tr('Ensuite :')} <b>${nx.side && nx.l === b.l ? esc(nx.side) : `${esc(nx.l)}${nx.side ? ` (${esc(nx.side.toLowerCase())})` : ''}`}</b> · ${nx.reps ? `× ${nx.reps}` : fmtSec(nx.s)}` : (o.stopTxt ? '' : `<b>${tr('Dernier bloc !')}</b>`)}</div>
       ${o.blocks.length > 1 ? `<div class="cd-line" aria-hidden="true">${o.blocks.map((x) => `<i class="${CLS[x.k]}" style="flex-grow:${x.s}"></i>`).join('')}<b class="cd-mark" id="fl-mark" style="left:${(((flowSec(o.blocks.slice(0, FL.i)) + into()) / tot) * 100).toFixed(2)}%"></b></div>` : ''}
       <div class="flow-ctrl ${o.stopTxt && b.k !== 'rest' ? 'two' : ''}">
         ${o.stopTxt && b.k !== 'rest' ? '' : `<button class="icon" data-action="flow-prev" aria-label="${tr('Bloc précédent')}">${ic('chevL')}</button>`}
-        <button class="${paused ? 'primary' : 'tinted'} big with-ic" data-action="flow-pause">${ic(paused ? 'play' : 'pause')}${tr(paused ? 'Reprendre' : 'Pause')}</button>
+        ${b.reps ? `<button class="primary big with-ic" data-action="flow-next">${ic('check')}${tr('C\'est fait')}</button>` : `<button class="${paused ? 'primary' : 'tinted'} big with-ic" data-action="flow-pause">${ic(paused ? 'play' : 'pause')}${tr(paused ? 'Reprendre' : 'Pause')}</button>`}
         ${o.stopTxt && b.k !== 'rest' ? `<button class="big" data-action="flow-stop">${tr(o.stopTxt)}</button>` : `<button class="icon" data-action="flow-next" aria-label="${tr('Bloc suivant')}">${ic('chevR')}</button>`}
       </div>
     </div>`;
@@ -134,9 +136,10 @@ export function closeFlow() {
 function jump(d: number) {
   const o = FL.o; if (!o || FL.end != null) return;
   const k = d < 0 ? (into() > 3 || !FL.i ? FL.i : FL.i - 1) : FL.i + 1;
-  if (d > 0) FL.sec += Math.min(o.blocks[FL.i].s, into());
+  const rp = !!o.blocks[FL.i].reps;
+  if (d > 0) FL.sec += rp ? Math.min(o.blocks[FL.i].s * 1.5, Math.max(o.blocks[FL.i].s * 0.6, into())) : Math.min(o.blocks[FL.i].s, into());
   FL.i = k; FL.t0 = Date.now(); FL.beep = null; if (FL.pause) FL.pause = FL.t0;
-  if (k >= o.blocks.length) return finish(FL.sec >= 0.5 * flowSec(o.blocks));
+  if (k >= o.blocks.length) return finish((d > 0 && rp) || FL.sec >= 0.5 * flowSec(o.blocks));
   draw(); announce();
 }
 /** Dessin → texte dit pour un bloc : « Chat-vache, 40 secondes ». */
@@ -162,5 +165,5 @@ export const ACTIONS_FLOW: Record<string, (el: any) => any> = {
   },
   // fermer en cours de route : ce qui est fait compte si c'est au moins la moitié
   'flow-quit': () => { if (!FL.o) return; if (FL.end != null) return closeFlow(); FL.sec += into(); if (!FL.o.silentEnd && FL.sec >= 0.5 * flowSec(FL.o.blocks)) return finish(true); if (FL.o.silentEnd) FL.o.done = undefined; finish(false); },
-  'flow-close': () => closeFlow(),
+  'flow-close': () => { const f = FL.o?.after; closeFlow(); f?.(); },
 };
