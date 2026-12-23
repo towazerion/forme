@@ -1755,6 +1755,9 @@ export default {
   'Ton coach de salle, gratuit': 'Your gym coach, free',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  // loupe (v0.10.258)
+  'Modifier mon profil': 'Edit my profile',
+  'Mes badges': 'My badges',
   // relecture nutrition 2 (v0.10.255)
   'Tes journées notées restent bien sous ton objectif. S\'il manque des repas, ajoute-les. Sinon, tu manges trop peu : remonte vers {b} kcal.': 'Your logged days stay well under your goal. If meals are missing, add them. Otherwise, you\'re eating too little: move back up toward {b} kcal.',
   // relecture nutrition (v0.10.255)

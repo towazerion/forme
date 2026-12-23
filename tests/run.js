@@ -7531,6 +7531,12 @@ test('repas en une phrase (v0.10.256) : rougail saucisse, poke bowl, petit pain,
   expect(p('un pain au chocolat').length, 1); expect(p('un petit pain au lait').some((x) => /^Baguette/.test(x)), false); expect(p('riz et beurre').length, 2);
 });
 
+test('loupe (v0.10.258) : connexion, export, profil, badge, malade, graphique', () => {
+  const app = (q) => (T.findAll(q).find((g) => g.l === 'Dans l\'app')?.hits || []).map((h) => h.t);
+  for (const [q, t] of [['se connecter', 'Sauvegarde, export et import'], ['mot de passe', 'Sauvegarde, export et import'], ['exporter', 'Sauvegarde, export et import'], ['importer', 'Sauvegarde, export et import'], ['photo de profil', 'Modifier mon profil'], ['changer mon nom', 'Modifier mon profil'], ['badge', 'Mes badges'], ['malade', 'Maladie ou blessure'], ['graphique', 'Courbe de poids et mensurations'], ['imc', 'Courbe de poids et mensurations'], ['combien de calories', 'Mon plan et mes calories'], ['âge', 'Mon plan et mes calories']]) expect(app(q).includes(t), true, `${q} : ${app(q)}`);
+  expect(app('mot de passe')[0], 'Sauvegarde, export et import');
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });

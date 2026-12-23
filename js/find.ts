@@ -23,22 +23,22 @@ export const SPOTS: Go[] = [
   ['history', 'Corriger ou supprimer une séance', 'Progrès › Historique', 'goto', { tab: 'progress', p: 'activity' }, 'modifier effacer erreur anciennes seances historique passee passees edit delete history past fix'],
   ['calendar', 'Mes jours de séance', 'Accueil › Autre séance', 'days-open', {}, 'a venir prochaines seances semaine upcoming next planning repos semaine lundi schedule days rest'],
   ['sun', 'Je pars quelques jours', 'Mes jours de séance', 'days-open', {}, 'vacances pause serie absence holiday vacation away streak'],
-  ['heart', 'Maladie ou blessure', 'Accueil', 'sick-open', {}, 'fievre rhume douleur blessure genou epaule dos menager sick injury'],
+  ['heart', 'Maladie ou blessure', 'Accueil', 'sick-open', {}, 'malade grippe covid fievre rhume douleur blessure genou epaule dos menager sick injury'],
   ['shield', 'Ménager une zone', 'Maladie ou blessure', 'care-open', {}, 'douleur genou epaule dos coude poignet injury knee shoulder back'],
   ['sliders', 'Mes disques, ma barre et mes haltères', 'Profil › Réglages › Général', 'gear-open', {}, 'plaques poids materiel plates bar dumbbells equipment gear'],
   ['settings', 'Langue, thème et unités', 'Profil › Réglages › Général', 'find-set', { k: 'general' }, 'anglais english francais sombre clair kg lb livres miles km language theme dark units mode avance advanced son voix vibration batterie fond anime'],
   ['bell', 'Rappels', 'Profil › Réglages', 'find-set', { k: 'remind' }, 'notification agenda alarme heure reminder calendar'],
-  ['database', 'Sauvegarde, export et import', 'Profil › Réglages', 'find-set', { k: 'data' }, 'sauvegarder sauver enregistrer perdre compte donnees csv strong hevy supprimer effacer telephone backup export import account delete tableur excel'],
+  ['database', 'Sauvegarde, export et import', 'Profil › Réglages', 'find-set', { k: 'data' }, 'connecter connexion deconnecter login mot passe google exporter importer sauvegarder sauver enregistrer perdre compte donnees csv strong hevy supprimer effacer telephone backup export import account delete tableur excel'],
   ['drop', 'Cycle, grossesse et ménopause', 'Profil › Réglages', 'find-set', { k: 'cycle' }, 'regles enceinte accouchement post partum period pregnancy menopause'],
   ['info', 'Aide et contact', 'Profil › Réglages', 'find-set', { k: 'help' }, 'question bug probleme ecrire faq support help contact'],
-  ['target', 'Mon plan et mes calories', 'Profil', 'goto', { tab: 'settings' }, 'objectif poids perdre prendre muscle seche proteines goal calories protein weight plan materiel regime vegetarien vegan allergie'],
+  ['target', 'Mon plan et mes calories', 'Profil', 'goto', { tab: 'settings' }, 'age taille sexe niveau objectif poids perdre prendre muscle seche proteines goal calories protein weight plan materiel regime vegetarien vegan allergie'],
   ['food', 'Ajouter un repas', 'Nutrition', 'meal-add', {}, 'manger aliment calories noter food meal log'],
   ['camera', 'Scanner un produit', 'Nutrition › Ajouter un repas', 'meal-add', {}, 'code barres barcode scan'],
   ['food', 'Recettes et courses', 'Nutrition', 'rc-open', {}, 'cuisine liste ingredients recipe groceries shopping'],
   ['drop', 'Eau', 'Nutrition', 'water-open', {}, 'boire verre hydratation water drink'],
   ['activity', 'Noter une autre activité', 'Nutrition', 'act-other', {}, 'sport foot natation velo tennis yoga ski activity swimming football'],
   ['scale', 'Me peser', 'Accueil', 'weigh', {}, 'poids balance pesee weight scale'],
-  ['progress', 'Courbe de poids et mensurations', 'Progrès › Corps', 'goto', { tab: 'progress', p: 'body' }, 'tour bras taille photo mesure body measurements'],
+  ['progress', 'Courbe de poids et mensurations', 'Progrès › Corps', 'goto', { tab: 'progress', p: 'body' }, 'graphique evolution progression imc tour bras taille photo mesure body measurements chart'],
   ['trophy', 'Records et charges', 'Progrès › Muscles', 'goto', { tab: 'progress', p: 'strength' }, 'force 1rm rm max record strength'],
   ['target', 'Objectifs de charge', 'Fiche d\'un exercice', 'ex-browse', {}, 'but viser goal'],
   ['trophy', 'Niveau de force', 'Accueil', 'rank-open', {}, 'rang bronze argent or platine diamant elite level rank'],
@@ -48,11 +48,13 @@ export const SPOTS: Go[] = [
   ['steps', 'Sortie libre et GPS', 'Accueil › Autre séance', 'out-open', {}, 'marche course velo courir distance run walk ride'],
   ['waves', 'Mobilité et étirements', 'Accueil › Autre séance', 'mob-list', {}, 'souplesse echauffement stretch warm up cool down mobility'],
   ['clock', 'Minuteur', 'Accueil › Autre séance', 'tm-open', {}, 'tabata emom amrap chrono intervalle timer'],
+  ['users', 'Modifier mon profil', 'Profil', 'prof-edit', {}, 'nom prenom pseudo photo avatar bio image name picture profile'],
+  ['trophy', 'Mes badges', 'Profil', 'goto', { tab: 'settings' }, 'badge trophee recompense succes achievements'],
   ['bulb', 'Comprendre', 'Profil', 'learn-list', {}, 'fiche etude science learn'],
   ['users', 'Amis, clubs et défis', 'Amis', 'goto', { tab: 'friends' }, 'social ajouter ami partager fil club duel friends share'],
   ['info', 'Quoi de neuf', 'Profil', 'news-open', {}, 'nouveaute version news'],
 ];
-const LINK = /^(?:mettre|faire|voir|comment|je|j|veux|a|au|aux|la|le|les|l|de|du|des|d|un|une|mon|ma|mes|en|et|ou|sur|pour|the|my|to|an|of|for|in|on|with|and)$/;
+const LINK = /^(?:changer|modifier|se|combien|faire|voir|comment|je|j|veux|a|au|aux|la|le|les|l|de|du|des|d|un|une|mon|ma|mes|en|et|ou|sur|pour|the|my|to|an|of|for|in|on|with|and)$/;
 const words = (q: string) => { const W = fold(q).split(/[^a-z0-9]+/).filter(Boolean), K = W.filter((w) => !LINK.test(w)); return K.length ? K : W; };
 /** Note d'un texte pour ces mots : tous doivent y être, au début d'un mot. mid : le milieu d'un mot compte aussi (noms d'exercices ; ailleurs, « couché » trouvait l'accouchement et « pause » la ménopause). 0 : non. */
 export function hitScore(W: string[], title: string, more = '', mid = false) {
