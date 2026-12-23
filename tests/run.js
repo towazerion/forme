@@ -6997,6 +6997,16 @@ test('crans et séance courte (v0.10.239, relecture) : unités, charges alignée
   } finally { T.setS(JSON.parse(old)); [T.UI.open, T.UI.mini, T.T.who] = ui; }
 });
 
+test('actions (v0.10.243) : jamais deux actions du même nom (la seconde efface la première)', () => {
+  const seen = {}, bad = [];
+  for (const [k, v] of Object.entries(T)) if (/^ACTIONS(_|$)/.test(k) && v && typeof v === 'object') for (const a of Object.keys(v)) { if (seen[a] && !(k === 'ACTIONS' && v[a] === T[seen[a]][a]) && T[seen[a]][a] !== v[a]) bad.push(`${a} : ${seen[a]} et ${k}`); seen[a] = seen[a] || k; }
+  // dans la source aussi : l'objet assemblé au démarrage ne garde que la dernière
+  const src = fs.readdirSync(path.join(root, 'js')).filter((f) => /\.ts$/.test(f)).map((f) => [f, fs.readFileSync(path.join(root, 'js', f), 'utf8')]), at = {};
+  for (const [f, s] of src) for (const m of s.matchAll(/export const ACTIONS\w*.*? = \{([\s\S]*?)\n\};/g)) for (const x of m[1].matchAll(/^ {2}(?:'([\w-]+)'|(\w+)): (?:async )?\(/gm)) (at[x[1] || x[2]] ??= new Set()).add(f);
+  for (const [a, F] of Object.entries(at)) if (F.size > 1) bad.push(`${a} : ${[...F].join(' et ')}`);
+  expect(bad, []);
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });

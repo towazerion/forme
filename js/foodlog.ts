@@ -93,7 +93,7 @@ const setKcal = (s: MealSet) => Math.round(s.items.reduce((n, x) => n + x.k * (x
 /** Dans « Ajouter un repas » : les repas types de ce moment (tous, si on cherche). */
 export function setsHTML(slot: string, q = '') {
   const f = fold(q).trim(), L = mealSets().filter((s) => (f ? fold(s.name).includes(f) || s.items.some((x) => fold(x.n).includes(f)) : s.slot === slot));
-  return L.map((s) => `<div class="set-line"><button class="copy-meal" data-action="set-add" data-id="${esc(s.id)}">${ic('food')}<span class="grow"><b>${esc(s.name)}</b><br><span class="small muted">${esc(s.items.map((x) => tr(x.n)).join(' + '))} · ${nf(setKcal(s))} kcal</span></span>${ic('plus')}</button><button class="icon" data-action="set-open" data-id="${esc(s.id)}" aria-label="${esc(tr('Modifier {x}', { x: s.name }))}">${ic('sliders')}</button></div>`).join('');
+  return L.map((s) => `<div class="set-line"><button class="copy-meal" data-action="set-add" data-id="${esc(s.id)}">${ic('food')}<span class="grow"><b>${esc(s.name)}</b><br><span class="small muted">${esc(s.items.map((x) => tr(x.n)).join(' + '))} · ${nf(setKcal(s))} kcal</span></span>${ic('plus')}</button><button class="icon" data-action="mset-open" data-id="${esc(s.id)}" aria-label="${esc(tr('Modifier {x}', { x: s.name }))}">${ic('sliders')}</button></div>`).join('');
 }
 /** Le contenu d'un moment de la journée est-il déjà gardé tel quel ? */
 const sameSet = (s: MealSet, items) => s.items.length === items.length && s.items.every((x, i) => x.n === items[i].n && (x.q || 1) === (items[i].q || 1));
@@ -148,7 +148,7 @@ export const ACTIONS_FOODLOG: Record<string, (el: any) => any> = {
     save(); buzz(10); el.remove(); toast(tr('Gardé : tu le retrouveras en haut de « Ajouter un repas »'));
   },
   'set-add': (el) => { const s = mealSets().find((x) => x.id === el.dataset.id); if (!s) return; trayAdd(s.items.map((x) => ({ name: x.n, kcal: x.k, p: x.p, c: x.c, f: x.f, q: x.q || 1, g: x.g, u: x.u, m: x.m, pu: x.pu })), '', s.name); },
-  'set-open': (el) => openSet(el.dataset.id),
+  'mset-open': (el) => openSet(el.dataset.id),   // v0.10.243 : « set-open » ouvre déjà les groupes des Réglages
   'set-item-del': (el) => { const i = +el.dataset.i, name = $('#set-n')?.value?.trim(); S.mealSets = mealSets().map((s) => (s.id === el.dataset.id ? { ...s, name: name || s.name, items: s.items.filter((_, j) => j !== i) } : s)); save(); buzz(8); openSet(el.dataset.id); },
   'set-save': (el) => { const n = $('#set-n')?.value?.trim(); S.mealSets = mealSets().map((s) => (s.id === el.dataset.id ? { ...s, name: (n || s.name).slice(0, 40) } : s)); save(); buzz(8); openMealSheet(); },
   'set-del': (el) => { const gone = mealSets().find((s) => s.id === el.dataset.id); if (!gone) return; S.mealSets = mealSets().filter((s) => s !== gone); save(); openMealSheet(); toast(tr('Repas type supprimé'), () => { if (mealSets().some((s) => s.id === gone.id)) return; S.mealSets = [...mealSets(), gone]; save(); if ($('#meal-list') && !$('#sheet').hidden && !$('#sheet').classList.contains('closing')) openMealSheet(); }); },
