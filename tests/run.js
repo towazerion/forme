@@ -7390,6 +7390,15 @@ test('deuxième relecture (v0.10.251) : zone et version douce, charge hors inven
   } finally { T.S.settings.gear = g0; T.S.care = {}; T.S.active = null; T.S.sessions = []; T.S.templates = []; T.S.library = {}; T.UI.summary = null; }
 });
 
+test('les mots de la salle (v0.10.252) : fiche, première fois, pesée après une pause', async () => {
+  await T.loadContent(); const f = T.FICHES.find((x) => x.id === 'mots'); expect([!!f, T.FICHES.length], [true, T.FICHES_N]);
+  T.openFiche('mots'); const h = document.querySelector('#sheet-body').innerHTML; for (const w of ['Rep (répétition)', 'Série', 'Fourchette', 'Poulie', 'Omoplates serrées', 'Ischios', 'Rouge']) if (!h.includes(`<b>${w}</b>`)) throw new Error(`${w} pas en gras`);
+  expect(/<b>[^<]*[«.]/.test(h), false); T.closeSheet?.();
+  const S0 = T.S.sessions; T.S.sessions = []; expect(/<details open><summary><span class="grow">Bien se placer/.test(T.howtoHTML('Presse à cuisses')), true);
+  T.S.sessions = [{ id: 's', date: day(2), end: 1, results: [{ name: 'Presse à cuisses', w: 40, reps: 10, sets: 3, outcome: 'done' }] }]; expect(/<details open>/.test(T.howtoHTML('Presse à cuisses')), false); T.S.sessions = S0;
+  const W0 = T.S.weights, cy = T.S.cycle; T.S.cycle = { on: false }; T.S.weights = [{ date: day(30), kg: 76 }, { date: day(0), kg: 78 }]; expect(/eau/.test(T.weighToast(day(0), null)), true); T.S.weights = [{ date: day(5), kg: 76 }, { date: day(0), kg: 78 }]; expect(/eau/.test(T.weighToast(day(0), null)), false); T.S.weights = W0; T.S.cycle = cy;
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });

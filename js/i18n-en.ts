@@ -1758,6 +1758,26 @@ export default {
   'Ton coach de salle, gratuit': 'Your gym coach, free',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  // les mots de la salle (v0.10.252)
+  'Touche « Comment faire ? » (ou « Fiche ») pendant un exercice pour voir le geste, comment te placer et les erreurs à éviter.': 'Tap “How to do it” (or “Info”) during an exercise to see the movement, how to set up and the mistakes to avoid.',
+  // pesée après une pause (v0.10.252)
+  'Pesée enregistrée. Après une pause, une partie de l\'écart est souvent de l\'eau : pèse-toi encore dans une semaine.': 'Weigh-in saved. After a break, part of the difference is often water: weigh yourself again in a week.',
+  // les mots de la salle (v0.10.252)
+  'Comment faire ?': 'How to do it',
+  'remplacer': 'swap',
+  'Les mots de la salle': 'Gym words, explained',
+  'Rep, série, fourchette, gainage : une phrase pour chacun.': 'Rep, set, range, brace: one sentence each.',
+  'Rep (répétition) : un aller-retour complet du mouvement. « 10 reps », c\'est dix fois d\'affilée.': 'Rep (repetition): one full round trip of the movement. “10 reps” means ten in a row.',
+  'Série : un groupe de reps, suivi d\'une pause. « 3 × 10 » : dix reps, une pause, et ça trois fois.': 'Set: a group of reps, followed by a rest. “3 × 10” means ten reps, a rest, and that three times.',
+  'Fourchette : « 8-12 » veut dire entre 8 et 12 reps. Arrivé en haut, tu montes un peu la charge et tu repars du bas.': 'Range: “8-12” means between 8 and 12 reps. Once you reach the top, you add a little weight and start again from the bottom.',
+  'Charge : le poids que tu soulèves. « Par haltère » : dans chaque main. « Par côté » : les disques à mettre à chaque bout de la barre.': 'Load: the weight you lift. “Per dumbbell”: in each hand. “Per side”: the plates to put on each end of the bar.',
+  'Raté : tu n\'as pas pu finir les reps prévues. Ça arrive à tout le monde, et ça aide l\'app à trouver la bonne charge.': 'Failed: you couldn\'t finish the planned reps. It happens to everyone, and it helps the app find the right load.',
+  'Reps en réserve : celles que tu aurais encore pu faire. En garder deux ou trois, c\'est déjà un bon effort.': 'Reps in reserve: the ones you could still have done. Keeping two or three is already a good effort.',
+  'Full body : tout le corps dans la même séance. Push, pull, legs : pousser, tirer, jambes, chacun son jour.': 'Full body: the whole body in one workout. Push, pull, legs: pushing, pulling and legs, each on its own day.',
+  'Smith machine : une barre guidée sur des rails. Poulie : un câble relié à une pile de poids. Cran : le trou où tu places la goupille pour choisir le poids.': 'Smith machine: a bar guided on rails. Cable: a pulley connected to a weight stack. Notch: the hole where you put the pin to pick the weight.',
+  'Gainer : serrer le ventre comme si on allait te pousser, sans arrêter de respirer. Omoplates serrées : rapproche les deux os plats du haut de ton dos.': 'Brace: tighten your belly as if someone were about to push you, while still breathing. Shoulder blades squeezed: bring the two flat bones of your upper back together.',
+  'Quadriceps : l\'avant des cuisses. Ischios : l\'arrière. Fessiers : les fesses. Pectoraux : la poitrine. Triceps : l\'arrière du bras.': 'Quads: the front of your thighs. Hamstrings: the back. Glutes: your buttocks. Pecs: your chest. Triceps: the back of your arm.',
+  'Décharge : une semaine plus légère, pour récupérer. Point orange sur un muscle, à l\'accueil : il récupère encore. Rouge : il est fatigué.': 'Deload: a lighter week, to recover. Orange dot on a muscle, on the home screen: it is still recovering. Red: it is tired.',
   // relecture 2 (v0.10.251)
   'Pas fait depuis {t} : un peu moins de reps aujourd\'hui.': 'Not done for {t}: a few fewer reps today.',
   // relecture (v0.10.251)

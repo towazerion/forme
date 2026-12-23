@@ -24,7 +24,7 @@ import { ACTIONS_FRIENDS, accountChange, gateNeeded, onlineBoot, renderGate } fr
 import { ambient, mountLumi } from './fx.ts';
 import { SLOTS, lumi, mealListHTML, slotNow } from './home.ts';
 import { keepOldRank, levelKeep, oldRankBadge, onlineLevel } from './level.ts';
-import { ACTIONS_MAMA, mamaChange, mamaFlag, mamaEnter, mamaBoot, mamaFresh, mamaHold, mamaLeave, mamaSetDate, postOf, pregOf, mamaAlertHero, mamaRestHero } from './mama.ts';
+import { ACTIONS_MAMA, mamaChange, mamaFlag, mamaEnter, mamaBoot, mamaFresh, mamaHold, mamaLeave, mamaSetDate, postOf, pregOf, mamaAlertHero, mamaRestHero, mamaNoGoal } from './mama.ts';
 import { actKcal, addMeal, addMeals, lookupBarcode, openActivity, openCustomMeal, openMealSheet, openPortion, openScanner, openSlot, openSnacks, portionGrams, refreshActivity, refreshPortion, saveActivity, typePortionGrams, portionNums } from './nutrition.ts';
 import { ACTIONS_PERIOD } from './period.ts';
 import { swapRank, DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, applyPlan, cueOf, kcalWhy, nutritionFor, profileOf, recompChoiceHTML, setBands, setEquip, tplMinutes, weightGoalFor, noteOf } from './plan.ts';
@@ -98,6 +98,9 @@ export const obProfile = (d) => ({ goal: d.goal, sex: d.sex, age: d.age, height:
 export function obChoice(key, val, cur, html) { return `<button class="ob-choice ${cur === val ? 'on' : ''}" data-action="ob-set" data-k="${key}" data-v="${esc(val)}">${html}${cur === val ? `<span class="ob-tick">${ic('check')}</span>` : ''}</button>`; }
 /** v0.9.99 · Après une pesée : la moyenne sur 7 jours, pour qu'une pesée isolée ne fasse pas paniquer. */
 export function weighToast(d, before) {
+  // v0.10.252 · première pesée après deux semaines sans : un seul chiffre ne dit pas grand-chose (retour de vacances)
+  const now = S.weights.find((w) => w.date === d), last = S.weights.filter((w) => w.date < d).sort((x, y) => y.date.localeCompare(x.date))[0];
+  if (now && last && daysBetween(last.date, d) >= 14 && Math.abs(now.kg - last.kg) >= 0.8 && !mamaNoGoal()) return tr('Pesée enregistrée. Après une pause, une partie de l\'écart est souvent de l\'eau : pèse-toi encore dans une semaine.');
   const a = avg7(d);
   if (before == null || a == null || S.weights.filter((w) => w.date >= addDays(d, -6) && w.date <= d).length < 2) return tr('Pesée enregistrée');
   const dd = a - before, r1 = (v) => kg(Math.round(bwv(v) * 10) / 10);   // une décimale : 79,0 kg, pas 78,98

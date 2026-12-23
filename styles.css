@@ -4100,3 +4100,4 @@ body:not(.fx-on) .streak-hero.on .flame-b { animation: none; }
 .eq-have .db-one { margin-top: 0; }
 .ob-doc { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 12px; }
 .ob-doc .ic { flex: none; width: 17px; height: 17px; margin-top: 1px; color: var(--red-ink); }
+.ex-reps .linkish { min-height: 0; box-shadow: none; background: none; border: 0; padding: 0; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }

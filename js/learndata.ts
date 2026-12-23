@@ -2,6 +2,20 @@
    t titre · s l'essentiel en une phrase · p paragraphes · app ce que Forme en fait · src sources [nom, lien], ouvertes au toucher seulement. */
 export interface Fiche { id: string; ic: string; cat: 'train' | 'food' | 'rest'; t: string; s: string; p: string[]; app?: string; src: [string, string][] }
 export const FICHES: Fiche[] = [
+  { id: 'mots', ic: 'bulb', cat: 'train', t: 'Les mots de la salle', s: 'Rep, série, fourchette, gainage : une phrase pour chacun.',
+    p: ['Rep (répétition) : un aller-retour complet du mouvement. « 10 reps », c\'est dix fois d\'affilée.',
+      'Série : un groupe de reps, suivi d\'une pause. « 3 × 10 » : dix reps, une pause, et ça trois fois.',
+      'Fourchette : « 8-12 » veut dire entre 8 et 12 reps. Arrivé en haut, tu montes un peu la charge et tu repars du bas.',
+      'Charge : le poids que tu soulèves. « Par haltère » : dans chaque main. « Par côté » : les disques à mettre à chaque bout de la barre.',
+      'Raté : tu n\'as pas pu finir les reps prévues. Ça arrive à tout le monde, et ça aide l\'app à trouver la bonne charge.',
+      'Reps en réserve : celles que tu aurais encore pu faire. En garder deux ou trois, c\'est déjà un bon effort.',
+      'Full body : tout le corps dans la même séance. Push, pull, legs : pousser, tirer, jambes, chacun son jour.',
+      'Smith machine : une barre guidée sur des rails. Poulie : un câble relié à une pile de poids. Cran : le trou où tu places la goupille pour choisir le poids.',
+      'Gainer : serrer le ventre comme si on allait te pousser, sans arrêter de respirer. Omoplates serrées : rapproche les deux os plats du haut de ton dos.',
+      'Quadriceps : l\'avant des cuisses. Ischios : l\'arrière. Fessiers : les fesses. Pectoraux : la poitrine. Triceps : l\'arrière du bras.',
+      'Décharge : une semaine plus légère, pour récupérer. Point orange sur un muscle, à l\'accueil : il récupère encore. Rouge : il est fatigué.'],
+    app: 'Touche « Comment faire ? » (ou « Fiche ») pendant un exercice pour voir le geste, comment te placer et les erreurs à éviter.',
+    src: [] },
   { id: 'surcharge', ic: 'up', cat: 'train', t: 'Progresser, c\'est quoi ?', s: 'Un peu plus qu\'avant, souvent, longtemps.',
     p: ['Un muscle s\'adapte à ce qu\'on lui demande. S\'il fait toujours la même chose, il n\'a plus de raison de changer.',
       'Progresser, c\'est ajouter une répétition, puis un peu de charge, puis recommencer. Les petits pas comptent : une répétition de plus de temps en temps, c\'est beaucoup sur un an.',

@@ -1,6 +1,6 @@
 import { gearNow } from './away.ts';
 import { tr } from './i18n.ts';
-import { S, catalogOf, esc } from './core.ts';
+import { S, catalogOf, esc, norm } from './core.ts';
 import { ageNow, noBench, CHAIR_ROW } from './plan.ts';
 import { HOWTO_SETUP, contentOk, loadContent } from './content.ts';
 import { LIB, MORE_ERRORS } from './library.ts';
@@ -223,10 +223,11 @@ export function ageNote(age = ageNow(S.settings.profile || {})) {
 export function howtoHTML(name) {
   const h = howtoOf(name);
   if (!h) return '';
-  const row = (title, body) => `<details><summary><span class="grow">${esc(title)}</span>${ic('chevR', 'chev')}</summary>${body}</details>`;
+  const first = !S.sessions.some((s) => s.results?.some((r) => norm(r.name) === norm(name) && r.outcome !== 'skip'));   // v0.10.252 : jamais fait : « Bien se placer » est déjà ouvert
+  const row = (title, body, open = false) => `<details${open ? ' open' : ''}><summary><span class="grow">${esc(title)}</span>${ic('chevR', 'chev')}</summary>${body}</details>`;
   const note = ageNote();
   return `${note ? `<div class="hint with-ic howto-age">${ic('info')}<span>${esc(tr(note))}</span></div>` : ''}<div class="faq ex-howto">
-    ${h.setup ? row(tr('Bien se placer'), `<p>${esc(tr(h.setup))}</p>`) : ''}
+    ${h.setup ? row(tr('Bien se placer'), `<p>${esc(tr(h.setup))}</p>`, first) : ''}
     ${h.errors.length ? row(tr('Erreurs à éviter'), `<ul class="howto-list">${h.errors.map((e) => `<li>${esc(tr(e))}</li>`).join('')}</ul>`) : ''}
     ${row(tr('Respiration et sécurité'), `<p>${esc(tr(h.breath))}</p>${h.safety ? `<p>${esc(tr(h.safety))}</p>` : ''}<p>${esc(tr(h.pain))}</p>`)}
   </div>`;
