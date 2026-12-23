@@ -1,3 +1,4 @@
+import { trayAdd } from './foodlog.ts';
 import { getLang, pl, tr } from './i18n.ts';
 import { WORDS, contentOk } from './content.ts';
 import { $, UI, dec, esc, fold, U } from './core.ts';
@@ -284,5 +285,8 @@ export const ACTIONS_MT: Record<string, (el: any) => any> = {
   },
   // v0.10.245 : une ligne de trop se retire
   'mt-off': (el) => { const m = UI.mt; if (!m) return; m.off = [...(m.off || []), el.dataset.w]; buzz(6); const l = $('#meal-list'), y = l?.scrollTop || 0; if (l) { l.innerHTML = mealListHTML(m.q); l.scrollTop = y; } },
-  'mt-add': () => { const m = UI.mt; if (!m?.list?.length) return; UI.mt = null; const day = UI.tray?.day || ''; closeSheet(); addMeals(m.list.map(({ usual, ...x }) => ({ ...x, m: 'g' })), day); },
+  'mt-add': () => { const m = UI.mt; if (!m?.list?.length) return; UI.mt = null; const day = UI.tray?.day || '', A = m.list.map(({ usual, ...x }) => ({ ...x, m: 'g' })), q: any = $('#meal-q'), l = $('#meal-list');
+    // v0.10.257 : comme le « + », la feuille reste ouverte pour le café ou le dessert ; « Retirer » et « Terminé » apparaissent en bas
+    if (q && l && $('#meal-tray')) { q.value = ''; trayAdd(A, '', A.length > 1 ? tr('{n} aliments', { n: A.length }) : ''); l.innerHTML = mealListHTML(); l.scrollTop = 0; return; }
+    closeSheet(); addMeals(A, day); },
 };
