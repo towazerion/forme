@@ -25,7 +25,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.252';
+export const APP_VERSION = '0.10.253';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -748,7 +748,7 @@ export const RENAMED = {
 const RENAMED_N = Object.fromEntries(Object.entries(RENAMED).map(([a, b]) => [norm(a), b]));
 /** Nom actuel d'un exercice (un ancien nom est traduit, sans tenir compte des majuscules). */
 /** v0.9.69 · à remettre à zéro quand un exercice en remplace un autre en séance : charge d'avant, cycle, technique… */
-export const SWAP_RESET = { rest0: undefined, firstW: undefined, gap: undefined, gapF: undefined, limit: undefined, tech: undefined, ss: undefined, prog: undefined, base: undefined, back: undefined, bk: undefined, pre: undefined, pz: undefined, prir: undefined, br: undefined, pw: undefined };   // v0.10.108 : pre aussi (sinon l'exercice remplaçant « rattrapait » la charge de l'ancien)
+export const SWAP_RESET = { rest0: undefined, firstW: undefined, gap: undefined, gapF: undefined, limit: undefined, tech: undefined, ss: undefined, prog: undefined, base: undefined, back: undefined, bk: undefined, hs: undefined, pre: undefined, pz: undefined, prir: undefined, br: undefined, pw: undefined };   // v0.10.108 : pre aussi (sinon l'exercice remplaçant « rattrapait » la charge de l'ancien)
 export const exName = (n) => (typeof n === 'string' && own(RENAMED_N, norm(n))) || n;
 function renameExercises(d) {
   const fix = (o) => { if (!o) return; if (o.name) o.name = exName(o.name); if (o.orig) o.orig = exName(o.orig); };

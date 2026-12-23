@@ -1,3 +1,4 @@
+import { czKeep, sessionItem, settleItems } from './session.ts';
 import { cdPlan } from './cardio.ts';
 import { gearNow } from './away.ts';
 import { tr } from './i18n.ts';
@@ -7,7 +8,7 @@ import { LIB } from './library.ts';
 import { mamaFlag } from './mama.ts';
 import { pauseSet } from './rank.ts';
 import { render } from './render.ts';
-import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
+import { buzz, closeSheet, ic, showSheet, toast, T, stopTimer } from './ui.ts';
 /* =========================================================
    v0.9.44 · Ménager une zone et suivre une maladie (piste 2.1 de la feuille de route)
    · Blessure ou douleur localisée : on touche la zone sur la silhouette et on choisit pour combien de temps.
@@ -121,6 +122,34 @@ export function careAdjust(items, zones = careZones()) {
   }
   return { items: out, changes };
 }
+/** v0.10.253 · « Ça fait mal » pendant la séance : ce qui n'est pas commencé s'adapte tout de suite, comme au démarrage. Un exercice commencé qui sollicite
+    fort la zone s'arrête là, ses séries sont gardées ; ce qui est validé ne bouge pas. Rend les changements, ou null sans séance de muscu. */
+export function careLive() {
+  const a: any = S.active; if (!a?.items || a.kind === 'cardio') return null;
+  const cur = a.items[a.open]?.name, zones = careZones(), taken = new Set<any>(a.items.map((x) => norm(x.name))), out: any[] = [], changes: any[] = [], eased = a.back || a.deload || a.recov || a.reset;
+  for (const it of a.items) {
+    const { l, hit } = careLoad(it.name, zones);
+    if (!l || it.outcome) { out.push(it); continue; }
+    if (it.setsDone) {
+      const x: any = { ...it, cz: hit, czNew: true };
+      if (l > 1) { settleItems({ items: [x] }); if (!x.outcome) { x.outcome = 'skip'; changes.push({ from: it.name, to: null }); } }   // toutes ses séries sont faites : validé, sinon elles seraient perdues
+      out.push(x); continue;
+    }
+    if (l < 2) { const x: any = { ...it, cz: hit }, k = eased || x.back || x.pre || x.pz || x.bk ? null : czKeep(x); if (k) Object.assign(x, k, x.base != null ? { base: k.w } : {}, { w0: k.w ?? null }); out.push(x); continue; }
+    const alt = careSwap(it.name, taken, zones);
+    if (!alt) { changes.push({ from: it.name, to: null }); if (out.length && out[out.length - 1].ss) out[out.length - 1] = { ...out[out.length - 1], ss: false }; continue; }
+    taken.add(norm(alt));
+    // le remplaçant suit l'allègement du jour (reprise, décharge, retour de maladie), comme un exercice remplacé à la main
+    const { sets, rest, added, ...li }: any = sessionItem(alt), cz = careLoad(alt, zones).hit, from = it.orig || it.name, k = eased || li.back || li.bk ? null : czKeep(li); if (k) Object.assign(li, k, { w0: k.w ?? null });   // une hausse en attente attend aussi pour le remplaçant
+    out.push({ ...it, ...SWAP_RESET, ...li, orig: norm(from) === norm(alt) ? null : from, note: cueOf(alt), log: undefined, warmDone: 0, cz: cz.length ? cz : undefined, ...(a.soft && li.base == null ? { base: li.w } : {}) });
+    changes.push({ from: it.name, to: alt });
+  }
+  a.items = out; a.care = [...(a.care || []), ...changes]; a.careZ = zones.map((z) => z.z); UI.open = null; UI.lastOpen = null;
+  // l'exercice ouvert reste ouvert (sa place a pu changer), et le chrono annonce le bon
+  const o = out.findIndex((x) => x.name === cur && !x.outcome), nx = out.find((x) => !x.outcome); if (o >= 0) a.open = o; else delete a.open;
+  if (T.on && !(o >= 0 && out[o].setsDone)) { if (nx) T.label = tr('{x} ensuite', { x: tr(nx.name) }); else stopTimer(); }
+  return changes;
+}
 const zonesTxt = (zs) => { const n = [...new Set<any>(zs.map((z) => tr(ZONES[z.z || z].de)))]; return n.length > 1 ? tr('{a} et {b}', { a: n.slice(0, -1).join(', '), b: n.at(-1) }) : n[0]; };
 /** Note en tête de séance : ce qui a été remplacé ou retiré, sans jugement. */
 export function careNote(a) {
@@ -129,7 +158,7 @@ export function careNote(a) {
   return `<p class="soft-note care-sn">${ic('shield')}<span>${(() => { const zs = a.careZ?.length ? a.careZ : careZones(); return zs.length ? tr('On ménage {z}', { z: zonesTxt(zs) }) : tr('Séance adaptée'); })()}${sw.length ? `${tr(' :')} ${sw.map((c) => `${esc(tr(c.from))} → <b>${esc(tr(c.to))}</b>`).join(', ')}` : ''}${rm.length ? `${sw.length ? ' ;' : tr(' :')} ${tr(rm.length > 1 ? '{x} retirés pour l\'instant' : '{x} retiré pour l\'instant', { x: rm.map((c) => esc(tr(c.from))).join(', ') })}` : ''}.</span></p>`;
 }
 /** Repère sous un exercice gardé qui sollicite un peu la zone. */
-export const careHint = (it) => (it.cz?.length && !it.setsDone && !it.outcome ? `<div class="tech-line care-line">${ic('shield')}<span>${tr('Sollicite un peu {z} : une gêne jusqu\'à 3 sur 10 qui ne s\'aggrave pas, ça va. Au-delà, <b>Remplacer</b> (dans Détails).', { z: zonesTxt(it.cz) })}</span></div>` : '');
+export const careHint = (it) => (it.cz?.length && (!it.setsDone || it.czNew) && !it.outcome ? `<div class="tech-line care-line">${ic('shield')}<span>${tr('Sollicite un peu {z} : une gêne jusqu\'à 3 sur 10 qui ne s\'aggrave pas, ça va. Au-delà, <b>Remplacer</b> (dans Détails).', { z: zonesTxt(it.cz) })}</span></div>` : '');
 
 /** Effet sur une séance du programme : remplacés, retirés, à surveiller. */
 export function carePreview(tpl, zones) {
@@ -224,10 +253,16 @@ export const ACTIONS_CARE = {
   'care-more': (el) => { const c = care(), z = el.dataset.z, today = dk(); c.zones = c.zones.filter((x) => x.z !== z).concat({ z, s: today, e: addDays(today, 13) }); save(); buzz(10); render(); toast(tr('On ménage {z}', { z: tr(ZONES[z].de) })); },
   'care-len': (el) => { UI.care.len = +el.dataset.d; buzz(6); careRefresh(); },
   'care-save': () => {
-    const c = care(), z = UI.care.z, today = dk();
+    const c = care(), z = UI.care.z, today = dk(), zones0 = JSON.stringify(c.zones);
     c.zones = c.zones.filter((x) => x.z !== z && (!x.e || x.e >= today));
     c.zones.push({ z, s: today, e: UI.care.len ? addDays(today, UI.care.len - 1) : null });
-    save(); buzz(10); closeSheet(); render(); toast(tr('On ménage {z}', { z: tr(ZONES[z].de) }));
+    const id = S.active?.id, was = JSON.stringify(S.active || null), ch = careLive(), n = ch?.length || 0, done = () => JSON.stringify((S.active?.items || []).map((x) => [x.name, x.setsDone, x.outcome, x.w, x.reps, x.log])), now = done();
+    save(); buzz(10); closeSheet(); render();
+    toast(`${tr('On ménage {z}', { z: tr(ZONES[z].de) })}${n ? ` · ${tr(n > 1 ? '{n} exercices adaptés aujourd\'hui' : '{n} exercice adapté aujourd\'hui', { n })}` : ''}`,
+      ch ? () => {
+        // une série notée entre-temps ne s'efface pas : la zone se retire alors depuis « Ménager une zone »
+        if (S.active?.id !== id || done() !== now) { toast(tr('La séance a déjà continué : rien n\'est annulé')); return; }
+        S.active = JSON.parse(was); care().zones = JSON.parse(zones0); save(); render(); } : undefined);
   },
   'care-end': (el) => {
     const c = care(), z = el.dataset.z, today = dk();

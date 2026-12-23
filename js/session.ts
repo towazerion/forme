@@ -68,7 +68,7 @@ export function sessionView() {
       : `<button class="primary block big" data-action="outcome" data-o="done" data-i="${i}">${ic('check')}${tr('Exercice réussi')}</button>`;
     // en haut, ce qui sert à chaque série ; le reste (échauffement, disques, dernière fois, remplacer) dans « Détails »
     const warmLeft = warm && wd < warm.length, adv0 = !!S.settings.advanced;
-    const peek = [!it.outcome && !it.setsDone && !adv0 ? tr('remplacer') : '', warm ? `${tr('échauffement')} ${Math.min(wd, warm.length)}/${warm.length}` : '', !needW && bt !== 'none' ? tr('disques') : ''].filter(Boolean);
+    const peek = [!warm && !it.outcome && !it.setsDone && !adv0 ? tr('remplacer') : '', warm ? `${tr('échauffement')} ${Math.min(wd, warm.length)}/${warm.length}` : '', !needW && bt !== 'none' ? tr('disques') : ''].filter(Boolean);
     const canSwap = !it.outcome && !it.setsDone;
     // variantes voisines : plus facile ou plus dure, selon le ressenti (et conseillées après un échec ou en haut de fourchette)
     const easier = canSwap ? freeVariant(it, -1) : null, harder = canSwap ? freeVariant(it, 1) : null;
@@ -91,6 +91,7 @@ export function sessionView() {
         ${tweak}
         ${memoOf(it.name) ? '' : `<button class="plain swap" data-action="memo-edit" data-name="${esc(it.name)}">${ic('sliders')}${tr('Noter mes réglages (siège, prise…)')}</button>`}
         ${canSwap ? `<button class="plain swap" data-action="swap" data-i="${i}">${ic('swap')}${tr(catalogOf(it.name)?.equip === 'm' ? 'Machine prise ? Remplacer' : 'Remplacer cet exercice')}</button>` : ''}
+        ${it.outcome ? '' : `<button class="plain swap" data-action="care-open">${ic('shield')}${tr('Ça fait mal ? Ménager une zone')}</button>`}
         ${isStack(it.name) ? `<button class="plain swap" data-action="steps-open" data-name="${esc(it.name)}">${ic('sliders')}${stepsTxt(it.name) || tr('Crans de cette machine')}</button>` : ''}
         ${!needW && bt !== 'none' ? platesHTML(liveW(it) ?? sug, bt) : ''}
         ${it.fails && !it.outcome ? `<div class="hint">${tr(it.w ? 'Raté la dernière fois : si tu rates encore, l\'app allégera la charge.' : 'Raté la dernière fois : si tu rates encore, l\'app baissera les reps et te proposera une variante plus facile.')}</div>` : ''}
@@ -317,7 +318,7 @@ export function startSession(tplId, { soft = false, tpl = null, short = false, a
     if (deload || recov) it.base = full; else if (back) it.back = full;   // la charge normale revient ensuite
     if ((back || reset) && it.w >= full - 0.01) { fewerReps(it, f); delete it.back; }
   }
-  if (f === 1) for (const it of S.active.items as any[]) if (it.cz?.length && !it.orig && !it.back && !it.pre && !it.pz) { const k = it.bk ? null : czKeep(it); if (k) Object.assign(it, k, it.base != null ? { base: k.w } : {}); }
+  if (f === 1) for (const it of S.active.items as any[]) if (it.cz?.length && !it.back && !it.pre && !it.pz) { const k = it.bk ? null : czKeep(it); if (k) Object.assign(it, k, it.base != null ? { base: k.w } : {}); }
   for (const it of S.active.items) (it as any).w0 = it.w ?? null;   // v0.10.232 : la charge prévue, pour juger une séance où elle a changé (logOutcome)
   UI.open = null; UI.lastOpen = null;
   save();

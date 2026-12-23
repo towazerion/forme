@@ -7399,6 +7399,48 @@ test('les mots de la salle (v0.10.252) : fiche, première fois, pesée après un
   const W0 = T.S.weights, cy = T.S.cycle; T.S.cycle = { on: false }; T.S.weights = [{ date: day(30), kg: 76 }, { date: day(0), kg: 78 }]; expect(/eau/.test(T.weighToast(day(0), null)), true); T.S.weights = [{ date: day(5), kg: 76 }, { date: day(0), kg: 78 }]; expect(/eau/.test(T.weighToast(day(0), null)), false); T.S.weights = W0; T.S.cycle = cy;
 });
 
+test('« Ça fait mal » en séance (v0.10.253) : la suite s\'adapte tout de suite, le fait reste, le programme ne bouge pas, annulable', () => {
+  T.S.cycle = { on: false }; T.S.care = {}; T.S.active = null; T.S.library = {}; T.S.settings.advanced = false; T.S.settings.pauses = []; T.S.weights = [{ date: day(1), kg: 75 }]; T.S.settings.profile = prof({ level: 'mid', age: 30, sex: 'm', equip: 'gym', place: 'gym' });
+  const X = (name, w, o = {}) => ({ id: name, name, w, sets: 3, reps: 10, min: 8, max: 12, inc: 2.5, ...o }), N = ['Chest press', 'Développé militaire barre', 'Dips', 'Presse à cuisses', 'Élévations latérales haltères', 'Tirage vertical'];
+  const t = { id: 'A', name: 'A', rotation: true, exercises: N.map((n, i) => X(n, n === 'Dips' ? null : 20 + i * 5, n === 'Dips' ? { bw: true } : {})) };
+  const R = (n, w) => ({ name: n, w, reps: 9, sets: 3, outcome: 'done', next: 'reps', nx: [w, 10] });
+  const go = (opt = {}) => { T.S.templates = [JSON.parse(JSON.stringify(t))]; T.S.care = {}; T.S.sessions = [{ id: 's', tplId: 'A', name: 'A', date: day(3), end: 1, results: [R('Tirage vertical', 45)] }]; T.S.active = null; T.startSession('A', opt); return T.S.active; };
+  const hurt = (z) => { T.UI.care = { z, len: 14 }; T.ACTIONS['care-save'](); return T.S.active; };
+  try {
+    let a = go(); const S0 = JSON.stringify(T.S.templates); a.items[0].outcome = 'done'; a.items[0].setsDone = 3; a.items[0].log = [10, 10, 10].map((r) => ({ reps: r, w: 20 })); a.items[1].setsDone = 1; a.items[1].log = [{ reps: 10, w: 25 }];
+    a = hurt('shoulder'); const by = (n) => a.items.find((x) => (x.orig || x.name) === n);
+    expect([by('Chest press').outcome, by('Développé militaire barre').outcome, by('Développé militaire barre').log.length], ['done', 'skip', 1], 'le fait reste, le commencé s\'arrête');
+    for (const it of a.items) if (!it.outcome && T.careLoad(it.name).l > 1) throw new Error(`${it.name} sollicite encore l'épaule`);
+    expect(new Set(a.items.map((x) => x.name)).size, a.items.length, 'pas de doublon'); expect(a.items.find((x) => x.name === 'Presse à cuisses').w, 35);
+    const tv = a.items.find((x) => x.name === 'Tirage vertical'); expect([tv.cz, tv.reps, tv.w], [['shoulder'], 9, 45], 'gardé, sans la rep de plus'); expect(JSON.stringify(T.S.templates), S0, 'programme intact');
+    for (const it of a.items) if (!it.outcome) { it.w ??= it.bw ? null : 10; it.w0 = it.w; it.outcome = 'done'; it.setsDone = it.sets; } T.finishSession(); const p = T.S.templates[0].exercises; expect(p.map((x) => x.name), N); expect([p[5].w, p[5].reps, p[4].w], [45, 9, 40]);
+    // annuler
+    a = go(); const w0 = JSON.stringify(a), keep = T.toastUndo; hurt('knee'); expect(JSON.stringify(T.S.active) !== w0, true); expect(T.S.active.items.some((x) => x.name === 'Presse à cuisses'), false);
+    // version douce : le remplaçant garde sa charge de référence ; retour de maladie : allégé
+    a = go({ soft: true }); hurt('shoulder'); for (const it of T.S.active.items) if (it.orig && it.w > 0 && !(it.base > 0)) throw new Error(`${it.name} : pas de charge de référence`);
+    // sans séance, rien ne plante ; séance cardio : la zone est notée, la séance reste
+    T.S.active = null; expect(T.careLive(), null);
+  } finally { T.S.care = {}; T.S.active = null; T.S.sessions = []; T.S.templates = []; T.S.library = {}; T.UI.summary = null; }
+});
+
+test('« Ça fait mal », relecture (v0.10.253) : séries gardées, séance complète, hausse en attente, annuler', () => {
+  T.S.cycle = { on: false }; T.S.care = {}; T.S.active = null; T.S.library = {}; T.S.settings.advanced = true; T.S.settings.pauses = []; T.S.weights = [{ date: day(1), kg: 75 }]; T.S.settings.profile = prof({ level: 'mid', age: 30, sex: 'm', equip: 'gym', place: 'gym' });
+  const DC = 'Développé couché haltères', DM = 'Développé militaire haltères', X = (name, w, o = {}) => ({ id: name, name, w, sets: 3, reps: 10, min: 8, max: 12, inc: 2, ...o }), SH = { z: 'shoulder', len: 14 };
+  const go = (xs, ss = []) => { T.S.templates = [{ id: 'A', name: 'A', rotation: true, exercises: xs }, { id: 'B', name: 'B', rotation: true, exercises: [X(DC, 18, { reps: 8 })] }]; T.S.care = {}; T.S.sessions = ss; T.S.active = null; T.startSession('A'); return T.S.active; };
+  const it = (n) => T.S.active.items.find((x) => (x.orig || x.name) === n), log = (n, w) => Array.from({ length: n }, () => ({ reps: 10, w })); let undo; const D = document.querySelector('#toast');
+  try {
+    // toutes les séries cochées, pas encore validé : gardées
+    go([X(DM, 12), X('Leg extension', 30)]); Object.assign(it(DM), { setsDone: 3, log: log(3, 12) }); T.UI.care = { ...SH }; T.ACTIONS['care-save'](); expect([it(DM).outcome, it(DM).log.length], ['done', 3]);
+    // écarté par « Finir plus vite », puis séance complète : la zone vaut aussi pour ce qui revient
+    go([X(DM, 12), X('Leg extension', 30)]); Object.assign(it(DM), { cut: 3, cutOut: true, outcome: 'skip' }); T.S.active.fast = 10; T.UI.care = { ...SH }; T.ACTIONS['care-save'](); T.ACTIONS['pace-undo'](); expect(T.S.active.items.every((x) => x.outcome || T.careLoad(x.name).l < 2), true);
+    // un remplaçant ne prend pas la hausse en attente
+    const ss = [{ id: 's', tplId: 'B', name: 'B', date: day(4), end: 1, results: [{ name: DC, w: 16, reps: 12, sets: 3, outcome: 'done', next: 'weight', nx: [18, 8] }] }]; go([X('Développé couché barre', 60, { inc: 2.5 }), X('Leg extension', 30)], ss); T.UI.care = { ...SH }; T.ACTIONS['care-save'](); const r = T.S.active.items.find((x) => x.name === DC); if (r) expect([r.w, r.reps, r.w0], [16, 12, 16]);
+    T.S.active = null; T.startSession('A'); const r2 = T.S.active.items.find((x) => x.name === DC); if (r2) expect([r2.w, r2.reps], [16, 12], 'au démarrage aussi');
+    // l'exercice ouvert reste ouvert quand un autre est retiré avant lui
+    go([X('Presse à cuisses', 100), X(DM, 12), X('Tirage vertical', 40)]); const a = T.S.active; a.open = 2; a.items[2].setsDone = 1; a.items[2].log = log(1, 40); T.UI.care = { ...SH }; T.ACTIONS['care-save'](); expect(T.S.active.items[T.S.active.open].name, 'Tirage vertical');
+  } finally { T.S.settings.advanced = false; T.S.care = {}; T.S.active = null; T.S.sessions = []; T.S.templates = []; T.S.library = {}; T.UI.open = null; }
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });

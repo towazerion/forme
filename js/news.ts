@@ -6,8 +6,11 @@ import { ic, showSheet } from './ui.ts';
    Une pastille sur l'avatar tant qu'on ne l'a pas ouvert (seulement si on a déjà utilisé l'app), jamais de fenêtre qui s'impose.
    n : numéro de la dernière livraison de nouveautés ; à augmenter quand on ajoute une ligne en tête de liste.
    a : le bouton qui y mène [data-action, attributs]. */
-export const NEWS_N = 9;
+export const NEWS_N = 10;
 export const NEWS: { ic: string; t: string; d: string; a: [string, Record<string, string>?] }[] = [
+  { ic: 'shield', t: 'Ça fait mal ?', d: 'En séance, touche « Raté » ou « Détails » : choisis l\'endroit, et la suite s\'adapte.', a: ['care-open'] },
+  { ic: 'dumbbell', t: 'Une seule paire d\'haltères', d: 'Indique la tienne : l\'app fait monter les reps, pas la charge.', a: ['gear-open'] },
+  { ic: 'bulb', t: 'Les mots de la salle', d: 'Rep, fourchette, gainage, décharge : une phrase pour chacun.', a: ['learn', { id: 'mots' }] },
   { ic: 'bulb', t: '12 fiches et 24 recettes de plus', d: 'Le poids qui bouge, le ventre, le mal de dos, les compléments. Et des plats végans, express ou à congeler.', a: ['learn-list'] },
   { ic: 'search', t: 'Chercher dans Forme', d: 'La loupe en haut de l\'écran : un réglage, un exercice, une recette, une question.', a: ['find-open'] },
   { ic: 'sun', t: 'Je pars quelques jours', d: 'Ta série se met en pause, et le retour se fait en douceur.', a: ['days-open'] },
@@ -28,7 +31,7 @@ export const NEWS: { ic: string; t: string; d: string; a: [string, Record<string
   { ic: 'history', t: 'Séance oubliée ?', d: 'Ajoute-la après coup, corrige une ancienne, garde une note.', a: ['he-past'] },
   { ic: 'steps', t: 'Sortie libre et GPS', d: 'Marche, course ou vélo : temps, distance, allure. Le trajet n\'est jamais gardé.', a: ['out-open'] },
   { ic: 'clock', t: 'Minuteur', d: 'Tabata, EMOM, AMRAP ou à ta façon', a: ['tm-open'] },
-  { ic: 'bulb', t: 'Comprendre', d: '32 fiches d\'une minute, avec les études.', a: ['learn-list'] },
+  { ic: 'bulb', t: 'Comprendre', d: '33 fiches d\'une minute, avec les études.', a: ['learn-list'] },
 ];
 export const newsNew = () => S.onboarded && S.sessions.length > 0 && (+S.settings.news || 0) < NEWS_N;
 export function openNews() {

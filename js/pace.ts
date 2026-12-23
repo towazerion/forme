@@ -3,6 +3,7 @@
    - « Finir plus vite » : moins de séries d'abord, puis moins d'exercices d'isolation ; jambes, poussée et tirage restent. Les charges ne baissent pas,
      et une série retirée n'est jamais un échec (partItems, session.ts).
    - Séance réduite : le reste de l'app reste utilisable, une barre ramène à la séance (UI.mini = identifiant de la séance réduite). */
+import { careLive, careZones } from './care.ts';
 import { cdAt, cdPos } from './cardio.ts';
 import { $, S, UI, catalogOf, esc, fmtDur, save } from './core.ts';
 import { pl, tr } from './i18n.ts';
@@ -148,15 +149,17 @@ export const quitExtra = () => [
   row('sess-min', tr('Mettre la séance en petit'), tr('Elle continue : note un repas ou regarde tes courbes, puis reviens')),
   ...(S.active?.items && !S.active.free && fastChoices(S.active).length ? [row('pace-open', tr('Finir plus vite'), tr('Moins de séries, les exercices importants restent'))] : [])];
 
+/** v0.10.253 · Séance complète : une zone ménagée entre-temps vaut aussi pour ce qui revient. */
+const fullBack = (a) => { undoFit(a); if (careZones().length) careLive(); };
 export const ACTIONS_PACE: Record<string, (el: any) => any> = {
   'pace-open': () => openPace(),
   'pace-pick': (el) => { UI.pace = +el.dataset.n; buzz(6); paint(); },
   'pace-ok': () => {
     const a = S.active; if (!a?.items) return;
     applyFit(a, fitTo(a, UI.pace)); if (UI.open != null && a.items[UI.open]?.outcome) UI.open = null; UI.lastOpen = null; a.open = undefined;
-    save(); closeSheet(); buzz([20, 40, 20]); render(true); toast(tr('Séance raccourcie'), () => { if (S.active?.id !== a.id) return; undoFit(S.active); save(); render(); });
+    save(); closeSheet(); buzz([20, 40, 20]); render(true); toast(tr('Séance raccourcie'), () => { if (S.active?.id !== a.id) return; fullBack(S.active); save(); render(); });
   },
-  'pace-undo': () => { const a = S.active; if (!a) return; undoFit(a); save(); buzz(8); render(); toast(tr('Séance complète')); },
+  'pace-undo': () => { const a = S.active; if (!a) return; fullBack(a); save(); buzz(8); render(); toast(tr('Séance complète')); },
   'sess-min': () => minimize(),
   'sess-back': () => resume(),
 };

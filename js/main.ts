@@ -899,7 +899,8 @@ export const ACTIONS = {
     // v0.10.251 · rien de coché encore : la première série seulement, ou tout l'exercice (fait sans cocher) ? Avant, les séries restantes étaient comptées comme faites
     if (o === 'fail' && !it.setsDone && it.sets > 1 && !el.dataset.one && !el.dataset.all) return openChoices(tr('Qu\'est-ce qui a raté ?'), [
       { action: 'outcome', data: { o: 'fail', i, one: 1 }, html: `<b>${tr('La 1re série')}</b><span class="small muted">${tr('On la note, et on adapte la suite')}</span>` },
-      { action: 'outcome', data: { o: 'fail', i, all: 1 }, html: `<b>${tr('Tout l\'exercice')}</b><span class="small muted">${tr('Les {n} séries sont faites', { n: it.sets })}</span>` }]);
+      { action: 'outcome', data: { o: 'fail', i, all: 1 }, html: `<b>${tr('Tout l\'exercice')}</b><span class="small muted">${tr('Les {n} séries sont faites', { n: it.sets })}</span>` },
+      { action: 'care-open', html: `<b>${tr('Ça fait mal')}</b><span class="small muted">${tr('Choisis l\'endroit : la suite de la séance s\'adapte')}</span>` }]);
     if (o === 'fail' && (partial || el.dataset.one)) return openStepper({ title: tr(secs ? 'Combien de secondes à la série {n} ?' : 'Combien de reps à la série {n} ?', { n: it.setsDone + 1 }), sub: tr('Objectif : {n} {u}', { n: it.reps, u: unit }), value: Math.max(0, it.reps - 2), min: 0, max: Math.max(0, it.reps - 1), unit,
       onOk: (v) => { if (!again()) return; ACTIONS['set-done']({ dataset: { i: String(i), reps: String(v), q: '1' } }); const x = again(); if (x && !x.outcome && x.setsDone < x.sets) lighterAsk(i, x); } });
     if (o === 'easy' && partial && !el.dataset.all) { const up = heavierFor(it); if (up) return openChoices(tr('Trop facile ?'), [

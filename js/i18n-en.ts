@@ -1758,6 +1758,19 @@ export default {
   'Ton coach de salle, gratuit': 'Your gym coach, free',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  // quoi de neuf (v0.10.253)
+  'Ça fait mal ?': 'Does it hurt?',
+  'En séance, touche « Raté » ou « Détails » : choisis l\'endroit, et la suite s\'adapte.': 'During a workout, tap “Missed” or “Details”: pick the spot, and the rest adapts.',
+  'Une seule paire d\'haltères': 'Just one pair of dumbbells',
+  'Indique la tienne : l\'app fait monter les reps, pas la charge.': 'Tell us yours: the app adds reps, not weight.',
+  'Rep, fourchette, gainage, décharge : une phrase pour chacun.': 'Rep, range, brace, deload: one sentence each.',
+  '33 fiches d\'une minute, avec les études.': '33 one-minute reads, with the studies.',
+  // annuler une zone (v0.10.253)
+  'La séance a déjà continué : rien n\'est annulé': 'The workout has already moved on: nothing was undone',
+  // ça fait mal en séance (v0.10.253)
+  'Ça fait mal ? Ménager une zone': 'Does it hurt? Protect an area',
+  'Ça fait mal': 'It hurts',
+  'Choisis l\'endroit : la suite de la séance s\'adapte': 'Pick the spot: the rest of the workout adapts',
   // les mots de la salle (v0.10.252)
   'Touche « Comment faire ? » (ou « Fiche ») pendant un exercice pour voir le geste, comment te placer et les erreurs à éviter.': 'Tap “How to do it” (or “Info”) during an exercise to see the movement, how to set up and the mistakes to avoid.',
   // pesée après une pause (v0.10.252)
@@ -1771,10 +1784,10 @@ export default {
   'Série : un groupe de reps, suivi d\'une pause. « 3 × 10 » : dix reps, une pause, et ça trois fois.': 'Set: a group of reps, followed by a rest. “3 × 10” means ten reps, a rest, and that three times.',
   'Fourchette : « 8-12 » veut dire entre 8 et 12 reps. Arrivé en haut, tu montes un peu la charge et tu repars du bas.': 'Range: “8-12” means between 8 and 12 reps. Once you reach the top, you add a little weight and start again from the bottom.',
   'Charge : le poids que tu soulèves. « Par haltère » : dans chaque main. « Par côté » : les disques à mettre à chaque bout de la barre.': 'Load: the weight you lift. “Per dumbbell”: in each hand. “Per side”: the plates to put on each end of the bar.',
-  'Raté : tu n\'as pas pu finir les reps prévues. Ça arrive à tout le monde, et ça aide l\'app à trouver la bonne charge.': 'Failed: you couldn\'t finish the planned reps. It happens to everyone, and it helps the app find the right load.',
+  'Raté : tu n\'as pas pu finir les reps prévues. Ça arrive à tout le monde, et ça aide l\'app à trouver la bonne charge.': 'Missed: you couldn\'t finish the planned reps. It happens to everyone, and it helps the app find the right load.',
   'Reps en réserve : celles que tu aurais encore pu faire. En garder deux ou trois, c\'est déjà un bon effort.': 'Reps in reserve: the ones you could still have done. Keeping two or three is already a good effort.',
   'Full body : tout le corps dans la même séance. Push, pull, legs : pousser, tirer, jambes, chacun son jour.': 'Full body: the whole body in one workout. Push, pull, legs: pushing, pulling and legs, each on its own day.',
-  'Smith machine : une barre guidée sur des rails. Poulie : un câble relié à une pile de poids. Cran : le trou où tu places la goupille pour choisir le poids.': 'Smith machine: a bar guided on rails. Cable: a pulley connected to a weight stack. Notch: the hole where you put the pin to pick the weight.',
+  'Smith machine : une barre guidée sur des rails. Poulie : un câble relié à une pile de poids. Cran : le trou où tu places la goupille pour choisir le poids.': 'Smith machine: a bar guided on rails. Cable: a pulley connected to a weight stack. Step: the hole where you put the pin to pick the weight.',
   'Gainer : serrer le ventre comme si on allait te pousser, sans arrêter de respirer. Omoplates serrées : rapproche les deux os plats du haut de ton dos.': 'Brace: tighten your belly as if someone were about to push you, while still breathing. Shoulder blades squeezed: bring the two flat bones of your upper back together.',
   'Quadriceps : l\'avant des cuisses. Ischios : l\'arrière. Fessiers : les fesses. Pectoraux : la poitrine. Triceps : l\'arrière du bras.': 'Quads: the front of your thighs. Hamstrings: the back. Glutes: your buttocks. Pecs: your chest. Triceps: the back of your arm.',
   'Décharge : une semaine plus légère, pour récupérer. Point orange sur un muscle, à l\'accueil : il récupère encore. Rouge : il est fatigué.': 'Deload: a lighter week, to recover. Orange dot on a muscle, on the home screen: it is still recovering. Red: it is tired.',
@@ -1836,7 +1849,6 @@ export default {
   '12 fiches et 24 recettes de plus': '12 new articles and 24 recipes',
   'Le poids qui bouge, le ventre, le mal de dos, les compléments. Et des plats végans, express ou à congeler.': 'Weight swings, belly fat, back pain, supplements. Plus vegan, quick and freezer-friendly meals.',
   '84 recettes selon ton régime, les tiennes, et la liste de courses.': '84 recipes for your diet, your own, and the shopping list.',
-  '32 fiches d\'une minute, avec les études.': '32 one-minute articles, with the studies.',
   // recettes (v0.10.250)
   'Huevos rancheros': 'Huevos rancheros',
   'Dans une petite poêle, fais chauffer les haricots 4 minutes avec la sauce tomate, l\'huile, du cumin et du piment.': 'In a small skillet, heat the beans with the tomato sauce, oil, cumin and chili for 4 minutes.',
