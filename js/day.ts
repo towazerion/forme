@@ -1,4 +1,4 @@
-import { cardioGroups } from './cardio.ts';
+import { cardioGroups, trackOf } from './cardio.ts';
 import { GOALS, profileOf } from './plan.ts';
 import { foodNoted } from './foodlog.ts';
 import { sickOn, recovLeft } from './care.ts';
@@ -68,7 +68,7 @@ export function planSub(P: DayPlan | null) {
 /** Bas de la carte un jour de repos : pourquoi, et de quoi bouger un peu si on en a envie. */
 export function restMoves(P: DayPlan) {
   if (P.why === 'sick') return '';   // la note « Malade » de la carte dit déjà tout (care.ts)
-  return `<div class="rest-note">${ic('moon')}<span>${tr(P.why === 'pause' ? 'Ta série est en pause. Profite, et reprends quand tu veux.' : P.why === 'week' ? 'Toutes tes séances de la semaine sont faites. Le muscle se construit au repos.' : P.why === 'days' ? 'Pas de séance prévue aujourd\'hui. Le muscle se construit au repos.' : nextTemplate()?.cardio ? 'Un jour entre deux courses : tes tendons s\'adaptent moins vite que ton souffle.' : 'Tes muscles récupèrent encore. Tu seras plus fort en attendant.')}</span></div>
+  return `<div class="rest-note">${ic('moon')}<span>${tr(P.why === 'pause' ? 'Ta série est en pause. Profite, et reprends quand tu veux.' : P.why === 'week' ? 'Toutes tes séances de la semaine sont faites. Le muscle se construit au repos.' : P.why === 'days' ? 'Pas de séance prévue aujourd\'hui. Le muscle se construit au repos.' : nextTemplate()?.cardio ? 'Un jour entre deux courses : tes tendons s\'adaptent moins vite que ton souffle.' : 'Tes muscles récupèrent encore. Tu auras plus de force si tu attends un peu.')}</span></div>
     <div class="rest-acts"><button class="chip" data-action="mob-list">${ic('waves')}${tr('Mobilité')}</button><button class="chip" data-action="out-open">${ic('steps')}${tr('Marche')}</button><button class="chip" data-action="days-open">${ic('calendar')}${tr('Mes jours')}</button></div>`;
 }
 /** « Encore 2 séances cette semaine », sauf quand il ne reste plus assez de jours. */
@@ -78,6 +78,21 @@ export function weekLeftTxt(today = dk()) {
   if (left > room || (nx && nx > addDays(weekStart(today), 6))) return tr(log.length <= 1 ? 'Ta 1re semaine complète commence lundi' : 'Nouvelle semaine lundi');
   return tr(pl(left) ? 'Encore {n} séances cette semaine' : 'Encore {n} séance cette semaine', { n: left });
 }
+/** v0.10.248 · Les prochaines séances, datées, si on suit l'app : on joue les jours à venir avec les mêmes règles que l'accueil (dayPlan), puis tout est remis comme avant. */
+export function upcoming(n = 4, today = dk()): { d: string; t: any }[] {
+  const keep = S.sessions, out: { d: string; t: any }[] = [];
+  try {
+    S.sessions = [...keep];
+    for (let i = 0, k = today; i < 16 && out.length < n; i++, k = addDays(k, 1)) {
+      const P = dayPlan(k); if (!P || P.why === 'sick' || P.why === 'pause') break; if (P.k !== 'go' && P.k !== 'late') continue;
+      const t = nextTemplate(); if (!t) break; out.push({ d: k, t });
+      S.sessions.push({ id: `~${i}`, tplId: t.id, name: t.name, date: k, end: +new Date(`${k}T18:00:00`), duration: 3000, results: (t.exercises || []).map((x) => ({ name: x.name, w: x.w, reps: x.reps, sets: x.sets, outcome: 'done' })), ...(t.cardio ? { cardio: { ...t.cardio, act: trackOf(t.cardio.track).act, feel: 'ok' } } : {}) } as any);
+    }
+  } finally { S.sessions = keep; }
+  return out;
+}
+const upHTML = () => { const L = upcoming(); return L.length < 2 ? '' : `<div class="section-label" style="margin:18px 0 6px">${tr('À venir')}</div><div class="up-list">${L.map((x) => { const w = x.d === dk() ? tr('Aujourd\'hui') : x.d === addDays(dk(), 1) ? tr('Demain') : fromKey(x.d).toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric' }); return `<div class="up-row"><span>${esc(w[0].toUpperCase() + w.slice(1))}</span><b>${esc(tr(x.t.name))}</b></div>`; }).join('')}</div>
+    <p class="small muted" style="margin-top:6px">${tr('Si tu suis l\'app. Une séance manquée décale la suite.')}</p>`; };
 /** Choisir ses jours, depuis l'accueil. */
 export function openDays() {
   const days = myDays() || [];
@@ -85,6 +100,7 @@ export function openDays() {
   $('#sheet-body').innerHTML = `<p class="small muted" style="margin:2px 0 12px">${tr('L\'accueil te dira « repos » les autres jours. Une séance manquée se décale, sans reproche.')}</p>
     <div class="chips days" role="group" aria-label="${tr('Jours de séance')}">${[1, 2, 3, 4, 5, 6, 0].map((d) => { const n0 = new Date(2024, 0, 7 + d).toLocaleDateString(LOC(), { weekday: 'long' }), n = n0[0].toUpperCase() + n0.slice(1); return `<button class="chip ${days.includes(d) ? 'on' : ''}" data-action="day-pick" data-d="${d}" aria-pressed="${days.includes(d)}" aria-label="${n}">${n.slice(0, 3)}</button>`; }).join('')}</div>
     ${days.length && days.length !== perWeekOf() ? `<div class="soft-offer" style="margin-top:14px">${ic('info')}<span class="grow">${tr(pl(days.length) ? 'Tu as choisi {n} jours, et ton objectif est de {g} par semaine.' : 'Tu as choisi {n} jour, et ton objectif est de {g} par semaine.', { n: days.length, g: perWeekOf() })}</span><button class="tinted" data-action="days-goal" data-n="${days.length}">${tr('Passer à {n}', { n: days.length })}</button></div>` : ''}
+    ${upHTML()}
     <button class="primary block big" data-action="sheet-close" style="margin-top:16px">${tr('Terminé')}</button>
     ${days.length ? `<button class="plain block" data-action="days-auto">${tr('Laisser l\'app décider')}</button>` : `<p class="small muted center" style="margin-top:12px">${tr('Sans jours choisis, l\'app décide d\'après ta récupération.')}</p>`}
     ${pauseOn() ? `<button class="tinted block" style="margin-top:10px" data-action="days-back">${tr('Je suis de retour')}</button>` : pauseLeft() ? `<button class="plain block with-ic" data-action="days-away">${ic('sun')}${tr('Je pars quelques jours')}</button>` : ''}`;

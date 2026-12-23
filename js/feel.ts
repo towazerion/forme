@@ -60,7 +60,7 @@ export function feelHTML() {
     <div class="section-label" style="margin:16px 0 6px">${t ? tr('Pour ta séance {n}', { n: esc(tr(t.name)) }) : tr('Aujourd\'hui')}</div>
     ${row(best, true)}
     <details class="feel-more"><summary>${tr('Autres choix')}</summary>${order.map((k) => row(k)).join('')}</details>
-    <button class="plain block feel-sick" data-action="feel-sick">${ic('info')}${tr('Malade ou blessé ?')}</button>
+    <button class="plain block feel-sick" data-action="feel-sick">${ic('info')}${tr('Maladie ou blessure ?')}</button>
     <p class="small muted feel-priv">${ic('lock')}${tr('Tes réponses ne sont ni enregistrées ni partagées. La séance faite est marquée « allégée », sans dire pourquoi.')}</p>
   </div>`;
 }
@@ -74,9 +74,9 @@ function sickHTML() {
         <button class="primary block" data-action="care-better">${tr('Je vais mieux')}</button>
         <p class="small muted" style="margin-top:6px">${tr('Après quelques jours, {n} séances allégées pour reprendre en douceur.', { n: RECOV_N })}</p>`
       : `<p>${tr('Dis où ça en est : Forme adapte la carte du jour, met ta série en pause et te fait reprendre en douceur.')}</p>
-        <div class="feel-q"><span class="section-label">${tr('Depuis')}</span><div class="chips feel-chips" role="group" aria-label="${tr('Depuis')}">${['Aujourd\'hui', 'Hier', 'Avant-hier'].map((t, i) => `<button class="chip ${(UI.sickAgo || 0) === i ? 'on' : ''}" data-action="sick-ago" data-n="${i}" aria-pressed="${(UI.sickAgo || 0) === i}">${tr(t)}</button>`).join('')}</div></div>
+        <div class="feel-q"><span class="section-label">${tr('Depuis')}</span><div class="chips feel-chips" role="group" aria-label="${tr('Depuis')}">${['Aujourd\'hui', 'Hier', 'Il y a 2 j'].map((t, i) => `<button class="chip ${(UI.sickAgo || 0) === i ? 'on' : ''}" data-action="sick-ago" data-n="${i}" aria-pressed="${(UI.sickAgo || 0) === i}">${tr(t)}</button>`).join('')}</div></div>
         <button class="block choice" data-action="care-sick" data-k="light"><b>${tr('Juste au-dessus du cou')}</b><span class="small muted">${tr('Nez qui coule, gorge un peu irritée : séance douce ou marche possibles')}</span></button>
-        <button class="block choice" data-action="care-sick" data-k="heavy"><b>${tr('Fièvre, courbatures, toux ou ventre')}</b><span class="small muted">${tr('Repos : pas de séance tant que ça dure')}</span></button>`}
+        <button class="block choice" data-action="care-sick" data-k="heavy"><b>${tr('Fièvre, courbatures, toux ou mal de ventre')}</b><span class="small muted">${tr('Repos : pas de séance tant que ça dure')}</span></button>`}
     </div>
     <div class="feel-card"><b>${ic('shield')}${tr('Douleur ou blessure')}</b>
       ${zs.length ? `<p>${tr('On ménage {z}.', { z: zs.map((z) => tr(ZONES[z.z].de)).join(', ') })}</p>` : `<p>${tr('Touche la zone sur la silhouette : les exercices qui la sollicitent sont remplacés le temps qu\'il faut.')}</p>`}
@@ -95,7 +95,7 @@ export const ACTIONS_FEEL = {
   // v0.10.245 : un jour de cardio, de repos ou après la séance aussi, on peut tomber malade
   'sick-open': (el) => { openFeel(el.dataset.tpl); (ACTIONS_FEEL['feel-sick'] as any)(el); },
   'feel-set': (el) => { UI.feel[el.dataset.k] = +el.dataset.v; buzz(6); refresh(); },
-  'feel-sick': () => { UI.sickAgo = 0; UI.feel.view = 'sick'; $('#sheet-title').textContent = tr('Malade ou blessé'); refresh(); },
+  'feel-sick': () => { UI.sickAgo = 0; UI.feel.view = 'sick'; $('#sheet-title').textContent = tr('Maladie ou blessure'); refresh(); },
   'sick-ago': (el) => { UI.sickAgo = +el.dataset.n; buzz(6); refresh(); },
   'feel-back': () => { UI.feel.view = 'ask'; $('#sheet-title').textContent = tr('Comment tu te sens ?'); refresh(); },
   'feel-pause': () => {

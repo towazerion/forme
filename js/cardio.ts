@@ -52,7 +52,7 @@ export const CARDIO_MODES = {
 export const CARDIO_LV = [
   { name: 'Je reprends à zéro', sub: 'peu ou pas d\'effort depuis longtemps' },
   { name: 'Je bouge un peu', sub: 'marche, vélo ou sport de temps en temps' },
-  { name: 'Je suis endurant', sub: '30 min d\'effort sans souci' },
+  { name: 'J\'ai de l\'endurance', sub: '30 min d\'effort sans souci' },
 ];
 
 /* ---------- Parcours et paliers ----------
@@ -72,7 +72,7 @@ export const TRACKS = {
     stages: [iv(4, 120, 180), iv(5, 120, 180), iv(6, 120, 180), iv(6, 180, 120), iv(7, 180, 120), iv(8, 180, 120), iv(7, 240, 120), iv(8, 240, 120)] },
   run0: { act: 'run', name: 'Course : de zéro à 30 min', type: 'int', warm: 5, cool: 5, I: { on: 1, off: 0, main: 1 },
     L: { warm: 'Marche rapide', on: 'Course lente', off: 'Marche', main: 'Course lente', cool: 'Marche' },
-    cue: 'Cours lentement, assez pour pouvoir parler. Essoufflé ? Ralentis encore, mais continue.',
+    cue: 'Cours lentement, assez pour pouvoir parler. À bout de souffle ? Ralentis encore, mais continue.',
     stages: [iv(8, 60, 90), iv(8, 90, 90), iv(6, 120, 90), iv(5, 180, 90), iv(4, 240, 90), iv(3, 300, 120), iv(3, 360, 90), iv(2, 480, 120), iv(2, 600, 120), iv(2, 720, 90), st(18), st(22), st(26), st(30)] },
   run: { act: 'run', name: 'Course : endurance', type: 'endu', warm: 5, cool: 5, I: { main: 1 },
     L: { warm: 'Marche rapide puis trot', main: 'Course facile', cool: 'Marche' },
@@ -274,7 +274,7 @@ function mamaCd(c, today): { c: any; why: 'preg' | 'post' | 'again' } | null {
 /** Le cardio d'aujourd'hui : palier allégé après une coupure, marche à la place de la course quand il le faut. */
 export function cdPlan(c, today = dk()) { const m = mamaCd(c, today); if (m) return { c: m.c, why: m.why, back: null }; const back = cdBack(c, today); return { c: back ? { ...c, stage: back.stage } : c, why: null, back }; }
 export const cdToday = (c, today = dk()) => cdPlan(c, today).c;
-export const mamaCdTxt = (why) => tr(why === 'preg' ? '3e trimestre : une marche à la place de la course. Tu préfères courir ? Vois d\'abord avec ta sage-femme.' : why === 'post' ? 'Pas de course ni de sauts avant 12 semaines : une marche à la place, le périnée d\'abord.' : 'Retour à la course : on repart du tout début. Fuites, pesanteur ou douleur : arrête et parles-en à ta sage-femme.');
+export const mamaCdTxt = (why) => tr(why === 'preg' ? '3e trimestre : une marche à la place de la course. Tu préfères courir ? Vois d\'abord avec ta sage-femme.' : why === 'post' ? 'Pas de course ni de sauts avant 12 semaines : une marche à la place, le périnée d\'abord.' : 'Retour à la course : on repart du tout début. Fuites, sensation de poids dans le bassin ou douleur : arrête et parles-en à ta sage-femme.');
 export const cdBackTxt = (b) => tr(mamaHold() ? 'Reprise après {t} : on repart au palier {n}. On reste à ce niveau, sans remonter.' : 'Reprise après {t} : on repart au palier {n}. Si ça passe, tu remontes dès la prochaine séance.', { t: b.days >= 14 ? tr('{n} semaines', { n: Math.round(b.days / 7) }) : tr('{n} jours', { n: b.days }), n: b.stage + 1 });
 export function startCardio(t, soft = false) {
   const pl0 = cdPlan(t.cardio), c = pl0.why ? pl0.c : t.cardio, back = pl0.back, swap = pl0.why === 'preg' || pl0.why === 'post' ? pl0.why : '';
@@ -461,7 +461,7 @@ export function cardioView() {
       ${gpsAble(T.act) ? `<label class="switch-row cd-gps-sw"><span><b>${tr('Mesurer la distance')}</b><small>${tr('Avec le GPS, écran allumé. Le trajet n\'est ni gardé ni envoyé.')}</small></span><input type="checkbox" class="switch" data-setting="gps" ${S.settings.gps ? 'checked' : ''}></label>` : ''}
       ${['run', 'rope'].includes(T.act) ? cdRoutine('wrun', 'Avant de courir') : ''}
       <button class="primary block big with-ic" data-action="cd-go">${ic('play')}${tr('Lancer le chrono')}</button>
-      <p class="small muted center cd-help">${tr(S.settings.sound && S.settings.voice !== false ? 'Un bip, une vibration et une voix annoncent chaque changement. L\'écran reste allumé.' : 'Un bip, une vibration annoncent chaque changement. L\'écran reste allumé.')}</p>
+      <p class="small muted center cd-help">${tr(S.settings.sound && S.settings.voice !== false ? 'Un bip, une vibration et une voix annoncent chaque changement. L\'écran reste allumé.' : 'Un bip et une vibration annoncent chaque changement. L\'écran reste allumé.')}</p>
     </div>`;
   }
   if (a.ended) {

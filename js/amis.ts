@@ -418,7 +418,7 @@ export function amisFeedHTML() {
   const src = feedSrc(c), F = feedList(c, me, src), shown = F.list.slice(0, UI.feedAll ? 40 : 8);
   const empty = src === 'clubs' ? tr('Pas encore de séance dans tes clubs.') : tr('Rien pour l\'instant. La prochaine séance de chacun apparaîtra ici.');
   return `${weekRings(c, me)}
-    ${req.length ? `<div class="card social-card">${req.map((f) => `<div class="fr-row req">${avatar(f.id, f.name)}<span class="grow"><b>${esc(f.name)}</b><small>${tr('veut être ton ami')}</small></span>
+    ${req.length ? `<div class="card social-card">${req.map((f) => `<div class="fr-row req">${avatar(f.id, f.name)}<span class="grow"><b>${esc(f.name)}</b><small>${tr('veut t\'ajouter à ses amis')}</small></span>
       <button class="primary mini" data-action="fr-accept" data-id="${f.id}">${tr('Accepter')}</button><button class="plain mini" data-action="fr-refuse" data-id="${f.id}" aria-label="${tr('Refuser la demande de {x}', { x: esc(f.name) })}">${ic('x')}</button></div>`).join('')}</div>` : ''}
     ${feedChips(c)}
     ${src === 'discover' ? pubFeedHTML(c, me) : F.list.length || friendsOnly(c).length || src === 'clubs' ? `${shown.length ? feedByDay(shown, F.c, me, F.opts) : `<div class="card"><p class="small muted center">${empty}</p></div>`}
@@ -466,7 +466,7 @@ export function defisHTML(c, me) {
   const cur = `${duel ? duelHTML(c, me, false) : ''}${active.length ? `<div class="card social-card am-chs">${active.map(challengeRow).join('')}</div>` : ''}`;
   return `${props.length || open.length ? `<div class="section-label">${tr('À rejoindre')}</div><div class="card social-card">${duelPropsHTML(c, me)}${friendChallengeRows(open, c)}</div>` : ''}
     <div class="section-label">${tr('En cours')}</div>
-    ${cur || `<div class="card social-card"><p class="small muted soc-note center">${tr('Aucun défi en cours. Lance-en un ci-dessous, seul ou avec tes amis.')}</p></div>`}
+    ${cur || `<div class="card social-card"><p class="small muted soc-note center">${tr('Aucun défi en cours. Lance-en un ci-dessous, en solo ou avec tes amis.')}</p></div>`}
     <div class="section-label am-lbl"><span>${tr('Lancer un défi')}</span><button class="plain mini with-ic" data-action="ch-new">${ic('plus')}${tr('Sur mesure')}</button></div>
     ${chTemplatesHTML(true)}
     ${medalsHTML()}

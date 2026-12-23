@@ -286,7 +286,7 @@ export function notifs(c = cloudCache(), me = cloudUser()?.id) {
   const out = [], mineEv = new Map<any, any>([...c.feed, ...(c.gfeed || [])].filter((e) => e.user_id === me).map((e) => [e.id, e]));
   const evName = (id) => { const e = mineEv.get(id); return e ? (e.kind === 'rank' ? tr('ton niveau') : e.kind === 'badge' ? tr('ta série') : tr('« {x} »', { x: esc(e.data?.n ? tr(e.data.n) : tr('ta séance')) })) : tr('ta séance'); };
   const b = (x) => `<b>${esc(x)}</b>`;
-  for (const f of c.friends.filter((x) => x.status === 'received')) out.push({ at: f.since || f.at || new Date().toISOString(), ic: 'user', txt: tr('{x} veut être ton ami', { x: b(f.name) }), act: 'am-tab', k: 'feed' });
+  for (const f of c.friends.filter((x) => x.status === 'received')) out.push({ at: f.since || f.at || new Date().toISOString(), ic: 'user', txt: tr('{x} veut t\'ajouter à ses amis', { x: b(f.name) }), act: 'am-tab', k: 'feed' });
   const byEv = new Map<any, any>();
   for (const x of c.cheers.filter((y) => y.to_user === me && y.from_user !== me)) { const a = byEv.get(x.event_id) || []; a.push(x); byEv.set(x.event_id, a); }
   for (const [id, list] of byEv) {

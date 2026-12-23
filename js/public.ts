@@ -44,7 +44,7 @@ export function openPub() {
   const m = myPub();
   $('#sheet-title').textContent = tr('Profil public');
   $('#sheet-body').innerHTML = `<p class="small muted" style="margin:2px 0 12px">${tr('Avec un profil public, tout adulte inscrit sur Forme peut te suivre et voir les séances que tu mets en « Public » : leur nom, leur durée, tes séries et tes records. Jamais tes charges, ton poids, tes repas ni ton cycle.')}</p>
-    <label class="switch-row"><span><b>${tr('Profil public')}</b><small>${tr('Coupé par défaut. Le recouper remet tes séances publiques en « Amis et clubs ».')}</small></span><input type="checkbox" class="switch" id="pub-on" ${m.pub ? 'checked' : ''}></label>
+    <label class="switch-row"><span><b>${tr('Profil public')}</b><small>${tr('Coupé par défaut. Si tu le coupes de nouveau, tes séances publiques repassent en « Amis et clubs ».')}</small></span><input type="checkbox" class="switch" id="pub-on" ${m.pub ? 'checked' : ''}></label>
     <label class="field" style="margin-top:10px"><span>${tr('Nom public (lettres, chiffres, _ et .)')}</span><input id="pub-handle" maxlength="21" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="${tr('ex. lea_fit')}" value="${esc(m.handle)}"></label>
     <label class="switch-row" style="margin-top:8px"><span><b>${tr('Les inconnus peuvent commenter')}</b><small>${tr('Tes amis peuvent toujours commenter.')}</small></span><input type="checkbox" class="switch" id="pub-cm" ${m.cm ? 'checked' : ''}></label>
     <p class="small muted" style="margin:10px 0">${tr('Un commentaire avec un mot interdit est refusé. Tu peux supprimer ceux de tes séances, signaler, bloquer. En activant ton profil public, tu acceptes les {terms}.', { terms: `<a href="conditions.html" target="_blank" rel="noopener">${tr('conditions d\'utilisation')}</a>` })}</p>
@@ -122,7 +122,7 @@ export function pubCache(c, rows) {
   return { ...c, feed: rows, names: { ...anon, ...c.names, ...PUB.extras.names, ...Object.fromEntries(rows.map((r) => [r.user_id, r.name])) },
     cheers: byId([...PUB.extras.cheers, ...c.cheers]), comments: byId([...PUB.extras.comments, ...(c.comments || [])]) };
 }
-export const followBtn = (id, on) => `<button class="${on ? 'plain' : 'pub-follow'} mini" data-action="pub-follow" data-id="${esc(id)}" aria-pressed="${!!on}">${tr(on ? 'Abonné' : 'Suivre')}</button>`;
+export const followBtn = (id, on) => `<button class="${on ? 'plain' : 'pub-follow'} mini" data-action="pub-follow" data-id="${esc(id)}" aria-pressed="${!!on}">${tr(on ? 'Tu suis' : 'Suivre')}</button>`;
 export function pubFeedHTML(c, me) {
   const mode = 'discover';
   loadPub(mode);   // v0.10.165 : rechargé au plus toutes les 2 minutes (et tout de suite après « Suivre ») ; avant, seulement la première fois
@@ -295,7 +295,7 @@ export const ACTIONS_PUBLIC = {
         await cloudRpc(on ? 'unfollow' : 'follow', { p_user: id });
         for (const m of ['follow', 'discover']) if (PUB[m]) PUB[m].at = 0;
         if (PUB.following) { if (on) PUB.following.delete(id); else PUB.following.add(id); }
-        toast(tr(on ? 'Tu ne suis plus ce profil' : 'Abonné : ses séances publiques arrivent dans Abonnements'));
+        toast(tr(on ? 'Tu ne suis plus ce profil' : 'Tu suis ce profil : ses séances publiques arrivent dans Abonnements'));
       } catch (e) { refreshFollowBtn(id); toast(cloudMsg(e)); }
       return;
     }
@@ -308,7 +308,7 @@ export const ACTIONS_PUBLIC = {
     try { await cloudRpc('unfollow', { p_user: el.dataset.id }); if (PUB.follow) PUB.follow.at = 0; openFollows(); } catch (e) { busy(el, false); toast(cloudMsg(e)); }
   },
   'pub-drop': async (el) => {
-    if (!confirm(tr('Retirer {x} de tes abonnés ? Il ou elle pourra te suivre de nouveau, sauf si tu le bloques.', { x: el.dataset.n }))) return;
+    if (!confirm(tr('Retirer {x} de tes abonnés ? Cette personne pourra te suivre de nouveau, sauf si tu la bloques.', { x: el.dataset.n }))) return;
     busy(el);
     try { await cloudRpc('drop_follower', { p_user: el.dataset.id }); openFollows(); } catch (e) { busy(el, false); toast(cloudMsg(e)); }
   },
@@ -319,7 +319,7 @@ export const ACTIONS_PUBLIC = {
     catch (e) { toast(cloudMsg(e)); }
   },
   'pub-block': async (el) => {
-    if (!confirm(tr('Bloquer {x} ? Vous ne vous verrez plus, ni abonnement ni commentaire entre vous.', { x: el.dataset.n }))) return;
+    if (!confirm(tr('Bloquer {x} ? Vous ne vous verrez plus : plus d\'abonnement ni de commentaire entre vous.', { x: el.dataset.n }))) return;
     try {
       await cloudBlock(el.dataset.id);
       for (const m of ['follow', 'discover']) if (PUB[m]) PUB[m].rows = PUB[m].rows.filter((r) => r.user_id !== el.dataset.id);

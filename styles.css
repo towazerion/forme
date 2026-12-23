@@ -4073,3 +4073,16 @@ body:not(.fx-on) .streak-hero.on .flame-b { animation: none; }
 .topbar:not(.has-me) .find-btn.two { right: 72px; }
 @media (max-width: 18em) { .topbar.has-me .find-btn { display: none; } }
 #find-q { margin: 4px 0 2px; }
+
+.up-list { border-radius: 16px; background: var(--fill); padding: 4px 14px; }
+.up-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 9px 0; font-size: 0.9375rem; }
+.up-row + .up-row { border-top: 1px solid var(--hair); }
+.up-row span { color: var(--muted); }
+.up-row b { text-align: right; }
+
+/* v0.10.248 : première fois, le geste en une phrase simple */
+.ex-plain { margin: 0 0 8px; text-align: left; color: var(--muted); font-size: 0.9375rem; line-height: 1.4; }
+.rc-ing b small { font-weight: 500; color: var(--muted); }
+
+/* v0.10.248 · 320 px : ces boutons passaient sur deux lignes, l'icône semblait décalée */
+@media (max-width: 21.9em) { #view button.block.with-ic { font-size: 0.875rem; letter-spacing: -.015em; gap: 6px; } #sheet .feel-chips .chip { font-size: 0.75rem; padding-inline: 4px; } #sheet [data-action="rc-shop"] { font-size: 0.875rem; padding-inline: 8px; } }

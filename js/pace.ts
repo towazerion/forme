@@ -142,7 +142,7 @@ export function miniHero() {
 const row = (action, t, s) => ({ action, html: `<b>${t}</b><span class="small muted">${s}</span>` });
 /** Choix en plus de « Valider » et « Abandonner » dans la feuille de la croix. */
 export const quitExtra = () => [
-  row('sess-min', tr('Réduire la séance'), tr('Elle continue : note un repas ou regarde tes courbes, puis reviens')),
+  row('sess-min', tr('Mettre la séance en petit'), tr('Elle continue : note un repas ou regarde tes courbes, puis reviens')),
   ...(S.active?.items && !S.active.free && fastChoices(S.active).length ? [row('pace-open', tr('Finir plus vite'), tr('Moins de séries, les exercices importants restent'))] : [])];
 
 export const ACTIONS_PACE: Record<string, (el: any) => any> = {

@@ -343,6 +343,8 @@ function demoOf(name) {
   return { d: { ...d, a, b }, key, c, load, top };
 }
 /** SVG de la démo (animée sauf mouvement réduit), ou '' si l'exercice n'en a pas. */
+/** v0.10.248 · Le geste en une phrase simple (la légende de la démo), ou ''. */
+export const moveTxt = (name) => { const l = tr(demoOf(name)?.d.label || ''); return l ? l[0].toUpperCase() + l.slice(1) : ''; };
 export function demoSvg(name, still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) {
   const D = demoOf(name); if (!D) return '';
   return poseSvg(D.d, still, 2.6, tr(D.d.label), D.c ? { name: D.c.name, key: D.key, eq: D.c.equip, g: D.c.g } : null, D.top);

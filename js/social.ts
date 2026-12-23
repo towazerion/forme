@@ -224,7 +224,7 @@ export function checkChallenges() {
   if (won) {
     save();
     celebrate({ color: '#2f6bff', confetti: ['#5b9bff', '#2f5bea', '#ffd60a', '#ffffff'], art: `<div class="cel-flame ch-won">${ic('flag')}</div>`,
-      eyebrow: won.t === 'p' ? tr('Duel gagné') : tr('Défi réussi'), title: esc(chName(won)), sub: won.t === 'p' ? tr('{v} % de ton programme, contre {o} %. Bien joué !', { v: challengeState(won).v, o: challengeState(won).other }) : Object.keys(won.peers || {}).length ? tr('Envoie ton score à tes amis depuis Progrès › Amis.') : tr('Objectif atteint. Tu peux en lancer un autre.') });
+      eyebrow: won.t === 'p' ? tr('Duel gagné') : tr('Défi réussi'), title: esc(chName(won)), sub: won.t === 'p' ? tr('{v} % de ton programme, contre {o} %. Bien joué !', { v: challengeState(won).v, o: challengeState(won).other }) : Object.keys(won.peers || {}).length ? tr('Envoie ton score à tes amis depuis Amis › Défis.') : tr('Objectif atteint. Tu peux en lancer un autre.') });
   }
   return won;
 }
@@ -398,7 +398,7 @@ export function chTemplatesHTML(compact = false) {
   const m = monthSpan(), per = S.settings.perWeek || 3, days = daysBetween(m.s, m.e) + 1, on = !!cloudUser();
   const gS = Math.max(1, Math.round((per * days) / 7)), gC = Math.max(60, Math.round((WHO_MIN * days) / 7 / 30) * 30);
   const tiles = [
-    { action: 'ch-pick', data: { t: 's', g: gS, s: m.s, e: m.e }, ic: 'flag', sh: tr('Séances du mois'), b: chTitleTr('s', gS, m.s, m.e), sub: on ? tr('Seul ou avec tes amis') : tr('Par lien, sans compte') },
+    { action: 'ch-pick', data: { t: 's', g: gS, s: m.s, e: m.e }, ic: 'flag', sh: tr('Séances du mois'), b: chTitleTr('s', gS, m.s, m.e), sub: on ? tr('En solo ou avec tes amis') : tr('Par lien, sans compte') },
     on ? { action: 'duel-new', ic: 'swords', sh: tr('Duel'), b: tr('Duel de la semaine'), sub: tr('1 contre 1, en % de vos programmes') } : { action: 'ch-new', ic: 'up', b: tr('Tonnage du mois'), sub: tr('Le total soulevé') },
     { action: 'ch-pick', data: { t: 'c', g: gC, s: m.s, e: m.e }, ic: 'heart', sh: tr('Cardio du mois'), b: chTitleTr('c', gC, m.s, m.e), sub: tr('Cardio et sports notés') },
     on ? { action: 'ch-pick', data: { t: 's', g: gS * 3, s: m.s, e: m.e, team: 1 }, ic: 'users', sh: tr('En équipe'), b: tr('{x} en équipe', { x: chTitleTr('s', gS * 3, m.s, m.e) }), sub: tr('On additionne vos séances') } : { action: 'ch-new', ic: 'trophy', b: tr('+10 % de force'), sub: tr('En 6 semaines') },
@@ -731,7 +731,7 @@ export const ACTIONS_SOCIAL = {
   'profile-link': () => openShareLink({ title: tr('Envoyer mon résumé'), url: profileLink(), text: tr('Mon résumé Forme : on compare ?'),
     note: tr('Le lien contient un résumé : rang, nombre de séances, régularité, tonnage, records et ta force max sur quelques exercices. Jamais le détail de tes séances, ton poids, tes repas ni tes photos.') }),
   'friend-open': (el) => { const f = social().friends.find((x) => x.pid === el.dataset.id); if (f) openCompare(f); },
-  'friend-keep': () => { const f = UI.friendView; if (!f) return; keepFriend(f); closeSheet(); render(); toast(tr('{x} ajouté à tes amis', { x: f.n })); },
+  'friend-keep': () => { const f = UI.friendView; if (!f) return; keepFriend(f); closeSheet(); render(); toast(tr('{x} fait partie de tes amis', { x: f.n })); },
   'friend-del': (el) => { const o = social(); o.friends = o.friends.filter((f) => f.pid !== el.dataset.id); save(); closeSheet(); render(); toast(tr('Ami retiré')); },
   'link-share': async () => { const L = UI.shareLink; if (!L) return; try { await navigator.share({ text: L.text, url: L.url }); } catch (e) { /* partage annulé */ } },
   'link-copy': () => copyLink(),

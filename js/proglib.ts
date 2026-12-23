@@ -44,7 +44,7 @@ export const PROGS: Prog[] = [
     ['Pull', ['Tractions|4×5-10/150', 'Rowing machine appui pectoral|4×8-12/120', 'Tirage vertical prise neutre|3×8-12/90', 'Face pull|3×12-20/60', 'Curl barre EZ|3×8-12/60', 'Curl marteau|2×10-12/60']],
     ['Legs', ['Squat barre|4×6-10/150', 'Soulevé de terre roumain barre|4×8-10/120', 'Presse à cuisses|3×10-15/120', 'Leg curl|3×10-15/75', 'Mollets debout machine|4×10-15/60', 'Crunch poulie|3×10-15/60']],
   ] },
-  { id: 'glute3', name: 'Fessiers et jambes', sub: '2 séances bas, 1 séance haut', who: 'La priorité au bas du corps, avec une séance du haut pour rester équilibré.', place: 'gym', lv: 'mid', days: 3, s: [
+  { id: 'glute3', name: 'Fessiers et jambes', sub: '2 séances bas, 1 séance haut', who: 'La priorité au bas du corps, avec une séance du haut pour ne rien négliger.', place: 'gym', lv: 'mid', days: 3, s: [
     ['Fessiers lourds', ['Hip thrust barre|4×6-10/150', 'Soulevé de terre roumain haltères|3×8-12/120', 'Fentes bulgares|3×8-12/90', 'Abduction à la poulie|3×12-20/60', 'Mollets debout machine|3×12-15/60']],
     ['Haut du corps', ['Développé incliné haltères|3×8-12/90', 'Tirage vertical|3×8-12/90', 'Rowing assis|3×8-12/90', 'Élévations latérales haltères|3×12-15/60', 'Planche (secondes)|3×30-60/60']],
     ['Jambes et fessiers', ['Presse à cuisses|4×8-12/120', 'Pull-through à la poulie|3×10-15/90', 'Step-up haltères|3×8-12/90', 'Kickback poulie|3×12-15/60', 'Abducteurs machine|3×15-20/60', 'Leg curl assis|3×10-15/75']],
@@ -61,7 +61,7 @@ export const PROGS: Prog[] = [
     ['Soulevé de terre', ['Soulevé de terre|4×3-5/180', 'Fentes bulgares|3×8-12/90', 'Tirage vertical prise neutre|4×8-12/90', 'Extensions lombaires (banc à 45°)|3×10-15/75', 'Curl marteau|3×8-12/60']],
     ['Développé militaire', ['Développé militaire barre|5×3-5/180', 'Tractions|4×5-10/120', 'Dips|3×6-12/90', 'Face pull|3×12-20/60', 'Curl barre droite|3×8-12/60']],
   ] },
-  { id: 'ppl6', name: 'Push / Pull / Legs, 6 jours', sub: 'gros volume, deux tours', who: 'Six séances par semaine : réservé à qui récupère bien et dort assez.', place: 'gym', lv: 'adv', days: 6, s: [
+  { id: 'ppl6', name: 'Push / Pull / Legs, 6 jours', sub: 'gros volume, chaque séance 2 fois', who: 'Six séances par semaine : réservé à qui récupère bien et dort assez.', place: 'gym', lv: 'adv', days: 6, s: [
     ['Push A', ['Développé couché barre|4×5-8/150', 'Développé militaire haltères|3×8-12/120', 'Écarté poulie vis-à-vis|3×10-15/75', 'Élévations latérales poulie|4×12-20/60', 'Extension triceps poulie|4×10-15/60']],
     ['Pull A', ['Rowing barre buste penché|4×6-10/150', 'Tirage vertical|3×8-12/90', 'Rowing poulie basse un bras|3×10-12/75', 'Oiseau machine|3×12-20/60', 'Curl barre EZ|4×8-12/75']],
     ['Legs A', ['Squat barre|4×5-8/180', 'Leg extension|3×10-15/75', 'Leg curl|4×8-12/75', 'Mollets debout machine|4×10-15/60', 'Crunch poulie|3×10-15/60']],

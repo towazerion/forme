@@ -51,11 +51,11 @@ export const HOWTO_ERRORS: Record<string, string[]> = {
   lunge: [
     'Genou avant qui rentre vers l\'intérieur : garde-le dans l\'axe du pied.',
     'Pas trop court : le talon avant décolle et le genou force. Fais un pas plus grand.',
-    'Buste qui plonge vers l\'avant : reste grand, regard droit devant.',
+    'Buste qui plonge vers l\'avant : grandis-toi, regard droit devant.',
   ],
   hpush: [
     'Coudes écartés à angle droit : garde-les à environ 45° du corps, c\'est plus doux pour les épaules.',
-    'Bassin qui décolle du banc, ou hanches qui tombent pendant les pompes : reste gainé.',
+    'Bassin qui décolle du banc, ou hanches qui tombent pendant les pompes : garde le corps gainé.',
     'Rebondir en bas : descends en contrôle, sans rebond.',
   ],
   vpush: [
@@ -100,7 +100,7 @@ export const HOWTO_ERRORS: Record<string, string[]> = {
   ],
   triceps: [
     'Coudes qui s\'écartent ou bougent : seuls les avant-bras travaillent.',
-    'Peser de tout son poids sur la charge : reste droit, abdos serrés.',
+    'Peser de tout son poids sur la charge : garde le buste droit, abdos serrés.',
     'Mouvement trop court : tends complètement les bras à chaque rep.',
   ],
   raise: [
@@ -180,7 +180,7 @@ export const HOWTO_EXTRA: Record<string, string> = {
 
 /** Sécurité selon le matériel (m machine, b barre, d haltères, e élastique, w et g poids du corps). */
 export const HOWTO_SAFETY: Record<string, string> = {
-  b: 'Barre lourde : règle les sécurités du rack ou demande une parade, et mets des colliers sur les disques.',
+  b: 'Barre lourde : règle les sécurités du rack ou demande à quelqu\'un de t\'assurer, et bloque les disques avec des colliers.',
   m: 'Règle la machine avant de commencer : l\'axe de rotation est aligné avec l\'articulation qui travaille. Tu peux noter tes réglages dans la fiche.',
   d: 'Ramène les haltères près du corps avant de te relever ou de les poser ; ne les lâche pas de haut.',
   c: 'Kettlebell : garde le poignet droit et de la place autour de toi. Pose-la au sol, ne la lâche pas.',

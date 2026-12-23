@@ -442,7 +442,7 @@ function cardSheet() {
     <div class="share-acts"></div>
     <div class="share-opts">
       ${CARD.kind === 'session' && !CARD.ref.cardio ? sw('kg', kgOn(), tr('Montrer les charges'), tr('Tonnage et kilos sur l\'image')) : ''}
-      ${sw('link', linkOn(), tr(chal ? 'Lien du défi' : 'Lien d\'invitation'), tr(photoFmt() ? 'Une ligne discrète en bas de l\'image' : chal ? 'Un QR code pour rejoindre le défi en un geste' : inv.url.includes('#f=') ? 'Qui le scanne devient ton ami après son inscription' : 'Un QR code vers Forme'))}
+      ${sw('link', linkOn(), tr(chal ? 'Lien du défi' : 'Lien d\'invitation'), tr(photoFmt() ? 'Une ligne discrète en bas de l\'image' : chal ? 'Un QR code pour rejoindre le défi en un geste' : inv.url.includes('#f=') ? 'Qui le scanne rejoint tes amis après son inscription' : 'Un QR code vers Forme'))}
       <p class="small muted" style="margin:10px 2px 0">${tr('La photo reste sur ton téléphone. Jamais ton poids, tes repas ni ton cycle.')}</p>
     </div>`;
   makeCard();
@@ -487,7 +487,7 @@ export function cardChange(t) {
   makeCard();
 }
 export const ACTIONS_CARDS = {
-  'card-link': () => { const l = linkFor(); if (l) openShareLink({ title: tr('Envoyer le lien'), url: l.url, text: SHARE.text.replace(` ${l.url}`, ''), note: tr(CARD.ref.clubCode ? 'La personne ouvre le lien, crée son compte si besoin, et rejoint le club.' : 'Le lien contient le défi et ton score du moment, rien d\'autre. Ton ami l\'ouvre : le défi s\'ajoute chez lui.') }); },
+  'card-link': () => { const l = linkFor(); if (l) openShareLink({ title: tr('Envoyer le lien'), url: l.url, text: SHARE.text.replace(` ${l.url}`, ''), note: tr(CARD.ref.clubCode ? 'La personne ouvre le lien, crée son compte si besoin, et rejoint le club.' : 'Le lien contient le défi et ton score du moment, rien d\'autre. La personne l\'ouvre : le défi s\'ajoute chez elle.') }); },
   'card-fmt': (el) => { if (CARD.fmt === el.dataset.f) return; CARD.fmt = el.dataset.f; cardSheet(); },
   'card-style': (el) => { CARD.style = el.dataset.f; S.settings.photoStyle = CARD.style; save(); cardSheet(); },
   'card-ratio': (el) => { CARD.ratio = el.dataset.f; S.settings.photoRatio = CARD.ratio; save(); cardSheet(); },

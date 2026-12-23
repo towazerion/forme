@@ -184,7 +184,7 @@ export function clubPageHTML(id, c = cloudCache()) {
     <div class="card cl-feed">${feed.length ? feed.map(ev).join('') : `<p class="small muted center" style="margin:12px 0">${tr('Rien pour l\'instant. La prochaine séance de chacun apparaîtra ici.')}</p>`}</div>
     <div class="section-label">${tr('Membres')}</div>
     <div class="card social-card">
-      ${ms.length < 2 ? `<p class="small muted soc-note">${tr('Tu es seul pour l\'instant : invite ta bande, le club prend vie à partir de deux.')}</p>` : ''}
+      ${ms.length < 2 ? `<p class="small muted soc-note">${tr('Il n\'y a que toi pour l\'instant : invite ta bande, le club prend vie à partir de deux.')}</p>` : ''}
       <div class="soc-share three"><button class="with-ic" data-action="club-invite" data-id="${g.id}">${ic('share')}${tr('Inviter')}</button><button class="with-ic" data-action="club-code" data-id="${g.id}">${ic('copy')}${tr('Code du club')}</button><button class="with-ic" data-action="club-settings" data-id="${g.id}">${ic('settings')}${tr('Réglages')}</button></div>
       <p class="small muted soc-note" style="margin-top:10px">${tr('Jusqu\'à {n} membres. Chacun voit les séances et la régularité des autres, jamais leurs charges, leur poids ni leur cycle. Tu peux quitter le club à tout moment.', { n: CLUB_MAX })}</p>
     </div>`;
@@ -253,7 +253,7 @@ export function openClubInvite(g) {
   const c = cloudCache(), list = clubInviteList(g, c);
   const row = (f) => `<div class="fr-row">${avatar(f.id, f.name)}<span class="grow"><b>${esc(f.name)}</b>${f.st === 'member' ? `<small>${tr('déjà dans le club')}</small>` : ''}</span>
       ${f.st === 'free' ? `<button class="primary mini" data-action="club-inv-send" data-id="${g.id}" data-u="${f.id}">${tr('Inviter')}</button>`
-        : f.st === 'sent' ? `<span class="cl-sent">${ic('check')}${tr('Invité')}</span>` : ''}</div>`;
+        : f.st === 'sent' ? `<span class="cl-sent">${ic('check')}${tr('Envoyé')}</span>` : ''}</div>`;
   $('#sheet-title').textContent = tr('Inviter dans le club');
   $('#sheet-body').innerHTML = `${list.length ? `<div class="section-label" style="margin-top:0">${tr('Tes amis')}</div><div class="card social-card cl-inv-list" style="margin:0">${list.map(row).join('')}</div>
       <p class="small muted soc-note" style="margin:8px 2px 0">${tr('Ils reçoivent l\'invitation dans Forme et rejoignent d\'un geste.')}</p>`
@@ -324,7 +324,7 @@ export const ACTIONS_CLUBS = {
       await cloudRpc('club_invite', { p_guild: g.id, p_other: u });
       const o = cloudState(); o.cache.nudges = [{ id: -Date.now(), from_user: cloudUser()?.id, to_user: u, kind: 'club', data: { g: g.id, n: g.name }, created_at: new Date().toISOString() }, ...(o.cache.nudges || [])]; cloudPut(o);
       buzz(10); toast(tr('Invitation envoyée à {x}', { x: nameOf(u) })); openClubInvite(g);
-    } catch (e) { busy(el, false); toast(e.code === 'too_many' ? tr('Déjà invité cette semaine') : cloudMsg(e)); }
+    } catch (e) { busy(el, false); toast(e.code === 'too_many' ? tr('Invitation déjà envoyée cette semaine') : cloudMsg(e)); }
   },
   'club-inv-yes': async (el) => {
     busy(el);
@@ -405,7 +405,7 @@ export const ACTIONS_CLUBS = {
   },
   'club-leave': async (el) => {
     const g = clubOf(el.dataset.id), ms = clubMembers(g);
-    if (!g || !confirm(ms.length < 2 ? tr('Quitter « {x} » ? Tu es seul : le club sera supprimé.', { x: g.name }) : g.owner === cloudUser()?.id ? tr('Quitter « {x} » ? Le membre le plus ancien deviendra créateur.', { x: g.name }) : tr('Quitter « {x} » ?', { x: g.name }))) return;
+    if (!g || !confirm(ms.length < 2 ? tr('Quitter « {x} » ? Il n\'y a que toi : le club sera supprimé.', { x: g.name }) : g.owner === cloudUser()?.id ? tr('Quitter « {x} » ? Le membre le plus ancien deviendra créateur.', { x: g.name }) : tr('Quitter « {x} » ?', { x: g.name }))) return;
     try {
       await cloudLeaveGuild(g.id);
       // v0.10.118 : je quitte aussi ses défis en cours (sinon mes séances y comptaient encore), et on ne m'y réinscrit pas

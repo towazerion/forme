@@ -73,7 +73,7 @@ export const POST_STAGES = {
   rest: { name: 'Récupération', body: 'Les premières semaines : repos, marche qui s\'allonge peu à peu, respiration et périnée. La muscu attend le feu vert de la consultation postnatale (vers 6 à 8 semaines).' },
   rebuild: { name: 'Reprise en douceur', body: 'Muscu reprise avec des charges plus légères qui remontent séance après séance. Pas encore de course ni de sauts : le périnée se renforce d\'abord.' },
   run: { name: 'Retour aux impacts', body: 'Course et sauts possibles, progressivement, si tu n\'as ni fuites, ni sensation de pesanteur, ni douleur. Sinon, un ou une kiné spécialisée en périnée t\'aidera.' },
-  done: { name: 'Un an après', body: 'Ton corps a fait le chemin. Si tes règles sont revenues, repasse en « Règles naturelles » dans les réglages.' },
+  done: { name: 'Un an après', body: 'Ton corps a fait du chemin. Si tes règles sont revenues, repasse en « Règles naturelles » dans les réglages.' },
 };
 
 /* ---------- Séance ---------- */
@@ -145,7 +145,7 @@ export const MAMA_FLAGS = [
   { c: 'E', re: /^$/, preg: 14, swap: true,
     txt: 'Équilibre : prends un appui ou une version à deux jambes.' },
   { c: 'S', re: /^$/, preg: 0, post: 'rebuild', swap: true,
-    txt: 'Mouvement balistique : prends plutôt un soulevé de terre léger et contrôlé.' },
+    txt: 'Mouvement explosif : prends plutôt un soulevé de terre léger et contrôlé.' },
   // v0.10.218 : quitter une chaise suspendue à la barre, ou se tenir dans un élastique tendu
   { c: 'F', re: /^$/, preg: 0, post: 'rebuild', swap: true,
     txt: 'Risque de chute : prends un tirage ou un rowing, les pieds au sol.' },
@@ -274,13 +274,13 @@ export function mamaFoodTips(k = dk()) {
   const G = pregInfo(k), I = postInfo(k), out = [];
   if (G && G.sa != null) {
     if (G.tri === 1) out.push({ t: tr('Acide folique'), p: tr('Un comprimé de 400 µg par jour, idéalement dès le projet de grossesse et jusqu\'à la fin du 3e mois : il protège contre certaines malformations. Les légumes verts en apportent aussi.') });
-    out.push({ t: tr('Ce qu\'on évite'), p: tr('Alcool : zéro. Lait cru et fromages au lait cru (le comté et les pâtes pressées cuites passent), fromages à croûte fleurie ou persillés, rillettes, pâtés, foie et foie gras (le foie, très riche en vitamine A, s\'évite sous toutes ses formes), poisson cru ou fumé, sushis, coquillages crus, œufs crus, graines germées crues : listériose et salmonelle. Viande bien cuite, légumes lavés deux fois (toxoplasmose). Pas de régime, et pas de complément sans avis médical.') });
+    out.push({ t: tr('Ce qu\'on évite'), p: tr('Alcool : zéro. À éviter : lait cru et fromages au lait cru (le comté et les pâtes pressées cuites passent), fromages à croûte fleurie ou persillés, rillettes, pâtés, foie et foie gras (le foie, très riche en vitamine A, s\'évite sous toutes ses formes), poisson cru ou fumé, sushis, coquillages crus, œufs crus, graines germées crues (risque de listériose et de salmonelle). Viande bien cuite, légumes lavés deux fois (toxoplasmose). Pas de régime, et pas de complément sans avis médical.') });
     out.push({ t: tr('Poisson, iode, fer'), p: tr('Deux portions de poisson par semaine dont un gras (sardine, maquereau, saumon), mais pas d\'espadon, marlin, siki ou requin, et peu de thon (mercure). Sel iodé. Le fer est surveillé par prise de sang ; viande, lentilles et vitamine C aident.'), key: 'o3' });
     out.push({ t: tr('Calories'), p: G.tri === 1 ? tr('Pas besoin de manger plus au 1er trimestre. Nausées : petits repas fréquents, ce qui passe.') : tr('Environ {k} kcal de plus par jour au {t} trimestre : une collation en plus suffit. « Deux fois mieux, pas deux fois plus. » Café : pas plus de 3 tasses par jour.', { k: PREG_KCAL[G.tri], t: tr(G.tri === 2 ? '2e' : '3e') }) });
   } else if (I && I.birth && (I.stage !== 'done' || I.breast)) {
     if (I.breast) out.push({ t: tr('Allaitement'), p: tr('Le lait demande de l\'énergie : environ {k} kcal de plus par jour, déjà comptées dans ton objectif. Bois à ta soif. Le sport ne change ni la quantité ni la qualité du lait.', { k: I.days < 183 ? 330 : 400 }) });
     out.push({ t: tr('Fer et poisson'), p: tr('Après l\'accouchement, le fer remonte avec la viande, les lentilles et la vitamine C. Le poisson gras (sardine, maquereau) apporte des oméga-3, utiles aussi pendant l\'allaitement.'), key: 'fe' });
-    out.push({ t: tr('Perdre du poids ?'), p: I.wk < 8 ? tr('Pas maintenant : la récupération passe d\'abord. On en reparle après 2 mois.') : !I.ok && I.stage !== 'done' ? tr('Après la consultation postnatale : coche « Feu vert pour reprendre » dans Réglages › Cycle menstruel. D\'ici là, tu manges à ton entretien.') : I.breast ? tr('Doucement : jusqu\'à environ 0,5 kg par semaine ne gêne pas l\'allaitement. Forme ne propose pas plus.') : tr('C\'est possible, au rythme habituel de Forme, avec beaucoup de protéines.') });
+    out.push({ t: tr('Perdre du poids ?'), p: I.wk < 8 ? tr('Pas maintenant : la récupération passe d\'abord. On en reparle après 2 mois.') : !I.ok && I.stage !== 'done' ? tr('Après la consultation postnatale : coche « Feu vert pour reprendre » dans Réglages › Cycle menstruel. D\'ici là, tu manges de quoi garder ton poids.') : I.breast ? tr('Doucement : jusqu\'à environ 0,5 kg par semaine ne gêne pas l\'allaitement. Forme ne propose pas plus.') : tr('C\'est possible, au rythme habituel de Forme, avec beaucoup de protéines.') });
   }
   return out;
 }
@@ -409,7 +409,7 @@ export function mamaCard() {
     ${G && G.due && !pregOf().term && getLang() === 'fr' ? `<div class="cy-ask"><b>${tr('Ton terme est compté à 41 ou 40 semaines ?')}</b><small>${tr('En France, la date prévue est fixée à 41 SA. Forme comptait 40 : une semaine d\'écart avec ton dossier.')}</small><div class="cy-ask-btns"><button class="tinted" data-action="mama-term" data-now="1" data-v="287">${tr('41 SA (France)')}</button><button class="plain" data-action="mama-term" data-now="1" data-v="280">${tr('40 SA')}</button></div></div>` : ''}
     ${born ? `<button class="primary block with-ic mama-born" data-action="mama-born">${ic('heart')}${tr('Bébé est né')}</button>` : ''}
     <div class="cy-acts">
-      ${(G && !G.due) || (I && !I.birth) ? `<button class="tinted with-ic" data-action="goto-cycle-settings">${ic('cal')}${tr('Indiquer la date')}</button>` : `<button class="tinted with-ic ${pf ? 'on' : ''}" data-action="mama-pf" aria-label="${tr('Exercices du périnée')}">${ic(pf ? 'check' : 'heart')}${tr('Périnée')}</button>`}
+      ${(G && !G.due) || (I && !I.birth) ? `<button class="tinted with-ic" data-action="goto-cycle-settings">${ic('calendar')}${tr('Indiquer la date')}</button>` : `<button class="tinted with-ic ${pf ? 'on' : ''}" data-action="mama-pf" aria-label="${tr('Exercices du périnée')}">${ic(pf ? 'check' : 'heart')}${tr('Périnée')}</button>`}
       <button class="tinted with-ic" data-action="cycle-checkin" aria-label="${tr('Noter mon ressenti du jour')}">${ic(L ? 'check' : 'plus')}${tr('Ressenti')}</button>
       <button class="icon cy-go" data-action="mama-open" aria-label="${tr('Voir le détail')}">${ic('chevR')}</button>
     </div>
@@ -426,7 +426,7 @@ export const PF_STEPS = [
 export function openPelvic() {
   const P = postInfo();
   $('#sheet-title').textContent = tr('Exercices du périnée');
-  $('#sheet-body').innerHTML = `<p class="small muted" style="margin:2px 0 10px">${tr('Commencés pendant la grossesse, ils réduisent nettement les fuites urinaires de fin de grossesse (risque divisé par 2,5) et des mois qui suivent (revue Cochrane 2020).')}${P ? tr(' Après l\'accouchement, reprends-les dès que tu peux. Fuites, pesanteur ou gêne : parles-en à ta sage-femme ou ton médecin, une rééducation avec une sage-femme ou un ou une kiné peut être prescrite.') : ''}</p>
+  $('#sheet-body').innerHTML = `<p class="small muted" style="margin:2px 0 10px">${tr('Commencés pendant la grossesse, ils réduisent nettement les fuites urinaires de fin de grossesse (risque divisé par 2,5) et des mois qui suivent (revue Cochrane 2020).')}${P ? tr(' Après l\'accouchement, reprends-les dès que tu peux. Fuites, pesanteur ou gêne : parles-en à ta sage-femme ou à ton médecin, qui peut te prescrire une rééducation du périnée.') : ''}</p>
     ${PF_STEPS.map(([t, p], i) => `<div class="cy-ft"><b>${i + 1}. ${esc(tr(t))}</b><p class="small muted">${esc(tr(p))}</p></div>`).join('')}
     <p class="small muted" style="margin-top:8px">${tr('Douleur, ou tu n\'arrives pas à sentir la contraction : parles-en à ta sage-femme.')}</p>
     <button class="primary block big" data-action="mama-pf-done" style="margin-top:14px">${tr(cyc().pf?.[dk()] ? 'Fait aujourd\'hui ✓' : 'C\'est fait pour aujourd\'hui')}</button>`;
@@ -460,8 +460,8 @@ export function openMama() {
 export const MAMA_LEARN = [
   ['Bouger enceinte : recommandé', 'Sans complication, l\'activité physique pendant la grossesse est recommandée : au moins 150 minutes d\'effort modéré par semaine, réparties sur au moins 3 jours. Dans les essais, elle réduit d\'environ 40 % le risque de diabète gestationnel, d\'hypertension et de pré-éclampsie, et aussi la dépression pendant la grossesse et la prise de poids excessive, sans lien avec fausse couche ou prématurité. On peut commencer même sans avoir été sportive avant, en douceur.'],
   ['Et la muscu ?', 'Elle fait partie des recommandations. Garde des charges que tu maîtrises, 2 ou 3 répétitions en réserve, et souffle pendant l\'effort sans bloquer ta respiration. Pas de record à battre : Forme n\'augmente plus les charges. Si tu soulevais lourd avant, continuer à un niveau proche est possible avec l\'accord de ta sage-femme.'],
-  ['Sur le dos', 'Allongée sur le dos, le poids du bébé peut comprimer une grosse veine et faire baisser la tension (tête qui tourne, malaise). L\'OMS conseille de ne plus faire d\'exercices sur le dos après le 1er trimestre : banc incliné, assise ou sur le côté.'],
-  ['À éviter', 'Sports de contact ou avec risque de chute (combat, ski, équitation, sports collectifs), plongée sous-marine, chaleur forte (yoga ou pilates chauds, salle étouffante : bois et aère), effort intense en altitude sans être habituée. Les abdos en flexion (crunch) deviennent peu utiles en grandissant : le gainage adapté les remplace.'],
+  ['Sur le dos', 'Quand tu es allongée sur le dos, le poids du bébé peut comprimer une grosse veine et faire baisser la tension (tête qui tourne, malaise). L\'OMS conseille de ne plus faire d\'exercices sur le dos après le 1er trimestre : banc incliné, assise ou sur le côté.'],
+  ['À éviter', 'Sports de contact ou avec risque de chute (combat, ski, équitation, sports collectifs), plongée sous-marine, chaleur forte (yoga ou pilates chauds, salle étouffante : bois et aère), effort intense en altitude sans être habituée. Les abdos en flexion (crunch) deviennent peu utiles quand le ventre s\'arrondit : le gainage adapté les remplace.'],
   ['Le périnée', 'Les exercices du périnée pendant la grossesse réduisent nettement les fuites urinaires de fin de grossesse et après (revue Cochrane 2020). Quelques minutes par jour suffisent.'],
   ['Manger pour deux ?', 'Non : rien de plus au 1er trimestre, environ 340 kcal de plus au 2e et 450 au 3e. Acide folique jusqu\'à la fin du 3e mois, zéro alcool, pas de régime pendant la grossesse. La prise de poids conseillée dépend de l\'IMC d\'avant : 11,5 à 16 kg pour un IMC entre 18,5 et 25.'],
   ['Après l\'accouchement', 'Marche, respiration et périnée dès que tu te sens prête. Repères : squats, fentes et ponts légers vers 2 à 4 semaines, vélo d\'appartement vers 4 à 6 semaines, puis la consultation postnatale (vers 6 à 8 semaines) fait le point. Après une césarienne, la reprise se décide avec ta sage-femme ou ton médecin. Course et sauts pas avant 12 semaines (idéalement 3 à 6 mois), seulement sans fuites, pesanteur ni douleur, en commençant par 1 à 2 minutes de course facile.'],

@@ -178,7 +178,7 @@ export function peShowcaseHTML(pe, choices = showcaseChoices()) {
     <div class="card p-show pe-show"><div class="p-badges">${slots}</div>
       <p class="small muted pe-show-tip">${tr(chosen.length ? 'Touche un badge de ta vitrine pour le retirer.' : 'Choisis jusqu\'à 3 badges dans la liste : ils s\'affichent sur ton profil, dans cet ordre.')}</p></div>
     ${choices.length ? `<div class="section-label">${tr('Tes badges gagnés')} · ${choices.length}</div><div class="p-badges pe-grid">${grid}</div>${more}`
-      : `<p class="small muted">${tr('Tes badges gagnés apparaîtront ici. Les badges de tonnage restent privés.')}</p>`}`;
+      : `<p class="small muted">${tr('Tes badges gagnés apparaîtront ici. Les badges de poids total soulevé restent privés.')}</p>`}`;
 }
 export function profileEditHTML(pe = UI.pe) {
   const G = GOALS[profileOf().goal] || GOALS.muscle, choices = showcaseChoices();
@@ -190,7 +190,7 @@ export function profileEditHTML(pe = UI.pe) {
     <label class="field"><span>Bio <i class="p-count" id="pe-count">${pe.bio.length}/${BIO_MAX}</i></span><textarea id="pe-bio" maxlength="${BIO_MAX}" rows="3" placeholder="${tr('Ce que tu vises, ton sport, ta salle…')}">${esc(pe.bio)}</textarea></label>
     <label class="switch-row"><span><b>${tr('Montrer mon objectif')}</b><small>${tr('« {g} » et {n} séances par semaine', { g: esc(tr(G.name)), n: +S.settings.perWeek || 0 })}</small></span><input type="checkbox" class="switch" id="pe-goal" ${pe.showGoal ? 'checked' : ''}></label>
     ${peShowcaseHTML(pe, choices)}
-    <p class="p-fine">${tr('Ta photo, ta bio et ta vitrine se voient par tes amis et tes clubs, et par les adultes inscrits si ton profil est public. Jamais ton poids, tes charges, tes repas ni ton cycle.')}</p>
+    <p class="p-fine">${tr('Ta photo, ta bio et ta vitrine sont visibles par tes amis et tes clubs, et par les adultes inscrits si ton profil est public. Jamais ton poids, tes charges, tes repas ni ton cycle.')}</p>
     <button class="primary block" data-action="pe-save">${tr('Enregistrer')}</button>
   </div>`;
 }
@@ -411,7 +411,7 @@ export function previewHTML() {
   const p = myPublicCard();
   return `${heroHTML({ ...p, line: p.since ? tr('membre depuis {x}', { x: monthYear(p.since) }) : '' }, avatar(p.id, p.name, true, 'xl'))}
     ${showcaseHTML(p.showcase, 'Sa vitrine')}
-    <p class="small muted center" style="margin:14px 8px">${ic('eye')} ${tr(p.handle ? 'C\'est ce que voient tes amis et tes clubs, et les adultes qui ouvrent ton profil public. Tes chiffres (séances, semaines, rang) s\'affichent en dessous, comme aujourd\'hui.' : 'C\'est ce que voient tes amis et tes clubs. Tes chiffres (séances, semaines, rang) s\'affichent en dessous, comme aujourd\'hui.')}</p>`;
+    <p class="small muted center" style="margin:14px 8px">${ic('eye')} ${tr(p.handle ? 'C\'est ce que voient tes amis et tes clubs, et les adultes qui ouvrent ton profil public. Tes chiffres (séances, semaines, niveau) s\'affichent en dessous, comme aujourd\'hui.' : 'C\'est ce que voient tes amis et tes clubs. Tes chiffres (séances, semaines, niveau) s\'affichent en dessous, comme aujourd\'hui.')}</p>`;
 }
 export function openPreview() {
   $('#sheet-title').textContent = tr('Aperçu');

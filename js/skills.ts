@@ -130,7 +130,7 @@ export function openSkills() {
     <button class="plain block" data-action="sheet-close" style="margin-top:10px">${tr('Fermer')}</button>`;
   showSheet();
 }
-const WHY = { mama: 'Pas de test d\'effort maximal pendant la grossesse ni la première année après la naissance. Les routines de mobilité et les circuits doux s\'adaptent à toi.', kit: 'Il faut une barre de traction. Si tu en as une, ajoute-la à ton matériel dans Profil.', sick: 'Tu es noté malade : repos d\'abord, le défi t\'attend.', level: 'Ce défi est trop exigeant pour commencer. Essaie d\'abord les pompes, la planche ou l\'assis-debout.', twin: 'Deux défis à la fois au plus, et jamais deux qui travaillent le même geste. Termine ou arrête d\'abord l\'autre.', care: 'Ce défi force sur une zone que tu ménages en ce moment. Reprends-le quand elle ira mieux.' };
+const WHY = { mama: 'Pas de test d\'effort maximal pendant la grossesse ni la première année après la naissance. Les routines de mobilité et les circuits doux s\'adaptent à toi.', kit: 'Il faut une barre de traction. Si tu en as une, ajoute-la à ton matériel dans Profil.', sick: 'Tu as noté une maladie : repos d\'abord, le défi t\'attend.', level: 'Ce défi est trop exigeant pour commencer. Essaie d\'abord les pompes, la planche ou l\'assis-debout.', twin: 'Deux défis à la fois au plus, et jamais deux qui travaillent le même geste. Termine ou arrête d\'abord l\'autre.', care: 'Ce défi force sur une zone que tu ménages en ce moment. Reprends-le quand elle ira mieux.' };
 /** Deux défis en cours au plus, et pas deux fois le même geste. */
 const PAIR = [['pull', 'hang'], ['squat', 'chair']];
 export function twin(K: Skill): string | null {
@@ -141,7 +141,7 @@ export function twin(K: Skill): string | null {
 function safetyHTML(K: Skill, x: string) {
   const own = K.flex ? tr('Garde les genoux un peu souples et remonte lentement. Ostéoporose, fracture d\'une vertèbre, hernie discale ou sciatique : ne fais pas ce défi sans avis médical.')
     : /assis-debout/.test(x) ? tr('Chaise calée contre un mur, un appui à portée de main. Arrête si les jambes tremblent ou si la tête tourne.')
-    : x === 'Tractions négatives' ? tr('Descends en 4 à 5 secondes. Arrête-toi à 6, ou dès que tu ne freines plus la descente.')
+    : x === 'Tractions négatives' ? tr('Descends en 4 à 5 secondes. Arrête-toi à 6 répétitions, ou dès que tu ne freines plus la descente.')
     : /^Suspension/.test(x) ? tr('Échauffe-toi 2 minutes. À la barre, repose les pieds sur un appui avant de lâcher.')
     : timed(x) ? tr('Échauffe-toi 2 minutes. Arrête dès que le dos se creuse.') : '';
   return `${own ? `<div class="hint with-ic" style="margin-top:12px">${ic('info')}<span>${own}</span></div>` : ''}<div class="hint with-ic" style="margin-top:12px">${ic('heart')}<span>${tr('Maladie du cœur, tension élevée ou longue période sans sport : demande d\'abord un avis médical. Douleur dans la poitrine, vertige ou malaise : arrête et appelle le 15 ou le 112.')}</span></div>`;
@@ -189,7 +189,7 @@ function openTest(r: SkillRun) {
   $('#sheet-body').innerHTML = K.flex ? `<p class="small muted center" style="margin:2px 0 12px">${tr('Échauffe-toi 2 minutes. Debout, jambes presque tendues, descends doucement et sans à-coups. Tes mains touchent :')}</p>
       ${FLEX.map((l, i) => `<button class="food-row mob-row" data-action="sk-val" data-id="${r.id}" data-v="${i + 1}"><span class="grow"><b>${tr(l)}</b></span>${ic('chevR', 'chev')}</button>`).join('')}`
     : `<div class="mob-list"><div class="mob-mv">${demoSvg(x, true)}<span class="grow"><b>${esc(short(x))}</b></span></div></div>
-      <p class="small muted" style="margin:10px 0">${tr(x === 'Tractions négatives' ? 'Descends en 4 à 5 secondes. Arrête-toi à 6, ou dès que tu ne freines plus la descente.' : 'Échauffe-toi avec quelques répétitions faciles, souffle une minute, puis fais-en le plus possible sans t\'arrêter. Stop dès que le geste se dégrade.')}</p>
+      <p class="small muted" style="margin:10px 0">${tr(x === 'Tractions négatives' ? 'Descends en 4 à 5 secondes. Arrête-toi à 6 répétitions, ou dès que tu ne freines plus la descente.' : 'Échauffe-toi avec quelques répétitions faciles, souffle une minute, puis fais-en le plus possible sans t\'arrêter. Stop dès que le geste se dégrade.')}</p>
       <div class="se-row tm-row"><span>${tr('J\'en ai fait')}</span><button class="icon" data-action="sk-n" data-d="-1" aria-label="${tr('Moins')}">${ic('minus')}</button><b class="se-val" id="sk-v">${UI.skV}</b><button class="icon" data-action="sk-n" data-d="1" data-m="${top(x)}" aria-label="${tr('Plus')}">${ic('plus')}</button></div>
       <button class="primary block big" data-action="sk-val" data-id="${r.id}" style="margin-top:14px">${tr('Enregistrer')}</button>`;
   $('#sheet-body').innerHTML += `<button class="plain block" data-action="sk-open" data-id="${r.id}">${tr('Annuler')}</button>`;

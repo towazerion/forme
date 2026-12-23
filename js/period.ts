@@ -109,7 +109,7 @@ export function periodNote(a) {
   return `<p class="soft-note period-sn">${ic('activity')}<span>${tr('Bloc {b} : sur les exercices de base, arrête-toi quand il t\'en reste {r} (tu pourrais en faire {r} de plus). Note-le d\'un appui : la suite s\'ajuste.', { b: tr(P.n), r })}</span></p>`;
 }
 /** Repère sous un exercice du cycle. */
-export const periodHint = (it) => (it.pz && !it.setsDone && !it.outcome ? `<div class="tech-line period-line">${ic('activity')}<span>${tr('Cycle : {n} reps, garde-en <b>{r}</b> en réserve', { n: it.reps, r: it.prir })}${it.base ? ` · ${tr('charge habituelle {w}', { w: `${kg(it.base)} ${U()}` })}` : ''}</span></div>` : '');
+export const periodHint = (it) => (it.pz && !it.setsDone && !it.outcome ? `<div class="tech-line period-line">${ic('activity')}<span>${tr('Cycle : {n} reps, gardes-en <b>{r}</b> en réserve', { n: it.reps, r: it.prir })}${it.base ? ` · ${tr('charge habituelle {w}', { w: `${kg(it.base)} ${U()}` })}` : ''}</span></div>` : '');
 
 /* ---------- Feuille du cycle ---------- */
 export function openPeriod() {
@@ -153,7 +153,7 @@ export function periodHTML() {
       ${howHTML()}
       <button class="plain block danger-text" data-action="period-stop" style="margin-top:10px">${tr('Arrêter le cycle')}</button>`;
   }
-  return `<p class="small muted" style="margin:2px 0 12px">${tr('Au lieu de monter un peu à chaque séance, le programme avance par blocs de 3 semaines, chacun suivi d\'une semaine plus légère. Pour les pratiquants confirmés qui stagnent avec la progression habituelle.')}</p>
+  return `<p class="small muted" style="margin:2px 0 12px">${tr('Au lieu de monter un peu à chaque séance, le programme avance par blocs de 3 semaines, chacun suivi d\'une semaine plus légère. Pour les personnes expérimentées qui stagnent avec la progression habituelle.')}</p>
     <button class="block choice" data-action="pz-start" data-n="8"><b>${tr('{n} semaines', { n: 8 })}</b><span class="small muted">${tr('Volume puis Force')}</span>${strip(8)}</button>
     <button class="block choice" data-action="pz-start" data-n="12"><b>${tr('{n} semaines', { n: 12 })}</b><span class="small muted">${tr('Volume, Force puis Pic')}</span>${strip(12)}</button>
     ${howHTML()}`;

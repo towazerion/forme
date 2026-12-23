@@ -428,7 +428,7 @@ VIEWS.food = () => {
     ${dayCopyBtn(day, today, meals)}
     ${waterRow(day)}
     ${activitiesBlock(day)}
-    <div class="quick-rate"><span class="small muted">${tr('Sans tout noter, ta journée')}${!v && status ? ` <span class="nowrap-txt">(${tr('repas : {x}', { x: tr(foodOver(day) ? 'dépassé' : { ok: 'atteint', mid: 'presque', no: 'non atteint' }[status] || '') })})</span>` : ''}${tr(' :')}</span>
+    <div class="quick-rate"><span class="small muted">${tr('Sans tout noter, objectif du jour')}${!v && status ? ` <span class="nowrap-txt">(${tr('repas : {x}', { x: tr(foodOver(day) ? 'dépassé' : { ok: 'atteint', mid: 'presque', no: 'non atteint' }[status] || '') })})</span>` : ''}${tr(' :')}</span>
       <div class="seg mini">${opt('ok', tr('Atteint'), 'check')}${opt('mid', tr('Presque'), 'minus')}${opt('no', tr('Non'), 'x')}</div></div>
     <button class="snack-btn" data-action="rc-open">${ic('food')}<span class="grow">${tr('Recettes et courses')}</span>${ic('chevR', 'chev')}</button>
     ${(GOALS[S.settings.goal] || GOALS.muscle).dir > 0 ? `<button class="snack-btn ${v === 'mid' || v === 'no' || status === 'mid' ? 'need' : ''}" data-action="snacks-open">${ic('bulb')}<span class="grow">${tr(v === 'mid' || v === 'no' || status === 'mid' ? 'Il te manque des calories ? Idées de collations' : status === 'ok' ? 'Idées de collations' : 'Idées de collations pour atteindre tes calories')}</span>${ic('chevR', 'chev')}</button>`
@@ -455,7 +455,7 @@ export function openSlot(slot) {
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:-4px 0 6px">${ms.reduce((a, m) => a + m.kcal, 0)} kcal · ${tr('{n} g de protéines', { n: ms.reduce((a, m) => a + (m.p || 0), 0) })}</p>
     <div class="slot-list">${ms.map((m) => `<button class="meal-row" data-action="meal-edit" data-id="${m.id}" aria-label="${esc(tr(m.name))}, ${m.kcal} kcal : ${tr('modifier ou supprimer')}"><span class="grow"><b>${esc(tr(m.name))}</b>${mealQty(m) ? ` <span class="pill">${mealQty(m)}</span>` : ''}${m.pu ? `<br><span class="small muted">${tr('protéines inconnues')}</span>` : m.p ? `<br><span class="small muted">${tr('{n} g de protéines', { n: m.p })}</span>` : ''}</span>
       <span class="meal-kcal">${m.kcal}<small>kcal</small></span>${ic('chevR', 'chev')}</button>`).join('')}</div>
-    ${slot ? `<button class="tinted block with-ic" style="margin-top:12px" data-action="meal-add" data-s="${slot}">${ic('plus')}${tr('Ajouter au {x}', { x: esc(tr(slot).toLowerCase()) })}</button>` : ''}
+    ${slot ? `<button class="tinted block with-ic" style="margin-top:12px" data-action="meal-add" data-s="${slot}">${ic('plus')}${tr('Ajouter : {x}', { x: esc(tr(slot).toLowerCase()) })}</button>` : ''}
     ${setKeepBtn(slot, ms)}
     <button class="plain block" data-action="sheet-close">${tr('Fermer')}</button>`;
   showSheet();
@@ -488,7 +488,7 @@ export function goalCardHTML(a) {
   return `<div class="card goal-card ${won ? 'won' : ''}">
     <div class="goal-head"><span class="goal-ic">${ic(won ? 'trophy' : 'flag')}</span><div class="grow"><h2>${tr(won ? 'Objectif atteint' : 'Plan terminé')}</h2>
       <p class="small muted">${won ? `${w}${when ? ` · ${when}` : ''}` : tr('Objectif : {x}', { x: w })}</p></div></div>
-    <p class="goal-txt">${tr(won ? 'Bravo ! Pour garder ce résultat, passe en maintien : tes calories remontent au niveau de ta dépense, le programme ne change pas.' : 'Ta date d\'objectif est passée. Passe en maintien pour stabiliser ton poids, ou fixe-toi un nouvel objectif.')}</p>
+    <p class="goal-txt">${tr(won ? 'Bravo ! Pour garder ce résultat, passe en maintien : tes calories reviennent au niveau de ta dépense, le programme ne change pas.' : 'Ta date d\'objectif est passée. Passe en maintien pour stabiliser ton poids, ou fixe-toi un nouvel objectif.')}</p>
     <div class="goal-btns"><button class="primary block" data-action="goal-set" data-g="fit">${tr('Passer en maintien')}</button>
       <button class="plain block" data-action="goto" data-tab="settings">${tr('Nouvel objectif')}</button></div>
   </div>`;

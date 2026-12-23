@@ -305,7 +305,7 @@ export function levelView() {
   <div class="card">
     <h2 style="margin-bottom:12px">${tr('Les niveaux')}</h2>
     <div class="ladder">${LV_NAMES.map((x, i) => `<div class="rung ${i === cur ? 'cur' : i > cur ? 'locked' : ''}">${emblem(i, 46)}<span>${tr(x)}</span></div>`).join('')}</div>
-    <p class="small muted" style="margin-top:10px">${tr('Ton niveau est celui de la majorité de tes familles de mouvements. Il compte tes 3 derniers mois : il monte quand tu deviens plus fort, et redescend si tu ne retrouves pas ta force. Les semaines de pause ne comptent pas dans ces 3 mois. Ton meilleur niveau reste affiché.')}</p>
+    <p class="small muted" style="margin-top:10px">${tr('Ton niveau est celui de la majorité de tes familles de mouvements. Il compte tes 3 derniers mois : il monte quand ta force augmente, et redescend si tu ne la retrouves pas. Les semaines de pause ne comptent pas dans ces 3 mois. Ton meilleur niveau reste affiché.')}</p>
   </div>
   ${old >= 0 ? `<div class="card soft row nowrap">${emblem(old, 40)}<span class="grow"><b>${tr('Ancien rang : {r}', { r: tr(RANK_TIERS[old].name) })}</b><br><span class="small muted">${tr('Le rang d\'avant est devenu un badge : il reste dans tes badges.')}</span></span></div>` : ''}`;
 }

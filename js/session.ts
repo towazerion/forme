@@ -1,7 +1,7 @@
 import { awayAdjust, awayNote, gearNow } from './away.ts';
 import { busySess, fastNote, headSub } from './pace.ts';
 import { isStack, stepsTxt } from './steps.ts';
-import { demoThumb } from './demo.ts';
+import { demoThumb, moveTxt } from './demo.ts';
 import { nf, own, pl, tr } from './i18n.ts';
 import { sumPhotoHTML } from './amis.ts';
 import { cardioGroups, cardioSummaryView, cardioView, isCardio, startCardio } from './cardio.ts';
@@ -38,7 +38,7 @@ function bnFit(v: string, sign = 0) { const n = [...String(v)].reduce((a, c) => 
 /** v0.10.232 · en-tête d'une séance (muscu et cardio) : une seule ligne au lieu du grand titre et du chrono l'un sous l'autre.
     Le bouton « Série terminée » se voit ainsi sans faire défiler, même sur un petit téléphone. */
 export const sessionHead = (sub, name, since = '', t = '') => `<div class="session-head"><div class="grow"><div class="sub">${sub}</div><h1>${esc(tr(name))}</h1></div>
-    <div class="chrono" ${since}>${t}</div><button class="icon sess-min" data-action="sess-min" aria-label="${tr('Réduire la séance')}">${ic('chevR')}</button><button class="icon" data-action="quit" aria-label="${tr('Quitter la séance')}">${ic('x')}</button></div>`;
+    <div class="chrono" ${since}>${t}</div><button class="icon sess-min" data-action="sess-min" aria-label="${tr('Mettre la séance en petit')}">${ic('chevR')}</button><button class="icon" data-action="quit" aria-label="${tr('Quitter la séance')}">${ic('x')}</button></div>`;
 export function sessionView() {
   if (S.active.kind === 'cardio') return cardioView();
   const a = S.active;
@@ -107,7 +107,9 @@ export function sessionView() {
       ${it.orig ? `<div class="sub" style="margin:-10px 0 12px">${tr('remplace {x}', { x: esc(tr(it.orig)) })}</div>` : ''}
       ${memoOf(it.name) ? `<button class="ex-memo" data-action="memo-edit" data-name="${esc(it.name)}">${ic('sliders')}<span class="grow">${esc(memoOf(it.name))}</span></button>` : ''}
       ${(() => { const d = it.outcome ? '' : demoThumb(it.name), n = it.note ? `<div class="note ex-note">${esc(tr(it.name === 'Rowing haltère un bras' && it.note === cueOf(it.name) && !hasBench(gearNow()) ? 'Une main en appui sur une chaise calée contre un mur, dos plat, tire le coude vers la hanche.' : it.note))}</div>` : '';   // v0.10.227 : le mouvement se voit sans ouvrir la fiche (5 allers-retours, puis immobile)
-        return d ? `<div class="ex-cue">${n || '<span></span>'}<button class="ex-thumb" data-action="ex-sheet" data-name="${esc(it.name)}" aria-label="${esc(tr('Voir le mouvement : {x}', { x: tr(it.name) }))}">${d}</button></div>` : n; })()}
+        // v0.10.248 : première fois, le geste en une phrase simple (« Goblet squat » ne dit rien à un débutant)
+        const plain = !it.outcome && !lastResult(it.name) ? moveTxt(it.name) : '', left = `${plain ? `<p class="ex-plain">${esc(plain)}.</p>` : ''}${n}`;
+        return d ? `<div class="ex-cue">${left ? `<div class="grow">${left}</div>` : '<span></span>'}<button class="ex-thumb" data-action="ex-sheet" data-name="${esc(it.name)}" aria-label="${esc(tr('Voir le mouvement : {x}', { x: tr(it.name) }))}">${d}</button></div>` : n; })()}
       ${mamaNote(it.name) ? `<div class="note warn ex-note mama-note">${esc(mamaNote(it.name))}</div>` : ''}
       <div class="target">
         <div><div class="big-num" style="--n:${(String(it.sets).length + String(it.reps).length + 0.75).toFixed(2)};--u:0px">${it.sets}<small>×</small>${it.reps}</div><div class="sub">${tr(/\(secondes/.test(it.name) ? 'séries × secondes' : 'séries × reps')}${it.max > it.min && it.reps <= it.max ? `\u00a0· ${it.min}\u2011${it.max}` : ''}${perSide(it) ? ` · ${tr(perSide(it))}` : ''}</div></div>
@@ -133,7 +135,7 @@ export function sessionView() {
       ${periodHint(it)}
       ${adv && uniOf(it) && !it.setsDone && sideGap(it.name)?.weak ? `<div class="tech-line">${ic('info')}<span>${tr('<b>Un côté à la fois</b> : côté {s} plus faible ({d} rep de moins par série). Commence par lui, et fais le même nombre de l\'autre côté.', { s: tr(sideGap(it.name).weak), d: nf(sideGap(it.name).d) })}</span></div>` : ''}
       ${it.log?.length ? `<div class="set-log">${it.log.map((l, k) => `<button class="set-chip ${l.reps < it.reps ? 'low' : ''} ${bestNow(it)?.k === k ? 'best' : ''}" data-action="set-edit" data-i="${i}" data-k="${k}"><small>S${k + 1}</small>${logTxt(l)}${bestNow(it)?.k === k ? ic('trophy', 'gold') : ''}</button>`).join('')}</div>${bestHTML(it)}` : ''}
-      ${adv && it.log?.length && !it.outcome && it.log[it.log.length - 1].rir == null ? `<div class="rir-quick"><span>${tr('Série {n} : il t\'en restait combien ?', { n: it.log.length })}</span><div class="rq-btns">${[0, 1, 2, 3, 4].map((v) => `<button data-action="rir-quick" data-i="${i}" data-v="${v}" aria-label="${tr(v === 4 ? '4 ou plus en réserve' : '{n} en réserve', { n: v })}">${v === 4 ? '4+' : v}</button>`).join('')}</div></div>` : ''}
+      ${adv && it.log?.length && !it.outcome && it.log[it.log.length - 1].rir == null ? `<div class="rir-quick"><span>${tr('Série {n} : il te restait combien de reps ?', { n: it.log.length })}</span><div class="rq-btns">${[0, 1, 2, 3, 4].map((v) => `<button data-action="rir-quick" data-i="${i}" data-v="${v}" aria-label="${tr(v === 4 ? '4 ou plus en réserve' : '{n} en réserve', { n: v })}">${v === 4 ? '4+' : v}</button>`).join('')}</div></div>` : ''}
       ${primary}
       <div class="outcomes ${it.setsDone < it.sets ? 'n4' : 'n3'}">
         ${it.setsDone < it.sets ? `<button data-action="outcome" data-o="done" data-i="${i}">${ic('check')}<span>${tr('Tout fait')}</span></button>` : ''}
@@ -157,7 +159,7 @@ export function sessionView() {
     ${fastNote(a)}
     ${a.mama || a.reset || pregInfo()?.due ? `<p class="soft-note mama-sn">${ic('heart')}<span>${tr(a.reset ? 'Première séance depuis la naissance : charges à 70 % de celles d\'avant, une série de moins.' : a.mama ? 'Reprise après l\'accouchement : une série de moins.' : 'Grossesse : charges gardées, tu dois pouvoir parler.')} ${tr('Arrête-toi au moindre signe inhabituel.')} <button class="linkish" data-action="mama-signs">${tr('Quand arrêter')}</button></span></p>` : ''}
     ${a.soft ? `<p class="soft-note">${ic('heart')}<span>${a.short ? tr('Séance courte : les {n} exercices principaux, une série de moins.', { n: SHORT_N }) : tr('Version douce : une série de moins, charges gardées.')} ${tr('Écoute-toi, arrête-toi si ça ne va pas.')}</span></p>` : ''}
-    ${a.date < dk() && begun(a) ? `<p class="soft-note">${ic('history')}<span>${tr('Séance commencée {d} : en la validant, elle compte pour ce jour-là.', { d: fmtDate(a.date, { weekday: 'long', day: 'numeric', month: 'long' }) })}</span></p>` : ''}
+    ${a.date < dk() && begun(a) ? `<p class="soft-note">${ic('history')}<span>${tr('Séance commencée {d} : quand tu la valideras, elle comptera pour ce jour-là.', { d: fmtDate(a.date, { weekday: 'long', day: 'numeric', month: 'long' }) })}</span></p>` : ''}
     ${awayNote(a)}${mamaSwapNote(a)}${careNote(a)}
     ${periodNote(a)}
     ${a.recov ? `<p class="soft-note">${ic('heart')}<span>${tr('Retour après la maladie : une série de moins, charges à 90 % (ou 2 reps de moins). La progression reprend quand tu es d\'attaque.')}</span></p>` : ''}
@@ -859,7 +861,7 @@ export function summaryView() {
   const sets = res.reduce((n, r) => n + (r.sets || 0), 0);
   const vol = sessionVolume({ results: res });
   const strong = s.strength || [];
-  const mama = mamaOn(), say = tr(mama ? 'Séance faite. Tu restes active, c\'est l\'essentiel.' : s.records?.length ? 'Nouveau record ! Ça paie.' : strong.length ? 'Plus fort que la dernière fois !' : res.length ? 'Séance validée. Bien joué !' : 'C\'est noté. À la prochaine !');
+  const mama = mamaOn(), say = tr(mama ? 'Séance faite. Tu restes active, c\'est l\'essentiel.' : s.records?.length ? 'Nouveau record ! Ça paie.' : strong.length ? 'Mieux que la dernière fois !' : res.length ? 'Séance validée. Bien joué !' : 'C\'est noté. À la prochaine !');
   const first = !s.shown; s.shown = true;   // confettis et défilement : seulement à l'arrivée
   const cnt = (v) => (first ? `data-from="0"` : '');
   const tile = (val, unit, label, cls = '', i = 0) => `<div class="stat ${cls} ${val >= 1e4 ? 'long' : ''}" style="--d:${i * 90}ms"><b><span ${cnt(val)} ${val >= 1000 ? `data-fmt="sp" data-to="${val}"` : ''}>${val >= 1000 ? nf(val) : val}</span><small>${unit}</small></b><span>${label}</span></div>`;
@@ -886,7 +888,7 @@ export function summaryView() {
     ${s.records?.length && !mama ? `<div class="card record-card shine"><h2 class="with-ic" style="margin-bottom:6px">${ic('trophy', 'gold')}${tr(s.records.length > 1 ? 'Nouveaux records' : 'Nouveau record')}</h2>
       ${s.records.map((r, i) => `<div class="list-item stagger" style="--d:${300 + i * 120}ms"><span class="grow">${esc(tr(r.name))}</span><span class="small muted">${kg(r.prev)} → <b style="color:var(--text)">${kg(r.w)} ${U()}</b></span></div>`).join('')}
     </div>` : ''}
-    ${strong.length && !mama ? `<div class="card strength-card"><h2 class="with-ic" style="margin-bottom:2px">${ic('up', 'up')}${tr('Plus fort qu\'avant')}</h2>
+    ${strong.length && !mama ? `<div class="card strength-card"><h2 class="with-ic" style="margin-bottom:2px">${ic('up', 'up')}${tr('Mieux qu\'avant')}</h2>
       <p class="small muted" style="margin-bottom:4px">${tr('Ta force max estimée (sur 1 rep) a monté :')}</p>
       ${strong.map((x, i) => `<div class="list-item stagger" style="--d:${400 + i * 120}ms"><span class="grow">${esc(tr(x.name))}</span><span class="small"><span class="muted">${kg(x.from)} →</span> <b class="up">${kg(x.to)} ${U()}</b> <span class="pill green">+${kg(round1(x.to - x.from))}</span></span></div>`).join('')}
     </div>` : ''}

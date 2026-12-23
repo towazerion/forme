@@ -191,7 +191,7 @@ export function shareSession(id) {
   if (pic) return loadImg(pic).then((img) => openCard('session', s, tr('Partager ta séance'), { photo: img }));
   return openCard('session', s, tr('Partager ta séance'));
 }
-export const shareProfile = () => openShareImage(tr('Ta carte profil'), profileImage, `forme-profil-${dk()}.png`, tr('Carte profil : rang, séances, records et régularité'), tr('Mon profil Forme 💪'));
+export const shareProfile = () => openShareImage(tr('Ta carte profil'), profileImage, `forme-profil-${dk()}.png`, tr('Carte profil : niveau, séances, records et régularité'), tr('Mon profil Forme 💪'));
 export function shareMonth(day = dk()) {
   const name = fromKey(monthStart(day)).toLocaleDateString(LOC(), { month: 'long', year: 'numeric' });
   return openCard('month', day, tr('Bilan de {x}', { x: name }));

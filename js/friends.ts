@@ -145,10 +145,10 @@ export function onlineHomeLine() {
   const inv = clubInvites(c, me)[0];
   if (inv && Date.parse(inv.created_at) > seen) return `<button class="ch-line soc-line" data-action="club-inv-see">${ic('users')}<span class="grow">${tr('{x} t\'invite dans le club « {c} »', { x: esc(nameOf(inv.from_user, c)), c: esc(inv.data?.n || '') })}</span>${ic('chevR', 'chev')}</button>`;
   if (duo && Date.parse(duo.created_at) > seen) return `<button class="ch-line soc-line" data-action="duo-go" data-id="${duo.id}">${ic('users')}<span class="grow">${tr('{x} te propose « {s} » ensemble', { x: esc(nameOf(duo.from_user, c)), s: esc(duo.data?.n ? tr(duo.data.n) : tr('sa séance')) })}</span>${ic('chevR', 'chev')}</button>`;
-  if (req.length) { txt = req.length === 1 ? tr('{x} veut être ton ami', { x: esc(req[0].name) }) : tr('{n} demandes d\'amis', { n: req.length }); icn = 'user'; }
+  if (req.length) { txt = req.length === 1 ? tr('{x} veut t\'ajouter à ses amis', { x: esc(req[0].name) }) : tr('{n} demandes d\'amis', { n: req.length }); icn = 'user'; }
   else if (nud.length) { txt = tr('{x} t\'attend pour ta prochaine séance', { x: esc(names([...new Set<any>(nud.map((n) => nameOf(n.from_user, c)))])) }); icn = 'bell'; }
   else if (chs.length) { txt = tr('{x} t\'encourage', { x: esc(names([...new Set<any>(chs.map((x) => nameOf(x.from_user, c)))])) }); icn = 'heart'; }
-  else if (trained.length) txt = tr(trained.length > 1 ? '{x} se sont entraînés aujourd\'hui' : '{x} s\'est entraîné aujourd\'hui', { x: esc(names(trained)) });
+  else if (trained.length) txt = tr(trained.length > 1 ? '{x} ont fait leur séance aujourd\'hui' : '{x} a fait sa séance aujourd\'hui', { x: esc(names(trained)) });
   else if (!fr.length && !req.length) return `<button class="ch-line soc-line" data-action="friends-open">${ic('users')}<span class="grow">${tr('Entraîne-toi avec un ami')}</span>${ic('chevR', 'chev')}</button>`;
   else return '';
   return `<button class="ch-line soc-line" data-action="friends-open">${ic(icn)}<span class="grow">${txt}</span>${ic('chevR', 'chev')}</button>`;
@@ -226,7 +226,7 @@ export function openFriend(id) {
   // v0.9.83 : la fiche se lit de haut en bas : qui, quoi faire ensemble, votre série, ses séances ; le reste dans « Plus d'options »
   $('#sheet-body').innerHTML = `${heroHTML({ ...f, line: friendLine(f) }, avatar(f.id, f.name, false, 'xl'))}
     ${friendActsHTML(f)}
-    ${idle == null || idle >= NUDGE_DAYS ? (nudgedToday(c).has(f.id) ? `<button class="plain block" disabled>${tr('Motivé aujourd\'hui')}</button>`
+    ${idle == null || idle >= NUDGE_DAYS ? (nudgedToday(c).has(f.id) ? `<button class="plain block" disabled>${tr('Envoyé aujourd\'hui')}</button>`
       : `<button class="tinted block with-ic fr-nudge-big" data-action="fr-nudge" data-id="${f.id}">${ic('bell')}${tr('Motiver {x}', { x: esc(f.name) })}</button>`) : ''}
     ${friendExtrasHTML(f, c)}
     ${showcaseHTML(f.showcase, 'Sa vitrine')}
@@ -430,7 +430,7 @@ export function syncGate() {
 }
 export async function signInDone() {
   closeSheet();
-  toast(tr('Connecté'));
+  toast(tr('Connexion réussie'));
   let r = null;
   try { r = await syncAfterSignIn(); } catch (e) {
     // v0.9.89 : ce téléphone appartient à un autre compte et la vérification n'a pas pu se faire : on ne garde pas la session
@@ -481,7 +481,7 @@ export function openHealthAsk() {
   UI.healthAsked = true;   // une fois par ouverture de l'app au plus : « Plus tard » ne harcèle pas
   $('#sheet-title').textContent = tr('Sauvegarder ton cycle ?');
   $('#sheet-body').innerHTML = `<p class="small muted" style="margin:4px 0 12px">${cyc().mode === 'preg' || cyc().mode === 'post' ? tr('Ton suivi du cycle, de grossesse et de post-partum peut rejoindre ta sauvegarde en ligne, pour le retrouver si tu changes de téléphone.') : tr('Ton suivi du cycle peut rejoindre ta sauvegarde en ligne, pour le retrouver si tu changes de téléphone.')}</p>
-    <p class="small muted" style="margin:0 0 12px">${tr('Ce sont des données de santé : elles sont gardées sur un serveur en Europe, accessibles à ton seul compte, jamais montrées à tes amis ni utilisées pour autre chose. Tu peux changer d\'avis à tout moment dans Profil › Compte.')}</p>
+    <p class="small muted" style="margin:0 0 12px">${tr('Ce sont des données de santé : elles sont gardées sur un serveur en Europe, accessibles à ton seul compte, jamais montrées à tes amis ni utilisées pour autre chose. Tu peux changer d\'avis à tout moment dans Profil › Réglages › Compte et données.')}</p>
     <button class="primary block" data-action="health-yes">${tr('Oui, les sauvegarder')}</button>
     <button class="tinted block" data-action="health-no" style="margin-top:8px">${tr('Non, les garder sur ce téléphone')}</button>
     <button class="plain block" data-action="sheet-close" style="margin-top:6px">${tr('Plus tard')}</button>
@@ -684,8 +684,8 @@ export const ACTIONS_FRIENDS = {
     busy(el);
     try { await cloudNudge(el.dataset.id); toast(tr('Message envoyé : « Je t\'attends pour ta prochaine séance »')); buzz(20); await onlineSync(true); render();
       // v0.10.179 : depuis la fiche d'un défi (« Relancer »), la fiche reste ouverte et le bouton dit que c'est fait ; seule la fiche de l'ami se refait
-      if (el.closest('#sheet')) { if (el.classList.contains('fr-nudge-big')) openFriend(el.dataset.id); else { busy(el, false); el.disabled = true; el.textContent = tr('Relancé'); } } }
-    catch (e) { toast(e.code === 'too_many' ? tr('Déjà motivé aujourd\'hui') : cloudMsg(e)); busy(el, false); }
+      if (el.closest('#sheet')) { if (el.classList.contains('fr-nudge-big')) openFriend(el.dataset.id); else { busy(el, false); el.disabled = true; el.textContent = tr('C\'est envoyé'); } } }
+    catch (e) { toast(e.code === 'too_many' ? tr('Déjà envoyé aujourd\'hui') : cloudMsg(e)); busy(el, false); }
   },
   'fr-cheer': async (el) => {
     const id = +el.dataset.id, k = el.dataset.k, c = cloudCache(), me = cloudUser()?.id;
@@ -736,7 +736,7 @@ export const ACTIONS_FRIENDS = {
   'out-wipe': (el) => signOutNow(el, true),
   // Supprimer le compte efface aussi ce téléphone : sans compte, Forme ne s'utilise pas.
   'acc-del': async () => {
-    if (!confirm(tr('Supprimer ton compte ? Ta sauvegarde en ligne, tes amis, ton activité et les données de ce téléphone seront effacés définitivement. Exporte-les avant (Données › Sauver) si tu veux les garder.'))) return;
+    if (!confirm(tr('Supprimer ton compte ? Ta sauvegarde en ligne, tes amis, ton activité et les données de ce téléphone seront effacés définitivement. Exporte-les avant (Compte et données › Exporter) si tu veux les garder.'))) return;
     try {
       await cloudDeleteAccount();
       dropSession(); forgetLocal(); clearBase(); setS(defaults()); save(); await PDB.clear().catch(() => {}); setPhotos([]); UI.tab = 'home'; UI.gate = { step: 'new' }; UI.ob = 0;
@@ -761,7 +761,7 @@ export function openSignOut() {
 export async function signOutNow(el, wipe) {
   if (wipe && onlyHere().length && !confirm(tr('Perdre {x} ? Rien de cela n\'est sur ton compte.', { x: onlyHere().join(', ') }))) return;
   busy(el);
-  if (S.onboarded && !(await backupNow())) { busy(el, false); toast(tr('Synchronisation impossible ({x}) : reste connecté pour ne rien perdre', { x: cloudMsg({ code: cloudState().backupErr }) })); return; }
+  if (S.onboarded && !(await backupNow())) { busy(el, false); toast(tr('Synchronisation impossible ({x}) : ne te déconnecte pas, pour ne rien perdre', { x: cloudMsg({ code: cloudState().backupErr }) })); return; }
   if (wipe) {
     await photoSync();   // les photos d'ici sont en ligne avant de les retirer
     // v0.10.233 : une photo refusée ou un envoi coupé : on n'efface rien
@@ -772,7 +772,7 @@ export async function signOutNow(el, wipe) {
     dropSession(); forgetLocal(); setS(defaults()); await PDB.clear().catch(() => {}); setPhotos([]); clearBase(); UI.tab = 'home'; UI.ob = 0;
     save();
   }
-  UI.gate = { step: 'old' }; closeSheet(); render(true); toast(wipe ? tr('Déconnecté, données retirées de ce téléphone') : tr('Déconnecté'));
+  UI.gate = { step: 'old' }; closeSheet(); render(true); toast(wipe ? tr('Déconnexion réussie, données retirées de ce téléphone') : tr('Déconnexion réussie'));
 }
 
 /* Démarrage : session reprise, fil rafraîchi, et de nouveau au retour dans l'app. */

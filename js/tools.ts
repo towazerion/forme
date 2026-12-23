@@ -21,7 +21,7 @@ export function openMaxCalc() {
     <div class="grid2"><label class="field"><span>${tr('Charge')} (${U()})</span><input id="mx-w" type="text" inputmode="decimal" maxlength="6" value="${kg(w)}"></label>
       <label class="field"><span>${tr('Reps')}</span><input id="mx-r" type="text" inputmode="numeric" maxlength="2" value="${r}"></label></div>
     <div id="mx-out">${mxOut(w, r)}</div>
-    <p class="small muted" style="margin:10px 0">${tr('Estimation fiable jusqu\'à une dizaine de reps. Un vrai test à 1 rep se fait avec une parade, jamais en débutant.')}</p>
+    <p class="small muted" style="margin:10px 0">${tr('Estimation fiable jusqu\'à une dizaine de reps. Un vrai test à 1 rep se fait avec quelqu\'un pour t\'assurer, jamais quand on débute.')}</p>
     <button class="plain block" data-action="sheet-close">${tr('Fermer')}</button>`;
   showSheet();
 }

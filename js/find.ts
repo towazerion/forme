@@ -19,10 +19,10 @@ export const SPOTS: Go[] = [
   ['home', 'La même séance, ailleurs', 'Accueil › Autre séance', 'away-open', {}, 'maison hotel voyage vacances materiel travel hotel home'],
   ['plus', 'Séance libre', 'Accueil › Autre séance', 'other-session', {}, 'vide improviser freestyle empty'],
   ['history', 'Ajouter une séance passée', 'Progrès › Historique', 'he-past', {}, 'oubliee oublie rattraper past forgotten log'],
-  ['calendar', 'Mes jours de séance', 'Accueil › Autre séance', 'days-open', {}, 'planning repos semaine lundi schedule days rest'],
+  ['calendar', 'Mes jours de séance', 'Accueil › Autre séance', 'days-open', {}, 'a venir prochaines seances semaine upcoming next planning repos semaine lundi schedule days rest'],
   ['sun', 'Je pars quelques jours', 'Mes jours de séance', 'days-open', {}, 'vacances pause serie absence holiday vacation away streak'],
-  ['heart', 'Malade ou blessé', 'Accueil', 'sick-open', {}, 'fievre rhume douleur blessure genou epaule dos menager sick injury pain'],
-  ['shield', 'Ménager une zone', 'Malade ou blessé', 'care-open', {}, 'douleur genou epaule dos coude poignet injury knee shoulder back'],
+  ['heart', 'Maladie ou blessure', 'Accueil', 'sick-open', {}, 'fievre rhume douleur blessure genou epaule dos menager sick injury pain'],
+  ['shield', 'Ménager une zone', 'Maladie ou blessure', 'care-open', {}, 'douleur genou epaule dos coude poignet injury knee shoulder back'],
   ['sliders', 'Mes disques, ma barre et mes haltères', 'Profil › Réglages › Général', 'gear-open', {}, 'plaques poids materiel plates bar dumbbells equipment gear'],
   ['settings', 'Langue, thème et unités', 'Profil › Réglages › Général', 'find-set', { k: 'general' }, 'anglais english francais sombre clair kg lb livres miles km language theme dark units mode avance advanced son voix vibration batterie fond anime'],
   ['bell', 'Rappels', 'Profil › Réglages', 'find-set', { k: 'remind' }, 'notification agenda alarme heure reminder calendar'],
@@ -73,7 +73,7 @@ export function findAll(q: string): { l: string; hits: Hit[] }[] {
   return out.filter((x) => x.hits.length);
 }
 const row = (h: Hit) => `<button class="food-row mob-row" data-action="${h.a}" ${Object.entries(h.d).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')}><span class="learn-ic">${ic(h.ic)}</span><span class="grow"><b>${esc(h.t.replace(/ \((?:secondes|seconds)[^)]*\)/, ''))}</b><br><span class="small muted">${esc(h.s)}</span></span>${ic('chevR', 'chev')}</button>`;
-const TRY = ['Mes jours de séance', 'Mes disques, ma barre et mes haltères', 'Langue, thème et unités', 'Sauvegarde, export et import', 'Malade ou blessé', 'Tous les exercices'];
+const TRY = ['Mes jours de séance', 'Mes disques, ma barre et mes haltères', 'Langue, thème et unités', 'Sauvegarde, export et import', 'Maladie ou blessure', 'Tous les exercices'];
 export function findHTML(q = UI.findQ || '') {
   if (!words(q).length) return `<div class="section-label" style="margin:16px 0 6px">${tr('Souvent cherché')}</div>${TRY.map((t) => SPOTS.find((p) => p[1] === t)!).map(([i, t, s, a, d]) => row({ ic: i, t: tr(t), s: tr(s), a, d, n: 1 })).join('')}`;
   const G = findAll(q);

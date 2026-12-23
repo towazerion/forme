@@ -78,7 +78,7 @@ export function openGoal(id = '', name = '') {
     <div class="grid2"><label class="field"><span>${tr(bw ? 'Lest' : 'Charge')} (${U()})</span><input id="lg-w" type="text" inputmode="decimal" maxlength="6" value="${s.w ? kg(U() === 'lb' ? round1(fromKg(s.w)) : s.w) : bw ? '0' : ''}"></label>
       <label class="field"><span>${T ? tr('Secondes') : tr('Reps')}</span><input id="lg-r" type="text" inputmode="numeric" maxlength="3" value="${s.r}"></label></div>
     ${st ? `<div class="bar" style="margin-top:14px"><i style="width:${st.pct}%"></i></div><p class="small muted center" style="margin:8px 0 0">${st.pct} %${st.eta ? ` · ${tr('à ce rythme : {d}', { d: fmtDate(st.eta, { month: 'long', year: 'numeric' }) })}` : ''}</p>` : ''}
-    <p class="small muted" style="margin:12px 0">${tr(mamaHold() ? 'Pendant la grossesse et la reprise, garde tes charges : fixe plutôt cet objectif pour plus tard.' : 'Atteint quand tu notes une vraie série à cette charge, avec au moins ces reps. Ton programme ne change pas.')}</p>
+    <p class="small muted" style="margin:12px 0">${tr(mamaHold() ? 'Pendant la grossesse et la reprise, on n\'augmente pas les charges : garde cet objectif pour plus tard.' : 'Atteint quand tu notes une vraie série à cette charge, avec au moins ces reps. Ton programme ne change pas.')}</p>
     <button class="primary block big" data-action="lg-save">${tr('Enregistrer')}</button>`}
     ${g ? `<button class="plain block danger-text" data-action="lg-del" data-id="${esc(g.id)}">${tr('Supprimer cet objectif')}</button>` : ''}
     <button class="plain block" data-action="sheet-close">${tr('Fermer')}</button>`;
@@ -89,7 +89,7 @@ export function saveGoal(w: number | null, r: number | null) {
   const T = timed(e.x), W = Math.min(1000, Math.max(0, toKg(w || 0))), R = Math.round(r || 0), bw = !!catalogOf(e.x)?.bw;
   if (!(R >= 1) || R > (T ? 600 : 100) || (!bw && !(W > 0))) { toast(tr('Indique une charge et des reps')); return null; }
   const list = goalsOn(), old = list.find((g) => g.id === e.id);
-  if (!old && list.filter((g) => !g.done).length >= MAX_GOALS) { toast(tr('{n} objectifs à la fois, pas plus : termine ou supprime-en un', { n: MAX_GOALS })); return null; }
+  if (!old && list.filter((g) => !g.done).length >= MAX_GOALS) { toast(tr('{n} objectifs à la fois, pas plus : termines-en ou supprimes-en un', { n: MAX_GOALS })); return null; }
   const base = { x: e.x, w: round2(W), r: R };
   const g: LiftGoal = old ? { ...old, ...base, ...(old.w > 0 !== base.w > 0 ? { s0: round2(liftNow(base)) } : {}) } : { id: uid(), ...base, at: dk(), s0: round2(liftNow(base)) };
   if (!old && setsKg(e.x).some((s) => s.r >= R && s.w >= W * 0.995 && s.date >= addDays(dk(), -90))) { toast(tr('Déjà fait ces 3 derniers mois : vise un peu plus haut')); return null; }

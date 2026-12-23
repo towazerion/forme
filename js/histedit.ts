@@ -61,7 +61,7 @@ export function edSheet() {
         <button class="icon" data-action="he-sdel" data-j="${j}" data-k="${k}" aria-label="${tr('Retirer la série {n}', { n: k + 1 })}">${ic('minus')}</button></div>`).join('')}
       ${x.sets.length < MAX_SETS ? `<button class="plain he-add with-ic" data-action="he-sadd" data-j="${j}">${ic('plus')}${tr('Série')}</button>` : ''}</div>`).join('')}
     ${e.items.length < MAX_X ? `<button class="tinted block with-ic" data-action="he-xadd" style="margin-top:12px">${ic('plus')}${tr('Ajouter un exercice')}</button>` : ''}
-    <p class="small muted" style="margin:14px 0 10px">${tr('La prochaine charge suit ta correction quand elle vient de cette séance. L\'app te le dira.')}</p>
+    <p class="small muted" style="margin:14px 0 10px">${tr('Si ta prochaine charge vient de cette séance, elle suit ta correction. L\'app te le dira.')}</p>
     <button class="primary block big" data-action="he-save">${tr('Enregistrer')}</button>
     <button class="plain block" data-action="he-cancel">${tr('Annuler')}</button>`;
   showSheet();

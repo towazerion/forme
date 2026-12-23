@@ -98,7 +98,7 @@ export function openMuscle(g) {
       <button class="icon" data-action="mv-set" data-id="${x.id}" data-d="-1" ${x.sets <= 1 ? 'disabled' : ''} aria-label="${tr('Une série de moins')}">${ic('minus')}</button>
       <button class="icon ${adv === 'add' ? 'tinted' : ''}" data-action="mv-set" data-id="${x.id}" data-d="1" ${x.sets >= 8 ? 'disabled' : ''} aria-label="${tr('Une série de plus')}">${ic('plus')}</button></div>`).join('')
       : `<p class="small muted">${tr('Aucun exercice pour ce muscle dans ta rotation : ajoutes-en un dans Profil › Mon programme.')}</p>`}
-    ${exs.length ? `<p class="small muted" style="margin-top:8px">${tr(adv === 'add' ? 'Ajoute une série à un exercice : le prévu se met à jour.' : adv === 'cut' ? 'Trop de séries récupèrent mal : retires-en une ou deux.' : 'Le programme est dans la fourchette.')}</p>` : ''}
+    ${exs.length ? `<p class="small muted" style="margin-top:8px">${tr(adv === 'add' ? 'Ajoute une série à un exercice : le prévu se met à jour.' : adv === 'cut' ? 'Avec trop de séries, tu récupères mal : retires-en une ou deux.' : 'Le programme est dans la fourchette.')}</p>` : ''}
     <button class="plain block" data-action="sheet-close" style="margin-top:8px">${tr('Fermer')}</button>`;
   showSheet();
 }
@@ -260,7 +260,7 @@ export function monthCard(seg = '') {
    Calculés à partir de l'historique (rien à stocker) ; ceux gagnés pendant une séance sont fêtés à la fin. */
 export const BADGES = [
   { id: 's1', ic: 'zap', name: 'Premier pas', desc: 'Termine ta première séance', v: () => S.sessions.length, goal: 1 },
-  { id: 's10', ic: 'dumbbell', name: 'Habitué', desc: '10 séances', v: () => S.sessions.length, goal: 10 },
+  { id: 's10', ic: 'dumbbell', name: 'Habitude prise', desc: '10 séances', v: () => S.sessions.length, goal: 10 },
   { id: 's25', ic: 'dumbbell', name: 'Pilier de la salle', desc: '25 séances', v: () => S.sessions.length, goal: 25 },
   { id: 's50', ic: 'dumbbell', name: 'Machine', desc: '50 séances', v: () => S.sessions.length, goal: 50 },
   { id: 's100', ic: 'trophy', name: 'Centurion', desc: '100 séances', v: () => S.sessions.length, goal: 100 },
@@ -268,7 +268,7 @@ export const BADGES = [
   { id: 't100', ic: 'up', name: '100 tonnes', desc: '100 t soulevées au total', v: () => S.sessions.reduce((t, s) => t + sessionVolume(s), 0) / 1000, goal: 100 },
   { id: 't500', ic: 'up', name: 'Demi-millier', desc: '500 t soulevées au total', v: () => S.sessions.reduce((t, s) => t + sessionVolume(s), 0) / 1000, goal: 500 },
   { id: 'r1', ic: 'trophy', name: 'Premier record', desc: 'Bats un record', v: () => S.sessions.reduce((t, s) => t + sessionRecords(s), 0), goal: 1 },
-  { id: 'r25', ic: 'trophy', name: 'Chasseur', desc: '25 records battus', v: () => S.sessions.reduce((t, s) => t + sessionRecords(s), 0), goal: 25 },
+  { id: 'r25', ic: 'trophy', name: 'Chasse aux records', desc: '25 records battus', v: () => S.sessions.reduce((t, s) => t + sessionRecords(s), 0), goal: 25 },
   { id: 'w4', ic: 'flame', name: 'Un mois carré', desc: '4 semaines d\'affilée à ton objectif', v: () => streak().best, goal: 4 },   // v0.9.58 : un badge gagné le reste
   { id: 'w12', ic: 'flame', name: 'Trimestre de fer', desc: '12 semaines d\'affilée à ton objectif', v: () => streak().best, goal: 12 },
   { id: 'big', ic: 'zap', name: 'Grosse séance', desc: '5 t soulevées en une séance', v: () => Math.max(0, ...S.sessions.map(sessionVolume)) / 1000, goal: 5 },
@@ -280,7 +280,7 @@ export const BADGES = [
   { id: 'mob10', ic: 'waves', name: 'Souple', desc: '10 routines de mobilité', v: () => Object.values<any>(S.mob || {}).reduce((t, l) => t + (Array.isArray(l) ? l.length : 0), 0), goal: 10 },
   { id: 'goal1', ic: 'target', name: 'Parole tenue', desc: 'Atteins un objectif de charge', v: () => (Array.isArray(S.goals) ? S.goals : []).filter((g) => g?.done).length, goal: 1 },
   { id: 'early', ic: 'sun', name: 'Lève-tôt', desc: 'Une séance finie avant 9 h', v: () => (S.sessions.some((s) => { const h = s.end ? new Date(s.end).getHours() : 12; return h >= 4 && h < 9; }) ? 1 : 0), goal: 1 },
-  { id: 'inv3', ic: 'users', name: 'Recruteur', desc: '3 personnes inscrites avec ton lien d\'invitation', v: () => +(cloudCache()?.invited || 0), goal: 3 },
+  { id: 'inv3', ic: 'users', name: 'Bouche-à-oreille', desc: '3 personnes inscrites avec ton lien d\'invitation', v: () => +(cloudCache()?.invited || 0), goal: 3 },
   { id: 'duel1', ic: 'swords', name: 'Duelliste', desc: 'Gagne un duel de la semaine', v: () => social().challenges.filter((c) => c.t === 'p' && c.done).length, goal: 1 },
   { id: 'night', ic: 'moon', name: 'Oiseau de nuit', desc: 'Une séance finie après 21 h', v: () => (S.sessions.some((s) => { const h = s.end ? new Date(s.end).getHours() : 12; return h >= 21 || h < 4; }) ? 1 : 0), goal: 1 },
 ];

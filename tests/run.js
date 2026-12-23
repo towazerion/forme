@@ -2768,9 +2768,9 @@ atest('accueil : une seule ligne, la demande d\'ami d\'abord, puis la relance, l
   signedIn({ cache, seenAt: '2000-01-01T00:00:00Z' });
   expect(T.onlineHomeLine().includes('Tom t\'attend'), true);
   signedIn({ cache: { ...cache, friends: [...cache.friends, { id: 'u4', name: 'Max', status: 'received' }] } });
-  expect(T.onlineHomeLine().includes('Max veut être ton ami'), true);
+  expect(T.onlineHomeLine().includes('Max veut t\'ajouter à ses amis'), true);
   signedIn({ cache, seenAt: new Date(Date.now() + 1000).toISOString() });
-  expect(T.onlineHomeLine().includes('Léa s\'est entraîné aujourd\'hui'), true, 'déjà vu : on montre les séances du jour');
+  expect(T.onlineHomeLine().includes('Léa a fait sa séance aujourd\'hui'), true, 'déjà vu : on montre les séances du jour');
 });
 atest('lien d\'invitation : sans compte, le code attend la connexion', async () => {
   cloudConf(); store.delete(T.CLOUD_STORE);
@@ -2892,7 +2892,7 @@ atest('fil public (v0.9.50) : fiche d\'un profil, abonnés, signaler, modératio
   // suivre un ami : seulement s'il a un profil public
   T.PUB.following = new Set(['u2']); T.PUB.followingAt = Date.now();
   const fr = T.friendFollowHTML({ id: 'u2', name: 'Tom', handle: 'tom_lifts' }), fr2 = T.friendFollowHTML({ id: 'u3', name: 'Inès', handle: '' });
-  expect([fr.includes('@tom_lifts'), fr.includes('Abonné'), fr2.includes('pas de profil public'), fr2.includes('pub-follow')], [true, true, true, false], 'fiche d\'un ami : suivre s\'il est public');
+  expect([fr.includes('@tom_lifts'), fr.includes('Tu suis'), fr2.includes('pas de profil public'), fr2.includes('pub-follow')], [true, true, true, false], 'fiche d\'un ami : suivre s\'il est public');
   expect(T.cloudFriendList('me', [{ a: 'me', b: 'u2', status: 'accepted' }], [{ id: 'u2', name: 'Tom', pub: true, handle: 'tom_lifts' }], []).map((f) => f.handle), ['tom_lifts'], 'nom public d\'un ami lu avec son profil');
   T.PUB.following = null;
   T.PUB_PHOTOS.clear(); T.S.settings.profile = prof; T.MOD.admin = null;
@@ -4102,7 +4102,7 @@ test('Base d\'aliments en anglais : traduite et cherchable par le nom anglais (v
     const fr = T.BASE.filter(([n]) => !(n in T.DICT_EN) && !/^(Croissant|Kebab)$/.test(n)).map((x) => x[0]);
     expect(fr, []);
     const html = T.mealListHTML('ground beef');
-    expect([/Ground beef 5% fat, cooked/.test(html), /data-name="Steak haché 5 % cuit"/.test(html)], [true, true]);   // affiché en anglais, enregistré en français
+    expect([/Ground beef 95% lean, cooked/.test(html), /data-name="Steak haché 5 % cuit"/.test(html)], [true, true]);   // affiché en anglais, enregistré en français
   } finally { T.setLang('fr'); }
 });
 test('Table Ciqual cherchable en anglais par un lexique (v0.10.66)', () => {
@@ -5452,7 +5452,7 @@ test('grand texte (v0.10.178) : « Solutions » passe sous le message de stagnat
 test('« Relancer » depuis la fiche d\'un défi (v0.10.179) : la fiche reste, le bouton passe à « Relancé » ; seule la fiche de l\'ami est refaite', () => {
   const src = fs.readFileSync(path.join(root, 'js/friends.ts'), 'utf8');
   const i = src.indexOf("'fr-nudge': async"), body = src.slice(i, src.indexOf("'fr-cheer'", i));
-  if (!/el\.classList\.contains\('fr-nudge-big'\)\) openFriend\(el\.dataset\.id\); else \{ busy\(el, false\); el\.disabled = true; el\.textContent = tr\('Relancé'\);/.test(body)) throw new Error('la fiche du défi serait remplacée');
+  if (!/el\.classList\.contains\('fr-nudge-big'\)\) openFriend\(el\.dataset\.id\); else \{ busy\(el, false\); el\.disabled = true; el\.textContent = tr\('C\\'est envoyé'\);/.test(body)) throw new Error('la fiche du défi serait remplacée');
 });
 
 test('cycle lancé pour lundi prochain (v0.10.180) : la feuille le montre et propose de l\'arrêter, sans reproposer d\'en lancer un', () => {
@@ -7233,6 +7233,24 @@ test('chercher dans Forme (v0.10.247) : chaque entrée mène quelque part, les m
   expect(first('developpe couche', 'Exercices')[0].startsWith('Développé couché'), true); expect(first('squat barre', 'Exercices').includes('Squat barre'), true); expect(T.findAll('zzzz').length, 0); expect(T.findAll('a').length, 0);
   expect(/find-q|Souvent/.test(T.findHTML('')), true); expect(/<script/.test(T.findHTML('<script>')), false);
   try { T.setLang('en'); expect(first('bench', 'Exercices').length > 2, true); expect(first('vacation', 'In the app').length || first('vacation', 'Dans l\'app').length, 1); expect(first('squat', 'Exercices').length > 3, true); } finally { T.setLang('fr'); }
+});
+
+test('prochaines séances datées (v0.10.248) : mêmes règles que l\'accueil, rien ne change dans les données', () => {
+  T.S.active = null; T.S.activities = {}; T.S.care = {}; T.S.cycle = { on: false }; T.S.settings.pauses = []; T.S.settings.profile = prof({ equip: 'gym' }); T.S.settings.perWeek = 3; T.S.outing = null;
+  const X = (name) => ({ name, w: 40, sets: 3, reps: 10, min: 8, max: 12, inc: 2.5 }); T.S.templates = ['A', 'B', 'C'].map((n, i) => ({ id: n, name: n, rotation: true, exercises: [X(['Développé couché barre', 'Squat barre', 'Rowing barre'][i])] }));
+  T.S.sessions = [{ id: 's', tplId: 'A', name: 'A', date: day(2), end: +new Date(`${day(2)}T18:00:00`), duration: 3000, results: [{ name: 'Développé couché barre', w: 40, reps: 10, sets: 3, outcome: 'done' }] }];
+  const dows = [1, 3, 5]; try {
+    T.S.settings.remind = { days: dows, picked: true, time: '18:00' };
+    const was = JSON.stringify(T.S.sessions), U = T.upcoming(4); expect(JSON.stringify(T.S.sessions), was); expect(U.length, 4); expect(U.map((x) => x.t.id), ['B', 'C', 'A', 'B']);
+    expect(new Set(U.map((x) => x.d)).size, 4); expect(U.slice(2).every((x) => dows.includes(T.fromKey(x.d).getDay())), true, U.map((x) => x.d).join());
+    T.S.settings.remind = null; const V = T.upcoming(4), P = T.dayPlan(); expect(V.length, 4); expect(V[0].d === today, P.k === 'go' || P.k === 'late', 'd\'accord avec l\'accueil');
+  } finally { T.S.settings.remind = null; }
+});
+
+test('icônes (v0.10.248) : chaque icône nommée dans le code existe', () => {
+  const bad = new Set(); for (const f of fs.readdirSync(path.join(root, 'js'))) { const s = fs.readFileSync(path.join(root, 'js', f), 'utf8'); for (const m of s.matchAll(/\bic\('([a-zA-Z0-9]+)'/g)) if (T.ic(m[1]).includes('undefined')) bad.add(`${m[1]} (${f})`); }
+  for (const [i] of T.SPOTS) if (T.ic(i).includes('undefined')) bad.add(`${i} (loupe)`); for (const x of T.NEWS) if (T.ic(x.ic).includes('undefined')) bad.add(`${x.ic} (nouveautés)`); for (const [, i] of T.OTHERS) if (T.ic(i).includes('undefined')) bad.add(`${i} (autre séance)`);
+  expect([...bad], []);
 });
 
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même

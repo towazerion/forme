@@ -99,7 +99,10 @@ export function openRecipe(id: string, n = 0) {
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 8px">${[r.min ? `${r.min} min` : '', tr('par portion')].filter(Boolean).join(' · ')}</p>
     <div class="portion-val rc-val"><b>${v.k}</b><small>kcal</small><span>${macroLine({ pr: v.p, cc: v.c, ff: v.f })}</span></div>
     <div class="row between rc-n"><b>${tr('Ingrédients')}</b><span class="rc-step"><button class="icon" data-action="rc-n" data-d="-1" ${N <= 1 ? 'disabled' : ''} aria-label="${tr('Moins')}">${ic('minus')}</button><span>${tr(pl(N) ? '{n} portions' : '{n} portion', { n: N })}</span><button class="icon" data-action="rc-n" data-d="1" ${N >= 12 ? 'disabled' : ''} aria-label="${tr('Plus')}">${ic('plus')}</button></span></div>
-    <ul class="rc-ing">${r.ing.map(([a, g]) => { const [nm, w] = rawOf(a, (g * N) / r.n); return `<li><span>${esc(tr(nm))}</span><b>${qtyTxt(a in RAW ? nm : a, w)}</b></li>`; }).join('')}</ul>
+    <ul class="rc-ing">${r.ing.map(([a, g]) => { const [nm, w] = rawOf(a, (g * N) / r.n);
+      // v0.10.248 · sa recette : la quantité tapée (cuite), et le cru à côté (« 600 g » devenait « 230 g » sans un mot)
+      if ((r as any).mine && a in RAW) return `<li><span>${esc(tr(a))}</span><b>${qtyTxt(a, (g * N) / r.n)}<small> · ${tr('soit {q} cru', { q: qtyTxt(nm, w) })}</small></b></li>`;
+      return `<li><span>${esc(tr(nm))}</span><b>${qtyTxt(a in RAW ? nm : a, w)}</b></li>`; }).join('')}</ul>
     ${r.mine ? '' : `<p class="small muted" style="margin:8px 0 0">${tr('Les herbes, épices, citron et sauces cités dans les étapes ne sont pas dans la liste.')}</p>`}
     ${r.steps.length ? `<div class="section-label" style="margin:14px 0 4px">${tr('Préparation')}</div><ol class="rc-steps">${r.steps.map((s) => `<li>${esc(tr(s))}</li>`).join('')}</ol>` : ''}
     ${pregInfo() && recPreg(r).length ? `<div class="hint with-ic" style="margin-top:12px">${ic('heart')}<span><b>${tr('Pendant ta grossesse')}</b><br>${recPreg(r).map((x) => esc(tr(x))).join('<br>')}</span></div>` : ''}

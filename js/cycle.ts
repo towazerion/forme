@@ -38,7 +38,7 @@ export const CY_MODES = {
   hormonal: { name: 'Contraception hormonale', sub: 'Pilule, implant, stérilet hormonal, anneau, patch…' },
   preg: { name: 'Enceinte', sub: 'Séances adaptées semaine par semaine, assiette de grossesse' },
   post: { name: 'Après l\'accouchement', sub: 'Périnée d\'abord, reprise progressive, allaitement' },
-  meno: { name: 'Ménopause', sub: 'Plus de règles depuis au moins un an, ou en cours' },
+  meno: { name: 'Ménopause', sub: 'Plus de règles depuis au moins un an, ou ménopause en cours' },
   pause: { name: 'Pas de règles en ce moment', sub: 'Allaitement sans retour des règles, traitement, autre raison' },
 };
 export const CY_FLOW = ['Aucun', 'Léger', 'Moyen', 'Abondant'];
@@ -65,10 +65,10 @@ export const PHASES = {
     food: 'base' },
   luteal: { name: 'Phase lutéale', color: '#8b5cf6', ic: 'moon',
     body: 'La progestérone monte : la température du corps grimpe d\'environ 0,3 à 0,7 °C et la faim augmente souvent un peu.',
-    train: ['Il peut faire plus chaud pendant l\'effort : bois davantage, surtout en cardio.', 'Une séance paraît plus dure ? Note ton ressenti : l\'app t\'en tiendra compte.'],
+    train: ['Il peut faire plus chaud pendant l\'effort : bois davantage, surtout en cardio.', 'Une séance paraît plus dure ? Note ton ressenti : l\'app en tiendra compte.'],
     food: 'luteal' },
   pms: { name: 'Avant les règles', color: '#d6409f', ic: 'moon',
-    body: 'Les hormones redescendent. Fatigue, ballonnements, moral en dent de scie ou sommeil moins bon sont fréquents.',
+    body: 'Les hormones redescendent. Fatigue, ballonnements, moral en dents de scie ou sommeil moins bon sont fréquents.',
     train: ['Pas en forme ? La version douce de ta séance garde le rythme sans forcer.', 'Le poids peut monter d\'un coup avec la rétention d\'eau : ce n\'est pas du gras.'],
     food: 'pms' },
   late: { name: 'Règles attendues', color: '#d6409f', ic: 'clock',
@@ -270,13 +270,13 @@ export function cycleAlerts(k = dk()) {
   const ask = !(c.askNo && c.askNo > last.s && daysBetween(c.askNo, k) < 21);
   if (c.mode === 'natural') {
     if (since >= CY.amen) out.push({ id: 'amen', tone: 'warn', ask, title: tr('Pas de règles depuis {n} jours', { n: since }),
-      text: tr('Trois mois sans règles mérite un rendez-vous chez ton médecin ou ta gynécologue. Une cause fréquente chez les sportives : ne pas manger assez pour ce que l\'on dépense (on parle de REDs). Grossesse, stress, thyroïde ou ovaires polykystiques sont d\'autres pistes.') + (deficit ? tr(' En attendant, Forme ne te proposera plus de baisser tes calories.') : '') });
+      text: tr('Trois mois sans règles, ça mérite un rendez-vous chez ton médecin ou ta gynécologue. Une cause fréquente chez les sportives : ne pas manger assez pour ce que l\'on dépense (on parle de REDs). Grossesse, stress, thyroïde ou ovaires polykystiques sont d\'autres pistes.') + (deficit ? tr(' En attendant, Forme ne te proposera plus de baisser tes calories.') : '') });
     else if (!after && U.n >= 1 && since + 1 > U.len + 7) out.push({ id: 'late', tone: 'info', ask, title: tr('Règles en retard de {n} jours', { n: since - U.len }),
       text: tr('Un retard est fréquent (stress, fatigue, voyage, alimentation, entraînement plus dur). Si une grossesse est possible, un test lève le doute. Au-delà de 3 mois sans règles, parles-en à un médecin.') });
     const recent = cycleLens(P).filter(Boolean).slice(-3), m = recent.length >= 3 ? median(recent) : null;
     const lo = teen ? CY.teenMin : CY.normMin, hi = teen ? CY.teenMax : CY.normMax;
     if (m != null && (m < lo || m > hi)) out.push({ id: 'range', tone: 'warn', title: tr(m < lo ? 'Cycles courts : {n} jours' : 'Cycles longs : {n} jours', { n: Math.round(m) }),
-      text: tr(teen ? 'Un cycle dure d\'habitude de {lo} à {hi} jours les premières années. Plusieurs cycles en dehors de cette plage, c\'est à signaler à un médecin : souvent rien de grave, mais ça se vérifie.' : 'Un cycle dure d\'habitude de {lo} à {hi} jours. Plusieurs cycles en dehors de cette plage, c\'est à signaler à un médecin : souvent rien de grave, mais ça se vérifie.', { lo, hi }) });
+      text: tr(teen ? 'Un cycle dure d\'habitude de {lo} à {hi} jours dans les années qui suivent les premières règles. Plusieurs cycles en dehors de cette plage, c\'est à signaler à un médecin : souvent rien de grave, mais ça se vérifie.' : 'Un cycle dure d\'habitude de {lo} à {hi} jours. Plusieurs cycles en dehors de cette plage, c\'est à signaler à un médecin : souvent rien de grave, mais ça se vérifie.', { lo, hi }) });
     if (U.n >= 4 && U.regular === false && !teen) out.push({ id: 'irregular', tone: 'info', title: tr('Cycles irréguliers'),
       text: tr('Tes cycles varient de {s} jours (jusqu\'à {v} jours reste habituel à ton âge). Les dates prévues sont donc moins sûres.', { s: U.spread, v: U.varMax }) + tr(age && age >= 42 ? ' Après 40 ans, des cycles qui changent peuvent annoncer la périménopause : ton médecin peut t\'en parler.' : ' Si ça dure, parles-en à un médecin.') });
   }
@@ -376,7 +376,7 @@ export function cycleTrainTip(k = dk()) {
     const T = ['Muscu lourde et sauts réguliers protègent les os : dans l\'étude LIFTMOR, ils ont fait monter la densité osseuse après la ménopause.', 'Charges lourdes bien tenues (5 répétitions difficiles) : ce sont elles qui entretiennent le mieux muscle et os.', 'Bouffées de chaleur pendant l\'effort ? Salle aérée, eau fraîche, tenue légère.'];
     return tr(T[daysBetween('2026-01-01', k) % T.length]);
   }
-  if (c.mode === 'pause') return tr('Grossesse ou allaitement : demande à ta sage-femme ou à ton médecin quels efforts sont adaptés. Forme n\'a pas encore de programme dédié.');
+  if (c.mode === 'pause') return tr('Grossesse ou allaitement : demande à ta sage-femme ou à ton médecin quels efforts sont adaptés. Forme a aussi un mode grossesse et un mode après l\'accouchement, dans les réglages du cycle.');
   if (cycleRough(k)) return tr('Journée difficile notée : la version douce de ta séance retire une série par exercice et garde tes charges. Même 20 minutes comptent.');
   const C = cycleDay(k);
   if (!C) return '';
@@ -514,7 +514,7 @@ export function openCycle() {
       <p class="small muted">${esc(tr(PHASES[C.phase].body))}</p>
       <p class="small">${tr('Prochaines règles vers le <b>{d}</b>', { d: fmtDate(C.next, { day: 'numeric', month: 'long' }) })}${C.conf === 'low' ? tr(' (estimation : il faut 2 ou 3 cycles notés pour qu\'elle s\'affine)') : ''}.</p></div></div>` : ''}
     ${alerts.map((a) => `<div class="note ${a.tone} cy-note"><b>${esc(a.title)}</b><br>${esc(a.text)}${a.ask ? `<div class="cy-ask-btns"><button class="tinted" data-action="cy-ask-yes">${tr('Elles sont venues : noter la date')}</button><button class="plain" data-action="cy-ask-no">${tr('Pas encore')}</button></div>` : ''}${a.id === 'late' ? `<button class="tinted block mama-late" data-action="mama-switch" data-v="preg">${tr('Enceinte ? Passer en mode grossesse')}</button>` : ''}</div>`).join('')}
-    ${c.mode === 'natural' ? `<div class="cy-stats"><div><b>${tr('{n} j', { n: U.len })}</b><small>${tr(U.n ? 'cycle (médiane)' : 'cycle (réglage)')}</small></div><div><b>${tr('{n} j', { n: U.plen })}</b><small>${tr('règles')}</small></div>
+    ${c.mode === 'natural' ? `<div class="cy-stats"><div><b>${tr('{n} j', { n: U.len })}</b><small>${tr(U.n ? 'cycle habituel' : 'cycle (réglage)')}</small></div><div><b>${tr('{n} j', { n: U.plen })}</b><small>${tr('règles')}</small></div>
       <div><b>${U.regular == null ? '–' : tr(U.regular ? 'oui' : 'non')}</b><small>${tr('régulier')}</small></div></div>` : ''}
     <div class="section-label">${tr('Règles notées')}</div>
     ${rows || `<p class="small muted">${tr('Aucune pour l\'instant.')}</p>`}
@@ -537,7 +537,7 @@ export const CY_LEARN = [
   ['La balance', 'La rétention d\'eau culmine autour du premier jour des règles. Une hausse soudaine du poids à ce moment-là n\'est pas du gras : Forme ne te propose pas de baisser tes calories pendant ces jours.'],
   ['Le fer', 'Les règles font perdre du fer, et le manque est fréquent chez les sportives (fatigue, essoufflement). Repère Anses : 11 mg par jour, 16 mg en cas de règles abondantes. Le fer animal passe mieux ; la vitamine C aide le fer végétal. En cas de fatigue durable, une prise de sang (ferritine) le vérifie.'],
   ['Douleurs de règles', 'L\'activité physique réduit la douleur des règles (revue Cochrane, 9 essais). Le gingembre a un petit effet. Une douleur qui t\'empêche de vivre normalement mérite un médecin (l\'endométriose existe et se soigne).'],
-  ['Avant les règles', 'Dans un grand essai, 1 200 mg de calcium par jour ont réduit les symptômes d\'avant les règles. Moins de sel, de café et d\'alcool est un conseil courant mais peu étudié. Un moral très bas avant chaque règle peut être un trouble dysphorique prémenstruel (environ 3 % des femmes) : il se soigne.'],
+  ['Avant les règles', 'Dans un grand essai, 1 200 mg de calcium par jour ont réduit les symptômes d\'avant les règles. Moins de sel, de café et d\'alcool est un conseil courant mais peu étudié. Un moral très bas à chaque fois avant les règles peut être un trouble dysphorique prémenstruel (environ 3 % des femmes) : il se soigne.'],
   ['Énergie insuffisante (REDs)', 'Ne pas manger assez pour ce qu\'on dépense peut faire disparaître les règles, et fragiliser les os et la santé. Des règles qui s\'arrêtent 3 mois sont un signal d\'alarme : Forme arrête alors de proposer un déficit et t\'invite à consulter.'],
   ['Contraception hormonale', 'Pilule, implant ou stérilet hormonal remplacent le cycle naturel : les phases ne s\'appliquent pas, et les saignements sous pilule ne sont pas de vraies règles. L\'effet sur la performance est minime, semaine de pause comprise.'],
   ['Ménopause', 'C\'est le moment où la muscu compte le plus : charges lourdes et sauts entretiennent os et muscles (dans l\'essai LIFTMOR, la densité osseuse du dos a gagné 2,9 % en 8 mois). Protéines : au moins 1,2 g par kilo. Calcium et vitamine D : à voir avec ton médecin.'],

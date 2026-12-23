@@ -44,7 +44,7 @@ export function whyLine(it) {
   if ((r.next === 'reps' || r.next === 'range') && !dw && dr > 0) return { up: true, t: s ? tr('Réussi : {n} s de plus aujourd\'hui', { n: dr }) : tr(pl(dr) ? 'Réussi : {n} reps de plus par série aujourd\'hui' : 'Réussi : une rep de plus par série aujourd\'hui', { n: dr }) };
   if (r.next === 'deload' && (dw < 0 || (!dw && dr < 0))) return { t: tr(dw < 0 && !bw ? 'Raté deux fois : on allège pour mieux repartir' : 'Raté deux fois : un peu moins aujourd\'hui pour mieux repartir') };
   if (r.next === 'retry' && !dw && !dr) return { t: tr('Raté la dernière fois : on retente la même chose') };
-  if (r.next === 'limit' && !dw) return { t: tr('C\'était juste : on refait pareil avant de monter') };
+  if (r.next === 'limit' && !dw) return { t: tr('C\'était tout juste : on refait pareil avant de monter') };
   if (r.next === 'calib' && dw) return { t: tr('Charge recalée sur ta première séance') };
   return null;
 }
