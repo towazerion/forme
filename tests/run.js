@@ -7537,6 +7537,12 @@ test('loupe (v0.10.258) : connexion, export, profil, badge, malade, graphique', 
   expect(app('mot de passe')[0], 'Sauvegarde, export et import');
 });
 
+test('anglais : loupe et repas (v0.10.259)', async () => {
+  await T.loadContent(); try { T.setLang('en'); const app = (q) => (T.findAll(q)[0]?.hits || []).map((h) => h.d?.k || h.d?.tab || h.a);
+    for (const [q, k] of [['password', 'data'], ['log in', 'data'], ['pounds', 'general'], ['pregnant', 'cycle'], ['lose weight', 'settings']]) expect(app(q).includes(k), true, `${q} : ${app(q)}`);
+    const p = (q) => T.pickOf(T.parseMeal(q, true)[0] || { hits: [] })?.name; expect([p('a veggie pizza'), p('vegetable lasagna'), p('a glass of rice milk')], ['Pizza aux légumes', 'Lasagnes aux légumes', 'Boisson au riz']); } finally { T.setLang('fr'); }
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });
