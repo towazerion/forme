@@ -324,7 +324,6 @@ export default {
   'poids (7 j)': 'weight (7 d)',
   'progression': 'increase',
   'progressions': 'increases',
-  'jours kcal ok': 'days on calorie goal',
   '{n} nouveau record cette semaine': '{n} new record this week',
   '{n} nouveaux records cette semaine': '{n} new records this week',
   'Premier pas': 'First step',
@@ -1758,6 +1757,12 @@ export default {
   'Ton coach de salle, gratuit': 'Your gym coach, free',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  // aide : douleur (v0.10.254)
+  'J\'ai mal pendant un exercice': 'An exercise hurts',
+  'Arrête cet exercice. Touche « Raté » ou « Détails », puis « Ça fait mal » : choisis l\'endroit, et la suite de la séance s\'adapte. Douleur vive ou soudaine, gonflement, perte de force ou fourmillements : consulte un médecin.': 'Stop that exercise. Tap “Missed” or “Details”, then “It hurts”: pick the spot, and the rest of the workout adapts. Sharp or sudden pain, swelling, loss of strength or tingling: see a doctor.',
+  // passe visuelle (v0.10.254)
+  'jours à tes calories': 'days on calorie goal',
+  'jour à tes calories': 'day on calorie goal',
   // quoi de neuf (v0.10.253)
   'Ça fait mal ?': 'Does it hurt?',
   'En séance, touche « Raté » ou « Détails » : choisis l\'endroit, et la suite s\'adapte.': 'During a workout, tap “Missed” or “Details”: pick the spot, and the rest adapts.',

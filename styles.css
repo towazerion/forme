@@ -405,7 +405,7 @@ canvas.chart { width: 100%; height: 190px; display: block; }
 .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 0.7812rem; color: var(--muted); margin-top: 8px; }
 .legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
 .legend i.pt { width: 6px; height: 6px; border-radius: 50%; background: var(--blue); opacity: .45; margin: 0 6px 1px 4px; }
-.legend i.dash { background: repeating-linear-gradient(90deg, rgba(60, 60, 67, .5) 0 4px, transparent 4px 7px); }
+.legend i.dash { background: repeating-linear-gradient(90deg, var(--muted) 0 4px, transparent 4px 7px); }
 
 details > summary { cursor: pointer; list-style: none; }
 details > summary::-webkit-details-marker { display: none; }
@@ -4102,3 +4102,6 @@ body:not(.fx-on) .streak-hero.on .flame-b { animation: none; }
 .ob-doc .ic { flex: none; width: 17px; height: 17px; margin-top: 1px; color: var(--red-ink); }
 .ex-reps .linkish { min-height: 0; box-shadow: none; background: none; border: 0; padding: 0; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
 .ex-det-b .plain.swap { text-align: left; }
+.card.soc-join { padding: 16px; }
+.feel-card > p + button { margin-top: 12px; }
+.csv-b, button[data-action="imp-pick"].plain { text-align: left; justify-content: flex-start; }

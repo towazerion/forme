@@ -180,7 +180,7 @@ export function undoImportHTML() {
 export function dataHTML(inAccount = false) {
   const file = `<p class="small muted" style="margin:14px 0 8px">${tr(cloudUser() ? 'Fichier : une copie complète (photos comprises), à garder où tu veux. Importer un fichier remplace les données, ici et sur ton compte.' : 'Fichier : une copie complète (photos comprises), à garder où tu veux. Importer un fichier remplace les données.')}</p>
     <div class="grid3"><button data-action="export">${tr('Exporter')}</button><button data-action="import">${tr('Importer')}</button><button class="danger" data-action="reset">${tr('Effacer')}</button></div>
-    <button class="plain block with-ic" data-action="export-csv" style="margin-top:8px">${ic('share')}${tr('Tout en tableau (CSV) : séances, repas, pesées')}</button>${importNote()}${undoImportHTML()}`;
+    <button class="plain block with-ic csv-b" data-action="export-csv" style="margin-top:8px">${ic('share')}${tr('Tout en tableau (CSV) : séances, repas, pesées')}</button>${importNote()}${undoImportHTML()}`;
   if (!cloudUser()) {
     return `<p class="small muted" style="margin-bottom:12px">${tr('Sans compte, tout reste sur ce téléphone, photos comprises : rien n\'est envoyé. Si tu le perds ou changes de téléphone, seul un fichier exporté permet de tout retrouver.')}</p>
       ${cloudOn() && !inAccount ? `<button class="tinted block" data-action="fr-signin">${tr('Créer un compte : tout sera sauvegardé')}</button>` : ''}${file}`;
@@ -295,6 +295,7 @@ export const FAQ: [string, string][] = [
   ['Je manque de temps pendant une séance', 'Touche « encore … min » en haut de la séance, puis choisis le temps que tu as. L\'app garde les exercices importants avec moins de séries. La séance compte, et tes charges ne baissent pas.'],
   ['Ma machine n\'a pas la charge proposée', 'Pendant la séance, touche « crans » sous la charge et dis de combien en combien va ta machine. L\'app ne proposera plus que des charges qui existent.'],
   ['Pourquoi l\'accueil dit « repos » ?', 'Tes muscles n\'ont pas fini de récupérer, ou ta semaine est complète. Tu peux t\'entraîner quand même. Pour choisir tes jours : « Mes jours », sous la carte de repos.'],
+  ['J\'ai mal pendant un exercice', 'Arrête cet exercice. Touche « Raté » ou « Détails », puis « Ça fait mal » : choisis l\'endroit, et la suite de la séance s\'adapte. Douleur vive ou soudaine, gonflement, perte de force ou fourmillements : consulte un médecin.'],
   ['Je n\'ai pas le matériel pour un exercice', 'Pendant la séance, « Remplacer » propose un exercice qui travaille les mêmes muscles. Pour tout le programme, change ton matériel dans Profil › Mon plan.'],
   ['Où sont mes données ?', 'Sur ton téléphone. Avec un compte, une copie est aussi sauvegardée en ligne. Le cycle n\'y va qu\'avec ton accord ; blessures et maladie restent sur le téléphone. Tes amis ne voient jamais tes charges, ton poids, tes repas ni ton cycle.'],
   ['Mon niveau de force a baissé', 'Il se calcule sur tes 3 derniers mois, il peut donc baisser après une coupure. Blessure, maladie ou vacances : mets ta série en pause depuis « Pas au top aujourd\'hui ? ».'],

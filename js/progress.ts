@@ -332,7 +332,7 @@ export function weekRecap(seg = '') {
       ${tile(`${nW}<small>/${perWeekOf()}</small>`, tr('séances'), nW >= perWeekOf())}
       ${tile(dW == null || pregInfo() ? '–' : `${dW >= 0 ? '+' : ''}${bwN(dW)}<small>${BU()}</small>`, tr('poids (7 j)'), dW != null && !mamaNoGoal() && wDir !== 0 && Math.sign(round1(dW)) === wDir)}
       ${tile(ups, tr(ups > 1 ? 'progressions' : 'progression'), ups > 0)}
-      ${tile(`${foodOk}<small>/${nDays}</small>`, tr('jours kcal ok'), foodOk === nDays)}
+      ${tile(`${foodOk}<small>/${nDays}</small>`, tr(pl(nDays) ? 'jours à tes calories' : 'jour à tes calories'), foodOk === nDays)}
     </div>
     ${recs ? `<div class="hint with-ic" style="margin-top:12px">${ic('trophy', 'gold')}<span>${tr(recs > 1 ? '{n} nouveaux records cette semaine' : '{n} nouveau record cette semaine', { n: recs })}</span></div>` : ''}
   </div>`;
@@ -418,13 +418,14 @@ export function weightChart(id) {
   // v0.9.88 : jusqu'à la fin du plan (au plus dans 30 jours), jamais avant aujourd'hui : un plan fini n'efface pas les dernières pesées
   const fin = [addDays(today, 30), W.final?.date || today].sort()[0], end = fin < today ? today : fin;
   const days = [...Array(daysBetween(start, end) + 1)].map((_, i) => addDays(start, i));
+  const from = (S.settings.plan || []).reduce((m, p) => (p.date < m ? p.date : m), end);   // v0.10.254 : l'objectif commence avec le plan (il reculait à plat jusqu'à la première pesée)
   const cv = (v) => (v == null ? v : BU() === 'lb' ? v * LB : v);
   chart(id, {
     title: tr('Poids, moyenne sur 7 jours'), unit: BU(),
     labels: days.map((d) => fmtDate(d, { day: 'numeric', month: 'numeric' })),
     series: [
       // v0.9.99 : en livres, la courbe est convertie sans arrondi (sinon elle fait des marches)
-      { data: days.map((d) => (mamaNoGoal() ? null : cv(targetAt(d)))), color: '--faint', dash: true, dots: false, width: 1.5 },
+      { data: days.map((d) => (mamaNoGoal() || d < from ? null : cv(targetAt(d)))), color: '--faint', dash: true, dots: false, width: 1.5 },
       { data: days.map((d) => (d <= today ? cv(avg7(d)) : null)), color: '--blue', dots: false, lastDot: true, width: 2.6 },
     ],
   });

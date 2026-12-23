@@ -48,6 +48,8 @@ export function tr(fr: string, vars?: Record<string, unknown>) {
   if (s.includes(' %')) s = s.replace(/(\d) %/g, '$1\u00a0%');
   // v0.10.73 · en français, « ? », « ! », « : » et « ; » ne commencent jamais une ligne (espace insécable devant, comme « % »)
   if (lang !== 'en' && / [?!:;]/.test(s)) s = s.replace(/ ([?!:;])/g, '\u00a0$1');
+  // v0.10.254 · les guillemets restent collés à leur mot (« Détails » se coupait juste après « )
+  if (lang !== 'en' && (s.includes('« ') || s.includes(' »'))) s = s.replace(/« /g, '«\u00a0').replace(/ »/g, '\u00a0»');
   return s;
 }
 /** Faut-il le pluriel pour n ? En français à partir de 2 (0 semaine), en anglais dès que n ≠ 1 (0 weeks). */
