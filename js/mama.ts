@@ -1,11 +1,11 @@
-import { getLang, pl, tr } from './i18n.ts';
+import { getLang, nf, pl, tr } from './i18n.ts';
 import { LIB } from './library.ts';
-import { $, BU, CATALOG, autoPick, JOINT, S, SWAP_RESET, UI, addDays, bwN, capacityOf, catalogOf, lvOf, daysBetween, dk, equipSet, esc, exerciseSetup, fits, fmtDate, groupOf, norm, round1, save, weightStatus } from './core.ts';
+import { $, BU, CATALOG, autoPick, JOINT, S, SWAP_RESET, UI, addDays, avg7, bwN, capacityOf, catalogOf, lvOf, daysBetween, dk, equipSet, esc, exerciseSetup, fits, fmtDate, groupOf, kcalGoalOf, norm, bwk, bwv, num, round1, save, weightStatus } from './core.ts';
 import { cyLogOf, cyc, cycleOn, healthWhere } from './cycle.ts';
 import { GOALS, cueOf, nutritionFor, profileOf } from './plan.ts';
 import { render } from './render.ts';
 import { roundTo } from './session.ts';
-import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
+import { buzz, closeSheet, ic, openChoices, showSheet, toast } from './ui.ts';
 
 /* Forme · mama.ts : grossesse et après l'accouchement (post-partum).
    Deux modes du suivi du cycle (js/cycle.ts, S.cycle.mode) : 'preg' (enceinte) et 'post' (après l'accouchement).
@@ -32,8 +32,8 @@ export const pregOf = () => { const c = cyc(); if (!c.preg || typeof c.preg !== 
 export const postOf = () => { const c = cyc(); if (!c.post || typeof c.post !== 'object') c.post = {}; return c.post; };
 
 /** Grossesse au jour k : semaines d'aménorrhée (SA), trimestre, jours restants. null sans terme connu. */
-export function pregInfo(k = dk()) {
-  if (!cycleOn() || cyc().mode !== 'preg') return null;
+export function pregInfo(k = dk(), any = false) {
+  if (!any && (!cycleOn() || cyc().mode !== 'preg')) return null;
   const due = pregOf().due;
   if (!due) return { due: null };
   const start = addDays(due, -PREG_DAYS), days = Math.max(0, daysBetween(start, k));
@@ -46,15 +46,25 @@ export function pregInfo(k = dk()) {
 /** Après l'accouchement : semaines depuis la naissance et étape de reprise.
     rest : avant 6 semaines, ou tant que la consultation postnatale n'a pas donné le feu vert · rebuild : muscu reprise,
     pas encore d'impacts · run : à partir de 12 semaines, course et sauts possibles si aucun symptôme · done : après 1 an. */
-export function postInfo(k = dk()) {
-  if (!cycleOn() || cyc().mode !== 'post') return null;
+export function postInfo(k = dk(), any = false) {
+  if (!any && (!cycleOn() || cyc().mode !== 'post')) return null;
   const P = postOf();
   if (!P.birth) return { birth: null };
   const days = Math.max(0, daysBetween(P.birth, k)), wk = Math.floor(days / 7);
-  const stage = days >= 365 ? 'done' : wk < 6 || !P.ok ? 'rest' : wk < 12 ? 'rebuild' : 'run';
-  return { birth: P.birth, days, wk, stage, csec: !!P.csec, breast: !!P.breast, ok: !!P.ok };
+  const ok = !!P.ok && !(P.okAt && k < P.okAt);   // v0.10.231 : le feu vert compte à partir du jour où il est noté
+  const stage = days >= 365 ? 'done' : wk < 6 || !ok ? 'rest' : wk < 12 ? 'rebuild' : 'run';
+  return { birth: P.birth, days, wk, stage, csec: !!P.csec, breast: nursing(P, k, days), ok };
 }
 
+/** v0.10.231 · allaite-t-elle le jour k ? Jusqu'à deux ans ; la réponse « Non » ou la case décochée vaut à partir de ce jour (bfEnd), et le supplément
+    après un an, nouveau, à partir de la mise à jour pour une ancienne sauvegarde (bfFrom) : les jours déjà vécus ne sont pas rejugés. */
+const nursing = (P, k, days) => days < 730 && (P.bfEnd ? k < P.bfEnd : !!P.breast) && !(days >= 365 && P.bfFrom && k < P.bfFrom);
+export function setNursing(on) { const P = postOf(); if (on) { P.breast = true; delete P.bfEnd; } else if (P.breast) { P.breast = false; P.bfEnd = dk(); } }
+/** Au démarrage : une ancienne sauvegarde qui allaite depuis plus d'un an date une seule fois le début du nouveau supplément. */
+export function mamaBoot() {
+  const P = cyc().post;
+  if (cyc().mode === 'post' && P?.breast && P.birth && !P.since && !P.bfFrom && daysBetween(P.birth, dk()) >= 365) { P.bfFrom = dk(); save(); }
+}
 export const POST_STAGES = {
   rest: { name: 'Récupération', body: 'Les premières semaines : repos, marche qui s\'allonge peu à peu, respiration et périnée. La muscu attend le feu vert de la consultation postnatale (vers 6 à 8 semaines).' },
   rebuild: { name: 'Reprise en douceur', body: 'Muscu reprise avec des charges plus légères qui remontent séance après séance. Pas encore de course ni de sauts : le périnée se renforce d\'abord.' },
@@ -192,17 +202,36 @@ export function mamaSwapNote(a) {
    +70, +260, +500). Allaitement : +330 kcal/j les 6 premiers mois, +400 ensuite (IOM : le lait coûte ~500 kcal, une
    partie vient des réserves de la grossesse). Pas de déficit pendant la grossesse ni les 6 premières semaines. */
 export const PREG_KCAL = [0, 0, 340, 452];
+/** v0.10.231 · mode en cours le jour k : un jour passé garde celui d'alors (déclarer une grossesse, ou la fin du suivi, ne rejuge
+    pas les jours d'avant, même suivi coupé). Sans date de début (anciennes sauvegardes) : le mode actuel, comme avant. */
+export function mamaModeAt(k = dk()) {
+  const c = cyc(), now = cycleOn() && MAMA_MODES.includes(c.mode) ? c.mode : null;
+  if (k >= dk()) return now;
+  for (const m of ['post', 'preg']) { const P = c[m]; if (P?.since && k >= P.since && (now === m || (P.until && k <= P.until))) return m; }
+  return now && !c[now]?.since ? now : null;
+}
+/** Fin d'un mode : il s'arrête hier. Ancienne sauvegarde sans date de début : le début de la grossesse, ou la naissance. */
+export function mamaLeave(m) {
+  const P = m === 'preg' ? pregOf() : m === 'post' ? postOf() : null;
+  if (!P) return;
+  P.since ||= mamaStart(m, P); P.until = addDays(dk(), -1);
+}
+const mamaStart = (m, P) => (m === 'preg' ? (P.due ? addDays(P.due, -PREG_DAYS) : '') : P.birth) || '2000-01-01';
 /** Calories du jour imposées par la grossesse ou l'allaitement (null : l'objectif habituel s'applique). */
 export function mamaKcal(k = dk()) {
-  if (!mamaOn()) return null;
-  const G = pregInfo(k), I = postInfo(k);
-  const w0 = (G ? pregOf().w0 : postOf().w0) || weightStatus().now || S.settings.plan?.[0]?.kg;
+  const mode = mamaModeAt(k);
+  if (!mode) return null;
+  const G = mode === 'preg' ? pregInfo(k, true) : null, I = mode === 'post' ? postInfo(k, true) : null;
+  const w0 = (G ? w0Of() : postOf().w0) || weightStatus().now || S.settings.plan?.[0]?.kg;
   if (!w0) return null;
   const keep = nutritionFor({ ...profileOf(), goal: 'fit' }, w0).kcal;
   if (G) return roundTo(keep + (G.sa != null ? PREG_KCAL[G.tri] : 0), 50);   // sans date du terme : au moins le maintien, jamais de déficit
-  if (I && I.birth && I.stage !== 'done') {
-    if (I.breast) return roundTo(keep + (I.days < 183 ? 330 : 400) - (I.wk >= 8 && GOALS[profileOf().goal]?.dir < 0 ? 300 : 0), 50);
-    if (I.wk < 6) return roundTo(keep, 50);
+  if (I && !I.birth) return roundTo(keep, 50);   // v0.10.231 : sans date de naissance, l'entretien, jamais de déficit
+  if (I) {
+    // v0.10.231 : perte de poids seulement après 8 semaines ET le feu vert postnatal ; le supplément dure tant qu'on allaite (même après un an)
+    const lose = GOALS[profileOf().goal]?.dir < 0, ready = I.stage === 'done' || (I.wk >= 8 && I.ok);
+    if (I.breast) return roundTo(keep + (I.days < 183 ? 330 : 400) - (ready && lose ? 300 : 0), 50);
+    if (I.wk < 6 || (lose && !ready)) return roundTo(keep, 50);
   }
   return null;
 }
@@ -217,14 +246,14 @@ export const PREG_GAIN = [
 ];
 /** Où en est la prise de poids : { gained, lo, hi, band } au jour k (null si poids ou taille inconnus). */
 export function pregGain(k = dk()) {
-  const G = pregInfo(k), P = pregOf(), h = profileOf().height;
-  if (!G || G.sa == null || !P.w0 || !h) return null;
-  const now = weightStatus().now;
-  if (now == null) return null;
-  const bmi = P.w0 / (h / 100) ** 2, band = PREG_GAIN.find((b) => bmi < b.max);
+  const G = pregInfo(k), w0 = w0Of(), h = profileOf().height;
+  if (!G || G.sa == null || !w0 || !h) return null;
+  const W = weightStatus(), now = W.now;
+  if (now == null || W.stale) return null;   // v0.10.231 : pas de verdict tiré d'une pesée de plus de deux semaines
+  const bmi = w0 / (h / 100) ** 2, band = PREG_GAIN.find((b) => bmi < b.max);
   const w13 = Math.min(G.days, 13 * 7) / (13 * 7), after = Math.max(0, (G.days - 13 * 7) / 7);
   const lo = 0.5 * w13 + band.wk[0] * after, hi = 2 * w13 + band.wk[1] * after;
-  return { gained: round1(now - P.w0), lo: round1(lo), hi: round1(hi), band, bmi: round1(bmi) };
+  return { gained: round1(now - w0), lo: round1(lo), hi: round1(hi), band, bmi: round1(bmi) };
 }
 
 /** Conseils assiette du jour (même forme que cycleFoodTips : t titre, p texte, key aliments repères). */
@@ -235,10 +264,10 @@ export function mamaFoodTips(k = dk()) {
     out.push({ t: tr('Ce qu\'on évite'), p: tr('Alcool : zéro. Lait cru et fromages au lait cru (le comté et les pâtes pressées cuites passent), fromages à croûte fleurie ou persillés, rillettes, pâtés, foie gras, poisson cru ou fumé, sushis, coquillages crus, œufs crus, graines germées crues : listériose et salmonelle. Viande bien cuite, légumes lavés deux fois (toxoplasmose). Pas de régime, et pas de complément sans avis médical.') });
     out.push({ t: tr('Poisson, iode, fer'), p: tr('Deux portions de poisson par semaine dont un gras (sardine, maquereau, saumon), mais pas d\'espadon, marlin, siki ou requin, et peu de thon (mercure). Sel iodé. Le fer est surveillé par prise de sang ; viande, lentilles et vitamine C aident.'), key: 'o3' });
     out.push({ t: tr('Calories'), p: G.tri === 1 ? tr('Pas besoin de manger plus au 1er trimestre. Nausées : petits repas fréquents, ce qui passe.') : tr('Environ {k} kcal de plus par jour au {t} trimestre : une collation en plus suffit. « Deux fois mieux, pas deux fois plus. » Café : pas plus de 3 tasses par jour.', { k: PREG_KCAL[G.tri], t: tr(G.tri === 2 ? '2e' : '3e') }) });
-  } else if (I && I.birth && I.stage !== 'done') {
+  } else if (I && I.birth && (I.stage !== 'done' || I.breast)) {
     if (I.breast) out.push({ t: tr('Allaitement'), p: tr('Le lait demande de l\'énergie : environ {k} kcal de plus par jour, déjà comptées dans ton objectif. Bois à ta soif. Le sport ne change ni la quantité ni la qualité du lait.', { k: I.days < 183 ? 330 : 400 }) });
     out.push({ t: tr('Fer et poisson'), p: tr('Après l\'accouchement, le fer remonte avec la viande, les lentilles et la vitamine C. Le poisson gras (sardine, maquereau) apporte des oméga-3, utiles aussi pendant l\'allaitement.'), key: 'fe' });
-    out.push({ t: tr('Perdre du poids ?'), p: I.wk < 8 ? tr('Pas maintenant : la récupération passe d\'abord. On en reparle après 2 mois.') : I.breast ? tr('Doucement : jusqu\'à environ 0,5 kg par semaine ne gêne pas l\'allaitement. Forme ne propose pas plus.') : tr('C\'est possible, au rythme habituel de Forme, avec beaucoup de protéines.') });
+    out.push({ t: tr('Perdre du poids ?'), p: I.wk < 8 ? tr('Pas maintenant : la récupération passe d\'abord. On en reparle après 2 mois.') : !I.ok && I.stage !== 'done' ? tr('Après la consultation postnatale : coche « Feu vert pour reprendre » dans Réglages › Cycle menstruel. D\'ici là, tu manges à ton entretien.') : I.breast ? tr('Doucement : jusqu\'à environ 0,5 kg par semaine ne gêne pas l\'allaitement. Forme ne propose pas plus.') : tr('C\'est possible, au rythme habituel de Forme, avec beaucoup de protéines.') });
   }
   return out;
 }
@@ -429,13 +458,25 @@ export function openMamaLearn() {
 }
 
 /* ---------- Réglages (dans le groupe Cycle menstruel) ---------- */
+/** v0.10.231 · poids d'avant la grossesse, dans l'unité du poids du corps. */
+const w0Field = (P) => `<label class="field"><span>${tr('Poids avant ({u})', { u: BU() })}</span><input type="number" inputmode="decimal" step="0.1" min="${Math.round(bwv(30))}" max="${Math.round(bwv(250))}" data-mama="w0" value="${esc((P === pregOf() ? w0Of() : P.w0) ? bwv(P === pregOf() ? w0Of() : P.w0) : '')}"></label>`;
+/** Poids d'avant tapé (unité affichée) : en kilos, ou null s'il ne peut pas être juste. */
+const w0Read = (v) => { const n = num(v), x = n == null ? null : bwk(n); return x >= 30 && x <= 250 ? x : null; };
+/** Le poids d'avant qui compte. Avant la v0.10.231, le poids du jour était pris d'office, même au 6e mois : s'il est égal à une pesée
+    d'après 14 SA (et pas tapé, w0a : false), on cherche mieux dans les pesées ; rien trouvé = inconnu, et on le demande. */
+export function w0Of() {
+  const P = pregOf();
+  if (!P.w0 || P.w0a !== undefined || !P.due) return P.w0 || null;
+  const late = addDays(P.due, 14 * 7 - PREG_DAYS), same = S.weights.filter((w) => Math.abs(w.kg - P.w0) < 0.06 || Math.abs((avg7(w.date) ?? 0) - P.w0) < 0.06);   // une pesée, ou la moyenne sur 7 jours
+  return same.length && same.every((w) => w.date >= late) ? w0Guess(P.due) : P.w0;
+}
 export function mamaSettingsHTML() {
   const c = cyc();
   if (c.mode === 'preg') {
     const P = pregOf();
     return `<div class="grid2" style="margin-top:10px">
       <label class="field"><span>${tr('Terme prévu')}</span><input type="date" data-mama="due" min="${dk()}" max="${addDays(dk(), PREG_DAYS)}" value="${esc(P.due || '')}"></label>
-      <label class="field"><span>${tr('Poids avant (kg)')}</span><input type="number" inputmode="decimal" step="0.1" min="30" max="250" data-mama="w0" value="${esc(P.w0 || '')}"></label></div>
+      ${w0Field(P)}</div>
       <label class="switch-row"><span><b>${tr('Accord pour m\'entraîner')}</b><small>${tr('donné par ta sage-femme ou ton médecin')}</small></span><input type="checkbox" class="switch" data-mama="ok" ${P.ok ? 'checked' : ''}></label>
       <p class="small muted" style="margin-top:6px">${tr('Le terme figure sur ton compte rendu d\'échographie. Le poids d\'avant la grossesse sert aux calories et aux repères de prise de poids.')}</p>`;
   }
@@ -443,7 +484,7 @@ export function mamaSettingsHTML() {
     const P = postOf();
     return `<div class="grid2" style="margin-top:10px">
       <label class="field"><span>${tr('Accouchement le')}</span><input type="date" data-mama="birth" max="${dk()}" min="${addDays(dk(), -730)}" value="${esc(P.birth || '')}"></label>
-      <label class="field"><span>${tr('Poids avant (kg)')}</span><input type="number" inputmode="decimal" step="0.1" min="30" max="250" data-mama="w0" value="${esc(P.w0 || '')}"></label></div>
+      ${w0Field(P)}</div>
       <label class="switch-row"><span><b>${tr('Césarienne')}</b><small>${tr('la cicatrice demande un peu plus de temps')}</small></span><input type="checkbox" class="switch" data-mama="csec" ${P.csec ? 'checked' : ''}></label>
       <label class="switch-row"><span><b>${tr('J\'allaite')}</b><small>${tr('calories en plus, perte de poids lente seulement')}</small></span><input type="checkbox" class="switch" data-mama="breast" ${P.breast ? 'checked' : ''}></label>
       <label class="switch-row"><span><b>${tr('Feu vert pour reprendre')}</b><small>${tr('donné à la consultation postnatale')}</small></span><input type="checkbox" class="switch" data-mama="ok" ${P.ok ? 'checked' : ''}></label>`;
@@ -453,18 +494,34 @@ export function mamaSettingsHTML() {
 /** Changement d'un réglage grossesse / post-partum (data-mama). */
 export function mamaChange(el) {
   const k = el.dataset.mama, P = cyc().mode === 'preg' ? pregOf() : postOf();
-  if (el.type === 'checkbox') P[k] = el.checked;
-  else if (k === 'w0') { const v = parseFloat(String(el.value).replace(',', '.')); if (v >= 30 && v <= 250) P.w0 = round1(v); else delete P.w0; }
+  if (k === 'breast') setNursing(el.checked);
+  else if (el.type === 'checkbox') { P[k] = el.checked; if (k === 'ok' && el.checked) P.okAt ||= dk(); }
+  else if (k === 'w0') { const v = w0Read(el.value); if (v) { P.w0 = v; P.w0a = false; } else { delete P.w0; delete P.w0a; } }
   else if (el.value) { if (k === 'due' || k === 'birth') mamaSetDate(P, k, el.value); else P[k] = el.value; }
   else delete P[k];
   save(); render();
 }
-/** Passage en mode grossesse ou post-partum : on note le poids actuel comme poids d'avant, s'il manque. */
+/** v0.10.231 · poids d'avant la grossesse retrouvé dans les pesées : la plus proche du début (6 mois avant, jusqu'à 14 SA).
+    Plus tard dans la grossesse, le poids du jour n'est plus celui d'avant : mieux vaut le demander que se tromper. */
+export function w0Guess(due) {
+  const start = addDays(due, -PREG_DAYS), far = (w) => Math.abs(daysBetween(start, w.date));
+  return S.weights.filter((w) => w.kg && w.date >= addDays(start, -180) && w.date < addDays(start, 14 * 7)).sort((a, b) => far(a) - far(b))[0]?.kg ?? null;
+}
+/** Passage en mode grossesse ou post-partum. Grossesse sans terme connu : le poids actuel sert en attendant (w0a : deviné, pas tapé). */
 export function mamaEnter(mode) {
-  const now = weightStatus().now;
-  if (mode === 'preg' && !pregOf().w0 && now) pregOf().w0 = round1(now);
-  if (mode === 'post' && !postOf().w0) postOf().w0 = pregOf().w0 || (now ? round1(now) : undefined);
-  if (mode === 'post' && !postOf().w0) delete postOf().w0;
+  const now = weightStatus().now, P = mode === 'preg' ? pregOf() : mode === 'post' ? postOf() : null;
+  if (!P) return;
+  if (mode === 'preg' && !P.w0) { if (P.due) w0Refresh(P); else if (now) { P.w0 = round1(now); P.w0a = true; } }
+  if (mode === 'post' && !P.w0 && w0Of()) P.w0 = w0Of();
+  // date de début du mode : les jours d'avant gardent leur objectif ; quitter puis reprendre la même grossesse garde la date
+  if (!P.since || (P.until && P.until < addDays(dk(), -1) && !(mode === 'preg' ? P.due : P.birth))) P.since = dk();
+  delete P.until;
+}
+/** Le terme est connu (ou corrigé) : le poids d'avant deviné est recalculé ; celui qu'elle a tapé reste. */
+function w0Refresh(P) {
+  if (P.w0 && !P.w0a) return;
+  const g = w0Guess(P.due);
+  if (g) { P.w0 = round1(g); P.w0a = true; } else { delete P.w0; delete P.w0a; }
 }
 
 /** Passer en grossesse ou en post-partum depuis l'accueil ou la fiche « Mon cycle », puis demander la date. */
@@ -472,14 +529,17 @@ export function mamaEnter(mode) {
     1re séance à 70 % déjà faite, poids d'avant). v0.10.158 : aussi depuis Réglages › Cycle (avant, seul l'accueil le faisait). */
 export function mamaFresh(mode, born = false) {
   const c = cyc();
-  if (c.mode === mode) return;
+  const was = c.on && MAMA_MODES.includes(c.mode) ? c.mode : null;
+  if (c.mode === mode) { if (was) { const P = was === 'preg' ? pregOf() : postOf(); P.since ||= mamaStart(was, P); } return; }
+  if (was) mamaLeave(was);   // v0.10.231
   if (mode === 'preg' && c.preg?.due && c.preg.due < dk()) c.preg = {};
   if (mode === 'post' && c.post?.birth && (born || daysBetween(c.post.birth, dk()) > 280)) c.post = {};
 }
 /** v0.10.158 · terme ou date de naissance : une date d'une autre grossesse (plus de 280 jours d'écart) repart de zéro, comme un nouveau bébé. */
 export function mamaSetDate(P, k, v) {
-  if (P[k] && /^\d{4}-\d{2}-\d{2}$/.test(String(P[k])) && /^\d{4}-\d{2}-\d{2}$/.test(v) && Math.abs(daysBetween(P[k], v)) > 280) for (const x of Object.keys(P)) delete P[x];
+  if (P[k] && /^\d{4}-\d{2}-\d{2}$/.test(String(P[k])) && /^\d{4}-\d{2}-\d{2}$/.test(v) && Math.abs(daysBetween(P[k], v)) > 280) for (const x of Object.keys(P)) if (x !== 'since' && x !== 'until') delete P[x];
   P[k] = v;
+  if (k === 'due') w0Refresh(P);
 }
 export function mamaSwitch(mode, { born = false } = {}) {
   const c = cyc();
@@ -496,7 +556,7 @@ export function openMamaDate() {
   $('#sheet-title').textContent = tr(G ? 'Ta grossesse' : 'Bienvenue au bébé');
   $('#sheet-body').innerHTML = `<p class="small muted" style="margin:2px 0 12px">${tr(G ? 'Forme adapte tes séances semaine par semaine, tes calories et ton assiette.' : 'Forme passe en reprise progressive : périnée d\'abord, puis la muscu en douceur.')} ${healthWhere()}</p>
     <label class="field"><span>${tr(G ? 'Date prévue de l\'accouchement (sur l\'échographie)' : 'Date de l\'accouchement')}</span><input type="date" id="mama-date" ${G ? `min="${dk()}" max="${addDays(dk(), PREG_DAYS)}"` : `max="${dk()}" min="${addDays(dk(), -730)}"`} value="${esc((G ? P.due : P.birth) || '')}"></label>
-    ${G ? '' : `<div class="section-label">${tr('Tu allaites ?')}</div><div class="seg mini portion-mode" role="group" aria-label="${tr('Allaitement')}"><button class="${UI.mamaBreast ? 'on' : ''}" data-action="mama-breast" data-v="1">${tr('Oui')}</button><button class="${UI.mamaBreast ? '' : 'on'}" data-action="mama-breast" data-v="0">${tr('Non')}</button></div>`}
+    ${G ? `<label class="field" style="margin-top:12px"><span>${tr('Ton poids avant la grossesse ({u}), si tu le connais', { u: BU() })}</span><input type="number" inputmode="decimal" step="0.1" min="${Math.round(bwv(30))}" max="${Math.round(bwv(250))}" id="mama-w0" value="${esc(P.w0 && !P.w0a && w0Of() ? bwv(w0Of()) : '')}"></label>` : `<div class="section-label">${tr('Tu allaites ?')}</div><div class="seg mini portion-mode" role="group" aria-label="${tr('Allaitement')}"><button class="${UI.mamaBreast ? 'on' : ''}" data-action="mama-breast" data-v="1">${tr('Oui')}</button><button class="${UI.mamaBreast ? '' : 'on'}" data-action="mama-breast" data-v="0">${tr('Non')}</button></div>`}
     <p class="small muted" style="margin-top:10px">${tr(G ? 'Avant de t\'entraîner, demande l\'accord de ta sage-femme ou de ton médecin.' : 'Césarienne, feu vert de la consultation postnatale : dans Profil › Réglages › Cycle menstruel.')}</p>
     <button class="primary block big" data-action="mama-date-save" style="margin-top:14px">${tr('Enregistrer')}</button>`;
   showSheet();
@@ -508,16 +568,22 @@ export const ACTIONS_MAMA = {
   'mama-breast': (el) => { UI.mamaBreast = el.dataset.v === '1'; document.querySelectorAll<HTMLInputElement>('[data-action="mama-breast"]').forEach((b) => b.classList.toggle('on', b === el)); buzz(6); },
   'mama-date-save': () => {
     const G = cyc().mode === 'preg', v = $('#mama-date')?.value;
-    if (/^\d{4}-\d{2}-\d{2}$/.test(v || '')) { if (G) pregOf().due = v; else postOf().birth = v; }
-    if (!G) postOf().breast = !!UI.mamaBreast;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(v || '')) mamaSetDate(G ? pregOf() : postOf(), G ? 'due' : 'birth', v);
+    if (G) { const w = w0Read($('#mama-w0')?.value); if (w) { pregOf().w0 = w; pregOf().w0a = false; } }
+    if (!G) setNursing(!!UI.mamaBreast);
     save(); closeSheet(); render(); buzz(10);
     toast(tr(G ? 'Mode grossesse activé' : 'Mode après l\'accouchement activé'));
   },
+  // v0.10.231 · après un an, la case « J'allaite » oubliée ajouterait 400 kcal par jour : on demande, tous les 3 mois
+  'mama-bf': () => openChoices(tr('Tu allaites toujours ?'), [
+    { action: 'mama-bf-set', data: { v: 1 }, html: `<b>${tr('Oui')}</b><span class="small muted">${tr('le supplément reste')}</span>` },
+    { action: 'mama-bf-set', data: { v: 0 }, html: `<b>${tr('Non')}</b><span class="small muted">${tr('ton objectif habituel reprend')}</span>` }]),
+  'mama-bf-set': (el) => { const P = postOf(); if (el.dataset.v === '1') P.bfAsk = dk(); else setNursing(false); save(); closeSheet(); render(); buzz(8); toast(tr('C\'est noté : {k} kcal par jour', { k: nf(kcalGoalOf(dk())) })); },
   'mama-open': () => openMama(),
   'mama-learn': () => openMamaLearn(),
   'mama-signs': () => openSigns(),
   'mama-pf': () => openPelvic(),
-  'mama-ok': () => { postOf().ok = true; save(); buzz(10); render(); toast(tr('Feu vert noté : la muscu reprend en douceur')); },
+  'mama-ok': () => { postOf().ok = true; postOf().okAt ||= dk(); save(); buzz(10); render(); toast(tr('Feu vert noté : la muscu reprend en douceur')); },
   'mama-pf-done': () => {
     const c = cyc(), k = dk();
     if (!c.pf || typeof c.pf !== 'object') c.pf = {};
@@ -533,12 +599,12 @@ export function mamaWeightCard() {
   return `<button class="card weight-card" data-action="goto" data-tab="progress" data-p="body" aria-label="${tr('Poids : voir ma courbe')}">
     <div class="row between nowrap"><div><div class="sub">${tr('Poids')}</div><div class="metric">${W.now != null ? bwN(W.now) : '–'}<small>${BU()}</small></div></div>
       <div style="text-align:right"><div class="sub">${tr('Depuis le début')}</div><div class="metric dim">${g ? `${g.gained >= 0 ? '+' : ''}${bwN(g.gained)}` : '–'}<small>${BU()}</small></div></div></div>
-    <p class="small muted" style="margin-top:8px">${g ? tr('Repère à ce terme : {lo} à {hi} {u} (IOM, {b}). Pas d\'objectif de poids pendant la grossesse.', { lo: bwN(g.lo), hi: bwN(g.hi), u: BU(), b: esc(tr(g.band.name)) }) : tr('Indique ton poids d\'avant la grossesse (Réglages › Cycle) et ta taille pour suivre ta prise de poids.')}</p>
+    <p class="small muted" style="margin-top:8px">${g ? tr('Repère à ce terme : {lo} à {hi} {u} (IOM, {b}). Pas d\'objectif de poids pendant la grossesse.', { lo: bwN(g.lo), hi: bwN(g.hi), u: BU(), b: esc(tr(g.band.name)) }) : W.stale && w0Of() && profileOf().height ? tr('Dernière pesée il y a {n} jours : pèse-toi pour comparer au repère. Pas d\'objectif de poids pendant la grossesse.', { n: W.stale }) : tr('Indique ton poids d\'avant la grossesse (Réglages › Cycle) et ta taille pour suivre ta prise de poids.')}</p>
   </button>`;
 }
 /** Note sous la courbe de poids (Progrès › Corps). */
 export function mamaGainNote() {
   const g = pregGain();
   if (!pregInfo()?.due) return '';
-  return `<p class="note info cy-water">${ic('heart')}<span>${g ? tr('Grossesse : {g} depuis le début, repère à ce terme {lo} à {hi} {u}. La ligne d\'objectif ne s\'applique pas pendant la grossesse.', { g: `${g.gained >= 0 ? '+' : ''}${bwN(g.gained)} ${BU()}`, lo: bwN(g.lo), hi: bwN(g.hi), u: BU() }) : tr('Grossesse : la ligne d\'objectif ne s\'applique pas. Indique ton poids d\'avant dans les réglages pour voir ta prise de poids.')}</span></p>`;
+  return `<p class="note info cy-water">${ic('heart')}<span>${g ? tr('Grossesse : {g} depuis le début, repère à ce terme {lo} à {hi} {u}. La ligne d\'objectif ne s\'applique pas pendant la grossesse.', { g: `${g.gained >= 0 ? '+' : ''}${bwN(g.gained)} ${BU()}`, lo: bwN(g.lo), hi: bwN(g.hi), u: BU() }) : w0Of() && profileOf().height ? tr('Grossesse : la ligne d\'objectif ne s\'applique pas. Pèse-toi pour voir ta prise de poids.') : tr('Grossesse : la ligne d\'objectif ne s\'applique pas. Indique ta taille et ton poids d\'avant dans les réglages pour voir ta prise de poids.')}</span></p>`;
 }

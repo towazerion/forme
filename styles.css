@@ -211,7 +211,11 @@ label.field > span { display: block; font-size: 0.75rem; font-weight: 620; color
 .hint { font-size: 0.875rem; color: var(--muted); margin-top: 10px; }
 
 /* Séance */
-.session-head { margin-bottom: 12px; }
+.session-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; padding-top: calc(env(safe-area-inset-top) + 14px); }
+.session-head > .grow { min-width: 0; }
+.session-head h1 { font-size: 1.5rem; font-weight: 750; letter-spacing: -.03em; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.session-head .chrono { flex: none; font-size: 1.375rem; }
+.session-head .icon { flex: none; }
 .chrono { font-size: 1.625rem; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
 .ex-row {
   position: relative; isolation: isolate;
@@ -2604,6 +2608,7 @@ button.plain.cy-undo-late { display: block; margin: 4px 0 0 auto; padding: 6px 2
 @keyframes ob-shake { 0%, 100% { transform: none; } 18% { transform: translateX(-6px); } 36% { transform: translateX(6px); } 54% { transform: translateX(-4px); } 72% { transform: translateX(3px); } }
 @media (prefers-reduced-motion: reduce) { .bump { animation: none; } }
 .ob-limit { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0 0; padding: 10px 12px; border-radius: 14px; font-size: 0.8438rem; line-height: 1.4; }
+.step-ask { margin: 0 0 12px; text-align: left; }
 .ob-limit .ic { flex: none; width: 17px; height: 17px; margin-top: 1px; }
 .ob-limit.warn { background: rgba(245, 165, 36, .12); color: #f5c06a; }
 .ob-limit.max { background: rgba(255, 90, 95, .13); color: #ff8a8d; }

@@ -201,11 +201,11 @@ export function toast(msg, undo?: () => void) {
 export const bar = (value, goal) => `<div class="bar"><i style="width:${goal ? Math.max(0, Math.min(100, (value / goal) * 100)) : 0}%"></i></div>`;
 
 /** Feuille du bas avec un sélecteur − valeur + */
-export const SH = { value: 0, step: 1, min: 0, max: 999, unit: '', onOk: null };
+export const SH = { value: 0, step: 1, min: 0, max: 999, unit: '', onOk: null, check: null, sure: null, asked: false, okTxt: '' };
 /* La valeur se règle avec − et +, ou se tape directement (toucher le chiffre ouvre le clavier).
    steps : tailles de cran proposées pour − et + (ex. charges : 0,5 · 1 · 2,5 · 5). */
-export function openStepper({ title, sub = '', value, step = 1, min = 0, max = 999, unit = '', ok = '', onOk, extra = '', steps = null as number[] | null }) {
-  Object.assign(SH, { value, step, min, max, unit, onOk });
+export function openStepper({ title, sub = '', value, step = 1, min = 0, max = 999, unit = '', ok = '', onOk, extra = '', steps = null as number[] | null, check = null as ((v: number) => string) | null }) {
+  Object.assign(SH, { value, step, min, max, unit, onOk, check, sure: null, asked: false, okTxt: ok || tr('Valider') });
   const sizes = steps ? [...new Set([...steps, step])].sort((a, b) => a - b) : null;
   const dec = step < 1 || !!sizes;
   $('#sheet-title').textContent = title;
@@ -218,12 +218,23 @@ export function openStepper({ title, sub = '', value, step = 1, min = 0, max = 9
     ${sizes ? `<div class="step-sizes"><span class="small muted">${tr('Cran de − et +')}</span><div class="row">${sizes.map((x) => `<button class="chip ${x === step ? 'on' : ''}" data-action="step-size" data-s="${x}">${kg(x)}</button>`).join('')}</div></div>` : ''}
     <p class="small muted step-tip">${tr('Touche le chiffre pour taper la valeur exacte.')}</p>
     ${extra}
+    <div id="step-ask" role="alert"></div>
     <button class="primary block big" data-action="sheet-ok">${esc(ok || tr('Valider'))}</button>
     <button class="plain block" data-action="sheet-close" style="margin-top:6px">${tr('Annuler')}</button>`;
   renderStep();
   showSheet();
 }
+/** v0.10.231 · question posée dans la feuille avant de garder une valeur étonnante ; un second appui la confirme. */
+export function stepAsk(q, sure = false) {
+  const b = $('#step-ask'), ok = $('#sheet-body [data-action="sheet-ok"]');
+  if (b) b.innerHTML = q ? `<p class="ob-limit warn step-ask">${ic('info')}<span>${esc(q)}</span></p>` : '';
+  if (ok) ok.textContent = q && sure ? tr('Oui, enregistrer') : SH.okTxt;
+  SH.asked = !!q;
+}
+/** La valeur a changé depuis la question : elle n'a plus lieu d'être. */
+export function stepClear() { SH.sure = null; if (SH.asked) stepAsk(''); }
 export function renderStep(bump = false) {
+  if (SH.asked) stepClear();
   const el = $('#step-val');
   el.value = Number.isInteger(SH.value) ? String(SH.value) : kg(SH.value);
   // v0.10.174 : valeur trop large pour la place (grand texte, petit écran, « 100,5 ») : le chiffre rapetisse au lieu d'être coupé

@@ -1,6 +1,6 @@
 import { tplReady } from './cardio.ts';
 import { cycleRedFlag, cycleWater } from './cycle.ts';
-import { mamaKcal, pregGain } from './mama.ts';
+import { mamaKcal, postInfo, pregGain } from './mama.ts';
 import { advisedNutrition, cueOf, kcalBounds, profileOf } from './plan.ts';
 import { LOC, getLang, nf, own, pl, tr } from './i18n.ts';
 import { roundTo } from './session.ts';
@@ -21,7 +21,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.230';
+export const APP_VERSION = '0.10.231';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -93,6 +93,8 @@ export const incU = (i) => (U() === 'lb' ? incToLb(i) : i);
 // v0.10.155 : un formateur gardé par langue et par options (toLocaleDateString en recrée un à chaque appel : 30 ms pour la courbe de poids sur 3 ans)
 const DTF = new Map<string, Intl.DateTimeFormat>();
 export const fmtDate = (k, opts: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short' }) => {
+  // v0.10.231 : « 12 mars » d'une autre année se lisait comme cette année ; au-delà de 10 mois d'écart, l'année s'écrit
+  if (opts.day && !opts.year && (opts.month === 'short' || opts.month === 'long') && /^\d{4}-\d{2}-\d{2}$/.test(String(k)) && !('year' in opts) && Math.abs(daysBetween(k, dk())) > 300) opts = { ...opts, year: 'numeric' };
   const key = LOC() + JSON.stringify(opts);
   let f = DTF.get(key);
   if (!f) { f = new Intl.DateTimeFormat(LOC(), opts); DTF.set(key, f); }
@@ -1254,11 +1256,22 @@ export function weightStatus() {
   // sens de l'objectif : +1 le poids doit monter, −1 descendre, 0 rester stable
   const dir = plan.length >= 2 ? Math.sign(round1(plan[plan.length - 1].kg - plan[0].kg)) : 1;
   const d = (a, b) => (a != null && b != null ? (a - b) * (dir || 1) : null);
-  const behind = dir !== 0 && d(cur, t) != null && d(cur, t) < -0.2 && d(prev, tPrev) < -0.2;
-  const ahead = dir !== 0 && d(cur, t) != null && d(cur, t) > 0.8 && d(prev, tPrev) > 0.8;
-  const drift = dir === 0 && cur != null && prev != null && Math.abs(cur - t) > 1.5 && Math.abs(prev - tPrev) > 1.5;
   // v0.10.229 : la vitesse actuelle compte aussi, pas seulement l'écart accumulé (vacances, eau) : au moins 80 % de la baisse prévue sur 7 jours
-  const onPace = cur != null && prev != null && t != null && tPrev != null && (cur - prev) * (dir || 1) >= (t - tPrev) * (dir || 1) * 0.8;
+  let A = cur == null ? null : { kg: cur, t }, B = prev == null ? null : { kg: prev, t: tPrev };
+  // v0.10.231 · pesées toujours espacées (tous les 10 à 14 jours) : les deux dernières, chacune comparée au plan de son jour, pour ne pas
+  // rester sans conseil. Trois pesées de suite à 6-21 jours : un retour de vacances après des pesées quotidiennes attend une vraie semaine.
+  // La dernière date d'au moins une semaine après le dernier changement de calories : sinon elle ne dit rien de lui.
+  if (!A || !B) {
+    const [x, y, z] = S.weights.filter((w) => w.date <= k).sort((a, b) => b.date.localeCompare(a.date)), far = (a, b) => !!(a && b) && daysBetween(b.date, a.date) >= 6 && daysBetween(b.date, a.date) <= 21;
+    if (far(x, y) && far(y, z) && daysBetween(x.date, k) <= 14 && x.date >= addDays(S.settings.kcalSince || '2000-01-01', 7)) { A = { kg: x.kg, t: targetAt(x.date) }; B = { kg: y.kg, t: targetAt(y.date) }; }
+  }
+  const both = !!(A && B && A.t != null && B.t != null);
+  const behind = both && dir !== 0 && d(A.kg, A.t) < -0.2 && d(B.kg, B.t) < -0.2;
+  const ahead = both && dir !== 0 && d(A.kg, A.t) > 0.8 && d(B.kg, B.t) > 0.8;
+  // v0.10.231 : en maintien, seulement si le poids s'éloigne encore depuis trois semaines (un poids stabilisé un peu plus haut n'est pas une dérive)
+  const k3 = addDays(k, -21), old = avg7(k3) ?? S.weights.filter((w) => w.date >= addDays(k, -35) && w.date <= addDays(k, -14)).sort((a, b) => Math.abs(daysBetween(a.date, k3)) - Math.abs(daysBetween(b.date, k3)))[0]?.kg;
+  const drift = both && dir === 0 && old != null && Math.abs(A.kg - A.t) > 1.5 && Math.abs(B.kg - B.t) > 1.5 && (A.kg - old) * Math.sign(A.kg - A.t) >= (S.weights.filter((w) => w.date > addDays(k, -7) && w.date <= k).length >= 3 ? 0.4 : 0.8);   // une pesée isolée bouge plus qu'une moyenne
+  const onPace = both && (A.kg - B.kg) * (dir || 1) >= (A.t - B.t) * (dir || 1) * 0.8;
   return { now, onPace, stale: stale > 14 ? stale : 0, target: t, gap: now != null && t != null ? now - t : null, dir, behind, ahead, drift, start: plan[0], final: plan[plan.length - 1], today: S.weights.find((w) => w.date === k) };
 }
 /** Lecture du poids par rapport au plan : « dans les temps », « 0,8 kg de retard », « stable »… et sa couleur. */
@@ -1351,6 +1364,8 @@ export function nutritionAdvice(base = nutritionAdviceBase) {
     const g = pregGain();
     if (g && g.gained > g.hi + 1) return { tone: 'info', text: tr('Ta prise de poids ({g}) est au-dessus du repère à ce terme ({lo} à {hi}). Parles-en à ta sage-femme : pas de régime pendant la grossesse.', { g: `${bwN(g.gained)} ${BU()}`, lo: bwN(g.lo), hi: `${bwN(g.hi)} ${BU()}` }) };
     if (g && g.gained < g.lo - 1) return { tone: 'info', text: tr('Ta prise de poids ({g}) est sous le repère à ce terme ({lo} à {hi}). Parles-en à ta sage-femme, et vérifie que tu manges assez pour ton activité.', { g: `${bwN(g.gained)} ${BU()}`, lo: bwN(g.lo), hi: `${bwN(g.hi)} ${BU()}` }) };
+    const I: any = postInfo(), ask = S.cycle?.post?.bfAsk;
+    if (I?.breast && I.days >= 365 && !(ask && daysBetween(ask, dk()) < 90)) return { tone: 'info', text: tr('Tu allaites toujours ? Ton objectif compte encore environ 400 kcal par jour pour le lait.'), action: 'mama-bf', label: tr('Répondre') };
     return null;
   }
   const adv: any = base();
@@ -1363,7 +1378,7 @@ export function nutritionAdviceBase() {
   // v0.9.90 · objectif de poids atteint, ou plan terminé : on ne continue pas le déficit (ou le surplus) indéfiniment
   if (W.dir !== 0 && W.now != null && W.final && !(typeof mamaKcal === 'function' && mamaKcal() != null)) {
     const reached = W.dir < 0 ? W.now <= W.final.kg + 0.2 : W.now >= W.final.kg - 0.2, over = W.final.date < dk();
-    if (reached || over) return { goal: reached ? 'reached' : 'over', kg: W.final.kg, early: reached ? daysBetween(dk(), W.final.date) : 0, tone: reached ? 'good' : 'info', text: reached ? tr('Objectif atteint : {w} kg ! Passe en maintien pour garder ce résultat, ou fixe-toi un nouvel objectif dans Profil.', { w: dec(W.final.kg) }) : tr('Ton plan de poids est terminé. Passe en maintien, ou fixe-toi un nouvel objectif dans Profil.'), action: 'goal-set', label: tr('Passer en maintien'), g: 'fit' };
+    if (reached || over) return { goal: reached ? 'reached' : 'over', kg: W.final.kg, early: reached ? daysBetween(dk(), W.final.date) : 0, tone: reached ? 'good' : 'info', text: reached ? tr('Objectif atteint : {w} ! Passe en maintien pour garder ce résultat, ou fixe-toi un nouvel objectif dans Profil.', { w: bwT(W.final.kg) }) : tr('Ton plan de poids est terminé. Passe en maintien, ou fixe-toi un nouvel objectif dans Profil.'), action: 'goal-set', label: tr('Passer en maintien'), g: 'fit' };
   }
   const settled = daysBetween(st.kcalSince || '2000-01-01', dk()) >= 14;
   // v0.9.88 : le conseil ne propose jamais de passer la butée (plancher, zone d'un mineur, sous-poids)
@@ -1382,6 +1397,8 @@ export function nutritionAdviceBase() {
     }
     if (W.ahead && settled && !atFloor) return { tone: 'info', text: tr('Tu prends un peu vite, ce qui ajoute surtout du gras : passe à {k} kcal.', { k: K(downTo) }), ...down };
   } else if (W.dir < 0) {   // le poids doit descendre
+    // v0.10.231 : déjà au bas de la zone santé (ancien objectif, ou 70 ans passés entre-temps) : on propose le maintien, pas de bouger plus
+    if (A?.under) return { tone: 'info', text: tr(A.minor && A.bmi >= 18.5 ? 'Avant 18 ans, pas besoin de descendre plus : ton corps grandit encore. Passe en maintien.' : profileOf().age >= 70 ? 'Ton poids est déjà bas pour ta taille et ton âge : Forme ne propose pas de descendre plus. Passe en maintien.' : 'Ton poids est déjà bas pour ta taille : Forme ne propose pas de descendre plus. Passe en maintien.'), action: 'goal-set', label: tr('Passer en maintien'), g: 'fit' };
     if (W.behind && W.onPace) return null;
     if (W.behind && F.logged >= 4 && F.ok < 5) return { tone: 'warn', text: tr(pl(F.ok) ? 'Le poids ne descend pas comme prévu, mais tu n\'as tenu tes {k} kcal que {n} jours sur 7. Avant de baisser, vise la régularité.' : 'Le poids ne descend pas comme prévu, mais tu n\'as tenu tes {k} kcal que {n} jour sur 7. Avant de baisser, vise la régularité.', { k: K(st.kcal), n: F.ok }) };
     if (W.behind && settled && atFloor) return { tone: 'info', text: tr('Le poids ne descend pas comme prévu, mais tes calories sont déjà au plus bas conseillé : bouge un peu plus (marche) ou allonge la durée de ton objectif.') };

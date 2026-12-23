@@ -18,9 +18,11 @@ export const obSteps = (d) => (d?.own ? ['hello', 'goal', 'you', 'level', 'equip
 export const goalReset = (d) => { if (!d.goalPick) d.goalKg = null; };
 /** Pas sous le poids santé de sa taille (ou son poids actuel s'il est déjà dessous). */
 export function goalFloor(d) {
-  const f = minHealthyKg({ height: d.height }) ?? 30;
+  const f = minHealthyKg({ height: d.height, age: d.age }) ?? 30;
   return d.weight ? Math.min(f, d.weight) : f;
 }
+/** Pourquoi pas plus bas, selon l'âge. */
+export const floorTxt = (d) => tr(d.age != null && d.age < 18 ? 'Avant 18 ans, Forme ne vise pas plus bas : ton corps grandit encore.' : d.age >= 70 ? 'C\'est le bas de la zone santé pour ta taille et ton âge : Forme ne vise pas plus bas.' : 'C\'est le bas de la zone santé pour ta taille : Forme ne vise pas plus bas.');
 /** Lit le champ « Poids visé » : vide = l'app propose ; sinon le chiffre exact. */
 export function readTarget(d, raw: string, toKg) {
   const v = num(raw);
@@ -29,7 +31,7 @@ export function readTarget(d, raw: string, toKg) {
   let kg = Math.round(toKg(v) * 100) / 100;
   if (!(kg >= 30 && kg <= 250)) { toast(tr('Poids visé entre {a} et {b} {u}', { a: bwN(30), b: bwN(250), u: BU() })); return; }
   const lo = goalFloor(d);
-  if (kg < lo - 0.05) { kg = lo; toast(tr('Pas sous {x} {u} : c\'est le bas de la zone santé pour ta taille', { x: bwN(lo), u: BU() })); }
+  if (kg < lo - 0.05) { kg = lo; toast(`${tr('Poids visé ramené à {x} {u}.', { x: bwN(lo), u: BU() })} ${floorTxt(d)}`); }
   d.goalKg = kg; d.goalPick = true;
 }
 /** Poids visé donné d'avance : la durée la plus courte (3 à 12 mois) qui garde un rythme conseillé. */

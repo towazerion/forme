@@ -31,6 +31,10 @@ import { bar, beep, buzz, ic, keepAwake, setModal, showSheet, stopTimer, toast }
 // v0.10.72 · la charge en gros chiffres rétrécit si elle est longue (« 102.5 », « +27.5 ») au lieu de sortir de sa carte à 320 px
 // --n = largeur du nombre en chiffres (point ou virgule ≈ un demi-chiffre) ; la règle CSS .target .big-num[style] fait le calcul
 function bnFit(v: string, sign = 0) { const n = [...String(v)].reduce((a, c) => a + (/[.,\u00a0\u202f]/.test(c) ? 0.45 : 1), sign); return ` style="--n:${n.toFixed(2)}"`; }
+/** v0.10.232 · en-tête d'une séance (muscu et cardio) : une seule ligne au lieu du grand titre et du chrono l'un sous l'autre.
+    Le bouton « Série terminée » se voit ainsi sans faire défiler, même sur un petit téléphone. */
+export const sessionHead = (sub, name, since = '', t = '') => `<div class="session-head"><div class="grow"><div class="sub">${sub}</div><h1>${esc(tr(name))}</h1></div>
+    <div class="chrono" ${since}>${t}</div><button class="icon" data-action="quit" aria-label="${tr('Quitter la séance')}">${ic('x')}</button></div>`;
 export function sessionView() {
   if (S.active.kind === 'cardio') return cardioView();
   const a = S.active;
@@ -142,11 +146,7 @@ export function sessionView() {
   const addBtn = `<button class="tinted block with-ic sx-add" data-action="sx-add">${ic('plus')}${tr('Ajouter un exercice')}</button>`;
   const empty = !a.items.length ? `<div class="card empty-hero sx-empty"><h2>${tr('Séance libre')}</h2><p class="small muted">${tr('Ajoute les exercices au fil de la séance : charges et progression sont reprises si tu les as déjà faits.')}</p></div>` : '';
   return `
-    <h1 class="sr-only">${esc(tr(a.name || 'Séance libre'))}</h1>
-    <div class="row between session-head">
-      <div><div class="sub">${tr('{a} / {b} exercices', { a: doneN, b: a.items.length })}</div><div class="chrono" data-since="${a.start}"></div></div>
-      <button class="icon" data-action="quit" aria-label="${tr('Quitter la séance')}">${ic('x')}</button>
-    </div>
+    ${sessionHead(tr('{a} / {b} exercices', { a: doneN, b: a.items.length }), a.name || 'Séance libre', `data-since="${a.start}"`)}
     ${bar(doneN, Math.max(1, a.items.length))}
     ${a.mama || a.reset || pregInfo()?.due ? `<p class="soft-note mama-sn">${ic('heart')}<span>${tr(a.reset ? 'Première séance depuis la naissance : charges à 70 % de celles d\'avant, une série de moins.' : a.mama ? 'Reprise après l\'accouchement : une série de moins.' : 'Grossesse : charges gardées, tu dois pouvoir parler.')} ${tr('Arrête-toi au moindre signe inhabituel.')} <button class="linkish" data-action="mama-signs">${tr('Quand arrêter')}</button></span></p>` : ''}
     ${a.soft ? `<p class="soft-note">${ic('heart')}<span>${a.short ? tr('Séance courte : les {n} exercices principaux, une série de moins.', { n: SHORT_N }) : tr('Version douce : une série de moins, charges gardées.')} ${tr('Écoute-toi, arrête-toi si ça ne va pas.')}</span></p>` : ''}

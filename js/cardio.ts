@@ -8,7 +8,7 @@ import { GPS, gpsAble, gpsStart, gpsStop, gpsTxt } from './gps.ts';
 import { postInfo, pregInfo } from './mama.ts';
 import { ageNow, profileOf, tplMinutes } from './plan.ts';
 import { render } from './render.ts';
-import { badgesWonHTML, confettiHTML, streak, streakAfter } from './session.ts';
+import { badgesWonHTML, confettiHTML, streak, streakAfter, sessionHead } from './session.ts';
 import { checkChallenges } from './social.ts';
 import { cardioKm, earnedBadges } from './stats.ts';
 import { beep, buzz, ic, keepAwake, stopTimer } from './ui.ts';
@@ -392,10 +392,7 @@ const hrNote = () => (hrZone(0) ? `<p class="small muted cd-hr">${tr('Battements
 export function cardioView() {
   const a = S.active, T = trackOf(a.track), act = CARDIO[T.act], total = blocksSec(a.blocks);
   const raw = cdRaw(a), paused = !!a.run?.pause;
-  const head = `<h1 class="sr-only">${esc(tr(a.name || act.name))}</h1><div class="row between session-head">
-      <div><div class="sub">${esc(tr(act.name))} · ${stageLabel({ track: a.track, stage: a.stage })}</div>
-        <div class="chrono" ${a.run && !paused && !a.ended ? `data-since="${a.run.t0 + a.run.paused}"` : ''}>${fmtDur(raw)}</div></div>
-      <button class="icon" data-action="quit" aria-label="${tr('Quitter la séance')}">${ic('x')}</button></div>`;
+  const head = sessionHead(`${esc(tr(act.name))} · ${stageLabel({ track: a.track, stage: a.stage })}`, a.name || act.name, a.run && !paused && !a.ended ? `data-since="${a.run.t0 + a.run.paused}"` : '', fmtDur(raw));
   if (!a.run && !a.ended) {
     const warn = act.impact && capacityOf(profileOf()).gentle;
     return `${head}<div class="card cd-card cd-intro">

@@ -1971,8 +1971,10 @@ test('calories : supplément de grossesse, jamais de déficit ; allaitement +330
   pregAt(20, { w0: 60 }); expect(T.mamaKcal(), Math.round((keep + 340) / 50) * 50);
   pregAt(32, { w0: 60 }); expect([T.mamaKcal(), T.kcalGoalOf(T.dk())], [Math.round((keep + 452) / 50) * 50, Math.round((keep + 452) / 50) * 50]);
   postAt(3); expect(T.mamaKcal(), keep);                       // 6 premières semaines : pas de déficit
-  postAt(10); expect(T.mamaKcal(), null);                      // sans allaitement : l'objectif habituel revient
-  postAt(10, { breast: true }); expect(T.mamaKcal(), Math.round((keep + 330 - 300) / 50) * 50);   // perte lente seulement
+  postAt(10); expect(T.mamaKcal(), keep);                      // v0.10.231 : sans feu vert postnatal, pas encore de déficit
+  postAt(10); T.postOf().ok = true; expect(T.mamaKcal(), null);   // sans allaitement : l'objectif habituel revient
+  postAt(10, { breast: true }); expect(T.mamaKcal(), Math.round((keep + 330) / 50) * 50);
+  postAt(10, { breast: true, ok: true }); expect(T.mamaKcal(), Math.round((keep + 330 - 300) / 50) * 50);   // perte lente seulement
   postAt(4, { breast: true }); expect(T.mamaKcal(), Math.round((keep + 330) / 50) * 50);
   T.S.cycle.on = false; expect(T.kcalGoalOf(T.dk()), 1500);
 });
@@ -3610,7 +3612,9 @@ test('échecs à la charge la plus légère : la fourchette ne descend plus', ()
 test('protéines sur le poids d\'un IMC de 25 en forte corpulence ; 2 renforcements en « surtout du cardio »', () => {
   const p = prof({ height: 170, goal: 'fat' }), n = T.nutritionFor(p, 120), lean = T.nutritionFor(p, 70);
   expect(n.protein < 120 * 1.6, true);
-  expect(n.protein <= T.nutritionFor(p, 72.25).protein + 5, true);
+  expect(n.protein <= T.nutritionFor(p, 72.25).protein * 1.2, true);
+  // v0.10.231 : pas de marche en passant l'IMC de 30 (86,7 kg), et jamais moins de protéines en pesant plus
+  const pr = (kg) => T.nutritionFor(p, kg).protein; expect(Math.abs(pr(86.5) - pr(87)) <= 5, true); for (let k = 60; k < 140; k++) expect(pr(k + 1) >= pr(k), true, `${k} kg`);
   expect(lean.protein > 0, true);
   expect(T.cardioSplit({ cardio: 'main', days: 3 }), { cardio: 1, renfo: 2 });
 });
@@ -3757,7 +3761,7 @@ test('intertitres : rôle titre, niveau 2 dans un écran et 3 dans une feuille, 
 });
 test('écrans plein cadre : séance, cardio, bilan et rang ont un titre principal pour TalkBack (v0.10.94)', () => {
   const rd = (f) => fs.readFileSync(path.join(root, 'js', f), 'utf8');
-  expect([/<h1 class="sr-only">\$\{esc\(tr\(a\.name \|\| 'Séance libre'\)\)\}<\/h1>/.test(rd('session.ts')), /<h1 class="sr-only">/.test(rd('cardio.ts')),
+  expect([/<h1>Push &lt;b<\/h1>/.test(T.sessionHead('1 / 3', 'Push <b')), /\bhead = sessionHead\(/.test(rd('cardio.ts')) && /\$\{sessionHead\(/.test(rd('session.ts')),
     /hero-title" role="heading" aria-level="1"/.test(rd('session.ts')), /<h1 class="sr-only">\$\{tr\('Mon niveau de force'\)\}<\/h1>/.test(rd('level.ts'))], [true, true, true, true]);
 });
 test('liens reçus : 3 000 contenus au hasard ne font jamais planter la lecture, et ce qui passe reste borné (v0.10.97)', () => {
@@ -5082,7 +5086,7 @@ test('performance (v0.10.155) : dates et nombres identiques avec les formateurs 
     for (const l of ['fr', 'en']) {
       T.setLang(l);
       const loc = l === 'en' ? 'en-US' : 'fr-FR';
-      for (const o of opts) for (const k of ['2026-01-05', '2026-12-22', '2024-02-29']) {
+      for (const o of opts) for (const k of [day(200), day(3), T.addDays(today, 40)]) {   // v0.10.231 : au-delà de 300 jours, l'année s'ajoute
         const want = new Date(`${k}T12:00`).toLocaleDateString(loc, o || { weekday: 'short', day: 'numeric', month: 'short' });
         expect(T.fmtDate(k, o), want, `fmtDate ${l} ${k} ${JSON.stringify(o)}`);
       }
@@ -6419,7 +6423,7 @@ test('calories (v0.10.229) : en perte, jamais remontées au-dessus du calcul con
   W((n) => 131 + n * 0.12); T.S.settings.kcal = 2600; expect([T.weightStatus().behind, T.weightStatus().onPace, T.nutritionAdviceBase()], [true, true, null]);
   // maintien : le poids au-dessus de la courbe ne fait jamais passer sous la butée
   T.S.settings.profile = { ...T.defaultProfile(), goal: 'fit', sex: 'f', age: 30, height: 167, level: 'new' }; Object.assign(T.S.settings, { goal: 'fit', kcal: 1200, plan: [{ date: day(60), kg: 58 }, { date: T.addDays(T.dk(), 100), kg: 58 }] });
-  W(() => 60.5); expect([T.weightStatus().drift, T.nutritionAdviceBase()?.action], [true, undefined]);
+  W((n) => 60.8 - n * 0.05); expect([T.weightStatus().drift, T.nutritionAdviceBase()?.action], [true, undefined]);
 });
 test('défis solo (v0.10.230) : test, séances calculées, versions du geste, but atteint', () => {
   T.S.cycle = { on: false }; T.S.settings.profile = { ...T.defaultProfile(), level: 'new', age: 30, equip: 'bw', place: 'bw' };
@@ -6452,6 +6456,96 @@ test('défis solo (v0.10.230) : blocs à répétitions, garde-fous, sauvegarde a
   T.S.cycle = { on: false }; const d = T.sanitize(JSON.parse(JSON.stringify({ ...T.S, skills: [r, { ...r }, null, { id: 'x' }, { id: 'plank', at: day(3), m: 'a', k: -4, hist: [{ id: 'non', v: 1 }, { id: day(2), v: 40, k: 0 }], adj: 99 }] })));
   expect(d.skills.map((x) => [x.id, x.k, x.m, x.adj, x.hist.length]), [['push', 3, 10, 1, 0], ['plank', 0, null, 1.4, 1]]);
   const b = { skills: [r] }, L = { skills: [{ ...r, n: 1 }] }, R = { skills: [r, { ...r, id: 'plank' }] }; expect(T.merge3(b, L, R).skills.map((x) => [x.id, x.n]), [['push', 1], ['plank', 0]]);
+});
+
+test('grossesse (v0.10.231) : poids d\'avant retrouvé dans les pesées, jamais celui du 6e mois ; pas de verdict sur une vieille pesée', () => {
+  T.S.settings.profile = { ...T.defaultProfile(), goal: 'fat', sex: 'f', age: 30, height: 165 };
+  const due = T.addDays(T.dk(), 280 - 26 * 7), start = T.addDays(due, -280);
+  T.S.weights = [{ date: T.addDays(start, -20), kg: 60 }, { date: T.addDays(start, 100), kg: 63 }, { date: T.dk(), kg: 68 }];
+  T.S.cycle = { on: true, mode: 'natural', periods: [], log: {} };
+  T.mamaSwitch('preg'); expect(T.pregOf().w0a, true, 'deviné en attendant le terme');
+  T.mamaSetDate(T.pregOf(), 'due', due); expect([T.pregOf().w0, T.pregGain().gained], [60, T.round1(T.avg7(T.dk()) - 60)]);
+  // aucune pesée d'avant : on ne devine pas
+  T.S.weights = [{ date: T.dk(), kg: 68 }]; T.S.cycle = { on: true, mode: 'natural', periods: [], log: {} };
+  T.mamaSwitch('preg'); T.mamaSetDate(T.pregOf(), 'due', due); expect([T.pregOf().w0, T.pregGain(), T.nutritionAdvice()], [undefined, null, null]);
+  // un poids tapé reste
+  T.pregOf().w0 = 61; T.mamaSetDate(T.pregOf(), 'due', T.addDays(due, 3)); expect(T.pregOf().w0, 61);
+  T.S.weights = [{ date: day(30), kg: 61 }]; expect(T.pregGain(), null, 'pesée d\'il y a un mois');
+  // le Profil montre les calories de la grossesse, sans poids visé
+  T.UI.planOpen = true; const h = T.VIEWS.settings(); expect([/perdre du gras\./.test(h), h.includes(T.nf(T.mamaKcal())), /Appliquer/.test(h)], [false, true, false]); T.UI.planOpen = false;
+});
+test('grossesse (v0.10.231) : déclarer ou quitter un mode ne rejuge pas les jours passés ; allaiter après un an', () => {
+  T.S.settings.profile = { ...T.defaultProfile(), goal: 'fat', sex: 'f', age: 30, height: 165 }; Object.assign(T.S.settings, { goal: 'fat', kcal: 1500 }); T.S.weights = [{ date: T.dk(), kg: 60 }];
+  T.S.cycle = { on: true, mode: 'natural', periods: [], log: {} };
+  T.mamaSwitch('preg'); T.mamaSetDate(T.pregOf(), 'due', T.addDays(T.dk(), 180));
+  expect([T.kcalGoalOf(day(3)), T.kcalGoalOf(T.dk()) > 1500], [1500, true]);
+  // aller-retour le même jour : rien ne bouge ; puis 60 jours plus tard, le bébé est là : les jours de grossesse gardent leur supplément
+  const P = T.pregOf(); P.since = day(60); const old = T.kcalGoalOf(day(10));
+  T.ACTIONS['cycle-mode']({ dataset: { v: 'natural' } }); expect([T.kcalGoalOf(day(10)), T.kcalGoalOf(T.dk())], [old, 1500]);
+  T.ACTIONS['cycle-mode']({ dataset: { v: 'preg' } }); expect([T.pregOf().since, T.pregOf().until, T.kcalGoalOf(day(10))], [day(60), undefined, old]);
+  T.mamaSwitch('post', { born: true }); expect([T.kcalGoalOf(day(10)), T.pregOf().until], [old, day(1)]);
+  // sauvegarde d'avant (sans date de début) : comme avant
+  pregAt(20, { w0: 60 }); expect(T.mamaModeAt(day(5)), 'preg');
+  postAt(60, { breast: true }); const w = T.mamaKcal(); expect(w > 1500, true, 'le supplément reste'); T.postOf().breast = false; expect(T.mamaKcal(), null);
+});
+test('poids (v0.10.231) : pesée étonnante confirmée ; objectif jamais trop bas avant 18 ans ni après 70 ; dates d\'une autre année', () => {
+  T.S.cycle = { on: false }; T.S.weights = [{ date: day(3), kg: 78 }];
+  expect([T.weighDoubt(T.dk(), 77.2), T.weighDoubt(T.dk(), 81), !!T.weighDoubt(T.dk(), 87), !!T.weighDoubt(T.dk(), 70)], ['', '', true, true]);
+  T.S.weights = [{ date: day(200), kg: 78 }]; expect(T.weighDoubt(T.dk(), 90), '', '6 mois plus tard : possible'); T.S.weights = []; expect(T.weighDoubt(T.dk(), 90), '');
+  const h2 = 1.7 * 1.7; expect([16, 40, 72].map((age) => T.minHealthyKg({ age, height: 170 })), [25, 18.5, 22].map((i) => T.round1(i * h2)));
+  expect([T.noDeficit({ age: 72, height: 170 }, 62), T.noDeficit({ age: 60, height: 170 }, 62), T.goalFloor({ age: 72, height: 170, weight: 80 })], [true, false, T.round1(22 * h2)]);
+  expect(/\d{4}/.test(T.fmtDate(day(400), { day: 'numeric', month: 'long' })), true); expect(/\d{4}/.test(T.fmtDate(day(100), { day: 'numeric', month: 'long' })), false); expect(/\d{4}/.test(T.fmtDate(day(400), { day: 'numeric', month: 'numeric' })), false);
+});
+test('calories (v0.10.231) : changer d\'objectif donne le calcul conseillé ; pesée tous les 12 jours ; maintien stabilisé', () => {
+  T.S.cycle = { on: false }; T.S.settings.kcalSince = day(60);
+  for (const goal of ['fat', 'muscle', 'fit', 'strength']) for (const [sex, age, height, kg] of [['m', 25, 180, 95], ['f', 45, 165, 72], ['m', 16, 175, 60], ['f', 72, 160, 60]]) {
+    T.S.settings.profile = { ...T.defaultProfile(), sex, age, height, goal: 'fit' }; T.S.weights = [{ date: T.dk(), kg }];
+    T.ACTIONS['goal-set']({ dataset: { g: goal } }); const A = T.advisedNutrition(); expect(Math.abs(A.kcal - T.S.settings.kcal) < 100, true, `${goal} ${sex} ${age} ans : ${T.S.settings.kcal} contre ${A.kcal}`);
+  }
+  T.S.settings.profile = { ...T.defaultProfile(), goal: 'fat', sex: 'm', age: 40, height: 180 };
+  Object.assign(T.S.settings, { goal: 'fat', kcal: 2300, kcalSince: day(60), plan: [{ date: day(60), kg: 95 }, { date: T.addDays(T.dk(), 120), kg: 86 }] });
+  T.S.weights = [60, 48, 36, 24, 12, 1].map((n) => ({ date: day(n), kg: 95 })); expect([T.weightStatus().behind, T.nutritionAdviceBase()?.action], [true, 'kcal-down']);
+  T.S.weights = [60, 30].map((n) => ({ date: day(n), kg: 95 })); expect(T.weightStatus().behind, false, 'rien de récent');
+  Object.assign(T.S.settings, { goal: 'fit', plan: [{ date: day(60), kg: 70 }, { date: T.addDays(T.dk(), 120), kg: 70 }] }); T.S.settings.profile.goal = 'fit';
+  const W = (f) => { T.S.weights = Array.from({ length: 15 }, (_, i) => ({ date: day(14 - i), kg: f(14 - i) })); };
+  W(() => 72); expect(T.weightStatus().drift, false, 'stabilisé à +2 kg'); W((n) => 72.5 - n * 0.06); expect(T.weightStatus().drift, true);
+});
+
+test('grossesse (v0.10.231, relecture) : anciennes sauvegardes, feu vert daté, date de naissance absente, allaitement au-delà d\'un an', () => {
+  T.S.settings.profile = { ...T.defaultProfile(), goal: 'fat', sex: 'f', age: 30, height: 165 }; Object.assign(T.S.settings, { goal: 'fat', kcal: 1500 }); T.S.weights = [{ date: T.dk(), kg: 60 }];
+  const goal = (n) => T.kcalGoalOf(day(n));
+  // déjà enceinte avant la mise à jour (pas de date de début) : « Bébé est là », puce « Enceinte » retouchée, suivi coupé : hier ne change pas
+  pregAt(38, { w0: 60 }); const was = goal(5); T.mamaSwitch('post', { born: true }); expect([goal(5), T.pregOf().until], [was, day(1)], 'bébé');
+  pregAt(30, { w0: 60 }); const w2 = goal(5); T.ACTIONS['cycle-mode']({ dataset: { v: 'preg' } }); expect(goal(5), w2, 'même puce');
+  T.mamaLeave('preg'); T.S.cycle.on = false; expect([goal(5), goal(0)], [w2, 1500], 'suivi coupé'); T.S.cycle.on = true; T.mamaEnter('preg'); expect([goal(5), goal(0)], [w2, w2], 'suivi rallumé');
+  // feu vert coché aujourd'hui : les jours d'avant gardent l'entretien ; sans date de naissance : jamais de déficit
+  postAt(10, { since: day(70) }); const w3 = goal(5); T.ACTIONS['mama-ok'](); expect([goal(5), goal(0), w3 > 1500], [w3, 1500, true]);
+  T.S.cycle = { on: true, mode: 'post', periods: [], log: {}, post: {} }; expect(goal(0) > 1500, true, 'sans date');
+  // allaitement : demandé après un an, arrêté à deux ans, jours déjà vécus d'une ancienne sauvegarde inchangés
+  postAt(55, { breast: true, ok: true }); T.mamaBoot(); expect([goal(0) > 1500, goal(3), T.nutritionAdvice()?.action, T.postOf().bfFrom], [true, 1500, 'mama-bf', T.dk()]);
+  T.postOf().bfFrom = day(2); expect([goal(1) > 1500, goal(3)], [true, 1500], 'le lendemain, hier garde son supplément');
+  T.ACTIONS['mama-bf-set']({ dataset: { v: '1' } }); expect(T.nutritionAdvice(), null); T.ACTIONS['mama-bf-set']({ dataset: { v: '0' } }); expect([goal(0), goal(1) > 1500], [1500, true], '« Non » vaut à partir d\'aujourd\'hui');
+  postAt(106, { breast: true, ok: true }); expect(goal(0), 1500, 'plus de deux ans');
+  // poids du 6e mois noté par une ancienne version : pas pris pour le poids d'avant ; un poids tapé, si
+  pregAt(30, { w0: 68 }); T.S.cycle.preg.w0 = 68; T.S.weights = [{ date: day(20), kg: 68 }, { date: T.dk(), kg: 69 }]; expect([T.w0Of(), T.pregGain()], [null, null]);
+  T.S.weights.unshift({ date: day(215), kg: 61 }); expect([T.w0Of(), T.pregGain().gained], [61, 8]); T.pregOf().w0a = false; expect(T.w0Of(), 68);
+  pregAt(30, { w0: 70 }); T.S.weights = [69.4, 70.6, 69.5, 70.5].map((kg, i) => ({ date: day(30 - i), kg })); expect(T.w0Of(), null, 'moyenne sur 7 jours');
+});
+test('poids (v0.10.231, relecture) : bas de la zone santé, retour de vacances, bruit de la balance en maintien', () => {
+  T.S.cycle = { on: false };
+  T.S.settings.profile = { ...T.defaultProfile(), goal: 'fat', sex: 'f', age: 72, height: 160 }; Object.assign(T.S.settings, { goal: 'fat', kcal: 1550, kcalSince: day(60), plan: [{ date: day(60), kg: 58 }, { date: T.addDays(T.dk(), 60), kg: 50 }] });
+  T.S.weights = Array.from({ length: 20 }, (_, i) => ({ date: day(19 - i), kg: 56 })); const a = T.nutritionAdviceBase(); expect([a.action, a.g, /déjà bas pour ta taille et ton âge/.test(a.text)], ['goal-set', 'fit', true]);
+  // pesées quotidiennes, deux semaines d'absence, une pesée au retour : pas de verdict
+  T.S.settings.profile = { ...T.defaultProfile(), goal: 'fat', sex: 'm', age: 40, height: 180 }; Object.assign(T.S.settings, { kcal: 2300, plan: [{ date: day(60), kg: 95 }, { date: T.addDays(T.dk(), 120), kg: 86 }] });
+  T.S.weights = Array.from({ length: 20 }, (_, i) => ({ date: day(35 - i), kg: 95 })).concat([{ date: T.dk(), kg: 95 }]); expect(T.weightStatus().behind, false);
+  // tous les 12 jours, calories changées après la dernière pesée : pas de deuxième baisse sur les mêmes pesées
+  T.S.weights = [50, 38, 26, 14].map((n) => ({ date: day(n), kg: 95 })); T.S.settings.kcalSince = day(14); expect(T.nutritionAdviceBase(), null);
+  // maintien : +2 kg stable avec du bruit, presque jamais « le poids monte » ; une vraie montée se voit
+  Object.assign(T.S.settings, { goal: 'fit', kcalSince: day(60), plan: [{ date: day(90), kg: 70 }, { date: T.addDays(T.dk(), 120), kg: 70 }] }); T.S.settings.profile.goal = 'fit';
+  let x = 11; const rnd = () => ((x = (x * 16807) % 2147483647) / 2147483647), g = () => (rnd() + rnd() + rnd() + rnd() - 2) * 0.87;
+  const share = (up) => { let n = 0; for (let r = 0; r < 60; r++) { T.S.weights = Array.from({ length: 36 }, (_, i) => ({ date: day(35 - i), kg: T.round1(72.6 - (35 - i) * up / 7 + g()) })); n += T.weightStatus().drift; } return n / 60; };
+  expect([share(0) <= 0.15, share(0.3) >= 0.7], [true, true], `${share(0)} / ${share(0.3)}`);
+  const ask = {}; T.openStepper({ title: 'x', value: 70, min: 30, max: 250, unit: 'kg', check: () => 'sûr ?', onOk: (v) => { ask.v = v; } }); T.ACTIONS['sheet-ok'](); expect([ask.v, T.SH.asked], [undefined, true]); T.ACTIONS['sheet-ok'](); expect(ask.v, 70);
 });
 
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même

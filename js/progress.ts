@@ -378,7 +378,7 @@ AFTER.progress = () => {
   if ($('#ch-measure')) {
     const k = MEASURES.some(([x]) => x === UI.mKey) ? UI.mKey : 'arm';
     const M = [...S.measures].sort((a, b) => a.date.localeCompare(b.date)).filter((m) => m[k] != null);
-    chart('ch-measure', { title: tr(MEASURES.find(([x]) => x === k)?.[1] || 'Mesure'), unit: LEN(), labels: M.map((m) => fmtDate(m.date, { day: 'numeric', month: 'short' })), series: [{ data: M.map((m) => lenV(m[k])), color: k === 'waist' ? '--orange' : '--green', width: 2.6 }] });
+    chart('ch-measure', { title: tr(MEASURES.find(([x]) => x === k)?.[1] || 'Mesure'), unit: LEN(), labels: M.map((m) => fmtDate(m.date, { day: 'numeric', month: 'short', year: undefined })), series: [{ data: M.map((m) => lenV(m[k])), color: k === 'waist' ? '--orange' : '--green', width: 2.6 }] });
   }
   if (UI.statEx && $('#ch-ex')) {
     const pts = S.sessions.map((s) => ({ date: s.date, r: s.results.find((r) => r.name === UI.statEx && r.w > 0 && r.outcome !== 'skip') })).filter((p) => p.r);

@@ -89,8 +89,11 @@ export function trainingKcal(p, weight, tpls = null) {
 export const bmiOf = (p, weight) => (p?.height && weight ? weight / (p.height / 100) ** 2 : null);
 export const isObese = (p, weight) => (bmiOf(p, weight) || 0) >= 30;
 /** v0.9.88 · Pas de perte de poids proposée en sous-poids (IMC < 18,5), ni avant 18 ans hors surpoids (IMC < 25). */
-export const noDeficit = (p, weight) => { const i = bmiOf(p, weight); return i != null && (i < 18.5 || (isMinor(p) && i < 25)); };
-export const minHealthyKg = (p) => (p?.height ? round1(18.5 * (p.height / 100) ** 2) : null);
+/** v0.10.231 · bas de la zone santé : IMC 18,5 ; 22 à partir de 70 ans (HAS 2021 : en dessous, risque de dénutrition) ; 25 avant 18 ans
+    (pas de perte de poids proposée hors surpoids). */
+export const floorBmi = (p) => (isMinor(p) ? 25 : p?.age >= 70 ? 22 : 18.5);
+export const noDeficit = (p, weight) => { const i = bmiOf(p, weight); return i != null && i < floorBmi(p); };
+export const minHealthyKg = (p) => (p?.height ? round1(floorBmi(p) * (p.height / 100) ** 2) : null);
 export const KCAL = { def: 750, surMin: 150, sur: 500 };
 export const KCAL_HARD = {
   new: { def: 1250, bmr: 0.85, f: 1200, m: 1500, sur: 1250 },
@@ -144,8 +147,9 @@ export function nutritionFor(p, weight, rate = null, tpls = null) {
   const zone = g.dir === 0 || recomp ? 'ok' : recompAsk ? (atMax ? 'max' : 'warn') : atMax ? 'max' : (g.dir < 0 ? kcal < B.soft.lo - 25 : kcal > B.soft.hi + 25) ? 'warn' : 'ok';
   // v0.9.70 : en forte corpulence (IMC ≥ 30), les protéines se calculent sur le poids d'un IMC de 25 (≈ la masse maigre à nourrir)
   // sans taille, on ne sait pas : au plus 90 kg comptés (330 g de protéines pour 150 kg n'a pas de sens)
-  const protKg = isObese(p, weight) ? Math.min(weight, 25 * (p.height / 100) ** 2) : p.height ? weight : Math.min(weight, 90);
-  return { kcal, protein: roundTo(protKg * g.prot, 5), tdee: Math.round(tdee), bmr: b ? Math.round(b) : null, train, pal, zone, capped, dir: g.dir, red, under, minor: isMinor(p), obese: isObese(p, weight), recomp, recompAsk,
+  // v0.10.231 : sans marche à IMC 30 (−17 % d'un coup) : au-delà d'un IMC de 25, un quart du poids en plus compte (poids ajusté)
+  const kg25 = p.height ? 25 * (p.height / 100) ** 2 : 0, protKg = p.height ? (weight > kg25 ? kg25 + (weight - kg25) * 0.25 : weight) : Math.min(weight, 90);
+  return { kcal, protein: roundTo(protKg * g.prot, 5), tdee: Math.round(tdee), bmr: b ? Math.round(b) : null, train, pal, zone, capped, dir: g.dir, red, under, minor: isMinor(p), obese: isObese(p, weight), recomp, recompAsk, bmi: bmiOf(p, weight),
     lo: Math.ceil(B.hard.lo / 50) * 50, hi: B.hard.hi === Infinity ? null : Math.floor(B.hard.hi / 50) * 50 };
 }
 /** Objectif de poids proposé : rythme réaliste selon l'objectif, le niveau, l'âge et le sexe, sur « months » mois. */

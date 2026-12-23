@@ -182,6 +182,7 @@ export function render(scrollTop = false, anim = null) {
   $('#topbar').dataset.screen = document.body.dataset.screen;   // la barre sous le titre garde la couleur de SON écran
   // chaque page a ses couleurs dès sa construction (boutons, barres, calendrier) : rien ne change de couleur sous les yeux
   repaintColors();
+  $('#topbar').hidden = !!S.active;   // v0.10.232 : la séance a son propre en-tête, sur une ligne
   let reused = false;
   if (S.active) {
     $('#subtitle').textContent = tr('Séance en cours');

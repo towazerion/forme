@@ -6,7 +6,7 @@ import { ACTIONS_CARDS_LAZY, cardChange, openCard } from './cardsLazy.ts';
 import { ACTIONS_CARE, careLoad } from './care.ts';
 import { CLOUD, CloudError, cloudMsg, cloudOn, cloudPushScores, cloudPushSummary, cloudState, cloudUser, resetOnline } from './cloud.ts';
 import { ACTIONS_CLUBS } from './clubs.ts';
-import { $, actsOf, addDays, APP_VERSION, avg7, beforeAt, BU, bwk, bwN, bwv, capacityOf, CATALOG, convertLoads, daysBetween, defaults, distK, dk, DU, E, equipPickHTML, esc, equipSet, exerciseSetup, exFiltersHTML, exListHTML, fits, equipTxt, fday, fmtDate, foodStatus, forgetLocal, gear, groupOf, haveToggle, hydrate, keepBefore, KEY, kg, LEN, mealsOf, MODELS, muscleBadge, newExercise, nextTemplate, norm, num, nutritionAdvice, phoneImperial, setUnits, openCustomEx, openExPicker, openGear, openPlates, placeDefaults, placeOf, PLATES, PLATES_LB, platesList, RESTORED, round1, round2, S, save, saveCustomEx, setKcal, setPerWeek, setS, smooth, SWAP_RESET, tplById, U, UI, uid, variantOf, weightStatus, summarySession } from './core.ts';
+import { $, actsOf, addDays, APP_VERSION, avg7, beforeAt, BU, bwk, bwN, bwT, bwv, capacityOf, CATALOG, convertLoads, daysBetween, defaults, distK, dk, DU, E, equipPickHTML, esc, equipSet, exerciseSetup, exFiltersHTML, exListHTML, fits, equipTxt, fday, fmtDate, foodStatus, forgetLocal, gear, groupOf, haveToggle, hydrate, keepBefore, KEY, kg, LEN, mealsOf, MODELS, muscleBadge, newExercise, nextTemplate, norm, num, nutritionAdvice, phoneImperial, setUnits, openCustomEx, openExPicker, openGear, openPlates, placeDefaults, placeOf, PLATES, PLATES_LB, platesList, RESTORED, round1, round2, S, save, saveCustomEx, setKcal, setPerWeek, setS, smooth, SWAP_RESET, tplById, U, UI, uid, variantOf, weightStatus, summarySession } from './core.ts';
 import { ACTIONS_CYCLE, CY, cyPeriods, cyc, periodStart } from './cycle.ts';
 import { errorsBoot, logAppError } from './errors.ts';
 import { ACTIONS_FEEDLIFE, findPost, refreshPost, setPostPhoto } from './feedlife.ts';
@@ -15,11 +15,11 @@ import { ACTIONS_FRIENDS, accountChange, gateNeeded, onlineBoot, renderGate } fr
 import { ambient, mountLumi } from './fx.ts';
 import { SLOTS, lumi, mealListHTML, slotNow } from './home.ts';
 import { keepOldRank, levelKeep, oldRankBadge, onlineLevel } from './level.ts';
-import { ACTIONS_MAMA, mamaChange, mamaFlag, mamaEnter, mamaFresh, mamaSetDate, postOf, pregOf } from './mama.ts';
+import { ACTIONS_MAMA, mamaChange, mamaFlag, mamaEnter, mamaBoot, mamaFresh, mamaLeave, mamaSetDate, postOf, pregOf } from './mama.ts';
 import { actKcal, addMeal, addMeals, lookupBarcode, openActivity, openCustomMeal, openMealSheet, openPortion, openScanner, openSlot, openSnacks, portionGrams, refreshActivity, refreshPortion, saveActivity, typePortionGrams } from './nutrition.ts';
 import { ACTIONS_PERIOD } from './period.ts';
 import { swapRank, DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, applyPlan, cueOf, kcalWhy, nutritionFor, profileOf, recompChoiceHTML, setBands, setEquip, suggestWeight, tplMinutes, weightGoalFor } from './plan.ts';
-import { ACTIONS_OBPLAN, goalFloor, goalMonths, goalReset, mineConvert, mineHTML, mineOk, minePick, mineRead, mineTemplates, obExRows, obSteps, obTemplates, readTarget } from './obplan.ts';
+import { ACTIONS_OBPLAN, floorTxt, goalFloor, goalMonths, goalReset, mineConvert, mineHTML, mineOk, minePick, mineRead, mineTemplates, obExRows, obSteps, obTemplates, readTarget } from './obplan.ts';
 import { gpsStop } from './gps.ts';
 import { ACTIONS_MT } from './mealtext.ts';
 import { ACTIONS_OUT, showOuting } from './outing.ts';
@@ -48,7 +48,7 @@ import { shareSend, shareSession } from './share.ts';
 import { ACTIONS_SOCIAL, handleIncoming, incomingFromUrl, social } from './social.ts';
 import { csvExport, openMuscle } from './stats.ts';
 import { cloudWipeData, photoForget, photoSync } from './sync.ts';
-import { SH, T, setSheetExit, applyTheme, buzz, closeSheet, ic, kbWatch, keepAwake, openChoices, openStepper, renderStep, restWords, restoreRest, shiftTimer, showSheet, srSay, startRest, stopTimer, themeTxt, watchHeadings, toast, unfold } from './ui.ts';
+import { SH, T, setSheetExit, applyTheme, buzz, closeSheet, ic, kbWatch, keepAwake, openChoices, openStepper, renderStep, stepAsk, stepClear, restWords, restoreRest, shiftTimer, showSheet, srSay, startRest, stopTimer, themeTxt, watchHeadings, toast, unfold } from './ui.ts';
 import type { Ev } from './types.ts';
 
 /* Forme · main.ts : Présentation, actions (data-action) et démarrage de l'app.
@@ -189,7 +189,7 @@ export function obStepHTML(step, d) {
       <div class="ob-goal"><span class="ob-kg">${bwN(w)}<small>${BU()}</small></span><span class="ob-arrow">${ic('chevR')}</span>
         <span class="ob-step"><button class="icon ${stuck(-0.5) ? 'at-limit' : ''}${bump === -1 ? ' bump' : ''}" data-action="ob-goalkg" data-d="-0.5" aria-label="${tr('Moins')}">${ic('minus')}</button><label class="ob-tgt"><input id="ob-target" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" value="${bwN(d.goalKg)}" aria-label="${tr('Poids visé')}"><small>${BU()}</small></label><button class="icon ${stuck(0.5) ? 'at-limit' : ''}${bump === 1 ? ' bump' : ''}" data-action="ob-goalkg" data-d="0.5" aria-label="${tr('Plus')}">${ic('plus')}</button></span></div>
       <div class="chips ob-chips center">${[3, 6, 9, 12].map((m) => `<button class="chip ${d.months === m ? 'on' : ''}" data-action="ob-set" data-k="months" data-v="${m}" aria-label="${tr('{n} mois', { n: m })}">${getLang() === 'en' ? `${m} mo` : tr('{n} mois', { n: m })}</button>`).join('')}</div>
-      ${w > d.goalKg && d.goalKg <= goalFloor(d) + 0.05 ? `<p class="ob-limit warn">${ic('info')}<span>${tr('C\'est le bas de la zone santé pour ta taille : Forme ne vise pas plus bas.')}</span></p>` : ''}
+      ${w > d.goalKg && d.goalKg <= goalFloor(d) + 0.05 ? `<p class="ob-limit warn">${ic('info')}<span>${floorTxt(d)}</span></p>` : ''}
       <p class="ob-note">${tr('Touche le chiffre pour taper ton poids exact.')} ${n.recomp ? tr('En recomposition, tes calories restent à ton entretien : ce poids te sert de repère.') : g.dir !== 0 && rate * g.dir < 0 ? tr(g.dir > 0 ? 'Ce poids est sous ton poids actuel alors que tu veux prendre du muscle : tes calories restent à l\'entretien. Pour maigrir, choisis « Perdre du gras » à la première étape.' : 'Ce poids est au-dessus de ton poids actuel alors que tu veux perdre du gras : tes calories restent à l\'entretien. Pour prendre du poids, change d\'objectif à la première étape.') : g.dir === 0 ? tr('Rester autour de ce poids.') : `${tr('{r} {u} par mois', { r: `${rate > 0 ? '+' : ''}${bwN(rate)}`, u: BU() })}${Math.abs(rate) > Math.abs(wg.rate) + 0.05 ? tr(g.dir < 0 ? ' : plus vite que conseillé, tu risques de perdre du muscle' : ' : plus vite que conseillé, tu prendras aussi du gras') : g.dir < 0 ? tr(' : un rythme qui préserve le muscle') : n?.recompAsk ? '' : tr(' : un rythme qui limite le gras')}. ${tr('Arrivée vers le {d}.', { d: fmtDate(end, { day: 'numeric', month: 'long' }) })} ${tr('Les calories suivent ce rythme.')}`}</p></div>`}`
     : `<p class="ob-note">${tr('Sans ton poids, je garde les calories actuelles : tu pourras les régler dans Profil.')}</p>`}
   </div>`;
@@ -260,6 +260,21 @@ export function shortcutFromUrl() {
 }
 /** v0.9.93 · après la modification d'un aliment ouvert depuis un moment de la journée, la feuille de ce moment revient. */
 function slotReturn() { const b = UI.slotBack; UI.slotBack = null; if (b != null && UI.tab === 'food') setTimeout(() => openSlot(b), 280); }
+/** v0.10.231 · nouvel objectif depuis le Profil : le poids visé d'abord, puis les calories au rythme de ce poids
+    (calculées sans rythme, elles différaient aussitôt du « calcul conseillé »). */
+export function goalApply(p, kg) {
+  const wg = weightGoalFor(p, kg, 6);
+  S.settings.plan = [{ date: dk(), kg: round1(kg) }, { date: addDays(dk(), 183), kg: wg.kg }];
+  const n = advisedNutrition(p) || nutritionFor(p, kg, wg.rate, S.templates);
+  setKcal(n.kcal); S.settings.protein = n.protein;
+}
+/** v0.10.231 · une pesée loin de la précédente (faute de frappe : 700 → 250 kg, 87 au lieu de 78) se confirme avant d'être gardée. */
+export function weighDoubt(d, kg) {
+  const near = S.weights.filter((w) => w.date !== d && w.kg).sort((a, b) => Math.abs(daysBetween(a.date, d)) - Math.abs(daysBetween(b.date, d)))[0];
+  if (!near) return '';
+  const gap = Math.abs(kg - near.kg), ok = Math.max(3, near.kg * 0.04) + Math.abs(daysBetween(near.date, d)) * 0.15;
+  return gap <= ok ? '' : tr('{w}, c\'est {g} de {s} que ta pesée du {d}. C\'est bien ça ?', { w: bwT(kg), g: bwT(round1(gap)), s: tr(kg > near.kg ? 'plus' : 'moins'), d: fmtDate(near.date, { day: 'numeric', month: 'long' }) });
+}
 /** Termine le parcours : applique le plan (sauf si on n'a rien changé en revoyant), puis ferme. */
 export function obFinish(apply) {
   const d = UI.obP || obDraft();
@@ -268,8 +283,10 @@ export function obFinish(apply) {
   if (d.level === 'adv' && S.settings.advanced == null) S.settings.advanced = true;   // v0.9.35 : confirmé → mode avancé d'office (réglable)
   if (apply) applyPlan(obProfile(d), d.weight, d.goalKg, d.months, { keepProgram: false, swaps: d.swaps, mine: d.own && mineTemplates(d).length ? mineTemplates(d) : null });
   if (d.sex === 'f' && d.cycle) {   // cycle menstruel : réglé à la présentation (js/cycle.ts)
-    const c = cyc(); c.asked = true; c.on = d.cycle !== 'off';
-    if (c.on && (d.cycle === 'preg' || d.cycle === 'post')) mamaFresh(d.cycle);   // v0.10.158 : rien de la grossesse d'avant
+    const c = cyc(); c.asked = true;
+    // v0.10.158 : rien de la grossesse d'avant ; v0.10.231 : quitter le mode grossesse par ici date aussi sa fin (les jours passés gardent leur objectif)
+    if (d.cycle === 'off') { if (c.on) mamaLeave(c.mode); } else mamaFresh(d.cycle);
+    c.on = d.cycle !== 'off';
     if (c.on) c.mode = d.cycle;
     if (c.on && d.cycle === 'natural') { c.plen = d.plen || CY.plen; c.len = d.len || CY.len; }
     if (c.on && d.cycle === 'preg' && /^\d{4}-\d{2}-\d{2}$/.test(d.due || '')) mamaSetDate(pregOf(), 'due', d.due);
@@ -551,15 +568,13 @@ export const ACTIONS = {
   'plan-bulk': (b) => {   // v0.10.9 · Profil › Mon plan : recomposition conseillée ou prise de poids quand même
     S.settings.profile = { ...(S.settings.profile || {}), bulk: b.dataset.v === '1' };
     const W = weightStatus(), p = profileOf();
-    if (W.now) { const n = nutritionFor(p, W.now, null, S.templates); setKcal(n.kcal); S.settings.protein = n.protein;
-      const wg = weightGoalFor(p, W.now, 6); S.settings.plan = [{ date: dk(), kg: round1(W.now) }, { date: addDays(dk(), 183), kg: wg.kg }]; }
+    if (W.now) goalApply(p, W.now);
     save(); buzz(8); render(); toast(tr(p.bulk ? 'Prise de poids · {k} kcal' : 'Recomposition · {k} kcal', { k: nf(S.settings.kcal) }));
   },
   'goal-set': (b) => {
     S.settings.goal = b.dataset.g; S.settings.profile = { ...(S.settings.profile || {}), goal: b.dataset.g };
     const W = weightStatus(), p = profileOf();
-    if (W.now) { const n = nutritionFor(p, W.now, null, S.templates); setKcal(n.kcal); S.settings.protein = n.protein;
-      const wg = weightGoalFor(p, W.now, 6); S.settings.plan = [{ date: dk(), kg: round1(W.now) }, { date: addDays(dk(), 183), kg: wg.kg }]; }
+    if (W.now) goalApply(p, W.now);
     save(); buzz(8); render(); toast(`${tr('Objectif : {x}', { x: tr(GOALS[b.dataset.g].name).toLowerCase() })}${W.now ? ` · ${nf(S.settings.kcal)} kcal` : ''}${W.now && nutritionFor(p, W.now).recomp ? ` (${tr('recomposition')})` : ''}`);
   },
 
@@ -854,6 +869,7 @@ export const ACTIONS = {
       title: tr('Pesée'), sub: tr('Le matin, à jeun'), value: bwv(W.today?.kg ?? [...S.weights].sort((a, b) => a.date.localeCompare(b.date)).pop()?.kg ?? S.settings.plan[0]?.kg ?? 70),
       step: 0.1, min: bwv(30), max: bwv(250), unit: BU(), ok: tr('Enregistrer'),
       extra: `<div class="chips center" style="margin:-4px 0 14px">${days.map((d, i) => `<button class="chip ${i ? '' : 'on'}" data-action="weigh-day" data-d="${d}">${tr(['Aujourd\'hui', 'Hier', 'Avant-hier'][i])}</button>`).join('')}</div>`,
+      check: (v) => weighDoubt(UI.weighDay || dk(), bwk(v)),
       onOk: (v) => {
         const d = UI.weighDay || dk();
         const before = avg7(d);
@@ -869,6 +885,7 @@ export const ACTIONS = {
     openStepper({
       title: tr('Pesée du {d}', { d: fmtDate(d, { day: 'numeric', month: 'long' }) }), sub: tr('Corrige la valeur'), value: bwv(w.kg), step: 0.1, min: bwv(30), max: bwv(250), unit: BU(), ok: tr('Enregistrer'),
       extra: `<button class="plain block danger-text" style="margin:-4px 0 10px" data-action="weigh-del" data-d="${d}">${tr('Supprimer cette pesée')}</button>`,
+      check: (v) => (v === bwv(w.kg) ? '' : weighDoubt(d, bwk(v))),
       // v0.10.185 : validée sans changement en livres, la pesée ne dérive plus (80 kg → 176,4 lb → 80,01 kg)
       onOk: (v) => { S.weights = S.weights.filter((x) => x.date !== d).concat({ date: d, kg: v === bwv(w.kg) ? w.kg : bwk(v) }); levelKeep(); save(); render(); toast(tr('Pesée corrigée')); },   // correction : niveau recalculé sans fête
     });
@@ -879,7 +896,7 @@ export const ACTIONS = {
     // v0.10.164 : « Annuler » remet seulement la pesée supprimée (une nouvelle pesée ou une synchro pendant le message reste)
     levelKeep(); save(); toast(tr('Pesée supprimée'), () => { if (gone && !S.weights.some((x) => x.date === d)) S.weights = [...S.weights, gone].sort((a, b) => a.date.localeCompare(b.date)); levelKeep(); save(); render(); });
   },
-  'weigh-day': (el) => { UI.weighDay = el.dataset.d; document.querySelectorAll<HTMLInputElement>('[data-action="weigh-day"]').forEach((c) => c.classList.toggle('on', c === el)); const w = S.weights.find((x) => x.date === UI.weighDay); if (w) { SH.value = bwv(w.kg); renderStep(true); } },
+  'weigh-day': (el) => { UI.weighDay = el.dataset.d; stepClear(); document.querySelectorAll<HTMLInputElement>('[data-action="weigh-day"]').forEach((c) => c.classList.toggle('on', c === el)); const w = S.weights.find((x) => x.date === UI.weighDay); if (w) { SH.value = bwv(w.kg); renderStep(true); } },
   'dist-set': (el) => { S.settings.distUnit = el.dataset.u === 'mi' ? 'mi' : 'km'; save(); buzz(6); render(); toast(tr('Distances en {u}', { u: DU() })); },
   'bwunit-set': (el) => { S.settings.bwUnit = el.dataset.u === 'lb' ? 'lb' : 'kg'; save(); buzz(6); render(); toast(tr('Poids du corps en {u}', { u: BU() })); },
   step: (el) => { SH.value = round2(Math.min(SH.max, Math.max(SH.min, SH.value + +el.dataset.d * SH.step))); renderStep(true); },
@@ -889,6 +906,11 @@ export const ACTIONS = {
     const typed = num(($('#step-val') as HTMLInputElement | null)?.value);
     if (typed != null) SH.value = typed;
     const v = round2(Math.min(SH.max, Math.max(SH.min, SH.value)));
+    // v0.10.231 : une valeur vérifiée (pesée) n'est jamais ramenée en silence à la borne : on le dit et la feuille reste ouverte
+    if (SH.check) {
+      const out = typed != null && (typed < SH.min || typed > SH.max), q = out ? tr('Entre {a} et {b} {u}.', { a: kg(SH.min), b: kg(SH.max), u: SH.unit }) : SH.sure === v ? '' : SH.check(v);
+      if (q) { SH.sure = out ? null : v; if (out) SH.value = typed; stepAsk(q, !out); buzz([25, 50, 25]); return; }
+    }
     if (typed != null && v !== typed) toast(tr('Valeur ramenée à {v}', { v: `${kg(v)} ${SH.unit}`.trim() }));
     const fn = SH.onOk; closeSheet(); fn?.(v);
   },
@@ -1234,6 +1256,7 @@ export function boot() {
   // v0.9.55 : l'ancien rang devient un badge ; le niveau de force du jour est retenu (sans fête, v0.9.56 : il peut baisser)
   if (S.onboarded) { const a = keepOldRank(), was = JSON.stringify(S.settings.lvl ?? null); levelKeep(); if (a || JSON.stringify(S.settings.lvl) !== was) save(); }
   oldRankBadge();
+  mamaBoot();   // v0.10.231 : supplément d'allaitement après un an (js/mama.ts)
   // défis, liens (social.ts) ; amis en ligne, compte (friends.ts) ; onglet Amis (amis.ts)
   Object.assign(ACTIONS, ACTIONS_CYCLE, ACTIONS_MAMA, ACTIONS_OBPLAN, ACTIONS_FLOW, ACTIONS_MOB, ACTIONS_PROG, ACTIONS_HIST, ACTIONS_REC, ACTIONS_WATER, ACTIONS_TOOLS, ACTIONS_LEARN, ACTIONS_CIRC, ACTIONS_SKILL, ACTIONS_LIFTS, ACTIONS_OUT, ACTIONS_NEWS, ACTIONS_MT);
   const CSV_MAX = 20e6, BACKUP_MAX = 100e6;   // historique CSV : 20 Mo ; sauvegarde (photos comprises, une par mois pendant des années) : 100 Mo
@@ -1262,7 +1285,7 @@ export function boot() {
     if (ev.target.id === 'hist-q') { UI.histQ = ev.target.value; UI.histN = 6; $('#hist-list').innerHTML = historyListHTML(); }
     if (ev.target.id === 'ex-q') $('#ex-list').innerHTML = exListHTML(ev.target.value);
     if (ev.target.id === 'portion-g') typePortionGrams(ev.target.value);
-    if (ev.target.id === 'step-val') { const v = num(ev.target.value); if (v != null) SH.value = v; }   // − et + repartent de la valeur tapée
+    if (ev.target.id === 'step-val') { const v = num(ev.target.value); if (v != null) SH.value = v; stepClear(); }   // − et + repartent de la valeur tapée
     if (ev.target.id === 'cd-km' && S.active?.kind === 'cardio') { const v = distK(num(ev.target.value)); S.active.km = v != null && v > 0 && v < 500 ? v : null; save(); }
     if (ev.target.id === 'act-own' && UI.act) {
       UI.act.own = Math.min(3000, Math.max(0, num(ev.target.value) || 0));
@@ -1325,7 +1348,7 @@ export function boot() {
     if (t.dataset.mama) return mamaChange(t);   // grossesse, post-partum (js/mama.ts)
     if (t.dataset.cycle) {   // réglages du cycle (Profil › Réglages › Cycle)
       const c = cyc(), k = t.dataset.cycle;
-      if (k === 'on') { c.on = t.checked; c.asked = true; save(); return render(); }
+      if (k === 'on') { if (c.on && !t.checked) mamaLeave(c.mode); c.on = t.checked; c.asked = true; if (c.on) mamaEnter(c.mode); save(); return render(); }
       const v = parseInt(t.value, 10);
       if (k === 'len' && v >= 15 && v <= 60) c.len = v;
       if (k === 'plen' && v >= 1 && v <= 12) c.plen = v;
