@@ -1,3 +1,4 @@
+import { ACTIONS_FIND, paintFind } from './find.ts';
 import { ACTIONS_OTHER } from './other.ts';
 import { ACTIONS_AWAY, gearNow } from './away.ts';
 import { ACTIONS_REST, RB, closeBig, nextWords } from './restbig.ts';
@@ -26,7 +27,7 @@ import { keepOldRank, levelKeep, oldRankBadge, onlineLevel } from './level.ts';
 import { ACTIONS_MAMA, mamaChange, mamaFlag, mamaEnter, mamaBoot, mamaFresh, mamaHold, mamaLeave, mamaSetDate, postOf, pregOf, mamaAlertHero, mamaRestHero } from './mama.ts';
 import { actKcal, addMeal, addMeals, lookupBarcode, openActivity, openCustomMeal, openMealSheet, openPortion, openScanner, openSlot, openSnacks, portionGrams, refreshActivity, refreshPortion, saveActivity, typePortionGrams, portionNums } from './nutrition.ts';
 import { ACTIONS_PERIOD } from './period.ts';
-import { swapRank, DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, applyPlan, cueOf, kcalWhy, nutritionFor, profileOf, recompChoiceHTML, setBands, setEquip, suggestWeight, tplMinutes, weightGoalFor } from './plan.ts';
+import { swapRank, DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, applyPlan, cueOf, kcalWhy, nutritionFor, profileOf, recompChoiceHTML, setBands, setEquip, tplMinutes, weightGoalFor } from './plan.ts';
 import { ACTIONS_OBPLAN, floorTxt, goalFloor, goalMonths, goalReset, mineConvert, mineHTML, mineOk, minePick, mineRead, mineTemplates, obExRows, obSteps, obTemplates, readTarget } from './obplan.ts';
 import { gpsStop } from './gps.ts';
 import { ACTIONS_MT } from './mealtext.ts';
@@ -50,7 +51,7 @@ import { PDB, historyListHTML, PHOTOS, compressPhoto, isPhoto, loadPhotos, openE
 import { ACTIONS_PUBLIC } from './public.ts';
 import { pauseOn, pauseSet } from './rank.ts';
 import { canRerender, countUp, render, repaintColors } from './render.ts';
-import { CELEB, chainOf, closeCeleb, finishSession, levelAfter, logOutcome, openMemo, openSetEdit, roundTo, sessionEnough, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, takeSuggested, uniOf, upLoad, downLoad, freeVariant, partOf, startNow, settleItems, liveW } from './session.ts';
+import { CELEB, chainOf, closeCeleb, finishSession, levelAfter, logOutcome, openMemo, openSetEdit, roundTo, sessionEnough, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, takeSuggested, uniOf, upLoad, downLoad, freeVariant, partOf, startNow, settleItems, liveW, sugFor } from './session.ts';
 import { bugInfo, downloadReminders, remindCfg, xSummary } from './settings.ts';
 import { shareSend, shareSession } from './share.ts';
 import { ACTIONS_SOCIAL, handleIncoming, incomingFromUrl, social } from './social.ts';
@@ -809,8 +810,8 @@ export const ACTIONS = {
       },
     });
     openStepper({ steps,
-      title: tr(it.name), sub: tr(it.w == null ? 'Première fois : tu devrais pouvoir encore faire 2 ou 3 reps à la fin. Ajuste si besoin.' : 'Charge utilisée'), value: it.w ?? suggestWeight(it.name) ?? 10, step: it.inc || 1, min: 0, max: U() === 'lb' ? 880 : 400, unit: U(),
-      onOk: (v) => { const it = again(); if (!it) return; const old = it.w; if (it.w == null) it.firstW = true; it.w = round2(v); logW(it, old); save(); render(); stepsAsk(it, old ?? suggestWeight(it.name)); },
+      title: tr(it.name), sub: tr(it.w == null ? 'Première fois : tu devrais pouvoir encore faire 2 ou 3 reps à la fin. Ajuste si besoin.' : 'Charge utilisée'), value: it.w ?? sugFor(it) ?? 10, step: it.inc || 1, min: 0, max: U() === 'lb' ? 880 : 400, unit: U(),
+      onOk: (v) => { const it = again(); if (!it) return; const old = it.w; if (it.w == null) it.firstW = true; it.w = round2(v); logW(it, old); save(); render(); stepsAsk(it, old ?? sugFor(it)); },
     });
   },
   'warm-set': (el) => {
@@ -1369,7 +1370,7 @@ export function boot() {
   oldRankBadge();
   mamaBoot();   // v0.10.231 : supplément d'allaitement après un an (js/mama.ts)
   // défis, liens (social.ts) ; amis en ligne, compte (friends.ts) ; onglet Amis (amis.ts)
-  Object.assign(ACTIONS, ACTIONS_OTHER, ACTIONS_AWAY, ACTIONS_PACE, ACTIONS_REST, ACTIONS_STEPS, ACTIONS_CYCLE, ACTIONS_MAMA, ACTIONS_OBPLAN, ACTIONS_FLOW, ACTIONS_MOB, ACTIONS_PROG, ACTIONS_HIST, ACTIONS_REC, ACTIONS_WATER, ACTIONS_TOOLS, ACTIONS_LEARN, ACTIONS_CIRC, ACTIONS_SKILL, ACTIONS_LIFTS, ACTIONS_OUT, ACTIONS_NEWS, ACTIONS_MT, ACTIONS_DAY, ACTIONS_FOODLOG);
+  Object.assign(ACTIONS, ACTIONS_FIND, ACTIONS_OTHER, ACTIONS_AWAY, ACTIONS_PACE, ACTIONS_REST, ACTIONS_STEPS, ACTIONS_CYCLE, ACTIONS_MAMA, ACTIONS_OBPLAN, ACTIONS_FLOW, ACTIONS_MOB, ACTIONS_PROG, ACTIONS_HIST, ACTIONS_REC, ACTIONS_WATER, ACTIONS_TOOLS, ACTIONS_LEARN, ACTIONS_CIRC, ACTIONS_SKILL, ACTIONS_LIFTS, ACTIONS_OUT, ACTIONS_NEWS, ACTIONS_MT, ACTIONS_DAY, ACTIONS_FOODLOG);
   ACTIONS['scan-refresh'] = () => { const c = UI.portion?.code; if (c) lookupBarcode(c, true); };
   const CSV_MAX = 20e6, BACKUP_MAX = 100e6;   // historique CSV : 20 Mo ; sauvegarde (photos comprises, une par mois pendant des années) : 100 Mo
   const ONCE = new Set(['ob-end', 'ob-skip', 'set-done', 'celeb-close', 'finish', 'meal-copy', 'day-copy', 'meal-custom', 'act-add', 'x-pick', 'portion-ok', 'sheet-ok', 'amrap-ok', 'meal-add', 'mt-add', 'finish-light', 'share-send', 'food', 'cd-skip', 'cd-pause', 'ob-next', 'ob-back', 'set-undo', 'meal-quick', 'set-add']);   // v0.10.109 : finish-light aussi (double toucher)
@@ -1395,6 +1396,7 @@ export function boot() {
     if (ev.target.dataset?.rc != null || ev.target.id === 'rc-q' || ev.target.id === 'rc-iq') recInput(ev.target);
     if (ev.target.id === 'steps-o' || ev.target.id === 'steps-l') stepInput(ev.target);
     if (ev.target.id === 'mx-w' || ev.target.id === 'mx-r') mxInput();
+    if (ev.target.id === 'find-q') { UI.findQ = ev.target.value; paintFind(); return; }
     if (ev.target.id === 'hist-q') { UI.histQ = ev.target.value; UI.histN = 6; $('#hist-list').innerHTML = historyListHTML(); }
     if (ev.target.id === 'ex-q') { $('#ex-list').innerHTML = exListHTML(ev.target.value); fillDemos(); }
     if (ev.target.id === 'portion-g') typePortionGrams(ev.target.value);

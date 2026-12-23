@@ -4066,3 +4066,10 @@ body:not(.fx-on) .streak-hero.on .flame-b { animation: none; }
 
 .mama-bar { margin-bottom: 12px; }
 .feel-card .feel-q { margin-top: 12px; }
+
+/* v0.10.247 : chercher dans Forme */
+.topbar.has-me .find-btn { right: 72px; }
+.topbar.has-me .find-btn.two { right: 128px; }
+.topbar:not(.has-me) .find-btn.two { right: 72px; }
+@media (max-width: 18em) { .topbar.has-me .find-btn { display: none; } }
+#find-q { margin: 4px 0 2px; }

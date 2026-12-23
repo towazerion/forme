@@ -62,6 +62,7 @@ export interface UiState {
   lastOpen?: any;
   mKey?: any;
   mamaBreast?: any;
+  findQ?: string;
   mamaCsec?: any; mamaTerm?: any; sickAgo?: number;
   cmFix?: { id: string; day: string } | null;
   mealSlot?: any;

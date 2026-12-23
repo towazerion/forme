@@ -132,6 +132,11 @@ function syncMe() {
   const off = inSess() || !!UI.summary || !!UI.rank || UI.tab === 'settings';
   b.hidden = off; b.classList.toggle('has-news', newsNew());   // v0.10.214 : pastille des nouveautés
   $('#topbar').classList.toggle('has-me', !off);
+  // v0.10.247 · loupe : sur chaque onglet, sauf si le titre n'a plus la place (prénom long, petit écran) ; toujours sur le Profil
+  let f = $('#find-btn'); if (!f) { $('#topbar').insertAdjacentHTML('beforeend', `<button id="find-btn" class="notif-bell find-btn" data-action="find-open" hidden>${ic('search')}</button>`); f = $('#find-btn'); }
+  f.setAttribute('aria-label', tr('Chercher dans Forme'));
+  const bell = $('#notif-bell') && !$('#notif-bell').hidden, room = ($('#title').textContent || '').length * 17.5 + 36 + (bell ? 168 : 112) < Math.min(globalThis.innerWidth || 375, 560);
+  f.hidden = inSess() || !!UI.summary || !!UI.rank || !S.onboarded || (UI.tab !== 'settings' && !room); f.classList.toggle('two', !!bell);
   const l = esc(((S.settings.name || '').trim()[0] || '?').toUpperCase()), k = `${l}|${S.settings.av || ''}|${(S.settings.avPhoto || '').length}`;
   if (b.dataset.l !== k) { b.innerHTML = avatar('me', S.settings.name, true); b.dataset.l = k; }   // ma photo, Lumi ou mon initiale (profile.ts)
 }

@@ -61,7 +61,7 @@ export function sessionView() {
     const pop = UI.lastOpen !== i;
     UI.lastOpen = i;
     // v0.9.71 : 1re fois, la charge suggérée est déjà là (on la change d'un appui) ; sans suggestion, il faut la choisir
-    const sug = it.w == null && !it.bw ? suggestWeight(it.name) : null;
+    const sug = it.w == null && !it.bw ? sugFor(it) : null;
     const needW = it.w == null && !it.bw && sug == null;
     const primary = it.setsDone < it.sets
       ? `${/\(secondes/.test(it.name) ? `<button class="tinted block big with-ic hold-go" data-action="hold-go" data-i="${i}" ${needW ? 'disabled' : ''}>${ic('clock')}${tr('Lancer le chrono ({n} s)', { n: it.reps })}</button>` : ''}<button class="primary block big" data-action="set-done" data-i="${i}" ${repsNow(it, i) === it.reps ? '' : `data-reps="${repsNow(it, i)}"`} ${needW ? 'disabled' : ''}>${repsNow(it, i) === it.reps ? tr('Série {n} terminée', { n: it.setsDone + 1 }) : tr('Série {n} · {r} reps', { n: it.setsDone + 1, r: repsNow(it, i) })}</button>`
@@ -366,6 +366,8 @@ export const logTxt = (l) => `${l.l != null ? `G${l.l}·D${l.r}` : l.reps} × ${
 export const backoffW = (it) => (it.w > 0 ? Math.max(it.inc || 1, snapLoad(it, roundTo(it.w * 0.9, it.inc || 1))) : it.w);
 /** v0.10.246 · Charge de la série à faire : après la série lourde d'un top set, c'est la série allégée qu'il faut afficher (chiffres et disques). */
 export const liveW = (it) => (it.outcome || it.setsDone >= it.sets ? it.w : setWeight(it, it.setsDone));
+/** Charge proposée la première fois, pour les reps prévues. */
+export const sugFor = (it) => suggestWeight(it.name, undefined, undefined, it.reps);
 export const setWeight = (it, k) => (it.w == null ? null : S.settings.advanced && it.tech === 'topset' && k > 0 ? it.lw ?? backoffW(it) : it.w);   // lw : charge des séries allégées choisie à la main
 export const TECHS = { amrap: ['Max', 'Dernière série au max', 'La dernière série va jusqu\'au max de reps propres : si tu dépasses l\'objectif de 2 ou plus, la progression saute une étape.'],
   drop: ['Drop set', 'Drop set à la fin', 'Après la dernière série, enchaîne tout de suite à 80 % de la charge jusqu\'à l\'échec.'],
@@ -712,7 +714,7 @@ export function sessionEnough(a) {
 /** light : séance trop courte pour compter ; les charges des exercices faits progressent quand même, rien d'autre. */
 /** v0.9.71 · 1re fois : on part de la charge suggérée si aucune n'a été choisie. */
 export function takeSuggested(it) {
-  if (it && it.w == null && !it.bw) { const s = suggestWeight(it.name); if (s != null) { it.w = s; it.firstW = true; } }
+  if (it && it.w == null && !it.bw) { const s = sugFor(it); if (s != null) { it.w = s; it.firstW = true; } }
 }
 /** v0.10.232 · cet exercice du programme suit-il le résultat de la séance ? Celui de la séance faite, ceux d'une même fourchette de reps, et les
     séances hors rotation. Le même mouvement réglé autrement (lourd 3-5, léger 12-15) garde ses propres charges : avant, « léger » passait à 102,5 kg. */

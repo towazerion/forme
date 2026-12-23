@@ -7,8 +7,7 @@ import { say } from './cardio.ts';
 import { demoSvg } from './demo.ts';
 import { lastLine, repsNow } from './live.ts';
 import { nextUp } from './pace.ts';
-import { suggestWeight } from './plan.ts';
-import { loadTxt, setWeight } from './session.ts';
+import { loadTxt, setWeight, sugFor } from './session.ts';
 import { T, buzz, ic, setModal } from './ui.ts';
 
 export const RB = { on: false };
@@ -21,7 +20,7 @@ export function comingUp() {
   const n = nextUp(); if (!n) return null;
   const { it } = n, name = n.fresh || (!!T.who && norm(T.who) !== norm(it.name)), warm = n.fresh ? warmupSets(it, n.i, a.items) : null, w = (it.warmDone || 0) < (warm?.length || 0) ? warm![it.warmDone || 0] : null;
   if (w) return { it, i: n.i, name, warm: `${(it.warmDone || 0) + 1}/${warm!.length}`, reps: w.reps, w: w.w };
-  const load = setWeight(it, n.k - 1) ?? it.w ?? (it.bw ? null : suggestWeight(it.name));
+  const load = setWeight(it, n.k - 1) ?? it.w ?? (it.bw ? null : sugFor(it));
   return { it, i: n.i, name, k: n.k, reps: repsNow(it, n.i), w: load, sug: it.w == null && load != null };
 }
 /** « Série 3. 8 répétitions, 60 kilos » ; le nom d'abord quand l'exercice change. */

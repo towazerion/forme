@@ -1,7 +1,8 @@
+import { mamaHold, mamaSoft } from './mama.ts';
 import { nf, tr } from './i18n.ts';
 import { cardioKcalAvg, cardioPlan, cardioSplit, cardioTemplate, interleave } from './cardio.ts';
 import { LIB } from './library.ts';
-import { CATALOG, E, autoPick, JOINT, S, addDays, barOf, barW, capacityOf, catalogOf, daysBetween, dec, dk, equipSet, exerciseSetup, fits, fold, fromKg, groupOf, incU, lvOf, metKcalNet, norm, round1, save, setKcal, setPerWeek, uid, weekStart, weightStatus, nearLoad, alignLoads } from './core.ts';
+import { CATALOG, E, autoPick, JOINT, S, addDays, barOf, barW, capacityOf, catalogOf, daysBetween, dec, dk, equipSet, exerciseSetup, fits, fold, fromKg, groupOf, incU, lvOf, metKcalNet, norm, round1, save, setKcal, setPerWeek, uid, weekStart, weightStatus, nearLoad, alignLoads, timed } from './core.ts';
 import { cycleRedFlag } from './cycle.ts';
 import { levelState } from './level.ts';
 import { roundTo } from './session.ts';
@@ -545,7 +546,45 @@ export const cueOf = (name) => CUES[name] || LIB[name]?.cue || '';
 export const START_RATIO = { hpush: { m: 0.45, b: 0.4, d: 0.12 }, vpush: { m: 0.3, b: 0.3, d: 0.08 }, hpull: { m: 0.45, b: 0.35, d: 0.15 }, vpull: { m: 0.5 },
   squat: { m: 0.8, b: 0.5, d: 0.15 }, hinge: { m: 0.6, b: 0.5, d: 0.15 }, lunge: { d: 0.1 }, calf: { m: 0.5, d: 0.12 }, core: { m: 0.3 },
   iso: { m: 0.2, b: 0.2, d: 0.06 } };
-export function suggestWeight(name, p = profileOf(), bodyweight = weightStatus().now) {
+/** Part du poids du corps au départ pour un exercice (débutant), avant niveau, sexe et âge. */
+function startRatio(c, name) {
+  const eq = c.equip === 'c' ? 'd' : c.equip;
+  let r = START_RATIO[c.pattern]?.[eq] ?? START_RATIO.iso[eq] ?? 0.1;
+  const n = fold(name);
+  if (/hack squat/.test(n)) r = 0.5; if (/leg extension|leg curl/.test(n)) r = 0.3; if (/hip thrust/.test(n) && c.equip !== 'd') r = 0.6;
+  if (/lateral raise|elevations laterales|frontales|oiseau|kickback/.test(n)) r = c.equip === 'd' ? 0.04 : /poulie/.test(n) && !/kickback/.test(n) ? 0.05 : 0.1;
+  if (/pec deck|ecarte poulie|abducteurs|adducteurs|crunch machine|rotation du buste|mollets/.test(n) && c.equip !== 'd') r = Math.max(r, 0.3);
+  if (/shrugs/.test(n)) r = c.equip === 'd' ? 0.15 : 0.5;
+  return LIB[c.name]?.r ?? r;
+}
+/* v0.10.247 · Un exercice jamais fait, mais un voisin connu (même muscle, même mouvement) : la charge part de ce que la personne sait déjà soulever, pas seulement
+   de son poids. Passages d'un matériel à l'autre volontairement bas (haltère : par main) ; la première série recale ensuite (session.ts, « calib »). */
+const CROSS: Record<string, Record<string, number>> = {
+  push: { 'b>d': 0.32, 'd>b': 1.9, 'm>b': 0.65, 'b>m': 0.8, 'm>d': 0.24, 'd>m': 1.9 },
+  pull: { 'b>d': 0.36, 'd>b': 1.7, 'm>b': 0.7, 'b>m': 0.8, 'm>d': 0.28, 'd>m': 1.8 },
+  squat: { 'b>d': 0.22, 'd>b': 1.6, 'm>b': 0.35, 'b>m': 1.2, 'm>d': 0.1, 'd>m': 3 },
+};
+export function neighborLift(name, today = dk()): { from: string; e: number; n: number } | null {
+  const c = catalogOf(name); if (!c || c.bw || c.equip === 'e' || timed(name)) return null;
+  const g = groupOf(name), eqOf = (x) => (x.equip === 'c' ? 'd' : x.equip), eq = eqOf(c), fam = { hpush: 'push', vpush: 'push', hpull: 'pull', vpull: 'pull', squat: 'squat' }[c.pattern];
+  let best: any = null; const seen = new Map<string, any>();
+  // une machine n'en vaut pas une autre (hack squat, presse) : ramenée à la machine type du mouvement
+  const scale = (x, nm) => (eqOf(x) === 'm' ? startRatio(x, nm) / (START_RATIO[x.pattern]?.m || startRatio(x, nm)) : 1);
+  for (let i = S.sessions.length - 1; i >= 0; i--) {
+    const s = S.sessions[i]; if (daysBetween(s.date, today) > 90) break;
+    for (const r of s.results || []) {
+      const k = norm(r.name); if (seen.has(k)) { const o = seen.get(k); if (o && r.outcome !== 'skip') o.n++; continue; }
+      if (k === norm(name) || !(r.w > 0) || !(r.outcome === 'done' || r.outcome === 'easy') || timed(r.name)) continue;
+      const b = catalogOf(r.name); if (!b || b.bw || b.equip === 'e' || groupOf(r.name) !== g || b.pattern !== c.pattern) continue;
+      const be = eqOf(b), f = be === eq ? (startRatio(c, name) / startRatio(b, r.name)) * 0.85 : fam ? (CROSS[fam][`${be}>${eq}`] || 0) * scale(c, name) / scale(b, r.name) : 0; if (!f) { seen.set(k, null); continue; }
+      const reps = Math.min(15, r.outcome === 'easy' ? r.actual ?? r.reps : r.reps), e = r.w * (1 + reps / 30) * f, score = (be === eq ? 2 : 0) - daysBetween(s.date, today) / 90;
+      const o = { from: r.name, e, score, n: 1 }; seen.set(k, o); if (!best || score > best.score) best = o;
+    }
+  }
+  return best && { from: best.from, e: best.e, n: best.n };
+}
+/** reps : objectif de l'exercice (10 sans précision) ; on garde 3 reps en réserve. */
+export function suggestWeight(name, p = profileOf(), bodyweight = weightStatus().now, reps = 10, near1 = true) {
   const c = catalogOf(name);
   // v0.9.59 : tractions assistées : on part d'une vraie assistance (en négatif), que la progression retire peu à peu
   if (c && /tractions assistees/.test(fold(name)) && bodyweight) {
@@ -556,14 +595,7 @@ export function suggestWeight(name, p = profileOf(), bodyweight = weightStatus()
     return -Math.min(roundTo(fromKg(bodyweight * 0.7), 5), Math.max(roundTo(fromKg(5), 5), roundTo(fromKg(bodyweight * f), 5)));
   }
   if (!c || c.bw || !bodyweight) return null;
-  const eq = c.equip === 'c' ? 'd' : c.equip;
-  let r = START_RATIO[c.pattern]?.[eq] ?? START_RATIO.iso[eq] ?? 0.1;
-  const n = fold(name);
-  if (/hack squat/.test(n)) r = 0.5; if (/leg extension|leg curl/.test(n)) r = 0.3; if (/hip thrust/.test(n) && c.equip !== 'd') r = 0.6;
-  if (/lateral raise|elevations laterales|frontales|oiseau|kickback/.test(n)) r = c.equip === 'd' ? 0.04 : /poulie/.test(n) && !/kickback/.test(n) ? 0.05 : 0.1;
-  if (/pec deck|ecarte poulie|abducteurs|adducteurs|crunch machine|rotation du buste|mollets/.test(n) && c.equip !== 'd') r = Math.max(r, 0.3);
-  if (/shrugs/.test(n)) r = c.equip === 'd' ? 0.15 : 0.5;
-  r = LIB[c.name]?.r ?? r;
+  let r = startRatio(c, name);
   r *= { new: 1, mid: 1.35, adv: 1.7 }[p.level] || 1;
   if (p.sex === 'f') r *= 0.75;
   if (p.age >= 65) r *= 0.7; else if (p.age >= 50) r *= 0.85;   // on démarre plus prudemment : tendons et articulations s'adaptent moins vite
@@ -571,7 +603,10 @@ export function suggestWeight(name, p = profileOf(), bodyweight = weightStatus()
   // forte corpulence : la force suit surtout la masse maigre ; on part du poids d'un IMC de 27 au plus
   if (p.height) bodyweight = Math.min(bodyweight, 27 * (p.height / 100) ** 2);
   const bar = barW(barOf(name)), inc = incU(c.inc || 2.5);
-  const w0 = Math.max(bar, inc, roundTo(fromKg(bodyweight * r), inc)), near = nearLoad(name, w0);   // v0.10.238 : une charge qui existe (haltères réglés, crans)
+  const own = roundTo(fromKg(bodyweight * r), inc), nb = near1 ? neighborLift(name) : null, nw = nb ? roundTo((nb.e / (1 + (Math.min(20, reps || 10) + 3) / 30)) * (S.active?.back?.f ?? 1), inc) : null;
+  // au-dessus du départ habituel : une série réussie suffit ; en dessous : après 3 séances du voisin (les premières charges d'un débutant sont légères exprès)
+  // enceinte ou jeune maman : jamais plus que le départ prudent
+  const w0 = Math.max(bar, inc, nw == null || (nw < own && nb.n < 3) ? own : mamaHold() || mamaSoft() ? Math.min(own, nw) : nw), near = nearLoad(name, w0);   // v0.10.238 : une charge qui existe (haltères réglés, crans)
   return near ? near.lo || near.hi || w0 : w0;   // poids du corps en kg, charge dans l'unité choisie
 }
 

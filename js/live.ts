@@ -1,7 +1,8 @@
+import { neighborLift, suggestWeight } from './plan.ts';
 import { nf, pl, tr } from './i18n.ts';
 import { S, U, UI, catalogOf, esc, fmtDate, fmtDur, kg, norm, round1, timed, tplById } from './core.ts';
 import { exHistory, setsOfResult } from './progress.ts';
-import { lastResult, loadTxt, max1 } from './session.ts';
+import { lastResult, loadTxt, max1, sugFor } from './session.ts';
 import { fmtTons, sessionVolume } from './stats.ts';
 import { ic } from './ui.ts';
 
@@ -57,6 +58,8 @@ export function ctxLine(it): { up?: boolean; t: string } | null {
 }
 export function lastHTML(it) {
   const l = lastLine(it.name), w = whyLine(it) || ctxLine(it);
+  // v0.10.247 : jamais fait, mais un exercice voisin est connu : dire d'où vient la charge proposée
+  if (!l && it.w == null && !it.bw && !it.outcome) { const n = neighborLift(it.name), own = suggestWeight(it.name, undefined, undefined, it.reps, false); if (n && own !== sugFor(it)) return `<div class="ex-last">${ic('bulb')}<span>${tr('Charge proposée d\'après ton {x}', { x: `<b>${esc(tr(n.from))}</b>` })}</span></div>`; }
   return l ? `<div class="ex-last">${ic('history')}<span>${esc(l)}${w ? `<b class="${w.up ? 'up' : ''}">${esc(w.t)}</b>` : ''}</span></div>` : '';
 }
 

@@ -1,0 +1,99 @@
+import { $, CATALOG, UI, esc, fold } from './core.ts';
+import { getLang, tr } from './i18n.ts';
+import { FICHES, RECIPES, contentOk, loadContent } from './content.ts';
+import { CIRCUITS } from './circuits.ts';
+import { ROUTINES } from './mobdata.ts';
+import { SKILLS } from './skills.ts';
+import { FAQ } from './settings.ts';
+import { go } from './main.ts';
+import { render } from './render.ts';
+import { buzz, closeSheet, ic, showSheet } from './ui.ts';
+/* Forme · find.ts (v0.10.247) : « Chercher dans Forme ». Une loupe en haut de chaque onglet : écrans et réglages, exercices, recettes, fiches, circuits, questions.
+   Tout se passe sur le téléphone, rien n'est envoyé ni retenu.
+   [icône, titre, où ça se trouve, data-action, attributs, autres mots (français et anglais, jamais affichés)] */
+type Go = [string, string, string, string, Record<string, string>, string];
+export const SPOTS: Go[] = [
+  ['dumbbell', 'Mon programme', 'Profil', 'prog-go', {}, 'seance modifier changer ajouter exercices split program edit workout'],
+  ['dumbbell', 'Programmes tout prêts', 'Profil › Mon programme', 'pl-list', {}, 'modele full body ppl force template ready made'],
+  ['swap', 'Autre séance', 'Accueil', 'other-session', {}, 'choisir changer express courte different workout'],
+  ['home', 'La même séance, ailleurs', 'Accueil › Autre séance', 'away-open', {}, 'maison hotel voyage vacances materiel travel hotel home'],
+  ['plus', 'Séance libre', 'Accueil › Autre séance', 'other-session', {}, 'vide improviser freestyle empty'],
+  ['history', 'Ajouter une séance passée', 'Progrès › Historique', 'he-past', {}, 'oubliee oublie rattraper past forgotten log'],
+  ['calendar', 'Mes jours de séance', 'Accueil › Autre séance', 'days-open', {}, 'planning repos semaine lundi schedule days rest'],
+  ['sun', 'Je pars quelques jours', 'Mes jours de séance', 'days-open', {}, 'vacances pause serie absence holiday vacation away streak'],
+  ['heart', 'Malade ou blessé', 'Accueil', 'sick-open', {}, 'fievre rhume douleur blessure genou epaule dos menager sick injury pain'],
+  ['shield', 'Ménager une zone', 'Malade ou blessé', 'care-open', {}, 'douleur genou epaule dos coude poignet injury knee shoulder back'],
+  ['sliders', 'Mes disques, ma barre et mes haltères', 'Profil › Réglages › Général', 'gear-open', {}, 'plaques poids materiel plates bar dumbbells equipment gear'],
+  ['settings', 'Langue, thème et unités', 'Profil › Réglages › Général', 'find-set', { k: 'general' }, 'anglais english francais sombre clair kg lb livres miles km language theme dark units mode avance advanced son voix vibration batterie fond anime'],
+  ['bell', 'Rappels', 'Profil › Réglages', 'find-set', { k: 'remind' }, 'notification agenda alarme heure reminder calendar'],
+  ['database', 'Sauvegarde, export et import', 'Profil › Réglages', 'find-set', { k: 'data' }, 'compte donnees csv strong hevy supprimer effacer telephone backup export import account delete tableur excel'],
+  ['drop', 'Cycle, grossesse et ménopause', 'Profil › Réglages', 'find-set', { k: 'cycle' }, 'regles enceinte accouchement post partum period pregnancy menopause'],
+  ['info', 'Aide et contact', 'Profil › Réglages', 'find-set', { k: 'help' }, 'question bug probleme ecrire faq support help contact'],
+  ['target', 'Mon plan et mes calories', 'Profil', 'goto', { tab: 'settings' }, 'objectif poids perdre prendre muscle seche proteines goal calories protein weight plan materiel regime vegetarien vegan allergie'],
+  ['food', 'Ajouter un repas', 'Nutrition', 'meal-add', {}, 'manger aliment calories noter food meal log'],
+  ['camera', 'Scanner un produit', 'Nutrition › Ajouter un repas', 'meal-add', {}, 'code barres barcode scan'],
+  ['food', 'Recettes et courses', 'Nutrition', 'rc-open', {}, 'cuisine liste ingredients recipe groceries shopping'],
+  ['drop', 'Eau', 'Nutrition', 'water-open', {}, 'boire verre hydratation water drink'],
+  ['activity', 'Noter une autre activité', 'Nutrition', 'act-other', {}, 'sport foot natation velo tennis yoga ski activity swimming football'],
+  ['scale', 'Me peser', 'Accueil', 'weigh', {}, 'poids balance pesee weight scale'],
+  ['progress', 'Courbe de poids et mensurations', 'Progrès › Corps', 'goto', { tab: 'progress', p: 'body' }, 'tour bras taille photo mesure body measurements'],
+  ['trophy', 'Records et charges', 'Progrès › Muscles', 'goto', { tab: 'progress', p: 'strength' }, 'force 1rm rm max record strength'],
+  ['target', 'Objectifs de charge', 'Fiche d\'un exercice', 'ex-browse', {}, 'but viser goal'],
+  ['trophy', 'Niveau de force', 'Accueil', 'rank-open', {}, 'rang bronze argent or platine diamant elite level rank'],
+  ['dumbbell', 'Tous les exercices', 'Progrès › Muscles', 'ex-browse', {}, 'catalogue liste mouvement demo exercises'],
+  ['zap', 'Circuits guidés', 'Accueil › Autre séance', 'ci-list', {}, 'hiit abdos maison cardio circuit abs'],
+  ['target', 'Défis solo', 'Accueil › Autre séance', 'sk-list', {}, 'traction pompes planche challenge pull up push up plank'],
+  ['steps', 'Sortie libre et GPS', 'Accueil › Autre séance', 'out-open', {}, 'marche course velo courir distance run walk ride'],
+  ['waves', 'Mobilité et étirements', 'Accueil › Autre séance', 'mob-list', {}, 'souplesse echauffement stretch warm up cool down mobility'],
+  ['clock', 'Minuteur', 'Accueil › Autre séance', 'tm-open', {}, 'tabata emom amrap chrono intervalle timer'],
+  ['bulb', 'Comprendre', 'Profil', 'learn-list', {}, 'fiche etude science learn'],
+  ['users', 'Amis, clubs et défis', 'Amis', 'goto', { tab: 'friends' }, 'social ajouter ami partager fil club duel friends share'],
+  ['info', 'Quoi de neuf', 'Profil', 'news-open', {}, 'nouveaute version news'],
+];
+const words = (q: string) => fold(q).split(/[^a-z0-9]+/).filter(Boolean);
+/** Note d'un texte pour ces mots : tous doivent y être (début d'un mot, ou milieu à partir de 4 lettres). 0 : non. */
+export function hitScore(W: string[], title: string, more = '') {
+  const t = fold(title), m = fold(more), at = (s: string, w: string) => (s.startsWith(w) ? 3 : new RegExp(`[^a-z0-9]${w}`).test(s) ? 2 : w.length > 3 && s.includes(w) ? 1 : 0);
+  let n = 0; for (const w of W) { const a = at(t, w) * 3 || at(` ${m}`, w); if (!a) return 0; n += a; }
+  return n;
+}
+export interface Hit { ic: string; t: string; s: string; a: string; d: Record<string, string>; n: number }
+export function findAll(q: string): { l: string; hits: Hit[] }[] {
+  const W = words(q); if (!W.length || (W.length === 1 && W[0].length < 2)) return [];
+  const top = (L: Hit[], max: number) => L.filter((h) => h.n).sort((a, b) => b.n - a.n || a.t.length - b.t.length).slice(0, max);
+  const both = (x: string) => (getLang() === 'en' ? x : '');   // en anglais, le nom français reste trouvable
+  const ex: Hit[] = Object.entries<any[]>(CATALOG as any).flatMap(([g, L]) => L.map((c) => ({ ic: 'dumbbell', t: tr(c[0]), s: tr(g), a: 'ex-sheet', d: { name: c[0] }, n: hitScore(W, tr(c[0]), `${tr(g)} ${both(c[0])}`) })));
+  const out = [
+    { l: 'Dans l\'app', hits: top(SPOTS.map(([i, t, s, a, d, k]) => ({ ic: i, t: tr(t), s: tr(s), a, d, n: hitScore(W, tr(t), `${tr(s)} ${k} ${both(t)}`) })), 6) },
+    { l: 'Exercices', hits: top(ex, 8) },
+    { l: 'Recettes', hits: top(RECIPES.map((r: any) => ({ ic: 'food', t: tr(r.name), s: tr('recette'), a: 'rc-view', d: { id: r.id }, n: hitScore(W, tr(r.name), both(r.name)) })), 5) },
+    { l: 'Routines et circuits', hits: top([...CIRCUITS.map((c) => ({ ic: 'zap', t: tr(c.name), s: tr(c.sub), a: 'ci-open', d: { id: c.id }, n: hitScore(W, tr(c.name), `${tr(c.sub)} circuit`) })), ...ROUTINES.map((r: any) => ({ ic: 'waves', t: tr(r.name), s: tr(r.sub), a: 'mob-open', d: { id: r.id }, n: hitScore(W, tr(r.name), `${tr(r.sub)} mobilite etirement stretch`) })), ...SKILLS.map((k) => ({ ic: 'target', t: tr(k.name), s: tr(k.sub), a: 'sk-open', d: { id: k.id }, n: hitScore(W, tr(k.name), `${tr(k.sub)} defi challenge`) }))], 5) },
+    { l: 'Comprendre', hits: top([...FICHES.map((f) => ({ ic: f.ic, t: tr(f.t), s: tr(f.s), a: 'learn', d: { id: f.id }, n: hitScore(W, tr(f.t), tr(f.s)) })), ...FAQ.map(([x, r], i) => ({ ic: 'info', t: tr(x), s: tr('Questions fréquentes'), a: 'find-faq', d: { i: String(i) }, n: hitScore(W, tr(x), W.every((w) => w.length > 3) ? tr(r) : '') }))], 6) },
+  ];
+  return out.filter((x) => x.hits.length);
+}
+const row = (h: Hit) => `<button class="food-row mob-row" data-action="${h.a}" ${Object.entries(h.d).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')}><span class="learn-ic">${ic(h.ic)}</span><span class="grow"><b>${esc(h.t.replace(/ \((?:secondes|seconds)[^)]*\)/, ''))}</b><br><span class="small muted">${esc(h.s)}</span></span>${ic('chevR', 'chev')}</button>`;
+const TRY = ['Mes jours de séance', 'Mes disques, ma barre et mes haltères', 'Langue, thème et unités', 'Sauvegarde, export et import', 'Malade ou blessé', 'Tous les exercices'];
+export function findHTML(q = UI.findQ || '') {
+  if (!words(q).length) return `<div class="section-label" style="margin:16px 0 6px">${tr('Souvent cherché')}</div>${TRY.map((t) => SPOTS.find((p) => p[1] === t)!).map(([i, t, s, a, d]) => row({ ic: i, t: tr(t), s: tr(s), a, d, n: 1 })).join('')}`;
+  const G = findAll(q);
+  return G.length ? G.map((g) => `<div class="section-label" style="margin:16px 0 6px">${tr(g.l)}</div>${g.hits.map(row).join('')}`).join('') : `<p class="empty">${tr('Rien trouvé. Essaie un autre mot, plus court.')}</p>`;
+}
+export function openFind() {
+  UI.findQ = ''; $('#sheet-title').textContent = tr('Chercher');
+  $('#sheet-body').innerHTML = `<input id="find-q" type="search" enterkeyhint="search" autocomplete="off" maxlength="60" placeholder="${tr('Un exercice, un réglage, une recette…')}" aria-label="${tr('Chercher dans Forme')}"><div id="find-list" aria-live="polite">${findHTML()}</div>
+    <button class="plain block" data-action="sheet-close" style="margin-top:10px">${tr('Fermer')}</button>`;
+  showSheet(); setTimeout(() => $('#find-q')?.focus?.({ preventScroll: true }), 60);
+  if (!contentOk) loadContent().then(() => paintFind(), () => {});
+}
+export function paintFind() { const b = $('#find-list'); if (b) b.innerHTML = findHTML(); }
+/** Ouvre un groupe des Réglages et l'amène à l'écran. */
+function openSet(k: string, after?: () => void) {
+  closeSheet(); UI.editTpl = null; UI.setOpen = k === 'data' && !document.querySelector('[data-action="set-open"][data-k="data"]') ? 'account' : k; if (UI.tab === 'settings') render(); else go('settings');
+  setTimeout(() => { const x = document.querySelector(`[data-action="set-open"][data-k="${UI.setOpen}"]`); x?.scrollIntoView?.({ block: 'start' }); after?.(); }, 420);
+}
+export const ACTIONS_FIND: Record<string, (el: any) => any> = {
+  'find-open': () => { buzz(6); openFind(); },
+  'find-set': (el) => openSet(el.dataset.k),
+  'find-faq': (el) => openSet('help', () => { const d = document.querySelectorAll<HTMLDetailsElement>('.faq details')[+el.dataset.i]; if (d) { d.open = true; d.scrollIntoView({ block: 'center' }); } }),
+};

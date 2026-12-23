@@ -7213,6 +7213,28 @@ test('relecture (v0.10.246) : planche enceinte, retour à la course, grossesse a
   } finally { T.S.settings.period = null; T.S.settings.advanced = false; T.S.cycle = keep; }
 });
 
+test('charge d\'après un exercice voisin (v0.10.247) : plus haut tout de suite, plus bas après 3 séances, jamais enceinte', () => {
+  const keep = T.S.cycle; T.S.active = null; T.S.cycle = { on: false }; T.S.library = {}; T.S.templates = []; T.S.settings.profile = prof({ level: 'mid', equip: 'gym', sex: 'm', age: 30, height: 180 }); T.S.weights = [{ date: today, kg: 80 }];
+  const R = (name, w, reps, n) => [...Array(n)].map((_, i) => ({ id: `v${i}`, date: day(20 - i * 3), results: [{ name, w, reps, sets: 3, outcome: 'done' }] })), sw = (n) => T.suggestWeight(n), H = 'Développé couché haltères', I = 'Développé incliné barre';
+  try {
+    T.S.sessions = []; const own = [sw(H), sw(I)];
+    T.S.sessions = R('Développé couché barre', 85, 8, 1); expect(sw(H) > own[0] && sw(H) <= 85 * 0.45, true, `${sw(H)} par main`); expect(sw(I) > own[1] && sw(I) < 85, true); expect(T.neighborLift(H).from, 'Développé couché barre');
+    T.S.sessions = R('Développé couché barre', 20, 10, 1); expect(sw(H), own[0], 'une première séance légère ne fait pas baisser'); T.S.sessions = R('Développé couché barre', 20, 10, 3); expect(sw(H) < own[0], true);
+    expect(T.neighborLift('Squat barre'), null); expect(T.neighborLift('Pompes'), null);
+    T.S.sessions = R('Développé couché barre', 85, 8, 3); T.S.cycle = { on: true, asked: true, mode: 'preg', periods: [], log: {}, preg: { due: T.addDays(today, 150), since: day(100), term: 280 } }; expect(sw(H) <= own[0], true, 'enceinte');
+  } finally { T.S.cycle = keep; T.S.sessions = []; }
+});
+
+test('chercher dans Forme (v0.10.247) : chaque entrée mène quelque part, les mots courants trouvent, français et anglais', () => {
+  const src = fs.readdirSync(path.join(root, 'js')).map((f) => fs.readFileSync(path.join(root, 'js', f), 'utf8')).join('\n');
+  for (const [i, t, , a] of T.SPOTS) { if (!new RegExp(`(?:'${a}'|\\b${a}): ?(?:async )?\\(`).test(src)) throw new Error(`${t} : action ${a} inconnue`); if (!T.ic(i).includes('<')) throw new Error(`icône ${i}`); }
+  const first = (q, l) => T.findAll(q).find((x) => x.l === l)?.hits.map((h) => h.t) || [];
+  for (const [q, want] of [['vacances', 'Je pars quelques jours'], ['csv', 'Sauvegarde, export et import'], ['kg', 'Langue, thème et unités'], ['genou', 'Ménager une zone'], ['strong', 'Sauvegarde, export et import'], ['grossesse', 'Cycle, grossesse et ménopause'], ['1rm', 'Records et charges'], ['plaques', 'Mes disques, ma barre et mes haltères'], ['tabata', 'Minuteur']]) expect(first(q, 'Dans l\'app').includes(want), true, q);
+  expect(first('developpe couche', 'Exercices')[0].startsWith('Développé couché'), true); expect(first('squat barre', 'Exercices').includes('Squat barre'), true); expect(T.findAll('zzzz').length, 0); expect(T.findAll('a').length, 0);
+  expect(/find-q|Souvent/.test(T.findHTML('')), true); expect(/<script/.test(T.findHTML('<script>')), false);
+  try { T.setLang('en'); expect(first('bench', 'Exercices').length > 2, true); expect(first('vacation', 'In the app').length || first('vacation', 'Dans l\'app').length, 1); expect(first('squat', 'Exercices').length > 3, true); } finally { T.setLang('fr'); }
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });
