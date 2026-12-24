@@ -122,8 +122,11 @@ export function myExCard(prog = progressList()) {
     ${list.length > 5 ? `<button class="plain block" data-action="more" data-k="allEx" aria-expanded="${!!UI.allEx}">${UI.allEx ? tr('Voir moins') : tr('Voir les {n} exercices', { n: list.length })}</button>` : ''}</div>`;
 }
 /** v0.10.261 · Muscles : ce qui est reposé, puis le nombre de séries par muscle. */
-export const musclesTab = () => `${recoveryCard()}
-  ${muscleVolumeCard()}`;
+export const musclesTab = () => (!S.sessions.length ? firstCard('Tes muscles s\'afficheront ici', 'Ce qui est reposé, et combien de séries chaque muscle a reçues : tout se remplit dès ta première séance.') : `${recoveryCard()}
+  ${muscleVolumeCard()}`);
+/** Avant la première séance : une carte d'accueil plutôt que dix lignes à zéro. */
+const firstCard = (t: string, d: string) => `<div class="card empty-hero">${glassSlot('empty', 'empty-obj')}<h2>${tr(t)}</h2><p class="small muted">${tr(d)}</p>
+    <button class="primary block with-ic" data-action="goto" data-tab="home">${ic('play')}${tr('Voir ma séance du jour')}</button></div>`;
 
 export function bodyTab() {
   // résumé du poids (venu de l'accueil) : où j'en suis, l'objectif, et si je suis dans les temps

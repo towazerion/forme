@@ -7,7 +7,7 @@ import { cloudOn, cloudState, cloudUser } from './cloud.ts';
 import { APP_VERSION, BU, bwv, beforeAt, bwN, bwT, equipPickHTML, esc, fmtDate, groupOf, heightT, kg, muscleBadge, S, tplById, U, UI, z2, PLACES, placeOf, haveOf, haveChips } from './core.ts';
 import { importNote } from './importcsv.ts';
 import { AVOID, DIETS } from './home.ts';
-import { cycleSettingsHTML, cycleSummary } from './cycle.ts';
+import { cycleSettingsHTML, cycleSummary, cycleOn } from './cycle.ts';
 import { accountHTML, accountSummary, agoTxt, syncLine, othersHTML, shareOn } from './friends.ts';
 import { fxOn } from './fx.ts';
 import { LANGS, LOC, getLang, nf, pl, tr } from './i18n.ts';
@@ -112,6 +112,7 @@ VIEWS.settings = () => {
   const nDays = remindCfg().days.length;
   // v0.10.236 : le point vert de l'avatar mène à quelque chose : la nouveauté est en haut tant qu'on ne l'a pas ouverte
   const newsBtn = `<button class="plain block with-ic news-btn ${newsNew() ? 'fresh' : ''}" data-action="news-open">${ic('bulb')}${tr('Quoi de neuf')}${newsNew() ? `<span class="pill green">${tr('nouveau')}</span>` : ''}</button>`;
+  const cyFirst = pf.sex === 'f' || cycleOn(), cyRow = group('cycle', 'drop', 'Cycle menstruel', esc(cycleSummary()), cycleSettingsHTML());   // v0.10.264 : en dernier pour qui ne s'en sert pas
   const me = myPublicCard();
   const nSess = S.sessions.length, bDone = BADGES.filter(badgeDone).length;
   return `
@@ -151,10 +152,11 @@ VIEWS.settings = () => {
     ${group('general', 'settings', 'Affichage et unités', `${getLang() === 'en' ? 'English' : 'Français'} · ${st.unit || 'kg'} · ${st.distUnit || 'km'}`, general)}
     ${group('session', 'dumbbell', 'Pendant la séance', tr('sons, voix, notification, mode avancé'), during)}
     ${group('remind', 'bell', 'Rappels', !(remindCfg() as any).picked ? tr('pas encore réglés') : nDays ? `${tr(pl(nDays) ? '{n} jours' : '{n} jour', { n: nDays })} · ${esc(new Date(`2026-01-01T${remindCfg().time}`).toLocaleTimeString(LOC(), { hour: 'numeric', minute: '2-digit' }))}` : tr('aucun jour choisi'), remind)}
-    ${group('cycle', 'drop', 'Cycle menstruel', esc(cycleSummary()), cycleSettingsHTML())}
+    ${cyFirst ? cyRow : ''}
     ${cloudUser() ? group('others', 'eye', 'Ce que voient les autres', shareOn() ? tr('tes séances, jamais tes charges') : tr('rien : tes séances restent pour toi'), othersHTML()) : ''}
     ${cloudOn() ? group('account', 'users', 'Compte et données', accountSummary(), accountHTML(`<div class="set-sub">${tr('Tes données')}</div>${dataHTML(true)}`) + (cloudUser() ? '' : `<div class="set-sub" style="margin-top:16px">${tr('Tes données')}</div>${dataHTML(true)}`)) : ''}   <!-- v0.9.73 : sans compte aussi, exporter et importer -->
     ${cloudOn() ? '' : group('data', 'database', 'Données', dataSummary(), data)}
+    ${cyFirst ? '' : cyRow}
   </div>
   <div class="section-label">${tr('Comprendre et aide')}</div>
   <div class="card list set-groups">

@@ -1416,7 +1416,7 @@ export function boot() {
     if (el.closest('#sheet') && key !== lastTap.key && Date.now() - +($('#sheet').dataset.swap || 0) < 400) { ev.preventDefault(); return; }
     // et les gestes qui ajoutent ou valident ne comptent qu'une fois en cas de double appui
     if (ONCE.has(el.dataset.action) && key === lastTap.key && Date.now() - lastTap.at < 400) { ev.preventDefault(); return; }
-    if (el.closest('.mv-row, .mv-line') && Date.now() - lastTap.at < 500) { ev.preventDefault(); return; }
+    if (el.closest('.gest-row, .mv-line') && Date.now() - lastTap.at < 500) { ev.preventDefault(); return; }
     lastTap = { key, at: Date.now() };
     const fn = ACTIONS[el.dataset.action];
     if (fn) { ev.preventDefault(); runAction(fn, el); }

@@ -392,7 +392,7 @@ export const ACTIONS_FEEDLIFE = {
   'go-home': () => { closeSheet(); go('home'); },
   'cm-open': (el) => { const id = +el.dataset.id; UI.cmOpen = UI.cmOpen === id ? null : id; unfold(`[data-action="cm-open"][data-id="${id}"]`, () => render()); if (UI.cmOpen) setTimeout(() => (document.querySelector(`.cm-form[data-cm="${id}"] .cm-in`) as any)?.focus(), 60); },
   'cm-quick': (el) => { if (el.closest('.nt-row')) { el.disabled = true; el.textContent = tr('C\'est envoyé'); }
-    sendComment(+el.dataset.id, null, el.dataset.t); if (el.closest('.mv-row,.mv-line,.nt-row')) toast(tr('Envoyé : « {t} »', { t: sayShown(el.dataset.t) })); },
+    sendComment(+el.dataset.id, null, el.dataset.t); if (el.closest('.gest-row,.mv-line,.nt-row')) toast(tr('Envoyé : « {t} »', { t: sayShown(el.dataset.t) })); },
   'cm-send': (el) => sendComment(+el.dataset.id, el.closest('form')),
   'cm-del': async (el) => {
     const id = +el.dataset.id;

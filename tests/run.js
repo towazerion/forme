@@ -7748,6 +7748,16 @@ atest('relecture sociale (v0.10.263) : « Ne pas partager » sans ami, calme, in
   } finally { T.UI.summary = ui; T.setS(JSON.parse(keep)); cloudReset(); }
 });
 
+test('une classe ne change pas de mise en page selon l\'ordre du fichier (v0.10.264) : « Séries par muscle » avait perdu ses barres', () => {
+  const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''), seen = {}, bad = [];
+  let d = 0, sel = '', top = true;
+  for (const m of css.matchAll(/([^{}]*)([{}])/g)) {
+    if (m[2] === '{') { const s = m[1].trim(); if (d === 0) top = !s.startsWith('@'); if (d === 0 || (d === 1 && !top)) sel = s; d++; }
+    else { if (top && d === 1) for (const x of sel.split(',').map((y) => y.trim())) if (/^\.[\w-]+$/.test(x)) { const v = /(?:^|;)\s*display:\s*([\w-]+)/.exec(m[1])?.[1]; if (v) { if (seen[x] && seen[x] !== v) bad.push(`${x} : ${seen[x]} puis ${v}`); seen[x] = v; } } d--; }
+  }
+  expect(bad, []);
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });

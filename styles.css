@@ -3050,11 +3050,11 @@ span.am-rb.zero { opacity: .45; }
 .mv-h { display: flex; align-items: center; gap: 8px; }
 .mv-h .ic { width: 20px; height: 20px; margin: 0; color: #ff8a3d; }
 .mv-h b { font-size: 1.0625rem; letter-spacing: -.01em; }
-.mv-row { display: flex; align-items: center; gap: 12px; padding: 11px 0; }
-.mv-row + .mv-row { border-top: 1px solid var(--hair); }
-.mv-row .grow { min-width: 0; font-size: 0.9062rem; line-height: 1.35; overflow-wrap: anywhere; }
-.mv-row .grow b, .mv-line b { font-weight: 700; }
-.mv-row > .am-av, .mv-ic { width: 38px; height: 38px; flex: none; }
+.gest-row { display: flex; align-items: center; gap: 12px; padding: 11px 0; }
+.gest-row + .gest-row { border-top: 1px solid var(--hair); }
+.gest-row .grow { min-width: 0; font-size: 0.9062rem; line-height: 1.35; overflow-wrap: anywhere; }
+.gest-row .grow b, .mv-line b { font-weight: 700; }
+.gest-row > .am-av, .mv-ic { width: 38px; height: 38px; flex: none; }
 .mv-ic { display: grid; place-items: center; border-radius: 50%; background: var(--fill-2); }
 .mv-ic .ic { width: 20px; height: 20px; margin: 0; }
 .mv-b { display: flex; align-items: center; gap: 2px; flex: none; max-width: 44%; }
@@ -4204,3 +4204,5 @@ body:not(.fx-on) .streak-hero.on .flame-b { animation: none; }
 .card.soc-join { padding: 16px; }
 .feel-card > p + button { margin-top: 12px; }
 .csv-b, button[data-action="imp-pick"].plain { text-align: left; justify-content: flex-start; }
+/* v0.10.264 · bouton long, petit écran : le texte reste centré */
+@media (max-width: 22.5em) { .prog-card button[data-action="days-open"] { font-size: 0.8438rem; gap: 6px; } }

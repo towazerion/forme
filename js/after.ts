@@ -72,7 +72,7 @@ export function sumSocial() {
   return card(L.filter((l) => !l.feed || !s.unposted), onlineSumLine());
   function card(lines, foot) {
     if (!lines.length && !foot) return '';
-    return `<div class="card sum-soc"><h2 class="with-ic">${ic('users')}${tr(fr ? 'Avec tes amis' : 'Et à deux ?')}</h2>${lines.map((l) => `<div class="mv-row"><span class="grow">${l.html}</span>${l.btn ? `<span class="mv-b"><button class="tinted mini" ${isDone(l) ? 'disabled' : `data-action="${l.act}" ${attrs(l.d)}`}>${isDone(l) ? tr('C\'est envoyé') : l.btn}</button></span>` : ''}</div>`).join('')}${foot}</div>`;
+    return `<div class="card sum-soc"><h2 class="with-ic">${ic('users')}${tr(fr ? 'Avec tes amis' : 'Et à deux ?')}</h2>${lines.map((l) => `<div class="gest-row"><span class="grow">${l.html}</span>${l.btn ? `<span class="mv-b"><button class="tinted mini" ${isDone(l) ? 'disabled' : `data-action="${l.act}" ${attrs(l.d)}`}>${isDone(l) ? tr('C\'est envoyé') : l.btn}</button></span>` : ''}</div>`).join('')}${foot}</div>`;
   }
 }
 /** Le geste proposé est-il déjà parti ? */
@@ -105,5 +105,5 @@ export function lastWeekCard(c, me, today = dk()) {
   if (weekLeft(today) < 6) return '';
   const W = lastWeek(c, me, today), t = lastWeekTxt(W); if (!t) return '';
   return `<div class="section-label">${tr('La semaine dernière')}</div><div class="card lw-card"><div class="lw-faces">${[...(W.me ? [avatar(me, '', true)] : []), ...W.done.slice(0, 7).map((f) => avatar(f.id, f.name))].join('')}</div>
-    <div class="mv-row"><span class="grow">${t}</span>${W.ids.length ? `<span class="mv-b"><button class="tinted mini" data-action="mv-all" data-ids="${W.ids.join(',')}">${tr(W.ids.length > 1 ? 'Bravo à tous' : 'Bravo')}</button></span>` : ''}</div></div>`;
+    <div class="gest-row"><span class="grow">${t}</span>${W.ids.length ? `<span class="mv-b"><button class="tinted mini" data-action="mv-all" data-ids="${W.ids.join(',')}">${tr(W.ids.length > 1 ? 'Bravo à tous' : 'Bravo')}</button></span>` : ''}</div></div>`;
 }

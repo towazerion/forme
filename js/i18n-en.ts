@@ -1738,6 +1738,9 @@ export default {
   'Ton coach de salle, gratuit': 'Your gym coach, free',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  // v0.10.264
+  'Tes muscles s\'afficheront ici': 'Your muscles will show up here',
+  'Ce qui est reposé, et combien de séries chaque muscle a reçues : tout se remplit dès ta première séance.': 'What\'s rested, and how many sets each muscle got: it all fills in after your first workout.',
   // v0.10.263 relecture B-D
   '{x} avez bouclé la semaine.': '{x} completed the week.',
   '{a}, {b}, {c} et {d}': '{a}, {b}, {c} and {d}',
@@ -2339,7 +2342,7 @@ export default {
   // cru (v0.10.248)
   'soit {q} cru': 'i.e. {q} raw',
   // jours (v0.10.248)
-  'Mes jours et séances à venir': 'My days and upcoming workouts',
+  'Mes jours et séances à venir': 'My days and next workouts',
   // à venir (v0.10.248)
   'À venir': 'Coming up',
   'Si tu suis l\'app. Une séance manquée décale la suite.': 'If you follow the app. A missed workout shifts the rest.',

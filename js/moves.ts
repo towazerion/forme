@@ -139,7 +139,7 @@ export function movesCard(c = cloudCache(), me = cloudUser()?.id, top = 0) {   /
   const L = moves(c, me).filter((m) => !top || m.k !== `yay-${top}`), gave = gaveToday(c, me);
   if (!L.length) return gave.length ? `<p class="small muted center mv-end">${tr('C\'est tout pour aujourd\'hui.')} ${tr(gave.length > 1 ? '{x} ont eu ton bravo.' : '{x} a eu ton bravo.', { x: nameList(gave.map((id) => nameOf(id, c))) })}</p>` : '';
   markSeen(L);
-  return `<div class="card mv-card"><div class="mv-h">${ic('zap')}<b>${tr('À toi de jouer')}</b></div>${L.map((m) => `<div class="mv-row">${m.u === '*' || m.u === '#' ? `<span class="mv-ic">${ic('users')}</span>` : avatar(m.u, nameOf(m.u, c))}
+  return `<div class="card mv-card"><div class="mv-h">${ic('zap')}<b>${tr('À toi de jouer')}</b></div>${L.map((m) => `<div class="gest-row">${m.u === '*' || m.u === '#' ? `<span class="mv-ic">${ic('users')}</span>` : avatar(m.u, nameOf(m.u, c))}
       <span class="grow">${m.html}</span><span class="mv-b"><button class="${m.t === 'reply' ? 'primary' : 'tinted'} mini" data-action="${m.act}" ${attrs(m.d)}>${m.btn}</button>${m.no ? `<button class="plain mini mv-no" data-action="${m.no}" ${attrs(m.d)} aria-label="${tr('Refuser : {x}', { x: esc(nameOf(m.u, c)) })}">${ic('x')}</button>` : ''}</span></div>`).join('')}</div>`;
 }
 /** Quelque chose attend une réponse de moi : point sur l'onglet Amis. */
