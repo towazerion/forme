@@ -162,7 +162,7 @@ export function sessionView() {
     ${bar(doneN, Math.max(1, a.items.length))}
     ${fastNote(a)}
     ${a.mama || a.reset || pregInfo()?.due ? `<p class="soft-note mama-sn">${ic('heart')}<span>${tr(a.reset && a.items?.length && !a.items.some((x) => x.back > x.w) ? 'Première séance depuis la naissance : moins de répétitions, une série de moins.' : a.reset ? 'Première séance depuis la naissance : charges à 70 % de celles d\'avant, une série de moins.' : a.mama ? 'Reprise après l\'accouchement : une série de moins.' : 'Grossesse : charges gardées, tu dois pouvoir parler.')} ${tr('Arrête-toi au moindre signe inhabituel.')} <button class="linkish" data-action="mama-signs">${tr('Quand arrêter')}</button></span></p>` : ''}
-    ${a.soft ? `<p class="soft-note">${ic('heart')}<span>${a.short ? tr('Séance courte : les {n} exercices principaux, une série de moins.', { n: SHORT_N }) : tr('Version douce : une série de moins, charges gardées.')} ${tr('Écoute-toi, arrête-toi si ça ne va pas.')}</span></p>` : ''}
+    ${a.soft && (a.short || !(a.deload || a.recov)) ? `<p class="soft-note">${ic('heart')}<span>${a.short ? tr('Séance courte : les {n} exercices principaux, une série de moins.', { n: SHORT_N }) : tr('Version douce : une série de moins, charges gardées.')} ${tr('Écoute-toi, arrête-toi si ça ne va pas.')}</span></p>` : ''}
     ${a.date < dk() && begun(a) ? `<p class="soft-note">${ic('history')}<span>${tr('Séance commencée {d} : quand tu la valideras, elle comptera pour ce jour-là.', { d: fmtDate(a.date, { weekday: 'long', day: 'numeric', month: 'long' }) })}</span></p>` : ''}
     ${awayNote(a)}${mamaSwapNote(a)}${careNote(a)}
     ${periodNote(a)}
@@ -486,7 +486,7 @@ function plainItem(x, name) {
 }
 export function startFree() {
   if (busySess() || mamaStop()) return;
-  S.active = { id: uid(), tplId: null, free: true, name: 'Séance libre', date: dk(), start: Date.now(), back: mamaSoft() || mamaReset() ? null : comeback(), ...(mamaReset() ? { reset: true } : {}), items: [] };
+  S.active = { id: uid(), tplId: null, free: true, name: 'Séance libre', date: dk(), start: Date.now(), back: mamaReset() ? null : comeback(), ...(mamaReset() ? { reset: true } : {}), items: [] };
   UI.open = null; UI.lastOpen = null;
   save(); render(true, 'up'); keepAwake(true);
 }

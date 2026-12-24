@@ -7891,6 +7891,44 @@ test('données (v0.10.266, relecture) : record à deux gardé, fête unique sur 
   T.setS(T.hydrate(JSON.parse(keep)));
 });
 
+const seed266 = (off = [2, 5]) => { const today = T.dk(); T.setS(T.defaults()); T.S.onboarded = true; T.applyPlan({ ...T.defaultProfile(), goal: 'muscle', sex: 'f', age: 31, height: 168, level: 'mid', equip: 'gym', days: 3, minutes: 60 }, 70, null, 6); T.UI.tab = 'home'; T.S.active = null; for (const t of T.S.templates) for (const x of t.exercises) if (!x.bw) x.w = 60; T.S.sessions = [...off].sort((a, b) => b - a).map((d) => mkS(T.addDays(today, -d), T.S.templates[0].exercises.slice(0, 3).map((x) => ({ name: x.name, w: 60, reps: x.reps, sets: 3, outcome: 'done' })))); return T.nextTemplate(); };
+const kg266 = () => T.S.active.items.filter((i) => i.w > 0 && !i.bw).reduce((n, i) => n + i.w, 0);
+test('reprise après une naissance (v0.10.266) : la charge annoncée est la charge faite, séance libre comprise', () => {
+  const keep = JSON.stringify(T.S), t = seed266([48, 50]); Object.assign(T.cyc(), { on: true, asked: true, mode: 'post' }); T.cyc().post = { since: T.dk() };
+  expect([T.mamaSoft(), T.comeback()?.f, T.dayEase().f], [true, 0.7, 0.7]); T.startSession(t.id); expect([T.S.active.back?.f, T.S.active.items.filter((i) => i.w > 0 && !i.bw).every((i) => i.w < 50), T.S.active.items[0].sets], [0.7, true, Math.max(1, t.exercises[0].sets - 1)]); T.S.active = null;
+  T.startFree(); expect(T.S.active.back?.f, 0.7, 'séance libre'); T.S.active = null; T.setS(T.hydrate(JSON.parse(keep)));
+});
+test('semaine légère (v0.10.266) : la version douce n\'est jamais plus lourde, et n\'est pas proposée pour rien', () => {
+  const keep = JSON.stringify(T.S), today = T.dk(), t = seed266(); T.S.settings.deload = { start: T.addDays(today, -1), end: T.addDays(today, 3) };
+  T.startSession(t.id); const a = kg266(); T.S.active = null; for (const o of [{ soft: true }, { soft: true, short: true }]) { T.startSession(t.id, o); expect([T.S.active.deload, kg266() <= a], [true, true], JSON.stringify(o)); T.S.active = null; }
+  T.S.sessions = T.S.sessions.map((s, i) => ({ ...s, date: T.addDays(today, i ? -8 : -9) })); expect(T.softDay(today), false, 'semaine légère'); delete T.S.settings.deload; expect(T.softDay(today), true, 'jour ordinaire'); T.S.care = { zones: [], sick: null, after: 2 }; expect(T.softDay(today), false, 'retour de maladie');
+  T.S.care = { zones: [], sick: null, after: 0 }; T.S.templates = [{ id: 'c', name: 'Course', rotation: true, exercises: [], cardio: { track: 'run0', stage: 2, ok: 0, bad: 0 } }]; expect(T.softDay(today), false, 'course'); T.setS(T.hydrate(JSON.parse(keep)));
+});
+test('accueil (v0.10.266) : avec de la fièvre, rien sur les charges ; une seule règle d\'allègement annoncée', () => {
+  const keep = JSON.stringify(T.S), today = T.dk(); seed266([12, 14]); const see = () => { const h = T.VIEWS.home(); return [/Reprise après/.test(h), /Semaine légère jusqu/.test(h)]; };
+  expect(see(), [true, false]); T.S.settings.deload = { start: T.addDays(today, -1), end: T.addDays(today, 3) }; expect(see(), [true, false], 'reprise et semaine légère');
+  T.S.care = { zones: [], sick: { s: today, k: 'heavy' }, after: 0 }; expect(see(), [false, false], 'fièvre'); T.S.care.sick.k = 'light'; expect(see(), [true, false], 'rhume');
+  T.S.care = { zones: [], sick: null, after: 0 }; T.S.sessions = [2, 5].map((d) => mkS(T.addDays(today, -d), T.S.sessions[0].results)); expect(see(), [false, true], 'semaine légère seule'); T.setS(T.hydrate(JSON.parse(keep)));
+});
+test('meilleure série (v0.10.266) : une séance ratée compte aussi, comme dans Mes exercices', () => {
+  const keep = JSON.stringify(T.S); T.S.sessions = [mkS(T.addDays(T.dk(), -9), [{ name: 'Pompes', w: null, reps: 12, sets: 3, outcome: 'fail', actual: 9, log: [{ reps: 12, w: null }, { reps: 10, w: null }, { reps: 9, w: null }] }])];
+  const doc = globalThis.document, box = {}, mk = (q) => (box[q] ||= new Proxy({ innerHTML: '', textContent: '' }, { get: (o, k) => (k in o ? o[k] : stub), set: (o, k, v) => { o[k] = v; return true; } })); globalThis.document = new Proxy(stub, { get: (t, k) => (k === 'querySelector' ? mk : k === 'getElementById' ? (q) => mk('#' + q) : stub) }); T.openExSheet('Pompes'); const h = box['#sheet-body'].innerHTML; globalThis.document = doc;
+  expect([/<b>12<small>reps/.test(h), T.bestReps('Pompes')], [true, 12]); T.setS(T.hydrate(JSON.parse(keep)));
+});
+test('refaire mon programme (v0.10.266) : « Annuler » est copié avant tout changement', () => {
+  const s = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8'), f = s.slice(s.indexOf('export function obFinish')); expect(f.indexOf('const undo =') < f.indexOf('S.settings.name = d.name') && f.indexOf('const undo =') < f.indexOf('S.settings.gear ='), true);
+});
+
+test('verdicts (v0.10.267) : un duel gagné ne s\'efface pas quand l\'autre le supprime après la fin ; « Annuler » garde la grossesse ; deux duels, un seul affiché s\'ils se chevauchent', () => {
+  cloudReset(); cloudConf(); const keep = JSON.stringify(T.S), today = T.dk(), e = T.addDays(today, -5), c = { friends: [], names: { u2: 'Léa' }, feed: [], cheers: [], nudges: [], comments: [], challenges: [], members: [], guilds: [], gmembers: [], sums: {}, at: Date.now() };
+  signedIn({ cache: c, syncAt: new Date().toISOString() }); T.S.settings.perWeek = 1; T.S.sessions = [{ id: 'q', date: e, results: [] }]; T.S.social = { pid: 'p', friends: [], challenges: [{ id: 'g', t: 'p', g: 100, s: T.addDays(e, -6), e, n: 'x', x: 'u2', mine: true, online: true, peers: { u2: { n: 'Léa', v: 50 } }, at: e }] };
+  T.syncChallenges(c); T.settleChallenges(); expect([T.S.social.challenges.length, T.S.social.challenges[0]?.md], [1, 'or']);
+  const mon = T.weekStart(today), D = (id, s, x) => ({ id, t: 'p', s, e: T.addDays(s, 6), mine: true, peers: {}, at: s, ...x }), wed = T.addDays(mon, 3);
+  T.S.social.challenges = [D('mort', mon), D('vif', mon, { mine: false, peers: { u3: { v: 0 } } }), D('apres', T.addDays(mon, 7), { at: wed })]; expect([T.liveDuels(wed).map((x) => x.id), T.activeDuel(wed).id], [['vif', 'apres'], 'vif']);
+  const src = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8'), part = /const undoPart = \(\) => \((\{[^}]*\})\)/.exec(src)[1]; expect([/cycle/.test(part), /settings/.test(part)], [false, true]);
+  T.setS(T.hydrate(JSON.parse(keep))); cloudReset();
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });

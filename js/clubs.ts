@@ -49,7 +49,8 @@ export function clubWeek(members, today = dk()) {
   const ws = members.filter((m) => m.w), at = (i) => { const w = addDays(weekStart(today), -7 * i); return ws.filter((m) => !m.from || m.from <= w); };
   const old = (i) => { const w = addDays(weekStart(today), -7 * i), L = ws.filter((m) => !m.from || m.from < w); return L.length > 1 ? L : at(i); };
   const goalAt = (i) => Math.max(1, Math.round(CLUB_RATE * old(i).reduce((t, m) => t + m.w.pw, 0))), doneAt = (i) => at(i).reduce((t, m) => t + (m.w.wk[i] || 0), 0), goal = goalAt(0);
-  const okAt = (i) => at(i).length > 1 && doneAt(i) >= goalAt(i);   // un club se tient à deux au moins
+  const open = (i) => { const w = addDays(weekStart(today), -7 * i); return members.filter((m) => !m.from || m.from <= w).length > 1; };   // deux membres au moins, même si l'un n'envoie pas ses semaines
+  const okAt = (i) => open(i) && at(i).length > 0 && doneAt(i) >= goalAt(i);
   let n = 0;
   for (let i = 1; i < FRIEND_WEEKS && okAt(i); i++) n++;
   const done = doneAt(0), now = done >= goal;

@@ -17,7 +17,7 @@ import { PUB, PUB_PHOTOS, feedChips, feedSrc, followBtn, loadPub, pubCache, pubF
 import { actWeekDays } from './rank.ts';
 import { render } from './render.ts';
 import { shortGroup } from './session.ts';
-import { activeChallenges, chTemplatesHTML, challengeRow, cleanStr, feedNums, friendsTab, isDay, medalSvg, medalsHTML, myName, settleChallenges, social } from './social.ts';
+import { activeChallenges, chTemplatesHTML, challengeRow, cleanStr, feedNums, friendsTab, isDay, medalSvg, medalsHTML, myName, settleChallenges, social, liveDuels } from './social.ts';
 import { dataUrlBlob } from './sync.ts';
 import { ic, showSheet, toast, closeSheet } from './ui.ts';
 
@@ -394,7 +394,7 @@ VIEWS.friends = () => {
 /** Défis (v0.9.87) : à rejoindre, en cours, lancer, médailles, terminés. Le reste (cartes, liens, parrainage) est rangé ailleurs. */
 export function defisHTML(c, me) {
   settleChallenges();
-  const o = social(), today = dk(), duels = o.challenges.filter((x) => x.t === 'p' && x.e >= today).sort((a, b) => a.s.localeCompare(b.s));
+  const o = social(), today = dk(), duels = liveDuels(today);
   const active = activeChallenges().filter((x) => x.t !== 'p');
   const past = o.challenges.filter((x) => x.e < today).sort((a, b) => b.e.localeCompare(a.e)).slice(0, 8);
   const props = c ? duelProposals(c, me) : [], open = c ? openFriendChallenges(c, me) : [];

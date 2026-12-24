@@ -1736,6 +1736,8 @@ export default {
   'Ton coach de salle, gratuit': 'Your gym coach, free',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  // v0.10.267
+  'Mesure': 'Measurement',
   // v0.10.266 relecture
   'dates, poids visé': 'dates, goal weight',
   'calories': 'calories',

@@ -92,7 +92,7 @@ export function syncChallenges(c) {
     const late = x.e < addDays(dk(), -3); if (!x.online || (late && x.md)) continue;   // v0.10.266 : réglé, son classement ne bouge plus. Pas encore réglé : on relit, sinon une app rouverte le jeudi jugeait le duel sur un vieux score
     const peers = {};
     for (const m of c.members.filter((m) => m.challenge_id === x.id && m.user_id !== me)) peers[m.user_id] = { n: nameOf(m.user_id, c, true), v: +m.value || 0, at: String(m.updated_at || '').slice(0, 10) };
-    x.peers = x.end ? { ...(x.peers || {}), ...peers } : peers; if (x.e < dk()) x.end = 1;   // ceux qui s'en vont après la fin y restent
+    x.peers = late ? { ...(x.peers || {}), ...peers } : peers;   // ceux qui s'en vont après la fin y restent
   }
 }
 /** Défis de mes clubs : j'y suis inscrit d'office (sauf si je l'ai quitté), sur ce téléphone et en ligne. */
@@ -738,7 +738,7 @@ export const ACTIONS_FRIENDS = {
     busy(el);
     try {
       await cloudJoinChallenge(x.id);
-      if (x.t === 'p') dropDead();
+
       const o = social();
       if (!o.challenges.some((y) => y.id === x.id)) o.challenges.push({ id: x.id, t: x.t, g: +x.g, s: x.s, e: x.e, n: x.n, x: exName(x.x || ''), team: !!x.team, ...(x.guild ? { guild: x.guild } : {}), by: nameOf(x.owner, c, true), mine: false, online: true, peers: {}, at: dk() });
       if (o.chLeft?.[x.id]) delete o.chLeft[x.id];

@@ -316,11 +316,11 @@ function planRepaint() {
   }, 350);
 }
 /** Termine le parcours : applique le plan (sauf si on n'a rien changé en revoyant), puis ferme. */
-const undoPart = () => ({ templates: S.templates, settings: S.settings, weights: S.weights, cycle: S.cycle });
+const undoPart = () => ({ settings: S.settings, weights: S.weights });   // jamais S.cycle : « Annuler » le programme ne doit pas éteindre une grossesse déclarée
 export function obFinish(apply) {
   const d = UI.obP || obDraft();
   obRead(d);
-  const undo = apply && S.onboarded && S.sessions.length ? JSON.stringify(undoPart()) : '';
+  const undo = apply && S.onboarded && S.sessions.length ? JSON.stringify([S.templates, undoPart()]) : '';
   if (d.name) S.settings.name = d.name;
   if (d.level === 'adv' && S.settings.advanced == null) S.settings.advanced = true;   // v0.9.35 : confirmé → mode avancé d'office (réglable)
   // v0.10.236 : les haltères qu'on a vraiment à la maison (toute la progression en dépend)
@@ -351,7 +351,7 @@ export function obFinish(apply) {
   S.onboarded = true; UI.ob = 0; UI.obP = null; UI.obOpen = false; keepOldRank();   // v0.10.245 : jamais d'« ancien rang » pour un nouveau
   save(); render(true); renderOnboard();
   const done = undo && JSON.stringify(undoPart());
-  if (apply) toast(first ? tr('Programme prêt, {x} !', { x: S.settings.name || tr('bienvenue') }) : tr('Programme et nutrition refaits'), undo ? () => { Object.assign(S, merge3(JSON.parse(done), undoPart(), JSON.parse(undo), 'local')); save(); render(true); toast(tr('Ton programme d\'avant est revenu')); } : undefined);
+  if (apply) toast(first ? tr('Programme prêt, {x} !', { x: S.settings.name || tr('bienvenue') }) : tr('Programme et nutrition refaits'), undo ? () => { const [t, was] = JSON.parse(undo); S.templates = t; Object.assign(S, merge3(JSON.parse(done), undoPart(), was, 'remote')); save(); render(true); toast(tr('Ton programme d\'avant est revenu')); } : undefined);
 }
 
 /** Barre d'onglets construite une fois : l'indicateur glisse d'un onglet à l'autre. */

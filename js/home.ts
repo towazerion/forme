@@ -16,7 +16,7 @@ import { mealTextHTML } from './mealtext.ts';
 import { forme, mineRecs, recFits, recRow } from './recipes.ts';
 import { onlineHomeInvite } from './friends.ts';
 import { levelChip } from './level.ts';
-import { mamaOn, mamaRestHero, mamaSoft, mamaWeightCard, pregInfo, mamaAlertHero, mamaNoGoal, postWeightCard, mamaHold } from './mama.ts';
+import { mamaOn, mamaRestHero, mamaWeightCard, pregInfo, mamaAlertHero, mamaNoGoal, postWeightCard, mamaHold } from './mama.ts';
 import { periodAt, periodHero, periodItem } from './period.ts';
 import { pauseOn, perWeekOf, weekLog } from './rank.ts';
 import { skillHomeCard } from './skills.ts';
@@ -104,7 +104,7 @@ VIEWS.home = () => {
   const bed = sickOn()?.k === 'heavy';
   const must = !nx ? [] : [cp?.why && !sessionToday ? `<div class="rec-note">${ic('heart')}<span>${mamaCdTxt(cp.why)}</span></div>` : '', careHeroNote(nx, today), !sessionToday && cycleRough(today) && softDay(today) ? `<div class="soft-offer">${ic('heart')}<span class="grow">${tr(comeback() ? 'Journée difficile notée. La version douce garde le rythme : une série de moins.' : 'Journée difficile notée. La version douce garde le rythme : une série de moins, charges gardées.')}</span><button class="tinted" data-action="start-soft" data-tpl="${nx.id}">${tr('Version douce')}</button></div>` : '',
     // v0.10.266 : ce qui change les charges du jour s'explique toujours (une zone ménagée cachait « Reprise après 5 semaines » et « Semaine légère · Arrêter »)
-    !cd && !bed && deloadOn(today) && !periodAt(today) && !comeback() && !mamaSoft(today) ? `<div class="rec-note">${ic('history')}<span class="grow">${tr('Semaine légère jusqu\'à {d} : une série de moins, charges à 90 %.', { d: fmtDate(deloadEnd(today), { weekday: 'long' }) })}</span><button class="plain mini" data-action="deload-stop">${tr('Arrêter')}</button></div>` : '',
+    !cd && !bed && ease.now && !ease.recov && !periodAt(today) ? `<div class="rec-note">${ic('history')}<span class="grow">${tr('Semaine légère jusqu\'à {d} : une série de moins, charges à 90 %.', { d: fmtDate(deloadEnd(today), { weekday: 'long' }) })}</span><button class="plain mini" data-action="deload-stop">${tr('Arrêter')}</button></div>` : '',
     cb && !sessionToday && !off ? `<div class="rec-note">${ic('history')}<span>${cdBackTxt(cb)}</span></div>` : '',
     !cd && !bed && !sessionToday && comeback() && !recovLeft() ? `<div class="rec-note">${ic('history')}<span>${comebackTxt(comeback(), !nx.exercises.some((x) => x.w > 0 && !x.bw && todayLoad(x, ease).w < (x.pre > x.w ? x.pre : x.w)))}</span></div>` : ''].filter(Boolean);
   const tips = !nx ? [] : [

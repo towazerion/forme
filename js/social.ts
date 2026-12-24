@@ -154,7 +154,9 @@ export function duelPct(days, goal = S.settings.perWeek) {   // v0.10.263 : l'ob
   return Math.min(100, Math.round((new Set<any>(days).size / per) * 100));
 }
 /** Mon duel de la semaine en cours (ou à venir), s'il y en a un. */
-export const activeDuel = (today = dk()) => { const L = social().challenges.filter((c) => c.t === 'p' && c.e >= today); return L.find((c) => !deadDuel(c, today)) || L[0] || null; };
+/** Mes duels à montrer, par date : un duel sans réponse s'efface derrière un duel vivant aux mêmes dates. */
+export const liveDuels = (today = dk()) => social().challenges.filter((c) => c.t === 'p' && c.e >= today && (!deadDuel(c, today) || !duelOn(c.s, c.e, today))).sort((a, b) => a.s.localeCompare(b.s));
+export const activeDuel = (today = dk()) => liveDuels(today)[0] || null;
 /** Un duel qui chevauche cette période (le jeudi, celui de la semaine prochaine se propose pendant celui-ci). */
 export const duelOn = (s, e, today = dk()) => social().challenges.find((c) => c.t === 'p' && c.e >= today && c.s <= e && c.e >= s && !deadDuel(c, today)) || null;
 /** v0.10.266 · proposé, jamais accepté, et la semaine est entamée : ne bloque plus un autre duel. */
