@@ -320,7 +320,7 @@ export function levelGainHTML(s) {
   const up = s.lvAfter > s.lvBefore, L = levelState(), t = s.lvAfter;
   const lag = lagOf(L);
   // v0.10.245 : on est Argent et les jambes sont Bronze : « pour Argent » ne se comprenait pas
-  const pull = lag ? lagTxt(lag, t) : tr('Tout en haut'), early = levelEarly(L);
+  const early = levelEarly(L), pull = early && t < LV_MAX ? tr('Prochain niveau : {x}', { x: tr(LV_NAMES[t + 1]) }) : lag ? lagTxt(lag, t) : tr('Tout en haut');   // v0.10.271 : premier jour, pas « 16 kg × 12 » (le double de ce qu'on vient de soulever, sans dire sur quoi)
   return `<button class="card rank-gain ${up && !early ? 'promo' : ''}" data-action="rank-open" style="--rk:${RANK_TIERS[t].c[1]}">
     ${emblem(t, up && !early ? 92 : 56, up && !early ? 'promo-em' : '')}
     <span class="grow">${early ? `<span class="sub">${tr('Première estimation : {a} mouvements sur {b}', { a: L.fams.length, b: FAMS.length })}</span>` : up ? `<span class="sub">${tr(s.lvAgain ? 'Niveau retrouvé !' : 'Nouveau niveau !')}</span>` : `<span class="sub">${tr('Niveau de force')}</span>`}<b class="rank-name sm">${tr(LV_NAMES[t])}</b>

@@ -7976,6 +7976,41 @@ test('Amis, l\'avis de l\'habitué (v0.10.269) : répondre, rendez-vous à venir
   T.setS(T.hydrate(JSON.parse(keep))); cloudReset();
 });
 
+test('relecture d\'Amis (v0.10.271) : répondre partout, la question reste, vendredi tient, « Faire signe » reste, déjà vu pour de vrai, duel annulé, sport compté', () => {
+  cloudReset(); cloudConf(); const keep = JSON.stringify(T.S), tab = T.UI.tab, today = T.dk(), now = Date.now(), iso = (h) => new Date(now - h * 36e5).toISOString(), wk = (...a) => [...a, ...Array(10 - a.length).fill(3)], w0 = +T.weekStart(today).replace(/-/g, '');
+  const F = (id, name, w = wk(1)) => ({ id, name, status: 'friend', since: iso(2000), at: iso(0), sum: { pw: 3, wk: w, w0, last: today, total: 30 } }), set = (c, more = {}) => { signedIn({ profile: { name: 'Moi', code: 'ABCD2345' }, seenAt: iso(0), syncAt: iso(0), cache: { friends: [F('u2', 'Léa'), F('u3', 'Tom')], names: { u2: 'Léa', u3: 'Tom' }, feed: [], cheers: [], nudges: [], comments: [], challenges: [], members: [], guilds: [], gmembers: [], sums: {}, at: now, ...c }, ...more }); T.UI.feedMark = undefined; T.UI.duoTop = ''; };
+  T.S.sessions = []; T.S.activities = {}; T.S.social = { pid: 'p', challenges: [], friends: [] }; const ev = (id, u, h, more = {}, kind = 'session') => ({ id, user_id: u, kind, data: { n: 'Push', min: 60, sets: 12, rec: 0, ...more }, created_at: iso(h) }), cm = (id, u, h, body) => ({ id, event_id: 5, user_id: u, to_user: 'me', body, created_at: iso(h) });
+  // un niveau n'a pas de fiche : « Répondre » ouvre sa carte dans le fil
+  set({ feed: [ev(5, 'me', 3, { lv: 2 }, 'rank')], comments: [cm(1, 'u2', 1, 'Comment tu fais ?')] }); T.UI.tab = 'home'; const m = T.moves().find((x) => x.k === 'say-1'); T.ACTIONS[m.act]({ dataset: m.d }); expect([m.act, T.UI.tab, T.UI.feedAll], ['post-reply', 'friends', true]); T.UI.feedAll = false; T.UI.tab = tab;
+  // la question de Léa passe avant le compliment de Tom, et « Merci Tom ! » n'y répond pas
+  const say = (L) => { set({ feed: [ev(5, 'me', 6)], comments: L }); return [T.moves().find((x) => x.k.startsWith('say-'))?.k, T.notifs().filter((x) => x.ic === 'chat').map((x) => x.btn || '-').join()]; }, Q = [cm(1, 'u2', 5, 'On y va quand ?'), cm(2, 'u3', 4, 'Solide !')];
+  expect([say(Q), say([...Q, cm(3, 'me', 3, 'Merci Tom !')]), say([...Q, cm(3, 'me', 3, 'Vendredi !')])], [['say-1', 'Merci,Répondre'], ['say-1', '-,Répondre'], [undefined, '-,-']]);
+  // vendredi accepté tient quand samedi est proposé ; elle n'a pas pu répondre dans l'app : on ne dit pas qu'elle se tait
+  const d1 = T.addDays(today, 2), d2 = T.addDays(today, 3), n1 = T.meetName('Dos', d1, 600), N = (id, from, h, n) => ({ id, kind: 'duo', from_user: from, to_user: from === 'me' ? 'u2' : 'me', data: { n, ex: [] }, created_at: iso(h) });
+  set({ nudges: [N(3, 'u2', 1, T.meetName('Jambes', d2, 600)), N(2, 'me', 29, n1), N(1, 'u2', 30, n1)] }); expect([/Dos avec Léa/.test(T.meetLines()), /Léa/.test(T.meetOn(d1)), T.meets().map((x) => x.st)], [true, true, ['ask']]);
+  set({ nudges: [N(2, 'me', 1, n1), N(1, 'u2', 3, 'Dos')] }); expect([T.meets()[0].st, T.meetLines()], ['wait', '']);
+  // le bandeau à deux n'a pas de bouton : la relance garde le sien
+  expect(/m\.u === UI\.duoTop && m\.k\.startsWith\('mine-'\)/.test(fs.readFileSync(path.join(root, 'js/moves.ts'), 'utf8')), true);
+  // la cloche ouverte ne marque pas le fil « déjà vu » ; ce que je n'ai pas vu reste montré
+  const vu = (h) => (h.match(/am-seen|id="post-\d+"/g) || []).join(' ').replace(/id="post-(\d+)"/g, '$1'); T.UI.amisTab = 'feed'; set({ feed: [1, 50, 60, 70, 80].map((h, i) => ev(20 + i, i % 2 ? 'u3' : 'u2', h)) }, { feedAt: { all: iso(75) } }); T.openNotifs(); expect(vu(T.VIEWS.friends()), '20 21 22 23'); expect(vu(T.VIEWS.friends()), '20 21 22 23', 'même visite'); T.UI.feedMark.by['me:all'].t -= 7e5; expect(vu(T.VIEWS.friends()).startsWith('am-seen'), true, 'visite suivante');
+  // le rendez-vous passe avant quelqu'un d'autre à la même heure, pas quand les deux séances sont loin l'une de l'autre
+  const day = T.addDays(today, -1), at = (h) => new Date(`${day}T${h}:00`).toISOString(), nm = T.meetName('Push', day, 1080), S = (id, u, h) => ({ ...ev(id, u, 0), created_at: at(h) }), P = ['me', 'u2'].map((u, i) => ({ id: i, kind: 'duo', from_user: u, to_user: u === 'me' ? 'u2' : 'me', data: { n: nm }, created_at: new Date(+new Date(at('18:00')) - 30 * 36e5).toISOString() })), W = (feed) => { set({ feed, nudges: P }); return T.togetherWith(feed[feed.length - 1], T.cloudCache()); };
+  expect([W([S(3, 'u3', '19:10'), S(2, 'u2', '19:00'), S(1, 'me', '19:05')]), W([S(2, 'u2', '19:00'), S(1, 'me', '08:00')])], ['Avec Léa', '']);
+  T.S.sessions = [{ id: 'late', date: day, end: +new Date(at('18:50')), duration: 3000, results: [] }]; expect(W([S(2, 'u3', '20:40'), { ...S(1, 'me', '20:35'), data: { min: 50, u: 'late' } }]), '', 'envoyée au retour du réseau'); T.S.sessions = [];
+  // duel accepté puis annulé en face : on le dit, et la semaine est libre
+  const ds = T.duelStart(), D = { id: 'duel1', t: 'p', g: 100, s: ds, e: T.addDays(ds, 6), x: 'me', n: 'Duel · Léa contre Moi', by: 'Léa', mine: false, online: true, peers: {}, at: today }, duel = (members) => { set({ members }); T.S.social.challenges = [D]; return [/a annulé ce duel/.test(T.duelHTML(T.cloudCache(), 'me', false, D)), /En attente/.test(T.duelHTML(T.cloudCache(), 'me', false, D)), !!T.duelOn(ds, D.e)]; };
+  expect([duel([{ challenge_id: 'duel1', user_id: 'me', value: 0 }]), duel([])], [[true, false, false], [false, false, true]], 'relu : annulé ; pas encore relu : il tient'); T.S.social.challenges = [];
+  // un sport noté après son signe : elle n'attend plus
+  set({ nudges: [{ id: 1, from_user: 'u2', to_user: 'me', kind: 'nudge', data: {}, created_at: iso(2) }] }); const wait = (h) => { T.S.activities = h == null ? {} : { [T.dk(new Date(now - h * 36e5))]: [{ id: 'a', sport: 'swim', min: 45, kcal: 300, at: now - h * 36e5 }] }; return T.waitingFor(T.cloudCache(), 'me').length; }; expect([wait(null), wait(3), wait(0)], [1, 1, 0]);
+  // défi du mois : compté comme le défi le compte, et pas « en retard » à peine créé
+  T.S.settings.perWeek = 3; T.S.sessions = [{ id: 'a', date: '2026-12-01', results: [] }]; T.S.activities = { '2026-12-02': [{ id: 'x', sport: 'swim', min: 45, kcal: 300 }] }; const M = T.chTemplates('2026-12-18').find((x) => x.data?.t === 's' && !x.data.team), c = { ...M.data, x: '', peers: {}, mine: true, at: '2026-12-18' };
+  expect([M.sub, T.challengeValue({ ...c, e: '2026-12-18' }), T.chPace(c, { v: 2 }, '2026-12-18').k, T.chPace({ ...c, g: 13 }, { v: 2 }, '2026-12-18').k], ['8 séances, 2 déjà faites', 2, 'ok', 'behind']); T.S.settings.perWeek = 4; T.S.sessions = []; T.S.activities = { '2026-12-18': [{ id: 'x', sport: 'swim', min: 45, kcal: 300 }] }; expect(T.chTemplates('2026-12-18').find((x) => x.data?.t === 's' && !x.data.team).data.g, 8, 'le sport d\'aujourd\'hui prend la place du jour'); T.S.activities = {};
+  // personne à classer : la loupe ne le propose pas
+  const find = () => T.findAll('classement').some((g) => g.hits.some((h) => h.a === 'am-board')); set({ friends: [] }); const none = find(); set({}); expect([none, find()], [false, true]);
+  set({}, { feedAt: { all: iso(1) } }); T.cloudForget(); expect(T.cloudState().feedAt, undefined);
+  T.UI.feedMark = undefined; T.UI.duoTop = ''; T.UI.tab = tab; T.setS(T.hydrate(JSON.parse(keep))); cloudReset();
+});
+
 test('avis de la débutante (v0.10.270) : première semaine un jour sur deux, machine prise après une série, correction jamais perdue en silence, « rester en forme » honnête', () => {
   const keep = JSON.stringify(T.S), full = (days, lv = 'new') => { T.setS(T.defaults()); T.S.onboarded = true; T.applyPlan({ ...T.defaultProfile(), goal: 'muscle', sex: 'f', age: 41, height: 165, level: lv, equip: 'gym', days, minutes: 45 }, 72, null, 6); }, faite = (d) => { const t = T.S.templates.find((x) => x.rotation); T.S.sessions.push({ ...mkS(d, t.exercises.map((x) => ({ name: x.name, w: x.w || null, reps: x.reps, sets: x.sets, outcome: 'done' }))), tplId: t.id }); };
   // jeudi, 4 par semaine : pas le lendemain, et la semaine suivante repart normalement

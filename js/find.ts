@@ -1,3 +1,4 @@
+import { weekBoard } from './amis.ts';
 import { isCardio } from './cardio.ts';
 import { cloudUser, cloudOn } from './cloud.ts';
 import { slotNow } from './home.ts';
@@ -68,7 +69,7 @@ export const SPOTS: Go[] = [
   ['info', 'Quoi de neuf', 'Profil', 'news-open', {}, 'nouveaute version news'],
 ];
 /** Ce qui n'existe pas pour cette personne ne se propose pas. */
-const shown = (p: Go) => (p[3] === 'fr-signin' ? !cloudUser() && cloudOn() : p[4].k === 'others' || p[3] === 'am-board' || (p[3] === 'am-tab') ? !!cloudUser() : p[3] === 'period-open' ? !!S.settings.advanced : p[3] === 'away-open' ? S.templates.some((t) => !isCardio(t) && !t.emergency) : true);
+const shown = (p: Go) => (p[3] === 'fr-signin' ? !cloudUser() && cloudOn() : p[4].k === 'others' || p[3] === 'am-tab' ? !!cloudUser() : p[3] === 'am-board' ? weekBoard().length > 1 : p[3] === 'period-open' ? !!S.settings.advanced : p[3] === 'away-open' ? S.templates.some((t) => !isCardio(t) && !t.emergency) : true);
 const LINK = /^(?:changer|modifier|se|combien|faire|voir|comment|je|j|veux|a|au|aux|la|le|les|l|de|du|des|d|un|une|mon|ma|mes|en|et|ou|sur|pour|the|my|to|an|of|for|in|on|with|and)$/;
 const words = (q: string) => { const W = fold(q).split(/[^a-z0-9]+/).filter(Boolean), K = W.filter((w) => !LINK.test(w)); return K.length ? K : W; };
 /** Note d'un texte pour ces mots : tous doivent y être, au début d'un mot. mid : le milieu d'un mot compte aussi (noms d'exercices ; ailleurs, « couché » trouvait l'accouchement et « pause » la ménopause). 0 : non. */

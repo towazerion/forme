@@ -1,4 +1,4 @@
-import { calm } from './duo.ts';
+import { calm, trainedOn } from './duo.ts';
 import { inSess } from './pace.ts';
 import { softAct } from './cardio.ts';
 import { LOC, getLang, own, pl, tr } from './i18n.ts';
@@ -160,7 +160,8 @@ export const activeDuel = (today = dk()) => liveDuels(today)[0] || null;
 /** Un duel qui chevauche cette période (le jeudi, celui de la semaine prochaine se propose pendant celui-ci). */
 export const duelOn = (s, e, today = dk()) => social().challenges.find((c) => c.t === 'p' && c.e >= today && c.s <= e && c.e >= s && !deadDuel(c, today)) || null;
 /** v0.10.266 · proposé, jamais accepté, et la semaine est entamée : ne bloque plus un autre duel. */
-export const deadDuel = (d, today = dk()) => !!d && !!d.mine && !Object.keys(d.peers || {}).length && today >= addDays(String(d.at || '') > d.s ? d.at : d.s, 2);
+export const deadDuel = (d, today = dk()) => !!d && !Object.keys(d.peers || {}).length && (d.mine ? today >= addDays(String(d.at || '') > d.s ? d.at : d.s, 2) : !!d.online && !!cloudCache()?.members?.some((m) => m.challenge_id === d.id));   // accepté, puis annulé en face : le compte ne connaît plus que moi dans ce duel
+export const deadTxt = (d, x) => tr(d.mine ? 'Sans réponse de {x}. Tu peux proposer un duel à quelqu\'un d\'autre.' : '{x} a annulé ce duel. Tu peux en proposer un autre.', { x: esc(x) });
 export const activeChallenges = () => social().challenges.filter((c) => dk() <= c.e).sort((a, b) => a.e.localeCompare(b.e));
 
 /** Défi → contenu du lien : [1, id, type, objectif, début, fin, titre, exercice, qui envoie (id, prénom), son score]. */
@@ -252,7 +253,7 @@ export function chBoard(c, mine = challengeValue(c)) {
     .map((x, _, L) => ({ ...x, pos: 1 + L.filter((y) => y.s > x.s).length }));
 }
 const chAmount = (c, x) => (c.t === 's' ? tr(pl(Math.ceil(x)) ? '{n} séances' : '{n} séance', { n: Math.ceil(x) }) : c.t === 'v' ? `${kg(Math.ceil(x * 10) / 10)} t` : `${Math.ceil(x / 10) * 10} min`);
-/** Rythme : où il faudrait en être aujourd'hui pour finir à temps, et ce qu'il faut par semaine (séances, tonnes, minutes). */
+/** Rythme (lancé en cours de mois « à ton rythme », il n'est pas « en retard » tant que le reste tient dans mon programme) : où il faudrait en être aujourd'hui pour finir à temps, et ce qu'il faut par semaine (séances, tonnes, minutes). */
 export function chPace(c, st = challengeState(c), today = dk()) {
   if (!['s', 'v', 'c'].includes(c.t) || st.soon || st.over || st.won || (!c.team && calm(today))) return null;   // enceinte, malade, en pause : aucun retard à rattraper
   const total = daysBetween(c.s, c.e) + 1, done = Math.min(total, daysBetween(c.s, today) + 1), daysLeft = total - done + 1;
@@ -262,7 +263,7 @@ export function chPace(c, st = challengeState(c), today = dk()) {
   let k = 'ok', txt = tr('Dans les temps · {x}', { x: need }), short = tr('Dans les temps · {x}', { x: wk });
   if (c.t === 's' && !c.team && rest > daysLeft) { k = 'out'; txt = tr(pl(daysLeft) ? 'Hors de portée : {a} pour {n} jours' : 'Hors de portée : {a} pour {n} jour', { a: chAmount(c, rest), n: daysLeft }); short = tr('Hors de portée'); }
   else if (st.v - expect >= slack) { k = 'ahead'; txt = tr(rest > 1 || c.t !== 's' ? 'En avance · {x} suffisent' : 'En avance · {x} suffit', { x: need }); short = tr('En avance'); }
-  else if (expect - st.v >= slack) { k = 'behind'; txt = c.team ? tr('En retard · il faut à l\'équipe {x}', { x: need }) : tr('En retard · il faut {x}', { x: need }); short = tr('En retard · {x}', { x: wk }); }
+  else if (expect - st.v >= slack && !(c.t === 's' && !c.team && rest <= Math.round(((S.settings.perWeek || 3) * daysLeft) / 7))) { k = 'behind'; txt = c.team ? tr('En retard · il faut à l\'équipe {x}', { x: need }) : tr('En retard · il faut {x}', { x: need }); short = tr('En retard · {x}', { x: wk }); }
   return { mark: Math.min(1, done / total), k, txt, short };
 }
 const sup = (n) => `${n}<sup>${ordSfx(n)}</sup>`;
@@ -320,7 +321,7 @@ export function openChallenge(id) {
   const c = social().challenges.find((x) => x.id === id); if (!c) return;
   const st = challengeState(c), mine = challengeValue(c), pace = chPace(c, st), board = chBoard(c, mine), cc = cloudCache();
   chSeen(c);
-  const note = c.online ? (board.length > 1 ? `${tr('Les scores se mettent à jour tout seuls après chaque séance.')}${c.team ? ` ${tr('En équipe, on additionne : chaque séance compte pour tous.')}` : ''}` : c.t === 'p' ? tr('{x} doit accepter. Chacun en % de son programme, sur la même semaine.', { x: esc(nameOf(c.x)) }) : tr('Tes amis le voient dans l\'onglet Défis et peuvent le rejoindre. Les scores se mettent à jour tout seuls.'))
+  const note = c.online ? (board.length > 1 ? `${tr('Les scores se mettent à jour tout seuls après chaque séance.')}${c.team ? ` ${tr('En équipe, on additionne : chaque séance compte pour tous.')}` : ''}` : c.t === 'p' ? deadDuel(c) ? deadTxt(c, c.mine ? nameOf(c.x) : c.by || tr('Ton ami')) : c.mine ? tr('{x} doit accepter. Chacun en % de son programme, sur la même semaine.', { x: esc(nameOf(c.x)) }) : tr('Les scores se mettent à jour tout seuls après chaque séance.') : tr('Tes amis le voient dans l\'onglet Défis et peuvent le rejoindre. Les scores se mettent à jour tout seuls.'))
     : board.length > 1 ? tr('Chacun calcule son score sur son téléphone. Pour mettre le classement à jour, renvoyez-vous le lien.') : tr('Envoie le lien à un ami : le défi s\'ajoute chez lui, avec ton score. Quand il te renvoie le sien, le classement se met à jour.');
   const top = Math.max(c.t === 'p' ? 100 : c.team ? mine : c.g, ...board.map((p) => p.v), 0.0001);
   const isFriend = (id) => !!cc?.friends.some((f) => f.id === id && f.status === 'friend');
@@ -424,7 +425,7 @@ export const spanTxt = (s, e) => { const same = s.slice(0, 7) === e.slice(0, 7),
 /** Modèles de défis, en tuiles : un geste puis l'objectif (le duel : un ami). v0.10.265 : datés, et à la mesure de mes vrais amis. */
 export function chTemplates(today = dk()) {
   const on = !!cloudUser(), per = S.settings.perWeek || 3, d0 = fromKey(today), late = d0.getDate() >= 20, tiles: any[] = [];
-  const s = dk(new Date(d0.getFullYear(), d0.getMonth() + (late ? 1 : 0), 1, 12)), e = dk(new Date(d0.getFullYear(), d0.getMonth() + (late ? 2 : 1), 0, 12)), did = late ? 0 : new Set(S.sessions.filter((x) => x.date >= s && x.date <= today).map((x) => x.date)).size, g = Math.max(did + 1, did + Math.round((per * (late ? daysBetween(s, e) + 1 : daysBetween(today, e) + (S.sessions.some((x) => x.date === today) ? 0 : 1))) / 7));   // v0.10.269 : ce qui est déjà fait, plus ce qui tient dans les jours restants
+  const s = dk(new Date(d0.getFullYear(), d0.getMonth() + (late ? 1 : 0), 1, 12)), e = dk(new Date(d0.getFullYear(), d0.getMonth() + (late ? 2 : 1), 0, 12)), did = late ? 0 : challengeValue({ t: 's', s, e: today }), g = Math.max(did + 1, did + Math.round((per * (late ? daysBetween(s, e) + 1 : daysBetween(today, e) + (trainedOn(today) ? 0 : 1))) / 7));   // v0.10.269 : ce qui est déjà fait (compté comme le défi le compte, sport noté compris), plus ce qui tient dans les jours restants
   const month = fromKey(s).toLocaleDateString(LOC(), { month: 'long' }), fr = on ? friendsOnly() : [];
   if (on && !duelOn(duelStart(today), addDays(duelStart(today), 6), today)) { const ds = duelStart(today); tiles.push({ action: fr.length ? 'duel-new' : 'am-invite', ic: 'swords', b: tr('Duel'), sub: fr.length ? spanTxt(ds, addDays(ds, 6)) : tr('Invite d\'abord quelqu\'un') }); }
   tiles.push({ action: 'ch-pick', data: { t: 's', g, s, e }, ic: 'flag', b: tr('{m} à ton rythme', { m: month[0].toUpperCase() + month.slice(1) }), sub: did ? tr(pl(did) ? '{n} séances, {d} déjà faites' : '{n} séances, {d} déjà faite', { n: g, d: did }) : tr('{n} séances', { n: g }) });

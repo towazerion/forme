@@ -6,7 +6,7 @@ import { clubInvites, clubMembers, strangers } from './clubs.ts';
 import { addDays, daysBetween, dk, esc, weekStart, UI } from './core.ts';
 import { dayPlan } from './day.ts';
 import { calm, duoAll, fairAsk, lateAfter, nudgeable, tooLate, trainedOn, weekLeft } from './duo.ts';
-import { commentsOf, sayShown, asks } from './feedlife.ts';
+import { commentsOf, sayShown, asks, answered } from './feedlife.ts';
 import { looseInvites, meetToday, meets, whenTxt } from './meet.ts';
 import { andList, duelProposals, friendsOnly, idleDays, inviteLink, nameOf, nudgedToday, onlineHomeLine, openFriendChallenges } from './friends.ts';
 import { render } from './render.ts';
@@ -66,8 +66,8 @@ export function allMoves(c = cloudCache(), me = cloudUser()?.id, today = dk(), n
   // 8 · un mot sous une de mes séances, resté sans réponse
   const mine = [...(c.feed || []), ...(c.gfeed || [])].filter((e) => e.user_id === me);
   for (const e of mine) {
-    const L = commentsOf(e.id, c), last = L[L.length - 1];
-    if (last && last.user_id !== me && known(last.user_id, c) && ago(last.created_at) < 7 * DAY && !out.some((m) => m.k === `say-${last.id}`)) out.push({ k: `say-${last.id}`, soft: true, u: last.user_id, t: 'soon', html: tr('{x} : « {c} »', { x: b(nameOf(last.user_id, c)), c: esc(cleanStr(sayShown(last.body), 60)) }), ...(asks(last.body) ? { btn: tr('Répondre'), act: 'post-reply', d: { id: String(e.id) } } : { btn: tr('Merci'), act: 'cm-quick', d: { id: String(e.id), t: thanks([nameOf(last.user_id, c)]) } }) });
+    const L = commentsOf(e.id, c).filter((x) => x.user_id !== me && known(x.user_id, c) && ago(x.created_at) < 7 * DAY && !answered(x, c, me)), last = L.filter((x) => asks(x.body)).pop() || L.pop();   // une question passe avant un compliment arrivé après elle
+    if (last && !out.some((m) => m.k === `say-${last.id}`)) out.push({ k: `say-${last.id}`, soft: true, u: last.user_id, t: 'soon', html: tr('{x} : « {c} »', { x: b(nameOf(last.user_id, c)), c: esc(cleanStr(sayShown(last.body), 60)) }), ...(asks(last.body) ? { btn: tr('Répondre'), act: 'post-reply', d: { id: String(e.id) } } : { btn: tr('Merci'), act: 'cm-quick', d: { id: String(e.id), t: thanks([nameOf(last.user_id, c)]) } }) });
   }
   // 6, 7 · une série à deux à garder
   const duos = duoAll(c, today);
@@ -144,8 +144,8 @@ const attrs = (d) => Object.entries<any>(d || {}).map(([k, v]) => `data-${k}="${
 const nameList = (L) => andList(L.map(b));
 /** Amis › Fil : la carte. Rien à faire et rien fait aujourd'hui : pas de carte. */
 export function movesCard(c = cloudCache(), me = cloudUser()?.id, top = 0) {   // top : la première séance du fil, juste dessous, porte déjà son Bravo
-  // ce qui est déjà dit juste au-dessus (bandeau à deux) ou juste dessous (la première séance du fil) laisse sa place à la ligne suivante
-  const said = (m) => m.k === 'try-invite' || (!!top && m.k === `yay-${top}`) || (!!UI.duoTop && m.u === UI.duoTop && /^(mine|keep)-/.test(m.k)), all = moves(c, me, undefined, undefined, allMoves(c, me).filter((m) => !said(m))), L = all.slice(0, all.some((m) => m.t === 'reply') ? 3 : 2),   // deux lignes, trois si quelqu'un attend : le fil reste visible
+  // ce qui est déjà dit juste au-dessus (bandeau à deux) ou juste dessous (la première séance du fil) laisse sa place à la ligne suivante ; « Faire signe » reste : le bandeau n'a pas de bouton pour ça
+  const said = (m) => m.k === 'try-invite' || (!!top && m.k === `yay-${top}`) || (!!UI.duoTop && m.u === UI.duoTop && m.k.startsWith('mine-')), all = moves(c, me, undefined, undefined, allMoves(c, me).filter((m) => !said(m))), L = all.slice(0, all.some((m) => m.t === 'reply') ? 3 : 2),   // deux lignes, trois si quelqu'un attend : le fil reste visible
      gave = gaveToday(c, me);
   if (!L.length) return gave.length && !moves(c, me).length ? `<p class="small muted center mv-end">${tr('C\'est tout pour aujourd\'hui.')} ${tr(gave.length > 1 ? '{x} ont eu ton bravo.' : '{x} a eu ton bravo.', { x: nameList(gave.map((id) => nameOf(id, c))) })}</p>` : '';
   markSeen(L);

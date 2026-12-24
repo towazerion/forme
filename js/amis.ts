@@ -93,14 +93,14 @@ export function boardCard(c, card = true) {
     Avant, deux fins à moins de 2 h d'écart suffisaient : on lisait « Avec Mehdi » pour des gens qui ne s'étaient pas croisés. */
 export function togetherWith(e, c, me = cloudUser()?.id): string {
   const S0 = ['session', 'cardio']; if (!S0.includes(e.kind)) return '';
-  const span = (x) => { const b = Date.parse(x.created_at), m = Math.min(240, Math.max(0, +x.data?.min || 0)); return [b - m * 6e4, b, m * 6e4]; }, [a0, b0, d0] = span(e), day = dk(new Date(e.created_at));
-  for (const x of c.feed || []) {
-    if (x.user_id === e.user_id || !S0.includes(x.kind)) continue;
-    const who = x.user_id === me ? tr('toi') : esc(nameOf(x.user_id, c)), other = x.user_id === me ? e.user_id : e.user_id === me ? x.user_id : '';
-    if (other && dk(new Date(x.created_at)) === day && metOn(other, day, c, me)) return tr('Avec {x}', { x: who });
-    const [a1, b1, d1] = span(x), both = Math.min(b0, b1) - Math.max(a0, a1); if (d0 && d1 && both >= Math.min(d0, d1) / 2) return tr('En même temps que {x}', { x: who });
-  }
-  return '';
+  const end = (x) => (x.user_id === me && S.sessions.find((s) => s.id === x.data?.u)?.end) || Date.parse(x.created_at);   // la mienne : sa vraie fin (envoyée plus tard faute de réseau, elle portait l'heure de l'envoi)
+  const span = (x) => { const b = end(x), m = Math.min(240, Math.max(0, +x.data?.min || 0)); return [b - m * 6e4, b, m * 6e4]; }, [a0, b0, d0] = span(e), day = dk(new Date(e.created_at));
+  const L = (c.feed || []).filter((x) => x.user_id !== e.user_id && S0.includes(x.kind)), who = (x) => (x.user_id === me ? tr('toi') : esc(nameOf(x.user_id, c)));
+  // le rendez-vous d'abord (quelqu'un d'autre à la même heure passait devant), et seulement si les deux séances finissent à moins de deux heures d'écart
+  const rdv = L.find((x) => { const other = x.user_id === me ? e.user_id : e.user_id === me ? x.user_id : ''; return other && Math.abs(end(x) - b0) < 2 * 36e5 && dk(new Date(x.created_at)) === day && metOn(other, day, c, me); });
+  if (rdv) return tr('Avec {x}', { x: who(rdv) });
+  const near = L.find((x) => { const [a1, b1, d1] = span(x), both = Math.min(b0, b1) - Math.max(a0, a1); return d0 && d1 && both >= Math.min(d0, d1) / 2; });
+  return near ? tr('En même temps que {x}', { x: who(near) }) : '';
 }
 export function postCard(e, c, me, opts: any = {}) {
   const d = e.data || {}, mine = e.user_id === me, who = nameOf(e.user_id, c);
@@ -335,7 +335,7 @@ export function weekRings(c, me) {
   const add = `<button class="am-fr add" data-action="am-invite"><span class="am-fr-av"><span class="am-av">${ic('plus')}</span></span><b>${tr('Inviter')}</b><small>${sent.length ? tr('{n} en attente', { n: sent.length }) : '&nbsp;'}</small></button>`;   // à partir de trois amis, en dernier : il prenait la place d'un visage
   const left = 7 - daysBetween(weekStart(dk()), dk());
   // la série à deux qui demande quelque chose aujourd'hui (les autres sont dans Défis)
-  const top = duoAll(c).map((x) => ({ x, s: duoSay(x.d, x.f) })).find(({ s }) => s[2]);
+  const top = duoAll(c).map((x) => ({ x, s: duoSay(x.d, x.f) })).find(({ x, s }) => s[2] && x.d.a > 0);   // seulement s'il me reste quelque chose à faire ; quand il ne manque qu'à l'autre, « Faire signe » le dit déjà dans « À toi de jouer »
   UI.duoTop = top?.x.f.id || '';   // « À toi de jouer » ne répète pas cette personne
   const line = top ? `<button class="am-wk-duo warn" data-action="fr-open" data-id="${top.x.f.id}">${ic('flame')}<span><b>${top.s[0]}</b> ${top.s[1]}</span></button>` : '';
   return `<div class="card am-wkc"><div class="am-wkc-h"><span><b>${tr('Cette semaine')}</b><small>${left > 1 ? tr('{n} jours restants', { n: left }) : tr('dernier jour')}</small></span><button class="plain mini" data-action="am-board">${tr('Classement')}${ic('chevR')}</button></div>
@@ -356,14 +356,21 @@ export function openInvite() {
     ${recruitHTML(c)}`;
   showSheet();
 }
+/** Où j'en étais dans ce filtre avant cette visite (10 min sans revenir : une autre visite). Ni la cloche ni un autre filtre ne comptent : ils ne montrent pas ces séances ; « Tout » compte pour Amis et Clubs. */
+function markFeed(src, me) {
+  const o = cloudState(), at = o.feedAt || {}, k = `${me}:${src}`, by = UI.feedMark?.by || {}, W = by[k], now = Date.now(), p = (x) => (x ? Date.parse(x) || 0 : 0);
+  const seen = W && now - W.t < 6e5 ? W.seen : Math.max(p(at[src]), ['friends', 'clubs'].includes(src) ? p(at.all) : 0) || (!o.feedAt && ['all', 'friends'].includes(src) ? p(o.seenAt) : 0);
+  UI.feedMark = { seen, t: now, by: { ...by, [k]: { seen, t: now } } };
+  o.seenAt = new Date().toISOString(); o.feedAt = { ...at, [src]: o.seenAt }; cloudPut(o);   // seenAt : la ligne de l'accueil se tait
+}
 export function amisFeedHTML() {
   const c = cloudCache(), me = cloudUser().id;
-  { const o = cloudState(), W: any = UI.feedMark; UI.feedMark = W && Date.now() - W.t < 6e5 ? { ...W, t: Date.now() } : { seen: Date.parse(o.seenAt || 0) || 0, t: Date.now() }; o.seenAt = new Date().toISOString(); cloudPut(o); }   // vu : la ligne de l'accueil se tait ; feedMark : où j'en étais avant cette visite
+  markFeed(feedSrc(c), me);
   if (!c) return `<div class="card social-card"><p class="small muted center">${tr('Chargement de tes amis…')}</p></div>`;
-  const src = feedSrc(c), F = feedList(c, me, src), fresh = F.list.filter((e) => dk(new Date(e.created_at)) >= addDays(dk(), -1)).length, shown = F.list.slice(0, UI.feedAll ? 40 : Math.min(8, Math.max(3, fresh)));   // v0.10.269 : aujourd'hui et hier, trois cartes au moins (le fil faisait quatre écrans)
+  const src = feedSrc(c), F = feedList(c, me, src), seen = UI.feedMark.seen, fresh = F.list.filter((e) => dk(new Date(e.created_at)) >= addDays(dk(), -1) || (seen > 0 && e.user_id !== me && Date.parse(e.created_at) > seen)).length, shown = F.list.slice(0, UI.feedAll ? 40 : Math.min(8, Math.max(3, fresh)));   // v0.10.269 : aujourd'hui, hier et ce que je n'ai pas encore vu, trois cartes au moins (le fil faisait quatre écrans)
   const empty = src === 'clubs' ? tr('Pas encore de séance dans tes clubs.') : tr('Rien pour l\'instant. La prochaine séance de chacun apparaîtra ici.');
   // v0.10.264 : les demandes d'amis sont en tête d'« À toi de jouer »
-  return `${friendsOnly(c).length ? `${weekRings(c, me)}${movesCard(c, me, shown.find((e) => e.user_id !== me)?.id)}` : `${movesCard(c, me)}${weekRings(c, me)}`}
+  return `${friendsOnly(c).length ? `${weekRings(c, me)}${movesCard(c, me, src === 'discover' ? 0 : shown.find((e) => e.user_id !== me)?.id)}` : `${movesCard(c, me)}${weekRings(c, me)}`}
     ${feedChips(c)}
     ${src === 'discover' ? pubFeedHTML(c, me) : F.list.length || friendsOnly(c).length || src === 'clubs' ? `${shown.length ? feedByDay(shown, F.c, me, F.opts) : `<div class="card"><p class="small muted center">${empty}</p></div>`}
       ${F.list.length > shown.length || UI.feedAll ? `<button class="plain block soc-more" data-action="more" data-k="feedAll">${UI.feedAll ? tr('Moins') : tr('Voir plus')}</button>` : ''}` : `<p class="small muted center am-none">${tr('Tes séances et celles de tes amis s\'afficheront ici.')}</p>`}`;
@@ -424,7 +431,7 @@ AFTER.friends = () => { if (cloudUser()) loadFeedPhotos(); };
 
 export const ACTIONS_AMIS = {
   'am-invite': () => openInvite(),
-  'am-board': () => { const c = cloudCache(); if (!c) return; $('#sheet-title').textContent = tr('Classement de la semaine'); $('#sheet-body').innerHTML = boardCard(c, false); showSheet(); },
+  'am-board': () => { const c = cloudCache(); if (!c) return; $('#sheet-title').textContent = tr('Classement de la semaine'); $('#sheet-body').innerHTML = boardCard(c, false) || `<p class="empty">${tr(friendsOnly(c).length ? 'Rien pour l\'instant. La prochaine séance de chacun apparaîtra ici.' : 'Ajoute d\'abord un ami')}</p>`; showSheet(); },
   'am-duos': () => {
     const c = cloudCache(); if (!c) return;
     $('#sheet-title').textContent = tr('Semaines à deux');

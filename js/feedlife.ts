@@ -62,6 +62,8 @@ export const cmCount = (id, c) => commentsOf(id, c).length;
 export const SAY = ['Ce record, bravo !', 'Semaine bouclée, bien joué !', 'Ça fait plaisir de te revoir !', 'Belle sortie !', 'J\'y vais aussi aujourd\'hui !', 'Bien joué !', 'La prochaine, on la fait ensemble ?', 'Merci !', 'Et toi, c\'est quand la prochaine ?', 'Semaine bouclée à deux !', 'Merci à vous !'];
 /** Une question attend une réponse, pas un merci. */
 export const asks = (s) => String(s || '').includes('?');
+/** Ai-je répondu à ce mot ? « Merci Karim ! » ne répond pas à la question de Léa. */
+export const answered = (x, c = cloudCache(), me = cloudUser()?.id) => { const t = Date.parse(x.created_at), who = cleanStr(nameOf(x.user_id, c), 20); return (c?.comments || []).some((y) => { if (y.event_id !== x.event_id || y.user_id !== me || Date.parse(y.created_at) < t) return false; const m = asks(x.body) && /^Merci (.{1,60}) !$/.exec(String(y.body || '')); return !m || m[1].includes(who); }); };
 export const sayShown = (s, author = false) => { const t = String(s || ''), m = /^Merci (.{1,50}) !$/.exec(t); return SAY.includes(t) ? tr(t) : m && getLang() !== 'fr' && (m[1].split(' et ').every((n) => Object.values<any>(cloudCache()?.names || {}).some((y) => cleanStr(y, 20) === n)) || (author && m[1].split(' et ').every((n) => /^\p{Lu}/u.test(n)))) ? tr('Merci {x} !', { x: m[1].replace(' et ', ` ${tr('et')} `) }) : t; };
 export function sayFor(e, c, me, today = dk()): string[] {
   const d = e.data || {}, L = [], said = new Set<string>(commentsOf(e.id, c).filter((x) => x.user_id === me).map((x) => x.body));
@@ -340,7 +342,7 @@ export function notifs(c = cloudCache(), me = cloudUser()?.id) {
     if (mineAt.length && t - Math.max(...mineAt) < 3 * 864e5) out.push({ at: x.created_at, ic: 'chat', txt: tr('{x} t\'a répondu : « {c} »', { x: b(nameOf(x.user_id, c)), c: esc(cleanStr(sayShown(x.body), 60)) }), act: 'nt-post', id: e.id });
   }
   /** « Merci » : tant que je n'ai rien écrit sous ma séance depuis leur dernier geste, pendant sept jours. */
-  const merci = (id, at, who, ids) => (Date.now() - Date.parse(at) < 7 * 864e5 && mineEv.has(id) && ids.some((u) => known(u, c)) && !(c.comments || []).some((y) => y.event_id === id && y.user_id === me && y.created_at >= at) ? { btn: tr('Merci'), bact: 'cm-quick', bid: id, bt: thanks(who) } : {});
+  const merci = (id, at, who, ids, said = (c.comments || []).some((y) => y.event_id === id && y.user_id === me && y.created_at >= at)) => (Date.now() - Date.parse(at) < 7 * 864e5 && mineEv.has(id) && ids.some((u) => known(u, c)) && !said ? { btn: tr('Merci'), bact: 'cm-quick', bid: id, bt: thanks(who) } : {});
   for (const f of c.friends.filter((x) => x.status === 'received')) out.push({ at: f.since || f.at || new Date().toISOString(), ic: 'user', txt: tr('{x} veut t\'ajouter à ses amis', { x: b(f.name) }), act: 'am-tab', k: 'feed' });
   const byEv = new Map<any, any>();
   for (const x of c.cheers.filter((y) => y.to_user === me && y.from_user !== me && !(c.comments || []).some((z) => z.event_id === y.event_id && z.user_id === y.from_user && z.to_user === me && z.created_at >= y.created_at))) { const a = byEv.get(x.event_id) || []; a.push(x); byEv.set(x.event_id, a); }
@@ -349,7 +351,7 @@ export function notifs(c = cloudCache(), me = cloudUser()?.id) {
     const names = andList(who);
     out.push({ at: list.map((x) => x.created_at).sort().pop(), ic: 'heart', txt: tr(who.length > 1 ? '{x} ont réagi à {e}' : '{x} a réagi à {e}', { x: b(names), e: evName(id) }), act: 'nt-post', id, ...merci(id, list.map((x) => x.created_at).sort().pop(), who, list.map((x) => x.from_user)) });
   }
-  for (const x of (c.comments || []).filter((y) => y.to_user === me && y.user_id !== me)) out.push({ at: x.created_at, ic: 'chat', txt: tr('{x} a commenté {e} : « {c} »', { x: b(nameOf(x.user_id, c)), e: evName(x.event_id), c: esc(cleanStr(sayShown(x.body), 60)) }), act: 'nt-post', id: x.event_id, ...((m) => (m.btn && asks(x.body) ? { btn: tr('Répondre'), bact: 'post-reply', bid: x.event_id } : m))(merci(x.event_id, x.created_at, [nameOf(x.user_id, c)], [x.user_id]) as any) });
+  for (const x of (c.comments || []).filter((y) => y.to_user === me && y.user_id !== me)) out.push({ at: x.created_at, ic: 'chat', txt: tr('{x} a commenté {e} : « {c} »', { x: b(nameOf(x.user_id, c)), e: evName(x.event_id), c: esc(cleanStr(sayShown(x.body), 60)) }), act: 'nt-post', id: x.event_id, ...((m) => (m.btn && asks(x.body) ? { btn: tr('Répondre'), bact: 'post-reply', bid: x.event_id } : m))(merci(x.event_id, x.created_at, [nameOf(x.user_id, c)], [x.user_id], answered(x, c, me)) as any) });
   const MT = meets(c, me), amis = new Set<any>(c.friends.filter((x) => x.status === 'friend').map((x) => x.id));
   for (const n of c.nudges.filter((y) => y.to_user === me)) {
     if (!amis.has(n.from_user)) continue;
@@ -402,8 +404,8 @@ export const ACTIONS_FEEDLIFE = {
   'nt-post': (el) => { const id = +el.dataset.id; closeSheet(); UI.amisTab = 'feed'; UI.feedAll = true; goTo('friends');
     setTimeout(() => { if (!openPost(id)) { UI.cmOpen = id; render(); document.getElementById(`post-${id}`)?.scrollIntoView({ behavior: smooth(), block: 'center' }); } }, 350); },
   'post-open': (el) => openPost(+el.dataset.id),
-  // v0.10.269 : la séance s'ouvre sur les commentaires, champ prêt
-  'post-reply': (el) => { if (!openPost(+el.dataset.id)) return; setTimeout(() => { document.querySelector('#sheet-body .pd-cm')?.scrollIntoView({ block: 'center' }); (document.querySelector('#sheet-body .cm-in') as any)?.focus({ preventScroll: true }); }, 320); },
+  // v0.10.269 : la séance s'ouvre sur les commentaires, champ prêt ; un niveau, une série ou un défi réussi n'a pas de fiche : sa carte dans le fil, champ ouvert
+  'post-reply': (el) => { if (!openPost(+el.dataset.id)) { UI.feedSrc = 'all'; ACTIONS_FEEDLIFE['nt-post'](el); setTimeout(() => (document.querySelector(`.cm-form[data-cm="${+el.dataset.id}"] .cm-in`) as any)?.focus({ preventScroll: true }), 450); return; } setTimeout(() => { document.querySelector('#sheet-body .pd-cm')?.scrollIntoView({ block: 'center' }); (document.querySelector('#sheet-body .cm-in') as any)?.focus({ preventScroll: true }); }, 320); },
   'post-menu': (el) => openPostMenu(+el.dataset.id),
   'post-photo-del': async (el) => {
     const p = findPost(+el.dataset.id), u = p?.e.data?.u; if (!u) return;

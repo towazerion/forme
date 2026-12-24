@@ -1734,6 +1734,10 @@ export default {
   'Ton coach de salle, gratuit': 'Your gym coach, free',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  // v0.10.271
+  'Prochain niveau : {x}': 'Next level: {x}',
+  // v0.10.271 relecture d'Amis
+  '{x} a annulé ce duel. Tu peux en proposer un autre.': '{x} canceled this duel. You can suggest another one.',
   // v0.10.270
   'Ta première semaine : {n} séances': 'Your first week: {n} workouts',
   'Ta première semaine : {n} séance': 'Your first week: {n} workout',
