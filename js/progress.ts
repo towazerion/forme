@@ -61,7 +61,7 @@ export function activityTab() {
 }
 
 export function historyCard() {
-  return `<div class="card">
+  return `<div class="card hist-card">
     <div class="row between" style="margin-bottom:6px"><h2>${tr('Historique')}</h2><button class="plain with-ic hist-add" data-action="he-past">${ic('plus')}${tr('Séance passée')}</button></div>
     ${S.sessions.length >= 10 || UI.histQ ? `<input id="hist-q" type="search" enterkeyhint="search" autocomplete="off" aria-label="${tr('Rechercher dans l\'historique')}" placeholder="${tr('Séance, exercice ou note')}" value="${esc(UI.histQ || '')}">` : ''}
     <div id="hist-list">${historyListHTML()}</div>
@@ -239,8 +239,8 @@ export function openSession(id) {
     ${s.results.map((r) => `<div class="list-item">${muscleBadge(groupOf(r.name), 28)}<span class="grow"><span class="with-ic">${esc(tr(r.name))}${r.record ? ic('trophy', 'gold') : ''}</span><br>
       <span class="small muted">${r.outcome === 'skip' ? tr('passé') : r.log?.length ? setsLine(r) : `${r.sets} × ${r.outcome === 'fail' || r.outcome === 'easy' ? `${r.actual ?? r.reps}` : r.reps}${timed(r.name) ? ' s' : ''}${r.w ? ` · ${kg(r.w)} ${U()}` : ''}`}</span></span>${icon[r.outcome] || ''}</div>`).join('')}
     ${noteRow(s)}
-    ${S.active || !s.results.some((r) => r.outcome !== 'skip') ? '' : `<button class="primary block with-ic" data-action="he-again" data-id="${esc(s.id)}" style="margin-top:16px">${ic('play')}${tr('Refaire cette séance')}</button>`}
-    <div class="grid2 he-acts"><button class="tinted with-ic" data-action="he-edit" data-id="${esc(s.id)}">${ic('sliders')}${tr('Modifier')}</button><button class="tinted with-ic" data-action="session-share" data-id="${esc(s.id)}">${ic('share')}${tr('Partager')}</button></div>
+    <div class="grid2 he-acts" style="margin-top:16px"><button class="tinted with-ic" data-action="he-edit" data-id="${esc(s.id)}">${ic('sliders')}${tr('Modifier')}</button><button class="tinted with-ic" data-action="session-share" data-id="${esc(s.id)}">${ic('share')}${tr('Partager')}</button></div>
+    ${S.active || !s.results.some((r) => r.outcome !== 'skip') ? '' : `<button class="primary block with-ic" data-action="he-again" data-id="${esc(s.id)}" style="margin-top:8px">${ic('play')}${tr('Refaire cette séance')}</button>`}
     <button class="plain block danger-text" data-action="session-del" data-id="${esc(s.id)}">${tr('Supprimer cette séance')}</button>`;
   showSheet();
 }

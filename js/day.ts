@@ -30,7 +30,7 @@ const dow = (k) => fromKey(k).getDay();
 /** Une course ou de la corde ce jour-là ? */
 const impactOn = (d) => S.sessions.some((s) => s.date === d && s.cardio && cardioGroups(s.cardio.track).length) || actsOf(d).some((a) => (a.sport === 'run' || a.sport === 'rope') && a.min >= 15);
 /** Les muscles de la prochaine séance seront-ils remis le soir du jour k ? (la plupart suffit) */
-function musclesReady(k, left = perWeekOf()) {
+function musclesReady(k, left = perWeekOf(), gentle = false) {   // gentle : première semaine, un jour entre deux séances des mêmes muscles
   const nx = nextTemplate(); if (!nx) return true;
   // v0.10.245 · course ou corde : un jour entre deux, sauf pour quelqu'un de déjà endurant (les tendons s'adaptent moins vite que le souffle)
   if (nx.cardio) return !cardioGroups(nx.cardio.track).length || (profileOf().cardioLv ?? 0) >= 2 || !impactOn(addDays(k, -1));
@@ -38,6 +38,8 @@ function musclesReady(k, left = perWeekOf()) {
   const busy = gs.filter((g) => recState(rec, g) !== 'ready').length;
   // v0.10.251 · le lendemain d'une séance, un tiers des mêmes muscles suffit pour se reposer (une première séance écourtée faisait revenir dès le lendemain, tout le corps)
   const y = addDays(k, -1), eve = S.sessions.some((s) => s.date === y && !s.cardio && s.results?.length);
+  // le lendemain, pas les mêmes muscles : la récupération calculée après deux petites séries de débutant est courte, les courbatures non
+  if (gentle && eve) { const G = new Set(S.sessions.filter((s) => s.date === y).flatMap((s) => (s.results || []).filter((r) => r.outcome !== 'skip').map((r) => groupOf(r.name)))); if (gs.filter((g) => G.has(g)).length * 3 >= gs.length || S.sessions.some((s) => s.date === addDays(k, -2) && !s.cardio)) return false; }   // ni trois jours de suite
   const room = perWeekOf() <= 3 && left * 2 <= 6 - daysBetween(weekStart(k), k);   // assez de jours pour finir la semaine un jour sur deux, avec un jour de marge ; à 4 séances et plus, un jour manqué faisait rater la semaine
   return busy * (eve && room ? 3 : 2) <= gs.length;
 }
@@ -49,11 +51,14 @@ export function dayPlan(today = dk()): DayPlan | null {
   const count = (from, to) => { let n = 0; for (let k = from; k <= to; k = addDays(k, 1)) if (picked(k)) n++; return n; };
   // un jour choisi est passé sans séance, et les jours choisis qui restent ne suffisent plus : on décale à ce jour-là, sans reproche. Pas la toute première semaine, ni malade ou en pause
   const late = (k) => !calm && !!first && count(first < ws ? ws : addDays(first, 1), addDays(k, -1)) > st.week - (first >= ws ? 1 : 0) && left > count(addDays(k, 1), addDays(monday, -1));
+  // v0.10.270 · première semaine d'une personne : on ne court pas après le compte (« prochaine demain », tout le corps, au lendemain de la toute première séance)
+  const debut = !!first && first >= ws && !days && perWeekOf() <= 4;
   /** Faut-il s'entraîner le jour k, s'il ne se passe rien d'ici là ? */
   const go = (k) => {
     const here = k < monday; if (here && !left) return false;
     if (days) return picked(k) || (here && late(k) && musclesReady(k, left) && left <= 7 - daysBetween(ws, k));   // v0.10.245 : pas le lendemain d'une séance complète, ni quand la semaine ne peut plus être finie
     // semaine encore faisable seulement si on s'entraîne tous les jours qui restent : on y va ; sinon, c'est la récupération qui décide
+    if (debut && here) return musclesReady(k, left, true);
     return musclesReady(k, here ? left : undefined) || (here && left === 7 - daysBetween(ws, k));
   };
   const after = () => { for (let i = 1; i <= 9; i++) if (go(addDays(today, i))) return addDays(today, i); return null; };
@@ -87,6 +92,8 @@ export function restMoves(P: DayPlan) {
 export function weekLeftTxt(today = dk()) {
   const st = streak(today), left = Math.max(0, st.goal - st.week), log = weekLog(today), doneToday = !!log.at(-1)?.days.includes(today), room = 6 - daysBetween(weekStart(today), today) + (doneToday ? 0 : 1);
   const nx = left ? dayPlan(today)?.next : null;   // jours choisis : plus aucun d'ici dimanche
+  // première semaine : on annonce ce que l'app prévoit vraiment d'ici dimanche
+  if (left && log.length <= 1 && S.sessions.length && !['sick', 'pause'].includes(dayPlan(today)?.why || '')) { const n = Math.min(left, upcoming(7, today).filter((x) => x.d <= addDays(weekStart(today), 6)).length); return n ? tr(pl(n) ? 'Encore {n} séances cette semaine' : 'Encore {n} séance cette semaine', { n }) : tr('Ta 1re semaine complète commence lundi'); }
   if (left > room || (nx && nx > addDays(weekStart(today), 6))) return tr(log.length <= 1 ? 'Ta 1re semaine complète commence lundi' : 'Nouvelle semaine lundi');
   return tr(pl(left) ? 'Encore {n} séances cette semaine' : 'Encore {n} séance cette semaine', { n: left });
 }
@@ -163,7 +170,8 @@ export const weekSpan = (ws) => { const we = addDays(ws, 6), same = getLang() !=
 export function weekCard(today = dk()) {
   const g = dow(today), ws = addDays(weekStart(today), -7);
   if ((g !== 1 && g !== 2) || (S.settings.weekSeen || '') >= ws || S.active) return '';
-  const ses = (F) => (calm(today) ? tr(pl(F.n) ? '{n} séances' : '{n} séance', { n: F.n }) : tr(pl(F.n) ? '{a} séances sur {b}' : '{a} séance sur {b}', { a: F.n, b: F.goal }));   // enceinte, malade, en pause : pas de compte à tenir
+  const debut = (S.sessions[0]?.date || '') >= ws;   // sa toute première semaine : commencée en route, elle ne se compare pas à un objectif
+  const ses = (F) => (debut && F.n < F.goal && !calm(today) ? tr(pl(F.n) ? 'Ta première semaine : {n} séances' : 'Ta première semaine : {n} séance', { n: F.n }) : calm(today) ? tr(pl(F.n) ? '{n} séances' : '{n} séance', { n: F.n }) : tr(pl(F.n) ? '{a} séances sur {b}' : '{a} séance sur {b}', { a: F.n, b: F.goal }));   // enceinte, malade, en pause : pas de compte à tenir
   const F = weekFacts(ws, today), first = [S.sessions[0]?.date, Object.keys(S.meals || {}).sort()[0], Object.keys(S.activities || {}).sort()[0]].filter(Boolean).sort()[0] || '';   // v0.10.255 : une semaine de repas et de marche a aussi son bilan
   if (!first || first > F.we || (!F.n && !F.foodDays)) return '';   // rien cette semaine-là : on n'en parle pas
   const line = (icon, txt, sub = '') => `<div class="wk-row">${ic(icon)}<span><b>${txt}</b>${sub ? `<small>${sub}</small>` : ''}</span></div>`;

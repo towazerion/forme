@@ -43,7 +43,7 @@ import { ACTIONS_LEARN } from './learn.ts';
 import { ACTIONS_WATER } from './water.ts';
 import { ACTIONS_TOOLS, mxInput } from './tools.ts';
 import { ACTIONS_REC, recInput } from './recipes.ts';
-import { ACTIONS_HIST, edSheet, histPick, redoRecords } from './histedit.ts';
+import { ACTIONS_HIST, edSheet, histPick, redoRecords, edLeave } from './histedit.ts';
 import { ACTIONS_PROG } from './proglib.ts';
 import { ACTIONS_FLOW, FL, openFlow } from './flow.ts';
 import { ACTIONS_MOB, holdBlocks } from './mobility.ts';
@@ -210,7 +210,7 @@ export function obStepHTML(step, d) {
         <span class="ob-step"><button class="icon ${stuck(-0.5) ? 'at-limit' : ''}${bump === -1 ? ' bump' : ''}" data-action="ob-goalkg" data-d="-0.5" aria-label="${tr('Moins')}">${ic('minus')}</button><label class="ob-tgt"><input id="ob-target" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" value="${bwN(d.goalKg)}" aria-label="${tr('Poids visé')}"><small>${BU()}</small></label><button class="icon ${stuck(0.5) ? 'at-limit' : ''}${bump === 1 ? ' bump' : ''}" data-action="ob-goalkg" data-d="0.5" aria-label="${tr('Plus')}">${ic('plus')}</button></span></div>
       <div class="chips ob-chips center">${[3, 6, 9, 12].map((m) => `<button class="chip ${d.months === m ? 'on' : ''}" data-action="ob-set" data-k="months" data-v="${m}" aria-label="${tr('{n} mois', { n: m })}">${getLang() === 'en' ? `${m} mo` : tr('{n} mois', { n: m })}</button>`).join('')}</div>
       ${w > d.goalKg && d.goalKg <= goalFloor(d) + 0.05 ? `<p class="ob-limit warn">${ic('info')}<span>${floorTxt(d)}</span></p>` : ''}
-      <p class="ob-note">${tr('Touche le chiffre pour taper ton poids exact.')} ${n.recomp ? tr('En recomposition, tes calories restent au niveau de ta dépense : ce poids te sert de repère.') : g.dir !== 0 && rate * g.dir < 0 ? tr(g.dir > 0 ? 'Ce poids est sous ton poids actuel alors que tu veux prendre du muscle : tes calories restent au niveau de ta dépense. Pour maigrir, choisis « Perdre du gras » à la première étape.' : 'Ce poids est au-dessus de ton poids actuel alors que tu veux perdre du gras : tes calories restent au niveau de ta dépense. Pour prendre du poids, change d\'objectif à la première étape.') : g.dir === 0 ? tr('Rester autour de ce poids.') : `${tr('{r} {u} par mois', { r: `${rate > 0 ? '+' : ''}${bwN(rate)}`, u: BU() })}${Math.abs(rate) > Math.abs(wg.rate) + 0.05 ? tr(g.dir < 0 ? ' : plus vite que conseillé, tu risques de perdre du muscle' : ' : plus vite que conseillé, tu prendras aussi du gras') : g.dir < 0 ? tr(' : un rythme qui préserve le muscle') : n?.recompAsk ? '' : tr(' : un rythme qui limite le gras')}. ${tr('Arrivée vers le {d}.', { d: fmtDate(end, { day: 'numeric', month: 'long' }) })} ${tr('Les calories suivent ce rythme.')}`}</p></div>`}`
+      <p class="ob-note">${tr('Touche le chiffre pour taper ton poids exact.')} ${n.recomp ? tr('En recomposition, tes calories restent au niveau de ta dépense : ce poids te sert de repère.') : g.dir !== 0 && rate * g.dir < 0 ? tr(g.dir > 0 ? 'Ce poids est sous ton poids actuel alors que tu veux prendre du muscle : tes calories restent au niveau de ta dépense. Pour maigrir, choisis « Perdre du gras » à la première étape.' : 'Ce poids est au-dessus de ton poids actuel alors que tu veux perdre du gras : tes calories restent au niveau de ta dépense. Pour prendre du poids, change d\'objectif à la première étape.') : g.dir === 0 ? (Math.abs(d.goalKg - w) > 1 ? `${tr(d.goalKg < w ? '« Rester en forme » garde ton poids : ces calories ne te mèneront pas à {w}. Pour maigrir, change d\'objectif.' : '« Rester en forme » garde ton poids : ces calories ne te mèneront pas à {w}. Pour grossir, change d\'objectif.', { w: `${bwN(d.goalKg)} ${BU()}` })}</p><button class="tinted block" data-action="ob-set" data-k="goal" data-v="${d.goalKg < w ? 'fat' : 'muscle'}" style="margin:8px 0 0">${tr(d.goalKg < w ? 'Passer à « Perdre du gras »' : 'Passer à « Prendre du muscle »')}</button><p class="ob-note">` : tr('Rester autour de ce poids.')) : `${tr('{r} {u} par mois', { r: `${rate > 0 ? '+' : ''}${bwN(rate)}`, u: BU() })}${Math.abs(rate) > Math.abs(wg.rate) + 0.05 ? tr(g.dir < 0 ? ' : plus vite que conseillé, tu risques de perdre du muscle' : ' : plus vite que conseillé, tu prendras aussi du gras') : g.dir < 0 ? tr(' : un rythme qui préserve le muscle') : n?.recompAsk ? '' : tr(' : un rythme qui limite le gras')}. ${tr('Arrivée vers le {d}.', { d: fmtDate(end, { day: 'numeric', month: 'long' }) })} ${tr('Les calories suivent ce rythme.')}`}</p></div>`}`
     : `<p class="ob-note">${tr('Sans ton poids, je garde les calories actuelles : tu pourras les régler dans Profil.')}</p>`}
   </div>`;
 }
@@ -467,6 +467,18 @@ function ssTidy(a, lo = -1) {
   if (lo >= 0) for (const k of [lo - 1, lo, lo + 1]) if (a[k]?.ss) a[k].ss = false;
   if (a.length && a[a.length - 1].ss) a[a.length - 1].ss = false;
 }
+/** v0.10.270 · la machine se fait prendre entre deux séries : ce qui est fait reste (comme « Passer »), et les séries qui manquent se font sur l'autre exercice. Le programme ne change pas. */
+export function swapRest(i: number, name: string) {
+  const a = S.active, it = a?.items[i]; if (!it || it.outcome || !(it.setsDone > 0)) return;
+  if (a.items.some((x) => norm(x.name) === norm(name))) { toast(tr('Déjà dans la séance : ajoute-lui des séries')); return; }
+  const was = JSON.stringify(a.items), aid = a.id, nx: any = { ...sessionItem(name), sets: it.sets - it.setsDone }, cz = careLoad(name).hit;
+  nx.cut = it.cut || it.sets;   // une ou deux séries de ce remplaçant : même règle qu'une séance raccourcie (partItems), son programme ne monte pas pour une seule série
+  if (cz.length) nx.cz = cz; if (a.soft && nx.base == null) nx.base = nx.w;
+  if (it.ss) { nx.ss = it.ss; delete it.ss; }
+  it.outcome = 'skip'; it.actual = null; a.items.splice(i + 1, 0, nx);
+  UI.open = i + 1; UI.lastOpen = null; UI.justDone = null; closeSheet(); if (T.on) T.label = tr('{x} ensuite', { x: tr(name) }); save(); render(); buzz(12);
+  toast(tr(pl(it.setsDone) ? '{x} : tes {n} séries sont gardées' : '{x} : ta série est gardée', { x: tr(it.name).replace(/ \([^)]*\)$/, ''), n: it.setsDone }), () => { const L = S.active?.id === aid ? S.active.items : null, j = L ? L.findIndex((x) => norm(x.name) === norm(name)) : -1, k = L ? L.findIndex((x) => norm(x.name) === norm(it.name)) : -1; if (j < 0 || k < 0) return; if (L[j].setsDone || L[j].outcome) { toast(tr('La séance a déjà continué : rien n\'est annulé')); return; } L[k] = JSON.parse(was)[i]; L.splice(j, 1); UI.open = k - (j < k ? 1 : 0); UI.lastOpen = null; save(); render(); });
+}
 export const ACTIONS = {
   goto: (el) => { if (el.closest?.('#sheet')) closeSheet(); if (el.dataset.p) { UI.pTab = el.dataset.p; goTo(el.dataset.tab); } else go(el.dataset.tab); },
   'badges-go': () => { closeSheet(); UI.badgesAll = true; UI.editTpl = null; goTo('settings'); setTimeout(() => (document.querySelector('.badges')?.closest('.card') || document.querySelector('[data-k="badgesAll"]'))?.scrollIntoView({ behavior: smooth(), block: 'start' }), 160); },
@@ -586,7 +598,7 @@ export const ACTIONS = {
     UI.ob = (UI.ob || 0) + 1; obAt = Date.now(); buzz(6); renderOnboard();
   },
   'ob-back': () => { if (Date.now() - obAt < 400) return; obAt = Date.now(); obRead(UI.obP); UI.ob = Math.max(0, (UI.ob || 0) - 1); renderOnboard(); },
-  'ob-set': (b) => { const d = UI.obP, k = b.dataset.k, v = b.dataset.v; obRead(d); d[k] = ['days', 'minutes', 'months', 'cardioLv', 'cardioDays', 'renfoN'].includes(k) ? +v : k === 'bands' ? v === '1' : v; if (k === 'equip') d.bands = undefined; if (k === 'days') d.daysPick = true; if (k === 'months') d.monthsPick = true; else goalReset(d); buzz(6); renderOnboard(true);
+  'ob-set': (b) => { const d = UI.obP, k = b.dataset.k, v = b.dataset.v; obRead(d); d[k] = ['days', 'minutes', 'months', 'cardioLv', 'cardioDays', 'renfoN'].includes(k) ? +v : k === 'bands' ? v === '1' : v; if (k === 'equip') d.bands = undefined; if (k === 'days') d.daysPick = true; if (k === 'months') d.monthsPick = true; else goalReset(d); if (k === 'goal') goalMonths(d); buzz(6); renderOnboard(true);
     // v0.10.236 : le champ qui vient de s'ouvrir (date des règles, du terme, de la naissance) se voit ; il restait sous le bouton Suivant
     if (k === 'cycle') setTimeout(() => document.querySelector('#onboard .ob-period')?.scrollIntoView({ behavior: smooth(), block: 'center' }), 80);
   },
@@ -681,6 +693,7 @@ export const ACTIONS = {
   },
   'swap-pick': (el) => {
     const i = +el.dataset.i, it = S.active.items[i], name = el.dataset.name;
+    if (it.setsDone > 0 && it.setsDone < it.sets && !it.outcome) return swapRest(i, name);
     const orig = it.orig || it.name;
     const aid = S.active.id;
     const apply = (forever) => {
@@ -692,7 +705,7 @@ export const ACTIONS = {
       if (rest) it.rest = rest;
       // v0.10.232 : reprise, décharge, après l'accouchement : le remplaçant suit l'allègement annoncé (avant : 100 % de la charge), et la charge normale revient ensuite
       it.w0 = undefined;
-      { const li: any = sessionItem(name); if (li.w != null && li.w < (st.w ?? Infinity)) Object.assign(it, { w: li.w, back: li.back, base: li.base, gap: li.gap, gapF: li.gapF }); else if (li.bk) Object.assign(it, { reps: li.reps, bk: li.bk, gap: li.gap }); else if (S.active.soft || S.active.deload || S.active.recov) it.base = st.w; }
+      { const li: any = sessionItem(name); if (li.w != null && li.w < (st.w ?? Infinity)) Object.assign(it, { w: li.w, back: li.back, base: li.base, gap: li.gap, gapF: li.gapF }); else if (li.bk) Object.assign(it, { reps: li.reps, bk: li.bk, gap: li.gap }); else if (li.hs != null) Object.assign(it, { reps: li.reps, hs: li.hs }); else if (S.active.soft || S.active.deload || S.active.recov) it.base = st.w; }
       if (norm(name) === norm(orig)) { const x = tplById(S.active.tplId)?.exercises.find((e) => norm(e.name) === norm(name)); if (x) { it.prog = x.prog; it.tech = x.tech; if (x.pre && !it.back) it.pre = x.pre; } }
       it.w0 = it.w ?? null;
       if (forever && it.orig) {
@@ -941,7 +954,7 @@ export const ACTIONS = {
       while (it.log.length < it.sets) it.log.push({ reps: it.reps, w: setWeight(it, it.log.length), ...(it.uni ? { l: it.reps, r: it.reps } : {}) });
       const r = logOutcome(it);
       if (r.w != null) it.w = r.w;
-      if (r.o !== 'done') { o = r.o; toast(tr(r.o === 'fail' ? (it.firstW ? '{n} {u} à la série la plus dure : la charge sera recalée' : it.fails >= 1 ? '{n} {u} à la série la plus dure : la prochaine fois, un peu plus léger' : '{n} {u} à la série la plus dure : on retente la prochaine fois') : '{n} {u} minimum : plus facile que prévu', { n: r.actual, u: timed(it.name) ? 's' : 'reps' })); commit(r.actual, true); return; }
+      if (r.o !== 'done') { o = r.o; toast(tr(r.o === 'fail' ? (it.firstW ? '{n} {u} à la série la plus dure : on ajuste la prochaine fois' : it.fails >= 1 ? '{n} {u} à la série la plus dure : la prochaine fois, un peu plus léger' : '{n} {u} à la série la plus dure : on retente la prochaine fois') : '{n} {u} minimum : plus facile que prévu', { n: r.actual, u: timed(it.name) ? 's' : 'reps' })); commit(r.actual, true); return; }
     }
     const secs = timed(it.name), unit = secs ? 's' : 'reps', top = secs ? 600 : Math.max(100, it.reps + 20), partial = it.setsDone > 0 && it.setsDone < it.sets && it.log?.length > 0;
     // v0.10.232 : en cours d'exercice, « Raté » parle de la série du moment : elle est notée, les autres restent ; s'il en reste, on propose plus léger
@@ -1066,7 +1079,7 @@ export const ACTIONS = {
     const fn = SH.onOk; closeSheet(); fn?.(v);
   },
   // v0.10.211 : fermer la liste d'exercices pendant la saisie d'une séance passée ramène à la saisie (elle n'est pas perdue)
-  'sheet-close': () => { if (UI.pickFor === 'hist' && UI.hE) return edSheet(); closeSheet(); },
+  'sheet-close': () => { if (UI.pickFor === 'hist' && UI.hE) return edSheet(); edLeave(); closeSheet(); },
   'timer-add': (el) => {
     shiftTimer(+el.dataset.sec); if (T.on) announceRest(Math.max(0, Math.round((T.end - Date.now()) / 1000)));
     // v0.10.235 : le repos réglé vaut pour les séries suivantes du même exercice ; le programme, seulement si on le demande au bilan

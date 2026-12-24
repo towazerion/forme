@@ -1,3 +1,4 @@
+import { goTo } from './main.ts';
 import { cycleGentle } from './cycle.ts';
 import { careLoad } from './care.ts';
 import { mamaHold, pregInfo } from './mama.ts';
@@ -23,7 +24,7 @@ const MIN_DAY = '2000-01-01', MAX_SETS = 12, MAX_X = 20;
 /** Un exercice du brouillon : ses séries une à une. base : le résultat d'origine (séance modifiée) ; o : la série d'origine
     (côtés, reps en réserve) ; was : les séries telles qu'ouvertes, pour savoir si quelque chose a changé. */
 interface EdItem { name: string; bw: boolean; sets: { reps: number | null; w: number | null; o?: any }[]; base?: any; was?: string }
-const ed = () => UI.hE as { id: string | null; date: string; min: number; name: string; tplId?: string; items: EdItem[] } | null;
+const ed = () => UI.hE as { id: string | null; date: string; min: number; name: string; tplId?: string; items: EdItem[]; sig?: string } | null;
 
 const sig = (sets) => JSON.stringify(sets.map((s) => [s.reps, s.w]));
 const setsOf = (r): { reps: number; w: number | null; o?: any }[] => (r.log?.length ? r.log.map((l) => ({ reps: l.reps, w: l.w ?? r.w ?? null, o: l })) : Array.from({ length: Math.min(MAX_SETS, r.sets || 1) }, () => ({ reps: r.outcome === 'fail' || r.outcome === 'easy' ? r.actual ?? r.reps : r.reps, w: r.w ?? null })));
@@ -49,7 +50,7 @@ export function editOld(id: string) {
 const val = (v) => (v == null ? '' : String(v).replace('.', ','));
 export function edSheet() {
   const e = ed(); if (!e) return;
-  UI.pickFor = null;
+  UI.pickFor = null; if (e.sig == null) e.sig = edSig(e);
   $('#sheet-title').textContent = tr(e.id ? 'Modifier la séance' : 'Séance passée');
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 10px">${esc(tr(e.name))}</p>
     <div class="grid2"><label class="field"><span>${tr('Date')}</span><input type="date" id="he-date" value="${esc(e.date)}" min="${MIN_DAY}" max="${dk()}"></label>
@@ -62,15 +63,23 @@ export function edSheet() {
       ${x.sets.length < MAX_SETS ? `<button class="plain he-add with-ic" data-action="he-sadd" data-j="${j}">${ic('plus')}${tr('Série')}</button>` : ''}</div>`).join('')}
     ${e.items.length < MAX_X ? `<button class="tinted block with-ic" data-action="he-xadd" style="margin-top:12px">${ic('plus')}${tr('Ajouter un exercice')}</button>` : ''}
     <p class="small muted" style="margin:14px 0 10px">${tr('Si ta prochaine charge vient de cette séance, elle suit ta correction. L\'app te le dira.')}</p>
-    <button class="primary block big" data-action="he-save">${tr('Enregistrer')}</button>
-    <button class="plain block" data-action="he-cancel">${tr('Annuler')}</button>`;
+    <button class="plain block" data-action="he-cancel">${tr('Annuler')}</button>
+    <div class="go-stick"><button class="primary block big" data-action="he-save">${tr('Enregistrer')}</button></div>`;
   showSheet();
+}
+/** Ce que contient le brouillon, pour savoir s'il a changé. */
+const edSig = (e) => JSON.stringify([e.date, e.min, e.items.map((x) => [x.name, sig(x.sets)])]);
+/** v0.10.270 · feuille fermée d'un appui à côté : une correction tapée se perdait sans un mot. Lu juste avant la fermeture (main.ts). */
+export function edLeave() {
+  const e = ed(); if (!e || !document.querySelector('#sheet-body #he-date')) return;
+  edRead(); if (edSig(e) === e.sig) { UI.hE = null; return; }
+  toast(tr('Modifications non enregistrées'), () => { UI.hE = e; edSheet(); }, tr('Reprendre'));
 }
 /** Ce qui est tapé entre dans le brouillon (avant chaque nouveau dessin et à l'enregistrement). */
 export function edRead() {
   const e = ed(); if (!e) return;
   const d = $('#he-date')?.value; if (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)) e.date = d;
-  const m = num($('#he-min')?.value); if (m != null) e.min = Math.min(600, Math.max(1, Math.round(m)));
+  const m = num($('#he-min')?.value); if (m != null && Math.round(m) !== e.min) e.min = Math.min(600, Math.max(1, Math.round(m)));
   document.querySelectorAll<HTMLInputElement>('#sheet-body [data-he]').forEach((el) => { const s = e.items[+el.dataset.j]?.sets[+el.dataset.k]; if (s) s[el.dataset.he] = num(el.value); });
 }
 /** Le brouillon vérifié → les résultats de la séance. Une série sans reps est ignorée, un exercice sans série aussi. */
@@ -216,8 +225,9 @@ export const ACTIONS_HIST: Record<string, (el: any) => any> = {
   'he-sdel': (el) => { edRead(); const x = ed()?.items[+el.dataset.j]; if (!x) return; x.sets.splice(+el.dataset.k, 1); buzz(6); keepY(); },
   'he-xdel': (el) => { edRead(); ed()?.items.splice(+el.dataset.j, 1); buzz(6); keepY(); },
   'he-xadd': () => { edRead(); UI.pickFor = 'hist'; openExPicker(); },
-  'he-save': () => { const was = !!ed()?.id, s = edSave(); if (!s) return; closeSheet(); buzz(20); render(); toast(tr(was ? 'Séance corrigée' : 'Séance ajoutée à ton historique')); },
+  'he-save': () => { const was = !!ed()?.id, s = edSave(); if (!s) return; UI.hE = null; closeSheet(); buzz(20); render(); toast(tr(was ? 'Séance corrigée' : 'Séance ajoutée à ton historique')); },
   'he-cancel': () => { const id = ed()?.id; UI.hE = null; if (id) openSession(id); else closeSheet(); },
+  'hist-go': () => { closeSheet(); UI.pTab = 'activity'; goTo('progress'); setTimeout(() => document.querySelector('.hist-card')?.scrollIntoView({ block: 'start' }), 160); },
   'note-open': (el) => openNote(el.dataset.id),
   'note-save': () => {
     const s = S.sessions.find((x) => x.id === UI.noteFor), t = String($('#s-note')?.value || '').trim().slice(0, NOTE_MAX); if (!s) return;

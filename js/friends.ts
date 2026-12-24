@@ -291,9 +291,9 @@ export function gateHTML() {
   const ways = signInWays();
   const old = ways.email && g.step === 'old';
   const pv = invitePreviewName();
-  const title = old ? tr('Content de te revoir') : legacy ? tr('Forme passe aux comptes') : pv != null ? (pv ? tr('Rejoins {x}', { x: pv }) : tr('Crée ton compte')) : tr('Salut, moi c\'est Lumi');
+  const title = old ? tr('Content de te revoir') : legacy ? tr(CLOUD.required ? 'Forme passe aux comptes' : 'Ton compte') : pv != null ? (pv ? tr('Rejoins {x}', { x: pv }) : tr('Crée ton compte')) : tr('Salut, moi c\'est Lumi');
   const text = old ? tr('Entre ton e-mail : un code arrive, et tes données reviennent sur ce téléphone.')
-    : legacy ? tr('Crée ton compte pour continuer : {x}, et tu peux t\'entraîner avec tes amis.', { x: n ? tr(pl(n) ? 'tes {n} séances sont sauvegardées' : 'ta séance est sauvegardée', { n }) : tr('tes données sont sauvegardées') })
+    : legacy ? tr(CLOUD.required ? 'Crée ton compte pour continuer : {x}, et tu peux t\'entraîner avec tes amis.' : 'Avec un compte, {x}, et tu peux t\'entraîner avec tes amis.', { x: n ? tr(pl(n) ? 'tes {n} séances sont sauvegardées' : 'ta séance est sauvegardée', { n }) : tr('tes données sont sauvegardées') })
     : pv != null ? tr('Crée ton compte en 30 secondes, puis je te prépare un programme et une nutrition à ta mesure.')
     : inv ? tr('Un ami t\'invite ! Crée ton compte, puis je te prépare un programme et une nutrition à ta mesure.')
     : tr('Crée ton compte, puis je te prépare un programme et une nutrition à ta mesure.');

@@ -3558,7 +3558,7 @@ test('mémoire pleine : la donnée principale passe avant la copie de secours', 
 test('remplacer un exercice en décharge ou en reprise : rien ne reste de l\'ancien', () => {
   const tpl = T.S.templates[0], first = tpl.exercises[0];
   T.S.active = { id: 'a', tplId: tpl.id, name: tpl.name, date: today, start: Date.now(), deload: true,
-    items: [{ ...first, w: 100, base: 100, back: 100, pz: 'v', prir: 2, br: 8, tech: 'amrap', setsDone: 1, log: [{ reps: 8, w: 100 }], outcome: null }] };
+    items: [{ ...first, w: 100, base: 100, back: 100, pz: 'v', prir: 2, br: 8, tech: 'amrap', setsDone: 0, outcome: null }] };
   T.ACTIONS['swap-pick']({ dataset: { i: 0, name: 'Leg extension' } });
   T.ACTIONS['swap-scope']({ dataset: { f: '1' } });
   const it = T.S.active.items[0], st = T.exerciseSetup('Leg extension');
@@ -6951,7 +6951,7 @@ test('repas et repos (v0.10.237, relecture) : assiette, minuit, codes-barres, pe
     T.S.settings.remind = { days: [1, 2, 3, 4, 5], picked: true }; expect(k('2026-12-20')[0], 'rest'); T.S.settings.remind = { days: [1, 3, 5, 6, 0], picked: true }; expect(k('2026-12-15')[0], 'rest');
     T.S.settings.remind = { days: ['a', 9], picked: true }; expect(T.myDays(), null);
     // sans jours choisis : semaine finie, la date annoncée est celle où l'app dira « séance »
-    T.S.settings.remind = undefined; for (const d of ['2026-12-10', '2026-12-13', '2026-12-16']) { const P = T.dayPlan(d); if (P.next && T.dayPlan(P.next).k !== 'go') throw new Error(d + ' annonce ' + P.next); }
+    T.S.settings.remind = undefined; for (const d of ['2026-12-10', '2026-12-13', '2026-12-16']) { const P = T.dayPlan(d); if (P.next && !T.S.sessions.some((s) => s.date === P.next) && T.dayPlan(P.next).k !== 'go') throw new Error(d + ' annonce ' + P.next); }
     // après une naissance sans date : prudence partout
     T.S.cycle = { on: true, mode: 'post', post: {} }; expect([T.postRest(), T.postEarly(), T.softDefault({ level: 'mid', age: 30 })], [true, true, true]);
     T.S.cycle = { on: true, mode: 'preg', preg: {} }; expect(/Grossesse/.test(T.mamaSwapNote({ date: today, mamaSw: [{ from: 'Dips', to: 'Chest press' }] })), true);
@@ -7974,6 +7974,38 @@ test('Amis, l\'avis de l\'habitué (v0.10.269) : répondre, rendez-vous à venir
   // mois entamé : ce qui est fait, plus ce qui tient
   T.S.settings.perWeek = 4; T.S.sessions = [{ id: 'a', date: '2026-12-17', results: [] }]; const M = T.chTemplates('2026-12-18').find((x) => x.data?.t === 's' && !x.data.team); expect([M.data.g, M.sub], [9, '9 séances, 1 déjà faite']); T.S.sessions = [];
   T.setS(T.hydrate(JSON.parse(keep))); cloudReset();
+});
+
+test('avis de la débutante (v0.10.270) : première semaine un jour sur deux, machine prise après une série, correction jamais perdue en silence, « rester en forme » honnête', () => {
+  const keep = JSON.stringify(T.S), full = (days, lv = 'new') => { T.setS(T.defaults()); T.S.onboarded = true; T.applyPlan({ ...T.defaultProfile(), goal: 'muscle', sex: 'f', age: 41, height: 165, level: lv, equip: 'gym', days, minutes: 45 }, 72, null, 6); }, faite = (d) => { const t = T.S.templates.find((x) => x.rotation); T.S.sessions.push({ ...mkS(d, t.exercises.map((x) => ({ name: x.name, w: x.w || null, reps: x.reps, sets: x.sets, outcome: 'done' }))), tplId: t.id }); };
+  // jeudi, 4 par semaine : pas le lendemain, et la semaine suivante repart normalement
+  full(3); faite('2026-12-18'); const P = T.dayPlan('2026-12-18'); expect([P.k, P.next, T.weekLeftTxt('2026-12-18')], ['done', '2026-12-20', 'Encore 1 séance cette semaine']); expect(T.dayPlan('2026-12-19').k, 'rest');
+  expect(T.dayPlan('2026-12-21').k, 'go'); expect(/Ta première semaine\s: 1 séance/.test(T.weekCard('2026-12-21')), true); expect(/sur 3/.test(T.weekCard('2026-12-21')), false);
+  full(4); faite('2026-12-17'); T.S.sessions.at(-1).tplId = T.S.templates[0].id; expect(T.dayPlan('2026-12-17').next, '2026-12-18', 'haut puis bas : d\'autres muscles, ça va'); { const b = T.S.templates[1]; T.S.sessions.push({ ...mkS('2026-12-18', b.exercises.map((x) => ({ name: x.name, w: null, reps: 10, sets: 3, outcome: 'done' }))), tplId: b.id }); } expect([T.dayPlan('2026-12-18').next >= '2026-12-20', T.dayPlan('2026-12-19').k], [true, 'rest'], 'jamais trois jours de suite la première semaine');
+  full(3); faite('2026-12-14'); expect([T.dayPlan('2026-12-14').next, T.weekLeftTxt('2026-12-14')], ['2026-12-16', 'Encore 2 séances cette semaine']);
+  // une personne installée garde la règle d'avant
+  full(4, 'mid'); for (const d of ['2026-12-01', '2026-12-03', '2026-12-05', '2026-12-08', '2026-12-10', '2026-12-17']) faite(d); expect(T.dayPlan('2026-12-18').k, 'go', 'semaine encore faisable : on y va');
+  // la machine se fait prendre après deux séries sur trois : elles restent, la troisième se fait ailleurs, le programme ne bouge pas
+  full(3); const t = T.S.templates.find((x) => x.rotation), x0 = t.exercises[0], before = JSON.stringify(T.S.templates); x0.w = 40; x0.sets = 3; T.startSession(t.id); const it = T.S.active.items[0]; it.w = 40; it.sets = 3; it.setsDone = 2; it.log = [{ reps: it.reps, w: 40 }, { reps: it.reps, w: 40 }]; const n0 = T.S.active.items.length, other = T.CATALOG[T.groupOf(it.name)].map((c) => c[0]).find((n) => !T.S.active.items.some((y) => y.name === n));
+  T.ACTIONS['swap-pick']({ dataset: { i: 0, name: other } }); const A = T.S.active.items; expect([A.length, A[0].outcome, A[0].setsDone, A[0].log.length, A[1].name, A[1].sets, A[1].setsDone || 0], [n0 + 1, 'skip', 2, 2, other, 1, 0]);
+  A[1].w ??= 20; Object.assign(A[1], { outcome: 'done', setsDone: 1, log: [{ reps: A[1].reps, w: A[1].w }] }); for (const y of A.slice(2)) if (A.indexOf(y) < 5) { y.w ??= y.bw ? null : 20; Object.assign(y, { outcome: 'done', setsDone: y.sets }); } else y.outcome = 'skip'; const w0 = T.S.templates.find((y) => y.id === t.id).exercises[0].w; T.S.active.start = Date.now() - 40 * 6e4; T.finishSession(); const R = T.S.sessions.at(-1); expect([R?.results?.find((y) => y.name === it.name)?.sets, R?.results?.some((y) => y.name === other), T.S.templates.find((y) => y.id === t.id).exercises[0].w === w0, T.S.templates.find((y) => y.id === t.id).exercises.length === JSON.parse(before).find((y) => y.id === t.id).exercises.length], [2, true, true, true], 'gardées, et le programme tel quel');
+  // corriger une séance : la feuille fermée d'un appui à côté prévient
+  expect([/edLeave\(\); closeSheet\(\)/.test(fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8')), T.ACTIONS['hist-go'] != null], [true, true]);
+  T.S.active = null; T.UI.summary = null; T.setS(T.hydrate(JSON.parse(keep)));
+});
+
+test('relecture 0.10.270 : objectif qui existe, programme du remplaçant, « Reprendre » et « Annuler » sans perte, exercice tenu enceinte', () => {
+  const keep = JSON.stringify(T.S), src = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8');
+  const goals = [...src.matchAll(/data-k="goal" data-v="\$\{[^}]*?'(\w+)' : '(\w+)'\}"/g)].flatMap((m) => m.slice(1)); expect([goals.length >= 2, goals.filter((g) => !T.GOALS[g])], [true, []], 'chaque objectif proposé existe');
+  T.setS(T.defaults()); T.S.onboarded = true; T.applyPlan({ ...T.defaultProfile(), goal: 'muscle', sex: 'm', age: 30, height: 178, level: 'mid', equip: 'gym', days: 3, minutes: 60 }, 78, null, 6);
+  const t = T.S.templates.find((x) => x.rotation), other = 'Hack squat machine'; for (const y of T.S.templates) y.exercises = y.exercises.filter((x) => x.name !== other); const u = T.S.templates.filter((x) => x.rotation)[1]; u.exercises.push({ ...T.newExercise(other), w: 80, reps: 12, min: 8, max: 12, sets: 3 });
+  const go = () => { T.startSession(t.id); const it = T.S.active.items[0]; Object.assign(it, { w: 40, sets: 3, setsDone: 2, log: [{ reps: it.reps, w: 40 }, { reps: it.reps, w: 40 }] }); T.swapRest(0, other); return T.S.active.items; };
+  // une série du remplaçant ne fait pas monter son programme
+  const A = go(); Object.assign(A[1], { outcome: 'done', setsDone: 1, log: [{ reps: A[1].reps, w: A[1].w }] }); for (const y of A.slice(2, 5)) { y.w ??= y.bw ? null : 20; Object.assign(y, { outcome: 'done', setsDone: y.sets }); } for (const y of A.slice(5)) y.outcome = 'skip'; T.S.active.start = Date.now() - 40 * 6e4; T.finishSession(); expect(u.exercises.find((x) => x.name === other).w, 80);
+  T.S.active = null; T.UI.summary = null; T.S.sessions = [];
+  // correction rouverte : le brouillon revient, pas la séance d'origine
+  expect([/UI\.hE = e; edSheet\(\)/.test(fs.readFileSync(path.join(root, 'js/histedit.ts'), 'utf8')), /La séance a déjà continué/.test(src.slice(src.indexOf('function swapRest'), src.indexOf('export const ACTIONS')))], [true, true]);
+  T.setS(T.hydrate(JSON.parse(keep)));
 });
 
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même

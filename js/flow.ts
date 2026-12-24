@@ -16,7 +16,7 @@ export interface FlowBlock { l: string; s: number; k: 'rest' | 'move' | 'work'; 
 export interface FlowOpts {
   title: string; blocks: FlowBlock[];
   rounds?: boolean;      // compteur de tours (AMRAP)
-  stopTxt?: string;      // bouton « j'arrête ici » (exercice tenu) : rend les secondes tenues
+  stopTxt?: string; endBtn?: string;      // bouton « j'arrête ici » (exercice tenu) : rend les secondes tenues
   silentEnd?: boolean;   // pas d'écran de fin (exercice tenu)
   done?: (r: { full: boolean; sec: number; rounds: number; held: number }) => string | void;   // appelé une fois ; rend une phrase pour l'écran de fin
   after?: () => void;    // appelé quand l'écran de fin se ferme
@@ -80,7 +80,7 @@ function draw() {
   if (FL.end != null) {
     el.className = 'flow end';
     el.innerHTML = `<div class="flow-body"><div class="flow-fin">${lumi('cheer', 110, 'bob')}<h2>${tr('C\'est fait !')}</h2><p class="sub">${FL.end}</p></div></div>
-      <div class="flow-ctrl one"><button class="primary big block" data-action="flow-close">${tr('Terminer')}</button></div>`;
+      <div class="flow-ctrl one"><button class="primary big block" data-action="flow-close">${o.endBtn || tr('Terminer')}</button></div>`;
     el.querySelector?.('button')?.focus?.({ preventScroll: true });
     return;
   }

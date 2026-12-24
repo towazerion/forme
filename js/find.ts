@@ -1,5 +1,5 @@
 import { isCardio } from './cardio.ts';
-import { cloudUser } from './cloud.ts';
+import { cloudUser, cloudOn } from './cloud.ts';
 import { slotNow } from './home.ts';
 import { $, CATALOG, UI, esc, fold, S } from './core.ts';
 import { getLang, tr } from './i18n.ts';
@@ -21,7 +21,7 @@ export const SPOTS: Go[] = [
   ['home', 'Chez moi, en voyage', 'Accueil › Autre séance', 'away-open', {}, 'salle fermee maison hotel voyage vacances materiel travel hotel home'],
   ['plus', 'Séance libre', 'Accueil › Autre séance', 'other-session', {}, 'vide improviser freestyle empty'],
   ['history', 'Ajouter une séance passée', 'Progrès › Historique', 'he-past', {}, 'oubliee oublie rattraper past forgotten log'],
-  ['history', 'Corriger ou supprimer une séance', 'Progrès › Historique', 'goto', { tab: 'progress', p: 'activity' }, 'modifier effacer erreur anciennes seances historique passee passees edit delete history past fix'],
+  ['history', 'Corriger ou supprimer une séance', 'Progrès › Historique', 'hist-go', {}, 'modifier effacer erreur anciennes seances historique passee passees edit delete history past fix'],
   ['calendar', 'Mes jours de séance', 'Accueil › Autre séance', 'days-open', {}, 'a venir prochaines seances semaine upcoming next planning repos semaine lundi schedule days rest'],
   ['sun', 'Je pars quelques jours', 'Mes jours de séance', 'days-open', {}, 'vacances pause serie absence holiday vacation away streak'],
   ['heart', 'Maladie ou blessure', 'Accueil', 'sick-open', {}, 'malade grippe covid fievre rhume douleur blessure genou epaule dos menager sick injury'],
@@ -61,13 +61,14 @@ export const SPOTS: Go[] = [
   ['users', 'Modifier mon profil', 'Profil', 'prof-edit', {}, 'nom prenom pseudo photo avatar bio image name picture profile'],
   ['trophy', 'Mes badges', 'Profil', 'badges-go', {}, 'badge trophee recompense succes achievements'],
   ['bulb', 'Comprendre', 'Profil', 'learn-list', {}, 'fiche etude science learn'],
+  ['user', 'Créer mon compte', 'Amis', 'fr-signin', {}, 'connecter connexion inscription login sign up account google'],
   ['users', 'Amis, clubs et défis', 'Amis', 'goto', { tab: 'friends' }, 'inviter invitation rendez vous social ajouter ami partager fil club duel friends share'],
   ['trophy', 'Classement de la semaine', 'Amis', 'am-board', {}, 'ranking leaderboard place semaine amis'],
   ['swords', 'Duels et défis entre amis', 'Amis › Défis', 'am-tab', { k: 'challenges' }, 'duel challenge competition rejoindre lancer'],
   ['info', 'Quoi de neuf', 'Profil', 'news-open', {}, 'nouveaute version news'],
 ];
 /** Ce qui n'existe pas pour cette personne ne se propose pas. */
-const shown = (p: Go) => (p[4].k === 'others' || p[3] === 'am-board' || (p[3] === 'am-tab') ? !!cloudUser() : p[3] === 'period-open' ? !!S.settings.advanced : p[3] === 'away-open' ? S.templates.some((t) => !isCardio(t) && !t.emergency) : true);
+const shown = (p: Go) => (p[3] === 'fr-signin' ? !cloudUser() && cloudOn() : p[4].k === 'others' || p[3] === 'am-board' || (p[3] === 'am-tab') ? !!cloudUser() : p[3] === 'period-open' ? !!S.settings.advanced : p[3] === 'away-open' ? S.templates.some((t) => !isCardio(t) && !t.emergency) : true);
 const LINK = /^(?:changer|modifier|se|combien|faire|voir|comment|je|j|veux|a|au|aux|la|le|les|l|de|du|des|d|un|une|mon|ma|mes|en|et|ou|sur|pour|the|my|to|an|of|for|in|on|with|and)$/;
 const words = (q: string) => { const W = fold(q).split(/[^a-z0-9]+/).filter(Boolean), K = W.filter((w) => !LINK.test(w)); return K.length ? K : W; };
 /** Note d'un texte pour ces mots : tous doivent y être, au début d'un mot. mid : le milieu d'un mot compte aussi (noms d'exercices ; ailleurs, « couché » trouvait l'accouchement et « pause » la ménopause). 0 : non. */
