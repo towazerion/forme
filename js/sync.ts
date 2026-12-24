@@ -1,3 +1,4 @@
+import { canRerender, render } from './render.ts';
 import { settleChallenges } from './social.ts';
 import { CloudError, cloudFetch, cloudGet, cloudPut, cloudRpc, cloudState, cloudUser, pushLateSummary } from './cloud.ts';
 import { APP_VERSION, BAK, DATA_V, KEY, S, convertData, defaults, hydrate, daysBetween, isOutdated, keepBefore, MEM, save, setS, activeFor } from './core.ts';
@@ -211,7 +212,7 @@ export function backupNow() {
   clearTimeout(backupTimer);
   backupBusy = (async () => {
     for (let i = 0; ; i++) {
-      try { const ok = await syncOnce(); if (ok) { syncDuos(); settleChallenges(); pushLateSummary(); } return ok; }
+      try { const ok = await syncOnce(); if (ok) { syncDuos(); if (settleChallenges() && canRerender()) render(); pushLateSummary(); } return ok; }
       catch (e) { if (e?.code !== 'conflict' || i >= 3) throw e; }
     }
   })().catch((e) => { const o = cloudState(); o.backupErr = e.code || 'error'; cloudPut(o); if (!(e instanceof CloudError)) logAppError(e); return false; })   // v0.10.0 : un plantage de la fusion remonte au journal

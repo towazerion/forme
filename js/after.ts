@@ -5,8 +5,8 @@ import { clubMembers, clubWeek } from './clubs.ts';
 import { S, UI, addDays, daysBetween, dk, esc, weekStart } from './core.ts';
 import { calm, duoAll, duoMe, nudgeable, weekLeft } from './duo.ts';
 import { commentsOf } from './feedlife.ts';
-import { friendsOnly, nameOf, nudgedToday, onlineSumLine } from './friends.ts';
-import { meets } from './meet.ts';
+import { friendsOnly, nameOf, nudgedToday, onlineSumLine, watched } from './friends.ts';
+import { meets, EARLY } from './meet.ts';
 import { activeChallenges, chGoal, chName, chVal, challengeState, ordSfx } from './social.ts';
 import { ic } from './ui.ts';
 
@@ -32,7 +32,7 @@ export function socialGain(id: string, c = cloudCache(), today = dk()): Line[] {
   const out: Line[] = [], shared = !!UI.summary?.posted && !UI.summary?.unposted;
   const lastOf = (u) => (c.feed || []).find((e) => e.user_id === u && SESS.includes(e.kind));
   // 0 · un rendez-vous tenu
-  const rdv = meets(c, me, +new Date(`${today}T00:00`)).filter((m) => m.st === 'ok' && m.day === today && m.at <= Date.now() + 18e5).pop();
+  const rdv = meets(c, me, +new Date(`${today}T00:00`)).filter((m) => m.st === 'ok' && m.day === today && m.at <= Date.now() + EARLY && m.at > Date.now() - 4 * 36e5).pop();   // celui de cette séance, pas celui de ce soir
   if (rdv) out.push({ html: tr('Ton rendez-vous avec {x}, c\'est fait.', { x: b(nameOf(rdv.u, c)) }), ...(quiet ? {} : { btn: tr('Remettre ça'), act: 'duo-open', d: { id: rdv.u } }) });
   // 1 · une semaine bouclée à deux
   for (const { f, d } of now.duos) {
@@ -71,7 +71,7 @@ function askInvite(today = dk()): Line | null {
 /** La carte de l'écran de fin. Sans compte : rien (l'invitation à créer un compte est ailleurs). */
 export function sumSocial() {
   const s = UI.summary; if (!s || !cloudUser()) return '';
-  const fr = friendsOnly().length || (cloudCache()?.guilds || []).length, L: Line[] = fr ? s.social || [] : [askInvite()].filter(Boolean);
+  const fr = watched(), L: Line[] = fr ? s.social || [] : [askInvite()].filter(Boolean);
   if (!fr) return `${L.length ? card(L, '') : ''}${onlineSumLine()}`;   // profil public sans ami : la séance est partie, « Ne pas partager » doit rester là
   return card(L.filter((l) => !l.feed || !s.unposted), onlineSumLine());
   function card(lines, foot) {

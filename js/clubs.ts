@@ -31,6 +31,8 @@ export const colorVars = (c) => `--c1:${c[0]};--c2:${c[1]}`;
 // …#c=CODE~MONCODE : le club, et qui invite (pour l'aperçu sans compte et le parrainage)
 export const clubLink = (code) => { const my = cloudState().profile?.code; return `${appUrl()}#${CLUB_LINK}=${code}${my ? `~${my}` : ''}`; };
 
+/** Séances des 4 dernières semaines : les semaines envoyées, jamais plus que les vraies séances (après un changement d'objectif, les semaines sont ramenées au nouveau). */
+const last4 = (w, m28) => (w ? Math.min(m28 ?? Infinity, w.wk.slice(0, 4).reduce((x, y) => x + (y || 0), 0)) : 0);
 /** Membres d'un club, avec leurs semaines (moi : mes vraies séances ; les autres : leur résumé en ligne). */
 export function clubMembers(g, c = cloudCache(), me = cloudUser()?.id, today = dk()) {
   if (!g || !c) return [];
@@ -38,7 +40,7 @@ export function clubMembers(g, c = cloudCache(), me = cloudUser()?.id, today = d
   return (c.gmembers || []).filter((m) => m.guild_id === g.id).map((m) => {
     const isMe = m.user_id === me;
     return { from: m.joined_at ? weekStart(dk(new Date(m.joined_at))) : '', id: m.user_id, me: isMe, owner: m.user_id === g.owner, name: isMe ? tr('Toi') : c.names?.[m.user_id] || tr('Un membre'), col: isMe ? ME_COLOR : AV_COLORS[k++ % AV_COLORS.length],
-      w: isMe ? { wk: fairWeeks(today), pw: S.settings.perWeek || 3 } : weeksOf(c.sums?.[m.user_id], today), m28: isMe ? S.sessions.filter((s) => s.date > addDays(today, -28)).length + countedActDays(addDays(today, -27), today).length : +c.sums?.[m.user_id]?.m28 || 0 };   // mes semaines comme les autres les lisent : la série du club est la même partout
+      w: isMe ? { wk: fairWeeks(today), pw: S.settings.perWeek || 3 } : weeksOf(c.sums?.[m.user_id], today), n4: last4(isMe ? { wk: fairWeeks(today) } : weeksOf(c.sums?.[m.user_id], today), isMe ? S.sessions.filter((s) => s.date > addDays(today, -28)).length + countedActDays(addDays(today, -27), today).length : c.sums?.[m.user_id]?.m28) };   // mes semaines comme les autres les lisent : la série du club est la même partout
   });
 }
 /** Membres pas encore amis, joignables (leur code ami est lu avec leur profil). Une demande, jamais d'office : la personne accepte ou non. */
@@ -179,7 +181,7 @@ export function clubPageHTML(id, c = cloudCache()) {
     <div class="cl-stats">
       <div class="card cl-stat"><b>${ic('flame')}${wk.n}</b><small>${tr(pl(wk.n) ? 'semaines d\'affilée avec l\'objectif atteint' : 'semaine d\'affilée avec l\'objectif atteint')}</small>
         <span class="cl-weeks" aria-hidden="true">${wk.weeks.map((x) => `<i class="${x ? '' : 'no'}"></i>`).join('')}<i class="${wk.now ? '' : 'now'}"></i></span></div>
-      <div class="card cl-stat"><b>${ic('dumbbell')}${ms.reduce((t, m) => t + m.m28, 0)}</b><small>${tr('séances à vous tous ces 4 dernières semaines')}</small></div>
+      <div class="card cl-stat"><b>${ic('dumbbell')}${ms.reduce((t, m) => t + m.n4, 0)}</b><small>${tr('séances à vous tous ces 4 dernières semaines')}</small></div>
     </div>
     `}${rows.length > 1 ? `<div class="card am-lb">
       <div class="am-lb-h"><span><b>${tr('Régularité de la semaine')}</b><small>${tr('séances faites sur prévues · jamais les charges')}</small></span>${ic('trophy')}</div>

@@ -33,16 +33,18 @@ export function meetRead(n: string, sent: string | number): { name: string; at: 
 }
 /** Oui dit par message (propositions croisées) : rangé avec mes données, donc su par tous mes appareils. */
 export const okd = (id) => !!social().meetOk?.[String(id)] || (cloudState().meetOk || []).includes(String(id));
+export const EARLY = 30 * 6e4;   // une séance finie moins d'une demi-heure avant l'heure dite compte pour le rendez-vous
 export interface Meet { u: string; id: string; name: string; raw: string; at: number; day: string; ex: string[]; st: 'ask' | 'wait' | 'ok' }
 /** Mes rendez-vous à venir, un par ami (le dernier proposé l'emporte) : ask = à moi de répondre, wait = j'attends, ok = c'est dit. */
 export function meets(c = cloudCache(), me = cloudUser()?.id, now = Date.now()): Meet[] {
   if (!c || !me) return [];
   const out: Meet[] = [], all = (c.nudges || []).filter((n) => n.kind === 'duo').sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
   for (const f of friendsOnly(c)) {
-    const L = all.filter((n) => (n.from_user === me && n.to_user === f.id) || (n.from_user === f.id && n.to_user === me)), V = L.filter((n, i) => { const q = meetRead(n.data?.n, n.created_at); return q && q.at + OVER >= now && L.findIndex((y) => y.data?.n === n.data.n) === i; });
-    for (const last of V) { const r = meetRead(last.data.n, last.created_at);
-    const both = L.some((n) => n.from_user !== last.from_user && n.data?.n === last.data.n) || okd(last.id); if (last !== V[0] && !(both && r.day === dk(new Date(now)))) continue;
-    out.push({ u: f.id, id: String(last.id), ...r, raw: last.data.n, ex: Array.isArray(last.data?.ex) ? last.data.ex : [], st: both ? 'ok' : last.from_user === me ? 'wait' : 'ask' }); }
+    const L = all.filter((n) => (n.from_user === me && n.to_user === f.id) || (n.from_user === f.id && n.to_user === me)), live = L.map((n) => ({ n, r: meetRead(n.data?.n, n.created_at) })).filter(({ r }) => r && r.at + OVER >= now);
+    const add = ({ n, r }, only = false) => { const both = L.some((y) => y.from_user !== n.from_user && y.data?.n === n.data.n) || okd(n.id); if (both || !only) out.push({ u: f.id, id: String(n.id), ...r, raw: n.data.n, ex: Array.isArray(n.data?.ex) ? n.data.ex : [], st: both ? 'ok' : n.from_user === me ? 'wait' : 'ask' }); };
+    if (!live.length) continue;
+    add(live[0]);
+    const auj = dk(new Date(now)), tod = live[0].r.day === auj ? null : live.find(({ r }) => r.day === auj); if (tod) add(tod, true);   // celui d'aujourd'hui, déjà dit, reste quand un autre jour est proposé
   }
   return out.sort((a, b) => a.at - b.at);
 }
@@ -107,11 +109,13 @@ export function meetCard(id: string) {
   return `<div class="card meet-card"><span class="mv-ic">${ic('calendar')}</span><span class="grow"><b>${esc(tr(m.name))} · ${whenTxt(m)}</b><small>${m.st === 'ok' ? tr('C\'est dit, vous y allez à deux.') : m.st === 'wait' ? tr('Proposé. {x} n\'a pas encore répondu.', { x }) : tr('{x} te le propose.', { x })}</small></span>
     ${m.st === 'ask' ? `<button class="primary mini" data-action="meet-yes" data-id="${esc(m.id)}">${tr(meetFull(m.u) ? 'Lui dire oui' : 'Je viens')}</button>` : `<button class="tinted mini" data-action="${m.st === 'ok' ? 'meet-ics' : 'meet-tell'}" data-id="${esc(m.id)}">${tr(m.st === 'ok' ? 'Mon agenda' : 'Lui écrire')}</button>`}</div>`;
 }
+/** Elle m'avait proposé une séance dans les 20 h d'avant : le serveur refuse sa réponse, elle a pu dire oui par message. */
+const crossed = (m: Meet, c = cloudCache()) => { const L = (c?.nudges || []).filter((n) => n.kind === 'duo'), at = Date.parse(L.find((n) => String(n.id) === m.id)?.created_at || ''); return L.some((n) => { const d = at - Date.parse(n.created_at); return n.from_user === m.u && d >= 0 && d < 20 * 36e5; }); };
 /** Accueil, le jour même. */
 export function meetToday() {
-  const T = meets().filter((x) => x.day === dk()), ok = T.filter((x) => x.st === 'ok'), m = ok.find((x) => x.at > Date.now()) || ok.pop(), nd = cloudCache()?.nudges || [], at = (id) => Date.parse(nd.find((n) => String(n.id) === id)?.created_at || ''),
-    w = T.find((x) => x.st === 'wait' && x.at > Date.now() && !nd.some((n) => n.kind === 'duo' && n.from_user === x.u && Math.abs(at(x.id) - Date.parse(n.created_at)) < 20 * 36e5)); if (trainedOn() && !(m && m.at > Date.now())) return ''; const bed = dayPlan()?.why === 'sick';   // fièvre, ou juste après une naissance : le rendez-vous reste affiché, sans bouton pour démarrer
-  if (!m && w && !bed) return `<div class="ch-line soc-line mv-line"><button class="grow mv-go" data-action="fr-open" data-id="${esc(w.u)}">${tr('{x} n\'a pas répondu pour {h}.', { h: hourTxt(minOf(w.at)), x: `<b>${esc(nameOf(w.u))}</b>` })}</button><button class="tinted mini" data-action="meet-tell" data-id="${esc(w.id)}">${tr('Lui écrire')}</button></div>`;
+  const now = Date.now(), done = trainedOn(), T = meets().filter((x) => x.day === dk()), m = T.find((x) => x.st === 'ok' && (!done || x.at > now + EARLY));   // séance faite ce matin : le rendez-vous de ce soir tient toujours
+  const bed = dayPlan()?.why === 'sick', w = done || bed ? null : T.find((x) => x.st === 'wait' && x.at > now && !crossed(x));
+  if (!m && w) return `<div class="ch-line soc-line mv-line"><button class="grow mv-go" data-action="fr-open" data-id="${esc(w.u)}">${tr('{x} n\'a pas répondu pour {h}.', { h: hourTxt(minOf(w.at)), x: `<b>${esc(nameOf(w.u))}</b>` })}</button><button class="tinted mini" data-action="meet-tell" data-id="${esc(w.id)}">${tr('Lui écrire')}</button></div>`;
   if (!m) return '';
   return `<div class="ch-line soc-line mv-line"><button class="grow mv-go" data-action="fr-open" data-id="${esc(m.u)}">${tr('Aujourd\'hui à {h}, avec {x}', { h: hourTxt(minOf(m.at)), x: `<b>${esc(nameOf(m.u))}</b>` })}</button>${S.active || bed ? '' : `<button class="tinted mini" data-action="meet-go" data-id="${esc(m.id)}">${tr('Démarrer')}</button>`}</div>`;
 }

@@ -129,7 +129,7 @@ export function onlineSumLine() {
   if (s.unposted) return `<p class="small muted center sum-shared">${ic('lock')}${tr('Séance gardée pour toi.')}</p>`;
   if (!s.posted) return '';
   const sent = (cloudCache()?.friends || []).find((f) => f.status === 'sent');
-  if (!friendsOnly().length && !(cloudCache()?.gmembers || []).some((m) => m.user_id !== cloudUser()?.id) && defaultVis() !== 'p') return `<div class="sum-shared"><p class="small muted">${ic('users')}<span>${sent ? tr('{x} verra ta séance dès que ta demande sera acceptée.', { x: esc(sent.name) }) : tr('Personne ne la voit encore : tu n\'as pas d\'ami dans Forme.')}</span></p><button class="plain mini" data-action="${sent ? 'fr-ping' : 'fr-send'}">${sent ? tr('Prévenir') : tr('Envoyer mon lien')}</button><button class="plain mini" data-action="fr-unpost" data-id="${esc(s.posted)}">${tr('Ne pas partager')}</button></div>`;
+  if (!watched() && defaultVis() !== 'p') return `<div class="sum-shared"><p class="small muted">${ic('users')}<span>${sent ? tr('{x} verra ta séance dès que ta demande sera acceptée.', { x: esc(sent.name) }) : tr('Personne ne la voit encore : tu n\'as pas d\'ami dans Forme.')}</span></p><button class="plain mini" data-action="${sent ? 'fr-ping' : 'fr-send'}">${sent ? tr('Prévenir') : tr('Envoyer mon lien')}</button><button class="plain mini" data-action="fr-unpost" data-id="${esc(s.posted)}">${tr('Ne pas partager')}</button></div>`;
   const first = !cloudState().sharedOnce;
   if (first) { const o = cloudState(); o.sharedOnce = true; cloudPut(o); }
   return `<div class="sum-shared"><p class="small muted">${ic('users')}<span>${first ? tr('Partagée avec tes amis : le nom de la séance, sa durée, tes séries et tes records. Jamais tes charges.') : tr('Partagée avec tes amis.')}</span></p>
@@ -594,7 +594,16 @@ export async function onlineInvite(code) {
    Actions (main.ts les ajoute à la carte ACTIONS)
    ========================================================= */
 export const busy = (el, on = true) => { if (el) { el.disabled = on; el.classList.toggle('busy', on); } };
-const dropDead = () => { const o = social(); for (const d of o.challenges.filter((x) => x.t === 'p' && x.e >= dk() && deadDuel(x))) { o.challenges = o.challenges.filter((x) => x.id !== d.id); if (d.online) cloudQueue('leave_challenge', { p_id: d.id }, `leave:${d.id}`); } };
+/** Un duel resté sans réponse laisse la place ; on relit d'abord le compte : l'autre vient peut-être de l'accepter. */
+async function dropDead() {
+  const L = () => social().challenges.filter((x) => x.t === 'p' && x.e >= dk() && deadDuel(x)); if (!L().length) return;
+  if (cloudUser()) await onlineSync(true);
+  const D = L(), o = social(); if (!D.length) return;
+  o.challenges = o.challenges.filter((x) => !D.includes(x)); save();
+  for (const d of D) if (d.online) cloudQueue('leave_challenge', { p_id: d.id }, `leave:${d.id}`);
+}
+/** Quelqu'un d'autre que moi voit-il mes séances ? */
+export const watched = (c = cloudCache()) => friendsOnly(c).length > 0 || (c?.gmembers || []).some((m) => m.user_id !== cloudUser()?.id);
 const noAdd = (id) => { const o = cloudState(); o.noadd = { ...(o.noadd || {}), [id]: dk() }; cloudPut(o); };
 export const ACTIONS_FRIENDS = {
   'duel-new': () => {
@@ -605,9 +614,8 @@ export const ACTIONS_FRIENDS = {
     openChoices(tr('Proposer un duel'), fr.map((f) => ({ action: 'duel-pick', data: { id: f.id }, html: `<span class="row nowrap" style="gap:10px;align-items:center">${avatar(f.id, f.name)}<span><b>${esc(f.name)}</b><br><span class="small muted">${tr('chacun en % de son programme')} · ${spanTxt(s, addDays(s, 6))}</span></span></span>` })));
   },
   'duel-pick': async (el) => {
-    if (cloudUser() && social().challenges.some((x) => x.t === 'p' && x.e >= dk() && deadDuel(x))) await onlineSync(true);
-    if (duelOn(duelStart(), addDays(duelStart(), 6))) { toast(tr('Tu as déjà un duel pour ces dates')); return; }
-    dropDead();
+    busy(el); await dropDead(); busy(el, false);
+    if (duelOn(duelStart(), addDays(duelStart(), 6))) { toast(tr('Tu as déjà un duel pour ces dates')); render(); return; }
     const s = duelStart();
     addChallenge('p', 100, s, addDays(s, 6), el.dataset.id);
     closeSheet(); render(); toast(tr('Duel proposé à {x}', { x: nameOf(el.dataset.id) })); buzz([30, 40, 60]);
@@ -685,8 +693,8 @@ export const ACTIONS_FRIENDS = {
     try { const name = await cloudAddFriend(code); closeSheet(); toast(tr('Demande envoyée à {x}', { x: name })); onlineSync(true); } catch (e) { toast(cloudMsg(e)); busy(el, false); }
   },
   'fr-add-id': async (el) => {
-    const code = cloudCache()?.codes?.[el.dataset.id]; if (!code) return; busy(el); noAdd(el.dataset.id);
-    try { const name = await cloudAddFriend(code); toast(tr('Demande envoyée à {x}', { x: name })); await onlineSync(true); render(); } catch (e) { toast(cloudMsg(e)); busy(el, false); }
+    const code = cloudCache()?.codes?.[el.dataset.id]; if (!code) return; busy(el);
+    try { const name = await cloudAddFriend(code); noAdd(el.dataset.id); toast(tr('Demande envoyée à {x}', { x: name })); await onlineSync(true); render(); } catch (e) { toast(cloudMsg(e)); busy(el, false); }
   },
   'fr-accept': async (el) => { busy(el); try { await cloudAnswerFriend(el.dataset.id, true); toast(tr('Vous êtes amis')); buzz([30, 40, 60]); await onlineSync(true); render(); } catch (e) { toast(cloudMsg(e)); busy(el, false); } },
   'fr-refuse': async (el) => { busy(el); try { await cloudAnswerFriend(el.dataset.id, false); noAdd(el.dataset.id); await onlineSync(true); render(); } catch (e) { toast(cloudMsg(e)); busy(el, false); } },
@@ -734,7 +742,8 @@ export const ACTIONS_FRIENDS = {
   'fr-join': async (el) => {
     const c = cloudCache(), x = c?.challenges.find((y) => y.id === el.dataset.id);
     if (!x) return;
-    if (x.t === 'p' && duelOn(x.s, x.e)) { toast(tr('Tu as déjà un duel pour ces dates')); return; }   // deux duels croisés le même jour
+    busy(el); if (x.t === 'p') await dropDead();
+    if (x.t === 'p' && duelOn(x.s, x.e)) { busy(el, false); toast(tr('Tu as déjà un duel pour ces dates')); return; }   // deux duels croisés le même jour
     busy(el);
     try {
       await cloudJoinChallenge(x.id);

@@ -299,6 +299,14 @@ export function friendLine(f) {
   return [lv != null ? tr(lvLabel(lv)) : '', when].filter(Boolean).join(' · ');
 }
 
+/** « Merci Sofia ! » s'adresse à quelqu'un d'autre : tous les mots sont des prénoms, aucun n'est le mien, et une autre personne a réagi. « Merci beaucoup ! » est pour moi. */
+function thanksOther(x, e, c, me) {
+  const m = /^Merci (?!à vous)(.+) !$/.exec(String(x.body || '')), moi = cleanStr(cloudState().profile?.name, 20), L = m ? m[1].split(' et ') : [];
+  if (!m || m[1] === moi || L.includes(moi)) return false;
+  const known = new Set(Object.values<any>(c.names || {}).map((n) => cleanStr(n, 20))), autre = (u) => u !== me && u !== e.user_id;
+  if (known.has(m[1]) || L.every((n) => known.has(n))) return true;
+  return L.every((n) => known.has(n) || /^\p{Lu}/u.test(n)) && (cheersOf(e.id, c).some((y) => autre(y.from_user)) || commentsOf(e.id, c).some((y) => autre(y.user_id)));   // prénom que je ne connais pas
+}
 /* ---------- Cloche : ce qui m'arrive (réactions, commentaires, relances, propositions) ---------- */
 export function notifs(c = cloudCache(), me = cloudUser()?.id) {
   if (!c || !me) return [];
@@ -325,7 +333,7 @@ export function notifs(c = cloudCache(), me = cloudUser()?.id) {
   }
   for (const x of c.comments || []) {
     const e = c.feed.find((y) => y.id === x.event_id); if (!e || e.user_id === me || x.user_id !== e.user_id) continue;
-    const merciA = /^Merci (?!à vous)(.+) !$/.exec(String(x.body || '')); const moi = cleanStr(cloudState().profile?.name, 20), qui = merciA ? merciA[1].split(' et ') : []; if (merciA && merciA[1] !== moi && !qui.includes(moi) && qui.every((n) => /^\p{Lu}/u.test(n) || Object.values<any>(c.names || {}).some((y) => cleanStr(y, 20) === n))) continue;   // « Merci Sofia ! » n'est pas pour moi
+    if (thanksOther(x, e, c, me)) continue;   // « Merci Sofia ! » n'est pas pour moi
     const t = Date.parse(x.created_at), mineAt = [...cheersOf(e.id, c).filter((y) => y.from_user === me), ...(c.comments || []).filter((y) => y.event_id === e.id && y.user_id === me)].map((y) => Date.parse(y.created_at)).filter((y) => y < t);
     if (mineAt.length && t - Math.max(...mineAt) < 3 * 864e5) out.push({ at: x.created_at, ic: 'chat', txt: tr('{x} t\'a répondu : « {c} »', { x: b(nameOf(x.user_id, c)), c: esc(cleanStr(sayShown(x.body), 60)) }), act: 'nt-post', id: e.id });
   }

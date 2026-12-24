@@ -7929,6 +7929,32 @@ test('verdicts (v0.10.267) : un duel gagné ne s\'efface pas quand l\'autre le s
   T.setS(T.hydrate(JSON.parse(keep))); cloudReset();
 });
 
+test('social, relecture (v0.10.266) : duel du mercredi, rendez-vous du soir, merci à moi, mode calme, personne retirée', () => {
+  cloudReset(); cloudConf(); const today = T.dk(), now = Date.now(), iso = (h) => new Date(now - h * 36e5).toISOString(), wk = (...a) => [...a, ...Array(10 - a.length).fill(0)], w0 = +T.weekStart(today).replace(/-/g, ''), keep = [T.S.sessions, T.S.social, T.S.settings.perWeek, T.S.care];
+  const F = (id, name, st = 'friend', sum = {}) => ({ id, name, status: st, since: iso(2000), sum: { pw: 3, wk: wk(1, 1), w0, last: today, total: 30, ...sum } });
+  const set = (c, more = {}) => signedIn({ profile: { name: 'Moi', code: 'ABCD2345' }, seenAt: iso(0), cache: { friends: [], names: { u2: 'Karim', u3: 'Sofia' }, feed: [], cheers: [], nudges: [], comments: [], challenges: [], members: [], guilds: [], gmembers: [], sums: {}, at: now, ...c }, ...more });
+  T.S.sessions = []; T.S.social = { pid: 'p1', challenges: [], friends: [] }; T.S.settings.perWeek = 3; T.S.care = {};
+  // deux jours depuis l'envoi, pas depuis le lundi
+  const D = (at, peers = {}, id = 'd1') => ({ id, t: 'p', g: 100, s: '2027-01-04', e: '2027-01-10', x: 'u2', mine: true, peers, at });
+  expect(['2027-01-06', '2027-01-07', '2027-01-08'].map((d) => T.deadDuel(D('2027-01-06'), d)), [false, false, true]); expect([T.deadDuel(D('2027-01-04'), '2027-01-06'), T.deadDuel(D('2027-01-02'), '2027-01-05')], [true, false]);
+  T.S.social.challenges = [D('2027-01-04'), D('2027-01-06', { u3: { n: 'Sofia', v: 0 } }, 'd2')]; expect(T.activeDuel('2027-01-06').id, 'd2', 'le duel accepté passe devant celui resté sans réponse'); T.S.social.challenges = [];
+  // merci
+  const rep = (body, more = []) => { set({ friends: [F('u2', 'Karim')], feed: [{ id: 9, user_id: 'u2', kind: 'session', data: { n: 'Push' }, created_at: iso(20) }], cheers: [{ event_id: 9, from_user: 'me', to_user: 'u2', kind: 'bravo', created_at: iso(10) }, ...more], comments: [{ id: 1, event_id: 9, user_id: 'u2', body, created_at: iso(5) }] }); return T.notifs().filter((x) => /t'a répondu/.test(x.txt)).length; };
+  const autre = [{ event_id: 9, from_user: 'zz', to_user: 'u2', kind: 'bravo', created_at: iso(11) }];
+  expect(['Merci beaucoup !', 'Merci à toi !', 'Merci mon Moi !', 'Merci Champion !'].map((x) => rep(x)), [1, 1, 1, 1]); expect([rep('Merci Sofia !'), rep('Merci Nadia !', autre), rep('Merci beaucoup !', autre)], [0, 0, 1]);
+  // bravo donné après un mot déjà lu
+  const bravo = (h) => { set({ friends: [F('u2', 'Karim')], feed: [{ id: 9, user_id: 'me', kind: 'session', data: { n: 'Push' }, created_at: iso(20) }], cheers: [{ event_id: 9, from_user: 'u2', to_user: 'me', kind: 'bravo', created_at: iso(h) }], comments: [{ id: 1, event_id: 9, user_id: 'u2', to_user: 'me', body: 'Et demain ?', created_at: iso(5) }] }); return T.notifs().some((x) => /a réagi/.test(x.txt)); };
+  expect([bravo(6), bravo(1)], [false, true]);
+  // malade : on ne propose pas de s'entraîner
+  const neuf = { ...F('u2', 'Karim'), since: iso(3) }; set({ friends: [neuf] }); expect(T.allMoves().some((m) => m.k === 'new-u2'), true); T.S.care = { sick: { from: today, until: T.addDays(today, 3) } }; expect([T.calm(), T.allMoves().some((m) => m.k === 'new-u2')], [true, false]); set({}); expect(T.allMoves().some((m) => m.k === 'try-invite'), false); T.S.care = {}; expect(T.allMoves().some((m) => m.k === 'try-invite'), true);
+  // personne retirée ou refusée ; club où je suis seul
+  const club = { guilds: [{ id: 'g1', name: 'Bande', owner: 'me' }], gmembers: [{ guild_id: 'g1', user_id: 'me' }, { guild_id: 'g1', user_id: 'u3' }], sums: { u3: { pw: 3, wk: wk(2, 3), w0 } }, codes: { u3: 'EFGH2345' } };
+  set(club); expect(T.allMoves().some((m) => m.k === 'add-u3'), true); expect(T.watched(), true); set(club, { noadd: { u3: today } }); expect(T.allMoves().some((m) => m.k === 'add-u3'), false); set({ ...club, gmembers: club.gmembers.slice(0, 1) }); expect(T.watched(), false);
+  // semaines à deux
+  const say = (o) => T.duoSay({ n: 1, a: 0, b: 1, me: [3, 3], them: [2, 3], left: 3, best: 1, danger: true, ...o }, { id: 'u2', name: 'Karim', sum: {} }, '2027-01-08')[1]; expect([/1 semaines/.test(say({})), /garder vos 3 semaines/.test(say({ n: 3 }))], [false, true]);
+  [T.S.sessions, T.S.social, T.S.settings.perWeek, T.S.care] = keep; cloudReset();
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });
