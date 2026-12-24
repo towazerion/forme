@@ -4204,3 +4204,15 @@ body:not(.fx-on) .streak-hero.on .flame-b { animation: none; }
 .csv-b, button[data-action="imp-pick"].plain { text-align: left; justify-content: flex-start; }
 /* v0.10.264 · bouton long, petit écran : le texte reste centré */
 @media (max-width: 22.5em) { .prog-card button[data-action="days-open"] { font-size: 0.8438rem; gap: 6px; } }
+/* v0.10.272 · texte très agrandi (environ 200 %) : une ligne d'Amis passe sur deux rangs, le bouton dessous, au lieu d'écraser la phrase */
+@media (max-width: 18em) {
+  .gest-row, .mv-line, .meet-line, .nt-row { flex-wrap: wrap; }
+  .gest-row > .grow, .meet-line > .grow { flex: 1 1 60%; }
+  .mv-line > .mv-go { flex: 1 1 100%; }
+  .gest-row > .mv-b { flex: 1 1 100%; max-width: none; }
+  .gest-row > .mv-b > .mini:not(.mv-no), .mv-line > .mini, .meet-line > .mini { flex: 1 1 100%; }
+  .nt-row > .nt-txt { flex: 1 1 60%; }
+  .nt-row > .mini { flex: 1 1 100%; }
+  .am-st { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .am-av:not(.xl) { font-size: 0.5625rem; line-height: 1; }
+}
