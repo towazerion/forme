@@ -222,9 +222,7 @@ export default {
   'Voir les {n} exercices': 'Show all {n} exercises',
   'Tes progrès apparaîtront après ta première séance.': 'Your progress will show up after your first workout.',
   'Records': 'Records',
-  'Voir les {n} records': 'Show all {n} records',
   'À surveiller': 'Keep an eye on',
-  'pas de progrès depuis 4 séances': 'no progress in 4 workouts',
   'stagne': 'stalling',
   'À ta prochaine séance, l\'app te proposera d\'alléger ou de changer d\'exercice. Vérifie aussi ton sommeil et tes calories.': 'At your next workout, the app will suggest lightening the load or switching exercises. Also check your sleep and calories.',
   'Corriger la pesée du jour': 'Fix today\'s weigh-in',
@@ -1755,6 +1753,12 @@ export default {
   'Ton coach de salle, gratuit': 'Your gym coach, free',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  // v0.10.261 bis
+  '4 séances sans progrès': '4 workouts without progress',
+  // v0.10.261
+  'Mes exercices': 'My exercises',
+  'Récupération et séries par muscle': 'Recovery and sets per muscle',
+  'Progrès › Force': 'Progress › Strength',
   // loupe (v0.10.258)
   'Modifier mon profil': 'Edit my profile',
   'Mes badges': 'My badges',
@@ -2052,7 +2056,7 @@ export default {
   'La force monte vite, souvent dès les 2 à 4 premières semaines. On pense que c\'est surtout le système nerveux qui apprend à mieux utiliser les muscles que tu as déjà.': 'Strength goes up fast, often within the first 2 to 4 weeks. It is thought to be mostly your nervous system learning to make better use of the muscle you already have.',
   'Le muscle grossit tôt aussi, mais de quelques millimètres. Avec des appareils de mesure, deux études le voient après 2 à 4 semaines ; une autre, plus petite, seulement après 10 semaines. Une partie du tout début peut être du gonflement. Dans le miroir, compte plutôt quelques mois : c\'est un repère d\'usage, pas un chiffre d\'étude.': 'Muscle starts growing early too, but only by a few millimeters. With measuring devices, two studies see it after 2 to 4 weeks; another, smaller one only after 10 weeks. Part of the very early change may be swelling. In the mirror, think in months: that is a rule of thumb, not a study figure.',
   'D\'une personne à l\'autre, l\'écart est grand. Après 12 semaines de musculation, chez 585 femmes et hommes, la taille du biceps a augmenté de 19 % en moyenne, avec des extrêmes à −2 % et +59 %. Presque tout le monde a progressé. Compare-toi à ton point de départ, pas aux autres.': 'The gap between people is wide. After 12 weeks of lifting, in 585 women and men, biceps size grew by 19% on average, with extremes of −2% and +59%. Almost everyone made progress. Compare yourself with where you started, not with others.',
-  'Progrès › Muscles trace ta force estimée, exercice par exercice. Dans Progrès › Corps, une photo et des mensurations chaque mois t\'aident à voir le reste.': 'Progress › Muscles charts your estimated strength, exercise by exercise. In Progress › Body, a photo and measurements each month help you see the rest.',
+  'Progrès › Force trace ta force estimée, exercice par exercice. Dans Progrès › Corps, une photo et des mensurations chaque mois t\'aident à voir le reste.': 'Progress › Strength charts your estimated strength, exercise by exercise. In Progress › Body, a photo and measurements each month help you see the rest.',
   'Machines ou charges libres ?': 'Machines or free weights?',
   'Pour le muscle, pas de différence nette. Choisis ce qui te met à l\'aise.': 'For muscle, no clear difference. Pick what you feel comfortable with.',
   'Réunies, les études ne trouvent pas de différence nette de prise de muscle entre les deux. Mais peu d\'essais l\'ont mesurée : un petit écart reste possible.': 'Taken together, studies find no clear difference in muscle gain between the two. But few trials measured it, so a small gap is still possible.',
@@ -2130,7 +2134,6 @@ export default {
   'Courbe de poids et mensurations': 'Weight chart and measurements',
   'Progrès › Corps': 'Progress › Body',
   'Records et charges': 'Records and loads',
-  'Progrès › Muscles': 'Progress › Muscles',
   'Fiche d\'un exercice': 'An exercise\'s page',
   'Amis, clubs et défis': 'Friends, clubs and challenges',
   // charge d'après un voisin (v0.10.247)

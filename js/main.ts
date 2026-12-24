@@ -759,6 +759,7 @@ export const ACTIONS = {
   'measure-del': () => { const k = UI.mDay || dk(), gone = S.measures.find((m) => m.date === k); S.measures = S.measures.filter((m) => m.date !== k); save(); closeSheet(); render(); toast(tr('Mesure supprimée'), () => { if (gone && !S.measures.some((m) => m.date === k)) S.measures = [...S.measures, gone].sort((a, b) => a.date.localeCompare(b.date)); save(); render(); }); },
   'measure-key': (el) => { UI.mKey = el.dataset.k; render(); },
   ptab: (el) => { UI.pTab = el.dataset.t; buzz(6); render(true); },
+  'my-ex': (el) => { UI.myEx = el.dataset.k; buzz(6); render(); },
   // bilan : semaine ou mois (v0.9.58) ; v0.9.78 : changé sur place, sans redessiner la page
   recap: (el) => { if (UI.recap === el.dataset.k || (!UI.recap && el.dataset.k === 'week')) return; UI.recap = el.dataset.k; buzz(6); if (!switchRecap(el, el.dataset.k)) render(); },
   'snacks-open': () => openSnacks(),

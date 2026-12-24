@@ -27,17 +27,17 @@ import { bar, buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
 /* Forme · progress.ts : Progrès et photos.
    Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
 
-/* ---------- Progrès : trois onglets pour ne pas tout empiler ----------
-   Activité (calendrier, semaine, mois, historique) · Muscles (récupération, séries par muscle, charges, records)
-   · Corps (poids, mensurations, photos). Badges, amis et défis sont dans Profil ; le niveau de force en haut de Muscles. */
-export const PTABS = [['activity', 'Activité'], ['strength', 'Muscles'], ['body', 'Corps']];
+/* ---------- Progrès : quatre onglets pour ne pas tout empiler (v0.10.261 : « Muscles » coupé en deux) ----------
+   Activité (calendrier, semaine, mois, historique) · Force (niveau, courbe d'un exercice, records) · Muscles (récupération,
+   séries par muscle) · Corps (poids, mensurations, photos). Badges : Profil ; amis et défis : onglet Amis. */
+export const PTABS = [['activity', 'Activité'], ['strength', 'Force'], ['muscles', 'Muscles'], ['body', 'Corps']];
 VIEWS.progress = () => {
   const tab = PTABS.some(([k]) => k === UI.pTab) ? UI.pTab : 'activity';
   const seg = `<div class="ptabs" role="tablist" style="--i:${PTABS.findIndex(([k]) => k === tab)}">${PTABS.map(([k, l]) => `<button role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" data-action="ptab" data-t="${k}">${tr(l)}</button>`).join('')}</div>`;
-  return seg + `<div class="ptab-body">${tab === 'strength' ? strengthTab() : tab === 'body' ? bodyTab() : activityTab()}</div>`;
+  return seg + `<div class="ptab-body">${tab === 'strength' ? strengthTab() : tab === 'muscles' ? musclesTab() : tab === 'body' ? bodyTab() : activityTab()}</div>`;
 };
 
-/** v0.9.55 : le niveau de force vit en haut de Muscles (js/level.ts) ; Activité garde la régularité. */
+/** v0.9.55 : le niveau de force vit en haut de Force (js/level.ts) ; Activité garde la régularité. */
 export function activityTab() {
   const ws = weekStreak();
   // nouvel utilisateur : un mot d'accueil plutôt qu'un mur de zéros (les badges montrent déjà ce qui l'attend)
@@ -55,7 +55,7 @@ export function activityTab() {
   </div>
   ${recapCard()}
   ${cardioCard()}
-  <button class="card mob-card row nowrap" data-action="mob-list"><span class="cd-ic">${ic('waves')}</span><span class="grow"><b>${tr('Mobilité et étirements')}</b><small>${mobWeekTxt()}</small></span>${ic('chevR', 'chev')}</button>
+  ${Object.keys(S.mob || {}).length ? `<button class="card mob-card row nowrap" data-action="mob-list"><span class="cd-ic">${ic('waves')}</span><span class="grow"><b>${tr('Mobilité et étirements')}</b><small>${mobWeekTxt()}</small></span>${ic('chevR', 'chev')}</button>` : ''}
   ${skillCard()}
   ${historyCard()}`;
 }
@@ -89,32 +89,41 @@ export function strengthTab() {
   const prog = progressList();
   const names = [...new Set<any>(S.sessions.flatMap((s) => s.results.filter((r) => r.w > 0 && r.outcome !== 'skip').map((r) => r.name)))];   // v0.10.114 : pas les tractions assistées (charge négative : pas de force estimée)
   if (!names.includes(UI.statEx)) UI.statEx = names[0] || '';
-  const recs = [...new Set<any>(S.sessions.flatMap((s) => s.results.map((r) => r.name)))].map((n) => ({ name: n, w: bestWeight(n) })).filter((r) => r.w).sort((a, b) => b.w - a.w);
   const stuck = [...new Set<any>(S.templates.filter((t) => t.rotation).flatMap((t) => t.exercises.map((x) => x.name)))].filter((n) => !comeback() && stagnation(n));
   // v0.10.240 : les courbes de charge juste après le niveau (c'est ce qu'on vient chercher ici)
+  // v0.10.261 : la courbe, ce qui stagne, puis une seule liste d'exercices (avant : « Depuis le début » et « Records », la même liste deux fois)
   return `${levelCard()}
-  <div class="card">
+  ${names.length ? `<div class="card">
     <h2 style="margin-bottom:6px">${tr('Charges')}</h2>
-    ${names.length ? `<select id="stat-ex" aria-label="${tr('Exercice')}">${names.map((n) => `<option value="${esc(n)}" ${n === UI.statEx ? 'selected' : ''}>${esc(tr(n))}</option>`).join('')}</select>
+    <select id="stat-ex" aria-label="${tr('Exercice')}">${names.map((n) => `<option value="${esc(n)}" ${n === UI.statEx ? 'selected' : ''}>${esc(tr(n))}</option>`).join('')}</select>
       ${strengthTiles(UI.statEx)}
       <canvas class="chart" id="ch-ex" style="margin-top:12px"></canvas>
       <div class="legend"><span><i style="background:var(--brand)"></i>${tr('force max estimée')}</span><span><i class="dash"></i>${tr('charge utilisée')}</span></div>
-      <button class="tinted block with-ic" data-action="ex-sheet" data-name="${esc(UI.statEx)}" style="margin-top:12px">${ic('trophy')}${tr('Records par reps et historique')}</button>` : ''}
-    <button class="plain block with-ic" data-action="mx-open">${ic('scale')}${tr('Calculer mon max')}</button>
-    <button class="plain block with-ic" data-action="ex-browse">${ic('dumbbell')}${tr('Tous les exercices')}</button>
-    ${prog.length ? `<div class="section-label" style="margin:18px 0 2px">${tr('Depuis le début')}</div>${(UI.allProg ? prog : prog.slice(0, 5)).map((p) => `<div class="list-item"><span class="grow">${esc(tr(p.name))}</span><span class="small muted">${kg(p.from)} → <b style="color:var(--text)">${kg(p.to)} ${U()}</b>${p.to > p.from && !catalogOf(p.name)?.bw ? ` <span class="pill green">+${Math.round(((p.to - p.from) / p.from) * 100)}${tr(' %')}</span>` : ''}</span></div>`).join('')}
-      ${prog.length > 5 ? `<button class="plain block" data-action="more" data-k="allProg">${UI.allProg ? tr('Voir moins') : tr('Voir les {n} exercices', { n: prog.length })}</button>` : ''}`
-      : `<p class="empty">${tr('Tes progrès apparaîtront après ta première séance.')}</p>`}
-  </div>
-  ${liftGoalsCard()}${recoveryCard()}
-  ${muscleVolumeCard()}
-  ${recs.length ? `<div class="card"><h2 class="with-ic" style="margin-bottom:6px">${ic('trophy', 'gold')}${tr('Records')}</h2>
-    ${(UI.allRecs ? recs : recs.slice(0, 5)).map((r) => `<button class="list-item as-row" data-action="ex-sheet" data-name="${esc(r.name)}">${muscleBadge(groupOf(r.name), 28)}<span class="grow">${esc(tr(r.name))}</span><b>${kg(r.w)} ${U()}</b>${ic('chevR', 'chev')}</button>`).join('')}
-    ${recs.length > 5 ? `<button class="plain block" data-action="more" data-k="allRecs">${UI.allRecs ? tr('Voir moins') : tr('Voir les {n} records', { n: recs.length })}</button>` : ''}</div>` : ''}
+      <button class="tinted block with-ic" data-action="ex-sheet" data-name="${esc(UI.statEx)}" style="margin-top:12px">${ic('trophy')}${tr('Records par reps et historique')}</button>
+  </div>` : S.sessions.length ? '' : `<div class="card"><p class="empty">${tr('Tes progrès apparaîtront après ta première séance.')}</p></div>`}
   ${stuck.length ? `<div class="card"><h2 style="margin-bottom:6px">${tr('À surveiller')}</h2>
-    ${stuck.map((n) => `<div class="list-item"><span class="grow">${esc(tr(n))}<br><span class="small muted">${tr('pas de progrès depuis 4 séances')}</span></span><span class="pill orange">${tr('stagne')}</span></div>`).join('')}
-    <p class="small muted" style="margin-top:10px">${tr('À ta prochaine séance, l\'app te proposera d\'alléger ou de changer d\'exercice. Vérifie aussi ton sommeil et tes calories.')}</p></div>` : ''}`;
+    ${stuck.map((n) => `<button class="list-item as-row" data-action="ex-sheet" data-name="${esc(n)}"><span class="grow">${esc(tr(n))}<br><span class="small muted">${tr('4 séances sans progrès')}</span></span><span class="pill orange">${tr('stagne')}</span>${ic('chevR', 'chev')}</button>`).join('')}
+    <p class="small muted" style="margin-top:10px">${tr('À ta prochaine séance, l\'app te proposera d\'alléger ou de changer d\'exercice. Vérifie aussi ton sommeil et tes calories.')}</p></div>` : ''}
+  ${liftGoalsCard()}
+  ${myExCard(prog)}
+  <div class="two-doors"><button class="tinted with-ic" data-action="mx-open">${ic('scale')}${tr('Calculer mon max')}</button><button class="tinted with-ic" data-action="ex-browse">${ic('dumbbell')}${tr('Tous les exercices')}</button></div>`;
 }
+/** v0.10.261 · « Mes exercices » : une liste, deux lectures (ce que j'ai gagné, mes records). Au poids du corps : le plus de répétitions ou de secondes. */
+export function myExCard(prog = progressList()) {
+  const recs = [...new Set<any>(S.sessions.flatMap((s) => s.results.filter((r) => r.outcome !== 'skip').map((r) => r.name)))].map((n) => { const w = bestWeight(n); return { name: n, w, reps: w > 0 ? 0 : bestReps(n) }; })
+    .filter((r) => r.w > 0 || r.reps > 0).sort((a, b) => (b.w || 0) - (a.w || 0) || b.reps - a.reps);
+  if (!recs.length) return '';
+  const best = !prog.length || UI.myEx === 'best', list = best ? recs : prog, shown = UI.allEx ? list : list.slice(0, 5);
+  const row = (n, end) => `<button class="list-item as-row" data-action="ex-sheet" data-name="${esc(n)}">${muscleBadge(groupOf(n), 28)}<span class="grow">${esc(tr(n))}</span>${end}${ic('chevR', 'chev')}</button>`;
+  return `<div class="card">
+    <div class="row between" style="margin-bottom:6px"><h2>${tr('Mes exercices')}</h2>${prog.length ? `<div class="seg mini portion-mode my-ex" role="group" aria-label="${tr('Mes exercices')}">${[['prog', 'Progrès'], ['best', 'Records']].map(([k, l]) => `<button class="${(k === 'best') === best ? 'on' : ''}" data-action="my-ex" data-k="${k}" aria-pressed="${(k === 'best') === best}">${tr(l)}</button>`).join('')}</div>` : ''}</div>
+    ${best ? shown.map((r) => row(r.name, `<b class="my-ex-v">${r.w > 0 ? `${kg(r.w)} ${U()}` : timed(r.name) ? `${r.reps} s` : tr(pl(r.reps) ? '{n} répétitions' : '{n} répétition', { n: r.reps })}</b>`)).join('')
+      : shown.map((p) => row(p.name, `<span class="my-ex-v"><b>${kg(p.from)} → ${kg(p.to)} ${U()}</b>${p.to > p.from && !catalogOf(p.name)?.bw ? `<small>+${Math.round(((p.to - p.from) / p.from) * 100)}${tr(' %')}</small>` : ''}</span>`)).join('')}
+    ${list.length > 5 ? `<button class="plain block" data-action="more" data-k="allEx" aria-expanded="${!!UI.allEx}">${UI.allEx ? tr('Voir moins') : tr('Voir les {n} exercices', { n: list.length })}</button>` : ''}</div>`;
+}
+/** v0.10.261 · Muscles : ce qui est reposé, puis le nombre de séries par muscle. */
+export const musclesTab = () => `${recoveryCard()}
+  ${muscleVolumeCard()}`;
 
 export function bodyTab() {
   // résumé du poids (venu de l'accueil) : où j'en suis, l'objectif, et si je suis dans les temps
@@ -434,7 +443,7 @@ export function weightChart(id) {
 /* ---------- Fiche d'un exercice (v0.9.40) ----------
    Tout sur un mouvement, au même endroit : mes réglages de machine, force estimée, records par nombre de reps
    (meilleure charge tenue pour au moins 1, 3, 5, 8, 10, 12, 15 reps), courbe et dernières séances.
-   Ouverte depuis la séance (« Fiche »), Progrès › Muscles et l'éditeur de séance. */
+   Ouverte depuis la séance (« Fiche »), Progrès › Force et l'éditeur de séance. */
 export const REP_MARKS = [1, 3, 5, 8, 10, 12, 15];
 /** Les séries d'un résultat : notées une à une (mode avancé), sinon toutes au même nombre de reps. */
 export function setsOfResult(r) {

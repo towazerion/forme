@@ -36,8 +36,8 @@ export interface UiState {
   gearI?: number | null;
   care?: { z: string | null; len: number };   // v0.9.44 : feuille « Ménager une zone »   // v0.9.43 : exercice dont la feuille Disques est ouverte (null : depuis les réglages)   // v0.9.42 : muscle dont l'objectif est ouvert
   exSheet?: string | null;   // v0.9.40 : fiche d'exercice ouverte   // v0.9.39 : exercice dont on note les réglages de machine   // v0.9.36 : série notée en cours de correction { i, k, reps, w, rir }
-  allProg?: any;
-  allRecs?: any;
+  allEx?: any;
+  myEx?: any;
   amisTab?: any;
   club?: string | null;
   clubColor?: number | null;

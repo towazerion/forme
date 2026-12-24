@@ -251,7 +251,7 @@ export function levelChip() {
   return L.t >= 0 ? `<button class="rank-chip" data-action="rank-open" aria-label="${tr('Mon niveau de force')} : ${levelName(L.t)}">${emblem(L.t, 30)}<b>${levelName(L.t)}</b></button>`
     : `<button class="rank-chip lv-none" data-action="rank-open" aria-label="${tr('Mon niveau de force')}">${emblem(0, 30, 'off')}<b>${tr('Niveau')}</b></button>`;
 }
-/** Carte de l'onglet Progrès › Muscles. */
+/** Carte de l'onglet Progrès › Force. */
 export function levelCard() {
   const L = levelState(), cur = L.t;
   // le prochain pas utile : la famille la plus en retard (celle qui retient le niveau global)

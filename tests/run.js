@@ -907,7 +907,7 @@ test('v0.9.32 / v0.9.55 : Programme replié, niveau de force en haut de Muscles 
   T.UI.progOpen = true; const open = T.VIEWS.settings(); T.UI.progOpen = false;
   expect(open.includes('data-action="edit-tpl"') && open.includes('t-add'), true, 'séances et « + Nouvelle séance » une fois déplié');
   expect(T.levelCard().includes('rank-open'), true, 'carte du niveau dans Progrès');
-  expect(T.strengthTab().startsWith(T.levelCard()), true, 'le niveau est en haut de Muscles');
+  expect(T.strengthTab().startsWith(T.levelCard()), true, 'le niveau est en haut de Force');
   expect(T.activityTab().includes('p-rank-card'), false, 'plus de rang dans Activité');
 });
 
@@ -5664,7 +5664,7 @@ test('grossesse (v0.10.199) : rowing inversé et relevés de genoux reconnus, pa
 
 test('très grand texte (v0.10.200) : tâches du jour, onglets Progrès, chiffres, compteurs du profil et défis en colonnes qui rétrécissent', () => {
   const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8');
-  for (const r of [/\.tks \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); \}/, /\.ptabs \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); \}/, /\.stats \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/, /\.me-stats \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); \}/, /\.ch-tpl \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/, /\.tk b \{ font-size: min\(0\.8438rem, 5vw\)/]) if (!r.test(css)) throw new Error(String(r));
+  for (const r of [/\.tks \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); \}/, /\.ptabs \{[^}]*grid-auto-flow: column; grid-auto-columns: minmax\(0, 1fr\)/, /\.stats \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/, /\.me-stats \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); \}/, /\.ch-tpl \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/, /\.tk b \{ font-size: min\(0\.8438rem, 5vw\)/]) if (!r.test(css)) throw new Error(String(r));
 });
 
 // ---------- v0.10.201 : nouvelle présentation ----------
@@ -7541,6 +7541,20 @@ test('anglais : loupe et repas (v0.10.259)', async () => {
   await T.loadContent(); try { T.setLang('en'); const app = (q) => (T.findAll(q)[0]?.hits || []).map((h) => h.d?.k || h.d?.tab || h.a);
     for (const [q, k] of [['password', 'data'], ['log in', 'data'], ['pounds', 'general'], ['pregnant', 'cycle'], ['lose weight', 'settings']]) expect(app(q).includes(k), true, `${q} : ${app(q)}`);
     const p = (q) => T.pickOf(T.parseMeal(q, true)[0] || { hits: [] })?.name; expect([p('a veggie pizza'), p('vegetable lasagna'), p('a glass of rice milk')], ['Pizza aux légumes', 'Lasagnes aux légumes', 'Boisson au riz']); } finally { T.setLang('fr'); }
+});
+
+test('Progrès (v0.10.261) : quatre parties, une seule liste d\'exercices, rien de perdu', () => {
+  expect(T.PTABS.map(([k]) => k), ['activity', 'strength', 'muscles', 'body']);
+  T.S.sessions = [mkS(T.addDays(today, -9), [{ name: 'Presse à cuisses', w: 60, reps: 10, sets: 3, outcome: 'done' }, { name: 'Pompes', w: null, reps: 14, sets: 3, outcome: 'done' }]), mkS(T.addDays(today, -2), [{ name: 'Presse à cuisses', w: 80, reps: 10, sets: 3, outcome: 'done' }])];
+  T.S.templates = [{ id: 'a', name: 'A', rotation: true, exercises: [{ name: 'Presse à cuisses', w: 82.5, sets: 3, reps: '10' }] }];
+  T.UI.myEx = 'prog'; let h = T.strengthTab();
+  expect([h.includes('60 → 80'), h.includes('Pompes'), h.includes('mx-open') && h.includes('ex-browse')], [true, false, true], 'ce que j\'ai gagné');
+  T.UI.myEx = 'best'; h = T.strengthTab();
+  expect([/80 kg/.test(h.replace(/\u00a0/g, ' ')), h.includes('Pompes') && h.includes('14 répétitions')], [true, true], 'records, poids du corps compris');
+  T.UI.myEx = null;
+  expect([T.musclesTab().includes('Récupération'), T.strengthTab().includes('Récupération')], [true, false], 'la récupération est dans Muscles');
+  expect([T.activityTab().includes('mob-list'), T.activityTab().includes('sk-list')], [false, false], 'rien de vide dans Activité');
+  T.S.mob = { [today]: [{ id: 'm', r: 'x', min: 5 }] }; expect(T.activityTab().includes('mob-list'), true, 'la mobilité faite y est'); T.S.mob = {};
 });
 
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
