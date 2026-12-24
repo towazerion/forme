@@ -4204,6 +4204,9 @@ body:not(.fx-on) .streak-hero.on .flame-b { animation: none; }
 .csv-b, button[data-action="imp-pick"].plain { text-align: left; justify-content: flex-start; }
 /* v0.10.264 · bouton long, petit écran : le texte reste centré */
 @media (max-width: 22.5em) { .prog-card button[data-action="days-open"] { font-size: 0.8438rem; gap: 6px; } }
+/* v0.10.273 · « Plus tard » et « Sur mesure » : 18 et 23 px de haut, difficiles à viser */
+.soft-offer .so-btns > .plain { min-height: 42px; padding: 0 10px; }
+.am-lbl > .plain.mini { min-height: 42px; margin: -10px 0; }
 /* v0.10.272 · texte très agrandi (environ 200 %) : une ligne d'Amis passe sur deux rangs, le bouton dessous, au lieu d'écraser la phrase */
 @media (max-width: 18em) {
   .gest-row, .mv-line, .meet-line, .nt-row { flex-wrap: wrap; }
