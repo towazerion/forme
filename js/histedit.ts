@@ -211,10 +211,16 @@ export function repeatSession(id: string) {
   if (busySess() || !res.length || S.active) return;
   startSession(null, { tpl: { id: s.tplId || uid(), name: s.name, exercises: res.map((r) => ({ ...newExercise(r.name), sets: r.of || r.sets || 3 })) } });
 }
-/** Recherche dans l'historique : nom de la séance, exercice ou note (en français ou dans la langue affichée). */
+/** v0.10.274 · « décembre 2025 », « 2 mars », « 2025 » : des mots qui sont tous un jour, un mois ou une année (au moins un mois ou une année). */
+export function dateMatch(d: string, f: string) {
+  const w = f.split(/[\s,.]+/).filter(Boolean); if (!w.length || w.length > 3) return false;
+  const month = (l) => fold(fmtDate(d, { month: l })).replace('.', ''), L = [month('long'), month('short')]; let big = false;
+  return w.every((x) => { if (/^\d{1,2}$/.test(x)) return +x === +d.slice(8); const ok = /^\d{4}$/.test(x) ? x === d.slice(0, 4) : x.length >= 3 && L.some((m) => m.startsWith(x)); if (ok) big = true; return ok; }) && big;
+}
+/** Recherche dans l'historique : nom de la séance, exercice, note ou date (en français ou dans la langue affichée). */
 export function histMatch(s, q: string) {
   const f = fold(q).trim(); if (!f) return true;
-  return [s.name, tr(s.name), s.note || '', ...(s.results || []).flatMap((r) => [r.name, tr(r.name)])].some((x) => fold(x).includes(f));
+  return [s.name, tr(s.name), s.note || '', ...(s.results || []).flatMap((r) => [r.name, tr(r.name)])].some((x) => fold(x).includes(f)) || dateMatch(s.date, f);
 }
 
 export const ACTIONS_HIST: Record<string, (el: any) => any> = {

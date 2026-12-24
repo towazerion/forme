@@ -251,7 +251,7 @@ export function monthCard(seg = '') {
       <div class="stat ${a.rec ? 'good' : ''}"><b>${a.rec}</b><span>${tr(pl(a.rec) ? 'records' : 'record')}</span></div>
     </div>
     ${total ? `<p class="small muted center" style="margin-top:12px">${tr(total > 1 ? 'Depuis le début : {n} séances · {v} soulevés' : 'Depuis le début : {n} séance · {v} soulevés', { n: total, v: fmtTons(allVol) })}</p>` : ''}
-    ${a.n ? `<button class="plain block with-ic" data-action="month-card" style="margin-top:6px">${ic('share')}${tr('Partager le bilan du mois')}</button>` : ''}
+    ${a.n || (+today.slice(8) <= 7 && periodStats(prevStart, addDays(ms, -1)).n) ? `<button class="plain block with-ic" data-action="month-card" style="margin-top:6px">${ic('share')}${tr('Partager le bilan du mois')}</button>` : ''}
     ${yearToShare(today) ? `<button class="plain block with-ic" data-action="year-card" data-y="${yearToShare(today)}">${ic('trophy')}${tr('Partager le bilan de {y}', { y: String(yearToShare(today)) })}</button>` : ''}
   </div>`;
 }

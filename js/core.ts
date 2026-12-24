@@ -25,7 +25,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.273';
+export const APP_VERSION = '0.10.274';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -705,9 +705,10 @@ export function setKcal(v) {
   }
   S.settings.kcal = nv;
 }
-export const kcalBaseAt = (d) => +((S.settings.kcalLog || []).find((e) => e.until >= d)?.kcal ?? S.settings.kcal) || 2000;
+// v0.10.274 · le journal ne parle que du passé : aujourd'hui et la suite suivent l'objectif actuel, même si une ligne est datée du futur (horloge en avance, vol vers l'ouest)
+export const kcalBaseAt = (d) => +((d < dk() && (S.settings.kcalLog || []).find((e) => e.until >= d)?.kcal) || S.settings.kcal) || 2000;
 /** Objectif de la semaine qui commence le jour ws. */
-export const perWeekAt = (ws) => Math.min(7, Math.max(1, +((S.settings.perWeekLog || []).find((e) => e.until >= ws)?.n ?? S.settings.perWeek) || 3));
+export const perWeekAt = (ws) => Math.min(7, Math.max(1, +((ws < weekStart(dk()) && (S.settings.perWeekLog || []).find((e) => e.until >= ws)?.n) || S.settings.perWeek) || 3));
 
 export function defaults() {
   return {
@@ -918,6 +919,7 @@ export function sanitize(d) {
     if (st.plan !== undefined && !Array.isArray(st.plan)) delete st.plan;   // v0.10.128 : null aussi
     // v0.10.166 : prénom, langue, thème, unité… qui ne sont pas du texte → valeur par défaut (un prénom abîmé bloquait tous les onglets)
     for (const k of ['name', 'lang', 'theme', 'unit', 'goal', 'kcalSince', 'seasonStart']) if (st[k] != null && typeof st[k] !== 'string') delete st[k];
+    if (st.badgesWon !== undefined) { if (!Array.isArray(st.badgesWon)) delete st.badgesWon; else if (!st.badgesWon.every((b) => typeof b === 'string')) st.badgesWon = st.badgesWon.filter((b) => typeof b === 'string'); }
     // v0.10.184 : journaux des objectifs et pauses du rang : une liste d'objets, sinon l'accueil plantait (« .find is not a function »)
     for (const k of ['kcalLog', 'perWeekLog', 'rankPauses']) if (st[k] !== undefined && !Array.isArray(st[k])) delete st[k]; else if (st[k]) st[k] = st[k].filter(obj);
     out.settings = st;
@@ -952,6 +954,11 @@ export function sanitize(d) {
   if (out.recipes) out.recipes = out.recipes.map((r) => ({ id: typeof r.id === 'string' && r.id ? r.id : uid(), name: typeof r.name === 'string' ? r.name : '', n: Math.max(1, num(r.n)), ing: (Array.isArray(r.ing) ? r.ing : []).filter((x) => Array.isArray(x) && typeof x[0] === 'string').map((x) => [x[0], ...[1, 2, 3, 4, 5].map((i) => num(x[i]))]), steps: (Array.isArray(r.steps) ? r.steps : []).filter((x) => typeof x === 'string') }));
   if (out.shop) out.shop = out.shop.filter((x) => typeof x.n === 'string').map((x) => ((x.g === undefined || Number.isFinite(x.g)) && typeof x.id === 'string' ? x : { ...x, g: num(x.g), id: typeof x.id === 'string' ? x.id : uid() }));
   if (obj(out.mob)) out.mob = dayList(out.mob, (a) => (typeof a.min === 'number' && Number.isFinite(a.min) && typeof a.r === 'string' ? a : { ...a, min: num(a.min), r: typeof a.r === 'string' ? a.r : '' }));
+  // v0.10.274 · zones ménagées et maladie (viennent aussi d'un fichier) : des dates lisibles, sinon oubliées
+  if (out.care != null) {
+    const c = out.care, ok = obj(c), sick = ok && obj(c.sick) && day(c.sick.s) ? c.sick : null;
+    out.care = ok ? { ...c, zones: (Array.isArray(c.zones) ? c.zones : []).filter((z) => obj(z) && typeof z.z === 'string' && day(z.s) && (z.e == null || day(z.e))), sick, after: Math.max(0, num(c.after)) } : { zones: [], sick: null, after: 0 };
+  }
   // v0.10.128 · cycle : symptômes d'un jour toujours une liste
   if (obj(d.cycle) && obj(d.cycle.log) && Object.values(d.cycle.log).some((L: any) => !obj(L) || (L.sym !== undefined && !Array.isArray(L.sym)))) {
     const log = {}; for (const [k, L] of Object.entries<any>(d.cycle.log)) if (obj(L)) log[k] = L.sym === undefined || Array.isArray(L.sym) ? L : (({ sym, ...x }) => x)(L);
@@ -992,23 +999,27 @@ export function dropOldCopies(now = Date.now()) {
   } catch (e) { /* rien */ }
 }
 
+/** Retirer la copie d'avant (plus de place, ou import refusé). */
+export const dropBefore = () => { try { for (const k of ['', '.at', '.why']) localStorage.removeItem(KEY + '.avant' + k); } catch (e) { /* rien */ } };
+/** Copie faite par un import, sur les données de quel compte (jamais proposée à un autre ; une copie « import-compte » d'avant la v0.10.274 ne dit pas ce que le fichier avait apporté : elle reste sans bouton). */
+export const importWhy = () => (S.owner ? `import-compte:${S.owner}` : 'import');
 /** v0.10.82 · copie de l'état actuel avant un remplacement (fichier importé, retour en arrière) ; gardée 14 jours (dropOldCopies). */
-export function keepBefore(why = 'import') {   // v0.10.105 : la raison de la copie ; seul un import se propose à l'annulation
+export function keepBefore(why = importWhy(), imp: string[] | null = null) {   // v0.10.105 : la raison de la copie ; seul un import se propose à l'annulation. imp : ce que le fichier apporte (sync.ts, undoImport)
   // v0.10.136 : stockage plein → aucune copie, et surtout pas l'ANCIENNE copie laissée en place (« Annuler l'import » remettait
   // alors des données plus vieilles que celles d'avant l'import). Rend false pour que l'appelant puisse le dire.
   const ks = [KEY + '.avant', KEY + '.avant.at', KEY + '.avant.why'];
   try {
     for (const k of ks) localStorage.removeItem(k);
-    localStorage.setItem(KEY + '.avant', JSON.stringify(S)); localStorage.setItem(KEY + '.avant.at', String(Date.now())); localStorage.setItem(KEY + '.avant.why', why);
+    localStorage.setItem(KEY + '.avant', JSON.stringify(imp ? { ...S, imp } : S)); localStorage.setItem(KEY + '.avant.at', String(Date.now())); localStorage.setItem(KEY + '.avant.why', why);
     return true;
   } catch (e) { try { for (const k of ks) localStorage.removeItem(k); } catch (e2) { /* rien */ } return false; }
 }
 /** Date de la copie d'avant, ou 0 s'il n'y en a pas (lecture légère : le contenu n'est pas relu). */
 export function beforeAt() {
-  // v0.10.105 : seulement une copie faite par un import, et sur des données jamais liées à un compte (owner). Les copies de
+  // v0.10.105 : seulement une copie faite par un import, sur les données de ce compte (ou d'aucun compte). Les copies de
   // synchro (connexion, retour d'une sauvegarde) ne sont pas des imports : les remettre après une déconnexion, puis se
   // reconnecter, ferait croire à la fusion que les séances récentes ont été effacées, et les effacerait du compte.
-  try { return localStorage.getItem(KEY + '.avant') && localStorage.getItem(KEY + '.avant.why') === 'import' && !S.owner ? +localStorage.getItem(KEY + '.avant.at') || Date.now() : 0; } catch (e) { return 0; }
+  try { return localStorage.getItem(KEY + '.avant') && localStorage.getItem(KEY + '.avant.why') === importWhy() ? +localStorage.getItem(KEY + '.avant.at') || Date.now() : 0; } catch (e) { return 0; }
 }
 
 export let S: State = load();
@@ -1101,7 +1112,7 @@ export function nextTemplate() {
   if (!rot.length) return null;
   // v0.9.90 : après une reconstruction du programme (nouveaux identifiants), on suit la rotation par le nom de la dernière séance
   const same = (t, x) => t.id === x.tplId || (!!x.name && norm(t.name) === norm(x.name));
-  const last = [...S.sessions].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)).reverse().find((x) => rot.some((t) => same(t, x)));
+  const lim = addDays(dk(), 1), last = S.sessions.filter((x) => x.date <= lim || String(x.id)[0] === '~').sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)).reverse().find((x) => rot.some((t) => same(t, x)));
   if (!last) return rot[0];
   const i = rot.findIndex((t) => t.id === last.tplId), j = i >= 0 ? i : rot.findIndex((t) => same(t, last));
   return rot[(j + 1) % rot.length];

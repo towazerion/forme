@@ -620,7 +620,6 @@ export default {
   'Le lien contient le nom de la séance et ses exercices (séries, reps, repos), jamais tes charges ni ton historique.': 'The link contains the workout name and its exercises (sets, reps, rest), never your loads or your history.',
   'Revenir aux données d\'avant l\'import': 'Go back to the data from before the import',
   'Copie du {d}, gardée 14 jours.': 'Copy from {d}, kept for 14 days.',
-  'Remettre les données d\'avant l\'import ? Les séances faites depuis restent. Le reste d\'aujourd\'hui est gardé à part : tu pourras revenir en arrière. Les photos ne changent pas.': 'Restore the data from before the import? Workouts done since then stay. The rest of today\'s data is kept aside, so you can switch back. Photos don\'t change.',
   'Données d\'avant remises': 'Previous data restored',
   'Ça n\'a pas marché. Réessaie ; si ça continue, exporte une sauvegarde dans Profil.': 'That didn\'t work. Try again; if it keeps happening, export a backup from Profile.',
   'Cet écran n\'a pas pu s\'afficher': 'This screen couldn\'t be displayed',
@@ -714,7 +713,6 @@ export default {
   'Mon niveau de force a baissé': 'My strength level went down',
   'Il se calcule sur tes 3 derniers mois, il peut donc baisser après une coupure. Blessure, maladie ou vacances : mets ta série en pause depuis « Pas au top aujourd\'hui ? ».': 'It is calculated over your last 3 months, so it can drop after a break. Injury, illness or vacation: pause your streak from "Not feeling great today?".',
   'Installer Forme sur mon téléphone': 'Install Forme on my phone',
-  'Dans le menu du navigateur : « Ajouter à l\'écran d\'accueil » (Safari : bouton Partager). Forme s\'ouvre alors comme une app, même hors ligne.': 'In the browser menu: "Add to Home Screen" (Safari: Share button). Forme then opens like an app, even offline.',
   'Nous écrire': 'Contact us',
   'Signaler un problème': 'Report a problem',
   'Conditions d\'utilisation': 'Terms of use',
@@ -1734,6 +1732,24 @@ export default {
   'Ton coach de salle, gratuit': 'Your gym coach, free',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  // données (0.10.274, fin)
+  'Rien n\'a encore pu partir vers ton compte : garde une copie en fichier': 'Nothing has reached your account yet: keep a copy as a file',
+  'Tes données sont toujours sur ce téléphone. Reconnecte-toi avec la même adresse : la sauvegarde reprend.': 'Your data is still on this phone. Sign back in with the same address and backup resumes.',
+  'Remettre les données d\'avant l\'import ? Ce que tu as noté depuis reste. Tu pourras revenir en arrière. Les photos ne changent pas.': 'Go back to the data from before the import? What you\'ve logged since stays. You can switch back again. Photos don\'t change.',
+  // recherche par mois (0.10.274)
+  'Séance, exercice, mois': 'Workout, exercise, month',
+  // données et reconnexion (0.10.274)
+  'Tu as été déconnecté de ton compte. Tes données restent sur ce téléphone.': 'You were signed out of your account. Your data is still on this phone.',
+  'Tu as été déconnecté': 'You were signed out',
+  'Reconnecte-toi pour retrouver tes amis': 'Sign back in to find your friends',
+  'Retrouve tes amis': 'Find your friends again',
+  'Tu n\'es plus connecté sur ce téléphone. Ton compte, tes amis et tes défis t\'attendent.': 'You\'re signed out on this phone. Your account, friends and challenges are waiting for you.',
+  'Me reconnecter': 'Sign back in',
+  'Me reconnecter à mon compte': 'Sign back in to my account',
+  'Ta sauvegarde est arrêtée': 'Your backup has stopped',
+  'Tu n\'es plus connecté à ton compte : ce que tu notes reste sur ce téléphone': 'You\'re signed out of your account: what you log stays on this phone',
+  'Pas assez de place sur ce téléphone pour ce fichier': 'Not enough space on this phone for this file',
+  'Dans le menu du navigateur : « Ajouter à l\'écran d\'accueil » (Safari : bouton Partager). Forme s\'ouvre alors comme une app, même hors ligne. Sur iPhone, l\'app installée repart de zéro : crée ton compte ou exporte un fichier avant, pour y retrouver tes données.': 'In your browser menu: "Add to Home Screen" (Safari: Share button). Forme then opens like an app, even offline. On iPhone, the installed app starts from scratch: create your account or export a file first, so you can get your data back in it.',
   // v0.10.271
   'Prochain niveau : {x}': 'Next level: {x}',
   // v0.10.271 relecture d'Amis
@@ -4184,7 +4200,6 @@ export default {
   'Note enregistrée': 'Note saved',
   'Note effacée': 'Note deleted',
   'Rechercher dans l\'historique': 'Search your history',
-  'Séance, exercice ou note': 'Workout, exercise or note',
   'Aucune séance trouvée.': 'No workout found.',
   'Refaire cette séance': 'Do this workout again',
   'Modifier': 'Edit',

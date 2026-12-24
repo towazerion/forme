@@ -6,7 +6,6 @@
    Échauffements et lignes de cardio (distance ou durée sans répétitions) sont ignorés ; v0.10.133 : planche/gainage en durée gardés (secondes). */
 import { redoRecords } from './histedit.ts';
 import { catalogOf, norm, $, CATALOG, S, U, dk, fold, fromKg, keepBefore, save } from './core.ts';
-import { cloudUser } from './cloud.ts';
 import { DICT_EN, LOC, enLoaded, nf, pl, tr } from './i18n.ts';
 import { levelKeep } from './level.ts';
 import { render } from './render.ts';
@@ -341,7 +340,7 @@ export const ACTIONS_IMPORT = {
   'imp-go': () => {
     if (!PENDING) return;
     const R = toSessions(PENDING, UNIT);
-    const kept = cloudUser() || S.owner || keepBefore();   // v0.10.105 : l'import Strong/Hevy s'annule aussi (Réglages › Données), comme un fichier
+    const kept = keepBefore(undefined, R.sessions.map((s) => `sessions ${s.id}`));   // v0.10.105 : l'import Strong/Hevy s'annule aussi (Réglages › Données), comme un fichier
     const n = addSessions(R.sessions), fixed = n ? 0 : renameOld(); if (fixed) save();
     // v0.10.188 : niveau recalé sans fête (sinon la séance suivante fêtait « Or → Or »)
     levelKeep();

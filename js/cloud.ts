@@ -207,7 +207,11 @@ export function cloudSaveSession(d, prev = null) {
   if (!d || !d.access_token || !d.refresh_token) throw new CloudError(0, 'bad_code');
   const o = cloudState();
   const user = d.user ? { id: d.user.id, email: d.user.email } : prev?.user || null;
-  o.session = { access: d.access_token, refresh: d.refresh_token, exp: Date.now() + (d.expires_in || 3600) * 1000, user };
+  o.session = { access: d.access_token, refresh: d.refresh_token, exp: Date.now() + (d.expires_in || 3600) * 1000, at: Date.now(), user };
+  if (o.lost) {   // après deux semaines, les vieilles publications ne partent plus d'un coup dans le fil
+    if (user && o.lost.id === user.id && Array.isArray(o.lost.queue) && Date.now() - o.lost.at < 14 * 864e5) o.queue = [...o.lost.queue, ...o.queue].slice(-200);
+    delete o.lost;
+  }
   cloudPut(o);
   return o.session;
 }
@@ -216,23 +220,37 @@ export let cloudRefreshing = null;
 export async function cloudToken() {
   const s = cloudState().session;
   if (!s) throw new CloudError(401, 'not_signed_in');
-  if (Date.now() < s.exp - 60e3) return s.access;
+  if (Date.now() < s.exp - 60e3 && Date.now() >= (s.at ?? s.exp - 36e5) - 60e3) return s.access;   // l'heure a reculé (voyage, horloge corrigée) : le jeton est peut-être déjà périmé pour le serveur
   if (!cloudRefreshing) {
+    // v0.10.274 · une autre fenêtre a renouvelé le jeton pendant la demande : le sien sert ici (son refus à elle ne déconnecte personne). Elle s'est déconnectée : on ne rouvre rien
+    const other = () => { const n = cloudState().session; if (!n) throw new CloudError(401, 'not_signed_in'); return n.refresh !== s.refresh ? n.access : null; };
     cloudRefreshing = cloudFetch('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: s.refresh }, auth: false })
-      .then((d) => cloudSaveSession(d, s).access, (e) => {
-        if (e.status === 400 || e.status === 401 || e.status === 403) { cloudForget(); throw new CloudError(401, 'not_signed_in'); }
+      .then((d) => other() || cloudSaveSession(d, s).access, (e) => {
+        const a = other(); if (a) return a;
+        if (e.status === 400 || e.status === 401 || e.status === 403) { cloudLost(); throw new CloudError(401, 'not_signed_in'); }
         throw e;
       })
       .finally(() => { cloudRefreshing = null; });
   }
   return cloudRefreshing;
 }
+/** v0.10.274 · session refusée par le serveur (la personne n'a rien demandé) : on retient de quel compte il s'agit et ce qui
+    attendait d'être envoyé. Rendu à la reconnexion au MÊME compte seulement (cloudSaveSession), oublié pour tout autre. */
+function cloudLost() {
+  const o = cloudState(), id = o.session?.user?.id, queue = o.queue;
+  cloudForget();
+  if (!id) return;
+  const n = cloudState(); n.lost = { id, at: Date.now(), queue: queue.filter((q) => q.key !== 'summary') }; cloudPut(n);   // le résumé est refait après la relecture du compte : le vieux passerait devant
+  toast(tr('Tu as été déconnecté de ton compte. Tes données restent sur ce téléphone.'));
+}
+/** « Effacer » en étant déconnecté : ce qui attendait d'être publié ne partira pas non plus à la reconnexion. */
+export const dropLost = () => { const o = cloudState(); if (o.lost) { delete o.lost; cloudPut(o); } };
 /** Oublie la session sur ce téléphone, et tout ce qui appartenait à ce compte : file d'envoi, code de récupération
     (un autre compte connecté ensuite ne doit jamais chiffrer avec), état de la sauvegarde. */
 export function cloudForget() {
   const o = cloudState();
   for (const k of ['session', 'profile', 'cache', 'rc', 'rcAck', 'vaultLocked', 'backupAt', 'backupErr', 'backupSize', 'seenAt', 'sharedOnce', 'restoring', 'photoDel',
-    'notifSeen', 'syncAt', 'cmHidden', 'photoTidyAt', 'play', 'loc', 'inv', 'invAsk', 'meetOk', 'noadd', 'feedAt']) delete o[k];   // v0.9.89 : rien de l'ancien compte ne reste pour le suivant
+    'notifSeen', 'syncAt', 'cmHidden', 'photoTidyAt', 'play', 'loc', 'inv', 'invAsk', 'meetOk', 'noadd', 'feedAt', 'lost', 'undone']) delete o[k];   // v0.9.89 : rien de l'ancien compte ne reste pour le suivant
   o.queue = [];
   cloudPut(o);
 }
@@ -328,6 +346,7 @@ export function cloudUnpost(id) {
   const o = cloudState(), key = `ev:${String(id).slice(0, 24)}`, before = o.queue.length;
   const sending = o.queue.some((q) => q.key === key && q.id === cloudSendingId);
   o.queue = o.queue.filter((q) => q.key !== key);
+  if (Array.isArray(o.lost?.queue)) o.lost.queue = o.lost.queue.filter((q) => q.key !== key);   // v0.10.274 : déconnecté entre-temps : elle ne part pas non plus à la reconnexion
   cloudPut(o);
   if (o.queue.length < before && !sending) return true;
   return cloudQueue('delete_event', { p_u: String(id).slice(0, 24) }, `del:${key}`);

@@ -1287,6 +1287,7 @@ html.theme-fade, html.theme-fade body, html.theme-fade .card, html.theme-fade .t
 .hist-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 0; padding: 10px 0; text-align: left; background: none; box-shadow: none;
   border-bottom: 1px solid var(--hair); border-radius: 0; font-weight: 500; }
 .hist-row:last-of-type { border-bottom: 0; }
+.hist-year { margin: 14px 0 2px; font-size: 0.8125rem; font-weight: 700; color: var(--muted); }
 .hist-row b { font-weight: 680; }
 .hist-day { width: 44px; height: 48px; flex-shrink: 0; border-radius: 14px; display: grid; place-content: center; text-align: center; background: var(--fill-2); line-height: 1; }
 .hist-day b { font-size: 1.1875rem; } .hist-day small { font-size: 0.7188rem; font-weight: 650; color: var(--muted); margin-top: 3px; }

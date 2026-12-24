@@ -3927,7 +3927,7 @@ test('annuler un import de fichier (sans compte) : copie d\'avant gardée, retou
   expect(T.S.sessions.map((x) => x.id), ['a1'], 'données d\'avant :');
   T.ACTIONS['undo-import']();                       // et on peut revenir à l'import
   expect(T.S.sessions.map((x) => x.id), ['b1', 'b2'], 'retour à l\'import :');
-  expect(/undoImportHTML\(\)/.test(fs.readFileSync(path.join(root, 'js/settings.ts'), 'utf8')) && /const kept = cloudUser\(\) \|\| saved/.test(fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8')), true);
+  expect(/undoImportHTML\(\)/.test(fs.readFileSync(path.join(root, 'js/settings.ts'), 'utf8')) && /const kept = importState\(d\)/.test(fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8')), true);
   ctx.localStorage.removeItem(T.KEY + '.avant'); ctx.localStorage.removeItem(T.KEY + '.avant.at');
 });
 test('annuler un import (v0.10.105) : séances faites depuis gardées ; copie de synchro ou données liées à un compte jamais proposées', () => {
@@ -3949,7 +3949,7 @@ test('annuler un import (v0.10.105) : séances faites depuis gardées ; copie de
     T.S.owner = 'u-123'; expect(T.beforeAt(), 0);
     const before = JSON.stringify(T.S.sessions); T.ACTIONS['undo-import'](); expect(JSON.stringify(T.S.sessions), before);
     // l'import Strong/Hevy garde aussi sa copie
-    expect(/const kept = cloudUser\(\) \|\| S\.owner \|\| keepBefore\(\);/.test(fs.readFileSync(path.join(root, 'js/importcsv.ts'), 'utf8')), true);
+    expect(/const kept = keepBefore\(undefined, R\.sessions\.map/.test(fs.readFileSync(path.join(root, 'js/importcsv.ts'), 'utf8')), true);
     expect((fs.readFileSync(path.join(root, 'js/sync.ts'), 'utf8').match(/keepBefore\('sync'\)/g) || []).length, 2);
   } finally { T.S.owner = keepOwner; rm(); }
 });
@@ -5369,7 +5369,7 @@ test('synchro (v0.10.169) : rien d\'un autre compte envoyé, copies figées, acc
     [/if \(isOutdated\(\)\) return Promise\.resolve\(false\);/.test(sy), 'fenêtre périmée'],
     [/photoSync\(\) \{\n  if \(!cloudUser\(\)\) return Promise\.resolve\(0\);\n  if \(S\.owner && S\.owner !== cloudUser\(\)\.id\)/.test(sy), 'photos d\'un autre compte'],
     [/const bodyLocal = local\.settings\?\.bodyLocal === true && !\(base && merge3\(/.test(sy), 'réglage poids/repas réuni'],
-    [/healthCloud: S\.settings\.healthCloud, bodyLocal: S\.settings\.bodyLocal \};/.test(mn) && /const saved = keepBefore\(cloudUser\(\) \? 'import-compte' : 'import'\);/.test(mn), 'import : accords et copie'],
+    [/healthCloud: S\.settings\.healthCloud, bodyLocal: S\.settings\.bodyLocal \} \}\);/.test(sy) && /keepBefore\(importWhy\(\), brought\(next\)\)/.test(sy), 'import : accords et copie'],
     [/KEY \+ '\.corrupt'\]\), BAK, KEY \+ '\.base'\]/.test(co), 'base libérée']]) if (!cond) throw new Error(what);
   const keep = T.S.owner;
   try { T.S.owner = 'autre-compte'; expect(T.foreignData(), true); expect(T.cloudPushSummary(), false); } finally { T.S.owner = keep; }
@@ -7851,8 +7851,9 @@ test('écrans (v0.10.266) : « L\'adapter » au bon nombre et jamais sur un prog
   // un duel en cours n'empêche pas celui d'après
   T.S.social.challenges = [{ id: 'k', t: 'p', s: '2027-01-04', e: '2027-01-10', x: 'u2', mine: true, peers: { u2: { v: 0 } } }];
   expect([!!T.duelOn('2027-01-11', '2027-01-17', '2027-01-08'), !!T.duelOn('2027-01-04', '2027-01-10', '2027-01-08')], [false, true]);
-  expect([T.spanTxt('2026-12-28', '2027-01-03'), T.spanTxt('2027-01-04', '2027-01-10')], ['du 28 déc. au 3 janv.', 'du 4 au 10 janv.']);
-  T.setLang('en'); try { expect(T.spanTxt('2027-01-04', '2027-01-10'), 'from Jan 4 to 10'); } finally { T.setLang('fr'); }
+  const Y = +today.slice(0, 4) - (today.slice(5) < '07' ? 1 : 0);   // la fin d'année la plus proche : au-delà de 300 jours, l'année s'écrit
+  expect([T.spanTxt(`${Y}-12-28`, `${Y + 1}-01-03`), T.spanTxt(`${Y + 1}-01-04`, `${Y + 1}-01-10`)], ['du 28 déc. au 3 janv.', 'du 4 au 10 janv.']);
+  T.setLang('en'); try { expect(T.spanTxt(`${Y + 1}-01-04`, `${Y + 1}-01-10`), 'from Jan 4 to 10'); } finally { T.setLang('fr'); }
   T.setS(T.hydrate(JSON.parse(keep)));
 });
 
@@ -8041,6 +8042,138 @@ test('relecture 0.10.270 : objectif qui existe, programme du remplaçant, « Rep
   // correction rouverte : le brouillon revient, pas la séance d'origine
   expect([/UI\.hE = e; edSheet\(\)/.test(fs.readFileSync(path.join(root, 'js/histedit.ts'), 'utf8')), /La séance a déjà continué/.test(src.slice(src.indexOf('function swapRest'), src.indexOf('export const ACTIONS')))], [true, true]);
   T.setS(T.hydrate(JSON.parse(keep)));
+});
+
+// v0.10.274 · sûreté des données et passage à 2027
+test('sauvegarde (v0.10.274) : pas d\'alerte quand la synchro passe sans rien à écrire ; vraie panne d\'une semaine signalée', () => {
+  cloudConf(); T.S.sessions = [1, 2, 3, 4, 5, 6, 7].map((i) => ({ id: 's' + i, date: day(i * 2 + 8), name: 'A', results: [] }));
+  const ago = (d) => new Date(Date.now() - d * 864e5).toISOString(), put = (o) => store.set(T.CLOUD_STORE, JSON.stringify({ session: { access: 'a', refresh: 'r', exp: Date.now() + 36e5, user: { id: 'u1' } }, queue: [], ...o }));
+  put({ backupAt: ago(12), syncAt: ago(0.01) }); expect([T.onlineSaved(), T.backupDue()], [true, false], 'rien noté depuis 12 jours, synchro à l\'instant :');
+  put({ backupAt: ago(20), syncAt: ago(9) }); expect(T.onlineSaved(), true, 'de retour après 9 jours, essai pas encore fait :');
+  put({ backupAt: ago(20), syncAt: ago(9), backupErr: 'network' }); expect([T.onlineSaved(), T.backupUrgent()], [false, true], 'panne depuis 9 jours :');
+  put({ backupAt: ago(20), syncAt: ago(2), backupErr: 'network' }); expect(T.onlineSaved(), true, 'panne de 2 jours :');
+  put({}); expect(T.onlineSaved(), true, 'première synchro pas encore essayée :'); put({ backupErr: 'network' }); expect([T.onlineSaved(), /Rien n'a encore pu partir/.test(T.backupCard())], [false, true], 'jamais synchronisé :');
+});
+atest('session refusée (v0.10.274) : file d\'envoi rendue au même compte seulement, « Me reconnecter » partout', async () => {
+  cloudConf(); T.S = T.defaults(); T.S.onboarded = true; T.S.owner = 'u1'; T.S.sessions = [1, 2, 3].map((i) => ({ id: 's' + i, date: day(i), name: 'A', results: [] }));
+  const lose = async () => {
+    store.set(T.CLOUD_STORE, JSON.stringify({ session: { access: 'old', refresh: 'ref1', exp: Date.now() - 1000, user: { id: 'u1' } }, queue: [{ id: 'q1', fn: 'post_event', args: { p_kind: 'session' }, key: 'ev:s1' }] }));
+    fakeServer({ '/auth/v1/token': () => [400, { error: 'invalid_grant' }] }); try { await T.cloudToken(); } catch (e) { /* attendu */ }
+  };
+  await lose();
+  expect([T.cloudUser(), T.cloudState().queue.length, T.cloudState().lost.id], [null, 0, 'u1']);
+  const keep = T.CLOUD.email; T.CLOUD.email = true;
+  try {
+    T.UI.gate = null; let h = T.gateHTML();
+    expect([/Tu as été déconnecté/.test(h), /la sauvegarde reprend/.test(h), /si-name/.test(h), /sont sauvegardées/.test(h)], [true, true, false, false], 'écran de connexion :');
+    expect([/Me reconnecter/.test(T.backupCard()), /Créer mon compte/.test(T.backupCard()), /Me reconnecter/.test(T.onlineCard()), /Me reconnecter/.test(T.accountHTML())], [true, false, true, true]);
+    T.cloudForget(); T.UI.gate = null; h = T.gateHTML(); expect([/Tu as été déconnecté/.test(h), /Content de te revoir/.test(h)], [false, true], 'déconnexion voulue :');
+    T.S.owner = undefined; T.UI.gate = null; h = T.gateHTML(); expect([/si-name/.test(h), /Créer mon compte/.test(T.backupCard())], [true, true], 'jamais eu de compte :');
+  } finally { T.CLOUD.email = keep; T.UI.gate = null; }
+  await lose(); T.cloudSaveSession({ ...tok(2), user: { id: 'u2' } }); expect([T.cloudState().queue.length, T.cloudState().lost], [0, undefined], 'autre compte :');
+  await lose(); T.cloudSaveSession(tok(2)); expect([T.cloudState().queue.map((q) => q.key), T.cloudState().lost], [['ev:s1'], undefined], 'même compte :');
+  await lose(); const o = T.cloudState(); o.lost.at -= 20 * 864e5; T.cloudPut(o); T.cloudSaveSession(tok(2)); expect(T.cloudState().queue.length, 0, 'trois semaines plus tard :');
+});
+atest('horloge reculée (v0.10.274) : le jeton est renouvelé, une session d\'avant ce champ aussi', async () => {
+  cloudConf(); let n = 0; const h = 36e5, go = async (s) => { n = 0; store.set(T.CLOUD_STORE, JSON.stringify({ session: { access: 'old', refresh: 'r', user: { id: 'u1' }, ...s }, queue: [] })); fakeServer({ '/auth/v1/token': () => { n++; return tok(9); } }); await T.cloudToken(); return n; };
+  expect(await go({ exp: Date.now() + h, at: Date.now() }), 0); expect(await go({ exp: Date.now() + 7 * h, at: Date.now() + 6 * h }), 1); expect(await go({ exp: Date.now() + 7 * h }), 1); expect(await go({ exp: Date.now() + 0.5 * h }), 0);
+});
+test('import (v0.10.274) : zone ménagée reprise, annulable avec un compte sans toucher aux accords, place manquante dite sans rien perdre', () => {
+  cloudConf(); const S1 = T.S; S1.sessions = [{ id: 'a1', date: day(3), name: 'Avant', results: [] }]; S1.owner = 'u1'; S1.settings.healthCloud = true;
+  store.set(T.CLOUD_STORE, JSON.stringify({ session: { access: 'a', refresh: 'r', exp: Date.now() + 36e5, user: { id: 'u1' } }, queue: [] }));
+  const file = { templates: [], sessions: [{ id: 'b1', date: day(9), name: 'Vieux', results: [] }], settings: { healthCloud: false }, care: { zones: [{ z: 'shoulder', s: day(2), e: null }, { z: 'knee', s: 'hier' }, null], sick: 'oui', after: 'x' } };
+  expect(T.importState(JSON.parse(JSON.stringify(file))), true);
+  expect([T.S.sessions.map((s) => s.id), T.S.owner, T.S.settings.healthCloud, T.S.care], [['b1'], 'u1', true, { zones: [{ z: 'shoulder', s: day(2), e: null }], sick: null, after: 0 }]);
+  expect(T.undoable() > 0, true); expect(/undo-import/.test(T.undoImportHTML()), true);
+  T.S.settings.healthCloud = false; T.ACTIONS['undo-import'](); expect([T.S.sessions.map((s) => s.id), T.S.settings.healthCloud], [['a1'], false], 'accord retiré entre-temps :');
+  T.S.owner = 'u2'; expect(T.undoable(), 0, 'données d\'un autre compte :'); T.S.owner = 'u1';
+  // zone notée sur ce téléphone : elle reste
+  T.S.care = { zones: [{ z: 'elbow', s: day(1), e: null }], sick: null, after: 0 }; T.importState(JSON.parse(JSON.stringify(file))); expect(T.S.care.zones.map((z) => z.z), ['elbow']);
+  // plus de place : d'abord la copie d'avant, puis un refus clair et rien de changé
+  const real = ctx.localStorage.setItem, tight = (deny) => { ctx.localStorage.setItem = (k, v) => { if (deny(k)) throw new Error('Quota'); real(k, v); }; };
+  try {
+    tight((k) => k === T.KEY && store.has(T.KEY + '.avant')); expect(T.importState(JSON.parse(JSON.stringify(file))), false); expect([T.beforeAt(), T.S.sessions[0].id], [0, 'b1']);
+    T.S.sessions = [{ id: 'c1', date: day(1), name: 'Moi', results: [] }]; tight((k) => k === T.KEY); expect(T.importState(JSON.parse(JSON.stringify(file))), null); expect([T.S.sessions[0].id, T.beforeAt()], ['c1', 0]);
+    let bad = 0; tight(() => false); try { T.importState({ sessions: 'x', templates: [] }); } catch (e) { bad = 1; } expect([bad, T.beforeAt()], [1, 0], 'fichier illisible : aucune copie laissée :');
+  } finally { ctx.localStorage.setItem = real; T.saveFlush(); for (const k of ['', '.at', '.why']) store.delete(T.KEY + '.avant' + k); cloudReset(); }
+});
+test('horloge en avance (v0.10.274) : ni séance ni objectif datés du futur ne bloquent le programme', () => {
+  const S1 = T.S; S1.templates = ['A', 'B', 'C'].map((n) => ({ id: 't' + n, name: n, rotation: true, exercises: [ex({})] }));
+  S1.sessions = [{ id: 'f', tplId: 'tA', name: 'A', date: T.addDays(today, 365), results: [] }, { id: 'p', tplId: 'tB', name: 'B', date: day(2), results: [] }]; expect(T.nextTemplate().name, 'C');
+  S1.sessions = [{ id: 'p', tplId: 'tB', name: 'B', date: T.addDays(today, 1), results: [] }]; expect(T.nextTemplate().name, 'C', 'demain (autre fuseau) compte :');
+  S1.settings.perWeek = 4; S1.settings.perWeekLog = [{ until: T.addDays(today, 300), n: 3 }]; S1.settings.kcal = 2500; S1.settings.kcalLog = [{ until: T.addDays(today, 300), kcal: 1800 }];
+  expect([T.perWeekAt(T.weekStart(today)), T.kcalBaseAt(today)], [4, 2500]);
+  S1.settings.perWeekLog = [{ until: day(10), n: 3 }]; expect([T.perWeekAt(day(20)), T.perWeekAt(T.weekStart(today))], [3, 4]);
+});
+test('historique (v0.10.274) : l\'année s\'écrit au changement, et un mois ou une année se cherche', () => {
+  const y = +today.slice(0, 4), s = (id, date) => ({ id, date, name: 'Full body A', results: [], duration: 3000 });
+  T.S.sessions = [s('a', `${y - 1}-03-02`), s('b', `${y - 1}-12-28`), s('c', today)]; T.UI.histQ = ''; T.UI.histN = 6;
+  let h = T.historyListHTML(); expect([(h.match(/hist-year/g) || []).length, h.indexOf('hist-year') > h.indexOf('data-id="c"')], [1, true]);
+  T.S.sessions = T.S.sessions.slice(0, 2); h = T.historyListHTML(); expect((h.match(/hist-year/g) || []).length, 1, 'que l\'an dernier : une fois, en tête :');
+  const find = (q) => { T.UI.histQ = q; return [...T.historyListHTML().matchAll(/data-id="(\w)"/g)].map((m) => m[1]).join(''); };
+  try {
+    expect([find(`décembre ${y - 1}`), find('dec'), find('2 mars'), find(`${y - 1}`), find('3 mars'), find('28'), find('full'), find('mars full')], ['b', 'b', 'a', 'ba', '', '', 'ba', '']);
+    T.setLang('en'); expect([find('December'), find('Mar 2')], ['b', 'a']);
+  } finally { T.setLang('fr'); T.UI.histQ = ''; }
+  T.S.weights = [{ date: `${y - 1}-06-01`, kg: 80 }, { date: `${y - 1}-06-08`, kg: 80 }, { date: today, kg: 81 }]; expect((T.weighListHTML().match(/hist-year/g) || []).length, 1);
+});
+test('données abîmées (v0.10.274) : badges illisibles, défi d\'un type inconnu gardé et affichable', () => {
+  expect([T.sanitize({ settings: { badgesWon: 'x' } }).settings.badgesWon, T.sanitize({ settings: { badgesWon: ['a', 3, null] } }).settings.badgesWon], [undefined, ['a']]);
+  const c = { id: 'zz', t: 'zz', n: 'Nouveau', s: day(1), e: T.addDays(today, 5), g: 3, mine: true, peers: {} }; T.S = T.hydrate({ ...JSON.parse(JSON.stringify(T.S)), social: { friends: [], challenges: [c] } }); T.S.onboarded = true;
+  expect(T.S.social.challenges.length, 1, 'jamais retiré (il partirait du compte) :'); for (const f of ['challengesHTML', 'amisChallengesHTML', 'homeSocial']) if (T[f]) T[f]();
+});
+
+// v0.10.274 · relecture : annuler un import avec un compte, session perdue, horloge
+const file274 = (o = {}) => JSON.parse(JSON.stringify({ templates: [{ id: 'fx', name: 'Du fichier', rotation: true, exercises: [] }], sessions: [sess('f1', day(300)), sess('f2', day(290))], weights: [{ date: day(300), kg: 90 }], meals: { [day(300)]: [{ id: 'mf', name: 'Vieux', kcal: 100, p: 1 }] }, settings: {}, ...o }));
+const moi274 = (o = {}) => { store.clear(); cloudConf(); signedIn(); T.S = { ...T.defaults(), onboarded: true, owner: 'me', sessions: [sess('p1', day(9)), sess('p2', day(5))], weights: [{ date: day(9), kg: 80 }], ...o }; };
+const undo274 = () => { T.ACTIONS['undo-import'](); T.saveFlush(); }, ids274 = (d) => d.sessions.map((s) => s.id).sort().join(' ');
+/** l'autre appareil écrit sur le compte */
+const elsewhere = (srv, fn, at) => { const row = JSON.parse(JSON.stringify(srv.row)); fn(row.data); srv.row = { ...row, updated_at: at }; };
+atest('annuler un import avec un compte (v0.10.274, relecture) : ce qu\'un autre appareil a noté reste, même avant l\'import ; le fichier repart ; aller et retour', async () => {
+  moi274(); const srv = backupServer(); await T.backupNow(); T.importState(file274()); await T.backupNow(); expect(ids274(srv.row.data), 'f1 f2');
+  // séance, pesée et repas notés ailleurs il y a deux jours, reçus après l'import
+  elsewhere(srv, (d) => { d.sessions.push({ ...sess('b0', day(2)), end: Date.now() - 2 * 864e5 }); d.weights.push({ date: day(2), kg: 79 }); d.meals = { ...d.meals, [day(2)]: [{ id: 'mb', name: 'Riz', kcal: 300, p: 5 }] }; d.water = { [day(2)]: 500 }; }, 'ailleurs1'); await T.backupNow(); expect(ids274(T.S), 'b0 f1 f2');
+  T.S.cycle = { on: true, periods: [{ s: day(1) }], log: { [day(1)]: { flow: 2 } } }; undo274(); await T.backupNow(); const d = srv.row.data;
+  expect([ids274(d), d.weights.map((w) => w.date), Object.keys(d.meals), d.water, d.templates.some((t) => t.id === 'fx')], ['b0 p1 p2', [day(9), day(2)], [day(2)], { [day(2)]: 500 }, false]); expect([T.S.cycle.periods.length, Object.keys(T.S.cycle.log).length], [1, 1], 'cycle noté depuis :');
+  undo274(); await T.backupNow(); expect(ids274(srv.row.data), 'b0 f1 f2', 'retour à l\'import :'); undo274(); await T.backupNow(); expect(ids274(srv.row.data), 'b0 p1 p2');
+  // écrit ailleurs, pas encore reçu ici ; puis annulé avant tout envoi
+  moi274(); const s2 = backupServer(); await T.backupNow(); T.importState(file274()); await T.backupNow(); elsewhere(s2, (x) => x.sessions.push(sess('b1')), 'ailleurs2'); undo274(); await T.backupNow(); expect(ids274(s2.row.data), 'b1 p1 p2');
+  moi274(); const s3 = backupServer(); await T.backupNow(); T.importState(file274()); undo274(); await T.backupNow(); expect(ids274(s3.row.data), 'p1 p2');
+  // historique Strong : ses séances repartent, celle d'ailleurs reste
+  moi274(); const s4 = backupServer(); await T.backupNow(); T.openImport('Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps,Distance,Seconds,Notes,Workout Notes,RPE\n2025-03-01 10:00:00,"Push",1h,"Bench Press (Barbell)",1,60,8,0,0,"","",\n'); T.ACTIONS['imp-go'](); await T.backupNow(); expect(T.S.sessions.length, 3);
+  elsewhere(s4, (x) => x.sessions.push({ ...sess('b4', day(3)), end: Date.now() - 3 * 864e5 }), 'ailleurs3'); await T.backupNow(); undo274(); await T.backupNow(); expect(ids274(s4.row.data), 'b4 p1 p2');
+  // compte neuf, mauvais fichier : annulé, il ne revient pas du compte ; un téléphone vidé ensuite reprend toujours le sien
+  moi274({ sessions: [], weights: [] }); const s5 = backupServer(); await T.backupNow(); T.importState(file274()); await T.backupNow(); undo274(); await T.backupNow(); expect([ids274(T.S), ids274(s5.row.data), T.cloudState().undone], ['', '', undefined], 'compte neuf :');
+  T.S.sessions = [sess('n1')]; await T.backupNow(); T.S = { ...T.defaults(), onboarded: true, owner: 'me' }; await T.backupNow(); expect([ids274(T.S), ids274(s5.row.data)], ['n1', 'n1'], 'téléphone vidé :'); cloudReset();
+});
+atest('annuler un import (v0.10.274, relecture) : reconnexion au même compte, autre compte, ancienne copie, unités, zone du fichier, place manquante', async () => {
+  // déconnecté puis reconnecté : toujours annulable, et mes séances reviennent
+  moi274(); let srv = backupServer(); await T.backupNow(); T.importState(file274()); await T.backupNow(); T.cloudForget(); expect(T.undoable(), 0); signedIn(); await T.syncAfterSignIn(); expect(T.undoable() > 0, true, 'après reconnexion :'); undo274(); await T.backupNow(); expect(ids274(srv.row.data), 'p1 p2');
+  // copie du compte d'avant, ou d'une version qui ne notait pas le contenu du fichier : pas proposée
+  T.importState(file274()); T.S.owner = 'autre'; signedIn({ session: { access: 'a', refresh: 'r', exp: Date.now() + 3600e3, user: { id: 'autre' } } }); expect(T.undoable(), 0, 'autre compte :'); T.S.owner = 'me'; signedIn(); expect(T.undoable() > 0, true); store.set(T.KEY + '.avant.why', 'import-compte'); expect(T.undoable(), 0, 'ancienne copie :');
+  // fichier en livres : la séance faite depuis revient en kilos
+  moi274(); T.importState(file274({ settings: { unit: 'lb' } })); T.S.sessions.push({ ...sess('n1'), results: [{ name: 'Squat barre', sets: 3, reps: 5, w: 220, outcome: 'done', log: [{ w: 220, reps: 5 }] }] }); undo274(); const r = T.S.sessions.find((s) => s.id === 'n1').results[0]; expect([T.U(), Math.round(r.w), Math.round(r.log[0].w)], ['kg', 100, 100]);
+  // zone et maladie du fichier : elles repartent ; une zone notée depuis reste ; les séances allégées d'ici ne se perdent pas à l'import
+  const care = { zones: [{ z: 'knee', s: day(100), e: null }], sick: { s: day(5), k: 'heavy' }, after: 0 }; moi274(); T.importState(file274({ care })); expect([T.S.care.zones.length, !!T.S.care.sick], [1, true]); T.S.care.zones.push({ z: 'elbow', s: today, e: null }); undo274(); expect([T.S.care.zones.map((z) => z.z), T.S.care.sick], [['elbow'], null]); moi274(); T.importState(file274({ care: { zones: [], sick: { s: day(90), k: 'heavy' }, after: 0 } })); expect(!!T.S.care?.sick, false, 'maladie d\'il y a trois mois :');
+  moi274({ care: { zones: [], sick: null, after: 2 } }); T.importState(file274()); expect(T.S.care?.after, 2); T.importState(file274({ care: { zones: [{ z: 'knee', s: day(100), e: null }], sick: null, after: 0 } })); expect([T.S.care.zones.length, T.S.care.after], [1, 2]);
+  // plus de place : rien ne change, et la copie d'avant est toujours là
+  moi274(); T.importState(file274()); T.saveFlush(); const real = ctx.localStorage.setItem; ctx.localStorage.setItem = (k, v) => { if (k === T.KEY) throw new Error('Quota'); real(k, v); };
+  try { undo274(); expect([ids274(T.S), T.undoable() > 0], ['f1 f2', true]); expect(T.importState(file274({ sessions: [] })), null); expect(T.undoable() > 0, true, 'import refusé : l\'ancienne copie reste :'); } finally { ctx.localStorage.setItem = real; T.saveFlush(); } undo274(); expect(ids274(T.S), 'p1 p2');
+  // place pour l'état remis, pas pour garder l'actuel à part : refusé aussi (« tu pourras revenir en arrière » ne serait plus vrai)
+  T.saveFlush(); ctx.localStorage.setItem = (k, v) => { if (k === T.KEY + '.avant' && /"p1"/.test(v)) throw new Error('Quota'); real(k, v); }; try { undo274(); expect([ids274(T.S), ids274(JSON.parse(store.get(T.KEY)))], ['p1 p2', 'p1 p2']); } finally { ctx.localStorage.setItem = real; } store.clear(); cloudReset();
+});
+atest('session perdue (v0.10.274, relecture) : « Ne pas partager » et « Effacer » tenus à la reconnexion, vieux résumé pas renvoyé, jeton renouvelé par une autre fenêtre', async () => {
+  const q = (key, fn) => ({ id: key, fn, args: {}, key }), lose = async (queue) => { moi274(); signedIn({ queue, session: { access: 'old', refresh: 'r1', exp: Date.now() - 1000, user: { id: 'me' } } }); fakeServer({ '/auth/v1/token': () => [400, { error: 'invalid_grant' }] }); try { await T.cloudToken(); } catch (e) { /* attendu */ } }, back = () => { T.cloudSaveSession({ ...tok(3), user: { id: 'me' } }); return T.cloudState().queue.map((x) => x.key); };
+  await lose([q('ev:p1', 'post_event'), q('ev:p2', 'post_event'), q('summary', 'put_summary')]); T.cloudUnpost('p2'); expect(back(), ['ev:p1']);
+  T.PDB.clear = async () => {}; T.PDB.all = async () => []; await lose([q('ev:p2', 'post_event')]); await T.ACTIONS.reset(); expect(back(), [], 'tout effacé entre-temps :');
+  // deux fenêtres : l'autre a déjà le nouveau jeton, ou s'est déconnectée
+  const two = async (other, res) => { moi274(); signedIn({ session: { access: 'old', refresh: 'r1', exp: Date.now() - 1000, user: { id: 'me' } } }); fakeServer({ '/auth/v1/token': () => { other(); return res; } }); try { return await T.cloudToken(); } catch (e) { return e.code; } };
+  expect([await two(() => signedIn({ session: { access: 'neuf', refresh: 'r2', exp: Date.now() + 36e5, user: { id: 'me' } } }), [400, {}]), !!T.cloudUser()], ['neuf', true]);
+  expect([await two(() => T.cloudForget(), [200, tok(4)]), T.cloudUser()], ['not_signed_in', null]); store.clear(); cloudReset();
+});
+test('objectifs (v0.10.274, relecture) : un jour plus tôt (vol vers l\'ouest) ou une ligne datée du futur, les jours passés gardent leur objectif', () => {
+  const St = T.S.settings, mon = T.weekStart(today); Object.assign(St, { perWeek: 5, kcal: 2500 });
+  for (const [kc, pw] of [[today, T.addDays(mon, 6)], [T.addDays(today, 364), T.addDays(mon, 363)], [day(1), T.addDays(mon, -1)]]) { St.kcalLog = [{ until: kc, kcal: 1800 }]; St.perWeekLog = [{ until: pw, n: 3 }]; expect([T.kcalBaseAt(day(5)), T.kcalBaseAt(today), T.kcalBaseAt(day(-3)), T.perWeekAt(T.addDays(mon, -7)), T.perWeekAt(mon), T.perWeekAt(T.addDays(mon, 7))], [1800, 2500, 2500, 3, 5, 5], kc); }
 });
 
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même

@@ -145,7 +145,7 @@ export const andList = (L: string[]) => (L.length > 3 ? tr('{a}, {b} et {n} autr
 /** Sans compte : un seul appel discret sur l'accueil, une fois quelques séances faites. */
 export function onlineHomeInvite() {
   if (!cloudOn() || cloudUser() || CLOUD.required || !(CLOUD.google || CLOUD.email) || S.sessions.length < 2 || S.settings.socialHide) return '';
-  return `<button class="ch-line soc-line" data-action="fr-signin">${ic('users')}<span class="grow">${tr('Entraîne-toi avec un ami')}</span>${ic('chevR', 'chev')}</button>`;
+  return `<button class="ch-line soc-line" data-action="fr-signin">${ic('users')}<span class="grow">${tr(S.owner ? 'Reconnecte-toi pour retrouver tes amis' : 'Entraîne-toi avec un ami')}</span>${ic('chevR', 'chev')}</button>`;
 }
 /** Signes restés sans suite : ni séance ni sport de ma part depuis, ni signe ou rendez-vous envoyé en retour. */
 const movedSince = (t) => S.sessions.some((s) => s.end > t) || Object.entries<any>(S.activities || {}).some(([d, L]) => d >= dk(new Date(t)) && Array.isArray(L) && L.some((a) => actCounts(a) && (a.at ? a.at > t : d > dk(new Date(t)))));   // un sport noté vaut une séance, comme pour la série
@@ -174,9 +174,9 @@ export function onlineCard() {
   if (!cloudOn()) return '';
   if (!cloudUser()) {
     return `<div class="card social-card soc-join">
-      <div class="soc-join-h">${ic('users')}<b>${tr('Entraîne-toi avec tes amis')}</b></div>
-      <p class="small muted">${tr('Avec un compte : tes amis voient quand tu t\'entraînes et t\'encouragent, vous lancez des défis ensemble, et tes données sont sauvegardées si tu changes de téléphone.')}</p>
-      <button class="primary block" data-action="fr-signin">${tr('Créer mon compte')}</button>
+      <div class="soc-join-h">${ic('users')}<b>${tr(S.owner ? 'Retrouve tes amis' : 'Entraîne-toi avec tes amis')}</b></div>
+      <p class="small muted">${S.owner ? tr('Tu n\'es plus connecté sur ce téléphone. Ton compte, tes amis et tes défis t\'attendent.') : tr('Avec un compte : tes amis voient quand tu t\'entraînes et t\'encouragent, vous lancez des défis ensemble, et tes données sont sauvegardées si tu changes de téléphone.')}</p>
+      <button class="primary block" data-action="fr-signin">${tr(S.owner ? 'Me reconnecter' : 'Créer mon compte')}</button>
       <p class="small muted center soc-fine">${tr('Tes charges, ton poids, tes repas et ton cycle ne sont jamais montrés à tes amis.')}</p>
     </div>`;
   }
@@ -273,15 +273,17 @@ export const signInWays = () => ({ google: !!CLOUD.google, email: !!CLOUD.email 
 // et on le rouvre depuis Profil (UI.gateOpen).
 export const gateNeeded = () => cloudOn() && (!!CLOUD.google || !!CLOUD.email) && !cloudUser()
   && (CLOUD.required || UI.gateOpen || !cloudState().skip);
+/** Ce téléphone a déjà un compte (S.owner) : l'écran propose de le retrouver, pas d'en créer un. */
+const firstGate = () => ({ step: S.owner ? 'old' : 'new' });
 export function openSignIn(step = 'email') {
   if (!cloudUser()) UI.gateOpen = true;
-  UI.gate = UI.gate || { step: 'new' };
+  UI.gate = UI.gate || firstGate();
   if (step === 'code') UI.gate.step = 'code';
   else if (UI.gate.step === 'code') UI.gate.step = UI.gate.prev || 'new';
   renderGate();
 }
 export function gateHTML() {
-  const g = UI.gate || (UI.gate = { step: 'new' }), si = UI.signin || {}, inv = cloudState().invite;
+  const g = UI.gate || (UI.gate = firstGate()), si = UI.signin || {}, inv = cloudState().invite;
   const n = S.sessions.length, legacy = S.onboarded && !phoneIsEmpty();
   if (g.step === 'code') {
     return `<h2 class="ob-title" id="gate-title">${tr('Ton code')}</h2>
@@ -291,10 +293,11 @@ export function gateHTML() {
       <button class="plain block gate-alt" data-action="si-back">${tr('Changer d\'adresse')}</button>`;
   }
   const ways = signInWays();
-  const old = ways.email && g.step === 'old';
+  const old = ways.email && g.step === 'old', back = !!S.owner && (old || !ways.email), lost = back && !!cloudState().lost;
   const pv = invitePreviewName();
-  const title = old ? tr('Content de te revoir') : legacy ? tr(CLOUD.required ? 'Forme passe aux comptes' : 'Ton compte') : pv != null ? (pv ? tr('Rejoins {x}', { x: pv }) : tr('Crée ton compte')) : tr('Salut, moi c\'est Lumi');
-  const text = old ? tr('Entre ton e-mail : un code arrive, et tes données reviennent sur ce téléphone.')
+  const title = lost ? tr('Tu as été déconnecté') : old || back ? tr('Content de te revoir') : legacy ? tr(CLOUD.required ? 'Forme passe aux comptes' : 'Ton compte') : pv != null ? (pv ? tr('Rejoins {x}', { x: pv }) : tr('Crée ton compte')) : tr('Salut, moi c\'est Lumi');
+  const text = back && legacy ? tr('Tes données sont toujours sur ce téléphone. Reconnecte-toi avec la même adresse : la sauvegarde reprend.')
+    : old ? tr('Entre ton e-mail : un code arrive, et tes données reviennent sur ce téléphone.')
     : legacy ? tr(CLOUD.required ? 'Crée ton compte pour continuer : {x}, et tu peux t\'entraîner avec tes amis.' : 'Avec un compte, {x}, et tu peux t\'entraîner avec tes amis.', { x: n ? tr(pl(n) ? 'tes {n} séances sont sauvegardées' : 'ta séance est sauvegardée', { n }) : tr('tes données sont sauvegardées') })
     : pv != null ? tr('Crée ton compte en 30 secondes, puis je te prépare un programme et une nutrition à ta mesure.')
     : inv ? tr('Un ami t\'invite ! Crée ton compte, puis je te prépare un programme et une nutrition à ta mesure.')
@@ -327,7 +330,7 @@ export function gateSkipHTML() {
 export function renderGate() {
   let el = $('#gate');
   if (!el) { el = document.createElement('div'); el.id = 'gate'; el.className = 'onboard gate'; document.body.appendChild(el); }
-  const step = UI.gate?.step || 'new';
+  const step = (UI.gate ||= firstGate()).step;
   if ($('#sheet')?.hidden !== false) setModal(true, '#gate');
   el.innerHTML = `<div class="ob-card card gate-card gate-${step}" role="dialog" aria-modal="true" aria-labelledby="gate-title">
     ${step === 'code' ? '' : invitePreviewHTML() || `<div class="gate-lumi" data-lumi>${lumi('happy', 96, 'bob')}</div>`}
@@ -556,7 +559,7 @@ export function othersHTML() {
 }
 export function accountHTML(extra = '') {
   if (!cloudUser()) return `<p class="small muted" style="margin-bottom:10px">${tr('Un compte sauvegarde tes données et te permet de t\'entraîner avec tes amis. Sans compte, tout reste sur ce téléphone.')}</p>
-    <button class="primary block" data-action="fr-signin">${tr('Créer mon compte ou me connecter')}</button>
+    <button class="primary block" data-action="fr-signin">${tr(S.owner ? 'Me reconnecter' : 'Créer mon compte ou me connecter')}</button>
     <span class="small acc-privacy"><a href="confidentialite.html" target="_blank" rel="noopener">${tr('Confidentialité')}</a> · <a href="conditions.html" target="_blank" rel="noopener">${tr('Conditions d\'utilisation')}</a></span>`;
   const o = cloudState(), p = o.profile || {};
   return `<div class="acc-line"><span class="small muted">${tr('E-mail')}</span><b>${esc(cloudUser().email || '')}</b></div>

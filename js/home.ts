@@ -162,12 +162,13 @@ ${foot}
 /* Sauvegarde : rappel chaque semaine, en haut de l'accueil (et en orange) au-delà de 2 semaines. */
 export const backupAge = () => (S.lastBackup ? daysBetween(S.lastBackup, dk()) : Infinity);
 // avec un compte, la sauvegarde en ligne (sync.ts) remplace le rappel d'export
-export const onlineSaved = () => !!(cloudUser() && cloudState().backupAt && Date.now() - Date.parse(cloudState().backupAt) < 7 * 864e5);
+// backupAt = dernière ÉCRITURE du compte : une semaine sans rien noter, et l'alerte sortait alors que la synchro venait de passer. syncAt = dernière synchro réussie ; de retour après des vacances, on attend le résultat avant d'alerter
+export const onlineSaved = () => { if (!cloudUser()) return false; const o = cloudState(), at = Date.parse(o.syncAt || o.backupAt || ''); return !o.backupErr || (at > 0 && Date.now() - at < 7 * 864e5); };
 export const backupDue = () => S.sessions.length >= 2 && backupAge() >= 7 && !onlineSaved();
 export const backupUrgent = () => backupDue() && (S.lastBackup ? backupAge() >= 14 : S.sessions.length >= 6);   // v0.10.245 : jamais sauvegardé : en haut à partir de 6 séances (dès la 2e avant)
-export const backupCard = () => `<div class="card soft backup-card ${backupUrgent() ? 'urgent' : ''} row ${!cloudUser() && cloudOn() ? 'two' : 'nowrap'}">${ic('shield', 'big-ic')}<div class="grow"><b>${tr('Sauvegarde tes données')}</b><br>
-    <span class="small muted">${cloudUser() ? tr('La synchronisation avec ton compte ne passe plus depuis une semaine : garde une copie en fichier') : `${S.lastBackup ? tr('Dernier export il y a {n} jours', { n: backupAge() }) : tr('Aucune copie pour l\'instant')} · ${tr('sans compte, tout est sur ce téléphone')}`}</span></div>
-    ${!cloudUser() && cloudOn() ? `<span class="bk-acts"><button class="tinted" data-action="fr-signin">${tr('Créer mon compte')}</button><button class="plain mini" data-action="export">${tr('ou un fichier')}</button></span>` : `<button class="tinted" data-action="export">${tr('Sauver')}</button>`}</div>`;
+export const backupCard = () => `<div class="card soft backup-card ${backupUrgent() ? 'urgent' : ''} row ${!cloudUser() && cloudOn() ? 'two' : 'nowrap'}">${ic('shield', 'big-ic')}<div class="grow"><b>${tr(!cloudUser() && S.owner ? 'Ta sauvegarde est arrêtée' : 'Sauvegarde tes données')}</b><br>
+    <span class="small muted">${cloudUser() ? tr(cloudState().syncAt || cloudState().backupAt ? 'La synchronisation avec ton compte ne passe plus depuis une semaine : garde une copie en fichier' : 'Rien n\'a encore pu partir vers ton compte : garde une copie en fichier') : S.owner ? tr('Tu n\'es plus connecté à ton compte : ce que tu notes reste sur ce téléphone') : `${S.lastBackup ? tr('Dernier export il y a {n} jours', { n: backupAge() }) : tr('Aucune copie pour l\'instant')} · ${tr('sans compte, tout est sur ce téléphone')}`}</span></div>
+    ${!cloudUser() && cloudOn() ? `<span class="bk-acts"><button class="tinted" data-action="fr-signin">${tr(S.owner ? 'Me reconnecter' : 'Créer mon compte')}</button><button class="plain mini" data-action="export">${tr('ou un fichier')}</button></span>` : `<button class="tinted" data-action="export">${tr('Sauver')}</button>`}</div>`;
 
 /* Collations faciles et caloriques (valeurs approximatives). */
 export const SNACKS = [

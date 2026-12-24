@@ -63,21 +63,24 @@ export function activityTab() {
 export function historyCard() {
   return `<div class="card hist-card">
     <div class="row between" style="margin-bottom:6px"><h2>${tr('Historique')}</h2><button class="plain with-ic hist-add" data-action="he-past">${ic('plus')}${tr('Séance passée')}</button></div>
-    ${S.sessions.length >= 10 || UI.histQ ? `<input id="hist-q" type="search" enterkeyhint="search" autocomplete="off" aria-label="${tr('Rechercher dans l\'historique')}" placeholder="${tr('Séance, exercice ou note')}" value="${esc(UI.histQ || '')}">` : ''}
+    ${S.sessions.length >= 10 || UI.histQ ? `<input id="hist-q" type="search" enterkeyhint="search" autocomplete="off" aria-label="${tr('Rechercher dans l\'historique')}" placeholder="${tr('Séance, exercice, mois')}" value="${esc(UI.histQ || '')}">` : ''}
     <div id="hist-list">${historyListHTML()}</div>
   </div>`;
 }
+/** Changement d'année dans une liste datée : un intertitre discret (rien tant qu'on reste dans l'année en cours). */
+export const yearMark = (d: string, prev?: string) => (d.slice(0, 4) !== (prev || dk()).slice(0, 4) ? `<p class="hist-year">${d.slice(0, 4)}</p>` : '');
 /** v0.10.208 · la liste seule : la recherche la redessine sans toucher au champ. */
 export function historyListHTML() {
   // v0.10.245 : les activités qui comptent comme séance (sortie, foot, natation…) ont leur ligne
   const acts = Object.keys(S.activities || {}).flatMap((d) => actsOf(d).filter(actCounts).map((a) => ({ ...a, date: d, act: true })));
   const q = UI.histQ || '', all: any[] = [...[...S.sessions].reverse(), ...acts].filter((s) => histMatch(s, q)).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)), shown = all.slice(0, UI.histN || 6);
-  return `${shown.length ? shown.map((s) => {
-      if (s.act) return `<button class="hist-row" data-action="act-see" data-day="${s.date}" data-id="${esc(s.id)}">
+  return `${shown.length ? shown.map((s, i) => {
+      const yr = yearMark(s.date, shown[i - 1]?.date);
+      if (s.act) return `${yr}<button class="hist-row" data-action="act-see" data-day="${s.date}" data-id="${esc(s.id)}">
         <span class="hist-day"><b>${fromKey(s.date).getDate()}</b><small>${fmtDate(s.date, { month: 'short' }).replace('.', '')}</small></span>
         <span class="grow"><b>${esc(tr(s.name))}</b><br><span class="small muted">${fmtDate(s.date, { weekday: 'long' })} · ${fmtMin(s.min * 60)}${s.km > 0 ? ` · ${distT(s.km)}` : ''} · ${s.kcal} kcal</span></span>${ic('chevR', 'chev')}</button>`;
       const rec = sessionRecords(s), vol = sessionVolume(s);
-      return `<button class="hist-row" data-action="session-open" data-id="${esc(s.id)}">
+      return `${yr}<button class="hist-row" data-action="session-open" data-id="${esc(s.id)}">
         <span class="hist-day"><b>${fromKey(s.date).getDate()}</b><small>${fmtDate(s.date, { month: 'short' }).replace('.', '')}</small></span>
         <span class="grow"><b>${esc(tr(s.name))}</b><br><span class="small muted">${fmtDate(s.date, { weekday: 'long' })} · ${fmtMin(s.duration)}${vol ? ` · ${fmtTons(vol)}` : ''}${s.cardio ? ` · ${s.cardio.km ? `${distT(s.cardio.km)} · ` : ''}${s.cardio.kcal} kcal` : ''}</span></span>
         ${rec ? `<span class="pill gold with-ic">${ic('trophy')}${rec}</span>` : ''}${s.cardio?.up ? `<span class="pill green with-ic">${ic('up')}${tr('palier')}</span>` : ''}${ic('chevR', 'chev')}</button>`;
@@ -159,7 +162,7 @@ export function weighListHTML() {
   return `<div class="card weigh-card">
     <div class="row between" style="margin-bottom:6px"><h2>${tr('Mes pesées')}</h2><span class="small muted">${tr('touche pour corriger')}</span></div>
     ${shown.map((w) => { const prev = L[L.indexOf(w) + 1], dd = prev ? round1(bwv(w.kg) - bwv(prev.kg)) : null;   // v0.10.234 : écart des deux poids affichés (−3 lb, pas −3,1)
-      return `<button class="hist-row" data-action="weigh-edit" data-d="${w.date}">
+      return `${yearMark(w.date, L[L.indexOf(w) - 1]?.date)}<button class="hist-row" data-action="weigh-edit" data-d="${w.date}">
         <span class="hist-day"><b>${fromKey(w.date).getDate()}</b><small>${fmtDate(w.date, { month: 'short' }).replace('.', '')}</small></span>
         <span class="grow"><b>${bwN(w.kg)} ${BU()}</b><br><span class="small muted">${fmtDate(w.date, { weekday: 'long' })}${dd ? ` · ${dd > 0 ? '+' : '−'}${kg(Math.abs(dd))} ${BU()}` : dd === 0 ? ` · ${tr('stable')}` : ''}</span></span>${ic('chevR', 'chev')}</button>`; }).join('')}
     ${L.length > 5 ? `<button class="plain block" data-action="more" data-k="weighAll" aria-expanded="${!!UI.weighAll}">${UI.weighAll ? tr('Voir moins') : tr('Voir tout ({n})', { n: L.length })}</button>` : ''}

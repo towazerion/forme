@@ -281,7 +281,7 @@ export function challengeRow(c) {
   else line = `${chVal(c, st.v)} / ${chGoal(c)} · ${chWhen(c, st)}`;
   const rank = peers && !c.team && c.t !== 'p' ? chBoard(c, mine).find((x) => x.me).pos : 0;
   return `<button class="ch-row ${st.won ? 'won' : ''} ${st.over && !st.won ? 'lost' : ''}" data-action="ch-open" data-id="${c.id}">
-    <span class="ch-ic">${ic(st.won ? 'check' : c.team ? 'users' : CH_TYPES[c.t].ic)}</span>
+    <span class="ch-ic">${ic(st.won ? 'check' : c.team ? 'users' : CH_TYPES[c.t]?.ic || 'flag')}</span>
     <span class="grow"><b class="ch-t">${esc(chName(c))}</b>
       <span class="small muted">${line}</span>
       <span class="bar ch-bar"><i style="width:${Math.round(st.pct * 100)}%"></i>${pace ? `<em style="left:${Math.round(pace.mark * 100)}%" aria-hidden="true"></em>` : ''}</span>

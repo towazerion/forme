@@ -180,9 +180,11 @@ export function dataSummary() {
   return S.lastBackup ? tr('sur ce téléphone · exporté le {d}', { d: fmtDate(S.lastBackup, { day: 'numeric', month: 'long' }) }) : tr('sur ce téléphone · jamais exporté');
 }
 /** inAccount : affiché sous le compte (v0.9.32, groupe « Compte et données ») : sans redire la synchro ni « Créer un compte » */
-/** v0.10.82 · après un import de fichier (sans compte) : revenir aux données d'avant, pendant 14 jours. */
+/** Import qui peut s'annuler : la copie d'avant existe et ces données sont bien celles du compte ouvert (ou d'aucun compte). */
+export const undoable = () => ((cloudUser() ? S.owner === cloudUser().id : !S.owner) ? beforeAt() : 0);
+/** v0.10.82 · après un import de fichier : revenir aux données d'avant, pendant 14 jours. */
 export function undoImportHTML() {
-  const at = cloudUser() ? 0 : beforeAt();
+  const at = undoable();
   if (!at) return '';
   return `<button class="plain block with-ic" data-action="undo-import" style="margin-top:8px">${ic('undo')}${tr('Revenir aux données d\'avant l\'import')}</button>
     <p class="small muted center" style="margin:4px 0 0">${tr('Copie du {d}, gardée 14 jours.', { d: new Date(at).toLocaleDateString(LOC(), { day: 'numeric', month: 'long' }) })}</p>`;
@@ -193,7 +195,7 @@ export function dataHTML(inAccount = false) {
     <button class="plain block with-ic csv-b" data-action="export-csv" style="margin-top:8px">${ic('share')}${tr('Tout en tableau (CSV) : séances, repas, pesées')}</button>${importNote()}${undoImportHTML()}`;
   if (!cloudUser()) {
     return `<p class="small muted" style="margin-bottom:12px">${tr('Sans compte, tout reste sur ce téléphone, photos comprises : rien n\'est envoyé. Si tu le perds ou changes de téléphone, seul un fichier exporté permet de tout retrouver.')}</p>
-      ${cloudOn() && !inAccount ? `<button class="tinted block" data-action="fr-signin">${tr('Créer un compte : tout sera sauvegardé')}</button>` : ''}${file}`;
+      ${cloudOn() && !inAccount ? `<button class="tinted block" data-action="fr-signin">${tr(S.owner ? 'Me reconnecter à mon compte' : 'Créer un compte : tout sera sauvegardé')}</button>` : ''}${file}`;
   }
   const cy = hasSecret(), ok = S.settings.healthCloud === true, bl = S.settings.bodyLocal === true;
   const online = ['Séances, programme et charges', ...(bl ? [] : ['Nutrition et repas', 'Pesées et mensurations']), 'Sports en plus', 'Photos de progression', 'Réglages'];
@@ -318,7 +320,7 @@ export const FAQ: [string, string][] = [
   ['Je viens de Strong ou Hevy', 'Exporte ton historique en CSV depuis l\'autre appli, puis dans Profil › Réglages › Données (ou Compte et données) : « Importer depuis Strong ou Hevy ». Tout se passe sur ton téléphone, rien n\'est envoyé.'],
   ['Partager mon programme avec un ami', 'Dans Profil › Mon programme : « Partager mon programme », ou « Partager cette séance » en ouvrant une de tes séances. Le lien contient les exercices, séries, reps et repos, jamais tes charges ni ton historique. Ton ami choisit d\'en faire son programme ou de juste ajouter les séances.'],
   ['Passer Forme en anglais', 'Profil › Réglages › Affichage et unités › Langue. Tes propres noms de séances et tes notes restent comme tu les as écrits.'],
-  ['Installer Forme sur mon téléphone', 'Dans le menu du navigateur : « Ajouter à l\'écran d\'accueil » (Safari : bouton Partager). Forme s\'ouvre alors comme une app, même hors ligne.'],
+  ['Installer Forme sur mon téléphone', 'Dans le menu du navigateur : « Ajouter à l\'écran d\'accueil » (Safari : bouton Partager). Forme s\'ouvre alors comme une app, même hors ligne. Sur iPhone, l\'app installée repart de zéro : crée ton compte ou exporte un fichier avant, pour y retrouver tes données.'],
 ];
 /** Infos utiles pour un signalement : version et appareil, rien de personnel. */
 export const bugInfo = () => `Forme v${APP_VERSION} · ${typeof navigator !== 'undefined' ? navigator.userAgent : ''}`;

@@ -1,7 +1,7 @@
-import { canRerender, render } from './render.ts';
+import { PAGES, canRerender, render } from './render.ts';
 import { settleChallenges } from './social.ts';
 import { CloudError, cloudFetch, cloudGet, cloudPut, cloudRpc, cloudState, cloudUser, pushLateSummary } from './cloud.ts';
-import { APP_VERSION, BAK, DATA_V, KEY, S, convertData, defaults, hydrate, daysBetween, isOutdated, keepBefore, MEM, save, setS, activeFor } from './core.ts';
+import { APP_VERSION, BAK, DATA_V, KEY, S, convertData, defaults, hydrate, daysBetween, isOutdated, keepBefore, MEM, save, setS, activeFor, UI, beforeAt, dropBefore, importWhy, addDays, dk } from './core.ts';
 import { syncDuos } from './duo.ts';
 import { logAppError } from './errors.ts';
 import { merge3, same, withIds } from './merge.ts';
@@ -202,6 +202,8 @@ function applyMerged(m) {
   save();   // v0.10.218 : l'affichage peut noter un badge ; non enregistré, il passait pour supprimé à l'ouverture suivante
 }
 
+/** L'accueil gardé en mémoire dit si la sauvegarde passe : refait quand ça change. */
+const homeAgain = () => { delete (PAGES as any).home; if (UI.tab === 'home' && canRerender()) render(); };
 /** Synchronise maintenant (le nom reste backupNow : appelé partout). Sans réseau : on réessaiera plus tard.
     Si un autre appareil écrit pendant l'échange, le serveur refuse (« conflict ») : on relit, on réunit, on renvoie. */
 export function backupNow() {
@@ -210,12 +212,13 @@ export function backupNow() {
   if (S.owner && S.owner !== cloudUser().id) return Promise.resolve(false);   // v0.9.89 : données d'un autre compte, jamais envoyées dans celui-ci
   if (backupBusy) return backupBusy;
   clearTimeout(backupTimer);
+  const wasErr = cloudState().backupErr;
   backupBusy = (async () => {
     for (let i = 0; ; i++) {
-      try { const ok = await syncOnce(); if (ok) { syncDuos(); if (settleChallenges() && canRerender()) render(); pushLateSummary(); } return ok; }
+      try { const ok = await syncOnce(); if (ok) { syncDuos(); if (settleChallenges() && canRerender()) render(); else if (wasErr) homeAgain(); pushLateSummary(); } return ok; }
       catch (e) { if (e?.code !== 'conflict' || i >= 3) throw e; }
     }
-  })().catch((e) => { const o = cloudState(); o.backupErr = e.code || 'error'; cloudPut(o); if (!(e instanceof CloudError)) logAppError(e); return false; })   // v0.10.0 : un plantage de la fusion remonte au journal
+  })().catch((e) => { const o = cloudState(); o.backupErr = e.code || 'error'; cloudPut(o); if (!wasErr) homeAgain(); if (!(e instanceof CloudError)) logAppError(e); return false; })   // v0.10.0 : un plantage de la fusion remonte au journal
     .finally(() => { backupBusy = null; });
   return backupBusy;
 }
@@ -257,7 +260,8 @@ async function syncOnce() {
   let base = readBase(uid);
   // téléphone vidé (données du navigateur effacées, app réinstallée) alors que la base parle de séances :
   // ce n'est pas « tout supprimer », c'est un téléphone neuf → on reprend le compte sans rien effacer
-  if (base && phoneIsEmpty() && !thin(base.data)) base = null;
+  // (v0.10.274 : sauf si la personne vient d'annuler un import sur un compte neuf : le fichier revenait tout seul)
+  if (base && phoneIsEmpty() && !thin(base.data) && !cloudState().undone) base = null;
   // v0.10.169 : copies figées (une séance terminée pendant l'aller-retour ne doit pas entrer dans la base sans être partie)
   const local = JSON.parse(JSON.stringify(syncable(S)));
   let merged = local, online = base ? base.data : null;
@@ -322,7 +326,7 @@ async function syncOnce() {
   }
   if (isOutdated()) return false;
   writeBase(uid, at, out);
-  const n = cloudState(); n.backupAt = at || new Date().toISOString(); n.syncAt = new Date().toISOString(); n.backupErr = ''; cloudPut(n);
+  const n = cloudState(); n.backupAt = at || new Date().toISOString(); n.syncAt = new Date().toISOString(); n.backupErr = ''; delete n.undone; cloudPut(n);
   return true;
 }
 
@@ -469,6 +473,77 @@ export async function photoWipe() {
   }
 }
 
+/** v0.10.274 · remplace les données de ce téléphone par celles d'un fichier. Rend true (annulable), false (pas de place pour
+    la copie d'avant) ou null (pas de place pour le fichier : rien n'a changé). Un fichier illisible lève une erreur avant tout. */
+export function importState(d): boolean | null {
+  // v0.9.69 : le compte et la séance en cours restent ceux de ce téléphone ; les zones ménagées aussi, sauf s'il n'en a aucune
+  // (les séances allégées qui restent après une maladie d'ici, elles, ne se perdent pas)
+  // v0.10.169 : les accords de ce téléphone (cycle en ligne, poids et repas gardés ici) ne viennent jamais d'un fichier
+  const C = S.care, F = d.care && typeof d.care === 'object' && !Array.isArray(d.care) ? { ...d.care, ...(d.care.sick?.s >= addDays(dk(), -21) ? {} : { sick: null }) } : null;   // une maladie notée il y a des mois dans un vieux fichier ne revient pas
+  const next = hydrate({ ...d, owner: S.owner, active: activeFor(d), care: !F || C?.zones?.length || C?.sick ? C : { ...C, ...F, after: C?.after > 0 ? C.after : F.after },
+    settings: { ...(d.settings && typeof d.settings === 'object' ? d.settings : {}), healthCloud: S.settings.healthCloud, bodyLocal: S.settings.bodyLocal } });
+  const was = copyRead(), put = () => { try { localStorage.setItem(KEY, JSON.stringify(next)); return true; } catch (e) { return false; } };
+  let kept = keepBefore(importWhy(), brought(next));   // v0.10.82 : l'import s'annule (Réglages › Données) ; avec un compte aussi
+  if (!put()) { dropBefore(); kept = false; if (!put()) { copyBack(was); return null; } }   // la copie d'avant prenait la place (avant : « Fichier invalide »)
+  if (!cloudUser()) forgetSync();   // v0.10.233 : à la reconnexion, le fichier et le compte sont réunis (avant : les séances absentes du fichier partaient du compte)
+  setS(next); save();
+  return kept;
+}
+/* Annuler un import. Avec un compte, ce téléphone a pu recevoir entre-temps ce qu'un autre appareil avait noté (même avant l'import) : remettre
+   la copie telle quelle l'effaçait du compte. La copie retient donc ce que le fichier avait apporté (imp) : tout ce qui n'était ni dans la copie ni
+   dans le fichier a été noté depuis, ici ou ailleurs, et reste. */
+/** Ce qui se note au fil des jours : listes (et la clé d'un élément), ou journaux rangés par jour (clé vide). */
+const NOTED: [string, string][] = [['sessions', 'id'], ['weights', 'date'], ['measures', 'date'], ['goals', 'id'], ['skills', 'id'], ['recipes', 'id'], ['mealSets', 'id'], ['social.challenges', 'id'], ['cycle.periods', 's'],
+  ['cycle.log', ''], ['meals', ''], ['activities', ''], ['mob', ''], ['water', ''], ['food', '']];
+const inPath = (d, p: string) => p.split('.').reduce((o, k) => o?.[k], d);
+export function notedKeys(d): string[] {
+  d = withIds(d);
+  const c = d.care || {}, out = NOTED.flatMap(([p, id]) => {
+    const v = inPath(d, p) || {};
+    return id ? (Array.isArray(v) ? v.map((x) => `${p} ${x?.[id]}`) : []) : Object.entries<any>(v).flatMap(([k, x]) => (Array.isArray(x) ? x.map((y) => `${p} ${k} ${y?.id}`) : [`${p} ${k}`]));
+  });
+  return [...out, ...(Array.isArray(c.zones) ? c.zones.map((z) => `zone ${z.z} ${z.s}`) : []), ...(c.sick ? [`sick ${c.sick.s}`] : []), ...(c.after > 0 ? ['after'] : [])];
+}
+/** Ce que next apporte par rapport à l'état actuel. */
+const brought = (next) => { const had = new Set(notedKeys(S)); return notedKeys(next).filter((k) => !had.has(k)); };
+const copyKeys = () => ['', '.at', '.why'].map((k) => KEY + '.avant' + k), copyRead = () => copyKeys().map((k) => localStorage.getItem(k));
+const copyBack = (was) => { try { copyKeys().forEach((k, i) => { if (was[i] != null) localStorage.setItem(k, was[i]); }); } catch (e) { dropBefore(); } };
+/** Ajoute à prev ce que now contient en plus et qui n'est pas dans `no`. */
+function addNoted(prev, now, no: Set<string>) {
+  for (const [p, id] of NOTED) {
+    const from = inPath(now, p); if (!from || typeof from !== 'object') continue;
+    const path = p.split('.'), last = path.pop(), into = () => path.reduce((o, k) => (o[k] ||= {}), prev);
+    if (id) {
+      const add = from.filter((x) => !no.has(`${p} ${x?.[id]}`)); if (!add.length) continue;
+      const o = into(), by = p === 'sessions' ? 'date' : id; o[last] = [...(Array.isArray(o[last]) ? o[last] : []), ...add];
+      if (by !== 'id') o[last].sort((a, b) => String(a[by]).localeCompare(String(b[by])));
+    } else for (const [k, x] of Object.entries<any>(from)) {
+      if (!Array.isArray(x)) { if (!no.has(`${p} ${k}`)) { const o = into(); o[last] = { ...o[last], [k]: x }; } continue; }
+      const add = x.filter((y) => !no.has(`${p} ${k} ${y?.id}`)); if (add.length) { const o = into(); o[last] = { ...o[last], [k]: [...(o[last]?.[k] || []), ...add] }; }
+    }
+  }
+  return prev;
+}
+/** Remet les données d'avant l'import ; l'état actuel prend la place de la copie. false : pas de place pour les deux, rien n'a changé. Copie illisible : erreur avant tout. */
+export function undoImport(): boolean {
+  const at = beforeAt(), { imp, ...prev } = JSON.parse(localStorage.getItem(KEY + '.avant'));
+  if (!at || !Array.isArray(prev.sessions) || !Array.isArray(prev.templates)) throw new Error('format');
+  const u = (d) => (d.settings?.unit === 'lb' ? 'lb' : 'kg'), now: any = { ...withIds(S) };
+  // v0.10.105 : copie d'une version d'avant (sans imp) : seulement les séances terminées après la copie
+  if (!Array.isArray(imp)) for (const k of Object.keys(now)) if (k === 'sessions') now.sessions = now.sessions.filter((s) => +s.end > at); else if (k !== 'settings') delete now[k];
+  if (u(prev) !== u(S)) { const o = { settings: { unit: u(S) }, sessions: JSON.parse(JSON.stringify(now.sessions)) }; convertData(o, u(prev)); now.sessions = o.sessions; }   // fichier en livres : les séances faites depuis reviennent en kilos
+  const no = new Set<string>(Array.isArray(imp) ? imp : []), c = S.care;
+  const care = c && { ...c, zones: (c.zones || []).filter((z) => !no.has(`zone ${z.z} ${z.s}`)), sick: c.sick && no.has(`sick ${c.sick.s}`) ? null : c.sick, after: no.has('after') ? 0 : c.after };   // la zone d'un fichier repart avec lui
+  // les accords de ce téléphone (cycle en ligne, poids et repas gardés ici) restent ceux d'aujourd'hui, jamais ceux de la copie
+  const next = hydrate({ ...addNoted({ ...prev }, now, new Set([...notedKeys(prev), ...no])), settings: { ...prev.settings, healthCloud: S.settings.healthCloud, bodyLocal: S.settings.bodyLocal }, owner: S.owner, active: activeFor(prev), care });
+  // l'état remis d'abord, puis la copie : jamais plus de place qu'il n'en faut à la fin
+  const was = copyRead(), imp2 = brought(next); dropBefore();
+  let ok = true; try { localStorage.setItem(KEY, JSON.stringify(next)); ok = keepBefore(importWhy(), imp2); } catch (e) { ok = false; }
+  if (!ok) { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* save() libérera de la place */ } copyBack(was); return false; }
+  setS(next); save();
+  if (cloudUser() && phoneIsEmpty()) { const o = cloudState(); o.undone = true; cloudPut(o); }   // voir syncOnce
+  return true;
+}
 /** Juste après la connexion : rien en ligne → on sauvegarde ; téléphone vide → on reprend ; sinon on demande. */
 export async function syncAfterSignIn() {
   const id = cloudUser()?.id;
@@ -482,7 +557,9 @@ export async function syncAfterSignIn() {
   if (!b) { await backupNow(); return 'saved'; }
   if (phoneIsEmpty() && !phoneHasMore()) { const r = await restoreBackup(b); return r.locked ? 'restored-locked' : 'restored'; }
   // ce téléphone et le compte ont chacun des données : on les réunit (une copie de ce téléphone reste à part)
-  keepBefore('sync');   // copie de sécurité (v0.10.105 : marquée « synchro », elle ne se propose pas comme annulation d'import)
+  // copie de sécurité (v0.10.105 : marquée « synchro », elle ne se propose pas comme annulation d'import) ; v0.10.274 : même compte et dernier état
+  // commun connu : une synchro ordinaire, l'import d'avant la déconnexion reste annulable (14 jours promis)
+  if (!(beforeAt() && readBase(id))) keepBefore('sync');
   await backupNow();
   return 'merged';
 }

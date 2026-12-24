@@ -16,9 +16,9 @@ import { ACTIONS_AMIS, addSessionPhoto, sumPhotoFeed, sumPhotoPick } from './ami
 import { CARDIO, CARDIO_LV, CARDIO_MODES, TRACKS, cardioPlan, cardioTemplate, cdGo, cdPause, cdRaw, cdSkip, cdStop, clampStage, finishCardio, setTrack, stageLabel, stageMinutes, stageTxt, startStage, timelineHTML, tplDuration, trackBlocks, trackOf, sameTrack, cardioSplit } from './cardio.ts';
 import { ACTIONS_CARDS_LAZY, cardChange, openCard } from './cardsLazy.ts';
 import { ACTIONS_CARE, careLoad } from './care.ts';
-import { CLOUD, CloudError, cloudMsg, cloudOn, cloudPushScores, cloudPushSummary, cloudState, cloudUser, resetOnline } from './cloud.ts';
+import { CLOUD, CloudError, cloudMsg, cloudOn, cloudPushScores, cloudPushSummary, cloudState, cloudUser, dropLost, resetOnline } from './cloud.ts';
 import { ACTIONS_CLUBS } from './clubs.ts';
-import { timed, $, actsOf, addDays, APP_VERSION, avg7, beforeAt, BU, bwk, bwN, bwT, bwv, capacityOf, CATALOG, convertLoads, daysBetween, defaults, distK, dk, DU, E, equipPickHTML, esc, equipSet, exerciseSetup, exFiltersHTML, exListHTML, fits, equipTxt, fday, fmtDate, foodStatus, forgetLocal, gear, groupOf, haveToggle, hydrate, keepBefore, KEY, kg, LEN, mealsOf, MODELS, muscleBadge, newExercise, nextTemplate, norm, num, nutritionAdvice, phoneImperial, setUnits, openCustomEx, openExPicker, openGear, openPlates, placeDefaults, placeOf, PLATES, PLATES_LB, platesList, RESTORED, round1, round2, S, save, saveCustomEx, setKcal, setPerWeek, setS, smooth, SWAP_RESET, tplById, U, UI, uid, weightStatus, summarySession, dbGear, catalogOf, activeFor, onePair } from './core.ts';
+import { timed, $, actsOf, addDays, APP_VERSION, avg7, BU, bwk, bwN, bwT, bwv, capacityOf, CATALOG, convertLoads, daysBetween, defaults, distK, dk, DU, E, equipPickHTML, esc, equipSet, exerciseSetup, exFiltersHTML, exListHTML, fits, equipTxt, fday, fmtDate, foodStatus, forgetLocal, gear, groupOf, haveToggle, kg, LEN, mealsOf, MODELS, muscleBadge, newExercise, nextTemplate, norm, num, nutritionAdvice, phoneImperial, setUnits, openCustomEx, openExPicker, openGear, openPlates, placeDefaults, placeOf, PLATES, PLATES_LB, platesList, RESTORED, round1, round2, S, save, saveCustomEx, setKcal, setPerWeek, setS, smooth, SWAP_RESET, tplById, U, UI, uid, weightStatus, summarySession, dbGear, catalogOf, onePair } from './core.ts';
 import { ACTIONS_CYCLE, CY, cyPeriods, cyc, periodStart } from './cycle.ts';
 import { errorsBoot, logAppError } from './errors.ts';
 import { ACTIONS_FEEDLIFE, findPost, refreshPost, setPostPhoto } from './feedlife.ts';
@@ -55,11 +55,11 @@ import { ACTIONS_PUBLIC } from './public.ts';
 import { pauseOn, pauseSet } from './rank.ts';
 import { canRerender, countUp, render, repaintColors, PAGES } from './render.ts';
 import { CELEB, chainOf, closeCeleb, finishSession, levelAfter, logOutcome, openMemo, openSetEdit, roundTo, sessionEnough, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, takeSuggested, uniOf, upLoad, downLoad, freeVariant, partOf, startNow, settleItems, liveW, sugFor } from './session.ts';
-import { bugInfo, downloadReminders, remindCfg, xSummary } from './settings.ts';
+import { bugInfo, downloadReminders, remindCfg, xSummary, undoable } from './settings.ts';
 import { shareSend, shareSession } from './share.ts';
 import { ACTIONS_SOCIAL, handleIncoming, incomingFromUrl, social } from './social.ts';
 import { csvExport, openMuscle } from './stats.ts';
-import { cloudWipeData, forgetSync, photoForget, photoSync } from './sync.ts';
+import { cloudWipeData, forgetSync, photoForget, photoSync, importState, undoImport } from './sync.ts';
 import { SH, T, setSheetExit, applyTheme, buzz, closeSheet, ic, kbWatch, keepAwake, openChoices, openStepper, renderStep, stepAsk, stepClear, restWords, restoreRest, shiftTimer, showSheet, srSay, startRest, stopTimer, themeTxt, watchHeadings, toast, unfold, setModal, announceRest } from './ui.ts';
 import type { Ev } from './types.ts';
 
@@ -1310,19 +1310,12 @@ export const ACTIONS = {
     } catch (e) { /* partage annulé */ }
   },
   import: () => $('#import-file').click(),
-  // v0.10.82 · revenir aux données d'avant un import (sans compte seulement : avec un compte, la synchro et la fusion s'en chargeraient mal)
+  // v0.10.82 · revenir aux données d'avant un import (v0.10.274 : avec un compte aussi ; ce qui a été noté depuis reste, voir undoImport dans sync.ts)
   'undo-import': () => {
-    const raw = localStorage.getItem(KEY + '.avant'), at = beforeAt();
-    if (!raw || !at || cloudUser()) return;
-    if (!confirm(tr('Remettre les données d\'avant l\'import ? Les séances faites depuis restent. Le reste d\'aujourd\'hui est gardé à part : tu pourras revenir en arrière. Les photos ne changent pas.'))) return;
-    const prev = JSON.parse(raw);
-    if (!prev || !Array.isArray(prev.sessions) || !Array.isArray(prev.templates)) { toast(tr('Fichier invalide')); return; }
-    // v0.10.105 · les séances faites après l'import (terminées après la copie) ne disparaissent pas avec l'annulation
-    const had = new Set(prev.sessions.map((s) => s.id)), since = S.sessions.filter((s) => !had.has(s.id) && +s.end > at);
-    keepBefore();
-    const next = hydrate({ ...prev, sessions: [...prev.sessions, ...since], owner: S.owner, active: activeFor(prev), care: S.care });
-    localStorage.setItem(KEY, JSON.stringify(next));
-    setS(next); save(); render(true); toast(tr('Données d\'avant remises'));
+    if (!undoable()) return;
+    if (!confirm(tr('Remettre les données d\'avant l\'import ? Ce que tu as noté depuis reste. Tu pourras revenir en arrière. Les photos ne changent pas.'))) return;
+    try { if (!undoImport()) { toast(tr('Mémoire pleine : exporte une sauvegarde dans Profil › Réglages › Compte et données')); return; } } catch (e) { toast(tr('Fichier invalide')); return; }
+    render(true); toast(tr('Données d\'avant remises'));
   },
   reset: async () => {
     const acct = !!cloudUser();
@@ -1340,7 +1333,7 @@ export const ACTIONS = {
     }
     // v0.10.151 : tout effacer garde la langue (un anglophone retombait sur l'accueil en français)
     const lang = S.settings?.lang; dropSession(); forgetLocal(); setS(defaults()); if (lang) S.settings.lang = lang;
-    if (acct) S.owner = cloudUser()?.id; else forgetSync();   // v0.10.233 : le téléphone sait encore à qui il est ; sans compte connecté, il ne se compare plus à l'ancien état commun
+    if (acct) S.owner = cloudUser()?.id; else { forgetSync(); dropLost(); }   // v0.10.233 : le téléphone sait encore à qui il est ; sans compte connecté, il ne se compare plus à l'ancien état commun
     if (left.length) social().chLeft = Object.fromEntries(left.map((id) => [id, dk()]));   // défis de club quittés : pas de réinscription d'office
     save(); await PDB.clear().catch(() => {}); setPhotos([]); UI.tab = 'home'; render(true); renderOnboard(); toast(tr('Données effacées'));
   },
@@ -1621,17 +1614,8 @@ export function boot() {
         if (!confirm(tr(cloudUser() ? 'Remplacer tes données par celles du fichier, sur ce téléphone et sur ton compte ?' : 'Remplacer les données actuelles par celles du fichier ?'))) return;
         const photos = Array.isArray(d.photos) ? d.photos : null;
         delete d.photos;
-        // v0.10.169 : avec un compte aussi, une copie d'avant l'import reste sur le téléphone (récupérable, sans bouton Annuler)
-        const saved = keepBefore(cloudUser() ? 'import-compte' : 'import');
-        const kept = cloudUser() || saved;   // v0.10.82 : sans compte, l'import peut s'annuler (Réglages › Données) ; v0.10.136 : false si pas de place
-        // v0.9.69 : le compte, la séance en cours et les zones ménagées restent ceux de ce téléphone ; le fichier doit se lire en entier
-        Object.assign(d, { owner: S.owner, active: activeFor(d), care: S.care });
-        // v0.10.169 : les accords de ce téléphone (cycle en ligne, poids et repas gardés ici) ne viennent jamais d'un fichier
-        d.settings = { ...(d.settings && typeof d.settings === 'object' ? d.settings : {}), healthCloud: S.settings.healthCloud, bodyLocal: S.settings.bodyLocal };
-        if (!cloudUser()) forgetSync();   // v0.10.233 : à la reconnexion, le fichier et le compte sont réunis (avant : les séances absentes du fichier partaient du compte)
-        const next = hydrate(d);
-        localStorage.setItem(KEY, JSON.stringify(next));
-        setS(next); save();
+        const kept = importState(d);
+        if (kept === null) { toast(tr('Pas assez de place sur ce téléphone pour ce fichier')); return; }
         // v0.10.141 : seulement de vraies images (un fichier fabriqué pouvait glisser du code dans la page)
         // v0.10.149 : image base64 stricte (« data:image/x" onerror=… » passait) et date valide
         const good = (photos || []).filter((p) => isPhoto(p) && typeof p.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p.date));
