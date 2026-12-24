@@ -8485,6 +8485,21 @@ test('sauvegarde sans compte (relecture v0.10.276) : le jour montré est gardé,
 test('Mes exercices (relecture v0.10.276) : le nom ne passe plus sous les chiffres à 320 px', () => {
   const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8'); expect([/\.my-ex-v \{[^}]*nowrap/.test(css), /\.my-ex-n \{[^}]*min-width: min-content/.test(css)], [false, true]);
 });
+// v0.10.277 · mémoire d'un affichage : mêmes écrans, plus vite
+test('mémoire d\'un affichage (v0.10.277) : mêmes écrans avec et sans, oubliée dès qu\'une donnée change, jamais pendant une simulation', () => {
+  cloudConf(); T.S.care = undefined; T.S.cycle = { on: false }; T.S.settings.perWeek = 3; semaines([3, 2, 3, 1, 3, 3], 1); T.S.owner = 'u1';
+  T.S.templates = ['A', 'B'].map((n) => ({ id: 't' + n, name: 'Full body ' + n, rotation: true, exercises: [ex({}), ex({ name: 'Presse à cuisses', w: 100 })] })); T.S.weights = [40, 20, 5, 0].map((n, i) => ({ date: day(n), kg: 80 + i / 2 }));
+  T.S.sessions.forEach((s, i) => { s.tplId = 'tA'; s.results = [{ name: 'Chest press', w: 40 + i, reps: 10, sets: 3, outcome: 'done' }, { name: 'Presse à cuisses', w: 100, reps: 8 + (i % 4), sets: 3, outcome: i % 5 ? 'done' : 'fail' }]; });
+  store.set(T.CLOUD_STORE, JSON.stringify({ session: { access: 'a', refresh: 'r', exp: Date.now() + 36e5, user: { id: 'u1' } }, profile: { id: 'u1', name: 'Tom', code: 'AB' }, queue: [], cache: { me: { id: 'u1' }, friends: [{ id: 'u2', name: 'Léa', status: 'friend', since: new Date(Date.now() - 9e9).toISOString(), sum: { wk: [1, 3, 3], pw: 3, w0: +T.weekStart(today).replace(/-/g, ''), total: 9, last: day(1) } }], feed: [{ id: 5, user_id: 'u2', kind: 'session', created_at: new Date().toISOString(), data: { n: 'Push', min: 40 } }], cheers: [], comments: [], nudges: [], challenges: [], members: [], guilds: [], gfeed: [], gmembers: [], at: Date.now() } }));
+  const views = { home: () => T.VIEWS.home(), amis: () => T.VIEWS.friends(), defis: () => { T.UI.amisTab = 'challenges'; const h = T.VIEWS.friends(); T.UI.amisTab = 'feed'; return h; }, force: () => T.strengthTab(), activite: () => { T.UI.pTab = 'activity'; return T.VIEWS.progress(); }, profil: () => T.VIEWS.settings(), cloche: () => T.bellHTML() };
+  for (const [k, f] of Object.entries(views)) { f(); const a = f(); let b; T.duringRender(() => { b = f(); }); if (a !== b) { const i = [...a].findIndex((c, j) => c !== b[j]); throw new Error(`${k} : « ${a.slice(i - 40, i + 60)} » / « ${b.slice(i - 40, i + 60)} »`); } }
+  const up = JSON.stringify(T.upcoming(6)), wl = JSON.stringify(T.weekLog(T.addDays(today, 3)));
+  T.duringRender(() => { T.weekLog(); T.exHistory('Chest press'); expect(JSON.stringify(T.upcoming(6)), up, 'simulation :'); expect(JSON.stringify(T.weekLog(T.addDays(today, 3))), wl, 'rien de la simulation ne reste :');
+    const n = T.avg7(today); T.S.weights[3].kg = 90; expect(T.avg7(today), n); T.save(); expect(T.avg7(today) > n, true, 'après un enregistrement :');
+    const o = T.cloudState(); o.skip = true; T.cloudPut(o); expect(T.cloudState().skip, true); T.cloudPut({ ...o, skip: false }); expect(T.cloudState().skip, false, 'un autre objet rangé :');
+    const s = T.S; T.S = { ...s, weights: [] }; expect(T.avg7(today), null, 'un autre état :'); T.S = s; });
+  let left = 0; try { T.duringRender(() => { throw new Error('x'); }); } catch (e) { left = T.avg7(today); T.S.weights[3].kg = 70; } expect(T.avg7(today) < left, true, 'un écran qui plante ne garde rien :'); cloudReset();
+});
 
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';

@@ -8,7 +8,7 @@ import { nf, own, pl, tr } from './i18n.ts';
 import { sumPhotoHTML } from './amis.ts';
 import { cardioGroups, cardioSummaryView, cardioView, isCardio, startCardio } from './cardio.ts';
 import { careAdjust, careHint, careNote, careZones, recovLeft, careLoad } from './care.ts';
-import { timed, $, MUSCLES, S, U, UI, addDays, barOf, barW, bodySvg, capacityOf, catalogOf, daysBetween, dk, esc, fmtDate, fold, fromKg, groupOf, kg, muscleBadge, nearLoads, newExercise, nextTemplate, norm, platesFor, platesHTML, plateTxt, round1, round2, save, stagnation, summarySession, tplById, uid, variantOf, warmupSets, weekStart, dumbTxt, nearLoad, upOk, topW, repsAt } from './core.ts';
+import { sessOf, timed, $, MUSCLES, S, U, UI, addDays, barOf, barW, bodySvg, capacityOf, catalogOf, daysBetween, dk, esc, fmtDate, fold, fromKg, groupOf, kg, muscleBadge, nearLoads, newExercise, nextTemplate, norm, platesFor, platesHTML, plateTxt, round1, round2, save, stagnation, summarySession, tplById, uid, variantOf, warmupSets, weekStart, dumbTxt, nearLoad, upOk, topW, repsAt } from './core.ts';
 import { cycleGentle } from './cycle.ts';
 import { postMoment } from './feedlife.ts';
 import { SHORT_N } from './feel.ts';
@@ -211,7 +211,7 @@ export const comebackTxt = (b, bw = false) => tr(mamaHold() ? (bw ? 'Reprise apr
 /** v0.10.228 · Exercice laissé de côté bien plus longtemps que d'habitude alors que les séances ont continué (zone ménagée, remplacement) :
     jours depuis la dernière fois et part de la charge à reprendre, ou null. Quatre semaines au moins, et deux fois l'intervalle normal de la rotation. */
 export function longGap(name, today = dk()) {
-  const k = norm(name), D = [...new Set(S.sessions.filter((s) => (s.results || []).some((r) => norm(r.name) === k && r.outcome && r.outcome !== 'skip')).map((s) => s.date))].sort();
+  const k = norm(name), D = [...new Set(sessOf(name).filter((s) => (s.results || []).some((r) => norm(r.name) === k && r.outcome && r.outcome !== 'skip')).map((s) => s.date))].sort();
   if (!D.length) return null;
   // l'intervalle habituel de CET exercice (médiane des derniers écarts), et au moins celui de la rotation au rythme réel des 8 dernières semaines : moins de séances n'est pas un exercice oublié
   const gaps = D.slice(-7).map((d, i, a) => (i ? daysBetween(a[i - 1], d) : 0)).slice(1).sort((a, b) => a - b), days = daysBetween(D[D.length - 1], today);
@@ -526,7 +526,7 @@ export function lastResult(name, sessions = S.sessions) {
 /** Meilleure charge réussie (Fait ou Facile) pour un exercice. */
 export function bestWeight(name, sessions = S.sessions) {
   let best = null;
-  for (const s of sessions) for (const r of s.results) if (norm(r.name) === norm(name) && r.w && (r.outcome === 'done' || r.outcome === 'easy')) best = Math.max(best ?? 0, topW(r));
+  const nn = norm(name); for (const s of sessOf(name, sessions)) for (const r of s.results) if (norm(r.name) === nn && r.w && (r.outcome === 'done' || r.outcome === 'easy')) best = Math.max(best ?? 0, topW(r));
   return best;
 }
 
@@ -547,7 +547,7 @@ export const e1rm = (r) => {
 };
 export function bestE1rm(name, sessions = S.sessions) {
   let best = null;
-  for (const s of sessions) for (const r of s.results) if (norm(r.name) === norm(name)) { const v = e1rm(r); if (v) best = Math.max(best ?? 0, v); }
+  const nn = norm(name); for (const s of sessOf(name, sessions)) for (const r of s.results) if (norm(r.name) === nn) { const v = e1rm(r); if (v) best = Math.max(best ?? 0, v); }
   return best;
 }
 

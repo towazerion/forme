@@ -2,7 +2,7 @@ import { pl, tr } from './i18n.ts';
 import { avatar, weekBoard, weeksOf } from './amis.ts';
 import { cloudCache, cloudPut, cloudState, cloudUser } from './cloud.ts';
 import { clubMembers, clubWeek } from './clubs.ts';
-import { S, UI, addDays, daysBetween, dk, esc, weekStart } from './core.ts';
+import { S, UI, addDays, daysBetween, dk, esc, weekStart, aside } from './core.ts';
 import { calm, duoAll, duoMe, nudgeable, weekLeft } from './duo.ts';
 import { commentsOf } from './feedlife.ts';
 import { friendsOnly, nameOf, nudgedToday, onlineSumLine, watched } from './friends.ts';
@@ -28,7 +28,7 @@ export function socialGain(id: string, c = cloudCache(), today = dk()): Line[] {
   const snap = () => ({ mine: duoMe(today), duos: duoAll(c, today), board: weekBoard(c, today), ch: activeChallenges().filter((x) => x.online).map((x) => ({ x, st: challengeState(x, today) as any })),
     clubs: (c.guilds || []).map((g) => ({ g, ms: clubMembers(g, c, me, today) })).filter((x) => x.ms.length > 1).map(({ g, ms }) => ({ g, w: clubWeek(ms, today) })) });
   const now = snap(), all = S.sessions; let old: ReturnType<typeof snap>;
-  try { S.sessions = all.filter((s) => s.id !== id); old = snap(); } finally { S.sessions = all; }
+  try { S.sessions = all.filter((s) => s.id !== id); old = aside(snap); } finally { S.sessions = all; }
   const out: Line[] = [], shared = !!UI.summary?.posted && !UI.summary?.unposted;
   const lastOf = (u) => (c.feed || []).find((e) => e.user_id === u && SESS.includes(e.kind));
   // 0 · un rendez-vous tenu

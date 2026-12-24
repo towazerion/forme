@@ -372,8 +372,7 @@ export function notifs(c = cloudCache(), me = cloudUser()?.id) {
   return out.filter((x) => x.at).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 30);
 }
 export const unreadCount = (list = notifs()) => { const seen = Date.parse(cloudState().notifSeen || 0) || 0; return list.filter((x) => Date.parse(x.at) > seen).length; };
-export function bellHTML() {
-  const n = unreadCount();
+export function bellHTML(n = unreadCount()) {
   return `${ic('bell')}${n ? `<span class="bell-n">${n > 9 ? '9+' : n}</span>` : ''}`;
 }
 export function syncBell() {
@@ -382,7 +381,7 @@ export function syncBell() {
   const on = !!(cloudUser() && cloudCache()) && !inSess();
   b.hidden = !on;
   if (!on) return;
-  const html = bellHTML(), n = unreadCount();
+  const n = unreadCount(), html = bellHTML(n);
   if (b.dataset.html !== html) { b.innerHTML = html; b.dataset.html = html; }
   b.setAttribute('aria-label', n ? tr(pl(n) ? 'Notifications : {n} nouvelles' : 'Notifications : {n} nouvelle', { n }) : tr('Notifications'));
 }

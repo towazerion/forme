@@ -1,7 +1,7 @@
 import { reportError } from './errors.ts';
 import { tr } from './i18n.ts';
 import { feedPhotoTidy, feedPhotoWipe, fairWeeks } from './amis.ts';
-import { S, addDays, dk, groupOf, round1, save, uid, weekStart } from './core.ts';
+import { forget, once, S, addDays, dk, groupOf, round1, save, uid, weekStart } from './core.ts';
 import { defaultVis } from './feedlife.ts';
 import { challengeValue, cleanStr, medalsSummary, myName, profileSummary, social } from './social.ts';
 import { earnedBadges, sessionRecords, sessionSets } from './stats.ts';
@@ -52,7 +52,8 @@ export function cloudSummary(p: any = profileSummary()) {
 }
 
 /* ---------- État local : session, file d'envoi, dernières données reçues ---------- */
-export function cloudState() {
+export const cloudState = () => once('cs', cloudStateN);
+function cloudStateN(): any {
   let o = null;
   try { o = JSON.parse(localStorage.getItem(CLOUD_STORE)); } catch (e) { /* illisible : on repart de zéro */ }
   if (!o || typeof o !== 'object') o = {};
@@ -60,6 +61,7 @@ export function cloudState() {
   return o;
 }
 export function cloudPut(o) {
+  forget('cs');
   const json = JSON.stringify(o);
   // v0.10.266 : mémoire pleine : on libère les copies de confort, comme pour la base de synchro (sync.ts) ; avant, l'onglet Amis restait sur « Chargement… » sans un mot
   for (const drop of [[], ['forme.v3.avant', 'forme.v3.avant.at', 'forme.v3.avant.why'], ['forme.v3.bak']]) {

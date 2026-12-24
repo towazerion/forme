@@ -10,7 +10,7 @@ import { LOC, own, pl, tr, nf } from './i18n.ts';
 import { AFTER, VIEWS } from './consts.ts';
 import { CARDIO, cardioCard, paceTxt, stageTxt, trackOf } from './cardio.ts';
 import { cloudUser } from './cloud.ts';
-import { MUSCLES, bodySvg, catalogOf, muscleColor, timed, $, addDays, avg7, BU, bwN, daysBetween, dec, distT, distV, dk, DU, esc, fmtDate, fmtMin, foodStatus, fromKey, groupOf, kg, LB, LEN, lenK, lenV, muscleBadge, norm, num, progressList, round1, S, save, stagnation, targetAt, U, UI, weekStart, weightStatus, weightTxt, bwv, actsOf } from './core.ts';
+import { sessOf, MUSCLES, bodySvg, catalogOf, muscleColor, timed, $, addDays, avg7, BU, bwN, daysBetween, dec, distT, distV, dk, DU, esc, fmtDate, fmtMin, foodStatus, fromKey, groupOf, kg, LB, LEN, lenK, lenV, muscleBadge, norm, num, progressList, round1, S, save, stagnation, targetAt, U, UI, weekStart, weightStatus, weightTxt, bwv, actsOf } from './core.ts';
 import { PHASES, cycleDay, cycleTracks, cycleUsual, cycleWater } from './cycle.ts';
 import { demoSvg } from './demo.ts';
 import { howtoHTML } from './howto.ts';
@@ -458,7 +458,7 @@ export function setsOfResult(r) {
   return [...Array(r.sets || 0)].map(() => ({ reps: repsOf(r), w: r.w ?? null }));
 }
 /** Occurrences d'un exercice dans l'historique, de la plus ancienne à la plus récente. */
-export const exHistory = (name) => S.sessions.flatMap((s) => s.results.filter((r) => norm(r.name) === norm(name) && r.outcome && r.outcome !== 'skip').map((r) => ({ date: s.date, r })));
+export const exHistory = (name) => sessOf(name).flatMap((s) => s.results.filter((r) => norm(r.name) === norm(name) && r.outcome && r.outcome !== 'skip').map((r) => ({ date: s.date, r })));
 /** Records par nombre de reps : pour chaque repère, la meilleure charge tenue au moins autant de reps. */
 export function repRecords(name) {
   if (timed(name)) return [];

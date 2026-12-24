@@ -25,7 +25,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.276';
+export const APP_VERSION = '0.10.277';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -656,17 +656,18 @@ export function exerciseSetup(name) {
  * Stagnation : aucune meilleure performance sur les 4 dernières séances de l'exercice.
  * Performance = charge × (1 + reps / 30) : monte si la charge OU les reps montent.
  */
-export function stagnation(name) {
+export const stagnation = (name) => once('stag|' + name, () => stagnationN(name));
+function stagnationN(name) {
   // v0.10.246 : enceinte ou après une naissance, c'est l'app qui garde les charges : ce n'est pas stagner, et ces séances ne comptent pas ensuite
   const cy: any = S.cycle || {}, mam = typeof mamaQuiet === 'function' && mamaQuiet(); if (mam) return null;
   const held = (d) => ['preg', 'post'].some((m) => cy[m]?.since && d >= cy[m].since && (!cy[m].until || d <= cy[m].until)) || (cy.post?.birth && d >= cy.post.birth && d < addDays(cy.post.birth, 84));
   // v0.9.70 : par date ; une baisse voulue (reprise, décharge, retour de maladie) remet le compteur à zéro,
   // et les séances douces ou courtes ne comptent pas ; les séries notées font foi quand elles existent
-  const ss = [...S.sessions].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  const ss = once('ssort', () => [...S.sessions].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))), nn = norm(name);
   const cut = ss.reduce((k, s, i) => (s.back || s.deload || s.recov ? i : k), -1);
   // v0.9.89 : « Alléger et repartir » remet aussi le compteur de cet exercice à zéro (sinon la carte revient à chaque séance)
   const reset = own(S.stuckReset, norm(name)) || '';
-  const res = ss.slice(cut + 1).filter((s) => !s.soft && !s.short && s.date > reset && !held(s.date)).flatMap((s) => s.results.filter((r) => norm(r.name) === norm(name) && r.outcome !== 'skip' && r.next !== 'part'));   // v0.10.239 : une séance raccourcie n'est pas une stagnation
+  const own2 = RM ? new Set(sessOf(name)) : null, res = ss.slice(cut + 1).filter((s) => (!own2 || own2.has(s)) && !s.soft && !s.short && s.date > reset && !held(s.date)).flatMap((s) => s.results.filter((r) => norm(r.name) === nn && r.outcome !== 'skip' && r.next !== 'part'));   // v0.10.239 : une séance raccourcie n'est pas une stagnation
   if (res.length < 5) return null;
   // v0.10.246 : la charge vient de monter, ou les séances suivaient un cycle : « Tu stagnes » sous « +2,5 kg » se contredisait
   if (res[res.length - 1].next === 'weight' || res.slice(-4).some((r) => r.pz)) return null;
@@ -1028,7 +1029,8 @@ export function beforeAt() {
 export let S: State = load();
 dropOldCopies();
 /** Remplace tout l'état (nouvelle installation, sauvegarde reprise, données effacées). */
-export function setS(v) { S = v; }
+let RM: Map<string, any> | null = null;
+export function setS(v) { S = v; RM?.clear(); }
 /** Compteur de modifications : une page d'onglet gardée en mémoire n'est réutilisée que si rien n'a changé depuis. */
 export let DATA_V = 0;
 /* v0.9.76 · enregistrement plus léger : plusieurs save() dans un même geste (un appui qui note la série, lance le repos
@@ -1038,6 +1040,7 @@ let SAVE_BUSY = false, SAVE_AGAIN = false;
 export const SAVE_STATS = { writes: 0, calls: 0, bytes: 0 };
 const nextTick = (fn) => (typeof queueMicrotask === 'function' ? queueMicrotask(fn) : Promise.resolve().then(fn));
 export function save() {
+  RM?.clear();   // une donnée change pendant l'affichage (défi jugé…) : rien de ce qui était retenu ne vaut plus
   DATA_V++;
   SAVE_STATS.calls++;
   if (SAVE_BUSY) { SAVE_AGAIN = true; return; }
@@ -1324,7 +1327,17 @@ export function targetAt(k) {
   return p[p.length - 1].kg;
 }
 
-export function avg7(k) {
+/** Mémoire le temps d'UN affichage (rien ne change pendant render) : une même lecture n'est calculée qu'une fois. */
+export function duringRender(fn: () => void) { if (RM) return fn(); RM = new Map(); try { fn(); } finally { RM = null; } }
+export function once<V>(k: string, fn: () => V): V { if (!RM) return fn(); if (RM.has(k)) return RM.get(k); const v = fn(); RM.set(k, v); return v; }
+/** Sans cette mémoire : un calcul qui remplace S le temps d'une simulation (upcoming, socialGain). */
+export function aside<V>(fn: () => V): V { const keep = RM; RM = null; try { return fn(); } finally { RM = keep; } }
+/** Oublie une lecture (la donnée vient de changer pendant l'affichage). */
+export const forget = (k: string) => { RM?.delete(k); };
+/** Séances qui contiennent un exercice, rangées par nom normalisé, le temps d'un affichage (hors affichage : toutes les séances). */
+export const sessOf = (name, all = S.sessions) => (!RM || all !== S.sessions ? all : once('byEx', () => { const m = new Map<string, any[]>(); for (const s of S.sessions) for (const k of new Set<string>((s.results || []).map((r) => norm(r.name)))) { const l = m.get(k); if (l) l.push(s); else m.set(k, [s]); } return m; }).get(norm(name)) || []);
+export const avg7 = (k) => once('avg7|' + k, () => avg7N(k));
+function avg7N(k) {
   const from = addDays(k, -6);
   const v = S.weights.filter((w) => w.date >= from && w.date <= k).map((w) => w.kg);
   return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
@@ -1525,16 +1538,19 @@ export function progressList() {
   const first = new Map<any, any>(), firstR = new Map<any, any>();
   // v0.10.195 : le point de départ est une charge vraiment soulevée (un exercice passé ne compte pas)
   for (const s of S.sessions) for (const r of s.results) if (r.w > 0 && r.outcome && r.outcome !== 'skip' && !first.has(norm(r.name))) { first.set(norm(r.name), topW(r)); firstR.set(norm(r.name), repsAt(r)); }   // assistance (charge négative) : hors liste
-  const seen = new Set<any>(), out = [];
+  // une seule lecture de l'historique : la charge la plus lourde réussie, et les reps tenues à cette charge
+  const seen = new Set<any>(), out = [], bestOf = new Map<string, { w: number; r: number }>();
+  for (const s of S.sessions) for (const r of s.results || []) if (r.w > 0 && (r.outcome === 'done' || r.outcome === 'easy')) {
+    const k = norm(r.name), W = topW(r), b = bestOf.get(k); if (!b || W > b.w) bestOf.set(k, { w: W, r: repsAt(r) }); else if (W === b.w) b.r = Math.max(b.r, repsAt(r));
+  }
   for (const t of S.templates) for (const x of t.exercises) {
     const n = norm(x.name);
     if (seen.has(n) || !first.has(n) || !(x.w > 0)) continue;
     seen.add(n);
     // v0.10.246 : l'arrivée aussi est une charge réussie, pas celle prévue la prochaine fois
-    const best = Math.max(0, ...S.sessions.flatMap((s) => s.results || []).filter((r) => norm(r.name) === n && r.w > 0 && (r.outcome === 'done' || r.outcome === 'easy')).map((r) => topW(r)));
+    const b = bestOf.get(n), best = b?.w || 0, r0 = firstR.get(n) || 0;
     // à charge égale, les reps gagnées (« 60 → 60 kg » sous « Progrès » à quelqu'un qui avait pris deux reps partout)
-    const same = best === first.get(n) ? Math.max(0, ...S.sessions.flatMap((s) => s.results || []).filter((r) => norm(r.name) === n && (r.outcome === 'done' || r.outcome === 'easy') && topW(r) === best).map(repsAt)) : 0, r0 = firstR.get(n) || 0;
-    if (best) out.push({ name: x.name, from: first.get(n), to: best, ...(same > r0 && r0 > 0 ? { r0, r1: same } : {}) });
+    if (best) out.push({ name: x.name, from: first.get(n), to: best, ...(best === first.get(n) && b.r > r0 && r0 > 0 ? { r0, r1: b.r } : {}) });
   }
   const up = (p) => (p.to - p.from) / p.from + (p.r1 ? (p.r1 - p.r0) / 100 : 0);   // les charges d'abord, puis les reps
   return out.sort((a, b) => up(b) - up(a));

@@ -8,7 +8,7 @@ import { GOALS, profileOf, buildProgram } from './plan.ts';
 import { foodNoted, foodLow } from './foodlog.ts';
 import { sickOn, recovLeft } from './care.ts';
 import { LOC, nf, pl, tr, getLang } from './i18n.ts';
-import { $, BU, S, U, UI, addDays, avg7, bwN, catalogOf, daysBetween, dk, esc, fmtDate, fromKey, groupOf, kcalOf, kcalGoalOf, kg, nextTemplate, norm, protOf, round1, save, weekStart, perWeekAt, mealsOf, setPerWeek, nutritionAdvice, actsOf, foodWeek, repsAt, timed, topW, dayN } from './core.ts';
+import { $, BU, S, U, UI, addDays, avg7, bwN, catalogOf, daysBetween, dk, esc, fmtDate, fromKey, groupOf, kcalOf, kcalGoalOf, kg, nextTemplate, norm, protOf, round1, save, weekStart, perWeekAt, mealsOf, setPerWeek, nutritionAdvice, actsOf, foodWeek, repsAt, timed, topW, dayN, aside } from './core.ts';
 import { mamaAlert, mamaNoGoal, mamaRestHero, mamaSoft, mamaQuiet } from './mama.ts';
 import { weekLog, pauseOn, perWeekOf, actCounts, pauseSet, pauseLeft } from './rank.ts';
 import { render } from './render.ts';
@@ -100,7 +100,8 @@ export function weekLeftTxt(today = dk()) {
   return tr(pl(left) ? 'Encore {n} séances cette semaine' : 'Encore {n} séance cette semaine', { n: left });
 }
 /** v0.10.248 · Les prochaines séances, datées, si on suit l'app : on joue les jours à venir avec les mêmes règles que l'accueil (dayPlan), puis tout est remis comme avant. */
-export function upcoming(n = 4, today = dk()): { d: string; t: any }[] {
+export const upcoming = (n = 4, today = dk()): { d: string; t: any }[] => aside(() => play(n, today));
+function play(n: number, today: string): { d: string; t: any }[] {
   const keep = S.sessions, out: { d: string; t: any }[] = [];
   try {
     S.sessions = [...keep];

@@ -1,4 +1,4 @@
-import { S, actsOf, addDays, dk, fromKey, perWeekAt, weekStart } from './core.ts';
+import { once, S, actsOf, addDays, dk, fromKey, perWeekAt, weekStart } from './core.ts';
 
 
 /* =========================================================
@@ -66,7 +66,8 @@ function pauseUsed(list: PauseEff[], from: string) {
 }
 let effMemo = { k: '', v: [] as PauseEff[] };
 /** Les pauses telles qu'elles comptent : coupées à la première séance qui suit et au plafond de 4 semaines sur 12 mois. */
-export function pausesEff(today = dk()): PauseEff[] {
+export const pausesEff = (today = dk()): PauseEff[] => once('pe|' + today, () => pausesEffN(today));
+function pausesEffN(today = dk()): PauseEff[] {
   // v0.10.171 : les dates des séances dans la clé (une séance remplacée par une autre, à nombre égal, après une synchro)
   const raw = rankPauses(), key = `${today}|${S.sessions.map((x) => x.date).join()}|${JSON.stringify(raw)}`;
   if (effMemo.k === key) return effMemo.v;
@@ -150,7 +151,9 @@ export function countedActDays(from, to, today = dk()) {
 }
 /** La place « activité » de la semaine est-elle déjà prise (hors le jour donné) ? */
 export const actSlotTaken = (day = dk()) => !actAllCount() && actWeekDays(weekStart(day)).some((d) => d !== day);
-export function weekLog(today = dk()) {
+export const weekLog = (today = dk()) => once('wl|' + today, () => weekLogN(today));
+function weekLogN(today = dk()): any[] {
+  const pe = pausesEff(today === dk() ? today : dk());
   const sessDays = new Set<any>(S.sessions.map((x) => x.date));
   const actAny = Object.keys(S.activities || {}).filter((d) => d <= today && actsOf(d).some(actCounts));
   const days = [...new Set<any>([...sessDays, ...actAny])].filter((d) => d <= today).sort();
@@ -167,7 +170,7 @@ export function weekLog(today = dk()) {
     let status;
     const goal = perWeekAt(ws);   // v0.9.70 : l'objectif de cette semaine-là, pas celui d'aujourd'hui
     if (n >= goal) status = 'full';
-    else if (weekPaused(ws, we)) status = 'pause';
+    else if (pe.some((x) => x.s <= we && x.e >= ws)) status = 'pause';
     else if (ws === cur) status = 'current';
     else if (!jokerUsed.has(we.slice(0, 7))) { status = 'joker'; jokerUsed.add(we.slice(0, 7)); }
     else status = 'miss';

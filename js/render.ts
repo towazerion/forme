@@ -2,7 +2,7 @@ import { inSess, syncMini } from './pace.ts';
 import { newsNew } from './news.ts';
 import { AFTER, TAB_ORDER, TITLES, VIEWS } from './consts.ts';
 import { avatar } from './amis.ts';
-import { $, DATA_V, S, UI, dk, esc, fmtDate, fmtDur, kg } from './core.ts';
+import { $, DATA_V, S, UI, dk, esc, fmtDate, fmtDur, kg, duringRender } from './core.ts';
 import { LOC, enLoaded, getLang, loadEN, nf, setLang, tr } from './i18n.ts';
 import { syncBell } from './feedlife.ts';
 import { logAppError } from './errors.ts';
@@ -125,6 +125,8 @@ function syncStatic() {
   set('#timerbar .tb-main', 'title', 'Voir le repos en grand');
   set('#tabs', 'aria-label', 'Navigation principale');
 }
+/** Largeur de l'écran, lue une fois puis à chaque changement de taille : lire innerWidth au milieu d'un affichage oblige le navigateur à tout mettre en page. */
+let WW = 0; const winW = () => (WW ||= globalThis.innerWidth || 375); if (typeof window.addEventListener === 'function') window.addEventListener('resize', () => { WW = 0; });
 /** Avatar en haut à droite : ouvre le Profil (v0.9.31). Caché en séance, sur le rang et sur le Profil lui-même. */
 function syncMe() {
   let b = $('#me-btn');
@@ -139,7 +141,7 @@ function syncMe() {
   const bell = $('#notif-bell') && !$('#notif-bell').hidden;
   f.hidden = inSess() || !!UI.summary || !!UI.rank || !S.onboarded; f.classList.toggle('two', !!bell);
   // place du titre à gauche des ronds : il rétrécit d'un quart au plus, puis passe à la ligne
-  const h1 = $('#title'), icons = f.hidden ? 0 : (off ? 56 : 112) + (bell ? 56 : 0), need = (h1.textContent || '').length * 17.5, avail = Math.min(globalThis.innerWidth || 375, 560) - 36 - icons;
+  const h1 = $('#title'), icons = f.hidden ? 0 : (off ? 56 : 112) + (bell ? 56 : 0), need = (h1.textContent || '').length * 17.5, avail = Math.min(winW(), 560) - 36 - icons;
   if (h1.style) { h1.style.fontSize = icons && need > avail ? `${(2.125 * Math.max(0.76, avail / need)).toFixed(3)}rem` : ''; h1.style.paddingRight = icons && need > avail ? `${icons - 8}px` : ''; }
   const l = esc(((S.settings.name || '').trim()[0] || '?').toUpperCase()), k = `${l}|${S.settings.av || ''}|${(S.settings.avPhoto || '').length}`;
   if (b.dataset.l !== k) { b.innerHTML = avatar('me', S.settings.name, true); b.dataset.l = k; }   // ma photo, Lumi ou mon initiale (profile.ts)
@@ -175,7 +177,8 @@ export function safeView(fn: () => string): string {
   }
 }
 
-export function render(scrollTop = false, anim = null) {
+export function render(scrollTop = false, anim = null) { duringRender(() => renderN(scrollTop, anim)); }
+function renderN(scrollTop = false, anim = null) {
   // v0.10.12 · la langue suit le réglage (il peut aussi arriver d'un autre appareil par la synchro) : pages gardées et onglets à refaire
   if (getLang() !== (S.settings.lang === 'en' ? 'en' : 'fr')) { setLang(S.settings.lang); for (const k of Object.keys(PAGES)) delete PAGES[k]; const tb = document.getElementById('tabs'); if (tb) tb.dataset.ready = ''; }
   // v0.10.75 · anglais arrivé par la synchro sans dictionnaire chargé : on le charge, puis on redessine (pages gardées refaites)
