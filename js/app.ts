@@ -63,6 +63,10 @@ import './errors.ts';
 import './clubs.ts';
 import './friends.ts';
 import './amis.ts';
+import './duo.ts';
+import './moves.ts';
+import './after.ts';
+import './meet.ts';
 import './public.ts';
 import './profile.ts';
 import './importcsv.ts';   // v0.10.32 : historique Strong ou Hevy

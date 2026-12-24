@@ -1,0 +1,109 @@
+import { pl, tr } from './i18n.ts';
+import { avatar, weekBoard, weeksOf } from './amis.ts';
+import { cloudCache, cloudPut, cloudState, cloudUser } from './cloud.ts';
+import { clubMembers, clubWeek } from './clubs.ts';
+import { S, UI, addDays, daysBetween, dk, esc, weekStart } from './core.ts';
+import { calm, duoAll, duoMe, nudgeable, weekLeft } from './duo.ts';
+import { commentsOf } from './feedlife.ts';
+import { friendsOnly, nameOf, nudgedToday, onlineSumLine } from './friends.ts';
+import { activeChallenges, chGoal, chName, chVal, challengeState, ordSfx } from './social.ts';
+import { ic } from './ui.ts';
+
+/* Forme · after.ts (v0.10.264) : ce qui se passe avec les autres une fois l'effort fait.
+   · Fin de séance, « Avec tes amis » : ce que cette séance change (série à deux, duel, défi, club, place), deux lignes au plus.
+   · Le lundi : qui a bouclé la semaine, avec un bravo pour tous. On ne nomme jamais ceux qui ne l'ont pas bouclée. */
+
+interface Line { html: string; btn?: string; act?: string; d?: Record<string, string>; feed?: boolean }
+const b = (x) => `<b>${esc(x)}</b>`;
+const SESS = ['session', 'cardio'];
+const attrs = (d) => Object.entries<any>(d || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ');
+/** « 2e », « 1re » : la place, au féminin en français. */
+const place = (n) => `${n}<sup>${ordSfx(n) === 'er' ? 're' : ordSfx(n)}</sup>`;
+
+/** Avant et après cette séance : on la retire le temps du calcul (un simple « moins un » serait faux si une activité compte déjà ce jour-là). */
+export function socialGain(id: string, c = cloudCache(), today = dk()): Line[] {
+  if (!cloudUser() || !c || (!friendsOnly(c).length && !(c.guilds || []).length)) return [];
+  const me = cloudUser().id, quiet = calm(today);
+  const snap = () => ({ mine: duoMe(today), duos: duoAll(c, today), board: weekBoard(c, today), ch: activeChallenges().filter((x) => x.online).map((x) => ({ x, st: challengeState(x, today) as any })),
+    clubs: (c.guilds || []).map((g) => ({ g, w: clubWeek(clubMembers(g, c, me, today), today) })) });
+  const now = snap(), all = S.sessions; let old: ReturnType<typeof snap>;
+  try { S.sessions = all.filter((s) => s.id !== id); old = snap(); } finally { S.sessions = all; }
+  const out: Line[] = [], shared = !!UI.summary?.posted && !UI.summary?.unposted;
+  const lastOf = (u) => (c.feed || []).find((e) => e.user_id === u && SESS.includes(e.kind));
+  // 1 · une semaine bouclée à deux
+  for (const { f, d } of now.duos) {
+    const p = old.duos.find((x) => x.f.id === f.id)?.d; if (!p || p.now || !d.now) continue;
+    const e = lastOf(f.id), said = e && commentsOf(e.id, c).some((x) => x.user_id === me && x.body === 'Semaine bouclée à deux !');
+    out.push({ html: tr(pl(d.n) ? 'Semaine bouclée avec {x} : {n} semaines à deux.' : 'Semaine bouclée avec {x} : {n} semaine à deux.', { x: b(f.name), n: d.n }), ...(e && !said ? { btn: tr('Lui dire'), act: 'cm-quick', d: { id: String(e.id), t: 'Semaine bouclée à deux !' } } : {}) });
+  }
+  // 2 · quelqu'un m'attendait
+  const wait = (c.nudges || []).find((n) => (n.kind || 'nudge') === 'nudge' && n.to_user === me && friendsOnly(c).some((f) => f.id === n.from_user) && Date.now() - Date.parse(n.created_at) < 72 * 36e5);
+  if (wait && shared) out.push({ html: tr('{x} t\'attendait. Ta séance est dans son fil.', { x: b(nameOf(wait.from_user, c)) }), feed: true });
+  if (!quiet) {
+    // 3 · ma semaine est faite, la sienne peut encore l'être
+    if (old.mine.wk[0] < old.mine.pw && now.mine.wk[0] >= now.mine.pw) {
+      const sent = nudgedToday(c, me), x = now.duos.filter((y) => nudgeable(y, today) && !sent.has(y.f.id)).sort((p, q) => p.d.b - q.d.b || q.d.n - p.d.n)[0];
+      if (x) out.push({ html: tr('Ta semaine est faite. {x} en est à {c} sur {d}.', { x: b(x.f.name), c: x.d.them[0], d: x.d.them[1] }), btn: tr('Faire signe'), act: 'fr-nudge', d: { id: x.f.id } });
+    }
+    // 4 · le duel
+    for (const { x, st } of now.ch) if (x.t === 'p' && !st.alone && !st.soon) { const p = old.ch.find((y) => y.x.id === x.id)?.st; if (p && st.v > p.v) out.push({ html: tr('Duel : tu passes de {a} à {b} %. {x} en est à {c} %.', { a: p.v, b: st.v, c: st.other, x: b(x.mine ? nameOf(x.x, c) : x.by || tr('Ton ami')) }) }); }
+  }
+  // 5 à 7 · défis à plusieurs, club
+  for (const { x, st } of now.ch) if (x.t !== 'p' && (x.team || Object.keys(x.peers || {}).length)) { const p = old.ch.find((y) => y.x.id === x.id)?.st; if (p && st.v > p.v) out.push({ html: tr('« {c} » : {v} sur {g}.', { c: esc(chName(x)), v: `<b>${chVal(x, st.v)}</b>`, g: chGoal(x) }) }); }
+  for (const { g, w } of now.clubs) { const p = old.clubs.find((y) => y.g.id === g.id)?.w; if (p && w.done > p.done) out.push({ html: w.now && !p.now ? tr('{x} : objectif de la semaine atteint !', { x: b(g.name) }) : tr('+{n} pour {x} : {a} sur {b} cette semaine.', { n: w.done - p.done, x: b(g.name), a: w.done, b: w.goal }) }); }
+  // 8 · une place gagnée (à trois ou plus)
+  const r = now.board.find((x) => x.me), q = old.board.find((x) => x.me);
+  if (!quiet && r && q && now.board.length > 2 && r.pos < q.pos) out.push({ html: tr('Tu passes de la {a} à la {b} place cette semaine.', { a: place(q.pos), b: place(r.pos) }) });
+  return out.slice(0, 2);
+}
+/** Sans ami : de temps en temps, à un bon moment, proposer d'inviter quelqu'un (une fois tous les 14 jours au plus). */
+function askInvite(today = dk()): Line | null {
+  const o = cloudState(), n = S.sessions.length, s = UI.summary, c = cloudCache();
+  if (!cloudUser() || !c || (c.friends || []).length || calm(today) || !o.profile?.code) return null;
+  const me = duoMe(today), full = me.wk[0] === me.pw;
+  if (s.invAsk == null) { s.invAsk = ([3, 10, 25].includes(n) || s.records?.length > 0 || full) && !(o.invAsk && daysBetween(o.invAsk, today) < 14); if (s.invAsk) { o.invAsk = today; cloudPut(o); } }
+  return s.invAsk ? { html: tr(full ? 'Semaine bouclée. Tu connais quelqu\'un qui s\'y mettrait ?' : s.records?.length ? 'Nouveau record. Tu connais quelqu\'un qui s\'y mettrait ?' : 'Tu connais quelqu\'un qui s\'y mettrait ?'), btn: tr('Envoyer mon lien'), act: 'fr-send' } : null;
+}
+/** La carte de l'écran de fin. Sans compte : rien (l'invitation à créer un compte est ailleurs). */
+export function sumSocial() {
+  const s = UI.summary; if (!s || !cloudUser()) return '';
+  const fr = friendsOnly().length || (cloudCache()?.guilds || []).length, L: Line[] = fr ? s.social || [] : [askInvite()].filter(Boolean);
+  if (!fr) return `${L.length ? card(L, '') : ''}${onlineSumLine()}`;   // profil public sans ami : la séance est partie, « Ne pas partager » doit rester là
+  return card(L.filter((l) => !l.feed || !s.unposted), onlineSumLine());
+  function card(lines, foot) {
+    if (!lines.length && !foot) return '';
+    return `<div class="card sum-soc"><h2 class="with-ic">${ic('users')}${tr(fr ? 'Avec tes amis' : 'Et à deux ?')}</h2>${lines.map((l) => `<div class="mv-row"><span class="grow">${l.html}</span>${l.btn ? `<span class="mv-b"><button class="tinted mini" ${isDone(l) ? 'disabled' : `data-action="${l.act}" ${attrs(l.d)}`}>${isDone(l) ? tr('C\'est envoyé') : l.btn}</button></span>` : ''}</div>`).join('')}${foot}</div>`;
+  }
+}
+/** Le geste proposé est-il déjà parti ? */
+function isDone(l: Line) {
+  const c = cloudCache(), me = cloudUser()?.id;
+  return l.act === 'fr-nudge' ? nudgedToday(c, me).has(l.d.id) : l.act === 'cm-quick' ? commentsOf(+l.d.id, c).some((x) => x.user_id === me && x.body === l.d.t) : false;
+}
+
+/** La semaine finie, entre amis : ceux qui l'ont bouclée, et leurs séances pas encore saluées. */
+export function lastWeek(c = cloudCache(), me = cloudUser()?.id, today = dk()) {
+  if (!c || !me) return null;
+  const ws = addDays(weekStart(today), -7), mine = duoMe(today), done = friendsOnly(c).filter((f) => { const w = weeksOf(f.sum, today); return w && w.wk[1] >= w.pw; }).sort((x, y) => x.name.localeCompare(y.name, 'fr'));
+  const ids = done.map((f) => (c.feed || []).find((e) => e.user_id === f.id && SESS.includes(e.kind) && dk(new Date(e.created_at)) >= ws && dk(new Date(e.created_at)) < addDays(ws, 7)))
+    .filter((e) => e && !(c.cheers || []).some((x) => x.event_id === e.id && x.from_user === me)).map((e) => e.id);
+  return { done, ids, me: mine.wk[1] >= mine.pw };
+}
+const people = (names: string[]) => (names.length === 4 ? tr('{a}, {b}, {c} et {d}', { a: b(names[0]), b: b(names[1]), c: b(names[2]), d: b(names[3]) }) : names.length > 4 ? tr('{a}, {b} et {n} autres', { a: b(names[0]), b: b(names[1]), n: names.length - 2 }) : names.length === 3 ? tr('{a}, {b} et {c}', { a: b(names[0]), b: b(names[1]), c: b(names[2]) }) : names.length === 2 ? tr('{a} et {b}', { a: b(names[0]), b: b(names[1]) }) : b(names[0]));
+export function lastWeekTxt(W) {
+  if (!W || !W.done.length) return '';
+  const n = W.done.map((f) => f.name);
+  return W.me ? tr('{x} avez bouclé la semaine.', { x: people([...n.slice(0, 2), ...(n.length > 2 ? [n.length === 3 ? n[2] : tr('{n} autres', { n: n.length - 2 })] : []), tr('toi')]) }) : tr(n.length > 1 ? '{x} ont bouclé la semaine.' : '{x} a bouclé la semaine.', { x: people(n) });
+}
+/** Lundi et mardi, dans le bilan de la semaine de l'accueil. */
+export function weekFriendsRow(today = dk()) {
+  const W = lastWeek(cloudCache(), cloudUser()?.id, today), t = lastWeekTxt(W); if (!t) return '';
+  return `<div class="wk-row wk-fr">${ic('users')}<span class="grow">${t}</span>${W.ids.length ? `<button class="tinted mini" data-action="mv-all" data-ids="${W.ids.join(',')}">${tr('Bravo')}</button>` : ''}</div>`;
+}
+/** Lundi et mardi, en haut de Défis, à la place d'un classement où tout le monde est à zéro. */
+export function lastWeekCard(c, me, today = dk()) {
+  if (weekLeft(today) < 6) return '';
+  const W = lastWeek(c, me, today), t = lastWeekTxt(W); if (!t) return '';
+  return `<div class="section-label">${tr('La semaine dernière')}</div><div class="card lw-card"><div class="lw-faces">${[...(W.me ? [avatar(me, '', true)] : []), ...W.done.slice(0, 7).map((f) => avatar(f.id, f.name))].join('')}</div>
+    <div class="mv-row"><span class="grow">${t}</span>${W.ids.length ? `<span class="mv-b"><button class="tinted mini" data-action="mv-all" data-ids="${W.ids.join(',')}">${tr(W.ids.length > 1 ? 'Bravo à tous' : 'Bravo')}</button></span>` : ''}</div></div>`;
+}

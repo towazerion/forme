@@ -1,5 +1,6 @@
-import { CloudError, cloudFetch, cloudGet, cloudPut, cloudRpc, cloudState, cloudUser } from './cloud.ts';
+import { CloudError, cloudFetch, cloudGet, cloudPut, cloudRpc, cloudState, cloudUser, pushLateSummary } from './cloud.ts';
 import { APP_VERSION, BAK, DATA_V, KEY, S, convertData, defaults, hydrate, daysBetween, isOutdated, keepBefore, MEM, save, setS, activeFor } from './core.ts';
+import { syncDuos } from './duo.ts';
 import { logAppError } from './errors.ts';
 import { merge3, same, withIds } from './merge.ts';
 import { PDB, PHOTOS, loadPhotos } from './progress.ts';
@@ -209,7 +210,7 @@ export function backupNow() {
   clearTimeout(backupTimer);
   backupBusy = (async () => {
     for (let i = 0; ; i++) {
-      try { return await syncOnce(); }
+      try { const ok = await syncOnce(); if (ok) { syncDuos(); pushLateSummary(); } return ok; }
       catch (e) { if (e?.code !== 'conflict' || i >= 3) throw e; }
     }
   })().catch((e) => { const o = cloudState(); o.backupErr = e.code || 'error'; cloudPut(o); if (!(e instanceof CloudError)) logAppError(e); return false; })   // v0.10.0 : un plantage de la fusion remonte au journal

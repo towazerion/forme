@@ -25,7 +25,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.262';
+export const APP_VERSION = '0.10.263';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -873,6 +873,7 @@ function deepClean(out) {
     const so = { ...out.social };
     if (Array.isArray(so.friends)) so.friends = so.friends.map((f) => ID(ID(N(f, ['m28', 'ws', 'total', 'rec', 'bd'])), 'pid'));
     if (Array.isArray(so.challenges)) so.challenges = so.challenges.map((c) => ID(N(c, ['g'])));
+    if (so.duos != null) so.duos = obj(so.duos) ? Object.fromEntries(Object.entries(so.duos).filter(([, v]) => typeof v === 'string' && v.length < 40).slice(0, 200)) : {};   // séries à deux (duo.ts)
     out.social = so;
   }
   if (obj(out.settings) && obj(out.settings.gear)) {
@@ -1202,7 +1203,7 @@ export function openPlates(i) {
     <button class="plain block" data-action="sheet-close" style="margin-top:8px">${tr('Fermer')}</button>`;
   showSheet();
 }
-/** Mes disques et ma barre (v0.9.43) : depuis la feuille Disques d'un exercice, ou Profil › Réglages › Pendant la séance. */
+/** Mes disques et ma barre (v0.9.43) : depuis la feuille Disques d'un exercice, ou Profil › Mon matériel. */
 export function gearHTML() {
   const have = new Set(platesList()), all = U() === 'lb' ? PLATES_LB : PLATES, bar = barW('bar');
   return `<div class="section-label">${tr('Les disques que j\'ai')} <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:500">· ${tr('touche ceux que tu n\'as pas')}</span></div>

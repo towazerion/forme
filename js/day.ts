@@ -1,6 +1,8 @@
+import { ACTIONS } from './main.ts';
+import { weekFriendsRow } from './after.ts';
 import { cardioGroups, trackOf } from './cardio.ts';
 import { GOALS, profileOf } from './plan.ts';
-import { foodNoted } from './foodlog.ts';
+import { foodNoted, foodLow } from './foodlog.ts';
 import { sickOn, recovLeft } from './care.ts';
 import { LOC, nf, pl, tr, getLang } from './i18n.ts';
 import { $, BU, S, U, UI, addDays, avg7, bwN, catalogOf, daysBetween, dk, esc, fmtDate, fromKey, groupOf, kcalOf, kcalGoalOf, kg, nextTemplate, norm, protOf, round1, save, weekStart, perWeekAt, mealsOf, setPerWeek, nutritionAdvice, actsOf, foodWeek } from './core.ts';
@@ -158,23 +160,32 @@ export function weekCard(today = dk()) {
   const F = weekFacts(ws, today), first = [S.sessions[0]?.date, Object.keys(S.meals || {}).sort()[0], Object.keys(S.activities || {}).sort()[0]].filter(Boolean).sort()[0] || '';   // v0.10.255 : une semaine de repas et de marche a aussi son bilan
   if (!first || first > F.we || (!F.n && !F.foodDays)) return '';   // rien cette semaine-là : on n'en parle pas
   const line = (icon, txt, sub = '') => `<div class="wk-row">${ic(icon)}<span><b>${txt}</b>${sub ? `<small>${sub}</small>` : ''}</span></div>`;
+  // v0.10.264 : une ligne d'abord (la carte entière repoussait calories et pesée d'un demi-écran) ; ouverte d'un geste
+  const sum = [F.n ? tr(pl(F.n) ? '{a} séances sur {b}' : '{a} séance sur {b}', { a: F.n, b: F.goal }) : '', F.foodDays >= 3 ? `${nf(F.kcal)} kcal` : '', F.dW != null && !mamaNoGoal() ? `${round1(F.dW) > 0 ? '+' : ''}${bwN(F.dW)} ${BU()}` : ''].filter(Boolean).join(' · ');
+  if (!UI.weekOpen && !foodLow(today)) return `<button class="card week-line" data-action="more" data-k="weekOpen" aria-expanded="false">${ic('calendar')}<span class="grow"><b>${tr('La semaine dernière')}</b><small>${sum}</small></span>${ic('chevR', 'chev')}</button>`;
   return `<div class="card week-card"><div class="row between nowrap"><h2>${tr('Ta semaine {x}', { x: weekSpan(ws) })}</h2></div>
     ${F.n ? line('dumbbell', tr(pl(F.n) ? '{a} séances sur {b}' : '{a} séance sur {b}', { a: F.n, b: F.goal }), `${nf(F.min)} min${F.recs && !mamaOn() ? ` · ${tr(pl(F.recs) ? '{n} records' : '{n} record', { n: F.recs })}` : ''}`) : ''}
     ${weekLog(today).find((w) => w.ws === ws)?.status === 'joker' && streak(today).n > 0 ? line('flame', tr('Ta série continue'), tr('Une semaine incomplète par mois ne la coupe pas.')) : ''}
     ${F.gain ? line('up', esc(tr(F.gain.n)), `${F.gain.a} → ${F.gain.b}`) : ''}
     ${F.foodDays >= 3 ? line('food', tr('{a} kcal par jour en moyenne', { a: nf(F.kcal) }), tr('pour {a} prévues · {p} g de protéines · {n} jours notés', { a: nf(F.aim), p: `${nf(F.prot)}${F.unkP ? '+' : ''}`, n: F.foodDays })) : F.ticks >= 3 ? line('food', tr(pl(F.okDays) ? 'Calories atteintes {a} jours sur 7' : 'Calories atteintes {a} jour sur 7', { a: F.okDays })) : ''}
     ${F.dW != null && !mamaNoGoal() ? line('scale', `${round1(F.dW) > 0 ? '+' : ''}${bwN(F.dW)} ${BU()}`, tr('poids moyen, par rapport à la semaine d\'avant')) : ''}
+    ${weekFriendsRow(today)}
     ${weekTip(F) ? `<p class="wk-tip">${ic('bulb')}<span>${weekTip(F)}</span></p>` : ''}
     <button class="tinted block" data-action="week-seen" data-ws="${ws}">${tr('Vu')}</button></div>`;
+}
+/** v0.10.263 · changer le nombre de séances change l'objectif, pas le programme : le dire, et proposer de l'adapter. true : proposé. */
+export function askAdapt() {
+  const n = S.settings.perWeek || 3, m = S.templates.filter((t) => t.rotation).length; if (!m || m === n) return false;
+  toast(tr(pl(m) ? 'Objectif : {n} par semaine. Ton programme garde {m} séances.' : 'Objectif : {n} par semaine. Ton programme garde {m} séance.', { n, m }), () => { closeSheet(); ACTIONS['ob-replay'](); }, tr('L\'adapter')); return true;
 }
 export const ACTIONS_DAY: Record<string, (el: any) => any> = {
   'days-open': () => openDays(),
   'day-pick': (el) => { const c = remindCfg(), d = +el.dataset.d, cur = myDays() || []; c.days = cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d].sort(); c.picked = c.days.length > 0; save(); buzz(8); render(); openDays(); },
-  'days-goal': (el) => { setPerWeek(+el.dataset.n); save(); buzz(10); render(); openDays(); toast(tr('Objectif : {n} par semaine', { n: S.settings.perWeek })); },
+  'days-goal': (el) => { setPerWeek(+el.dataset.n); save(); buzz(10); render(); openDays(); if (!askAdapt()) toast(tr('Objectif : {n} par semaine', { n: S.settings.perWeek })); },
   'days-away': () => openChoices(tr('Je pars quelques jours'), [{ action: 'days-pause', html: `<b>${tr('Mettre ma série en pause')}</b><span class="small muted">${tr('Aucune semaine ne compte contre toi jusqu\'à ta prochaine séance. Au retour, l\'app allège tes charges et te fait remonter vite.')}</span>` }]),
   'days-pause': () => { if (!pauseSet(true)) { toast(tr('Plus de pause disponible : 4 semaines sur 12 mois au plus')); return; } save(); buzz(10); closeSheet(); render(); toast(tr('Série en pause. Bonnes vacances !')); },
   'days-back': () => { pauseSet(false); save(); buzz(10); closeSheet(); render(); toast(tr('Pause terminée : bon retour !')); },
   'days-auto': () => { const c = remindCfg(); c.picked = false; save(); closeSheet(); render(); toast(tr('L\'app décide d\'après ta récupération')); },
-  'week-seen': (el) => { S.settings.weekSeen = el.dataset.ws; save(); buzz(8); render(); },
+  'week-seen': (el) => { S.settings.weekSeen = el.dataset.ws; UI.weekOpen = false; save(); buzz(8); render(); },
   'recap-week': (el) => { UI.recapW = Math.min(0, (UI.recapW || 0) + +el.dataset.d); buzz(6); render(); },
 };

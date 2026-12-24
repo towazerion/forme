@@ -1,8 +1,9 @@
+import { dayPlan } from './day.ts';
 import { inSess } from './pace.ts';
 import { pl, tr } from './i18n.ts';
 import { careZones } from './care.ts';
 import { fmtSec } from './cardio.ts';
-import { $, S, addDays, capacityOf, dk, esc, groupOf, save, uid } from './core.ts';
+import { $, S, addDays, capacityOf, dk, esc, groupOf, save, uid, nextTemplate } from './core.ts';
 import { moveSvg } from './demo.ts';
 import { flowSay, flowSec, openFlow } from './flow.ts';
 import type { FlowBlock } from './flow.ts';
@@ -74,10 +75,16 @@ export function mobWeek(today = dk()) {
 }
 export const mobWeekTxt = () => { const w = mobWeek(); return w.n ? tr(pl(w.n) ? '{n} routines · {m} min sur 7 jours' : '{n} routine · {m} min sur 7 jours', { n: w.n, m: w.min }) : tr('Rien de noté sur 7 jours'); };
 
+/** v0.10.263 : celle qui sert maintenant, en tête : étirer ce qu'on vient de travailler, ou s'échauffer pour la séance du jour. */
+function nowRow() {
+  const today = dk(), last = S.sessions.filter((s) => s.date === today && !s.cardio && s.results?.length).at(-1), P = last ? null : dayPlan(today), t = P && ['go', 'late'].includes(P.k) ? nextTemplate() : null;
+  const r = last ? routineFor(last.results.map((x) => x.name), 'after') : t && !t.cardio && t.exercises.length ? routineFor(t.exercises.map((x) => x.name), 'before') : null; if (!r) return '';
+  return `<div class="section-label" style="margin:16px 0 6px">${tr(last ? 'Après ta séance d\'aujourd\'hui' : 'Avant ta séance d\'aujourd\'hui')}</div><button class="food-row mob-row" data-action="mob-open" data-id="${r.id}"><span class="learn-ic">${ic('waves')}</span><span class="grow"><b>${tr(r.name)}</b><br><span class="small muted">${tr(r.sub)}</span></span><span class="mob-min">${routineMin(r)}<small>min</small></span></button>`;
+}
 export function openMobility() {
   $('#sheet-title').textContent = tr('Mobilité et étirements');
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 4px">${mobWeekTxt()}</p>
-    ${FAMS.map(([f, l]) => `<div class="section-label" style="margin:16px 0 6px">${tr(l)}</div>${ROUTINES.filter((r) => r.fam === f).map((r) => `<button class="food-row mob-row" data-action="mob-open" data-id="${r.id}"><span class="grow"><b>${tr(r.name)}</b><br><span class="small muted">${tr(r.sub)}</span></span><span class="mob-min">${routineMin(r)}<small>min</small></span></button>`).join('')}`).join('')}
+    ${nowRow()}${FAMS.map(([f, l]) => `<div class="section-label" style="margin:16px 0 6px">${tr(l)}</div>${ROUTINES.filter((r) => r.fam === f).map((r) => `<button class="food-row mob-row" data-action="mob-open" data-id="${r.id}"><span class="grow"><b>${tr(r.name)}</b><br><span class="small muted">${tr(r.sub)}</span></span><span class="mob-min">${routineMin(r)}<small>min</small></span></button>`).join('')}`).join('')}
     <details class="faq mob-tip"><summary><span class="grow">${tr('Bon à savoir')}</span>${ic('chevR', 'chev')}</summary>
       <p>${tr('Avant l\'effort, bouge plutôt que de tenir : les étirements longs (plus d\'une minute) font perdre un peu de force juste après. Garde-les pour la fin ou un autre moment.')}</p>
       <p>${tr('Pour gagner en souplesse : 2 à 3 fois par semaine, 10 à 30 secondes par étirement (30 à 60 après 65 ans), jusqu\'à une tension légère, jamais une douleur.')}</p>
@@ -94,7 +101,7 @@ export function openRoutine(id: string) {
     ${rest ? `<div class="hint with-ic">${ic('info')}<span>${tr('Après la naissance, commence tout doucement, et demande d\'abord l\'avis de ta sage-femme ou de ton médecin.')}</span></div>` : ''}
     ${capacityOf(profileOf()).senior ? `<div class="hint with-ic">${ic('info')}<span>${tr('Garde un appui à portée de main pour les mouvements debout, et relève-toi lentement.')}</span></div>` : ''}
     <div class="mob-list">${mv.map(([k, s]) => `<div class="mob-mv">${moveSvg(MOVES[k], true)}<span class="grow"><b>${esc(tr(MOVES[k].name))}</b><small>${fmtSec(s)}${MOVES[k].two ? ` · ${tr('de chaque côté')}` : ''}</small></span></div>`).join('')}</div>
-    ${mv.length ? `<button class="primary block big with-ic" data-action="mob-go" data-id="${r.id}" style="margin-top:14px">${ic('play')}${tr('Commencer')}</button>` : `<p class="empty">${tr('Aucun mouvement de cette routine ne te convient en ce moment. Essaie-en une autre.')}</p>`}
+    ${mv.length ? `<div class="go-stick"><button class="primary block big with-ic" data-action="mob-go" data-id="${r.id}">${ic('play')}${tr('Commencer')}</button></div>` : `<p class="empty">${tr('Aucun mouvement de cette routine ne te convient en ce moment. Essaie-en une autre.')}</p>`}
     <button class="plain block" data-action="mob-list">${tr('Toutes les routines')}</button>`;
   showSheet();
 }

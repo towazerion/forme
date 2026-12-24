@@ -1,5 +1,5 @@
 import { profileOf } from './plan.ts';
-import { getLang, tr } from './i18n.ts';
+import { getLang, pl, tr } from './i18n.ts';
 import { $, esc } from './core.ts';
 import { FICHES, contentOk, withContent } from './content.ts';
 import type { Fiche } from './learndata.ts';
@@ -9,11 +9,15 @@ import { ic, showSheet } from './ui.ts';
    Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
 
 export const CATS: [Fiche['cat'], string][] = [['train', 'S\'entraîner'], ['food', 'Manger'], ['rest', 'Récupérer']];
+/** v0.10.263 : les quatre fiches d'un premier mois d'abord ; ailleurs, quatre par thème puis les autres d'un geste (33 fiches à la suite). */
+const START = ['debuter', 'mots', 'machines', 'habitude'];
+const ficheRow = (f) => `<button class="food-row mob-row" data-action="learn" data-id="${f.id}"><span class="learn-ic">${ic(f.ic)}</span><span class="grow"><b>${esc(tr(f.t))}</b><br><span class="small muted">${esc(tr(f.s))}</span></span>${ic('chevR', 'chev')}</button>`;
+const sect = (l: string, L: Fiche[]) => `<div class="section-label" style="margin:16px 0 6px">${tr(l)}</div>${L.slice(0, 4).map(ficheRow).join('')}${L.length > 4 ? `<details class="lr-more"><summary>${tr(pl(L.length - 4) ? 'Voir les {n} autres' : 'Voir {n} autre', { n: L.length - 4 })}${ic('chevR', 'chev')}</summary>${L.slice(4).map(ficheRow).join('')}</details>` : ''}`;
 export function openLearn() {
   if (!contentOk) return withContent(openLearn);
   $('#sheet-title').textContent = tr('Comprendre');
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 4px">${tr('Une minute par fiche, avec les études.')}</p>
-    ${CATS.map(([c, l]) => `<div class="section-label" style="margin:16px 0 6px">${tr(l)}</div>${FICHES.filter((f) => f.cat === c).map((f) => `<button class="food-row mob-row" data-action="learn" data-id="${f.id}"><span class="learn-ic">${ic(f.ic)}</span><span class="grow"><b>${esc(tr(f.t))}</b><br><span class="small muted">${esc(tr(f.s))}</span></span>${ic('chevR', 'chev')}</button>`).join('')}`).join('')}
+    ${sect('Pour débuter', START.map((id) => FICHES.find((f) => f.id === id)).filter(Boolean))}${CATS.map(([c, l]) => sect(l, FICHES.filter((f) => f.cat === c && !START.includes(f.id)))).join('')}
     <button class="plain block" data-action="sheet-close" style="margin-top:10px">${tr('Fermer')}</button>`;
   showSheet();
 }

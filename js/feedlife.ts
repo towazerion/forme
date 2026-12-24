@@ -1,17 +1,20 @@
+import { meetRead, meets, whenTxt, openMeet, looseInvites } from './meet.ts';
+import { thanks, known } from './moves.ts';
+import { dayPlan } from './day.ts';
+import { duoOf, duoSay, calm, trainedOn, duoMe } from './duo.ts';
 import { inSess } from './pace.ts';
-import { pl, tr } from './i18n.ts';
-import { FRIEND_WEEKS, avatar, dropSessionPhoto, duoStreak, feedPhotoPath, loadFeedPhotos, minPerKm, myWeeks, weeksOf } from './amis.ts';
-import { isCardio } from './cardio.ts';
+import { pl, tr, getLang } from './i18n.ts';
+import { FRIEND_WEEKS, avatar, dropSessionPhoto, feedPhotoPath, loadFeedPhotos, minPerKm, weeksOf } from './amis.ts';
 import { cloudCache, cloudMsg, cloudPut, cloudQueue, cloudRpc, cloudState, cloudUser } from './cloud.ts';
-import { $, bodySvg, daysBetween, distT, dk, DU, esc, fmtDate, muscleColor, MUSCLES, newExercise, nextTemplate, S, smooth, tplById, UI, uid, weekStart } from './core.ts';
-import { ACTIONS_FRIENDS, agoTxt, busy, duelProposals, idleDays, nameOf, shareOn } from './friends.ts';
+import { $, bodySvg, daysBetween, distT, dk, DU, esc, fmtDate, muscleColor, MUSCLES, newExercise, S, smooth, UI, uid, weekStart, CATALOG } from './core.ts';
+import { ACTIONS_FRIENDS, agoTxt, duelProposals, idleDays, nameOf, shareOn, openFriendChallenges } from './friends.ts';
 import { friendLv, levelForFriends, levelForPublic, lvLabel } from './level.ts';
 import { go } from './main.ts';
 import { PUB, isAdult, myPub, pubCache, pubOn, reportItem } from './public.ts';
 import { emblem, rankOf } from './rank.ts';
 import { render } from './render.ts';
 import { shortGroup, startSession } from './session.ts';
-import { activeDuel, cleanStr, feedNums, medalSvg } from './social.ts';
+import { activeDuel, cleanStr, feedNums, medalSvg, chName } from './social.ts';
 import { BADGES } from './stats.ts';
 import { buzz, closeSheet, ic, openChoices, showSheet, toast, unfold } from './ui.ts';
 /* =========================================================
@@ -45,24 +48,46 @@ export function commentsHTML(e, c, me, full = false) {   // full : le fil entier
     const btn = own || mine
       ? `<button class="plain cm-x" data-action="cm-del" data-id="${x.id}" aria-label="${tr('Supprimer le commentaire')}">${ic('x')}</button>`
       : `<button class="plain cm-x" data-action="cm-report" data-id="${x.id}" aria-label="${tr('Signaler le commentaire de {x}', { x: esc(who) })}">${ic('flag')}</button>`;
-    return `<div class="cm-row">${avatar(x.user_id, who, own)}<p class="grow"><b>${esc(own ? tr('Toi') : who)}</b> ${esc(x.body)} <small>${agoTxt(x.created_at)}</small></p>${btn}</div>`;
+    return `<div class="cm-row">${avatar(x.user_id, who, own)}<p class="grow"><b>${esc(own ? tr('Toi') : who)}</b> ${esc(sayShown(x.body))} <small>${agoTxt(x.created_at)}</small></p>${btn}</div>`;
   }).join('');
   const more = !open && list.length > 1 ? `<button class="plain mini cm-more" data-action="cm-open" data-id="${e.id}">${tr('Voir les {n} commentaires', { n: list.length })}</button>` : '';
   const form = open ? `<form class="cm-form" data-cm="${e.id}"><input class="cm-in" maxlength="${CM_MAX}" placeholder="${tr('Un mot pour {x}…', { x: esc(mine ? tr('tes amis') : nameOf(e.user_id, c)) })}" aria-label="${tr('Écrire un commentaire')}" enterkeyhint="send" autocomplete="off">
     <button class="primary cm-send" data-action="cm-send" data-id="${e.id}" aria-label="${tr('Envoyer')}">${ic('send')}</button></form>` : '';
-  return rows || more || form ? `<div class="cm">${rows}${more}${form}</div>` : '';
+  // un mot tout prêt : au-dessus du champ, ou juste après un bravo
+  const say = open ? sayHTML(e, c, me) : UI.justCheer === e.id ? sayHTML(e, c, me, true) : '';
+  return rows || more || form || say ? `<div class="cm">${rows}${more}${say}${form}</div>` : '';
 }
 export const cmCount = (id, c) => commentsOf(id, c).length;
-export async function sendComment(id, form = null) {
+/* v0.10.264 · Phrases prêtes : un geste, trois au plus. Toujours enregistrées en français ; l'app les traduit à l'affichage (elles seules, jamais un texte écrit à la main). */
+export const SAY = ['Ce record, bravo !', 'Semaine bouclée, bien joué !', 'Ça fait plaisir de te revoir !', 'Belle sortie !', 'J\'y vais aussi aujourd\'hui !', 'Bien joué !', 'La prochaine, on la fait ensemble ?', 'Merci !', 'Et toi, c\'est quand la prochaine ?', 'Semaine bouclée à deux !', 'Merci à vous !'];
+export const sayShown = (s) => { const t = String(s || ''), m = /^Merci (.{1,50}) !$/.exec(t); return SAY.includes(t) ? tr(t) : m && getLang() !== 'fr' && m[1].split(' et ').every((n) => Object.values<any>(cloudCache()?.names || {}).some((y) => cleanStr(y, 20) === n)) ? tr('Merci {x} !', { x: m[1].replace(' et ', ` ${tr('et')} `) }) : t; };
+export function sayFor(e, c, me, today = dk()): string[] {
+  const d = e.data || {}, L = [], said = new Set<string>(commentsOf(e.id, c).filter((x) => x.user_id === me).map((x) => x.body));
+  if (e.user_id === me) L.push('Merci !', 'Et toi, c\'est quand la prochaine ?');
+  else {
+    const f = (c?.friends || []).find((x) => x.id === e.user_id && x.status === 'friend'); if (!f) return [];
+    const w = weeksOf(f.sum, today), day = dk(new Date(e.created_at)), prev = (c.feed || []).find((x) => x.user_id === e.user_id && ['session', 'cardio'].includes(x.kind) && x.created_at < e.created_at);
+    if (recOf(d).length) L.push(SAY[0]);
+    if (w && w.wk[0] >= w.pw && f.sum?.last === day) L.push(SAY[1]);
+    if (prev && daysBetween(dk(new Date(prev.created_at)), day) >= 10) L.push(SAY[2]);
+    if (e.kind === 'cardio') L.push(SAY[3]);
+    if (day === today && !calm(today) && !trainedOn(today) && ['go', 'late'].includes(dayPlan(today)?.k || '')) L.push(SAY[4]);
+    L.push(SAY[5], SAY[6]);
+  }
+  return L.filter((x) => !said.has(x)).slice(0, 3);
+}
+const sayHTML = (e, c, me, ask = false) => { const L = sayFor(e, c, me); return L.length ? `<div class="cm-say">${ask ? `<small>${tr('Un mot avec ?')}</small>` : ''}${L.map((t) => `<button class="chip" data-action="cm-quick" data-id="${e.id}" data-t="${esc(t)}">${esc(tr(t))}</button>`).join('')}</div>` : ''; };
+export async function sendComment(id, form = null, text = '') {
   const f = form || document.querySelector(`.cm-form[data-cm="${id}"]`), inp: any = f?.querySelector('.cm-in');
-  const body = String(inp?.value || '').replace(/\s+/g, ' ').replace(/[<>]/g, '').trim().slice(0, CM_MAX);
+  const body = String(text || inp?.value || '').replace(/\s+/g, ' ').replace(/[<>]/g, '').trim().slice(0, CM_MAX);
   if (!body) { inp?.focus(); return; }
   const c = cloudCache(), me = cloudUser()?.id;
   if (!c || !me) return;
   const ev = [...c.feed, ...(c.gfeed || [])].find((e) => e.id === id);
   const tmp = { id: -Date.now(), event_id: id, user_id: me, to_user: ev?.user_id || me, body, created_at: new Date().toISOString() };
   const o = cloudState(); o.cache.comments = [tmp, ...(o.cache.comments || [])]; cloudPut(o);
-  if (!f?.closest('#sheet')) UI.cmOpen = id;
+  UI.justCheer = null;
+  if (!f?.closest('#sheet') && !text) UI.cmOpen = id;
   render(); refreshPost(); buzz(10);
   try {
     const nid = await cloudRpc('add_comment', { p_event: id, p_body: body });
@@ -217,7 +242,9 @@ export function openPostMenu(id) {
 /* ---------- « Faire cette séance » et séance à deux ---------- */
 /** Séance hors programme à partir de noms d'exercices : mes charges connues, sinon celles du catalogue. */
 export function startNamed(name, names) {
-  const ex = (Array.isArray(names) ? names : []).map((n) => cleanStr(n, 60)).filter(Boolean).slice(0, 10).map((n) => newExercise(n));
+  // v0.10.263 : les noms voyagent coupés à 32 caractères ; on retrouve l'exercice entier (27 du catalogue devenaient inconnus, sans charge)
+  const all: string[] = Object.values<any>(CATALOG).flat().map((c) => c[0]), whole = (n) => (n.length < 30 || all.includes(n) ? n : all.find((c) => cleanStr(c, 32).trim() === n) || n);
+  const ex = (Array.isArray(names) ? names : []).map((n) => whole(cleanStr(n, 60))).filter(Boolean).slice(0, 10).map((n) => newExercise(n));
   if (!ex.length) { toast(tr('Pas d\'exercices à reprendre')); return false; }
   startSession(null, { tpl: { id: `x-${uid()}`, name: cleanStr(name, 40) || 'Séance', exercises: ex } });
   return true;
@@ -229,35 +256,27 @@ export function duoData(t) {
 export function duoInvites(c = cloudCache(), me = cloudUser()?.id) {
   return (c?.nudges || []).filter((n) => n.kind === 'duo' && n.to_user === me && Date.now() - Date.parse(n.created_at) < 36 * 3600e3);
 }
-export function openDuo(id) {
-  const tpls = S.templates.filter((t) => !isCardio(t) && t.exercises.length), nx = nextTemplate();
-  if (!tpls.length) { toast(tr('Crée d\'abord une séance')); return; }
-  const list = [...tpls].sort((a, b) => (b.id === nx?.id ? 1 : 0) - (a.id === nx?.id ? 1 : 0));
-  openChoices(tr('S\'entraîner avec {x}', { x: nameOf(id) }), list.map((t) => ({ action: 'duo-send', data: { id, tpl: t.id },
-    html: `<span><b>${esc(tr(t.name))}</b>${t.id === nx?.id ? ` <span class="tag">${tr('prévue')}</span>` : ''}<br><span class="small muted">${tr('{n} exercices · {x} reçoit la liste, sans tes charges', { n: t.exercises.length, x: esc(nameOf(id)) })}</span></span>` })));
-}
-
 /* ---------- Fiche ami (v0.9.83) : série à deux, totaux, dernières séances, trophées ---------- */
 export function friendActsHTML(f) {
   const duel = activeDuel();
   return `<div class="fr-acts">
     <button class="tinted with-ic" data-action="fr-duel" data-id="${f.id}" ${duel ? 'disabled' : ''}>${ic('swords')}${tr(duel ? 'Duel en cours' : 'Proposer un duel')}</button>
-    <button class="tinted with-ic" data-action="duo-open" data-id="${f.id}">${ic('users')}${tr('S\'entraîner ensemble')}</button></div>`;
+    <button class="tinted with-ic" data-action="duo-open" data-id="${f.id}">${ic('users')}${tr('Séance à deux')}</button></div>`;
 }
 /** Série à deux : les deux dernières lignes de semaines côte à côte (vert bouclée, orange en partie, gris rien). */
 export function duoCardHTML(f) {
-  const theirs = weeksOf(f.sum), mine = myWeeks();
+  const theirs = weeksOf(f.sum), mine = duoMe();
   if (!theirs) return '';
-  const d = duoStreak(mine, theirs);
+  const d = duoOf(f), [, say, warn] = duoSay(d, f);
   const cells = (w) => [...Array(FRIEND_WEEKS)].map((_, i) => +w.wk[FRIEND_WEEKS - 1 - i] || 0).map((n) => `<i class="${n >= w.pw ? 'y' : n > 0 ? 'p' : ''}"></i>`).join('');   // toujours 10 cases
   const done = theirs.wk.filter((n) => n >= theirs.pw).length;
-  return `<div class="card fd${d.danger ? ' warn' : ''}">
+  return `<div class="card fd${warn ? ' warn' : ''}">
     <div class="fd-h"><span class="fd-fl">${ic('flame')}</span><span class="grow"><small>${tr('Série à deux')}</small><b>${d.n ? tr(pl(d.n) ? '{n} semaines' : '{n} semaine', { n: d.n }) : tr('à lancer')}</b></span>
       <span class="fd-now"><small>${tr('Cette semaine')}</small><b>${tr('Toi')} ${d.me[0]}/${d.me[1]} · ${esc(f.name)} ${d.them[0]}/${d.them[1]}</b></span></div>
     <div class="fd-grid" role="img" aria-label="${tr(pl(done) ? '{x} a bouclé {n} semaines sur {t}' : '{x} a bouclé {n} semaine sur {t}', { x: esc(f.name), n: done, t: FRIEND_WEEKS })}"><span>${esc(f.name)}</span>${cells(theirs)}<span>${tr('Toi')}</span>${cells(mine)}</div>
     <p class="fd-l small muted"><span>${tr('il y a {n} sem.', { n: FRIEND_WEEKS })}</span><span>${tr('cette semaine')}</span></p>
     <p class="fd-key small muted"><span><i class="y"></i>${tr('bouclée')}</span><span><i class="p"></i>${tr('en partie')}</span><span><i></i>${tr('rien')}</span></p>
-    ${d.danger ? `<p class="small am-warn">${d.left > 1 ? tr('Plus que {n} jours pour garder votre série', { n: d.left }) : tr('Dernier jour pour garder votre série')}</p>` : ''}
+    ${d.n && !d.now && !d.lost && !warn ? '' : `<p class="small fd-say${warn ? ' am-warn' : ' muted'}">${say}</p>`}
   </div>`;
 }
 export function friendExtrasHTML(f, c = cloudCache()) {
@@ -271,7 +290,7 @@ export function friendExtrasHTML(f, c = cloudCache()) {
   const meds = md.length ? `<div class="section-label">${tr('Médailles')}</div><div class="medals">${md.map((m) => `<span class="medal-i">${medalSvg(m.k === 'o' ? 'or' : 'fini', String(m.t || 's').slice(0, 1))}<small>${esc(cleanStr(m.n, 40))}</small><i>${tr(m.k === 'o' ? 'Réussi' : 'Terminé')}</i></span>`).join('')}</div>` : '';
   const bl = (Array.isArray(s.bl) ? s.bl : []).map((id) => BADGES.find((b) => b.id === id)).filter(Boolean);
   const tro = bl.length ? `<div class="section-label">${tr('Trophées')}</div><div class="fr-tro">${bl.slice(-8).reverse().map((b) => `<span class="fr-tro-i" title="${esc(tr(b.desc))}"><span class="badge-ic">${ic(b.ic)}</span><small>${esc(tr(b.name))}</small></span>`).join('')}</div>${bl.length > 8 ? `<p class="small muted">${tr(pl(bl.length - 8) ? 'et {n} autres' : 'et {n} autre', { n: bl.length - 8 })}</p>` : ''}` : '';
-  return `${duoCardHTML(f)}${tiles}${recent}${meds}${tro}`;
+  return `${tiles}${recent}${meds}${tro}`;
 }
 /** Ligne sous le nom : niveau et dernière séance. */
 export function friendLine(f) {
@@ -286,21 +305,48 @@ export function notifs(c = cloudCache(), me = cloudUser()?.id) {
   const out = [], mineEv = new Map<any, any>([...c.feed, ...(c.gfeed || [])].filter((e) => e.user_id === me).map((e) => [e.id, e]));
   const evName = (id) => { const e = mineEv.get(id); return e ? (e.kind === 'rank' ? tr('ton niveau') : e.kind === 'badge' ? tr('ta série') : tr('« {x} »', { x: esc(e.data?.n ? tr(e.data.n) : tr('ta séance')) })) : tr('ta séance'); };
   const b = (x) => `<b>${esc(x)}</b>`;
+  // v0.10.264 · ce qui répond : invitation, duel ou défi accepté, défi lancé, ami qui s'est entraîné après mon signe, réponse à mon mot
+  for (const x of cloudState().loc || []) {
+    const n = b(nameOf(x.u, c)), ch = (c.challenges || []).find((y) => y.id === x.id);
+    if (x.k === 'friend') { if (x.id === 'sent') out.push({ at: x.at, ic: 'users', txt: tr('{x} a accepté ton invitation', { x: n }), act: 'fr-open', id: x.u }); }
+    else if (ch) out.push({ at: x.at, ic: x.k === 'duel' ? 'swords' : 'flag', txt: x.k === 'duel' ? tr('{x} a accepté ton duel', { x: n }) : tr('{x} a rejoint « {c} »', { x: n, c: esc(chName(ch)) }), act: 'ch-open', id: x.id });
+  }
+  for (const x of openFriendChallenges(c, me)) out.push({ at: x.created_at, ic: 'flag', txt: tr('{x} a lancé « {c} »', { x: b(nameOf(x.owner, c)), c: esc(chName(x)) }), act: 'am-tab', k: 'challenges', btn: tr('Rejoindre'), bact: 'fr-join', bid: x.id });
+  const evs = (u) => c.feed.filter((e) => e.user_id === u && ['session', 'cardio'].includes(e.kind)).sort((p, q) => Date.parse(p.created_at) - Date.parse(q.created_at)), saw = new Set();
+  for (const n of c.nudges.filter((y) => y.from_user === me && (y.kind || 'nudge') === 'nudge')) {
+    const t = Date.parse(n.created_at), e = evs(n.to_user).find((y) => Date.parse(y.created_at) > t); if (!e || Date.parse(e.created_at) - t > 72 * 36e5 || saw.has(e.id)) continue;
+    saw.add(e.id); const did = cheersOf(e.id, c).some((y) => y.from_user === me);
+    out.push({ at: e.created_at, ic: 'check', txt: tr('{x} a fait sa séance après ton signe', { x: b(nameOf(n.to_user, c)) }), act: 'nt-post', id: e.id, ...(did ? {} : { btn: tr('Bravo'), bact: 'fr-cheer', bid: e.id, bk: 'bravo' }) });
+  }
+  for (const x of c.comments || []) {
+    const e = c.feed.find((y) => y.id === x.event_id); if (!e || e.user_id === me || x.user_id !== e.user_id) continue;
+    const t = Date.parse(x.created_at), mineAt = [...cheersOf(e.id, c).filter((y) => y.from_user === me), ...(c.comments || []).filter((y) => y.event_id === e.id && y.user_id === me)].map((y) => Date.parse(y.created_at)).filter((y) => y < t);
+    if (mineAt.length && t - Math.max(...mineAt) < 3 * 864e5) out.push({ at: x.created_at, ic: 'chat', txt: tr('{x} t\'a répondu : « {c} »', { x: b(nameOf(x.user_id, c)), c: esc(cleanStr(sayShown(x.body), 60)) }), act: 'nt-post', id: e.id });
+  }
+  /** « Merci » : tant que je n'ai rien écrit sous ma séance depuis leur dernier geste, pendant sept jours. */
+  const merci = (id, at, who, ids) => (Date.now() - Date.parse(at) < 7 * 864e5 && mineEv.has(id) && ids.some((u) => known(u, c)) && !(c.comments || []).some((y) => y.event_id === id && y.user_id === me && y.created_at >= at) ? { btn: tr('Merci'), bact: 'cm-quick', bid: id, bt: thanks(who) } : {});
   for (const f of c.friends.filter((x) => x.status === 'received')) out.push({ at: f.since || f.at || new Date().toISOString(), ic: 'user', txt: tr('{x} veut t\'ajouter à ses amis', { x: b(f.name) }), act: 'am-tab', k: 'feed' });
   const byEv = new Map<any, any>();
   for (const x of c.cheers.filter((y) => y.to_user === me && y.from_user !== me)) { const a = byEv.get(x.event_id) || []; a.push(x); byEv.set(x.event_id, a); }
   for (const [id, list] of byEv) {
     const who = [...new Set<any>(list.map((x) => nameOf(x.from_user, c)))];
     const names = who.length > 2 ? tr(pl(who.length - 2) ? '{a}, {b} et {n} autres' : '{a}, {b} et {n} autre', { a: who[0], b: who[1], n: who.length - 2 }) : who.length === 2 ? tr('{a} et {b}', { a: who[0], b: who[1] }) : who[0];
-    out.push({ at: list.map((x) => x.created_at).sort().pop(), ic: 'heart', txt: tr(who.length > 1 ? '{x} ont réagi à {e}' : '{x} a réagi à {e}', { x: b(names), e: evName(id) }), act: 'nt-post', id });
+    out.push({ at: list.map((x) => x.created_at).sort().pop(), ic: 'heart', txt: tr(who.length > 1 ? '{x} ont réagi à {e}' : '{x} a réagi à {e}', { x: b(names), e: evName(id) }), act: 'nt-post', id, ...merci(id, list.map((x) => x.created_at).sort().pop(), who, list.map((x) => x.from_user)) });
   }
-  for (const x of (c.comments || []).filter((y) => y.to_user === me && y.user_id !== me)) out.push({ at: x.created_at, ic: 'chat', txt: tr('{x} a commenté {e} : « {c} »', { x: b(nameOf(x.user_id, c)), e: evName(x.event_id), c: esc(cleanStr(x.body, 60)) }), act: 'nt-post', id: x.event_id });
+  for (const x of (c.comments || []).filter((y) => y.to_user === me && y.user_id !== me)) out.push({ at: x.created_at, ic: 'chat', txt: tr('{x} a commenté {e} : « {c} »', { x: b(nameOf(x.user_id, c)), e: evName(x.event_id), c: esc(cleanStr(sayShown(x.body), 60)) }), act: 'nt-post', id: x.event_id, ...merci(x.event_id, x.created_at, [nameOf(x.user_id, c)], [x.user_id]) });
+  const MT = meets(c, me), amis = new Set<any>(c.friends.filter((x) => x.status === 'friend').map((x) => x.id));
   for (const n of c.nudges.filter((y) => y.to_user === me)) {
-    if (n.kind === 'duo') out.push({ at: n.created_at, ic: 'users', txt: tr('{x} te propose de faire « {s} » ensemble', { x: b(nameOf(n.from_user, c)), s: esc(n.data?.n ? tr(n.data.n) : tr('sa séance')) }), act: 'duo-go', id: n.id, btn: tr('Faire la séance') });
-    else if (n.kind === 'club') out.push({ at: n.created_at, ic: 'users', txt: tr('{x} t\'invite dans le club « {c} »', { x: b(nameOf(n.from_user, c)), c: esc(n.data?.n || '') }), act: 'club-inv-yes', id: n.id, btn: tr('Rejoindre') });
-    else out.push({ at: n.created_at, ic: 'bell', txt: tr('{x} t\'attend pour ta prochaine séance', { x: b(nameOf(n.from_user, c)) }), act: 'go-home' });
+    if (!amis.has(n.from_user)) continue;
+    const md = n.kind === 'duo' ? meetRead(n.data?.n, n.created_at) : null;
+    if (md && md.at + 2 * 36e5 < Date.now()) continue;
+    if (md) {   // v0.10.265 · rendez-vous : à moi de répondre, ou réponse à ma proposition
+      const m = MT.find((x) => x.u === n.from_user && x.raw === n.data.n), asked = c.nudges.some((y) => y.from_user === me && y.to_user === n.from_user && y.kind === 'duo' && y.data?.n === n.data.n && y.created_at < n.created_at), w = whenTxt(md);
+      out.push({ at: n.created_at, ic: 'calendar', txt: asked ? tr('{x} vient {w}', { x: b(nameOf(n.from_user, c)), w }) : tr('{x} te propose « {s} » {w}', { x: b(nameOf(n.from_user, c)), s: esc(tr(md.name)), w }), act: 'fr-open', id: n.from_user, ...(m?.st === 'ask' ? { btn: tr('Je viens'), bact: 'meet-yes', bid: m.id } : m?.st === 'ok' && asked ? { btn: tr('Mon agenda'), bact: 'meet-ics', bid: m.id } : {}) });
+    } else if (n.kind === 'duo') out.push({ at: n.created_at, ic: 'users', txt: tr('{x} te propose de faire « {s} » ensemble', { x: b(nameOf(n.from_user, c)), s: esc(n.data?.n ? tr(n.data.n) : tr('sa séance')) }), act: 'fr-open', id: n.from_user, ...(calm() || !looseInvites(c, me).some((y) => y.id === n.id) ? {} : { btn: tr('Faire la séance'), bact: 'duo-go', bid: n.id }) });
+    else if (n.kind === 'club') out.push({ at: n.created_at, ic: 'users', txt: tr('{x} t\'invite dans le club « {c} »', { x: b(nameOf(n.from_user, c)), c: esc(n.data?.n || '') }), act: 'club-inv-see', id: n.id, btn: tr('Voir') });
+    else out.push({ at: n.created_at, ic: 'bell', txt: tr(calm() ? '{x} pense à toi' : '{x} t\'attend pour ta prochaine séance', { x: b(nameOf(n.from_user, c)) }), act: 'go-home' });
   }
-  for (const x of duelProposals(c, me)) out.push({ at: x.created_at || new Date().toISOString(), ic: 'swords', txt: tr('{x} te propose un duel', { x: b(nameOf(x.owner, c)) }), act: 'am-tab', k: 'challenges' });
+  if (!calm()) for (const x of duelProposals(c, me)) out.push({ at: x.created_at || new Date().toISOString(), ic: 'swords', txt: tr('{x} te propose un duel', { x: b(nameOf(x.owner, c)) }), act: 'am-tab', k: 'challenges' });
   return out.filter((x) => x.at).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 30);
 }
 export const unreadCount = (list = notifs()) => { const seen = Date.parse(cloudState().notifSeen || 0) || 0; return list.filter((x) => Date.parse(x.at) > seen).length; };
@@ -322,11 +368,11 @@ export function openNotifs() {
   const list = notifs(), seen = Date.parse(cloudState().notifSeen || 0) || 0;
   $('#sheet-title').textContent = tr('Notifications');
   $('#sheet-body').innerHTML = list.length ? `<div class="nt-list">${list.map((x) => `<div class="nt-row ${Date.parse(x.at) > seen ? 'new' : ''}">
-      <span class="nt-ic">${ic(x.ic)}</span><button class="grow nt-txt" data-action="${x.act}" ${x.id != null ? `data-id="${x.id}"` : ''} ${x.k ? `data-k="${x.k}"` : ''}><span>${x.txt}</span><small>${agoTxt(x.at)}</small></button>
-      ${x.btn ? `<button class="primary mini" data-action="${x.act}" data-id="${x.id}">${x.btn}</button>` : ''}</div>`).join('')}</div>`
+      <span class="nt-ic">${ic(x.ic)}</span><button class="grow nt-txt" data-action="${x.act}" ${x.id != null ? `data-id="${esc(x.id)}"` : ''} ${x.k ? `data-k="${x.k}"` : ''}><span>${x.txt}</span><small>${agoTxt(x.at)}</small></button>
+      ${x.btn ? `<button class="${x.bact ? 'tinted' : 'primary'} mini" data-action="${x.bact || x.act}" data-id="${esc(x.bid ?? x.id)}"${x.bk ? ` data-k="${x.bk}"` : ''}${x.bt ? ` data-t="${esc(x.bt)}"` : ''}>${x.btn}</button>` : ''}</div>`).join('')}</div>`
     : `<div class="nt-empty">${ic('bell')}<p class="small muted">${tr('Rien de neuf. Les réactions, commentaires et propositions de tes amis arriveront ici.')}</p></div>`;
   showSheet();
-  const o = cloudState(); o.notifSeen = new Date().toISOString(); cloudPut(o);
+  const o = cloudState(); o.notifSeen = o.seenAt = new Date().toISOString(); cloudPut(o);   // v0.10.264 : un seul « vu » (la cloche lue, l'accueil disait encore « Léa t'encourage »)
   syncBell();
 }
 
@@ -345,6 +391,8 @@ export const ACTIONS_FEEDLIFE = {
   },
   'go-home': () => { closeSheet(); go('home'); },
   'cm-open': (el) => { const id = +el.dataset.id; UI.cmOpen = UI.cmOpen === id ? null : id; unfold(`[data-action="cm-open"][data-id="${id}"]`, () => render()); if (UI.cmOpen) setTimeout(() => (document.querySelector(`.cm-form[data-cm="${id}"] .cm-in`) as any)?.focus(), 60); },
+  'cm-quick': (el) => { if (el.closest('.nt-row')) { el.disabled = true; el.textContent = tr('C\'est envoyé'); }
+    sendComment(+el.dataset.id, null, el.dataset.t); if (el.closest('.mv-row,.mv-line,.nt-row')) toast(tr('Envoyé : « {t} »', { t: sayShown(el.dataset.t) })); },
   'cm-send': (el) => sendComment(+el.dataset.id, el.closest('form')),
   'cm-del': async (el) => {
     const id = +el.dataset.id;
@@ -379,14 +427,7 @@ export const ACTIONS_FEEDLIFE = {
     if (startNamed(e.data?.n, e.data?.ex)) go('home');
   },
   'fr-duel': (el) => { closeSheet(); ACTIONS_FRIENDS['duel-pick'](el); },
-  'duo-open': (el) => openDuo(el.dataset.id),
-  'duo-send': async (el) => {
-    const t = tplById(el.dataset.tpl), id = el.dataset.id;
-    if (!t) return;
-    busy(el);
-    try { await cloudRpc('duo_invite', { p_other: id, p_data: duoData(t) }); closeSheet(); toast(tr('Proposé à {x} : « {s} »', { x: nameOf(id), s: tr(t.name) })); buzz([30, 40, 60]); }
-    catch (e) { busy(el, false); toast(e.code === 'too_many' ? tr('Déjà proposé aujourd\'hui') : cloudMsg(e)); }
-  },
+  'duo-open': (el) => openMeet(el.dataset.id),
   'duo-go': (el) => {
     const n = (cloudCache()?.nudges || []).find((x) => String(x.id) === String(el.dataset.id));
     if (!n) return;

@@ -1,11 +1,15 @@
+import { looseInvites, meetCard } from './meet.ts';
+import { socialGain } from './after.ts';
+import { nudgeSent } from './moves.ts';
+import { syncDuos, lateAfter, calm } from './duo.ts';
 import { inSess, dropSession } from './pace.ts';
 import { LANGS, LOC, getLang, pl, tr } from './i18n.ts';
-import { AV_COLORS, amisFeedHTML, avatar, dropSessionPhoto } from './amis.ts';
+import { AV_COLORS, amisFeedHTML, avatar, dropSessionPhoto, weeksOf } from './amis.ts';
 import { cleanEmail, CLOUD, cloudAddFriend, cloudAnswerFriend, cloudBlock, cloudBoot, cloudCache, cloudCheer, cloudDeleteAccount, cloudGoogle, cloudInvitePreview, cloudJoinChallenge, cloudMsg, cloudNonce, cloudNudge, cloudOn, cloudPostSession, cloudPushScores, cloudPushSummary, cloudPut, cloudQueue, cloudRefresh, cloudRemoveFriend, cloudReport, cloudRpc, cloudSendCode, cloudSignOut, cloudState, cloudUnpost, cloudUser, cloudVerify, foreignData, validEmail } from './cloud.ts';
 import { clubInvites, confirmClubJoin } from './clubs.ts';
-import { $, S, UI, addDays, daysBetween, defaults, dk, esc, exName, fmtDate, forgetLocal, fromKey, round1, save, setS, weekStart } from './core.ts';
+import { $, S, UI, addDays, daysBetween, defaults, dk, esc, exName, fmtDate, forgetLocal, round1, save, setS } from './core.ts';
 import { cyc } from './cycle.ts';
-import { defaultVis, duoInvites, friendActsHTML, friendExtrasHTML, friendLine, momentsOn, refreshPost } from './feedlife.ts';
+import { defaultVis, friendActsHTML, friendExtrasHTML, friendLine, momentsOn, refreshPost, duoCardHTML } from './feedlife.ts';
 import { mountLumi, ambient } from './fx.ts';
 import { lumi } from './home.ts';
 import { onlineLevel } from './level.ts';
@@ -14,7 +18,7 @@ import { avOf, heroHTML, monthYear, showcaseHTML, syncProfile } from './profile.
 import { PDB, setPhotos, PHOTOS } from './progress.ts';
 import { friendFollowHTML, isAdult, isPubEvent, modLineHTML, myPub, pubCheer, pubForMe, pubOn, pubSettingsHTML, refreshFollowBtn, reportItem, resetPub, syncAdult } from './public.ts';
 import { PAGES, canRerender, render } from './render.ts';
-import { CH_TYPES, activeDuel, addChallenge, appUrl, chGoal, chName, chPeriodTxt, chVal, challengeState, cleanStr, isDay, myName, openShareLink, parseChallenge, parseTemplate, readLink, social, myShown } from './social.ts';
+import { CH_TYPES, activeDuel, addChallenge, appUrl, chGoal, chName, chPeriodTxt, chVal, challengeState, cleanStr, isDay, myName, openShareLink, parseChallenge, parseTemplate, readLink, social, myShown, duelStart } from './social.ts';
 import { BACKUP_MAX, backupNow, backupShare, backupSoon, clearBase, forgetVault, hasSecret, healthOk, healthToAsk, moTxt, onlyHere, phoneHasMore, phoneIsEmpty, photoSync, restoreBackup, setOnSynced, slimMeals, syncAfterSignIn, unlockVault, photoKnown } from './sync.ts';
 import { buzz, closeSheet, ic, openChoices, showSheet, toast, setModal } from './ui.ts';
 
@@ -22,13 +26,12 @@ import { buzz, closeSheet, ic, openChoices, showSheet, toast, setModal } from '.
    · Connexion par code e-mail, pseudo, sauvegarde automatique (sync.ts).
    · Amis : invitation par lien ou QR, code à 8 caractères ; accepter, retirer, bloquer.
    · Activité des amis : nom de la séance, durée, séries, records. Jamais les charges, le poids, les repas, le cycle.
-   · Encouragements en un geste (pas de texte libre), relance « Motiver » une fois par jour.
+   · Encouragements en un geste (pas de texte libre), relance « Faire signe » une fois par jour.
    · Défis en ligne : scores à jour tout seuls, défis d'équipe (on additionne).
    Le compte est obligatoire (écran de connexion plus bas) ; seul un CLOUD non réglé dans cloud.ts garde l'app 100 % locale (tests, développement).
    Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
 
 export const CHEERS = { bravo: { ic: 'heart', label: 'Bravo' }, force: { ic: 'zap', label: 'Costaud' }, feu: { ic: 'flame', label: 'En feu' } };   // clés fixées par le serveur
-export const NUDGE_DAYS = 3;   // « Motiver » apparaît après 3 jours sans séance
 
 /* ---------- Petits outils ---------- */
 export const isFriendCode = (s) => /^[A-HJ-NP-Z2-9]{8}$/.test(String(s || '').trim().toUpperCase());
@@ -49,8 +52,8 @@ export function agoTxt(iso, now = Date.now()) {
 // v0.10.157 : jamais négatif (un ami en avance d'un fuseau peut déjà être « demain »)
 export const idleDays = (f) => (f?.sum?.last && isDay(f.sum.last) ? Math.max(0, daysBetween(f.sum.last, dk())) : null);
 export const nameOf = (id, c = cloudCache(), raw = false) => (id === cloudUser()?.id ? (raw ? 'Toi' : tr('Toi')) : c?.names?.[id] || (c?.friends?.some((f) => f.id === id) ? (raw ? 'Un ami' : tr('Un ami')) : (raw ? 'Quelqu\'un' : tr('Quelqu\'un'))));   // raw : version enregistrée (en français)   // v0.9.90 : un inconnu n'est pas « un ami »
-/** Amis déjà relancés (« Motiver ») ces 20 dernières heures. */
-export const nudgedToday = (c = cloudCache(), me = cloudUser()?.id) => new Set<any>((c?.nudges || []).filter((n) => (n.kind || 'nudge') === 'nudge' && n.from_user === me && Date.now() - Date.parse(n.created_at) < 20 * 3600e3).map((n) => n.to_user));
+/** Amis à qui j'ai déjà envoyé quelque chose ces 20 dernières heures : le serveur refuse alors un signe, quelle que soit la sorte (v0.10.263). */
+export const nudgedToday = (c = cloudCache(), me = cloudUser()?.id) => new Set<any>((c?.nudges || []).filter((n) => n.from_user === me && Date.now() - Date.parse(n.created_at) < 20 * 3600e3).map((n) => n.to_user));
 export const friendsOnly = (c = cloudCache()) => (c?.friends || []).filter((f) => f.status === 'friend');
 
 /* ---------- Rafraîchir : au démarrage, au retour dans l'app (2 min au plus souvent), après une action ---------- */
@@ -65,7 +68,7 @@ export function onlineSync(force = false) {
   const who = cloudUser()?.id;
   onlineBusy = cloudRefresh()
     // v0.10.186 : rien n'est appliqué si le compte a changé entre-temps, ni sur les données d'un autre compte (défis du club, profil copié dans les réglages)
-    .then((c) => { if (cloudUser()?.id !== who || foreignData()) return c; syncChallenges(c); syncAdult();   // v0.10.118 : un âge passé sous 18 ans retire aussi le profil public (Découvrir n'est alors plus ouvert pour le faire)
+    .then((c) => { if (cloudUser()?.id !== who || foreignData()) return c; syncChallenges(c); syncDuos(c); syncAdult();   // v0.10.118 : un âge passé sous 18 ans retire aussi le profil public (Découvrir n'est alors plus ouvert pour le faire)
       syncProfile(c?.me).then(() => { onlineLevel(c?.me); if (UI.tab === 'settings' && canRerender()) render(); }).catch(() => {}); photoSync().then((n) => { if (n && UI.tab === 'progress' && !inSess()) render(); }); healthAskSoon();
       delete (PAGES as any).friends;   // v0.9.90 : la page Amis gardée en mémoire sera refaite avec le fil frais
       if (['home', 'settings', 'friends'].includes(UI.tab) && canRerender()) render(); return c; })
@@ -79,7 +82,7 @@ export function syncChallenges(c) {
   const me = cloudUser()?.id;
   joinClubChallenges(c, me);
   for (const x of social().challenges) {
-    if (!x.online) continue;
+    if (!x.online || x.e < addDays(dk(), -3)) continue;   // v0.10.265 : fini depuis trois jours, son classement ne bouge plus (ceux qui s'en vont y restent)
     const peers = {};
     for (const m of c.members.filter((m) => m.challenge_id === x.id && m.user_id !== me)) peers[m.user_id] = { n: nameOf(m.user_id, c, true), v: +m.value || 0, at: String(m.updated_at || '').slice(0, 10) };
     x.peers = peers;
@@ -109,6 +112,8 @@ export function onlineAfterSession(s) {
   cloudPushSummary();
   cloudPushScores();
   if (shareOn()) { cloudPostSession(s); if (UI.summary) UI.summary.posted = s.id; }
+  // v0.10.264 : ce que cette séance change pour les autres ; jamais au prix de l'écran de fin
+  if (UI.summary) try { UI.summary.social = socialGain(s.id); } catch (e) { UI.summary.social = []; }
 }
 /** Ligne du récap : « Partagée avec tes amis · Ne pas partager ». */
 export function onlineSumLine() {
@@ -137,19 +142,18 @@ export function onlineHomeLine() {
   const req = c.friends.filter((f) => f.status === 'received');
   const nud = c.nudges.filter((n) => (n.kind || 'nudge') === 'nudge' && n.to_user === me && Date.parse(n.created_at) > seen);
   const chs = c.cheers.filter((x) => x.to_user === me && Date.parse(x.created_at) > seen);
-  const today = dk(), fr = friendsOnly(c);
+  const today = dk();
   const trained = [...new Set<any>(c.feed.filter((e) => e.user_id !== me && dk(new Date(e.created_at)) === today && ['session', 'cardio'].includes(e.kind)).map((e) => e.user_id))].map((id) => nameOf(id, c));
   const names = (arr) => (arr.length === 1 ? arr[0] : arr.length === 2 ? tr('{a} et {b}', { a: arr[0], b: arr[1] }) : tr(pl(arr.length - 2) ? '{a}, {b} et {n} autres' : '{a}, {b} et {n} autre', { a: arr[0], b: arr[1], n: arr.length - 2 }));
   let txt = '', icn = 'users';
-  const duo = duoInvites(c, me)[0];
+  const duo = calm() ? null : looseInvites(c, me)[0];
   const inv = clubInvites(c, me)[0];
   if (inv && Date.parse(inv.created_at) > seen) return `<button class="ch-line soc-line" data-action="club-inv-see">${ic('users')}<span class="grow">${tr('{x} t\'invite dans le club « {c} »', { x: esc(nameOf(inv.from_user, c)), c: esc(inv.data?.n || '') })}</span>${ic('chevR', 'chev')}</button>`;
   if (duo && Date.parse(duo.created_at) > seen) return `<button class="ch-line soc-line" data-action="duo-go" data-id="${duo.id}">${ic('users')}<span class="grow">${tr('{x} te propose « {s} » ensemble', { x: esc(nameOf(duo.from_user, c)), s: esc(duo.data?.n ? tr(duo.data.n) : tr('sa séance')) })}</span>${ic('chevR', 'chev')}</button>`;
   if (req.length) { txt = req.length === 1 ? tr('{x} veut t\'ajouter à ses amis', { x: esc(req[0].name) }) : tr('{n} demandes d\'amis', { n: req.length }); icn = 'user'; }
-  else if (nud.length) { txt = tr('{x} t\'attend pour ta prochaine séance', { x: esc(names([...new Set<any>(nud.map((n) => nameOf(n.from_user, c)))])) }); icn = 'bell'; }
+  else if (nud.length) { txt = tr(calm() ? '{x} pense à toi' : '{x} t\'attend pour ta prochaine séance', { x: esc(names([...new Set<any>(nud.map((n) => nameOf(n.from_user, c)))])) }); icn = 'bell'; }
   else if (chs.length) { txt = tr('{x} t\'encourage', { x: esc(names([...new Set<any>(chs.map((x) => nameOf(x.from_user, c)))])) }); icn = 'heart'; }
   else if (trained.length) txt = tr(trained.length > 1 ? '{x} ont fait leur séance aujourd\'hui' : '{x} a fait sa séance aujourd\'hui', { x: esc(names(trained)) });
-  else if (!fr.length && !req.length) return `<button class="ch-line soc-line" data-action="friends-open">${ic('users')}<span class="grow">${tr('Entraîne-toi avec un ami')}</span>${ic('chevR', 'chev')}</button>`;
   else return '';
   return `<button class="ch-line soc-line" data-action="friends-open">${ic(icn)}<span class="grow">${txt}</span>${ic('chevR', 'chev')}</button>`;
 }
@@ -171,7 +175,7 @@ export function onlineCard() {
 /** Défis lancés par mes amis que je n'ai pas encore rejoints. */
 export function openFriendChallenges(c, me) {
   const mine = new Set<any>(social().challenges.map((x) => x.id));
-  return c.challenges.filter((x) => !x.guild && x.t !== 'p' && x.owner !== me && !mine.has(x.id) && x.e >= dk() && c.friends.some((f) => f.id === x.owner && f.status === 'friend'));
+  return (c.challenges || []).filter((x) => !x.guild && x.t !== 'p' && x.owner !== me && !mine.has(x.id) && x.e >= dk() && c.friends.some((f) => f.id === x.owner && f.status === 'friend'));
 }
 export function friendChallenges(c, me) {
   const open = openFriendChallenges(c, me);
@@ -199,7 +203,7 @@ export function duelHTML(c, me, label = true) {
   if (!d) return props ? `<div class="section-label">${tr('Duel de la semaine')}</div><div class="card social-card">${props}</div>` : '';
   const st: any = challengeState(d), oid = d.mine ? d.x : Object.keys(d.peers || {})[0] || 'x', oname = d.mine ? nameOf(d.x, c) : d.by || tr('Ton ami');
   const waiting = !Object.keys(d.peers || {}).length, total = Math.max(1, st.v + st.other);
-  const line = st.soon ? tr('Commence lundi {d}.', { d: fmtDate(d.s, { day: 'numeric', month: 'long' }) }) : waiting ? tr('En attente de {x}.', { x: esc(oname) }) : st.over ? (st.won ? tr('Gagné, bravo !') : st.tie ? tr('Égalité : bravo à vous deux.') : tr('{x} l\'emporte cette fois.', { x: esc(oname) }))
+  const line = st.soon ? tr('Commence lundi {d}.', { d: fmtDate(d.s, { day: 'numeric', month: 'long' }) }) : waiting ? tr('En attente de {x}.', { x: esc(oname) }) : st.over ? (st.perfect ? tr('Match parfait : vous avez tenu votre semaine à deux.') : st.won ? tr('Gagné, bravo !') : st.tie ? tr('Égalité : bravo à vous deux.') : tr('{x} l\'emporte cette fois.', { x: esc(oname) }))
     : `${tr('En % de vos programmes : chacun a ses chances.')} ${st.left ? tr(pl(st.left) ? 'Encore {n} jours.' : 'Encore {n} jour.', { n: st.left }) : tr('Dernier jour.')}`;
   return `${label ? `<div class="section-label">${tr('Duel de la semaine')}</div>` : ''}
     <button class="card duel" data-action="ch-open" data-id="${esc(d.id)}">
@@ -225,9 +229,11 @@ export function openFriend(id) {
   $('#sheet-title').textContent = f.name;
   // v0.9.83 : la fiche se lit de haut en bas : qui, quoi faire ensemble, votre série, ses séances ; le reste dans « Plus d'options »
   $('#sheet-body').innerHTML = `${heroHTML({ ...f, line: friendLine(f) }, avatar(f.id, f.name, false, 'xl'))}
+    ${meetCard(f.id)}${duoCardHTML(f)}
     ${friendActsHTML(f)}
-    ${idle == null || idle >= NUDGE_DAYS ? (nudgedToday(c).has(f.id) ? `<button class="plain block" disabled>${tr('Envoyé aujourd\'hui')}</button>`
-      : `<button class="tinted block with-ic fr-nudge-big" data-action="fr-nudge" data-id="${f.id}">${ic('bell')}${tr('Motiver {x}', { x: esc(f.name) })}</button>`) : ''}
+    ${idle != null && idle >= 21 ? `<button class="tinted block with-ic" data-action="fr-write" data-id="${f.id}" data-k="care">${ic('chat')}${tr('Prendre des nouvelles')}</button>`
+      : idle == null || (idle >= lateAfter(weeksOf(f.sum)?.pw) && !(weeksOf(f.sum)?.wk[0] >= weeksOf(f.sum)?.pw)) ? (nudgedToday(c).has(f.id) ? `<button class="plain block" disabled>${tr('Envoyé aujourd\'hui')}</button>`
+      : `<button class="tinted block with-ic fr-nudge-big" data-action="fr-nudge" data-id="${f.id}">${ic('bell')}${tr('Faire signe à {x}', { x: esc(f.name) })}</button>`) : ''}
     ${friendExtrasHTML(f, c)}
     ${showcaseHTML(f.showcase, 'Sa vitrine')}
     ${friendFollowHTML(f)}
@@ -525,14 +531,10 @@ export function syncLine() {
       ${big ? `<button class="tinted block mini" data-action="acc-slim" style="margin-top:8px">${tr('Alléger les repas de plus d\'un an')}</button>` : ''}</div>` : ''}`;
 }
 /** extra : le bloc « Tes données » (v0.9.32), placé avant la déconnexion et la suppression du compte */
-export function accountHTML(extra = '') {
-  if (!cloudUser()) return `<p class="small muted" style="margin-bottom:10px">${tr('Un compte sauvegarde tes données et te permet de t\'entraîner avec tes amis. Sans compte, tout reste sur ce téléphone.')}</p>
-    <button class="primary block" data-action="fr-signin">${tr('Créer mon compte ou me connecter')}</button>
-    <span class="small acc-privacy"><a href="confidentialite.html" target="_blank" rel="noopener">${tr('Confidentialité')}</a> · <a href="conditions.html" target="_blank" rel="noopener">${tr('Conditions d\'utilisation')}</a></span>`;
+/** v0.10.263 · « Ce que voient les autres » : à part du compte et des données (la même rubrique faisait deux écrans et quatre sujets). */
+export function othersHTML() {
   const o = cloudState(), p = o.profile || {};
-  return `<div class="acc-line"><span class="small muted">${tr('E-mail')}</span><b>${esc(cloudUser().email || '')}</b></div>
-    <button class="switch-row as-btn" data-action="prof-edit" style="margin-top:8px"><span><b>${esc(S.settings.name || p.name || tr('Mon profil'))}</b><small>${tr('Nom, photo et bio : visibles par tes amis')}</small></span>${ic('chevR', 'go-ic')}</button>
-    <div class="acc-line"><span class="small muted">${tr('Code ami')}</span><b class="mono">${esc(p.code || '…')}</b></div>
+  return `<button class="switch-row as-btn" data-action="prof-edit" style="margin-top:8px"><span><b>${esc(S.settings.name || p.name || tr('Mon profil'))}</b><small>${tr('Nom, photo et bio : visibles par tes amis')}</small></span>${ic('chevR', 'go-ic')}</button>
     <label class="switch-row" style="margin-top:8px"><span><b>${tr('Partager mes séances')}</b><small>${tr('Nom, durée, séries et records. Jamais les charges.')}</small></span><input type="checkbox" class="switch" data-cloud="share" ${shareOn() ? 'checked' : ''}></label>
     <div class="acc-vis"><span><b>${tr('Qui voit tes nouvelles séances')}</b><small>${tr('Chacune peut aussi passer en « Moi » depuis le fil.')}</small></span>
       <div class="seg mini portion-mode" role="group" aria-label="${tr('Qui voit tes nouvelles séances')}">${[['a', 'Amis et clubs'], ['f', 'Amis'], ...(pubOn() && myPub().pub && isAdult() ? [['p', 'Public']] : [])].map(([k, l]) => `<button class="${defaultVis() === k ? 'on' : ''}" aria-pressed="${defaultVis() === k}" data-action="acc-vis" data-k="${k}">${tr(l)}</button>`).join('')}</div></div>
@@ -540,6 +542,15 @@ export function accountHTML(extra = '') {
     ${modLineHTML()}
     <label class="switch-row" style="margin-top:8px"><span><b>${tr('Publier mes moments')}</b><small>${tr('Nouveau rang, séries de semaines : une ligne dans le fil de tes amis.')}</small></span><input type="checkbox" class="switch" data-cloud="moments" ${momentsOn() ? 'checked' : ''}></label>
     <label class="switch-row" style="margin-top:8px"><span><b>${tr('Proposer une photo après la séance')}</b><small>${tr('Facultative, vue seulement par ceux qui voient la séance.')}</small></span><input type="checkbox" class="switch" data-cloud="photo" ${S.settings.feedPhoto !== false ? 'checked' : ''}></label>
+    <p class="small muted" style="margin-top:12px">${tr('Jamais montrés à personne : tes charges, ton poids, tes repas et ton cycle.')}</p>`;
+}
+export function accountHTML(extra = '') {
+  if (!cloudUser()) return `<p class="small muted" style="margin-bottom:10px">${tr('Un compte sauvegarde tes données et te permet de t\'entraîner avec tes amis. Sans compte, tout reste sur ce téléphone.')}</p>
+    <button class="primary block" data-action="fr-signin">${tr('Créer mon compte ou me connecter')}</button>
+    <span class="small acc-privacy"><a href="confidentialite.html" target="_blank" rel="noopener">${tr('Confidentialité')}</a> · <a href="conditions.html" target="_blank" rel="noopener">${tr('Conditions d\'utilisation')}</a></span>`;
+  const o = cloudState(), p = o.profile || {};
+  return `<div class="acc-line"><span class="small muted">${tr('E-mail')}</span><b>${esc(cloudUser().email || '')}</b></div>
+    <div class="acc-line"><span class="small muted">${tr('Code ami')}</span><b class="mono">${esc(p.code || '…')}</b></div>
     ${syncLine()}
     <p class="small muted">${tr('Tes données vivent sur ton compte (serveur en Europe), photos comprises : chaque appareil connecté voit les mêmes.')}</p>
     ${hasSecret() || healthOk() !== null ? `<label class="switch-row" style="margin-top:8px"><span><b>${tr('Sauvegarder mon cycle')}</b><small>${tr('Données de santé : jamais montrées à tes amis.')}</small></span><input type="checkbox" class="switch" data-cloud="health" ${healthOk() ? 'checked' : ''}></label>` : ''}
@@ -586,7 +597,8 @@ export const ACTIONS_FRIENDS = {
     openChoices(tr('Proposer un duel'), fr.map((f) => ({ action: 'duel-pick', data: { id: f.id }, html: `<span class="row nowrap" style="gap:10px;align-items:center">${avatar(f.id, f.name)}<span><b>${esc(f.name)}</b><br><span class="small muted">${tr('chacun en % de son programme, jusqu\'à dimanche')}</span></span></span>` })));
   },
   'duel-pick': (el) => {
-    const t = dk(), wd = (fromKey(t).getDay() + 6) % 7, s = wd >= 5 ? addDays(weekStart(t), 7) : weekStart(t);   // le week-end : la semaine suivante
+    if (activeDuel()) { toast(tr('Un duel est déjà en cours cette semaine')); return; }
+    const s = duelStart();
     addChallenge('p', 100, s, addDays(s, 6), el.dataset.id);
     closeSheet(); render(); toast(tr('Duel proposé à {x}', { x: nameOf(el.dataset.id) })); buzz([30, 40, 60]);
   },
@@ -682,10 +694,10 @@ export const ACTIONS_FRIENDS = {
   },
   'fr-nudge': async (el) => {
     busy(el);
-    try { await cloudNudge(el.dataset.id); toast(tr('Message envoyé : « Je t\'attends pour ta prochaine séance »')); buzz(20); await onlineSync(true); render();
+    try { await cloudNudge(el.dataset.id); nudgeSent(el.dataset.id); buzz(20); await onlineSync(true); render();
       // v0.10.179 : depuis la fiche d'un défi (« Relancer »), la fiche reste ouverte et le bouton dit que c'est fait ; seule la fiche de l'ami se refait
       if (el.closest('#sheet')) { if (el.classList.contains('fr-nudge-big')) openFriend(el.dataset.id); else { busy(el, false); el.disabled = true; el.textContent = tr('C\'est envoyé'); } } }
-    catch (e) { toast(e.code === 'too_many' ? tr('Déjà envoyé aujourd\'hui') : cloudMsg(e)); busy(el, false); }
+    catch (e) { toast(e.code === 'too_many' ? tr('Déjà un message de toi aujourd\'hui') : cloudMsg(e)); busy(el, false); }
   },
   'fr-cheer': async (el) => {
     const id = +el.dataset.id, k = el.dataset.k, c = cloudCache(), me = cloudUser()?.id;
@@ -697,14 +709,18 @@ export const ACTIONS_FRIENDS = {
     c.cheers = c.cheers.filter((x) => !(x.event_id === id && x.from_user === me));
     if (!had || had.kind !== k) c.cheers.unshift({ event_id: id, from_user: me, to_user: [...c.feed, ...(c.gfeed || [])].find((e) => e.id === id)?.user_id, kind: k, created_at: new Date().toISOString() });
     // v0.10.157 : le bouton touché change tout de suite, même dans une fiche que render() ne refait pas (fiche d'un défi) : sinon on retouchait et le bravo partait
-    const on = !had || had.kind !== k, mark = (v) => { el.classList?.toggle('on', v); el.setAttribute?.('aria-pressed', String(v)); };
-    const o = cloudState(); o.cache = c; cloudPut(o); buzz(10); mark(on); render(); refreshPost();
-    try { await cloudCheer(id, k); } catch (e) { const o2 = cloudState(); o2.cache.cheers = prev; cloudPut(o2); mark(!!had); render(); refreshPost(); toast(cloudMsg(e)); }
+    const on = !had || had.kind !== k, mark = (v) => { el.classList?.toggle('on', v); el.setAttribute?.('aria-pressed', String(v)); if (el.closest?.('.nt-row')) { el.disabled = v; el.textContent = tr(v ? 'C\'est envoyé' : 'Bravo'); } };
+    const o = cloudState(); o.cache = c; cloudPut(o); buzz(10); mark(on);
+    UI.justCheer = on && c.feed.find((e) => e.id === id)?.user_id !== me ? id : null;   // « Un mot avec ? » (feedlife.ts)
+    render(); refreshPost();
+    // v0.10.264 : le serveur retire un bravo déjà là ; s'il répond « retiré » alors qu'on voulait le donner, on le redonne une fois
+    try { const got = await cloudCheer(id, k); if (on && got == null) await cloudCheer(id, k); } catch (e) { const o2 = cloudState(); o2.cache.cheers = prev; cloudPut(o2); mark(!!had); render(); refreshPost(); toast(cloudMsg(e)); }
   },
   'fr-unpost': (el) => { closeSheet(); cloudUnpost(el.dataset.id); dropSessionPhoto(el.dataset.id); const c = cloudCache(); if (c) { const o = cloudState(); const mineOut = (e) => e.data?.u !== el.dataset.id || e.user_id !== cloudUser().id; o.cache.feed = c.feed.filter(mineOut); if (Array.isArray(o.cache.gfeed)) o.cache.gfeed = o.cache.gfeed.filter(mineOut); cloudPut(o); } if (UI.summary && String(UI.summary.posted) === el.dataset.id) { UI.summary.posted = null; UI.summary.unposted = true; } render(); toast(tr('Séance retirée de ton activité')); },
   'fr-join': async (el) => {
     const c = cloudCache(), x = c?.challenges.find((y) => y.id === el.dataset.id);
     if (!x) return;
+    if (x.t === 'p' && activeDuel()) { toast(tr('Un duel est déjà en cours cette semaine')); return; }   // deux duels croisés le même jour
     busy(el);
     try {
       await cloudJoinChallenge(x.id);
@@ -712,6 +728,7 @@ export const ACTIONS_FRIENDS = {
       if (!o.challenges.some((y) => y.id === x.id)) o.challenges.push({ id: x.id, t: x.t, g: +x.g, s: x.s, e: x.e, n: x.n, x: exName(x.x || ''), team: !!x.team, ...(x.guild ? { guild: x.guild } : {}), by: nameOf(x.owner, c, true), mine: false, online: true, peers: {}, at: dk() });
       if (o.chLeft?.[x.id]) delete o.chLeft[x.id];
       save(); cloudPushScores(); toast(tr('Défi rejoint. À toi de jouer !')); buzz([30, 40, 60]);
+      if (el.closest?.('.nt-row')) { busy(el, false); el.disabled = true; el.textContent = tr('C\'est fait'); }
       await onlineSync(true); render();
     } catch (e) { toast(cloudMsg(e)); busy(el, false); }
   },

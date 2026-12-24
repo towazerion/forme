@@ -1,3 +1,4 @@
+import { clubFriends } from './moves.ts';
 import { LOC, pl, tr } from './i18n.ts';
 import { AV_COLORS, FRIEND_WEEKS, avatar, myWeeks, weeksOf } from './amis.ts';
 import { cloudCache, cloudCreateGuild, cloudGuildCode, cloudGuildColor, cloudInvitePreview, cloudJoinGuild, cloudKick, cloudLeaveGuild, cloudMsg, cloudOn, cloudPut, cloudQueue, cloudRenameGuild, cloudReport, cloudRpc, cloudState, cloudUser } from './cloud.ts';
@@ -68,6 +69,7 @@ export function clubInviteList(g, c = cloudCache(), me = cloudUser()?.id) {
 }
 const invCard = (n, c) => `<div class="card cl-inv"><div class="cl-top"><span class="cl-ico" style="${colorVars(AV_COLORS[1])}" aria-hidden="true">${esc([...(n.data.n || '?')][0].toUpperCase())}</span>
     <span class="grow"><b>${esc(n.data.n || tr('Un club'))}</b><small>${tr('{x} t\'invite dans son club', { x: esc(nameOf(n.from_user, c)) })}</small></span></div>
+    <p class="small muted cl-inv-p">${tr('Les membres verront tes séances. Jamais tes charges, ton poids ni ton cycle.')}</p>
     <div class="cl-two"><button class="primary" data-action="club-inv-yes" data-id="${n.id}">${tr('Rejoindre')}</button><button class="tinted" data-action="club-inv-no" data-id="${n.id}">${tr('Non merci')}</button></div></div>`;
 
 /** Mes clubs, avec leur semaine. */
@@ -301,6 +303,27 @@ export const ACTIONS_CLUBS = {
       UI.clubColor = null; closeSheet(); toast(tr('Club créé')); buzz([30, 40, 60]);
       await openClubAfterJoin(g);
       ACTIONS_CLUBS['club-invite']({ dataset: { id: g.id } });
+    } catch (e) { toast(cloudMsg(e)); busy(el, false); }
+  },
+  /** v0.10.265 · un club en un geste : le nom est prêt, les amis actifs sont cochés. */
+  'club-quick': () => {
+    const L = clubFriends();
+    $('#sheet-title').textContent = tr('Un club avec tes amis');
+    $('#sheet-body').innerHTML = `<label class="field" style="margin-top:4px"><span>${tr('Nom du club')}</span><input id="cq-name" maxlength="30" autocomplete="off" value="${esc(tr(/^[aeiouyàâäéèêëîïôöùûüœæh]/i.test(myShown()) ? 'L\'équipe d\'{x}' : 'L\'équipe de {x}', { x: myShown() }).slice(0, 30))}"></label>
+      <div class="cq-list">${L.slice(0, 12).map((f) => `<label class="switch-row"><span class="row nowrap" style="gap:10px;align-items:center">${avatar(f.id, f.name)}<b>${esc(f.name)}</b></span><input type="checkbox" class="switch" data-cq="${esc(f.id)}" checked></label>`).join('')}</div>
+      <p class="small muted" style="margin:8px 0 14px">${tr('Chaque membre voit les séances des autres. Jamais les charges, le poids ni le cycle.')}</p>
+      <button class="primary block big" data-action="club-quick-go">${tr('Créer et inviter')}</button>`;
+    showSheet();
+  },
+  'club-quick-go': async (el) => {
+    const name = ($('#cq-name')?.value || '').trim(), ids = [...document.querySelectorAll<HTMLInputElement>('#sheet-body [data-cq]')].filter((x) => x.checked).map((x) => x.dataset.cq);
+    if ([...name].length < 3) { toast(tr('Un nom de 3 caractères au moins')); return; }
+    busy(el);
+    try {
+      const g = await cloudCreateGuild(name); let n = 0;
+      for (const u of ids) { try { await cloudRpc('club_invite', { p_guild: g.id, p_other: u }); n++; } catch (e) { /* déjà invité cette semaine : les autres partent quand même */ } }
+      closeSheet(); buzz([30, 40, 60]); toast(n ? tr(pl(n) ? 'Club créé, {n} invitations envoyées' : 'Club créé, {n} invitation envoyée', { n }) : tr('Club créé'));
+      await openClubAfterJoin(g);
     } catch (e) { toast(cloudMsg(e)); busy(el, false); }
   },
   'club-join': () => {

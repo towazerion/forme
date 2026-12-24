@@ -1,5 +1,5 @@
 import { pl, tr } from './i18n.ts';
-import { $, S, UI, dec, esc, fold, norm, num, round1, save, uid, U } from './core.ts';
+import { $, S, UI, dec, esc, fold, norm, num, round1, save, uid, U, dk } from './core.ts';
 import { BASE } from './foods.ts';
 import { AVOID, DIETS, SLOT_CODE, foodHits, slotNow } from './home.ts';
 import { pregInfo } from './mama.ts';
@@ -57,8 +57,12 @@ export function recListHTML(q = '') {
   const mine = mineRecs().filter(hit), all = RECIPES.map(forme).filter((r) => recFits(r.tags) && hit(r) && okF(r, F, perPortion(r)));
   // le moment de la journée d'abord
   const code = SLOT_CODE[slotNow()]; if (!F && !f) all.sort((a, b) => +b.slots.includes(code) - +a.slots.includes(code));
-  return `${mine.length && !F ? `<div class="section-label" style="margin:14px 0 4px">${tr('Tes recettes')}</div>${mine.map(recRow).join('')}` : ''}
-    ${all.length ? `<div class="section-label" style="margin:14px 0 4px">${tr('Recettes de Forme')}</div>${all.map(recRow).join('')}` : ''}
+  // v0.10.263 : quatre idées pour le repas qui vient, différentes chaque jour (la liste commençait toujours par les mêmes tartines)
+  const seed = (id) => { let h = 7; for (const c of `${dk()}${code}${id}`) h = (h * 31 + c.charCodeAt(0)) % 100003; return h; };
+  const day = !F && !f ? all.filter((x) => x.slots.includes(code)).sort((a, b) => seed(a.id) - seed(b.id)).slice(0, 4) : [], slot = slotNow();
+  const lower = tr(slot === 'Petit-déj' ? 'le petit-déj' : slot === 'Collation' ? 'la collation' : slot === 'Déjeuner' ? 'le déjeuner' : 'le dîner');
+  return `${day.length === 4 ? `<div class="section-label" style="margin:14px 0 4px">${tr('Pour {x}', { x: lower })}</div>${day.map(recRow).join('')}` : ''}${mine.length && !F ? `<div class="section-label" style="margin:14px 0 4px">${tr('Tes recettes')}</div>${mine.map(recRow).join('')}` : ''}
+    ${all.length ? `<div class="section-label" style="margin:14px 0 4px">${tr('Recettes de Forme')}</div>${all.filter((x) => day.length < 4 || !day.includes(x)).map(recRow).join('')}` : ''}
     ${!mine.length && !all.length ? `<p class="empty">${tr('Aucune recette trouvée.')}</p>` : ''}`;
 }
 export function openRecipes() {

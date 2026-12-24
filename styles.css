@@ -1697,7 +1697,7 @@ html.dark { --faint: rgba(245, 242, 255, .53); }
 .tk.t-sess .tk-ring { --c: #2f6bea; } .tk.t-food .tk-ring { --c: #ea7a12; } .tk.t-weigh .tk-ring { --c: #1f9d57; }
 html.dark .tk.t-sess .tk-ring { --c: #7da8ff; } html.dark .tk.t-food .tk-ring { --c: #ff9a52; } html.dark .tk.t-weigh .tk-ring { --c: #4fd08a; }
 html.dark .tk.ok .tk-ring { color: #0b0a10; }
-.today-card .week-strip { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--hair); }
+.today-card .week-strip { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding-top: 0; border-top: 0; }
 .today-card .week-strip .week { flex: 1; }
 .today-hint { display: flex; align-items: center; gap: 7px; margin: 10px 2px 0; font-size: 0.8125rem; color: var(--muted); }
 button.today-hint { width: 100%; min-height: 0; padding: 8px 0 0; background: none; box-shadow: none; font-weight: 620; color: var(--text); }
@@ -1748,7 +1748,7 @@ button.today-hint { width: 100%; min-height: 0; padding: 8px 0 0; background: no
 .ex-det-b .swap { margin: 4px 0 6px; }
 
 /* v35 : la série un peu mise en valeur, à la taille des autres éléments (anneaux et chiffres comme avant) */
-.streak-hero { display: flex; align-items: center; gap: 11px; padding: 0 2px 12px; margin-bottom: 10px; border-bottom: 1px solid var(--hair); }
+.streak-hero { display: flex; align-items: center; gap: 11px; padding: 14px 2px 0; margin-top: 14px; border-top: 1px solid var(--hair); }
 .flame-b { width: 38px; height: 38px; flex: none; border-radius: 12px; display: grid; place-items: center; color: var(--faint); background: var(--fill); }
 .flame-b .ic { width: 20px; height: 20px; margin: 0; }
 .streak-hero.on .flame-b { color: #fff; background: linear-gradient(160deg, #ffc35c, #ff7a1a 60%, #ff3d5a); box-shadow: 0 8px 18px -8px rgba(255, 110, 30, .65), inset 0 1px 0 rgba(255, 255, 255, .45); }
@@ -2015,6 +2015,7 @@ html.dark .act-strip > .ic, html.dark .act-add, html.dark .act-kcal, html.dark .
 .ob-list.compact .ob-choice { padding: 10px 14px; }
 /* Variantes en séance : plus facile / plus dur */
 .variants { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; }
+.variants.rescue { justify-content: space-evenly; margin-top: 6px; }
 .variants button { min-height: 40px; padding: 0 10px; font-size: 0.8438rem; color: var(--muted); }
 .variants .ic { width: 15px; height: 15px; }
 
@@ -3017,6 +3018,89 @@ span.am-rb.zero { opacity: .45; }
 .ch-tpl.compact .ch-tile small { display: none; }
 .ch-tpl.compact { gap: 8px; }
 .am-share { margin-top: 0; }
+/* v0.10.263 · Comprendre : quatre fiches par thème, puis les autres */
+.lr-more summary { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; list-style: none; cursor: pointer; font-size: 0.9062rem; font-weight: 640; color: var(--muted); }
+.lr-more summary::-webkit-details-marker { display: none; }
+.lr-more summary .chev { width: 14px; height: 14px; margin: 0; transform: rotate(90deg); }
+.lr-more[open] summary { display: none; }
+/* v0.10.265 · rendez-vous, club en un geste */
+.mt-chips { flex-wrap: wrap; }
+.meet-card { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
+.meet-card .grow { min-width: 0; } .meet-card b { display: block; font-size: 0.9375rem; font-weight: 680; line-height: 1.3; } .meet-card small { display: block; margin-top: 2px; font-size: 0.8125rem; line-height: 1.35; color: var(--muted); }
+.meet-card .mini { flex: none; min-height: 38px; padding: 0 14px; font-size: 0.875rem; }
+.cq-list .switch-row > span { display: flex; flex-direction: row; align-items: center; gap: 10px; }
+.cq-list .switch-row b { font-weight: 660; }
+.fr-tiles small { display: block; text-wrap: balance; }
+/* v0.10.264 · fin de séance et lundi avec ses amis */
+.sum-soc { padding: 16px 16px 10px; }
+.sum-soc h2 { margin-bottom: 4px; }
+.sum-soc .sum-shared { margin: 6px 0 4px; }
+.week-line { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 0; padding: 14px 16px; text-align: left; color: var(--text); }
+.week-line > .ic { width: 20px; height: 20px; margin: 0; flex: none; color: var(--muted); }
+.week-line .grow { min-width: 0; } .week-line b { display: block; font-weight: 680; }
+.week-line small { display: block; margin-top: 2px; font-size: 0.8125rem; font-weight: 560; color: var(--muted); }
+.week-line .chev { width: 16px; height: 16px; }
+.wk-fr b { display: inline; } .wk-fr .grow { min-width: 0; line-height: 1.35; } .wk-fr button { flex: none; min-height: 38px; font-size: 0.875rem; }
+.lw-card { padding: 14px 16px 8px; }
+.lw-faces { display: flex; } .lw-faces .am-av { width: 40px; height: 40px; box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--green); } .lw-faces .am-av + .am-av { margin-left: 8px; }
+.wk-new { margin: 0 4px 12px; }
+.nt-row .mini { min-height: 38px; padding: 0 14px; font-size: 0.875rem; }
+/* v0.10.264 · « À toi de jouer », premier ami, phrases prêtes */
+.mv-card { padding: 14px 16px 8px; }
+.mv-h { display: flex; align-items: center; gap: 8px; }
+.mv-h .ic { width: 20px; height: 20px; margin: 0; color: #ff8a3d; }
+.mv-h b { font-size: 1.0625rem; letter-spacing: -.01em; }
+.mv-row { display: flex; align-items: center; gap: 12px; padding: 11px 0; }
+.mv-row + .mv-row { border-top: 1px solid var(--hair); }
+.mv-row .grow { min-width: 0; font-size: 0.9062rem; line-height: 1.35; overflow-wrap: anywhere; }
+.mv-row .grow b, .mv-line b { font-weight: 700; }
+.mv-row > .am-av, .mv-ic { width: 38px; height: 38px; flex: none; }
+.mv-ic { display: grid; place-items: center; border-radius: 50%; background: var(--fill-2); }
+.mv-ic .ic { width: 20px; height: 20px; margin: 0; }
+.mv-b { display: flex; align-items: center; gap: 2px; flex: none; max-width: 44%; }
+.mv-b:has(.mv-no) { max-width: none; }
+.mv-b .mini { min-height: 38px; padding: 0 14px; font-size: 0.875rem; }
+.mv-b .mini.mv-no { padding: 0 8px; }
+.mv-no { min-width: 36px; }
+.mv-no .ic { width: 16px; height: 16px; margin: 0; }
+.mv-end { margin: 4px 0 14px; }
+.ch-line.mv-line { padding: 6px 6px 6px 12px; }
+.mv-line .mv-go { min-height: 36px; padding: 0; border-radius: 0; overflow: visible; background: none; box-shadow: none; border: 0; color: inherit; text-align: left; font-size: inherit; font-weight: inherit; line-height: 1.3; white-space: normal; }
+.mv-line .mini { flex: none; min-height: 36px; }
+.card.ff-card { padding: 18px 16px 10px; }
+.ff-card > b { display: block; font-size: 1.0625rem; letter-spacing: -.01em; }
+.ff-card p { margin: 6px 0 14px; }
+.ff-more { display: flex; justify-content: center; gap: 10px; margin-top: 6px; }
+.ff-more button { min-height: 40px; font-size: 0.9062rem; }
+.cm-say { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 0 4px; }
+.cm-say small { width: 100%; color: var(--muted); font-size: 0.7812rem; font-weight: 600; }
+.cm-say .chip { min-height: 36px; padding: 0 12px; font-size: 0.8125rem; }
+.cl-inv-p { margin: 10px 0 0; }
+.tabs button.wait .ic { position: relative; }
+.tabs button.wait::after { content: ""; position: absolute; top: 8px; left: calc(50% + 8px); width: 9px; height: 9px; border-radius: 50%; background: #ff375f; box-shadow: 0 0 0 2px var(--bg); }
+/* v0.10.263 · Défis : le classement de la semaine et les séries à deux */
+.wk-lb { margin-top: 0; padding: 8px 16px 12px; }
+.am-lb-row .pos.ok { color: var(--green-ink); display: grid; place-items: center; }
+.am-lb-row .pos.ok .ic { width: 18px; height: 18px; margin: 0; }
+.wk-say { margin: 8px 0 0; }
+.duo-card { padding: 14px 16px 6px; }
+.duo-h { display: flex; align-items: center; gap: 8px; margin-bottom: 2px; }
+.duo-h .ic { width: 20px; height: 20px; margin: 0; color: #ff8a3d; }
+.duo-h b { font-size: 1.0625rem; letter-spacing: -.01em; }
+.duo-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 0; padding: 11px 0; text-align: left; background: none; border: 0; border-radius: 0; box-shadow: none; color: var(--text); }
+.duo-row + .duo-row { border-top: 1px solid var(--hair); }
+.duo-row .grow { min-width: 0; }
+.duo-row .grow b { display: block; font-size: 0.9375rem; font-weight: 680; }
+.duo-row .grow small { display: block; margin-top: 2px; font-size: 0.8125rem; font-weight: 500; line-height: 1.35; color: var(--muted); }
+.duo-row.warn .grow small { color: var(--orange-ink); font-weight: 640; }
+.duo-row .chev { width: 16px; height: 16px; margin: 0; flex: none; color: var(--muted); }
+.duo-n { display: inline-flex; align-items: center; gap: 3px; flex: none; font-size: 1.0625rem; font-weight: 780; font-variant-numeric: tabular-nums; }
+.duo-n .ic { width: 18px; height: 18px; margin: 0; color: #ff8a3d; }
+.fd-say { margin: 10px 0 0; }
+.am-wkc-h { align-items: center; }
+.am-wkc-h > span { display: grid; min-width: 0; }
+.am-wkc-h button { display: inline-flex; align-items: center; flex: none; min-height: 40px; padding: 0 0 0 8px; white-space: nowrap; font-size: 0.8438rem; font-weight: 640; color: var(--muted); }
+.am-wkc-h button .ic { width: 14px; height: 14px; margin: 0 0 0 2px; }
 .am-duos .am-strip { flex-direction: column; overflow: visible; margin: 0; padding: 0; }
 .am-duos .am-duo { width: 100%; }
 .fr-nudge-big { margin: 12px 0 4px; }
@@ -4009,13 +4093,16 @@ body.kb .minibar { opacity: 0; pointer-events: none; }
 .my-ex-v small { display: block; font-size: 0.8125rem; font-weight: 640; color: var(--green-ink); }
 .oth-links { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; }
 .oth-links button { min-height: 44px; padding: 0 10px; font-size: 0.9375rem; }
-.oth-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.oth { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; min-height: 104px; padding: 14px; border-radius: 20px; text-align: left; background: #fff; box-shadow: var(--shadow); }
+.oth-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.oth { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 6px; min-width: 0; min-height: 96px; padding: 12px 6px; border-radius: 18px; text-align: center; background: #fff; box-shadow: var(--shadow); }
 html.dark .oth { background: var(--surface); }
-.oth .learn-ic { margin-bottom: 6px; }
-.oth b { font-size: 0.9375rem; line-height: 1.25; }
+.oth .learn-ic { margin-bottom: 0; }
+.oth b { font-size: 0.8438rem; line-height: 1.22; max-width: 100%; overflow-wrap: anywhere; }
 .oth small { font-size: 0.8125rem; line-height: 1.3; font-weight: 500; color: var(--muted); }
-.oth:last-child:nth-child(odd) { grid-column: 1 / -1; min-height: 0; }
+@media (max-width: 18em) { .oth-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* v0.10.263 · « Commencer » reste sous le pouce, même quand la routine est longue */
+.go-stick { position: sticky; bottom: 0; z-index: 2; margin-top: 14px; padding: 6px 0 calc(env(safe-area-inset-bottom) + 6px); background: linear-gradient(rgba(243, 244, 249, 0), rgba(243, 244, 249, .96) 30%); }
+html.dark .go-stick { background: linear-gradient(rgba(30, 32, 40, 0), rgba(30, 32, 40, .96) 30%); }
 .ex-mini { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 13px; background: var(--fill); }
 .ex-mini .ex-demo { width: 42px; margin: 0; }
 .sw-row { display: flex; align-items: center; gap: 12px; width: 100%; }

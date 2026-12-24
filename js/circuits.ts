@@ -82,10 +82,18 @@ const kitOk = (C: Circuit) => !C.kit || equipSet(profileOf()).includes(C.kit);
 /** v0.10.220 · Dès 65 ans, les circuits les plus sûrs en tête (chaise, équilibre, reprise). */
 const GENTLE1 = ['chair', 'balance', 'soft'];
 export const circuitList = () => { const L = CIRCUITS.filter(kitOk), f = (C: Circuit) => (GENTLE1.includes(C.id) ? GENTLE1.indexOf(C.id) : 9); return capacityOf(profileOf()).senior ? [...L].sort((a, b) => f(a) - f(b)) : L; };
+/** v0.10.263 : dix-neuf circuits à la suite, c'était long ; rangés par envie. Dès 65 ans, « Tout en douceur » passe devant. */
+const THEMES: [string, string[]][] = [['Corps entier', ['full', 'five', 'db', 'kb']], ['Cardio', ['nojump', 'hiit']], ['Abdos et dos', ['abs', 'core', 'back', 'abs2']], ['Une zone', ['glutes', 'legs', 'upper', 'side']], ['Tout en douceur', ['wake', 'soft', 'desk', 'balance', 'chair']]];
+function groups(): [string, Circuit[]][] {
+  const L = circuitList(), G = THEMES.map(([l, ids]) => [l, L.filter((c) => ids.includes(c.id))] as [string, Circuit[]]), rest = L.filter((c) => !THEMES.some(([, ids]) => ids.includes(c.id)));
+  if (rest.length) G.push(['Autres', rest]);
+  if (capacityOf(profileOf()).senior) G.unshift(G.splice(THEMES.length - 1, 1)[0]);
+  return G.filter(([, x]) => x.length);
+}
 export function openCircuits() {
   $('#sheet-title').textContent = tr('Circuits guidés');
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 8px">${tr('Tu suis l\'écran, il compte pour toi.')}</p>
-    ${circuitList().map((C) => { const M = circuitMoves(C); return `<button class="food-row mob-row" data-action="ci-open" data-id="${C.id}"><span class="grow"><b>${tr(C.name)}</b><br><span class="small muted">${tr(C.sub)}</span></span><span class="mob-min">${Math.round(circuitSec(C, M.x) / 60)}<small>min</small></span></button>`; }).join('')}
+    ${groups().map(([l, G]) => `<div class="section-label" style="margin:16px 0 6px">${tr(l)}</div>${G.map((C) => { const M = circuitMoves(C); return `<button class="food-row mob-row" data-action="ci-open" data-id="${C.id}"><span class="grow"><b>${tr(C.name)}</b><br><span class="small muted">${tr(C.sub)}</span></span><span class="mob-min">${Math.round(circuitSec(C, M.x) / 60)}<small>min</small></span></button>`; }).join('')}`).join('')}
     <button class="plain block" data-action="sheet-close" style="margin-top:10px">${tr('Fermer')}</button>`;
   showSheet();
 }
@@ -103,7 +111,7 @@ export function openCircuit(id: string) {
     ${id === 'balance' ? `<div class="hint with-ic">${ic('info')}<span>${tr('Fais-le à côté d\'un plan de travail ou d\'un mur. Si tu as fait une chute cette année ou si tu as des vertiges, parles-en d\'abord à ton médecin.')}${pregInfo() ? ` ${tr('Enceinte : garde une main sur l\'appui.')}` : ''}</span></div>` : ''}
     ${id === 'chair' ? `<div class="hint with-ic">${ic('info')}<span>${tr('Prends une chaise stable, sans roulettes, calée contre un mur. Pieds à plat au sol. Relève-toi lentement à la fin. Douleur dans la poitrine, vertige ou malaise : arrête et appelle le 15 ou le 112.')}</span></div>` : ''}
     <div class="mob-list">${M.x.map((n) => `<div class="mob-mv">${demoSvg(n, true)}<span class="grow"><b>${esc(tr(n).replace(/ \((secondes|seconds)[^)]*\)/, ''))}</b><small>${esc(mamaNote(n) || tr(cueOf(n)))}</small></span></div>`).join('')}</div>
-    ${M.ok ? `<button class="primary block big with-ic" data-action="ci-go" data-id="${id}" style="margin-top:14px">${ic('play')}${tr('Commencer')}</button>` : `<p class="empty">${tr('Ce circuit ne te convient pas en ce moment. Regarde plutôt les routines de mobilité.')}</p>`}
+    ${M.ok ? `<div class="go-stick"><button class="primary block big with-ic" data-action="ci-go" data-id="${id}">${ic('play')}${tr('Commencer')}</button></div>` : `<p class="empty">${tr('Ce circuit ne te convient pas en ce moment. Regarde plutôt les routines de mobilité.')}</p>`}
     <button class="plain block" data-action="ci-list">${tr('Tous les circuits')}</button>`;
   showSheet();
 }

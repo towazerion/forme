@@ -1,10 +1,12 @@
+import { ACTIONS_MEET } from './meet.ts';
+import { movesWait, ACTIONS_MOVES } from './moves.ts';
 import { ACTIONS_FIND, paintFind } from './find.ts';
 import { ACTIONS_OTHER } from './other.ts';
 import { ACTIONS_AWAY, gearNow } from './away.ts';
 import { ACTIONS_REST, RB, closeBig, nextWords } from './restbig.ts';
 import { ACTIONS_PACE, inSess, quitExtra, dropSession, markPace } from './pace.ts';
 import { ACTIONS_FOODLOG, keepScan, readCustom, scanOf, trayAdd, trayStart } from './foodlog.ts';
-import { ACTIONS_DAY } from './day.ts';
+import { ACTIONS_DAY, askAdapt } from './day.ts';
 import { ACTIONS_STEPS, stepInput, stepsAsk } from './steps.ts';
 import { bestNow, repsNow, setTxt } from './live.ts';
 import { LANGS, getLang, loadEN, nf, own, pl, tr } from './i18n.ts';
@@ -278,7 +280,7 @@ export function shortcutFromUrl() {
 }
 /** v0.9.93 · après la modification d'un aliment ouvert depuis un moment de la journée, la feuille de ce moment revient. */
 function slotReturn() { const b = UI.slotBack; UI.slotBack = null; if (b != null && UI.tab === 'food') setTimeout(() => openSlot(b), 280); }
-/** v0.10.236 · à la maison avec des haltères : jusqu'où vont-ils ? Facultatif ; se règle aussi dans Profil › Réglages › Pendant la séance. */
+/** v0.10.236 · à la maison avec des haltères : jusqu'où vont-ils ? Facultatif ; se règle aussi dans Profil › Mon matériel. */
 function obDumbbells(d) {
   if (placeOf(d) !== 'home' || d.equip !== 'home') return '';
   const G = dbGear(), cur = d.dbAsked ? d.db : G?.max ?? null, one = d.dbOne ?? onePair();
@@ -348,6 +350,7 @@ export function renderTabs() {
   nav.style.setProperty('--i', Math.max(0, i));
   nav.classList.toggle('no-tab', i < 0);   // sur le Profil, aucun onglet n'est allumé
   nav.style.setProperty('--n', TABS.length);
+  nav.querySelector('[data-tab="friends"]')?.classList.toggle('wait', UI.tab !== 'friends' && !inSess() && movesWait());   // v0.10.264
   nav.querySelectorAll('button').forEach((b) => (b.dataset.tab === UI.tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
 }
 
@@ -464,7 +467,7 @@ export const ACTIONS = {
   'free-start': () => { closeSheet(); startFree(); },
   // v0.9.39 : réglages de machine, gardés par exercice et montrés à chaque séance
   'memo-edit': (el) => openMemo(el.dataset.name),
-  'ex-sheet': (el) => { if (UI.pickFor === 'browse' && $('#ex-list') && el.closest?.('#ex-list')) UI.peekQ = $('#ex-q')?.value || ''; else if (!el.closest?.('#sheet')) UI.pickFor = UI.pickFor === 'browse' ? null : UI.pickFor; openExSheet(el.dataset.name); },
+  'ex-sheet': (el) => { if (UI.pickFor === 'browse' && $('#ex-list') && el.closest?.('#ex-list')) UI.peekQ = $('#ex-q')?.value || ''; else if (!el.closest?.('#sheet')) UI.pickFor = UI.pickFor === 'browse' ? null : UI.pickFor; openExSheet(el.dataset.name, !!el.classList?.contains('ex-thumb')); },
   'ex-peek': (el) => openExPeek(el.dataset.name, document.querySelector<HTMLInputElement>('#ex-q')?.value || ''),
   'ex-peek-back': () => {   // retour à la liste des exercices, avec la recherche en cours
     openExPicker(true); const q = document.querySelector<HTMLInputElement>('#ex-q');
@@ -510,7 +513,7 @@ export const ACTIONS = {
   },
   'memo-del': () => { if (S.exMemo) delete S.exMemo[norm(UI.memoFor || '')]; closeSheet(); save(); render(); toast(tr('Réglages effacés')); },
   // v0.9.37 : semaine de décharge et progression au choix par exercice
-  'deload-start': () => { S.settings.deload = { start: dk(), end: addDays(dk(), 6) }; buzz(10); save(); render(); toast(tr('Semaine de décharge : 7 jours plus légers')); },
+  'deload-start': () => { S.settings.deload = { start: dk(), end: addDays(dk(), 6) }; buzz(10); save(); render(); toast(tr('Semaine légère : 7 jours, une série de moins')); },
   'deload-later': () => { S.settings.deload = { ...(S.settings.deload || {}), snooze: addDays(dk(), 7) }; save(); render(); toast(tr('Je te le reproposerai dans une semaine')); },
   'deload-stop': () => { const d = S.settings.deload; d.end = addDays(dk(), -1); if (d.start > d.end) d.start = d.end; save(); render(); toast(tr('Décharge arrêtée : charges habituelles')); },
   'x-prog': (el) => { const x = S.templates.flatMap((t) => t.exercises).find((e) => e.id === el.dataset.id); if (!x) return; if (el.dataset.v === 'auto') delete x.prog; else x.prog = el.dataset.v; buzz(6); save(); render(); },
@@ -1397,7 +1400,7 @@ export function boot() {
   oldRankBadge();
   mamaBoot();   // v0.10.231 : supplément d'allaitement après un an (js/mama.ts)
   // défis, liens (social.ts) ; amis en ligne, compte (friends.ts) ; onglet Amis (amis.ts)
-  Object.assign(ACTIONS, ACTIONS_FIND, ACTIONS_OTHER, ACTIONS_AWAY, ACTIONS_PACE, ACTIONS_REST, ACTIONS_STEPS, ACTIONS_CYCLE, ACTIONS_MAMA, ACTIONS_OBPLAN, ACTIONS_FLOW, ACTIONS_MOB, ACTIONS_PROG, ACTIONS_HIST, ACTIONS_REC, ACTIONS_WATER, ACTIONS_TOOLS, ACTIONS_LEARN, ACTIONS_CIRC, ACTIONS_SKILL, ACTIONS_LIFTS, ACTIONS_OUT, ACTIONS_NEWS, ACTIONS_MT, ACTIONS_DAY, ACTIONS_FOODLOG);
+  Object.assign(ACTIONS, ACTIONS_FIND, ACTIONS_OTHER, ACTIONS_MOVES, ACTIONS_MEET, ACTIONS_AWAY, ACTIONS_PACE, ACTIONS_REST, ACTIONS_STEPS, ACTIONS_CYCLE, ACTIONS_MAMA, ACTIONS_OBPLAN, ACTIONS_FLOW, ACTIONS_MOB, ACTIONS_PROG, ACTIONS_HIST, ACTIONS_REC, ACTIONS_WATER, ACTIONS_TOOLS, ACTIONS_LEARN, ACTIONS_CIRC, ACTIONS_SKILL, ACTIONS_LIFTS, ACTIONS_OUT, ACTIONS_NEWS, ACTIONS_MT, ACTIONS_DAY, ACTIONS_FOODLOG);
   ACTIONS['scan-refresh'] = () => { const c = UI.portion?.code; if (c) lookupBarcode(c, true); };
   const CSV_MAX = 20e6, BACKUP_MAX = 100e6;   // historique CSV : 20 Mo ; sauvegarde (photos comprises, une par mois pendant des années) : 100 Mo
   const ONCE = new Set(['ob-end', 'ob-skip', 'set-done', 'celeb-close', 'finish', 'meal-copy', 'day-copy', 'meal-custom', 'act-add', 'x-pick', 'portion-ok', 'sheet-ok', 'amrap-ok', 'meal-add', 'mt-add', 'finish-light', 'share-send', 'food', 'cd-skip', 'cd-pause', 'ob-next', 'ob-back', 'set-undo', 'meal-quick', 'set-add']);   // v0.10.109 : finish-light aussi (double toucher)
@@ -1413,6 +1416,7 @@ export function boot() {
     if (el.closest('#sheet') && key !== lastTap.key && Date.now() - +($('#sheet').dataset.swap || 0) < 400) { ev.preventDefault(); return; }
     // et les gestes qui ajoutent ou valident ne comptent qu'une fois en cas de double appui
     if (ONCE.has(el.dataset.action) && key === lastTap.key && Date.now() - lastTap.at < 400) { ev.preventDefault(); return; }
+    if (el.closest('.mv-row, .mv-line') && Date.now() - lastTap.at < 500) { ev.preventDefault(); return; }
     lastTap = { key, at: Date.now() };
     const fn = ACTIONS[el.dataset.action];
     if (fn) { ev.preventDefault(); runAction(fn, el); }
@@ -1522,7 +1526,7 @@ export function boot() {
       }
       if (k === 'waterOff') { if (val === '1') delete S.settings.waterOff; else S.settings.waterOff = true; save(); return; }
       if (k === 'advanced') { S.settings.advanced = val === '1'; save(); toast(tr(val === '1' ? 'Mode avancé activé' : 'Mode avancé coupé')); return; }
-      if (k === 'perWeek') { const v = num(val); if (v != null && v > 0) setPerWeek(v); t.value = String(S.settings.perWeek); return save(); }   // 7 jours au plus ; le passé garde son objectif
+      if (k === 'perWeek') { const v = num(val); if (v != null && v > 0) setPerWeek(v); t.value = String(S.settings.perWeek); save(); askAdapt(); return; }   // 7 jours au plus ; le passé garde son objectif
       if (k === 'kcal') { const v = num(val); if (v != null && v > 0) setKcal(Math.min(6000, Math.max(1000, v))); t.value = String(S.settings.kcal); save(); const lo = kcalFloor(); if (v != null && S.settings.kcal < lo) toast(tr('{k} kcal, c\'est sous le plancher de Forme ({l}). À voir avec un médecin ou un diététicien.', { k: nf(S.settings.kcal), l: nf(lo) })); return; }
       if (k === 'protein') { const v = num(val); if (v != null && v > 0) S.settings.protein = Math.min(400, Math.max(20, Math.round(v))); t.value = String(S.settings.protein); return save(); }   // v0.9.89 : vide = inchangé
       S.settings[k] = k === 'sound' || k === 'notif' || k === 'voice' || k === 'gymVoice' ? val === '1' : Math.max(1, num(val) || 1);

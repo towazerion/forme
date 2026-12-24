@@ -38,6 +38,10 @@ export interface UiState {
   care?: { z: string | null; len: number };   // v0.9.44 : feuille « Ménager une zone »   // v0.9.43 : exercice dont la feuille Disques est ouverte (null : depuis les réglages)   // v0.9.42 : muscle dont l'objectif est ouvert
   exSheet?: string | null;   // v0.9.40 : fiche d'exercice ouverte   // v0.9.39 : exercice dont on note les réglages de machine   // v0.9.36 : série notée en cours de correction { i, k, reps, w, rir }
   allEx?: any;
+  meet?: any;
+  sumAll?: any;
+  weekOpen?: any;
+  justCheer?: number | null;   // bravo qui vient de partir : « Un mot avec ? »
   heroTips?: any;
   myEx?: any;
   amisTab?: any;
@@ -260,7 +264,7 @@ export interface State {
   mealSets?: any[];              // v0.10.237 : repas types
   shop?: { id: string; n: string; g?: number; u?: string; ok?: boolean }[];   // liste de courses
   mob?: Record<string, { id: string; r: string; min: number }[]>;   // v0.10.206 : routines de mobilité faites, par jour
-  social: { pid: string; challenges: any[]; friends: any[]; chLeft?: Record<string, string> };
+  social: { pid: string; challenges: any[]; friends: any[]; chLeft?: Record<string, string>, duos?: Record<string, string> };
   cycle: Cycle;
   onboarded: boolean;
   owner?: string;                                // compte auquel ces données appartiennent

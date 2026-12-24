@@ -36,7 +36,7 @@ const OPT: Record<string, { ic: string; t: string; s: string }> = {
 };
 
 export function openFeel(tplId) {
-  if (UI.feel?.d !== dk()) UI.feel = { d: dk(), e: 0, s: 0, c: 0 };
+  if (UI.feel?.d !== dk()) UI.feel = { d: dk(), e: null, s: null, c: null };   // v0.10.263 : rien de coché d'avance (qui touche « Pas au top ? » voyait « Bonne énergie, bien dormi »)
   UI.feel.tpl = tplId;
   UI.feel.view = 'ask';
   $('#sheet-title').textContent = tr('Comment tu te sens ?');
@@ -46,10 +46,10 @@ export function openFeel(tplId) {
 const refresh = () => { const y = $('#sheet-body')?.scrollTop; $('#sheet-body').innerHTML = feelHTML(); if (y) $('#sheet-body').scrollTop = y; };
 
 export function feelHTML() {
-  const f = UI.feel;
+  const f = UI.feel, asked = FEEL_Q.some((q) => f[q.k] != null);
   if (f.view === 'sick') return sickHTML();
-  const t = tplById(f.tpl), cd = t?.cardio, sore = f.c === 2 && t && !cd && tplFatigue(t, recovery()).busy.length > 0, adv = sore ? 'rest' : feelAdvice(f), best = cd && adv === 'short' ? 'soft' : adv;
-  const order = ['normal', 'soft', ...(cd ? [] : ['short']), 'rest'].filter((k) => k !== best);
+  const t = tplById(f.tpl), cd = t?.cardio, sore = f.c === 2 && t && !cd && tplFatigue(t, recovery()).busy.length > 0, adv = sore ? 'rest' : feelAdvice(f), best = !asked ? '' : cd && adv === 'short' ? 'soft' : adv;
+  const order = (asked ? ['normal', 'soft', ...(cd ? [] : ['short']), 'rest'] : ['soft', ...(cd ? [] : ['short']), 'rest', 'normal']).filter((k) => k !== best);
   // v0.10.245 : avant un cardio, la version douce est le palier du dessous, juste pour aujourd'hui (ou une marche, au tout premier palier)
   const OPTS = cd ? { ...OPT, soft: cd.stage > 0 ? { ic: 'heart', t: 'Un palier plus facile', s: 'Juste aujourd\'hui : ta progression ne bouge pas.' } : { ic: 'steps', t: 'Une marche à la place', s: '20 minutes suffisent, ton palier t\'attend.' } } : OPT;
   const row = (k, main = false) => `<button class="block choice feel-opt ${main ? 'best' : ''}" data-action="feel-go" data-v="${k}">
@@ -59,8 +59,8 @@ export function feelHTML() {
       <div class="chips feel-chips" role="group" aria-label="${tr(q.label)}">${q.opts.map((o, i) => `<button class="chip ${f[q.k] === i ? 'on' : ''}" data-action="feel-set" data-k="${q.k}" data-v="${i}" aria-pressed="${f[q.k] === i}">${tr(o)}</button>`).join('')}</div></div>`).join('')}
     ${f.c > 0 ? `<p class="soft-note" style="margin:10px 0 0">${ic('info')}<span>${tr('C\'est normal après un effort nouveau, et ça passe en quelques jours.')} <button class="linkish" data-action="learn" data-id="courbatures">${tr('En savoir plus')}</button></span></p>` : ''}
     <div class="section-label" style="margin:16px 0 6px">${t ? tr('Pour ta séance {n}', { n: esc(tr(t.name)) }) : tr('Aujourd\'hui')}</div>
-    ${row(best, true)}
-    <details class="feel-more"><summary>${tr('Autres choix')}</summary>${order.map((k) => row(k)).join('')}</details>
+    ${!asked ? order.map((k) => row(k)).join('') : `${row(best, true)}
+    <details class="feel-more"><summary>${tr('Autres choix')}</summary>${order.map((k) => row(k)).join('')}</details>`}
     <button class="plain block feel-sick" data-action="feel-sick">${ic('info')}${tr('Maladie ou blessure ?')}</button>
     <p class="small muted feel-priv">${ic('lock')}${tr('Tes réponses ne sont ni enregistrées ni partagées. La séance faite est marquée « allégée », sans dire pourquoi.')}</p>
   </div>`;

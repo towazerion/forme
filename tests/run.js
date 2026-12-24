@@ -2263,12 +2263,31 @@ test('ligne de fil : nom de séance et totaux, jamais les charges', () => {
 });
 
 
-test('séries à deux : semaines où chacun a fait ses séances prévues, semaine en cours comprise une fois bouclée', () => {
-  const a = { wk: [1, 3, 3, 3, 2, 3, 0, 0, 0, 0], pw: 3 }, b = { wk: [3, 3, 4, 3, 3, 3, 0, 0, 0, 0], pw: 3 };
-  const d = T.duoStreak(a, b, '2026-12-13');   // un dimanche : dernier jour de la semaine
-  expect([d.n, d.now, d.danger, d.left], [3, false, true, 1]);
-  expect(T.duoStreak({ ...a, wk: [3, ...a.wk.slice(1)] }, b, '2026-12-13').n, 4, 'semaine bouclée : elle compte');
-  expect(T.duoStreak(a, b, '2026-12-09').danger, false, 'mercredi : pas encore en danger');
+test('séries à deux (v0.10.263) : semaine en cours comprise, un joker par mois, plus de plafond à 10', () => {
+  const D = '2026-12-13', o = '2026-01-05', W = (a) => ({ wk: [...a, ...Array(10).fill(0)].slice(0, 10), pw: 3 });   // un dimanche
+  const st = (a, b, memo = '', origin = o, today = D) => T.duoState(memo, W(a), W(b), origin, today, today);
+  expect([st([1, 3, 3, 3], [3, 3, 4, 3]).n, st([1, 3, 3, 3], [3, 3, 4, 3]).now], [3, false]);
+  expect(st([3, 3, 3, 3], [3, 3, 4, 3]).n, 4, 'semaine bouclée : elle compte :');
+  // semaines : 7 déc. en cours, 30 nov. (finit le 6 déc.), 23 nov., 16 nov., 9 nov.
+  const one = st([3, 1, 3, 3, 3], [3, 3, 3, 3, 3]); expect([one.n, one.joker], [4, false], 'une semaine manquée : le joker de décembre garde la série :');
+  expect(st([3, 1, 3, 1, 3, 3], [3, 3, 3, 3, 3, 3]).n, 4, 'deux mois, deux jokers :');
+  expect(st([3, 3, 1, 1, 3, 3], [3, 3, 3, 3, 3, 3]).n, 2, 'deux manquées le même mois : coupée :');
+  expect(st([3, 3, 3, 3, 3], [3, 3, 3, 3, 3], '', '2026-11-30').n, 2, 'amitié récente : pas les semaines d\'avant :');
+  // gravé : le compte continue au-delà de 10 semaines, et les deux téléphones disent pareil quand ils ouvrent à des moments différents
+  const all = Array(40).fill(3), rows = (k) => [...Array(10)].map((_, i) => all[k - i] ?? 0);
+  const run = (gap) => { let m = '', n = 0; for (let k = 0; k < 40; k += gap) { const d = T.addDays('2026-01-11', 7 * k), s = T.duoState(m, { wk: rows(k), pw: 3 }, { wk: rows(k), pw: 3 }, '2026-01-05', d, d); m = s.memo; n = s.n; if (k + gap >= 40) return [k, n]; } };
+  expect([run(1)[1], run(3)[1]], [40, 40], 'une ouverture par semaine ou toutes les trois semaines :');
+  expect(T.duoState('n\'importe quoi', W([3, 3]), W([3, 3]), o, D, D).n, 2, 'mémoire abîmée : ignorée');
+});
+test('semaine entre amis (v0.10.263) : ex aequo à 100 %, absence au rythme de chacun, phrases sans reproche', () => {
+  expect([T.lateAfter(1), T.lateAfter(2), T.lateAfter(3), T.lateAfter(5)], [9, 6, 5, 4]);
+  expect([T.canDo(2, false, '2026-12-12'), T.canDo(2, true, '2026-12-12'), T.canDo(1, false, '2026-12-13')], [true, false, true]);
+  const f = { name: 'Léa' }, d = { n: 4, best: 6, now: false, joker: false, a: 1, b: 1, left: 2, lost: false, danger: true, me: [2, 3], them: [2, 3] };
+  const said = (x) => T.duoSay({ ...d, ...x }, f, T.dk()).map((y) => String(y).replace(/[\u00a0\u202f]/g, ' '));
+  expect(said({ now: true })[1], 'Semaine bouclée à deux.');
+  expect([said({ lost: true, danger: false })[1], said({ lost: true, danger: false, joker: true })[1]], ['Votre série repart lundi. Record : 6 semaines.', 'Semaine incomplète : le joker du mois garde votre série.']);
+  expect(said({ n: 0, danger: false, best: 5 })[1], 'Record : 5 semaines. Une semaine bouclée à deux la relance.');
+  expect(T.duoSay({ ...d, danger: false }, { name: '<b>x' }, T.dk())[0].includes('<b>'), false, 'prénom protégé');
 });
 test('résumé reçu d\'une autre semaine : recalé ; ancienne version de l\'app : pas de série', () => {
   expect(T.weeksOf({ wk: [2, 3], w0: '2026-11-30', pw: 3 }, '2026-12-09').wk.slice(0, 3), [0, 2, 3]);
@@ -2784,10 +2803,10 @@ atest('lien d\'invitation : sans compte, le code attend la connexion', async () 
   expect(T.cloudState().invite, 'ZZZZ2222');
 });
 atest('écrans : compte et amis s\'affichent sans erreur, rien sans configuration', async () => {
-  cloudConf(); signedIn({ profile: { name: 'Léa', code: 'ABCD2345' }, cache: { friends: [{ id: 'u2', name: 'Tom', status: 'friend', sum: { lp: 50, last: day(4) } }], names: { u2: 'Tom' },
+  cloudConf(); signedIn({ profile: { name: 'Léa', code: 'ABCD2345' }, cache: { friends: [{ id: 'u2', name: 'Tom', status: 'friend', sum: { lp: 50, last: day(6) } }], names: { u2: 'Tom' },
     feed: [{ id: 1, user_id: 'u2', kind: 'session', data: { n: 'Legs', min: 40, sets: 12, rec: 1 }, created_at: new Date().toISOString() }], cheers: [], nudges: [], challenges: [], members: [] } });
-  const html = T.onlineCard() + T.accountHTML();
-  expect([html.includes('am-fr idle'), html.includes('Legs'), html.includes('ABCD2345'), html.includes('Partager mes séances')], [true, true, true, true], 'Tom (4 jours) en orange ; « Motiver » est dans sa fiche (v0.9.48)');
+  const html = T.onlineCard() + T.accountHTML() + T.othersHTML();
+  expect([html.includes('am-fr idle'), html.includes('Legs'), html.includes('ABCD2345'), html.includes('Partager mes séances')], [T.weekLeft() <= 5, true, true, true], 'Tom (6 jours) en orange, sauf lundi et mardi (v0.10.263)');
   cloudReset();
   expect([T.onlineCard(), T.onlineHomeLine()], ['', '']);
 });
@@ -2804,9 +2823,9 @@ atest('onglet Amis : classement, séries, fil enrichi ; rien de privé', async (
   const board = T.weekBoard();
   expect(board.map((r) => [r.name, r.done, r.goal]), [['Tom', 2, 2], ['Toi', 0, 3]], 'Max (ancienne version) n\'y est pas');
   const html = T.VIEWS.friends();
-  // v0.9.87 : Défis ne garde que les défis ; la semaine (classement, séries à deux) vit dans « Cette semaine » du Fil
+  // v0.10.263 : le classement et les séries à deux sont en haut de Défis
   T.UI.amisTab = 'challenges'; const defis = T.VIEWS.friends(); T.UI.amisTab = 'feed';
-  expect([defis.includes('Ta semaine'), defis.includes('Grâce à toi'), defis.includes('Ma carte'), html.includes('am-board')], [false, false, false, true]);
+  expect([defis.includes('Ta semaine'), defis.includes('Grâce à toi'), defis.includes('Ma carte'), html.includes('data-k="challenges"'), defis.includes('wk-lb'), defis.includes('Tom')], [false, false, false, true, true, true]);
   // v0.9.83 : un seul Bravo ; une ancienne réaction « Costaud » compte comme un bravo, et le bouton sert à la retirer
   expect(['Presse à cuisses', 'data-ph="u2/s9.jpg"', 'data-k="force" aria-pressed="true"', '>Toi<', 'Avec toi', 'am-invite', 'Inviter'].map((x) => html.includes(x)), Array(7).fill(true));
   // v0.9.48 : « Ta semaine » (2e sur 2), amis en ronds (Tom aujourd'hui avant Max), chiffres sur une ligne, réactions en icônes
@@ -2845,7 +2864,7 @@ atest('fil public (v0.9.49) : coupé par défaut, 18 ans et plus, Découvrir, su
   expect(await T.savePub(true, 'É', true).then(() => 'ok', (e) => e.code), 'bad_handle');
   await T.savePub(true, '@Léa Fit', true);
   expect([T.myPub().pub, T.myPub().handle], [true, 'lea_fit'], 'nom public nettoyé (minuscules, sans accent)');
-  expect([T.pubSettingsHTML().includes('@lea_fit'), T.accountHTML().includes('>Public<')], [true, true], 'réglages : profil public et visibilité « Public »');
+  expect([T.pubSettingsHTML().includes('@lea_fit'), T.othersHTML().includes('>Public<')], [true, true], 'réglages : profil public et visibilité « Public »');
   T.S.settings.profile = { ...(prof || {}), age: 16 };
   expect([T.VIEWS.friends().includes('pub-chips'), T.pubSettingsHTML().includes('18 ans')], [false, true], 'moins de 18 ans : pas de fil public');
   T.S.settings.profile = prof; T.CLOUD.publicFeed = flag; T.UI.feedSrc = 'friends';
@@ -2909,8 +2928,8 @@ atest('onglet Défis (v0.9.48) : en cours, à rejoindre avec pastille, modèles 
   T.UI.amisTab = 'challenges';
   const html = T.VIEWS.friends();
   T.UI.amisTab = 'feed';
-  expect([html.includes('En cours'), html.includes('Aucun défi en cours'), html.includes('À rejoindre'), html.includes('600 min de cardio'), html.includes('am-seg-n'),
-    html.includes('>Duel<'), html.includes('Sur mesure'), html.indexOf('>Défis') < html.indexOf('>Clubs')], [true, true, true, true, true, true, true, true]);
+  expect([!html.includes('En cours'), !html.includes('Aucun défi en cours'), html.includes('À rejoindre'), html.includes('600 min de cardio'), html.includes('am-seg-n'),
+    html.includes('>Duel à deux<'), html.includes('Sur mesure'), html.indexOf('>Défis') < html.indexOf('>Clubs')], [true, true, true, true, true, true, true, true]);
   cloudReset();
 });
 test('club : objectif à 8 séances sur 10 de celles prévues, série, danger en fin de semaine', () => {
@@ -3107,7 +3126,11 @@ test('duel : en % de son programme, 100 au plus, gagné seulement à la fin', ()
   st = T.challengeState(c, '2026-12-14');
   expect([st.v, st.won, st.tie], [100, true, false], 'plafonné à 100 % :');
   c.peers.u2.v = 100;
-  expect(T.challengeState(c, '2026-12-14').tie, true, 'égalité :');
+  st = T.challengeState(c, '2026-12-14'); expect([st.perfect, st.won, st.tie], [true, true, false], 'les deux à 100 % : match parfait, gagné à deux :');
+  T.S.sessions = T.S.sessions.filter((s) => s.date !== '2026-12-11' && s.date !== '2026-12-12'); c.peers.u2.v = 67; expect(T.challengeState(c, '2026-12-14').tie, true, 'égalité :');
+  c.peers = {}; st = T.challengeState(c, '2026-12-14'); expect([st.won, st.tie, st.alone], [false, false, true], 'jamais accepté : pas de vainqueur (v0.10.263) :');
+  const o = T.social(), keep = o.challenges, km = o.medals; o.challenges = [{ ...c, s: T.addDays(T.dk(), -20), e: T.addDays(T.dk(), -14) }]; o.medals = [];
+  T.settleChallenges(); expect([o.challenges.length, o.medals.length], [0, 0], 'retiré sans médaille :'); o.challenges = keep; o.medals = km;
   expect(T.parseChallenge([1, 'abcd1234', 'p', 100, '2026-12-07', '2026-12-13', 'Duel', 'u2', 'pid12345', 'Tom', 50]), null, 'pas de duel par lien :');
 });
 test('invitation : lien du club avec l\'invitant, relu à l\'identique', () => {
@@ -3119,9 +3142,9 @@ test('invitation : lien du club avec l\'invitant, relu à l\'identique', () => {
   expect(T.cloudState().clubInviter, undefined, 'sans invitant :');
   store.delete(T.CLOUD_STORE); T.UI.gateOpen = false; T.UI.gate = null; document.getElementById('gate')?.remove?.();
 });
-test('modèles de défis : quatre tuiles, le duel seulement avec un compte', () => {
+test('modèles de défis (v0.10.265) : datés, le duel seulement avec un compte', () => {
   const h = T.chTemplatesHTML();
-  expect([(h.match(/class="ch-tile"/g) || []).length, h.includes('duel-new')], [4, false]);
+  expect([(h.match(/class="ch-tile"/g) || []).length, h.includes('duel-new')], [3, false]);
 });
 
 /* ---------- v0.9.16 : la vie du fil ---------- */
@@ -3158,7 +3181,7 @@ test('notifications : réactions, commentaires, séance à deux ; lues une fois 
   lifeCache();
   const n = T.notifs();
   expect(n.map((x) => x.ic).sort(), ['chat', 'heart', 'users'].sort());
-  expect(n.find((x) => x.ic === 'users').act, 'duo-go');
+  expect(n.find((x) => x.ic === 'users').bact, 'duo-go');
   expect(T.unreadCount(n), 3);
   const o = T.cloudState(); o.notifSeen = new Date(Date.now() + 1000).toISOString(); T.cloudPut(o);
   expect(T.unreadCount(), 0);
@@ -3181,7 +3204,7 @@ test('clubs : inviter un ami dans l\'app, invitation reçue (accueil, cloche, on
     { id: 14, from_user: 'u2', to_user: 'u1', kind: 'club', data: { g: 'g1', n: 'La team' }, created_at: now });
   T.cloudPut(o2);
   expect(T.clubInvites().map((n) => n.id), [12]);
-  expect(T.notifs().some((x) => x.act === 'club-inv-yes' && x.txt.includes('Les lève-tôt')), true, 'cloche :');
+  expect(T.notifs().some((x) => x.act === 'club-inv-see' && x.txt.includes('Les lève-tôt')), true, 'cloche :');
   expect(T.onlineHomeLine().includes('club-inv-see'), true, 'accueil :');
   T.UI.amisTab = 'clubs'; T.UI.club = null;
   const page = T.VIEWS.friends();
@@ -3228,7 +3251,7 @@ test('Social (v0.9.83) : détail d\'une séance et fil rangé par jour', () => {
 });
 test('fiche ami : régularité, trophées connus, duel et séance à deux', () => {
   const c = lifeCache();
-  const h = T.friendExtrasHTML(c.friends[0]), acts = T.friendActsHTML(c.friends[0]);
+  const h = T.duoCardHTML(c.friends[0]) + T.friendExtrasHTML(c.friends[0]), acts = T.friendActsHTML(c.friends[0]);
   // v0.9.83 : série à deux en grille (10 semaines × 2 lignes), ses dernières séances ouvrent le détail
   const grid = h.slice(h.indexOf('fd-grid'), h.indexOf('fd-l'));
   expect([(grid.match(/<i class/g) || []).length, (h.match(/fr-tro-i/g) || []).length, acts.includes('fr-duel'), acts.includes('duo-open'), h.includes('data-action="post-open" data-id="8"')], [20, 2, true, true, true]);
@@ -5155,7 +5178,7 @@ test('amis (v0.10.157) : photo ajoutée ou retirée gardée dans le cache ; jama
   if (!/c\.gfeed \|\| \[\]\), \.\.\.pubRows\]/.test(am)) throw new Error('les photos du fil des clubs doivent rester en cache');
   if (/<small>\$\{esc\(bits\)\}<\/small>/.test(cl)) throw new Error('texte du fil du club échappé deux fois (« à l&#39;instant »)');
   if (/p\.e\.data\.ph = 1/.test(mn)) throw new Error('photo ajoutée : passer par setPostPhoto');
-  if (!/mark\(on\); render\(\)/.test(fr)) throw new Error('bravo : le bouton touché doit changer tout de suite (fiche d\'un défi)');
+  if (!/mark\(on\);[^;]*;[^\n]*\s*render\(\)/.test(fr)) throw new Error('bravo : le bouton touché doit changer tout de suite (fiche d\'un défi)');
 });
 
 test('grossesse et bébé (v0.10.158) : nouveau bébé depuis Réglages ou la présentation, rien du précédent ; règles de la présentation sans doublon', () => {
@@ -5529,7 +5552,7 @@ test('comptes et fil (v0.10.186) : « Ne pas partager » pendant l\'envoi efface
   const cl = fs.readFileSync(path.join(root, 'js/cloud.ts'), 'utf8'), fr = fs.readFileSync(path.join(root, 'js/friends.ts'), 'utf8'), pr = fs.readFileSync(path.join(root, 'js/profile.ts'), 'utf8');
   for (const [cond, what] of [
     [/cloudSendingId = q\.id;\s*try \{ await cloudRpc\(q\.fn, q\.args\);/.test(cl) && /if \(o\.queue\.length < before && !sending\) return true;/.test(cl), 'ligne en cours d\'envoi'],
-    [/if \(cloudUser\(\)\?\.id !== me\) throw new CloudError\(401, 'not_signed_in'\);\s*const o = cloudState\(\); o\.cache = cache;/.test(cl), 'rafraîchissement d\'un ancien compte'],
+    [/if \(cloudUser\(\)\?\.id !== me\) throw new CloudError\(401, 'not_signed_in'\);\s*const o = cloudState\(\); o\.loc = cloudLoc\([^;]*\); o\.cache = cache;/.test(cl), 'rafraîchissement d\'un ancien compte'],
     [/export function cloudPushChallenge\(c\) \{\s*if \(foreignData\(\)\) return false;/.test(cl), 'défi depuis un autre compte'],
     [/\(foreignData\(\) \? '' : myName\(\)\)/.test(cl), 'pseudo pris chez un autre'],
     [/if \(cloudUser\(\)\?\.id !== who \|\| foreignData\(\)\) return c;/.test(fr), 'synchro appliquée au mauvais compte'],
@@ -6773,7 +6796,7 @@ test('jour de repos (v0.10.236) : jours choisis, séance manquée, fin de semain
   // un dimanche à 0 sur 3 : pas « encore 3 séances »
   expect([/1re semaine/.test(T.weekLeftTxt('2026-12-20')), /Encore 3/.test(T.weekLeftTxt('2026-12-14'))], [true, true]); add('2026-12-01'); add('2026-12-20'); expect(/Nouvelle semaine/.test(T.weekLeftTxt('2026-12-20')), true);
   // bilan du lundi : la semaine finie, une seule fois, rien si elle est vide
-  T.S.sessions = []; add('2026-12-07', 40); add('2026-12-14', 40); add('2026-12-16', 42.5); T.S.weights = [{ date: '2026-12-12', kg: 75 }, { date: '2026-12-19', kg: 75.4 }]; T.S.meals = {}; const c = T.weekCard('2026-12-21'); expect([/du 14 au 20 décembre/.test(c), /2 séances sur 3/.test(c), /40 → 42,5 kg/.test(c), /\+0,4 kg/.test(c)], [true, true, true, true], T.weekCard('2026-12-21'));
+  T.S.sessions = []; add('2026-12-07', 40); add('2026-12-14', 40); add('2026-12-16', 42.5); T.S.weights = [{ date: '2026-12-12', kg: 75 }, { date: '2026-12-19', kg: 75.4 }]; T.S.meals = {}; T.UI.weekOpen = false; { const l = T.weekCard('2026-12-21'); expect([/week-line/.test(l), /2 séances sur 3/.test(l), /week-seen/.test(l)], [true, true, false], 'une ligne d\'abord (v0.10.264)'); } T.UI.weekOpen = true; const c = T.weekCard('2026-12-21'); T.UI.weekOpen = false; expect([/du 14 au 20 décembre/.test(c), /2 séances sur 3/.test(c), /40 → 42,5 kg/.test(c), /\+0,4 kg/.test(c)], [true, true, true, true], T.weekCard('2026-12-21'));
   expect([T.weekCard('2026-12-23'), T.weekCard('2026-12-29')], ['', '']); T.S.settings.weekSeen = '2026-12-14'; expect(T.weekCard('2026-12-21'), ''); expect([T.weekFacts('2026-12-07', '2026-12-21').n, T.weekFacts('2026-12-07', '2026-12-21').gain], [1, null]);
   // grossesse sans terme, naissance sans date : prudence d'office
   T.S.settings.profile = { ...T.S.settings.profile, sex: 'f', age: 30 }; T.S.cycle = { on: true, mode: 'preg', preg: {} }; expect(!!T.mamaFlag('Développé couché barre')?.swap, true); T.S.cycle = { on: true, mode: 'post', post: {} }; expect([T.mamaSoft(), T.mamaHold()], [true, true]); T.S.cycle = { on: false };
@@ -7572,8 +7595,157 @@ test('accueil et Profil plus simples (v0.10.262) : un seul conseil à la fois, M
   expect([shut.includes('data-setting="kcal"'), open.includes('data-setting="kcal"'), open.includes('data-setting="perWeek"')], [false, true, true]);
   const set = (k) => { T.UI.setOpen = k; const h = T.VIEWS.settings(); T.UI.setOpen = null; return h; };
   expect(['theme', 'unit-set', 'waterOff', 'fx'].every((x) => set('general').includes(x)), true, 'affichage');
-  expect(['gear-open', 'data-setting="sound"', 'gymVoice', 'data-setting="voice"', 'data-setting="notif"', 'data-setting="advanced"'].every((x) => set('session').includes(x)), true, 'séance');
+  expect(set('equip').includes('gear-open') && set('equip').includes('plan-place') && set('diet').includes('diet-set') && set('diet').includes('avoid-set'), true, 'matériel et régime à part (v0.10.263)');
+  expect(['data-setting="sound"', 'gymVoice', 'data-setting="voice"', 'data-setting="notif"', 'data-setting="advanced"'].every((x) => set('session').includes(x)), true, 'séance');
   expect(['learn-list', 'news-open', 'data-k="help"', 'data-k="remind"', 'data-k="cycle"'].every((x) => T.VIEWS.settings().includes(x)), true, 'rien de perdu');
+});
+
+atest('« À toi de jouer » (v0.10.264) : l\'ordre, trois lignes, une par ami, une fin, et rien qui presse au repos ou malade', async () => {
+  cloudConf(); const keep = JSON.stringify(T.S), today = T.dk(), mon = T.weekStart(today), h = (n) => new Date(Date.now() - n * 36e5).toISOString(), old = '2026-01-05T10:00:00Z';
+  try {
+    T.S.sessions = [{ id: 'z', date: today, name: 'A', results: [] }]; T.S.settings.perWeek = 1; T.S.care = null; T.S.rankPauses = []; const o = T.social(); o.challenges = []; o.duos = {};
+    const fr = (id, name, more = {}) => ({ id, name, status: 'friend', since: old, sum: { last: today, pw: 3, wk: [1, 3, 3], w0: mon, total: 50 }, ...more });
+    const ses = (id, u, n, d = {}) => ({ id, user_id: u, kind: 'session', data: { n: 'Dos', min: 40, sets: 12, rec: 0, u: `s${id}`, ...d }, created_at: h(n) });
+    const base = { friends: [], names: {}, feed: [], cheers: [], comments: [], nudges: [], challenges: [], members: [], at: Date.now() };
+    const set = (c) => { const all = { ...base, ...c }; for (const f of all.friends) all.names[f.id] = f.name; signedIn({ profile: { name: 'Moi', code: 'ABCD2345' }, cache: all }); return T.cloudCache(); };
+    const keys = () => T.moves().map((m) => m.k);
+    // une demande d'ami d'abord, puis un bravo ; une seule ligne par ami
+    set({ friends: [{ id: 'u9', name: '<i>Nina', status: 'received' }, fr('u2', 'Léa'), fr('u3', 'Tom')], feed: [ses(1, 'u2', 2, { rn: ['Squat'], rec: 1 }), ses(2, 'u3', 5), ses(3, 'u2', 30)] });
+    expect(keys(), ['req-u9', 'yay-1', `all-${today}`]);
+    const html = T.movesCard(); expect([html.includes('<i>Nina'), html.includes('&lt;i&gt;Nina'), html.includes('fr-refuse')], [false, true, true], 'prénom protégé :');
+    expect(T.movesWait(), true); expect(T.VIEWS.home().includes('mv-line'), true, 'la première est aussi sur l\'accueil :');
+    // trois gestes donnés aujourd'hui : plus rien à donner, la liste finit
+    const mine = (id, to) => ({ event_id: id, from_user: 'me', to_user: to, kind: 'bravo', created_at: h(0.01) });
+    set({ friends: [fr('u2', 'Léa'), fr('u3', 'Tom'), fr('u4', 'Max'), fr('u5', 'Zoé')], feed: [ses(1, 'u2', 2), ses(2, 'u3', 5), ses(3, 'u4', 6), ses(4, 'u5', 7)], cheers: [mine(1, 'u2'), mine(2, 'u3'), mine(3, 'u4')] });
+    expect(keys().filter((k) => /^(yay|all|miss)/.test(k)), []); if (!keys().length) expect(T.movesCard().includes('C\'est tout pour aujourd\'hui'), true);
+    // commentaire resté sans réponse, puis répondu
+    set({ friends: [fr('u2', 'Léa')], feed: [ses(7, 'me', 20)], comments: [{ id: 5, event_id: 7, user_id: 'u2', to_user: 'me', body: 'Solide !', created_at: h(3) }], cheers: [mine(9, 'u2')] });
+    expect(keys()[0], 'say-5'); expect(T.moves()[0].d.t, 'Merci Léa !');
+    set({ friends: [fr('u2', 'Léa')], feed: [ses(7, 'me', 20)], comments: [{ id: 5, event_id: 7, user_id: 'u2', to_user: 'me', body: 'Solide !', created_at: h(3) }, { id: 6, event_id: 7, user_id: 'me', to_user: 'me', body: 'Merci Léa !', created_at: h(1) }], cheers: [mine(9, 'u2')] });
+    expect(keys().includes('say-5'), false, 'répondu : la ligne part');
+    // malade : ni séance, ni duel, ni « ma séance » ; les bravos restent
+    T.S.care = { zones: [], sick: { s: today, k: 'heavy' }, after: 0 };
+    set({ friends: [fr('u2', 'Léa')], feed: [ses(1, 'u2', 2)], nudges: [{ id: 3, kind: 'duo', from_user: 'u2', to_user: 'me', data: { n: 'Dos' }, created_at: h(1) }] });
+    expect([keys().some((k) => /^(duo|mine|try|again|join)/.test(k)), keys().includes('yay-1')], [false, true], 'malade :'); T.S.care = null;
+    // une ligne ignorée deux jours s'efface
+    set({ friends: [fr('u2', 'Léa')], feed: [ses(1, 'u2', 2)] }); { const x = T.cloudState(); x.play = { seen: { 'yay-1': T.addDays(today, -2) } }; T.cloudPut(x); } expect(keys().includes('yay-1'), false);
+    // zéro ami : son lien ; demande en attente : prévenir
+    set({}); expect([keys().length, T.VIEWS.friends().includes('fr-send')], [0, true]);
+    set({ friends: [{ id: 'u2', name: 'Tom', status: 'sent' }] }); { T.UI.amisTab = 'feed'; const v = T.VIEWS.friends(); expect([v.includes('fr-ping'), v.includes('Tom doit encore accepter')], [true, true]); }
+  } finally { T.setS(JSON.parse(keep)); cloudReset(); }
+});
+test('ce que le serveur ne date pas (v0.10.264) : invitation, duel et défi acceptés, une seule fois ; phrases prêtes traduites, jamais un texte libre', () => {
+  const old = { friends: [{ id: 'a', status: 'sent' }, { id: 'b', status: 'friend' }], challenges: [{ id: 'c1' }, { id: 'c2' }], members: [{ challenge_id: 'c1', user_id: 'me' }] };
+  const now = { friends: [{ id: 'a', status: 'friend' }, { id: 'b', status: 'friend' }, { id: 'n', status: 'friend' }], challenges: [{ id: 'c1', t: 'p', owner: 'me' }, { id: 'c2', t: 's', owner: 'x' }], members: [{ challenge_id: 'c1', user_id: 'me' }, { challenge_id: 'c1', user_id: 'a' }, { challenge_id: 'c2', user_id: 'b' }] };
+  const L = T.cloudLoc(old, now, 'me'); expect(L.map((x) => `${x.k}-${x.u}`).sort(), ['duel-a', 'friend-a']);
+  expect([T.cloudLoc(old, now, 'me', L).length, T.cloudLoc(null, now, 'me').length], [2, 0], 'pas deux fois, rien au premier démarrage');
+  cloudConf(); signedIn({ cache: { friends: [], names: { u2: 'Léa' }, feed: [], cheers: [], nudges: [], challenges: [], members: [] } });
+  T.setLang('en'); try { expect(T.sayShown('Merci beaucoup !'), 'Merci beaucoup !', 'texte libre, pas un prénom connu'); expect([T.sayShown('Merci Léa !'), T.sayShown('Bien joué !'), T.sayShown('Bien joué, vraiment')], ['Thanks Léa!', 'Well done!', 'Bien joué, vraiment']); } finally { T.setLang('fr'); cloudReset(); }
+});
+
+atest('avec ses amis (v0.10.264) : ce que la séance change, le lundi, la cloche qui répond', async () => {
+  cloudConf(); const keep = JSON.stringify(T.S), today = T.dk(), mon = T.weekStart(today), h = (n) => new Date(Date.now() - n * 36e5).toISOString(), old = '2026-01-05T10:00:00Z', ui = T.UI.summary;
+  try {
+    T.S.care = null; T.S.rankPauses = []; T.S.settings.perWeek = 1; const o = T.social(); o.challenges = []; o.duos = {};
+    const s = { id: 'fin1', date: today, name: 'A', duration: 3000, results: [] }; T.S.sessions = [s];
+    const f = (id, name, wk, more = {}) => ({ id, name, status: 'friend', since: old, sum: { last: today, pw: 1, wk, w0: mon, total: 50 }, ...more });
+    const ses = (id, u, n) => ({ id, user_id: u, kind: 'session', data: { n: 'Dos', min: 40, sets: 12, rec: 0, u: `s${id}` }, created_at: h(n) });
+    const cache = { friends: [f('u2', '<b>Léa', [1, 1, 1]), f('u3', 'Tom', [0, 1, 1])], names: { u2: '<b>Léa', u3: 'Tom' }, feed: [ses(1, 'u2', 3)], cheers: [], comments: [], nudges: [], challenges: [], members: [], at: Date.now() };
+    signedIn({ profile: { name: 'Moi', code: 'ABCD2345' }, cache });
+    const n = T.S.sessions.length, L = T.socialGain('fin1'); expect(T.S.sessions.length, n, 'l\'historique est remis en place :');
+    expect([L[0].html.includes('Semaine bouclée avec'), L[0].act, L[0].html.includes('<b><b>')], [true, 'cm-quick', false], 'bouclée à deux, prénom protégé :');
+    expect(L.length <= 2, true);
+    T.UI.summary = { id: 'fin1', social: L, posted: 'fin1' }; const card = T.sumSocial(); expect([card.includes('Avec tes amis'), card.includes('Ne pas partager')], [true, true]);
+    // malade : rien sur ma place ni sur ce qu'il manque aux autres
+    T.S.care = { zones: [], sick: { s: today, k: 'heavy' }, after: 0 }; expect(T.socialGain('fin1').some((x) => /place|Ta semaine est faite/.test(x.html)), false); T.S.care = null;
+    // cloche : invitation acceptée, ami entraîné après mon signe, merci une seule fois
+    const st = T.cloudState(); st.loc = [{ k: 'friend', id: 'sent', u: 'u3', at: h(2) }];
+    Object.assign(st.cache, { nudges: [{ id: 9, from_user: 'me', to_user: 'u2', kind: 'nudge', created_at: h(20) }], feed: [ses(1, 'u2', 3), ses(5, 'me', 30)], cheers: [{ event_id: 5, from_user: 'u2', to_user: 'me', kind: 'bravo', created_at: h(4) }] }); T.cloudPut(st);
+    let N = T.notifs(); if (process.env.DBG) console.log(JSON.stringify(N, null, 1)); expect([N.some((x) => /a accepté ton invitation/.test(x.txt)), N.some((x) => /après ton signe/.test(x.txt) && x.bact === 'fr-cheer'), N.some((x) => x.bact === 'cm-quick')], [true, true, true]);
+    st.cache.comments = [{ id: 7, event_id: 5, user_id: 'me', to_user: 'me', body: 'Merci !', created_at: h(1) }]; T.cloudPut(st); N = T.notifs(); expect(N.some((x) => x.bact === 'cm-quick'), false, 'déjà remercié');
+    // lundi : ceux qui ont bouclé, jamais les autres
+    const W = T.lastWeek(); expect(W.done.map((x) => x.name), ['<b>Léa', 'Tom']); expect(T.lastWeekTxt({ ...W, me: true }).includes('toi</b> avez bouclé'), true); expect(T.lastWeekTxt({ done: [], ids: [], me: true }), '');
+  } finally { T.UI.summary = ui; T.setS(JSON.parse(keep)); cloudReset(); }
+});
+
+test('rendez-vous (v0.10.265) : écrit et relu à l\'identique, année et changement de mois, une ancienne proposition reste sans date', () => {
+  const sent = new Date(2026, 11, 28, 9, 0).toISOString(), n = T.meetName('Haut du corps', '2026-12-29', 18 * 60 + 30); expect(n, 'Haut du corps · mar. 29 déc. 18 h 30');
+  const m = T.meetRead(n, sent); expect([m.name, m.day, new Date(m.at).getHours(), new Date(m.at).getMinutes()], ['Haut du corps', '2026-12-29', 18, 30]);
+  const y = T.meetRead(T.meetName('A · B', '2027-01-02', 7 * 60), sent); expect([y.name, y.day], ['A · B', '2027-01-02'], 'passage d\'année, nom avec un point :');
+  expect([T.meetRead('Full body A', sent), T.meetRead('X · mar. 29 déc. 25 h', sent), T.meetRead('X · mar. 20 déc. 18 h', sent)], [null, null, null]);
+  for (let i = 0; i < 400; i += 13) { const d = T.addDays('2026-01-01', i), k = T.addDays(d, i % 8), t = 300 + (i * 30) % 1000; const q = T.meetRead(T.meetName('Séance', k, t), new Date(`${d}T00:30:00`).toISOString()); if (!q || q.day !== k) throw new Error(`${d} → ${k} : ${JSON.stringify(q)}`); }
+  const I = T.meetIcs({ u: '12345678-x', name: 'Dos, bras', at: +new Date(2026, 11, 29, 18, 0) }, new Date(2026, 11, 28), 'Léa; <x>'); expect([I.includes('DTSTART:20261229T180000'), I.includes('Dos\\, bras avec Léa\\; <x>'), I.includes('TRIGGER:-PT1H')], [true, true, true]);
+});
+atest('rendez-vous (v0.10.265) : à moi de répondre, j\'attends, c\'est dit ; la dernière proposition l\'emporte ; passé, il s\'efface', async () => {
+  cloudConf(); const keep = JSON.stringify(T.S);
+  try {
+    const now = new Date(), tom = T.addDays(T.dk(), 1), name = T.meetName('Dos', tom, 18 * 60), iso = (h) => new Date(+now - h * 36e5).toISOString();
+    const go = (nudges) => { signedIn({ profile: { name: 'Moi', code: 'ABCD2345' }, cache: { friends: [{ id: 'u2', name: 'Léa', status: 'friend' }], names: { u2: 'Léa' }, feed: [], cheers: [], comments: [], challenges: [], members: [], nudges } }); return T.meets().map((m) => m.st); };
+    const N = (id, from, h, n = name) => ({ id, kind: 'duo', from_user: from, to_user: from === 'me' ? 'u2' : 'me', data: { n, ex: ['Tirage vertical'] }, created_at: iso(h) });
+    expect(go([N(1, 'u2', 2)]), ['ask']); expect([T.moves()[0].act, T.looseInvites().length, T.notifs()[0].bact], ['meet-yes', 0, 'meet-yes']);
+    expect(go([N(1, 'me', 2)]), ['wait']);
+    expect(go([N(2, 'u2', 1), N(1, 'me', 2)]), ['ok']); expect([/Léa.*vient demain à 18.h/.test(T.notifs()[0].txt), T.notifs()[0].bact], [true, 'meet-ics']); expect(T.meetCard('u2').includes('meet-ics'), true);
+    expect(go([N(3, 'me', 1, T.meetName('Dos', T.addDays(tom, 1), 18 * 60)), N(2, 'u2', 2)]), ['wait'], 'nouvelle date proposée : il faut de nouveau répondre :');
+    expect(go([N(1, 'u2', 60, T.meetName('Dos', T.addDays(T.dk(), -1), 8 * 60))]), [], 'passé');
+    go([N(1, 'u2', 2, 'Dos')]); expect([T.meets().length, T.looseInvites().length], [0, 1], 'proposition d\'une ancienne version');
+  } finally { T.setS(JSON.parse(keep)); cloudReset(); }
+});
+test('défis datés (v0.10.265) : duel de la semaine suivante dès jeudi, équipe à la mesure des amis, ménage après deux mois', () => {
+  expect([T.duelStart('2026-12-23'), T.duelStart('2026-12-24'), T.duelStart('2026-12-27')], ['2026-12-21', '2026-12-28', '2026-12-28']);
+  T.S.settings.perWeek = 3; T.S.care = null; T.S.rankPauses = [];
+  const t = (d) => T.chTemplates(d), month = (d) => { const x = t(d).find((y) => y.ic === 'flag'); return [x.data.s, x.data.e]; };
+  expect([month('2026-12-10'), month('2026-12-24')], [['2026-12-01', '2026-12-31'], ['2027-01-01', '2027-01-31']], 'à partir du 20, le mois suivant :');
+  expect([t('2026-12-24').some((x) => x.data?.g === 60), t('2026-12-22').some((x) => x.data?.g === 150)], [true, true], 'week-end dehors du jeudi au samedi, 150 minutes sinon :');
+});
+
+test('séries à deux, relecture (v0.10.263) : rien de gravé sans synchro récente, objectif de l\'époque, amitié renouée, duel fêté une fois réglé', () => {
+  cloudConf(); const keep = JSON.stringify(T.S), today = T.dk(), mon = T.weekStart(today);
+  try {
+    const f = { id: 'u2', name: 'Léa', status: 'friend', since: '2026-01-05T10:00:00Z', sum: { last: today, pw: 1, wk: Array(10).fill(1), w0: mon } };
+    signedIn({ profile: { name: 'Moi', code: 'ABCD2345' }, cache: { friends: [f], names: { u2: 'Léa' }, feed: [], cheers: [], comments: [], nudges: [], challenges: [], members: [], at: Date.now() } });
+    T.S.settings.perWeek = 1; T.S.sessions = [...Array(9)].map((_, i) => ({ id: `z${i}`, date: T.addDays(mon, -7 * (9 - i)), name: 'A', results: [] })); T.S.owner = T.cloudUser().id; const o = T.social(); o.duos = {};
+    const at = (h) => { const x = T.cloudState(); x.syncAt = h == null ? null : new Date(Date.now() - h * 36e5).toISOString(); T.cloudPut(x); };
+    at(null); expect([T.syncDuos(), Object.keys(T.social().duos).length], [false, 0], 'jamais synchronisé :'); at(30); expect(T.syncDuos(), false, 'appareil resté fermé :'); at(0.1); expect([T.syncDuos(), !!T.social().duos.u2], [true, true]);
+    // passer de 1 à 3 séances par semaine ne réécrit pas le passé
+    const was = T.duoOf(f).n; T.S.settings.perWeekLog = [{ until: T.addDays(mon, -7), n: 1 }]; T.S.settings.perWeek = 3; expect(T.duoOf(f).n, was, 'objectif changé :'); expect(T.fairWeeks().slice(1, 4), [3, 3, 3]);
+    // amitié renouée : la mémoire d'avant ne compte plus
+    expect(T.duoState('2026-11-02|40|-|40', { wk: Array(10).fill(3), pw: 3 }, { wk: Array(10).fill(3), pw: 3 }, '2026-11-30', '2026-12-13', '2026-12-13').n, 2);
+    // vieux duel à 100/100 déjà réglé : pas de fête des semaines après
+    T.S.settings.perWeek = 1; T.S.settings.perWeekLog = []; const c = { id: 'old', t: 'p', g: 100, s: T.addDays(mon, -21), e: T.addDays(mon, -15), n: 'Duel', x: 'u2', mine: true, online: true, md: 'fini', peers: { u2: { n: 'Léa', v: 100 } } }; T.social().challenges = [c]; expect(T.checkChallenges(), null);
+  } finally { T.setS(JSON.parse(keep)); cloudReset(); }
+});
+
+test('relancer avec mesure (v0.10.263) : jamais trois séances en trois jours, une seule personne, pas quelqu\'un qui a décroché', () => {
+  const fri = '2027-02-12', sat = '2027-02-13', sun = '2027-02-14', mon = '2027-02-08';
+  expect([T.fairAsk(3, false, 3, fri), T.fairAsk(2, false, 3, fri), T.fairAsk(2, false, 3, sat), T.fairAsk(1, false, 3, sun), T.fairAsk(1, true, 3, sun), T.fairAsk(5, false, 5, mon)], [false, true, false, true, false, true]);
+  const d = { n: 4, now: false, b: 1, okTh: true, w: { pw: 3 } }, f = (last) => ({ sum: { last } });
+  expect([T.nudgeable({ f: f('2027-02-10'), d }, fri), T.nudgeable({ f: f('2027-02-01'), d }, fri), T.nudgeable({ f: f('2027-02-10'), d: { ...d, b: 3 } }, fri)], [true, false, false]);
+});
+
+test('résumé accepté par le serveur (v0.10.263) : w0 en nombre, relu dans les deux formes ; exercices au nom coupé retrouvés', () => {
+  const sm = T.cloudSummary(), sql = fs.readFileSync(path.join(root, 'supabase/schema.sql'), 'utf8');
+  const nums = /j\.key in \(([^)]*)\)/.exec(sql.slice(sql.lastIndexOf('create or replace function public.safe_json')))[1].match(/'(\w+)'/g).map((x) => x.replace(/'/g, ''));
+  for (const k of nums) if (sm[k] != null) expect(typeof sm[k], 'number', `${k} : le serveur refuse tout le résumé si ce n'est pas un nombre`);
+  expect(/[<>]/.test(JSON.stringify(sm)), false);
+  const w = T.weekStart(T.dk()), a = T.weeksOf({ wk: [2, 3, 3], pw: 3, w0: w }), b = T.weeksOf({ wk: [2, 3, 3], pw: 3, w0: +w.replace(/-/g, '') }); expect([a, b?.wk.slice(0, 3)], [b, [2, 3, 3]], 'texte et nombre :');
+  expect([T.weeksOf({ wk: [1], w0: 12 }), T.weeksOf({ wk: [1], w0: 'x' })], [null, null]);
+  const long = Object.values(T.CATALOG).flat().map((c) => c[0]).find((n) => n.length > 34); T.S.active = null; T.startNamed('Dos', [T.cleanStr(long, 32)]); expect(T.S.active.items[0].name, long); T.S.active = null;
+  expect(T.cleanStr('abc🙂', 4), 'abc', 'pas d\'emoji coupé en deux');
+});
+atest('relecture sociale (v0.10.263) : « Ne pas partager » sans ami, calme, inconnu du fil public, ami retiré, duel accepté vite', async () => {
+  cloudConf(); const keep = JSON.stringify(T.S), ui = T.UI.summary, h = (n) => new Date(Date.now() - n * 36e5).toISOString();
+  try {
+    const base = (o) => ({ friends: [], names: {}, feed: [], cheers: [], comments: [], nudges: [], challenges: [], members: [], at: Date.now(), ...o });
+    signedIn({ profile: { name: 'Moi', code: 'ABCD2345' }, cache: base({}) }); T.UI.summary = { id: 'z', posted: 'z' }; expect(T.sumSocial().includes('fr-unpost'), true, 'profil public, zéro ami :'); T.UI.summary = ui;
+    const mine = { id: 5, user_id: 'me', kind: 'session', data: { n: 'Dos', u: 'm' }, created_at: h(5) };
+    signedIn({ cache: base({ friends: [{ id: 'u2', name: 'Léa', status: 'friend' }], names: { u2: 'Léa' }, feed: [mine], comments: [{ id: 1, event_id: 5, user_id: 'inconnu', to_user: 'me', body: 'yo', created_at: h(1) }], nudges: [{ id: 3, kind: 'duo', from_user: 'parti', to_user: 'me', data: { n: 'Dos', ex: ['Squat'] }, created_at: h(1) }] }) });
+    expect([T.moves().some((m) => /^(say|duo)-/.test(m.k)), T.movesWait(), T.notifs().some((x) => x.bact === 'cm-quick' || /propose/.test(x.txt))], [false, false, false], 'inconnu et ami retiré :');
+    T.S.sessions = []; signedIn({ cache: base({ friends: [{ id: 'u2', name: 'Léa', status: 'friend' }], names: { u2: 'Léa' }, nudges: [{ id: 3, kind: 'nudge', from_user: 'u2', to_user: 'me', created_at: h(1) }, { id: 4, kind: 'duo', from_user: 'u2', to_user: 'me', data: { n: 'Dos', ex: ['Squat'] }, created_at: h(1) }] }) });
+    T.S.care = { zones: [], sick: { s: T.dk(), k: 'heavy' }, after: 0 }; const N = T.notifs(); expect([N.some((x) => /pense à toi/.test(x.txt)), N.some((x) => x.bact === 'duo-go'), /pense à toi/.test(T.onlineHomeLine())], [true, false, true], 'malade :'); T.S.care = null;
+    // duel proposé, app fermée, accepté, app rouverte : on le dit
+    const old = { friends: [], challenges: [], members: [], at: Date.now() - 36e5 }, now = { friends: [], challenges: [{ id: 'd', t: 'p', owner: 'me', created_at: h(0.5) }], members: [{ challenge_id: 'd', user_id: 'u2' }] };
+    expect(T.cloudLoc(old, now, 'me').map((x) => x.k), ['duel']);
+  } finally { T.UI.summary = ui; T.setS(JSON.parse(keep)); cloudReset(); }
 });
 
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même

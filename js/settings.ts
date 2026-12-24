@@ -4,11 +4,11 @@ import { VIEWS } from './consts.ts';
 import { avatar } from './amis.ts';
 import { CARDIO, editCardioView, stageLabel, tplDuration, trackOf } from './cardio.ts';
 import { cloudOn, cloudState, cloudUser } from './cloud.ts';
-import { APP_VERSION, BU, bwv, beforeAt, bwN, bwT, equipPickHTML, esc, fmtDate, groupOf, heightT, kg, muscleBadge, S, tplById, U, UI, z2 } from './core.ts';
+import { APP_VERSION, BU, bwv, beforeAt, bwN, bwT, equipPickHTML, esc, fmtDate, groupOf, heightT, kg, muscleBadge, S, tplById, U, UI, z2, PLACES, placeOf, haveOf, haveChips } from './core.ts';
 import { importNote } from './importcsv.ts';
 import { AVOID, DIETS } from './home.ts';
 import { cycleSettingsHTML, cycleSummary } from './cycle.ts';
-import { accountHTML, accountSummary, agoTxt, syncLine } from './friends.ts';
+import { accountHTML, accountSummary, agoTxt, syncLine, othersHTML, shareOn } from './friends.ts';
 import { fxOn } from './fx.ts';
 import { LANGS, LOC, getLang, nf, pl, tr } from './i18n.ts';
 import { levelRow } from './level.ts';
@@ -71,20 +71,20 @@ VIEWS.settings = () => {
     <div class="plan-lab">${tr('Ta journée, hors sport')}</div>
     <div class="seg mini portion-mode daily-seg" role="group" aria-label="${tr('Activité de la journée')}">${Object.entries<any>(DAILY).map(([k, d]) => `<button class="${(pf.daily || 'sit') === k ? 'on' : ''}" data-action="daily-set" data-v="${k}">${tr(d.short)}</button>`).join('')}</div>
     <p class="small muted" style="margin-top:6px">${tr('Foot, course, vélo… : note-les le jour même dans Nutrition › Sport, ils s\'ajoutent aux calories de ce jour-là.')}</p>
-    <div class="plan-lab">${tr('Ce que tu manges')}</div>
+    <div class="prof-line plan-prof"><span class="grow"><b>${esc(tr(LEVELS[pf.level]?.name || 'Débutant'))}</b><small>${tr('{n} séances / sem.', { n: st.perWeek })} · ${esc(pf.minutes)} min${pf.age ? ` · ${tr('{n} ans', { n: pf.age })}` : ''}${pf.height ? ` · ${heightT(pf.height)}` : ''}</small>
+      ${pf.cardio && pf.cardio !== 'none' ? `<small>${tr(pf.cardio === 'main' ? 'Surtout du cardio' : 'Cardio en complément')}${tr(' :')} ${esc(tr((CARDIO[pf.cardioAct] || CARDIO.walk).name).toLowerCase())}</small>` : ''}</span></div>
+    <div class="set-g plan-hand ${UI.planHand ? 'open' : ''}"><button class="set-h" data-action="more" data-k="planHand" aria-expanded="${!!UI.planHand}">${ic('sliders')}<span class="grow"><b>${tr('Régler à la main')}</b><small>${tr('dates, poids visé, calories, protéines, séances')}</small></span>${ic('chevR', 'chev')}</button>
+      ${UI.planHand ? `<div class="set-b">${goal}</div>` : ''}</div>
+    <button class="plain block with-ic" data-action="ob-replay" style="margin-top:8px">${ic('history')}${tr('Refaire mon programme')}</button>
+  </div>`;
+  // v0.10.263 : « Mon plan » faisait 1,8 écran ; le matériel et le régime ont leur ligne
+  const diet = `<div class="plan-lab">${tr('Ce que tu manges')}</div>
     <div class="chips diet-chips" role="group" aria-label="${tr('Régime alimentaire')}">${Object.entries<any>(DIETS).map(([k, d]) => `<button class="chip ${(st.diet || 'all') === k ? 'on' : ''}" data-action="diet-set" data-v="${k}">${tr(d.name)}</button>`).join('')}</div>
     <div class="plan-lab">${tr('Allergies et intolérances')}</div>
     <div class="chips avoid-chips" role="group" aria-label="${tr('Allergies et intolérances')}">${Object.entries<any>(AVOID).map(([k, l]) => `<button class="chip ${(st.avoid || []).includes(k) ? 'on' : ''}" data-action="avoid-set" data-v="${k}" aria-pressed="${(st.avoid || []).includes(k)}">${tr(l)}</button>`).join('')}</div>
-    <p class="small muted" style="margin-top:6px">${(st.avoid || []).length ? `${tr('Vérifie toujours l\'étiquette : un plat peut contenir des traces.')} ` : ''}${tr(st.diet === 'vegan' ? 'Les idées de repas et de collations suivent ce choix. Végan : un complément de vitamine B12 est indispensable, parles-en à ton médecin ou ton pharmacien.' : 'Les idées de repas et de collations suivent ce choix. La recherche trouve toujours tout.')}</p>
-    <div class="prof-line plan-prof"><span class="grow"><b>${esc(tr(LEVELS[pf.level]?.name || 'Débutant'))}</b><small>${tr('{n} séances / sem.', { n: st.perWeek })} · ${esc(pf.minutes)} min${pf.age ? ` · ${tr('{n} ans', { n: pf.age })}` : ''}${pf.height ? ` · ${heightT(pf.height)}` : ''}</small>
-      ${pf.cardio && pf.cardio !== 'none' ? `<small>${tr(pf.cardio === 'main' ? 'Surtout du cardio' : 'Cardio en complément')}${tr(' :')} ${esc(tr((CARDIO[pf.cardioAct] || CARDIO.walk).name).toLowerCase())}</small>` : ''}</span></div>
-    <div class="plan-lab">${tr('Ton matériel')}</div>
-    ${equipPickHTML(pf, 'plan-place', 'plan-have', true)}
-    ${stageHTML()}
-    <div class="set-g plan-hand ${UI.planHand ? 'open' : ''}"><button class="set-h" data-action="more" data-k="planHand" aria-expanded="${!!UI.planHand}">${ic('sliders')}<span class="grow"><b>${tr('Régler à la main')}</b><small>${tr('dates, poids visé, calories, protéines, séances')}</small></span>${ic('chevR', 'chev')}</button>
-      ${UI.planHand ? `<div class="set-b">${goal}</div>` : ''}</div>
-    <button class="tinted block with-ic" data-action="ob-replay" style="margin-top:8px">${ic('history')}${tr('Refaire mon programme')}</button>
-  </div>`;
+    <p class="small muted" style="margin-top:6px">${(st.avoid || []).length ? `${tr('Vérifie toujours l\'étiquette : un plat peut contenir des traces.')} ` : ''}${tr(st.diet === 'vegan' ? 'Les idées de repas et de collations suivent ce choix. Végan : un complément de vitamine B12 est indispensable, parles-en à ton médecin ou ton pharmacien.' : 'Les idées de repas et de collations suivent ce choix. La recherche trouve toujours tout.')}</p>`;
+  const equip = `${equipPickHTML(pf, 'plan-place', 'plan-have', true)}
+    <button class="switch-row as-btn" data-action="gear-open"><span><b>${tr('Mes disques, ma barre et mes haltères')}</b><small>${tr('pour ne proposer que des charges qui existent chez toi')}</small></span>${ic('chevR', 'go-ic')}</button>`;
   const general = `<div class="switch-row theme-row lang-row"><span><b>${tr('Langue')}</b><small>${getLang() === 'en' ? tr('Sauf tes propres noms et notes.') : 'English (beta)'}</small></span>
       <div class="seg mini portion-mode" role="group" aria-label="${tr('Langue')}">${LANGS.map(([v, l]) => `<button class="${getLang() === v ? 'on' : ''}" data-action="lang-set" data-l="${v}" lang="${v}">${l}</button>`).join('')}</div></div>
     <div class="switch-row theme-row"><span><b>${tr('Thème')}</b><small>${themeTxt(st.theme)}</small></span>
@@ -95,12 +95,11 @@ VIEWS.settings = () => {
     <label class="switch-row"><span><b>${tr('Suivre l\'eau')}</b><small>${tr('Une ligne dans Nutrition, un appui par verre')}</small></span><input type="checkbox" class="switch" data-setting="waterOff" ${st.waterOff ? '' : 'checked'}></label>
     <label class="switch-row"><span><b>${tr('Fond animé')}</b><small>${tr(!st.fxSet && st.fx !== false && !fxOn() ? 'Coupé d\'office : ce téléphone est un peu juste pour l\'aurore et la 3D. Tu peux le rallumer.' : 'Aurore et objet en 3D ; coupe-le pour économiser la batterie')}</small></span><input type="checkbox" class="switch" data-setting="fx" ${fxOn() ? 'checked' : ''}></label>`;
   // v0.10.262 : « Général » mélangeait 13 réglages ; ce qui sert pendant la séance est à part
-  const during = `<button class="switch-row as-btn" data-action="gear-open"><span><b>${tr('Mes disques, ma barre et mes haltères')}</b><small>${tr('pour ne proposer que des charges qui existent chez toi')}</small></span>${ic('chevR', 'go-ic')}</button>
-    <label class="switch-row"><span><b>${tr('Sons')}</b><small>${tr('Bip de fin de repos et de record')}</small></span><input type="checkbox" class="switch" data-setting="sound" ${st.sound ? 'checked' : ''}></label>
+  const during = `    <label class="switch-row"><span><b>${tr('Sons')}</b><small>${tr('Bip de fin de repos et de record')}</small></span><input type="checkbox" class="switch" data-setting="sound" ${st.sound ? 'checked' : ''}></label>
     <label class="switch-row"><span><b>${tr('Voix pendant la muscu')}</b><small>${tr(U() === 'lb' ? 'À la fin du repos : « Série 3, 8 répétitions, 130 livres » ; avec les sons' : 'À la fin du repos : « Série 3, 8 répétitions, 60 kilos » ; avec les sons')}</small></span><input type="checkbox" class="switch" data-setting="gymVoice" ${st.gymVoice ? 'checked' : ''}></label>
     <label class="switch-row"><span><b>${tr('Voix pendant le cardio')}</b><small>${tr('Annonce chaque bloc (« Course lente, 2 minutes ») ; avec les sons')}</small></span><input type="checkbox" class="switch" data-setting="voice" ${st.voice !== false ? 'checked' : ''}></label>
     <label class="switch-row"><span><b>${tr('Notification')}</b><small>${tr('Fin de repos et changement de bloc cardio quand l\'app est en arrière-plan')}</small></span><input type="checkbox" class="switch" data-setting="notif" ${st.notif ? 'checked' : ''}></label>
-    <label class="switch-row"><span><b>${tr('Mode avancé')}</b><small>${tr('Séance libre, ajouter un exercice ou une série en séance, changer l\'ordre')}</small></span><input type="checkbox" class="switch" data-setting="advanced" ${st.advanced ? 'checked' : ''}></label>`;
+    <label class="switch-row"><span><b>${tr('Mode avancé')}</b><small>${tr('Reps en réserve, supersets et séries lourdes, ordre et nombre de séries, cycles de progression')}</small></span><input type="checkbox" class="switch" data-setting="advanced" ${st.advanced ? 'checked' : ''}></label>`;
   const remind = `<p class="small muted" style="margin-bottom:12px">${tr('Forme n\'a pas de serveur pour t\'envoyer des notifications : c\'est ton agenda qui te préviendra, même app fermée. Choisis tes jours, puis ajoute le rappel à ton agenda.')}</p>
     <div class="chips days" role="group" aria-label="${tr('Jours de séance')}">${[1, 2, 3, 4, 5, 6, 0].map((d) => { const dn0 = new Date(2024, 0, 7 + d).toLocaleDateString(LOC(), { weekday: 'long' }), dn = dn0[0].toUpperCase() + dn0.slice(1); return `<button class="chip ${remindCfg().days.includes(d) ? 'on' : ''}" data-action="remind-day" data-d="${d}" aria-label="${dn}">${dn.slice(0, getLang() === 'en' ? 2 : 3)}</button>`; }).join('')}</div>
     <div class="grid2 remind-grid" style="margin-top:12px">
@@ -118,9 +117,8 @@ VIEWS.settings = () => {
   return `
   ${newsNew() ? newsBtn : ''}
   <div class="card me-card">
-    ${heroHTML({ ...me, name: st.name || tr('Toi'), me: true, goal: pf.goal, per_week: st.perWeek,
+    ${heroHTML({ ...me, name: st.name || tr('Toi'), me: true, goal: st.showGoal ? pf.goal : '', per_week: st.showGoal ? st.perWeek : 0,
       line: me.since ? tr('membre depuis {x}', { x: monthYear(me.since) }) : esc(tr(LEVELS[pf.level]?.name || 'Débutant')) }, avatar(me.id, st.name, true, 'xl'))}
-    ${st.showGoal ? '' : `<p class="p-private">${tr('Objectif visible par toi seul')}</p>`}
     ${levelRow()}
     <div class="me-stats">
       <div><b>${nSess}</b><small>${tr(pl(nSess) ? 'séances' : 'séance')}</small></div>
@@ -135,6 +133,7 @@ VIEWS.settings = () => {
     <button class="plan-head prog-head" data-action="more" data-k="progOpen" aria-expanded="${!!UI.progOpen}"><span class="prog-ic">${ic('dumbbell')}</span>
       <span class="grow"><b>${tr('Mon programme')}</b><small>${tr(pl(S.templates.length) ? '{n} séances' : '{n} séance', { n: S.templates.length })} · ${esc(S.templates.map((t) => tr(t.name)).join(' · '))}</small>
         ${UI.progOpen ? '' : `<span class="mrow prog-muscles">${[...new Set<any>(S.templates.flatMap((t) => (t.exercises || []).map((x) => groupOf(x.name))).filter(Boolean))].slice(0, 8).map((g) => muscleBadge(g, 22)).join('')}</span>`}</span>${ic('chevR', UI.progOpen ? 'chev open' : 'chev')}</button>
+    ${UI.progOpen ? stageHTML() : ''}
     ${!UI.progOpen ? '' : S.templates.map((t) => `<button class="ex-row" data-action="edit-tpl" data-id="${t.id}"><span class="grow"><b>${t.emergency ? ic('zap', 'zap') : ''}${esc(tr(t.name))}</b><br>
       <span class="small muted">${t.cardio ? `cardio · ${stageLabel(t.cardio)} · ${tplDuration(t)} min` : t.exercises.length ? tr(pl(t.exercises.length) ? '{n} exercices' : '{n} exercice', { n: t.exercises.length }) : tr('à construire')}${t.rotation ? ` · ${tr('rotation')}` : t.emergency ? ` · ${tr('secours')}` : ''}</span>
       ${t.cardio ? `<span class="mrow"><span class="cd-ic sm">${ic(CARDIO[trackOf(t.cardio.track).act].icon)}</span></span>` : `<span class="mrow">${[...new Set<any>(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))].map((g) => muscleBadge(g, 22)).join('')}</span>`}</span>${ic('chevR', 'chev')}</button>`).join('')}
@@ -143,12 +142,17 @@ VIEWS.settings = () => {
   </div>
   ${S.settings.advanced ? `<div class="card list period-card"><button class="plan-head prog-head" data-action="period-open"><span class="prog-ic pz-ic">${ic('activity')}</span><span class="grow"><b>${tr('Cycle de progression')}</b><small>${periodAt() ? `${tr('Semaine {w} sur {n}', { w: periodAt().wi + 1, n: periodAt().len })} · ${tr('bloc {b}', { b: tr(PZ_PHASES[periodAt().ph].n) })}` : periodDone() ? tr('Terminé : vois ton bilan') : S.settings.period ? tr('Démarre le {d}', { d: fmtDate(S.settings.period.start, { weekday: 'long', day: 'numeric', month: 'long' }) }) : tr('8 ou 12 semaines par blocs, pour les confirmés')}</small></span>${ic('chevR', 'chev')}</button></div>` : ''}
   ${planCard}
+  <div class="card list set-groups">
+    ${group('equip', 'home', 'Mon matériel', equipSum(pf), equip)}
+    ${group('diet', 'food', 'Régime et allergies', [(st.diet || 'all') === 'all' ? ((st.avoid || []).length ? '' : tr('je mange de tout')) : tr(DIETS[st.diet]?.name || ''), ...(st.avoid || []).map((k) => tr(AVOID[k] || ''))].filter(Boolean).join(' · '), diet)}
+  </div>
   <div class="section-label">${tr('Réglages')}</div>
   <div class="card list set-groups">
     ${group('general', 'settings', 'Affichage et unités', `${getLang() === 'en' ? 'English' : 'Français'} · ${st.unit || 'kg'} · ${st.distUnit || 'km'}`, general)}
-    ${group('session', 'dumbbell', 'Pendant la séance', tr('disques et haltères, sons, voix, notification'), during)}
-    ${group('remind', 'bell', 'Rappels', nDays ? `${tr(pl(nDays) ? '{n} jours' : '{n} jour', { n: nDays })} · ${esc(new Date(`2026-01-01T${remindCfg().time}`).toLocaleTimeString(LOC(), { hour: 'numeric', minute: '2-digit' }))}` : tr('aucun jour choisi'), remind)}
+    ${group('session', 'dumbbell', 'Pendant la séance', tr('sons, voix, notification, mode avancé'), during)}
+    ${group('remind', 'bell', 'Rappels', !(remindCfg() as any).picked ? tr('pas encore réglés') : nDays ? `${tr(pl(nDays) ? '{n} jours' : '{n} jour', { n: nDays })} · ${esc(new Date(`2026-01-01T${remindCfg().time}`).toLocaleTimeString(LOC(), { hour: 'numeric', minute: '2-digit' }))}` : tr('aucun jour choisi'), remind)}
     ${group('cycle', 'drop', 'Cycle menstruel', esc(cycleSummary()), cycleSettingsHTML())}
+    ${cloudUser() ? group('others', 'eye', 'Ce que voient les autres', shareOn() ? tr('tes séances, jamais tes charges') : tr('rien : tes séances restent pour toi'), othersHTML()) : ''}
     ${cloudOn() ? group('account', 'users', 'Compte et données', accountSummary(), accountHTML(`<div class="set-sub">${tr('Tes données')}</div>${dataHTML(true)}`) + (cloudUser() ? '' : `<div class="set-sub" style="margin-top:16px">${tr('Tes données')}</div>${dataHTML(true)}`)) : ''}   <!-- v0.9.73 : sans compte aussi, exporter et importer -->
     ${cloudOn() ? '' : group('data', 'database', 'Données', dataSummary(), data)}
   </div>
@@ -276,6 +280,8 @@ export function editTplView(t) {
 }
 
 /** v0.9.58 · vers le niveau d'entraînement suivant : les critères, cochés au fur et à mesure. */
+/** « Salle », « Maison · haltères, banc » : le lieu et ce qu'on a, en une ligne. */
+const equipSum = (pf) => { const pl = placeOf(pf), h = haveOf(pf); return [tr(PLACES[pl].name), ...haveChips(pl).filter(([k]) => h[k]).map(([, n]) => tr(n).toLowerCase())].join(' · '); };
 function stageHTML() {
   const u = levelUpState();
   if (!u) return '';
@@ -298,8 +304,8 @@ export const FAQ: [string, string][] = [
   ['Je manque de temps pendant une séance', 'Touche « encore … min » en haut de la séance, puis choisis le temps que tu as. L\'app garde les exercices importants avec moins de séries. La séance compte, et tes charges ne baissent pas.'],
   ['Ma machine n\'a pas la charge proposée', 'Pendant la séance, touche « crans » sous la charge et dis de combien en combien va ta machine. L\'app ne proposera plus que des charges qui existent.'],
   ['Pourquoi l\'accueil dit « repos » ?', 'Tes muscles n\'ont pas fini de récupérer, ou ta semaine est complète. Tu peux t\'entraîner quand même. Pour choisir tes jours : « Mes jours », sous la carte de repos.'],
-  ['J\'ai mal pendant un exercice', 'Arrête cet exercice. Touche « Raté » ou « Détails », puis « Ça fait mal » : choisis l\'endroit, et la suite de la séance s\'adapte. Douleur vive ou soudaine, gonflement, perte de force ou fourmillements : consulte un médecin.'],
-  ['Je n\'ai pas le matériel pour un exercice', 'Pendant la séance, « Remplacer » propose un exercice qui travaille les mêmes muscles. Pour tout le programme, change ton matériel dans Profil › Mon plan.'],
+  ['J\'ai mal pendant un exercice', 'Arrête cet exercice. Touche « Ça fait mal ? », sous les boutons : choisis l\'endroit, et la suite de la séance s\'adapte. Douleur vive ou soudaine, gonflement, perte de force ou fourmillements : consulte un médecin.'],
+  ['Je n\'ai pas le matériel pour un exercice', 'Pendant la séance, « Remplacer » propose un exercice qui travaille les mêmes muscles. Pour tout le programme, change ton matériel dans Profil › Mon matériel.'],
   ['Où sont mes données ?', 'Sur ton téléphone. Avec un compte, une copie est aussi sauvegardée en ligne. Le cycle n\'y va qu\'avec ton accord ; blessures et maladie restent sur le téléphone. Tes amis ne voient jamais tes charges, ton poids, tes repas ni ton cycle.'],
   ['Mon niveau de force a baissé', 'Il se calcule sur tes 3 derniers mois, il peut donc baisser après une coupure. Blessure, maladie ou vacances : mets ta série en pause depuis « Pas au top aujourd\'hui ? ».'],
   ['Je viens de Strong ou Hevy', 'Exporte ton historique en CSV depuis l\'autre appli, puis dans Profil › Réglages › Données (ou Compte et données) : « Importer depuis Strong ou Hevy ». Tout se passe sur ton téléphone, rien n\'est envoyé.'],

@@ -7,15 +7,17 @@ import { CARDIO, stageLabel, tplDuration, tplReady, trackOf, cdToday } from './c
 import { groupsTxt, recovery, tplFatigue } from './session.ts';
 import { ic, showSheet } from './ui.ts';
 
-/** [action, icône, titre, sous-titre] */
+/** [action, icône, titre, ce que c'est (lu par le lecteur d'écran)]. v0.10.263 : neuf portes en trois colonnes, les plus simples d'abord ; tout tient sans défiler ou presque. */
 export const OTHERS: [string, string, string, string][] = [
-  ['free-start', 'plus', 'Séance libre', 'tu choisis au fil de la séance'],
+  ['away-open', 'home', 'La même, ailleurs', 'chez toi, à l\'hôtel : adaptée à ce que tu as sous la main'],
+  ['out-open', 'steps', 'Marche, course, vélo', 'dehors, avec ou sans GPS'],
+  ['mob-list', 'waves', 'Mobilité', 'routines de 4 à 9 min'],
   ['ci-list', 'zap', 'Circuits guidés', '8 à 20 min, chez toi'],
   ['sk-list', 'target', 'Défis solo', 'traction, pompes, planche'],
-  ['out-open', 'steps', 'Sortie libre', 'marche, course ou vélo'],
-  ['mob-list', 'waves', 'Mobilité', 'routines de 4 à 9 min'],
+  ['free-start', 'plus', 'Séance libre', 'tu choisis au fil de la séance'],
+  ['act-other', 'activity', 'Noter un sport', 'natation, foot, tennis…'],
+  ['he-past', 'history', 'Séance oubliée', 'l\'ajouter à un jour passé'],
   ['tm-open', 'clock', 'Minuteur', 'Tabata, EMOM, AMRAP'],
-  ['act-other', 'activity', 'Une autre activité', 'natation, foot, vélo… à noter'],
 ];
 export function openOther() {
   // la séance qui ménage le mieux les muscles encore fatigués est conseillée
@@ -31,10 +33,9 @@ export function openOther() {
   UI.away = null;
   $('#sheet-title').textContent = tr('Quelle séance ?');
   $('#sheet-body').innerHTML = `${list.map(row).join('')}
-    ${list.some(({ t }) => !t.cardio && !t.emergency) ? `<button class="block choice menu-item" data-action="away-open"><b>${ic('home', 'cd-ic-in')}${tr('La même séance, ailleurs')}</b><span class="small muted">${tr('chez toi, à l\'hôtel : adaptée à ce que tu as sous la main')}</span></button>` : ''}
     <div class="oth-links"><button class="plain with-ic" data-action="days-open">${ic('calendar')}${tr('Mes jours')}</button><button class="plain with-ic" data-action="prog-go">${ic('sliders')}${tr('Mon programme')}</button></div>
     <div class="section-label" style="margin:14px 0 8px">${tr('Envie d\'autre chose ?')}</div>
-    <div class="oth-grid">${OTHERS.map(([a, i, t, d]) => `<button class="oth" data-action="${a}"><span class="learn-ic">${ic(i)}</span><b>${tr(t)}</b><small>${tr(d)}</small></button>`).join('')}</div>
+    <div class="oth-grid">${OTHERS.filter(([a]) => a !== 'away-open' || list.some(({ t }) => !t.cardio && !t.emergency)).map(([a, i, t, d]) => `<button class="oth" data-action="${a}" aria-label="${esc(`${tr(t)}, ${tr(d)}`)}"><span class="learn-ic">${ic(i)}</span><b>${tr(t)}</b></button>`).join('')}</div>
     <button class="plain block" data-action="sheet-close" style="margin-top:8px">${tr('Annuler')}</button>`;
   showSheet();
 }

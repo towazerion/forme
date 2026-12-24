@@ -1,0 +1,209 @@
+import { pl, tr } from './i18n.ts';
+import { avatar, weeksOf } from './amis.ts';
+import { cloudCache, cloudCheer, cloudPut, cloudState, cloudUser } from './cloud.ts';
+import { clubInvites } from './clubs.ts';
+import { addDays, nextTemplate, daysBetween, dk, esc, fmtDate, weekStart } from './core.ts';
+import { dayPlan } from './day.ts';
+import { calm, duoAll, fairAsk, lateAfter, nudgeable, tooLate, trainedOn, weekLeft } from './duo.ts';
+import { commentsOf, sayShown } from './feedlife.ts';
+import { looseInvites, meetToday, meets, whenTxt } from './meet.ts';
+import { duelProposals, friendsOnly, idleDays, inviteLink, nameOf, nudgedToday, openFriendChallenges } from './friends.ts';
+import { render } from './render.ts';
+import { activeChallenges, activeDuel, appUrl, chName, chOvertaken, challengeState, challengeLine, cleanStr, openShareLink, social } from './social.ts';
+import { buzz, ic, toast } from './ui.ts';
+
+/* Forme · moves.ts (v0.10.264) : « À toi de jouer », une à trois choses utiles à faire pour ses amis, chacune en un geste.
+   L'onglet Amis se regardait ; il ne demandait rien et ne répondait pas. Chaque ligne est soit une réponse que quelqu'un attend, soit un
+   geste qui fera apparaître quelque chose chez l'autre. La liste a une fin : trois gestes par jour, puis elle se tait.
+   Rien n'est calculé ailleurs que sur le téléphone, à partir de ce que l'app a déjà reçu. */
+
+export interface Move { k: string; u: string; t: 'reply' | 'soon' | 'give' | 'start'; html: string; btn: string; act: string; d?: Record<string, string>; no?: string; soft?: boolean }
+const H48 = 48 * 36e5, DAY = 864e5;
+const ago = (iso) => Date.now() - Date.parse(iso || 0);
+const b = (x) => `<b>${esc(x)}</b>`;
+const SESS = ['session', 'cardio'];
+
+/** Mes gestes du jour : à qui j'ai dit bravo aujourd'hui. */
+export function gaveToday(c = cloudCache(), me = cloudUser()?.id, today = dk()) {
+  return [...new Set<string>((c?.cheers || []).filter((x) => x.from_user === me && x.to_user !== me && x.to_user && dk(new Date(x.created_at)) === today).map((x) => x.to_user))];
+}
+/** Ai-je déjà fait un geste vers cette personne depuis « days » jours ? */
+function touched(c, me, id, days) {
+  const on = (L, to) => (L || []).some((x) => (x.from_user || x.user_id) === me && x[to] === id && ago(x.created_at) < days * DAY);
+  return on(c.cheers, 'to_user') || on(c.nudges, 'to_user') || on(c.comments, 'to_user');
+}
+/** Ami, ou membre d'un de mes clubs : un inconnu du fil public ne se voit pas proposer de « Merci » tout prêt. */
+export const known = (id, c = cloudCache()) => friendsOnly(c).some((f) => f.id === id) || (c?.gmembers || []).some((m) => m.user_id === id);
+/** Amitié toute neuve : la date où elle a été acceptée ici (journal local), sinon celle de la demande. */
+const newFriend = (f) => { const l = (cloudState().loc || []).find((x) => x.k === 'friend' && x.u === f.id); return ago(l?.at || f.since) < 7 * DAY; };
+
+/** Quelqu'un attend ma réponse : demande d'ami, rendez-vous, séance proposée, duel, club. */
+export function replies(c = cloudCache(), me = cloudUser()?.id, today = dk(), now = new Date()): Move[] {
+  if (!c || !me) return [];
+  const out: Move[] = [], quiet = calm(today);
+  // 1 à 4 · quelqu'un attend ma réponse
+  for (const f of (c.friends || []).filter((x) => x.status === 'received')) out.push({ k: `req-${f.id}`, u: f.id, t: 'reply', html: tr('{x} veut t\'ajouter à ses amis', { x: b(f.name) }), btn: tr('Accepter'), act: 'fr-accept', d: { id: f.id }, no: 'fr-refuse' });
+  for (const m of meets(c, me, +now)) if (m.st === 'ask') out.push({ k: `meet-${m.id}`, u: m.u, t: 'reply', html: tr('{x} te propose « {s} » {w}', { x: b(nameOf(m.u, c)), s: esc(tr(m.name)), w: whenTxt(m, today) }), btn: tr('Je viens'), act: 'meet-yes', d: { id: m.id } });
+  if (!quiet) for (const n of looseInvites(c, me)) out.push({ k: `duo-${n.id}`, u: n.from_user, t: 'reply', html: tr('{x} te propose de faire « {s} » ensemble', { x: b(nameOf(n.from_user, c)), s: esc(n.data?.n ? tr(cleanStr(n.data.n, 40)) : tr('sa séance')) }), btn: tr('Faire la séance'), act: 'duo-go', d: { id: String(n.id) } });
+  if (!quiet) for (const x of duelProposals(c, me)) out.push({ k: `duel-${x.id}`, u: x.owner, t: 'reply', html: `${tr('{x} te propose un duel', { x: b(nameOf(x.owner, c)) })} · ${tr('du {a} au {b}', { a: fmtDate(x.s, { day: 'numeric' }), b: fmtDate(x.e, { day: 'numeric', month: 'short' }) })}`, btn: tr('Accepter'), act: 'fr-join', d: { id: x.id }, no: 'duel-no' });
+  for (const n of clubInvites(c, me)) out.push({ k: `club-${n.id}`, u: n.from_user, t: 'reply', html: tr('{x} t\'invite dans le club « {c} »', { x: b(nameOf(n.from_user, c)), c: esc(cleanStr(n.data?.n, 30)) }), btn: tr('Voir'), act: 'club-inv-see' });
+  return out;
+}
+/** Tout ce qu'il y aurait à faire, dans l'ordre d'utilité. now : pour les tests. */
+export function allMoves(c = cloudCache(), me = cloudUser()?.id, today = dk(), now = new Date()): Move[] {
+  if (!c || !me) return [];
+  const out: Move[] = [], fr = friendsOnly(c), quiet = calm(today), left = weekLeft(today), late = tooLate(today, now), nudged = nudgedToday(c, me);
+  const mineSaid = (id) => (c.cheers || []).some((x) => x.event_id === id && x.from_user === me);
+  const of = (id) => (c.feed || []).filter((e) => e.user_id === id);
+  out.push(...replies(c, me, today, now));
+  // 5 · une amitié toute neuve
+  for (const f of fr) if (newFriend(f) && !touched(c, me, f.id, 30)) {
+    const e = of(f.id).find((x) => SESS.includes(x.kind));
+    out.push({ k: `new-${f.id}`, soft: true, u: f.id, t: 'soon', html: tr(e ? '{x} est là. Fais le premier geste.' : '{x} est là. Et si vous vous entraîniez ensemble ?', { x: b(f.name) }), ...(e ? { btn: tr('Bravo'), act: 'fr-cheer', d: { id: String(e.id), k: 'bravo' } } : { btn: tr('Proposer'), act: 'duo-open', d: { id: f.id } }) });
+  }
+  // 6, 7 · une série à deux à garder
+  const duos = duoAll(c, today);
+  // une seule relance : la personne à qui il manque le moins, puis la plus longue série
+  if (!late && left <= 3) { const x = duos.filter((y) => !y.d.a && nudgeable(y, today) && !nudged.has(y.f.id)).sort((p, q) => p.d.b - q.d.b || q.d.n - p.d.n)[0], { f, d } = x || ({} as any);
+    if (x) out.push({ k: `keep-${f.id}-${weekStart(today)}`, soft: true, u: f.id, t: 'soon', html: tr(pl(d.b) ? 'Ta semaine est faite. Encore {b} séances de {x} et votre série passe à {n} semaines.' : 'Ta semaine est faite. Encore {b} séance de {x} et votre série passe à {n} semaines.', { b: d.b, x: b(f.name), n: d.n + 1 }), btn: tr('Faire signe'), act: 'fr-nudge', d: { id: f.id } });
+  }
+  if (!late && !quiet && !trainedOn(today) && ['go', 'late'].includes(dayPlan(today)?.k || '')) {
+    const x = duos.find(({ d }) => d.n > 0 && !d.now && d.a > 0 && !d.lost && left <= 4 && fairAsk(d.a, false, d.me[1], today));
+    if (x) out.push({ k: `mine-${x.f.id}`, u: x.f.id, t: 'soon', html: tr('Ta séance du jour compte pour ta série avec {x}.', { x: b(x.f.name) }), btn: tr('Ma séance'), act: 'go-home' });
+  }
+  // 8 · un mot sous une de mes séances, resté sans réponse
+  const mine = [...(c.feed || []), ...(c.gfeed || [])].filter((e) => e.user_id === me);
+  for (const e of mine) {
+    const L = commentsOf(e.id, c), last = L[L.length - 1];
+    if (last && last.user_id !== me && known(last.user_id, c) && ago(last.created_at) < 7 * DAY && !out.some((m) => m.k === `say-${last.id}`)) out.push({ k: `say-${last.id}`, soft: true, u: last.user_id, t: 'soon', html: `${b(nameOf(last.user_id, c))} : « ${esc(cleanStr(sayShown(last.body), 60))} »`, btn: tr('Merci'), act: 'cm-quick', d: { id: String(e.id), t: thanks([nameOf(last.user_id, c)]) } });
+  }
+  // 9 à 11 · donner : trois gestes par jour, puis la liste se tait
+  const gave = gaveToday(c, me, today).length + (c.nudges || []).filter((n) => n.from_user === me && dk(new Date(n.created_at)) === today && n.kind !== 'club').length;
+  if (gave < 3) {
+    const news = (c.feed || []).filter((e) => e.user_id !== me && ago(e.created_at) < H48 && !mineSaid(e.id) && fr.some((f) => f.id === e.user_id));
+    const bravo = (e, html) => out.push({ k: `yay-${e.id}`, u: e.user_id, t: 'give', html, btn: tr('Bravo'), act: 'fr-cheer', d: { id: String(e.id), k: 'bravo' }, soft: true });
+    const x = (e) => b(nameOf(e.user_id, c));
+    for (const e of news) if (SESS.includes(e.kind) && Array.isArray(e.data?.rn) && e.data.rn.length) bravo(e, tr('{x} a battu un record : {r}', { x: x(e), r: esc(tr(cleanStr(e.data.rn[0], 60))) }));
+    for (const f of fr) { const w = weeksOf(f.sum, today), e = news.find((y) => y.user_id === f.id && SESS.includes(y.kind)); if (e && w && w.wk[0] >= w.pw && f.sum?.last === dk(new Date(e.created_at))) bravo(e, tr('{x} a bouclé sa semaine', { x: b(f.name) })); }
+    for (const e of news) if (e.kind === 'challenge' && e.data?.w) bravo(e, tr('{x} a réussi « {c} »', { x: x(e), c: esc(cleanStr(e.data.n, 60)) }));
+    for (const e of news) if (e.kind === 'rank' || e.kind === 'badge') bravo(e, e.kind === 'badge' ? tr('{x} enchaîne {n} semaines d\'affilée', { x: x(e), n: e.data?.s | 0 }) : tr('{x} passe un cap en force', { x: x(e) }));
+    const yest = addDays(today, -1), rest: any[] = [...new Map<any, any>(news.filter((e) => SESS.includes(e.kind) && dk(new Date(e.created_at)) >= yest).sort((x, y) => String(x.created_at).localeCompare(String(y.created_at))).map((e) => [e.user_id, e])).values()];   // une séance par ami
+    if (rest.length >= 2) out.push({ k: `all-${today}`, u: '*', t: 'give', html: tr('{n} amis se sont entraînés depuis hier', { n: rest.length }), btn: tr('Bravo à tous'), act: 'mv-all', d: { ids: rest.slice(0, 10).map((e) => e.id).join(',') }, soft: true });
+    else if (rest.length === 1) bravo(rest[0], tr('{x} a fait « {s} »', { x: x(rest[0]), s: esc(tr(cleanStr(rest[0].data?.n, 40)) || tr('sa séance')) }));
+    // l'absence se juge au rythme de chacun ; jamais lundi et mardi, jamais après trois semaines
+    if (left <= 5) for (const f of fr) {
+      const w = weeksOf(f.sum, today), idle = idleDays(f);
+      if (!w || idle == null || idle < lateAfter(w.pw) || idle >= 21 || (+f.sum?.total || 0) < 4 || w.wk[0] >= w.pw || touched(c, me, f.id, 7)) continue;
+      out.push({ k: `miss-${f.id}`, u: f.id, t: 'give', html: tr('Pas de séance pour {x} depuis {n} jours', { x: b(f.name), n: idle }), btn: tr('Faire signe'), act: 'fr-nudge', d: { id: f.id }, soft: true });
+    }
+  }
+  // 12 à 14 · lancer quelque chose
+  if (!quiet) {
+    const early = left >= 5, duel = activeDuel(today), ended = social().challenges.filter((x) => x.t === 'p' && x.e < today && x.e >= addDays(weekStart(today), -1)).sort((x, y) => y.e.localeCompare(x.e))[0];
+    const foe = ended ? (ended.mine ? ended.x : Object.keys(ended.peers || {})[0]) : '';
+    if (early && !duel && ended && !challengeState(ended, today).alone && fr.some((f) => f.id === foe)) out.push({ k: `again-${ended.id}`, u: foe, t: 'start', html: tr('Duel contre {x} terminé. On remet ça ?', { x: b(nameOf(foe, c)) }), btn: tr('Revanche'), act: 'duel-pick', d: { id: foe }, soft: true });
+    const live = activeChallenges().length;
+    if (live < 3) for (const x of openFriendChallenges(c, me).filter((y) => daysBetween(today, y.e) >= 3)) out.push({ k: `join-${x.id}`, u: x.owner, t: 'start', html: tr('{x} a lancé « {c} »', { x: b(nameOf(x.owner, c)), c: esc(chName(x)) }), btn: tr('Rejoindre'), act: 'fr-join', d: { id: x.id }, soft: true });
+    if (early && !duel && !live) { const f = fr.filter((y) => (idleDays(y) ?? 99) <= 7 && weeksOf(y.sum, today)).sort((x, y) => (idleDays(x) ?? 99) - (idleDays(y) ?? 99))[0];
+      if (f) out.push({ k: 'try-duel', u: f.id, t: 'start', html: tr('Un duel avec {x} cette semaine ? Chacun sur son programme.', { x: b(f.name) }), btn: tr('Proposer'), act: 'duel-pick', d: { id: f.id }, soft: true }); }
+  }
+  // 15 · assez d'amis actifs pour un club
+  if (!quiet && !(c.guilds || []).length) { const L = clubFriends(c, today); if (L.length > 1) out.push({ k: 'try-club', u: '#', t: 'start', html: tr('Avec {x}, vous avez de quoi faire un club : un objectif commun chaque semaine.', { x: L.length > 2 ? tr('{a}, {b} et {n} de plus', { a: b(L[0].name), b: b(L[1].name), n: L.length - 2 }) : tr('{a} et {b}', { a: b(L[0].name), b: b(L[1].name) }) }), btn: tr('Voir'), act: 'club-quick', soft: true }); }
+  return out;
+}
+/** Amis actifs depuis deux semaines, à réunir dans un club. */
+export const clubFriends = (c = cloudCache(), today = dk()) => friendsOnly(c).filter((f) => (idleDays(f) ?? 99) <= 14 && !!weeksOf(f.sum, today)).sort((x, y) => (idleDays(x) ?? 99) - (idleDays(y) ?? 99) || x.name.localeCompare(y.name, 'fr'));
+/** Une ligne ignorée deux jours s'efface ; « Un duel ? » ne revient pas avant une semaine. seen : { clé : premier jour montré }. */
+const stale = (m: Move, seen, today) => { const s = seen?.[m.k]; if (!m.soft || !s) return false; const n = daysBetween(s, today); const back = BACK[m.k]; return back ? n >= 2 && n < back : n >= 2; };
+const BACK: Record<string, number> = { 'try-duel': 7, 'try-club': 30 };
+/** Ce qu'on montre : trois lignes au plus, une par ami, une seule relance, une seule proposition de lancer. */
+export function moves(c = cloudCache(), me = cloudUser()?.id, today = dk(), now = new Date()): Move[] {
+  const seen = cloudState().play?.seen || {}, who = new Set<string>(), one = new Set<string>(), out: Move[] = [];
+  for (const m of allMoves(c, me, today, now)) {
+    if (stale(m, seen, today) || who.has(m.u)) continue;
+    const kind = m.k.startsWith('miss-') ? 'miss' : m.t === 'start' ? 'start' : ''; if (kind && one.has(kind)) continue;
+    who.add(m.u); if (kind) one.add(kind); out.push(m); if (out.length === 3) break;
+  }
+  return out;
+}
+/** Retient le premier jour où une ligne a été vue (60 clés au plus). */
+function markSeen(L: Move[], today = dk()) {
+  const o = cloudState(), p = o.play || {}, seen = p.seen || {}; let ch = false;
+  for (const m of L) if (m.soft && (!seen[m.k] || (BACK[m.k] && daysBetween(seen[m.k], today) >= BACK[m.k]))) { seen[m.k] = today; ch = true; }
+  if (ch) { o.play = { ...p, seen: Object.fromEntries(Object.entries<any>(seen).sort((x, y) => String(y[1]).localeCompare(String(x[1]))).slice(0, 60)) }; cloudPut(o); }
+}
+const attrs = (d) => Object.entries<any>(d || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ');
+const nameList = (L) => (L.length > 2 ? tr('{a}, {b} et {n} de plus', { a: b(L[0]), b: b(L[1]), n: L.length - 2 }) : L.length === 2 ? tr('{a} et {b}', { a: b(L[0]), b: b(L[1]) }) : b(L[0]));
+/** Amis › Fil : la carte. Rien à faire et rien fait aujourd'hui : pas de carte. */
+export function movesCard(c = cloudCache(), me = cloudUser()?.id, top = 0) {   // top : la première séance du fil, juste dessous, porte déjà son Bravo
+  const L = moves(c, me).filter((m) => !top || m.k !== `yay-${top}`), gave = gaveToday(c, me);
+  if (!L.length) return gave.length ? `<p class="small muted center mv-end">${tr('C\'est tout pour aujourd\'hui.')} ${tr(gave.length > 1 ? '{x} ont eu ton bravo.' : '{x} a eu ton bravo.', { x: nameList(gave.map((id) => nameOf(id, c))) })}</p>` : '';
+  markSeen(L);
+  return `<div class="card mv-card"><div class="mv-h">${ic('zap')}<b>${tr('À toi de jouer')}</b></div>${L.map((m) => `<div class="mv-row">${m.u === '*' || m.u === '#' ? `<span class="mv-ic">${ic('users')}</span>` : avatar(m.u, nameOf(m.u, c))}
+      <span class="grow">${m.html}</span><span class="mv-b"><button class="${m.t === 'reply' ? 'primary' : 'tinted'} mini" data-action="${m.act}" ${attrs(m.d)}>${m.btn}</button>${m.no ? `<button class="plain mini mv-no" data-action="${m.no}" ${attrs(m.d)} aria-label="${tr('Refuser : {x}', { x: esc(nameOf(m.u, c)) })}">${ic('x')}</button>` : ''}</span></div>`).join('')}</div>`;
+}
+/** Quelque chose attend une réponse de moi : point sur l'onglet Amis. */
+export const movesWait = () => !!cloudUser() && replies().length > 0;
+
+/** Accueil : une seule ligne sociale, la plus utile, avec son bouton. news : ce que disait l'ancienne ligne (bravo reçu, ami entraîné). */
+export function homeSocial(news: () => string) {
+  const c = cloudUser() && cloudCache(); if (!c) return challengeLine() || news();
+  const rdv = meetToday(); if (rdv) return rdv;
+  const L = moves(), first = L.find((m) => m.t === 'reply') || L.find((m) => m.t === 'soon');
+  if (first) { markSeen([first]); return moveLine(first); }
+  if (!calm() && chOvertaken().length) return challengeLine();
+  const n = news(); if (n) return n;
+  const give = L.find((m) => m.t === 'give'); if (give) { markSeen([give]); return moveLine(give); }
+  return challengeLine();
+}
+const moveLine = (m0: Move) => { const nx = m0.act === 'go-home' ? nextTemplate() : null, m = nx ? { ...m0, act: 'start', d: { tpl: nx.id }, btn: tr('Démarrer') } : m0; return `<div class="ch-line soc-line mv-line"><button class="grow mv-go" data-action="friends-open">${m.html}</button><button class="tinted mini" data-action="${m.act}" ${attrs(m.d)}>${m.btn}</button></div>`; };   // sur l'accueil, « Ma séance » ne menait nulle part : elle démarre
+
+/** Sous une séance : « Merci Léa ! ». Toujours enregistré en français, comme les autres phrases prêtes. */
+export const thanks = (names: string[]) => (names.some((n) => ['Quelqu\'un', 'Un ami', tr('Quelqu\'un'), tr('Un ami')].includes(n)) ? 'Merci !' : names.length > 2 ? 'Merci à vous !' : `Merci ${names.map((n) => cleanStr(n, 20)).join(' et ')} !`);
+
+/* ---------- Le premier ami : son lien, tout de suite ---------- */
+/** Ouvre la feuille de partage du téléphone ; sans elle, copie. true : parti (ou copié). */
+export async function shareText(text: string, url = '') {
+  const nav: any = globalThis.navigator || {};
+  if (nav.share) { try { await nav.share(url ? { text, url } : { text }); return true; } catch (e) { return false; } }
+  try { await nav.clipboard.writeText(url ? `${text} ${url}` : text); toast(tr('Message copié : colle-le où tu veux')); return true; } catch (e) { toast(tr('Copie impossible ici')); return false; }
+}
+export function firstFriendHTML(c) {
+  const sent = (c?.friends || []).filter((f) => f.status === 'sent'), at = cloudState().inv, code = cloudState().profile?.code;
+  if (sent.length) return `<div class="card social-card ff-card"><b>${tr(sent.length > 1 ? '{x} doivent encore accepter' : '{x} doit encore accepter', { x: sent.map((f) => esc(f.name)).join(', ') })}</b><p class="small muted">${tr('Dès que c\'est fait, vous verrez vos semaines, et votre série à deux commence.')}</p>
+    <button class="primary block with-ic" data-action="fr-ping" data-id="${esc(sent[0].id)}">${ic('share')}${tr('Prévenir {x}', { x: esc(sent[0].name) })}</button>${more()}</div>`;
+  const n = at ? daysBetween(at, dk()) : -1;
+  return `<div class="card social-card ff-card"><b>${tr(n >= 0 ? 'Ton lien est parti' : 'Entraîne-toi avec quelqu\'un')}</b>
+    <p class="small muted">${n >= 0 ? `${n === 0 ? tr('Envoyé aujourd\'hui.') : n === 1 ? tr('Envoyé hier.') : tr('Envoyé il y a {n} jours.', { n })} ${tr('Quand la personne aura son compte, sa demande arrive ici.')}` : tr('Choisis une personne, pas dix. Vous verrez vos semaines, et votre série à deux commence.')}</p>
+    <button class="primary block with-ic" data-action="fr-send" ${code ? '' : 'disabled'}>${ic('share')}${tr(n >= 0 ? 'Le renvoyer' : 'Envoyer mon lien')}</button>${more()}</div>`;
+  function more() { return `<div class="ff-more"><button class="plain mini" data-action="fr-add">${tr('J\'ai un code')}</button><button class="plain mini" data-action="fr-mycode">${tr('Mon code')}</button></div>`; }
+}
+
+export const ACTIONS_MOVES: Record<string, (el: any) => any> = {
+  /** Bravo à tous : la dernière séance de chacun, l'une après l'autre ; un refus n'arrête pas les autres. */
+  'mv-all': async (el) => {
+    const c = cloudCache(), me = cloudUser()?.id; if (!c || !me) return;
+    const ids = String(el.dataset.ids || '').split(',').map(Number).filter((id) => id && !c.cheers.some((x) => x.event_id === id && x.from_user === me));
+    const o = cloudState(), at = new Date().toISOString();
+    for (const id of ids) o.cache.cheers.unshift({ event_id: id, from_user: me, to_user: c.feed.find((e) => e.id === id)?.user_id, kind: 'bravo', created_at: at });
+    cloudPut(o); buzz([20, 30, 20]); render();
+    let bad = 0;
+    for (const id of ids) { try { if ((await cloudCheer(id, 'bravo')) == null) await cloudCheer(id, 'bravo'); } catch (e) { bad++; const q = cloudState(); q.cache.cheers = q.cache.cheers.filter((x) => !(x.event_id === id && x.from_user === me)); cloudPut(q); } }
+    if (bad) { render(); toast(tr(pl(bad) ? '{n} bravos ne sont pas partis : réessaie' : '{n} bravo n\'est pas parti : réessaie', { n: bad })); }
+  },
+  'fr-send': async () => {
+    const code = cloudState().profile?.code; if (!code) return;
+    if (!(globalThis.navigator as any)?.share) { openShareLink({ title: tr('Inviter un ami'), url: inviteLink(code), text: tr('Je m\'entraîne avec Forme. Tu me rejoins ?'), note: tr('Ton ami ouvre le lien, crée son compte, et tu reçois sa demande.') }); }
+    else if (!(await shareText(tr('Je m\'entraîne avec Forme. Tu me rejoins ?'), inviteLink(code)))) return;
+    const o = cloudState(); o.inv = dk(); cloudPut(o); render();
+  },
+  'fr-ping': () => shareText(tr('C\'est bon, je suis sur Forme. Accepte ma demande dans l\'onglet Amis !'), appUrl()),
+  'fr-write': (el) => writeTo(el.dataset.id, el.dataset.k),
+};
+/** « Lui écrire » : le seul geste qui touche quelqu'un qui n'ouvre plus l'app. Après trois semaines, on prend des nouvelles, sans parler d'entraînement. */
+export function writeTo(id: string, k = '') {
+  const n = nameOf(id, undefined, true);
+  return shareText(k === 'care' ? tr('Salut {x}, ça va ? Ça me ferait plaisir de te voir un de ces jours.', { x: n }) : tr('Salut {x}, je m\'entraîne cette semaine. On y va ensemble ?', { x: n }));
+}
+/** Après « Faire signe » : la personne n'ouvre peut-être plus l'app. */
+export const nudgeSent = (id: string) => toast(tr('Message envoyé : « Je t\'attends pour ta prochaine séance »'), () => writeTo(id), tr('Lui écrire'));

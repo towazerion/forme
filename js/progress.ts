@@ -496,7 +496,8 @@ export function openExPeek(name, q = '') {
     <button class="plain block" data-action="ex-peek-back">${tr('Retour à la liste')}</button>`;
   showSheet();
 }
-export function openExSheet(name) {
+/** v0.10.264 : dès trois fois faites, les chiffres d'abord (pour un exercice fait 49 fois, la démo repoussait la courbe à un écran et demi). how : ouvrir sur le mouvement (le dessin, en séance). */
+export function openExSheet(name, how = false) {
   const H = exHistory(name), g = groupOf(name), memo = memoOf(name), now = bestE1rm(name), recs = repRecords(name), br = bestReps(name);
   const today = dk(), last = H.slice(-8).reverse();
   const top = Math.max(0, ...H.filter(({ r }) => r.outcome !== 'fail').flatMap(({ r }) => setsOfResult(r).map((x) => x.w || 0)));   // charge réussie la plus lourde, séries notées comprises
@@ -507,10 +508,11 @@ export function openExSheet(name) {
     return `${same && r.log?.length ? `${sets.length} × ${sets[0].reps}${s}` : l}${loadTxt(r.w, r.w < 0) ? ` · ${loadTxt(r.w, r.w < 0)}` : ''}`;
   };
   const icon = { done: ic('check', 'ok'), easy: ic('plus', 'blue'), fail: ic('x', 'warn') };
+  const move = `${topFig(name)}${cueOf(name) ? `<p class="ex-cue">${esc(tr(cueOf(name)))}</p>` : ''}${howtoHTML(name)}`, after = H.length >= 3 && !how;
   UI.exSheet = name;
   $('#sheet-title').textContent = tr(name);
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 12px">${g ? '' : tr('exercice perso')}${H.length ? (g ? '' : ' · ') + tr(pl(H.length) ? 'fait {n} fois' : 'fait {n} fois ', { n: H.length }).trim() : ''}</p>
-    ${topFig(name)}${cueOf(name) ? `<p class="ex-cue">${esc(tr(cueOf(name)))}</p>` : ''}${howtoHTML(name)}
+    ${after ? '' : move}
     <button class="ex-memo" data-action="memo-edit" data-name="${esc(name)}">${ic('sliders')}<span class="grow">${memo ? esc(memo) : `<span class="muted">${tr('Noter mes réglages (siège, prise…)')}</span>`}</span>${ic('chevR', 'chev')}</button>
     ${isStack(name) ? `<button class="ex-memo" data-action="steps-open" data-name="${esc(name)}">${ic('sliders')}<span class="grow">${stepsTxt(name) || `<span class="muted">${tr('Crans de cette machine')}</span>`}</span>${ic('chevR', 'chev')}</button>` : ''}
     ${exGoalRow(name)}
@@ -528,6 +530,7 @@ export function openExSheet(name) {
       <div class="legend"><span><i style="background:var(--brand)"></i>${tr('force max estimée')}</span><span><i class="dash"></i>${tr('charge utilisée')}</span></div>` : ''}
     <div class="section-label" style="margin:16px 0 2px">${tr('Dernières fois')}</div>
     ${last.map(({ date, r }) => `<div class="list-item"><span class="grow">${fmtDate(date, { weekday: 'short', day: 'numeric', month: 'short' })}<br><span class="small muted">${setsTxt(r)}</span></span>${r.record ? ic('trophy', 'gold') : ''}${icon[r.outcome] || ''}</div>`).join('')}`}
+    ${after && move ? `<div class="section-label" style="margin:18px 0 8px">${tr('Le mouvement')}</div>${move}` : ''}
     ${own(S.customEx, norm(name)) ? `<div class="grid2 he-acts" style="margin-top:14px"><button class="tinted with-ic" data-action="cx-edit" data-name="${esc(name)}">${ic('sliders')}${tr('Modifier la fiche')}</button><button class="tinted danger-text" data-action="cx-del" data-name="${esc(name)}">${tr('Supprimer')}</button></div>` : ''}
     ${UI.pickFor === 'browse' ? `<button class="plain block" data-action="ex-browse-back" style="margin-top:10px">${tr('Retour à la liste')}</button>` : `<button class="plain block" data-action="sheet-close" style="margin-top:10px">${tr('Fermer')}</button>`}`;
   showSheet();

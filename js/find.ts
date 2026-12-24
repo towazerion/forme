@@ -17,7 +17,7 @@ export const SPOTS: Go[] = [
   ['dumbbell', 'Mon programme', 'Profil', 'prog-go', {}, 'seance modifier changer ajouter exercices split program edit workout'],
   ['dumbbell', 'Programmes tout prêts', 'Profil › Mon programme', 'pl-list', {}, 'modele full body ppl force template ready made'],
   ['swap', 'Autre séance', 'Accueil', 'other-session', {}, 'choisir changer express courte different workout'],
-  ['home', 'La même séance, ailleurs', 'Accueil › Autre séance', 'away-open', {}, 'maison hotel voyage vacances materiel travel hotel home'],
+  ['home', 'La même séance, ailleurs', 'Accueil › Autre séance', 'away-open', {}, 'machine prise salle fermee maison hotel voyage vacances materiel travel hotel home'],
   ['plus', 'Séance libre', 'Accueil › Autre séance', 'other-session', {}, 'vide improviser freestyle empty'],
   ['history', 'Ajouter une séance passée', 'Progrès › Historique', 'he-past', {}, 'oubliee oublie rattraper past forgotten log'],
   ['history', 'Corriger ou supprimer une séance', 'Progrès › Historique', 'goto', { tab: 'progress', p: 'activity' }, 'modifier effacer erreur anciennes seances historique passee passees edit delete history past fix'],
@@ -25,20 +25,23 @@ export const SPOTS: Go[] = [
   ['sun', 'Je pars quelques jours', 'Mes jours de séance', 'days-open', {}, 'vacances pause serie absence holiday vacation away streak'],
   ['heart', 'Maladie ou blessure', 'Accueil', 'sick-open', {}, 'malade grippe covid fievre rhume douleur blessure genou epaule dos menager sick injury'],
   ['shield', 'Ménager une zone', 'Maladie ou blessure', 'care-open', {}, 'douleur genou epaule dos coude poignet injury knee shoulder back'],
-  ['sliders', 'Mes disques, ma barre et mes haltères', 'Profil › Réglages › Pendant la séance', 'gear-open', {}, 'plaques poids materiel plates bar dumbbells equipment gear'],
+  ['sliders', 'Mes disques, ma barre et mes haltères', 'Profil › Mon matériel', 'gear-open', {}, 'plaques poids materiel plates bar dumbbells equipment gear'],
   ['settings', 'Langue, thème et unités', 'Profil › Réglages › Affichage et unités', 'find-set', { k: 'general' }, 'general anglais english francais sombre clair kg lb pounds livres miles km language theme dark units batterie fond anime eau'],
+  ['home', 'Mon matériel et mon lieu', 'Profil', 'find-set', { k: 'equip' }, 'salle maison poids du corps elastiques halteres banc changer lieu gym home equipment place'],
+  ['food', 'Régime et allergies', 'Profil', 'find-set', { k: 'diet' }, 'vegetarien vegan sans porc gluten lactose fruits a coque allergie intolerance halal diet allergy vegetarian'],
+  ['eye', 'Ce que voient les autres', 'Profil › Réglages', 'find-set', { k: 'others' }, 'partager partage prive public visible visibilite fil moments photo privacy share hide'],
   ['bell', 'Sons, voix et notification', 'Profil › Réglages › Pendant la séance', 'find-set', { k: 'session' }, 'bip vibration annonce repos mode avance advanced sound voice notifications beep'],
   ['bell', 'Rappels', 'Profil › Réglages', 'find-set', { k: 'remind' }, 'notification agenda alarme heure reminder calendar'],
   ['database', 'Sauvegarde, export et import', 'Profil › Réglages', 'find-set', { k: 'data' }, 'connecter connexion deconnecter login mot passe google exporter importer sauvegarder sauver enregistrer perdre compte donnees csv strong hevy supprimer effacer telephone log login sign password backup export import account delete tableur excel'],
   ['drop', 'Cycle, grossesse et ménopause', 'Profil › Réglages', 'find-set', { k: 'cycle' }, 'regles enceinte accouchement post partum period pregnancy pregnant menopause'],
   ['info', 'Aide et contact', 'Profil › Réglages', 'find-set', { k: 'help' }, 'question bug probleme ecrire faq support help contact'],
-  ['target', 'Mon plan et mes calories', 'Profil', 'plan-go', {}, 'age taille sexe niveau objectif poids perdre prendre muscle seche proteines goal calories protein weight lose gain plan materiel regime vegetarien vegan allergie'],
+  ['target', 'Mon plan et mes calories', 'Profil', 'plan-go', {}, 'maigrir mincir grossir regime age taille sexe niveau objectif poids perdre prendre muscle seche proteines goal calories protein weight lose gain plan materiel regime vegetarien vegan allergie'],
   ['sliders', 'Régler mon objectif à la main', 'Profil › Mon plan', 'plan-go', { h: '1' }, 'date poids vise calories proteines manuel manual goal seances par semaine'],
   ['food', 'Ajouter un repas', 'Nutrition', 'meal-add', {}, 'manger aliment calories noter food meal log'],
   ['camera', 'Scanner un produit', 'Nutrition › Ajouter un repas', 'meal-add', {}, 'code barres barcode scan'],
   ['food', 'Recettes et courses', 'Nutrition', 'rc-open', {}, 'cuisine liste ingredients recipe groceries shopping'],
   ['drop', 'Eau', 'Nutrition', 'water-open', {}, 'boire verre hydratation water drink'],
-  ['activity', 'Noter une autre activité', 'Nutrition', 'act-other', {}, 'sport foot natation velo tennis yoga ski activity swimming football'],
+  ['activity', 'Noter un sport', 'Accueil › Autre séance', 'act-other', {}, 'autre activite sport foot natation velo tennis yoga ski activity swimming football'],
   ['scale', 'Me peser', 'Accueil', 'weigh', {}, 'poids balance pesee weight scale'],
   ['progress', 'Courbe de poids et mensurations', 'Progrès › Corps', 'goto', { tab: 'progress', p: 'body' }, 'graphique evolution progression imc tour bras taille photo mesure body measurements chart'],
   ['trophy', 'Records et charges', 'Progrès › Force', 'goto', { tab: 'progress', p: 'strength' }, 'force 1rm rm max record strength'],
@@ -48,13 +51,13 @@ export const SPOTS: Go[] = [
   ['dumbbell', 'Tous les exercices', 'Progrès › Force', 'ex-browse', {}, 'catalogue liste mouvement demo exercises'],
   ['zap', 'Circuits guidés', 'Accueil › Autre séance', 'ci-list', {}, 'hiit abdos maison cardio circuit abs'],
   ['target', 'Défis solo', 'Accueil › Autre séance', 'sk-list', {}, 'traction pompes planche challenge pull up push up plank'],
-  ['steps', 'Sortie libre et GPS', 'Accueil › Autre séance', 'out-open', {}, 'marche course velo courir distance run walk ride'],
+  ['steps', 'Marche, course ou vélo', 'Accueil › Autre séance', 'out-open', {}, 'sortie libre gps marche course velo courir distance run walk ride'],
   ['waves', 'Mobilité et étirements', 'Accueil › Autre séance', 'mob-list', {}, 'souplesse echauffement stretch warm up cool down mobility'],
   ['clock', 'Minuteur', 'Accueil › Autre séance', 'tm-open', {}, 'tabata emom amrap chrono intervalle timer'],
   ['users', 'Modifier mon profil', 'Profil', 'prof-edit', {}, 'nom prenom pseudo photo avatar bio image name picture profile'],
   ['trophy', 'Mes badges', 'Profil', 'goto', { tab: 'settings' }, 'badge trophee recompense succes achievements'],
   ['bulb', 'Comprendre', 'Profil', 'learn-list', {}, 'fiche etude science learn'],
-  ['users', 'Amis, clubs et défis', 'Amis', 'goto', { tab: 'friends' }, 'social ajouter ami partager fil club duel friends share'],
+  ['users', 'Amis, clubs et défis', 'Amis', 'goto', { tab: 'friends' }, 'inviter invitation duel rendez vous social ajouter ami partager fil club duel friends share'],
   ['info', 'Quoi de neuf', 'Profil', 'news-open', {}, 'nouveaute version news'],
 ];
 const LINK = /^(?:changer|modifier|se|combien|faire|voir|comment|je|j|veux|a|au|aux|la|le|les|l|de|du|des|d|un|une|mon|ma|mes|en|et|ou|sur|pour|the|my|to|an|of|for|in|on|with|and)$/;
@@ -89,7 +92,7 @@ function findW(W: string[]): { l: string; hits: Hit[] }[] {
   return out.filter((x) => x.hits.length);
 }
 const row = (h: Hit) => `<button class="food-row mob-row" data-action="${h.a}" ${Object.entries(h.d).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')}><span class="learn-ic">${ic(h.ic)}</span><span class="grow"><b>${esc(h.t.replace(/ \((?:secondes|seconds)[^)]*\)/, ''))}</b><br><span class="small muted">${esc(h.s)}</span></span>${ic('chevR', 'chev')}</button>`;
-const TRY = ['Mes jours de séance', 'Mes disques, ma barre et mes haltères', 'Langue, thème et unités', 'Sauvegarde, export et import', 'Maladie ou blessure', 'Tous les exercices'];
+const TRY = ['Mes jours de séance', 'Ajouter une séance passée', 'Mon plan et mes calories', 'Mon matériel et mon lieu', 'Maladie ou blessure', 'Tous les exercices', 'Amis, clubs et défis'];
 export function findHTML(q = UI.findQ || '') {
   if (fold(q).replace(/[^a-z0-9]/g, '').length < 2) return `<div class="section-label" style="margin:16px 0 6px">${tr('Souvent cherché')}</div>${TRY.map((t) => SPOTS.find((p) => p[1] === t)!).map(([i, t, s, a, d]) => row({ ic: i, t: tr(t), s: tr(s), a, d, n: 1 })).join('')}`;
   const G = findAll(q);

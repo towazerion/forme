@@ -330,7 +330,7 @@ export function openActivity(a = null, home = false, day = fday()) {
     : { sport: home ? (last?.sport && last.sport !== 'work' ? last.sport : 'walk') : last?.sport || 'run', min: home ? Math.max(30, last?.min || 30) : last?.min || 45, int: 'mid', own: null };   // reprend le dernier sport noté
   if (home) UI.act.home = true;
   UI.act.day = day;   // v0.10.146 : enregistrée sur le jour affiché, même après minuit
-  $('#sheet-title').textContent = tr(a ? 'Modifier l\'activité' : home ? 'Une autre activité' : 'Activité en plus');
+  $('#sheet-title').textContent = tr(a ? 'Modifier l\'activité' : 'Noter un sport');
   $('#sheet-body').innerHTML = activityHTML();
   showSheet();
 }

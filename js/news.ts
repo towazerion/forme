@@ -6,9 +6,14 @@ import { ic, showSheet } from './ui.ts';
    Une pastille sur l'avatar tant qu'on ne l'a pas ouvert (seulement si on a déjà utilisé l'app), jamais de fenêtre qui s'impose.
    n : numéro de la dernière livraison de nouveautés ; à augmenter quand on ajoute une ligne en tête de liste.
    a : le bouton qui y mène [data-action, attributs]. */
-export const NEWS_N = 10;
+export const NEWS_N = 11;
 export const NEWS: { ic: string; t: string; d: string; a: [string, Record<string, string>?] }[] = [
-  { ic: 'shield', t: 'Ça fait mal ?', d: 'En séance, touche « Raté » ou « Détails » : choisis l\'endroit, et la suite s\'adapte.', a: ['care-open'] },
+  { ic: 'users', t: 'À toi de jouer', d: 'Dans Amis : répondre, féliciter, faire signe. Une à trois choses à faire, chacune en un geste.', a: ['goto', { tab: 'friends' }] },
+  { ic: 'flame', t: 'Vos semaines à deux', d: 'La série continue après 10 semaines, et une semaine manquée par mois ne la coupe plus.', a: ['am-tab', { k: 'challenges' }] },
+  { ic: 'calendar', t: 'Se donner rendez-vous', d: 'Depuis la fiche d\'un ami : la séance, le jour et l\'heure.', a: ['goto', { tab: 'friends' }] },
+  { ic: 'progress', t: 'Progrès en quatre parties', d: 'Activité, Force, Muscles, Corps : plus court, et une seule liste d\'exercices.', a: ['goto', { tab: 'progress', p: 'strength' }] },
+  { ic: 'settings', t: 'Un Profil mieux rangé', d: 'Ton matériel, ton régime et ce que voient les autres ont chacun leur ligne.', a: ['goto', { tab: 'settings' }] },
+  { ic: 'shield', t: 'Ça fait mal ?', d: 'En séance, un bouton sous l\'exercice : choisis l\'endroit, et la suite s\'adapte.', a: ['care-open'] },
   { ic: 'dumbbell', t: 'Une seule paire d\'haltères', d: 'Indique la tienne : l\'app fait monter les reps, pas la charge.', a: ['gear-open'] },
   { ic: 'bulb', t: 'Les mots de la salle', d: 'Rep, fourchette, gainage, décharge : une phrase pour chacun.', a: ['learn', { id: 'mots' }] },
   { ic: 'bulb', t: '12 fiches et 24 recettes de plus', d: 'Le poids qui bouge, le ventre, le mal de dos, les compléments. Et des plats végans, express ou à congeler.', a: ['learn-list'] },
@@ -36,8 +41,9 @@ export const NEWS: { ic: string; t: string; d: string; a: [string, Record<string
 export const newsNew = () => S.onboarded && S.sessions.length > 0 && (+S.settings.news || 0) < NEWS_N;
 export function openNews() {
   S.settings.news = NEWS_N; save();
+  const row = (x) => `<button class="food-row mob-row" data-action="${x.a[0]}" ${Object.entries(x.a[1] || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')}><span class="learn-ic">${ic(x.ic)}</span><span class="grow"><b>${esc(tr(x.t))}</b><br><span class="small muted">${esc(tr(x.d))}</span></span>${ic('chevR', 'chev')}</button>`;
   $('#sheet-title').textContent = tr('Quoi de neuf');
-  $('#sheet-body').innerHTML = `<div class="news">${NEWS.map((x) => `<button class="food-row mob-row" data-action="${x.a[0]}" ${Object.entries(x.a[1] || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')}><span class="learn-ic">${ic(x.ic)}</span><span class="grow"><b>${esc(tr(x.t))}</b><br><span class="small muted">${esc(tr(x.d))}</span></span>${ic('chevR', 'chev')}</button>`).join('')}</div>
+  $('#sheet-body').innerHTML = `<div class="news">${NEWS.slice(0, 8).map(row).join('')}<details class="lr-more"><summary>${tr('Voir les plus anciennes')}${ic('chevR', 'chev')}</summary>${NEWS.slice(8).map(row).join('')}</details></div>
     <button class="plain block" data-action="sheet-close" style="margin-top:10px">${tr('Fermer')}</button>`;
   showSheet();
 }

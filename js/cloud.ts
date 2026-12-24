@@ -1,5 +1,6 @@
+import { reportError } from './errors.ts';
 import { tr } from './i18n.ts';
-import { feedPhotoTidy, feedPhotoWipe, weekCounts } from './amis.ts';
+import { feedPhotoTidy, feedPhotoWipe, fairWeeks } from './amis.ts';
 import { S, addDays, dk, groupOf, round1, save, uid, weekStart } from './core.ts';
 import { defaultVis } from './feedlife.ts';
 import { challengeValue, cleanStr, medalsSummary, myName, profileSummary, social } from './social.ts';
@@ -40,11 +41,12 @@ export const cloudOn = () => !!(CLOUD.url && CLOUD.key);
     Aucune charge (ni tonnage, ni force max) : celles-là ne partent que dans un lien « Mon résumé » envoyé soi-même.
     Le serveur n'accepte de toute façon que les clés de put_summary (supabase/schema.sql). */
 export const SUMMARY_KEYS = ['lv', 'total', 'm28', 'ws', 'rec', 'bd', 'last', 'pw', 'wk', 'w0', 'bl', 'md'];
+// v0.10.263 · w0 part en nombre (20261221) : depuis la v0.9.69, safe_json refuse un texte à cet endroit, et TOUT le résumé était rejeté sans bruit (classement et séries à deux figés). weeksOf lit les deux formes.
 // pw : séances prévues par semaine ; wk : séances faites, semaine en cours puis les 9 d'avant ; w0 : lundi de la semaine en cours
 // (séries à deux et classement de la semaine, js/amis.ts) ; bl : badges gagnés, pour la fiche ami (v0.9.16)
 export function cloudSummary(p: any = profileSummary()) {
   const o = {};
-  p = { ...p, pw: S.settings.perWeek || 3, wk: weekCounts(), w0: weekStart(dk()), bl: earnedBadges().filter((b) => !SHOWCASE_NO.has(b)).slice(0, 40),   /* v0.10.112 : pas les badges de tonnage (des charges) */ md: medalsSummary() };   // v0.9.87 · md : médailles des défis
+  p = { ...p, pw: S.settings.perWeek || 3, wk: fairWeeks(), w0: +weekStart(dk()).replace(/-/g, ''), bl: earnedBadges().filter((b) => !SHOWCASE_NO.has(b)).slice(0, 40),   /* v0.10.112 : pas les badges de tonnage (des charges) */ md: medalsSummary() };   // v0.9.87 · md : médailles des défis
   for (const k of SUMMARY_KEYS) if (p[k] !== undefined) o[k] = p[k];
   return o;
 }
@@ -59,7 +61,8 @@ export function cloudState() {
 }
 export function cloudPut(o) { try { localStorage.setItem(CLOUD_STORE, JSON.stringify(o)); } catch (e) { /* stockage plein */ } }
 /** Compte connecté sur ce téléphone : { id, email } ou null. */
-export const cloudUser = () => (cloudOn() && cloudState().session?.user?.id ? cloudState().session.user : null);
+let uRaw: string | null = null, uVal: any = null;
+export const cloudUser = () => { if (!cloudOn()) return null; let raw = null; try { raw = localStorage.getItem(CLOUD_STORE); } catch (e) { return null; } if (raw !== uRaw) { uRaw = raw; const u = cloudState().session?.user; uVal = u?.id ? u : null; } return uVal; };
 
 /* ---------- Erreurs : un code court, traduit pour l'écran ---------- */
 export class CloudError extends Error {
@@ -222,7 +225,7 @@ export async function cloudToken() {
 export function cloudForget() {
   const o = cloudState();
   for (const k of ['session', 'profile', 'cache', 'rc', 'rcAck', 'vaultLocked', 'backupAt', 'backupErr', 'backupSize', 'seenAt', 'sharedOnce', 'restoring', 'photoDel',
-    'notifSeen', 'syncAt', 'cmHidden', 'photoTidyAt']) delete o[k];   // v0.9.89 : rien de l'ancien compte ne reste pour le suivant
+    'notifSeen', 'syncAt', 'cmHidden', 'photoTidyAt', 'play', 'loc', 'inv', 'invAsk', 'meetOk']) delete o[k];   // v0.9.89 : rien de l'ancien compte ne reste pour le suivant
   o.queue = [];
   cloudPut(o);
 }
@@ -268,6 +271,7 @@ export function cloudFlush() {
         cloudSendingId = null;
         const retry = !e.status || e.status === 401 || e.status === 408 || e.status === 429 || e.status >= 500;
         if (retry) break;
+        if (q.fn === 'put_summary') reportError(new Error(`put_summary refusé : ${e.code || e.status}`));   // v0.10.263 : un refus définitif du résumé se voit au journal (il est resté invisible des semaines)
         // v0.9.90 : un défi refusé par le serveur ne reste pas marqué « en ligne » sans rien dire
         if (q.fn === 'put_challenge' || q.fn === 'join_challenge') {
           const c = social().challenges.find((x) => x.id === q.args?.p_id);
@@ -398,11 +402,25 @@ export async function cloudRefresh() {
   if (unknown.length) { const r = await cloudRpc('public_names', { p_ids: unknown }).catch(() => null); for (const x of Array.isArray(r) ? r : []) if (x?.id && x.name) cache.names[x.id] = x.name; }
   // v0.10.186 : compte changé pendant le rafraîchissement : les amis, le fil et le profil de l'ancien compte ne sont pas rangés chez le nouveau
   if (cloudUser()?.id !== me) throw new CloudError(401, 'not_signed_in');
-  const o = cloudState(); o.cache = cache; if (cache.me) o.profile = cache.me; cloudPut(o);
+  const o = cloudState(); o.loc = cloudLoc(o.cache, cache, me, o.loc); o.cache = cache; if (cache.me) o.profile = cache.me; cloudPut(o);
   feedPhotoTidy().catch(() => {});   // v0.9.76 : photos de séances qui ne sont plus dans le fil (une fois par jour)
   return cache;
 }
 export const cloudCache = () => cloudState().cache || null;
+/** v0.10.264 · ce que le serveur ne date pas : une invitation acceptée, un duel accepté, un défi rejoint. On compare ce qu'on savait à ce
+    qu'on vient de lire ; sans lecture d'avant (premier démarrage, autre compte), on n'en déduit rien. 30 lignes au plus, 14 jours. */
+export function cloudLoc(old, now, me, log = [], at = Date.now()) {
+  const L = (Array.isArray(log) ? log : []).filter((x) => x && at - Date.parse(x.at) < 14 * 864e5), iso = new Date(at).toISOString();
+  if (!old || !Array.isArray(old.friends)) return L;
+  const add = (k, id, u) => { if (!L.some((x) => x.k === k && x.id === id && x.u === u)) L.unshift({ k, id, u, at: iso }); };
+  for (const f of now.friends || []) if (f.status === 'friend') { const p = old.friends.find((x) => x.id === f.id); if (p && p.status !== 'friend') add('friend', p.status, f.id); }
+  const had = new Set((old.members || []).map((m) => `${m.challenge_id}|${m.user_id}`)), known = new Set((old.challenges || []).map((x) => x.id));
+  for (const m of now.members || []) {
+    if (m.user_id === me || had.has(`${m.challenge_id}|${m.user_id}`)) continue;
+    const c = (now.challenges || []).find((x) => x.id === m.challenge_id); if (c && c.owner === me && !c.guild && (known.has(c.id) || Date.parse(c.created_at) > (+old.at || 0) - 3e5)) add(c.t === 'p' ? 'duel' : 'join', c.id, m.user_id);
+  }
+  return L.slice(0, 30);
+}
 
 /* Clubs (« guilds » côté serveur) : seulement ceux dont je suis membre, et leurs membres */
 export const cloudGuilds = () => cloudGet('guilds', 'select=id,name,code,owner,color,created_at&order=created_at');
@@ -416,11 +434,14 @@ export const cloudJoinGuild = (code) => cloudRpc('join_guild', { p_code: String(
 export const cloudLeaveGuild = (id) => cloudRpc('leave_guild', { p_id: id });
 export const cloudReport = (target, guild = null, reason = '') => cloudRpc('report', { p_target: target, p_guild: guild, p_reason: String(reason).slice(0, 200) });
 
+let lateSummary = false;
+export function pushLateSummary() { if (lateSummary) { lateSummary = false; cloudPushSummary(); } }
 /* ---------- Démarrage : envoie ce qui attendait, et de nouveau quand le réseau revient ---------- */
 export function cloudBoot() {
   if (!cloudOn()) return false;
   try { addEventListener('online', () => cloudFlush()); } catch (e) { /* hors navigateur */ }
-  if (cloudUser()) cloudPushSummary();
+  // v0.10.263 : appareil resté fermé plus d'un jour : son résumé attend la synchro (sinon les amis voyaient un instant de vieilles semaines)
+  if (cloudUser()) { if (Date.now() - Date.parse(cloudState().syncAt || '') < 864e5) cloudPushSummary(); else lateSummary = true; }
   return true;
 }
 

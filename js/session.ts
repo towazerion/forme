@@ -1,3 +1,4 @@
+import { sumSocial } from './after.ts';
 import { awayAdjust, awayNote, gearNow } from './away.ts';
 import { busySess, fastNote, headSub } from './pace.ts';
 import { isStack, stepsTxt } from './steps.ts';
@@ -10,7 +11,7 @@ import { timed, $, MUSCLES, S, U, UI, addDays, barOf, barW, bodySvg, capacityOf,
 import { cycleGentle } from './cycle.ts';
 import { postMoment } from './feedlife.ts';
 import { SHORT_N } from './feel.ts';
-import { onlineAfterSession, onlineSumLine } from './friends.ts';
+import { onlineAfterSession } from './friends.ts';
 import { backupCard, backupDue, glassSlot, lumi } from './home.ts';
 import { LV_NAMES, levelBest, levelForFriends, levelGainHTML, levelKeep, levelState, onlineLevel, levelEarly } from './level.ts';
 import { mamaAdjust, mamaHold, mamaNote, mamaReset, mamaSoft, mamaSwapNote, postOf, pregInfo, mamaOn, mamaStop, mamaAlertBar, postInfo } from './mama.ts';
@@ -67,8 +68,8 @@ export function sessionView() {
       ? `${/\(secondes/.test(it.name) ? `<button class="tinted block big with-ic hold-go" data-action="hold-go" data-i="${i}" ${needW ? 'disabled' : ''}>${ic('clock')}${tr('Lancer le chrono ({n} s)', { n: it.reps })}</button>` : ''}<button class="primary block big" data-action="set-done" data-i="${i}" ${repsNow(it, i) === it.reps ? '' : `data-reps="${repsNow(it, i)}"`} ${needW ? 'disabled' : ''}>${repsNow(it, i) === it.reps ? tr('Série {n} terminée', { n: it.setsDone + 1 }) : tr('Série {n} · {r} reps', { n: it.setsDone + 1, r: repsNow(it, i) })}</button>`
       : `<button class="primary block big" data-action="outcome" data-o="done" data-i="${i}">${ic('check')}${tr('Exercice réussi')}</button>`;
     // en haut, ce qui sert à chaque série ; le reste (échauffement, disques, dernière fois, remplacer) dans « Détails »
-    const warmLeft = warm && wd < warm.length, adv0 = !!S.settings.advanced;
-    const peek = [!warm && !it.outcome && !it.setsDone && !adv0 ? tr('remplacer') : '', warm ? `${tr('échauffement')} ${Math.min(wd, warm.length)}/${warm.length}` : '', !needW && bt !== 'none' ? tr('disques') : ''].filter(Boolean);
+    const warmLeft = warm && wd < warm.length;
+    const peek = [warm ? `${tr('échauffement')} ${Math.min(wd, warm.length)}/${warm.length}` : '', !needW && bt !== 'none' ? tr('disques') : ''].filter(Boolean);
     const canSwap = !it.outcome && !it.setsDone;
     // variantes voisines : plus facile ou plus dure, selon le ressenti (et conseillées après un échec ou en haut de fourchette)
     const easier = canSwap ? freeVariant(it, -1) : null, harder = canSwap ? freeVariant(it, 1) : null;
@@ -76,6 +77,8 @@ export function sessionView() {
     const vHint = canSwap && harder && it.w === 0 && /tractions assist/i.test(it.name) ? `<div class="hint var-hint">${ic('up')}<span class="grow">${tr('Tu n\'as plus besoin d\'assistance : passe aux vraies tractions.')}</span><button class="tinted" data-action="variant" data-i="${i}" data-d="1">${esc(harder)}</button></div>`
       : canSwap && it.fails && easier ? `<div class="hint var-hint">${ic('info')}<span class="grow">${tr('Raté la dernière fois : la variante plus facile peut t\'aider à progresser.')}</span><button class="tinted" data-action="variant" data-i="${i}" data-d="-1">${esc(tr(easier))}</button></div>`
       : canSwap && lastTop && harder ? `<div class="hint var-hint">${ic('up')}<span class="grow">${tr('Tu es en haut de ta fourchette : prêt pour plus dur ?')}</span><button class="tinted" data-action="variant" data-i="${i}" data-d="1">${esc(harder)}</button></div>` : '';
+    // v0.10.264 : devant, ce qu'on cherche dans l'urgence (machine prise, douleur) ; les variantes sont dans Détails
+    const rescue = it.outcome ? '' : `<div class="variants rescue">${canSwap ? `<button class="plain with-ic" data-action="swap" data-i="${i}">${ic('swap')}${tr(catalogOf(it.name)?.equip === 'm' ? 'Machine prise ?' : 'Remplacer')}</button>` : ''}<button class="plain with-ic" data-action="care-open">${ic('shield')}${tr('Ça fait mal ?')}</button></div>`;
     const variants = easier || harder ? `<div class="variants">${easier ? `<button class="plain with-ic" data-action="variant" data-i="${i}" data-d="-1">${ic('up', 'flip')}${tr('Exercice plus facile')}</button>` : '<span></span>'}
       ${harder ? `<button class="plain with-ic" data-action="variant" data-i="${i}" data-d="1">${ic('up')}${tr('Exercice plus dur')}</button>` : ''}</div>` : '';
     const det = UI.exDetails, adv = !!S.settings.advanced;
@@ -86,12 +89,11 @@ export function sessionView() {
         <button class="plain" data-action="sx-move" data-i="${i}" data-d="1" ${i < a.items.length - 1 ? '' : 'disabled'} aria-label="${tr('Descendre l\'exercice')}">${ic('up', 'flip')}</button>
         ${!it.setsDone && !it.outcome ? `<button class="plain danger-text" data-action="sx-del" data-i="${i}" aria-label="${tr('Retirer de la séance')}">${ic('x')}</button>` : ''}</div>` : '';
     const details = `<div class="ex-det ${det ? 'open' : ''}">
-      <button class="ex-det-h" data-action="ex-details" aria-expanded="${!!det}"><span class="grow"><b>${tr('Détails')}</b><small class="${warmLeft ? 'warm-left' : ''}">${peek.join(' · ') || tr(adv ? 'séries, ordre, remplacer' : canSwap ? 'remplacer, mes réglages' : 'mes réglages')}</small></span>${ic('chevR', 'chev')}</button>
+      <button class="ex-det-h" data-action="ex-details" aria-expanded="${!!det}"><span class="grow"><b>${tr('Détails')}</b><small class="${warmLeft ? 'warm-left' : ''}">${peek.join(' · ') || tr(adv ? 'séries, ordre, variantes' : variants ? 'variantes, mes réglages' : 'mes réglages')}</small></span>${ic('chevR', 'chev')}</button>
       ${det ? `<div class="ex-det-b">
         ${tweak}
         ${memoOf(it.name) ? '' : `<button class="plain swap" data-action="memo-edit" data-name="${esc(it.name)}">${ic('sliders')}${tr('Noter mes réglages (siège, prise…)')}</button>`}
-        ${canSwap ? `<button class="plain swap" data-action="swap" data-i="${i}">${ic('swap')}${tr(catalogOf(it.name)?.equip === 'm' ? 'Machine prise ? Remplacer' : 'Remplacer cet exercice')}</button>` : ''}
-        ${it.outcome ? '' : `<button class="plain swap" data-action="care-open">${ic('shield')}${tr('Ça fait mal ? Ménager une zone')}</button>`}
+        ${variants}
         ${isStack(it.name) ? `<button class="plain swap" data-action="steps-open" data-name="${esc(it.name)}">${ic('sliders')}${stepsTxt(it.name) || tr('Crans de cette machine')}</button>` : ''}
         ${!needW && bt !== 'none' ? platesHTML(liveW(it) ?? sug, bt) : ''}
         ${it.fails && !it.outcome ? `<div class="hint">${tr(it.w ? 'Raté la dernière fois : si tu rates encore, l\'app allégera la charge.' : 'Raté la dernière fois : si tu rates encore, l\'app baissera les reps et te proposera une variante plus facile.')}</div>` : ''}
@@ -146,7 +148,7 @@ export function sessionView() {
         <button data-action="outcome" data-o="skip" data-i="${i}">${ic('skip')}<span>${tr('Passer')}</span></button>
       </div>
       ${it.setsDone && !it.outcome ? `<button class="plain undo-set" data-action="set-undo" data-i="${i}">${ic('history')}${tr('Annuler la dernière série')}</button>` : ''}
-      ${variants}
+      ${rescue}
       ${details}
     </div>`;
   }).join('');
@@ -165,7 +167,7 @@ export function sessionView() {
     ${awayNote(a)}${mamaSwapNote(a)}${careNote(a)}
     ${periodNote(a)}
     ${a.recov ? `<p class="soft-note">${ic('heart')}<span>${tr('Retour après la maladie : une série de moins, charges à 90 % (ou 2 reps de moins). La progression reprend quand tu es d\'attaque.')}</span></p>` : ''}
-    ${a.deload ? `<p class="soft-note">${ic('history')}<span>${tr('Semaine de décharge : une série de moins, charges à 90 % (ou 2 reps de moins). Tes charges habituelles reviennent la semaine prochaine.')}</span></p>` : ''}
+    ${a.deload ? `<p class="soft-note">${ic('history')}<span>${tr('Semaine légère : une série de moins, charges à 90 % (ou 2 reps de moins). Tes charges habituelles reviennent la semaine prochaine.')}</span></p>` : ''}
     ${a.back ? `<p class="soft-note">${ic('history')}<span>${comebackTxt(a.back, !!a.items?.length && !a.items.some((x) => x.back > x.w))}</span></p>` : ''}
     ${(() => { const n = !doneN ? lastNote(a) : null; return n ? `<p class="soft-note">${ic('chat')}<span><b>${tr('Ta note du {d}', { d: fmtDate(n.date, { day: 'numeric', month: 'long' }) })}</b><br>${esc(n.note)}</span></p>` : ''; })()}
     ${warmRow(a)}
@@ -826,7 +828,7 @@ export function finishSession(light = false) {
         deload: !it.w || p.w === it.w ? tr('moins de reps : {a} → {b}', { a: it.reps, b: p.reps }) + (p.easier ? ` · ${tr('essaie {x}', { x: tr(p.easier) })}` : '') : it.w < 0 ? tr('plus d\'assistance : {a} → {b}', { a: loadTxt(it.w, true), b: loadTxt(p.w, true) }) : tr('on allège : {a} → {b}', { a: kg(it.w), b: `${kg(p.w)} ${U()}` }),
         retry: tr('on retente {x}', { x: it.w ? `${kg(it.w)} ${U()}`  : `${it.reps} ${timed(it.name) ? 's' : 'reps'}` }),
         soft: tr('séance douce : inchangé'),
-        rest: tr(a.recov ? 'séance allégée : ton programme ne change pas' : it.w > 0 ? 'semaine de décharge : charge d\'avant gardée' : 'semaine de décharge : ton programme ne change pas'),
+        rest: tr(a.recov ? 'séance allégée : ton programme ne change pas' : it.w > 0 ? 'semaine légère : charge d\'avant gardée' : 'semaine légère : ton programme ne change pas'),
         back: tr('reprise réussie : {n} {u} la prochaine fois', { n: p.reps, u: timed(it.name) ? 's' : 'reps' }),
         manual: tr('progression manuelle : à toi de régler'),
         limit: tr('à la limite : on consolide avant de monter'),
@@ -863,6 +865,7 @@ export function finishSession(light = false) {
   // v0.10.199 : pas de passage de niveau automatique (charges et reps recalculées plus lourd) pendant la grossesse ou le repos post-partum
   const stage = mamaHold() ? null : levelUpApply(); if (stage) save();   // v0.9.58 : débutant → intermédiaire → confirmé (js/plan.ts)
   const badges = earnedBadges().filter((id) => !badgesBefore.includes(id));
+  UI.sumAll = false;
   UI.summary = { id: a.id, free: !!a.free, name: a.name, date: a.date, changes, records, strength, badges, results, rests: restChanges(a), duration: sessionDuration(a), next: nextTemplate()?.name, lvBefore, lvAfter, lvAgain };
   onlineAfterSession(S.sessions[S.sessions.length - 1]);   // amis, défis en ligne (js/friends.ts)
   if (promo) onlineLevel();
@@ -918,9 +921,8 @@ export function summaryView() {
       </div>
       ${vol ? `<p class="small muted center sum-fun">${liftFun(vol)}</p>` : ''}
     </div>
-    ${mama ? '' : levelGainHTML(s)}
+    ${mama || !(s.lvAfter > s.lvBefore || levelEarly()) ? '' : levelGainHTML(s)}
     ${badgesWonHTML(s)}
-    ${summarySession()?.id === s.id ? versusHTML(summarySession()) : ''}
     ${s.records?.length && !mama ? `<div class="card record-card shine"><h2 class="with-ic" style="margin-bottom:6px">${ic('trophy', 'gold')}${tr(s.records.length > 1 ? 'Nouveaux records' : 'Nouveau record')}</h2>
       ${s.records.map((r, i) => `<div class="list-item stagger" style="--d:${300 + i * 120}ms"><span class="grow">${esc(tr(r.name))}</span><span class="small muted">${kg(r.prev)} → <b style="color:var(--text)">${kg(r.w)} ${U()}</b></span></div>`).join('')}
     </div>` : ''}
@@ -929,16 +931,18 @@ export function summaryView() {
       ${strong.map((x, i) => `<div class="list-item stagger" style="--d:${400 + i * 120}ms"><span class="grow">${esc(tr(x.name))}</span><span class="small"><span class="muted">${kg(x.from)} →</span> <b class="up">${kg(x.to)} ${U()}</b> <span class="pill green">+${kg(round1(x.to - x.from))}</span></span></div>`).join('')}
     </div>` : ''}
     ${S.sessions.length === 1 && res.length ? `<p class="soft-note">${ic('heart')}<span>${tr('Demain ou après-demain, tes muscles peuvent être raides. C\'est normal, et ça passe en quelques jours.')}</span></p>` : ''}
+    ${sumSocial()}
+    ${sumPhotoHTML()}
+    ${(() => { const r = !s.cardio && res.length ? routineFor(res.map((x) => x.name), 'after') : null; return r ? `<button class="warm-row sum-stretch" data-action="mob-open" data-id="${r.id}">${ic('waves')}<span class="grow">${tr('S\'étirer maintenant')}</span><span class="small muted">${routineMin(r)} min</span>${ic('chevR', 'chev')}</button>` : ''; })()}
+    ${summarySession()?.id === s.id ? versusHTML(summarySession()) : ''}
     <div class="card"><h2 style="margin-bottom:6px">${tr('La prochaine fois')}</h2>
-      ${s.changes.map((c, i) => `<div class="vs-row nx-row stagger ${c.up ? 'is-up' : ''}" style="--d:${500 + i * 90}ms"><b>${esc(tr(c.name))}</b><span>${esc(c.txt)}${c.up ? ic('up') : ''}</span></div>`).join('') || `<p class="empty">${tr('Aucun changement.')}</p>`}
+      ${(UI.sumAll ? s.changes : s.changes.slice(0, 3)).map((c, i) => `<div class="vs-row nx-row stagger ${c.up ? 'is-up' : ''}" style="--d:${500 + i * 90}ms"><b>${esc(tr(c.name))}</b><span>${esc(c.txt)}${c.up ? ic('up') : ''}</span></div>`).join('') || `<p class="empty">${tr('Aucun changement.')}</p>`}
+      ${s.changes.length > 3 ? `<button class="plain block mini" data-action="more" data-k="sumAll" aria-expanded="${!!UI.sumAll}">${UI.sumAll ? tr('Voir moins') : tr('Voir les {n} exercices', { n: s.changes.length })}</button>` : ''}
     </div>
     ${restsHTML(s)}
     ${s.free && !s.kept && res.length ? `<div class="card soft row nowrap sx-keep">${ic('plus')}<span class="grow"><b>${tr('Garder cette séance ?')}</b><br><span class="small muted">${tr('Elle rejoint ton programme, avec ces exercices et ces séries.')}</span></span><button class="tinted" data-action="free-keep">${tr('Garder')}</button></div>` : ''}
     ${summarySession()?.id === s.id ? noteRow(summarySession()) : ''}
-    ${onlineSumLine()}
-    ${sumPhotoHTML()}
     ${backupDue() ? backupCard() : ''}
-    ${(() => { const r = !s.cardio && res.length ? routineFor(res.map((x) => x.name), 'after') : null; return r ? `<button class="warm-row sum-stretch" data-action="mob-open" data-id="${r.id}">${ic('waves')}<span class="grow">${tr('S\'étirer maintenant')}</span><span class="small muted">${routineMin(r)} min</span>${ic('chevR', 'chev')}</button>` : ''; })()}
     <div class="sum-actions"><button class="tinted with-ic" data-action="session-share" data-id="${summarySession()?.id || ''}">${ic('share')}${tr('Partager')}</button>
       <button class="primary big grow" data-action="summary-close">${tr('Terminer')}</button></div>`;
 }
