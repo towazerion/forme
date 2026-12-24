@@ -4,7 +4,7 @@ import { demoSlot, fillDemos } from './demo.ts';
 import { gearNow } from './away.ts';
 import { tplReady } from './cardio.ts';
 import { cycleRedFlag, cycleWater, cycleLate } from './cycle.ts';
-import { mamaKcal, postInfo, pregGain, mamaNoGoal } from './mama.ts';
+import { mamaKcal, postInfo, pregGain, mamaNoGoal, mamaQuiet } from './mama.ts';
 import { advisedNutrition, cueOf, kcalBounds, profileOf } from './plan.ts';
 import { LOC, getLang, nf, own, pl, tr } from './i18n.ts';
 import { roundTo, liveW } from './session.ts';
@@ -25,7 +25,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.274';
+export const APP_VERSION = '0.10.275';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -655,8 +655,8 @@ export function exerciseSetup(name) {
  */
 export function stagnation(name) {
   // v0.10.246 : enceinte ou après une naissance, c'est l'app qui garde les charges : ce n'est pas stagner, et ces séances ne comptent pas ensuite
-  const cy: any = S.cycle || {}, mam = cy.on && (cy.mode === 'preg' || cy.mode === 'post'); if (mam) return null;
-  const held = (d) => ['preg', 'post'].some((m) => cy[m]?.since && d >= cy[m].since && (!cy[m].until || d <= cy[m].until));
+  const cy: any = S.cycle || {}, mam = typeof mamaQuiet === 'function' && mamaQuiet(); if (mam) return null;
+  const held = (d) => ['preg', 'post'].some((m) => cy[m]?.since && d >= cy[m].since && (!cy[m].until || d <= cy[m].until)) || (cy.post?.birth && d >= cy.post.birth && d < addDays(cy.post.birth, 84));
   // v0.9.70 : par date ; une baisse voulue (reprise, décharge, retour de maladie) remet le compteur à zéro,
   // et les séances douces ou courtes ne comptent pas ; les séries notées font foi quand elles existent
   const ss = [...S.sessions].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
@@ -1361,7 +1361,7 @@ export function weightStatus() {
 }
 /** Lecture du poids par rapport au plan : « dans les temps », « 0,8 kg de retard », « stable »… et sa couleur. */
 export function weightTxt(W) {
-  if (W.gap == null) return { text: '', tone: '' };
+  if (W.gap == null || (W.dir < 0 && typeof cycleRedFlag === 'function' && cycleRedFlag())) return { text: '', tone: '' };   // v0.10.275 : règles absentes : pas de « au-dessus du plan »
   if (W.stale) return { text: tr('dernière pesée il y a {n} jours', { n: W.stale }), tone: '' };   // v0.10.126
   const g = round1(W.gap);
   if (W.dir === 0) return Math.abs(g) <= 1 ? { text: tr('stable'), tone: 'good' } : { text: tr('{w} par rapport au plan', { w: `${g > 0 ? '+' : ''}${bwN(g)} ${BU()}` }), tone: 'warn' };
@@ -1443,14 +1443,18 @@ export function foodWeek(k = dk()) {
  */
 export function nutritionAdvice(base = nutritionAdviceBase) {
   // cycle (js/cycle.ts) : plus de règles depuis 3 mois = jamais de déficit proposé ; rétention d'eau = on ne juge pas la balance
-  if (typeof cycleRedFlag === 'function' && cycleRedFlag()) return { tone: 'warn', text: tr('Pas de règles depuis plus de 3 mois : parles-en à un médecin. Manger trop peu pour ce que l\'on dépense est une cause fréquente chez les sportives. Forme ne te proposera pas de baisser tes calories.'), action: 'cycle-open', label: tr('Voir mon cycle') };
+  if (typeof cycleRedFlag === 'function' && cycleRedFlag()) {
+    const A: any = advisedNutrition(), k = A?.red ? A.kcal : 0, up = k > S.settings.kcal + 25;   // v0.10.275 : le déficit en cours est remis en question, pas seulement le suivant
+    return { tone: 'warn', text: tr('Pas de règles depuis plus de 3 mois : parles-en à un médecin. Manger trop peu pour ce que l\'on dépense est une cause fréquente chez les sportives. Forme ne te proposera pas de baisser tes calories.') + (up ? ` ${tr('En attendant, manger à hauteur de ce que tu dépenses est le plus sûr.')}` : ''),
+      ...(up ? { action: 'kcal-up', kcal: k, label: tr('Revenir à {k} kcal (entretien)', { k: nf(k) }) } : { action: 'cycle-open', label: tr('Voir mon cycle') }) };
+  }
   // grossesse, début du post-partum, allaitement : calories fixées par js/mama.ts, pas de conseil fondé sur la balance
   if (typeof mamaKcal === 'function' && mamaKcal(dk()) != null) {
     const g = pregGain();
     if (g && g.gained > g.hi + 1) return { tone: 'info', text: tr('Ta prise de poids ({g}) est au-dessus du repère à ce terme ({lo} à {hi}). Parles-en à ta sage-femme : pas de régime pendant la grossesse.', { g: `${bwN(g.gained)} ${BU()}`, lo: bwN(g.lo), hi: `${bwN(g.hi)} ${BU()}` }) };
     if (g && g.gained < g.lo - 1) return { tone: 'info', text: tr('Ta prise de poids ({g}) est sous le repère à ce terme ({lo} à {hi}). Parles-en à ta sage-femme, et vérifie que tu manges assez pour ton activité.', { g: `${bwN(g.gained)} ${BU()}`, lo: bwN(g.lo), hi: `${bwN(g.hi)} ${BU()}` }) };
     const I: any = postInfo(), ask = S.cycle?.post?.bfAsk;
-    if (I?.breast && I.days >= 365 && !(ask && daysBetween(ask, dk()) < 90)) return { tone: 'info', text: tr('Tu allaites toujours ? Ton objectif compte encore environ 400 kcal par jour pour le lait.'), action: 'mama-bf', label: tr('Répondre') };
+    if (I?.breast && (I.days >= 365 || (S.cycle.mode !== 'post' && I.days >= 90)) && !(ask && daysBetween(ask, dk()) < 90)) return { tone: 'info', text: tr('Tu allaites toujours ? Ton objectif compte encore environ 400 kcal par jour pour le lait.'), action: 'mama-bf', label: tr('Répondre') };
     return null;
   }
   const adv: any = base();

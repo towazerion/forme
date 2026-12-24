@@ -231,7 +231,7 @@ export interface Cycle {
   mode?: string;         // 'natural' | 'pill' | … | 'preg' | 'post'
   len?: number;
   askNo?: string;        // v0.9.96 : « Pas encore » répondu à « Tes règles sont-elles venues ? » (AAAA-MM-JJ)
-  advAt?: string;        // v0.10.246 : « J'ai eu un avis médical » : les signes d'alerte notés jusqu'à ce jour sont réglés
+  leakOk?: string; medStop?: string; why?: string; advAt?: string;        // v0.10.246 : « J'ai eu un avis médical » : les signes d'alerte notés jusqu'à ce jour sont réglés
   plen?: number;
   pf?: any;
   periods?: { s: string; e?: string }[];

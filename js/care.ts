@@ -1,5 +1,5 @@
 import { czKeep, sessionItem, settleItems } from './session.ts';
-import { cdPlan } from './cardio.ts';
+import { cdHurts, cdPlan } from './cardio.ts';
 import { gearNow } from './away.ts';
 import { tr } from './i18n.ts';
 import { $, CATALOG, autoPick, JOINT, S, SWAP_RESET, UI, addDays, bodySvg, capacityOf, catalogOf, daysBetween, dk, equipSet, esc, exerciseSetup, fits, fmtDate, fold, groupOf, lvOf, norm, save } from './core.ts';
@@ -150,7 +150,7 @@ export function careLive() {
   if (T.on && !(o >= 0 && out[o].setsDone)) { if (nx) T.label = tr('{x} ensuite', { x: tr(nx.name) }); else stopTimer(); }
   return changes;
 }
-const zonesTxt = (zs) => { const n = [...new Set<any>(zs.map((z) => tr(ZONES[z.z || z].de)))]; return n.length > 1 ? tr('{a} et {b}', { a: n.slice(0, -1).join(', '), b: n.at(-1) }) : n[0]; };
+export const zonesTxt = (zs) => { const n = [...new Set<any>(zs.map((z) => tr(ZONES[z.z || z].de)))]; return n.length > 1 ? tr('{a} et {b}', { a: n.slice(0, -1).join(', '), b: n.at(-1) }) : n[0]; };
 /** Note en tête de séance : ce qui a été remplacé ou retiré, sans jugement. */
 export function careNote(a) {
   if (!a.care?.length) return '';
@@ -191,7 +191,7 @@ export function careHeroNote(tpl, today = dk()) {
   if (zs.length) {
     const p = tpl && !tpl.cardio ? carePreview(tpl, zs) : null, n = p ? p.sw.length + p.rm.length : 0;
     const end = zs.every((z) => z.e) ? zs.map((z) => z.e).sort().at(-1) : null;
-    h += `<button class="rec-note care-note" data-action="care-open">${ic('shield')}<span class="grow">${tr('On ménage {z}', { z: zonesTxt(zs) })}${end ? ' ' + tr('jusqu\'au {d}', { d: fmtDate(end, { day: 'numeric', month: 'short' }) }) : ''}${n ? ' · ' + tr(n > 1 ? '{n} exercices adaptés aujourd\'hui' : '{n} exercice adapté aujourd\'hui', { n }) : ''}</span>${ic('chevR', 'go-ic')}</button>`;
+    h += `<button class="rec-note care-note" data-action="care-open">${ic('shield')}<span class="grow">${tr('On ménage {z}', { z: zonesTxt(zs) })}${end ? ' ' + tr('jusqu\'au {d}', { d: fmtDate(end, { day: 'numeric', month: 'short' }) }) : ''}${cd?.why === 'care' ? ' · ' + tr('une marche à la place, ton palier t\'attend') : n ? ' · ' + tr(n > 1 ? '{n} exercices adaptés aujourd\'hui' : '{n} exercice adapté aujourd\'hui', { n }) : ''}</span>${ic('chevR', 'go-ic')}</button>`;
   }
   // v0.10.251 · la date de fin est passée : on demande une fois, avant de reprendre comme si de rien n'était
   const q = zs.length || s ? null : careAsk(today);
@@ -221,6 +221,7 @@ export function careHTML() {
   const prev = sel ? tpls.map((t) => ({ t, ...carePreview(t, zs) })) : [];
   const sw = prev.flatMap((p) => p.sw), rm = prev.flatMap((p) => p.rm), watch = prev.flatMap((p) => p.watch);
   const uniq = (xs, f) => [...new Map<any, any>(xs.map((x) => [norm(f(x)), x])).values()];
+  const cds = sel ? uniq(S.templates.filter((t) => t.rotation !== false && t.cardio && cdHurts(t.cardio, sel)), (t) => t.name) : [];   // v0.10.275 : la course aussi est remplacée
   const cur = on.get(sel);
   return `<div class="care">
     <p class="small muted center" style="margin:0 0 6px">${tr('Touche l\'endroit qui fait mal : Forme adapte tes séances autour, le temps qu\'il faut.')}</p>
@@ -230,7 +231,8 @@ export function careHTML() {
       <div class="section-label">${tr('Pendant')}</div>
       <div class="seg care-len">${CARE_LEN.map(([d, l]) => `<button class="${UI.care.len === d ? 'on' : ''}" data-action="care-len" data-d="${d}">${tr(String(l))}</button>`).join('')}</div>`}
       <div class="section-label">${tr('Dans ton programme')}</div>
-      <div class="care-prev">${sw.length + rm.length + watch.length ? `
+      <div class="care-prev">${sw.length + rm.length + watch.length + cds.length ? `
+        ${cds.map((t) => `<div class="cp-row">${ic('swap')}<span>${esc(tr(t.name))} → <b>${tr('Marche')}</b></span></div>`).join('')}
         ${uniq(sw, (c) => c.from).map((c) => `<div class="cp-row">${ic('swap')}<span>${esc(tr(c.from))} → <b>${esc(tr(c.to))}</b></span></div>`).join('')}
         ${uniq(rm, (c) => c.from).map((c) => `<div class="cp-row rm">${ic('x')}<span>${esc(tr(c.from))} <small>${tr('retiré pour l\'instant, rien d\'équivalent sans {z}', { z: tr(ZONES[sel].de) })}</small></span></div>`).join('')}
         ${uniq(watch, (x) => x.name).map((x) => `<div class="cp-row watch">${ic('info')}<span>${esc(tr(x.name))} <small>${tr('gardé : gêne jusqu\'à 3 sur 10, sinon on remplace')}</small></span></div>`).join('')}`

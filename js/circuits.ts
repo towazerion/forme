@@ -6,7 +6,7 @@ import { $, JOINT, S, UI, actsOf, capacityOf, catalogOf, dk, equipSet, esc, lvOf
 import { demoSvg } from './demo.ts';
 import { openFlow } from './flow.ts';
 import type { FlowBlock } from './flow.ts';
-import { mamaFlag, mamaNote, pregInfo, postRest, postEarly, mamaStop } from './mama.ts';
+import { mamaFlag, mamaNote, pregInfo, postRest, postEarly, mamaStop, lost } from './mama.ts';
 import { fmtSec } from './cardio.ts';
 import { cueOf, profileOf } from './plan.ts';
 import { weekLog, ACT_MIN } from './rank.ts';
@@ -104,7 +104,7 @@ export function openCircuit(id: string) {
   $('#sheet-title').textContent = tr(C.name);
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 10px">${tr('{n} tours', { n: C.n })} · ${fmtSec(C.w)} / ${fmtSec(C.r)} · ${Math.round(circuitSec(C, M.x) / 60)} min</p>
     ${hasSoft ? `<div class="seg mini portion-mode pl-seg" role="radiogroup" aria-label="${tr('Version')}">${[[0, 'Normale'], [1, 'Douce']].map(([v, l]) => `<button class="${soft === !!v ? 'on' : ''}" role="radio" aria-checked="${soft === !!v}" data-action="ci-soft" data-v="${v}">${tr(l as string)}</button>`).join('')}</div>` : ''}
-    ${M.off ? `<div class="hint with-ic">${ic('heart')}<span>${tr(pl(M.off) ? '{n} mouvements retirés pour s\'adapter à toi (grossesse, reprise ou zone ménagée).' : '{n} mouvement retiré pour s\'adapter à toi (grossesse, reprise ou zone ménagée).', { n: M.off })}</span></div>` : ''}
+    ${M.off ? `<div class="hint with-ic">${ic('heart')}<span>${tr(lost() ? (pl(M.off) ? '{n} mouvements retirés pour s\'adapter à toi.' : '{n} mouvement retiré pour s\'adapter à toi.') : pl(M.off) ? '{n} mouvements retirés pour s\'adapter à toi (grossesse, reprise ou zone ménagée).' : '{n} mouvement retiré pour s\'adapter à toi (grossesse, reprise ou zone ménagée).', { n: M.off })}</span></div>` : ''}
     ${C.hard ? `<div class="hint with-ic">${ic('heart')}<span>${tr('Maladie du cœur, tension élevée ou longue période sans sport : demande d\'abord un avis médical. Douleur dans la poitrine, vertige ou malaise : arrête et appelle le 15 ou le 112.')}</span></div>` : ''}
     ${capacityOf(profileOf()).senior && id !== 'balance' && id !== 'chair' ? `<div class="hint with-ic">${ic('info')}<span>${tr('Garde un appui à portée de main pour les mouvements debout, et relève-toi lentement.')}</span></div>` : ''}
     ${id === 'abs' || id === 'abs2' ? `<div class="hint with-ic">${ic('info')}<span>${tr('Si le bas du dos se décolle du sol ou tire, passe en version douce. Ostéoporose ou fracture d\'une vertèbre : évite les flexions et torsions répétées du buste, et demande un avis médical.')}</span></div>` : ''}

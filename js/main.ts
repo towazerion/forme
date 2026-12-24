@@ -27,7 +27,7 @@ import { ACTIONS_FRIENDS, accountChange, gateNeeded, onlineBoot, renderGate } fr
 import { ambient, mountLumi } from './fx.ts';
 import { SLOTS, lumi, mealListHTML, slotNow } from './home.ts';
 import { keepOldRank, levelKeep, oldRankBadge, onlineLevel } from './level.ts';
-import { ACTIONS_MAMA, mamaChange, mamaFlag, mamaEnter, mamaBoot, mamaFresh, mamaHold, mamaLeave, mamaSetDate, postOf, pregOf, mamaAlertHero, mamaRestHero, mamaNoGoal } from './mama.ts';
+import { ACTIONS_MAMA, mamaChange, mamaFlag, mamaEnter, mamaBoot, mamaFresh, mamaHold, mamaLeave, mamaSetDate, postOf, pregOf, mamaAlertHero, mamaRestHero, mamaNoGoal, mamaSoft } from './mama.ts';
 import { actKcal, addMeal, addMeals, lookupBarcode, openActivity, openCustomMeal, openMealSheet, openPortion, openScanner, openSlot, openSnacks, portionGrams, refreshActivity, refreshPortion, saveActivity, typePortionGrams, portionNums } from './nutrition.ts';
 import { ACTIONS_PERIOD } from './period.ts';
 import { swapRank, DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, applyPlan, cueOf, kcalWhy, nutritionFor, profileOf, recompChoiceHTML, setBands, setEquip, tplMinutes, weightGoalFor, noteOf, minHealthyKg, kcalFloor } from './plan.ts';
@@ -1541,6 +1541,7 @@ export function boot() {
     if (t.dataset.mama) return mamaChange(t);   // grossesse, post-partum (js/mama.ts)
     if (t.dataset.cycle) {   // réglages du cycle (Profil › Réglages › Cycle)
       const c = cyc(), k = t.dataset.cycle;
+      if (k === 'on' && !t.checked && mamaSoft() && !confirm(tr('Moins de 12 semaines : reprendre tout de suite, sans étapes ? Seulement si ta sage-femme ou ton médecin est d\'accord, ou si la date notée est fausse.'))) { t.checked = true; return; }   // v0.10.275 : couper le suivi retire aussi la reprise prudente
       if (k === 'on') { if (c.on && !t.checked) mamaLeave(c.mode); c.on = t.checked; c.asked = true; if (c.on) mamaEnter(c.mode); save(); return render(); }
       const v = parseInt(t.value, 10);
       if (k === 'len' && v >= 15 && v <= 60) c.len = v;

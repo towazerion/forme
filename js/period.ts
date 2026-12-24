@@ -1,6 +1,6 @@
 import { pl, tr } from './i18n.ts';
 import { $, S, U, addDays, catalogOf, daysBetween, dk, esc, fmtDate, kg, norm, round1, save, weekStart } from './core.ts';
-import { mamaSoft, pregInfo } from './mama.ts';
+import { lost, mamaSoft, pregInfo } from './mama.ts';
 import { render } from './render.ts';
 import { e1rm, roundTo, snapLoad, comeback } from './session.ts';
 import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
@@ -148,7 +148,7 @@ export function periodHTML() {
   // v0.10.180 : cycle lancé en fin de semaine (il démarre lundi) ou mis en pause par une grossesse : la feuille le montre et permet de l'arrêter, au lieu de reproposer d'en lancer un (qui écrasait le premier)
   if (periodOk(p)) {
     const paused = pregInfo() || mamaSoft();
-    return `<p class="small muted center" style="margin:2px 0 12px">${paused ? tr('En pause pendant la grossesse et le post-partum') : tr('Démarre le {d}', { d: fmtDate(p.start, { weekday: 'long', day: 'numeric', month: 'long' }) })} · ${tr('{n} semaines', { n: p.len })}</p>
+    return `<p class="small muted center" style="margin:2px 0 12px">${paused ? tr(lost() ? 'En pause pendant la reprise' : 'En pause pendant la grossesse et le post-partum') : tr('Démarre le {d}', { d: fmtDate(p.start, { weekday: 'long', day: 'numeric', month: 'long' }) })} · ${tr('{n} semaines', { n: p.len })}</p>
       ${strip(p.len)}
       ${howHTML()}
       <button class="plain block danger-text" data-action="period-stop" style="margin-top:10px">${tr('Arrêter le cycle')}</button>`;

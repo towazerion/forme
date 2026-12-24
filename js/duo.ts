@@ -6,7 +6,7 @@ import { cloudCache, cloudUser, foreignData, cloudState } from './cloud.ts';
 import { S, addDays, daysBetween, dk, esc, save, weekStart } from './core.ts';
 import { dayPlan } from './day.ts';
 import { friendsOnly, lastDay } from './friends.ts';
-import { mamaAlert, mamaOn } from './mama.ts';
+import { mamaAlert, mamaQuiet } from './mama.ts';
 import { countedActDays, pauseOn } from './rank.ts';
 import { isDay, social } from './social.ts';
 import { ic } from './ui.ts';
@@ -22,7 +22,7 @@ import { ic } from './ui.ts';
 export const DUO_FROM = '2026-12-21';
 /** Jours sans séance avant de parler d'absence, au rythme de la personne : 9 pour une séance par semaine, 6 pour deux, 5 pour trois, 4 au-delà. */
 export const lateAfter = (pw) => Math.max(4, Math.ceil(7 / Math.max(1, +pw || 3)) + 2);
-export const calm = (today = dk()) => mamaOn() || !!mamaAlert() || !!sickOn() || pauseOn(today) || recovLeft() > 0;
+export const calm = (today = dk()) => mamaQuiet(today) || !!mamaAlert() || !!sickOn() || pauseOn(today) || recovLeft() > 0;
 /** Jours restants dans la semaine, aujourd'hui compris. */
 export const weekLeft = (today = dk()) => 7 - daysBetween(weekStart(today), today);
 /** Il manque « need » séances : est-ce encore possible d'ici dimanche, à une par jour ? */

@@ -6510,7 +6510,8 @@ test('grossesse (v0.10.231) : déclarer ou quitter un mode ne rejuge pas les jou
   expect([T.kcalGoalOf(day(3)), T.kcalGoalOf(T.dk()) > 1500], [1500, true]);
   // aller-retour le même jour : rien ne bouge ; puis 60 jours plus tard, le bébé est là : les jours de grossesse gardent leur supplément
   const P = T.pregOf(); P.since = day(60); const old = T.kcalGoalOf(day(10));
-  T.ACTIONS['cycle-mode']({ dataset: { v: 'natural' } }); expect([T.kcalGoalOf(day(10)), T.kcalGoalOf(T.dk())], [old, 1500]);
+  // v0.10.275 : quitter le mode sans dire pourquoi : le corps récupère, pas de déficit tout de suite
+  T.ACTIONS['cycle-mode']({ dataset: { v: 'natural' } }); expect([T.kcalGoalOf(day(10)), T.kcalGoalOf(T.dk()) > 1500, T.S.cycle.post.loss], [old, true, 1]);
   T.ACTIONS['cycle-mode']({ dataset: { v: 'preg' } }); expect([T.pregOf().since, T.pregOf().until, T.kcalGoalOf(day(10))], [day(60), undefined, old]);
   T.mamaSwitch('post', { born: true }); expect([T.kcalGoalOf(day(10)), T.pregOf().until], [old, day(1)]);
   // sauvegarde d'avant (sans date de début) : comme avant
@@ -7215,7 +7216,7 @@ test('relecture (v0.10.246) : planche enceinte, retour à la course, grossesse a
     // drop set et série au max : pas enceinte
     T.S.settings.advanced = true; T.S.templates[0].exercises[1].tech = 'drop'; T.startSession('g'); expect(T.S.active.items[1].tech, undefined); T.S.active = null; delete T.S.templates[0].exercises[1].tech; T.S.settings.advanced = false;
     // signe d'alerte : séance libre et sortie bloquées aussi
-    T.S.cycle.log[today] = { sym: ['bleed'] }; T.startFree(); expect(T.S.active, null); T.startOuting('run'); expect(!!T.S.outing, false); expect(/mama-adv/.test(T.mamaAlertBar()), true); T.S.cycle.log = {};
+    T.S.cycle.log[today] = { sym: ['bleed'] }; T.startFree(); expect(T.S.active, null); T.startOuting('run'); expect(!!T.S.outing, false); expect(/mama-ans/.test(T.mamaAlertBar()), true); T.S.cycle.log = {};
     // après une naissance : chaque parcours de course repart du début, la corde ne le valide pas, une sortie libre oui
     T.S.cycle = { on: true, asked: true, mode: 'post', periods: [], log: {}, post: { birth: day(95), since: day(95), ok: true, okAt: day(40) } };
     const C = { track: 'run-int', stage: 5, ok: 0, bad: 0 };
@@ -8174,6 +8175,196 @@ atest('session perdue (v0.10.274, relecture) : « Ne pas partager » et « Effac
 test('objectifs (v0.10.274, relecture) : un jour plus tôt (vol vers l\'ouest) ou une ligne datée du futur, les jours passés gardent leur objectif', () => {
   const St = T.S.settings, mon = T.weekStart(today); Object.assign(St, { perWeek: 5, kcal: 2500 });
   for (const [kc, pw] of [[today, T.addDays(mon, 6)], [T.addDays(today, 364), T.addDays(mon, 363)], [day(1), T.addDays(mon, -1)]]) { St.kcalLog = [{ until: kc, kcal: 1800 }]; St.perWeekLog = [{ until: pw, n: 3 }]; expect([T.kcalBaseAt(day(5)), T.kcalBaseAt(today), T.kcalBaseAt(day(-3)), T.perWeekAt(T.addDays(mon, -7)), T.perWeekAt(mon), T.perWeekAt(T.addDays(mon, 7))], [1800, 2500, 2500, 3, 5, 5], kc); }
+});
+// v0.10.275 · santé : les protections suivent le corps, pas le réglage
+const femme = (o = {}) => { T.S.sessions = []; T.S.activities = {}; T.S.care = undefined; T.S.active = null; T.S.settings.advanced = false; T.S.settings.goal = o.goal || 'muscle'; T.S.settings.profile = prof({ sex: 'f', equip: 'gym', age: 31, height: 165, goal: 'muscle', ...o }); T.S.weights = [{ date: day(1), kg: o.kg || 66 }]; T.S.settings.kcal = 2300; T.S.settings.plan = [{ date: day(200), kg: 62 }, { date: T.addDays(today, 30), kg: o.goal === 'fat' ? 58 : 65 }];
+  T.S.templates = [{ id: 'm', name: 'Full body A', rotation: true, exercises: [{ name: 'Presse à cuisses', w: 100, sets: 3, reps: 10, min: 8, max: 12, inc: 5 }, { name: 'Squat sauté', w: null, bw: true, sets: 3, reps: 10, min: 8, max: 12 }] }]; };
+const cyc0 = (mode, x = {}) => { T.S.cycle = { on: true, asked: true, mode, periods: [], log: {}, ...x }; };
+test('après une naissance (v0.10.275) : la reprise prudente survit au changement de mode, et se retire d\'un geste', () => {
+  femme({ goal: 'fat' }); const run = { track: 'run', stage: 4, ok: 0, bad: 0 };
+  for (const m of ['natural', 'hormonal', 'pause']) {
+    cyc0(m, { post: { birth: day(21), since: day(21), until: day(2), resume: day(1), breast: true } });
+    expect([T.postInfo().stage, T.mamaSoft(), T.calm(), T.mamaNoGoal(), T.cdPlan(run).c.track, /Repos actif/.test(T.VIEWS.home()), /data-action="start"/.test(T.VIEWS.home())], ['rest', true, true, true, 'walk', true, false], `${m}, 3 semaines :`);
+    expect(T.mamaKcal() > T.nutritionFor({ ...T.profileOf(), goal: 'fit' }, 66).kcal + 250, true, 'allaitement compté :');
+    cyc0(m, { post: { birth: day(63), since: day(63), until: day(2), resume: day(1), ok: true, okAt: day(10), reset: true } });
+    expect([T.postInfo().stage, T.mamaFlag('Squat sauté')?.c, T.cdPlan(run).why], ['rebuild', 'J', 'post'], `${m}, 9 semaines :`);
+    cyc0(m, { post: { birth: day(100), since: day(100), until: day(2), resume: day(1), ok: true, okAt: day(50), reset: true } });
+    expect([T.postInfo().stage, T.mamaFlag('Squat sauté'), T.cdPlan(run).why, T.mamaSoft(), T.calm()], ['run', null, 'again', false, false], `${m}, 14 semaines :`);
+  }
+  T.ACTIONS['mama-gone'](); expect([T.postInfo(), T.mamaMode()], [null, null]);
+  cyc0('preg', { preg: { due: T.addDays(today, 100), since: day(50) }, post: { birth: day(300), since: day(300), until: day(51) } }); expect([T.mamaMode(), T.postInfo()], ['preg', null], 'nouvelle grossesse :');
+  cyc0('natural', { post: { birth: day(400), since: day(400), until: day(200) } }); expect(T.postInfo(), null, 'après un an :');
+});
+test('ancienne sauvegarde (v0.10.275) : sortie du mode il y a des mois et muscu reprise : ni repos, ni 70 %, ni passé rejugé', () => {
+  femme(); cyc0('natural', { post: { birth: day(210), since: day(210), until: day(150), breast: true } }); T.S.sessions = [60, 40, 20, 3].map((n) => ({ id: 's' + n, date: day(n), name: 'Full body A', results: [{ name: 'Presse à cuisses', w: 100, reps: 10, sets: 3, outcome: 'done' }] }));
+  T.mamaBoot(); expect([T.S.cycle.post.resume, T.postInfo().stage, T.mamaReset(), T.mamaRestHero(), T.mamaModeAt(day(100)), T.mamaModeAt(day(160))], [today, 'run', false, '', null, 'post']);
+  T.startSession('m'); expect(T.S.active.items[0].w, 100); T.S.active = null;
+});
+test('règles revenues après une naissance (v0.10.275) : le suivi reprend, la reprise prudente continue', () => {
+  femme(); cyc0('post', { post: { birth: day(50), since: day(50) } }); expect(/mama-periods/.test(T.mamaCard()), true);
+  T.ACTIONS['mama-periods-go']({ dataset: { v: 'now' } }); expect([T.S.cycle.mode, T.cycleDay()?.day, T.postInfo().stage, T.S.cycle.post.resume], ['natural', 1, 'rest', today]);
+  // allaitement sans règles pendant des mois : pas d'alerte « tu ne manges pas assez »
+  cyc0('natural', { periods: [{ s: day(500), e: day(496) }], post: { birth: day(200), since: day(200), until: day(150), breast: true } }); expect(T.cycleRedFlag(), false);
+});
+test('grossesse arrêtée (v0.10.275) : rien de fêté, rien de demandé, aucun mot de bébé, puis reprise à 70 % avec un nouveau point de départ', () => {
+  const mots = /bébé|naissance|accouch|poussette|maman|allait/i;
+  for (const [sa, goal] of [[10, 'muscle'], [10, 'fat'], [20, 'fat'], [24, 'muscle'], [24, 'fat']]) {
+    femme({ goal, kg: 68 }); cyc0('preg', { preg: { due: T.addDays(today, 280 - sa * 7), term: 280, since: day(sa * 7 - 30), ok: true, w0: 62, w0a: false } });
+    T.ACTIONS['mama-stop-ok'](); const h = T.VIEWS.home(), keep = Math.round(T.nutritionFor({ ...T.profileOf(), goal: 'fit' }, 62).kcal / 50) * 50;
+    expect([T.S.cycle.mode, T.S.cycle.post.loss, T.calm(), T.mamaNoGoal(), T.mamaKcal(), /À ton rythme/.test(h), /Bravo|objectif atteint|au-dessus du plan|data-action="start"/.test(h), mots.test(h), T.nutritionAdvice()], ['natural', sa >= 22 ? 2 : 1, true, true, keep, true, false, false, null], `${sa} SA, ${goal} :`);
+    for (const f of [T.openMama, T.openSigns, T.openPelvic]) f(); expect(T.mamaFoodTips().length, 0);
+    T.ACTIONS['mama-ok'](); expect([T.S.settings.plan[0].date, T.S.settings.plan[0].kg, T.mamaReset(), T.mamaNoGoal()], [today, 68, true, true], `${sa} SA, reprise :`);
+    if (sa < 22) { expect(T.mamaRestHero(), ''); T.startSession('m'); expect([T.S.active.items[0].w <= 70, T.S.active.items[0].sets], [true, 2]); expect(mots.test(T.VIEWS.session?.() || ''), false); T.S.active = null; }
+    else expect(!!T.mamaRestHero(), true, 'à partir de 22 SA, six semaines au moins :');
+    T.mamaFresh('post'); expect(T.S.cycle.post, {}, 'rien ne passe à une naissance suivante :');
+  }
+  femme(); cyc0('natural', { post: { birth: day(70), since: day(70), loss: 1 } }); expect([T.mamaRestHero(), T.mamaNoGoal(), T.cdPlan({ track: 'run', stage: 3 }).why, T.postEarly()], ['', false, null, false], 'dix semaines après, sans réponse :');
+});
+test('signe d\'alerte (v0.10.275) : reste ouvert jusqu\'à une réponse ; « je dois m\'arrêter » existe', () => {
+  femme();
+  for (const n of [0, 21, 40, 90]) { cyc0('preg', { preg: { due: T.addDays(today, 60), since: day(150), ok: true }, log: { [day(n)]: { sym: ['bleed'] } } }); expect([T.mamaAlert(), T.mamaStop(), /Pas de sport/.test(T.VIEWS.home())], [day(n), true, true], `${n} jours :`); }
+  T.ACTIONS['mama-rest'](); expect([T.mamaMed(), T.mamaStop(), /feu vert/.test(T.mamaAlertHero()), /Pas de sport/.test(T.mamaAlertHero()), T.calm()], [today, true, true, false, true]);
+  T.startSession('m'); expect(T.S.active, null); T.startFree(); expect(T.S.active, null);
+  T.ACTIONS['mama-adv'](); expect([T.mamaAlert(), T.mamaStop()], ['', false]);
+  // un nouveau signe pendant le repos se voit
+  T.S.cycle.medStop = day(3); T.mamaFresh('post'); expect(T.S.cycle.medStop, undefined, 'la naissance efface le repos de grossesse :');
+  // déjà entraînée depuis (ancienne version) : l'alerte ne revient pas
+  cyc0('preg', { preg: { due: T.addDays(today, 60), since: day(150), ok: true }, log: { [day(60)]: { sym: ['bleed'] } } }); T.S.sessions = [{ id: 'x', date: day(10), name: 'A', results: [] }]; expect(T.mamaAlert(), '');
+  // après la naissance : mollet, tête, poitrine ; aussi quand le suivi des règles a repris
+  cyc0('natural', { post: { birth: day(20), since: day(20), until: day(5), resume: day(4) }, log: { [today]: { sym: ['calf'] } } }); expect(T.mamaAlert(), today); expect(T.postSymsMore().map(([k]) => k).includes('chest'), true);
+  T.cycleLog(today, { sym: ['chest', 'vision', 'inconnu'] }); expect(T.S.cycle.log[today].sym, ['chest', 'vision']);
+});
+test('fuites ou pesanteur (v0.10.275) : ni sauts ni course tant que ce n\'est pas passé', () => {
+  femme(); const run = { track: 'run', stage: 4, ok: 0, bad: 0 }, P = { birth: day(95), since: day(95), ok: true, okAt: day(40), reset: true };
+  for (const m of ['post', 'natural']) {
+    cyc0(m, { post: { ...P }, log: { [day(9)]: { sym: ['leak'] } } }); expect([T.postInfo().stage, T.postInfo().leak, T.mamaFlag('Squat sauté')?.c, T.cdPlan(run).c.track, T.mamaSoft()], ['run', day(9), 'J', 'walk', false], m);
+    if (m === 'post') expect(/Impacts en pause/.test(T.mamaCard()) && /mama-leakok/.test(T.mamaCard()), true);
+    T.ACTIONS['mama-leakok'](); expect([T.postInfo().leak, T.mamaFlag('Squat sauté'), T.cdPlan(run).why], ['', null, 'again']);
+    T.S.cycle.log[today] = { sym: ['heavy'] }; T.S.cycle.leakOk = day(1); expect(T.postInfo().leak, today, 'noté de nouveau :');
+  }
+  cyc0('post', { post: { ...P }, log: { [day(90)]: { sym: ['leak'] } } }); expect(T.postInfo().leak, '');
+});
+test('règles absentes (v0.10.275) : le signal survit au mode « Pas de règles », et change de sens vers 50 ans', () => {
+  const per = { periods: [{ s: day(150), e: day(146) }, { s: day(122), e: day(118) }] };
+  femme({ goal: 'fat', age: 25 }); T.S.settings.kcal = 1450; cyc0('natural', per); expect(T.cycleRedFlag(), true); let a = T.nutritionAdvice(); expect([a.action, a.kcal > 1700, T.weightTxt(T.weightStatus()).text], ['kcal-up', true, '']);
+  T.ACTIONS['kcal-up'](); expect(T.S.settings.kcal > 1700, true); a = T.nutritionAdvice(); expect(a.action, 'cycle-open', 'déjà à l\'entretien :');
+  T.S.settings.kcal = 1450; cyc0('pause', per); expect([T.cycleRedFlag(), /cy-why/.test(T.cycleCard())], [false, true]);
+  T.ACTIONS['cy-why']({ dataset: { v: 'unknown' } }); expect([T.cycleRedFlag(), T.nutritionAdvice().action, /médecin/.test(T.cycleCard())], [true, 'kcal-up', true]);
+  T.ACTIONS['cy-why']({ dataset: { v: 'treat' } }); expect(T.cycleRedFlag(), false);
+  for (const m of ['hormonal', 'meno']) { cyc0(m, per); expect(T.cycleRedFlag(), false, m); }
+  femme({ goal: 'fat', age: 51 }); cyc0('natural', per); expect([T.cycleRedFlag(), T.cycleAlerts()[0].id, /ménopause/.test(T.cycleAlerts()[0].text), T.menoAsk(), /Pas de règles notées depuis/.test(T.cycleCard())], [false, 'peri', true, false, true]);
+  cyc0('natural', { periods: [{ s: day(400), e: day(396) }, { s: day(370), e: day(366) }] }); expect([T.menoAsk(), /mode Ménopause/.test(T.cycleCard())], [true, true]);
+  T.ACTIONS['cy-ask-no'](); expect(T.menoAsk(), false); femme({ age: 25 }); expect(T.cycleFoodTips().some((t) => /Faim d'avant/.test(t.t)), false, 'en retard depuis des mois :');
+});
+test('zone ménagée et cardio (v0.10.275) : une marche à la place, palier gardé', () => {
+  femme(); T.S.cycle = { on: false }; const z = (k) => { T.S.care = { zones: [{ z: k, s: day(3), e: T.addDays(today, 20) }], sick: null, after: 0 }; }, W = (track) => T.cdPlan({ track, stage: 3, ok: 1, bad: 0 }).why;
+  const got = {}; for (const k of ['shoulder', 'elbow', 'wrist', 'lowback', 'hip', 'knee', 'ankle']) { z(k); got[k] = ['run', 'run0', 'rope', 'row', 'bike', 'ellip', 'walk'].filter((t) => W(t) === 'care').join(); }
+  expect(got, { shoulder: 'rope,row', elbow: 'rope,row', wrist: 'rope,row', lowback: 'run,run0,rope,row', hip: 'run,run0,rope', knee: 'run,run0,rope', ankle: 'run,run0,rope' });
+  z('knee'); T.S.templates = [{ id: 'c', name: 'Course', rotation: true, exercises: [], cardio: { track: 'run', stage: 4, ok: 1, bad: 0 } }]; expect([/Marche|marche/.test(T.VIEWS.home()), /une marche à la place/.test(T.VIEWS.home())], [true, true]);
+  T.startCardio(T.S.templates[0]); expect([T.S.active.track, T.S.active.swap], ['walk', 'care']); expect(T.nextStage(T.S.templates[0].cardio, 'easy', true, T.S.active).kind, 'keep'); T.S.active = null;
+});
+
+// v0.10.275 · relecture santé
+const postC = (n, m, x = {}, c = {}) => cyc0(m, { preg: { due: day(n), term: 287, since: day(n + 200), until: day(n + 1), w0: 62 }, post: { birth: day(n), since: day(n), w0: 62, ...x }, ...c });
+const pregC = (sa, c = {}) => cyc0('preg', { preg: { due: T.addDays(today, 287 - sa * 7), term: 287, since: day(sa * 7 - 30), ok: true, w0: 62, w0a: false }, ...c });
+test('relecture (v0.10.275) : changer de suivi n\'éteint ni une alerte sans réponse, ni un repos médical', () => {
+  femme(); const go = { natural: () => T.ACTIONS['cycle-mode']({ dataset: { v: 'natural' } }), pause: () => T.ACTIONS['cycle-mode']({ dataset: { v: 'pause' } }), règles: () => T.ACTIONS['mama-periods-go']({ dataset: { v: 'now' } }), masquer: () => T.ACTIONS['mama-quiet-ok']() };
+  for (const [n, f] of Object.entries(go)) {
+    postC(35, 'post', {}, { log: { [day(1)]: { sym: ['calf'] } } }); f(); expect([T.mamaAlert(), T.mamaStop()], [day(1), true], `${n}, alerte :`);
+    postC(35, 'post', {}, { medStop: day(3), advAt: day(3) }); f(); expect(T.mamaMed(), day(3), `${n}, repos :`);
+  }
+  postC(35, 'natural', { until: day(10), resume: day(9) }, { medStop: day(3) }); T.ACTIONS['cycle-mode']({ dataset: { v: 'hormonal' } }); expect(T.mamaMed(), day(3), 'd\'un suivi à l\'autre :');
+  pregC(30, { medStop: day(3), advAt: day(3) }); T.mamaFresh('post', true); expect([T.S.cycle.medStop, T.S.cycle.advAt], [undefined, today], 'la naissance :');
+  for (const v of ['zzz', '2026-13-45', {}, 5]) { pregC(30, { medStop: v }); expect(T.mamaMed(), '', 'donnée abîmée :'); }
+});
+test('relecture (v0.10.275) : « Enceinte » quitté par les réglages : la même récupération ; touché par erreur : rien', () => {
+  for (const [sa, loss] of [[10, 1], [24, 2]]) for (const m of ['natural', 'hormonal', 'pause']) {
+    femme({ goal: 'fat', kg: 68 }); pregC(sa); T.ACTIONS['cycle-mode']({ dataset: { v: m } }); const h = T.VIEWS.home();
+    expect([T.S.cycle.mode, T.S.cycle.post.loss, T.calm(), T.mamaNoGoal(), /data-action="start"/.test(h), /au-dessus du plan/.test(h)], [m, loss, true, true, false, false], `${sa} SA, ${m} :`);
+  }
+  femme(); pregC(24, { log: { [day(1)]: { sym: ['bleed'] } } }); T.ACTIONS['cycle-mode']({ dataset: { v: 'natural' } }); expect(T.mamaAlert(), day(1), 'saignements sans réponse :'); T.ACTIONS['mama-adv'](); expect(T.mamaAlert(), '');
+  pregC(24, { medStop: day(3), advAt: day(3) }); T.ACTIONS['cycle-mode']({ dataset: { v: 'natural' } }); expect(T.mamaMed(), day(3)); T.ACTIONS['cycle-mode']({ dataset: { v: 'preg' } }); expect([T.mamaMed(), T.S.cycle.preg.ok], [day(3), true]);
+  pregC(24, { log: { [day(1)]: { sym: ['bleed'] } } }); T.ACTIONS['mama-stop-ok'](); expect(T.mamaAlert(), '', 'dit par elle :');
+  femme(); cyc0('natural'); T.ACTIONS['cycle-mode']({ dataset: { v: 'preg' } }); T.ACTIONS['cycle-mode']({ dataset: { v: 'natural' } }); expect([T.postInfo(), T.calm()], [null, false], 'le jour même :');
+  // sans terme : d'après les dernières règles, ou le temps passé dans le mode
+  cyc0('preg', { preg: { since: day(120) }, periods: [{ s: day(168), e: day(164) }] }); T.ACTIONS['mama-stop-ok'](); expect(T.S.cycle.post.loss, 2, '24 SA d\'après les règles :');
+  cyc0('preg', { preg: { since: day(40) } }); T.ACTIONS['mama-stop-ok'](); expect(T.S.cycle.post.loss, 1);
+});
+test('relecture (v0.10.275) : un bouton touché par erreur ne fait rien perdre', () => {
+  femme(); pregC(24, { medStop: day(3), advAt: day(3) }); const was = JSON.stringify(T.S.cycle.preg);
+  T.ACTIONS['mama-stop-ok'](); expect(T.mamaMed(), ''); T.mamaSwitch('preg'); expect([JSON.stringify(T.S.cycle.preg), T.S.cycle.medStop, T.S.cycle.advAt, T.S.cycle.post], [was, day(3), day(3), {}]);
+  T.ACTIONS['mama-stop-ok'](); T.S.cycle.preg.until = day(40); T.S.cycle.post.birth = day(39); T.mamaSwitch('preg'); expect([T.S.cycle.preg.due, T.S.cycle.preg.ok], [undefined, undefined], 'une grossesse suivante repart de zéro :');
+  postC(20, 'post', { breast: true, csec: true }); T.ACTIONS['mama-quiet-ok'](); expect([T.postInfo().breast, T.lost()], [false, true]); T.ACTIONS['cycle-mode']({ dataset: { v: 'post' } }); const I = T.postInfo(); expect([I.birth, I.csec, I.breast, I.loss], [day(20), true, true, 0]);
+  postC(60, 'hormonal', { until: day(20), resume: day(19) }); T.ACTIONS['mama-quiet-ok'](); expect(T.S.cycle.mode, 'hormonal', 'le suivi choisi reste :');
+  postC(20, 'natural', { until: day(5), resume: day(4) }); const c0 = globalThis.confirm; globalThis.confirm = () => false; try { T.ACTIONS['mama-gone'](); } finally { globalThis.confirm = c0; } expect(!!T.postInfo(), true, 'trois semaines après, on confirme :');
+});
+test('relecture (v0.10.275) : l\'objectif de poids repart d\'aujourd\'hui, feu vert noté ou non', () => {
+  const go = (goal, f) => { femme({ goal, kg: 68 }); T.S.settings.kcal = goal === 'fat' ? 1550 : 2300; f(); T.mamaBoot(); return [T.S.settings.plan[0].date, /Bravo|objectif atteint|au-dessus du plan|est terminé/.test(T.VIEWS.home() + (T.nutritionAdvice()?.text || ''))]; };
+  for (const goal of ['muscle', 'fat']) {
+    expect(go(goal, () => cyc0('natural', { post: { birth: day(57), since: day(57), loss: 1 } })), [today, false], `${goal}, arrêt avant 22 SA, sans réponse :`);
+    expect(go(goal, () => cyc0('natural', { post: { birth: day(185), since: day(185), loss: 2 } })), [today, false], `${goal}, arrêt après 22 SA, sans réponse :`);
+    expect(go(goal, () => postC(185, 'natural', { until: day(160), resume: day(159) })), [today, false], `${goal}, naissance, sans réponse :`);
+    expect(go(goal, () => { postC(60, 'post'); T.mamaChange({ dataset: { mama: 'ok' }, type: 'checkbox', checked: true }); }), [today, false], `${goal}, feu vert dans les réglages :`);
+    expect(go(goal, () => { postC(100, 'post'); T.ACTIONS['cycle-mode']({ dataset: { v: 'natural' } }); if (T.postInfo().stage !== 'rest' || !T.mamaNoGoal()) throw new Error('feu vert non demandé'); T.ACTIONS['mama-ok'](); }), [today, false], `${goal}, mode quitté à 14 semaines :`);
+  }
+  // ancienne sauvegarde, sortie du mode depuis longtemps : son plan ne bouge pas tout seul
+  femme(); const p = JSON.stringify(T.S.settings.plan); postC(150, 'natural', { until: day(120) }); T.mamaBoot(); T.mamaBoot(); expect(JSON.stringify(T.S.settings.plan), p);
+});
+test('relecture (v0.10.275) : les jours vécus gardent leur objectif, quoi qu\'il arrive ensuite', () => {
+  const at = (x, c = {}, m = 'natural') => { femme({ goal: 'fat' }); T.S.settings.kcal = 1550; cyc0(m, { post: x, ...c }); return (n) => T.mamaModeAt(day(n)); };
+  let f = at({ birth: day(400), since: day(400), until: day(380), resume: day(379) }); expect([f(390), f(300), f(40), f(20)], ['post', 'post', 'post', null], 'une fois l\'année passée :');
+  f = at({ birth: day(200), since: day(200), until: day(180), resume: day(179), gone: day(60) }); expect([f(100), f(61), f(60)], ['post', 'post', null], '« Reprendre normalement » :');
+  f = at({ birth: day(200), since: day(200), until: day(150) }, {}); expect([f(160), f(100)], ['post', null], 'ancienne sauvegarde, jours normaux entre-temps :');
+  f = at({ birth: day(100), since: day(100), loss: 1 }, { preg: { since: day(10), due: T.addDays(today, 250) } }, 'preg'); expect([f(90), f(5)], ['post', 'preg'], 'une autre grossesse :');
+  f = at({ birth: day(150), since: day(150), loss: 1 }); expect([f(140), f(20)], ['post', null], 'quatre mois après un arrêt :');
+  at({ birth: day(60), since: day(60), until: day(50), resume: day(49) }); T.mamaLeave('natural'); T.S.cycle.on = false; expect([T.S.cycle.post.off, T.mamaModeAt(day(20)), T.mamaMode()], [today, 'post', null], 'suivi coupé :'); T.S.cycle.post.off = day(10); expect(T.mamaModeAt(day(5)), null, 'et les jours sans suivi :');
+  // le feu vert d'aujourd'hui ne change pas les jours d'avant
+  at({ birth: day(20), since: day(20), loss: 1, w0: 62 }); T.S.settings.goal = T.S.settings.profile.goal = 'muscle'; T.S.settings.kcal = 2300; T.S.meals = { [day(6)]: [{ id: 'x', name: 'Riz', kcal: 500, p: 10 }] }; const k = T.kcalGoalOf(day(5)); T.ACTIONS['mama-ok'](); expect(T.kcalGoalOf(day(5)), k);
+});
+test('relecture (v0.10.275) : alerte ouverte : ni mobilité, ni minuteur, ni chrono qui repart', () => {
+  femme(); for (const c of [{ log: { [day(40)]: { sym: ['bleed'] } } }, { medStop: day(40) }]) {
+    pregC(20, c); T.FL.o = null; T.startRoutine(T.ROUTINES[0].id); expect(T.FL.o, null, 'mobilité :'); T.startTimer({ w: 20, r: 10, n: 8 }, 'Tabata'); expect(T.FL.o, null, 'minuteur :');
+    T.S.active = { id: 'a', kind: 'cardio', track: 'walk', stage: 0, name: 'Marche', blocks: T.trackBlocks('walk', 0), items: [], date: today, run: null }; T.cdGo(); expect(T.S.active.run, null, 'chrono :');
+    T.S.active.run = { t0: Date.now() - 1000, paused: 0, pause: Date.now(), skip: 0 }; T.cdPause(); expect(!!T.S.active.run.pause, true, 'reprise :'); T.S.active = null;
+  }
+  expect(/feu vert/.test(T.mamaAlertBar()) && !/arrête-toi/.test(T.mamaAlertBar()), true, 'en tête de séance, le repos conseillé :');
+});
+test('relecture (v0.10.275) : mots justes après une perte, dans tous les modes, en anglais aussi', () => {
+  const fr = /bébé|naissance|accouch|allait|grossesse/i, en = /baby|birth(?! control)|breastfeed|pregnan/i;
+  for (const lang of ['fr', 'en']) { T.setLang(lang); try {
+    for (const x of [{ birth: day(20), since: day(20), loss: 1 }, { birth: day(20), since: day(20), loss: 2 }, { birth: day(100), since: day(100), loss: 2 }]) {
+      femme(); cyc0('pause', { post: x }); const re = lang === 'fr' ? fr : en;
+      expect([T.cycleCard(), T.mamaCdTxt('post')].map((h) => re.exec(h)?.[0]), [undefined, undefined], `${lang}, ${x.loss}, ${x.birth} :`);
+      expect(/data-v="nurse"/.test(T.cycleSettingsHTML() + T.cycleCard()), false);
+    }
+  } finally { T.setLang('fr'); } }
+  femme(); cyc0('natural', { post: { birth: day(20), since: day(20), loss: 1 } }); expect(/12 semaines/.test(T.mamaCdTxt('post')), false);
+});
+test('relecture (v0.10.275) : moral en baisse vu dans tous les suivis ; fuites notées de nouveau le jour de « C\'est passé »', () => {
+  const log = Object.fromEntries([0, 4, 9, 14].map((n) => [day(n), { sym: ['mood'] }]));
+  for (const m of ['natural', 'hormonal', 'pause']) { femme(); postC(60, m, { until: day(20), resume: day(19) }, { log: JSON.parse(JSON.stringify(log)) }); expect(/3114/.test(T.VIEWS.home()), true, m); }
+  femme(); cyc0('natural', { log, periods: [{ s: day(10), e: day(6) }] }); expect(/3114/.test(T.VIEWS.home()), false, 'sans naissance :');
+  postC(98, 'post', { ok: true, okAt: day(50), reset: true }, { log: { [day(3)]: { sym: ['leak'] } } }); T.ACTIONS['mama-leakok'](); expect(T.postInfo().leak, '');
+  T.UI.cyDraft = { k: today, flow: 0, sym: ['leak'], en: null }; T.ACTIONS['cy-save'](); expect(T.postInfo().leak, today);
+  T.S.care = undefined; T.S.templates = [{ id: 'c', name: 'Course', rotation: true, exercises: [], cardio: { track: 'run', stage: 4, ok: 0, bad: 0 } }]; T.UI.care = { z: 'knee', len: 14 }; expect([/Course → <b>Marche/.test(T.careHTML()), /rien ne change/.test(T.careHTML())], [true, false], 'la feuille « Ménager » :');
+  T.UI.care = { z: 'wrist', len: 14 }; expect(/Course → /.test(T.careHTML()), false);
+});
+test('relecture (v0.10.275) : allaiter après un an, règles revenues : le supplément reste jusqu\'à « Non », sans rien bloquer', () => {
+  femme({ goal: 'fat' }); T.S.settings.kcal = 1550; postC(400, 'natural', { until: day(340), resume: day(339), breast: true, ok: true, okAt: day(340) }, { periods: [{ s: day(20), e: day(16) }] });
+  const k = T.mamaKcal(); expect([k > 1700, T.calm(), T.mamaNoGoal(), T.skillBlock(T.SKILLS[0]), T.nutritionAdvice()?.action, /data-action="mama-gone"/.test(T.cycleSettingsHTML())], [true, false, false, null, 'mama-bf', false]);
+  T.ACTIONS['mama-bf-set']({ dataset: { v: '0' } }); expect([T.mamaKcal(), T.kcalGoalOf(day(10)), T.postInfo()], [null, k, null]);
+  // un début de règles ajouté après coup ne déplace pas une vraie naissance
+  postC(50, 'natural', { until: day(30), resume: day(29), loss: 2 }); T.periodStart(day(70)); expect(T.S.cycle.post.birth, day(50));
+  cyc0('natural', { preg: { since: day(80), until: day(3), stop: true }, post: { birth: day(2), since: day(2), loss: 1 } }); T.periodStart(day(12)); expect(T.S.cycle.post.birth, day(12), 'arrêt déclaré après coup :');
+});
+
+test('réserves de la relecture santé (v0.10.275) : feu vert attendu dans tous les modes, fuites 12 semaines, perte à 14-21 SA, 45 à 49 ans en déficit', () => {
+  const run = { track: 'run', stage: 4, ok: 0, bad: 0 }; femme(); cyc0('natural', { post: { birth: day(98), since: day(98), until: day(60), resume: day(59) } }); expect(T.postInfo().stage, 'rest', '14 semaines sans réponse :');
+  T.S.sessions = [{ id: 'm', date: day(30), name: 'A', results: [{ name: 'Presse à cuisses', w: 60, outcome: 'done' }] }]; expect(T.postInfo().stage, 'run', 'muscu déjà reprise :'); T.S.sessions = [];
+  cyc0('post', { post: { birth: day(150), since: day(150), ok: true, okAt: day(100), reset: true }, log: { [day(60)]: { sym: ['leak'] } } }); expect([T.postInfo().leak, T.cdPlan(run).c.track], [day(60), 'walk']);
+  for (const [sa, why] of [[10, null], [17, 'post']]) { femme(); cyc0('preg', { preg: { due: T.addDays(today, 280 - sa * 7), term: 280, since: day(60), ok: true } }); T.ACTIONS['mama-stop-ok'](); T.ACTIONS['mama-ok'](); expect([T.cdPlan(run).why, T.mamaFlag('Squat sauté')?.c || null], [why, why ? 'J' : null], `${sa} SA :`); T.S.cycle.post.birth = day(50); expect(T.cdPlan(run).why, null, 'sept semaines après :'); }
+  const per = { periods: [{ s: day(150), e: day(146) }, { s: day(122), e: day(118) }] }; for (const [age, goal, red] of [[46, 'fat', true], [46, 'muscle', false], [52, 'fat', false]]) { femme({ age, goal }); cyc0('natural', per); expect(T.cycleRedFlag(), red, `${age} ans, ${goal} :`); }
+  femme({ age: 60 }); cyc0('natural', per); expect(/grossesse/i.test(T.cycleAlerts()[0].text), false);
 });
 
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même

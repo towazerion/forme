@@ -4,7 +4,7 @@ import { miniHero } from './pace.ts';
 import { setsHTML } from './foodlog.ts';
 import { softDay, dayPlan, myDays, planSub, restMoves, weekCard, weekLeftTxt } from './day.ts';
 import { VIEWS } from './consts.ts';
-import { CARDIO, cardioGroups, stageLabel, stageRows, stageTxt, timelineHTML, tplDuration, trackBlocks, trackOf, cdBackTxt, cdPlan, mamaCdTxt } from './cardio.ts';
+import { CARDIO, cardioGroups, stageLabel, stageRows, stageTxt, timelineHTML, tplDuration, trackBlocks, trackOf, cdBackTxt, cdPlan, mamaCdTxt, cdSwap } from './cardio.ts';
 import { careHeroNote, sickOn, recovLeft } from './care.ts';
 import { LOC, getLang, pl, tr, nf } from './i18n.ts';
 import { cloudState, cloudUser, cloudOn } from './cloud.ts';
@@ -16,7 +16,7 @@ import { mealTextHTML } from './mealtext.ts';
 import { forme, mineRecs, recFits, recRow } from './recipes.ts';
 import { onlineHomeInvite } from './friends.ts';
 import { levelChip } from './level.ts';
-import { mamaOn, mamaRestHero, mamaWeightCard, pregInfo, mamaAlertHero, mamaNoGoal, postWeightCard, mamaHold } from './mama.ts';
+import { mamaOn, mamaRestHero, mamaWeightCard, pregInfo, mamaAlertHero, mamaNoGoal, postWeightCard, mamaHold, mamaQuiet, mamaAlert } from './mama.ts';
 import { periodAt, periodHero, periodItem } from './period.ts';
 import { pauseOn, perWeekOf, weekLog } from './rank.ts';
 import { skillHomeCard } from './skills.ts';
@@ -76,6 +76,7 @@ VIEWS.home = () => {
   // série en semaines ; à droite, la pastille du niveau de force (ouvre l'écran Niveau, v0.9.55)
   // v0.9.97 · après l'accouchement, avant le feu vert : « Repos actif » à la place de la séance (js/mama.ts)
   const restH = mamaAlertHero(today) || (!sessionToday ? mamaRestHero(today) : '');   // v0.10.246 : un signe d'alerte passe avant tout
+  const quiet = mamaQuiet(today) || !!mamaAlert(today);   // enceinte, naissance ou arrêt récent, alerte : pas de « 0/3 cette semaine »
   const streakCard = `<div class="card today-card ${st.todayOn ? 'lit' : ''}">
     <div class="tks">
       ${task(sessionToday, restH ? 'steps' : off ? 'moon' : 'dumbbell', tr(restH || (off && !sessionToday) ? 'Repos' : 'Séance'), tr(sessionToday ? 'faite' : restH ? 'actif' : off ? (P.why === 'week' ? 'semaine faite' : 'aujourd\'hui') : 'à faire'), sessionToday ? '' : 'hero-open', 't-sess', off && !restH ? 100 : 0)}
@@ -84,8 +85,8 @@ VIEWS.home = () => {
     </div>
     <div class="streak-hero ${st.n || st.todayOn ? 'on' : ''}">
       <span class="flame-b">${ic('flame')}</span>
-      <span class="grow"><span class="streak-n">${st.n ? `${st.n}<small> ${tr(pl(st.n) ? 'semaines d\'affilée' : 'semaine d\'affilée')}</small>` : `${nWeek}/${goalW}<small> ${tr('cette semaine')}</small>`}</span>
-        <span class="streak-sub">${st.todayOn ? tr('Semaine complète') : pauseOn() ? tr('Série en pause') : mamaOn() ? tr('À ton rythme') : weekLeftTxt(today)}</span></span>
+      <span class="grow"><span class="streak-n">${st.n ? `${st.n}<small> ${tr(pl(st.n) ? 'semaines d\'affilée' : 'semaine d\'affilée')}</small>` : quiet ? tr('À ton rythme') : `${nWeek}/${goalW}<small> ${tr('cette semaine')}</small>`}</span>
+        <span class="streak-sub">${st.todayOn ? tr('Semaine complète') : pauseOn() ? tr('Série en pause') : quiet ? (st.n ? tr('À ton rythme') : nWeek ? tr(pl(nWeek) ? '{n} séances cette semaine' : '{n} séance cette semaine', { n: nWeek }) : tr('aucun compte à tenir')) : weekLeftTxt(today)}</span></span>
       ${levelChip()}
     </div>
     <div class="week-strip"><div class="week mini" role="img" aria-label="${esc((() => { const L = [...Array(7)].map((_, i) => addDays(ws, i)).filter((k) => done.has(k)).map((k) => fromKey(k).toLocaleDateString(LOC(), { weekday: 'long' })); return L.length ? tr('Séances faites : {d}', { d: L.join(', ') }) : tr('Pas encore de séance cette semaine'); })())}">${week}</div></div>
@@ -94,7 +95,7 @@ VIEWS.home = () => {
 
   // 2. Prochaine séance : repliée (nom, durée, muscles, Démarrer), dépliable pour voir les exercices
   // séance cardio : le parcours, le palier et son ruban à la place des muscles
-  const cp: any = nx?.cardio ? cdPlan(nx.cardio, today) : null, cb = cp?.back, cd = cp?.c, heroName = cp?.why === 'preg' || cp?.why === 'post' ? trackOf(cd.track).name : nx?.name || '', T = cd ? trackOf(cd.track) : null;
+  const cp: any = nx?.cardio ? cdPlan(nx.cardio, today) : null, cb = cp?.back, cd = cp?.c, heroName = cdSwap(cp?.why) ? trackOf(cd.track).name : nx?.name || '', T = cd ? trackOf(cd.track) : null;
   const ease = dayEase();   // v0.10.251 : le jour d'une reprise, « ~55 min » annoncées pour une séance de 35
   const mins = !nx ? 0 : cd ? tplDuration({ cardio: cd }) : Math.round(tplDuration({ ...nx, exercises: nx.exercises.map((x) => ({ ...x, sets: todayLoad(x, ease).sets })) }) / 5) * 5;
   const groups = !nx ? [] : cd ? cardioGroups(cd.track) : [...new Set<any>(nx.exercises.map((x) => groupOf(x.name)).filter(Boolean))];
@@ -102,7 +103,7 @@ VIEWS.home = () => {
   const rec = recovery(), busy = groups.filter((g) => recState(rec, g) === 'tired');   // v0.9.70 : « en récupération » seul ne mérite pas d'alerte
   // v0.10.262 · bandeaux de la séance : la santé toujours, puis un seul conseil (le plus utile) ; les autres d'un geste (avant : jusqu'à cinq empilés au-dessus de « Démarrer »)
   const bed = sickOn()?.k === 'heavy';
-  const must = !nx ? [] : [cp?.why && !sessionToday ? `<div class="rec-note">${ic('heart')}<span>${mamaCdTxt(cp.why)}</span></div>` : '', careHeroNote(nx, today), !sessionToday && cycleRough(today) && softDay(today) ? `<div class="soft-offer">${ic('heart')}<span class="grow">${tr(comeback() ? 'Journée difficile notée. La version douce garde le rythme : une série de moins.' : 'Journée difficile notée. La version douce garde le rythme : une série de moins, charges gardées.')}</span><button class="tinted" data-action="start-soft" data-tpl="${nx.id}">${tr('Version douce')}</button></div>` : '',
+  const must = !nx ? [] : [cp?.why && cp.why !== 'care' && !sessionToday ? `<div class="rec-note">${ic('heart')}<span>${mamaCdTxt(cp.why)}</span></div>` : '', careHeroNote(nx, today), !sessionToday && cycleRough(today) && softDay(today) ? `<div class="soft-offer">${ic('heart')}<span class="grow">${tr(comeback() ? 'Journée difficile notée. La version douce garde le rythme : une série de moins.' : 'Journée difficile notée. La version douce garde le rythme : une série de moins, charges gardées.')}</span><button class="tinted" data-action="start-soft" data-tpl="${nx.id}">${tr('Version douce')}</button></div>` : '',
     // v0.10.266 : ce qui change les charges du jour s'explique toujours (une zone ménagée cachait « Reprise après 5 semaines » et « Semaine légère · Arrêter »)
     !cd && !bed && ease.now && !ease.recov && !periodAt(today) ? `<div class="rec-note">${ic('history')}<span class="grow">${tr('Semaine légère jusqu\'à {d} : une série de moins, charges à 90 %.', { d: fmtDate(deloadEnd(today), { weekday: 'long' }) })}</span><button class="plain mini" data-action="deload-stop">${tr('Arrêter')}</button></div>` : '',
     cb && !sessionToday && !off ? `<div class="rec-note">${ic('history')}<span>${cdBackTxt(cb)}</span></div>` : '',
@@ -152,7 +153,7 @@ ${foot}
   const weightFoot = `<button class="duo-strip" data-action="goto" data-tab="progress" data-p="body"><span class="duo-dot" style="background:var(--blue)"></span>
     <span class="grow"><b>${tr('Poids')} · ${W.now != null ? `${bwN(W.now)} ${BU()}` : tr('pas encore de pesée')}</b><small>${toGo ? tr('{a} sur {b}', { a: `${round1(gained) > 0 ? '+' : ''}${bwN(gained)} ${BU()}`, b: `${toGo > 0 ? '+' : ''}${bwN(toGo)}` }) : ''}${toGo && weightTxt(W).text ? ' · ' : ''}${weightTxt(W).text}</small></span>${ic('chevR', 'chev')}</button>`;
   const duo = pregInfo() ? `${cycleCard()}${mamaWeightCard()}`
-    : cycleOn() && !mamaOn() ? (cycleLead() ? cycleCard(weightFoot) : weightCard(cycleStrip()))
+    : cycleOn() && !mamaOn() ? (cycleLead() ? cycleCard(mamaNoGoal(today) ? '' : weightFoot) + (mamaNoGoal(today) ? postWeightCard() : '') : mamaNoGoal(today) ? postWeightCard(cycleStrip()) : weightCard(cycleStrip()))
     : mamaNoGoal(today) ? `${cycleCard()}${postWeightCard()}` : `${cycleCard()}${weightCard()}`;
   return `${backupUrgent() ? backupCard() : ''}${hero}${skillHomeCard()}${streakCard}${weekCard(today)}
   ${duo}

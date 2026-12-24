@@ -10,6 +10,7 @@ import { syncGate } from './friends.ts';
 import { ambient, ambientFor, fxOn, mountSpin, rootColors } from './fx.ts';
 import { levelView } from './level.ts';
 import { go, renderTabs } from './main.ts';
+import { mamaBoot } from './mama.ts';
 import { sessionView, summaryView } from './session.ts';
 import { buzz, ic } from './ui.ts';
 import type { Ev } from './types.ts';
@@ -351,6 +352,7 @@ export function dayCheck() {
   if (!LAST.day || LAST.day === dk() || document.visibilityState === 'hidden') return;
   const busy = $('#sheet') && !$('#sheet').hidden, typing = /INPUT|TEXTAREA/.test(document.activeElement?.tagName || '');
   if (busy || typing) return;
+  mamaBoot();   // ce qui change avec les semaines (js/mama.ts), aussi quand l'app reste ouverte
   render();
 }
 if (typeof document.addEventListener === 'function') {

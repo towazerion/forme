@@ -46,7 +46,7 @@ export const aimTxtOf = (K: Skill, aim: number) => unit(K, aim);
 export function skillBlock(K: Skill): string | null {
   const P: any = postInfo(), p = profileOf(), cap = capacityOf(p);
   if (sickOn()) return 'sick';
-  if (pregInfo() || (P?.birth && P.stage !== 'done')) return 'mama';
+  if (pregInfo() || (P?.birth && P.stage !== 'done')) return P?.loss ? 'soft' : 'mama';
   if (K.kit && !/[tg]/.test(equipSet(p))) return 'kit';
   // les tractions demandent des coudes et des épaules prêts : pas pour commencer après 50 ans, en forte corpulence… (avant 16 ans, la suspension et peu de descentes conviennent)
   if (K.kit === 't' && cap.gentle && !(p.age != null && p.age < 16)) return 'level';
@@ -130,7 +130,7 @@ export function openSkills() {
     <button class="plain block" data-action="sheet-close" style="margin-top:10px">${tr('Fermer')}</button>`;
   showSheet();
 }
-const WHY = { mama: 'Pas de test d\'effort maximal pendant la grossesse ni la première année après la naissance. Les routines de mobilité et les circuits doux s\'adaptent à toi.', kit: 'Il faut une barre de traction. Si tu en as une, ajoute-la à ton matériel dans Profil.', sick: 'Tu as noté une maladie : repos d\'abord, le défi t\'attend.', level: 'Ce défi est trop exigeant pour commencer. Essaie d\'abord les pompes, la planche ou l\'assis-debout.', twin: 'Deux défis à la fois au plus, et jamais deux qui travaillent le même geste. Termine ou arrête d\'abord l\'autre.', care: 'Ce défi force sur une zone que tu ménages en ce moment. Reprends-le quand elle ira mieux.' };
+const WHY = { soft: 'Pas de test d\'effort maximal pendant la reprise. Les routines de mobilité et les circuits doux s\'adaptent à toi.', mama: 'Pas de test d\'effort maximal pendant la grossesse ni la première année après la naissance. Les routines de mobilité et les circuits doux s\'adaptent à toi.', kit: 'Il faut une barre de traction. Si tu en as une, ajoute-la à ton matériel dans Profil.', sick: 'Tu as noté une maladie : repos d\'abord, le défi t\'attend.', level: 'Ce défi est trop exigeant pour commencer. Essaie d\'abord les pompes, la planche ou l\'assis-debout.', twin: 'Deux défis à la fois au plus, et jamais deux qui travaillent le même geste. Termine ou arrête d\'abord l\'autre.', care: 'Ce défi force sur une zone que tu ménages en ce moment. Reprends-le quand elle ira mieux.' };
 /** Deux défis en cours au plus, et pas deux fois le même geste. */
 const PAIR = [['pull', 'hang'], ['squat', 'chair']];
 export function twin(K: Skill): string | null {

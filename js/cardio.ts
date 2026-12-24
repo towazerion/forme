@@ -1,5 +1,5 @@
 import { sumSocial } from './after.ts';
-import { recovLeft } from './care.ts';
+import { recovLeft, careZones, zonesTxt } from './care.ts';
 import { routineMin } from './mobility.ts';
 import { ROUTINES } from './mobdata.ts';
 import { inSess, miniCd } from './pace.ts';
@@ -10,7 +10,7 @@ import { addDays, capacityOf, distT, distV, dk, DU, esc, fmtDur, fmtMin, kg, MI,
 import { onlineAfterSession } from './friends.ts';
 import { backupCard, backupDue, glassSlot, lumi } from './home.ts';
 import { GPS, gpsAble, gpsStart, gpsStop, gpsTxt } from './gps.ts';
-import { pregInfo, postEarly, postInfo, mamaHold, restWalk, mamaAlertBar } from './mama.ts';
+import { pregInfo, postEarly, postInfo, mamaHold, restWalk, mamaAlertBar, mamaStop, lost } from './mama.ts';
 import { ageNow, profileOf, tplMinutes } from './plan.ts';
 import { render } from './render.ts';
 import { badgesWonHTML, confettiHTML, streak, streakAfter, sessionHead } from './session.ts';
@@ -265,22 +265,31 @@ export function cdBack(c, today = dk()): { days: number; from: number; stage: nu
   return { days, from, stage: Math.max(0, from - (days < 21 ? 1 : days < 42 ? 2 : 3)) };
 }
 /** v0.10.246 · Course ou corde : une marche de même durée au 3e trimestre et avant 12 semaines après une naissance ; ensuite, la course repart du tout début (HAS 2022, Goom 2019). */
-function mamaCd(c, today): { c: any; why: 'preg' | 'post' | 'again' } | null {
-  const act = trackOf(c.track).act; if (!CARDIO[act].impact) return null;
-  const G = pregInfo(today), I = postInfo(today), why = G && G.sa >= 28 ? 'preg' : I && (!I.birth || I.stage === 'rest' || I.stage === 'rebuild') ? 'post' : null;
-  if (why) { const min = Math.min(I?.birth && I.stage === 'rest' ? restWalk(I) : 30, stageMinutes(c.track, c.stage)), L = trackOf('walk').stages.map((_, i) => Math.abs(stageMinutes('walk', i) - min)); return { why, c: { ...c, track: 'walk', stage: L.indexOf(Math.min(...L)), top: undefined } }; }
+/** v0.10.275 · Zone ménagée et cardio : la muscu s'adaptait, la course continuait comme avant. Une marche de même durée (30 min au plus), le palier attend. */
+const CD_ZONES = { run: ['knee', 'ankle', 'hip', 'lowback'], rope: ['knee', 'ankle', 'hip', 'lowback', 'shoulder', 'elbow', 'wrist'], row: ['lowback', 'shoulder', 'elbow', 'wrist'] };
+export const cdCare = (act, today = dk()) => careZones(today).filter((z) => (CD_ZONES[act] || []).includes(z.z));
+const walkFor = (c, max) => { const min = Math.min(max, stageMinutes(c.track, c.stage)), L = trackOf('walk').stages.map((_, i) => Math.abs(stageMinutes('walk', i) - min)); return { ...c, track: 'walk', stage: L.indexOf(Math.min(...L)), top: undefined }; };
+/** Ce parcours force-t-il sur cette zone ? */
+export const cdHurts = (c, z) => !!(CD_ZONES[trackOf(c?.track).act] || []).includes(z);
+/** Une marche remplace la séance prévue. */
+export const cdSwap = (why) => ['preg', 'post', 'care'].includes(why);
+function mamaCd(c, today): { c: any; why: 'preg' | 'post' | 'again' | 'care' } | null {
+  const act = trackOf(c.track).act, hurt = cdCare(act, today).length > 0; if (!CARDIO[act].impact) return hurt ? { why: 'care', c: walkFor(c, 30) } : null;
+  const G = pregInfo(today), I = postInfo(today), why = G && G.sa >= 28 ? 'preg' : I && (!I.birth || I.stage === 'rest' || I.stage === 'rebuild' || (I as any).leak) ? 'post' : hurt ? 'care' : null;
+  if (why) return { why, c: walkFor(c, I?.birth && I.stage === 'rest' ? restWalk(I) : 30) };
   // reprise de CE sport depuis la naissance, sorties libres comprises (la corde ne valide pas le retour à la course)
-  if (I?.birth && !S.sessions.some((s) => s.cardio && s.date >= I.birth && trackOf(s.cardio.track).act === act) && !Object.keys(S.activities || {}).some((d) => d >= I.birth && actsOf(d).some((a) => a.sport === act && a.min >= 15))) { const track = act === 'run' ? 'run0' : c.track; return { why: 'again', c: { track, stage: 0, ok: 0, bad: 0, top: track === c.track ? c.top : undefined } }; }
+  if (I?.birth && (I as any).loss !== 1 && I.stage !== 'done' && !S.sessions.some((s) => s.cardio && s.date >= I.birth && trackOf(s.cardio.track).act === act) && !Object.keys(S.activities || {}).some((d) => d >= I.birth && actsOf(d).some((a) => a.sport === act && a.min >= 15))) { const track = act === 'run' ? 'run0' : c.track; return { why: 'again', c: { track, stage: 0, ok: 0, bad: 0, top: track === c.track ? c.top : undefined } }; }
   return null;
 }
 /** Le cardio d'aujourd'hui : palier allégé après une coupure, marche à la place de la course quand il le faut. */
 export function cdPlan(c, today = dk()): any { const m = mamaCd(c, today); if (m) return { c: m.c, why: m.why, back: null }; const back = cdBack(c, today), at = clampStage(c.track, c.stage), ill = !back && recovLeft() > 0;   // v0.10.251 : retour de maladie : un palier plus facile, comme les séances de muscu allégées
   return { c: back ? { ...c, stage: back.stage } : ill && at ? { ...c, stage: at - 1 } : c, why: null, back, ill }; }
 export const cdToday = (c, today = dk()) => cdPlan(c, today).c;
-export const mamaCdTxt = (why) => tr(why === 'preg' ? '3e trimestre : une marche à la place de la course. Tu préfères courir ? Vois d\'abord avec ta sage-femme.' : why === 'post' ? 'Pas de course ni de sauts avant 12 semaines : une marche à la place, le périnée d\'abord.' : 'Retour à la course : on repart du tout début. Fuites, sensation de poids dans le bassin ou douleur : arrête et parles-en à ta sage-femme.');
+export const mamaCdTxt = (why, act = 'run') => { if (why === 'care') { const Z = cdCare(act), n = Z.length ? Z : careZones(); return tr('On ménage {z} : une marche à la place, à ton allure. Ton palier t\'attend. Si marcher fait mal, repose-toi.', { z: zonesTxt(n) }); }
+  return tr(why === 'preg' ? '3e trimestre : une marche à la place de la course. Tu préfères courir ? Vois d\'abord avec ta sage-femme.' : why === 'post' && (postInfo() as any)?.leak ? 'Tu as noté des fuites ou une pesanteur : une marche à la place, le temps que ça passe.' : why === 'post' && lost() ? 'Pas encore de course ni de sauts : une marche à la place, à ton allure.' : why === 'post' ? 'Pas de course ni de sauts avant 12 semaines : une marche à la place, le périnée d\'abord.' : 'Retour à la course : on repart du tout début. Fuites, sensation de poids dans le bassin ou douleur : arrête et parles-en à ta sage-femme.'); };
 export const cdBackTxt = (b) => tr(mamaHold() ? 'Reprise après {t} : on repart au palier {n}. On reste à ce niveau, sans remonter.' : 'Reprise après {t} : on repart au palier {n}. Si ça passe, tu remontes dès la prochaine séance.', { t: b.days >= 14 ? tr('{n} semaines', { n: Math.round(b.days / 7) }) : tr('{n} jours', { n: b.days }), n: b.stage + 1 });
 export function startCardio(t, soft = false) {
-  const pl0 = cdPlan(t.cardio), c = pl0.why ? pl0.c : t.cardio, back = pl0.back, swap = pl0.why === 'preg' || pl0.why === 'post' ? pl0.why : '';
+  const pl0 = cdPlan(t.cardio), c = pl0.why ? pl0.c : t.cardio, back = pl0.back, swap = cdSwap(pl0.why) ? pl0.why : '';
   if (pl0.ill) soft = true;
   const full = clampStage(c.track, c.stage), stage = Math.max(0, (back ? back.stage : full) - (soft ? 1 : 0));
   S.active = { id: uid(), tplId: t.id, name: swap ? trackOf('walk').name : t.name, date: dk(), start: Date.now(), kind: 'cardio', track: c.track, stage, ...(swap ? { swap } : pl0.why ? { again: true } : {}), blocks: trackBlocks(c.track, stage), ...(back ? { back } : soft && full ? { soft: { from: full } } : {}), ...(recovLeft() > 0 ? { recov: true } : {}),
@@ -326,7 +335,7 @@ export function cdAnnounce(a, i) {
 }
 export const cdGo = () => {
   const a = S.active;
-  if (!a || a.run) return;
+  if (!a || a.run || mamaStop()) return;
   // v0.10.148 : la séance compte le jour où le chrono démarre (intro ouverte avant minuit)
   a.date = dk(); a.start = Date.now();
   a.run = { t0: Date.now(), paused: 0, pause: null, skip: 0 };
@@ -338,6 +347,7 @@ export const cdGo = () => {
 export function cdPause() {
   const a = S.active;
   if (!a?.run || a.ended) return;
+  if (a.run.pause && mamaStop()) return;   // v0.10.275 : un signe d'alerte a mis la séance en pause : pas de reprise sans réponse
   if (a.run.pause) { a.run.paused += Date.now() - a.run.pause; a.run.pause = null; say(tr('C\'est reparti')); }
   else { a.run.pause = Date.now(); say(tr('Pause')); }
   buzz(10); save(); render();
@@ -457,7 +467,7 @@ export function cardioView() {
       ${timelineHTML(a.blocks)}
       ${a.back ? `<div class="rec-note">${ic('history')}<span class="grow">${cdBackTxt({ ...a.back, stage: a.stage })}<button class="linkish cd-full" data-action="cd-full">${tr('Rester au palier {n}', { n: a.back.from + 1 })}</button></span></div>` : a.soft ? `<div class="rec-note">${ic('heart')}<span>${tr('Un palier plus facile, juste aujourd\'hui : ta progression ne bouge pas.')}</span></div>` : ''}
       <div class="cd-rows">${stageRows(a.track, a.stage)}</div>
-      ${pregInfo() || postEarly() ? `<p class="soft-note mama-sn">${ic('heart')}<span>${a.swap || a.again ? `${mamaCdTxt(a.swap || 'again')} ` : ''}${tr('Tu dois pouvoir parler pendant l\'effort. Arrête-toi au moindre signe inhabituel.')} <button class="linkish" data-action="mama-signs">${tr(pregInfo() ? 'Quand arrêter' : 'Quand consulter')}</button></span></p>` : ''}
+      ${a.swap === 'care' && !pregInfo() && !postEarly() ? `<p class="soft-note">${ic('shield')}<span>${mamaCdTxt('care', trackOf(tplById(a.tplId)?.cardio?.track).act)}</span></p>` : pregInfo() || postEarly() ? `<p class="soft-note mama-sn">${ic('heart')}<span>${a.swap || a.again ? `${mamaCdTxt(a.swap || 'again')} ` : ''}${tr('Tu dois pouvoir parler pendant l\'effort. Arrête-toi au moindre signe inhabituel.')} <button class="linkish" data-action="mama-signs">${tr(pregInfo() ? 'Quand arrêter' : 'Quand consulter')}</button></span></p>` : ''}
       ${warn ? `<div class="note warn">${tr('Sport à impact : démarre tout doucement. Une gêne aux genoux ou aux chevilles ? Passe au vélo ou à l\'elliptique.')}</div>` : ''}
       ${gpsAble(T.act) ? `<label class="switch-row cd-gps-sw"><span><b>${tr('Mesurer la distance')}</b><small>${tr('Avec le GPS, écran allumé. Le trajet n\'est ni gardé ni envoyé.')}</small></span><input type="checkbox" class="switch" data-setting="gps" ${S.settings.gps ? 'checked' : ''}></label>` : ''}
       ${['run', 'rope'].includes(T.act) ? cdRoutine('wrun', 'Avant de courir') : ''}

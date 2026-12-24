@@ -8,7 +8,7 @@ import { foodNoted, foodLow } from './foodlog.ts';
 import { sickOn, recovLeft } from './care.ts';
 import { LOC, nf, pl, tr, getLang } from './i18n.ts';
 import { $, BU, S, U, UI, addDays, avg7, bwN, catalogOf, daysBetween, dk, esc, fmtDate, fromKey, groupOf, kcalOf, kcalGoalOf, kg, nextTemplate, norm, protOf, round1, save, weekStart, perWeekAt, mealsOf, setPerWeek, nutritionAdvice, actsOf, foodWeek } from './core.ts';
-import { mamaOn, mamaAlert, mamaNoGoal, mamaRestHero, mamaSoft } from './mama.ts';
+import { mamaAlert, mamaNoGoal, mamaRestHero, mamaSoft, mamaQuiet } from './mama.ts';
 import { weekLog, pauseOn, perWeekOf, actCounts, pauseSet, pauseLeft } from './rank.ts';
 import { render } from './render.ts';
 import { recState, recovery, streak, deloadOn } from './session.ts';
@@ -149,10 +149,10 @@ export function weekFacts(ws, today = dk()): WeekFacts {
 export function weekTip(F: WeekFacts) {
   const goalP = +S.settings.protein || 0;
   // v0.10.255 · trop peu mangé, ou objectif atteint : le même avis que Nutrition, avant tout le reste (« Rien à changer » s'affichait à 1 100 kcal par jour)
-  const first: any = mamaOn() || sickOn() ? null : nutritionAdvice(); if (first?.low || first?.goal || first?.action === 'goal-set') return first.text;
+  const first: any = mamaQuiet() || sickOn() ? null : nutritionAdvice(); if (first?.low || first?.goal || first?.action === 'goal-set') return first.text;
   if (F.foodDays >= 4 && goalP && !F.unkP && F.prot < goalP * 0.85) return tr('Vise tes protéines : {a} g par jour en moyenne, pour {b} g prévus.', { a: nf(F.prot), b: nf(goalP) });
   // malade, en pause, après une naissance ou enceinte : aucun conseil d'entraînement
-  if (mamaOn() || sickOn() || pauseOn() || recovLeft() > 0) return '';
+  if (mamaQuiet() || sickOn() || pauseOn() || recovLeft() > 0) return '';
   // v0.10.245 : les calories d'abord (« Rien à changer » s'affichait après une semaine 500 kcal trop bas) ; un seul avis avec Nutrition
   const adv: any = nutritionAdvice(), dir = (GOALS[S.settings.goal] || GOALS.muscle).dir;
   if (/^(?:kcal-|cycle-open)/.test(adv?.action || '')) return adv.text;
@@ -179,7 +179,7 @@ export function weekCard(today = dk()) {
   const sum = [F.n ? ses(F) : '', F.foodDays >= 3 ? `${nf(F.kcal)} kcal` : '', F.dW != null && !mamaNoGoal() ? `${round1(F.dW) > 0 ? '+' : ''}${bwN(F.dW)} ${BU()}` : ''].filter(Boolean).join(' · ') || tr(pl(F.foodDays) ? '{n} jours de repas notés' : '{n} jour de repas noté', { n: F.foodDays });
   if (!UI.weekOpen && !foodLow(today)) return `<button class="card week-line" data-action="more" data-k="weekOpen" aria-expanded="false">${ic('calendar')}<span class="grow"><b>${tr('La semaine dernière')}</b><small>${sum}</small></span>${ic('chevR', 'chev')}</button>`;
   return `<div class="card week-card"><div class="row between nowrap"><h2>${tr('Ta semaine {x}', { x: weekSpan(ws) })}</h2></div>
-    ${F.n ? line('dumbbell', ses(F), `${nf(F.min)} min${F.recs && !mamaOn() ? ` · ${tr(pl(F.recs) ? '{n} records' : '{n} record', { n: F.recs })}` : ''}`) : ''}
+    ${F.n ? line('dumbbell', ses(F), `${nf(F.min)} min${F.recs && !mamaQuiet() ? ` · ${tr(pl(F.recs) ? '{n} records' : '{n} record', { n: F.recs })}` : ''}`) : ''}
     ${weekLog(today).find((w) => w.ws === ws)?.status === 'joker' && !calm(today) && streak(today).n > 0 ? line('flame', tr('Ta série continue'), tr('Une semaine incomplète par mois ne la coupe pas.')) : ''}
     ${F.gain ? line('up', esc(tr(F.gain.n)), `${F.gain.a} → ${F.gain.b}`) : ''}
     ${F.foodDays >= 3 ? line('food', tr('{a} kcal par jour en moyenne', { a: nf(F.kcal) }), tr('pour {a} prévues · {p} g de protéines · {n} jours notés', { a: nf(F.aim), p: `${nf(F.prot)}${F.unkP ? '+' : ''}`, n: F.foodDays })) : F.ticks >= 3 ? line('food', tr(pl(F.okDays) ? 'Calories atteintes {a} jours sur 7' : 'Calories atteintes {a} jour sur 7', { a: F.okDays })) : ''}

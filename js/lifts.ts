@@ -1,6 +1,6 @@
 import { tr } from './i18n.ts';
 import { $, S, U, UI, addDays, catalogOf, daysBetween, dk, esc, fmtDate, fromKg, incU, kg, norm, num, round1, round2, save, timed, toKg, uid } from './core.ts';
-import { mamaHold } from './mama.ts';
+import { mamaHold, lost } from './mama.ts';
 import { exHistory, setsOfResult } from './progress.ts';
 import { render } from './render.ts';
 import { celebrate, roundTo } from './session.ts';
@@ -78,7 +78,7 @@ export function openGoal(id = '', name = '') {
     <div class="grid2"><label class="field"><span>${tr(bw ? 'Lest' : 'Charge')} (${U()})</span><input id="lg-w" type="text" inputmode="decimal" maxlength="6" value="${s.w ? kg(U() === 'lb' ? round1(fromKg(s.w)) : s.w) : bw ? '0' : ''}"></label>
       <label class="field"><span>${T ? tr('Secondes') : tr('Reps')}</span><input id="lg-r" type="text" inputmode="numeric" maxlength="3" value="${s.r}"></label></div>
     ${st ? `<div class="bar" style="margin-top:14px"><i style="width:${st.pct}%"></i></div><p class="small muted center" style="margin:8px 0 0">${st.pct} %${st.eta ? ` · ${tr('à ce rythme : {d}', { d: fmtDate(st.eta, { month: 'long', year: 'numeric' }) })}` : ''}</p>` : ''}
-    <p class="small muted" style="margin:12px 0">${tr(mamaHold() ? 'Pendant la grossesse et la reprise, on n\'augmente pas les charges : garde cet objectif pour plus tard.' : 'Atteint quand tu notes une vraie série à cette charge, avec au moins ces reps. Ton programme ne change pas.')}</p>
+    <p class="small muted" style="margin:12px 0">${tr(mamaHold() && lost() ? 'Pendant la reprise, on n\'augmente pas les charges : garde cet objectif pour plus tard.' : mamaHold() ? 'Pendant la grossesse et la reprise, on n\'augmente pas les charges : garde cet objectif pour plus tard.' : 'Atteint quand tu notes une vraie série à cette charge, avec au moins ces reps. Ton programme ne change pas.')}</p>
     <button class="primary block big" data-action="lg-save">${tr('Enregistrer')}</button>`}
     ${g ? `<button class="plain block danger-text" data-action="lg-del" data-id="${esc(g.id)}">${tr('Supprimer cet objectif')}</button>` : ''}
     <button class="plain block" data-action="sheet-close">${tr('Fermer')}</button>`;

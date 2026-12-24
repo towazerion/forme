@@ -1,7 +1,7 @@
 import { own, tr } from './i18n.ts';
 import { cloudPut, cloudQueue, cloudState, cloudUser, cloudPushFresh, cloudPushSummary } from './cloud.ts';
 import { S, U, addDays, avg7, dk, esc, fmtDate, fromKey, fromKg, kg, norm, toKg, weekStart, dbGear, catalogOf } from './core.ts';
-import { mamaOn } from './mama.ts';
+import { mamaQuiet } from './mama.ts';
 import { RANK_TIERS, emblem, rankOf, rankState, weekPaused } from './rank.ts';
 import { BADGES } from './stats.ts';
 import { ic } from './ui.ts';
@@ -187,7 +187,7 @@ export function levelKeep() {
 }
 /** Le texte d'alerte : quelle série refaire, avant quand, pour garder son niveau. */
 export function levelWarn(L = levelState()) {
-  if (L.dropTo == null || mamaOn()) return '';   // enceinte ou après la naissance : pas d'incitation à soulever lourd
+  if (L.dropTo == null || mamaQuiet()) return '';   // enceinte ou après la naissance : pas d'incitation à soulever lourd
   const f = L.fams.filter((x) => x.drop).sort((a, b) => a.exp.localeCompare(b.exp))[0];
   if (!f) return '';
   return tr('Pour garder {l}, refais {b} ({e}) avant le {d}.', { l: tr(LV_NAMES[L.t]), b: esc(f.best), e: esc(tr(f.ex).toLowerCase()), d: fmtDate(f.exp, { day: 'numeric', month: 'long' }) });
@@ -241,7 +241,7 @@ export function oldRankBadge() {
 
 /* ---------- Écrans ---------- */
 const famRow = (f: FamState) => `<div class="lv-row">${emblem(f.t, 40)}<span class="grow"><b>${esc(tr(f.label))}</b>
-  <small>${esc(tr(f.ex))} · ${esc(f.best)}</small>${f.drop && !mamaOn() ? `<small class="lv-exp">${tr('compte jusqu\'au {d}', { d: fmtDate(addDays(f.exp, -1), { day: 'numeric', month: 'long' }) })}</small>` : ''}
+  <small>${esc(tr(f.ex))} · ${esc(f.best)}</small>${f.drop && !mamaQuiet() ? `<small class="lv-exp">${tr('compte jusqu\'au {d}', { d: fmtDate(addDays(f.exp, -1), { day: 'numeric', month: 'long' }) })}</small>` : ''}
   ${f.top ? `<small>${tr('Tout en haut')}</small>` : `<span class="bar"><i style="width:${Math.round(f.pct * 100)}%"></i></span><small>${tr('{a} : {b}', { a: tr(LV_NAMES[f.t + 1]), b: esc(f.next) })}</small>`}</span>
   <span class="lv-pill">${tr(LV_NAMES[f.t])}</span></div>`;
 

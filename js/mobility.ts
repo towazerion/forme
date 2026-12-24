@@ -7,7 +7,7 @@ import { $, S, addDays, capacityOf, dk, esc, groupOf, save, uid, nextTemplate } 
 import { moveSvg } from './demo.ts';
 import { flowSay, flowSec, openFlow } from './flow.ts';
 import type { FlowBlock } from './flow.ts';
-import { pregInfo, postRest, postEarly } from './mama.ts';
+import { pregInfo, postRest, postEarly, lost, mamaStop } from './mama.ts';
 import { MOVES, ROUTINES } from './mobdata.ts';
 import type { Routine } from './mobdata.ts';
 import { profileOf } from './plan.ts';
@@ -97,8 +97,8 @@ export function openRoutine(id: string) {
   const { mv, off } = routineMoves(r), rest = postRest();
   $('#sheet-title').textContent = tr(r.name);
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 10px">${tr(r.sub)} · ${routineMin(r)} min</p>
-    ${off ? `<div class="hint with-ic">${ic('heart')}<span>${tr(pl(off) ? '{n} mouvements retirés pour s\'adapter à toi (grossesse, reprise ou zone ménagée).' : '{n} mouvement retiré pour s\'adapter à toi (grossesse, reprise ou zone ménagée).', { n: off })}</span></div>` : ''}
-    ${rest ? `<div class="hint with-ic">${ic('info')}<span>${tr('Après la naissance, commence tout doucement, et demande d\'abord l\'avis de ta sage-femme ou de ton médecin.')}</span></div>` : ''}
+    ${off ? `<div class="hint with-ic">${ic('heart')}<span>${tr(lost() ? (pl(off) ? '{n} mouvements retirés pour s\'adapter à toi.' : '{n} mouvement retiré pour s\'adapter à toi.') : pl(off) ? '{n} mouvements retirés pour s\'adapter à toi (grossesse, reprise ou zone ménagée).' : '{n} mouvement retiré pour s\'adapter à toi (grossesse, reprise ou zone ménagée).', { n: off })}</span></div>` : ''}
+    ${rest ? `<div class="hint with-ic">${ic('info')}<span>${tr(lost() ? 'Commence tout doucement, et demande d\'abord l\'avis de ta sage-femme ou de ton médecin.' : 'Après la naissance, commence tout doucement, et demande d\'abord l\'avis de ta sage-femme ou de ton médecin.')}</span></div>` : ''}
     ${capacityOf(profileOf()).senior ? `<div class="hint with-ic">${ic('info')}<span>${tr('Garde un appui à portée de main pour les mouvements debout, et relève-toi lentement.')}</span></div>` : ''}
     <div class="mob-list">${mv.map(([k, s]) => `<div class="mob-mv">${moveSvg(MOVES[k], true)}<span class="grow"><b>${esc(tr(MOVES[k].name))}</b><small>${fmtSec(s)}${MOVES[k].two ? ` · ${tr('de chaque côté')}` : ''}</small></span></div>`).join('')}</div>
     ${mv.length ? `<div class="go-stick"><button class="primary block big with-ic" data-action="mob-go" data-id="${r.id}">${ic('play')}${tr('Commencer')}</button></div>` : `<p class="empty">${tr('Aucun mouvement de cette routine ne te convient en ce moment. Essaie-en une autre.')}</p>`}
@@ -106,6 +106,7 @@ export function openRoutine(id: string) {
   showSheet();
 }
 export function startRoutine(id: string) {
+  if (mamaStop()) return;   // v0.10.275 : « aucune séance » vaut aussi pour la mobilité et le minuteur
   const r = ROUTINES.find((x) => x.id === id); if (!r) return;
   const blocks = routineBlocks(routineMoves(r).mv);
   const inS = inSess() && S.active.kind !== 'cardio' && S.active.items?.length > 0 && !S.active.items.some((x) => x.setsDone || x.outcome);   // avant la première série
@@ -150,6 +151,7 @@ export function openTimer() {
   showSheet();
 }
 export function startTimer(p: { w: number; r: number; n: number; m?: string }, title: string) {
+  if (mamaStop()) return;
   openFlow({ title, blocks: timerBlocks(p), rounds: p.m === 'amrap',
     done: ({ sec, rounds }) => (p.m === 'amrap' ? tr(pl(rounds) ? '{n} tours en {t}' : '{n} tour en {t}', { n: rounds, t: fmtSec(Math.max(0, sec - 10)) }) : undefined) });
 }
