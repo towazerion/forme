@@ -10,7 +10,7 @@ import { onlineClubInvite } from './clubs.ts';
 import { $, addDays, barOf, barW, timed, daysBetween, dk, esc, exName, fmtDate, fromKey, fromKg, kg, newExercise, norm, round1, S, save, smooth, toKg, U, UI, uid, alignLoads, weekStart, perWeekAt } from './core.ts';
 import { nameOf, onlineInvite, teamTotal, friendsOnly, idleDays } from './friends.ts';
 import { friendLv, levelForFriends, lvEmblem, lvLabel } from './level.ts';
-import { go } from './main.ts';
+import { goTo } from './main.ts';
 import { qrSvg } from './qr.ts';
 import { countedActDays } from './rank.ts';
 import { render } from './render.ts';
@@ -154,7 +154,11 @@ export function duelPct(days, goal = S.settings.perWeek) {   // v0.10.263 : l'ob
   return Math.min(100, Math.round((new Set<any>(days).size / per) * 100));
 }
 /** Mon duel de la semaine en cours (ou à venir), s'il y en a un. */
-export const activeDuel = (today = dk()) => social().challenges.find((c) => c.t === 'p' && c.e >= today) || null;
+export const activeDuel = (today = dk()) => { const L = social().challenges.filter((c) => c.t === 'p' && c.e >= today); return L.find((c) => !deadDuel(c, today)) || L[0] || null; };
+/** Un duel qui chevauche cette période (le jeudi, celui de la semaine prochaine se propose pendant celui-ci). */
+export const duelOn = (s, e, today = dk()) => social().challenges.find((c) => c.t === 'p' && c.e >= today && c.s <= e && c.e >= s && !deadDuel(c, today)) || null;
+/** v0.10.266 · proposé, jamais accepté, et la semaine est entamée : ne bloque plus un autre duel. */
+export const deadDuel = (d, today = dk()) => !!d && !!d.mine && !Object.keys(d.peers || {}).length && today >= addDays(String(d.at || '') > d.s ? d.at : d.s, 2);
 export const activeChallenges = () => social().challenges.filter((c) => dk() <= c.e).sort((a, b) => a.e.localeCompare(b.e));
 
 /** Défi → contenu du lien : [1, id, type, objectif, début, fin, titre, exercice, qui envoie (id, prénom), son score]. */
@@ -214,6 +218,8 @@ export function addChallenge(t, g, s, e, x = '', team = false, guild = '') {
   return c;
 }
 
+/** Un duel gagné parce que l'autre n'a pas pu s'entraîner ne se raconte pas comme une victoire. */
+const duelWonTxt = (st) => (st.perfect ? tr('Vous avez tenu votre semaine, tous les deux.') : st.other ? tr('{v} % de ton programme, contre {o} %. Bien joué !', { v: st.v, o: st.other }) : st.v >= 100 ? tr('Ta semaine est bouclée.') : tr('Tu as tenu {v} % de ton programme.', { v: st.v }));
 /** Marque (et fête) les défis réussis ; à appeler après une séance. */
 export function checkChallenges() {
   let won = null;
@@ -223,13 +229,12 @@ export function checkChallenges() {
     if (st.won) { c.done = dk(); won = c; }
   }
   // v0.10.263 : un duel se fête quand il est réglé (le lundi, le score de l'autre n'était parfois pas encore arrivé)
-  const duels = social().challenges.filter((c) => c.t === 'p' && !c.md);
   settleChallenges();
-  won ||= duels.find((c) => c.md === 'or') || null;
+  won ||= social().challenges.find((c) => c.fete && !c.feteAt && c.e >= addDays(dk(), -14)) || null;
   if (won) {
-    save();
+    delete won.fete; won.feteAt = dk(); save();
     celebrate({ color: '#2f6bff', confetti: ['#5b9bff', '#2f5bea', '#ffd60a', '#ffffff'], art: `<div class="cel-flame ch-won">${ic('flag')}</div>`,
-      eyebrow: won.t === 'p' ? challengeState(won).perfect ? tr('Match parfait') : tr('Duel gagné') : tr('Défi réussi'), title: esc(chName(won)), sub: won.t === 'p' ? tr('{v} % de ton programme, contre {o} %. Bien joué !', { v: challengeState(won).v, o: challengeState(won).other }) : Object.keys(won.peers || {}).length ? tr('Envoie ton score à tes amis depuis Amis › Défis.') : tr('Objectif atteint. Tu peux en lancer un autre.') });
+      eyebrow: won.t === 'p' ? challengeState(won).perfect ? tr('Match parfait') : tr('Duel gagné') : tr('Défi réussi'), title: esc(chName(won)), sub: won.t === 'p' ? duelWonTxt(challengeState(won)) : won.team ? tr('Objectif atteint, à vous tous.') : won.online && S.settings.share !== false && friendsOnly().length ? tr('Objectif atteint. Tes amis le voient dans leur fil.') : Object.keys(won.peers || {}).length ? tr('Envoie ton score à tes amis depuis Amis › Défis.') : tr('Objectif atteint. Tu peux en lancer un autre.') });
   }
   return won;
 }
@@ -284,10 +289,11 @@ export function challengeRow(c) {
 export function challengeLine() {
   const over = calm() ? null : chOvertaken()[0];
   if (over) return `<button class="ch-line warn" data-action="ch-open" data-id="${over.c.id}">${ic('flag')}<span class="grow">${tr('<b>{x}</b> t\'a dépassé', { x: esc(over.n) })} · ${esc(chName(over.c))}</span>${ic('chevR', 'chev')}</button>`;
-  const c = activeChallenges().filter((x) => dk() >= x.s)[0];
+  const live = activeChallenges().filter((x) => dk() >= x.s && !(x.t === 'p' && calm())), pend = (x) => x.t === 'p' && x.mine && !Object.keys(x.peers || {}).length, c = live.find((x) => !pend(x)) || live[0];
   if (!c) return '';
+  if (pend(c)) return `<button class="ch-line" data-action="ch-open" data-id="${esc(c.id)}">${ic('swords')}<span class="grow">${tr('Duel avec {x} : en attente', { x: esc(nameOf(c.x)) })}</span>${ic('chevR', 'chev')}</button>`;   // « 33 % · 0 % » accusait quelqu'un qui n'avait rien vu
   const st = challengeState(c);
-  return `<button class="ch-line" data-action="friends-open">${ic(st.won ? 'check' : 'flag')}<span class="grow">${esc(chName(c))}</span><b>${c.t === 'p' ? `${st.v} % · ${st.other} %` : c.t === 's' ? `${st.v} / ${c.g}` : c.t === 'v' ? `${kg(st.v)} / ${kg(c.g)} t` : c.t === 'c' ? `${st.v} / ${c.g} min` : `+${kg(st.v)} / ${kg(c.g)} %`}</b></button>`;
+  return `<button class="ch-line" data-action="friends-open" data-k="challenges">${ic(st.won ? 'check' : 'flag')}<span class="grow">${esc(chName(c))}</span><b>${c.t === 'p' ? `${st.v} % · ${st.other} %` : c.t === 's' ? `${st.v} / ${c.g}` : c.t === 'v' ? `${kg(st.v)} / ${kg(c.g)} t` : c.t === 'c' ? `${st.v} / ${c.g} min` : `+${kg(st.v)} / ${kg(c.g)} %`}</b></button>`;
 }
 /** Qui m'est passé devant depuis que j'ai regardé le défi (défis à plusieurs, pas en équipe). */
 export function chOvertaken() {
@@ -345,9 +351,11 @@ export function medals() { const o: any = social(); if (!Array.isArray(o.medals)
 /** Donne les médailles dues (défi réussi, ou terminé avec au moins un point) ; une victoire part dans le fil. */
 export function settleChallenges(today = dk()) {
   let n = 0;
+  // v0.10.266 : pas tant que ce téléphone n'a pas relu mes séances (une tablette en retard gravait « terminé » par-dessus la médaille d'or). Sans synchro qui passe : deux semaines après la fin
+  const late = !!cloudUser() && !(Date.now() - Date.parse(cloudState().syncAt || '') < 3600e3);
   const alone = [];   // v0.10.263 : duels restés sans réponse, retirés sans médaille ni message
   for (const c of social().challenges) {
-    if (c.md || today < c.s) continue;
+    if (c.md || today < c.s || (late && today <= addDays(c.e, 14))) continue;
     // v0.9.89 : un défi en ligne à plusieurs ne se règle qu'une fois les scores de tous arrivés : le serveur en accepte
     // jusqu'au lendemain de la fin, donc à partir du surlendemain, avec des scores relus après ce lendemain
     if (c.online && (c.t === 'p' || Object.keys(c.peers || {}).length) && today <= c.e) { const st0 = challengeState(c, today); if (c.t === 'p' || !st0.won) continue; }
@@ -361,9 +369,9 @@ export function settleChallenges(today = dk()) {
     const k = st.won && (c.t !== 'p' || st.over) ? 'or' : st.over && mine > 0 ? 'fini' : '';
     if (!k) { if (c.online && today > addDays(c.e, 7)) { c.md = 'rien'; n++; } continue; }   // réglé sans médaille : il pourra être quitté (limite de 50 défis)
     const b = Object.keys(c.peers || {}).length && !c.team && c.t !== 'p' ? chBoard(c, mine) : null;
-    c.md = k;
+    c.md = k; c.mdAt = new Date().toISOString();
     // v0.10.140 : un défi gagné vu tard (onglet Défis ouvert des semaines après) est daté de sa fin, pas d'aujourd'hui, et ne part pas dans le fil
-    const won = c.done || (st.over ? c.e : today); if (k === 'or' && !c.done) c.done = won;
+    const won = c.done || (st.over ? c.e : today); if (k === 'or' && !c.done) { c.done = won; if (won >= addDays(today, -10)) c.fete = 1; }   // réglé en ouvrant Défis : la fête attend la fin de la prochaine séance
     medals().push({ id: c.id, n: cleanStr(c.n, 60), t: c.team ? 'e' : c.t, ...(c.t === 'v' ? { v: 1 } : {}), k, d: k === 'or' ? won : c.e, ...(b ? { r: b.find((x) => x.me).pos, of: b.length } : {}) });
     n++;
     // dans le fil : seulement une victoire récente (pas les anciens défis rattrapés à la mise à jour)
@@ -409,7 +417,8 @@ export function openNewChallenge() {
 }
 /** v0.10.265 · du lundi au mercredi, un duel se joue cette semaine ; à partir du jeudi, la semaine suivante (avant : un duel lancé le vendredi portait sur une semaine presque finie). */
 export const duelStart = (today = dk()) => { const s = weekStart(today); return daysBetween(s, today) >= 3 ? addDays(s, 7) : s; };
-const spanTxt = (s, e) => tr('du {a} au {b}', { a: fmtDate(s, { day: 'numeric', ...(s.slice(0, 7) === e.slice(0, 7) ? {} : { month: 'short' }) }), b: fmtDate(e, { day: 'numeric', month: 'short' }) });
+/** « du 28 déc. au 3 janv. », « du 4 au 10 janv. » ; en anglais « from Jan 4 to 10 ». */
+export const spanTxt = (s, e) => { const same = s.slice(0, 7) === e.slice(0, 7), en = getLang() === 'en', f = { day: 'numeric', month: 'short' } as any; return tr('du {a} au {b}', { a: fmtDate(s, same && !en ? { day: 'numeric' } : f), b: same && en ? String(+e.slice(8)) : fmtDate(e, f) }); };
 /** Modèles de défis, en tuiles : un geste puis l'objectif (le duel : un ami). v0.10.265 : datés, et à la mesure de mes vrais amis. */
 export function chTemplates(today = dk()) {
   const on = !!cloudUser(), per = S.settings.perWeek || 3, d0 = fromKey(today), late = d0.getDate() >= 20, tiles: any[] = [];
@@ -418,9 +427,9 @@ export function chTemplates(today = dk()) {
   if (on) { const ds = duelStart(today); tiles.push({ action: fr.length ? 'duel-new' : 'am-invite', ic: 'swords', b: tr('Duel'), sub: fr.length ? spanTxt(ds, addDays(ds, 6)) : tr('Invite d\'abord quelqu\'un') }); }
   tiles.push({ action: 'ch-pick', data: { t: 's', g, s, e }, ic: 'flag', b: tr('{m} à ton rythme', { m: month[0].toUpperCase() + month.slice(1) }), sub: tr('{n} séances', { n: g }) });
   if (on) {
-    const L = fr.map((f) => ({ w: weeksOf(f.sum, today), idle: idleDays(f) ?? 99 })).filter((x) => x.w && x.idle <= 21).sort((x, y) => x.idle - y.idle).slice(0, 3), ms = addDays(weekStart(today), 7), me = addDays(ms, 13);
+    const cc = cloudCache(), L = fr.map((f) => ({ w: weeksOf(f.sum, today), idle: idleDays(f, cc) ?? 99 })).filter((x) => x.w && x.idle <= 21).sort((x, y) => x.idle - y.idle).slice(0, 3), ms = addDays(weekStart(today), 7), me = addDays(ms, 13);
     const gt = Math.max(2, Math.round(0.8 * 2 * (per + L.reduce((n, x) => n + x.w.pw, 0))));
-    tiles.push(L.length ? { action: 'ch-pick', data: { t: 's', g: gt, s: ms, e: me, team: 1 }, ic: 'users', b: tr('Deux semaines en équipe'), sub: tr('{n} séances à vous tous, dès lundi', { n: gt }) } : { action: 'am-invite', ic: 'users', b: tr('Deux semaines en équipe'), sub: tr('Invite d\'abord quelqu\'un') });
+    tiles.push(L.length ? { action: 'ch-pick', data: { t: 's', g: gt, s: ms, e: me, team: 1 }, ic: 'users', b: tr('Deux semaines en équipe'), sub: tr('{n} séances à vous tous, dès le {d}', { n: gt, d: fmtDate(ms, { day: 'numeric', month: 'short' }) }) } : { action: 'am-invite', ic: 'users', b: tr('Deux semaines en équipe'), sub: tr('Invite d\'abord quelqu\'un') });
   }
   if (!calm(today)) {
     const wd = daysBetween(weekStart(today), today), sat = addDays(weekStart(today), 5);
@@ -729,7 +738,7 @@ export function openLinkPaste() {
 
 /* Actions de cet écran ; main.ts les ajoute à la carte ACTIONS. */
 export const ACTIONS_SOCIAL = {
-  'friends-open': (el) => { if (el?.dataset?.k) UI.amisTab = el.dataset.k; UI.editTpl = null; UI.rank = false; if (UI.tab === 'friends') render(true); else go('friends'); },
+  'friends-open': (el) => { if (el?.dataset?.k) { UI.amisTab = el.dataset.k; UI.club = null; } UI.editTpl = null; UI.rank = false; goTo('friends'); },
   'ch-new': () => openNewChallenge(),
   'link-paste': () => openLinkPaste(),
   'ch-pick': (el) => pickChallenge(el.dataset.t, +el.dataset.g, el.dataset.s, el.dataset.e, '', el.dataset.team === '1'),

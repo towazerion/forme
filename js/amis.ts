@@ -10,14 +10,14 @@ import { $, addDays, daysBetween, distT, dk, DU, esc, MI, S, UI, weekStart, summ
 import { commentsHTML, dayOf, groupsOf, momentCard, reactBar, recOf, visChip, workedFigure } from './feedlife.ts';
 import { agoTxt, duelHTML, duelProposals, duelPropsHTML, friendChallengeRows, friendsOnly, idleDays, nameOf, onlineCard, openFriendChallenges, recruitHTML } from './friends.ts';
 import { friendLv, lvEmblem, lvLabel } from './level.ts';
-import { go } from './main.ts';
+import { goTo } from './main.ts';
 import { avatarHTML } from './profile.ts';
 import { compressPhoto } from './progress.ts';
 import { PUB, PUB_PHOTOS, feedChips, feedSrc, followBtn, loadPub, pubCache, pubFeedHTML, pubForMe } from './public.ts';
 import { actWeekDays } from './rank.ts';
 import { render } from './render.ts';
 import { shortGroup } from './session.ts';
-import { activeChallenges, activeDuel, chTemplatesHTML, challengeRow, cleanStr, feedNums, friendsTab, isDay, medalSvg, medalsHTML, myName, settleChallenges, social } from './social.ts';
+import { activeChallenges, chTemplatesHTML, challengeRow, cleanStr, feedNums, friendsTab, isDay, medalSvg, medalsHTML, myName, settleChallenges, social } from './social.ts';
 import { dataUrlBlob } from './sync.ts';
 import { ic, showSheet, toast, closeSheet } from './ui.ts';
 
@@ -312,7 +312,7 @@ export function weekRings(c, me) {
   const fr = friendsOnly(c), sent = c.friends.filter((f) => f.status === 'sent'), mine = myWeeks();
   if (!fr.length) return firstFriendHTML(c);
   const when = (n) => (n == null ? tr('pas encore') : n === 0 ? tr('aujourd\'hui') : n === 1 ? tr('hier') : tr('{n} jours', { n }));
-  const list = fr.map((f) => ({ f, idle: idleDays(f), w: weeksOf(f.sum) }))
+  const list = fr.map((f) => ({ f, idle: idleDays(f, c), w: weeksOf(f.sum) }))
     .sort((a, b) => (a.idle ?? 999) - (b.idle ?? 999) || a.f.name.localeCompare(b.f.name, 'fr'));
   const ring = (r) => { const R = 25, C = 2 * Math.PI * R, off = Math.round(C * (1 - Math.min(1, r))); return `<svg class="am-ring" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="${R}"/><circle class="fg" cx="28" cy="28" r="${R}" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${off}"/></svg>`; };
   const early = weekLeft() > 5;   // lundi et mardi : personne n'est en retard
@@ -394,11 +394,11 @@ VIEWS.friends = () => {
 /** Défis (v0.9.87) : à rejoindre, en cours, lancer, médailles, terminés. Le reste (cartes, liens, parrainage) est rangé ailleurs. */
 export function defisHTML(c, me) {
   settleChallenges();
-  const o = social(), today = dk(), duel = activeDuel();
+  const o = social(), today = dk(), duels = o.challenges.filter((x) => x.t === 'p' && x.e >= today).sort((a, b) => a.s.localeCompare(b.s));
   const active = activeChallenges().filter((x) => x.t !== 'p');
   const past = o.challenges.filter((x) => x.e < today).sort((a, b) => b.e.localeCompare(a.e)).slice(0, 8);
   const props = c ? duelProposals(c, me) : [], open = c ? openFriendChallenges(c, me) : [];
-  const cur = `${duel ? duelHTML(c, me, false) : ''}${active.length ? `<div class="card social-card am-chs">${active.map(challengeRow).join('')}</div>` : ''}`;
+  const cur = `${duels.map((d) => duelHTML(c, me, false, d)).join('')}${active.length ? `<div class="card social-card am-chs">${active.map(challengeRow).join('')}</div>` : ''}`;
   return `${props.length || open.length ? `<div class="section-label">${tr('À rejoindre')}</div><div class="card social-card">${duelPropsHTML(c, me)}${friendChallengeRows(open, c)}</div>` : ''}
     ${cur ? `<div class="section-label am-now">${tr('En cours')}</div>${cur}` : ''}
     ${c ? `${lastWeekCard(c, me)}${weekBlock(c, me)}` : ''}
@@ -421,7 +421,7 @@ export const ACTIONS_AMIS = {
       <div class="card duo-card">${duoAll(c).map((x) => duoRow(x, cloudUser()?.id)).join('') || `<p class="empty">${tr('Ajoute d\'abord un ami')}</p>`}</div>`;
     showSheet();
   },
-  'am-tab': (el) => { if (el.closest?.('#sheet')) closeSheet(); UI.amisTab = el.dataset.k; UI.club = null; if (UI.tab !== 'friends') { go('friends'); return; } render(); window.scrollTo({ top: 0 }); },
+  'am-tab': (el) => { if (el.closest?.('#sheet')) closeSheet(); UI.amisTab = el.dataset.k; UI.club = null; if (UI.tab !== 'friends') { goTo('friends'); return; } render(); window.scrollTo({ top: 0 }); },
   'sum-photo-del': () => {
     const s = UI.summary; if (!s) return;
     if (s.photo) sumPhotoFeed(false);

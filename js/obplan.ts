@@ -90,7 +90,7 @@ export function mineHTML(d) {
         <div class="mine-f">${f(x, j, i, 'sets', tr('Séries'))}${f(x, j, i, 'min', tr(/\(secondes/.test(x.name) ? 'Sec. min' : 'Reps min'))}${f(x, j, i, 'max', tr(/\(secondes/.test(x.name) ? 'Sec. max' : 'Reps max'))}${f(x, j, i, 'w', assisted(x.name) ? tr('Aide') : x.bw ? tr('Lest') : tr('Charge'), U())}</div></div>`).join('')}
       ${t.ex.length < MAX_X ? `<button class="tinted block with-ic" data-action="mine-xadd" data-t="${j}">${ic('plus')}${tr('Ajouter un exercice')}</button>` : ''}</div>`).join('')}
     ${d.mine.length < MAX_T ? `<button class="block with-ic" data-action="mine-tadd">${ic('plus')}${tr('Ajouter une séance')}</button>` : ''}
-    <p class="ob-note">${tr('La charge est facultative : sans elle, Forme t\'en propose une à la première séance. Ordre, repos et techniques se règlent ensuite dans Profil › Programme.')}</p></div>`;
+    <p class="ob-note">${tr('La charge est facultative : sans elle, Forme t\'en propose une à la première séance. Ordre, repos et techniques se règlent ensuite dans Profil › Mon programme.')}</p></div>`;
 }
 /** Le programme recopié, au format de l'app. Les séances vides sont laissées de côté. */
 export function mineTemplates(d) {

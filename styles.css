@@ -1672,7 +1672,6 @@ html.dark { --faint: rgba(245, 242, 255, .53); }
    ========================================================= */
 /* Accueil : carte « Aujourd'hui » */
 .today-card { padding: 16px 16px 14px; }
-.today-h { display: flex; justify-content: space-between; align-items: center; margin: 0 2px 12px; }
 .streak-line { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8438rem; font-weight: 680; color: var(--muted); }
 .streak-line .ic { width: 16px; height: 16px; margin: 0; }
 .streak-line.on { color: var(--text); }
@@ -1764,7 +1763,6 @@ button.today-hint { width: 100%; min-height: 0; padding: 8px 0 0; background: no
 .streak-best { display: flex; flex-direction: column; align-items: center; padding: 4px 9px; border-radius: 12px; background: var(--fill); line-height: 1.1; }
 .streak-best b { font-size: 0.9375rem; font-weight: 720; }
 .streak-best small { font-size: 0.6562rem; font-weight: 620; color: var(--muted); }
-.today-card .today-h { margin-bottom: 10px; }
 
 /* v37 : boutons principaux et calendrier en couleur (celles du moment : muscles de la séance,
    ou la couleur de l'écran), assombries juste ce qu'il faut pour un texte blanc lisible */
@@ -2080,6 +2078,8 @@ html.dark .act-strip > .ic, html.dark .act-add, html.dark .act-kcal, html.dark .
 .daily-seg { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; margin: 0; }
 .plan-prof { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--hair); }
 .plan-prof small { display: block; }
+button.plan-prof { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 0; padding: 14px 0 0; border: 0; border-top: 1px solid var(--hair); border-radius: 0; background: none; box-shadow: none; text-align: left; font-weight: inherit; }
+button.plan-prof .chev { width: 16px; height: 16px; margin: 0; color: var(--muted); }
 .plan-card .tinted.block { justify-content: center; }
 
 /* =========================================================
@@ -2416,20 +2416,6 @@ button.busy { opacity: .6; pointer-events: none; }
 .am-av { width: 34px; height: 34px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 0.875rem; color: #fff;
   background: linear-gradient(140deg, var(--a1, #7b8bff), var(--a2, #4a5bd6)); border: 2px solid rgba(255, 255, 255, .65); }
 .am-av.me { --a1: #ff8f6b; --a2: #e8456f; }
-.am-strip { display: flex; gap: 10px; overflow-x: auto; margin: 0 -16px; padding: 2px 16px 6px; scrollbar-width: none; }
-.am-strip::-webkit-scrollbar { display: none; }
-.am-duo { flex: 0 0 auto; width: 156px; margin: 0; padding: 12px; border-radius: 22px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left; color: var(--text); }
-.am-duo .am-avs { display: flex; }
-.am-duo .am-av + .am-av { margin-left: -10px; }
-.am-duo b { font-size: 1.5rem; line-height: 1; display: flex; align-items: center; gap: 4px; }
-.am-duo b .ic { width: 20px; height: 20px; margin: 0; color: #ff8a3d; }
-.am-duo small { color: var(--muted); font-size: 0.75rem; line-height: 1.25; font-weight: 500; }
-.am-duo small.am-warn { color: #e0701c; font-weight: 650; }
-.am-duo.warn { box-shadow: var(--glass-hi), var(--shadow), 0 0 0 1.5px rgba(255, 138, 61, .6); }
-.am-week { display: flex; gap: 4px; width: 100%; }
-.am-week i { flex: 1; height: 5px; border-radius: 3px; background: var(--hair); }
-.am-week i.y { background: linear-gradient(90deg, #ff8a3d, #ff5a6e); }
-.am-week i.h { background: rgba(255, 138, 61, .35); }
 .am-lb { padding: 14px 16px; margin-top: 12px; }
 .am-lb-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
 .am-lb-h small { display: block; color: var(--muted); font-size: 0.75rem; }
@@ -2570,7 +2556,7 @@ span.am-chip { cursor: default; }
 .rk-proj .ic { width: 22px; height: 22px; color: var(--rk); flex: none; }
 
 /* v0.9.15 : modèles de défis, duel de la semaine, parrainage, aperçu d'invitation */
-.ch-tpl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 6px; }
+.ch-tpl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
 .ch-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 14px; border-radius: 20px; text-align: left; min-height: 112px; }
 .ch-tile .ic { width: 22px; height: 22px; margin: 0 0 2px; color: #ff8f6b; }
 .ch-tile b { font-size: 0.9375rem; line-height: 1.2; }
@@ -2960,18 +2946,6 @@ button.hero-feel { padding: 3px 4px; min-height: 32px; }
 
 /* v0.9.48 : onglet Amis plus lisible (carte « Ta semaine », amis en ronds, cartes de séance compactes, Défis rangés) */
 .am-seg-n { font-style: normal; display: inline-grid; place-items: center; min-width: 17px; height: 17px; margin-left: 5px; padding: 0 4px; border-radius: 9px; background: #ff375f; color: #fff; font-size: 0.6562rem; font-weight: 800; vertical-align: 1px; }
-.am-wk { padding: 12px 16px 4px; margin-top: 12px; }
-.am-wk-h { font-size: 0.75rem; font-weight: 750; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
-.am-wk-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 0; padding: 10px 0; text-align: left; background: none; border: 0; border-radius: 0; box-shadow: none; color: var(--text); font-weight: 400; }
-.am-wk-row + .am-wk-row { border-top: 1px solid var(--hair); }
-.am-wk-row > .ic { width: 20px; height: 20px; margin: 0; flex: none; color: #ff8a3d; }
-.am-wk-row .grow { min-width: 0; }
-.am-wk-row .grow b { display: block; font-size: 0.9375rem; font-weight: 700; }
-.am-wk-row .grow small { display: block; color: var(--muted); font-size: 0.7812rem; margin-top: 1px; }
-.am-wk-row .am-warn { color: #e0701c; font-weight: 650; }
-.am-wk-row .chev { width: 14px; height: 14px; margin: 0; color: var(--muted); flex: none; }
-.am-wk-pos { font-size: 1.625rem; font-weight: 850; letter-spacing: -.03em; min-width: 34px; line-height: 1; }
-.am-wk-pos sup { font-size: 0.75rem; font-weight: 750; margin-left: 1px; }
 .am-pod { display: flex; flex: none; }
 .am-pod .am-av { width: 26px; height: 26px; font-size: 0.6875rem; box-shadow: 0 0 0 2px var(--bg); }
 .am-pod .am-av + .am-av { margin-left: -7px; }
@@ -2981,8 +2955,6 @@ button.hero-feel { padding: 3px 4px; min-height: 32px; }
 .am-alert .grow b { display: block; font-size: 0.9375rem; font-weight: 700; color: #e0701c; }
 .am-alert .grow small { display: block; color: var(--muted); font-size: 0.7812rem; margin-top: 1px; }
 .am-alert .chev { width: 14px; height: 14px; margin: 0; color: var(--muted); flex: none; }
-.am-wk-bars { display: grid; gap: 4px; margin-top: 6px; }
-.am-wk-bars .am-bar { width: 100%; }
 .am-bar.o i { background: linear-gradient(90deg, #7a7bff, #4d8dff); }
 .am-fs { display: flex; gap: 10px; overflow-x: auto; margin: 0 -16px; padding: 4px 16px 6px; scrollbar-width: none; }
 .am-fs::-webkit-scrollbar { display: none; }
@@ -3101,8 +3073,6 @@ span.am-rb.zero { opacity: .45; }
 .am-wkc-h > span { display: grid; min-width: 0; }
 .am-wkc-h button { display: inline-flex; align-items: center; flex: none; min-height: 40px; padding: 0 0 0 8px; white-space: nowrap; font-size: 0.8438rem; font-weight: 640; color: var(--muted); }
 .am-wkc-h button .ic { width: 14px; height: 14px; margin: 0 0 0 2px; }
-.am-duos .am-strip { flex-direction: column; overflow: visible; margin: 0; padding: 0; }
-.am-duos .am-duo { width: 100%; }
 .fr-nudge-big { margin: 12px 0 4px; }
 
 /* v0.9.49 : fil public (coupé tant que CLOUD.publicFeed est faux) */
@@ -4083,6 +4053,8 @@ body.kb .minibar { opacity: 0; pointer-events: none; }
 /* v0.10.262 · accueil : un seul conseil sur la carte de séance, les autres d'un geste */
 .hero button.plain.hero-tips { display: flex; justify-content: center; width: 100%; margin: 4px 0 -4px; min-height: 40px; padding: 0 12px; font-size: 0.8438rem; font-weight: 640; color: var(--muted); }
 /* v0.10.261 · Progrès › Force : une liste d'exercices, deux portes côte à côte */
+/* v0.10.266 */
+.cl-alone p { margin: 0 0 12px; text-align: center; }
 /* v0.10.265 */
 .stage-fold { margin-top: 10px; }
 .stage-fold summary { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 14px; border-radius: 16px; background: var(--fill); list-style: none; cursor: pointer; font-weight: 640; }

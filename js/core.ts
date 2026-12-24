@@ -25,7 +25,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.265';
+export const APP_VERSION = '0.10.266';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -873,6 +873,7 @@ function deepClean(out) {
     const so = { ...out.social };
     if (Array.isArray(so.friends)) so.friends = so.friends.map((f) => ID(ID(N(f, ['m28', 'ws', 'total', 'rec', 'bd'])), 'pid'));
     if (Array.isArray(so.challenges)) so.challenges = so.challenges.map((c) => ID(N(c, ['g'])));
+    if (so.meetOk != null) so.meetOk = obj(so.meetOk) ? Object.fromEntries(Object.entries(so.meetOk).filter(([, v]) => typeof v === 'string' && v.length < 12).slice(0, 40)) : {};   // rendez-vous acceptés par message (meet.ts)
     if (so.duos != null) so.duos = obj(so.duos) ? Object.fromEntries(Object.entries(so.duos).filter(([, v]) => typeof v === 'string' && v.length < 40).slice(0, 200)) : {};   // séries à deux (duo.ts)
     out.social = so;
   }
@@ -1081,7 +1082,7 @@ function writeNow() {
     }
   } catch (e) {
     // mémoire du navigateur pleine : on prévient au lieu de perdre la saisie en silence
-    if (typeof toast === 'function') toast(tr('Mémoire pleine : exporte une sauvegarde dans Profil › Réglages › Données'));
+    if (typeof toast === 'function') toast(tr('Mémoire pleine : exporte une sauvegarde dans Profil › Réglages › Compte et données'));
   } finally {
     if (typeof backupSoon === 'function') backupSoon();   // sauvegarde en ligne, si un compte est connecté (sync.ts)
   }
@@ -1497,17 +1498,19 @@ export function nutritionAdviceBase() {
 }
 
 /** Évolution de chaque exercice : charge de la 1re séance → charge prescrite aujourd'hui. */
+/** v0.10.266 · charge la plus lourde tenue au nombre de reps prévu, séries montées en route comprises (60, 60 puis 65 : 65). */
+export const topW = (r) => (r?.w > 0 && Array.isArray(r.log) ? Math.max(r.w, ...r.log.filter((l) => l && l.w > 0 && l.reps >= r.reps).map((l) => l.w)) : r?.w);
 export function progressList() {
   const first = new Map<any, any>();
   // v0.10.195 : le point de départ est une charge vraiment soulevée (un exercice passé ne compte pas)
-  for (const s of S.sessions) for (const r of s.results) if (r.w > 0 && r.outcome && r.outcome !== 'skip' && !first.has(norm(r.name))) first.set(norm(r.name), r.w);   // assistance (charge négative) : hors liste
+  for (const s of S.sessions) for (const r of s.results) if (r.w > 0 && r.outcome && r.outcome !== 'skip' && !first.has(norm(r.name))) first.set(norm(r.name), topW(r));   // assistance (charge négative) : hors liste
   const seen = new Set<any>(), out = [];
   for (const t of S.templates) for (const x of t.exercises) {
     const n = norm(x.name);
     if (seen.has(n) || !first.has(n) || !(x.w > 0)) continue;
     seen.add(n);
     // v0.10.246 : l'arrivée aussi est une charge réussie, pas celle prévue la prochaine fois
-    const best = Math.max(0, ...S.sessions.flatMap((s) => s.results || []).filter((r) => norm(r.name) === n && r.w > 0 && (r.outcome === 'done' || r.outcome === 'easy')).map((r) => r.w));
+    const best = Math.max(0, ...S.sessions.flatMap((s) => s.results || []).filter((r) => norm(r.name) === n && r.w > 0 && (r.outcome === 'done' || r.outcome === 'easy')).map((r) => topW(r)));
     if (best) out.push({ name: x.name, from: first.get(n), to: best });
   }
   return out.sort((a, b) => (b.to - b.from) / b.from - (a.to - a.from) / a.from);

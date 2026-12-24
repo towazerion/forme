@@ -4,7 +4,7 @@ import { mamaHold, pregInfo } from './mama.ts';
 import { busySess } from './pace.ts';
 import { pl, tr } from './i18n.ts';
 import { cloudPushScores, cloudPushSummary, cloudUser } from './cloud.ts';
-import { $, S, U, UI, addDays, catalogOf, dk, esc, fmtDate, fold, newExercise, norm, num, openExPicker, round2, save, timed, uid, kg } from './core.ts';
+import { $, S, U, UI, addDays, catalogOf, dk, esc, fmtDate, fold, newExercise, norm, num, openExPicker, round2, save, timed, uid, kg, topW } from './core.ts';
 import { checkGoals, goalHit, goalsOn } from './lifts.ts';
 import { levelKeep } from './level.ts';
 import { openSession } from './progress.ts';
@@ -92,7 +92,7 @@ export function edResults(items: EdItem[], before = S.sessions, tplId?: string) 
     // top set : la première série est la référence, les suivantes sont allégées
     const px = S.templates.find((t) => t.id === tplId)?.exercises?.find((y) => norm(y.name) === norm(x.name)), top = log[0].w, tech = px?.tech === 'topset' && log.length > 1 && top > 0 && log.slice(1).every((l) => l.w === backoffW({ ...px, w: top })) ? 'topset' : undefined;
     const r = logOutcome({ tech, sets: log.length, reps: aim, w: log[0].w, w0: b?.w ?? null, bw: x.bw, log });
-    const prev = bestWeight(x.name, before), record = r.o !== 'fail' && !!r.w && prev != null && r.w > prev;
+    const prev = bestWeight(x.name, before), record = r.o !== 'fail' && !!r.w && prev != null && topW({ w: r.w, reps: aim, log }) > prev;
     out.push({ ...(b && b.outcome !== 'skip' ? b : { next: 'same' }), nx: undefined, name: x.name, sets: log.length, reps: aim, w: r.w || null, outcome: r.o, actual: r.o === 'done' ? null : r.actual, record, log });
   }
   return out;
@@ -171,8 +171,8 @@ export function redoRecords(names: Set<string>, from: string) {
     for (const r of s.results || []) {
       const k = norm(r.name); if (!names.has(k) || !r.w || !(r.outcome === 'done' || r.outcome === 'easy')) continue;
       const b = best.get(k);
-      if (s.date >= from) r.record = b != null && r.w > b;
-      seen.push([k, r.w]);
+      if (s.date >= from) r.record = b != null && topW(r) > b;
+      seen.push([k, topW(r)]);
     }
     for (const [k, w] of seen) best.set(k, Math.max(best.get(k) ?? 0, w));   // même règle que session.ts › bestWeight
   }

@@ -1,10 +1,11 @@
+import { render } from './render.ts';
 import { newsNew } from './news.ts';
 import { FICHES_N } from './content.ts';
 import { VIEWS } from './consts.ts';
 import { avatar } from './amis.ts';
 import { CARDIO, editCardioView, stageLabel, tplDuration, trackOf } from './cardio.ts';
 import { cloudOn, cloudState, cloudUser } from './cloud.ts';
-import { APP_VERSION, BU, bwv, beforeAt, bwN, bwT, equipPickHTML, esc, fmtDate, groupOf, heightT, kg, muscleBadge, S, tplById, U, UI, z2, PLACES, placeOf, haveOf, haveChips } from './core.ts';
+import { APP_VERSION, BU, bwv, beforeAt, bwN, bwT, equipPickHTML, esc, fmtDate, groupOf, heightT, kg, muscleBadge, S, tplById, U, UI, z2, PLACES, placeOf, haveOf, haveChips, save } from './core.ts';
 import { importNote } from './importcsv.ts';
 import { AVOID, DIETS } from './home.ts';
 import { cycleSettingsHTML, cycleSummary, cycleOn } from './cycle.ts';
@@ -38,11 +39,11 @@ VIEWS.settings = () => {
   const pf = profileOf(), G = GOALS[pf.goal] || GOALS.muscle;
   // réglages fins de l'objectif (à la main) : dates et poids du plan, calories et protéines
   const goal = `<p class="small muted" style="margin:0 0 10px">${tr('Pour régler toi-même le plan. Le plus simple reste « Refaire mon programme ».')}</p>
-    ${st.plan.map((p, i) => `<div class="grid2" style="margin-bottom:8px">
+    ${(mamaNoGoal() ? [] : st.plan).map((p, i) => `<div class="grid2" style="margin-bottom:8px">
       <label class="field"><span>${tr(i === 0 ? 'Départ' : i === st.plan.length - 1 ? 'Objectif' : 'Étape')}</span><input type="date" data-plan="${i}" data-pf="date" value="${p.date}"></label>
       <label class="field"><span>${BU()}</span><input type="number" inputmode="decimal" step="0.1" data-plan="${i}" data-pf="kg" value="${bwv(p.kg)}"></label></div>`).join('')}
     <div class="grid2" style="margin-top:6px">
-      <label class="field"><span>${tr('Calories / jour')}</span><input type="number" inputmode="numeric" step="50" data-setting="kcal" value="${st.kcal}"></label>
+      ${mamaKcal() != null ? '' : `<label class="field"><span>${tr('Calories / jour')}</span><input type="number" inputmode="numeric" step="50" data-setting="kcal" value="${st.kcal}"></label>`}
       <label class="field"><span>${tr('Protéines (g)')}</span><input type="number" inputmode="numeric" step="5" data-setting="protein" value="${st.protein}"></label>
     </div>
     <label class="field" style="margin-top:6px"><span>${tr('Séances par semaine')}</span><input type="number" inputmode="numeric" min="1" max="7" data-setting="perWeek" value="${st.perWeek}"></label>`;
@@ -71,9 +72,9 @@ VIEWS.settings = () => {
     <div class="plan-lab">${tr('Ta journée, hors sport')}</div>
     <div class="seg mini portion-mode daily-seg" role="group" aria-label="${tr('Activité de la journée')}">${Object.entries<any>(DAILY).map(([k, d]) => `<button class="${(pf.daily || 'sit') === k ? 'on' : ''}" data-action="daily-set" data-v="${k}">${tr(d.short)}</button>`).join('')}</div>
     <p class="small muted" style="margin-top:6px">${tr('Foot, course, vélo… : note-les le jour même dans Nutrition › Sport, ils s\'ajoutent aux calories de ce jour-là.')}</p>
-    <div class="prof-line plan-prof"><span class="grow"><b>${esc(tr(LEVELS[pf.level]?.name || 'Débutant'))}</b><small>${tr('{n} séances / sem.', { n: st.perWeek })} · ${esc(pf.minutes)} min${pf.age ? ` · ${tr('{n} ans', { n: pf.age })}` : ''}${pf.height ? ` · ${heightT(pf.height)}` : ''}</small>
-      ${pf.cardio && pf.cardio !== 'none' ? `<small>${tr(pf.cardio === 'main' ? 'Surtout du cardio' : 'Cardio en complément')}${tr(' :')} ${esc(tr((CARDIO[pf.cardioAct] || CARDIO.walk).name).toLowerCase())}</small>` : ''}</span></div>
-    <div class="set-g plan-hand ${UI.planHand ? 'open' : ''}"><button class="set-h" data-action="more" data-k="planHand" aria-expanded="${!!UI.planHand}">${ic('sliders')}<span class="grow"><b>${tr('Régler à la main')}</b><small>${tr('dates, poids visé, calories, protéines, séances')}</small></span>${ic('chevR', 'chev')}</button>
+    <button class="prof-line plan-prof" data-action="pf-edit"><span class="grow"><b>${esc(tr(LEVELS[pf.level]?.name || 'Débutant'))}</b><small>${tr('{n} séances / sem.', { n: st.perWeek })} · ${esc(pf.minutes)} min${pf.age ? ` · ${tr('{n} ans', { n: pf.age })}` : ''}${pf.height ? ` · ${heightT(pf.height)}` : ''}</small>
+      ${pf.cardio && pf.cardio !== 'none' ? `<small>${tr(pf.cardio === 'main' ? 'Surtout du cardio' : 'Cardio en complément')}${tr(' :')} ${esc(tr((CARDIO[pf.cardioAct] || CARDIO.walk).name).toLowerCase())}</small>` : ''}</span>${ic('chevR', 'chev')}</button>
+    <div class="set-g plan-hand ${UI.planHand ? 'open' : ''}"><button class="set-h" data-action="more" data-k="planHand" aria-expanded="${!!UI.planHand}">${ic('sliders')}<span class="grow"><b>${tr('Régler à la main')}</b><small>${[...(mamaNoGoal() ? [] : [tr('dates, poids visé')]), ...(mk != null ? [] : [tr('calories')]), tr('protéines, séances')].join(', ')}</small></span>${ic('chevR', 'chev')}</button>
       ${UI.planHand ? `<div class="set-b">${goal}</div>` : ''}</div>
     <button class="plain block with-ic" data-action="ob-replay" style="margin-top:8px">${ic('history')}${tr('Refaire mon programme')}</button>
   </div>`;
@@ -151,7 +152,7 @@ VIEWS.settings = () => {
   <div class="card list set-groups">
     ${group('general', 'settings', 'Affichage et unités', `${getLang() === 'en' ? 'English' : 'Français'} · ${st.unit || 'kg'} · ${st.distUnit || 'km'}`, general)}
     ${group('session', 'dumbbell', 'Pendant la séance', tr('sons, voix, notification, mode avancé'), during)}
-    ${group('remind', 'bell', 'Rappels', !(remindCfg() as any).picked ? tr('pas encore réglés') : nDays ? `${tr(pl(nDays) ? '{n} jours' : '{n} jour', { n: nDays })} · ${esc(new Date(`2026-01-01T${remindCfg().time}`).toLocaleTimeString(LOC(), { hour: 'numeric', minute: '2-digit' }))}` : tr('aucun jour choisi'), remind)}
+    ${group('remind', 'bell', 'Rappels', !(remindCfg() as any).picked && !(remindCfg() as any).sent ? tr('pas encore réglés') : nDays ? `${tr(pl(nDays) ? '{n} jours' : '{n} jour', { n: nDays })} · ${esc(new Date(`2026-01-01T${remindCfg().time}`).toLocaleTimeString(LOC(), { hour: 'numeric', minute: '2-digit' }))}` : tr('aucun jour choisi'), remind)}
     ${cyFirst ? cyRow : ''}
     ${cloudUser() ? group('others', 'eye', 'Ce que voient les autres', shareOn() ? tr('tes séances, jamais tes charges') : tr('rien : tes séances restent pour toi'), othersHTML()) : ''}
     ${cloudOn() ? group('account', 'users', 'Compte et données', accountSummary(), accountHTML(`<div class="set-sub">${tr('Tes données')}</div>${dataHTML(true)}`) + (cloudUser() ? '' : `<div class="set-sub" style="margin-top:16px">${tr('Tes données')}</div>${dataHTML(true)}`)) : ''}   <!-- v0.9.73 : sans compte aussi, exporter et importer -->
@@ -238,6 +239,7 @@ export function downloadReminders() {
   const blob = new Blob([remindIcs(cfg, appUrl())], { type: 'text/calendar;charset=utf-8' }), a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = 'forme-rappels.ics'; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  (cfg as any).sent = true; save(); render();
   toast(tr('Ouvre le fichier : ton agenda ajoute les rappels'));
 }
 
@@ -304,13 +306,13 @@ export const FAQ: [string, string][] = [
   ['Comment sont calculées mes calories ?', 'Forme estime ta dépense : ton métabolisme au repos × ton activité de la journée, plus tes séances. Puis elle ajoute un léger surplus pour le muscle, ou retire un peu pour la sèche. Le détail est dans Profil › Mon plan.'],
   ['Mes calories changent-elles toutes seules ?', 'Non. Si ton poids s\'écarte de la courbe pendant 2 semaines, un conseil apparaît dans Nutrition avec un bouton « Passer à … kcal ». Rien ne change sans ton appui.'],
   ['Pourquoi la charge proposée a-t-elle changé ?', 'Quand tu réussis toutes tes séries, la charge ou les répétitions montent à la séance suivante. Si c\'est trop dur, elle reste ou baisse. Après une coupure de 10 jours ou plus, tu reprends un peu plus léger.'],
-  ['Je ne suis pas à la salle aujourd\'hui', 'Accueil › « Autre séance » › « La même séance, ailleurs ». Dis ce que tu as sous la main : l\'app remplace ce qui n\'est pas faisable. Ton programme et tes charges ne changent pas.'],
+  ['Je ne suis pas à la salle aujourd\'hui', 'Accueil › « Autre séance » › « Chez moi, en voyage ». Dis ce que tu as sous la main : l\'app remplace ce qui n\'est pas faisable. Ton programme et tes charges ne changent pas.'],
   ['Je manque de temps pendant une séance', 'Touche « encore … min » en haut de la séance, puis choisis le temps que tu as. L\'app garde les exercices importants avec moins de séries. La séance compte, et tes charges ne baissent pas.'],
   ['Ma machine n\'a pas la charge proposée', 'Pendant la séance, touche « crans » sous la charge et dis de combien en combien va ta machine. L\'app ne proposera plus que des charges qui existent.'],
   ['Pourquoi l\'accueil dit « repos » ?', 'Tes muscles n\'ont pas fini de récupérer, ou ta semaine est complète. Tu peux t\'entraîner quand même. Pour choisir tes jours : « Mes jours », sous la carte de repos.'],
   ['J\'ai mal pendant un exercice', 'Arrête cet exercice. Touche « Ça fait mal ? », sous les boutons : choisis l\'endroit, et la suite de la séance s\'adapte. Douleur vive ou soudaine, gonflement, perte de force ou fourmillements : consulte un médecin.'],
   ['La machine est prise', 'Touche « Machine prise ? » sous l\'exercice, avant ta première série : l\'app propose les mêmes muscles avec autre chose. Tu peux aussi faire l\'exercice suivant et revenir.'],
-  ['Je n\'ai pas le matériel pour un exercice', 'Pendant la séance, « Remplacer » propose un exercice qui travaille les mêmes muscles. Pour tout le programme, change ton matériel dans Profil › Mon matériel.'],
+  ['Je n\'ai pas le matériel pour un exercice', 'Pendant la séance, « Machine prise ? » ou « Remplacer », sous l\'exercice, propose un exercice qui travaille les mêmes muscles. Pour tout le programme, change ton matériel dans Profil › Mon matériel.'],
   ['Où sont mes données ?', 'Sur ton téléphone. Avec un compte, une copie est aussi sauvegardée en ligne. Le cycle n\'y va qu\'avec ton accord ; blessures et maladie restent sur le téléphone. Tes amis ne voient jamais tes charges, ton poids, tes repas ni ton cycle.'],
   ['Mon niveau de force a baissé', 'Il se calcule sur tes 3 derniers mois, il peut donc baisser après une coupure. Blessure, maladie ou vacances : mets ta série en pause depuis « Pas au top aujourd\'hui ? ».'],
   ['Je viens de Strong ou Hevy', 'Exporte ton historique en CSV depuis l\'autre appli, puis dans Profil › Réglages › Données (ou Compte et données) : « Importer depuis Strong ou Hevy ». Tout se passe sur ton téléphone, rien n\'est envoyé.'],

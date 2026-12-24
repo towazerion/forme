@@ -264,7 +264,7 @@ export interface State {
   mealSets?: any[];              // v0.10.237 : repas types
   shop?: { id: string; n: string; g?: number; u?: string; ok?: boolean }[];   // liste de courses
   mob?: Record<string, { id: string; r: string; min: number }[]>;   // v0.10.206 : routines de mobilité faites, par jour
-  social: { pid: string; challenges: any[]; friends: any[]; chLeft?: Record<string, string>, duos?: Record<string, string> };
+  social: { pid: string; challenges: any[]; friends: any[]; chLeft?: Record<string, string>, duos?: Record<string, string>, meetOk?: Record<string, string> };
   cycle: Cycle;
   onboarded: boolean;
   owner?: string;                                // compte auquel ces données appartiennent

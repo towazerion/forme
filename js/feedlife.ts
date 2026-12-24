@@ -1,4 +1,4 @@
-import { meetRead, meets, whenTxt, openMeet, looseInvites } from './meet.ts';
+import { meetRead, meets, whenTxt, openMeet, looseInvites, okd } from './meet.ts';
 import { thanks, known } from './moves.ts';
 import { dayPlan } from './day.ts';
 import { duoOf, duoSay, calm, trainedOn, duoMe } from './duo.ts';
@@ -6,15 +6,15 @@ import { inSess } from './pace.ts';
 import { pl, tr, getLang } from './i18n.ts';
 import { FRIEND_WEEKS, avatar, dropSessionPhoto, feedPhotoPath, loadFeedPhotos, minPerKm, weeksOf } from './amis.ts';
 import { cloudCache, cloudMsg, cloudPut, cloudQueue, cloudRpc, cloudState, cloudUser } from './cloud.ts';
-import { $, bodySvg, daysBetween, distT, dk, DU, esc, fmtDate, muscleColor, MUSCLES, newExercise, S, smooth, UI, uid, weekStart, CATALOG } from './core.ts';
-import { ACTIONS_FRIENDS, agoTxt, duelProposals, idleDays, nameOf, shareOn, openFriendChallenges } from './friends.ts';
+import { $, bodySvg, daysBetween, distT, dk, DU, esc, fmtDate, muscleColor, MUSCLES, newExercise, S, smooth, UI, uid, weekStart, CATALOG, addDays } from './core.ts';
+import { ACTIONS_FRIENDS, agoTxt, duelProposals, idleDays, nameOf, shareOn, openFriendChallenges, andList } from './friends.ts';
 import { friendLv, levelForFriends, levelForPublic, lvLabel } from './level.ts';
-import { go } from './main.ts';
+import { go, goTo } from './main.ts';
 import { PUB, isAdult, myPub, pubCache, pubOn, reportItem } from './public.ts';
 import { emblem, rankOf } from './rank.ts';
 import { render } from './render.ts';
 import { shortGroup, startSession } from './session.ts';
-import { activeDuel, cleanStr, feedNums, medalSvg, chName } from './social.ts';
+import { cleanStr, feedNums, medalSvg, chName, challengeState, social, duelOn, duelStart } from './social.ts';
 import { BADGES } from './stats.ts';
 import { buzz, closeSheet, ic, openChoices, showSheet, toast, unfold } from './ui.ts';
 /* =========================================================
@@ -48,7 +48,7 @@ export function commentsHTML(e, c, me, full = false) {   // full : le fil entier
     const btn = own || mine
       ? `<button class="plain cm-x" data-action="cm-del" data-id="${x.id}" aria-label="${tr('Supprimer le commentaire')}">${ic('x')}</button>`
       : `<button class="plain cm-x" data-action="cm-report" data-id="${x.id}" aria-label="${tr('Signaler le commentaire de {x}', { x: esc(who) })}">${ic('flag')}</button>`;
-    return `<div class="cm-row">${avatar(x.user_id, who, own)}<p class="grow"><b>${esc(own ? tr('Toi') : who)}</b> ${esc(sayShown(x.body))} <small>${agoTxt(x.created_at)}</small></p>${btn}</div>`;
+    return `<div class="cm-row">${avatar(x.user_id, who, own)}<p class="grow"><b>${esc(own ? tr('Toi') : who)}</b> ${esc(sayShown(x.body, x.user_id === e.user_id))} <small>${agoTxt(x.created_at)}</small></p>${btn}</div>`;
   }).join('');
   const more = !open && list.length > 1 ? `<button class="plain mini cm-more" data-action="cm-open" data-id="${e.id}">${tr('Voir les {n} commentaires', { n: list.length })}</button>` : '';
   const form = open ? `<form class="cm-form" data-cm="${e.id}"><input class="cm-in" maxlength="${CM_MAX}" placeholder="${tr('Un mot pour {x}…', { x: esc(mine ? tr('tes amis') : nameOf(e.user_id, c)) })}" aria-label="${tr('Écrire un commentaire')}" enterkeyhint="send" autocomplete="off">
@@ -60,7 +60,7 @@ export function commentsHTML(e, c, me, full = false) {   // full : le fil entier
 export const cmCount = (id, c) => commentsOf(id, c).length;
 /* v0.10.264 · Phrases prêtes : un geste, trois au plus. Toujours enregistrées en français ; l'app les traduit à l'affichage (elles seules, jamais un texte écrit à la main). */
 export const SAY = ['Ce record, bravo !', 'Semaine bouclée, bien joué !', 'Ça fait plaisir de te revoir !', 'Belle sortie !', 'J\'y vais aussi aujourd\'hui !', 'Bien joué !', 'La prochaine, on la fait ensemble ?', 'Merci !', 'Et toi, c\'est quand la prochaine ?', 'Semaine bouclée à deux !', 'Merci à vous !'];
-export const sayShown = (s) => { const t = String(s || ''), m = /^Merci (.{1,50}) !$/.exec(t); return SAY.includes(t) ? tr(t) : m && getLang() !== 'fr' && m[1].split(' et ').every((n) => Object.values<any>(cloudCache()?.names || {}).some((y) => cleanStr(y, 20) === n)) ? tr('Merci {x} !', { x: m[1].replace(' et ', ` ${tr('et')} `) }) : t; };
+export const sayShown = (s, author = false) => { const t = String(s || ''), m = /^Merci (.{1,50}) !$/.exec(t); return SAY.includes(t) ? tr(t) : m && getLang() !== 'fr' && (m[1].split(' et ').every((n) => Object.values<any>(cloudCache()?.names || {}).some((y) => cleanStr(y, 20) === n)) || (author && m[1].split(' et ').every((n) => /^\p{Lu}/u.test(n)))) ? tr('Merci {x} !', { x: m[1].replace(' et ', ` ${tr('et')} `) }) : t; };
 export function sayFor(e, c, me, today = dk()): string[] {
   const d = e.data || {}, L = [], said = new Set<string>(commentsOf(e.id, c).filter((x) => x.user_id === me).map((x) => x.body));
   if (e.user_id === me) L.push('Merci !', 'Et toi, c\'est quand la prochaine ?');
@@ -258,9 +258,9 @@ export function duoInvites(c = cloudCache(), me = cloudUser()?.id) {
 }
 /* ---------- Fiche ami (v0.9.83) : série à deux, totaux, dernières séances, trophées ---------- */
 export function friendActsHTML(f) {
-  const duel = activeDuel();
+  const s0 = duelStart(), duel = duelOn(s0, addDays(s0, 6));
   return `<div class="fr-acts">
-    <button class="tinted with-ic" data-action="fr-duel" data-id="${f.id}" ${duel ? 'disabled' : ''}>${ic('swords')}${tr(duel ? 'Duel en cours' : 'Proposer un duel')}</button>
+    <button class="tinted with-ic" data-action="fr-duel" data-id="${f.id}" ${duel ? 'disabled' : ''}>${ic('swords')}${tr(duel ? (duel.s > dk() ? 'Duel prévu' : 'Duel en cours') : 'Proposer un duel')}</button>
     <button class="tinted with-ic" data-action="duo-open" data-id="${f.id}">${ic('users')}${tr('Rendez-vous')}</button></div>`;
 }
 /** Série à deux : les deux dernières lignes de semaines côte à côte (vert bouclée, orange en partie, gris rien). */
@@ -311,6 +311,11 @@ export function notifs(c = cloudCache(), me = cloudUser()?.id) {
     if (x.k === 'friend') { if (x.id === 'sent') out.push({ at: x.at, ic: 'users', txt: tr('{x} a accepté ton invitation', { x: n }), act: 'fr-open', id: x.u }); }
     else if (ch) out.push({ at: x.at, ic: x.k === 'duel' ? 'swords' : 'flag', txt: x.k === 'duel' ? tr('{x} a accepté ton duel', { x: n }) : tr('{x} a rejoint « {c} »', { x: n, c: esc(chName(ch)) }), act: 'ch-open', id: x.id });
   }
+  // v0.10.266 · le résultat d'un duel, pour les deux (réglé le mardi, quand les deux scores sont arrivés)
+  for (const d of social().challenges) if (d.t === 'p' && d.md && d.md !== 'rien' && d.e >= addDays(dk(), -10)) {
+    const st = challengeState(d) as any, oid = d.mine ? d.x : Object.keys(d.peers || {})[0]; if (st.alone || !oid || (calm() && !st.won)) continue;
+    out.push({ at: d.mdAt || new Date(`${addDays(d.e, 2)}T00:00`).toISOString(), ic: 'swords', txt: tr(st.perfect ? 'Duel avec {x} : 100 % chacun, match parfait' : 'Duel avec {x} : {a} % pour toi, {o} % en face', { x: b(nameOf(oid, c)), a: st.v, o: st.other }), act: 'ch-open', id: d.id });
+  }
   for (const x of openFriendChallenges(c, me)) out.push({ at: x.created_at, ic: 'flag', txt: tr('{x} a lancé « {c} »', { x: b(nameOf(x.owner, c)), c: esc(chName(x)) }), act: 'am-tab', k: 'challenges', btn: tr('Rejoindre'), bact: 'fr-join', bid: x.id });
   const evs = (u) => c.feed.filter((e) => e.user_id === u && ['session', 'cardio'].includes(e.kind)).sort((p, q) => Date.parse(p.created_at) - Date.parse(q.created_at)), saw = new Set();
   for (const n of c.nudges.filter((y) => y.from_user === me && (y.kind || 'nudge') === 'nudge')) {
@@ -320,6 +325,7 @@ export function notifs(c = cloudCache(), me = cloudUser()?.id) {
   }
   for (const x of c.comments || []) {
     const e = c.feed.find((y) => y.id === x.event_id); if (!e || e.user_id === me || x.user_id !== e.user_id) continue;
+    const merciA = /^Merci (?!à vous)(.+) !$/.exec(String(x.body || '')); const moi = cleanStr(cloudState().profile?.name, 20), qui = merciA ? merciA[1].split(' et ') : []; if (merciA && merciA[1] !== moi && !qui.includes(moi) && qui.every((n) => /^\p{Lu}/u.test(n) || Object.values<any>(c.names || {}).some((y) => cleanStr(y, 20) === n))) continue;   // « Merci Sofia ! » n'est pas pour moi
     const t = Date.parse(x.created_at), mineAt = [...cheersOf(e.id, c).filter((y) => y.from_user === me), ...(c.comments || []).filter((y) => y.event_id === e.id && y.user_id === me)].map((y) => Date.parse(y.created_at)).filter((y) => y < t);
     if (mineAt.length && t - Math.max(...mineAt) < 3 * 864e5) out.push({ at: x.created_at, ic: 'chat', txt: tr('{x} t\'a répondu : « {c} »', { x: b(nameOf(x.user_id, c)), c: esc(cleanStr(sayShown(x.body), 60)) }), act: 'nt-post', id: e.id });
   }
@@ -327,10 +333,10 @@ export function notifs(c = cloudCache(), me = cloudUser()?.id) {
   const merci = (id, at, who, ids) => (Date.now() - Date.parse(at) < 7 * 864e5 && mineEv.has(id) && ids.some((u) => known(u, c)) && !(c.comments || []).some((y) => y.event_id === id && y.user_id === me && y.created_at >= at) ? { btn: tr('Merci'), bact: 'cm-quick', bid: id, bt: thanks(who) } : {});
   for (const f of c.friends.filter((x) => x.status === 'received')) out.push({ at: f.since || f.at || new Date().toISOString(), ic: 'user', txt: tr('{x} veut t\'ajouter à ses amis', { x: b(f.name) }), act: 'am-tab', k: 'feed' });
   const byEv = new Map<any, any>();
-  for (const x of c.cheers.filter((y) => y.to_user === me && y.from_user !== me)) { const a = byEv.get(x.event_id) || []; a.push(x); byEv.set(x.event_id, a); }
+  for (const x of c.cheers.filter((y) => y.to_user === me && y.from_user !== me && !(c.comments || []).some((z) => z.event_id === y.event_id && z.user_id === y.from_user && z.to_user === me && z.created_at >= y.created_at))) { const a = byEv.get(x.event_id) || []; a.push(x); byEv.set(x.event_id, a); }
   for (const [id, list] of byEv) {
     const who = [...new Set<any>(list.map((x) => nameOf(x.from_user, c)))];
-    const names = who.length > 2 ? tr(pl(who.length - 2) ? '{a}, {b} et {n} autres' : '{a}, {b} et {n} autre', { a: who[0], b: who[1], n: who.length - 2 }) : who.length === 2 ? tr('{a} et {b}', { a: who[0], b: who[1] }) : who[0];
+    const names = andList(who);
     out.push({ at: list.map((x) => x.created_at).sort().pop(), ic: 'heart', txt: tr(who.length > 1 ? '{x} ont réagi à {e}' : '{x} a réagi à {e}', { x: b(names), e: evName(id) }), act: 'nt-post', id, ...merci(id, list.map((x) => x.created_at).sort().pop(), who, list.map((x) => x.from_user)) });
   }
   for (const x of (c.comments || []).filter((y) => y.to_user === me && y.user_id !== me)) out.push({ at: x.created_at, ic: 'chat', txt: tr('{x} a commenté {e} : « {c} »', { x: b(nameOf(x.user_id, c)), e: evName(x.event_id), c: esc(cleanStr(sayShown(x.body), 60)) }), act: 'nt-post', id: x.event_id, ...merci(x.event_id, x.created_at, [nameOf(x.user_id, c)], [x.user_id]) });
@@ -338,7 +344,11 @@ export function notifs(c = cloudCache(), me = cloudUser()?.id) {
   for (const n of c.nudges.filter((y) => y.to_user === me)) {
     if (!amis.has(n.from_user)) continue;
     const md = n.kind === 'duo' ? meetRead(n.data?.n, n.created_at) : null;
-    if (md && md.at + 2 * 36e5 < Date.now()) continue;
+    if (md && md.at + 2 * 36e5 < Date.now()) {   // v0.10.266 · passé sans que j'aie répondu : je l'apprends quand même, une semaine
+      if (!calm() && Date.now() - md.at < 7 * 864e5 && !c.nudges.some((y) => y.from_user === me && y.to_user === n.from_user && y.kind === 'duo' && (y.data?.n === n.data.n || y.created_at > n.created_at)) && !okd(n.id))
+        out.push({ at: n.created_at, ic: 'calendar', txt: tr('{x} t\'avait proposé une séance {d}', { x: b(nameOf(n.from_user, c)), d: md.day === addDays(dk(), -1) ? tr('hier') : md.day === dk() ? tr('aujourd\'hui') : fmtDate(md.day, { weekday: 'long' }) }), act: 'fr-open', id: n.from_user, btn: tr('Proposer un jour'), bact: 'duo-open', bid: n.from_user });
+      continue;
+    }
     if (md) {   // v0.10.265 · rendez-vous : à moi de répondre, ou réponse à ma proposition
       const m = MT.find((x) => x.u === n.from_user && x.raw === n.data.n), asked = c.nudges.some((y) => y.from_user === me && y.to_user === n.from_user && y.kind === 'duo' && y.data?.n === n.data.n && y.created_at < n.created_at), w = whenTxt(md);
       out.push({ at: n.created_at, ic: 'calendar', txt: asked ? tr('{x} vient {w}', { x: b(nameOf(n.from_user, c)), w }) : tr('{x} te propose « {s} » {w}', { x: b(nameOf(n.from_user, c)), s: esc(tr(md.name)), w }), act: 'fr-open', id: n.from_user, ...(m?.st === 'ask' ? { btn: tr('Je viens'), bact: 'meet-yes', bid: m.id } : m?.st === 'ok' && asked ? { btn: tr('Mon agenda'), bact: 'meet-ics', bid: m.id } : {}) });
@@ -379,7 +389,7 @@ export function openNotifs() {
 export const ACTIONS_FEEDLIFE = {
   'notif-open': () => openNotifs(),
   // v0.9.83 : une réaction ou un commentaire ouvre le détail de la séance (un moment : la carte dans le fil)
-  'nt-post': (el) => { const id = +el.dataset.id; closeSheet(); UI.amisTab = 'feed'; UI.feedAll = true; go('friends');
+  'nt-post': (el) => { const id = +el.dataset.id; closeSheet(); UI.amisTab = 'feed'; UI.feedAll = true; goTo('friends');
     setTimeout(() => { if (!openPost(id)) { UI.cmOpen = id; render(); document.getElementById(`post-${id}`)?.scrollIntoView({ behavior: smooth(), block: 'center' }); } }, 350); },
   'post-open': (el) => openPost(+el.dataset.id),
   'post-menu': (el) => openPostMenu(+el.dataset.id),

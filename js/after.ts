@@ -6,6 +6,7 @@ import { S, UI, addDays, daysBetween, dk, esc, weekStart } from './core.ts';
 import { calm, duoAll, duoMe, nudgeable, weekLeft } from './duo.ts';
 import { commentsOf } from './feedlife.ts';
 import { friendsOnly, nameOf, nudgedToday, onlineSumLine } from './friends.ts';
+import { meets } from './meet.ts';
 import { activeChallenges, chGoal, chName, chVal, challengeState, ordSfx } from './social.ts';
 import { ic } from './ui.ts';
 
@@ -25,11 +26,14 @@ export function socialGain(id: string, c = cloudCache(), today = dk()): Line[] {
   if (!cloudUser() || !c || (!friendsOnly(c).length && !(c.guilds || []).length)) return [];
   const me = cloudUser().id, quiet = calm(today);
   const snap = () => ({ mine: duoMe(today), duos: duoAll(c, today), board: weekBoard(c, today), ch: activeChallenges().filter((x) => x.online).map((x) => ({ x, st: challengeState(x, today) as any })),
-    clubs: (c.guilds || []).map((g) => ({ g, w: clubWeek(clubMembers(g, c, me, today), today) })) });
+    clubs: (c.guilds || []).map((g) => ({ g, ms: clubMembers(g, c, me, today) })).filter((x) => x.ms.length > 1).map(({ g, ms }) => ({ g, w: clubWeek(ms, today) })) });
   const now = snap(), all = S.sessions; let old: ReturnType<typeof snap>;
   try { S.sessions = all.filter((s) => s.id !== id); old = snap(); } finally { S.sessions = all; }
   const out: Line[] = [], shared = !!UI.summary?.posted && !UI.summary?.unposted;
   const lastOf = (u) => (c.feed || []).find((e) => e.user_id === u && SESS.includes(e.kind));
+  // 0 · un rendez-vous tenu
+  const rdv = meets(c, me, +new Date(`${today}T00:00`)).filter((m) => m.st === 'ok' && m.day === today && m.at <= Date.now() + 18e5).pop();
+  if (rdv) out.push({ html: tr('Ton rendez-vous avec {x}, c\'est fait.', { x: b(nameOf(rdv.u, c)) }), ...(quiet ? {} : { btn: tr('Remettre ça'), act: 'duo-open', d: { id: rdv.u } }) });
   // 1 · une semaine bouclée à deux
   for (const { f, d } of now.duos) {
     const p = old.duos.find((x) => x.f.id === f.id)?.d; if (!p || p.now || !d.now) continue;
@@ -42,18 +46,18 @@ export function socialGain(id: string, c = cloudCache(), today = dk()): Line[] {
   if (!quiet) {
     // 3 · ma semaine est faite, la sienne peut encore l'être
     if (old.mine.wk[0] < old.mine.pw && now.mine.wk[0] >= now.mine.pw) {
-      const sent = nudgedToday(c, me), x = now.duos.filter((y) => nudgeable(y, today) && !sent.has(y.f.id)).sort((p, q) => p.d.b - q.d.b || q.d.n - p.d.n)[0];
+      const sent = nudgedToday(c, me), x = now.duos.filter((y) => nudgeable(y, today, c) && !sent.has(y.f.id)).sort((p, q) => p.d.b - q.d.b || q.d.n - p.d.n)[0];
       if (x) out.push({ html: tr('Ta semaine est faite. {x} en est à {c} sur {d}.', { x: b(x.f.name), c: x.d.them[0], d: x.d.them[1] }), btn: tr('Faire signe'), act: 'fr-nudge', d: { id: x.f.id } });
     }
     // 4 · le duel
     for (const { x, st } of now.ch) if (x.t === 'p' && !st.alone && !st.soon) { const p = old.ch.find((y) => y.x.id === x.id)?.st; if (p && st.v > p.v) out.push({ html: tr('Duel : tu passes de {a} à {b} %. {x} en est à {c} %.', { a: p.v, b: st.v, c: st.other, x: b(x.mine ? nameOf(x.x, c) : x.by || tr('Ton ami')) }) }); }
   }
   // 5 à 7 · défis à plusieurs, club
-  for (const { x, st } of now.ch) if (x.t !== 'p' && (x.team || Object.keys(x.peers || {}).length)) { const p = old.ch.find((y) => y.x.id === x.id)?.st; if (p && st.v > p.v) out.push({ html: tr('« {c} » : {v} sur {g}.', { c: esc(chName(x)), v: `<b>${chVal(x, st.v)}</b>`, g: chGoal(x) }) }); }
+  for (const { x, st } of now.ch) if (x.t !== 'p' && (x.team || Object.keys(x.peers || {}).length)) { const p = old.ch.find((y) => y.x.id === x.id)?.st; if (p && st.v > p.v && !p.won) out.push({ html: st.won ? tr('« {c} » : c\'est réussi !', { c: esc(chName(x)) }) : tr('« {c} » : {v} sur {g}.', { c: esc(chName(x)), v: `<b>${chVal(x, st.v)}</b>`, g: chGoal(x) }) }); }
   for (const { g, w } of now.clubs) { const p = old.clubs.find((y) => y.g.id === g.id)?.w; if (p && w.done > p.done) out.push({ html: w.now && !p.now ? tr('{x} : objectif de la semaine atteint !', { x: b(g.name) }) : tr('+{n} pour {x} : {a} sur {b} cette semaine.', { n: w.done - p.done, x: b(g.name), a: w.done, b: w.goal }) }); }
   // 8 · une place gagnée (à trois ou plus)
   const r = now.board.find((x) => x.me), q = old.board.find((x) => x.me);
-  if (!quiet && r && q && now.board.length > 2 && r.pos < q.pos) out.push({ html: tr('Tu passes de la {a} à la {b} place cette semaine.', { a: place(q.pos), b: place(r.pos) }) });
+  if (!quiet && r && q && now.board.length > 2 && r.pos < q.pos && weekLeft(today) <= 4) out.push({ html: tr('Tu passes de la {a} à la {b} place cette semaine.', { a: place(q.pos), b: place(r.pos) }) });
   return out.slice(0, 2);
 }
 /** Sans ami : de temps en temps, à un bon moment, proposer d'inviter quelqu'un (une fois tous les 14 jours au plus). */

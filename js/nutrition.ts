@@ -490,6 +490,6 @@ export function goalCardHTML(a) {
       <p class="small muted">${won ? `${w}${when ? ` · ${when}` : ''}` : tr('Objectif : {x}', { x: w })}</p></div></div>
     <p class="goal-txt">${tr(won ? 'Bravo ! Pour garder ce résultat, passe en maintien : tes calories reviennent au niveau de ta dépense, le programme ne change pas.' : 'Ta date d\'objectif est passée. Passe en maintien pour stabiliser ton poids, ou fixe-toi un nouvel objectif.')}</p>
     <div class="goal-btns"><button class="primary block" data-action="goal-set" data-g="fit">${tr('Passer en maintien')}</button>
-      <button class="plain block" data-action="goto" data-tab="settings">${tr('Nouvel objectif')}</button></div>
+      <button class="plain block" data-action="plan-go" data-h="1">${tr('Nouvel objectif')}</button></div>
   </div>`;
 }

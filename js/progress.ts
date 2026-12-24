@@ -87,7 +87,7 @@ export function historyListHTML() {
 
 export function strengthTab() {
   const prog = progressList();
-  const names = [...new Set<any>(S.sessions.flatMap((s) => s.results.filter((r) => r.w > 0 && r.outcome !== 'skip').map((r) => r.name)))];   // v0.10.114 : pas les tractions assistées (charge négative : pas de force estimée)
+  const names = [...new Set<any>(S.sessions.flatMap((s) => s.results.filter((r) => r.w > 0 && r.outcome !== 'skip').map((r) => r.name)))].filter((n) => !catalogOf(n)?.bw);   // v0.10.266 : ni les tractions lestées (la formule ne voyait que le lest : « 9 kg de force max »). v0.10.114 : pas les tractions assistées (charge négative : pas de force estimée)
   if (!names.includes(UI.statEx)) UI.statEx = names[0] || '';
   const stuck = [...new Set<any>(S.templates.filter((t) => t.rotation).flatMap((t) => t.exercises.map((x) => x.name)))].filter((n) => !comeback() && stagnation(n));
   // v0.10.240 : les courbes de charge juste après le niveau (c'est ce qu'on vient chercher ici)
@@ -117,8 +117,8 @@ export function myExCard(prog = progressList()) {
   const row = (n, end) => `<button class="list-item as-row" data-action="ex-sheet" data-name="${esc(n)}">${muscleBadge(groupOf(n), 28)}<span class="grow">${esc(tr(n))}</span>${end}${ic('chevR', 'chev')}</button>`;
   return `<div class="card">
     <div class="row between" style="margin-bottom:6px"><h2>${tr('Mes exercices')}</h2>${prog.length ? `<div class="seg mini portion-mode my-ex" role="group" aria-label="${tr('Mes exercices')}">${[['prog', 'Progrès'], ['best', 'Records']].map(([k, l]) => `<button class="${(k === 'best') === best ? 'on' : ''}" data-action="my-ex" data-k="${k}" aria-pressed="${(k === 'best') === best}">${tr(l)}</button>`).join('')}</div>` : ''}</div>
-    ${best ? shown.map((r) => row(r.name, `<b class="my-ex-v">${r.w > 0 ? `${kg(r.w)} ${U()}` : timed(r.name) ? `${r.reps} s` : tr(pl(r.reps) ? '{n} répétitions' : '{n} répétition', { n: r.reps })}</b>`)).join('')
-      : shown.map((p) => row(p.name, `<span class="my-ex-v"><b>${kg(p.from)} → ${kg(p.to)} ${U()}</b>${p.to > p.from && !catalogOf(p.name)?.bw ? `<small>+${Math.round(((p.to - p.from) / p.from) * 100)}${tr(' %')}</small>` : ''}</span>`)).join('')}
+    ${best ? shown.map((r) => row(r.name, `<b class="my-ex-v">${r.w > 0 ? loadTxt(r.w, !!catalogOf(r.name)?.bw) : timed(r.name) ? `${r.reps} s` : tr(pl(r.reps) ? '{n} répétitions' : '{n} répétition', { n: r.reps })}</b>`)).join('')
+      : shown.map((p) => row(p.name, `<span class="my-ex-v"><b>${catalogOf(p.name)?.bw ? '+' : ''}${kg(p.from)} → ${catalogOf(p.name)?.bw ? '+' : ''}${kg(p.to)} ${U()}</b>${p.to > p.from && !catalogOf(p.name)?.bw ? `<small>+${Math.round(((p.to - p.from) / p.from) * 100)}${tr(' %')}</small>` : ''}</span>`)).join('')}
     ${list.length > 5 ? `<button class="plain block" data-action="more" data-k="allEx" aria-expanded="${!!UI.allEx}">${UI.allEx ? tr('Voir moins') : tr('Voir les {n} exercices', { n: list.length })}</button>` : ''}</div>`;
 }
 /** v0.10.261 · Muscles : ce qui est reposé, puis le nombre de séries par muscle. */
@@ -501,14 +501,14 @@ export function openExPeek(name, q = '') {
 }
 /** v0.10.264 : dès trois fois faites, les chiffres d'abord (pour un exercice fait 49 fois, la démo repoussait la courbe à un écran et demi). how : ouvrir sur le mouvement (le dessin, en séance). */
 export function openExSheet(name, how = false) {
-  const H = exHistory(name), g = groupOf(name), memo = memoOf(name), now = bestE1rm(name), recs = repRecords(name), br = bestReps(name);
+  const H = exHistory(name), g = groupOf(name), memo = memoOf(name), lest = !!catalogOf(name)?.bw, now = lest ? 0 : bestE1rm(name), recs = repRecords(name), br = lest ? Math.max(0, ...H.flatMap(({ r }) => setsOfResult(r).map((x) => x.reps || 0))) : bestReps(name), plus = lest ? '+' : '';
   const today = dk(), last = H.slice(-8).reverse();
   const top = Math.max(0, ...H.filter(({ r }) => r.outcome !== 'fail').flatMap(({ r }) => setsOfResult(r).map((x) => x.w || 0)));   // charge réussie la plus lourde, séries notées comprises
   const setsTxt = (r) => {
     const sets = setsOfResult(r), same = sets.every((x) => x.reps === sets[0].reps && x.w === sets[0].w);
     const s = timed(name) ? ' s' : '', off = (x) => (r.log?.length && x.w != null && (x.w || null) !== (r.w || null) ? ` ${tr('à')} ${kg(x.w)}` : '');   // v0.10.234 : la série plus lourde se voit, et les secondes sont des secondes
     const l = r.log?.length ? sets.map((x) => `${x.reps}${off(x)}`).join(' · ') + (s || ' reps') : `${r.sets} × ${repsOf(r)}${s}`;
-    return `${same && r.log?.length ? `${sets.length} × ${sets[0].reps}${s}` : l}${loadTxt(r.w, r.w < 0) ? ` · ${loadTxt(r.w, r.w < 0)}` : ''}`;
+    return `${same && r.log?.length ? `${sets.length} × ${sets[0].reps}${s}` : l}${loadTxt(r.w, lest || r.w < 0) ? ` · ${loadTxt(r.w, lest || r.w < 0)}` : ''}`;
   };
   const icon = { done: ic('check', 'ok'), easy: ic('plus', 'blue'), fail: ic('x', 'warn') };
   const move = `${topFig(name)}${cueOf(name) ? `<p class="ex-cue">${esc(tr(cueOf(name)))}</p>` : ''}${howtoHTML(name)}`, after = H.length >= 3 && !how;
@@ -522,14 +522,14 @@ export function openExSheet(name, how = false) {
     ${!H.length ? `<p class="empty" style="margin-top:14px">${tr('Pas encore fait : records et courbe apparaîtront après ta première séance.')}</p>` : `
     <div class="stats two" style="margin:12px 0 4px">
       ${now ? `<div class="stat good"><b>${kg(now)}<small>${U()}</small></b><span>${tr('force max estimée')}</span></div>` : `<div class="stat good"><b>${br}<small>${timed(name) ? 's' : tr('reps')}</small></b><span>${tr('meilleure série')}</span></div>`}
-      <div class="stat"><b>${top > 0 ? `${kg(top)}<small>${U()}</small>` : `${H.length}<small>${tr('fois')}</small>`}</b><span>${tr(top > 0 ? 'charge la plus lourde' : 'séances')}</span></div>
+      <div class="stat"><b>${top > 0 ? `${plus}${kg(top)}<small>${U()}</small>` : `${H.length}<small>${tr('fois')}</small>`}</b><span>${tr(top > 0 ? 'charge la plus lourde' : 'séances')}</span></div>
     </div>
     ${sideGap(name) ? `<div class="hint with-ic side-gap ${sideGap(name).weak ? 'warn' : ''}" style="margin-top:12px">${ic(sideGap(name).weak ? 'info' : 'check')}<span>${sideGap(name).weak ? tr('<b>Côté {s} plus faible</b> : {d} rep de moins par série en moyenne. Commence par lui et arrête l\'autre côté au même nombre.', { s: tr(sideGap(name).weak), d: dec(sideGap(name).d) }) : tr('<b>Gauche et droite équilibrés</b> sur tes dernières séries.')}</span></div>` : ''}
     ${recs.length ? `<div class="section-label" style="margin:16px 0 4px">${tr('Records par reps')}</div>
-      <div class="rep-recs">${recs.map((o) => `<div class="rep-rec ${o.date === today ? 'new' : ''}"><span class="rr-n">${o.reps >= 15 ? '15+' : o.reps}<small>${tr(o.reps > 1 ? 'reps' : 'rep')}</small></span><b>${kg(o.w)}<small>${U()}</small></b><span class="rr-d">${o.date === today ? tr('aujourd\'hui') : fmtDate(o.date, { day: 'numeric', month: 'short' })}</span></div>`).join('')}</div>
+      <div class="rep-recs">${recs.map((o) => `<div class="rep-rec ${o.date === today ? 'new' : ''}"><span class="rr-n">${o.reps >= 15 ? '15+' : o.reps}<small>${tr(o.reps > 1 ? 'reps' : 'rep')}</small></span><b>${plus}${kg(o.w)}<small>${U()}</small></b><span class="rr-d">${o.date === today ? tr('aujourd\'hui') : fmtDate(o.date, { day: 'numeric', month: 'short' })}</span></div>`).join('')}</div>
       <p class="small muted" style="margin-top:6px">${tr('La charge la plus lourde tenue pour ce nombre de reps (ou plus).')}</p>` : ''}
     ${exLoads(name)}
-    ${H.filter(({ r }) => e1rm(r)).length >= 2 ? `<div class="section-label" style="margin:16px 0 4px">${tr('Courbe')}</div><canvas class="chart" id="ch-exs"></canvas>
+    ${!lest && H.filter(({ r }) => e1rm(r)).length >= 2 ? `<div class="section-label" style="margin:16px 0 4px">${tr('Courbe')}</div><canvas class="chart" id="ch-exs"></canvas>
       <div class="legend"><span><i style="background:var(--brand)"></i>${tr('force max estimée')}</span><span><i class="dash"></i>${tr('charge utilisée')}</span></div>` : ''}
     <div class="section-label" style="margin:16px 0 2px">${tr('Dernières fois')}</div>
     ${last.map(({ date, r }) => `<div class="list-item"><span class="grow">${fmtDate(date, { weekday: 'short', day: 'numeric', month: 'short' })}<br><span class="small muted">${setsTxt(r)}</span></span>${r.record ? ic('trophy', 'gold') : ''}${icon[r.outcome] || ''}</div>`).join('')}`}
@@ -537,7 +537,7 @@ export function openExSheet(name, how = false) {
     ${own(S.customEx, norm(name)) ? `<div class="grid2 he-acts" style="margin-top:14px"><button class="tinted with-ic" data-action="cx-edit" data-name="${esc(name)}">${ic('sliders')}${tr('Modifier la fiche')}</button><button class="tinted danger-text" data-action="cx-del" data-name="${esc(name)}">${tr('Supprimer')}</button></div>` : ''}
     ${UI.pickFor === 'browse' ? `<button class="plain block" data-action="ex-browse-back" style="margin-top:10px">${tr('Retour à la liste')}</button>` : `<button class="plain block" data-action="sheet-close" style="margin-top:10px">${tr('Fermer')}</button>`}`;
   showSheet();
-  const pts = H.filter(({ r }) => e1rm(r));
+  const pts = lest ? [] : H.filter(({ r }) => e1rm(r));
   if (pts.length >= 2) setTimeout(() => chart('ch-exs', { title: tr('Force estimée sur {x}', { x: tr(name) }), unit: U(), labels: pts.map((p) => fmtDate(p.date, { day: 'numeric', month: 'numeric' })),
     series: [{ data: pts.map((p) => (p.r.w > 0 ? p.r.w : null)), color: '--faint', dash: true, width: 1.8 }, { data: pts.map((p) => e1rm(p.r)), color: '--brand', width: 2.8 }] }), 60);
 }

@@ -5,7 +5,7 @@ import { recovLeft, sickOn } from './care.ts';
 import { cloudCache, cloudUser, foreignData, cloudState } from './cloud.ts';
 import { S, addDays, daysBetween, dk, esc, save, weekStart } from './core.ts';
 import { dayPlan } from './day.ts';
-import { friendsOnly } from './friends.ts';
+import { friendsOnly, lastDay } from './friends.ts';
 import { mamaAlert, mamaOn } from './mama.ts';
 import { countedActDays, pauseOn } from './rank.ts';
 import { isDay, social } from './social.ts';
@@ -30,8 +30,8 @@ export const canDo = (need, trainedToday, today = dk()) => need <= weekLeft(toda
 /** Peut-on le demander ? Une séance, oui ; deux ou plus, seulement si elles tiennent avec du repos (trois en trois jours, non), au rythme du programme de la personne. */
 export const fairAsk = (need, trainedToday, pw, today = dk()) => { const days = weekLeft(today) - (trainedToday ? 1 : 0); return need <= days && (need <= 1 || need / days <= Math.max(2 / 3, pw / 7 + 0.05)); };
 /** Relancer quelqu'un pour sa semaine : si c'est raisonnable, et si la personne n'a pas décroché. */
-export function nudgeable({ f, d }, today = dk()) {
-  const idle = f.sum?.last && isDay(f.sum.last) ? daysBetween(f.sum.last, today) : 99;
+export function nudgeable({ f, d }, today = dk(), c = cloudCache()) {
+  const k = lastDay(f, c), idle = k ? daysBetween(k, today) : 99;
   return d.n > 0 && !d.now && d.b > 0 && fairAsk(d.b, f.sum?.last === today, d.w.pw, today) && idle < lateAfter(d.w.pw);
 }
 /** Dimanche soir : plus aucun décompte, il est trop tard pour demander quoi que ce soit. */
@@ -53,9 +53,9 @@ export function duoState(memo, me, th, origin, cacheDay, today = dk()) {
   };
   const lim = addDays(weekStart(cacheDay), -14);   // on ne grave qu'une semaine finie depuis deux semaines, vue par des résumés reçus depuis
   while (addDays(s.w, 7) < lim && addDays(s.w, 7) < w0) step(addDays(s.w, 7));
-  const keep = `${s.w}|${s.n}|${s.j}|${s.b}`;
+  const g = { ...s };
   while (addDays(s.w, 7) < w0) step(addDays(s.w, 7));   // les dernières semaines se recalculent : une séance envoyée en retard compte encore
-  const now = ok(w0);
+  const now = ok(w0), keep = `${g.w}|${g.n}|${g.j}|${s.b}`;   // le record, lui, se retient tout de suite
   return { memo: keep, n: s.n + (now ? 1 : 0), best: Math.max(s.b, s.n + (now ? 1 : 0)), now, joker: s.j !== addDays(w0, 6).slice(0, 7) };
 }
 /** Première semaine qui compte pour cette amitié (la même date sur les deux téléphones). */
@@ -67,7 +67,7 @@ export const duoMe = (today = dk()) => ({ wk: fairWeeks(today), pw: S.settings.p
 /** Où j'en suis avec cet ami : semaines, joker, ce qu'il reste à faire à chacun. null : sa version n'envoie pas ses semaines. */
 export function duoOf(f, c = cloudCache(), today = dk(), me = duoMe(today)) {
   const th = weeksOf(f?.sum, today); if (!th) return null;
-  const st = duoState(social().duos?.[f.id], me, th, duoOrigin(f), dk(new Date(c?.at || Date.now())), today);
+  const st = duoState(social().duos?.[f.id], me, th, duoOrigin(f), dk(new Date(Math.min(c?.at || Date.now(), Date.parse(f.at) || Infinity))), today);   // v0.10.266 : on ne grave que les semaines couvertes par SON résumé, pas par ma lecture
   const a = Math.max(0, me.pw - me.wk[0]), b = Math.max(0, th.pw - th.wk[0]), left = weekLeft(today);
   const okMe = canDo(a, trainedOn(today), today), okTh = canDo(b, f.sum?.last === today, today), lost = !st.now && !(okMe && okTh);
   return { ...st, a, b, left, lost, okMe, okTh, me: [me.wk[0], me.pw], them: [th.wk[0], th.pw], w: th, danger: st.n > 0 && !st.now && !lost && !st.joker && left <= 3 };
@@ -92,12 +92,12 @@ export function duoSay(d, f, today = dk()): [string, string, boolean] {
   const x = esc(f.name), title = d.n ? tr(pl(d.n) ? '{n} semaines avec {x}' : '{n} semaine avec {x}', { n: d.n, x }) : tr('Avec {x}', { x });
   const week = tr('Cette semaine : toi {a}/{b}, {x} {c}/{d}', { a: d.me[0], b: d.me[1], x, c: d.them[0], d: d.them[1] });
   if (d.now) return [title, tr('Semaine bouclée à deux.'), false];
-  if (d.n && d.lost) return [title, d.joker ? tr('Semaine incomplète : le joker du mois garde votre compte.') : tr(pl(d.best) ? 'Votre compte repart lundi. Record : {n} semaines.' : 'Votre compte repart lundi. Record : {n} semaine.', { n: d.best }), false];
-  if (d.danger && !tooLate(today) && fairAsk(d.a, trainedOn(today), d.me[1], today) && fairAsk(d.b, f.sum?.last === today, d.them[1], today)) {
+  if (d.n && d.lost) return [title, d.joker ? tr(pl(d.n) ? 'Semaine incomplète : le joker du mois garde vos {n} semaines.' : 'Semaine incomplète : le joker du mois garde votre semaine.', { n: d.n }) : tr(pl(d.best) ? 'On repart ensemble lundi. Record : {n} semaines.' : 'On repart ensemble lundi. Record : {n} semaine.', { n: d.best }), false];
+  if (d.danger && d.n > 1 && !tooLate(today) && fairAsk(d.a, trainedOn(today), d.me[1], today) && fairAsk(d.b, f.sum?.last === today, d.them[1], today)) {
     const j = tr(d.left === 1 ? 'aujourd\'hui' : 'd\'ici dimanche'), mine = d.a && !calm(today) && ['go', 'late'].includes(dayPlan(today)?.k || 'go');
-    if (mine && d.b) return [title, tr('À garder {j} : encore {a} pour toi, {b} pour {x}.', { j, a: d.a, b: d.b, x }), true];
-    if (mine) return [title, tr('À garder {j} : encore {a} pour toi.', { j, a: d.a }), true];
-    if (d.b && !d.a) return [title, tr('À garder {j} : encore {b} pour {x}.', { j, b: d.b, x }), true];
+    if (mine && d.b) return [title, tr(pl(d.a) ? 'Pour garder vos {n} semaines : {a} séances pour toi et {b} pour {x} {j}.' : 'Pour garder vos {n} semaines : {a} séance pour toi et {b} pour {x} {j}.', { n: d.n, j, a: d.a, b: d.b, x }), true];
+    if (mine) return [title, tr(pl(d.a) ? 'Pour garder vos {n} semaines : encore {a} séances pour toi {j}.' : 'Pour garder vos {n} semaines : encore {a} séance pour toi {j}.', { n: d.n, j, a: d.a }), true];
+    if (d.b && !d.a) return [title, tr(pl(d.b) ? 'Pour garder vos {n} semaines : encore {b} séances pour {x} {j}.' : 'Pour garder vos {n} semaines : encore {b} séance pour {x} {j}.', { n: d.n, j, b: d.b, x }), true];
   }
   if (d.n) return [title, week, false];
   if (calm(today)) return [title, week, false];
@@ -129,8 +129,8 @@ export function duoBlock(c, me, today = dk()) {
       ${duos.length > 3 ? `<button class="plain block mini" data-action="am-duos">${tr('Voir tout ({n})', { n: duos.length })}</button>` : ''}</div>`;
 }
 /** Une ligne du classement. La place n'est écrite qu'à partir de trois personnes, jamais à zéro ; semaine bouclée : une coche. */
-export function boardRow(r, n) {
+export function boardRow(r, n, av = avatar(r.id, r.name, r.me)) {
   const pos = r.ratio >= 1 ? `<span class="pos ok">${ic('check')}</span>` : `<span class="pos">${n > 2 && r.done ? r.pos : '·'}</span>`;
-  return `<div class="am-lb-row ${r.me ? 'me' : ''}">${pos}${avatar(r.id, r.name, r.me)}<span class="grow">${esc(r.name)}</span>
+  return `<div class="am-lb-row ${r.me ? 'me' : ''}">${pos}${av}<span class="grow">${esc(r.name)}</span>
     <span class="am-bar" aria-hidden="true"><i style="width:${Math.round(r.ratio * 100)}%"></i></span><span class="pts" aria-label="${tr('{a} séances sur {b}', { a: r.done, b: r.goal })}">${r.done}/${r.goal}</span></div>`;
 }

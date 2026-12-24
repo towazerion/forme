@@ -59,7 +59,8 @@ export function recListHTML(q = '') {
   const code = SLOT_CODE[slotNow()]; if (!F && !f) all.sort((a, b) => +b.slots.includes(code) - +a.slots.includes(code));
   // v0.10.263 : quatre idées pour le repas qui vient, différentes chaque jour (la liste commençait toujours par les mêmes tartines)
   const seed = (id) => { let h = 7; for (const c of `${dk()}${code}${id}`) h = (h * 31 + c.charCodeAt(0)) % 100003; return h; };
-  const pool = !F && !f ? RECIPES.map(forme).filter((x) => x.slots.includes(code) && all.some((y) => y.id === x.id)) : [], half = pool.slice(0, Math.ceil(pool.length / 2)), mix = (L) => [...L].sort((a, b) => seed(a.id) - seed(b.id));
+  const no = pregInfo() ? (x) => recPreg(x).some((s) => /^(Pas de|Remplace)/.test(s)) : () => false;   // enceinte : pas de charcuterie froide ni de poisson fumé parmi les idées mises en avant
+  const pool = !F && !f ? RECIPES.map(forme).filter((x) => x.slots.includes(code) && !no(x) && all.some((y) => y.id === x.id)) : [], half = pool.slice(0, Math.ceil(pool.length / 2)), mix = (L) => [...L].sort((a, b) => seed(a.id) - seed(b.id));
   // deux classiques rapides, un plat plus long, une découverte (les recettes les plus courantes sont en tête du fichier)
   const ids: string[] = []; const take = (L, n) => { for (const x of mix(L)) if (n > 0 && !ids.includes(x.id)) { ids.push(x.id); n--; } };
   take(half.filter((x) => x.min <= 20), 2); take(half.filter((x) => x.min > 20), 1); take(pool.slice(half.length), 1); take(pool, 4 - ids.length);

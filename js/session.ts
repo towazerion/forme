@@ -7,7 +7,7 @@ import { nf, own, pl, tr } from './i18n.ts';
 import { sumPhotoHTML } from './amis.ts';
 import { cardioGroups, cardioSummaryView, cardioView, isCardio, startCardio } from './cardio.ts';
 import { careAdjust, careHint, careNote, careZones, recovLeft, careLoad } from './care.ts';
-import { timed, $, MUSCLES, S, U, UI, addDays, barOf, barW, bodySvg, capacityOf, catalogOf, daysBetween, dk, esc, fmtDate, fold, fromKg, groupOf, kg, muscleBadge, nearLoads, newExercise, nextTemplate, norm, platesFor, platesHTML, plateTxt, round1, round2, save, stagnation, summarySession, tplById, uid, variantOf, warmupSets, weekStart, dumbTxt, nearLoad, upOk } from './core.ts';
+import { timed, $, MUSCLES, S, U, UI, addDays, barOf, barW, bodySvg, capacityOf, catalogOf, daysBetween, dk, esc, fmtDate, fold, fromKg, groupOf, kg, muscleBadge, nearLoads, newExercise, nextTemplate, norm, platesFor, platesHTML, plateTxt, round1, round2, save, stagnation, summarySession, tplById, uid, variantOf, warmupSets, weekStart, dumbTxt, nearLoad, upOk, topW } from './core.ts';
 import { cycleGentle } from './cycle.ts';
 import { postMoment } from './feedlife.ts';
 import { SHORT_N } from './feel.ts';
@@ -74,9 +74,9 @@ export function sessionView() {
     // variantes voisines : plus facile ou plus dure, selon le ressenti (et conseillées après un échec ou en haut de fourchette)
     const easier = canSwap ? freeVariant(it, -1) : null, harder = canSwap ? freeVariant(it, 1) : null;
     const lastTop = last && it.bw && (last.outcome === 'easy' || (last.outcome === 'done' && last.reps >= it.max));
-    const vHint = canSwap && harder && it.w === 0 && /tractions assist/i.test(it.name) ? `<div class="hint var-hint">${ic('up')}<span class="grow">${tr('Tu n\'as plus besoin d\'assistance : passe aux vraies tractions.')}</span><button class="tinted" data-action="variant" data-i="${i}" data-d="1">${esc(harder)}</button></div>`
+    const vHint = canSwap && harder && it.w === 0 && /tractions assist/i.test(it.name) ? `<div class="hint var-hint">${ic('up')}<span class="grow">${tr('Tu n\'as plus besoin d\'assistance : passe aux vraies tractions.')}</span><button class="tinted" data-action="variant" data-i="${i}" data-d="1">${esc(tr(harder))}</button></div>`
       : canSwap && it.fails && easier ? `<div class="hint var-hint">${ic('info')}<span class="grow">${tr('Raté la dernière fois : la variante plus facile peut t\'aider à progresser.')}</span><button class="tinted" data-action="variant" data-i="${i}" data-d="-1">${esc(tr(easier))}</button></div>`
-      : canSwap && lastTop && harder ? `<div class="hint var-hint">${ic('up')}<span class="grow">${tr('Tu es en haut de ta fourchette : prêt pour plus dur ?')}</span><button class="tinted" data-action="variant" data-i="${i}" data-d="1">${esc(harder)}</button></div>` : '';
+      : canSwap && lastTop && harder ? `<div class="hint var-hint">${ic('up')}<span class="grow">${tr('Tu es en haut de ta fourchette : prêt pour plus dur ?')}</span><button class="tinted" data-action="variant" data-i="${i}" data-d="1">${esc(tr(harder))}</button></div>` : '';
     // v0.10.264 : devant, ce qu'on cherche dans l'urgence (machine prise, douleur) ; les variantes sont dans Détails
     const rescue = it.outcome ? '' : `<div class="variants rescue">${canSwap ? `<button class="plain with-ic" data-action="swap" data-i="${i}">${ic('swap')}${tr(catalogOf(it.name)?.equip === 'm' ? 'Machine prise ?' : 'Remplacer')}</button>` : ''}<button class="plain with-ic" data-action="care-open">${ic('shield')}${tr('Ça fait mal ?')}</button></div>`;
     const variants = easier || harder ? `<div class="variants">${easier ? `<button class="plain with-ic" data-action="variant" data-i="${i}" data-d="-1">${ic('up', 'flip')}${tr('Exercice plus facile')}</button>` : '<span></span>'}
@@ -246,8 +246,8 @@ function easeOthers(f, done: (name: string, t?: any, x?: any) => boolean) {
 }
 /** Allègement du jour, commun à la séance et à l'aperçu de l'accueil : { f: part de la charge, minus: une série de moins }. */
 export function dayEase(soft = false) {
-  const mama = !soft && mamaSoft(), reset = mamaReset(), back = !mama && !reset ? comeback() : null;
-  const deload = !soft && !mama && !reset && !back && deloadOn(), recov = !deload && !reset && !back && recovLeft() > 0;
+  const mama = !soft && mamaSoft(), reset = mamaReset(), back = !reset ? comeback() : null;
+  const deload = !mama && !reset && !back && deloadOn(), recov = !deload && !reset && !back && recovLeft() > 0;
   return { f: deload || recov ? 0.9 : reset ? 0.7 : back ? back.f : 1, minus: !!(soft || mama || back?.minus || deload || recov || recovLeft() > 0), now: deload || recov, recov, back: !!back };
 }
 /** v0.10.251 · Reprise et charge qui ne peut pas baisser (une seule paire, barre vide) : « charges à 70 % » était fait à 100 %. */
@@ -281,9 +281,9 @@ export function startSession(tplId, { soft = false, tpl = null, short = false, a
   if (isCardio(t)) { startCardio(t, soft); return; }
   if (!t || !t.exercises.length) return;
   // après l'accouchement (js/mama.ts) : une série de moins jusqu'à 12 semaines ; 1re séance à 70 % des charges d'avant
-  const mama = !soft && mamaSoft(), reset = mamaReset(), back = !mama && !reset ? comeback() : null, fewer = soft || mama || back?.minus || recovLeft() > 0;   // v0.10.245 : retour de maladie : une série de moins, même quand la coupure a déjà baissé les charges
+  const mama = !soft && mamaSoft(), reset = mamaReset(), back = !reset ? comeback() : null, fewer = soft || mama || back?.minus || recovLeft() > 0;   // v0.10.245 : retour de maladie : une série de moins, même quand la coupure a déjà baissé les charges
  
-  const deload = !soft && !mama && !reset && !back && deloadOn();   // semaine de décharge (mode avancé) : une série de moins, charges à 90 %
+  const deload = !mama && !reset && !back && deloadOn();   // semaine de décharge (mode avancé) : une série de moins, charges à 90 %
   const recov = !deload && !reset && !back && recovLeft() > 0;   // v0.9.44 · retour de maladie : comme une décharge, le temps de 2 séances
   const lift = (x) => !!(x.w && !x.bw);
   // v0.10.147 : seulement si jamais faites (une assistance remise à 0 par l'utilisateur ne revient plus)
@@ -510,7 +510,7 @@ export function lastResult(name) {
 /** Meilleure charge réussie (Fait ou Facile) pour un exercice. */
 export function bestWeight(name, sessions = S.sessions) {
   let best = null;
-  for (const s of sessions) for (const r of s.results) if (norm(r.name) === norm(name) && r.w && (r.outcome === 'done' || r.outcome === 'easy')) best = Math.max(best ?? 0, r.w);
+  for (const s of sessions) for (const r of s.results) if (norm(r.name) === norm(name) && r.w && (r.outcome === 'done' || r.outcome === 'easy')) best = Math.max(best ?? 0, topW(r));
   return best;
 }
 
@@ -841,7 +841,7 @@ export function finishSession(light = false) {
       if (p.harder && it.w > 0 && !it.bw && (p.kind === 'range' || p.kind === 'max')) txt2 = ` · ${tr('essaie {x}', { x: tr(p.harder) })}`;
       changes.push({ name: it.name, txt: p.why === 'rir' ? `${txt} · ${tr('il te restait de la marge')}` : `${txt}${txt2}`, up: p.kind === 'weight' || p.kind === 'reps' || p.kind === 'range' || (p.kind === 'period' && p.w > it.base) });
       const prev = bestWeight(it.name);
-      if ((it.outcome === 'done' || it.outcome === 'easy') && it.w && prev != null && it.w > prev) { record = true; records.push({ name: it.name, w: it.w, prev }); }
+      if ((it.outcome === 'done' || it.outcome === 'easy') && it.w && prev != null && topW(it) > prev) { record = true; records.push({ name: it.name, w: topW(it), prev }); }
     }
     return { name: it.name, sets: it.sets, reps: it.reps, w: it.w, outcome: it.outcome, actual: it.actual, next: p.kind, record, ...(it.log?.length && it.outcome !== 'skip' ? { log: it.log } : {}), ...(it.pz ? { pz: it.pz, prir: it.prir } : {}), ...(it.planned > it.sets ? { of: it.planned } : {}), ...(it.outcome !== 'skip' && !it.part ? { nx: [p.w ?? null, p.reps] } : {}), ...(a.back && it.outcome === 'fail' && it.back > it.w ? { was: it.back } : {}) };   // nx (v0.10.235) : ce que l'app a prévu pour la suite, pour en dire la raison (js/live.ts)
   });
@@ -1051,7 +1051,7 @@ export function celebrateStage(st) {
     color: '#30d158', confetti: ['#30d158', '#64d2ff', '#ffffff', '#ffd60a'],
     art: `<div class="cel-flame">${ic('trophy')}</div>`,
     eyebrow: tr('Nouveau palier'), title: tr(to),
-    sub: `${tr(st.to === 'adv' ? '2 ans de régularité et une vraie force :' : '6 mois de régularité et des progrès nets :')} ${st.rebuilt ? tr('ton programme passe au niveau {x}, tes charges sont gardées.', { x: tr(to).toLowerCase() }) : tr('plus de séries dans ton programme, tes exercices sont gardés.')}<br>${tr('Tu peux changer de niveau dans Profil › Mon plan.')}`,
+    sub: `${tr(st.to === 'adv' ? '2 ans de régularité et une vraie force :' : '6 mois de régularité et des progrès nets :')} ${st.rebuilt ? tr('ton programme passe au niveau {x}, tes charges sont gardées.', { x: tr(to).toLowerCase() }) : tr('plus de séries dans ton programme, tes exercices sont gardés.')}<br>${tr('Pour choisir ton niveau toi-même : Profil › Refaire mon programme.')}`,
   });
 }
 export function celebrateStreak(n) {

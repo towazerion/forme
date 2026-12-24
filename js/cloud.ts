@@ -59,7 +59,14 @@ export function cloudState() {
   if (!Array.isArray(o.queue)) o.queue = [];
   return o;
 }
-export function cloudPut(o) { try { localStorage.setItem(CLOUD_STORE, JSON.stringify(o)); } catch (e) { /* stockage plein */ } }
+export function cloudPut(o) {
+  const json = JSON.stringify(o);
+  // v0.10.266 : mémoire pleine : on libère les copies de confort, comme pour la base de synchro (sync.ts) ; avant, l'onglet Amis restait sur « Chargement… » sans un mot
+  for (const drop of [[], ['forme.v3.avant', 'forme.v3.avant.at', 'forme.v3.avant.why'], ['forme.v3.bak']]) {
+    try { for (const k of drop) localStorage.removeItem(k); localStorage.setItem(CLOUD_STORE, json); return true; } catch (e) { /* encore plein : la suivante */ }
+  }
+  return false;
+}
 /** Compte connecté sur ce téléphone : { id, email } ou null. */
 let uRaw: string | null = null, uVal: any = null;
 export const cloudUser = () => { if (!cloudOn()) return null; let raw = null; try { raw = localStorage.getItem(CLOUD_STORE); } catch (e) { return null; } if (raw !== uRaw) { uRaw = raw; const u = cloudState().session?.user; uVal = u?.id ? u : null; } return uVal; };
@@ -164,7 +171,7 @@ export async function cloudFinishSignIn(d, name, fallback = '') {
   const known = name ? null : await withAdult((await cloudGet('profiles', `select=${PROFILE_COLS}&id=eq.${cloudUser().id}`))[0]);
   const p = known || await cloudRpc('set_profile', { p_name: cleanStr(name || fallback || (foreignData() ? '' : myName()) || 'Moi', 20) || 'Moi' });
   const o = cloudState(); o.profile = p; cloudPut(o);
-  cloudPushSummary();
+  cloudPushFresh();
   return p;
 }
 /** Ma ligne de profil, complétée de ma majorité déclarée (lue par le serveur, plus dans la table). */
@@ -225,7 +232,7 @@ export async function cloudToken() {
 export function cloudForget() {
   const o = cloudState();
   for (const k of ['session', 'profile', 'cache', 'rc', 'rcAck', 'vaultLocked', 'backupAt', 'backupErr', 'backupSize', 'seenAt', 'sharedOnce', 'restoring', 'photoDel',
-    'notifSeen', 'syncAt', 'cmHidden', 'photoTidyAt', 'play', 'loc', 'inv', 'invAsk', 'meetOk']) delete o[k];   // v0.9.89 : rien de l'ancien compte ne reste pour le suivant
+    'notifSeen', 'syncAt', 'cmHidden', 'photoTidyAt', 'play', 'loc', 'inv', 'invAsk', 'meetOk', 'noadd']) delete o[k];   // v0.9.89 : rien de l'ancien compte ne reste pour le suivant
   o.queue = [];
   cloudPut(o);
 }
@@ -290,6 +297,8 @@ export function cloudFlush() {
 /* ---------- Ce que l'app envoie ---------- */
 /** v0.10.169 · données d'un autre compte sur ce téléphone (avant le choix « Un autre compte ») : ni résumé ni scores calculés dessus. */
 export const foreignData = () => !!S.owner && S.owner !== cloudUser()?.id;
+/** v0.10.266 · envoi automatique : seulement si ce téléphone a relu le compte depuis moins d'un jour. Sinon il attend la synchro : une tablette restée fermée envoyait ses vieilles semaines, et l'ami perdait la série à deux. */
+export function cloudPushFresh() { if (Date.now() - Date.parse(cloudState().syncAt || '') < 864e5) return cloudPushSummary(); lateSummary = true; return false; }
 export const cloudPushSummary = () => (foreignData() ? false : cloudQueue('put_summary', { p_data: cloudSummary() }, 'summary'));
 
 /** Ligne de fil après une séance : son nom, sa durée, le nombre de séries et de records, les exercices faits. Jamais les charges
@@ -391,7 +400,7 @@ export async function cloudRefresh() {
   // le serveur montre aussi le fil des membres de mes clubs : l'onglet Fil garde mes amis et moi, les clubs ont le leur
   const mine = new Set<any>([me, ...friends.filter((f) => f.status === 'friend').map((f) => f.id)]);
   const all = feed || [];
-  const cache = { friends, names: Object.fromEntries((people || []).map((p) => [p.id, p.name])),
+  const cache = { friends, names: Object.fromEntries((people || []).map((p) => [p.id, p.name])), codes: Object.fromEntries((people || []).filter((p) => p.code && p.id !== me && (gm || []).some((g) => g.user_id === p.id)).map((p) => [p.id, p.code])),   // v0.10.266 : ajouter en ami un membre de son club
     avs: Object.fromEntries((people || []).filter((p) => p.av).map((p) => [p.id, [p.av, +p.av_v || 0]])),
     me: await withAdult((people || []).find((p) => p.id === me)) || cloudState().profile || null,
     feed: ffeed ? [...new Map([...ffeed.filter((e) => mine.has(e.user_id)), ...all.filter((e) => mine.has(e.user_id))].map((e) => [e.id, e])).values()].sort((x, y) => (x.created_at < y.created_at ? 1 : -1)).slice(0, 100) : all.filter((e) => mine.has(e.user_id)), cheers: cheers || [], nudges: nudges || [], challenges: chs || [], members: members || [],
@@ -410,8 +419,8 @@ export const cloudCache = () => cloudState().cache || null;
 /** v0.10.264 · ce que le serveur ne date pas : une invitation acceptée, un duel accepté, un défi rejoint. On compare ce qu'on savait à ce
     qu'on vient de lire ; sans lecture d'avant (premier démarrage, autre compte), on n'en déduit rien. 30 lignes au plus, 14 jours. */
 export function cloudLoc(old, now, me, log = [], at = Date.now()) {
-  const L = (Array.isArray(log) ? log : []).filter((x) => x && at - Date.parse(x.at) < 14 * 864e5), iso = new Date(at).toISOString();
-  if (!old || !Array.isArray(old.friends)) return L;
+  const gap = at - (+old?.at || 0), L = (Array.isArray(log) ? log : []).filter((x) => x && at - Date.parse(x.at) < 14 * 864e5), iso = new Date(old?.at && gap > 864e5 ? +old.at + 864e5 : at).toISOString();   // lecture d'avant vieille de plus d'un jour : pas « à l'instant »
+  if (!old || !Array.isArray(old.friends) || gap > 14 * 864e5) return L;   // rouvert après deux semaines : ce n'est plus une nouvelle
   const add = (k, id, u) => { if (!L.some((x) => x.k === k && x.id === id && x.u === u)) L.unshift({ k, id, u, at: iso }); };
   for (const f of now.friends || []) if (f.status === 'friend') { const p = old.friends.find((x) => x.id === f.id); if (p && p.status !== 'friend') add('friend', p.status, f.id); }
   const had = new Set((old.members || []).map((m) => `${m.challenge_id}|${m.user_id}`)), known = new Set((old.challenges || []).map((x) => x.id));
@@ -435,13 +444,14 @@ export const cloudLeaveGuild = (id) => cloudRpc('leave_guild', { p_id: id });
 export const cloudReport = (target, guild = null, reason = '') => cloudRpc('report', { p_target: target, p_guild: guild, p_reason: String(reason).slice(0, 200) });
 
 let lateSummary = false;
-export function pushLateSummary() { if (lateSummary) { lateSummary = false; cloudPushSummary(); } }
+export const lateOnline = () => { lateSummary = true; };
+export function pushLateSummary() { if (lateSummary) { lateSummary = false; cloudPushSummary(); cloudPushScores(); } }
 /* ---------- Démarrage : envoie ce qui attendait, et de nouveau quand le réseau revient ---------- */
 export function cloudBoot() {
   if (!cloudOn()) return false;
   try { addEventListener('online', () => cloudFlush()); } catch (e) { /* hors navigateur */ }
   // v0.10.263 : appareil resté fermé plus d'un jour : son résumé attend la synchro (sinon les amis voyaient un instant de vieilles semaines)
-  if (cloudUser()) { if (Date.now() - Date.parse(cloudState().syncAt || '') < 864e5) cloudPushSummary(); else lateSummary = true; }
+  if (cloudUser()) cloudPushFresh();
   return true;
 }
 

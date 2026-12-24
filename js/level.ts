@@ -1,5 +1,5 @@
 import { own, tr } from './i18n.ts';
-import { cloudPushSummary, cloudPut, cloudQueue, cloudState, cloudUser } from './cloud.ts';
+import { cloudPut, cloudQueue, cloudState, cloudUser, cloudPushFresh, cloudPushSummary } from './cloud.ts';
 import { S, U, addDays, avg7, dk, esc, fmtDate, fromKey, fromKg, kg, norm, toKg, weekStart, dbGear, catalogOf } from './core.ts';
 import { mamaOn } from './mama.ts';
 import { RANK_TIERS, emblem, rankOf, rankState, weekPaused } from './rank.ts';
@@ -209,9 +209,9 @@ export const lvEmblem = (v, size) => (friendLv(v) != null ? emblem(friendLv(v), 
 export const lvLabel = (v) => (friendLv(v) != null ? LV_NAMES[friendLv(v)] : '');
 
 /** En ligne : résumé des amis à jour, et niveau public posé ou retiré sur le serveur (set_level). */
-export function onlineLevel(p = cloudState().profile) {
+export function onlineLevel(p = cloudState().profile, auto = false) {   // auto : après une lecture, pas un geste de la personne
   if (!cloudUser()) return;
-  cloudPushSummary();
+  if (auto) cloudPushFresh(); else cloudPushSummary();
   const want = levelForPublic();
   if (p && 'lvl' in p && (p.lvl ?? null) === want) return;
   cloudQueue('set_level', { p_lv: want ?? -1 }, 'lvl');

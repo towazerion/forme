@@ -7,12 +7,13 @@ import { ACTIONS_REST, RB, closeBig, nextWords } from './restbig.ts';
 import { ACTIONS_PACE, inSess, quitExtra, dropSession, markPace } from './pace.ts';
 import { ACTIONS_FOODLOG, keepScan, readCustom, scanOf, trayAdd, trayStart } from './foodlog.ts';
 import { ACTIONS_DAY, askAdapt } from './day.ts';
+import { merge3 } from './merge.ts';
 import { ACTIONS_STEPS, stepInput, stepsAsk } from './steps.ts';
 import { bestNow, repsNow, setTxt } from './live.ts';
 import { LANGS, getLang, loadEN, nf, own, pl, tr } from './i18n.ts';
-import { AFTER, TABS, TAB_ORDER } from './consts.ts';
+import { AFTER, TABS, TAB_ORDER, VIEWS } from './consts.ts';
 import { ACTIONS_AMIS, addSessionPhoto, sumPhotoFeed, sumPhotoPick } from './amis.ts';
-import { CARDIO, CARDIO_LV, CARDIO_MODES, TRACKS, cardioPlan, cardioSplit, cardioTemplate, cdGo, cdPause, cdRaw, cdSkip, cdStop, clampStage, finishCardio, setTrack, stageLabel, stageMinutes, stageTxt, startStage, timelineHTML, tplDuration, trackBlocks, trackOf, sameTrack } from './cardio.ts';
+import { CARDIO, CARDIO_LV, CARDIO_MODES, TRACKS, cardioPlan, cardioTemplate, cdGo, cdPause, cdRaw, cdSkip, cdStop, clampStage, finishCardio, setTrack, stageLabel, stageMinutes, stageTxt, startStage, timelineHTML, tplDuration, trackBlocks, trackOf, sameTrack, cardioSplit } from './cardio.ts';
 import { ACTIONS_CARDS_LAZY, cardChange, openCard } from './cardsLazy.ts';
 import { ACTIONS_CARE, careLoad } from './care.ts';
 import { CLOUD, CloudError, cloudMsg, cloudOn, cloudPushScores, cloudPushSummary, cloudState, cloudUser, resetOnline } from './cloud.ts';
@@ -52,7 +53,7 @@ import { ACTIONS_PROFILE, onAvFile, watchAvatars } from './profile.ts';
 import { PDB, historyListHTML, PHOTOS, compressPhoto, isPhoto, loadPhotos, openExPeek, openExSheet, openMeasures, openSession, saveMeasures, setPhotos, switchRecap } from './progress.ts';
 import { ACTIONS_PUBLIC } from './public.ts';
 import { pauseOn, pauseSet } from './rank.ts';
-import { canRerender, countUp, render, repaintColors } from './render.ts';
+import { canRerender, countUp, render, repaintColors, PAGES } from './render.ts';
 import { CELEB, chainOf, closeCeleb, finishSession, levelAfter, logOutcome, openMemo, openSetEdit, roundTo, sessionEnough, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, takeSuggested, uniOf, upLoad, downLoad, freeVariant, partOf, startNow, settleItems, liveW, sugFor } from './session.ts';
 import { bugInfo, downloadReminders, remindCfg, xSummary } from './settings.ts';
 import { shareSend, shareSession } from './share.ts';
@@ -73,8 +74,10 @@ export const OB_STEPS = ['hello', 'goal', 'you', 'level', 'equip', 'cardio', 'rh
 /** Brouillon des réponses, pré-rempli avec ce qu'on sait déjà. */
 export function obDraft() {
   const p = profileOf(), last = [...S.weights].sort((a, b) => a.date.localeCompare(b.date)).pop();
+  // v0.10.266 : on part de l'objectif du moment, cardio en complément compris (« L'adapter » remettait l'ancien nombre de séances)
+  const pw = S.settings.perWeek || 3, tot = (n) => n + (p.cardio === 'add' ? cardioSplit({ ...p, days: n }).cardio : 0), days = S.onboarded ? [2, 3, 4, 5, 6].sort((a, b) => Math.abs(tot(a) - pw) - Math.abs(tot(b) - pw))[0] : p.days;
   return { name: S.settings.name || '', goal: p.goal, sex: p.sex, age: p.age, height: p.height, weight: last?.kg ?? null,
-    level: p.level, equip: p.equip, bands: p.bands, bench: p.bench, kb: p.kb, pbar: p.pbar, place: placeOf(p), bulk: !!p.bulk, days: p.days, minutes: p.minutes, daily: p.daily || 'sit', goalKg: null, months: 6,
+    level: p.level, equip: p.equip, bands: p.bands, bench: p.bench, kb: p.kb, pbar: p.pbar, place: placeOf(p), bulk: !!p.bulk, days, minutes: p.minutes, daily: p.daily || 'sit', goalKg: null, months: 6,
     // jamais choisi : rien par défaut, le choix est proposé selon l'objectif (voir obCardio)
     cardio: S.settings.profile?.cardio || null, cardioAct: p.cardioAct || 'walk', cardioLv: p.cardioLv ?? 0, cardioDays: p.cardioDays || 1, renfoN: S.settings.profile?.renfoN ?? null,
     // cycle menstruel (js/cycle.ts) : proposé si « Femme » ; null = pas encore répondu
@@ -151,7 +154,7 @@ export function obStepHTML(step, d) {
     const plan = cardioPlan(pf), gentle = capacityOf(pf).gentle;
     return `<div class="ob-form">
       <div class="ob-list compact">${Object.entries<any>(CARDIO_MODES).map(([k, m]) => obChoice('cardio', k, mode, `<span class="grow"><b>${tr(m.name)}</b><small>${tr(m.sub)}</small></span>`)).join('')}</div>
-      ${mode === 'none' ? `<p class="ob-note">${tr('Tu pourras en ajouter plus tard : Profil › Programme › Nouvelle séance › Cardio.')}</p>` : `
+      ${mode === 'none' ? `<p class="ob-note">${tr('Tu pourras en ajouter plus tard : Profil › Mon programme › Nouvelle séance › Cardio.')}</p>` : `
       <div class="ob-lab">${tr('Ton activité')}</div>
       <div class="ob-acts">${Object.entries<any>(CARDIO).map(([k, a]) => `<button class="ob-act ${act === k ? 'on' : ''}" data-action="ob-set" data-k="cardioAct" data-v="${k}">${ic(a.icon)}<b>${esc(tr(a.name))}</b><small>${esc(tr(a.sub))}</small></button>`).join('')}</div>
       <div class="ob-lab">${tr('Ta forme en cardio')}</div>
@@ -303,10 +306,21 @@ export function weighDoubt(d, kg) {
   const gap = Math.abs(kg - near.kg), ok = Math.max(3, near.kg * 0.04) + Math.abs(daysBetween(near.date, d)) * 0.15;
   return gap <= ok ? '' : tr('{w}, c\'est {g} de {s} que ta pesée du {d}. C\'est bien ça ?', { w: bwT(kg), g: bwT(round1(gap)), s: tr(kg > near.kg ? 'plus' : 'moins'), d: fmtDate(near.date, { day: 'numeric', month: 'long' }) });
 }
+/** v0.10.266 · « Régler à la main » : les chiffres au-dessus suivent, sans toucher au champ qu'on remplit. Un peu après, pour ne pas déplacer le bouton qu'on vise. */
+function planRepaint() {
+  setTimeout(() => {
+    const old = document.querySelector('.plan-card'), hand = old?.querySelector(':scope > .plan-hand'); if (!old || !hand || UI.tab !== 'settings') return;
+    const box = document.createElement('div'); box.innerHTML = VIEWS.settings(); const nw = box.querySelector('.plan-card'), nh = nw?.querySelector(':scope > .plan-hand'); if (!nw || !nh) return;
+    while (old.firstChild && old.firstChild !== hand) old.firstChild.remove();
+    while (nw.firstChild && nw.firstChild !== nh) old.insertBefore(nw.firstChild, hand);
+  }, 350);
+}
 /** Termine le parcours : applique le plan (sauf si on n'a rien changé en revoyant), puis ferme. */
+const undoPart = () => ({ templates: S.templates, settings: S.settings, weights: S.weights, cycle: S.cycle });
 export function obFinish(apply) {
   const d = UI.obP || obDraft();
   obRead(d);
+  const undo = apply && S.onboarded && S.sessions.length ? JSON.stringify(undoPart()) : '';
   if (d.name) S.settings.name = d.name;
   if (d.level === 'adv' && S.settings.advanced == null) S.settings.advanced = true;   // v0.9.35 : confirmé → mode avancé d'office (réglable)
   // v0.10.236 : les haltères qu'on a vraiment à la maison (toute la progression en dépend)
@@ -336,7 +350,8 @@ export function obFinish(apply) {
   if (!S.sessions.length) S.settings.news = NEWS_N;   // nouvelle personne : rien n'est « nouveau » pour elle
   S.onboarded = true; UI.ob = 0; UI.obP = null; UI.obOpen = false; keepOldRank();   // v0.10.245 : jamais d'« ancien rang » pour un nouveau
   save(); render(true); renderOnboard();
-  if (apply) toast(first ? tr('Programme prêt, {x} !', { x: S.settings.name || tr('bienvenue') }) : tr('Programme et nutrition refaits'));
+  const done = undo && JSON.stringify(undoPart());
+  if (apply) toast(first ? tr('Programme prêt, {x} !', { x: S.settings.name || tr('bienvenue') }) : tr('Programme et nutrition refaits'), undo ? () => { Object.assign(S, merge3(JSON.parse(done), undoPart(), JSON.parse(undo), 'local')); save(); render(true); toast(tr('Ton programme d\'avant est revenu')); } : undefined);
 }
 
 /** Barre d'onglets construite une fois : l'indicateur glisse d'un onglet à l'autre. */
@@ -355,6 +370,8 @@ export function renderTabs() {
   nav.querySelectorAll('button').forEach((b) => (b.dataset.tab === UI.tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
 }
 
+/** v0.10.266 · aller à une rubrique précise : l'onglet est redessiné, même s'il est déjà affiché. go() seul remet la page gardée en mémoire (rubrique repliée, mauvais sous-onglet). */
+export function goTo(tab) { delete PAGES[tab]; if (tab === UI.tab && !UI.editTpl && !UI.rank) { render(true); window.scrollTo({ top: 0 }); } else go(tab); }
 export function go(tab) {
   // toucher l'onglet où l'on est déjà : retour en haut de l'écran
   if (tab === UI.tab && !UI.editTpl && !UI.rank) { window.scrollTo({ top: 0, behavior: smooth() }); return; }
@@ -451,16 +468,34 @@ function ssTidy(a, lo = -1) {
   if (a.length && a[a.length - 1].ss) a[a.length - 1].ss = false;
 }
 export const ACTIONS = {
-  goto: (el) => { if (el.closest?.('#sheet')) closeSheet(); if (el.dataset.p) UI.pTab = el.dataset.p; go(el.dataset.tab); },
+  goto: (el) => { if (el.closest?.('#sheet')) closeSheet(); if (el.dataset.p) { UI.pTab = el.dataset.p; goTo(el.dataset.tab); } else go(el.dataset.tab); },
+  'badges-go': () => { closeSheet(); UI.badgesAll = true; UI.editTpl = null; goTo('settings'); setTimeout(() => (document.querySelector('.badges')?.closest('.card') || document.querySelector('[data-k="badgesAll"]'))?.scrollIntoView({ behavior: smooth(), block: 'start' }), 160); },
+  // v0.10.266 : âge et taille, sans refaire tout le parcours (« Indique ta taille dans les réglages » n'avait pas de réglage)
+  'pf-edit': () => {
+    const p = profileOf(), t = p.height ? Math.round(p.height / 2.54) : null, num0 = (id, v, lab, min, max, ph = '') => `<input id="${id}" type="number" inputmode="numeric" min="${min}" max="${max}" placeholder="${ph}" aria-label="${lab}" value="${v ?? ''}">`;
+    $('#sheet-title').textContent = tr('Mon âge et ma taille');
+    $('#sheet-body').innerHTML = `<div class="grid2"><label class="field"><span>${tr('Âge')}</span>${num0('pf-age', p.age, tr('Âge'), 12, 99)}</label><label class="field"><span>${getLang() === 'en' ? 'Height' : 'Taille'}</span>${LEN() === 'in' ? `<div class="ob-ftin">${num0('pf-ft', t != null ? Math.floor(t / 12) : '', tr('Pieds'), 4, 7, 'ft')}${num0('pf-in', t != null ? t % 12 : '', tr('Pouces'), 0, 11, 'in')}</div>` : num0('pf-cm', p.height, getLang() === 'en' ? 'Height' : 'Taille', 120, 230, 'cm')}</label></div>
+      <button class="primary block big" data-action="pf-save" style="margin-top:14px">${tr('Enregistrer')}</button>
+      <p class="small muted center" style="margin:12px 0 0">${tr('Le niveau monte tout seul avec tes progrès. Pour le choisir toi-même : « Refaire mon programme ».')}</p>`;
+    showSheet();
+  },
+  'pf-save': () => {
+    const v = (id) => num($(`#${id}`)?.value), p = profileOf(), t0 = p.height ? Math.round(p.height / 2.54) : null, t = LEN() === 'in' ? (v('pf-ft') || 0) * 12 + (v('pf-in') || 0) : 0;
+    const age = v('pf-age'), h = LEN() === 'in' ? (t ? (t === t0 ? p.height : Math.round(t * 2.54)) : null) : v('pf-cm');
+    if (age != null && (age < 12 || age > 99)) { toast(tr('Âge : entre 12 et 99 ans')); return; }
+    if (h != null && (h < 120 || h > 230)) { toast(tr('Taille : entre 120 et 230 cm')); return; }
+    S.settings.profile = { ...(S.settings.profile || {}), ...(h != null ? { height: h } : {}), ...(age != null && age !== p.age ? { age: Math.round(age), ageAt: dk() } : {}) };
+    save(); buzz(10); closeSheet(); render(); toast(tr('Enregistré'));
+  },
   start: (el) => { closeSheet(); startSession(el.dataset.tpl); },
   'prog-go': () => {   // v0.9.73 : le programme en un geste depuis l'accueil (il vit dans Profil)
     closeSheet(); UI.progOpen = true; UI.editTpl = null;
-    if (UI.tab === 'settings') render(); else go('settings');
+    goTo('settings');
     setTimeout(() => document.querySelector('.prog-card')?.scrollIntoView({ behavior: smooth(), block: 'start' }), 120);
   },
   'plan-go': (el) => {   // v0.10.262 : « Mon plan » ouvert, d'où qu'on vienne (h : la partie « Régler à la main »)
     closeSheet(); UI.planOpen = true; UI.planHand = !!el.dataset.h; UI.editTpl = null;
-    if (UI.tab === 'settings') render(); else go('settings');
+    goTo('settings');
     setTimeout(() => document.querySelector(el.dataset.h ? '.plan-hand' : '.plan-card')?.scrollIntoView({ behavior: smooth(), block: 'start' }), 120);
   },
   'act-other': () => { UI.foodDay = null; openActivity(null, true); },
@@ -516,7 +551,7 @@ export const ACTIONS = {
   // v0.9.37 : semaine de décharge et progression au choix par exercice
   'deload-start': () => { S.settings.deload = { start: dk(), end: addDays(dk(), 6) }; buzz(10); save(); render(); toast(tr('Semaine légère : 7 jours, une série de moins')); },
   'deload-later': () => { S.settings.deload = { ...(S.settings.deload || {}), snooze: addDays(dk(), 7) }; save(); render(); toast(tr('Je te le reproposerai dans une semaine')); },
-  'deload-stop': () => { const d = S.settings.deload; d.end = addDays(dk(), -1); if (d.start > d.end) d.start = d.end; save(); render(); toast(tr('Décharge arrêtée : charges habituelles')); },
+  'deload-stop': () => { const d = S.settings.deload; d.end = addDays(dk(), -1); if (d.start > d.end) d.start = d.end; save(); render(); toast(tr('Semaine légère arrêtée : charges habituelles')); },
   'x-prog': (el) => { const x = S.templates.flatMap((t) => t.exercises).find((e) => e.id === el.dataset.id); if (!x) return; if (el.dataset.v === 'auto') delete x.prog; else x.prog = el.dataset.v; buzz(6); save(); render(); },
   'sx-add': () => { UI.pickFor = 'session'; openExPicker(); },
   'sx-set': (el) => { const it = curItem(el); it.sets = Math.max(Math.max(1, it.setsDone), Math.min(12, it.sets + +el.dataset.d)); buzz(8); save(); render(); },
@@ -1205,7 +1240,7 @@ export const ACTIONS = {
   'rank-open': () => { closeSheet(); UI.summary = null; UI.tab = 'home'; UI.rank = true; render(true, 'fwd'); },
   'rank-close': () => { UI.rank = false; render(true, 'back'); },
   // qui voit le niveau de force (v0.9.55) : personne, les amis, tout le monde
-  'lvl-show': (el) => { S.settings.lvlShow = el.dataset.k; save(); render(); onlineLevel(); toast(tr({ none: 'Niveau visible par toi seul', friends: 'Niveau visible par tes amis', all: 'Niveau visible par tous' }[el.dataset.k])); },
+  'lvl-show': (el) => { S.settings.lvlShow = el.dataset.k; save(); render(); onlineLevel(); if (cloudUser()) cloudPushSummary(); toast(tr({ none: 'Niveau visible par toi seul', friends: 'Niveau visible par tes amis', all: 'Niveau visible par tous' }[el.dataset.k])); },
   // pause de la série : blessure, maladie, vacances (aucune semaine ne compte contre toi)
   'rank-pause': () => {
     const was = pauseOn();
@@ -1490,11 +1525,11 @@ export function boot() {
       // v0.10.151 : saisi dans l'unité du poids du corps (en lb, 180 devenait 180 kg)
       const v = t.dataset.pf === 'kg' ? bwk(num(t.value)) : t.value;
       if (t.dataset.pf === 'kg' ? !(+v > 0) : !/^\d{4}-\d{2}-\d{2}$/.test(String(v))) return;   // v0.10.142 : un champ vidé ne met plus l'objectif à 0 kg ni n'efface l'étape
-      p[t.dataset.pf] = v;
+      p[t.dataset.pf] = v; planRepaint();
       return save();
     }
     // v0.10.161 : heure de rappel vidée : on remet l'heure gardée dans le champ au lieu d'enregistrer un vide (18:00 en silence)
-    if (t.dataset.remind) { if (t.dataset.remind === 'time' && !/^\d\d:\d\d$/.test(t.value)) { t.value = remindCfg().time; return; } remindCfg()[t.dataset.remind] = t.value; save(); return; }
+    if (t.dataset.remind) { if (t.dataset.remind === 'time' && !/^\d\d:\d\d$/.test(t.value)) { t.value = remindCfg().time; return; } remindCfg()[t.dataset.remind] = t.value; (remindCfg() as any).sent = true; save(); return; }
     if (t.dataset.card) return cardChange(t);   // feuille de partage des cartes (js/cards.ts)
     if (t.dataset.cloud) return accountChange(t);   // compte en ligne (js/friends.ts)
     if (t.dataset.mama) return mamaChange(t);   // grossesse, post-partum (js/mama.ts)
@@ -1527,9 +1562,9 @@ export function boot() {
       }
       if (k === 'waterOff') { if (val === '1') delete S.settings.waterOff; else S.settings.waterOff = true; save(); return; }
       if (k === 'advanced') { S.settings.advanced = val === '1'; save(); toast(tr(val === '1' ? 'Mode avancé activé' : 'Mode avancé coupé')); return; }
-      if (k === 'perWeek') { const v = num(val); if (v != null && v > 0) setPerWeek(v); t.value = String(S.settings.perWeek); save(); askAdapt(); return; }   // 7 jours au plus ; le passé garde son objectif
-      if (k === 'kcal') { const v = num(val); if (v != null && v > 0) setKcal(Math.min(6000, Math.max(1000, v))); t.value = String(S.settings.kcal); save(); const lo = kcalFloor(); if (v != null && S.settings.kcal < lo) toast(tr('{k} kcal, c\'est sous le plancher de Forme ({l}). À voir avec un médecin ou un diététicien.', { k: nf(S.settings.kcal), l: nf(lo) })); return; }
-      if (k === 'protein') { const v = num(val); if (v != null && v > 0) S.settings.protein = Math.min(400, Math.max(20, Math.round(v))); t.value = String(S.settings.protein); return save(); }   // v0.9.89 : vide = inchangé
+      if (k === 'perWeek') { const v = num(val); if (v != null && v > 0) setPerWeek(v); t.value = String(S.settings.perWeek); save(); planRepaint(); if (!askAdapt()) toast(tr('Objectif : {n} par semaine', { n: S.settings.perWeek })); return; }   // 7 jours au plus ; le passé garde son objectif
+      if (k === 'kcal') { const v = num(val); if (v != null && v > 0) setKcal(Math.min(6000, Math.max(1000, v))); t.value = String(S.settings.kcal); save(); planRepaint(); const lo = kcalFloor(); if (v != null && S.settings.kcal < lo) toast(tr('{k} kcal, c\'est sous le plancher de Forme ({l}). À voir avec un médecin ou un diététicien.', { k: nf(S.settings.kcal), l: nf(lo) })); return; }
+      if (k === 'protein') { const v = num(val); if (v != null && v > 0) S.settings.protein = Math.min(400, Math.max(20, Math.round(v))); t.value = String(S.settings.protein); planRepaint(); return save(); }   // v0.9.89 : vide = inchangé
       S.settings[k] = k === 'sound' || k === 'notif' || k === 'voice' || k === 'gymVoice' ? val === '1' : Math.max(1, num(val) || 1);
       return save();
     }

@@ -1,8 +1,9 @@
+import { openGroup } from './find.ts';
+import { softDay } from './day.ts';
 import { dietOk, eats } from './home.ts';
 import { pl, tr } from './i18n.ts';
 import { cloudUser } from './cloud.ts';
 import { $, addDays, daysBetween, dec, dk, esc, fmtDate, fromKey, round1, S, save, smooth, UI } from './core.ts';
-import { go } from './main.ts';
 import { MAMA_DANGER, POST_SYM, PREG_SYM, mamaCard, mamaEnter, mamaFresh, mamaFoodTips, mamaOn, mamaRough, mamaSettingsHTML, mamaSyms, mamaTip, openMama, openMamaLearn, mamaDanger, pregInfo, mamaAlert } from './mama.ts';
 import { GOALS, profileOf } from './plan.ts';
 import { render } from './render.ts';
@@ -381,7 +382,7 @@ export function cycleTrainTip(k = dk()) {
     return tr(T[daysBetween('2026-01-01', k) % T.length]);
   }
   if (c.mode === 'pause') return tr('Grossesse ou allaitement : demande à ta sage-femme ou à ton médecin quels efforts sont adaptés. Forme a aussi un mode grossesse et un mode après l\'accouchement, dans les réglages du cycle.');
-  if (cycleRough(k)) return tr('Journée difficile notée : la version douce de ta séance retire une série par exercice et garde tes charges. Même 20 minutes comptent.');
+  if (cycleRough(k) && softDay(k)) return tr('Journée difficile notée : la version douce de ta séance retire une série par exercice et garde tes charges. Même 20 minutes comptent.');
   const C = cycleDay(k);
   if (!C) return '';
   if (C.hormonal) return tr('Sous contraception hormonale, pas de phases à suivre : l\'effet sur la performance est minime. Note juste tes jours difficiles.');
@@ -676,7 +677,7 @@ export const ACTIONS_CYCLE = {
     if (d.flow >= 2 && cycleTracks() && (!last || daysBetween(last.end, d.k) > 3) && !(last?.open && daysBetween(last.s, d.k) < 10) && cyc().mode === 'natural' && d.k === dk() && confirm(tr('Ce sont tes règles ? Noter leur début aujourd\'hui'))) periodStart(d.k);
     closeSheet(); render();
     if (fresh || (mamaDanger(d.k) && mamaAlert(d.k))) { const run: any = S.active?.kind === 'cardio' ? S.active.run : null; if (run && !run.pause) run.pause = Date.now(); if (cyc().advAt >= d.k) cyc().advAt = addDays(d.k, -1); save(); render(); toast(tr('Noté. Pas de sport : appelle ta maternité (urgence : 15)')); return; }
-    toast(cycleRough(d.k) ? tr('Noté. Une version douce de ta séance t\'attend') : tr('Ressenti noté'));
+    toast(cycleRough(d.k) && d.k === dk() && softDay() ? tr('Noté. Une version douce de ta séance t\'attend') : tr('Ressenti noté'));
   },
   'cycle-open': () => (mamaOn() ? openMama() : openCycle()),
   'cycle-learn': () => (mamaOn() ? openMamaLearn() : openLearn()),
@@ -685,6 +686,6 @@ export const ACTIONS_CYCLE = {
     if (!confirm(tr('Effacer toutes les données du cycle (règles, ressentis) ? Action irréversible.'))) return;
     S.cycle = { on: false }; save(); render(); toast(tr('Données du cycle effacées'));
   },
-  'goto-cycle-settings': () => { closeSheet(); UI.setOpen = 'cycle'; UI.editTpl = null; go('settings'); },
+  'goto-cycle-settings': () => openGroup('cycle'),
   'start-soft': (el) => { closeSheet(); startSession(el.dataset.tpl, { soft: true }); },
 };

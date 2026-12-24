@@ -2,7 +2,7 @@ import { homeSocial } from './moves.ts';
 import { GOALS } from './plan.ts';
 import { miniHero } from './pace.ts';
 import { setsHTML } from './foodlog.ts';
-import { dayPlan, myDays, planSub, restMoves, weekCard, weekLeftTxt } from './day.ts';
+import { softDay, dayPlan, myDays, planSub, restMoves, weekCard, weekLeftTxt } from './day.ts';
 import { VIEWS } from './consts.ts';
 import { CARDIO, cardioGroups, stageLabel, stageRows, stageTxt, timelineHTML, tplDuration, trackBlocks, trackOf, cdBackTxt, cdPlan, mamaCdTxt } from './cardio.ts';
 import { careHeroNote, sickOn, recovLeft } from './care.ts';
@@ -14,7 +14,7 @@ import { BASE, EN_FOOD_WORDS } from './foods.ts';
 import { RECIPES, contentOk, loadContent } from './content.ts';
 import { mealTextHTML } from './mealtext.ts';
 import { forme, mineRecs, recFits, recRow } from './recipes.ts';
-import { onlineHomeInvite, onlineHomeLine } from './friends.ts';
+import { onlineHomeInvite } from './friends.ts';
 import { levelChip } from './level.ts';
 import { mamaOn, mamaRestHero, mamaSoft, mamaWeightCard, pregInfo, mamaAlertHero, mamaNoGoal, postWeightCard, mamaHold } from './mama.ts';
 import { periodAt, periodHero, periodItem } from './period.ts';
@@ -89,7 +89,7 @@ VIEWS.home = () => {
       ${levelChip()}
     </div>
     <div class="week-strip"><div class="week mini" role="img" aria-label="${esc((() => { const L = [...Array(7)].map((_, i) => addDays(ws, i)).filter((k) => done.has(k)).map((k) => fromKey(k).toLocaleDateString(LOC(), { weekday: 'long' })); return L.length ? tr('Séances faites : {d}', { d: L.join(', ') }) : tr('Pas encore de séance cette semaine'); })())}">${week}</div></div>
-    ${homeSocial(() => onlineHomeLine() || onlineHomeInvite())}
+    ${homeSocial(onlineHomeInvite)}
   </div>`;
 
   // 2. Prochaine séance : repliée (nom, durée, muscles, Démarrer), dépliable pour voir les exercices
@@ -101,11 +101,15 @@ VIEWS.home = () => {
   const open = !!S.settings.heroOpen;
   const rec = recovery(), busy = groups.filter((g) => recState(rec, g) === 'tired');   // v0.9.70 : « en récupération » seul ne mérite pas d'alerte
   // v0.10.262 · bandeaux de la séance : la santé toujours, puis un seul conseil (le plus utile) ; les autres d'un geste (avant : jusqu'à cinq empilés au-dessus de « Démarrer »)
-  const must = !nx ? [] : [cp?.why && !sessionToday ? `<div class="rec-note">${ic('heart')}<span>${mamaCdTxt(cp.why)}</span></div>` : '', careHeroNote(nx, today), !cd && !sessionToday && cycleRough(today) && !mamaSoft(today) ? `<div class="soft-offer">${ic('heart')}<span class="grow">${tr('Journée difficile notée. La version douce garde le rythme : une série de moins, charges gardées.')}</span><button class="tinted" data-action="start-soft" data-tpl="${nx.id}">${tr('Version douce')}</button></div>` : ''].filter(Boolean);
-  const tips = !nx ? [] : [!cd && deloadOn(today) && !periodAt(today) ? `<div class="rec-note">${ic('history')}<span class="grow">${tr('Semaine légère jusqu\'à {d} : une série de moins, charges à 90 %.', { d: fmtDate(deloadEnd(today), { weekday: 'long' }) })}</span><button class="plain mini" data-action="deload-stop">${tr('Arrêter')}</button></div>` : '',
-    !cd ? periodHero(today) : '',
+  const bed = sickOn()?.k === 'heavy';
+  const must = !nx ? [] : [cp?.why && !sessionToday ? `<div class="rec-note">${ic('heart')}<span>${mamaCdTxt(cp.why)}</span></div>` : '', careHeroNote(nx, today), !sessionToday && cycleRough(today) && softDay(today) ? `<div class="soft-offer">${ic('heart')}<span class="grow">${tr(comeback() ? 'Journée difficile notée. La version douce garde le rythme : une série de moins.' : 'Journée difficile notée. La version douce garde le rythme : une série de moins, charges gardées.')}</span><button class="tinted" data-action="start-soft" data-tpl="${nx.id}">${tr('Version douce')}</button></div>` : '',
+    // v0.10.266 : ce qui change les charges du jour s'explique toujours (une zone ménagée cachait « Reprise après 5 semaines » et « Semaine légère · Arrêter »)
+    !cd && !bed && deloadOn(today) && !periodAt(today) && !comeback() && !mamaSoft(today) ? `<div class="rec-note">${ic('history')}<span class="grow">${tr('Semaine légère jusqu\'à {d} : une série de moins, charges à 90 %.', { d: fmtDate(deloadEnd(today), { weekday: 'long' }) })}</span><button class="plain mini" data-action="deload-stop">${tr('Arrêter')}</button></div>` : '',
     cb && !sessionToday && !off ? `<div class="rec-note">${ic('history')}<span>${cdBackTxt(cb)}</span></div>` : '',
-    !cd && !sessionToday && comeback() && !recovLeft() ? `<div class="rec-note">${ic('history')}<span>${comebackTxt(comeback(), !nx.exercises.some((x) => x.w > 0 && !x.bw && todayLoad(x, ease).w < (x.pre > x.w ? x.pre : x.w)))}</span></div>` : !cd && !mamaHold() && !deloadOn(today) && catchUp([nx]) ? `<div class="rec-note catch-note">${ic('up')}<span>${catchUpTxt(catchUp([nx]))}</span></div>` : '',
+    !cd && !bed && !sessionToday && comeback() && !recovLeft() ? `<div class="rec-note">${ic('history')}<span>${comebackTxt(comeback(), !nx.exercises.some((x) => x.w > 0 && !x.bw && todayLoad(x, ease).w < (x.pre > x.w ? x.pre : x.w)))}</span></div>` : ''].filter(Boolean);
+  const tips = !nx ? [] : [
+    !cd ? periodHero(today) : '',
+    !cd && !mamaHold() && !(comeback() && !recovLeft() && !sessionToday) && !deloadOn(today) && catchUp([nx]) ? `<div class="rec-note catch-note">${ic('up')}<span>${catchUpTxt(catchUp([nx]))}</span></div>` : '',
     busy.length && !off && !sessionToday ? `<div class="rec-note tired">${ic('history')}<span>${cd ? tr('Jambes encore fatiguées : garde une allure facile aujourd\'hui, ou choisis une autre séance.') : tr('{g} travaillés il y a peu : vas-y plus doucement, ou choisis une autre séance.', { g: groupsTxt(busy) })}</span></div>` : '',
     !cd && !sessionToday && !off && P?.why !== 'pause' && deloadDue(today) ? `<div class="soft-offer">${ic('history')}<span class="grow">${deloadWhy(today).k === 'stall' ? tr('{n} exercices stagnent depuis 4 séances : une semaine plus légère relance souvent la progression.', { n: deloadWhy(today).n }) : tr('{n} semaines d\'entraînement sans semaine légère : en faire une aide le corps à récupérer et relance la progression.', { n: trainWeeks(today) })}</span><span class="so-btns"><button class="tinted" data-action="deload-start">${tr('Semaine légère')}</button><button class="plain mini" data-action="deload-later">${tr('Plus tard')}</button></span></div>` : ''].filter(Boolean);
   const tipN = UI.heroTips ? tips.length : Math.max(0, 1 - must.length), more = Math.max(0, tips.length - tipN);
@@ -129,7 +133,7 @@ VIEWS.home = () => {
       <div class="hero-go"><button class="${off || sessionToday ? 'tinted' : 'primary'} big with-ic" data-action="start" data-tpl="${nx.id}">${ic('play')}${tr('Démarrer')}</button>
         <button class="hero-other" data-action="other-session">${ic('swap')}<span>${tr('Autre<br>séance')}</span></button></div>
       ${!sessionToday && !off ? `<button class="plain hero-feel" data-action="feel-open" data-tpl="${nx.id}">${ic('heart')}${tr('Pas au top aujourd\'hui ?')}</button>` : !sickOn() ? `<button class="plain hero-feel" data-action="sick-open" data-tpl="${nx.id}">${ic('heart')}${tr('Maladie ou blessure ?')}</button>` : ''}
-    </div>` : `<div class="card empty-card">${glassSlot('empty', 'empty-obj')}<p class="empty" style="margin-top:6px">${tr('Aucune séance dans ton programme.')}</p><button class="tinted block" style="margin-top:10px" data-action="goto" data-tab="settings">${tr('Créer mon programme')}</button></div>`);
+    </div>` : `<div class="card empty-card">${glassSlot('empty', 'empty-obj')}<p class="empty" style="margin-top:6px">${tr('Aucune séance dans ton programme.')}</p><button class="tinted block" style="margin-top:10px" data-action="ob-replay">${tr('Créer mon programme')}</button></div>`);
 
   // 3. Poids : une ligne, la barre, l'écart ; un geste ouvre Progrès › Corps
   const gained = W.now != null && W.start ? W.now - W.start.kg : 0;

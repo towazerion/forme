@@ -1,3 +1,5 @@
+import { isCardio } from './cardio.ts';
+import { cloudUser } from './cloud.ts';
 import { slotNow } from './home.ts';
 import { $, CATALOG, UI, esc, fold, S } from './core.ts';
 import { getLang, tr } from './i18n.ts';
@@ -6,8 +8,7 @@ import { CIRCUITS } from './circuits.ts';
 import { ROUTINES } from './mobdata.ts';
 import { SKILLS } from './skills.ts';
 import { FAQ } from './settings.ts';
-import { go } from './main.ts';
-import { render } from './render.ts';
+import { goTo } from './main.ts';
 import { buzz, closeSheet, ic, showSheet } from './ui.ts';
 /* Forme · find.ts (v0.10.247) : « Chercher dans Forme ». Une loupe en haut de chaque onglet : écrans et réglages, exercices, recettes, fiches, circuits, questions.
    Tout se passe sur le téléphone, rien n'est envoyé ni retenu.
@@ -17,7 +18,7 @@ export const SPOTS: Go[] = [
   ['dumbbell', 'Mon programme', 'Profil', 'prog-go', {}, 'seance modifier changer ajouter exercices split program edit workout'],
   ['dumbbell', 'Programmes tout prêts', 'Profil › Mon programme', 'pl-list', {}, 'modele full body ppl force template ready made'],
   ['swap', 'Autre séance', 'Accueil', 'other-session', {}, 'choisir changer express courte different workout'],
-  ['home', 'La même séance, ailleurs', 'Accueil › Autre séance', 'away-open', {}, 'salle fermee maison hotel voyage vacances materiel travel hotel home'],
+  ['home', 'Chez moi, en voyage', 'Accueil › Autre séance', 'away-open', {}, 'salle fermee maison hotel voyage vacances materiel travel hotel home'],
   ['plus', 'Séance libre', 'Accueil › Autre séance', 'other-session', {}, 'vide improviser freestyle empty'],
   ['history', 'Ajouter une séance passée', 'Progrès › Historique', 'he-past', {}, 'oubliee oublie rattraper past forgotten log'],
   ['history', 'Corriger ou supprimer une séance', 'Progrès › Historique', 'goto', { tab: 'progress', p: 'activity' }, 'modifier effacer erreur anciennes seances historique passee passees edit delete history past fix'],
@@ -48,6 +49,9 @@ export const SPOTS: Go[] = [
   ['activity', 'Récupération et séries par muscle', 'Progrès', 'goto', { tab: 'progress', p: 'muscles' }, 'fatigue repos courbature volume recovery sets muscle'],
   ['target', 'Objectifs de charge', 'Fiche d\'un exercice', 'ex-browse', {}, 'but viser goal'],
   ['trophy', 'Niveau de force', 'Accueil', 'rank-open', {}, 'rang bronze argent or platine diamant elite level rank'],
+  ['scale', 'Calculer mon max', 'Progrès › Force', 'mx-open', {}, '1rm rm calculer calculateur calculator charge maximale'],
+  ['activity', 'Cycle de progression', 'Profil › Mon programme', 'period-open', {}, 'bloc periodisation progression block periodization'],
+  ['sliders', 'Mon âge et ma taille', 'Profil › Mon plan', 'pf-edit', {}, 'niveau age height level'],
   ['dumbbell', 'Tous les exercices', 'Progrès › Force', 'ex-browse', {}, 'catalogue liste mouvement demo exercises'],
   ['zap', 'Circuits guidés', 'Accueil › Autre séance', 'ci-list', {}, 'hiit abdos maison cardio circuit abs'],
   ['target', 'Défis solo', 'Accueil › Autre séance', 'sk-list', {}, 'traction pompes planche challenge pull up push up plank'],
@@ -55,11 +59,13 @@ export const SPOTS: Go[] = [
   ['waves', 'Mobilité et étirements', 'Accueil › Autre séance', 'mob-list', {}, 'souplesse echauffement stretch warm up cool down mobility'],
   ['clock', 'Minuteur', 'Accueil › Autre séance', 'tm-open', {}, 'tabata emom amrap chrono intervalle timer'],
   ['users', 'Modifier mon profil', 'Profil', 'prof-edit', {}, 'nom prenom pseudo photo avatar bio image name picture profile'],
-  ['trophy', 'Mes badges', 'Profil', 'goto', { tab: 'settings' }, 'badge trophee recompense succes achievements'],
+  ['trophy', 'Mes badges', 'Profil', 'badges-go', {}, 'badge trophee recompense succes achievements'],
   ['bulb', 'Comprendre', 'Profil', 'learn-list', {}, 'fiche etude science learn'],
   ['users', 'Amis, clubs et défis', 'Amis', 'goto', { tab: 'friends' }, 'classement ranking leaderboard inviter invitation duel rendez vous social ajouter ami partager fil club duel friends share'],
   ['info', 'Quoi de neuf', 'Profil', 'news-open', {}, 'nouveaute version news'],
 ];
+/** Ce qui n'existe pas pour cette personne ne se propose pas. */
+const shown = (p: Go) => (p[4].k === 'others' ? !!cloudUser() : p[3] === 'period-open' ? !!S.settings.advanced : p[3] === 'away-open' ? S.templates.some((t) => !isCardio(t) && !t.emergency) : true);
 const LINK = /^(?:changer|modifier|se|combien|faire|voir|comment|je|j|veux|a|au|aux|la|le|les|l|de|du|des|d|un|une|mon|ma|mes|en|et|ou|sur|pour|the|my|to|an|of|for|in|on|with|and)$/;
 const words = (q: string) => { const W = fold(q).split(/[^a-z0-9]+/).filter(Boolean), K = W.filter((w) => !LINK.test(w)); return K.length ? K : W; };
 /** Note d'un texte pour ces mots : tous doivent y être, au début d'un mot. mid : le milieu d'un mot compte aussi (noms d'exercices ; ailleurs, « couché » trouvait l'accouchement et « pause » la ménopause). 0 : non. */
@@ -83,7 +89,7 @@ function findW(W: string[]): { l: string; hits: Hit[] }[] {
   const both = (x: string) => (getLang() === 'en' ? x : '');   // en anglais, le nom français reste trouvable
   const ex: Hit[] = Object.entries<any[]>(CATALOG as any).flatMap(([g, L]) => L.map((c) => ({ ic: 'dumbbell', t: tr(c[0]), s: tr(g), a: 'ex-sheet', d: { name: c[0] }, n: hitScore(W, tr(c[0]), `${tr(g)} ${both(c[0])}`, true) }))).concat(Object.values<any>(S.customEx || {}).filter((x) => x?.name).map((x) => ({ ic: 'dumbbell', t: x.name, s: tr('Mes exercices'), a: 'ex-sheet', d: { name: x.name }, n: hitScore(W, x.name, tr(x.g || ''), true) })));
   const out = [
-    { l: 'Dans l\'app', hits: top(SPOTS.map(([i, t, s, a, d, k]) => ({ ic: i, t: tr(t), s: tr(s), a, d, n: hitScore(W, tr(t), `${tr(s)} ${k} ${both(t)}${a === 'sick-open' ? both(' pain') : ''}`) })), 6) },   // « pain » : un aliment en français
+    { l: 'Dans l\'app', hits: top(SPOTS.filter(shown).map(([i, t, s, a, d, k]) => ({ ic: i, t: tr(t), s: tr(s), a, d, n: hitScore(W, tr(t), `${tr(s)} ${k} ${both(t)}${a === 'sick-open' ? both(' pain') : ''}`) })), 6) },   // « pain » : un aliment en français
     { l: 'Exercices', hits: top(ex, 8) },
     { l: 'Recettes', hits: top(RECIPES.map((r: any) => ({ ic: 'food', t: tr(r.name), s: tr('recette'), a: 'rc-view', d: { id: r.id }, n: hitScore(W, tr(r.name), `recette recipe ${both(r.name)}`) })), 5) },
     { l: 'Routines et circuits', hits: top([...CIRCUITS.map((c) => ({ ic: 'zap', t: tr(c.name), s: tr(c.sub), a: 'ci-open', d: { id: c.id }, n: hitScore(W, tr(c.name), `${tr(c.sub)} circuit`) })), ...ROUTINES.map((r: any) => ({ ic: 'waves', t: tr(r.name), s: tr(r.sub), a: 'mob-open', d: { id: r.id }, n: hitScore(W, tr(r.name), `${tr(r.sub)} mobilite etirement stretch`) })), ...SKILLS.map((k) => ({ ic: 'target', t: tr(k.name), s: tr(k.sub), a: 'sk-open', d: { id: k.id }, n: hitScore(W, tr(k.name), `${tr(k.sub)} defi challenge`) }))], 5) },
@@ -108,12 +114,13 @@ export function openFind() {
 }
 export function paintFind() { const b = $('#find-list'); if (b) b.innerHTML = findHTML(); }
 /** Ouvre un groupe des Réglages et l'amène à l'écran. */
-function openSet(k: string, after?: () => void) {
-  closeSheet(); UI.editTpl = null; UI.setOpen = k === 'data' && !document.querySelector('[data-action="set-open"][data-k="data"]') ? 'account' : k; if (UI.tab === 'settings') render(); else go('settings');
+export function openGroup(k: string, after?: () => void) {
+  if (k === 'others' && !cloudUser()) k = 'account';   // sans compte, ce groupe n'existe pas
+  closeSheet(); UI.editTpl = null; UI.setOpen = k === 'data' && !document.querySelector('[data-action="set-open"][data-k="data"]') ? 'account' : k; goTo('settings');
   setTimeout(() => { const x = document.querySelector(`[data-action="set-open"][data-k="${UI.setOpen}"]`); x?.scrollIntoView?.({ block: 'start' }); after?.(); }, 420);
 }
 export const ACTIONS_FIND: Record<string, (el: any) => any> = {
   'find-open': () => { buzz(6); openFind(); },
-  'find-set': (el) => openSet(el.dataset.k),
-  'find-faq': (el) => openSet('help', () => { const d = document.querySelectorAll<HTMLDetailsElement>('.faq details')[+el.dataset.i]; if (d) { d.open = true; d.scrollIntoView({ block: 'center' }); } }),
+  'find-set': (el) => openGroup(el.dataset.k),
+  'find-faq': (el) => openGroup('help', () => { const d = document.querySelectorAll<HTMLDetailsElement>('.faq details')[+el.dataset.i]; if (d) { d.open = true; d.scrollIntoView({ block: 'center' }); } }),
 };

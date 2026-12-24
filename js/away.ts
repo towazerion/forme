@@ -43,7 +43,7 @@ export const awayNote = (a) => (a.at ? `<p class="soft-note care-sn">${ic(a.at.p
 /* ---------- La feuille ---------- */
 const lifts = () => S.templates.filter((t) => !isCardio(t) && !t.emergency && t.exercises?.length);
 export function openAway() {
-  const n = nextTemplate(), L = lifts(); if (!L.length) { toast(tr('Aucune séance dans ton programme.')); return; }
+  const n = nextTemplate(), L = lifts(); if (!L.length) { toast(S.templates.length ? tr('Ta séance se fait partout : ceci adapte la musculation.') : tr('Aucune séance dans ton programme.')); return; }
   const last = S.settings.away, home = placeOf(profileOf());
   UI.away = { tpl: n && !isCardio(n) ? n.id : L[0].id, at: last && typeof last === 'object' && last.equip ? { ...last } : placeDefaults(home === 'bw' ? 'home' : home === 'home' ? 'bw' : 'home') };
   paint(); showSheet();
@@ -52,7 +52,7 @@ function paint() {
   const { tpl, at } = UI.away!, t = tplById(tpl), L = lifts(), A = awayAdjust(t.exercises, at), items = careAdjust(mamaAdjust(A.items).items).items, gone = A.changes.filter((c) => !c.to);
   const line = (x) => { const w = x.bw ? null : x.w ?? sugFor(x); return `<div><span>${esc(tr(x.name))}${x.orig ? `<small>${tr('à la place de {x}', { x: esc(tr(x.orig)) })}</small>` : ''}</span><b>${x.sets} × ${x.reps}${timed(x.name) ? ' s' : ''}${w ? ` · ${kg(w)} ${U()}` : ''}</b></div>`; };
   const y = $('#sheet-body').scrollTop;
-  $('#sheet-title').textContent = tr('La même séance, ailleurs');
+  $('#sheet-title').textContent = tr('Chez moi, en voyage');
   $('#sheet-body').innerHTML = `${L.length > 1 ? `<div class="chips away-t">${L.map((x) => `<button class="chip ${x.id === tpl ? 'on' : ''}" aria-pressed="${x.id === tpl}" data-action="away-tpl" data-id="${esc(x.id)}">${esc(tr(x.name))}</button>`).join('')}</div>` : ''}
     ${equipPickHTML({ ...profileOf(), ...at }, 'away-place', 'away-have', true).replace(/<p class="eq-note">[\s\S]*?<\/p>/, '')}
     <div class="pace-list away-list" aria-live="polite">${items.map(line).join('')}${gone.map((c) => `<div class="out"><span>${esc(tr(c.from))}</span><b>${tr('pas aujourd\'hui')}</b></div>`).join('')}</div>

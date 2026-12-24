@@ -8,9 +8,9 @@ import { ic, showSheet } from './ui.ts';
    a : le bouton qui y mène [data-action, attributs]. */
 export const NEWS_N = 11;
 export const NEWS: { ic: string; t: string; d: string; a: [string, Record<string, string>?] }[] = [
-  { ic: 'users', t: 'À toi de jouer', d: 'Dans Amis : répondre, féliciter, faire signe. Une à trois choses à faire, chacune en un geste.', a: ['goto', { tab: 'friends' }] },
+  { ic: 'users', t: 'À toi de jouer', d: 'Dans Amis : répondre, féliciter, faire signe. Une à trois choses à faire, chacune en un geste.', a: ['am-tab', { k: 'feed' }] },
   { ic: 'flame', t: 'Vos semaines à deux', d: 'La série continue après 10 semaines, et une semaine manquée par mois ne la coupe plus.', a: ['am-tab', { k: 'challenges' }] },
-  { ic: 'calendar', t: 'Se donner rendez-vous', d: 'Depuis la fiche d\'un ami : la séance, le jour et l\'heure.', a: ['goto', { tab: 'friends' }] },
+  { ic: 'calendar', t: 'Se donner rendez-vous', d: 'Depuis la fiche d\'un ami : la séance, le jour et l\'heure.', a: ['am-tab', { k: 'feed' }] },
   { ic: 'progress', t: 'Progrès en quatre parties', d: 'Activité, Force, Muscles, Corps : plus court, et une seule liste d\'exercices.', a: ['goto', { tab: 'progress', p: 'strength' }] },
   { ic: 'settings', t: 'Un Profil mieux rangé', d: 'Ton matériel, ton régime et ce que voient les autres ont chacun leur ligne.', a: ['goto', { tab: 'settings' }] },
   { ic: 'shield', t: 'Ça fait mal ?', d: 'En séance, un bouton sous l\'exercice : choisis l\'endroit, et la suite s\'adapte.', a: ['care-open'] },

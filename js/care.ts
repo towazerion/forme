@@ -158,7 +158,7 @@ export function careNote(a) {
   return `<p class="soft-note care-sn">${ic('shield')}<span>${(() => { const zs = a.careZ?.length ? a.careZ : careZones(); return zs.length ? tr('On ménage {z}', { z: zonesTxt(zs) }) : tr('Séance adaptée'); })()}${sw.length ? `${tr(' :')} ${sw.map((c) => `${esc(tr(c.from))} → <b>${esc(tr(c.to))}</b>`).join(', ')}` : ''}${rm.length ? `${sw.length ? ' ;' : tr(' :')} ${tr(rm.length > 1 ? '{x} retirés pour l\'instant' : '{x} retiré pour l\'instant', { x: rm.map((c) => esc(tr(c.from))).join(', ') })}` : ''}.</span></p>`;
 }
 /** Repère sous un exercice gardé qui sollicite un peu la zone. */
-export const careHint = (it) => (it.cz?.length && (!it.setsDone || it.czNew) && !it.outcome ? `<div class="tech-line care-line">${ic('shield')}<span>${tr('Sollicite un peu {z} : une gêne jusqu\'à 3 sur 10 qui ne s\'aggrave pas, ça va. Au-delà, <b>Remplacer</b> (dans Détails).', { z: zonesTxt(it.cz) })}</span></div>` : '');
+export const careHint = (it) => (it.cz?.length && (!it.setsDone || it.czNew) && !it.outcome ? `<div class="tech-line care-line">${ic('shield')}<span>${tr('Sollicite un peu {z} : une gêne jusqu\'à 3 sur 10 qui ne s\'aggrave pas, ça va. Au-delà, touche <b>Ça fait mal ?</b>, plus bas.', { z: zonesTxt(it.cz) })}</span></div>` : '');
 
 /** Effet sur une séance du programme : remplacés, retirés, à surveiller. */
 export function carePreview(tpl, zones) {

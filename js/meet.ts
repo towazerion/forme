@@ -1,8 +1,8 @@
 import { LOC, getLang, tr } from './i18n.ts';
 import { cloudCache, cloudMsg, cloudPut, cloudRpc, cloudState, cloudUser } from './cloud.ts';
-import { $, S, UI, addDays, dk, esc, fmtDate, fromKey, nextTemplate, tplById } from './core.ts';
+import { $, S, UI, addDays, dk, esc, fmtDate, fromKey, nextTemplate, tplById, save } from './core.ts';
 import { isCardio } from './cardio.ts';
-import { upcoming } from './day.ts';
+import { dayPlan, upcoming } from './day.ts';
 import { calm, trainedOn } from './duo.ts';
 import { duoData, duoInvites, startNamed } from './feedlife.ts';
 import { busy, friendsOnly, nameOf, onlineSync } from './friends.ts';
@@ -10,7 +10,7 @@ import { go } from './main.ts';
 import { shareText } from './moves.ts';
 import { render } from './render.ts';
 import { startSession } from './session.ts';
-import { appUrl, cleanStr } from './social.ts';
+import { appUrl, cleanStr, social } from './social.ts';
 import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
 
 /* Forme · meet.ts (v0.10.265) : se donner rendez-vous pour s'entraîner.
@@ -31,16 +31,18 @@ export function meetRead(n: string, sent: string | number): { name: string; at: 
   for (let i = -1; i <= 8; i++) { const d = new Date(from.getFullYear(), from.getMonth(), from.getDate() + i, hh, mm); if (d.getDate() === dd && d.getMonth() === mo) return { name: m[1], at: +d, day: dk(d) }; }
   return null;
 }
+/** Oui dit par message (propositions croisées) : rangé avec mes données, donc su par tous mes appareils. */
+export const okd = (id) => !!social().meetOk?.[String(id)] || (cloudState().meetOk || []).includes(String(id));
 export interface Meet { u: string; id: string; name: string; raw: string; at: number; day: string; ex: string[]; st: 'ask' | 'wait' | 'ok' }
 /** Mes rendez-vous à venir, un par ami (le dernier proposé l'emporte) : ask = à moi de répondre, wait = j'attends, ok = c'est dit. */
 export function meets(c = cloudCache(), me = cloudUser()?.id, now = Date.now()): Meet[] {
   if (!c || !me) return [];
   const out: Meet[] = [], all = (c.nudges || []).filter((n) => n.kind === 'duo').sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
   for (const f of friendsOnly(c)) {
-    const L = all.filter((n) => (n.from_user === me && n.to_user === f.id) || (n.from_user === f.id && n.to_user === me)), last = L.find((n) => { const q = meetRead(n.data?.n, n.created_at); return q && q.at + OVER >= now; }); if (!last) continue;
-    const r = meetRead(last.data.n, last.created_at);
-    const both = L.some((n) => n.from_user !== last.from_user && n.data?.n === last.data.n) || (cloudState().meetOk || []).includes(String(last.id));
-    out.push({ u: f.id, id: String(last.id), ...r, raw: last.data.n, ex: Array.isArray(last.data?.ex) ? last.data.ex : [], st: both ? 'ok' : last.from_user === me ? 'wait' : 'ask' });
+    const L = all.filter((n) => (n.from_user === me && n.to_user === f.id) || (n.from_user === f.id && n.to_user === me)), V = L.filter((n, i) => { const q = meetRead(n.data?.n, n.created_at); return q && q.at + OVER >= now && L.findIndex((y) => y.data?.n === n.data.n) === i; });
+    for (const last of V) { const r = meetRead(last.data.n, last.created_at);
+    const both = L.some((n) => n.from_user !== last.from_user && n.data?.n === last.data.n) || okd(last.id); if (last !== V[0] && !(both && r.day === dk(new Date(now)))) continue;
+    out.push({ u: f.id, id: String(last.id), ...r, raw: last.data.n, ex: Array.isArray(last.data?.ex) ? last.data.ex : [], st: both ? 'ok' : last.from_user === me ? 'wait' : 'ask' }); }
   }
   return out.sort((a, b) => a.at - b.at);
 }
@@ -66,7 +68,7 @@ export function openMeet(id: string) {
 }
 function paintMeet() {
   const M = UI.meet, x = nameOf(M.id), today = dk(), nx = nextTemplate(), tpls = S.templates.filter((t) => !isCardio(t) && t.exercises.length), show = [...tpls].sort((a, b) => +(b.id === nx?.id) - +(a.id === nx?.id));
-  const day = (k) => (k === today ? tr('Aujourd\'hui') : k === addDays(today, 1) ? tr('Demain') : fmtDate(k, { weekday: 'short', day: 'numeric' }));
+  const day = (k) => (k === today ? tr('Aujourd\'hui') : k === addDays(today, 1) ? tr('Demain') : getLang() === 'en' ? `${fmtDate(k, { weekday: 'short' })} ${+k.slice(8)}` : fmtDate(k, { weekday: 'short', day: 'numeric' }));
   const chip = (on, act, v, l) => `<button class="chip ${on ? 'on' : ''}" data-action="${act}" data-v="${esc(v)}" aria-pressed="${on}">${l}</button>`;
   $('#sheet-title').textContent = tr('S\'entraîner avec {x}', { x });
   $('#sheet-body').innerHTML = `<div class="plan-lab" style="margin-top:4px">${tr('La séance')}</div><div class="chips mt-chips">${show.slice(0, 5).map((t) => chip(t.id === M.tpl, 'meet-tpl', t.id, esc(tr(t.name)))).join('')}</div>
@@ -107,8 +109,11 @@ export function meetCard(id: string) {
 }
 /** Accueil, le jour même. */
 export function meetToday() {
-  const m = meets().find((x) => x.st === 'ok' && x.day === dk()); if (!m || trainedOn()) return '';
-  return `<div class="ch-line soc-line mv-line"><button class="grow mv-go" data-action="fr-open" data-id="${esc(m.u)}">${tr('Aujourd\'hui à {h}, avec {x}', { h: hourTxt(minOf(m.at)), x: `<b>${esc(nameOf(m.u))}</b>` })}</button>${S.active ? '' : `<button class="tinted mini" data-action="meet-go" data-id="${esc(m.id)}">${tr('Démarrer')}</button>`}</div>`;
+  const T = meets().filter((x) => x.day === dk()), ok = T.filter((x) => x.st === 'ok'), m = ok.find((x) => x.at > Date.now()) || ok.pop(), nd = cloudCache()?.nudges || [], at = (id) => Date.parse(nd.find((n) => String(n.id) === id)?.created_at || ''),
+    w = T.find((x) => x.st === 'wait' && x.at > Date.now() && !nd.some((n) => n.kind === 'duo' && n.from_user === x.u && Math.abs(at(x.id) - Date.parse(n.created_at)) < 20 * 36e5)); if (trainedOn() && !(m && m.at > Date.now())) return ''; const bed = dayPlan()?.why === 'sick';   // fièvre, ou juste après une naissance : le rendez-vous reste affiché, sans bouton pour démarrer
+  if (!m && w && !bed) return `<div class="ch-line soc-line mv-line"><button class="grow mv-go" data-action="fr-open" data-id="${esc(w.u)}">${tr('{x} n\'a pas répondu pour {h}.', { h: hourTxt(minOf(w.at)), x: `<b>${esc(nameOf(w.u))}</b>` })}</button><button class="tinted mini" data-action="meet-tell" data-id="${esc(w.id)}">${tr('Lui écrire')}</button></div>`;
+  if (!m) return '';
+  return `<div class="ch-line soc-line mv-line"><button class="grow mv-go" data-action="fr-open" data-id="${esc(m.u)}">${tr('Aujourd\'hui à {h}, avec {x}', { h: hourTxt(minOf(m.at)), x: `<b>${esc(nameOf(m.u))}</b>` })}</button>${S.active || bed ? '' : `<button class="tinted mini" data-action="meet-go" data-id="${esc(m.id)}">${tr('Démarrer')}</button>`}</div>`;
 }
 const byId = (id) => meets().find((x) => x.id === String(id));
 export const ACTIONS_MEET: Record<string, (el: any) => any> = {
@@ -127,7 +132,7 @@ export const ACTIONS_MEET: Record<string, (el: any) => any> = {
     const m = byId(el.dataset.id); if (!m) return;
     if (meetFull(m.u)) {   // proposition croisée : d'accord sur la sienne, dit par message, retenu ici
       if (!(await shareText(tr('C\'est bon pour « {s} » {w} !', { s: tr(m.name), w: whenTxt(m) })))) return;
-      const o = cloudState(); o.meetOk = [m.id, ...(o.meetOk || [])].slice(0, 20); cloudPut(o); closeSheet(); render(); return;
+      const o = social(); o.meetOk = { ...Object.fromEntries(Object.entries<any>(o.meetOk || {}).filter(([, d]) => d >= addDays(dk(), -15))), [m.id]: dk() }; save(); closeSheet(); render(); return;
     }
     if (!(await send(el, m.u, { n: m.raw, ex: m.ex }))) return;
     closeSheet(); render(); toast(tr('C\'est dit : {w}, avec {x}.', { w: whenTxt(m), x: nameOf(m.u) }), () => ics(m), tr('Mon agenda'));

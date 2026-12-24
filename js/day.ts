@@ -2,16 +2,17 @@ import { calm } from './duo.ts';
 import { ACTIONS } from './main.ts';
 import { weekFriendsRow } from './after.ts';
 import { cardioGroups, trackOf } from './cardio.ts';
-import { GOALS, profileOf } from './plan.ts';
+import { GOALS, profileOf, buildProgram } from './plan.ts';
 import { foodNoted, foodLow } from './foodlog.ts';
 import { sickOn, recovLeft } from './care.ts';
 import { LOC, nf, pl, tr, getLang } from './i18n.ts';
 import { $, BU, S, U, UI, addDays, avg7, bwN, catalogOf, daysBetween, dk, esc, fmtDate, fromKey, groupOf, kcalOf, kcalGoalOf, kg, nextTemplate, norm, protOf, round1, save, weekStart, perWeekAt, mealsOf, setPerWeek, nutritionAdvice, actsOf, foodWeek } from './core.ts';
-import { mamaOn, mamaAlert, mamaNoGoal } from './mama.ts';
+import { mamaOn, mamaAlert, mamaNoGoal, mamaRestHero, mamaSoft } from './mama.ts';
 import { weekLog, pauseOn, perWeekOf, actCounts, pauseSet, pauseLeft } from './rank.ts';
 import { render } from './render.ts';
-import { recState, recovery, streak } from './session.ts';
+import { recState, recovery, streak, deloadOn } from './session.ts';
 import { remindCfg } from './settings.ts';
+import { PROGS } from './proglib.ts';
 import { buzz, closeSheet, ic, showSheet, toast, openChoices } from './ui.ts';
 
 /* Forme · day.ts (v0.10.236) : que faire aujourd'hui, séance ou repos ?
@@ -42,7 +43,8 @@ function musclesReady(k, left = perWeekOf()) {
 export function dayPlan(today = dk()): DayPlan | null {
   if (!nextTemplate()) return null;
   const st = streak(today), days = myDays(), ws = weekStart(today), monday = addDays(ws, 7), doneToday = !!weekLog(today).find((w) => w.ws === ws)?.days.includes(today);
-  const left = st.todayOn ? 0 : Math.max(0, st.goal - st.week), sick = sickOn()?.k === 'heavy' || !!mamaAlert(today), calm = sick || pauseOn(today), picked = (k) => !!days?.includes(dow(k)), first = S.sessions[0]?.date || '';
+  const left = st.todayOn ? 0 : Math.max(0, st.goal - st.week), sick = sickOn()?.k === 'heavy' || !!mamaAlert(today) || !!mamaRestHero(today),   // v0.10.266 : juste après une naissance, aucune séance n'est annoncée (Mes jours, Mobilité, Autre séance)
+     calm = sick || pauseOn(today), picked = (k) => !!days?.includes(dow(k)), first = S.sessions[0]?.date || '';
   const count = (from, to) => { let n = 0; for (let k = from; k <= to; k = addDays(k, 1)) if (picked(k)) n++; return n; };
   // un jour choisi est passé sans séance, et les jours choisis qui restent ne suffisent plus : on décale à ce jour-là, sans reproche. Pas la toute première semaine, ni malade ou en pause
   const late = (k) => !calm && !!first && count(first < ws ? ws : addDays(first, 1), addDays(k, -1)) > st.week - (first >= ws ? 1 : 0) && left > count(addDays(k, 1), addDays(monday, -1));
@@ -61,6 +63,8 @@ export function dayPlan(today = dk()): DayPlan | null {
   if (go(today)) return { k: days && !picked(today) ? 'late' : 'go' };
   return { k: 'rest', why: days ? 'days' : 'muscles', next: after() };
 }
+/** v0.10.266 · la version douce a un sens : une séance est prévue aujourd'hui, et on n'est pas malade (la fièvre a sa propre règle). */
+export const softDay = (k = dk()) => ['go', 'late'].includes(dayPlan(k)?.k || '') && !sickOn() && !mamaSoft(k) && !nextTemplate()?.cardio && !deloadOn(k) && !(recovLeft() > 0);
 /** « demain », « vendredi » */
 export const dayName = (k, today = dk()) => (k === addDays(today, 1) ? tr('demain') : fromKey(k).toLocaleDateString(LOC(), { weekday: 'long' }));
 /** Au-dessus du nom de la séance. */
@@ -98,7 +102,7 @@ export function upcoming(n = 4, today = dk()): { d: string; t: any }[] {
   } finally { S.sessions = keep; }
   return out;
 }
-const upHTML = () => { const L = upcoming(); return L.length < 2 ? '' : `<div class="section-label" style="margin:18px 0 6px">${tr('À venir')}</div><div class="up-list">${L.map((x) => { const w = x.d === dk() ? tr('Aujourd\'hui') : x.d === addDays(dk(), 1) ? tr('Demain') : fromKey(x.d).toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric' }); return `<div class="up-row"><span>${esc(w[0].toUpperCase() + w.slice(1))}</span><b>${esc(tr(x.t.name))}</b></div>`; }).join('')}</div>
+const upHTML = () => { const L = upcoming(); return L.length < 2 ? '' : `<div class="section-label" style="margin:18px 0 6px">${tr('À venir')}</div><div class="up-list">${L.map((x) => { const w = x.d === dk() ? tr('Aujourd\'hui') : x.d === addDays(dk(), 1) ? tr('Demain') : getLang() === 'en' ? `${fromKey(x.d).toLocaleDateString(LOC(), { weekday: 'long' })} ${+x.d.slice(8)}` : fromKey(x.d).toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric' }); return `<div class="up-row"><span>${esc(w[0].toUpperCase() + w.slice(1))}</span><b>${esc(tr(x.t.name))}</b></div>`; }).join('')}</div>
     <p class="small muted" style="margin-top:6px">${tr('Si tu suis l\'app. Une séance manquée décale la suite.')}</p>`; };
 /** Choisir ses jours, depuis l'accueil. */
 export function openDays() {
@@ -158,25 +162,29 @@ export const weekSpan = (ws) => { const we = addDays(ws, 6), same = getLang() !=
 export function weekCard(today = dk()) {
   const g = dow(today), ws = addDays(weekStart(today), -7);
   if ((g !== 1 && g !== 2) || (S.settings.weekSeen || '') >= ws || S.active) return '';
+  const ses = (F) => (calm(today) ? tr(pl(F.n) ? '{n} séances' : '{n} séance', { n: F.n }) : tr(pl(F.n) ? '{a} séances sur {b}' : '{a} séance sur {b}', { a: F.n, b: F.goal }));   // enceinte, malade, en pause : pas de compte à tenir
   const F = weekFacts(ws, today), first = [S.sessions[0]?.date, Object.keys(S.meals || {}).sort()[0], Object.keys(S.activities || {}).sort()[0]].filter(Boolean).sort()[0] || '';   // v0.10.255 : une semaine de repas et de marche a aussi son bilan
   if (!first || first > F.we || (!F.n && !F.foodDays)) return '';   // rien cette semaine-là : on n'en parle pas
   const line = (icon, txt, sub = '') => `<div class="wk-row">${ic(icon)}<span><b>${txt}</b>${sub ? `<small>${sub}</small>` : ''}</span></div>`;
   // v0.10.264 : une ligne d'abord (la carte entière repoussait calories et pesée d'un demi-écran) ; ouverte d'un geste
-  const sum = [F.n ? tr(pl(F.n) ? '{a} séances sur {b}' : '{a} séance sur {b}', { a: F.n, b: F.goal }) : '', F.foodDays >= 3 ? `${nf(F.kcal)} kcal` : '', F.dW != null && !mamaNoGoal() ? `${round1(F.dW) > 0 ? '+' : ''}${bwN(F.dW)} ${BU()}` : ''].filter(Boolean).join(' · ');
+  const sum = [F.n ? ses(F) : '', F.foodDays >= 3 ? `${nf(F.kcal)} kcal` : '', F.dW != null && !mamaNoGoal() ? `${round1(F.dW) > 0 ? '+' : ''}${bwN(F.dW)} ${BU()}` : ''].filter(Boolean).join(' · ') || tr(pl(F.foodDays) ? '{n} jours de repas notés' : '{n} jour de repas noté', { n: F.foodDays });
   if (!UI.weekOpen && !foodLow(today)) return `<button class="card week-line" data-action="more" data-k="weekOpen" aria-expanded="false">${ic('calendar')}<span class="grow"><b>${tr('La semaine dernière')}</b><small>${sum}</small></span>${ic('chevR', 'chev')}</button>`;
   return `<div class="card week-card"><div class="row between nowrap"><h2>${tr('Ta semaine {x}', { x: weekSpan(ws) })}</h2></div>
-    ${F.n ? line('dumbbell', tr(pl(F.n) ? '{a} séances sur {b}' : '{a} séance sur {b}', { a: F.n, b: F.goal }), `${nf(F.min)} min${F.recs && !mamaOn() ? ` · ${tr(pl(F.recs) ? '{n} records' : '{n} record', { n: F.recs })}` : ''}`) : ''}
-    ${weekLog(today).find((w) => w.ws === ws)?.status === 'joker' && streak(today).n > 0 ? line('flame', tr('Ta série continue'), tr('Une semaine incomplète par mois ne la coupe pas.')) : ''}
+    ${F.n ? line('dumbbell', ses(F), `${nf(F.min)} min${F.recs && !mamaOn() ? ` · ${tr(pl(F.recs) ? '{n} records' : '{n} record', { n: F.recs })}` : ''}`) : ''}
+    ${weekLog(today).find((w) => w.ws === ws)?.status === 'joker' && !calm(today) && streak(today).n > 0 ? line('flame', tr('Ta série continue'), tr('Une semaine incomplète par mois ne la coupe pas.')) : ''}
     ${F.gain ? line('up', esc(tr(F.gain.n)), `${F.gain.a} → ${F.gain.b}`) : ''}
     ${F.foodDays >= 3 ? line('food', tr('{a} kcal par jour en moyenne', { a: nf(F.kcal) }), tr('pour {a} prévues · {p} g de protéines · {n} jours notés', { a: nf(F.aim), p: `${nf(F.prot)}${F.unkP ? '+' : ''}`, n: F.foodDays })) : F.ticks >= 3 ? line('food', tr(pl(F.okDays) ? 'Calories atteintes {a} jours sur 7' : 'Calories atteintes {a} jour sur 7', { a: F.okDays })) : ''}
     ${F.dW != null && !mamaNoGoal() ? line('scale', `${round1(F.dW) > 0 ? '+' : ''}${bwN(F.dW)} ${BU()}`, tr('poids moyen, par rapport à la semaine d\'avant')) : ''}
     ${weekFriendsRow(today)}
     ${weekTip(F) ? `<p class="wk-tip">${ic('bulb')}<span>${weekTip(F)}</span></p>` : ''}
-    <div class="${F.n < F.goal ? 'grid2' : ''}">${F.n < F.goal && !calm(today) ? `<button class="tinted with-ic" data-action="days-open">${ic('calendar')}${tr('Mes jours')}</button>` : ''}<button class="tinted block" data-action="week-seen" data-ws="${ws}">${tr('Vu')}</button></div></div>`;
+    <div class="${F.n < F.goal && !calm(today) ? 'grid2' : ''}">${F.n < F.goal && !calm(today) ? `<button class="tinted with-ic" data-action="days-open">${ic('calendar')}${tr('Mes jours')}</button>` : ''}<button class="tinted block" data-action="week-seen" data-ws="${ws}">${tr('Vu')}</button></div></div>`;
 }
 /** v0.10.263 · changer le nombre de séances change l'objectif, pas le programme : le dire, et proposer de l'adapter. true : proposé. */
 export function askAdapt() {
-  const n = S.settings.perWeek || 3, m = S.templates.filter((t) => t.rotation).length; if (!m || m === n) return false;
+  const n = S.settings.perWeek || 3, R = S.templates.filter((t) => t.rotation), m = R.length; if (!m || m === n) return false;
+  // seulement un programme construit par Forme : « L'adapter » remplaçait un programme recopié ou choisi (Force de base : 2 séances qui alternent, c'est voulu)
+  const G = new Set(buildProgram(profileOf()).map((t) => t.name)); if ((S.settings.profile as any)?.own || !R.every((t) => G.has(t.name))) return false;
+  if (PROGS.some((P) => R.every((t) => P.s.some(([n, l]) => n === t.name && l.filter((x) => t.exercises.some((e) => norm(e.name) === norm(x.split('|')[0]))).length * 2 > l.length)))) return false;
   toast(tr(pl(m) ? 'Objectif : {n} par semaine. Ton programme garde {m} séances.' : 'Objectif : {n} par semaine. Ton programme garde {m} séance.', { n, m }), () => { closeSheet(); ACTIONS['ob-replay'](); }, tr('L\'adapter')); return true;
 }
 export const ACTIONS_DAY: Record<string, (el: any) => any> = {
