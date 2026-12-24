@@ -64,5 +64,5 @@ export const ACTIONS_WATER: Record<string, (el: any) => any> = {
   'water-glass': (el) => { S.settings.waterGlass = +el.dataset.v; save(); buzz(6); again(); },
   'water-goal': (el) => { S.settings.waterGoal = Math.min(6000, Math.max(500, Math.round((waterGoal() + +el.dataset.d) / 10) * 10)); save(); buzz(6); again(); },
   'water-auto': () => { delete S.settings.waterGoal; save(); again(); },
-  'water-hide': () => { S.settings.waterOff = true; save(); $('#sheet').querySelector('[data-action="sheet-close"]')?.click(); render(); toast(tr('Eau masquée : Profil › Réglages › Général pour la revoir'), () => { delete S.settings.waterOff; save(); render(); }); },
+  'water-hide': () => { S.settings.waterOff = true; save(); $('#sheet').querySelector('[data-action="sheet-close"]')?.click(); render(); toast(tr('Eau masquée : Profil › Réglages › Affichage et unités pour la revoir'), () => { delete S.settings.waterOff; save(); render(); }); },
 };

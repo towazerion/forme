@@ -26,6 +26,7 @@ export interface UiState {
   feel?: any;   // « Pas au top aujourd'hui ? » : réponses du jour, en mémoire seulement (js/feel.ts)
   backTab?: string;   // onglet d'où l'on a ouvert le Profil (bouton « Retour »)
   planOpen?: boolean;   // « Mon plan » déplié dans le Profil
+  planHand?: boolean;   // « Régler à la main », dans Mon plan
   progOpen?: boolean;   // « Programme » déplié dans le Profil
   slotBack?: string | null;
   weighAll?: boolean;   // v0.9.90 : historique des pesées déplié (Progrès › Corps)
@@ -37,6 +38,7 @@ export interface UiState {
   care?: { z: string | null; len: number };   // v0.9.44 : feuille « Ménager une zone »   // v0.9.43 : exercice dont la feuille Disques est ouverte (null : depuis les réglages)   // v0.9.42 : muscle dont l'objectif est ouvert
   exSheet?: string | null;   // v0.9.40 : fiche d'exercice ouverte   // v0.9.39 : exercice dont on note les réglages de machine   // v0.9.36 : série notée en cours de correction { i, k, reps, w, rir }
   allEx?: any;
+  heroTips?: any;
   myEx?: any;
   amisTab?: any;
   club?: string | null;

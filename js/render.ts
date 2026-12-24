@@ -132,11 +132,14 @@ function syncMe() {
   const off = inSess() || !!UI.summary || !!UI.rank || UI.tab === 'settings';
   b.hidden = off; b.classList.toggle('has-news', newsNew());   // v0.10.214 : pastille des nouveautés
   $('#topbar').classList.toggle('has-me', !off);
-  // v0.10.247 · loupe : sur chaque onglet, sauf si le titre n'a plus la place (prénom long, petit écran) ; toujours sur le Profil
+  // v0.10.247 · loupe : sur chaque onglet. v0.10.262 : toujours là, c'est le titre qui rétrécit (avant, elle disparaissait de l'accueil dès un prénom de 4 lettres)
   let f = $('#find-btn'); if (!f) { $('#topbar').insertAdjacentHTML('beforeend', `<button id="find-btn" class="notif-bell find-btn" data-action="find-open" hidden>${ic('search')}</button>`); f = $('#find-btn'); }
   f.setAttribute('aria-label', tr('Chercher dans Forme'));
-  const bell = $('#notif-bell') && !$('#notif-bell').hidden, room = ($('#title').textContent || '').length * 17.5 + 36 + (bell ? 168 : 112) < Math.min(globalThis.innerWidth || 375, 560);
-  f.hidden = inSess() || !!UI.summary || !!UI.rank || !S.onboarded || (UI.tab !== 'settings' && !room); f.classList.toggle('two', !!bell);
+  const bell = $('#notif-bell') && !$('#notif-bell').hidden;
+  f.hidden = inSess() || !!UI.summary || !!UI.rank || !S.onboarded; f.classList.toggle('two', !!bell);
+  // place du titre à gauche des ronds : il rétrécit d'un quart au plus, puis passe à la ligne
+  const h1 = $('#title'), icons = f.hidden ? 0 : (off ? 56 : 112) + (bell ? 56 : 0), need = (h1.textContent || '').length * 17.5, avail = Math.min(globalThis.innerWidth || 375, 560) - 36 - icons;
+  if (h1.style) { h1.style.fontSize = icons && need > avail ? `${(2.125 * Math.max(0.76, avail / need)).toFixed(3)}rem` : ''; h1.style.paddingRight = icons && need > avail ? `${icons - 8}px` : ''; }
   const l = esc(((S.settings.name || '').trim()[0] || '?').toUpperCase()), k = `${l}|${S.settings.av || ''}|${(S.settings.avPhoto || '').length}`;
   if (b.dataset.l !== k) { b.innerHTML = avatar('me', S.settings.name, true); b.dataset.l = k; }   // ma photo, Lumi ou mon initiale (profile.ts)
 }

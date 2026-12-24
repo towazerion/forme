@@ -278,7 +278,7 @@ export function shortcutFromUrl() {
 }
 /** v0.9.93 · après la modification d'un aliment ouvert depuis un moment de la journée, la feuille de ce moment revient. */
 function slotReturn() { const b = UI.slotBack; UI.slotBack = null; if (b != null && UI.tab === 'food') setTimeout(() => openSlot(b), 280); }
-/** v0.10.236 · à la maison avec des haltères : jusqu'où vont-ils ? Facultatif ; se règle aussi dans Profil › Général. */
+/** v0.10.236 · à la maison avec des haltères : jusqu'où vont-ils ? Facultatif ; se règle aussi dans Profil › Réglages › Pendant la séance. */
 function obDumbbells(d) {
   if (placeOf(d) !== 'home' || d.equip !== 'home') return '';
   const G = dbGear(), cur = d.dbAsked ? d.db : G?.max ?? null, one = d.dbOne ?? onePair();
@@ -453,6 +453,11 @@ export const ACTIONS = {
     closeSheet(); UI.progOpen = true; UI.editTpl = null;
     if (UI.tab === 'settings') render(); else go('settings');
     setTimeout(() => document.querySelector('.prog-card')?.scrollIntoView({ behavior: smooth(), block: 'start' }), 120);
+  },
+  'plan-go': (el) => {   // v0.10.262 : « Mon plan » ouvert, d'où qu'on vienne (h : la partie « Régler à la main »)
+    closeSheet(); UI.planOpen = true; UI.planHand = !!el.dataset.h; UI.editTpl = null;
+    if (UI.tab === 'settings') render(); else go('settings');
+    setTimeout(() => document.querySelector(el.dataset.h ? '.plan-hand' : '.plan-card')?.scrollIntoView({ behavior: smooth(), block: 'start' }), 120);
   },
   'act-other': () => { UI.foodDay = null; openActivity(null, true); },
   // v0.9.35 · mode avancé : séance libre et retouches pendant la séance (js/session.ts)

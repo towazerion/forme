@@ -617,9 +617,9 @@ test('Réglages : résumé d\'un exercice, un seul déplié à la fois, objectif
   expect([(html.match(/class="xbody"/g) || []).length, (html.match(/class="xhead"/g) || []).length], [1, t.exercises.length]);
   T.UI.openX = null; T.UI.editTpl = null;
   T.S.settings.plan = [{ date: day(10), kg: 66 }, { date: T.addDays(today, 100), kg: 75 }];
-  T.UI.setOpen = 'goal';
+  T.UI.planOpen = T.UI.planHand = true;
   const st = T.VIEWS.settings();
-  T.UI.setOpen = null;
+  T.UI.planOpen = T.UI.planHand = false;
   if (!st.includes('<span>Objectif</span>') || st.includes('<span>Étape</span>')) throw new Error('libellés de l\'objectif de poids');
 });
 test('mode avancé (v0.9.35) : séance libre, ajout, séries, ordre ; les ajouts gardent leur progression', () => {
@@ -7539,7 +7539,7 @@ test('loupe (v0.10.258) : connexion, export, profil, badge, malade, graphique', 
 
 test('anglais : loupe et repas (v0.10.259)', async () => {
   await T.loadContent(); try { T.setLang('en'); const app = (q) => (T.findAll(q)[0]?.hits || []).map((h) => h.d?.k || h.d?.tab || h.a);
-    for (const [q, k] of [['password', 'data'], ['log in', 'data'], ['pounds', 'general'], ['pregnant', 'cycle'], ['lose weight', 'settings']]) expect(app(q).includes(k), true, `${q} : ${app(q)}`);
+    for (const [q, k] of [['password', 'data'], ['log in', 'data'], ['pounds', 'general'], ['pregnant', 'cycle'], ['lose weight', 'plan-go']]) expect(app(q).includes(k), true, `${q} : ${app(q)}`);
     const p = (q) => T.pickOf(T.parseMeal(q, true)[0] || { hits: [] })?.name; expect([p('a veggie pizza'), p('vegetable lasagna'), p('a glass of rice milk')], ['Pizza aux légumes', 'Lasagnes aux légumes', 'Boisson au riz']); } finally { T.setLang('fr'); }
 });
 
@@ -7555,6 +7555,25 @@ test('Progrès (v0.10.261) : quatre parties, une seule liste d\'exercices, rien 
   expect([T.musclesTab().includes('Récupération'), T.strengthTab().includes('Récupération')], [true, false], 'la récupération est dans Muscles');
   expect([T.activityTab().includes('mob-list'), T.activityTab().includes('sk-list')], [false, false], 'rien de vide dans Activité');
   T.S.mob = { [today]: [{ id: 'm', r: 'x', min: 5 }] }; expect(T.activityTab().includes('mob-list'), true, 'la mobilité faite y est'); T.S.mob = {};
+});
+
+test('accueil et Profil plus simples (v0.10.262) : un seul conseil à la fois, Mon plan complet, réglages en deux', () => {
+  const keep = JSON.stringify(T.S);
+  try {
+    T.S.sessions = [...Array(40)].map((_, i) => mkS(T.addDays(today, -2 - 3 * i), [{ name: 'Développé couché haltères', w: 20, reps: 10, sets: 3, outcome: 'done' }])).reverse();
+    T.S.templates = [{ id: 'a', name: 'A', rotation: true, exercises: [{ name: 'Développé couché haltères', w: 20, sets: 3, reps: '10', rest: 90 }] }];
+    T.S.settings.profile = { ...T.S.settings.profile, level: 'mid' }; T.S.settings.deload = null; T.S.care = { zones: [{ z: 'shoulder', s: today, e: null }], sick: null, after: 0 }; T.UI.heroTips = false;
+    const n = (h) => (h.match(/class="soft-offer|rec-note tired/g) || []).length;
+    const shut = T.VIEWS.home(); expect([/care/.test(shut), n(shut), /hero-tips/.test(shut)], [true, 0, true], 'la zone ménagée reste, le reste d\'un geste');
+    T.UI.heroTips = true; expect(n(T.VIEWS.home()) > 0, true, 'déplié'); T.UI.heroTips = false;
+    T.S.care = { zones: [], sick: null, after: 0 }; const one = T.VIEWS.home(); expect(n(one), 1, 'un seul conseil');
+  } finally { T.setS(JSON.parse(keep)); T.UI.heroTips = false; }
+  T.UI.planOpen = true; T.UI.planHand = false; const shut = T.VIEWS.settings(); T.UI.planHand = true; const open = T.VIEWS.settings(); T.UI.planOpen = T.UI.planHand = false;
+  expect([shut.includes('data-setting="kcal"'), open.includes('data-setting="kcal"'), open.includes('data-setting="perWeek"')], [false, true, true]);
+  const set = (k) => { T.UI.setOpen = k; const h = T.VIEWS.settings(); T.UI.setOpen = null; return h; };
+  expect(['theme', 'unit-set', 'waterOff', 'fx'].every((x) => set('general').includes(x)), true, 'affichage');
+  expect(['gear-open', 'data-setting="sound"', 'gymVoice', 'data-setting="voice"', 'data-setting="notif"', 'data-setting="advanced"'].every((x) => set('session').includes(x)), true, 'séance');
+  expect(['learn-list', 'news-open', 'data-k="help"', 'data-k="remind"', 'data-k="cycle"'].every((x) => T.VIEWS.settings().includes(x)), true, 'rien de perdu');
 });
 
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même

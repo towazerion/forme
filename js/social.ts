@@ -405,6 +405,8 @@ export function chTemplatesHTML(compact = false) {
   ];
   return `<div class="ch-tpl${compact ? ' compact' : ''}">${tiles.map((x) => `<button class="ch-tile" data-action="${x.action}" ${Object.entries<any>(x.data || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')}>${ic(x.ic)}<b>${esc(compact && x.sh ? x.sh : x.b)}</b><small>${esc(x.sub)}</small></button>`).join('')}</div>`;
 }
+/** v0.10.262 : les défis vivent dans Amis › Défis (avant, créer un défi menait encore au Profil). */
+const toCh = () => { UI.tab = 'friends'; UI.amisTab = 'challenges'; UI.club = null; UI.editTpl = null; };
 export function pickChallenge(t, g, s, e, x = '', team = false, guild = '') {
   const cfg = { s: { step: 1, min: 1, max: team || guild ? 2000 : 60, unit: tr('séances'), sub: chPeriodTxt(s, e) }, v: { step: 1, min: 1, max: 500, unit: tr('tonnes'), sub: chPeriodTxt(s, e) }, l: { step: 1, min: 2, max: 50, unit: tr('% de force'), sub: `${tr(x)} · ${chPeriodTxt(s, e)}` }, c: { step: 30, min: 30, max: 6000, unit: tr('min de cardio'), sub: chPeriodTxt(s, e) } }[t];
   openStepper({ title: guild ? tr('Objectif du club') : tr('Ton objectif'), value: g, ok: guild ? tr('Lancer le défi') : tr('Créer le défi'), ...cfg,
@@ -415,7 +417,7 @@ export function pickChallenge(t, g, s, e, x = '', team = false, guild = '') {
         if (o.cache) { o.cache.challenges = [{ id: c.id, owner: cloudUser()?.id, t, g: v, s, e, n: c.n, x: '', team: true, guild, created_at: new Date().toISOString() }, ...(o.cache.challenges || [])]; cloudPut(o); }
         render(); toast(tr('Défi lancé : tout le club y est inscrit')); return;
       }
-      UI.tab = 'settings'; UI.editTpl = null; render(); openChallenge(c.id); toast(tr('Défi créé')); } });
+      toCh(); render(); openChallenge(c.id); toast(tr('Défi créé')); } });
 }
 export const chPeriodTxt = (s, e) => tr('du {a} au {b}', { a: fmtDate(s, { day: 'numeric', month: 'long' }), b: fmtDate(e, { day: 'numeric', month: 'long' }) });
 
@@ -603,7 +605,7 @@ export function handleIncoming(text, quiet = false) {
     const { c, peer } = P, have = o.challenges.find((x) => x.id === c.id);
     if (have) {
       if (peer && peer.pid !== o.pid) { have.peers = have.peers || {}; have.peers[peer.pid] = { n: peer.n, v: peer.v, at: dk() }; save(); toast(tr('Score de {x} mis à jour', { x: peer.n })); }
-      UI.tab = 'settings'; UI.editTpl = null; if (!inSess()) render(); openChallenge(have.id);
+      toCh(); if (!inSess()) render(); openChallenge(have.id);
       return true;
     }
     if (c.e < dk()) { toast(tr('Ce défi est déjà terminé')); return false; }
@@ -725,7 +727,7 @@ export const ACTIONS_SOCIAL = {
       o.challenges.push({ ...P.c, by: P.peer?.n || '', mine: false, peers: P.peer && P.peer.pid !== o.pid ? { [P.peer.pid]: { n: P.peer.n, v: P.peer.v, at: dk() } } : {}, at: dk() });
       save();
     }
-    UI.incoming = null; closeSheet(); UI.tab = 'settings'; UI.editTpl = null;
+    UI.incoming = null; closeSheet(); toCh();
     if (!inSess()) render(true); toast(tr('Défi relevé. À toi de jouer !')); buzz([30, 40, 60]);
   },
   'profile-link': () => openShareLink({ title: tr('Envoyer mon résumé'), url: profileLink(), text: tr('Mon résumé Forme : on compare ?'),
