@@ -2,7 +2,7 @@ import { inSess, syncMini } from './pace.ts';
 import { newsNew } from './news.ts';
 import { AFTER, TAB_ORDER, TITLES, VIEWS } from './consts.ts';
 import { avatar } from './amis.ts';
-import { $, DATA_V, S, UI, dk, esc, fmtDur, kg } from './core.ts';
+import { $, DATA_V, S, UI, dk, esc, fmtDate, fmtDur, kg } from './core.ts';
 import { LOC, enLoaded, getLang, loadEN, nf, setLang, tr } from './i18n.ts';
 import { syncBell } from './feedlife.ts';
 import { logAppError } from './errors.ts';
@@ -211,7 +211,7 @@ export function render(scrollTop = false, anim = null) {
     $('#title').textContent = tr('Ton niveau');
     v.innerHTML = safeView(levelView);
   } else {
-    $('#subtitle').textContent = UI.tab === 'home' ? new Date().toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' }) : '';
+    $('#subtitle').textContent = UI.tab === 'home' ? fmtDate(dk(), { weekday: 'long', day: 'numeric', month: 'long' }) : '';
     $('#title').textContent = UI.tab === 'home' ? (S.settings.name ? tr('Salut {name}', { name: S.settings.name }) : tr('Salut')) : tr(TITLES[UI.tab]);
     if (UI.tab === 'settings' && !UI.editTpl) $('#subtitle').innerHTML = `<button class="back-link" data-action="profile-back">${ic('chevL')}${tr('Retour')}</button>`;
     if (leaving && pageValid(key)) { v.replaceChildren(...PAGES[key].nodes); reused = true; }

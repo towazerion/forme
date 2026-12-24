@@ -68,7 +68,7 @@ export const FICHES: Fiche[] = [
     p: ['Dans une petite étude (13 personnes), une nuit blanche a réduit de 18 % la fabrication de protéines musculaires. Plusieurs nuits courtes de suite peuvent faire baisser la force sur les gros mouvements.',
       'Une mauvaise nuit de temps en temps n\'efface rien. Fais ta séance si tu en as envie, un peu plus légère.',
       'Ce qui aide : une heure de lever régulière, une chambre fraîche et sombre, pas de café après 14 h si tu y es sensible.'],
-    app: '« Pas au top aujourd\'hui ? » te propose une séance plus douce ou plus courte.',
+    app: '« Pas au top, ou pas le temps ? » te propose une séance plus douce ou plus courte.',
     src: [['Knowles et coll., 2018', 'https://pubmed.ncbi.nlm.nih.gov/29422383/'], ['Lamon et coll., 2021', 'https://pubmed.ncbi.nlm.nih.gov/33400856/'], ['AASM et SRS, 2015', 'https://pubmed.ncbi.nlm.nih.gov/25979105/']] },
   { id: 'courbatures', ic: 'heart', cat: 'rest', t: 'Les courbatures', s: 'Normales le plus souvent, et pas un signe de bonne séance.',
     p: ['Elles arrivent un à deux jours après un effort nouveau et passent en quelques jours. Elles diminuent dès que le corps connaît l\'exercice.',
@@ -215,6 +215,6 @@ export const FICHES: Fiche[] = [
       'En cas de dépression, l\'exercice semble aider à peu près autant qu\'une psychothérapie ou des médicaments. Mais les essais qui les comparent sont petits et peu nombreux, et l\'effet à long terme est mal connu. Si tu suis un traitement, ne l\'arrête pas sans en parler à ton médecin.',
       'Un stress qui dure peut ralentir la récupération et les progrès, d\'après des études encore peu nombreuses. On bouge aussi souvent moins dans ces moments-là : c\'est courant, pas un manque de volonté. Une séance courte ou légère est alors un bon choix.',
       'Tristesse ou perte d\'envie presque tous les jours depuis deux semaines : parles-en à ton médecin. Idées suicidaires : appelle le 3114, gratuit, jour et nuit. Danger immédiat : appelle le 15 ou le 112.'],
-    app: 'Énergie à plat ou mauvaise nuit : « Pas au top aujourd\'hui ? » te propose une séance plus douce ou plus courte, sans faire baisser tes charges.',
+    app: 'Énergie à plat ou mauvaise nuit : « Pas au top, ou pas le temps ? » te propose une séance plus douce ou plus courte, sans faire baisser tes charges.',
     src: [['Gordon et coll., 2018', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC6137526/'], ['Clegg et coll., 2026 (Cochrane)', 'https://www.cochrane.org/evidence/CD004366_exercise-depression'], ['Herring et Meyer, 2024', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC11164541/'], ['Stults-Kolehmainen et Sinha, 2014', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC3894304/']] },
 ];

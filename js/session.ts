@@ -1,3 +1,4 @@
+import { dayPlan, dayName } from './day.ts';
 import { sumSocial } from './after.ts';
 import { awayAdjust, awayNote, gearNow } from './away.ts';
 import { busySess, fastNote, headSub } from './pace.ts';
@@ -7,7 +8,7 @@ import { nf, own, pl, tr } from './i18n.ts';
 import { sumPhotoHTML } from './amis.ts';
 import { cardioGroups, cardioSummaryView, cardioView, isCardio, startCardio } from './cardio.ts';
 import { careAdjust, careHint, careNote, careZones, recovLeft, careLoad } from './care.ts';
-import { timed, $, MUSCLES, S, U, UI, addDays, barOf, barW, bodySvg, capacityOf, catalogOf, daysBetween, dk, esc, fmtDate, fold, fromKg, groupOf, kg, muscleBadge, nearLoads, newExercise, nextTemplate, norm, platesFor, platesHTML, plateTxt, round1, round2, save, stagnation, summarySession, tplById, uid, variantOf, warmupSets, weekStart, dumbTxt, nearLoad, upOk, topW } from './core.ts';
+import { timed, $, MUSCLES, S, U, UI, addDays, barOf, barW, bodySvg, capacityOf, catalogOf, daysBetween, dk, esc, fmtDate, fold, fromKg, groupOf, kg, muscleBadge, nearLoads, newExercise, nextTemplate, norm, platesFor, platesHTML, plateTxt, round1, round2, save, stagnation, summarySession, tplById, uid, variantOf, warmupSets, weekStart, dumbTxt, nearLoad, upOk, topW, repsAt } from './core.ts';
 import { cycleGentle } from './cycle.ts';
 import { postMoment } from './feedlife.ts';
 import { SHORT_N } from './feel.ts';
@@ -23,7 +24,7 @@ import { checkChallenges } from './social.ts';
 import { BADGES, earnedBadges, sessionVolume } from './stats.ts';
 import { checkGoals } from './lifts.ts';
 import { lastNote } from './histedit.ts';
-import { bestHTML, bestNow, canAdj, lastHTML, repAdjHTML, repsNow, restChanges, restsHTML, versusHTML } from './live.ts';
+import { bestHTML, bestNow, canAdj, lastHTML, repAdjHTML, repsNow, restChanges, restsHTML, versusHTML, versus } from './live.ts';
 import { noteRow, exHistory } from './progress.ts';
 import { routineFor, routineMin } from './mobility.ts';
 import { bar, beep, buzz, ic, keepAwake, hideToast, setModal, showSheet, stopTimer, toast } from './ui.ts';
@@ -273,6 +274,21 @@ export function todayLoad(x, E = dayEase()) {
   const keep = E.f === 1 && !g && late == null && !x.pre && !periodAt() ? czKeep(x) : null; if (keep) return { sets: E.minus ? Math.max(1, x.sets - 1) : x.sets, ...keep };
   return { sets: E.minus ? Math.max(1, x.sets - 1) : x.sets, ...(reps != null ? { reps } : {}), w };
 }
+/** v0.10.276 · Ce qui monte aujourd'hui par rapport à la dernière fois, d'après ce que l'app a déjà décidé. Rien un jour allégé, une zone ménagée, enceinte, ni si rien ne monte. */
+export function todayGain(t) {
+  const E = dayEase(); if (!t?.exercises?.length || E.f !== 1 || E.minus || periodAt() || mamaHold() || careZones().length || comeback()) return '';
+  let w = 0, n = 0;
+  // la dernière fois en vrai : pas la semaine légère ni la reprise d'avant (l'app avait baissé les charges elle-même)
+  const full = S.sessions.filter((s) => !s.deload && !s.back);
+  for (const x of mamaAdjust(t.exercises).items as any[]) {
+    const r: any = x.orig ? null : lastResult(x.name, full); if (!r || !r.outcome || timed(x.name) || r.w < 0) continue;   // des secondes ne sont pas des reps ; moins d'assistance n'est pas « plus lourd »
+    const d: any = todayLoad(x, E), up = (d.w || 0) - (topW(r) || 0), reps = d.reps ?? x.reps;   // une dernière série montée à 65 kg : 62,5 aujourd'hui n'est pas « plus lourd »
+    if (up > 0.01) w++; else if (Math.abs(up) <= 0.01 && reps > repsAt(r) && reps > r.reps) n++;
+  }
+  if (!w && !n) return '';
+  const txt = w && n ? tr('Aujourd\'hui : plus lourd sur {a}, plus de reps sur {b}.', { a: tr(pl(w) ? '{n} exercices' : '{n} exercice', { n: w }), b: n }) : tr(w ? 'Aujourd\'hui : plus lourd que la dernière fois sur {a}.' : 'Aujourd\'hui : plus de reps que la dernière fois sur {a}.', { a: tr(pl(w || n) ? '{n} exercices' : '{n} exercice', { n: w || n }) });
+  return `<div class="rec-note catch-note">${ic('up')}<span>${txt}</span></div>`;
+}
 /** at (v0.10.241) : matériel du jour, si la séance se fait ailleurs (js/away.ts). */
 export function startSession(tplId, { soft = false, tpl = null, short = false, at = null }: any = {}) {
   if (busySess()) return;   // v0.10.239 : une séance réduite n'est jamais écrasée
@@ -499,10 +515,10 @@ export function freeVariant(it, d) {
   return null;
 }
 /** Dernier résultat enregistré pour un exercice. */
-export function lastResult(name) {
-  for (let i = S.sessions.length - 1; i >= 0; i--) {
-    const r = S.sessions[i].results.find((x) => norm(x.name) === norm(name) && x.outcome !== 'skip');
-    if (r) return { ...r, date: S.sessions[i].date };
+export function lastResult(name, sessions = S.sessions) {
+  for (let i = sessions.length - 1; i >= 0; i--) {
+    const r = sessions[i].results.find((x) => norm(x.name) === norm(name) && x.outcome !== 'skip');
+    if (r) return { ...r, date: sessions[i].date };
   }
   return null;
 }
@@ -900,7 +916,8 @@ export function summaryView() {
   const sets = res.reduce((n, r) => n + (r.sets || 0), 0);
   const vol = sessionVolume({ results: res });
   const strong = s.strength || [];
-  const mama = mamaQuiet(), say = tr(mama ? 'Séance faite. Tu restes active, c\'est l\'essentiel.' : s.records?.length ? 'Nouveau record ! Ça paie.' : strong.length ? 'Mieux que la dernière fois !' : res.length ? 'Séance validée. Bien joué !' : 'C\'est noté. À la prochaine !');
+  const me = summarySession(), before = me ? [...S.sessions].filter((x) => x.id !== me.id && x.date <= me.date).map((x) => x.date).sort().pop() : null, far = (me as any)?.back && before ? daysBetween(before, me.date) : 0;   // v0.10.276 : retour après deux semaines ou plus ; back : l'app l'a traitée comme une reprise (qui vient tous les 14 jours n'est pas parti)
+  const mama = mamaQuiet(), say = tr(mama ? 'Séance faite. Tu restes active, c\'est l\'essentiel.' : far >= 14 ? 'Te revoilà. C\'était la plus dure à faire.' : s.records?.length ? 'Nouveau record ! Ça paie.' : strong.length ? 'Mieux que la dernière fois !' : res.length ? 'Séance validée. Bien joué !' : 'C\'est noté. À la prochaine !');
   const first = !s.shown; s.shown = true;   // confettis et défilement : seulement à l'arrivée
   const cnt = (v) => (first ? `data-from="0"` : '');
   const tile = (val, unit, label, cls = '', i = 0) => `<div class="stat ${cls} ${val >= 1e4 ? 'long' : ''}" style="--d:${i * 90}ms"><b><span ${cnt(val)} ${val >= 1000 ? `data-fmt="sp" data-to="${val}"` : ''}>${val >= 1000 ? nf(val) : val}</span><small>${unit}</small></b><span>${label}</span></div>`;
@@ -910,14 +927,14 @@ export function summaryView() {
       <div class="sum-say">${lumi(!mama && (s.records?.length || strong.length) ? 'cheer' : 'happy', 54, 'bob')}<div class="sum-bubble">${say}</div></div>
       ${glassSlot('sum', 'sum-obj', 'data-spin="9"')}
       <div class="hero-title" role="heading" aria-level="1" style="margin-top:10px">${tr('{x} terminé', { x: esc(tr(s.name)) })}</div>
-      <div class="sub">${tr('prochaine séance : {x}', { x: esc(s.next ? tr(s.next) : '–') })}</div>
+      <div class="sub">${(() => { const D = dayPlan(), d = D?.next && daysBetween(dk(), D.next) <= 6 ? dayName(D.next) : ''; return d && s.next ? tr('prochaine séance : {x}, {d}', { x: esc(tr(s.next)), d }) : tr('prochaine séance : {x}', { x: esc(s.next ? tr(s.next) : '–') }); })()}</div>
     </div>
     <div class="card sum-stats">
       <div class="stats">
         ${tile(Math.max(1, Math.round(s.duration / 60)), 'min', tr('durée'), '', 0)}
         ${tile(sets, '', tr('séries'), '', 1)}
         ${tile(Math.round(U() === 'lb' ? fromKg(vol) : vol), U(), tr('soulevés'), 'good', 2)}
-        ${tile(s.changes.filter((c) => c.up).length, '', tr('en progrès'), s.changes.some((c) => c.up) ? 'good' : '', 3)}
+        ${tile(s.changes.filter((c) => c.up).length, '', tr('vont monter'), s.changes.some((c) => c.up) ? 'good' : '', 3)}
       </div>
       ${vol ? `<p class="small muted center sum-fun">${liftFun(vol)}</p>` : ''}
     </div>
@@ -926,7 +943,7 @@ export function summaryView() {
     ${s.records?.length && !mama ? `<div class="card record-card shine"><h2 class="with-ic" style="margin-bottom:6px">${ic('trophy', 'gold')}${tr(s.records.length > 1 ? 'Nouveaux records' : 'Nouveau record')}</h2>
       ${s.records.map((r, i) => `<div class="list-item stagger" style="--d:${300 + i * 120}ms"><span class="grow">${esc(tr(r.name))}</span><span class="small muted">${kg(r.prev)} → <b style="color:var(--text)">${kg(r.w)} ${U()}</b></span></div>`).join('')}
     </div>` : ''}
-    ${strong.length && !mama ? `<div class="card strength-card"><h2 class="with-ic" style="margin-bottom:2px">${ic('up', 'up')}${tr('Mieux qu\'avant')}</h2>
+    ${strong.length && !mama && !(me?.id === s.id && ((V) => V && strong.every((x) => V.rows.some((r) => r.dir > 0 && norm(r.name) === norm(x.name))))(versus(me))) ? `<div class="card strength-card"><h2 class="with-ic" style="margin-bottom:2px">${ic('up', 'up')}${tr('Mieux qu\'avant')}</h2>
       <p class="small muted" style="margin-bottom:4px">${tr('Ta force max estimée (sur 1 rep) a monté :')}</p>
       ${strong.map((x, i) => `<div class="list-item stagger" style="--d:${400 + i * 120}ms"><span class="grow">${esc(tr(x.name))}</span><span class="small"><span class="muted">${kg(x.from)} →</span> <b class="up">${kg(x.to)} ${U()}</b> <span class="pill green">+${kg(round1(x.to - x.from))}</span></span></div>`).join('')}
     </div>` : ''}

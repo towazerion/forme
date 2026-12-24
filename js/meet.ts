@@ -1,6 +1,6 @@
 import { LOC, getLang, tr } from './i18n.ts';
 import { cloudCache, cloudMsg, cloudPut, cloudRpc, cloudState, cloudUser } from './cloud.ts';
-import { $, S, UI, addDays, dk, esc, fmtDate, fromKey, nextTemplate, tplById, save } from './core.ts';
+import { $, S, UI, addDays, dk, esc, fmtDate, fromKey, nextTemplate, tplById, save, dayN } from './core.ts';
 import { isCardio } from './cardio.ts';
 import { dayPlan, upcoming } from './day.ts';
 import { calm, trainedOn } from './duo.ts';
@@ -57,9 +57,9 @@ const minOf = (at: number) => { const d = new Date(at); return d.getHours() * 60
 /** « aujourd'hui à 18 h », « demain à 18 h », « mardi à 18 h 30 ». */
 export const whenTxt = (m: { at: number; day: string }, today = dk()) => tr('{d} à {h}', { d: m.day === today ? tr('aujourd\'hui') : m.day === addDays(today, 1) ? tr('demain') : fmtDate(m.day, m.day > addDays(today, 6) ? { weekday: 'long', day: 'numeric', month: 'long' } : { weekday: 'long' }), h: hourTxt(minOf(m.at)) });
 
-/** Heure proposée d'office : celle de mes rappels si je l'ai réglée, sinon l'heure habituelle de mes dernières séances. */
+/** Heure proposée d'office : celle de mes rappels si je l'ai réglée, sinon l'heure habituelle de mes dernières séances. 18:00 jamais confirmé est la valeur d'office, pas un choix (choisir ses jours suffisait à l'imposer). */
 export function usualMin() {
-  const t = /^(\d\d):(\d\d)$/.exec((S.settings.remind as any)?.picked ? (S.settings.remind as any).time || '' : ''); if (t) return +t[1] * 60 + +t[2];
+  const r: any = S.settings.remind, t = /^(\d\d):(\d\d)$/.exec(r?.picked && (r.sent || r.time !== '18:00') ? r.time || '' : ''); if (t) return +t[1] * 60 + +t[2];
   const L = S.sessions.slice(-8).filter((s) => s.end && s.duration).map((s) => minOf(s.end - s.duration * 1000)).sort((a, b) => a - b);
   return L.length ? Math.min(22 * 60, Math.max(6 * 60, Math.round(L[L.length >> 1] / 30) * 30)) : 18 * 60;
 }
@@ -71,7 +71,7 @@ export function openMeet(id: string) {
 }
 function paintMeet() {
   const M = UI.meet, x = nameOf(M.id), today = dk(), nx = nextTemplate(), tpls = S.templates.filter((t) => !isCardio(t) && t.exercises.length), show = [...tpls].sort((a, b) => +(b.id === nx?.id) - +(a.id === nx?.id));
-  const day = (k) => (k === today ? tr('Aujourd\'hui') : k === addDays(today, 1) ? tr('Demain') : getLang() === 'en' ? `${fmtDate(k, { weekday: 'short' })} ${+k.slice(8)}` : fmtDate(k, { weekday: 'short', day: 'numeric' }));
+  const day = (k) => (k === today ? tr('Aujourd\'hui') : k === addDays(today, 1) ? tr('Demain') : `${fmtDate(k, { weekday: 'short' })} ${dayN(k)}`);
   const chip = (on, act, v, l) => `<button class="chip ${on ? 'on' : ''}" data-action="${act}" data-v="${esc(v)}" aria-pressed="${on}">${l}</button>`;
   $('#sheet-title').textContent = tr('S\'entraîner avec {x}', { x });
   $('#sheet-body').innerHTML = `<div class="plan-lab" style="margin-top:4px">${tr('La séance')}</div><div class="chips mt-chips">${show.slice(0, 5).map((t) => chip(t.id === M.tpl, 'meet-tpl', t.id, esc(tr(t.name)))).join('')}</div>

@@ -4088,7 +4088,8 @@ button.am-lb-row + .am-lb-row, .am-lb-row + button.am-lb-row { border-top: 1px s
 .my-ex.portion-mode { flex: none; margin: 0; }
 .my-ex.portion-mode button { padding: 6px 14px; font-size: 0.8125rem; }
 .list-item.as-row .small { font-weight: 500; }
-.my-ex-v { flex: none; text-align: right; white-space: nowrap; }
+.my-ex-n { min-width: min-content; }   /* à 320 px, « convergente » passait sous « 32,5 → 32,5 kg » : c'est le chiffre qui passe à la ligne */
+.my-ex-v { flex: 0 1 auto; text-align: right; }
 .my-ex-v small { display: block; font-size: 0.8125rem; font-weight: 640; color: var(--green-ink); }
 .oth-links { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; }
 .oth-links button { min-height: 44px; padding: 0 10px; font-size: 0.9375rem; }

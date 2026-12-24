@@ -7,12 +7,12 @@ import { avatar, weeksOf } from './amis.ts';
 import { openCard } from './cardsLazy.ts';
 import { cloudCache, cloudPushChallenge, cloudPut, cloudQueue, cloudState, cloudUser } from './cloud.ts';
 import { onlineClubInvite } from './clubs.ts';
-import { $, addDays, barOf, barW, timed, daysBetween, dk, esc, exName, fmtDate, fromKey, fromKg, kg, newExercise, norm, round1, S, save, smooth, toKg, U, UI, uid, alignLoads, weekStart, perWeekAt } from './core.ts';
+import { $, addDays, barOf, barW, timed, daysBetween, dk, esc, exName, fmtDate, fromKey, fromKg, kg, newExercise, norm, round1, S, save, smooth, toKg, U, UI, uid, alignLoads, weekStart, perWeekAt, dayN } from './core.ts';
 import { nameOf, onlineInvite, teamTotal, friendsOnly, idleDays } from './friends.ts';
 import { friendLv, levelForFriends, lvEmblem, lvLabel } from './level.ts';
 import { goTo } from './main.ts';
 import { qrSvg } from './qr.ts';
-import { countedActDays } from './rank.ts';
+import { countedActDays, weekLog } from './rank.ts';
 import { render } from './render.ts';
 import { bestE1rm, celebrate, e1rm, roundTo, snapLoad } from './session.ts';
 import { shareMonth, shareProfile, shareYear } from './share.ts';
@@ -421,11 +421,12 @@ export function openNewChallenge() {
 /** v0.10.265 · du lundi au mercredi, un duel se joue cette semaine ; à partir du jeudi, la semaine suivante (avant : un duel lancé le vendredi portait sur une semaine presque finie). */
 export const duelStart = (today = dk()) => { const s = weekStart(today); return daysBetween(s, today) >= 3 ? addDays(s, 7) : s; };
 /** « du 28 déc. au 3 janv. », « du 4 au 10 janv. » ; en anglais « from Jan 4 to 10 ». */
-export const spanTxt = (s, e) => { const same = s.slice(0, 7) === e.slice(0, 7), en = getLang() === 'en', f = { day: 'numeric', month: 'short' } as any; return tr('du {a} au {b}', { a: fmtDate(s, same && !en ? { day: 'numeric' } : f), b: same && en ? String(+e.slice(8)) : fmtDate(e, f) }); };
+export const spanTxt = (s, e) => { const same = s.slice(0, 7) === e.slice(0, 7), en = getLang() === 'en', f = { day: 'numeric', month: 'short' } as any; return tr('du {a} au {b}', { a: same && !en ? dayN(s) : fmtDate(s, f), b: same && en ? String(+e.slice(8)) : fmtDate(e, f) }); };
 /** Modèles de défis, en tuiles : un geste puis l'objectif (le duel : un ami). v0.10.265 : datés, et à la mesure de mes vrais amis. */
 export function chTemplates(today = dk()) {
-  const on = !!cloudUser(), per = S.settings.perWeek || 3, d0 = fromKey(today), late = d0.getDate() >= 20, tiles: any[] = [];
-  const s = dk(new Date(d0.getFullYear(), d0.getMonth() + (late ? 1 : 0), 1, 12)), e = dk(new Date(d0.getFullYear(), d0.getMonth() + (late ? 2 : 1), 0, 12)), did = late ? 0 : challengeValue({ t: 's', s, e: today }), g = Math.max(did + 1, did + Math.round((per * (late ? daysBetween(s, e) + 1 : daysBetween(today, e) + (trainedOn(today) ? 0 : 1))) / 7));   // v0.10.269 : ce qui est déjà fait (compté comme le défi le compte, sport noté compris), plus ce qui tient dans les jours restants
+  // v0.10.276 · « à ton rythme » : le mien, pas celui du programme (13 séances proposées à qui en fait 1 ou 2 par semaine) ; une de plus, pour avancer
+  const on = !!cloudUser(), per = S.settings.perWeek || 3, W4 = weekLog(today).filter((w) => w.we < today && w.status !== 'pause').slice(-4), real = W4.length >= 2 ? Math.min(per, Math.max(1, W4.reduce((n, w) => n + Math.min(w.n, per), 0) / W4.length)) : per, plus = real < per ? 1 : 0, d0 = fromKey(today), late = d0.getDate() >= 20, tiles: any[] = [];
+  const s = dk(new Date(d0.getFullYear(), d0.getMonth() + (late ? 1 : 0), 1, 12)), e = dk(new Date(d0.getFullYear(), d0.getMonth() + (late ? 2 : 1), 0, 12)), did = late ? 0 : challengeValue({ t: 's', s, e: today }), rest = (late ? daysBetween(s, e) + 1 : daysBetween(today, e) + (trainedOn(today) ? 0 : 1)) / 7, g = did + Math.max(1, Math.min(Math.round(per * rest), Math.round(real * rest) + plus));   // v0.10.269 : ce qui est déjà fait (compté comme le défi le compte, sport noté compris), plus ce qui tient dans les jours restants, jamais plus que le programme
   const month = fromKey(s).toLocaleDateString(LOC(), { month: 'long' }), fr = on ? friendsOnly() : [];
   if (on && !duelOn(duelStart(today), addDays(duelStart(today), 6), today)) { const ds = duelStart(today); tiles.push({ action: fr.length ? 'duel-new' : 'am-invite', ic: 'swords', b: tr('Duel'), sub: fr.length ? spanTxt(ds, addDays(ds, 6)) : tr('Invite d\'abord quelqu\'un') }); }
   tiles.push({ action: 'ch-pick', data: { t: 's', g, s, e }, ic: 'flag', b: tr('{m} à ton rythme', { m: month[0].toUpperCase() + month.slice(1) }), sub: did ? tr(pl(did) ? '{n} séances, {d} déjà faites' : '{n} séances, {d} déjà faite', { n: g, d: did }) : tr('{n} séances', { n: g }) });

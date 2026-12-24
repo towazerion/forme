@@ -117,11 +117,11 @@ export function myExCard(prog = progressList()) {
     .filter((r) => r.w > 0 || r.reps > 0).sort((a, b) => (b.w || 0) - (a.w || 0) || b.reps - a.reps);
   if (!recs.length) return '';
   const best = !prog.length || UI.myEx === 'best', list = best ? recs : prog, shown = UI.allEx ? list : list.slice(0, 5);
-  const row = (n, end) => `<button class="list-item as-row" data-action="ex-sheet" data-name="${esc(n)}">${muscleBadge(groupOf(n), 28)}<span class="grow">${esc(tr(n))}</span>${end}${ic('chevR', 'chev')}</button>`;
+  const row = (n, end) => `<button class="list-item as-row" data-action="ex-sheet" data-name="${esc(n)}">${muscleBadge(groupOf(n), 28)}<span class="grow my-ex-n">${esc(tr(n))}</span>${end}${ic('chevR', 'chev')}</button>`;
   return `<div class="card">
     <div class="row between" style="margin-bottom:6px"><h2>${tr('Mes exercices')}</h2>${prog.length ? `<div class="seg mini portion-mode my-ex" role="group" aria-label="${tr('Mes exercices')}">${[['prog', 'Progrès'], ['best', 'Records']].map(([k, l]) => `<button class="${(k === 'best') === best ? 'on' : ''}" data-action="my-ex" data-k="${k}" aria-pressed="${(k === 'best') === best}">${tr(l)}</button>`).join('')}</div>` : ''}</div>
     ${best ? shown.map((r) => row(r.name, `<b class="my-ex-v">${r.w > 0 ? loadTxt(r.w, !!catalogOf(r.name)?.bw) : timed(r.name) ? `${r.reps} s` : tr(pl(r.reps) ? '{n} répétitions' : '{n} répétition', { n: r.reps })}</b>`)).join('')
-      : shown.map((p) => row(p.name, `<span class="my-ex-v"><b>${catalogOf(p.name)?.bw ? '+' : ''}${kg(p.from)} → ${catalogOf(p.name)?.bw ? '+' : ''}${kg(p.to)} ${U()}</b>${p.to > p.from && !catalogOf(p.name)?.bw ? `<small>+${Math.round(((p.to - p.from) / p.from) * 100)}${tr(' %')}</small>` : ''}</span>`)).join('')}
+      : shown.map((p) => row(p.name, p.r1 ? `<span class="my-ex-v"><b>${p.r0} → ${p.r1} ${timed(p.name) ? 's' : tr('reps')}</b><small>${catalogOf(p.name)?.bw ? '+' : ''}${kg(p.to)} ${U()}</small></span>` : `<span class="my-ex-v"><b>${catalogOf(p.name)?.bw ? '+' : ''}${kg(p.from)} → ${catalogOf(p.name)?.bw ? '+' : ''}${kg(p.to)} ${U()}</b>${p.to > p.from && !catalogOf(p.name)?.bw ? `<small>+${Math.round(((p.to - p.from) / p.from) * 100)}${tr(' %')}</small>` : ''}</span>`)).join('')}
     ${list.length > 5 ? `<button class="plain block" data-action="more" data-k="allEx" aria-expanded="${!!UI.allEx}">${UI.allEx ? tr('Voir moins') : tr('Voir les {n} exercices', { n: list.length })}</button>` : ''}</div>`;
 }
 /** v0.10.261 · Muscles : ce qui est reposé, puis le nombre de séries par muscle. */

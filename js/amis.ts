@@ -401,7 +401,7 @@ export function feedList(c, me, src) {
   return { list, c: cx, opts };
 }
 VIEWS.friends = () => {
-  if (!cloudOn() || !cloudUser()) return `${onlineCard()}<div class="section-label">${tr('Lancer un défi')}</div>${chTemplatesHTML()}<details class="lr-more by-link"${activeChallenges().length || social().friends.length ? ' open' : ''}><summary>${tr('Partager par un lien, sans compte')}${ic('chevR', 'chev')}</summary>${friendsTab()}</details>`;
+  if (!cloudOn() || !cloudUser()) return `${onlineCard()}<div class="section-label">${tr('Lancer un défi')}</div>${chTemplatesHTML()}${soloCard()}<details class="lr-more by-link"${activeChallenges().length || social().friends.length ? ' open' : ''}><summary>${tr('Partager par un lien, sans compte')}${ic('chevR', 'chev')}</summary>${friendsTab()}</details>`;
   const t = ['challenges', 'clubs'].includes(UI.amisTab) ? UI.amisTab : 'feed', c = cloudCache();
   const wait = c ? duelProposals(c, cloudUser().id).length + openFriendChallenges(c, cloudUser().id).length : 0;   // défis qui m'attendent
   const seg = `<div class="am-seg" role="tablist">${[['feed', 'Fil'], ['challenges', 'Défis'], ['clubs', 'Clubs']].map(([k, l]) => `<button role="tab" class="${t === k ? 'on' : ''}" aria-selected="${t === k}" data-action="am-tab" data-k="${k}">${tr(l)}${k === 'challenges' && wait ? `<i class="am-seg-n" aria-label="${tr('{n} à rejoindre', { n: wait })}">${wait}</i>` : ''}</button>`).join('')}</div>`;
@@ -409,6 +409,7 @@ VIEWS.friends = () => {
   if (t === 'clubs') return (UI.club ? '' : seg) + clubsTabHTML(c);
   return seg + defisHTML(c, cloudUser().id);
 };
+const soloCard = () => `<button class="card mob-card row nowrap" data-action="sk-list"><span class="cd-ic">${ic('target')}</span><span class="grow"><b>${tr('Défis solo')}</b><small>${tr('Première traction, 30 pompes, planche : l\'app te guide')}</small></span>${ic('chevR', 'chev')}</button>`;
 /** Défis (v0.9.87) : à rejoindre, en cours, lancer, médailles, terminés. Le reste (cartes, liens, parrainage) est rangé ailleurs. */
 export function defisHTML(c, me) {
   settleChallenges();
@@ -423,7 +424,7 @@ export function defisHTML(c, me) {
     <div class="section-label am-lbl"><span>${tr('Lancer un défi')}</span><button class="plain mini with-ic" data-action="ch-new">${ic('plus')}${tr('Sur mesure')}</button></div>
     ${chTemplatesHTML()}
     ${c ? duoBlock(c, me) : ''}
-    <button class="card mob-card row nowrap" data-action="sk-list"><span class="cd-ic">${ic('target')}</span><span class="grow"><b>${tr('Défis solo')}</b><small>${tr('Première traction, 30 pompes, planche : l\'app te guide')}</small></span>${ic('chevR', 'chev')}</button>
+    ${soloCard()}
     ${medalsHTML()}
     ${past.length ? `<button class="plain mini soc-more" data-action="more" data-k="pastCh">${tr(UI.pastCh ? 'Masquer les défis terminés ({n})' : 'Voir les défis terminés ({n})', { n: past.length })}</button>${UI.pastCh ? `<div class="card social-card am-chs">${past.map(challengeRow).join('')}</div>` : ''}` : ''}`;
 }

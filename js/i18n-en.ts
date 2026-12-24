@@ -17,7 +17,6 @@ export default {
   '{n} exercices · ~{min} min': '{n} exercises · ~{min} min',
   'Démarrer': 'Start',
   'Autre<br>séance': 'Other<br>workout',
-  'Pas au top aujourd\'hui ?': 'Not feeling great today?',
   'Aucune séance dans ton programme.': 'No workouts in your program.',
   'Créer mon programme': 'Create my program',
   // Réglages › Général
@@ -711,7 +710,7 @@ export default {
   'Où sont mes données ?': 'Where is my data?',
   'Sur ton téléphone. Avec un compte, une copie est aussi sauvegardée en ligne. Le cycle n\'y va qu\'avec ton accord ; blessures et maladie restent sur le téléphone. Tes amis ne voient jamais tes charges, ton poids, tes repas ni ton cycle.': 'On your phone. With an account, a copy is also backed up online. Your cycle only goes there with your consent; injuries and illness stay on the phone. Your friends never see your loads, weight, meals or cycle.',
   'Mon niveau de force a baissé': 'My strength level went down',
-  'Il se calcule sur tes 3 derniers mois, il peut donc baisser après une coupure. Blessure, maladie ou vacances : mets ta série en pause depuis « Pas au top aujourd\'hui ? ».': 'It is calculated over your last 3 months, so it can drop after a break. Injury, illness or vacation: pause your streak from "Not feeling great today?".',
+  'Il se calcule sur tes 3 derniers mois, il peut donc baisser après une coupure. Blessure, maladie ou vacances : mets ta série en pause depuis « Pas au top, ou pas le temps ? ».': 'It is calculated over your last 3 months, so it can drop after a break. Injury, illness or vacation: pause your streak from "Not feeling great, or short on time?".',
   'Installer Forme sur mon téléphone': 'Install Forme on my phone',
   'Nous écrire': 'Contact us',
   'Signaler un problème': 'Report a problem',
@@ -1541,7 +1540,6 @@ export default {
   'Version douce': 'Gentle version',
   'Une série de moins, charges gardées.': 'One set fewer, same loads.',
   'Séance courte': 'Short workout',
-  'Les {n} exercices principaux, une série de moins.': 'The {n} main exercises, one set fewer.',
   'Repos ou marche douce': 'Rest or an easy walk',
   '20 min de marche tranquille, ou rien du tout : la récupération fait partie du programme.': '20 min of easy walking, or nothing at all: recovery is part of the program.',
   'Comment tu te sens ?': 'How are you feeling?',
@@ -1732,6 +1730,9 @@ export default {
   'Ton coach de salle, gratuit': 'Your gym coach, free',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  // agenda (0.10.276)
+  'Rappel dans mon agenda · {h}': 'Remind me in my calendar · {h}',
+  'Mettre à jour mon agenda · {h}': 'Update my calendar · {h}',
   // accueil au repos (0.10.275)
   '{n} séances cette semaine': '{n} workouts this week',
   '{n} séance cette semaine': '{n} workout this week',
@@ -1751,6 +1752,27 @@ export default {
   '{n} mouvements retirés pour s\'adapter à toi.': '{n} moves removed to adapt to you.',
   '{n} mouvement retiré pour s\'adapter à toi.': '{n} move removed to adapt to you.',
   'En pause pendant la reprise': 'Paused while you ease back in',
+  // envie de revenir (suite)
+  'Tu tiens {a} séances par semaine. En viser {n} ? Ton programme ne change pas.': 'You keep up {a} workouts a week. Aim for {n}? Your program stays the same.',
+  'Tu tiens {a} séance par semaine. En viser {n} ? Ton programme ne change pas.': 'You keep up {a} workout a week. Aim for {n}? Your program stays the same.',
+  'Tu tiens {a} à {b} séances par semaine. En viser {n} ? Ton programme ne change pas.': 'You keep up {a} to {b} workouts a week. Aim for {n}? Your program stays the same.',
+  // envie de revenir (0.10.276)
+  'Viser {n}': 'Aim for {n}',
+  'Garder {n}': 'Keep {n}',
+  'On garde {n}. Une séance à la fois': 'Keeping {n}. One workout at a time',
+  '{n} {u} à {w}': '{n} {u} at {w}',
+  'Ta {n}{e} séance': 'Your {n}{e} workout',
+  'Pas au top, ou pas le temps ?': 'Not feeling great, or short on time?',
+  'Aujourd\'hui : plus lourd sur {a}, plus de reps sur {b}.': 'Today: heavier on {a}, more reps on {b}.',
+  'Aujourd\'hui : plus lourd que la dernière fois sur {a}.': 'Today: heavier than last time on {a}.',
+  'Aujourd\'hui : plus de reps que la dernière fois sur {a}.': 'Today: more reps than last time on {a}.',
+  'prochaine séance : {x}, {d}': 'next workout: {x}, {d}',
+  'Te revoilà. C\'était la plus dure à faire.': 'You\'re back. That was the hardest one to do.',
+  'vont monter': 'will go up',
+  'Environ {m} min : les {n} exercices principaux. Elle compte dans ta semaine.': 'About {m} min: the {n} main exercises. It counts toward your week.',
+  '{x} a dit bravo pour {s}': '{x} cheered your {s}',
+  'En équipe avec {x} : {n} séances en deux semaines ? Tes autres amis pourront vous rejoindre.': 'Team up with {x}: {n} workouts in two weeks? Your other friends can join too.',
+  'Avec {x} : {n} séances à vous deux en deux semaines ?': 'With {x}: {n} workouts between you in two weeks?',
   // santé (0.10.275, suite)
   'Voir les conseils': 'See the tips',
   'Autour de 50 ans, c\'est souvent la ménopause qui arrive. Ton programme continue.': 'Around 50, this is often menopause on its way. Your program continues.',
@@ -2561,7 +2583,7 @@ export default {
   'En cas de dépression, l\'exercice semble aider à peu près autant qu\'une psychothérapie ou des médicaments. Mais les essais qui les comparent sont petits et peu nombreux, et l\'effet à long terme est mal connu. Si tu suis un traitement, ne l\'arrête pas sans en parler à ton médecin.': 'For depression, exercise seems to help about as much as therapy or medication. But the trials comparing them are small and few, and the long-term effect is poorly known. If you are on treatment, do not stop it without talking to your doctor.',
   'Un stress qui dure peut ralentir la récupération et les progrès, d\'après des études encore peu nombreuses. On bouge aussi souvent moins dans ces moments-là : c\'est courant, pas un manque de volonté. Une séance courte ou légère est alors un bon choix.': 'Stress that drags on can slow recovery and progress, according to a still small number of studies. People also often move less at those times: it is common, not a lack of willpower. A short or light workout is a good choice then.',
   'Tristesse ou perte d\'envie presque tous les jours depuis deux semaines : parles-en à ton médecin. Idées suicidaires : appelle le 3114, gratuit, jour et nuit. Danger immédiat : appelle le 15 ou le 112.': 'Sadness or loss of interest nearly every day for two weeks: talk to your doctor. Thoughts of suicide: in the US, call or text 988, free, day or night; elsewhere, your local crisis line. Immediate danger: call emergency services.',
-  'Énergie à plat ou mauvaise nuit : « Pas au top aujourd\'hui ? » te propose une séance plus douce ou plus courte, sans faire baisser tes charges.': 'Running on empty or slept badly: “Not feeling great today?” offers a gentler or shorter workout, without lowering your loads.',
+  'Énergie à plat ou mauvaise nuit : « Pas au top, ou pas le temps ? » te propose une séance plus douce ou plus courte, sans faire baisser tes charges.': 'Running on empty or slept badly: “Not feeling great, or short on time?” offers a gentler or shorter workout, without lowering your loads.',
   // charge ailleurs (v0.10.249)
   'Aussi dans {x} ?': 'Also in {x}?',
   // malade depuis (v0.10.248)
@@ -2674,7 +2696,6 @@ export default {
   // anglais et livres (v0.10.245)
   '{a} : {b} pour rattraper ton niveau': '{a}: {b} to catch up with your level',
   'Première estimation : {a} mouvements sur {b}': 'First estimate: {a} of {b} movements',
-  'en progrès': 'going up',
   ' %': '%',
   'Beaucoup de machines montent de 10 en 10 ou de 15 en 15. Dis-le une fois : l\'app ne proposera que des charges qui existent.': 'Many machines go up in increments of 10 or 15. Set it once: the app will only suggest loads that exist.',
   'À la fin du repos : « Série 3, 8 répétitions, 130 livres » ; avec les sons': 'At the end of the rest: “Set 3, 8 reps, 130 pounds”; with sounds on',
@@ -3977,7 +3998,7 @@ export default {
   'Le sommeil fait partie de l\'entraînement': 'Sleep is part of training',
   'Une mauvaise nuit de temps en temps n\'efface rien. Fais ta séance si tu en as envie, un peu plus légère.': 'A bad night now and then doesn\'t undo anything. Train if you feel like it, just a little lighter.',
   'Ce qui aide : une heure de lever régulière, une chambre fraîche et sombre, pas de café après 14 h si tu y es sensible.': 'What helps: a regular wake-up time, a cool dark bedroom, no coffee after 2 p.m. if you are sensitive to it.',
-  '« Pas au top aujourd\'hui ? » te propose une séance plus douce ou plus courte.': '“Not feeling great today?” offers a gentler or shorter workout.',
+  '« Pas au top, ou pas le temps ? » te propose une séance plus douce ou plus courte.': '“Not feeling great, or short on time?” offers a gentler or shorter workout.',
   'Les courbatures': 'Muscle soreness',
   'Elles arrivent un à deux jours après un effort nouveau et passent en quelques jours. Elles diminuent dès que le corps connaît l\'exercice.': 'It shows up a day or two after something new and fades within a few days. It eases once your body knows the exercise.',
   'Pas de courbatures ne veut pas dire séance ratée. Tu peux t\'entraîner avec une gêne légère ; attends si elle limite tes mouvements.': 'Not being sore doesn\'t mean the workout was wasted. You can train with mild soreness; wait if it limits your movement.',

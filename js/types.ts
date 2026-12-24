@@ -23,7 +23,7 @@ export interface UiState {
   cx?: any;   // v0.9.71 : fiche « exercice perso » en cours
   pe?: any;   // fiche « Modifier le profil » en cours (js/profile.ts)
   act?: any;
-  feel?: any;   // « Pas au top aujourd'hui ? » : réponses du jour, en mémoire seulement (js/feel.ts)
+  feel?: any;   // « Pas au top, ou pas le temps ? » : réponses du jour, en mémoire seulement (js/feel.ts)
   backTab?: string;   // onglet d'où l'on a ouvert le Profil (bouton « Retour »)
   planOpen?: boolean;   // « Mon plan » déplié dans le Profil
   planHand?: boolean;   // « Régler à la main », dans Mon plan
@@ -208,6 +208,8 @@ export interface Settings {
   profile?: any;         // réponses de la présentation (js/plan.ts)
   goal?: string;
   remind?: any;          // rappel d'entraînement (agenda) ; picked : jours choisis par la personne (js/day.ts)
+  goalAsk?: string;      // v0.10.276 : jour de la réponse à « Viser 2 par semaine ? »
+  bkTop?: string;        // v0.10.276 : jour où la carte de sauvegarde a été montrée en haut
   weekSeen?: string;     // v0.10.236 : lundi de la dernière semaine dont le bilan a été vu sur l'accueil
   heroOpen?: boolean;
   healthCloud?: boolean; // accord pour sauvegarder le cycle en ligne (null = jamais demandé)

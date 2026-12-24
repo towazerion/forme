@@ -1,10 +1,10 @@
 import { meetCard } from './meet.ts';
 import { socialGain } from './after.ts';
-import { nudgeSent } from './moves.ts';
+import { known, nudgeSent, thanks } from './moves.ts';
 import { syncDuos, lateAfter, calm } from './duo.ts';
 import { actCounts } from './rank.ts';
 import { inSess, dropSession } from './pace.ts';
-import { LANGS, LOC, getLang, pl, tr } from './i18n.ts';
+import { LANGS, getLang, pl, tr } from './i18n.ts';
 import { AV_COLORS, amisFeedHTML, avatar, dropSessionPhoto, weeksOf } from './amis.ts';
 import { cleanEmail, CLOUD, cloudAddFriend, cloudAnswerFriend, cloudBlock, cloudBoot, cloudCache, cloudCheer, cloudDeleteAccount, cloudGoogle, cloudInvitePreview, cloudJoinChallenge, cloudMsg, cloudNonce, cloudNudge, cloudOn, cloudPostSession, cloudPushScores, cloudPushSummary, cloudPut, cloudQueue, cloudRefresh, cloudRemoveFriend, cloudReport, cloudRpc, cloudSendCode, cloudSignOut, cloudState, cloudUnpost, cloudUser, cloudVerify, foreignData, validEmail, lateOnline } from './cloud.ts';
 import { confirmClubJoin } from './clubs.ts';
@@ -47,7 +47,7 @@ export function agoTxt(iso, now = Date.now()) {
   const h = Math.round(m / 60);
   if (h < 24) return tr('il y a {n} h', { n: h });
   const d = Math.round(h / 24);
-  return d === 1 ? tr('hier') : d < 7 ? tr('il y a {n} jours', { n: d }) : tr('le {d}', { d: new Date(t).toLocaleDateString(LOC(), { day: 'numeric', month: 'short' }) });
+  return d === 1 ? tr('hier') : d < 7 ? tr('il y a {n} jours', { n: d }) : tr('le {d}', { d: fmtDate(dk(new Date(t)), { day: 'numeric', month: 'short' }) });
 }
 /** Jours depuis la dernière séance d'un ami (d'après son résumé), ou null. */
 // v0.10.157 : jamais négatif (un ami en avance d'un fuseau peut déjà être « demain »)
@@ -164,7 +164,10 @@ export function onlineHomeLine(part: 'moi' | 'eux' = 'moi') {
   const NN = waitingFor(c, me).filter((n) => Date.parse(n.created_at) > seen), N = people(NN.map((n) => n.from_user));
   if (N.x && !N.many && !calm()) return `<div class="ch-line soc-line mv-line"><button class="grow mv-go" data-action="fr-open" data-id="${esc(NN[0].from_user)}">${tr('{x} t\'attend à la salle', { x: `<b>${N.x}</b>` })}</button><button class="tinted mini" data-action="duo-open" data-id="${esc(NN[0].from_user)}">${tr('Proposer un jour')}</button></div>`;
   if (N.x) return line('bell', calm() ? tr(N.many ? '{x} pensent à toi' : '{x} pense à toi', { x: N.x }) : tr(N.many ? '{x} t\'attendent à la salle' : '{x} t\'attend à la salle', { x: N.x }));
-  const B = people(c.cheers.filter((x) => x.to_user === me && x.from_user !== me && Date.parse(x.created_at) > seen).map((x) => x.from_user));
+  // v0.10.276 : un bravo dit pour quoi, et on peut remercier d'ici (avant : « Léa t'encourage », sans suite). Comme dans la cloche : quelqu'un que je connais, depuis moins de sept jours
+  const mine = (x) => [...(c.feed || []), ...(c.gfeed || [])].find((e) => e.id === x.event_id && e.user_id === me), said = (x) => (c.comments || []).some((y) => y.event_id === x.event_id && y.user_id === me && y.created_at >= x.created_at);
+  const BB = c.cheers.filter((x) => x.to_user === me && x.from_user !== me && Date.parse(x.created_at) > seen && !said(x)).sort((x, y) => String(y.created_at).localeCompare(String(x.created_at))), B = people(BB.map((x) => x.from_user)), e0: any = BB[0] && mine(BB[0]);
+  if (B.x && !B.many && known(BB[0].from_user, c) && Date.now() - Date.parse(BB[0].created_at) < 7 * 864e5 && e0 && ['session', 'cardio'].includes(e0.kind) && e0.data?.n) return `<div class="ch-line soc-line mv-line"><button class="grow mv-go" data-action="friends-open" data-k="feed">${tr('{x} a dit bravo pour {s}', { x: `<b>${B.x}</b>`, s: esc(tr(cleanStr(e0.data.n, 40))) })}</button><button class="tinted mini" data-action="cm-quick" data-id="${esc(e0.id)}" data-t="${esc(thanks([nameOf(BB[0].from_user, c)]))}">${tr('Merci')}</button></div>`;
   return B.x ? line('heart', tr(B.many ? '{x} t\'encouragent' : '{x} t\'encourage', { x: B.x })) : '';
 }
 /* =========================================================

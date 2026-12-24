@@ -1,4 +1,5 @@
 import { startOuting } from './outing.ts';
+import { tplDuration } from './cardio.ts';
 import { pl, tr } from './i18n.ts';
 import { RECOV_N, ZONES, careZones, sickLong, sickOn } from './care.ts';
 import { $, UI, dk, esc, fmtDate, save, tplById } from './core.ts';
@@ -28,10 +29,12 @@ export const feelAdvice = (f) => { const n = feelScore(f); return n <= 1 ? 'norm
 /** Séance courte : les 3 premiers exercices (les principaux viennent en tête du programme). */
 export const SHORT_N = 3;
 
+/** Durée de la séance courte de CE programme : 15 min pour l'un, 35 pour l'autre (peu d'exercices, longs repos). */
+const shortMin = (t) => (t?.exercises?.length ? Math.max(5, Math.round(tplDuration({ exercises: t.exercises.slice(0, SHORT_N).map((x) => ({ ...x, sets: Math.max(1, x.sets - 1) })) }) / 5) * 5) : 20);
 const OPT: Record<string, { ic: string; t: string; s: string }> = {
   normal: { ic: 'play', t: 'Séance normale', s: 'La séance prévue, sans changement.' },
   soft: { ic: 'heart', t: 'Version douce', s: 'Une série de moins, charges gardées.' },
-  short: { ic: 'clock', t: 'Séance courte', s: 'Les {n} exercices principaux, une série de moins.' },   // {n} = SHORT_N, remplacé à l'affichage
+  short: { ic: 'clock', t: 'Séance courte', s: 'Environ {m} min : les {n} exercices principaux. Elle compte dans ta semaine.' },   // {n} = SHORT_N, {m} = durée calculée, à l'affichage
   rest: { ic: 'steps', t: 'Repos ou marche douce', s: '20 min de marche tranquille, ou rien du tout : la récupération fait partie du programme.' },
 };
 
@@ -53,7 +56,7 @@ export function feelHTML() {
   // v0.10.245 : avant un cardio, la version douce est le palier du dessous, juste pour aujourd'hui (ou une marche, au tout premier palier)
   const OPTS = cd ? { ...OPT, soft: cd.stage > 0 ? { ic: 'heart', t: 'Un palier plus facile', s: 'Juste aujourd\'hui : ta progression ne bouge pas.' } : { ic: 'steps', t: 'Une marche à la place', s: '20 minutes suffisent, ton palier t\'attend.' } } : OPT;
   const row = (k, main = false) => `<button class="block choice feel-opt ${main ? 'best' : ''}" data-action="feel-go" data-v="${k}">
-      <b>${ic(OPTS[k].ic, 'cd-ic-in')}${tr(OPTS[k].t)}${main ? ` <span class="pill green">${tr('conseillée')}</span>` : ''}</b><span class="small muted">${tr(OPTS[k].s, { n: SHORT_N })}</span></button>`;
+      <b>${ic(OPTS[k].ic, 'cd-ic-in')}${tr(OPTS[k].t)}${main ? ` <span class="pill green">${tr('conseillée')}</span>` : ''}</b><span class="small muted">${tr(OPTS[k].s, { n: SHORT_N, m: shortMin(t) })}</span></button>`;
   return `<div class="feel">
     ${FEEL_Q.map((q) => `<div class="feel-q"><span class="section-label">${tr(q.label)}</span>
       <div class="chips feel-chips" role="group" aria-label="${tr(q.label)}">${q.opts.map((o, i) => `<button class="chip ${f[q.k] === i ? 'on' : ''}" data-action="feel-set" data-k="${q.k}" data-v="${i}" aria-pressed="${f[q.k] === i}">${tr(o)}</button>`).join('')}</div></div>`).join('')}

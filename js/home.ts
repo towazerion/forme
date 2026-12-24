@@ -2,13 +2,13 @@ import { homeSocial } from './moves.ts';
 import { GOALS } from './plan.ts';
 import { miniHero } from './pace.ts';
 import { setsHTML } from './foodlog.ts';
-import { softDay, dayPlan, myDays, planSub, restMoves, weekCard, weekLeftTxt } from './day.ts';
+import { softDay, dayPlan, myDays, planSub, restMoves, weekCard, weekLeftTxt, goalFit, goalFitHTML } from './day.ts';
 import { VIEWS } from './consts.ts';
 import { CARDIO, cardioGroups, stageLabel, stageRows, stageTxt, timelineHTML, tplDuration, trackBlocks, trackOf, cdBackTxt, cdPlan, mamaCdTxt, cdSwap } from './cardio.ts';
 import { careHeroNote, sickOn, recovLeft } from './care.ts';
 import { LOC, getLang, pl, tr, nf } from './i18n.ts';
 import { cloudState, cloudUser, cloudOn } from './cloud.ts';
-import { avg7, $, BU, S, U, UI, addDays, bwN, daysBetween, dk, esc, fday, fmtDate, fold, foodStatus, fromKey, groupOf, kcalGoalOf, kcalToday, kg, mealsOf, muscleBadge, nextTemplate, norm, nutritionAdvice, round1, weekStart, weightStatus, weightTxt } from './core.ts';
+import { avg7, $, BU, S, U, UI, addDays, bwN, daysBetween, dk, esc, fday, fmtDate, fold, foodStatus, fromKey, groupOf, kcalGoalOf, kcalToday, kg, mealsOf, muscleBadge, nextTemplate, norm, nutritionAdvice, round1, save, weekStart, weightStatus, weightTxt } from './core.ts';
 import { cycleCard, cycleLead, cycleOn, cycleRough, cycleStrip } from './cycle.ts';
 import { BASE, EN_FOOD_WORDS } from './foods.ts';
 import { RECIPES, contentOk, loadContent } from './content.ts';
@@ -20,7 +20,7 @@ import { mamaOn, mamaRestHero, mamaWeightCard, pregInfo, mamaAlertHero, mamaNoGo
 import { periodAt, periodHero, periodItem } from './period.ts';
 import { pauseOn, perWeekOf, weekLog } from './rank.ts';
 import { skillHomeCard } from './skills.ts';
-import { dayEase, todayLoad, catchUp, catchUpTxt, comeback, comebackTxt, deloadDue, deloadEnd, deloadOn, deloadWhy, groupsTxt, recState, recovery, streak, trainWeeks } from './session.ts';
+import { dayEase, todayLoad, catchUp, catchUpTxt, comeback, comebackTxt, deloadDue, deloadEnd, deloadOn, deloadWhy, groupsTxt, recState, recovery, streak, trainWeeks, todayGain } from './session.ts';
 import { bar, ic } from './ui.ts';
 
 /* Forme · home.ts : Écran d'accueil et liste d'aliments à ajouter.
@@ -109,10 +109,12 @@ VIEWS.home = () => {
     cb && !sessionToday && !off ? `<div class="rec-note">${ic('history')}<span>${cdBackTxt(cb)}</span></div>` : '',
     !cd && !bed && !sessionToday && comeback() && !recovLeft() ? `<div class="rec-note">${ic('history')}<span>${comebackTxt(comeback(), !nx.exercises.some((x) => x.w > 0 && !x.bw && todayLoad(x, ease).w < (x.pre > x.w ? x.pre : x.w)))}</span></div>` : ''].filter(Boolean);
   const tips = !nx ? [] : [
+    !bed && !cb && !comeback() ? goalFitHTML(goalFit(today)) : '',   // v0.10.276
     !cd ? periodHero(today) : '',
     !cd && !mamaHold() && !(comeback() && !recovLeft() && !sessionToday) && !deloadOn(today) && catchUp([nx]) ? `<div class="rec-note catch-note">${ic('up')}<span>${catchUpTxt(catchUp([nx]))}</span></div>` : '',
     busy.length && !off && !sessionToday ? `<div class="rec-note tired">${ic('history')}<span>${cd ? tr('Jambes encore fatiguées : garde une allure facile aujourd\'hui, ou choisis une autre séance.') : tr('{g} travaillés il y a peu : vas-y plus doucement, ou choisis une autre séance.', { g: groupsTxt(busy) })}</span></div>` : '',
     !cd && !sessionToday && !off && P?.why !== 'pause' && deloadDue(today) ? `<div class="soft-offer">${ic('history')}<span class="grow">${deloadWhy(today).k === 'stall' ? tr('{n} exercices stagnent depuis 4 séances : une semaine plus légère relance souvent la progression.', { n: deloadWhy(today).n }) : tr('{n} semaines d\'entraînement sans semaine légère : en faire une aide le corps à récupérer et relance la progression.', { n: trainWeeks(today) })}</span><span class="so-btns"><button class="tinted" data-action="deload-start">${tr('Semaine légère')}</button><button class="plain mini" data-action="deload-later">${tr('Plus tard')}</button></span></div>` : ''].filter(Boolean);
+  const gainToday = !cd && !sessionToday && !off && !must.length && !tips.length ? todayGain(nx) : ''; if (gainToday) tips.push(gainToday);   // v0.10.276 : ce qu'on va gagner aujourd'hui, si rien de plus utile n'occupe la place
   const tipN = UI.heroTips ? tips.length : Math.max(0, 1 - must.length), more = Math.max(0, tips.length - tipN);
   const heroNotes = [...must, ...tips.slice(0, tipN)].join('') + (more ? `<button class="plain mini hero-tips" data-action="more" data-k="heroTips">${tr(pl(more) ? 'Voir {n} autres conseils' : 'Voir {n} autre conseil', { n: more })}</button>` : '');
   const hero = S.active ? `${mamaAlertHero(today)}${miniHero()}` : restH || (nx ? `
@@ -133,7 +135,7 @@ VIEWS.home = () => {
       ${off ? restMoves(P) : ''}
       <div class="hero-go"><button class="${off || sessionToday ? 'tinted' : 'primary'} big with-ic" data-action="start" data-tpl="${nx.id}">${ic('play')}${tr('Démarrer')}</button>
         <button class="hero-other" data-action="other-session">${ic('swap')}<span>${tr('Autre<br>séance')}</span></button></div>
-      ${!sessionToday && !off ? `<button class="plain hero-feel" data-action="feel-open" data-tpl="${nx.id}">${ic('heart')}${tr('Pas au top aujourd\'hui ?')}</button>` : !sickOn() ? `<button class="plain hero-feel" data-action="sick-open" data-tpl="${nx.id}">${ic('heart')}${tr('Maladie ou blessure ?')}</button>` : ''}
+      ${!sessionToday && !off ? `<button class="plain hero-feel" data-action="feel-open" data-tpl="${nx.id}">${ic('heart')}${tr('Pas au top, ou pas le temps ?')}</button>` : !sickOn() ? `<button class="plain hero-feel" data-action="sick-open" data-tpl="${nx.id}">${ic('heart')}${tr('Maladie ou blessure ?')}</button>` : ''}
     </div>` : `<div class="card empty-card">${glassSlot('empty', 'empty-obj')}<p class="empty" style="margin-top:6px">${tr('Aucune séance dans ton programme.')}</p><button class="tinted block" style="margin-top:10px" data-action="ob-replay">${tr('Créer mon programme')}</button></div>`);
 
   // 3. Poids : une ligne, la barre, l'écart ; un geste ouvre Progrès › Corps
@@ -166,7 +168,13 @@ export const backupAge = () => (S.lastBackup ? daysBetween(S.lastBackup, dk()) :
 // backupAt = dernière ÉCRITURE du compte : une semaine sans rien noter, et l'alerte sortait alors que la synchro venait de passer. syncAt = dernière synchro réussie ; de retour après des vacances, on attend le résultat avant d'alerter
 export const onlineSaved = () => { if (!cloudUser()) return false; const o = cloudState(), at = Date.parse(o.syncAt || o.backupAt || ''); return !o.backupErr || (at > 0 && Date.now() - at < 7 * 864e5); };
 export const backupDue = () => S.sessions.length >= 2 && backupAge() >= 7 && !onlineSaved();
-export const backupUrgent = () => backupDue() && (S.lastBackup ? backupAge() >= 14 : S.sessions.length >= 6);   // v0.10.245 : jamais sauvegardé : en haut à partir de 6 séances (dès la 2e avant)
+export const backupUrgent = (k = dk()) => {
+  if (!backupDue() || !(S.lastBackup ? backupAge() >= 14 : S.sessions.length >= 6)) return false;
+  // v0.10.276 : sans compte, en haut un jour par semaine ; le reste du temps, en bas (c'était le premier mot de l'app à chaque retour)
+  if (cloudUser() || S.owner) return true;
+  const t = S.settings.bkTop || ''; if (t !== k && !(t && t < k && daysBetween(t, k) < 7)) { S.settings.bkTop = k; save(); }   // gardé tout de suite : une app ouverte sans rien noter l'oubliait, et la carte revenait en haut chaque jour
+  return S.settings.bkTop === k;
+};   // v0.10.245 : jamais sauvegardé : en haut à partir de 6 séances (dès la 2e avant)
 export const backupCard = () => `<div class="card soft backup-card ${backupUrgent() ? 'urgent' : ''} row ${!cloudUser() && cloudOn() ? 'two' : 'nowrap'}">${ic('shield', 'big-ic')}<div class="grow"><b>${tr(!cloudUser() && S.owner ? 'Ta sauvegarde est arrêtée' : 'Sauvegarde tes données')}</b><br>
     <span class="small muted">${cloudUser() ? tr(cloudState().syncAt || cloudState().backupAt ? 'La synchronisation avec ton compte ne passe plus depuis une semaine : garde une copie en fichier' : 'Rien n\'a encore pu partir vers ton compte : garde une copie en fichier') : S.owner ? tr('Tu n\'es plus connecté à ton compte : ce que tu notes reste sur ce téléphone') : `${S.lastBackup ? tr('Dernier export il y a {n} jours', { n: backupAge() }) : tr('Aucune copie pour l\'instant')} · ${tr('sans compte, tout est sur ce téléphone')}`}</span></div>
     ${!cloudUser() && cloudOn() ? `<span class="bk-acts"><button class="tinted" data-action="fr-signin">${tr(S.owner ? 'Me reconnecter' : 'Créer mon compte')}</button><button class="plain mini" data-action="export">${tr('ou un fichier')}</button></span>` : `<button class="tinted" data-action="export">${tr('Sauver')}</button>`}</div>`;

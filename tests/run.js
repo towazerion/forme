@@ -8006,7 +8006,7 @@ test('relecture d\'Amis (v0.10.271) : répondre partout, la question reste, vend
   set({ nudges: [{ id: 1, from_user: 'u2', to_user: 'me', kind: 'nudge', data: {}, created_at: iso(2) }] }); const wait = (h) => { T.S.activities = h == null ? {} : { [T.dk(new Date(now - h * 36e5))]: [{ id: 'a', sport: 'swim', min: 45, kcal: 300, at: now - h * 36e5 }] }; return T.waitingFor(T.cloudCache(), 'me').length; }; expect([wait(null), wait(3), wait(0)], [1, 1, 0]);
   // défi du mois : compté comme le défi le compte, et pas « en retard » à peine créé
   T.S.settings.perWeek = 3; T.S.sessions = [{ id: 'a', date: '2026-12-01', results: [] }]; T.S.activities = { '2026-12-02': [{ id: 'x', sport: 'swim', min: 45, kcal: 300 }] }; const M = T.chTemplates('2026-12-18').find((x) => x.data?.t === 's' && !x.data.team), c = { ...M.data, x: '', peers: {}, mine: true, at: '2026-12-18' };
-  expect([M.sub, T.challengeValue({ ...c, e: '2026-12-18' }), T.chPace(c, { v: 2 }, '2026-12-18').k, T.chPace({ ...c, g: 13 }, { v: 2 }, '2026-12-18').k], ['8 séances, 2 déjà faites', 2, 'ok', 'behind']); T.S.settings.perWeek = 4; T.S.sessions = []; T.S.activities = { '2026-12-18': [{ id: 'x', sport: 'swim', min: 45, kcal: 300 }] }; expect(T.chTemplates('2026-12-18').find((x) => x.data?.t === 's' && !x.data.team).data.g, 8, 'le sport d\'aujourd\'hui prend la place du jour'); T.S.activities = {};
+  expect([M.sub, T.challengeValue({ ...c, e: '2026-12-18' }), T.chPace(c, { v: 2 }, '2026-12-18').k, T.chPace({ ...c, g: 13 }, { v: 2 }, '2026-12-18').k], ['5 séances, 2 déjà faites', 2, 'ok', 'behind']); T.S.settings.perWeek = 4; T.S.sessions = []; T.S.activities = { '2026-12-18': [{ id: 'x', sport: 'swim', min: 45, kcal: 300 }] }; expect(T.chTemplates('2026-12-18').find((x) => x.data?.t === 's' && !x.data.team).data.g, 8, 'le sport d\'aujourd\'hui prend la place du jour'); T.S.activities = {};
   // personne à classer : la loupe ne le propose pas
   const find = () => T.findAll('classement').some((g) => g.hits.some((h) => h.a === 'am-board')); set({ friends: [] }); const none = find(); set({}); expect([none, find()], [false, true]);
   set({}, { feedAt: { all: iso(1) } }); T.cloudForget(); expect(T.cloudState().feedAt, undefined);
@@ -8365,6 +8365,125 @@ test('réserves de la relecture santé (v0.10.275) : feu vert attendu dans tous 
   for (const [sa, why] of [[10, null], [17, 'post']]) { femme(); cyc0('preg', { preg: { due: T.addDays(today, 280 - sa * 7), term: 280, since: day(60), ok: true } }); T.ACTIONS['mama-stop-ok'](); T.ACTIONS['mama-ok'](); expect([T.cdPlan(run).why, T.mamaFlag('Squat sauté')?.c || null], [why, why ? 'J' : null], `${sa} SA :`); T.S.cycle.post.birth = day(50); expect(T.cdPlan(run).why, null, 'sept semaines après :'); }
   const per = { periods: [{ s: day(150), e: day(146) }, { s: day(122), e: day(118) }] }; for (const [age, goal, red] of [[46, 'fat', true], [46, 'muscle', false], [52, 'fat', false]]) { femme({ age, goal }); cyc0('natural', per); expect(T.cycleRedFlag(), red, `${age} ans, ${goal} :`); }
   femme({ age: 60 }); cyc0('natural', per); expect(/grossesse/i.test(T.cycleAlerts()[0].text), false);
+});
+// v0.10.276 · envie de revenir
+const semaines = (counts, extra = 0) => { T.S.sessions = []; const w0 = T.weekStart(today); counts.forEach((n, i) => { const ws = T.addDays(w0, -7 * (counts.length - i)); for (let j = 0; j < n; j++) T.S.sessions.push({ id: `w${i}-${j}`, date: T.addDays(ws, n > 3 ? j : j * 2), end: +new Date(`${T.addDays(ws, n > 3 ? j : j * 2)}T18:40:00`), duration: 2400, name: 'Full body A', results: [] }); }); for (let j = 0; j < extra; j++) T.S.sessions.push({ id: `x${j}`, date: today, name: 'Full body A', results: [] }); };
+test('objectif à sa taille (v0.10.276) : proposé après deux semaines tenues à moins, jamais sous 2, une réponse suffit', () => {
+  T.S.care = undefined; T.S.cycle = { on: false }; T.S.settings.perWeek = 3; T.S.settings.perWeekLog = []; delete T.S.settings.goalAsk;
+  const fit = (c, x) => { semaines(c, x); return T.goalFit()?.n || 0; };
+  expect([fit([3, 2, 1]), fit([1, 1, 1]), fit([3, 0, 1]), fit([3, 3, 1]), fit([1, 1]), fit([2, 2, 2])], [2, 2, 0, 0, 2, 2]);
+  semaines([2, 1]); T.S.sessions.shift(); expect(T.goalFit()?.n || 0, 0, 'première semaine commencée en route :');
+  T.S.settings.perWeek = 5; expect(fit([5, 4, 3]), 4); T.S.settings.perWeek = 2; expect(fit([2, 1, 1]), 0); T.S.settings.perWeek = 3;
+  semaines([3, 1, 2]); T.S.settings.rankPauses = [{ s: day(9) }]; expect(T.goalFit(), null, 'en pause :'); T.S.settings.rankPauses = []; T.S.care = { zones: [], sick: { s: today, k: 'light' }, after: 0 }; expect(T.goalFit(), null, 'malade :'); T.S.care = undefined;
+  const past = T.perWeekAt(T.addDays(T.weekStart(today), -7)); T.ACTIONS['goal-fit']({ dataset: { n: '2' } }); expect([T.S.settings.perWeek, T.perWeekAt(T.addDays(T.weekStart(today), -7)), T.goalFit()], [2, past, null], 'le passé n\'est pas rejugé :');
+  T.S.settings.perWeek = 3; T.S.settings.perWeekLog = []; T.S.settings.goalAsk = undefined; expect(!!T.goalFit(), true); T.ACTIONS['goal-keep'](); expect(T.goalFit(), null); T.S.settings.goalAsk = day(60); expect(!!T.goalFit(), true, 'deux mois plus tard :');
+});
+test('progrès en répétitions (v0.10.276) : visibles dans Force et dans le bilan de la semaine', () => {
+  const R = (w, log, o = 'done') => ({ name: 'Presse à cuisses', w, reps: 10, sets: 3, outcome: o, actual: Math.min(...log), log: log.map((reps) => ({ reps, w })) }), ws = T.weekStart(today);
+  T.S.templates = [{ id: 'a', name: 'A', rotation: true, exercises: [{ name: 'Presse à cuisses', w: 60, sets: 3, reps: 12, min: 8, max: 12 }] }];
+  T.S.sessions = [{ id: '1', date: T.addDays(ws, -10), name: 'A', results: [R(60, [10, 10, 10])] }, { id: '2', date: T.addDays(ws, -5), name: 'A', results: [R(60, [12, 11, 11])] }];
+  let p = T.progressList()[0]; expect([p.from, p.to, p.r0, p.r1], [60, 60, 10, 11]); expect(/10 → 11 reps/.test(T.myExCard()), true); expect(T.weekFacts(T.addDays(ws, -7)).gain, { n: 'Presse à cuisses', a: '10', b: '11 reps à 60 kg' });
+  T.S.sessions.push({ id: '3', date: T.addDays(ws, -4), name: 'A', results: [R(65, [8, 8, 8])] }); p = T.progressList()[0]; expect([p.from, p.to, p.r1], [60, 65, undefined]); expect(T.weekFacts(T.addDays(ws, -7)).gain.b, '65 kg');
+  T.S.sessions = [{ id: '1', date: day(9), name: 'A', results: [R(60, [10, 10, 10])] }, { id: '2', date: day(2), name: 'A', results: [R(60, [9, 9, 8], 'fail')] }]; expect(T.progressList()[0].r1, undefined, 'moins bien : rien d\'inventé :');
+});
+test('aujourd\'hui (v0.10.276) : ce qui monte est annoncé, jamais un jour allégé', () => {
+  T.S.care = undefined; T.S.cycle = { on: false }; T.S.active = null; const x = (name, w, reps) => ({ name, w, reps, sets: 3, min: 8, max: 12, inc: 5 }), r = (name, w, reps) => ({ name, w, reps, sets: 3, outcome: 'done' });
+  const t = { id: 'a', name: 'A', rotation: true, exercises: [x('Presse à cuisses', 100, 11), x('Chest press', 55, 8), x('Leg curl assis', 30, 10), x('Tirage vertical', 50, 10)] }; T.S.templates = [t];
+  T.S.sessions = [{ id: '1', date: day(3), tplId: 'a', name: 'A', results: [r('Presse à cuisses', 100, 10), r('Chest press', 50, 12), r('Leg curl assis', 30, 10)] }];
+  expect(/plus lourd sur 1 exercice, plus de reps sur 1/.test(T.todayGain(t)), true); T.S.care = { zones: [{ z: 'knee', s: day(1), e: null }], sick: null, after: 0 }; expect(T.todayGain(t), ''); T.S.care = undefined;
+  T.S.sessions[0].date = day(30); expect(T.todayGain(t), '', 'reprise après un mois :'); T.S.sessions[0].date = day(3); t.exercises[0].reps = 10; t.exercises[1] = x('Chest press', 50, 12); expect(T.todayGain(t), '', 'rien ne monte :');
+  expect(/Ta 2e séance|Repos|Séance/.test(T.planSub(T.dayPlan())), true);
+});
+test('poids (v0.10.276) : une vieille pesée se compare au plan de son jour ; « 1er » en français', () => {
+  T.S.settings.goal = 'muscle'; T.S.settings.plan = [{ date: day(30), kg: 70 }, { date: T.addDays(today, 60), kg: 76 }]; T.S.weights = [{ date: day(30), kg: 70 }, { date: day(10), kg: T.targetAt(day(10)) }];
+  expect([Math.round(T.weightStatus().gap * 100), T.weightTxt(T.weightStatus()).text], [0, 'dans les temps']); T.S.weights.push({ date: today, kg: 70 }); expect(T.weightStatus().gap < -1.5, true, 'pesée du jour : le vrai écart :');
+  expect([T.fmtDate('2026-12-01', { day: 'numeric', month: 'long' }), T.fmtDate('2027-01-01', { weekday: 'long', day: 'numeric', month: 'long' }), T.fmtDate('2026-12-11', { day: 'numeric', month: 'long' }), T.fmtDate('2026-12-01', { day: 'numeric' })].map((x) => x.replace(/ 20\d\d$/, '')), ['1er décembre', 'vendredi 1er janvier', '11 décembre', '1']);
+  T.setLang('en'); try { expect(/1er/.test(T.fmtDate('2026-12-01', { day: 'numeric', month: 'long' })), false); } finally { T.setLang('fr'); }
+});
+test('à deux (v0.10.276) : équipe plutôt que duel quand l\'un des deux décroche ; « à ton rythme » part du mien', () => {
+  T.S.care = undefined; T.S.cycle = { on: false }; T.S.settings.perWeek = 3; T.S.settings.perWeekLog = []; const f = (wk) => ({ id: 'u2', name: 'Léa', sum: { wk, pw: 3, w0: +T.weekStart(today).replace(/-/g, ''), total: 20, last: day(1) } });
+  semaines([3, 3, 3, 3]); expect(T.teamAim(f([1, 3, 3, 3, 3])), null, 'deux réguliers : duel :'); const t = T.teamAim(f([1, 3, 1, 1, 1])); expect([t.g, t.s, t.e], [10, T.addDays(T.weekStart(today), 7), T.addDays(T.weekStart(today), 20)]);
+  semaines([1, 1, 1, 1]); expect(T.teamAim(f([1, 3, 3, 3, 3])).g, 9); const g = +/(\d+) séance/.exec(T.chTemplates().find((x) => /à ton rythme/.test(x.b)).sub)[1]; semaines([3, 3, 3, 3]); const g3 = +/(\d+) séance/.exec(T.chTemplates().find((x) => /à ton rythme/.test(x.b)).sub)[1]; expect(g < g3, true, `${g} < ${g3}`);
+});
+
+// v0.10.276 · relecture avant publication
+const R276 = (name, w, log, x = {}) => ({ name, w, reps: 10, sets: log.length, outcome: 'done', actual: null, log: log.map(([reps, lw]) => ({ reps, w: lw === undefined ? w : lw })), ...x });
+test('reps tenues (relecture v0.10.276) : une série plus lourde ratée n\'invente ni « 6 → 10 reps » ni « 8 → 10 reps à 60 kg »', () => {
+  const P = 'Presse à cuisses', ws = T.weekStart(today); T.S.templates = [{ id: 'a', name: 'A', rotation: true, exercises: [{ name: P, w: 60, sets: 3, reps: 10, min: 8, max: 12 }] }];
+  T.S.sessions = [{ id: '1', date: T.addDays(ws, -12), name: 'A', results: [R276(P, 60, [[10], [10], [6, 65]])] }, { id: '2', date: T.addDays(ws, -5), name: 'A', results: [R276(P, 60, [[10], [10], [10]])] }];
+  expect([T.repsAt(T.S.sessions[0].results[0]), T.progressList()[0].r1, T.weekFacts(T.addDays(ws, -7)).gain], [10, undefined, null]);
+  T.S.sessions[0].results = [R276(P, 60, [[10], [10], [8, 65]], { reps: 8 })]; expect([T.topW(T.S.sessions[0].results[0]), T.weekFacts(T.addDays(ws, -7)).gain], [65, null], 'dernière série montée à 65 et tenue :');
+  expect([T.repsAt({ w: 60, reps: 10, outcome: 'fail', actual: 7 }), T.repsAt({ name: 'x', w: null, reps: 12, outcome: 'done', log: [{ reps: 12, w: null }, { reps: 11, w: null }] })], [7, 11]);
+});
+test('aujourd\'hui (relecture v0.10.276) : ni secondes ni assistance comptées, jamais comparé à une semaine légère, série déjà montée retenue', () => {
+  T.S.care = undefined; T.S.cycle = { on: false }; T.S.active = null; const x = (name, w, reps, o = {}) => ({ name, w, reps, sets: 3, min: 8, max: 12, inc: 2.5, ...o }), G = 'Gainage (secondes)', A = 'Tractions assistées', P = 'Presse à cuisses';
+  const t = { id: 'a', name: 'A', rotation: true, exercises: [x(G, null, 35, { bw: true, max: 60 }), x(A, -15, 8, { bw: true }), x(P, 62.5, 8)] }; T.S.templates = [t];
+  T.S.sessions = [{ id: '1', date: day(3), tplId: 'a', name: 'A', results: [R276(G, null, [[30], [30], [30]], { reps: 30 }), R276(A, -20, [[8], [8], [8]], { reps: 8 }), R276(P, 60, [[10], [10], [10, 65]])] }];
+  expect(T.todayGain(t), '', '30 → 35 s, −20 → −15 kg, 65 déjà fait :');
+  t.exercises = [x(P, 60, 10)]; T.S.sessions = [{ id: '1', date: day(9), tplId: 'a', name: 'A', results: [R276(P, 60, [[10], [10], [10]])] }, { id: '2', date: day(3), tplId: 'a', name: 'A', deload: true, results: [R276(P, 55, [[10], [10]], { next: 'rest' })] }];
+  expect(T.todayGain(t), '', 'après une semaine légère, revenir à 60 kg n\'est pas un gain :'); t.exercises[0].reps = 11; expect(/plus de reps que la dernière fois sur 1 exercice/.test(T.todayGain(t)), true);
+});
+test('aujourd\'hui (relecture v0.10.276) : un exercice remplacé pour la séance n\'est pas annoncé', () => {
+  T.S.care = undefined; T.S.active = null; const J = 'Squat sauté', P = 'Presse à cuisses', x = (name, w, reps) => ({ name, w, reps, sets: 3, min: 8, max: 15, inc: 5, bw: !w }), t = { id: 'a', name: 'A', rotation: true, exercises: [x(J, null, 11), x(P, 60, 11)] };
+  T.S.templates = [t]; T.S.sessions = [{ id: '1', date: day(3), tplId: 'a', name: 'A', results: [R276(J, null, [[10], [10], [10]]), R276(P, 60, [[10], [10], [10]])] }]; T.S.cycle = { on: false }; expect(/sur 2 exercices/.test(T.todayGain(t)), true);
+  T.S.settings.profile = { ...T.defaultProfile(), sex: 'f', age: 31 }; T.S.cycle = { on: true, mode: 'post', post: { birth: day(200), ok: day(150), reset: true }, log: { [day(1)]: { sym: ['leak'] } } }; expect([T.mamaAdjust(t.exercises).changes.length, /sur 1 exercice\./.test(T.todayGain(t))], [1, true]); T.S.cycle = { on: false };
+});
+test('accueil (relecture v0.10.276) : ce qu\'on va gagner ne s\'ajoute pas à un autre conseil', () => {
+  T.S.care = undefined; T.S.cycle = { on: false }; T.S.active = null; T.S.settings.perWeek = 3; T.S.settings.perWeekLog = []; T.S.settings.remind = { picked: true, days: [0, 1, 2, 3, 4, 5, 6], time: '18:00', weigh: '' }; const ws = T.weekStart(today), P = 'Presse à cuisses';
+  T.S.templates = [{ id: 'a', name: 'A', rotation: true, exercises: [{ name: P, w: 60, sets: 3, reps: 11, min: 8, max: 12, inc: 2.5 }] }]; T.S.sessions = [-17, -10, -3].map((n, i) => ({ id: `s${i}`, tplId: 'a', name: 'A', date: T.addDays(ws, n), end: +new Date(`${T.addDays(ws, n)}T18:00:00`), duration: 2400, results: [R276(P, 60, [[10], [10], [10]])] }));
+  const h = T.VIEWS.home(); expect([!!T.todayGain(T.S.templates[0]), h.includes('data-action="goal-fit"'), /autres? conseils?/.test(h)], [true, true, false]);
+  T.S.settings.goalAsk = today; expect(/plus de reps que la dernière fois/.test(T.VIEWS.home()), true);
+});
+test('objectif à sa taille (relecture v0.10.276) : rien pendant un duel, jamais moins que la semaine en cours', () => {
+  T.S.care = undefined; T.S.cycle = { on: false }; T.S.settings.perWeek = 3; T.S.settings.perWeekLog = []; delete T.S.settings.goalAsk; semaines([2, 2, 2]); const ws = T.weekStart(today); expect(T.goalFit()?.n, 2);
+  T.social().challenges = [{ id: 'duel1', t: 'p', g: 100, s: ws, e: T.addDays(ws, 6), n: 'Duel', x: 'u2', mine: true, at: ws, peers: { u2: { n: 'Léa', v: 67 } } }]; expect([T.goalFit(), T.goalFitHTML()], [null, ''], 'le duel serait jugé sur 2 au lieu de 3 :');
+  Object.assign(T.social().challenges[0], { s: T.addDays(ws, 7), e: T.addDays(ws, 13) }); expect(T.goalFit()?.n, 2, 'duel de la semaine prochaine :'); T.social().challenges = [];
+  T.S.settings.perWeek = 5; semaines([1, 1, 1]); for (const j of [0, 1, 2]) T.S.sessions.push({ id: `c${j}`, date: T.addDays(ws, j), name: 'A', results: [] }); expect(T.goalFit(T.addDays(ws, 5))?.n, 3, 'trois séances déjà faites cette semaine :');
+});
+test('à deux (relecture v0.10.276) : jamais plus que les deux programmes, ni que le sien', () => {
+  T.S.care = undefined; T.S.cycle = { on: false }; T.S.settings.perWeek = 3; T.S.settings.perWeekLog = []; const f = (wk, pw = 3) => ({ id: 'u2', name: 'Léa', sum: { wk, pw, w0: +T.weekStart(today).replace(/-/g, ''), total: 20, last: day(1) } });
+  semaines([3, 3, 3, 2]); expect(T.teamAim(f([1, 3, 3, 3, 3])).g, 12); T.S.settings.perWeek = 2; semaines([2, 2, 2, 1]); expect(T.teamAim(f([1, 2, 2, 2, 2], 2)).g, 8);
+  // mercredi 16 décembre 2026, 5 par semaine, une séance manquée la semaine d'avant : il reste 16 jours
+  T.S.settings.perWeek = 5; T.S.sessions = []; [5, 5, 5, 4].forEach((n, i) => { for (let j = 0; j < n; j++) T.S.sessions.push({ id: `z${i}${j}`, date: T.addDays('2026-12-14', -7 * (4 - i) + j), name: 'A', results: [] }); });
+  const c = T.chTemplates('2026-12-16').find((x) => /à ton rythme/.test(x.b)).data, did = T.S.sessions.filter((s) => s.date >= '2026-12-01').length; expect(c.g - did, 11);
+});
+atest('équipe et bravo (relecture v0.10.276) : « à vous deux » seulement à deux ; pas de « Merci » à un inconnu ni pour un vieux bravo', async () => {
+  cloudReset(); cloudConf(); const keep = JSON.stringify(T.S), now = Date.now(), iso = (h) => new Date(now - h * 36e5).toISOString(), ws = T.weekStart(today), F = (id, name) => ({ id, name, status: 'friend', since: iso(9000), sum: { pw: 3, wk: [0, 3, 3, 3, 3, 3, 3, 3, 3, 3], w0: +ws.replace(/-/g, ''), last: today, total: 30 } });
+  try {
+    T.S.settings.perWeek = 3; T.S.settings.perWeekLog = []; semaines([1, 1, 1]); const set = (c) => signedIn({ profile: { name: 'Moi', code: 'ABCD2345' }, seenAt: iso(24 * 30), syncAt: iso(0), cache: { friends: [], names: { u2: 'Léa', u3: 'Karim', u9: 'Zoé' }, feed: [], cheers: [], nudges: [], comments: [], challenges: [], members: [], guilds: [], gmembers: [], sums: {}, at: now, ...c } });
+    const team = () => T.allMoves(undefined, undefined, ws, new Date(`${ws}T09:00:00`)).find((m) => m.k === 'try-team')?.html || '';
+    set({ friends: [F('u2', 'Léa')] }); expect(/à vous deux/.test(team()), true); set({ friends: [F('u2', 'Léa'), F('u3', 'Karim')] }); expect([/à vous deux/.test(team()), /autres amis pourront vous rejoindre/.test(team())], [false, true]);
+    const mine = { id: 5, user_id: 'me', kind: 'session', data: { n: 'Full body A', u: 'm' }, created_at: iso(24 * 12) }, by = (u, h) => { set({ friends: [F('u2', 'Léa')], feed: [mine], cheers: [{ event_id: 5, from_user: u, to_user: 'me', kind: 'bravo', created_at: iso(h) }] }); return T.onlineHomeLine(); };
+    expect([/a dit bravo pour Full body A.*cm-quick/s.test(by('u2', 3)), by('u9', 3).includes('cm-quick'), /Zoé t'encourage/.test(by('u9', 3)), by('u2', 24 * 9).includes('cm-quick')], [true, false, true, false]);
+  } finally { T.setS(JSON.parse(keep)); cloudReset(); }
+});
+test('agenda (relecture v0.10.276) : choisir ses jours n\'impose pas 18 h, une heure réglée reste', () => {
+  T.S.sessions = [3, 6, 9].map((n) => ({ id: `s${n}`, date: day(n), name: 'A', duration: 2700, end: +new Date(`${day(n)}T08:15:00`), results: [] })); T.S.settings.remind = { picked: true, days: [2, 6], time: '18:00', weigh: '' };
+  expect(T.usualMin(), 450, '7 h 30 d\'habitude :'); T.S.settings.remind.sent = true; expect(T.usualMin(), 1080, '18 h confirmé :'); Object.assign(T.S.settings.remind, { sent: false, time: '12:15' }); expect(T.usualMin(), 735);
+  T.S.settings.remind = { picked: true, days: [2, 6], time: '18:00', weigh: '' }; T.ACTIONS['days-ics'](); expect([T.S.settings.remind.time, T.S.settings.remind.sent], ['07:30', true]);
+});
+test('séance courte (relecture v0.10.276) : la durée annoncée est celle du programme', () => {
+  const x = (name, sets, rest) => ({ name, sets, rest, reps: 5, min: 3, max: 6, w: 80 }), L = ['Squat barre', 'Développé couché barre', 'Soulevé de terre', 'Leg curl']; T.S.templates = [{ id: 'f', name: 'Force', rotation: true, exercises: L.map((n) => x(n, 5, 240)) }, { id: 'c', name: 'Courte', rotation: true, exercises: L.map((n) => x(n, 2, 60)) }];
+  const min = (id) => { T.openFeel(id); return +/Environ (\d+) min/.exec(T.feelHTML())[1]; }, vrai = (t) => T.tplDuration({ exercises: t.exercises.slice(0, 3).map((e) => ({ ...e, sets: e.sets - 1 })) }); for (const t of T.S.templates) expect(Math.abs(min(t.id) - vrai(t)) <= 5, true, `${min(t.id)} min annoncées, ${vrai(t)} prévues`); expect(min('f') > 30, true); T.UI.feel = null;
+});
+test('fin de séance (relecture v0.10.276) : « Te revoilà » après une vraie coupure, « Mieux qu\'avant » gardé si « Face au… » n\'en parle pas', () => {
+  const P = 'Presse à cuisses', C = 'Chest press', ui = T.UI.summary, S1 = (id, date, results, x = {}) => ({ id, date, tplId: 'a', name: 'A', duration: 2400, end: +new Date(`${date}T18:00:00`), results, ...x }), sum = (strength = []) => { const s = T.S.sessions.at(-1); T.UI.summary = { id: s.id, name: 'A', date: s.date, changes: [], records: [], strength, badges: [], results: s.results, rests: [], duration: 2400, next: 'A', lvBefore: -1, lvAfter: -1, shown: true }; return T.summaryView(); };
+  T.S.cycle = { on: false }; T.S.care = undefined;
+  T.S.sessions = [S1('1', day(14), [R276(P, 60, [[10], [10], [10]])]), S1('2', today, [R276(P, 60, [[10], [10], [10]])])]; expect(/Te revoilà/.test(sum()), false, 'tous les 14 jours, c\'est son rythme :'); T.S.sessions[1].back = 14; expect(/Te revoilà/.test(sum()), true);
+  T.S.sessions = [S1('1', day(3), [R276(P, 60, [[10], [10], [10]]), { name: C, w: 40, reps: 10, sets: 3, outcome: 'skip' }]), S1('2', today, [R276(P, 60, [[11], [11], [11]]), R276(C, 40, [[12], [12], [12]])])];
+  const up = (name) => ({ name, from: 50, to: 52 }), card = (L) => /Mieux qu'avant/.test(sum(L)); expect([card([up(P)]), card([up(P), up(C)])], [false, true], 'Chest press n\'est pas dans « Face au… » :'); T.UI.summary = ui;
+});
+test('« 1er » (relecture v0.10.276) : aussi dans « du 1er au 14 », le fil et la liste à venir', () => {
+  expect([T.spanTxt('2026-12-01', '2026-12-14'), T.weekSpan('2027-02-01'), T.agoTxt(+new Date('2026-12-01T10:00:00'), +new Date('2026-12-23T10:00:00')), T.dayN('2026-12-01'), T.dayN('2026-12-21')], ['du 1er au 14 déc.', 'du 1er au 7 février', 'le 1er déc.', '1er', '21']);
+  T.setLang('en'); try { expect([T.spanTxt('2026-12-01', '2026-12-14'), T.dayN('2026-12-01'), [1, 2, 3, 4, 11, 12, 13, 21, 22, 101, 111].map((n) => n + T.ordSfx(n)).join()], ['from Dec 1 to 14', '1', '1st,2nd,3rd,4th,11th,12th,13th,21st,22nd,101st,111th']); } finally { T.setLang('fr'); }
+  for (const f of ['render', 'friends', 'settings', 'importcsv']) expect(/toLocaleDateString\([^)]*day: 'numeric', month/.test(fs.readFileSync(path.join(root, `js/${f}.ts`), 'utf8')), false, `${f} : fmtDate, sinon « 1 décembre » :`);
+});
+test('sauvegarde sans compte (relecture v0.10.276) : le jour montré est gardé, même si on ne touche à rien', () => {
+  cloudReset(); T.S.owner = undefined; T.S.lastBackup = null; T.S.sessions = [1, 2, 3, 4, 5, 6].map((i) => ({ id: `s${i}`, date: day(i * 2), name: 'A', results: [] })); T.S.settings.bkTop = undefined; T.save(); T.saveFlush();
+  expect(T.backupUrgent(), true); T.saveFlush(); expect(JSON.parse(store.get(T.KEY)).settings.bkTop, today); expect([T.backupUrgent(T.addDays(today, 1)), T.backupUrgent(T.addDays(today, 7))], [false, true]);
+});
+test('Mes exercices (relecture v0.10.276) : le nom ne passe plus sous les chiffres à 320 px', () => {
+  const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8'); expect([/\.my-ex-v \{[^}]*nowrap/.test(css), /\.my-ex-n \{[^}]*min-width: min-content/.test(css)], [false, true]);
 });
 
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même

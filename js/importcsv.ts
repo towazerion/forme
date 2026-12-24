@@ -5,8 +5,8 @@
    Les noms d'exercices reconnus prennent le nom du catalogue Forme (records et graphiques continus) ; les autres gardent leur nom.
    Échauffements et lignes de cardio (distance ou durée sans répétitions) sont ignorés ; v0.10.133 : planche/gainage en durée gardés (secondes). */
 import { redoRecords } from './histedit.ts';
-import { catalogOf, norm, $, CATALOG, S, U, dk, fold, fromKg, keepBefore, save } from './core.ts';
-import { DICT_EN, LOC, enLoaded, nf, pl, tr } from './i18n.ts';
+import { catalogOf, norm, $, CATALOG, S, U, dk, fmtDate, fold, fromKg, keepBefore, save } from './core.ts';
+import { DICT_EN, enLoaded, nf, pl, tr } from './i18n.ts';
 import { levelKeep } from './level.ts';
 import { render } from './render.ts';
 import { closeSheet, ic, showSheet, toast } from './ui.ts';
@@ -304,7 +304,7 @@ export function addSessions(list) {
 
 /* ---------- Écran ---------- */
 let PENDING: Parsed | null = null, UNIT: 'kg' | 'lb' = 'kg';
-const fmtD = (d) => new Date(`${d}T12:00`).toLocaleDateString(LOC(), { day: 'numeric', month: 'short', year: 'numeric' });
+const fmtD = (d) => fmtDate(d, { day: 'numeric', month: 'short', year: 'numeric' });
 function sheetHTML() {
   const P = PENDING, R = toSessions(P, UNIT), n = R.sessions.length, old = oldNames().size;
   const span = !n ? '' : R.sessions[0].date === R.sessions[n - 1].date ? fmtD(R.sessions[0].date) : `${fmtD(R.sessions[0].date)} → ${fmtD(R.sessions[n - 1].date)}`;

@@ -1,9 +1,10 @@
+import { weekLog } from './rank.ts';
 import { lastWeek, lastWeekTxt } from './after.ts';
 import { pl, tr } from './i18n.ts';
 import { avatar, weeksOf } from './amis.ts';
 import { cloudCache, cloudCheer, cloudPut, cloudState, cloudUser } from './cloud.ts';
 import { clubInvites, clubMembers, strangers } from './clubs.ts';
-import { addDays, daysBetween, dk, esc, weekStart, UI } from './core.ts';
+import { S, addDays, daysBetween, dk, esc, weekStart, UI } from './core.ts';
 import { dayPlan } from './day.ts';
 import { calm, duoAll, fairAsk, lateAfter, nudgeable, tooLate, trainedOn, weekLeft } from './duo.ts';
 import { commentsOf, sayShown, asks, answered } from './feedlife.ts';
@@ -109,7 +110,10 @@ export function allMoves(c = cloudCache(), me = cloudUser()?.id, today = dk(), n
     const live = activeChallenges().length;
     if (live < 3) for (const x of openFriendChallenges(c, me).filter((y) => daysBetween(today, y.e) >= 3)) out.push({ k: `join-${x.id}`, u: x.owner, t: 'start', html: tr('{x} a lancé « {c} »', { x: b(nameOf(x.owner, c)), c: esc(chName(x)) }), btn: tr('Rejoindre'), act: 'fr-join', d: { id: x.id }, soft: true });
     if (early && !duel && !live) { const f = fr.filter((y) => (idleDays(y, c) ?? 99) <= 7 && weeksOf(y.sum, today)).sort((x, y) => (idleDays(x, c) ?? 99) - (idleDays(y, c) ?? 99))[0];
-      if (f) out.push({ k: 'try-duel', u: f.id, t: 'start', html: tr('Un duel avec {x} cette semaine ? Chacun sur son programme.', { x: b(f.name) }), btn: tr('Proposer'), act: 'duel-pick', d: { id: f.id }, soft: true }); }
+      // v0.10.276 : un duel, c'est pour deux personnes qui tiennent leur semaine ; sinon on additionne (sans dire pourquoi à l'autre)
+      const T = f && teamAim(f, today);
+      if (T) out.push({ k: 'try-team', u: f.id, t: 'start', html: tr(fr.length > 1 ? 'En équipe avec {x} : {n} séances en deux semaines ? Tes autres amis pourront vous rejoindre.' : 'Avec {x} : {n} séances à vous deux en deux semaines ?', { x: b(f.name), n: T.g }), btn: tr('Proposer'), act: 'ch-pick', d: { t: 's', g: String(T.g), s: T.s, e: T.e, team: '1' }, soft: true });
+      else if (f) out.push({ k: 'try-duel', u: f.id, t: 'start', html: tr('Un duel avec {x} cette semaine ? Chacun sur son programme.', { x: b(f.name) }), btn: tr('Proposer'), act: 'duel-pick', d: { id: f.id }, soft: true }); }
   }
   // un membre de mon club qui s'entraîne, et que je n'ai pas en ami
   if (!quiet) for (const g of c.guilds || []) { const m = strangers(clubMembers(g, c, me, today), c).filter((x) => x.w && x.w.wk[0] + x.w.wk[1] > 0).sort((x, y) => y.w.wk[0] - x.w.wk[0])[0]; if (m) out.push({ k: `add-${m.id}`, u: m.id, t: 'start', html: tr('{x} est dans {c} avec toi. L\'ajouter à tes amis ?', { x: b(m.name), c: esc(g.name) }), btn: tr('Ajouter'), act: 'fr-add-id', d: { id: m.id }, soft: true }); }
@@ -123,7 +127,15 @@ export function allMoves(c = cloudCache(), me = cloudUser()?.id, today = dk(), n
 export const clubFriends = (c = cloudCache(), today = dk()) => friendsOnly(c).filter((f) => (idleDays(f, c) ?? 99) <= 14 && !!weeksOf(f.sum, today)).sort((x, y) => (idleDays(x, c) ?? 99) - (idleDays(y, c) ?? 99) || x.name.localeCompare(y.name, 'fr'));
 /** Une ligne ignorée deux jours s'efface ; « Un duel ? » ne revient pas avant une semaine. seen : { clé : premier jour montré }. */
 const stale = (m: Move, seen, today) => { const s = seen?.[m.k]; if (!m.soft || !s) return false; const n = daysBetween(s, today); const back = BACK[m.k]; return back ? n >= 2 && n < back : n >= 2; };
-const BACK: Record<string, number> = { 'try-duel': 7, 'try-club': 14, 'try-invite': 14 };
+/** L'un des deux n'a pas bouclé l'une de ses deux dernières semaines : un objectif commun, d'après ce que chacun fait vraiment. null : le duel convient. */
+export function teamAim(f, today = dk()) {
+  const w = weeksOf(f.sum, today), log = weekLog(today).filter((x) => x.we < today).slice(-4), L2 = log.slice(-2); if (!w || !L2.length) return null;
+  if (L2.every((x) => x.n >= x.goal) && [1, 2].every((i) => (w.wk[i] ?? 0) >= w.pw)) return null;
+  const mean = (A) => (A.length ? A.reduce((n, x) => n + x, 0) / A.length : 0), mineN = Math.max(1, mean(log.map((x) => Math.min(x.n, x.goal)))), his = Math.max(1, mean([1, 2, 3, 4].map((i) => w.wk[i]).filter((x) => x != null).map((x) => Math.min(x, w.pw))));
+  // une de plus que d'habitude, jamais plus que les deux programmes réunis (13 séances demandées à deux personnes qui en ont 3 par semaine)
+  const s = addDays(weekStart(today), 7); return { g: Math.max(3, Math.min(2 * ((S.settings.perWeek || 3) + w.pw), Math.round(2 * (mineN + his)) + 1)), s, e: addDays(s, 13) };
+}
+const BACK: Record<string, number> = { 'try-duel': 7, 'try-team': 7, 'try-club': 14, 'try-invite': 14 };
 /** Ce qu'on montre : trois lignes au plus, une par ami, une seule relance, une seule proposition de lancer. */
 export function moves(c = cloudCache(), me = cloudUser()?.id, today = dk(), now = new Date(), all = allMoves(c, me, today, now)): Move[] {
   const seen = cloudState().play?.seen || {}, who = new Set<string>(), one = new Set<string>(), out: Move[] = [];

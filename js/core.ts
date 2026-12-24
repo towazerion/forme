@@ -25,7 +25,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.275';
+export const APP_VERSION = '0.10.276';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -102,10 +102,13 @@ export const fmtDate = (k, opts: Intl.DateTimeFormatOptions = { weekday: 'short'
   const key = LOC() + JSON.stringify(opts);
   let f = DTF.get(key);
   if (!f) { f = new Intl.DateTimeFormat(LOC(), opts); DTF.set(key, f); }
+  const er = (x) => (getLang() !== 'en' && opts.day === 'numeric' && opts.month && +String(k).slice(8) === 1 ? x.replace(/(^|\s)1(?=\s)/, '$11er') : x);   // « 1er décembre »
   // date invalide : même texte qu'avant (« Invalid Date ») au lieu d'une erreur
   const d = fromKey(k);
-  return isNaN(+d) ? d.toLocaleDateString(LOC(), opts) : f.format(d);
+  return isNaN(+d) ? d.toLocaleDateString(LOC(), opts) : er(f.format(d));
 };
+/** Le jour seul, dans une phrase : « du 1er au 14 déc. », « vendredi 1er ». */
+export const dayN = (k) => (getLang() !== 'en' && +String(k).slice(8) === 1 ? '1er' : String(+String(k).slice(8)));
 /** Durée parlante : « 55 min », « 1 h 05 ». */
 export const fmtMin = (sec) => { const m = Math.max(1, Math.round((sec || 0) / 60)); return m >= 60 ? `${Math.floor(m / 60)} h ${z2(m % 60)}` : `${m} min`; };
 export const fmtDur = (sec) => { sec = Math.max(0, Math.round(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60; return h ? `${h}:${z2(m)}:${z2(s)}` : `${m}:${z2(s)}`; };
@@ -1357,7 +1360,8 @@ export function weightStatus() {
   const k3 = addDays(k, -21), old = avg7(k3) ?? S.weights.filter((w) => w.date >= addDays(k, -35) && w.date <= addDays(k, -14)).sort((a, b) => Math.abs(daysBetween(a.date, k3)) - Math.abs(daysBetween(b.date, k3)))[0]?.kg;
   const drift = both && dir === 0 && old != null && Math.abs(A.kg - A.t) > 1.5 && Math.abs(B.kg - B.t) > 1.5 && (A.kg - old) * Math.sign(A.kg - A.t) >= (S.weights.filter((w) => w.date > addDays(k, -7) && w.date <= k).length >= 3 ? 0.4 : 0.8);   // une pesée isolée bouge plus qu'une moyenne
   const onPace = both && (A.kg - B.kg) * (dir || 1) >= (A.t - B.t) * (dir || 1) * 0.8;
-  return { now, onPace, stale: stale > 14 ? stale : 0, target: t, gap: now != null && t != null ? now - t : null, dir, behind, ahead, drift, start: plan[0] || [...S.weights].sort((a, b) => a.date.localeCompare(b.date))[0], final: plan[plan.length - 1], today: S.weights.find((w) => w.date === k) };
+  return { now, onPace, stale: stale > 14 ? stale : 0, target: t, gap: now != null && t != null ? now - (cur == null && lastW ? targetAt(lastW.date) ?? t : t) : null,   // v0.10.276 : sans pesée cette semaine, « 0,3 kg de retard » était fabriqué par le calendrier
+    dir, behind, ahead, drift, start: plan[0] || [...S.weights].sort((a, b) => a.date.localeCompare(b.date))[0], final: plan[plan.length - 1], today: S.weights.find((w) => w.date === k) };
 }
 /** Lecture du poids par rapport au plan : « dans les temps », « 0,8 kg de retard », « stable »… et sa couleur. */
 export function weightTxt(W) {
@@ -1515,10 +1519,12 @@ export function nutritionAdviceBase() {
 /** Évolution de chaque exercice : charge de la 1re séance → charge prescrite aujourd'hui. */
 /** v0.10.266 · charge la plus lourde tenue au nombre de reps prévu, séries montées en route comprises (60, 60 puis 65 : 65). */
 export const topW = (r) => (r?.w > 0 && Array.isArray(r.log) ? Math.max(r.w, ...r.log.filter((l) => l && l.w > 0 && l.reps >= r.reps).map((l) => l.w)) : r?.w);
+/** v0.10.276 · Reps tenues sur toutes les séries d'un exercice (la plus petite, à la charge la plus lourde tenue). */
+export const repsAt = (r) => { const W = topW(r) || 0, L = (Array.isArray(r.log) ? r.log : []).filter((l) => Math.abs((l.w ?? r.w ?? 0) - W) <= 0.01).map((l) => l.reps || 0); return L.length ? Math.min(...L) : (r.outcome === 'fail' || r.outcome === 'easy' ? (r.actual ?? r.reps) : r.reps) || 0; };   // une série plus lourde ratée (60 × 10, 10 puis 65 × 6) ne fait pas « 6 reps à 60 kg »
 export function progressList() {
-  const first = new Map<any, any>();
+  const first = new Map<any, any>(), firstR = new Map<any, any>();
   // v0.10.195 : le point de départ est une charge vraiment soulevée (un exercice passé ne compte pas)
-  for (const s of S.sessions) for (const r of s.results) if (r.w > 0 && r.outcome && r.outcome !== 'skip' && !first.has(norm(r.name))) first.set(norm(r.name), topW(r));   // assistance (charge négative) : hors liste
+  for (const s of S.sessions) for (const r of s.results) if (r.w > 0 && r.outcome && r.outcome !== 'skip' && !first.has(norm(r.name))) { first.set(norm(r.name), topW(r)); firstR.set(norm(r.name), repsAt(r)); }   // assistance (charge négative) : hors liste
   const seen = new Set<any>(), out = [];
   for (const t of S.templates) for (const x of t.exercises) {
     const n = norm(x.name);
@@ -1526,7 +1532,10 @@ export function progressList() {
     seen.add(n);
     // v0.10.246 : l'arrivée aussi est une charge réussie, pas celle prévue la prochaine fois
     const best = Math.max(0, ...S.sessions.flatMap((s) => s.results || []).filter((r) => norm(r.name) === n && r.w > 0 && (r.outcome === 'done' || r.outcome === 'easy')).map((r) => topW(r)));
-    if (best) out.push({ name: x.name, from: first.get(n), to: best });
+    // à charge égale, les reps gagnées (« 60 → 60 kg » sous « Progrès » à quelqu'un qui avait pris deux reps partout)
+    const same = best === first.get(n) ? Math.max(0, ...S.sessions.flatMap((s) => s.results || []).filter((r) => norm(r.name) === n && (r.outcome === 'done' || r.outcome === 'easy') && topW(r) === best).map(repsAt)) : 0, r0 = firstR.get(n) || 0;
+    if (best) out.push({ name: x.name, from: first.get(n), to: best, ...(same > r0 && r0 > 0 ? { r0, r1: same } : {}) });
   }
-  return out.sort((a, b) => (b.to - b.from) / b.from - (a.to - a.from) / a.from);
+  const up = (p) => (p.to - p.from) / p.from + (p.r1 ? (p.r1 - p.r0) / 100 : 0);   // les charges d'abord, puis les reps
+  return out.sort((a, b) => up(b) - up(a));
 }
