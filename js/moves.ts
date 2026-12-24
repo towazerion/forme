@@ -2,7 +2,7 @@ import { pl, tr } from './i18n.ts';
 import { avatar, weeksOf } from './amis.ts';
 import { cloudCache, cloudCheer, cloudPut, cloudState, cloudUser } from './cloud.ts';
 import { clubInvites } from './clubs.ts';
-import { addDays, nextTemplate, daysBetween, dk, esc, fmtDate, weekStart } from './core.ts';
+import { addDays, daysBetween, dk, esc, fmtDate, weekStart } from './core.ts';
 import { dayPlan } from './day.ts';
 import { calm, duoAll, fairAsk, lateAfter, nudgeable, tooLate, trainedOn, weekLeft } from './duo.ts';
 import { commentsOf, sayShown } from './feedlife.ts';
@@ -65,11 +65,11 @@ export function allMoves(c = cloudCache(), me = cloudUser()?.id, today = dk(), n
   const duos = duoAll(c, today);
   // une seule relance : la personne à qui il manque le moins, puis la plus longue série
   if (!late && left <= 3) { const x = duos.filter((y) => !y.d.a && nudgeable(y, today) && !nudged.has(y.f.id)).sort((p, q) => p.d.b - q.d.b || q.d.n - p.d.n)[0], { f, d } = x || ({} as any);
-    if (x) out.push({ k: `keep-${f.id}-${weekStart(today)}`, soft: true, u: f.id, t: 'soon', html: tr(pl(d.b) ? 'Ta semaine est faite. Encore {b} séances de {x} et votre série passe à {n} semaines.' : 'Ta semaine est faite. Encore {b} séance de {x} et votre série passe à {n} semaines.', { b: d.b, x: b(f.name), n: d.n + 1 }), btn: tr('Faire signe'), act: 'fr-nudge', d: { id: f.id } });
+    if (x) out.push({ k: `keep-${f.id}-${weekStart(today)}`, soft: true, u: f.id, t: 'soon', html: tr(pl(d.b) ? 'Ta semaine est faite. Encore {b} séances de {x} et vous passez à {n} semaines à deux.' : 'Ta semaine est faite. Encore {b} séance de {x} et vous passez à {n} semaines à deux.', { b: d.b, x: b(f.name), n: d.n + 1 }), btn: tr('Faire signe'), act: 'fr-nudge', d: { id: f.id } });
   }
   if (!late && !quiet && !trainedOn(today) && ['go', 'late'].includes(dayPlan(today)?.k || '')) {
     const x = duos.find(({ d }) => d.n > 0 && !d.now && d.a > 0 && !d.lost && left <= 4 && fairAsk(d.a, false, d.me[1], today));
-    if (x) out.push({ k: `mine-${x.f.id}`, u: x.f.id, t: 'soon', html: tr('Ta séance du jour compte pour ta série avec {x}.', { x: b(x.f.name) }), btn: tr('Ma séance'), act: 'go-home' });
+    if (x) out.push({ k: `mine-${x.f.id}`, u: x.f.id, t: 'soon', html: tr('Ta séance du jour compte pour vos semaines à deux avec {x}.', { x: b(x.f.name) }), btn: tr('Ma séance'), act: 'go-home' });
   }
   // 8 · un mot sous une de mes séances, resté sans réponse
   const mine = [...(c.feed || []), ...(c.gfeed || [])].filter((e) => e.user_id === me);
@@ -107,6 +107,8 @@ export function allMoves(c = cloudCache(), me = cloudUser()?.id, today = dk(), n
     if (early && !duel && !live) { const f = fr.filter((y) => (idleDays(y) ?? 99) <= 7 && weeksOf(y.sum, today)).sort((x, y) => (idleDays(x) ?? 99) - (idleDays(y) ?? 99))[0];
       if (f) out.push({ k: 'try-duel', u: f.id, t: 'start', html: tr('Un duel avec {x} cette semaine ? Chacun sur son programme.', { x: b(f.name) }), btn: tr('Proposer'), act: 'duel-pick', d: { id: f.id }, soft: true }); }
   }
+  // compte sans ami : inviter, deux jours, puis plus rien pendant deux semaines
+  if (!fr.length && !(c.friends || []).length && cloudState().profile?.code && !(cloudState().inv && daysBetween(cloudState().inv, today) < 14)) out.push({ k: 'try-invite', u: '#', t: 'start', html: tr('Entraîne-toi avec quelqu\'un que tu connais'), btn: tr('Envoyer mon lien'), act: 'fr-send', soft: true });
   // 15 · assez d'amis actifs pour un club
   if (!quiet && !(c.guilds || []).length) { const L = clubFriends(c, today); if (L.length > 1) out.push({ k: 'try-club', u: '#', t: 'start', html: tr('Avec {x}, vous avez de quoi faire un club : un objectif commun chaque semaine.', { x: L.length > 2 ? tr('{a}, {b} et {n} de plus', { a: b(L[0].name), b: b(L[1].name), n: L.length - 2 }) : tr('{a} et {b}', { a: b(L[0].name), b: b(L[1].name) }) }), btn: tr('Voir'), act: 'club-quick', soft: true }); }
   return out;
@@ -115,7 +117,7 @@ export function allMoves(c = cloudCache(), me = cloudUser()?.id, today = dk(), n
 export const clubFriends = (c = cloudCache(), today = dk()) => friendsOnly(c).filter((f) => (idleDays(f) ?? 99) <= 14 && !!weeksOf(f.sum, today)).sort((x, y) => (idleDays(x) ?? 99) - (idleDays(y) ?? 99) || x.name.localeCompare(y.name, 'fr'));
 /** Une ligne ignorée deux jours s'efface ; « Un duel ? » ne revient pas avant une semaine. seen : { clé : premier jour montré }. */
 const stale = (m: Move, seen, today) => { const s = seen?.[m.k]; if (!m.soft || !s) return false; const n = daysBetween(s, today); const back = BACK[m.k]; return back ? n >= 2 && n < back : n >= 2; };
-const BACK: Record<string, number> = { 'try-duel': 7, 'try-club': 30 };
+const BACK: Record<string, number> = { 'try-duel': 7, 'try-club': 30, 'try-invite': 14 };
 /** Ce qu'on montre : trois lignes au plus, une par ami, une seule relance, une seule proposition de lancer. */
 export function moves(c = cloudCache(), me = cloudUser()?.id, today = dk(), now = new Date()): Move[] {
   const seen = cloudState().play?.seen || {}, who = new Set<string>(), one = new Set<string>(), out: Move[] = [];
@@ -136,7 +138,8 @@ const attrs = (d) => Object.entries<any>(d || {}).map(([k, v]) => `data-${k}="${
 const nameList = (L) => (L.length > 2 ? tr('{a}, {b} et {n} de plus', { a: b(L[0]), b: b(L[1]), n: L.length - 2 }) : L.length === 2 ? tr('{a} et {b}', { a: b(L[0]), b: b(L[1]) }) : b(L[0]));
 /** Amis › Fil : la carte. Rien à faire et rien fait aujourd'hui : pas de carte. */
 export function movesCard(c = cloudCache(), me = cloudUser()?.id, top = 0) {   // top : la première séance du fil, juste dessous, porte déjà son Bravo
-  const L = moves(c, me).filter((m) => !top || m.k !== `yay-${top}`), gave = gaveToday(c, me);
+  const all = moves(c, me).filter((m) => m.k !== 'try-invite' && (!top || m.k !== `yay-${top}`)), L = all.slice(0, all.some((m) => m.t === 'reply') ? 3 : 2),   // deux lignes, trois si quelqu'un attend : le fil reste visible
+     gave = gaveToday(c, me);
   if (!L.length) return gave.length ? `<p class="small muted center mv-end">${tr('C\'est tout pour aujourd\'hui.')} ${tr(gave.length > 1 ? '{x} ont eu ton bravo.' : '{x} a eu ton bravo.', { x: nameList(gave.map((id) => nameOf(id, c))) })}</p>` : '';
   markSeen(L);
   return `<div class="card mv-card"><div class="mv-h">${ic('zap')}<b>${tr('À toi de jouer')}</b></div>${L.map((m) => `<div class="gest-row">${m.u === '*' || m.u === '#' ? `<span class="mv-ic">${ic('users')}</span>` : avatar(m.u, nameOf(m.u, c))}
@@ -149,14 +152,18 @@ export const movesWait = () => !!cloudUser() && replies().length > 0;
 export function homeSocial(news: () => string) {
   const c = cloudUser() && cloudCache(); if (!c) return challengeLine() || news();
   const rdv = meetToday(); if (rdv) return rdv;
-  const L = moves(), first = L.find((m) => m.t === 'reply') || L.find((m) => m.t === 'soon');
+  // v0.10.265 : un bravo pas encore vu passe avant une tâche
+  const L = moves(), rep = L.find((m) => m.t === 'reply'), seen = Date.parse(cloudState().seenAt || 0) || 0, me = cloudUser().id;
+  if (!rep && (c.cheers || []).some((x) => x.to_user === me && x.from_user !== me && Date.parse(x.created_at) > seen)) { const n0 = news(); if (n0) return n0; }
+  const first = rep || L.find((m) => m.t === 'soon') || L.find((m) => m.k === 'try-invite');
   if (first) { markSeen([first]); return moveLine(first); }
   if (!calm() && chOvertaken().length) return challengeLine();
   const n = news(); if (n) return n;
   const give = L.find((m) => m.t === 'give'); if (give) { markSeen([give]); return moveLine(give); }
   return challengeLine();
 }
-const moveLine = (m0: Move) => { const nx = m0.act === 'go-home' ? nextTemplate() : null, m = nx ? { ...m0, act: 'start', d: { tpl: nx.id }, btn: tr('Démarrer') } : m0; return `<div class="ch-line soc-line mv-line"><button class="grow mv-go" data-action="friends-open">${m.html}</button><button class="tinted mini" data-action="${m.act}" ${attrs(m.d)}>${m.btn}</button></div>`; };   // sur l'accueil, « Ma séance » ne menait nulle part : elle démarre
+/** « Ta séance du jour compte… » : sans bouton, « Démarrer » est juste au-dessus. */
+const moveLine = (m: Move) => `<div class="ch-line soc-line mv-line"><button class="grow mv-go" data-action="friends-open">${m.html}</button>${m.act === 'go-home' ? '' : `<button class="tinted mini" data-action="${m.act}" ${attrs(m.d)}>${m.btn}</button>`}</div>`;
 
 /** Sous une séance : « Merci Léa ! ». Toujours enregistré en français, comme les autres phrases prêtes. */
 export const thanks = (names: string[]) => (names.some((n) => ['Quelqu\'un', 'Un ami', tr('Quelqu\'un'), tr('Un ami')].includes(n)) ? 'Merci !' : names.length > 2 ? 'Merci à vous !' : `Merci ${names.map((n) => cleanStr(n, 20)).join(' et ')} !`);
@@ -170,11 +177,11 @@ export async function shareText(text: string, url = '') {
 }
 export function firstFriendHTML(c) {
   const sent = (c?.friends || []).filter((f) => f.status === 'sent'), at = cloudState().inv, code = cloudState().profile?.code;
-  if (sent.length) return `<div class="card social-card ff-card"><b>${tr(sent.length > 1 ? '{x} doivent encore accepter' : '{x} doit encore accepter', { x: sent.map((f) => esc(f.name)).join(', ') })}</b><p class="small muted">${tr('Dès que c\'est fait, vous verrez vos semaines, et votre série à deux commence.')}</p>
+  if (sent.length) return `<div class="card social-card ff-card"><b>${tr(sent.length > 1 ? '{x} doivent encore accepter' : '{x} doit encore accepter', { x: sent.map((f) => esc(f.name)).join(', ') })}</b><p class="small muted">${tr('Dès que c\'est fait, vous verrez vos semaines, et votre compte à deux commence.')}</p>
     <button class="primary block with-ic" data-action="fr-ping" data-id="${esc(sent[0].id)}">${ic('share')}${tr('Prévenir {x}', { x: esc(sent[0].name) })}</button>${more()}</div>`;
   const n = at ? daysBetween(at, dk()) : -1;
   return `<div class="card social-card ff-card"><b>${tr(n >= 0 ? 'Ton lien est parti' : 'Entraîne-toi avec quelqu\'un')}</b>
-    <p class="small muted">${n >= 0 ? `${n === 0 ? tr('Envoyé aujourd\'hui.') : n === 1 ? tr('Envoyé hier.') : tr('Envoyé il y a {n} jours.', { n })} ${tr('Quand la personne aura son compte, sa demande arrive ici.')}` : tr('Choisis une personne, pas dix. Vous verrez vos semaines, et votre série à deux commence.')}</p>
+    <p class="small muted">${n >= 0 ? `${n === 0 ? tr('Envoyé aujourd\'hui.') : n === 1 ? tr('Envoyé hier.') : tr('Envoyé il y a {n} jours.', { n })} ${tr('Quand la personne aura son compte, sa demande arrive ici.')}` : tr('Choisis une personne, pas dix. Vous verrez vos semaines, et votre compte à deux commence.')}</p>
     <button class="primary block with-ic" data-action="fr-send" ${code ? '' : 'disabled'}>${ic('share')}${tr(n >= 0 ? 'Le renvoyer' : 'Envoyer mon lien')}</button>${more()}</div>`;
   function more() { return `<div class="ff-more"><button class="plain mini" data-action="fr-add">${tr('J\'ai un code')}</button><button class="plain mini" data-action="fr-mycode">${tr('Mon code')}</button></div>`; }
 }

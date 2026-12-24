@@ -134,10 +134,10 @@ VIEWS.settings = () => {
     <button class="plan-head prog-head" data-action="more" data-k="progOpen" aria-expanded="${!!UI.progOpen}"><span class="prog-ic">${ic('dumbbell')}</span>
       <span class="grow"><b>${tr('Mon programme')}</b><small>${tr(pl(S.templates.length) ? '{n} séances' : '{n} séance', { n: S.templates.length })} · ${esc(S.templates.map((t) => tr(t.name)).join(' · '))}</small>
         ${UI.progOpen ? '' : `<span class="mrow prog-muscles">${[...new Set<any>(S.templates.flatMap((t) => (t.exercises || []).map((x) => groupOf(x.name))).filter(Boolean))].slice(0, 8).map((g) => muscleBadge(g, 22)).join('')}</span>`}</span>${ic('chevR', UI.progOpen ? 'chev open' : 'chev')}</button>
-    ${UI.progOpen ? stageHTML() : ''}
     ${!UI.progOpen ? '' : S.templates.map((t) => `<button class="ex-row" data-action="edit-tpl" data-id="${t.id}"><span class="grow"><b>${t.emergency ? ic('zap', 'zap') : ''}${esc(tr(t.name))}</b><br>
       <span class="small muted">${t.cardio ? `cardio · ${stageLabel(t.cardio)} · ${tplDuration(t)} min` : t.exercises.length ? tr(pl(t.exercises.length) ? '{n} exercices' : '{n} exercice', { n: t.exercises.length }) : tr('à construire')}${t.rotation ? ` · ${tr('rotation')}` : t.emergency ? ` · ${tr('secours')}` : ''}</span>
       ${t.cardio ? `<span class="mrow"><span class="cd-ic sm">${ic(CARDIO[trackOf(t.cardio.track).act].icon)}</span></span>` : `<span class="mrow">${[...new Set<any>(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))].map((g) => muscleBadge(g, 22)).join('')}</span>`}</span>${ic('chevR', 'chev')}</button>`).join('')}
+    ${UI.progOpen ? stageFold() : ''}
     ${UI.progOpen && S.templates.some((t) => t.rotation) ? `<button class="tinted block with-ic" data-action="days-open" style="margin-top:10px">${ic('calendar')}${tr('Mes jours et séances à venir')}</button>` : ''}
     ${UI.progOpen ? `<button class="plain block" data-action="t-add" style="margin-top:8px">+ ${tr('Nouvelle séance')}</button><button class="plain block with-ic" data-action="pl-list">${ic('dumbbell')}${tr('Programmes tout prêts')}</button>${shareableProgram().length >= 2 ? `<button class="plain block with-ic" data-action="prog-share">${ic('share')}${tr('Partager mon programme')}</button>` : ''}<button class="plain block prog-redo" data-action="ob-replay">${tr('Refaire mon programme')}</button>` : ''}
   </div>
@@ -284,6 +284,8 @@ export function editTplView(t) {
 /** v0.9.58 · vers le niveau d'entraînement suivant : les critères, cochés au fur et à mesure. */
 /** « Salle », « Maison · haltères, banc » : le lieu et ce qu'on a, en une ligne. */
 const equipSum = (pf) => { const pl = placeOf(pf), h = haveOf(pf); return [tr(PLACES[pl].name), ...haveChips(pl).filter(([k]) => h[k]).map(([, n]) => tr(n).toLowerCase())].join(' · '); };
+/** Une ligne, dépliée d'un geste : la liste de ce qui n'est pas encore fait n'accueille personne. */
+function stageFold() { const u = levelUpState(); if (!u) return ''; return `<details class="stage-fold"><summary>${ic('up')}<span class="grow">${tr('Vers {x}', { x: esc(tr(LEVELS[u.to].name)) })}</span><small>${tr('{a} sur {b}', { a: u.crit.filter((c) => c.ok).length, b: u.crit.length })}</small>${ic('chevR', 'chev')}</summary>${stageHTML()}</details>`; }
 function stageHTML() {
   const u = levelUpState();
   if (!u) return '';
@@ -307,6 +309,7 @@ export const FAQ: [string, string][] = [
   ['Ma machine n\'a pas la charge proposée', 'Pendant la séance, touche « crans » sous la charge et dis de combien en combien va ta machine. L\'app ne proposera plus que des charges qui existent.'],
   ['Pourquoi l\'accueil dit « repos » ?', 'Tes muscles n\'ont pas fini de récupérer, ou ta semaine est complète. Tu peux t\'entraîner quand même. Pour choisir tes jours : « Mes jours », sous la carte de repos.'],
   ['J\'ai mal pendant un exercice', 'Arrête cet exercice. Touche « Ça fait mal ? », sous les boutons : choisis l\'endroit, et la suite de la séance s\'adapte. Douleur vive ou soudaine, gonflement, perte de force ou fourmillements : consulte un médecin.'],
+  ['La machine est prise', 'Touche « Machine prise ? » sous l\'exercice, avant ta première série : l\'app propose les mêmes muscles avec autre chose. Tu peux aussi faire l\'exercice suivant et revenir.'],
   ['Je n\'ai pas le matériel pour un exercice', 'Pendant la séance, « Remplacer » propose un exercice qui travaille les mêmes muscles. Pour tout le programme, change ton matériel dans Profil › Mon matériel.'],
   ['Où sont mes données ?', 'Sur ton téléphone. Avec un compte, une copie est aussi sauvegardée en ligne. Le cycle n\'y va qu\'avec ton accord ; blessures et maladie restent sur le téléphone. Tes amis ne voient jamais tes charges, ton poids, tes repas ni ton cycle.'],
   ['Mon niveau de force a baissé', 'Il se calcule sur tes 3 derniers mois, il peut donc baisser après une coupure. Blessure, maladie ou vacances : mets ta série en pause depuis « Pas au top aujourd\'hui ? ».'],

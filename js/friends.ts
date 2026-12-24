@@ -121,6 +121,7 @@ export function onlineSumLine() {
   if (!cloudUser() || !s) return '';
   if (s.unposted) return `<p class="small muted center sum-shared">${ic('lock')}${tr('Séance gardée pour toi.')}</p>`;
   if (!s.posted) return '';
+  if (!friendsOnly().length && !(cloudCache()?.guilds || []).length && defaultVis() !== 'p') return `<div class="sum-shared"><p class="small muted">${ic('users')}<span>${tr('Personne ne la voit encore : tu n\'as pas d\'ami dans Forme.')}</span></p><button class="plain mini" data-action="fr-send">${tr('Envoyer mon lien')}</button><button class="plain mini" data-action="fr-unpost" data-id="${esc(s.posted)}">${tr('Ne pas partager')}</button></div>`;
   const first = !cloudState().sharedOnce;
   if (first) { const o = cloudState(); o.sharedOnce = true; cloudPut(o); }
   return `<div class="sum-shared"><p class="small muted">${ic('users')}<span>${first ? tr('Partagée avec tes amis : le nom de la séance, sa durée, tes séries et tes records. Jamais tes charges.') : tr('Partagée avec tes amis.')}</span></p>
@@ -285,7 +286,7 @@ export function gateHTML() {
   const pv = invitePreviewName();
   const title = old ? tr('Content de te revoir') : legacy ? tr('Forme passe aux comptes') : pv != null ? (pv ? tr('Rejoins {x}', { x: pv }) : tr('Crée ton compte')) : tr('Salut, moi c\'est Lumi');
   const text = old ? tr('Entre ton e-mail : un code arrive, et tes données reviennent sur ce téléphone.')
-    : legacy ? tr('Crée ton compte pour continuer : {x}, et tu peux t\'entraîner avec tes amis.', { x: n ? tr(pl(n) ? 'tes {n} séances sont sauvegardées' : 'tes {n} séance est sauvegardée', { n }) : tr('tes données sont sauvegardées') })
+    : legacy ? tr('Crée ton compte pour continuer : {x}, et tu peux t\'entraîner avec tes amis.', { x: n ? tr(pl(n) ? 'tes {n} séances sont sauvegardées' : 'ta séance est sauvegardée', { n }) : tr('tes données sont sauvegardées') })
     : pv != null ? tr('Crée ton compte en 30 secondes, puis je te prépare un programme et une nutrition à ta mesure.')
     : inv ? tr('Un ami t\'invite ! Crée ton compte, puis je te prépare un programme et une nutrition à ta mesure.')
     : tr('Crée ton compte, puis je te prépare un programme et une nutrition à ta mesure.');
@@ -372,7 +373,7 @@ export function invitePreviewHTML() {
   if (!P.done) return `<div class="inv-prev wait"><div class="inv-avs"><span class="am-av"></span></div><small>${tr('Invitation…')}</small></div>`;
   if (k.kind === 'f') {
     if (!P.r?.name) return '';
-    return box(avatar(`f-${k.code}`, P.r.name), tr('{x} t\'invite sur Forme', { x: esc(P.r.name) }), tr('Entraînez-vous ensemble'), tr('Vous verrez vos séances, vous vous encouragerez, et vos séries à deux commenceront.'));
+    return box(avatar(`f-${k.code}`, P.r.name), tr('{x} t\'invite sur Forme', { x: esc(P.r.name) }), tr('Entraînez-vous ensemble'), tr('Vous verrez vos séances, vous vous encouragerez, et vos semaines à deux commenceront.'));
   }
   const g = P.r;
   if (!g?.name) return '';
@@ -594,7 +595,8 @@ export const ACTIONS_FRIENDS = {
     const c = cloudCache(), fr = friendsOnly(c);
     if (activeDuel()) { toast(tr('Un duel est déjà en cours cette semaine')); return; }
     if (!fr.length) { toast(tr('Ajoute d\'abord un ami')); return; }
-    openChoices(tr('Proposer un duel'), fr.map((f) => ({ action: 'duel-pick', data: { id: f.id }, html: `<span class="row nowrap" style="gap:10px;align-items:center">${avatar(f.id, f.name)}<span><b>${esc(f.name)}</b><br><span class="small muted">${tr('chacun en % de son programme, jusqu\'à dimanche')}</span></span></span>` })));
+    const s = duelStart();
+    openChoices(tr('Proposer un duel'), fr.map((f) => ({ action: 'duel-pick', data: { id: f.id }, html: `<span class="row nowrap" style="gap:10px;align-items:center">${avatar(f.id, f.name)}<span><b>${esc(f.name)}</b><br><span class="small muted">${tr('chacun en % de son programme, du {a} au {b}', { a: fmtDate(s, { day: 'numeric', month: 'short' }), b: fmtDate(addDays(s, 6), { day: 'numeric', month: 'short' }) })}</span></span></span>` })));
   },
   'duel-pick': (el) => {
     if (activeDuel()) { toast(tr('Un duel est déjà en cours cette semaine')); return; }

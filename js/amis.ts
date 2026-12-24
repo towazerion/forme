@@ -1,6 +1,6 @@
 import { lastWeekCard } from './after.ts';
 import { firstFriendHTML, movesCard } from './moves.ts';
-import { boardRow, weekLeft, lateAfter, duoAll, duoSay, weekBlock, duoRow } from './duo.ts';
+import { boardRow, weekLeft, lateAfter, duoAll, duoSay, weekBlock, duoRow, duoBlock } from './duo.ts';
 import { pl, tr } from './i18n.ts';
 import { AFTER, VIEWS } from './consts.ts';
 import { drawCard, loadImg, openCard, sessionContent } from './cardsLazy.ts';
@@ -383,7 +383,7 @@ export function feedList(c, me, src) {
   return { list, c: cx, opts };
 }
 VIEWS.friends = () => {
-  if (!cloudOn() || !cloudUser()) return `${onlineCard()}<div class="section-label">${tr('Lancer un défi')}</div>${chTemplatesHTML()}<div class="section-label">${tr('Défis et résumés par lien')}</div>${friendsTab()}`;
+  if (!cloudOn() || !cloudUser()) return `${onlineCard()}<div class="section-label">${tr('Lancer un défi')}</div>${chTemplatesHTML()}<details class="lr-more by-link"${activeChallenges().length || social().friends.length ? ' open' : ''}><summary>${tr('Partager par un lien, sans compte')}${ic('chevR', 'chev')}</summary>${friendsTab()}</details>`;
   const t = ['challenges', 'clubs'].includes(UI.amisTab) ? UI.amisTab : 'feed', c = cloudCache();
   const wait = c ? duelProposals(c, cloudUser().id).length + openFriendChallenges(c, cloudUser().id).length : 0;   // défis qui m'attendent
   const seg = `<div class="am-seg" role="tablist">${[['feed', 'Fil'], ['challenges', 'Défis'], ['clubs', 'Clubs']].map(([k, l]) => `<button role="tab" class="${t === k ? 'on' : ''}" aria-selected="${t === k}" data-action="am-tab" data-k="${k}">${tr(l)}${k === 'challenges' && wait ? `<i class="am-seg-n" aria-label="${tr('{n} à rejoindre', { n: wait })}">${wait}</i>` : ''}</button>`).join('')}</div>`;
@@ -400,10 +400,11 @@ export function defisHTML(c, me) {
   const props = c ? duelProposals(c, me) : [], open = c ? openFriendChallenges(c, me) : [];
   const cur = `${duel ? duelHTML(c, me, false) : ''}${active.length ? `<div class="card social-card am-chs">${active.map(challengeRow).join('')}</div>` : ''}`;
   return `${props.length || open.length ? `<div class="section-label">${tr('À rejoindre')}</div><div class="card social-card">${duelPropsHTML(c, me)}${friendChallengeRows(open, c)}</div>` : ''}
+    ${cur ? `<div class="section-label am-now">${tr('En cours')}</div>${cur}` : ''}
     ${c ? `${lastWeekCard(c, me)}${weekBlock(c, me)}` : ''}
-    ${cur ? `<div class="section-label">${tr('En cours')}</div>${cur}` : ''}
     <div class="section-label am-lbl"><span>${tr('Lancer un défi')}</span><button class="plain mini with-ic" data-action="ch-new">${ic('plus')}${tr('Sur mesure')}</button></div>
     ${chTemplatesHTML()}
+    ${c ? duoBlock(c, me) : ''}
     <button class="card mob-card row nowrap" data-action="sk-list"><span class="cd-ic">${ic('target')}</span><span class="grow"><b>${tr('Défis solo')}</b><small>${tr('Première traction, 30 pompes, planche : l\'app te guide')}</small></span>${ic('chevR', 'chev')}</button>
     ${medalsHTML()}
     ${past.length ? `<button class="plain mini soc-more" data-action="more" data-k="pastCh">${tr(UI.pastCh ? 'Masquer les défis terminés ({n})' : 'Voir les défis terminés ({n})', { n: past.length })}</button>${UI.pastCh ? `<div class="card social-card am-chs">${past.map(challengeRow).join('')}</div>` : ''}` : ''}`;
@@ -415,8 +416,8 @@ export const ACTIONS_AMIS = {
   'am-board': () => { const c = cloudCache(); if (!c) return; $('#sheet-title').textContent = tr('Classement de la semaine'); $('#sheet-body').innerHTML = boardCard(c, false); showSheet(); },
   'am-duos': () => {
     const c = cloudCache(); if (!c) return;
-    $('#sheet-title').textContent = tr('Séries à deux');
-    $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 12px">${tr('Les semaines d\'affilée où vous avez fait tous les deux vos séances prévues. Une semaine manquée par mois ne coupe pas la série. Rien à lancer : ça compte tout seul avec chaque ami.')}</p>
+    $('#sheet-title').textContent = tr('Semaines à deux');
+    $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 12px">${tr('Les semaines d\'affilée où vous avez fait tous les deux vos séances prévues. Une semaine manquée par mois ne remet pas le compte à zéro. Rien à lancer : ça compte tout seul avec chaque ami.')}</p>
       <div class="card duo-card">${duoAll(c).map((x) => duoRow(x, cloudUser()?.id)).join('') || `<p class="empty">${tr('Ajoute d\'abord un ami')}</p>`}</div>`;
     showSheet();
   },

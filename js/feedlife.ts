@@ -261,7 +261,7 @@ export function friendActsHTML(f) {
   const duel = activeDuel();
   return `<div class="fr-acts">
     <button class="tinted with-ic" data-action="fr-duel" data-id="${f.id}" ${duel ? 'disabled' : ''}>${ic('swords')}${tr(duel ? 'Duel en cours' : 'Proposer un duel')}</button>
-    <button class="tinted with-ic" data-action="duo-open" data-id="${f.id}">${ic('users')}${tr('Séance à deux')}</button></div>`;
+    <button class="tinted with-ic" data-action="duo-open" data-id="${f.id}">${ic('users')}${tr('Rendez-vous')}</button></div>`;
 }
 /** Série à deux : les deux dernières lignes de semaines côte à côte (vert bouclée, orange en partie, gris rien). */
 export function duoCardHTML(f) {
@@ -271,7 +271,7 @@ export function duoCardHTML(f) {
   const cells = (w) => [...Array(FRIEND_WEEKS)].map((_, i) => +w.wk[FRIEND_WEEKS - 1 - i] || 0).map((n) => `<i class="${n >= w.pw ? 'y' : n > 0 ? 'p' : ''}"></i>`).join('');   // toujours 10 cases
   const done = theirs.wk.filter((n) => n >= theirs.pw).length;
   return `<div class="card fd${warn ? ' warn' : ''}">
-    <div class="fd-h"><span class="fd-fl">${ic('flame')}</span><span class="grow"><small>${tr('Série à deux')}</small><b>${d.n ? tr(pl(d.n) ? '{n} semaines' : '{n} semaine', { n: d.n }) : tr('à lancer')}</b></span>
+    <div class="fd-h"><span class="fd-fl">${ic('flame')}</span><span class="grow"><small>${tr('Semaines à deux')}</small><b>${d.n ? tr(pl(d.n) ? '{n} semaines' : '{n} semaine', { n: d.n }) : tr('à commencer')}</b></span>
       <span class="fd-now"><small>${tr('Cette semaine')}</small><b>${tr('Toi')} ${d.me[0]}/${d.me[1]} · ${esc(f.name)} ${d.them[0]}/${d.them[1]}</b></span></div>
     <div class="fd-grid" role="img" aria-label="${tr(pl(done) ? '{x} a bouclé {n} semaines sur {t}' : '{x} a bouclé {n} semaine sur {t}', { x: esc(f.name), n: done, t: FRIEND_WEEKS })}"><span>${esc(f.name)}</span>${cells(theirs)}<span>${tr('Toi')}</span>${cells(mine)}</div>
     <p class="fd-l small muted"><span>${tr('il y a {n} sem.', { n: FRIEND_WEEKS })}</span><span>${tr('cette semaine')}</span></p>

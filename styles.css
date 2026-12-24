@@ -4083,6 +4083,16 @@ body.kb .minibar { opacity: 0; pointer-events: none; }
 /* v0.10.262 · accueil : un seul conseil sur la carte de séance, les autres d'un geste */
 .hero button.plain.hero-tips { display: flex; justify-content: center; width: 100%; margin: 4px 0 -4px; min-height: 40px; padding: 0 12px; font-size: 0.8438rem; font-weight: 640; color: var(--muted); }
 /* v0.10.261 · Progrès › Force : une liste d'exercices, deux portes côte à côte */
+/* v0.10.265 */
+.stage-fold { margin-top: 10px; }
+.stage-fold summary { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 14px; border-radius: 16px; background: var(--fill); list-style: none; cursor: pointer; font-weight: 640; }
+.stage-fold summary::-webkit-details-marker { display: none; }
+.stage-fold summary .ic { width: 18px; height: 18px; margin: 0; color: var(--muted); } .stage-fold summary small { color: var(--muted); }
+.stage-fold[open] summary .chev { transform: rotate(90deg); }
+.backup-card.two { flex-wrap: wrap; } .backup-card.two > .grow { flex: 1 1 60%; }
+.bk-acts { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; } .backup-card .bk-acts button { min-height: 44px; padding: 0 14px; font-size: 0.9062rem; }
+.by-link { margin-top: 6px; }
+.fr-row b { white-space: normal; }
 .two-doors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0 0 14px; }
 .two-doors button { min-width: 0; padding: 10px; justify-content: center; gap: 6px; font-size: 0.8438rem; }
 @media (max-width: 22.5em) { .two-doors button { flex-direction: column; gap: 4px; } }

@@ -1,3 +1,4 @@
+import { calm } from './duo.ts';
 import { ACTIONS } from './main.ts';
 import { weekFriendsRow } from './after.ts';
 import { cardioGroups, trackOf } from './cardio.ts';
@@ -171,7 +172,7 @@ export function weekCard(today = dk()) {
     ${F.dW != null && !mamaNoGoal() ? line('scale', `${round1(F.dW) > 0 ? '+' : ''}${bwN(F.dW)} ${BU()}`, tr('poids moyen, par rapport à la semaine d\'avant')) : ''}
     ${weekFriendsRow(today)}
     ${weekTip(F) ? `<p class="wk-tip">${ic('bulb')}<span>${weekTip(F)}</span></p>` : ''}
-    <button class="tinted block" data-action="week-seen" data-ws="${ws}">${tr('Vu')}</button></div>`;
+    <div class="${F.n < F.goal ? 'grid2' : ''}">${F.n < F.goal && !calm(today) ? `<button class="tinted with-ic" data-action="days-open">${ic('calendar')}${tr('Mes jours')}</button>` : ''}<button class="tinted block" data-action="week-seen" data-ws="${ws}">${tr('Vu')}</button></div></div>`;
 }
 /** v0.10.263 · changer le nombre de séances change l'objectif, pas le programme : le dire, et proposer de l'adapter. true : proposé. */
 export function askAdapt() {

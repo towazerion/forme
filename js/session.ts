@@ -24,7 +24,7 @@ import { BADGES, earnedBadges, sessionVolume } from './stats.ts';
 import { checkGoals } from './lifts.ts';
 import { lastNote } from './histedit.ts';
 import { bestHTML, bestNow, canAdj, lastHTML, repAdjHTML, repsNow, restChanges, restsHTML, versusHTML } from './live.ts';
-import { noteRow } from './progress.ts';
+import { noteRow, exHistory } from './progress.ts';
 import { routineFor, routineMin } from './mobility.ts';
 import { bar, beep, buzz, ic, keepAwake, hideToast, setModal, showSheet, stopTimer, toast } from './ui.ts';
 
@@ -105,7 +105,7 @@ export function sessionView() {
       </div>` : ''}
     </div>`;   // toujours là : réglages de machine, remplacer, retouches
     return `<div class="card ex-open ${pop ? 'pop' : ''}">
-      <div class="row between"><span class="sub">${tr('Exercice {i} / {n}', { i: i + 1, n: a.items.length })}${it.outcome ? ` · ${tr('modification')}` : ''}</span><button class="ex-fiche" data-action="ex-sheet" data-name="${esc(it.name)}">${it.outcome || lastResult(it.name) ? `${ic('progress')}${tr('Fiche')}` : `${ic('info')}${tr('Comment faire ?')}`}</button></div>
+      <div class="row between"><span class="sub">${tr('Exercice {i} / {n}', { i: i + 1, n: a.items.length })}${it.outcome ? ` · ${tr('modification')}` : ''}</span><button class="ex-fiche" data-action="ex-sheet" data-name="${esc(it.name)}">${it.outcome || exHistory(it.name).length >= 3 ? `${ic('progress')}${tr('Fiche')}` : `${ic('info')}${tr('Comment faire ?')}`}</button></div>
       <h2 class="ex-name">${esc(tr(it.name))}</h2>
       ${it.orig ? `<div class="sub" style="margin:-10px 0 12px">${tr('remplace {x}', { x: esc(tr(it.orig)) })}</div>` : ''}
       ${memoOf(it.name) ? `<button class="ex-memo" data-action="memo-edit" data-name="${esc(it.name)}">${ic('sliders')}<span class="grow">${esc(memoOf(it.name))}</span></button>` : ''}

@@ -34,7 +34,7 @@ import { ACTIONS_OBPLAN, floorTxt, goalFloor, goalMonths, goalReset, mineConvert
 import { gpsStop } from './gps.ts';
 import { ACTIONS_MT } from './mealtext.ts';
 import { ACTIONS_OUT, showOuting } from './outing.ts';
-import { ACTIONS_NEWS } from './news.ts';
+import { ACTIONS_NEWS, NEWS_N } from './news.ts';
 import { ACTIONS_LIFTS } from './lifts.ts';
 import { ACTIONS_CIRC } from './circuits.ts';
 import { ACTIONS_SKILL } from './skills.ts';
@@ -333,6 +333,7 @@ export function obFinish(apply) {
     }
   }
   const first = !S.onboarded;
+  if (!S.sessions.length) S.settings.news = NEWS_N;   // nouvelle personne : rien n'est « nouveau » pour elle
   S.onboarded = true; UI.ob = 0; UI.obP = null; UI.obOpen = false; keepOldRank();   // v0.10.245 : jamais d'« ancien rang » pour un nouveau
   save(); render(true); renderOnboard();
   if (apply) toast(first ? tr('Programme prêt, {x} !', { x: S.settings.name || tr('bienvenue') }) : tr('Programme et nutrition refaits'));

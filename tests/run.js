@@ -2285,7 +2285,7 @@ test('semaine entre amis (v0.10.263) : ex aequo à 100 %, absence au rythme de c
   const f = { name: 'Léa' }, d = { n: 4, best: 6, now: false, joker: false, a: 1, b: 1, left: 2, lost: false, danger: true, me: [2, 3], them: [2, 3] };
   const said = (x) => T.duoSay({ ...d, ...x }, f, T.dk()).map((y) => String(y).replace(/[\u00a0\u202f]/g, ' '));
   expect(said({ now: true })[1], 'Semaine bouclée à deux.');
-  expect([said({ lost: true, danger: false })[1], said({ lost: true, danger: false, joker: true })[1]], ['Votre série repart lundi. Record : 6 semaines.', 'Semaine incomplète : le joker du mois garde votre série.']);
+  expect([said({ lost: true, danger: false })[1], said({ lost: true, danger: false, joker: true })[1]], ['Votre compte repart lundi. Record : 6 semaines.', 'Semaine incomplète : le joker du mois garde votre compte.']);
   expect(said({ n: 0, danger: false, best: 5 })[1], 'Record : 5 semaines. Une semaine bouclée à deux la relance.');
   expect(T.duoSay({ ...d, danger: false }, { name: '<b>x' }, T.dk())[0].includes('<b>'), false, 'prénom protégé');
 });
@@ -2929,7 +2929,7 @@ atest('onglet Défis (v0.9.48) : en cours, à rejoindre avec pastille, modèles 
   const html = T.VIEWS.friends();
   T.UI.amisTab = 'feed';
   expect([!html.includes('En cours'), !html.includes('Aucun défi en cours'), html.includes('À rejoindre'), html.includes('600 min de cardio'), html.includes('am-seg-n'),
-    html.includes('>Duel à deux<'), html.includes('Sur mesure'), html.indexOf('>Défis') < html.indexOf('>Clubs')], [true, true, true, true, true, true, true, true]);
+    html.includes('>Duel<'), html.includes('Sur mesure'), html.indexOf('>Défis') < html.indexOf('>Clubs')], [true, true, true, true, true, true, true, true]);
   cloudReset();
 });
 test('club : objectif à 8 séances sur 10 de celles prévues, série, danger en fin de semaine', () => {
@@ -7630,7 +7630,7 @@ atest('« À toi de jouer » (v0.10.264) : l\'ordre, trois lignes, une par ami, 
     // une ligne ignorée deux jours s'efface
     set({ friends: [fr('u2', 'Léa')], feed: [ses(1, 'u2', 2)] }); { const x = T.cloudState(); x.play = { seen: { 'yay-1': T.addDays(today, -2) } }; T.cloudPut(x); } expect(keys().includes('yay-1'), false);
     // zéro ami : son lien ; demande en attente : prévenir
-    set({}); expect([keys().length, T.VIEWS.friends().includes('fr-send')], [0, true]);
+    set({}); expect([keys(), T.VIEWS.friends().includes('fr-send'), T.homeSocial(() => '').includes('fr-send')], [['try-invite'], true, true], 'zéro ami : inviter, sur l\'accueil aussi');
     set({ friends: [{ id: 'u2', name: 'Tom', status: 'sent' }] }); { T.UI.amisTab = 'feed'; const v = T.VIEWS.friends(); expect([v.includes('fr-ping'), v.includes('Tom doit encore accepter')], [true, true]); }
   } finally { T.setS(JSON.parse(keep)); cloudReset(); }
 });
@@ -7756,6 +7756,14 @@ test('une classe ne change pas de mise en page selon l\'ordre du fichier (v0.10.
     else { if (top && d === 1) for (const x of sel.split(',').map((y) => y.trim())) if (/^\.[\w-]+$/.test(x)) { const v = /(?:^|;)\s*display:\s*([\w-]+)/.exec(m[1])?.[1]; if (v) { if (seen[x] && seen[x] !== v) bad.push(`${x} : ${seen[x]} puis ${v}`); seen[x] = v; } } d--; }
   }
   expect(bad, []);
+});
+
+test('2e passage de la débutante (v0.10.265) : ce qui est en cours d\'abord, recettes variées, rien de « nouveau » pour une nouvelle personne', () => {
+  const am = fs.readFileSync(path.join(root, 'js/amis.ts'), 'utf8'), d = am.slice(am.indexOf('export function defisHTML')); expect(d.indexOf("tr('En cours')") < d.indexOf('weekBlock(c, me)') && d.indexOf('weekBlock(c, me)') < d.indexOf('chTemplatesHTML()') && d.indexOf('chTemplatesHTML()') < d.indexOf('duoBlock(c, me)'), true);
+  const keep = JSON.stringify(T.S.settings); T.S.settings.diet = 'all'; T.S.settings.avoid = []; T.UI.rcF = '';
+  const h = T.recListHTML(''), first = h.slice(0, h.indexOf('Recettes de Forme')), ids = [...first.matchAll(/data-id="([^"]+)"/g)].map((m) => m[1]); expect([ids.length, new Set(ids).size], [4, 4], 'quatre idées différentes');
+  const L = ids.map((id) => T.RECIPES.find((r) => r.id === id)); expect(L.filter((r) => r.min <= 20).length >= 2, true, 'au moins deux rapides'); T.S.settings = JSON.parse(keep);
+  T.S.sessions = [mkS(T.dk(), [{ name: 'Squat barre', w: 40, reps: 8, sets: 3, outcome: 'done' }])]; expect(T.VIEWS.home().includes('cette semaine'), true);
 });
 
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même

@@ -457,15 +457,15 @@ export function cardioView() {
       ${timelineHTML(a.blocks)}
       ${a.back ? `<div class="rec-note">${ic('history')}<span class="grow">${cdBackTxt({ ...a.back, stage: a.stage })}<button class="linkish cd-full" data-action="cd-full">${tr('Rester au palier {n}', { n: a.back.from + 1 })}</button></span></div>` : a.soft ? `<div class="rec-note">${ic('heart')}<span>${tr('Un palier plus facile, juste aujourd\'hui : ta progression ne bouge pas.')}</span></div>` : ''}
       <div class="cd-rows">${stageRows(a.track, a.stage)}</div>
-      ${effortLegend()}
-      ${hrNote()}
       ${pregInfo() || postEarly() ? `<p class="soft-note mama-sn">${ic('heart')}<span>${a.swap || a.again ? `${mamaCdTxt(a.swap || 'again')} ` : ''}${tr('Tu dois pouvoir parler pendant l\'effort. Arrête-toi au moindre signe inhabituel.')} <button class="linkish" data-action="mama-signs">${tr(pregInfo() ? 'Quand arrêter' : 'Quand consulter')}</button></span></p>` : ''}
-      ${T.cue && !pregInfo() ? `<div class="note ex-note">${esc(tr(T.cue))}</div>` : ''}
       ${warn ? `<div class="note warn">${tr('Sport à impact : démarre tout doucement. Une gêne aux genoux ou aux chevilles ? Passe au vélo ou à l\'elliptique.')}</div>` : ''}
       ${gpsAble(T.act) ? `<label class="switch-row cd-gps-sw"><span><b>${tr('Mesurer la distance')}</b><small>${tr('Avec le GPS, écran allumé. Le trajet n\'est ni gardé ni envoyé.')}</small></span><input type="checkbox" class="switch" data-setting="gps" ${S.settings.gps ? 'checked' : ''}></label>` : ''}
       ${['run', 'rope'].includes(T.act) ? cdRoutine('wrun', 'Avant de courir') : ''}
       <button class="primary block big with-ic" data-action="cd-go">${ic('play')}${tr('Lancer le chrono')}</button>
       <p class="small muted center cd-help">${tr(S.settings.sound && S.settings.voice !== false ? 'Un bip, une vibration et une voix annoncent chaque changement. L\'écran reste allumé.' : 'Un bip et une vibration annoncent chaque changement. L\'écran reste allumé.')}</p>
+      ${T.cue && !pregInfo() ? `<div class="note ex-note">${esc(tr(T.cue))}</div>` : ''}
+      ${effortLegend()}
+      ${hrNote()}
     </div>`;
   }
   if (a.ended) {

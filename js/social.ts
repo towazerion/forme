@@ -415,7 +415,7 @@ export function chTemplates(today = dk()) {
   const on = !!cloudUser(), per = S.settings.perWeek || 3, d0 = fromKey(today), late = d0.getDate() >= 20, tiles: any[] = [];
   const s = dk(new Date(d0.getFullYear(), d0.getMonth() + (late ? 1 : 0), 1, 12)), e = dk(new Date(d0.getFullYear(), d0.getMonth() + (late ? 2 : 1), 0, 12)), g = Math.max(1, Math.round((per * (daysBetween(s, e) + 1)) / 7));
   const month = fromKey(s).toLocaleDateString(LOC(), { month: 'long' }), fr = on ? friendsOnly() : [];
-  if (on) { const ds = duelStart(today); tiles.push({ action: fr.length ? 'duel-new' : 'am-invite', ic: 'swords', b: tr('Duel à deux'), sub: fr.length ? spanTxt(ds, addDays(ds, 6)) : tr('Invite d\'abord quelqu\'un') }); }
+  if (on) { const ds = duelStart(today); tiles.push({ action: fr.length ? 'duel-new' : 'am-invite', ic: 'swords', b: tr('Duel'), sub: fr.length ? spanTxt(ds, addDays(ds, 6)) : tr('Invite d\'abord quelqu\'un') }); }
   tiles.push({ action: 'ch-pick', data: { t: 's', g, s, e }, ic: 'flag', b: tr('{m} à ton rythme', { m: month[0].toUpperCase() + month.slice(1) }), sub: tr('{n} séances', { n: g }) });
   if (on) {
     const L = fr.map((f) => ({ w: weeksOf(f.sum, today), idle: idleDays(f) ?? 99 })).filter((x) => x.w && x.idle <= 21).sort((x, y) => x.idle - y.idle).slice(0, 3), ms = addDays(weekStart(today), 7), me = addDays(ms, 13);
@@ -436,8 +436,8 @@ export function chTemplatesHTML() {
 /** v0.10.262 : les défis vivent dans Amis › Défis (avant, créer un défi menait encore au Profil). */
 const toCh = () => { UI.tab = 'friends'; UI.amisTab = 'challenges'; UI.club = null; UI.editTpl = null; };
 export function pickChallenge(t, g, s, e, x = '', team = false, guild = '') {
-  const cfg = { s: { step: 1, min: 1, max: team || guild ? 2000 : 60, unit: tr('séances'), sub: chPeriodTxt(s, e) }, v: { step: 1, min: 1, max: 500, unit: tr('tonnes'), sub: chPeriodTxt(s, e) }, l: { step: 1, min: 2, max: 50, unit: tr('% de force'), sub: `${tr(x)} · ${chPeriodTxt(s, e)}` }, c: { step: 30, min: 30, max: 6000, unit: tr('min de cardio'), sub: chPeriodTxt(s, e) } }[t];
-  openStepper({ title: guild ? tr('Objectif du club') : tr('Ton objectif'), value: g, ok: guild ? tr('Lancer le défi') : tr('Créer le défi'), ...cfg,
+  const cfg = { s: { step: 1, min: 1, max: team || guild ? 2000 : 60, unit: tr(team || guild ? 'séances à vous tous' : 'séances'), sub: chPeriodTxt(s, e) }, v: { step: 1, min: 1, max: 500, unit: tr('tonnes'), sub: chPeriodTxt(s, e) }, l: { step: 1, min: 2, max: 50, unit: tr('% de force'), sub: `${tr(x)} · ${chPeriodTxt(s, e)}` }, c: { step: 30, min: 30, max: 6000, unit: tr('min de cardio'), sub: chPeriodTxt(s, e) } }[t];
+  openStepper({ title: guild ? tr('Objectif du club') : team ? tr('Objectif de l\'équipe') : tr('Ton objectif'), value: g, ok: guild ? tr('Lancer le défi') : tr('Créer le défi'), ...cfg,
     onOk: (v) => {
       const c = addChallenge(t, v, s, e, x, team, guild);
       if (guild) {   // visible tout de suite sur la page du club, sans attendre la prochaine synchronisation

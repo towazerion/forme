@@ -9,11 +9,11 @@ import { ic, showSheet } from './ui.ts';
 
 /** [action, icône, titre, ce que c'est (lu par le lecteur d'écran)]. v0.10.263 : neuf portes en trois colonnes, les plus simples d'abord ; tout tient sans défiler ou presque. */
 export const OTHERS: [string, string, string, string][] = [
-  ['away-open', 'home', 'La même, ailleurs', 'chez toi, à l\'hôtel : adaptée à ce que tu as sous la main'],
+  ['away-open', 'home', 'Chez moi, en voyage', 'chez toi, à l\'hôtel : adaptée à ce que tu as sous la main'],
   ['out-open', 'steps', 'Marche, course, vélo', 'dehors, avec ou sans GPS'],
-  ['mob-list', 'waves', 'Mobilité', 'routines de 4 à 9 min'],
+  ['mob-list', 'waves', 'Étirements, mobilité', 'routines de 4 à 9 min'],
   ['ci-list', 'zap', 'Circuits guidés', '8 à 20 min, chez toi'],
-  ['sk-list', 'target', 'Défis solo', 'traction, pompes, planche'],
+  ['sk-list', 'target', 'Pompes, traction', 'défis solo : un test, puis l\'app te guide'],
   ['free-start', 'plus', 'Séance libre', 'tu choisis au fil de la séance'],
   ['act-other', 'activity', 'Noter un sport', 'natation, foot, tennis…'],
   ['he-past', 'history', 'Séance oubliée', 'l\'ajouter à un jour passé'],

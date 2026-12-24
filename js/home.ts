@@ -7,7 +7,7 @@ import { VIEWS } from './consts.ts';
 import { CARDIO, cardioGroups, stageLabel, stageRows, stageTxt, timelineHTML, tplDuration, trackBlocks, trackOf, cdBackTxt, cdPlan, mamaCdTxt } from './cardio.ts';
 import { careHeroNote, sickOn, recovLeft } from './care.ts';
 import { LOC, getLang, pl, tr, nf } from './i18n.ts';
-import { cloudState, cloudUser } from './cloud.ts';
+import { cloudState, cloudUser, cloudOn } from './cloud.ts';
 import { $, BU, S, U, UI, addDays, bwN, daysBetween, dk, esc, fday, fmtDate, fold, foodStatus, fromKey, groupOf, kcalGoalOf, kcalToday, kg, mealsOf, muscleBadge, nextTemplate, norm, nutritionAdvice, round1, weekStart, weightStatus, weightTxt } from './core.ts';
 import { cycleCard, cycleLead, cycleOn, cycleRough, cycleStrip } from './cycle.ts';
 import { BASE, EN_FOOD_WORDS } from './foods.ts';
@@ -84,7 +84,7 @@ VIEWS.home = () => {
     </div>
     <div class="streak-hero ${st.n || st.todayOn ? 'on' : ''}">
       <span class="flame-b">${ic('flame')}</span>
-      <span class="grow"><span class="streak-n">${st.n || !nWeek ? `${st.n}<small> ${tr(pl(st.n) ? 'semaines d\'affilée' : 'semaine d\'affilée')}</small>` : `${nWeek}/${goalW}<small> ${tr('cette semaine')}</small>`}</span>
+      <span class="grow"><span class="streak-n">${st.n ? `${st.n}<small> ${tr(pl(st.n) ? 'semaines d\'affilée' : 'semaine d\'affilée')}</small>` : `${nWeek}/${goalW}<small> ${tr('cette semaine')}</small>`}</span>
         <span class="streak-sub">${st.todayOn ? tr('Semaine complète') : pauseOn() ? tr('Série en pause') : mamaOn() ? tr('À ton rythme') : weekLeftTxt(today)}</span></span>
       ${levelChip()}
     </div>
@@ -161,9 +161,9 @@ export const backupAge = () => (S.lastBackup ? daysBetween(S.lastBackup, dk()) :
 export const onlineSaved = () => !!(cloudUser() && cloudState().backupAt && Date.now() - Date.parse(cloudState().backupAt) < 7 * 864e5);
 export const backupDue = () => S.sessions.length >= 2 && backupAge() >= 7 && !onlineSaved();
 export const backupUrgent = () => backupDue() && (S.lastBackup ? backupAge() >= 14 : S.sessions.length >= 6);   // v0.10.245 : jamais sauvegardé : en haut à partir de 6 séances (dès la 2e avant)
-export const backupCard = () => `<div class="card soft backup-card ${backupUrgent() ? 'urgent' : ''} row nowrap">${ic('shield', 'big-ic')}<div class="grow"><b>${tr('Sauvegarde tes données')}</b><br>
+export const backupCard = () => `<div class="card soft backup-card ${backupUrgent() ? 'urgent' : ''} row ${!cloudUser() && cloudOn() ? 'two' : 'nowrap'}">${ic('shield', 'big-ic')}<div class="grow"><b>${tr('Sauvegarde tes données')}</b><br>
     <span class="small muted">${cloudUser() ? tr('La synchronisation avec ton compte ne passe plus depuis une semaine : garde une copie en fichier') : `${S.lastBackup ? tr('Dernier export il y a {n} jours', { n: backupAge() }) : tr('Aucune copie pour l\'instant')} · ${tr('sans compte, tout est sur ce téléphone')}`}</span></div>
-    <button class="tinted" data-action="export">${tr('Sauver')}</button></div>`;
+    ${!cloudUser() && cloudOn() ? `<span class="bk-acts"><button class="tinted" data-action="fr-signin">${tr('Créer mon compte')}</button><button class="plain mini" data-action="export">${tr('ou un fichier')}</button></span>` : `<button class="tinted" data-action="export">${tr('Sauver')}</button>`}</div>`;
 
 /* Collations faciles et caloriques (valeurs approximatives). */
 export const SNACKS = [

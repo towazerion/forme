@@ -92,7 +92,7 @@ export function duoSay(d, f, today = dk()): [string, string, boolean] {
   const x = esc(f.name), title = d.n ? tr(pl(d.n) ? '{n} semaines avec {x}' : '{n} semaine avec {x}', { n: d.n, x }) : tr('Avec {x}', { x });
   const week = tr('Cette semaine : toi {a}/{b}, {x} {c}/{d}', { a: d.me[0], b: d.me[1], x, c: d.them[0], d: d.them[1] });
   if (d.now) return [title, tr('Semaine bouclée à deux.'), false];
-  if (d.n && d.lost) return [title, d.joker ? tr('Semaine incomplète : le joker du mois garde votre série.') : tr(pl(d.best) ? 'Votre série repart lundi. Record : {n} semaines.' : 'Votre série repart lundi. Record : {n} semaine.', { n: d.best }), false];
+  if (d.n && d.lost) return [title, d.joker ? tr('Semaine incomplète : le joker du mois garde votre compte.') : tr(pl(d.best) ? 'Votre compte repart lundi. Record : {n} semaines.' : 'Votre compte repart lundi. Record : {n} semaine.', { n: d.best }), false];
   if (d.danger && !tooLate(today) && fairAsk(d.a, trainedOn(today), d.me[1], today) && fairAsk(d.b, f.sum?.last === today, d.them[1], today)) {
     const j = tr(d.left === 1 ? 'aujourd\'hui' : 'd\'ici dimanche'), mine = d.a && !calm(today) && ['go', 'late'].includes(dayPlan(today)?.k || 'go');
     if (mine && d.b) return [title, tr('À garder {j} : encore {a} pour toi, {b} pour {x}.', { j, a: d.a, b: d.b, x }), true];
@@ -102,7 +102,7 @@ export function duoSay(d, f, today = dk()): [string, string, boolean] {
   if (d.n) return [title, week, false];
   if (calm(today)) return [title, week, false];
   if (d.best > 1) return [title, tr('Record : {n} semaines. Une semaine bouclée à deux la relance.', { n: d.best }), false];
-  return [title, d.lost ? tr('Bouclez la même semaine et la série commence.') : week, false];
+  return [title, d.lost ? tr('Bouclez tous les deux la même semaine, et ça commence.') : week, false];
 }
 export function duoRow({ f, d }, me, today = dk()) {
   const [t, s, warn] = duoSay(d, f, today);
@@ -111,18 +111,22 @@ export function duoRow({ f, d }, me, today = dk()) {
 }
 /** Amis › Défis, « Cette semaine » : chacun sur son programme, puis les séries à deux. */
 export function weekBlock(c, me, today = dk()) {
-  const rows = weekBoard(c, today), duos = duoAll(c, today), left = weekLeft(today);
-  if (rows.length < 2 && !duos.length) return '';
-  const i = rows.findIndex((r) => r.me), shown = rows.length <= 5 ? rows : i < 5 ? rows.slice(0, 5) : [...rows.slice(0, 4), rows[i]];
+  const rows = weekBoard(c, today), left = weekLeft(today);
+  if (rows.length < 2) return '';
+  const i = rows.findIndex((r) => r.me), shown = rows.length <= 4 ? rows : i < 3 ? rows.slice(0, 3) : [...rows.slice(0, 2), rows[i]];   // trois lignes et « Voir tout » : lancer un défi reste visible sans défiler
   const mine = rows[i], need = mine ? Math.max(0, mine.goal - mine.done) : 0;
   const say = !mine ? '' : rows.every((r) => !r.done) && left > 5 ? tr('Nouvelle semaine : tout le monde repart ensemble.') : calm(today) ? '' : !need ? tr('Ta semaine est faite, bien joué.')
     : ['go', 'late'].includes(dayPlan(today)?.k || 'go') && fairAsk(need, trainedOn(today), mine.goal, today) && !tooLate(today) ? tr(pl(need) ? 'Encore {n} séances pour boucler ta semaine.' : 'Encore {n} séance pour boucler ta semaine.', { n: need }) : '';
   const idle = left >= 6 && rows.every((r) => !r.done) && !!lastWeekTxt(lastWeek(c, me, today));   // lundi matin : la semaine finie suffit, pas un classement de zéros
   return `<div class="section-label am-lbl"><span>${tr('Cette semaine')}</span><small class="muted">${left > 1 ? tr('{n} jours restants', { n: left }) : tr('dernier jour')}</small></div>
     ${rows.length > 1 && idle ? `<p class="small muted wk-say wk-new">${say}</p>` : rows.length > 1 ? `<div class="card am-lb wk-lb">${shown.map((r) => boardRow(r, rows.length)).join('')}
-      ${say ? `<p class="small muted wk-say">${say}</p>` : ''}${rows.length > 5 ? `<button class="plain block mini" data-action="am-board">${tr('Voir tout ({n})', { n: rows.length })}</button>` : ''}</div>` : ''}
-    ${duos.length ? `<div class="card duo-card"><div class="duo-h">${ic('flame')}<b>${tr('Séries à deux')}</b></div>${duos.slice(0, 3).map((x) => duoRow(x, me, today)).join('')}
-      ${duos.length > 3 ? `<button class="plain block mini" data-action="am-duos">${tr('Voir tout ({n})', { n: duos.length })}</button>` : ''}</div>` : ''}`;
+      ${say ? `<p class="small muted wk-say">${say}</p>` : ''}${rows.length > 4 ? `<button class="plain block mini" data-action="am-board">${tr('Voir tout ({n})', { n: rows.length })}</button>` : ''}</div>` : ''}`;
+}
+/** Amis › Défis, « Semaines à deux » (v0.10.265 : « série » voulait déjà dire autre chose à la salle). */
+export function duoBlock(c, me, today = dk()) {
+  const duos = duoAll(c, today); if (!duos.length) return '';
+  return `<div class="card duo-card"><div class="duo-h">${ic('flame')}<b>${tr('Semaines à deux')}</b></div>${duos.slice(0, 3).map((x) => duoRow(x, me, today)).join('')}
+      ${duos.length > 3 ? `<button class="plain block mini" data-action="am-duos">${tr('Voir tout ({n})', { n: duos.length })}</button>` : ''}</div>`;
 }
 /** Une ligne du classement. La place n'est écrite qu'à partir de trois personnes, jamais à zéro ; semaine bouclée : une coche. */
 export function boardRow(r, n) {
