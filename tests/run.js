@@ -2789,7 +2789,7 @@ atest('accueil : une seule ligne, la demande d\'ami d\'abord, puis la relance, l
   const cache = { friends: [{ id: 'u2', name: 'Léa', status: 'friend' }], names: { u2: 'Léa', u3: 'Tom' }, feed: [{ id: 1, user_id: 'u2', kind: 'session', data: {}, created_at: now }],
     cheers: [{ event_id: 5, from_user: 'u2', to_user: 'me', kind: 'feu', created_at: now }], nudges: [{ from_user: 'u3', to_user: 'me', created_at: now }], challenges: [], members: [] };
   signedIn({ cache, seenAt: '2000-01-01T00:00:00Z' });
-  expect(T.onlineHomeLine().includes('Tom t\'attend'), true);
+  expect([/Tom<\/b> t'attend à la salle/.test(T.onlineHomeLine()), T.onlineHomeLine().includes('data-action="duo-open"')], [true, true], 'un bouton pour lui répondre');
   signedIn({ cache: { ...cache, friends: [...cache.friends, { id: 'u4', name: 'Max', status: 'received' }] } });
   expect(/Max<\/b> veut t'ajouter/.test(T.homeSocial(() => '')), true);
   signedIn({ cache, seenAt: new Date(Date.now() + 1000).toISOString() });
@@ -2828,7 +2828,7 @@ atest('onglet Amis : classement, séries, fil enrichi ; rien de privé', async (
   T.UI.amisTab = 'challenges'; const defis = T.VIEWS.friends(); T.UI.amisTab = 'feed';
   expect([defis.includes('Ta semaine'), defis.includes('Grâce à toi'), defis.includes('Ma carte'), html.includes('data-k="challenges"'), defis.includes('wk-lb'), defis.includes('Tom')], [false, false, false, true, true, true]);
   // v0.9.83 : un seul Bravo ; une ancienne réaction « Costaud » compte comme un bravo, et le bouton sert à la retirer
-  expect(['Presse à cuisses', 'data-ph="u2/s9.jpg"', 'data-k="force" aria-pressed="true"', '>Toi<', 'Avec toi', 'am-invite', 'Inviter'].map((x) => html.includes(x)), Array(7).fill(true));
+  expect(['Presse à cuisses', 'data-ph="u2/s9.jpg"', 'data-k="force" aria-pressed="true"', '>Toi<', 'am-invite', 'Inviter'].map((x) => html.includes(x)), Array(6).fill(true)); expect(/Avec toi|En même temps/.test(html), false, 'finies à une heure d\'écart : rien ne dit qu\'ils se sont croisés');
   // v0.9.48 : « Ta semaine » (2e sur 2), amis en ronds (Tom aujourd'hui avant Max), chiffres sur une ligne, réactions en icônes
   expect([!defis.includes('Ta semaine'), true, html.indexOf('data-id="u2"') < html.indexOf('data-id="u3"'), html.includes('am-fr today'),
     html.includes('<small>Séries</small><b>12</b>'), html.includes('Cette semaine'), html.includes('am-stats'), html.includes('Costaud')],
@@ -3225,7 +3225,7 @@ test('fil : silhouettes, « Faire cette séance » chez un ami, moments, visibil
 test('Social (v0.9.83) : un seul Bravo, qui l\'a dit, et ses textes', () => {
   const c = lifeCache(), me = 'u1';
   const mineCard = T.postCard(c.feed[0], c, me), his = T.postCard(c.feed[1], c, me);
-  expect([mineCard.includes('am-bravo'), mineCard.includes('Tom t\'a dit bravo'), his.includes('data-k="bravo" aria-pressed="false"'), his.includes('Félicite Tom en premier')], [true, true, true, true]);
+  expect([mineCard.includes('am-bravo'), mineCard.includes('Tom t\'a dit bravo'), his.includes('data-k="bravo" aria-pressed="false"'), his.includes('Félicite Tom en premier'), T.postCard({ ...c.feed[1], created_at: new Date().toISOString() }, c, me).includes('Félicite Tom en premier')], [true, true, true, false, true], '« Félicite » : le jour même seulement');
   const ch = (from) => ({ event_id: 8, from_user: from, to_user: 'u2', kind: 'feu', created_at: rel('2026-12-13T10:30:00Z') });
   expect(T.bravoTxt([ch('u1'), ch('u3'), ch('u4')], { ...c, names: { ...c.names, u3: 'Sam', u4: 'Ana' } }, me, 'u2'), 'Toi, Sam et Ana');
   expect(T.bravoTxt([ch('u3'), ch('u4'), ch('u5'), ch('u6')], { ...c, names: { u3: 'Sam', u4: 'Ana', u5: 'Zoé', u6: 'Max' } }, me, 'u2'), 'Sam, Ana et 2 autres');
@@ -7953,6 +7953,27 @@ test('social, relecture (v0.10.266) : duel du mercredi, rendez-vous du soir, mer
   // semaines à deux
   const say = (o) => T.duoSay({ n: 1, a: 0, b: 1, me: [3, 3], them: [2, 3], left: 3, best: 1, danger: true, ...o }, { id: 'u2', name: 'Karim', sum: {} }, '2027-01-08')[1]; expect([/1 semaines/.test(say({})), /garder vos 3 semaines/.test(say({ n: 3 }))], [false, true]);
   [T.S.sessions, T.S.social, T.S.settings.perWeek, T.S.care] = keep; cloudReset();
+});
+
+test('Amis, l\'avis de l\'habitué (v0.10.269) : répondre, rendez-vous à venir, déjà vu, ensemble pour de vrai, classement en un geste, mois entamé', () => {
+  cloudReset(); cloudConf(); const keep = JSON.stringify(T.S), today = T.dk(), now = Date.now(), iso = (h) => new Date(now - h * 36e5).toISOString(), wk = (...a) => [...a, ...Array(10 - a.length).fill(0)], w0 = +T.weekStart(today).replace(/-/g, '');
+  const F = (id, name) => ({ id, name, status: 'friend', since: iso(2000), sum: { pw: 3, wk: wk(1, 1), w0, last: today, total: 30 } }), set = (c, more = {}) => signedIn({ profile: { name: 'Moi', code: 'ABCD2345' }, seenAt: iso(0), syncAt: iso(0), cache: { friends: [F('u2', 'Léa'), F('u3', 'Tom')], names: { u2: 'Léa', u3: 'Tom' }, feed: [], cheers: [], nudges: [], comments: [], challenges: [], members: [], guilds: [], gmembers: [], sums: {}, at: now, ...c }, ...more });
+  T.S.sessions = []; T.S.social = { pid: 'p', challenges: [], friends: [] }; const ses = (id, u, h, min = 60) => ({ id, user_id: u, kind: 'session', data: { n: 'Push', min, sets: 12, rec: 0 }, created_at: iso(h) });
+  // une question : répondre ; un compliment : merci
+  const btn = (body) => { set({ feed: [ses(5, 'me', 3)], comments: [{ id: 1, event_id: 5, user_id: 'u2', to_user: 'me', body, created_at: iso(1) }] }); return [T.moves().find((m) => m.k === 'say-1')?.btn, T.notifs().find((x) => x.ic === 'chat')?.btn]; };
+  expect([btn('Tu montes à combien ?'), btn('Solide !')], [['Répondre', 'Répondre'], ['Merci', 'Merci']]);
+  // rendez-vous accepté, encore à venir : visible sous les ronds ; jour même des deux côtés : « Avec »
+  const at = T.addDays(today, 2), n = T.meetName('Jambes', at, 600), N = [{ id: 7, from_user: 'u3', to_user: 'me', kind: 'duo', data: { n, ex: [] }, created_at: iso(5) }, { id: 8, from_user: 'me', to_user: 'u3', kind: 'duo', data: { n, ex: [] }, created_at: iso(4) }];
+  set({ nudges: N }); expect([T.meetLines().includes('meet-ics'), /Jambes avec Tom/.test(T.meetLines()), T.meetOn(at)], [true, true, '10 h avec Tom'.replace(' h', '\u00a0h')]); set({ nudges: N.slice(1) }); expect(/Pas encore de réponse/.test(T.meetLines()), true);
+  const c = { feed: [ses(1, 'u2', 1, 60), ses(2, 'u3', 1.2, 60), ses(3, 'me', 2.9, 40)], friends: [], names: { u2: 'Léa', u3: 'Tom' }, nudges: [] }; set(c);
+  expect([T.togetherWith(c.feed[0], c), T.togetherWith({ ...c.feed[0], created_at: iso(30) }, c), T.togetherWith(ses(9, 'u2', 2, 45), { ...c, feed: [ses(9, 'u2', 2, 45), ses(4, 'u3', 0.5, 45)] })], ['En même temps que Tom', '', ''], 'deux fins à moins de deux heures ne suffisent pas');
+  const nm = T.meetName('Push', T.dk(new Date(now - 36e5)), 600), sent = new Date(now - 30 * 36e5).toISOString(); expect(T.togetherWith(ses(1, 'u2', 1), { ...c, feed: [ses(1, 'u2', 1), ses(3, 'me', 1.5)], nudges: [{ id: 1, from_user: 'me', to_user: 'u2', kind: 'duo', data: { n: nm }, created_at: sent }, { id: 2, from_user: 'u2', to_user: 'me', kind: 'duo', data: { n: nm }, created_at: sent }] }), T.dk(new Date(now - 36e5)) === T.dk(new Date(now - 1.5 * 36e5)) ? 'Avec toi' : 'En même temps que toi');
+  // le fil : ce qui est déjà vu est marqué, trois cartes au moins ; « Records 0 » a disparu
+  set({ feed: [ses(1, 'u2', 1), ses(2, 'u3', 40), ...[70, 90, 110, 130].map((h, i) => ses(10 + i, 'u2', h))] }, { seenAt: iso(20) }); T.UI.feedMark = undefined; T.UI.feedAll = false; T.UI.amisTab = 'feed'; const h = T.VIEWS.friends();
+  expect([(h.match(/class="card am-post"/g) || []).length, h.indexOf('am-seen') > h.indexOf('post-1"') && h.indexOf('am-seen') < h.indexOf('post-2"'), h.includes('<small>Records</small>'), h.includes('data-action="am-board"')], [3, true, false, true]); T.UI.feedMark = undefined;
+  // mois entamé : ce qui est fait, plus ce qui tient
+  T.S.settings.perWeek = 4; T.S.sessions = [{ id: 'a', date: '2026-12-17', results: [] }]; const M = T.chTemplates('2026-12-18').find((x) => x.data?.t === 's' && !x.data.team); expect([M.data.g, M.sub], [9, '9 séances, 1 déjà faite']); T.S.sessions = [];
+  T.setS(T.hydrate(JSON.parse(keep))); cloudReset();
 });
 
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même

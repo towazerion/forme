@@ -3042,7 +3042,7 @@ span.am-rb.zero { opacity: .45; }
 .card.ff-card { padding: 18px 16px 10px; }
 .ff-card > b { display: block; font-size: 1.0625rem; letter-spacing: -.01em; }
 .ff-card p { margin: 6px 0 14px; }
-.ff-more { display: flex; justify-content: center; gap: 10px; margin-top: 6px; }
+.ff-more { display: flex; justify-content: center; gap: 20px; margin-top: 6px; }
 .ff-more button { min-height: 40px; font-size: 0.9062rem; }
 .cm-say { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 0 4px; }
 .cm-say small { width: 100%; color: var(--muted); font-size: 0.7812rem; font-weight: 600; }
@@ -4053,6 +4053,18 @@ body.kb .minibar { opacity: 0; pointer-events: none; }
 /* v0.10.262 · accueil : un seul conseil sur la carte de séance, les autres d'un geste */
 .hero button.plain.hero-tips { display: flex; justify-content: center; width: 100%; margin: 4px 0 -4px; min-height: 40px; padding: 0 12px; font-size: 0.8438rem; font-weight: 640; color: var(--muted); }
 /* v0.10.261 · Progrès › Force : une liste d'exercices, deux portes côte à côte */
+/* v0.10.269 */
+.meet-line { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--hair); }
+.meet-line > .ic { width: 18px; height: 18px; margin: 0; flex: none; color: var(--muted); }
+.meet-line > .grow { min-height: 0; padding: 0; background: none; border: 0; box-shadow: none; text-align: left; font-size: 0.8438rem; line-height: 1.35; font-weight: 520; color: var(--text); }
+.meet-line .mini { flex: none; }
+.am-seen { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 16px 0 2px; color: var(--muted); font-size: 0.8125rem; font-weight: 620; }
+.am-seen .ic { width: 15px; height: 15px; margin: 0; }
+.am-none { margin: 18px 0; }
+.av-btn { flex: none; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: none; box-shadow: none; }
+button.am-lb-row { width: 100%; min-height: 44px; border: 0; border-radius: 0; background: none; box-shadow: none; text-align: left; font: inherit; color: inherit; }
+button.am-lb-row + .am-lb-row, .am-lb-row + button.am-lb-row { border-top: 1px solid var(--hair); }
+.up-row b small { display: block; font-size: 0.75rem; font-weight: 520; color: var(--muted); }
 /* v0.10.266 */
 .cl-alone p { margin: 0 0 12px; text-align: center; }
 /* v0.10.265 */

@@ -48,6 +48,8 @@ export interface UiState {
   club?: string | null;
   clubColor?: number | null;
   badgesAll?: any;
+  feedMark?: { seen: number; t: number };   // v0.10.269 : où j'en étais dans le fil avant cette visite
+  duoTop?: string;
   chLifts?: any;
   cyDraft?: any;
   editTpl?: any;

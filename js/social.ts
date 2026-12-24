@@ -320,7 +320,7 @@ export function openChallenge(id) {
   const c = social().challenges.find((x) => x.id === id); if (!c) return;
   const st = challengeState(c), mine = challengeValue(c), pace = chPace(c, st), board = chBoard(c, mine), cc = cloudCache();
   chSeen(c);
-  const note = c.online ? (board.length > 1 ? `${tr('Les scores se mettent à jour tout seuls après chaque séance.')}${c.team ? ` ${tr('En équipe, on additionne : chaque séance compte pour tous.')}` : ''}` : tr('Tes amis le voient dans l\'onglet Défis et peuvent le rejoindre. Les scores se mettent à jour tout seuls.'))
+  const note = c.online ? (board.length > 1 ? `${tr('Les scores se mettent à jour tout seuls après chaque séance.')}${c.team ? ` ${tr('En équipe, on additionne : chaque séance compte pour tous.')}` : ''}` : c.t === 'p' ? tr('{x} doit accepter. Chacun en % de son programme, sur la même semaine.', { x: esc(nameOf(c.x)) }) : tr('Tes amis le voient dans l\'onglet Défis et peuvent le rejoindre. Les scores se mettent à jour tout seuls.'))
     : board.length > 1 ? tr('Chacun calcule son score sur son téléphone. Pour mettre le classement à jour, renvoyez-vous le lien.') : tr('Envoie le lien à un ami : le défi s\'ajoute chez lui, avec ton score. Quand il te renvoie le sien, le classement se met à jour.');
   const top = Math.max(c.t === 'p' ? 100 : c.team ? mine : c.g, ...board.map((p) => p.v), 0.0001);
   const isFriend = (id) => !!cc?.friends.some((f) => f.id === id && f.status === 'friend');
@@ -340,8 +340,8 @@ export function openChallenge(id) {
       <span class="bar ch-bar"><i style="width:${Math.round(st.pct * 100)}%"></i>${pace ? `<em style="left:${Math.round(pace.mark * 100)}%" aria-hidden="true"></em>` : ''}</span>
       ${pace ? `<p class="ch-pace ${pace.k}">${pace.txt}</p>` : st.won ? `<p class="ch-pace ahead">${c.t === 'p' ? st.perfect ? tr('Match parfait : vous avez tenu votre semaine à deux.') : tr('Duel gagné') : tr('Objectif atteint')}</p>` : ''}
       ${c.t === 'l' ? `<p class="small muted" style="margin-top:8px">${challengeBase(c) ? tr('Départ : {w} {u} de force max estimée sur {x}.', { w: kg(challengeBase(c)), u: U(), x: esc(tr(c.x)) }) : tr('Fais une séance avec {x} pour fixer ton point de départ.', { x: esc(tr(c.x)) })}</p>` : ''}</div>
-    <div class="section-label">${c.team ? tr('Qui a fait quoi') : tr('Classement')}</div>
-    <div class="card ch-board">${rows}</div>
+    ${c.t === 'p' && board.length < 2 ? '' : `<div class="section-label">${c.team ? tr('Qui a fait quoi') : tr('Classement')}</div>
+    <div class="card ch-board">${rows}</div>`}
     <p class="small muted" style="margin:10px 2px 14px">${note}</p>
     ${st.over && !st.won ? '' : `<button class="primary block with-ic" data-action="ch-share" data-id="${c.id}">${ic('share')}${st.won ? tr('Partager la victoire') : tr('Partager le défi')}</button>`}
     <button class="plain block danger-text" data-action="ch-del" data-id="${c.id}">${c.online && !c.mine ? tr('Quitter ce défi') : tr('Supprimer ce défi')}</button>`;
@@ -424,10 +424,10 @@ export const spanTxt = (s, e) => { const same = s.slice(0, 7) === e.slice(0, 7),
 /** Modèles de défis, en tuiles : un geste puis l'objectif (le duel : un ami). v0.10.265 : datés, et à la mesure de mes vrais amis. */
 export function chTemplates(today = dk()) {
   const on = !!cloudUser(), per = S.settings.perWeek || 3, d0 = fromKey(today), late = d0.getDate() >= 20, tiles: any[] = [];
-  const s = dk(new Date(d0.getFullYear(), d0.getMonth() + (late ? 1 : 0), 1, 12)), e = dk(new Date(d0.getFullYear(), d0.getMonth() + (late ? 2 : 1), 0, 12)), g = Math.max(1, Math.round((per * (daysBetween(s, e) + 1)) / 7));
+  const s = dk(new Date(d0.getFullYear(), d0.getMonth() + (late ? 1 : 0), 1, 12)), e = dk(new Date(d0.getFullYear(), d0.getMonth() + (late ? 2 : 1), 0, 12)), did = late ? 0 : new Set(S.sessions.filter((x) => x.date >= s && x.date <= today).map((x) => x.date)).size, g = Math.max(did + 1, did + Math.round((per * (late ? daysBetween(s, e) + 1 : daysBetween(today, e) + (S.sessions.some((x) => x.date === today) ? 0 : 1))) / 7));   // v0.10.269 : ce qui est déjà fait, plus ce qui tient dans les jours restants
   const month = fromKey(s).toLocaleDateString(LOC(), { month: 'long' }), fr = on ? friendsOnly() : [];
-  if (on) { const ds = duelStart(today); tiles.push({ action: fr.length ? 'duel-new' : 'am-invite', ic: 'swords', b: tr('Duel'), sub: fr.length ? spanTxt(ds, addDays(ds, 6)) : tr('Invite d\'abord quelqu\'un') }); }
-  tiles.push({ action: 'ch-pick', data: { t: 's', g, s, e }, ic: 'flag', b: tr('{m} à ton rythme', { m: month[0].toUpperCase() + month.slice(1) }), sub: tr('{n} séances', { n: g }) });
+  if (on && !duelOn(duelStart(today), addDays(duelStart(today), 6), today)) { const ds = duelStart(today); tiles.push({ action: fr.length ? 'duel-new' : 'am-invite', ic: 'swords', b: tr('Duel'), sub: fr.length ? spanTxt(ds, addDays(ds, 6)) : tr('Invite d\'abord quelqu\'un') }); }
+  tiles.push({ action: 'ch-pick', data: { t: 's', g, s, e }, ic: 'flag', b: tr('{m} à ton rythme', { m: month[0].toUpperCase() + month.slice(1) }), sub: did ? tr(pl(did) ? '{n} séances, {d} déjà faites' : '{n} séances, {d} déjà faite', { n: g, d: did }) : tr('{n} séances', { n: g }) });
   if (on) {
     const cc = cloudCache(), L = fr.map((f) => ({ w: weeksOf(f.sum, today), idle: idleDays(f, cc) ?? 99 })).filter((x) => x.w && x.idle <= 21).sort((x, y) => x.idle - y.idle).slice(0, 3), ms = addDays(weekStart(today), 7), me = addDays(ms, 13);
     const gt = Math.max(2, Math.round(0.8 * 2 * (per + L.reduce((n, x) => n + x.w.pw, 0))));
@@ -446,9 +446,9 @@ export function chTemplatesHTML() {
 }
 /** v0.10.262 : les défis vivent dans Amis › Défis (avant, créer un défi menait encore au Profil). */
 const toCh = () => { UI.tab = 'friends'; UI.amisTab = 'challenges'; UI.club = null; UI.editTpl = null; };
-export function pickChallenge(t, g, s, e, x = '', team = false, guild = '') {
+export function pickChallenge(t, g, s, e, x = '', team = false, guild = '', name = '') {
   const cfg = { s: { step: 1, min: 1, max: team || guild ? 2000 : 60, unit: tr(team || guild ? 'séances à vous tous' : 'séances'), sub: chPeriodTxt(s, e) }, v: { step: 1, min: 1, max: 500, unit: tr('tonnes'), sub: chPeriodTxt(s, e) }, l: { step: 1, min: 2, max: 50, unit: tr('% de force'), sub: `${tr(x)} · ${chPeriodTxt(s, e)}` }, c: { step: 30, min: 30, max: 6000, unit: tr('min de cardio'), sub: chPeriodTxt(s, e) } }[t];
-  openStepper({ title: guild ? tr('Objectif du club') : team ? tr('Objectif de l\'équipe') : tr('Ton objectif'), value: g, ok: guild ? tr('Lancer le défi') : tr('Créer le défi'), ...cfg,
+  openStepper({ title: name ? name : guild ? tr('Objectif du club') : team ? tr('Objectif de l\'équipe') : tr('Ton objectif'), value: g, ok: guild ? tr('Lancer le défi') : tr('Créer le défi'), ...cfg,
     onOk: (v) => {
       const c = addChallenge(t, v, s, e, x, team, guild);
       if (guild) {   // visible tout de suite sur la page du club, sans attendre la prochaine synchronisation
@@ -743,7 +743,7 @@ export const ACTIONS_SOCIAL = {
   'friends-open': (el) => { if (el?.dataset?.k) { UI.amisTab = el.dataset.k; UI.club = null; } UI.editTpl = null; UI.rank = false; goTo('friends'); },
   'ch-new': () => openNewChallenge(),
   'link-paste': () => openLinkPaste(),
-  'ch-pick': (el) => pickChallenge(el.dataset.t, +el.dataset.g, el.dataset.s, el.dataset.e, '', el.dataset.team === '1'),
+  'ch-pick': (el) => pickChallenge(el.dataset.t, +el.dataset.g, el.dataset.s, el.dataset.e, '', el.dataset.team === '1', '', el.classList?.contains('ch-tile') ? el.querySelector('b')?.textContent || '' : ''),
   'ch-force': () => { UI.chLifts = chLiftList(); if (!UI.chLifts.length) { toast(tr('Fais d\'abord une séance avec des charges')); return; } ACTIONS_SOCIAL['ch-lift'](); },
   'ch-lift': () => openChoices(tr('Sur quel exercice ?'), (UI.chLifts || []).map((n) => ({ action: 'ch-lift-pick', data: { x: n }, html: `<b>${esc(tr(n))}</b><span class="small muted">${tr('force max estimée : {w} {u}', { w: kg(bestE1rm(n)), u: U() })}</span>` }))),
   'ch-lift-pick': (el) => pickChallenge('l', 10, dk(), addDays(dk(), 41), el.dataset.x),

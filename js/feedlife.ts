@@ -7,7 +7,7 @@ import { pl, tr, getLang } from './i18n.ts';
 import { FRIEND_WEEKS, avatar, dropSessionPhoto, feedPhotoPath, loadFeedPhotos, minPerKm, weeksOf } from './amis.ts';
 import { cloudCache, cloudMsg, cloudPut, cloudQueue, cloudRpc, cloudState, cloudUser } from './cloud.ts';
 import { $, bodySvg, daysBetween, distT, dk, DU, esc, fmtDate, muscleColor, MUSCLES, newExercise, S, smooth, UI, uid, weekStart, CATALOG, addDays } from './core.ts';
-import { ACTIONS_FRIENDS, agoTxt, duelProposals, idleDays, nameOf, shareOn, openFriendChallenges, andList } from './friends.ts';
+import { ACTIONS_FRIENDS, agoTxt, duelProposals, idleDays, nameOf, shareOn, openFriendChallenges, andList, waitingFor } from './friends.ts';
 import { friendLv, levelForFriends, levelForPublic, lvLabel } from './level.ts';
 import { go, goTo } from './main.ts';
 import { PUB, isAdult, myPub, pubCache, pubOn, reportItem } from './public.ts';
@@ -60,6 +60,8 @@ export function commentsHTML(e, c, me, full = false) {   // full : le fil entier
 export const cmCount = (id, c) => commentsOf(id, c).length;
 /* v0.10.264 · Phrases prêtes : un geste, trois au plus. Toujours enregistrées en français ; l'app les traduit à l'affichage (elles seules, jamais un texte écrit à la main). */
 export const SAY = ['Ce record, bravo !', 'Semaine bouclée, bien joué !', 'Ça fait plaisir de te revoir !', 'Belle sortie !', 'J\'y vais aussi aujourd\'hui !', 'Bien joué !', 'La prochaine, on la fait ensemble ?', 'Merci !', 'Et toi, c\'est quand la prochaine ?', 'Semaine bouclée à deux !', 'Merci à vous !'];
+/** Une question attend une réponse, pas un merci. */
+export const asks = (s) => String(s || '').includes('?');
 export const sayShown = (s, author = false) => { const t = String(s || ''), m = /^Merci (.{1,50}) !$/.exec(t); return SAY.includes(t) ? tr(t) : m && getLang() !== 'fr' && (m[1].split(' et ').every((n) => Object.values<any>(cloudCache()?.names || {}).some((y) => cleanStr(y, 20) === n)) || (author && m[1].split(' et ').every((n) => /^\p{Lu}/u.test(n)))) ? tr('Merci {x} !', { x: m[1].replace(' et ', ` ${tr('et')} `) }) : t; };
 export function sayFor(e, c, me, today = dk()): string[] {
   const d = e.data || {}, L = [], said = new Set<string>(commentsOf(e.id, c).filter((x) => x.user_id === me).map((x) => x.body));
@@ -154,7 +156,7 @@ export function bravoTxt(cheers, c, me, owner) {
 }
 /** Pied d'une séance : Bravo, qui l'a dit, commentaires. */
 export function reactBar(e, c, me) {
-  const cheers = cheersOf(e.id, c), n = cmCount(e.id, c), txt = bravoTxt(cheers, c, me, e.user_id);
+  const cheers = cheersOf(e.id, c), n = cmCount(e.id, c), txt = !cheers.length && Date.now() - Date.parse(e.created_at) > 864e5 ? '' : bravoTxt(cheers, c, me, e.user_id);   // « Félicite Julie en premier » : le jour même, pas six jours après
   return `<div class="am-foot">${bravoBtn(e, cheers, me)}${bravoStack(cheers, c, me)}<span class="am-said">${txt}</span>
     <button class="am-cm${UI.cmOpen === e.id ? ' on' : ''}" data-action="cm-open" data-id="${e.id}" aria-label="${n ? tr(pl(n) ? '{n} commentaires, commenter' : '{n} commentaire, commenter', { n }) : tr('Commenter')}">${ic('chat')}${n ? `<small>${n}</small>` : ''}</button></div>`;
 }
@@ -184,7 +186,7 @@ export function postDetailHTML(e, c, me, pub = null) {
   const ex = exOf(d), es = Array.isArray(d.es) ? d.es : [], rn = recOf(d), groups = groupsOf(d), cheers = cheersOf(e.id, c);
   const t = new Date(e.created_at), hm = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
   const big = cardio ? [['Durée', `${v.min} min`], ...(v.km ? [['Distance', distT(v.km)], ['Allure', `${minPerKm(v.min, v.km)} /${DU()}`]] : [])]
-    : [['Durée', `${v.min} min`], ['Séries', v.sets], ...(ex.length ? [['Exercices', ex.length]] : []), ['Records', v.rec]];
+    : [['Durée', `${v.min} min`], ['Séries', v.sets], ...(ex.length ? [['Exercices', ex.length]] : []), ...(v.rec ? [['Records', v.rec]] : [])];
   const isRec = (n) => rn.some((r) => cleanStr(r, 32) === n);
   const n = cheers.length;
   return `<div class="pd" data-post="${e.id}">
@@ -347,7 +349,7 @@ export function notifs(c = cloudCache(), me = cloudUser()?.id) {
     const names = andList(who);
     out.push({ at: list.map((x) => x.created_at).sort().pop(), ic: 'heart', txt: tr(who.length > 1 ? '{x} ont réagi à {e}' : '{x} a réagi à {e}', { x: b(names), e: evName(id) }), act: 'nt-post', id, ...merci(id, list.map((x) => x.created_at).sort().pop(), who, list.map((x) => x.from_user)) });
   }
-  for (const x of (c.comments || []).filter((y) => y.to_user === me && y.user_id !== me)) out.push({ at: x.created_at, ic: 'chat', txt: tr('{x} a commenté {e} : « {c} »', { x: b(nameOf(x.user_id, c)), e: evName(x.event_id), c: esc(cleanStr(sayShown(x.body), 60)) }), act: 'nt-post', id: x.event_id, ...merci(x.event_id, x.created_at, [nameOf(x.user_id, c)], [x.user_id]) });
+  for (const x of (c.comments || []).filter((y) => y.to_user === me && y.user_id !== me)) out.push({ at: x.created_at, ic: 'chat', txt: tr('{x} a commenté {e} : « {c} »', { x: b(nameOf(x.user_id, c)), e: evName(x.event_id), c: esc(cleanStr(sayShown(x.body), 60)) }), act: 'nt-post', id: x.event_id, ...((m) => (m.btn && asks(x.body) ? { btn: tr('Répondre'), bact: 'post-reply', bid: x.event_id } : m))(merci(x.event_id, x.created_at, [nameOf(x.user_id, c)], [x.user_id]) as any) });
   const MT = meets(c, me), amis = new Set<any>(c.friends.filter((x) => x.status === 'friend').map((x) => x.id));
   for (const n of c.nudges.filter((y) => y.to_user === me)) {
     if (!amis.has(n.from_user)) continue;
@@ -362,7 +364,7 @@ export function notifs(c = cloudCache(), me = cloudUser()?.id) {
       out.push({ at: n.created_at, ic: 'calendar', txt: asked ? tr('{x} vient {w}', { x: b(nameOf(n.from_user, c)), w }) : tr('{x} te propose « {s} » {w}', { x: b(nameOf(n.from_user, c)), s: esc(tr(md.name)), w }), act: 'fr-open', id: n.from_user, ...(m?.st === 'ask' ? { btn: tr('Je viens'), bact: 'meet-yes', bid: m.id } : m?.st === 'ok' && asked ? { btn: tr('Mon agenda'), bact: 'meet-ics', bid: m.id } : {}) });
     } else if (n.kind === 'duo') out.push({ at: n.created_at, ic: 'users', txt: tr('{x} te propose de faire « {s} » ensemble', { x: b(nameOf(n.from_user, c)), s: esc(n.data?.n ? tr(n.data.n) : tr('sa séance')) }), act: 'fr-open', id: n.from_user, ...(calm() || !looseInvites(c, me).some((y) => y.id === n.id) ? {} : { btn: tr('Faire la séance'), bact: 'duo-go', bid: n.id }) });
     else if (n.kind === 'club') out.push({ at: n.created_at, ic: 'users', txt: tr('{x} t\'invite dans le club « {c} »', { x: b(nameOf(n.from_user, c)), c: esc(n.data?.n || '') }), act: 'club-inv-see', id: n.id, btn: tr('Voir') });
-    else out.push({ at: n.created_at, ic: 'bell', txt: tr(calm() ? '{x} pense à toi' : '{x} t\'attend pour ta prochaine séance', { x: b(nameOf(n.from_user, c)) }), act: 'go-home' });
+    else out.push({ at: n.created_at, ic: 'bell', txt: tr(calm() ? '{x} pense à toi' : '{x} t\'attend à la salle', { x: b(nameOf(n.from_user, c)) }), act: 'fr-open', id: n.from_user, ...(calm() || !waitingFor(c, me).includes(n) ? {} : { btn: tr('Proposer un jour'), bact: 'duo-open', bid: n.from_user }) });
   }
   if (!calm()) for (const x of duelProposals(c, me)) out.push({ at: x.created_at || new Date().toISOString(), ic: 'swords', txt: tr('{x} te propose un duel', { x: b(nameOf(x.owner, c)) }), act: 'am-tab', k: 'challenges' });
   return out.filter((x) => x.at).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 30);
@@ -400,6 +402,8 @@ export const ACTIONS_FEEDLIFE = {
   'nt-post': (el) => { const id = +el.dataset.id; closeSheet(); UI.amisTab = 'feed'; UI.feedAll = true; goTo('friends');
     setTimeout(() => { if (!openPost(id)) { UI.cmOpen = id; render(); document.getElementById(`post-${id}`)?.scrollIntoView({ behavior: smooth(), block: 'center' }); } }, 350); },
   'post-open': (el) => openPost(+el.dataset.id),
+  // v0.10.269 : la séance s'ouvre sur les commentaires, champ prêt
+  'post-reply': (el) => { if (!openPost(+el.dataset.id)) return; setTimeout(() => { document.querySelector('#sheet-body .pd-cm')?.scrollIntoView({ block: 'center' }); (document.querySelector('#sheet-body .cm-in') as any)?.focus({ preventScroll: true }); }, 320); },
   'post-menu': (el) => openPostMenu(+el.dataset.id),
   'post-photo-del': async (el) => {
     const p = findPost(+el.dataset.id), u = p?.e.data?.u; if (!u) return;

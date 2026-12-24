@@ -3,10 +3,10 @@ import { pl, tr } from './i18n.ts';
 import { avatar, weeksOf } from './amis.ts';
 import { cloudCache, cloudCheer, cloudPut, cloudState, cloudUser } from './cloud.ts';
 import { clubInvites, clubMembers, strangers } from './clubs.ts';
-import { addDays, daysBetween, dk, esc, weekStart } from './core.ts';
+import { addDays, daysBetween, dk, esc, weekStart, UI } from './core.ts';
 import { dayPlan } from './day.ts';
 import { calm, duoAll, fairAsk, lateAfter, nudgeable, tooLate, trainedOn, weekLeft } from './duo.ts';
-import { commentsOf, sayShown } from './feedlife.ts';
+import { commentsOf, sayShown, asks } from './feedlife.ts';
 import { looseInvites, meetToday, meets, whenTxt } from './meet.ts';
 import { andList, duelProposals, friendsOnly, idleDays, inviteLink, nameOf, nudgedToday, onlineHomeLine, openFriendChallenges } from './friends.ts';
 import { render } from './render.ts';
@@ -63,6 +63,12 @@ export function allMoves(c = cloudCache(), me = cloudUser()?.id, today = dk(), n
     if (quiet && !e) continue;
     out.push({ k: `new-${f.id}`, soft: true, u: f.id, t: 'soon', html: tr(e ? '{x} vient d\'arriver. Dis-lui bonjour d\'un bravo.' : '{x} vient d\'arriver. Et si vous vous entraîniez ensemble ?', { x: b(f.name) }), ...(e ? { btn: tr('Bravo'), act: 'fr-cheer', d: { id: String(e.id), k: 'bravo' } } : { btn: tr('Proposer'), act: 'duo-open', d: { id: f.id } }) });
   }
+  // 8 · un mot sous une de mes séances, resté sans réponse
+  const mine = [...(c.feed || []), ...(c.gfeed || [])].filter((e) => e.user_id === me);
+  for (const e of mine) {
+    const L = commentsOf(e.id, c), last = L[L.length - 1];
+    if (last && last.user_id !== me && known(last.user_id, c) && ago(last.created_at) < 7 * DAY && !out.some((m) => m.k === `say-${last.id}`)) out.push({ k: `say-${last.id}`, soft: true, u: last.user_id, t: 'soon', html: tr('{x} : « {c} »', { x: b(nameOf(last.user_id, c)), c: esc(cleanStr(sayShown(last.body), 60)) }), ...(asks(last.body) ? { btn: tr('Répondre'), act: 'post-reply', d: { id: String(e.id) } } : { btn: tr('Merci'), act: 'cm-quick', d: { id: String(e.id), t: thanks([nameOf(last.user_id, c)]) } }) });
+  }
   // 6, 7 · une série à deux à garder
   const duos = duoAll(c, today);
   // une seule relance : la personne à qui il manque le moins, puis la plus longue série
@@ -71,13 +77,7 @@ export function allMoves(c = cloudCache(), me = cloudUser()?.id, today = dk(), n
   }
   if (!late && !quiet && !trainedOn(today) && ['go', 'late'].includes(dayPlan(today)?.k || '')) {
     const x = duos.find(({ d }) => d.n > 0 && !d.now && d.a > 0 && !d.lost && left <= 4 && fairAsk(d.a, false, d.me[1], today)) || duos.find(({ d }) => !d.n && d.a === 1 && !d.b);   // la toute première : l'autre a fini sa semaine, il me reste une séance
-    if (x) out.push({ k: `mine-${x.f.id}`, u: x.f.id, t: 'soon', html: tr(x.d.n || x.d.best ? 'Ta séance du jour compte pour vos semaines à deux avec {x}.' : 'Ta séance du jour, et c\'est ta première semaine bouclée avec {x}.', { x: b(x.f.name) }), btn: tr('Ma séance'), act: 'go-home' });
-  }
-  // 8 · un mot sous une de mes séances, resté sans réponse
-  const mine = [...(c.feed || []), ...(c.gfeed || [])].filter((e) => e.user_id === me);
-  for (const e of mine) {
-    const L = commentsOf(e.id, c), last = L[L.length - 1];
-    if (last && last.user_id !== me && known(last.user_id, c) && ago(last.created_at) < 7 * DAY && !out.some((m) => m.k === `say-${last.id}`)) out.push({ k: `say-${last.id}`, soft: true, u: last.user_id, t: 'soon', html: tr('{x} : « {c} »', { x: b(nameOf(last.user_id, c)), c: esc(cleanStr(sayShown(last.body), 60)) }), btn: tr('Merci'), act: 'cm-quick', d: { id: String(e.id), t: thanks([nameOf(last.user_id, c)]) } });
+    if (x) out.push({ k: `mine-${x.f.id}`, u: x.f.id, t: 'soon', html: tr(x.d.n || x.d.best ? 'Ta séance du jour compte pour toi et {x}.' : 'Ta séance du jour boucle ta première semaine avec {x}.', { x: b(x.f.name) }), btn: tr('Ma séance'), act: 'go-home' });
   }
   // 9 à 11 · donner : trois gestes par jour, puis la liste se tait
   const gave = gaveToday(c, me, today).length + (c.nudges || []).filter((n) => n.from_user === me && dk(new Date(n.created_at)) === today && n.kind !== 'club').length;
@@ -144,11 +144,12 @@ const attrs = (d) => Object.entries<any>(d || {}).map(([k, v]) => `data-${k}="${
 const nameList = (L) => andList(L.map(b));
 /** Amis › Fil : la carte. Rien à faire et rien fait aujourd'hui : pas de carte. */
 export function movesCard(c = cloudCache(), me = cloudUser()?.id, top = 0) {   // top : la première séance du fil, juste dessous, porte déjà son Bravo
-  const all = moves(c, me).filter((m) => m.k !== 'try-invite' && (!top || m.k !== `yay-${top}`)), L = all.slice(0, all.some((m) => m.t === 'reply') ? 3 : 2),   // deux lignes, trois si quelqu'un attend : le fil reste visible
+  // ce qui est déjà dit juste au-dessus (bandeau à deux) ou juste dessous (la première séance du fil) laisse sa place à la ligne suivante
+  const said = (m) => m.k === 'try-invite' || (!!top && m.k === `yay-${top}`) || (!!UI.duoTop && m.u === UI.duoTop && /^(mine|keep)-/.test(m.k)), all = moves(c, me, undefined, undefined, allMoves(c, me).filter((m) => !said(m))), L = all.slice(0, all.some((m) => m.t === 'reply') ? 3 : 2),   // deux lignes, trois si quelqu'un attend : le fil reste visible
      gave = gaveToday(c, me);
   if (!L.length) return gave.length && !moves(c, me).length ? `<p class="small muted center mv-end">${tr('C\'est tout pour aujourd\'hui.')} ${tr(gave.length > 1 ? '{x} ont eu ton bravo.' : '{x} a eu ton bravo.', { x: nameList(gave.map((id) => nameOf(id, c))) })}</p>` : '';
   markSeen(L);
-  return `<div class="card mv-card"><div class="mv-h">${ic('zap')}<b>${tr('À toi de jouer')}</b></div>${L.map((m) => `<div class="gest-row">${m.u === '*' || m.u === '#' ? `<span class="mv-ic">${ic('users')}</span>` : avatar(m.u, nameOf(m.u, c))}
+  return `<div class="card mv-card"><div class="mv-h">${ic('zap')}<b>${tr('À toi de jouer')}</b></div>${L.map((m) => `<div class="gest-row">${m.u === '*' || m.u === '#' ? `<span class="mv-ic">${ic('users')}</span>` : friendsOnly(c).some((f) => f.id === m.u) ? `<button class="av-btn" data-action="fr-open" data-id="${esc(m.u)}" aria-label="${esc(nameOf(m.u, c))}">${avatar(m.u, nameOf(m.u, c))}</button>` : avatar(m.u, nameOf(m.u, c))}
       <span class="grow">${m.html}</span><span class="mv-b"><button class="${m.t === 'reply' ? 'primary' : 'tinted'} mini" data-action="${m.act}" ${attrs(m.d)}>${m.btn}</button>${m.no ? `<button class="plain mini mv-no" data-action="${m.no}" ${attrs(m.d)} aria-label="${tr('Refuser : {x}', { x: esc(nameOf(m.u, c)) })}">${ic('x')}</button>` : ''}</span></div>`).join('')}</div>`;
 }
 /** Quelque chose attend une réponse de moi : point sur l'onglet Amis. */

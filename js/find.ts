@@ -61,11 +61,13 @@ export const SPOTS: Go[] = [
   ['users', 'Modifier mon profil', 'Profil', 'prof-edit', {}, 'nom prenom pseudo photo avatar bio image name picture profile'],
   ['trophy', 'Mes badges', 'Profil', 'badges-go', {}, 'badge trophee recompense succes achievements'],
   ['bulb', 'Comprendre', 'Profil', 'learn-list', {}, 'fiche etude science learn'],
-  ['users', 'Amis, clubs et défis', 'Amis', 'goto', { tab: 'friends' }, 'classement ranking leaderboard inviter invitation duel rendez vous social ajouter ami partager fil club duel friends share'],
+  ['users', 'Amis, clubs et défis', 'Amis', 'goto', { tab: 'friends' }, 'inviter invitation rendez vous social ajouter ami partager fil club duel friends share'],
+  ['trophy', 'Classement de la semaine', 'Amis', 'am-board', {}, 'ranking leaderboard place semaine amis'],
+  ['swords', 'Duels et défis entre amis', 'Amis › Défis', 'am-tab', { k: 'challenges' }, 'duel challenge competition rejoindre lancer'],
   ['info', 'Quoi de neuf', 'Profil', 'news-open', {}, 'nouveaute version news'],
 ];
 /** Ce qui n'existe pas pour cette personne ne se propose pas. */
-const shown = (p: Go) => (p[4].k === 'others' ? !!cloudUser() : p[3] === 'period-open' ? !!S.settings.advanced : p[3] === 'away-open' ? S.templates.some((t) => !isCardio(t) && !t.emergency) : true);
+const shown = (p: Go) => (p[4].k === 'others' || p[3] === 'am-board' || (p[3] === 'am-tab') ? !!cloudUser() : p[3] === 'period-open' ? !!S.settings.advanced : p[3] === 'away-open' ? S.templates.some((t) => !isCardio(t) && !t.emergency) : true);
 const LINK = /^(?:changer|modifier|se|combien|faire|voir|comment|je|j|veux|a|au|aux|la|le|les|l|de|du|des|d|un|une|mon|ma|mes|en|et|ou|sur|pour|the|my|to|an|of|for|in|on|with|and)$/;
 const words = (q: string) => { const W = fold(q).split(/[^a-z0-9]+/).filter(Boolean), K = W.filter((w) => !LINK.test(w)); return K.length ? K : W; };
 /** Note d'un texte pour ces mots : tous doivent y être, au début d'un mot. mid : le milieu d'un mot compte aussi (noms d'exercices ; ailleurs, « couché » trouvait l'accouchement et « pause » la ménopause). 0 : non. */

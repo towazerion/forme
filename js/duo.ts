@@ -106,8 +106,9 @@ export function duoSay(d, f, today = dk()): [string, string, boolean] {
 }
 export function duoRow({ f, d }, me, today = dk()) {
   const [t, s, warn] = duoSay(d, f, today);
+  const plain = !!d.n && !warn && s.startsWith(tr('Cette semaine : toi {a}/{b}, {x} {c}/{d}', { a: d.me[0], b: d.me[1], x: esc(f.name), c: d.them[0], d: d.them[1] }));   // le classement, juste au-dessus, le dit déjà
   return `<button class="duo-row${warn ? ' warn' : ''}" data-action="fr-open" data-id="${esc(f.id)}"><span class="am-pod">${avatar(me, '', true)}${avatar(f.id, f.name)}</span>
-    <span class="grow"><b>${t}</b><small>${s}</small></span>${d.n ? `<span class="duo-n">${ic('flame')}${d.n}</span>` : ic('chevR', 'chev')}</button>`;
+    <span class="grow"><b>${t}</b>${plain ? '' : `<small>${s}</small>`}</span>${d.n ? `<span class="duo-n">${ic('flame')}</span>` : ic('chevR', 'chev')}</button>`;
 }
 /** Amis › Défis, « Cette semaine » : chacun sur son programme, puis les séries à deux. */
 export function weekBlock(c, me, today = dk()) {
@@ -131,6 +132,7 @@ export function duoBlock(c, me, today = dk()) {
 /** Une ligne du classement. La place n'est écrite qu'à partir de trois personnes, jamais à zéro ; semaine bouclée : une coche. */
 export function boardRow(r, n, av = avatar(r.id, r.name, r.me)) {
   const pos = r.ratio >= 1 ? `<span class="pos ok">${ic('check')}</span>` : `<span class="pos">${n > 2 && r.done ? r.pos : '·'}</span>`;
-  return `<div class="am-lb-row ${r.me ? 'me' : ''}">${pos}${av}<span class="grow">${esc(r.name)}</span>
-    <span class="am-bar" aria-hidden="true"><i style="width:${Math.round(r.ratio * 100)}%"></i></span><span class="pts" aria-label="${tr('{a} séances sur {b}', { a: r.done, b: r.goal })}">${r.done}/${r.goal}</span></div>`;
+  const ami = !r.me && !!cloudCache()?.friends?.some((f) => f.id === r.id && f.status === 'friend'), tag = ami ? 'button' : 'div';
+  return `<${tag} class="am-lb-row ${r.me ? 'me' : ''}"${ami ? ` data-action="fr-open" data-id="${esc(r.id)}"` : ''}>${pos}${av}<span class="grow">${esc(r.name)}</span>
+    <span class="am-bar" aria-hidden="true"><i style="width:${Math.round(r.ratio * 100)}%"></i></span><span class="pts" aria-label="${tr('{a} séances sur {b}', { a: r.done, b: r.goal })}">${r.done}/${r.goal}</span></${tag}>`;
 }

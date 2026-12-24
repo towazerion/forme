@@ -111,6 +111,18 @@ export function meetCard(id: string) {
 }
 /** Elle m'avait proposé une séance dans les 20 h d'avant : le serveur refuse sa réponse, elle a pu dire oui par message. */
 const crossed = (m: Meet, c = cloudCache()) => { const L = (c?.nudges || []).filter((n) => n.kind === 'duo'), at = Date.parse(L.find((n) => String(n.id) === m.id)?.created_at || ''); return L.some((n) => { const d = at - Date.parse(n.created_at); return n.from_user === m.u && d >= 0 && d < 20 * 36e5; }); };
+/** À venir (accepté, ou j'attends la réponse), sous les ronds de la semaine : avant, un rendez-vous accepté disparaissait jusqu'au jour même. */
+export function meetLines() {
+  return meets().filter((m) => m.st !== 'ask' && m.at > Date.now()).slice(0, 2).map((m) => `<div class="meet-line">${ic('calendar')}<button class="grow" data-action="fr-open" data-id="${esc(m.u)}">${m.st === 'ok' ? tr('<b>{w}</b> · {s} avec {x}', { w: cap(whenTxt(m)), s: esc(tr(m.name)), x: esc(nameOf(m.u)) }) : tr('Proposé à {x}, {w}. Pas encore de réponse.', { x: `<b>${esc(nameOf(m.u))}</b>`, w: whenTxt(m) })}</button><button class="tinted mini" data-action="${m.st === 'ok' ? 'meet-ics' : 'meet-tell'}" data-id="${esc(m.id)}">${tr(m.st === 'ok' ? 'Mon agenda' : 'Lui écrire')}</button></div>`).join('');
+}
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+/** « 10 h avec Mehdi » : dans « Mes jours › À venir ». */
+export const meetOn = (day) => { const m = meets().find((x) => x.st === 'ok' && x.day === day && x.at > Date.now()); return m ? tr('{h} avec {x}', { h: hourTxt(minOf(m.at)), x: esc(nameOf(m.u)) }) : ''; };
+/** Avions-nous dit oui tous les deux pour ce jour-là ? (les propositions restent un mois) */
+export function metOn(id: string, day: string, c = cloudCache(), me = cloudUser()?.id) {
+  const N = (c?.nudges || []).filter((n) => n.kind === 'duo' && ((n.from_user === me && n.to_user === id) || (n.from_user === id && n.to_user === me)) && meetRead(n.data?.n, n.created_at)?.day === day);
+  return N.some((n) => okd(n.id) || N.some((y) => y.from_user !== n.from_user && y.data?.n === n.data?.n));
+}
 /** Accueil, le jour même. */
 export function meetToday() {
   const now = Date.now(), done = trainedOn(), T = meets().filter((x) => x.day === dk()), m = T.find((x) => x.st === 'ok' && (!done || x.at > now + EARLY));   // séance faite ce matin : le rendez-vous de ce soir tient toujours
