@@ -1,7 +1,7 @@
 import { dayPlan } from './day.ts';
 import { inSess } from './pace.ts';
 import { pl, tr } from './i18n.ts';
-import { careZones } from './care.ts';
+import { bedAsk, careZones } from './care.ts';
 import { fmtSec } from './cardio.ts';
 import { $, S, addDays, capacityOf, dk, esc, groupOf, save, uid, nextTemplate } from './core.ts';
 import { moveSvg } from './demo.ts';
@@ -148,8 +148,8 @@ export function openTimer() {
     <button class="primary block big with-ic" data-action="tm-go" data-i="-1" style="margin-top:12px">${ic('play')}${tr('Lancer')} · ${fmtSec(flowSec(timerBlocks(t)) - 10)}</button>`;
   showSheet();
 }
-export function startTimer(p: { w: number; r: number; n: number; m?: string }, title: string) {
-  if (mamaStop()) return;
+export function startTimer(p: { w: number; r: number; n: number; m?: string }, title: string, ok = false) {
+  if (mamaStop() || (!ok && !inSess() && bedAsk(() => startTimer(p, title, true)))) return;
   openFlow({ title, blocks: timerBlocks(p), lead: true, rounds: p.m === 'amrap',
     done: ({ sec, rounds }) => (p.m === 'amrap' ? tr(pl(rounds) ? '{n} tours en {t}' : '{n} tour en {t}', { n: rounds, t: fmtSec(sec) }) : undefined) });
 }

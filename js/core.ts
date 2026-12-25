@@ -25,7 +25,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.311';
+export const APP_VERSION = '0.10.312';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -1025,7 +1025,7 @@ export function hydrate(d) {
 
 /** Avant d'effacer : la donnée principale et toutes ses copies partent (sinon save() recopierait l'ancienne en secours). */
 export function forgetLocal() {
-  try { for (const k of [KEY, BAK, BAK_DAY, KEY + '.avant', KEY + '.avant.at', KEY + '.avant.why', KEY + '.corrupt', KEY + '.flow']) localStorage.removeItem(k); } catch (e) { /* rien */ }
+  try { for (const k of [KEY, BAK, BAK_DAY, KEY + '.avant', KEY + '.avant.at', KEY + '.avant.why', KEY + '.corrupt', KEY + '.flow', LAST_UNIT]) localStorage.removeItem(k); } catch (e) { /* rien */ }
   spareDrop(true);
 }
 /** v0.9.69 · la copie d'avant une reprise de sauvegarde ne reste que 14 jours : chaque copie complète prend de la place sur le téléphone. */
@@ -1102,15 +1102,25 @@ export const MEM: { base: string | null } = { base: null };
 export const SPARE = KEY + '.plein';
 export let SPARE_ON = false;
 let spareQ: Promise<any> = Promise.resolve(), spareN = 0, spareUsed = false;
-const spareDo = (mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest) => new Promise<any>((ok, ko) => {
-  const r = indexedDB.open(SPARE, 1); setTimeout(() => ko(new Error('muet')), 8000);   // un téléphone qui ne répond pas ne bloque ni l'ouverture, ni les copies suivantes
+const spareDo = (mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest, base = SPARE) => new Promise<any>((ok, ko) => {
+  const r = indexedDB.open(base, 1); setTimeout(() => ko(new Error('muet')), 8000);   // un téléphone qui ne répond pas ne bloque ni l'ouverture, ni les copies suivantes
   r.onupgradeneeded = () => { r.result.createObjectStore('s'); }; r.onerror = r.onblocked = () => ko(r.error);
   r.onsuccess = () => { const db = r.result; try { const t = db.transaction('s', mode), q = fn(t.objectStore('s')); t.oncomplete = () => { db.close(); ok(q.result); }; t.onabort = t.onerror = () => { db.close(); ko(t.error); }; } catch (e) { db.close(); ko(e); } };
 });
 const spareIs = (v: boolean) => { if (v === SPARE_ON) return; SPARE_ON = v; try { globalThis.dispatchEvent?.(new Event('forme:store')); } catch (e) { /* hors navigateur */ } };
+/** Copie à part pas reprise à l'ouverture (illisible, ou le téléphone ne répondait pas) : la première écriture l'écrasait, ou l'effaçait. Elle est d'abord
+    rangée dans une base voisine (ASIDE), gardée jusqu'à « Repartir de zéro ». Lecture refusée pour de bon : il n'y a rien à sauver ; toujours muet : on n'écrit pas par-dessus. */
+const ASIDE = SPARE + '.cote';
+let spareBad = false;
+const spareSafe = async () => {
+  if (!spareBad) return;
+  const old = await spareDo('readonly', (s) => s.get('etat')).catch((e) => { if (e?.message === 'muet') throw e; });
+  if (old) await spareDo('readwrite', (s) => s.put(old, Date.now()), ASIDE);
+  spareBad = false;
+};
 function spareKeep(json: string) {
   const n = ++spareN; spareUsed = true;
-  spareQ = spareQ.then(() => (n === spareN ? spareDo('readwrite', (s) => s.put(json, 'etat')) : null)).then(() => {
+  spareQ = spareQ.then(() => (n === spareN ? spareSafe().then(() => spareDo('readwrite', (s) => s.put(json, 'etat'))) : null)).then(() => {
     if (n !== spareN) return;   // une écriture plus récente est passée depuis
     // la valeur change à chaque copie : une autre fenêtre ouverte l'apprend et se sait périmée, comme pour un enregistrement normal
     const v = localStorage.getItem(SPARE) === '1' ? '2' : '1';
@@ -1122,7 +1132,9 @@ function spareKeep(json: string) {
 function spareDrop(all = false) {
   spareN++; let was = spareUsed; try { was ||= !!localStorage.getItem(SPARE); localStorage.removeItem(SPARE); } catch (e) { /* rien */ }
   spareUsed = false; spareIs(false);
-  if (was || all) try { indexedDB.deleteDatabase(SPARE); } catch (e) { /* rien */ }   // attend la fin d'une copie en route, passe avant la suivante
+  const wipe = (k = SPARE) => { try { indexedDB.deleteDatabase(k); } catch (e) { /* rien */ } };   // attend la fin d'une copie en route, passe avant la suivante
+  if (all) { spareBad = false; wipe(); wipe(ASIDE); }
+  else if (was) { if (spareBad) spareQ = spareQ.then(spareSafe).then(() => wipe()).catch(() => { /* reste où elle est */ }); else wipe(); }
 }
 /** À l'ouverture : la copie à part remplace la donnée du téléphone, restée à la dernière écriture passée. */
 export const spareWaits = () => { try { return !!localStorage.getItem(SPARE); } catch (e) { return false; } };
@@ -1133,6 +1145,7 @@ export async function spareBack() {
     setS(hydrate(JSON.parse(json))); SPARE_ON = spareUsed = true;
     save();   // de la place depuis : tout revient au même endroit
   } catch (e) {
+    spareBad = true;
     // illisible, ou le téléphone ne répond pas : on ouvre sur la donnée d'ici sans rien écrire (l'ouverture suivante réessaie). La base de synchro,
     // elle, peut être plus récente : la garder ferait effacer du compte ce qui a été noté depuis (comme pour la copie de la veille, load)
     try { localStorage.removeItem(KEY + '.base'); } catch (e2) { /* rien */ }
@@ -1168,7 +1181,7 @@ function writeNow() {
     // v0.10.184 : la donnée abîmée n'est pas effacée tant qu'elle n'a pas été récupérée (LOAD_FAILED : c'est peut-être la seule copie des derniers jours)
     // v0.10.249 : une copie à la fois, la base de synchro en dernier (après 2 ou 3 ans de repas, retirer la copie de secours suffit ; avant, tout partait d'un coup)
     catch (e) {
-      const extra = [KEY + '.avant', ...(LOAD_FAILED ? [] : [KEY + '.corrupt']), BAK, KEY + '.base'].filter((k) => localStorage.getItem(k) != null); let done = false;
+      const extra = [LAST_UNIT, KEY + '.avant', ...(LOAD_FAILED ? [] : [KEY + '.corrupt']), BAK, KEY + '.base'].filter((k) => localStorage.getItem(k) != null); let done = false;
       for (const k of extra) { if (k === KEY + '.base') MEM.base = localStorage.getItem(k) || MEM.base; localStorage.removeItem(k); try { localStorage.setItem(KEY, json); done = true; break; } catch (e2) { /* encore pleine : la suivante */ } }
       if (!done) throw e;
     }
@@ -1404,11 +1417,17 @@ export function openGear() {
 }
 /** Change l'unité des charges : programme, historique, séance en cours et paliers convertis une fois. */
 export function convertLoads(to) {
-  const from = U(), was = loadsNow(), back = LASTU && LASTU.from === to && LASTU.to === from ? LASTU : null; if (from === to) return;
+  const from = U(), was = loadsNow(), last = LASTU || lastUnit(), back = last && last.from === to && last.to === from ? last : null; if (from === to) return;
   convertData(S, to);
   // v0.10.309 : passer en kilos pour voir puis revenir faisait monter des charges (haltères de 25 lb → 12,5 kg → 30 lb) ; ce qui n'a pas changé entre-temps reprend sa valeur
   if (back) for (const [k, o] of loadsOf()) { const a = back.a.get(k); if (a && was.get(k) === back.b.get(k)) Object.assign(o, JSON.parse(a)); }
   LASTU = { from, to, a: was, b: loadsNow() };
+  try { localStorage.setItem(LAST_UNIT, JSON.stringify({ from, to, l: [...was].map(([k, a]) => [k, a, LASTU.b.get(k)]) })); } catch (e) { try { localStorage.removeItem(LAST_UNIT); } catch (e2) { /* rien */ } }
+}
+const LAST_UNIT = KEY + '.unite';
+/** Le même, relu après une fermeture : revenir le lendemain arrondissait encore (25 lb → 12,5 kg → 30 lb). Sur ce téléphone seulement. */
+function lastUnit() {
+  try { const o = JSON.parse(localStorage.getItem(LAST_UNIT)), m = (i) => new Map<string, string>(o.l.map((x) => [x[0], x[i]])); return { from: o.from, to: o.to, a: m(1), b: m(2) }; } catch (e) { return null; }
 }
 /** Le dernier changement d'unité, avant et après, tant que l'app est ouverte. */
 let LASTU: { from: string; to: string; a: Map<string, string>; b: Map<string, string> } | null = null;

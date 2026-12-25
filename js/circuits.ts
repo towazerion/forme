@@ -1,6 +1,6 @@
 import { inSess } from './pace.ts';
 import { pl, tr } from './i18n.ts';
-import { careLoad, sickOn } from './care.ts';
+import { bedAsk, careLoad, sickOn } from './care.ts';
 import { cloudPushScores, cloudPushSummary, cloudUser } from './cloud.ts';
 import { $, JOINT, S, UI, actsOf, capacityOf, catalogOf, dk, equipSet, esc, lvOf, metKcalNet, save, timed, uid, weightStatus, weekStart } from './core.ts';
 import { demoSvg } from './demo.ts';
@@ -136,10 +136,11 @@ export function logCircuit(C: Circuit, sec: number, soft = false, k = dk()) {
   save();
   return { min, kcal };
 }
-export function startCircuit(id: string, soft: boolean, from: FlowBack | null = null) {
+export function startCircuit(id: string, soft: boolean, from: FlowBack | null = null, ok = false) {
   if (mamaStop()) return;
   const C = CIRCUITS.find((x) => x.id === id); if (!C) return;
   const M = circuitMoves(C, soft); if (!M.ok) return;
+  if (!ok && !from && !inSess() && bedAsk(() => startCircuit(id, soft || circuitMoves(C, true).ok, null, true))) return;   // un circuit repris a déjà eu sa réponse
   openFlow({ keep: true, back: { k: 'ci', id, soft }, title: tr(C.name), blocks: circuitBlocks(C, M.x), done: ({ full, sec }) => {
     if (!full) return;
     const before = streak(), r = logCircuit(C, sec, soft);

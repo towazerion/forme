@@ -5104,7 +5104,7 @@ test('présentation (v0.10.153) : poids hors limites, message propre', () => {
 
 test('historique (v0.10.154) : identifiants échappés, résumé des amis mis à jour après suppression', () => {
   const src = fs.readFileSync(path.join(root, 'js/progress.ts'), 'utf8'), m = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8');
-  expect([/data-id="\$\{s\.id\}"/.test(src), (src.match(/data-id="\$\{esc\(s\.id\)\}"/g) || []).length, /toast\(tr\('Séance supprimée'\)\);\n    if \(cloudUser\(\)\) \{ cloudPushSummary\(\); cloudPushScores\(\); \}/.test(m)], [false, 9, true]);
+  expect([/data-id="\$\{s\.id\}"/.test(src), (src.match(/data-id="\$\{esc\(s\.id\)\}"/g) || []).length, /toast\(tr\('Séance supprimée'\)\);\n    if \(cloudUser\(\)\) \{ cloudPushSummary\(\); cloudPushScores\(\); \}/.test(m)], [false, 11, true]);
 });
 
 test('performance (v0.10.155) : dates et nombres identiques avec les formateurs gardés, la langue est suivie', () => {
@@ -5492,7 +5492,7 @@ test('cycle lancé pour lundi prochain (v0.10.180) : la feuille le montre et pro
 
 test('fil (v0.10.181) : retirer une autre séance ne touche pas le récap ; « Record » exact ; « Public » jamais sous 18 ans ; rappels .ics versionnés', () => {
   const fr = fs.readFileSync(path.join(root, 'js/friends.ts'), 'utf8'), fl = fs.readFileSync(path.join(root, 'js/feedlife.ts'), 'utf8');
-  if (!/if \(UI\.summary && String\(UI\.summary\.posted\) === el\.dataset\.id\) \{ UI\.summary\.posted = null;/.test(fr)) throw new Error('récap touché par une autre séance');
+  if (!/if \(UI\.summary && String\(UI\.summary\.posted\) === id\) \{ UI\.summary\.posted = null;/.test(fr)) throw new Error('récap touché par une autre séance');
   if (!/o\.cache\.gfeed = o\.cache\.gfeed\.filter\(mineOut\)/.test(fr)) throw new Error('fil du club pas nettoyé');
   if (!/myPub\(\)\.pub && isAdult\(\) \? \[\['p', 'Public'\]\]/.test(fr)) throw new Error('Public proposé sous 18 ans');
   if (!/const isRec = \(n\) => rn\.some\(\(r\) => cleanStr\(r, 32\)\.trim\(\) === cleanStr\(n, 32\)\.trim\(\)\);/.test(fl)) throw new Error('Record par préfixe');
@@ -5554,7 +5554,7 @@ test('comptes et fil (v0.10.186) : « Ne pas partager » pendant l\'envoi efface
     [/cloudSendingId = q\.id;\s*(?:\/\/[^\n]*\n\s*)?try \{ await cloudRpc\(q\.fn, q\.args[,)]/.test(cl) && /if \(o\.queue\.length < before && !sending\) return true;/.test(cl), 'ligne en cours d\'envoi'],
     [/if \(cloudUser\(\)\?\.id !== me\) throw new CloudError\(401, 'not_signed_in'\);\s*const o = cloudState\(\); o\.loc = cloudLoc\([^;]*\); o\.cache = cache;/.test(cl), 'rafraîchissement d\'un ancien compte'],
     [/export function cloudPushChallenge\(c\) \{\s*if \(foreignData\(\)\) return false;/.test(cl), 'défi depuis un autre compte'],
-    [/\(foreignData\(\) \? '' : myName\(\)\)/.test(cl), 'pseudo pris chez un autre'],
+    [/\(foreignData\(d\.user\.id\) \? '' : myName\(\)\)/.test(cl), 'pseudo pris chez un autre'],
     [/if \(cloudUser\(\)\?\.id !== who \|\| foreignData\(\)\) return c;/.test(fr), 'synchro appliquée au mauvais compte'],
     [/if \(!me \|\| foreignData\(\)\) return null;/.test(pr) && /!\('bio' in p\) \|\| foreignData\(\)\) return;/.test(pr), 'profil d\'un autre compte']]) if (!cond) throw new Error(what);
 });
@@ -11292,6 +11292,191 @@ atest('Forme+ (v0.10.311) : l\'autre téléphone, en 0.10.310, reprend un fichie
   await T.backupNow(); expect([T.S.settings.name, T.S.settings.plus?.on, srv.row.data.settings.plus?.on], ['Fichier', true, true]);
   srv.row = { ...srv.row, data: old, updated_at: '2026-12-13T12:00:00Z' }; store.delete(T.baseKey()); T.S = T.defaults(); T.S.settings.plus = plus;
   expect([await T.syncAfterSignIn(), T.S.settings.name, T.S.settings.plus?.on], ['restored', 'Fichier', true]);
+});
+
+atest('livres : passer en kilos, fermer l\'app, la rouvrir puis revenir : chaque charge prévue reprend sa valeur (25 lb devenait 30)', async () => {
+  const S0 = T.S, neuve = (n) => import(pathToFileURL(path.join(root, 'js/core.ts')).href + '?unite' + n);   // core.ts relu : comme une app rouverte
+  try {
+    T.S = T.defaults(); T.S.settings.unit = 'lb'; const x = T.E('Fentes haltères', 3, [8, 10, 12], 25, 5, 90), y = T.E('Élévations latérales poulie', 3, [12, 15, 20], 12.5, 2.5, 60); y.pre = 17.5;
+    T.S.templates = [{ id: 'u1', name: 'A', rotation: true, exercises: [x, y] }]; T.S.library = { z: { w: 35, inc: 5 } };
+    const pic = (s) => JSON.stringify([s.templates[0].exercises.map((e) => [e.w, e.inc, e.pre]), s.library.z]), a = pic(T.S); T.convertLoads('kg'); T.save(); T.saveFlush();
+    let C = await neuve(1); expect([C.S.settings.unit, C.S.templates[0].exercises[0].w], ['kg', 12.5]); C.convertLoads('lb'); expect(pic(C.S), a, 'rouverte :');
+    // une charge changée entre-temps est convertie, jamais remise à l'ancienne
+    T.convertLoads('lb'); T.convertLoads('kg'); T.S.templates[0].exercises[0].w = 20; T.save(); T.saveFlush(); C = await neuve(2); C.convertLoads('lb'); expect(C.S.templates[0].exercises.map((e) => e.w), [45, 12.5], 'changée en kilos :');
+    ctx.localStorage.setItem(T.KEY + '.unite', '{abîmé'); C = await neuve(3); C.convertLoads('lb'); expect(C.S.templates[0].exercises[1].w > 0, true, 'illisible :');
+    // mémoire pleine : cette commodité laisse sa place avant la copie de secours et la base de synchro
+    const real = ctx.localStorage; for (const k of ['.unite', '.bak', '.base']) real.setItem(T.KEY + k, 'x'); ctx.localStorage = { ...real, setItem: (k, v) => { if (k === T.KEY && real.getItem(T.KEY + '.unite') != null) throw new Error('QuotaExceededError'); real.setItem(k, v); } };
+    try { T.save(); T.saveFlush(); } finally { ctx.localStorage = real; } expect(['.unite', '.bak', '.base'].map((k) => real.getItem(T.KEY + k) != null), [false, true, true], 'pleine :'); real.removeItem(T.KEY + '.base');
+    ctx.localStorage.setItem(T.KEY + '.unite', '{}'); T.forgetLocal(); expect(ctx.localStorage.getItem(T.KEY + '.unite'), null, 'tout effacer :');
+  } finally { T.S = S0; T.save(); T.saveFlush(); }
+});
+
+atest('connexion : le profil ne se lit pas (réseau coupé) : pas connecté à moitié, l\'écran de connexion reste, et le deuxième essai passe', async () => {
+  let down = true; const server = () => fakeServer({ '/auth/v1/verify': () => tok(), '/rest/v1/profiles': () => (down ? [503, { message: 'panne' }] : [200, [{ id: 'u1', name: 'Léa', code: 'ABCD2345' }]]), '/rest/v1/rpc/i_am_adult': () => true });
+  try {
+    cloudConf(); const o = T.cloudState(); o.lost = { id: 'u1', at: Date.now(), queue: [{ id: 'q', fn: 'post_event', args: {}, key: 'ev:s1' }] }; T.cloudPut(o); let log = server(), code = null;
+    try { await T.cloudVerify('lea@exemple.fr', '123456', null); } catch (e) { code = e.status; }
+    expect([code, T.cloudUser(), !!T.cloudState().session, T.cloudState().lost?.queue.length], [503, null, false, 1], 'panne :');
+    expect(log.find((l) => l.u.startsWith('/rest/v1/profiles')).h.Authorization, 'Bearer acc1', 'lu avec la session toute neuve :');
+    down = false; server(); const p = await T.cloudVerify('lea@exemple.fr', '123456', null); expect([p.name, p.adult, T.cloudUser()?.id, T.cloudState().profile?.name], ['Léa', true, 'u1', 'Léa'], 'deuxième essai :');
+    // compte neuf dont le profil ne se crée pas : pareil
+    cloudConf(); fakeServer({ '/auth/v1/verify': () => tok(), '/rest/v1/profiles': () => [200, []], '/rest/v1/rpc/set_profile': () => [500, { message: 'panne' }] }); try { await T.cloudVerify('lea@exemple.fr', '123456', null); } catch (e) { code = e.status; } expect([code, T.cloudUser()], [500, null], 'compte neuf :');
+  } finally { cloudReset(); }
+});
+
+atest('compte neuf : la bio, la photo et la vitrine remplies sans compte restent et partent dans le compte ; un compte déjà là fait toujours foi', async () => {
+  const photo = 'data:image/jpeg;base64,' + Buffer.from('jpeg').toString('base64'), fill = () => { T.S.owner = undefined; Object.assign(T.S.settings, { name: 'Léa', bio: 'Je reprends', av: 'photo', avPhoto: photo, showGoal: false, showcase: ['s1'], profDirty: false, avPending: false }); };
+  let row = null, ago = 0; const cards = [], up = [], server = () => fakeServer({ '/storage/v1/object/avatars': (b, u) => { up.push(u); return {}; }, '/rest/v1/rpc/set_profile_card': (b) => { cards.push(b); return (row = { ...row, name: b.p_name, bio: b.p_bio, av: b.p_av, av_v: 1, showcase: b.p_showcase }); }, '/rest/v1/rpc/set_profile': (b) => (row = { id: 'u1', name: b.p_name, code: 'ABCD2345', bio: '', av: '', av_v: 0, show_goal: false, showcase: [], created_at: new Date(Date.now() - ago).toISOString() }), '/rest/v1/profiles': () => [200, row ? [row] : []], '/rest/v1/rpc/i_am_adult': () => true });
+  const mine = () => [T.S.settings.name, T.S.settings.bio, T.S.settings.av, T.S.settings.avPhoto === photo, T.S.settings.showcase];
+  try {
+    cloudConf(); fill(); server(); await T.syncProfile(await T.cloudFinishSignIn(tok(), null, 'Champion'));
+    expect(mine(), ['Champion', 'Je reprends', 'photo', true, ['s1']], 'gardés, avec le pseudo du compte :'); expect([cards.length, cards[0]?.p_bio, cards[0]?.p_name, cards[0]?.p_new_photo, up.length, T.S.settings.profDirty], [1, 'Je reprends', 'Champion', true, 1, false], 'envoyés une fois :');
+    // compte d'avant, vide exprès : c'est lui qui compte
+    cloudConf(); fill(); row = { ...row, bio: '', av: '', showcase: [], created_at: '2026-01-05T10:00:00Z' }; server(); await T.syncProfile(await T.cloudFinishSignIn(tok(), null)); expect([mine()[1], mine()[2], cards.length], ['', '', 1], 'compte ancien :');
+    // les données d'un autre compte ne partent pas dans celui-ci
+    cloudConf(); fill(); T.S.owner = 'autre'; row = null; server(); await T.syncProfile(await T.cloudFinishSignIn(tok(), null)); expect([cards.length, mine()[1], !!T.S.settings.profDirty], [1, 'Je reprends', false], 'autre compte :');
+    // créé il y a vingt minutes par un premier essai coupé, encore vide : gardés aussi ; déjà rempli depuis un autre appareil (vitrine seule) : c'est lui qui compte
+    const again = async (r) => { cloudConf(); fill(); row = r && { id: 'u1', name: 'Léa', code: 'ABCD2345', bio: '', av: '', av_v: 0, show_goal: false, showcase: [], created_at: new Date(Date.now() - 12e5).toISOString(), ...r }; server(); await T.syncProfile(await T.cloudFinishSignIn(tok(), null)); return [mine()[1], mine()[4], cards.length]; };
+    expect(await again({}), ['Je reprends', ['s1'], 2], 'premier essai coupé :'); expect(await again({ showcase: ['s10'] }), ['', ['s10'], 2], 'rempli ailleurs :');
+    ago = 3 * 36e5; expect(await again(null), ['Je reprends', ['s1'], 3], 'téléphone en avance de trois heures :');
+  } finally { cloudReset(); }
+});
+
+atest('mémoire pleine : une copie à part illisible à l\'ouverture est mise de côté, pas écrasée ni effacée par la première saisie', async () => {
+  const real = ctx.localStorage, idb = ctx.indexedDB, st = ctx.setTimeout, DB = {}, tick = async () => { for (let i = 0; i < 120; i++) await Promise.resolve(); }; let mute = false;
+  const box = (n) => (DB[n] ||= new Map()), full = () => { ctx.localStorage = { ...real, setItem: (k, v) => { if (k === T.SPARE) return real.setItem(k, v); throw new Error('QuotaExceededError'); } }; }, side = () => [...box(T.SPARE + '.cote').values()];
+  const db = (n) => ({ close() {}, transaction: () => { const t = { objectStore: () => ({ put: (v, k) => { box(n).set(k, v); return { result: k }; }, get: (k) => ({ result: box(n).get(k) }) }) }; queueMicrotask(() => t.oncomplete()); return t; } });
+  ctx.indexedDB = { open: (n) => { const r = { result: db(n) }; if (!mute) queueMicrotask(() => r.onsuccess()); return r; }, deleteDatabase: (n) => { delete DB[n]; } };
+  ctx.setTimeout = (f, ms) => { if (mute && ms === 8000) queueMicrotask(f); return 0; };
+  const keep = (v) => { T.forgetLocal(); T.save(); T.saveFlush(); real.setItem(T.SPARE, '1'); box(T.SPARE).set('etat', v); };
+  try {
+    // abîmée, téléphone toujours plein : la copie suivante ne l'écrase pas
+    keep('{abîmé'); await T.spareBack(); full(); T.S.settings.name = 'Après'; T.save(); T.saveFlush(); await tick();
+    expect([side(), JSON.parse(box(T.SPARE).get('etat')).settings.name, T.SPARE_ON], [['{abîmé'], 'Après', true], 'toujours plein :'); T.save(); T.saveFlush(); await tick(); expect(side().length, 1, 'une seule fois :');
+    ctx.localStorage = real; T.save(); T.saveFlush(); await tick(); expect([side(), !!DB[T.SPARE], T.spareWaits()], [['{abîmé'], false, false], 'de la place revenue, la copie du jour part, pas celle de côté :');
+    // abîmée, de la place revenue : mise de côté, plus relue
+    keep('{abîmé 2'); await T.spareBack(); T.save(); T.saveFlush(); await tick(); expect([side(), !!DB[T.SPARE], T.spareWaits()], [['{abîmé 2'], false, false], 'de la place :');
+    // le téléphone ne répondait pas à l'ouverture, puis répond : la bonne copie est gardée
+    const good = JSON.stringify({ ...T.S, settings: { ...T.S.settings, name: 'Séances du soir' } }); keep(good); mute = true; await T.spareBack(); mute = false; full(); T.save(); T.saveFlush(); await tick(); expect([side().length, JSON.parse(side()[0]).settings.name], [1, 'Séances du soir'], 'muet puis réveillé :');
+    // muet à l'ouverture et encore à la première saisie : on n'écrit pas par-dessus ; réveillé, la saisie d'après passe
+    ctx.localStorage = real; keep(good); await tick(); const n0 = side().length; mute = true; await T.spareBack(); full(); T.S.settings.name = 'Muet'; T.save(); T.saveFlush(); await tick();
+    expect([box(T.SPARE).get('etat') === good, side().length, T.SPARE_ON], [true, n0, false], 'toujours muet :'); mute = false; T.save(); T.saveFlush(); await tick(); expect([side().at(-1) === good, JSON.parse(box(T.SPARE).get('etat')).settings.name], [true, 'Muet'], 'réveillé :');
+    ctx.localStorage = real; T.forgetLocal(); await tick(); expect(Object.keys(DB).length, 0, 'tout effacer efface aussi la copie de côté :');
+  } finally { ctx.localStorage = real; ctx.indexedDB = idb; ctx.setTimeout = st; T.forgetLocal(); T.save(); T.saveFlush(); }
+});
+
+test('duel : l\'ami n\'est plus dans mes amis : terminé, dit pourquoi, et ne bloque plus un autre duel ; la médaille se juge comme avant', () => {
+  const ds = T.weekStart(today), D = (x) => ({ id: 'du1', t: 'p', g: 100, s: ds, e: T.addDays(ds, 6), x: 'u2', n: 'Duel · Moi contre Tom', by: '', mine: true, online: true, peers: { u2: { n: 'Tom', v: 33 } }, at: ds, ...x }), { F, set, txt, fin } = R282;
+  const mem = (...u) => u.map((user_id) => ({ challenge_id: 'du1', user_id, value: 0 })), put = (friends, members, d) => { set({ friends, members }); T.S.social.challenges = [D(d)]; }, tom = F('u2', 'Tom'), kar = F('u3', 'Karim');
+  const see = () => { const h = txt(T.defisHTML(T.cloudCache(), 'me')).replace(/\u00a0/g, ' '); return [/ En cours /.test(` ${h} `), /Voir les défis terminés \(1\)/.test(h)]; };
+  try {
+    put([tom, kar], mem('me', 'u2')); expect([T.duelGone(T.S.social.challenges[0]), T.activeDuel()?.id, !!T.duelOn(ds, T.addDays(ds, 6)), see()], [false, 'du1', true, [true, false]], 'ami :');
+    put([kar], mem('me', 'u2')); expect([T.duelGone(T.S.social.challenges[0]), T.activeDuel(), T.duelOn(ds, T.addDays(ds, 6)), T.activeChallenges().length, T.challengeLine(), see()], [true, null, null, 0, '', [false, true]], 'plus ami :');
+    expect([T.chWhen(T.S.social.challenges[0]), T.S.social.challenges.length], ['terminé', 1]); T.settleChallenges(); expect(T.S.social.challenges.length, 1, 'rien n\'est retiré :');
+    put([{ ...tom, status: 'sent' }, kar], mem('me', 'u2')); expect(T.duelGone(T.S.social.challenges[0]), true, 'redemandé en ami, pas encore accepté :');
+    put([kar], mem('me'), { peers: {} }); expect(T.duelGone(T.S.social.challenges[0]), true, 'proposé, jamais accepté :'); put([kar], mem('me', 'u2'), { mine: false, x: 'me', by: 'Tom' }); expect(T.duelGone(T.S.social.challenges[0]), true, 'proposé par lui :');
+    // le compte ne donne plus son nom (retiré avant d'accepter, ou bloqué) : celui du jour du duel sert
+    const say = (d) => T.duelFoeName(D(d)); expect([say({ peers: {} }), say({ peers: { u2: { n: 'Quelqu\'un', v: 33 } } }), say({ mine: false, x: 'me', by: 'Tom', n: 'Duel · Tom contre Moi', peers: { u2: { n: 'Quelqu\'un' } } }), say({ n: 'Duel · Moi contre Un ami' })], ['Tom', 'Tom', 'Tom', 'Un ami'], 'son nom :');
+    const doc = ctx.document; let body = ''; ctx.document = new Proxy(stub, { get: (t, k) => (k === 'querySelector' ? (s) => (s === '#sheet-body' ? { set innerHTML(v) { body = v; }, get innerHTML() { return body; } } : stub) : stub[k]) });
+    const fiche = (fr) => { put(fr, mem('me', 'u2')); T.openChallenge('du1'); return [/Tom n'est plus dans tes amis\s: ce duel est terminé\./.test(body), /data-action="ch-share"/.test(body)]; };
+    try { expect([fiche([kar]), fiche([tom, kar])], [[true, false], [false, true]], 'la fiche :'); } finally { ctx.document = doc; }
+    // ce qu'on a lu date d'avant le duel (autre téléphone), pas connecté : on ne conclut rien
+    put([kar], []); expect(T.duelGone(T.S.social.challenges[0]), false, 'liste trop vieille :'); put([kar], mem('me', 'u2')); store.delete(T.CLOUD_STORE); expect(T.duelGone(T.S.social.challenges[0]), false, 'déconnecté :');
+  } finally { fin(); }
+});
+
+test('séance supprimée : « Retirer aussi du fil » seulement si elle y est et que je suis connecté, jamais tout seul', () => {
+  const { set, ses, fin } = R282, doc = ctx.document, cf = ctx.confirm, F0 = ctx.fetch; let btn = null, el = null; const node = () => { const n = { classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, style: { setProperty() {} }, append: (a, b) => { btn = b; }, querySelectorAll: () => [], remove() {}, set textContent(v) { this.t = v; if (this === el) btn = null; }, get textContent() { return this.t; } }; return n; };
+  el = node(); ctx.document = new Proxy(stub, { get: (t, k) => (k === 'querySelector' ? (s) => (s === '#toast' ? el : stub) : k === 'createElement' ? () => node() : k === 'activeElement' ? null : stub[k]) }); ctx.confirm = () => true; ctx.fetch = () => new Promise(() => {});
+  const one = (id) => ({ id, name: 'Dos', date: today, end: Date.now(), duration: 3000, results: [] }), del = (id, c, more) => { set({ feed: [ses(9, 'me', 5, { u: 'p1' }), ses(8, 'u2', 5, { u: 'p2' })], ...c }, more); T.S.sessions = [one(id)]; T.ACTIONS['session-del']({ dataset: { id } }); return [T.S.sessions.length, el.textContent, btn?.textContent || '']; }, out = () => T.cloudState().queue.filter((q) => q.fn === 'delete_event').map((q) => q.args.p_u);
+  try {
+    expect(del('p1'), [0, 'Séance supprimée', 'Retirer aussi du fil']); expect([out(), T.cloudCache().feed.length], [[], 2], 'rien ne part sans un appui :');
+    btn.onclick(); expect([out(), T.cloudCache().feed.map((e) => e.data.u), el.textContent], [['p1'], ['p2'], 'Séance retirée de ton activité'], 'touché :');
+    expect(del('p3'), [0, 'Séance supprimée', ''], 'jamais partagée :'); expect(del('p2'), [0, 'Séance supprimée', ''], 'la ligne d\'un ami :');
+    expect(del('p4', {}, { queue: [{ id: 'q', fn: 'post_event', args: {}, key: 'ev:p4' }] })[2], 'Retirer aussi du fil', 'pas encore partie :'); btn.onclick(); expect([T.cloudState().queue.some((q) => q.key === 'ev:p4'), out()], [false, []]);
+    cloudReset(); T.S.sessions = [one('p1')]; T.ACTIONS['session-del']({ dataset: { id: 'p1' } }); expect([T.S.sessions.length, btn], [0, null], 'sans compte :');
+  } finally { ctx.document = doc; ctx.confirm = cf; ctx.fetch = F0; fin(); }
+});
+
+test('séance de cardio passée : sa distance se corrige, en km ou en miles ; le reste de la séance ne bouge pas', () => {
+  const doc = ctx.document, c0 = { track: 'run', act: 'run', stage: 2, n: 9, feel: 'ok', full: true, kcal: 310, km: 5.2, mod: 10, vig: 20, next: 'keep', up: false }, one = () => ({ id: 'cd1', tplId: 't', name: 'Course', date: day(3), end: 1, duration: 1800, results: [], note: 'pluie', cardio: { ...c0 } });
+  let typed = {}, body = ''; ctx.document = new Proxy(stub, { get: (t, k) => (k === 'querySelector' ? (s) => (s in typed ? { value: typed[s] } : s === '#sheet-body' ? { set innerHTML(v) { body = v; }, get innerHTML() { return body; } } : stub) : k === 'querySelectorAll' ? () => [] : stub[k]) });
+  const fix = (v) => { T.editOld('cd1'); typed = { '#he-km': v }; const s = T.edSave(); typed = {}; T.UI.hE = null; return s && T.S.sessions[0].cardio.km; };
+  try {
+    T.S.sessions = [one()]; T.editOld('cd1'); expect([/id="he-km"[^>]*value="5,2"/.test(body), /he-min|he-xadd/.test(body)], [true, false], 'la feuille :');
+    expect(fix('8,25'), 8.25); expect(T.S.sessions, [{ ...one(), cardio: { ...c0, km: 8.25 } }], 'rien d\'autre ne change :');
+    expect([fix(''), fix('6'), fix('0'), fix('5'), fix('900'), fix('abc'), fix('-3'), T.S.sessions[0].cardio.km], [null, 6, null, 5, null, null, null, 5], 'vide : pas de distance ; impossible : refusée, l\'ancienne reste :');
+    T.S.settings.distUnit = 'mi'; T.S.sessions = [one()]; T.S.sessions[0].cardio.km = 5.24; T.editOld('cd1'); expect(/id="he-km"[^>]*value="3,26"/.test(body), true); expect([fix('3,26'), fix('3,1')], [5.24, 4.99], 'miles : pas touchée, elle garde sa valeur exacte :');
+    T.S.sessions[0].cardio.act = 'rope'; T.UI.hE = null; T.editOld('cd1'); expect(T.UI.hE, null, 'corde à sauter : pas de distance');
+  } finally { ctx.document = doc; T.UI.hE = null; }
+});
+
+// ---------- v0.10.312 · écrans, repas, santé ----------
+test('fièvre notée (v0.10.312) : tout ce qui démarre un effort demande d\'abord, « Y aller doucement » lance la version douce, jamais un refus', () => {
+  const A = { id: 'A', name: 'A', rotation: true, exercises: [{ id: 'x', ...ex({ rest: 90 }) }, { id: 'y', ...ex({ name: 'Leg curl', rest: 90 }) }] }, C = { id: 'C', name: 'Course', rotation: true, exercises: [], cardio: { track: 'run0', stage: 2, ok: 0, bad: 0 } }, W = { id: 'W', name: 'Marche', rotation: true, exercises: [], cardio: { track: 'walk', stage: 0, ok: 0, bad: 0 } };
+  const wipe = () => { T.S.active = null; T.S.outing = null; T.FL.o = null; T.UI.mini = null; }, on = () => (T.S.active ? T.S.active.kind || (T.S.active.free ? 'libre' : 'muscu') : T.S.outing ? `sortie ${T.S.outing.act}` : T.FL.o ? 'lecteur' : null);
+  const PATHS = { muscu: () => T.startSession('A'), course: () => T.startSession('C'), marche: () => T.startSession('W'), copie: () => T.startSession(null, { tpl: { id: 'z', name: 'Z', exercises: A.exercises } }), courte: () => T.startSession('A', { short: true }), libre: () => T.startFree(), sortie: () => T.startOuting('run'), circuit: () => T.startCircuit('full', false), minuteur: () => T.startTimer({ w: 20, r: 10, n: 8 }, 'Tabata') };
+  const all = (k) => { T.S.care = { zones: [], sick: k ? { s: today, k } : null, after: 0 }; return Object.values(PATHS).map((go) => { wipe(); T.S.templates = JSON.parse(JSON.stringify([A, C, W])); go(); return on(); }); };
+  const started = ['muscu', 'cardio', 'cardio', 'muscu', 'muscu', 'libre', 'sortie run', 'lecteur', 'lecteur'];
+  try {
+    expect([all(null), all('light')], [started, started], 'en forme ou enrhumé, rien ne change :');
+    expect(all('heavy'), started.map(() => null), 'fièvre : la question d\'abord');
+    const easy = Object.values(PATHS).map((go) => { wipe(); T.S.templates = JSON.parse(JSON.stringify([A, C, W])); go(); T.ACTIONS['bed-go']({}); return on(); });
+    expect(easy, ['muscu', 'cardio', 'sortie walk', 'muscu', 'muscu', 'libre', 'sortie run', 'lecteur', 'lecteur'], 'y aller doucement :');
+    wipe(); T.startSession('A'); T.ACTIONS['bed-go']({}); expect([T.S.active.soft, T.S.active.items.map((x) => [x.sets, x.w])], [true, [[2, 50], [2, 50]]], 'version douce :');
+    wipe(); T.startSession('C'); T.ACTIONS['bed-go']({}); expect([!!T.S.active.soft, T.S.active.stage < 2], [true, true], 'un palier plus facile :');
+    wipe(); T.startFree(); T.ACTIONS['bed-rest']({}); T.ACTIONS['bed-go']({}); expect(on(), null, 'me reposer :');
+    wipe(); T.startCircuit('full', false, { k: 'ci', id: 'full', title: '', i: 0, sec: 0, p: 0, all: 60, at: Date.now() }); expect(on(), 'lecteur', 'un circuit repris a déjà eu sa réponse :');
+  } finally { wipe(); T.closeFlow(); T.flowForget(); T.S.care = undefined; }
+});
+test('repas en une phrase (v0.10.312) : plusieurs menus, un poids pour plusieurs personnes, bonbons piment', () => {
+  T.S.meals = {}; const L = (o) => { for (const [q, a] of Object.entries(o)) expect(lire283(q), a, q); };
+  L({ '2 menus big mac': ['Burger classique 440', 'Frites 300', 'Soda (cola) 660'], 'trois menus kebab': ['Kebab 1050', 'Frites 450', 'Soda (cola) 990'], '2 menus big mac avec 2 cocas zéro': ['Burger classique 440', 'Frites 300', 'Cola zéro 660'], 'un menu nuggets': ['Nuggets de poulet 120', 'Frites 150', 'Soda (cola) 330'], 'un menu big mac': ['Burger classique 220', 'Frites 150', 'Soda (cola) 330'], 'la moitié d\'un menu big mac': ['Burger classique 110', 'Frites 75', 'Soda (cola) 165'],
+    '500 g de pâtes et 200 g de poulet pour deux': ['Pâtes cuites 250', 'Blanc de poulet cuit 100'], '200 g de poulet pour deux et 150 g de riz': ['Blanc de poulet cuit 100', 'Riz blanc cuit 150'], '500 g de pâtes pour deux': ['Pâtes cuites 250'], '500 g de pâtes pour deux personnes': ['Pâtes cuites 250'], '600 g de riz pour 3 personnes et 2 œufs': ['Riz blanc cuit 200', 'Œuf entier 110'], '1 kg de lasagnes pour quatre': ['Lasagnes 250'], '500 g pour deux de pâtes': ['Pâtes cuites 250'], '200 g de pâtes pour moi': ['~Pâtes cuites 200'],
+    '4 bonbons piment': ['~Falafel 80'], 'bonbons piment': ['~Falafel 100'], '3 bonbons': ['Bonbons 15'], 'bonbons haribo': ['Bonbons 30'], '100 g de bonbons': ['Bonbons 100'] });
+  T.setLang('en'); try { L({ '2 big mac meals': ['Burger classique 440', 'Frites 300', 'Soda (cola) 660'], '500 g of pasta for two': ['Pâtes cuites 250'], '500 g pasta for 2 people': ['Pâtes cuites 250'] }); } finally { T.setLang('fr'); }
+});
+test('recherche d\'un repas (v0.10.312) : le lecteur d\'écran dit le repas compris, pas « 0 résultat »', () => {
+  T.S.meals = {}; const say = (q) => T.foundTxt(T.mealListHTML(q)).replace(/[\u00a0\u202f]/g, ' ');
+  expect(/^Ton repas : Ajouter les 3 aliments · \d+ kcal$/.test(say('200 g de poulet, 150 g de riz et 1 banane')), true, say('200 g de poulet, 150 g de riz et 1 banane'));
+  expect([/^\d+ résultats$/.test(say('riz')), say('zzzzqq')], [true, '0 résultat']);
+});
+test('série au poids du corps (v0.10.312) : « PC » en français, « BW » en anglais', () => {
+  const t = () => [T.logTxt({ reps: 17, w: null }), T.logTxt({ reps: 8, w: 0 })]; expect(t(), ['17 × PC', '8 × PC']);
+  T.setLang('en'); try { expect(t(), ['17 × BW', '8 × BW']); } finally { T.setLang('fr'); }
+});
+test('historique (v0.10.312) : après « Voir plus », le focus va à la première nouvelle séance, seulement s\'il était sur le bouton', () => {
+  const doc = globalThis.document, el = {}, seen = [], rows = Array.from({ length: 26 }, (_, i) => ({ focus: () => seen.push(i) })), as = (a) => { globalThis.document = new Proxy(stub, { get: (t, k) => (k === 'activeElement' ? a : k === 'querySelectorAll' ? (s) => (s === '.hist-card .hist-row' ? rows : []) : stub), set: () => true }); };
+  try { T.UI.histN = 6; as(el); T.ACTIONS['hist-more'](el); expect([seen, T.UI.histN], [[6], 26]); as({}); T.UI.histN = 6; T.ACTIONS['hist-more'](el); expect(seen, [6], 'focus ailleurs :'); } finally { globalThis.document = doc; T.UI.histN = undefined; }
+});
+test('sélecteur de charge (v0.10.312) : le chiffre s\'ajuste une fois la feuille ouverte, et quand on tape', () => {
+  const doc = globalThis.document, gcs = globalThis.getComputedStyle, s = { hidden: true, dataset: {}, classList: { remove() {}, toggle() {}, contains: () => false }, querySelector: () => null, contains: () => true }, v = { style: {}, get clientWidth() { return s.hidden ? 0 : 112; }, get scrollWidth() { return s.hidden ? 0 : 150; } };
+  const box = { textContent: '', innerHTML: '' }; globalThis.getComputedStyle = () => ({ fontSize: '84px', getPropertyValue: () => '' });
+  globalThis.document = new Proxy(stub, { get: (t, k) => (k === 'querySelector' ? (q) => (q === '#sheet' ? s : q === '#step-val' ? v : /^#sheet-(title|body)$/.test(q) ? box : null) : k === 'body' ? { children: [], dataset: {} } : k === 'activeElement' ? null : stub), set: () => true });
+  try { T.openStepper({ title: 'x', value: 100, unit: 'kg', onOk: () => {} }); expect([s.hidden, v.style.fontSize], [false, '62px']); } finally { globalThis.document = doc; globalThis.getComputedStyle = gcs; }
+  expect(/=== 'step-val'\) \{[^}]*fitStep\(\)/.test(fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8')), true, 'en tapant :');
+});
+test('rangées qui défilent (v0.10.312) : au bout, le geste ne devient pas « page précédente » ; toutes celles de styles.css sont connues', () => {
+  const r = (x) => ({ scrollLeft: x, scrollWidth: 700, clientWidth: 340 });
+  expect([T.atRowEnd(r(0), 20), T.atRowEnd(r(0), -20), T.atRowEnd(r(120), 20), T.atRowEnd(r(120), -20), T.atRowEnd(r(360), -20), T.atRowEnd(r(360), 20), T.atRowEnd(null, 20)], [true, false, false, false, true, false, false]);
+  const mv = (x, y, at, cancelable = true) => { let n = 0; const e = { touches: [{ clientX: x, clientY: y }], cancelable, target: { closest: (q) => (q === T.ROWS ? at : null) }, preventDefault: () => n++ }; return T.rowMove(e) === (n === 1) && n === 1; };   // le doigt posé en 0, 0
+  expect([mv(20, 2, r(0)), mv(-20, 2, r(360)), mv(20, 2, r(120)), mv(20, 40, r(0)), mv(20, 2, null), mv(20, 2, r(0), false), mv(3, 0, r(0))], [true, true, false, false, false, false, false], 'arrêté au bout seulement, jamais un appui qui tremble :');
+  expect(/\$\('#sheet'\)[^\n]*'touchmove'[^\n]*\n\s*if \(rowMove\(e\)/.test(fs.readFileSync(path.join(root, 'js/gestes.ts'), 'utf8')), true, 'branché sur la feuille :');
+  const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8'), rows = [...css.matchAll(/^(\.[\w-]+) \{[^}]*overflow-x: (?:auto|scroll)/gm)].map((m) => m[1]);
+  expect([rows.length > 4, rows.filter((x) => !T.ROWS.split(', ').includes(x))], [true, []]);
+});
+test('bilan du mois (v0.10.312) : un gros total en livres reste sur une ligne', () => {
+  const lift = (w) => { T.S.sessions = [{ id: 's', name: 'A', date: today, end: Date.now(), duration: 3600, results: [{ name: 'Chest press', sets: 3, reps: 10, w, outcome: 'done' }] }]; return / long"><b>/.test(T.monthCard()); };
+  T.S.settings.unit = 'kg'; expect(lift(2600), false, 'en tonnes :'); T.S.settings.unit = 'lb'; expect([lift(20), lift(2600)], [false, true], 'en livres :');
+  expect(/@media \(max-width: 22\.49em\) \{ \.recap-card \.stat\.long b \{[^}]*white-space: nowrap/.test(fs.readFileSync(path.join(root, 'styles.css'), 'utf8')), true);
+});
+test('contrastes (v0.10.312) : petits textes au-dessus de 4,5:1, les fonds ne changent pas', () => {
+  const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8'), rgb = (h) => [0, 2, 4].map((i) => parseInt(h.slice(1 + i, 3 + i), 16)), lum = (c) => c.map((v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0), ct = (a, b) => { const [x, y] = [lum(rgb(a)), lum(rgb(b))].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  const ink = (re) => re.exec(css)?.[1];
+  const pill = ink(/html:not\(\.dark\) \.pill\.orange \{ color: (#\w{6})/);   // les chiffres blancs de la cloche et de Défis restent : identité (choix du propriétaire)
+  expect(ct(pill, '#f6e8cf') >= 4.5, true);
+  const del = ink(/\n\.sx-tools button\.danger-text \{ color: (#\w{6})/), delD = ink(/html\.dark \.sx-tools button\.danger-text \{ color: (#\w{6})/); expect([ct(del, '#e1e1e9') >= 4.5, ct(delD, '#32353d') >= 4.5], [true, true], '« Retirer » sur son bouton gris :');
+  expect([/button\.plain\.danger-text \{ opacity: 1; \}/.test(css), /\.am-wkc-h button\.mini \{[^}]*opacity: 1/.test(css)], [true, true], 'texte pâli :');
 });
 
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même

@@ -5,7 +5,7 @@ import { forget, once, S, addDays, dk, groupOf, round1, save, uid, weekStart } f
 import { defaultVis } from './feedlife.ts';
 import { challengeValue, cleanStr, medalsSummary, myName, profileSummary, social } from './social.ts';
 import { earnedBadges, sessionRecords, sessionSets } from './stats.ts';
-import { SHOWCASE_NO } from './profile.ts';
+import { SHOWCASE_NO, keepProfile } from './profile.ts';
 import { photoWipe } from './sync.ts';
 import { toast } from './ui.ts';
 import type { CloudOpts } from './types.ts';
@@ -191,14 +191,19 @@ export async function cloudVerify(email, code, name = myName()) {   // name null
   const d = await cloudFetch('/auth/v1/verify', { method: 'POST', body: { type: 'email', email: cleanEmail(email), token: String(code || '').replace(/\D/g, '') }, auth: false });
   return cloudFinishSignIn(d, name);
 }
-/** Session ouverte (code e-mail ou Google) : on la range, puis le profil est repris, ou créé s'il n'existe pas.
+/** Session ouverte (code e-mail ou Google) : le profil est repris, ou créé s'il n'existe pas, puis la session est rangée.
+    Dans cet ordre : rangée d'abord, un réseau coupé pendant la lecture laissait connecté à moitié (écran fermé, sauvegarde du compte jamais reprise).
     name : pseudo à imposer. null : garder celui du compte ; s'il n'y en a pas encore, prendre fallback. */
 export async function cloudFinishSignIn(d, name, fallback = '') {
-  cloudSaveSession(d);
+  if (!d?.access_token || !d.refresh_token || !d.user?.id) throw new CloudError(0, 'bad_code');
+  const as = { auth: false, headers: { Authorization: `Bearer ${d.access_token}` } };
   // v0.9.89 : une lecture en échec n'est pas « pas de profil » (sinon le pseudo choisi serait remplacé par le prénom Google)
-  const known = name ? null : await withAdult((await cloudGet('profiles', `select=${PROFILE_COLS}&id=eq.${cloudUser().id}`))[0]);
-  const p = known || await cloudRpc('set_profile', { p_name: cleanStr(name || fallback || (foreignData() ? '' : myName()) || 'Moi', 20) || 'Moi' });
+  const known = name ? null : (await cloudFetch(`/rest/v1/profiles?select=${PROFILE_COLS}&id=eq.${d.user.id}`, as))[0];
+  const row = known || await cloudFetch('/rest/v1/rpc/set_profile', { method: 'POST', body: { p_name: cleanStr(name || fallback || (foreignData(d.user.id) ? '' : myName()) || 'Moi', 20) || 'Moi' }, ...as });
+  cloudSaveSession(d);
+  const p = known ? await withAdult(row) : row;
   const o = cloudState(); o.profile = p; cloudPut(o);
+  if ((!known && !name) || Date.now() - Date.parse(p.created_at) < 36e5) keepProfile(p);   // compte tout neuf (une heure : le premier essai a pu créer le profil, puis perdre le réseau)
   cloudPushFresh();
   return p;
 }
@@ -343,7 +348,7 @@ export function cloudFlush() {
 
 /* ---------- Ce que l'app envoie ---------- */
 /** v0.10.169 · données d'un autre compte sur ce téléphone (avant le choix « Un autre compte ») : ni résumé ni scores calculés dessus. */
-export const foreignData = () => !!S.owner && S.owner !== cloudUser()?.id;
+export const foreignData = (id = cloudUser()?.id) => !!S.owner && S.owner !== id;
 /** v0.10.266 · envoi automatique : seulement si ce téléphone a relu le compte depuis moins d'un jour. Sinon il attend la synchro : une tablette restée fermée envoyait ses vieilles semaines, et l'ami perdait la série à deux. */
 export function cloudPushFresh() { if (Date.now() - Date.parse(cloudState().syncAt || '') < 864e5) return cloudPushSummary(); lateSummary = true; return false; }
 export const cloudPushSummary = () => (foreignData() ? false : cloudQueue('put_summary', { p_data: cloudSummary() }, 'summary'));
@@ -370,6 +375,11 @@ export function cloudSessionEvent(s, hide: string[] = []) {
 export function cloudPostSession(s, hide: string[] = []) {
   const ev = cloudSessionEvent(s, hide);
   return ev ? cloudQueue('post_event', { p_kind: ev.kind, p_data: ev.data }, `ev:${ev.data.u}`) : false;
+}
+/** Cette séance est-elle dans mon fil : partie (d'après la dernière lecture), ou en attente d'envoi ? */
+export function isPosted(id) {
+  const u = String(id).slice(0, 24), o = cloudState(), me = cloudUser()?.id;
+  return !!me && (o.queue.some((q) => q.key === `ev:${u}`) || [...(o.cache?.feed || []), ...(o.cache?.gfeed || [])].some((e) => e.user_id === me && e.data?.u === u));
 }
 /** « Ne pas partager » : encore dans la file → on l'en retire ; déjà parti → on demande au serveur de l'effacer. */
 export function cloudUnpost(id) {

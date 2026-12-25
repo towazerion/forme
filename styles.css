@@ -178,6 +178,7 @@ label.field > span { display: block; font-size: 0.75rem; font-weight: 620; color
 .pill.green { background: rgba(52, 199, 89, .15); color: var(--green-ink); }
 .pill.blue { background: rgba(0, 122, 255, .12); color: #0062cc; }
 .pill.orange { background: rgba(255, 149, 0, .15); color: var(--orange-ink); }
+html:not(.dark) .pill.orange { color: #c03200; }   /* v0.10.312 : 4,6:1 au lieu de 4,4 */
 
 /* Accueil */
 .hero-title { font-size: 2.375rem; font-weight: 750; letter-spacing: -.045em; margin: 2px 0 14px; }
@@ -836,6 +837,7 @@ input.switch:focus-visible { outline: 2.5px solid rgba(47,107,255,.6); outline-o
 .chips.center { justify-content: center; }
 .center { text-align: center; }
 .danger-text { color: var(--red, #ff3b30); }
+button.plain.danger-text { opacity: 1; }   /* v0.10.312 : le rouge pâli à 80 % passait sous 4,5:1 (« Effacer mes données », « Retirer », « Supprimer cette séance ») */
 .meal-tap { display: block; min-height: 0; padding: 0; text-align: left; background: none; box-shadow: none; color: inherit; font: inherit; }
 .meal-tap b { font-weight: 650; }
 .copy-meal { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 0; margin-top: 12px; padding: 12px 14px; text-align: left;
@@ -2807,6 +2809,8 @@ button.hero-feel { padding: 3px 4px; min-height: 32px; }
 .sx-tools button .ic { width: 15px; height: 15px; margin: 0; }
 .sx-tools button .ic.flip { transform: rotate(180deg); }
 .sx-tools button:disabled { opacity: .35; }
+.sx-tools button.danger-text { color: #c60013; }   /* v0.10.312 : « Retirer » est sur un bouton gris : 4,7:1 au lieu de 4,1 */
+html.dark .sx-tools button.danger-text { color: #ff7f78; }
 .sx-add { margin: 2px 0 12px; }
 .sx-empty { text-align: center; }
 .sx-keep { gap: 12px; align-items: center; }
@@ -3100,7 +3104,7 @@ span.am-rb.zero { opacity: .45; }
 .fd-say { margin: 10px 0 0; }
 .am-wkc-h { align-items: center; }
 .am-wkc-h > span { display: grid; min-width: 0; }
-.am-wkc-h button.mini { display: inline-flex; align-items: center; flex: none; min-height: 42px; padding: 0 0 0 8px; white-space: nowrap; font-size: 0.8438rem; font-weight: 640; color: var(--muted); }
+.am-wkc-h button.mini { display: inline-flex; align-items: center; flex: none; min-height: 42px; padding: 0 0 0 8px; white-space: nowrap; font-size: 0.8438rem; font-weight: 640; color: var(--muted); opacity: 1; }
 .am-wkc-h button .ic { width: 14px; height: 14px; margin: 0 0 0 2px; }
 .fr-nudge-big { margin: 12px 0 4px; }
 
@@ -3737,6 +3741,8 @@ body.kb .sheet-panel { max-height: calc(100dvh - var(--kb, 0px) - 24px); padding
 .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .stat { min-width: 0; }
 .stat b { font-size: min(1.625rem, 8.2vw); overflow-wrap: anywhere; }
+/* v0.10.312 : en livres, « 172 941 lb » se coupait dans le bilan du mois, petit écran ou grand texte */
+@media (max-width: 22.49em) { .recap-card .stat.long b { font-size: min(1.625rem, 6vw); white-space: nowrap; } .recap-card .stat.long b small { font-size: min(0.9375rem, 4vw); } }
 /* v0.10.245 : « 18 940 lb » se coupait au milieu du nombre */
 .stats.three .stat b { font-size: min(1.375rem, 5.4vw); white-space: nowrap; letter-spacing: -.05em; }
 .stat span { font-size: min(0.7812rem, 4.6vw); overflow-wrap: break-word; }

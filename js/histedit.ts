@@ -1,11 +1,12 @@
 import { goTo } from './main.ts';
 import { cycleGentle } from './cycle.ts';
 import { careLoad } from './care.ts';
+import { withKm } from './cardio.ts';
 import { mamaHold, pregInfo } from './mama.ts';
 import { busySess } from './pace.ts';
 import { pl, tr } from './i18n.ts';
 import { cloudPushScores, cloudPushSummary, cloudUser } from './cloud.ts';
-import { $, S, U, UI, addDays, catalogOf, dk, esc, fmtDate, fold, newExercise, norm, num, openExPicker, round2, save, timed, tplById, uid, kg, topW, turnFirst, ld } from './core.ts';
+import { $, S, U, UI, addDays, catalogOf, dk, esc, fmtDate, fold, newExercise, norm, num, openExPicker, round2, save, timed, tplById, uid, kg, topW, turnFirst, ld, DU, distK, distV } from './core.ts';
 import { checkGoals, goalsBack } from './lifts.ts';
 import { levelKeep } from './level.ts';
 import { openSession } from './progress.ts';
@@ -24,7 +25,7 @@ const MIN_DAY = '2000-01-01', MAX_SETS = 12, MAX_X = 20;
 /** Un exercice du brouillon : ses séries une à une. base : le résultat d'origine (séance modifiée) ; o : la série d'origine
     (côtés, reps en réserve) ; was : les séries telles qu'ouvertes, pour savoir si quelque chose a changé. */
 interface EdItem { name: string; bw: boolean; sets: { reps: number | null; w: number | null; o?: any }[]; base?: any; was?: string }
-const ed = () => UI.hE as { id: string | null; date: string; min: number; name: string; tplId?: string; items: EdItem[]; sig?: string } | null;
+const ed = () => UI.hE as { id: string | null; date: string; min: number; name: string; tplId?: string; items: EdItem[]; sig?: string; km?: number | null } | null;   // km : une séance de cardio, dont seule la distance se corrige
 
 const sig = (sets) => JSON.stringify(sets.map((s) => [s.reps, s.w]));
 const setsOf = (r): { reps: number; w: number | null; o?: any }[] => (r.log?.length ? r.log.map((l) => ({ reps: l.reps, w: l.w ?? r.w ?? null, o: l })) : Array.from({ length: Math.min(MAX_SETS, r.sets || 1) }, () => ({ reps: r.outcome === 'fail' || r.outcome === 'easy' ? r.actual ?? r.reps : r.reps, w: r.w ?? null })));
@@ -45,7 +46,8 @@ export function editNew(tplId?: string) {
   edSheet();
 }
 export function editOld(id: string) {
-  const s = S.sessions.find((x) => x.id === id); if (!s || s.cardio) return;
+  const s = S.sessions.find((x) => x.id === id); if (!s || (s.cardio && !withKm(s.cardio))) return;
+  if (s.cardio) { UI.hE = { id, date: s.date, min: 0, name: s.name, items: [], km: s.cardio.km ?? null }; return edSheet(); }
   UI.hE = { id, date: s.date, min: Math.max(1, Math.round((s.duration || 0) / 60)), name: s.name, tplId: s.tplId,
     items: s.results.map((r) => { const sets = r.outcome === 'skip' ? [] : setsOf(r); return { name: r.name, bw: !!catalogOf(r.name)?.bw, sets, base: r, was: sig(sets) }; }) };
   edSheet();
@@ -55,6 +57,13 @@ export function edSheet() {
   const e = ed(); if (!e) return;
   UI.pickFor = null; if (e.sig == null) e.sig = edSig(e);
   $('#sheet-title').textContent = tr(e.id ? 'Modifier la séance' : 'Séance passée');
+  if (e.km !== undefined) {
+    $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 10px">${esc(tr(e.name))} · ${fmtDate(e.date, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+    <label class="field"><span>${tr('Distance ({u})', { u: DU() })}</span><input type="text" inputmode="decimal" id="he-km" value="${kmTxt(e.km)}" maxlength="6"></label>
+    <button class="plain block" data-action="he-cancel">${tr('Annuler')}</button>
+    <div class="go-stick"><button class="primary block big" data-action="he-save">${tr('Enregistrer')}</button></div>`;
+    return showSheet();
+  }
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 10px">${esc(tr(e.name))}</p>
     <div class="grid2"><label class="field"><span>${tr('Date')}</span><input type="date" id="he-date" value="${esc(e.date)}" min="${MIN_DAY}" max="${dk()}"></label>
       <label class="field"><span>${tr('Durée (min)')}</span><input type="text" inputmode="numeric" id="he-min" value="${e.min}" maxlength="3"></label></div>
@@ -71,16 +80,22 @@ export function edSheet() {
   showSheet();
 }
 /** Ce que contient le brouillon, pour savoir s'il a changé. */
-const edSig = (e) => JSON.stringify([e.date, e.min, e.items.map((x) => [x.name, sig(x.sets)])]);
+const edSig = (e) => JSON.stringify([e.date, e.min, e.km, e.items.map((x) => [x.name, sig(x.sets)])]);
 /** v0.10.270 · feuille fermée d'un appui à côté : une correction tapée se perdait sans un mot. Lu juste avant la fermeture (main.ts). */
 export function edLeave() {
-  const e = ed(); if (!e || !document.querySelector('#sheet-body #he-date')) return;
+  const e = ed(); if (!e || !document.querySelector('#sheet-body :is(#he-date, #he-km)')) return;
   edRead(); if (edSig(e) === e.sig) { UI.hE = null; return; }
   toast(tr('Modifications non enregistrées'), () => { UI.hE = e; edSheet(); }, tr('Reprendre'));
 }
-/** Ce qui est tapé entre dans le brouillon (avant chaque nouveau dessin et à l'enregistrement). */
+const kmTxt = (km) => (km == null ? '' : kg(distV(km)));
+/** Ce qui est tapé entre dans le brouillon (avant chaque nouveau dessin et à l'enregistrement). Rend false si la distance tapée ne se peut pas : l'ancienne reste. */
 export function edRead() {
   const e = ed(); if (!e) return;
+  if (e.km !== undefined) {   // vide ou 0 : pas de distance ; pas touchée : sa valeur exacte (en miles, l'affichage arrondit)
+    const v = String($('#he-km')?.value ?? '').trim(), n = distK(num(v)); if (v === kmTxt(e.km)) return;
+    if (v && (n == null || n < 0 || n >= 500)) return false;
+    e.km = n ? round2(n) : null; return;
+  }
   const d = $('#he-date')?.value; if (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)) e.date = d;
   const m = num($('#he-min')?.value); if (m != null && Math.round(m) !== e.min) e.min = Math.min(600, Math.max(1, Math.round(m)));
   document.querySelectorAll<HTMLInputElement>('#sheet-body [data-he]').forEach((el) => { const s = e.items[+el.dataset.j]?.sets[+el.dataset.k]; if (s && el.value !== val(s[el.dataset.he])) s[el.dataset.he] = num(el.value); });   // v0.10.309 : un champ pas touché garde sa valeur exacte (132,277 lb affiché 132,5 devenait 132,5 à l'enregistrement, avec un faux record)
@@ -109,9 +124,17 @@ export function edResults(items: EdItem[], before = S.sessions, tplId?: string) 
   }
   return out;
 }
+function edKm(e) {
+  const old = S.sessions.find((x) => x.id === e.id); if (!old?.cardio) return null;
+  const s = { ...old, cardio: { ...old.cardio, km: e.km } };
+  S.sessions = S.sessions.map((x) => (x === old ? s : x)); UI.hE = null; save();
+  if (cloudUser()) { cloudPushSummary(); cloudPushScores(); }
+  return s;
+}
 export function edSave() {
   const e = ed(); if (!e) return null;
-  edRead();
+  if (edRead() === false) { toast(tr('Vérifie la distance')); return null; }
+  if (e.km !== undefined) return edKm(e);
   if (e.date > dk() || e.date < MIN_DAY) { toast(tr('Choisis une date passée')); return null; }
   const old = e.id ? S.sessions.find((x) => x.id === e.id) : null;
   const results = edResults(e.items, S.sessions.filter((x) => x !== old && x.date < e.date), e.tplId);

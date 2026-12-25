@@ -1712,6 +1712,19 @@ export default {
   // Forme+, relecture d'ensemble (v0.10.311)
   'Aucun paiement, aucune carte. Un appui l\'active, et tu l\'arrêtes quand tu veux.': 'No payment, no card. One tap turns it on, and you can stop it whenever you want.',
   'Le lancer active aussi le mode avancé, dans Réglages.': 'Starting it also turns on advanced mode, in Settings.',
+  'Distance ({u})': 'Distance ({u})',
+  'Vérifie la distance': 'Check the distance',
+  'Retirer aussi du fil': 'Remove from feed too',
+  // Défauts « données et amis » (décembre 2026)
+  '{x} n\'est plus dans tes amis : ce duel est terminé. Tu peux en proposer un autre.': '{x} is no longer one of your friends: this duel is over. You can suggest another one.',
+  // fièvre notée : prévenir avant toute séance (v0.10.312)
+  'Repos conseillé': 'Rest recommended',
+  'Me reposer': 'Rest',
+  'Ta séance t\'attend.': 'Your workout will wait.',
+  'Y aller doucement': 'Take it easy',
+  'À petite allure. Arrête-toi si tu te sens mal.': 'Keep it gentle. Stop if you feel unwell.',
+  // série au poids du corps (v0.10.312)
+  'PC': 'BW',
   'Découvrir Forme+': 'Discover Forme+',
   'moins longtemps : {a} s → {b} s': 'less time: {a} s → {b} s',
   'conseillé : {a} à {b}': 'recommended: {a} to {b}',

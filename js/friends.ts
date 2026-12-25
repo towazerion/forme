@@ -630,6 +630,8 @@ async function dropDead() {
 /** Quelqu'un d'autre que moi voit-il mes séances ? */
 export const watched = (c = cloudCache()) => friendsOnly(c).length > 0 || (c?.gmembers || []).some((m) => m.user_id !== cloudUser()?.id);
 const noAdd = (id) => { const o = cloudState(); o.noadd = { ...(o.noadd || {}), [id]: dk() }; cloudPut(o); };
+/** Retire une de mes séances du fil, photo comprise. */
+export function unpostSession(id: string) { cloudUnpost(id); dropSessionPhoto(id); const c = cloudCache(); if (c) { const o = cloudState(); const mineOut = (e) => e.data?.u !== id || e.user_id !== cloudUser().id; o.cache.feed = c.feed.filter(mineOut); if (Array.isArray(o.cache.gfeed)) o.cache.gfeed = o.cache.gfeed.filter(mineOut); cloudPut(o); } if (UI.summary && String(UI.summary.posted) === id) { UI.summary.posted = null; UI.summary.unposted = true; } render(); toast(tr('Séance retirée de ton activité')); }
 export const ACTIONS_FRIENDS = {
   'duel-new': () => {
     const c = cloudCache(), fr = friendsOnly(c);
@@ -769,7 +771,7 @@ export const ACTIONS_FRIENDS = {
     // v0.10.264 : le serveur retire un bravo déjà là ; s'il répond « retiré » alors qu'on voulait le donner, on le redonne une fois
     try { const got = await cloudCheer(id, k); if (on && got == null) await cloudCheer(id, k); } catch (e) { const o2 = cloudState(); o2.cache.cheers = prev; cloudPut(o2); PUB.extras.cheers = pubWas; mark(!!had); render(); refreshPost(); toast(cloudMsg(e)); }
   },
-  'fr-unpost': (el) => { closeSheet(); cloudUnpost(el.dataset.id); dropSessionPhoto(el.dataset.id); const c = cloudCache(); if (c) { const o = cloudState(); const mineOut = (e) => e.data?.u !== el.dataset.id || e.user_id !== cloudUser().id; o.cache.feed = c.feed.filter(mineOut); if (Array.isArray(o.cache.gfeed)) o.cache.gfeed = o.cache.gfeed.filter(mineOut); cloudPut(o); } if (UI.summary && String(UI.summary.posted) === el.dataset.id) { UI.summary.posted = null; UI.summary.unposted = true; } render(); toast(tr('Séance retirée de ton activité')); },
+  'fr-unpost': (el) => { closeSheet(); unpostSession(el.dataset.id); },
   'fr-join': async (el) => {
     const c = cloudCache(), x = c?.challenges.find((y) => y.id === el.dataset.id);
     if (!x) return;

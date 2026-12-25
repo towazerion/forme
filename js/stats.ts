@@ -253,14 +253,14 @@ export function monthCard(seg = '') {
   const a = periodStats(ms, today), b = periodStats(prevStart, [prevSame, addDays(ms, -1)].sort()[0]);
   const delta = (x, y) => { if (!y) return ''; const p = Math.round(((x - y) / y) * 100); return p === 0 ? '<span class="muted">=</span>' : `<span class="${p > 0 ? 'up' : 'muted'}"><span class="sr-only">${tr(p > 0 ? 'en hausse de' : 'en baisse de')} </span><span aria-hidden="true">${p > 0 ? '▲' : '▼'} </span>${Math.abs(p)}${tr(' %')}</span>`; };
   const name = fromKey(today).toLocaleDateString(LOC(), { month: 'long' });
-  const total = S.sessions.length, allVol = S.sessions.reduce((t, s) => t + sessionVolume(s), 0);
+  const v = fmtTons(a.vol), total = S.sessions.length, allVol = S.sessions.reduce((t, s) => t + sessionVolume(s), 0);
   return `<div class="card">
     <div class="row between recap-head"><h2>${tr('Bilan')}</h2>${seg}</div>
     <p class="small muted recap-sub">${tr('{m}, comparé au même moment en {p}', { m: name[0].toUpperCase() + name.slice(1), p: fromKey(prevStart).toLocaleDateString(LOC(), { month: 'long' }) })}</p>
     <div class="stats">
       <div class="stat"><b>${a.n}</b><span>${tr(pl(a.n) ? 'séances' : 'séance')} ${delta(a.n, b.n)}</span></div>
       <div class="stat"><b>${a.min >= 60 ? `${Math.floor(a.min / 60)}<small>h</small>${getLang() === 'en' ? `${a.min % 60}<small>min</small>` : z2(a.min % 60)}` : `${a.min}<small>min</small>`}</b><span>${tr('d\'entraînement')} ${delta(a.min, b.min)}</span></div>
-      ${a.vol || b.vol ? `<div class="stat good"><b>${fmtTons(a.vol).replace(/ (t|kg|lb)$/, '<small>$1</small>')}</b><span>${tr('soulevés')} ${delta(a.vol, b.vol)}</span></div>` : `<div class="stat good"><b>${a.sets}</b><span>${tr(pl(a.sets) ? 'séries' : 'série')} ${delta(a.sets, b.sets)}</span></div>`}
+      ${a.vol || b.vol ? `<div class="stat good${v.length > 8 ? ' long' : ''}"><b>${v.replace(/ (t|kg|lb)$/, '<small>$1</small>')}</b><span>${tr('soulevés')} ${delta(a.vol, b.vol)}</span></div>` : `<div class="stat good"><b>${a.sets}</b><span>${tr(pl(a.sets) ? 'séries' : 'série')} ${delta(a.sets, b.sets)}</span></div>`}
       <div class="stat ${a.rec ? 'good' : ''}"><b>${a.rec}</b><span>${tr(pl(a.rec) ? 'records' : 'record')}</span></div>
     </div>
     ${total ? `<p class="small muted center" style="margin-top:12px">${allVol ? tr(total > 1 ? 'Depuis le début : {n} séances · {v} soulevés' : 'Depuis le début : {n} séance · {v} soulevés', { n: total, v: fmtTons(allVol) }) : tr(total > 1 ? 'Depuis le début : {n} séances' : 'Depuis le début : {n} séance', { n: total })}</p>` : ''}

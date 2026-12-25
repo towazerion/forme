@@ -18,7 +18,7 @@ import { PUB, PUB_PHOTOS, feedChips, feedSrc, followBtn, loadPub, pubCache, pubF
 import { actWeekDays } from './rank.ts';
 import { render, switchPart } from './render.ts';
 import { shortGroup } from './session.ts';
-import { activeChallenges, chTemplatesHTML, challengeRow, cleanStr, feedNums, friendsTab, isDay, medalSvg, medalsHTML, myName, settleChallenges, social, liveDuels } from './social.ts';
+import { activeChallenges, chTemplatesHTML, challengeRow, cleanStr, feedNums, friendsTab, isDay, medalSvg, medalsHTML, myName, settleChallenges, social, liveDuels, duelGone } from './social.ts';
 import { dataUrlBlob } from './sync.ts';
 import { ic, showSheet, toast, closeSheet } from './ui.ts';
 
@@ -422,7 +422,7 @@ export function defisHTML(c, me) {
   settleChallenges();
   const o = social(), today = dk(), duels = liveDuels(today);
   const active = activeChallenges().filter((x) => x.t !== 'p');
-  const past = o.challenges.filter((x) => x.e < today).sort((a, b) => b.e.localeCompare(a.e)).slice(0, 8);
+  const past = o.challenges.filter((x) => x.e < today || duelGone(x)).sort((a, b) => b.e.localeCompare(a.e)).slice(0, 8);
   const props = c ? duelProposals(c, me) : [], open = c ? openFriendChallenges(c, me) : [];
   const cur = `${duels.map((d) => duelHTML(c, me, false, d)).join('')}${active.length ? `<div class="card social-card am-chs">${active.map(challengeRow).join('')}</div>` : ''}`;
   return `${props.length || open.length ? `<div class="section-label">${tr('À rejoindre')}</div><div class="card social-card">${duelPropsHTML(c, me)}${friendChallengeRows(open, c)}</div>` : ''}

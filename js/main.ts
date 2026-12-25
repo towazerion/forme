@@ -19,16 +19,16 @@ import { ACTIONS_AMIS, addSessionPhoto, sumPhotoFeed, sumPhotoPick } from './ami
 import { CARDIO, CARDIO_LV, CARDIO_MODES, cardioPlan, cardioTemplate, cdGo, cdPause, cdRaw, cdSkip, cdStop, clampStage, finishCardio, setTrack, stageLabel, stageMinutes, stageTxt, startStage, timelineHTML, tplDuration, trackBlocks, trackOf, sameTrack, cardioSplit, cdResume, cdCut, runOn, trackFor, cdName } from './cardio.ts';
 import { ACTIONS_CARDS_LAZY, cardChange, openCard } from './cardsLazy.ts';
 import { ACTIONS_CARE, careLoad, sickOn } from './care.ts';
-import { CLOUD, CloudError, cloudMsg, cloudOn, cloudPushScores, cloudPushSummary, cloudState, cloudUser, dropLost, resetOnline } from './cloud.ts';
+import { CLOUD, CloudError, cloudMsg, cloudOn, cloudPushScores, cloudPushSummary, cloudState, cloudUser, dropLost, resetOnline, isPosted } from './cloud.ts';
 import { ACTIONS_CLUBS } from './clubs.ts';
 import { timed, $, actsOf, addDays, APP_VERSION, avg7, BU, bwk, bwN, bwT, bwv, capacityOf, CATALOG, convertLoads, daysBetween, defaults, distK, dk, DU, equipPickHTML, esc, equipSet, exerciseSetup, exFiltersHTML, exListHTML, fits, equipTxt, fday, fmtDate, foodStatus, forgetLocal, gear, groupOf, haveToggle, kg, LEN, mealsOf, MODELS, muscleBadge, newExercise, nextTemplate, norm, num, nutritionAdvice, phoneImperial, setUnits, openCustomEx, openExPicker, openGear, openPlates, placeDefaults, placeOf, PLATES, PLATES_LB, platesList, RESTORED, round1, round2, S, save, saveCustomEx, setKcal, setPerWeek, setS, smooth, SWAP_RESET, tplById, U, UI, uid, weightStatus, summarySession, dbGear, catalogOf, onePair, addToRotation, moveRotation, setRotation, pickedTxt, againFrom } from './core.ts';
 import { ACTIONS_CYCLE, CY, cyPeriods, cyc, periodStart } from './cycle.ts';
 import { errorsBoot, logAppError } from './errors.ts';
 import { ACTIONS_FEEDLIFE, findPost, refreshPost, setPostPhoto } from './feedlife.ts';
 import { ACTIONS_FEEL } from './feel.ts';
-import { ACTIONS_FRIENDS, accountChange, gateNeeded, onlineBoot, renderGate } from './friends.ts';
+import { ACTIONS_FRIENDS, accountChange, gateNeeded, onlineBoot, renderGate, unpostSession } from './friends.ts';
 import { ambient, mountLumi } from './fx.ts';
-import { SLOTS, lumi, mealListHTML, slotNow } from './home.ts';
+import { SLOTS, foundTxt, lumi, mealListHTML, slotNow } from './home.ts';
 import { keepOldRank, levelKeep, oldRankBadge, onlineLevel } from './level.ts';
 import { ACTIONS_MAMA, mamaChange, mamaFlag, mamaEnter, mamaBoot, mamaFresh, mamaHold, mamaLeave, mamaSetDate, postOf, pregOf, mamaAlertHero, mamaRestHero, mamaNoGoal, mamaSoft, setNursing } from './mama.ts';
 import { actKcal, addMeal, addMeals, lookupBarcode, openActivity, openCustomMeal, openMealSheet, openPortion, openScanner, openSlot, openSnacks, portionGrams, refreshActDay, refreshActivity, refreshPortion, saveActivity, typePortionGrams, portionNums } from './nutrition.ts';
@@ -69,7 +69,7 @@ import { shareSend, shareSession } from './share.ts';
 import { ACTIONS_SOCIAL, handleIncoming, incomingFromUrl, social } from './social.ts';
 import { csvExport, openMuscle } from './stats.ts';
 import { cloudWipeData, forgetSync, photoForget, photoSync, importState, undoImport } from './sync.ts';
-import { SH, backToRest, restNow, hideToast, T, setSheetExit, applyTheme, buzz, closeSheet, ic, kbWatch, keepAwake, openChoices, openStepper, renderStep, stepAsk, stepClear, restWords, restoreRest, shiftTimer, showSheet, srSay, startRest, stopTimer, themeTxt, watchHeadings, toast, unfold, setModal, announceRest, sheetAt } from './ui.ts';
+import { SH, backToRest, restNow, hideToast, T, setSheetExit, applyTheme, buzz, closeSheet, fitStep, ic, kbWatch, keepAwake, openChoices, openStepper, renderStep, stepAsk, stepClear, restWords, restoreRest, shiftTimer, showSheet, srSay, startRest, stopTimer, themeTxt, watchHeadings, toast, unfold, setModal, announceRest, sheetAt } from './ui.ts';
 import type { Ev } from './types.ts';
 
 /* Forme · main.ts : Présentation, actions (data-action) et démarrage de l'app.
@@ -940,7 +940,10 @@ export const ACTIONS = {
   'set-open': (el) => { UI.setOpen = UI.setOpen === el.dataset.k ? null : el.dataset.k; buzz(6); unfold(`[data-action="set-open"][data-k="${el.dataset.k}"]`, () => render()); },
   'profile-back': () => go(UI.backTab && UI.backTab !== 'settings' ? UI.backTab : 'home'),
   more: (el) => { UI[el.dataset.k] = !UI[el.dataset.k]; unfold(`[data-action="more"][data-k="${el.dataset.k}"]`, () => render()); },
-  'hist-more': () => { UI.histN = (UI.histN || 6) + 20; unfold('[data-action="hist-more"]', () => render()); },
+  'hist-more': (el) => {
+    const n = UI.histN || 6, on = document.activeElement === el; UI.histN = n + 20; unfold('[data-action="hist-more"]', () => render());
+    if (on) document.querySelectorAll<HTMLElement>('.hist-card .hist-row')[n]?.focus({ preventScroll: true });   // v0.10.312 : au clavier et au lecteur d'écran, on reprend à la première nouvelle séance (le focus restait dessous)
+  },
   'hist-less': () => { UI.histN = 6; render(); const c = document.querySelector('.hist-card'); c?.getAnimations?.().forEach((a) => a.finish()); c?.scrollIntoView({ behavior: smooth(), block: 'start' }); },   // la carte glissait encore vers sa place : on visait l'ancienne
   'ag-week': (el) => { buzz(6); weekSheet(el.dataset.d); },
   'session-open': (el) => openSession(el.dataset.id),
@@ -952,7 +955,9 @@ export const ACTIONS = {
     // v0.10.154 : le résumé et les scores envoyés aux amis suivent tout de suite (avant : à la synchro suivante)
     S.sessions = S.sessions.filter((x) => x !== s);
     const names = new Set<string>((s.results || []).map((r) => norm(r.name))); redoRecords(names, s.date); goalsBack(names); levelKeep();   // v0.10.234 : trophées des séances suivantes et niveau recalculés, comme après une correction
-    save(); closeSheet(); render(); toast(tr('Séance supprimée'));
+    save(); closeSheet(); render();
+    // elle restait dans le fil des amis sans un mot ; jamais retirée toute seule
+    if (isPosted(s.id)) toast(tr('Séance supprimée'), () => unpostSession(s.id), tr('Retirer aussi du fil')); else toast(tr('Séance supprimée'));
     if (cloudUser()) { cloudPushSummary(); cloudPushScores(); }
   },
   'set-w': (el) => {
@@ -1601,7 +1606,7 @@ export function boot() {
   });
   // Recherche en direct (repas, exercices)
   document.addEventListener('input', (ev: Ev) => runAction(() => {   // v0.10.81 : même filet que les boutons (v0.10.80)
-    if (ev.target.id === 'meal-q') { $('#meal-list').innerHTML = mealListHTML(ev.target.value); clearTimeout(foundT); if (ev.target.value.trim()) foundT = setTimeout(() => { const n = document.querySelectorAll('#meal-list [data-action="meal-pick"]').length; srSay(tr(pl(n) ? '{n} résultats' : '{n} résultat', { n })); }, 700); }
+    if (ev.target.id === 'meal-q') { $('#meal-list').innerHTML = mealListHTML(ev.target.value); clearTimeout(foundT); if (ev.target.value.trim()) foundT = setTimeout(() => srSay(foundTxt($('#meal-list').innerHTML)), 700); }
     if (ev.target.dataset?.rc != null || ev.target.id === 'rc-q' || ev.target.id === 'rc-iq') recInput(ev.target);
     if (ev.target.id === 'steps-o' || ev.target.id === 'steps-l') stepInput(ev.target);
     if (ev.target.id === 'mx-w' || ev.target.id === 'mx-r') mxInput();
@@ -1609,7 +1614,7 @@ export function boot() {
     if (ev.target.id === 'hist-q') { UI.histQ = ev.target.value; UI.histN = 6; $('#hist-list').innerHTML = historyListHTML(); }
     if (ev.target.id === 'ex-q') { $('#ex-list').innerHTML = exListHTML(ev.target.value); fillDemos(); }
     if (ev.target.id === 'portion-g') typePortionGrams(ev.target.value);
-    if (ev.target.id === 'step-val') { const v = num(ev.target.value); if (v != null) SH.value = v; stepClear(); }   // − et + repartent de la valeur tapée
+    if (ev.target.id === 'step-val') { const v = num(ev.target.value); if (v != null) SH.value = v; stepClear(); fitStep(); }   // − et + repartent de la valeur tapée
     if (ev.target.id === 'cd-km' && S.active?.kind === 'cardio') { const v = distK(num(ev.target.value)); S.active.km = v != null && v > 0 && v < 500 ? v : null; save(); }
     if (ev.target.id === 'act-own' && UI.act) {
       UI.act.own = Math.min(3000, Math.max(0, num(ev.target.value) || 0));

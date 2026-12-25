@@ -248,7 +248,12 @@ export function openStepper({ title, sub = '', value, step = 1, min = 0, max = 9
     <button class="primary block big" data-action="sheet-ok">${esc(ok || tr('Valider'))}</button>
     <button class="plain block" data-action="sheet-close" style="margin-top:6px">${tr('Annuler')}</button>`;
   renderStep();
-  showSheet();
+  showSheet(); fitStep();   // v0.10.312 : fermée, la feuille n'a pas de largeur : le chiffre s'ajuste une fois ouverte
+}
+/** v0.10.174 : valeur trop large pour la place (grand texte, petit écran, « 100,5 ») : le chiffre rapetisse au lieu d'être coupé. */
+export function fitStep() {
+  const el = $('#step-val');
+  try { el.style.fontSize = ''; if (el.scrollWidth > el.clientWidth + 1) el.style.fontSize = `${Math.max(20, Math.floor(parseFloat(getComputedStyle(el).fontSize) * el.clientWidth / el.scrollWidth))}px`; } catch (e) { /* sans mise en page (tests) */ }
 }
 /** v0.10.231 · question posée dans la feuille avant de garder une valeur étonnante ; un second appui la confirme. */
 export function stepAsk(q, sure = false) {
@@ -263,8 +268,7 @@ export function renderStep(bump = false) {
   if (SH.asked) stepClear();
   const el = $('#step-val');
   el.value = Number.isInteger(SH.value) ? String(SH.value) : kg(SH.value);
-  // v0.10.174 : valeur trop large pour la place (grand texte, petit écran, « 100,5 ») : le chiffre rapetisse au lieu d'être coupé
-  try { el.style.fontSize = ''; if (el.scrollWidth > el.clientWidth + 1) el.style.fontSize = `${Math.max(20, Math.floor(parseFloat(getComputedStyle(el).fontSize) * el.clientWidth / el.scrollWidth))}px`; } catch (e) { /* sans mise en page (tests) */ }
+  fitStep();
   // v0.10.193 : valeur annoncée après + ou −
   if (bump) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); srSay(`${el.value} ${SH.unit || ''}`.trim()); }
 }

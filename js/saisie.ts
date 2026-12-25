@@ -36,7 +36,7 @@ let typed = '', draft: object | null = null, root = '', open = false, shown = ''
 
 /** Ce qui est tapé et pas enregistré : rend de quoi le remettre, ou rien. */
 function takeDraft() {
-  const s = $('#sheet'), body = $('#sheet-body'); if (!body?.querySelectorAll || shut() || body.querySelector('#he-date')) return null;
+  const s = $('#sheet'), body = $('#sheet-body'); if (!body?.querySelectorAll || shut() || body.querySelector('#he-date, #he-km')) return null;
   const was = typed === titleNow(); typed = '';
   if (!typedIn(fieldsOf(body), was) && !(UI.rcE?.touched && body.querySelector('#rc-name'))) return null;
   // la feuille ne suffit pas : la recette, la fiche perso ou la séance où l'on ajoute sont dans UI, que la fermeture vide

@@ -10,7 +10,7 @@ import { histMatch } from './histedit.ts';
 import { mobWeekTxt } from './mobility.ts';
 import { own, pl, tr, nf } from './i18n.ts';
 import { AFTER, VIEWS } from './consts.ts';
-import { CARDIO, cardioCard, paceTxt, stageTxt, trackOf } from './cardio.ts';
+import { CARDIO, cardioCard, paceTxt, stageTxt, trackOf, withKm } from './cardio.ts';
 import { cloudPut, cloudState, cloudUser } from './cloud.ts';
 import { sessOf, MUSCLES, bodySvg, catalogOf, muscleColor, timed, $, addDays, avg7, BU, bwN, daysBetween, dec, distT, distV, dk, DU, esc, fmtDate, fmtMin, foodStatus, fromKey, groupOf, kg, LB, LEN, lenK, lenV, muscleBadge, norm, num, progressList, round1, S, save, stagnation, targetAt, U, UI, weekStart, weightStatus, weightTxt, bwv, actsOf, glue, ld, clockT, topW } from './core.ts';
 import { PHASES, cycleDay, cycleTracks, cycleUsual, cycleWater } from './cycle.ts';
@@ -290,7 +290,8 @@ export function openCardioSession(s) {
     <div class="list-item"><span class="cd-ic sm">${ic(CARDIO[c.act]?.icon || 'heart')}</span><span class="grow"><b>${esc(tr(T.name))}</b><br><span class="small muted">${tr('palier')} ${c.stage + 1} / ${c.n || T.stages.length} · ${esc(stageTxt(c.track, c.stage))}</span></span></div>
     <div class="list-item"><span class="grow">${tr('Ressenti')}</span><b>${feel}${c.full === false ? ` · ${tr('arrêtée avant la fin')}` : ''}</b></div>
     ${noteRow(s)}
-    <button class="primary block with-ic" data-action="session-share" data-id="${esc(s.id)}" style="margin-top:16px">${ic('share')}${tr('Partager')}</button>
+    ${withKm(c) ? `<div class="grid2 he-acts" style="margin-top:16px"><button class="tinted with-ic" data-action="he-edit" data-id="${esc(s.id)}">${ic('sliders')}${tr('Modifier')}</button><button class="primary with-ic" data-action="session-share" data-id="${esc(s.id)}">${ic('share')}${tr('Partager')}</button></div>`
+    : `<button class="primary block with-ic" data-action="session-share" data-id="${esc(s.id)}" style="margin-top:16px">${ic('share')}${tr('Partager')}</button>`}
     <button class="plain block danger-text" data-action="session-del" data-id="${esc(s.id)}">${tr('Supprimer cette séance')}</button>`;
   showSheet();
 }

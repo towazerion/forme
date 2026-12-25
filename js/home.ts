@@ -360,6 +360,11 @@ export function mealListHTML(q = '') {
   // v0.10.289 : la grande liste pas encore arrivée (première visite, réseau coupé) n'est pas « rien trouvé »
   return out || (f ? mealTextHTML(q, true) : '') || `<p class="empty">${tr(f && (!ciqualRows || !contentOk) ? 'La grande liste d\'aliments n\'est pas encore arrivée. Réessaie avec du réseau, ou crée-le avec « Repas perso ».' : 'Rien trouvé. Crée-le avec « Repas perso ».')}</p>`;
 }
+/** v0.10.312 · Ce que dit le lecteur d'écran après une recherche. Un repas compris en une phrase est lu avec son bouton (« Ton repas : Ajouter les 3 aliments · 650 kcal ») : il était annoncé « 0 résultat ». */
+export function foundTxt(html: string) {
+  const go = /mt-go"[^>]*>([^<]+)/.exec(html)?.[1], n = html.split('data-action="meal-pick"').length - 1;
+  return [go ? `${tr('Ton repas')}${tr(' :')} ${go}` : '', n || !go ? tr(pl(n) ? '{n} résultats' : '{n} résultat', { n }) : ''].filter(Boolean).join('. ');
+}
 /** v0.10.209 · aliments trouvés pour une recette : [nom, kcal, prot., gluc., lip. pour 100 g, portion habituelle], aliments courants d'abord. */
 export function foodHits(q: string, limit = 12): any[][] {
   const f = fold(q).trim(); if (!f) return [];

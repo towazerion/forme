@@ -186,10 +186,22 @@ export const afterLeft = (today = dk()) => { const c = S.care; return c?.after >
 /** Ligne de la carte « Prochaine séance » : maladie en cours, retour, zones ménagées. */
 /** v0.10.301 · Fièvre, courbatures : la carte du haut dit repos, sans séance dessous (« Pas de séance proposée » était écrit au-dessus d'un « Démarrer »). Les séances restent dans « Autre séance ». */
 export function bedHero(sub: string, notes = '', today = dk()) {
-  const d = sickDays(today);
   return `<div class="card hero bed-hero" id="hero"><span class="sub">${sub}</span><span class="hero-title">${tr('Repos')}</span>
-    <p class="rest-intro"><b>${d > 1 ? tr('Malade depuis {d} jours', { d }) : tr('Malade')}</b>${tr(' : ton corps a besoin de son énergie pour guérir. Le sport attendra.')}${sickLong(today) ? ` <span class="care-doc">${tr('Ça dure : pense à consulter un médecin.')}</span>` : ''}</p>${notes}
+    <p class="rest-intro">${bedTxt(today)}</p>${notes}
     <div class="hero-go"><button class="tinted big with-ic" data-action="care-better">${ic('heart')}${tr('Je vais mieux')}</button><button class="hero-other" data-action="other-session">${ic('swap')}<span>${tr('Autre<br>séance').replace('<br>', ' <br>')}</span></button></div></div>`;
+}
+const bedTxt = (today: string) => { const d = sickDays(today); return `<b>${d > 1 ? tr('Malade depuis {d} jours', { d }) : tr('Malade')}</b>${tr(' : ton corps a besoin de son énergie pour guérir. Le sport attendra.')}${sickLong(today) ? ` <span class="care-doc">${tr('Ça dure : pense à consulter un médecin.')}</span>` : ''}`; };
+let bedGo: (() => void) | null = null;
+/** v0.10.312 · Fièvre notée : l'accueil dit « Repos », mais « Autre séance » lançait tout sans un mot. Tout ce qui démarre un effort (séance, séance libre, sortie, circuit, minuteur) passe par ici :
+    la même phrase et deux choix, jamais un refus. `go` lance la version douce, `how` dit ce qu'elle est. Rend vrai si la question est posée. */
+export function bedAsk(go: () => void, how = tr('À petite allure. Arrête-toi si tu te sens mal.')): boolean {
+  if (sickOn()?.k !== 'heavy') return false;
+  bedGo = go;
+  $('#sheet-title').textContent = tr('Repos conseillé');
+  $('#sheet-body').innerHTML = `<p class="muted center" style="margin:2px 0 14px">${bedTxt(dk())}</p>
+    <button class="block choice menu-item" data-action="bed-rest"><b>${tr('Me reposer')}</b><span class="small muted">${tr('Ta séance t\'attend.')}</span></button>
+    <button class="block choice menu-item" data-action="bed-go"><b>${tr('Y aller doucement')}</b><span class="small muted">${how}</span></button>`;
+  showSheet(); return true;
 }
 export function careHeroNote(tpl, today = dk()) {
   const s = sickOn(), zs = careZones(today), cd: any = tpl?.cardio ? cdPlan(tpl.cardio, today) : null;   // coupure longue ou grossesse : leur propre phrase suffit
@@ -263,6 +275,8 @@ function carePause(on) {
 }
 
 export const ACTIONS_CARE = {
+  'bed-rest': () => { bedGo = null; closeSheet(); toast(tr('Un jour de repos, c\'est aussi avancer.')); },
+  'bed-go': () => { const go = bedGo; bedGo = null; closeSheet(); go?.(); },
   'care-open': (el) => openCare(el?.dataset?.z || null),
   'care-z': (el) => { UI.care.z = el.dataset.z; buzz(6); careRefresh(); },
   'care-fine': (el) => { for (const x of care().zones) if (x.z === el.dataset.z) x.q = 1; save(); buzz(10); render(); toast(tr('{z} : retour à la normale', { z: tr(ZONES[el.dataset.z].n) })); },

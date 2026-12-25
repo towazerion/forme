@@ -46,6 +46,8 @@ export const CARDIO = {
   row: { name: 'Rameur', icon: 'waves', met: [3.5, 7, 8.5], machine: true, sub: 'jambes, dos et bras' },
   rope: { name: 'Corde à sauter', icon: 'heart', met: [2.5, 8.8, 11.8], impact: true, sub: 'court et intense, chez soi' },
 };
+/** Une séance (s.cardio) dont la distance se note : marche, course, vélo. */
+export const withKm = (c) => !!CARDIO[c.act || trackOf(c.track).act]?.km;
 /** Place du cardio dans le programme. */
 export const CARDIO_MODES = {
   none: { name: 'Pas de cardio', sub: 'Que de la muscu' },

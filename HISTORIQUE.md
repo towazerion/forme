@@ -2,6 +2,7 @@
 
 La plus récente en haut. Le fonctionnement de l'app est décrit dans le [README](README.md).
 
+- **Quinze défauts connus corrigés (v0.10.312)** : Avec de la fièvre, l'app demande avant de lancer une séance. Une séance supprimée peut aussi être retirée du fil, un duel avec quelqu'un qui n'est plus ton ami se termine, la distance d'un cardio passé se corrige, un compte neuf n'efface plus ta bio, et « 500 g de pâtes pour deux » compte ta part.
 - **Forme+, à l'essai (v0.10.311)** : Dix outils en plus, sans rien payer pour l'instant : séance sur mesure, que manger maintenant, menu de la semaine avec les courses, vraie dépense, bilans du mois et de l'année, photos avant / après. Un appui active Forme+, on l'arrête quand on veut, et le coach reste gratuit.
 - **Le repos lu une seule fois (v0.10.310)** : Au lecteur d'écran, la barre de repos n'est plus lue deux fois.
 - **Rien ne se perd, rien ne se contredit (v0.10.309)** : Une séance notée avec la mémoire pleine est reprise à l'ouverture, un cardio abandonné par erreur se rattrape, et les conseils ne se contredisent plus.

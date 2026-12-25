@@ -7,7 +7,7 @@ import { demoThumb, moveTxt } from './demo.ts';
 import { nf, own, pl, tr } from './i18n.ts';
 import { sumPhotoHTML, sumPhotoChip } from './amis.ts';
 import { cardioGroups, cdSoft, cardioSummaryView, cardioView, isCardio, startCardio, cdName } from './cardio.ts';
-import { careAdjust, careHint, careNote, careZones, recovLeft, careLoad, sickOn } from './care.ts';
+import { careAdjust, careHint, careNote, careZones, recovLeft, careLoad, sickOn, bedAsk } from './care.ts';
 import { startOuting } from './outing.ts';
 import { bornAt, sessOf, timed, $, MUSCLES, S, U, UI, addDays, barOf, barW, bodySvg, capacityOf, catalogOf, daysBetween, dk, esc, fmtDate, fold, fromKg, groupOf, kg, muscleBadge, nearLoads, newExercise, nextTemplate, norm, platesFor, platesHTML, plateTxt, round1, round2, save, stagnation, summarySession, tplById, uid, variantOf, warmupSets, weekStart, dumbTxt, nearLoad, upOk, topW, repsAt, ld } from './core.ts';
 import { cycleGentle, cycleRedFlag } from './cycle.ts';
@@ -366,11 +366,12 @@ function dayItemsN(t, soft, short, at) {
 export const todayItems = (t, soft = false) => dayItems(t, { soft }).items;
 /** v0.9.59 : programmes d'avant, assistance de départ. v0.10.147 : seulement si jamais faites (une assistance remise à 0 par l'utilisateur ne revient plus). */
 const assist0 = (x) => (/tractions assist/i.test(x.name) && !S.sessions.some((z) => z.results?.some((r) => norm(r.name) === norm(x.name) && r.outcome && r.outcome !== 'skip')) ? suggestWeight(x.name) ?? null : x.w);
-export function startSession(tplId, { soft = false, tpl = null, short = false, at = null }: any = {}) {
+export function startSession(tplId, { soft = false, tpl = null, short = false, at = null, ok = false }: any = {}) {
   if (busySess()) return;   // v0.10.239 : une séance réduite n'est jamais écrasée
   if (mamaStop()) return;   // v0.10.246
-  const t = tpl || tplById(tplId);
-  if (isCardio(t)) { if (soft && !cdSoft(t.cardio)) startOuting('walk'); else startCardio(t, soft); return; }
+  const t = tpl || tplById(tplId), cd = isCardio(t);
+  if (!ok && (cd || t?.exercises?.length) && bedAsk(() => startSession(tplId, { soft: true, tpl, short, at, ok: true }), tr(!cd ? 'Une série de moins, charges gardées.' : cdSoft(t.cardio) ? 'Un palier plus facile' : '20 minutes suffisent, ton palier t\'attend.'))) return;
+  if (cd) { if (soft && !cdSoft(t.cardio)) startOuting('walk', ok); else startCardio(t, soft); return; }
   if (!t || !t.exercises.length) return;
   for (const x of t.exercises) if (x.bw && x.w == null) x.w = assist0(x);
   const { items, mama, reset, back, deload, recov, mamaSw, care, careZ } = dayItems(t, { soft, short, at });
@@ -459,7 +460,7 @@ export function deloadWhy(today = dk()) {
 export const deloadDue = (today = dk()) => !!deloadWhy(today);
 
 /* v0.9.36 · mode avancé : chaque série est notée (reps, charge, reps en réserve) ; corrigeable d'un appui */
-export const logTxt = (l) => `${l.l != null ? `G${l.l}·D${l.r}` : l.reps} × ${l.w != null && l.w !== 0 ? (l.w < 0 ? loadTxt(l.w, true) : `${ld(l.w)} ${U()}`) : 'PC'}${l.rir != null ? ` · ${tr('{n} en réserve', { n: l.rir >= 4 ? '4+' : l.rir })}` : ''}`;
+export const logTxt = (l) => `${l.l != null ? `G${l.l}·D${l.r}` : l.reps} × ${l.w != null && l.w !== 0 ? (l.w < 0 ? loadTxt(l.w, true) : `${ld(l.w)} ${U()}`) : tr('PC')}${l.rir != null ? ` · ${tr('{n} en réserve', { n: l.rir >= 4 ? '4+' : l.rir })}` : ''}`;
 /** Résultat de l'exercice tiré des séries notées : toutes à l'objectif = réussi, une en dessous = raté (reps de la plus dure), toutes au-dessus = facile. */
 /** v0.9.38 · techniques avancées (mode avancé) : charge de la série k (top set puis séries allégées à 90 %). */
 export const backoffW = (it) => (it.w > 0 ? Math.min(it.w, Math.max(it.inc || 1, snapLoad(it, roundTo(it.w * 0.9, it.inc || 1)))) : it.w);
@@ -559,8 +560,8 @@ function itemFor(name, slot: any = null) {
 function plainItem(x, name) {
   return { uni: uniOf(x), name, sets: x.sets, reps: x.reps, min: x.min ?? x.reps, max: x.max ?? x.reps, fails: x.fails || 0, w: x.w, inc: x.inc || 2.5, rest: x.rest, note: x.note, bw: !!x.bw, setsDone: 0, outcome: null, actual: null, added: true };
 }
-export function startFree() {
-  if (busySess() || mamaStop()) return;
+export function startFree(ok = false) {
+  if (busySess() || mamaStop() || (!ok && bedAsk(() => startFree(true)))) return;
   S.active = { id: uid(), tplId: null, free: true, name: 'Séance libre', date: dk(), start: Date.now(), back: mamaReset() ? null : comeback(), ...(mamaReset() ? { reset: true } : {}), items: [] };
   UI.open = null; UI.lastOpen = null;
   save(); render(true, 'up'); keepAwake(true);

@@ -144,6 +144,7 @@ export const chVal = (c, v) => (c.t === 'p' ? pct(v) : c.t === 's' ? `${v}` : c.
 export const chGoal = (c) => (c.t === 'p' ? tr('ton programme') : c.t === 's' ? tr(pl(c.g) ? '{n} séances' : '{n} séance', { n: c.g }) : c.t === 'v' ? `${kg(c.g)} t` : c.t === 'c' ? `${c.g} min` : `+${pct(kg(c.g))}`);
 export const chPeriod = (c) => `${fmtDate(c.s, { day: 'numeric', month: 'short' })} → ${fmtDate(c.e, { day: 'numeric', month: 'short' })}`;
 export function chWhen(c, st = challengeState(c)) {
+  if (!st.over && duelGone(c)) return tr('terminé');
   if (st.soon) return tr('commence le {d}', { d: fmtDate(c.s, { day: 'numeric', month: 'long' }) });
   if (st.over) return c.t === 'p' && st.alone ? tr('sans réponse') : st.won ? tr('réussi') : tr('terminé');
   return st.left === 0 ? tr('dernier jour') : tr(pl(st.left) ? 'encore {n} jours' : 'encore {n} jour', { n: st.left });
@@ -155,14 +156,20 @@ export function duelPct(days, goal = S.settings.perWeek) {   // v0.10.263 : l'ob
 }
 /** Mon duel de la semaine en cours (ou à venir), s'il y en a un. */
 /** Mes duels à montrer, par date : un duel sans réponse s'efface derrière un duel vivant aux mêmes dates. */
-export const liveDuels = (today = dk()) => social().challenges.filter((c) => c.t === 'p' && c.e >= today && (!deadDuel(c, today) || !duelOn(c.s, c.e, today))).sort((a, b) => a.s.localeCompare(b.s));
+export const liveDuels = (today = dk()) => social().challenges.filter((c) => c.t === 'p' && c.e >= today && !duelGone(c) && (!deadDuel(c, today) || !duelOn(c.s, c.e, today))).sort((a, b) => a.s.localeCompare(b.s));
 export const activeDuel = (today = dk()) => liveDuels(today)[0] || null;
 /** Un duel qui chevauche cette période (le jeudi, celui de la semaine prochaine se propose pendant celui-ci). */
-export const duelOn = (s, e, today = dk()) => social().challenges.find((c) => c.t === 'p' && c.e >= today && c.s <= e && c.e >= s && !deadDuel(c, today)) || null;
+export const duelOn = (s, e, today = dk()) => social().challenges.find((c) => c.t === 'p' && c.e >= today && c.s <= e && c.e >= s && !deadDuel(c, today) && !duelGone(c)) || null;
+/** L'autre n'est plus dans mes amis (il m'a retiré, ou moi lui) : le duel restait « En cours ». Il passe dans les défis terminés et laisse la place à un autre ; sa médaille se juge
+    comme avant. La liste d'amis doit avoir été lue après le début du duel (il est dedans) : sinon un téléphone en retard enterrerait un duel vivant. */
+export const duelGone = (d) => { if (d?.t !== 'p' || !d.online || !cloudUser()) return false; const c = cloudCache(); if (!c?.members?.some((m) => m.challenge_id === d.id)) return false; const foe = duelFoe(d); return !!foe && !(c.friends || []).some((f) => f.id === foe && f.status === 'friend'); };
+const duelFoe = (d) => (d.mine ? d.x : Object.keys(d.peers || {})[0]) || '';
+/** Son nom du jour du duel : le compte ne donne plus celui de quelqu'un qui m'a retiré ou bloqué (« Quelqu'un n'est plus dans tes amis »). */
+export const duelFoeName = (d) => { const n = (d.mine ? / contre (.+)$/.exec(d.n || '')?.[1] : d.by) || nameOf(duelFoe(d)); return ['Un ami', 'Quelqu\'un'].includes(n) ? tr(n) : n; };
 /** v0.10.266 · proposé, jamais accepté, et la semaine est entamée : ne bloque plus un autre duel. */
 export const deadDuel = (d, today = dk()) => !!d && !Object.keys(d.peers || {}).length && (d.mine ? today >= addDays(String(d.at || '') > d.s ? d.at : d.s, 2) : !!d.online && !!cloudCache()?.members?.some((m) => m.challenge_id === d.id));   // accepté, puis annulé en face : le compte ne connaît plus que moi dans ce duel
 export const deadTxt = (d, x) => tr(d.mine ? 'Sans réponse de {x}. Tu peux proposer un duel à quelqu\'un d\'autre.' : '{x} a annulé ce duel. Tu peux en proposer un autre.', { x: esc(x) });
-export const activeChallenges = () => social().challenges.filter((c) => dk() <= c.e).sort((a, b) => a.e.localeCompare(b.e));
+export const activeChallenges = () => social().challenges.filter((c) => dk() <= c.e && !duelGone(c)).sort((a, b) => a.e.localeCompare(b.e));
 
 /** Défi → contenu du lien : [1, id, type, objectif, début, fin, titre, exercice, qui envoie (id, prénom), son score]. */
 export const challengeLink = (c) => packLink('d', [1, c.id, c.t, c.g, c.s, c.e, c.n, c.x || '', social().pid, myName(), c.t === 'v' ? 0 : challengeValue(c)]);   // v0.10.112 : défi de tonnage : mon tonnage (des charges) ne part pas
@@ -330,7 +337,7 @@ export function openChallenge(id) {
   const c = social().challenges.find((x) => x.id === id); if (!c) return;
   const st = challengeState(c), mine = challengeValue(c), pace = chPace(c, st), board = chBoard(c, mine), cc = cloudCache();
   chSeen(c);
-  const note = c.online ? (board.length > 1 ? `${tr('Les scores se mettent à jour tout seuls après chaque séance.')}${c.team ? ` ${tr('En équipe, on additionne : chaque séance compte pour tous.')}` : ''}` : c.t === 'p' ? deadDuel(c) ? deadTxt(c, c.mine ? nameOf(c.x) : c.by || tr('Ton ami')) : c.mine ? tr('{x} doit accepter. Chacun en % de son programme, sur la même semaine.', { x: esc(nameOf(c.x)) }) : tr('Les scores se mettent à jour tout seuls après chaque séance.') : tr('Tes amis le voient dans l\'onglet Défis et peuvent le rejoindre. Les scores se mettent à jour tout seuls.'))
+  const gone = !st.over && duelGone(c), note = gone ? tr('{x} n\'est plus dans tes amis : ce duel est terminé. Tu peux en proposer un autre.', { x: esc(duelFoeName(c)) }) : c.online ? (board.length > 1 ? `${tr('Les scores se mettent à jour tout seuls après chaque séance.')}${c.team ? ` ${tr('En équipe, on additionne : chaque séance compte pour tous.')}` : ''}` : c.t === 'p' ? deadDuel(c) ? deadTxt(c, c.mine ? nameOf(c.x) : c.by || tr('Ton ami')) : c.mine ? tr('{x} doit accepter. Chacun en % de son programme, sur la même semaine.', { x: esc(nameOf(c.x)) }) : tr('Les scores se mettent à jour tout seuls après chaque séance.') : tr('Tes amis le voient dans l\'onglet Défis et peuvent le rejoindre. Les scores se mettent à jour tout seuls.'))
     : board.length > 1 ? tr('Chacun calcule son score sur son téléphone. Pour mettre le classement à jour, renvoyez-vous le lien.') : tr('Envoie le lien à un ami : le défi s\'ajoute chez lui, avec ton score. Quand il te renvoie le sien, le classement se met à jour.');
   const top = Math.max(c.t === 'p' ? 100 : c.team ? mine : c.g, ...board.map((p) => p.v), 0.0001);
   const isFriend = (id) => !!cc?.friends.some((f) => f.id === id && f.status === 'friend');
@@ -353,7 +360,7 @@ export function openChallenge(id) {
     ${c.t === 'p' && board.length < 2 ? '' : `<div class="section-label">${c.team ? tr('Qui a fait quoi') : tr('Classement')}</div>
     <div class="card ch-board">${rows}</div>`}
     <p class="small muted" style="margin:10px 2px 14px">${note}</p>
-    ${st.over && !st.won ? '' : `<button class="primary block with-ic" data-action="ch-share" data-id="${c.id}">${ic('share')}${st.won ? tr('Partager la victoire') : tr('Partager le défi')}</button>`}
+    ${gone || (st.over && !st.won) ? '' : `<button class="primary block with-ic" data-action="ch-share" data-id="${c.id}">${ic('share')}${st.won ? tr('Partager la victoire') : tr('Partager le défi')}</button>`}
     <button class="plain block danger-text" data-action="ch-del" data-id="${c.id}">${c.online && !c.mine ? tr('Quitter ce défi') : tr('Supprimer ce défi')}</button>`;
   showSheet();
 }
@@ -723,7 +730,7 @@ export async function copyLink() {
    ========================================================= */
 export function friendsTab() {
   const o = social(), today = dk();
-  const active = activeChallenges(), past = o.challenges.filter((c) => c.e < today).sort((a, b) => b.e.localeCompare(a.e)).slice(0, 5);
+  const active = activeChallenges(), past = o.challenges.filter((c) => c.e < today || duelGone(c)).sort((a, b) => b.e.localeCompare(a.e)).slice(0, 5);
   const fr = [...o.friends].sort((a, b) => (b.m28 || 0) - (a.m28 || 0));
   // une seule carte : défis, amis, puis les partages ; les explications longues ne s'affichent que tant qu'il n'y a rien
   const empty = !active.length && !fr.length && !past.length;

@@ -1,3 +1,4 @@
+import { bedAsk } from './care.ts';
 import { mamaStop } from './mama.ts';
 import { busySess } from './pace.ts';
 import { tr } from './i18n.ts';
@@ -34,8 +35,8 @@ export function openOuting() {
     ${gpsAble('run') ? `<label class="switch-row cd-gps-sw"><span><b>${tr('Mesurer la distance')}</b><small>${tr('Avec le GPS, écran allumé. Le trajet n\'est ni gardé ni envoyé.')}</small></span><input type="checkbox" class="switch" data-setting="gps" ${S.settings.gps ? 'checked' : ''}></label>` : ''}`;
   showSheet();
 }
-export function startOuting(act: string) {
-  if (S.outing || !OUT_ACTS.some(([k]) => k === act) || mamaStop()) return;
+export function startOuting(act: string, ok = false) {
+  if (S.outing || !OUT_ACTS.some(([k]) => k === act) || mamaStop() || (!ok && bedAsk(() => startOuting(act, true)))) return;
   S.outing = { act, km: 0, laps: [], seen: Date.now(), run: { t0: Date.now(), paused: 0, pause: null } };
   save(); buzz(30); beep(1000, 0.2); showOuting();
 }

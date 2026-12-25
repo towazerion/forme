@@ -328,6 +328,13 @@ export async function pushProfile(st = S.settings) {
   save();
   return p;
 }
+/** Compte neuf : sa fiche vide effaçait la bio, la photo et la vitrine remplies avant, sans compte. Celles d'ici partent, comme après « Enregistrer » (syncProfile). */
+export function keepProfile(p) {
+  const st = S.settings;
+  if (foreignData() || p.bio || p.av || p.show_goal || p.showcase?.length || !(st.bio || st.av || st.showGoal || showcaseOf(st.showcase).length)) return;
+  if (p.name) st.name = p.name;   // le pseudo, lui, vient d'être choisi pour ce compte
+  st.profDirty = true; st.avPending = st.av === 'photo' && !!st.avPhoto; save();
+}
 /** Après un rafraîchissement : le compte fait foi, sauf si une modification d'ici attend d'être envoyée. */
 export async function syncProfile(p) {
   const st = S.settings;

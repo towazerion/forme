@@ -28,6 +28,10 @@ export function inHScroll(el) {
   }
   return false;
 }
+/** v0.10.312 · Les rangées qui défilent en largeur (toutes celles de styles.css : un test le vérifie). */
+export const ROWS = '.ex-filt, .cy-foods, .am-fs, .pub-chips, .pub-people, .medals, .by-track, .pc-strip';
+/** Déjà au bout du côté où va le doigt ? (dx > 0 : vers la droite, donc au début.) */
+export const atRowEnd = (n, dx: number) => !!n && (dx > 0 ? n.scrollLeft <= 0 : n.scrollLeft >= n.scrollWidth - n.clientWidth - 1);
 /** Où mène un balayage (dir 1 : vers la gauche, donc la suite). Une barre de parties à l'écran (Progrès, Amis) passe d'abord d'une partie à l'autre ;
     au bout, l'onglet voisin. `part` = rang de la partie ouverte (-1 : pas de barre), `n` = nombre de parties. */
 export function swipeStop(dir: 1 | -1, part: number, n: number, tab: string): { part?: number; tab?: string } | null {
@@ -80,6 +84,14 @@ function endPull() {
   sheet.style.removeProperty('--pull');
 }
 
+/** Tirer plus loin une rangée déjà au bout, c'est « page précédente » pour le navigateur : la feuille se fermait, ou on quittait l'app. Le geste s'arrête là.
+    Moins de 5 px : un appui qui tremble. L'arrêter ferait perdre l'appui sur un iPhone. */
+export function rowMove(e: Ev) {
+  const t = e.touches[0], dx = t.clientX - SW.x0;
+  if (D?.on || e.touches.length !== 1 || !e.cancelable || Math.abs(dx) < 5 || Math.abs(dx) <= Math.abs(t.clientY - SW.y0) || !atRowEnd(e.target.closest?.(ROWS), dx)) return false;
+  e.preventDefault(); D = null; return true;
+}
+
 if (typeof document !== 'undefined' && document.addEventListener) {
   document.addEventListener('touchstart', (e: Ev) => {
     const t = e.touches[0]; if (e.touches.length !== 1) { if (SW.on) letGo(true); SW.ok = SW.on = false; if (D?.on) endPull(); D = null; return; }
@@ -99,10 +111,16 @@ if (typeof document !== 'undefined' && document.addEventListener) {
   }, { passive: true });
   // non passif, seulement sur la feuille : le premier mouvement dit si c'est un défilement ou un geste pour fermer
   $('#sheet')?.addEventListener?.('touchmove', (e: Ev) => {
-    if (!D || D.head) return; const t = e.touches[0], dx = t.clientX - D.x, dy = t.clientY - D.y;
+    if (rowMove(e) || !D || D.head) return; const t = e.touches[0], dx = t.clientX - D.x, dy = t.clientY - D.y;
     if (!D.on) { if (Math.abs(dx) + Math.abs(dy) < 5) return; if (dy <= 0 || dy < Math.abs(dx) * 1.3 || !e.cancelable) { D = null; return; } D.on = true; D.y = t.clientY; D.t = performance.now(); releasePress(true); }
     if (e.cancelable) e.preventDefault(); pull(t.clientY - D.y);
   }, { passive: false });
+  // dans la page, sur le bloc qui tient la rangée (posé sur la rangée elle-même, Chrome ne laisse pas arrêter le geste) ; sur tout l'écran seulement s'il la tient lui-même, car ça ralentit un peu le défilement
+  const view = $('#view'), np = { passive: false }, hook = () => {
+    const P = [...view.querySelectorAll(ROWS)].map((r) => r.parentElement); for (const p of P) if (p !== view) p.addEventListener('touchmove', rowMove, np);
+    if (P.includes(view)) view.addEventListener('touchmove', rowMove, np); else view.removeEventListener('touchmove', rowMove);
+  };
+  if (view && typeof MutationObserver === 'function') new MutationObserver(hook).observe(view, { childList: true, subtree: true });
   document.addEventListener('touchend', (e: Ev) => {
     if (D && !D.head) endPull();
     if (!SW.ok) return; SW.ok = false; const was = SW.on; SW.on = false;
