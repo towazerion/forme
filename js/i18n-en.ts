@@ -586,7 +586,6 @@ export default {
   // Partager une séance (v0.10.86)
   'Séance reçue': 'Workout received',
   'Séance illisible': 'Unreadable workout',
-  'repos {s} s': 'rest {s} s',
   'Ajouter à mes séances': 'Add to my workouts',
   'Partager cette séance': 'Share this workout',
   'Ma séance « {n} » sur Forme': 'My “{n}” workout on Forme',
@@ -1697,6 +1696,8 @@ export default {
   'Ton coach de salle, gratuit': 'Your gym coach, free',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  // v0.10.302
+  'Mon suivi': 'My tracking',
   // v0.10.301
   'Pas d\'objectif de poids pendant la grossesse.': 'No weight goal during pregnancy.',
   // marcher (v0.10.301)
@@ -6897,7 +6898,6 @@ export default {
   'Avec trop de séries, tu récupères mal : retires-en une ou deux.': 'Too many sets are hard to recover from: remove one or two.',
   'Le programme est dans la fourchette.': 'The program is within the range.',
   // Édition d'une séance en anglais (v0.10.43)
-  'repos {n} s': 'rest {n} s',
   'linéaire': 'linear',
   'manuelle': 'manual',
   'enchaîné au suivant': 'linked to the next',

@@ -439,7 +439,7 @@ AFTER.friends = () => { if (cloudUser()) loadFeedPhotos(); };
 
 export const ACTIONS_AMIS = {
   'am-invite': () => openInvite(),
-  'am-board': () => { const c = cloudCache(); if (!c) return; $('#sheet-title').textContent = tr('Classement de la semaine'); $('#sheet-body').innerHTML = boardCard(c, false) || `<p class="empty">${tr(friendsOnly(c).length ? 'Rien pour l\'instant. La prochaine séance de chacun apparaîtra ici.' : 'Ajoute d\'abord un ami')}</p>`; showSheet(); },
+  'am-board': () => { const c = cloudCache(); if (!c) return; $('#sheet-title').textContent = tr('Classement'); $('#sheet-body').innerHTML = boardCard(c, false) || `<p class="empty">${tr(friendsOnly(c).length ? 'Rien pour l\'instant. La prochaine séance de chacun apparaîtra ici.' : 'Ajoute d\'abord un ami')}</p>`; showSheet(); },
   'am-duos': () => {
     const c = cloudCache(); if (!c) return;
     $('#sheet-title').textContent = tr('Semaines à deux');

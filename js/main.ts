@@ -1064,9 +1064,9 @@ export const ACTIONS = {
   ])),
   abandon: () => {
     // v0.10.294 : la seule perte définitive de la séance, à un doigt de « Valider ce qui est fait » : elle se rattrape quelques secondes (muscu ; le GPS d'un cardio est déjà coupé)
-    const a = S.active, keep = a && a.kind !== 'cardio' && begun(a) ? a : null;
+    const a = S.active, keep = a && a.kind !== 'cardio' && begun(a) ? a : null, rest = keep && restNow();   // v0.10.302 : « Annuler » rend aussi le repos en cours
     closeSheet(); gpsStop(); S.active = null; stopTimer(); keepAwake(false); hideToast(); save(); render(true, 'zoom');
-    if (keep) toast(tr('Séance abandonnée'), () => { if (S.active) return; S.active = keep; UI.mini = null; UI.open = null; UI.lastOpen = null; keepAwake(true); save(); render(true, 'up'); backToEx(); });
+    if (keep) toast(tr('Séance abandonnée'), () => { if (S.active) return; S.active = keep; UI.mini = null; UI.open = null; UI.lastOpen = null; keepAwake(true); save(); if (rest) backToRest(rest); render(true, 'up'); backToEx(); });
   },
   finish: (el) => {
     const asked = !!el?.closest?.('#sheet');   // « Valider ce qui est fait » : la question est déjà posée
@@ -1660,7 +1660,7 @@ export function boot() {
     if (t.dataset.cycle) {   // réglages du cycle (Profil › Réglages › Cycle)
       const c = cyc(), k = t.dataset.cycle;
       if (k === 'on' && !t.checked && mamaSoft() && !confirm(tr('Moins de 12 semaines : reprendre tout de suite, sans étapes ? Seulement si ta sage-femme ou ton médecin est d\'accord, ou si la date notée est fausse.'))) { t.checked = true; return; }   // v0.10.275 : couper le suivi retire aussi la reprise prudente
-      if (k === 'on') { if (c.on && !t.checked) mamaLeave(c.mode); c.on = t.checked; c.asked = true; if (c.on) mamaEnter(c.mode); save(); return render(); }
+      if (k === 'on') { if (c.on && !t.checked) mamaLeave(c.mode); c.on = t.checked; c.asked = true; UI.cyModes = c.on; if (c.on) mamaEnter(c.mode); save(); return render(); }   // v0.10.302 : le choix s'ouvre au premier réglage, puis se replie
       const v = parseInt(t.value, 10);
       if (k === 'len' && v >= 15 && v <= 60) c.len = v;
       if (k === 'plen' && v >= 1 && v <= 12) c.plen = v;

@@ -5,7 +5,7 @@ import { newsNew } from './news.ts';
 import { FICHES_N } from './content.ts';
 import { VIEWS } from './consts.ts';
 import { avatar } from './amis.ts';
-import { CARDIO, editCardioView, stageLabel, tplDuration, trackOf } from './cardio.ts';
+import { restT, CARDIO, editCardioView, stageLabel, tplDuration, trackOf } from './cardio.ts';
 import { cloudOn, cloudState, cloudUser } from './cloud.ts';
 import { APP_VERSION, BU, bwv, beforeAt, bwN, bwT, dk, equipPickHTML, esc, fmtDate, groupOf, heightT, kg, muscleBadge, S, tplById, U, UI, z2, PLACES, placeOf, haveOf, haveChips, save, glue } from './core.ts';
 import { csvPick } from './importcsv.ts';
@@ -128,7 +128,7 @@ VIEWS.settings = () => {
   <div class="section-label">${tr('Programme et objectif')}</div>
   <div class="card list prog-card ${UI.progOpen ? '' : 'shut'}">
     <button class="plan-head prog-head" data-action="more" data-k="progOpen" aria-expanded="${!!UI.progOpen}"><span class="prog-ic">${ic('dumbbell')}</span>
-      <span class="grow"><b>${tr('Mon programme')}</b><small>${mainT.length ? `${tr(pl(mainT.length) ? '{n} séances' : '{n} séance', { n: mainT.length })} · ${esc(mainT.map((t) => tr(t.name)).join(' · '))}` : tr('Aucune séance pour l\'instant')}</small>
+      <span class="grow"><b>${tr('Mon programme')}</b><small>${mainT.length ? `${tr(pl(mainT.length) ? '{n} séances' : '{n} séance', { n: mainT.length })} · ${esc(mainT.map((t) => { const n = tr(t.name); return n.length > 18 ? n : n.replace(/ /g, '\u00a0'); }).join(' · '))}` : tr('Aucune séance pour l\'instant')}</small>
         ${UI.progOpen || !mainT.length ? '' : `<span class="mrow prog-muscles">${[...new Set<any>(mainT.flatMap((t) => (t.exercises || []).map((x) => groupOf(x.name))).filter(Boolean))].slice(0, 8).map((g) => muscleBadge(g, 22)).join('')}</span>`}</span>${ic('chevR', UI.progOpen ? 'chev open' : 'chev')}</button>
     ${UI.progOpen ? `<button class="prof-line plan-prof rh-line" data-action="rhythm-open">${ic('clock')}<span class="grow"><b>${tr('Mon rythme')}</b><small>${tr(pl(st.perWeek) ? '{n} séances par semaine' : '{n} séance par semaine', { n: st.perWeek })}${formeProg() ? ` · ${esc(pf.minutes)} min` : ''}</small></span>${ic('chevR', 'chev')}</button>` : ''}
     ${!UI.progOpen ? '' : `${[...mainT, ...quick].map(tplRow).join('')}${offT.length ? `<button class="ex-row prog-off" data-action="more" data-k="progOff" aria-expanded="${!!UI.progOff}"><span class="grow"><b>${tr(pl(offT.length) ? 'Autres séances · {n}' : 'Autre séance · {n}', { n: offT.length })}</b><br><span class="small muted">${tr('à faire quand tu veux')}</span></span>${ic('chevR', UI.progOff ? 'chev open' : 'chev')}</button>${UI.progOff ? offT.map(tplRow).join('') : ''}` : ''}${oldProg().length ? `<button class="tinted block with-ic" data-action="prog-back" style="margin-top:10px">${ic('undo')}${tr('Reprendre l\'ancien programme')}</button>` : ''}`}
@@ -247,8 +247,8 @@ export function downloadReminders() {
   toast(tr('Ouvre le fichier : ton agenda ajoute les rappels'));
 }
 
-/** Résumé d'un exercice du programme : « 3 × 6-10 reps · 50 kg · repos 120 s ». */
-export const xSummary = (x) => glue(`${x.sets} × ${x.min === x.max ? x.reps : `${x.min}-${x.max}`} ${/\(secondes/.test(x.name) ? 's' : /\(pas\)/.test(x.name) ? tr('pas') : 'reps'}${x.w ? ` · ${x.bw ? `${x.w > 0 ? '+' : '−'}${kg(Math.abs(x.w))}` : kg(x.w)} ${U()}` : ''} · ${tr('repos {n} s', { n: x.rest })}${x.prog && S.settings.advanced ? ` · ${tr(x.prog === 'linear' ? 'linéaire' : 'manuelle')}` : ''}${x.ss && S.settings.advanced ? ` · ${tr('enchaîné au suivant')}` : ''}`);
+/** Résumé d'un exercice du programme : « 3 × 6-10 · 50 kg · repos 2 min » (comme la liste de la séance : tient sur une ligne). */
+export const xSummary = (x) => glue(`${x.sets} × ${x.min === x.max ? x.reps : `${x.min}-${x.max}`}${/\(secondes/.test(x.name) ? ' s' : /\(pas\)/.test(x.name) ? ` ${tr('pas')}` : ''}${x.w ? ` · ${x.bw ? `${x.w > 0 ? '+' : '−'}${kg(Math.abs(x.w))}` : kg(x.w)} ${U()}` : ''} · ${restT(x.rest)}${x.prog && S.settings.advanced ? ` · ${tr(x.prog === 'linear' ? 'linéaire' : 'manuelle')}` : ''}${x.ss && S.settings.advanced ? ` · ${tr('enchaîné au suivant')}` : ''}`);
 /** v0.10.278 · L'ordre des séances à tour de rôle, et l'objectif de la semaine quand on vient d'en ajouter une. */
 function turnHTML(t) {
   const R = S.templates.filter((x) => x.rotation), i = R.indexOf(t); if (i < 0 || R.length < 2) return '';

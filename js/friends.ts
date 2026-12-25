@@ -250,7 +250,7 @@ export function openFriend(id) {
   const idle = idleDays(f);
   $('#sheet-title').textContent = f.name;
   // v0.9.83 : la fiche se lit de haut en bas : qui, quoi faire ensemble, votre série, ses séances ; le reste dans « Plus d'options »
-  $('#sheet-body').innerHTML = `${heroHTML({ ...f, line: friendLine(f) }, avatar(f.id, f.name, false, 'xl'))}
+  $('#sheet-body').innerHTML = `${heroHTML({ ...f, line: friendLine(f), titled: true }, avatar(f.id, f.name, false, 'xl'))}
     ${meetCard(f.id)}${duoCardHTML(f)}
     ${friendActsHTML(f)}
     ${idle != null && idle >= 21 ? `<button class="tinted block with-ic" data-action="fr-write" data-id="${f.id}" data-k="care">${ic('chat')}${tr('Prendre des nouvelles')}</button>`

@@ -1,13 +1,13 @@
 import { calm, trainedOn, fairAsk } from './duo.ts';
 import { inSess } from './pace.ts';
-import { softAct } from './cardio.ts';
+import { restT, softAct } from './cardio.ts';
 import { LOC, getLang, own, pl, tr } from './i18n.ts';
 import { WHO_MIN } from './consts.ts';
 import { avatar, weeksOf } from './amis.ts';
 import { openCard } from './cardsLazy.ts';
 import { cloudCache, cloudPushChallenge, cloudPut, cloudQueue, cloudState, cloudUser } from './cloud.ts';
 import { onlineClubInvite } from './clubs.ts';
-import { $, addDays, barOf, barW, timed, daysBetween, dk, esc, exName, fmtDate, fromKey, fromKg, kg, newExercise, norm, round1, S, save, smooth, toKg, U, UI, uid, alignLoads, weekStart, perWeekAt, dayN, glue } from './core.ts';
+import { $, addDays, barOf, barW, timed, daysBetween, dk, esc, exName, fmtDate, fromKey, fromKg, kg, newExercise, norm, round1, S, save, smooth, toKg, U, UI, uid, alignLoads, weekStart, perWeekAt, dayN } from './core.ts';
 import { nameOf, onlineInvite, teamTotal, friendsOnly, idleDays } from './friends.ts';
 import { friendLv, levelForFriends, lvEmblem, lvLabel } from './level.ts';
 import { goTo } from './main.ts';
@@ -530,7 +530,7 @@ export function openTemplateInvite(P) {
   $('#sheet-title').textContent = tr('Séance reçue');
   $('#sheet-body').innerHTML = `<h3 class="tpl-in-name">${esc(P.name)}</h3>
     <p class="small muted tpl-in-count">${tr(pl(n) ? '{n} exercices' : '{n} exercice', { n })}</p>
-    <ul class="tpl-in-list">${P.ex.map((x) => `<li><b>${esc(tr(x.name))}</b><span class="small muted">${x.sets} × ${x.min === x.max ? x.min : `${x.min}–${x.max}`} · ${glue(tr('repos {s} s', { s: x.rest }))}</span></li>`).join('')}</ul>
+    <ul class="tpl-in-list">${P.ex.map((x) => `<li><b>${esc(tr(x.name))}</b><span class="small muted">${x.sets} × ${x.min === x.max ? x.min : `${x.min}–${x.max}`} · ${restT(x.rest)}</span></li>`).join('')}</ul>
     <p class="small muted" style="margin:12px 0 14px">${tr('Tes charges de départ viennent de ton niveau : seuls les exercices, séries, reps et repos sont repris. La séance va dans « Autres séances », ton programme ne change pas.')}</p>
     <button class="primary block big" data-action="tpl-accept">${tr('Ajouter à mes séances')}</button>
     <button class="plain block" data-action="sheet-close" style="margin-top:6px">${tr('Non merci')}</button>`;

@@ -1,3 +1,4 @@
+import { restT } from './cardio.ts';
 import { inSess } from './pace.ts';
 import { pl, tr } from './i18n.ts';
 import { $, JOINT, S, UI, capacityOf, catalogOf, equipSet, equipTxt, esc, fits, groupOf, lvOf, muscleBadge, norm, placeOf, save, setPerWeek, smooth, glue } from './core.ts';
@@ -148,7 +149,7 @@ export function openProg(id: string) {
     <p class="pl-who">${tr(P.who)}</p>
     ${F.n || F.off ? `<div class="hint with-ic">${ic('info')}<span>${F.n ? tr(pl(F.n) ? '{n} exercices changés pour ton matériel et ton niveau.' : '{n} exercice changé pour ton matériel et ton niveau.', { n: F.n }) : ''}${F.off ? ` ${tr(pl(F.off) ? '{n} retirés, sans équivalent chez toi.' : '{n} retiré, sans équivalent chez toi.', { n: F.off })}` : ''}</span></div>` : ''}
     ${F.tpls.filter((t) => t.ex.length).map((t) => `<details class="faq pl-s"><summary><span class="grow"><b>${esc(tr(t.name))}</b><small>${tr(pl(t.ex.length) ? '{n} exercices' : '{n} exercice', { n: t.ex.length })}</small></span><span class="mrow">${[...new Set<any>(t.ex.map((x) => groupOf(x.name)))].slice(0, 5).map((g) => muscleBadge(g, 22)).join('')}</span>${ic('chevR', 'chev')}</summary>
-      <ul class="tpl-in-list">${t.ex.map((x) => `<li><b>${esc(tr(x.name))}</b><span class="small muted">${glue(`${x.sets} × ${x.min}–${x.max}${/\(secondes/.test(x.name) ? ' s' : ''} · ${equipTxt(catalogOf(x.name)?.equip)} · ${tr('repos {s} s', { s: x.rest })}`)}</span></li>`).join('')}</ul></details>`).join('')}
+      <ul class="tpl-in-list">${t.ex.map((x) => `<li><b>${esc(tr(x.name))}</b><span class="small muted">${glue(`${x.sets} × ${x.min}–${x.max}${/\(secondes/.test(x.name) ? ' s' : ''} · ${equipTxt(catalogOf(x.name)?.equip)} · ${restT(x.rest)}`)}</span></li>`).join('')}</ul></details>`).join('')}
     <p class="small muted" style="margin:12px 0 14px">${tr('Tes charges connues sont reprises. Tes séances actuelles restent dans la liste.')}</p>
     <button class="primary block big" data-action="pl-take" data-id="${P.id}">${tr('En faire mon programme')}</button>
     <button class="tinted block" data-action="pl-take" data-id="${P.id}" data-add="1" style="margin-top:8px">${tr('Juste ajouter les séances')}</button>

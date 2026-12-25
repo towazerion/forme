@@ -609,8 +609,8 @@ test('Nutrition (v0.9.82) : en sèche, manger bien plus que l\'objectif n\'est p
   T.S.settings.goal = g; T.S.settings.kcal = k; T.S.meals = {};
 });
 test('Réglages : résumé d\'un exercice, un seul déplié à la fois, objectif bien nommé', () => {
-  expect(T.xSummary({ sets: 3, min: 6, reps: 8, max: 10, w: 52.5, rest: 120 }), '3 × 6-10\u00a0reps · 52,5\u00a0kg · repos 120\u00a0s');
-  expect(T.xSummary({ sets: 2, min: 12, reps: 12, max: 12, w: null, rest: 60 }), '2 × 12\u00a0reps · repos 60\u00a0s');
+  expect(T.xSummary({ sets: 3, min: 6, reps: 8, max: 10, w: 52.5, rest: 120 }), '3 × 6-10 · 52,5\u00a0kg · repos\u00a02\u00a0min');
+  expect(T.xSummary({ sets: 2, min: 12, reps: 12, max: 12, w: null, rest: 60 }), '2 × 12 · repos\u00a01\u00a0min');
   const t = T.S.templates[0];
   T.UI.openX = t.exercises[1].id;
   const html = T.editTplView(t);
@@ -4104,9 +4104,9 @@ test('Édition d\'une séance et données du compte en anglais (v0.10.43)', () =
   const x = { sets: 3, min: 8, max: 12, reps: 10, w: 40, rest: 90, prog: 'linear', ss: true };
   const adv = T.S.settings.advanced; T.S.settings.advanced = true;
   try {
-    expect(T.xSummary(x).includes('repos 90\u00a0s · linéaire · enchaîné au suivant'), true);
+    expect(T.xSummary(x).includes('repos\u00a01\u00a0min\u00a030 · linéaire · enchaîné au suivant'), true);
     T.setLang('en');
-    expect(T.xSummary(x).includes('rest 90\u00a0s · linear · linked to the next'), true);
+    expect(T.xSummary(x).includes('rest\u00a01\u00a0min\u00a030 · linear · linked to the next'), true);
     const t = T.S.templates.find((t) => !t.cardio && t.exercises.length);
     const html = T.editTplView(t);
     expect([/Workout name/.test(html), /Add an exercise/.test(html), /Delete this workout/.test(html), /Nom de la séance|Ajouter un exercice/.test(html)], [true, true, true, false]);
@@ -9529,9 +9529,9 @@ test('message (v0.10.287) : en séance, sous l\'en-tête et avec lui ; ailleurs,
 });
 test('un nombre reste avec son unité (v0.10.287) : « repos 120 s » dans l\'éditeur, les programmes tout prêts et les programmes reçus', () => {
   expect([T.glue('4 × 8 reps · 50 kg · repos 120 s'), T.glue('3 × 30 s · 5 sports')], ['4 × 8\u00a0reps · 50\u00a0kg · repos 120\u00a0s', '3 × 30\u00a0s · 5 sports']);
-  prog278(); T.S.templates[0].exercises[0].rest = 120; T.UI.openX = null; expect([/repos 120\u00a0s/.test(T.editTplView(T.S.templates[0])), /repos 120 s/.test(T.editTplView(T.S.templates[0]))], [true, false]);
-  box278((b) => { T.ACTIONS['pl-open']({ dataset: { id: T.PROGS[0].id } }); const h = b['#sheet-body'].innerHTML; expect([/repos \d+\u00a0s/.test(h), /repos \d+ s/.test(h)], [true, false]); });
-  box278((b) => { T.openTemplateInvite({ name: 'Dos', ex: [{ name: 'Tirage vertical', sets: 3, min: 8, max: 12, rest: 90 }] }); expect(/repos 90\u00a0s/.test(b['#sheet-body'].innerHTML), true); });
+  prog278(); T.S.templates[0].exercises[0].rest = 120; T.UI.openX = null; expect([/repos\u00a02\u00a0min/.test(T.editTplView(T.S.templates[0])), /repos (?:120|2 min)/.test(T.editTplView(T.S.templates[0]))], [true, false]);
+  box278((b) => { T.ACTIONS['pl-open']({ dataset: { id: T.PROGS[0].id } }); const h = b['#sheet-body'].innerHTML; expect([/repos\u00a0\d+\u00a0(?:s|min)/.test(h), /repos \d+/.test(h)], [true, false]); });
+  box278((b) => { T.openTemplateInvite({ name: 'Dos', ex: [{ name: 'Tirage vertical', sets: 3, min: 8, max: 12, rest: 90 }] }); expect(/repos\u00a01\u00a0min\u00a030/.test(b['#sheet-body'].innerHTML), true); });
 });
 test('texte à 200 % (v0.10.287) : sauvegarde, étapes, « Depuis », compte et défis passent à la ligne au lieu d\'être coupés', () => {
   const css = css285(), at = css.lastIndexOf('@media (max-width: 18em)'), b = css.slice(at); for (const r of ['.bk-acts { flex-wrap: wrap; }', '.mama-stages, .cy-life .grid2', '> [data-action="mama-learn"])', '.feel-chips { grid-template-columns: repeat(2, minmax(0, 1fr)); }', '.acc-line > .mini { flex: 1 1 100%; }', '.fr-row:has(> .ch-ic) { flex-wrap: wrap; }', '.am-lb-row .am-bar { display: none; }', '.bell-n, .am-seg-n { min-width: 1.7em; height: 1.7em;', '.notif-bell .bell-n { top: -3px; right: -6px; font-size: .5rem; }', '.am-foot .am-said { order: 1; flex: 1 1 100%; }']) if (!b.includes(r)) throw new Error(r);
@@ -10146,6 +10146,26 @@ test('rhume (v0.10.301) : jour de repos ou séance faite, « Autre séance » ne
   for (const c of [{ on: true, asked: true, mode: 'preg', periods: [], preg: { due: T.addDays(T.dk(), 100), ok: true } }, { on: true, asked: true, mode: 'post', periods: [], post: { birth: day(15) } }]) {
     T.S.cycle = c; const h = T.VIEWS.home(); expect([/Pas encore de pesée/.test(h), /class="metric">–/.test(h)], [true, false], c.mode);
   }
+  delete T.S.cycle; prog278();
+});
+/* v0.10.302 · réglage du cycle : la situation choisie seule, les six quand on la touche, et le choix replie la liste */
+test('cycle : la liste des situations se replie sur celle choisie', () => {
+  prog278(); T.S.cycle = { on: true, asked: true, mode: 'natural', periods: [], log: {} }; delete T.UI.cyModes;
+  const n = () => (T.cycleSettingsHTML().match(/class="ob-choice/g) || []).length, open = () => /data-k="cyModes" aria-expanded="false"/.test(T.cycleSettingsHTML());
+  expect([n(), open()], [1, true], 'repliée :');
+  T.UI.cyModes = true; expect([n(), open(), /data-action="cycle-mode" data-v="meno"/.test(T.cycleSettingsHTML())], [6, false, true], 'ouverte :');
+  T.ACTIONS['cycle-mode']({ dataset: { v: 'meno' } }); expect([n(), T.S.cycle.mode, T.UI.cyModes], [1, 'meno', false], 'choisie :');
+  T.S.cycle.on = false; expect([n(), /Désactivé/.test(T.cycleSettingsHTML())], [0, true], 'suivi coupé :');
+});
+
+test('abandonner puis « Annuler » (v0.10.302) : le repos en cours est gardé, et rendu après la séance (il est noté à son nom)', () => {
+  const m = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8'); const f = m.slice(m.indexOf('  abandon: () => {'), m.indexOf('  finish: (el)'));
+  expect([f.indexOf('restNow()') > 0 && f.indexOf('restNow()') < f.indexOf('stopTimer()'), f.indexOf('S.active = keep') < f.indexOf('backToRest(rest)')], [true, true]);
+});
+
+test('réglages du cycle (v0.10.302) : le bouton porte le nom de ce qu\'il ouvre', () => {
+  prog278(); const nom = (c) => { T.S.cycle = c; return /data-action="cycle-open">([^<]*)</.exec(T.cycleSettingsHTML())[1]; };
+  expect([nom({ on: true, asked: true, mode: 'natural', periods: [] }), nom({ on: true, asked: true, mode: 'preg', periods: [], preg: { due: T.addDays(T.dk(), 100) } }), nom({ on: true, asked: true, mode: 'post', periods: [], post: { birth: day(20) } }), nom({ on: true, asked: true, mode: 'meno', periods: [] })], ['Mon cycle', 'Ma grossesse', 'Mon suivi', 'Ménopause']);
   delete T.S.cycle; prog278();
 });
 

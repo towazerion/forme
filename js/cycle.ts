@@ -3,7 +3,7 @@ import { softDay } from './day.ts';
 import { dietOk, eats } from './home.ts';
 import { pl, tr } from './i18n.ts';
 import { cloudUser } from './cloud.ts';
-import { $, addDays, daysBetween, dec, dk, esc, fmtDate, fromKey, round1, S, save, smooth, UI } from './core.ts';
+import { $, addDays, daysBetween, dec, dk, esc, fmtDate, fromKey, glue, round1, S, save, smooth, UI } from './core.ts';
 import { MAMA_DANGER, POST_SYM, PREG_SYM, mamaCard, mamaEnter, mamaFresh, mamaFoodTips, mamaOn, mamaRough, mamaSettingsHTML, mamaSyms, mamaTip, openMama, openMamaLearn, mamaDanger, pregInfo, mamaAlert, postInfo, mamaMode, postSymsMore, postLasts, lost, moodLong } from './mama.ts';
 import { GOALS, profileOf } from './plan.ts';
 import { render } from './render.ts';
@@ -80,7 +80,7 @@ export const PHASES = {
 };
 
 /** v0.10.283 : ce qu'on dit de la phase ; au-delà de 60 jours, « un retard de quelques jours est fréquent » ne tient plus. */
-const phaseBody = (C) => (C.late > 60 ? '' : tr(PHASES[C.phase].body));
+const phaseBody = (C) => (C.late > 60 ? '' : glue(tr(PHASES[C.phase].body)));
 
 /* ---------- Données : S.cycle ---------- */
 /** v0.10.156 · ressenti venu d'une sauvegarde ou du compte : symptômes en liste, énergie 1-5, flux 0-3 (sinon l'accueil plantait).
@@ -623,15 +623,16 @@ export function cycleFoodCard(k = dk()) {
 export function cycleSettingsHTML() {
   const c = cyc(), on = cycleOn();
   return `<p class="small muted" style="margin-bottom:10px">${tr('Forme tient compte de ton cycle pour ta séance du jour et ton assiette, et repère ce qui mérite un médecin.')} ${healthWhere()}</p>
-    <label class="switch-row"><span><b>${tr('Suivre mon cycle')}</b><small>${on ? esc(tr(CY_MODES[c.mode].name)) : tr('Désactivé')}</small></span><input type="checkbox" class="switch" data-cycle="on" ${on ? 'checked' : ''}></label>
-    ${on ? `<div class="ob-list compact cy-modes">${Object.entries<any>(CY_MODES).map(([k, m]) => `<button class="ob-choice ${c.mode === k ? 'on' : ''}" data-action="cycle-mode" data-v="${k}"><span class="grow"><b>${tr(m.name)}</b><small>${tr(k === 'pause' && postLasts() ? 'Traitement, autre raison' : m.sub)}</small></span>${c.mode === k ? `<span class="ob-tick">${ic('check')}</span>` : ''}</button>`).join('')}</div>
+    <label class="switch-row"><span><b>${tr('Suivre mon cycle')}</b>${on ? '' : `<small>${tr('Désactivé')}</small>`}</span><input type="checkbox" class="switch" data-cycle="on" ${on ? 'checked' : ''}></label>
+    ${on && !UI.cyModes ? `<div class="ob-list compact cy-modes"><button class="ob-choice shut" data-action="more" data-k="cyModes" aria-expanded="false"><span class="grow"><b>${tr(CY_MODES[c.mode].name)}</b><small>${tr(c.mode === 'pause' && postLasts() ? 'Traitement, autre raison' : CY_MODES[c.mode].sub)}</small></span><span class="cy-chg">${tr('Changer')}</span></button></div>` : ''}
+    ${on ? `${!UI.cyModes ? '' : `<div class="ob-list compact cy-modes">${Object.entries<any>(CY_MODES).map(([k, m]) => `<button class="ob-choice ${c.mode === k ? 'on' : ''}" data-action="cycle-mode" data-v="${k}"><span class="grow"><b>${tr(m.name)}</b><small>${tr(k === 'pause' && postLasts() ? 'Traitement, autre raison' : m.sub)}</small></span>${c.mode === k ? `<span class="ob-tick">${ic('check')}</span>` : ''}</button>`).join('')}</div>`}
       ${c.mode === 'natural' ? `<div class="grid2" style="margin-top:10px">
         <label class="field"><span>${tr('Cycle habituel (jours)')}</span><input type="number" inputmode="numeric" min="15" max="60" data-cycle="len" value="${c.len || CY.len}"></label>
         <label class="field"><span>${tr('Règles (jours)')}</span><input type="number" inputmode="numeric" min="1" max="12" data-cycle="plen" value="${c.plen || CY.plen}"></label></div>
         <p class="small muted" style="margin-top:6px">${tr('Utilisés tant que moins de 2 cycles sont notés ; ensuite, Forme se base sur tes vrais cycles.')}</p>` : ''}
       ${c.mode === 'pause' ? `<div class="section-label">${tr('Pourquoi, en ce moment ?')}</div><div class="chips">${pauseWhys().map(([k, l]) => `<button class="chip ${c.why === k ? 'on' : ''}" aria-pressed="${c.why === k}" data-action="cy-why" data-v="${k}">${tr(l)}</button>`).join('')}</div>` : ''}
       ${mamaSettingsHTML()}
-      <div class="grid2" style="margin-top:12px"><button class="tinted" data-action="cycle-open">${tr('Mon cycle')}</button><button class="tinted" data-action="cycle-learn">${tr('Comprendre')}</button></div>
+      <div class="grid2" style="margin-top:12px"><button class="tinted" data-action="cycle-open">${tr(mamaOn() ? (pregInfo() ? 'Ma grossesse' : 'Mon suivi') : c.mode === 'meno' ? 'Ménopause' : 'Mon cycle')}</button><button class="tinted" data-action="cycle-learn">${tr('Comprendre')}</button></div>
       <button class="plain block danger-text" data-action="cycle-wipe" style="margin-top:6px">${tr('Effacer les données du cycle')}</button>` : ''}`;
 }
 export const cycleSummary = () => tr(cycleOn() ? CY_MODES[cyc().mode].name : 'désactivé');
@@ -712,7 +713,7 @@ export const ACTIONS_CYCLE = {
   'cy-why': (el) => { const v = el.dataset.v; if (!PAUSE_WHY.some(([k]) => k === v)) return; cyc().why = v; save(); buzz(8); render(); if (pauseUnknown()) toast(tr('Noté. Prends rendez-vous chez ton médecin pour en parler')); },
   'cycle-open': () => (mamaOn() ? openMama() : openCycle()),
   'cycle-learn': () => (mamaOn() ? openMamaLearn() : openLearn()),
-  'cycle-mode': (el) => { mamaFresh(el.dataset.v); if (el.dataset.v !== cyc().mode) delete cyc().why; cyc().mode = el.dataset.v; mamaEnter(el.dataset.v); save(); render(); },
+  'cycle-mode': (el) => { mamaFresh(el.dataset.v); if (el.dataset.v !== cyc().mode) delete cyc().why; cyc().mode = el.dataset.v; mamaEnter(el.dataset.v); UI.cyModes = false; save(); render(); document.querySelector('.cy-modes')?.scrollIntoView?.({ block: 'nearest' }); },
   'cycle-wipe': () => {
     if (!confirm(tr('Effacer toutes les données du cycle (règles, ressentis) ? Action irréversible.'))) return;
     S.cycle = { on: false }; save(); render(); toast(tr('Données du cycle effacées'));

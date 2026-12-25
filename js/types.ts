@@ -54,6 +54,7 @@ export interface UiState {
   club?: string | null;
   clubColor?: number | null;
   badgesAll?: any;
+  cyModes?: boolean;   // réglage du cycle : les six situations ouvertes
   feedMark?: { seen: number; t: number; by?: Record<string, { seen: number; t: number }> };   // v0.10.269 : où j'en étais dans le fil avant cette visite (by : par compte et par filtre)
   duoTop?: string;
   allBravo?: boolean;   // v0.10.286 : « Bravo à tous » est à l'écran, dans « À toi de jouer »

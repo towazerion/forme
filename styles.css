@@ -4389,3 +4389,13 @@ html.dark .sum-actions { background: rgba(30, 32, 40, .96); }
 .wc-goal { flex: none; text-align: right; }
 .wc-goal > span { display: block; }
 .wc-why { margin-top: 10px; text-align: center; text-wrap: balance; }
+/* v0.10.302 · fiches des amis : le nom une seule fois ; le classement prend toute la largeur de sa feuille. */
+#sheet-body > .am-lb { padding: 0; margin-top: 4px; }
+/* v0.10.302 · réglage du cycle : la situation choisie, les autres quand on la touche. */
+.cy-chg { flex: none; align-self: center; font-size: 0.875rem; font-weight: 600; color: var(--brand); }
+/* v0.10.302 · « Qui voit tes nouvelles séances » : le choix prend toute la ligne, comme « Mon matériel » (il flottait au milieu). */
+.acc-vis .seg.mini { align-self: stretch; margin: 0; } .acc-vis .seg.mini button { flex: 1 1 0; }
+/* v0.10.302 · petit écran : une date à côté d'un autre champ était coupée (« 25/11/20 »). */
+@media (max-width: 22.5em) { .grid2:has(> .field input[type="date"]) { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); } .grid2 input[type="date"] { padding-left: 10px; padding-right: 8px; } }
+/* v0.10.302 · deux champs côte à côte : alignés en bas, même quand un des deux intitulés prend deux lignes. */
+.grid2:has(> .field):not(:has(> :not(.field))) { align-items: end; }

@@ -123,6 +123,8 @@ export const blocksSec = (blocks) => blocks.reduce((t, b) => t + b.s, 0);
 export const stageMinutes = (key, stage) => Math.round(blocksSec(trackBlocks(key, stage)) / 60);
 /** « 1 min 30 », « 45 s », « 5 min ». */
 export const fmtSec = (s) => (s < 60 ? `${s} s` : s % 60 ? `${Math.floor(s / 60)} min ${z2(s % 60)}` : `${s / 60} min`);
+/** v0.10.302 · « repos 2 min », jamais coupé en deux : l'éditeur et les programmes disaient « repos 120 s ». */
+export const restT = (s) => tr('repos {t}', { t: fmtSec(+s || 0) }).replace(/ (?=\d|min|s\b)/g, '\u00a0');
 export const sayDur = (s) => (s < 60 ? tr('{n} secondes', { n: s }) : `${tr(s >= 120 ? '{n} minutes' : '{n} minute', { n: Math.floor(s / 60) })}${s % 60 ? ` ${s % 60}` : ''}`);
 export const lc = (s) => s.charAt(0).toLowerCase() + s.slice(1);
 export const de = (s) => (/^[aeiouyéèh]/i.test(s) ? `d'${lc(s)}` : `de ${lc(s)}`);
