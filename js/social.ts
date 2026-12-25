@@ -7,7 +7,7 @@ import { avatar, weeksOf } from './amis.ts';
 import { openCard } from './cardsLazy.ts';
 import { cloudCache, cloudPushChallenge, cloudPut, cloudQueue, cloudState, cloudUser } from './cloud.ts';
 import { onlineClubInvite } from './clubs.ts';
-import { $, addDays, barOf, barW, timed, daysBetween, dk, esc, exName, fmtDate, fromKey, fromKg, kg, newExercise, norm, round1, S, save, smooth, toKg, U, UI, uid, alignLoads, weekStart, perWeekAt, dayN } from './core.ts';
+import { $, addDays, barOf, barW, timed, daysBetween, dk, esc, exName, fmtDate, fromKey, fromKg, kg, newExercise, norm, round1, S, save, smooth, toKg, U, UI, uid, alignLoads, weekStart, perWeekAt, dayN, ld, pct } from './core.ts';
 import { nameOf, onlineInvite, teamTotal, friendsOnly, idleDays } from './friends.ts';
 import { friendLv, levelForFriends, lvEmblem, lvLabel } from './level.ts';
 import { goTo } from './main.ts';
@@ -140,8 +140,8 @@ export function challengeState(c, today = dk()) {
   }
   return { v, pct: Math.max(0, Math.min(1, v / c.g)), won: v >= c.g, soon: today < c.s, over: today > c.e, left: Math.max(0, daysBetween(today, c.e)) };
 }
-export const chVal = (c, v) => (c.t === 'p' ? `${v} %` : c.t === 's' ? `${v}` : c.t === 'v' ? `${kg(v)} t` : c.t === 'c' ? `${v} min` : `+${kg(v)} %`);
-export const chGoal = (c) => (c.t === 'p' ? tr('ton programme') : c.t === 's' ? tr(pl(c.g) ? '{n} séances' : '{n} séance', { n: c.g }) : c.t === 'v' ? `${kg(c.g)} t` : c.t === 'c' ? `${c.g} min` : `+${kg(c.g)} %`);
+export const chVal = (c, v) => (c.t === 'p' ? pct(v) : c.t === 's' ? `${v}` : c.t === 'v' ? `${kg(v)} t` : c.t === 'c' ? `${v} min` : `+${pct(kg(v))}`);
+export const chGoal = (c) => (c.t === 'p' ? tr('ton programme') : c.t === 's' ? tr(pl(c.g) ? '{n} séances' : '{n} séance', { n: c.g }) : c.t === 'v' ? `${kg(c.g)} t` : c.t === 'c' ? `${c.g} min` : `+${pct(kg(c.g))}`);
 export const chPeriod = (c) => `${fmtDate(c.s, { day: 'numeric', month: 'short' })} → ${fmtDate(c.e, { day: 'numeric', month: 'short' })}`;
 export function chWhen(c, st = challengeState(c)) {
   if (st.soon) return tr('commence le {d}', { d: fmtDate(c.s, { day: 'numeric', month: 'long' }) });
@@ -284,7 +284,7 @@ export function challengeRow(c) {
   const st = challengeState(c), mine = c.team ? challengeValue(c) : st.v, peers = Object.keys(c.peers || {}).length, pace = chPace(c, st);
   const hush = calm() && !st.over && !st.won;   // v0.10.280 : ni place ni meneur pendant une pause, une grossesse, une reprise
   let line;
-  if (c.t === 'p') line = `${tr('Toi')} ${st.v} % · ${peers ? `${st.other} %` : tr('en attente')} · ${chWhen(c, st)}`;
+  if (c.t === 'p') line = `${tr('Toi')} ${pct(st.v)} · ${peers ? pct(st.other) : tr('en attente')} · ${chWhen(c, st)}`;
   else if (c.team) line = `${tr('Équipe')} ${chVal(c, st.v)} / ${chGoal(c)} · ${tr('toi')} ${chVal(c, mine)}${pace ? '' : ` · ${chWhen(c, st)}`}`;
   else if (peers && !hush) { const b = chBoard(c, mine); line = `${chVal(c, mine)} / ${chGoal(c)} · ${b.find((x) => x.me).pos === 1 ? tr('tu mènes') : tr('{x} mène', { x: esc(b[0].n) })}${pace ? '' : ` · ${chWhen(c, st)}`}`; }
   else line = `${chVal(c, st.v)} / ${chGoal(c)} · ${chWhen(c, st)}`;
@@ -305,7 +305,7 @@ export function challengeLine() {
   if (!c) return '';
   if (pend(c)) return `<button class="ch-line" data-action="ch-open" data-id="${esc(c.id)}">${ic('swords')}<span class="grow">${tr('Duel avec {x} : en attente', { x: esc(nameOf(c.x)) })}</span>${ic('chevR', 'chev')}</button>`;   // « 33 % · 0 % » accusait quelqu'un qui n'avait rien vu
   const st = challengeState(c);
-  return `<button class="ch-line" data-action="friends-open" data-k="challenges">${ic(st.won ? 'check' : 'flag')}<span class="grow">${esc(chName(c))}</span><b>${c.t === 'p' ? `${st.v} % · ${st.other} %` : c.t === 's' ? `${st.v} / ${c.g}` : c.t === 'v' ? `${kg(st.v)} / ${kg(c.g)} t` : c.t === 'c' ? `${st.v} / ${c.g} min` : `+${kg(st.v)} / ${kg(c.g)} %`}</b></button>`;
+  return `<button class="ch-line" data-action="friends-open" data-k="challenges">${ic(st.won ? 'check' : 'flag')}<span class="grow">${esc(chName(c))}</span><b>${c.t === 'p' ? `${pct(st.v)} · ${pct(st.other)}` : c.t === 's' ? `${st.v} / ${c.g}` : c.t === 'v' ? `${kg(st.v)} / ${kg(c.g)} t` : c.t === 'c' ? `${st.v} / ${c.g} min` : `+${kg(st.v)} / ${pct(kg(c.g))}`}</b></button>`;
 }
 /** Qui m'est passé devant depuis que j'ai regardé le défi (défis à plusieurs, pas en équipe). */
 export function chOvertaken() {
@@ -343,7 +343,7 @@ export function openChallenge(id) {
   };
   const rows = board.map((p, i) => `<div class="ch-p ${p.me ? 'me' : ''}">${c.team ? '' : `<span class="lead-n">${p.pos}</span>`}${avatar(p.me ? cloudUser()?.id || 'me' : p.id, p.me ? myName() : p.n, p.me)}
       <span class="grow"><b>${esc(p.n)}</b><span class="bar"><i style="width:${Math.round((p.v / top) * 100)}%"></i></span></span>
-      <span class="ch-p-v"><b>${c.team && st.v ? `${Math.round((p.v / st.v) * 100)} %` : chVal(c, p.v)}</b>${c.team ? `<small>${chVal(c, p.v)}</small>` : ''}</span>${act(p, i)}</div>`).join('');
+      <span class="ch-p-v"><b>${c.team && st.v ? pct(Math.round((p.v / st.v) * 100)) : chVal(c, p.v)}</b>${c.team ? `<small>${chVal(c, p.v)}</small>` : ''}</span>${act(p, i)}</div>`).join('');
   $('#sheet-title').textContent = chName(c);
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin-top:2px">${chPeriod(c)} · ${chWhen(c, st)}${c.by ? ` · ${tr('lancé par {x}', { x: esc(c.by) })}` : ''}</p>
     <div class="ch-hero ${st.won ? 'won' : ''}">${c.team ? `<div class="small muted">${tr('Total de l\'équipe')}</div>` : ''}<div class="ch-num">${chVal(c, st.v)}<small> / ${chGoal(c)}</small></div>
@@ -616,7 +616,7 @@ export function openCompare(fr, isNew = false) {
       <div class="cmp-vs">${wins > losses ? tr('Tu mènes') : wins < losses ? tr('{x} mène', { x: esc(fr.n) }) : tr('Égalité')}<small>${wins} – ${losses}</small></div>
       <div>${lvEmblem(fr.lv, 76)}<b>${esc(fr.n)}</b><span class="small muted">${lvLabel(fr.lv)}</span></div></div>
     <div class="cmp" role="list">${rows.map(([l, a, b, ta, tb]) => `<div class="cmp-row" role="listitem" aria-label="${tr('{l} : toi {a}, {x} {b}', { l, a: ta, x: esc(fr.n), b: tb })}">${cell(ta, a > b)}<span>${l}</span>${cell(tb, b > a)}</div>`).join('')}</div>
-    ${lifts.length ? `<div class="section-label">${tr('Force max estimée (1 rep)')}</div><div class="cmp">${lifts.map(([n, v]) => { const m = mine.get(norm(n)); return `<div class="cmp-row">${cell(m ? `${kg(fromKg(m))} ${U()}` : '–', m > v)}<span>${esc(tr(n))}</span>${cell(`${kg(fromKg(v))} ${U()}`, m && v > m)}</div>`; }).join('')}</div>` : ''}
+    ${lifts.length ? `<div class="section-label">${tr('Force max estimée (1 rep)')}</div><div class="cmp">${lifts.map(([n, v]) => { const m = mine.get(norm(n)); return `<div class="cmp-row">${cell(m ? `${ld(fromKg(m))} ${U()}` : '–', m > v)}<span>${esc(tr(n))}</span>${cell(`${ld(fromKg(v))} ${U()}`, m && v > m)}</div>`; }).join('')}</div>` : ''}
     <p class="small muted" style="margin:12px 0">${tr('Seul ce résumé a été partagé : ni le détail des séances, ni le poids, ni les photos.')}</p>
     ${isNew && !known ? `<button class="primary block" data-action="friend-keep">${tr('Garder {x} dans mes amis', { x: esc(fr.n) })}</button>` : ''}
     <button class="${isNew && !known ? 'tinted' : 'primary'} block with-ic" data-action="profile-link" style="margin-top:8px">${ic('share')}${tr('Lui envoyer mon résumé')}</button>

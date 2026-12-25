@@ -97,6 +97,7 @@ export interface UiState {
   pastCh?: any;
   pendingLink?: any;
   feedSrc?: string;        // fil : 'all', 'friends', 'clubs' ou 'discover' (js/public.ts)
+  cmDraft?: Record<number, string>;   // commentaires pas partis, rendus au champ (v0.10.309)
   cmOpen?: number | null;   // ligne du fil dont les commentaires sont ouverts (js/feedlife.ts)
   invPrev?: any;   // aperçu d'une invitation reçue avant d'avoir un compte (js/friends.ts)
   portion?: any;
@@ -227,6 +228,8 @@ export interface Settings {
   heroOpen?: boolean;
   healthCloud?: boolean; // accord pour sauvegarder le cycle en ligne (null = jamais demandé)
   bodyLocal?: boolean;  // v0.9.73 : poids, mensurations et repas gardés sur ce téléphone (pas dans la sauvegarde en ligne)
+  bodyN?: number;       // combien de fois ce réglage a été coché : le compte a alors été vidé de ces listes (sync.ts)
+  healthN?: number;     // combien de fois l'accord pour le cycle a été retiré : pareil
   bars?: any;
   feedPhoto?: boolean;   // proposer une photo de séance pour le fil
   share?: boolean;

@@ -124,7 +124,8 @@ export function srSay(msg) {
   if (!z) return;
   z.textContent = '';
   clearTimeout(srTimer);
-  srTimer = setTimeout(() => { z.textContent = msg; }, 60) as any;   // vidé puis rempli : le même message est relu
+  // vidé puis rempli : le même message est relu. Puis effacé : en parcourant l'écran, on tombait sur « Repos 2 minutes » une demi-heure après
+  srTimer = setTimeout(() => { z.textContent = msg; srTimer = setTimeout(() => { z.textContent = ''; }, 8000) as any; }, 60) as any;
 }
 export const restWords = (s) => {
   const m = Math.floor(s / 60), r = s % 60;
@@ -196,7 +197,10 @@ export function toastPlace(t = $('#toast')) {
 /** Aussi après chaque affichage (render) : un message de l'accueil, encore là quand on revient à sa séance, cachait son en-tête. */
 export const toastFollow = () => { const t = $('#toast'); if (t?.classList?.contains?.('show') === true) toastPlace(t); };
 window.addEventListener('scroll', toastFollow, { passive: true }); window.addEventListener('forme:sheet', toastFollow);
-export const hideToast = () => { $('#toast')?.classList.remove('show', 'has-undo'); };
+/** Vidé une fois sorti de l'écran. Sans « has-undo » : vide, le message avec « Annuler » ne fait plus que 10 px de haut et revenait se poser au bord de l'écran. */
+const toastEmpty = (t) => { t.textContent = ''; t.classList.remove('has-undo'); };
+/** Retiré avant la fin : son « Annuler » part aussi (hors de l'écran, il restait à portée du clavier et du lecteur d'écran sur le bilan). */
+export const hideToast = () => { const t = $('#toast'); if (!t) return; t.classList.remove('show', 'has-undo'); t.querySelectorAll?.('.toast-undo').forEach((x: any) => { x.onclick = null; x.remove(); }); clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEmpty(t), 600); };
 /** Petit message en haut de l'écran. Avec undo : un bouton « Annuler » (5 s) pour rattraper un appui par erreur. */
 export function toast(msg, undo?: () => void, label = '') {
   const t = $('#toast');
@@ -208,14 +212,15 @@ export function toast(msg, undo?: () => void, label = '') {
     // v0.10.122 : une seule fois, et plus jamais après la disparition du message (sinon un ancien « Annuler », encore
     // atteignable au clavier ou au lecteur d'écran, remettait une vieille liste par-dessus les ajouts suivants)
     // v0.10.287 : au clavier, le focus partait avec le bouton : la série à faire, sinon le titre
-    b.onclick = () => { const had = document.activeElement === b; b.onclick = null; b.remove(); clearTimeout(toastTimer); t.classList.remove('show', 'has-undo'); undo(); if (had) focusAfter(null, []); };
+    b.onclick = () => { const had = document.activeElement === b; b.onclick = null; b.remove(); clearTimeout(toastTimer); t.classList.remove('show', 'has-undo'); toastTimer = setTimeout(() => toastEmpty(t), 600); undo(); if (had) focusAfter(null, []); };
     t.append(' ', b);
   }
   toastPlace(t); t.classList.add('show');
   clearTimeout(toastTimer);
   // v0.10.193 : « Annuler » reste tant qu'il a le focus (lecteur d'écran, clavier), puis 8 s au lieu de 5
   if (undo) { t.onfocusin = () => clearTimeout(toastTimer); t.onfocusout = () => { clearTimeout(toastTimer); toastTimer = setTimeout(hide, 3000); }; } else t.onfocusin = t.onfocusout = null;
-  const hide = () => { t.classList.remove('show'); t.querySelectorAll('.toast-undo').forEach((x: any) => { x.onclick = null; x.remove(); }); };
+  // glissé hors de l'écran, puis vidé : son texte restait lu à la fin de chaque écran et de chaque feuille
+  const hide = () => { t.classList.remove('show'); t.querySelectorAll('.toast-undo').forEach((x: any) => { x.onclick = null; x.remove(); }); toastTimer = setTimeout(() => toastEmpty(t), 600); };
   toastTimer = setTimeout(hide, undo ? 8000 : Math.min(6000, 2200 + String(msg).length * 40));   // v0.9.89 : le temps de lire
 }
 

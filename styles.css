@@ -426,6 +426,7 @@ details[open] > summary .chev { transform: rotate(90deg); }
   transition: transform .5s var(--spring); pointer-events: none; width: max-content; max-width: min(92vw, 440px);
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;   /* les messages longs passent à la ligne au lieu d'être coupés */
 }
+.toast:empty { opacity: 0; }   /* vidé, il est trop bas pour que -160 % le sorte de l'écran */
 .toast.show { transform: translate(-50%, env(safe-area-inset-top)); }
 .toast.has-undo { pointer-events: auto; display: flex; align-items: center; gap: 12px; padding: 7px 8px 7px 18px; }
 .toast-undo { font: inherit; font-size: 0.875rem; font-weight: 720; color: var(--text); background: rgba(127, 127, 127, .22); border: 0; border-radius: 99px; padding: 7px 14px; min-height: 34px; cursor: pointer; }
@@ -1823,6 +1824,9 @@ button.primary:disabled, html.dark button.primary:disabled { background: var(--f
    ========================================================= */
 :root { --pager: cubic-bezier(.22, .8, .24, 1); }
 main { touch-action: pan-y; }
+/* v0.10.309 : hors de l'écran principal aussi. Un doigt qui glisse de côté dans une feuille ou la présentation était pris par le navigateur pour « page précédente » :
+   la feuille se fermait, ou l'app se quittait. Chaque zone qui défile doit le dire elle-même. */
+body, .sheet-panel, #sheet-body, #sheet-body .food-list, .ob-card, .ob-scroll, .flow-body, .celebrate { touch-action: pan-y pinch-zoom; }
 .page-out { position: fixed; left: 0; right: 0; z-index: 2; pointer-events: none; will-change: transform; }
 .page-out.fwd { animation: page-out-l .44s var(--pager) forwards; }
 .page-out.back { animation: page-out-r .44s var(--pager) forwards; }

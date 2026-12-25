@@ -9,7 +9,7 @@ import { CARDIO, cardioGroups, cdSoft, cdSub, stageRows, stageTxt, timelineHTML,
 import { bedHero, careHeroNote, sickOn, recovLeft } from './care.ts';
 import { LOC, getLang, pl, tr, nf } from './i18n.ts';
 import { cloudState, cloudUser, cloudOn } from './cloud.ts';
-import { avg7, $, BU, S, U, UI, addDays, bwN, daysBetween, dk, esc, fday, fmtDate, fold, foodStatus, fromKey, groupOf, kcalGoalOf, kcalToday, kg, mealsOf, muscleBadge, nextTemplate, norm, nutritionAdvice, round1, save, weekStart, weightStatus, weightTxt, NOSTORE } from './core.ts';
+import { avg7, $, BU, S, SPARE_ON, U, UI, addDays, bwN, daysBetween, dk, esc, fday, fmtDate, fold, foodStatus, fromKey, groupOf, kcalGoalOf, kcalToday, kg, mealsOf, muscleBadge, nextTemplate, norm, nutritionAdvice, round1, save, weekStart, weightStatus, weightTxt, NOSTORE } from './core.ts';
 import { cycleCard, cycleLead, cycleOn, cycleRough, cycleStrip } from './cycle.ts';
 import { BASE, EN_FOOD_WORDS } from './foods.ts';
 import { RECIPES, WORDS, contentOk, loadContent } from './content.ts';
@@ -62,7 +62,7 @@ VIEWS.home = () => {
   const nWeek = weekLog(today).find((w) => w.ws === ws)?.n || 0, goalW = perWeekOf();   // v0.9.58 : comme la série (jours entraînés, activités comptées)
   const week = [...Array(7)].map((_, i) => {
     const k = addDays(ws, i);
-    return `<div><div class="d">${fromKey(k).toLocaleDateString(LOC(), { weekday: 'narrow' })}</div><div class="dot ${done.has(k) ? 'done' : k >= today && myDays()?.includes(fromKey(k).getDay()) ? 'plan' : ''} ${k === today ? 'today' : ''}"></div></div>`;
+    return `<div><div class="d">${fmtDate(k, { weekday: 'narrow' })}</div><div class="dot ${done.has(k) ? 'done' : k >= today && myDays()?.includes(fromKey(k).getDay()) ? 'plan' : ''} ${k === today ? 'today' : ''}"></div></div>`;
   }).join('');
   const bed = sickOn()?.k === 'heavy';   // v0.10.301 : fièvre = carte « Repos », et l'anneau dit la même chose ; enrhumé, le grand bouton est la version douce, la séance normale reste dans « Pas au top »
   const P = dayPlan(today), off = P?.k === 'rest' || bed;   // v0.10.236 : séance ou repos (js/day.ts)
@@ -177,9 +177,10 @@ ${foot}
     Avant : un message de quelques secondes, aussitôt recouvert par celui de la série validée, ou rien du tout. */
 export function storeCard() {
   if (!NOSTORE) return '';
-  const user = !!cloudUser(), on = user && !cloudState().backupErr, off = NOSTORE === 'off', here = on ? onlyHere() : [], year = addDays(dk(), -365), slim = !off && Object.keys(S.meals || {}).some((k) => k < year && S.meals[k]?.length > 1);
+  const user = !!cloudUser(), on = user && !cloudState().backupErr, off = NOSTORE === 'off', here = on && !SPARE_ON ? onlyHere() : [], year = addDays(dk(), -365), slim = !off && Object.keys(S.meals || {}).some((k) => k < year && S.meals[k]?.length > 1);
   const txt = off && on ? tr('Ce navigateur bloque la mémoire de Forme. Tes notes partent sur ton compte : reconnecte-toi à la prochaine ouverture.')
     : off && !user ? tr('Ce navigateur bloque la mémoire de Forme. Ce que tu notes disparaît à la fermeture, sauf avec un compte.')
+    : SPARE_ON ? tr('Tes nouvelles notes sont gardées à part sur ce téléphone. Fais un peu de place pour continuer sans risque.')
     : tr(on ? 'Tes nouvelles notes partent sur ton compte, mais ne tiennent plus sur ce téléphone.' : 'Ce que tu notes maintenant disparaît à la fermeture.');
   const act = slim ? ['acc-slim', tr('Alléger les vieux repas')] : !user && cloudOn() ? ['fr-signin', tr(S.owner ? 'Me reconnecter' : 'Créer mon compte')] : null;
   return `<div class="card soft backup-card urgent row two">${ic('shield', 'big-ic')}<div class="grow"><b>${tr(off ? 'Rien ne s\'enregistre ici' : 'Mémoire de Forme pleine')}</b><br><span class="small muted">${txt}${here.length ? ` ${tr('Ne part pas : {x}.', { x: here.join(', ') })}` : ''}</span></div>

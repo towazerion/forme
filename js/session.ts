@@ -9,7 +9,7 @@ import { sumPhotoHTML, sumPhotoChip } from './amis.ts';
 import { cardioGroups, cdSoft, cardioSummaryView, cardioView, isCardio, startCardio, cdName } from './cardio.ts';
 import { careAdjust, careHint, careNote, careZones, recovLeft, careLoad } from './care.ts';
 import { startOuting } from './outing.ts';
-import { bornAt, sessOf, timed, $, MUSCLES, S, U, UI, addDays, barOf, barW, bodySvg, capacityOf, catalogOf, daysBetween, dk, esc, fmtDate, fold, fromKg, groupOf, kg, muscleBadge, nearLoads, newExercise, nextTemplate, norm, platesFor, platesHTML, plateTxt, round1, round2, save, stagnation, summarySession, tplById, uid, variantOf, warmupSets, weekStart, dumbTxt, nearLoad, upOk, topW, repsAt } from './core.ts';
+import { bornAt, sessOf, timed, $, MUSCLES, S, U, UI, addDays, barOf, barW, bodySvg, capacityOf, catalogOf, daysBetween, dk, esc, fmtDate, fold, fromKg, groupOf, kg, muscleBadge, nearLoads, newExercise, nextTemplate, norm, platesFor, platesHTML, plateTxt, round1, round2, save, stagnation, summarySession, tplById, uid, variantOf, warmupSets, weekStart, dumbTxt, nearLoad, upOk, topW, repsAt, ld } from './core.ts';
 import { cycleGentle } from './cycle.ts';
 import { postMoment } from './feedlife.ts';
 import { SHORT_N } from './feel.ts';
@@ -25,7 +25,7 @@ import { checkChallenges } from './social.ts';
 import { BADGES, earnedBadges, sessionVolume } from './stats.ts';
 import { checkGoals } from './lifts.ts';
 import { lastNote } from './histedit.ts';
-import { bestHTML, bestNow, canAdj, lastHTML, repAdjHTML, repsNow, restChanges, restsHTML, sumExHTML } from './live.ts';
+import { bestHTML, bestNow, canAdj, lastHTML, repAdjHTML, repsNow, restChanges, restsHTML, sumExHTML, versus } from './live.ts';
 import { noteRow, exHistory } from './progress.ts';
 import { routineFor, routineMin } from './mobility.ts';
 import { bar, beep, buzz, ic, keepAwake, hideToast, setModal, showSheet, stopTimer, toast, undoWord } from './ui.ts';
@@ -106,7 +106,7 @@ export function sessionView() {
         ${it.fails && !it.outcome ? `<div class="hint">${tr(it.w ? 'Raté la dernière fois : si tu rates encore, l\'app allégera la charge.' : 'Raté la dernière fois : si tu rates encore, l\'app baissera les reps et te proposera une variante plus facile.')}</div>` : ''}
         ${warm ? `<div class="warm ${wd >= warm.length ? 'done' : ''}">
           <div class="warm-head">${ic('flame')}<b>${tr('Échauffement')}</b><span class="small muted">${tr(wd >= warm.length ? 'fait, place aux séries' : 'touche chaque série faite · 1 min de repos')}</span></div>
-          ${warm.map((x, k) => `<button class="warm-set ${k < wd ? 'on' : ''}" data-action="warm-set" data-i="${i}" data-k="${k}">
+          ${warm.map((x, k) => `<button class="warm-set ${k < wd ? 'on' : ''}" aria-pressed="${k < wd}" data-action="warm-set" data-i="${i}" data-k="${k}">
             <span class="warm-check">${ic('check')}</span><b>${x.reps} ×</b><span class="grow">${kg(x.w)} ${U()}</span>${bt !== 'none' ? `<span class="small muted">${plateTxt(x.w, bt)}</span>` : ''}</button>`).join('')}
         </div>` : ''}
       </div>` : ''}
@@ -400,7 +400,7 @@ export function sideGap(name, sessions = S.sessions) {
 /* v0.9.39 · réglages de machine (pour tous) et lest ou assistance (mode avancé) */
 export const memoOf = (name) => own(S.exMemo, norm(name)) || '';
 /** Charge lisible : « 60 kg », ou pour un exercice au poids du corps « +10 kg » (lest) et « −20 kg » (assistance). */
-export const loadTxt = (w, bw = false) => (w == null || (bw && !w) ? '' : bw ? `${w > 0 ? '+' : '−'}${kg(Math.abs(w))} ${U()}` : `${kg(w)} ${U()}`);
+export const loadTxt = (w, bw = false) => (w == null || (bw && !w) ? '' : bw ? `${w > 0 ? '+' : '−'}${ld(Math.abs(w))} ${U()}` : `${ld(w)} ${U()}`);
 export function openMemo(name) {
   const tags = ['Siège', 'Dossier', 'Prise', 'Poulie', 'Pieds', 'Cran', 'Banc'];
   UI.memoFor = name;
@@ -420,9 +420,10 @@ export const DELOAD_AFTER = 5;
 export function trainWeeks(today = dk()) {
   const since = S.settings.deload?.end || '';
   let n = 0, w = addDays(weekStart(today), -7);
+  const from = addDays(w, -52 * 7), L = S.sessions.filter((s) => s.date >= from && !s.cardio && s.results?.length);
   while (n < 52 && w > since) {
     const end = addDays(w, 6);
-    if (!S.sessions.some((s) => !s.cardio && s.results?.length && s.date >= w && s.date <= end)) break;
+    if (!L.some((s) => s.date >= w && s.date <= end)) break;
     n++; w = addDays(w, -7);
   }
   return n;
@@ -430,8 +431,18 @@ export function trainWeeks(today = dk()) {
 export const deloadOn = (today = dk()) => { const d = S.settings.deload; return !!(d?.start && today >= d.start && today <= d.end) || periodAt(today)?.ph === 'dl'; };
 /** Fin de la décharge en cours (semaine posée à la main, ou semaine de décharge du cycle). */
 export const deloadEnd = (today = dk()) => (periodAt(today)?.ph === 'dl' ? addDays(weekStart(today), 6) : S.settings.deload?.end || today);
+/** v0.10.309 : le message d'une série ratée dit ce que la fin de séance dira (« un peu plus léger », puis « moins de reps : 6 → 4 » à la même charge ; « on ajuste », puis « on retente 35 kg »). Mêmes réglages que finishSession : séance douce, semaine légère, zone ménagée, progression manuelle */
+export function failSays(it, actual, a: any = S.active) {
+  const cz = it.cz?.length ? it.cz : careLoad(it.name).hit, same = (x) => norm(x.name) === norm(it.name), here = tplById(a?.tplId)?.exercises?.find(same);
+  const first = !it.pz && !a?.deload && !a?.recov && !a?.back && !a?.reset && !S.sessions.some((x) => x.results?.some((r) => same(r) && r.outcome && r.outcome !== 'skip'));
+  const p: any = nextPrescription({ ...it, outcome: 'fail', actual, cz, first, prog: S.settings.advanced ? (here ? here.prog : it.prog) : undefined, soft: !!a?.soft, dlw: !!a?.deload || !!a?.recov, gentle: cycleGentle(a?.date), hold: mamaHold(a?.date) || cz.length > 0, ...(it.pz ? { pw: periodNext(it) } : {}) });
+  if (p.kind === 'calib') return '{n} {u} à la série la plus dure : on ajuste la prochaine fois';
+  if (p.kind !== 'deload') return '{n} {u} à la série la plus dure : on retente la prochaine fois';
+  if (p.w < it.w) return '{n} {u} à la série la plus dure : la prochaine fois, un peu plus léger';   // assistance comprise : −20 → −25 kg, c'est plus d'aide
+  return timed(it.name) ? '{n} {u} à la série la plus dure : la prochaine fois, un peu moins longtemps' : '{n} {u} à la série la plus dure : la prochaine fois, un peu moins de reps';
+}
 /** v0.9.45 · exercices du programme qui stagnent (aucun mieux sur les 4 dernières séances). */
-export const stalled = () => [...new Set<any>(S.templates.filter((t) => t.rotation !== false && !t.cardio).flatMap((t) => (t.exercises || []).filter((x) => x.w > 0 && !x.bw).map((x) => x.name)))].filter((n) => stagnation(n));
+export const stalled = () => [...new Set<any>(S.templates.filter((t) => t.rotation !== false && !t.cardio).flatMap((t) => (t.exercises || []).filter((x) => x.w > 0 && !x.bw).map((x) => x.name)))].filter((n) => stagnation(n, true));
 /** Pourquoi proposer une semaine de décharge : 5 semaines d'affilée, ou 3 exercices qui stagnent après 3 semaines ; null sinon. */
 export function deloadWhy(today = dk()) {
   // v0.9.70 : proposée aussi hors mode avancé à partir du niveau intermédiaire (après 8 semaines, ou quand ça stagne)
@@ -445,7 +456,7 @@ export function deloadWhy(today = dk()) {
 export const deloadDue = (today = dk()) => !!deloadWhy(today);
 
 /* v0.9.36 · mode avancé : chaque série est notée (reps, charge, reps en réserve) ; corrigeable d'un appui */
-export const logTxt = (l) => `${l.l != null ? `G${l.l}·D${l.r}` : l.reps} × ${l.w != null && l.w !== 0 ? (l.w < 0 ? loadTxt(l.w, true) : `${kg(l.w)} ${U()}`) : 'PC'}${l.rir != null ? ` · RIR ${l.rir >= 4 ? '4+' : l.rir}` : ''}`;
+export const logTxt = (l) => `${l.l != null ? `G${l.l}·D${l.r}` : l.reps} × ${l.w != null && l.w !== 0 ? (l.w < 0 ? loadTxt(l.w, true) : `${ld(l.w)} ${U()}`) : 'PC'}${l.rir != null ? ` · ${tr('{n} en réserve', { n: l.rir >= 4 ? '4+' : l.rir })}` : ''}`;
 /** Résultat de l'exercice tiré des séries notées : toutes à l'objectif = réussi, une en dessous = raté (reps de la plus dure), toutes au-dessus = facile. */
 /** v0.9.38 · techniques avancées (mode avancé) : charge de la série k (top set puis séries allégées à 90 %). */
 export const backoffW = (it) => (it.w > 0 ? Math.min(it.w, Math.max(it.inc || 1, snapLoad(it, roundTo(it.w * 0.9, it.inc || 1)))) : it.w);
@@ -513,7 +524,7 @@ export function setEditHTML() {
     <button class="icon" data-action="se-step" data-f="${f}" data-d="1" aria-label="${label}${tr(' :')} ${tr('Plus')}">${ic('plus')}</button></div>`;
   return `<p class="small muted center" style="margin:2px 0 12px">${esc(tr(it.name))} · ${it.w != null ? tr('objectif {n} {u} à {w}', { n: it.reps, u: timed(it.name) ? 's' : 'reps', w: `${kg(it.w)} ${U()}` }) : tr('objectif {n} {u}', { n: it.reps, u: timed(it.name) ? 's' : 'reps' })}</p>
     ${e.l != null ? `${row('l', tr('Gauche'), e.l)}${row('r', tr('Droite'), e.r)}` : row('reps', tr(timed(it.name) ? 'Secondes tenues' : 'Reps faites'), e.reps)}
-    ${it.bw && e.w == null ? '' : row('w', tr(it.bw ? (e.w < 0 ? 'Assistance' : 'Lest') : 'Charge'), it.bw ? loadTxt(e.w, true) || `0 ${U()}` : `${kg(e.w ?? 0)} ${U()}`)}
+    ${it.bw && e.w == null ? '' : row('w', tr(it.bw ? (e.w < 0 ? 'Assistance' : 'Lest') : 'Charge'), it.bw ? loadTxt(e.w, true) || `0 ${U()}` : `${ld(e.w ?? 0)} ${U()}`)}
     <div class="se-rir"><span class="small muted">${tr('Reps en réserve (facultatif) : combien tu aurais pu en faire de plus')}</span>
       <div class="chips">${[0, 1, 2, 3, 4].map((v) => `<button class="chip ${e.rir === v ? 'on' : ''}" data-action="se-rir" data-v="${v}">${v === 4 ? '4+' : v}</button>`).join('')}</div></div>
     <button class="primary block" data-action="se-ok" style="margin-top:14px">${tr('Enregistrer')}</button>`;
@@ -814,7 +825,8 @@ export function nextPrescription(it) {
 export function sessionDuration(a, now = Date.now()) {
   const el = Math.round((now - a.start) / 1000);
   const est = a.items.reduce((t, it) => t + (it.outcome === 'skip' ? 0 : it.setsDone || (it.outcome ? it.sets : 0)) * ((it.rest || 90) + 45), 0);
-  return el > Math.max(3 * 3600, 2 * est) ? Math.max(60, est) : el;
+  // v0.10.309 : heure du téléphone reculée pendant la séance : la durée était négative, gardée telle quelle dans l'historique
+  return el < 0 || el > Math.max(3 * 3600, 2 * est) ? Math.max(60, est) : el;
 }
 
 /** v0.9.69 · assez fait pour compter comme une séance (série, défis, badges, fil) : 2 exercices, ou 6 séries. */
@@ -974,7 +986,7 @@ export function finishSession(light = false) {
       if (p.harder && it.w > 0 && !it.bw && (p.kind === 'range' || p.kind === 'max')) txt2 = ` · ${tr('essaie {x}', { x: tr(p.harder) })}`;
       changes.push({ name: it.name, txt: p.why === 'rir' ? `${txt} · ${tr('il te restait de la marge')}` : `${txt}${txt2}`, up: p.kind === 'weight' || p.kind === 'reps' || p.kind === 'range' || (p.kind === 'period' && p.w > it.base), nx: ['weight', 'reps', 'range', 'deload', 'retry'].includes(p.kind) });   // nx : se lit « La prochaine fois, … »
       const prev = bestWeight(it.name);
-      if ((it.outcome === 'done' || it.outcome === 'easy') && it.w && prev != null && topW(it) > prev) { record = true; records.push({ name: it.name, w: topW(it), prev }); }
+      if ((it.outcome === 'done' || it.outcome === 'easy') && it.w && prev != null && topW(it) > prev + 0.01) { record = true; records.push({ name: it.name, w: topW(it), prev }); }
     }
     return { name: it.name, sets: it.sets, reps: it.reps, w: it.w, outcome: it.outcome, actual: it.actual, next: p.kind, record, ...(it.log?.length && it.outcome !== 'skip' ? { log: it.log } : {}), ...(it.pz ? { pz: it.pz, prir: it.prir } : {}), ...(it.planned > it.sets ? { of: it.planned } : {}), ...(it.outcome !== 'skip' && !it.part ? { nx: [p.w ?? null, p.reps] } : {}), ...(a.back && it.outcome === 'fail' && it.back > it.w ? { was: it.back } : {}), ...(it.outcome !== 'skip' && holes.has(norm(it.name)) ? { gap: holes.get(norm(it.name)).days } : {}) };   // nx (v0.10.235) : ce que l'app a prévu pour la suite, pour en dire la raison (js/live.ts)
   });
@@ -1038,8 +1050,9 @@ export function summaryView() {
   const res = (s.results || []).filter((r) => r.outcome && r.outcome !== 'skip');
   const sets = res.reduce((n, r) => n + (r.sets || 0), 0);
   const vol = sessionVolume({ results: res });
-  const strong = s.strength || [];
-  const me = summarySession(), before = me ? [...S.sessions].filter((x) => x.id !== me.id && x.date <= me.date).map((x) => x.date).sort().pop() : null, far = (me as any)?.back && before ? daysBetween(before, me.date) : 0;   // v0.10.276 : retour après deux semaines ou plus ; back : l'app l'a traitée comme une reprise (qui vient tous les 14 jours n'est pas parti)
+  const me = summarySession(), vs = me ? versus(me)?.rows || [] : [], dirs = (d) => vs.filter((r) => r.dir === d).length;
+  const strong = dirs(-1) > dirs(1) ? [] : s.strength || [];   // v0.10.309 : un exercice en hausse et deux ratés, ce n'est pas « Mieux que la dernière fois ! »
+  const before = me ? [...S.sessions].filter((x) => x.id !== me.id && x.date <= me.date).map((x) => x.date).sort().pop() : null, far = (me as any)?.back && before ? daysBetween(before, me.date) : 0;   // v0.10.276 : retour après deux semaines ou plus ; back : l'app l'a traitée comme une reprise (qui vient tous les 14 jours n'est pas parti)
   const mama = mamaQuiet(), say = tr(mama ? 'Séance faite. Tu restes active, c\'est l\'essentiel.' : far >= 14 ? 'Te revoilà. C\'était la plus dure à faire.' : s.records?.length ? 'Nouveau record ! Ça paie.' : strong.length ? 'Mieux que la dernière fois !' : res.length ? 'Bien joué !' : 'C\'est noté. À la prochaine !');
   const first = !s.shown; s.shown = true;   // confettis et défilement : seulement à l'arrivée
   const cnt = (v) => (first ? `data-from="0"` : '');
@@ -1056,7 +1069,7 @@ export function summaryView() {
       <div class="stats three">
         ${tile(Math.max(1, Math.round(s.duration / 60)), 'min', tr('durée'), '', 0)}
         ${tile(sets, '', tr('séries'), '', 1)}
-        ${tile(Math.round(U() === 'lb' ? fromKg(vol) : vol), U(), tr('soulevés'), 'good', 2)}
+        ${vol ? tile(Math.round(U() === 'lb' ? fromKg(vol) : vol), U(), tr('soulevés'), 'good', 2) : tile(res.length, '', tr(pl(res.length) ? 'exercices' : 'exercice'), 'good', 2)}
       </div>
       ${vol ? `<p class="small muted center sum-fun">${liftFun(vol)}</p>` : ''}
     </div>

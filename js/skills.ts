@@ -12,7 +12,7 @@ import { holdBlocks, routineBlocks, routineMoves } from './mobility.ts';
 import { cueOf, profileOf } from './plan.ts';
 import { render } from './render.ts';
 import { celebrate, streak } from './session.ts';
-import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
+import { buzz, closeSheet, ic, showSheet, srSay, toast } from './ui.ts';
 /* Forme · skills.ts (v0.10.230) : les défis solo (« ma première traction », « 30 pompes d'affilée », « planche 2 minutes »…).
    Un test, puis trois petites séances par semaine calculées sur ce test (40 à 60 % du maximum, jamais jusqu'à l'échec), et un nouveau test
    toutes les 6 séances. Trop dur : on passe à une version plus facile du geste ; assez fort : à la suivante.
@@ -189,7 +189,7 @@ function openTest(r: SkillRun) {
       ${FLEX.map((l, i) => `<button class="food-row mob-row" data-action="sk-val" data-id="${r.id}" data-v="${i + 1}"><span class="grow"><b>${tr(l)}</b></span>${ic('chevR', 'chev')}</button>`).join('')}`
     : `<div class="mob-list"><div class="mob-mv">${demoSvg(x, true)}<span class="grow"><b>${esc(short(x))}</b></span></div></div>
       <p class="small muted" style="margin:10px 0">${tr(x === 'Tractions négatives' ? 'Descends en 4 à 5 secondes. Arrête-toi à 6 répétitions, ou dès que tu ne freines plus la descente.' : 'Échauffe-toi avec quelques répétitions faciles, souffle une minute, puis fais-en le plus possible sans t\'arrêter. Stop dès que le geste se dégrade.')}</p>
-      <div class="se-row tm-row"><span>${tr('J\'en ai fait')}</span><button class="icon" data-action="sk-n" data-d="-1" aria-label="${tr('Moins')}">${ic('minus')}</button><b class="se-val" id="sk-v">${UI.skV}</b><button class="icon" data-action="sk-n" data-d="1" data-m="${top(x)}" aria-label="${tr('Plus')}">${ic('plus')}</button></div>
+      <div class="se-row tm-row"><span>${tr('J\'en ai fait')}</span><button class="icon" data-action="sk-n" data-d="-1" aria-label="${tr('J\'en ai fait')}${tr(' :')} ${tr('Moins')}">${ic('minus')}</button><b class="se-val" id="sk-v">${UI.skV}</b><button class="icon" data-action="sk-n" data-d="1" data-m="${top(x)}" aria-label="${tr('J\'en ai fait')}${tr(' :')} ${tr('Plus')}">${ic('plus')}</button></div>
       <button class="primary block big" data-action="sk-val" data-id="${r.id}" style="margin-top:14px">${tr('Enregistrer')}</button>`;
   $('#sheet-body').innerHTML += `<button class="plain block" data-action="sk-open" data-id="${r.id}">${tr('Annuler')}</button>`;
   showSheet();
@@ -250,7 +250,7 @@ export const ACTIONS_SKILL: Record<string, (el: any) => any> = {
     S.skills = [...runs().filter((x) => x.id !== K.id), r]; UI.skV = null; save(); render(); openTest(r);
   },
   'sk-test': (el) => { const r = runOf(el.dataset.id); if (r && !mamaStop() && !skillBlock(skillOf(r.id))) { UI.skV = null; openTest(r); } },
-  'sk-n': (el) => { UI.skV = Math.max(0, Math.min(+el.dataset.m || 300, (UI.skV || 0) + +el.dataset.d)); buzz(6); const v = $('#sk-v'); if (v) v.textContent = String(UI.skV); },
+  'sk-n': (el) => { UI.skV = Math.max(0, Math.min(+el.dataset.m || 300, (UI.skV || 0) + +el.dataset.d)); buzz(6); const v = $('#sk-v'); if (v) v.textContent = String(UI.skV); srSay(String(UI.skV)); },
   'sk-val': (el) => { const r = runOf(el.dataset.id); if (r) testDone(r, el.dataset.v ? +el.dataset.v : UI.skV || 0); },
   'sk-go': (el) => { const r = runOf(el.dataset.id); if (r && r.last !== dk() && !skillBlock(skillOf(r.id))) startSkill(r); },
   'sk-feel': (el) => { const r = runOf(el.dataset.id); if (r) { skillFeel(r, el.dataset.v); save(); } closeSheet(); buzz(10); },

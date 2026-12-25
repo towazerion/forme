@@ -1,5 +1,5 @@
 import { tr } from './i18n.ts';
-import { $, U, barOf, barW, catalogOf, incU, kg, num, round1, S, addDays, dk } from './core.ts';
+import { $, U, barOf, barW, catalogOf, incU, kg, num, round1, S, addDays, dk, pct } from './core.ts';
 import { bestE1rm, roundTo } from './session.ts';
 import { buzz, ic, showSheet } from './ui.ts';
 /* Forme · tools.ts (v0.10.210) : le calculateur de charge maximale.
@@ -13,7 +13,7 @@ export function loadTable(max: number, name = '') {
   const c = name ? catalogOf(name) : null, inc = incU(c?.inc || 2.5), bar = name ? barW(barOf(name)) : 0;
   return REPS_TBL.map((r) => { const f = r === 1 ? 1 : 1 / (1 + r / 30); return [r, Math.max(bar, roundTo(max * f, inc)), Math.round(f * 100)] as [number, number, number]; });
 }
-export const loadTableHTML = (max: number, name = '') => `<div class="mx-t" role="table" aria-label="${tr('Charges selon les reps')}">${loadTable(max, name).map(([r, w, p]) => `<div role="row"><span role="cell">${r}<small>${tr(r > 1 ? 'reps' : 'rep')}</small></span><b role="cell">${kg(w)}<small>${U()}</small></b><span role="cell" class="muted">${p} %</span></div>`).join('')}</div>`;
+export const loadTableHTML = (max: number, name = '') => `<div class="mx-t" role="table" aria-label="${tr('Charges selon les reps')}">${loadTable(max, name).map(([r, w, p]) => `<div role="row"><span role="cell">${r}<small>${tr(r > 1 ? 'reps' : 'rep')}</small></span><b role="cell">${kg(w)}<small>${U()}</small></b><span role="cell" class="muted">${pct(p)}</span></div>`).join('')}</div>`;
 export function openMaxCalc() {
   const w = U() === 'lb' ? 135 : 60, r = 8;
   $('#sheet-title').textContent = tr('Calculer mon max');

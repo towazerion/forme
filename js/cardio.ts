@@ -18,7 +18,7 @@ import { render } from './render.ts';
 import { badgesWonHTML, confettiHTML, streak, streakAfter, sessionHead, sumActs } from './session.ts';
 import { checkChallenges } from './social.ts';
 import { cardioKm, earnedBadges } from './stats.ts';
-import { beep, buzz, ic, keepAwake, stopTimer } from './ui.ts';
+import { beep, buzz, ic, keepAwake, srSay, stopTimer, toast, hideToast } from './ui.ts';
 
 /* Forme · cardio.ts : le cardio, construit comme la muscu.
    Une séance cardio suit un parcours (marche, course, vélo, elliptique, rameur, corde) fait de paliers :
@@ -122,7 +122,7 @@ export function trackBlocks(key, stage) {
 export const blocksSec = (blocks) => blocks.reduce((t, b) => t + b.s, 0);
 export const stageMinutes = (key, stage) => Math.round(blocksSec(trackBlocks(key, stage)) / 60);
 /** « 1 min 30 », « 45 s », « 5 min ». */
-export const fmtSec = (s) => (s < 60 ? `${s} s` : s % 60 ? `${Math.floor(s / 60)} min ${z2(s % 60)}` : `${s / 60} min`);
+export const fmtSec = (s) => (s < 60 ? `${s} s` : s % 60 ? `${Math.floor(s / 60)} min ${getLang() === 'en' ? `${s % 60} s` : z2(s % 60)}` : `${s / 60} min`);
 /** v0.10.302 · « repos 2 min », jamais coupé en deux : l'éditeur et les programmes disaient « repos 120 s ». */
 export const restT = (s) => tr('repos {t}', { t: fmtSec(+s || 0) }).replace(/ (?=\d|min|s\b)/g, '\u00a0');
 export const sayDur = (s) => (s < 60 ? tr('{n} secondes', { n: s }) : `${tr(s >= 120 ? '{n} minutes' : '{n} minute', { n: Math.floor(s / 60) })}${s % 60 ? ` ${s % 60}` : ''}`);
@@ -349,16 +349,18 @@ export function cdAt(a, pos) {
 /** Voix (synthèse du téléphone, hors ligne) : seulement si les sons et les annonces sont activés. */
 /** gym : la voix de la muscu a son propre réglage (js/restbig.ts). */
 export function say(txt, gym = false) {
-  if (!S.settings.sound || (!gym && S.settings.voice === false)) return;
+  // voix coupée ou absente : le lecteur d'écran dit le bloc à sa place (un appareil muet changeait d'exercice sans un mot)
+  const mute = () => { if (!gym) srSay(txt); };
+  if (!S.settings.sound || (!gym && S.settings.voice === false)) return mute();
   try {
     const sp = window.speechSynthesis;
-    if (!sp || typeof SpeechSynthesisUtterance !== 'function') return;
+    if (!sp || typeof SpeechSynthesisUtterance !== 'function') return mute();
     sp.cancel();
     const u = new SpeechSynthesisUtterance(txt);
     u.lang = LOC(); u.rate = 1.05;
     // v0.10.239 : une voix du téléphone seulement. Certaines voix de navigateur passent par internet : dans ce cas, on se tait
     const all = sp.getVoices?.() || [], mine = all.filter((v) => v.lang?.slice(0, 2).toLowerCase() === LOC().slice(0, 2));
-    if (all.length) { const v = mine.find((x) => x.localService && x.default) || mine.find((x) => x.localService); if (!v) return; u.voice = v; }
+    if (all.length) { const v = mine.find((x) => x.localService && x.default) || mine.find((x) => x.localService); if (!v) return mute(); u.voice = v; }
     sp.speak(u);
   } catch (e) { /* pas de voix */ }
 }
@@ -390,8 +392,17 @@ export function cdPause() {
 export function cdSkip() {
   const a = S.active;
   if (!a?.run || a.ended || a.run.pause) return;
-  a.run.skip = (a.run.skip || 0) + cdAt(a, cdPos(a)).left + 0.01;   // v0.10.116 : séance commencée avant ce champ
+  const was = a.run.skip || 0, now = was + cdAt(a, cdPos(a)).left + 0.01;   // v0.10.116 : séance commencée avant ce champ
+  a.run.skip = now;
   save(); cardioTick();
+  toast(tr('Bloc passé'), () => cdUnskip(a.id, was, now));
+}
+/** v0.10.309 · « Bloc suivant » est à côté de « Pause » : touché par erreur au milieu de 30 min de course, le bloc était perdu et le palier avec. On y revient, le chrono n'a pas bougé. */
+export function cdUnskip(id: string, was: number, now: number) {
+  const a = S.active; if (a?.id !== id || !a.run || a.run.skip !== now) return;
+  a.run.skip = was;
+  if (a.ended) { a.run.paused += Date.now() - a.run.pause; a.run.pause = null; a.ended = false; a.early = false; a.feel = null; keepAwake(true); }   // c'était le dernier bloc : la séance s'était finie
+  CD.bi = null; save(); render();
 }
 /** Séance complète : tout l'effort fait (le retour au calme peut être écourté), sans avoir sauté l'essentiel. */
 export function cdFull(a) {
@@ -588,6 +599,7 @@ export function finishCardio() {
   onlineAfterSession(S.sessions[S.sessions.length - 1]);
   { buzz([40, 50, 80]); beep(784, 0.1, 0.18); setTimeout(() => beep(1047, 0.22, 0.18), 120); }
   render(true, 'zoom');
+  hideToast();   // « Bloc passé · Annuler » ne sert plus à rien ici
   setTimeout(() => { streakAfter(streakBefore); checkChallenges(); }, 650);
 }
 

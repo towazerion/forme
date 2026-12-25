@@ -3006,8 +3006,8 @@ atest('lien de club : sans compte, le code attend la connexion ; avec, on rejoin
   expect(T.clubLink('CLUB2345').endsWith('#c=CLUB2345'), true);
 });
 atest('temps écoulé en français', async () => {
-  const n = Date.parse('2026-12-13T12:00:00Z');
-  expect([T.agoTxt('2026-12-13T11:59:30Z', n), T.agoTxt('2026-12-13T11:20:00Z', n), T.agoTxt('2026-12-13T07:00:00Z', n), T.agoTxt('2026-12-12T09:00:00Z', n), T.agoTxt('2026-12-10T12:00:00Z', n)],
+  const n = +new Date('2026-12-13T12:00:00'), at = (x) => +new Date(x);   // v0.10.309 : heure d'ici (en UTC, « hier » tombait deux jours plus tôt à Honolulu)
+  expect([T.agoTxt(at('2026-12-13T11:59:30'), n), T.agoTxt(at('2026-12-13T11:20:00'), n), T.agoTxt(at('2026-12-13T07:00:00'), n), T.agoTxt(at('2026-12-12T09:00:00'), n), T.agoTxt(at('2026-12-10T12:00:00'), n)],
     ['à l\'instant', 'il y a 40 min', 'il y a 5 h', 'hier', 'il y a 3 jours']);
 });
 
@@ -3437,7 +3437,7 @@ test('refaire son programme (v0.10.115) : poids du corps et rattrapage gardés, 
 });
 test('cardio (v0.10.116) : un rendu ne coupe plus l\'annonce du bloc suivant ; passer un bloc sur une vieille séance sans NaN', () => {
   const src = fs.readFileSync(path.join(root, 'js/cardio.ts'), 'utf8');
-  expect([/if \(CD\.bi == null\) CD\.bi = at\.i;/.test(src), /a\.run\.skip = \(a\.run\.skip \|\| 0\)/.test(src)], [true, true]);
+  expect([/if \(CD\.bi == null\) CD\.bi = at\.i;/.test(src), /was = a\.run\.skip \|\| 0, now = was \+/.test(src)], [true, true]);
 });
 test('éditeur (v0.10.117) : déplacer un exercice défait l\'enchaînement touché, le dernier n\'enchaîne rien', () => {
   const t = { id: 'tss', name: 'SS', rotation: false, exercises: ['A', 'B', 'C'].map((n, k) => ({ id: 'x' + k, name: n, sets: 3, reps: 10, min: 8, max: 12, w: 20, ss: k === 0 })) };
@@ -3543,7 +3543,7 @@ test('repas (v0.10.110) : annuler une suppression ne fait rien perdre, protéine
 });
 test('deux fenêtres : celle restée derrière ne réécrit pas par-dessus l\'autre (v0.10.107)', () => {
   const src = fs.readFileSync(path.join(root, 'js/core.ts'), 'utf8');
-  expect([/addEventListener\('storage', \(e\) => \{ if \(e\.key === KEY && e\.newValue\) OUTDATED = true; \}\)/.test(src),
+  expect([/addEventListener\('storage', \(e\) => \{ if \(\(e\.key === KEY \|\| e\.key === SPARE\) && e\.newValue\) OUTDATED = true; \}\)/.test(src),
     /if \(OUTDATED\) return;/.test(src),
     /addEventListener\('pointerdown', refresh, true\)/.test(src)], [true, true, true]);
 });
@@ -3982,7 +3982,7 @@ test('tr : français par défaut, anglais si le dictionnaire connaît le texte, 
     expect(T.fmtDate('2026-12-21', { weekday: 'long' }), 'Monday');
     expect([T.pl(0), T.pl(1), T.pl(2), T.levelName(1), T.weightTxt({ gap: 0, dir: 0 }).text], [true, false, true, 'Silver', 'steady']);
     expect([T.kg(51.25), T.num(T.kg(51.25))], ['51.25', 51.25]);   // 0 weeks, 1 week
-    expect([T.stageTxt('walk', 0), T.stageTxt('run0', 0), T.sayDur(90), T.tr('Presse à cuisses')], ['15 min brisk walking', '8 × (1 min slow running + 1 min 30 walking)', '1 minute 30', 'Leg press']);
+    expect([T.stageTxt('walk', 0), T.stageTxt('run0', 0), T.sayDur(90), T.tr('Presse à cuisses')], ['15 min brisk walking', '8 × (1 min slow running + 1 min 30 s walking)', '1 minute 30', 'Leg press']);
     T.setLang('fr');
     expect([T.pl(0), T.pl(1), T.pl(2), T.levelName(1), T.kg(51.25)], [false, false, true, 'Argent', '51,25']);   // 0 semaine, 2 semaines
     // v0.10.73 · ponctuation double : espace insécable devant en français, rien en anglais
@@ -4106,7 +4106,7 @@ test('Édition d\'une séance et données du compte en anglais (v0.10.43)', () =
   try {
     expect(T.xSummary(x).includes('repos\u00a01\u00a0min\u00a030 · linéaire · enchaîné au suivant'), true);
     T.setLang('en');
-    expect(T.xSummary(x).includes('rest\u00a01\u00a0min\u00a030 · linear · linked to the next'), true);
+    expect(T.xSummary(x).includes('rest\u00a01\u00a0min\u00a030\u00a0s · linear · linked to the next'), true);
     const t = T.S.templates.find((t) => !t.cardio && t.exercises.length);
     const html = T.editTplView(t);
     expect([/Workout name/.test(html), /Add an exercise/.test(html), /Delete this workout/.test(html), /Nom de la séance|Ajouter un exercice/.test(html)], [true, true, true, false]);
@@ -8737,7 +8737,7 @@ test('cycle (v0.10.278) : « Sauvegarder ton cycle ? » seulement à qui l\'a su
 });
 test('amis (v0.10.278) : l\'exercice mis à la place d\'un autre pour une blessure ou une grossesse ne part pas', () => {
   const r = (name, x = {}) => ({ name, sets: 3, reps: 10, w: 20, outcome: 'done', ...x }), s = { id: 's', name: 'Bas A', duration: 3000, results: [r('Squat sur chaise (assis-debout)', { record: true }), r('Leg curl assis'), r('Mollets debout machine')] };
-  const a = T.cloudSessionEvent(s).data, b = T.cloudSessionEvent(s, ['Squat sur chaise (assis-debout)']).data; expect([a.ex.length, b.ex, b.es, b.rn, /chaise/.test(JSON.stringify(b)), b.g, [a.sets, a.rec], [b.sets, b.rec]], [3, ['Leg curl assis', 'Mollets debout machine'], [3, 3], undefined, false, a.g, [9, 1], [6, 0]]);
+  const a = T.cloudSessionEvent(s).data, b = T.cloudSessionEvent(s, ['Squat sur chaise (assis-debout)']).data; expect([a.ex.length, b.ex, b.es, b.rn, /chaise/.test(JSON.stringify(b)), b.g, [a.sets, a.rec], [b.sets, b.rec]], [3, ['Leg curl assis', 'Mollets debout machine'], [3, 3], undefined, false, a.g.filter((x) => x !== T.groupOf('Squat sur chaise (assis-debout)')), [9, 1], [6, 0]], 'ni son groupe, affiché sans aucun exercice en face (0.10.309)'); expect(a.g.length - b.g.length, 1);
   seance232([{ name: 'Presse à cuisses', w: 80 }, { name: 'Leg curl assis', w: 30 }], { sessions: [] }); T.S.active.care = [{ from: 'Presse à cuisses', to: 'Leg curl assis' }, { from: 'Squat barre', to: null }]; T.S.active.mamaSw = [{ from: 'Crunch', to: 'Planche sur les genoux (secondes)' }]; T.S.active.items.forEach((x) => { x.outcome = 'done'; }); T.finishSession(); expect(T.UI.summary.hide, ['Planche sur les genoux (secondes)', 'Leg curl assis']);
 });
 // v0.10.280 · en pause, et facile à trouver
@@ -9099,7 +9099,7 @@ test('phrase sans virgule (v0.10.283) : la suite n\'est plus perdue, un complém
   const O = 'Poulet rôti avec peau 150', F = 'Frites 150', S1 = 'Salade verte 50';
   for (const [q, r] of Object.entries({ 'poulet rôti frites salade': [O, F, S1], 'steak haché pâtes au gruyère': ['Steak haché 5 % cuit 125', 'Pâtes cuites 250', 'Emmental 30'], 'poisson pané épinards': ['Colin pané 120', 'Épinards 150'], 'bœuf haché riz': ['Steak haché 5 % cuit 125', 'Riz blanc cuit 200'], 'côte de porc haricots verts': ['Côte de porc cuite 150', 'Haricots verts 150'], 'poulet basquaise riz': ['Poulet basquaise, préemballé 300', 'Riz blanc cuit 200'],
     'kebab frites coca': ['Kebab 350', F, 'Soda (cola) 330'], 'un kebab frites sauce blanche': ['~Kebab 350', F], 'croque monsieur salade': ['Croque-monsieur 150', S1], 'poulet tandoori riz': ['~Blanc de poulet cuit 150', 'Riz blanc cuit 200'], 'poulet sauce curry': ['~Blanc de poulet cuit 150'], '300 g de poulet tandoori riz': ['~Blanc de poulet cuit 300'], 'menu big mac': ['Burger classique 220', F, 'Soda (cola) 330'], 'tomates mozzarella': ['Tomate 120', 'Mozzarella 60'], 'saumon en papillote et riz': ['Saumon cuit 125', 'Riz blanc cuit 200'],
-    'thon riz': ['Thon au naturel (boîte) 140', 'Riz blanc cuit 200'], 'jambon beurre': ['Sandwich jambon-beurre 200'], 'thon pommes de terre': ['Thon au naturel (boîte) 140', 'Pommes de terre vapeur 250'], 'pâtes sauce tomate': ['Pâtes cuites 250', 'Sauce tomate 100'], 'saucisses lentilles': ['Saucisse de Strasbourg 140', 'Lentilles cuites 200'], 'poulet grillé riz': ['Blanc de poulet cuit 150', 'Riz blanc cuit 200'], 'purée de carottes': ['Carotte, purée 100'], 'sorbet framboise': ['~Sorbet, cône 100'], 'coca sans sucre': ['Cola zéro 330'], 'gratin de courgettes au chèvre': ['~Gratin de pâtes au jambon 300'], 'poulet rôti sans peau frites': ['~Poulet rôti avec peau 150', F] })) expect(lire283(q), r, q);
+    'thon riz': ['Thon au naturel (boîte) 140', 'Riz blanc cuit 200'], 'jambon beurre': ['Sandwich jambon-beurre 200'], 'thon pommes de terre': ['Thon au naturel (boîte) 140', 'Pommes de terre vapeur 250'], 'pâtes sauce tomate': ['Pâtes cuites 250', 'Sauce tomate 100'], 'saucisses lentilles': ['Saucisse de Strasbourg 140', 'Lentilles cuites 200'], 'poulet grillé riz': ['Blanc de poulet cuit 150', 'Riz blanc cuit 200'], 'purée de carottes': ['Carotte, purée 100'], 'sorbet framboise': ['~Sorbet, cône 100'], 'coca sans sucre': ['Cola zéro 330'], 'gratin de courgettes au chèvre': ['~Gratin de légumes, préemballé 250'], 'poulet rôti sans peau frites': ['~Poulet rôti avec peau 150', F] })) expect(lire283(q), r, q);
   expect(T.parseMeal('gratin de courgettes frites', true).length <= 2, true); T.setLang('en'); try { expect([lire283('pork chop green beans'), lire283('chicken burrito bowl').length, lire283('pb&j sandwich'), lire283('a ham and cheese sandwich'), lire283('2 beef tacos')], [['Côte de porc cuite 150', 'Haricots verts 150'], 4, ['Sandwich beurre de cacahuète et confiture 106'], ['Sandwich jambon-fromage 150'], ['Taco au bœuf 160']]); } finally { T.setLang('fr'); }
 });
 test('moment proposé (v0.10.283) : hier, le premier repas vide ; de minuit à 4 h le dîner, et « Pour hier soir ? » range tout à la veille', () => {
@@ -10238,6 +10238,468 @@ test('Courbes : le point touché est le plus proche qui a une valeur (v0.10.308)
 
 test('Mon programme : « Full body A, B, C », les autres noms à la suite (v0.10.308)', () => {
   expect([T.namesShort(['Full body A', 'Full body B', 'Full body C']), T.namesShort(['Haut A', 'Bas A']), T.namesShort(['Jambes']), T.namesShort([])], ['Full body A,\u00a0B,\u00a0C', 'Haut\u00a0A · Bas\u00a0A', 'Jambes', '']);
+});
+test('livres et anglais (v0.10.309) : une charge faite en kilos ne s\'affiche plus au centième, une charge tapée en livres reste telle quelle', () => {
+  const S0 = T.S, u = T.S.settings.unit; try {
+    T.S.settings.unit = 'lb'; T.setLang('en');
+    expect([220.462, 121.254, 132.277, 143.3, 17.637, -44.092].map(T.ld), ['220.5', '121.5', '132.5', '143.5', '17.5', '-44']);
+    expect([225, 137.5, 12.5, 6.25, 17.6, 308.6].map(T.ld), ['225', '137.5', '12.5', '6.25', '17.6', '308.6'], 'tapées en livres :');
+    expect(T.setTxt({ n: 8, w: 220.462 }), '8 reps at 220.5 lb'); T.S.settings.unit = 'kg'; expect([51.25, 102.058].map(T.ld), ['51.25', '102.06'], 'en kilos, rien ne change :');
+  } finally { T.setLang('fr'); T.S = S0; T.S.settings.unit = u; }
+});
+test('livres (v0.10.309) : passer en kilos puis revenir, dix fois, ne décale ni les charges prévues ni les crans ; ce qui a changé entre-temps est converti', () => {
+  const S0 = T.S; try {
+    T.S = T.defaults(); T.S.settings.unit = 'lb'; const x = T.E('Fentes haltères', 3, [8, 10, 12], 25, 5, 90), y = T.E('Élévations latérales poulie', 3, [12, 15, 20], 12.5, 2.5, 60); y.pre = 17.5;
+    T.S.templates = [{ id: 'l1', name: 'A', rotation: true, exercises: [x, y] }]; T.S.library = { z: { w: 35, inc: 5 } }; T.S.steps = { 'chest press': { s: 10, o: 5 }, 'leg curl': { l: [15, 25, 40] } };
+    const pic = () => JSON.stringify([T.S.templates[0].exercises.map((e) => [e.w, e.inc, e.pre]), T.S.library, T.S.steps]), a = pic(); let kg = '';
+    for (let i = 0; i < 10; i++) { T.convertLoads(i % 2 ? 'lb' : 'kg'); if (i % 2) expect(pic(), a, `tour ${i} :`); else { kg ||= pic(); expect(pic(), kg, `en kilos, tour ${i} :`); } }
+    T.convertLoads('kg'); T.S.templates[0].exercises[0].w = 20; T.convertLoads('lb'); expect(T.S.templates[0].exercises.map((e) => e.w), [45, 12.5], 'changée en kilos :');
+    // relu après une fermeture (sans mémoire) : les crans de 10 et 15 lb ne deviennent pas 10,01 et 14,99
+    const d = JSON.parse(JSON.stringify(T.S)); d.steps = { a: { s: 10 }, b: { s: 15 }, c: { l: [10, 25, 40] } }; T.convertData(d, 'kg'); T.convertData(d, 'lb'); expect(d.steps, { a: { s: 10 }, b: { s: 15 }, c: { l: [10, 25, 40] } });
+  } finally { T.S = S0; }
+});
+test('anglais (v0.10.309) : heures, durées, pourcentages et champs d\'une séance s\'écrivent à l\'américaine', () => {
+  const at = new Date(2026, 11, 21, 19, 2); try {
+    expect([T.fmtMin(3720), T.fmtMin(3600), T.fmtActMin(90), T.fmtActMin(120), T.pct(94), T.clockT(at), T.fmtSec(75)], ['1 h 02', '1 h 00', '1 h 30', '2 h', '94 %', '19:02', '1 min 15']);
+    T.setLang('en'); expect([T.fmtMin(3720), T.fmtMin(3600), T.fmtMin(3300), T.fmtActMin(90), T.fmtActMin(120), T.pct(94), T.clockT(at).replace(/\s/g, ' '), T.fmtSec(75)], ['1 h 2 min', '1 h', '55 min', '1 h 30 min', '2 h', '94%', '7:02 PM', '1 min 15 s']);
+  } finally { T.setLang('fr'); }
+});
+
+test('tableur en miles et en livres (v0.10.309) : mensurations en pouces, eau en fl oz, et la colonne du poids dit son unité, en français aussi', () => {
+  const S0 = T.S; try {
+    T.S = T.defaults(); T.S.measures = [{ date: '2026-12-01', waist: 81.28, arm: 38.1 }]; T.S.water = { '2026-12-01': 473 }; T.S.weights = [{ date: '2026-12-01', kg: 80 }];
+    const f = () => T.csvExport(); expect([/81,28 cm|38,1 cm/.test(f()), /0,47 L/.test(f()), /poids \(kg\)/.test(f())], [true, true, true]);
+    T.S.settings.distUnit = 'mi'; T.S.settings.bwUnit = 'lb'; expect([/;15 in\r/.test(f()), / cm/.test(f()), /16 fl oz/.test(f()), /poids \(lb\)/.test(f()), /176,4/.test(f())], [true, false, true, true, true]);
+  } finally { T.S = S0; }
+});
+test('anglais (v0.10.309) : le numéro d\'urgence d\'un défi vaut aux États-Unis, comme dans les circuits', () => {
+  expect(Object.values(T.DICT_EN).filter((x) => /112/.test(x) && /emergency/.test(x) && !/911/.test(x)), []);
+});
+/** Ce que dit la zone d'annonces pendant fn ; les minuteurs de moins d'une seconde partent tout de suite, les autres sont rendus dans `late`. */
+const heard308 = (fn) => {
+  const said = [], late = [], d = ctx.document, st = ctx.setTimeout; ctx.setTimeout = (f, ms) => { if (ms < 1000) f(); else late.push([ms, f]); return 0; };
+  ctx.document = new Proxy(d, { get: (t, k) => (k !== 'getElementById' ? t[k] : (id) => (id !== 'sr-live' ? stub : { set textContent(v) { said.push(v); } })) });
+  try { fn(late, said); } finally { ctx.document = d; ctx.setTimeout = st; } return said.filter(Boolean);
+};
+test('lecteur d\'écran : une annonce s\'efface après l\'avoir dite, le message glissé hors de l\'écran aussi', () => {
+  let end = null; heard308((late, said) => { T.srSay('Repos : 2 minutes'); const x = late.at(-1); x?.[1](); end = [x?.[0] >= 5000, said.at(-1)]; }); expect(end, [true, ''], 'zone vidée :');
+  const ui = fs.readFileSync(path.join(root, 'js/ui.ts'), 'utf8'); expect([/x\.remove\(\); \}\); toastTimer = setTimeout\(\(\) => toastEmpty\(t\), 600\); \};/.test(ui), /'has-undo'\); toastTimer = setTimeout\(\(\) => toastEmpty\(t\), 600\); undo\(\);/.test(ui)], [true, true], 'message vidé :');
+});
+test('lecteur d\'écran : voix coupée, chaque bloc est quand même annoncé (cardio, circuits, mobilité) ; la voix de la muscu garde son message', () => {
+  const st = T.S.settings; st.sound = false; expect([heard308(() => T.say('Course lente, 2 minutes')), heard308(() => T.say('Série 3', true))], [['Course lente, 2 minutes'], []]);
+  st.sound = true; st.voice = false; expect(heard308(() => T.say('Pause')), ['Pause']); expect(/cd-label" aria-live/.test(fs.readFileSync(path.join(root, 'js/flow.ts'), 'utf8')), false, 'pas dit deux fois :');
+});
+test('lecteur d\'écran : échauffement coché annoncé, − et + portent le nom de ce qu\'ils règlent et disent la nouvelle valeur', () => {
+  seance279(); const a = T.S.active; T.UI.exDetails = true; a.items[0].warmDone = 1; const w = [...T.sessionView().matchAll(/class="warm-set[^>]*aria-pressed="(\w+)"/g)].map((m) => m[1]); expect([w[0], w[1]], ['true', 'false']); T.UI.exDetails = false; T.S.active = null;
+  const names = (h) => [...h.matchAll(/<button class="(?:icon|tinted big with-ic|primary big with-ic)"[^>]*aria-label="([^"]*)"/g)].map((m) => m[1]);
+  box278((b) => { T.openTimer(); const n = names(b['#sheet-body'].innerHTML); expect([n.length, new Set(n).size, n[0].replace(/\s/g, ' ')], [6, 6, 'Effort : Moins'], 'minuteur :'); });
+  box278((b) => { T.S.meals = {}; T.openWater(); const n = names(b['#sheet-body'].innerHTML); expect([n.length, new Set(n).size, n[0].startsWith('Retirer'), n[1].startsWith('Ajouter')], [4, 4, true, true], 'eau :'); });
+  box278(() => { expect(heard308(() => act('water-goal', { d: 100 })), [T.waterTxt(T.waterGoal())], 'repère dit :'); expect(heard308(() => act('tm-step', { k: 'n', d: 1 })), ['9 tours'], 'tours dits :'); });
+});
+test('focus : la même feuille redessinée (portions d\'une recette) garde le focus sur le bouton touché, pas en haut de la feuille', () => {
+  const mn = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8'); expect(/a\.matches\('#sheet \.sheet-panel'\) && \$\('#sheet-title'\)\.textContent === b\.name && b\.root\.querySelector\(b\.sig\)\) landOn\(b\.root, b\.sig\)\?\.focus/.test(mn), true);
+});
+
+test('message retiré avant la fin (bilan) : son « Annuler » part avec lui ; échauffement au clavier : la série légère suivante, pas « Série 1 terminée »', () => {
+  const b = { onclick: () => 1, gone: 0, remove() { this.gone = 1; } }, gone = [], t = { textContent: 'Curl : validé', classList: { remove(...k) { gone.push(...k, t.textContent === '' ? 'vide' : 'plein'); } }, querySelectorAll: (q) => (q === '.toast-undo' ? [b] : []) }, d = ctx.document, st = ctx.setTimeout, ct = ctx.clearTimeout;
+  ctx.setTimeout = (f) => { f(); return 0; }; ctx.clearTimeout = () => {}; ctx.document = new Proxy(d, { get: (o, k) => (k !== 'querySelector' ? o[k] : (q) => (q === '#toast' ? t : d.querySelector(q))) });
+  try { T.hideToast(); } finally { ctx.document = d; ctx.setTimeout = st; ctx.clearTimeout = ct; } expect([b.gone, b.onclick, t.textContent], [1, null, '']);
+  expect([gone.slice(-2), /\.toast:empty \{ opacity: 0; \}/.test(fs.readFileSync(path.join(root, 'styles.css'), 'utf8'))], [['has-undo', 'vide'], true], 'vide, il ne revient pas se poser en haut de l\'écran :');
+  expect(/if \(on\) \$\('#view \.warm-next'\)\?\.focus/.test(fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8')), true);
+});
+test('0.10.309 : un exercice en hausse et deux ratés, ce n\'est pas « Mieux que la dernière fois ! »', () => {
+  const A = 'Développé couché barre', B = 'Tirage vertical', C = 'Développé militaire barre', ui = T.UI.summary, r = (name, reps, outcome = 'done', w = 50) => ({ name, sets: reps.length, reps: 6, w, outcome, log: reps.map((n) => ({ reps: n, w })) });
+  const say = (L) => { T.S.sessions = [{ id: 'p', date: '2027-01-04', tplId: 'a', name: 'A', duration: 2400, results: [A, B, C].map((n) => r(n, [5, 5, 5, 5])) }, { id: 'q', date: '2027-01-11', tplId: 'a', name: 'A', duration: 2400, results: L }];
+    T.UI.summary = { id: 'q', name: 'A', date: '2027-01-11', changes: [], records: [], strength: [{ name: A, from: 60, to: 62 }], badges: [], results: L, rests: [], duration: 2400, next: 'A', lvBefore: -1, lvAfter: -1, shown: true }; return /Mieux que la dernière fois/.test(T.summaryView()); };
+  expect([say([r(A, [6, 6, 5, 5], 'fail'), r(B, [4, 4, 3, 3], 'fail'), r(C, [4, 3, 3, 3], 'fail')]), say([r(A, [6, 6, 6, 6]), r(B, [6, 6, 6, 6]), r(C, [4, 4, 4, 4], 'fail')]), say([r(A, [6, 6, 6, 6]), r(B, [5, 5, 5, 5]), r(C, [5, 5, 5, 5])])], [false, true, true]); T.UI.summary = ui;
+});
+
+test('0.10.309 : rhume, un jour de repos ou séance faite, la carte propose du repos ou une marche ; un jour de séance, une séance douce', () => {
+  prog278(); T.S.care = { zones: [], sick: { k: 'light', s: T.dk() }, after: 0 }; const nx = T.nextTemplate(), see = () => [/une séance douce ou une marche/.test(T.careHeroNote(nx)), /du repos aujourd'hui, ou une marche/.test(T.careHeroNote(nx))], libre = see();
+  T.S.sessions.push({ id: 'auj', tplId: nx.id, name: nx.name, date: T.dk(), results: nx.exercises.map((x) => ({ name: x.name, w: x.w, sets: x.sets, reps: x.reps, outcome: 'done' })) });
+  expect([libre, see()], [[true, false], [false, true]]); T.S.care = null;
+});
+
+test('0.10.309 : programme de Forme suivi jusqu\'au bout, aucun muscle n\'est « un peu juste » ; une séance manquée ou un programme retouché, on le dit ; malade, rien', () => {
+  prog278(); T.applyPlan({ ...T.profileOf(), level: 'new', days: 3 }, null, null, null); T.UI.mvSpan = 7; const R = T.S.templates.filter((t) => t.rotation), low = () => /Un peu juste/.test(T.muscleVolumeCard());
+  const week = (n, old = 0) => { T.S.sessions = [[-30, 0], [-28, 1], [-26, 2]].slice(0, old).concat([[-5, 0], [-3, 1], [-1, 2]].slice(0, n)).map(([d, i]) => ({ id: `s${d}`, tplId: R[i].id, name: R[i].name, date: T.addDays(T.dk(), d), results: R[i].exercises.map((x) => ({ name: x.name, w: 10, sets: x.sets, reps: x.reps, outcome: 'done' })) })); return low(); };
+  expect([week(3), week(1, 3)], [false, true], 'suivi, puis deux séances manquées :'); T.S.care = { zones: [], sick: { k: 'light', s: T.dk() }, after: 0 }; expect(week(1, 3), false, 'malade :'); T.S.care = null;
+  // relecture : des séries retirées à la main, ou un muscle mis en priorité, on le dit aussi
+  const was = R.map((t) => t.exercises.map((x) => x.sets)), cut = (n) => R.forEach((t, i) => t.exercises.forEach((x, j) => { x.sets = n || was[i][j]; })); cut(1); expect([T.progTouched(), week(3)], [false, true], 'séries retirées :'); cut(0);
+  T.S.settings.advanced = true; const g = Object.keys(T.plannedSets()).find((k) => T.plannedSets()[k] > 0 && T.muscleRange(k)[0] > T.plannedSets()[k]); expect(!!g, true); T.S.settings.musclePrio = { [g]: 'up' }; expect([week(3), week(3) && new RegExp(`Un peu juste[^<]*${g}`).test(T.muscleVolumeCard())], [true, true], 'priorité :'); T.S.settings.musclePrio = {}; T.S.settings.advanced = false;
+  R[1].exercises.pop(); expect([T.progTouched(), week(3)], [true, true], 'retouché :');
+});
+
+test('0.10.309 : « Je pars quelques jours » ne promet plus des charges allégées avant dix jours d\'arrêt', () => {
+  const src = fs.readFileSync(path.join(root, 'js', 'day.ts'), 'utf8'); expect([/Après dix jours sans séance, l\\'app allège tes charges au retour/.test(src), /if \(days < 10\) return null;/.test(fs.readFileSync(path.join(root, 'js', 'session.ts'), 'utf8'))], [true, true]);
+});
+
+test('0.10.309 : bilan du lundi, prise de muscle et bien trop peu mangé : les calories d\'abord (comme Nutrition), les protéines seulement quand les calories y sont ou en perte de gras', () => {
+  prog278(); T.S.care = null; T.S.weights = []; T.S.meals = {}; Object.assign(T.S.settings, { goal: 'muscle', kcal: 2100, protein: 115 }); const F = (kcal, prot) => ({ n: 3, goal: 3, foodDays: 4, kcal, aim: 2100, prot, ticks: 0, okDays: 0 }), tip = (k, p) => T.weekTip(F(k, p));
+  expect([/une collation de plus/.test(tip(1443, 80)), /Vise tes protéines/.test(tip(1443, 80)), /Vise tes protéines/.test(tip(2050, 80))], [true, false, true]); T.S.settings.goal = 'fat'; expect(/Vise tes protéines/.test(tip(1443, 80)), true, 'perte de gras :');
+  T.S.settings.goal = 'muscle'; T.S.care = { zones: [], sick: { k: 'light', s: T.dk() }, after: 0 }; expect(/Vise tes protéines/.test(tip(1443, 80)), true, 'malade, le conseil protéines reste (il n\'y en a pas d\'autre) :'); T.S.care = null;
+});
+
+test('0.10.309 : après un allègement, remonter d\'une rep par séance n\'est pas stagner ; un nouveau raté au même plafond, si', () => {
+  const R = [[15, 'reps', 'done'], [16, 'retry', 'fail'], [16, 'deload', 'fail'], [13, 'reps', 'done'], [14, 'reps', 'done'], [15, 'reps', 'done'], [16, 'retry', 'fail']];
+  const at = (n) => { T.S.sessions = R.slice(0, n).map(([reps, next, outcome], i) => ({ id: `g${i}`, date: day(30 - i * 3), results: [{ name: 'Crunch machine', w: 6, reps, sets: 3, outcome, next, ...(outcome === 'fail' ? { actual: 15 } : {}) }] })); return T.stagnation('Crunch machine'); };
+  try { expect([at(5), at(6), T.stagnation('Crunch machine', true), at(7)], [null, null, { since: 4 }, { since: 4 }], 'la semaine légère compte toujours ces séances :'); } finally { T.S.sessions = []; }
+});
+
+test('0.10.309 : le message d\'une série ratée dit la même chose que la fin de séance (retenter, moins de reps, plus léger, ajuster)', () => {
+  const it = (o) => ({ name: 'Rowing barre buste penché', w: 52.5, reps: 6, min: 4, max: 6, inc: 2.5, sets: 4, fails: 0, ...o }), says = (o, n) => T.failSays(it(o), n).split(' : ')[1];
+  T.S.sessions = [{ id: 'av', date: '2027-01-04', results: [{ name: 'Rowing barre buste penché', w: 52.5, sets: 4, reps: 6, outcome: 'done' }, { name: 'Planche (secondes)', sets: 3, reps: 30, outcome: 'done' }] }]; T.S.care = null;
+  expect(says({}, 4), 'on retente la prochaine fois'); expect(says({ fails: 1 }, 4), 'la prochaine fois, un peu moins de reps'); expect(says({ fails: 1 }, 2), 'la prochaine fois, un peu plus léger'); expect(says({ firstW: true, first: true }, 1), 'on ajuste la prochaine fois');
+  // relecture : l'aide des tractions assistées monte (−20 → −25 kg), la planche dure moins longtemps, et une séance douce ou une progression manuelle ne change rien au programme
+  expect(says({ name: 'Tractions assistées à la machine', w: -20, min: 6, max: 10, reps: 6, inc: 5, bw: true, fails: 1 }, 3), 'la prochaine fois, un peu plus léger'); expect(says({ name: 'Planche (secondes)', w: null, bw: true, min: 20, max: 40, reps: 30, fails: 1 }, 25), 'la prochaine fois, un peu moins longtemps');
+  const adv = T.S.settings.advanced; T.S.active = { date: T.dk(), soft: true, items: [] }; expect(says({ fails: 1 }, 2), 'on retente la prochaine fois', 'douce :'); T.S.active = null; T.S.settings.advanced = true; expect(says({ fails: 1, prog: 'manual' }, 2), 'on retente la prochaine fois', 'manuelle :'); T.S.settings.advanced = adv; T.S.sessions = [];
+});
+test('repas en une phrase (v0.10.309) : œufs et blancs, « 2 ou 3 », poids entre parenthèses, moments de la journée, pesé cru, pièces au bon poids', () => {
+  T.S.meals = {}; const L = (o) => { for (const [q, a] of Object.entries(o)) expect(lire283(q), a, q); };
+  L({ '1 oeuf entier et 3 blancs': ['Œuf entier 55', 'Blanc d\'œuf 99'], '2 oeufs et 2 blancs de poulet': ['Œuf entier 110', 'Blanc de poulet cuit 300'], '2 ou 3 clémentines': ['Clémentine 175'], 'deux trois amandes': ['Amandes 3'], '2-3 carrés de chocolat': ['Chocolat noir 70 % 25'],
+    '2 oeufs (120g)': ['Œuf entier 120'], '2 tranches de pain complet (80 g) et 2 oeufs': ['Pain complet 80', 'Œuf entier 110'], '80g de riz (cru)': ['Riz cru 80'], '150g poulet/200g riz/100g courgettes': ['Blanc de poulet cuit 150', 'Riz blanc cuit 200', 'Courgette 100'], '1/2 l de lait': ['Lait demi-écrémé 500'],
+    'ce midi jai mangé 200g de riz avec 2 oeufs': ['Riz blanc cuit 200', 'Œuf entier 110'], 'ce matin 2 oeufs, ce midi poulet riz, ce soir une soupe': ['Œuf entier 110', 'Blanc de poulet cuit 150', 'Riz blanc cuit 200', 'Soupe de légumes 300'],
+    'lentilles corail 80g cru': ['Lentille corail, sèche 80'], '90 g de coquillettes crues': ['Pâtes crues 90'], '4 bâtonnets de poisson pané': ['Colin pané 112'], '4 macarons': ['Macaron moelleux fourré à la confiture ou à la crème 80'], 'un demi poulet': ['Poulet rôti avec peau 350'], 'un demi de bière': ['Bière 250'],
+    'un tacos 3 viandes': ['Kebab 350'], '3 tacos mexicains': ['Taco au bœuf 240'], 'menu big mac avec coca zéro': ['Burger classique 220', 'Frites 150', 'Cola zéro 330'], 'menu big mac': ['Burger classique 220', 'Frites 150', 'Soda (cola) 330'], '12 makis saumon': ['~Sushis 360'], '1 scoop whey chocolat': ['Whey (poudre) 30'],
+    'thé sans sucre et 2 biscottes': ['Thé 200', 'Biscottes 20'], 'un reste de pâtes d\'hier': ['Pâtes cuites 250'], 'un bout de comté': ['Comté 30'], 'un camembert entier': ['Camembert 250'], '2 tiers d\'une pizza': ['Pizza margherita 235'], 'un pack de 6 bières': ['Bière 1980'] });
+  T.setLang('en'); try { L({ '1 whole egg and 3 whites': ['Œuf entier 55', 'Blanc d\'œuf 99'], '8 pieces of salmon sushi': ['~Sushis 240'], '2 chocolate chip cookies': ['Cookie 50'], '4 fish sticks': ['Colin pané 112'], 'orange chicken with white rice': ['~Blanc de poulet cuit 150', 'Riz blanc cuit 200'] }); } finally { T.setLang('fr'); }
+});
+
+test('repas en une phrase (v0.10.309), suite : cru et cuit entre parenthèses, repas de la journée, barquettes, glaces, anglais ; ingrédient d\'une recette', () => {
+  T.S.meals = {}; const L = (o) => { for (const [q, a] of Object.entries(o)) expect(lire283(q), a, q); };
+  L({ '200 g de riz (80 g cru)': ['Riz blanc cuit 200'], '80g de riz cru (200g cuit)': ['Riz cru 80'], '80 g cru': [], '3 tranches de jambon (40g chacune)': ['Jambon blanc 120'], 'une demi-douzaine d\'huîtres': ['Huîtres 60'], 'midi : 150g de poulet ; soir : soupe': ['Blanc de poulet cuit 150', 'Soupe de légumes 300'],
+    'une barquette de fraises': ['Fraises 150'], '2 barres de céréales': ['Barre de céréales 50'], 'un magnum': ['Glace ou crème glacée, bâtonnet enrobage chocolat 75'], '100g de sirop d\'érable': ['Sirop d\'érable 100'], '1l5 d\'eau': ['Eau 1500'] });
+  T.setLang('en'); try { L({ '80g dry pasta': ['Pâtes crues 80'], '1/2 cup oats dry': ['Flocons d\'avoine 43'], '3 brownies': ['Brownies 150'], 'a couple of eggs': ['Œuf entier 110'], '2 or 3 bananas': ['Banane 300'], '1 scoop chocolate whey': ['Whey (poudre) 30'], '3 eggs (150g)': ['Œuf entier 150'], 'this morning 2 eggs, tonight a pizza': ['Œuf entier 110', 'Pizza margherita 350'] }); } finally { T.setLang('fr'); }
+  let h = ''; const D = globalThis.document, box = { set innerHTML(v) { h = v; }, get innerHTML() { return h; } }; globalThis.document = new Proxy(D, { get: (t, k) => (k === 'querySelector' ? (s) => (s === '#rc-hits' ? box : null) : t[k]) });
+  try { T.recInput({ id: 'rc-iq', dataset: {}, value: 'lentilles corail' }); } finally { globalThis.document = D; } expect(/^<button[^>]*><span class="grow"><b>Lentilles corail<\/b>/.test(h), true, h.slice(0, 200));
+});
+test('produit scanné (v0.10.309) : « Corriger les valeurs » garde la quantité réglée, pas la portion de l\'emballage', () => {
+  T.S.scans = { 3017620422003: { n: 'Skyr vanille', k: 102, p: 13.2, c: 11.3, f: 0.3, g: 140, u: 'g', at: 1 } }; let h = ''; const D = globalThis.document, box = { set innerHTML(v) { h = v; }, get innerHTML() { return h; }, set textContent(v) {}, querySelectorAll: () => [] };
+  T.UI.portion = { name: 'Skyr vanille', kcal: 102, p: 13.2, c: 11.3, f: 0.3, g: 140, q: 200 / 140, mode: 'g', code: '3017620422003' };
+  globalThis.document = new Proxy(D, { get: (t, k) => (k === 'querySelector' ? (s) => (s === '#sheet-body' ? box : stub) : t[k]) }); try { T.ACTIONS_FOODLOG['scan-fix'](); } finally { globalThis.document = D; }
+  const v = (id) => (new RegExp(`id="${id}"[^>]*value="([^"]*)"`).exec(h) || [])[1]; expect([v('meal-k'), v('meal-g')], ['73', '200']); T.UI.portion = null; T.S.scans = {};
+});
+test('0.10.309 : défi à répétitions, un appel de 3 min en pleine série : le repos d\'après part tout seul ; une série laissée à l\'écran ne valide pas le défi', () => {
+  const r = { id: 'push', at: '2026-12-01', k: 2, m: 20, n: 1, adj: 1, aim: 30, last: null, hist: [{ id: '2026-12-01', k: 2, v: 20 }] };
+  T.S.settings.profile = prof({ equip: 'body' }); T.S.activities = {}; T.S.skills = [r]; T.S.active = null; T.flowForget();
+  T.startSkill(r); T.ACTIONS['flow-next'](); expect(T.FL.i, 1);
+  const n0 = Date.now(); T.FL.last = n0 - 200e3; T.FL.t0 = n0 - 210e3; T.flowTick(n0); expect([T.FL.pause, Math.round((n0 - T.FL.t0) / 1000)], [0, 10], 'l\'absence ne compte pas :');
+  T.ACTIONS['flow-next'](); expect([T.FL.i, T.FL.pause], [2, 0], 'le repos tourne :');
+  T.ACTIONS['flow-next'](); T.FL.t0 = Date.now() - 900e3; T.ACTIONS['flow-quit'](); expect([r.n, T.actsOf(today).length, T.FL.o], [1, 0, null], 'une série sur quatre n\'est pas un défi fait :'); T.closeFlow(); T.flowForget();
+});
+
+test('0.10.309 : minuteur, les 10 s de mise en place ne sont ni du temps d\'effort ni retirées deux fois', () => {
+  let n0; const end = () => T.FL.end, all = () => { n0 = T.FL.t0; T.FL.last = Date.now(); T.flowTick(n0 + 3600e3); };
+  T.startTimer({ w: 45, r: 15, n: 8 }, 'x'); all(); expect(end(), '7 min 45 d\'effort'); T.closeFlow();
+  T.startTimer({ w: 720, r: 0, n: 1, m: 'amrap' }, 'x'); T.ACTIONS['flow-next'](); all(); expect(end(), '0 tour en 12 min', 'mise en place passée :'); T.closeFlow();
+  T.startTimer({ w: 720, r: 0, n: 1, m: 'amrap' }, 'x'); all(); expect(end(), '0 tour en 12 min'); T.closeFlow();
+});
+
+test('0.10.309 : cardio, « Bloc suivant » touché par erreur se rattrape, même sur le dernier bloc', () => {
+  T.S.templates = [{ id: 'c1', name: 'x', rotation: true, exercises: [], cardio: { track: 'run', stage: 2, ok: 0, bad: 0 } }]; T.S.active = null; T.startCardio(T.S.templates[0]); T.cdGo();
+  const a = T.S.active; a.run.t0 -= 600e3; T.cdSkip(); const now = a.run.skip; expect(T.cdAt(a, T.cdPos(a)).i, 2, 'bloc passé :');
+  T.cdUnskip('autre', 0, now); expect(a.run.skip, now, 'une autre séance : rien :'); T.cdUnskip(a.id, 0, now); expect([a.run.skip, T.cdAt(a, T.cdPos(a)).i, Math.round(T.cdPos(a))], [0, 1, 600], 'on y revient :');
+  T.cdSkip(); const was = a.run.skip; T.cdSkip(); expect(a.ended, true, 'dernier bloc passé : fini :'); T.cdUnskip(a.id, was, a.run.skip); expect([a.ended, a.run.pause, T.cdAt(a, T.cdPos(a)).i, Math.round(T.cdRaw(a))], [false, null, 2, 600]); T.S.active = null;
+});
+
+test('0.10.309 : sortie libre, un double appui sur « Terminer » ne la relance pas, « Abandonner » se rattrape, comme pour un cardio', () => {
+  const src = (f) => fs.readFileSync(path.join(root, 'js', f), 'utf8');
+  box278(() => { T.S.outing = { act: 'walk', km: 0, laps: [], seen: Date.now(), run: { t0: Date.now() - 1500e3, paused: 0, pause: null } }; T.S.activities = {}; T.ACTIONS['out-end'](); });
+  const k = T.dk(new Date(Date.now() - 1500e3)); expect([T.S.outing, T.actsOf(k).length], [null, 1]); T.ACTIONS['out-more'](); expect([T.S.outing, T.actsOf(k).length], [null, 1], 'deuxième appui tout de suite :');
+  expect([/'out-drop'[\s\S]{0,260}toast\(tr\('Sortie abandonnée'\), \(\) => \{ if \(S\.outing \|\| S\.active \|\| \$\('#flow'\)\) return; S\.outing = o;/.test(src('outing.ts')), /keep = a && \(a\.kind === 'cardio' \? a\.run : begun\(a\)\) \? a : null/.test(src('main.ts'))], [true, true]);
+});
+
+test('0.10.309 : double appui au dernier bloc d\'un circuit : l\'écran de fin reste, puis se ferme', () => {
+  let n = 0; T.openFlow({ title: 'x', blocks: [{ l: 'a', s: 10, k: 'work', reps: 5 }], after: () => { n++; } }); T.ACTIONS['flow-next'](); expect(T.FL.end != null, true);
+  T.ACTIONS['flow-close'](); expect([T.FL.o != null, n], [true, 0], 'deuxième appui tout de suite :'); T.FL.last -= 600; T.ACTIONS['flow-close'](); expect([T.FL.o, n], [null, 1]);
+});
+atest('0.10.309 : « hier » suit le calendrier comme l\'intertitre du fil ; un commentaire pas parti revient dans le champ ; la puce de visibilité ne ment pas', async () => {
+  const n = +new Date('2027-01-08T21:30:00'), a = (s) => T.agoTxt(+new Date(s), n);
+  expect([a('2027-01-07T08:10:00'), a('2027-01-06T22:00:00'), a('2027-01-08T00:00:00'), a('2027-01-07T22:30:00')], ['hier', 'il y a 2 jours', 'il y a 22 h', 'il y a 23 h']);
+  expect(T.agoTxt(+new Date('2027-01-08T00:05:00'), +new Date('2027-01-08T23:50:00')), 'il y a 24 h', 'le même jour, jamais « hier » :');
+  const { set, ses } = R282, F0 = ctx.fetch, sent = [], res = (d) => ({ ok: true, status: 200, headers: { get: () => null }, text: async () => JSON.stringify(d), json: async () => d }), form = (v) => ({ querySelector: () => ({ value: v, focus() {} }), closest: () => null });
+  try {
+    set({ feed: [ses(9, 'u2', 2), ses(8, 'me', 3, { v: 'a' })] }); const card = () => T.commentsHTML(T.cloudCache().feed.find((e) => e.id === 9), T.cloudCache(), 'me', true);
+    ctx.fetch = async () => { throw new TypeError('Failed to fetch'); }; await T.sendComment(9, form('On se voit "samedi" ?'));
+    expect([card().includes('value="On se voit &quot;samedi&quot; ?"'), T.commentsOf(9).length], [true, 0], 'pas parti : le texte est rendu');
+    ctx.fetch = async () => res(77); await T.sendComment(9, form('On se voit samedi ?')); expect([card().includes('value=""'), T.commentsOf(9).map((x) => x.body)], [true, ['On se voit samedi ?']], 'parti : le champ est vide');
+    ctx.fetch = async () => { throw new TypeError('Failed to fetch'); }; const vis = () => T.visOf(T.cloudCache().feed.find((e) => e.id === 8)), tap = () => T.ACTIONS['post-vis']({ dataset: { id: 's8' } });
+    tap(); tap(); expect(vis(), 'm'); for (let i = 0; i < 40; i++) await Promise.resolve(); expect(vis(), 'a', 'sans réseau : la puce dit ce que les autres voient encore');
+    ctx.fetch = async (u, o) => { if (/set_event_vis/.test(u)) { sent.push(JSON.parse(o.body).p_v); await Promise.resolve(); } return res(null); }; tap(); tap(); for (let i = 0; i < 80; i++) await Promise.resolve(); expect([sent[0], sent[sent.length - 1], vis()], ['f', 'm', 'm'], 'deux appuis rapides : l\'un après l\'autre, le dernier choix reste');
+  } finally { ctx.fetch = F0; T.UI.cmDraft = undefined; R282.fin(); }
+});
+atest('0.10.309 : l\'ami dont le profil est public reste un ami : le bravo donné depuis l\'accueil compte, et le retirer se voit', async () => {
+  const { set, ses } = R282, F0 = ctx.fetch, res = (d) => ({ ok: true, status: 200, headers: { get: () => null }, text: async () => JSON.stringify(d), json: async () => d });
+  try {
+    const e = ses(9, 'u2', 2, { v: 'p' }), el = { dataset: { id: '9', k: 'bravo' }, closest: () => null }, mine = (L) => L.filter((x) => x.event_id === 9 && x.from_user === 'me').length; set({ feed: [e] }); T.PUB.follow = { rows: [{ ...e, name: 'Tom', handle: 'tom', following: true }], at: Date.now() }; T.PUB.extras = { cheers: [], comments: [], names: {} };
+    ctx.fetch = async (u) => res(/\/cheer/.test(u) ? 'bravo' : null); await T.ACTIONS['fr-cheer'](el); expect([mine(T.cloudCache().cheers), T.moves().some((m) => m.k === 'yay-9')], [1, false], 'donné : la ligne « Bravo » s\'en va');
+    T.PUB.extras.cheers = [{ event_id: 9, from_user: 'me', to_user: 'u2', kind: 'bravo', created_at: T.cloudCache().cheers[0].created_at }]; await T.ACTIONS['fr-cheer'](el); expect(mine(T.pubCache(T.cloudCache(), T.PUB.follow.rows).cheers), 0, 'retiré : le bouton se relève');
+  } finally { ctx.fetch = F0; T.PUB.follow = null; T.PUB.extras = { cheers: [], comments: [], names: {} }; R282.fin(); }
+});
+
+atest('0.10.309 : invitation par lien, réseau coupé pendant la connexion : la demande repart à la lecture suivante, une seule fois ; un code périmé s\'oublie', async () => {
+  cloudConf(); signedIn({ invite: 'ABCD2345', profile: { name: 'Moi', code: 'ZZZZ2345' } }); const F0 = ctx.fetch, sent = []; let mode = 'down';
+  ctx.fetch = async (u, o) => { if (!/request_friend/.test(u)) return { ok: true, status: 200, headers: { get: () => null }, text: async () => (/rpc/.test(u) ? 'null' : '[]') }; sent.push(JSON.parse(o.body).p_code); if (mode === 'down') throw new TypeError('Failed to fetch'); return mode === 'old' ? { ok: false, status: 400, text: async () => '{"message":"unknown_code"}' } : { ok: true, status: 200, text: async () => '"Léa"' }; };
+  try {
+    expect([await T.sendInvite(), T.cloudState().invite], [false, 'ABCD2345'], 'sans réseau : gardée');
+    mode = 'ok'; await T.onlineSync(true); for (let i = 0; i < 60; i++) await Promise.resolve(); expect([sent.length, sent[1], T.cloudState().invite], [2, 'ABCD2345', undefined], 'réseau revenu : partie');
+    await T.sendInvite(); expect(sent.length, 2, 'pas deux fois :'); mode = 'old'; const s = T.cloudState(); s.invite = 'QQQQ2345'; T.cloudPut(s); await T.sendInvite(); expect(T.cloudState().invite, undefined, 'code périmé');
+  } finally { ctx.fetch = F0; cloudReset(); }
+});
+atest('enregistrement : écrit sans minuteur, même si le geste s\'arrête sur une erreur', async () => {
+  T.saveFlush(); T.S.settings.name = 'Avant'; let e0 = '';
+  try { T.S.settings.name = 'Noté'; T.save(); throw new Error('écran cassé'); } catch (e) { e0 = e.message; }
+  await Promise.resolve(); expect([e0, JSON.parse(ctx.localStorage.getItem(T.KEY)).settings.name], ['écran cassé', 'Noté']);
+});
+
+atest('mémoire pleine : la séance en cours est gardée à part et reprise à l\'ouverture (v0.10.309)', async () => {
+  const real = ctx.localStorage, idb = ctx.indexedDB, box = new Map(); const tick = async () => { for (let i = 0; i < 40; i++) await Promise.resolve(); };
+  const req = (v) => ({ result: v }), db = { close() {}, transaction: () => { const t = { objectStore: () => ({ put: (v, k) => { box.set(k, v); return req(k); }, get: (k) => req(box.get(k)), clear: () => { box.clear(); return req(); } }) }; queueMicrotask(() => t.oncomplete()); return t; } };
+  ctx.indexedDB = { open: () => { const r = { result: db }; queueMicrotask(() => r.onsuccess()); return r; }, deleteDatabase: () => box.clear() };
+  try {
+    T.S.settings.name = 'Avant'; T.save(); T.saveFlush(); await tick();
+    ctx.localStorage = { ...real, setItem: (k, v) => { if (k === T.SPARE) return real.setItem(k, v); throw new Error('QuotaExceededError'); } };
+    T.S.settings.name = 'Série notée'; T.save(); T.saveFlush(); await tick();
+    expect([JSON.parse(real.getItem(T.KEY)).settings.name, T.spareWaits(), T.SPARE_ON, /gardées à part/.test(T.storeCard())], ['Avant', true, true, true], 'pleine :');
+    T.S = T.load(); expect(T.S.settings.name, 'Avant'); await T.spareBack(); expect(T.S.settings.name, 'Série notée', 'app rouverte :'); T.saveFlush(); await tick(); expect(T.spareWaits(), true, 'toujours pleine :');
+    ctx.localStorage = real; T.save(); T.saveFlush(); await tick();
+    expect([JSON.parse(real.getItem(T.KEY)).settings.name, T.spareWaits(), T.SPARE_ON, box.size, T.NOSTORE], ['Série notée', false, false, 0, ''], 'de la place : tout revient :');
+    ctx.localStorage = { ...real, setItem: (k, v) => { if (k === T.SPARE) return real.setItem(k, v); throw new Error('QuotaExceededError'); } }; T.save(); T.saveFlush(); await tick(); expect(box.size, 1);
+    const k1 = real.getItem(T.SPARE); T.save(); T.saveFlush(); await tick(); expect(real.getItem(T.SPARE) !== k1, true, 'une autre fenêtre apprend chaque copie :');
+    ctx.localStorage = real; T.forgetLocal(); await tick(); expect([box.size, T.spareWaits()], [0, false], 'tout effacer efface aussi la copie à part :');
+    box.set('etat', '{}'); T.forgetLocal(); await tick(); expect(box.size, 0, 'même sans la clé :');
+    // le téléphone ne répond pas : rien n'est écrit, la copie à part et sa clé restent, la base de synchro part
+    real.setItem(T.SPARE, '1'); real.setItem(T.KEY + '.base', 'x'); box.set('etat', '{abîmé'); const main = real.getItem(T.KEY); await T.spareBack(); T.saveFlush(); await tick();
+    expect([real.getItem(T.KEY) === main, T.spareWaits(), box.size, real.getItem(T.KEY + '.base')], [true, true, 1, null], 'illisible :'); T.forgetLocal(); await tick();
+  } finally { ctx.localStorage = real; ctx.indexedDB = idb; T.save(); T.saveFlush(); }
+});
+
+test('cinq ans d\'historique : les dates ne sont pas recalculées à chaque séance', () => {
+  T.S.sessions = Array.from({ length: 1000 }, (_, i) => ({ id: `h${i}`, date: T.addDays('2026-12-20', (i - 999) * 2), name: 'A', results: [{ name: 'Leg curl', sets: 3, reps: 8, w: 40, outcome: 'done' }] }));
+  const D = ctx.Date; let n = 0; ctx.Date = class extends D { constructor(...a) { super(...a); n++; } };
+  try { T.longGap('Leg curl', '2026-12-24'); } finally { ctx.Date = D; }
+  expect(n < 300, true, `${n} dates calculées :`);
+  expect([T.trainWeeks('2026-12-24'), T.addDays('2028-02-28', 1), T.addDays('2026-10-25', -1), T.addDays('2026-12-31', 1)], [52, '2028-02-29', '2026-10-24', '2027-01-01']);
+  T.S.weights = [{ date: '2026-12-02', kg: 71 }, { date: '2026-12-20', kg: 73 }, { date: '2026-12-10', kg: 72 }]; expect(T.weightStatus().now != null, true);
+});
+atest('synchro : la réponse d\'un envoi se perd (réseau coupé) : ce qui est supprimé ou corrigé ensuite ne revient pas du compte ; un téléphone vidé reprend quand même tout', async () => {
+  cloudConf(); signedIn(); let row = null, cut = false, n = 0;
+  const jsonb = (v) => (Array.isArray(v) ? v.map(jsonb) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().reverse().map((k) => [k, jsonb(v[k])])) : v);
+  fakeServer({ '/rest/v1/backups': () => [200, row ? [row] : []], '/rest/v1/rpc/put_backup': (b) => { row = { data: jsonb(b.p_data), vault: null, app: b.p_app, updated_at: `t${++n}` }; return cut ? new Error('coupé') : [200, row.updated_at]; } });
+  const meal = (id, kcal) => ({ id, name: 'Riz', kcal, p: 5, q: 1 });
+  T.S.owner = 'me'; T.S.sessions = [sess('s1')]; T.save(); expect(await T.backupNow(), true);
+  T.S.meals = { [today]: [meal('a', 100), meal('b', 200)] }; T.S.weights = [{ date: today, kg: 80 }]; T.save(); cut = true; expect([await T.backupNow(), row.data.meals[today].length], [false, 2], 'reçu par le compte, réponse perdue :');
+  T.S.meals[today] = [meal('b', 250)]; T.S.weights = []; T.save(); cut = false; expect(await T.backupNow(), true);
+  expect([T.S.meals[today].map((m) => [m.id, m.kcal]), T.S.weights.length, row.data.meals[today].map((m) => m.kcal), T.cloudState().sent], [[['b', 250]], 0, [250], undefined]);
+  // même chose, mais le téléphone perd tout avant de réessayer : le compte lui rend tout
+  T.S.weights = [{ date: today, kg: 81 }]; T.save(); cut = true; await T.backupNow(); cut = false; const keep = T.cloudState().sent; expect(keep?.uid, 'me');
+  T.S = T.defaults(); T.S.onboarded = true; T.S.owner = 'me'; T.save(); await T.backupNow(); expect([T.S.sessions.length, T.S.weights.length, row.data.sessions.length], [1, 1, 1], 'téléphone vidé :');
+  T.S.weights.push({ date: day(1), kg: 80 }); T.save(); cut = true; await T.backupNow(); expect(!!T.cloudState().sent, true); T.forgetSync(); expect(T.cloudState().sent, undefined, 'données remplacées hors connexion :');
+});
+
+atest('synchro : « garder ici » (ou l\'accord pour le cycle) coupé puis remis pendant que l\'autre appareil est fermé : ce qu\'il avait noté ne passe pas pour supprimé', async () => {
+  cloudConf(); store.clear(); signedIn(); const srv = backupServer(), meal = (id) => ({ id, name: id, kcal: 100, p: 5, q: 1 }), ids = () => [T.S.meals[today].map((m) => m.id), T.S.weights.map((w) => w.kg), Object.keys(T.S.cycle.log).length];
+  Object.assign(T.S, { owner: 'me', sessions: [sess('s1')], weights: [{ date: day(3), kg: 80 }], meals: { [today]: [meal('a'), meal('z')] }, cycle: { on: true, mode: 'natural', log: { [day(3)]: { flow: 1 } } } }); T.S.settings.healthCloud = true; T.save(); await T.backupNow();
+  const tel = deviceOf(), pc = { store: new Map(store), S: JSON.parse(JSON.stringify(T.S)) };
+  // l'ordinateur note un repas, une pesée et un jour de cycle, les envoie, puis se ferme
+  useDevice(pc); T.S.meals[today].push(meal('b')); T.S.weights.push({ date: today, kg: 79 }); T.S.cycle.log[today] = { flow: 2 }; T.save(); expect(await T.backupNow(), true); const pc2 = deviceOf();
+  // le téléphone, qui ne les a pas encore reçus, coche, retire son accord, puis revient sur les deux
+  useDevice(tel); T.ACTIONS['body-local'](); T.setHealth(false); await T.backupNow(); expect(['weights', 'meals', 'cycle'].some((k) => k in srv.row.data), false, 'le compte est vidé de ces listes :');
+  T.ACTIONS['body-local'](); T.setHealth(true); await T.backupNow(); T.S.meals[today] = [meal('a')]; T.save(); await T.backupNow(); expect(ids(), [['a'], [80], 1]); const tel2 = deviceOf();
+  useDevice(pc2); expect(await T.backupNow(), true); expect(ids(), [['a', 'z', 'b'], [80, 79], 2], 'ordinateur (z, supprimé pendant ce temps, revient : dans le doute, rien ne part) :');
+  useDevice(tel2); await T.backupNow(); expect([ids()[1], ids()[2], ids()[0].includes('b')], [[80, 79], 2, true], 'téléphone :');
+  // supprimée ensuite, sans rien couper : elle part des deux
+  const pc3 = pc2; pc3.S = JSON.parse(JSON.stringify(T.S)); pc3.store = new Map(store); T.S.weights = T.S.weights.filter((w) => w.kg !== 79); T.save(); await T.backupNow(); useDevice(pc3); await T.backupNow(); expect(T.S.weights.map((w) => w.kg), [80]);
+});
+test('0.10.309 : un doigt qui glisse de côté dans une feuille ou la présentation ne revient pas à la page précédente (feuille fermée, app quittée)', () => {
+  const css = css285(), r = css.match(/\n(body, [^{\n]+)\{ touch-action: pan-y pinch-zoom; \}/)?.[1] || '';
+  // chaque zone qui défile de haut en bas doit le dire elle-même : le réglage de la page ne la traverse pas
+  const zones = [...css.matchAll(/\n([.#][^{}\n]+?) \{[^}]*overflow(?:-y: auto|: hidden auto)/g)].map((m) => m[1].trim());
+  const said = r.split(',').map((x) => x.trim());   // zone par zone : « #sheet-body .food-list » ne vaut pas pour « #sheet-body »
+  expect([zones.length >= 6, zones.filter((z) => !said.some((x) => x === z || x.endsWith(` ${z}`)))], [true, []]);
+});
+
+test('0.10.309 : heure du téléphone reculée pendant une séance : la durée est estimée, jamais négative', () => {
+  const a = { start: 1e12, items: [{ sets: 3, rest: 90, outcome: 'done', setsDone: 3 }] };
+  expect([T.sessionDuration(a, 1e12 - 36e5), T.sessionDuration(a, 1e12 + 6e5), T.sessionDuration({ start: 1e12, items: [] }, 1e12 - 5000)], [405, 600, 60]);
+});
+test('0.10.309 : « Passer » garde l\'objectif qu\'on vient de toucher ; taille en mètres comprise, poids stable sans « rythme » ni date', () => {
+  const was = T.S; T.S = T.defaults(); T.S.onboarded = false;
+  T.UI.obP = { ...T.obDraft(), goal: 'fat' }; T.UI.ob = 1; T.ACTIONS['ob-skip']({ dataset: {} });
+  expect([T.S.onboarded, T.S.settings.goal, T.S.settings.profile.goal], [true, 'fat', 'fat']);
+  expect([1.75, 1.2, 175, 2.4, null].map(T.inCm), [175, 120, 175, 2.4, null]);
+  const src = fs.readFileSync(path.join(root, 'js', 'main.ts'), 'utf8');
+  expect([/inCm\(v\('ob-height'\)\)/.test(src), /here === 'you' \? obDoubt\(d\) : null; if \(doubt\) \{ toast/.test(src)], [true, true]);
+  const h = T.obStepHTML('plan', { ...T.obDraft(), goal: 'fat', sex: 'm', age: 15, height: 172, weight: 60, goalKg: null });   // 15 ans, poids santé : pas de perte proposée
+  expect([/Rester autour de ce poids\./.test(h), /par mois|Arrivée vers|préserve le muscle/.test(h)], [true, false]);
+  T.S = was; T.UI.obP = null; T.UI.ob = 0;
+});
+
+test('0.10.309 : refaire son programme enceinte montre le terme déjà noté et ne change rien au suivi ; sans matériel, aucune charge annoncée', () => {
+  const was = T.S; T.S = T.defaults(); T.S.onboarded = true;
+  const due = T.addDays(T.dk(), 100); T.S.cycle = { on: true, asked: true, mode: 'preg', preg: { due, term: 287, since: T.dk(), w0: 61, w0a: true }, periods: [], log: {} };
+  const d = { ...T.obDraft(), sex: 'f', age: 30, height: 165, weight: 66 };
+  expect([d.due, T.obStepHTML('you', d).includes(`value="${due}"`)], [due, true]);
+  const b = JSON.stringify(T.S.cycle.preg); T.UI.obP = d; T.obFinish(true); expect(JSON.stringify(T.S.cycle.preg), b, 'suivi :');
+  const plan = (o) => T.obStepHTML('plan', { ...T.obDraft(), weight: 66, openTpl: 0, cardio: 'none', ...o });
+  T.S.cycle = T.defaults().cycle;
+  expect([/La charge te sera proposée/.test(plan({ place: 'bw', equip: 'none', bands: false })), /La charge te sera proposée/.test(plan({ place: 'gym', equip: 'gym' }))], [false, true]);
+  T.S = was; T.UI.obP = null; T.UI.ob = 0;
+});
+
+test('0.10.309 : séance au poids du corps, « 0 kg soulevés » n\'est plus affiché (bilan, historique, mois) ; reps en réserve écrites en mots', () => {
+  const was = T.S; T.S = T.defaults(); T.S.onboarded = true; const today = T.dk();
+  const mk = (w) => ({ id: 'z1', name: 'Full body A', date: today, duration: 1500, results: [{ name: 'Pompes', sets: 3, reps: 12, outcome: 'done' }, { name: w ? 'Chest press' : 'Crunch', w, sets: 3, reps: 10, outcome: 'done' }, { name: 'Mollets', sets: 2, reps: 12, outcome: 'skip' }] });
+  const sum = (w) => { const s = mk(w); T.S.sessions = [s]; T.UI.summary = { ...s, shown: true, strength: [], records: [] }; const h = T.summaryView(); T.UI.summary = null; return h.slice(h.indexOf('sum-stats'), h.indexOf('sum-stats') + 900); };
+  const no = sum(null), yes = sum(40);
+  expect([/soulevés/.test(no), />2<\/span><small><\/small><\/b><span>exercices/.test(no), /soulevés/.test(yes)], [false, true, true], 'bilan :');
+  T.S.sessions = [mk(null)]; const mo = T.monthCard(); expect([/soulevés/.test(mo), /<b>6<\/b><span>séries/.test(mo)], [false, true], 'mois :');
+  expect([T.logTxt({ reps: 10, w: 60, rir: 2 }), T.logTxt({ reps: 10, w: 60, rir: 5 })].map((x) => x.replace(/\u00a0/g, ' ')), ['10 × 60 kg · 2 en réserve', '10 × 60 kg · 4+ en réserve']);
+  T.S = was;
+});
+
+test('0.10.309 : âge et taille hors limites restent écrits quand un choix redessine l\'étape, et « Suivant » le dit (pieds compris) ; barre de traction, aucune charge annoncée', () => {
+  const was = T.S, doc = ctx.document; T.S = T.defaults(); T.S.onboarded = false;
+  const box = {}, set = (o) => { for (const k of Object.keys(box)) delete box[k]; for (const [k, v] of Object.entries(o)) box['#' + k] = { value: v }; };
+  ctx.document = new Proxy(stub, { get: (t, k) => (k === 'querySelector' ? (s) => box[s] || null : stub[k]) });
+  try {
+    const d = { ...T.obDraft(), age: 30, height: 170, weight: 62 };
+    set({ 'ob-age': '11', 'ob-height': '90', 'ob-weight': '62' }); T.obRead(d);
+    expect([d.age, d.height, T.obDoubt(d)[0]], [null, null, 'ob-age']);
+    const h = T.obStepHTML('you', { ...d, sex: 'f' }); expect([/id="ob-age"[^>]*value="11"/.test(h), /id="ob-height"[^>]*value="90"/.test(h)], [true, true], 'gardés à l\'écran :');
+    set({ 'ob-age': '25', 'ob-height': '1,68', 'ob-weight': '62' }); T.obRead(d); expect([d.age, d.height, T.obDoubt(d)], [25, 168, null], 'corrigés :');
+    set({ 'ob-age': '', 'ob-height': '', 'ob-weight': '62' }); T.obRead(d); expect([d.age, d.height, T.obDoubt(d)], [null, null, null], 'vides :');
+    set({ 'ob-age': '30', 'ob-ft': '3', 'ob-in': '2', 'ob-weight': '62' }); T.obRead(d); expect([d.height, T.obDoubt(d)?.[1]?.startsWith('Taille entre')], [null, true], 'pieds :');
+  } finally { ctx.document = doc; }
+  const bar = [0, 1, 2].map((openTpl) => T.obStepHTML('plan', { ...T.obDraft(), weight: 66, openTpl, cardio: 'none', level: 'adv', place: 'bw', equip: 'none', bands: false, pbar: true })).join('');
+  expect([/<b>Tractions/.test(bar), /La charge te sera proposée/.test(bar)], [true, false], 'barre de traction :');
+  T.S = was;
+});
+test('0.10.309 : la charge montée en route compte dans le progrès de la semaine, comme pour les records', () => {
+  const at = (id, date, w, log) => ({ id, name: 'A', date, duration: 3000, results: [{ name: 'Développé couché barre', sets: 3, w, reps: 10, outcome: log.some((l) => l.w > w) ? 'easy' : 'done', actual: 10, log }] }), L = (...a) => a.map((w) => ({ reps: 10, w }));
+  T.S.sessions = [at('a', '2026-12-08', 60, L(60, 60, 60)), at('b', '2026-12-15', 60, L(60, 60, 65)), at('c', '2026-12-22', 62.5, L(62.5, 62.5, 62.5))];
+  const g = (ws) => T.weekFacts(ws, '2026-12-28').gain;
+  expect([g('2026-12-14'), g('2026-12-21')], [{ n: 'Développé couché barre', a: '60', b: '65 kg' }, null]);
+});
+test('0.10.309 : séance supprimée, l\'objectif qu\'elle avait atteint redevient à atteindre ; les autres restent', () => {
+  const at = (id, date, n, w) => ({ id, name: 'A', date, duration: 3000, results: [{ name: n, sets: 3, w, reps: 5, outcome: 'done', log: [1, 2, 3].map(() => ({ reps: 5, w })) }] });
+  T.S.sessions = [at('a', day(9), 'Chest press', 50), at('b', day(6), 'Chest press', 60), at('c', day(3), 'Presse à cuisses', 100)];
+  T.S.goals = [{ id: 'g', x: 'Chest press', w: 60, r: 5, at: day(20), s0: 50 }, { id: 'h', x: 'Presse à cuisses', w: 100, r: 5, at: day(20), s0: 90 }, { id: 'i', x: 'Tirage vertical', w: 50, r: 5, at: day(20), s0: 40, done: day(15) }];
+  T.checkGoals(false); expect(T.goalsOn().map((g) => g.done), [day(6), day(3), day(15)]);
+  M.main.ACTIONS['session-del']({ dataset: { id: 'b' } });
+  expect([T.S.sessions.length, T.goalsOn().map((g) => g.done || null)], [2, [null, day(3), day(15)]]);
+  T.S.sessions = [at('d', day(9), 'Chest press', 60), at('e', day(2), 'Chest press', 62.5)]; T.checkGoals(false); expect(T.goalsOn()[0].done, day(9));
+  M.main.ACTIONS['session-del']({ dataset: { id: 'd' } }); expect(T.goalsOn()[0].done, day(2), 'atteint aussi une autre fois :');
+});
+atest('0.10.309 : la carte à partager montre la charge du record, pas celle des premières séries ; le lest garde son « + »', async () => {
+  const s = (n, w, log) => ({ id: 'a', name: 'A', date: day(1), duration: 3000, results: [{ name: n, sets: 3, w, reps: 10, outcome: 'easy', actual: 10, record: true, log }] }), L = (...a) => a.map((w) => ({ reps: 10, w }));
+  T.S.settings.shareKg = true;
+  expect([/· 65 kg$/.test((await M.cards.sessionContent(s('Développé couché barre', 60, L(60, 60, 65)))).gold), /· \+10 kg$/.test((await M.cards.sessionContent(s('Tractions', 7.5, L(7.5, 7.5, 10)))).gold)], [true, true]);
+});
+
+test('0.10.309 : le même exercice deux fois dans une séance (léger puis lourd) : la courbe prend la meilleure série de la séance, comme le chiffre au-dessus', () => {
+  const r = (w, reps, x = {}) => ({ name: 'Squat barre', sets: 3, w, reps, outcome: 'done', log: [1, 2, 3].map(() => ({ reps, w })), ...x }), P = T.curvePts([{ date: '2026-12-12', r: r(60, 12) }, { date: '2026-12-12', r: r(95, 5) }, { date: '2026-12-16', r: r(100, 5) }, { date: '2026-12-16', r: r(60, 12) }]);
+  expect(P.map((p) => [p.date, p.r.w, T.e1rm(p.r)]), [['2026-12-12', 95, 110.8], ['2026-12-16', 100, 116.7]]);
+  T.S.sessions = [60, 90].map((w, i) => ({ id: 'j' + i, name: 'A', date: '2026-12-12', duration: 3000, results: [r(w, 12), r(w + 5, 5)] })); expect(T.curvePts(T.exHistory('Squat barre')).map((p) => p.r.w), [60, 90], 'deux séances le même jour :');
+  const h = (w) => ({ ...r(w, 40), name: 'Marche du fermier haltères (secondes)' }); expect(T.curvePts([{ date: '2026-12-12', r: h(20) }, { date: '2026-12-12', r: h(24) }]).map((p) => p.r.w), [24]);
+  T.S.sessions = ['2026-12-12', '2026-12-16'].map((date, i) => ({ id: 's' + i, name: 'A', date, duration: 3000, results: [h(20 + i)] })); T.UI.statEx = h(0).name;
+  const f = T.strengthTab(); expect([/charge utilisée/.test(f), /force max estimée/.test(f)], [true, false], 'exercice tenu :');
+});
+test('0.10.309 : fiche et détail d\'une séance, la charge changée en route et le lest s\'écrivent comme partout', () => {
+  T.S.sessions = [{ id: 'a', name: 'A', date: day(3), duration: 3000, results: [{ name: 'Presse à cuisses', sets: 3, w: 90, reps: 12, outcome: 'done', log: [90, 90, 100].map((w) => ({ reps: 12, w })) }, { name: 'Tractions', sets: 3, w: 10, reps: 6, outcome: 'done' }] }];
+  expect([sheet288(() => T.openExSheet('Presse à cuisses')).includes('>12 · 12 à 90 · 12 à 100 kg<'), /3 × 6 · \+10 kg/.test(sheet288(() => T.openSession('a')))], [true, true]);
+});
+test('0.10.309 : une séance qui passe minuit montre ses deux heures', () => {
+  const s = (date, end, duration) => T.timeTxt({ date, end: +new Date(end), duration });
+  expect([s('2026-12-31', '2027-01-01T00:25:00', 3900), s('2026-12-31', '2026-12-31T18:00:00', 3900), s('2026-12-30', '2026-12-31T18:00:00', 3900), T.timeTxt({ date: '2026-12-31' })], [' · 23:20 → 00:25', ' · 18:00', ' · 18:00', '']);
+});
+
+test('0.10.309 : bilan de l\'année, un exercice passé la première fois garde son progrès', () => {
+  const s = (date, w, o = 'done') => ({ id: date, name: 'A', date, duration: 3000, results: [{ name: 'Squat barre', sets: 3, w, reps: 8, outcome: o }] });
+  T.S.sessions = [s('2025-11-01', 60, 'skip'), s('2025-11-08', 60), s('2025-11-15', 70), s('2025-12-22', 80)];
+  expect(T.yearFacts(2025).gain, { n: 'Squat barre', p: 33 });
+});
+
+test('repas en une phrase (v0.10.309), relecture : le sucre reste un aliment, le cru entre parenthèses seul poids donné, thé vert, vraies noisettes', () => {
+  T.S.meals = {}; const L = (o) => { for (const [q, a] of Object.entries(o)) expect(lire283(q), a, q); };
+  L({ 'café 2 sucres': ['Café noir 150', 'Sucre 10'], '100 g de sucre': ['Sucre 100'], 'thé avec un sucre': ['Thé 200', 'Sucre 5'],
+    'riz (80 g cru) et poulet (150 g cuit)': ['Riz cru 80', 'Blanc de poulet cuit 150'], 'pâtes (100 g crues) et steak': ['Pâtes crues 100', 'Steak haché 5 % cuit 125'], '2 steaks (250 g cru)': ['Steak haché 5 % cru 250'], 'lentilles (80 g sec), 1 pomme': ['Lentille verte, sèche 80', 'Pomme 150'],
+    'thé vert, 1 pomme': ['Thé 200', 'Pomme 150'], '1 yaourt noisettes': ['Yaourt nature 125', 'Noisettes 30'], '1 yaourt noisette': ['Yaourt nature 125'], '1 paquet de gâteaux': ['Gâteau (aliment moyen) 80'],
+    'burger avec une salade et un thé': ['Burger classique 220', 'Salade verte 50', 'Thé 200'], 'un curry avec 150 g de tofu et 150 g de riz': ['Tofu 150', 'Riz blanc cuit 150'] });
+  T.setLang('en'); try { L({ 'rice (80 g dry), 2 eggs': ['Riz cru 80', 'Œuf entier 110'], 'greek yogurt strawberries': ['Yaourt grec égoutté 150', 'Fraises 150'] }); } finally { T.setLang('fr'); }
+});
+
+test('livres (v0.10.309) : ouvrir « Modifier la séance » puis enregistrer ne touche pas aux charges restées telles quelles, ni en livres ni en kilos', () => {
+  const S0 = T.S, H0 = T.UI.hE, d0 = globalThis.document; let typed = {}; try {
+    for (const [unit, w, shown] of [['lb', 132.277, '132,5'], ['kg', 102.058, '102,06']]) {
+      T.S = T.defaults(); T.S.settings.unit = unit; const log = [{ reps: 10, w }, { reps: 10, w }];
+      T.S.sessions = [{ id: 'q1', name: 'A', date: T.addDays(T.dk(), -3), end: 1, duration: 1800, results: [{ name: 'Presse à cuisses', sets: 2, reps: 10, w, outcome: 'done', actual: null, record: false, next: 'same', log }] }];
+      const val = (s, f) => (f === 'w' ? T.ld(s.w) : String(s.reps));
+      globalThis.document = new Proxy(d0, { get: (t, k) => (k === 'querySelectorAll' ? (q) => (/data-he/.test(q) ? T.UI.hE.items.flatMap((x, j) => x.sets.flatMap((s, n) => ['reps', 'w'].map((he) => ({ dataset: { he, j, k: n }, value: typed[he + n] ?? val(s, he) })))) : []) : t[k]) });
+      typed = {}; T.editOld('q1'); expect(T.ld(w), shown); T.edRead(); expect(T.UI.hE.items[0].sets.map((s) => s.w), [w, w], 'rien de tapé :');
+      typed = { reps0: '12', w1: unit === 'lb' ? '135' : '105' }; T.edRead(); expect(T.UI.hE.items[0].sets.map((s) => [s.reps, s.w]), [[12, w], [10, +typed.w1]], 'seul ce qui est tapé change :');
+    }
+  } finally { globalThis.document = d0; T.S = S0; T.UI.hE = H0; }
+});
+
+test('0.10.309 : téléphone lent, noter l\'activité et redessiner prend plus d\'une demi-seconde : le deuxième appui reste sans effet', () => {
+  let n = 0, late = 0; const now = Date.now; Date.now = () => now() + late;
+  try { T.openFlow({ title: 'x', blocks: [{ l: 'a', s: 10, k: 'work', reps: 5 }], done: () => { late = 800; }, after: () => { n++; } }); T.ACTIONS['flow-next'](); T.ACTIONS['flow-close'](); } finally { Date.now = now; }
+  expect([T.FL.o != null, n], [true, 0], 'lecteur :'); T.FL.last -= 1400; T.ACTIONS['flow-close'](); expect([T.FL.o, n], [null, 1]);
+  const src = (f) => fs.readFileSync(path.join(root, 'js', f), 'utf8');
+  expect(/\n    render\(\);[^\n]*\n    endAt = Date\.now\(\);/.test(src('outing.ts')), true, 'sortie : l\'heure se prend après l\'affichage :');
+  expect(/render\(true, 'zoom'\);\n  hideToast\(\);/.test(src('cardio.ts')), true, '« Bloc passé · Annuler » ne reste pas sur le bilan :');
+});
+
+atest('0.10.309 : bravo donné sur un autre téléphone à un ami au profil public : l\'appui le retire, un échec le rallume ; le commentaire pas parti ne passe pas au compte suivant', async () => {
+  const { set, ses } = R282, F0 = ctx.fetch, sent = [], res = (d) => ({ ok: true, status: 200, headers: { get: () => null }, text: async () => JSON.stringify(d), json: async () => d }), el = { dataset: { id: '9', k: 'bravo' }, closest: () => null };
+  try {
+    const e = ses(9, 'u2', 2, { v: 'p' }), on = () => T.pubCache(T.cloudCache(), T.PUB.follow.rows).cheers.some((x) => x.event_id === 9 && x.from_user === 'me'); set({ feed: [e] }); T.PUB.follow = { rows: [{ ...e, name: 'Tom', handle: 'tom', following: true }], at: Date.now() }; T.PUB.extras = { cheers: [{ event_id: 9, from_user: 'me', to_user: 'u2', kind: 'bravo', created_at: e.created_at }], comments: [], names: {} };
+    ctx.fetch = async () => { throw new TypeError('Failed to fetch'); }; await T.ACTIONS['fr-cheer'](el); expect(on(), true, 'pas de réseau : il reste allumé');
+    ctx.fetch = async (u) => { if (/\/cheer/.test(u)) sent.push(1); return res(null); }; await T.ACTIONS['fr-cheer'](el); expect([on(), sent.length], [false, 1], 'retiré, un seul appel');
+    T.UI.cmDraft = { 9: 'Pour toi' }; T.resetPub(); expect(T.UI.cmDraft, undefined);
+  } finally { ctx.fetch = F0; T.UI.cmDraft = undefined; T.PUB.follow = null; T.PUB.extras = { cheers: [], comments: [], names: {} }; R282.fin(); }
+});
+
+atest('synchro, relecture : « Repartir de zéro » et un fichier importé effacent aussi l\'autre appareil quand « garder ici » a servi un jour ; la courbe de poids de l\'autre reste ; une vieille copie reprise ne vide pas le compte', async () => {
+  const meal = (id) => ({ id, name: id, kcal: 100, p: 5, q: 1 }), plan = [{ date: day(1), kg: 80 }, { date: today, kg: 75 }], both = () => [T.S.weights.length, Object.values(T.S.meals).flat().length, T.S.cycle.log ? Object.keys(T.S.cycle.log).length : 0];
+  let srv, tel, pc; const go = async (d) => { useDevice(d); await T.backupNow(); d.S = T.S; d.store = new Map(store); };
+  const start = async () => { cloudConf(); store.clear(); signedIn(); srv = backupServer(); T.S = T.defaults(); Object.assign(T.S, { onboarded: true, owner: 'me', sessions: [sess('s1')], weights: [{ date: day(3), kg: 80 }], meals: { [today]: [meal('a')] }, cycle: { on: true, mode: 'natural', log: { [day(3)]: { flow: 1 } } } }); T.S.settings.healthCloud = true; T.save(); await T.backupNow(); tel = deviceOf(); pc = { store: new Map(store), S: JSON.parse(JSON.stringify(T.S)) }; };
+  const toggle = async () => { useDevice(tel); T.ACTIONS['body-local'](); T.setHealth(false); await go(tel); T.ACTIONS['body-local'](); T.setHealth(true); await go(tel); };
+  // réglage coupé puis remis il y a longtemps, tout le monde est à jour ; puis tout est effacé depuis le téléphone
+  await start(); const file = JSON.parse(JSON.stringify(T.S)); await toggle(); await go(pc); await go(tel); expect([T.S.settings.bodyN, T.S.settings.healthN], [1, 1]);
+  const f0 = ctx.fetch; ctx.fetch = async (u, o) => (String(u).includes('/storage/') ? { ok: true, status: 200, text: async () => '[]' } : f0(u, o)); await T.cloudWipeData(); T.S = T.defaults(); T.S.onboarded = true; T.S.owner = 'me'; T.save(); tel = deviceOf(); await go(pc); expect(both().slice(0, 2), [0, 0], 'ordinateur, tout effacé :'); await go(tel); expect([both(), (srv.row.data.weights || []).length], [[0, 0, 0], 0], 'téléphone et compte :');
+  // un fichier d'avant remplace les données : ce qu'il n'a pas part aussi de l'autre appareil
+  await start(); await toggle(); T.S.weights.push({ date: today, kg: 70 }); T.S.cycle.log[today] = { flow: 2 }; T.save(); await go(tel); await go(pc); expect(both(), [2, 1, 2]);
+  useDevice(tel); T.importState(JSON.parse(JSON.stringify(file))); expect([T.S.settings.bodyN, T.S.settings.healthN], [1, 1]); tel = deviceOf(); await go(tel); await go(pc); expect(both(), [1, 1, 1], 'ordinateur, fichier importé :');
+  // courbe de poids réglée sur l'ordinateur, que le téléphone n'avait pas reçue
+  await start(); useDevice(pc); T.S.settings.plan = plan; T.save(); await go(pc); await toggle(); await go(pc); expect([T.S.settings.plan.length, srv.row.data.settings.plan.length], [2, 2]); await go(tel); expect(T.S.settings.plan.length, 2);
+  // réponse perdue, puis données abîmées : la copie de la veille est reprise et la base retirée (core.ts) : ce qui y manque n'est pas supprimé
+  await start(); const old = JSON.parse(JSON.stringify(T.S)); useDevice(tel); T.S.weights.push({ date: today, kg: 70 }); T.save(); await T.backupNow(); const o = T.cloudState(); o.sent = { uid: 'me', h: T.contentSig(srv.row.data) }; T.cloudPut(o); store.delete(T.baseKey()); T.MEM.base = null; T.S = T.hydrate(old); T.save(); await T.backupNow(); expect([T.S.weights.length, srv.row.data.weights.length], [2, 2], 'copie de la veille :');
+});
+
+test('grossesse (v0.10.309) : refaire la présentation sans changer la date prévue ne décale pas les semaines ; une nouvelle date garde le terme choisi', () => {
+  const S0 = T.S, P0 = T.UI.obP; try {
+    for (const term of [undefined, 280, 287]) {
+      T.S = T.defaults(); T.S.onboarded = true; Object.assign(T.S.settings, { profile: { ...T.S.settings.profile, sex: 'f', age: 30, height: 168 } }); const due = T.addDays(T.dk(), 85);
+      T.S.cycle = { on: true, asked: true, mode: 'preg', periods: [], log: {}, preg: { due, ok: true, ...(term ? { term } : {}) } };
+      const sa = T.pregInfo().sa; T.UI.obP = { ...T.obDraft(), weight: 65 }; expect(T.UI.obP.due, due); T.obFinish();
+      expect([T.pregInfo().sa, T.S.cycle.preg.due, T.S.cycle.preg.term], [sa, due, term], `terme ${term} :`);
+      const d2 = T.addDays(due, 5); T.UI.obP = { ...T.obDraft(), weight: 65, due: d2 }; T.obFinish(); expect([T.S.cycle.preg.due, T.S.cycle.preg.term], [d2, term || 287], 'date changée :');
+    }
+  } finally { T.S = S0; T.UI.obP = P0; }
+});
+
+test('livres (v0.10.309) : une ancienne charge revenue à 79,999 lb après un changement d\'unité ne fait pas un record ; 5 lb de plus, si', () => {
+  const S0 = T.S; try {
+    for (const [w, want] of [[80, false], [85, true]]) {
+      T.S = T.defaults(); T.S.onboarded = true; T.S.settings.unit = 'lb';
+      T.S.templates = [{ id: 't1', name: 'A', rotation: true, exercises: [{ id: 'x', name: 'Chest press', sets: 3, min: 8, reps: 9, max: 12, w, inc: 5, fails: 0, rest: 90 }] }];
+      T.S.sessions = [{ id: 's2', date: T.addDays(T.dk(), -2), name: 'A', tplId: 't1', end: Date.now() - 2 * 864e5, results: [{ name: 'Chest press', sets: 3, reps: 8, w: 79.999, outcome: 'done', log: [1, 2, 3].map(() => ({ w: 79.999, reps: 8 })) }] }];
+      T.startSession('t1'); const it = T.S.active.items[0]; it.log = [1, 2, 3].map(() => ({ w: it.w, reps: 9 })); it.outcome = 'done'; it.done = 3; T.S.active.start = Date.now() - 30 * 6e4; T.finishSession();
+      expect(T.S.sessions[T.S.sessions.length - 1].results[0].record, want, `${w} lb :`);
+    }
+  } finally { T.S = S0; }
 });
 
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même

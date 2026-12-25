@@ -12,7 +12,7 @@ import { MOVES, ROUTINES } from './mobdata.ts';
 import type { Routine } from './mobdata.ts';
 import { profileOf } from './plan.ts';
 import { render } from './render.ts';
-import { buzz, closeSheet, ic, showSheet } from './ui.ts';
+import { buzz, closeSheet, ic, showSheet, srSay } from './ui.ts';
 /* Forme · mobility.ts (v0.10.206) : mobilité et étirements guidés, minuteur d'intervalles.
    Une routine terminée est notée dans S.mob (par jour) ; elle ne compte pas comme une séance (série, rang et objectif de la
    semaine ne changent pas) et n'ajoute pas de calories.
@@ -140,7 +140,7 @@ export function timerBlocks({ w, r, n, m }: { w: number; r: number; n: number; m
 }
 const tmr = () => { const t: any = S.settings.timer || {}, c = (v, a, b, d) => (Number.isFinite(+v) && v != null ? Math.min(b, Math.max(a, Math.round(+v))) : d); return { w: c(t.w, 5, 600, 45), r: c(t.r, 0, 300, 15), n: c(t.n, 1, 50, 8) }; };
 export function openTimer() {
-  const t = tmr(), row = (k, l, v, step) => `<div class="se-row tm-row"><span>${tr(l)}</span><button class="icon" data-action="tm-step" data-k="${k}" data-d="${-step}" aria-label="${tr('Moins')}">${ic('minus')}</button><b class="se-val">${v}</b><button class="icon" data-action="tm-step" data-k="${k}" data-d="${step}" aria-label="${tr('Plus')}">${ic('plus')}</button></div>`;
+  const t = tmr(), row = (k, l, v, step) => `<div class="se-row tm-row"><span>${tr(l)}</span><button class="icon" data-action="tm-step" data-k="${k}" data-d="${-step}" aria-label="${tr(l)}${tr(' :')} ${tr('Moins')}">${ic('minus')}</button><b class="se-val">${v}</b><button class="icon" data-action="tm-step" data-k="${k}" data-d="${step}" aria-label="${tr(l)}${tr(' :')} ${tr('Plus')}">${ic('plus')}</button></div>`;
   $('#sheet-title').textContent = tr('Minuteur');
   $('#sheet-body').innerHTML = `${PRESETS.map(([n, s], i) => `<button class="food-row mob-row" data-action="tm-go" data-i="${i}"><span class="grow"><b>${tr(n)}</b><br><span class="small muted">${tr(s)}</span></span>${ic('play')}</button>`).join('')}
     <div class="section-label" style="margin:18px 0 4px">${tr('À ta façon')}</div>
@@ -150,8 +150,8 @@ export function openTimer() {
 }
 export function startTimer(p: { w: number; r: number; n: number; m?: string }, title: string) {
   if (mamaStop()) return;
-  openFlow({ title, blocks: timerBlocks(p), rounds: p.m === 'amrap',
-    done: ({ sec, rounds }) => (p.m === 'amrap' ? tr(pl(rounds) ? '{n} tours en {t}' : '{n} tour en {t}', { n: rounds, t: fmtSec(Math.max(0, sec - 10)) }) : undefined) });
+  openFlow({ title, blocks: timerBlocks(p), lead: true, rounds: p.m === 'amrap',
+    done: ({ sec, rounds }) => (p.m === 'amrap' ? tr(pl(rounds) ? '{n} tours en {t}' : '{n} tour en {t}', { n: rounds, t: fmtSec(sec) }) : undefined) });
 }
 /** Exercice tenu en séance (planche…) : 5 s pour se placer, puis le chrono ; à la fin, la série est validée toute seule. */
 export const twoSided = (name: string) => /par jambe|latéral|copenhague|valise/i.test(name);
@@ -172,7 +172,7 @@ export const ACTIONS_MOB: Record<string, (el: any) => any> = {
     const t = tmr(), k = el.dataset.k, d = +el.dataset.d, big = k !== 'n' && t[k] >= (d > 0 ? 60 : 65) ? 3 : 1;   // au-delà d'une minute, pas de 15 s
     t[k] = Math.max(k === 'w' ? 5 : k === 'r' ? 0 : 1, Math.min(k === 'w' ? 600 : k === 'r' ? 300 : 50, t[k] + d * big));
     S.settings.timer = t; save(); buzz(6);
-    const y = $('#sheet-body').scrollTop, f = `[data-k="${k}"][data-d="${el.dataset.d}"]`; openTimer(); $('#sheet-body').scrollTop = y; $('#sheet-body').querySelector?.(f)?.focus?.({ preventScroll: true });
+    const y = $('#sheet-body').scrollTop, f = `[data-k="${k}"][data-d="${el.dataset.d}"]`; openTimer(); $('#sheet-body').scrollTop = y; $('#sheet-body').querySelector?.(f)?.focus?.({ preventScroll: true }); srSay(k === 'n' ? tr(pl(t.n) ? '{n} tours' : '{n} tour', { n: t.n }) : t[k] ? fmtSec(t[k]) : tr('aucune'));
   },
   'tm-go': (el) => { const i = +el.dataset.i, p = PRESETS[i]; closeSheet(); p ? startTimer(p[2], tr(p[0])) : startTimer(tmr(), tr('Minuteur')); },
 };

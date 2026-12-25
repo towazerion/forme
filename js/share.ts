@@ -1,9 +1,9 @@
 import { LOC, pl, tr } from './i18n.ts';
 import { loadImg, openCard } from './cardsLazy.ts';
-import { $, S, U, UI, addDays, dec, dk, esc, fold, fromKey, fromKg, kg, round1, weekStart, summarySession, catalogOf } from './core.ts';
+import { $, S, U, UI, addDays, dec, dk, esc, fold, fromKey, fromKg, round1, weekStart, summarySession, catalogOf } from './core.ts';
 import { LV_NAMES, levelForFriends } from './level.ts';
 import { emblemSrc } from './rank.ts';
-import { bestE1rm, bestWeight } from './session.ts';
+import { bestE1rm, bestWeight, loadTxt } from './session.ts';
 import { BADGES, badgeDone, monthStart, periodStats, sessionRecords, sessionVolume, weekStreak } from './stats.ts';
 import { ic, showSheet, toast } from './ui.ts';
 
@@ -92,7 +92,7 @@ export async function profileImage() {
   const vol = all.reduce((t, s) => t + sessionVolume(s), 0), recs = all.reduce((t, s) => t + sessionRecords(s), 0);
   // v0.10.120 : charges (tonnage, meilleures charges) seulement avec « Montrer les charges », comme sur la carte de séance
   const kgOn = S.settings.shareKg === true, nEx = new Set<any>(all.flatMap((s) => s.results.filter((r) => r.outcome !== 'skip').map((r) => r.name))).size;
-  tiles([[`${all.length}`, '', tr(pl(all.length) ? 'séances' : 'séance')], kgOn ? [...tonsParts(vol), tr('soulevés')] : [`${nEx}`, '', tr(pl(nEx) ? 'exercices' : 'exercice')], [`${recs}`, '', tr(pl(recs) ? 'records' : 'record')], [`${weekStreak()}`, tr('sem.'), tr('d\'affilée')]], 430, 180);
+  tiles([[`${all.length}`, '', tr(pl(all.length) ? 'séances' : 'séance')], kgOn && vol ? [...tonsParts(vol), tr('soulevés')] : [`${nEx}`, '', tr(pl(nEx) ? 'exercices' : 'exercice')], [`${recs}`, '', tr(pl(recs) ? 'records' : 'record')], [`${weekStreak()}`, tr('sem.'), tr('d\'affilée')]], 430, 180);
 
   // régularité : 16 semaines, une colonne par semaine
   const weeks = 16, cell = 44, gap = 10, x0 = 80 + (W - 160 - (weeks * cell + (weeks - 1) * gap)) / 2, y0 = 700;
@@ -110,7 +110,7 @@ export async function profileImage() {
   let y = 1158;
   for (const b of best) {
     g.fillStyle = '#ffd60a'; g.font = F(650, 36); g.fillText(fitText(g, `★ ${tr(b.n)}`, 640), 84, y);
-    g.fillStyle = '#fff'; g.font = F(800, 38); const t = `${kg(b.w)} ${U()}`; g.fillText(t, W - 84 - g.measureText(t).width, y);
+    g.fillStyle = '#fff'; g.font = F(800, 38); const t = loadTxt(b.w, !!catalogOf(b.n)?.bw); g.fillText(t, W - 84 - g.measureText(t).width, y);
     y += 54;
   }
   // badges gagnés
@@ -154,7 +154,7 @@ export function yearFacts(y = +dk().slice(0, 4)) {
   let gain = null;
   for (const n of Object.keys(cnt)) {
     if (catalogOf(n)?.bw) continue;
-    const mine = ss.filter((s) => s.results.some((r) => r.name === n));
+    const mine = ss.filter((s) => s.results.some((r) => r.name === n && r.outcome !== 'skip'));   // v0.10.309 : passé la toute première fois, l'exercice perdait tout son progrès de l'année
     const before = bestE1rm(n, S.sessions.filter((s) => s.date < ys)) || (mine.length > 2 ? bestE1rm(n, mine.slice(0, 1)) : null), now = bestE1rm(n, ss);
     if (before && now && now > before) { const p = Math.round(((now - before) / before) * 100); if (p > 0 && p < 400 && (!gain || p > gain.p)) gain = { n, p }; }
   }

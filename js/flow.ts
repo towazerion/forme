@@ -18,6 +18,7 @@ export interface FlowOpts {
   rounds?: boolean;      // compteur de tours (AMRAP)
   stopTxt?: string; endBtn?: string;      // bouton « j'arrête ici » (exercice tenu) : rend les secondes tenues
   silentEnd?: boolean;   // pas d'écran de fin (exercice tenu)
+  lead?: boolean;        // le premier bloc (« Prépare-toi ») ne compte pas dans le temps (minuteur)
   keep?: boolean;        // arrêté avant la moitié : demander s'il faut noter ce qui est fait (circuits, mobilité)
   done?: (r: { full: boolean; sec: number; rounds: number; held: number }) => string | void;   // appelé une fois ; rend une phrase pour l'écran de fin
   after?: () => void;    // appelé quand l'écran de fin se ferme
@@ -44,6 +45,9 @@ const noteBack = (at = Date.now()) => { const o = FL.o; if (o?.back && FL.end ==
 export const FL: { o: FlowOpts | null; i: number; t0: number; pause: number; beep: number | null; rounds: number; sec: number; held: number; last: number; end: string | null; from: any } = { o: null, i: 0, t0: 0, pause: 0, beep: null, rounds: 0, sec: 0, held: 0, last: 0, end: null, from: null };
 let tick: any = 0;
 
+/** v0.10.309 : le minuteur annonçait « Lancer · 7 min 45 » et finissait sur « 7 min 55 d'effort » (la mise en place), ou « 11 min 51 » quand on la passait. */
+const add = (i: number, s: number) => { if (i || !FL.o?.lead) FL.sec += s; };
+const enough = () => FL.sec >= 0.5 * flowSec(FL.o!.blocks.slice(FL.o!.lead ? 1 : 0));
 export const flowSec = (blocks: FlowBlock[]) => blocks.reduce((t, b) => t + b.s, 0);
 /** Avance d'autant de blocs que le temps écoulé en couvre. Rend { i, t0 } ; i = nombre de blocs quand c'est fini. */
 export function flowAt(blocks: FlowBlock[], i: number, t0: number, now: number) {
@@ -81,11 +85,15 @@ function announce() {
 export function flowTick(now = Date.now()) {
   const o = FL.o; if (!o || FL.pause || FL.end != null) return;
   // v0.10.288 : téléphone endormi pendant un circuit : « C'est fait ! 20 min » s'affichait une heure après, pour deux minutes faites
-  if (o.back && now - FL.last > AWAY) { FL.pause = FL.last; noteBack(FL.last); draw(); toast(tr('Mis en pause pendant ton absence')); return; }
+  if (o.back && now - FL.last > AWAY) {
+    // v0.10.309 : une série à répétitions n'a pas de chrono ni de bouton « Reprendre » : l'absence ne compte pas, et le repos d'après part tout seul
+    if (o.blocks[FL.i].reps) { FL.t0 += now - FL.last; FL.last = now; return; }
+    FL.pause = FL.last; noteBack(FL.last); draw(); toast(tr('Mis en pause pendant ton absence')); return;
+  }
   FL.last = now;
   const at = flowAt(o.blocks, FL.i, FL.t0, now);
   if (at.i !== FL.i) {
-    for (let k = FL.i; k < at.i; k++) FL.sec += o.blocks[k].s;
+    for (let k = FL.i; k < at.i; k++) add(k, o.blocks[k].s);
     Object.assign(FL, at, { beep: null });
     if (FL.i >= o.blocks.length) return finish(true, FL.held);
     draw(); announce(); noteBack(); return;
@@ -100,6 +108,8 @@ export function flowTick(now = Date.now()) {
 }
 /** Secondes passées dans le bloc en cours. */
 const into = () => Math.max(0, ((FL.pause || Date.now()) - FL.t0) / 1000);
+/** Ce qui compte du bloc en cours quand on s'arrête là. v0.10.309 : une série laissée à l'écran cinq minutes validait tout un défi, une seule série faite. */
+const spent = () => { const b = FL.o?.blocks[FL.i]; return b?.reps ? Math.min(b.s, into()) : into(); };
 function draw() {
   const el = box(), o = FL.o; if (!el || !o) return;
   if (FL.end != null) {
@@ -122,7 +132,7 @@ function draw() {
     <div class="flow-body">
       ${b.art || ''}
       <div class="cd-run ${CLS[b.k]} ${paused ? 'paused' : ''}">
-        <h2 class="cd-label" aria-live="polite">${esc(b.l)}${b.side ? `<span class="pill cd-pill ${CLS[b.k]}">${esc(b.side)}</span>` : ''}</h2>
+        <h2 class="cd-label">${esc(b.l)}${b.side ? `<span class="pill cd-pill ${CLS[b.k]}">${esc(b.side)}</span>` : ''}</h2>
         <div class="cd-ring" id="fl-ring" style="--p:${Math.min(1, into() / b.s).toFixed(3)}"><div><span class="cd-time" id="fl-time">${b.reps || fmtDur(left)}</span><small>${tr(b.reps ? (b.reps > 1 ? 'répétitions' : 'répétition') : paused ? 'en pause' : (b.sub || (b.k === 'rest' ? 'prépare-toi' : 'tiens bon')) === 'prépare-toi' && b.l === tr('Prépare-toi') ? 'avant le départ' : b.sub || (b.k === 'rest' ? 'prépare-toi' : 'tiens bon'))}</small></div></div>
         ${b.cue ? `<p class="flow-cue">${esc(b.cue)}</p>` : ''}
         ${o.rounds ? `<button class="tinted big with-ic flow-round" data-action="flow-round">${ic('plus')}${tr('Un tour de plus')} · <b>${FL.rounds}</b></button>` : ''}
@@ -146,7 +156,7 @@ function finish(full: boolean, held = 0) {
   if (o.silentEnd || !full) return closeFlow();
   buzz([60, 60, 60, 60, 160]); beep(880, 0.12); setTimeout(() => beep(1175, 0.12), 130); setTimeout(() => beep(1568, 0.3), 260);
   say(tr('Terminé. Bravo !'));
-  FL.end = msg || tr('{t} d\'effort', { t: fmtSec(Math.round(FL.sec)) }); draw();
+  FL.end = msg || tr('{t} d\'effort', { t: fmtSec(Math.round(FL.sec)) }); draw(); FL.last = Date.now();   // en dernier : noter l'activité prend du temps sur un téléphone lent (flow-close)
 }
 export function closeFlow() {
   clearInterval(tick);
@@ -164,9 +174,9 @@ function jump(d: number) {
   const o = FL.o; if (!o || FL.end != null) return;
   const k = d < 0 ? (into() > 3 || !FL.i ? FL.i : FL.i - 1) : FL.i + 1;
   const rp = !!o.blocks[FL.i].reps;
-  if (d > 0) FL.sec += rp ? Math.min(o.blocks[FL.i].s * 1.5, Math.max(o.blocks[FL.i].s * 0.6, into())) : Math.min(o.blocks[FL.i].s, into());
+  if (d > 0) add(FL.i, rp ? Math.min(o.blocks[FL.i].s * 1.5, Math.max(o.blocks[FL.i].s * 0.6, into())) : Math.min(o.blocks[FL.i].s, into()));
   FL.i = k; FL.t0 = FL.last = Date.now(); FL.beep = null; if (FL.pause) FL.pause = FL.t0;
-  if (k >= o.blocks.length) return finish((d > 0 && rp) || FL.sec >= 0.5 * flowSec(o.blocks));
+  if (k >= o.blocks.length) return finish((d > 0 && rp) || enough());
   draw(); announce(); noteBack();
 }
 /** Dessin → texte dit pour un bloc : « Chat-vache, 40 secondes ». */
@@ -194,7 +204,7 @@ export const ACTIONS_FLOW: Record<string, (el: any) => any> = {
   'flow-quit': () => {
     if (!FL.o) return; if (FL.end != null) return closeFlow();
     // v0.10.279 : arrêté avant la moitié, après une minute au moins : rien n'était gardé, sans un mot. Pas pour les exercices tenus, le minuteur ni les tests : leur résultat décide de la suite
-    const s = FL.sec + into();
+    const s = FL.sec + spent();
     if (FL.o.keep && s >= 60 && s < 0.5 * flowSec(FL.o.blocks)) {
       if (!FL.pause) { FL.pause = Date.now(); draw(); }
       const n = Math.max(1, Math.round(s / 60)); openChoices(tr('Tu as fait {n} min', { n }), [
@@ -202,10 +212,11 @@ export const ACTIONS_FLOW: Record<string, (el: any) => any> = {
         { action: 'flow-go-on', html: `<b>${tr('Continuer')}</b>` }, { action: 'flow-drop', html: `<b>${tr('Ne rien garder')}</b>` }], false);
       return;
     }
-    FL.sec += into(); if (!FL.o.silentEnd && FL.sec >= 0.5 * flowSec(FL.o.blocks)) return finish(true); if (FL.o.silentEnd) FL.o.done = undefined; finish(false);
+    add(FL.i, spent()); if (!FL.o.silentEnd && enough()) return finish(true); if (FL.o.silentEnd) FL.o.done = undefined; finish(false);
   },
   'flow-keep': () => { closeSheet(); if (!FL.o || FL.end != null) return; FL.sec += into(); finish(true); },
   'flow-go-on': () => { closeSheet(); if (FL.o && FL.pause) ACTIONS_FLOW['flow-pause'](null); },
   'flow-drop': () => { closeSheet(); if (!FL.o) return; FL.sec += into(); finish(false); },
-  'flow-close': () => { const f = FL.o?.after; closeFlow(); f?.(); },
+  // v0.10.309 : double appui sur « Bloc suivant » ou « C'est fait » au dernier bloc : le deuxième fermait l'écran de fin avant qu'on le lise
+  'flow-close': () => { if (Date.now() - FL.last <= 500) return; const f = FL.o?.after; closeFlow(); f?.(); },
 };

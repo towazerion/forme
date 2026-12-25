@@ -1,5 +1,5 @@
 import { tr } from './i18n.ts';
-import { $, S, U, UI, addDays, catalogOf, daysBetween, dk, esc, fmtDate, fromKg, incU, kg, norm, num, round1, round2, save, timed, toKg, uid } from './core.ts';
+import { $, S, U, UI, addDays, catalogOf, daysBetween, dk, esc, fmtDate, fromKg, incU, kg, norm, num, round1, round2, save, timed, toKg, uid, pct } from './core.ts';
 import { mamaHold, lost } from './mama.ts';
 import { exHistory, setsOfResult } from './progress.ts';
 import { render } from './render.ts';
@@ -50,14 +50,14 @@ export const aimTxt = (g: { x: string; w: number; r: number }) => { const u = ti
 export function liftGoalsCard() {
   const L = goalsOn(); if (!L.length) return '';
   const row = (g: LiftGoal) => { const s = goalState(g); return `<button class="lg-row" data-action="lg-open" data-id="${esc(g.id)}"><span class="row between nowrap"><b>${esc(tr(g.x))}</b><span class="lg-aim">${aimTxt(g)}</span></span>
-    <span class="bar"><i style="width:${s.pct}%"></i></span><span class="small muted">${g.done ? `${ic('trophy', 'gold')}${tr('atteint le {d}', { d: fmtDate(g.done, { day: 'numeric', month: 'long' }) })}` : `${s.pct} %${s.eta ? ` · ${tr('à ce rythme : {d}', { d: fmtDate(s.eta, { month: 'long', year: 'numeric' }) })}` : ''}`}</span></button>`; };
+    <span class="bar"><i style="width:${s.pct}%"></i></span><span class="small muted">${g.done ? `${ic('trophy', 'gold')}${tr('atteint le {d}', { d: fmtDate(g.done, { day: 'numeric', month: 'long' }) })}` : `${pct(s.pct)}${s.eta ? ` · ${tr('à ce rythme : {d}', { d: fmtDate(s.eta, { month: 'long', year: 'numeric' }) })}` : ''}`}</span></button>`; };
   return `<div class="card"><h2 style="margin-bottom:4px">${tr('Mes objectifs')}</h2>${[...L].sort((a, b) => +!!a.done - +!!b.done).map(row).join('')}</div>`;
 }
 /** Bouton dans la fiche d'un exercice : fixer un objectif, ou où en est celui qui existe. */
 export function exGoalRow(name: string) {
   const g = goalsOn().find((x) => !x.done && norm(x.x) === norm(name)), assisted = /assist/i.test(name);
   if (assisted) return '';
-  return g ? `<button class="ex-memo" data-action="lg-open" data-id="${esc(g.id)}">${ic('target')}<span class="grow">${tr('Objectif')}${tr(' :')} ${aimTxt(g)} · ${goalState(g).pct} %</span>${ic('chevR', 'chev')}</button>`
+  return g ? `<button class="ex-memo" data-action="lg-open" data-id="${esc(g.id)}">${ic('target')}<span class="grow">${tr('Objectif')}${tr(' :')} ${aimTxt(g)} · ${pct(goalState(g).pct)}</span>${ic('chevR', 'chev')}</button>`
     : `<button class="ex-memo" data-action="lg-new" data-name="${esc(name)}">${ic('target')}<span class="grow"><span class="muted">${tr('Fixer un objectif')}</span></span>${ic('chevR', 'chev')}</button>`;
 }
 /** Proposition : environ 8 % au-dessus du meilleur récent, au palier de l'exercice, pour des reps du milieu de fourchette. */
@@ -77,7 +77,7 @@ export function openGoal(id = '', name = '') {
     ${g?.done ? `<div class="hint with-ic">${ic('trophy', 'gold')}<span>${tr('Atteint le {d}. Bravo !', { d: fmtDate(g.done, { day: 'numeric', month: 'long' }) })}</span></div>` : `
     <div class="grid2"><label class="field"><span>${tr(bw ? 'Lest' : 'Charge')} (${U()})</span><input id="lg-w" ${g ? '' : 'data-focus'} type="text" inputmode="decimal" maxlength="6" value="${s.w ? kg(U() === 'lb' ? round1(fromKg(s.w)) : s.w) : bw ? '0' : ''}"></label>
       <label class="field"><span>${T ? tr('Secondes') : tr('Reps')}</span><input id="lg-r" type="text" inputmode="numeric" maxlength="3" value="${s.r}"></label></div>
-    ${st ? `<div class="bar" style="margin-top:14px"><i style="width:${st.pct}%"></i></div><p class="small muted center" style="margin:8px 0 0">${st.pct} %${st.eta ? ` · ${tr('à ce rythme : {d}', { d: fmtDate(st.eta, { month: 'long', year: 'numeric' }) })}` : ''}</p>` : ''}
+    ${st ? `<div class="bar" style="margin-top:14px"><i style="width:${st.pct}%"></i></div><p class="small muted center" style="margin:8px 0 0">${pct(st.pct)}${st.eta ? ` · ${tr('à ce rythme : {d}', { d: fmtDate(st.eta, { month: 'long', year: 'numeric' }) })}` : ''}</p>` : ''}
     <p class="small muted" style="margin:12px 0">${tr(mamaHold() && lost() ? 'Pendant la reprise, on n\'augmente pas les charges : garde cet objectif pour plus tard.' : mamaHold() ? 'Pendant la grossesse et la reprise, on n\'augmente pas les charges : garde cet objectif pour plus tard.' : 'Atteint quand tu notes une vraie série à cette charge, avec au moins ces reps. Ton programme ne change pas.')}</p>
     <button class="primary block big" data-action="lg-save">${tr('Enregistrer')}</button>`}
     ${g ? `<button class="plain block danger-text" data-action="lg-del" data-id="${esc(g.id)}">${tr('Supprimer cet objectif')}</button>` : ''}`;
@@ -95,6 +95,12 @@ export function saveGoal(w: number | null, r: number | null) {
   S.goals = old ? list.map((x) => (x.id === g.id ? g : x)) : [...list, g];
   UI.lgE = null; save();
   return g;
+}
+/** v0.10.309 · Séance corrigée ou supprimée : un objectif que plus aucune série n'atteint redevient à atteindre ; atteint aussi une autre fois, il prend cette date. names : seulement ces exercices. */
+export function goalsBack(names?: Set<string>) {
+  let n = 0;
+  for (const g of goalsOn()) if (g.done && (!names || names.has(norm(g.x)))) { const d = goalHit(g); if (d === g.done) continue; if (d) g.done = d; else delete g.done; n++; }
+  return n;
 }
 /** Après une séance : les objectifs atteints aujourd'hui sont datés et fêtés. */
 export function checkGoals(party = true) {

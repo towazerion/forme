@@ -29,6 +29,15 @@ export const VIS = { a: { ic: 'users', label: 'Amis et clubs' }, f: { ic: 'user'
 export const visOf = (e) => (['a', 'f', 'm', 'p'].includes(e?.data?.v) ? e.data.v : 'a');
 /** Visibilité des nouvelles lignes (Réglages › Compte) : amis et clubs, amis seulement, ou public (profil public, v0.9.49). */
 export const defaultVis = () => (S.settings.feedVis === 'f' ? 'f' : S.settings.feedVis === 'p' && pubOn() && myPub().pub && isAdult() ? 'p' : 'a');   // v0.10.118 : jamais public en dessous de 18 ans, même si le serveur ne le sait pas encore
+/** v0.10.309 · Un envoi à la fois, le dernier choix gagne ; refusé ou sans réseau, la puce revient à ce que les autres voient vraiment (elle disait « Moi » pour une séance restée visible). */
+const VIS_JOB: Record<string, { want: string; ok: string }> = {};
+export async function sendVis(u: string, v: string, was: string) {
+  if (VIS_JOB[u]) { VIS_JOB[u].want = v; return; }
+  const j = VIS_JOB[u] = { want: v, ok: was };
+  try { while (j.ok !== j.want) { const w = j.want; await cloudRpc('set_event_vis', { p_u: u, p_v: w }); j.ok = w; } }
+  catch (err) { const o = cloudState(), me = cloudUser()?.id; if (o.cache) { o.cache.feed = o.cache.feed.map((x) => (x.user_id === me && x.data?.u === u ? { ...x, data: { ...x.data, v: j.ok } } : x)); cloudPut(o); render(); refreshPost(); } toast(cloudMsg(err)); }
+  finally { delete VIS_JOB[u]; }
+}
 export function visChip(e) {
   const v = visOf(e), x = VIS[v];
   return `<button class="am-vis-chip" data-action="post-vis" data-id="${esc(e.data?.u || '')}" aria-label="${tr('Visible par : {x}. Changer', { x: tr(x.label) })}">${ic(x.ic)}${tr(x.label)}</button>`;
@@ -51,7 +60,7 @@ export function commentsHTML(e, c, me, full = false) {   // full : le fil entier
     return `<div class="cm-row">${avatar(x.user_id, who, own)}<p class="grow"><b>${esc(own ? tr('Toi') : who)}</b> ${esc(sayShown(x.body, x.user_id === e.user_id))} <small>${agoTxt(x.created_at)}</small></p>${btn}</div>`;
   }).join('');
   const more = !open && list.length > 1 ? `<button class="plain mini cm-more" data-action="cm-open" data-id="${e.id}">${tr('Voir les {n} commentaires', { n: list.length })}</button>` : '';
-  const form = open ? `<form class="cm-form" data-cm="${e.id}"><input class="cm-in" maxlength="${CM_MAX}" placeholder="${tr('Un mot pour {x}…', { x: esc(mine ? tr('tes amis') : nameOf(e.user_id, c)) })}" aria-label="${tr('Écrire un commentaire')}" enterkeyhint="send" autocomplete="off">
+  const form = open ? `<form class="cm-form" data-cm="${e.id}"><input class="cm-in" maxlength="${CM_MAX}" value="${esc(UI.cmDraft?.[e.id] || '')}" placeholder="${tr('Un mot pour {x}…', { x: esc(mine ? tr('tes amis') : nameOf(e.user_id, c)) })}" aria-label="${tr('Écrire un commentaire')}" enterkeyhint="send" autocomplete="off">
     <button class="primary cm-send" data-action="cm-send" data-id="${e.id}" aria-label="${tr('Envoyer')}">${ic('send')}</button></form>` : '';
   // un mot tout prêt : au-dessus du champ, ou juste après un bravo
   const say = open ? sayHTML(e, c, me) : UI.justCheer === e.id ? sayHTML(e, c, me, true) : '';
@@ -128,7 +137,7 @@ export async function sendComment(id, form = null, text = '') {
   const ev = [...c.feed, ...(c.gfeed || [])].find((e) => e.id === id);
   const tmp = { id: -Date.now(), event_id: id, user_id: me, to_user: ev?.user_id || me, body, created_at: new Date().toISOString() };
   const o = cloudState(); o.cache.comments = [tmp, ...(o.cache.comments || [])]; cloudPut(o);
-  UI.justCheer = null;
+  UI.justCheer = null; if (UI.cmDraft && !text) delete UI.cmDraft[id];
   if (!f?.closest('#sheet') && !text) UI.cmOpen = id;
   render(); refreshPost(); buzz(10);
   try {
@@ -136,6 +145,7 @@ export async function sendComment(id, form = null, text = '') {
     const o2 = cloudState(); o2.cache.comments = (o2.cache.comments || []).map((x) => (x.id === tmp.id ? { ...x, id: +nid || x.id } : x)); cloudPut(o2);
   } catch (e) {
     const o2 = cloudState(); o2.cache.comments = (o2.cache.comments || []).filter((x) => x.id !== tmp.id); cloudPut(o2);
+    if (!text) UI.cmDraft = { ...UI.cmDraft, [id]: body };   // v0.10.309 : pas parti (réseau, refus) : le texte revient dans le champ, il n'est plus à retaper
     render(); refreshPost(); toast(e.code === 'too_many' ? tr('Beaucoup de commentaires aujourd\'hui : reprends demain') : cloudMsg(e));
   }
 }
@@ -478,7 +488,7 @@ export const ACTIONS_FEEDLIFE = {
       : ['a', 'f', 'm'], v = order[(Math.max(0, order.indexOf(visOf(e))) + 1) % order.length];
     const o = cloudState(); o.cache.feed = o.cache.feed.map((x) => (x.id === e.id ? { ...x, data: { ...x.data, v } } : x)); cloudPut(o); render(); refreshPost();
     toast(tr(v === 'p' ? 'Publique : visible dans Découvrir et par tes abonnés' : v === 'm' ? 'Visible par toi seul' : v === 'f' ? 'Visible par tes amis seulement' : 'Visible par tes amis et tes clubs'));
-    try { await cloudRpc('set_event_vis', { p_u: u, p_v: v }); } catch (err) { toast(cloudMsg(err)); }
+    sendVis(u, v, visOf(e));
   },
   'post-do': (el) => {
     const e = findPost(+el.dataset.id)?.e;

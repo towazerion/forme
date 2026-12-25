@@ -75,6 +75,7 @@ export function resetPub() {
   // v0.10.165 : les abonnements de l'ancien compte aussi
   Object.assign(PUB, { follow: null, discover: null, people: null, extras: { cheers: [], comments: [], names: {} }, busy: {}, following: null, followingAt: 0 });
   Object.assign(MOD, { admin: null, checking: false, queue: null });
+  UI.cmDraft = undefined;   // v0.10.309 : un commentaire pas parti ne passe pas au compte suivant
 }
 export function feedTabs(c = cloudCache()) {
   return [['all', 'Tout'], ['friends', 'Amis'], ...((c?.guilds || []).length ? [['clubs', 'Clubs']] : []), ...(pubForMe() ? [['discover', 'Découvrir']] : [])];   // libellés traduits à l'affichage

@@ -2,13 +2,13 @@ import { LOC, getLang, pl, tr } from './i18n.ts';
 import { loadImg } from './cardsLazy.ts';
 import { cloudState, cloudUser } from './cloud.ts';
 import { clubLink } from './clubs.ts';
-import { $, distV, dk, DU, esc, fmtDate, fromKey, groupOf, kg, S, save, U } from './core.ts';
+import { $, distV, dk, DU, esc, fmtDate, fromKey, groupOf, kg, S, save, hm, topW, catalogOf } from './core.ts';
 import { inviteLink } from './friends.ts';
 import { AURA_SCREEN, FX, auraOf, fxOn, objOf } from './fx.ts';
 import { LV_NAMES, levelForFriends } from './level.ts';
 import { drawQR } from './qr.ts';
 import { RANK_TIERS, emblemSrc } from './rank.ts';
-import { streak } from './session.ts';
+import { streak, loadTxt } from './session.ts';
 import { SHARE, fitText, logoImage, monthFacts, roundRect, slug, tonsParts, yearFacts } from './share.ts';
 import { appUrl, chGoal, chVal, challengeLink, challengeState, openShareLink, myShown } from './social.ts';
 import { sessionSets, sessionVolume } from './stats.ts';
@@ -318,8 +318,8 @@ export async function sessionContent(s) {
   }
   const cols = auraOf(groups, true);
   const recs = s.results.filter((r) => r.record), done = s.results.filter((r) => r.outcome !== 'skip');
-  const stats = [[`${min}`, 'min', tr('durée')], [`${sessionSets(s)}`, '', tr(pl(sessionSets(s)) ? 'séries' : 'série')], kgOn() ? [...tonsParts(sessionVolume(s)), tr('soulevés')] : [`${done.length}`, '', tr(pl(done.length) ? 'exercices' : 'exercice')]];
-  const gold = recs.length ? `🏆  ${recs.length > 1 ? `${tr('{n} records', { n: recs.length })} · ` : `${tr('Record')} · `}${tr(recs[0].name)}${kgOn() && recs[0].w ? ` · ${kg(recs[0].w)} ${U()}` : ''}` : '';
+  const stats = [[`${min}`, 'min', tr('durée')], [`${sessionSets(s)}`, '', tr(pl(sessionSets(s)) ? 'séries' : 'série')], kgOn() && sessionVolume(s) ? [...tonsParts(sessionVolume(s)), tr('soulevés')] : [`${done.length}`, '', tr(pl(done.length) ? 'exercices' : 'exercice')]];
+  const gold = recs.length ? `🏆  ${recs.length > 1 ? `${tr('{n} records', { n: recs.length })} · ` : `${tr('Record')} · `}${tr(recs[0].name)}${kgOn() && recs[0].w ? ` · ${loadTxt(topW(recs[0]), !!catalogOf(recs[0].name)?.bw)}` : ''}` : '';
   return { cols, art: await glassShot(cols, objOf(groups)), eyebrow: groups.slice(0, 3).map((x) => tr(x)).join(' · ') || tr('Séance'), title: tr(s.name), date, stats, gold, chips: chipsL };
 }
 export async function challengeContent(ch) {
@@ -385,7 +385,7 @@ export async function monthContent(day) {
 /** v0.10.38 · Bilan de l'année : chiffres, une barre par mois, semaines actives et mois record. */
 export async function yearContent(y) {
   const Y = yearFacts(y), cols = AURA_SCREEN.rank[1];
-  const m = Y.st.min, time = m < 60 ? `${m} min` : m < 6000 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}` : `${Math.round(m / 60)} h`;
+  const m = Y.st.min, time = m < 60 ? `${m} min` : m < 6000 ? getLang() === 'en' ? hm(m) : `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}` : `${Math.round(m / 60)} h`;
   const ini = Array.from({ length: 12 }, (_, i) => new Date(2026, i, 15).toLocaleDateString(LOC(), { month: 'narrow' }));
   const panel = (c, g, x, y0, w, h0, up) => {
     const sq = h0 === 1, ph = sq ? 350 : 430, top = up ? y0 - ph : y0;

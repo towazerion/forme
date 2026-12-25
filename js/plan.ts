@@ -18,9 +18,9 @@ import { ic } from './ui.ts';
 // prot : g de protéines par kg · rate : kg par mois selon le niveau [débutant, intermédiaire, confirmé]
 export const GOALS = {
   muscle: { name: 'Prendre du muscle', short: 'Muscle', icon: 'dumbbell', dir: 1, kcal: 0.1, prot: 2.0, rate: [1.0, 0.7, 0.4],
-    desc: 'Un léger surplus de calories, des charges qui montent, du repos : tu construis.' },
-  fat: { name: 'Perdre du gras', short: 'Sèche', icon: 'flame', dir: -1, kcal: -0.18, prot: 2.2, rate: [-1.6, -1.6, -1.2],
-    desc: 'Un déficit raisonnable et beaucoup de protéines pour garder le muscle en perdant le gras.' },
+    desc: 'Tu manges un peu plus, tes charges montent petit à petit, tu te reposes : le muscle se construit.' },
+  fat: { name: 'Perdre du gras', short: 'Perte de gras', icon: 'flame', dir: -1, kcal: -0.18, prot: 2.2, rate: [-1.6, -1.6, -1.2],
+    desc: 'Tu manges un peu moins que tu ne dépenses, avec beaucoup de protéines : le gras baisse, le muscle reste.' },
   fit: { name: 'Rester en forme', short: 'Forme', icon: 'check', dir: 0, kcal: 0, prot: 1.6, rate: [0, 0, 0],
     desc: 'Entretenir muscle, force et énergie, sans compter chaque calorie.' },
   strength: { name: 'Gagner en force', short: 'Force', icon: 'up', dir: 1, kcal: 0.06, prot: 1.8, rate: [0.5, 0.3, 0.2],
@@ -178,14 +178,14 @@ export function weightGoalFor(p, weight, months = 6) {
   return { kg: round1(weight + rate * months), months, rate: round1(rate) };
 }
 /** v0.9.96 · Texte de la recomposition (IMC ≥ 30 et objectif muscle ou force). */
-export const RECOMP_TXT = 'Avec un IMC de 30 ou plus, manger plus ne fait pas plus de muscle : ton corps a déjà l\'énergie qu\'il faut. Forme te fait manger à ton entretien, avec beaucoup de protéines. Le muscle se construit pendant que le gras baisse : ton poids bouge peu, suis plutôt ton tour de taille et tes charges.';
+export const RECOMP_TXT = 'Avec un IMC de 30 ou plus, manger plus ne fait pas plus de muscle : ton corps a déjà l\'énergie qu\'il faut. Forme te fait manger ce que tu dépenses, avec beaucoup de protéines. Le muscle se construit pendant que le gras baisse : ton poids bouge peu, suis plutôt ton tour de taille et tes charges.';
 /** v0.10.9 · IMC ≥ 30 et muscle : la recomposition est conseillée, la prise de poids reste possible. `act` = action du choix. */
 export function recompChoiceHTML(n, act) {
   if (!n?.recompAsk) return '';
   const seg = `<div class="seg mini portion-mode daily-seg recomp-seg" role="radiogroup" aria-label="${tr('Calories')}">${[[0, 'Recomposition'], [1, 'Prendre du poids']].map(([v, t]) => `<button class="${(n.recomp ? 0 : 1) === v ? 'on' : ''}" role="radio" aria-checked="${(n.recomp ? 0 : 1) === v}" data-action="${act}" data-v="${v}">${tr(String(t))}</button>`).join('')}</div>`;
   return n.recomp
     ? `<div class="recomp-box">${seg}<p class="ob-limit info recomp-note">${ic('info')}<span><b>${tr('Recomposition conseillée.')}</b> ${tr(RECOMP_TXT)}</span></p></div>`
-    : `<div class="recomp-box">${seg}<p class="ob-limit warn recomp-note">${ic('info')}<span><b>${tr('Prise de poids, à ton choix.')}</b> ${tr('Avec un IMC de 30 ou plus, le surplus ajoute surtout du gras ; le muscle viendrait aussi à ton entretien. Tu peux revenir à la recomposition quand tu veux.')}</span></p></div>`;
+    : `<div class="recomp-box">${seg}<p class="ob-limit warn recomp-note">${ic('info')}<span><b>${tr('Prise de poids, à ton choix.')}</b> ${tr('Avec un IMC de 30 ou plus, manger plus ajoute surtout du gras ; le muscle viendrait aussi en mangeant ce que tu dépenses. Tu peux revenir à la recomposition quand tu veux.')}</span></p></div>`;
 }
 /** Le calcul en une phrase : « 1 690 au repos × 1,4 (journée assise) + 105 pour tes séances = 2 475 ; +275 pour prendre du muscle ». */
 export function kcalWhy(n, g = GOALS[profileOf().goal] || GOALS.muscle) {

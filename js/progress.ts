@@ -7,11 +7,11 @@ import { exGoalRow, liftGoalsCard } from './lifts.ts';
 import { exLoads } from './tools.ts';
 import { histMatch } from './histedit.ts';
 import { mobWeekTxt } from './mobility.ts';
-import { LOC, own, pl, tr, nf } from './i18n.ts';
+import { own, pl, tr, nf } from './i18n.ts';
 import { AFTER, VIEWS } from './consts.ts';
 import { CARDIO, cardioCard, paceTxt, stageTxt, trackOf } from './cardio.ts';
 import { cloudPut, cloudState, cloudUser } from './cloud.ts';
-import { sessOf, MUSCLES, bodySvg, catalogOf, muscleColor, timed, $, addDays, avg7, BU, bwN, daysBetween, dec, distT, distV, dk, DU, esc, fmtDate, fmtMin, foodStatus, fromKey, groupOf, kg, LB, LEN, lenK, lenV, muscleBadge, norm, num, progressList, round1, S, save, stagnation, targetAt, U, UI, weekStart, weightStatus, weightTxt, bwv, actsOf, glue } from './core.ts';
+import { sessOf, MUSCLES, bodySvg, catalogOf, muscleColor, timed, $, addDays, avg7, BU, bwN, daysBetween, dec, distT, distV, dk, DU, esc, fmtDate, fmtMin, foodStatus, fromKey, groupOf, kg, LB, LEN, lenK, lenV, muscleBadge, norm, num, progressList, round1, S, save, stagnation, targetAt, U, UI, weekStart, weightStatus, weightTxt, bwv, actsOf, glue, ld, clockT, topW } from './core.ts';
 import { PHASES, cycleDay, cycleTracks, cycleUsual, cycleWater } from './cycle.ts';
 import { demoSvg } from './demo.ts';
 import { howtoHTML } from './howto.ts';
@@ -119,7 +119,7 @@ export function strengthTab() {
     <select id="stat-ex" aria-label="${tr('Exercice')}">${names.map((n) => `<option value="${esc(n)}" ${n === UI.statEx ? 'selected' : ''}>${esc(tr(n))}</option>`).join('')}</select>
       ${strengthTiles(UI.statEx)}
       ${S.sessions.filter((s) => s.results.some((r) => r.name === UI.statEx && r.w > 0 && r.outcome !== 'skip')).length < 2 ? `<p class="small muted center" style="margin:14px 0 2px">${tr('La courbe commence à ta 2e séance avec cet exercice.')}</p>` : `<canvas class="chart" id="ch-ex" style="margin-top:12px"></canvas>
-      <div class="legend"><span><i style="background:var(--brand)"></i>${tr('force max estimée')}</span><span><i class="dash"></i>${tr('charge utilisée')}</span></div>`}
+      <div class="legend">${timed(UI.statEx) ? '' : `<span><i style="background:var(--brand)"></i>${tr('force max estimée')}</span>`}<span><i class="dash"></i>${tr('charge utilisée')}</span></div>`}
       <button class="tinted block with-ic" data-action="ex-sheet" data-name="${esc(UI.statEx)}" style="margin-top:12px">${ic('trophy')}${tr('Records par reps et historique')}</button>
   </div>` : S.sessions.length ? '' : firstCard('Tes charges s\'afficheront ici', 'La courbe de chaque exercice et tes records : tout se remplit dès ta première séance.')}
   ${liftGoalsCard()}
@@ -140,7 +140,7 @@ export function myExCard(prog = progressList()) {
   return `<div class="card">
     <div class="row between" style="margin-bottom:6px"><h2>${tr('Mes exercices')}</h2>${prog.length ? `<div class="seg mini portion-mode my-ex" role="group" aria-label="${tr('Mes exercices')}">${[['prog', 'Progrès'], ['best', 'Records']].map(([k, l]) => `<button class="${(k === 'best') === best ? 'on' : ''}" data-action="my-ex" data-k="${k}" aria-pressed="${(k === 'best') === best}">${tr(l)}</button>`).join('')}</div>` : ''}</div>
     ${best ? shown.map((r) => row(r.name, `<b class="my-ex-v">${r.w > 0 ? loadTxt(r.w, !!catalogOf(r.name)?.bw) : timed(r.name) ? `${r.reps} s` : tr(pl(r.reps) ? '{n} répétitions' : '{n} répétition', { n: r.reps })}</b>`)).join('')
-      : shown.map((p) => row(p.name, p.r1 ? `<span class="my-ex-v"><b>${p.r0} → ${p.r1} ${timed(p.name) ? 's' : tr('reps')}</b><small>${catalogOf(p.name)?.bw ? '+' : ''}${kg(p.to)} ${U()}</small></span>` : `<span class="my-ex-v"><b>${catalogOf(p.name)?.bw ? '+' : ''}${kg(p.from)} → ${catalogOf(p.name)?.bw ? '+' : ''}${kg(p.to)} ${U()}</b>${p.to > p.from && !catalogOf(p.name)?.bw ? `<small>+${Math.round(((p.to - p.from) / p.from) * 100)}${tr(' %')}</small>` : ''}</span>`)).join('')}
+      : shown.map((p) => row(p.name, p.r1 ? `<span class="my-ex-v"><b>${p.r0} → ${p.r1} ${timed(p.name) ? 's' : tr('reps')}</b><small>${catalogOf(p.name)?.bw ? '+' : ''}${ld(p.to)} ${U()}</small></span>` : `<span class="my-ex-v"><b>${catalogOf(p.name)?.bw ? '+' : ''}${ld(p.from)} → ${catalogOf(p.name)?.bw ? '+' : ''}${ld(p.to)} ${U()}</b>${p.to > p.from && !catalogOf(p.name)?.bw ? `<small>+${Math.round(((p.to - p.from) / p.from) * 100)}${tr(' %')}</small>` : ''}</span>`)).join('')}
     ${list.length > 5 ? `<button class="plain block" data-action="more" data-k="allEx" aria-expanded="${!!UI.allEx}">${UI.allEx ? tr('Voir moins') : tr('Voir les {n} exercices', { n: list.length })}</button>` : ''}</div>`;
 }
 /** v0.10.261 · Muscles : ce qui est reposé, puis le nombre de séries par muscle. */
@@ -247,21 +247,23 @@ export function saveMeasures() {
 }
 
 /* ---------- Détail d'une séance (depuis l'historique) ---------- */
+/** L'heure de fin, à côté du jour. v0.10.309 : une séance qui passe minuit s'écrit « 23:20 → 00:25 » (« jeudi 31 décembre · 00:25 » se lisait comme la nuit d'avant). */
+export const timeTxt = (s) => { if (!s.end) return ''; const h = clockT, a = s.end - (s.duration || 0) * 1000; return ` · ${dk(new Date(s.end)) > s.date && dk(new Date(a)) === s.date ? `${h(a)} → ` : ''}${h(s.end)}`; };
 export function openSession(id) {
   const s = S.sessions.find((x) => x.id === id); if (!s) return;
   if (s.cardio) { openCardioSession(s); return; }
   const icon ={ done: ic('check', 'ok'), easy: ic('plus', 'blue'), fail: ic('x', 'warn'), skip: ic('skip', 'dim') };
-  const vol = sessionVolume(s);
+  const vol = sessionVolume(s), nDone = s.results.filter((r) => r.outcome && r.outcome !== 'skip').length;   // au poids du corps : les exercices, pas « 0 kg soulevés »
   $('#sheet-title').textContent = tr(s.name);
-  $('#sheet-body').innerHTML = `<p class="small muted center" style="margin-top:2px">${fmtDate(s.date, { weekday: 'long', day: 'numeric', month: 'long' })}${s.end ? ` · ${new Date(s.end).toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit' })}` : ''}</p>
+  $('#sheet-body').innerHTML = `<p class="small muted center" style="margin-top:2px">${fmtDate(s.date, { weekday: 'long', day: 'numeric', month: 'long' })}${timeTxt(s)}</p>
     <div class="stats three" style="margin:14px 0 6px">
       <div class="stat"><b>${Math.max(1, Math.round((s.duration || 0) / 60))}<small>min</small></b><span>${tr('durée')}</span></div>
       <div class="stat"><b>${sessionSets(s)}</b><span>${tr('séries')}</span></div>
-      <div class="stat good"><b>${fmtTons(vol).replace(/ (t|kg|lb)$/, '<small>$1</small>')}</b><span>${tr('soulevés')}</span></div>
+      ${vol ? `<div class="stat good"><b>${fmtTons(vol).replace(/ (t|kg|lb)$/, '<small>$1</small>')}</b><span>${tr('soulevés')}</span></div>` : `<div class="stat good"><b>${nDone}</b><span>${tr(pl(nDone) ? 'exercices' : 'exercice')}</span></div>`}
     </div>
     ${versusLine(s)}
     ${s.results.map((r) => `<div class="list-item">${muscleBadge(groupOf(r.name), 28)}<span class="grow"><span class="with-ic">${esc(tr(r.name))}${r.record ? ic('trophy', 'gold') : ''}</span><br>
-      <span class="small muted">${r.outcome === 'skip' ? tr('passé') : r.log?.length ? setsLine(r) : `${r.sets} × ${r.outcome === 'fail' || r.outcome === 'easy' ? `${r.actual ?? r.reps}` : r.reps}${timed(r.name) ? ' s' : ''}${r.w ? ` · ${kg(r.w)} ${U()}` : ''}`}</span></span>${icon[r.outcome] || ''}</div>`).join('')}
+      <span class="small muted">${r.outcome === 'skip' ? tr('passé') : r.log?.length ? setsLine(r) : `${r.sets} × ${r.outcome === 'fail' || r.outcome === 'easy' ? `${r.actual ?? r.reps}` : r.reps}${timed(r.name) ? ' s' : ''}${r.w ? ` · ${loadTxt(r.w, r.w < 0 || !!catalogOf(r.name)?.bw)}` : ''}`}</span></span>${icon[r.outcome] || ''}</div>`).join('')}
     ${noteRow(s)}
     <div class="grid2 he-acts" style="margin-top:16px"><button class="tinted with-ic" data-action="he-edit" data-id="${esc(s.id)}">${ic('sliders')}${tr('Modifier')}</button><button class="tinted with-ic" data-action="session-share" data-id="${esc(s.id)}">${ic('share')}${tr('Partager')}</button></div>
     ${S.active || !s.results.some((r) => r.outcome !== 'skip') ? '' : `<button class="primary block with-ic" data-action="he-again" data-id="${esc(s.id)}" style="margin-top:8px">${ic('play')}${tr('Refaire cette séance')}</button>`}
@@ -276,7 +278,7 @@ export function openCardioSession(s) {
   const c = s.cardio, T = trackOf(c.track), pace = paceTxt(c.act, s.duration, c.km);
   const feel = tr({ easy: 'Facile', ok: 'Bien', hard: 'Trop dur' }[c.feel] || '–');
   $('#sheet-title').textContent = tr(s.name);
-  $('#sheet-body').innerHTML = `<p class="small muted center" style="margin-top:2px">${fmtDate(s.date, { weekday: 'long', day: 'numeric', month: 'long' })}${s.end ? ` · ${new Date(s.end).toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit' })}` : ''}</p>
+  $('#sheet-body').innerHTML = `<p class="small muted center" style="margin-top:2px">${fmtDate(s.date, { weekday: 'long', day: 'numeric', month: 'long' })}${timeTxt(s)}</p>
     <div class="stats three" style="margin:14px 0 6px">
       <div class="stat"><b>${Math.max(1, Math.round((s.duration || 0) / 60))}<small>min</small></b><span>${tr('d\'effort')}</span></div>
       <div class="stat good"><b>${c.kcal}<small>kcal</small></b><span>${tr('brûlées')}</span></div>
@@ -457,11 +459,13 @@ AFTER.progress = () => {
     chart('ch-measure', { title: tr(MEASURES.find(([x]) => x === k)?.[1] || 'Mesure'), unit: LEN(), labels: M.map((m) => fmtDate(m.date, { day: 'numeric', month: 'short', year: undefined })), series: [{ data: M.map((m) => lenV(m[k])), color: k === 'waist' ? '--orange' : '--green', width: 2.6 }] });
   }
   if (UI.statEx && $('#ch-ex')) {
-    const pts = S.sessions.map((s) => ({ date: s.date, r: s.results.find((r) => r.name === UI.statEx && r.w > 0 && r.outcome !== 'skip') })).filter((p) => p.r);
-    chart('ch-ex', { title: tr('Force estimée sur {x}', { x: tr(UI.statEx) }), unit: U(), labels: pts.map((p) => fmtDate(p.date, { day: 'numeric', month: 'numeric' })),
-      series: [{ data: pts.map((p) => p.r.w), color: '--faint', dash: true, width: 1.8 }, { data: pts.map((p) => e1rm(p.r)), color: '--brand', width: 2.8 }] });
+    const pts = curvePts(S.sessions.flatMap((s) => s.results.filter((r) => r.name === UI.statEx && r.w > 0 && r.outcome !== 'skip').map((r) => ({ date: s.date, id: s.id, r })))), held = timed(UI.statEx);   // exercice tenu : pas de force estimée, la courbe est celle de la charge
+    chart('ch-ex', { title: held ? `${tr(UI.statEx)}, ${tr('charge utilisée')}` : tr('Force estimée sur {x}', { x: tr(UI.statEx) }), unit: U(), labels: pts.map((p) => fmtDate(p.date, { day: 'numeric', month: 'numeric' })),
+      series: [{ data: pts.map((p) => p.r.w), color: '--faint', dash: true, width: 1.8 }, ...(held ? [] : [{ data: pts.map((p) => e1rm(p.r)), color: '--brand', width: 2.8 }])] });
   }
 };
+/** v0.10.309 · Une courbe, un point par séance : le même exercice deux fois (léger puis lourd) compte pour sa meilleure série, comme le chiffre affiché au-dessus. Deux séances le même jour restent deux points. */
+export const curvePts = (L: { date: string; id?: string; r: any }[]) => { const by = new Map<string, any>(), v = (r) => e1rm(r) || topW(r) || 0; for (const p of L) { const k = p.id ?? p.date, o = by.get(k); if (!o || v(p.r) > v(o.r)) by.set(k, p); } return [...by.values()]; };
 
 export function weightChart(id) {
   const today = dk();
@@ -495,7 +499,7 @@ export function setsOfResult(r) {
   return [...Array(r.sets || 0)].map(() => ({ reps: repsOf(r), w: r.w ?? null }));
 }
 /** Occurrences d'un exercice dans l'historique, de la plus ancienne à la plus récente. */
-export const exHistory = (name) => sessOf(name).flatMap((s) => s.results.filter((r) => norm(r.name) === norm(name) && r.outcome && r.outcome !== 'skip').map((r) => ({ date: s.date, r })));
+export const exHistory = (name) => sessOf(name).flatMap((s) => s.results.filter((r) => norm(r.name) === norm(name) && r.outcome && r.outcome !== 'skip').map((r) => ({ date: s.date, id: s.id, r })));
 /** Records par nombre de reps : pour chaque repère, la meilleure charge tenue au moins autant de reps. */
 export function repRecords(name) {
   if (timed(name)) return [];
@@ -545,9 +549,10 @@ export function openExSheet(name, how = false) {
   const today = dk(), last = H.slice(-8).reverse();
   const top = Math.max(0, ...H.filter(({ r }) => r.outcome !== 'fail').flatMap(({ r }) => setsOfResult(r).map((x) => x.w || 0)));   // charge réussie la plus lourde, séries notées comprises
   const setsTxt = (r) => {
+    if (r.log?.length && r.log.some((l) => (l.w ?? r.w ?? 0) !== (r.w || 0))) return setsLine({ ...r, name });   // v0.10.309 : charge changée en route, écrite comme partout (« 12 · 12 à 90 · 12 à 100 kg », pas « 12 à 100 reps · 90 kg »)
     const sets = setsOfResult(r), same = sets.every((x) => x.reps === sets[0].reps && x.w === sets[0].w);
-    const s = timed(name) ? ' s' : '', off = (x) => (r.log?.length && x.w != null && (x.w || null) !== (r.w || null) ? ` ${tr('à')} ${kg(x.w)}` : '');   // v0.10.234 : la série plus lourde se voit, et les secondes sont des secondes
-    const l = r.log?.length ? sets.map((x) => `${x.reps}${off(x)}`).join(' · ') + (s || ' reps') : `${r.sets} × ${repsOf(r)}${s}`;
+    const s = timed(name) ? ' s' : '';
+    const l = r.log?.length ? sets.map((x) => x.reps).join(' · ') + (s || ' reps') : `${r.sets} × ${repsOf(r)}${s}`;
     return `${same && r.log?.length ? `${sets.length} × ${sets[0].reps}${s}` : l}${loadTxt(r.w, lest || r.w < 0) ? ` · ${loadTxt(r.w, lest || r.w < 0)}` : ''}`;
   };
   const icon = { done: ic('check', 'ok'), easy: ic('plus', 'blue'), fail: ic('x', 'warn') };
@@ -563,15 +568,15 @@ export function openExSheet(name, how = false) {
     ${!H.length ? `<p class="empty" style="margin-top:14px">${tr('Pas encore fait : records et courbe apparaîtront après ta première séance.')}</p>` : `
     <div class="stats two" style="margin:12px 0 4px">
       ${now ? `<div class="stat good"><b>${kg(now)}<small>${U()}</small></b><span>${tr('force max estimée')}</span></div>` : `<div class="stat good"><b>${br}<small>${timed(name) ? 's' : tr('reps')}</small></b><span>${tr('meilleure série')}</span></div>`}
-      <div class="stat"><b>${top > 0 ? `${plus}${kg(top)}<small>${U()}</small>` : `${H.length}<small>${tr('fois')}</small>`}</b><span>${tr(top > 0 ? 'charge la plus lourde' : 'séances')}</span></div>
+      <div class="stat"><b>${top > 0 ? `${plus}${ld(top)}<small>${U()}</small>` : `${H.length}<small>${tr('fois')}</small>`}</b><span>${tr(top > 0 ? 'charge la plus lourde' : 'séances')}</span></div>
     </div>
     ${sideGap(name) ? `<div class="hint with-ic side-gap ${sideGap(name).weak ? 'warn' : ''}" style="margin-top:12px">${ic(sideGap(name).weak ? 'info' : 'check')}<span>${sideGap(name).weak ? tr('<b>Côté {s} plus faible</b> : {d} rep de moins par série en moyenne. Commence par lui et arrête l\'autre côté au même nombre.', { s: tr(sideGap(name).weak), d: dec(sideGap(name).d) }) : tr('<b>Gauche et droite équilibrés</b> sur tes dernières séries.')}</span></div>` : ''}
-    ${!lest && H.filter(({ r }) => e1rm(r)).length >= 2 ? `<div class="section-label" style="margin:16px 0 4px">${tr('Courbe')}</div><canvas class="chart" id="ch-exs"></canvas>
+    ${!lest && curvePts(H.filter(({ r }) => e1rm(r))).length >= 2 ? `<div class="section-label" style="margin:16px 0 4px">${tr('Courbe')}</div><canvas class="chart" id="ch-exs"></canvas>
       <div class="legend"><span><i style="background:var(--brand)"></i>${tr('force max estimée')}</span><span><i class="dash"></i>${tr('charge utilisée')}</span></div>` : ''}
     <div class="section-label" style="margin:16px 0 2px">${tr('Dernières fois')}</div>
     ${last.slice(0, 4).map(lastRow).join('')}${last.length > 5 ? `<button class="plain block" data-action="ex-last">${tr('Voir les {n} autres', { n: last.length - 4 })}</button><div hidden>${last.slice(4).map(lastRow).join('')}</div>` : last.slice(4).map(lastRow).join('')}
     ${recs.length > 1 ? `<div class="section-label" style="margin:16px 0 4px">${tr('Records par reps')}</div>
-      <div class="rep-recs">${recs.map((o) => `<div class="rep-rec ${o.date === today ? 'new' : ''}"><span class="rr-n">${o.reps >= 15 ? '15+' : o.reps}<small>${tr(o.reps > 1 ? 'reps' : 'rep')}</small></span><b>${plus}${kg(o.w)}<small>${U()}</small></b><span class="rr-d">${o.date === today ? tr('aujourd\'hui') : fmtDate(o.date, { day: 'numeric', month: 'short' })}</span></div>`).join('')}</div>
+      <div class="rep-recs">${recs.map((o) => `<div class="rep-rec ${o.date === today ? 'new' : ''}"><span class="rr-n">${o.reps >= 15 ? '15+' : o.reps}<small>${tr(o.reps > 1 ? 'reps' : 'rep')}</small></span><b>${plus}${ld(o.w)}<small>${U()}</small></b><span class="rr-d">${o.date === today ? tr('aujourd\'hui') : fmtDate(o.date, { day: 'numeric', month: 'short' })}</span></div>`).join('')}</div>
       <p class="small muted" style="margin-top:6px">${tr('La charge la plus lourde tenue pour ce nombre de reps (ou plus).')}</p>` : ''}
     ${exLoads(name)}`}
     ${rowsEnd ? `<div class="ex-rows">${rowsEnd}</div>` : ''}
@@ -579,7 +584,7 @@ export function openExSheet(name, how = false) {
     ${own(S.customEx, norm(name)) ? `<div class="grid2 he-acts" style="margin-top:14px"><button class="tinted with-ic" data-action="cx-edit" data-name="${esc(name)}">${ic('sliders')}${tr('Modifier la fiche')}</button><button class="tinted danger-text" data-action="cx-del" data-name="${esc(name)}">${tr('Supprimer')}</button></div>` : ''}
     ${UI.pickFor === 'browse' ? `<button class="plain block" data-action="ex-browse-back" style="margin-top:10px">${tr('Retour à la liste')}</button>` : ``}`;
   showSheet();
-  const pts = lest ? [] : H.filter(({ r }) => e1rm(r));
+  const pts = lest ? [] : curvePts(H.filter(({ r }) => e1rm(r)));
   if (pts.length >= 2) setTimeout(() => chart('ch-exs', { title: tr('Force estimée sur {x}', { x: tr(name) }), unit: U(), labels: pts.map((p) => fmtDate(p.date, { day: 'numeric', month: 'numeric' })),
     series: [{ data: pts.map((p) => (p.r.w > 0 ? p.r.w : null)), color: '--faint', dash: true, width: 1.8 }, { data: pts.map((p) => e1rm(p.r)), color: '--brand', width: 2.8 }] }), 60);
 }

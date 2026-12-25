@@ -39,7 +39,7 @@ import { ACTIONS_MT } from './mealtext.ts';
 import { ACTIONS_OUT, showOuting } from './outing.ts';
 import { ACTIONS_BACK, askFlow } from './flowback.ts';
 import { ACTIONS_NEWS, NEWS_N } from './news.ts';
-import { ACTIONS_LIFTS } from './lifts.ts';
+import { ACTIONS_LIFTS, goalsBack } from './lifts.ts';
 import { ACTIONS_CIRC } from './circuits.ts';
 import { ACTIONS_SKILL } from './skills.ts';
 import { ACTIONS_LEARN } from './learn.ts';
@@ -56,8 +56,8 @@ import { ACTIONS_PROFILE, onAvFile, watchAvatars } from './profile.ts';
 import { weekSheet, PDB, PTABS, historyListHTML, PHOTOS, compressPhoto, isPhoto, loadPhotos, openExPeek, openExSheet, openMeasures, openSession, saveMeasures, setPhotos, switchRecap } from './progress.ts';
 import { ACTIONS_PUBLIC } from './public.ts';
 import { pauseOn, pauseSet } from './rank.ts';
-import { canRerender, countUp, fitTitle, render, repaintColors, switchPart, PAGES } from './render.ts';
-import { CELEB, begun, chainOf, closeCeleb, finishSession, levelAfter, logOutcome, openMemo, openSetEdit, roundTo, sessionEnough, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, takeSuggested, uniOf, upLoad, downLoad, freeVariant, partOf, startNow, settleItems, liveW, sugFor, deloadOn, dropNow, dropLine, addedNew, czKeep } from './session.ts';
+import { canRerender, countUp, fitTitle, landOn, render, repaintColors, switchPart, PAGES } from './render.ts';
+import { CELEB, begun, chainOf, closeCeleb, finishSession, levelAfter, logOutcome, openMemo, openSetEdit, roundTo, sessionEnough, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, takeSuggested, uniOf, upLoad, downLoad, freeVariant, partOf, startNow, settleItems, liveW, sugFor, deloadOn, dropNow, dropLine, addedNew, czKeep, failSays } from './session.ts';
 import { bugInfo, downloadReminders, xSummary, undoable } from './settings.ts';
 import { shareSend, shareSession } from './share.ts';
 import { ACTIONS_SOCIAL, handleIncoming, incomingFromUrl, social } from './social.ts';
@@ -85,7 +85,7 @@ export function obDraft() {
     cardio: S.settings.profile?.cardio || null, cardioAct: p.cardioAct || 'walk', cardioLv: p.cardioLv ?? 0, cardioDays: p.cardioDays || 1, renfoN: S.settings.profile?.renfoN ?? null,
     // cycle menstruel (js/cycle.ts) : proposé si « Femme » ; null = pas encore répondu
     cycle: S.cycle?.on ? S.cycle.mode || 'natural' : S.cycle?.asked ? 'off' : null, lastPeriod: cyPeriods().slice(-1)[0]?.s || '',
-    plen: S.cycle?.plen || CY.plen, len: S.cycle?.len || CY.len, ...obPost() };
+    plen: S.cycle?.plen || CY.plen, len: S.cycle?.len || CY.len, due: S.cycle?.on && S.cycle.mode === 'preg' ? S.cycle.preg?.due || '' : '', ...obPost() };
 }
 /** v0.10.280 · Présentation refaite : la naissance déjà notée se revoit (la fiche affichait « Voie basse » à une femme césarisée). Jamais après une grossesse arrêtée, ni la naissance d'un aîné. */
 function obPost() {
@@ -137,8 +137,8 @@ export function obStepHTML(step, d) {
       <input id="ob-name" aria-label="${tr('Ton prénom ou pseudo')}" maxlength="20" placeholder="${tr('Ton prénom ou pseudo')}" value="${esc(d.name)}" autocomplete="nickname">
       <div class="seg mini portion-mode ob-seg" role="group" aria-label="${tr('Sexe')}">${[['m', 'Homme'], ['f', 'Femme'], ['x', 'Autre']].map(([v, l]) => `<button class="${d.sex === v ? 'on' : ''}" data-action="ob-set" data-k="sex" data-v="${v}">${tr(l)}</button>`).join('')}</div>
       <div class="grid2 ob-body">
-        <label class="field"><span>${tr('Âge')}</span><input id="ob-age" type="number" inputmode="numeric" min="12" max="99" placeholder="${tr('ans')}" value="${d.age ?? ''}"></label>
-        <label class="field"><span>${getLang() === 'en' ? 'Height' : 'Taille'}</span>${LEN() === 'in' ? (() => { const t = d.height ? Math.round(d.height / 2.54) : null; return `<div class="ob-ftin"><input id="ob-ft" type="number" inputmode="numeric" min="4" max="7" placeholder="ft" aria-label="${tr('Pieds')}" value="${t != null ? Math.floor(t / 12) : ''}"><input id="ob-in" type="number" inputmode="numeric" min="0" max="11" placeholder="in" aria-label="${tr('Pouces')}" value="${t != null ? t % 12 : ''}"></div>`; })() : `<input id="ob-height" type="number" inputmode="numeric" min="120" max="230" placeholder="cm" value="${d.height ?? ''}">`}</label>
+        <label class="field"><span>${tr('Âge')}</span><input id="ob-age" type="number" inputmode="numeric" min="12" max="99" placeholder="${tr('ans')}" value="${d.age ?? d.ageOff ?? ''}"></label>
+        <label class="field"><span>${getLang() === 'en' ? 'Height' : 'Taille'}</span>${LEN() === 'in' ? (() => { const h = d.height ?? d.hOff, t = h ? Math.round(h / 2.54) : null; return `<div class="ob-ftin"><input id="ob-ft" type="number" inputmode="numeric" min="4" max="7" placeholder="ft" aria-label="${tr('Pieds')}" value="${t != null ? Math.floor(t / 12) : ''}"><input id="ob-in" type="number" inputmode="numeric" min="0" max="11" placeholder="in" aria-label="${tr('Pouces')}" value="${t != null ? t % 12 : ''}"></div>`; })() : `<input id="ob-height" type="number" inputmode="numeric" min="120" max="230" placeholder="cm" value="${d.height ?? d.hOff ?? ''}">`}</label>
         <label class="field"><span>${tr('Poids')}</span><input id="ob-weight" type="number" inputmode="decimal" step="0.1" min="${Math.round(bwv(30))}" max="${Math.round(bwv(250))}" placeholder="${BU()}" value="${d.weight != null ? round1(bwv(d.weight)) : ''}"></label>
         <label class="field"><span>${tr('Poids visé (facultatif)')}</span><input id="ob-target" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="${BU()}" value="${d.goalPick && d.goalKg != null ? bwN(d.goalKg) : ''}"></label>
       </div>
@@ -152,8 +152,8 @@ export function obStepHTML(step, d) {
         <div class="ob-lab">${tr('L\'accouchement')}</div><div class="chips ob-chips">${[['0', 'Voie basse'], ['1', 'Césarienne']].map(([v, l]) => `<button class="chip ${d.csec === v ? 'on' : ''}" data-action="ob-set" data-k="csec" data-v="${v}">${tr(l)}</button>`).join('')}</div>
         <div class="ob-lab">${tr('Tu allaites ?')}</div><div class="chips ob-chips">${[['1', 'Oui'], ['0', 'Non']].map(([v, l]) => `<button class="chip ${d.breast === v ? 'on' : ''}" data-action="ob-set" data-k="breast" data-v="${v}">${tr(l)}</button>`).join('')}</div>` : ''}
       ${d.cycle === 'natural' ? `<div class="ob-cy-steps">
-        <div><span>${tr('Durée des règles')}</span><span class="ob-step"><button class="icon" data-action="ob-cy" data-k="plen" data-d="-1" aria-label="${tr('Un jour de moins')}">${ic('minus')}</button><b>${d.plen}<small> ${tr('j')}</small></b><button class="icon" data-action="ob-cy" data-k="plen" data-d="1" aria-label="${tr('Un jour de plus')}">${ic('plus')}</button></span></div>
-        <div><span>${tr('Cycle habituel')}</span><span class="ob-step"><button class="icon" data-action="ob-cy" data-k="len" data-d="-1" aria-label="${tr('Un jour de moins')}">${ic('minus')}</button><b>${d.len}<small> ${tr('j')}</small></b><button class="icon" data-action="ob-cy" data-k="len" data-d="1" aria-label="${tr('Un jour de plus')}">${ic('plus')}</button></span></div>
+        <div><span>${tr('Durée des règles')}</span><span class="ob-step"><button class="icon" data-action="ob-cy" data-k="plen" data-d="-1" aria-label="${tr('Durée des règles')}${tr(' :')} ${tr('Un jour de moins')}">${ic('minus')}</button><b>${d.plen}<small> ${tr('j')}</small></b><button class="icon" data-action="ob-cy" data-k="plen" data-d="1" aria-label="${tr('Durée des règles')}${tr(' :')} ${tr('Un jour de plus')}">${ic('plus')}</button></span></div>
+        <div><span>${tr('Cycle habituel')}</span><span class="ob-step"><button class="icon" data-action="ob-cy" data-k="len" data-d="-1" aria-label="${tr('Cycle habituel')}${tr(' :')} ${tr('Un jour de moins')}">${ic('minus')}</button><b>${d.len}<small> ${tr('j')}</small></b><button class="icon" data-action="ob-cy" data-k="len" data-d="1" aria-label="${tr('Cycle habituel')}${tr(' :')} ${tr('Un jour de plus')}">${ic('plus')}</button></span></div>
       </div><p class="ob-note">${tr('Une estimation suffit : Forme apprend ensuite de tes vrais cycles.')}</p>` : ''}
       <p class="ob-note">${tr(d.cycle && d.cycle !== 'off' ? 'Forme adaptera ta séance à ton ressenti, t\'aidera pour le fer et l\'assiette, et te signalera ce qui mérite un médecin. Données de santé : elles ne quittent pas ton téléphone sans ton accord.' : 'Facultatif : Forme peut tenir compte de ton cycle (séance du jour, assiette, signaux de santé). Modifiable dans Profil.')}</p>` : ''}</div>`;
   if (step === 'level') return `<div class="ob-list">${Object.entries<any>(LEVELS).map(([k, l]) => obChoice('level', k, d.level, `<span class="grow"><b>${tr(l.name)}</b><small>${tr(l.sub)}</small></span>`)).join('')}</div>`;
@@ -176,11 +176,11 @@ export function obStepHTML(step, d) {
   if (step === 'rhythm') {
     const mode = obCardio(d), sp = cardioSplit(obProfile(d));
     return `<div class="ob-form">
-      <div class="ob-lab">${tr(mode === 'main' ? 'Séances par semaine (cardio et renfo)' : mode === 'add' ? 'Séances de muscu par semaine' : 'Séances par semaine')}</div><div class="chips ob-chips fill">${[2, 3, 4, 5, 6].map((n) => `<button class="chip ${d.days === n ? 'on' : ''}" data-action="ob-set" data-k="days" data-v="${n}">${n}</button>`).join('')}</div>
+      <div class="ob-lab">${tr(mode === 'main' ? 'Séances par semaine (cardio et renforcement)' : mode === 'add' ? 'Séances de muscu par semaine' : 'Séances par semaine')}</div><div class="chips ob-chips fill">${[2, 3, 4, 5, 6].map((n) => `<button class="chip ${d.days === n ? 'on' : ''}" data-action="ob-set" data-k="days" data-v="${n}">${n}</button>`).join('')}</div>
       ${mode === 'main' && d.days >= 3 && !d.own ? `<div class="ob-lab">${tr('Dont renforcement')}</div><div class="chips ob-chips">${[1, 2].map((n) => `<button class="chip ${sp.renfo === n ? 'on' : ''}" data-action="ob-set" data-k="renfoN" data-v="${n}">${n}</button>`).join('')}</div><p class="ob-note">${tr('Pour la santé, 2 par semaine sont conseillées.')}</p>` : ''}
       ${d.own ? '' : `<div class="ob-lab">${tr('Temps par séance')}</div><div class="chips ob-chips fill">${[30, 45, 60, 75].map((n) => `<button class="chip ${d.minutes === n ? 'on' : ''}" data-action="ob-set" data-k="minutes" data-v="${n}">${n} min</button>`).join('')}</div>`}
       <p class="ob-note">${d.own ? tr(pl(mineTemplates(d).length) ? 'Tes {n} séances s\'enchaînent dans l\'ordre, quel que soit le jour.' : 'Ta séance revient à chaque fois.', { n: mineTemplates(d).length }) : mode === 'main' ? (sp.renfo ? tr(pl(sp.cardio) ? '{n} séances de cardio et {r} de renforcement (30 min, tout le corps) pour garder ton muscle.' : '{n} séance de cardio et {r} de renforcement (30 min, tout le corps) pour garder ton muscle.', { n: sp.cardio, r: sp.renfo }) : tr(pl(sp.cardio) ? '{n} séances de cardio.' : '{n} séance de cardio.', { n: sp.cardio }))
-        : `${tr(d.days <= 3 ? 'Des séances complètes : tout le corps à chaque fois.' : d.days === 4 ? 'Haut et bas du corps en alternance.' : d.days === 5 ? 'Haut, bas, puis pousser, tirer, jambes.' : 'Pousser, tirer, jambes, deux fois.')}${mode === 'add' ? ' ' + tr(pl(sp.cardio) ? 'Plus {n} séances de cardio : {t} par semaine en tout.' : 'Plus {n} séance de cardio : {t} par semaine en tout.', { n: sp.cardio, t: d.days + sp.cardio }) : ''}`}${mode !== 'none' ? ' ' + tr('Le temps par séance limite aussi la durée du cardio.') : ''}</p>
+        : `${tr(d.days <= 3 ? 'Des séances complètes (full body) : tout le corps à chaque fois.' : d.days === 4 ? 'Haut et bas du corps en alternance.' : d.days === 5 ? 'Haut du corps, bas du corps, puis pousser (push), tirer (pull), jambes (legs).' : 'Pousser (push), tirer (pull), jambes (legs), deux fois chacun.')}${mode === 'add' ? ' ' + tr(pl(sp.cardio) ? 'Plus {n} séances de cardio : {t} par semaine en tout.' : 'Plus {n} séance de cardio : {t} par semaine en tout.', { n: sp.cardio, t: d.days + sp.cardio }) : ''}`}${mode !== 'none' ? ' ' + tr('Le temps par séance limite aussi la durée du cardio.') : ''}</p>
       <div class="ob-lab">${tr('Ta journée, hors sport')}</div>
       <div class="ob-list compact">${Object.entries<any>(DAILY).map(([k, l]) => obChoice('daily', k, d.daily, `<span class="grow"><b>${tr(l.name)}</b><small>${tr(l.sub)}</small></span>`)).join('')}</div>
       <p class="ob-note">${tr('Tes autres sports (foot, course, vélo…) se notent le jour même dans Nutrition : ils s\'ajoutent à tes calories de ce jour-là.')}</p></div>`;
@@ -200,9 +200,9 @@ export function obStepHTML(step, d) {
   const bump = d.bump; d.bump = 0;
   const mamaOb = d.sex === 'f' && (d.cycle === 'preg' || d.cycle === 'post');   // v0.10.168 : « Enceinte » touché puis « Homme » : plan normal   // v0.9.90 : enceinte ou jeune maman : ni déficit ni objectif de perte affichés
   const limTxt = !n || n.zone === 'ok' ? '' : n.zone === 'max'
-    ? `<p class="ob-limit max">${ic('lock')}<span><b>${tr('Limite atteinte.')}</b> ${n.under ? tr(n.minor ? 'Ton poids est déjà dans la zone de ton âge : Forme ne propose pas de perte de poids. Construis plutôt du muscle, à calories stables ou en légère hausse.' : 'Ton poids est déjà bas pour ta taille : Forme ne propose pas de perte de poids. Construis plutôt du muscle, à calories stables ou en légère hausse.') : n.red ? tr('Pas de règles depuis plus de 3 mois : ça peut arriver quand on ne mange pas assez pour ce qu\'on dépense. Forme ne propose pas de déficit tant que c\'est le cas, et t\'invite à en parler à un médecin.') : n.minor ? tr('Avant 18 ans, Forme reste dans la zone conseillée : ton corps grandit encore et a besoin de cette énergie.') : n.dir < 0 ? tr(n.obese ? 'Forme ne descend pas sous {k} kcal par jour : perdre plus d\'environ 1 kg par semaine se fait avec un suivi médical.' : 'Forme ne descend pas sous {k} kcal par jour : en dessous, tu perdrais plus de muscle et tu manquerais d\'énergie.', { k: nf(n.lo) }) : tr('Forme ne va pas au-delà de {k} kcal par jour : au-delà, c\'est surtout du gras.', { k: nf(n.hi) })}${n.capped ? ` ${tr('À ce rythme, l\'objectif ne sera pas atteint en {m} mois : allonge la durée ou rapproche l\'objectif.', { m: d.months })}` : ''}
+    ? `<p class="ob-limit max">${ic('lock')}<span><b>${tr('Limite atteinte.')}</b> ${n.under ? tr(n.minor ? 'Ton poids est déjà dans la zone de ton âge : Forme ne propose pas de perte de poids. Construis plutôt du muscle, à calories stables ou en légère hausse.' : 'Ton poids est déjà bas pour ta taille : Forme ne propose pas de perte de poids. Construis plutôt du muscle, à calories stables ou en légère hausse.') : n.red ? tr('Pas de règles depuis plus de 3 mois : ça peut arriver quand on ne mange pas assez pour ce qu\'on dépense. Forme ne baisse pas tes calories tant que c\'est le cas, et t\'invite à en parler à un médecin.') : n.minor ? tr('Avant 18 ans, Forme reste dans la zone conseillée : ton corps grandit encore et a besoin de cette énergie.') : n.dir < 0 ? tr(n.obese ? 'Forme ne descend pas sous {k} kcal par jour : perdre plus d\'environ 1 kg par semaine se fait avec un suivi médical.' : 'Forme ne descend pas sous {k} kcal par jour : en dessous, tu perdrais plus de muscle et tu manquerais d\'énergie.', { k: nf(n.lo) }) : tr('Forme ne va pas au-delà de {k} kcal par jour : au-delà, c\'est surtout du gras.', { k: nf(n.hi) })}${n.capped ? ` ${tr('À ce rythme, l\'objectif ne sera pas atteint en {m} mois : allonge la durée ou rapproche l\'objectif.', { m: d.months })}` : ''}
       <span class="ob-manual">${manualHint(n)}</span></span></p>`
-    : `<p class="ob-limit warn">${ic('info')}<span>${n.dir < 0 ? `<b>${tr('Déficit plus fort que conseillé.')}</b> ${tr('Faim, fatigue et perte de muscle deviennent plus probables : à tenir sur une courte période.')}` : `<b>${tr('Surplus plus fort que conseillé.')}</b> ${tr('Tu prendras davantage de gras avec le muscle.')}`}</span></p>`;
+    : `<p class="ob-limit warn">${ic('info')}<span>${n.dir < 0 ? `<b>${tr('Moins de calories que conseillé.')}</b> ${tr('Faim, fatigue et perte de muscle deviennent plus probables : à tenir sur une courte période.')}` : `<b>${tr('Plus de calories que conseillé.')}</b> ${tr('Tu prendras davantage de gras avec le muscle.')}`}</span></p>`;
   return `<div class="ob-plan">
     ${capacityOf(pf).senior ? `<p class="ob-note ob-doc">${ic('heart')}<span>${tr('Tension, cœur ou chute récente ? Parles-en à ton médecin avant de commencer.')}</span></p>` : ''}
     <div class="ob-sec"><div class="ob-lab">${tr('{n} séances par semaine', { n: d.own ? d.days : tpls.length })} · ${esc(tr(d.kb && d.equip !== 'home' && placeOf(d) === 'home' ? 'Kettlebell et poids du corps' : EQUIPS[d.equip].name).toLowerCase())}</div>
@@ -212,18 +212,26 @@ export function obStepHTML(step, d) {
         ${d.openTpl === i ? obExRows(t, d) : ''}`)).join('')}
       ${d.own ? `<p class="ob-note">${tr('Touche une séance pour la voir.')}</p>` : tpls.some((t) => !t.cardio) ? `<p class="ob-note">${tr('{x} : {y}', { x: esc(tr(LEVELS[d.level].name)), y: tr(d.level === 'adv' ? '3 à 4 séries, barres et haltères d\'abord' : d.level === 'mid' ? '3 séries' : d.equip === 'gym' ? '2 à 3 séries, machines et mouvements simples' : '2 à 3 séries, mouvements simples') })} · ${((L) => { const a = Math.min(...L), b = Math.max(...L); return a === b ? tr('{n} exercices par séance', { n: a }) : tr('{a} à {b} exercices par séance', { a, b }); })(tpls.filter((t) => !t.cardio && t.exercises.length).map((t) => t.exercises.length))}${d.goal === 'strength' ? ' · ' + tr('force : séries courtes et longs repos sur les gros mouvements') : ''}. ${tr('Touche une séance pour la voir ou changer un exercice.')}</p>` : `<p class="ob-note">${tr('Touche une séance pour la voir.')}</p>`}</div>
     ${(() => { const K = S.onboarded ? myOwn().filter((t) => !t.cardio || !tpls.some((x) => x.cardio?.track === t.cardio.track)) : []; return K.length ? `<p class="ob-note">${tr(K.length > 1 ? 'Tes séances à toi restent dans la liste : {x}.' : 'Ta séance à toi reste dans la liste : {x}.', { x: K.map((t) => esc(tr(t.name))).join(', ') })}</p>` : ''; })()}
-    ${mamaOb ? `<div class="ob-sec"><div class="ob-lab">${tr('Nutrition')}</div><p class="ob-note">${tr(d.cycle === 'preg' ? 'Pendant la grossesse, pas de perte de poids : tes calories suivent ton entretien, plus le supplément de chaque trimestre.' : 'Après la naissance, pas de déficit tant que tu n\'as pas le feu vert de ton médecin (et pendant l\'allaitement, des calories en plus).')} ${tr('Ton objectif de poids pourra se fixer plus tard dans Profil.')}</p></div>`
+    ${mamaOb ? `<div class="ob-sec"><div class="ob-lab">${tr('Nutrition')}</div><p class="ob-note">${tr(d.cycle === 'preg' ? 'Pendant la grossesse, pas de perte de poids : tu manges ce que tu dépenses, plus le supplément de chaque trimestre.' : 'Après la naissance, tu ne manges pas moins que ce que tu dépenses tant que tu n\'as pas le feu vert de ton médecin (et pendant l\'allaitement, tu manges un peu plus).')} ${tr('Ton objectif de poids pourra se fixer plus tard dans Profil.')}</p></div>`
     : n ? `<div class="ob-sec"><div class="ob-lab">${tr('Nutrition')} · ${esc(tr(g.short).toLowerCase())}</div>
       <div class="ob-tiles"><div class="ob-kcal ${n.zone}${bump ? ' bump' : ''}"><b>${n.zone === 'max' ? ic('lock') : ''}${nf(n.kcal)}</b><small>${tr('kcal / jour')}</small></div><div><b>${n.protein} g</b><small>${tr('protéines')}</small></div><div><b>${nf(n.tdee)}</b><small>${tr('dépense estimée')}</small></div></div>
       ${n.recompAsk ? recompChoiceHTML(n, 'ob-bulk') : limTxt}<button class="plain mini ob-why" data-action="ob-why" aria-expanded="${!!d.why}">${tr('Comment c\'est calculé ?')}${ic('chevR', d.why ? 'chev open' : 'chev')}</button>${d.why ? `<p class="ob-note">${kcalWhy(n, g)}</p>` : ''}</div>
     ${`<div class="ob-sec"><div class="ob-lab">${tr('Objectif de poids')}</div>
       <div class="ob-goal"><span class="ob-kg">${bwN(w)}<small>${BU()}</small></span><span class="ob-arrow">${ic('chevR')}</span>
-        <span class="ob-step"><button class="icon ${stuck(-0.5) ? 'at-limit' : ''}${bump === -1 ? ' bump' : ''}" data-action="ob-goalkg" data-d="-0.5" aria-label="${tr('Moins')}">${ic('minus')}</button><label class="ob-tgt"><input id="ob-target" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" value="${bwN(d.goalKg)}" aria-label="${tr('Poids visé')}"><small>${BU()}</small></label><button class="icon ${stuck(0.5) ? 'at-limit' : ''}${bump === 1 ? ' bump' : ''}" data-action="ob-goalkg" data-d="0.5" aria-label="${tr('Plus')}">${ic('plus')}</button></span></div>
+        <span class="ob-step"><button class="icon ${stuck(-0.5) ? 'at-limit' : ''}${bump === -1 ? ' bump' : ''}" data-action="ob-goalkg" data-d="-0.5" aria-label="${tr('Poids visé')}${tr(' :')} ${tr('Moins')}">${ic('minus')}</button><label class="ob-tgt"><input id="ob-target" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" value="${bwN(d.goalKg)}" aria-label="${tr('Poids visé')}"><small>${BU()}</small></label><button class="icon ${stuck(0.5) ? 'at-limit' : ''}${bump === 1 ? ' bump' : ''}" data-action="ob-goalkg" data-d="0.5" aria-label="${tr('Poids visé')}${tr(' :')} ${tr('Plus')}">${ic('plus')}</button></span></div>
       <div class="chips ob-chips center">${[3, 6, 9, 12].map((m) => `<button class="chip ${d.months === m ? 'on' : ''}" data-action="ob-set" data-k="months" data-v="${m}" aria-label="${tr('{n} mois', { n: m })}">${getLang() === 'en' ? `${m} mo` : tr('{n} mois', { n: m })}</button>`).join('')}</div>
       ${w > d.goalKg && d.goalKg <= goalFloor(d) + 0.05 ? `<p class="ob-limit warn">${ic('info')}<span>${floorTxt(d)}</span></p>` : ''}
-      <p class="ob-note">${tr('Touche le chiffre pour taper ton poids exact.')} ${n.recomp ? tr('En recomposition, tes calories restent au niveau de ta dépense : ce poids te sert de repère.') : g.dir !== 0 && rate * g.dir < 0 ? tr(g.dir > 0 ? 'Ce poids est sous ton poids actuel alors que tu veux prendre du muscle : tes calories restent au niveau de ta dépense. Pour maigrir, choisis « Perdre du gras » à la première étape.' : 'Ce poids est au-dessus de ton poids actuel alors que tu veux perdre du gras : tes calories restent au niveau de ta dépense. Pour prendre du poids, change d\'objectif à la première étape.') : g.dir === 0 ? (Math.abs(d.goalKg - w) > 1 ? `${tr(d.goalKg < w ? '« Rester en forme » garde ton poids : ces calories ne te mèneront pas à {w}. Pour maigrir, change d\'objectif.' : '« Rester en forme » garde ton poids : ces calories ne te mèneront pas à {w}. Pour grossir, change d\'objectif.', { w: `${bwN(d.goalKg)} ${BU()}` })}</p><button class="tinted block" data-action="ob-set" data-k="goal" data-v="${d.goalKg < w ? 'fat' : 'muscle'}" style="margin:8px 0 0">${tr(d.goalKg < w ? 'Passer à « Perdre du gras »' : 'Passer à « Prendre du muscle »')}</button><p class="ob-note">` : tr('Rester autour de ce poids.')) : `${tr('{r} {u} par mois', { r: `${rate > 0 ? '+' : ''}${bwN(rate)}`, u: BU() })}${Math.abs(rate) > Math.abs(wg.rate) + 0.05 ? tr(g.dir < 0 ? ' : plus vite que conseillé, tu risques de perdre du muscle' : ' : plus vite que conseillé, tu prendras aussi du gras') : g.dir < 0 ? tr(' : un rythme qui préserve le muscle') : n?.recompAsk ? '' : tr(' : un rythme qui limite le gras')}. ${tr('Arrivée vers le {d}.', { d: fmtDate(end, { day: 'numeric', month: 'long' }) })} ${tr('Les calories suivent ce rythme.')}`}</p></div>`}`
+      <p class="ob-note">${tr('Touche le chiffre pour taper ton poids exact.')} ${n.recomp ? tr('En recomposition, tes calories restent au niveau de ta dépense : ce poids te sert de repère.') : g.dir !== 0 && rate * g.dir < 0 ? tr(g.dir > 0 ? 'Ce poids est sous ton poids actuel alors que tu veux prendre du muscle : tes calories restent au niveau de ta dépense. Pour maigrir, choisis « Perdre du gras » à la première étape.' : 'Ce poids est au-dessus de ton poids actuel alors que tu veux perdre du gras : tes calories restent au niveau de ta dépense. Pour prendre du poids, change d\'objectif à la première étape.') : g.dir === 0 ? (Math.abs(d.goalKg - w) > 1 ? `${tr(d.goalKg < w ? '« Rester en forme » garde ton poids : ces calories ne te mèneront pas à {w}. Pour maigrir, change d\'objectif.' : '« Rester en forme » garde ton poids : ces calories ne te mèneront pas à {w}. Pour grossir, change d\'objectif.', { w: `${bwN(d.goalKg)} ${BU()}` })}</p><button class="tinted block" data-action="ob-set" data-k="goal" data-v="${d.goalKg < w ? 'fat' : 'muscle'}" style="margin:8px 0 0">${tr(d.goalKg < w ? 'Passer à « Perdre du gras »' : 'Passer à « Prendre du muscle »')}</button><p class="ob-note">` : tr('Rester autour de ce poids.')) : !rate ? tr('Rester autour de ce poids.') : `${tr('{r} {u} par mois', { r: `${rate > 0 ? '+' : ''}${bwN(rate)}`, u: BU() })}${Math.abs(rate) > Math.abs(wg.rate) + 0.05 ? tr(g.dir < 0 ? ' : plus vite que conseillé, tu risques de perdre du muscle' : ' : plus vite que conseillé, tu prendras aussi du gras') : g.dir < 0 ? tr(' : un rythme qui préserve le muscle') : n?.recompAsk ? '' : tr(' : un rythme qui limite le gras')}. ${tr('Arrivée vers le {d}.', { d: fmtDate(end, { day: 'numeric', month: 'long' }) })} ${tr('Les calories suivent ce rythme.')}`}</p></div>`}`
     : `<p class="ob-note">${tr('Sans ton poids, je garde les calories actuelles : tu pourras les régler dans Profil.')}</p>`}
   </div>`;
+}
+/** « 1,75 » dans le champ Taille : des mètres, pas des centimètres (la taille était effacée sans un mot). */
+export const inCm = (h) => (h >= 1.2 && h <= 2.3 ? Math.round(h * 100) : h);
+/** Âge ou taille tapés hors limites : le dire, au lieu de les effacer sans un mot (un enfant de 11 ans passait pour un adulte). ageOff, hOff : ce qui a été tapé, gardé à l'écran quand un choix redessine l'étape (obRead). */
+export function obDoubt(d) {
+  if (d.age == null && d.ageOff != null) return ['ob-age', tr('Âge entre {a} et {b} ans', { a: 12, b: 99 })];
+  if (d.height == null && d.hOff != null) return LEN() === 'in' ? ['ob-ft', tr('Taille entre {a} et {b}', { a: '4\'0"', b: '7\'6"' })] : ['ob-height', tr('Taille entre {a} et {b} cm', { a: 120, b: 230 })];
+  return null;
 }
 export function obRead(d) {
   const has = (id) => { const el = $(`#${id}`); return el && typeof el.value === 'string' ? el : null; };
@@ -235,9 +243,10 @@ export function obRead(d) {
   // v0.10.185 : taille revalidée sans changement en pieds et pouces : la taille en cm d'origine est gardée (177 cm → 5'10" → 178 cm)
   const ftIn = (inches, prev) => (prev != null && inches === Math.round(prev / 2.54) ? prev : Math.round(inches * 2.54));
   // v0.10.63 : poids saisi dans l'unité choisie (lb ou kg), taille en pieds + pouces ou en cm ; toujours stockés en kg et en cm
-  if (has('ob-age')) { d.age = v('ob-age'); const wv = v('ob-weight'); d.weight = d.weight != null && wv === round1(bwv(d.weight)) ? d.weight : bwk(wv); d.height = has('ob-ft') ? (v('ob-ft') != null || v('ob-in') != null ? ftIn((v('ob-ft') || 0) * 12 + (v('ob-in') || 0), d.height) : null) : v('ob-height'); }
-  if (d.age != null && (d.age < 12 || d.age > 99)) d.age = null;
-  if (d.height != null && (d.height < 120 || d.height > 230)) d.height = null;
+  if (has('ob-age')) { d.age = v('ob-age'); const wv = v('ob-weight'); d.weight = d.weight != null && wv === round1(bwv(d.weight)) ? d.weight : bwk(wv); d.height = has('ob-ft') ? (v('ob-ft') != null || v('ob-in') != null ? ftIn((v('ob-ft') || 0) * 12 + (v('ob-in') || 0), d.height) : null) : inCm(v('ob-height')); }
+  if (has('ob-age')) d.ageOff = d.hOff = null;
+  if (d.age != null && (d.age < 12 || d.age > 99)) { d.ageOff = d.age; d.age = null; }
+  if (d.height != null && (d.height < 120 || d.height > 230)) { d.hOff = d.height; d.height = null; }
   if (d.weight != null && (d.weight < 30 || d.weight > 250)) d.weight = null;
   if (has('ob-target')) readTarget(d, has('ob-target').value, bwk);   // v0.10.201 : poids visé, au chiffre près
   mineRead(d);
@@ -350,7 +359,7 @@ export function obFinish(apply) {
     c.on = d.cycle !== 'off';
     if (c.on) c.mode = d.cycle;
     if (c.on && d.cycle === 'natural') { c.plen = d.plen || CY.plen; c.len = d.len || CY.len; }
-    if (c.on && d.cycle === 'preg' && /^\d{4}-\d{2}-\d{2}$/.test(d.due || '')) { const t = pregOf().term || (getLang() === 'fr' ? 287 : 280); mamaSetDate(pregOf(), 'due', d.due); pregOf().term = t; }
+    if (c.on && d.cycle === 'preg' && /^\d{4}-\d{2}-\d{2}$/.test(d.due || '') && pregOf().due !== d.due) { const t = pregOf().term || (getLang() === 'fr' ? 287 : 280); mamaSetDate(pregOf(), 'due', d.due); pregOf().term = t; }   // même date : on ne touche à rien (le terme jamais précisé passait à 41 semaines, une semaine de grossesse de plus)
     if (c.on && d.cycle === 'post' && /^\d{4}-\d{2}-\d{2}$/.test(d.birth || '')) mamaSetDate(postOf(), 'birth', d.birth);
     if (c.on && d.cycle === 'post') { if (d.csec != null) postOf().csec = d.csec === '1'; if (d.breast != null) setNursing(d.breast === '1'); }
     if (c.on) mamaEnter(d.cycle);
@@ -582,7 +591,7 @@ export const ACTIONS = {
   'mv-open': (el) => openMuscle(el.dataset.g),
   'mv-span': (el) => { UI.mvSpan = +el.dataset.v; buzz(6); render(); },   // v0.10.42 · séries par muscle : 7 jours, 4 ou 12 semaines
   'mv-prio': (el) => { S.settings.musclePrio = { ...(S.settings.musclePrio || {}) }; if (el.dataset.v === 'norm') delete S.settings.musclePrio[el.dataset.g]; else S.settings.musclePrio[el.dataset.g] = el.dataset.v; buzz(8); save(); render(); openMuscle(el.dataset.g); },
-  'mv-set': (el) => { const x = S.templates.flatMap((t) => t.exercises).find((e) => e.id === el.dataset.id); if (!x) return; x.sets = Math.max(1, Math.min(8, x.sets + +el.dataset.d)); buzz(8); save(); render(); openMuscle(UI.mvOpen); },   // v0.9.40 : fiche de l'exercice
+  'mv-set': (el) => { const x = S.templates.flatMap((t) => t.exercises).find((e) => e.id === el.dataset.id); if (!x) return; x.sets = Math.max(1, Math.min(8, x.sets + +el.dataset.d)); buzz(8); save(); render(); openMuscle(UI.mvOpen); srSay(tr(pl(x.sets) ? '{n} séries' : '{n} série', { n: x.sets })); },   // v0.9.40 : fiche de l'exercice
   'memo-chip': (el) => { const t = $('#memo-txt') as HTMLTextAreaElement; if (!t) return; const v = t.value.trim(); t.value = `${v}${v && !/[,;]$/.test(v) ? ', ' : v ? ' ' : ''}${el.dataset.t.toLowerCase()} `; t.focus(); t.setSelectionRange(t.value.length, t.value.length); },
   'memo-save': () => {
     const v = (($('#memo-txt') as HTMLTextAreaElement)?.value || '').trim().replace(/[,\s]+$/, ''), k = norm(UI.memoFor || '');
@@ -650,6 +659,7 @@ export const ACTIONS = {
     // v0.10.153 : un poids saisi mais hors limites a son propre message (avant : « Indique ton poids », comme si le champ était vide)
     const here = obSteps(d)[UI.ob || 0];
     if (here === 'you' && d.weight == null) { const typed = ($('#ob-weight') as HTMLInputElement)?.value.trim(); toast(typed ? tr('Poids entre {a} et {b} {u}', { a: Math.round(bwv(30)), b: Math.round(bwv(250)), u: BU() }) : tr('Indique ton poids : il sert à tout le reste')); $('#ob-weight')?.focus(); return; }
+    const doubt = here === 'you' ? obDoubt(d) : null; if (doubt) { toast(doubt[1]); $(`#${doubt[0]}`)?.focus(); return; }
     if (here === 'mine' && !mineOk(d)) return;
     if (here === 'rhythm') { goalReset(d); goalMonths(d); }   // le récap recalcule l'objectif proposé
     if (here === 'cardio') d.cardio = obCardio(d);   // la proposition devient un choix
@@ -662,7 +672,7 @@ export const ACTIONS = {
   },
   'ob-db': (b) => { const d = UI.obP; obRead(d); d.dbOne ??= onePair(); d.db = +b.dataset.v || null; d.dbAsked = true; buzz(6); renderOnboard(true); },
   'ob-db-one': () => { const d = UI.obP, G = dbGear(); obRead(d); d.dbOne = !(d.dbOne ?? onePair()); if (!d.dbAsked) { d.db = G?.max || null; d.dbAsked = true; } buzz(6); renderOnboard(true); },
-  'ob-cy': (b) => { const d = UI.obP, k = b.dataset.k; obRead(d); d[k] = Math.min(k === 'plen' ? 10 : 45, Math.max(k === 'plen' ? 2 : 20, (d[k] || CY[k]) + +b.dataset.d)); buzz(6); renderOnboard(true); },
+  'ob-cy': (b) => { const d = UI.obP, k = b.dataset.k; obRead(d); d[k] = Math.min(k === 'plen' ? 10 : 45, Math.max(k === 'plen' ? 2 : 20, (d[k] || CY[k]) + +b.dataset.d)); buzz(6); renderOnboard(true); srSay(`${d[k]} ${tr('j')}`); },
   'ob-why': () => { UI.obP.why = !UI.obP.why; buzz(6); renderOnboard(true); },
   'ob-tpl': (b) => { const d = UI.obP; d.openTpl = d.openTpl === +b.dataset.i ? null : +b.dataset.i; buzz(6); unfold(`[data-action="ob-tpl"][data-i="${b.dataset.i}"]`, () => renderOnboard(true)); },
   // v0.10.63 · choix des unités dès l'inscription : poids du corps et distances (les charges se règlent dans Réglages, car elles se convertissent)
@@ -670,7 +680,7 @@ export const ACTIONS = {
     save(); buzz(6); renderOnboard(true); },
   'ob-goalkg': (b) => {
     const d = UI.obP; obRead(d);
-    const next = round1((d.goalKg ?? d.weight) + +b.dataset.d), g = GOALS[d.goal];
+    const next = round1((d.goalKg ?? d.weight) + +b.dataset.d), g = GOALS[d.goal]; setTimeout(() => srSay(`${bwN(d.goalKg)} ${BU()}`), 0);   // à la butée aussi : le chiffre redit qu'il n'a pas bougé
     if (+b.dataset.d < 0 && d.weight && next < goalFloor(d) - 0.05) { d.bump = -1; buzz([25, 50, 25]); renderOnboard(true); return; }   // v0.10.201 : pas sous la zone santé
     // au-delà de la butée des calories : on ne bouge pas, on le montre (chiffre et bouton qui secouent, vibration)
     const away = Math.abs(next - (d.weight || 0)) > Math.abs((d.goalKg ?? d.weight) - (d.weight || 0));   // v0.9.61 : revenir vers son poids reste toujours possible
@@ -679,7 +689,7 @@ export const ACTIONS = {
   },
   // v0.10.168 : un double toucher sur « Suivant » ne saute pas d'étape et ne termine pas la présentation sans montrer le plan
   'ob-end': () => { if (Date.now() - obAt < 400) return; obFinish(true); },
-  'ob-skip': () => { UI.obP = obDraft(); obFinish(true); toast(tr('Programme de départ créé : tout se règle dans Profil')); },
+  'ob-skip': () => { const goal = UI.obP?.goal; UI.obP = { ...obDraft(), ...(goal ? { goal } : {}) }; obFinish(true); toast(tr('Programme de départ créé : tout se règle dans Profil')); },
   'ob-close': () => { UI.ob = 0; UI.obP = null; UI.obOpen = false; renderOnboard(); },
   // v0.10.1 · changer de thème ne redessine plus tout l'écran : le bouton choisi et la phrase dessous changent sur place
   // v0.10.12 · langue : on redessine tout, barre d'onglets comprise
@@ -934,7 +944,7 @@ export const ACTIONS = {
     if (!confirm(tr('Supprimer la séance « {x} » du {d} ? Elle sort de l\'historique et de la série. Les charges déjà ajustées pour la prochaine fois ne changent pas.', { x: tr(s.name), d: fmtDate(s.date, { day: 'numeric', month: 'long' }) }))) return;
     // v0.10.154 : le résumé et les scores envoyés aux amis suivent tout de suite (avant : à la synchro suivante)
     S.sessions = S.sessions.filter((x) => x !== s);
-    redoRecords(new Set((s.results || []).map((r) => norm(r.name))), s.date); levelKeep();   // v0.10.234 : trophées des séances suivantes et niveau recalculés, comme après une correction
+    const names = new Set<string>((s.results || []).map((r) => norm(r.name))); redoRecords(names, s.date); goalsBack(names); levelKeep();   // v0.10.234 : trophées des séances suivantes et niveau recalculés, comme après une correction
     save(); closeSheet(); render(); toast(tr('Séance supprimée'));
     if (cloudUser()) { cloudPushSummary(); cloudPushScores(); }
   },
@@ -959,9 +969,10 @@ export const ACTIONS = {
     });
   },
   'warm-set': (el) => {
-    const it = curItem(el), k = +el.dataset.k; startNow(S.active);
+    const it = curItem(el), k = +el.dataset.k, on = document.activeElement === el && el.matches?.('.warm-next'); startNow(S.active);
     it.warmDone = (it.warmDone || 0) > k ? k : k + 1;   // toucher une série faite la décoche
     buzz(15); save(); render();
+    if (on) $('#view .warm-next')?.focus?.({ preventScroll: true });   // au clavier : la série légère suivante, pas « Série 1 terminée »
   },
   plates: (el) => openPlates(+el.dataset.i),
   'plate-type': (el) => {
@@ -1028,7 +1039,7 @@ export const ACTIONS = {
       while (it.log.length < it.sets) it.log.push({ reps: it.reps, w: setWeight(it, it.log.length), ...(it.uni ? { l: it.reps, r: it.reps } : {}) });
       const r = logOutcome(it);
       if (r.w != null) it.w = r.w;
-      if (r.o !== 'done') { o = r.o; toast(tr(r.o === 'fail' ? (it.firstW ? '{n} {u} à la série la plus dure : on ajuste la prochaine fois' : it.fails >= 1 ? '{n} {u} à la série la plus dure : la prochaine fois, un peu plus léger' : '{n} {u} à la série la plus dure : on retente la prochaine fois') : '{n} {u} minimum : plus facile que prévu', { n: r.actual, u: timed(it.name) ? 's' : 'reps' })); commit(r.actual, true); return; }
+      if (r.o !== 'done') { o = r.o; toast(tr(r.o === 'fail' ? failSays(it, r.actual) : '{n} {u} minimum : plus facile que prévu', { n: r.actual, u: timed(it.name) ? 's' : 'reps' })); commit(r.actual, true); return; }
     }
     const secs = timed(it.name), unit = secs ? 's' : 'reps', top = secs ? 600 : Math.max(100, it.reps + 20), partial = it.setsDone > 0 && it.setsDone < it.sets && it.log?.length > 0;
     // v0.10.232 : en cours d'exercice, « Raté » parle de la série du moment : elle est notée, les autres restent ; s'il en reste, on propose plus léger
@@ -1063,10 +1074,10 @@ export const ACTIONS = {
     { action: 'abandon', html: abandonHTML() },
   ])),
   abandon: () => {
-    // v0.10.294 : la seule perte définitive de la séance, à un doigt de « Valider ce qui est fait » : elle se rattrape quelques secondes (muscu ; le GPS d'un cardio est déjà coupé)
-    const a = S.active, keep = a && a.kind !== 'cardio' && begun(a) ? a : null, rest = keep && restNow();   // v0.10.302 : « Annuler » rend aussi le repos en cours
+    // v0.10.294 : la seule perte définitive de la séance, à un doigt de « Valider ce qui est fait » : elle se rattrape quelques secondes (v0.10.309 : un cardio aussi, le chrono et le GPS repartent avec cardioTick)
+    const a = S.active, keep = a && (a.kind === 'cardio' ? a.run : begun(a)) ? a : null, rest = keep && restNow();   // v0.10.302 : « Annuler » rend aussi le repos en cours
     closeSheet(); gpsStop(); S.active = null; stopTimer(); keepAwake(false); hideToast(); save(); render(true, 'zoom');
-    if (keep) toast(tr('Séance abandonnée'), () => { if (S.active) return; S.active = keep; UI.mini = null; UI.open = null; UI.lastOpen = null; keepAwake(true); save(); if (rest) backToRest(rest); render(true, 'up'); backToEx(); });
+    if (keep) toast(tr('Séance abandonnée'), () => { if (S.active || S.outing) return; S.active = keep; UI.mini = null; UI.open = null; UI.lastOpen = null; keepAwake(true); save(); if (rest) backToRest(rest); render(true, 'up'); backToEx(); });
   },
   finish: (el) => {
     const asked = !!el?.closest?.('#sheet');   // « Valider ce qui est fait » : la question est déjà posée
@@ -1410,7 +1421,8 @@ export const ACTIONS = {
   'body-local': () => {   // v0.9.73 : données de santé gardées sur le téléphone (ou de nouveau sauvegardées en ligne)
     const on = S.settings.bodyLocal !== true;
     if (on && cloudUser() && !confirm(tr('Garder poids, mensurations et repas seulement sur ce téléphone ? Ils seront retirés de la sauvegarde en ligne à la prochaine synchronisation, et tes autres appareils garderont leur propre copie.'))) { render(); return; }
-    S.settings.bodyLocal = on; save(); buzz(8); render(); toast(tr(on ? 'Poids, mensurations et repas : seulement sur ce téléphone' : 'Poids, mensurations et repas : de nouveau sauvegardés'));
+    S.settings.bodyLocal = on; if (on) S.settings.bodyN = (S.settings.bodyN || 0) + 1; save(); buzz(8);   // bodyN : le compte va être vidé de ces listes, l'autre appareil doit le savoir (sync.ts)
+    render(); toast(tr(on ? 'Poids, mensurations et repas : seulement sur ce téléphone' : 'Poids, mensurations et repas : de nouveau sauvegardés'));
   },
   'export-csv': async () => {   // v0.9.73 : séances (une ligne par série) et pesées, pour un tableur
     const name = `forme-${getLang() === 'en' ? 'workouts' : 'seances'}-${dk()}.csv`, blob = new Blob([csvExport()], { type: 'text/csv;charset=utf-8' }), file = new File([blob], name, { type: 'text/csv' });
@@ -1759,8 +1771,11 @@ export function boot() {
       const el = e.target.closest?.('[data-action]'), root = el?.closest?.('#sheet-body, #onboard');
       const attrs = el ? [...el.attributes].filter((a) => a.name.startsWith('data-') && a.name !== 'data-from' && a.name !== 'data-to') : [];
       // v0.10.196 : pas pour les pas de la présentation (Suivant, Retour) : la lecture doit repartir du titre de la nouvelle étape
-      back = root && attrs.length && !['ob-next', 'ob-back', 'ob-end', 'ob-skip'].includes(el.getAttribute('data-action')) ? { root, sig: el.tagName.toLowerCase() + attrs.map((a) => `[${a.name}="${CSS.escape(a.value)}"]`).join('') } : null;
-      if (back) setTimeout(() => { const b = back; back = null; if (!b || (document.activeElement && document.activeElement !== document.body)) return; const s = $('#sheet'), n = b.root.isConnected && (b.root.querySelector(b.sig) || (b.root.id === 'sheet-body' && !s.hidden && !s.classList.contains('closing') ? s.querySelector('.sheet-panel') : null)); if (n) try { n.focus({ preventScroll: true }); } catch (x) {} }, 0);
+      back = root && attrs.length && !['ob-next', 'ob-back', 'ob-end', 'ob-skip'].includes(el.getAttribute('data-action')) ? { root, name: root.id === 'sheet-body' ? $('#sheet-title')?.textContent : '', sig: el.tagName.toLowerCase() + attrs.map((a) => `[${a.name}="${CSS.escape(a.value)}"]`).join('') } : null;
+      if (back) setTimeout(() => { const b = back; back = null; if (!b) return; const s = $('#sheet'), a = document.activeElement as HTMLElement | null;
+        // la même feuille redessinée par showSheet() (portions d'une recette) : le focus vient d'y être posé en haut, il revient sur le bouton touché ; grisé, sur son voisin
+        if (a && a !== document.body) { if (b.name && a.matches('#sheet .sheet-panel') && $('#sheet-title').textContent === b.name && b.root.querySelector(b.sig)) landOn(b.root, b.sig)?.focus({ preventScroll: true }); return; }
+        const n = b.root.isConnected && (b.root.querySelector(b.sig) || (b.root.id === 'sheet-body' && !s.hidden && !s.classList.contains('closing') ? s.querySelector('.sheet-panel') : null)); if (n) try { n.focus({ preventScroll: true }); } catch (x) {} }, 0);
     }, true);
   }
   // Clavier : les éléments qui ne sont pas de vrais boutons (cases du calendrier) se déclenchent aussi avec Entrée ou Espace.

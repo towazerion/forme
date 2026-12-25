@@ -8,7 +8,7 @@ import { LANGS, getLang, pl, tr } from './i18n.ts';
 import { AV_COLORS, amisFeedHTML, avatar, dropSessionPhoto, weeksOf } from './amis.ts';
 import { cleanEmail, CLOUD, cloudAddFriend, cloudAnswerFriend, cloudBlock, cloudBoot, cloudCache, cloudCheer, cloudDeleteAccount, cloudGoogle, cloudInvitePreview, cloudJoinChallenge, cloudMsg, cloudNonce, cloudNudge, cloudOn, cloudPostSession, cloudPushScores, cloudPushSummary, cloudPut, cloudQueue, cloudRefresh, cloudRemoveFriend, cloudReport, cloudRpc, cloudSendCode, cloudSignOut, cloudState, cloudUnpost, cloudUser, cloudVerify, foreignData, validEmail, lateOnline, cloudLate } from './cloud.ts';
 import { confirmClubJoin } from './clubs.ts';
-import { $, S, UI, addDays, daysBetween, defaults, dk, esc, exName, fmtDate, forgetLocal, fromKey, round1, save, setS, weekStart } from './core.ts';
+import { $, S, UI, addDays, daysBetween, defaults, dk, esc, exName, fmtDate, forgetLocal, fromKey, round1, save, setS, weekStart, pct } from './core.ts';
 import { cyc } from './cycle.ts';
 import { defaultVis, friendActsHTML, friendExtrasHTML, friendLine, momentsOn, refreshPost, duoCardHTML, ACTIONS_FEEDLIFE } from './feedlife.ts';
 import { mountLumi, ambient } from './fx.ts';
@@ -17,7 +17,7 @@ import { onlineLevel } from './level.ts';
 import { renderOnboard } from './main.ts';
 import { avOf, heroHTML, monthYear, showcaseHTML, syncProfile } from './profile.ts';
 import { PDB, setPhotos, PHOTOS } from './progress.ts';
-import { friendFollowHTML, isAdult, isPubEvent, modLineHTML, myPub, pubCheer, pubForMe, pubOn, pubSettingsHTML, refreshFollowBtn, reportItem, resetPub, syncAdult } from './public.ts';
+import { PUB, friendFollowHTML, isAdult, isPubEvent, modLineHTML, myPub, pubCheer, pubForMe, pubOn, pubSettingsHTML, refreshFollowBtn, reportItem, resetPub, syncAdult } from './public.ts';
 import { PAGES, canRerender, render } from './render.ts';
 import { CH_TYPES, activeDuel, addChallenge, appUrl, chGoal, chName, chPeriodTxt, chVal, challengeState, cleanStr, isDay, myName, openShareLink, parseChallenge, parseTemplate, readLink, social, myShown, duelStart, deadDuel, deadTxt, spanTxt, duelOn, settleChallenges } from './social.ts';
 import { BACKUP_MAX, backupNow, backupShare, backupSoon, clearBase, forgetVault, hasSecret, healthOk, healthToAsk, moTxt, onlyHere, phoneHasMore, phoneIsEmpty, photoSync, restoreBackup, setOnSynced, slimMeals, syncAfterSignIn, unlockVault, photoKnown } from './sync.ts';
@@ -44,9 +44,8 @@ export function agoTxt(iso, now = Date.now()) {
   const m = Math.max(0, Math.round((now - t) / 60000));
   if (m < 2) return tr('à l\'instant');
   if (m < 60) return tr('il y a {n} min', { n: m });
-  const h = Math.round(m / 60);
-  if (h < 24) return tr('il y a {n} h', { n: h });
-  const d = Math.round(h / 24);
+  const h = Math.round(m / 60), d = daysBetween(dk(new Date(t)), dk(new Date(now)));   // v0.10.309 : des jours du calendrier, comme l'intertitre au-dessus (« Hier », et « il y a 2 jours » dessous)
+  if (h < 24 || d < 1) return tr('il y a {n} h', { n: h });
   return d === 1 ? tr('hier') : d < 7 ? tr('il y a {n} jours', { n: d }) : tr('le {d}', { d: fmtDate(dk(new Date(t)), { day: 'numeric', month: 'short' }) });
 }
 /** Jours depuis la dernière séance d'un ami (d'après son résumé), ou null. */
@@ -82,6 +81,7 @@ export function onlineSync(force = false) {
     // v0.10.186 : rien n'est appliqué si le compte a changé entre-temps, ni sur les données d'un autre compte (défis du club, profil copié dans les réglages)
     .then((c) => { if (cloudUser()?.id !== who || foreignData()) return c;
       if (cloudState().backupErr === 'offline') backupSoon(1500);   // v0.10.289 : le réseau répond de nouveau : la sauvegarde ratée repart, même si le téléphone n'a pas annoncé son retour
+      if (cloudState().invite) sendInvite().then((ok) => { if (ok) onlineSync(true); });
       syncChallenges(c); settleChallenges(); syncDuos(c); syncAdult();   // v0.10.118 : un âge passé sous 18 ans retire aussi le profil public (Découvrir n'est alors plus ouvert pour le faire)
       syncProfile(c?.me).then(() => { onlineLevel(c?.me, true); if (UI.tab === 'settings' && canRerender()) render(); }).catch(() => {}); photoSync().then((n) => { if (n && UI.tab === 'progress' && !inSess()) render(); }); healthAskSoon();
       delete (PAGES as any).friends;   // v0.9.90 : la page Amis gardée en mémoire sera refaite avec le fil frais
@@ -229,8 +229,8 @@ export function duelHTML(c, me, label = true, d = activeDuel()) {
     : `${tr('En % de vos programmes : chacun a ses chances.')} ${st.left ? tr(pl(st.left) ? 'Encore {n} jours.' : 'Encore {n} jour.', { n: st.left }) : tr('Dernier jour.')}`;
   return `${label ? `<div class="section-label">${tr('Duel de la semaine')}</div>` : ''}
     <button class="card duel" data-action="ch-open" data-id="${esc(d.id)}">
-      <span class="duel-vs"><span class="side">${avatar(me, myName(), true)}<b>${hush ? '–' : `${st.v} %`}</b><small>${tr('Toi')}</small></span><span class="vs">VS</span>
-        <span class="side">${avatar(oid, oname)}<b>${waiting ? '…' : `${st.other} %`}</b><small>${esc(oname)}</small></span></span>
+      <span class="duel-vs"><span class="side">${avatar(me, myName(), true)}<b>${hush ? '–' : pct(st.v)}</b><small>${tr('Toi')}</small></span><span class="vs">VS</span>
+        <span class="side">${avatar(oid, oname)}<b>${waiting ? '…' : pct(st.other)}</b><small>${esc(oname)}</small></span></span>
       <span class="duel-bar" aria-hidden="true"><i style="width:${hush ? 0 : (st.v / total) * 100}%"></i><u style="width:${waiting || hush ? 0 : (st.other / total) * 100}%"></u></span>
       <span class="small muted duel-line">${line}</span></button>
     ${props ? `<div class="card social-card">${props}</div>` : ''}`;
@@ -459,6 +459,13 @@ export function syncGate() {
   }
   else if (el && !el.classList.contains('closing')) { el.classList.add('closing'); setModal(false); ambient(); setTimeout(() => el.remove(), 320); }
 }
+/** La demande à la personne qui m'a envoyé son lien. v0.10.309 : le réseau tombe pendant la connexion : elle repart à la prochaine lecture (avant, l'invitation était oubliée sans un mot, et le premier ami avec). */
+export async function sendInvite() {
+  const o = cloudState(), code = o.invite; if (!code) return false;
+  delete o.invite; cloudPut(o);
+  try { const name = await cloudAddFriend(code); cloudRpc('set_inviter', { p_code: code }).catch(() => {}); toast(tr('Demande envoyée à {x}', { x: name })); return true; }
+  catch (e) { if (!e?.status || e.status >= 500) { const n = cloudState(); n.invite = code; cloudPut(n); } return false; }   // code périmé : tant pis
+}
 export async function signInDone() {
   closeSheet();
   toast(tr('Connexion réussie'));
@@ -472,11 +479,7 @@ export async function signInDone() {
   if (r && r.other) { UI.gateHold = true; return openOtherPhone(r.backup); }
   UI.gate = null; UI.signin = null; UI.gateOpen = false; syncGate();
   claimPhone();
-  const o = cloudState();
-  if (o.invite) {
-    const code = o.invite; delete o.invite; cloudPut(o);
-    try { const name = await cloudAddFriend(code); await cloudRpc('set_inviter', { p_code: code }); toast(tr('Demande envoyée à {x}', { x: name })); } catch (e) { /* code périmé : tant pis */ }
-  }
+  await sendInvite();
   const o2 = cloudState();
   if (o2.clubInvite) {   // lien de club ouvert avant d'avoir un compte
     const code = o2.clubInvite, by = o2.clubInviter; delete o2.clubInvite; delete o2.clubInviter; cloudPut(o2);
@@ -520,6 +523,7 @@ export function openHealthAsk() {
   showSheet();
 }
 export function setHealth(on) {
+  if (!on && S.settings.healthCloud === true) S.settings.healthN = (S.settings.healthN || 0) + 1;   // le compte va être vidé du cycle, l'autre appareil doit le savoir (sync.ts)
   S.settings.healthCloud = on; save();
   backupNow();
   toast(on ? tr('Ton cycle sera sauvegardé') : tr('Ton cycle reste sur ce téléphone'));
@@ -748,11 +752,13 @@ export const ACTIONS_FRIENDS = {
   'fr-cheer': async (el) => {
     const id = +el.dataset.id, k = el.dataset.k, c = cloudCache(), me = cloudUser()?.id;
     if (!c || !me) return;
-    if (isPubEvent(id)) { pubCheer(id, k); buzz(10); refreshPost(); return; }   // séance publique (js/public.ts)
+    const known = [...c.feed, ...(c.gfeed || [])].some((e) => e.id === id);   // v0.10.309 : un ami au profil public est aussi dans Découvrir : son bravo reste celui d'un ami (depuis l'accueil, rien ne changeait, et le 2e appui le retirait)
+    if (isPubEvent(id) && !known) { pubCheer(id, k); buzz(10); refreshPost(); return; }   // séance publique (js/public.ts)
+    const isMine = (x) => x.event_id === id && x.from_user === me, pubWas = PUB.extras.cheers; PUB.extras.cheers = pubWas.filter((x) => !isMine(x));
     // tout de suite à l'écran, puis confirmé (ou annulé) par le serveur
     const prev = c.cheers.slice(), away = !!el.closest?.('.mv-line, .gest-row, .nt-row, .cl-ev, .ch-board');   // donné ailleurs que sous une carte du fil
-    const had = c.cheers.find((x) => x.event_id === id && x.from_user === me);
-    c.cheers = c.cheers.filter((x) => !(x.event_id === id && x.from_user === me));
+    const had = c.cheers.find(isMine) || pubWas.find(isMine);   // le bouton allumé par le fil public (bravo donné sur un autre téléphone) se retire aussi
+    c.cheers = c.cheers.filter((x) => !isMine(x));
     if (!had || had.kind !== k) c.cheers.unshift({ event_id: id, from_user: me, to_user: [...c.feed, ...(c.gfeed || [])].find((e) => e.id === id)?.user_id, kind: k, created_at: new Date().toISOString() });
     // v0.10.157 : le bouton touché change tout de suite, même dans une fiche que render() ne refait pas (fiche d'un défi) : sinon on retouchait et le bravo partait
     const on = !had || had.kind !== k, mark = (v) => { el.classList?.toggle('on', v); el.setAttribute?.('aria-pressed', String(v)); if (el.closest?.('.nt-row')) { el.disabled = v; el.textContent = tr(v ? 'C\'est envoyé' : 'Bravo'); } };
@@ -761,7 +767,7 @@ export const ACTIONS_FRIENDS = {
     render(); refreshPost();
     if (away && UI.justCheer === id) toast(tr('Bravo envoyé à {x}', { x: nameOf([...c.feed, ...(c.gfeed || [])].find((e) => e.id === id)?.user_id, c) }), () => ACTIONS_FEEDLIFE['post-reply']({ dataset: { id: String(id) } }), tr('Un mot ?'));   // v0.10.286 : depuis l'accueil, rien ne se passait
     // v0.10.264 : le serveur retire un bravo déjà là ; s'il répond « retiré » alors qu'on voulait le donner, on le redonne une fois
-    try { const got = await cloudCheer(id, k); if (on && got == null) await cloudCheer(id, k); } catch (e) { const o2 = cloudState(); o2.cache.cheers = prev; cloudPut(o2); mark(!!had); render(); refreshPost(); toast(cloudMsg(e)); }
+    try { const got = await cloudCheer(id, k); if (on && got == null) await cloudCheer(id, k); } catch (e) { const o2 = cloudState(); o2.cache.cheers = prev; cloudPut(o2); PUB.extras.cheers = pubWas; mark(!!had); render(); refreshPost(); toast(cloudMsg(e)); }
   },
   'fr-unpost': (el) => { closeSheet(); cloudUnpost(el.dataset.id); dropSessionPhoto(el.dataset.id); const c = cloudCache(); if (c) { const o = cloudState(); const mineOut = (e) => e.data?.u !== el.dataset.id || e.user_id !== cloudUser().id; o.cache.feed = c.feed.filter(mineOut); if (Array.isArray(o.cache.gfeed)) o.cache.gfeed = o.cache.gfeed.filter(mineOut); cloudPut(o); } if (UI.summary && String(UI.summary.posted) === el.dataset.id) { UI.summary.posted = null; UI.summary.unposted = true; } render(); toast(tr('Séance retirée de ton activité')); },
   'fr-join': async (el) => {

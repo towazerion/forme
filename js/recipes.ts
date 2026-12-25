@@ -1,3 +1,4 @@
+import { usualRow } from './mealtext.ts';
 import { pl, tr } from './i18n.ts';
 import { $, S, UI, dec, esc, fold, norm, num, round1, save, uid, U, dk } from './core.ts';
 import { BASE } from './foods.ts';
@@ -5,7 +6,7 @@ import { AVOID, DIETS, SLOT_CODE, foodHits, slotNow, bigFoods } from './home.ts'
 import { pregInfo } from './mama.ts';
 import { macroLine, openPortion } from './nutrition.ts';
 import { RECIPES, contentOk, withContent } from './content.ts';
-import { buzz, ic, showSheet, toast } from './ui.ts';
+import { buzz, ic, showSheet, srSay, toast } from './ui.ts';
 /* Forme · recipes.ts (v0.10.209) : recettes et liste de courses.
    - les recettes de Forme (js/recipedata.ts), filtrées par le régime et les allergies choisis dans Mon plan ;
    - tes recettes (S.recipes) : ingrédients au gramme, calories et macros calculées ; chaque ingrédient garde ses valeurs
@@ -99,6 +100,7 @@ export function recPreg(r: Rec): string[] {
   if (has(/^(Salade verte|Tomate|Concombre|Carottes|Fraises|Poivron|Poire|Mangue|Avocat|Courgette|Pomme$)/)) out.push('Lave bien les fruits et les crudités.');
   return out;
 }
+const portTxt = (n: number) => tr(pl(n) ? '{n} portions' : '{n} portion', { n });
 export function openRecipe(id: string, n = 0) {
   if (!contentOk) return withContent(() => openRecipe(id, n));
   const r = recOf(id); if (!r) return openRecipes();
@@ -106,7 +108,7 @@ export function openRecipe(id: string, n = 0) {
   $('#sheet-title').textContent = tr(r.name);
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 8px">${[r.min ? `${r.min} min` : '', tr('par portion')].filter(Boolean).join(' · ')}</p>
     <div class="portion-val rc-val"><b>${v.k}</b><small>kcal</small><span>${macroLine({ pr: v.p, cc: v.c, ff: v.f })}</span></div>
-    <div class="row between rc-n"><b>${tr('Ingrédients')}</b><span class="rc-step"><button class="icon" data-action="rc-n" data-d="-1" ${N <= 1 ? 'disabled' : ''} aria-label="${tr('Moins')}">${ic('minus')}</button><span>${tr(pl(N) ? '{n} portions' : '{n} portion', { n: N })}</span><button class="icon" data-action="rc-n" data-d="1" ${N >= 12 ? 'disabled' : ''} aria-label="${tr('Plus')}">${ic('plus')}</button></span></div>
+    <div class="row between rc-n"><b>${tr('Ingrédients')}</b><span class="rc-step"><button class="icon" data-action="rc-n" data-d="-1" ${N <= 1 ? 'disabled' : ''} aria-label="${tr('Portions')}${tr(' :')} ${tr('Moins')}">${ic('minus')}</button><span>${portTxt(N)}</span><button class="icon" data-action="rc-n" data-d="1" ${N >= 12 ? 'disabled' : ''} aria-label="${tr('Portions')}${tr(' :')} ${tr('Plus')}">${ic('plus')}</button></span></div>
     <ul class="rc-ing">${r.ing.map(([a, g]) => { const [nm, w] = rawOf(a, (g * N) / r.n);
       // v0.10.248 · sa recette : la quantité tapée (cuite), et le cru à côté (« 600 g » devenait « 230 g » sans un mot)
       if ((r as any).mine && a in RAW) return `<li><span>${esc(tr(a))}</span><b>${qtyTxt(a, (g * N) / r.n)}<small> · ${tr('soit {q} cru', { q: qtyTxt(nm, w) })}</small></b></li>`;
@@ -132,7 +134,7 @@ function recEdit() {
   const v = perPortion(e);
   $('#sheet-title').textContent = tr(e.id ? 'Modifier ma recette' : 'Ma recette');
   $('#sheet-body').innerHTML = `<label class="field" style="margin-top:8px"><span>${tr('Nom')}</span><input id="rc-name" type="text" maxlength="60" autocomplete="off" value="${esc(e.name)}" placeholder="${tr('Ex. : gratin du dimanche')}"></label>
-    <div class="se-row tm-row"><span>${tr('Portions')}</span><button class="icon" data-action="rc-en" data-d="-1" aria-label="${tr('Moins')}">${ic('minus')}</button><b class="se-val">${e.n}</b><button class="icon" data-action="rc-en" data-d="1" aria-label="${tr('Plus')}">${ic('plus')}</button></div>
+    <div class="se-row tm-row"><span>${tr('Portions')}</span><button class="icon" data-action="rc-en" data-d="-1" aria-label="${tr('Portions')}${tr(' :')} ${tr('Moins')}">${ic('minus')}</button><b class="se-val">${e.n}</b><button class="icon" data-action="rc-en" data-d="1" aria-label="${tr('Portions')}${tr(' :')} ${tr('Plus')}">${ic('plus')}</button></div>
     <div class="section-label" style="margin:14px 0 2px">${tr('Ingrédients')}</div>
     ${e.ing.map((x, i) => `<div class="rc-row"><span class="grow">${esc(tr(x[0]))}</span><label><input type="text" inputmode="numeric" maxlength="5" data-rc="${i}" value="${Math.round(x[1])}" aria-label="${esc(tr('Quantité de {x}', { x: tr(x[0]) }))}"><small>${unitOf(x[0])}</small></label><button class="icon" data-action="rc-idel" data-i="${i}" aria-label="${esc(tr('Retirer {x}', { x: tr(x[0]) }))}">${ic('x')}</button></div>`).join('') || `<p class="small muted" style="margin:6px 0">${tr('Cherche un aliment, puis règle les grammes.')}</p>`}
     <input id="rc-iq" type="search" enterkeyhint="search" autocomplete="off" aria-label="${tr('Ajouter un ingrédient')}" placeholder="${tr('Ajouter un ingrédient (riz, œuf…)')}" style="margin-top:8px"><div id="rc-hits" class="food-list rc-hits"></div>
@@ -156,7 +158,8 @@ export function recInput(el: HTMLInputElement) {
   if (el.id === 'rc-q') $('#rc-list').innerHTML = recListHTML(el.value);
   else if (el.dataset.rc != null) { recRead(); $('#rc-tot').innerHTML = totHTML(perPortion(UI.rcE)); }
   else if (el.id === 'rc-iq') {
-    const hits = foodHits(el.value, 12);
+    // v0.10.309 · l'aliment courant d'abord, comme dans « Ajouter un repas » : « lentilles corail » ne proposait que des pâtes aux lentilles
+    const us = usualRow(el.value), all = foodHits(el.value, 12), hits = us && all[0]?.[0] !== us[0] ? [us.slice(0, 6), ...all.filter((h) => h[0] !== us[0])].slice(0, 12) : all;
     $('#rc-hits').innerHTML = hits.map((h) => `<button class="food-row" data-action="rc-iadd" data-x="${esc(JSON.stringify(h))}"><span class="grow"><b>${esc(tr(h[0]))}</b><br><span class="small muted">${Math.round(h[1])} kcal · ${tr('{n} g prot.', { n: dec(round1(h[2])) })} · 100 ${unitOf(h[0])}</span></span>${ic('plus')}</button>`).join('') || (el.value.trim() ? `<p class="empty">${tr(bigFoods() ? 'Aucun aliment trouvé.' : 'La grande liste d\'aliments n\'est pas encore arrivée. Réessaie avec du réseau.')}</p>` : '');
   }
 }
@@ -201,12 +204,12 @@ export const ACTIONS_REC: Record<string, (el: any) => any> = {
   'rc-open': (el) => { UI.rcE = null; if (el?.closest?.('#view')) UI.mealSlot = slotNow(); openRecipes(); },   // depuis l'écran Nutrition : le moment présent, pas le dernier ouvert
   'rc-f': (el) => { UI.rcF = el.dataset.v; buzz(6); const x = $('#rc-f').scrollLeft; $('#rc-f').innerHTML = filt(); $('#rc-f').scrollLeft = x; $('#rc-list').innerHTML = recListHTML($('#rc-q')?.value || ''); $('#rc-list').scrollTop = 0; },
   'rc-view': (el) => openRecipe(el.dataset.id),
-  'rc-n': (el) => { const c = UI.rcN; if (!c) return; buzz(6); const y = $('#sheet-body').scrollTop; openRecipe(c.id, Math.min(12, Math.max(1, c.n + +el.dataset.d))); $('#sheet-body').scrollTop = y; },
+  'rc-n': (el) => { const c = UI.rcN; if (!c) return; buzz(6); const y = $('#sheet-body').scrollTop; openRecipe(c.id, Math.min(12, Math.max(1, c.n + +el.dataset.d))); $('#sheet-body').scrollTop = y; srSay(portTxt(UI.rcN.n)); },
   'rc-eat': (el) => { const r = recOf(el.dataset.id); if (!r) return; const v = perPortion(r); openPortion({ name: r.mine ? r.name : tr(r.name), kcal: v.k, p: v.p, c: v.c, f: v.f, g: 0 }); },
   'rc-shop': (el) => { const r = recOf(el.dataset.id); if (!r) return; const n = shopAdd(r, UI.rcN?.id === r.id ? UI.rcN.n : r.n); buzz(12); toast(tr(pl(n) ? '{n} ingrédients ajoutés aux courses' : '{n} ingrédient ajouté aux courses', { n })); },
   'rc-new': () => openRecEdit(),
   'rc-edit': (el) => openRecEdit(el.dataset.id),
-  'rc-en': (el) => { recRead(); UI.rcE.n = Math.min(20, Math.max(1, UI.rcE.n + +el.dataset.d)); UI.rcE.touched = 1; buzz(6); keep(); },
+  'rc-en': (el) => { recRead(); UI.rcE.n = Math.min(20, Math.max(1, UI.rcE.n + +el.dataset.d)); UI.rcE.touched = 1; buzz(6); keep(); srSay(portTxt(UI.rcE.n)); },
   'rc-idel': (el) => { recRead(); UI.rcE.ing.splice(+el.dataset.i, 1); UI.rcE.touched = 1; buzz(6); keep(); },
   'rc-iadd': (el) => {
     recRead(); let h; try { h = JSON.parse(el.dataset.x); } catch (e) { return; }

@@ -1,10 +1,10 @@
 import { bravoLabel } from './feedlife.ts';
 import { calm, boardRow } from './duo.ts';
 import { clubFriends, shareText } from './moves.ts';
-import { LOC, pl, tr } from './i18n.ts';
+import { pl, tr } from './i18n.ts';
 import { AV_COLORS, FRIEND_WEEKS, avatar, weeksOf, fairWeeks } from './amis.ts';
 import { cloudCache, cloudCreateGuild, cloudGuildCode, cloudGuildColor, cloudInvitePreview, cloudJoinGuild, cloudKick, cloudLeaveGuild, cloudMsg, cloudOn, cloudPut, cloudQueue, cloudRenameGuild, cloudReport, cloudRpc, cloudState, cloudUser } from './cloud.ts';
-import { $, addDays, daysBetween, distT, dk, esc, fmtDate, round1, save, UI, weekStart, S } from './core.ts';
+import { $, addDays, daysBetween, distT, dk, esc, fmtDate, round1, save, UI, weekStart, S, clockT } from './core.ts';
 import { agoTxt, busy, isFriendCode, nameOf, onlineSync, openSignIn, andList, waitCard } from './friends.ts';
 import { go, goTo } from './main.ts';
 import { countedActDays } from './rank.ts';
@@ -208,7 +208,7 @@ export function clubPageHTML(id, c = cloudCache()) {
   const k = clubChallenge(g, c);
   if (!k) return `<div class="card cl-ch" style="${col}">
       <div class="cl-top"><span class="cl-ico" aria-hidden="true">${ic('flag')}</span><span class="grow"><b>${tr('Pas de défi en cours')}</b><small>${tr('Un objectif commun sur le mois : chaque séance de chacun compte.')}</small></span></div>
-      ${(() => { const at = clubChallengeLock(g, c); return at ? `<p class="small muted soc-note">${tr('Nouveau défi possible à partir de {h}', { h: new Date(at).toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit' }) })}</p>`
+      ${(() => { const at = clubChallengeLock(g, c); return at ? `<p class="small muted soc-note">${tr('Nouveau défi possible à partir de {h}', { h: clockT(at) })}</p>`
         : `<button class="tinted block with-ic" data-action="club-ch-new" data-id="${g.id}">${ic('plus')}${tr('Lancer un défi du club')}</button>`; })()}</div>`;
   const { x, local } = k, n = 10, full = k.v > 0 ? Math.max(1, Math.round(k.pct * n)) : 0;   // une case dès la 1re séance
   const right = k.won ? tr('réussi, bravo à vous tous') : !local ? tr('tu ne participes pas') : k.soon ? tr('commence le {d}', { d: fmtDate(x.s, { day: 'numeric', month: 'long' }) }) : tr('tu en as fait {v}', { v: chVal(x, k.mine) });

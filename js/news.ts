@@ -6,8 +6,9 @@ import { ic, showSheet } from './ui.ts';
    Une pastille sur l'avatar tant qu'on ne l'a pas ouvert (seulement si on a déjà utilisé l'app), jamais de fenêtre qui s'impose.
    n : numéro de la dernière livraison de nouveautés ; à augmenter quand on ajoute une ligne en tête de liste.
    a : le bouton qui y mène [data-action, attributs]. */
-export const NEWS_N = 13;
+export const NEWS_N = 14;
 export const NEWS: { ic: string; t: string; d: string; a: [string, Record<string, string>?] }[] = [
+  { ic: 'progress', t: 'Touche une courbe', d: 'La valeur et la date du point s\'affichent : ta force, ton poids, tes mesures.', a: ['goto', { tab: 'progress', p: 'strength' }] },
   { ic: 'swap', t: 'Tout suit ton doigt', d: 'Balaie pour changer d\'écran, tire une feuille vers le bas pour la fermer.', a: ['goto', { tab: 'progress' }] },
   { ic: 'undo', t: 'Rien de tapé ne se perd', d: 'Une feuille fermée par erreur ? « Reprendre » remet ce que tu avais écrit.', a: ['meal-add'] },
   { ic: 'heart', t: 'Malade, l\'accueil s\'adapte', d: 'Une séance douce avec un rhume, du repos avec de la fièvre, puis un retour en douceur.', a: ['sick-open'] },

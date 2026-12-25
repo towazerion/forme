@@ -4,6 +4,7 @@ import { gearNow } from './away.ts';
 import { tr } from './i18n.ts';
 import { $, CATALOG, autoPick, JOINT, S, SWAP_RESET, UI, addDays, bodySvg, capacityOf, catalogOf, daysBetween, dk, equipSet, esc, exerciseSetup, fits, fmtDate, fold, groupOf, lvOf, norm, save } from './core.ts';
 import { cueOf, profileOf } from './plan.ts';
+import { dayPlan } from './day.ts';
 import { LIB } from './library.ts';
 import { mamaFlag } from './mama.ts';
 import { pauseSet } from './rank.ts';
@@ -194,8 +195,8 @@ export function careHeroNote(tpl, today = dk()) {
   const s = sickOn(), zs = careZones(today), cd: any = tpl?.cardio ? cdPlan(tpl.cardio, today) : null;   // coupure longue ou grossesse : leur propre phrase suffit
   let h = '';
   if (s?.k === 'light') {   // la fièvre a sa propre carte (bedHero) ; « Version douce » est le grand bouton vert (home.ts)
-    const d = sickDays(today);
-    h += `<div class="soft-offer care-offer">${ic('heart')}<span class="grow"><b>${d > 1 ? tr('Rhume léger, {d}ᵉ jour', { d }) : tr('Rhume léger')}</b>${tr(' : une séance douce ou une marche tranquille, si tu te sens d\'attaque.')}
+    const d = sickDays(today), rest = !['go', 'late'].includes(dayPlan(today)?.k || 'go');   // v0.10.309 : un jour de repos ou séance déjà faite, la carte disait « une séance douce » puis « tes muscles récupèrent, attends »
+    h += `<div class="soft-offer care-offer">${ic('heart')}<span class="grow"><b>${d > 1 ? tr('Rhume léger, {d}ᵉ jour', { d }) : tr('Rhume léger')}</b>${tr(rest ? ' : du repos aujourd\'hui, ou une marche tranquille si tu te sens d\'attaque.' : ' : une séance douce ou une marche tranquille, si tu te sens d\'attaque.')}
       ${sickLong(today) ? `<br><span class="care-doc">${tr('Ça dure : pense à consulter un médecin.')}</span>` : ''}</span>
       <span class="so-btns"><button class="tinted" data-action="care-better">${tr('Je vais mieux')}</button></span></div>`;
   } else if (!s && recovLeft() && (!cd || cd.ill)) {

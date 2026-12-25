@@ -357,7 +357,7 @@ export function cloudSessionEvent(s, hide: string[] = []) {
   if (s.cardio) return { kind: 'cardio', data: { n: cleanStr(s.name, 40), min, km: s.cardio.km ? round1(s.cardio.km) : undefined, u, v } };
   const seen = hide.length ? { ...s, results: s.results.filter((r) => !hide.includes(r.name)) } : s;   // le total de séries et les records ne comptent que ce qui est montré (« Séries 20 » pour 17 listées)
   const done = s.results.filter((r) => r.outcome !== 'skip');
-  const g = [...new Set<any>((done.length ? done : s.results).map((r) => groupOf(r.name)).filter(Boolean))].slice(0, 4);
+  const g = [...new Set<any>((done.length ? done : s.results).filter((r) => !hide.includes(r.name)).map((r) => groupOf(r.name)).filter(Boolean))].slice(0, 4);   // v0.10.309 : sans le groupe d'un exercice remplacé pour la santé (« Quadriceps » sans aucun exercice en face le laissait deviner)
   const rn = s.results.filter((r) => r.record && !hide.includes(r.name)).map((r) => cleanStr(r.name, 60)).slice(0, 3);
   // ex : noms des exercices faits (sans charges), pour « Faire cette séance » chez un ami
   const ex = [...new Set<any>(done.filter((r) => !hide.includes(r.name)).map((r) => cleanStr(r.name, 32)).filter(Boolean))].slice(0, 8);

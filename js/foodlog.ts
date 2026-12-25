@@ -1,9 +1,9 @@
 import { afterLeft } from './care.ts';
 import { mealListHTML } from './home.ts';
 import { kcalFloor } from './plan.ts';
-import { LOC, nf, pl, tr } from './i18n.ts';
-import { $, S, UI, addDays, dk, esc, fday, fold, foodStatus, fromKey, kcalGoalOf, kcalOf, mealsOf, num, protOf, round1, save, uid, weightStatus, avg7, targetAt, kcalBaseAt, fmtDate } from './core.ts';
-import { addMeals, openCustomMeal, openMealSheet, openPortion } from './nutrition.ts';
+import { nf, pl, tr } from './i18n.ts';
+import { $, S, UI, addDays, dk, esc, fday, fold, foodStatus, kcalGoalOf, kcalOf, mealsOf, num, protOf, round1, save, uid, weightStatus, avg7, targetAt, kcalBaseAt, fmtDate } from './core.ts';
+import { addMeals, openCustomMeal, openMealSheet, openPortion, portionGrams } from './nutrition.ts';
 import { render } from './render.ts';
 import { offered } from './saisie.ts';
 import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
@@ -154,7 +154,7 @@ export function weekAvg(today = dk()) {
 }
 export function weekAvgHTML(today = dk()) {
   const W = weekAvg(today); if (W.n < 2) return '';
-  const max = Math.max(...W.days.map((x) => Math.max(x.kc, x.goal))) * 1.05, day = (d, w: 'narrow' | 'long' = 'narrow') => fromKey(d).toLocaleDateString(LOC(), { weekday: w });
+  const max = Math.max(...W.days.map((x) => Math.max(x.kc, x.goal))) * 1.05, day = (d, w: 'narrow' | 'long' = 'narrow') => fmtDate(d, { weekday: w });
   const big = W.days.filter((x) => x.on && x.kc > x.goal * 1.15).sort((a, b) => b.kc / b.goal - a.kc / a.goal)[0], fine = W.kcal <= W.aim * 1.05 && W.kcal >= W.aim * 0.9;
   const label = (x) => `${day(x.d, 'long')}${tr(' :')} ${x.kc ? `${nf(x.kc)} kcal ${tr('sur')} ${nf(x.goal)}` : tr('rien de noté')}${x.kc && !x.on ? ` (${tr('incomplet')})` : ''}`;
   return `<div class="wa"><div class="wa-bars">${W.days.map((x) => `<button data-action="food-day" data-d="${x.d}" class="${x.on ? '' : 'part'}" aria-label="${esc(label(x))}"><span class="wa-col"><i style="height:${((x.kc / max) * 100).toFixed(1)}%"></i><u style="bottom:${((x.goal / max) * 100).toFixed(1)}%"></u></span><small>${day(x.d)}</small></button>`).join('')}</div>
@@ -178,7 +178,7 @@ export const ACTIONS_FOODLOG: Record<string, (el: any) => any> = {
   },
   'tray-ok': () => { const T = UI.tray, L = trayMeals(); closeSheet(); UI.tray = null; if (!T || T.eve || !L.length) return; toast(!T.ok && foodStatus(T.day) === 'ok' ? tr('Objectif calories atteint !') : tr(pl(L.length) ? '{n} aliments : +{k} kcal' : '{n} aliment : +{k} kcal', { n: L.length, k: nf(L.reduce((n, m) => n + m.kcal, 0)) })); },
   'cm-per': (el) => { const v = { k: val('#meal-k'), p: val('#meal-p'), c: val('#meal-c'), f: val('#meal-f'), g: val('#meal-g') }, n = val('#meal-n'); UI.cmPer = el.dataset.v; buzz(6); $('#sheet-body').innerHTML = customHTML(n, UI.cmCode || '', v); },
-  'scan-fix': () => { const P = UI.portion; if (!P?.code) return; const g = scanOf(P.code)?.g || P.g || 0, k100 = (x) => (x == null ? '' : g ? round1((x * 100) / g) : x); UI.cmPer = g ? '100' : 'one'; openCustomMeal(P.name, P.code, { k: g ? Math.round((P.kcal * 100) / g) : P.kcal, p: P.pu ? '' : k100(P.p), c: k100(P.c), f: k100(P.f), g: g || '' }); },
+  'scan-fix': () => { const P = UI.portion; if (!P?.code) return; const g = scanOf(P.code)?.g || P.g || 0, k100 = (x) => (x == null ? '' : g ? round1((x * 100) / g) : x); UI.cmPer = g ? '100' : 'one'; openCustomMeal(P.name, P.code, { k: g ? Math.round((P.kcal * 100) / g) : P.kcal, p: P.pu ? '' : k100(P.p), c: k100(P.c), f: k100(P.f), g: (P.g && portionGrams(P)) || g || '' }); },   // v0.10.309 : la quantité réglée (200 g) reste, au lieu de la portion de l'emballage (140 g)
   // v0.10.246 : 62 kcal tapées au lieu de 620 : on corrige sans supprimer (valeurs d'UNE portion ; la quantité ne change pas)
   'meal-fix': () => { const P = UI.portion; if (!P?.id) return; UI.cmPer = 'one'; openCustomMeal(P.name, '', { k: P.kcal, p: P.pu ? '' : P.p, c: P.c ?? '', f: P.f ?? '', g: P.g || '' }, { id: P.id, day: P.day || fday(), q: P.q }); },
   'scan-new': (el) => { UI.cmPer = '100'; openCustomMeal('', el.dataset.code); },

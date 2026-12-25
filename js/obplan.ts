@@ -1,5 +1,5 @@
 import { pl, tr } from './i18n.ts';
-import { $, CUSTOM_EQUIP, dec, U, UI, bwN, BU, esc, newExercise, norm, num, openExPicker, round2, uid } from './core.ts';
+import { $, catalogOf, CUSTOM_EQUIP, dec, U, UI, bwN, BU, esc, newExercise, norm, num, openExPicker, round2, uid } from './core.ts';
 import { obProfile, obRead, renderOnboard } from './main.ts';
 import { applySwaps, buildProgram, minHealthyKg, similarTo, tplMinutes, weightGoalFor, keepStages } from './plan.ts';
 import { buzz, closeSheet, ic, openChoices, toast } from './ui.ts';
@@ -54,10 +54,12 @@ export function obTemplates(d) {
   const p = obProfile(d);
   return keepStages(applySwaps(buildProgram(p), d.swaps, p).filter((t) => t.rotation), p);   // v0.10.245 : l'aperçu montre le palier qui sera gardé
 }
+/** Un exercice qui se charge : ni au poids du corps, ni à l'élastique, ni à la barre de traction (sans matériel, aucune charge n'est à attendre). */
+const loaded = (x) => !'weg'.includes(catalogOf(x.name)?.equip || 'm');
 export function obExRows(t, d) {
   return `<div class="ob-exs">${t.exercises.map((x) => `<div class="ob-ex"><span class="grow"><b>${esc(tr(x.name))}</b><small>${setsTxt(x)}${x.w ? ` · ${x.w < 0 ? tr('aide') + ' ' : x.bw ? '+' : ''}${dec(round2(Math.abs(x.w)))} ${U()}` : ''}</small></span>${d.own ? ''
     : `<button class="icon ob-sw" data-action="ob-swap" data-t="${esc(t.name)}" data-x="${esc(x.swapOf || x.name)}" aria-label="${esc(tr('Remplacer {x}', { x: tr(x.name) }))}">${ic('swap')}</button>`}</div>`).join('')}
-    <p class="ob-note">${tr(d.own ? 'reps = répétitions par série.' : 'reps = répétitions par série. La charge te sera proposée en séance.')}</p></div>`;
+    <p class="ob-note">${tr(d.own || !t.exercises.some(loaded) ? 'reps = répétitions par série.' : 'reps = répétitions par série. La charge te sera proposée en séance.')}</p></div>`;
 }
 
 /* ---------- Mon programme ---------- */

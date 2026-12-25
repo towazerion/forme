@@ -10,7 +10,7 @@ import './foods.ts';
 import './rank.ts';
 import { loadContent } from './content.ts';
 import { loadEN } from './i18n.ts';
-import { S, phoneLang, phoneLangFresh } from './core.ts';
+import { S, phoneLang, phoneLangFresh, spareBack, spareWaits } from './core.ts';
 import './ui.ts';
 import './gestes.ts';   // v0.10.292 : balayer, tirer une feuille
 import './glide.ts';   // v0.10.292 : la pastille des barres à choix glisse
@@ -86,6 +86,8 @@ import './render.ts';
 // dès le premier écran (choix Français / English) et dans Réglages.
 if (S.settings && !S.settings.lang && !S.onboarded && phoneLangFresh()) S.settings.lang = phoneLang();
 // v0.10.75 · dictionnaire anglais chargé à la demande : attendu avant le premier affichage si l'app est en anglais (pas de flash en français)
-if (S.settings?.lang === 'en') loadEN().catch(() => {}).finally(boot); else boot();
+// v0.10.309 · mémoire pleine la dernière fois : ce qui a été gardé à part est repris avant le premier affichage
+const open = () => { if (S.settings?.lang === 'en') loadEN().catch(() => {}).finally(boot); else boot(); };
+if (spareWaits()) spareBack().finally(open); else open();
 // v0.10.222 · les gros textes ensuite : le premier affichage ne les attend pas
 setTimeout(() => loadContent().catch(() => {}), 300);

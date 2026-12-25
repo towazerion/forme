@@ -5,8 +5,8 @@ import { mamaHold, pregInfo } from './mama.ts';
 import { busySess } from './pace.ts';
 import { pl, tr } from './i18n.ts';
 import { cloudPushScores, cloudPushSummary, cloudUser } from './cloud.ts';
-import { $, S, U, UI, addDays, catalogOf, dk, esc, fmtDate, fold, newExercise, norm, num, openExPicker, round2, save, timed, tplById, uid, kg, topW, turnFirst } from './core.ts';
-import { checkGoals, goalHit, goalsOn } from './lifts.ts';
+import { $, S, U, UI, addDays, catalogOf, dk, esc, fmtDate, fold, newExercise, norm, num, openExPicker, round2, save, timed, tplById, uid, kg, topW, turnFirst, ld } from './core.ts';
+import { checkGoals, goalsBack } from './lifts.ts';
 import { levelKeep } from './level.ts';
 import { openSession } from './progress.ts';
 import { render } from './render.ts';
@@ -50,7 +50,7 @@ export function editOld(id: string) {
     items: s.results.map((r) => { const sets = r.outcome === 'skip' ? [] : setsOf(r); return { name: r.name, bw: !!catalogOf(r.name)?.bw, sets, base: r, was: sig(sets) }; }) };
   edSheet();
 }
-const val = (v) => (v == null ? '' : String(v).replace('.', ','));
+const val = (v) => (v == null ? '' : ld(v));   // v0.10.309 : « 220,462 » en anglais
 export function edSheet() {
   const e = ed(); if (!e) return;
   UI.pickFor = null; if (e.sig == null) e.sig = edSig(e);
@@ -58,12 +58,12 @@ export function edSheet() {
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 10px">${esc(tr(e.name))}</p>
     <div class="grid2"><label class="field"><span>${tr('Date')}</span><input type="date" id="he-date" value="${esc(e.date)}" min="${MIN_DAY}" max="${dk()}"></label>
       <label class="field"><span>${tr('Durée (min)')}</span><input type="text" inputmode="numeric" id="he-min" value="${e.min}" maxlength="3"></label></div>
-    ${e.items.map((x, j) => `<div class="he-x"><div class="mine-h"><b>${esc(tr(x.name))}</b><button class="icon" data-action="he-xdel" data-j="${j}" aria-label="${esc(tr('Retirer {x}', { x: tr(x.name) }))}">${ic('x')}</button></div>
+    ${e.items.map((x, j) => `<div class="he-x" role="group" aria-label="${esc(tr(x.name))}"><div class="mine-h"><b>${esc(tr(x.name))}</b><button class="icon" data-action="he-xdel" data-j="${j}" aria-label="${esc(tr('Retirer {x}', { x: tr(x.name) }))}">${ic('x')}</button></div>
       ${x.sets.map((s, k) => `<div class="he-set"><span class="he-n">${k + 1}</span>
         <label><input type="text" inputmode="numeric" data-he="reps" data-j="${j}" data-k="${k}" value="${val(s.reps)}" maxlength="4" aria-label="${tr(timed(x.name) ? 'Secondes, série {n}' : 'Reps, série {n}', { n: k + 1 })}"><small>${timed(x.name) ? 's' : 'reps'}</small></label>
         <label><input type="text" inputmode="decimal" data-he="w" data-j="${j}" data-k="${k}" value="${val(s.w)}" maxlength="6" placeholder="${x.bw ? '0' : ''}" aria-label="${tr(x.bw ? 'Lest, série {n}' : 'Charge, série {n}', { n: k + 1 })}"><small>${U()}</small></label>
         <button class="icon" data-action="he-sdel" data-j="${j}" data-k="${k}" aria-label="${tr('Retirer la série {n}', { n: k + 1 })}">${ic('minus')}</button></div>`).join('')}
-      ${x.sets.length < MAX_SETS ? `<button class="plain he-add with-ic" data-action="he-sadd" data-j="${j}">${ic('plus')}${tr('Série')}</button>` : ''}</div>`).join('')}
+      ${x.sets.length < MAX_SETS ? `<button class="plain he-add with-ic" data-action="he-sadd" data-j="${j}" aria-label="${tr('Une série de plus')}">${ic('plus')}${tr('Série')}</button>` : ''}</div>`).join('')}
     ${e.items.length < MAX_X ? `<button class="tinted block with-ic" data-action="he-xadd" style="margin-top:12px">${ic('plus')}${tr('Ajouter un exercice')}</button>` : ''}
     <p class="small muted" style="margin:14px 0 10px">${tr('Si ta prochaine charge vient de cette séance, elle suit ta correction. L\'app te le dira.')}</p>
     <button class="plain block" data-action="he-cancel">${tr('Annuler')}</button>
@@ -83,7 +83,7 @@ export function edRead() {
   const e = ed(); if (!e) return;
   const d = $('#he-date')?.value; if (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)) e.date = d;
   const m = num($('#he-min')?.value); if (m != null && Math.round(m) !== e.min) e.min = Math.min(600, Math.max(1, Math.round(m)));
-  document.querySelectorAll<HTMLInputElement>('#sheet-body [data-he]').forEach((el) => { const s = e.items[+el.dataset.j]?.sets[+el.dataset.k]; if (s) s[el.dataset.he] = num(el.value); });
+  document.querySelectorAll<HTMLInputElement>('#sheet-body [data-he]').forEach((el) => { const s = e.items[+el.dataset.j]?.sets[+el.dataset.k]; if (s && el.value !== val(s[el.dataset.he])) s[el.dataset.he] = num(el.value); });   // v0.10.309 : un champ pas touché garde sa valeur exacte (132,277 lb affiché 132,5 devenait 132,5 à l'enregistrement, avec un faux record)
 }
 /** Le brouillon vérifié → les résultats de la séance. Une série sans reps est ignorée, un exercice sans série aussi. */
 export function edResults(items: EdItem[], before = S.sessions, tplId?: string) {
@@ -104,7 +104,7 @@ export function edResults(items: EdItem[], before = S.sessions, tplId?: string) 
     // top set : la première série est la référence, les suivantes sont allégées
     const px = S.templates.find((t) => t.id === tplId)?.exercises?.find((y) => norm(y.name) === norm(x.name)), top = log[0].w, tech = px?.tech === 'topset' && log.length > 1 && top > 0 && log.slice(1).every((l) => l.w === backoffW({ ...px, w: top })) ? 'topset' : undefined;
     const r = logOutcome({ tech, sets: log.length, reps: aim, w: log[0].w, w0: b?.w ?? null, bw: x.bw, log });
-    const prev = bestWeight(x.name, before), record = r.o !== 'fail' && !!r.w && prev != null && topW({ w: r.w, reps: aim, log }) > prev;
+    const prev = bestWeight(x.name, before), record = r.o !== 'fail' && !!r.w && prev != null && topW({ w: r.w, reps: aim, log }) > prev + 0.01;   // v0.10.309 : une ancienne charge revenue à 79,999 lb après un changement d'unité ne fait pas un record
     out.push({ ...(b && b.outcome !== 'skip' ? b : { next: 'same' }), nx: undefined, name: x.name, sets: log.length, reps: aim, w: r.w || null, outcome: r.o, actual: r.o === 'done' ? null : r.actual, record, log });
   }
   return out;
@@ -184,7 +184,7 @@ export function reNext(old, s) {
     }
     if (done) undo.push(() => { r.nx = o.nx; r.next = o.next; }); else if (moved && (ref?.pre || (ref && !same(ref)) || (!ref && lib && !same(lib)))) kept = true;
   }
-  let back = 0; for (const g of goalsOn()) if (g.done && !goalHit(g)) { delete g.done; back++; }
+  const back = goalsBack();
   if (undo.length || back) save();
   if (undo.length) setTimeout(() => toast(tr('Prochaine fois : {x}', { x: said.join(', ') }), () => { undo.forEach((f) => f()); save(); render(); }), 400);
   else if (kept) setTimeout(() => toast(tr('La charge prévue ne change pas : vérifie-la dans ton programme')), 400);
@@ -199,7 +199,7 @@ export function redoRecords(names: Set<string>, from: string) {
     for (const r of s.results || []) {
       const k = norm(r.name); if (!names.has(k) || !r.w || !(r.outcome === 'done' || r.outcome === 'easy')) continue;
       const b = best.get(k);
-      if (s.date >= from) r.record = b != null && topW(r) > b;
+      if (s.date >= from) r.record = b != null && topW(r) > b + 0.01;
       seen.push([k, topW(r)]);
     }
     for (const [k, w] of seen) best.set(k, Math.max(best.get(k) ?? 0, w));   // même règle que session.ts › bestWeight

@@ -25,7 +25,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.308';
+export const APP_VERSION = '0.10.309';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -36,7 +36,9 @@ export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&a
 export const z2 = (n) => String(n).padStart(2, '0');
 export const dk = (d = new Date()) => `${d.getFullYear()}-${z2(d.getMonth() + 1)}-${z2(d.getDate())}`;
 export const fromKey = (k) => new Date(k + 'T12:00:00');
-export const addDays = (k, n) => { const d = fromKey(k); d.setDate(d.getDate() + n); return dk(d); };
+/** Retenu : appelé des milliers de fois par écran sur des années d'historique (dates de séances, moyennes de poids), toujours pour les mêmes jours. */
+const ADD = new Map<string, string>();
+export const addDays = (k, n) => { const c = `${k}|${n}`; let v = ADD.get(c); if (v == null) { const d = fromKey(k); d.setDate(d.getDate() + n); v = dk(d); if (ADD.size > 4000) ADD.clear(); ADD.set(c, v); } return v; };
 export const daysBetween = (a, b) => Math.round((fromKey(b).getTime() - fromKey(a).getTime()) / 864e5);
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 /** Quand un identifiant de uid() a été fabriqué (il commence par l'heure), ou null s'il vient d'ailleurs. */
@@ -96,6 +98,8 @@ export const incToLb = (i) => INC_LB[i] ?? (Math.max(1, Math.round((i * LB) / 2.
 export const incToKg = (i) => INC_KG[i] ?? (Math.max(0.5, Math.round((i / LB) * 2) / 2));
 /** Palier du catalogue (en kg) dans l'unité choisie. */
 export const incU = (i) => (U() === 'lb' ? incToLb(i) : i);
+/** v0.10.309 · une charge faite, à l'écran. En livres, une charge notée en kilos (100 kg) donnait « 220,46 lb » : la demi-livre la plus proche. Une charge tapée en livres reste telle quelle. */
+export const ld = (w) => { const near = (x) => Math.abs(x * 4 - Math.round(x * 4)) < 0.004; return kg(U() === 'lb' && !near(w) && near(w / LB) ? Math.round(w * 2) / 2 : w); };
 // v0.10.155 : un formateur gardé par langue et par options (toLocaleDateString en recrée un à chaque appel : 30 ms pour la courbe de poids sur 3 ans)
 const DTF = new Map<string, Intl.DateTimeFormat>();
 export const fmtDate = (k, opts: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short' }) => {
@@ -111,8 +115,14 @@ export const fmtDate = (k, opts: Intl.DateTimeFormatOptions = { weekday: 'short'
 };
 /** Le jour seul, dans une phrase : « du 1er au 14 déc. », « vendredi 1er ». */
 export const dayN = (k) => (getLang() !== 'en' && +String(k).slice(8) === 1 ? '1er' : String(+String(k).slice(8)));
+/** v0.10.309 · heures et minutes : « 1 h 05 » en français, « 1 h 5 min » en anglais (« 1 h 05 » n'y veut rien dire). */
+export const hm = (m) => (getLang() === 'en' ? [m >= 60 ? `${Math.floor(m / 60)} h` : '', m % 60 || !m ? `${m % 60} min` : ''].filter(Boolean).join(' ') : `${Math.floor(m / 60)} h ${z2(m % 60)}`);
+/** L'heure d'un moment : « 19:02 », « 7:02 PM ». */
+export const clockT = (t) => new Date(t).toLocaleTimeString(LOC(), { hour: getLang() === 'en' ? 'numeric' : '2-digit', minute: '2-digit' });
+/** « 94 % » en français, « 94% » en anglais. */
+export const pct = (n) => (getLang() === 'en' ? `${n}%` : `${n} %`);
 /** Durée parlante : « 55 min », « 1 h 05 ». */
-export const fmtMin = (sec) => { const m = Math.max(1, Math.round((sec || 0) / 60)); return m >= 60 ? `${Math.floor(m / 60)} h ${z2(m % 60)}` : `${m} min`; };
+export const fmtMin = (sec) => { const m = Math.max(1, Math.round((sec || 0) / 60)); return m >= 60 ? hm(m) : `${m} min`; };
 export const fmtDur = (sec) => { sec = Math.max(0, Math.round(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60; return h ? `${h}:${z2(m)}:${z2(s)}` : `${m}:${z2(s)}`; };
 
 /* ---------------- Programme de départ : Push / Pull / Legs, surtout des machines ---------------- */
@@ -663,8 +673,8 @@ export function exerciseSetup(name) {
  * Stagnation : aucune meilleure performance sur les 4 dernières séances de l'exercice.
  * Performance = charge × (1 + reps / 30) : monte si la charge OU les reps montent.
  */
-export const stagnation = (name) => once('stag|' + name, () => stagnationN(name));
-function stagnationN(name) {
+export const stagnation = (name, all = false) => once((all ? 'stagA|' : 'stag|') + name, () => stagnationN(name, all));   // all : remontée après un allègement comprise (semaine légère)
+function stagnationN(name, all) {
   // v0.10.246 : enceinte ou après une naissance, c'est l'app qui garde les charges : ce n'est pas stagner, et ces séances ne comptent pas ensuite
   const cy: any = S.cycle || {}, mam = typeof mamaQuiet === 'function' && mamaQuiet(); if (mam) return null;
   const held = (d) => ['preg', 'post'].some((m) => cy[m]?.since && d >= cy[m].since && (!cy[m].until || d <= cy[m].until)) || (cy.post?.birth && d >= cy.post.birth && d < addDays(cy.post.birth, 84));
@@ -678,6 +688,8 @@ function stagnationN(name) {
   if (res.length < 5) return null;
   // v0.10.246 : la charge vient de monter, ou les séances suivaient un cycle : « Tu stagnes » sous « +2,5 kg » se contredisait
   if (res[res.length - 1].next === 'weight' || res.slice(-4).some((r) => r.pz)) return null;
+  // v0.10.309 : l'app vient d'alléger (16 → 13 reps) et chaque séance remonte d'une rep : « Tu stagnes » sous « une rep de plus aujourd'hui » se contredisait. Au prochain raté, la carte revient
+  const lst = res[res.length - 1]; if (!all && (lst.next === 'deload' || (lst.next === 'reps' && lst.outcome !== 'fail' && res.slice(-4).some((r) => r.next === 'deload')))) return null;
   // assistance (charge négative, ex. tractions assistées) : moins d'assistance = mieux, et plus de reps = mieux aussi
   // v0.10.234 : dès qu'il y a eu de l'assistance, la même échelle jusqu'à zéro (sinon « tu stagnes » le jour où on s'en passe enfin)
   const aid = res.some((r) => r.w < 0), sc = (w, reps) => (aid ? (U() === 'lb' ? 220 : 100) + w : w || 1) * (1 + reps / 30);
@@ -1006,6 +1018,7 @@ export function hydrate(d) {
 /** Avant d'effacer : la donnée principale et toutes ses copies partent (sinon save() recopierait l'ancienne en secours). */
 export function forgetLocal() {
   try { for (const k of [KEY, BAK, BAK_DAY, KEY + '.avant', KEY + '.avant.at', KEY + '.avant.why', KEY + '.corrupt', KEY + '.flow']) localStorage.removeItem(k); } catch (e) { /* rien */ }
+  spareDrop(true);
 }
 /** v0.9.69 · la copie d'avant une reprise de sauvegarde ne reste que 14 jours : chaque copie complète prend de la place sur le téléphone. */
 export function dropOldCopies(now = Date.now()) {
@@ -1075,13 +1088,55 @@ const STORE_WARN = 3.5e6;
    (le geste est alors à refaire, sur des données justes). */
 /** v0.10.233 · base de synchro gardée en mémoire quand elle ne tient plus dans le téléphone (js/sync.ts) : sans elle, chaque synchro défaisait les réglages d'ici. */
 export const MEM: { base: string | null } = { base: null };
+/* v0.10.309 · mémoire pleine : la donnée entière est gardée à part, dans IndexedDB (bien plus grand que localStorage), et reprise à
+   l'ouverture suivante. Avant, une séance commencée avec la mémoire pleine perdait ses séries dès que le téléphone fermait l'app.
+   La clé SPARE dit que la copie à part est la plus récente : elle part à la première écriture qui passe de nouveau ici. */
+export const SPARE = KEY + '.plein';
+export let SPARE_ON = false;
+let spareQ: Promise<any> = Promise.resolve(), spareN = 0, spareUsed = false;
+const spareDo = (mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest) => new Promise<any>((ok, ko) => {
+  const r = indexedDB.open(SPARE, 1); setTimeout(() => ko(new Error('muet')), 8000);   // un téléphone qui ne répond pas ne bloque ni l'ouverture, ni les copies suivantes
+  r.onupgradeneeded = () => { r.result.createObjectStore('s'); }; r.onerror = r.onblocked = () => ko(r.error);
+  r.onsuccess = () => { const db = r.result; try { const t = db.transaction('s', mode), q = fn(t.objectStore('s')); t.oncomplete = () => { db.close(); ok(q.result); }; t.onabort = t.onerror = () => { db.close(); ko(t.error); }; } catch (e) { db.close(); ko(e); } };
+});
+const spareIs = (v: boolean) => { if (v === SPARE_ON) return; SPARE_ON = v; try { globalThis.dispatchEvent?.(new Event('forme:store')); } catch (e) { /* hors navigateur */ } };
+function spareKeep(json: string) {
+  const n = ++spareN; spareUsed = true;
+  spareQ = spareQ.then(() => (n === spareN ? spareDo('readwrite', (s) => s.put(json, 'etat')) : null)).then(() => {
+    if (n !== spareN) return;   // une écriture plus récente est passée depuis
+    // la valeur change à chaque copie : une autre fenêtre ouverte l'apprend et se sait périmée, comme pour un enregistrement normal
+    const v = localStorage.getItem(SPARE) === '1' ? '2' : '1';
+    // plus un octet de libre : la date de la copie de secours laisse sa place à la clé, plus courte
+    try { localStorage.setItem(SPARE, v); } catch (e) { localStorage.removeItem(BAK_DAY); localStorage.setItem(SPARE, v); }
+    spareIs(true);
+  }).catch(() => { if (n === spareN) spareIs(false); });
+}
+function spareDrop(all = false) {
+  spareN++; let was = spareUsed; try { was ||= !!localStorage.getItem(SPARE); localStorage.removeItem(SPARE); } catch (e) { /* rien */ }
+  spareUsed = false; spareIs(false);
+  if (was || all) try { indexedDB.deleteDatabase(SPARE); } catch (e) { /* rien */ }   // attend la fin d'une copie en route, passe avant la suivante
+}
+/** À l'ouverture : la copie à part remplace la donnée du téléphone, restée à la dernière écriture passée. */
+export const spareWaits = () => { try { return !!localStorage.getItem(SPARE); } catch (e) { return false; } };
+export async function spareBack() {
+  try {
+    const json = await spareDo('readonly', (s) => s.get('etat'));
+    if (!json) throw new Error('vide');
+    setS(hydrate(JSON.parse(json))); SPARE_ON = spareUsed = true;
+    save();   // de la place depuis : tout revient au même endroit
+  } catch (e) {
+    // illisible, ou le téléphone ne répond pas : on ouvre sur la donnée d'ici sans rien écrire (l'ouverture suivante réessaie). La base de synchro,
+    // elle, peut être plus récente : la garder ferait effacer du compte ce qui a été noté depuis (comme pour la copie de la veille, load)
+    try { localStorage.removeItem(KEY + '.base'); } catch (e2) { /* rien */ }
+  }
+}
 let OUTDATED = false;
 /** v0.10.289 : le rechargement avalait l'appui et ramenait à l'accueil sans un mot ; l'onglet est gardé, et s'il y avait un geste, on le dit (js/main.ts › boot). */
 const AGAIN = 'forme.again';
 export const againFrom = (): { tab: string, tap: boolean } | null => { try { const r = JSON.parse(sessionStorage.getItem(AGAIN) || 'null'); sessionStorage.removeItem(AGAIN); return r && typeof r.tab === 'string' ? { tab: r.tab, tap: r.tap === true } : null; } catch (e) { return null; } };
 const refresh = (e) => { if (!OUTDATED) return; try { sessionStorage.setItem(AGAIN, JSON.stringify({ tab: UI.tab, tap: !!e })); } catch (e2) { /* rien */ } try { e?.preventDefault?.(); e?.stopPropagation?.(); location.reload(); } catch (e2) { /* rien */ } };
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-  window.addEventListener('storage', (e) => { if (e.key === KEY && e.newValue) OUTDATED = true; });
+  window.addEventListener('storage', (e) => { if ((e.key === KEY || e.key === SPARE) && e.newValue) OUTDATED = true; });
   window.addEventListener('pointerdown', refresh, true);
   window.addEventListener('keydown', refresh, true);
   if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(null); });
@@ -1109,7 +1164,7 @@ function writeNow() {
       for (const k of extra) { if (k === KEY + '.base') MEM.base = localStorage.getItem(k) || MEM.base; localStorage.removeItem(k); try { localStorage.setItem(KEY, json); done = true; break; } catch (e2) { /* encore pleine : la suivante */ } }
       if (!done) throw e;
     }
-    storeIs('');
+    storeIs(''); if (spareUsed || localStorage.getItem(SPARE)) spareDrop();
     if (prev) {
       try { localStorage.setItem(BAK, prev); }
       catch (e) { localStorage.removeItem(BAK); }
@@ -1119,7 +1174,8 @@ function writeNow() {
     // mémoire du navigateur pleine : on prévient au lieu de perdre la saisie en silence
     // v0.10.289 : dit après le message du geste (« Pesée enregistrée » le recouvrait), à la première fois puis toutes les 5 min ; le détail est sur l'accueil
     const was = NOSTORE; storeIs(whyNoStore());
-    if (NOSTORE === 'full' && (was !== 'full' || Date.now() - toldFull > 3e5)) { toldFull = Date.now(); setTimeout(() => toast(tr('Mémoire pleine, plus rien ne s\'enregistre : regarde l\'accueil')), 60); }
+    if (NOSTORE === 'full') try { spareKeep(JSON.stringify(S)); } catch (e2) { /* rien */ }
+    if (NOSTORE === 'full' && (was !== 'full' || Date.now() - toldFull > 3e5)) { toldFull = Date.now(); setTimeout(() => Promise.race([spareQ, new Promise((r) => setTimeout(r, 2000))]).then(() => toast(tr(SPARE_ON ? 'Mémoire pleine : tes notes sont gardées à part. Regarde l\'accueil' : 'Mémoire pleine, plus rien ne s\'enregistre : regarde l\'accueil'))), 60); }
   } finally {
     if (typeof backupSoon === 'function') backupSoon();   // sauvegarde en ligne, si un compte est connecté (sync.ts)
   }
@@ -1340,8 +1396,18 @@ export function openGear() {
 }
 /** Change l'unité des charges : programme, historique, séance en cours et paliers convertis une fois. */
 export function convertLoads(to) {
+  const from = U(), was = loadsNow(), back = LASTU && LASTU.from === to && LASTU.to === from ? LASTU : null; if (from === to) return;
   convertData(S, to);
+  // v0.10.309 : passer en kilos pour voir puis revenir faisait monter des charges (haltères de 25 lb → 12,5 kg → 30 lb) ; ce qui n'a pas changé entre-temps reprend sa valeur
+  if (back) for (const [k, o] of loadsOf()) { const a = back.a.get(k); if (a && was.get(k) === back.b.get(k)) Object.assign(o, JSON.parse(a)); }
+  LASTU = { from, to, a: was, b: loadsNow() };
 }
+/** Le dernier changement d'unité, avant et après, tant que l'app est ouverte. */
+let LASTU: { from: string; to: string; a: Map<string, string>; b: Map<string, string> } | null = null;
+/** Ce qui porte une charge prévue : exercices du programme, charges retenues, séance en cours, crans des machines. */
+const loadsOf = () => new Map<string, any>([...(S.templates || []).flatMap((t) => (t.exercises || []).map((x, i): [string, any] => [`t${t.id}/${x.id ?? i}/${x.name}`, x])), ...Object.entries<any>(S.library || {}).filter(([, l]) => l && typeof l === 'object').map(([k, l]): [string, any] => [`l${k}`, l]),
+  ...(S.active?.items || []).map((it, i): [string, any] => [`a${S.active.id ?? ''}/${i}/${it.name}`, it]), ...Object.entries<any>(S.steps || {}).filter(([, p]) => p && typeof p === 'object').map(([k, p]): [string, any] => [`s${k}`, p])]);
+const loadsNow = () => new Map([...loadsOf()].map(([k, o]): [string, string] => [k, JSON.stringify(Object.fromEntries(['w', 'inc', 'pre', 'w0', 'base', 'back', 's', 'o', 'l'].filter((f) => o[f] !== undefined).map((f) => [f, o[f]])))]));
 /** v0.9.70 · convertit les charges d'un jeu de données (état de l'app, copie du compte) dans l'unité voulue ;
     sert aussi à la synchro : deux appareils réglés différemment sont ramenés à la même unité avant d'être réunis. */
 export function convertData(S, to) {
@@ -1355,7 +1421,7 @@ export function convertData(S, to) {
   // v0.10.108 : la charge d'avant à rattraper (pre) change d'unité avec le reste (sinon +18 kg par séance ou rattrapage figé)
   for (const t of S.templates || []) for (const x of t.exercises || []) { x.inc = inc(x.inc); x.w = plan(x.w, x.inc); if (x.pre != null) x.pre = plan(x.pre, x.inc); }
   for (const k of Object.keys(S.library || {})) { const l = S.library[k]; if (!l || typeof l !== 'object') continue; l.inc = inc(l.inc); l.w = plan(l.w, l.inc); if (l.pre != null) l.pre = plan(l.pre, l.inc); }
-  for (const p of Object.values<any>(S.steps || {})) { if (p?.s) p.s = Math.round(p.s * f * 100) / 100; if (p?.o) p.o = Math.round(p.o * f * 100) / 100; if (p?.l) p.l = p.l.map((v) => Math.round(v * f * 100) / 100); }   // v0.10.238
+  for (const p of Object.values<any>(S.steps || {})) { const c = (v) => { const r = round2(v * f); return to === 'lb' || round2(r * LB) === round2(v) ? r : Math.round(v * f * 1000) / 1000; }; if (p?.s) p.s = c(p.s); if (p?.o) p.o = c(p.o); if (p?.l) p.l = p.l.map(c); }   // v0.10.238
   for (const s of S.sessions || []) for (const r of s.results || []) { r.w = hist(r.w); for (const l of r.log || []) l.w = hist(l.w); }
   if (S.active?.items) for (const it of S.active.items) { it.inc = inc(it.inc); it.w = plan(it.w, it.inc); if (it.w0 != null) it.w0 = plan(it.w0, it.inc); if (it.base != null) it.base = plan(it.base, it.inc); if (it.back != null) it.back = plan(it.back, it.inc); if (it.pre != null) it.pre = plan(it.pre, it.inc); for (const l of it.log || []) l.w = hist(l.w); }
   S.settings.unit = to;
@@ -1392,7 +1458,7 @@ function avg7N(k) {
 export function weightStatus() {
   const k = dk();
   const plan = [...S.settings.plan].sort((a, b) => a.date.localeCompare(b.date));
-  const lastW = [...S.weights].sort((a, b) => a.date.localeCompare(b.date)).pop();
+  const lastW = S.weights.reduce((a, b) => (!a || b.date >= a.date ? b : a), null);
   const now = avg7(k) ?? lastW?.kg ?? null;
   // v0.10.126 : sans pesée depuis plus de 2 semaines, pas de verdict (« au-dessus du plan ») tiré d'un vieux chiffre
   const stale = avg7(k) == null && lastW ? daysBetween(lastW.date, k) : 0;
@@ -1509,7 +1575,7 @@ export function nutritionAdvice(base = nutritionAdviceBase) {
   if (typeof cycleRedFlag === 'function' && cycleRedFlag()) {
     const A: any = advisedNutrition(), k = A?.red ? A.kcal : 0, up = k > S.settings.kcal + 25;   // v0.10.275 : le déficit en cours est remis en question, pas seulement le suivant
     return { tone: 'warn', text: tr('Pas de règles depuis plus de 3 mois : parles-en à un médecin. Manger trop peu pour ce que l\'on dépense est une cause fréquente chez les sportives. Forme ne te proposera pas de baisser tes calories.') + (up ? ` ${tr('En attendant, manger à hauteur de ce que tu dépenses est le plus sûr.')}` : ''),
-      ...(up ? { action: 'kcal-up', kcal: k, label: tr('Revenir à {k} kcal (entretien)', { k: nf(k) }) } : { action: 'cycle-open', label: tr('Voir mon cycle') }) };
+      ...(up ? { action: 'kcal-up', kcal: k, label: tr('Revenir à {k} kcal (poids stable)', { k: nf(k) }) } : { action: 'cycle-open', label: tr('Voir mon cycle') }) };
   }
   // grossesse, début du post-partum, allaitement : calories fixées par js/mama.ts, pas de conseil fondé sur la balance
   if (typeof mamaKcal === 'function' && mamaKcal(dk()) != null) {

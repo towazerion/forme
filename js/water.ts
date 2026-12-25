@@ -43,10 +43,10 @@ export function openWater() {
   const oz = DU() === 'mi', day = fday(), v = waterOf(day), g = waterGoal(), sizes = oz ? [8, 12, 16, 20].map((x) => Math.round(x * OZ)) : [150, 250, 330, 500, 750], gl = waterGlass(), step = oz ? Math.round(4 * OZ) : 100;
   $('#sheet-title').textContent = tr('Eau');
   $('#sheet-body').innerHTML = `<div class="portion-val rc-val"><b>${waterTxt(v)}</b><span>${tr('repère : {x}', { x: waterTxt(g) })}</span></div>
-    <div class="grid2"><button class="tinted big with-ic" data-action="water-add" data-d="-1" data-s="1" ${v ? '' : 'disabled'}>${ic('minus')}${waterTxt(gl)}</button><button class="primary big with-ic" data-action="water-add" data-s="1">${ic('plus')}${waterTxt(gl)}</button></div>
+    <div class="grid2"><button class="tinted big with-ic" data-action="water-add" data-d="-1" data-s="1" ${v ? '' : 'disabled'} aria-label="${tr('Retirer {x}', { x: waterTxt(gl) })}">${ic('minus')}${waterTxt(gl)}</button><button class="primary big with-ic" data-action="water-add" data-d="1" data-s="1" aria-label="${tr('Ajouter {x} d\'eau', { x: waterTxt(gl) })}">${ic('plus')}${waterTxt(gl)}</button></div>
     <div class="section-label" style="margin:18px 0 6px">${tr('Mon verre ou ma gourde')}</div>
     <div class="chips">${sizes.map((s) => `<button class="chip ${Math.abs(s - gl) < 2 ? 'on' : ''}" data-action="water-glass" data-v="${s}">${waterTxt(s)}</button>`).join('')}</div>
-    <div class="se-row tm-row" style="margin-top:12px"><span>${tr('Repère du jour')}</span><button class="icon" data-action="water-goal" data-d="${-step}" aria-label="${tr('Moins')}">${ic('minus')}</button><b class="se-val">${waterTxt(g)}</b><button class="icon" data-action="water-goal" data-d="${step}" aria-label="${tr('Plus')}">${ic('plus')}</button></div>
+    <div class="se-row tm-row" style="margin-top:12px"><span>${tr('Repère du jour')}</span><button class="icon" data-action="water-goal" data-d="${-step}" aria-label="${tr('Repère du jour')}${tr(' :')} ${tr('Moins')}">${ic('minus')}</button><b class="se-val">${waterTxt(g)}</b><button class="icon" data-action="water-goal" data-d="${step}" aria-label="${tr('Repère du jour')}${tr(' :')} ${tr('Plus')}">${ic('plus')}</button></div>
     <p class="small muted" style="margin:12px 0">${tr('Repère européen (EFSA) pour un adulte en bonne santé, le reste vient des aliments. Bois plus quand il fait chaud ou que tu transpires. Si ton médecin t\'a donné une limite, suis-la.')}</p>
     ${S.settings.waterGoal ? `<button class="tinted block" data-action="water-auto">${tr('Revenir au repère conseillé')}</button>` : ''}
     <button class="plain block" data-action="water-hide">${tr('Ne plus afficher l\'eau')}</button>`;
@@ -61,7 +61,7 @@ export const ACTIONS_WATER: Record<string, (el: any) => any> = {
     if (was < waterGoal() && v >= waterGoal()) toast(tr('Repère d\'eau atteint'));
   },
   'water-glass': (el) => { S.settings.waterGlass = +el.dataset.v; save(); buzz(6); again(); },
-  'water-goal': (el) => { S.settings.waterGoal = Math.min(6000, Math.max(500, Math.round((waterGoal() + +el.dataset.d) / 10) * 10)); save(); buzz(6); again(); },
+  'water-goal': (el) => { S.settings.waterGoal = Math.min(6000, Math.max(500, Math.round((waterGoal() + +el.dataset.d) / 10) * 10)); save(); buzz(6); again(); srSay(waterTxt(waterGoal())); },
   'water-auto': () => { delete S.settings.waterGoal; save(); again(); },
   'water-hide': () => { S.settings.waterOff = true; save(); $('#sheet').querySelector('[data-action="sheet-close"]')?.click(); render(); toast(tr('Eau masquée : Profil › Réglages › Affichage et unités pour la revoir'), () => { delete S.settings.waterOff; save(); render(); }); },
 };

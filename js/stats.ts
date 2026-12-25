@@ -1,10 +1,14 @@
+import { waterTxt } from './water.ts';
 import { actCounts } from './rank.ts';
+import { formeProg } from './day.ts';
+import { calm } from './duo.ts';
+import { buildProgram, profileOf, progTouched } from './plan.ts';
 import { ROUTINES } from './mobdata.ts';
 import { LOC, getLang, nf, pl, tr } from './i18n.ts';
 import { WHO_MIN } from './consts.ts';
 import { bestHeartWeek } from './cardio.ts';
 import { cloudCache } from './cloud.ts';
-import { timed, $, MUSCLES, S, U, UI, actsOf, addDays, catalogOf, daysBetween, dk, esc, fmtDate, foodStatus, fromKey, fromKg, groupOf, kcalGoalOf, kcalOf, mealsOf, muscleBadge, muscleColor, protOf, round1, toKg, weekStart, z2, round2, BU, bwv, distT } from './core.ts';
+import { timed, $, MUSCLES, S, U, UI, actsOf, addDays, catalogOf, daysBetween, dk, esc, fmtDate, foodStatus, fromKey, fromKg, groupOf, kcalGoalOf, kcalOf, mealsOf, muscleBadge, muscleColor, protOf, round1, toKg, weekStart, z2, round2, BU, bwv, distT, lenV, LEN, DU, norm } from './core.ts';
 import { MEASURES } from './progress.ts';
 import { repsOf, shortGroup, streak } from './session.ts';
 import { social } from './social.ts';
@@ -94,7 +98,7 @@ export function openMuscle(g) {
     <div class="seg mv-prio">${Object.entries(PRIO).map(([k, [l]]) => `<button class="${cur === k ? 'on' : ''}" data-action="mv-prio" data-g="${esc(g)}" data-v="${k}">${tr(l)}</button>`).join('')}</div>
     <p class="small muted" style="margin-top:6px">${tr('{x} : {a} à {b} séries par semaine.', { x: tr(PRIO[cur][1]).replace(/^./, (c) => c.toUpperCase()), a: lo, b: hi })}</p>
     <div class="section-label" style="margin:16px 0 4px">${adv === 'add' ? tr(pl(lo - P) ? 'Il manque {n} séries par semaine' : 'Il manque {n} série par semaine', { n: lo - P }) : adv === 'cut' ? tr(pl(P - hi) ? '{n} séries de trop par semaine' : '{n} série de trop par semaine', { n: P - hi }) : tr('Dans ton programme')}</div>
-    ${exs.length ? exs.map(({ t, x }) => `<div class="list-item mv-ex"><span class="grow">${esc(tr(x.name))}<br><span class="small muted">${esc(tr(t.name))} · ${tr(pl(x.sets) ? '{n} séries' : '{n} série', { n: x.sets })}</span></span>
+    ${exs.length ? exs.map(({ t, x }) => `<div class="list-item mv-ex" role="group" aria-label="${esc(tr(x.name))}"><span class="grow">${esc(tr(x.name))}<br><span class="small muted">${esc(tr(t.name))} · ${tr(pl(x.sets) ? '{n} séries' : '{n} série', { n: x.sets })}</span></span>
       <button class="icon" data-action="mv-set" data-id="${x.id}" data-d="-1" ${x.sets <= 1 ? 'disabled' : ''} aria-label="${tr('Une série de moins')}">${ic('minus')}</button>
       <button class="icon ${adv === 'add' ? 'tinted' : ''}" data-action="mv-set" data-id="${x.id}" data-d="1" ${x.sets >= 8 ? 'disabled' : ''} aria-label="${tr('Une série de plus')}">${ic('plus')}</button></div>`).join('')
       : `<p class="small muted">${tr('Aucun exercice pour ce muscle dans ton programme : ajoutes-en un dans Profil › Mon programme.')}</p>`}
@@ -134,11 +138,14 @@ export function muscleVolumeCard() {
       <b class="mv-n">${n}</b>`;
     return adv ? `<button class="mv-row as-btn ${st}" style="--mc:${muscleColor(full)}" data-action="mv-open" data-g="${esc(g)}">${inner}</button>` : `<div class="mv-row ${st}" style="--mc:${muscleColor(full)}">${inner}</div>`;
   };
-  const low = groups.filter((g) => (sets[g] || 0) < muscleRange(g)[0]);
+  // v0.10.309 : programme construit par Forme et suivi jusqu'au bout : rien n'est « un peu juste » (le bilan du lundi disait au même moment « Rien à changer »). Une séance manquée ou un programme à soi : on le dit toujours. Malade ou en pause (calm) : aucun compte à tenir
+  // Des séries retirées à la main, ou un muscle mis en priorité, comptent comme un choix à soi
+  const B = formeProg() && !progTouched() ? buildProgram(profileOf()) : null, less = !B || S.templates.some((t) => t.rotation && t.exercises?.some((x) => (B.find((b) => b.name === t.name)?.exercises.find((y) => norm(y.name) === norm(x.name))?.sets || 0) > x.sets));
+  const due = less ? null : plannedSets(), low = groups.filter((g) => (sets[g] || 0) < Math.min(muscleRange(g)[0], due && !(adv && S.settings.musclePrio?.[g] === 'up') ? due[g] || 0 : Infinity));
   return `<div class="card">
     <h2 style="margin-bottom:8px">${tr('Séries par muscle')}</h2>
     <div class="seg mini portion-mode mv-span" role="group" aria-label="${tr('Période')}">${MV_SPANS.map(([v, l]) => `<button class="${span === v ? 'on' : ''}" data-action="mv-span" data-v="${v}" aria-pressed="${span === v}">${tr(l)}</button>`).join('')}</div>
-    ${S.sessions.length >= 3 && low.length && low.length < groups.length ? `<div class="hint with-ic mv-low">${ic('info', 'blue')}<span>${tr(span > 7 ? 'Un peu juste en moyenne : {x}.' : 'Un peu juste cette semaine : {x}.', { x: esc(low.slice(0, 3).map((g) => tr(g)).join(', ')) })}</span></div>` : ''}
+    ${S.sessions.length >= 3 && !calm() && low.length && low.length < groups.length ? `<div class="hint with-ic mv-low">${ic('info', 'blue')}<span>${tr(span > 7 ? 'Un peu juste en moyenne : {x}.' : 'Un peu juste cette semaine : {x}.', { x: esc(low.slice(0, 3).map((g) => tr(g)).join(', ')) })}</span></div>` : ''}
     <div class="mv-rows">${groups.map(row).join('')}</div>
     <p class="small muted" style="margin:10px 0 0">${span > 7 ? `${tr('Moyenne par semaine.')} ` : ''}${tr('La zone claire est la fourchette conseillée pour progresser.')}${S.settings.advanced ? ' ' + tr('Le trait : ce que ton programme prévoit par semaine. Touche un muscle pour régler son objectif.') : ''}</p>
     <button class="plain block learn-link" data-action="learn" data-id="volume">${tr('Combien de séries par semaine ?')}</button>
@@ -157,7 +164,7 @@ export function csvExport() {
   const res = en ? { done: 'done', easy: 'easy', fail: 'missed', skip: 'skipped' } : { done: 'réussi', easy: 'facile', fail: 'raté', skip: 'passé' }, u = U();
   const K = en ? { cardio: 'cardio', set: 'set', weigh: 'weigh-in', meal: 'meal', sport: 'activity', day: 'day', meas: 'measurement', mob: 'mobility', water: 'water', note: 'note' } : { cardio: 'cardio', set: 'série', weigh: 'pesée', meal: 'repas', sport: 'sport', day: 'jour', meas: 'mensuration', mob: 'mobilité', water: 'eau', note: 'note' };
   // v0.10.9 : + repas, bilan calories du jour, sports en plus et mensurations (3 colonnes de plus : kcal, protéines, détail)
-  const rows: any[][] = [en ? ['type', 'date', 'workout', 'name', 'muscle', 'set', 'reps', 'load', 'unit', 'result', 'duration (min)', `body weight (${BU()})`, 'kcal', 'protein (g)', 'detail'] : ['type', 'date', 'séance', 'nom', 'muscle', 'série', 'reps', 'charge', 'unité', 'résultat', 'durée (min)', 'poids (kg)', 'kcal', 'protéines (g)', 'détail']];
+  const rows: any[][] = [en ? ['type', 'date', 'workout', 'name', 'muscle', 'set', 'reps', 'load', 'unit', 'result', 'duration (min)', `body weight (${BU()})`, 'kcal', 'protein (g)', 'detail'] : ['type', 'date', 'séance', 'nom', 'muscle', 'série', 'reps', 'charge', 'unité', 'résultat', 'durée (min)', `poids (${BU()})`, 'kcal', 'protéines (g)', 'détail']];
   for (const s of [...S.sessions].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))) {
     if (s.note) rows.push([K.note, s.date, T(s.name), '', '', '', '', '', '', '', '', '', '', '', String(s.note)]);
     if (s.cardio) { rows.push([K.cardio, s.date, T(s.name), '', '', '', '', '', '', '', Math.round((s.duration || 0) / 60), '', s.cardio.kcal ?? '', '', s.cardio.km ? distT(s.cardio.km) : '']); continue; }
@@ -177,9 +184,9 @@ export function csvExport() {
     if (st || mealsOf(d).length) rows.push([K.day, d, '', en ? 'daily calories' : 'calories du jour', '', '', '', '', '', ST[st] || '', '', '', kcalOf(d), protOf(d), en ? `goal ${kcalGoalOf(d)} kcal` : `objectif ${kcalGoalOf(d)} kcal`]);
   }
   for (const m of [...(S.measures || [])].sort((a, b) => (a.date < b.date ? -1 : 1)))
-    for (const [k, l] of MEASURES) if (m[k] != null) rows.push([K.meas, m.date, '', T(l), '', '', '', '', '', '', '', '', '', '', `${dec(m[k])} cm`]);
+    for (const [k, l] of MEASURES) if (m[k] != null) rows.push([K.meas, m.date, '', T(l), '', '', '', '', '', '', '', '', '', '', `${dec(lenV(m[k]))} ${LEN()}`]);
   for (const [d, l] of Object.entries<any>(S.mob || {}).sort((a, b) => (a[0] < b[0] ? -1 : 1))) for (const x of Array.isArray(l) ? l : []) rows.push([K.mob, d, '', T(ROUTINES.find((r) => r.id === x.r)?.name || x.r || ''), '', '', '', '', '', '', x.min || '']);
-  for (const [d, v] of Object.entries<any>(S.water || {}).sort((a, b) => (a[0] < b[0] ? -1 : 1))) rows.push([K.water, d, '', '', '', '', '', '', '', '', '', '', '', '', `${dec(Math.round(v / 10) / 100)} L`]);
+  for (const [d, v] of Object.entries<any>(S.water || {}).sort((a, b) => (a[0] < b[0] ? -1 : 1))) rows.push([K.water, d, '', '', '', '', '', '', '', '', '', '', '', '', DU() === 'mi' ? waterTxt(v) : `${dec(Math.round(v / 10) / 100)} L`]);
   const n = rows[0].length;   // chaque ligne a toutes les colonnes (un tableur aligne mieux)
   return '\ufeff' + rows.map((r) => [...r, ...Array(Math.max(0, n - r.length)).fill('')].map(cell).join(SEP)).join('\r\n') + '\r\n';
 }
@@ -246,11 +253,11 @@ export function monthCard(seg = '') {
     <p class="small muted recap-sub">${tr('{m}, comparé au même moment en {p}', { m: name[0].toUpperCase() + name.slice(1), p: fromKey(prevStart).toLocaleDateString(LOC(), { month: 'long' }) })}</p>
     <div class="stats">
       <div class="stat"><b>${a.n}</b><span>${tr(pl(a.n) ? 'séances' : 'séance')} ${delta(a.n, b.n)}</span></div>
-      <div class="stat"><b>${a.min >= 60 ? `${Math.floor(a.min / 60)}<small>h</small>${z2(a.min % 60)}` : `${a.min}<small>min</small>`}</b><span>${tr('d\'entraînement')} ${delta(a.min, b.min)}</span></div>
-      <div class="stat good"><b>${fmtTons(a.vol).replace(/ (t|kg|lb)$/, '<small>$1</small>')}</b><span>${tr('soulevés')} ${delta(a.vol, b.vol)}</span></div>
+      <div class="stat"><b>${a.min >= 60 ? `${Math.floor(a.min / 60)}<small>h</small>${getLang() === 'en' ? `${a.min % 60}<small>min</small>` : z2(a.min % 60)}` : `${a.min}<small>min</small>`}</b><span>${tr('d\'entraînement')} ${delta(a.min, b.min)}</span></div>
+      ${a.vol || b.vol ? `<div class="stat good"><b>${fmtTons(a.vol).replace(/ (t|kg|lb)$/, '<small>$1</small>')}</b><span>${tr('soulevés')} ${delta(a.vol, b.vol)}</span></div>` : `<div class="stat good"><b>${a.sets}</b><span>${tr(pl(a.sets) ? 'séries' : 'série')} ${delta(a.sets, b.sets)}</span></div>`}
       <div class="stat ${a.rec ? 'good' : ''}"><b>${a.rec}</b><span>${tr(pl(a.rec) ? 'records' : 'record')}</span></div>
     </div>
-    ${total ? `<p class="small muted center" style="margin-top:12px">${tr(total > 1 ? 'Depuis le début : {n} séances · {v} soulevés' : 'Depuis le début : {n} séance · {v} soulevés', { n: total, v: fmtTons(allVol) })}</p>` : ''}
+    ${total ? `<p class="small muted center" style="margin-top:12px">${allVol ? tr(total > 1 ? 'Depuis le début : {n} séances · {v} soulevés' : 'Depuis le début : {n} séance · {v} soulevés', { n: total, v: fmtTons(allVol) }) : tr(total > 1 ? 'Depuis le début : {n} séances' : 'Depuis le début : {n} séance', { n: total })}</p>` : ''}
     ${a.n || (+today.slice(8) <= 7 && periodStats(prevStart, addDays(ms, -1)).n) ? `<button class="plain block with-ic" data-action="month-card" style="margin-top:6px">${ic('share')}${tr('Partager le bilan du mois')}</button>` : ''}
     ${yearToShare(today) ? `<button class="plain block with-ic" data-action="year-card" data-y="${yearToShare(today)}">${ic('trophy')}${tr('Partager le bilan de {y}', { y: String(yearToShare(today)) })}</button>` : ''}
   </div>`;

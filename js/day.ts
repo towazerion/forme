@@ -10,7 +10,7 @@ import { GOALS, profileOf, buildProgram } from './plan.ts';
 import { foodNoted, foodLow } from './foodlog.ts';
 import { afterLeft, sickOn, recovLeft } from './care.ts';
 import { LOC, nf, pl, tr, getLang } from './i18n.ts';
-import { $, BU, S, U, UI, addDays, avg7, bwN, catalogOf, daysBetween, dk, esc, fmtDate, fromKey, groupOf, kcalOf, kcalGoalOf, kg, nextTemplate, norm, protOf, round1, save, weekStart, perWeekAt, mealsOf, setPerWeek, nutritionAdvice, actsOf, foodWeek, repsAt, timed, topW, dayN, aside } from './core.ts';
+import { $, BU, S, U, UI, addDays, avg7, bwN, catalogOf, daysBetween, dk, esc, fmtDate, fromKey, groupOf, kcalOf, kcalGoalOf, nextTemplate, norm, protOf, round1, save, weekStart, perWeekAt, mealsOf, setPerWeek, nutritionAdvice, actsOf, foodWeek, repsAt, timed, topW, dayN, aside, ld } from './core.ts';
 import { mamaAlert, mamaNoGoal, mamaRestHero, mamaSoft, mamaQuiet, mamaLate } from './mama.ts';
 import { weekLog, pauseOn, perWeekOf, actCounts, pauseSet, pauseLeft } from './rank.ts';
 import { render } from './render.ts';
@@ -182,13 +182,13 @@ export function weekFacts(ws, today = dk()): WeekFacts {
   // le progrès le plus net : la charge réussie la plus lourde, comparée à celle d'avant la semaine
   let gain = null, best = 0;
   for (const r of res) if ((r.outcome === 'done' || r.outcome === 'easy') && r.w > 0 && !catalogOf(r.name)?.bw) {
-    const was = Math.max(0, ...S.sessions.filter((s) => s.date < ws).flatMap((s) => s.results.filter((x) => norm(x.name) === norm(r.name) && (x.outcome === 'done' || x.outcome === 'easy') && x.w > 0).map((x) => x.w)));
-    if (was && r.w > was && r.w / was - 1 > best) { best = r.w / was - 1; gain = { n: r.name, a: kg(was), b: `${kg(r.w)} ${U()}` }; }
+    const w = topW(r), was = Math.max(0, ...S.sessions.filter((s) => s.date < ws).flatMap((s) => s.results.filter((x) => norm(x.name) === norm(r.name) && (x.outcome === 'done' || x.outcome === 'easy') && x.w > 0).map(topW)));   // v0.10.309 : la série montée en route compte, comme pour les records (« 60 → 62,5 kg » après 65 kg la semaine d'avant)
+    if (was && w > was && w / was - 1 > best) { best = w / was - 1; gain = { n: r.name, a: ld(was), b: `${ld(w)} ${U()}` }; }
   }
   // v0.10.276 : à charge égale, une répétition de plus est un progrès (chez un débutant, la charge ne monte que tous les mois)
   if (!gain) for (const r of res) if (r.outcome === 'done' || r.outcome === 'easy') {
     const W = topW(r) || 0, now = repsAt(r), old = S.sessions.filter((s) => s.date < ws).flatMap((s) => s.results.filter((x) => norm(x.name) === norm(r.name) && (x.outcome === 'done' || x.outcome === 'easy') && Math.abs((topW(x) || 0) - W) <= 0.01).map(repsAt)), was = Math.max(0, ...old);
-    if (was && now > was && now / was - 1 > best && W >= 0) { best = now / was - 1; const u = timed(r.name) ? 's' : tr('reps'); gain = { n: r.name, a: String(was), b: W > 0 ? tr('{n} {u} à {w}', { n: now, u, w: `${catalogOf(r.name)?.bw ? '+' : ''}${kg(W)} ${U()}` }) : `${now} ${u}` }; }
+    if (was && now > was && now / was - 1 > best && W >= 0) { best = now / was - 1; const u = timed(r.name) ? 's' : tr('reps'); gain = { n: r.name, a: String(was), b: W > 0 ? tr('{n} {u} à {w}', { n: now, u, w: `${catalogOf(r.name)?.bw ? '+' : ''}${ld(W)} ${U()}` }) : `${now} ${u}` }; }
   }
   return { ws, we, n: weekLog(today).find((w) => w.ws === ws)?.n || 0, goal: perWeekAt(ws), ups: upsOf(ss), fresh: !S.sessions.some((s) => s.date < ws) ? new Set(res.filter((r) => r.outcome && r.outcome !== 'skip').map((r) => norm(r.name))).size : 0, recs: res.filter((r) => r.record).length,
     // v0.10.251 : les jours marqués « Atteint » comptent aussi
@@ -213,13 +213,15 @@ export function weekTip(F: WeekFacts) {
   const goalP = +S.settings.protein || 0;
   // v0.10.255 · trop peu mangé, ou objectif atteint : le même avis que Nutrition, avant tout le reste (« Rien à changer » s'affichait à 1 100 kcal par jour)
   const first: any = mamaQuiet() || sickOn() ? null : nutritionAdvice(); if (first?.low || first?.goal || first?.action === 'goal-set') return first.text;
-  if (F.foodDays >= 4 && goalP && !F.unkP && F.prot < goalP * 0.85) return tr('Vise tes protéines : {a} g par jour en moyenne, pour {b} g prévus.', { a: nf(F.prot), b: nf(goalP) });
+  // v0.10.309 : prise de muscle à 1 440 kcal pour 2 100 prévues : ce sont les calories qui manquent (Nutrition le disait, le bilan ne parlait que des protéines)
+  const dir = (GOALS[S.settings.goal] || GOALS.muscle).dir, short = dir > 0 && F.kcal < F.aim * 0.9, quiet = mamaQuiet() || sickOn() || pauseOn() || afterLeft() > 0;
+  if (F.foodDays >= 4 && (!short || quiet) && goalP && !F.unkP && F.prot < goalP * 0.85) return tr('Vise tes protéines : {a} g par jour en moyenne, pour {b} g prévus.', { a: nf(F.prot), b: nf(goalP) });
   // malade, en pause, après une naissance ou enceinte : aucun conseil d'entraînement
-  if (mamaQuiet() || sickOn() || pauseOn() || afterLeft() > 0) return '';
+  if (quiet) return '';
   // v0.10.245 : les calories d'abord (« Rien à changer » s'affichait après une semaine 500 kcal trop bas) ; un seul avis avec Nutrition
-  const adv: any = nutritionAdvice(), dir = (GOALS[S.settings.goal] || GOALS.muscle).dir;
+  const adv: any = nutritionAdvice();
   if (/^(?:kcal-|cycle-open)/.test(adv?.action || '')) return adv.text;
-  if (F.foodDays >= 4 && dir > 0 && F.kcal < F.aim * 0.9) return tr('Tu as mangé {a} kcal par jour pour {b} prévues : une collation de plus chaque jour, et le muscle suivra.', { a: nf(F.kcal), b: nf(F.aim) });
+  if (F.foodDays >= 4 && short) return tr('Tu as mangé {a} kcal par jour pour {b} prévues : une collation de plus chaque jour, et le muscle suivra.', { a: nf(F.kcal), b: nf(F.aim) });
   if (F.foodDays >= 4 && F.kcal > F.aim * 1.12 && (profileOf().age || 30) >= 18) return tr('Tu as mangé {a} kcal par jour pour {b} prévues : allège un repas par jour, sans toucher aux protéines.', { a: nf(F.kcal), b: nf(F.aim) });
   if (goalFit()) return '';   // la carte de séance pose la question
   if (F.n && F.n < F.goal) return tr('Bloque dès maintenant tes {n} créneaux de la semaine : c\'est ce qui marche le mieux.', { n: S.settings.perWeek || 3 });
@@ -280,7 +282,7 @@ export const ACTIONS_DAY: Record<string, (el: any) => any> = {
   'days-ics': () => { const h = remindTime(); (remindCfg() as any).time = h; ACTIONS['remind-ics'](); daysAgain('[data-action="days-ics"]'); },
   'day-pick': (el) => { const c = remindCfg(), d = +el.dataset.d, cur = myDays() || []; c.days = cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d].sort(); c.picked = c.days.length > 0; save(); buzz(8); render(); daysAgain(`[data-action="day-pick"][data-d="${d}"]`); },
   'days-goal': (el) => { setPerWeek(+el.dataset.n); save(); buzz(10); render(); openDays(); if (!askAdapt()) toast(tr('Objectif : {n} par semaine', { n: S.settings.perWeek })); },
-  'days-away': () => openChoices(tr('Je pars quelques jours'), [{ action: 'days-pause', html: `<b>${tr('Mettre ma série en pause')}</b><span class="small muted">${tr('Aucune semaine ne compte contre toi jusqu\'à ta prochaine séance. Au retour, l\'app allège tes charges et te fait remonter vite.')}</span>` }]),
+  'days-away': () => openChoices(tr('Je pars quelques jours'), [{ action: 'days-pause', html: `<b>${tr('Mettre ma série en pause')}</b><span class="small muted">${tr('Aucune semaine ne compte contre toi jusqu\'à ta prochaine séance. Après dix jours sans séance, l\'app allège tes charges au retour, puis te fait remonter vite.')}</span>` }]),
   'days-pause': () => { if (!pauseSet(true)) { toast(tr('Plus de pause disponible : 4 semaines sur 12 mois au plus')); return; } save(); buzz(10); closeSheet(); render(); toast(tr('Série en pause. Bonnes vacances !')); },
   'days-back': () => { pauseSet(false); save(); buzz(10); closeSheet(); render(); toast(tr('Pause terminée : bon retour !')); },
   'days-auto': () => { const c = remindCfg(); c.picked = false; save(); closeSheet(); render(); toast(tr('L\'app décide d\'après ta récupération')); },

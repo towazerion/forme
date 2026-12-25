@@ -59,6 +59,8 @@ function dedupe(l) {
   for (const x of l) { const k = isObj(x) ? x.id : undefined; if (k != null && seen.has(k) && same(seen.get(k), x)) continue; if (k != null && !seen.has(k)) seen.set(k, x); out.push(x); }
   return out.length === l.length ? l : out;
 }
+/** Empreinte d'un contenu : la même quel que soit l'ordre des clés (la base de données les range à sa façon). */
+export const contentSig = (v) => hashId(stable(v));
 /** Copie où séances, repas et exercices du programme ont tous un id (voir plus haut). Rend d tel quel s'il n'y a rien à faire. */
 export function withIds(d) {
   if (!isObj(d)) return d;

@@ -1,6 +1,6 @@
 import { neighborLift, suggestWeight } from './plan.ts';
 import { nf, pl, tr } from './i18n.ts';
-import { S, U, UI, catalogOf, esc, fmtDate, fmtDur, kg, norm, round1, timed, topW, tplById } from './core.ts';
+import { S, U, UI, catalogOf, esc, fmtDate, fmtDur, kg, norm, round1, timed, topW, tplById, ld } from './core.ts';
 import { exHistory, setsOfResult } from './progress.ts';
 import { lastResult, loadTxt, max1, sugFor, lastFor } from './session.ts';
 import { fmtTons, sessionVolume } from './stats.ts';
@@ -23,7 +23,7 @@ export function setsShort(r) {
   if (same) return `${s.length} × ${s[0].reps}`;
   if (!mixed(r)) return s.map((x) => x.reps).join(' · ');
   const bw = !!catalogOf(r.name)?.bw, out = [];
-  s.forEach((x, i) => { const end = s[i + 1]?.w !== x.w; out.push(`${x.reps}${end ? ` ${tr('à')} ${bw ? loadTxt(x.w, true) || tr('poids du corps') : `${kg(x.w || 0)}${i === s.length - 1 ? ` ${U()}` : ''}`}` : ''}`); });
+  s.forEach((x, i) => { const end = s[i + 1]?.w !== x.w; out.push(`${x.reps}${end ? ` ${tr('à')} ${bw ? loadTxt(x.w, true) || tr('poids du corps') : `${ld(x.w || 0)}${i === s.length - 1 ? ` ${U()}` : ''}`}` : ''}`); });
   return out.join(' · ');
 }
 /** La même chose avec la charge : « 10 · 8 · 6 à 40 kg », « 3 × 12 reps ». */
@@ -98,7 +98,7 @@ export function bestNow(it, a = S.active) {
   const k = xs.reduce((m, x, j) => ((lifted ? x.v > xs[m].v : x.n > xs[m].n) ? j : m), 0), x = xs[k];
   return (lifted ? x.v > was.v + 0.05 : x.n > was.n) ? { k, x, was } : null;
 }
-export const setTxt = (x) => (x.w > 0 ? tr(pl(x.n) ? '{n} reps à {w}' : '{n} rep à {w}', { n: x.n, w: `${kg(x.w)} ${U()}` }) : `${x.n} ${tr(pl(x.n) ? 'reps' : 'rep')}`);
+export const setTxt = (x) => (x.w > 0 ? tr(pl(x.n) ? '{n} reps à {w}' : '{n} rep à {w}', { n: x.n, w: `${ld(x.w)} ${U()}` }) : `${x.n} ${tr(pl(x.n) ? 'reps' : 'rep')}`);
 export function bestHTML(it) {
   const b = bestNow(it); if (!b) return '';
   return `<div class="best-line">${ic('trophy', 'gold')}<span><b>${tr('Meilleure série : {a}', { a: setTxt(b.x) })}</b> <small>${tr('avant : {a}', { a: setTxt(b.was) })}</small></span></div>`;

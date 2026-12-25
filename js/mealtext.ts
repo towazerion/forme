@@ -19,7 +19,7 @@ const isEn = () => getLang() === 'en';
 
 /* ---------- Mots ---------- */
 /** Singulier approché : « pommes » → « pomme », « cherries » → « cherry », « peaches » → « peach ». */
-const sing1 = (x: string) => (x.length < 4 || /ss$|^noix$/.test(x) ? x : (isEn() ? x.replace(/ies$/, 'y').replace(/(o|ch|sh)es$/, '$1') : x).replace(/[sx]$/, ''));
+const sing1 = (x: string) => (x.length < 4 || /ss$|^noix$/.test(x) ? x : (isEn() ? x.replace(/(cook|brown|smooth|vegg|hoag|calor)ies$/, '$1ie').replace(/ies$/, 'y').replace(/(o|ch|sh)es$/, '$1') : x).replace(/[sx]$/, ''));
 const STOP = /^(?:de|du|des|la|le|les|au|aux|a|d|l|en|et|of|with|un|une|mg|quelques?|some)$/;
 /** Taille : sans effet sur l'aliment, retirée seulement si rien ne correspond (« petit beurre », « petits pois »). */
 const SIZE = /\b(?:petite?s?|moyen(?:ne)?s?|grande?s?|gros(?:se)?s?|belle?s?|bon(?:ne)?s?|small|medium|large|big)\b ?/g;
@@ -51,20 +51,48 @@ function digits(t: string) {
   const w = Object.keys(N1).join('|');
   return t.replace(new RegExp(`\\b(?:(?:${w}|cents?|hundred|mille)(?:[ -](?=(?:${w}|cents?|hundred|mille)\\b)|\\b))+`, 'g'), (m) => {
     const L = m.trim().split(/[ -]/); let tot = 0, cur = 0;
-    for (const x of L) { if (/^cent|^hundred/.test(x)) cur = (cur || 1) * 100; else if (x === 'mille') { tot += (cur || 1) * 1000; cur = 0; } else { if (cur && cur < 20 && cur % 100 && N1[x] < 20) return m; cur += N1[x]; } }
+    for (const x of L) { if (/^cent|^hundred/.test(x)) cur = (cur || 1) * 100; else if (x === 'mille') { tot += (cur || 1) * 1000; cur = 0; } else { if (L.length === 2 && cur && N1[x] === cur + 1 && cur < 10) return `${cur + 0.5}${/ $/.test(m) ? ' ' : ''}`; if (cur && cur < 20 && cur % 100 && N1[x] < 20) return m; cur += N1[x]; } }
     return `${tot + cur}${/ $/.test(m) ? ' ' : ''}`;
   });
 }
 function clean(text: string) {
-  let t = ` ${fold(text).replace(/[’`]/g, "'").replace(/[()«»"]/g, ' ').replace(/(\d),(\d)/g, '$1.$2').replace(/\s*\n+\s*[-•*]?\s*/g, ' ; ').replace(/\s+/g, ' ').trim()} `;
-  const lead = (x: string) => x.replace(/^ (?:(?:bah|euh|ben|alors|donc|puis|et|um+|uh+|so|ok|well|bon)[ ,]+)+/, ' ').replace(/^ (?!(?:[a-z' ]+: ?)\d+ ?(?:kg|gr?|ml|cl|l|oz)\b)[a-z][a-z' ]{1,30} ?: ?/, ' ').replace(/^ (?:hier(?: (?:soir|midi|matin))?|aujourd'hui|ce (?:matin|midi|soir)|(?:au |midi )?(?:resto|restaurant|cantine)|(?:a|le|au|pour le)? ?(?:petit[- ]?dej(?:euner)?|midi|dejeuner|diner|gouter|collation)|(?:for )?(?:breakfast|lunch|dinner|snack)|today|yesterday)(?= )[ ,:]*/, ' ')
+  // v0.10.309 · « 2 œufs (120 g) » : le poids entre parenthèses est celui de la ligne ; « 150g poulet/200g riz » : deux aliments
+  const own = (x: string) => x.replace(/([^,;+()\n]*?)\( ?(?:soit |ou )?(\d+(?:[.,]\d+)?) ?(?:grammes?|gr?) ?(?:de )?(crue?s?|cuite?s?|secs?|seches?|raw|cooked|dry|uncooked) ?\)/g, (_, a, n, w) => (/\d ?(?:g|gr|grammes?|kg)\b/.test(a.split(/ (?:et|avec|puis|and|with) /).pop()!) ? `${a} ` : `${a}(${n} g) ${/^(?:cuit|cooked)/.test(w) ? '' : /^s/.test(w) && /\b(?:riz|pates?|lentilles?|pois|haricots?|quinoa)\b/.test(a) ? 'crues' : w === 'dry' ? 'uncooked' : w}`))   // seul poids donné : il compte
+    .replace(/\( ?(\d+(?:[.,]\d+)?) ?(?:grammes?|gr?) (?:chacune?s?|chaque|piece|each) ?\)/g, ' de $1 g ').replace(/([^,;+()\n]*?)\( ?(?:env(?:iron)?\.? ?|~ ?)?(\d+(?:[.,]\d+)?) ?(grammes?|gr?|ml|cl|oz) ?\)/g, (_, a, n, u) => { const i = Math.max(...[' et ', ' avec ', ' puis ', ' and ', ' with '].map((k) => (a.lastIndexOf(k) + 1 && a.lastIndexOf(k) + k.length))), b = a.slice(i); return /^\s*\d[\d.,]* ?(?:g|gr|ml|cl|oz)\b/.test(b) ? `${a} ` : `${a.slice(0, i)} ${n} ${u} ${b.replace(/^\s*(?:\d+(?:[.,]\d+)?|une?|deux|trois|quatre|cinq|six|an?|one|two|three|four|five)\s+/, '')} `; });
+  let t = ` ${own(fold(text).replace(/([a-z]{3}) ?\/ ?(?=\d|[a-z]{3})/g, '$1 ; ')).replace(/[’`]/g, "'").replace(/[()«»"]/g, ' ').replace(/(\d),(\d)/g, '$1.$2').replace(/\s*\n+\s*[-•*]?\s*/g, ' ; ').replace(/\s+/g, ' ').trim()} `;
+  const lead = (x: string) => x.replace(/^ (?:(?:bah|euh|ben|alors|donc|puis|et|um+|uh+|so|ok|well|bon)[ ,]+)+/, ' ').replace(/^ (?!(?:[a-z' ]+: ?)\d+ ?(?:kg|gr?|ml|cl|l|oz)\b)[a-z][a-z' ]{1,30} ?: ?/, ' ').replace(/^ (?:hier(?: (?:soir|midi|matin))?|aujourd'hui|ce (?:matin|midi|soir)|(?:au |midi )?(?:resto|restaurant|cantine)|(?:a|le|au|pour le)? ?(?:petit[- ]?dej(?:euner)?|midi|dejeuner|diner|gouter|collation|apero(?:tif)?)|(?:for )?(?:breakfast|lunch|dinner|snack)|this (?:morning|afternoon|evening)|tonight|today|yesterday)(?= )[ ,:]*/, ' ')
     
-    .replace(/^ (?:(?:j'ai|g|j ai|on a|i|i've|i have|we) )?(?:just |juste |bien )?(?:mange|bu|pris|had|ate|eaten|eat|drank|drunk) /, ' ');
+    .replace(/^ (?:(?:j'ai|jai|g|j ai|on a|i|i've|i have|we) )?(?:just |juste |bien )?(?:mange|bu|pris|had|ate|eaten|eat|drank|drunk) /, ' ');
   // v0.10.245 · « ground beef 80/20 » : maigre et gras, pas une fraction
   t = t.replace(/\b(\d\d) ?\/ ?(\d\d)\b/g, (m, a, b) => (+a + +b === 100 ? ' ' : m)).replace(/ {2,}/g, ' ');
   t = t.replace(/\bdemi[- ]?ecreme(?=s?\b)/g, 'demiecreme');   // « lait demi-écrémé » n'est pas une moitié
-  t = lead(lead(t.replace(/^ [-•*] ?/, ' '))).replace(/ (?:for (?:breakfast|lunch|dinner)|(?:au|pour le|ce) (?:petit[- ]?dej(?:euner)?|dejeuner|diner|gouter|midi|soir)) $/, ' ');
+  t = lead(lead(t.replace(/^ [-•*] ?/, ' '))).replace(/ (?:for (?:breakfast|lunch|dinner)|(?:au|pour le|ce) (?:petit[- ]?dej(?:euner)?|dejeuner|diner|gouter|midi|matin|soir)) $/, ' ')
+    .replace(/([;,.] )(?:et |puis )?(?:(?:ce|le|hier) (?:matin|midi|soir)|(?:a )?midi|(?:soir|matin)(?= ?:)|au (?:petit[- ]?dej(?:euner)?|dejeuner|diner|gouter)|(?:breakfast|lunch|dinner|snack|(?:petit[- ]?)?dejeuner|petit[- ]dej|diner|gouter|collation)(?= ?:)|this (?:morning|afternoon|evening)|tonight)(?= |:) ?:?/g, '$1');
+  t = t.replace(/\b(un|deux|trois|\d) demis? (?:de )?(?:biere|pression)s?\b/g, (_, n) => `${(N1[n] || +n) * 25} cl biere`);   // au café, « un demi » fait 25 cl
   t = digits(t);
+  t = t.replace(/ (\d+) ?l ?(\d{1,2})(?= (?:d'|de |of ))/g, ' $1.$2 l').replace(/\b(?:1 )?(?:demi[- ]?e?[- ]?douzaine|half[- ](?:1 )?(?:a )?dozen)\b/g, '6');   // « 1l5 d'eau », « une demi-douzaine »
+  if (isEn()) t = t.replace(/\b(?:dry|uncooked) (?=(?:[a-z]+ )?(?:rice|lentils?|quinoa|couscous)\b)/g, 'raw ').replace(/\b(?:dry|uncooked|raw) (?:pasta|spaghetti|penne|macaroni)\b/g, 'dry pasta').replace(/\b(?:1 |an? )?couple (?:of )?/g, '2 ').replace(/\b(?:1 |a )?few /g, '').replace(/\b(oats|oatmeal) (?:dry|uncooked|raw)\b/g, '$1').replace(/\b(?:dry|uncooked|raw) (?=oats|oatmeal)/g, '').replace(/\begg whites? omelet(?:te)?s?\b/g, 'egg whites');
+  // une glace enrobée ou un cornet n'est pas une boule de glace ; un sirop à l'eau n'est pas du sirop d'érable
+  t = t.replace(/\b(?:(\d+) )?(?:magnums?|esquimaux?)\b/g, (_, n) => `${(+n || 1) * 75} g glace ou creme glacee batonnet enrobage chocolat`).replace(/\b(?:(\d+) )?(?:cornets?|cones?) (?:de |d')glaces?\b/g, (_, n) => `${(+n || 1) * 70} g glace ou creme glacee cone`).replace(/\b(?:(\d+) )?(?:mc ?flurr(?:y|ies)s?|sundaes?)\b/g, (_, n) => `${(+n || 1) * 170} g glace`)
+    .replace(/\bverres? de sirop\b(?! d'erable)(?: (?:de |d')[a-z]+)?/g, "sirop de menthe a l'eau");
+  // « 2 ou 3 clémentines », « 2-3 carrés » : entre les deux ; « une vingtaine d'amandes » ; « 600 g pour deux »
+  t = t.replace(/\b(\d+) ?(?:-|ou|a|or|to) ?(\d+)(?= ?[a-z])/g, (m, a, b) => (+b > +a && +b <= +a * 2 ? String((+a + +b) / 2) : m)).replace(/\b(?:1 )?(quinz|vingt|trent)aine(?= d)/g, (_, x) => String({ quinz: 15, vingt: 20, trent: 30 }[x as 'vingt'])).replace(/\b(\d+) ?(gr?|grammes?) pour 2(?: personnes?)?(?= )/g, (_, n) => `${+n / 2} g`)
+    .replace(/\b([12]) tiers? d(?:e |')(?:1 )?/g, (_, n) => (n === '1' ? '0.33 ' : '0.67 ')).replace(/\b(?:1 )?packs? de (?=\d)/g, '').replace(/\bcannettes?\b/g, 'canette').replace(/\brondelles?\b/g, 'tranche').replace(/ (\d+ (?:parts?|morceaux?|tranches?) (?:de |d')[a-z' ]+?) sur \d+(?= )/g, ' $1')
+    .replace(/\b(thes?|tisanes?|infusions?|cafes?|teas?|coffees?)((?: [a-z]+)?) (?:sans sucres?(?: ajoutes?)?|without sugar)\b/g, '$1$2').replace(/(?<!\b(?:au|a la|glaces?) )\b(thes?) (?:verts?|noirs?|blancs?)\b/g, '$1').replace(/\b(0\.\d+|1) (?:tablettes?|plaquettes?|plaques?) (?:de |d')chocolat\b/g, (_, n) => `${+n * 100} g chocolat`).replace(/\bcarreaux? (?=de choco)/g, 'carres ')
+    .replace(/\b(0\.\d+) camemberts?\b/g, (_, n) => `${+n * 250} g camembert`).replace(/\b1 camembert entier\b/g, '250 g camembert').replace(/\b(\d+) tranches? (?:de |d')chorizo\b/g, (_, n) => `${+n * 5} g chorizo`)
+    .replace(/(^ |[;,+] |\bdu |\bde )(?:poulet (?:au |du |avec du )?riz|riz (?:au |du |avec du )?poulet)(?= *$| ?[;,+.])/g, (m, a, i, all) => (m.trim() === all.trim() ? m : `${a}poulet et riz`)).replace(/\b(?:coquillettes?|spaghettis?|pennes?|macaronis?|tagliatelles?|fusillis?|farfalles?|linguines?|torsades?)((?: \d+ ?gr?)?) \(?crue?s?\b/g, 'pates$1 crues');
+  // v0.10.309 · « 1 œuf entier et 3 blancs » : des blancs d'œuf, pas du poulet (ni du vin blanc) ; restes « d'hier » ; « un bout de comté » ; demi-poulet (la chair)
+  if (/\boeufs?\b/.test(t)) t = t.replace(/\b(\d+) blancs?(?= ?[;,+.]| et | *$)/g, "$1 blanc d'oeuf");
+  if (/\beggs?\b/.test(t)) t = t.replace(/\b(\d+) whites?(?= ?[;,+.]| and | *$)/g, '$1 egg white');
+  t = t.replace(/ (?:d'(?:avant[- ])?hier(?: (?:soir|midi))?|de la veille)(?= )/g, '').replace(/\b(?:petits? )?bouts? (?=de |d')/g, 'morceau ').replace(/\b3 quarts? d(?:e |')(?:1 )?/g, '0.75 ').replace(/\b(?:1 )?box (?:de )?(?=\d)/g, '');
+  t = t.replace(/(^ |[;,+] | et | puis )((?:\d+ )?)(?:sandwich(?:es)? )?grecs?(?= )/g, '$1$2kebab').replace(/\btacos? mexicains?\b/g, 'taco au boeuf').replace(/\brhums? arranges?\b/g, 'rhum').replace(/\bgateaux? (?:de )?patates?(?: douces?)?\b/g, 'gateau')
+    .replace(/\bpommes? (?=(?:sarladaise|dauphine|duchesse|rissolee|grenaille|boulangere)s?\b)/g, 'pommes de terre ').replace(/(?<!yaourts? |danone )\bveloutes? (?=(?:de |d')(?!fruit|fraise|framboise|peche|abricot))/g, 'soupe ').replace(/\bpetits gateaux\b(?: secs)?/g, 'biscuits').replace(/\b([3-9]|\d\d) gateaux(?= ?[;,+.]| et | *$)/g, '$1 biscuits')
+    .replace(/\bgratins? (?:de |d'|aux? )(?:courgettes?|legumes|aubergines?|poireaux?|brocolis?|epinards?|blettes?|chouchous?|christophines?|potiron|courges?|carottes|endives?)\b/g, 'gratin de legumes').replace(/\bgratins? (?:chouchous?|christophines?|courgettes?)\b/g, 'gratin de legumes')
+    // un bâtonnet pané pèse 28 g, pas un filet
+    .replace(/\b(\d+) (?:batonnets? (?:de )?(?:poissons?|colin|cabillaud|merlu)(?: panes?)?|fish (?:sticks?|fingers?))\b/g, (_, n) => `${+n * 28} g poisson pane`)
+    // pesé cru : la table dit « sec »
+    .replace(/\b(lentilles?(?: (?:corail|vertes?|blondes?))?)((?: \d+ ?gr?)?) \(?crue?s?\b/g, '$1$2 seches').replace(/\b(pois (?:chiches?|casses?)|haricots? (?:rouges?|blancs?|noirs?))((?: \d+ ?gr?)?) \(?crue?s?\b/g, '$1$2 secs')
+    .replace(/\bboites? de raviolis?(?= ?[;,+.]| et | *$)/g, 'boite de ravioli au boeuf sauce tomate');
   if (isEn()) t = t.replace(/ (tuna|sardines?|salmon) in (?:[a-z]+ )?(?:oil|water|brine)(?= |$)/g, ' $1').replace(/ (?:on the (?:side|go|grill|road|cob)|in (?:an?|the|my) (?:bowl|cup|glass|mug|pan|oven|air fryer|microwave)|to go)(?= |$)/g, ' ')
     // « whey in water », « peanut butter on toast » : deux aliments ; « tuna in water » n'en est qu'un
     .replace(/ (\S+) (?:on|in|over|mixed with) (?=[a-z\d])/g, (m, w) => (/^(?:tuna|sardines?|salmon|peach(?:es)?|pears?|beans?|corn|pigs?)$/.test(w) ? m : ` ${w} ; `)).replace(/ an? (?=(?:half|quarter|dozen)\b)/g, ' ').replace(/ an? /g, ' 1 ');
@@ -82,19 +110,21 @@ function clean(text: string) {
     .replace(/\b(croissants?|biscuits?|petits? beurres?) (?:au|pur) beurre\b/g, '$1').replace(/\b(?:(\d+) )?petits? pains?\b(?! (?:au|aux|grille|suedois|de|a) ?)/g, (_, n) => `${(+n || 1) * 60} g baguette`).replace(/\b(?:1 )?grappe de raisins?\b/g, '150 g raisin')
     .replace(/\b(?:1 )?(?:assiettes? de |parts? de |portions? de )?rougail (?:de )?saucisses?\b/g, '150 g saucisse de toulouse et 100 g sauce tomate')
     .replace(/\b(?:1 )?poke ?(?:bowls?)?(?: (?:au |a la |a l'|de )?(saumon|thon|poulet|crevettes?|tofu))?(?= ?[;,+]| et | *$)/g, (_, x) => `150 g riz et 100 g ${x || 'saumon'} et 50 g avocat`);
+  t = t.replace(/\b(0\.2?5) (?:poulets?|chicken)(?: (?:roti|grille|braise|fume))?(?= ?[;,+.]| et | and | avec | with | *$)/g, (_, n) => `${+n * 700} g poulet roti`);
   // expressions où le nombre fait partie du nom
   t = t.replace(/ (?:1 )?omelet(?:te)? (?:de |aux |a |avec |of |with )?(\d) (?:oeufs?|eggs?)\b/g, (_, n) => ` ${+n * 55} g omelette`).replace(/(\d)[- ]egg omelet(?:te)?/g, (_, n) => `${+n * 55} g omelette`)
-    .replace(/\b7 ?up\b/g, 'limonade').replace(/\b(pizzas?|paninis?|pates?|tartes?|gratins?|burgers?)((?: aux)?) \d (fromages?|viandes?|saisons?|cheeses?)/g, '$1').replace(/\b(\d+) (?:fromages?|cheese) pizza/g, 'pizza').replace(/\b(cafes?|thes?) sucres?\b/g, '$1 et sucre')
+    .replace(/\b7 ?up\b/g, 'limonade').replace(/\b(pizzas?|paninis?|tacos|pates?|tartes?|gratins?|burgers?)((?: aux)?) \d (fromages?|viandes?|saisons?|cheeses?)/g, '$1').replace(/\b(\d+) (?:fromages?|cheese) pizza/g, 'pizza').replace(/\b(cafes?|thes?) sucres?\b/g, '$1 et 1 sucre')
     // « une entrecôte de 250 g » : le poids est celui de la pièce
     .replace(/ (\d+) ([a-z' ]+?) de (\d+(?:\.\d+)?) ?(g|gr|kg|ml|cl|grammes?)(?= )/g, (_, n, x, g, u) => ` ${+n * +g} ${u} ${x}`)
     .replace(/(\d+) ?% /g, '$1% ').replace(/\b(?:1 )?noix de beurre/g, '10 g beurre').replace(/\b(?:1 )?noisette de beurre/g, '5 g beurre').replace(/\b(?:1 )?(?:filet|trait) d'huile/g, "10 g huile");
   // v0.10.283 : des noms coupés par « & » ou « and », menus et bols
   t = t.replace(/\b(?:peanut )?m ?& ?m'?s?(?= |$)/g, 'mms').replace(/\b(?:pb ?(?:&|and|n) ?j|pbj)(?: sandwich(?:es)?)?(?= |$)/g, 'pbj').replace(/\bham (?:and|n|&) cheese (?=sandwich|toastie|sub\b)/g, 'ham cheese ')
     .replace(/\bpates (?=beurre\b)/g, 'pates au ').replace(/ en papillotes?(?= |$)/g, '').replace(/\bpapillotes? (?:de |d'|au |aux )?(?=saumon|poisson|cabillaud|colin|lieu|truite|merlu|poulet|dinde|crevette|legume)/g, '').replace(/\btomates?[- ]mozza(?:rella)?(?= |$)/g, 'tomate et mozzarella')
-    .replace(/\bmenu (big mac|whopper|cheese ?burger|burger|hamburger|kebab|tacos|nuggets)\b/g, '$1 et frites et coca').replace(/\b(big mac|whopper|cheeseburger|burger|nuggets?) meal\b/g, '$1 and fries and coke')
-    .replace(/\b(?:1 )?(?:(chicken|steak|beef|veggie|tofu) )?(?:chipotle|burrito) (?:(chicken|steak|beef|veggie|tofu) )?bowl\b/g, (_, a, b) => { const x = a || b || 'chicken'; return `180 g rice and 100 g black beans and ${x === 'veggie' ? '50 g avocado' : `110 g ${x}`} and 20 g cheese`; });
+    // ce qui est dit ensuite remplace ce que le menu contient d'habitude (« menu big mac avec un coca zéro » : une seule boisson)
+    .replace(/\bmenu (big mac|whopper|cheese ?burger|burger|hamburger|kebab|tacos|nuggets)\b([^;]*)/g, (_, x, z) => `${x}${/frite|potatoe/.test(z) ? '' : ' et frites'}${/coca|cola|\beau\b|\bjus\b|biere|limonade|orangina|fanta|sprite|oasis|\bthe\b|\btea\b|perrier|badoit/.test(z) ? '' : ' et coca'}${/^ (?!et |avec |puis |sans )[a-z\d]/.test(z) ? ' ,' : ''}${z}`).replace(/\b(big mac|whopper|cheeseburger|burger|nuggets?) meal\b/g, '$1 and fries and coke')
+    .replace(/\b(?:1 )?(?:(chicken|steak|beef|veggie|tofu) )?(?:chipotle|burrito) (?:(chicken|steak|beef|veggie|tofu) )?bowl\b(?: with (chicken|steak|beef|tofu)\b)?/g, (_, a, b, c) => { const x = a || b || c || 'chicken'; return `180 g rice and 100 g black beans and ${x === 'veggie' ? '50 g avocado' : `110 g ${x}`} and 20 g cheese`; });
   t = t.replace(/\bmac(?:aroni)? (?:and|n|&) cheese/g, 'macaroni cheese').replace(/\bfish (?:and|n|&) chips/g, 'fish and fries').replace(/\bpeanut butter and (?:jelly|jam) sandwich/g, 'peanut butter sandwich').replace(/\b(\w+) and \w+ sandwich/g, '$1 sandwich').replace(/ (\d+) (?:\w+ )?tacos?(?= )/g, (x, n) => (isEn() ? ` ${n} taco` : x)).replace(/ 1 (?:baked|jacket) potato/g, ' 200 g potato').replace(/\bpatates?\b(?! douce)/g, 'pomme de terre').replace(/\b3 quarts? (?=d)/g, '0.75 ')
-    .replace(/\b(?:petite?s?|grande?s?|gros(?:se)?s?|bon(?:ne)?s?|belle?s?|small|large|big) (?=(?:bols?|verres?|assiettes?|plats?|tasses?|tranches?|morceaux?|parts?|cuilleres?|poignees?|portions?|bowls?|glass|cups?|plates?|slices?|pieces?|handfuls?) )/g, '');
+    .replace(/\b(?:petite?s?|grande?s?|gros(?:se)?s?|bon(?:ne)?s?|belle?s?|small|large|big) (?=(?:bols?|verres?|assiettes?|plats?|tasses?|tranches?|morceaux?|parts?|cuilleres?|poignees?|portions?|boites?|pots?|sachets?|paquets?|barquettes?|bouteilles?|canettes?|bowls?|glass|cups?|plates?|slices?|pieces?|handfuls?) )/g, '');
   return t.replace(/\s+/g, ' ').trim();
 }
 
@@ -105,21 +135,21 @@ const NUMU = new RegExp(`^(\\d+(?:\\.\\d+)?) ?(?:(${UNIT})(?=[ ']|$)\\.?)?${OF} 
 const LEADU = new RegExp(`^(${UNIT.replace('gr?|', '').replace('|l|', '|').replace('|cc|', '|')})(?: (?:de la|de l'|des|de|du|of) | d')(.+)$`);
 const TAILU = new RegExp(`^(.+?)[ :]+(?:de )?(\\d+(?:\\.\\d+)?) ?(${UNIT})?\\.?$`);
 /** Pièces des aliments de la table, d'après un mot du nom. */
-const PIECE_W: Record<string, number> = { pizza: 350, nem: 60, rouleau: 80, blini: 15, echalote: 25, cracker: 5, aile: 40, pilon: 80, olive: 4, wing: 40, cornichon: 10, anchois: 4, meatball: 25, boulette: 25, endive: 150, poireau: 150, aubergine: 250, betterave: 120, samoussa: 35, samosa: 35, corne: 30, sardine: 50, farcie: 150, madame: 160, bagnat: 250, pastilla: 180, paupiette: 130 };
+const PIECE_W: Record<string, number> = { pizza: 350, nem: 60, rouleau: 80, blini: 15, echalote: 25, cracker: 5, aile: 40, pilon: 80, olive: 4, wing: 40, cornichon: 10, anchois: 4, meatball: 25, boulette: 25, endive: 150, poireau: 150, aubergine: 250, betterave: 120, samoussa: 35, samosa: 35, corne: 30, sardine: 50, farcie: 150, madame: 160, bagnat: 250, pastilla: 180, paupiette: 130, macaron: 20 };
 /** Portion des aliments de la table (elle ne donne que des valeurs pour 100 g), d'après le début du nom ; la première ligne qui convient l'emporte, 0 : on garde 100 g.
     v0.10.283 : les plats aussi (« cassoulet, 100 g »), et plus « Pâtes en sauce » à 40 g comme du pâté ni « Canard en sauce » à 20 g comme une sauce. */
 const PORTIONS: [RegExp, number][] = [
   [/déshydraté(?!e?s? reconst)|concentré|en poudre|^(?:Polenta.*à cuire|Salade verte|Graine|Vin cuisiné|Jus de citron|Glace|Purée de (?:fruits|pommes|marrons))/, 0], [/^Pâtes.*(?:[ ,]cuite|sauce)/, 250], [/^Pâté/, 40], [/^Pâte/, 0],
-  [/^Couscous/, 400], [/^(?:Pizza|Pot-au-feu|Potée|Tajine|Cassoulet|Choucroute|Paëlla)/, 350], [/^(?:Bière|Cola)/, 330],
-  [/^(?:Lasagnes|Moussaka|Parmentier|Hachis|Tartiflette|Navarin|Blanquette|Risotto|Endive|Soupe|Boeuf bourguignon|Canard en sauce|Piperade|Poulet basquaise|Poisson blanc .*sauce)|brandade/, 300],
-  [/^(?:Gratin|Aligot|Ravioli|Burrito|Flammenkueche|Pan bagnat|Cidre|Limonade|Jus)/, 250], [/^(?:Sandwich|Burger|Wrap|Fajita|Poêlée|Purée|Polenta|Taboulé|Salade|Nectar\b|Fondue de|(?:Riz|Semoule|Blé|Quinoa).*[ ,]cuit)|fondue savoyarde/, 200],
+  [/^Couscous/, 400], [/^(?:Pizza|Pot-au-feu|Potée|Petit salé|Tajine|Cassoulet|Choucroute|Paëlla)/, 350], [/^(?:Bière|Cola)/, 330],
+  [/^(?:Lasagnes|Moussaka|Parmentier|Hachis|Tartiflette|Navarin|Blanquette|Risotto|Endive|Soupe|Milkshake|Boeuf bourguignon|Canard en sauce|Piperade|Poulet basquaise|Poisson blanc .*sauce)|brandade/, 300],
+  [/^(?:Diabolo|Boisson préparée à partir de sirop|Gratin|Aligot|Ravioli|Burrito|Flammenkueche|Pan bagnat|Cidre|Limonade|Jus)/, 250], [/^(?:Sandwich|Burger|Wrap|Fajita|Poêlée|Purée|Polenta|Taboulé|Salade|Nectar\b|Fondue de|(?:Riz|Semoule|Blé|Quinoa).*[ ,]cuit)|fondue savoyarde/, 200],
   [/^Pastilla/, 180], [/^Double cheeseburger/, 165], [/^(?:Croque-|Rouleau de printemps)/, 160], [/^(?:Vin\b|Quenelle|Omelette|Soufflé|Tourte|Pissaladière|Bouchée à la reine)|^(?!Olive).*farcie/, 150], [/^Paupiette/, 130], [/^Champagne|^(?!Gât|Sauce).*yaourt/i, 125],
   [/^(?:Cheeseburger|Hot-dog|Nem|Foie(?! gras| de morue)|Tarte)/, 120], [/^Charcuterie|^Mousse au chocolat|gâteau/i, 80], [/^Crêpe/, 70], [/^(?:Cake|Muesli|Pain .*graine)/, 60], [/^(?:Brownie|Foie gras|Foie de morue|Guacamole)/, 50], [/^(?:Rillettes|Mélange)/, 40],
   [/^(?:Olive|Chorizo|Cancoillotte)/, 30], [/^(?:Sauce|Parmesan|Crème chantilly)|cracker|fondue/i, 20], [/graine/, 15], [/^Huile/, 10],
 ];
 export const portionW = (name: string): number => PORTIONS.find(([r]) => r.test(name))?.[1] || 0;
 /** Une ligne de la table Ciqual, avec sa portion et son unité. */
-export const tableRow = (r: any[]): any[] => { const g = portionW(r[0]); return [...r.slice(0, 5), g || 100, g && /^(?:Bière|Cola|Cidre|Limonade|Jus|Nectar\b|Vin\b|Champagne)/.test(r[0]) ? 'ml' : undefined]; };
+export const tableRow = (r: any[]): any[] => { const g = portionW(r[0]); return [...r.slice(0, 5), g || 100, g && /^(?:Bière|Cola|Cidre|Limonade|Jus|Nectar\b|Vin\b|Champagne|Milkshake|Diabolo|Boisson préparée)/.test(r[0]) ? 'ml' : undefined]; };
 const STRONG = /^(?:whisky|rhum|vodka|gin|pastis)/i;
 /** Grammes (ou ml) pour une quantité, son unité et l'aliment choisi ; 0 : quantité peu crédible, on garde la portion habituelle. */
 function grams(q: number, u: string, hit: any[]): number {
@@ -127,7 +157,7 @@ function grams(q: number, u: string, hit: any[]): number {
   if (!u && name === 'Frites' && q < 4) return q * portion;   // « une frite » : une barquette
   // v0.10.283 : une part de pizza est un quart de l'entière (3 parts pesaient plus qu'une pizza) ; en anglais, « a slice » vient d'une grande pizza (environ 110 g)
   if (/^pizza/i.test(name) && /^(?:part|tranche|slice|morceau|piece)/.test(u)) return q * (isEn() ? 110 : 88);
-  if (!u || /^(?:piece|pave|darne|gousse|clove|boule|baton|bar|grain|strip|rasher|morceau)/.test(u)) return /^(?:strip|rasher)/.test(u) ? q * (W.SLICE[name] || piece || portion) : piece ? q * piece : /^morceau/.test(u) ? q * Math.min(portion, 50) : q >= 5 && !row(name) && !portionW(name) ? 0 : q * portion;   // table Ciqual : 100 g arbitraires
+  if (!u || /^(?:piece|pave|darne|gousse|clove|boule|baton|bar(?!q)|grain|strip|rasher|morceau)/.test(u)) return /^(?:strip|rasher)/.test(u) ? q * (W.SLICE[name] || piece || portion) : piece ? q * piece : /^morceau/.test(u) ? q * Math.min(portion, 50) : q >= 5 && !row(name) && !portionW(name) ? 0 : q * portion;   // table Ciqual : 100 g arbitraires
   if (/^(?:kg|kilo)/.test(u)) return q * 1000; if (/^g(?:r|$)/.test(u)) return q;
   if (u === 'ml') return q; if (u === 'cl') return q * 10; if (u === 'dl') return q * 100; if (/^l(?:$|it)/.test(u)) return q * 1000;
   if (/^fl/.test(u)) return q * 29.6; if (/^o(?:z|un)/.test(u)) return q * 28.35; if (/^(?:lb|pound)/.test(u)) return q * 453.6;
@@ -157,7 +187,7 @@ let VOC: Set<string> | null = null;
 const vocab = () => (VOC ||= new Set([...Object.entries(USUAL_BY || {}).filter(([, v]) => !/^(?:Sel,|Biscuits apé|Barre choc|Biscuit fourr|Cocktail|Bière|Limonade|Glace)/.test(v)).flatMap(([k]) => k.split(' ')), ...BASE.flatMap((b) => tokOf(b[0]))].filter((x) => x.length > 3 && !/\d/.test(x))));
 function find(words: string, recent: any[], deep = true, fixed = false): any[][] {
   const W = tok(words), w = W.join(' '), en = isEn(), out: any[][] = [], put = (h) => { if (h && !out.some((x) => x[0] === h[0])) out.push(h); };
-  if (!w) return out;
+  if (!w || (deep && ADJ.test(fold(words).trim()) && !/^sucres?$/.test(w))) return out;   // « 80 g cru » n'est pas du poulet cru
   // ce qu'on note d'habitude sous ce nom ; glucides et lipides inconnus restent inconnus
   for (const m of recent) if (m.g && m.p != null && !m.pu && tokOf(m.name).join(' ') === w) { const v = (x) => (x == null ? null : (x * 100) / m.g); put([m.name, v(m.kcal), v(m.p), v(m.c), v(m.f), row(m.name)?.[5] || m.g, m.u]); }
   const us = usual(w); if (us) put(row(us));
@@ -182,7 +212,7 @@ function find(words: string, recent: any[], deep = true, fixed = false): any[][]
 }
 
 /* ---------- Phrase → aliments ---------- */
-const ADJ = /^(?:(?:(?:sans|without|no) [a-z]+|crue?s?|cuite?s?|natures?|grillee?s?|rotie?s?(?! de)|bio|frais|fraiches?|surgelee?s?|maison|sucree?s?|non|light|entiere?s?|allegee?s?|vapeur|bouillie?s?|raw|cooked|grilled|baked|boiled|fresh|frozen|plain|skinless)(?: |$))+$/;
+const ADJ = /^(?:(?:(?:sans|without|no) [a-z]+|crue?s?|cuite?s?|natures?|grillee?s?|rotie?s?(?! de)|bio|frais|fraiches?|surgelee?s?|maison|sucree?s?|non|light|entiere?s?|allegee?s?|vapeur|bouillie?s?|dry|dried|uncooked|raw|cooked|grilled|baked|boiled|fresh|frozen|plain|skinless)(?: |$))+$/;
 /** Coupe un morceau qui contient plusieurs quantités (dictée sans virgule). */
 function deepCut(p: string, recent: any[]): string[] {
   const QTY = new RegExp(`(?:^| )\\d+(?:\\.\\d+)?(?: ?(?:${UNIT})(?= |$)| (?=[a-z]))`, 'g'), n = (p.match(QTY) || []).length + (/ \d+$/.test(p) ? 1 : 0);
@@ -212,17 +242,20 @@ function tail(rest: string, recent: any[], dish: string): { L: string[]; lost: b
 }
 /** Plats et desserts dont la suite dit le parfum ou la garniture (« sorbet framboise », « cake jambon olives ») : seul un accompagnement s'ajoute. */
 const FILLED = /^(?:Cake|Gratin|Tarte|Crêpe|Ravioli|Lasagnes|Sorbet|Glace|Yaourt|Compote|Gâteau|Mousse|Panna|Jus|Sirop|Crème)/;
-const DISH = /^(?:Sandwich|Kebab|Burrito|Smoothie|Salade (?:César|de pâtes)|Poulet curry|Pizza|Wrap|Burger|Cheeseburger|Panini|Hot-dog|Croque|Quiche|Galette complète|Couscous|Hachis|Lasagnes|Soupe|Muffin|Risotto|Pâtes (?:bolo|carbo))/, SIDE = /^(?:Frites|Riz|Chips|Semoule|Pommes de terre|Salade verte)/;
+const DISH = /^(?:Sushis|Sandwich|Kebab|Burrito|Smoothie|Salade (?:César|de pâtes)|Poulet curry|Pizza|Wrap|Burger|Cheeseburger|Panini|Hot-dog|Croque|Quiche|Galette complète|Couscous|Hachis|Lasagnes|Soupe|Muffin|Risotto|Pâtes (?:bolo|carbo))/, SIDE = /^(?:Frites|Riz|Chips|Semoule|Pommes de terre|Salade verte)/;
 /** Ce qui accompagne vraiment un plat ; le pain, seulement à côté d'un plat qui n'en a pas (« soupe pain », « curry riz naan », pas « kebab pain pita »). */
 const besides = (n: string, dish: string) => SIDE.test(n) || (/^(?:Pain (?:complet|naan|de campagne)|Baguette)$/.test(n) && /^(?:Soupe|Quiche|Lasagnes|Couscous|Hachis|Risotto|Poulet curry|Salade|Pâtes)/.test(dish));
+/** Un parfum n'est pas un aliment de plus : « whey chocolat », « 3 BN chocolat », « éclair au café ». */
+const FLAVORED = /^(?:Biscuit|Éclair|Barre|Whey|Donut|Muffin|Cookie|Macaron|Glace|Sorbet|Crème dessert|Yaourt)/, FLAVOR = /^(?:Chocolat (?:noir|au lait|blanc)|Café noir|Fraises|Framboises|Noisettes|Pistaches|Citron|Beurre de cacahuète)/;
 /** Une suite de mots découpée en aliments connus, les plus longs d'abord ; null s'il en reste un inconnu ou s'il n'y en a qu'un. */
 function segment(w: string[], recent: any[]): string[] | null {
   const L = w.map((x) => x.trim()).filter(Boolean), out: string[] = [];
   for (let i = 0; i < L.length && out.length < MT_MAX;) { let j = Math.min(L.length, i + 5); while (j > i && !find(L.slice(i, j).join(' '), recent, false).length) j--; if (j === i) return null; out.push(L.slice(i, j).join(' ')); i = j; }
-  if (out.length < 2) return null;
+  if (out.length < 2 || (isEn() && /^(?:chicken|beef|pork|tofu|shrimp|salmon)$/.test(L[L.length - 1]) && L.slice(0, -1).every((x) => /^(?:orange|lemon|lime|honey|sesame|coconut|cashew|garlic|butter|bbq|buffalo)$/.test(x)))) return null;   // « orange chicken » : un plat, pas une orange
   // un plat et ses ingrédients (« sandwich thon crudités », « tacos poulet ») : le plat seul, plus ce qui l'accompagne vraiment
   const name = (x: string) => find(x, recent, false)[0], d = out.find((x) => DISH.test(name(x)[0]));
-  return d ? [`=${d}`, ...out.filter((x) => x !== d && (besides(name(x)[0], name(d)[0]) || name(x)[6] === 'ml') && !/^Smoothie/.test(name(d)[0]))] : out;
+  if (!d) { const N = out.map((x) => name(x)[0]), one = isEn() && FLAVORED.test(N[N.length - 1]) && N.slice(0, -1).every((x) => FLAVOR.test(x)) ? out.slice(-1) : out.filter((_, i) => !i || (N[i] !== N[i - 1] && !(FLAVORED.test(N[0]) && FLAVOR.test(N[i]) && !(/^Yaourt/.test(N[0]) && /^(?:fraise|framboise|noisette|pistache|strawberrie|raspberrie|hazelnut|pistachio)s$/.test(out[i]))))); return one; }   // « yaourt noisettes » au pluriel : de vraies noisettes
+  return [`=${d}`, ...out.filter((x) => x !== d && (besides(name(x)[0], name(d)[0]) || name(x)[6] === 'ml') && !/^Smoothie/.test(name(d)[0]))];
 }
 /** Vide si ce n'est ni une liste ni une quantité (une recherche normale). */
 export function parseMeal(text: string, alone = false): Item[] {
@@ -231,7 +264,7 @@ export function parseMeal(text: string, alone = false): Item[] {
   // v0.10.245 · « un curry avec 150 g de tofu, 200 ml de lait de coco et 150 g de riz » : les ingrédients font le plat, il ne compte pas en plus
   const plat = /^(?:1 )?(?:(?:bol|assiette|bowl|plate) (?:de |d'|of ))?([a-z' ]{3,34}?)(?: avec | with | ?: ?)(.+)$/.exec(t);
   if (plat && /\b(?:curry|porridge|sandwich|wok|gratin|burger|wrap|poke|buddha|bowl|smoothie|tacos?|fajitas?|tajine|chili|salade|salad|stir fry|oatmeal|overnight)\b/.test(plat[1])) {
-    const ing = plat[2].split(/,| et | and /).filter((x) => /\d/.test(x) && !/frite|potatoes|chips|fries|coca|cola|coke|soda|\beau\b|water|biere|beer|\bvin\b|wine|\bjus\b|juice|limonade|glace|compote/.test(x));
+    const ing = plat[2].split(/,| et | and /).filter((x) => /\d/.test(x) && !/frite|potatoes|chips|fries|coca|cola|coke|soda|\beau\b|water|biere|beer|\bvin\b|wine|\bjus\b|juice|limonade|glace|compote|^ ?1 (?:salade|the|cafe|tea|coffee)s? *$/.test(x));
     if (ing.length >= 2) t = plat[2];
   }
   let parts: string[] = [];

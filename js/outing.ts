@@ -1,14 +1,14 @@
 import { mamaStop } from './mama.ts';
 import { busySess } from './pace.ts';
-import { LOC, tr } from './i18n.ts';
+import { tr } from './i18n.ts';
 import { cdRaw, paceTxt, say, sayDur, outHint } from './cardio.ts';
 import { afterActivity, countsTxt } from './circuits.ts';
-import { $, DU, S, SPORT, UI, actsOf, distT, esc, fmtDur, metKcalNet, save, uid, weightStatus, distK, num, dk, MI } from './core.ts';
+import { $, DU, S, SPORT, UI, actsOf, distT, esc, fmtDur, metKcalNet, save, uid, weightStatus, distK, num, dk, MI, clockT } from './core.ts';
 import { GPS, gpsAble, gpsStart, gpsStop, gpsTxt } from './gps.ts';
 import { lumi } from './home.ts';
 import { render } from './render.ts';
 import { streak } from './session.ts';
-import { beep, buzz, closeSheet, ic, keepAwake, openChoices, setModal, showSheet } from './ui.ts';
+import { beep, buzz, closeSheet, ic, keepAwake, openChoices, setModal, showSheet, toast } from './ui.ts';
 /* Forme · outing.ts (v0.10.214) : sortie libre, marche, course ou vélo, sans programme.
    Un chrono, la distance au GPS si on veut, l'allure et un tour par kilomètre. La sortie en cours est gardée sur ce téléphone
    (S.outing, jamais synchronisée) : l'app fermée par erreur la retrouve. À la fin, elle devient une activité du jour, avec les règles
@@ -59,7 +59,7 @@ export function outGone(now = Date.now()) {
 /** Au-delà de 12 h depuis le départ, « toujours en sortie » n'est plus proposé : c'est un oubli. */
 export const outMay = (o = O(), now = Date.now()) => !!o && now - o.run.t0 < 12 * 3600e3;
 const askGone = () => { const o = O(); if (o) openChoices(tr('Tu es encore en sortie ?'), [
-  { action: 'out-end', html: `<b>${tr('Non, terminée')}</b><span class="small muted">${cdRaw(o) < 60 ? tr('Rien n\'est enregistré') : tr('Dernier signe à {t} : {d} enregistrées', { t: new Date(o.run.pause).toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit' }), d: fmtDur(cdRaw(o)) })}</span>` },
+  { action: 'out-end', html: `<b>${tr('Non, terminée')}</b><span class="small muted">${cdRaw(o) < 60 ? tr('Rien n\'est enregistré') : tr('Dernier signe à {t} : {d} enregistrées', { t: clockT(o.run.pause), d: fmtDur(cdRaw(o)) })}</span>` },
   ...(outMay(o) ? [{ action: 'out-still', html: `<b>${tr('Oui, toujours')}</b><span class="small muted">${tr('Tout le temps écoulé compte : {d}', { d: fmtDur((Date.now() - o.run.t0 - (o.run.paused || 0)) / 1000) })}</span>` }] : [])]); };
 const gps = () => { const o = O(); if (o && S.settings.gps && GPS.id == null && GPS.state !== 'denied' && gpsAble(o.act)) gpsStart(o.act, () => O(), lap); };
 /** Un kilomètre (ou un mile) de plus : le tour est noté et dit. */
@@ -125,21 +125,28 @@ export const ACTIONS_OUT: Record<string, (el: any) => any> = {
   'out-go': (el) => { closeSheet(); startOuting(el.dataset.k); },
   'out-pause': () => { const o = O(); if (!o) return; const r = o.run; if (r.pause) { r.paused += Date.now() - r.pause; r.pause = null; } else r.pause = Date.now(); buzz(10); save(); draw(); },
   'out-still': () => { const o = O(); closeSheet(); if (!o || !outMay(o)) return; o.run.pause = null; o.seen = Date.now(); save(); draw(); },
-  'out-more': () => { const el = $('#flow'); if (!el || !moreOuting()) return; el.className = 'flow e1'; keepAwake(true); draw(); clearInterval(tick); tick = setInterval(outTick, 500); gps(); buzz(10); render(); globalThis.dispatchEvent?.(new Event('forme:sheet')); },
+  'out-more': () => { const el = $('#flow'); if (!el || Date.now() - endAt <= 500 || !moreOuting()) return;   // v0.10.309 : double appui sur « Terminer » : le deuxième tombait ici et la sortie repartait
+    el.className = 'flow e1'; keepAwake(true); draw(); clearInterval(tick); tick = setInterval(outTick, 500); gps(); buzz(10); render(); globalThis.dispatchEvent?.(new Event('forme:sheet')); },
   'out-quit': () => {
     const o = O(); if (!o) return hideOuting();
     openChoices(tr('Arrêter la sortie ?'), [{ action: 'out-end', html: `<b>${tr('Terminer et enregistrer')}</b>` }, { action: 'out-drop', html: `<b style="color:var(--red-ink)">${tr('Abandonner')}</b><span class="small muted">${tr('Rien n\'est enregistré')}</span>` }]);
   },
-  'out-drop': () => { S.outing = null; save(); closeSheet(); hideOuting(); render(); },
+  // v0.10.309 : « Abandonner » est juste sous « Terminer et enregistrer » : comme une séance, une sortie se rattrape quelques secondes
+  'out-drop': () => {
+    const o = O(); closeSheet(); hideOuting(); S.outing = null; save(); render();
+    if (o && cdRaw(o) >= 60) toast(tr('Sortie abandonnée'), () => { if (S.outing || S.active || $('#flow')) return; S.outing = o; o.seen = Date.now(); save(); showOuting(); });
+  },
   'out-end': () => {
-    closeSheet(); const r = endOuting(); clearInterval(tick); gpsStop();
+    closeSheet(); if (!O()) return;   // v0.10.309 : deuxième appui pendant que la question se ferme : l'écran de fin disparaissait
+    const r = endOuting(); clearInterval(tick); gpsStop();
     const el = $('#flow');
-    if (!r || !el) { hideOuting(); render(); return; }
+    if (!r || !el) { hideOuting(); render(); if (!r) toast(tr('Moins d\'une minute : rien n\'est enregistré')); return; }
     const { rec, sec } = r, pace = rec.km ? paceTxt(rec.sport, sec, rec.km) : '';
-    el.className = 'flow end'; endAt = Date.now(); const cnt = countsTxt(rec.min, lastRec!.k);
+    el.className = 'flow end'; const cnt = countsTxt(rec.min, lastRec!.k);
     el.innerHTML = `<div class="flow-body"><div class="flow-fin">${lumi('cheer', 110, 'bob')}<h2>${tr('C\'est fait !')}</h2><p class="sub">${[fmtDur(sec), rec.km ? distT(rec.km) : '', pace, `${rec.kcal} kcal`].filter(Boolean).map(esc).join(' · ')}</p>${cnt ? `<p class="small muted" style="margin-top:8px">${cnt}</p>` : ''}${!rec.km ? `<label class="field cd-km"><span>${tr('Distance (facultatif)')}</span><input id="out-km" type="number" inputmode="decimal" step="0.1" min="0" max="300" placeholder="${DU()}"></label>` : ''}</div></div><div class="flow-ctrl one"><button class="primary big block" data-action="out-close">${tr('Terminer')}</button><button class="plain block" data-action="out-more">${tr('Continuer la sortie')}</button></div>`;
     buzz([60, 60, 160]); beep(880, 0.12); setTimeout(() => beep(1175, 0.25), 130);
     render();   // amis, série et défis : quand l'écran de fin se ferme (la sortie peut encore continuer)
+    endAt = Date.now();   // après l'affichage : sur un téléphone lent, il dure plus d'une demi-seconde et le deuxième appui passait quand même
   },
   'out-close': () => {
     if (Date.now() - endAt <= 500) return;

@@ -1,6 +1,6 @@
 import { own, tr, pl } from './i18n.ts';
 import { cloudPut, cloudQueue, cloudState, cloudUser, cloudPushFresh, cloudPushSummary } from './cloud.ts';
-import { S, U, addDays, avg7, dk, esc, fmtDate, fromKey, fromKg, kg, norm, toKg, weekStart, dbGear, catalogOf } from './core.ts';
+import { S, U, addDays, avg7, dk, esc, fmtDate, fromKey, fromKg, kg, norm, toKg, weekStart, dbGear, catalogOf, ld } from './core.ts';
 import { mamaQuiet } from './mama.ts';
 import { RANK_TIERS, emblem, rankOf, rankState, weekPaused } from './rank.ts';
 import { BADGES } from './stats.ts';
@@ -152,7 +152,7 @@ export function levelCalc(sessions = S.sessions, today = dk()) {
         p = place(x.r, thr);
         const need = p.next ? (p.next * (bw || x.at)) / x.f : 0;   // force max à atteindre sur cet exercice, au poids d'aujourd'hui
         const w = need ? Math.ceil(fromKg(need / (1 + x.reps / 30)) / x.inc) * x.inc : 0;
-        p.nw = w; p.best = `${kg(x.w)} ${U()} × ${x.n}`;
+        p.nw = w; p.best = `${ld(x.w)} ${U()} × ${x.n}`;
         // v0.10.240 : plus léger qu'à cette série-là, le même poids suffit : on le dit, au lieu d'annoncer un objectif déjà atteint
         p.nextTxt = w ? (x.v >= need * 0.995 ? tr('{x}, à ton poids d\'aujourd\'hui', { x: `${kg(w)} ${U()} × ${x.reps}` }) : `${kg(w)} ${U()} × ${x.reps}`) : '';
       }
