@@ -1,3 +1,4 @@
+import { afterLeft } from './care.ts';
 import { mealListHTML } from './home.ts';
 import { kcalFloor } from './plan.ts';
 import { LOC, nf, pl, tr } from './i18n.ts';
@@ -143,7 +144,7 @@ export function foodLow(today = dk()): { k: 'low' | 'part'; a: number; b: number
   const days = Array.from({ length: 7 }, (_, i) => addDays(today, i - 7)).filter((d) => !S.food[d] && kcalOf(d) > 0), L = days.filter((d) => foodNoted(d, today)), half = days.filter((d) => !L.includes(d) && (falls || main(d)));
   const part = L.length < 4; if (part && (half.length + L.length < 4 || L.some((d) => r(d) >= 0.85))) return null;
   const X = part ? [...L, ...half] : L, a = Math.round(av(kcalOf, X)); if (a >= b * 0.85 || av(r, X) >= 0.85) return null;
-  if ((falls === false || +S.care?.after > 0) && a >= kcalFloor()) return null;
+  if ((falls === false || afterLeft(today) > 0) && a >= kcalFloor()) return null;
   return { k: part || falls === false ? 'part' : 'low', a, b };
 }
 /** Les 7 derniers jours. Un jour resté sous la moitié de l'objectif est sans doute incomplet : montré, pas compté. */

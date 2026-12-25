@@ -266,7 +266,7 @@ export interface State {
   lastBackup: string | null;
   library: Record<string, any>;
   customEx?: Record<string, { name: string; g: string; equip: string; pattern: string }>;   // v0.9.71 : fiches des exercices perso
-  care?: { zones: { z: string; s: string; e: string | null; q?: number }[]; sick: { s: string; k: 'light' | 'heavy' } | null; after: number; pauseS?: string };   // v0.10.140 pauseS : pause de série posée pour maladie ; v0.9.44 : zones ménagées, maladie (sur ce téléphone seulement)
+  care?: { zones: { z: string; s: string; e: string | null; q?: number }[]; sick: { s: string; k: 'light' | 'heavy' } | null; after: number; at?: string; pauseS?: string };   // v0.10.140 pauseS : pause de série posée pour maladie ; v0.9.44 : zones ménagées, maladie (sur ce téléphone seulement)
   exMemo?: Record<string, string>;   // v0.9.39 : réglages de machine par exercice (nom normalisé → « siège 4, dossier 2 »)
   meals: Record<string, any[]>;
   measures: any[];

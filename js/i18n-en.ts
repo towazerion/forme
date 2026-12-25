@@ -1696,6 +1696,9 @@ export default {
   'Ton coach de salle, gratuit': 'Your gym coach, free',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  // v0.10.303
+  'La récupération fait partie du programme.': 'Recovery is part of the program.',
+  'Un jour de repos, c\'est aussi avancer.': 'A rest day is progress too.',
   // v0.10.302
   'Mon suivi': 'My tracking',
   // v0.10.301

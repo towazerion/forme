@@ -4399,3 +4399,15 @@ html.dark .sum-actions { background: rgba(30, 32, 40, .96); }
 @media (max-width: 22.5em) { .grid2:has(> .field input[type="date"]) { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); } .grid2 input[type="date"] { padding-left: 10px; padding-right: 8px; } }
 /* v0.10.302 · deux champs côte à côte : alignés en bas, même quand un des deux intitulés prend deux lignes. */
 .grid2:has(> .field):not(:has(> :not(.field))) { align-items: end; }
+/* v0.10.303 · « Quelle séance ? » : un rappel (rhume, zone ménagée) garde de l'air avant le bouton. */
+#hero > .soft-offer + .primary, #hero > .rec-note + .primary { margin-top: 14px; }
+/* v0.10.303 · texte agrandi (150 % et plus) : « Autre séance » centrée sur une ligne, date entière, mois qui ne se touchent plus, pas de chevron seul sur sa ligne. */
+@media (max-width: 18em) {
+  .hero-other { justify-content: center; text-align: center; font-size: 1rem; } .hero-other br { display: none; }
+  .grid2:has(> .field input[type="date"]) { grid-template-columns: minmax(0, 1fr); }
+  .minibar { padding: 12px 14px; }
+  .ag-m { font-size: 0.5rem; top: -16px; } .warm-row > .chev { display: none; }
+}
+.row.between.nowrap .metric:has(> small) { white-space: nowrap; }
+/* v0.10.303 · texte à 200 % : l'anneau des calories au-dessus de ses chiffres (« 2800 kcal » sortait de la carte). */
+@media (max-width: 14em) { .meal-more, .grid2:has(> .tinted.with-ic) { grid-template-columns: minmax(0, 1fr); } .row:has(> .ring) { flex-wrap: wrap; justify-content: center; } .row:has(> .ring) > .grow { flex: 1 1 100%; } .row > .ring { width: 190px; height: 190px; } .row > .ring > div { text-align: center; } }

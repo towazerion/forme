@@ -9534,7 +9534,7 @@ test('un nombre reste avec son unité (v0.10.287) : « repos 120 s » dans l\'é
   box278((b) => { T.openTemplateInvite({ name: 'Dos', ex: [{ name: 'Tirage vertical', sets: 3, min: 8, max: 12, rest: 90 }] }); expect(/repos\u00a01\u00a0min\u00a030/.test(b['#sheet-body'].innerHTML), true); });
 });
 test('texte à 200 % (v0.10.287) : sauvegarde, étapes, « Depuis », compte et défis passent à la ligne au lieu d\'être coupés', () => {
-  const css = css285(), at = css.lastIndexOf('@media (max-width: 18em)'), b = css.slice(at); for (const r of ['.bk-acts { flex-wrap: wrap; }', '.mama-stages, .cy-life .grid2', '> [data-action="mama-learn"])', '.feel-chips { grid-template-columns: repeat(2, minmax(0, 1fr)); }', '.acc-line > .mini { flex: 1 1 100%; }', '.fr-row:has(> .ch-ic) { flex-wrap: wrap; }', '.am-lb-row .am-bar { display: none; }', '.bell-n, .am-seg-n { min-width: 1.7em; height: 1.7em;', '.notif-bell .bell-n { top: -3px; right: -6px; font-size: .5rem; }', '.am-foot .am-said { order: 1; flex: 1 1 100%; }']) if (!b.includes(r)) throw new Error(r);
+  const css = css285(), at = css.lastIndexOf('@media (max-width: 18em)', css.indexOf('.bk-acts { flex-wrap')), b = css.slice(at); for (const r of ['.bk-acts { flex-wrap: wrap; }', '.mama-stages, .cy-life .grid2', '> [data-action="mama-learn"])', '.feel-chips { grid-template-columns: repeat(2, minmax(0, 1fr)); }', '.acc-line > .mini { flex: 1 1 100%; }', '.fr-row:has(> .ch-ic) { flex-wrap: wrap; }', '.am-lb-row .am-bar { display: none; }', '.bell-n, .am-seg-n { min-width: 1.7em; height: 1.7em;', '.notif-bell .bell-n { top: -3px; right: -6px; font-size: .5rem; }', '.am-foot .am-said { order: 1; flex: 1 1 100%; }']) if (!b.includes(r)) throw new Error(r);
   expect(/@media \(min-width: 18em\) and \(max-width: 21\.9em\) \{\s*\.outcomes button/.test(css), true, 'les réglages de 320 px ne touchent pas le texte agrandi :');
 });
 console.log('\nCardio, sorties, circuits et mobilité (0.10.288)');
@@ -10167,6 +10167,46 @@ test('réglages du cycle (v0.10.302) : le bouton porte le nom de ce qu\'il ouvre
   prog278(); const nom = (c) => { T.S.cycle = c; return /data-action="cycle-open">([^<]*)</.exec(T.cycleSettingsHTML())[1]; };
   expect([nom({ on: true, asked: true, mode: 'natural', periods: [] }), nom({ on: true, asked: true, mode: 'preg', periods: [], preg: { due: T.addDays(T.dk(), 100) } }), nom({ on: true, asked: true, mode: 'post', periods: [], post: { birth: day(20) } }), nom({ on: true, asked: true, mode: 'meno', periods: [] })], ['Mon cycle', 'Ma grossesse', 'Mon suivi', 'Ménopause']);
   delete T.S.cycle; prog278();
+});
+
+test('retour de maladie (v0.10.303) : « Pas au top » propose plus doux que la séance déjà allégée, le premier palier ne monte pas ; rhume rappelé sans séance à tour de rôle', () => {
+  prog278(); const c = (stage) => ({ track: 'run0', stage, ok: 1, bad: 0 }); T.S.care = { zones: [], sick: null, after: 2 };
+  expect([T.cdToday(c(3)).stage, T.cdSoft(c(3)), T.cdSoft(c(0))], [2, null, null], 'une marche, pas le même palier :');
+  const keep = T.nextStage(c(0), 'easy', true, { recov: true }); expect([keep.stage, keep.kind], [0, 'keep']); expect(T.nextStage(c(0), 'easy', true, {}).kind, 'up', 'hors reprise :');
+  expect(T.nextStage(c(2), 'ok', true, { recov: true, back: { from: 4 } }).kind, 'back', 'coupure et maladie : la reprise garde sa règle :');
+  T.S.care = { zones: [], sick: { k: 'light', s: T.dk() }, after: 0 }; T.S.templates.forEach((t) => { t.rotation = false; }); const h = T.VIEWS.home();
+  expect([/Quelle séance/.test(h), /Rhume léger/.test(h), /care-better/.test(h)], [true, true, true]); T.S.care = null; expect(/care-better|care-note/.test(T.VIEWS.home()), false); prog278();
+});
+
+test('« Pas au top » avant un cardio (v0.10.303) : quand une marche est proposée, l\'autre choix est le repos tout court', () => {
+  prog278(); T.S.templates.unshift({ id: 'cdx', name: 'Course à pied', rotation: true, exercises: [], cardio: { track: 'run0', stage: 0, ok: 0, bad: 0 } });
+  const h = (stage) => { T.S.templates[0].cardio.stage = stage; T.openFeel('cdx'); return T.feelHTML(); };
+  expect([/Une marche à la place/.test(h(0)), /Repos ou marche douce/.test(h(0)), /<\/svg>Repos<|>Repos</.test(h(0))], [true, false, true], 'premier palier :');
+  expect([/Un palier plus facile/.test(h(3)), /Repos ou marche douce/.test(h(3))], [true, true], 'palier 4 :'); T.S.templates.shift(); T.UI.feel = null; prog278();
+});
+
+test('texte agrandi (v0.10.303) : « Autre séance » sur une ligne garde son espace, la date reste entière, le poids garde son unité', () => {
+  const css = css285(); prog278(); const h = T.VIEWS.home();
+  expect([/Autre <br>séance/.test(h), css.includes('.hero-other br { display: none; }'), css.includes('.row.between.nowrap .metric:has(> small) { white-space: nowrap; }'), /input\[type="date"\]\) \{ grid-template-columns: minmax\(0, 1fr\); \}/.test(css)], [true, true, true, true]);
+});
+
+test('enrhumé sans séance à tour de rôle (v0.10.303) : « Autre séance » lance les versions douces que l\'accueil promet', () => {
+  prog278(); T.S.templates.forEach((t) => { t.rotation = false; }); T.S.templates.push({ id: 'cdy', name: 'Course à pied', rotation: false, exercises: [], cardio: { track: 'run0', stage: 0, ok: 0, bad: 0 } });
+  T.S.care = { zones: [], sick: { k: 'light', s: T.dk() }, after: 0 }; let h = '', k = ''; box278((b) => { T.openOther(); h = b['#sheet-body'].innerHTML; });
+  const n = (r, x = h) => (x.match(r) || []).length, all = T.S.templates.filter((t) => t.cardio || t.exercises.length).length;
+  expect([n(/data-action="start-soft"/g), n(/data-action="start"/g), n(/Marche tranquille/g), n(/>Version douce</g)], [all, 0, 1, all - 1]);
+  T.S.care = null; box278((b) => { T.openOther(); k = b['#sheet-body'].innerHTML; }); expect([n(/data-action="start-soft"/g, k), n(/data-action="start"/g, k)], [0, all], 'en forme :'); prog278();
+});
+test('retour de maladie (v0.10.303) : les séances restent allégées sans limite de date, le calme autour dure deux semaines, et sans parler de charges quand le programme n\'a que du cardio', () => {
+  prog278(); const today = T.dk(), at = (n) => { T.S.care = { zones: [], sick: null, after: 2, at: T.addDays(today, -n) }; return [T.recovLeft(), T.afterLeft(), T.calm()]; };
+  expect([at(0), at(14), at(15)], [[2, 2, true], [2, 2, true], [2, 0, false]]); T.S.care = { zones: [], sick: null, after: 2 }; expect([T.recovLeft(), T.afterLeft()], [2, 2], 'noté avant la 0.10.303 :');
+  // une séance tous les 14 jours, malade entre-temps : ce n'est pas une coupure (comeback se tait), la première séance reste allégée
+  const was = T.S.sessions; T.S.sessions = [90, 76, 62, 48, 34, 20].map((n, i) => ({ id: 'q' + i, tplId: 't1', name: 'A', date: T.addDays(today, -n), results: [{ name: 'Chest press', w: 60, reps: 10, sets: 3, outcome: 'done' }] })); at(15);
+  const tp = T.S.templates.find((t) => t.exercises.length); expect(T.comeback(), null); T.startSession(tp.id); expect([T.S.active.recov, T.S.active.items[0].sets < tp.exercises[0].sets], [true, true], 'au 15e jour :'); T.S.active = null; T.S.sessions = was;
+  expect([T.hydrate({ ...T.defaults(), care: { zones: [], sick: null, after: 1, at: 'x' } }).care.at, T.hydrate({ ...T.defaults(), care: { zones: [], sick: null, after: 1, at: today } }).care.at], [undefined, today]);
+  T.S.templates.forEach((t) => { t.rotation = false; }); expect(/charges à 90/.test(T.VIEWS.home()), true, 'muscu :');
+  T.S.templates = [{ id: 'cdy', name: 'Course à pied', rotation: false, exercises: [], cardio: { track: 'run0', stage: 2, ok: 0, bad: 0 } }]; const h = T.VIEWS.home();
+  expect([/charges à 90/.test(h), /va tranquillement/.test(h)], [false, true]); T.S.care = null; prog278();
 });
 
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même

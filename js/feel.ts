@@ -54,7 +54,7 @@ export function feelHTML() {
   const t = tplById(f.tpl), cd = t?.cardio, sore = f.c === 2 && t && !cd && tplFatigue(t, recovery()).busy.length > 0, adv = sore ? 'rest' : feelAdvice(f), best = !asked ? '' : cd && adv === 'short' ? 'soft' : adv;
   const order = (asked ? ['normal', 'soft', ...(cd ? [] : ['short']), 'rest'] : ['soft', ...(cd ? [] : ['short']), 'rest', 'normal']).filter((k) => k !== best);
   // v0.10.245 : avant un cardio, la version douce est le palier du dessous, juste pour aujourd'hui (ou une marche, au tout premier palier)
-  const OPTS = cd ? { ...OPT, soft: cdSoft(cd) ? { ic: 'heart', t: 'Un palier plus facile', s: 'Juste aujourd\'hui : ta progression ne bouge pas.' } : { ic: 'steps', t: 'Une marche à la place', s: '20 minutes suffisent, ton palier t\'attend.' } } : OPT;
+  const OPTS = cd ? { ...OPT, soft: cdSoft(cd) ? { ic: 'heart', t: 'Un palier plus facile', s: 'Juste aujourd\'hui : ta progression ne bouge pas.' } : { ic: 'steps', t: 'Une marche à la place', s: '20 minutes suffisent, ton palier t\'attend.' }, ...(cdSoft(cd) ? {} : { rest: { ic: 'moon', t: 'Repos', s: 'La récupération fait partie du programme.' } }) } : OPT;   // v0.10.303 : une marche est déjà proposée, l'autre choix est le repos tout court
   const row = (k, main = false) => `<button class="block choice feel-opt ${main ? 'best' : ''}" data-action="feel-go" data-v="${k}">
       <b>${ic(OPTS[k].ic, 'cd-ic-in')}${tr(OPTS[k].t)}${main ? ` <span class="pill green">${tr('conseillée')}</span>` : ''}</b><span class="small muted">${tr(OPTS[k].s, { n: SHORT_N, m: shortMin(t) })}</span></button>`;
   const sick = `<button class="plain block with-ic feel-sick" data-action="feel-sick">${ic('info')}${tr('Maladie ou blessure ?')}</button>`;
@@ -113,7 +113,7 @@ export const ACTIONS_FEEL = {
   'feel-go': (el) => {
     const v = el.dataset.v, tpl = UI.feel.tpl;
     if (v === 'rest') {
-      closeSheet();
+      closeSheet(); const c = tplById(tpl)?.cardio; if (c && !cdSoft(c)) return toast(tr('Un jour de repos, c\'est aussi avancer.'));
       setTimeout(() => { UI.foodDay = null; openActivity(null, true); Object.assign(UI.act, { sport: 'walk', min: 15, int: 'easy' }); refreshActivity();   // sous les 20 min : un jour de repos ne devient pas une séance, sauf si on marche plus
         const b = document.querySelector('#sheet-body .act-sheet'); if (b) b.insertAdjacentHTML('afterbegin', `<p class="small muted feel-rest">${tr('Ou ferme cette fiche : un jour de repos, c\'est aussi avancer.')}</p>`); }, 380);
       return;

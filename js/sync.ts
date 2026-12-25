@@ -1,3 +1,4 @@
+import { afterLeft } from './care.ts';
 import { lossBefore } from './mama.ts';
 import { PAGES, canRerender, render } from './render.ts';
 import { settleChallenges } from './social.ts';
@@ -494,7 +495,7 @@ export function importState(d): boolean | null {
   // (les séances allégées qui restent après une maladie d'ici, elles, ne se perdent pas)
   // v0.10.169 : les accords de ce téléphone (cycle en ligne, poids et repas gardés ici) ne viennent jamais d'un fichier
   const C = S.care, F = d.care && typeof d.care === 'object' && !Array.isArray(d.care) ? { ...d.care, ...(d.care.sick?.s >= addDays(dk(), -21) ? {} : { sick: null }) } : null;   // une maladie notée il y a des mois dans un vieux fichier ne revient pas
-  const next = hydrate({ ...d, owner: S.owner, active: activeFor(d), care: !F || C?.zones?.length || C?.sick ? C : { ...C, ...F, after: C?.after > 0 ? C.after : F.after },
+  const next = hydrate({ ...d, owner: S.owner, active: activeFor(d), care: !F || C?.zones?.length || C?.sick ? C : { ...C, ...F, ...(C?.after > 0 && (afterLeft() || !(F.after > 0)) ? { after: C.after, at: C.at } : { after: F.after, at: F.at }) },
     settings: { ...(d.settings && typeof d.settings === 'object' ? d.settings : {}), healthCloud: S.settings.healthCloud, bodyLocal: S.settings.bodyLocal } });
   const was = copyRead(), put = () => { try { localStorage.setItem(KEY, JSON.stringify(next)); return true; } catch (e) { return false; } };
   let kept = keepBefore(importWhy(), brought(next));   // v0.10.82 : l'import s'annule (Réglages › Données) ; avec un compte aussi

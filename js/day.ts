@@ -8,7 +8,7 @@ import { cardioGroups, trackOf, cdName } from './cardio.ts';
 import { CIRCUITS, circuitMoves } from './circuits.ts';
 import { GOALS, profileOf, buildProgram } from './plan.ts';
 import { foodNoted, foodLow } from './foodlog.ts';
-import { sickOn, recovLeft } from './care.ts';
+import { afterLeft, sickOn, recovLeft } from './care.ts';
 import { LOC, nf, pl, tr, getLang } from './i18n.ts';
 import { $, BU, S, U, UI, addDays, avg7, bwN, catalogOf, daysBetween, dk, esc, fmtDate, fromKey, groupOf, kcalOf, kcalGoalOf, kg, nextTemplate, norm, protOf, round1, save, weekStart, perWeekAt, mealsOf, setPerWeek, nutritionAdvice, actsOf, foodWeek, repsAt, timed, topW, dayN, aside } from './core.ts';
 import { mamaAlert, mamaNoGoal, mamaRestHero, mamaSoft, mamaQuiet, mamaLate } from './mama.ts';
@@ -215,7 +215,7 @@ export function weekTip(F: WeekFacts) {
   const first: any = mamaQuiet() || sickOn() ? null : nutritionAdvice(); if (first?.low || first?.goal || first?.action === 'goal-set') return first.text;
   if (F.foodDays >= 4 && goalP && !F.unkP && F.prot < goalP * 0.85) return tr('Vise tes protéines : {a} g par jour en moyenne, pour {b} g prévus.', { a: nf(F.prot), b: nf(goalP) });
   // malade, en pause, après une naissance ou enceinte : aucun conseil d'entraînement
-  if (mamaQuiet() || sickOn() || pauseOn() || recovLeft() > 0) return '';
+  if (mamaQuiet() || sickOn() || pauseOn() || afterLeft() > 0) return '';
   // v0.10.245 : les calories d'abord (« Rien à changer » s'affichait après une semaine 500 kcal trop bas) ; un seul avis avec Nutrition
   const adv: any = nutritionAdvice(), dir = (GOALS[S.settings.goal] || GOALS.muscle).dir;
   if (/^(?:kcal-|cycle-open)/.test(adv?.action || '')) return adv.text;

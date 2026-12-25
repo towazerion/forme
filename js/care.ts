@@ -176,7 +176,11 @@ export const sickDays = (today = dk()) => (sickOn() ? daysBetween(sickOn().s, to
 export const sickLong = (today = dk()) => !!sickOn() && sickDays(today) > SICK_DAYS[sickOn().k];
 export const RECOV_N = 2;
 /** Retour de maladie : séances allégées qu'il reste (une série de moins, charges à 90 %, progression en pause). */
+/** Séances allégées qui restent après une maladie : sans limite de date. Une coupure (comeback, cdBack) ne prend pas toujours le relais : un rythme d'une séance
+    tous les 12 à 14 jours n'est pas une coupure, et la première séance après la maladie serait repartie à pleine charge. */
 export const recovLeft = () => (!sickOn() && S.care?.after > 0 ? S.care.after : 0);
+/** v0.10.303 · Ses effets autour (relances coupées, conseil de la semaine, alerte repas), eux, s'arrêtent deux semaines après « Je vais mieux » : qui ne faisait que des marches restait au calme pour toujours. */
+export const afterLeft = (today = dk()) => { const c = S.care; return c?.after > 0 && !(c.at && daysBetween(c.at, today) > 14) ? c.after : 0; };
 
 /** Ligne de la carte « Prochaine séance » : maladie en cours, retour, zones ménagées. */
 /** v0.10.301 · Fièvre, courbatures : la carte du haut dit repos, sans séance dessous (« Pas de séance proposée » était écrit au-dessus d'un « Démarrer »). Les séances restent dans « Autre séance ». */
@@ -184,7 +188,7 @@ export function bedHero(sub: string, notes = '', today = dk()) {
   const d = sickDays(today);
   return `<div class="card hero bed-hero" id="hero"><span class="sub">${sub}</span><span class="hero-title">${tr('Repos')}</span>
     <p class="rest-intro"><b>${d > 1 ? tr('Malade depuis {d} jours', { d }) : tr('Malade')}</b>${tr(' : ton corps a besoin de son énergie pour guérir. Le sport attendra.')}${sickLong(today) ? ` <span class="care-doc">${tr('Ça dure : pense à consulter un médecin.')}</span>` : ''}</p>${notes}
-    <div class="hero-go"><button class="tinted big with-ic" data-action="care-better">${ic('heart')}${tr('Je vais mieux')}</button><button class="hero-other" data-action="other-session">${ic('swap')}<span>${tr('Autre<br>séance')}</span></button></div></div>`;
+    <div class="hero-go"><button class="tinted big with-ic" data-action="care-better">${ic('heart')}${tr('Je vais mieux')}</button><button class="hero-other" data-action="other-session">${ic('swap')}<span>${tr('Autre<br>séance').replace('<br>', ' <br>')}</span></button></div></div>`;
 }
 export function careHeroNote(tpl, today = dk()) {
   const s = sickOn(), zs = careZones(today), cd: any = tpl?.cardio ? cdPlan(tpl.cardio, today) : null;   // coupure longue ou grossesse : leur propre phrase suffit
@@ -195,7 +199,7 @@ export function careHeroNote(tpl, today = dk()) {
       ${sickLong(today) ? `<br><span class="care-doc">${tr('Ça dure : pense à consulter un médecin.')}</span>` : ''}</span>
       <span class="so-btns"><button class="tinted" data-action="care-better">${tr('Je vais mieux')}</button></span></div>`;
   } else if (!s && recovLeft() && (!cd || cd.ill)) {
-    h += `<div class="rec-note">${ic('history')}<span class="grow">${tpl?.cardio ? tr(cd.c.stage < tpl.cardio.stage ? 'Retour en douceur : un palier plus facile aujourd\'hui.' : 'Retour en douceur : va tranquillement aujourd\'hui.') : tr(recovLeft() > 1 ? 'Retour en douceur : encore {n} séances allégées (une série de moins, charges à 90 %).' : 'Retour en douceur : encore {n} séance allégée (une série de moins, charges à 90 %).', { n: recovLeft() })}</span></div>`;
+    h += `<div class="rec-note">${ic('history')}<span class="grow">${!tpl && !S.templates.some((t) => t.exercises?.length && !t.emergency) ? tr('Retour en douceur : va tranquillement aujourd\'hui.') : tpl?.cardio ? tr(cd.c.stage < tpl.cardio.stage ? 'Retour en douceur : un palier plus facile aujourd\'hui.' : 'Retour en douceur : va tranquillement aujourd\'hui.') : tr(recovLeft() > 1 ? 'Retour en douceur : encore {n} séances allégées (une série de moins, charges à 90 %).' : 'Retour en douceur : encore {n} séance allégée (une série de moins, charges à 90 %).', { n: recovLeft() })}</span></div>`;
   }
   if (zs.length) {
     const p = tpl && !tpl.cardio ? carePreview(tpl, zs) : null, n = p ? p.sw.length + p.rm.length : 0;
@@ -287,7 +291,7 @@ export const ACTIONS_CARE = {
   },
   'care-better': () => {
     const c = care(), long = sickDays() >= 2;
-    c.sick = null; c.after = long ? RECOV_N : 0;
+    c.sick = null; c.after = long ? RECOV_N : 0; c.at = dk();
     carePause(false); save(); buzz(10); closeSheet(); render();
     toast(long ? tr('Bon retour ! {n} séances allégées pour reprendre', { n: RECOV_N }) : tr('Bon retour !'));
   },

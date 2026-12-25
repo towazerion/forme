@@ -25,7 +25,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.302';
+export const APP_VERSION = '0.10.303';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -975,7 +975,7 @@ export function sanitize(d) {
   // v0.10.274 · zones ménagées et maladie (viennent aussi d'un fichier) : des dates lisibles, sinon oubliées
   if (out.care != null) {
     const c = out.care, ok = obj(c), sick = ok && obj(c.sick) && day(c.sick.s) ? c.sick : null;
-    out.care = ok ? { ...c, zones: (Array.isArray(c.zones) ? c.zones : []).filter((z) => obj(z) && typeof z.z === 'string' && day(z.s) && (z.e == null || day(z.e))), sick, after: Math.max(0, num(c.after)) } : { zones: [], sick: null, after: 0 };
+    out.care = ok ? { ...c, zones: (Array.isArray(c.zones) ? c.zones : []).filter((z) => obj(z) && typeof z.z === 'string' && day(z.s) && (z.e == null || day(z.e))), sick, after: Math.max(0, num(c.after)), at: day(c.at) ? c.at : undefined } : { zones: [], sick: null, after: 0 };
   }
   // v0.10.128 · cycle : symptômes d'un jour toujours une liste
   if (obj(d.cycle) && obj(d.cycle.log) && Object.values(d.cycle.log).some((L: any) => !obj(L) || (L.sym !== undefined && !Array.isArray(L.sym)))) {

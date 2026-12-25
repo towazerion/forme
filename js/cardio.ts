@@ -159,7 +159,6 @@ export const tplReady = (t) => !!t && (isCardio(t) || t.exercises.length > 0);
 /** Durée prévue d'une séance (minutes), muscu ou cardio. */
 // v0.9.89 : même calcul que la construction du programme (installation de chaque exercice, échauffement)
 export const tplDuration = (t) => (isCardio(t) ? stageMinutes(t.cardio.track, t.cardio.stage) : tplMinutes(t.exercises));
-/** « Palier 3 / 14 ». */
 /** « Course à pied · palier 4 / 14 », ou « Palier 4 / 14 » quand la séance porte déjà le nom du sport (jamais deux fois le même mot). */
 export const cdSub = (name, c) => { const l = stageLabel(c), n = tr(CARDIO[trackOf(c.track).act].name); return norm(tr(name)) === norm(n) ? l[0].toUpperCase() + l.slice(1) : `${esc(n)} · ${l}`; };
 export const stageLabel = (c) => tr('palier {a} / {b}', { a: clampStage(c.track, c.stage) + 1, b: trackOf(c.track).stages.length });
@@ -174,6 +173,7 @@ export function nextStage(c, feel, full = true, a: any = null) {
   if (a?.swap) return { ...o, kind: 'keep' };   // marche à la place de la course : la course garde son palier
   // v0.10.245 · un palier plus facile, juste aujourd'hui : le programme ne bouge pas
   if (a?.soft) return { ...o, stage: a.soft.from, kind: 'keep' };
+  if (a?.recov && !a.back) return { ...o, kind: 'keep' };   // v0.10.303 : retour de maladie au premier palier (rien de plus facile) : il ne monte pas non plus
   // v0.10.245 · reprise après une coupure : si ça passe, on remonte vite vers le palier d'avant
   if (a?.back) { if (!full || feel === 'hard') return { ...o, ok: 0, bad: 0, kind: 'retry' }; if (mamaHold()) return { ...o, ok: 0, bad: 0, kind: 'hold' }; return { stage: Math.min(a.back.from, last, o.stage + (feel === 'easy' ? 2 : 1)), ok: 0, bad: 0, kind: 'back' }; }
   // v0.10.245 : arrêtée avant la fin sans que ce soit trop dur (téléphone, pluie, enfant) : on refait, sans compter un échec
@@ -318,10 +318,10 @@ export const mamaCdTxt = (why, act = 'run') => { if (why === 'care') { const Z =
   return tr(why === 'preg' ? '3e trimestre : une marche à la place de la course. Tu préfères courir ? Vois d\'abord avec ta sage-femme.' : why === 'post' && (postInfo() as any)?.leak ? 'Tu as noté des fuites ou une pesanteur : une marche à la place, le temps que ça passe.' : why === 'post' && lost() ? 'Pas encore de course ni de sauts : une marche à la place, à ton allure.' : why === 'post' ? 'Pas de course ni de sauts avant 12 semaines : une marche à la place, le périnée d\'abord.' : 'Retour à la course : on repart du tout début. Fuites, sensation de poids dans le bassin ou douleur : arrête et parles-en à ta sage-femme.'); };
 export const cdBackTxt = (b) => tr(mamaHold() ? 'Reprise après {t} : on repart au palier {n}. On reste à ce niveau, sans remonter.' : 'Reprise après {t} : on repart au palier {n}. Si ça passe, tu remontes dès la prochaine séance.', { t: b.days >= 14 ? tr('{n} semaines', { n: Math.round(b.days / 7) }) : tr('{n} jours', { n: b.days }), n: b.stage + 1 });
 /** v0.10.301 · La version douce d'une séance cardio : le palier du dessous, juste pour aujourd'hui. null : rien de plus doux dans le parcours
-    (premier palier, ou enrhumé avant un effort intense), alors une marche tranquille à la place. Une seule règle pour l'accueil, « Pas au top » et le raccourci. */
+    (premier palier, enrhumé avant un effort intense, ou v0.10.303 retour de maladie : la séance est déjà descendue d'un palier), alors une marche tranquille à la place. Une seule règle pour l'accueil, « Pas au top » et le raccourci. */
 export function cdSoft(c, today = dk()): any {
-  const P = cdPlan(c, today), at = clampStage(P.c.track, P.c.stage) - (P.ill && clampStage(c.track, c.stage) ? 0 : 1);
-  return at < 0 || (sickOn() && trackBlocks(P.c.track, at).some((b) => b.i === 2)) ? null : { ...P.c, stage: at };
+  const P = cdPlan(c, today), at = clampStage(P.c.track, P.c.stage) - 1;
+  return at < 0 || P.ill || (sickOn() && trackBlocks(P.c.track, at).some((b) => b.i === 2)) ? null : { ...P.c, stage: at };
 }
 export function startCardio(t, soft = false) {
   const pl0 = cdPlan(t.cardio), c = pl0.why ? pl0.c : t.cardio, back = pl0.back, swap = cdSwap(pl0.why) ? pl0.why : '';

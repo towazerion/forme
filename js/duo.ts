@@ -1,7 +1,7 @@
 import { lastWeek, lastWeekTxt } from './after.ts';
 import { pl, tr, getLang } from './i18n.ts';
 import { FRIEND_WEEKS, avatar, weekBoard, weeksOf, fairWeeks } from './amis.ts';
-import { recovLeft, sickOn } from './care.ts';
+import { afterLeft, sickOn } from './care.ts';
 import { cloudCache, cloudUser, foreignData, cloudState } from './cloud.ts';
 import { S, addDays, daysBetween, dk, esc, save, weekStart } from './core.ts';
 import { dayPlan } from './day.ts';
@@ -22,7 +22,7 @@ import { ic } from './ui.ts';
 export const DUO_FROM = '2026-12-21';
 /** Jours sans séance avant de parler d'absence, au rythme de la personne : 9 pour une séance par semaine, 6 pour deux, 5 pour trois, 4 au-delà. */
 export const lateAfter = (pw) => Math.max(4, Math.ceil(7 / Math.max(1, +pw || 3)) + 2);
-export const calm = (today = dk()) => mamaQuiet(today) || !!mamaAlert() || !!sickOn() || pauseOn(today) || recovLeft() > 0;
+export const calm = (today = dk()) => mamaQuiet(today) || !!mamaAlert() || !!sickOn() || pauseOn(today) || afterLeft(today) > 0;
 /** v0.10.280 · Vraiment à l'arrêt : malade, série en pause, signe d'alerte, repos d'après une naissance ou un arrêt. Enceinte, en reprise ou de retour de maladie, elle s'entraîne : « en pause » serait faux. */
 export const halted = (today = dk()) => !!mamaAlert(today) || !!sickOn() || pauseOn(today) || postRest(today);
 /** Ma semaine en mode calme, sans objectif ni place : « 2 séances », sinon « en pause » ou « à ton rythme ». Chez moi seulement. */

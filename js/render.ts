@@ -134,12 +134,15 @@ function syncStatic() {
   set('#tabs', 'aria-label', 'Navigation principale');
 }
 /** Largeur de l'écran, lue une fois puis à chaque changement de taille : lire innerWidth au milieu d'un affichage oblige le navigateur à tout mettre en page. */
-let WW = 0; const winW = () => (WW ||= globalThis.innerWidth || 375); if (typeof window.addEventListener === 'function') window.addEventListener('resize', () => { WW = 0; });
+let WW = 0, RR = 0; const winW = () => (WW ||= globalThis.innerWidth || 375); if (typeof window.addEventListener === 'function') for (const e of ['resize', 'focus']) window.addEventListener(e, () => { WW = RR = 0; });
+/** Taille du texte du téléphone : 1 en temps normal, 1.5 avec un texte agrandi de moitié. */
+const textZoom = () => (RR ||= (parseFloat(globalThis.getComputedStyle?.(document.documentElement)?.fontSize || '') || 16) / 16);
 /** Place du titre à gauche des ronds : il rétrécit d'un quart au plus, puis passe à la ligne. */
 export function fitTitle() {
   const f = $('#find-btn'), off = !$('#topbar').classList.contains('has-me'), bell = $('#notif-bell') && !$('#notif-bell').hidden;
   const h1 = $('#title'); if (/\/(?!\u200b)./.test(h1.textContent || '')) h1.textContent = h1.textContent.replace(/\/(?=[^\u200b])/g, '/\u200b');   // « Pectoraux/Triceps » passe à la ligne après la barre
-  const icons = (f.hidden ? 0 : off ? 56 : 112) + (bell ? 56 : 0), need = (h1.textContent || '').length * 17.5, avail = Math.min(winW(), 560) - 36 - icons;
+  const R = textZoom(), icons = (f.hidden ? 0 : off ? 56 : winW() <= 288 * R ? 56 : 112) + (bell ? 56 : 0), need = (h1.textContent || '').length * 17.5 * R,   // v0.10.303 : avec un grand texte, le titre passait sous la loupe (cachée en dessous de 18em sur les onglets)
+    avail = Math.min(winW(), 560) - 36 - icons;
   if (h1.style) { h1.style.fontSize = icons && need > avail ? `${(2.125 * Math.max(0.76, avail / need)).toFixed(3)}rem` : ''; h1.style.paddingRight = icons && need > avail ? `${icons - 8}px` : ''; }
 }
 /** Avatar en haut à droite : ouvre le Profil (v0.9.31). Caché en séance, sur le rang et sur le Profil lui-même. */
