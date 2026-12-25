@@ -17,10 +17,10 @@ import { forme, mineRecs, recFits, recRow } from './recipes.ts';
 import { onlineHomeInvite } from './friends.ts';
 import { levelChip } from './level.ts';
 import { mamaOn, mamaRestHero, mamaWeightCard, pregInfo, mamaAlertHero, mamaNoGoal, postWeightCard, mamaHold, mamaQuiet, mamaAlert } from './mama.ts';
-import { periodAt, periodHero, periodItem } from './period.ts';
+import { periodAt, periodHero } from './period.ts';
 import { pauseOn, perWeekOf, weekLog } from './rank.ts';
 import { skillHomeCard } from './skills.ts';
-import { dayEase, todayLoad, catchUp, catchUpTxt, comeback, comebackTxt, deloadDue, deloadEnd, deloadOn, deloadWhy, groupsTxt, recState, recovery, streak, trainWeeks, todayGain } from './session.ts';
+import { dayEase, catchUp, catchUpTxt, comeback, comebackTxt, deloadDue, deloadEnd, deloadOn, deloadWhy, groupsTxt, recState, recovery, streak, trainWeeks, todayGain, todayItems } from './session.ts';
 import { bar, ic } from './ui.ts';
 
 /* Forme · home.ts : Écran d'accueil et liste d'aliments à ajouter.
@@ -97,8 +97,9 @@ VIEWS.home = () => {
   // séance cardio : le parcours, le palier et son ruban à la place des muscles
   const cp: any = nx?.cardio ? cdPlan(nx.cardio, today) : null, cb = cp?.back, cd = cp?.c, heroName = cdSwap(cp?.why) ? trackOf(cd.track).name : nx?.name || '', T = cd ? trackOf(cd.track) : null;
   const ease = dayEase();   // v0.10.251 : le jour d'une reprise, « ~55 min » annoncées pour une séance de 35
-  const mins = !nx ? 0 : cd ? tplDuration({ cardio: cd }) : Math.round(tplDuration({ ...nx, exercises: nx.exercises.map((x) => ({ ...x, sets: todayLoad(x, ease).sets })) }) / 5) * 5;
-  const groups = !nx ? [] : cd ? cardioGroups(cd.track) : [...new Set<any>(nx.exercises.map((x) => groupOf(x.name)).filter(Boolean))];
+  const todayX = nx && !cd ? todayItems(nx) : [];   // v0.10.280 : la vraie séance du jour (zone ménagée, grossesse, reprise), comme elle s'ouvrira
+  const mins = !nx ? 0 : cd ? tplDuration({ cardio: cd }) : Math.round(tplDuration({ ...nx, exercises: todayX }) / 5) * 5;
+  const groups = !nx ? [] : cd ? cardioGroups(cd.track) : [...new Set<any>(todayX.map((x) => groupOf(x.name)).filter(Boolean))];
   const open = !!S.settings.heroOpen;
   const rec = recovery(), busy = groups.filter((g) => recState(rec, g) === 'tired');   // v0.9.70 : « en récupération » seul ne mérite pas d'alerte
   // v0.10.262 · bandeaux de la séance : la santé toujours, puis un seul conseil (le plus utile) ; les autres d'un geste (avant : jusqu'à cinq empilés au-dessus de « Démarrer »)
@@ -107,7 +108,7 @@ VIEWS.home = () => {
     // v0.10.266 : ce qui change les charges du jour s'explique toujours (une zone ménagée cachait « Reprise après 5 semaines » et « Semaine légère · Arrêter »)
     !cd && !bed && ease.now && !ease.recov && !periodAt(today) ? `<div class="rec-note">${ic('history')}<span class="grow">${tr('Semaine légère jusqu\'à {d} : une série de moins, charges à 90 %.', { d: fmtDate(deloadEnd(today), { weekday: 'long' }) })}</span><button class="plain mini" data-action="deload-stop">${tr('Arrêter')}</button></div>` : '',
     cb && !sessionToday && !off ? `<div class="rec-note">${ic('history')}<span>${cdBackTxt(cb)}</span></div>` : '',
-    !cd && !bed && !sessionToday && comeback() && !recovLeft() ? `<div class="rec-note">${ic('history')}<span>${comebackTxt(comeback(), !nx.exercises.some((x) => x.w > 0 && !x.bw && todayLoad(x, ease).w < (x.pre > x.w ? x.pre : x.w)))}</span></div>` : ''].filter(Boolean);
+    !cd && !bed && !sessionToday && comeback() && !recovLeft() ? `<div class="rec-note">${ic('history')}<span>${comebackTxt(comeback(), !todayX.some((x) => x.back > x.w))}</span></div>` : ''].filter(Boolean);
   const tips = !nx ? [] : [
     !bed && !cb && !comeback() ? goalFitHTML(goalFit(today)) : '',   // v0.10.276
     !cd ? periodHero(today) : '',
@@ -123,17 +124,17 @@ VIEWS.home = () => {
       <button class="fold-head" data-action="hero-toggle" aria-expanded="${open}">
         <span class="grow"><span class="sub">${planSub(P)}</span>
           <span class="hero-title ${heroName.length > 9 ? 'long' : ''}">${esc(tr(heroName))}</span>
-          <span class="hero-meta">${cd ? `${tr(CARDIO[T.act].name)} · ${stageLabel(cd)} · ${mins} min` : tr(pl(nx.exercises.length) ? '{n} exercices · ~{min} min' : '{n} exercice · ~{min} min', { n: nx.exercises.length, min: mins })}<span class="fold-chev">${ic('chevR')}</span></span></span>
+          <span class="hero-meta">${cd ? `${tr(CARDIO[T.act].name)} · ${stageLabel(cd)} · ${mins} min` : !todayX.length ? tr('Rien qui te convienne aujourd\'hui : prends une autre séance') : tr(pl(todayX.length) ? '{n} exercices · ~{min} min' : '{n} exercice · ~{min} min', { n: todayX.length, min: mins })}<span class="fold-chev">${ic('chevR')}</span></span></span>
       </button>
       ${cd ? `<div class="hero-cardio"><span class="cd-ic">${ic(CARDIO[T.act].icon)}</span><span class="grow"><b>${esc(stageTxt(cd.track, cd.stage))}</b>${timelineHTML(trackBlocks(cd.track, cd.stage))}</span></div>`
         : `<div class="hero-muscles">${groups.map((g) => `<span class="mrec ${recState(rec, g)}">${muscleBadge(g, 30)}</span>`).join('')}</div>`}
       ${heroNotes}
       <div class="fold-body" ${open ? '' : 'inert'}><div>
         ${cd ? `<div class="cd-rows">${stageRows(cd.track, cd.stage)}</div>`
-          : `<div class="plan-list">${(() => { const E = dayEase(); return nx.exercises.map((x) => { const d: any = todayLoad(x, E), z: any = E.f === 1 && !E.minus && periodAt(today) ? periodItem(x) : null; if (z) { if (z.w > 0) d.w = z.w; if (z.sets) d.sets = z.sets; d.reps = z.reps; } return `<button class="plan-row as-row" data-action="ex-sheet" data-name="${esc(x.name)}">${muscleBadge(groupOf(x.name))}<span>${esc(tr(x.name))}</span><b>${d.sets}×${d.reps || x.reps}${d.w ? ` · ${kg(d.w)} ${U()}` : ''}</b></button>`; }).join(''); })()}</div><button class="plain block plan-edit" data-action="tpl-edit" data-id="${esc(nx.id)}">${ic('sliders')}${tr('Modifier cette séance')}</button>`}
+          : `<div class="plan-list">${todayX.map((x) => `<button class="plan-row as-row" data-action="ex-sheet" data-name="${esc(x.name)}">${muscleBadge(groupOf(x.name))}<span>${esc(tr(x.name))}${x.orig ? `<small class="pl-orig">${tr('à la place de {x}', { x: esc(tr(x.orig)) })}</small>` : ''}</span><b>${x.sets}×${x.reps}${x.w ? ` · ${kg(x.w)} ${U()}` : ''}</b></button>`).join('')}</div><button class="plain block plan-edit" data-action="tpl-edit" data-id="${esc(nx.id)}">${ic('sliders')}${tr('Modifier cette séance')}</button>`}
       </div></div>
       ${off ? restMoves(P) : ''}
-      <div class="hero-go"><button class="${off || sessionToday ? 'tinted' : 'primary'} big with-ic" data-action="start" data-tpl="${nx.id}">${ic('play')}${tr('Démarrer')}</button>
+      <div class="hero-go"><button class="${off || sessionToday || (!cd && !todayX.length) ? 'tinted' : 'primary'} big with-ic" data-action="start" data-tpl="${nx.id}">${ic('play')}${tr('Démarrer')}</button>
         <button class="hero-other" data-action="other-session">${ic('swap')}<span>${tr('Autre<br>séance')}</span></button></div>
       ${!sessionToday && !off ? `<button class="plain hero-feel" data-action="feel-open" data-tpl="${nx.id}">${ic('heart')}${tr('Pas au top, ou pas le temps ?')}</button>` : !sickOn() ? `<button class="plain hero-feel" data-action="sick-open" data-tpl="${nx.id}">${ic('heart')}${tr('Maladie ou blessure ?')}</button>` : ''}
     </div>` : S.templates.some((t) => tplReady(t) && !t.emergency) ? `<div class="card hero" id="hero"><div class="sub">${tr('À toi de choisir')}</div><div class="hero-title">${tr('Quelle séance ?')}</div>

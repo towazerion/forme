@@ -1729,6 +1729,14 @@ export default {
   'Ton coach de salle, gratuit': 'Your gym coach, free',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  // en pause, loupe (0.10.280)
+  'En pause : ça reprendra à ton retour.': 'On pause: it picks up when you\'re back.',
+  'En pause pour l\'instant.': 'On pause for now.',
+  'Douleur au bassin notée : les deux pieds au sol et des mouvements serrés. Parles-en à ta sage-femme, une ceinture ou un ou une kiné peut t\'aider.': 'Pelvic pain logged: both feet on the floor and narrow movements. Talk to your midwife: a support belt or physical therapist can help.',
+  'Dernier trimestre : une série de moins, charges gardées. Tu dois pouvoir parler.': 'Third trimester: one set less, same weights. You should be able to talk.',
+  'Équilibre': 'Balance',
+  'Grossesse : tu dois pouvoir parler.': 'Pregnancy: you should be able to talk.',
+  'Rien qui te convienne aujourd\'hui : prends une autre séance': 'Nothing that suits you today: pick another workout',
   // en séance (0.10.279)
   'séries, variantes, réglages': 'sets, variations, settings',
   'séries, réglages': 'sets, settings',

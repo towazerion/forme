@@ -274,12 +274,13 @@ function chFaces(c) {
 }
 export function challengeRow(c) {
   const st = challengeState(c), mine = c.team ? challengeValue(c) : st.v, peers = Object.keys(c.peers || {}).length, pace = chPace(c, st);
+  const hush = calm() && !st.over && !st.won;   // v0.10.280 : ni place ni meneur pendant une pause, une grossesse, une reprise
   let line;
   if (c.t === 'p') line = `${tr('Toi')} ${st.v} % · ${peers ? `${st.other} %` : tr('en attente')} · ${chWhen(c, st)}`;
   else if (c.team) line = `${tr('Équipe')} ${chVal(c, st.v)} / ${chGoal(c)} · ${tr('toi')} ${chVal(c, mine)}${pace ? '' : ` · ${chWhen(c, st)}`}`;
-  else if (peers) { const b = chBoard(c, mine); line = `${chVal(c, mine)} / ${chGoal(c)} · ${b.find((x) => x.me).pos === 1 ? tr('tu mènes') : tr('{x} mène', { x: esc(b[0].n) })}${pace ? '' : ` · ${chWhen(c, st)}`}`; }
+  else if (peers && !hush) { const b = chBoard(c, mine); line = `${chVal(c, mine)} / ${chGoal(c)} · ${b.find((x) => x.me).pos === 1 ? tr('tu mènes') : tr('{x} mène', { x: esc(b[0].n) })}${pace ? '' : ` · ${chWhen(c, st)}`}`; }
   else line = `${chVal(c, st.v)} / ${chGoal(c)} · ${chWhen(c, st)}`;
-  const rank = peers && !c.team && c.t !== 'p' ? chBoard(c, mine).find((x) => x.me).pos : 0;
+  const rank = peers && !hush && !c.team && c.t !== 'p' ? chBoard(c, mine).find((x) => x.me).pos : 0;
   return `<button class="ch-row ${st.won ? 'won' : ''} ${st.over && !st.won ? 'lost' : ''}" data-action="ch-open" data-id="${c.id}">
     <span class="ch-ic">${ic(st.won ? 'check' : c.team ? 'users' : CH_TYPES[c.t]?.ic || 'flag')}</span>
     <span class="grow"><b class="ch-t">${esc(chName(c))}</b>

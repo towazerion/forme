@@ -1,7 +1,7 @@
 import { meetCard } from './meet.ts';
 import { socialGain } from './after.ts';
 import { known, nudgeSent, thanks } from './moves.ts';
-import { syncDuos, lateAfter, calm } from './duo.ts';
+import { syncDuos, lateAfter, calm, halted } from './duo.ts';
 import { actCounts } from './rank.ts';
 import { inSess, dropSession } from './pace.ts';
 import { LANGS, getLang, pl, tr } from './i18n.ts';
@@ -216,13 +216,14 @@ export function duelHTML(c, me, label = true, d = activeDuel()) {
   if (!d) return props ? `<div class="section-label">${tr('Duel de la semaine')}</div><div class="card social-card">${props}</div>` : '';
   const st: any = challengeState(d), oid = d.mine ? d.x : Object.keys(d.peers || {})[0] || 'x', oname = d.mine ? nameOf(d.x, c) : d.by || tr('Ton ami');
   const waiting = !Object.keys(d.peers || {}).length, total = Math.max(1, st.v + st.other);
-  const line = deadDuel(d) ? deadTxt(d, oname) : st.soon && waiting && d.mine ? tr('En attente de la réponse de {x} · {p}', { x: esc(oname), p: spanTxt(d.s, d.e) }) : st.soon ? tr('Commence lundi {d}.', { d: fmtDate(d.s, { day: 'numeric', month: 'long' }) }) : waiting && d.mine ? tr('En attente de {x}.', { x: esc(oname) }) : st.over ? (st.perfect ? tr('Match parfait : vous avez tenu votre semaine à deux.') : st.won ? tr('Gagné, bravo !') : st.tie ? tr('Égalité : bravo à vous deux.') : tr('{x} l\'emporte cette fois.', { x: esc(oname) }))
+  const hush = calm() && !waiting && !st.soon && !st.over && st.v < 100;   // v0.10.280 : malade, en pause, enceinte : « 0 % contre 67 % » ne compare personne (chez moi seulement, mon score part comme avant)
+  const line = hush ? tr(halted() ? 'En pause pour l\'instant.' : 'À ton rythme') : deadDuel(d) ? deadTxt(d, oname) : st.soon && waiting && d.mine ? tr('En attente de la réponse de {x} · {p}', { x: esc(oname), p: spanTxt(d.s, d.e) }) : st.soon ? tr('Commence lundi {d}.', { d: fmtDate(d.s, { day: 'numeric', month: 'long' }) }) : waiting && d.mine ? tr('En attente de {x}.', { x: esc(oname) }) : st.over ? (st.perfect ? tr('Match parfait : vous avez tenu votre semaine à deux.') : st.won ? tr('Gagné, bravo !') : st.tie ? tr('Égalité : bravo à vous deux.') : tr('{x} l\'emporte cette fois.', { x: esc(oname) }))
     : `${tr('En % de vos programmes : chacun a ses chances.')} ${st.left ? tr(pl(st.left) ? 'Encore {n} jours.' : 'Encore {n} jour.', { n: st.left }) : tr('Dernier jour.')}`;
   return `${label ? `<div class="section-label">${tr('Duel de la semaine')}</div>` : ''}
     <button class="card duel" data-action="ch-open" data-id="${esc(d.id)}">
-      <span class="duel-vs"><span class="side">${avatar(me, myName(), true)}<b>${st.v} %</b><small>${tr('Toi')}</small></span><span class="vs">VS</span>
+      <span class="duel-vs"><span class="side">${avatar(me, myName(), true)}<b>${hush ? '–' : `${st.v} %`}</b><small>${tr('Toi')}</small></span><span class="vs">VS</span>
         <span class="side">${avatar(oid, oname)}<b>${waiting ? '…' : `${st.other} %`}</b><small>${esc(oname)}</small></span></span>
-      <span class="duel-bar" aria-hidden="true"><i style="width:${(st.v / total) * 100}%"></i><u style="width:${waiting ? 0 : (st.other / total) * 100}%"></u></span>
+      <span class="duel-bar" aria-hidden="true"><i style="width:${hush ? 0 : (st.v / total) * 100}%"></i><u style="width:${waiting || hush ? 0 : (st.other / total) * 100}%"></u></span>
       <span class="small muted duel-line">${line}</span></button>
     ${props ? `<div class="card social-card">${props}</div>` : ''}`;
 }

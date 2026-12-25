@@ -47,8 +47,12 @@ function guess(n) {
   return { pattern: p, equip: /barre/.test(n) ? 'b' : /haltere/.test(n) ? 'd' : 'm' };
 }
 const Z_CODE = { shoulder: 's', elbow: 'e', wrist: 'w', lowback: 'b', hip: 'h', knee: 'k', ankle: 'a' };
+/** v0.10.280 · Au moins « un peu » pour ces mouvements, que les fiches laissaient à zéro (relevés de jambes et hanche, oiseau et épaule…). Le tableau complet
+    des exercices et des zones est gardé dans tests/ref-zones.txt : un test montre tout changement. */
+const Z_MIN = { hip: /adduct|releves de (jambes|genoux)|squat haltere|goblet|kickback fessier/, shoulder: /oiseau|y-t-w|gainage lateral|roulette abdominale/, ankle: /equilibre sur une jambe|talon-pointe/ };
 /** Sollicitation d'une zone par un exercice : 2 fort (remplacé), 1 un peu (gardé avec un repère), 0 rien. */
-export function zoneLoad(name, z) {
+export const zoneLoad = (name, z) => Math.max(zoneBase(name, z), Z_MIN[z]?.test(fold(name)) ? 1 : 0);
+function zoneBase(name, z) {
   const n = fold(name), c: any = catalogOf(name) || guess(n), g = catalogOf(name)?.g || groupOf(name) || '', P = c.pattern, b = c.equip === 'b';
   const lib = LIB[c.name];   // v0.10.205 : fiche écrite exercice par exercice
   if (lib) return +(new RegExp(Z_CODE[z] + '(\\d)').exec(lib.z || '')?.[1] || 0);
@@ -59,7 +63,7 @@ export function zoneLoad(name, z) {
       if (P === 'hpush') return b ? 2 : 1;
       return P === 'vpull' || /barre au front/.test(n) ? 1 : 0;
     case 'elbow':
-      if (g === 'Triceps' || g === 'Biceps' || /dips|curl/.test(n)) return 2;
+      if (g === 'Triceps' || g === 'Biceps' || (/dips|curl/.test(n) && !/leg curl|nordic/.test(n))) return 2;   // « Leg curl » était écarté pour un coude
       return push || pull ? 1 : 0;
     case 'wrist':
       if (/pompe|dips|front squat|barre au front/.test(n) || (push && (b || c.equip === 'w'))) return 2;

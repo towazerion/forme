@@ -5,6 +5,7 @@ import { ROUTINES } from './mobdata.ts';
 import { inSess, miniCd } from './pace.ts';
 import { LOC, getLang, tr } from './i18n.ts';
 import { WHO_MIN } from './consts.ts';
+import { halted } from './duo.ts';
 import { sumPhotoHTML } from './amis.ts';
 import { addDays, capacityOf, distT, distV, dk, DU, esc, fmtDur, fmtMin, kg, MI, nextTemplate, round1, S, save, tplById, UI, uid, weightStatus, z2, summarySession, actsOf, daysBetween } from './core.ts';
 import { onlineAfterSession } from './friends.ts';
@@ -616,9 +617,11 @@ export function cardioCard() {
   // v0.10.217 : les sorties libres du mois comptent avec les séances de cardio
   const outs = Object.entries<any>(S.activities || {}).filter(([d, l]) => d >= ms && Array.isArray(l)).flatMap(([, l]) => l.filter((a) => a?.out)), nM = month.length + outs.length;
   const min = Math.round(month.reduce((t, s) => t + (s.duration || 0), 0) / 60) + outs.reduce((t, a) => t + (+a.min || 0), 0), km = cardioKm(ms);   // v0.10.61 : pas d'arrondi avant conversion (4,97 mi au lieu de 5)
+  const hm = heartMinutes(), bar = halted() && hm < WHO_MIN ? '' : heartBar(hm);   // v0.10.280 : malade, en pause, au repos après une naissance : pas de « 0 / 150 min »
+  if (!bar && !tracks.length && !nM) return '';
   return `<div class="card">
     <div class="row between" style="margin-bottom:10px"><h2>${tr('Cardio')}</h2><span class="small muted">${tr('7 derniers jours')}</span></div>
-    ${heartBar(heartMinutes())}
+    ${bar}
     ${tracks.map((c) => { const T = trackOf(c.track), n = T.stages.length, s = clampStage(c.track, c.stage); return `<div class="cd-track"><span class="cd-ic sm">${ic(CARDIO[T.act].icon)}</span>
       <span class="grow"><b>${esc(tr(T.name))}</b><span class="bar"><i style="width:${Math.round(((s + 1) / n) * 100)}%"></i></span><small>${tr('palier {a} / {b}', { a: s + 1, b: n })} · ${esc(stageTxt(c.track, s))}</small></span></div>`; }).join('')}
     ${nM ? `<p class="small muted center" style="margin-top:10px">${tr(nM > 1 ? 'Ce mois-ci : {n} séances de cardio' : 'Ce mois-ci : {n} séance de cardio', { n: nM })} · ${fmtMin(min * 60)}${km ? ` · ${distT(km)}` : ''}</p>` : ''}

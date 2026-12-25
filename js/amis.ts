@@ -1,7 +1,7 @@
 import { meetLines, metOn } from './meet.ts';
 import { lastWeekCard } from './after.ts';
 import { firstFriendHTML, movesCard } from './moves.ts';
-import { boardRow, weekLeft, lateAfter, duoAll, duoSay, weekBlock, duoRow, duoBlock } from './duo.ts';
+import { boardRow, weekLeft, lateAfter, duoAll, duoSay, weekBlock, duoRow, duoBlock, calm, calmTxt } from './duo.ts';
 import { pl, tr } from './i18n.ts';
 import { AFTER, VIEWS } from './consts.ts';
 import { drawCard, loadImg, openCard, sessionContent } from './cardsLazy.ts';
@@ -61,11 +61,11 @@ export const myWeeks = () => ({ wk: weekCounts(), pw: S.settings.perWeek || 3 })
 export function weekBoard(c = cloudCache(), today = dk()) {
   if (!c || !cloudUser()) return [];
   const me = myWeeks();
-  const rows: any[] = [{ id: cloudUser().id, name: tr('Toi'), me: true, done: me.wk[0], goal: me.pw }];
+  const rows: any[] = [{ id: cloudUser().id, name: tr('Toi'), me: true, done: me.wk[0], goal: me.pw, quiet: me.wk[0] < me.pw && calm(today) }];   // v0.10.280 : en pause, malade, enceinte, naissance récente : ma ligne ne se compare pas (chez moi seulement, rien de plus n'est envoyé) ; semaine déjà bouclée, elle garde sa coche
   for (const f of friendsOnly(c)) { const w = weeksOf(f.sum, today); if (w) rows.push({ id: f.id, name: f.name, done: w.wk[0], goal: w.pw }); }
   // v0.10.263 : au-delà du programme, rien ne compte (6 séances sur 3 passaient devant 3 sur 3) ; à égalité, la même place
-  const L = rows.map((r) => ({ ...r, ratio: Math.min(1, r.done / r.goal) }));
-  return L.map((r) => ({ ...r, pos: 1 + L.filter((x) => x.ratio > r.ratio).length })).sort((x, y) => y.ratio - x.ratio || (x.me ? -1 : y.me ? 1 : x.name.localeCompare(y.name, 'fr')));
+  const L = rows.map((r) => ({ ...r, ratio: r.quiet ? 0 : Math.min(1, r.done / r.goal) }));
+  return L.map((r) => ({ ...r, pos: 1 + L.filter((x) => x.ratio > r.ratio).length })).sort((x, y) => +!!x.quiet - +!!y.quiet || y.ratio - x.ratio || (x.me ? -1 : y.me ? 1 : x.name.localeCompare(y.name, 'fr')));
 }
 
 /* ---------- Petits morceaux ---------- */
@@ -327,10 +327,11 @@ export function weekRings(c, me) {
   const early = weekLeft() > 5;   // lundi et mardi : personne n'est en retard
   const item = (id, name, isMe, w, idle) => {
     const done = w ? w.wk[0] : 0, goal = w ? w.pw : 0, full = w && done >= goal, late = !isMe && !early && !full && (idle == null || idle >= lateAfter(goal));   // v0.10.263 : au rythme de la personne
-    const small = full ? tr('bouclée') : late ? when(idle) : w ? `${done} / ${goal}` : when(idle);
-    const cls = ['am-fr', !isMe && idle === 0 && 'today', full && 'full', late && 'idle'].filter(Boolean).join(' ');
-    const aria = tr('{x} : {y}', { x: isMe ? tr('Toi') : esc(name), y: w ? tr(pl(done) ? '{a} séances sur {b} cette semaine' : '{a} séance sur {b} cette semaine', { a: done, b: goal }) : tr('dernière séance {x}', { x: when(idle) }) });
-    return `<button class="${cls}" ${isMe ? 'data-action="am-board"' : `data-action="fr-open" data-id="${id}"`} aria-label="${aria}"><span class="am-fr-av">${ring(w ? done / goal : 0)}${avatar(id, name, isMe)}</span><b>${isMe ? tr('Toi') : esc(name)}</b><small>${small}</small></button>`;
+    const rest = isMe && calm() && !full;
+    const small = rest ? calmTxt(done) : full ? tr('bouclée') : late ? when(idle) : w ? `${done} / ${goal}` : when(idle);
+    const cls = ['am-fr', !isMe && idle === 0 && 'today', full && 'full', late && 'idle', rest && 'calm'].filter(Boolean).join(' ');
+    const aria = tr('{x} : {y}', { x: isMe ? tr('Toi') : esc(name), y: rest ? small : w ? tr(pl(done) ? '{a} séances sur {b} cette semaine' : '{a} séance sur {b} cette semaine', { a: done, b: goal }) : tr('dernière séance {x}', { x: when(idle) }) });
+    return `<button class="${cls}" ${isMe ? 'data-action="am-board"' : `data-action="fr-open" data-id="${id}"`} aria-label="${aria}"><span class="am-fr-av">${ring(w && !rest ? done / goal : 0)}${avatar(id, name, isMe)}</span><b>${isMe ? tr('Toi') : esc(name)}</b><small>${small}</small></button>`;
   };
   const add = `<button class="am-fr add" data-action="am-invite"><span class="am-fr-av"><span class="am-av">${ic('plus')}</span></span><b>${tr('Inviter')}</b><small>${sent.length ? tr('{n} en attente', { n: sent.length }) : '&nbsp;'}</small></button>`;   // à partir de trois amis, en dernier : il prenait la place d'un visage
   const left = 7 - daysBetween(weekStart(dk()), dk());
@@ -421,8 +422,8 @@ export function defisHTML(c, me) {
   return `${props.length || open.length ? `<div class="section-label">${tr('À rejoindre')}</div><div class="card social-card">${duelPropsHTML(c, me)}${friendChallengeRows(open, c)}</div>` : ''}
     ${cur ? `<div class="section-label am-now">${tr('En cours')}</div>${cur}` : ''}
     ${c ? `${lastWeekCard(c, me)}${weekBlock(c, me)}` : ''}
-    <div class="section-label am-lbl"><span>${tr('Lancer un défi')}</span><button class="plain mini with-ic" data-action="ch-new">${ic('plus')}${tr('Sur mesure')}</button></div>
-    ${chTemplatesHTML()}
+    ${calm() ? `<details class="lr-more"><summary>${tr('Lancer un défi')}${ic('chevR', 'chev')}</summary>${chTemplatesHTML()}<button class="plain block with-ic" data-action="ch-new">${ic('plus')}${tr('Sur mesure')}</button></details>` : `<div class="section-label am-lbl"><span>${tr('Lancer un défi')}</span><button class="plain mini with-ic" data-action="ch-new">${ic('plus')}${tr('Sur mesure')}</button></div>
+    ${chTemplatesHTML()}`}
     ${c ? duoBlock(c, me) : ''}
     ${soloCard()}
     ${medalsHTML()}

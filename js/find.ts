@@ -25,21 +25,21 @@ export const SPOTS: Go[] = [
   ['plus', 'Séance libre', 'Accueil › Autre séance', 'other-session', {}, 'vide improviser freestyle empty'],
   ['history', 'Ajouter une séance passée', 'Progrès › Historique', 'he-past', {}, 'oubliee oublie rattraper past forgotten log'],
   ['history', 'Corriger ou supprimer une séance', 'Progrès › Historique', 'hist-go', {}, 'modifier effacer erreur anciennes seances historique passee passees edit delete history past fix'],
-  ['calendar', 'Mes jours de séance', 'Accueil › Autre séance', 'days-open', {}, 'a venir prochaines seances semaine upcoming next planning repos semaine lundi schedule days rest'],
+  ['calendar', 'Mes jours de séance', 'Accueil › Autre séance', 'days-open', {}, 'a venir prochaines seances semaine upcoming next planning repos semaine lundi schedule days rest jours agenda calendrier'],
   ['sun', 'Je pars quelques jours', 'Mes jours de séance', 'days-open', {}, 'vacances pause serie absence holiday vacation away streak'],
-  ['heart', 'Maladie ou blessure', 'Accueil', 'sick-open', {}, 'malade grippe covid fievre rhume douleur blessure genou epaule dos menager sick injury'],
-  ['shield', 'Ménager une zone', 'Maladie ou blessure', 'care-open', {}, 'douleur genou epaule dos coude poignet injury knee shoulder back'],
+  ['heart', 'Maladie ou blessure', 'Accueil', 'sick-open', {}, 'malade grippe covid fievre rhume douleur blessure genou epaule dos menager sick injury operation chirurgie arthrose tendinite sciatique lumbago hernie entorse surgery arthritis tendonitis sciatica'],
+  ['shield', 'Ménager une zone', 'Maladie ou blessure', 'care-open', {}, 'douleur genou epaule dos coude poignet cheville hanche tendinite sciatique lumbago arthrose reeducation injury knee shoulder back ankle hip tendonitis'],
   ['sliders', 'Mes disques, ma barre et mes haltères', 'Profil › Mon matériel', 'gear-open', {}, 'plaques poids materiel plates bar dumbbells equipment gear'],
   ['settings', 'Langue, thème et unités', 'Profil › Réglages › Affichage et unités', 'find-set', { k: 'general' }, 'general anglais english francais sombre clair kg lb pounds livres miles km language theme dark units batterie fond anime eau'],
   ['home', 'Mon matériel et mon lieu', 'Profil', 'find-set', { k: 'equip' }, 'salle maison poids du corps elastiques halteres banc changer lieu gym home equipment place'],
   ['food', 'Régime et allergies', 'Profil', 'find-set', { k: 'diet' }, 'vegetarien vegan sans porc gluten lactose fruits a coque allergie intolerance halal diet allergy vegetarian'],
   ['eye', 'Ce que voient les autres', 'Profil › Réglages', 'find-set', { k: 'others' }, 'partager partage prive public visible visibilite fil moments photo privacy share hide'],
-  ['bell', 'Sons, voix et notification', 'Profil › Réglages › Pendant la séance', 'find-set', { k: 'session' }, 'bip vibration annonce repos mode avance advanced sound voice notifications beep'],
+  ['bell', 'Sons, voix et notification', 'Profil › Réglages › Pendant la séance', 'find-set', { k: 'session' }, 'bip vibration annonce temps de repos chrono minuterie mode avance advanced sound voice notifications beep rest timer'],
   ['bell', 'Rappels', 'Profil › Réglages', 'find-set', { k: 'remind' }, 'notification agenda alarme heure reminder calendar'],
   ['database', 'Sauvegarde, export et import', 'Profil › Réglages', 'find-set', { k: 'data' }, 'connecter connexion deconnecter login mot passe google exporter importer sauvegarder sauver enregistrer perdre compte donnees csv strong hevy supprimer effacer telephone log login sign password backup export import account delete tableur excel'],
-  ['drop', 'Cycle, grossesse et ménopause', 'Profil › Réglages', 'find-set', { k: 'cycle' }, 'regles enceinte accouchement post partum period pregnancy pregnant menopause'],
+  ['drop', 'Cycle, grossesse et ménopause', 'Profil › Réglages', 'find-set', { k: 'cycle' }, 'regles enceinte accouchement post partum allaitement allaiter cesarienne perinee fuites urinaires diastasis bebe maman naissance fausse crampes spm endometriose bouffees chaleur osteoporose contraception pilule period pregnancy pregnant postpartum baby menopause breastfeeding c section pelvic leaks leaking miscarriage cramps endometriosis hot flashes osteoporosis birth control'],
   ['info', 'Aide et contact', 'Profil › Réglages', 'find-set', { k: 'help' }, 'question bug probleme ecrire faq support help contact'],
-  ['target', 'Mon plan et mes calories', 'Profil', 'plan-go', {}, 'maigrir mincir grossir regime age taille sexe niveau objectif poids perdre prendre muscle seche proteines goal calories protein weight lose gain plan materiel regime vegetarien vegan allergie'],
+  ['target', 'Mon plan et mes calories', 'Profil', 'plan-go', {}, 'maigrir mincir grossir regime age taille sexe niveau objectif poids perdre perte prendre muscle seche proteines goal calories protein weight lose gain plan materiel regime vegetarien vegan allergie'],
   ['sliders', 'Régler mon objectif à la main', 'Profil › Mon plan', 'plan-go', { h: '1' }, 'date poids vise calories proteines manuel manual goal seances par semaine'],
   ['food', 'Ajouter un repas', 'Nutrition', 'meal-add', {}, 'manger aliment calories noter food meal log'],
   ['camera', 'Scanner un produit', 'Nutrition › Ajouter un repas', 'meal-add', {}, 'code barres barcode scan'],
@@ -83,7 +83,8 @@ export function hitScore(W: string[], title: string, more = '', mid = false) {
 }
 export interface Hit { ic: string; t: string; s: string; a: string; d: Record<string, string>; n: number }
 export function findAll(q: string): { l: string; hits: Hit[] }[] {
-  const W = words(q).slice(0, 8); if (!W.length || (W.length === 1 && W[0].length < 2)) return [];
+  // deux mots qui n'en font qu'un : « fausse-couche » (ou « fausse cou », en cours de frappe) trouvait le développé couché, « pelvic floor » le floor press
+  const W = words(q.replace(/fausses?[\s-]+c\S*/i, 'miscarriage').replace(/pelvic\s+floor/i, 'pelvic')).slice(0, 8); if (!W.length || (W.length === 1 && W[0].length < 2)) return [];
   const G = findW(W); if (G.length || W.length < 2) return G;
   // « mal au dos », « changer de langue » : un mot de trop ne doit pas tout faire rater
   const sum = (x) => x.reduce((n, g) => n + g.hits.reduce((m, h) => m + h.n, 0), 0);

@@ -27,7 +27,7 @@ import { ACTIONS_FRIENDS, accountChange, gateNeeded, onlineBoot, renderGate } fr
 import { ambient, mountLumi } from './fx.ts';
 import { SLOTS, lumi, mealListHTML, slotNow } from './home.ts';
 import { keepOldRank, levelKeep, oldRankBadge, onlineLevel } from './level.ts';
-import { ACTIONS_MAMA, mamaChange, mamaFlag, mamaEnter, mamaBoot, mamaFresh, mamaHold, mamaLeave, mamaSetDate, postOf, pregOf, mamaAlertHero, mamaRestHero, mamaNoGoal, mamaSoft } from './mama.ts';
+import { ACTIONS_MAMA, mamaChange, mamaFlag, mamaEnter, mamaBoot, mamaFresh, mamaHold, mamaLeave, mamaSetDate, postOf, pregOf, mamaAlertHero, mamaRestHero, mamaNoGoal, mamaSoft, setNursing } from './mama.ts';
 import { actKcal, addMeal, addMeals, lookupBarcode, openActivity, openCustomMeal, openMealSheet, openPortion, openScanner, openSlot, openSnacks, portionGrams, refreshActivity, refreshPortion, saveActivity, typePortionGrams, portionNums } from './nutrition.ts';
 import { ACTIONS_PERIOD } from './period.ts';
 import { swapRank, DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, applyPlan, cueOf, kcalWhy, nutritionFor, profileOf, recompChoiceHTML, setBands, setEquip, tplMinutes, weightGoalFor, noteOf, minHealthyKg, kcalFloor, myOwn } from './plan.ts';
@@ -82,7 +82,12 @@ export function obDraft() {
     cardio: S.settings.profile?.cardio || null, cardioAct: p.cardioAct || 'walk', cardioLv: p.cardioLv ?? 0, cardioDays: p.cardioDays || 1, renfoN: S.settings.profile?.renfoN ?? null,
     // cycle menstruel (js/cycle.ts) : proposé si « Femme » ; null = pas encore répondu
     cycle: S.cycle?.on ? S.cycle.mode || 'natural' : S.cycle?.asked ? 'off' : null, lastPeriod: cyPeriods().slice(-1)[0]?.s || '',
-    plen: S.cycle?.plen || CY.plen, len: S.cycle?.len || CY.len };
+    plen: S.cycle?.plen || CY.plen, len: S.cycle?.len || CY.len, ...obPost() };
+}
+/** v0.10.280 · Présentation refaite : la naissance déjà notée se revoit (la fiche affichait « Voie basse » à une femme césarisée). Jamais après une grossesse arrêtée, ni la naissance d'un aîné. */
+function obPost() {
+  const P: any = S.cycle?.post; if (!P || P.loss || (P.birth && daysBetween(P.birth, dk()) > 280 && S.cycle.mode !== 'post')) return {};
+  return { birth: P.birth || '', csec: P.csec == null ? null : P.csec ? '1' : '0', breast: P.breast == null ? null : P.breast ? '1' : '0' };
 }
 export const obSay = {
   hello: 'Réponds à 6 questions : je te prépare un programme et une nutrition à ta mesure, prêts à l\'emploi.',
@@ -140,7 +145,9 @@ export function obStepHTML(step, d) {
       <div class="chips ob-chips">${[['natural', 'Règles naturelles'], ['hormonal', 'Contraception hormonale'], ['preg', 'Enceinte'], ['post', 'Jeune maman'], ['meno', 'Ménopause'], ['off', 'Pas maintenant']].map(([v, l]) => `<button class="chip ${d.cycle === v ? 'on' : ''}" data-action="ob-set" data-k="cycle" data-v="${v}">${tr(l)}</button>`).join('')}</div>
       ${d.cycle === 'natural' || d.cycle === 'hormonal' ? `<label class="field ob-period"><span>${tr('Début de tes dernières règles (si tu t\'en souviens)')}</span><input id="ob-period" type="date" max="${dk()}" min="${addDays(dk(), -90)}" value="${esc(d.lastPeriod || '')}"></label>` : ''}
       ${d.cycle === 'preg' ? `<label class="field ob-period"><span>${tr('Date prévue de l\'accouchement')}</span><input id="ob-due" type="date" min="${dk()}" max="${addDays(dk(), 287)}" value="${esc(d.due || '')}"></label>` : ''}
-      ${d.cycle === 'post' ? `<label class="field ob-period"><span>${tr('Date de l\'accouchement')}</span><input id="ob-birth" type="date" max="${dk()}" min="${addDays(dk(), -730)}" value="${esc(d.birth || '')}"></label>` : ''}
+      ${d.cycle === 'post' ? `<label class="field ob-period"><span>${tr('Date de l\'accouchement')}</span><input id="ob-birth" type="date" max="${dk()}" min="${addDays(dk(), -730)}" value="${esc(d.birth || '')}"></label>
+        <div class="ob-lab">${tr('L\'accouchement')}</div><div class="chips ob-chips">${[['0', 'Voie basse'], ['1', 'Césarienne']].map(([v, l]) => `<button class="chip ${d.csec === v ? 'on' : ''}" data-action="ob-set" data-k="csec" data-v="${v}">${tr(l)}</button>`).join('')}</div>
+        <div class="ob-lab">${tr('Tu allaites ?')}</div><div class="chips ob-chips">${[['1', 'Oui'], ['0', 'Non']].map(([v, l]) => `<button class="chip ${d.breast === v ? 'on' : ''}" data-action="ob-set" data-k="breast" data-v="${v}">${tr(l)}</button>`).join('')}</div>` : ''}
       ${d.cycle === 'natural' ? `<div class="ob-cy-steps">
         <div><span>${tr('Durée des règles')}</span><span class="ob-step"><button class="icon" data-action="ob-cy" data-k="plen" data-d="-1" aria-label="${tr('Un jour de moins')}">${ic('minus')}</button><b>${d.plen}<small> ${tr('j')}</small></b><button class="icon" data-action="ob-cy" data-k="plen" data-d="1" aria-label="${tr('Un jour de plus')}">${ic('plus')}</button></span></div>
         <div><span>${tr('Cycle habituel')}</span><span class="ob-step"><button class="icon" data-action="ob-cy" data-k="len" data-d="-1" aria-label="${tr('Un jour de moins')}">${ic('minus')}</button><b>${d.len}<small> ${tr('j')}</small></b><button class="icon" data-action="ob-cy" data-k="len" data-d="1" aria-label="${tr('Un jour de plus')}">${ic('plus')}</button></span></div>
@@ -336,6 +343,7 @@ export function obFinish(apply) {
     if (c.on && d.cycle === 'natural') { c.plen = d.plen || CY.plen; c.len = d.len || CY.len; }
     if (c.on && d.cycle === 'preg' && /^\d{4}-\d{2}-\d{2}$/.test(d.due || '')) { const t = pregOf().term || (getLang() === 'fr' ? 287 : 280); mamaSetDate(pregOf(), 'due', d.due); pregOf().term = t; }
     if (c.on && d.cycle === 'post' && /^\d{4}-\d{2}-\d{2}$/.test(d.birth || '')) mamaSetDate(postOf(), 'birth', d.birth);
+    if (c.on && d.cycle === 'post') { if (d.csec != null) postOf().csec = d.csec === '1'; if (d.breast != null) setNursing(d.breast === '1'); }
     if (c.on) mamaEnter(d.cycle);
     // v0.10.158 : par periodStart (présentation refaite : pas de doublon à un jour près, les règles encore ouvertes sont closes) ; sans flux ajouté au journal
     if (c.on && /^\d{4}-\d{2}-\d{2}$/.test(d.lastPeriod || '') && d.lastPeriod <= dk() && !c.periods.some((p) => p.s === d.lastPeriod)) {
@@ -739,7 +747,7 @@ export const ACTIONS = {
       if (rest) it.rest = rest;
       // v0.10.232 : reprise, décharge, après l'accouchement : le remplaçant suit l'allègement annoncé (avant : 100 % de la charge), et la charge normale revient ensuite
       it.w0 = undefined;
-      { const li: any = sessionItem(name); if (li.w != null && li.w < (st.w ?? Infinity)) Object.assign(it, { w: li.w, back: li.back, base: li.base, gap: li.gap, gapF: li.gapF }); else if (li.bk) Object.assign(it, { reps: li.reps, bk: li.bk, gap: li.gap }); else if (li.hs != null) Object.assign(it, { reps: li.reps, hs: li.hs }); else if (S.active.soft || S.active.deload || S.active.recov) it.base = st.w; }
+      { const li: any = sessionItem(name); if (li.w != null && li.w < (st.w ?? Infinity)) Object.assign(it, { w: li.w, back: li.back, base: li.base, gap: li.gap, gapF: li.gapF }); else if (li.br) Object.assign(it, { reps: li.reps, br: li.br, base: li.base }); else if (li.bk) Object.assign(it, { reps: li.reps, bk: li.bk, gap: li.gap, ...(li.hs != null ? { hs: li.hs } : {}) }); else if (li.hs != null) Object.assign(it, { reps: li.reps, hs: li.hs }); else if (S.active.soft || S.active.deload || S.active.recov) it.base = st.w; }
       if (norm(name) === norm(orig)) { const x = tplById(S.active.tplId)?.exercises.find((e) => norm(e.name) === norm(name)); if (x) { it.prog = x.prog; it.tech = x.tech; if (x.pre && !it.back) it.pre = x.pre; } }
       it.w0 = it.w ?? null;
       if (forever && it.orig) {

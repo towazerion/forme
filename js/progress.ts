@@ -1,3 +1,4 @@
+import { calm } from './duo.ts';
 import { isStack, stepsTxt } from './steps.ts';
 import { weekFacts, weekSpan } from './day.ts';
 import { versusLine, setsLine } from './live.ts';
@@ -344,7 +345,7 @@ export function weekRecap(seg = '') {
     <div class="row between recap-head"><h2>${tr('Bilan')}</h2>${seg}</div>
     ${nav(tr('Cette semaine, depuis lundi'), first < ws)}
     <div class="stats">
-      ${tile(`${nW}<small>/${perWeekOf()}</small>`, tr('séances'), nW >= perWeekOf())}
+      ${tile(calm(today) && nW < perWeekOf() ? `${nW}` : `${nW}<small>/${perWeekOf()}</small>`, tr(calm(today) && nW < perWeekOf() && !pl(nW) ? 'séance' : 'séances'), nW >= perWeekOf())}
       ${tile(dW == null || pregInfo() ? '–' : `${dW >= 0 ? '+' : ''}${bwN(dW)}<small>${BU()}</small>`, tr('poids (7 j)'), dW != null && !mamaNoGoal() && wDir !== 0 && Math.sign(round1(dW)) === wDir)}
       ${tile(ups, tr(ups > 1 ? 'progressions' : 'progression'), ups > 0)}
       ${tile(`${foodOk}<small>/${nDays}</small>`, tr(pl(nDays) ? 'jours à tes calories' : 'jour à tes calories'), foodOk === nDays)}

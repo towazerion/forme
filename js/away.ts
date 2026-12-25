@@ -4,15 +4,16 @@
 import { isCardio } from './cardio.ts';
 import { $, CATALOG, JOINT, S, SWAP_RESET, UI, autoPick, capacityOf, catalogOf, equipPickHTML, equipSet, esc, exerciseSetup, fits, groupOf, haveToggle, kg, lvOf, nextTemplate, norm, placeDefaults, placeOf, save, timed, tplById, U, turnFirst } from './core.ts';
 import { pl, tr } from './i18n.ts';
-import { careAdjust } from './care.ts';
-import { mamaAdjust } from './mama.ts';
 import { cueOf, profileOf } from './plan.ts';
-import { startSession, sugFor } from './session.ts';
+import { dayItems, startSession, sugFor } from './session.ts';
 import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
 
 export type Place = { place?: string; equip?: string; bands?: boolean; bench?: boolean; kb?: boolean; pbar?: boolean };
 /** Le profil avec le matériel du jour : pour choisir un remplaçant pendant une séance faite ailleurs. */
-export const gearNow = () => ({ ...profileOf(), ...(S.active?.at || {}) });
+let day: Place | null = null;
+export const gearNow = () => ({ ...profileOf(), ...(day || S.active?.at || {}) });
+/** v0.10.280 · Le temps d'un calcul, avec ce matériel : la feuille « Chez moi, en voyage » choisissait les remplaçants avec celui du profil. */
+export function withGear<V>(at: Place | null, fn: () => V): V { const was = day; if (at) day = at; try { return fn(); } finally { day = was; } }
 
 /** Remplaçant d'un exercice avec ce matériel : même mouvement d'abord, puis la difficulté qui va avec le niveau. */
 export function awayAlt(name: string, p: any, taken: Set<string>) {
@@ -49,7 +50,7 @@ export function openAway() {
   paint(); showSheet();
 }
 function paint() {
-  const { tpl, at } = UI.away!, t = tplById(tpl), L = lifts(), A = awayAdjust(t.exercises, at), items = careAdjust(mamaAdjust(A.items).items).items, gone = A.changes.filter((c) => !c.to);
+  const { tpl, at } = UI.away!, t = tplById(tpl), L = lifts(), A = awayAdjust(t.exercises, at), items = dayItems(t, { at }).items, gone = A.changes.filter((c) => !c.to);   // v0.10.280 : la séance telle qu'elle s'ouvrira (le remplaçant d'une zone ménagée était choisi avec le matériel de la salle)
   const line = (x) => { const w = x.bw ? null : x.w ?? sugFor(x); return `<div><span>${esc(tr(x.name))}${x.orig ? `<small>${tr('à la place de {x}', { x: esc(tr(x.orig)) })}</small>` : ''}</span><b>${x.sets} × ${x.reps}${timed(x.name) ? ' s' : ''}${w ? ` · ${kg(w)} ${U()}` : ''}</b></div>`; };
   const y = $('#sheet-body').scrollTop;
   $('#sheet-title').textContent = tr('Chez moi, en voyage');

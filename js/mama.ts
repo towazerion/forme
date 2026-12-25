@@ -196,9 +196,16 @@ export const MAMA_FLAGS = [
   { c: 'V', re: /^hip thrust (barre|machine)$/i, preg: 14,
     txt: 'Pas de barre ni de ceinture sur le ventre : prends la version sans charge.' },
 ];
+/** v0.10.280 · Douleur au bassin notée depuis moins de deux semaines : ni fentes, ni appui sur une jambe, ni jambes écartées. */
+const pelvisOn = (k = dk()) => { for (let i = 0; i < 14; i++) if ((cyLogOf(addDays(k, -i))?.sym || []).includes('pelvis')) return true; return false; };
+const ONE_LEG = /fente|bulgare|step-up|une jambe|pistol|sumo|abduct|adduct|kickback (?:poulie|fessier|élastique)|marche latérale|copenhague/i;
+const PELVIS = { c: 'L', swap: true, txt: 'Douleur au bassin notée : les deux pieds au sol et des mouvements serrés. Parles-en à ta sage-femme, une ceinture ou un ou une kiné peut t\'aider.' };
+/** Dernier trimestre : une série de moins, comme la carte le conseille. */
+export const mamaLate = (k = dk()) => { const G: any = pregInfo(k); return !!G && G.sa >= 28; };
 /** Repère actif pour un exercice selon la grossesse ou le post-partum (ou null). */
 export function mamaFlag(name, k = dk(), G = pregInfo(k), I = postInfo(k)) {
   const lib = LIB[catalogOf(name)?.name];   // v0.10.205 : repères écrits dans la fiche ; sinon, d'après le nom
+  if ((G || I) && (catalogOf(name)?.pattern === 'lunge' || ONE_LEG.test(name)) && pelvisOn(k)) return PELVIS;
   let soft = null;   // un simple conseil laisse la place à un remplacement, s'il y en a un aussi
   for (const f of MAMA_FLAGS) {
     if (lib ? !(lib.f || '').includes(f.c) : !f.re.test(name)) continue;
@@ -221,10 +228,11 @@ export function mamaSwap(name, taken, k = dk()) {
   const G = pregInfo(k), I = postInfo(k), known = (n) => !!exerciseSetup(n).w;
   // v0.10.173 : à la portée du profil (niveau, âge), comme pour une zone ménagée
   const { cap, gentle } = capacityOf(profileOf());
-  const list = CATALOG[g].filter((c) => autoPick(c, ok) && fits(ok, c[0], c[5]) && !taken.has(norm(c[0])) && norm(c[0]) !== norm(name) && !mamaFlag(c[0], k, G, I)?.swap && lvOf(c) <= cap && !(gentle && JOINT.has(c[0])))
+  const from = (any) => CATALOG[g].filter((c) => (any || autoPick(c, ok)) && fits(ok, c[0], c[5]) && !taken.has(norm(c[0])) && norm(c[0]) !== norm(name) && !mamaFlag(c[0], k, G, I)?.swap && lvOf(c) <= cap && !(gentle && JOINT.has(c[0])))
     .sort((a, b) => +(b[6] === P) - +(a[6] === P) || +known(b[0]) - +known(a[0]));
   // v0.10.246 : abdos en flexion → gainage sur les genoux, pas une planche complète (HAS 2019 et 2022 : pas de contraction tenue longtemps)
   const flag = mamaFlag(name, k, G, I)?.c;
+  let list = from(false); if (!list.length && flag === 'L') list = from(true);   // v0.10.280 : bassin douloureux : on cherche dans tout le catalogue avant de garder un exercice sur une jambe
   if (flag === 'A' || flag === 'C') { const knee = list.find((c) => /sur les genoux \(secondes/.test(c[0])) || list.find((c) => !timed(c[0])); if (knee) return knee[0]; }
   return list[0]?.[0] || null;
 }

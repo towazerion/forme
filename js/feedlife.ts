@@ -1,7 +1,7 @@
 import { meetRead, meets, whenTxt, openMeet, looseInvites, okd } from './meet.ts';
 import { thanks, known } from './moves.ts';
 import { dayPlan } from './day.ts';
-import { duoOf, duoSay, calm, trainedOn, duoMe } from './duo.ts';
+import { duoOf, duoSay, calm, calmTxt, halted, trainedOn, duoMe } from './duo.ts';
 import { inSess } from './pace.ts';
 import { pl, tr, getLang } from './i18n.ts';
 import { FRIEND_WEEKS, avatar, dropSessionPhoto, feedPhotoPath, loadFeedPhotos, minPerKm, weeksOf } from './amis.ts';
@@ -271,12 +271,12 @@ export function friendActsHTML(f) {
 export function duoCardHTML(f) {
   const theirs = weeksOf(f.sum), mine = duoMe();
   if (!theirs) return '';
-  const d = duoOf(f), [, say, warn] = duoSay(d, f);
+  const d = duoOf(f), [, say, warn] = duoSay(d, f), hush = calm() && d.a > 0;
   const cells = (w) => [...Array(FRIEND_WEEKS)].map((_, i) => +w.wk[FRIEND_WEEKS - 1 - i] || 0).map((n) => `<i class="${n >= w.pw ? 'y' : n > 0 ? 'p' : ''}"></i>`).join('');   // toujours 10 cases
   const done = theirs.wk.filter((n) => n >= theirs.pw).length;
   return `<div class="card fd${warn ? ' warn' : ''}">
     <div class="fd-h"><span class="fd-fl">${ic('flame')}</span><span class="grow"><small>${tr('Semaines à deux')}</small><b>${d.n ? tr(pl(d.n) ? '{n} semaines' : '{n} semaine', { n: d.n }) : tr('à commencer')}</b></span>
-      <span class="fd-now"><small>${tr('Cette semaine')}</small><b>${tr('Toi')} ${d.me[0]}/${d.me[1]} · ${esc(f.name)} ${d.them[0]}/${d.them[1]}</b></span></div>
+      <span class="fd-now"><small>${tr('Cette semaine')}</small><b>${hush && !d.me[0] && !halted() ? '' : `${tr('Toi')} ${hush ? calmTxt(d.me[0]) : `${d.me[0]}/${d.me[1]}`} · `}${esc(f.name)} ${d.them[0]}/${d.them[1]}</b></span></div>
     <div class="fd-grid" role="img" aria-label="${tr(pl(done) ? '{x} a bouclé {n} semaines sur {t}' : '{x} a bouclé {n} semaine sur {t}', { x: esc(f.name), n: done, t: FRIEND_WEEKS })}"><span>${esc(f.name)}</span>${cells(theirs)}<span>${tr('Toi')}</span>${cells(mine)}</div>
     <p class="fd-l small muted"><span>${tr('il y a {n} sem.', { n: FRIEND_WEEKS })}</span><span>${tr('cette semaine')}</span></p>
     <p class="fd-key small muted"><span><i class="y"></i>${tr('bouclée')}</span><span><i class="p"></i>${tr('en partie')}</span><span><i></i>${tr('rien')}</span></p>

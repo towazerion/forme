@@ -149,8 +149,9 @@ export function clubPageHTML(id, c = cloudCache()) {
   const g = (c?.guilds || []).find((x) => x.id === id);
   if (!g) { UI.club = null; return clubsListHTML(c); }
   const me = cloudUser()?.id, ms = clubMembers(g, c), wk = clubWeek(ms), col = colorVars(clubColor(g));
-  const rows = ms.filter((m) => m.w).map((m) => ({ ...m, done: m.w.wk[0], goal: m.w.pw, ratio: Math.min(1, m.w.wk[0] / m.w.pw) }))
-    .sort((x, y) => y.ratio - x.ratio || (x.me ? -1 : y.me ? 1 : x.name.localeCompare(y.name, 'fr')));
+  const hush = (m) => !!m.me && m.w.wk[0] < m.w.pw && calm();   // v0.10.280 : comme dans Défis, ma ligne ne se compare pas quand je suis en pause (chez moi seulement)
+  const rows = ms.filter((m) => m.w).map((m) => ({ ...m, done: m.w.wk[0], goal: m.w.pw, quiet: hush(m), ratio: hush(m) ? 0 : Math.min(1, m.w.wk[0] / m.w.pw) }))
+    .sort((x, y) => +x.quiet - +y.quiet || y.ratio - x.ratio || (x.me ? -1 : y.me ? 1 : x.name.localeCompare(y.name, 'fr')));
   const owner = ms.find((m) => m.owner);
   const feed = clubFeed(g, c), weekStartIso = weekStart(dk());
   const byId = new Map<any, any>(ms.map((m) => [m.id, m]));

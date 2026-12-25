@@ -271,6 +271,9 @@ html.dark .dots i:not(.on) { background: rgba(255, 255, 255, .2); }
 .rest-acts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
 .rest-acts .chip { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 42px; padding: 0 4px; font-size: 0.8125rem; }
 .rest-acts .chip .ic { width: 15px; height: 15px; margin: 0; }
+/* v0.10.280 : quatre puces dès 65 ans, deux par ligne ; une par ligne en grand texte (les mots étaient coupés) */
+.rest-acts:has(> :nth-child(4)) { grid-template-columns: repeat(2, 1fr); }
+@media (max-width: 18em) { .rest-acts, .rest-acts:has(> :nth-child(4)) { grid-template-columns: 1fr; } }
 .hero-go .tinted.big { flex: 1; margin: 0; }
 button.plan-row { width: 100%; background: none; border-radius: 0; text-align: left; font-weight: inherit; min-height: 44px; }
 .plan-edit { margin-top: 4px; }
@@ -1287,6 +1290,9 @@ html.theme-fade, html.theme-fade body, html.theme-fade .card, html.theme-fade .t
 .hist-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 0; padding: 10px 0; text-align: left; background: none; box-shadow: none;
   border-bottom: 1px solid var(--hair); border-radius: 0; font-weight: 500; }
 .hist-row:last-of-type { border-bottom: 0; }
+.plan-row .pl-orig { display: block; font-weight: 500; font-size: 0.75rem; color: var(--muted); }
+.am-fr.calm small { white-space: normal; text-align: center; line-height: 1.2; }
+.am-lb-row.quiet .pts { width: auto; min-width: 0; white-space: nowrap; font-weight: 600; font-size: 0.8125rem; color: var(--muted); }
 .hist-year { margin: 14px 0 2px; font-size: 0.8125rem; font-weight: 700; color: var(--muted); }
 .hist-row b { font-weight: 680; }
 .hist-day { width: 44px; height: 48px; flex-shrink: 0; border-radius: 14px; display: grid; place-content: center; text-align: center; background: var(--fill-2); line-height: 1; }

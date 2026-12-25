@@ -4,12 +4,13 @@ import { calm } from './duo.ts';
 import { ACTIONS } from './main.ts';
 import { weekFriendsRow } from './after.ts';
 import { cardioGroups, trackOf } from './cardio.ts';
+import { CIRCUITS, circuitMoves } from './circuits.ts';
 import { GOALS, profileOf, buildProgram } from './plan.ts';
 import { foodNoted, foodLow } from './foodlog.ts';
 import { sickOn, recovLeft } from './care.ts';
 import { LOC, nf, pl, tr, getLang } from './i18n.ts';
 import { $, BU, S, U, UI, addDays, avg7, bwN, catalogOf, daysBetween, dk, esc, fmtDate, fromKey, groupOf, kcalOf, kcalGoalOf, kg, nextTemplate, norm, protOf, round1, save, weekStart, perWeekAt, mealsOf, setPerWeek, nutritionAdvice, actsOf, foodWeek, repsAt, timed, topW, dayN, aside } from './core.ts';
-import { mamaAlert, mamaNoGoal, mamaRestHero, mamaSoft, mamaQuiet } from './mama.ts';
+import { mamaAlert, mamaNoGoal, mamaRestHero, mamaSoft, mamaQuiet, mamaLate } from './mama.ts';
 import { weekLog, pauseOn, perWeekOf, actCounts, pauseSet, pauseLeft } from './rank.ts';
 import { render } from './render.ts';
 import { recState, recovery, streak, deloadOn } from './session.ts';
@@ -71,7 +72,7 @@ export function dayPlan(today = dk()): DayPlan | null {
   return { k: 'rest', why: days ? 'days' : 'muscles', next: after() };
 }
 /** v0.10.266 · la version douce a un sens : une séance est prévue aujourd'hui, et on n'est pas malade (la fièvre a sa propre règle). */
-export const softDay = (k = dk()) => ['go', 'late'].includes(dayPlan(k)?.k || '') && !sickOn() && !mamaSoft(k) && !nextTemplate()?.cardio && !deloadOn(k) && !(recovLeft() > 0);
+export const softDay = (k = dk()) => ['go', 'late'].includes(dayPlan(k)?.k || '') && !sickOn() && !mamaSoft(k) && !mamaLate(k) && !nextTemplate()?.cardio && !deloadOn(k) && !(recovLeft() > 0);
 /** « demain », « vendredi » */
 export const dayName = (k, today = dk()) => (k === addDays(today, 1) ? tr('demain') : fromKey(k).toLocaleDateString(LOC(), { weekday: 'long' }));
 /** Au-dessus du nom de la séance. */
@@ -88,7 +89,7 @@ export function planSub(P: DayPlan | null) {
 export function restMoves(P: DayPlan) {
   if (P.why === 'sick') return '';   // la note « Malade » de la carte dit déjà tout (care.ts)
   return `<div class="rest-note">${ic('moon')}<span>${tr(P.why === 'pause' ? 'Ta série est en pause. Profite, et reprends quand tu veux.' : P.why === 'week' ? 'Toutes tes séances de la semaine sont faites. Le muscle se construit au repos.' : P.why === 'days' ? 'Pas de séance prévue aujourd\'hui. Le muscle se construit au repos.' : nextTemplate()?.cardio ? 'Un jour entre deux courses : tes tendons s\'adaptent moins vite que ton souffle.' : 'Tes muscles récupèrent encore. Tu auras plus de force si tu attends un peu.')}</span></div>
-    <div class="rest-acts"><button class="chip" data-action="mob-list">${ic('waves')}${tr('Mobilité')}</button><button class="chip" data-action="out-open">${ic('steps')}${tr('Marche')}</button><button class="chip" data-action="days-open">${ic('calendar')}${tr('Mes jours')}</button></div>`;
+    <div class="rest-acts"><button class="chip" data-action="mob-list">${ic('waves')}${tr('Mobilité')}</button>${(profileOf().age || 0) >= 65 && circuitMoves(CIRCUITS.find((x) => x.id === 'balance')!).ok ? `<button class="chip" data-action="ci-open" data-id="balance">${ic('user')}${tr('Équilibre')}</button>` : ''}<button class="chip" data-action="out-open">${ic('steps')}${tr('Marche')}</button><button class="chip" data-action="days-open">${ic('calendar')}${tr('Mes jours')}</button></div>`;
 }
 /** « Encore 2 séances cette semaine », sauf quand il ne reste plus assez de jours. */
 export function weekLeftTxt(today = dk()) {

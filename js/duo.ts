@@ -6,7 +6,7 @@ import { cloudCache, cloudUser, foreignData, cloudState } from './cloud.ts';
 import { S, addDays, daysBetween, dk, esc, save, weekStart } from './core.ts';
 import { dayPlan } from './day.ts';
 import { friendsOnly, lastDay } from './friends.ts';
-import { mamaAlert, mamaQuiet } from './mama.ts';
+import { mamaAlert, mamaQuiet, postRest } from './mama.ts';
 import { countedActDays, pauseOn } from './rank.ts';
 import { isDay, social } from './social.ts';
 import { ic } from './ui.ts';
@@ -23,6 +23,10 @@ export const DUO_FROM = '2026-12-21';
 /** Jours sans séance avant de parler d'absence, au rythme de la personne : 9 pour une séance par semaine, 6 pour deux, 5 pour trois, 4 au-delà. */
 export const lateAfter = (pw) => Math.max(4, Math.ceil(7 / Math.max(1, +pw || 3)) + 2);
 export const calm = (today = dk()) => mamaQuiet(today) || !!mamaAlert() || !!sickOn() || pauseOn(today) || recovLeft() > 0;
+/** v0.10.280 · Vraiment à l'arrêt : malade, série en pause, signe d'alerte, repos d'après une naissance ou un arrêt. Enceinte, en reprise ou de retour de maladie, elle s'entraîne : « en pause » serait faux. */
+export const halted = (today = dk()) => !!mamaAlert(today) || !!sickOn() || pauseOn(today) || postRest(today);
+/** Ma semaine en mode calme, sans objectif ni place : « 2 séances », sinon « en pause » ou « à ton rythme ». Chez moi seulement. */
+export const calmTxt = (n: number, today = dk()) => (n ? tr(pl(n) ? '{n} séances' : '{n} séance', { n }) : tr(halted(today) ? 'en pause' : 'à ton rythme'));
 /** Jours restants dans la semaine, aujourd'hui compris. */
 export const weekLeft = (today = dk()) => 7 - daysBetween(weekStart(today), today);
 /** Il manque « need » séances : est-ce encore possible d'ici dimanche, à une par jour ? */
@@ -92,6 +96,7 @@ export function duoSay(d, f, today = dk()): [string, string, boolean] {
   const x = esc(f.name), title = d.n ? tr(pl(d.n) ? '{n} semaines avec {x}' : '{n} semaine avec {x}', { n: d.n, x }) : tr('Avec {x}', { x });
   const week = tr('Cette semaine : toi {a}/{b}, {x} {c}/{d}', { a: d.me[0], b: d.me[1], x, c: d.them[0], d: d.them[1] });
   if (d.now) return [title, tr('Semaine bouclée à deux.'), false];
+  if (d.a && calm(today)) return [title, halted(today) ? tr(d.n || d.best ? 'En pause : ça reprendra à ton retour.' : 'En pause pour l\'instant.') : `${tr('À ton rythme')}${d.me[0] ? ` · ${tr(pl(d.me[0]) ? '{n} séances cette semaine' : '{n} séance cette semaine', { n: d.me[0] })}` : ''}`, false];
   if (d.n && d.lost) return [title, d.joker ? tr(pl(d.n) ? 'Semaine incomplète : le joker du mois garde vos {n} semaines.' : 'Semaine incomplète : le joker du mois garde votre semaine.', { n: d.n }) : tr(pl(d.best) ? 'On repart ensemble lundi. Record : {n} semaines.' : 'On repart ensemble lundi. Record : {n} semaine.', { n: d.best }), false];
   if (d.danger && d.n > 1 && !tooLate(today) && fairAsk(d.a, trainedOn(today), d.me[1], today) && fairAsk(d.b, f.sum?.last === today, d.them[1], today)) {
     const j = tr(d.left === 1 ? 'aujourd\'hui' : 'd\'ici dimanche'), mine = d.a && !calm(today) && ['go', 'late'].includes(dayPlan(today)?.k || 'go');
@@ -116,9 +121,10 @@ export function weekBlock(c, me, today = dk()) {
   if (rows.length < 2) return '';
   const i = rows.findIndex((r) => r.me), shown = rows.length <= 4 ? rows : i < 3 ? rows.slice(0, 3) : [...rows.slice(0, 2), rows[i]];   // trois lignes et « Voir tout » : lancer un défi reste visible sans défiler
   const mine = rows[i], need = mine ? Math.max(0, mine.goal - mine.done) : 0;
-  const say = !mine ? '' : rows.every((r) => !r.done) && left > 5 ? tr('Nouvelle semaine : tout le monde repart ensemble.') : calm(today) ? '' : !need ? tr('Ta semaine est faite, bien joué.')
+  const say = !mine || (need && calm(today)) ? '' : rows.every((r) => !r.done) && left > 5 ? tr('Nouvelle semaine : tout le monde repart ensemble.') : calm(today) ? '' : !need ? tr('Ta semaine est faite, bien joué.')
     : ['go', 'late'].includes(dayPlan(today)?.k || 'go') && fairAsk(need, trainedOn(today), mine.goal, today) && !tooLate(today) ? tr(pl(need) ? 'Encore {n} séances pour boucler ta semaine.' : 'Encore {n} séance pour boucler ta semaine.', { n: need }) : '';
   const idle = left >= 6 && rows.every((r) => !r.done) && !!lastWeekTxt(lastWeek(c, me, today));   // lundi matin : la semaine finie suffit, pas un classement de zéros
+  if (idle && !say) return '';
   return `<div class="section-label am-lbl"><span>${tr('Cette semaine')}</span><small class="muted">${left > 1 ? tr('{n} jours restants', { n: left }) : tr('dernier jour')}</small></div>
     ${rows.length > 1 && idle ? `<p class="small muted wk-say wk-new">${say}</p>` : rows.length > 1 ? `<div class="card am-lb wk-lb">${shown.map((r) => boardRow(r, rows.length)).join('')}
       ${say ? `<p class="small muted wk-say">${say}</p>` : ''}${rows.length > 4 ? `<button class="plain block mini" data-action="am-board">${tr('Voir tout ({n})', { n: rows.length })}</button>` : ''}</div>` : ''}`;
@@ -131,6 +137,7 @@ export function duoBlock(c, me, today = dk()) {
 }
 /** Une ligne du classement. La place n'est écrite qu'à partir de trois personnes, jamais à zéro ; semaine bouclée : une coche. */
 export function boardRow(r, n, av = avatar(r.id, r.name, r.me)) {
+  if (r.quiet) return `<div class="am-lb-row me quiet"><span class="pos">·</span>${av}<span class="grow">${esc(r.name)}</span><span class="pts">${calmTxt(r.done)}</span></div>`;
   const pos = r.ratio >= 1 ? `<span class="pos ok">${ic('check')}</span>` : `<span class="pos">${n > 2 && r.done ? r.pos : '·'}</span>`;
   const ami = !r.me && !!cloudCache()?.friends?.some((f) => f.id === r.id && f.status === 'friend'), tag = ami ? 'button' : 'div';
   return `<${tag} class="am-lb-row ${r.me ? 'me' : ''}"${ami ? ` data-action="fr-open" data-id="${esc(r.id)}"` : ''}>${pos}${av}<span class="grow">${esc(r.name)}</span>
