@@ -25,7 +25,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.294';
+export const APP_VERSION = '0.10.295';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -641,7 +641,8 @@ export function openCustomEx() {
 }
 /** Enregistre la fiche ; rend le nom de l'exercice, ou null si le nom manque. */
 export function saveCustomEx() {
-  const c = UI.cx || {}, f = $('#cx-name')?.value, name = String(typeof f === 'string' ? f : c.name ?? '').trim().replace(/\s+/g, ' ').slice(0, 60);
+  if (!UI.cx) return null;   // fiche déjà enregistrée : un 2e appui la réécrivait sans muscle ni matériel
+  const c = UI.cx, f = $('#cx-name')?.value, name = String(typeof f === 'string' ? f : c.name ?? '').trim().replace(/\s+/g, ' ').slice(0, 60);
   if (!name) return null;
   if (catalogOf(name) && !catalogOf(name).custom) return catalogOf(name).name;   // déjà au catalogue : on garde sa fiche
   S.customEx = S.customEx || {};

@@ -287,13 +287,27 @@ export function setModal(on, keep = '#sheet') {
 export function markHeadings(root) {
   for (const e of root?.querySelectorAll?.('div.section-label:not([role])') || []) { e.setAttribute('role', 'heading'); e.setAttribute('aria-level', root.id === 'sheet-body' ? '3' : '2'); }
 }
+/** v0.10.295 · le bouton principal d'une feuille longue reste en vue, collé en bas (il fallait défiler pour le trouver, ou il était coupé en deux).
+    Posé après chaque dessin : la feuille l'écrit comme d'habitude, `<button class="primary block…">`, à sa place. */
+export function stickMain(body: any) {
+  const b = [...(body?.querySelectorAll?.(':scope > button.primary.block, :scope > .act-sheet > button.primary.block, :scope > .p-form > button.primary.block') || [])].at(-1); if (!b || body.querySelector('.go-stick')) return;
+  const w = document.createElement('div'); w.className = 'go-stick auto'; b.replaceWith(w); w.append(b);
+}
+/** Le fondu derrière le bouton ne se voit que lorsqu'il est vraiment par-dessus le contenu. */
+export const isStuck = (natural: number, now: number) => natural > now + 2;
+function markStuck(body: any) {
+  const w = body.querySelector('.go-stick'); if (!w) return;
+  const nx = w.nextElementSibling, r = w.getBoundingClientRect(), end = nx ? nx.getBoundingClientRect().top - parseFloat(getComputedStyle(nx).marginTop || '0') : body.getBoundingClientRect().top - body.scrollTop + body.scrollHeight - parseFloat(getComputedStyle(body).paddingBottom || '0');
+  w.classList.toggle('over', isStuck(end, r.bottom));
+}
 export function watchHeadings() {
   if (typeof MutationObserver === 'undefined') return;
   for (const id of ['view', 'sheet-body']) {
     const el = document.getElementById(id);
     if (!el) continue;
-    markHeadings(el);
-    new MutationObserver(() => markHeadings(el)).observe(el, { childList: true, subtree: true });
+    const all = () => { markHeadings(el); if (id === 'sheet-body') { stickMain(el); markStuck(el); } };
+    all(); new MutationObserver(all).observe(el, { childList: true, subtree: true });
+    if (id === 'sheet-body') { el.addEventListener('scroll', () => markStuck(el), { passive: true }); if (typeof ResizeObserver === 'function') new ResizeObserver(() => markStuck(el)).observe(el); }
   }
 }
 /** v0.10.286 : heure d'ouverture de la feuille. Le 2e toucher d'un double appui sur « Un mot ? », en haut de l'écran, tombait sur le fond et la refermait aussitôt. */
@@ -310,6 +324,7 @@ export function showSheet() {
   else if (!s.contains?.(document.activeElement)) s.querySelector?.('.sheet-panel')?.focus?.({ preventScroll: true });
   globalThis.dispatchEvent?.(new Event('forme:sheet'));   // v0.9.89 : la garde du bouton Retour suit l'ouverture (main.ts)
   const body = $('#sheet-body'); if (body) body.scrollTop = 0;   // un nouveau contenu commence en haut
+  const f = body?.querySelector?.('[data-focus]') as HTMLInputElement | null; if (f?.focus && !f.disabled) { f.focus({ preventScroll: true }); if (f.value && f.setSelectionRange) try { f.setSelectionRange(f.value.length, f.value.length); } catch (e) { /* champ sans curseur */ } }   // v0.10.295 : une feuille faite pour écrire s'ouvre prête à écrire
 }
 export function closeSheet() {
   const s = $('#sheet');

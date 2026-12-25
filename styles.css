@@ -157,7 +157,7 @@ button.danger { color: var(--red-ink); }
 button.block { width: 100%; display: block; }
 button.icon { padding: 0; width: 44px; min-height: 44px; border-radius: 50%; background: var(--glass-strong); box-shadow: var(--glass-hi), var(--shadow); }
 button.plain { background: none; color: var(--blue); padding: 6px 4px; min-height: 0; font-weight: 600; box-shadow: none; }
-button:disabled { opacity: .3; }
+button:disabled { opacity: .5; }
 
 /* Champs (Réglages uniquement) */
 input, select {
@@ -1504,6 +1504,7 @@ html.dark .sum-actions { background: rgba(30, 32, 40, .82); }
 .sheet-panel > .sheet-grip, .sheet-panel > h2 { flex-shrink: 0; }
 .sheet-panel > h2 { padding-bottom: 8px; }
 #sheet-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 -20px; padding: 2px 20px 4px; }
+#sheet-body:has(> .go-stick:last-child, > .act-sheet, > .p-form) { padding-bottom: 0; }
 
 /* =========================================================
    Aurore (v30) : du verre posé sur une aurore vivante.
@@ -2018,6 +2019,7 @@ html.dark .act-strip > .ic, html.dark .act-add, html.dark .act-kcal, html.dark .
 .act-sport .ic { width: 20px; height: 20px; margin: 0; color: var(--muted); }
 .act-sport.on { background: var(--fill-2); box-shadow: inset 0 0 0 2px var(--text); }
 .act-sport.on .ic { color: var(--blue); }
+.act-sport.more { background: none; box-shadow: inset 0 0 0 1.5px var(--fill-2); color: var(--muted); }
 .act-total { margin: 16px 0 10px; text-align: center; }
 .act-total b { font-size: 2.5rem; font-weight: 750; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
 .act-total small { display: block; font-size: 0.8125rem; font-weight: 600; color: var(--muted); }
@@ -4115,8 +4117,12 @@ html.dark .oth { background: var(--surface); }
 .oth small { font-size: 0.8125rem; line-height: 1.3; font-weight: 500; color: var(--muted); }
 @media (max-width: 18em) { .oth-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* v0.10.263 · « Commencer » reste sous le pouce, même quand la routine est longue */
-.go-stick { position: sticky; bottom: 0; z-index: 2; margin-top: 14px; padding: 6px 0 calc(env(safe-area-inset-bottom) + 6px); background: linear-gradient(rgba(243, 244, 249, 0), rgba(243, 244, 249, .96) 30%); }
-html.dark .go-stick { background: linear-gradient(rgba(30, 32, 40, 0), rgba(30, 32, 40, .96) 30%); }
+.go-stick { position: sticky; bottom: 0; z-index: 2; margin-top: 14px; }
+.go-stick.auto { margin-top: 0; }
+/* v0.10.295 : collé au bord de la partie qui défile, rien ne dépasse dessous ; le contenu s'efface juste au-dessus */
+.go-stick.over::before { content: ''; position: absolute; z-index: -1; inset: -18px -20px -5px; background: linear-gradient(rgba(244, 244, 247, 0), rgba(244, 244, 247, .97) 24px); pointer-events: none; }
+html.dark .go-stick.over::before { background: linear-gradient(rgba(20, 19, 26, 0), rgba(20, 19, 26, .97) 24px); }
+.go-stick.over > .primary { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28); }
 .ex-mini { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 13px; background: var(--fill); }
 .ex-mini .ex-demo { width: 42px; margin: 0; }
 .sw-row { display: flex; align-items: center; gap: 12px; width: 100%; }
@@ -4318,3 +4324,5 @@ html.dark .seg.portion-mode button.on, html.dark .seg.unit-seg button.on, html.d
 
 .rq-btns button.on { background: var(--text); color: var(--bg); }
 .menu-item[data-action="abandon"]:not(:first-child) { margin-top: 20px; }   /* v0.10.294 : à l'écart de « Valider ce qui est fait » */
+
+button.tinted.danger-text { color: var(--red-ink); }   /* v0.10.295 : le rouge se perdait */

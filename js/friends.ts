@@ -268,7 +268,7 @@ export function openFriendMore(id) {
   const f = cloudCache()?.friends.find((x) => x.id === id);
   if (!f) return;
   openChoices(f.name, [
-    { action: 'fr-remove', data: { id }, html: `<b>${tr('Retirer de mes amis')}</b>` },
+    { action: 'fr-remove', data: { id }, html: `<b class="danger-text">${tr('Retirer de mes amis')}</b>` },
     ...(f.bio || avOf(f.id)[0] === 'photo' ? [{ action: 'fr-report-prof', data: { id }, html: `<b>${tr('Signaler sa photo ou sa bio')}</b>` }] : []),
     { action: 'fr-block', data: { id }, html: `<b class="danger-text">${tr('Bloquer et signaler')}</b>` },
   ]);

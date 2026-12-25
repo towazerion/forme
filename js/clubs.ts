@@ -402,7 +402,7 @@ export const ACTIONS_CLUBS = {
     openChoices(g.name, [
       ...(boss ? [{ action: 'club-rename', html: tr('Renommer le club'), data: d }, { action: 'club-colors', html: tr('Changer la couleur'), data: d }] : []),
       { action: 'club-members', html: tr(boss ? 'Gérer les membres' : 'Voir les membres'), data: d },
-      { action: 'club-leave', html: tr('Quitter le club'), data: d },
+      { action: 'club-leave', html: `<span class="danger-text">${tr('Quitter le club')}</span>`, data: d },
     ]);
   },
   'club-rename': (el) => {

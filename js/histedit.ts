@@ -213,7 +213,7 @@ export function openNote(id: string) {
   UI.noteFor = id;
   $('#sheet-title').textContent = tr('Note de la séance');
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 10px">${esc(tr(s.name))} · ${fmtDate(s.date, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-    <textarea id="s-note" rows="5" maxlength="${NOTE_MAX}" aria-label="${tr('Note de la séance')}" placeholder="${tr('Sensations, sommeil, un détail technique à retrouver la prochaine fois…')}">${esc(s.note || '')}</textarea>
+    <textarea id="s-note" data-focus rows="5" maxlength="${NOTE_MAX}" aria-label="${tr('Note de la séance')}" placeholder="${tr('Sensations, sommeil, un détail technique à retrouver la prochaine fois…')}">${esc(s.note || '')}</textarea>
     <p class="small muted" style="margin:8px 0 12px">${tr('Pour toi seul : jamais montrée à tes amis. Elle revient au début de la prochaine séance du même nom.')}</p>
     <button class="primary block big" data-action="note-save">${tr('Enregistrer')}</button>
     <button class="plain block" data-action="sheet-close">${tr('Annuler')}</button>`;

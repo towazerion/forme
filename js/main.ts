@@ -5,6 +5,7 @@ import { ACTIONS_OTHER } from './other.ts';
 import { ACTIONS_RHYTHM } from './rhythm.ts';
 import { ACTIONS_AWAY, gearNow } from './away.ts';
 import { ACTIONS_REST, RB, closeBig, comingUp, nextWords } from './restbig.ts';
+import { enterNext, keepTyping, sheetBack } from './saisie.ts';
 import { ACTIONS_PACE, backToEx, inSess, quitExtra, dropSession, markPace, toOpenEx } from './pace.ts';
 import { ACTIONS_FOODLOG, keepScan, readCustom, scanOf, trayAdd, trayStart } from './foodlog.ts';
 import { ACTIONS_DAY, askAdapt, remindSet, remindTime } from './day.ts';
@@ -591,7 +592,7 @@ export const ACTIONS = {
     closeSheet(); save(); render(); toast(tr(v ? 'Réglages enregistrés' : 'Réglages effacés'));
     if (UI.exSheet === UI.memoFor) setTimeout(() => openExSheet(UI.exSheet), 320);   // ouvert depuis la fiche : on y revient
   },
-  'memo-del': () => { if (S.exMemo) delete S.exMemo[norm(UI.memoFor || '')]; closeSheet(); save(); render(); toast(tr('Réglages effacés')); },
+  'memo-del': () => { const k = norm(UI.memoFor || ''), was = S.exMemo?.[k]; if (S.exMemo) delete S.exMemo[k]; closeSheet(); save(); render(); toast(tr('Réglages effacés'), was == null ? undefined : () => { S.exMemo ||= {}; S.exMemo[k] ??= was; save(); render(); }); },   // v0.10.295 : rattrapable, comme les autres suppressions
   // v0.9.37 : semaine de décharge et progression au choix par exercice
   // v0.10.278 : depuis la loupe (« décharge » ne trouvait rien)
   'deload-ask': () => { if (deloadOn(dk())) { closeSheet(); return goTo('home'); } openChoices(tr('Semaine légère'), [{ action: 'deload-go', html: `<b>${tr('Commencer aujourd\'hui')}</b><span class="small muted">${tr('7 jours : une série de moins et des charges à 90 %. Utile toutes les 6 à 8 semaines, ou quand la fatigue s\'accumule.')}</span>` }]); },
@@ -890,6 +891,7 @@ export const ACTIONS = {
   'act-see': (el) => { const a = actsOf(el.dataset.day).find((x) => x.id === el.dataset.id); if (a) openActivity(a, false, el.dataset.day); },
   'act-edit': (el) => { const a = actsOf(fday()).find((x) => x.id === el.dataset.id); if (a) openActivity(a); },
   'act-sport': (el) => { UI.act.sport = el.dataset.s; buzz(8); refreshActivity(); },
+  'act-all': () => { UI.act.all = true; refreshActivity(); $('#sheet-body .act-sport.on')?.focus({ preventScroll: true }); },
   'act-min': (el) => { UI.act.min = +el.dataset.m; buzz(8); refreshActivity(); },
   'act-step': (el) => { UI.act.min = Math.max(5, Math.min(600, (UI.act.min || 0) + +el.dataset.d)); buzz(8); refreshActivity(); srSay(`${UI.act.min} min`); },
   'act-int': (el) => { UI.act.int = el.dataset.v; buzz(8); refreshActivity(); },
@@ -1165,7 +1167,7 @@ export const ACTIONS = {
     const fn = SH.onOk; closeSheet(); fn?.(v);
   },
   // v0.10.211 : fermer la liste d'exercices pendant la saisie d'une séance passée ramène à la saisie (elle n'est pas perdue)
-  'sheet-close': (el?) => { if (el?.classList?.contains('sheet-backdrop') && Date.now() - sheetAt < 450) return; if (UI.pickFor === 'hist' && UI.hE) return edSheet(); edLeave(); closeSheet(); },
+  'sheet-close': (el?) => { if (el?.classList?.contains('sheet-backdrop') && Date.now() - sheetAt < 450) return; if (UI.pickFor === 'hist' && UI.hE) return edSheet(); edLeave(); keepTyping(el); closeSheet(); },
   'timer-add': (el) => {
     shiftTimer(+el.dataset.sec); if (T.on) announceRest(Math.max(0, Math.round((T.end - Date.now()) / 1000)));
     // v0.10.235 : le repos réglé vaut pour les séries suivantes du même exercice ; le programme, seulement si on le demande au bilan
@@ -1214,7 +1216,7 @@ export const ACTIONS = {
   'cx-open': () => { UI.cx = null; openCustomEx(); },
   'cx-set': (el) => { const v = $('#cx-name')?.value; if (typeof v === 'string') UI.cx.name = v; UI.cx[el.dataset.k] = el.dataset.v; buzz(6); openCustomEx(); },
   'cx-save': () => {
-    const was = UI.cx?.edit, name = saveCustomEx(); if (!name) { toast(tr('Donne-lui un nom')); return; }
+    if (!UI.cx) return; const was = UI.cx.edit, name = saveCustomEx(); if (!name) { toast(tr('Donne-lui un nom')); return; }
     save(); if (was) { render(); openExSheet(name); return toast(tr('Fiche enregistrée')); } ACTIONS['x-pick']({ dataset: { name } });
   },
   'cx-edit': (el) => { const x = own(S.customEx, norm(el.dataset.name)); if (!x) return; UI.cx = { name: x.name, g: x.g, equip: x.equip, kind: x.pattern === 'iso' ? 'iso' : 'comp', edit: true }; openCustomEx(); },
@@ -1453,7 +1455,7 @@ export function backTarget() {
   if ($('#celebrate')?.isConnected === true) return () => closeCeleb();   // v0.10.218 : la fête passe devant les lecteurs plein écran
   if (UI.outOn && ($('#sheet').hidden || $('#sheet').classList.contains('closing'))) return () => ACTIONS[S.outing ? 'out-quit' : 'out-close']();   // v0.10.214 : sortie libre
   if (FL.o && ($('#sheet').hidden || $('#sheet').classList.contains('closing'))) return () => ACTIONS['flow-quit']();   // v0.10.206 : lecteur minuté ; une feuille ouverte par-dessus se ferme d'abord
-  if (!$('#sheet').hidden && !$('#sheet').classList.contains('closing')) return () => ACTIONS['sheet-close']();
+  if (!$('#sheet').hidden && !$('#sheet').classList.contains('closing')) return () => { const b = sheetBack(); if (b) b.click(); else ACTIONS['sheet-close'](); };   // v0.10.295 : d'abord la liste d'où l'on vient
   if ($('#gate') && UI.gateOpen && cloudState().skip && !CLOUD.required) return () => ACTIONS['gate-skip']();
   // v0.9.89 · présentation : Retour revient à l'étape d'avant (ou referme « Revoir la présentation ») au lieu de quitter l'app
   if ($('#onboard') && (UI.ob || 0) > 0) return () => ACTIONS['ob-back']();
@@ -1784,9 +1786,10 @@ export function boot() {
       if (go) { e.preventDefault(); const b = $(`#sheet [data-action="${go}"]`) as HTMLElement | null; if (b) b.click(); else e.target.blur(); return; }
       if (e.target.closest('#onboard')) { e.preventDefault(); e.target.blur(); return; }   // v0.10.201 : « OK » ferme le clavier dans la présentation
       if (e.target.type === 'search') { e.preventDefault(); e.target.blur(); (e.target.closest('.sheet-panel') as HTMLElement | null)?.focus({ preventScroll: true }); return; }   // le focus reste dans la feuille
+      if (!e.isComposing && enterNext(e.target)) { e.preventDefault(); return; }   // v0.10.295 : champ suivant, puis bouton principal
     }
     if (e.key !== 'Escape') return;
-    if ($('#celebrate')) closeCeleb(); else if (!$('#sheet').hidden) ACTIONS['sheet-close'](); else if (UI.outOn) ACTIONS[S.outing ? 'out-quit' : 'out-close'](); else if (FL.o) ACTIONS['flow-quit'](); else if (RB.on) closeBig(); else if ($('#celebrate')) closeCeleb();
+    if ($('#celebrate')) closeCeleb(); else if (!$('#sheet').hidden) { const b = sheetBack(); if (b) b.click(); else ACTIONS['sheet-close'](); } else if (UI.outOn) ACTIONS[S.outing ? 'out-quit' : 'out-close'](); else if (FL.o) ACTIONS['flow-quit'](); else if (RB.on) closeBig(); else if ($('#celebrate')) closeCeleb();
   });
   window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => !inSess() && AFTER[UI.tab]?.(), 150); });
   applyTheme();

@@ -14,6 +14,7 @@ import { S, phoneLang, phoneLangFresh } from './core.ts';
 import './ui.ts';
 import './gestes.ts';   // v0.10.292 : balayer, tirer une feuille
 import './glide.ts';   // v0.10.292 : la pastille des barres à choix glisse
+import './saisie.ts';   // v0.10.295 : saisie gardée, retour à la liste d'avant
 import './home.ts';
 import './ean.ts';   // v0.10.201 : code-barres sans BarcodeDetector (iPhone)
 import './nutrition.ts';

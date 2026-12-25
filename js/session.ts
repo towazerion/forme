@@ -397,7 +397,7 @@ export function openMemo(name) {
   UI.memoFor = name;
   $('#sheet-title').textContent = tr('Mes réglages');
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 12px">${esc(tr(name))} · ${tr('ils s\'afficheront à chaque séance')}</p>
-    <textarea id="memo-txt" rows="3" maxlength="140" placeholder="${tr('Ex. siège 4, dossier 2, prise large')}">${esc(memoOf(name))}</textarea>
+    <textarea id="memo-txt" data-focus rows="3" maxlength="140" placeholder="${tr('Ex. siège 4, dossier 2, prise large')}">${esc(memoOf(name))}</textarea>
     <div class="chips memo-chips">${tags.map((t) => `<button class="chip" data-action="memo-chip" data-t="${tr(t)}">${tr(t)}</button>`).join('')}</div>
     <button class="primary block" data-action="memo-save" style="margin-top:14px">${tr('Enregistrer')}</button>
     ${memoOf(name) ? `<button class="plain block danger-text" data-action="memo-del">${tr('Effacer')}</button>` : ''}`;

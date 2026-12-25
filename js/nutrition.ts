@@ -297,7 +297,7 @@ export function activityHTML() {
     ${A.past ? `<label class="field" style="margin-bottom:10px"><span>${tr('Date')}</span><input type="date" id="act-day" value="${esc(A.day)}" min="2000-01-01" max="${dk()}"></label>` : ''}
     ${A.home ? actCountNote(A) : ''}
     ${hasCardio && !A.home ? `<p class="small muted act-cardio-note">${ic('info')}${tr('Tes séances cardio du programme sont déjà comptées dans ton objectif : note ici seulement le sport en plus.')}</p>` : ''}
-    <div class="act-grid" role="group" aria-label="${tr('Activité')}">${SPORTS.map(([k, name, , icon]) => `<button class="act-sport ${A.sport === k ? 'on' : ''}" data-action="act-sport" data-s="${k}" aria-pressed="${A.sport === k}">${ic(icon)}<span>${esc(tr(String(name)))}</span></button>`).join('')}</div>
+    <div class="act-grid" role="group" aria-label="${tr('Activité')}">${(A.all ? SPORTS : SPORTS.filter(([k]) => A.top?.includes(k))).map(([k, name, , icon]) => `<button class="act-sport ${A.sport === k ? 'on' : ''}" data-action="act-sport" data-s="${k}" aria-pressed="${A.sport === k}">${ic(icon)}<span>${esc(tr(String(name)))}</span></button>`).join('')}${A.all ? '' : `<button class="act-sport more" data-action="act-all">${ic('plus')}<span>${tr('Autre sport')}</span></button>`}</div>
     <div class="section-label" style="margin:14px 0 6px">${tr('Durée')}</div>
     <div class="stepper-row">
       <button class="step-btn" data-action="act-step" data-d="-5" aria-label="${tr('Moins 5 minutes')}">${ic('minus')}</button>
@@ -324,6 +324,11 @@ export function actCountNote(A) {
     : taken ? tr('Ton activité de la semaine est déjà comptée comme séance : celle-ci ajoute des calories et des points de sport.')
     : tr(actAllCount() ? 'Compte comme une séance de ta semaine.' : 'Compte comme une séance de ta semaine (une activité par semaine, la muscu reste le cœur du programme).')}</span></p>`;
 }
+/** v0.10.295 · Cinq sports d'abord : celui de la fiche, puis ceux notés dernièrement, puis les plus courants. Les 18 tuiles poussaient la durée et le bouton hors de l'écran. */
+export function topSports(sel: string, n = 5) {
+  const past = Object.keys(S.activities || {}).sort().reverse().slice(0, 40).flatMap((d) => actsOf(d).map((x) => x.sport));
+  return [...new Set([sel, ...past, 'walk', 'run', 'bike', 'swim', 'foot', 'yoga'])].filter((k) => SPORT[k]).slice(0, n);
+}
 export function openActivity(a = null, home = false, day = fday(), past = false) {
   const last = [...Object.keys(S.activities || {})].sort().reverse().map((d) => actsOf(d).at(-1)).find(Boolean);
   // v0.10.245 : sortie, circuit ou défi : les calories sont une estimation de l'app, elles suivent la durée (avant : prises pour le chiffre d'une montre)
@@ -332,6 +337,7 @@ export function openActivity(a = null, home = false, day = fday(), past = false)
     : { sport: home ? (last?.sport && last.sport !== 'work' ? last.sport : 'walk') : last?.sport || 'run', min: home ? Math.max(30, last?.min || 30) : last?.min || 45, int: 'mid', own: null };   // reprend le dernier sport noté
   if (home) UI.act.home = true;
   if (past) UI.act.past = true;
+  UI.act.top = topSports(UI.act.sport);
   UI.act.day = day;   // v0.10.146 : enregistrée sur le jour affiché, même après minuit
   $('#sheet-title').textContent = tr(a ? 'Modifier l\'activité' : 'Noter un sport');
   $('#sheet-body').innerHTML = activityHTML();

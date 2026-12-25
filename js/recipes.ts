@@ -207,12 +207,12 @@ export const ACTIONS_REC: Record<string, (el: any) => any> = {
   'rc-shop': (el) => { const r = recOf(el.dataset.id); if (!r) return; const n = shopAdd(r, UI.rcN?.id === r.id ? UI.rcN.n : r.n); buzz(12); toast(tr(pl(n) ? '{n} ingrédients ajoutés aux courses' : '{n} ingrédient ajouté aux courses', { n })); },
   'rc-new': () => openRecEdit(),
   'rc-edit': (el) => openRecEdit(el.dataset.id),
-  'rc-en': (el) => { recRead(); UI.rcE.n = Math.min(20, Math.max(1, UI.rcE.n + +el.dataset.d)); buzz(6); keep(); },
-  'rc-idel': (el) => { recRead(); UI.rcE.ing.splice(+el.dataset.i, 1); buzz(6); keep(); },
+  'rc-en': (el) => { recRead(); UI.rcE.n = Math.min(20, Math.max(1, UI.rcE.n + +el.dataset.d)); UI.rcE.touched = 1; buzz(6); keep(); },
+  'rc-idel': (el) => { recRead(); UI.rcE.ing.splice(+el.dataset.i, 1); UI.rcE.touched = 1; buzz(6); keep(); },
   'rc-iadd': (el) => {
     recRead(); let h; try { h = JSON.parse(el.dataset.x); } catch (e) { return; }
     if (UI.rcE.ing.length >= 30) return;
-    UI.rcE.ing.push([String(h[0]).slice(0, 120), h[5] || 100, ...h.slice(1, 5).map((x) => +x || 0)]); buzz(8); keep();
+    UI.rcE.ing.push([String(h[0]).slice(0, 120), h[5] || 100, ...h.slice(1, 5).map((x) => +x || 0)]); UI.rcE.touched = 1; buzz(8); keep();
   },
   'rc-save': () => { const r = saveRecipe(); if (r) { buzz(20); openRecipe(r.id); toast(tr('Recette enregistrée')); } },
   'rc-del': (el) => {

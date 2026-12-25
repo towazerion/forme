@@ -8026,7 +8026,7 @@ test('avis de la débutante (v0.10.270) : première semaine un jour sur deux, ma
   T.ACTIONS['swap-pick']({ dataset: { i: 0, name: other } }); const A = T.S.active.items; expect([A.length, A[0].outcome, A[0].setsDone, A[0].log.length, A[1].name, A[1].sets, A[1].setsDone || 0], [n0 + 1, 'skip', 2, 2, other, 1, 0]);
   A[1].w ??= 20; Object.assign(A[1], { outcome: 'done', setsDone: 1, log: [{ reps: A[1].reps, w: A[1].w }] }); for (const y of A.slice(2)) if (A.indexOf(y) < 5) { y.w ??= y.bw ? null : 20; Object.assign(y, { outcome: 'done', setsDone: y.sets }); } else y.outcome = 'skip'; const w0 = T.S.templates.find((y) => y.id === t.id).exercises[0].w; T.S.active.start = Date.now() - 40 * 6e4; T.finishSession(); const R = T.S.sessions.at(-1); expect([R?.results?.find((y) => y.name === it.name)?.sets, R?.results?.some((y) => y.name === other), T.S.templates.find((y) => y.id === t.id).exercises[0].w === w0, T.S.templates.find((y) => y.id === t.id).exercises.length === JSON.parse(before).find((y) => y.id === t.id).exercises.length], [2, true, true, true], 'gardées, et le programme tel quel');
   // corriger une séance : la feuille fermée d'un appui à côté prévient
-  expect([/edLeave\(\); closeSheet\(\)/.test(fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8')), T.ACTIONS['hist-go'] != null], [true, true]);
+  expect([/edLeave\(\); keepTyping\(el\); closeSheet\(\)/.test(fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8')), T.ACTIONS['hist-go'] != null], [true, true]);
   T.S.active = null; T.UI.summary = null; T.setS(T.hydrate(JSON.parse(keep)));
 });
 
@@ -9987,6 +9987,29 @@ test('compteur de séance (v0.10.294) : un exercice passé sort du compte, une s
 test('fin de séance (v0.10.294) : question s\'il reste des exercices, abandon rattrapable, échauffement guidé gardé pendant les séries légères', () => {
   const m = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8'), x = fs.readFileSync(path.join(root, 'js/session.ts'), 'utf8');
   expect([/left && !asked && !S\.active\.free/.test(m), /toast\(tr\('Séance abandonnée'\), \(\) =>/.test(m), /x\.outcome \|\| x\.setsDone\)\) return '';/.test(x), /tr\('Corriger'\)/.test(m)], [true, true, true, true]);
+});
+
+test('feuilles (v0.10.295) : ce qui est tapé n\'est plus perdu, Entrée passe au champ suivant, retour à la liste d\'avant', () => {
+  const f = (value, defaultValue = '') => ({ value, defaultValue });
+  expect(T.typedIn([f(''), f('80', '80')]), false, 'rien de changé : aucun message');
+  expect(T.typedIn([f('Riz'), f('')]), true, 'un nom tapé'); expect(T.typedIn([f('  ')]), false, 'des espaces ne comptent pas');
+  expect(T.typedIn([f('Riz', 'Riz')], true), true, 'feuille redessinée après la saisie : la valeur d\'origine a suivi, la saisie compte encore');
+  const L = [f('a'), f('b'), f('')]; expect([L.indexOf(T.nextField(L, L[0])), L.indexOf(T.nextField(L, L[1])), T.nextField(L, L[2]), T.nextField(L, f('x'))], [1, 2, null, null]);
+  // Entrée n'envoie, ne publie et n'ajoute rien à l'historique
+  expect(T.ENTER_SAVES.filter((a) => /^(pub|post|club|fr|ch|meet|cm|he|si|share|link)-/.test(a) || !T.ACTIONS[a]), [], 'Entrée');
+  // une fiche déjà enregistrée ne se réécrit pas
+  T.UI.cx = null; expect(T.saveCustomEx(), null);
+  // chaque bouton de retour suivi par Retour et Échap existe
+  const js = fs.readdirSync(path.join(root, 'js')).filter((x) => x.endsWith('.ts')).map((x) => fs.readFileSync(path.join(root, 'js', x), 'utf8')).join('\n');
+  expect(T.BACK.filter((a) => !T.ACTIONS[a] || !js.includes(`data-action="${a}"`) && !js.includes(`'${a}'}"`)), [], 'actions de retour');
+});
+test('sport (v0.10.295) : cinq sports proposés, le tien d\'abord, sans doublon', () => {
+  T.S.activities = { '2026-12-01': [{ id: 'a', sport: 'climb', min: 60, kcal: 400 }], '2026-12-05': [{ id: 'b', sport: 'ski', min: 60, kcal: 400 }, { id: 'c', sport: 'run', min: 30, kcal: 300 }] };
+  expect(T.topSports('row'), ['row', 'ski', 'run', 'climb', 'walk']);
+  T.S.activities = {}; const t = T.topSports('run'); expect([t.length, new Set(t).size, t[0]], [5, 5, 'run']);
+});
+test('bouton principal en vue (v0.10.295) : fondu seulement par-dessus le contenu', () => {
+  expect([T.isStuck(900, 780), T.isStuck(780, 780), T.isStuck(700, 780)], [true, false, false]);
 });
 
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même

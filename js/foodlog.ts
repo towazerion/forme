@@ -4,6 +4,7 @@ import { LOC, nf, pl, tr } from './i18n.ts';
 import { $, S, UI, addDays, dk, esc, fday, fold, foodStatus, fromKey, kcalGoalOf, kcalOf, mealsOf, num, protOf, round1, save, uid, weightStatus, avg7, targetAt, kcalBaseAt, fmtDate } from './core.ts';
 import { addMeals, openCustomMeal, openMealSheet, openPortion } from './nutrition.ts';
 import { render } from './render.ts';
+import { offered } from './saisie.ts';
 import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
 
 /* Forme · foodlog.ts (v0.10.237) : noter ses repas plus vite, et lire sa semaine.
@@ -37,7 +38,7 @@ export function eveHTML() {
 }
 /** Fermée d'un geste ou par « Terminé » : dire où est parti le repas, l'écran affiché est celui du nouveau jour. */
 export function eveSay() {
-  const L = UI.tray?.eve ? trayMeals() : []; if (!L.length) return;
+  const L = UI.tray?.eve ? trayMeals() : []; if (!L.length || offered()) return;   // « Reprendre » passe d'abord
   toast(tr(pl(L.length) ? 'Noté pour hier soir : {n} aliments, {k} kcal' : 'Noté pour hier soir : {n} aliment, {k} kcal', { n: L.length, k: nf(L.reduce((n, m) => n + m.kcal, 0)) }));
 }
 function trayDraw() { const t = $('#meal-tray'); if (!t) return; const h = trayHTML(); t.innerHTML = h; t.hidden = !h; }
