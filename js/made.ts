@@ -6,11 +6,11 @@
    On regarde et on règle sans abonnement ; « Démarrer » et « La garder » passent par plusAsk. Une séance gardée est une séance à soi, hors rotation : elle reste. */
 import { openOther } from './other.ts';
 import { withGear } from './away.ts';
-import { care as careOf, careLoad, careSwap, careZones, sickOn, zonesTxt } from './care.ts';
+import { ZONES, care as careOf, careLoad, careSwap, careZones, sickOn, zoneLoad, zonesTxt } from './care.ts';
 import { $, CATALOG, JOINT, S, UI, addDays, addToRotation, autoPick, capacityOf, catalogOf, dk, equipPickHTML, equipSet, esc, exerciseSetup, fits, groupOf, haveOf, haveToggle, lvOf, newExercise, nextTemplate, norm, placeDefaults, placeOf, save, timed, tplById, uid, tooLight } from './core.ts';
 import { demoSlot, fillDemos } from './demo.ts';
 import { own, pl, tr } from './i18n.ts';
-import { lost, mamaAlert, mamaFlag, mamaMode, mamaStop, postRest, pregInfo } from './mama.ts';
+import { lost, mamaAlert, mamaFlag, mamaMode, mamaQuiet, ONE_LEG, mamaStop, postRest, pregInfo } from './mama.ts';
 import { busySess } from './pace.ts';
 import { COMPOUND, candidates, planExercise, profileOf, similarTo, tplMinutes } from './plan.ts';
 import { plusAsk, plusTag } from './plus.ts';
@@ -226,23 +226,47 @@ export function hidPut(id: string, L: string[]) {
 }
 /** v0.10.313 · Relancée plus tard, une séance gardée ne dit pas non plus aux amis les exercices choisis pour une zone ménagée ou une grossesse.
     Leurs noms sont dans S.care.hid, qui ne quitte jamais ce téléphone ; la séance, qui suit le compte, porte seulement « made », comme toutes les séances gardées.
-    Sur un autre appareil, ou gardée avant la 0.10.313 : on ne sait pas, donc seuls partent les exercices que le programme montre déjà. */
+    Sur un autre appareil, ou gardée avant la 0.10.313 : on ne sait pas, donc seuls partent les exercices que le programme montre déjà, et la liste porte DOUBT :
+    la ligne du fil ne dit alors que la durée (v0.10.314 : elle annonçait moins de séries que faites, jusqu'à « Séries 0 »). */
+export const DOUBT = '?';
 const AUTO = / · \d+ min(?: \(\d+\))?$/;
-const isMade = (t: any) => !!t && (t.made === true || (!!t.own && !t.rotation && !t.cardio && AUTO.test(t.name || '')));
+/** v0.10.314 · Gardée en 0.10.311 ou 0.10.312, sans marque : reconnue aux seuls noms que fabrique smName, en français et en anglais. « Bras · 20 min », écrit à la main, ou une séance reçue par lien n'en sont pas. */
+const AUTO_N = [...ZK, 'Tout le corps', 'Haut du corps', 'Bas du corps', 'Quads', 'Chest', 'Back', 'Hamstrings', 'Shoulders', 'Glutes', 'Abs', 'Calves', 'Full body', 'Upper body', 'Lower body'];
+const autoName = (n: string) => AUTO.test(n) && n.replace(AUTO, '').split(', ').every((x) => AUTO_N.some((y) => norm(y) === norm(x)));
+const isMade = (t: any) => !!t && (t.made === true || (t.own === true && !t.rotation && !t.cardio && autoName(t.name || '')));
+/** On ne sait pas lesquels sont choisis pour la santé : tous ceux que le programme ne montre pas. */
+function unsure(names: string[], but = ''): string[] {
+  const R = new Set(S.templates.filter((x) => x.rotation && !x.cardio && x.id !== but && !isMade(x)).flatMap((x) => (x.exercises || []).filter((e) => !(S.care?.hid?.[x.id] || []).includes(e.name)).map((e) => norm(e.name))));
+  const L = names.filter((n) => !R.has(norm(n))); return L.length ? [DOUBT, ...L] : [];
+}
 export function madeHid(t: any): string[] {
   if (Array.isArray(t?.hid)) return [...t.hid];   // une séance refaite : againHid
-  if (!isMade(t)) return [];
-  const L = S.care?.hid?.[t.id]; if (L) return [...L];
-  const R = new Set(S.templates.filter((x) => x.rotation && !x.cardio && x.id !== t.id).flatMap((x) => (x.exercises || []).map((e) => norm(e.name))));
-  return (t.exercises || []).map((x) => x.name).filter((n) => !R.has(norm(n)));
+  const L = t && S.care?.hid?.[t.id]; if (L) return [...L];   // gardée ici : sur mesure, ou (v0.10.314) une séance libre faite avec une zone ménagée
+  return isMade(t) ? unsure((t.exercises || []).map((x) => x.name), t.id) : [];
 }
-/** « Refaire cette séance » : ce qui était tu ce jour-là le reste, même guéri. Une séance sur mesure dont on ne sait rien (autre appareil) : comme au-dessus. */
+/** « to » a pu être choisi à la place de « from » pour une zone ménagée ou une grossesse : même muscle, et moins demandé quelque part. « Hack squat » pour « Presse à cuisses » n'en est pas : c'est une machine prise. */
+const careLike = (from: string, to: string) => { const no = (n: string, sa: number) => !!mamaFlag(n, dk(), { sa } as any, null)?.swap, one = (n: string) => catalogOf(n)?.pattern === 'lunge' || ONE_LEG.test(n);
+  return groupOf(from) === groupOf(to) && (Object.keys(ZONES).some((z) => zoneLoad(from, z) > zoneLoad(to, z)) || [13, 40].some((w) => no(from, w) && !no(to, w)) || (one(from) && !one(to))); };
+/** « Refaire cette séance » : ce qui était tu ce jour-là le reste, même guéri. Une séance dont on ne sait rien (autre appareil, faite avant la 0.10.314) : comme au-dessus,
+    et v0.10.314 : celle du programme aussi, sauf les exercices de cette séance ou du programme. Une séance libre ou reprise d'un ami n'a rien pour comparer. */
 export function againHid(s: any): string[] {
-  const L = S.care?.hid?.[s.id], t = tplById(s.tplId); if (L) return [...L];
-  return isMade(t) || (String(s.tplId || '').startsWith('x-') && /^Séance sur mesure/.test(s.name || '')) ? madeHid({ ...t, id: t?.id, hid: undefined, made: true, exercises: s.results }) : [];
+  const L = S.care?.hid?.[s.id], t = tplById(s.tplId), id = String(s.tplId || ''), x = id.startsWith('x-'); if (L) return [...L];
+  if (isMade(t) || (x && /^Séance sur mesure/.test(s.name || ''))) return madeHid({ ...t, id: t?.id, hid: undefined, made: true, exercises: s.results });
+  if (!id || x) return [];
+  // le programme d'alors : la séance, et les autres fois où elle a été faite. Séance effacée depuis : une zone ménagée tout du long ne se verrait pas, donc seulement le nom et la durée
+  const R = (s.results || []).filter((r) => r.outcome !== 'skip'), did = new Set((s.results || []).map((r) => norm(r.name))), same = S.sessions.filter((y) => y.tplId === s.tplId && y.id !== s.id);
+  const own = new Set((t?.exercises || []).map((e) => norm(e.name))), gone = [...new Set([...(t?.exercises || []), ...same.flatMap((y) => y.results || [])].map((e) => e.name))].filter((n) => !did.has(norm(n)));
+  return unsure(R.filter((r) => !own.has(norm(r.name)) && (!t || gone.some((g) => careLike(g, r.name)))).map((r) => r.name));
+}
+/** v0.10.314 · En séance, le remplaçant choisi pour la santé est changé à la main : le nouveau se tait aussi. Revenir à l'exercice prévu (home), lui, n'a rien à cacher.
+    Guéri, changer un exercice qui se taisait est un choix comme un autre. Rend true si le nouveau se tait. */
+export function hidSwap(a: any, from: string, to: string, home = '') {
+  const now = [...(a.mamaSw || []), ...(a.care || [])].map((x) => x?.to), L = [...now, ...(now.length || careZones().length || mamaQuiet() ? a.hid || [] : [])].filter(Boolean).map((n) => norm(n));
+  if (!L.includes(norm(from)) || norm(to) === norm(home)) return false;
+  a.hid = [...new Set([...(a.hid || []), to])]; return true;
 }
 /** Le nom qui part chez les amis : « Quadriceps, dos · 30 min » dirait le muscle dont l'exercice est caché. */
-export const madePub = (s: any, hide: string[], t: any = tplById(s.tplId)) => (hide.length && AUTO.test(s.name || '') && (!t || isMade(t)) ? 'Séance sur mesure' : s.name);
+export const madePub = (s: any, hide: string[], t: any = tplById(s.tplId)) => (hide.length && AUTO.test(s.name || '') && (!t || isMade(t) || (!!t.own && !t.rotation)) ? 'Séance sur mesure' : s.name);
 export function smStart(M: Made) {
   closeSheet(); UI.sm = null; startSession(null, { tpl: M.tpl, at: M.at, soft: M.soft });
   if (M.hid.length && S.active?.tplId === M.tpl.id) { (S.active as any).hid = M.hid; save(); }   // choisis à cause d'une zone ménagée ou d'une grossesse : ils ne partent pas chez les amis, comme un exercice remplacé dans une séance du programme

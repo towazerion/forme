@@ -1,3 +1,4 @@
+import { madeHid, madePub } from './made.ts';
 import { calm, trainedOn, fairAsk } from './duo.ts';
 import { inSess } from './pace.ts';
 import { restT, softAct } from './cardio.ts';
@@ -497,11 +498,15 @@ export function profileSummary() {
    Le lien porte le nom de la séance et, pour chaque exercice, le nom, les séries, la fourchette de reps et le repos.
    Jamais les charges, l'historique ni les notes. À l'arrivée, chaque valeur est vérifiée et bornée ; les charges
    de départ viennent du niveau de la personne qui reçoit (newExercise), comme pour un exercice ajouté à la main. */
-const exRows = (t) => t.exercises.slice(0, 15).map((x) => [cleanStr(x.name, 60), x.sets, x.min, x.max, x.rest]);
-export const templateLink = (t) => packLink('t', [1, cleanStr(t.name, 40), exRows(t)]);
+// v0.10.314 : ni les exercices choisis pour la santé, ni le nom qui dirait leur muscle, comme dans une proposition à un ami (duoData)
+const exRows = (t) => { const hid = madeHid(t); return t.exercises.filter((x) => !hid.includes(x.name)).slice(0, 15).map((x) => [cleanStr(x.name, 60), x.sets, x.min, x.max, x.rest]); };
+const tplRow = (t) => [cleanStr(madePub(t, madeHid(t), t), 40), exRows(t)];
+/** Combien d'exercices ne partent pas dans le lien, dit sans la raison : l'ami qui scanne le code voit l'écran. */
+export const linkLess = (tpls) => { const n = tpls.reduce((k, t) => { const hid = madeHid(t); return k + t.exercises.filter((x) => hid.includes(x.name)).length; }, 0); return n ? ` ${tr(pl(n) ? '{n} exercices ne sont pas dans ce lien.' : '{n} exercice n\'est pas dans ce lien.', { n })}` : ''; };
+export const templateLink = (t) => packLink('t', [1, ...tplRow(t)]);
 /** v0.10.91 · séances qu'on peut partager comme programme : celles de la rotation, avec des exercices (ni cardio ni séance express). */
 export const shareableProgram = () => S.templates.filter((t) => t.rotation && !t.cardio && !t.emergency && t.exercises?.length).slice(0, 7);
-export const programLink = (tpls = shareableProgram()) => packLink('t', [2, tpls.map((t) => [cleanStr(t.name, 40), exRows(t)])]);
+export const programLink = (tpls = shareableProgram()) => packLink('t', [2, tpls.map(tplRow).filter((r) => (r[1] as any[]).length)]);
 export function parseTemplate(d) {
   if (Array.isArray(d) && d[0] === 2 && Array.isArray(d[1])) {   // programme : plusieurs séances
     const tpls = d[1].slice(0, 7).map((t) => (Array.isArray(t) ? parseTemplate([1, t[0], t[1]]) : null)).filter(Boolean);
@@ -798,9 +803,9 @@ export const ACTIONS_SOCIAL = {
   'link-copy': () => copyLink(),
   'tpl-share': (el) => {
     const t = S.templates.find((x) => x.id === el.dataset.id);
-    if (!t || !t.exercises?.length) return;
-    openShareLink({ title: tr('Partager cette séance'), url: templateLink(t), text: tr('Ma séance « {n} » sur Forme', { n: t.name }),
-      note: tr('Le lien contient le nom de la séance et ses exercices (séries, reps, repos), jamais tes charges ni ton historique.') });
+    if (!t || !t.exercises?.length) return; if (!exRows(t).length) { toast(tr('Cette séance ne se partage pas. Choisis-en une autre.')); return; }
+    openShareLink({ title: tr('Partager cette séance'), url: templateLink(t), text: tr('Ma séance « {n} » sur Forme', { n: tr(madePub(t, madeHid(t), t)) }),
+      note: tr('Le lien contient le nom de la séance et ses exercices (séries, reps, repos), jamais tes charges ni ton historique.') + linkLess([t]) });
   },
   'tpl-accept': (b) => {
     const t = acceptTemplate(UI.incomingTpl, b?.dataset?.mine === '1');
@@ -816,9 +821,9 @@ export const ACTIONS_SOCIAL = {
   },
   'prog-share': () => {
     const tpls = shareableProgram();
-    if (!tpls.length) return;
+    if (!tpls.length) return; if (!tpls.some((t) => exRows(t).length)) { toast(tr('Cette séance ne se partage pas. Choisis-en une autre.')); return; }
     openShareLink({ title: tr('Partager mon programme'), url: programLink(tpls), text: tr('Mon programme sur Forme'),
-      note: tr('Le lien contient les séances de ton programme et leurs exercices (séries, reps, repos), jamais tes charges ni ton historique.') });
+      note: tr('Le lien contient les séances de ton programme et leurs exercices (séries, reps, repos), jamais tes charges ni ton historique.') + linkLess(tpls) });
   },
   'link-open': () => { const v = $('#link-in')?.value || ''; if (!v.trim()) { toast(tr('Colle d\'abord le lien reçu')); return; } handleIncoming(v); },
   'profile-card': () => shareProfile(),

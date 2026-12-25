@@ -1695,6 +1695,10 @@ export default {
   'Ton coach de salle': 'Your gym coach',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  // Partage d'une séance sur mesure (v0.10.314)
+  'Cette séance ne se partage pas. Choisis-en une autre.': 'This workout can\'t be shared. Pick another one.',
+  '{n} exercices ne sont pas dans ce lien.': '{n} exercises are not in this link.',
+  '{n} exercice n\'est pas dans ce lien.': '{n} exercise is not in this link.',
   // finitions Forme+, textes (v0.10.313)
   'Aucun paiement, aucune carte. Tu l\'arrêtes quand tu veux.': 'No payment, no card. Stop it whenever you want.',
   'stable (moyennes sur 7 jours)': 'steady (7-day averages)',

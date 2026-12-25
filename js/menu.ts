@@ -309,7 +309,7 @@ const sumOf = (L: { v: { k: number; p: number }; q: number }[]) => L.reduce((t, 
 /** Une collation quand la journée est grosse, ou pour qui en a besoin. */
 const wantsSnack = (G: { k: number }) => G.k >= 1800 || fragile() || (GOALS[S.settings.goal] || GOALS.muscle).dir > 0;
 const shareOf = (c: Code, snack: boolean) => (snack ? SHARE[c] : c === 'C' ? 0 : SHARE[c] / (1 - SHARE.C));
-const maxQ = (G: { k: number }) => (G.k > 3000 ? 3 : 2);
+const maxQ = (G: { k: number; s?: number }) => (G.k - (G.s || 0) > 3000 ? 3 : 2);   // v0.10.314 : l'objectif sans le sport du jour, sinon un gros vélo mettait 3 portions de pâtes au dîner
 /** Les portions d'une journée, réglées ensemble : au plus près de l'objectif, jamais sous le plancher, assez de protéines, des repas équilibrés entre eux. */
 export function wmTune(day: Partial<Record<Code, Cand>>, G: { k: number; p: number }, keep: Partial<Record<Code, number>> = {}) {
   const over = pregInfo() ? (r: number) => Math.max(0, r - 1.1) * 4 + Math.max(0, 0.95 - r) * 6 : (r: number) => Math.max(0, r - 1.25);   // enceinte : ses protéines, ni bien plus ni bien moins
@@ -349,7 +349,7 @@ export function wmMake(from = dk(), seed = ''): WeekMenu | null {
     for (let x = 0; x < 7; x++) { const day = addDays(from, x), t = wmTune(d[x], wmGoal(day, false)); total += t.s * 1.5; o[day] = Object.fromEntries(CODES.filter((c) => d[x][c]).map((c) => [c, [d[x][c].id, t.q[c]]])); }
     if (!best || total < best.s) best = { s: total, d: o };
   }
-  const M: WeekMenu = { s: from, g: Date.now(), at: Date.now(), d: best.d }; return wmGoal(from).s ? wmHeal(M) : M;   // les plats se choisissent sans le sport du jour (l'aperçu ne change pas quand on en note un), les portions d'aujourd'hui le suivent
+  const M: WeekMenu = { s: from, g: Date.now(), at: Date.now(), d: best.d }; return wmGoal(from).s || mealsOf(from).length ? wmHeal(M) : M;   // les plats se choisissent sans le sport du jour (l'aperçu ne change pas quand on en note un), les portions d'aujourd'hui le suivent
 }
 const daysOf = (M: WeekMenu) => Object.keys(M.d).sort();
 /** Le menu enregistré, s'il couvre encore aujourd'hui. */
@@ -374,8 +374,10 @@ export function wmHeal(M: WeekMenu): WeekMenu {
   let N = M;
   for (const day of daysOf(M).filter((d) => d >= dk())) {
     for (const c of CODES) { const e = N.d[day][c]; if (!e) continue; const r = recOf(e[0]); if (r && wmFits(r)) continue; const X = wmSwapIn(N, day, c, [e[0]], 'heal'); if (X) N = X; else { N = { ...N, at: Date.now(), d: { ...N.d, [day]: { ...N.d[day] } } }; delete N.d[day][c]; } }
-    const G = wmGoal(day), L = Object.fromEntries(CODES.map((c) => [c, entry(N.d[day][c])]).filter(([, x]) => x)) as Partial<Record<Code, Cand & { q: number }>>, k = sumOf(Object.values(L)).k;
-    if (k && (Math.abs(k - G.k) / G.k > (G.s ? 0.08 : 0.15) || k < (kcalFloor() || 1200) * 0.97)) { const t = wmTune(L, G, day === dk() ? Object.fromEntries(Object.entries(L).filter(([, x]) => eatenToday(x.r)).map(([c, x]) => [c, x.q])) : {}), o = Object.fromEntries(Object.keys(L).map((c) => [c, [L[c].id, t.q[c]]])); if (JSON.stringify(o) !== JSON.stringify(Object.fromEntries(Object.keys(L).map((c) => [c, N.d[day][c]])))) N = { ...N, at: Date.now(), d: { ...N.d, [day]: o } }; }
+    const G = wmGoal(day), L = Object.fromEntries(CODES.map((c) => [c, entry(N.d[day][c])]).filter(([, x]) => x)) as Partial<Record<Code, Cand & { q: number }>>;
+    const E: Partial<Record<Code, number>> = {}; if (day === dk()) for (const c of CODES) { const q = L[c] && eatenQ(L[c].r, L[c].v.k); if (q) E[c] = L[c].q = q; }   // v0.10.314 : la portion vraiment notée, même sans menu gardé
+    const k = sumOf(Object.values(L)).k, off = k && (Math.abs(k - G.k) / G.k > (G.s ? 0.08 : 0.15) || k < (kcalFloor() || 1200) * 0.97), q: Partial<Record<Code, number>> = off ? wmTune(L, G, E).q : Object.fromEntries(Object.entries(L).map(([c, x]) => [c, x.q]));
+    if (off || Object.keys(E).length) { const o = Object.fromEntries(Object.keys(L).map((c) => [c, [L[c].id, q[c]]])); if (JSON.stringify(o) !== JSON.stringify(Object.fromEntries(Object.keys(L).map((c) => [c, N.d[day][c]])))) N = { ...N, at: Date.now(), d: { ...N.d, [day]: o } }; }
   }
   return N;
 }
@@ -385,7 +387,9 @@ export function wmShown(): WeekMenu | null {
   if (L) { const H = wmHeal(L); if (H !== L) { S.menu = H; save(); } return H; }
   const M = wmMake(dk()); if (M && plusOn()) { S.menu = M; save(); } return M;
 }
-const eatenToday = (r: Rec) => mealsOf(dk()).some((m) => norm(m.name) === norm(nameOf(r)) || norm(m.name) === norm(r.name));
+const isIt = (m, r: Rec) => norm(m.name) === norm(nameOf(r)) || norm(m.name) === norm(r.name), eatenToday = (r: Rec) => mealsOf(dk()).some((m) => isIt(m, r));
+/** La portion d'un plat notée aujourd'hui, à la demie près ; 0 : pas mangé. */
+const eatenQ = (r: Rec, k: number) => { const L = mealsOf(dk()).filter((m) => isIt(m, r)), t = L.reduce((n, m) => n + (+m.kcal || 0), 0); return L.length ? Math.min(3, Math.max(0.5, Math.round((t / (k || 1)) * 2) / 2)) : 0; };
 /** Repas du jour déjà noté, ou dont le moment est passé : plus rien à acheter pour lui. */
 const behind = (r: Rec, day: string, c: Code) => day < dk() || (day === dk() && (eatenToday(r) || (new Date().getHours() >= 4 && CODES.indexOf(c) < CODES.indexOf(SLOT_CODE[slotNow(dk())] as Code))));   // de minuit à 4 h, « Dîner » est celui d'hier
 /** Un repas (du menu, ou déjà parti aux courses) qui reste à manger. */

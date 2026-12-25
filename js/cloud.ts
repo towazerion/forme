@@ -1,4 +1,4 @@
-import { madePub } from './made.ts';
+import { DOUBT, madePub } from './made.ts';
 import { reportError } from './errors.ts';
 import { tr } from './i18n.ts';
 import { feedPhotoTidy, feedPhotoWipe, fairWeeks } from './amis.ts';
@@ -364,6 +364,8 @@ export function cloudSessionEvent(s, hide: string[] = []) {
   const seen = hide.length ? { ...s, results: s.results.filter((r) => !hide.includes(r.name)) } : s;   // le total de séries et les records ne comptent que ce qui est montré (« Séries 20 » pour 17 listées)
   const done = s.results.filter((r) => r.outcome !== 'skip');
   const g = [...new Set<any>((done.length ? done : s.results).filter((r) => !hide.includes(r.name)).map((r) => groupOf(r.name)).filter(Boolean))].slice(0, 4);   // v0.10.309 : sans le groupe d'un exercice remplacé pour la santé (« Quadriceps » sans aucun exercice en face le laissait deviner)
+  // v0.10.314 : on ne sait pas quoi taire (autre appareil), ou rien ne peut se montrer : son nom et sa durée, pas un nombre de séries faux
+  if (hide.includes(DOUBT) || (hide.length && !done.some((r) => !hide.includes(r.name)))) return { kind: 'session', data: { n: cleanStr(madePub(s, hide), 40), min, u, v } };
   const rn = s.results.filter((r) => r.record && !hide.includes(r.name)).map((r) => cleanStr(r.name, 60)).slice(0, 3);
   // ex : noms des exercices faits (sans charges), pour « Faire cette séance » chez un ami
   const ex = [...new Set<any>(done.filter((r) => !hide.includes(r.name)).map((r) => cleanStr(r.name, 32)).filter(Boolean))].slice(0, 8);

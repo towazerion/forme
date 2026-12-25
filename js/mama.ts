@@ -216,7 +216,7 @@ export const MAMA_FLAGS = [
 ];
 /** v0.10.280 · Douleur au bassin notée depuis moins de deux semaines : ni fentes, ni appui sur une jambe, ni jambes écartées (v0.10.288 : ni sauts, ni course). */
 export const pelvisOn = (k = dk()) => { for (let i = 0; i < 14; i++) if ((cyLogOf(addDays(k, -i))?.sym || []).includes('pelvis')) return true; return false; };
-const ONE_LEG = /fente|bulgare|step-up|une jambe|pistol|sumo|abduct|adduct|kickback (?:poulie|fessier|élastique)|marche latérale|copenhague/i;
+export const ONE_LEG = /fente|bulgare|step-up|une jambe|pistol|sumo|abduct|adduct|kickback (?:poulie|fessier|élastique)|marche latérale|copenhague/i;
 const PELVIS = { c: 'L', swap: true, txt: 'Douleur au bassin notée : les deux pieds au sol et des mouvements serrés. Parles-en à ta sage-femme, une ceinture ou un ou une kiné peut t\'aider.' };
 /** Dernier trimestre : une série de moins, comme la carte le conseille. */
 export const mamaLate = (k = dk()) => { const G: any = pregInfo(k); return !!G && G.sa >= 28; };

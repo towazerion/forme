@@ -2,7 +2,7 @@ import { ACTIONS_MEET } from './meet.ts';
 import { movesWait, ACTIONS_MOVES } from './moves.ts';
 import { ACTIONS_FIND, paintFind } from './find.ts';
 import { ACTIONS_OTHER } from './other.ts';
-import { ACTIONS_MADE } from './made.ts';
+import { ACTIONS_MADE, hidPut, hidSwap } from './made.ts';
 import { ACTIONS_RHYTHM } from './rhythm.ts';
 import { ACTIONS_AWAY, gearNow } from './away.ts';
 import { ACTIONS_REST, RB, closeBig, comingUp, nextWords } from './restbig.ts';
@@ -519,7 +519,7 @@ export function swapRest(i: number, name: string) {
   nx.cut = nx.want = it.want ?? it.cut ?? it.sets;   // une ou deux séries de ce remplaçant : même règle qu'une séance raccourcie (partItems), son programme ne monte pas pour une seule série
   if (cz.length) nx.cz = cz; if (a.soft && nx.base == null) nx.base = nx.w;
   if (it.ss) { nx.ss = it.ss; delete it.ss; }
-  it.outcome = 'skip'; it.actual = null; a.items.splice(i + 1, 0, nx);
+  it.outcome = 'skip'; it.actual = null; a.items.splice(i + 1, 0, nx); hidSwap(a, it.name, name, it.orig || '');
   UI.open = i + 1; UI.lastOpen = null; UI.justDone = null; closeSheet(); if (T.on) T.label = tr('{x} ensuite', { x: tr(name) }); save(); render(); buzz(12);
   toast(tr(pl(it.setsDone) ? '{x} : tes {n} séries sont gardées' : '{x} : ta série est gardée', { x: tr(it.name).replace(/ \([^)]*\)$/, ''), n: it.setsDone }), () => { const L = S.active?.id === aid ? S.active.items : null, j = L ? L.findIndex((x) => norm(x.name) === norm(name)) : -1, k = L ? L.findIndex((x) => norm(x.name) === norm(it.name)) : -1; if (j < 0 || k < 0) return; if (L[j].setsDone || L[j].outcome) { toast(tr('La séance a déjà continué : rien n\'est annulé')); return; } L[k] = JSON.parse(was)[i]; L.splice(j, 1); UI.open = k - (j < k ? 1 : 0); UI.lastOpen = null; save(); render(); });
 }
@@ -654,7 +654,8 @@ export const ACTIONS = {
     const last = summarySession(), res = (last?.results || []).filter((r) => r.outcome !== 'skip');
     if (!res.length) return;
     const name = (prompt(tr('Nom de la séance dans ton programme'), tr('Ma séance')) || '').trim(); if (!name) return;
-    addToRotation({ id: uid(), name: name.slice(0, 40), rotation: true, own: true, exercises: res.map((r) => ({ ...newExercise(r.name), sets: r.sets })) });
+    const kept = addToRotation({ id: uid(), name: name.slice(0, 40), rotation: true, own: true, exercises: res.map((r) => ({ ...newExercise(r.name), sets: r.sets })) });
+    if (UI.summary.hide?.length) hidPut(kept.id, UI.summary.hide);   // v0.10.314 : gardée, elle sait encore quels exercices taire
     UI.summary.kept = true; save(); render(); toast(tr('« {x} » ajoutée à ton programme', { x: name }));
   },
 
@@ -785,6 +786,7 @@ export const ACTIONS = {
       // v0.10.285 : retour à l'exercice prévu : ses réglages dans CETTE séance, pas ceux d'une autre (le jour léger repartait avec la charge du jour lourd, et la gardait)
       const L = (tplById(S.active.tplId)?.exercises || []).filter((e) => norm(e.name) === norm(name)), home = norm(name) === norm(orig) ? L.find((e) => e.id === it.slot) || L[0] : null;
       const st: any = home ? { ...exerciseSetup(name), w: home.w, reps: home.reps, min: home.min ?? home.reps, max: home.max ?? home.reps, inc: home.inc, fails: home.fails || 0 } : exerciseSetup(name), ss = it.ss, rest = (home || L[0] || newExercise(name)).rest;
+      const hush = hidSwap(S.active, it.name, name, orig);
       Object.assign(it, { name, w: st.w, reps: st.reps, min: st.min, max: st.max, inc: st.inc, fails: st.fails, bw: !!st.bw, note: cueOf(name), orig: norm(name) === norm(orig) ? null : orig, ...SWAP_RESET, cz: careLoad(name).hit.length ? careLoad(name).hit : undefined, log: undefined, setsDone: 0, uni: uniOf({ name }), warmDone: 0 });   // v0.10.141 : côté par côté et échauffement suivent le nouvel exercice   // v0.9.69 : rien ne reste de l'ancien exercice (décharge, reprise, cycle)
       if (ss !== undefined) it.ss = ss;
       if (rest) it.rest = rest;
@@ -798,6 +800,7 @@ export const ACTIONS = {
       if (forever && it.orig) {
         const t = tplById(S.active.tplId), X = (t?.exercises || []).filter((e) => norm(e.name) === norm(orig)), x = X.find((e) => e.id === it.slot) || X[0];
         if (x) { Object.assign(x, { name, w: st.w, reps: st.reps, min: st.min, max: st.max, inc: st.inc, fails: st.fails, note: cueOf(name), ...(rest ? { rest } : {}) }); if (st.bw) x.bw = true; else delete x.bw; delete x.pre; delete x.uni; delete x.limit; }   // v0.10.108 : pas de rattrapage hérité de l'ancien exercice
+        if (x && hush) hidPut(t.id, [...(S.care?.hid?.[t.id] || []), name]);   // v0.10.314 : gardé dans le programme, il se tait aussi les fois suivantes, dans un lien et chez un ami
         it.orig = null;
         if (!x) forever = false;   // v0.10.141 : séance libre ou exercice ajouté en séance : rien à mettre à jour dans le programme
       }

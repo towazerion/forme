@@ -243,7 +243,7 @@ export function postDetailHTML(e, c, me, pub = null) {
   const ex = exOf(d), es = Array.isArray(d.es) ? d.es : [], rn = recOf(d), groups = groupsOf(d), cheers = cheersOf(e.id, c);
   const t = new Date(e.created_at), hm = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
   const big = cardio ? [['Durée', `${v.min} min`], ...(v.km ? [['Distance', distT(v.km)], ['Allure', `${minPerKm(v.min, v.km)} /${DU()}`]] : [])]
-    : [['Durée', `${v.min} min`], ['Séries', v.sets], ...(ex.length ? [['Exercices', ex.length]] : []), ...(v.rec ? [['Records', v.rec]] : [])];
+    : [['Durée', `${v.min} min`], ...(v.sets ? [['Séries', v.sets]] : []), ...(ex.length ? [['Exercices', ex.length]] : []), ...(v.rec ? [['Records', v.rec]] : [])];
   const isRec = (n) => rn.some((r) => cleanStr(r, 32).trim() === cleanStr(n, 32).trim());
   const n = cheers.length;
   return `<div class="pd" data-post="${e.id}">
@@ -341,7 +341,7 @@ export function friendExtrasHTML(f, c = cloudCache()) {
   const tiles = `<div class="fr-tiles"><div class="card"><b>${+s.m28 || 0}</b><small>${tr('séances en 28 j')}</small></div><div class="card"><b>${+s.rec || 0}</b><small>${tr('records')}</small></div><div class="card"><b>${+s.bd || 0}</b><small>${tr('badges')}</small></div></div>`;
   const last = (c?.feed || []).filter((e) => e.user_id === f.id && ['session', 'cardio'].includes(e.kind)).slice(0, 3);
   const recent = last.length ? `<div class="section-label">${tr('Dernières séances')}</div><div class="card fr-last">${last.map((e) => { const v = feedNums(e.data);
-    return `<button data-action="post-open" data-id="${e.id}"><span class="grow"><b>${esc(tr(cleanStr(e.data?.n, 40) || (e.kind === 'cardio' ? 'Cardio' : 'Séance')))}</b><small>${dayOf(e.created_at)} · ${v.min} min${e.kind === 'session' ? ` · ${tr(pl(v.sets) ? '{n} séries' : '{n} série', { n: v.sets })}` : v.km ? ` · ${distT(v.km)}` : ''}</small></span>${v.rec ? `<span class="pd-rec">${tr('Record')}</span>` : ''}${ic('chevR', 'chev')}</button>`; }).join('')}</div>` : '';
+    return `<button data-action="post-open" data-id="${e.id}"><span class="grow"><b>${esc(tr(cleanStr(e.data?.n, 40) || (e.kind === 'cardio' ? 'Cardio' : 'Séance')))}</b><small>${dayOf(e.created_at)} · ${v.min} min${e.kind === 'session' ? !v.sets ? '' : ` · ${tr(pl(v.sets) ? '{n} séries' : '{n} série', { n: v.sets })}` : v.km ? ` · ${distT(v.km)}` : ''}</small></span>${v.rec ? `<span class="pd-rec">${tr('Record')}</span>` : ''}${ic('chevR', 'chev')}</button>`; }).join('')}</div>` : '';
   // v0.9.87 · médailles des défis (les 12 dernières, envoyées dans le résumé)
   const md = (Array.isArray(s.md) ? s.md : []).filter((m) => m && typeof m === 'object').slice(-12).reverse();
   const meds = md.length ? `<div class="section-label">${tr('Médailles')}</div><div class="medals">${md.map((m) => `<span class="medal-i">${medalSvg(m.k === 'o' ? 'or' : 'fini', String(m.t || 's').slice(0, 1))}<small>${esc(cleanStr(m.n, 40))}</small><i>${tr(m.k === 'o' ? 'Réussi' : 'Terminé')}</i></span>`).join('')}</div>` : '';

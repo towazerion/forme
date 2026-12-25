@@ -148,6 +148,7 @@ export const ACTIONS_MEET: Record<string, (el: any) => any> = {
     const M = UI.meet, t = tplById(M?.tpl); if (!t) return;
     if (M.day && past(M.day, M.min)) { toast(tr('Cette heure est déjà passée')); return; }
     const d = duoData(t), n = M.day ? meetName(d.n, M.day, M.min) : d.n, x = nameOf(M.id), at = M.day ? { at: +new Date(`${M.day}T${String(Math.floor(M.min / 60)).padStart(2, '0')}:${String(M.min % 60).padStart(2, '0')}:00`), day: M.day } : null;
+    if (t.exercises?.length && !d.ex.length) { toast(tr('Cette séance ne se partage pas. Choisis-en une autre.')); return; }   // v0.10.314 : une invitation sans aucun exercice
     if (!(await send(el, M.id, { n, ex: d.ex }))) return;
     closeSheet(); render();
     toast(tr('Proposé à {x}. Ça l\'attend dans Forme.', { x }), () => shareText(at ? tr('{s} {w}, tu viens ?', { s: tr(d.n), w: whenTxt(at) }) : tr('On fait « {s} » ensemble ?', { s: tr(d.n) }), appUrl()), tr('Prévenir'));

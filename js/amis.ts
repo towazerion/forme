@@ -123,7 +123,7 @@ export function postCard(e, c, me, opts: any = {}) {
   // v0.9.83 : chiffres en colonnes, comme une fiche de séance
   const stats = cardio
     ? (v.km ? [['Distance', distT(v.km)], ['Durée', `${v.min} min`], ['Allure', `${minPerKm(v.min, v.km)} /${DU()}`]] : [['Durée', `${v.min} min`]])
-    : [['Durée', `${v.min} min`], ['Séries', v.sets], ...(v.rec ? [['Records', v.rec]] : [])];
+    : [['Durée', `${v.min} min`], ...(v.sets ? [['Séries', v.sets]] : []), ...(v.rec ? [['Records', v.rec]] : [])];
   const fig = groups.length ? workedFigure(groups) : '';
   const sub = [opts.pub ? `@${esc(opts.pub.handle)}` : '', agoTxt(e.created_at), opts.club ? esc(cleanStr(opts.club, 30)) : cardio ? 'Cardio' : tr('Musculation')].filter(Boolean).join(' · ');
   const who2 = `${avatar(e.user_id, who, mine)}<span class="grow"><b>${mine ? tr('Toi') : esc(who)}</b><small>${sub}</small></span>`;

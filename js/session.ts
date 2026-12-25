@@ -1021,7 +1021,7 @@ export function finishSession(light = false) {
   const badges = earnedBadges().filter((id) => !badgesBefore.includes(id));
   UI.sumAll = false;
   UI.summary = { id: a.id, hide: [...[...(a.mamaSw || []), ...(a.care || [])].map((x) => x?.to), ...((a as any).hid || [])].filter(Boolean), free: !!a.free, added, tpl: a.tplId, name: a.name, date: a.date, changes, records, strength, badges, results, rests: restChanges(a), duration: sessionDuration(a), next: cdName(nextTemplate()), lvBefore, lvAfter, lvAgain };
-  if (UI.summary.hide.length || String(a.tplId || '').startsWith('x-')) { hidPut(a.id, UI.summary.hide); save(); }   // v0.10.313 : refaite plus tard, elle ne le dit pas non plus
+  hidPut(a.id, UI.summary.hide); save();   // v0.10.313 : refaite plus tard, elle ne le dit pas non plus ; v0.10.314 : même vide, « rien à taire » se retient (sinon, dans le doute, refaite elle ne dirait que sa durée)
   onlineAfterSession(S.sessions[S.sessions.length - 1]);   // amis, défis en ligne (js/friends.ts)
   if (promo) onlineLevel();
   if ((!promo || levelEarly()) && records.length) { buzz([60, 60, 60, 60, 120]); beep(880, 0.12); setTimeout(() => beep(1175, 0.12), 130); setTimeout(() => beep(1568, 0.3), 260); }

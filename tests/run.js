@@ -11750,6 +11750,118 @@ test('débuts, relecture (v0.10.313) : « 10 min » choisies ne s\'ouvrent pas s
   T.S.active = null; T.setS(T.hydrate(JSON.parse(keep))); cloudReset();
 });
 
+/* ---------- v0.10.314 · relecture de la 0.10.313 ---------- */
+const Q314 = 'Squat sur chaise (assis-debout)', knee314 = () => ({ zones: [{ z: 'knee', s: day(1) }], sick: null, after: 0 });
+const fin314 = () => { for (const it of T.S.active.items) { if (it.outcome) continue; it.w ??= it.bw ? null : 20; it.setsDone = it.sets; it.log = Array.from({ length: it.sets }, () => ({ reps: it.reps, w: it.w })); it.outcome = 'done'; } T.S.active.start = Date.now() - 45 * 6e4; T.finishSession(); const s = T.S.sessions[T.S.sessions.length - 1]; return [s, T.cloudSessionEvent(s, T.UI.summary.hide).data]; };
+test('partage (v0.10.314) : sans blessure, une séance reçue par lien ou écrite à la main part entière, même si son nom finit par « · 45 min »', () => smKeepS(() => {
+  smGym(); const ex = ['Presse à cuisses', 'Développé couché', 'Curl haltères'].map((n) => T.newExercise(n));
+  for (const [name, own] of [['Haut du corps · 45 min', 'got'], ['Biceps · 20 min', 'got'], ['Bras · 20 min', true], ['Jambes · 30 min', true]]) {
+    const t = { id: `m${name}`, name, rotation: false, own, exercises: ex.map((x) => ({ ...x })) }; T.S.templates.push(t); T.S.care = undefined; T.S.active = null;
+    T.startSession(t.id, { ok: true }); const [s, d] = fin314(), o = T.duoData(t); expect([d.n, d.ex.length, d.sets, o.n, o.ex.length], [name, s.results.length, T.sessionSets(s), name, 3], `${name} (${own}) :`);
+  }
+  // celles que l'app a fabriquées en 0.10.311, sans marque, restent reconnues : français, anglais, plusieurs muscles
+  for (const n of ['Dos, biceps · 30 min', 'Quads, back · 45 min (2)', 'Tout le corps · 60 min', 'Épaules · 15 min']) expect(T.madeHid({ id: 'z', name: n, own: true, exercises: [{ name: 'Exercice inconnu' }] }), [T.DOUBT, 'Exercice inconnu'], n);
+}));
+test('partage (v0.10.314) : quand le téléphone ne sait pas quoi taire, la ligne dit le nom et la durée, jamais un nombre de séries faux', () => smKeepS(() => {
+  smGym({ plus: { on: true } }, { level: 'new' }); const t = T.smKeep(smOpen({ mode: 'low', min: 45 }), 'low', 45); T.S.care = undefined; T.startSession(t.id, { ok: true });
+  const [s, d] = fin314(); expect([Object.keys(d).filter((k) => d[k] !== undefined).sort(), d.n], [['min', 'n', 'u', 'v'], 'Séance sur mesure']);
+  // refaite ensuite : le doute reste, le nombre faux ne revient pas
+  T.repeatSession(s.id); expect(fin314()[1].sets, undefined, 'refaite :');
+  // la carte n'annonce pas « Séries 0 »
+  const e = { id: 9, user_id: 'moi', kind: 'session', created_at: new Date().toISOString(), data: d }, c = { feed: [e], friends: [], cheers: [], comments: [] }; expect(T.postDetailHTML(e, c, 'moi').includes('Séries'), false, 'fiche :'); expect(T.postDetailHTML({ ...e, data: { ...d, sets: 12 } }, c, 'moi').includes('Séries'), true);
+  // tout est caché et on le sait : pas de « Séries 0 » non plus
+  expect(T.cloudSessionEvent({ id: 'u', name: 'Jambes', duration: 1800, results: [{ name: Q314, sets: 3, reps: 10, outcome: 'done' }] }, [Q314]).data.sets, undefined, 'tout caché :');
+}));
+test('santé (v0.10.314) : le remplaçant choisi pour une zone ménagée, changé à la main en séance, ne part pas non plus ; revenir à l\'exercice prévu, si', () => smKeepS(() => {
+  const E = 'Extension de genou assis', go = (i, name) => { T.ACTIONS['swap-pick']({ dataset: { i, name } }); if (T.UI.swapApply) T.ACTIONS['swap-scope']({ dataset: { f: '0' } }); T.UI.swapApply = null; }, at = () => T.S.active.items.findIndex((x) => x.name === Q314);
+  const start = () => { smGym({}, { level: 'new' }); T.S.care = knee314(); const t = T.S.templates.find((x) => x.exercises.some((y) => y.name === 'Presse à cuisses')); T.startSession(t.id, { ok: true }); const i = at(); expect(i >= 0, true, 'le genou change la presse :'); return i; };
+  const said = (d, n) => (d.ex || []).includes(n) || (n === E && (d.g || []).includes('Quadriceps'));
+  let i = start(); go(i, E); expect(T.S.active.items[i].name, E); expect(said(fin314()[1], E), false, 'programme :');
+  i = start(); go(i, E); go(i, 'Pont fessier'); expect(said(fin314()[1], 'Pont fessier'), false, 'changé deux fois :');
+  i = start(); go(i, 'Presse à cuisses'); expect(T.S.active.hid || [], [], 'exercice prévu :');
+  i = start(); T.S.active.items[i].setsDone = 1; T.S.active.items[i].log = [{ reps: 10, w: null }]; T.swapRest(i, E); expect(said(fin314()[1], E), false, 'entre deux séries :');
+  smGym({ plus: { on: true } }, { level: 'new' }); T.S.care = knee314(); T.smStart(smOpen({ mode: 'low', min: 45 })); i = at(); go(i, E); expect(said(fin314()[1], E), false, 'sur mesure :');
+  // sans zone ménagée, un exercice changé part comme avant
+  smGym({}, { level: 'new' }); const t = T.S.templates.find((x) => x.exercises.some((y) => y.name === 'Presse à cuisses')); T.startSession(t.id, { ok: true }); go(T.S.active.items.findIndex((x) => x.name === 'Presse à cuisses'), E); expect(said(fin314()[1], E), true, 'sans blessure :');
+}));
+test('santé (v0.10.314) : le lien d\'une séance ou du programme ne dit ni l\'exercice choisi pour la blessure, ni le muscle ; la feuille dit combien n\'y sont pas, sans la raison', () => smKeepS(() => {
+  smGym({ plus: { on: true } }, { level: 'new' }); T.S.care = knee314(); const t = T.smKeep(smOpen({ mode: 'low', min: 45 }), 'low', 45), L = T.readLink(T.templateLink(t)).data;
+  expect([t.exercises.some((x) => x.name === Q314), L[1], L[2].length, JSON.stringify(L).includes('Squat sur chaise')], [true, 'Séance sur mesure', t.exercises.length - 1, false], 'séance :');
+  t.rotation = true; expect(JSON.stringify(T.readLink(T.programLink()).data).includes('Squat sur chaise'), false, 'programme :'); expect([T.linkLess([t]), T.linkLess(T.S.templates.filter((x) => x !== t))], [' 1 exercice n\'est pas dans ce lien.', '']);
+  T.S.care = { zones: [], sick: null, after: 0 }; const t2 = T.smKeep(smOpen({ mode: 'full', min: 45 }), 'full', 45), L2 = T.readLink(T.templateLink(t2)).data; expect([L2[1], L2[2].length], [t2.name, t2.exercises.length], 'sans blessure :');
+}));
+test('santé (v0.10.314) : « Refaire cette séance » du programme sur un téléphone qui ne sait rien tait le remplaçant ; sans rien d\'inconnu, tout part', () => smKeepS(() => {
+  const go = (care) => { smGym({}, { level: 'new' }); T.S.care = care; const t = T.S.templates.find((x) => x.exercises.some((y) => y.name === 'Presse à cuisses')); T.startSession(t.id, { ok: true }); return fin314()[0]; };
+  const s = go(knee314()); expect(s.results.some((r) => r.name === Q314), true); T.S.care = undefined; T.repeatSession(s.id); const d = fin314()[1]; expect([JSON.stringify(d).includes('Squat sur chaise'), d.g, d.sets], [false, undefined, undefined], 'autre appareil :');
+  const s2 = go(undefined), n = s2.results.length; T.S.care = undefined; T.repeatSession(s2.id); expect(fin314()[1].ex.length, Math.min(8, n), 'rien d\'inconnu :');
+  // sur ce téléphone, « rien à taire » se retient : un exercice changé parce que la machine est prise reste dit
+  smGym({}, { level: 'new' }); T.startSession(T.S.templates[0].id, { ok: true }); T.S.active.items[0].name = 'Hack squat'; const s3 = fin314()[0]; expect(T.S.care.hid[s3.id], []); T.repeatSession(s3.id); expect(fin314()[1].ex.includes('Hack squat'), true, 'machine prise :');
+}));
+test('santé (v0.10.314) : importer une sauvegarde réunit les exercices à taire du fichier et du téléphone', () => {
+  const S0 = T.S; try {
+    const file = (care) => { const f = JSON.parse(JSON.stringify(T.defaults())); f.onboarded = true; f.care = care; return f; };
+    T.S = T.defaults(); T.S.care = { zones: [{ z: 'shoulder', s: day(1), e: null }], sick: null, after: 0, hid: { a: ['A'] } }; T.importState(file({ zones: [], sick: null, after: 0, hid: { b: [Q314] } })); expect([T.S.care.hid, T.S.care.zones.length], [{ b: [Q314], a: ['A'] }, 1], 'zone en cours :');
+    T.S = T.defaults(); T.S.care = { zones: [], sick: null, after: 0, hid: { a: ['A'] } }; T.importState(file({ zones: [], sick: null, after: 0, hid: {} })); expect(T.S.care.hid, { a: ['A'] }, 'guéri :');
+    T.S = T.defaults(); T.S.care = undefined; T.importState(file({ zones: [], sick: null, after: 0 })); expect(T.S.care.hid, undefined, 'aucune liste :');
+  } finally { T.S = S0; }
+});
+test('santé (v0.10.314) : une séance libre gardée sait encore quel exercice taire', () => smKeepS(() => {
+  const p0 = globalThis.prompt; try {
+    smGym({}, { level: 'new' }); globalThis.prompt = () => 'Mes jambes'; T.S.care = knee314(); T.startFree(true); T.S.active.items.push(T.sessionItem('Presse à cuisses')); T.careLive(); expect(T.S.active.items[0].name, Q314); fin314(); T.ACTIONS['free-keep']();
+    const t = T.S.templates.find((x) => x.name === 'Mes jambes'); T.S.care.zones = []; expect([T.duoData(t).ex, T.duoData(t).n], [[], 'Mes jambes']); T.startSession(t.id, { ok: true }); expect(JSON.stringify(fin314()[1]).includes('Squat sur chaise'), false);
+  } finally { globalThis.prompt = p0; }
+}));
+test('menu de la semaine (v0.10.314) : sans Forme+ aussi, la portion mangée ne bouge plus quand un sport est noté ou retiré ; un gros sport ne met pas 3 portions d\'un plat', () => {
+  for (const kcal of [1500, 1900, 2300]) menu311({ kcal, protein: 0 }, () => {
+    const c = ['P', 'D'].find((x) => T.wmShown().d[today][x]), [id, q] = T.wmShown().d[today][c], q2 = q === 1.5 ? 1 : 1.5, v = T.perPortion(T.recOf(id)), at = () => T.wmShown().d[today][c];
+    T.S.meals[today] = [{ id: 'p', name: T.recOf(id).name, kcal: Math.round(v.k * q2), p: v.p * q2, slot: 'Petit-déjeuner', q: q2 }]; expect(at(), [id, q2], `${kcal}, mangé :`);
+    T.S.activities[today] = [{ id: 'v', sport: 'velo', name: 'Vélo', min: 90, int: 'mid', kcal: 1200 }]; expect(at(), [id, q2], `${kcal}, sport noté :`); const big = Math.max(...Object.values(T.wmShown().d[today]).map((e) => e[1])); expect(big <= 2, true, `${kcal}, ${big} portions :`);
+    T.S.activities[today] = []; expect(at(), [id, q2], `${kcal}, sport retiré :`);
+  });
+});
+test('repas en une phrase (v0.10.314) : un prix ou un degré à virgule n\'est pas un nombre de convives', () => {
+  T.S.meals = {}; const L = (o) => { for (const [q, a] of Object.entries(o)) expect(lire283(q), a, q); };
+  L({ 'un menu big mac à 9,90 €': ['Burger classique 220', 'Frites 150', 'Soda (cola) 330'], '500 g de poulet à 6,90 € et 200 g de riz': ['Blanc de poulet cuit 500', 'Riz blanc cuit 200'], 'un kebab à 7,50 €': ['Kebab 350'], 'une pizza à 11.90€': ['Pizza margherita 350'], 'une bière à 5,5%': ['~Bière 330'], 'un verre de vin à 12,5%': ['~Vin rouge 125'], 'une pizza pour 12,50 et un coca': ['Pizza margherita 350', 'Soda (cola) 330'],
+    'un kebab à 9,90€, 1 café': ['Kebab 350', 'Café noir 150'], '2 pizzas pour 3. 1 coca': ['Pizza margherita 233', 'Soda (cola) 330'], 'une pizza pour 2,5 personnes': ['Pizza margherita 140'] });
+  expect(T.parseMeal('250 ml de lait à 1,5 % et 40 g de muesli').map((x) => [x.hits.length > 0, x.q]), [[true, 250], [true, 40]], 'lait à 1,5 % :');
+  T.setLang('en'); try { L({ 'a burger for 8.50': ['Burger classique 220'], 'a coffee for 3.50 and a muffin': ['Café noir 150', 'Muffin 75'] }); } finally { T.setLang('fr'); }
+});
+test('repas en une phrase (v0.10.314) : « whey 30 », « pain 60 », « huile 15 » sont des grammes ; ce qui se compte à la pièce reste compté', () => {
+  T.S.meals = {}; const L = (o) => { for (const [q, a] of Object.entries(o)) expect(lire283(q), a, q); };
+  L({ 'whey 30': ['Whey (poudre) 30'], 'pain 60 fromage 30': ['Pain complet 60', 'Emmental 30'], 'céréales 40 lait 150': ['Corn flakes 40', 'Lait demi-écrémé 150'], 'comté 25': ['Comté 25'], 'beurre de cacahuète 20': ['Beurre de cacahuète 20'], 'avocat 50': ['Avocat 50'], 'beurre 10': ['Beurre 10'], 'huile 15': ['Huile d\'olive 15'], 'miel 15': ['Miel 15'],
+    '20 crevettes': ['Crevettes cuites 200'], '30 amandes': ['Amandes 36'], 'une vingtaine de frites': ['Frites 100'], '20 nuggets': ['Nuggets de poulet 400'], '20 sushis': ['Sushis 600'], '2 beurres': ['Beurre 20'], '5 sucres': ['Sucre 25'],
+    'quatre vingt grammes de flocons d\'avoine': ['Flocons d\'avoine 80'], 'quatre-vingt-dix grammes de riz': ['Riz blanc cuit 90'], 'quatre œufs': ['Œuf entier 220'], '500 kcal de pâtes': ['Pâtes cuites 250'], 'une douzaine d\'huîtres': ['Huîtres 120'], 'une douzaine d\'onion rings': ['Beignet de légumes 240'] });
+});
+test('poids sans unité (v0.10.314) : « whey 30 » est en grammes, « 20 œufs » restent des œufs', () => {
+  const g = (p) => T.pickOf(T.parseMeal(p, true)[0])?.g;
+  expect([g('whey 30'), g('pain 60'), g('beurre 10'), g('oeuf 60')], [30, 60, 10, 60]);
+  expect([g('20 oeufs'), g('12 oeufs'), g('20 escargots'), g('20 cerises'), g('30 amandes')], [1100, 660, 100, 140, 36]);
+});
+
+test('santé (v0.10.314) : le remplaçant gardé « Pour les prochaines séances aussi » se tait dans le programme, le lien et chez un ami ; guéri, un nouveau choix se dit', () => smKeepS(() => {
+  const E = 'Extension de genou assis', go = (from, name, f) => { const i = T.S.active.items.findIndex((x) => x.name === from); expect(i >= 0, true, from); T.ACTIONS['swap-pick']({ dataset: { i, name } }); if (T.UI.swapApply) T.ACTIONS['swap-scope']({ dataset: { f } }); T.UI.swapApply = null; };
+  smGym({}, { level: 'new' }); T.S.care = knee314(); const t = T.S.templates.find((x) => x.exercises.some((y) => y.name === 'Presse à cuisses')); T.startSession(t.id, { ok: true }); go(Q314, E, '1'); expect(JSON.stringify(fin314()[1]).includes(E), false, 'le jour même :');
+  const u = T.tplById(t.id), has = (o) => JSON.stringify(o).includes(E); expect(u.exercises.some((x) => x.name === E), true, 'programme changé :');
+  expect([has(T.duoData(u)), has(T.readLink(T.templateLink(u)).data), has(T.readLink(T.programLink()).data)], [false, false, false]); T.S.care.zones = []; T.startSession(u.id, { ok: true }); const d = fin314()[1]; expect([has(d), (d.g || []).includes('Quadriceps')], [false, false], 'la suivante, guéri :');
+  T.startSession(u.id, { ok: true }); go(E, 'Hack squat', '1'); expect(fin314()[1].ex.includes('Hack squat'), true, 'guéri, autre choix :'); expect(JSON.stringify(T.duoData(T.tplById(t.id))).includes('Hack squat'), true);
+}));
+test('fil (v0.10.314) : une ancienne séance refaite dit une machine prise, jamais un remplaçant de santé, même si le programme est effacé', () => smKeepS(() => {
+  const old = () => { delete T.S.care?.hid; }, T0 = () => T.S.templates.find((x) => x.exercises.some((y) => y.name === 'Presse à cuisses'));
+  smGym({}, { level: 'mid' }); T.startSession(T0().id, { ok: true }); T.S.active.items.find((x) => x.name === 'Presse à cuisses').name = 'Hack squat'; const s = fin314()[0]; old(); T.repeatSession(s.id); const d = fin314()[1]; expect([d.ex.includes('Hack squat'), d.sets > 0], [true, true], 'machine prise :');
+  // programme effacé : on ne sait rien, la ligne ne dit que le nom et la durée ; un genou ménagé à chaque fois ne se verrait pas autrement
+  for (const n of [1, 3]) { smGym({}, { level: 'new' }); const id = T0().id; let s2; T.S.care = knee314(); for (let k = 0; k < n; k++) { T.startSession(id, { ok: true }); s2 = fin314()[0]; } expect(s2.results.some((r) => r.name === Q314), true); T.S.care = undefined; T.S.templates = []; T.repeatSession(s2.id); const d2 = fin314()[1]; expect([d2.n, d2.sets, d2.g, d2.ex], [s2.name, undefined, undefined, undefined], `programme effacé, ${n} fois :`); }
+  smGym({ plus: { on: true } }, { level: 'new' }); T.S.care = knee314(); const m = T.smKeep(smOpen({ mode: 'low', min: 45 }), 'low', 45); let s5; for (let k = 0; k < 3; k++) { T.startSession(m.id, { ok: true }); s5 = fin314()[0]; } T.S.care = undefined; T.S.templates = T.S.templates.filter((x) => x.id !== m.id); T.repeatSession(s5.id); const d5 = fin314()[1]; expect([d5.n, d5.sets, d5.g], ['Séance sur mesure', undefined, undefined], 'sur mesure supprimée :');
+  // bassin douloureux, ou 13e semaine : le remplaçant n'est pas une machine prise
+  const like = (from, to) => { smGym({}, { level: 'mid' }); const t = T.S.templates[0]; t.exercises = [{ ...T.newExercise(from), id: 'q' }];   // seul : le reste du programme contient parfois le remplaçant
+    T.S.templates = [t]; return T.againHid({ id: 'zz', tplId: t.id, name: t.name, results: [{ name: to, sets: 3, outcome: 'done' }] }).includes(to); };
+  expect([like('Abducteurs machine', 'Hip thrust machine'), like('Mollets une jambe haltère', 'Mollets debout machine'), like('Leg curl allongé', 'Leg curl'), like('Presse à cuisses', 'Hack squat')], [true, true, true, false]);
+}));
+
+test('repas en une phrase (v0.10.314) : en anglais, une heure n\'est pas une quantité, « a dozen wings » en compte douze, « 300 calorie » n\'est pas 300 g', () => {
+  T.S.meals = {}; T.setLang('en'); try { for (const [q, a] of Object.entries({ '12pm chicken and rice': ['Blanc de poulet cuit 150', 'Riz blanc cuit 200'], '7am coffee and bagel, 1pm tuna sandwich, 7pm pasta': ['Café noir 150', 'Bagel 85', 'Sandwich au thon 200', 'Pâtes cuites 250'], '8am oatmeal': ['Flocons d\'avoine 60'], '7am 2 eggs': ['Œuf entier 110'],
+    'a dozen wings': ['Chicken wings 480'], 'half a dozen wings': ['Chicken wings 240'], '2 dozen wings': ['Chicken wings 960'], '12 wings': ['Chicken wings 480'], '300 calorie protein bar': ['Barre protéinée 60'], '3 oz of dark chocolate 85%': ['Chocolat noir 70 % 85'] })) expect(lire283(q).map((x) => x.replace('~', '')), a, q); expect([T.parseMeal('8am oatmeal').length, T.parseMeal('300 calorie protein bar').length], [1, 1], 'proposé dans la recherche :'); } finally { T.setLang('fr'); }
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });
