@@ -614,7 +614,7 @@ export function mountGlass(root, cols, dark, shape) {
       // v0.10.172 : contexte perdu (iOS en arrière-plan) : l'image de secours revient au lieu d'une case vide
       cv.addEventListener('fx-lost', () => { if (AMB.objs[key]?.cv === cv) delete AMB.objs[key]; cv.closest('[data-glass]')?.classList.remove('has-gl'); cv.remove(); });
     } else {
-      slot.appendChild(o.cv);
+      slot.appendChild(o.cv); o.cv.style.animation = 'none';   // v0.10.292 : déjà là : il ne s'efface plus pour réapparaître à chaque petit changement de l'écran
       o.fx.colors = c; o.fx.dark = dark; o.fx.shape = sh;
       if (slot.dataset.spin && o.slot !== slot) o.fx.spin(+slot.dataset.spin);
       o.slot = slot;

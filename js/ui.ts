@@ -5,7 +5,7 @@ import { getLang, pl, tr } from './i18n.ts';
 import { cardioTick } from './cardio.ts';
 import { $, esc, fmtDur, kg, S, smooth, UI } from './core.ts';
 import { stopScan } from './nutrition.ts';
-import type { Ev } from './types.ts';
+
 import { focusAfter, focusSig, headsBefore, placeNow } from './render.ts';
 
 /* Forme · ui.ts : Son, vibrations, minuteur de repos, petits composants (icônes, feuilles, mascotte).
@@ -303,7 +303,7 @@ export function showSheet() {
   clearTimeout(sheetTimer);
   // v0.10.183 : feuille remplacée sur place (fin de séance, remplacement d'exercice) : l'heure est notée pour que le 2e toucher d'un double appui ne frappe pas le nouveau bouton au même endroit (main.ts)
   if (!s.hidden) s.dataset.swap = String(Date.now());
-  s.classList.remove('closing');
+  s.classList.remove('closing'); s.querySelector?.('.sheet-panel')?.style?.setProperty?.('--from', '0px');
   s.classList.toggle?.('over', !!document.querySelector?.('#flow, #restbig'));   // v0.10.218 : par-dessus un lecteur plein écran (z-index 85), sinon la question s'ouvre dessous, invisible
   if (s.hidden) { sheetFrom = document.activeElement; sheetSig = focusSig(sheetFrom); sheetNear = headsBefore(sheetFrom); sheetWhere = placeNow(); s.hidden = false; setModal(true); s.querySelector?.('.sheet-panel')?.focus?.({ preventScroll: true }); }
   // v0.10.164 : feuille remplacée pendant sa fermeture (le bouton touché a disparu) : le focus revient dans la feuille au lieu de tomber sur la page
@@ -331,29 +331,10 @@ export function closeSheet() {
     globalThis.dispatchEvent?.(new Event('forme:sheet'));
   }, 240);
 }
-/* Tirer la feuille vers le bas (par la poignée ou le titre) la ferme ; relâchée avant, elle remonte. */
-export let sheetDrag = null;
-document.addEventListener('pointerdown', (e: Ev) => {
-  const head = e.target.closest?.('.sheet-grip, #sheet-title');
-  if (head) sheetDrag = { y: e.clientY, dy: 0, panel: head.closest<HTMLInputElement>('.sheet-panel') };
-}, { passive: true });
-document.addEventListener('pointermove', (e: Ev) => {
-  if (!sheetDrag) return;
-  sheetDrag.dy = Math.max(0, e.clientY - sheetDrag.y);
-  sheetDrag.panel.style.transition = 'none';
-  sheetDrag.panel.style.transform = `translateY(${sheetDrag.dy}px)`;
-}, { passive: true });
+/* Tirer la feuille vers le bas la ferme : gestes.ts. Elle suit le même chemin que « Fermer » (main.ts). */
 let sheetExit = () => closeSheet();
 export const setSheetExit = (fn: () => void) => { sheetExit = fn; };
-export function endSheetDrag() {
-  if (!sheetDrag) return;
-  const { panel, dy } = sheetDrag;
-  sheetDrag = null;
-  panel.style.transition = '';
-  if (dy > 90) { buzz(8); panel.style.transform = ''; sheetExit(); } else panel.style.transform = '';
-}
-document.addEventListener('pointerup', endSheetDrag, { passive: true });
-document.addEventListener('pointercancel', endSheetDrag, { passive: true });
+export const closeSheetByHand = () => sheetExit();
 
 /* =========================================================
    Vues
@@ -461,13 +442,15 @@ export function foldHeight(box, h0) {
   const done = () => { box.style.overflow = ''; };
   a.onfinish = done; a.oncancel = done;
 }
+/** Vrai pendant qu'un bloc se déplie : `unfold` anime déjà sa carte, `settle` (glide.ts) ne la reprend pas. */
+export let FOLDING = false;
 export function unfold(sel: string, go: () => void) {
   const chain = (t) => { const out = []; for (let e = t?.parentElement; e && e !== document.body; e = e.parentElement) out.push(e); return out; };
   const STATE = new Set(['open', 'shut', 'on', 'sel', 'unfold', 'chev-in', 'chev-out', 'bump']);   // classes d'état : pas l'identité du bloc
   const sig = (e) => `${e.tagName}.${[...e.classList].filter((c) => !STATE.has(c)).sort().join('.')}.${e.dataset?.k || ''}.${e.dataset?.id || ''}.${e.dataset?.i || ''}`;
   const t0 = document.querySelector(sel), before = chain(t0).map((e) => [...e.children].map(sig));
   const box0 = t0?.closest?.(FOLD_BOX) as HTMLElement, h0 = box0?.offsetHeight || 0;
-  go();
+  FOLDING = true; try { go(); } finally { FOLDING = false; }
   const t = document.querySelector(sel), after = chain(t);
   foldHeight(t?.closest?.(FOLD_BOX), h0);   // v0.10.7 : le bloc s'ouvre et se ferme en douceur (avant : sa hauteur sautait)
   if (!t || !before.length || after.length !== before.length) return;

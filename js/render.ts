@@ -1,6 +1,6 @@
 import { inSess, syncMini } from './pace.ts';
 import { newsNew } from './news.ts';
-import { AFTER, TAB_ORDER, TITLES, VIEWS } from './consts.ts';
+import { AFTER, TITLES, VIEWS } from './consts.ts';
 import { avatar } from './amis.ts';
 import { $, DATA_V, S, UI, dk, esc, fmtDate, fmtDur, kg, duringRender } from './core.ts';
 import { LOC, enLoaded, getLang, loadEN, nf, setLang, tr } from './i18n.ts';
@@ -9,10 +9,11 @@ import { logAppError } from './errors.ts';
 import { syncGate } from './friends.ts';
 import { ambient, ambientFor, fxOn, mountSpin, rootColors } from './fx.ts';
 import { levelView } from './level.ts';
-import { go, renderTabs } from './main.ts';
+import { renderTabs } from './main.ts';
 import { mamaBoot } from './mama.ts';
 import { sessionView, summaryView } from './session.ts';
-import { buzz, ic, toastFollow } from './ui.ts';
+import { ic, toastFollow } from './ui.ts';
+import { settle, settleFrom } from './glide.ts';
 import type { Ev } from './types.ts';
 
 /* Forme · render.ts : Graphiques, rendu et navigation entre les écrans.
@@ -216,6 +217,7 @@ function renderN(scrollTop = false, anim = null) {
   if (getLang() === 'en' && !enLoaded()) loadEN().then(() => { for (const k of Object.keys(PAGES)) delete PAGES[k]; const tb = document.getElementById('tabs'); if (tb) tb.dataset.ready = ''; render(); }).catch(() => {});
   if (typeof syncGate === 'function') syncGate();   // compte obligatoire : écran de connexion par-dessus (friends.ts)
   const v = $('#view'), key = pageKey(), leaving = LAST.key !== key;
+  const spots = !leaving && !anim && !scrollTop && key ? settleFrom(v) : null;   // v0.10.292 : le même écran redessiné : ses cartes glissent à leur nouvelle place (glide.ts)
   // le focus posé sur un intertitre (bouton disparu) y reste si l'écran se redessine encore (réponse du serveur)
   const cur = document.activeElement, was = focusSig(cur), sig = !leaving ? was : null, onHead = !leaving && !was && !!cur?.closest?.('#view') && cur.matches(HEADS) && headTxt(cur), near = sig ? headsBefore(cur) : onHead ? [onHead, ...headsBefore(cur)] : [], placeWas = PLACE;
   if (leaving && LAST.key) SCROLL[LAST.key] = window.scrollY;
@@ -277,6 +279,7 @@ function renderN(scrollTop = false, anim = null) {
   // en changeant d'onglet, on retrouve son défilement ; sinon (nouvel écran) on remonte en haut
   if (leaving && key && SCROLL[key] != null) window.scrollTo(0, SCROLL[key]);
   else if (scrollTop) window.scrollTo(0, 0);
+  settle(v, spots);
   toastFollow();
   PLACE = placeNow();
   // le retour ne compte qu'une fois (rouvrir la même séance s'annonçait par son bouton « Retour »), et reprendre sa séance se lit toujours par son nom
@@ -330,7 +333,7 @@ document.addEventListener('pointercancel', () => releasePress(true), { passive: 
 window.addEventListener('scroll', () => releasePress(true), { passive: true });
 
 /* =========================================================
-   Pages : couleurs par page, et balayage au doigt d'un onglet à l'autre
+   Pages : couleurs par page (le balayage au doigt est dans gestes.ts)
    ========================================================= */
 /** v0.10.1 · couleurs de l'écran affiché (aussi appelé seul au changement de thème, sans redessiner la page). */
 export function repaintColors() {
@@ -345,46 +348,6 @@ export function pageColors(el, cols) {
   ['--a1', '--a2', '--a3'].forEach((v, i) => el.style.setProperty(v, cols[i]));
   el.style.setProperty('--glow', `color-mix(in srgb, ${cols[0]} 70%, transparent)`);
   el.style.setProperty('--accent-grad', `linear-gradient(90deg, ${cols[1]}, ${cols[0]})`);
-}
-/** Copie figée de l'écran qui s'en va : elle glisse hors champ (à gauche si on avance, à droite si on recule).
-    from : position de départ en px (balayage en cours) ; sinon animation complète. */
-
-/** Balayage horizontal : fait exactement comme un appui sur le bouton de l'onglet voisin
-    (vers la gauche : onglet suivant, vers la droite : onglet précédent). */
-export const SW = { x0: 0, y0: 0, t0: 0, ok: false };
-export function swipeAllowed(target) {
-  if (inSess() || UI.summary || UI.rank || UI.editTpl || !S.onboarded) return false;
-  if (!$('#sheet')?.hidden || document.getElementById('celebrate') || document.getElementById('onboard')) return false;
-  if (target.closest?.('input, select, textarea, canvas, .rank-spin, .glass-obj, .tabs, [data-noswipe], .sheet')) return false;
-  return !inHScroll(target);
-}
-/** Le doigt est-il sur une rangée qui défile horizontalement (aliments, puces…) ? Alors le geste la fait défiler, sans changer d'onglet. */
-export function inHScroll(el) {
-  for (let n = el; n && n.nodeType === 1 && n !== document.body; n = n.parentElement) {
-    if (n.scrollWidth > n.clientWidth + 2) {
-      const ox = getComputedStyle(n).overflowX;
-      if (ox === 'auto' || ox === 'scroll') return true;
-    }
-  }
-  return false;
-}
-if (typeof document !== 'undefined' && document.addEventListener) {
-  document.addEventListener('touchstart', (e: Ev) => {
-    SW.ok = e.touches.length === 1 && swipeAllowed(e.target);
-    if (!SW.ok) return;
-    const t = e.touches[0];
-    Object.assign(SW, { x0: t.clientX, y0: t.clientY, t0: performance.now() });
-  }, { passive: true });
-  document.addEventListener('touchend', (e: Ev) => {
-    if (!SW.ok || e.changedTouches.length !== 1) return;
-    SW.ok = false;
-    const t = e.changedTouches[0], dx = t.clientX - SW.x0, dy = t.clientY - SW.y0;
-    const fast = Math.abs(dx) / Math.max(1, performance.now() - SW.t0) > 0.35;
-    if (Math.abs(dx) < (fast ? 50 : 90) || Math.abs(dx) < Math.abs(dy) * 1.5) return;   // geste trop court ou plutôt vertical
-    const to = TAB_ORDER[TAB_ORDER.indexOf(UI.tab) + (dx < 0 ? 1 : -1)];
-    if (to) { releasePress(true); buzz(6); go(to); globalThis.dispatchEvent?.(new Event('forme:nav')); }
-  }, { passive: true });
-  document.addEventListener('touchcancel', () => { SW.ok = false; }, { passive: true });
 }
 
 /* v0.9.46 · nouveau jour : l'app restée ouverte ou en arrière-plan après minuit se redessine

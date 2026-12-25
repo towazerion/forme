@@ -5379,7 +5379,7 @@ test('synchro (v0.10.169) : rien d\'un autre compte envoyé, copies figées, acc
 
 test('navigation (v0.10.170) : balayage qui pose la garde Retour, Entrée du stepper pendant la fermeture, service worker complet, annuler la fin des règles ciblé', () => {
   const rd = fs.readFileSync(path.join(root, 'js/render.ts'), 'utf8'), mn = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8'), sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8'), so = fs.readFileSync(path.join(root, 'js/social.ts'), 'utf8'), ui = fs.readFileSync(path.join(root, 'js/ui.ts'), 'utf8');
-  for (const [cond, what] of [[/go\(to\); globalThis\.dispatchEvent\?\.\(new Event\('forme:nav'\)\)/.test(rd) && /addEventListener\('forme:nav'/.test(mn), 'balayage'],
+  for (const [cond, what] of [[/go\(stop\.tab\); globalThis\.dispatchEvent\?\.\(new Event\('forme:nav'\)\)/.test(fs.readFileSync(path.join(root, 'js/gestes.ts'), 'utf8')) && /addEventListener\('forme:nav'/.test(mn), 'balayage'],
     [/if \(\$\('#sheet'\)\?\.classList\.contains\('closing'\) \|\| \$\('#sheet'\)\?\.hidden\) return; \(ACTIONS\['sheet-ok'\]/.test(mn), 'Entrée du stepper'],
     [/must\(f\) \? get\(c, f\) : get\(c, f\)\.catch/.test(sw) && /c\.url\.startsWith\(self\.registration\.scope\)/.test(sw), 'service worker'],
     [!/replaceState\(null/.test(mn + so), 'garde gardée'], [/else if \(BG\.notes\.length\) \{ const end = BG\.end; cancelRestBeeps\(\);/.test(ui), 'bips en retard']]) if (!cond) throw new Error(what);
@@ -9931,6 +9931,39 @@ atest('grossesse arrêtée notée sur un téléphone pas à jour (avant la 0.10.
   const data = { ...T.defaults(), onboarded: true, sessions: [sess('p1', day(9))], cycle: { on: true, asked: true, periods: [], log: {} }, settings: st() }; arret(data.cycle);
   store.clear(); cloudConf(); signedIn(); backupServer({ data, vault: null, updated_at: 't' }); T.S = T.defaults(); expect([await T.syncAfterSignIn(), T.S.cycle.post?.loss], ['restored', 1]);
   T.S = { ...T.defaults(), onboarded: true }; store.clear();
+});
+
+test('barres à choix (v0.10.292) : la pastille part de l\'ancien choix, s\'étire entre les deux, arrive sur le nouveau, sans jamais sortir de la barre', () => {
+  const a = { x: 4, y: 4, w: 80, h: 44 }, b = { x: 250, y: 4, w: 90, h: 44 }, px = (f) => { const [, x, y] = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/.exec(f.transform); return [+x, +y, parseFloat(f.width), parseFloat(f.height)]; };
+  for (const [p, q] of [[a, b], [b, a]]) { const [s, m, e] = T.glideFrames(p, q), M = px(m); expect([px(s), px(e)], [[p.x, p.y, p.w, p.h], [q.x, q.y, q.w, q.h]]); expect([M[0] >= 4, M[0] + M[2] <= 340, M[2] > 90, m.offset > 0 && m.offset < 1], [true, true, true, true]); }
+  const [, m] = T.glideFrames({ x: 4, y: 4, w: 60, h: 40 }, { x: 66, y: 4, w: 60, h: 40 }); expect(px(m)[2] <= 122, true, 'choix voisins :');
+});
+test('cartes qui se rangent (v0.10.292) : une carte qui raccourcit entraîne les suivantes sans double mouvement ; une carte retirée fait remonter le reste ; une nouvelle apparaît', () => {
+  const M = (o) => new Map(Object.entries(o).map(([k, [top, h]]) => [k, { top, h }])), A = (o) => [...M(o)];
+  expect(T.settlePlan(M({ a: [0, 100], b: [114, 50], c: [178, 50] }), A({ a: [0, 60], b: [74, 50], c: [138, 50] })), [{ k: 'a', h: 100 }], 'la hauteur suffit :');
+  expect(T.settlePlan(M({ a: [0, 100], b: [114, 50], c: [178, 50] }), A({ a: [0, 100], c: [114, 50] })), [{ k: 'c', dy: 64 }], 'retirée :');
+  expect(T.settlePlan(M({ a: [0, 100], c: [114, 50] }), A({ a: [0, 100], b: [114, 50], c: [178, 50] })), [{ k: 'b', fresh: true }, { k: 'c', dy: -64 }], 'ajoutée :');
+  expect(T.settlePlan(M({ a: [0, 100], b: [114, 50] }), A({ a: [0, 101], b: [115, 50] })), [], 'un pixel : rien :');
+  expect(T.settle({}, null), undefined);
+});
+test('onglets (v0.10.292) : Progrès et Amis ont la même pastille ; le glissement s\'arrête si l\'animation est réduite', () => {
+  const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8'), g = fs.readFileSync(path.join(root, 'js/glide.ts'), 'utf8');
+  expect([/\.ptabs button\.on, \.am-seg button\.on \{ background: #fff;/.test(css), (css.match(/\.ptabs button\.on/g) || []).length, (g.match(/prefers-reduced-motion: reduce/g) || []).length], [true, 2, 2]);
+});
+
+test('balayer (v0.10.292) : dans Progrès et Amis, d\'une partie à l\'autre, puis l\'onglet voisin ; un petit geste ou un geste vertical ne change rien', () => {
+  expect([T.swipeStop(1, -1, 0, 'home'), T.swipeStop(-1, -1, 0, 'home'), T.swipeStop(1, -1, 0, 'food')], [{ tab: 'food' }, null, { tab: 'progress' }]);
+  expect([T.swipeStop(1, 0, 4, 'progress'), T.swipeStop(1, 3, 4, 'progress'), T.swipeStop(-1, 0, 4, 'progress'), T.swipeStop(-1, 2, 4, 'progress')], [{ part: 1 }, { tab: 'friends' }, { tab: 'food' }, { part: 1 }]);
+  expect([T.swipeStop(1, 2, 3, 'friends'), T.swipeStop(1, -1, 0, 'settings')], [{ tab: 'settings' }, null]);
+  expect([T.swipeDone(-60, 5, 100), T.swipeDone(-60, 5, 600), T.swipeDone(-100, 5, 900), T.swipeDone(120, 100, 200), T.swipeDone(20, 0, 10)], [true, false, true, false, false]);
+});
+test('tirer une feuille (v0.10.292) : par la poignée ou par le contenu, assez loin ou d\'un coup sec', () => {
+  expect([T.pullDone(100, 900, true), T.pullDone(50, 60, true), T.pullDone(50, 400, true)], [true, true, false], 'poignée :'); expect([T.pullDone(100, 900, false), T.pullDone(140, 900, false), T.pullDone(80, 90, false), T.pullDone(50, 40, false)], [false, true, true, false], 'contenu :');
+});
+
+test('feuille qui change de taille (v0.10.292) : elle glisse, sauf à l\'ouverture, à la fermeture, tirée du doigt ou pendant la saisie', () => {
+  const s = { hidden: false, closing: false, opening: false, pulled: false, typing: false }; expect([T.sizeGlides(400, 600, s), T.sizeGlides(600, 400, s), T.sizeGlides(400, 404, s), T.sizeGlides(0, 400, s)], [true, true, false, false]);
+  for (const k of Object.keys(s)) expect(T.sizeGlides(400, 600, { ...s, [k]: true }), false, k);
 });
 
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
