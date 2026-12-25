@@ -318,7 +318,7 @@ export function switchRecap(btn, k) {
   body.forEach((n, i) => n.animate?.([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 260, delay: 40 + i * 30, easing: 'ease-out', fill: 'backwards' }));
   return true;
 }
-const three = (a, b) => (a !== b ? 'three' : '');
+const three = (...a: any[]) => { const n = 1 + a.filter(Boolean).length; return n === 3 ? 'three' : n === 1 ? 'one' : ''; };   // la tuile des séances, plus celles qui ont une donnée
 /** Enceinte ou tout juste maman : ce qui a été fait, sans comparer (ni progrès, ni record), comme en fin de séance. */
 const didTile = (res) => { const n = new Set(res.filter((r) => r.outcome && r.outcome !== 'skip').map((r) => norm(r.name))).size; return [n, tr(pl(n) ? 'exercices' : 'exercice')]; };
 /** Récap de la semaine en cours (lundi → aujourd'hui). */
@@ -329,7 +329,7 @@ export function weekRecap(seg = '') {
   if (off) {
     const w0 = addDays(ws, off * 7), F = weekFacts(w0, today), wDir = weightStatus().dir || 0, t = (val, label, good) => `<div class="stat ${good ? 'good' : ''}"><b>${val}</b><span>${label}</span></div>`;
     return `<div class="card"><div class="row between recap-head"><h2>${tr('Bilan')}</h2>${seg}</div>${nav(tr('Semaine {x}', { x: weekSpan(w0) }), first < w0)}
-    <div class="stats ${three(F.dW != null && !pregInfo(), F.kcal != null)}">${t(`${F.n}<small>/${F.goal}</small>`, tr(pl(F.goal) ? 'séances' : 'séance'), F.n >= F.goal)}
+    <div class="stats ${three(true, F.dW != null && !pregInfo(), F.kcal != null)}">${t(`${F.n}<small>/${F.goal}</small>`, tr(pl(F.goal) ? 'séances' : 'séance'), F.n >= F.goal)}
       ${F.dW == null || pregInfo() ? '' : t(`${F.dW > 0 ? '+' : ''}${bwN(F.dW)}<small>${BU()}</small>`, tr('poids (7 j)'), !mamaNoGoal() && wDir !== 0 && Math.sign(F.dW) === wDir)}
       ${mamaQuiet() ? t(...didTile(S.sessions.filter((s) => s.date >= F.ws && s.date <= F.we).flatMap((s) => s.results || [])) as [any, any], false) : F.fresh ? t(F.fresh, tr(pl(F.fresh) ? 'exercices découverts' : 'exercice découvert'), true) : t(F.ups, tr(pl(F.ups) ? 'exercices en progrès' : 'exercice en progrès'), F.ups > 0)}
       ${F.kcal == null ? '' : t(nf(F.kcal), tr('kcal par jour'), false)}</div>
@@ -349,10 +349,10 @@ export function weekRecap(seg = '') {
   return `<div class="card">
     <div class="row between recap-head"><h2>${tr('Bilan')}</h2>${seg}</div>
     ${nav(tr('Cette semaine, depuis lundi'), first < ws)}
-    <div class="stats ${three(kgOn, eats)}">
+    <div class="stats ${three(res.length || ups, kgOn, eats)}">
       ${tile(calm(today) && nW < perWeekOf() ? `${nW}` : `${nW}<small>/${perWeekOf()}</small>`, tr(calm(today) && nW < perWeekOf() && !pl(nW) ? 'séance' : 'séances'), nW >= perWeekOf())}
       ${kgOn ? tile(`${dW >= 0 ? '+' : ''}${bwN(dW)}<small>${BU()}</small>`, tr('poids (7 j)'), !mamaNoGoal() && wDir !== 0 && Math.sign(round1(dW)) === wDir) : ''}
-      ${mamaQuiet() ? tile(...didTile(res) as [any, any], false) : fresh ? tile(fresh, tr(pl(fresh) ? 'exercices découverts' : 'exercice découvert'), true) : tile(ups, tr(pl(ups) ? 'exercices en progrès' : 'exercice en progrès'), ups > 0)}
+      ${!res.length && !ups ? '' : mamaQuiet() ? tile(...didTile(res) as [any, any], false) : fresh ? tile(fresh, tr(pl(fresh) ? 'exercices découverts' : 'exercice découvert'), true) : tile(ups, tr(pl(ups) ? 'exercices en progrès' : 'exercice en progrès'), ups > 0)}
       ${eats ? tile(`${foodOk}<small>/${nDays}</small>`, tr(pl(nDays) ? 'jours à tes calories' : 'jour à tes calories'), foodOk === nDays) : ''}
     </div>
     ${recs && !mamaQuiet() ? `<div class="hint with-ic" style="margin-top:12px">${ic('trophy', 'gold')}<span>${tr(recs > 1 ? '{n} nouveaux records cette semaine' : '{n} nouveau record cette semaine', { n: recs })}</span></div>` : ''}

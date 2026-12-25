@@ -484,7 +484,7 @@ export function mamaCard() {
     head = tr(G ? 'Ta date de terme ?' : 'Date de l\'accouchement ?');
   }
   const danger = !!mamaAlert(today) && !mamaMed(), born = G && G.due && G.sa >= 37;
-  return `<div class="card cycle-card mama-card" style="--cy:${color}">
+  return `<div class="card cycle-card mama-card" style="--cy:${color}${G ? '' : ';--cy-k:50%'}">
     <div class="cy-top">${ring}
       <span class="grow"><span class="sub">${esc(sub)}</span><b class="cy-head">${esc(head)}</b><span class="cy-tip">${esc(mamaTip(today))}</span></span></div>
     ${danger ? `<button class="cy-alert warn" data-action="mama-signs">${ic('info')}<span class="grow">${tr('Symptôme à signaler : arrête le sport et appelle ta maternité ou ton médecin (urgence : 15)')}</span>${ic('chevR', 'chev')}</button>` : ''}

@@ -595,7 +595,7 @@ export const ACTIONS = {
     const it = curItem(el), n = Math.max(1, it.setsDone, Math.min(12, it.sets + +el.dataset.d)); if (n === it.sets) return;
     it.want ??= it.cut ?? it.sets; it.sets = n; if (n < it.want) it.cut = it.want; else delete it.cut;
     if (dropNow(it, S.active, +el.dataset.i)) stopTimer(); else restNext();
-    buzz(8); save(); render();
+    buzz(8); save(); render(); srSay(tr(pl(n) ? '{n} séries' : '{n} série', { n }));
   },
   'sx-move': (el) => {
     const a = S.active.items, i = +el.dataset.i, j = i + +el.dataset.d; if (j < 0 || j >= a.length) return;

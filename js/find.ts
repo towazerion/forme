@@ -58,6 +58,7 @@ export const SPOTS: Go[] = [
   ['activity', 'Cycle de progression', 'Profil › Mon programme', 'period-open', {}, 'bloc periodisation progression block periodization'],
   ['sliders', 'Mon âge et ma taille', 'Profil › Mon objectif', 'pf-edit', {}, 'niveau age height level'],
   ['dumbbell', 'Tous les exercices', 'Progrès › Force', 'ex-browse', {}, 'catalogue liste mouvement demo exercises'],
+  ['user', 'Équilibre', 'Circuits guidés', 'ci-open', { id: 'balance' }, 'senior chute tomber retraite stabilite marcher canne balance fall falls elderly older steady'],
   ['zap', 'Circuits guidés', 'Accueil › Autre séance', 'ci-list', {}, 'hiit abdos maison cardio circuit abs'],
   ['target', 'Défis solo', 'Accueil › Autre séance', 'sk-list', {}, 'traction pompes planche challenge pull up push up plank'],
   ['steps', 'Marche, course ou vélo', 'Accueil › Autre séance', 'out-open', {}, 'marcher promenade sortie libre gps marche course velo courir distance run walk ride'],

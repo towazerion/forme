@@ -155,12 +155,42 @@ export function focusSig(el) {
   const parts = FOCUS_ATTRS.filter((a) => el.hasAttribute?.(a)).map((a) => `[${a}="${CSS.escape(el.getAttribute(a))}"]`);
   return parts.length ? el.tagName.toLowerCase() + parts.join('') : null;
 }
-/** Après avoir redessiné : le focus revient sur le même bouton (lecteur d'écran, clavier), sinon sur le plus proche utile. */
-function restoreFocus(sig, fallback) {
-  const v = $('#view');
-  const el = (sig && v.querySelector(sig)) || (fallback && v.querySelector(fallback));
-  if (el && el !== document.activeElement) try { el.focus({ preventScroll: true }); } catch (e) { /* ignoré */ }
+// l'en-tête de la carte du jour est un bouton (il la déplie) : il compte comme un titre
+const HEADS = 'h2, h3, .section-label, #hero .fold-head', headTxt = (h) => ((h.querySelector?.('.hero-title') || h).textContent || '').trim();
+const MAIN = ['set-done', 'outcome', 'finish'].map((a) => `[data-action="${a}"]:not([disabled])`).join(', ');
+/** v0.10.287 · les intertitres au-dessus d'un bouton, du plus proche au plus lointain : s'il disparaît, le focus se pose sur l'un d'eux. */
+export function headsBefore(el): string[] {
+  const out: string[] = [];
+  for (const h of el?.closest?.('#view')?.querySelectorAll?.(HEADS) || []) { if (!(h.compareDocumentPosition(el) & 4)) break; out.unshift(headTxt(h)); }
+  return out;
 }
+/** v0.10.287 · où poser le focus après avoir redessiné : le même bouton ; s'il est grisé, son voisin (« Plus tôt » pour « Plus tard ») ;
+    s'il a disparu, le bouton principal en séance, sinon l'intertitre le plus proche encore là. Rien : au titre de l'écran. */
+export function landOn(v, sig: string | null, near: string[] = [], sess = false) {
+  const hit = sig ? v.querySelector(sig) : null; if (hit && !hit.disabled) return hit;
+  const act = hit?.dataset?.action, twin = act && hit.parentElement?.querySelector(`[data-action="${act}"]:not([disabled])`); if (twin) return twin;
+  const main = sess ? v.querySelector(MAIN) : null; if (main) return main;
+  const H: any[] = near.length ? [...v.querySelectorAll(HEADS)] : [];
+  for (const t of near) { const h = H.find((x) => headTxt(x) === t); if (h) return h; }
+  return null;
+}
+/** Le titre de l'endroit : la séance en cours, le club ouvert, ou l'écran. */
+const placeTitle = () => document.querySelector('#view .session-head h1, #view .cl-hero h2') || $('#title');
+function focusOn(el) {
+  if (!el || el === document.activeElement) return;
+  if (/^(H\d|DIV)$/.test(el.tagName)) el.tabIndex = -1;
+  try { el.focus?.({ preventScroll: true }); } catch (e) { /* ignoré */ }
+}
+/** Personne n'a le focus (ni saisie, ni barre de repos), et aucune fenêtre n'est par-dessus : on peut le poser. */
+const focusLost = () => (!document.activeElement || document.activeElement === document.body) && !document.querySelector('#flow, #restbig, #celebrate');
+/** Feuille fermée alors que le bouton qui l'avait ouverte n'est plus là (ui.ts). went : on a changé d'endroit, c'est son titre qui se lit. */
+export function focusAfter(sig: string | null, near: string[], went = false) {
+  const a = document.activeElement; if (a && a !== document.body && !a.closest?.('#sheet')) return;
+  focusOn((!went && landOn($('#view'), sig, near, inSess())) || placeTitle());
+}
+/** v0.10.287 · l'endroit affiché : l'écran, la séance ouverte dans l'éditeur, le club ouvert. L'éditeur et le club gardent le même onglet : rien ne disait qu'on avait changé d'endroit. */
+export const placeNow = () => `${document.body.dataset.screen}|${pageKey() || ''}|${UI.tab === 'friends' ? UI.club || '' : ''}`;
+let PLACE = '', CAME: { from: string; sig: string | null } | null = null;
 
 /** v0.10.79 · un écran qui plante en se dessinant (donnée abîmée, cas imprévu) ne laisse pas une page vide ou figée :
     un message, une sauvegarde à portée de main, réessayer ou revenir à l'accueil. L'erreur part comme les autres (errors.ts). */
@@ -185,12 +215,12 @@ function renderN(scrollTop = false, anim = null) {
   if (getLang() === 'en' && !enLoaded()) loadEN().then(() => { for (const k of Object.keys(PAGES)) delete PAGES[k]; const tb = document.getElementById('tabs'); if (tb) tb.dataset.ready = ''; render(); }).catch(() => {});
   if (typeof syncGate === 'function') syncGate();   // compte obligatoire : écran de connexion par-dessus (friends.ts)
   const v = $('#view'), key = pageKey(), leaving = LAST.key !== key;
-  const sig = !leaving ? focusSig(document.activeElement) : null;
+  const was = focusSig(document.activeElement), sig = !leaving ? was : null, near = sig ? headsBefore(document.activeElement) : [], placeWas = PLACE;
   if (leaving && LAST.key) SCROLL[LAST.key] = window.scrollY;
   let gone = null;
   if (leaving && LAST.key) { gone = [...v.childNodes]; gone.forEach((n) => n.remove()); }
   if (leaving && LAST.key && gone && gone.length) PAGES[LAST.key] = { nodes: gone, v: LAST.v, day: LAST.day };
-  const sess = inSess(), inSession = sess || !!UI.summary, scrWas = document.body.dataset.screen;
+  const sess = inSess(), inSession = sess || !!UI.summary;
   document.body.classList.toggle('in-session', inSession);
   document.body.dataset.screen = sess ? 'session' : UI.summary ? 'summary' : UI.rank ? 'rank' : UI.tab;
   $('#topbar').dataset.screen = document.body.dataset.screen;   // la barre sous le titre garde la couleur de SON écran
@@ -220,6 +250,9 @@ function renderN(scrollTop = false, anim = null) {
     if (leaving && pageValid(key)) { v.replaceChildren(...PAGES[key].nodes); reused = true; }
     else v.innerHTML = safeView(() => VIEWS[UI.tab]());
   }
+  // v0.10.287 : l'éditeur s'annonce par le nom de la séance ; à l'écran, le titre ne change pas
+  const ed = !inSession && !UI.rank && UI.tab === 'settings' && UI.editTpl ? S.templates.find((t) => t.id === UI.editTpl) : null;
+  if (ed) $('#title').setAttribute('aria-label', tr('Modifier « {x} »', { x: tr(ed.name) })); else $('#title').removeAttribute('aria-label');
   if (key) delete PAGES[key];
   LAST = { key, v: DATA_V, day: dk() };
   // Badge de rang en haut de l'accueil (recréé seulement s'il change : pas d'image qui clignote)
@@ -242,12 +275,14 @@ function renderN(scrollTop = false, anim = null) {
   // en changeant d'onglet, on retrouve son défilement ; sinon (nouvel écran) on remonte en haut
   if (leaving && key && SCROLL[key] != null) window.scrollTo(0, SCROLL[key]);
   else if (scrollTop) window.scrollTo(0, 0);
-  // v0.10.1 · en séance, une série validée : le focus va au bouton de la série suivante (ou au même exercice)
-  if (sig) restoreFocus(sig, sess ? '[data-action="set-done"], [data-action="outcome"]' : null);
-  // v0.10.244 · nouvel écran : si le bouton touché a disparu, le focus va au titre (le lecteur d'écran annonce où l'on est)
-  if (scrWas && scrWas !== document.body.dataset.screen && (!document.activeElement || document.activeElement === document.body) && $('#sheet')?.hidden !== false) {
-    const h = (sess ? document.querySelector('#view .session-head h1') : $('#title')) as HTMLElement | null; if (h) { h.tabIndex = -1; try { h.focus?.({ preventScroll: true }); } catch (e) { /* ignoré */ } }
-  }
+  PLACE = placeNow();
+  // le retour ne compte qu'une fois (rouvrir la même séance s'annonçait par son bouton « Retour »), et reprendre sa séance se lit toujours par son nom
+  const moved = !!placeWas && placeWas !== PLACE, ret = moved && CAME?.from === PLACE, back = ret && !sess ? CAME.sig : null;
+  if (moved) CAME = ret ? null : { from: placeWas, sig: was };
+  // v0.10.1 · en séance, une série validée : le focus va au bouton de la série suivante (ou au même exercice). v0.10.287 : bouton disparu ailleurs : à l'intertitre le plus proche
+  if (sig && !moved) { const el = landOn(v, sig, near, sess); if (el) focusOn(el); else if (focusLost()) focusOn(placeTitle()); }
+  // v0.10.244 · nouvel écran : si le bouton touché a disparu, le focus va au titre (le lecteur d'écran annonce où l'on est). v0.10.287 : aussi pour l'éditeur et les clubs ; au retour, sur le bouton d'où l'on était parti
+  else if (moved && focusLost() && $('#sheet')?.hidden !== false) focusOn((back && v.querySelector(back)) || (sig && v.querySelector(sig)) || placeTitle());
 }
 
 /** Les chiffres qui changent défilent de l'ancienne valeur à la nouvelle (data-from). */

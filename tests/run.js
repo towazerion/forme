@@ -478,7 +478,7 @@ test('résumé de profil : des totaux seulement, jamais les données brutes', ()
   T.S.settings.name = 'Alex';
   T.S.sessions = [mkSet(day(3), 'Tirage vertical', 50, 10, { record: true }), mkSet(day(40), 'Presse à cuisses', 120)];
   T.S.weights = [{ date: today, kg: 71.3 }]; T.S.measures = [{ date: today, waist: 80 }]; T.S.meals = { [today]: [{ name: 'Riz', kcal: 400 }] };
-  const p = T.profileSummary(), link = T.profileLink(p), raw = JSON.stringify(T.readLink(link).data);
+  const p = T.profileSummary(), link = T.profileLink(p), raw = JSON.stringify(T.readLink(link).data).split(p.pid).join('');
   expect(Object.keys(p).sort(), ['bd', 'd', 'last', 'lv', 'm28', 'n', 'pid', 'rec', 'top', 'total', 'vol', 'ws']);
   expect(p.lv, undefined, 'niveau caché tant qu\'il n\'est pas montré');
   expect(p.last, day(3), 'date de la dernière séance');
@@ -609,8 +609,8 @@ test('Nutrition (v0.9.82) : en sèche, manger bien plus que l\'objectif n\'est p
   T.S.settings.goal = g; T.S.settings.kcal = k; T.S.meals = {};
 });
 test('Réglages : résumé d\'un exercice, un seul déplié à la fois, objectif bien nommé', () => {
-  expect(T.xSummary({ sets: 3, min: 6, reps: 8, max: 10, w: 52.5, rest: 120 }), '3 × 6-10 reps · 52,5 kg · repos 120 s');
-  expect(T.xSummary({ sets: 2, min: 12, reps: 12, max: 12, w: null, rest: 60 }), '2 × 12 reps · repos 60 s');
+  expect(T.xSummary({ sets: 3, min: 6, reps: 8, max: 10, w: 52.5, rest: 120 }), '3 × 6-10\u00a0reps · 52,5\u00a0kg · repos 120\u00a0s');
+  expect(T.xSummary({ sets: 2, min: 12, reps: 12, max: 12, w: null, rest: 60 }), '2 × 12\u00a0reps · repos 60\u00a0s');
   const t = T.S.templates[0];
   T.UI.openX = t.exercises[1].id;
   const html = T.editTplView(t);
@@ -2006,7 +2006,7 @@ test('passage en grossesse : poids actuel retenu comme poids d\'avant ; rien ne 
   T.mamaEnter('preg'); expect(T.pregOf().w0, 61.2);
   T.pregOf().due = T.addDays(T.dk(), 100);
   // le lien est lu décodé : en base64, « due » ou « post » peuvent apparaître par hasard (test instable selon la date avant v0.10.117)
-  const out = JSON.stringify([T.profileSummary(), T.cloudSummary(), T.readLink(T.profileLink()).data]);
+  const out = JSON.stringify([T.profileSummary(), T.cloudSummary(), T.readLink(T.profileLink()).data]).split(T.social().pid).join('');   // sans l'identifiant tiré au sort
   expect(/preg|post|due|birth|grossesse/i.test(out), false, out.slice(0, 300));
 });
 test('accueil : « J\'ai mes règles » dit ce qu\'il fait, et un appui par erreur s\'annule', () => {
@@ -3503,7 +3503,7 @@ test('repas (v0.10.123) : un aliment aux protéines inconnues le reste quand on 
 });
 test('interface (v0.10.122) : un « Annuler » disparu ne sert plus, et ne sert qu\'une fois', () => {
   const src = fs.readFileSync(path.join(root, 'js/ui.ts'), 'utf8');
-  expect([/b\.onclick = \(\) => \{ b\.onclick = null; b\.remove\(\);/.test(src), /querySelectorAll\('\.toast-undo'\)\.forEach\(\(x: any\) => \{ x\.onclick = null; x\.remove\(\); \}\)/.test(src), /const fromSig = sheetFrom \? focusSig\(sheetFrom\) \|\| sheetSig : null;/.test(src)], [true, true, true]);
+  expect([/b\.onclick = \(\) => \{ const had = [^;]+; b\.onclick = null; b\.remove\(\);/.test(src), /querySelectorAll\('\.toast-undo'\)\.forEach\(\(x: any\) => \{ x\.onclick = null; x\.remove\(\); \}\)/.test(src), /const fromSig = sheetFrom \? focusSig\(sheetFrom\) \|\| sheetSig : null;/.test(src)], [true, true, true]);
   expect(/if \(!FX\.ok \|\| !fxOn\(\)\) return;   \/\/ v0\.10\.122/.test(fs.readFileSync(path.join(root, 'js/fx.ts'), 'utf8')), true);
 });
 test('import (v0.10.121) : en-têtes Strong récents avec unité, heures AM/PM, séparateurs de milliers', () => {
@@ -4104,9 +4104,9 @@ test('Édition d\'une séance et données du compte en anglais (v0.10.43)', () =
   const x = { sets: 3, min: 8, max: 12, reps: 10, w: 40, rest: 90, prog: 'linear', ss: true };
   const adv = T.S.settings.advanced; T.S.settings.advanced = true;
   try {
-    expect(T.xSummary(x).includes('repos 90 s · linéaire · enchaîné au suivant'), true);
+    expect(T.xSummary(x).includes('repos 90\u00a0s · linéaire · enchaîné au suivant'), true);
     T.setLang('en');
-    expect(T.xSummary(x).includes('rest 90 s · linear · linked to the next'), true);
+    expect(T.xSummary(x).includes('rest 90\u00a0s · linear · linked to the next'), true);
     const t = T.S.templates.find((t) => !t.cardio && t.exercises.length);
     const html = T.editTplView(t);
     expect([/Workout name/.test(html), /Add an exercise/.test(html), /Delete this workout/.test(html), /Nom de la séance|Ajouter un exercice/.test(html)], [true, true, true, false]);
@@ -9439,6 +9439,100 @@ test('double appui sur « Un mot ? » (v0.10.286) : le 2e toucher, sur le fond, 
   ctx.document = new Proxy(stub, { get: (t, k) => (k === 'querySelector' ? (q) => (q === '#sheet' ? sheet : stub) : stub[k]) }); let t = +new Date(`${today}T12:00:00`); ctx.Date.now = () => t;
   const tap = (ms, el) => { sheet.hidden = true; T.showSheet(); open = 1; t += ms; T.ACTIONS['sheet-close'](el); return open; };
   try { expect([tap(120, fond), tap(350, fond), tap(700, fond), tap(120, bouton), tap(120)], [1, 1, 0, 0, 0]); } finally { ctx.Date.now = now; ctx.document = doc; }
+});
+
+test('petits restes (v0.10.287) : pas de « 0 exercice en progrès » un lundi sans séance, singulier, plus de « hors rotation »', () => {
+  const ws = T.weekStart(today); T.S.meals = {}; T.S.food = {}; T.S.weights = []; T.S.cycle = { on: false }; T.UI.recapW = 0; T.S.sessions = [{ id: 'a', tplId: 'a', name: 'A', date: T.addDays(ws, -3), duration: 2400, end: 1, results: [{ name: 'Presse à cuisses', sets: 3, reps: 10, w: 60, outcome: 'done' }] }];
+  const h = T.weekRecap(); expect([/en progrès/.test(h), /class="stats one"/.test(h), (h.match(/class="stat /g) || []).length], [false, true, 1]);
+  expect(Object.keys(T.DICT_EN).filter((k) => /hors rotation/.test(k)), []); expect((T.findAll('senior')[0]?.hits || []).some((x) => /quilibre/.test(JSON.stringify(x))) || JSON.stringify(T.findAll('senior')).includes('quilibre'), true);
+});
+
+// v0.10.287 · lisible partout
+const css285 = () => fs.readFileSync(path.join(root, 'styles.css'), 'utf8');
+const lum285 = (c) => { const f = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2]; }, hex285 = (x) => [1, 3, 5].map((i) => parseInt(x.slice(i, i + 2), 16));
+const ratio285 = (a, b) => { const x = lum285(a), y = lum285(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+test('contraste en clair (v0.10.287) : titres de grossesse, d\'après accouchement et du cycle à 4,5 au moins, dans leur teinte ; étapes et exercices finis lisibles', () => {
+  const css = css285(), rule = /html:not\(\.dark\) \.cy-top \.sub[^{]*\{ color: color-mix\(in srgb, var\(--cy\) var\(--cy-k, (\d+)%\), var\(--text\)\)/.exec(css); expect(!!rule, true, 'règle en clair seulement :');
+  const cards = [], read = (h) => { const m = /(?:cycle-card|cy-now)[^"]*" style="--cy:(#\w{6})(?:;--cy-k:(\d+)%)?"/.exec(h); if (m) cards.push([m[1], +(m[2] || rule[1])]); };
+  T.S.settings.profile = prof({ sex: 'f' }); T.S.cycle = { on: true, asked: true, mode: 'post', periods: [], log: {}, post: { birth: day(60), since: day(60) } }; read(T.mamaCard());
+  T.S.cycle = { on: true, asked: true, mode: 'preg', periods: [], log: {}, preg: { due: T.addDays(today, 150), term: 287, since: day(60) } }; read(T.mamaCard());
+  for (const n of [1, 9, 14, 20, 26, 33]) { T.S.cycle = { on: true, asked: true, mode: 'natural', periods: [{ s: day(n + 56), e: day(n + 52) }, { s: day(n + 28), e: day(n + 24) }, { s: day(n), e: day(Math.max(0, n - 4)) }], log: {} }; read(T.cycleCard()); box278((b) => { T.openCycle(); read(b['#sheet-body'].innerHTML); }); }
+  expect([cards.length, new Set(cards.map((c) => c[0])).size > 5], [14, true]); const txt = hex285('#15131b'), low = cards.filter(([c, k]) => ratio285(hex285(c).map((v, i) => v * k / 100 + txt[i] * (1 - k / 100)), [243, 244, 249]) < 4.5); expect(low, []);
+  expect([...css.matchAll(/^(?:\.mama-stage|\.ex-row\.validated) \{[^}]*\}/gm)].map((m) => /opacity/.test(m[0])), [false, false], 'texte non pâli :'); T.S.cycle = { on: false };
+});
+test('anglais (v0.10.287) : « Undo » pour défaire, « Cancel » pour fermer ; « one set fewer » partout ; le temps restant dans le bon ordre', () => {
+  const seen = (fn) => { const d = ctx.document, L = []; ctx.document = new Proxy(d, { get: (t, k) => (k !== 'createElement' ? t[k] : () => { const o = {}; L.push(o); return new Proxy(o, { get: (x, p) => (p in x ? x[p] : stub[p]), set: (x, p, v) => { x[p] = v; return true; } }); }) }); try { fn(); } finally { ctx.document = d; } return L.map((o) => o.textContent); };
+  expect(seen(() => T.toast('x', () => {})), ['Annuler']); T.setLang('en'); try {
+    expect([seen(() => T.toast('x', () => {})), seen(() => T.toast('x', () => {}, 'Oui')), T.tr('Annuler'), T.tr('reste {t}', { t: '13:28' })], [['Undo'], ['Oui'], 'Cancel', '13:28 left']);
+    expect(Object.values(T.DICT_EN).filter((v) => /\b(?:set|rep|day)s? less\b|\bShall\b|workout date|You keep up/i.test(v)), []);
+    T.S.settings.profile = prof({ sex: 'f' }); T.S.cycle = { on: true, asked: true, mode: 'natural', periods: [{ s: today }], log: {}, undo: { at: Date.now(), k: today, periods: [], flow: 0 } }; const h = T.cycleCard(); expect([/period-undo/.test(h), />Undo</.test(h), />Cancel</.test(h)], [true, true, false], 'règles notées par erreur :');
+    T.S.cycle = { on: false }; T.S.settings.profile = prof(); T.S.weights = [{ date: today, kg: 75 }]; T.S.sessions = ['Squat barre', 'Développé couché barre', 'Soulevé de terre'].map((n, i) => mkSet(day(2 + i), n, 100, 8)); expect((/aria-label="([^"]*):/.exec(T.levelChip()) || [])[1], 'My strength level', 'pas d\'espace avant « : » :');
+  } finally { T.setLang('fr'); T.S.cycle = { on: false }; }
+  box278((b) => { T.openFlow({ title: 'x', keep: true, blocks: [{ l: 'a', s: 1200, k: 'work' }, { l: 'b', s: 60, k: 'work' }], done: () => {} }); T.FL.t0 = Date.now() - 540e3; T.ACTIONS['flow-quit'](); const h = b['#sheet-body'].innerHTML; expect([/flow-go-on/.test(h), /sheet-close/.test(h)], [true, false], 'arrêt d\'un circuit : « Continuer » suffit :'); T.closeFlow(); });
+});
+test('lecteur d\'écran (v0.10.287) : + et − Série ont un nom et disent le total ; à qui va le bravo ; le bouton se lit comme il est écrit', () => {
+  const a = seance279(); T.UI.exDetails = true; const h = T.sessionView(), lab = (d) => (new RegExp(`data-action="sx-set" data-i="0" data-d="${d}"[^>]*aria-label="([^"]*)"`).exec(h) || [])[1]; expect([lab(1), lab(-1)], ['Une série de plus', 'Une série de moins']); T.UI.exDetails = false;
+  const said = [], d = ctx.document, st = ctx.setTimeout; ctx.setTimeout = (f, ms) => { if (ms === 60) f(); return 0; }; ctx.document = new Proxy(d, { get: (t, k) => (k !== 'getElementById' ? t[k] : (id) => (id !== 'sr-live' ? stub : { set textContent(v) { if (v) said.push(v); } })) });
+  try { act('sx-set', { i: 0, d: 1 }); act('sx-set', { i: 0, d: -1 }); act('sx-set', { i: 0, d: -1 }); act('sx-set', { i: 0, d: -1 }); act('sx-set', { i: 0, d: -1 }); } finally { ctx.document = d; ctx.setTimeout = st; } expect([said, a.items[0].sets], [['4 séries', '3 séries', '2 séries', '1 série'], 1]); T.S.active = null;
+  const e = (u) => ({ id: 1, user_id: u, kind: 'session', created_at: new Date().toISOString(), data: { n: 'Push', min: 40, sets: 12, g: [], ex: [], es: [], u: 'x', v: 'f' } }), c = { feed: [], friends: [], names: { b: 'Lé"a' }, cheers: [], comments: [] }, labs = (u, x = c) => [...T.postCard(e(u), x, 'a').matchAll(/<button class="(?:am-menu|am-bravo)[^>]*aria-label="([^"]*)"/g)].map((m) => m[1]);
+  expect([labs('b'), labs('b', { ...c, cheers: [{ event_id: 1, from_user: 'a', kind: 'bravo' }] })[1], labs('a')], [['Plus d\'options, séance de Lé&quot;a', 'Dire bravo à Lé&quot;a'], 'Retirer ton bravo à Lé&quot;a (1 bravo)', ['Plus d\'options, ta séance', 'Dire bravo']]);
+  T.S.settings.profile = prof({ sex: 'f' }); T.S.cycle = { on: true, asked: true, mode: 'natural', periods: [{ s: day(20), e: day(16) }], log: {} }; const b = /data-action="period-start" aria-label="([^"]*)">.*?<\/svg>([^<]*)</.exec(T.cycleCard()); expect([!!b, b?.[1].startsWith(b?.[2])], [true, true], 'commande vocale :'); T.S.cycle = { on: false };
+  T.UI.tab = 'food'; T.UI.foodDay = day(1); expect((T.VIEWS.food().match(/data-d="([\d-]+)"[^>]*aria-current="true"/) || [])[1], day(1), 'jour choisi :'); T.UI.foodDay = null; T.UI.tab = 'home';
+});
+test('focus (v0.10.287) : même bouton, sinon son voisin s\'il est grisé, sinon l\'intertitre le plus proche ; en séance, la série suivante', () => {
+  const N = (o = {}) => ({ disabled: false, dataset: {}, ...o }), same = N(), gris = N({ disabled: true, dataset: { action: 'tpl-turn' } }), twin = N(), main = N(), h1 = N({ textContent: ' Full body A ' }), h2 = N({ textContent: 'Muscles' });
+  gris.parentElement = { querySelector: (q) => (/tpl-turn/.test(q) && /not\(\[disabled\]\)/.test(q) ? twin : null) };
+  const v = { querySelector: (q) => ({ same, gris })[q] || (/set-done/.test(q) ? main : null), querySelectorAll: () => [h1, h2] }, at = (...a) => { const x = T.landOn(v, ...a); return x === same ? 'même' : x === twin ? 'voisin' : x === main ? 'série' : x === h1 ? 'Full body A' : x === h2 ? 'Muscles' : x; };
+  expect([at('same', ['Muscles']), at('gris', ['Muscles']), at('parti', [], true), at('parti', ['Séance prévue', 'Full body A']), at('parti', ['Muscles', 'Full body A']), at('parti', ['Rien']), at(null)], ['même', 'voisin', 'série', 'Full body A', 'Muscles', null, null]);
+  const btn = { closest: () => ({ querySelectorAll: () => ['A', 'B', 'C'].map((t, i) => ({ textContent: t, compareDocumentPosition: () => (i < 2 ? 4 : 2) })) }) }; expect([T.headsBefore(btn), T.headsBefore(null)], [['B', 'A'], []], 'du plus proche au plus lointain :');
+});
+// un petit écran qui suit le focus : dessiner efface ce qui l'avait
+const focus285 = (fn) => {
+  const d = ctx.document, log = [], body = { dataset: { screen: 'settings' }, classList: stub, isConnected: true }, els = {}; let active = body, inside = [];
+  const el = (n, o = {}) => new Proxy({ n, tagName: 'H1', attrs: {}, hidden: false, focus() { active = els[n] || this; log.push(n); }, setAttribute(k, x) { this.attrs[k] = x; }, removeAttribute(k) { delete this.attrs[k]; }, ...o }, { get: (t, k) => (k in t ? t[k] : stub[k]), set: (t, k, x) => { t[k] = x; if (n === 'vue' && k === 'innerHTML') { if (inside.includes(active)) active = body; inside = []; } return true; } });
+  const bouton = (action, data = {}) => { const a = { 'data-action': action, ...Object.fromEntries(Object.entries(data).map(([k, x]) => [`data-${k}`, x])) }, b = { n: action, id: '', tagName: 'BUTTON', closest: (q) => (q === '#view' ? els.vue : null), hasAttribute: (k) => k in a, getAttribute: (k) => a[k], focus() { active = b; log.push(`${action}:${data.id || ''}`); } }; inside.push(b); return b; };
+  els.vue = el('vue', { childNodes: [], querySelectorAll: () => [], querySelector: (q) => { const m = /data-id="([^"]*)"/.exec(q), a = /data-action="([^"]*)"/.exec(q); return a && new RegExp(`data-action="${a[1]}"${m ? `[^>]*data-id="${m[1]}"` : ''}`).test(els.vue.innerHTML || '') ? bouton(a[1], { id: m?.[1] || '' }) : null; } }); els.titre = el('titre'); els.feuille = el('feuille', { hidden: true }); els.club = el('club', { tagName: 'H2' });
+  const q = (s) => (s === '#view' ? els.vue : s === '#title' ? els.titre : s === '#sheet' ? els.feuille : /cl-hero/.test(s) ? (/cl-hero/.test(els.vue.innerHTML || '') ? els.club : null) : /#flow|#restbig|#celebrate|session-head/.test(s) ? null : stub);
+  ctx.CSS ||= { escape: (x) => x }; ctx.document = new Proxy(stub, { get: (t, k) => (k === 'querySelector' ? q : k === 'activeElement' ? active : k === 'body' ? body : k === 'createElement' ? () => (els.cree = { tagName: 'BUTTON', closest: () => null, hasAttribute: () => false, remove() { if (active === els.cree) active = body; } }) : k === Symbol.toPrimitive ? () => '' : stub), set: () => true });
+  try { fn({ log, els, to: (x) => { active = x || body; }, press: (a, data) => { active = bouton(a, data); }, last: () => { const x = log.at(-1); log.length = 0; return x; } }); } finally { ctx.document = d; T.UI.tab = 'home'; T.UI.editTpl = null; T.UI.club = null; T.UI.progOpen = false; }
+};
+test('focus (v0.10.287) : ouvrir une séance dans l\'éditeur ou un club va au titre, revenir va au bouton d\'où l\'on vient ; jamais pris à une saisie', () => {
+  prog278(); T.UI.tab = 'settings'; T.UI.progOpen = true; focus285(({ press, last, els, log, to }) => {
+    T.render(); last(); press('edit-tpl', { id: 'tB' }); T.ACTIONS['edit-tpl']({ dataset: { id: 'tB' } }); expect([last(), els.titre.attrs['aria-label']], ['titre', 'Modifier «\u00a0Full body B\u00a0»']);
+    press('edit-tpl', { id: '' }); T.ACTIONS['edit-tpl']({ dataset: { id: '' } }); expect([last(), els.titre.attrs['aria-label']], ['edit-tpl:tB', undefined]);
+    press('edit-tpl', { id: 'tB' }); T.ACTIONS['edit-tpl']({ dataset: { id: 'tB' } }); expect(last(), 'titre', 'rouvrir la même séance : son titre, pas son bouton « Retour » :'); T.ACTIONS['edit-tpl']({ dataset: { id: '' } }); log.length = 0;
+    to(null); T.render(); expect(log, [], 'rien n\'avait le focus : rien ne bouge :'); to({ tagName: 'INPUT', closest: () => null }); T.ACTIONS['edit-tpl']({ dataset: { id: 'tB' } }); expect(log, [], 'saisie en cours ailleurs : elle garde le focus :');
+  });
+  const tab = T.UI.amisTab; cloudConf(); signedIn({ profile: { id: 'me', name: 'Léa', code: 'ABCD2345' }, cache: { friends: [], names: {}, feed: [], cheers: [], nudges: [], challenges: [], members: [], comments: [], guilds: [{ id: 'g1', name: 'Midi', code: 'CLUB2345', owner: 'me', color: 0 }], gmembers: [{ guild_id: 'g1', user_id: 'me', role: 'owner' }] } });
+  // feuille ouverte par un bouton qui n'est plus là quand elle se ferme (« Faire l'exercice suivant »)
+  T.UI.tab = 'settings'; focus285(({ press, last, to, els, log }) => { const st = ctx.setTimeout; let fin; ctx.setTimeout = (f, ms) => { if (ms === 240) f(); return 0; }; try { T.render(); press('parti', { id: 'x' }); T.showSheet(); to(null); last(); T.closeSheet(); expect(last(), 'titre');
+    seance279(); for (const doigt of [false, true]) { T.UI.mini = T.S.active.id; T.UI.tab = 'home'; T.render(); if (doigt) to(null); else press('other-session'); els.feuille.hidden = true; T.showSheet(); to(null); ctx.setTimeout = (f, ms) => { if (ms === 240) fin = f; return 0; }; T.UI.mini = null; T.closeSheet(); els.feuille.hidden = false; T.render(); log.length = 0; fin(); expect(last(), 'titre', `feuille qui mène à la séance, ${doigt ? 'au doigt' : 'au clavier'} :`); } T.S.active = null;
+    T.UI.tab = 'home'; T.render(); const ici = /data-action="(other-session|meal-add|weigh)"/.exec(els.vue.innerHTML)[1]; press(ici); els.feuille.hidden = true; T.showSheet(); to(null); log.length = 0; T.closeSheet(); fin(); expect(log, [`${ici}:`], 'feuille refermée au même endroit : son bouton :'); } finally { ctx.setTimeout = st; } });
+  T.UI.tab = 'friends'; T.UI.amisTab = 'clubs'; T.UI.club = null; try { focus285(({ press, last }) => {
+    T.render(); last(); press('club-open', { id: 'g1' }); T.ACTIONS['club-open']({ dataset: { id: 'g1' } }); expect(last(), 'club'); press('club-back'); T.ACTIONS['club-back']({ dataset: {} }); expect(last(), 'club-open:g1');
+  }); } finally { T.UI.amisTab = tab; cloudReset(); }
+});
+test('focus (v0.10.287) : reprendre une séance réduite se lit par son nom ; « Annuler » d\'un message, au clavier, ne laisse pas le focus nulle part', () => {
+  seance279(); T.UI.tab = 'home'; focus285(({ press, last, els, to, log }) => {
+    T.render(); press('sess-min'); T.ACTIONS['sess-min'](); last(); to(null); T.ACTIONS['sess-back'](); expect(last(), 'titre');
+    let undone = 0; T.toast('x', () => { undone++; }); to(els.cree); log.length = 0; els.cree.onclick(); expect([undone, log.length], [1, 1], 'au clavier :'); T.toast('x', () => { undone++; }); to(null); log.length = 0; els.cree.onclick(); expect([undone, log], [2, []], 'au doigt, rien ne bouge :');
+  }); T.S.active = null; T.UI.mini = null;
+});
+test('message (v0.10.287) : en séance, sous l\'en-tête et avec lui ; ailleurs, ou par-dessus le repos en grand, tout en haut', () => {
+  const at = (head, over, sheet = null) => { const d = ctx.document, S = new Set(), P = {}, t = { classList: { toggle: (c, on) => (on ? S.add(c) : S.delete(c)) }, style: { setProperty: (k, v) => { P[k] = v; } } }; ctx.document = new Proxy(stub, { get: (o, k) => (k === 'querySelector' ? (q) => (/restbig/.test(q) ? over || null : q === '#sheet' ? sheet : /session-head/.test(q) ? head : null) : stub) }); try { T.toastPlace(t); } finally { ctx.document = d; } return [S.has('low'), P['--ty']]; };
+  const H = (b) => ({ getBoundingClientRect: () => ({ bottom: b }) }); expect([at(H(60)), at(H(-105)), at(null), at(H(60), {})], [[true, '68px'], [true, '-97px'], [false, undefined], [false, undefined]]);
+  const F = (hidden, closing) => ({ hidden, classList: { contains: () => closing } }); expect([at(H(60), null, F(false, false)), at(H(60), null, F(false, true)), at(H(60), null, F(true, false))].map((x) => x[0]), [false, true, true], 'une feuille ouverte garde son titre visible ; en train de se fermer ou fermée :');
+  expect([/\.toast\.low \{ --tt: max\(var\(--ty\), calc\(env\(safe-area-inset-top\) \+ 14px\)\); top: var\(--tt\);/.test(css285()), /\.toast-undo \{ min-height: 42px;/.test(css285()), /data-action="fr-join"\]\[data-id\] \{ min-height: 42px; \}/.test(css285()), /data-action="period-del"\] \{ display: grid; place-items: center; width: 42px; height: 42px;/.test(css285())], [true, true, true, true]);
+});
+test('un nombre reste avec son unité (v0.10.287) : « repos 120 s » dans l\'éditeur, les programmes tout prêts et les programmes reçus', () => {
+  expect([T.glue('4 × 8 reps · 50 kg · repos 120 s'), T.glue('3 × 30 s · 5 sports')], ['4 × 8\u00a0reps · 50\u00a0kg · repos 120\u00a0s', '3 × 30\u00a0s · 5 sports']);
+  prog278(); T.S.templates[0].exercises[0].rest = 120; T.UI.openX = null; expect([/repos 120\u00a0s/.test(T.editTplView(T.S.templates[0])), /repos 120 s/.test(T.editTplView(T.S.templates[0]))], [true, false]);
+  box278((b) => { T.ACTIONS['pl-open']({ dataset: { id: T.PROGS[0].id } }); const h = b['#sheet-body'].innerHTML; expect([/repos \d+\u00a0s/.test(h), /repos \d+ s/.test(h)], [true, false]); });
+  box278((b) => { T.openTemplateInvite({ name: 'Dos', ex: [{ name: 'Tirage vertical', sets: 3, min: 8, max: 12, rest: 90 }] }); expect(/repos 90\u00a0s/.test(b['#sheet-body'].innerHTML), true); });
+});
+test('texte à 200 % (v0.10.287) : sauvegarde, étapes, « Depuis », compte et défis passent à la ligne au lieu d\'être coupés', () => {
+  const css = css285(), at = css.lastIndexOf('@media (max-width: 18em)'), b = css.slice(at); for (const r of ['.bk-acts { flex-wrap: wrap; }', '.mama-stages, .cy-life .grid2', '> [data-action="mama-learn"])', '.grid3:has(> [data-action="reset"])', '.feel-chips { grid-template-columns: repeat(2, minmax(0, 1fr)); }', '.acc-line > .mini { flex: 1 1 100%; }', '.fr-row:has(> .ch-ic) { flex-wrap: wrap; }', '.am-lb-row .am-bar { display: none; }', '.bell-n, .am-seg-n { min-width: 1.7em; height: 1.7em;', '.notif-bell .bell-n { top: -3px; right: -6px; font-size: .5rem; }', '.am-foot .am-said { order: 1; flex: 1 1 100%; }']) if (!b.includes(r)) throw new Error(r);
+  expect(/@media \(min-width: 18em\) and \(max-width: 21\.9em\) \{\s*\.outcomes button/.test(css), true, 'les réglages de 320 px ne touchent pas le texte agrandi :');
 });
 
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même

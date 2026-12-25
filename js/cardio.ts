@@ -502,7 +502,7 @@ export function cardioView() {
     ${S.settings.gps && gpsAble(act_(a)) ? `<p class="cd-gps" id="cd-gps">${gpsTxt(a, act_(a))}</p>` : ''}
     <div class="cd-next">${nb ? `${tr('Ensuite :')} <b>${esc(tr(nb.l))}</b> · ${fmtSec(nb.s)}` : `<b>${tr('Dernier bloc !')}</b>`}</div>
     ${timelineHTML(a.blocks, pos)}
-    <div class="row between small muted cd-tot"><span>${esc(stageTxt(a.track, a.stage))}</span><span>${tr('reste')} <b id="cd-left">${fmtDur(total - pos)}</b></span></div>
+    <div class="row between small muted cd-tot"><span>${esc(stageTxt(a.track, a.stage))}</span><span>${tr('reste {t}', { t: `<b id="cd-left">${fmtDur(total - pos)}</b>` })}</span></div>
     <div class="cd-ctrl"><button class="${paused ? 'primary' : 'tinted'} big with-ic" data-action="cd-pause">${paused ? `${ic('play')}${tr('Reprendre')}` : `${ic('pause')}${tr('Pause')}`}</button>
       <button class="plain with-ic" data-action="cd-skip" ${paused ? 'disabled' : ''}>${ic('skip')}${tr('Bloc suivant')}</button></div>
   </div>`;

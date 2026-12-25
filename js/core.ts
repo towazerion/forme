@@ -25,7 +25,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.286';
+export const APP_VERSION = '0.10.287';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -1118,6 +1118,8 @@ export const summarySession = () => (UI.summary?.id ? S.sessions.find((x) => x.i
 
 /* ---------------- Calculs ---------------- */
 
+/** v0.10.287 · un nombre ne se sépare pas de son unité en fin de ligne (« repos 120 s », « 6-10 reps », « 50 kg »). */
+export const glue = (s: string) => s.replace(/(\d) (?=(?:s|min|reps|pas|steps|kg|lb)\b)/g, '$1\u00a0');
 export const tplById = (id) => S.templates.find((t) => t.id === id);
 
 export function nextTemplate() {

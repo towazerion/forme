@@ -57,7 +57,7 @@ export function liftGoalsCard() {
 export function exGoalRow(name: string) {
   const g = goalsOn().find((x) => !x.done && norm(x.x) === norm(name)), assisted = /assist/i.test(name);
   if (assisted) return '';
-  return g ? `<button class="ex-memo" data-action="lg-open" data-id="${esc(g.id)}">${ic('target')}<span class="grow">${tr('Objectif')} : ${aimTxt(g)} · ${goalState(g).pct} %</span>${ic('chevR', 'chev')}</button>`
+  return g ? `<button class="ex-memo" data-action="lg-open" data-id="${esc(g.id)}">${ic('target')}<span class="grow">${tr('Objectif')}${tr(' :')} ${aimTxt(g)} · ${goalState(g).pct} %</span>${ic('chevR', 'chev')}</button>`
     : `<button class="ex-memo" data-action="lg-new" data-name="${esc(name)}">${ic('target')}<span class="grow"><span class="muted">${tr('Fixer un objectif')}</span></span>${ic('chevR', 'chev')}</button>`;
 }
 /** Proposition : environ 8 % au-dessus du meilleur récent, au palier de l'exercice, pour des reps du milieu de fourchette. */

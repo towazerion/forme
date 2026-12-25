@@ -97,7 +97,7 @@ export function openMuscle(g) {
     ${exs.length ? exs.map(({ t, x }) => `<div class="list-item mv-ex"><span class="grow">${esc(tr(x.name))}<br><span class="small muted">${esc(tr(t.name))} · ${tr(pl(x.sets) ? '{n} séries' : '{n} série', { n: x.sets })}</span></span>
       <button class="icon" data-action="mv-set" data-id="${x.id}" data-d="-1" ${x.sets <= 1 ? 'disabled' : ''} aria-label="${tr('Une série de moins')}">${ic('minus')}</button>
       <button class="icon ${adv === 'add' ? 'tinted' : ''}" data-action="mv-set" data-id="${x.id}" data-d="1" ${x.sets >= 8 ? 'disabled' : ''} aria-label="${tr('Une série de plus')}">${ic('plus')}</button></div>`).join('')
-      : `<p class="small muted">${tr('Aucun exercice pour ce muscle dans ta rotation : ajoutes-en un dans Profil › Mon programme.')}</p>`}
+      : `<p class="small muted">${tr('Aucun exercice pour ce muscle dans ton programme : ajoutes-en un dans Profil › Mon programme.')}</p>`}
     ${exs.length ? `<p class="small muted" style="margin-top:8px">${tr(adv === 'add' ? 'Ajoute une série à un exercice : le prévu se met à jour.' : adv === 'cut' ? 'Avec trop de séries, tu récupères mal : retires-en une ou deux.' : 'Le programme est dans la fourchette.')}</p>` : ''}
     <button class="plain block" data-action="sheet-close" style="margin-top:8px">${tr('Fermer')}</button>`;
   showSheet();

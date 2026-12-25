@@ -8,7 +8,7 @@ import { MAMA_DANGER, POST_SYM, PREG_SYM, mamaCard, mamaEnter, mamaFresh, mamaFo
 import { GOALS, profileOf } from './plan.ts';
 import { render } from './render.ts';
 import { startSession } from './session.ts';
-import { buzz, closeSheet, ic, showSheet, toast } from './ui.ts';
+import { buzz, closeSheet, ic, showSheet, toast, undoWord } from './ui.ts';
 
 /* Forme · cycle.ts : cycle menstruel. Suivi des règles, phases estimées, ressenti du jour, signaux de santé,
    et ce qu'on en fait pour l'entraînement et l'assiette.
@@ -449,7 +449,7 @@ export function cycleCard(foot = '') {
   const P = cyPeriods(), last = P[P.length - 1], open = last && last.open && daysBetween(last.s, today) < 10;
   const feel = L ? [L.en ? tr('énergie {e}', { e: tr(CY_ENERGY[L.en]).toLowerCase() }) : '', ...(L.sym || []).map((s) => tr([...CY_SYM, ...POST_SYM].find(([id]) => id === s)?.[1] || ''))].filter(Boolean).slice(0, 3).join(' · ') : '';
   const ph = C && C.phase ? PHASES[C.phase] : null;
-  return `<div class="card cycle-card" style="--cy:${ph ? ph.color : 'var(--muted)'}">
+  return `<div class="card cycle-card" style="--cy:${ph ? ph.color : 'var(--muted)'}${C?.phase === 'ovulation' ? ';--cy-k:50%' : ''}">
     <div class="cy-top">
       ${C && !(C.late > 60) ? cycleRing(C) : `<span class="cy-badge">${ic('drop')}</span>`}
       <span class="grow"><span class="sub">${C ? (C.hormonal ? tr('Contraception hormonale') : ph ? tr(ph.name) : '') : tr('Ton cycle')}${C && !C.hormonal && C.conf === 'low' && C.phase !== 'menses' ? ` <span class="pill">${tr('estimé')}</span>` : ''}</span>
@@ -460,8 +460,8 @@ export function cycleCard(foot = '') {
     ${moodLine(today)}
     ${menoAsk(today) ? menoAskHTML() : alerts[0]?.ask ? cyAskHTML(last) : alerts[0] ? `<button class="cy-alert ${alerts[0].tone}" data-action="cycle-open">${ic('info')}<span class="grow">${esc(alerts[0].title)}</span>${ic('chevR', 'chev')}</button>` : ''}
     <div class="cy-acts">
-      ${open && periodUndoable() ? `<button class="tinted with-ic cy-undo" data-action="period-undo" aria-label="${tr('Annuler « J\'ai mes règles »')}">${ic('undo')}${tr('Annuler')}</button>`
-        : `<button class="tinted with-ic" data-action="${open ? 'period-end' : 'period-start'}" aria-label="${tr(open ? 'Noter la fin des règles aujourd\'hui' : 'Noter le début des règles aujourd\'hui')}">${ic('drop')}${tr(open ? 'Règles finies' : 'J\'ai mes règles')}</button>`}
+      ${open && periodUndoable() ? `<button class="tinted with-ic cy-undo" data-action="period-undo" aria-label="${tr('Annuler « J\'ai mes règles »')}">${ic('undo')}${undoWord()}</button>`
+        : `<button class="tinted with-ic" data-action="${open ? 'period-end' : 'period-start'}" aria-label="${tr(open ? 'Règles finies : noter la fin aujourd\'hui' : 'J\'ai mes règles : noter le début aujourd\'hui')}">${ic('drop')}${tr(open ? 'Règles finies' : 'J\'ai mes règles')}</button>`}
       <button class="tinted with-ic" data-action="cycle-checkin" aria-label="${tr('Noter mon ressenti du jour')}">${ic(L ? 'check' : 'plus')}${tr('Ressenti')}</button>
       <button class="icon cy-go" data-action="cycle-open" aria-label="${tr('Voir mon cycle')}">${ic('chevR')}</button>
     </div>${foot}
@@ -543,7 +543,7 @@ export function openCycle() {
   const inP = P.length && P[P.length - 1].open && daysBetween(P[P.length - 1].s, today) < 10;
   $('#sheet-body').innerHTML = `
     <div class="grid2 cy-quick">${inP ? '' : `<button class="tinted with-ic" data-action="period-start">${ic('drop')}${tr('J\'ai mes règles')}</button>`}<button class="tinted with-ic" data-action="cycle-checkin">${ic(cyLogOf(today) ? 'check' : 'plus')}${tr('Ressenti')}</button></div>
-    ${C && !C.hormonal ? `<div class="cy-now" style="--cy:${PHASES[C.phase].color}">${cycleRing(C, 92)}<div class="grow">${C.late > 60 ? `<b>${tr('Pas de règles notées depuis le {d}', { d: fmtDate(C.start, { day: 'numeric', month: 'long' }) })}</b></div></div>` : `<b>${tr(PHASES[C.phase].name)}</b>
+    ${C && !C.hormonal ? `<div class="cy-now" style="--cy:${PHASES[C.phase].color}${C.phase === 'ovulation' ? ';--cy-k:50%' : ''}">${cycleRing(C, 92)}<div class="grow">${C.late > 60 ? `<b>${tr('Pas de règles notées depuis le {d}', { d: fmtDate(C.start, { day: 'numeric', month: 'long' }) })}</b></div></div>` : `<b>${tr(PHASES[C.phase].name)}</b>
       <p class="small muted">${esc(phaseBody(C))}</p>
       <p class="small">${C.next < today ? tr('Elles étaient attendues vers le <b>{d}</b>', { d: fmtDate(C.next, { day: 'numeric', month: 'long' }) }) : tr('Prochaines règles vers le <b>{d}</b>', { d: fmtDate(C.next, { day: 'numeric', month: 'long' }) })}${C.conf === 'low' ? tr(' (estimation : il faut 2 ou 3 cycles notés pour qu\'elle s\'affine)') : ''}.</p></div></div>`}` : ''}
     ${alerts.map((a) => `<div class="note ${a.tone} cy-note"><b>${esc(a.title)}</b><br>${esc(a.text)}${a.ask ? `<div class="cy-ask-btns"><button class="tinted" data-action="cy-ask-yes">${tr('Elles sont venues : noter la date')}</button><button class="plain" data-action="cy-ask-no">${tr('Pas encore')}</button></div>` : ''}${a.id === 'late' ? `<button class="tinted block mama-late" data-action="mama-switch" data-v="preg">${tr('Enceinte ? Passer en mode grossesse')}</button>` : ''}</div>`).join('')}

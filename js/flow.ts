@@ -93,7 +93,7 @@ function draw() {
   const same = el.dataset.i !== undefined && document.activeElement?.closest?.('#flow') ? (document.activeElement as any).dataset?.action : null;
   el.className = `flow ${CLS[b.k]} ${paused ? 'paused' : ''}`;
   el.dataset.i = String(FL.i);
-  el.innerHTML = `<div class="flow-head"><div class="grow"><b>${esc(o.title)}</b><div class="sub">${work.length > 1 ? `${Math.min(n, work.length)} / ${work.length} · ` : ''}${tr('reste')} <span id="fl-left">${fmtDur(flowSec(o.blocks.slice(FL.i)) - into())}</span></div></div>
+  el.innerHTML = `<div class="flow-head"><div class="grow"><b>${esc(o.title)}</b><div class="sub">${work.length > 1 ? `${Math.min(n, work.length)} / ${work.length} · ` : ''}${tr('reste {t}', { t: `<span id="fl-left">${fmtDur(flowSec(o.blocks.slice(FL.i)) - into())}</span>` })}</div></div>
       <button class="icon" data-action="flow-quit" aria-label="${tr('Arrêter')}">${ic('x')}</button></div>
     <div class="flow-body">
       ${b.art || ''}
@@ -175,7 +175,7 @@ export const ACTIONS_FLOW: Record<string, (el: any) => any> = {
       if (!FL.pause) { FL.pause = Date.now(); draw(); }
       const n = Math.max(1, Math.round(s / 60)); openChoices(tr('Tu as fait {n} min', { n }), [
         { action: 'flow-keep', html: `<b>${tr('Noter {n} min', { n })}</b><span class="small muted">${tr('ce que tu as fait est gardé')}</span>` },
-        { action: 'flow-go-on', html: `<b>${tr('Continuer')}</b>` }, { action: 'flow-drop', html: `<b>${tr('Ne rien garder')}</b>` }]);
+        { action: 'flow-go-on', html: `<b>${tr('Continuer')}</b>` }, { action: 'flow-drop', html: `<b>${tr('Ne rien garder')}</b>` }], false);
       return;
     }
     FL.sec += into(); if (!FL.o.silentEnd && FL.sec >= 0.5 * flowSec(FL.o.blocks)) return finish(true); if (FL.o.silentEnd) FL.o.done = undefined; finish(false);

@@ -1,12 +1,12 @@
 import { eveSay } from './foodlog.ts';
 import { miniRest } from './pace.ts';
 import { restSaid, tickBig } from './restbig.ts';
-import { pl, tr } from './i18n.ts';
+import { getLang, pl, tr } from './i18n.ts';
 import { cardioTick } from './cardio.ts';
 import { $, esc, fmtDur, kg, S, smooth, UI } from './core.ts';
 import { stopScan } from './nutrition.ts';
 import type { Ev } from './types.ts';
-import { focusSig } from './render.ts';
+import { focusAfter, focusSig, headsBefore, placeNow } from './render.ts';
 
 /* Forme · ui.ts : Son, vibrations, minuteur de repos, petits composants (icônes, feuilles, mascotte).
    Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
@@ -183,21 +183,31 @@ setInterval(() => {
    ========================================================= */
 
 let toastTimer = 0;
-/** Petit message en haut de l'écran. Avec undo : un bouton « Annuler » (5 s) pour rattraper un appui par erreur. */
+/** v0.10.287 · « Annuler » qui défait ce qu'on vient de faire : « Undo » en anglais, alors que fermer une question se dit « Cancel ». */
+export const undoWord = () => (getLang() === 'en' ? 'Undo' : 'Annuler');
+/** v0.10.287 · en séance, le message se pose sous l'en-tête et le suit : il cachait le temps restant et « Mettre en petit » pendant 8 s. En-tête hors de l'écran : tout en haut, comme ailleurs. */
+export function toastPlace(t = $('#toast')) {
+  const s = $('#sheet'), over = document.querySelector('#flow, #restbig, #celebrate') || (s && !s.hidden && !s.classList.contains('closing')), h = over ? null : document.querySelector('#view .session-head');
+  t.classList.toggle('low', !!h); if (h) t.style.setProperty('--ty', `${Math.round(h.getBoundingClientRect().bottom + 8)}px`);
+}
+const toastFollow = () => { const t = $('#toast'); if (t?.classList.contains('show')) toastPlace(t); };
+window.addEventListener('scroll', toastFollow, { passive: true }); window.addEventListener('forme:sheet', toastFollow);
 export const hideToast = () => { $('#toast')?.classList.remove('show', 'has-undo'); };
+/** Petit message en haut de l'écran. Avec undo : un bouton « Annuler » (5 s) pour rattraper un appui par erreur. */
 export function toast(msg, undo?: () => void, label = '') {
   const t = $('#toast');
   t.textContent = msg;
   t.classList.toggle('has-undo', !!undo);
   if (undo) {
     const b = document.createElement('button');
-    b.type = 'button'; b.className = 'toast-undo'; b.textContent = label || tr('Annuler');
+    b.type = 'button'; b.className = 'toast-undo'; b.textContent = label || undoWord();
     // v0.10.122 : une seule fois, et plus jamais après la disparition du message (sinon un ancien « Annuler », encore
     // atteignable au clavier ou au lecteur d'écran, remettait une vieille liste par-dessus les ajouts suivants)
-    b.onclick = () => { b.onclick = null; b.remove(); clearTimeout(toastTimer); t.classList.remove('show', 'has-undo'); undo(); };
+    // v0.10.287 : au clavier, le focus partait avec le bouton : la série à faire, sinon le titre
+    b.onclick = () => { const had = document.activeElement === b; b.onclick = null; b.remove(); clearTimeout(toastTimer); t.classList.remove('show', 'has-undo'); undo(); if (had) focusAfter(null, []); };
     t.append(' ', b);
   }
-  t.classList.add('show');
+  toastPlace(t); t.classList.add('show');
   clearTimeout(toastTimer);
   // v0.10.193 : « Annuler » reste tant qu'il a le focus (lecteur d'écran, clavier), puis 8 s au lieu de 5
   if (undo) { t.onfocusin = () => clearTimeout(toastTimer); t.onfocusout = () => { clearTimeout(toastTimer); toastTimer = setTimeout(hide, 3000); }; } else t.onfocusin = t.onfocusout = null;
@@ -249,15 +259,16 @@ export function renderStep(bump = false) {
   // v0.10.193 : valeur annoncée après + ou −
   if (bump) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); srSay(`${el.value} ${SH.unit || ''}`.trim()); }
 }
-export function openChoices(title, items) {
+/** cancel : false si l'un des choix dit déjà « Continuer » (deux façons de ne rien changer, dont une muette). */
+export function openChoices(title, items, cancel = true) {
   $('#sheet-title').textContent = title;
   $('#sheet-body').innerHTML = items.map((it) => `<button class="block choice menu-item" data-action="${it.action}" ${Object.entries<any>(it.data || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')}>${it.html}</button>`).join('') +
-    `<button class="plain block" data-action="sheet-close" style="margin-top:6px">${tr('Annuler')}</button>`;
+    (cancel ? `<button class="plain block" data-action="sheet-close" style="margin-top:6px">${tr('Annuler')}</button>` : '');
   showSheet();
 }
 /* La feuille prend le focus à l'ouverture (clavier, lecteur d'écran) et le rend à la fermeture. */
 export let sheetFrom = null;
-let sheetSig: string | null = null;
+let sheetSig: string | null = null, sheetNear: string[] = [], sheetWhere = '';
 let sheetTimer = 0;
 /** v0.9.72 · fenêtre ouverte (feuille, célébration) : le reste de la page devient inerte (ni clic, ni Tab, ni lecteur d'écran) ;
     les annonces (toast) et la fenêtre elle-même restent actives. */
@@ -293,7 +304,7 @@ export function showSheet() {
   if (!s.hidden) s.dataset.swap = String(Date.now());
   s.classList.remove('closing');
   s.classList.toggle?.('over', !!document.querySelector?.('#flow, #restbig'));   // v0.10.218 : par-dessus un lecteur plein écran (z-index 85), sinon la question s'ouvre dessous, invisible
-  if (s.hidden) { sheetFrom = document.activeElement; sheetSig = focusSig(sheetFrom); s.hidden = false; setModal(true); s.querySelector?.('.sheet-panel')?.focus?.({ preventScroll: true }); }
+  if (s.hidden) { sheetFrom = document.activeElement; sheetSig = focusSig(sheetFrom); sheetNear = headsBefore(sheetFrom); sheetWhere = placeNow(); s.hidden = false; setModal(true); s.querySelector?.('.sheet-panel')?.focus?.({ preventScroll: true }); }
   // v0.10.164 : feuille remplacée pendant sa fermeture (le bouton touché a disparu) : le focus revient dans la feuille au lieu de tomber sur la page
   else if (!s.contains?.(document.activeElement)) s.querySelector?.('.sheet-panel')?.focus?.({ preventScroll: true });
   globalThis.dispatchEvent?.(new Event('forme:sheet'));   // v0.9.89 : la garde du bouton Retour suit l'ouverture (main.ts)
@@ -311,7 +322,10 @@ export function closeSheet() {
     const p = s.querySelector?.('.sheet-panel'); if (p?.style) p.style.transform = '';
     // v0.10.122 : l'écran a souvent été redessiné entre-temps : on retrouve le même bouton par ses attributs
     const back = sheetFrom?.isConnected ? sheetFrom : (fromSig && document.querySelector?.('#view')?.querySelector(fromSig)) || document.querySelector?.<HTMLElement>('#flow .flow-ctrl .primary, #flow .flow-ctrl .tinted');
-    if (back) try { back.focus?.({ preventScroll: true }); } catch (e) { /* ignoré */ }
+    // v0.10.287 : bouton parti pendant la feuille (« Faire l'exercice suivant ») : le focus ne tombait nulle part. Feuille qui mène ailleurs (« Autre séance », « Mettre en petit ») : au titre, même sans focus avant (doigt)
+    const over = document.querySelector?.('#flow, #restbig, #celebrate, #onboard:not(.closing), #gate:not(.closing)'), went = !over && !!sheetFrom && placeNow() !== sheetWhere;
+    if (back && !went) try { back.focus?.({ preventScroll: true }); } catch (e) { /* ignoré */ }
+    else if (sheetFrom && !over) focusAfter(fromSig, sheetNear, went);
     sheetFrom = null;
     globalThis.dispatchEvent?.(new Event('forme:sheet'));
   }, 240);

@@ -89,8 +89,8 @@ export function sessionView() {
     const det = UI.exDetails, adv = !!S.settings.advanced;
     // v0.10.279 : une série de plus, une de moins, retirer : pour tout le monde (l'ordre reste au mode avancé)
     const tweak = `<div class="sx-tools ${adv ? '' : 'simple'}">
-        <button class="plain" data-action="sx-set" data-i="${i}" data-d="1">${ic('plus')}${tr('Série')}</button>
-        <button class="plain" data-action="sx-set" data-i="${i}" data-d="-1" ${it.sets <= Math.max(1, it.setsDone) ? 'disabled' : ''}>${ic('minus')}${tr('Série')}</button>
+        <button class="plain" data-action="sx-set" data-i="${i}" data-d="1" aria-label="${tr('Une série de plus')}">${ic('plus')}${tr('Série')}</button>
+        <button class="plain" data-action="sx-set" data-i="${i}" data-d="-1" ${it.sets <= Math.max(1, it.setsDone) ? 'disabled' : ''} aria-label="${tr('Une série de moins')}">${ic('minus')}${tr('Série')}</button>
         ${adv ? `<button class="plain" data-action="sx-move" data-i="${i}" data-d="-1" ${i ? '' : 'disabled'} aria-label="${tr('Monter l\'exercice')}">${ic('up')}</button>
         <button class="plain" data-action="sx-move" data-i="${i}" data-d="1" ${i < a.items.length - 1 ? '' : 'disabled'} aria-label="${tr('Descendre l\'exercice')}">${ic('up', 'flip')}</button>` : ''}
         ${!it.setsDone && !it.outcome ? `<button class="plain danger-text" data-action="sx-del" data-i="${i}" aria-label="${tr('Retirer de la séance')}">${ic('x')}${adv ? '' : tr('Retirer')}</button>` : ''}</div>`;
@@ -139,7 +139,7 @@ export function sessionView() {
         <button class="tinted" data-action="stuck" data-i="${i}">${tr('Solutions')}</button></div>` : ''}
       ${it.gap && !it.outcome && !it.setsDone ? `<div class="hint">${it.gapF ? tr('Pas fait depuis {n} semaines : charge à {p} %. Elle remonte vite si ça passe.', { n: Math.round(it.gap / 7), p: Math.round(it.gapF * 100) }) : tr('Pas fait depuis {t} : un peu moins de reps aujourd\'hui.', { t: it.gap >= 14 ? tr('{n} semaines', { n: Math.round(it.gap / 7) }) : tr('{n} jours', { n: it.gap }) })}</div>` : ''}
       <div class="set-row ${canAdj(it) && !needW ? '' : 'solo'}"><div class="dots">${dots}</div>${needW ? '' : repAdjHTML(it, i)}</div>
-      ${warmLeft && !it.setsDone && !it.outcome ? `<button class="warm-next" data-action="warm-set" data-i="${i}" data-k="${wd}">${ic('flame')}<span class="grow"><b>${tr('Pour t\'échauffer, {a} sur {b}', { a: wd + 1, b: warm.length })}</b><small>${tr('{n} reps légères à {w}', { n: warm[wd].reps, w: `${kg(warm[wd].w)} ${U()}` })}</small></span><span class="warm-check">${ic('check')}</span></button>` : ''}
+      ${warmLeft && !it.setsDone && !it.outcome ? `<button class="warm-next" data-action="warm-set" data-i="${i}" data-k="${wd}">${ic('flame')}<span class="grow"><b>${tr('Pour t\'échauffer, {a} sur {b}', { a: wd + 1, b: warm.length })}</b><small>${tr('{n} reps légères à {w}', { n: warm[wd].reps, w: `${kg(warm[wd].w)}\u00a0${U()}` })}</small></span><span class="warm-check">${ic('check')}</span></button>` : ''}
       ${dropNow(it, a, i) ? `<div class="tech-line drop-now">${ic('zap')}<span>${dropLine(it)}</span></div>` : ''}
       ${techLine(it, a, i) && it.setsDone < it.sets && !it.outcome ? `<div class="tech-line">${ic('zap')}<span>${techLine(it, a, i)}</span></div>` : ''}
       ${careHint(it)}

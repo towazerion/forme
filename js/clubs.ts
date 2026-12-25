@@ -1,3 +1,4 @@
+import { bravoLabel } from './feedlife.ts';
 import { calm, boardRow } from './duo.ts';
 import { clubFriends, shareText } from './moves.ts';
 import { LOC, pl, tr } from './i18n.ts';
@@ -165,7 +166,7 @@ export function clubPageHTML(id, c = cloudCache()) {
     const bits = esc([agoTxt(e.created_at), `${v.min} min`, e.kind === 'cardio' ? (v.km ? distT(v.km) : '') : v.sets ? tr(pl(v.sets) ? '{n} séries' : '{n} série', { n: v.sets }) : '', v.rec ? tr(pl(v.rec) ? '{n} records' : '{n} record', { n: v.rec }) : ''].filter(Boolean).join(' · '));
     const thisWeek = dk(new Date(e.created_at)) >= weekStartIso;
     const side = mine ? (cheers.length ? `<span class="am-chip">${ic('heart')}<small>${cheers.length}</small></span>` : thisWeek ? `<span class="cl-plus">${tr('+1 pour le club')}</span>` : '')
-      : `<button class="am-chip ${my ? 'on' : ''}" data-action="fr-cheer" data-id="${e.id}" data-k="${my || 'bravo'}" aria-pressed="${!!my}" aria-label="${tr(my ? 'Retirer ton bravo' : 'Dire bravo')}">${ic('thumb')}${cheers.length ? `<small>${cheers.length}</small>` : ''}</button>`;
+      : `<button class="am-chip ${my ? 'on' : ''}" data-action="fr-cheer" data-id="${e.id}" data-k="${my || 'bravo'}" aria-pressed="${!!my}" aria-label="${bravoLabel(e, my, me, c)}">${ic('thumb')}${cheers.length ? `<small>${cheers.length}</small>` : ''}</button>`;
     return `<div class="cl-ev">${byId.has(e.user_id) ? memberAv(byId.get(e.user_id)) : avatar(e.user_id, who, mine)}<button class="grow cl-see" data-action="post-open" data-id="${e.id}"><b>${esc(who)} · ${esc(tr(d.n || (e.kind === 'cardio' ? 'Cardio' : 'Séance')))}</b><small>${bits}</small></button>${side}</div>`;
   };
   const wait = clubWaiting(g, c), ping = (cls) => `<button class="${cls}" data-action="club-ping" data-id="${g.id}">${tr(wait.length > 1 ? 'Leur écrire' : 'Lui écrire')}</button>`;

@@ -1,4 +1,4 @@
-import { own, tr } from './i18n.ts';
+import { own, tr, pl } from './i18n.ts';
 import { cloudPut, cloudQueue, cloudState, cloudUser, cloudPushFresh, cloudPushSummary } from './cloud.ts';
 import { S, U, addDays, avg7, dk, esc, fmtDate, fromKey, fromKg, kg, norm, toKg, weekStart, dbGear, catalogOf } from './core.ts';
 import { mamaQuiet } from './mama.ts';
@@ -248,7 +248,7 @@ const famRow = (f: FamState) => `<div class="lv-row">${emblem(f.t, 40)}<span cla
 /** Petite pastille de l'accueil. */
 export function levelChip() {
   const L = levelState();
-  return L.t >= 0 ? `<button class="rank-chip" data-action="rank-open" aria-label="${tr('Mon niveau de force')} : ${levelName(L.t)}">${emblem(L.t, 30)}<b>${levelName(L.t)}</b></button>`
+  return L.t >= 0 ? `<button class="rank-chip" data-action="rank-open" aria-label="${tr('Mon niveau de force')}${tr(' :')} ${levelName(L.t)}">${emblem(L.t, 30)}<b>${levelName(L.t)}</b></button>`
     : `<button class="rank-chip lv-none" data-action="rank-open" aria-label="${tr('Mon niveau de force')}">${emblem(0, 30, 'off')}<b>${tr('Niveau')}</b></button>`;
 }
 /** Carte de l'onglet Progrès › Force. */
@@ -323,7 +323,7 @@ export function levelGainHTML(s) {
   const early = levelEarly(L), pull = (early || S.sessions.length < 4) && t < LV_MAX ? tr('Prochain niveau : {x}', { x: tr(LV_NAMES[t + 1]) }) : lag ? lagTxt(lag, t) : tr('Tout en haut');   // v0.10.271 : premier jour, pas « 16 kg × 12 » (le double de ce qu'on vient de soulever, sans dire sur quoi)
   return `<button class="card rank-gain ${up && !early ? 'promo' : ''}" data-action="rank-open" style="--rk:${RANK_TIERS[t].c[1]}">
     ${emblem(t, up && !early ? 92 : 56, up && !early ? 'promo-em' : '')}
-    <span class="grow">${early ? `<span class="sub">${tr('Première estimation : {a} mouvements sur {b}', { a: L.fams.length, b: FAMS.length })}</span>` : up ? `<span class="sub">${tr(s.lvAgain ? 'Niveau retrouvé !' : 'Nouveau niveau !')}</span>` : `<span class="sub">${tr('Niveau de force')}</span>`}<b class="rank-name sm">${tr(LV_NAMES[t])}</b>
+    <span class="grow">${early ? `<span class="sub">${tr(pl(L.fams.length) ? 'Première estimation : {a} mouvements sur {b}' : 'Première estimation : {a} mouvement sur {b}', { a: L.fams.length, b: FAMS.length })}</span>` : up ? `<span class="sub">${tr(s.lvAgain ? 'Niveau retrouvé !' : 'Nouveau niveau !')}</span>` : `<span class="sub">${tr('Niveau de force')}</span>`}<b class="rank-name sm">${tr(LV_NAMES[t])}</b>
       <span class="small muted">${pull}</span>
       ${t < LV_MAX ? `<span class="bar rank-bar" style="margin-top:8px"><i style="width:${Math.round(L.pct * 100)}%"></i></span>` : ''}</span></button>`;
 }

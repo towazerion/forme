@@ -130,7 +130,7 @@ export function postCard(e, c, me, opts: any = {}) {
   const ami = !mine && !opts.pub && (c.friends || []).some((f) => f.id === e.user_id && f.status === 'friend');
   return `<article class="card am-post" id="post-${e.id}">
     <div class="am-post-h">${ami ? `<button class="pub-who grow" data-action="fr-open" data-id="${esc(e.user_id)}">${who2}</button>` : opts.pub ? `<button class="pub-who grow" data-action="pub-profile" data-id="${esc(e.user_id)}">${who2}</button>` : who2}${opts.pub ? followBtn(e.user_id, opts.pub.following) : ''}
-      ${mine && d.u ? visChip(e) : ''}<button class="am-menu" data-action="post-menu" data-id="${e.id}" aria-label="${tr('Plus d\'options')}">${ic('dots')}</button></div>
+      ${mine && d.u ? visChip(e) : ''}<button class="am-menu" data-action="post-menu" data-id="${e.id}" aria-label="${mine ? tr('Plus d\'options, ta séance') : tr('Plus d\'options, séance de {x}', { x: esc(who) })}">${ic('dots')}</button></div>
     ${d.ph && opts.pub && !mine && !PUB_PHOTOS.has(feedPhotoPath(e.user_id, d.u)) ? (FEED_NOTHUMB.has(feedThumbPath(e.user_id, d.u))
       ? `<button class="am-photo thumb nothumb ready" data-action="pub-photo" data-full="${esc(feedPhotoPath(e.user_id, d.u))}">${ic('camera')}${tr('Voir la photo')}</button>`
       : `<button class="am-photo thumb" data-action="pub-photo" data-ph="${esc(feedThumbPath(e.user_id, d.u))}" data-full="${esc(feedPhotoPath(e.user_id, d.u))}" aria-label="${tr('Photo de la séance de {x}, toucher pour l\'agrandir', { x: esc(who) })}"></button>`)

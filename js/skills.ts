@@ -230,7 +230,7 @@ function openFeel(r: SkillRun) {
 export function skillHomeCard() {
   const r = runs().find((x) => skillDue(x) && !skillBlock(skillOf(x.id))); if (!r) return '';
   const K = skillOf(r.id);
-  return `<button class="card mob-card row nowrap" data-action="sk-open" data-id="${K.id}"><span class="cd-ic">${ic(K.ic)}</span><span class="grow"><b>${tr(K.name)} : ${esc(aimTxtOf(K, r.aim))}</b><small>${needTest(r) ? tr('Test du jour') : `${tr('Séance {a} sur {b} avant le prochain test', { a: r.n + 1, b: RETEST })} · ${skillMin(r)} min`}</small></span>${ic('chevR', 'chev')}</button>`;
+  return `<button class="card mob-card row nowrap" data-action="sk-open" data-id="${K.id}"><span class="cd-ic">${ic(K.ic)}</span><span class="grow"><b>${tr(K.name)}${tr(' :')} ${esc(aimTxtOf(K, r.aim))}</b><small>${needTest(r) ? tr('Test du jour') : `${tr('Séance {a} sur {b} avant le prochain test', { a: r.n + 1, b: RETEST })} · ${skillMin(r)} min`}</small></span>${ic('chevR', 'chev')}</button>`;
 }
 export function skillCard() {   // v0.10.261 : Progrès ne montre que ce qu'on a commencé ; la porte d'entrée est « Autre séance »
   if (!runs().length) return '';
