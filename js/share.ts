@@ -164,7 +164,7 @@ export const shareYear = (y) => openCard('year', +y, tr('Bilan de {x}', { x: Str
 /** Aperçu de l'image, puis « Partager » (feuille de partage du téléphone) ou « Enregistrer ». */
 let shareGen = 0;
 // v0.10.188 : un bouton Fermer dans chaque état (sans touche Échap ni geste retour, on restait coincé dans la feuille)
-const closeBtn = () => `<button class="plain block" data-action="sheet-close">${tr('Fermer')}</button>`;
+const closeBtn = () => ``;
 export async function openShareImage(title, make, file, alt, text) {
   $('#sheet-title').textContent = title;
   const g = String(++shareGen);

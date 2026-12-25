@@ -25,7 +25,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.297';
+export const APP_VERSION = '0.10.298';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -615,7 +615,7 @@ export function openExPicker(keep = false) {
     <div id="ex-filts">${exFiltersHTML()}</div>
     <div id="ex-list" class="food-list tall">${exListHTML()}</div>
     <button class="block" data-action="cx-open" style="margin-top:10px">${tr('Exercice perso')}</button>
-    ${UI.pickFor == null && tplById(UI.editTpl) ? `<button class="primary block" id="ex-done" data-action="sheet-close" style="margin-top:6px">${pickedTxt()}</button>` : `<button class="plain block" data-action="sheet-close" style="margin-top:6px">${tr('Fermer')}</button>`}`;
+    ${UI.pickFor == null && tplById(UI.editTpl) ? `<button class="primary block" id="ex-done" data-action="sheet-close" style="margin-top:6px">${pickedTxt()}</button>` : ``}`;
   showSheet(); fillDemos();
 }
 /** Bas de la liste, quand on compose une séance : combien d'exercices elle a. */
@@ -1263,8 +1263,7 @@ export function openPlates(i) {
     ${cur !== 'none' && it.w ? platesHTML(liveW(it), cur, true) : ''}
     <div class="section-label">${tr('Avec quoi tu charges ?')}</div>
     ${Object.entries<any>(BARS).map(([k, b]) => `<button class="block choice ${k === cur ? 'on' : ''}" data-action="plate-type" data-i="${i}" data-t="${k}"><b>${tr(b.label)}</b><span class="small muted">${k === 'bar' || k === 'ez' ? tr('barre de {w}', { w: `${kgP(barW(k))} ${U()}` }) : tr(b.sub)}</span></button>`).join('')}
-    ${cur !== 'none' ? gearHTML() : catalogOf(it.name)?.equip === 'd' ? dbHTML() : ''}
-    <button class="plain block" data-action="sheet-close" style="margin-top:8px">${tr('Fermer')}</button>`;
+    ${cur !== 'none' ? gearHTML() : catalogOf(it.name)?.equip === 'd' ? dbHTML() : ''}`;
   showSheet();
 }
 /** Mes disques et ma barre (v0.9.43) : depuis la feuille Disques d'un exercice, ou Profil › Mon matériel. */
@@ -1336,7 +1335,7 @@ export function nearDumbbells(w) {
 export function openGear() {
   UI.gearI = null;
   $('#sheet-title').textContent = tr('Mes disques');
-  $('#sheet-body').innerHTML = `${gearHTML()}<button class="plain block" data-action="sheet-close" style="margin-top:8px">${tr('Fermer')}</button>`;
+  $('#sheet-body').innerHTML = `${gearHTML()}`;
   showSheet();
 }
 /** Change l'unité des charges : programme, historique, séance en cours et paliers convertis une fois. */

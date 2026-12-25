@@ -136,8 +136,7 @@ export function openProgs() {
   const list = PROGS.filter((P) => P.place === cur && progOk(P)).sort((a, b) => Math.abs(rank[a.lv] - me) - Math.abs(rank[b.lv] - me));
   $('#sheet-title').textContent = tr('Programmes tout prêts');
   $('#sheet-body').innerHTML = `<div class="seg mini portion-mode pl-seg" role="radiogroup" aria-label="${tr('Où t\'entraînes-tu ?')}">${[['gym', 'Salle'], ['home', 'Maison'], ['bw', 'Poids du corps']].map(([k, l]) => `<button class="${cur === k ? 'on' : ''}" role="radio" aria-checked="${cur === k}" data-action="pl-place" data-v="${k}">${tr(l)}</button>`).join('')}</div>
-    ${list.map((P) => `<button class="food-row pl-row" data-action="pl-open" data-id="${P.id}"><span class="grow"><b>${tr(P.name)}</b><br><span class="small muted">${tr(P.sub)}</span><br><span class="small muted">${daysTxt(P.days)} · ~${progMin(P)} min · ${tr(LEVELS[P.lv].name)}</span></span>${ic('chevR', 'chev')}</button>`).join('')}
-    <button class="plain block" data-action="sheet-close" style="margin-top:10px">${tr('Fermer')}</button>`;
+    ${list.map((P) => `<button class="food-row pl-row" data-action="pl-open" data-id="${P.id}"><span class="grow"><b>${tr(P.name)}</b><br><span class="small muted">${tr(P.sub)}</span><br><span class="small muted">${daysTxt(P.days)} · ~${progMin(P)} min · ${tr(LEVELS[P.lv].name)}</span></span>${ic('chevR', 'chev')}</button>`).join('')}`;
   showSheet();
 }
 export function openProg(id: string) {

@@ -3,21 +3,36 @@
    Une feuille fermée d'un appui à côté, tirée vers le bas ou quittée par Retour jetait ce qui était écrit, sans un mot (10 formulaires sur 11).
    Le contenu est gardé tel quel quelques secondes : « Modifications non enregistrées · Reprendre ». « Modifier la séance » a son propre brouillon (histedit.ts › edLeave).
    Retour du téléphone et Échap : une feuille ouverte depuis une liste ramène à cette liste, au lieu de tout fermer. */
-import { $, UI } from './core.ts';
+import { $, DATA_V, UI } from './core.ts';
+import { eveSay } from './foodlog.ts';
+import { edLeave } from './histedit.ts';
 import { tr } from './i18n.ts';
-import { hideToast, showSheet, toast } from './ui.ts';
+import { ACTIONS } from './main.ts';
+import { refreshFollowBtn } from './public.ts';
+import { buzz, hideToast, ic, showSheet, toast } from './ui.ts';
 
 /** Champs qui ne sont pas une saisie à garder : recherches, réglages à − et +, calculatrice, codes reçus, article à ajouter. */
 const NOT_KEPT = '[type="search"], [type="password"], [type="file"], [type="checkbox"], [type="radio"], [type="range"], [type="date"], [type="time"], [readonly], #step-val, #mx-w, #mx-r, #scan-code, #si-code, #rc-in, #fr-code, #club-code, #link-in, #shop-in';
 /** Boutons « Retour à la liste », « Tous les circuits »… : Retour et Échap les suivent. */
-export const BACK = ['meal-back', 'ci-list', 'mob-list', 'learn-list', 'sk-list', 'pl-list', 'ex-peek-back', 'ex-browse-back', 'feel-back', 'rc-open'];
+export const BACK = ['meal-back', 'ci-list', 'mob-list', 'learn-list', 'sk-list', 'pl-list', 'ex-peek-back', 'ex-browse-back', 'rc-open'];
+/** Boutons qui ouvrent une feuille de lecture ou une liste par-dessus une autre : Retour rend celle d'avant, à la même place. Depuis la loupe : tous.
+    Jamais une feuille qui enregistre (série, charge, repas) : revenir dessus la validerait deux fois. */
+export const OPENS = ['ex-sheet', 'ex-peek', 'learn', 'rc-view', 'rc-new', 'rc-edit', 'ci-open', 'mob-open', 'sk-open', 'pl-open', 'session-open', 'act-see', 'away-open', 'out-open', 'ci-list', 'mob-list', 'sk-list', 'learn-list', 'pl-list', 'rc-open', 'act-other', 'he-past', 'tm-open', 'mv-open', 'pub-profile', 'pub-follows', 'note-open', 'shop-open', 'days-open', 'feel-sick', 'feel-help', 'care-open', 'rc-eat', 'he-edit', 'sk-test', 'sk-start'];
+/** Listes et bilans à refaire au retour si quelque chose a changé entre-temps (séance corrigée, recette renommée) ; les abonnements viennent du serveur : toujours. */
+export const REDO = ['ag-week', 'rc-open', 'rc-view', 'other-session', 'sk-list', 'sk-open', 'days-open', 'session-open', 'shop-open', 'pub-follows', 'feel-open', 'feel-sick', 'sick-open'];
+const ALWAYS = ['pub-follows', 'feel-open'];   // la feuille d'avant ne se devine pas de ses seuls boutons : réponses « Comment tu te sens ? », liste du serveur
+type By = { a: string; d: Record<string, string>; at: number };
+type Snap = { title: string; nodes: ChildNode[]; y: number; top: boolean; from: HTMLElement; at: number; by: By | null; v: number; ctx: Partial<typeof UI>; view: string; inner: [string, number][] };
+let stack: Snap[] = [], next: Snap | null = null, popping = false, tap: By | null = null, by: By | null = null;
+/** Ce qu'une feuille garde dans UI : l'assiette et son jour, la recette ou l'exercice en cours. Il revient avec elle (sinon l'assiette « d'hier soir » recevait le repas suivant). */
+const ctxNow = () => { const { tray, rcE, cx, pickFor, portion, customDay, mealSlot } = UI; return { tray, rcE, cx, pickFor, portion, customDay, mealSlot }; };
 type Field = { value: string; defaultValue: string };
 /** Y a-t-il quelque chose à perdre ? again : on a tapé dans cette feuille, redessinée depuis (la valeur d'origine a suivi). */
 export const typedIn = (fields: Field[], again = false) => fields.some((f) => f.value.trim() !== '' && (again || f.value !== f.defaultValue));
 const fieldsOf = (body: Element) => [...body.querySelectorAll<HTMLInputElement>('input, textarea')].filter((f) => !f.matches(NOT_KEPT) && f.getClientRects().length > 0);
 const titleNow = () => $('#sheet-title')?.textContent || '';
 const shut = () => { const s = $('#sheet'); return !s || s.hidden || s.classList.contains('closing'); };
-let typed = '', draft: object | null = null, root = '', open = false;
+let typed = '', draft: object | null = null, root = '', open = false, shown = '';
 
 /** Ce qui est tapé et pas enregistré : rend de quoi le remettre, ou rien. */
 function takeDraft() {
@@ -46,9 +61,42 @@ export function keepTyping(el?: HTMLElement) {
   offer(takeDraft());
 }
 /** Le bouton de retour de cette feuille, si elle a été ouverte depuis une autre. */
-export function sheetBack(): HTMLElement | null {
+function backBtn(): HTMLElement | null {
   if (shut() || !root || titleNow() === root) return null;
   return [...document.querySelectorAll<HTMLElement>('#sheet-body button.plain[data-action]')].find((b) => BACK.includes(b.dataset.action) && b.getClientRects().length > 0) || null;
+}
+
+/** La feuille d'avant, s'il y en a une : à appeler pour y revenir. */
+export function sheetBack(): (() => void) | null {
+  if (shut()) return null;
+  if (stack.length) return popSheet;
+  const b = backBtn(); return b ? () => b.click() : null;
+}
+function popSheet() {
+  const p = stack.pop(); if (!p) return;
+  const back = takeDraft(), s = $('#sheet'), body = $('#sheet-body');
+  const again = p.by && REDO.includes(p.by.a) && (p.v !== DATA_V || ALWAYS.includes(p.by.a));
+  const seek = p.nodes.map((n) => (n as HTMLInputElement).matches?.('input[type="search"]') ? n as HTMLInputElement : null).find((x) => x?.value);
+  if (UI.hE) edLeave();   // « Modifier la séance » a son propre brouillon
+  if (UI.tray && UI.tray !== p.ctx.tray) eveSay();
+  Object.assign(UI, p.ctx); if (UI.feel && p.view) UI.feel.view = p.view;   // « Pas au top » : choix, questions ou maladie, la vue de cette feuille-là
+  s.classList.toggle('top', p.top); by = p.by;
+  popping = true;
+  try { if (again) ACTIONS[p.by.a]({ dataset: { ...p.by.d }, closest: () => null, back: true }); if (!again || titleNow() !== p.title) { $('#sheet-title').textContent = p.title; body.replaceChildren(...p.nodes); showSheet(); } } finally { popping = false; }
+  const q = again && seek?.id ? document.getElementById(seek.id) as HTMLInputElement | null : null; if (q && q.value !== seek.value) { q.value = seek.value; q.dispatchEvent(new Event('input', { bubbles: true })); }   // liste refaite : la recherche aussi
+  const fo: HTMLElement | null = again ? null : body.querySelector('[data-action="pub-follow"]'); if (fo) refreshFollowBtn(fo.dataset.id);   // suivi depuis la feuille quittée
+  body.scrollTop = p.y; for (const [id, y] of p.inner) { const e = document.getElementById(id); if (e) e.scrollTop = y; }
+  if (p.from.isConnected) p.from.focus({ preventScroll: true });
+  offer(back);
+}
+/** Flèche en haut à gauche : seulement quand il y a une feuille où revenir. Croix en haut à droite : toujours, sur toutes les feuilles (v0.10.299 : « Fermer » était au bout de la liste, et sept feuilles n'avaient rien pour sortir). */
+function drawBack() {
+  const p = $('#sheet')?.querySelector?.('.sheet-panel'); if (!p?.append) return;
+  let b = p.querySelector('.sheet-back'); const on = !!sheetBack();
+  if (!b && on) { b = document.createElement('button'); b.type = 'button'; b.className = 'icon sheet-back'; b.dataset.action = 'sheet-back'; b.innerHTML = ic('chevL'); p.insertBefore(b, p.querySelector('h2')); }
+  if (b) { b.hidden = !on; b.setAttribute('aria-label', tr('Retour')); }
+  if (!p.querySelector('.sheet-x')) { const x = document.createElement('button'); x.type = 'button'; x.className = 'icon sheet-x'; x.dataset.action = 'sheet-close'; x.innerHTML = ic('x'); p.insertBefore(x, $('#sheet-body')); }
+  p.querySelector('.sheet-x').setAttribute('aria-label', tr('Fermer'));   // la langue peut changer
 }
 
 /** Entrée au dernier champ enregistre, pour ces boutons seulement : ce qui reste sur le téléphone et se corrige. Publier, inviter, créer un club, ajouter une séance passée : le bouton, exprès. */
@@ -66,19 +114,34 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
   document.addEventListener('input', (e) => { const t = e.target as HTMLInputElement; if (t?.closest?.('#sheet-body') && t.matches('input, textarea') && !t.matches(NOT_KEPT)) typed = titleNow(); });
   // « Retour à la liste » avec un formulaire commencé : même message
   document.addEventListener('click', (e) => {
-    const b = (e.target as HTMLElement)?.closest?.<HTMLElement>('#sheet-body [data-action]'); if (!b || !BACK.includes(b.dataset.action)) return;
+    const any = (e.target as HTMLElement)?.closest?.<HTMLElement>('[data-action]'); tap = any ? { a: any.dataset.action, d: { ...any.dataset } as Record<string, string>, at: Date.now() } : null;
+    const b = any?.closest<HTMLElement>('#sheet-body [data-action]'); next = null; if (!b || shut()) return;
     if (cancels(b) && e.isTrusted) { typed = ''; return; }   // le doigt sur « Annuler » ; la touche Retour du téléphone, elle, garde la saisie
-    const back = takeDraft(); if (back) setTimeout(() => offer(back), 0);
+    const a = b.dataset.action, body = $('#sheet-body');
+    // « Tous les circuits » en bas : la même chose que la flèche, à la même place dans la liste
+    if (b.matches('button.plain') && BACK.includes(a) && stack.at(-1)?.by?.a === a) { e.stopPropagation(); buzz(6); popSheet(); return; }
+    if (BACK.includes(a) && !OPENS.includes(a) || b.matches('button.plain') && BACK.includes(a)) { const back = takeDraft(); if (back) setTimeout(() => offer(back), 0); return; }
+    if (OPENS.includes(a) || (a === 'meal-pick' && !UI.tray) || (body.querySelector('#find-q') && a !== 'sheet-close')) next = { title: titleNow(), nodes: [...body.childNodes], y: body.scrollTop, top: $('#sheet').classList.contains('top'), from: b, at: Date.now(), by, v: DATA_V, ctx: ctxNow(), view: UI.feel?.view, inner: [...body.querySelectorAll('[id]')].filter((e) => e.scrollTop > 0).map((e): [string, number] => [e.id, e.scrollTop]) };
   }, true);
+  // recherche : la feuille ne rétrécit plus à chaque lettre
+  document.addEventListener('focusin', (e) => { const t = e.target as HTMLElement, p = t?.closest?.<HTMLElement>('.sheet-panel'); if (!p || !t.matches('[type="search"]') || p.classList.contains('hold')) return; p.style.setProperty('--hold', `${p.offsetHeight}px`); p.classList.add('hold'); });
   // la touche du clavier dit ce qu'elle fera : « Suivant » ou « OK »
   document.addEventListener('focusin', (e) => { const t = e.target as HTMLInputElement, body = t?.closest?.('#sheet-body'); if (!body || t.tagName !== 'INPUT' || t.matches(NOT_KEPT) || t.hasAttribute('enterkeyhint')) return; t.enterKeyHint = nextField(fieldsOf(body), t) ? 'next' : 'done'; });
   addEventListener('forme:sheet', () => {
     const s = $('#sheet'); if (!s) return;
-    if (s.hidden) { open = false; root = typed = ''; return; }
+    if (s.hidden) { open = false; root = typed = ''; stack = []; next = null; return; }
     if (shut()) return;
-    if (!open) { open = true; root = titleNow(); }
+    const t = titleNow(), was = shown; shown = t;
+    if (t !== was || !open) s.querySelector('.sheet-panel')?.classList.remove('hold');
+    if (!popping && (!open || t !== was)) by = tap && Date.now() - tap.at < 3000 ? tap : null;   // le bouton qui a ouvert cette feuille
+    if (!open) { open = true; root = t; stack = []; next = null; }
+    else if (!popping && t !== was) {   // une autre feuille a pris la place : ouverte d'ici (on garde celle d'avant), déjà traversée (on y revient), ou autre chose (on repart de zéro)
+      const k = stack.findIndex((x) => x.title === t);
+      if (next && next.title === was && Date.now() - next.at < 3000) stack.push(next); else { if (k >= 0) by = stack[k].by; stack = k >= 0 ? stack.slice(0, k) : []; }
+    }
+    next = null; drawBack();
     if (typed !== titleNow()) typed = '';   // validée ou quittée : la prochaine feuille du même nom repart de zéro
-    // une autre feuille s'ouvre : l'ancienne saisie ne se propose plus (elle prendrait sa place)
-    if (draft) { draft = null; if ($('#toast')?.textContent?.startsWith(tr('Modifications non enregistrées'))) hideToast(); }
+    // une autre feuille s'ouvre : l'ancienne saisie ne se propose plus (elle prendrait sa place) ; revenir en arrière n'en ouvre pas
+    if (draft && !popping) { draft = null; if ($('#toast')?.textContent?.startsWith(tr('Modifications non enregistrées'))) hideToast(); }
   });
 }

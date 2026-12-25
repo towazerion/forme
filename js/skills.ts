@@ -126,8 +126,7 @@ export function openSkills() {
   $('#sheet-title').textContent = tr('Défis solo');
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 8px">${tr('Un test, puis trois séances de 5 à 12 minutes par semaine. L\'app calcule tout.')} ${tr('Après ta séance ou un autre jour, jamais juste avant. Deux défis à la fois au plus.')}</p>
     ${on.length ? `<div class="section-label" style="margin:14px 0 4px">${tr('Les tiens')}</div>${on.map((r) => row(skillOf(r.id))).join('')}<div class="section-label" style="margin:18px 0 4px">${tr('En commencer un autre')}</div>` : ''}
-    ${list.map(row).join('')}
-    <button class="plain block" data-action="sheet-close" style="margin-top:10px">${tr('Fermer')}</button>`;
+    ${list.map(row).join('')}`;
   showSheet();
 }
 const WHY = { soft: 'Pas de test d\'effort maximal pendant la reprise. Les routines de mobilité et les circuits doux s\'adaptent à toi.', mama: 'Pas de test d\'effort maximal pendant la grossesse ni la première année après la naissance. Les routines de mobilité et les circuits doux s\'adaptent à toi.', kit: 'Il faut une barre de traction. Si tu en as une, ajoute-la à ton matériel dans Profil.', sick: 'Tu as noté une maladie : repos d\'abord, le défi t\'attend.', level: 'Ce défi est trop exigeant pour commencer. Essaie d\'abord les pompes, la planche ou l\'assis-debout.', twin: 'Deux défis à la fois au plus, et jamais deux qui travaillent le même geste. Termine ou arrête d\'abord l\'autre.', care: 'Ce défi force sur une zone que tu ménages en ce moment. Reprends-le quand elle ira mieux.' };

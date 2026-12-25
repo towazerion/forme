@@ -8974,7 +8974,7 @@ test('Mes jours et rappels (v0.10.282) : un seul endroit, aucun jour allumé san
   expect([/data-action="days-open" data-rm="1"/.test(T.VIEWS.settings()), /data-k="remind"/.test(T.VIEWS.settings()), T.daysSum()], [true, false, 'lun, mer, ven'], 'plus la bonne heure dans l\'agenda :'); st.remind.time = '18:00'; expect(T.daysSum(), 'lun, mer, ven · dans ton agenda'); T.UI.daysRm = false; delete st.remind;
 });
 test('« Pas au top, ou pas le temps ? » (v0.10.282) : les choix d\'abord, les questions si on hésite', () => {
-  prog278(); T.UI.feel = null; const t = T.S.templates.find((x) => x.rotation); T.openFeel(t.id); const a = T.feelHTML(), n = (h) => (h.match(/<button/g) || []).length; expect([n(a), /feel-set/.test(a), /data-v="short"/.test(a), /feel-help/.test(a), /feel-sick/.test(a)], [7, false, true, true, true]);
+  prog278(); T.UI.feel = null; const t = T.S.templates.find((x) => x.rotation); T.openFeel(t.id); const a = T.feelHTML(), n = (h) => (h.match(/<button/g) || []).length; expect([n(a), /feel-set/.test(a), /data-v="short"/.test(a), /feel-help/.test(a), /feel-sick/.test(a)], [6, false, true, true, true]);
   T.ACTIONS['feel-help'](); expect(/feel-set/.test(T.feelHTML()), true); T.ACTIONS['feel-set']({ dataset: { k: 'e', v: '2' } }); T.openFeel(t.id); expect([T.UI.feel.view, /conseillée/.test(T.feelHTML())], ['help', true], 'déjà répondu aujourd\'hui : les réponses restent :'); T.UI.feel = null;
 });
 test('Profil (v0.10.282) : le cycle ne s\'affiche pas à un homme, sauf s\'il s\'en sert ou le cherche ; une copie manquante se voit', () => {
@@ -9026,8 +9026,11 @@ test('loupe (relecture v0.10.282) : le mot entier d\'abord ; « mon plan », « 
   const top = (q) => T.findAll(q).flatMap((g) => g.hits.map((h) => h.t))[0] || ''; expect(['mon plan', 'plan', 'objectif', 'mon objectif', 'mise à jour', 'mettre à jour', 'rappels', 'mes jours', 'rythme'].map(top), [...Array(4).fill('Mon objectif et mes calories'), 'Quoi de neuf', 'Quoi de neuf', 'Rappels dans mon agenda', 'Mes jours et rappels', 'Mon rythme']);
   expect(T.SPOTS.filter((p) => p[3] === 'days-open').some((p) => /Mes jours de séance/.test(p[1] + p[2])), false, 'l\'écran s\'appelle « Mes jours et rappels » :'); const c = T.editCardioView({ id: 'c', name: 'Course', rotation: true, exercises: [], cardio: { track: 'run0', stage: 0 } }); expect([/À tour de rôle/.test(c), /Dans la rotation/.test(c)], [true, false]);
 });
-test('Maladie ou blessure (relecture v0.10.282) : ouverte depuis la loupe, « Retour » ferme ; sinon il rend les choix', () => {
-  prog278(); const t = T.S.templates.find((x) => x.rotation); T.UI.feel = null; T.ACTIONS['sick-open']({ dataset: {} }); T.ACTIONS['feel-back'](); expect(T.UI.feel.view, 'sick', 'pas de choix sans séance derrière :'); T.ACTIONS['sick-open']({ dataset: { tpl: t.id } }); T.ACTIONS['feel-back'](); expect(T.UI.feel.view, 'ask'); T.UI.feel = null;
+test('Maladie ou blessure (v0.10.282, v0.10.299) : ouverte de la loupe, aucun « Retour » vers des choix jamais vus ; ouverte de « Pas au top », la flèche refait les choix', () => {
+  prog278(); T.UI.feel = null; T.ACTIONS['sick-open']({ dataset: {} }); expect([T.UI.feel.view, /Retour/.test(T.feelHTML())], ['sick', false]);
+  expect([T.OPENS.includes('feel-sick'), T.OPENS.includes('feel-help'), T.REDO.includes('feel-open')], [true, true, true]);
+  const t = T.S.templates.find((x) => x.rotation); T.ACTIONS['feel-open']({ dataset: { tpl: t.id } }); T.ACTIONS['feel-help'](); T.ACTIONS['feel-set']({ dataset: { k: 'e', v: '1' } }); T.UI.feel.view = 'ask';   // saisie.ts remet la vue quittée
+  T.ACTIONS['feel-open']({ dataset: { tpl: t.id }, back: true }); expect(T.UI.feel.view, 'ask', 'flèche : les choix'); T.UI.feel = null;
 });
 
 test('Mon rythme (relecture v0.10.282) : cardio 60 → 30 → 60 min : le palier revient ; pas s\'il a baissé entre-temps, ni après six semaines', () => {
@@ -10033,6 +10036,30 @@ test('Progrès (v0.10.297) : une semaine de « Régularité » s\'ouvre, records
   T.UI.myEx = null; T.S.templates.find((t) => t.rotation).exercises[0].name; h = T.myExCard([{ name: 'Presse à cuisses', from: 60, to: 60 }]); expect(/data-k="best" aria-pressed="true"/.test(h), true, 'rien n\'a changé : les records');
   h = T.myExCard([{ name: 'Presse à cuisses', from: 60, to: 70 }]); expect(/data-k="prog" aria-pressed="true"/.test(h), true); T.UI.myEx = 'prog'; h = T.myExCard([{ name: 'Presse à cuisses', from: 60, to: 60 }]); expect(/data-k="prog" aria-pressed="true"/.test(h), true, 'le choix de la personne reste'); T.UI.myEx = null;
   T.S.sessions = Array.from({ length: 12 }, (_, i) => ({ ...mkS(T.addDays(ws, -40 + i * 2), r(60)), id: 'h' + i })); T.UI.histQ = ''; T.UI.histN = 6; expect(/hist-less/.test(T.historyListHTML()), false); T.UI.histN = 26; expect(/hist-less/.test(T.historyListHTML()), true); T.UI.histN = 6;
+});
+
+test('loupe et retours (v0.10.298) : tes exercices d\'abord, un seul nom par écran, une feuille ouverte d\'une autre y ramène', () => {
+  const list = () => T.findAll('developpe').find((g) => g.l === 'Exercices').hits; T.S.templates = []; T.S.sessions = [];
+  const last = list().at(-1).d.name; T.S.sessions = [mkS(today, [{ name: last, sets: 3, reps: 10, w: 50, outcome: 'done' }])];
+  expect([list()[0].d.name, /déjà fait/.test(list()[0].s)], [last, true], 'déjà fait : en tête');
+  T.S.sessions = [mkS(today, [{ name: last, sets: 3, reps: 10, w: 50, outcome: 'skip' }])]; expect(/déjà fait/.test(list().find((h) => h.d.name === last)?.s || ''), false, 'passé : pas fait');
+  // jamais une feuille qui enregistre dans la pile des retours : y revenir la validerait deux fois
+  expect(T.OPENS.filter((a) => !T.ACTIONS[a] || /-(ok|save|go|del|add)$/.test(a)), [], 'feuilles gardées');
+  // un écran, un nom : la porte et la feuille disent la même chose
+  const js = (f) => fs.readFileSync(path.join(root, 'js', f), 'utf8'); expect([/Séance oubliée'/.test(js('other.ts')), js('outing.ts').includes("sheet-title').textContent = tr('Marche, course, vélo')")], [false, true]);
+});
+
+test('feuilles (v0.10.299) : une croix partout, plus de « Fermer » au bout des listes', () => {
+  const js = fs.readdirSync(path.join(root, 'js')).filter((x) => x.endsWith('.ts')).map((x) => fs.readFileSync(path.join(root, 'js', x), 'utf8')).join('\n');
+  expect(js.match(/data-action="sheet-close"[^>]*>\$\{tr\('Fermer'\)\}/g), null, 'un « Fermer » de plus dans une feuille : la croix y est déjà');
+  expect([/sheet-x/.test(js), T.REDO.filter((a) => !T.ACTIONS[a])], [true, []]);
+});
+
+atest('retour vers « Pas au top » (v0.10.298) : la vue quittée revient, et « Maladie ou blessure » n\'ouvre qu\'une feuille', () => {
+  prog278(); const t = T.S.templates.find((x) => x.rotation), A = T.ACTIONS, el = (o = {}) => ({ dataset: { tpl: t.id }, ...o }); T.UI.feel = null;
+  A['feel-open'](el()); expect(T.UI.feel.view, 'ask'); A['feel-help'](); A['feel-set']({ dataset: { k: 'e', v: '1' } }); T.UI.feel.view = 'ask'; A['feel-open'](el({ back: true })); expect(T.UI.feel.view, 'ask');
+  A['feel-open'](el()); expect(T.UI.feel.view, 'help'); A['feel-sick']({}); expect(T.UI.feel.view, 'sick'); T.UI.sickAgo = 2; A['feel-sick']({ back: true }); expect([T.UI.feel.view, T.UI.sickAgo], ['sick', 2]);
+  A['sick-open'](el()); expect([T.UI.feel.view, T.UI.sickAgo, T.REDO.includes('feel-sick')], ['sick', 0, true]); T.UI.feel = null;
 });
 
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même

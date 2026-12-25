@@ -11,12 +11,12 @@ import { ic, showSheet } from './ui.ts';
 export const OTHERS: [string, string, string, string][] = [
   ['away-open', 'home', 'Chez moi, en voyage', 'chez toi, à l\'hôtel : adaptée à ce que tu as sous la main'],
   ['out-open', 'steps', 'Marche, course, vélo', 'dehors, avec ou sans GPS'],
-  ['mob-list', 'waves', 'Étirements, mobilité', 'routines de 4 à 9 min'],
+  ['mob-list', 'waves', 'Mobilité, étirements', 'routines de 4 à 9 min'],
   ['ci-list', 'zap', 'Circuits guidés', '8 à 20 min, chez toi'],
   ['sk-list', 'target', 'Pompes, traction', 'défis solo : un test, puis l\'app te guide'],
   ['free-start', 'plus', 'Séance libre', 'tu choisis au fil de la séance'],
   ['act-other', 'activity', 'Noter un sport', 'natation, foot, tennis…'],
-  ['he-past', 'history', 'Séance oubliée', 'l\'ajouter à un jour passé'],
+  ['he-past', 'history', 'Séance passée', 'l\'ajouter à un jour passé'],
   ['tm-open', 'clock', 'Minuteur', 'Tabata, EMOM, AMRAP'],
 ];
 const nb = (gs) => new Set(gs.map(shortGroup)).size;
@@ -32,14 +32,14 @@ export function openOther() {
   const row = ({ t, f }) => `<button class="block choice menu-item" data-action="start" data-tpl="${esc(t.id)}"><b>${t.emergency ? ic('zap', 'zap') : t.cardio ? ic(CARDIO[trackOf(t.cardio.track).act].icon, 'cd-ic-in') : ''}${esc(tr(cdName(t)))}${t === best?.t && list.length > 1 ? ` <span class="pill green">${tr('conseillée')}</span>` : t.id === nx ? ` <span class="pill">${tr('prévue')}</span>` : ''}</b>
     <span class="small ${f.tired.length ? 'rec-warn' : f.busy.length ? 'muted' : 'rec-ok'}">${t.cardio ? `${tr('cardio')} · ${stageLabel(cdToday(t.cardio))} · ${tplDuration({ cardio: cdToday(t.cardio) })} min${f.tired.length ? ` · ${tr('jambes fatiguées')}` : ''}` : `${tr(pl(t.exercises.length) ? '{n} exercices' : '{n} exercice', { n: t.exercises.length })} · ${f.tired.length ? tr('{x} en récup', { x: groupsTxt(f.tired) }) : f.busy.length ? tr(pl(nb(f.busy)) ? '{n} muscles en récup' : '{n} muscle en récup', { n: nb(f.busy) }) : tr('muscles reposés')}`}</span></button>`;
   UI.away = null;
-  $('#sheet-title').textContent = tr('Quelle séance ?');
+  $('#sheet-title').textContent = tr('Autre séance');
   // v0.10.278 : mon programme d'abord ; les séances hors rotation, repliées (deux au plus : montrées)
   const on = list.filter(({ t }) => rank(t) < 2), rest = list.filter(({ t }) => rank(t) > 1), fold = rest.length > 2;   // rien à tour de rôle : tout est montré
   $('#sheet-body').innerHTML = `${(fold ? on : list).map(row).join('')}${fold ? `<details class="lr-more"><summary>${tr('Autres séances · {n}', { n: rest.length })}${ic('chevR', 'chev')}</summary>${rest.map(row).join('')}</details>` : ''}
     <div class="oth-links"><button class="plain with-ic" data-action="days-open">${ic('calendar')}${tr('Mes jours')}</button><button class="plain with-ic" data-action="prog-go">${ic('sliders')}${tr('Mon programme')}</button></div>
     <div class="section-label" style="margin:14px 0 8px">${tr('Envie d\'autre chose ?')}</div>
     <div class="oth-grid">${OTHERS.filter(([a]) => a !== 'away-open' || list.some(({ t }) => !t.cardio && !t.emergency)).map(([a, i, t, d]) => `<button class="oth" data-action="${a}" aria-label="${esc(`${tr(t)}, ${tr(d)}`)}"><span class="learn-ic">${ic(i)}</span><b>${tr(t)}</b></button>`).join('')}</div>
-    <button class="plain block" data-action="sheet-close" style="margin-top:8px">${tr('Annuler')}</button>`;
+    `;
   showSheet();
 }
 export const ACTIONS_OTHER: Record<string, (el: any) => any> = { 'other-session': () => openOther() };

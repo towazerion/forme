@@ -80,8 +80,7 @@ export function openGoal(id = '', name = '') {
     ${st ? `<div class="bar" style="margin-top:14px"><i style="width:${st.pct}%"></i></div><p class="small muted center" style="margin:8px 0 0">${st.pct} %${st.eta ? ` · ${tr('à ce rythme : {d}', { d: fmtDate(st.eta, { month: 'long', year: 'numeric' }) })}` : ''}</p>` : ''}
     <p class="small muted" style="margin:12px 0">${tr(mamaHold() && lost() ? 'Pendant la reprise, on n\'augmente pas les charges : garde cet objectif pour plus tard.' : mamaHold() ? 'Pendant la grossesse et la reprise, on n\'augmente pas les charges : garde cet objectif pour plus tard.' : 'Atteint quand tu notes une vraie série à cette charge, avec au moins ces reps. Ton programme ne change pas.')}</p>
     <button class="primary block big" data-action="lg-save">${tr('Enregistrer')}</button>`}
-    ${g ? `<button class="plain block danger-text" data-action="lg-del" data-id="${esc(g.id)}">${tr('Supprimer cet objectif')}</button>` : ''}
-    <button class="plain block" data-action="sheet-close">${tr('Fermer')}</button>`;
+    ${g ? `<button class="plain block danger-text" data-action="lg-del" data-id="${esc(g.id)}">${tr('Supprimer cet objectif')}</button>` : ''}`;
   showSheet();
 }
 export function saveGoal(w: number | null, r: number | null) {

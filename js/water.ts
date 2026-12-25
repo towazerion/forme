@@ -49,8 +49,7 @@ export function openWater() {
     <div class="se-row tm-row" style="margin-top:12px"><span>${tr('Repère du jour')}</span><button class="icon" data-action="water-goal" data-d="${-step}" aria-label="${tr('Moins')}">${ic('minus')}</button><b class="se-val">${waterTxt(g)}</b><button class="icon" data-action="water-goal" data-d="${step}" aria-label="${tr('Plus')}">${ic('plus')}</button></div>
     <p class="small muted" style="margin:12px 0">${tr('Repère européen (EFSA) pour un adulte en bonne santé, le reste vient des aliments. Bois plus quand il fait chaud ou que tu transpires. Si ton médecin t\'a donné une limite, suis-la.')}</p>
     ${S.settings.waterGoal ? `<button class="tinted block" data-action="water-auto">${tr('Revenir au repère conseillé')}</button>` : ''}
-    <button class="plain block" data-action="water-hide">${tr('Ne plus afficher l\'eau')}</button>
-    <button class="plain block" data-action="sheet-close">${tr('Fermer')}</button>`;
+    <button class="plain block" data-action="water-hide">${tr('Ne plus afficher l\'eau')}</button>`;
   showSheet();
 }
 const again = () => { render(); const y = $('#sheet-body').scrollTop; openWater(); $('#sheet-body').scrollTop = y; };

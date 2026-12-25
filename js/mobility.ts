@@ -88,8 +88,7 @@ export function openMobility() {
     <details class="faq mob-tip"><summary><span class="grow">${tr('Bon à savoir')}</span>${ic('chevR', 'chev')}</summary>
       <p>${tr('Avant l\'effort, bouge plutôt que de tenir : les étirements longs (plus d\'une minute) font perdre un peu de force juste après. Garde-les pour la fin ou un autre moment.')}</p>
       <p>${tr('Pour gagner en souplesse : 2 à 3 fois par semaine, 10 à 30 secondes par étirement (30 à 60 après 65 ans), jusqu\'à une tension légère, jamais une douleur.')}</p>
-      <p>${tr('Les étirements ne suppriment presque pas les courbatures : fais-les pour la souplesse et le calme.')}</p></details>
-    <button class="plain block" data-action="sheet-close" style="margin-top:10px">${tr('Fermer')}</button>`;
+      <p>${tr('Les étirements ne suppriment presque pas les courbatures : fais-les pour la souplesse et le calme.')}</p></details>`;
   showSheet();
 }
 export function openRoutine(id: string) {
@@ -146,8 +145,7 @@ export function openTimer() {
   $('#sheet-body').innerHTML = `${PRESETS.map(([n, s], i) => `<button class="food-row mob-row" data-action="tm-go" data-i="${i}"><span class="grow"><b>${tr(n)}</b><br><span class="small muted">${tr(s)}</span></span>${ic('play')}</button>`).join('')}
     <div class="section-label" style="margin:18px 0 4px">${tr('À ta façon')}</div>
     ${row('w', 'Effort', fmtSec(t.w), 5)}${row('r', 'Récupération', t.r ? fmtSec(t.r) : tr('aucune'), 5)}${row('n', 'Tours', t.n, 1)}
-    <button class="primary block big with-ic" data-action="tm-go" data-i="-1" style="margin-top:12px">${ic('play')}${tr('Lancer')} · ${fmtSec(flowSec(timerBlocks(t)) - 10)}</button>
-    <button class="plain block" data-action="sheet-close">${tr('Fermer')}</button>`;
+    <button class="primary block big with-ic" data-action="tm-go" data-i="-1" style="margin-top:12px">${ic('play')}${tr('Lancer')} · ${fmtSec(flowSec(timerBlocks(t)) - 10)}</button>`;
   showSheet();
 }
 export function startTimer(p: { w: number; r: number; n: number; m?: string }, title: string) {

@@ -17,8 +17,7 @@ export function openLearn() {
   if (!contentOk) return withContent(openLearn);
   $('#sheet-title').textContent = tr('Comprendre');
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 4px">${tr('Une minute par fiche, avec les études.')}</p>
-    ${sect('Pour débuter', START.map((id) => FICHES.find((f) => f.id === id)).filter(Boolean))}${CATS.map(([c, l]) => sect(l, FICHES.filter((f) => f.cat === c && !START.includes(f.id)))).join('')}
-    <button class="plain block" data-action="sheet-close" style="margin-top:10px">${tr('Fermer')}</button>`;
+    ${sect('Pour débuter', START.map((id) => FICHES.find((f) => f.id === id)).filter(Boolean))}${CATS.map(([c, l]) => sect(l, FICHES.filter((f) => f.cat === c && !START.includes(f.id)))).join('')}`;
   showSheet();
 }
 export function openFiche(id: string) {

@@ -1702,6 +1702,10 @@ export default {
   'Ton coach de salle, gratuit': 'Your gym coach, free',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  // v0.10.298
+  'dans ton programme': 'in your program',
+  'déjà fait': 'done before',
+  'Mobilité, étirements': 'Mobility, stretching',
   // v0.10.297
   'Semaine du {d}': 'Week of {d}',
   'Pas de séance cette semaine-là.': 'No workout that week.',
@@ -2276,7 +2280,6 @@ export default {
   'séances à vous tous': 'workouts between you',
   'Entraîne-toi avec quelqu\'un que tu connais': 'Train with someone you know',
   'Chez moi, en voyage': 'At home, traveling',
-  'Étirements, mobilité': 'Stretching, mobility',
   'Pompes, traction': 'Push-ups, pull-up',
   'défis solo : un test, puis l\'app te guide': 'solo challenges: one test, then the app guides you',
   'Partager par un lien, sans compte': 'Share by link, no account',
@@ -2338,9 +2341,7 @@ export default {
   'dehors, avec ou sans GPS': 'outdoors, with or without GPS',
   'Noter un sport': 'Log a sport',
   'natation, foot, tennis…': 'swimming, soccer, tennis…',
-  'Séance oubliée': 'Forgot to log?',
   'l\'ajouter à un jour passé': 'add it to a past day',
-  'Marche, course ou vélo': 'Walk, run or bike',
   'Reps en réserve, supersets et séries lourdes, ordre et nombre de séries, cycles de progression': 'Reps in reserve, supersets and heavy sets, order and number of sets, training cycles',
   // v0.10.263 dimanche
   'd\'ici dimanche': 'by Sunday',
@@ -2856,7 +2857,6 @@ export default {
   // cru (v0.10.248)
   'soit {q} cru': 'i.e. {q} raw',
   // jours (v0.10.248)
-  'Mes jours et séances à venir': 'My days and next workouts',
   // à venir (v0.10.248)
   'À venir': 'Coming up',
   'Si tu suis l\'app. Une séance manquée décale la suite.': 'If you follow the app. A missed workout shifts the rest.',

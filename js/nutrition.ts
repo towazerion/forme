@@ -182,8 +182,7 @@ export function openMealSheet() {
       <button class="icon scan-btn" data-action="scan" aria-label="${tr('Scanner un code-barres')}">${ic('barcode')}</button></div>
     <div class="meal-wrap"><div id="meal-tray" class="meal-tray" role="status" ${trayHTML() ? '' : 'hidden'}>${trayHTML()}</div>
     <div id="meal-list" class="food-list meals">${mealListHTML()}</div></div>
-    <div class="grid2 meal-more"><button class="tinted with-ic" data-action="meal-custom-open">${ic('plus')}${tr('Repas perso')}</button><button class="tinted with-ic" data-action="rc-open">${ic('food')}${tr('Recettes')}</button></div>
-    <button class="plain block" data-action="sheet-close" style="margin-top:6px">${tr('Fermer')}</button>`;
+    <div class="grid2 meal-more"><button class="tinted with-ic" data-action="meal-custom-open">${ic('plus')}${tr('Repas perso')}</button><button class="tinted with-ic" data-action="rc-open">${ic('food')}${tr('Recettes')}</button></div>`;
   showSheet();
 }
 
@@ -262,7 +261,7 @@ export function portionHTML() {
     ${P.id ? `<div class="portion-slots"><span class="small muted">${tr('Moment')}</span><div class="chips">${SLOTS.map((s) => `<button class="chip ${(P.slot || '') === s ? 'on' : ''}" data-action="portion-slot" data-s="${s}">${tr(s)}</button>`).join('')}</div></div>` : ''}
     ${scanLinks(P)}
     <button class="primary block big" data-action="portion-ok" style="margin-top:10px">${P.id ? tr('Enregistrer') : tr('Ajouter · {k} kcal', { k: kc })}</button>
-    ${P.id ? `<button class="plain block danger-text" data-action="portion-del" style="margin-top:6px">${tr('Supprimer ce repas')}</button>` : `<button class="plain block" data-action="meal-back" style="margin-top:6px">${tr('Retour à la liste')}</button>`}
+    ${P.id ? `<button class="plain block danger-text" data-action="portion-del" style="margin-top:6px">${tr('Supprimer ce repas')}</button>` : !UI.tray ? '' : `<button class="plain block" data-action="meal-back" style="margin-top:6px">${tr('Retour à la liste')}</button>`}
   </div>`;
 }
 export function openPortion(P) {
@@ -311,7 +310,7 @@ export function activityHTML() {
     ${own ? `<label class="field" style="margin-top:6px"><span>${tr('Calories dépensées (activité seule)')}</span><input id="act-own" type="number" inputmode="numeric" min="0" max="3000" value="${A.own || ''}" placeholder="kcal"></label>` : ''}
     <div class="act-total"><b id="act-k">${kc}</b><small>${tr(dayKcalTxt(A))}</small></div>
     <button class="primary block big" data-action="act-ok">${A.id ? tr('Enregistrer') : tr('Ajouter · {k} kcal', { k: `<span id="act-k2">${kc}</span>` })}</button>
-    ${A.id ? `<button class="plain block danger-text" data-action="act-del" style="margin-top:6px">${tr('Supprimer cette activité')}</button>` : `<button class="plain block" data-action="sheet-close" style="margin-top:6px">${tr('Fermer')}</button>`}
+    ${A.id ? `<button class="plain block danger-text" data-action="act-del" style="margin-top:6px">${tr('Supprimer cette activité')}</button>` : ``}
   </div>`;
 }
 /** Fiche ouverte depuis « Autre séance » : dit si l'activité compte comme une séance de la semaine. */
@@ -472,8 +471,7 @@ export function openSlot(slot) {
     <div class="slot-list">${ms.map((m) => `<button class="meal-row" data-action="meal-edit" data-id="${m.id}" aria-label="${esc(tr(m.name))}, ${m.kcal} kcal : ${tr('modifier ou supprimer')}"><span class="grow"><b>${esc(tr(m.name))}</b>${mealQty(m) ? ` <span class="pill">${mealQty(m)}</span>` : ''}${m.pu ? `<br><span class="small muted">${tr('protéines inconnues')}</span>` : m.p ? `<br><span class="small muted">${tr('{n} g de protéines', { n: m.p })}</span>` : ''}</span>
       <span class="meal-kcal">${m.kcal}<small>kcal</small></span>${ic('chevR', 'chev')}</button>`).join('')}</div>
     ${slot ? `<button class="tinted block with-ic" style="margin-top:12px" data-action="meal-add" data-s="${slot}">${ic('plus')}${tr('Ajouter : {x}', { x: esc(tr(slot).toLowerCase()) })}</button>` : ''}
-    ${setKeepBtn(slot, ms)}
-    <button class="plain block" data-action="sheet-close">${tr('Fermer')}</button>`;
+    ${setKeepBtn(slot, ms)}`;
   showSheet();
 }
 

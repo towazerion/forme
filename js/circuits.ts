@@ -93,8 +93,7 @@ function groups(): [string, Circuit[]][] {
 export function openCircuits() {
   $('#sheet-title').textContent = tr('Circuits guidés');
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 8px">${tr('Tu suis l\'écran, il compte pour toi.')}</p>
-    ${groups().map(([l, G]) => `<div class="section-label" style="margin:16px 0 6px">${tr(l)}</div>${G.map((C) => { const M = circuitMoves(C); return `<button class="food-row mob-row" data-action="ci-open" data-id="${C.id}"><span class="grow"><b>${tr(C.name)}</b><br><span class="small muted">${tr(C.sub)}</span></span><span class="mob-min">${Math.round(circuitSec(C, M.x) / 60)}<small>min</small></span></button>`; }).join('')}`).join('')}
-    <button class="plain block" data-action="sheet-close" style="margin-top:10px">${tr('Fermer')}</button>`;
+    ${groups().map(([l, G]) => `<div class="section-label" style="margin:16px 0 6px">${tr(l)}</div>${G.map((C) => { const M = circuitMoves(C); return `<button class="food-row mob-row" data-action="ci-open" data-id="${C.id}"><span class="grow"><b>${tr(C.name)}</b><br><span class="small muted">${tr(C.sub)}</span></span><span class="mob-min">${Math.round(circuitSec(C, M.x) / 60)}<small>min</small></span></button>`; }).join('')}`).join('')}`;
   showSheet();
 }
 export function openCircuit(id: string) {

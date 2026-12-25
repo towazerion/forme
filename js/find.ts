@@ -2,7 +2,7 @@ import { weekBoard } from './amis.ts';
 import { isCardio } from './cardio.ts';
 import { cloudUser, cloudOn } from './cloud.ts';
 import { slotNow } from './home.ts';
-import { $, CATALOG, UI, esc, fold, S } from './core.ts';
+import { $, CATALOG, UI, esc, fold, norm, S } from './core.ts';
 import { getLang, tr } from './i18n.ts';
 import { FICHES, RECIPES, contentOk, loadContent } from './content.ts';
 import { CIRCUITS } from './circuits.ts';
@@ -61,7 +61,7 @@ export const SPOTS: Go[] = [
   ['user', 'Équilibre', 'Circuits guidés', 'ci-open', { id: 'balance' }, 'senior chute tomber retraite stabilite marcher canne balance fall falls elderly older steady'],
   ['zap', 'Circuits guidés', 'Accueil › Autre séance', 'ci-list', {}, 'hiit abdos maison cardio circuit abs'],
   ['target', 'Défis solo', 'Accueil › Autre séance', 'sk-list', {}, 'traction pompes planche challenge pull up push up plank'],
-  ['steps', 'Marche, course ou vélo', 'Accueil › Autre séance', 'out-open', {}, 'marcher promenade sortie libre gps marche course velo courir distance run walk ride'],
+  ['steps', 'Marche, course, vélo', 'Accueil › Autre séance', 'out-open', {}, 'marcher promenade sortie libre gps marche course velo courir distance run walk ride'],
   ['waves', 'Mobilité et étirements', 'Accueil › Autre séance', 'mob-list', {}, 'souplesse echauffement stretch warm up cool down mobility'],
   ['clock', 'Minuteur', 'Accueil › Autre séance', 'tm-open', {}, 'tabata emom amrap chrono intervalle timer'],
   ['users', 'Modifier mon profil', 'Profil', 'prof-edit', {}, 'nom prenom pseudo photo avatar bio image name picture profile'],
@@ -99,7 +99,10 @@ function findW(W: string[]): { l: string; hits: Hit[] }[] {
   if (!W.length) return [];
   const top = (L: Hit[], max: number) => L.filter((h) => h.n).sort((a, b) => b.n - a.n || a.t.length - b.t.length).slice(0, max);
   const both = (x: string) => (getLang() === 'en' ? x : '');   // en anglais, le nom français reste trouvable
-  const ex: Hit[] = Object.entries<any[]>(CATALOG as any).flatMap(([g, L]) => L.map((c) => ({ ic: 'dumbbell', t: tr(c[0]), s: tr(g), a: 'ex-sheet', d: { name: c[0] }, n: hitScore(W, tr(c[0]), `${tr(g)} ${both(c[0])}`, true) }))).concat(Object.values<any>(S.customEx || {}).filter((x) => x?.name).map((x) => ({ ic: 'dumbbell', t: x.name, s: tr('Mes exercices'), a: 'ex-sheet', d: { name: x.name }, n: hitScore(W, x.name, tr(x.g || ''), true) })));
+  // v0.10.298 : ceux de ton programme, puis ceux que tu as déjà faits, passent devant (« développé » en propose vingt)
+  const prog = new Set(S.templates.flatMap((t) => (t.exercises || []).map((x) => norm(x.name)))), did = new Set(S.sessions.flatMap((s) => (s.results || []).filter((r) => r.outcome !== 'skip').map((r) => norm(r.name))));
+  const mine = (n: string) => (prog.has(norm(n)) ? 4 : did.has(norm(n)) ? 2 : 0), tag = (n: string) => (prog.has(norm(n)) ? ` · ${tr('dans ton programme')}` : did.has(norm(n)) ? ` · ${tr('déjà fait')}` : '');
+  const ex: Hit[] = Object.entries<any[]>(CATALOG as any).flatMap(([g, L]) => L.map((c) => { const n = hitScore(W, tr(c[0]), `${tr(g)} ${both(c[0])}`, true); return { ic: 'dumbbell', t: tr(c[0]), s: tr(g) + tag(c[0]), a: 'ex-sheet', d: { name: c[0] }, n: n && n + mine(c[0]) }; })).concat(Object.values<any>(S.customEx || {}).filter((x) => x?.name).map((x) => ({ ic: 'dumbbell', t: x.name, s: tr('Mes exercices'), a: 'ex-sheet', d: { name: x.name }, n: hitScore(W, x.name, tr(x.g || ''), true) })));
   const out = [
     { l: 'Dans l\'app', hits: top(SPOTS.filter(shown).map(([i, t, s, a, d, k]) => ({ ic: i, t: tr(t), s: tr(s), a, d, n: hitScore(W, tr(t), `${tr(s)} ${k} ${both(t)}${a === 'sick-open' ? both(' pain') : ''}`) })), 6) },   // « pain » : un aliment en français
     { l: 'Exercices', hits: top(ex, 8) },
@@ -119,8 +122,7 @@ export function findHTML(q = UI.findQ || '') {
 export function openFind() {
   if (UI.tab !== 'food') UI.foodDay = null; UI.mealSlot = slotNow();   // un repas ajouté d'ici va à aujourd'hui, au moment présent
   UI.findQ = ''; $('#sheet-title').textContent = tr('Chercher');
-  $('#sheet-body').innerHTML = `<input id="find-q" type="search" enterkeyhint="search" autocomplete="off" maxlength="60" placeholder="${tr('Un exercice, un réglage, une recette…')}" aria-label="${tr('Chercher dans Forme')}"><div id="find-list" aria-live="polite">${findHTML()}</div>
-    <button class="plain block" data-action="sheet-close" style="margin-top:10px">${tr('Fermer')}</button>`;
+  $('#sheet-body').innerHTML = `<input id="find-q" type="search" enterkeyhint="search" autocomplete="off" maxlength="60" placeholder="${tr('Un exercice, un réglage, une recette…')}" aria-label="${tr('Chercher dans Forme')}"><div id="find-list" aria-live="polite">${findHTML()}</div>`;
   showSheet(); setTimeout(() => $('#find-q')?.focus?.({ preventScroll: true }), 60);
   if (!contentOk) loadContent().then(() => paintFind(), () => {});
 }
@@ -133,6 +135,6 @@ export function openGroup(k: string, after?: () => void) {
 }
 export const ACTIONS_FIND: Record<string, (el: any) => any> = {
   'find-open': () => { buzz(6); openFind(); },
-  'find-set': (el) => openGroup(el.dataset.k),
+  'find-set': (el) => openGroup(el.dataset.k, el.dataset.k === 'data' ? () => document.querySelector('[data-action="export"]')?.scrollIntoView({ block: 'center' }) : undefined),   // « export » : jusqu'au bouton
   'find-faq': (el) => openGroup('help', () => { const d = document.querySelectorAll<HTMLDetailsElement>('.faq details')[+el.dataset.i]; if (d) { d.open = true; d.scrollIntoView({ block: 'center' }); } }),
 };

@@ -86,11 +86,10 @@ const histActs = () => Object.keys(S.activities || {}).flatMap((d) => actsOf(d).
 export function weekHTML(ws: string) {
   const we = addDays(ws, 6), now = weekStart(dk()), all: any[] = [...S.sessions, ...histActs()].filter((s) => s.date >= ws && s.date <= we).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   const min = Math.round(all.reduce((t, s) => t + (s.act ? s.min || 0 : (s.duration || 0) / 60), 0)), vol = all.reduce((t, s) => t + (s.act ? 0 : sessionVolume(s)), 0), first = [...S.sessions.map((s) => s.date), ...histActs().map((a) => a.date)].sort()[0] || dk();
-  const nav = (d, k, off) => `<button class="tinted with-ic" data-action="ag-week" data-d="${addDays(ws, d)}" ${off ? 'disabled' : ''}>${d < 0 ? ic('chevR', 'flip-x') : ''}${tr(k)}${d > 0 ? ic('chevR') : ''}</button>`;
+  const nav = (d, k, off) => `<button class="tinted with-ic" data-action="ag-week" data-d="${addDays(ws, d)}" ${off ? 'disabled' : ''}>${d < 0 ? ic('chevL') : ''}${tr(k)}${d > 0 ? ic('chevR') : ''}</button>`;
   return `<p class="small muted center" style="margin:2px 0 10px">${all.length ? [tr(pl(all.length) ? '{n} séances' : '{n} séance', { n: all.length }), min ? fmtMin(min * 60) : '', vol ? fmtTons(vol) : ''].filter(Boolean).join(' · ') : tr(ws === now ? 'Rien pour l\'instant.' : 'Pas de séance cette semaine-là.')}</p>
     <div class="ag-list">${all.map(histRow).join('')}</div>
-    <div class="grid2 ag-nav">${nav(-7, 'Avant', we < first || ws <= weekStart(first))}${nav(7, 'Après', ws >= now)}</div>
-    <button class="plain block" data-action="sheet-close">${tr('Fermer')}</button>`;
+    <div class="grid2 ag-nav">${nav(-7, 'Avant', we < first || ws <= weekStart(first))}${nav(7, 'Après', ws >= now)}</div>`;
 }
 export function weekSheet(ws: string) {
   $('#sheet-title').textContent = ws === weekStart(dk()) ? tr('Cette semaine') : tr('Semaine du {d}', { d: fmtDate(ws, { day: 'numeric', month: 'long' }) });
@@ -552,30 +551,32 @@ export function openExSheet(name, how = false) {
   };
   const icon = { done: ic('check', 'ok'), easy: ic('plus', 'blue'), fail: ic('x', 'warn') };
   const move = `${topFig(name)}${cueOf(name) ? `<p class="ex-cue">${esc(tr(cueOf(name)))}</p>` : ''}${howtoHTML(name)}`, after = H.length >= 3 && !how;
+  // v0.10.299 : dès trois fois faites, seul ce qui est déjà noté reste en haut (réglage de la machine, objectif) ; ce qui reste à remplir passe après les chiffres
+  const memoRow = `<button class="ex-memo" data-action="memo-edit" data-name="${esc(name)}">${ic('sliders')}<span class="grow">${memo ? esc(memo) : `<span class="muted">${tr('Noter mes réglages (siège, prise…)')}</span>`}</span>${ic('chevR', 'chev')}</button>`, crans = `${isStack(name) ? `<button class="ex-memo" data-action="steps-open" data-name="${esc(name)}">${ic('sliders')}<span class="grow">${stepsTxt(name) || `<span class="muted">${tr('Crans de cette machine')}</span>`}</span>${ic('chevR', 'chev')}</button>` : ''}`, goalRow = exGoalRow(name), hasGoal = /lg-open/.test(goalRow);
+  const rowsTop = after ? (memo ? memoRow : '') + (hasGoal ? goalRow : '') : memoRow + crans + goalRow, rowsEnd = after ? (memo ? '' : memoRow) + crans + (hasGoal ? '' : goalRow) : '';
+  const lastRow = ({ date, r }) => `<div class="list-item"><span class="grow">${fmtDate(date, { weekday: 'short', day: 'numeric', month: 'short' })}<br><span class="small muted">${setsTxt(r)}</span></span>${r.record ? ic('trophy', 'gold') : ''}${icon[r.outcome] || ''}</div>`;
   UI.exSheet = name;
   $('#sheet-title').textContent = tr(name);
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 12px">${g ? '' : tr('exercice perso')}${H.length ? (g ? '' : ' · ') + tr(pl(H.length) ? 'fait {n} fois' : 'fait {n} fois ', { n: H.length }).trim() : ''}</p>
-    ${after ? '' : move}
-    <button class="ex-memo" data-action="memo-edit" data-name="${esc(name)}">${ic('sliders')}<span class="grow">${memo ? esc(memo) : `<span class="muted">${tr('Noter mes réglages (siège, prise…)')}</span>`}</span>${ic('chevR', 'chev')}</button>
-    ${isStack(name) ? `<button class="ex-memo" data-action="steps-open" data-name="${esc(name)}">${ic('sliders')}<span class="grow">${stepsTxt(name) || `<span class="muted">${tr('Crans de cette machine')}</span>`}</span>${ic('chevR', 'chev')}</button>` : ''}
-    ${exGoalRow(name)}
+    ${after ? '' : move}${rowsTop}
     ${!H.length ? `<p class="empty" style="margin-top:14px">${tr('Pas encore fait : records et courbe apparaîtront après ta première séance.')}</p>` : `
     <div class="stats two" style="margin:12px 0 4px">
       ${now ? `<div class="stat good"><b>${kg(now)}<small>${U()}</small></b><span>${tr('force max estimée')}</span></div>` : `<div class="stat good"><b>${br}<small>${timed(name) ? 's' : tr('reps')}</small></b><span>${tr('meilleure série')}</span></div>`}
       <div class="stat"><b>${top > 0 ? `${plus}${kg(top)}<small>${U()}</small>` : `${H.length}<small>${tr('fois')}</small>`}</b><span>${tr(top > 0 ? 'charge la plus lourde' : 'séances')}</span></div>
     </div>
     ${sideGap(name) ? `<div class="hint with-ic side-gap ${sideGap(name).weak ? 'warn' : ''}" style="margin-top:12px">${ic(sideGap(name).weak ? 'info' : 'check')}<span>${sideGap(name).weak ? tr('<b>Côté {s} plus faible</b> : {d} rep de moins par série en moyenne. Commence par lui et arrête l\'autre côté au même nombre.', { s: tr(sideGap(name).weak), d: dec(sideGap(name).d) }) : tr('<b>Gauche et droite équilibrés</b> sur tes dernières séries.')}</span></div>` : ''}
-    ${recs.length ? `<div class="section-label" style="margin:16px 0 4px">${tr('Records par reps')}</div>
-      <div class="rep-recs">${recs.map((o) => `<div class="rep-rec ${o.date === today ? 'new' : ''}"><span class="rr-n">${o.reps >= 15 ? '15+' : o.reps}<small>${tr(o.reps > 1 ? 'reps' : 'rep')}</small></span><b>${plus}${kg(o.w)}<small>${U()}</small></b><span class="rr-d">${o.date === today ? tr('aujourd\'hui') : fmtDate(o.date, { day: 'numeric', month: 'short' })}</span></div>`).join('')}</div>
-      <p class="small muted" style="margin-top:6px">${tr('La charge la plus lourde tenue pour ce nombre de reps (ou plus).')}</p>` : ''}
-    ${exLoads(name)}
     ${!lest && H.filter(({ r }) => e1rm(r)).length >= 2 ? `<div class="section-label" style="margin:16px 0 4px">${tr('Courbe')}</div><canvas class="chart" id="ch-exs"></canvas>
       <div class="legend"><span><i style="background:var(--brand)"></i>${tr('force max estimée')}</span><span><i class="dash"></i>${tr('charge utilisée')}</span></div>` : ''}
     <div class="section-label" style="margin:16px 0 2px">${tr('Dernières fois')}</div>
-    ${last.map(({ date, r }) => `<div class="list-item"><span class="grow">${fmtDate(date, { weekday: 'short', day: 'numeric', month: 'short' })}<br><span class="small muted">${setsTxt(r)}</span></span>${r.record ? ic('trophy', 'gold') : ''}${icon[r.outcome] || ''}</div>`).join('')}`}
+    ${last.slice(0, 4).map(lastRow).join('')}${last.length > 5 ? `<button class="plain block" data-action="ex-last">${tr('Voir les {n} autres', { n: last.length - 4 })}</button><div hidden>${last.slice(4).map(lastRow).join('')}</div>` : last.slice(4).map(lastRow).join('')}
+    ${recs.length > 1 ? `<div class="section-label" style="margin:16px 0 4px">${tr('Records par reps')}</div>
+      <div class="rep-recs">${recs.map((o) => `<div class="rep-rec ${o.date === today ? 'new' : ''}"><span class="rr-n">${o.reps >= 15 ? '15+' : o.reps}<small>${tr(o.reps > 1 ? 'reps' : 'rep')}</small></span><b>${plus}${kg(o.w)}<small>${U()}</small></b><span class="rr-d">${o.date === today ? tr('aujourd\'hui') : fmtDate(o.date, { day: 'numeric', month: 'short' })}</span></div>`).join('')}</div>
+      <p class="small muted" style="margin-top:6px">${tr('La charge la plus lourde tenue pour ce nombre de reps (ou plus).')}</p>` : ''}
+    ${exLoads(name)}`}
+    ${rowsEnd ? `<div class="ex-rows">${rowsEnd}</div>` : ''}
     ${after && move ? `<div class="section-label" style="margin:18px 0 8px">${tr('Le mouvement')}</div>${move}` : ''}
     ${own(S.customEx, norm(name)) ? `<div class="grid2 he-acts" style="margin-top:14px"><button class="tinted with-ic" data-action="cx-edit" data-name="${esc(name)}">${ic('sliders')}${tr('Modifier la fiche')}</button><button class="tinted danger-text" data-action="cx-del" data-name="${esc(name)}">${tr('Supprimer')}</button></div>` : ''}
-    ${UI.pickFor === 'browse' ? `<button class="plain block" data-action="ex-browse-back" style="margin-top:10px">${tr('Retour à la liste')}</button>` : `<button class="plain block" data-action="sheet-close" style="margin-top:10px">${tr('Fermer')}</button>`}`;
+    ${UI.pickFor === 'browse' ? `<button class="plain block" data-action="ex-browse-back" style="margin-top:10px">${tr('Retour à la liste')}</button>` : ``}`;
   showSheet();
   const pts = lest ? [] : H.filter(({ r }) => e1rm(r));
   if (pts.length >= 2) setTimeout(() => chart('ch-exs', { title: tr('Force estimée sur {x}', { x: tr(name) }), unit: U(), labels: pts.map((p) => fmtDate(p.date, { day: 'numeric', month: 'numeric' })),

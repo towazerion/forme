@@ -601,8 +601,7 @@ export function openLearn() {
   $('#sheet-title').textContent = tr('Comprendre mon cycle');
   $('#sheet-body').innerHTML = `<p class="small muted" style="margin:2px 0 8px">${tr('Ce que disent les études, sans le marketing. Forme ne remplace pas un médecin.')}</p>
     ${CY_LEARN.map(([t, p]) => `<details class="cy-learn"><summary>${esc(tr(t))}${ic('chevR', 'chev')}</summary><p>${esc(tr(p))}</p></details>`).join('')}
-    <details class="cy-learn"><summary>${tr('Sources')}${ic('chevR', 'chev')}</summary><ul class="cy-src">${CY_SOURCES.map((s) => `<li>${esc(tr(s))}</li>`).join('')}</ul></details>
-    <button class="plain block" data-action="sheet-close" style="margin-top:8px">${tr('Fermer')}</button>`;
+    <details class="cy-learn"><summary>${tr('Sources')}${ic('chevR', 'chev')}</summary><ul class="cy-src">${CY_SOURCES.map((s) => `<li>${esc(tr(s))}</li>`).join('')}</ul></details>`;
   showSheet();
 }
 

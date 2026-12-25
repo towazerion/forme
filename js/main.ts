@@ -752,6 +752,8 @@ export const ACTIONS = {
     if (later >= 0) items.unshift({ action: 'swap-later', data: { i, k: later } as any, html: `<b>${tr('Faire l\'exercice suivant et revenir')}</b><span class="small muted">${esc(tr(S.active.items[later].name))}</span>` });
     openChoices(g ? tr('Remplacer ({g})', { g: tr(g).toLowerCase() }) : tr('Remplacer par'), items, true, 6); fillDemos();
   },
+  'sheet-back': () => { buzz(6); sheetBack()?.(); },
+  'ex-last': (el) => { const x = el.nextElementSibling as HTMLElement; buzz(6); x.hidden = false; el.remove(); },
   'choices-more': (el) => { const L = [...document.querySelectorAll<HTMLElement>('#sheet-body .menu-item[hidden]')]; L.forEach((x) => { x.hidden = false; }); el.remove(); fillDemos(); L[0]?.focus({ preventScroll: true }); },
   'swap-pick': (el) => {
     const i = +el.dataset.i, it = S.active.items[i], name = el.dataset.name;
@@ -1381,8 +1383,7 @@ export const ACTIONS = {
     if (!p) return;
     $('#sheet-title').textContent = fmtDate(p.date, { day: 'numeric', month: 'long', year: 'numeric' });
     $('#sheet-body').innerHTML = `<img class="photo-big" src="${esc(p.data)}" alt="">
-      <button class="block danger" data-action="photo-del" data-id="${esc(p.id)}">${tr('Supprimer la photo')}</button>
-      <button class="plain block" data-action="sheet-close" style="margin-top:6px">${tr('Fermer')}</button>`;
+      <button class="block danger" data-action="photo-del" data-id="${esc(p.id)}">${tr('Supprimer la photo')}</button>`;
     showSheet();
   },
   'photo-del': async (el) => {
@@ -1459,7 +1460,7 @@ export function backTarget() {
   if ($('#celebrate')?.isConnected === true) return () => closeCeleb();   // v0.10.218 : la fête passe devant les lecteurs plein écran
   if (UI.outOn && ($('#sheet').hidden || $('#sheet').classList.contains('closing'))) return () => ACTIONS[S.outing ? 'out-quit' : 'out-close']();   // v0.10.214 : sortie libre
   if (FL.o && ($('#sheet').hidden || $('#sheet').classList.contains('closing'))) return () => ACTIONS['flow-quit']();   // v0.10.206 : lecteur minuté ; une feuille ouverte par-dessus se ferme d'abord
-  if (!$('#sheet').hidden && !$('#sheet').classList.contains('closing')) return () => { const b = sheetBack(); if (b) b.click(); else ACTIONS['sheet-close'](); };   // v0.10.295 : d'abord la liste d'où l'on vient
+  if (!$('#sheet').hidden && !$('#sheet').classList.contains('closing')) return sheetBack() || (() => ACTIONS['sheet-close']());   // v0.10.295 : d'abord la liste d'où l'on vient
   if ($('#gate') && UI.gateOpen && cloudState().skip && !CLOUD.required) return () => ACTIONS['gate-skip']();
   // v0.9.89 · présentation : Retour revient à l'étape d'avant (ou referme « Revoir la présentation ») au lieu de quitter l'app
   if ($('#onboard') && (UI.ob || 0) > 0) return () => ACTIONS['ob-back']();
@@ -1793,7 +1794,7 @@ export function boot() {
       if (!e.isComposing && enterNext(e.target)) { e.preventDefault(); return; }   // v0.10.295 : champ suivant, puis bouton principal
     }
     if (e.key !== 'Escape') return;
-    if ($('#celebrate')) closeCeleb(); else if (!$('#sheet').hidden) { const b = sheetBack(); if (b) b.click(); else ACTIONS['sheet-close'](); } else if (UI.outOn) ACTIONS[S.outing ? 'out-quit' : 'out-close'](); else if (FL.o) ACTIONS['flow-quit'](); else if (RB.on) closeBig(); else if ($('#celebrate')) closeCeleb();
+    if ($('#celebrate')) closeCeleb(); else if (!$('#sheet').hidden) (sheetBack() || (() => ACTIONS['sheet-close']()))(); else if (UI.outOn) ACTIONS[S.outing ? 'out-quit' : 'out-close'](); else if (FL.o) ACTIONS['flow-quit'](); else if (RB.on) closeBig(); else if ($('#celebrate')) closeCeleb();
   });
   window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => !inSess() && AFTER[UI.tab]?.(), 150); });
   applyTheme();

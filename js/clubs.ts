@@ -283,8 +283,7 @@ function openMembers(g) {
   $('#sheet-title').textContent = tr('Membres');
   $('#sheet-body').innerHTML = `<div class="card social-card" style="margin:0">${ms.map((m) => `<div class="fr-row">${memberAv(m)}<span class="grow"><b>${esc(m.name)}</b><small>${tr(m.owner ? 'créateur du club' : 'membre')}</small></span>
       ${!m.me && boss ? `<button class="plain mini" data-action="club-kick" data-id="${g.id}" data-u="${m.id}">${tr('Retirer')}</button>` : ''}
-      ${!m.me ? `<button class="plain mini" data-action="club-report" data-id="${g.id}" data-u="${m.id}" aria-label="${tr('Signaler {x}', { x: esc(m.name) })}">${ic('flag')}</button>` : ''}</div>`).join('')}</div>
-    <button class="plain block" data-action="sheet-close" style="margin-top:10px">${tr('Fermer')}</button>`;
+      ${!m.me ? `<button class="plain mini" data-action="club-report" data-id="${g.id}" data-u="${m.id}" aria-label="${tr('Signaler {x}', { x: esc(m.name) })}">${ic('flag')}</button>` : ''}</div>`).join('')}</div>`;
   showSheet();
 }
 

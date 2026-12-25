@@ -79,8 +79,7 @@ export function openRecipes() {
     <div class="ex-filt" id="rc-f" role="group" aria-label="${tr('Filtrer')}">${filt()}</div>
     ${d || av.length ? `<p class="small muted" style="margin:8px 2px 0">${tr('Selon ton plan : {x}', { x: [d, ...av].filter(Boolean).join(' · ') })}</p>` : ''}
     <div id="rc-list" class="food-list meals">${recListHTML()}</div>
-    <div class="grid2" style="margin-top:10px"><button class="tinted with-ic" data-action="rc-new">${ic('plus')}${tr('Ma recette')}</button><button class="tinted with-ic" data-action="shop-open">${ic('check')}${tr('Courses')}${n ? `\u00a0(${n})` : ''}</button></div>
-    <button class="plain block" data-action="sheet-close" style="margin-top:6px">${tr('Fermer')}</button>`;
+    <div class="grid2" style="margin-top:10px"><button class="tinted with-ic" data-action="rc-new">${ic('plus')}${tr('Ma recette')}</button><button class="tinted with-ic" data-action="shop-open">${ic('check')}${tr('Courses')}${n ? `\u00a0(${n})` : ''}</button></div>`;
   showSheet();
 }
 const filt = () => FILT.map(([k, l]) => `<button class="chip ${(UI.rcF || '') === k ? 'on' : ''}" aria-pressed="${(UI.rcF || '') === k}" data-action="rc-f" data-v="${k}">${tr(l)}</button>`).join('');

@@ -1386,7 +1386,7 @@ html.dark .mbadge { --body: color-mix(in srgb, var(--mc, #8e94a3) 18%, #596070);
 .ag-col[role=button]:active { transform: scale(1.08); }
 .ag-list .hist-row:first-child { border-top: 0; }
 .ag-nav { margin: 14px 0 4px; }
-.ag-nav button { justify-content: center; } .ag-nav .ic { width: 16px; height: 16px; margin: 0; } .ic.flip-x { transform: scaleX(-1); }
+.ag-nav button { justify-content: center; } .ag-nav .ic { width: 16px; height: 16px; margin: 0; }
 
 /* =========================================================
    Progrès › Amis : défis, classement, comparaison, QR code
@@ -4331,3 +4331,24 @@ html.dark .seg.portion-mode button.on, html.dark .seg.unit-seg button.on, html.d
 .menu-item[data-action="abandon"]:not(:first-child) { margin-top: 20px; }   /* v0.10.294 : à l'écart de « Valider ce qui est fait » */
 
 button.tinted.danger-text { color: var(--red-ink); }   /* v0.10.295 : le rouge se perdait */
+
+/* v0.10.298 · feuille ouverte depuis une autre : une flèche ramène à celle d'avant */
+button.icon.sheet-back, button.icon.sheet-x { position: absolute; z-index: 3; top: 27px; width: 36px; min-width: 36px; height: 36px; min-height: 36px; background: var(--fill); box-shadow: none; color: var(--text); }
+button.icon.sheet-back { left: 18px; } button.icon.sheet-x { right: 18px; }
+.sheet-back::after, .sheet-x::after { content: ''; position: absolute; inset: -8px; }
+.sheet-back[hidden] { display: none; }
+button.icon.sheet-back .ic, button.icon.sheet-x .ic { width: 16px; height: 16px; margin: 0; }
+.sheet-panel > h2 { padding-left: 44px; padding-right: 44px; text-wrap: balance; }
+/* v0.10.299 · feuille de recherche : elle garde sa hauteur pendant la frappe (735, puis 518, puis 217 px : le champ descendait sous le doigt) */
+.sheet-panel.hold { min-height: min(var(--hold, 0px), 92vh); }
+body.kb .sheet-panel.hold { min-height: min(var(--hold, 0px), calc(100dvh - var(--kb, 0px) - 24px)); }
+/* v0.10.299 · petites cibles : zone agrandie, dessin inchangé */
+.seg.gear-bar button, .seg.gear-db button, .seg.care-len button, .seg.mv-prio button, .seg.unit-seg button, .he-set .icon, .mv-ex .icon, .rc-row .icon { position: relative; }
+.seg.gear-bar button::before, .seg.gear-db button::before, .seg.care-len button::before, .seg.mv-prio button::before, .seg.unit-seg button::before, .he-set .icon::before, .mv-ex .icon::before, .rc-row .icon::before { content: ''; position: absolute; inset: -4px 0; }
+
+.ex-rows { margin-top: 18px; }
+#sheet-body .ex-rows .ex-memo + .ex-memo, #sheet-body .ex-memo + .stats { margin-top: 8px; }
+.cl-sw button, .nt-txt[data-action], .pz-how summary { position: relative; }
+.cl-sw button::before, .nt-txt[data-action]::before, .pz-how summary::before { content: ''; position: absolute; inset: -4px; }
+/* v0.10.298 · un nom de séance fait d'un seul long mot passe à la ligne au lieu de filer sous la loupe et la cloche */
+.topbar h1 { overflow-wrap: anywhere; }

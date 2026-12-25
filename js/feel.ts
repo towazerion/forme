@@ -38,11 +38,12 @@ const OPT: Record<string, { ic: string; t: string; s: string }> = {
   rest: { ic: 'steps', t: 'Repos ou marche douce', s: '20 min de marche tranquille, ou rien du tout : la récupération fait partie du programme.' },
 };
 
-export function openFeel(tplId) {
+const TITLE = { ask: 'Pas au top, ou pas le temps ?', help: 'Comment tu te sens ?', sick: 'Maladie ou blessure' };
+export function openFeel(tplId, back = false, view = '') {
   if (UI.feel?.d !== dk()) UI.feel = { d: dk(), e: null, s: null, c: null };   // v0.10.263 : rien de coché d'avance (qui touche « Pas au top ? » voyait « Bonne énergie, bien dormi »)
   UI.feel.tpl = tplId;
-  UI.feel.view = FEEL_Q.some((q) => UI.feel[q.k] != null) ? 'help' : 'ask';
-  $('#sheet-title').textContent = tr(UI.feel.view === 'help' ? 'Comment tu te sens ?' : 'Pas au top, ou pas le temps ?');
+  UI.feel.view = view || (back ? UI.feel.view : FEEL_Q.some((q) => UI.feel[q.k] != null) ? 'help' : '') || 'ask';   // back : la flèche rend la vue qu'on avait quittée (saisie.ts la remet avant)
+  $('#sheet-title').textContent = tr(TITLE[UI.feel.view]);
   $('#sheet-body').innerHTML = feelHTML();
   showSheet();
 }
@@ -60,7 +61,7 @@ export function feelHTML() {
   const sick = `<button class="plain block with-ic feel-sick" data-action="feel-sick">${ic('info')}${tr('Maladie ou blessure ?')}</button>`;
   // v0.10.282 : les choix d'abord (qui manque de temps lisait neuf pastilles sur l'énergie et le sommeil avant « Séance courte ») ; les questions, si on hésite
   if (f.view !== 'help') return `<div class="feel">${t ? `<div class="section-label" style="margin:0 0 8px">${tr('Pour ta séance {n}', { n: esc(tr(t.name)) })}</div>` : ''}${order.map((k) => row(k)).join('')}
-    <button class="tinted block" data-action="feel-help" style="margin-top:12px">${tr('M\'aider à choisir')}</button>${sick}<button class="plain block" data-action="sheet-close">${tr('Annuler')}</button></div>`;
+    <button class="tinted block" data-action="feel-help" style="margin-top:12px">${tr('M\'aider à choisir')}</button>${sick}</div>`;
   return `<div class="feel">
     ${FEEL_Q.map((q) => `<div class="feel-q"><span class="section-label">${tr(q.label)}</span>
       <div class="chips feel-chips" role="group" aria-label="${tr(q.label)}">${q.opts.map((o, i) => `<button class="chip ${f[q.k] === i ? 'on' : ''}" data-action="feel-set" data-k="${q.k}" data-v="${i}" aria-pressed="${f[q.k] === i}">${tr(o)}</button>`).join('')}</div></div>`).join('')}
@@ -93,20 +94,18 @@ function sickHTML() {
     ${paused || left ? `<button class="tinted block" data-action="feel-pause">${tr(paused ? 'Reprendre la série' : 'Mettre la série en pause')}</button>` : ''}
     <p class="small muted center" style="margin-top:6px">${paused ? tr('Ta série est en pause jusqu\'à ta prochaine séance, au plus tard le {d}.', { d: fmtDate(pauseCap(), { day: 'numeric', month: 'long' }) })
       : left ? tr('Aucune semaine ne comptera contre toi jusqu\'à ta prochaine séance. Encore {w} de pause sur 12 mois.', { w: wk(left) }) : tr('Plus de pause disponible : 4 semaines sur 12 mois au plus. Une semaine ratée par mois reste couverte.')}</p>
-    <button class="plain block" data-action="feel-back" style="margin-top:4px">${tr('Retour')}</button>
     <p class="small muted feel-src">${tr('Repères généraux, pas un avis médical. Sources : recommandations de reprise après une infection (règle du « au-dessus du cou ») ; gestion de la charge selon la douleur (Silbernagel, échelle de 0 à 10).')}</p>
   </div>`;
 }
 
 export const ACTIONS_FEEL = {
-  'feel-open': (el) => openFeel(el.dataset.tpl),
+  'feel-open': (el) => openFeel(el.dataset.tpl, el.back),
   // v0.10.245 : un jour de cardio, de repos ou après la séance aussi, on peut tomber malade
-  'sick-open': (el) => { openFeel(el.dataset.tpl); (ACTIONS_FEEL['feel-sick'] as any)(el); },
+  'sick-open': (el) => { if (!el.back) UI.sickAgo = 0; openFeel(el.dataset.tpl, el.back, 'sick'); },   // une seule feuille ouverte : depuis la loupe, la flèche y ramène
   'feel-set': (el) => { UI.feel[el.dataset.k] = +el.dataset.v; buzz(6); refresh(); },
-  'feel-sick': () => { UI.sickAgo = 0; UI.feel.view = 'sick'; $('#sheet-title').textContent = tr('Maladie ou blessure'); refresh(); },
+  'feel-sick': (el) => { if (!el?.back) UI.sickAgo = 0; openFeel(UI.feel?.tpl, el?.back, 'sick'); },
   'sick-ago': (el) => { UI.sickAgo = +el.dataset.n; buzz(6); refresh(); },
-  'feel-back': () => { if (!tplById(UI.feel.tpl)) return closeSheet(); openFeel(UI.feel.tpl); },   // ouverte depuis la loupe : aucune séance derrière, les choix ne menaient à rien
-  'feel-help': () => { UI.feel.view = 'help'; $('#sheet-title').textContent = tr('Comment tu te sens ?'); refresh(); $('#sheet-body').scrollTop = 0; },
+  'feel-help': () => { UI.feel.view = 'help'; $('#sheet-title').textContent = tr('Comment tu te sens ?'); refresh(); showSheet(); },
   'feel-pause': () => {
     const was = pauseOn();
     if (!pauseSet(!was)) { toast(tr('Plus de pause disponible : 4 semaines sur 12 mois au plus')); return; }

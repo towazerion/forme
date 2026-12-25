@@ -28,11 +28,10 @@ const O = () => (S.outing?.run ? S.outing : null);
 let tick: any = 0, endAt = 0;
 export function openOuting() {
   if (busySess()) return;
-  $('#sheet-title').textContent = tr('Sortie libre');
+  $('#sheet-title').textContent = tr('Marche, course, vélo');
   $('#sheet-body').innerHTML = `<p class="small muted center" style="margin:2px 0 10px">${tr('Tu pars, l\'app compte. Rien à préparer.')}</p>
     ${OUT_ACTS.map(([k, l]) => `<button class="food-row mob-row" data-action="out-go" data-k="${k}"><span class="learn-ic">${ic(SPORT[k].icon)}</span><span class="grow"><b>${tr(l)}</b>${k === 'bike' ? `<br><span class="small muted">${tr('électrique : la dépense affichée sera trop haute')}</span>` : outHint(k) ? `<br><span class="small muted">${esc(outHint(k))}</span>` : ''}</span>${ic('play')}</button>`).join('')}
-    ${gpsAble('run') ? `<label class="switch-row cd-gps-sw"><span><b>${tr('Mesurer la distance')}</b><small>${tr('Avec le GPS, écran allumé. Le trajet n\'est ni gardé ni envoyé.')}</small></span><input type="checkbox" class="switch" data-setting="gps" ${S.settings.gps ? 'checked' : ''}></label>` : ''}
-    <button class="plain block" data-action="sheet-close">${tr('Fermer')}</button>`;
+    ${gpsAble('run') ? `<label class="switch-row cd-gps-sw"><span><b>${tr('Mesurer la distance')}</b><small>${tr('Avec le GPS, écran allumé. Le trajet n\'est ni gardé ni envoyé.')}</small></span><input type="checkbox" class="switch" data-setting="gps" ${S.settings.gps ? 'checked' : ''}></label>` : ''}`;
   showSheet();
 }
 export function startOuting(act: string) {
