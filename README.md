@@ -501,6 +501,7 @@ Tout marche **sans compte ni serveur**. Ce qui s'échange tient dans un lien (ou
 - **La phrase de Lumi au milieu (v0.10.307)** : Sur un grand téléphone et sur ordinateur, la phrase d'accueil sous Lumi n'est plus décalée vers la gauche.
 - **Courbes faciles à lire (v0.10.308)** : Toucher une courbe montre la valeur et la date du point, et les échelles affichent des nombres ronds.
 - **Rien ne se perd, rien ne se contredit (v0.10.309)** : Une séance notée avec la mémoire pleine est reprise à l'ouverture, un cardio abandonné par erreur se rattrape, et les conseils ne se contredisent plus.
+- **Le repos lu une seule fois (v0.10.310)** : Au lecteur d'écran, la barre de repos n'est plus lue deux fois.
 - **Défis** : modèles en tuiles (séances du mois, duel, cardio, en équipe). **Duel de la semaine** à deux, chacun en % de son propre programme (100 % au plus) : on peut gagner quel que soit son niveau.
 - **Pas au top aujourd'hui ?** (v0.9.29) : depuis la carte de la séance, trois touches (énergie, sommeil, courbatures) et l'app conseille la séance normale, la version douce (une série de moins), la séance courte (les 3 exercices principaux) ou le repos et une marche douce. « Malade ou blessé ? » donne des repères prudents et met le rang en pause. Les réponses ne sont ni enregistrées ni partagées.
 - **Reprise après une coupure** (v0.9.29) : 10 jours ou plus sans muscu, la première séance repart à 90 % des charges (80 % et une série de moins après 3 semaines, 70 % après 6), puis remonte de 15 points si ça passe.
