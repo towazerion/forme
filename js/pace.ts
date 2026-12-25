@@ -8,7 +8,7 @@ import { cdAt, cdPos } from './cardio.ts';
 import { $, S, UI, catalogOf, esc, fmtDur, save } from './core.ts';
 import { pl, tr } from './i18n.ts';
 import { COMPOUND } from './plan.ts';
-import { chainOf } from './session.ts';
+import { chainOf, stale } from './session.ts';
 import { T, buzz, closeSheet, ic, keepAwake, showSheet, stopTimer, toast } from './ui.ts';
 import { gpsStop } from './gps.ts';
 import { render } from './render.ts';
@@ -52,14 +52,18 @@ export function fitTo(a, min, now = Date.now()) {
 export function applyFit(a, F) {
   for (const { i, sets } of F) {
     const x = a.items[i]; if (!x || x.outcome || sets === x.sets) continue;
-    x.cut = x.cut || x.sets;
+    x.fit ??= x.sets; x.cut = x.cut || x.want || x.sets;   // fit : les séries d'avant ce raccourci (une série déjà retirée à la main ne revient pas avec « Annuler »)
     if (!sets) { x.outcome = 'skip'; x.cutOut = true; } else x.sets = sets;
   }
   a.fast = true;
 }
 /** Retour à la séance complète : seulement ce qui n'a pas été fait depuis. */
 export function undoFit(a) {
-  for (const x of a.items) { if (!x.cut) continue; if (x.cutOut && x.outcome === 'skip' && !x.setsDone) x.outcome = null; delete x.cutOut; if (!x.outcome) { x.sets = Math.max(x.cut, x.setsDone || 0); delete x.cut; } }
+  for (const x of a.items) {
+    const n = x.fit ?? (x.want == null ? x.cut : 0); if (!n) continue;   // sans fit ni want : séance commencée avec une version d'avant
+    if (x.cutOut && x.outcome === 'skip' && !x.setsDone) x.outcome = null; delete x.cutOut; delete x.fit;
+    if (!x.outcome) { x.sets = Math.max(n, x.sets, x.setsDone || 0); if (x.want > x.sets) x.cut = x.want; else delete x.cut; }
+  }
   delete a.fast;
 }
 const CH = [10, 20, 30, 45, 60];
@@ -128,9 +132,9 @@ export function syncMini() {
   document.body.classList.toggle('mini', on);
   if (!on) { b?.remove?.(); return; }
   if (!b) { b = document.createElement('button'); b.id = 'minibar'; b.className = 'minibar'; b.dataset.action = 'sess-back'; document.body.appendChild(b); }
-  const since = a.kind === 'cardio' ? '' : ` · <i data-since="${a.start}">${fmtDur((Date.now() - a.start) / 1000)}</i>`;
+  const since = a.kind === 'cardio' || stale(a) ? '' : ` · <i data-since="${a.start}">${fmtDur((Date.now() - a.start) / 1000)}</i>`;
   const h = `${ic(a.kind === 'cardio' ? 'heart' : 'dumbbell')}<span class="grow"><b>${esc(tr(a.name || 'Séance libre'))}</b><small>${doneTxt(a)}${since}</small></span><span class="mini-go" id="mini-rest"></span>`;
-  const key = `${a.id}|${a.kind === 'cardio' ? '' : doneTxt(a)}|${document.documentElement.lang}`;
+  const key = `${a.id}|${a.kind === 'cardio' ? '' : doneTxt(a)}|${!since}|${document.documentElement.lang}`;
   if (b.dataset.h !== key) { b.dataset.h = key; b.innerHTML = h; b.setAttribute('aria-label', tr('Revenir à la séance en cours')); }
   miniRest();
 }

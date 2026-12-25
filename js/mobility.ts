@@ -110,7 +110,7 @@ export function startRoutine(id: string) {
   const r = ROUTINES.find((x) => x.id === id); if (!r) return;
   const blocks = routineBlocks(routineMoves(r).mv);
   const inS = inSess() && S.active.kind !== 'cardio' && S.active.items?.length > 0 && !S.active.items.some((x) => x.setsDone || x.outcome);   // avant la première série
-  openFlow({ title: tr(r.name), blocks, ...(inS ? { endBtn: tr('Passer au premier exercice') } : {}), done: ({ full, sec }) => {
+  openFlow({ keep: true, title: tr(r.name), blocks, ...(inS ? { endBtn: tr('Passer au premier exercice') } : {}), done: ({ full, sec }) => {
     if (!full) return;
     if (inS && S.active) { (S.active as any).warmed = true; setTimeout(() => render(), 0); }
     const min = Math.max(1, Math.round(sec / 60)), k = dk();

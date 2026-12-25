@@ -67,7 +67,7 @@ export function sessionView() {
     const needW = it.w == null && !it.bw && sug == null;
     const primary = it.setsDone < it.sets
       ? `${/\(secondes/.test(it.name) ? `<button class="tinted block big with-ic hold-go" data-action="hold-go" data-i="${i}" ${needW ? 'disabled' : ''}>${ic('clock')}${tr('Lancer le chrono ({n} s)', { n: it.reps })}</button>` : ''}<button class="primary block big" data-action="set-done" data-i="${i}" ${repsNow(it, i) === it.reps ? '' : `data-reps="${repsNow(it, i)}"`} ${needW ? 'disabled' : ''}>${repsNow(it, i) === it.reps ? tr('Série {n} terminée', { n: it.setsDone + 1 }) : tr('Série {n} · {r} reps', { n: it.setsDone + 1, r: repsNow(it, i) })}</button>`
-      : `<button class="primary block big" data-action="outcome" data-o="done" data-i="${i}">${ic('check')}${tr('Exercice réussi')}</button>`;
+      : `<button class="primary block big" data-action="outcome" data-o="done" data-i="${i}">${ic('check')}${tr(dropNow(it, a, i) ? 'Drop set fait' : 'Exercice réussi')}</button>`;
     // en haut, ce qui sert à chaque série ; le reste (échauffement, disques, dernière fois, remplacer) dans « Détails »
     const warmLeft = warm && wd < warm.length;
     const peek = [warm ? `${tr('échauffement')} ${Math.min(wd, warm.length)}/${warm.length}` : '', !needW && bt !== 'none' ? tr('disques') : ''].filter(Boolean);
@@ -83,14 +83,15 @@ export function sessionView() {
     const variants = easier || harder ? `<div class="variants">${easier ? `<button class="plain with-ic" data-action="variant" data-i="${i}" data-d="-1">${ic('up', 'flip')}${tr('Exercice plus facile')}</button>` : '<span></span>'}
       ${harder ? `<button class="plain with-ic" data-action="variant" data-i="${i}" data-d="1">${ic('up')}${tr('Exercice plus dur')}</button>` : ''}</div>` : '';
     const det = UI.exDetails, adv = !!S.settings.advanced;
-    const tweak = adv ? `<div class="sx-tools">
+    // v0.10.279 : une série de plus, une de moins, retirer : pour tout le monde (l'ordre reste au mode avancé)
+    const tweak = `<div class="sx-tools ${adv ? '' : 'simple'}">
         <button class="plain" data-action="sx-set" data-i="${i}" data-d="1">${ic('plus')}${tr('Série')}</button>
         <button class="plain" data-action="sx-set" data-i="${i}" data-d="-1" ${it.sets <= Math.max(1, it.setsDone) ? 'disabled' : ''}>${ic('minus')}${tr('Série')}</button>
-        <button class="plain" data-action="sx-move" data-i="${i}" data-d="-1" ${i ? '' : 'disabled'} aria-label="${tr('Monter l\'exercice')}">${ic('up')}</button>
-        <button class="plain" data-action="sx-move" data-i="${i}" data-d="1" ${i < a.items.length - 1 ? '' : 'disabled'} aria-label="${tr('Descendre l\'exercice')}">${ic('up', 'flip')}</button>
-        ${!it.setsDone && !it.outcome ? `<button class="plain danger-text" data-action="sx-del" data-i="${i}" aria-label="${tr('Retirer de la séance')}">${ic('x')}</button>` : ''}</div>` : '';
+        ${adv ? `<button class="plain" data-action="sx-move" data-i="${i}" data-d="-1" ${i ? '' : 'disabled'} aria-label="${tr('Monter l\'exercice')}">${ic('up')}</button>
+        <button class="plain" data-action="sx-move" data-i="${i}" data-d="1" ${i < a.items.length - 1 ? '' : 'disabled'} aria-label="${tr('Descendre l\'exercice')}">${ic('up', 'flip')}</button>` : ''}
+        ${!it.setsDone && !it.outcome ? `<button class="plain danger-text" data-action="sx-del" data-i="${i}" aria-label="${tr('Retirer de la séance')}">${ic('x')}${adv ? '' : tr('Retirer')}</button>` : ''}</div>`;
     const details = `<div class="ex-det ${det ? 'open' : ''}">
-      <button class="ex-det-h" data-action="ex-details" aria-expanded="${!!det}"><span class="grow"><b>${tr('Détails')}</b><small class="${warmLeft ? 'warm-left' : ''}">${peek.join(' · ') || tr(adv ? 'séries, ordre, variantes' : variants ? 'variantes, mes réglages' : 'mes réglages')}</small></span>${ic('chevR', 'chev')}</button>
+      <button class="ex-det-h" data-action="ex-details" aria-expanded="${!!det}"><span class="grow"><b>${tr('Détails')}</b><small class="${warmLeft ? 'warm-left' : ''}">${peek.join(' · ') || tr(adv ? 'séries, ordre, variantes' : variants ? 'séries, variantes, réglages' : 'séries, réglages')}</small></span>${ic('chevR', 'chev')}</button>
       ${det ? `<div class="ex-det-b">
         ${tweak}
         ${memoOf(it.name) ? '' : `<button class="plain swap" data-action="memo-edit" data-name="${esc(it.name)}">${ic('sliders')}${tr('Noter mes réglages (siège, prise…)')}</button>`}
@@ -135,6 +136,7 @@ export function sessionView() {
       ${it.gap && !it.outcome && !it.setsDone ? `<div class="hint">${it.gapF ? tr('Pas fait depuis {n} semaines : charge à {p} %. Elle remonte vite si ça passe.', { n: Math.round(it.gap / 7), p: Math.round(it.gapF * 100) }) : tr('Pas fait depuis {t} : un peu moins de reps aujourd\'hui.', { t: it.gap >= 14 ? tr('{n} semaines', { n: Math.round(it.gap / 7) }) : tr('{n} jours', { n: it.gap }) })}</div>` : ''}
       <div class="set-row ${canAdj(it) && !needW ? '' : 'solo'}"><div class="dots">${dots}</div>${needW ? '' : repAdjHTML(it, i)}</div>
       ${warmLeft && !it.setsDone && !it.outcome ? `<button class="warm-next" data-action="warm-set" data-i="${i}" data-k="${wd}">${ic('flame')}<span class="grow"><b>${tr('Pour t\'échauffer, {a} sur {b}', { a: wd + 1, b: warm.length })}</b><small>${tr('{n} reps légères à {w}', { n: warm[wd].reps, w: `${kg(warm[wd].w)} ${U()}` })}</small></span><span class="warm-check">${ic('check')}</span></button>` : ''}
+      ${dropNow(it, a, i) ? `<div class="tech-line drop-now">${ic('zap')}<span>${dropLine(it)}</span></div>` : ''}
       ${techLine(it, a, i) && it.setsDone < it.sets && !it.outcome ? `<div class="tech-line">${ic('zap')}<span>${techLine(it, a, i)}</span></div>` : ''}
       ${careHint(it)}
       ${periodHint(it)}
@@ -158,7 +160,7 @@ export function sessionView() {
   const addBtn = `<button class="tinted block with-ic sx-add" data-action="sx-add">${ic('plus')}${tr('Ajouter un exercice')}</button>`;
   const empty = !a.items.length ? `<div class="card empty-hero sx-empty"><h2>${tr('Séance libre')}</h2><p class="small muted">${tr('Ajoute les exercices au fil de la séance : charges et progression sont reprises si tu les as déjà faits.')}</p></div>` : '';
   return `
-    ${sessionHead(headSub(a), a.name || 'Séance libre', `data-since="${a.start}"`)}
+    ${sessionHead(headSub(a), a.name || 'Séance libre', stale(a) ? '' : `data-since="${a.start}"`)}
     ${mamaAlertBar()}
     ${bar(doneN, Math.max(1, a.items.length))}
     ${fastNote(a)}
@@ -174,7 +176,7 @@ export function sessionView() {
     ${warmRow(a)}
     <div style="margin-top:14px">${empty}${cards}</div>
     ${addBtn}
-    <button class="${all ? 'primary' : ''} block big" style="margin-top:6px" data-action="finish" ${doneN || a.items.some(partOf) ? '' : 'disabled'}>${tr('Valider la séance')}</button>`;
+    <button class="${all ? 'primary' : ''} block big" style="margin-top:6px" data-action="finish" ${doneN || a.items.some((x) => x.setsDone > 0 && x.log?.length) ? '' : 'disabled'}>${tr('Valider la séance')}</button>`;
 }
 
 /** v0.10.206 · avant la première série : l'échauffement guidé qui va avec la séance. */
@@ -427,12 +429,16 @@ export function chainOf(items, i) {
   return [s, e];
 }
 /** Ligne d'aide de la série en cours selon la technique ; null sans technique. */
+const dropTxt = (it) => (it.w ? `${kg(Math.min(it.w, Math.max(it.inc || 1, snapLoad(it, roundTo(it.w * 0.8, it.inc || 1)))))} ${U()}` : '80 %');
+/** v0.10.279 · Dernière série faite, le drop set reste à faire : la consigne disparaissait et le repos partait à cet instant. Pas au milieu d'un enchaînement. */
+export const dropLine = (it) => tr('<b>Drop set</b> : tout de suite, à {w}, jusqu\'à l\'échec', { w: dropTxt(it) });
+export const dropNow = (it, a, i) => { const [s, e] = chainOf(a.items, i); return !!S.settings.advanced && it.tech === 'drop' && !it.outcome && it.setsDone > 0 && it.setsDone >= it.sets && s === e; };
 export function techLine(it, a, i) {
   if (!S.settings.advanced) return null;
   const k = it.setsDone, last = k === it.sets - 1, out = [];
   if (it.tech === 'topset' && it.w) out.push(k === 0 ? tr('<b>Top set</b> : {r} × {w}, la série lourde', { r: it.reps, w: `${kg(it.w)} ${U()}` }) : tr('<b>Série allégée</b> : {r} × {w}{p}', { r: it.reps, w: `${kg(it.lw ?? backoffW(it))} ${U()}`, p: it.lw != null ? '' : ` (90${tr(' %')})` }));
   if (it.tech === 'amrap' && last) out.push(tr('<b>Dernière série au max</b> : au moins {r} reps, autant que possible en restant propre', { r: it.reps }));
-  if (it.tech === 'drop' && last) out.push(tr('<b>Puis drop set</b> : enchaîne à {w} jusqu\'à l\'échec', { w: it.w ? `${kg(Math.min(it.w, Math.max(it.inc || 1, snapLoad(it, roundTo(it.w * 0.8, it.inc || 1)))))} ${U()}` : '80 %' }));
+  if (it.tech === 'drop' && last) out.push(tr('<b>Puis drop set</b> : enchaîne à {w} jusqu\'à l\'échec', { w: dropTxt(it) }));
   if (it.tech === 'rp' && last) out.push(tr('<b>Puis repos-pause</b> : 15 s de pause, encore quelques reps, deux fois'));
   const [gs, ge] = chainOf(a.items, i), kind = ge - gs >= 2 ? 'Circuit' : 'Superset';
   if (ge > gs && i < ge) out.push(tr('<b>{k}</b> : enchaîne avec {x} sans repos', { k: kind, x: esc(tr(a.items[i + 1].name)) }));
@@ -894,6 +900,8 @@ export function finishSession(light = false) {
     const done = a.items.filter((x) => x.outcome && x.outcome !== 'skip' && !x.part);
     easeOthers(a.back ? a.back.f : 0.7, (name, t, x) => done.some((it) => (t ? sameSlot(a, it, t, x) : norm(it.name) === norm(name))));
   }
+  // v0.10.279 : un exercice ajouté en route et fait : le garder dans le programme ? Pas ailleurs, ni un jour adapté (zone ménagée, grossesse)
+  const T0 = a.free || a.at || mamaHold() || careZones().length ? null : tplById(a.tplId), added = !T0 || T0.cardio ? [] : a.items.filter((x) => x.add && x.outcome && x.outcome !== 'skip' && !T0.exercises.some((e) => norm(e.name) === norm(x.name))).map((x) => ({ name: x.name, more: Math.max(0, x.sets - (x.want ?? x.cut ?? x.planned ?? x.sets)) }));   // more : « + Série » faites ; une semaine légère ou une reprise (une série de moins) n'entre pas dans le programme
   if (light) {
     S.active = null; stopTimer(); keepAwake(false); UI.tab = 'home'; save();
     toast(tr('Charges enregistrées. Trop court pour compter comme une séance.'));
@@ -911,7 +919,7 @@ export function finishSession(light = false) {
   const stage = mamaHold() ? null : levelUpApply(); if (stage) save();   // v0.9.58 : débutant → intermédiaire → confirmé (js/plan.ts)
   const badges = earnedBadges().filter((id) => !badgesBefore.includes(id));
   UI.sumAll = false;
-  UI.summary = { id: a.id, hide: [...(a.mamaSw || []), ...(a.care || [])].map((x) => x?.to).filter(Boolean), free: !!a.free, name: a.name, date: a.date, changes, records, strength, badges, results, rests: restChanges(a), duration: sessionDuration(a), next: nextTemplate()?.name, lvBefore, lvAfter, lvAgain };
+  UI.summary = { id: a.id, hide: [...(a.mamaSw || []), ...(a.care || [])].map((x) => x?.to).filter(Boolean), free: !!a.free, added, tpl: a.tplId, name: a.name, date: a.date, changes, records, strength, badges, results, rests: restChanges(a), duration: sessionDuration(a), next: nextTemplate()?.name, lvBefore, lvAfter, lvAgain };
   onlineAfterSession(S.sessions[S.sessions.length - 1]);   // amis, défis en ligne (js/friends.ts)
   if (promo) onlineLevel();
   if ((!promo || levelEarly()) && records.length) { buzz([60, 60, 60, 60, 120]); beep(880, 0.12); setTimeout(() => beep(1175, 0.12), 130); setTimeout(() => beep(1568, 0.3), 260); }
@@ -938,6 +946,8 @@ export function confettiHTML(colors, n = 28) {
     return `<i style="--x:${x}%;--dl:${dl}s;--du:${du}s;--r:${r}deg;--c:${colors[Math.floor(Math.random() * colors.length)]}"></i>`;
   }).join('');
 }
+/** Exercices ajoutés en route qui ne sont pas (ou plus) dans la séance du programme. */
+export const addedNew = (s) => { const t = tplById(s?.tpl); return t ? (s.added || []).filter((x) => !t.exercises.some((e) => norm(e.name) === norm(x.name))) : []; };
 export function summaryView() {
   const s = UI.summary;
   if (s.kind === 'cardio') { const first = !s.shown; s.shown = true; return cardioSummaryView(s, first); }
@@ -986,6 +996,7 @@ export function summaryView() {
       ${s.changes.length > 3 ? `<button class="plain block mini" data-action="more" data-k="sumAll" aria-expanded="${!!UI.sumAll}">${UI.sumAll ? tr('Voir moins') : tr('Voir les {n} exercices', { n: s.changes.length })}</button>` : ''}
     </div>
     ${restsHTML(s)}
+    ${addedNew(s).length ? `<div class="card soft row nowrap sx-keep">${ic('plus')}<span class="grow"><b>${tr('Garder dans {x} ?', { x: esc(tr(tplById(s.tpl).name)) })}</b><br><span class="small muted">${esc(addedNew(s).map((x) => tr(x.name)).join(', '))} · ${tr('ajouté aujourd\'hui')}</span></span><button class="tinted" data-action="added-keep">${tr('Garder')}</button></div>` : ''}
     ${s.free && !s.kept && res.length ? `<div class="card soft row nowrap sx-keep">${ic('plus')}<span class="grow"><b>${tr('Garder cette séance ?')}</b><br><span class="small muted">${tr('Elle rejoint ton programme, avec ces exercices et ces séries.')}</span></span><button class="tinted" data-action="free-keep">${tr('Garder')}</button></div>` : ''}
     ${summarySession()?.id === s.id ? noteRow(summarySession()) : ''}
     ${backupDue() ? backupCard() : ''}
@@ -1015,16 +1026,22 @@ export const partOf = (it) => (!it.outcome || it.outcome === 'skip') && it.setsD
 export function partItems(a) {
   for (const it of a?.items || []) {
     if (partOf(it)) {
-      it.log.length = Math.min(it.log.length, it.setsDone); it.planned = it.sets; it.sets = it.setsDone = it.log.length;
+      it.log.length = Math.min(it.log.length, it.setsDone); it.planned = it.want ?? it.cut ?? it.sets; it.sets = it.setsDone = it.log.length;
       const r = logOutcome(it); it.outcome = r.o; it.actual = r.o === 'done' ? null : r.actual; if (r.w != null) it.w = r.w;
-      it.part = r.o !== 'fail';   // une série ratée dans le lot : c'est un échec, la progression le sait (sinon la charge se figeait à force de s'arrêter après un raté)
+      it.part = r.o !== 'fail' && it.sets < it.planned;   // v0.10.279 : « + Série » jamais faite, tout le prévu est fait : ce n'est pas un exercice arrêté en route
+      // une série ratée dans le lot : c'est un échec, la progression le sait (sinon la charge se figeait à force de s'arrêter après un raté)
     // v0.10.239 : séance raccourcie. Au moins 2 séries et la moitié du prévu, toutes réussies : la progression continue (sinon, à force de raccourcir, plus rien ne monte) ; moins que ça : le programme ne bouge pas
     } else if (it.cut > it.sets && it.setsDone >= it.sets && (it.outcome === 'done' || it.outcome === 'easy')) { it.part = !(it.sets >= 2 && it.sets * 2 >= it.cut); it.planned = it.cut; }
-    else if (it.outcome && it.outcome !== 'skip' && it.log?.length && it.setsDone < it.sets) it.sets = Math.max(it.setsDone, it.log.length);   // « + Série » sur un exercice validé, jamais faite : pas comptée
+    else if (it.outcome && it.outcome !== 'skip' && it.setsDone > 0 && it.setsDone < it.sets) {
+      it.sets = Math.max(it.setsDone, it.log?.length || 0);   // « + Série » sur un exercice validé, jamais faite : pas comptée
+      const n = it.want ?? it.cut; if (n > it.sets && (it.outcome === 'done' || it.outcome === 'easy')) { it.part = !(it.sets >= 2 && it.sets * 2 >= n); it.planned = n; }   // v0.10.279 : validé après une série sur trois, il ne monte pas pour autant
+    }
   }
 }
 /** Un premier geste d'entraînement a été fait (un exercice passé n'en est pas un). */
 const begun = (a) => a.items.some((x) => x.setsDone || (x.outcome && x.outcome !== 'skip') || x.warmDone);
+/** v0.10.279 · Séance d'un autre jour restée ouverte : son chrono (« 21:10:10 ») ne dit plus rien. Pas à minuit passé en plein entraînement. */
+export const stale = (a) => a.date < dk() && begun(a) && Date.now() - a.start > 3 * 3600e3;
 /** v0.10.232 · rien de fait et séance ouverte un autre jour (« Démarrer » hier pour regarder) : elle compte pour aujourd'hui, comme le cardio. */
 export function startNow(a) {
   if (!a || a.kind === 'cardio' || a.date >= dk() || begun(a)) return;

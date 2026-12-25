@@ -8634,6 +8634,96 @@ test('« Faire cette séance » (v0.10.278, relecture) : absent juste après une
   T.S.cycle = { on: true, asked: true, mode: 'preg', periods: [], log: {}, preg: { due: T.addDays(today, 100), term: 287, since: day(90), ok: true }, medStop: day(2), advAt: day(2) }; expect(/data-action="start"/.test(T.editTplView(T.tplById('tA'))), false, 'repos médical :');
   prog278(); T.takeProg('ppl3'); T.takeProg('ul4'); expect(T.turnFirst(T.S.templates).slice(0, 4).every((t) => t.rotation), true); box278((box) => { T.openMeet('x'); const h = box['#sheet-body'].innerHTML; expect(['Haut A', 'Bas A', 'Haut B', 'Bas B'].every((n) => h.includes(`>${n}<`)), true); });
 });
+// v0.10.279 · en séance
+const seance279 = (adv = false) => { prog278(); T.S.settings.advanced = adv; T.S.sessions = [{ id: 'z', date: day(3), tplId: 'tA', name: 'Full body A', results: ['Chest press', 'Presse à cuisses', 'Tirage vertical'].map((n) => ({ name: n, w: 50, reps: 10, sets: 3, outcome: 'done' })) }];
+  T.S.templates[0].exercises = [ex({}), ex({ name: 'Presse à cuisses', w: 100 }), ex({ name: 'Tirage vertical', w: 60 })]; T.startSession('tA'); T.UI.open = null; return T.S.active; };
+const act = (a, d) => T.ACTIONS[a]({ dataset: Object.fromEntries(Object.entries(d).map(([k, v]) => [k, String(v)])) });
+test('en séance (v0.10.279) : + / − série et Retirer pour tous ; une série de moins n\'est pas une réussite volée', () => {
+  let a = seance279(); T.UI.exDetails = true; let h = T.sessionView(); expect([/data-action="sx-set"/.test(h), /data-action="sx-del"/.test(h), /data-action="sx-move"/.test(h)], [true, true, false]);
+  act('sx-set', { i: 0, d: -1 }); expect([a.items[0].sets, a.items[0].cut], [2, 3]); act('sx-set', { i: 0, d: 1 }); expect([a.items[0].sets, a.items[0].cut], [3, undefined]); act('sx-set', { i: 0, d: 1 }); expect([a.items[0].sets, a.items[0].cut], [4, undefined]);
+  const fin = (sets) => { a = seance279(); for (let k = 3; k > sets; k--) act('sx-set', { i: 0, d: -1 }); for (const i of [0, 1, 2]) { while (a.items[i].setsDone < a.items[i].sets) act('set-done', { i }); act('outcome', { o: 'done', i }); } T.finishSession(); return [T.S.templates[0].exercises[0].reps, T.S.sessions.at(-1).results[0].sets]; };
+  expect([fin(3), fin(2), fin(1)], [[11, 3], [11, 2], [10, 1]], 'programme après 3, 2 et 1 série sur 3 :');
+  a = seance279(); act('sx-del', { i: 1 }); expect(a.items.map((x) => x.name), ['Chest press', 'Tirage vertical']); T.S.active = null; T.UI.exDetails = false;
+});
+test('exercice ajouté en route (v0.10.279) : rangé à la fin sans quitter l\'exercice en cours, et gardé si on le demande', () => {
+  const a = seance279(); act('set-done', { i: 0 }); T.UI.pickFor = 'session'; T.ACTIONS['x-pick']({ dataset: { name: 'Leg curl assis' } }); expect([a.items.at(-1).name, a.items.at(-1).add, T.UI.open], ['Leg curl assis', true, null]); expect(/ex-name">Chest press/.test(T.sessionView()), true);
+  for (const i of [0, 1, 2, 3]) { if (a.items[i].w == null) a.items[i].w = 30; while (a.items[i].setsDone < a.items[i].sets) act('set-done', { i }); act('outcome', { o: 'done', i }); }
+  T.finishSession(); expect(T.UI.summary.added.map((x) => x.name), ['Leg curl assis']); expect(/added-keep/.test(T.summaryView()), true); T.ACTIONS['added-keep'](); expect([T.S.templates[0].exercises.at(-1).name, T.S.templates[0].exercises.at(-1).w > 0, /added-keep/.test(T.summaryView())], ['Leg curl assis', true, false]);
+  // séance libre vide : le premier s'ouvre, les suivants attendent
+  T.S.active = null; T.startFree(); T.UI.open = null; for (const n of ['Chest press', 'Presse à cuisses', 'Tirage vertical']) { T.UI.pickFor = 'session'; T.ACTIONS['x-pick']({ dataset: { name: n } }); } expect(/ex-name">Chest press/.test(T.sessionView()), true);
+  // zone ménagée : l'ajout du jour n'entre pas dans le programme
+  T.S.active = null; const b = seance279(); T.S.care = { zones: [{ z: 'elbow', s: day(1), e: null }], sick: null, after: 0 }; T.UI.pickFor = 'session'; T.ACTIONS['x-pick']({ dataset: { name: 'Leg curl assis' } }); for (const x of b.items) { x.w ??= 30; } for (const i of [0, 1, 2, 3]) act('outcome', { o: 'done', i, all: 1 }); T.finishSession(); expect(T.UI.summary.added, []); T.S.care = undefined;
+});
+test('drop set (v0.10.279) : la consigne reste après la dernière série, l\'exercice se valide ensuite', () => {
+  const a = seance279(true); a.items[0].tech = 'drop'; for (let k = 0; k < 3; k++) act('set-done', { i: 0 }); expect([T.dropNow(a.items[0], a, 0), a.items[0].outcome], [true, null]); T.UI.open = 0; const h = T.sessionView(); expect([/drop-now/.test(h), /Drop set fait/.test(h), /à 40 kg/.test(h)], [true, true, true]);
+  act('outcome', { o: 'done', i: 0 }); expect([a.items[0].outcome, T.dropNow(a.items[0], a, 0)], ['done', false]);
+  a.items[1].tech = 'drop'; a.items[1].ss = true; for (let k = 0; k < 3; k++) act('set-done', { i: 1 }); expect(T.dropNow(a.items[1], a, 1), false, 'dans un superset, rien ne change :'); T.S.active = null; T.S.settings.advanced = false;
+});
+test('circuit ou mobilité arrêté avant la moitié (v0.10.279) : on demande, rien ne se perd sans un mot', () => {
+  let got = []; const go = (sec, x = {}) => { got = []; T.openFlow({ title: 'x', keep: true, blocks: [{ l: 'a', s: 1200, k: 'work' }], done: (r) => { got.push([r.full, r.sec]); }, ...x }); T.FL.t0 = Date.now() - sec * 1000; T.ACTIONS['flow-quit'](); };
+  go(540); expect([got, T.FL.pause > 0], [[], true]); T.ACTIONS['flow-keep'](); expect(got, [[true, 540]]); T.closeFlow(); go(540); T.ACTIONS['flow-drop'](); expect(got, [[false, 540]]); go(540); T.ACTIONS['flow-go-on'](); expect([got, T.FL.pause], [[], 0]); T.closeFlow();
+  go(30); expect(got, [[false, 30]], 'moins d\'une minute :'); go(700); expect(got, [[true, 700]], 'plus de la moitié :'); T.closeFlow(); go(540, { keep: false }); expect(got, [[false, 540]], 'minuteur :');
+});
+// v0.10.279, relecture : l'appui sur « Annuler » du message (le faux document ne garde pas les boutons)
+const annuler279 = (fn) => {
+  const d = globalThis.document, L = [];
+  globalThis.document = new Proxy(d, { get: (t, k) => (k !== 'createElement' ? t[k] : () => { const o = {}; L.push(o); return new Proxy(o, { get: (x, p) => (p in x ? x[p] : stub[p]), set: (x, p, v) => { x[p] = v; return true; } }); }) });
+  try { fn(); } finally { globalThis.document = d; }
+  return () => L.filter((o) => o.className === 'toast-undo').at(-1).onclick();
+};
+test('+ et − Série (relecture v0.10.279) : le nombre prévu ne bouge pas, une série jamais faite ne compte pas', () => {
+  const fin = (ops, after = '', done = 99) => { const a = seance279(), S = (s) => { for (const c of s) act('sx-set', { i: 0, d: c === '+' ? 1 : -1 }); }; S(ops); for (const i of [0, 1, 2]) { while (a.items[i].setsDone < Math.min(a.items[i].sets, i ? 99 : done)) act('set-done', { i }); if (i || done === 99) act('outcome', { o: 'done', i }); } S(after); T.finishSession(); const r = T.S.sessions.at(-1).results[0]; return [T.S.templates[0].exercises[0].reps, r.sets, r.of]; };
+  expect(fin('--', '+'), [10, 1, 3], '1 série sur 3, « + Série » jamais faite : la charge ne monte pas :'); expect(fin('--', '++'), [10, 1, 3]); expect(fin('++---'), [11, 2, 3], '+ + − − − = 2 sur 3 :'); expect(fin('+-'), [11, 3, undefined]); expect(fin('', '+'), [11, 3, undefined]);
+  expect(fin('+', '', 3), [11, 3, undefined], 'tout le prévu est fait, pas la 4e :'); expect(fin('', '', 2), [10, 2, 3], 'arrêté à 2 sur 3 :');
+  const a = seance279(); act('sx-set', { i: 0, d: -1 }); act('outcome', { o: 'done', i: 0 }); act('sx-set', { i: 0, d: 1 }); for (const i of [1, 2]) act('outcome', { o: 'done', i }); T.finishSession(); expect(T.S.sessions.at(-1).results[0].sets, 2, '« Les 2 séries » puis « + Série » jamais faite :'); T.S.active = null;
+});
+test('Finir plus vite (relecture v0.10.279) : « Annuler » et « Revenir à la séance complète » gardent la série retirée à la main', () => {
+  const st = (a) => a.items.map((x) => `${x.sets}/${x.cut ?? '-'}`).join(' '); let a = seance279(); act('sx-set', { i: 0, d: -1 }); T.applyFit(a, [{ i: 0, sets: 1 }, { i: 1, sets: 1 }, { i: 2, sets: 0 }]); expect(st(a), '1/3 1/3 3/3'); T.undoFit(a); expect([st(a), a.items[2].outcome, a.fast], ['2/3 3/- 3/-', null, undefined]);
+  a = seance279(); act('sx-set', { i: 0, d: 1 }); T.applyFit(a, [{ i: 0, sets: 2 }]); expect(st(a), '2/3 3/- 3/-'); T.undoFit(a); expect(st(a), '4/- 3/- 3/-');
+  a = seance279(); a.items[0].cut = 3; a.items[0].sets = 2; T.undoFit(a); expect(st(a), '3/- 3/- 3/-', 'séance raccourcie avec la version d\'avant :');
+  a = seance279(); act('set-done', { i: 0 }); T.swapRest(0, 'Développé couché'); T.applyFit(a, [{ i: 2, sets: 1 }]); T.undoFit(a); expect([a.items[1].sets, a.items[1].cut], [2, 3], 'exercice remplacé en route :'); T.S.active = null;
+});
+test('drop set (relecture v0.10.279) : ni la question des reps en réserve, ni un double appui ne le valident ; « Annuler » rend le repos', () => {
+  const full = () => { const a = seance279(true); a.items[0].tech = 'drop'; for (let k = 0; k < 3; k++) act('set-done', { i: 0 }); return a; };
+  let a = full(); expect([T.T.on, a.items[0].outcome], [false, null]); act('rir-quick', { i: 0, v: 1 }); expect([a.items[0].outcome, a.items[0].log[2].rir, T.dropNow(a.items[0], a, 0), T.T.on], [null, 1, true, false]);
+  expect(/data-action="finish" disabled/.test(T.sessionView()), false, '3 séries faites, « Valider la séance » reste possible :');
+  const undo = annuler279(() => act('outcome', { o: 'done', i: 0 })); expect([a.items[0].outcome, T.T.on, T.T.label], ['done', true, 'Presse à cuisses ensuite']); undo(); expect([a.items[0].outcome, T.T.on, T.dropNow(a.items[0], a, 0)], [null, false, true]);
+  a = seance279(true); a.items[0].tech = 'drop'; act('set-done', { i: 0 }); act('set-done', { i: 0 }); act('sx-set', { i: 0, d: -1 }); expect([T.dropNow(a.items[0], a, 0), T.T.on], [true, false], 'une série de moins : le drop set vient tout de suite :');
+  const src = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8'); expect([/const ONCE = new Set\(\[[^\]]*'sx-del'/.test(src), /el\.dataset\.action === 'outcome' && lastTap\.key\.startsWith\('set-done\|'\)/.test(src)], [true, true]); T.stopTimer(); T.S.active = null; T.S.settings.advanced = false;
+});
+test('le minuteur dit ce qui vient vraiment (relecture v0.10.279) : série en moins, exercice retiré ou remis à plus tard', () => {
+  let a = seance279(); act('set-done', { i: 0 }); expect(T.T.label, 'Repos · série 2/3'); act('sx-set', { i: 0, d: -1 }); expect(T.T.label, 'Repos · série 2/2'); act('set-done', { i: 0 }); T.S.active.items[0].outcome = null; act('sx-set', { i: 0, d: 1 }); act('sx-set', { i: 0, d: -1 }); expect(T.T.label, 'Presse à cuisses ensuite');
+  act('outcome', { o: 'done', i: 0 }); expect([a.items[0].outcome, T.T.on, T.T.label], ['done', true, 'Presse à cuisses ensuite'], 'le repos vers la suite continue :'); act('sx-del', { i: 1 }); expect(T.T.label, 'Tirage vertical ensuite'); act('sx-del', { i: 1 }); expect(T.T.on, false, 'plus rien à faire :');
+  a = seance279(); act('set-done', { i: 0 }); act('swap-later', { i: 0, k: 1 }); expect([T.T.label, T.UI.open], ['Presse à cuisses ensuite', 1]); T.stopTimer();
+  // hors mode avancé, un superset gardé dans le programme n'existe pas : le choix reste proposé
+  const seen = (adv) => { const m = seance279(adv), d = globalThis.document, body = { innerHTML: '' }; m.items[0].ss = true; globalThis.document = new Proxy(d, { get: (t, k) => (k === 'querySelector' ? (q) => (q === '#sheet-body' ? body : t.querySelector(q)) : t[k]) }); try { act('swap', { i: 0 }); } finally { globalThis.document = d; } return /swap-later/.test(body.innerHTML); };
+  expect([seen(false), seen(true)], [true, false]); T.S.active = null; T.S.settings.advanced = false;
+});
+test('Retirer puis « Annuler » (relecture v0.10.279) : le superset revient, l\'exercice ouvert ne change pas', () => {
+  const N = (a) => a.items.map((x) => x.name.split(' ')[0] + (x.ss ? '+' : '')).join(' '); let a, undo;
+  for (const i of [0, 1]) { a = seance279(true); a.items[0].ss = true; undo = annuler279(() => act('sx-del', { i })); expect(/\+/.test(N(a)), false); undo(); expect([N(a), T.UI.open], ['Chest+ Presse Tirage', i]); }
+  a = seance279(); undo = annuler279(() => act('sx-del', { i: 0 })); act('open-ex', { i: 1 }); undo(); expect([N(a), T.UI.open], ['Chest Presse Tirage', 2], 'Tirage vertical était ouvert :');
+  a = seance279(true); a.items[0].ss = true; undo = annuler279(() => act('sx-del', { i: 0 })); act('sx-move', { i: 0, d: 1 }); undo(); expect(N(a), 'Chest Tirage Presse', 'le voisin a bougé : pas d\'enchaînement que personne n\'a choisi :');
+  // ajout annulé : l'exercice ouvert reste ouvert
+  a = seance279(); act('open-ex', { i: 2 }); T.UI.pickFor = 'session'; undo = annuler279(() => act('x-pick', { name: 'Leg curl assis' })); undo(); expect([N(a), T.UI.open], ['Chest Presse Tirage', 2]);
+  a = seance279(true); a.items[2].ss = true; T.UI.pickFor = 'session'; act('x-pick', { name: 'Leg curl assis' }); expect(N(a), 'Chest Presse Tirage Leg', 'séance courte coupée au milieu d\'un superset :'); T.S.active = null; T.S.settings.advanced = false;
+});
+test('« Garder dans Full body A ? » (relecture v0.10.279) : 3 séries même après une semaine légère, « Annuler » après une synchro, rien si l\'exercice y est déjà', () => {
+  const go = (pre = () => {}, ops = '') => { const a = seance279(); pre(a); T.UI.pickFor = 'session'; act('x-pick', { name: 'Leg curl assis' }); for (const x of a.items) x.w ??= 30; for (const c of ops) act('sx-set', { i: 3, d: c === '+' ? 1 : -1 }); for (const i of [0, 1, 2, 3]) act('outcome', { o: 'done', i }); T.finishSession(); return a; }, last = () => T.S.templates[0].exercises.at(-1);
+  T.S.library = { [T.norm('Leg curl assis')]: { w: 40, reps: 10, min: 8, max: 12, inc: 2.5, fails: 0 } };
+  const a = go((x) => { x.deload = true; }); expect(a.items[3].sets, 2, 'semaine légère : une série de moins ce jour-là :'); act('added-keep', {}); expect([last().name, last().sets, last().w], ['Leg curl assis', 3, 40]);
+  go(undefined, '+'); act('added-keep', {}); expect(last().sets, 4, 'une série ajoutée et faite :'); go(undefined, '-'); act('added-keep', {}); expect(last().sets, 3);
+  go(); const undo = annuler279(() => act('added-keep', {})); T.S = JSON.parse(JSON.stringify(T.S)); undo(); expect(last().name, 'Tirage vertical', 'une synchro a recréé le programme :');
+  go(); expect(/added-keep/.test(T.summaryView()), true); T.S.templates[0].exercises.push(ex({ name: 'Leg curl assis' })); expect(/added-keep/.test(T.summaryView()), false, 'déjà dans la séance :');
+  // après une coupure : la charge d'avant suit l'exercice gardé, comme pour les autres
+  go(); T.S.library[T.norm('Leg curl assis')] = { w: 32.5, reps: 10, min: 8, max: 12, inc: 2.5, fails: 0, pre: 40 }; act('added-keep', {}); expect([last().w, last().pre], [32.5, 40]); T.UI.summary = null;
+});
+test('séance d\'un autre jour (relecture v0.10.279) : pas de chrono, mais il reste à minuit passé', () => {
+  const a = seance279(); act('set-done', { i: 0 }); expect(/class="chrono" data-since/.test(T.sessionView()), true); a.date = day(1); a.start = Date.now() - 40 * 60e3; expect([T.stale(a), /class="chrono" data-since/.test(T.sessionView())], [false, true], 'commencée à 23 h 35 :');
+  a.start = Date.now() - 21 * 3600e3; expect([T.stale(a), /class="chrono" data-since/.test(T.sessionView())], [true, false]);
+  const bars = []; const d = globalThis.document; globalThis.document = new Proxy(d, { get: (t, k) => (k === 'getElementById' ? () => null : k === 'createElement' ? () => { const o = { dataset: {} }; bars.push(o); return new Proxy(o, { get: (x, p) => (p in x ? x[p] : stub[p]), set: (x, p, v) => { x[p] = v; return true; } }); } : t[k]) });
+  try { T.UI.mini = a.id; T.UI.summary = null; T.syncMini(); a.start = Date.now() - 40 * 60e3; T.syncMini(); } finally { globalThis.document = d; T.UI.mini = null; T.stopTimer(); T.S.active = null; } expect(bars.map((b) => /data-since/.test(b.innerHTML)), [false, true], 'barre « séance en cours » :');
+});
 
 test('anglais (v0.10.278) : pas de guillemet droit, il fermait l\'attribut et le nom de la séance d\'un ami devenait du code', () => {
   T.setLang('en'); try {

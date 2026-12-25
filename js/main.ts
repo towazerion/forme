@@ -3,7 +3,7 @@ import { movesWait, ACTIONS_MOVES } from './moves.ts';
 import { ACTIONS_FIND, paintFind } from './find.ts';
 import { ACTIONS_OTHER } from './other.ts';
 import { ACTIONS_AWAY, gearNow } from './away.ts';
-import { ACTIONS_REST, RB, closeBig, nextWords } from './restbig.ts';
+import { ACTIONS_REST, RB, closeBig, comingUp, nextWords } from './restbig.ts';
 import { ACTIONS_PACE, inSess, quitExtra, dropSession, markPace } from './pace.ts';
 import { ACTIONS_FOODLOG, keepScan, readCustom, scanOf, trayAdd, trayStart } from './foodlog.ts';
 import { ACTIONS_DAY, askAdapt } from './day.ts';
@@ -54,7 +54,7 @@ import { PDB, historyListHTML, PHOTOS, compressPhoto, isPhoto, loadPhotos, openE
 import { ACTIONS_PUBLIC } from './public.ts';
 import { pauseOn, pauseSet } from './rank.ts';
 import { canRerender, countUp, render, repaintColors, PAGES } from './render.ts';
-import { CELEB, chainOf, closeCeleb, finishSession, levelAfter, logOutcome, openMemo, openSetEdit, roundTo, sessionEnough, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, takeSuggested, uniOf, upLoad, downLoad, freeVariant, partOf, startNow, settleItems, liveW, sugFor, deloadOn } from './session.ts';
+import { CELEB, chainOf, closeCeleb, finishSession, levelAfter, logOutcome, openMemo, openSetEdit, roundTo, sessionEnough, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, takeSuggested, uniOf, upLoad, downLoad, freeVariant, partOf, startNow, settleItems, liveW, sugFor, deloadOn, dropNow, dropLine, addedNew } from './session.ts';
 import { bugInfo, downloadReminders, remindCfg, xSummary, undoable } from './settings.ts';
 import { shareSend, shareSession } from './share.ts';
 import { ACTIONS_SOCIAL, handleIncoming, incomingFromUrl, social } from './social.ts';
@@ -473,12 +473,17 @@ export function swapRest(i: number, name: string) {
   const a = S.active, it = a?.items[i]; if (!it || it.outcome || !(it.setsDone > 0)) return;
   if (a.items.some((x) => norm(x.name) === norm(name))) { toast(tr('Déjà dans la séance : ajoute-lui des séries')); return; }
   const was = JSON.stringify(a.items), aid = a.id, nx: any = { ...sessionItem(name), sets: it.sets - it.setsDone }, cz = careLoad(name).hit;
-  nx.cut = it.cut || it.sets;   // une ou deux séries de ce remplaçant : même règle qu'une séance raccourcie (partItems), son programme ne monte pas pour une seule série
+  nx.cut = nx.want = it.want ?? it.cut ?? it.sets;   // une ou deux séries de ce remplaçant : même règle qu'une séance raccourcie (partItems), son programme ne monte pas pour une seule série
   if (cz.length) nx.cz = cz; if (a.soft && nx.base == null) nx.base = nx.w;
   if (it.ss) { nx.ss = it.ss; delete it.ss; }
   it.outcome = 'skip'; it.actual = null; a.items.splice(i + 1, 0, nx);
   UI.open = i + 1; UI.lastOpen = null; UI.justDone = null; closeSheet(); if (T.on) T.label = tr('{x} ensuite', { x: tr(name) }); save(); render(); buzz(12);
   toast(tr(pl(it.setsDone) ? '{x} : tes {n} séries sont gardées' : '{x} : ta série est gardée', { x: tr(it.name).replace(/ \([^)]*\)$/, ''), n: it.setsDone }), () => { const L = S.active?.id === aid ? S.active.items : null, j = L ? L.findIndex((x) => norm(x.name) === norm(name)) : -1, k = L ? L.findIndex((x) => norm(x.name) === norm(it.name)) : -1; if (j < 0 || k < 0) return; if (L[j].setsDone || L[j].outcome) { toast(tr('La séance a déjà continué : rien n\'est annulé')); return; } L[k] = JSON.parse(was)[i]; L.splice(j, 1); UI.open = k - (j < k ? 1 : 0); UI.lastOpen = null; save(); render(); });
+}
+/** v0.10.279 · Le minuteur annonce ce qui vient vraiment : série ou exercice retiré, exercice remis à plus tard. */
+function restNext() {
+  if (!T.on) return; const n: any = comingUp(); if (!n) return stopTimer();
+  if (!n.rp) T.label = n.it.setsDone ? tr('Repos · série {i}/{n}', { i: n.it.setsDone + 1, n: n.it.sets }) : tr('{x} ensuite', { x: tr(n.it.name) });
 }
 export const ACTIONS = {
   goto: (el) => { if (el.closest?.('#sheet')) closeSheet(); if (el.dataset.p) { UI.pTab = el.dataset.p; goTo(el.dataset.tab); } else go(el.dataset.tab); },
@@ -570,15 +575,37 @@ export const ACTIONS = {
   'deload-stop': () => { const d = S.settings.deload; d.end = addDays(dk(), -1); if (d.start > d.end) d.start = d.end; save(); render(); toast(tr('Semaine légère arrêtée : charges habituelles')); },
   'x-prog': (el) => { const x = S.templates.flatMap((t) => t.exercises).find((e) => e.id === el.dataset.id); if (!x) return; if (el.dataset.v === 'auto') delete x.prog; else x.prog = el.dataset.v; buzz(6); save(); render(); },
   'sx-add': () => { UI.pickFor = 'session'; openExPicker(); },
-  'sx-set': (el) => { const it = curItem(el); it.sets = Math.max(Math.max(1, it.setsDone), Math.min(12, it.sets + +el.dataset.d)); buzz(8); save(); render(); },
+  // une série de moins : le programme sait combien étaient prévues (2 sur 3, il avance ; 1 sur 3, il ne bouge pas), comme « Finir plus vite »
+  // want : le nombre prévu, retenu au premier changement (« + » puis « − » ne le déplace pas)
+  'sx-set': (el) => {
+    const it = curItem(el), n = Math.max(1, it.setsDone, Math.min(12, it.sets + +el.dataset.d)); if (n === it.sets) return;
+    it.want ??= it.cut ?? it.sets; it.sets = n; if (n < it.want) it.cut = it.want; else delete it.cut;
+    if (dropNow(it, S.active, +el.dataset.i)) stopTimer(); else restNext();
+    buzz(8); save(); render();
+  },
   'sx-move': (el) => {
     const a = S.active.items, i = +el.dataset.i, j = i + +el.dataset.d; if (j < 0 || j >= a.length) return;
     [a[i], a[j]] = [a[j], a[i]]; ssTidy(a, Math.min(i, j)); UI.open = j; UI.lastOpen = j; buzz(8); save(); render();   // v0.10.141 : enchaînements défaits comme dans l'éditeur
   },
   'sx-del': (el) => {
     const a = S.active.items, i = +el.dataset.i, it = a[i]; if (!it || it.setsDone || it.outcome) return;
-    a.splice(i, 1); if (a[i - 1]?.ss) a[i - 1].ss = false; ssTidy(a); UI.open = null; UI.lastOpen = null; buzz(15); save(); render(); toast(tr('{x} retiré de la séance', { x: tr(it.name) }));
+    const id = S.active.id, nm = (x) => norm(x?.name || ''), before = a[i - 1]?.ss ? nm(a[i - 1]) : '', after = it.ss ? nm(a[i + 1]) : '';
+    a.splice(i, 1); if (a[i - 1]?.ss) a[i - 1].ss = false; ssTidy(a); UI.open = null; UI.lastOpen = null; restNext(); buzz(15); save(); render();
+    // « Annuler » : à sa place, avec son superset si les voisins n'ont pas bougé, et sans changer d'exercice si un autre est ouvert ou commencé
+    toast(tr('{x} retiré de la séance', { x: tr(it.name) }), () => {
+      const L = S.active?.id === id ? S.active.items : null; if (!L || L.some((x) => nm(x) === nm(it))) return;
+      const k = Math.min(i, L.length), at = UI.open ?? S.active.open, cur = L[at], stay = !!cur && (UI.open != null || (cur.setsDone > 0 && !cur.outcome));
+      L.splice(k, 0, it); it.ss = !!after && nm(L[k + 1]) === after; if (before && nm(L[k - 1]) === before) L[k - 1].ss = true;
+      UI.open = stay ? at + (at >= k ? 1 : 0) : k; UI.lastOpen = null; restNext(); save(); render();
+    });
   },
+  'added-keep': () => {
+    const s = UI.summary, t = tplById(s?.tpl), add = addedNew(s).map((x) => { const e = newExercise(x.name), pre = S.library?.[norm(x.name)]?.pre; return { ...e, sets: Math.min(12, e.sets + (x.more || 0)), ...(pre > e.w ? { pre } : {}) }; }); if (!add.length) return;
+    t.exercises.push(...add); s.added = null;
+    save(); buzz(12); render(); toast(tr('Ajouté à {x}', { x: tr(t.name) }), () => { const ids = new Set(add.map((x) => x.id)), u = tplById(s.tpl); if (!u) return; u.exercises = u.exercises.filter((x) => !ids.has(x.id)); save(); render(); });
+  },
+  // la machine est prise : on fait l'exercice d'après, l'app revient d'elle-même à celui-ci
+  'swap-later': (el) => { closeSheet(); const i = +el.dataset.i, L = S.active?.items, k = +el.dataset.k; if (!L?.[k] || L[k].outcome) return; UI.open = k; UI.lastOpen = null; restNext(); buzz(8); render(); toast(tr('{x} : on y revient juste après', { x: tr(L[i].name) })); },
   'free-keep': () => {
     const last = summarySession(), res = (last?.results || []).filter((r) => r.outcome !== 'skip');
     if (!res.length) return;
@@ -693,6 +720,9 @@ export const ACTIONS = {
     // v0.10.173 : pas de retour proposé vers un exercice écarté pour une zone ménagée ou la grossesse
     const there = !S.active.at || fits(allow, catalogOf(it.orig)?.name || '', catalogOf(it.orig)?.equip || 'm');   // v0.10.241 : ailleurs, la machine prévue n'est pas là
     if (there) if (it.orig && careLoad(it.orig).l < 2 && !mamaFlag(it.orig)?.swap) items.unshift({ action: 'swap-pick', data: { i, name: it.orig }, html: `<span class="sw-row">${demoSlot(it.orig)}<span class="grow"><b>${tr('Revenir à {x}', { x: esc(tr(it.orig)) })}</b><br><span class="small muted">${tr('exercice prévu')}</span></span></span>` });
+    // v0.10.279 : souvent la meilleure réponse à « Machine prise ? » : passer à la suite et revenir. Pas au milieu d'un enchaînement
+    const [cs, ce] = S.settings.advanced ? chainOf(S.active.items, i) : [i, i], later = cs === ce && !it.outcome ? S.active.items.findIndex((x, j) => j > i && !x.outcome && x.setsDone < x.sets) : -1;
+    if (later >= 0) items.unshift({ action: 'swap-later', data: { i, k: later } as any, html: `<b>${tr('Faire l\'exercice suivant et revenir')}</b><span class="small muted">${esc(tr(S.active.items[later].name))}</span>` });
     openChoices(g ? tr('Remplacer ({g})', { g: tr(g).toLowerCase() }) : tr('Remplacer par'), items); fillDemos();
   },
   'swap-pick': (el) => {
@@ -788,6 +818,7 @@ export const ACTIONS = {
     const firstIn = adv && ge > gs && nextIn < 0 ? a.findIndex((x, j) => j >= gs && j <= i && live(x)) : -1;
     if (nextIn >= 0) { stopTimer(); UI.open = nextIn; UI.lastOpen = null; toast(`${said}${tr('Enchaîne : {x}', { x: tr(a[nextIn].name) })}`); }
     else if (firstIn >= 0 && firstIn !== i) { startRest(it.rest, tr('{x} ensuite', { x: tr(a[firstIn].name) }), it.name); UI.open = firstIn; UI.lastOpen = null; }
+    else if (dropNow(it, S.active, i)) stopTimer();   // le repos partira après le drop set
     else if (adv && it.tech === 'rp' && it.setsDone === it.sets) startRest(15, tr('Repos-pause : encore quelques reps'));   // v0.9.42
     else if (it.setsDone < it.sets) startRest(it.rest, tr('Repos · série {i}/{n}', { i: it.setsDone + 1, n: it.sets }), it.name);
     // v0.10.232 : le repos continue entre deux exercices (il est compté dans la durée annoncée, mais n'était pas chronométré)
@@ -798,14 +829,14 @@ export const ACTIONS = {
     // v0.10.251 · deux reps ou plus sous l'objectif : proposer plus léger, une fois par exercice (avant, seulement après « Raté »)
     if (el.dataset.reps != null && !el.dataset.q && !it.la && !timed(it.name) && +el.dataset.reps <= it.reps - 2 && it.setsDone < it.sets && it.tech !== 'amrap' && nextIn < 0) { it.la = true; lighterAsk(i, it); }
     // v0.10.1 · lecteur d'écran : ce qui vient de se passer, en une phrase
-    srSay(`${tr('Série {i} sur {n} validée', { i: it.setsDone, n: it.sets })}${it.setsDone < it.sets && T.on ? `. ${tr('Repos {t}', { t: restWords(Math.round(it.rest)) })}` : it.setsDone === it.sets ? `. ${tr('{x} terminé', { x: tr(it.name) })}. ${nextWords()}` : ''}`);
+    srSay(`${tr('Série {i} sur {n} validée', { i: it.setsDone, n: it.sets })}${it.setsDone < it.sets && T.on ? `. ${tr('Repos {t}', { t: restWords(Math.round(it.rest)) })}` : it.setsDone === it.sets ? `. ${dropNow(it, S.active, i) ? dropLine(it).replace(/<[^>]+>/g, '') : `${tr('{x} terminé', { x: tr(it.name) })}. ${nextWords()}`}` : ''}`);
     // v0.9.71 : dernière série faite (hors enchaînement) : l'exercice se valide seul ; « Trop facile » ou « Raté » restent possibles en le rouvrant
     // v0.10.145 : en fin d'enchaînement, TOUS les exercices du tour finis se valident (avant : seul le dernier, les autres pouvaient disparaître)
     if (nextIn < 0 && (firstIn < 0 || firstIn === i)) {
       const idx = adv && ge > gs ? Array.from({ length: ge - gs + 1 }, (_, k) => gs + k) : [i];
       const sid = S.active.id;   // v0.10.232 : retrouvé par séance et nom (une synchro recrée les objets)
       idx.forEach((j, n) => { const x = a[j];
-        if (x && x.setsDone === x.sets && !x.outcome && !(adv && x.tech === 'rp')) setTimeout(() => { if (S.active?.id === sid && S.active.items[j] && norm(S.active.items[j].name) === norm(x.name) && !S.active.items[j].outcome && S.active.items[j].setsDone === S.active.items[j].sets) ACTIONS.outcome({ dataset: { o: 'done', i: String(j), auto: '1' } }); }, (S.settings.advanced && !timed(x.name) && x.log?.length && x.log[x.log.length - 1].rir == null ? 7000 : 650) + n * 30); });   // v0.10.246 : en mode avancé, 7 s pour dire ce qu'il restait
+        if (x && x.setsDone === x.sets && !x.outcome && !(adv && x.tech === 'rp') && !dropNow(x, S.active, j)) setTimeout(() => { if (S.active?.id === sid && S.active.items[j] && norm(S.active.items[j].name) === norm(x.name) && !S.active.items[j].outcome && S.active.items[j].setsDone === S.active.items[j].sets) ACTIONS.outcome({ dataset: { o: 'done', i: String(j), auto: '1' } }); }, (S.settings.advanced && !timed(x.name) && x.log?.length && x.log[x.log.length - 1].rir == null ? 7000 : 650) + n * 30); });   // v0.10.246 : en mode avancé, 7 s pour dire ce qu'il restait
     }
   },
   'x-tech': (el) => { const x = S.templates.flatMap((t) => t.exercises).find((e) => e.id === el.dataset.id); if (!x) return; if (el.dataset.v === 'none') delete x.tech; else x.tech = el.dataset.v; buzz(6); save(); render(); },
@@ -903,7 +934,7 @@ export const ACTIONS = {
   // v0.9.36 : corriger une série notée (reps, charge, reps en réserve)
   'set-edit': (el) => openSetEdit(+el.dataset.i, +el.dataset.k),
   'rir-quick': (el) => { const it = curItem(el), l = it.log?.[it.log.length - 1]; if (!l) return; l.rir = +el.dataset.v; buzz(8); save(); render();
-    if (it.setsDone === it.sets && !it.outcome && it.tech !== 'rp') ACTIONS.outcome({ dataset: { o: 'done', i: el.dataset.i, auto: '1' } }); },   // v0.9.41 : un appui, sans ouvrir la feuille
+    if (it.setsDone === it.sets && !it.outcome && it.tech !== 'rp' && !dropNow(it, S.active, +el.dataset.i)) ACTIONS.outcome({ dataset: { o: 'done', i: el.dataset.i, auto: '1' } }); },   // v0.9.41 : un appui, sans ouvrir la feuille
   'x-uni': (el) => { const x = S.templates.flatMap((t) => t.exercises).find((e) => e.id === el.dataset.id); if (!x) return; x.uni = !uniOf(x); buzz(6); save(); render(); },
   'se-step': (el) => {
     const e = UI.setEd, it = S.active.items[e.i], d = +el.dataset.d;
@@ -921,7 +952,7 @@ export const ACTIONS = {
     UI.setEd = null; closeSheet(); save(); render();
   },
   outcome: (el) => {
-    const it = curItem(el), i = +el.dataset.i, again = itemAgain(i), was = JSON.stringify(it), auto = el.dataset.auto === '1';
+    const it = curItem(el), i = +el.dataset.i, again = itemAgain(i), was = JSON.stringify(it), auto = el.dataset.auto === '1', dropped = dropNow(it, S.active, i), full = it.setsDone >= it.sets && it.tech !== 'rp';
     let o = el.dataset.o;
     if (o === 'skip' && it.setsDone >= it.sets && it.log?.length) o = 'done';   // v0.10.232 : toutes les séries sont faites (repos-pause, exercice rouvert) : « Passer » ne les efface pas
     if (o !== 'skip') startNow(S.active);
@@ -938,11 +969,11 @@ export const ACTIONS = {
       it.outcome = o; it.actual = actual; if (o !== 'skip') it.setsDone = it.sets;
       UI.open = null; UI.justDone = o === 'skip' ? null : i;
       // v0.10.232 : s'arrêter après 2 séries ne coupe pas le repos en cours ; il annonce l'exercice suivant
-      if (o === 'skip' && T.on) { const nx = S.active.items.find((x) => !x.outcome); if (nx) T.label = tr('{x} ensuite', { x: tr(nx.name) }); else stopTimer(); } else if (!auto) stopTimer();
+      if (o === 'skip' && T.on) { const nx = S.active.items.find((x) => !x.outcome); if (nx) T.label = tr('{x} ensuite', { x: tr(nx.name) }); else stopTimer(); } else if (dropped) { const nx = S.active.items.find((x) => x !== it && !x.outcome && x.setsDone < x.sets); if (nx) startRest(it.rest, tr('{x} ensuite', { x: tr(nx.name) }), it.name); else stopTimer(); } else if (!auto) { if (full) restNext(); else stopTimer(); }   // toutes ses séries étaient faites : le repos vers la suite continue
       buzz(40); save(); render(); UI.justDone = null;
       document.querySelector<HTMLInputElement>('.ex-open')?.scrollIntoView({ behavior: smooth(), block: 'start' });
       // v0.10.232 : « Annuler » remet l'exercice comme avant l'appui
-      const undo = auto ? undefined : () => { if (!again()) return; S.active.items[i] = JSON.parse(was); UI.open = i; UI.lastOpen = null; save(); render(); };
+      const undo = auto ? undefined : () => { if (!again()) return; S.active.items[i] = JSON.parse(was); UI.open = i; UI.lastOpen = null; if (dropped) stopTimer(); save(); render(); };
       const nm = tr(it.name).replace(/ \([^)]*\)$/, '');   // v0.10.251 : sans la parenthèse, le message cachait la croix en grand texte
       if (o === 'done' && !fromLog) toast(tr('{x} : validé', { x: nm }), undo);
       else if (o === 'skip') toast(tr(partOf(it) ? (pl(it.setsDone) ? '{x} : tes {n} séries sont gardées' : '{x} : ta série est gardée') : '{x} : passé', { x: nm, n: it.setsDone }), undo);
@@ -1151,9 +1182,11 @@ export const ACTIONS = {
     if (UI.pickFor === 'session' && S.active) {   // ajout pendant la séance (mode avancé)
       const name = el.dataset.name || (prompt(tr('Nom de l\'exercice')) || '').trim(); if (!name) return;
       if (S.active.items.some((x) => norm(x.name) === norm(name))) { toast(tr('Déjà dans la séance : ajoute-lui des séries')); return; }   // v0.10.145 : un doublon réécrivait la charge du programme
-      S.active.items.push(sessionItem(name)); UI.open = S.active.items.length - 1; UI.lastOpen = null; UI.pickFor = null;
-      closeSheet(); save(); render(); toast(tr('{x} ajouté à la séance', { x: tr(name) }));
-      setTimeout(() => document.querySelector<HTMLInputElement>('.ex-open')?.scrollIntoView({ behavior: smooth(), block: 'start' }), 60);
+      // v0.10.279 : rangé à la fin, sans quitter l'exercice en cours (avant : l'app sautait dessus) ; il s'ouvre seul quand il n'y a rien d'autre à faire
+      const L = S.active.items, id = S.active.id, alone = L.every((x) => x.outcome); ssTidy(L); L.push({ ...sessionItem(name), add: true }); UI.pickFor = null;
+      if (alone) { UI.open = L.length - 1; UI.lastOpen = null; }
+      closeSheet(); save(); render(); toast(tr(alone ? '{x} ajouté à la séance' : '{x} ajouté à la fin', { x: tr(name) }), () => { const M = S.active?.id === id ? S.active.items : null, k = M ? M.findIndex((x) => norm(x.name) === norm(name) && x.add) : -1; if (k < 0 || M[k].setsDone || M[k].outcome) return; M.splice(k, 1); if (UI.open === k) UI.open = null; else if (UI.open != null && UI.open > k) UI.open--; UI.lastOpen = null; restNext(); save(); render(); });
+      if (alone) setTimeout(() => document.querySelector<HTMLInputElement>('.ex-open')?.scrollIntoView({ behavior: smooth(), block: 'start' }), 60);
       return;
     }
     const t = tplById(UI.editTpl); if (!t) return;
@@ -1462,7 +1495,7 @@ export function boot() {
   Object.assign(ACTIONS, ACTIONS_FIND, ACTIONS_OTHER, ACTIONS_MOVES, ACTIONS_MEET, ACTIONS_AWAY, ACTIONS_PACE, ACTIONS_REST, ACTIONS_STEPS, ACTIONS_CYCLE, ACTIONS_MAMA, ACTIONS_OBPLAN, ACTIONS_FLOW, ACTIONS_MOB, ACTIONS_PROG, ACTIONS_HIST, ACTIONS_REC, ACTIONS_WATER, ACTIONS_TOOLS, ACTIONS_LEARN, ACTIONS_CIRC, ACTIONS_SKILL, ACTIONS_LIFTS, ACTIONS_OUT, ACTIONS_NEWS, ACTIONS_MT, ACTIONS_DAY, ACTIONS_FOODLOG);
   ACTIONS['scan-refresh'] = () => { const c = UI.portion?.code; if (c) lookupBarcode(c, true); };
   const CSV_MAX = 20e6, BACKUP_MAX = 100e6;   // historique CSV : 20 Mo ; sauvegarde (photos comprises, une par mois pendant des années) : 100 Mo
-  const ONCE = new Set(['ob-end', 'ob-skip', 'set-done', 'celeb-close', 'finish', 'meal-copy', 'day-copy', 'meal-custom', 'act-add', 'x-pick', 'portion-ok', 'sheet-ok', 'amrap-ok', 'meal-add', 'mt-add', 'finish-light', 'share-send', 'food', 'cd-skip', 'cd-pause', 'ob-next', 'ob-back', 'set-undo', 'meal-quick', 'set-add']);   // v0.10.109 : finish-light aussi (double toucher)
+  const ONCE = new Set(['ob-end', 'ob-skip', 'set-done', 'celeb-close', 'finish', 'meal-copy', 'day-copy', 'meal-custom', 'act-add', 'x-pick', 'portion-ok', 'sheet-ok', 'amrap-ok', 'meal-add', 'mt-add', 'finish-light', 'share-send', 'food', 'cd-skip', 'cd-pause', 'ob-next', 'ob-back', 'set-undo', 'meal-quick', 'set-add', 'sx-del']);   // v0.10.109 : finish-light aussi (double toucher)
   let lastTap = { key: '', at: 0 }, foundT: any = 0;
   document.addEventListener('click', (ev: Ev) => {
     const el = ev.target.closest<HTMLInputElement>('[data-action]');
@@ -1475,6 +1508,8 @@ export function boot() {
     if (el.closest('#sheet') && key !== lastTap.key && Date.now() - +($('#sheet').dataset.swap || 0) < 400) { ev.preventDefault(); return; }
     // et les gestes qui ajoutent ou valident ne comptent qu'une fois en cas de double appui
     if (ONCE.has(el.dataset.action) && key === lastTap.key && Date.now() - lastTap.at < 400) { ev.preventDefault(); return; }
+    // v0.10.279 : « Série 3 terminée » touché deux fois tombait sur « Drop set fait », apparu au même endroit : la consigne passait sans être vue
+    if (el.dataset.action === 'outcome' && lastTap.key.startsWith('set-done|') && Date.now() - lastTap.at < 400) { ev.preventDefault(); return; }
     if (el.closest('.gest-row, .mv-line') && Date.now() - lastTap.at < 500) { ev.preventDefault(); return; }
     lastTap = { key, at: Date.now() };
     const fn = ACTIONS[el.dataset.action];

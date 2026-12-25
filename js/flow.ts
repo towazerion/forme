@@ -3,7 +3,7 @@ import { fmtSec, say, sayDur } from './cardio.ts';
 import { $, S, esc, fmtDur } from './core.ts';
 import { lumi } from './home.ts';
 import { focusSig } from './render.ts';
-import { beep, buzz, ic, keepAwake, setModal, sheetFrom } from './ui.ts';
+import { beep, buzz, ic, keepAwake, setModal, sheetFrom, openChoices, closeSheet } from './ui.ts';
 /* Forme · flow.ts (v0.10.206) : le lecteur plein écran à blocs minutés.
    Il sert aux routines de mobilité (js/mobility.ts), au minuteur d'intervalles et aux exercices tenus en séance (planche…).
    Il vit à part de la séance en cours (S.active) : on peut s'échauffer ou lancer un minuteur au milieu d'une séance.
@@ -18,6 +18,7 @@ export interface FlowOpts {
   rounds?: boolean;      // compteur de tours (AMRAP)
   stopTxt?: string; endBtn?: string;      // bouton « j'arrête ici » (exercice tenu) : rend les secondes tenues
   silentEnd?: boolean;   // pas d'écran de fin (exercice tenu)
+  keep?: boolean;        // arrêté avant la moitié : demander s'il faut noter ce qui est fait (circuits, mobilité)
   done?: (r: { full: boolean; sec: number; rounds: number; held: number }) => string | void;   // appelé une fois ; rend une phrase pour l'écran de fin
   after?: () => void;    // appelé quand l'écran de fin se ferme
 }
@@ -166,6 +167,21 @@ export const ACTIONS_FLOW: Record<string, (el: any) => any> = {
     finish(true, FL.held);
   },
   // fermer en cours de route : ce qui est fait compte si c'est au moins la moitié
-  'flow-quit': () => { if (!FL.o) return; if (FL.end != null) return closeFlow(); FL.sec += into(); if (!FL.o.silentEnd && FL.sec >= 0.5 * flowSec(FL.o.blocks)) return finish(true); if (FL.o.silentEnd) FL.o.done = undefined; finish(false); },
+  'flow-quit': () => {
+    if (!FL.o) return; if (FL.end != null) return closeFlow();
+    // v0.10.279 : arrêté avant la moitié, après une minute au moins : rien n'était gardé, sans un mot. Pas pour les exercices tenus, le minuteur ni les tests : leur résultat décide de la suite
+    const s = FL.sec + into();
+    if (FL.o.keep && s >= 60 && s < 0.5 * flowSec(FL.o.blocks)) {
+      if (!FL.pause) { FL.pause = Date.now(); draw(); }
+      const n = Math.max(1, Math.round(s / 60)); openChoices(tr('Tu as fait {n} min', { n }), [
+        { action: 'flow-keep', html: `<b>${tr('Noter {n} min', { n })}</b><span class="small muted">${tr('ce que tu as fait est gardé')}</span>` },
+        { action: 'flow-go-on', html: `<b>${tr('Continuer')}</b>` }, { action: 'flow-drop', html: `<b>${tr('Ne rien garder')}</b>` }]);
+      return;
+    }
+    FL.sec += into(); if (!FL.o.silentEnd && FL.sec >= 0.5 * flowSec(FL.o.blocks)) return finish(true); if (FL.o.silentEnd) FL.o.done = undefined; finish(false);
+  },
+  'flow-keep': () => { closeSheet(); if (!FL.o || FL.end != null) return; FL.sec += into(); finish(true); },
+  'flow-go-on': () => { closeSheet(); if (FL.o && FL.pause) ACTIONS_FLOW['flow-pause'](null); },
+  'flow-drop': () => { closeSheet(); if (!FL.o) return; FL.sec += into(); finish(false); },
   'flow-close': () => { const f = FL.o?.after; closeFlow(); f?.(); },
 };

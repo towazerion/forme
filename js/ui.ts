@@ -307,7 +307,7 @@ export function closeSheet() {
     s.hidden = true; s.classList.remove('closing', 'top'); if (document.getElementById?.('flow')?.isConnected === true) setModal(true, '#flow'); else if (document.getElementById?.('restbig')?.isConnected === true) setModal(true, '#restbig'); else if (!$('#celebrate')) setModal(false);   // v0.10.206 : le lecteur minuté s'ouvre depuis une feuille
     const p = s.querySelector?.('.sheet-panel'); if (p?.style) p.style.transform = '';
     // v0.10.122 : l'écran a souvent été redessiné entre-temps : on retrouve le même bouton par ses attributs
-    const back = sheetFrom?.isConnected ? sheetFrom : (fromSig && document.querySelector?.('#view')?.querySelector(fromSig));
+    const back = sheetFrom?.isConnected ? sheetFrom : (fromSig && document.querySelector?.('#view')?.querySelector(fromSig)) || document.querySelector?.<HTMLElement>('#flow .flow-ctrl .primary, #flow .flow-ctrl .tinted');
     if (back) try { back.focus?.({ preventScroll: true }); } catch (e) { /* ignoré */ }
     sheetFrom = null;
     globalThis.dispatchEvent?.(new Event('forme:sheet'));

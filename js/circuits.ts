@@ -134,7 +134,7 @@ export function startCircuit(id: string, soft: boolean) {
   if (mamaStop()) return;
   const C = CIRCUITS.find((x) => x.id === id); if (!C) return;
   const M = circuitMoves(C, soft); if (!M.ok) return;
-  openFlow({ title: tr(C.name), blocks: circuitBlocks(C, M.x), done: ({ full, sec }) => {
+  openFlow({ keep: true, title: tr(C.name), blocks: circuitBlocks(C, M.x), done: ({ full, sec }) => {
     if (!full) return;
     const before = streak(), r = logCircuit(C, sec, soft);
     if (!inSess()) render();
