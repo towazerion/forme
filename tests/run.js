@@ -9720,10 +9720,10 @@ test('circuit laissé en route, relecture (v0.10.288) : une zone ménagée ou un
 // v0.10.289 · démarrage, téléphone lent, sans réseau
 const guard289 = (view, langs = ['fr-FR'], saved = '') => {   // le petit script d'index.html, joué dans une fausse page
   const src = [...fs.readFileSync(path.join(root, 'index.html'), 'utf8').matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).find((x) => x.includes('load-err'));
-  const on = {}, later = [], mk = () => ({ textContent: '' }), part = {}, v = { children: view ? [1] : [], querySelector: (q) => (part[q] ||= mk()), set innerHTML(h) { this.html = h; this.children = [1]; } }; let reloads = 0;
-  const O = 'https://f.test'; new Function('document', 'navigator', 'localStorage', 'location', 'addEventListener', 'setTimeout', src)({ readyState: 'complete', getElementById: (id) => (id === 'view' ? v : /load-err/.test(v.html || '') ? {} : null), addEventListener: () => {} },
+  const on = {}, later = [], cls = [], mk = () => ({ textContent: '' }), part = {}, v = { children: view ? [1] : [], querySelector: (q) => (part[q] ||= mk()), set innerHTML(h) { this.html = h; this.children = [1]; } }; let reloads = 0;
+  const O = 'https://f.test'; new Function('document', 'navigator', 'localStorage', 'location', 'addEventListener', 'setTimeout', src)({ readyState: 'complete', documentElement: { classList: { add: (k) => cls.push(k) } }, getElementById: (id) => (id === 'view' ? v : /load-err/.test(v.html || '') ? {} : null), addEventListener: () => {} },
     { languages: langs }, { getItem: () => saved }, { origin: O, reload: () => { reloads++; } }, (k, f) => { (on[k] ||= []).push(f); }, (f, ms) => later.push([f, ms]));
-  return { v, part, later, fire: (k, e = {}) => (on[k] || []).forEach((f) => f(e)), n: () => reloads };
+  return { v, part, later, cls, fire: (k, e = {}) => (on[k] || []).forEach((f) => f(e)), n: () => reloads };
 };
 test('première visite coupée (v0.10.289) : un message et « Réessayer », et ça repart quand le réseau revient ; rien tant que ça charge', () => {
   const js = { target: { tagName: 'SCRIPT', type: 'module' } }, a = guard289(false); expect([a.v.html, a.n()], [undefined, 0], 'pendant le chargement, rien ne change :'); a.fire('online'); expect(a.n(), 0);
@@ -9831,6 +9831,19 @@ atest('réseau très lent (v0.10.289, relecture) : une séance publiée a 2 min 
 test('recette (v0.10.289, relecture) : ingrédient cherché avant l\'arrivée de la grande liste : ce n\'est pas « aucun aliment »', () => {
   const see = () => { let t = ''; box278((b, mk) => { mk('#rc-hits'); T.recInput({ id: 'rc-iq', value: 'zzqx', dataset: {} }); t = b['#rc-hits'].innerHTML; }); return t; };
   try { T.useCiqual(null); expect(/pas encore arrivée/.test(see()), true); } finally { T.useCiqual(M.ciqual.CIQUAL); } expect(/Aucun aliment trouvé/.test(see()), true);
+});
+
+test('écran d\'attente (v0.10.290) : Lumi dans la langue du téléphone, « la première fois » seulement à qui commence, et il disparaît dès que l\'app dessine', () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8'), main = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8'), norm = (x) => x.replace(/>\s+</g, '><').replace(/\s+/g, ' ').trim();
+  const boot = /<div id="boot"[\s\S]*?<\/div>/.exec(html)[0]; expect(norm(/<svg[\s\S]*<\/svg>/.exec(boot)[0]).replace(/lm0/g, 'lmb'), norm(T.lumi('happy', 96, 'bob')), 'le même dessin que dans l\'app :');
+  expect([guard289(false).cls, guard289(false, ['en-US']).cls, guard289(false, ['en-US'], '{"settings":{"lang":"fr"}}').cls, guard289(false, ['fr-FR'], '{"settings":{"lang":"en"}}').cls], [[], ['boot-en'], ['boot-old'], ['boot-en', 'boot-old']]);
+  for (const l of ['fr', 'en']) expect((boot.match(new RegExp(`lang="${l}"`, 'g')) || []).length, 2, l); const at = ['<style>', '<div id="boot"', '<!-- feuille de style -->', '<header', '<main id="view"'].map((x) => html.indexOf(x)); expect([at.every((x) => x > 0), at.join() === [...at].sort((a, b) => a - b).join()], [true, true], 'son style, lui, la feuille de style, puis l\'app :');
+  expect([/\$\('#boot'\)\?\.remove\(\)/.test(main), /reduce\) \{ \.boot \{ opacity: 1 !important; animation: none/.test(html)], [true, true]);
+});
+test('au doigt (v0.10.290) : pastilles, filtres et petits boutons à 42 px au moins', () => {
+  const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''), bad = [];
+  for (const m of css.matchAll(/([^{}]*)\{([^{}]*)\}/g)) { const h = /min-height: (\d+)px/.exec(m[2]); if (h && +h[1] > 20 && +h[1] < 42 && /(?:^|[\s,.>])(?:chip|am-seg button|pub-chips button)\b(?!-)|\.mini\b(?!-)/.test(m[1]) && !/am-post-h|quick-rate|seg\.mini/.test(m[1])) bad.push(m[1].trim().slice(0, 60)); }
+  expect(bad, []);
 });
 
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même

@@ -1766,6 +1766,7 @@ export function boot() {
   const again = againFrom(); if (again && S.onboarded && TAB_ORDER.includes(again.tab)) UI.tab = again.tab;
   render(false, 'zoom');
   renderOnboard();
+  $('#boot')?.remove();   // v0.10.290 : Lumi laisse la place
   if (again?.tap) toast(tr('À jour avec ton autre fenêtre : refais ton geste'));
   if (RESTORED) { save(); toast(tr('Données récupérées depuis la copie de secours')); }
   // Lien de défi ou de résumé d'un ami : à l'ouverture, ou quand l'app est déjà ouverte

@@ -598,13 +598,13 @@ button.plain.swap .ic { width: 16px; height: 16px; margin-right: 6px; }
 .food-row.has > .ic { color: var(--green-ink); }
 /* v0.10.205 · filtres de la liste d'exercices : deux rangées qui défilent, bords fondus */
 .ex-filt { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 8px -4px 0; padding: 0 4px 2px; -webkit-mask: linear-gradient(90deg, #000 calc(100% - 26px), transparent); mask: linear-gradient(90deg, #000 calc(100% - 26px), transparent); }
-.ex-filt .chip { flex: none; white-space: nowrap; min-height: 36px; }
+.ex-filt .chip { flex: none; white-space: nowrap; }
 .ex-filt .chip:last-child { margin-right: 22px; }
 #ex-list { max-height: 45vh; }   /* « Fermer » reste visible sous la liste */
 .ex-group { margin-top: 14px; }
 .ex-group-head { display: flex; align-items: center; gap: 8px; font-size: 0.875rem; }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; }
-.chip { padding: 7px 13px; min-height: 38px; border-radius: 99px; font-size: 0.8438rem; font-weight: 650; background: var(--fill); }
+.chip { padding: 7px 13px; min-height: 42px; border-radius: 99px; font-size: 0.8438rem; font-weight: 650; background: var(--fill); }
 .chip.on { background: var(--text); color: #fff; }
 .custom-meal { padding: 12px; border-radius: 18px; background: var(--fill-2); }
 
@@ -1433,7 +1433,7 @@ html.dark .mbadge { --body: color-mix(in srgb, var(--mc, #8e94a3) 18%, #596070);
 @media (max-width: 22.49em) { .timerbar { padding-left: 14px; } .tb-actions { gap: 4px; } .tb-actions button { padding: 0 8px; min-width: 44px; } .tb-label { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.2; } }
 /* Rappels : jours de la semaine */
 .chips.days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
-.chips.days .chip { padding: 0; min-height: 40px; font-size: 0.8125rem; justify-content: center; text-align: center; }
+.chips.days .chip { padding: 0; font-size: 0.8125rem; justify-content: center; text-align: center; }
 @media (max-width: 22.49em) { .chips.days { gap: 3px; } .chips.days .chip { font-size: 0.75rem; } }   /* v0.10.101 · petit écran ou grand texte : les 7 jours gardent de l'air autour de leur nom */
 /* v0.10.40 · régime : 4 choix en 2 × 2, mêmes largeurs */
 .chips.diet-chips, .chips.avoid-chips { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
@@ -2029,7 +2029,7 @@ html.dark .act-strip > .ic, html.dark .act-add, html.dark .act-kcal, html.dark .
 .var-hint { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .var-hint > .ic { width: 16px; height: 16px; margin: 0; flex: none; color: var(--blue); }
 .var-hint .grow { min-width: 150px; }
-.var-hint button { min-height: 36px; padding: 0 12px; font-size: 0.8125rem; }
+.var-hint button { min-height: 42px; padding: 0 12px; font-size: 0.8125rem; }
 
 /* =========================================================
    Profil : identité et rang, mon plan, amis compacts
@@ -2075,7 +2075,7 @@ html.dark .act-strip > .ic, html.dark .act-add, html.dark .act-kcal, html.dark .
 .soc-h .grow { display: flex; flex-direction: column; }
 .soc-h b { font-size: 1.0625rem; font-weight: 720; letter-spacing: -.02em; }
 .soc-h small { font-size: 0.7812rem; font-weight: 560; color: var(--muted); }
-.soc-h .tinted { flex: none; min-height: 38px; padding: 0 12px; font-size: 0.8438rem; }
+.soc-h .tinted { flex: none; min-height: 42px; padding: 0 12px; font-size: 0.8438rem; }
 .soc-h .tinted .ic { width: 15px; height: 15px; margin: 0; }
 .soc-note { margin-top: 8px; }
 .soc-more { margin: 4px 0; }
@@ -2354,8 +2354,8 @@ html.dark .cy-alert { color: #6fb1ff; } html.dark .cy-alert.warn { color: #ffb35
 .fr-row .grow, .fd-row .grow { display: grid; gap: 2px; min-width: 0; }
 .fr-row b, .fd-who b { font-weight: 680; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fr-row small { color: var(--muted); font-size: 0.7812rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fr-row button.mini { min-height: 34px; padding: 0 12px; font-size: 0.8438rem; border-radius: 12px; flex-shrink: 0; }
-.fr-row button.plain.mini { display: grid; place-items: center; width: 34px; padding: 0; color: var(--muted); }
+.fr-row button.mini { min-height: 42px; padding: 0 12px; font-size: 0.8438rem; border-radius: 12px; flex-shrink: 0; }
+.fr-row button.plain.mini { display: grid; place-items: center; width: 42px; padding: 0; color: var(--muted); }
 .fr-row button.plain.mini .ic { margin: 0; width: 16px; height: 16px; }
 .fr-row button[disabled] { opacity: .55; }
 .fr-open { display: grid; gap: 2px; padding: 0; min-height: 0; text-align: left; background: none; box-shadow: none; border-radius: 0; font-weight: 500; }
@@ -2390,7 +2390,7 @@ p.sum-shared { display: flex; }
 .acc-line > .small:first-child { flex-shrink: 0; }
 .acc-line > b { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .acc-line .grow { display: grid; gap: 2px; min-width: 0; }
-.acc-line button.mini { min-height: 34px; padding: 0 12px; font-size: 0.8438rem; border-radius: 12px; }
+.acc-line button.mini { min-height: 42px; padding: 0 12px; font-size: 0.8438rem; border-radius: 12px; }
 .soc-line .chev { width: 14px; height: 14px; color: var(--muted); }
 .ob-account { margin-top: 6px; }
 .sheet.top { z-index: 70; }
@@ -2422,7 +2422,7 @@ button.busy { opacity: .6; pointer-events: none; }
 /* ---------- Onglet Amis (js/amis.js) ---------- */
 .am-seg { display: flex; gap: 2px; padding: 3px; margin: 2px 0 4px; border-radius: 999px; background: var(--fill-2); }
 .am-seg + .card { margin-top: 10px; }   /* v0.9.85 · même respiration que entre deux cartes */
-.am-seg button { flex: 1; min-height: 36px; padding: 6px; border-radius: 999px; font-weight: 700; font-size: 0.875rem; background: transparent; box-shadow: none; border: 0; color: var(--muted); }
+.am-seg button { flex: 1; min-height: 42px; padding: 6px; border-radius: 999px; font-weight: 700; font-size: 0.875rem; background: transparent; box-shadow: none; border: 0; color: var(--muted); }
 .am-seg button.on { background: var(--glass-strong); box-shadow: var(--glass-hi); color: var(--text); }
 .am-av { width: 34px; height: 34px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 0.875rem; color: #fff;
   background: linear-gradient(140deg, var(--a1, #7b8bff), var(--a2, #4a5bd6)); border: 2px solid rgba(255, 255, 255, .65); }
@@ -2725,7 +2725,7 @@ button.hero-feel { padding: 3px 4px; min-height: 32px; }
 .feel-q { margin-bottom: 10px; }
 .feel-q .section-label { display: block; margin: 0 0 6px; }
 .feel-chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0; }
-.feel-chips .chip { min-height: 38px; justify-content: center; text-align: center; margin: 0; padding: 0 6px; font-size: 0.8125rem; white-space: nowrap; }
+.feel-chips .chip { justify-content: center; text-align: center; margin: 0; padding: 0 6px; font-size: 0.8125rem; white-space: nowrap; }
 .feel-opt.best { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--green-ink) 55%, transparent); }
 .feel-more { margin: 4px 0 0; }
 .feel-more summary { cursor: pointer; list-style: none; text-align: center; font-size: 0.8438rem; font-weight: 600; color: var(--muted); padding: 8px 0; }
@@ -2790,7 +2790,7 @@ button.hero-feel { padding: 3px 4px; min-height: 32px; }
 
 /* v0.9.35 · mode avancé : retouches en séance, séance libre */
 .sx-tools { display: flex; gap: 6px; flex-wrap: wrap; margin: 2px 0 10px; }
-.sx-tools button { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 12px; border-radius: 12px; background: var(--fill); font-size: 0.8438rem; font-weight: 650; }
+.sx-tools button { display: inline-flex; align-items: center; gap: 4px; min-height: 42px; padding: 0 12px; border-radius: 12px; background: var(--fill); font-size: 0.8438rem; font-weight: 650; }
 .sx-tools button .ic { width: 15px; height: 15px; margin: 0; }
 .sx-tools button .ic.flip { transform: rotate(180deg); }
 .sx-tools button:disabled { opacity: .35; }
@@ -2861,7 +2861,7 @@ button.hero-feel { padding: 3px 4px; min-height: 32px; }
 /* v0.9.41 · reps en réserve en un appui */
 .rir-quick { display: flex; flex-direction: column; align-items: center; gap: 7px; margin: -4px 0 12px; font-size: 0.7812rem; color: var(--muted); font-weight: 600; }
 .rq-btns { display: flex; gap: 6px; }
-.rq-btns button { min-width: 42px; min-height: 36px; border-radius: 12px; background: var(--fill); color: var(--text); font-size: 0.875rem; font-weight: 700; }
+.rq-btns button { min-width: 42px; min-height: 42px; border-radius: 12px; background: var(--fill); color: var(--text); font-size: 0.875rem; font-weight: 700; }
 
 /* v0.9.42 · cinq techniques : deux rangées */
 .x-prog .seg.n5 { grid-template-columns: repeat(3, 1fr); }
@@ -3011,7 +3011,7 @@ span.am-rb.zero { opacity: .45; }
 .mt-chips { flex-wrap: wrap; }
 .meet-card { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
 .meet-card .grow { min-width: 0; } .meet-card b { display: block; font-size: 0.9375rem; font-weight: 680; line-height: 1.3; } .meet-card small { display: block; margin-top: 2px; font-size: 0.8125rem; line-height: 1.35; color: var(--muted); }
-.meet-card .mini { flex: none; min-height: 38px; padding: 0 14px; font-size: 0.875rem; }
+.meet-card .mini { flex: none; min-height: 42px; padding: 0 14px; font-size: 0.875rem; }
 .cq-list .switch-row > span { display: flex; flex-direction: row; align-items: center; gap: 10px; }
 .cq-list .switch-row b { font-weight: 660; }
 .fr-tiles small { display: block; text-wrap: balance; }
@@ -3024,10 +3024,10 @@ span.am-rb.zero { opacity: .45; }
 .week-line .grow { min-width: 0; } .week-line b { display: block; font-weight: 680; }
 .week-line small { display: block; margin-top: 2px; font-size: 0.8125rem; font-weight: 560; color: var(--muted); }
 .week-line .chev { width: 16px; height: 16px; }
-.wk-fr b { display: inline; } .wk-fr .grow { min-width: 0; line-height: 1.35; } .wk-fr button { flex: none; min-height: 38px; font-size: 0.875rem; }
+.wk-fr b { display: inline; } .wk-fr .grow { min-width: 0; line-height: 1.35; } .wk-fr button { flex: none; min-height: 42px; font-size: 0.875rem; }
 .lw-card { padding: 14px 16px 8px; }
 .lw-faces { display: flex; } .lw-faces .am-av { width: 40px; height: 40px; box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--green); } .lw-faces .am-av + .am-av { margin-left: 8px; }
-.nt-row .mini { min-height: 38px; padding: 0 14px; font-size: 0.875rem; }
+.nt-row .mini { min-height: 42px; padding: 0 14px; font-size: 0.875rem; }
 /* v0.10.264 · « À toi de jouer », premier ami, phrases prêtes */
 .mv-card { padding: 14px 16px 8px; }
 .mv-h { display: flex; align-items: center; gap: 8px; }
@@ -3042,14 +3042,14 @@ span.am-rb.zero { opacity: .45; }
 .mv-ic .ic { width: 20px; height: 20px; margin: 0; }
 .mv-b { display: flex; align-items: center; gap: 2px; flex: none; max-width: 44%; }
 .mv-b:has(.mv-no) { max-width: none; }
-.mv-b .mini { min-height: 38px; padding: 0 14px; font-size: 0.875rem; }
+.mv-b .mini { min-height: 42px; padding: 0 14px; font-size: 0.875rem; }
 .mv-b .mini.mv-no { padding: 0 8px; }
 .mv-no { min-width: 36px; }
 .mv-no .ic { width: 16px; height: 16px; margin: 0; }
 .mv-end { margin: 4px 0 14px; }
 .ch-line.mv-line { padding: 6px 6px 6px 12px; }
 .mv-line .mv-go { min-height: 36px; padding: 0; border-radius: 0; overflow: visible; background: none; box-shadow: none; border: 0; color: inherit; text-align: left; font-size: inherit; font-weight: inherit; line-height: 1.3; white-space: normal; }
-.mv-line .mini { flex: none; min-height: 36px; }
+.mv-line .mini { flex: none; min-height: 42px; }
 .card.ff-card { padding: 18px 16px 10px; }
 .ff-card > b { display: block; font-size: 1.0625rem; letter-spacing: -.01em; }
 .ff-card p { margin: 6px 0 14px; }
@@ -3057,7 +3057,7 @@ span.am-rb.zero { opacity: .45; }
 .ff-more button { min-height: 40px; font-size: 0.9062rem; }
 .cm-say { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 0 4px; }
 .cm-say small { width: 100%; color: var(--muted); font-size: 0.7812rem; font-weight: 600; }
-.cm-say .chip { min-height: 36px; padding: 0 12px; font-size: 0.8125rem; }
+.cm-say .chip { padding: 0 12px; font-size: 0.8125rem; }
 .cl-inv-p { margin: 10px 0 0; }
 .tabs button.wait .ic { position: relative; }
 .tabs button.wait::after { content: ""; position: absolute; top: 8px; left: calc(50% + 8px); width: 9px; height: 9px; border-radius: 50%; background: #ff375f; box-shadow: 0 0 0 2px var(--bg); }
@@ -3093,7 +3093,7 @@ span.am-rb.zero { opacity: .45; }
 
 /* v0.9.49 : fil public (coupé tant que CLOUD.publicFeed est faux) */
 .pub-chips { display: flex; gap: 6px; margin: 0 0 12px; overflow-x: auto; scrollbar-width: none; }
-.pub-chips button { flex: none; min-height: 34px; padding: 6px 14px; border-radius: 999px; font-size: 0.8438rem; font-weight: 700; background: var(--fill-2); color: var(--muted); border: 0; box-shadow: none; }
+.pub-chips button { flex: none; min-height: 42px; padding: 6px 14px; border-radius: 999px; font-size: 0.8438rem; font-weight: 700; background: var(--fill-2); color: var(--muted); border: 0; box-shadow: none; }
 .pub-chips button.on { background: var(--text); color: var(--bg); }
 .pub-follow { background: #0a84ff; color: #fff; border: 0; box-shadow: none; flex-shrink: 0; }
 .am-post-h .mini { flex-shrink: 0; }
@@ -3975,7 +3975,7 @@ h2 + .lg-row { border-top: 0; }
 .sk-h { padding: 9px 0; border-top: 1px solid var(--hair); gap: 12px; }
 .sk-h:first-of-type { border-top: 0; }
 .sk-h b { flex: none; font-variant-numeric: tabular-nums; }
-.sk-aims .chip { min-height: 40px; padding-inline: 15px; }
+.sk-aims .chip { min-height: 42px; padding-inline: 15px; }
 
 /* v0.10.222 · résumé d'import : une ligne longue reste centrée */
 .imp-sum small { text-align: center; }
@@ -4025,7 +4025,7 @@ body.kb .minibar { opacity: 0; pointer-events: none; }
 .pace-list > div + div { border-top: 1px solid var(--hair); }
 .pace-list b { flex: none; font-weight: 700; }
 .pace-n { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
-.pace-n .chip { justify-content: center; min-height: 40px; padding: 0 2px; min-width: 0; white-space: nowrap; }
+.pace-n .chip { justify-content: center; min-height: 42px; padding: 0 2px; min-width: 0; white-space: nowrap; }
 .pace-list s { margin-right: 4px; font-weight: 500; color: var(--muted); }
 .pace-list .out { color: var(--muted); }
 .pace-list .out b { font-weight: 500; }

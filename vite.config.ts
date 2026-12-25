@@ -65,9 +65,25 @@ function csp(): Plugin {
   };
 }
 
+/** v0.10.290 · L'écran d'attente (index.html) ne patiente pas après la feuille de style : elle passe du <head> à juste après lui. Le navigateur affiche ce qui la précède, et retient tout le reste. */
+function attente(): Plugin {
+  return {
+    name: 'forme-attente',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html) {
+        const link = html.match(/[ \t]*<link rel="stylesheet"[^>]*assets\/index-[^>]*>\r?\n?/)?.[0];
+        if (!link || !html.includes('<!-- feuille de style -->')) throw new Error('écran d\'attente : feuille de style ou repère introuvable');
+        return html.replace(link, '').replace('<!-- feuille de style -->', link.trim());
+      },
+    },
+  };
+}
+
 export default defineConfig({
   base: './',
   // sourcemap 'hidden' : fichiers .map produits (pour relire les piles d'appels des erreurs reçues), jamais chargés par l'app
   build: { outDir: 'dist', emptyOutDir: true, target: 'es2022', assetsDir: 'assets', sourcemap: 'hidden' },
-  plugins: [csp(), serviceWorker()],
+  plugins: [attente(), csp(), serviceWorker()],
 });

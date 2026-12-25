@@ -15,13 +15,15 @@
     function english(old) { var m = /"lang":"(en|fr)"/.exec(old); return m ? m[1] === 'en' : !/^fr\b/i.test((navigator.languages && navigator.languages[0]) || navigator.language || 'fr'); }
     function say(net) {
       if (document.readyState === 'loading') return document.addEventListener('DOMContentLoaded', function () { say(net); });
-      var v = document.getElementById('view'), old = saved(), en = english(old), b; if (told || !v || v.children.length) return; told = 1;
+      var v = document.getElementById('view'), old = saved(), en = english(old), b, w = document.getElementById('boot'); if (told || !v || v.children.length) return; told = 1; if (w && w.remove) w.remove();
       v.innerHTML = '<div class="card view-err" id="load-err" role="alert"><h2></h2><p class="muted"></p><button class="tinted block"></button></div>';
       v.querySelector('h2').textContent = net ? (en ? "Forme didn't finish loading" : "Forme n'a pas fini de se charger") : (en ? "Forme couldn't open" : "Forme n'a pas pu s'ouvrir");
       v.querySelector('p').textContent = net ? (en ? "The connection dropped. Forme starts again on its own when it's back." : "Le réseau a coupé. Ça repart tout seul dès qu'il revient.") : old ? (en ? "What you've logged is still on this phone." : 'Ce que tu as noté est toujours sur ce téléphone.') : (en ? 'Update your browser, then try again.' : 'Mets ton navigateur à jour, puis réessaie.');
       b = v.querySelector('button'); b.textContent = en ? 'Try again' : 'Réessayer'; b.onclick = function () { b.disabled = true; location.reload(); };
       if (net) addEventListener('online', function () { if (document.getElementById('load-err')) location.reload(); });
     }
+    // écran d'attente : sa langue, et la phrase « la première fois » seulement à qui n'a encore rien noté
+    var was = saved(); if (english(was)) document.documentElement.classList.add('boot-en'); if (was) document.documentElement.classList.add('boot-old');
     addEventListener('error', function (e) {
       var t = e.target, n;
       if (t && t.tagName === 'LINK' && t.rel === 'stylesheet' && ours(t.href) && css < 6) { n = t.cloneNode(); setTimeout(function () { if (t.parentNode) t.parentNode.replaceChild(n, t); }, 1500 * ++css); }
@@ -40,9 +42,33 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Forme">
   <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <style>
+    html { background: #f4f3f7; } html.dark { background: #050506; }
+    .boot { position: fixed; inset: 0; z-index: 1; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 24px; text-align: center; pointer-events: none; opacity: 0; animation: boot-in .3s ease .6s forwards; font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #16161a; }
+    html.dark .boot { color: #fff; }
+    .boot b { font-size: 1.25rem; letter-spacing: -.01em; } .boot small { font-size: .875rem; opacity: .7; } .boot .lm-arm { fill: #ff8f70; }
+    .boot [lang="en"], html.boot-en .boot [lang="fr"], html.boot-old .boot small { display: none; }
+    html.boot-en .boot b[lang="en"], html.boot-en:not(.boot-old) .boot small[lang="en"] { display: inline; }
+    @keyframes boot-in { to { opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { .boot { opacity: 1 !important; animation: none !important; } }
+  </style>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <!-- v0.10.290 · écran d'attente : Lumi, tant que l'app n'a rien dessiné (avant : jusqu'à 15 s de vide à la première visite). Rien pendant 0,6 s : une ouverture normale ne le montre pas. Même dessin que lumi() dans js/home.ts. Placé avant la feuille de style (vite.config.ts) et avec son propre style : il s'affiche sans l'attendre -->
+  <div id="boot" class="boot" role="status">
+    <svg class="lumi bob" width="96" height="96" viewBox="0 0 120 120" aria-hidden="true">
+      <defs><linearGradient id="lm0" x1="0" y1="0" x2=".3" y2="1"><stop offset="0" stop-color="#ffb094"/><stop offset="1" stop-color="#ff7f63"/></linearGradient></defs>
+      <ellipse cx="60" cy="109" rx="30" ry="5" fill="#000" opacity=".12"/>
+      <g class="lm-body"><ellipse cx="44" cy="101" rx="13" ry="6.5" fill="#ff8f70"/><ellipse cx="76" cy="101" rx="13" ry="6.5" fill="#ff8f70"/><ellipse class="lm-arm" cx="22" cy="68" rx="7" ry="12" transform="rotate(14 22 60)"/><ellipse class="lm-arm" cx="98" cy="68" rx="7" ry="12" transform="rotate(-14 98 60)"/>
+        <rect x="24" y="22" width="72" height="78" rx="25" fill="url(#lm0)"/><rect x="24" y="22" width="72" height="78" rx="25" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1.5"/>
+        <g class="lm-eyes"><ellipse cx="47" cy="52" rx="6.2" ry="8.4" fill="#1a1620"/><circle cx="49" cy="48.5" r="2" fill="#fff" opacity=".85"/><ellipse cx="73" cy="52" rx="6.2" ry="8.4" fill="#1a1620"/><circle cx="75" cy="48.5" r="2" fill="#fff" opacity=".85"/></g>
+        <ellipse cx="38" cy="65" rx="6" ry="4" fill="#ff6f8a" opacity=".75"/><ellipse cx="82" cy="65" rx="6" ry="4" fill="#ff6f8a" opacity=".75"/></g>
+    </svg>
+    <b lang="fr">Forme se prépare…</b><small lang="fr">Quelques secondes la première fois.</small>
+    <b lang="en">Getting Forme ready…</b><small lang="en">Just a few seconds the first time.</small>
+  </div>
+  <!-- feuille de style -->
   <!-- Fond : aurore animée en WebGL (js/fx.js) ; sans WebGL, halos flous en CSS -->
   <canvas id="fx-bg" class="fx-bg" aria-hidden="true"></canvas>
   <div class="backdrop" aria-hidden="true"><i class="b1"></i><i class="b2"></i><i class="b3"></i><i class="b4"></i></div>
@@ -56,6 +82,7 @@
   </header>
 
   <main id="view" tabindex="-1"></main>
+
 
   <!-- Minuteur de repos -->
   <div id="timerbar" class="timerbar" hidden>
