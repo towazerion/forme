@@ -190,7 +190,8 @@ export function toastPlace(t = $('#toast')) {
   const s = $('#sheet'), over = document.querySelector('#flow, #restbig, #celebrate') || (s && !s.hidden && !s.classList.contains('closing')), h = over ? null : document.querySelector('#view .session-head');
   t.classList.toggle('low', !!h); if (h) t.style.setProperty('--ty', `${Math.round(h.getBoundingClientRect().bottom + 8)}px`);
 }
-const toastFollow = () => { const t = $('#toast'); if (t?.classList.contains('show')) toastPlace(t); };
+/** Aussi après chaque affichage (render) : un message de l'accueil, encore là quand on revient à sa séance, cachait son en-tête. */
+export const toastFollow = () => { const t = $('#toast'); if (t?.classList?.contains?.('show') === true) toastPlace(t); };
 window.addEventListener('scroll', toastFollow, { passive: true }); window.addEventListener('forme:sheet', toastFollow);
 export const hideToast = () => { $('#toast')?.classList.remove('show', 'has-undo'); };
 /** Petit message en haut de l'écran. Avec undo : un bouton « Annuler » (5 s) pour rattraper un appui par erreur. */

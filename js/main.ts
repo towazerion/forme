@@ -1727,7 +1727,7 @@ export function boot() {
       const attrs = el ? [...el.attributes].filter((a) => a.name.startsWith('data-') && a.name !== 'data-from' && a.name !== 'data-to') : [];
       // v0.10.196 : pas pour les pas de la présentation (Suivant, Retour) : la lecture doit repartir du titre de la nouvelle étape
       back = root && attrs.length && !['ob-next', 'ob-back', 'ob-end', 'ob-skip'].includes(el.getAttribute('data-action')) ? { root, sig: el.tagName.toLowerCase() + attrs.map((a) => `[${a.name}="${CSS.escape(a.value)}"]`).join('') } : null;
-      if (back) setTimeout(() => { const b = back; back = null; if (!b || (document.activeElement && document.activeElement !== document.body)) return; const n = b.root.isConnected && b.root.querySelector(b.sig); if (n) try { n.focus({ preventScroll: true }); } catch (x) {} }, 0);
+      if (back) setTimeout(() => { const b = back; back = null; if (!b || (document.activeElement && document.activeElement !== document.body)) return; const s = $('#sheet'), n = b.root.isConnected && (b.root.querySelector(b.sig) || (b.root.id === 'sheet-body' && !s.hidden && !s.classList.contains('closing') ? s.querySelector('.sheet-panel') : null)); if (n) try { n.focus({ preventScroll: true }); } catch (x) {} }, 0);
     }, true);
   }
   // Clavier : les éléments qui ne sont pas de vrais boutons (cases du calendrier) se déclenchent aussi avec Entrée ou Espace.

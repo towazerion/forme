@@ -9846,6 +9846,93 @@ test('au doigt (v0.10.290) : pastilles, filtres et petits boutons à 42 px au mo
   expect(bad, []);
 });
 
+test('grossesse arrêtée notée avant la 0.10.275 : la mise à jour ne propose pas la séance lourde, sans rejuger les jours passés', () => {
+  // 0.10.246 à 0.10.273 : « Ma grossesse s'est arrêtée » ne gardait que stop et la date
+  const avant = (n, sa, x = {}) => { femme(); cyc0('natural', { preg: { due: T.addDays(day(n), 280 - sa * 7), term: 280, since: day(n + 30), until: day(n + 1), stop: true, w0: 62, w0a: false }, ...x }); T.mamaBoot(); return T.S.cycle.post; };
+  for (const [n, sa, loss] of [[9, 23, 2], [9, 9, 1], [0, 9, 1], [50, 9, 1], [80, 25, 2]]) {
+    const p = avant(n, sa); expect([p.birth, p.loss, T.mamaMode(), T.calm(), T.mamaNoGoal(), /data-action="start"/.test(T.VIEWS.home())], [day(n), loss, 'post', true, true, false], `il y a ${n} jours, ${sa} SA :`);
+    if (n > 1) expect([T.mamaModeAt(day(1)), T.mamaModeAt(today)], [null, 'post'], 'les jours passés gardent leur objectif :');
+    const c = JSON.stringify(T.S.cycle); T.mamaBoot(); expect(JSON.stringify(T.S.cycle), c);
+  }
+  expect([avant(60, 9), avant(90, 25)], [{}, {}].map(() => undefined), 'délai passé :');
+  femme(); cyc0('natural', { preg: { due: T.addDays(today, 200), since: day(40), until: day(10), stop: true } }); T.S.sessions = [{ id: 'x', date: day(4), name: 'A', results: [] }]; T.mamaBoot(); expect(T.S.cycle.post, undefined, 'déjà reprise :');
+  avant(9, 9, { log: { [day(12)]: { sym: ['bleed'] } } }); expect(T.mamaAlert(), '');
+});
+
+test('« Finir plus vite » puis « Annuler » : un exercice remis exprès malgré la zone ménagée reste ; une zone déclarée entre-temps s\'applique', () => {
+  const it = (name) => ({ name, sets: 3, reps: 10, min: 8, max: 12, w: 20, w0: 20, inc: 2.5, rest: 90, setsDone: 0, outcome: null }), zone = () => { T.S.care = { zones: [{ z: 'shoulder', s: T.dk() }], sick: null, after: 0 }; };
+  const go = (z) => { T.S.care = { zones: [], sick: null, after: 0 }; if (z) zone(); T.S.active = { id: 'a', name: 'A', start: Date.now(), items: ['Presse à cuisses', 'Développé militaire haltères', 'Leg curl', 'Curl poulie'].map(it) }; T.UI.pace = 10; T.UI.open = null; };
+  const names = () => T.S.active.items.map((x) => x.name).join('|');
+  expect(T.careLoad('Développé militaire haltères', [{ z: 'shoulder' }]).l, 2);
+  go(true); const n0 = names(); T.ACTIONS['pace-ok'](); expect(T.S.active.fast, true); T.ACTIONS['pace-undo'](); expect([names(), T.S.active.items.every((x) => x.sets === 3 && !x.outcome), T.S.active.fast, T.S.active.fastZ], [n0, true, undefined, undefined]);
+  go(false); T.ACTIONS['pace-ok'](); zone(); T.ACTIONS['pace-undo'](); expect(/Développé militaire/.test(names()), false, 'zone déclarée après :');
+  T.S.active = null; T.S.care = undefined;
+});
+
+test('programme refait (« Mon rythme », passage de niveau) : un exercice en lourd et en léger garde la charge de sa fourchette', () => {
+  T.S.sessions = []; T.S.library = {}; T.S.cycle = { on: false }; T.S.care = undefined; T.S.active = null; T.S.settings.steps = undefined; const p = prof({ level: 'mid', age: 30, sex: 'm', equip: 'gym', place: 'gym', days: 3, minutes: 60 });
+  T.S.onboarded = true; T.S.templates = []; T.applyPlan(p, null, null, null); const R = () => T.S.templates.filter((t) => t.rotation), A = R()[0].exercises[0], N = A.name;
+  for (const order of [0, 1]) {
+    T.S.templates = []; T.applyPlan(p, null, null, null); const [a, b] = R(); Object.assign(a.exercises[0], { w: 55, reps: A.min + 1 }); const light = { ...a.exercises[0], id: 'leger', w: 25, min: A.max, max: A.max + 5, reps: A.max + 1 };
+    if (order) { a.exercises.unshift(light); } else b.exercises.push(light);
+    T.applyPlan({ ...p, days: 4 }, null, null, null); const L = R().flatMap((t) => t.exercises).filter((x) => x.name === N && x.min === A.min);
+    expect(L.length > 0 && L.every((x) => x.w === 55 && x.reps === A.min + 1), true, `${N}, ordre ${order} : ${L.map((x) => `${x.w}×${x.reps}`)} ;`);
+  }
+});
+
+test('historique : la charge soulevée ne se sépare pas de son unité en fin de ligne (« 9,6 » puis « t »)', () => {
+  expect(T.glue('1 h 02 · 9,6 t · 5,2 km · 310 kcal · 3 tours'), '1 h 02 · 9,6\u00a0t · 5,2\u00a0km · 310\u00a0kcal · 3 tours');
+  T.S.sessions = [{ id: 'g', date: day(1), name: 'A', duration: 3720, end: Date.now(), results: [{ name: 'Presse à cuisses', w: 100, reps: 12, sets: 8, outcome: 'done' }] }]; T.UI.pTab = 'activity'; T.UI.histQ = ''; T.UI.tab = 'progress';
+  expect(/9,6\u00a0t</.test(T.VIEWS.progress()), true); T.S.sessions = []; T.UI.tab = 'home';
+});
+
+test('message encore affiché quand on revient à sa séance : il passe sous l\'en-tête', () => {
+  seance279(); T.UI.tab = 'home'; T.UI.mini = T.S.active.id; const d = ctx.document, S = new Set(['show']), t = { classList: { contains: (c) => S.has(c), toggle: (c, on) => (on ? S.add(c) : S.delete(c)) }, style: { setProperty() {} } }; let head = null;
+  ctx.document = new Proxy(stub, { get: (o, k) => (k === 'querySelector' ? (q) => (q === '#toast' ? t : /#flow|#restbig/.test(q) ? null : q === '#sheet' ? { hidden: true, classList: { contains: () => false } } : /session-head/.test(q) ? head : stub) : d[k]) });
+  try { T.render(); expect(S.has('low'), false); T.UI.mini = null; head = { getBoundingClientRect: () => ({ bottom: 60 }), focus() {}, tagName: 'H1' }; T.render(); expect(S.has('low'), true); } finally { ctx.document = d; T.S.active = null; T.UI.mini = null; }
+});
+test('focus : posé sur un intertitre (bouton disparu), il y reste quand l\'écran se redessine encore', () => {
+  T.UI.tab = 'food'; focus285(({ to, els, log }) => {
+    T.render(); const h = (x) => ({ tagName: 'H2', textContent: x, matches: () => true, closest: (q) => (q === '#view' ? els.vue : null), hasAttribute: () => false, compareDocumentPosition: () => 0, querySelector: () => null, focus() { log.push(x); } });
+    els.vue.querySelectorAll = () => [h('Tes calories')]; to(h('Tes calories')); log.length = 0; T.render(); expect(log.at(-1), 'Tes calories');
+  });
+});
+
+test('grossesse arrêtée notée avant la 0.10.275 : exactement comme notée aujourd\'hui (signe du jour même, marche, séance du matin, aîné, sans terme)', () => {
+  const avant = (n, x = {}, g = {}, s = []) => { femme(); cyc0('natural', { preg: { due: T.addDays(day(n), 280 - 63), term: 280, since: day(n + 30), until: day(n + 1), stop: true, w0: 62, w0a: false, ...g }, ...x }); T.S.sessions = s; T.mamaBoot(); return T.S.cycle; };
+  const lift = (d) => ({ id: 'x' + d, date: d, name: 'A', results: [{ name: 'Presse à cuisses', w: 50, reps: 10, sets: 3, outcome: 'done' }] }), walk = (d) => ({ id: 'w' + d, date: d, name: 'Marche rapide', results: [], cardio: { act: 'walk', kcal: 80 } });
+  // saignements notés le jour de l'arrêt : « Appelle ta maternité » s'affichait neuf jours après
+  let c = avant(9, { log: { [day(9)]: { sym: ['bleed'] } } }); expect([T.mamaAlert(), c.advAt, /maternité|bébé|naissance/i.test(T.VIEWS.home())], ['', day(9), false], 'signe du jour de l\'arrêt :');
+  c = avant(9, { log: { [day(9)]: { sym: ['bleed'] }, [day(2)]: { sym: ['fever'] } } }); expect(T.mamaAlert(), day(2), 'signe noté depuis :');
+  expect(avant(9, {}, {}, [walk(day(5)), lift(day(9))]).post?.loss, 1, 'une marche, ou la séance du matin même :');
+  expect(avant(9, {}, {}, [lift(day(8))]).post, undefined, 'musculation reprise :');
+  expect(avant(9, { post: { birth: day(500), until: day(41), since: day(500), ok: true } }).post.birth, day(9), 'un aîné noté il y a longtemps :');
+  expect(avant(2, { post: { birth: day(5), since: day(1), until: day(1) } }).post.loss, undefined, 'l\'enfant né de cette grossesse :');
+  // avant la 0.10.231 : ni terme ni date de début, la fin du mode écrit le 1er janvier 2000 (22 SA et plus : 12 semaines au lieu de 8)
+  expect(avant(9, {}, { due: undefined, since: '2000-01-01' }).post.loss, 1, 'sans terme :');
+  // arrêt noté par erreur : la même grossesse reprend, l'avis déjà eu compte toujours
+  c = avant(3, { log: { [day(12)]: { sym: ['bleed'] } }, advAt: day(11) }); T.mamaFresh('preg'); c.mode = 'preg'; T.mamaEnter('preg'); expect([T.S.cycle.preg.stop, T.S.cycle.advAt, T.mamaAlert(), T.S.cycle.post.birth], [undefined, day(11), '', undefined], 'annulé :');
+});
+
+test('grossesse arrêtée (avant la 0.10.275) : un 2e téléphone mis à jour plus tard n\'efface pas l\'avis médical, et ce qui arrive d\'un fichier est protégé tout de suite', () => {
+  femme(); const vieux = { due: T.addDays(day(9), 217), term: 280, since: day(39), until: day(10), stop: true }, base = { on: true, asked: true, mode: 'natural', periods: [], log: { [day(12)]: { sym: ['bleed'] } }, advAt: day(11), preg: { ...vieux } };
+  const boot = (c) => { T.S.cycle = JSON.parse(JSON.stringify(c)); T.mamaBoot(); return JSON.parse(JSON.stringify(T.S.cycle)); }, A = boot(base), B = boot(base);
+  Object.assign(A, { advAt: day(1), log: { ...A.log, [day(1)]: { sym: ['fever'] } } }); A.post.ok = true; A.post.okAt = day(1); A.post.since = day(4);
+  T.S.cycle = T.merge3(base, B, A, 'local', 'cycle'); expect([T.S.cycle.advAt, T.mamaAlert(), T.S.cycle.post.ok, T.S.cycle.post.loss], [day(1), '', true, 1]);
+  const un = JSON.stringify(T.S.cycle); T.mamaBoot(); expect(JSON.stringify(T.S.cycle), un, 'rien n\'oscille :');
+  const f = JSON.parse(JSON.stringify(T.S)); f.cycle = base; f.sessions = []; f.templates = f.templates || []; cyc0('natural'); T.importState(f); expect(T.S.cycle.post?.loss, 1, 'import :'); cyc0('natural'); T.S.sessions = [];
+});
+
+atest('grossesse arrêtée notée sur un téléphone pas à jour (avant la 0.10.275) : protégée dès la synchro et sur un nouveau téléphone, écrite une seule fois', async () => {
+  const arret = (c) => { Object.assign(c, { mode: 'natural', preg: { due: T.addDays(day(3), 217), term: 280, since: day(39), until: day(4), stop: true } }); }, st = () => ({ ...T.defaults().settings, healthCloud: true });
+  moi274({ cycle: { on: true, asked: true, mode: 'preg', periods: [], log: {}, preg: { due: T.addDays(day(3), 217), term: 280, since: day(39) } }, settings: st() }); T.S.sessions = [sess('p1', day(9))]; const srv = backupServer(); await T.backupNow();
+  elsewhere(srv, (d) => arret(d.cycle), 'ailleurs1'); await T.backupNow(); expect([T.S.cycle.mode, T.S.cycle.post?.loss, srv.row.data.cycle.post?.birth], ['natural', 1, day(3)], 'synchro :');
+  const n = srv.puts; await T.backupNow(); await T.backupNow(); expect(srv.puts, n, 'rien n\'oscille :');
+  const data = { ...T.defaults(), onboarded: true, sessions: [sess('p1', day(9))], cycle: { on: true, asked: true, periods: [], log: {} }, settings: st() }; arret(data.cycle);
+  store.clear(); cloudConf(); signedIn(); backupServer({ data, vault: null, updated_at: 't' }); T.S = T.defaults(); expect([await T.syncAfterSignIn(), T.S.cycle.post?.loss], ['restored', 1]);
+  T.S = { ...T.defaults(), onboarded: true }; store.clear();
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });

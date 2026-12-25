@@ -1,3 +1,4 @@
+import { lossBefore } from './mama.ts';
 import { PAGES, canRerender, render } from './render.ts';
 import { settleChallenges } from './social.ts';
 import { CloudError, cloudFetch, cloudGet, cloudPut, cloudRpc, cloudState, cloudUser, pushLateSummary } from './cloud.ts';
@@ -210,7 +211,7 @@ function applyMerged(m) {
   if (m.settings?.healthCloud === true && Array.isArray(cycle?.periods)) cycle = { ...cycle, periods: joinPeriods(cycle.periods) };
   if (m.settings?.bodyLocal === true) m = { ...m, settings: { ...m.settings, plan: S.settings.plan }, weights: S.weights, measures: S.measures, meals: S.meals, water: S.water, scans: S.scans, mealSets: S.mealSets };   // v0.9.73 : jamais remplacés par le compte
   setS(hydrate({ ...m, cycle, active: activeFor(m), owner: S.owner, lastBackup: S.lastBackup, care: S.care, outing: S.outing }));
-  save();
+  lossBefore(); save();
   onSynced?.();
   save();   // v0.10.218 : l'affichage peut noter un badge ; non enregistré, il passait pour supprimé à l'ouverture suivante
 }
@@ -371,7 +372,7 @@ export async function restoreBackup(b, code = cloudState().rc) {
   if (typeof health === 'boolean' && typeof S.settings.healthCloud !== 'boolean') S.settings.healthCloud = health;
   o.restoring = false; o.vaultLocked = locked; if (locked) delete o.rc; else if (code) { o.rc = code; o.rcAck = true; }
   o.backupAt = b.updated_at; cloudPut(o);
-  save();
+  lossBefore(); save();
   const id = cloudUser()?.id;
   if (id) writeBase(id, b.updated_at, syncable(b.data || {}));   // le téléphone et le compte sont maintenant pareils
   return { locked };
@@ -499,7 +500,7 @@ export function importState(d): boolean | null {
   let kept = keepBefore(importWhy(), brought(next));   // v0.10.82 : l'import s'annule (Réglages › Données) ; avec un compte aussi
   if (!put()) { dropBefore(); kept = false; if (!put()) { copyBack(was); return null; } }   // la copie d'avant prenait la place (avant : « Fichier invalide »)
   if (!cloudUser()) forgetSync();   // v0.10.233 : à la reconnexion, le fichier et le compte sont réunis (avant : les séances absentes du fichier partaient du compte)
-  setS(next); save();
+  setS(next); lossBefore(); save();
   return kept;
 }
 /* Annuler un import. Avec un compte, ce téléphone a pu recevoir entre-temps ce qu'un autre appareil avait noté (même avant l'import) : remettre

@@ -89,12 +89,28 @@ const nursing = (P, k, days) => days < 730 && (P.bfEnd ? k < P.bfEnd : !!P.breas
 export function setNursing(on) { const P = postOf(); if (on) { P.breast = true; delete P.bfEnd; } else if (P.breast) { P.breast = false; P.bfEnd = dk(); } }
 /** Au démarrage : une ancienne sauvegarde qui allaite depuis plus d'un an date une seule fois le début du nouveau supplément. */
 export function mamaBoot() {
+  lossBefore();
   const P = cyc().post;
   // sauvegarde d'avant la 0.10.275 repassée dans un autre mode : la reprise prudente recommence aujourd'hui, les jours d'entre-temps ne sont pas rejugés
   if (P?.birth && P.until && !P.resume && cyc().mode !== 'post' && postLasts()) { P.resume = dk(); save(); }
   // l'objectif de poids redevient visible sans qu'elle ait donné le feu vert (8 semaines après un arrêt, 12 après une naissance) : nouveau départ aussi
   if (P?.birth && !P.gone && cycleOn() && !mamaOn() && (P.loss || (!P.ok && P.resume && daysBetween(P.birth, P.resume) < 84)) && !mamaNoGoal() && replan()) save();
   if (cyc().mode === 'post' && P?.breast && P.birth && !P.since && !P.bfFrom && daysBetween(P.birth, dk()) >= 365) { P.bfFrom = dk(); save(); }
+}
+/** Grossesse arrêtée notée avant la 0.10.275 (stop, sans date de reprise) : après la mise à jour, l'accueil proposait la séance lourde et l'excédent de calories
+    neuf jours après. Même récupération que notée aujourd'hui, à partir d'ici ; jamais si elle s'est déjà entraînée depuis (une marche, ou la séance du matin même,
+    ne compte pas), ni une fois le délai passé. Aussi quand ces données arrivent du compte ou d'un fichier (sync.ts). Un aîné noté avant n'y change rien. */
+export function lossBefore() {
+  if (!cycleOn()) return;   // avant cyc(), qui complète l'objet : rien à écrire chez les autres
+  const c = cyc(), g: any = c.preg; if (MAMA_MODES.includes(c.mode) || !g?.stop || !isDayKey(g.until)) return;
+  const d = addDays(g.until, 1), wk = pregWeeks(d), n = daysBetween(d, dk()), w0 = w0Of();
+  if (c.post?.birth && c.post.birth >= addDays(d, -Math.max(84, 7 * wk))) return;   // une naissance récente garde sa propre reprise
+  if (n < 0 || n >= (wk >= 22 ? 84 : 56) || S.sessions.some((s) => s.date > d && s.cardio?.act !== 'walk')) return;
+  g.adv = c.advAt || ''; g.med = c.medStop || '';   // comme pregEnd : rendus si l'arrêt était une erreur
+  c.post = { birth: d, since: dk(), loss: wk >= 22 ? 2 : 1, ...(wk >= 14 && wk < 22 ? { mid: true } : {}), ...(w0 ? { w0 } : {}) };
+  // les signes notés jusqu'au jour de l'arrêt ne rouvrent pas une alerte ; rien d'écrit sans raison : l'avis noté sur un autre téléphone s'effaçait à la fusion
+  if (!(c.advAt >= d) && Object.keys(c.log).some((k) => k <= d && !(k <= c.advAt) && mamaDanger(k))) c.advAt = d;
+  save();
 }
 export const POST_STAGES = {
   rest: { name: 'Récupération', body: 'Les premières semaines : repos, marche qui s\'allonge peu à peu, respiration et périnée. La muscu attend le feu vert de la consultation postnatale (vers 6 à 8 semaines).' },
@@ -688,10 +704,10 @@ export function mamaFresh(mode, born = false) {
   }
 }
 /** Semaines d'aménorrhée au jour de l'arrêt, même sans terme donné : d'après les dernières règles notées, sinon depuis le début du mode (4 SA au moins). */
-function pregWeeks() {
-  const sa = (pregInfo(dk(), true) as any)?.sa; if (sa != null) return sa;
-  const since = isDayKey(pregOf().since) ? pregOf().since : dk(), L = cyc().periods.map((p) => p.s).filter((d) => isDayKey(d) && d <= dk() && daysBetween(d, dk()) <= 294).sort().pop();
-  return Math.floor(Math.max(L ? daysBetween(L, dk()) : 0, daysBetween(since, dk()) + 28) / 7);
+function pregWeeks(k = dk()) {
+  const sa = (pregInfo(k, true) as any)?.sa; if (sa != null) return sa;
+  const s = pregOf().since, since = isDayKey(s) && s > '2000-01-01' ? s : k, L = cyc().periods.map((p) => p.s).filter((d) => isDayKey(d) && d <= k && daysBetween(d, k) <= 294).sort().pop();
+  return Math.floor(Math.max(L ? daysBetween(L, k) : 0, daysBetween(since, k) + 28) / 7);
 }
 /** v0.10.275 · La grossesse s'arrête aujourd'hui : le corps récupère comme après une naissance (à partir de 22 SA), ou jusqu'à l'avis médical. */
 function pregEnd(said = false) {

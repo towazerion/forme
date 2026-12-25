@@ -55,7 +55,7 @@ export function applyFit(a, F) {
     x.fit ??= x.sets; x.cut = x.cut || x.want || x.sets;   // fit : les séries d'avant ce raccourci (une série déjà retirée à la main ne revient pas avec « Annuler »)
     if (!sets) { x.outcome = 'skip'; x.cutOut = true; } else x.sets = sets;
   }
-  a.fast = true;
+  a.fast = true; a.fastZ ||= careZones().map((z) => z.z);
 }
 /** Retour à la séance complète : seulement ce qui n'a pas été fait depuis. */
 export function undoFit(a) {
@@ -153,8 +153,8 @@ export const quitExtra = () => [
   row('sess-min', tr('Mettre la séance en petit'), tr('Elle continue : note un repas ou regarde tes courbes, puis reviens')),
   ...(S.active?.items && !S.active.free && fastChoices(S.active).length ? [row('pace-open', tr('Finir plus vite'), tr('Moins de séries, les exercices importants restent'))] : [])];
 
-/** v0.10.253 · Séance complète : une zone ménagée entre-temps vaut aussi pour ce qui revient. */
-const fullBack = (a) => { undoFit(a); if (careZones().length) careLive(); };
+/** v0.10.253 · Séance complète : une zone ménagée entre-temps vaut aussi pour ce qui revient. Déjà là avant le raccourci : rien à refaire (« Annuler » remplaçait, ou retirait, un exercice remis exprès). */
+const fullBack = (a) => { const Z = a.fastZ; undoFit(a); delete a.fastZ; if (careZones().some((z) => !Z?.includes(z.z))) careLive(); };
 export const ACTIONS_PACE: Record<string, (el: any) => any> = {
   'pace-open': () => openPace(),
   'pace-pick': (el) => { UI.pace = +el.dataset.n; buzz(6); paint(); },

@@ -12,7 +12,7 @@ import { levelView } from './level.ts';
 import { go, renderTabs } from './main.ts';
 import { mamaBoot } from './mama.ts';
 import { sessionView, summaryView } from './session.ts';
-import { buzz, ic } from './ui.ts';
+import { buzz, ic, toastFollow } from './ui.ts';
 import type { Ev } from './types.ts';
 
 /* Forme · render.ts : Graphiques, rendu et navigation entre les écrans.
@@ -216,7 +216,8 @@ function renderN(scrollTop = false, anim = null) {
   if (getLang() === 'en' && !enLoaded()) loadEN().then(() => { for (const k of Object.keys(PAGES)) delete PAGES[k]; const tb = document.getElementById('tabs'); if (tb) tb.dataset.ready = ''; render(); }).catch(() => {});
   if (typeof syncGate === 'function') syncGate();   // compte obligatoire : écran de connexion par-dessus (friends.ts)
   const v = $('#view'), key = pageKey(), leaving = LAST.key !== key;
-  const was = focusSig(document.activeElement), sig = !leaving ? was : null, near = sig ? headsBefore(document.activeElement) : [], placeWas = PLACE;
+  // le focus posé sur un intertitre (bouton disparu) y reste si l'écran se redessine encore (réponse du serveur)
+  const cur = document.activeElement, was = focusSig(cur), sig = !leaving ? was : null, onHead = !leaving && !was && !!cur?.closest?.('#view') && cur.matches(HEADS) && headTxt(cur), near = sig ? headsBefore(cur) : onHead ? [onHead, ...headsBefore(cur)] : [], placeWas = PLACE;
   if (leaving && LAST.key) SCROLL[LAST.key] = window.scrollY;
   let gone = null;
   if (leaving && LAST.key) { gone = [...v.childNodes]; gone.forEach((n) => n.remove()); }
@@ -276,12 +277,13 @@ function renderN(scrollTop = false, anim = null) {
   // en changeant d'onglet, on retrouve son défilement ; sinon (nouvel écran) on remonte en haut
   if (leaving && key && SCROLL[key] != null) window.scrollTo(0, SCROLL[key]);
   else if (scrollTop) window.scrollTo(0, 0);
+  toastFollow();
   PLACE = placeNow();
   // le retour ne compte qu'une fois (rouvrir la même séance s'annonçait par son bouton « Retour »), et reprendre sa séance se lit toujours par son nom
   const moved = !!placeWas && placeWas !== PLACE, ret = moved && CAME?.from === PLACE, back = ret && !sess ? CAME.sig : null;
   if (moved) CAME = ret ? null : { from: placeWas, sig: was };
   // v0.10.1 · en séance, une série validée : le focus va au bouton de la série suivante (ou au même exercice). v0.10.287 : bouton disparu ailleurs : à l'intertitre le plus proche
-  if (sig && !moved) { const el = landOn(v, sig, near, sess); if (el) focusOn(el); else if (focusLost()) focusOn(placeTitle()); }
+  if ((sig || onHead) && !moved) { const el = landOn(v, sig, near, sess); if (el) focusOn(el); else if (focusLost()) focusOn(placeTitle()); }
   // v0.10.244 · nouvel écran : si le bouton touché a disparu, le focus va au titre (le lecteur d'écran annonce où l'on est). v0.10.287 : aussi pour l'éditeur et les clubs ; au retour, sur le bouton d'où l'on était parti
   else if (moved && focusLost() && $('#sheet')?.hidden !== false) focusOn((back && v.querySelector(back)) || (sig && v.querySelector(sig)) || placeTitle());
 }

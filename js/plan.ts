@@ -693,13 +693,17 @@ export function applyPlan(p, weight, goalKg, months, { keepProgram = false, swap
     for (const [k, l] of Object.entries<any>(S.library || {})) if (l && (l.w != null || l.bw)) known.set(k, { ...l });
     // v0.10.278 : les séances de l'app ont le dernier mot, puis celles à soi ; hors rotation, seulement ce qu'on ne connaît pas autrement (mon 5 × 5 à 120 kg donnait sa charge à tout le programme)
     for (const t of [...S.templates].sort((a, b) => +!!b.rotation - +!!a.rotation || +!!b.own - +!!a.own)) for (const x of t.exercises) if ((t.rotation && x.w != null) || !known.has(norm(x.name))) known.set(norm(x.name), x);
+    // le même mouvement en lourd et en léger : la charge vient de celui qui a la fourchette la plus proche (55 × 13 un jour, 25 × 15 l'autre : « Mon rythme » remettait 25 kg partout)
+    const inProg = S.templates.filter((t: any) => t.rotation && !t.cardio), range = (x, o) => Math.abs(o.min - x.min) + Math.abs(o.max - x.max);
+    const near = (x) => { const o = known.get(norm(x.name)), T0 = inProg.find((t) => t.exercises.includes(o)); if (!T0 || !(o.w > 0)) return o;
+      return inProg.filter((t: any) => !!t.own === !!(T0 as any).own).flatMap((t) => t.exercises).filter((y: any) => norm(y.name) === norm(x.name) && y.w > 0).reduce((a, y) => (range(x, y) < range(x, a) ? y : a), o); };
     const next = applySwaps(buildProgram(p), swaps, p);
     for (const t of next) for (const x of t.exercises) delete x.swapOf;
     // v0.9.58 : la charge est reprise, mais dans la fourchette du nouveau programme (objectif ou âge changés) :
     // même force estimée, au nombre de reps visé ; le poids du corps garde sa fourchette (elle a progressé)
     const under: [any, any][] = [];   // v0.10.282 : moins de reps que la fourchette, parce que la charge ne pouvait pas descendre (une seule paire, barre vide)
     for (const t of next) t.exercises = t.exercises.map((x) => {
-      const o = known.get(norm(x.name));
+      const o = near(x);
       // v0.10.115 : un exercice au poids du corps sans charge (w vide) garde aussi sa fourchette (elle a progressé) ;
       // et la charge d'avant une coupure (pre) reste à rattraper
       if (!o || (o.w == null && !o.bw)) return x;
