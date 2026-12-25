@@ -28,7 +28,7 @@ import { lastNote } from './histedit.ts';
 import { bestHTML, bestNow, canAdj, lastHTML, repAdjHTML, repsNow, restChanges, restsHTML, sumExHTML } from './live.ts';
 import { noteRow, exHistory } from './progress.ts';
 import { routineFor, routineMin } from './mobility.ts';
-import { bar, beep, buzz, ic, keepAwake, hideToast, setModal, showSheet, stopTimer, toast } from './ui.ts';
+import { bar, beep, buzz, ic, keepAwake, hideToast, setModal, showSheet, stopTimer, toast, undoWord } from './ui.ts';
 
 /* Forme · session.ts : Séance guidée, force max, récupération, récap de fin de séance, rang, série, fêtes.
    Module ES : il importe ce qu'il utilise des autres fichiers de js/ (point d'entrée : js/app.ts). */
@@ -187,7 +187,7 @@ function setsRow(it, i) {
   const best = bestNow(it), log = it.log?.length ? it.log : [], undo = it.setsDone && !it.outcome;
   if (!log.length && !undo) return '';
   return `<div class="set-log">${log.map((l, k) => `<button class="set-chip ${l.reps < it.reps ? 'low' : ''} ${best?.k === k ? 'best' : ''}" data-action="set-edit" data-i="${i}" data-k="${k}"><small>S${k + 1}</small>${logTxt(l)}${best?.k === k ? ic('trophy', 'gold') : ''}</button>`).join('')}${undo
-    ? `<button class="set-chip undo-set" data-action="set-undo" data-i="${i}" aria-label="${tr('Annuler la dernière série')}">${ic('history')}${tr('Annuler')}</button>` : ''}</div>${log.length ? bestHTML(it) : ''}`;
+    ? `<button class="set-chip undo-set" data-action="set-undo" data-i="${i}" aria-label="${tr('Annuler la dernière série')}">${ic('undo')}${undoWord()}</button>` : ''}</div>${log.length ? bestHTML(it) : ''}`;
 }
 /** v0.10.206 · avant la première série : l'échauffement guidé qui va avec la séance. */
 function warmRow(a) {

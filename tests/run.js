@@ -10209,6 +10209,11 @@ test('retour de maladie (v0.10.303) : les séances restent allégées sans limit
   expect([/charges à 90/.test(h), /va tranquillement/.test(h)], [false, true]); T.S.care = null; prog278();
 });
 
+test('0.10.304 : « Annuler » une série se dit « Undo », la barre des périodes reste sur une ligne avec un texte agrandi', () => {
+  const css = css285(), src = fs.readFileSync(path.join(root, 'js', 'session.ts'), 'utf8');
+  expect([/data-action="set-undo"[^\n]*\$\{undoWord\(\)\}/.test(src), /\.mv-span\.portion-mode, \.minibar \{ flex-wrap: wrap; \}/.test(css), /\.mv-span\.portion-mode button \{[^}]*white-space: nowrap; \}/.test(css), css.includes('minmax(max(42px, 2.4rem), 1fr)')], [true, false, true, true]);
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });
