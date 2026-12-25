@@ -70,23 +70,41 @@ export function historyCard() {
 }
 /** Changement d'année dans une liste datée : un intertitre discret (rien tant qu'on reste dans l'année en cours). */
 export const yearMark = (d: string, prev?: string) => (d.slice(0, 4) !== (prev || dk()).slice(0, 4) ? `<p class="hist-year">${d.slice(0, 4)}</p>` : '');
+/** Une séance ou une activité, sur une ligne (Historique, semaine de « Régularité »). */
+function histRow(s) {
+  if (s.act) return `<button class="hist-row" data-action="act-see" data-day="${s.date}" data-id="${esc(s.id)}">
+    <span class="hist-day"><b>${fromKey(s.date).getDate()}</b><small>${fmtDate(s.date, { month: 'short' }).replace('.', '')}</small></span>
+    <span class="grow"><b>${esc(tr(s.name))}</b><br><span class="small muted">${fmtDate(s.date, { weekday: 'long' })} · ${fmtMin(s.min * 60)}${s.km > 0 ? ` · ${distT(s.km)}` : ''} · ${s.kcal} kcal</span></span>${ic('chevR', 'chev')}</button>`;
+  const rec = sessionRecords(s), vol = sessionVolume(s);
+  return `<button class="hist-row" data-action="session-open" data-id="${esc(s.id)}">
+    <span class="hist-day"><b>${fromKey(s.date).getDate()}</b><small>${fmtDate(s.date, { month: 'short' }).replace('.', '')}</small></span>
+    <span class="grow"><b>${esc(tr(s.name))}</b><br><span class="small muted">${fmtDate(s.date, { weekday: 'long' })} · ${glue(`${fmtMin(s.duration)}${vol ? ` · ${fmtTons(vol)}` : ''}${s.cardio ? ` · ${s.cardio.km ? `${distT(s.cardio.km)} · ` : ''}${s.cardio.kcal} kcal` : ''}`)}</span></span>
+    ${rec ? `<span class="pill gold with-ic">${ic('trophy')}${rec}</span>` : ''}${s.cardio?.up ? `<span class="pill green with-ic">${ic('up')}${tr('palier')}</span>` : ''}${ic('chevR', 'chev')}</button>`;
+}
+const histActs = () => Object.keys(S.activities || {}).flatMap((d) => actsOf(d).filter(actCounts).map((a) => ({ ...a, date: d, act: true })));
+/** v0.10.297 · Une semaine de « Régularité » : ce qui a été fait, et la semaine d'avant ou d'après d'un geste. */
+export function weekHTML(ws: string) {
+  const we = addDays(ws, 6), now = weekStart(dk()), all: any[] = [...S.sessions, ...histActs()].filter((s) => s.date >= ws && s.date <= we).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  const min = Math.round(all.reduce((t, s) => t + (s.act ? s.min || 0 : (s.duration || 0) / 60), 0)), vol = all.reduce((t, s) => t + (s.act ? 0 : sessionVolume(s)), 0), first = [...S.sessions.map((s) => s.date), ...histActs().map((a) => a.date)].sort()[0] || dk();
+  const nav = (d, k, off) => `<button class="tinted with-ic" data-action="ag-week" data-d="${addDays(ws, d)}" ${off ? 'disabled' : ''}>${d < 0 ? ic('chevR', 'flip-x') : ''}${tr(k)}${d > 0 ? ic('chevR') : ''}</button>`;
+  return `<p class="small muted center" style="margin:2px 0 10px">${all.length ? [tr(pl(all.length) ? '{n} séances' : '{n} séance', { n: all.length }), min ? fmtMin(min * 60) : '', vol ? fmtTons(vol) : ''].filter(Boolean).join(' · ') : tr(ws === now ? 'Rien pour l\'instant.' : 'Pas de séance cette semaine-là.')}</p>
+    <div class="ag-list">${all.map(histRow).join('')}</div>
+    <div class="grid2 ag-nav">${nav(-7, 'Avant', we < first || ws <= weekStart(first))}${nav(7, 'Après', ws >= now)}</div>
+    <button class="plain block" data-action="sheet-close">${tr('Fermer')}</button>`;
+}
+export function weekSheet(ws: string) {
+  $('#sheet-title').textContent = ws === weekStart(dk()) ? tr('Cette semaine') : tr('Semaine du {d}', { d: fmtDate(ws, { day: 'numeric', month: 'long' }) });
+  $('#sheet-body').innerHTML = weekHTML(ws);
+  showSheet();
+}
 /** v0.10.208 · la liste seule : la recherche la redessine sans toucher au champ. */
 export function historyListHTML() {
   // v0.10.245 : les activités qui comptent comme séance (sortie, foot, natation…) ont leur ligne
-  const acts = Object.keys(S.activities || {}).flatMap((d) => actsOf(d).filter(actCounts).map((a) => ({ ...a, date: d, act: true })));
+  const acts = histActs();
   const q = UI.histQ || '', all: any[] = [...[...S.sessions].reverse(), ...acts].filter((s) => histMatch(s, q)).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)), shown = all.slice(0, UI.histN || 6);
-  return `${shown.length ? shown.map((s, i) => {
-      const yr = yearMark(s.date, shown[i - 1]?.date);
-      if (s.act) return `${yr}<button class="hist-row" data-action="act-see" data-day="${s.date}" data-id="${esc(s.id)}">
-        <span class="hist-day"><b>${fromKey(s.date).getDate()}</b><small>${fmtDate(s.date, { month: 'short' }).replace('.', '')}</small></span>
-        <span class="grow"><b>${esc(tr(s.name))}</b><br><span class="small muted">${fmtDate(s.date, { weekday: 'long' })} · ${fmtMin(s.min * 60)}${s.km > 0 ? ` · ${distT(s.km)}` : ''} · ${s.kcal} kcal</span></span>${ic('chevR', 'chev')}</button>`;
-      const rec = sessionRecords(s), vol = sessionVolume(s);
-      return `${yr}<button class="hist-row" data-action="session-open" data-id="${esc(s.id)}">
-        <span class="hist-day"><b>${fromKey(s.date).getDate()}</b><small>${fmtDate(s.date, { month: 'short' }).replace('.', '')}</small></span>
-        <span class="grow"><b>${esc(tr(s.name))}</b><br><span class="small muted">${fmtDate(s.date, { weekday: 'long' })} · ${glue(`${fmtMin(s.duration)}${vol ? ` · ${fmtTons(vol)}` : ''}${s.cardio ? ` · ${s.cardio.km ? `${distT(s.cardio.km)} · ` : ''}${s.cardio.kcal} kcal` : ''}`)}</span></span>
-        ${rec ? `<span class="pill gold with-ic">${ic('trophy')}${rec}</span>` : ''}${s.cardio?.up ? `<span class="pill green with-ic">${ic('up')}${tr('palier')}</span>` : ''}${ic('chevR', 'chev')}</button>`;
+  return `${shown.length ? shown.map((s, i) => { return yearMark(s.date, shown[i - 1]?.date) + histRow(s);
     }).join('') : `<p class="empty">${tr(q ? 'Aucune séance trouvée.' : 'Aucune séance pour l\'instant.')}</p>`}
-    ${all.length > shown.length ? `<button class="plain block" data-action="hist-more">${tr('Voir plus ({n})', { n: all.length - shown.length })}</button>` : ''}`;
+    ${all.length > shown.length ? `<button class="plain block" data-action="hist-more">${tr('Voir plus ({n})', { n: all.length - shown.length })}</button>` : ''}${shown.length > 6 ? `<button class="plain block" data-action="hist-less">${tr('Voir moins')}</button>` : ''}`;
 }
 
 export function strengthTab() {
@@ -101,16 +119,16 @@ export function strengthTab() {
     <h2 style="margin-bottom:6px">${tr('Charges')}</h2>
     <select id="stat-ex" aria-label="${tr('Exercice')}">${names.map((n) => `<option value="${esc(n)}" ${n === UI.statEx ? 'selected' : ''}>${esc(tr(n))}</option>`).join('')}</select>
       ${strengthTiles(UI.statEx)}
-      <canvas class="chart" id="ch-ex" style="margin-top:12px"></canvas>
-      <div class="legend"><span><i style="background:var(--brand)"></i>${tr('force max estimée')}</span><span><i class="dash"></i>${tr('charge utilisée')}</span></div>
+      ${S.sessions.filter((s) => s.results.some((r) => r.name === UI.statEx && r.w > 0 && r.outcome !== 'skip')).length < 2 ? `<p class="small muted center" style="margin:14px 0 2px">${tr('La courbe commence à ta 2e séance avec cet exercice.')}</p>` : `<canvas class="chart" id="ch-ex" style="margin-top:12px"></canvas>
+      <div class="legend"><span><i style="background:var(--brand)"></i>${tr('force max estimée')}</span><span><i class="dash"></i>${tr('charge utilisée')}</span></div>`}
       <button class="tinted block with-ic" data-action="ex-sheet" data-name="${esc(UI.statEx)}" style="margin-top:12px">${ic('trophy')}${tr('Records par reps et historique')}</button>
   </div>` : S.sessions.length ? '' : firstCard('Tes charges s\'afficheront ici', 'La courbe de chaque exercice et tes records : tout se remplit dès ta première séance.')}
+  ${liftGoalsCard()}
+  ${myExCard(prog)}
   ${stuck.length ? `<div class="card"><h2>${tr('À surveiller')}</h2><p class="small muted" style="margin:2px 0 4px">${tr(pl(stuck.length) ? '{n} exercices sans progrès depuis 4 séances' : '{n} exercice sans progrès depuis 4 séances', { n: stuck.length })}</p>
     ${(UI.allStuck || stuck.length < 5 ? stuck : stuck.slice(0, 3)).map((n) => `<button class="list-item as-row" data-action="ex-sheet" data-name="${esc(n)}">${muscleBadge(groupOf(n), 28)}<span class="grow">${esc(tr(n))}</span>${ic('chevR', 'chev')}</button>`).join('')}
     ${stuck.length > 4 ? `<button class="plain block mini" data-action="more" data-k="allStuck" aria-expanded="${!!UI.allStuck}">${UI.allStuck ? tr('Voir moins') : tr('Voir les {n} exercices', { n: stuck.length })}</button>` : ''}
     <p class="small muted" style="margin-top:10px">${tr('À ta prochaine séance, l\'app te proposera d\'alléger ou de changer d\'exercice. Vérifie aussi ton sommeil et tes calories.')}</p></div>` : ''}
-  ${liftGoalsCard()}
-  ${myExCard(prog)}
   <div class="two-doors"><button class="tinted with-ic" data-action="mx-open">${ic('scale')}${tr('Calculer mon max')}</button><button class="tinted with-ic" data-action="ex-browse">${ic('dumbbell')}${tr('Tous les exercices')}</button></div>`;
 }
 /** v0.10.261 · « Mes exercices » : une liste, deux lectures (ce que j'ai gagné, mes records). Au poids du corps : le plus de répétitions ou de secondes. */
@@ -118,7 +136,7 @@ export function myExCard(prog = progressList()) {
   const recs = [...new Set<any>(S.sessions.flatMap((s) => s.results.filter((r) => r.outcome !== 'skip').map((r) => r.name)))].map((n) => { const w = bestWeight(n); return { name: n, w, reps: w > 0 ? 0 : bestReps(n) }; })
     .filter((r) => r.w > 0 || r.reps > 0).sort((a, b) => (b.w || 0) - (a.w || 0) || b.reps - a.reps);
   if (!recs.length) return '';
-  const best = !prog.length || UI.myEx === 'best', list = best ? recs : prog, shown = UI.allEx ? list : list.slice(0, 5);
+  const best = !prog.length || (UI.myEx ? UI.myEx === 'best' : !prog.some((p) => p.to > p.from || p.r1 > p.r0)), list = best ? recs : prog, shown = UI.allEx ? list : list.slice(0, 5);
   const row = (n, end) => `<button class="list-item as-row" data-action="ex-sheet" data-name="${esc(n)}">${muscleBadge(groupOf(n), 28)}<span class="grow my-ex-n">${esc(tr(n))}</span>${end}${ic('chevR', 'chev')}</button>`;
   return `<div class="card">
     <div class="row between" style="margin-bottom:6px"><h2>${tr('Mes exercices')}</h2>${prog.length ? `<div class="seg mini portion-mode my-ex" role="group" aria-label="${tr('Mes exercices')}">${[['prog', 'Progrès'], ['best', 'Records']].map(([k, l]) => `<button class="${(k === 'best') === best ? 'on' : ''}" data-action="my-ex" data-k="${k}" aria-pressed="${(k === 'best') === best}">${tr(l)}</button>`).join('')}</div>` : ''}</div>

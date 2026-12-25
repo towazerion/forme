@@ -307,7 +307,7 @@ test('badges : premier pas et grosse séance', () => {
 test('calendrier d\'activité : 18 semaines de 7 jours', () => {
   T.S.sessions = [mkS(today, [])];
   const html = T.activityGrid(18);
-  expect([(html.match(/class="ag-col"/g) || []).length, (html.match(/<i /g) || []).length, (html.match(/l1/g) || []).length], [18, 126, 1]);
+  expect([(html.match(/class="ag-col"/g) || []).length, (html.match(/<i /g) || []).length, (html.match(/l1/g) || []).length, (html.match(/data-action="ag-week"/g) || []).length], [18, 126, 1, 18]);
 });
 
 
@@ -7103,7 +7103,7 @@ test('reprise au poids du corps, activités comptées, calories d\'une sortie co
   expect(/charge/.test(T.comebackTxt(T.S.active.back, true)), false); T.S.active = null;
   // activité de 25 min : calendrier, historique, minutes de la semaine
   T.S.sessions = []; T.S.activities = { [today]: [{ id: 'a1', sport: 'run', name: 'Course à pied', min: 25, kcal: 231, own: true, out: true, km: 4 }] };
-  expect(/act-see/.test(T.activityGrid()), true); expect(/act-see/.test(T.historyListHTML()), true); expect(T.weekFacts(T.weekStart(today)).min, 25);
+  expect(/class="l1 today"/.test(T.activityGrid()), true, 'la sortie se voit dans la semaine'); expect(/act-see/.test(T.historyListHTML()), true); expect(T.weekFacts(T.weekStart(today)).min, 25);
   // durée corrigée : prorata ; vrai chiffre de montre : gardé
   expect(T.actKcal({ sport: 'run', min: 45, int: 'mid', own: null, est: { sport: 'run', min: 25, kcal: 231, int: 'mid' } }), 416);
   expect(T.actKcal({ sport: 'run', min: 45, int: 'mid', own: 300, est: { sport: 'run', min: 25, kcal: 231, int: 'mid' } }), 300);
@@ -10022,6 +10022,17 @@ test('séance sur petit écran (v0.10.296) : « Série terminée » au-dessus du
   const src = fs.readFileSync(path.join(root, 'js/session.ts'), 'utf8'), home = fs.readFileSync(path.join(root, 'js/home.ts'), 'utf8');
   expect(src.indexOf('<div class="outcomes ') < src.indexOf('${setsRow(it, i)}'), true, 'séries faites sous les boutons');
   expect(home.indexOf('<div class="hero-go">') < home.indexOf('<div class="fold-body" ${open'), true, 'la liste s\'ouvre sous « Démarrer »');
+});
+
+test('Progrès (v0.10.297) : une semaine de « Régularité » s\'ouvre, records d\'abord si rien n\'a bougé, historique qui se replie', () => {
+  const ws = T.weekStart(today), r = (w) => [{ name: 'Presse à cuisses', sets: 3, reps: 10, w, outcome: 'done' }];
+  T.S.activities = {}; T.S.sessions = [{ ...mkS(T.addDays(ws, -13), r(60)), id: 'x1' }, { ...mkS(T.addDays(ws, -6), r(60)), id: 'x2' }];
+  let h = T.weekHTML(T.addDays(ws, -7));
+  expect([/data-id="x2"/.test(h), /data-id="x1"/.test(h), new RegExp(`data-d="${ws}"`).test(h), new RegExp(`data-d="${T.addDays(ws, -14)}"`).test(h)], [true, false, true, true]);
+  h = T.weekHTML(ws); expect(/data-d="[^"]*" disabled/.test(h), true, 'pas de semaine à venir');
+  T.UI.myEx = null; T.S.templates.find((t) => t.rotation).exercises[0].name; h = T.myExCard([{ name: 'Presse à cuisses', from: 60, to: 60 }]); expect(/data-k="best" aria-pressed="true"/.test(h), true, 'rien n\'a changé : les records');
+  h = T.myExCard([{ name: 'Presse à cuisses', from: 60, to: 70 }]); expect(/data-k="prog" aria-pressed="true"/.test(h), true); T.UI.myEx = 'prog'; h = T.myExCard([{ name: 'Presse à cuisses', from: 60, to: 60 }]); expect(/data-k="prog" aria-pressed="true"/.test(h), true, 'le choix de la personne reste'); T.UI.myEx = null;
+  T.S.sessions = Array.from({ length: 12 }, (_, i) => ({ ...mkS(T.addDays(ws, -40 + i * 2), r(60)), id: 'h' + i })); T.UI.histQ = ''; T.UI.histN = 6; expect(/hist-less/.test(T.historyListHTML()), false); T.UI.histN = 26; expect(/hist-less/.test(T.historyListHTML()), true); T.UI.histN = 6;
 });
 
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même

@@ -1702,6 +1702,12 @@ export default {
   'Ton coach de salle, gratuit': 'Your gym coach, free',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  // v0.10.297
+  'Semaine du {d}': 'Week of {d}',
+  'Pas de séance cette semaine-là.': 'No workout that week.',
+  'Après': 'Later',
+  'La courbe commence à ta 2e séance avec cet exercice.': 'The chart starts with your 2nd workout with this exercise.',
+  'Rien pour l\'instant.': 'Nothing yet.',
   // v0.10.295
   'Autre sport': 'Other sport',
   // v0.10.294

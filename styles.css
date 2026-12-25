@@ -321,7 +321,8 @@ html.dark .meal-tray { background: #26262b; }
 .wa-txt { margin-top: 12px; font-size: 0.9062rem; line-height: 1.45; }
 .wa-ok { margin-top: 4px; }
 .sum-stats .stat b span { white-space: nowrap; }
-.sum-stats .stat.long b { font-size: 1.1875rem; line-height: 1.55; }
+.sum-stats .stat b > span { display: block; line-height: 1.5rem; }
+.sum-stats .stat.long b { font-size: 1.1875rem; }
 .dots i { width: 14px; height: 14px; border-radius: 50%; background: rgba(60, 60, 67, .16); }
 .dots i.on { background: var(--green); box-shadow: 0 2px 8px rgba(52, 199, 89, .45); }
 .dots i.just { animation: dot-pop .5s var(--spring); }
@@ -1380,8 +1381,12 @@ html.dark .mbadge { --body: color-mix(in srgb, var(--mc, #8e94a3) 18%, #596070);
 .body-map svg { width: auto; height: 236px; }
 .body-map figcaption { margin-top: 8px; letter-spacing: .02em; }
 .lg-ready { background: var(--rec-ready); } .lg-mid { background: var(--rec-mid); } .lg-tired { background: var(--rec-tired); }
-.ag-col i[role=button] { cursor: pointer; transition: transform .15s var(--ease); }
-.ag-col i[role=button]:active { transform: scale(1.35); }
+.ag-col[role=button] { cursor: pointer; transition: transform .15s var(--ease); }
+.ag-col[role=button]::after { content: ''; position: absolute; inset: -18px -2px -8px; }
+.ag-col[role=button]:active { transform: scale(1.08); }
+.ag-list .hist-row:first-child { border-top: 0; }
+.ag-nav { margin: 14px 0 4px; }
+.ag-nav button { justify-content: center; } .ag-nav .ic { width: 16px; height: 16px; margin: 0; } .ic.flip-x { transform: scaleX(-1); }
 
 /* =========================================================
    Progrès › Amis : défis, classement, comparaison, QR code

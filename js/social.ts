@@ -450,7 +450,7 @@ export function chTemplates(today = dk()) {
     else { const cs = wd === 6 ? addDays(today, 1) : weekStart(today); tiles.push({ action: 'ch-pick', data: { t: 'c', g: WHO_MIN, s: cs, e: addDays(cs, 6) }, ic: 'heart', b: tr('{n} minutes de cardio', { n: WHO_MIN }), sub: tr(wd === 6 ? 'la semaine prochaine' : 'cette semaine') }); }
   }
   if (!on) tiles.push({ action: 'ch-force', ic: 'trophy', b: tr('+10 % de force'), sub: tr('En 6 semaines') });
-  return tiles;
+  return tiles.sort((a, b) => +(a.action === 'am-invite') - +(b.action === 'am-invite'));   // v0.10.297 : ce qui se lance tout de suite d'abord
 }
 export function chTemplatesHTML() {
   return `<div class="ch-tpl">${chTemplates().map((x) => `<button class="ch-tile" data-action="${x.action}" ${Object.entries<any>(x.data || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')}>${ic(x.ic)}<b>${esc(x.b)}</b><small>${esc(x.sub)}</small></button>`).join('')}</div>`;

@@ -53,7 +53,7 @@ import { ACTIONS_MOB, holdBlocks } from './mobility.ts';
 import { demoSvg, demoSlot, fillDemos } from './demo.ts';
 import { ACTIONS_IMPORT, openImport } from './importcsv.ts';
 import { ACTIONS_PROFILE, onAvFile, watchAvatars } from './profile.ts';
-import { PDB, PTABS, historyListHTML, PHOTOS, compressPhoto, isPhoto, loadPhotos, openExPeek, openExSheet, openMeasures, openSession, saveMeasures, setPhotos, switchRecap } from './progress.ts';
+import { weekSheet, PDB, PTABS, historyListHTML, PHOTOS, compressPhoto, isPhoto, loadPhotos, openExPeek, openExSheet, openMeasures, openSession, saveMeasures, setPhotos, switchRecap } from './progress.ts';
 import { ACTIONS_PUBLIC } from './public.ts';
 import { pauseOn, pauseSet } from './rank.ts';
 import { canRerender, countUp, render, repaintColors, switchPart, PAGES } from './render.ts';
@@ -922,6 +922,8 @@ export const ACTIONS = {
   'profile-back': () => go(UI.backTab && UI.backTab !== 'settings' ? UI.backTab : 'home'),
   more: (el) => { UI[el.dataset.k] = !UI[el.dataset.k]; unfold(`[data-action="more"][data-k="${el.dataset.k}"]`, () => render()); },
   'hist-more': () => { UI.histN = (UI.histN || 6) + 20; unfold('[data-action="hist-more"]', () => render()); },
+  'hist-less': () => { UI.histN = 6; render(); const c = document.querySelector('.hist-card'); c?.getAnimations?.().forEach((a) => a.finish()); c?.scrollIntoView({ behavior: smooth(), block: 'start' }); },   // la carte glissait encore vers sa place : on visait l'ancienne
+  'ag-week': (el) => { buzz(6); weekSheet(el.dataset.d); },
   'session-open': (el) => openSession(el.dataset.id),
   'session-share': (el) => shareSession(el.dataset.id),
   'share-send': () => shareSend(),

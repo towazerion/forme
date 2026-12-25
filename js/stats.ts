@@ -192,8 +192,8 @@ export const badgeName = (b) => tr((U() === 'lb' && LB_T[b.id]?.[0]) || b.name);
 export const badgeDesc = (b) => tr((U() === 'lb' && LB_T[b.id]?.[1]) || b.desc);
 export function activityGrid(weeks = 18) {
   const today = dk(), start = addDays(weekStart(today), -7 * (weeks - 1));
-  const byDay = {}, idOf = {};
-  for (const s of S.sessions) { byDay[s.date] = (byDay[s.date] || 0) + 1; idOf[s.date] = s.id; }
+  const byDay = {};
+  for (const s of S.sessions) { byDay[s.date] = (byDay[s.date] || 0) + 1; }
   const actOf = (k) => actsOf(k).find(actCounts);   // v0.10.245 : une sortie ou un sport de 20 min se voit aussi
   const cols = [];
   for (let w = 0; w < weeks; w++) {
@@ -203,15 +203,16 @@ export function activityGrid(weeks = 18) {
       const n = byDay[k] || 0, ac = !n && k <= today ? actOf(k) : null;
       const cls = `${k > today ? 'fut' : n ? (n > 1 ? 'l2' : 'l1') : ac ? 'l1' : ''}${k === today ? ' today' : ''}`;
       const tip = `${fmtDate(k, { weekday: 'long', day: 'numeric', month: 'long' })}${n ? ` · ${tr(n > 1 ? '{n} séances' : '{n} séance', { n })}` : ac ? ` · ${esc(tr(ac.name))}` : ''}`;
-      // un jour avec séance s'ouvre d'un geste sur son détail
-      days.push(n ? `<i role="button" tabindex="0" class="${cls}" data-action="session-open" data-id="${idOf[k]}" aria-label="${tip}"></i>` : ac ? `<i role="button" tabindex="0" class="${cls}" data-action="act-see" data-day="${k}" data-id="${esc(ac.id)}" aria-label="${tip}"></i>` : `<i class="${cls}" title="${tip}"></i>`);
+      days.push(`<i class="${cls}" title="${tip}"></i>`);
     }
     const first = addDays(start, w * 7);
     const label = (w === 0 || first.slice(8) <= '07') && w < weeks - 2 ? fmtDate(first, { month: 'short' }).replace('.', '') : '';
-    cols.push(`<div class="ag-col"><span class="ag-m">${label}</span>${days.join('')}</div>`);
+    const nb = Array.from({ length: 7 }, (_, d) => addDays(first, d)).reduce((t, k) => t + (byDay[k] || (k <= today && actOf(k) ? 1 : 0)), 0);
+    // v0.10.297 : la semaine entière se touche (une case faisait 15 px : on ouvrait la voisine) ; la feuille passe d'une semaine à l'autre
+    cols.push(`<div class="ag-col" role="button" tabindex="${w === weeks - 1 ? 0 : -1}" data-action="ag-week" data-d="${first}" aria-label="${tr('Semaine du {d}', { d: fmtDate(first, { day: 'numeric', month: 'long' }) })} · ${tr(pl(nb) ? '{n} séances' : '{n} séance', { n: nb })}"><span class="ag-m">${label}</span>${days.join('')}</div>`);
   }
   // v0.10.244 : les cases se touchent, mais ne font plus 49 arrêts au clavier (l'historique, dessous, mène aux mêmes séances)
-  return `<div class="ag" role="group" aria-label="${tr('Séances des {n} dernières semaines', { n: weeks })}">${cols.join('').replaceAll('<button ', '<button tabindex="-1" ')}</div>`;
+  return `<div class="ag" role="group" aria-label="${tr('Séances des {n} dernières semaines', { n: weeks })}">${cols.join('')}</div>`;
 }
 /** Semaines d'affilée à ton objectif : la série de js/session.ts (joker et pauses compris). */
 export const weekStreak = () => streak().n;
