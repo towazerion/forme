@@ -1702,6 +1702,11 @@ export default {
   'Ton coach de salle, gratuit': 'Your gym coach, free',
   '{n} semaines d\'affilée': '{n} weeks in a row',
   'exercices': 'exercises',
+  // v0.10.294
+  'Il reste {n} exercices': '{n} exercises left',
+  'Il reste {n} exercice': '{n} exercise left',
+  'Séance abandonnée': 'Workout discarded',
+  'Corriger': 'Fix',
   // v0.10.293
   'visible par toi': 'visible to you',
   'Tes charges s\'afficheront ici': 'Your loads will show up here',

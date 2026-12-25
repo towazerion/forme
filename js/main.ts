@@ -5,7 +5,7 @@ import { ACTIONS_OTHER } from './other.ts';
 import { ACTIONS_RHYTHM } from './rhythm.ts';
 import { ACTIONS_AWAY, gearNow } from './away.ts';
 import { ACTIONS_REST, RB, closeBig, comingUp, nextWords } from './restbig.ts';
-import { ACTIONS_PACE, inSess, quitExtra, dropSession, markPace } from './pace.ts';
+import { ACTIONS_PACE, backToEx, inSess, quitExtra, dropSession, markPace, toOpenEx } from './pace.ts';
 import { ACTIONS_FOODLOG, keepScan, readCustom, scanOf, trayAdd, trayStart } from './foodlog.ts';
 import { ACTIONS_DAY, askAdapt, remindSet, remindTime } from './day.ts';
 import { merge3 } from './merge.ts';
@@ -56,13 +56,13 @@ import { PDB, PTABS, historyListHTML, PHOTOS, compressPhoto, isPhoto, loadPhotos
 import { ACTIONS_PUBLIC } from './public.ts';
 import { pauseOn, pauseSet } from './rank.ts';
 import { canRerender, countUp, render, repaintColors, switchPart, PAGES } from './render.ts';
-import { CELEB, chainOf, closeCeleb, finishSession, levelAfter, logOutcome, openMemo, openSetEdit, roundTo, sessionEnough, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, takeSuggested, uniOf, upLoad, downLoad, freeVariant, partOf, startNow, settleItems, liveW, sugFor, deloadOn, dropNow, dropLine, addedNew, czKeep } from './session.ts';
+import { CELEB, begun, chainOf, closeCeleb, finishSession, levelAfter, logOutcome, openMemo, openSetEdit, roundTo, sessionEnough, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, takeSuggested, uniOf, upLoad, downLoad, freeVariant, partOf, startNow, settleItems, liveW, sugFor, deloadOn, dropNow, dropLine, addedNew, czKeep } from './session.ts';
 import { bugInfo, downloadReminders, xSummary, undoable } from './settings.ts';
 import { shareSend, shareSession } from './share.ts';
 import { ACTIONS_SOCIAL, handleIncoming, incomingFromUrl, social } from './social.ts';
 import { csvExport, openMuscle } from './stats.ts';
 import { cloudWipeData, forgetSync, photoForget, photoSync, importState, undoImport } from './sync.ts';
-import { SH, T, setSheetExit, applyTheme, buzz, closeSheet, ic, kbWatch, keepAwake, openChoices, openStepper, renderStep, stepAsk, stepClear, restWords, restoreRest, shiftTimer, showSheet, srSay, startRest, stopTimer, themeTxt, watchHeadings, toast, unfold, setModal, announceRest, sheetAt } from './ui.ts';
+import { SH, hideToast, T, setSheetExit, applyTheme, buzz, closeSheet, ic, kbWatch, keepAwake, openChoices, openStepper, renderStep, stepAsk, stepClear, restWords, restoreRest, shiftTimer, showSheet, srSay, startRest, stopTimer, themeTxt, watchHeadings, toast, unfold, setModal, announceRest, sheetAt } from './ui.ts';
 import type { Ev } from './types.ts';
 
 /* Forme · main.ts : Présentation, actions (data-action) et démarrage de l'app.
@@ -387,6 +387,15 @@ export function renderTabs() {
 }
 
 /** v0.10.266 · aller à une rubrique précise : l'onglet est redessiné, même s'il est déjà affiché. go() seul remet la page gardée en mémoire (rubrique repliée, mauvais sous-onglet). */
+/* v0.10.294 · Appui de travers en séance : l'écran vient de changer et un autre bouton a pris la place de celui qu'on touchait.
+   Après une série d'échauffement ou « il te restait combien de reps ? », « Série terminée » arrivait sous le doigt ; « Passer » touché deux fois passait deux exercices. */
+export function strayTap(action: string, i: string, last: string, ms: number, auto = 1e9) {
+  const [was, wi] = last.split('|');
+  if (action === 'set-done') return auto < 500 || ((was === 'warm-set' || was === 'rir-quick' || was === 'outcome') && ms < 500);
+  if (action === 'outcome' && was === 'set-done') return ms < 400;
+  if (was === 'outcome') return action === 'outcome' ? wi !== i && ms < 700 : ms < 400;
+  return false;
+}
 export function goTo(tab) { delete PAGES[tab]; if (tab === UI.tab && !UI.editTpl && !UI.rank) { render(true); window.scrollTo({ top: 0 }); } else go(tab); }
 export function go(tab) {
   // toucher l'onglet où l'on est déjà : retour en haut de l'écran
@@ -991,12 +1000,13 @@ export const ACTIONS = {
       UI.open = null; UI.justDone = o === 'skip' ? null : i;
       // v0.10.232 : s'arrêter après 2 séries ne coupe pas le repos en cours ; il annonce l'exercice suivant
       if (o === 'skip' && T.on) { const nx = S.active.items.find((x) => !x.outcome); if (nx) T.label = tr('{x} ensuite', { x: tr(nx.name) }); else stopTimer(); } else if (dropped) { const nx = S.active.items.find((x) => x !== it && !x.outcome && x.setsDone < x.sets); if (nx) startRest(it.rest, tr('{x} ensuite', { x: tr(nx.name) }), it.name); else stopTimer(); } else if (!auto) { if (full) restNext(); else stopTimer(); }   // toutes ses séries étaient faites : le repos vers la suite continue
-      buzz(40); save(); render(); UI.justDone = null;
-      document.querySelector<HTMLInputElement>('.ex-open')?.scrollIntoView({ behavior: smooth(), block: 'start' });
+      buzz(40); if (auto) UI.autoAt = Date.now(); save(); render(); UI.justDone = null;
+      toOpenEx();
       // v0.10.232 : « Annuler » remet l'exercice comme avant l'appui
-      const undo = auto ? undefined : () => { if (!again()) return; S.active.items[i] = JSON.parse(was); UI.open = i; UI.lastOpen = null; if (dropped) stopTimer(); save(); render(); };
+      // v0.10.294 : validé tout seul après la dernière série : « Corriger » rouvre l'exercice (trop facile, moins de reps, une série à revoir), sans toucher au repos
+      const undo = auto ? () => { const x = again(); if (!x) return; UI.open = i; UI.lastOpen = null; render(); toOpenEx(); } : () => { if (!again()) return; S.active.items[i] = JSON.parse(was); UI.open = i; UI.lastOpen = null; if (dropped) stopTimer(); save(); render(); };
       const nm = tr(it.name).replace(/ \([^)]*\)$/, '');   // v0.10.251 : sans la parenthèse, le message cachait la croix en grand texte
-      if (o === 'done' && !fromLog) toast(tr('{x} : validé', { x: nm }), undo);
+      if (o === 'done' && !fromLog) toast(tr('{x} : validé', { x: nm }), undo, auto ? tr('Corriger') : '');
       else if (o === 'skip') toast(tr(partOf(it) ? (pl(it.setsDone) ? '{x} : tes {n} séries sont gardées' : '{x} : ta série est gardée') : '{x} : passé', { x: nm, n: it.setsDone }), undo);
       else if (!fromLog) toast(tr(o === 'easy' ? '{x} : noté, trop facile' : '{x} : noté, raté', { x: nm }), undo);
     };
@@ -1044,8 +1054,14 @@ export const ACTIONS = {
     { action: 'finish', html: `<b>${tr('Valider ce qui est fait')}</b><span class="small muted">${tr(sessionEnough(S.active) ? 'Les séries faites sont gardées' : 'Pour compter, la séance doit avoir 2 exercices ou 6 séries')}</span>` },
     { action: 'abandon', html: abandonHTML() },
   ])),
-  abandon: () => { closeSheet(); gpsStop(); S.active = null; stopTimer(); keepAwake(false); save(); render(true, 'zoom'); },
-  finish: () => {
+  abandon: () => {
+    // v0.10.294 : la seule perte définitive de la séance, à un doigt de « Valider ce qui est fait » : elle se rattrape quelques secondes (muscu ; le GPS d'un cardio est déjà coupé)
+    const a = S.active, keep = a && a.kind !== 'cardio' && begun(a) ? a : null;
+    closeSheet(); gpsStop(); S.active = null; stopTimer(); keepAwake(false); hideToast(); save(); render(true, 'zoom');
+    if (keep) toast(tr('Séance abandonnée'), () => { if (S.active) return; S.active = keep; UI.mini = null; UI.open = null; UI.lastOpen = null; keepAwake(true); save(); render(true, 'up'); backToEx(); });
+  },
+  finish: (el) => {
+    const asked = !!el?.closest?.('#sheet');   // « Valider ce qui est fait » : la question est déjà posée
     closeSheet();
     if (S.active?.kind === 'cardio') {
       // v0.10.232 : arrêtée dans la première minute : rien ne compte (série, palier, historique), comme une sortie libre trop courte
@@ -1064,6 +1080,12 @@ export const ACTIONS = {
         { action: 'abandon', html: abandonHTML() },
       ]);
     }
+    // v0.10.294 : « Valider la séance » touché en route enregistrait la séance sans rien demander, et sans retour possible
+    const left = S.active.items.filter((x) => !x.outcome).length;
+    if (left && !asked && !S.active.free) return openChoices(tr(pl(left) ? 'Il reste {n} exercices' : 'Il reste {n} exercice', { n: left }), [
+      { action: 'sheet-close', html: `<b>${tr('Continuer la séance')}</b>` },
+      { action: 'finish', html: `<b>${tr('Valider ce qui est fait')}</b><span class="small muted">${tr('Les séries faites sont gardées')}</span>` },
+    ], false);
     finishSession();
   },
   'finish-light': () => { closeSheet(); finishSession(true); },
@@ -1545,7 +1567,7 @@ export function boot() {
     // et les gestes qui ajoutent ou valident ne comptent qu'une fois en cas de double appui
     if (ONCE.has(el.dataset.action) && key === lastTap.key && Date.now() - lastTap.at < 400) { ev.preventDefault(); return; }
     // v0.10.279 : « Série 3 terminée » touché deux fois tombait sur « Drop set fait », apparu au même endroit : la consigne passait sans être vue
-    if (el.dataset.action === 'outcome' && lastTap.key.startsWith('set-done|') && Date.now() - lastTap.at < 400) { ev.preventDefault(); return; }
+    if (el.closest('#view') && strayTap(el.dataset.action, el.dataset.i ?? '', lastTap.key, Date.now() - lastTap.at, Date.now() - (UI.autoAt || 0))) { ev.preventDefault(); return; }
     if (el.closest('.gest-row, .mv-line') && Date.now() - lastTap.at < 500) { ev.preventDefault(); return; }
     lastTap = { key, at: Date.now() };
     const fn = ACTIONS[el.dataset.action];
@@ -1782,7 +1804,7 @@ export function boot() {
   shortcutFromUrl();
   window.addEventListener('hashchange', linkIn);
   setSheetExit(() => ACTIONS['sheet-close']());   // tirer la feuille vers le bas suit le même chemin que « Fermer »
-  if (S.active) { keepAwake(true); restoreRest(); }
+  if (S.active) { keepAwake(true); restoreRest(); backToEx(); }
   if (S.outing && S.onboarded) showOuting();   // v0.10.214 : l'app fermée pendant une sortie la retrouve
   else if (S.onboarded && !$('#gate') && $('#sheet').hidden) askFlow();   // v0.10.288 : un circuit laissé en route aussi
   loadPhotos().then(() => { if (PHOTOS.length && UI.tab === 'progress' && !inSess()) render(); });

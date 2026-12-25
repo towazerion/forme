@@ -75,6 +75,7 @@ export interface UiState {
   justSet?: any;
   lastFoodDay?: any;
   lastOpen?: any;
+  autoAt?: any;   // heure de la dernière validation automatique d'un exercice (strayTap, js/main.ts)
   mKey?: any;
   mamaBreast?: any;
   findQ?: string;

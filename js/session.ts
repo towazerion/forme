@@ -1,7 +1,7 @@
 import { dayPlan, dayName } from './day.ts';
 import { sumSocial } from './after.ts';
 import { awayAdjust, awayNote, gearNow, withGear } from './away.ts';
-import { busySess, fastNote, headSub } from './pace.ts';
+import { busySess, doneOf, fastNote, headSub } from './pace.ts';
 import { isStack, stepsTxt } from './steps.ts';
 import { demoThumb, moveTxt } from './demo.ts';
 import { nf, own, pl, tr } from './i18n.ts';
@@ -146,7 +146,7 @@ export function sessionView() {
       ${periodHint(it)}
       ${adv && uniOf(it) && !it.setsDone && sideGap(it.name)?.weak ? `<div class="tech-line">${ic('info')}<span>${tr('<b>Un côté à la fois</b> : côté {s} plus faible ({d} rep de moins par série). Commence par lui, et fais le même nombre de l\'autre côté.', { s: tr(sideGap(it.name).weak), d: nf(sideGap(it.name).d) })}</span></div>` : ''}
       ${it.log?.length ? `<div class="set-log">${it.log.map((l, k) => `<button class="set-chip ${l.reps < it.reps ? 'low' : ''} ${bestNow(it)?.k === k ? 'best' : ''}" data-action="set-edit" data-i="${i}" data-k="${k}"><small>S${k + 1}</small>${logTxt(l)}${bestNow(it)?.k === k ? ic('trophy', 'gold') : ''}</button>`).join('')}</div>${bestHTML(it)}` : ''}
-      ${adv && it.log?.length && !it.outcome && it.log[it.log.length - 1].rir == null ? `<div class="rir-quick"><span>${tr('Série {n} : il te restait combien de reps ?', { n: it.log.length })}</span><div class="rq-btns">${[0, 1, 2, 3, 4].map((v) => `<button data-action="rir-quick" data-i="${i}" data-v="${v}" aria-label="${tr(v === 4 ? '4 ou plus en réserve' : '{n} en réserve', { n: v })}">${v === 4 ? '4+' : v}</button>`).join('')}</div></div>` : ''}
+      ${adv && it.log?.length && !it.outcome ? `<div class="rir-quick"><span>${tr('Série {n} : il te restait combien de reps ?', { n: it.log.length })}</span><div class="rq-btns">${[0, 1, 2, 3, 4].map((v) => `<button class="${it.log[it.log.length - 1].rir === v ? 'on' : ''}" aria-pressed="${it.log[it.log.length - 1].rir === v}" data-action="rir-quick" data-i="${i}" data-v="${v}" aria-label="${tr(v === 4 ? '4 ou plus en réserve' : '{n} en réserve', { n: v })}">${v === 4 ? '4+' : v}</button>`).join('')}</div></div>` : ''}
       ${primary}
       <div class="outcomes ${it.sets - it.setsDone > 1 ? 'n4' : skipB ? 'n3' : 'n2'}">
         ${it.sets - it.setsDone > 1 ? `<button data-action="outcome" data-o="done" data-i="${i}">${ic('check')}<span>${tr(it.setsDone ? 'Les {n} dernières' : 'Les {n} séries', { n: it.sets - it.setsDone })}</span></button>` : ''}
@@ -165,7 +165,7 @@ export function sessionView() {
   return `
     ${sessionHead(headSub(a), a.name || 'Séance libre', stale(a) ? '' : `data-since="${a.start}"`)}
     ${mamaAlertBar()}
-    ${bar(doneN, Math.max(1, a.items.length))}
+    ${bar(doneOf(a)[0], Math.max(1, doneOf(a)[1]))}
     ${fastNote(a)}
     ${a.mama || a.reset || pregInfo()?.due ? `<p class="soft-note mama-sn">${ic('heart')}<span>${tr(a.reset && a.items?.length && !a.items.some((x) => x.back > x.w) ? (lost() ? 'Première séance de reprise : moins de répétitions, une série de moins.' : 'Première séance depuis la naissance : moins de répétitions, une série de moins.') : a.reset ? (lost() ? 'Première séance de reprise : charges à 70 % de celles d\'avant, une série de moins.' : 'Première séance depuis la naissance : charges à 70 % de celles d\'avant, une série de moins.') : pregInfo() && (a.deload || a.recov || a.back) ? 'Grossesse : tu dois pouvoir parler.' : a.mama && pregInfo() ? 'Dernier trimestre : une série de moins, charges gardées. Tu dois pouvoir parler.' : a.mama ? (lost() ? 'Reprise en douceur : une série de moins.' : 'Reprise après l\'accouchement : une série de moins.') : 'Grossesse : charges gardées, tu dois pouvoir parler.')} ${tr('Arrête-toi au moindre signe inhabituel.')} <button class="linkish" data-action="mama-signs">${tr('Quand arrêter')}</button></span></p>` : ''}
     ${a.soft && (a.short || !(a.deload || a.recov)) ? `<p class="soft-note">${ic('heart')}<span>${a.short ? tr('Séance courte : les {n} exercices principaux, une série de moins.', { n: SHORT_N }) : tr('Version douce : une série de moins, charges gardées.')} ${tr('Écoute-toi, arrête-toi si ça ne va pas.')}</span></p>` : ''}
@@ -184,7 +184,7 @@ export function sessionView() {
 
 /** v0.10.206 · avant la première série : l'échauffement guidé qui va avec la séance. */
 function warmRow(a) {
-  if (!a.items.length || (a.warmed && a.date === dk()) || a.items.some((x) => x.outcome || x.setsDone || x.warmDone)) return '';   // v0.10.270 : fait, il ne se repropose pas
+  if (!a.items.length || (a.warmed && a.date === dk()) || a.items.some((x) => x.outcome || x.setsDone)) return '';   // v0.10.294 : reste là pendant les séries d'échauffement : en partant, elle faisait remonter « Série 1 terminée » sous le doigt. v0.10.270 : fait, il ne se repropose pas
   const r = routineFor(a.items.map((x) => x.name), 'before');
   return r ? `<button class="warm-row" data-action="mob-open" data-id="${r.id}">${ic('waves')}<span class="grow">${tr('Échauffement guidé')}</span><span class="small muted">${routineMin(r)} min</span>${ic('chevR', 'chev')}</button>` : '';
 }
@@ -1105,7 +1105,7 @@ export function partItems(a) {
   }
 }
 /** Un premier geste d'entraînement a été fait (un exercice passé n'en est pas un). */
-const begun = (a) => a.items.some((x) => x.setsDone || (x.outcome && x.outcome !== 'skip') || x.warmDone);
+export const begun = (a) => a.items.some((x) => x.setsDone || (x.outcome && x.outcome !== 'skip') || x.warmDone);
 /** v0.10.279 · Séance d'un autre jour restée ouverte : son chrono (« 21:10:10 ») ne dit plus rien. Pas à minuit passé en plein entraînement. */
 export const stale = (a) => a.date < dk() && begun(a) && Date.now() - a.start > 3 * 3600e3;
 /** v0.10.232 · rien de fait et séance ouverte un autre jour (« Démarrer » hier pour regarder) : elle compte pour aujourd'hui, comme le cardio. */

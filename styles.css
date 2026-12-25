@@ -4011,7 +4011,7 @@ h2 + .lg-row { border-top: 0; }
 .session-head { gap: 8px; }
 .head-left { display: inline; padding: 0; min-height: 0; border-radius: 0; background: none; box-shadow: none; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 3px; position: relative; }
 .head-left::after { content: ''; position: absolute; inset: -14px -8px; }
-.minibar { position: fixed; z-index: 11; left: 12px; right: 12px; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 20px); max-width: calc(var(--col) - 20px); margin: 0 auto; display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 8px 8px 8px 18px; border-radius: 26px; text-align: left; color: var(--text); background: var(--glass-strong); border: 1px solid var(--glass-border); box-shadow: var(--glass-hi), 0 16px 40px rgba(30, 40, 60, .18); backdrop-filter: blur(22px) saturate(1.6); -webkit-backdrop-filter: blur(22px) saturate(1.6); animation: rise .45s var(--spring); }
+.minibar { position: fixed; z-index: 11; left: 12px; right: 12px; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 20px); max-width: calc(var(--col) - 20px); margin: 0 auto; display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 8px 8px 8px 18px; border-radius: 26px; text-align: left; color: var(--text); background: var(--glass-strong); border: 1px solid var(--glass-border); box-shadow: var(--glass-hi), 0 16px 40px rgba(30, 40, 60, .18); -webkit-backdrop-filter: blur(22px) saturate(1.6); backdrop-filter: blur(22px) saturate(1.6); animation: rise .45s var(--spring); }
 html.dark .minibar { background: rgba(28, 26, 34, .72); }
 .minibar > .ic { width: 22px; height: 22px; margin: 0; flex: none; color: var(--green-ink); }
 .minibar .grow { min-width: 0; }
@@ -4315,3 +4315,6 @@ html.dark .seg.portion-mode button.on, html.dark .seg.unit-seg button.on, html.d
 .gear-plates .disc-chip { width: auto; min-width: 0; padding-left: 0; padding-right: 0; }
 .mv-low { margin: 10px 0 6px; } .mv-rows { margin-top: 10px; }
 .acc-privacy a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+
+.rq-btns button.on { background: var(--text); color: var(--bg); }
+.menu-item[data-action="abandon"]:not(:first-child) { margin-top: 20px; }   /* v0.10.294 : à l'écart de « Valider ce qui est fait » */

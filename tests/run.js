@@ -8689,7 +8689,7 @@ test('drop set (relecture v0.10.279) : ni la question des reps en réserve, ni u
   expect(/data-action="finish" disabled/.test(T.sessionView()), false, '3 séries faites, « Valider la séance » reste possible :');
   const undo = annuler279(() => act('outcome', { o: 'done', i: 0 })); expect([a.items[0].outcome, T.T.on, T.T.label], ['done', true, 'Presse à cuisses ensuite']); undo(); expect([a.items[0].outcome, T.T.on, T.dropNow(a.items[0], a, 0)], [null, false, true]);
   a = seance279(true); a.items[0].tech = 'drop'; act('set-done', { i: 0 }); act('set-done', { i: 0 }); act('sx-set', { i: 0, d: -1 }); expect([T.dropNow(a.items[0], a, 0), T.T.on], [true, false], 'une série de moins : le drop set vient tout de suite :');
-  const src = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8'); expect([/const ONCE = new Set\(\[[^\]]*'sx-del'/.test(src), /el\.dataset\.action === 'outcome' && lastTap\.key\.startsWith\('set-done\|'\)/.test(src)], [true, true]); T.stopTimer(); T.S.active = null; T.S.settings.advanced = false;
+  const src = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8'); expect([/const ONCE = new Set\(\[[^\]]*'sx-del'/.test(src), T.strayTap('outcome', '0', 'set-done|0|||', 200)], [true, true]); T.stopTimer(); T.S.active = null; T.S.settings.advanced = false;
 });
 test('le minuteur dit ce qui vient vraiment (relecture v0.10.279) : série en moins, exercice retiré ou remis à plus tard', () => {
   let a = seance279(); act('set-done', { i: 0 }); expect(T.T.label, 'Repos · série 2/3'); act('sx-set', { i: 0, d: -1 }); expect(T.T.label, 'Repos · série 2/2'); act('set-done', { i: 0 }); T.S.active.items[0].outcome = null; act('sx-set', { i: 0, d: 1 }); act('sx-set', { i: 0, d: -1 }); expect(T.T.label, 'Presse à cuisses ensuite');
@@ -9974,6 +9974,19 @@ test('retour du téléphone (v0.10.293) : la page garde sa place, et l\'on revie
 });
 test('barres à choix (v0.10.293) : la même pastille partout, claire en clair et visible en sombre', () => {
   const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8'); for (const c of ['portion-mode', 'unit-seg', 'gear-bar', 'gear-db', 'care-len', 'mv-prio']) for (const d of ['', 'html.dark ']) expect(css.includes(`${d}.seg.${c} button.on, `) || css.includes(`${d}.seg.${c} button.on {`), true, d + c);
+});
+
+test('appui de travers en séance (v0.10.294) : un bouton arrivé sous le doigt ne compte pas', () => {
+  const s = T.strayTap; expect([s('set-done', '0', 'warm-set|0|2||', 300), s('set-done', '0', 'warm-set|0|2||', 900), s('set-done', '0', 'rir-quick|0||2|', 300), s('set-done', '0', 'set-done|0|||', 100)], [true, false, true, false], 'série :');
+  expect([s('outcome', '1', 'outcome|0|||', 600), s('outcome', '1', 'outcome|0|||', 800), s('outcome', '0', 'set-done|0|||', 200), s('care-open', '', 'outcome|0|||', 200), s('care-open', '', 'open-ex|0|||', 10)], [true, false, true, true, false], 'passer :');
+  expect([s('set-done', '1', 'set-done|0|||', 900, 200), s('set-done', '1', 'set-done|0|||', 1400, 700)], [true, false], 'exercice changé tout seul :');
+});
+test('compteur de séance (v0.10.294) : un exercice passé sort du compte, une série faite compte', () => {
+  const L = [{ outcome: 'done' }, { outcome: 'skip' }, { outcome: 'skip', setsDone: 1, sets: 3, log: [{ reps: 8 }] }, {}, {}]; expect(T.doneOf({ items: L }), [2, 4]); expect(T.doneOf({ items: [] }), [0, 0]);
+});
+test('fin de séance (v0.10.294) : question s\'il reste des exercices, abandon rattrapable, échauffement guidé gardé pendant les séries légères', () => {
+  const m = fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8'), x = fs.readFileSync(path.join(root, 'js/session.ts'), 'utf8');
+  expect([/left && !asked && !S\.active\.free/.test(m), /toast\(tr\('Séance abandonnée'\), \(\) =>/.test(m), /x\.outcome \|\| x\.setsDone\)\) return '';/.test(x), /tr\('Corriger'\)/.test(m)], [true, true, true, true]);
 });
 
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même

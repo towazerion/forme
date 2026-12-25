@@ -5,10 +5,10 @@
    - Séance réduite : le reste de l'app reste utilisable, une barre ramène à la séance (UI.mini = identifiant de la séance réduite). */
 import { careLive, careZones } from './care.ts';
 import { cdAt, cdPos } from './cardio.ts';
-import { $, S, UI, catalogOf, esc, fmtDur, save } from './core.ts';
+import { $, S, UI, catalogOf, esc, fmtDur, save, smooth } from './core.ts';
 import { pl, tr } from './i18n.ts';
 import { COMPOUND } from './plan.ts';
-import { chainOf, stale } from './session.ts';
+import { chainOf, partOf, stale } from './session.ts';
 import { T, buzz, closeSheet, ic, keepAwake, showSheet, stopTimer, toast } from './ui.ts';
 import { gpsStop } from './gps.ts';
 import { render } from './render.ts';
@@ -88,9 +88,11 @@ function paint() {
 /** Ligne sous l'en-tête quand la séance a été raccourcie. */
 export const fastNote = (a) => (a.fast ? `<p class="soft-note">${ic('clock')}<span>${tr('Séance raccourcie : elle compte, et tes charges ne baissent pas.')} <button class="linkish" data-action="pace-undo">${tr('Revenir à la séance complète')}</button></span></p>` : '');
 /** « 2 / 7 exercices · encore 25 min » : un appui propose de finir plus vite. */
+/** v0.10.294 : un exercice passé n'est pas fait : il sort du compte (« Finir plus vite » affichait 3 / 7 sans rien avoir fait de plus). */
+export const doneOf = (a): [number, number] => { const L = a.items.filter((x) => x.outcome !== 'skip' || partOf(x)); return [L.filter((x) => x.outcome).length, L.length]; };
 export function headSub(a) {
-  const n = a.items.filter((x) => x.outcome).length, m = leftMin(a);
-  return !m || a.free ? tr('{a} / {b} exercices', { a: n, b: a.items.length }) : `<span aria-label="${tr('{a} / {b} exercices', { a: n, b: a.items.length })}">${n} / ${a.items.length}</span> · <button class="head-left" data-action="pace-open">${tr('encore {n} min', { n: m })}</button>`;
+  const [n, tot] = doneOf(a), m = leftMin(a);
+  return !m || a.free ? tr('{a} / {b} exercices', { a: n, b: tot }) : `<span aria-label="${tr('{a} / {b} exercices', { a: n, b: tot })}">${n} / ${tot}</span> · <button class="head-left" data-action="pace-open">${tr('encore {n} min', { n: m })}</button>`;
 }
 
 /* ---------- Séance réduite ---------- */
@@ -106,13 +108,21 @@ export function minimize() {
 }
 /** Données effacées ou remplacées pendant une séance : minuteur, écran allumé et GPS s'arrêtent avec elle. */
 export function dropSession() { if (!S.active) return; stopTimer(); keepAwake(false); gpsStop(); UI.mini = null; }
-export function resume() { if (!S.active) return; closeSheet(); UI.mini = null; buzz(8); render(true, 'up'); }
+export function resume() { if (!S.active) return; closeSheet(); UI.mini = null; buzz(8); render(true, 'up'); backToEx(); }
+/** L'exercice ouvert en haut de l'écran. */
+export const toOpenEx = (behavior: ScrollBehavior = smooth()) => document.querySelector<HTMLElement>('.ex-open')?.scrollIntoView({ behavior, block: 'start' });
+/** v0.10.294 · séance reprise (réduite, ou app rouverte) : l'écran arrivait tout en haut, sur les exercices déjà faits, « Série terminée » hors de l'écran. */
+export function backToEx() {
+  const a = S.active, el = document.querySelector<HTMLElement>('.ex-open'); if (!el || !inSess() || !a?.items?.some((x) => x.outcome || x.setsDone)) return;
+  let y = 0; for (let n: HTMLElement | null = el, k = 0; n && k < 9; n = n.offsetParent as HTMLElement | null, k++) y += n.offsetTop || 0;   // la place réelle : l'animation d'entrée décale ce que mesure scrollIntoView
+  window.scrollTo(0, Math.max(0, y - (parseFloat(getComputedStyle(el).scrollMarginTop) || 12)));
+}
 /** Une séance est déjà ouverte : on y revient au lieu d'en démarrer une autre (elle serait perdue). */
 export function busySess() {
   if (!S.active || inSess()) return false;   // à l'écran, on ne peut pas en démarrer une autre
   resume(); toast(tr('Tu as déjà une séance en cours')); return true;
 }
-const doneTxt = (a) => (a.kind !== 'cardio' ? tr('{a} / {b} exercices', { a: a.items.filter((x) => x.outcome).length, b: a.items.length }) : `<span class="mini-cd">${cdNow(a)}</span>`);
+const doneTxt = (a) => (a.kind !== 'cardio' ? tr('{a} / {b} exercices', { a: doneOf(a)[0], b: doneOf(a)[1] }) : `<span class="mini-cd">${cdNow(a)}</span>`);
 /** v0.10.245 · Cardio réduit : le bloc en cours et ce qui suit (faut-il courir ou marcher ?). */
 function cdNow(a) {
   if (!a.run || a.ended || !a.blocks?.length) return tr('Cardio');
