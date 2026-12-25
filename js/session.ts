@@ -8,7 +8,7 @@ import { nf, own, pl, tr } from './i18n.ts';
 import { sumPhotoHTML } from './amis.ts';
 import { cardioGroups, cardioSummaryView, cardioView, isCardio, startCardio } from './cardio.ts';
 import { careAdjust, careHint, careNote, careZones, recovLeft, careLoad } from './care.ts';
-import { sessOf, timed, $, MUSCLES, S, U, UI, addDays, barOf, barW, bodySvg, capacityOf, catalogOf, daysBetween, dk, esc, fmtDate, fold, fromKg, groupOf, kg, muscleBadge, nearLoads, newExercise, nextTemplate, norm, platesFor, platesHTML, plateTxt, round1, round2, save, stagnation, summarySession, tplById, uid, variantOf, warmupSets, weekStart, dumbTxt, nearLoad, upOk, topW, repsAt } from './core.ts';
+import { bornAt, sessOf, timed, $, MUSCLES, S, U, UI, addDays, barOf, barW, bodySvg, capacityOf, catalogOf, daysBetween, dk, esc, fmtDate, fold, fromKg, groupOf, kg, muscleBadge, nearLoads, newExercise, nextTemplate, norm, platesFor, platesHTML, plateTxt, round1, round2, save, stagnation, summarySession, tplById, uid, variantOf, warmupSets, weekStart, dumbTxt, nearLoad, upOk, topW, repsAt } from './core.ts';
 import { cycleGentle } from './cycle.ts';
 import { postMoment } from './feedlife.ts';
 import { SHORT_N } from './feel.ts';
@@ -771,11 +771,39 @@ export function sessionEnough(a) {
 export function takeSuggested(it) {
   if (it && it.w == null && !it.bw) { const s = sugFor(it); if (s != null) { it.w = s; it.firstW = true; } }
 }
-/** v0.10.232 · cet exercice du programme suit-il le résultat de la séance ? Celui de la séance faite, ceux d'une même fourchette de reps, et les
-    séances hors rotation. Le même mouvement réglé autrement (lourd 3-5, léger 12-15) garde ses propres charges : avant, « léger » passait à 102,5 kg. */
-export const sameSlot = (a, it, t, x) => norm(x.name) === norm(it.name) && (t.id === a.tplId || t.rotation === false || ((x.min ?? x.reps) === (it.min ?? it.reps) && (x.max ?? x.reps) === (it.max ?? it.reps)));
+/** v0.10.232 · cet exercice du programme suit-il le résultat de la séance ? Celui de la séance faite, et ceux d'une même fourchette de reps.
+    Le même mouvement réglé autrement (lourd 3-5, léger 12-15) garde ses propres charges : avant, « léger » passait à 102,5 kg.
+    v0.10.278 : hors rotation aussi (mon 5 × 5 à 100 kg, gardé à côté du programme, devenait « 60 kg × 10 ») ; voir asleep. */
+export const sameSlot = (a, it, t, x) => norm(x.name) === norm(it.name) && (t.id === a.tplId || ((x.min ?? x.reps) === (it.min ?? it.reps) && (x.max ?? x.reps) === (it.max ?? it.reps)));
+/** Exercice d'une séance hors rotation que l'on n'y fait plus depuis 4 semaines (ancien programme, ou exercice passé à chaque fois) : il suit la force du moment, dans SA fourchette, pour être prêt si on le reprend.
+    Mis à la main il y a moins de 4 semaines et jamais fait là : sa charge vient d'être choisie, on n'y touche pas. */
+export function asleep(t, x, k) {
+  if (t.rotation !== false) return false;
+  const from = addDays(k, -28), n = norm(x.name), L = S.sessions.filter((s) => s.tplId === t.id), D = L.filter((s) => s.results?.some((r) => norm(r.name) === n && r.outcome && r.outcome !== 'skip')), late = (l) => l.length > 0 && !l.some((s) => s.date > from);
+  if (D.length) return late(D);
+  const at = bornAt(x.id), old = at != null && dk(new Date(at)) <= from;
+  return old || (!(at != null && t.own === true) && (L.length ? late(L) : t.own !== true));
+}
+/** Même force estimée au nombre de reps de x (comme « Refaire mon programme », plan.ts). */
+export function asStrong(x, w, reps) {
+  const r = Math.min(x.max ?? x.reps, Math.max(x.min ?? x.reps, reps)), inc = x.inc || 2.5, e = (n) => 1 + Math.min(12, n) / 30;
+  return { reps: r, w: r === reps ? w : snapLoad(x, Math.max(inc, Math.min(w, barW(barOf(x.name))), roundTo((w * e(reps)) / e(r), inc))) };
+}
+/** Ramène x (exercice endormi) à la force du moment : p = ce que l'app prévoit après cet exercice, sans dépasser ce qui vient d'être FAIT (raté, ou rattrapage qui
+    remonte d'un coup). Sur un échec, enceinte ou en zone ménagée (stay), il ne monte jamais. */
+export function asNow(x, it, p, preNext = undefined, stay = false) {
+  // lest, assistance, secondes : la formule ne vaut rien ; seulement jamais plus dur pour autant de reps
+  if (it.bw || x.bw || timed(x.name)) { if (x.w != null && (p.w != null || x.bw) && x.reps >= p.reps && x.w > (p.w ?? 0)) Object.assign(x, { w: p.w ?? 0, fails: 0, pre: undefined }); return; }
+  if (!(p.w > 0)) return;
+  const e = (o) => o.w * (1 + Math.min(12, o.reps) / 30), bad = it.outcome === 'fail', did = bad ? it.actual ?? (it.min ?? it.reps) - 1 : it.outcome === 'easy' ? Math.max(it.reps, it.actual ?? 0) : it.reps; let o = asStrong(x, p.w, p.reps);
+  // jour allégé ou cycle : la charge du jour est plus légère exprès, c'est celle du programme qui dit la force
+  if (it.w > 0 && !['rest', 'soft', 'gentle', bad ? '' : 'period'].includes(p.kind)) { const g = asStrong(x, it.w, Math.max(1, did)); if (e(g) < e(o)) o = g; }
+  if (bad || stay) { if (x.w > 0 ? e(o) > e(x) : o.w > p.w) { if (x.w > 0) return; o.w = p.w; } }
+  const top = preNext || ((it.back || it.pre) && p.w > it.w ? p.w : 0), pre = top ? asStrong(x, top, p.reps).w : 0;   // rattrapage en cours : x remontera de son côté
+  Object.assign(x, o, { fails: 0, limit: undefined, pre: pre > o.w ? pre : undefined });
+}
 export function finishSession(light = false) {
-  const a = S.active;
+  const a = S.active, nms = new Set(a.items.map((it) => norm(it.name))), still = new Set(S.templates.flatMap((t) => (t.exercises || []).filter((x) => nms.has(norm(x.name)) && asleep(t, x, a.date))));
   const lvBefore = levelState().t, lvBest = levelBest(), streakBefore = streak().n;
   const badgesBefore = earnedBadges();
   const changes = [], records = [], strength = [];
@@ -827,8 +855,9 @@ export function finishSession(light = false) {
     if (!it.bw && was && now && now > was + 0.05) strength.push({ name: it.name, from: was, to: now });
     if (it.outcome !== 'skip') {
       // v0.10.232 : le même exercice réglé autrement dans une autre séance (lourd 3-5, léger 12-15) garde ses propres charges
-      if (it.part) { for (const t of S.templates) for (const x of t.exercises) if (norm(x.name) === norm(it.name) && x.w == null && !x.bw && it.w != null) x.w = it.w; }   // 1re fois : la charge trouvée reste
+      if (it.part) { for (const t of S.templates) for (const x of t.exercises) if (norm(x.name) === norm(it.name) && x.w == null && !x.bw && it.w != null) x.w = t.rotation === false && it.w > 0 && !timed(x.name) ? asStrong(x, it.w, it.reps).w : it.w; }   // 1re fois : la charge trouvée reste (hors rotation : dans SA fourchette)
       else for (const t of S.templates) for (const x of t.exercises) if (sameSlot(a, it, t, x) && !(S.settings.advanced && x.prog === 'manual' && t.id !== a.tplId)) { x.w = p.w; x.reps = p.reps; x.fails = p.fails; x.limit = p.limit || undefined; if (pre != null || !x.pre) x.pre = preNext; if (p.max) { x.min = p.min; x.max = p.max; } }
+        else if (norm(x.name) === norm(it.name) && (still.has(x) || (t.rotation === false && x.w == null)) && !(S.settings.advanced && x.prog === 'manual') && !S.templates.some((o) => o.rotation && o.exercises.some((y) => sameSlot({}, x, o, y)))) asNow(x, it, p, preNext, frozen);
       // exercices hors programme (remplacements) : on garde leur progression pour la prochaine fois
       S.library = S.library || {};
       if (!it.part) S.library[norm(it.name)] = { w: p.w, reps: p.reps, min: p.min ?? it.min, max: p.max ?? it.max, inc: it.inc, fails: p.fails, bw: !!it.bw, ...(preNext ? { pre: preNext } : {}) };
@@ -882,7 +911,7 @@ export function finishSession(light = false) {
   const stage = mamaHold() ? null : levelUpApply(); if (stage) save();   // v0.9.58 : débutant → intermédiaire → confirmé (js/plan.ts)
   const badges = earnedBadges().filter((id) => !badgesBefore.includes(id));
   UI.sumAll = false;
-  UI.summary = { id: a.id, free: !!a.free, name: a.name, date: a.date, changes, records, strength, badges, results, rests: restChanges(a), duration: sessionDuration(a), next: nextTemplate()?.name, lvBefore, lvAfter, lvAgain };
+  UI.summary = { id: a.id, hide: [...(a.mamaSw || []), ...(a.care || [])].map((x) => x?.to).filter(Boolean), free: !!a.free, name: a.name, date: a.date, changes, records, strength, badges, results, rests: restChanges(a), duration: sessionDuration(a), next: nextTemplate()?.name, lvBefore, lvAfter, lvAgain };
   onlineAfterSession(S.sessions[S.sessions.length - 1]);   // amis, défis en ligne (js/friends.ts)
   if (promo) onlineLevel();
   if ((!promo || levelEarly()) && records.length) { buzz([60, 60, 60, 60, 120]); beep(880, 0.12); setTimeout(() => beep(1175, 0.12), 130); setTimeout(() => beep(1568, 0.3), 260); }

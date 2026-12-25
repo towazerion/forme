@@ -16,8 +16,10 @@ import { buzz, closeSheet, ic, showSheet } from './ui.ts';
    [icône, titre, où ça se trouve, data-action, attributs, autres mots (français et anglais, jamais affichés)] */
 type Go = [string, string, string, string, Record<string, string>, string];
 export const SPOTS: Go[] = [
-  ['dumbbell', 'Mon programme', 'Profil', 'prog-go', {}, 'seance modifier changer ajouter exercices split program edit workout'],
-  ['dumbbell', 'Programmes tout prêts', 'Profil › Mon programme', 'pl-list', {}, 'modele full body ppl force template ready made'],
+  ['dumbbell', 'Mon programme', 'Profil', 'prog-go', {}, 'seance modifier changer ajouter exercices split program edit workout ordre reordonner monter descendre rotation dupliquer order reorder ancien'],
+  ['dumbbell', 'Programmes tout prêts', 'Profil › Mon programme', 'pl-list', {}, 'modele full body ppl push pull legs upper lower 5x5 stronglifts force template ready made'],
+  ['swap', 'Superset, drop set, techniques', 'Profil › Réglages › Pendant la séance', 'find-set', { k: 'session' }, 'superset superserie bi set biset dropset degressive rest pause top set amrap mode avance advanced enchainer circuit supersets'],
+  ['history', 'Semaine légère', 'Accueil', 'deload-ask', {}, 'decharge deload repos fatigue legere light week'],
   ['swap', 'Autre séance', 'Accueil', 'other-session', {}, 'choisir changer express courte different workout'],
   ['home', 'Chez moi, en voyage', 'Accueil › Autre séance', 'away-open', {}, 'salle fermee maison hotel voyage vacances materiel travel hotel home'],
   ['plus', 'Séance libre', 'Accueil › Autre séance', 'other-session', {}, 'vide improviser freestyle empty'],

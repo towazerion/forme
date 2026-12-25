@@ -1,3 +1,4 @@
+import { oldProg } from './proglib.ts';
 import { render } from './render.ts';
 import { newsNew } from './news.ts';
 import { FICHES_N } from './content.ts';
@@ -14,7 +15,7 @@ import { fxOn } from './fx.ts';
 import { LANGS, LOC, getLang, nf, pl, tr } from './i18n.ts';
 import { levelRow } from './level.ts';
 import { PZ_PHASES, periodAt, periodDone } from './period.ts';
-import { mamaKcal, postInfo, pregInfo, mamaNoGoal } from './mama.ts';
+import { mamaRestHero, mamaAlert, mamaKcal, postInfo, pregInfo, mamaNoGoal } from './mama.ts';
 import { DAILY, GOALS, LEVELS, advisedNutrition, kcalWhy, levelUpState, profileOf, recompChoiceHTML, noteOf } from './plan.ts';
 import { heroHTML, monthYear, myPublicCard } from './profile.ts';
 import { TECHS, streak, uniOf } from './session.ts';
@@ -116,6 +117,10 @@ VIEWS.settings = () => {
   const cyFirst = pf.sex === 'f' || cycleOn(), cyRow = group('cycle', 'drop', 'Cycle menstruel', esc(cycleSummary()), cycleSettingsHTML());   // v0.10.264 : en dernier pour qui ne s'en sert pas
   const me = myPublicCard();
   const nSess = S.sessions.length, bDone = BADGES.filter(badgeDone).length;
+  const inRot = S.templates.filter((t) => t.rotation), mainT = inRot.length ? inRot : S.templates.filter((t) => !t.emergency), quick = S.templates.filter((t) => t.emergency && !t.rotation), offT = inRot.length ? S.templates.filter((t) => !t.rotation && !t.emergency) : [];   // v0.10.278 : mon programme d'abord, le reste replié
+  const tplRow = (t) => `<button class="ex-row" data-action="edit-tpl" data-id="${t.id}"><span class="grow"><b>${t.emergency ? ic('zap', 'zap') : ''}${esc(tr(t.name))}</b><br>
+      <span class="small muted">${t.cardio ? `cardio · ${stageLabel(t.cardio)} · ${tplDuration(t)} min` : t.exercises.length ? tr(pl(t.exercises.length) ? '{n} exercices' : '{n} exercice', { n: t.exercises.length }) : tr('à construire')}${t.emergency ? ` · ${tr('secours')}` : ''}</span>
+      ${t.cardio ? `<span class="mrow"><span class="cd-ic sm">${ic(CARDIO[trackOf(t.cardio.track).act].icon)}</span></span>` : `<span class="mrow">${[...new Set<any>(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))].map((g) => muscleBadge(g, 22)).join('')}</span>`}</span>${ic('chevR', 'chev')}</button>`;
   return `
   ${newsNew() ? newsBtn : ''}
   <div class="card me-card">
@@ -133,11 +138,9 @@ VIEWS.settings = () => {
   <div class="section-label">${tr('Programme et objectif')}</div>
   <div class="card list prog-card ${UI.progOpen ? '' : 'shut'}">
     <button class="plan-head prog-head" data-action="more" data-k="progOpen" aria-expanded="${!!UI.progOpen}"><span class="prog-ic">${ic('dumbbell')}</span>
-      <span class="grow"><b>${tr('Mon programme')}</b><small>${tr(pl(S.templates.length) ? '{n} séances' : '{n} séance', { n: S.templates.length })} · ${esc(S.templates.map((t) => tr(t.name)).join(' · '))}</small>
-        ${UI.progOpen ? '' : `<span class="mrow prog-muscles">${[...new Set<any>(S.templates.flatMap((t) => (t.exercises || []).map((x) => groupOf(x.name))).filter(Boolean))].slice(0, 8).map((g) => muscleBadge(g, 22)).join('')}</span>`}</span>${ic('chevR', UI.progOpen ? 'chev open' : 'chev')}</button>
-    ${!UI.progOpen ? '' : S.templates.map((t) => `<button class="ex-row" data-action="edit-tpl" data-id="${t.id}"><span class="grow"><b>${t.emergency ? ic('zap', 'zap') : ''}${esc(tr(t.name))}</b><br>
-      <span class="small muted">${t.cardio ? `cardio · ${stageLabel(t.cardio)} · ${tplDuration(t)} min` : t.exercises.length ? tr(pl(t.exercises.length) ? '{n} exercices' : '{n} exercice', { n: t.exercises.length }) : tr('à construire')}${t.rotation ? ` · ${tr('rotation')}` : t.emergency ? ` · ${tr('secours')}` : ''}</span>
-      ${t.cardio ? `<span class="mrow"><span class="cd-ic sm">${ic(CARDIO[trackOf(t.cardio.track).act].icon)}</span></span>` : `<span class="mrow">${[...new Set<any>(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))].map((g) => muscleBadge(g, 22)).join('')}</span>`}</span>${ic('chevR', 'chev')}</button>`).join('')}
+      <span class="grow"><b>${tr('Mon programme')}</b><small>${tr(pl(mainT.length) ? '{n} séances' : '{n} séance', { n: mainT.length })} · ${esc(mainT.map((t) => tr(t.name)).join(' · '))}</small>
+        ${UI.progOpen ? '' : `<span class="mrow prog-muscles">${[...new Set<any>(mainT.flatMap((t) => (t.exercises || []).map((x) => groupOf(x.name))).filter(Boolean))].slice(0, 8).map((g) => muscleBadge(g, 22)).join('')}</span>`}</span>${ic('chevR', UI.progOpen ? 'chev open' : 'chev')}</button>
+    ${!UI.progOpen ? '' : `${[...mainT, ...quick].map(tplRow).join('')}${offT.length ? `<button class="ex-row prog-off" data-action="more" data-k="progOff" aria-expanded="${!!UI.progOff}"><span class="grow"><b>${tr(pl(offT.length) ? 'Autres séances · {n}' : 'Autre séance · {n}', { n: offT.length })}</b><br><span class="small muted">${tr('hors rotation, à faire quand tu veux')}</span></span>${ic('chevR', UI.progOff ? 'chev open' : 'chev')}</button>${UI.progOff ? offT.map(tplRow).join('') : ''}` : ''}${oldProg().length ? `<button class="tinted block with-ic" data-action="prog-back" style="margin-top:10px">${ic('undo')}${tr('Reprendre l\'ancien programme')}</button>` : ''}`}
     ${UI.progOpen ? stageFold() : ''}
     ${UI.progOpen && S.templates.some((t) => t.rotation) ? `<button class="tinted block with-ic" data-action="days-open" style="margin-top:10px">${ic('calendar')}${tr('Mes jours et séances à venir')}</button>` : ''}
     ${UI.progOpen ? `<button class="plain block" data-action="t-add" style="margin-top:8px">+ ${tr('Nouvelle séance')}</button><button class="plain block with-ic" data-action="pl-list">${ic('dumbbell')}${tr('Programmes tout prêts')}</button>${shareableProgram().length >= 2 ? `<button class="plain block with-ic" data-action="prog-share">${ic('share')}${tr('Partager mon programme')}</button>` : ''}<button class="plain block prog-redo" data-action="ob-replay">${tr('Refaire mon programme')}</button>` : ''}
@@ -247,6 +250,12 @@ export function downloadReminders() {
 
 /** Résumé d'un exercice du programme : « 3 × 6-10 reps · 50 kg · repos 120 s ». */
 export const xSummary = (x) => `${x.sets} × ${x.min === x.max ? x.reps : `${x.min}-${x.max}`} ${/\(secondes/.test(x.name) ? 's' : /\(pas\)/.test(x.name) ? tr('pas') : 'reps'}${x.w ? ` · ${x.bw ? `${x.w > 0 ? '+' : '−'}${kg(Math.abs(x.w))}` : kg(x.w)} ${U()}` : ''} · ${tr('repos {n} s', { n: x.rest })}${x.prog && S.settings.advanced ? ` · ${tr(x.prog === 'linear' ? 'linéaire' : 'manuelle')}` : ''}${x.ss && S.settings.advanced ? ` · ${tr('enchaîné au suivant')}` : ''}`;
+/** v0.10.278 · L'ordre des séances à tour de rôle, et l'objectif de la semaine quand on vient d'en ajouter une. */
+function turnHTML(t) {
+  const R = S.templates.filter((x) => x.rotation), i = R.indexOf(t); if (i < 0 || R.length < 2) return '';
+  return `<div class="turn"><p class="small muted">${tr('À tour de rôle :')} ${R.map((x) => (x === t ? `<b>${esc(tr(x.name))}</b>` : esc(tr(x.name)))).join(' → ')}</p>
+    <div class="xacts"><button class="plain with-ic" data-action="tpl-turn" data-d="-1" ${i ? '' : 'disabled'}>${ic('up')}${tr('Plus tôt')}</button><button class="plain with-ic" data-action="tpl-turn" data-d="1" ${i < R.length - 1 ? '' : 'disabled'}>${ic('up', 'flip')}${tr('Plus tard')}</button></div></div>`;
+}
 /* Édition d'une séance : chaque exercice tient sur une ligne (nom + résumé) ; on le touche pour le déplier et le régler. */
 export function editTplView(t) {
   if (!t) { UI.editTpl = null; return VIEWS.settings(); }
@@ -258,6 +267,7 @@ export function editTplView(t) {
   <div class="card">
     <label class="field"><span>${tr('Nom de la séance')}</span><input value="${esc(tr(t.name))}" data-tid="${t.id}" data-tf="name"></label>
     <label class="switch-row" style="margin-top:8px"><span><b>${tr('Dans la rotation')}</b><small>${tr('Proposée à son tour sur l\'accueil')}</small></span><input type="checkbox" class="switch" data-tid="${t.id}" data-tf="rotation" ${t.rotation ? 'checked' : ''}></label>
+    ${turnHTML(t)}
   </div>
   ${n ? `<div class="section-label">${tr(pl(n) ? '{n} exercices' : '{n} exercice', { n })} · ${tr('touche pour régler')}</div>` : ''}
   ${t.exercises.map((x, i) => { const open = UI.openX === x.id; return `<div class="card xcard ${open ? 'open' : ''}">
@@ -281,6 +291,7 @@ export function editTplView(t) {
     </div>` : ''}
   </div>`; }).join('')}
   <button class="primary block big with-ic" data-action="x-add">${ic('plus')}${tr('Ajouter un exercice')}</button>
+  ${n && !S.active && !mamaRestHero() && !mamaAlert() ? `<button class="tinted block with-ic" style="margin-top:10px" data-action="start" data-tpl="${t.id}">${ic('play')}${tr('Faire cette séance')}</button>` : ''}
   ${n ? `<button class="tinted block with-ic" style="margin-top:10px" data-action="tpl-share" data-id="${t.id}">${ic('share')}${tr('Partager cette séance')}</button>` : ''}
   <button class="block danger" style="margin-top:10px" data-action="t-del">${tr('Supprimer cette séance')}</button>`;
 }

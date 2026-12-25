@@ -8501,6 +8501,156 @@ test('mémoire d\'un affichage (v0.10.277) : mêmes écrans avec et sans, oubli�
   let left = 0; try { T.duringRender(() => { throw new Error('x'); }); } catch (e) { left = T.avg7(today); T.S.weights[3].kg = 70; } expect(T.avg7(today) < left, true, 'un écran qui plante ne garde rien :'); cloudReset();
 });
 
+// v0.10.278 · mes séances, mon programme
+const prog278 = () => { T.S.active = null; T.S.care = undefined; T.S.cycle = { on: false }; T.S.onboarded = true; T.S.settings.perWeek = 3; T.S.settings.perWeekLog = []; delete T.S.settings.prevProg; T.S.settings.profile = prof({ level: 'mid', days: 3 }); T.S.settings.goal = 'muscle';
+  T.S.templates = [...['A', 'B', 'C'].map((n) => ({ id: 't' + n, name: 'Full body ' + n, rotation: true, exercises: [ex({})] })), { id: 'e', name: 'Express (20 min)', emergency: true, rotation: false, exercises: [ex({})] }]; T.S.sessions = [{ id: 's1', tplId: 'tC', name: 'Full body C', date: day(2), results: [] }]; };
+test('une séance ajoutée (v0.10.278) : dans la rotation, après celle qui est prévue ; l\'ordre se change', () => {
+  prog278(); expect(T.nextTemplate().id, 'tA'); T.ACTIONS['t-model']({ dataset: { m: 'Push' } }); const p = T.S.templates.find((t) => t.name === 'Push'); expect([T.nextTemplate().id, p.rotation, p.own, T.S.templates.map((t) => t.name[0] + (t.name.at(-1)))], ['tA', true, true, ['FA', 'Ph', 'FB', 'FC', 'E)']]);
+  T.S.sessions.push({ id: 's2', tplId: 'tA', name: 'Full body A', date: day(0), results: [] }); expect(T.nextTemplate().name, 'Push');
+  T.ACTIONS['t-model']({ dataset: { m: '' } }); const v = T.S.templates.find((t) => t.name === 'Nouvelle séance'); expect([v.rotation, T.nextTemplate().name], [true, 'Push'], 'vide : jamais proposée :'); T.UI.pickFor = null; T.UI.picked = []; T.UI.editTpl = v.id; T.ACTIONS['x-pick']({ dataset: { name: 'Pompes' } }); T.ACTIONS['x-pick']({ dataset: { name: 'Gainage latéral (secondes)' } }); T.ACTIONS['x-pick']({ dataset: { name: 'Pompes' } }); expect(v.exercises.map((x) => x.name), ['Gainage latéral (secondes)'], 'un deuxième appui retire :');
+  T.setRotation(v, false); T.S.sessions.push({ id: 's3', tplId: 'tC', name: 'Full body C', date: day(0), results: [] }); T.S.templates = [...T.S.templates.filter((t) => t !== v), v]; const nx = T.nextTemplate().id; T.setRotation(v, true); expect(T.nextTemplate().id, nx, 'remise dans la rotation :');
+  const R = () => T.S.templates.filter((t) => t.rotation).map((t) => t.id); const before = R(); expect(T.moveRotation(p, 1), true); expect(R().indexOf(p.id), before.indexOf(p.id) + 1); expect(T.moveRotation(T.tplById(R()[0]), -1), false); T.UI.editTpl = null;
+});
+test('accueil sans rotation (v0.10.278) : on choisit sa séance, la porte « Autre séance » reste', () => {
+  prog278(); for (const t of T.S.templates) t.rotation = false; let h = T.VIEWS.home(); expect([/other-session/.test(h), /Choisir ma séance/.test(h), /Créer mon programme/.test(h)], [true, true, false]);
+  T.S.templates = []; h = T.VIEWS.home(); expect([/other-session/.test(h), /Créer mon programme/.test(h)], [true, true]);
+});
+test('refaire son programme (v0.10.278) : mes séances restent, hors rotation ; celles de l\'app sont remplacées ; la fusion le comprend', () => {
+  prog278(); T.S.templates.push({ id: 'moi', name: 'Haut lourd', rotation: true, own: true, exercises: [ex({ name: 'Développé couché barre', w: 80 })] }, { id: 'moi2', name: 'Push', rotation: true, own: true, exercises: [ex({})] }, { id: 'v', name: 'Jamais finie', rotation: true, own: true, exercises: [] });
+  expect(T.myOwn().map((t) => t.id), ['moi', 'moi2']); const base = JSON.parse(JSON.stringify(T.S));
+  T.applyPlan({ ...T.profileOf(), days: 3, split: 'ppl' }, null, null, null, {}); const M = T.S.templates.filter((t) => ['moi', 'moi2'].includes(t.id)); expect([M.length, M.some((t) => t.rotation), M[0].exercises[0].w, T.S.templates.some((t) => t.id === 'tA')], [2, false, 80, false]);
+  expect(new Set(T.S.templates.map((t) => T.norm(t.name))).size, T.S.templates.length, 'aucun nom en double :');
+  // l'autre téléphone a fait une séance de l'ancien programme pendant ce temps
+  const local = JSON.parse(JSON.stringify(T.S)), remote = JSON.parse(JSON.stringify(base)); remote.sessions.push({ id: 'r1', tplId: 'tA', name: 'Full body A', date: today, results: [] });
+  const m = T.oneProgram(base, local, remote, T.merge3(base, local, remote, 'local')); expect([m.templates.some((t) => t.id === 'tA'), m.templates.filter((t) => t.rotation).length, m.templates.filter((t) => t.emergency).length, m.templates.some((t) => t.id === 'moi')], [false, local.templates.filter((t) => t.rotation).length, 1, true]);
+  // première présentation : le programme de départ de l'app n'est pas « à moi »
+  T.S = T.defaults(); T.S.onboarded = false; T.applyPlan(T.profileOf(), null, null, null, {}); expect(T.S.templates.filter((t) => ['Upper complet', 'Push'].includes(t.name)).length, 0);
+});
+test('ancien programme (v0.10.278) : un appui pour y revenir, avec son nombre de séances ; « Annuler » remet tout', () => {
+  prog278(); T.S.templates.push({ id: 'cd', name: 'Course', rotation: true, exercises: [], cardio: { track: 'run', stage: 1 } }); const id = T.PROGS.find((P) => P.place === 'gym' && P.days !== 3).id, n = T.PROGS.find((P) => P.id === id).days, r = T.takeProg(id); const rot = () => T.S.templates.filter((t) => t.rotation && !t.cardio).map((t) => t.id);
+  expect([T.oldProg().map((t) => t.id), T.S.settings.perWeek], [['tA', 'tB', 'tC'], Math.min(7, n + 1)]); const now = rot();
+  const undo = T.swapProg(); expect([rot(), T.S.settings.perWeek, T.oldProg().map((t) => t.id).sort(), T.tplById('cd').rotation], [['tA', 'tB', 'tC'], 3, [...now].sort(), true]); undo(); expect(rot(), now);
+  T.S.templates = T.S.templates.filter((t) => t.id !== 'tB'); expect(T.oldProg().length, 2, 'une séance supprimée entre-temps :'); r.undo(); expect(T.S.settings.prevProg, undefined);
+  expect(T.sanitize({ settings: { prevProg: { ids: 'x' } } }).settings.prevProg, undefined); T.UI.progOpen = true; T.takeProg(id); const h = T.VIEWS.settings(); expect([/prog-back/.test(h), /Autres séances · 2/.test(h), h.indexOf('data-id="tA"')], [true, true, -1]); T.UI.progOpen = false;
+});
+
+// v0.10.278 · relecture : ne rien perdre, ni une séance, ni une charge
+const box278 = (fn) => { const doc = globalThis.document, box = {}, mk = (q) => (box[q] ||= new Proxy({ innerHTML: '', textContent: '' }, { get: (o, k) => (k in o ? o[k] : stub), set: (o, k, v) => { o[k] = v; return true; } })); globalThis.document = new Proxy(stub, { get: (t, k) => (k === 'querySelector' ? mk : k === Symbol.toPrimitive ? () => '' : stub), set: () => true }); try { fn(box, mk); } finally { globalThis.document = doc; } };
+const j278 = (x) => JSON.parse(JSON.stringify(x)), hl278 = (o = {}) => ({ id: 'HL', name: 'Haut lourd', rotation: true, own: true, exercises: [ex({ id: 'h1', sets: 5, min: 3, reps: 5, max: 5, w: 100 })], ...o });
+const on278 = (base, fn) => { T.S = j278(base); fn(); return j278(T.S); }, sync278 = (b, l, r) => T.oneProgram(b, l, r, T.merge3(b, l, r, 'local')), rot278 = (d) => d.templates.filter((t) => t.rotation).map((t) => t.name);
+const redo278 = (o = {}) => T.applyPlan({ ...T.profileOf(), ...o }, null, null, null, {});
+test('« Modifier cette séance » (v0.10.278, relecture) : l\'éditeur de cette séance s\'ouvre, pas la liste', () => {
+  prog278(); T.UI.tab = 'home'; T.ACTIONS['tpl-edit']({ dataset: { id: 'tB' } }); expect([T.UI.tab, T.UI.editTpl, T.UI.backTab], ['settings', 'tB', 'home']); T.UI.editTpl = null; T.UI.tab = 'home'; T.UI.progOpen = false;
+});
+test('rien à tour de rôle (v0.10.278, relecture) : toutes mes séances se voient avant Express ; Express seule n\'est pas un programme', () => {
+  box278((box) => { prog278(); for (const t of T.S.templates) t.rotation = false; T.openOther(); const h = box['#sheet-body'].innerHTML; expect([/<details/.test(h), h.indexOf('Full body A') > 0 && h.indexOf('Full body A') < h.indexOf('Express')], [false, true]); expect(/Express[^/]*<span class="pill green"/.test(h), false, 'Express conseillée :'); });
+  prog278(); T.S.templates = T.S.templates.filter((t) => t.emergency); expect(/Créer mon programme/.test(T.VIEWS.home()), true);
+  box278((box) => { prog278(); T.S.templates.unshift({ ...T.S.templates.pop() }); T.openOther(); const h = box['#sheet-body'].innerHTML; expect(h.indexOf('Full body C') < h.indexOf('Express'), true, 'Express après le programme :'); });
+});
+test('liste d\'exercices (v0.10.278, relecture) : ce qu\'on ajoute reste à sa place dans « Récents » ; ajouté deux fois, un appui retire le deuxième', () => {
+  prog278(); const L = ['Leg curl', 'Dips machine', 'Leg extension']; T.S.sessions = [{ id: 's1', tplId: 'x', name: 'x', date: day(1), results: L.map((name) => ({ name, w: 20, reps: 10, sets: 3, outcome: 'done' })) }]; T.UI.editTpl = 'tA'; T.UI.pickFor = null; T.UI.picked = []; T.UI.exG = ''; T.UI.exE = '';
+  const rec = () => [...T.exListHTML('').split('ex-group-head')[1].matchAll(/data-action="x-pick" data-name="([^"]+)"/g)].map((m) => m[1]), was = rec(); expect(was.length, 3); T.ACTIONS['x-pick']({ dataset: { name: was[1] } }); expect(rec(), was); expect(T.tplById('tA').exercises.length, 2);
+  T.UI.picked = []; T.ACTIONS['x-pick']({ dataset: { name: was[1] } }); expect(T.tplById('tA').exercises.length, 3, 'accepté une deuxième fois :'); T.ACTIONS['x-pick']({ dataset: { name: was[1] } }); expect(T.tplById('tA').exercises.length, 2); expect(rec().length, 2, 'déjà là avant :'); T.UI.editTpl = null; T.UI.picked = undefined;
+});
+test('rotation (v0.10.278, relecture) : ajouter ou remettre une séance ne change jamais la prochaine, même si c\'est la dernière faite', () => {
+  prog278(); T.S.templates.push(hl278({ rotation: false })); T.S.sessions.push({ id: 's2', tplId: 'tA', name: 'Full body A', date: day(1), results: [] }, { id: 's3', tplId: 'HL', name: 'Haut lourd', date: day(0), results: [] });
+  expect(T.nextTemplate().id, 'tB'); T.setRotation(T.tplById('HL'), true); expect(T.nextTemplate().id, 'tB', 'remise :');
+  prog278(); T.S.templates.push(hl278({ name: 'Push', rotation: false })); T.S.sessions.push({ id: 's2', tplId: 'HL', name: 'Push', date: day(0), results: [] }); expect(T.nextTemplate().id, 'tA'); T.ACTIONS['t-model']({ dataset: { m: 'Push' } }); expect(T.nextTemplate().id, 'tA', 'même nom que la dernière :');
+});
+test('refaire son programme (v0.10.278, relecture) : séances d\'avant sans marque, programme recopié, cardio ajouté, séances reçues : rien ne part', () => {
+  prog278(); T.S.templates.push(hl278({ name: 'Push', own: undefined })); redo278(); expect([T.tplById('HL')?.rotation, T.tplById('HL')?.own], [false, true], '« Push » créée avant cette version :'); redo278({ days: 5 }); redo278({ days: 5 }); expect(!!T.tplById('HL'), true, 'encore là après deux fois :');
+  prog278(); T.applyPlan(T.profileOf(), null, null, null, { mine: T.mineTemplates({ mine: ['Push', 'Pull', 'Legs'].map((name, i) => ({ id: 'm' + i, name, ex: [{ name: 'Pompes', sets: 3, min: 8, max: 12, w: null }] })) }) }); expect(T.myOwn().length, 3); redo278(); redo278({ days: 5 }); expect(['m0', 'm1', 'm2'].every((id) => T.tplById(id) && !T.tplById(id).rotation), true, 'recopié :');
+  prog278(); T.ACTIONS['t-cardio'](); const c = T.S.templates.find((t) => t.cardio); c.cardio.stage = 3; redo278(); expect([T.tplById(c.id)?.rotation, T.tplById(c.id)?.cardio.stage], [false, 3], 'cardio :'); T.tplById(c.id).rotation = true; redo278({ cardio: 'add', cardioAct: c.cardio.track.replace(/\d/, ''), cardioDays: 1 }); expect(T.S.templates.filter((t) => t.cardio?.track === c.cardio.track).map((t) => t.cardio.stage), [3], 'même parcours : une seule :');
+  prog278(); redo278({ cardio: 'add', cardioAct: 'run', cardioDays: 1 }); T.S.settings.profile.cardioAct = 'bike'; T.ACTIONS['t-cardio'](); const v = T.S.templates.find((t) => t.cardio && t.own)?.id; redo278({ cardio: 'add', cardioAct: 'run', cardioDays: 1 }); expect(!!T.tplById(v), true, 'vélo ajouté à côté de la course du programme :');
+  prog278(); T.S.settings.profile.days = 5; const g = T.acceptTemplate({ name: 'Push', ex: [{ name: 'Pompes', sets: 3, min: 8, max: 12, rest: 60 }] }); redo278({ days: 5 }); expect(!!T.tplById(g.id), true, 'reçue :');
+});
+test('refaire son programme (v0.10.278, relecture) : un 5 × 5 à soi ne donne pas sa charge au programme ; « Reprendre » disparaît si l\'ancien n\'est plus entier', () => {
+  prog278(); redo278(); const x = T.S.templates.find((t) => t.name === 'Full body A').exercises.find((y) => y.w === null || y.w > 0 || y.w === undefined), n = x.name; for (const t of T.S.templates) for (const y of t.exercises) if (y.name === n) { y.w = 50; y.reps = y.min; }
+  T.S.templates.push(hl278({ exercises: [ex({ id: 'h1', name: n, sets: 5, min: 3, reps: 5, max: 5, w: 120 })] })); redo278(); expect(T.S.templates.find((t) => t.name === 'Full body A').exercises.find((y) => y.name === n).w, 50, 'en rotation :'); T.S.templates.find((t) => t.emergency).exercises = []; redo278(); expect(T.S.templates.find((t) => t.name === 'Full body A').exercises.find((y) => y.name === n).w, 50, 'hors rotation :');
+  prog278(); T.S.templates.push(hl278()); T.takeProg('ppl3'); expect(T.oldProg().length, 4); redo278(); expect([T.oldProg().length, !!T.tplById('HL')], [0, true]);
+  prog278(); T.takeProg('ppl3'); const was = JSON.stringify(T.S.settings.prevProg), t = T.acceptTemplate({ program: true, tpls: [{ name: 'Ami', ex: [{ name: 'Pompes', sets: 3, min: 8, max: 12, rest: 60 }] }] }, true); T.undoAccept(t); expect(JSON.stringify(T.S.settings.prevProg), was, 'programme reçu, annulé :');
+});
+test('passage de niveau (v0.10.278, relecture) : mon cardio reste à tour de rôle, mes séries restent, pas de copie d\'une séance renommée', () => {
+  const up = () => { T.S.settings.profile = { ...T.S.settings.profile, level: 'new', levelSince: undefined }; T.S.weights = [{ date: today, kg: 75 }]; T.S.sessions = Array.from({ length: 90 }, (_, i) => ({ id: 'l' + i, tplId: 'z', name: 'z', date: day(3 + i * 3), results: [{ name: 'Développé couché barre', w: 90, reps: 5, sets: 3, outcome: 'done' }, { name: 'Squat barre', w: 120, reps: 5, sets: 3, outcome: 'done' }, { name: 'Soulevé de terre', w: 140, reps: 5, sets: 3, outcome: 'done' }, { name: 'Tirage vertical', w: 80, reps: 8, sets: 3, outcome: 'done' }] })).reverse(); };
+  prog278(); redo278({ level: 'new' }); T.ACTIONS['t-cardio'](); const c = T.S.templates.find((t) => t.cardio).id; T.S.templates[0].name = 'Lundi'; up(); const r = T.levelUpApply(); expect([r?.rebuilt, T.tplById(c)?.rotation, T.S.templates.some((t) => t.name === 'Lundi')], [true, true, false]);
+  prog278(); redo278({ level: 'new' }); T.addToRotation(hl278({ exercises: [ex({ sets: 2 })] })); up(); expect(T.levelUpApply()?.rebuilt, false); expect(T.tplById('HL').exercises[0].sets, 2);
+});
+test('deux appareils (v0.10.278, relecture) : programme refait des deux côtés : un seul programme, une Express, et les séances à soi des deux', () => {
+  prog278(); const B = j278(T.S), names = (d) => d.templates.map((t) => t.name);
+  let l = on278(B, () => redo278()), r = on278(B, () => { redo278(); T.addToRotation(hl278()); }), m = sync278(B, l, r); expect([rot278(m).length, m.templates.find((t) => t.id === 'HL')?.rotation], [3, false], 'séance ajoutée là-bas :');
+  l = on278(B, () => T.takeProg('ppl3')); r = on278(B, () => redo278()); m = sync278(B, l, r); expect([rot278(m), m.templates.filter((t) => t.emergency).length], [['Push', 'Pull', 'Legs'], 1], 'Express :');
+  l = on278(B, () => redo278()); r = on278(B, () => T.applyPlan(T.profileOf(), null, null, null, { mine: T.mineTemplates({ mine: [{ id: 'm0', name: 'Push', ex: [{ name: 'Pompes', sets: 3, min: 8, max: 12, w: null }] }] }) })); expect(sync278(B, l, r).templates.find((t) => t.id === 'm0')?.rotation, false, 'recopié là-bas :');
+  l = on278(B, () => redo278()); r = on278(B, () => redo278({ days: 4 })); m = sync278(B, l, r); expect([rot278(m).length, m.settings.perWeek, m.settings.profile.days], [3, 3, 3], 'réponses et nombre de séances avec leur programme :'); m = sync278(B, r, l); expect([rot278(m).length, m.settings.perWeek, m.settings.profile.days], [4, 4, 4]);
+  const F = on278(B, () => T.takeProg('base3')); l = on278(F, () => redo278()); r = on278(F, () => T.swapProg()); m = sync278(F, l, r); expect([rot278(m).length, m.settings.prevProg], [3, undefined], 'refait ici, ancien repris là-bas :'); m = sync278(F, r, l); expect([rot278(m).length, m.templates.filter((t) => t.emergency).length, m.settings.prevProg?.ids.length], [3, 1, 2]);
+  l = on278(F, () => T.swapProg()); r = on278(F, () => T.takeProg('ppl3')); m = sync278(F, r, l); expect(rot278(m), ['Push', 'Pull', 'Legs'], 'ancien repris là-bas, autre programme ici :');
+  const C = on278(B, () => T.ACTIONS['t-cardio']()); l = on278(C, () => { for (const t of T.S.templates) if (!t.cardio) t.rotation = false; }); r = on278(C, () => redo278({ days: 4 })); m = sync278(C, l, r); expect(names(m).filter((n) => /^(Haut|Bas) /.test(n)).length, 4, 'rotation éteinte à la main ici, refait là-bas :'); expect(names(m).filter((n) => /^Full/.test(n)).length, 0);
+  expect(T.merge3({ settings: {} }, { settings: { prevProg: { ids: ['a'], n: 3 } } }, { settings: { prevProg: { ids: ['b'], n: 5 } } }, 'local').settings.prevProg, { ids: ['a'], n: 3 }); expect(T.merge3({ settings: { prevProg: { ids: ['z'], n: 3 } } }, { settings: { prevProg: { ids: ['a'], n: 3 } } }, { settings: { prevProg: { ids: ['b'], n: 5 } } }, 'local').settings.prevProg, { ids: ['a'], n: 3 }, 'ids et nombre ensemble :');
+});
+test('charges hors rotation (v0.10.278, relecture) : mon 5 × 5 garde sa charge ; l\'ancien programme suit la force du moment dans sa fourchette', () => {
+  const play = (id) => { T.S.active = null; T.startSession(id); for (const it of T.S.active.items) Object.assign(it, { outcome: 'done', setsDone: it.sets }); T.finishSession(); T.UI.summary = null; }, x = () => { const y = T.tplById('HL').exercises[0]; return [y.w, y.reps]; };
+  const hist = (d) => { T.S.sessions = [{ id: 's0', tplId: 'HL', name: 'Haut lourd', date: day(d), results: [{ name: 'Chest press', w: 100, reps: 5, sets: 5, outcome: 'done' }] }, { id: 's1', tplId: 'tC', name: 'Full body C', date: day(2), results: [{ name: 'Chest press', w: 50, reps: 10, sets: 3, outcome: 'done' }] }]; };
+  prog278(); T.S.templates.push(hl278({ rotation: false })); hist(9); play('tA'); expect(x(), [100, 5], 'faite il y a 9 jours :');
+  prog278(); T.S.templates.push(hl278({ rotation: false })); play('tA'); expect(x(), [100, 5], 'créée, jamais faite :');
+  prog278(); T.S.templates.push(hl278({ rotation: false })); hist(9); play('HL'); expect(T.tplById('e').exercises[0].w, 50, 'Express suit le programme, pas mon 5 × 5 :');
+  prog278(); T.S.templates.push(hl278({ rotation: false })); hist(60); play('tA'); const w = T.tplById('tA').exercises[0], e = (a, n) => a * (1 + n / 30), [a, n] = x(); expect([n >= 3 && n <= 5, Math.abs(e(a, n) - e(w.w, w.reps)) < 3, a < 100], [true, true, true], `pas faite depuis 60 jours (${a} × ${n}) :`); expect(T.tplById('e').exercises[0].w, w.w, 'même fourchette : elle suit comme avant :');
+});
+test('exercice endormi hors rotation (v0.10.278, 2e relecture) : il suit ce qui a été fait, jamais au-delà ; raté, enceinte ou zone ménagée : il ne monte pas', () => {
+  const DC = 'Développé couché barre', dc = (o) => ex({ name: DC, ...o }), F = () => T.tplById('F').exercises[0], e1 = (w, n) => w * (1 + Math.min(12, n) / 30);
+  const set = (a, f, o = {}, n = 40) => { prog278(); T.S.settings.advanced = false; T.S.templates = [{ id: 'A', name: 'A', rotation: true, exercises: [dc(a), ex({ name: 'Leg curl' })] }, { id: 'F', name: '5x5', rotation: false, own: true, exercises: [dc({ id: 'f1', min: 5, reps: 5, max: 5, ...f })], ...o }];
+    const r = (w, reps, name = DC) => ({ name, w, reps, sets: 3, outcome: 'done' }); T.S.sessions = [{ id: 'f', tplId: 'F', name: '5x5', date: day(n), results: [r(f?.w ?? 60, 5)] }, { id: 'a', tplId: 'A', name: 'A', date: day(3), results: [r(a.w, a.reps ?? 10)] }]; };
+  const play = (id, res = { outcome: 'done' }) => { T.S.active = null; T.startSession(id); for (const it of T.S.active.items) Object.assign(it, { outcome: 'done', setsDone: it.sets }); Object.assign(T.S.active.items[0], res); T.finishSession(); T.UI.summary = null; };
+  set({ w: 90 }, { w: 80 }); play('A', { outcome: 'fail', actual: 3 }); expect(F().w, 80, 'raté : 90 × 3 fait, pas 105 × 5 :');
+  set({ w: 90 }, { w: 105 }); play('A', { outcome: 'fail', actual: 3 }); expect([F().w, F().reps], [85, 5], 'raté, et plus lourd que ce qui a été fait :');
+  set({ w: 60 }, { w: 60 }); play('A'); expect(e1(F().w, 5) <= e1(60, 10) + 1.5 && F().w > 60, true, 'réussi : la force démontrée :');
+  set({ w: 60 }, { w: 60 }); T.S.cycle = { on: true, asked: true, mode: 'preg', periods: [], log: {}, preg: { due: T.addDays(today, 240), term: 287, since: day(20), ok: true } }; play('A'); expect([T.mamaHold(), T.S.sessions.at(-1).results[0].name, F().w], [true, DC, 60], 'enceinte :'); T.S.cycle = { on: false };
+  set({ w: 60 }, { w: 60 }); T.S.care = { zones: [{ z: 'elbow', s: day(5), e: null }], sick: null, after: 0 }; play('A'); expect([T.careLoad(DC).l > 0, F().w], [true, 60], 'zone ménagée :'); T.S.care = undefined;
+  set({ w: 55, pre: 80 }, { w: 60 }); play('A'); expect([e1(F().w, 5) <= e1(55, 10) + 1.5, F().pre > F().w], [true, true], 'rattrapage : ce qui est fait, le reste à remonter :');
+  set({ w: 60 }, { w: 60, prog: 'manual' }); play('A'); expect(F().w > 60, true, 'mode simple : la progression manuelle ne compte pas :');
+  const LT = 'Tractions'; set({ w: 60 }, { w: 60 }); Object.assign(T.tplById('A').exercises[0], { name: LT, bw: true, w: 5, min: 5, reps: 5, max: 5 }); Object.assign(F(), { name: LT, bw: true, w: 20, min: 8, reps: 8, max: 10 }); for (const s of T.S.sessions) s.results[0].name = LT; play('A'); expect(F().w <= 7.5, true, 'lesté : pas +20 kg × 8 quand on en est à +5 × 5 :');
+});
+test('exercice endormi hors rotation (v0.10.278, 2e relecture) : passé à chaque fois, ou créé il y a longtemps sans jamais être fait, il suit aussi', () => {
+  const N = 'Chest press', F = () => T.tplById('F').exercises[0], play = (id) => { T.S.active = null; T.startSession(id); for (const it of T.S.active.items) Object.assign(it, { outcome: 'done', setsDone: it.sets }); T.finishSession(); T.UI.summary = null; };
+  const set = (id, S2) => { prog278(); T.S.templates = [{ id: 'A', name: 'A', rotation: true, exercises: [ex({ w: 50 }), ex({ name: 'Leg curl' })] }, { id: 'F', name: '5x5', rotation: false, own: true, exercises: [ex({ id, min: 5, reps: 5, max: 5, w: 100 })] }]; T.S.sessions = S2; };
+  const r = (name, w, reps, outcome = 'done') => ({ name, w, reps, sets: 3, outcome }), s = (tplId, d, ...results) => ({ id: tplId + d, tplId, name: tplId, date: day(d), results }), born = (d) => (Date.now() - d * 864e5).toString(36) + 'abcde';
+  set('h1', [s('F', 60, r(N, 100, 5)), s('F', 4, r(N, 100, 5, 'skip'), r('Leg curl', 40, 10)), s('A', 3, r(N, 50, 10))]); play('A'); expect(F().w < 65, true, 'séance faite, exercice passé depuis 60 jours :');
+  set('h1', [s('F', 10, r(N, 100, 5)), s('A', 3, r(N, 50, 10))]); play('A'); expect(F().w, 100, 'fait il y a 10 jours :');
+  set(born(40), [s('A', 3, r(N, 50, 10))]); play('A'); expect(F().w < 65, true, 'créée il y a 40 jours, jamais faite :');
+  set(born(6), [s('A', 3, r(N, 50, 10))]); play('A'); expect(F().w, 100, 'créée il y a 6 jours :');
+  set(born(6), [s('F', 60, r('Leg curl', 40, 10)), s('A', 3, r(N, 50, 10))]); play('A'); expect(F().w, 100, 'exercice ajouté il y a 6 jours à une vieille séance :');
+  expect([T.bornAt(T.uid()) > Date.now() - 5000, T.bornAt('h1'), T.bornAt('chestpress12'), T.bornAt(null)], [true, null, null, null]);
+  // première fois, pas finie : 100 × 3 ne devient pas 100 × 12 ailleurs
+  prog278(); T.S.sessions = []; T.S.templates = [{ id: 'A', name: 'A', rotation: true, exercises: [ex({ min: 3, reps: 3, max: 5, w: null }), ex({ name: 'Leg curl' })] }, { id: 'F', name: 'F', rotation: false, exercises: [ex({ min: 12, reps: 12, max: 15, w: null })] }];
+  T.S.active = null; T.startSession('A'); { const [a, b] = T.S.active.items; Object.assign(a, { w: 100, setsDone: 1, log: [{ reps: 3, w: 100 }] }); Object.assign(b, { outcome: 'done', setsDone: b.sets }); } T.finishSession(); T.UI.summary = null; expect([T.tplById('A').exercises[0].w, F().w < 85], [100, true]);
+});
+test('5 × 5 hors rotation (v0.10.278, 2e relecture) : « Refaire » garde ses réglages ; une charge corrigée dans l\'historique le corrige aussi', () => {
+  const N = 'Chest press', F = () => T.tplById('F').exercises[0], all = () => { for (const it of T.S.active.items) Object.assign(it, { outcome: 'done', setsDone: it.sets }); T.finishSession(); T.UI.summary = null; };
+  const base = (n) => { prog278(); T.S.templates = [{ id: 'A', name: 'A', rotation: true, exercises: [ex({ w: 50, reps: 12 }), ex({ name: 'Leg curl' })] }, { id: 'F', name: '5x5', rotation: false, own: true, exercises: [ex({ id: 'h1', sets: 5, min: 5, reps: 5, max: 5, w: 100 })] }]; T.S.sessions = [{ id: 'f', tplId: 'F', name: '5x5', date: day(n), results: [{ name: N, w: 97.5, reps: 5, sets: 5, outcome: 'done' }] }]; };
+  base(4); T.S.active = null; T.repeatSession('f'); { const it = T.S.active.items[0]; expect([it.w, it.reps, it.min, it.max, it.sets], [100, 5, 5, 5, 5]); } all(); expect([F().w, F().reps, T.tplById('A').exercises[0].w], [102.5, 5, 50]);
+  base(60); T.S.sessions.push({ id: 'a', tplId: 'A', name: 'A', date: day(3), results: [{ name: N, w: 50, reps: 12, sets: 3, outcome: 'done' }] }); T.S.active = null; T.startSession('A'); T.S.active.items[0].w = 90; all(); const high = F().w; expect(high > 90, true);
+  const old = T.S.sessions.at(-1), s = j278(old); s.results[0].w = 50; T.S.sessions[T.S.sessions.length - 1] = s; T.reNext(old, s); expect([T.tplById('A').exercises[0].w < 60, F().w < 65], [true, true], `90 tapé pour 50 (${high} → ${F().w}) :`);
+});
+test('« Faire cette séance » (v0.10.278, relecture) : absent juste après une naissance et sous signe d\'alerte ; rendez-vous : mon programme d\'abord', () => {
+  prog278(); T.S.settings.profile = prof({ sex: 'f', level: 'mid' }); expect(/data-action="start"/.test(T.editTplView(T.tplById('tA'))), true); T.S.cycle = { on: true, asked: true, mode: 'post', periods: [], log: {}, post: { birth: day(10), since: day(10) } }; expect(/data-action="start"/.test(T.editTplView(T.tplById('tA'))), false, 'dix jours après :');
+  T.S.cycle = { on: true, asked: true, mode: 'preg', periods: [], log: {}, preg: { due: T.addDays(today, 100), term: 287, since: day(90), ok: true }, medStop: day(2), advAt: day(2) }; expect(/data-action="start"/.test(T.editTplView(T.tplById('tA'))), false, 'repos médical :');
+  prog278(); T.takeProg('ppl3'); T.takeProg('ul4'); expect(T.turnFirst(T.S.templates).slice(0, 4).every((t) => t.rotation), true); box278((box) => { T.openMeet('x'); const h = box['#sheet-body'].innerHTML; expect(['Haut A', 'Bas A', 'Haut B', 'Bas B'].every((n) => h.includes(`>${n}<`)), true); });
+});
+
+test('anglais (v0.10.278) : pas de guillemet droit, il fermait l\'attribut et le nom de la séance d\'un ami devenait du code', () => {
+  T.setLang('en'); try {
+    const bad = Object.entries(T.DICT_EN).filter(([, v]) => String(v).replace(/<[^>]*>/g, '').includes('"')).map(([k]) => k.slice(0, 50)); expect(bad, []);
+    const evil = 'style=position:fixed;inset:0;z-index:99', e = { id: 1, user_id: 'b', kind: 'session', created_at: new Date().toISOString(), data: { n: evil, min: 40, sets: 12, g: [], ex: ['Chest press'], es: [3], u: 'x', v: 'f' } }, h = T.postCard(e, { feed: [e], friends: [], cheers: [], comments: [] }, 'a');
+    expect([/aria-label="[^"]*style=position:fixed[^"]*"/.test(h), /<[^>"]*(?:"[^"]*"[^>"]*)*\sstyle=position/.test(h)], [true, false]);
+  } finally { T.setLang('fr'); }
+});
+test('cycle (v0.10.278) : « Sauvegarder ton cycle ? » seulement à qui l\'a suivi un jour', () => {
+  const s = (cycle) => T.hasSecret({ cycle }); expect([s(undefined), s({ on: false, mode: 'natural', periods: [], log: {} }), s({ on: false, mode: 'natural', periods: ['2026-01-02'] }), s({ on: false, log: { '2026-01-02': { e: 1 } } }), s({ on: true, mode: 'natural' }), s({ on: false, mode: 'preg' }), s({ post: { birth: '2026-01-01' } })], [false, false, true, true, true, true, true]);
+});
+test('amis (v0.10.278) : l\'exercice mis à la place d\'un autre pour une blessure ou une grossesse ne part pas', () => {
+  const r = (name, x = {}) => ({ name, sets: 3, reps: 10, w: 20, outcome: 'done', ...x }), s = { id: 's', name: 'Bas A', duration: 3000, results: [r('Squat sur chaise (assis-debout)', { record: true }), r('Leg curl assis'), r('Mollets debout machine')] };
+  const a = T.cloudSessionEvent(s).data, b = T.cloudSessionEvent(s, ['Squat sur chaise (assis-debout)']).data; expect([a.ex.length, b.ex, b.es, b.rn, /chaise/.test(JSON.stringify(b)), b.g, [a.sets, a.rec], [b.sets, b.rec]], [3, ['Leg curl assis', 'Mollets debout machine'], [3, 3], undefined, false, a.g, [9, 1], [6, 0]]);
+  seance232([{ name: 'Presse à cuisses', w: 80 }, { name: 'Leg curl assis', w: 30 }], { sessions: [] }); T.S.active.care = [{ from: 'Presse à cuisses', to: 'Leg curl assis' }, { from: 'Squat barre', to: null }]; T.S.active.mamaSw = [{ from: 'Crunch', to: 'Planche sur les genoux (secondes)' }]; T.S.active.items.forEach((x) => { x.outcome = 'done'; }); T.finishSession(); expect(T.UI.summary.hide, ['Planche sur les genoux (secondes)', 'Leg curl assis']);
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });

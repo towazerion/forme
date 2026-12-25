@@ -1,6 +1,6 @@
 import { LOC, getLang, tr } from './i18n.ts';
 import { cloudCache, cloudMsg, cloudPut, cloudRpc, cloudState, cloudUser } from './cloud.ts';
-import { $, S, UI, addDays, dk, esc, fmtDate, fromKey, nextTemplate, tplById, save, dayN } from './core.ts';
+import { $, S, UI, addDays, dk, esc, fmtDate, fromKey, nextTemplate, tplById, save, dayN, turnFirst } from './core.ts';
 import { isCardio } from './cardio.ts';
 import { dayPlan, upcoming } from './day.ts';
 import { calm, trainedOn } from './duo.ts';
@@ -70,7 +70,7 @@ export function openMeet(id: string) {
   paintMeet(); showSheet();
 }
 function paintMeet() {
-  const M = UI.meet, x = nameOf(M.id), today = dk(), nx = nextTemplate(), tpls = S.templates.filter((t) => !isCardio(t) && t.exercises.length), show = [...tpls].sort((a, b) => +(b.id === nx?.id) - +(a.id === nx?.id));
+  const M = UI.meet, x = nameOf(M.id), today = dk(), nx = nextTemplate(), tpls = turnFirst(S.templates).filter((t) => !isCardio(t) && t.exercises.length), show = [...tpls].sort((a, b) => +(b.id === nx?.id) - +(a.id === nx?.id));
   const day = (k) => (k === today ? tr('Aujourd\'hui') : k === addDays(today, 1) ? tr('Demain') : `${fmtDate(k, { weekday: 'short' })} ${dayN(k)}`);
   const chip = (on, act, v, l) => `<button class="chip ${on ? 'on' : ''}" data-action="${act}" data-v="${esc(v)}" aria-pressed="${on}">${l}</button>`;
   $('#sheet-title').textContent = tr('S\'entraîner avec {x}', { x });
@@ -156,7 +156,7 @@ export const ACTIONS_MEET: Record<string, (el: any) => any> = {
   },
   'meet-ics': (el) => { const m = byId(el.dataset.id); if (m) ics(m); },
   'meet-tell': (el) => { const m = byId(el.dataset.id); if (m) shareText(tr('{s} {w}, tu viens ?', { s: tr(m.name), w: whenTxt(m) })); },
-  'meet-go': (el) => { const m = byId(el.dataset.id); if (!m) return; if (S.active) { toast(tr('Termine d\'abord ta séance en cours')); return; } const mine = S.templates.find((t) => !isCardio(t) && t.exercises.length && cleanStr(t.name, 38) === m.name);   // la séance est dans mon programme : elle, avec mes séries, pas une copie
+  'meet-go': (el) => { const m = byId(el.dataset.id); if (!m) return; if (S.active) { toast(tr('Termine d\'abord ta séance en cours')); return; } const mine = turnFirst(S.templates).find((t) => !isCardio(t) && t.exercises.length && cleanStr(t.name, 38) === m.name);   // la séance est dans mon programme : elle, avec mes séries, pas une copie
     if (mine) { startSession(mine.id); go('home'); } else if (startNamed(m.name, m.ex)) go('home'); },
 };
 function ics(m) {

@@ -95,7 +95,7 @@ export function mineHTML(d) {
 /** Le programme recopié, au format de l'app. Les séances vides sont laissées de côté. */
 export function mineTemplates(d) {
   return (d.mine || []).map((t, j) => ({ t, name: t.name || letter(j) })).filter(({ t }) => t.ex.length).map(({ t, name }) => ({
-    id: t.id, name, rotation: true, emergency: false,
+    id: t.id, name, rotation: true, emergency: false, own: true,
     exercises: t.ex.map((x) => ({ ...newExercise(x.name), sets: x.sets, min: x.min, reps: x.min, max: x.max, w: x.w == null ? null : assisted(x.name) ? -x.w : x.w, fails: 0 })),
   }));
 }

@@ -642,9 +642,19 @@ export function suggestWeight(name, p = profileOf(), bodyweight = weightStatus()
   return near ? near.lo || (upOk(name, w0, near.hi) ? near.hi : w0) : w0;   // poids du corps en kg, charge dans l'unité choisie
 }
 
+/** v0.10.278 · Séances à soi : créées à la main, recopiées, reçues ou gardées ; jamais Express, ni ce que l'app a fabriqué pour ce profil. Rend « est-elle à lui ? » pour ces données.
+    Une séance d'avant cette version n'a pas de marque (own) : son nom décide (« Push » avec un programme en corps entier a été créée à la main ; du cardio alors que le programme n'en a pas, aussi). */
+export function ownOf(d) {
+  const p = d?.settings?.profile, made = new Set([...(p ? SPLITS[Math.min(6, Math.max(2, p.days || 3))] || [] : Object.values<any>(SPLITS).flat()).map(([n]) => norm(n)), 'renfo', 'renfo a', 'renfo b']);
+  return (t): boolean => !t.emergency && !!(t.own || (t.cardio ? p && (p.cardio || 'none') === 'none' : p?.own || !made.has(norm(t.name))));
+}
+export const myOwn = () => { const mine = ownOf(S); return S.templates.filter((t: any) => (t.cardio || t.exercises?.length) && mine(t)); };
 /** Applique un profil complet : programme, nutrition, objectif de poids, pesée du jour. */
-export function applyPlan(p, weight, goalKg, months, { keepProgram = false, swaps = null, mine = null }: { keepProgram?: boolean; swaps?: any; mine?: any[] | null } = {}) {
+export function applyPlan(p, weight, goalKg, months, { keepProgram = false, swaps = null, mine = null, auto = false }: { keepProgram?: boolean; swaps?: any; mine?: any[] | null; auto?: boolean } = {}) {
   const k = dk();
+  // refaire son programme effaçait les séances créées soi-même, sans le dire ; elles restent, hors rotation (lu avant de changer le profil : un programme recopié est à soi).
+  // auto = passage de niveau : rien n'est mis hors rotation, et une séance de l'app seulement renommée est remplacée comme les autres
+  const kept = !keepProgram && S.onboarded ? myOwn().filter((t) => !auto || t.own || t.cardio || !t.rotation).map((t) => ({ ...t, own: t.own || true, rotation: auto && !!t.rotation })) : [];
   const prev = S.settings.profile || {};
   // v0.10.138 : p.age est déjà vieilli (profileOf) ; s'il n'a pas changé, on garde l'âge donné ET sa date, sinon l'âge comptait deux fois
   const ref = prev.ageAt || prev.builtAt, same = !!ref && p.age === ageNow(prev);
@@ -664,13 +674,20 @@ export function applyPlan(p, weight, goalKg, months, { keepProgram = false, swap
     const end = addDays(k, Math.round((months || 6) * 30.4));
     S.settings.plan = [{ date: k, kg: weight }, { date: end, kg: target }];
   }
-  if (mine) S.templates = mine;   // v0.10.201 : « J'ai déjà mon programme »
+  const keepOwn = () => {
+    // déjà là, ou le même parcours cardio dans le nouveau programme (il en a repris le palier) : pas de copie
+    for (const t of kept) if (!S.templates.some((x) => x.id === t.id || (t.cardio && x.cardio?.track === t.cardio.track))) { let n = t.name; for (let i = 2; S.templates.some((x) => norm(x.name) === norm(n)); i++) n = `${t.name.slice(0, 34)} (${i})`; S.templates.push({ ...t, name: n }); }
+    // l'ancien programme n'est plus entier : on ne propose pas de reprendre ce qu'il en reste
+    const P = S.settings.prevProg; if (P && !P.ids.every((id) => S.templates.some((t) => t.id === id))) delete S.settings.prevProg;
+  };
+  if (mine) { S.templates = mine; keepOwn(); }   // v0.10.201 : « J'ai déjà mon programme »
   else if (!keepProgram) {
     // les charges déjà connues (ancien programme, remplacements) sont reprises exercice par exercice
     const known = new Map<any, any>();
     // v0.9.90 : d'abord la mémoire des exercices déjà faits (S.library : remplacements, programmes d'avant), puis le programme actuel
     for (const [k, l] of Object.entries<any>(S.library || {})) if (l && (l.w != null || l.bw)) known.set(k, { ...l });
-    for (const x of S.templates.flatMap((t) => t.exercises)) if (x.w != null || !known.has(norm(x.name))) known.set(norm(x.name), x);
+    // v0.10.278 : les séances de l'app ont le dernier mot, puis celles à soi ; hors rotation, seulement ce qu'on ne connaît pas autrement (mon 5 × 5 à 120 kg donnait sa charge à tout le programme)
+    for (const t of [...S.templates].sort((a, b) => +!!b.rotation - +!!a.rotation || +!!b.own - +!!a.own)) for (const x of t.exercises) if ((t.rotation && x.w != null) || !known.has(norm(x.name))) known.set(norm(x.name), x);
     const next = applySwaps(buildProgram(p), swaps, p);
     for (const t of next) for (const x of t.exercises) delete x.swapOf;
     // v0.9.58 : la charge est reprise, mais dans la fourchette du nouveau programme (objectif ou âge changés) :
@@ -687,7 +704,7 @@ export function applyPlan(p, weight, goalKg, months, { keepProgram = false, swap
       return { ...x, w, reps, fails: 0, ...(reps === o.reps ? pre : {}) };
     });
     keepStages(next);
-    S.templates = next;
+    S.templates = next; keepOwn();
     alignLoads();   // v0.10.238 : charges recalculées, sur les crans
   }
   if (!S.settings.seasonStart) S.settings.seasonStart = k;
@@ -731,12 +748,12 @@ export function levelUpApply(today = dk()) {
   const names = (ts) => ts.filter((t) => t.rotation !== false && !t.cardio).map((t) => t.exercises.map((x) => norm(x.name)).join('|')).join('/');
   const now = names(S.templates), untouched = now === names(buildProgram(p)) || now === names(asBefore(p));
   // v0.10.168 : l'objectif de séances par semaine réglé à la main reste
-  if (untouched) { const pw = S.settings.perWeek; applyPlan(np, null, null, null, { keepProgram: false }); if (pw != null) S.settings.perWeek = pw; }
+  if (untouched) { const pw = S.settings.perWeek; applyPlan(np, null, null, null, { keepProgram: false, auto: true }); if (pw != null) S.settings.perWeek = pw; }
   else {
     // programme retouché : on garde les exercices, on met le nombre de séries du nouveau niveau
     S.settings.profile = { ...S.settings.profile, level: u.to };
-    // v0.10.201 : programme recopié par la personne : ses séries restent les siennes
-    for (const t of S.templates) if (!S.settings.profile.own && !t.cardio && t.rotation !== false) for (const x of t.exercises) {
+    // v0.10.201 : programme recopié par la personne, ou séance créée par elle : ses séries restent les siennes
+    for (const t of S.templates) if (!S.settings.profile.own && t.own !== true && !t.cardio && t.rotation !== false) for (const x of t.exercises) {
       const c = catalogOf(x.name), compound = COMPOUND.includes(c?.pattern);
       if (c?.pattern === 'balance') continue;
       let sets = u.to === 'adv' ? (compound ? 4 : 3) : 3;

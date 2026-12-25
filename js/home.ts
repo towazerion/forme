@@ -4,7 +4,7 @@ import { miniHero } from './pace.ts';
 import { setsHTML } from './foodlog.ts';
 import { softDay, dayPlan, myDays, planSub, restMoves, weekCard, weekLeftTxt, goalFit, goalFitHTML } from './day.ts';
 import { VIEWS } from './consts.ts';
-import { CARDIO, cardioGroups, stageLabel, stageRows, stageTxt, timelineHTML, tplDuration, trackBlocks, trackOf, cdBackTxt, cdPlan, mamaCdTxt, cdSwap } from './cardio.ts';
+import { CARDIO, cardioGroups, stageLabel, stageRows, stageTxt, timelineHTML, tplDuration, trackBlocks, trackOf, cdBackTxt, cdPlan, mamaCdTxt, cdSwap, tplReady } from './cardio.ts';
 import { careHeroNote, sickOn, recovLeft } from './care.ts';
 import { LOC, getLang, pl, tr, nf } from './i18n.ts';
 import { cloudState, cloudUser, cloudOn } from './cloud.ts';
@@ -130,13 +130,16 @@ VIEWS.home = () => {
       ${heroNotes}
       <div class="fold-body" ${open ? '' : 'inert'}><div>
         ${cd ? `<div class="cd-rows">${stageRows(cd.track, cd.stage)}</div>`
-          : `<div class="plan-list">${(() => { const E = dayEase(); return nx.exercises.map((x) => { const d: any = todayLoad(x, E), z: any = E.f === 1 && !E.minus && periodAt(today) ? periodItem(x) : null; if (z) { if (z.w > 0) d.w = z.w; if (z.sets) d.sets = z.sets; d.reps = z.reps; } return `<button class="plan-row as-row" data-action="ex-sheet" data-name="${esc(x.name)}">${muscleBadge(groupOf(x.name))}<span>${esc(tr(x.name))}</span><b>${d.sets}×${d.reps || x.reps}${d.w ? ` · ${kg(d.w)} ${U()}` : ''}</b></button>`; }).join(''); })()}</div><button class="plain block plan-edit" data-action="prog-go">${ic('sliders')}${tr('Modifier mon programme')}</button>`}
+          : `<div class="plan-list">${(() => { const E = dayEase(); return nx.exercises.map((x) => { const d: any = todayLoad(x, E), z: any = E.f === 1 && !E.minus && periodAt(today) ? periodItem(x) : null; if (z) { if (z.w > 0) d.w = z.w; if (z.sets) d.sets = z.sets; d.reps = z.reps; } return `<button class="plan-row as-row" data-action="ex-sheet" data-name="${esc(x.name)}">${muscleBadge(groupOf(x.name))}<span>${esc(tr(x.name))}</span><b>${d.sets}×${d.reps || x.reps}${d.w ? ` · ${kg(d.w)} ${U()}` : ''}</b></button>`; }).join(''); })()}</div><button class="plain block plan-edit" data-action="tpl-edit" data-id="${esc(nx.id)}">${ic('sliders')}${tr('Modifier cette séance')}</button>`}
       </div></div>
       ${off ? restMoves(P) : ''}
       <div class="hero-go"><button class="${off || sessionToday ? 'tinted' : 'primary'} big with-ic" data-action="start" data-tpl="${nx.id}">${ic('play')}${tr('Démarrer')}</button>
         <button class="hero-other" data-action="other-session">${ic('swap')}<span>${tr('Autre<br>séance')}</span></button></div>
       ${!sessionToday && !off ? `<button class="plain hero-feel" data-action="feel-open" data-tpl="${nx.id}">${ic('heart')}${tr('Pas au top, ou pas le temps ?')}</button>` : !sickOn() ? `<button class="plain hero-feel" data-action="sick-open" data-tpl="${nx.id}">${ic('heart')}${tr('Maladie ou blessure ?')}</button>` : ''}
-    </div>` : `<div class="card empty-card">${glassSlot('empty', 'empty-obj')}<p class="empty" style="margin-top:6px">${tr('Aucune séance dans ton programme.')}</p><button class="tinted block" style="margin-top:10px" data-action="ob-replay">${tr('Créer mon programme')}</button></div>`);
+    </div>` : S.templates.some((t) => tplReady(t) && !t.emergency) ? `<div class="card hero" id="hero"><div class="sub">${tr('À toi de choisir')}</div><div class="hero-title">${tr('Quelle séance ?')}</div>
+      <p class="small muted" style="margin:8px 0 14px">${tr('Aucune de tes séances n\'est à tour de rôle : choisis celle que tu veux, ou remets-les dans la rotation.')}</p>
+      <button class="primary block big with-ic" data-action="other-session">${ic('play')}${tr('Choisir ma séance')}</button><button class="plain block" data-action="prog-go">${tr('Mon programme')}</button></div>`
+    : `<div class="card empty-card">${glassSlot('empty', 'empty-obj')}<p class="empty" style="margin-top:6px">${tr('Aucune séance dans ton programme.')}</p><button class="tinted block" style="margin-top:10px" data-action="ob-replay">${tr('Créer mon programme')}</button><button class="plain block" data-action="other-session">${tr('Faire autre chose')}</button></div>`);
 
   // 3. Poids : une ligne, la barre, l'écart ; un geste ouvre Progrès › Corps
   const gained = W.now != null && W.start ? W.now - W.start.kg : 0;

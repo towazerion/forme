@@ -322,25 +322,26 @@ export function cloudPushFresh() { if (Date.now() - Date.parse(cloudState().sync
 export const cloudPushSummary = () => (foreignData() ? false : cloudQueue('put_summary', { p_data: cloudSummary() }, 'summary'));
 
 /** Ligne de fil après une séance : son nom, sa durée, le nombre de séries et de records, les exercices faits. Jamais les charges
-    ni les répétitions. « u » : l'identifiant de la séance sur le téléphone (pour pouvoir la retirer). */
-export function cloudSessionEvent(s) {
+    ni les répétitions. hide (v0.10.278) : exercices mis à la place d'un autre par une zone ménagée ou une grossesse ; ils ne partent pas (« Squat sur chaise » au lieu de la presse disait la blessure). « u » : l'identifiant de la séance sur le téléphone (pour pouvoir la retirer). */
+export function cloudSessionEvent(s, hide: string[] = []) {
   if (!s) return null;
   const min = Math.max(1, Math.round((s.duration || 0) / 60)), u = String(s.id || '').slice(0, 24);
   const v = defaultVis();   // qui voit la ligne (js/feedlife.ts)
   if (s.cardio) return { kind: 'cardio', data: { n: cleanStr(s.name, 40), min, km: s.cardio.km ? round1(s.cardio.km) : undefined, u, v } };
+  const seen = hide.length ? { ...s, results: s.results.filter((r) => !hide.includes(r.name)) } : s;   // le total de séries et les records ne comptent que ce qui est montré (« Séries 20 » pour 17 listées)
   const done = s.results.filter((r) => r.outcome !== 'skip');
   const g = [...new Set<any>((done.length ? done : s.results).map((r) => groupOf(r.name)).filter(Boolean))].slice(0, 4);
-  const rn = s.results.filter((r) => r.record).map((r) => cleanStr(r.name, 60)).slice(0, 3);
+  const rn = s.results.filter((r) => r.record && !hide.includes(r.name)).map((r) => cleanStr(r.name, 60)).slice(0, 3);
   // ex : noms des exercices faits (sans charges), pour « Faire cette séance » chez un ami
-  const ex = [...new Set<any>(done.map((r) => cleanStr(r.name, 32)).filter(Boolean))].slice(0, 8);
+  const ex = [...new Set<any>(done.filter((r) => !hide.includes(r.name)).map((r) => cleanStr(r.name, 32)).filter(Boolean))].slice(0, 8);
   // v0.9.83 · es : séries par exercice (même ordre que ex), pour le détail d'une séance ; toujours sans charges
   const es = ex.map((n) => done.filter((r) => cleanStr(r.name, 32) === n).reduce((t, r) => t + (r.sets || 0), 0));
-  const data: any = { n: cleanStr(s.name, 40), min, sets: sessionSets(s), rec: sessionRecords(s), g, rn: rn.length ? rn : undefined, ex: ex.length ? ex : undefined, es: ex.length ? es : undefined, u, v };
+  const data: any = { n: cleanStr(s.name, 40), min, sets: sessionSets(seen), rec: sessionRecords(seen), g, rn: rn.length ? rn : undefined, ex: ex.length ? ex : undefined, es: ex.length ? es : undefined, u, v };
   if (JSON.stringify(data).length > 640) delete data.es;   // le serveur refuse une ligne de 1000 octets : es est le premier sacrifié
   return { kind: 'session', data };
 }
-export function cloudPostSession(s) {
-  const ev = cloudSessionEvent(s);
+export function cloudPostSession(s, hide: string[] = []) {
+  const ev = cloudSessionEvent(s, hide);
   return ev ? cloudQueue('post_event', { p_kind: ev.kind, p_data: ev.data }, `ev:${ev.data.u}`) : false;
 }
 /** « Ne pas partager » : encore dans la file → on l'en retire ; déjà parti → on demande au serveur de l'effacer. */

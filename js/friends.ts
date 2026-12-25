@@ -119,7 +119,7 @@ export function onlineAfterSession(s) {
   if (!cloudUser() || !s) return;
   cloudPushSummary();
   cloudPushScores();
-  if (shareOn()) { cloudPostSession(s); if (UI.summary) UI.summary.posted = s.id; }
+  if (shareOn()) { cloudPostSession(s, UI.summary?.id === s.id ? UI.summary.hide : []); if (UI.summary) UI.summary.posted = s.id; }
   // v0.10.264 : ce que cette séance change pour les autres ; jamais au prix de l'écran de fin
   if (UI.summary) try { UI.summary.social = socialGain(s.id); } catch (e) { UI.summary.social = []; }
 }

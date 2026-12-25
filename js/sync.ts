@@ -81,10 +81,11 @@ export async function vaultOpen(str, code) {
 }
 
 /* ---------- Ce qui part ---------- */
-/** Y a-t-il quelque chose de sensible à protéger ? (cycle suivi, ou déjà noté une fois) */
+/** Y a-t-il quelque chose de sensible à protéger ? (cycle suivi, ou déjà noté une fois)
+    v0.10.278 : « natural » est la valeur par défaut de chacun : « Sauvegarder ton cycle ? » s'ouvrait chez tout le monde, hommes compris, à chaque ouverture. */
 export function hasSecret(d = S) {
   const c: any = d.cycle || {};
-  return !!(c.on || c.mode || (c.periods || []).length || Object.keys(c.log || {}).length || c.preg?.due || c.post?.birth);
+  return !!(c.on || (c.mode && c.mode !== 'natural') || (c.periods || []).length || Object.keys(c.log || {}).length || c.preg?.due || c.post?.birth);
 }
 export function backupParts(d = S) {
   const plain = {}, secret = {};
@@ -175,15 +176,27 @@ export function joinPeriods(list) {
 }
 /** v0.10.233 · programme refait sur un téléphone pendant que l'autre faisait une séance de l'ancien : la fusion gardait les deux (deux rotations, deux
     « Express »). Un côté qui n'a plus aucune séance de la rotation commune l'a refait : les anciennes partent. Les deux l'ont refait : celui d'ici reste.
-    Une séance ajoutée à la main hors rotation est toujours gardée. */
+    Une séance à soi (own) n'est jamais effacée par la fusion : au pire, elle sort de la rotation. */
 export function oneProgram(base, local, remote, merged) {
-  const ids = (d) => new Set((d?.templates || []).map((t) => t.id)), B = (base?.templates || []).filter((t) => t.rotation && !t.cardio), bAll = ids(base);
+  const by = (d) => new Map<any, any>((d?.templates || []).map((t) => [t.id, t])), bAll = by(base), B = [...bAll.values()].filter((t) => t.rotation && !t.cardio);
   if (!B.length || !Array.isArray(merged?.templates)) return merged;
-  const L = ids(local), R = ids(remote), redone = (s) => !B.some((t) => s.has(t.id)), rL = redone(L), rR = redone(R);
-  if (rL === rR && !rL) return merged;
-  const keep = (t) => (bAll.has(t.id) ? (rL && rR ? L.has(t.id) || R.has(t.id) : (rL ? L : R).has(t.id)) : !(rL && rR) || L.has(t.id) || !(t.rotation || t.emergency));
-  const next = merged.templates.filter(keep);
-  return next.some((t) => t.rotation) ? { ...merged, templates: next } : merged;
+  // v0.10.278 : « plus aucune de la rotation commune ne tourne », et pas « n'existe plus » : les séances à soi restent, hors rotation.
+  // Et une autre a pris sa place : une rotation éteinte à la main n'est pas un programme refait (il l'emportait sur celui de l'autre téléphone)
+  const L = by(local), R = by(remote), redone = (m) => !B.some((t) => m.get(t.id)?.rotation) && [...m.values()].some((t) => t.rotation && !bAll.get(t.id)?.rotation), rL = redone(L), rR = redone(R);
+  if (!rL && !rR) return merged;
+  const both = rL && rR, W = rL ? L : R, off = (t) => (t.own ? { ...t, rotation: false } : null), express = both && merged.templates.some((t) => t.emergency && L.has(t.id));
+  const next = merged.templates.map((t) => {
+    const w = W.get(t.id);
+    if (!both) return w || !bAll.has(t.id) ? t : off(t);
+    if (w) return t.cardio || !!t.rotation === !!w.rotation ? t : { ...t, rotation: !!w.rotation };   // la rotation d'ici, sans celle remise en route là-bas
+    return t.emergency ? (express ? null : t) : t.rotation || bAll.has(t.id) ? off(t) : t;
+  }).filter(Boolean);
+  if (!next.some((t) => t.rotation)) return merged;
+  if (!both || !merged.settings) return { ...merged, templates: next };
+  // ce qui décrit ce programme vient avec lui : son ancien programme, son nombre de séances, ses réponses (3 corps entier et « 4 jours » de l'autre téléphone n'iraient pas ensemble)
+  const take = (to, from, keys) => { const o = { ...to }; for (const k of keys) if (from?.[k] === undefined) delete o[k]; else o[k] = from[k]; return o; }, st = take(merged.settings, local.settings, ['prevProg', 'perWeek']);
+  if (st.profile) st.profile = take(st.profile, local.settings?.profile, ['days', 'minutes', 'cardio', 'cardioAct', 'cardioLv', 'cardioDays', 'renfoN', 'own']);
+  return { ...merged, templates: next, settings: st };
 }
 /** Listes de mots (allergies) : ajoutées ou retirées de chaque côté, réunies à trois. */
 export function words3(base, l, r) {

@@ -5,12 +5,12 @@ import { mamaHold, pregInfo } from './mama.ts';
 import { busySess } from './pace.ts';
 import { pl, tr } from './i18n.ts';
 import { cloudPushScores, cloudPushSummary, cloudUser } from './cloud.ts';
-import { $, S, U, UI, addDays, catalogOf, dk, esc, fmtDate, fold, newExercise, norm, num, openExPicker, round2, save, timed, uid, kg, topW } from './core.ts';
+import { $, S, U, UI, addDays, catalogOf, dk, esc, fmtDate, fold, newExercise, norm, num, openExPicker, round2, save, timed, tplById, uid, kg, topW, turnFirst } from './core.ts';
 import { checkGoals, goalHit, goalsOn } from './lifts.ts';
 import { levelKeep } from './level.ts';
 import { openSession } from './progress.ts';
 import { render } from './render.ts';
-import { bestWeight, logOutcome, startSession, nextPrescription, roundTo, sameSlot, snapUp, backoffW } from './session.ts';
+import { bestWeight, logOutcome, startSession, nextPrescription, roundTo, sameSlot, asleep, asNow, asStrong, snapUp, backoffW } from './session.ts';
 import { buzz, closeSheet, ic, openChoices, showSheet, toast } from './ui.ts';
 /* Forme · histedit.ts (v0.10.208) : l'historique se corrige.
    - ajouter une séance passée (oubliée, ou faite sans le téléphone), depuis une séance du programme ou de zéro ;
@@ -32,7 +32,7 @@ const fromPlan = (x): EdItem => ({ name: x.name, bw: !!x.bw, sets: Array.from({ 
 
 /** Choix de départ d'une séance passée : une séance du programme (ses exercices et ses charges) ou une feuille vide. */
 export function openPast() {
-  const tpls = S.templates.filter((t) => !t.cardio && t.exercises?.length);
+  const tpls = turnFirst(S.templates).filter((t) => !t.cardio && t.exercises?.length);
   openChoices(tr('Quelle séance as-tu faite ?'), [...tpls.map((t) => ({ action: 'he-new', data: { tpl: t.id }, html: `<b>${esc(tr(t.name))}</b><span class="small muted">${tr(pl(t.exercises.length) ? '{n} exercices' : '{n} exercice', { n: t.exercises.length })}</span>` })),
     { action: 'he-new', data: {}, html: `<b>${ic('plus', 'cd-ic-in')}${tr('Une autre séance')}</b><span class="small muted">${tr('tu ajoutes les exercices un par un')}</span>` }]);
 }
@@ -119,7 +119,7 @@ export function edSave() {
   // à sa place dans l'historique : par date, après les séances du même jour (tri stable)
   S.sessions = (old ? S.sessions.map((x) => (x === old ? s : x)) : [...S.sessions, s]).map((x, i) => ({ x, i })).sort((a, b) => a.x.date.localeCompare(b.x.date) || a.i - b.i).map(({ x }) => x);
   // un exercice du programme encore sans charge prend celle-ci comme point de départ
-  if (!old) for (const r of results) if (r.w > 0) for (const t of S.templates) for (const x of t.exercises || []) if (norm(x.name) === norm(r.name) && x.w == null) x.w = r.w;
+  if (!old) for (const r of results) if (r.w > 0) for (const t of S.templates) for (const x of t.exercises || []) if (norm(x.name) === norm(r.name) && x.w == null) x.w = t.rotation === false && t.id !== s.tplId && !x.bw && !timed(x.name) ? asStrong(x, r.w, Math.max(1, r.outcome === 'fail' ? r.actual ?? 1 : r.reps)).w : r.w;
   redoRecords(new Set([...results, ...(old?.results || [])].map((r) => norm(r.name))), old && old.date < s.date ? old.date : s.date);
   UI.hE = null; save(); levelKeep(); save();
   checkGoals(false);
@@ -152,17 +152,22 @@ export function reNext(old, s) {
     const next = (x) => { const p = nextPrescription({ ...x, name: r.name, first: o.next === 'calib', hold: hold0 || careLoad(r.name).l > 0, gentle, w: r.w, reps: r.reps, fails: o.next === 'deload' ? 1 : Math.max(0, (x.fails || 0) - (o.outcome === 'fail' ? 1 : 0)), outcome: r.outcome, actual: r.actual, log: r.log, cz: careLoad(r.name).hit, prog: S.settings.advanced ? x.prog : undefined });
       return p.w === x.w && p.reps === x.reps ? null : o.next === 'weight' && r.outcome !== 'fail' && r.w >= o.w && p.w < x.w ? null : p; };
     const same = (x) => (x.w ?? null) === (o.nx[0] ?? null) && x.reps === o.nx[1], ref = S.templates.find((t) => t.id === s.tplId)?.exercises?.find((y) => norm(y.name) === norm(r.name));
-    let done = false;
+    let done = false, last: any = null;
     const put = (x) => {
       const p: any = next(x); if (!p) return; const was = { w: x.w, reps: x.reps, fails: x.fails, min: x.min, max: x.max };
       Object.assign(x, { w: p.w, reps: p.reps, fails: p.fails }); if (p.max) { x.min = p.min; x.max = p.max; }
-      undo.push(() => Object.assign(x, was)); done = true;
+      undo.push(() => Object.assign(x, was)); done = true; last = p;
       if (!said.some((z) => z.startsWith(`${tr(r.name)} `))) said.push(`${tr(r.name)} ${p.w > 0 ? `${kg(p.w)} ${U()}` : `${p.reps} ${timed(r.name) ? 's' : 'reps'}`}`);
       r.nx = [p.w ?? null, p.reps]; r.next = p.kind;
     };
     for (const t of S.templates) for (const x of t.exercises || []) if (norm(x.name) === norm(r.name) && !x.pre && x.prog !== 'manual' && same(x) && (!ref || sameSlot({ tplId: s.tplId }, ref, t, x))) put(x);
     // exercice hors programme (remplacement) : sa charge est retenue à part
     const lib = S.library?.[norm(r.name)]; if (lib && !lib.pre && same(lib)) put(lib);
+    // séance hors rotation endormie (session.ts › asleep) : sa charge venait de la même faute, traduite dans sa fourchette
+    if (last && o.nx[0] > 0 && !r.bw) for (const t of S.templates) if (t.rotation === false) for (const x of t.exercises || []) if (norm(x.name) === norm(r.name) && !x.bw && !x.pre && t.id !== s.tplId && asleep(t, x, s.date)) {
+      const from = [asStrong(x, ...(o.nx as [number, number])), asStrong(x, o.w, o.actual ?? o.reps)]; if (!from.some((f) => f.w === x.w && f.reps === x.reps)) continue;
+      const was = { w: x.w, reps: x.reps, fails: x.fails, limit: x.limit, pre: x.pre }; asNow(x, { ...r, min: ref?.min, max: ref?.max }, last); undo.push(() => Object.assign(x, was));
+    }
     if (done) undo.push(() => { r.nx = o.nx; r.next = o.next; }); else if (moved && (ref?.pre || (ref && !same(ref)) || (!ref && lib && !same(lib)))) kept = true;
   }
   let back = 0; for (const g of goalsOn()) if (g.done && !goalHit(g)) { delete g.done; back++; }
@@ -209,7 +214,7 @@ export function lastNote(a) {
 export function repeatSession(id: string) {
   const s = S.sessions.find((x) => x.id === id), res = (s?.results || []).filter((r) => r.outcome !== 'skip');
   if (busySess() || !res.length || S.active) return;
-  startSession(null, { tpl: { id: s.tplId || uid(), name: s.name, exercises: res.map((r) => ({ ...newExercise(r.name), sets: r.of || r.sets || 3 })) } });
+  startSession(null, { tpl: { id: s.tplId || uid(), name: s.name, exercises: res.map((r) => { const x = tplById(s.tplId)?.exercises?.find((y) => norm(y.name) === norm(r.name)); return { ...(x ? { ...x, ss: undefined } : newExercise(r.name)), sets: r.of || r.sets || 3 }; }) } });   // v0.10.278 : les réglages de CETTE séance (mon 5 × 5 refait partait en 60 kg × 12, et le devenait)
 }
 /** v0.10.274 · « décembre 2025 », « 2 mars », « 2025 » : des mots qui sont tous un jour, un mois ou une année (au moins un mois ou une année). */
 export function dateMatch(d: string, f: string) {

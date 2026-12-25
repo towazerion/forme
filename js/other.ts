@@ -21,18 +21,20 @@ export const OTHERS: [string, string, string, string][] = [
 ];
 export function openOther() {
   // la séance qui ménage le mieux les muscles encore fatigués est conseillée
-  const rec = recovery(), nx = nextTemplate()?.id, seen = new Set<string>();
+  const rec = recovery(), nx = nextTemplate()?.id, seen = new Set<string>(), turn = S.templates.some((t) => t.rotation && !t.emergency && tplReady(t)), rank = (t) => (t.emergency ? 1 : t.rotation || !turn ? 0 : 2);   // mon programme, Express, le reste
   // v0.10.245 : trois courses au même palier ne font qu'une ligne (celle qui est prévue d'abord)
   const list = [...S.templates.filter(tplReady)].sort((a, b) => +(b.id === nx) - +(a.id === nx)).filter((t) => { if (!t.cardio) return true; const k = `${t.cardio.track}/${t.cardio.stage}/${t.name}`; return !seen.has(k) && !!seen.add(k); })
-    .sort((a, b) => +(a.rotation === false && !a.emergency) - +(b.rotation === false && !b.emergency) || S.templates.indexOf(a) - S.templates.indexOf(b)).map((t) => ({ t, f: tplFatigue(t, rec) }));
+    .sort((a, b) => rank(a) - rank(b) || S.templates.indexOf(a) - S.templates.indexOf(b)).map((t) => ({ t, f: tplFatigue(t, rec) }));
   // v0.10.245 : une seule consigne. La séance prévue reste la bonne si ses muscles sont reposés ; un jour de repos, rien n'est conseillé
   const off = ['rest', 'done'].includes(dayPlan()?.k || ''), plan = list.find(({ t }) => t.id === nx);
-  const best = off ? null : plan && !plan.f.busy.length ? plan : [...list].filter(({ t }) => t.rotation !== false || t.emergency).sort((a, b) => a.f.score - b.f.score)[0];
+  const best = off ? null : plan && !plan.f.busy.length ? plan : [...list].filter(({ t }) => rank(t) < 2).sort((a, b) => a.f.score - b.f.score)[0];
   const row = ({ t, f }) => `<button class="block choice menu-item" data-action="start" data-tpl="${esc(t.id)}"><b>${t.emergency ? ic('zap', 'zap') : t.cardio ? ic(CARDIO[trackOf(t.cardio.track).act].icon, 'cd-ic-in') : ''}${esc(tr(t.name))}${t === best?.t && list.length > 1 ? ` <span class="pill green">${tr('conseillée')}</span>` : t.id === nx ? ` <span class="pill">${tr('prévue')}</span>` : ''}</b>
     <span class="small ${f.busy.length ? 'rec-warn' : 'rec-ok'}">${t.cardio ? `${tr('cardio')} · ${stageLabel(cdToday(t.cardio))} · ${tplDuration({ cardio: cdToday(t.cardio) })} min${f.busy.length ? ` · ${tr('jambes fatiguées')}` : ''}` : `${tr(pl(t.exercises.length) ? '{n} exercices' : '{n} exercice', { n: t.exercises.length })} · ${f.busy.length ? tr('{x} en récup', { x: groupsTxt(f.busy) }) : tr('muscles reposés')}`}</span></button>`;
   UI.away = null;
   $('#sheet-title').textContent = tr('Quelle séance ?');
-  $('#sheet-body').innerHTML = `${list.map(row).join('')}
+  // v0.10.278 : mon programme d'abord ; les séances hors rotation, repliées (deux au plus : montrées)
+  const on = list.filter(({ t }) => rank(t) < 2), rest = list.filter(({ t }) => rank(t) > 1), fold = rest.length > 2;   // rien à tour de rôle : tout est montré
+  $('#sheet-body').innerHTML = `${(fold ? on : list).map(row).join('')}${fold ? `<details class="lr-more"><summary>${tr('Autres séances · {n}', { n: rest.length })}${ic('chevR', 'chev')}</summary>${rest.map(row).join('')}</details>` : ''}
     <div class="oth-links"><button class="plain with-ic" data-action="days-open">${ic('calendar')}${tr('Mes jours')}</button><button class="plain with-ic" data-action="prog-go">${ic('sliders')}${tr('Mon programme')}</button></div>
     <div class="section-label" style="margin:14px 0 8px">${tr('Envie d\'autre chose ?')}</div>
     <div class="oth-grid">${OTHERS.filter(([a]) => a !== 'away-open' || list.some(({ t }) => !t.cardio && !t.emergency)).map(([a, i, t, d]) => `<button class="oth" data-action="${a}" aria-label="${esc(`${tr(t)}, ${tr(d)}`)}"><span class="learn-ic">${ic(i)}</span><b>${tr(t)}</b></button>`).join('')}</div>

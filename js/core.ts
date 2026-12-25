@@ -25,7 +25,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.277';
+export const APP_VERSION = '0.10.278';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -39,6 +39,8 @@ export const fromKey = (k) => new Date(k + 'T12:00:00');
 export const addDays = (k, n) => { const d = fromKey(k); d.setDate(d.getDate() + n); return dk(d); };
 export const daysBetween = (a, b) => Math.round((fromKey(b).getTime() - fromKey(a).getTime()) / 864e5);
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+/** Quand un identifiant de uid() a été fabriqué (il commence par l'heure), ou null s'il vient d'ailleurs. */
+export const bornAt = (id) => { const t = /^[0-9a-z]{10,13}$/.test(id || '') ? parseInt(id.slice(0, 8), 36) : 0; return t > 1.6e12 && t <= Date.now() + 864e5 ? t : null; };
 export const norm = (s) => String(s || '').trim().toLowerCase();
 /** Pour la recherche : sans accents ni majuscules (« pates » trouve « Pâtes »). */
 // v0.10.172 : l'apostrophe courbe du clavier de l'iPhone (« huile d’olive ») trouve « huile d'olive »
@@ -584,7 +586,9 @@ export function exListHTML(q = '') {
     return `<div class="ex-pick-row"><button class="food-row ${has ? 'has' : ''}" data-action="${look ? 'ex-sheet' : 'x-pick'}" data-name="${esc(n)}">${demoSlot(n)}<span class="grow"><b>${esc(tr(n))}</b><br>
           <span class="small muted">${has ? tr('déjà dans la séance') : `${st.min}-${st.max} ${/\(secondes/.test(n) ? 's' : /\(pas\)/.test(n) ? tr('pas') : 'reps'} · ${equipTxt(e)}${st.w ? ` · ${kg(st.w)}\u00a0${U()}` : ''}`}</span></span>${ic(has ? 'check' : look ? 'chevR' : 'plus')}</button>${look ? '' : `
           <button class="icon ex-peek" data-action="ex-peek" data-name="${esc(n)}" aria-label="${esc(tr('Bien faire : {x}', { x: tr(n) }))}">${ic('info')}</button>`}</div>`; };
-  const rec = !f && !UI.exG ? recentEx(inTpl).map((n) => CAT_IDX.get(norm(n)).c).filter(okEq) : [];
+  // v0.10.278 : ce qu'on vient d'ajouter reste à sa place dans « Récents », coché (la ligne partait : le deuxième appui tombait sur la suivante)
+  const old = new Set([...inTpl].filter((n) => UI.pickFor != null || !(tplById(UI.editTpl)?.exercises || []).some((x) => UI.picked?.includes(x.id) && norm(x.name) === n)));
+  const rec = !f && !UI.exG ? recentEx(old).map((n) => CAT_IDX.get(norm(n)).c).filter(okEq) : [];
   const recent = rec.length ? `<div class="ex-group"><div class="ex-group-head">${ic('history')}<b>${tr('Récents')}</b></div>${rec.map(row).join('')}</div>` : '';
   const out = recent + Object.entries<any>(CATALOG).filter(([g]) => f || !UI.exG || UI.exG === g).map(([g, base]) => {
     const list = [...mine.filter((x) => x?.g === g && x.name && !CAT_IDX.has(norm(x.name))).map((x) => [x.name, 0, 0, 0, 0, x.equip]), ...base];
@@ -611,9 +615,11 @@ export function openExPicker(keep = false) {
     <div id="ex-filts">${exFiltersHTML()}</div>
     <div id="ex-list" class="food-list tall">${exListHTML()}</div>
     <button class="block" data-action="cx-open" style="margin-top:10px">${tr('Exercice perso')}</button>
-    <button class="plain block" data-action="sheet-close" style="margin-top:6px">${tr('Fermer')}</button>`;
+    ${UI.pickFor == null && tplById(UI.editTpl) ? `<button class="primary block" id="ex-done" data-action="sheet-close" style="margin-top:6px">${pickedTxt()}</button>` : `<button class="plain block" data-action="sheet-close" style="margin-top:6px">${tr('Fermer')}</button>`}`;
   showSheet(); fillDemos();
 }
+/** Bas de la liste, quand on compose une séance : combien d'exercices elle a. */
+export const pickedTxt = () => { const n = tplById(UI.editTpl)?.exercises.length || 0; return n ? tr(pl(n) ? 'Terminé · {n} exercices' : 'Terminé · {n} exercice', { n }) : tr('Fermer'); };
 
 /** v0.9.71 · fiche « exercice perso » : nom, muscle, matériel, type ; il compte alors partout (séries par muscle, récupération, blessure). */
 export function openCustomEx() {
@@ -923,6 +929,7 @@ export function sanitize(d) {
     if (st.plan !== undefined && !Array.isArray(st.plan)) delete st.plan;   // v0.10.128 : null aussi
     // v0.10.166 : prénom, langue, thème, unité… qui ne sont pas du texte → valeur par défaut (un prénom abîmé bloquait tous les onglets)
     for (const k of ['name', 'lang', 'theme', 'unit', 'goal', 'kcalSince', 'seasonStart']) if (st[k] != null && typeof st[k] !== 'string') delete st[k];
+    if (st.prevProg !== undefined && !(obj(st.prevProg) && Array.isArray(st.prevProg.ids) && st.prevProg.ids.every((x) => typeof x === 'string'))) delete st.prevProg;
     if (st.badgesWon !== undefined) { if (!Array.isArray(st.badgesWon)) delete st.badgesWon; else if (!st.badgesWon.every((b) => typeof b === 'string')) st.badgesWon = st.badgesWon.filter((b) => typeof b === 'string'); }
     // v0.10.184 : journaux des objectifs et pauses du rang : une liste d'objets, sinon l'accueil plantait (« .find is not a function »)
     for (const k of ['kcalLog', 'perWeekLog', 'rankPauses']) if (st[k] !== undefined && !Array.isArray(st[k])) delete st[k]; else if (st[k]) st[k] = st[k].filter(obj);
@@ -1124,6 +1131,30 @@ export function nextTemplate() {
   return rot[(j + 1) % rot.length];
 }
 
+/** v0.10.278 · Une séance ajoutée prend son tour APRÈS celle qui est prévue (avant : elle passait devant tout le programme). */
+export function addToRotation(t) {
+  const nx = t.rotation ? nextTemplate() : null, at = S.templates.findIndex((x) => x.emergency);
+  if (nx) behind(t, nx); else if (at >= 0) S.templates.splice(at, 0, t); else S.templates.push(t);
+  return t;
+}
+/** t juste après nx, qui reste la prochaine ; juste avant si la dernière séance faite est t, ou porte son nom (sinon nx était sautée). */
+function behind(t, nx) {
+  const put = (d) => { const i = S.templates.indexOf(t); if (i >= 0) S.templates.splice(i, 1); S.templates.splice(S.templates.indexOf(nx) + d, 0, t); };
+  put(1); if (nextTemplate() !== nx) put(0);
+}
+/** Remettre une séance dans la rotation, sans qu'elle passe devant celle qui était prévue. */
+export function setRotation(t, on) {
+  if (!on || t.rotation) { t.rotation = !!on; return; }
+  const nx = nextTemplate(); t.rotation = true;
+  if (nx && nextTemplate() !== nx) behind(t, nx);
+}
+/** Mon programme d'abord, puis le reste, chacun dans son ordre (choix d'une séance à plusieurs endroits). */
+export const turnFirst = (L: any[]) => [...L].sort((a, b) => +!!b.rotation - +!!a.rotation);
+/** Avancer ou reculer une séance dans l'ordre de la rotation. */
+export function moveRotation(t, d) {
+  const R = S.templates.filter((x) => x.rotation), i = R.indexOf(t), o = R[i + d]; if (i < 0 || !o) return false;
+  const a = S.templates.indexOf(t), b = S.templates.indexOf(o); [S.templates[a], S.templates[b]] = [S.templates[b], S.templates[a]]; return true;
+}
 export const weekStart = (k) => { const d = fromKey(k); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return dk(d); };
 
 /* ---------- Échauffement : 2 ou 3 séries légères, calculées, avant le premier exercice lourd ----------

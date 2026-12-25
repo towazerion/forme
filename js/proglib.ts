@@ -169,7 +169,19 @@ export function takeProg(id: string, addOnly = false) {
     if (!addOnly) { S.settings.perWeek = prev.n; const l = JSON.parse(prev.log); if (l) S.settings.perWeekLog = l; else delete S.settings.perWeekLog; save(); }
   } };
 }
+/** v0.10.278 · Séances de l'ancien programme encore là, si on peut y revenir. */
+export const oldProg = () => { const P = S.settings.prevProg; if (!P) return []; const L = S.templates.filter((t) => P.ids.includes(t.id) && t.exercises?.length); return L.length && L.some((t) => !t.rotation) ? L : []; };
+/** Échange le programme en cours et l'ancien ; rend de quoi annuler. */
+export function swapProg() {
+  const L = oldProg(); if (!L.length) return null;
+  const was = JSON.stringify([S.settings.prevProg, S.settings.perWeek, S.settings.perWeekLog || null, S.templates.map((t) => [t.id, !!t.rotation])]), n = S.settings.prevProg.n, cur = S.templates.filter((t) => t.rotation && !t.cardio && !t.emergency), ids = new Set(L.map((t) => t.id));
+  S.settings.prevProg = { ids: cur.map((t) => t.id), n: S.settings.perWeek || 3 };
+  for (const t of S.templates) if (!t.cardio && !t.emergency) t.rotation = ids.has(t.id);
+  setPerWeek(n || S.settings.perWeek); save();
+  return () => { const [p, w, l, R] = JSON.parse(was); S.settings.prevProg = p; S.settings.perWeek = w; if (l) S.settings.perWeekLog = l; else delete S.settings.perWeekLog; const M = new Map<string, boolean>(R); for (const t of S.templates) if (M.has(t.id)) t.rotation = M.get(t.id); save(); };
+}
 export const ACTIONS_PROG: Record<string, (el: any) => any> = {
+  'prog-back': () => { const undo = swapProg(); if (!undo) return; UI.progOff = false; buzz(16); render(); toast(tr('Ton ancien programme est de retour'), () => { undo(); if (!inSess()) render(); }); },
   'pl-list': () => openProgs(),
   'pl-place': (el) => { UI.plPlace = el.dataset.v; buzz(6); openProgs(); },
   'pl-open': (el) => openProg(el.dataset.id),

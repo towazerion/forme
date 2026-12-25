@@ -91,6 +91,8 @@ export function merge3(base, local, remote, prefer: Side = 'local', path = '') {
   // v0.10.237 : un produit scanné se prend en entier (les valeurs vont ensemble : 80 kcal pour 40 g, pas pour 30), le plus récent des deux
   // v0.10.238 : les crans d'une machine aussi (un écart de 5 et un départ de 2 pris de deux piles n'existent nulle part)
   if (path.startsWith('steps.') && isObj(local) && isObj(remote) && !same(base, remote)) return prefer === 'local' ? local : remote;
+  // v0.10.278 : l'ancien programme et son nombre de séances vont ensemble
+  if (path === 'settings.prevProg' && isObj(local) && isObj(remote) && !same(base, remote)) return prefer === 'local' ? local : remote;
   if (/^scans\.\d+$/.test(path) && isObj(local) && isObj(remote) && !same(base, remote)) return (remote.at || 0) > (local.at || 0) ? remote : local;
   if (base !== undefined && same(base, remote)) return local;
   if (isObj(local) && isObj(remote)) return mergeObj(isObj(base) ? base : undefined, local, remote, prefer, path);

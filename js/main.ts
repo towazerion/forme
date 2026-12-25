@@ -18,7 +18,7 @@ import { ACTIONS_CARDS_LAZY, cardChange, openCard } from './cardsLazy.ts';
 import { ACTIONS_CARE, careLoad } from './care.ts';
 import { CLOUD, CloudError, cloudMsg, cloudOn, cloudPushScores, cloudPushSummary, cloudState, cloudUser, dropLost, resetOnline } from './cloud.ts';
 import { ACTIONS_CLUBS } from './clubs.ts';
-import { timed, $, actsOf, addDays, APP_VERSION, avg7, BU, bwk, bwN, bwT, bwv, capacityOf, CATALOG, convertLoads, daysBetween, defaults, distK, dk, DU, E, equipPickHTML, esc, equipSet, exerciseSetup, exFiltersHTML, exListHTML, fits, equipTxt, fday, fmtDate, foodStatus, forgetLocal, gear, groupOf, haveToggle, kg, LEN, mealsOf, MODELS, muscleBadge, newExercise, nextTemplate, norm, num, nutritionAdvice, phoneImperial, setUnits, openCustomEx, openExPicker, openGear, openPlates, placeDefaults, placeOf, PLATES, PLATES_LB, platesList, RESTORED, round1, round2, S, save, saveCustomEx, setKcal, setPerWeek, setS, smooth, SWAP_RESET, tplById, U, UI, uid, weightStatus, summarySession, dbGear, catalogOf, onePair } from './core.ts';
+import { timed, $, actsOf, addDays, APP_VERSION, avg7, BU, bwk, bwN, bwT, bwv, capacityOf, CATALOG, convertLoads, daysBetween, defaults, distK, dk, DU, equipPickHTML, esc, equipSet, exerciseSetup, exFiltersHTML, exListHTML, fits, equipTxt, fday, fmtDate, foodStatus, forgetLocal, gear, groupOf, haveToggle, kg, LEN, mealsOf, MODELS, muscleBadge, newExercise, nextTemplate, norm, num, nutritionAdvice, phoneImperial, setUnits, openCustomEx, openExPicker, openGear, openPlates, placeDefaults, placeOf, PLATES, PLATES_LB, platesList, RESTORED, round1, round2, S, save, saveCustomEx, setKcal, setPerWeek, setS, smooth, SWAP_RESET, tplById, U, UI, uid, weightStatus, summarySession, dbGear, catalogOf, onePair, addToRotation, moveRotation, setRotation, pickedTxt } from './core.ts';
 import { ACTIONS_CYCLE, CY, cyPeriods, cyc, periodStart } from './cycle.ts';
 import { errorsBoot, logAppError } from './errors.ts';
 import { ACTIONS_FEEDLIFE, findPost, refreshPost, setPostPhoto } from './feedlife.ts';
@@ -30,7 +30,7 @@ import { keepOldRank, levelKeep, oldRankBadge, onlineLevel } from './level.ts';
 import { ACTIONS_MAMA, mamaChange, mamaFlag, mamaEnter, mamaBoot, mamaFresh, mamaHold, mamaLeave, mamaSetDate, postOf, pregOf, mamaAlertHero, mamaRestHero, mamaNoGoal, mamaSoft } from './mama.ts';
 import { actKcal, addMeal, addMeals, lookupBarcode, openActivity, openCustomMeal, openMealSheet, openPortion, openScanner, openSlot, openSnacks, portionGrams, refreshActivity, refreshPortion, saveActivity, typePortionGrams, portionNums } from './nutrition.ts';
 import { ACTIONS_PERIOD } from './period.ts';
-import { swapRank, DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, applyPlan, cueOf, kcalWhy, nutritionFor, profileOf, recompChoiceHTML, setBands, setEquip, tplMinutes, weightGoalFor, noteOf, minHealthyKg, kcalFloor } from './plan.ts';
+import { swapRank, DAILY, EQUIPS, GOALS, LEVELS, advisedNutrition, applyPlan, cueOf, kcalWhy, nutritionFor, profileOf, recompChoiceHTML, setBands, setEquip, tplMinutes, weightGoalFor, noteOf, minHealthyKg, kcalFloor, myOwn } from './plan.ts';
 import { ACTIONS_OBPLAN, floorTxt, goalFloor, goalMonths, goalReset, mineConvert, mineHTML, mineOk, minePick, mineRead, mineTemplates, obExRows, obSteps, obTemplates, readTarget } from './obplan.ts';
 import { gpsStop } from './gps.ts';
 import { ACTIONS_MT } from './mealtext.ts';
@@ -54,7 +54,7 @@ import { PDB, historyListHTML, PHOTOS, compressPhoto, isPhoto, loadPhotos, openE
 import { ACTIONS_PUBLIC } from './public.ts';
 import { pauseOn, pauseSet } from './rank.ts';
 import { canRerender, countUp, render, repaintColors, PAGES } from './render.ts';
-import { CELEB, chainOf, closeCeleb, finishSession, levelAfter, logOutcome, openMemo, openSetEdit, roundTo, sessionEnough, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, takeSuggested, uniOf, upLoad, downLoad, freeVariant, partOf, startNow, settleItems, liveW, sugFor } from './session.ts';
+import { CELEB, chainOf, closeCeleb, finishSession, levelAfter, logOutcome, openMemo, openSetEdit, roundTo, sessionEnough, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, takeSuggested, uniOf, upLoad, downLoad, freeVariant, partOf, startNow, settleItems, liveW, sugFor, deloadOn } from './session.ts';
 import { bugInfo, downloadReminders, remindCfg, xSummary, undoable } from './settings.ts';
 import { shareSend, shareSession } from './share.ts';
 import { ACTIONS_SOCIAL, handleIncoming, incomingFromUrl, social } from './social.ts';
@@ -201,6 +201,7 @@ export function obStepHTML(step, d) {
         : `<button class="ob-tpl ${d.openTpl === i ? 'open' : ''}" data-action="ob-tpl" data-i="${i}" aria-expanded="${d.openTpl === i}"><span class="grow"><b>${esc(tr(t.name))}</b><small>${tr(pl(t.exercises.length) ? '{n} exercices' : '{n} exercice', { n: t.exercises.length })} · ~${Math.round(tplMinutes(t.exercises) / 5) * 5} min</small></span><span class="mrow">${[...new Set<any>(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))].slice(0, 4).map((gr) => muscleBadge(gr, 22)).join('')}</span>${ic('chevR', 'chev')}</button>
         ${d.openTpl === i ? obExRows(t, d) : ''}`)).join('')}
       ${d.own ? `<p class="ob-note">${tr('Touche une séance pour la voir.')}</p>` : tpls.some((t) => !t.cardio) ? `<p class="ob-note">${tr('{x} : {y}', { x: esc(tr(LEVELS[d.level].name)), y: tr(d.level === 'adv' ? '3 à 4 séries, barres et haltères d\'abord' : d.level === 'mid' ? '3 séries' : d.equip === 'gym' ? '2 à 3 séries, machines et mouvements simples' : '2 à 3 séries, mouvements simples') })} · ${((L) => { const a = Math.min(...L), b = Math.max(...L); return a === b ? tr('{n} exercices par séance', { n: a }) : tr('{a} à {b} exercices par séance', { a, b }); })(tpls.filter((t) => !t.cardio && t.exercises.length).map((t) => t.exercises.length))}${d.goal === 'strength' ? ' · ' + tr('force : séries courtes et longs repos sur les gros mouvements') : ''}. ${tr('Touche une séance pour la voir ou changer un exercice.')}</p>` : `<p class="ob-note">${tr('Touche une séance pour la voir.')}</p>`}</div>
+    ${(() => { const K = S.onboarded ? myOwn().filter((t) => !t.cardio || !tpls.some((x) => x.cardio?.track === t.cardio.track)) : []; return K.length ? `<p class="ob-note">${tr(K.length > 1 ? 'Tes séances à toi restent dans la liste : {x}.' : 'Ta séance à toi reste dans la liste : {x}.', { x: K.map((t) => esc(tr(t.name))).join(', ') })}</p>` : ''; })()}
     ${mamaOb ? `<div class="ob-sec"><div class="ob-lab">${tr('Nutrition')}</div><p class="ob-note">${tr(d.cycle === 'preg' ? 'Pendant la grossesse, pas de perte de poids : tes calories suivent ton entretien, plus le supplément de chaque trimestre.' : 'Après la naissance, pas de déficit tant que tu n\'as pas le feu vert de ton médecin (et pendant l\'allaitement, des calories en plus).')} ${tr('Ton objectif de poids pourra se fixer plus tard dans Profil.')}</p></div>`
     : n ? `<div class="ob-sec"><div class="ob-lab">${tr('Nutrition')} · ${esc(tr(g.short).toLowerCase())}</div>
       <div class="ob-tiles"><div class="ob-kcal ${n.zone}${bump ? ' bump' : ''}"><b>${n.zone === 'max' ? ic('lock') : ''}${nf(n.kcal)}</b><small>${tr('kcal / jour')}</small></div><div><b>${n.protein} g</b><small>${tr('protéines')}</small></div><div><b>${nf(n.tdee)}</b><small>${tr('dépense estimée')}</small></div></div>
@@ -561,6 +562,9 @@ export const ACTIONS = {
   },
   'memo-del': () => { if (S.exMemo) delete S.exMemo[norm(UI.memoFor || '')]; closeSheet(); save(); render(); toast(tr('Réglages effacés')); },
   // v0.9.37 : semaine de décharge et progression au choix par exercice
+  // v0.10.278 : depuis la loupe (« décharge » ne trouvait rien)
+  'deload-ask': () => { if (deloadOn(dk())) { closeSheet(); return goTo('home'); } openChoices(tr('Semaine légère'), [{ action: 'deload-go', html: `<b>${tr('Commencer aujourd\'hui')}</b><span class="small muted">${tr('7 jours : une série de moins et des charges à 90 %. Utile toutes les 6 à 8 semaines, ou quand la fatigue s\'accumule.')}</span>` }]); },
+  'deload-go': () => { closeSheet(); goTo('home'); ACTIONS['deload-start'](); },
   'deload-start': () => { S.settings.deload = { start: dk(), end: addDays(dk(), 6) }; buzz(10); save(); render(); toast(tr('Semaine légère : 7 jours, une série de moins')); },
   'deload-later': () => { S.settings.deload = { ...(S.settings.deload || {}), snooze: addDays(dk(), 7) }; save(); render(); toast(tr('Je te le reproposerai dans une semaine')); },
   'deload-stop': () => { const d = S.settings.deload; d.end = addDays(dk(), -1); if (d.start > d.end) d.start = d.end; save(); render(); toast(tr('Semaine légère arrêtée : charges habituelles')); },
@@ -579,7 +583,7 @@ export const ACTIONS = {
     const last = summarySession(), res = (last?.results || []).filter((r) => r.outcome !== 'skip');
     if (!res.length) return;
     const name = (prompt(tr('Nom de la séance dans ton programme'), tr('Ma séance')) || '').trim(); if (!name) return;
-    S.templates.push({ id: uid(), name: name.slice(0, 40), rotation: true, exercises: res.map((r) => ({ ...newExercise(r.name), sets: r.sets })) });
+    addToRotation({ id: uid(), name: name.slice(0, 40), rotation: true, own: true, exercises: res.map((r) => ({ ...newExercise(r.name), sets: r.sets })) });
     UI.summary.kept = true; save(); render(); toast(tr('« {x} » ajoutée à ton programme', { x: name }));
   },
 
@@ -1098,15 +1102,14 @@ export const ACTIONS = {
   'cd-full': () => { const a: any = S.active; if (!a?.back || a.run) return; a.stage = a.back.from; delete a.back; a.blocks = trackBlocks(a.track, a.stage); buzz(8); save(); render(); },
   't-cardio': () => {
     const p = profileOf(), act = CARDIO[p.cardioAct] ? p.cardioAct : 'walk', lv = p.cardioLv ?? 0, key = act === 'run' && lv < 2 ? 'run0' : act;
-    const t = cardioTemplate(sameTrack(key) || { track: key, stage: startStage(key, lv, p), ok: 0, bad: 0 });
-    const ex = S.templates.findIndex((x) => x.emergency);   // avant la séance express
-    if (ex >= 0) S.templates.splice(ex, 0, t); else S.templates.push(t);
+    const t: any = { ...cardioTemplate(sameTrack(key) || { track: key, stage: startStage(key, lv, p), ok: 0, bad: 0 }), own: true };   // créée à la main : refaire son programme ne l'efface pas
+    addToRotation(t);
     closeSheet(); save(); UI.editTpl = t.id; render(true, 'fwd'); toast(tr('Séance cardio créée : choisis ton activité'));
   },
   't-model': (el) => {
     const m = el.dataset.m, id = uid();
     const exercises = (MODELS[m] || []).map((n) => newExercise(n));
-    S.templates.push({ id, name: m || 'Nouvelle séance', rotation: !!m, exercises });
+    addToRotation({ id, name: m || 'Nouvelle séance', rotation: true, own: true, exercises });
     closeSheet(); save(); UI.editTpl = id; render(true, 'fwd'); toast(m ? tr('Séance {x} créée : ajuste-la si besoin', { x: tr(m) }) : tr('Séance créée'));
   },
   't-del': () => {
@@ -1121,7 +1124,11 @@ export const ACTIONS = {
     box.innerHTML = exFiltersHTML(); [...box.querySelectorAll('.ex-filt')].forEach((x: any, i) => { x.scrollLeft = at[i] || 0; });
     $('#ex-list').innerHTML = exListHTML($('#ex-q')?.value || ''); fillDemos(); $('#ex-list').scrollTop = 0;
   },
-  'x-add': () => { UI.pickFor = null; openExPicker(); },
+  'x-add': () => { UI.pickFor = null; UI.picked = []; openExPicker(); },
+  // v0.10.278 : du bouton de l'accueil à la séance du jour, sans repasser par la liste
+  // (sans go(), qui referme l'éditeur : on tombait sur la liste)
+  'tpl-edit': (el) => { closeSheet(); if (UI.tab !== 'settings') UI.backTab = UI.tab; UI.progOpen = true; UI.openX = null; UI.rank = false; UI.tab = 'settings'; UI.editTpl = tplById(el.dataset.id) ? el.dataset.id : null; render(true, 'fwd'); },
+  'tpl-turn': (el) => { const t = tplById(UI.editTpl); if (!t || !moveRotation(t, +el.dataset.d)) return; buzz(8); save(); render(); },
   'cx-open': () => { UI.cx = null; openCustomEx(); },
   'cx-set': (el) => { const v = $('#cx-name')?.value; if (typeof v === 'string') UI.cx.name = v; UI.cx[el.dataset.k] = el.dataset.v; buzz(6); openCustomEx(); },
   'cx-save': () => {
@@ -1150,10 +1157,20 @@ export const ACTIONS = {
       return;
     }
     const t = tplById(UI.editTpl); if (!t) return;
-    const nx = el.dataset.name ? newExercise(el.dataset.name) : E('Nouvel exercice', 3, [8, 10, 12], null, 2.5, 90);
-    t.exercises.push(nx); UI.openX = nx.id;   // déplié : on vérifie ses réglages tout de suite
-    closeSheet(); save(); render(); toast(el.dataset.name ? tr('{x} ajouté', { x: tr(el.dataset.name) }) : tr('Exercice ajouté : renomme-le'));
-    setTimeout(() => document.querySelector<HTMLInputElement>('#view .card:last-of-type')?.scrollIntoView({ behavior: smooth(), block: 'center' }), 50);
+    // v0.10.278 : la liste reste ouverte et coche ce qui est choisi (avant : elle se refermait, et un formulaire de 8 champs s'ouvrait à chaque exercice)
+    const nm = el.dataset.name; if (!nm) return;
+    const P = (UI.picked ||= []), same = (x) => norm(x.name) === norm(nm), at = t.exercises.findIndex((x) => same(x) && P.includes(x.id)), row = [...($('#ex-list')?.querySelectorAll?.('[data-action="x-pick"]') || [])].indexOf(el as any);
+    if (at >= 0) { P.splice(P.indexOf(t.exercises[at].id), 1); t.exercises.splice(at, 1); if (t.exercises[at - 1]?.ss) t.exercises[at - 1].ss = false; ssTidy(t.exercises); }
+    else {
+      if (t.exercises.some(same) && !confirm(tr('« {x} » est déjà dans la séance. L\'ajouter une deuxième fois ?', { x: tr(nm) }))) return;
+      const nx = newExercise(nm); t.exercises.push(nx); P.push(nx.id);
+    }
+    buzz(8); UI.openX = null; save(); render();
+    const box = $('#ex-list');
+    if (!box) { openExPicker(true); return; }   // retour de « Exercice perso »
+    const y = box.scrollTop; box.innerHTML = exListHTML($('#ex-q')?.value || ''); fillDemos(); box.scrollTop = y;
+    { const L = [...box.querySelectorAll('[data-action="x-pick"]')] as HTMLElement[]; (L[row]?.dataset.name === nm ? L[row] : L.find((b) => b.dataset.name === nm))?.focus({ preventScroll: true }); }
+    if ($('#ex-done')) $('#ex-done').textContent = pickedTxt();
   },
   'x-del': (el) => { const a = tplById(UI.editTpl)?.exercises; if (!a) return; const i = xIndex(a, el); if (i < 0) return; if (confirm(tr('Retirer « {x} » ?', { x: tr(a[i].name) }))) { const [gone] = a.splice(i, 1); if (a[i - 1]?.ss && !gone?.ss) a[i - 1].ss = false; ssTidy(a); save(); render(); } },
   'x-up': (el) => { const a = tplById(UI.editTpl)?.exercises; if (!a) return; const i = xIndex(a, el); if (!(i >= 1 && i < a.length)) return; [a[i - 1], a[i]] = [a[i], a[i - 1]]; ssTidy(a, i - 1); save(); buzz(8); render(); },
@@ -1249,7 +1266,7 @@ export const ACTIONS = {
   },
   'meal-del': (el) => delMeal(fday(), el.dataset.id),   // v0.9.90 : « Annuler » pendant 5 s
   'hero-toggle': () => { S.settings.heroOpen = !S.settings.heroOpen; save(); const h = $('#hero'); h?.classList.toggle('open', S.settings.heroOpen); { const b = h?.querySelector('.fold-body') as HTMLElement | null; if (b) b.inert = !S.settings.heroOpen; } h?.querySelector('.fold-head')?.setAttribute('aria-expanded', S.settings.heroOpen); buzz(10); },
-  'hero-open': () => { if (!S.settings.heroOpen) ACTIONS['hero-toggle'](); $('#hero')?.scrollIntoView({ behavior: smooth(), block: 'start' }); },
+  'hero-open': () => { if (!nextTemplate()) return ACTIONS['other-session'](); if (!S.settings.heroOpen) ACTIONS['hero-toggle'](); $('#hero')?.scrollIntoView({ behavior: smooth(), block: 'start' }); },
   'rank-open': () => { closeSheet(); UI.summary = null; UI.tab = 'home'; UI.rank = true; render(true, 'fwd'); },
   'rank-close': () => { UI.rank = false; render(true, 'back'); },
   // qui voit le niveau de force (v0.9.55) : personne, les amis, tout le monde
@@ -1454,7 +1471,7 @@ export function boot() {
     if (el.closest('#sheet.closing, .celebrate.closing, #onboard.closing')) { ev.preventDefault(); return; }
     // v0.10.183 : feuille remplacée il y a moins de 400 ms : toucher ignoré (« Valider ce qui est fait » touché deux fois tombait sur « Garder les charges et arrêter »)
     // v0.10.196 : seulement si le 2e toucher vise une autre action (« + » touché deux fois vite dans une feuille qui se redessine compte deux fois) ; data-v distingue les choix d'une même action
-    const key = `${el.dataset.action}|${el.dataset.i ?? ''}|${el.dataset.k ?? ''}|${el.dataset.v ?? ''}|${el.dataset.action === 'set-add' ? el.dataset.id : el.dataset.action === 'meal-quick' ? el.closest('.food-split')?.querySelector<HTMLElement>('[data-name]')?.dataset.name : ''}`;
+    const key = `${el.dataset.action}|${el.dataset.i ?? ''}|${el.dataset.k ?? ''}|${el.dataset.v ?? ''}|${el.dataset.action === 'set-add' ? el.dataset.id : el.dataset.action === 'x-pick' ? el.dataset.name : el.dataset.action === 'meal-quick' ? el.closest('.food-split')?.querySelector<HTMLElement>('[data-name]')?.dataset.name : ''}`;
     if (el.closest('#sheet') && key !== lastTap.key && Date.now() - +($('#sheet').dataset.swap || 0) < 400) { ev.preventDefault(); return; }
     // et les gestes qui ajoutent ou valident ne comptent qu'une fois en cas de double appui
     if (ONCE.has(el.dataset.action) && key === lastTap.key && Date.now() - lastTap.at < 400) { ev.preventDefault(); return; }
@@ -1523,7 +1540,7 @@ export function boot() {
       const tp = tplById(t.dataset.tid);
       if (!tp) return;   // v0.10.161 : séance retirée entre-temps
       if (t.dataset.tf === 'name') tp.name = t.value.trim() || 'Séance';
-      if (t.dataset.tf === 'rotation') tp.rotation = t.checked;
+      if (t.dataset.tf === 'rotation') { setRotation(tp, t.checked); save(); return render(); }
       return save();
     }
     if (t.dataset.plan !== undefined) {

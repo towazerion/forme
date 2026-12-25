@@ -534,6 +534,7 @@ export function undoAccept(t) {
   S.templates = S.templates.filter((x) => !ids.has(x.id));
   // v0.10.104 : seulement ce que l'ajout a changé ; une rotation retouchée entre-temps dans Réglages est gardée
   if (t.prevRot) for (const x of S.templates) if (x.id in t.prevRot && (!t.postRot || x.rotation === t.postRot[x.id])) x.rotation = t.prevRot[x.id];
+  if (t.asMine) { if (t.wasProg) S.settings.prevProg = t.wasProg; else delete S.settings.prevProg; }   // v0.10.278 : l'ancien programme d'avant aussi
   if (ids.has(UI.editTpl)) UI.editTpl = null;
   save();
 }
@@ -541,16 +542,17 @@ export function acceptTemplate(P = UI.incomingTpl, asMine = false) {
   if (!P) return null;
   if (P.program) {
     const prevRot = Object.fromEntries(S.templates.map((t) => [t.id, t.rotation]));   // pour « Annuler »
-    const all = P.tpls.map((t) => acceptTemplate(t));
+    const all = P.tpls.map((t) => acceptTemplate(t)), wasProg = S.settings.prevProg;
     UI.incomingTpl = null;
     if (!all[0]) return null;
     // v0.10.92 · « En faire mon programme » : les séances reçues entrent dans la rotation, les anciennes (muscu) en sortent ; rien n'est supprimé
     if (asMine) {
-      const got = new Set(all.map((t) => t.id));
+      const got = new Set(all.map((t) => t.id)), was = S.templates.filter((t) => t.rotation && !t.cardio && !t.emergency && !got.has(t.id)).map((t) => t.id);
+      if (was.length) S.settings.prevProg = { ids: was, n: S.settings.perWeek || 3 };
       for (const t of S.templates) if (!t.cardio && !t.emergency) t.rotation = got.has(t.id);
       save();
     }
-    return { ...all[0], all, asMine, prevRot, postRot: Object.fromEntries(S.templates.map((t) => [t.id, t.rotation])) };
+    return { ...all[0], all, asMine, wasProg, prevRot, postRot: Object.fromEntries(S.templates.map((t) => [t.id, t.rotation])) };
   }
   const exercises = P.ex.map((r) => {
     const x = newExercise(r.name), reps = Math.min(r.max, Math.max(r.min, x.reps || r.min));
@@ -561,7 +563,7 @@ export function acceptTemplate(P = UI.incomingTpl, asMine = false) {
   // même nom qu'une séance déjà là : « Full body A (2) », pour les distinguer dans la liste
   let name = P.name;
   for (let i = 2; S.templates.some((x) => x.name === name); i++) name = `${P.name.slice(0, 34)} (${i})`;
-  const t = { id: uid(), name, rotation: false, exercises };
+  const t = { id: uid(), name, rotation: false, own: 'got', exercises };   // reçue ou choisie : refaire son programme ne l'efface pas
   S.templates.push(t); alignLoads();
   UI.incomingTpl = null;
   save();

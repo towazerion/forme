@@ -2,7 +2,7 @@
    Chaque exercice infaisable avec le matériel du jour est remplacé (même muscle, même mouvement de préférence, à la portée du profil).
    Rien d'autre ne change : le programme garde ses exercices et ses charges, la séance compte dans la rotation. S.active.at = matériel du jour. */
 import { isCardio } from './cardio.ts';
-import { $, CATALOG, JOINT, S, SWAP_RESET, UI, autoPick, capacityOf, catalogOf, equipPickHTML, equipSet, esc, exerciseSetup, fits, groupOf, haveToggle, kg, lvOf, nextTemplate, norm, placeDefaults, placeOf, save, timed, tplById, U } from './core.ts';
+import { $, CATALOG, JOINT, S, SWAP_RESET, UI, autoPick, capacityOf, catalogOf, equipPickHTML, equipSet, esc, exerciseSetup, fits, groupOf, haveToggle, kg, lvOf, nextTemplate, norm, placeDefaults, placeOf, save, timed, tplById, U, turnFirst } from './core.ts';
 import { pl, tr } from './i18n.ts';
 import { careAdjust } from './care.ts';
 import { mamaAdjust } from './mama.ts';
@@ -41,7 +41,7 @@ export function awayAdjust(items: any[], at: Place) {
 export const awayNote = (a) => (a.at ? `<p class="soft-note care-sn">${ic(a.at.place === 'home' ? 'home' : 'steps')}<span>${tr('Séance adaptée à ton matériel du jour. Ton programme ne change pas.')}</span></p>` : '');
 
 /* ---------- La feuille ---------- */
-const lifts = () => S.templates.filter((t) => !isCardio(t) && !t.emergency && t.exercises?.length);
+const lifts = () => turnFirst(S.templates).filter((t) => !isCardio(t) && !t.emergency && t.exercises?.length);
 export function openAway() {
   const n = nextTemplate(), L = lifts(); if (!L.length) { toast(S.templates.length ? tr('Ta séance se fait partout : ceci adapte la musculation.') : tr('Aucune séance dans ton programme.')); return; }
   const last = S.settings.away, home = placeOf(profileOf());
