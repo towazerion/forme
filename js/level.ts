@@ -310,8 +310,8 @@ export function levelView() {
   ${old >= 0 ? `<div class="card soft row nowrap">${emblem(old, 40)}<span class="grow"><b>${tr('Ancien rang : {r}', { r: tr(RANK_TIERS[old].name) })}</b><br><span class="small muted">${tr('Le rang d\'avant est devenu un badge : il reste dans tes badges.')}</span></span></div>` : ''}`;
 }
 
-/** Le prochain pas : vers le niveau suivant, ou pour rattraper son niveau quand un mouvement est en retard. */
-const lagTxt = (lag, cur) => (lag.t + 1 <= cur ? tr('{a} : {b} pour rattraper ton niveau', { a: esc(tr(lag.label)), b: esc(lag.next) }) : tr('{a} : {b} pour {c}', { a: esc(tr(lag.label)), b: esc(lag.next), c: tr(LV_NAMES[lag.t + 1]) }));
+/** Le prochain pas : vers le niveau suivant, ou pour rattraper son niveau quand un mouvement est en retard. v0.10.284 : le nom de l'exercice (« Hanches et dos : 22 kg × 11 » ne disait pas lequel). */
+const lagTxt = (lag, cur) => (lag.t + 1 <= cur ? tr('{a} : {b} pour rattraper ton niveau', { a: esc(tr(lag.ex || lag.label)), b: esc(lag.next) }) : tr('{a} : {b} pour {c}', { a: esc(tr(lag.ex || lag.label)), b: esc(lag.next), c: tr(LV_NAMES[lag.t + 1]) }));
 /** v0.10.245 · Les deux premières semaines, tant que les 5 mouvements ne sont pas mesurés : une estimation, pas une fête (Argent un jour, Bronze le lendemain). */
 export const levelEarly = (L = levelState()) => L.fams.length < FAMS.length && !!S.sessions.length && daysBetween(S.sessions[0].date, dk()) < 14;
 /** Après une séance : le niveau a-t-il monté ? (carte du récap) */

@@ -208,7 +208,6 @@ export default {
   'Tes progrès apparaîtront après ta première séance.': 'Your progress will show up after your first workout.',
   'Records': 'Records',
   'À surveiller': 'Keep an eye on',
-  'stagne': 'stalling',
   'À ta prochaine séance, l\'app te proposera d\'alléger ou de changer d\'exercice. Vérifie aussi ton sommeil et tes calories.': 'At your next workout, the app will suggest lightening the load or switching exercises. Also check your sleep and calories.',
   'Corriger la pesée du jour': 'Fix today\'s weigh-in',
   'Me peser': 'Weigh in',
@@ -1819,6 +1818,11 @@ export default {
   'Lait de poule': 'Eggnog',
   'Farce au pain': 'Bread stuffing',
   'Pain de viande': 'Meatloaf',
+  // 0.10.284
+  '{n} exercices sans progrès depuis 4 séances': '{n} exercises with no progress for 4 workouts',
+  '{n} exercice sans progrès depuis 4 séances': '{n} exercise with no progress for 4 workouts',
+  'prêts dans {x}': 'ready in {x}',
+  'Comment c\'est calculé ?': 'How is this calculated?',
   // 0.10.281
   '{n} charges en hausse': '{n} loads up',
   '{n} charge en hausse': '{n} load up',
@@ -2388,7 +2392,6 @@ export default {
   'Voir {n} autres conseils': 'Show {n} more tips',
   'Voir {n} autre conseil': 'Show {n} more tip',
   // v0.10.261 bis
-  '4 séances sans progrès': '4 workouts without progress',
   // v0.10.261
   'Mes exercices': 'My exercises',
   'Récupération et séries par muscle': 'Recovery and sets per muscle',

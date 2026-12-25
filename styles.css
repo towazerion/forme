@@ -4245,3 +4245,9 @@ button.hero-muscles { width: auto; min-height: 0; padding: 0; border-radius: 10p
 .rm-box { margin-top: 16px; border-top: 1px solid var(--line, rgba(120, 120, 128, .16)); border-bottom: 1px solid var(--line, rgba(120, 120, 128, .16)); }
 .set-warn { color: var(--orange-ink); }
 @media (max-width: 18em) { .rh-row { grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); } .rh-row:has(> [data-k="minutes"]) { grid-template-columns: repeat(2, 1fr); } .plan-card .goal-chips { grid-template-columns: 1fr; } }
+/* v0.10.284 · récupération : une ligne par délai ; calcul des calories replié au premier jour */
+.rc-line .mrow { flex: none; flex-wrap: wrap; width: 58px; }
+.rc-line .grow { min-width: 0; }
+.ob-why { display: inline-flex; align-items: center; gap: 4px; padding: 8px 0; }
+.ob-why .chev { width: 14px; height: 14px; margin: 0; transition: transform .2s; }
+.ob-why .chev.open { transform: rotate(90deg); }

@@ -105,8 +105,9 @@ export function strengthTab() {
       <div class="legend"><span><i style="background:var(--brand)"></i>${tr('force max estimée')}</span><span><i class="dash"></i>${tr('charge utilisée')}</span></div>
       <button class="tinted block with-ic" data-action="ex-sheet" data-name="${esc(UI.statEx)}" style="margin-top:12px">${ic('trophy')}${tr('Records par reps et historique')}</button>
   </div>` : S.sessions.length ? '' : `<div class="card"><p class="empty">${tr('Tes progrès apparaîtront après ta première séance.')}</p></div>`}
-  ${stuck.length ? `<div class="card"><h2 style="margin-bottom:6px">${tr('À surveiller')}</h2>
-    ${stuck.map((n) => `<button class="list-item as-row" data-action="ex-sheet" data-name="${esc(n)}"><span class="grow">${esc(tr(n))}<br><span class="small muted">${tr('4 séances sans progrès')}</span></span><span class="pill orange">${tr('stagne')}</span>${ic('chevR', 'chev')}</button>`).join('')}
+  ${stuck.length ? `<div class="card"><h2>${tr('À surveiller')}</h2><p class="small muted" style="margin:2px 0 4px">${tr(pl(stuck.length) ? '{n} exercices sans progrès depuis 4 séances' : '{n} exercice sans progrès depuis 4 séances', { n: stuck.length })}</p>
+    ${(UI.allStuck || stuck.length < 5 ? stuck : stuck.slice(0, 3)).map((n) => `<button class="list-item as-row" data-action="ex-sheet" data-name="${esc(n)}">${muscleBadge(groupOf(n), 28)}<span class="grow">${esc(tr(n))}</span>${ic('chevR', 'chev')}</button>`).join('')}
+    ${stuck.length > 4 ? `<button class="plain block mini" data-action="more" data-k="allStuck" aria-expanded="${!!UI.allStuck}">${UI.allStuck ? tr('Voir moins') : tr('Voir les {n} exercices', { n: stuck.length })}</button>` : ''}
     <p class="small muted" style="margin-top:10px">${tr('À ta prochaine séance, l\'app te proposera d\'alléger ou de changer d\'exercice. Vérifie aussi ton sommeil et tes calories.')}</p></div>` : ''}
   ${liftGoalsCard()}
   ${myExCard(prog)}

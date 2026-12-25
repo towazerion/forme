@@ -7572,7 +7572,7 @@ test('Progrès (v0.10.261) : quatre parties, une seule liste d\'exercices, rien 
   T.S.sessions = [mkS(T.addDays(today, -9), [{ name: 'Presse à cuisses', w: 60, reps: 10, sets: 3, outcome: 'done' }, { name: 'Pompes', w: null, reps: 14, sets: 3, outcome: 'done' }]), mkS(T.addDays(today, -2), [{ name: 'Presse à cuisses', w: 80, reps: 10, sets: 3, outcome: 'done' }])];
   T.S.templates = [{ id: 'a', name: 'A', rotation: true, exercises: [{ name: 'Presse à cuisses', w: 82.5, sets: 3, reps: '10' }] }];
   T.UI.myEx = 'prog'; let h = T.strengthTab();
-  expect([h.includes('60 → 80'), h.includes('Pompes'), h.includes('mx-open') && h.includes('ex-browse')], [true, false, true], 'ce que j\'ai gagné');
+  expect([h.includes('60 → 80'), T.myExCard().includes('Pompes'), h.includes('mx-open') && h.includes('ex-browse')], [true, false, true], 'ce que j\'ai gagné');
   T.UI.myEx = 'best'; h = T.strengthTab();
   expect([/80 kg/.test(h.replace(/\u00a0/g, ' ')), h.includes('Pompes') && h.includes('14 répétitions')], [true, true], 'records, poids du corps compris');
   T.UI.myEx = null;
@@ -8941,6 +8941,13 @@ atest('photo de fin de séance (relecture v0.10.281) : changée, la nouvelle rem
     slow = new Promise((r) => { go = r; }); net.length = 0; T.sumPhotoPick({ n: 'quatre' }); await end(); T.sumPhotoPick({ n: 'cinq' }); go(); slow = null; await end(); expect([net, s.photoFeed, !!s.photoBusy], [['blob:quatre', 'blob:cinq'], true, false], 'changée pendant l\'envoi :');
     const ok = ctx.fetch; ctx.fetch = async (u, o) => { if (/storage/.test(u)) throw new Error('hors ligne'); return ok(u, o); }; T.sumPhotoPick({ n: 'six' }); await end(); expect([!!s.photo, s.photoFeed, !!s.photoBusy], [true, true, false], 'envoi raté : l\'ancienne y est encore, l\'écran le dit et « Retirer » marche :');
   } finally { globalThis.document = doc; globalThis.Image = I; URL.createObjectURL = mkUrl; URL.revokeObjectURL = rev; T.UI.summary = ui; cloudReset(); }
+});
+test('Progrès (v0.10.284) : ce qui stagne en trois lignes, la récupération par délai, l\'exercice nommé pour le niveau', () => {
+  prog278(); const N = ['Presse à cuisses', 'Chest press', 'Tirage vertical', 'Leg curl', 'Curl poulie', 'Rowing assis']; T.S.templates = [{ id: 'a', name: 'A', rotation: true, exercises: N.map((n) => ({ name: n, w: 40, sets: 3, reps: 10, min: 8, max: 12 })) }];
+  T.S.sessions = Array.from({ length: 6 }, (_, i) => ({ id: `s${i}`, tplId: 'a', name: 'A', date: day(20 - i * 3), duration: 3000, end: Date.now() - (20 - i * 3) * 864e5, results: N.map((n) => ({ name: n, w: 40, reps: 10, sets: 3, outcome: i % 2 ? 'fail' : 'done', actual: i % 2 ? 9 : null })) })); T.UI.allStuck = false;
+  const card = () => (/À surveiller[\s\S]*?<\/div>/.exec(T.strengthTab()) || [''])[0], rows = (h) => (h.match(/data-action="ex-sheet"/g) || []).length; const n = rows(card()); expect([n, /6 exercices sans progrès/.test(card()), /Voir les 6/.test(card())], [3, true, true]); T.UI.allStuck = true; expect(rows(card()), 6); T.UI.allStuck = false;
+  T.S.sessions.push({ id: 'z', tplId: 'a', name: 'A', date: today, duration: 3000, end: Date.now(), results: N.map((x) => ({ name: x, w: 40, reps: 10, sets: 3, outcome: 'done' })) }); const h = T.recoveryCard(), t = [...h.matchAll(/prêts? dans (~[^<]*)/g)].map((m) => m[1]); expect([t.length > 0, new Set(t).size === t.length], [true, true], `un délai, une ligne (${t}) :`);
+  T.S.sessions = [{ id: 'y', name: 'A', date: day(1), duration: 3000, end: 1, results: [['Presse à cuisses', 160], ['Chest press', 70], ['Tirage vertical', 70], ['Développé épaules machine', 50], ['Soulevé de terre roumain haltères', 8]].map(([name, w]) => ({ name, w, reps: 10, sets: 3, outcome: 'done' })) }]; T.S.weights = [{ date: day(1), kg: 75 }]; expect([/Soulevé de terre roumain haltères\s: /.test(T.levelCard()), /Hanches et dos\s: /.test(T.levelCard())], [true, false], T.levelCard().replace(/<[^>]+>/g, ' '));
 });
 
 // v0.10.282 · un réglage, un seul endroit
