@@ -45,6 +45,8 @@ export interface UiState {
   weekOpen?: any;
   justCheer?: number | null;   // bravo qui vient de partir : « Un mot avec ? »
   heroTips?: any;
+  daysRm?: boolean;   // « Me le rappeler » ouvert, dans Mes jours et rappels
+  rh?: { days: number; minutes: number; mine: boolean } | null;   // « Mon rythme »
   myEx?: any;
   amisTab?: any;
   club?: string | null;

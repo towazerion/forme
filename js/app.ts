@@ -44,6 +44,7 @@ import './foodlog.ts';   // v0.10.237 : ajouts à la suite, codes retenus, repas
 import './demogear.ts';   // v0.10.243 : matériel et muscle dans les démos
 import './find.ts';   // v0.10.247 : chercher dans Forme
 import './other.ts';   // v0.10.242 : la feuille « Autre séance »
+import './rhythm.ts';   // v0.10.282 : « Mon rythme »
 import './away.ts';   // v0.10.241 : la même séance avec le matériel du jour
 import './pace.ts';   // v0.10.239 : temps restant, finir plus vite, séance réduite
 import './restbig.ts';   // v0.10.239 : repos en grand, voix pendant la muscu

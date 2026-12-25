@@ -278,7 +278,7 @@ export function strengthTiles(name) {
   const first = bestE1rm(name, S.sessions.slice(0, S.sessions.findIndex((s) => s.results.some((r) => norm(r.name) === norm(name) && e1rm(r))) + 1));   // v0.10.234 : la première fois vraiment faite
   const d = old != null ? round1(now - old) : first != null ? round1(now - first) : null;
   return `<div class="stats two" style="margin-top:12px">
-    <div class="stat good"><b>${kg(now)}<small>${U()}</small></b><span>${tr('meilleure force estimée (1 rep)')}</span></div>
+    <div class="stat good"><b>${kg(now)}<small>${U()}</small></b><span>${tr('force max estimée')}</span></div>
     <div class="stat ${d > 0 ? 'good' : ''}"><b>${d == null ? '–' : `${d >= 0 ? '+' : ''}${kg(d)}`}<small>${U()}</small></b><span>${tr(old != null ? 'en 30 jours' : 'depuis le début')}</span></div>
   </div>`;
 }

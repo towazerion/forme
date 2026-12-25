@@ -1,3 +1,4 @@
+import { formeProg, daysSum, myDays } from './day.ts';
 import { oldProg } from './proglib.ts';
 import { render } from './render.ts';
 import { newsNew } from './news.ts';
@@ -12,7 +13,7 @@ import { AVOID, DIETS } from './home.ts';
 import { cycleSettingsHTML, cycleSummary, cycleOn } from './cycle.ts';
 import { accountHTML, accountSummary, agoTxt, syncLine, othersHTML, shareOn } from './friends.ts';
 import { fxOn } from './fx.ts';
-import { LANGS, LOC, getLang, nf, pl, tr } from './i18n.ts';
+import { LANGS, getLang, nf, pl, tr } from './i18n.ts';
 import { levelRow } from './level.ts';
 import { PZ_PHASES, periodAt, periodDone } from './period.ts';
 import { mamaRestHero, mamaAlert, mamaKcal, postInfo, pregInfo, mamaNoGoal } from './mama.ts';
@@ -39,15 +40,14 @@ VIEWS.settings = () => {
     ${open ? `<div class="set-b">${body}</div>` : ''}</div>`; };
   const pf = profileOf(), G = GOALS[pf.goal] || GOALS.muscle;
   // réglages fins de l'objectif (à la main) : dates et poids du plan, calories et protéines
-  const goal = `<p class="small muted" style="margin:0 0 10px">${tr('Pour régler toi-même le plan. Le plus simple reste « Refaire mon programme ».')}</p>
+  const goal = `<p class="small muted" style="margin:0 0 10px">${tr('Pour régler toi-même tes dates et tes chiffres.')}</p>
     ${(mamaNoGoal() ? [] : st.plan).map((p, i) => `<div class="grid2" style="margin-bottom:8px">
       <label class="field"><span>${tr(i === 0 ? 'Départ' : i === st.plan.length - 1 ? 'Objectif' : 'Étape')}</span><input type="date" data-plan="${i}" data-pf="date" value="${p.date}"></label>
       <label class="field"><span>${BU()}</span><input type="number" inputmode="decimal" step="0.1" data-plan="${i}" data-pf="kg" value="${bwv(p.kg)}"></label></div>`).join('')}
     <div class="grid2" style="margin-top:6px">
       ${mamaKcal() != null ? '' : `<label class="field"><span>${tr('Calories / jour')}</span><input type="number" inputmode="numeric" step="50" data-setting="kcal" value="${st.kcal}"></label>`}
       <label class="field"><span>${tr('Protéines (g)')}</span><input type="number" inputmode="numeric" step="5" data-setting="protein" value="${st.protein}"></label>
-    </div>
-    <label class="field" style="margin-top:6px"><span>${tr('Séances par semaine')}</span><input type="number" inputmode="numeric" min="1" max="7" data-setting="perWeek" value="${st.perWeek}"></label>`;
+    </div>`;
   // Mon plan : l'objectif, les chiffres du jour, le calcul conseillé, l'activité de la journée
   // v0.10.231 : grossesse et allaitement ont leurs propres calories (js/mama.ts) : ni « perdre du gras », ni poids visé, ni calcul à appliquer
   const mk = mamaKcal(), preg = mk != null && !!pregInfo(), adv = mk != null ? null : advisedNutrition(pf), end = preg || mamaNoGoal() ? null : plan[plan.length - 1], kcalShown = mk ?? st.kcal;
@@ -56,9 +56,9 @@ VIEWS.settings = () => {
   const unsafe = adv && adv.dir !== 0 && (st.kcal < adv.lo || (adv.hi != null && st.kcal > adv.hi));
   // v0.9.31 : « Mon plan » est replié sur une ligne (objectif et chiffres) ; on l'ouvre pour tout régler
   const planHead = `<button class="plan-head" data-action="more" data-k="planOpen" aria-expanded="${!!UI.planOpen}">${ic(preg ? 'heart' : G.icon)}
-    <span class="grow"><i class="plan-eye">${tr('Mon plan')}</i><b>${esc(tr(preg ? 'Grossesse' : G.name))}</b><small>${unsafe ? ic('lock') : ''}${nf(kcalShown)} kcal · ${st.protein} g · ${tr('{n} séances / sem.', { n: st.perWeek })}${end ? ` · ${tr('{w} vers le {d}', { w: bwT(end.kg), d: fmtDate(end.date, { day: 'numeric', month: 'short' }) })}` : ''}</small>${off ? `<small class="plan-off">${tr('Calcul conseillé : {k} kcal', { k: nf(adv.kcal) })}</small>` : ''}</span>${ic('chevR', UI.planOpen ? 'chev open' : 'chev')}</button>`;
+    <span class="grow"><i class="plan-eye">${tr('Mon objectif')}</i><b>${esc(tr(preg ? 'Grossesse' : G.name))}</b><small>${unsafe ? ic('lock') : ''}${nf(kcalShown)} kcal · ${st.protein} g${end ? ` · ${tr('{w} vers le {d}', { w: bwT(end.kg), d: fmtDate(end.date, { day: 'numeric', month: 'short' }) })}` : ''}</small>${off ? `<small class="plan-off">${tr('Calcul conseillé : {k} kcal', { k: nf(adv.kcal) })}</small>` : ''}</span>${ic('chevR', UI.planOpen ? 'chev open' : 'chev')}</button>`;
   const planCard = !UI.planOpen ? `<div class="card plan-card shut">${planHead}</div>` : `<div class="card plan-card">${planHead}
-    ${preg ? '' : `<div class="chips goal-chips">${Object.entries<any>(GOALS).map(([k, g]) => `<button class="chip ${pf.goal === k ? 'on' : ''}" data-action="goal-set" data-g="${k}">${ic(g.icon)}${tr(g.short)}</button>`).join('')}</div>`}
+    ${preg ? '' : `<div class="chips goal-chips">${Object.entries<any>(GOALS).map(([k, g]) => `<button class="chip ${pf.goal === k ? 'on' : ''}" data-action="goal-set" data-g="${k}">${ic(g.icon)}${tr(g.name)}</button>`).join('')}</div>`}
     ${mk != null ? `<div style="height:${preg ? 0 : 12}px"></div>` : `<p class="small muted" style="margin:8px 0 12px">${esc(tr(adv?.recomp ? 'Des charges qui montent et beaucoup de protéines, à calories d\'entretien : tu construis.' : G.desc))}</p>`}
     <div class="plan-tiles">
       <div class="ob-kcal ${unsafe ? 'max' : ''}"><b>${unsafe ? ic('lock') : ''}${nf(kcalShown)}</b><small>${tr('kcal / jour')}</small></div>
@@ -73,11 +73,10 @@ VIEWS.settings = () => {
     <div class="plan-lab">${tr('Ta journée, hors sport')}</div>
     <div class="seg mini portion-mode daily-seg" role="group" aria-label="${tr('Activité de la journée')}">${Object.entries<any>(DAILY).map(([k, d]) => `<button class="${(pf.daily || 'sit') === k ? 'on' : ''}" data-action="daily-set" data-v="${k}">${tr(d.short)}</button>`).join('')}</div>
     <p class="small muted" style="margin-top:6px">${tr('Foot, course, vélo… : note-les le jour même dans Nutrition › Sport, ils s\'ajoutent aux calories de ce jour-là.')}</p>
-    <button class="prof-line plan-prof" data-action="pf-edit"><span class="grow"><b>${esc(tr(LEVELS[pf.level]?.name || 'Débutant'))}</b><small>${tr('{n} séances / sem.', { n: st.perWeek })} · ${esc(pf.minutes)} min${pf.age ? ` · ${tr('{n} ans', { n: pf.age })}` : ''}${pf.height ? ` · ${heightT(pf.height)}` : ''}</small>
+    <button class="prof-line plan-prof" data-action="pf-edit"><span class="grow"><b>${tr('Mon âge et ma taille')}</b><small>${[pf.age ? tr('{n} ans', { n: pf.age }) : '', pf.height ? heightT(pf.height) : '', esc(tr(LEVELS[pf.level]?.name || 'Débutant'))].filter(Boolean).join(' · ')}</small>
       ${pf.cardio && pf.cardio !== 'none' ? `<small>${tr(pf.cardio === 'main' ? 'Surtout du cardio' : 'Cardio en complément')}${tr(' :')} ${esc(tr((CARDIO[pf.cardioAct] || CARDIO.walk).name).toLowerCase())}</small>` : ''}</span>${ic('chevR', 'chev')}</button>
-    <div class="set-g plan-hand ${UI.planHand ? 'open' : ''}"><button class="set-h" data-action="more" data-k="planHand" aria-expanded="${!!UI.planHand}">${ic('sliders')}<span class="grow"><b>${tr('Régler à la main')}</b><small>${[...(mamaNoGoal() ? [] : [tr('dates, poids visé')]), ...(mk != null ? [] : [tr('calories')]), tr('protéines, séances')].join(', ')}</small></span>${ic('chevR', 'chev')}</button>
+    <div class="set-g plan-hand ${UI.planHand ? 'open' : ''}"><button class="set-h" data-action="more" data-k="planHand" aria-expanded="${!!UI.planHand}">${ic('sliders')}<span class="grow"><b>${tr('Régler à la main')}</b><small>${[...(mamaNoGoal() ? [] : [tr('dates, poids visé')]), ...(mk != null ? [] : [tr('calories')]), tr('protéines')].join(', ')}</small></span>${ic('chevR', 'chev')}</button>
       ${UI.planHand ? `<div class="set-b">${goal}</div>` : ''}</div>
-    <button class="plain block with-ic" data-action="ob-replay" style="margin-top:8px">${ic('history')}${tr('Refaire mon programme')}</button>
   </div>`;
   // v0.10.263 : « Mon plan » faisait 1,8 écran ; le matériel et le régime ont leur ligne
   const diet = `<div class="plan-lab">${tr('Ce que tu manges')}</div>
@@ -102,24 +101,15 @@ VIEWS.settings = () => {
     <label class="switch-row"><span><b>${tr('Voix pendant le cardio')}</b><small>${tr('Annonce chaque bloc (« Course lente, 2 minutes ») ; avec les sons')}</small></span><input type="checkbox" class="switch" data-setting="voice" ${st.voice !== false ? 'checked' : ''}></label>
     <label class="switch-row"><span><b>${tr('Notification')}</b><small>${tr('Fin de repos et changement de bloc cardio quand l\'app est en arrière-plan')}</small></span><input type="checkbox" class="switch" data-setting="notif" ${st.notif ? 'checked' : ''}></label>
     <label class="switch-row"><span><b>${tr('Mode avancé')}</b><small>${tr('Reps en réserve, supersets et séries lourdes, ordre et nombre de séries, cycles de progression')}</small></span><input type="checkbox" class="switch" data-setting="advanced" ${st.advanced ? 'checked' : ''}></label>`;
-  const remind = `<p class="small muted" style="margin-bottom:12px">${tr('Forme n\'a pas de serveur pour t\'envoyer des notifications : c\'est ton agenda qui te préviendra, même app fermée. Choisis tes jours, puis ajoute le rappel à ton agenda.')}</p>
-    <div class="chips days" role="group" aria-label="${tr('Jours de séance')}">${[1, 2, 3, 4, 5, 6, 0].map((d) => { const dn0 = new Date(2024, 0, 7 + d).toLocaleDateString(LOC(), { weekday: 'long' }), dn = dn0[0].toUpperCase() + dn0.slice(1); return `<button class="chip ${remindCfg().days.includes(d) ? 'on' : ''}" data-action="remind-day" data-d="${d}" aria-label="${dn}">${dn.slice(0, getLang() === 'en' ? 2 : 3)}</button>`; }).join('')}</div>
-    <div class="grid2 remind-grid" style="margin-top:12px">
-      <label class="field"><span>${tr('Heure du rappel')}</span><input type="time" data-remind="time" value="${esc(remindCfg().time)}"></label>
-      <label class="field"><span>${tr('Pesée du matin (7 h 30)')}</span><select data-remind="weigh">${[['', 'Pas de rappel'], ['daily', 'Tous les jours'], ['weekly', 'Le lundi']].map(([v, l]) => `<option value="${v}" ${remindCfg().weigh === v ? 'selected' : ''}>${tr(l)}</option>`).join('')}</select></label>
-    </div>
-    <button class="tinted block with-ic" style="margin-top:12px" data-action="remind-ics">${ic('calendar')}${tr('Ajouter à mon agenda')}</button>
-    <p class="small muted" style="margin-top:10px">${tr('Pour changer ou arrêter un rappel, modifie-le dans ton agenda.')}</p>`;
   const data = dataHTML();
-  const nDays = remindCfg().days.length;
   // v0.10.236 : le point vert de l'avatar mène à quelque chose : la nouveauté est en haut tant qu'on ne l'a pas ouverte
   const newsBtn = `<button class="plain block with-ic news-btn ${newsNew() ? 'fresh' : ''}" data-action="news-open">${ic('bulb')}${tr('Quoi de neuf')}${newsNew() ? `<span class="pill green">${tr('nouveau')}</span>` : ''}</button>`;
-  const cyFirst = pf.sex === 'f' || cycleOn(), cyRow = group('cycle', 'drop', 'Cycle menstruel', esc(cycleSummary()), cycleSettingsHTML());   // v0.10.264 : en dernier pour qui ne s'en sert pas
+  const cyFirst = pf.sex === 'f' || cycleOn(), cyRow = pf.sex === 'm' && !cycleOn() && UI.setOpen !== 'cycle' ? '' : group('cycle', 'drop', 'Cycle menstruel', esc(cycleSummary()), cycleSettingsHTML());   // v0.10.264 : en dernier pour qui ne s'en sert pas
   const me = myPublicCard();
   const nSess = S.sessions.length, bDone = BADGES.filter(badgeDone).length;
   const inRot = S.templates.filter((t) => t.rotation), mainT = inRot.length ? inRot : S.templates.filter((t) => !t.emergency), quick = S.templates.filter((t) => t.emergency && !t.rotation), offT = inRot.length ? S.templates.filter((t) => !t.rotation && !t.emergency) : [];   // v0.10.278 : mon programme d'abord, le reste replié
   const tplRow = (t) => `<button class="ex-row" data-action="edit-tpl" data-id="${t.id}"><span class="grow"><b>${t.emergency ? ic('zap', 'zap') : ''}${esc(tr(t.name))}</b><br>
-      <span class="small muted">${t.cardio ? `cardio · ${stageLabel(t.cardio)} · ${tplDuration(t)} min` : t.exercises.length ? tr(pl(t.exercises.length) ? '{n} exercices' : '{n} exercice', { n: t.exercises.length }) : tr('à construire')}${t.emergency ? ` · ${tr('secours')}` : ''}</span>
+      <span class="small muted">${t.cardio ? `cardio · ${stageLabel(t.cardio)} · ${tplDuration(t)} min` : t.exercises.length ? tr(pl(t.exercises.length) ? '{n} exercices' : '{n} exercice', { n: t.exercises.length }) : tr('à construire')}${t.emergency ? ` · ${tr('pour les jours pressés')}` : ''}</span>
       ${t.cardio ? `<span class="mrow"><span class="cd-ic sm">${ic(CARDIO[trackOf(t.cardio.track).act].icon)}</span></span>` : `<span class="mrow">${[...new Set<any>(t.exercises.map((x) => groupOf(x.name)).filter(Boolean))].map((g) => muscleBadge(g, 22)).join('')}</span>`}</span>${ic('chevR', 'chev')}</button>`;
   return `
   ${newsNew() ? newsBtn : ''}
@@ -140,7 +130,8 @@ VIEWS.settings = () => {
     <button class="plan-head prog-head" data-action="more" data-k="progOpen" aria-expanded="${!!UI.progOpen}"><span class="prog-ic">${ic('dumbbell')}</span>
       <span class="grow"><b>${tr('Mon programme')}</b><small>${tr(pl(mainT.length) ? '{n} séances' : '{n} séance', { n: mainT.length })} · ${esc(mainT.map((t) => tr(t.name)).join(' · '))}</small>
         ${UI.progOpen ? '' : `<span class="mrow prog-muscles">${[...new Set<any>(mainT.flatMap((t) => (t.exercises || []).map((x) => groupOf(x.name))).filter(Boolean))].slice(0, 8).map((g) => muscleBadge(g, 22)).join('')}</span>`}</span>${ic('chevR', UI.progOpen ? 'chev open' : 'chev')}</button>
-    ${!UI.progOpen ? '' : `${[...mainT, ...quick].map(tplRow).join('')}${offT.length ? `<button class="ex-row prog-off" data-action="more" data-k="progOff" aria-expanded="${!!UI.progOff}"><span class="grow"><b>${tr(pl(offT.length) ? 'Autres séances · {n}' : 'Autre séance · {n}', { n: offT.length })}</b><br><span class="small muted">${tr('hors rotation, à faire quand tu veux')}</span></span>${ic('chevR', UI.progOff ? 'chev open' : 'chev')}</button>${UI.progOff ? offT.map(tplRow).join('') : ''}` : ''}${oldProg().length ? `<button class="tinted block with-ic" data-action="prog-back" style="margin-top:10px">${ic('undo')}${tr('Reprendre l\'ancien programme')}</button>` : ''}`}
+    ${UI.progOpen ? `<button class="prof-line plan-prof rh-line" data-action="rhythm-open">${ic('clock')}<span class="grow"><b>${tr('Mon rythme')}</b><small>${tr(pl(st.perWeek) ? '{n} séances par semaine' : '{n} séance par semaine', { n: st.perWeek })}${formeProg() ? ` · ${esc(pf.minutes)} min` : ''}</small></span>${ic('chevR', 'chev')}</button>` : ''}
+    ${!UI.progOpen ? '' : `${[...mainT, ...quick].map(tplRow).join('')}${offT.length ? `<button class="ex-row prog-off" data-action="more" data-k="progOff" aria-expanded="${!!UI.progOff}"><span class="grow"><b>${tr(pl(offT.length) ? 'Autres séances · {n}' : 'Autre séance · {n}', { n: offT.length })}</b><br><span class="small muted">${tr('à faire quand tu veux')}</span></span>${ic('chevR', UI.progOff ? 'chev open' : 'chev')}</button>${UI.progOff ? offT.map(tplRow).join('') : ''}` : ''}${oldProg().length ? `<button class="tinted block with-ic" data-action="prog-back" style="margin-top:10px">${ic('undo')}${tr('Reprendre l\'ancien programme')}</button>` : ''}`}
     ${UI.progOpen ? stageFold() : ''}
     ${UI.progOpen && S.templates.some((t) => t.rotation) ? `<button class="tinted block with-ic" data-action="days-open" style="margin-top:10px">${ic('calendar')}${tr('Mes jours et séances à venir')}</button>` : ''}
     ${UI.progOpen ? `<button class="plain block" data-action="t-add" style="margin-top:8px">+ ${tr('Nouvelle séance')}</button><button class="plain block with-ic" data-action="pl-list">${ic('dumbbell')}${tr('Programmes tout prêts')}</button>${shareableProgram().length >= 2 ? `<button class="plain block with-ic" data-action="prog-share">${ic('share')}${tr('Partager mon programme')}</button>` : ''}<button class="plain block prog-redo" data-action="ob-replay">${tr('Refaire mon programme')}</button>` : ''}
@@ -155,7 +146,7 @@ VIEWS.settings = () => {
   <div class="card list set-groups">
     ${group('general', 'settings', 'Affichage et unités', `${getLang() === 'en' ? 'English' : 'Français'} · ${st.unit || 'kg'} · ${st.distUnit || 'km'}`, general)}
     ${group('session', 'dumbbell', 'Pendant la séance', tr('sons, voix, notification, mode avancé'), during)}
-    ${group('remind', 'bell', 'Rappels', !(remindCfg() as any).picked && !(remindCfg() as any).sent ? tr('pas encore réglés') : nDays ? `${tr(pl(nDays) ? '{n} jours' : '{n} jour', { n: nDays })} · ${esc(new Date(`2026-01-01T${remindCfg().time}`).toLocaleTimeString(LOC(), { hour: 'numeric', minute: '2-digit' }))}` : tr('aucun jour choisi'), remind)}
+    <div class="set-g"><button class="set-h" data-action="days-open" data-rm="1">${ic('calendar')}<span class="grow"><b>${tr('Mes jours et rappels')}</b><small>${daysSum()}</small></span>${ic('chevR', 'chev')}</button></div>
     ${cyFirst ? cyRow : ''}
     ${cloudUser() ? group('others', 'eye', 'Ce que voient les autres', shareOn() ? tr('tes séances, jamais tes charges') : tr('rien : tes séances restent pour toi'), othersHTML()) : ''}
     ${cloudOn() ? group('account', 'users', 'Compte et données', accountSummary(), accountHTML(`<div class="set-sub">${tr('Tes données')}</div>${dataHTML(true)}`) + (cloudUser() ? '' : `<div class="set-sub" style="margin-top:16px">${tr('Tes données')}</div>${dataHTML(true)}`)) : ''}   <!-- v0.9.73 : sans compte aussi, exporter et importer -->
@@ -166,17 +157,14 @@ VIEWS.settings = () => {
   <div class="card list set-groups">
     <div class="set-g"><button class="set-h" data-action="learn-list">${ic('bulb')}<span class="grow"><b>${tr('Comprendre')}</b><small>${tr('Séries, repos, protéines, sommeil : {n} fiches courtes et sourcées', { n: FICHES_N })}</small></span>${ic('chevR', 'chev')}</button></div>
     ${group('help', 'info', 'Aide et contact', tr('Questions fréquentes · nous écrire'), helpHTML())}
-    ${newsNew() ? '' : `<div class="set-g"><button class="set-h" data-action="news-open">${ic('zap')}<span class="grow"><b>${tr('Quoi de neuf')}</b><small>${tr('les dernières nouveautés')}</small></span>${ic('chevR', 'chev')}</button></div>`}
+    <div class="set-g"><button class="set-h" data-action="news-open">${ic('zap')}<span class="grow"><b>${tr('Quoi de neuf')}</b><small>Forme v${APP_VERSION}</small></span>${ic('chevR', 'chev')}</button></div>
   </div>
-  <div class="app-version"><span>Forme v${APP_VERSION}</span><button class="tinted" data-action="force-update">${ic('history')}${tr('Mettre à jour')}</button></div>
   <input type="file" id="import-file" accept="application/json,.json" hidden>`;
 };
 
 /* ---------- Rappels ----------
    Sans serveur, une app web ne peut pas programmer une notification quand elle est fermée.
    L'agenda du téléphone, lui, le fait très bien : on lui donne un fichier .ics (événements répétés chaque semaine). */
-export const REMIND_DAYS = { 1: [1], 2: [1, 4], 3: [1, 3, 5], 4: [1, 2, 4, 5], 5: [1, 2, 3, 5, 6], 6: [1, 2, 3, 4, 5, 6], 7: [0, 1, 2, 3, 4, 5, 6] };
-/** Réglage des rappels ; proposé d'après le nombre de séances par semaine tant qu'on n'a rien choisi. */
 /* ---------- Réglages › Données : où est quoi, sans ambiguïté ---------- */
 export function dataSummary() {
   if (cloudUser()) { const o = cloudState(), at = o.syncAt || o.backupAt; return at ? `${tr('sur ton compte')} · ${agoTxt(at)}` : tr('sur ton compte'); }
@@ -213,12 +201,17 @@ export function dataHTML(inAccount = false) {
     ${inAccount ? '' : syncLine()}${file}`;
 }
 
+/** Réglage des rappels, à modifier. v0.10.282 : plus de jours d'office (« lundi, mercredi, vendredi » s'allumaient ici, et rien dans « Mes jours »). */
 export function remindCfg() {
   const st = S.settings;
-  if (!st.remind || !Array.isArray(st.remind.days)) st.remind = { days: [...(REMIND_DAYS[Math.min(7, Math.max(1, st.perWeek || 3))])], time: '18:00', weigh: '' };
+  if (!st.remind || !Array.isArray(st.remind.days)) st.remind = { days: [], time: '18:00', weigh: '' };
   if (!/^\d\d:\d\d$/.test(st.remind.time || '')) st.remind.time = '18:00';
   return st.remind;
 }
+/** Le même, seulement pour lire : ouvrir le Profil ne crée rien (des jours vides partaient au compte et effaçaient ceux choisis sur l'autre téléphone). */
+export const remindNow = (): any => { const r: any = S.settings.remind, o = r && Array.isArray(r.days) ? r : { days: [], time: '18:00', weigh: '' }; return /^\d\d:\d\d$/.test(o.time || '') ? o : { ...o, time: '18:00' }; };
+/** Ce que l'agenda contient : jours, heure, pesée. */
+export const remindKey = () => { const c = remindNow(); return `${(myDays() || []).join()}|${c.time}|${c.weigh || ''}`; };
 /** Fichier d'agenda (iCalendar) : séances les jours choisis, et pesée du matin si demandée. */
 export function remindIcs(cfg, link = '', now = new Date()) {
   const BY = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
@@ -239,12 +232,12 @@ export function remindIcs(cfg, link = '', now = new Date()) {
     'END:VCALENDAR'].map((l) => (l.length > 60 ? l.match(/.{1,60}/gu).join('\r\n ') : l)).join('\r\n') + '\r\n';
 }
 export function downloadReminders() {
-  const cfg = remindCfg();
-  if (!cfg.days.length && !cfg.weigh) { toast(tr('Choisis au moins un jour')); return; }
-  const blob = new Blob([remindIcs(cfg, appUrl())], { type: 'text/calendar;charset=utf-8' }), a = document.createElement('a');
+  const cfg = remindCfg(), days = myDays() || [];   // seulement les jours choisis
+  if (!days.length && !cfg.weigh) { toast(tr('Choisis au moins un jour')); return; }
+  const blob = new Blob([remindIcs({ ...cfg, days }, appUrl())], { type: 'text/calendar;charset=utf-8' }), a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = 'forme-rappels.ics'; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  (cfg as any).sent = true; (cfg as any).sentDays = cfg.days.join(); save(); render();
+  (cfg as any).sent = true; (cfg as any).sentDays = days.join(); (cfg as any).sentKey = remindKey(); save(); render();
   toast(tr('Ouvre le fichier : ton agenda ajoute les rappels'));
 }
 
@@ -266,7 +259,7 @@ export function editTplView(t) {
   <button class="plain" data-action="edit-tpl" data-id="" style="margin:0 0 10px 0">${ic('chevL')}${tr('Profil')}</button>
   <div class="card">
     <label class="field"><span>${tr('Nom de la séance')}</span><input value="${esc(tr(t.name))}" data-tid="${t.id}" data-tf="name"></label>
-    <label class="switch-row" style="margin-top:8px"><span><b>${tr('Dans la rotation')}</b><small>${tr('Proposée à son tour sur l\'accueil')}</small></span><input type="checkbox" class="switch" data-tid="${t.id}" data-tf="rotation" ${t.rotation ? 'checked' : ''}></label>
+    <label class="switch-row" style="margin-top:8px"><span><b>${tr('À tour de rôle')}</b><small>${tr('Proposée à son tour sur l\'accueil')}</small></span><input type="checkbox" class="switch" data-tid="${t.id}" data-tf="rotation" ${t.rotation ? 'checked' : ''}></label>
     ${turnHTML(t)}
   </div>
   ${n ? `<div class="section-label">${tr(pl(n) ? '{n} exercices' : '{n} exercice', { n })} · ${tr('touche pour régler')}</div>` : ''}
@@ -316,7 +309,7 @@ function stageHTML() {
    d'utilisation, où se trouve le contact. Pour un problème, la version et l'appareil sont copiés d'abord
    (jamais de données de santé, de poids ni de charges). */
 export const FAQ: [string, string][] = [
-  ['Comment sont calculées mes calories ?', 'Forme estime ta dépense : ton métabolisme au repos × ton activité de la journée, plus tes séances. Puis elle ajoute un léger surplus pour le muscle, ou retire un peu pour la sèche. Le détail est dans Profil › Mon plan.'],
+  ['Comment sont calculées mes calories ?', 'Forme estime ta dépense : ton métabolisme au repos × ton activité de la journée, plus tes séances. Puis elle ajoute un léger surplus pour le muscle, ou retire un peu pour la sèche. Le détail est dans Profil › Mon objectif.'],
   ['Mes calories changent-elles toutes seules ?', 'Non. Si ton poids s\'écarte de la courbe pendant 2 semaines, un conseil apparaît dans Nutrition avec un bouton « Passer à … kcal ». Rien ne change sans ton appui.'],
   ['Pourquoi la charge proposée a-t-elle changé ?', 'Quand tu réussis toutes tes séries, la charge ou les répétitions montent à la séance suivante. Si c\'est trop dur, elle reste ou baisse. Après une coupure de 10 jours ou plus, tu reprends un peu plus léger.'],
   ['Je ne suis pas à la salle aujourd\'hui', 'Accueil › « Autre séance » › « Chez moi, en voyage ». Dis ce que tu as sous la main : l\'app remplace ce qui n\'est pas faisable. Ton programme et tes charges ne changent pas.'],

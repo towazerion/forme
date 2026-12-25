@@ -533,7 +533,7 @@ export function openUnlock(fromRestore = false) {
    Réglages › Compte
    ========================================================= */
 export function accountSummary() {
-  if (!cloudUser()) return tr('non connecté');
+  if (!cloudUser()) return backupDue() && !S.lastBackup ? `<span class="set-warn">${tr('aucune copie de tes données')}</span>` : tr('non connecté');
   const o = cloudState();
   const at = o.syncAt || o.backupAt;
   return at ? tr('synchronisé {x}', { x: agoTxt(at) }) : esc(cloudUser().email || tr('connecté'));
@@ -563,7 +563,7 @@ export function othersHTML() {
     <p class="small muted" style="margin-top:12px">${tr('Jamais montrés à personne : tes charges, ton poids, tes repas et ton cycle.')}</p>`;
 }
 export function accountHTML(extra = '') {
-  if (!cloudUser()) return `<p class="small muted" style="margin-bottom:10px">${tr('Un compte sauvegarde tes données et te permet de t\'entraîner avec tes amis. Sans compte, tout reste sur ce téléphone.')}</p>
+  if (!cloudUser()) return `<p class="small muted" style="margin-bottom:10px">${tr('Un compte sauvegarde tes données et te permet de t\'entraîner avec tes amis.')}</p>
     <button class="primary block" data-action="fr-signin">${tr(S.owner ? 'Me reconnecter' : 'Créer mon compte ou me connecter')}</button>
     <span class="small acc-privacy"><a href="confidentialite.html" target="_blank" rel="noopener">${tr('Confidentialité')}</a> · <a href="conditions.html" target="_blank" rel="noopener">${tr('Conditions d\'utilisation')}</a></span>`;
   const o = cloudState(), p = o.profile || {};

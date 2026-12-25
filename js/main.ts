@@ -2,11 +2,12 @@ import { ACTIONS_MEET } from './meet.ts';
 import { movesWait, ACTIONS_MOVES } from './moves.ts';
 import { ACTIONS_FIND, paintFind } from './find.ts';
 import { ACTIONS_OTHER } from './other.ts';
+import { ACTIONS_RHYTHM } from './rhythm.ts';
 import { ACTIONS_AWAY, gearNow } from './away.ts';
 import { ACTIONS_REST, RB, closeBig, comingUp, nextWords } from './restbig.ts';
 import { ACTIONS_PACE, inSess, quitExtra, dropSession, markPace } from './pace.ts';
 import { ACTIONS_FOODLOG, keepScan, readCustom, scanOf, trayAdd, trayStart } from './foodlog.ts';
-import { ACTIONS_DAY, askAdapt } from './day.ts';
+import { ACTIONS_DAY, askAdapt, remindSet, remindTime } from './day.ts';
 import { merge3 } from './merge.ts';
 import { ACTIONS_STEPS, stepInput, stepsAsk } from './steps.ts';
 import { bestNow, repsNow, setTxt } from './live.ts';
@@ -55,7 +56,7 @@ import { ACTIONS_PUBLIC } from './public.ts';
 import { pauseOn, pauseSet } from './rank.ts';
 import { canRerender, countUp, render, repaintColors, PAGES } from './render.ts';
 import { CELEB, chainOf, closeCeleb, finishSession, levelAfter, logOutcome, openMemo, openSetEdit, roundTo, sessionEnough, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, takeSuggested, uniOf, upLoad, downLoad, freeVariant, partOf, startNow, settleItems, liveW, sugFor, deloadOn, dropNow, dropLine, addedNew } from './session.ts';
-import { bugInfo, downloadReminders, remindCfg, xSummary, undoable } from './settings.ts';
+import { bugInfo, downloadReminders, xSummary, undoable } from './settings.ts';
 import { shareSend, shareSession } from './share.ts';
 import { ACTIONS_SOCIAL, handleIncoming, incomingFromUrl, social } from './social.ts';
 import { csvExport, openMuscle } from './stats.ts';
@@ -323,12 +324,18 @@ function planRepaint() {
     while (nw.firstChild && nw.firstChild !== nh) old.insertBefore(nw.firstChild, hand);
   }, 350);
 }
-/** Termine le parcours : applique le plan (sauf si on n'a rien changé en revoyant), puis ferme. */
 const undoPart = () => ({ settings: S.settings, weights: S.weights });   // jamais S.cycle : « Annuler » le programme ne doit pas éteindre une grossesse déclarée
+const PPL: Record<string, string> = { Push: 'pousser : pectoraux, épaules, triceps', Pull: 'tirer : dos, biceps', Legs: 'jambes et fessiers' };
+/** Avant un changement de programme : back = planUndo() ; après : const annuler = back(). Ce qui arrive d'ailleurs entre-temps reste. */
+export function planUndo() {
+  const undo = JSON.stringify([S.templates, undoPart()]);
+  return () => { const done = JSON.stringify(undoPart()); return () => { const [t, was] = JSON.parse(undo); S.templates = t; Object.assign(S, merge3(JSON.parse(done), undoPart(), was, 'remote')); save(); render(true); toast(tr('Ton programme d\'avant est revenu')); }; };
+}
+/** Termine le parcours : applique le plan (sauf si on n'a rien changé en revoyant), puis ferme. */
 export function obFinish(apply) {
   const d = UI.obP || obDraft();
   obRead(d);
-  const undo = apply && S.onboarded && S.sessions.length ? JSON.stringify([S.templates, undoPart()]) : '';
+  const undo = apply && S.onboarded && S.sessions.length ? planUndo() : null;
   if (d.name) S.settings.name = d.name;
   if (d.level === 'adv' && S.settings.advanced == null) S.settings.advanced = true;   // v0.9.35 : confirmé → mode avancé d'office (réglable)
   // v0.10.236 : les haltères qu'on a vraiment à la maison (toute la progression en dépend)
@@ -359,8 +366,7 @@ export function obFinish(apply) {
   if (!S.sessions.length) S.settings.news = NEWS_N;   // nouvelle personne : rien n'est « nouveau » pour elle
   S.onboarded = true; UI.ob = 0; UI.obP = null; UI.obOpen = false; keepOldRank();   // v0.10.245 : jamais d'« ancien rang » pour un nouveau
   save(); render(true); renderOnboard();
-  const done = undo && JSON.stringify(undoPart());
-  if (apply) toast(first ? tr('Programme prêt, {x} !', { x: S.settings.name || tr('bienvenue') }) : tr('Programme et nutrition refaits'), undo ? () => { const [t, was] = JSON.parse(undo); S.templates = t; Object.assign(S, merge3(JSON.parse(done), undoPart(), was, 'remote')); save(); render(true); toast(tr('Ton programme d\'avant est revenu')); } : undefined);
+  if (apply) toast(first ? tr('Programme prêt, {x} !', { x: S.settings.name || tr('bienvenue') }) : tr('Programme et nutrition refaits'), undo ? undo() : undefined);
 }
 
 /** Barre d'onglets construite une fois : l'indicateur glisse d'un onglet à l'autre. */
@@ -682,7 +688,6 @@ export const ACTIONS = {
     const sm = b.closest('.theme-row')?.querySelector('small'); if (sm) sm.textContent = themeTxt(b.dataset.t);
     if (document.querySelector('canvas.chart')) render(); else { repaintColors(); ambient(); }   // les courbes se redessinent ; sinon seulement les couleurs de la page
   },
-  'remind-day': (b) => { const c = remindCfg(), d = +b.dataset.d; c.days = c.days.includes(d) ? c.days.filter((x) => x !== d) : [...c.days, d].sort(); c.picked = c.days.length > 0; save(); buzz(8); render(); },
   'remind-ics': () => downloadReminders(),
   'ob-place': (b) => { const d = UI.obP; obRead(d); if (placeOf(d) === b.dataset.v) return; Object.assign(d, placeDefaults(b.dataset.v)); goalReset(d); buzz(6); renderOnboard(true); },
   'ob-have': (b) => { const d = UI.obP; obRead(d); Object.assign(d, haveToggle(d, b.dataset.k)); buzz(6); renderOnboard(true); },
@@ -1134,7 +1139,7 @@ export const ACTIONS = {
   'timer-stop': () => { stopTimer(); if (document.activeElement === document.body || (document.activeElement as HTMLElement)?.closest?.('#timerbar')) (document.querySelector('#view [data-action="set-done"]') as HTMLElement | null)?.focus?.({ preventScroll: true }); },
 
   'edit-tpl': (el) => { UI.editTpl = el.dataset.id || null; UI.openX = null; render(true, UI.editTpl ? 'fwd' : 'back'); },
-  't-add': () => openChoices(tr('Nouvelle séance'), [...Object.entries<any>(MODELS).map(([n, list]) => ({ action: 't-model', data: { m: n }, html: `<b>${esc(tr(n))}</b><span class="mrow">${[...new Set<any>(list.map(groupOf))].map((g) => muscleBadge(g, 22)).join('')}</span>` })),
+  't-add': () => openChoices(tr('Nouvelle séance'), [...Object.entries<any>(MODELS).map(([n, list]) => ({ action: 't-model', data: { m: n }, html: `<b>${esc(tr(n))}</b>${PPL[n] ? `<span class="small muted">${tr(PPL[n])}</span>` : ''}<span class="mrow">${[...new Set<any>(list.map(groupOf))].map((g) => muscleBadge(g, 22)).join('')}</span>` })),
     { action: 't-cardio', html: `<b>${ic('heart', 'cd-ic-in')}${tr('Séance cardio')}</b><span class="small muted">${tr('Marche, course, vélo, elliptique, rameur ou corde, par paliers')}</span>` },
     { action: 't-model', data: { m: '' }, html: `<b>${tr('Séance vide')}</b><span class="small muted">${tr('Tu choisis tes exercices un par un')}</span>` }]),
   // v0.10.245 : reprise allégée refusée, on garde son palier
@@ -1500,7 +1505,7 @@ export function boot() {
   oldRankBadge();
   mamaBoot();   // v0.10.231 : supplément d'allaitement après un an (js/mama.ts)
   // défis, liens (social.ts) ; amis en ligne, compte (friends.ts) ; onglet Amis (amis.ts)
-  Object.assign(ACTIONS, ACTIONS_FIND, ACTIONS_OTHER, ACTIONS_MOVES, ACTIONS_MEET, ACTIONS_AWAY, ACTIONS_PACE, ACTIONS_REST, ACTIONS_STEPS, ACTIONS_CYCLE, ACTIONS_MAMA, ACTIONS_OBPLAN, ACTIONS_FLOW, ACTIONS_MOB, ACTIONS_PROG, ACTIONS_HIST, ACTIONS_REC, ACTIONS_WATER, ACTIONS_TOOLS, ACTIONS_LEARN, ACTIONS_CIRC, ACTIONS_SKILL, ACTIONS_LIFTS, ACTIONS_OUT, ACTIONS_NEWS, ACTIONS_MT, ACTIONS_DAY, ACTIONS_FOODLOG);
+  Object.assign(ACTIONS, ACTIONS_FIND, ACTIONS_OTHER, ACTIONS_RHYTHM, ACTIONS_MOVES, ACTIONS_MEET, ACTIONS_AWAY, ACTIONS_PACE, ACTIONS_REST, ACTIONS_STEPS, ACTIONS_CYCLE, ACTIONS_MAMA, ACTIONS_OBPLAN, ACTIONS_FLOW, ACTIONS_MOB, ACTIONS_PROG, ACTIONS_HIST, ACTIONS_REC, ACTIONS_WATER, ACTIONS_TOOLS, ACTIONS_LEARN, ACTIONS_CIRC, ACTIONS_SKILL, ACTIONS_LIFTS, ACTIONS_OUT, ACTIONS_NEWS, ACTIONS_MT, ACTIONS_DAY, ACTIONS_FOODLOG);
   ACTIONS['scan-refresh'] = () => { const c = UI.portion?.code; if (c) lookupBarcode(c, true); };
   const CSV_MAX = 20e6, BACKUP_MAX = 100e6;   // historique CSV : 20 Mo ; sauvegarde (photos comprises, une par mois pendant des années) : 100 Mo
   const ONCE = new Set(['ob-end', 'ob-skip', 'set-done', 'celeb-close', 'finish', 'meal-copy', 'day-copy', 'meal-custom', 'act-add', 'x-pick', 'portion-ok', 'sheet-ok', 'amrap-ok', 'meal-add', 'mt-add', 'finish-light', 'share-send', 'food', 'cd-skip', 'cd-pause', 'ob-next', 'ob-back', 'set-undo', 'meal-quick', 'set-add', 'sx-del']);   // v0.10.109 : finish-light aussi (double toucher)
@@ -1595,7 +1600,7 @@ export function boot() {
       return save();
     }
     // v0.10.161 : heure de rappel vidée : on remet l'heure gardée dans le champ au lieu d'enregistrer un vide (18:00 en silence)
-    if (t.dataset.remind) { if (t.dataset.remind === 'time' && !/^\d\d:\d\d$/.test(t.value)) { t.value = remindCfg().time; return; } remindCfg()[t.dataset.remind] = t.value; (remindCfg() as any).sent = true; save(); return; }
+    if (t.dataset.remind) { if (t.dataset.remind === 'time' && !/^\d\d:\d\d$/.test(t.value)) { t.value = remindTime(); return; } remindSet(t.dataset.remind, t.value); return; }
     if (t.dataset.card) return cardChange(t);   // feuille de partage des cartes (js/cards.ts)
     if (t.dataset.cloud) return accountChange(t);   // compte en ligne (js/friends.ts)
     if (t.dataset.mama) return mamaChange(t);   // grossesse, post-partum (js/mama.ts)

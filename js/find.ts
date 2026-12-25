@@ -25,8 +25,9 @@ export const SPOTS: Go[] = [
   ['plus', 'Séance libre', 'Accueil › Autre séance', 'other-session', {}, 'vide improviser freestyle empty'],
   ['history', 'Ajouter une séance passée', 'Progrès › Historique', 'he-past', {}, 'oubliee oublie rattraper past forgotten log'],
   ['history', 'Corriger ou supprimer une séance', 'Progrès › Historique', 'hist-go', {}, 'modifier effacer erreur anciennes seances historique passee passees edit delete history past fix'],
-  ['calendar', 'Mes jours de séance', 'Accueil › Autre séance', 'days-open', {}, 'a venir prochaines seances semaine upcoming next planning repos semaine lundi schedule days rest jours agenda calendrier'],
-  ['sun', 'Je pars quelques jours', 'Mes jours de séance', 'days-open', {}, 'vacances pause serie absence holiday vacation away streak'],
+  ['clock', 'Mon rythme', 'Profil › Mon programme', 'rhythm-open', {}, 'duree frequence temps par seance nombre de seances par semaine minutes rythme plus court plus long length duration frequency how long how many workouts per week pace schedule'],
+  ['calendar', 'Mes jours et rappels', 'Accueil › Autre séance', 'days-open', {}, 'a venir prochaines seances semaine upcoming next planning repos semaine lundi schedule days rest jours agenda calendrier'],
+  ['sun', 'Je pars quelques jours', 'Mes jours et rappels', 'days-open', {}, 'vacances pause serie absence holiday vacation away streak'],
   ['heart', 'Maladie ou blessure', 'Accueil', 'sick-open', {}, 'malade grippe covid fievre rhume douleur blessure genou epaule dos menager sick injury operation chirurgie arthrose tendinite sciatique lumbago hernie entorse surgery arthritis tendonitis sciatica'],
   ['shield', 'Ménager une zone', 'Maladie ou blessure', 'care-open', {}, 'douleur genou epaule dos coude poignet cheville hanche tendinite sciatique lumbago arthrose reeducation injury knee shoulder back ankle hip tendonitis'],
   ['sliders', 'Mes disques, ma barre et mes haltères', 'Profil › Mon matériel', 'gear-open', {}, 'plaques poids materiel plates bar dumbbells equipment gear'],
@@ -35,12 +36,13 @@ export const SPOTS: Go[] = [
   ['food', 'Régime et allergies', 'Profil', 'find-set', { k: 'diet' }, 'vegetarien vegan sans porc gluten lactose fruits a coque allergie intolerance halal diet allergy vegetarian'],
   ['eye', 'Ce que voient les autres', 'Profil › Réglages', 'find-set', { k: 'others' }, 'partager partage prive public visible visibilite fil moments photo privacy share hide'],
   ['bell', 'Sons, voix et notification', 'Profil › Réglages › Pendant la séance', 'find-set', { k: 'session' }, 'bip vibration annonce temps de repos chrono minuterie mode avance advanced sound voice notifications beep rest timer'],
-  ['bell', 'Rappels', 'Profil › Réglages', 'find-set', { k: 'remind' }, 'notification agenda alarme heure reminder calendar'],
+  ['bell', 'Rappels dans mon agenda', 'Mes jours et rappels', 'days-open', { rm: '1' }, 'rappel notification agenda alarme heure reminder calendar'],
   ['database', 'Sauvegarde, export et import', 'Profil › Réglages', 'find-set', { k: 'data' }, 'connecter connexion deconnecter login mot passe google exporter importer sauvegarder sauver enregistrer perdre compte donnees csv strong hevy supprimer effacer telephone log login sign password backup export import account delete tableur excel'],
   ['drop', 'Cycle, grossesse et ménopause', 'Profil › Réglages', 'find-set', { k: 'cycle' }, 'regles enceinte accouchement post partum allaitement allaiter cesarienne perinee fuites urinaires diastasis bebe maman naissance fausse crampes spm endometriose bouffees chaleur osteoporose contraception pilule period pregnancy pregnant postpartum baby menopause breastfeeding c section pelvic leaks leaking miscarriage cramps endometriosis hot flashes osteoporosis birth control'],
   ['info', 'Aide et contact', 'Profil › Réglages', 'find-set', { k: 'help' }, 'question bug probleme ecrire faq support help contact'],
-  ['target', 'Mon plan et mes calories', 'Profil', 'plan-go', {}, 'maigrir mincir grossir regime age taille sexe niveau objectif poids perdre perte prendre muscle seche proteines goal calories protein weight lose gain plan materiel regime vegetarien vegan allergie'],
-  ['sliders', 'Régler mon objectif à la main', 'Profil › Mon plan', 'plan-go', { h: '1' }, 'date poids vise calories proteines manuel manual goal seances par semaine'],
+  ['target', 'Mon objectif et mes calories', 'Profil', 'plan-go', {}, 'maigrir mincir grossir regime age taille sexe niveau objectif poids perdre perte prendre muscle seche proteines goal calories protein weight lose gain plan materiel regime vegetarien vegan allergie'],
+  ['sliders', 'Régler mon objectif à la main', 'Profil › Mon objectif', 'plan-go', { h: '1' }, 'date poids vise calories proteines manuel manual goal'],
+  ['bulb', 'Les mots de la salle', 'Comprendre', 'learn', { id: 'mots' }, 'vocabulaire lexique glossaire definition rep serie repetition vocabulary glossary terms jargon'],
   ['food', 'Ajouter un repas', 'Nutrition', 'meal-add', {}, 'manger aliment calories noter food meal log'],
   ['camera', 'Scanner un produit', 'Nutrition › Ajouter un repas', 'meal-add', {}, 'code barres barcode scan'],
   ['food', 'Recettes et courses', 'Nutrition', 'rc-open', {}, 'cuisine liste ingredients recipe groceries shopping'],
@@ -54,7 +56,7 @@ export const SPOTS: Go[] = [
   ['trophy', 'Niveau de force', 'Accueil', 'rank-open', {}, 'rang bronze argent or platine diamant elite level rank'],
   ['scale', 'Calculer mon max', 'Progrès › Force', 'mx-open', {}, '1rm rm calculer calculateur calculator charge maximale'],
   ['activity', 'Cycle de progression', 'Profil › Mon programme', 'period-open', {}, 'bloc periodisation progression block periodization'],
-  ['sliders', 'Mon âge et ma taille', 'Profil › Mon plan', 'pf-edit', {}, 'niveau age height level'],
+  ['sliders', 'Mon âge et ma taille', 'Profil › Mon objectif', 'pf-edit', {}, 'niveau age height level'],
   ['dumbbell', 'Tous les exercices', 'Progrès › Force', 'ex-browse', {}, 'catalogue liste mouvement demo exercises'],
   ['zap', 'Circuits guidés', 'Accueil › Autre séance', 'ci-list', {}, 'hiit abdos maison cardio circuit abs'],
   ['target', 'Défis solo', 'Accueil › Autre séance', 'sk-list', {}, 'traction pompes planche challenge pull up push up plank'],
@@ -68,7 +70,7 @@ export const SPOTS: Go[] = [
   ['users', 'Amis, clubs et défis', 'Amis', 'goto', { tab: 'friends' }, 'inviter invitation rendez vous social ajouter ami partager fil club duel friends share'],
   ['trophy', 'Classement de la semaine', 'Amis', 'am-board', {}, 'ranking leaderboard place semaine amis'],
   ['swords', 'Duels et défis entre amis', 'Amis › Défis', 'am-tab', { k: 'challenges' }, 'duel challenge competition rejoindre lancer'],
-  ['info', 'Quoi de neuf', 'Profil', 'news-open', {}, 'nouveaute version news'],
+  ['info', 'Quoi de neuf', 'Profil', 'news-open', {}, 'nouveaute version news mettre a jour mise a jour update'],
 ];
 /** Ce qui n'existe pas pour cette personne ne se propose pas. */
 const shown = (p: Go) => (p[3] === 'fr-signin' ? !cloudUser() && cloudOn() : p[4].k === 'others' || p[3] === 'am-tab' ? !!cloudUser() : p[3] === 'am-board' ? weekBoard().length > 1 : p[3] === 'period-open' ? !!S.settings.advanced : p[3] === 'away-open' ? S.templates.some((t) => !isCardio(t) && !t.emergency) : true);
@@ -76,7 +78,9 @@ const LINK = /^(?:changer|modifier|se|combien|faire|voir|comment|je|j|veux|a|au|
 const words = (q: string) => { const W = fold(q).split(/[^a-z0-9]+/).filter(Boolean), K = W.filter((w) => !LINK.test(w)); return K.length ? K : W; };
 /** Note d'un texte pour ces mots : tous doivent y être, au début d'un mot. mid : le milieu d'un mot compte aussi (noms d'exercices ; ailleurs, « couché » trouvait l'accouchement et « pause » la ménopause). 0 : non. */
 export function hitScore(W: string[], title: string, more = '', mid = false) {
-  const t = fold(title), m = fold(more), at = (s: string, w: string) => (s.startsWith(w) ? 3 : new RegExp(`[^a-z0-9]${w}`).test(s) ? 2 : mid && s === t && w.length > 3 && s.includes(w) ? 1 : 0);
+  const t = fold(title), m = fold(more), own = t.replace(/^(?:mon|ma|mes|my) /, ''),   // « Mon objectif et mes calories » commence par « objectif »
+    // le mot entier passe devant son début : « plan » trouvait d'abord « planche » (Défis solo), et « objectif », les objectifs de charge
+    at = (s: string, w: string) => { const n = s.startsWith(w) || (s === t && own.startsWith(w)) ? 3 : new RegExp(`[^a-z0-9]${w}`).test(s) ? 2 : mid && s === t && w.length > 3 && s.includes(w) ? 1 : 0; return n > 1 && new RegExp(`(?:^|[^a-z0-9])${w}(?:[^a-z0-9]|$)`).test(s) ? n + 0.5 : n; };
   const both = (w: string) => at(t, w) * 3 || at(` ${m}`, w);
   let n = 0; for (const w of W) { const a = both(w) || (w.length > 3 && w.endsWith('s') ? both(w.slice(0, -1)) : 0); if (!a) return 0; n += a; }
   return n;
@@ -105,7 +109,7 @@ function findW(W: string[]): { l: string; hits: Hit[] }[] {
   return out.filter((x) => x.hits.length);
 }
 const row = (h: Hit) => `<button class="food-row mob-row" data-action="${h.a}" ${Object.entries(h.d).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')}><span class="learn-ic">${ic(h.ic)}</span><span class="grow"><b>${esc(h.t.replace(/ \((?:secondes|seconds)[^)]*\)/, ''))}</b><br><span class="small muted">${esc(h.s)}</span></span>${ic('chevR', 'chev')}</button>`;
-const TRY = ['Mes jours de séance', 'Ajouter une séance passée', 'Mon plan et mes calories', 'Mon matériel et mon lieu', 'Maladie ou blessure', 'Tous les exercices', 'Amis, clubs et défis'];
+const TRY = ['Mes jours et rappels', 'Ajouter une séance passée', 'Mon objectif et mes calories', 'Mon matériel et mon lieu', 'Maladie ou blessure', 'Tous les exercices', 'Amis, clubs et défis'];
 export function findHTML(q = UI.findQ || '') {
   if (fold(q).replace(/[^a-z0-9]/g, '').length < 2) return `<div class="section-label" style="margin:16px 0 6px">${tr('Souvent cherché')}</div>${TRY.map((t) => SPOTS.find((p) => p[1] === t)!).map(([i, t, s, a, d]) => row({ ic: i, t: tr(t), s: tr(s), a, d, n: 1 })).join('')}`;
   const G = findAll(q);

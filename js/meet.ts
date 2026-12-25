@@ -59,7 +59,7 @@ export const whenTxt = (m: { at: number; day: string }, today = dk()) => tr('{d}
 
 /** Heure proposée d'office : celle de mes rappels si je l'ai réglée, sinon l'heure habituelle de mes dernières séances. 18:00 jamais confirmé est la valeur d'office, pas un choix (choisir ses jours suffisait à l'imposer). */
 export function usualMin() {
-  const r: any = S.settings.remind, t = /^(\d\d):(\d\d)$/.exec(r?.picked && (r.sent || r.time !== '18:00') ? r.time || '' : ''); if (t) return +t[1] * 60 + +t[2];
+  const r: any = S.settings.remind, t = /^(\d\d):(\d\d)$/.exec(r?.picked && (r.sent || r.timeSet || r.time !== '18:00') ? r.time || '' : ''); if (t) return +t[1] * 60 + +t[2];
   const L = S.sessions.slice(-8).filter((s) => s.end && s.duration).map((s) => minOf(s.end - s.duration * 1000)).sort((a, b) => a - b);
   return L.length ? Math.min(22 * 60, Math.max(6 * 60, Math.round(L[L.length >> 1] / 30) * 30)) : 18 * 60;
 }

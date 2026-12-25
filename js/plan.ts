@@ -649,6 +649,11 @@ export function ownOf(d) {
   return (t): boolean => !t.emergency && !!(t.own || (t.cardio ? p && (p.cardio || 'none') === 'none' : p?.own || !made.has(norm(t.name))));
 }
 export const myOwn = () => { const mine = ownOf(S); return S.templates.filter((t: any) => (t.cardio || t.exercises?.length) && mine(t)); };
+/** Exercices changés, ajoutés ou retirés à la main dans le programme construit par l'app. */
+export function progTouched(p = profileOf()) {
+  const names = (ts) => ts.filter((t) => t.rotation !== false && !t.cardio).map((t) => t.exercises.map((x) => norm(x.name)).join('|')).join('/'), now = names(S.templates);
+  return now !== names(buildProgram(p)) && now !== names(asBefore(p));
+}
 /** Applique un profil complet : programme, nutrition, objectif de poids, pesée du jour. */
 export function applyPlan(p, weight, goalKg, months, { keepProgram = false, swaps = null, mine = null, auto = false }: { keepProgram?: boolean; swaps?: any; mine?: any[] | null; auto?: boolean } = {}) {
   const k = dk();
@@ -692,6 +697,7 @@ export function applyPlan(p, weight, goalKg, months, { keepProgram = false, swap
     for (const t of next) for (const x of t.exercises) delete x.swapOf;
     // v0.9.58 : la charge est reprise, mais dans la fourchette du nouveau programme (objectif ou âge changés) :
     // même force estimée, au nombre de reps visé ; le poids du corps garde sa fourchette (elle a progressé)
+    const under: [any, any][] = [];   // v0.10.282 : moins de reps que la fourchette, parce que la charge ne pouvait pas descendre (une seule paire, barre vide)
     for (const t of next) t.exercises = t.exercises.map((x) => {
       const o = known.get(norm(x.name));
       // v0.10.115 : un exercice au poids du corps sans charge (w vide) garde aussi sa fourchette (elle a progressé) ;
@@ -701,11 +707,16 @@ export function applyPlan(p, weight, goalKg, months, { keepProgram = false, swap
       if (x.bw || o.w == null || o.w <= 0) return { ...x, w: o.w ?? x.w, reps: o.reps ?? x.reps, min: o.min ?? x.min, max: o.max ?? x.max, fails: o.fails || 0, ...pre };
       const reps = Math.min(x.max, Math.max(x.min, o.reps)), inc = x.inc || 2.5;
       const w = reps === o.reps ? o.w : Math.max(inc, roundTo((o.w * (1 + Math.min(12, o.reps) / 30)) / (1 + Math.min(12, reps) / 30), inc));
-      return { ...x, w, reps, fails: 0, ...(reps === o.reps ? pre : {}) };
+      const n = { ...x, w, reps, fails: 0, ...(reps === o.reps ? pre : {}) }; if (o.reps > 0 && o.reps < x.min) under.push([n, o]);
+      return n;
     });
     keepStages(next);
+    // v0.10.282 : un exercice qui quitte le programme garde sa charge du moment (baissée à la main de 40 à 20 kg, elle revenait à 40 avec lui)
+    const stay = new Set(next.flatMap((t) => t.exercises.map((x) => norm(x.name)))), lib: any = S.library || (S.library = {});
+    for (const t of S.templates) if (t.rotation && !t.cardio) for (const x of t.exercises as any[]) { const k = norm(x.name); if (!stay.has(k) && known.get(k) === x && (x.w != null || x.bw)) lib[k] = { w: x.w, reps: x.reps, min: x.min, max: x.max, inc: x.inc, fails: x.fails || 0, bw: !!x.bw, ...(x.pre ? { pre: x.pre } : {}) }; }
     S.templates = next; keepOwn();
     alignLoads();   // v0.10.238 : charges recalculées, sur les crans
+    for (const [n, o] of under) if (n.w >= o.w) Object.assign(n, { w: o.w, reps: o.reps });   // toujours pas plus léger : les reps restent (6 reps ratées à 8 kg en redevenaient 10)
   }
   if (!S.settings.seasonStart) S.settings.seasonStart = k;
 }
@@ -745,8 +756,7 @@ export function levelUpApply(today = dk()) {
   const u = levelUpState(today);
   if (!u?.ready) return null;
   const p = profileOf(), np = { ...p, level: u.to };
-  const names = (ts) => ts.filter((t) => t.rotation !== false && !t.cardio).map((t) => t.exercises.map((x) => norm(x.name)).join('|')).join('/');
-  const now = names(S.templates), untouched = now === names(buildProgram(p)) || now === names(asBefore(p));
+  const untouched = !progTouched(p);
   // v0.10.168 : l'objectif de séances par semaine réglé à la main reste
   if (untouched) { const pw = S.settings.perWeek; applyPlan(np, null, null, null, { keepProgram: false, auto: true }); if (pw != null) S.settings.perWeek = pw; }
   else {
@@ -788,7 +798,12 @@ export function altFor(g, pattern, allow, taken) {
 /** Parcours cardio déjà commencés : on garde le palier atteint (s'il est plus loin). Sert aussi à l'aperçu de « Refaire mon programme ». */
 export function keepStages(next) {
   const was = new Map<any, any>(S.templates.filter((t) => t.cardio).map((t) => [t.cardio.track, t.cardio]));
-  for (const t of next) if (t.cardio && was.has(t.cardio.track)) { const o = was.get(t.cardio.track); if (o.stage > t.cardio.stage) Object.assign(t.cardio, { stage: Math.min(o.stage, t.cardio.top ?? o.stage), ok: o.ok || 0, bad: o.bad || 0 }); }
+  for (const t of next) if (t.cardio && was.has(t.cardio.track)) {
+    // v0.10.282 : séances raccourcies puis rallongées (60 → 30 → 60 min) : le palier d'avant revient, s'il a six semaines au plus et que la personne est restée au dernier palier permis (hi)
+    const o = was.get(t.cardio.track), hi = o.hi && o.stage === o.top && daysBetween(o.hi.at, dk()) <= 42 ? o.hi : null, s = Math.max(o.stage, hi?.s || 0), top = t.cardio.top ?? s;
+    if (s > t.cardio.stage) Object.assign(t.cardio, { stage: Math.min(s, top), ok: s === o.stage ? o.ok || 0 : 0, bad: s === o.stage ? o.bad || 0 : 0 });
+    if (s > top) t.cardio.hi = { s, at: hi?.at || dk() };
+  }
   return next;
 }
 /** Le programme de ce profil, en une ligne : sert à savoir si un nouveau matériel y changerait quelque chose. */

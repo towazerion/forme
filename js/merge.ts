@@ -95,6 +95,7 @@ export function merge3(base, local, remote, prefer: Side = 'local', path = '') {
   if (path === 'settings.prevProg' && isObj(local) && isObj(remote) && !same(base, remote)) return prefer === 'local' ? local : remote;
   if (/^scans\.\d+$/.test(path) && isObj(local) && isObj(remote) && !same(base, remote)) return (remote.at || 0) > (local.at || 0) ? remote : local;
   if (base !== undefined && same(base, remote)) return local;
+  if (path === 'settings.remind' && isObj(local) && isObj(remote)) return mergeRemind(isObj(base) ? base : undefined, local, remote, prefer, path);
   if (isObj(local) && isObj(remote)) return mergeObj(isObj(base) ? base : undefined, local, remote, prefer, path);
   if (Array.isArray(local) && Array.isArray(remote)) {
     const k = listKey(path, Array.isArray(base) ? base : [], local, remote);
@@ -128,6 +129,17 @@ function mergeObj(base, local, remote, prefer: Side, path: string) {
     // v0.10.233 : exercice remplacé d'un côté pendant que l'autre progressait sur l'ancien : la charge suit le nom gardé (leg extension proposée à 220 kg, la charge de la presse)
     const mL = moved(local), mR = moved(remote), src = (local as any).name !== (remote as any).name ? (same((out as any).name, (local as any).name) ? local : remote) : mL && mR ? (prefer === 'local' ? local : remote) : mR ? remote : local;
     for (const f of PROG) { if (src[f] === undefined) delete out[f]; else out[f] = src[f]; }
+  }
+  return out;
+}
+/** v0.10.282 · Jours et rappels : les champs qui vont ensemble se prennent d'un seul côté, celui qu'une personne a vraiment réglé. Champ par champ, les jours d'office
+    (ou vides) d'un téléphone prenaient la marque « choisi » de l'autre : mardi et samedi devenaient lundi, mercredi, vendredi, ou rien. */
+const REMIND: [string[], (o) => boolean][] = [[['days', 'picked'], (o) => !!o.picked], [['time', 'timeSet'], (o) => !!(o.timeSet || o.sent)], [['sent', 'sentDays', 'sentKey'], (o) => !!o.sent]];
+function mergeRemind(base, local, remote, prefer: Side, path: string) {
+  const out: any = mergeObj(base, local, remote, prefer, path);
+  for (const [G, real] of REMIND) {
+    const mine = (o) => G.some((f) => !same(base?.[f], o[f])), [a, b] = prefer === 'local' ? [local, remote] : [remote, local], src = mine(a) && mine(b) ? (real(b) && !real(a) ? b : a) : mine(b) ? b : a;
+    for (const f of G) if (src[f] === undefined) delete out[f]; else out[f] = src[f];
   }
   return out;
 }

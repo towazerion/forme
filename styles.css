@@ -2078,7 +2078,7 @@ html.dark .act-strip > .ic, html.dark .act-add, html.dark .act-kcal, html.dark .
 .soc-share { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 14px; }
 .soc-share button { flex-direction: column; justify-content: center; gap: 4px; min-height: 60px; padding: 6px 4px; font-size: 0.7812rem; font-weight: 650; border-radius: 16px; }
 .soc-share .ic { width: 18px; height: 18px; margin: 0; }
-.plan-card .goal-chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+.plan-card .goal-chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .plan-card .goal-chips .chip { display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 8px 4px; font-size: 0.8125rem; }
 .daily-seg { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; margin: 0; }
 .plan-prof { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--hair); }
@@ -4232,3 +4232,15 @@ body:not(.fx-on) .streak-hero.on .flame-b { animation: none; }
 .sum-pic-who { margin: -4px 0 12px; }
 button.hero-muscles { width: auto; min-height: 0; padding: 0; border-radius: 10px; background: none; box-shadow: none; text-align: left; }
 @media (max-width: 18em) { .sum-acts { grid-auto-flow: row; } .sx-card > .row.nowrap { flex-wrap: wrap; } .sum-stats .stats.three > :last-child { grid-column: 1 / -1; } }
+
+/* v0.10.282 · Mon rythme ; mes jours et rappels */
+.rh-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+.rh-row .chip { min-height: 46px; padding: 0; justify-content: center; text-align: center; font-variant-numeric: tabular-nums; }
+.rh-say { margin-top: 16px; display: grid; gap: 8px; }
+.rh-say p { display: flex; gap: 10px; align-items: flex-start; }
+.rh-say .ic { flex: none; width: 18px; height: 18px; margin: 2px 0 0; color: var(--muted); }
+.prog-card .rh-line { width: 100%; margin: 0; padding: 12px 2px 14px; border-bottom: 1px solid var(--line, rgba(120, 120, 128, .16)); text-align: left; }
+.rh-line > .ic:first-child { flex: none; width: 20px; height: 20px; margin: 0; color: var(--muted); }
+.rm-box { margin-top: 16px; border-top: 1px solid var(--line, rgba(120, 120, 128, .16)); border-bottom: 1px solid var(--line, rgba(120, 120, 128, .16)); }
+.set-warn { color: var(--orange-ink); }
+@media (max-width: 18em) { .rh-row { grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); } .rh-row:has(> [data-k="minutes"]) { grid-template-columns: repeat(2, 1fr); } .plan-card .goal-chips { grid-template-columns: 1fr; } }

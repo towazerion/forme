@@ -1,6 +1,6 @@
 import { versus } from './live.ts';
 import { activeDuel, ordSfx } from './social.ts';
-import { meetOn, usualMin, hourTxt } from './meet.ts';
+import { meetOn, usualMin } from './meet.ts';
 import { calm } from './duo.ts';
 import { ACTIONS } from './main.ts';
 import { weekFriendsRow } from './after.ts';
@@ -15,19 +15,20 @@ import { mamaAlert, mamaNoGoal, mamaRestHero, mamaSoft, mamaQuiet, mamaLate } fr
 import { weekLog, pauseOn, perWeekOf, actCounts, pauseSet, pauseLeft } from './rank.ts';
 import { render } from './render.ts';
 import { recState, recovery, streak, deloadOn } from './session.ts';
-import { remindCfg } from './settings.ts';
+import { remindCfg, remindKey, remindNow } from './settings.ts';
+import { openRhythm } from './rhythm.ts';
 import { PROGS } from './proglib.ts';
 import { buzz, closeSheet, ic, showSheet, toast, openChoices } from './ui.ts';
 
 /* Forme · day.ts (v0.10.236) : que faire aujourd'hui, séance ou repos ?
    Avant, l'accueil disait « Séance à faire » tous les jours, même le lendemain d'une séance ou la semaine finie.
    - semaine complète : repos jusqu'à lundi ;
-   - jours choisis (Réglages › Rappels, ou « Mes jours » sur l'accueil) : séance ces jours-là, repos les autres ; une séance manquée se rattrape ;
+   - jours choisis (« Mes jours et rappels ») : séance ces jours-là, repos les autres ; une séance manquée se rattrape ;
    - sinon : repos si la plupart des muscles de la prochaine séance n'ont pas récupéré ce soir, et s'il reste assez de jours pour finir la semaine.
    Rien n'est bloqué : « Démarrer » reste toujours là. La série et le rang ne changent pas. */
 export type DayPlan = { k: 'done' | 'rest' | 'late' | 'go'; why?: 'week' | 'days' | 'muscles' | 'sick' | 'pause'; next?: string | null };
 
-/** Les jours choisis (0 = dimanche), seulement si la personne les a choisis elle-même (remindCfg en propose d'office pour l'agenda). */
+/** Les jours choisis (0 = dimanche), seulement si la personne les a choisis elle-même (avant 0.10.282, remindCfg en proposait d'office). */
 export const myDays = (): number[] | null => { const r = S.settings.remind, L = r?.picked && Array.isArray(r.days) ? r.days.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6) : []; return L.length ? L : null; };
 const dow = (k) => fromKey(k).getDay();
 /** Une course ou de la corde ce jour-là ? */
@@ -120,16 +121,50 @@ function play(n: number, today: string): { d: string; t: any }[] {
 }
 const upHTML = () => { const L = upcoming(); return L.length < 2 ? '' : `<div class="section-label" style="margin:18px 0 6px">${tr('À venir')}</div><div class="up-list">${L.map((x) => { const w = x.d === dk() ? tr('Aujourd\'hui') : x.d === addDays(dk(), 1) ? tr('Demain') : `${fromKey(x.d).toLocaleDateString(LOC(), { weekday: 'long' })} ${dayN(x.d)}`; return `<div class="up-row"><span>${esc(w[0].toUpperCase() + w.slice(1))}</span><b>${esc(tr(x.t.name))}${meetOn(x.d) ? `<small>${meetOn(x.d)}</small>` : ''}</b></div>`; }).join('')}</div>
     <p class="small muted" style="margin-top:6px">${tr('Si tu suis l\'app. Une séance manquée décale la suite.')}</p>`; };
-/** Choisir ses jours, depuis l'accueil. */
+const dayAb = (d) => { const n = new Date(2024, 0, 7 + d).toLocaleDateString(LOC(), { weekday: 'short' }).replace('.', ''); return n; };
+const dayList = (L) => [...L].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map(dayAb).join(', ');
+/** Profil : « lun, mer, ven · 18 h ». */
+export function daysSum() { const d = myDays(); return d ? `${dayList(d)}${inAgenda() ? ` · ${tr('dans ton agenda')}` : ''}` : tr('l\'app choisit d\'après ta récupération'); }
+/** Heure du rappel : celle qu'on a réglée, sinon l'heure habituelle des séances plutôt que 18 h pour tout le monde. Seulement affichée : gravée à l'ouverture de l'écran, elle ne suivait plus les séances. */
+export function remindTime() {
+  const r = remindNow(), m = usualMin();
+  return !r.timeSet && !r.sent && r.time === '18:00' ? `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}` : r.time;
+}
+/** L'agenda contient-il ce qui est réglé maintenant (jours, heure, pesée) ? sent sans sentDays : l'heure avait seulement été changée dans l'ancien écran, rien ne dit que l'agenda a été rempli. */
+function inAgenda() { const r = remindNow(); return !!r.sent && (r.sentKey ? r.sentKey === remindKey() : r.sentDays === (myDays() || []).join()); }
+const rmTxt = () => (inAgenda() && (myDays() || remindNow().weigh) ? tr('dans ton agenda') : tr('par l\'agenda du téléphone, même app fermée'));
+/** v0.10.282 · Le rappel dans l'agenda, sous les jours : un seul endroit pour les deux (deux écrans donnaient deux réponses). */
+function agendaHTML(days) {
+  const r = remindNow(), on = !!UI.daysRm, any = days.length || r.weigh;
+  return `<div class="set-g rm-box ${on ? 'open' : ''}"><button class="set-h" data-action="days-rm" aria-expanded="${on}">${ic('bell')}<span class="grow"><b>${tr('Me le rappeler')}</b><small>${rmTxt()}</small></span>${ic('chevR', 'chev')}</button>
+    ${on ? `<div class="set-b"><div class="grid2 remind-grid">
+      <label class="field"><span>${tr('Heure du rappel')}</span><input type="time" data-remind="time" value="${esc(remindTime())}"></label>
+      <label class="field"><span>${tr('Pesée du matin (7 h 30)')}</span><select data-remind="weigh">${[['', 'Pas de rappel'], ['daily', 'Tous les jours'], ['weekly', 'Le lundi']].map(([v, l]) => `<option value="${v}" ${r.weigh === v ? 'selected' : ''}>${tr(l)}</option>`).join('')}</select></label></div>
+      ${any ? `<button class="tinted block with-ic" style="margin-top:12px" data-action="days-ics">${ic('calendar')}${tr(r.sent ? 'Mettre à jour mon agenda' : 'Ajouter à mon agenda')}</button>` : `<p class="small muted" style="margin-top:12px">${tr('Choisis tes jours pour les mettre dans l\'agenda.')}</p>`}
+      ${r.sent ? `<p class="small muted" style="margin-top:10px">${tr('Pour arrêter un rappel, supprime-le dans ton agenda.')}</p>` : ''}</div>` : ''}</div>`;
+}
+/** Proposés d'office par « Rappels » avant 0.10.282, selon le nombre de séances. */
+const AUTO_DAYS = ['1', '1,4', '1,3,5', '1,2,4,5', '1,2,3,5,6', '1,2,3,4,5,6', '0,1,2,3,4,5,6'];
+/** La même feuille redessinée après un geste : elle ne remonte pas en haut, et le bouton touché garde le focus. */
+function daysAgain(sel = '') { const y = $('#sheet-body')?.scrollTop; openDays(); if (y) $('#sheet-body').scrollTop = y; if (sel) (document.querySelector(`#sheet-body ${sel}`) as any)?.focus?.({ preventScroll: true }); }
+/** Heure ou pesée changée (main.ts). L'heure se tape chiffre par chiffre : redessiner le champ au premier enregistrait 00:00. */
+export function remindSet(k: string, v: string) {
+  const c: any = remindCfg(); c[k] = v; if (k === 'time') c.timeSet = true; save();
+  if (k !== 'time') return daysAgain('[data-remind="weigh"]');
+  const s = document.querySelector('#sheet-body .rm-box .set-h small'); if (s) s.textContent = rmTxt();
+}
+/** Choisir ses jours, depuis l'accueil ou le Profil ; rm : le rappel ouvert. */
 export function openDays() {
-  const days = myDays() || [];
-  $('#sheet-title').textContent = tr('Mes jours de séance');
+  // réglés dans « Rappels » avant 0.10.282 et jamais confirmés comme jours de séance : on demande une fois (picked : déjà répondu). Les jours proposés d'office, eux, n'ont jamais été un choix
+  const days = myDays() || [], R0: any = S.settings.remind, D0 = R0 && R0.picked === undefined && Array.isArray(R0.days) ? R0.days.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6) : [], old = D0.length && (R0.sent || !AUTO_DAYS.includes(D0.join())) ? D0 : [];
+  $('#sheet-title').textContent = tr('Mes jours et rappels');
   $('#sheet-body').innerHTML = `<p class="small muted" style="margin:2px 0 12px">${tr('L\'accueil te dira « repos » les autres jours. Une séance manquée se décale, sans reproche.')}</p>
     <div class="chips days" role="group" aria-label="${tr('Jours de séance')}">${[1, 2, 3, 4, 5, 6, 0].map((d) => { const n0 = new Date(2024, 0, 7 + d).toLocaleDateString(LOC(), { weekday: 'long' }), n = n0[0].toUpperCase() + n0.slice(1); return `<button class="chip ${days.includes(d) ? 'on' : ''}" data-action="day-pick" data-d="${d}" aria-pressed="${days.includes(d)}" aria-label="${n}">${n.slice(0, 3)}</button>`; }).join('')}</div>
     ${days.length && days.length !== perWeekOf() ? `<div class="soft-offer" style="margin-top:14px">${ic('info')}<span class="grow">${tr(pl(days.length) ? 'Tu as choisi {n} jours, et ton objectif est de {g} par semaine.' : 'Tu as choisi {n} jour, et ton objectif est de {g} par semaine.', { n: days.length, g: perWeekOf() })}</span><button class="tinted" data-action="days-goal" data-n="${days.length}">${tr('Passer à {n}', { n: days.length })}</button></div>` : ''}
+    ${old.length ? `<div class="soft-offer" style="margin-top:14px">${ic('calendar')}<span class="grow">${tr('Tes rappels étaient réglés sur {d}. En faire tes jours de séance ?', { d: dayList(old) })}</span><button class="tinted" data-action="days-keep">${tr('Oui')}</button></div>` : ''}
+    ${agendaHTML(days)}
     ${upHTML()}
     <button class="primary block big" data-action="sheet-close" style="margin-top:16px">${tr('Terminé')}</button>
-    ${(() => { const r: any = S.settings.remind; return days.length && !(r?.sent && (r.sentDays ?? days.join()) === days.join()) ? `<button class="tinted block with-ic" data-action="days-ics" style="margin-top:10px">${ic('calendar')}${tr(r?.sent ? 'Mettre à jour mon agenda · {h}' : 'Rappel dans mon agenda · {h}', { h: hourTxt(usualMin()) })}</button>` : ''; })()}
     ${days.length ? `<button class="plain block" data-action="days-auto">${tr('Laisser l\'app décider')}</button>` : `<p class="small muted center" style="margin-top:12px">${tr('Sans jours choisis, l\'app décide d\'après ta récupération.')}</p>`}
     ${pauseOn() ? `<button class="tinted block" style="margin-top:10px" data-action="days-back">${tr('Je suis de retour')}</button>` : pauseLeft() ? `<button class="plain block with-ic" data-action="days-away">${ic('sun')}${tr('Je pars quelques jours')}</button>` : ''}`;
   showSheet();
@@ -217,13 +252,18 @@ export function weekCard(today = dk()) {
     ${weekTip(F) ? `<p class="wk-tip">${ic('bulb')}<span>${weekTip(F)}</span></p>` : ''}
     <div class="${F.n < F.goal && !calm(today) ? 'grid2' : ''}">${F.n < F.goal && !calm(today) ? `<button class="tinted with-ic" data-action="days-open">${ic('calendar')}${tr('Mes jours')}</button>` : ''}<button class="tinted block" data-action="week-seen" data-ws="${ws}">${tr('Vu')}</button></div></div>`;
 }
-/** v0.10.263 · changer le nombre de séances change l'objectif, pas le programme : le dire, et proposer de l'adapter. true : proposé. */
-export function askAdapt() {
-  const n = S.settings.perWeek || 3, R = S.templates.filter((t) => t.rotation), m = R.length; if (!m || m === n) return false;
+/** Le programme en place vient-il de Forme (profil, « Refaire mon programme ») ? Recopié, choisi tout prêt ou fait à la main : non. */
+export function formeProg() {
+  const R = S.templates.filter((t) => t.rotation); if (!R.length) return false;
   // seulement un programme construit par Forme : « L'adapter » remplaçait un programme recopié ou choisi (Force de base : 2 séances qui alternent, c'est voulu)
   const G = new Set(buildProgram(profileOf()).map((t) => t.name)); if ((S.settings.profile as any)?.own || !R.every((t) => G.has(t.name))) return false;
   if (PROGS.some((P) => R.every((t) => P.s.some(([n, l]) => n === t.name && l.filter((x) => t.exercises.some((e) => norm(e.name) === norm(x.split('|')[0]))).length * 2 > l.length)))) return false;
-  toast(tr(pl(m) ? 'Objectif : {n} par semaine. Ton programme garde {m} séances.' : 'Objectif : {n} par semaine. Ton programme garde {m} séance.', { n, m }), () => { closeSheet(); ACTIONS['ob-replay'](); }, tr('L\'adapter')); return true;
+  return true;
+}
+/** v0.10.263 · changer le nombre de séances change l'objectif, pas le programme : le dire, et proposer de l'adapter. true : proposé. */
+export function askAdapt() {
+  const n = S.settings.perWeek || 3, m = S.templates.filter((t) => t.rotation).length; if (!m || m === n || !formeProg()) return false;
+  toast(tr(pl(m) ? 'Objectif : {n} par semaine. Ton programme garde {m} séances.' : 'Objectif : {n} par semaine. Ton programme garde {m} séance.', { n, m }), () => openRhythm(), tr('L\'adapter')); return true;
 }
 export const ACTIONS_DAY: Record<string, (el: any) => any> = {
   'goal-fit': (el) => {
@@ -232,10 +272,12 @@ export const ACTIONS_DAY: Record<string, (el: any) => any> = {
     toast(tr('Objectif : {n} par semaine', { n }), () => { const [p, l] = JSON.parse(was); S.settings.perWeek = p; if (l) S.settings.perWeekLog = l; else delete S.settings.perWeekLog; delete S.settings.goalAsk; save(); render(); });
   },
   'goal-keep': () => { S.settings.goalAsk = dk(); save(); buzz(8); render(); toast(tr('On garde {n}. Une séance à la fois', { n: perWeekOf() })); },
-  'days-open': () => openDays(),
+  'days-open': (el) => { UI.daysRm = !!el?.dataset?.rm; openDays(); },
+  'days-rm': () => { UI.daysRm = !UI.daysRm; buzz(6); daysAgain('[data-action="days-rm"]'); },
+  'days-keep': () => { const c: any = remindCfg(); c.picked = true; save(); buzz(10); render(); daysAgain(); },
   // v0.10.276 : l'heure habituelle des séances plutôt que 18 h pour tout le monde
-  'days-ics': () => { const R: any = remindCfg(), m = usualMin(); if (R.time === '18:00') R.time = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; save(); ACTIONS['remind-ics'](); openDays(); },
-  'day-pick': (el) => { const c = remindCfg(), d = +el.dataset.d, cur = myDays() || []; c.days = cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d].sort(); c.picked = c.days.length > 0; save(); buzz(8); render(); openDays(); },
+  'days-ics': () => { const h = remindTime(); (remindCfg() as any).time = h; ACTIONS['remind-ics'](); daysAgain('[data-action="days-ics"]'); },
+  'day-pick': (el) => { const c = remindCfg(), d = +el.dataset.d, cur = myDays() || []; c.days = cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d].sort(); c.picked = c.days.length > 0; save(); buzz(8); render(); daysAgain(`[data-action="day-pick"][data-d="${d}"]`); },
   'days-goal': (el) => { setPerWeek(+el.dataset.n); save(); buzz(10); render(); openDays(); if (!askAdapt()) toast(tr('Objectif : {n} par semaine', { n: S.settings.perWeek })); },
   'days-away': () => openChoices(tr('Je pars quelques jours'), [{ action: 'days-pause', html: `<b>${tr('Mettre ma série en pause')}</b><span class="small muted">${tr('Aucune semaine ne compte contre toi jusqu\'à ta prochaine séance. Au retour, l\'app allège tes charges et te fait remonter vite.')}</span>` }]),
   'days-pause': () => { if (!pauseSet(true)) { toast(tr('Plus de pause disponible : 4 semaines sur 12 mois au plus')); return; } save(); buzz(10); closeSheet(); render(); toast(tr('Série en pause. Bonnes vacances !')); },

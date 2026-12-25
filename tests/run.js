@@ -517,7 +517,7 @@ test('fichier d\'agenda : jours choisis, prochaine date, pesée en option', () =
   expect((T.remindIcs({ days: [5], time: '07:00', weigh: '' }, '', now).match(/BEGIN:VEVENT|DTSTART:20261211T070000/g) || []).length, 2, 'aujourd\'hui compte :');
   expect((T.remindIcs({ days: [], time: '07:00', weigh: '' }, '', now).match(/BEGIN:VEVENT/g) || []).length, 0);
   T.S.settings.perWeek = 4; delete T.S.settings.remind;
-  expect(T.remindCfg(), { days: [1, 2, 4, 5], time: '18:00', weigh: '' });
+  expect(T.remindCfg(), { days: [], time: '18:00', weigh: '' }, 'aucun jour proposé d\'office (v0.10.282) :');
 });
 
 console.log('\nAffichage');
@@ -1027,11 +1027,11 @@ test('Profil : identité et rang, mon plan, programme, amis visibles ; badges d�
   for (const w of ['me-card', 'rank-open', 'badgesAll', 'plan-card', 'planOpen', 'Programme', 'set-groups']) if (!html.includes(w)) throw new Error('manque ' + w);
   expect(html.includes('goal-set'), false, 'Mon plan replié par défaut (v0.9.31)');
   T.UI.planOpen = true; const open = T.VIEWS.settings(); T.UI.planOpen = false;
-  for (const w of ['goal-set', 'daily-set', 'ob-replay']) if (!open.includes(w)) throw new Error('Mon plan déplié : manque ' + w);
+  for (const w of ['goal-set', 'daily-set', 'pf-edit']) if (!open.includes(w)) throw new Error('Mon objectif déplié : manque ' + w);
   expect(html.includes('class="badges"'), false, 'badges repliés');
   T.UI.badgesAll = true; expect(T.VIEWS.settings().includes('class="badges"'), true, 'badges dépliés'); T.UI.badgesAll = false;
   expect((html.match(/class="set-b"/g) || []).length, 0, 'tout replié');
-  T.UI.setOpen = 'remind';
+  T.UI.setOpen = 'general';
   expect((T.VIEWS.settings().match(/class="set-b"/g) || []).length, 1, 'un seul ouvert');
   T.UI.setOpen = null;
 });
@@ -7306,7 +7306,7 @@ test('charge d\'après un voisin (v0.10.249) : jamais dangereuse, pour toutes le
 });
 test('loupe et repas (v0.10.249) : phrases courantes, pluriels, exercices perso, repas corrigé en petite portion', () => {
   const has = (q, t) => T.findAll(q).some((g) => g.hits.some((h) => h.t === t)); T.S.customEx = { 'mon curl': { name: 'Mon curl à moi', g: 'Biceps' } };
-  for (const [q, t] of [['développé couché à la barre', 'Développé couché barre'], ['mal au dos', 'Ménager une zone'], ['changer de langue', 'Langue, thème et unités'], ['supprimer mon compte', 'Sauvegarde, export et import'], ['l\'eau', 'Eau'], ['squats', 'Squat barre'], ['notifications', 'Rappels'], ['curl à moi', 'Mon curl à moi']]) expect(has(q, t), true, q);
+  for (const [q, t] of [['développé couché à la barre', 'Développé couché barre'], ['mal au dos', 'Ménager une zone'], ['changer de langue', 'Langue, thème et unités'], ['supprimer mon compte', 'Sauvegarde, export et import'], ['l\'eau', 'Eau'], ['squats', 'Squat barre'], ['notifications', 'Rappels dans mon agenda'], ['curl à moi', 'Mon curl à moi']]) expect(has(q, t), true, q);
   expect(/Souvent cherché/.test(T.findHTML('d')), true); T.S.customEx = {};
 });
 
@@ -7556,7 +7556,7 @@ test('repas en une phrase (v0.10.256) : rougail saucisse, poke bowl, petit pain,
 
 test('loupe (v0.10.258) : connexion, export, profil, badge, malade, graphique', () => {
   const app = (q) => (T.findAll(q).find((g) => g.l === 'Dans l\'app')?.hits || []).map((h) => h.t);
-  for (const [q, t] of [['se connecter', 'Sauvegarde, export et import'], ['mot de passe', 'Sauvegarde, export et import'], ['exporter', 'Sauvegarde, export et import'], ['importer', 'Sauvegarde, export et import'], ['photo de profil', 'Modifier mon profil'], ['changer mon nom', 'Modifier mon profil'], ['badge', 'Mes badges'], ['malade', 'Maladie ou blessure'], ['graphique', 'Courbe de poids et mensurations'], ['imc', 'Courbe de poids et mensurations'], ['combien de calories', 'Mon plan et mes calories'], ['âge', 'Mon plan et mes calories']]) expect(app(q).includes(t), true, `${q} : ${app(q)}`);
+  for (const [q, t] of [['se connecter', 'Sauvegarde, export et import'], ['mot de passe', 'Sauvegarde, export et import'], ['exporter', 'Sauvegarde, export et import'], ['importer', 'Sauvegarde, export et import'], ['photo de profil', 'Modifier mon profil'], ['changer mon nom', 'Modifier mon profil'], ['badge', 'Mes badges'], ['malade', 'Maladie ou blessure'], ['graphique', 'Courbe de poids et mensurations'], ['imc', 'Courbe de poids et mensurations'], ['combien de calories', 'Mon objectif et mes calories'], ['âge', 'Mon objectif et mes calories']]) expect(app(q).includes(t), true, `${q} : ${app(q)}`);
   expect(app('mot de passe')[0], 'Sauvegarde, export et import');
 });
 
@@ -7592,12 +7592,12 @@ test('accueil et Profil plus simples (v0.10.262) : un seul conseil à la fois, M
     T.S.care = { zones: [], sick: null, after: 0 }; const one = T.VIEWS.home(); expect(n(one), 1, 'un seul conseil');
   } finally { T.setS(JSON.parse(keep)); T.UI.heroTips = false; }
   T.UI.planOpen = true; T.UI.planHand = false; const shut = T.VIEWS.settings(); T.UI.planHand = true; const open = T.VIEWS.settings(); T.UI.planOpen = T.UI.planHand = false;
-  expect([shut.includes('data-setting="kcal"'), open.includes('data-setting="kcal"'), open.includes('data-setting="perWeek"')], [false, true, true]);
+  expect([shut.includes('data-setting="kcal"'), open.includes('data-setting="kcal"'), open.includes('data-setting="perWeek"')], [false, true, false], 'le rythme a son écran (v0.10.282) :');
   const set = (k) => { T.UI.setOpen = k; const h = T.VIEWS.settings(); T.UI.setOpen = null; return h; };
   expect(['theme', 'unit-set', 'waterOff', 'fx'].every((x) => set('general').includes(x)), true, 'affichage');
   expect(set('equip').includes('gear-open') && set('equip').includes('plan-place') && set('diet').includes('diet-set') && set('diet').includes('avoid-set'), true, 'matériel et régime à part (v0.10.263)');
   expect(['data-setting="sound"', 'gymVoice', 'data-setting="voice"', 'data-setting="notif"', 'data-setting="advanced"'].every((x) => set('session').includes(x)), true, 'séance');
-  expect(['learn-list', 'news-open', 'data-k="help"', 'data-k="remind"', 'data-k="cycle"'].every((x) => T.VIEWS.settings().includes(x)), true, 'rien de perdu');
+  expect(['learn-list', 'news-open', 'data-k="help"', 'data-action="days-open" data-rm="1"', 'data-k="cycle"'].every((x) => T.VIEWS.settings().includes(x)), true, 'rien de perdu');
 });
 
 atest('« À toi de jouer » (v0.10.264) : l\'ordre, trois lignes, une par ami, une fin, et rien qui presse au repos ou malade', async () => {
@@ -8459,6 +8459,7 @@ test('agenda (relecture v0.10.276) : choisir ses jours n\'impose pas 18 h, une h
   T.S.sessions = [3, 6, 9].map((n) => ({ id: `s${n}`, date: day(n), name: 'A', duration: 2700, end: +new Date(`${day(n)}T08:15:00`), results: [] })); T.S.settings.remind = { picked: true, days: [2, 6], time: '18:00', weigh: '' };
   expect(T.usualMin(), 450, '7 h 30 d\'habitude :'); T.S.settings.remind.sent = true; expect(T.usualMin(), 1080, '18 h confirmé :'); Object.assign(T.S.settings.remind, { sent: false, time: '12:15' }); expect(T.usualMin(), 735);
   T.S.settings.remind = { picked: true, days: [2, 6], time: '18:00', weigh: '' }; T.ACTIONS['days-ics'](); expect([T.S.settings.remind.time, T.S.settings.remind.sent], ['07:30', true]);
+  T.S.settings.remind = { picked: true, days: [2, 6], time: '18:00', timeSet: true, weigh: '' }; T.ACTIONS['days-open']({ dataset: { rm: '1' } }); expect([T.S.settings.remind.time, T.usualMin()], ['18:00', 1080], '18 h choisi exprès :');
 });
 test('séance courte (relecture v0.10.276) : la durée annoncée est celle du programme', () => {
   const x = (name, sets, rest) => ({ name, sets, rest, reps: 5, min: 3, max: 6, w: 80 }), L = ['Squat barre', 'Développé couché barre', 'Soulevé de terre', 'Leg curl']; T.S.templates = [{ id: 'f', name: 'Force', rotation: true, exercises: L.map((n) => x(n, 5, 240)) }, { id: 'c', name: 'Courte', rotation: true, exercises: L.map((n) => x(n, 2, 60)) }];
@@ -8859,7 +8860,7 @@ test('puce « Équilibre » (relecture v0.10.280) : jamais vers un circuit qui n
 test('loupe (relecture v0.10.280) : « fausse-couche », « perte de poids », « pelvic floor » ; un nom d\'exercice reste premier', () => {
   T.S.settings.profile = prof({ sex: 'f' }); const top = (q) => T.findAll(q).flatMap((g) => g.hits.map((h) => h.t))[0] || '';
   for (const q of ['fausse-couche', 'Fausse  couche', 'fausse cou', 'postpartum', 'baby', 'birth control', 'osteoporosis', 'diastasis']) expect(/^Cycle/.test(top(q)), true, `${q} → ${top(q)} :`);
-  expect([top('perte'), top('perte de poids')], ['Mon plan et mes calories', 'Mon plan et mes calories']); expect(/couché/.test(top('couché')) && /couché/.test(top('développé couché')), true); expect([/^Cycle/.test(top('floor')), /^Cycle/.test(top('jeûne')), top('lumbago')], [false, false, 'Ménager une zone']);
+  expect([top('perte'), top('perte de poids')], ['Mon objectif et mes calories', 'Mon objectif et mes calories']); expect(/couché/.test(top('couché')) && /couché/.test(top('développé couché')), true); expect([/^Cycle/.test(top('floor')), /^Cycle/.test(top('jeûne')), top('lumbago')], [false, false, 'Ménager une zone']);
   T.setLang('en'); try { expect([/^Cycle/.test(top('pelvic floor')), /floor press/i.test(top('floor press'))], [true, true], 'en anglais :'); } finally { T.setLang('fr'); }
 });
 // v0.10.281 · une seule consigne, une seule liste, une seule invitation
@@ -8939,6 +8940,97 @@ atest('photo de fin de séance (relecture v0.10.281) : changée, la nouvelle rem
     slow = new Promise((r) => { go = r; }); net.length = 0; T.sumPhotoPick({ n: 'quatre' }); await end(); T.sumPhotoPick({ n: 'cinq' }); go(); slow = null; await end(); expect([net, s.photoFeed, !!s.photoBusy], [['blob:quatre', 'blob:cinq'], true, false], 'changée pendant l\'envoi :');
     const ok = ctx.fetch; ctx.fetch = async (u, o) => { if (/storage/.test(u)) throw new Error('hors ligne'); return ok(u, o); }; T.sumPhotoPick({ n: 'six' }); await end(); expect([!!s.photo, s.photoFeed, !!s.photoBusy], [true, true, false], 'envoi raté : l\'ancienne y est encore, l\'écran le dit et « Retirer » marche :');
   } finally { globalThis.document = doc; globalThis.Image = I; URL.createObjectURL = mkUrl; URL.revokeObjectURL = rev; T.UI.summary = ui; cloudReset(); }
+});
+
+// v0.10.282 · un réglage, un seul endroit
+test('Mon rythme (v0.10.282) : le programme suit d\'un geste, charges gardées, calories et pesées intactes, « Annuler » rend tout', () => {
+  prog278(); T.S.weights = [{ date: day(3), kg: 70 }]; T.S.sessions = [{ id: 'z', date: day(2), name: 'A', tplId: 'x', duration: 3000, end: 1, results: [] }]; T.applyPlan({ ...T.profileOf(), days: 3, minutes: 60 }, null, null, null); T.S.settings.kcal = 2222; T.S.settings.protein = 111;
+  const R = () => T.S.templates.filter((t) => t.rotation), x0 = R()[0].exercises.find((x) => !x.bw); x0.w = 40; const w0 = x0.w, name = x0.name, was = JSON.stringify(T.S.templates), n0 = R().length; expect([T.formeProg(), T.progTouched(), n0], [true, false, 3]);
+  T.openRhythm(); expect([T.UI.rh.days, T.UI.rh.minutes, T.UI.rh.mine], [3, 60, false]); const go = T.ACTIONS['rh-go']; go(); expect(JSON.stringify(T.S.templates), was, 'rien de changé, rien à faire :');
+  T.ACTIONS['rh-set']({ dataset: { k: 'days', v: '2' } }); T.ACTIONS['rh-set']({ dataset: { k: 'minutes', v: '30' } }); let undo = null; const tp = T.planUndo(); go();
+  expect([R().length, T.S.settings.profile.days, T.S.settings.profile.minutes, T.S.settings.perWeek, T.S.settings.kcal, T.S.settings.protein, T.S.weights.length], [2, 2, 30, 2, 2222, 111, 1]);
+  const again = R().flatMap((t) => t.exercises).find((x) => x.name === name); if (again) expect(again.w > 0 && again.w <= w0 * 1.35, true, `${name} : ${again.w} kg après ${w0} :`);
+  const back = tp(); back(); expect([JSON.stringify(T.S.templates) === was, T.S.settings.perWeek, T.S.settings.profile.minutes], [true, 3, 60], '« Annuler » :');
+});
+test('Mon rythme (v0.10.282) : programme choisi ou recopié : seul l\'objectif change ; « L\'adapter » mène au même écran', () => {
+  prog278(); T.takeProg('ppl3'); const was = JSON.stringify(T.S.templates); expect(T.formeProg(), false); T.openRhythm(); T.ACTIONS['rh-set']({ dataset: { k: 'days', v: '5' } }); expect([T.UI.rh.mine, T.UI.rh.days], [true, 5]); T.ACTIONS['rh-go'](); expect([JSON.stringify(T.S.templates) === was, T.S.settings.perWeek], [true, 5]);
+  T.ACTIONS['rhythm-open']({ dataset: {} }); expect(T.UI.rh.days, 5); T.UI.rh = null;
+  prog278(); T.applyPlan({ ...T.profileOf(), days: 3 }, null, null, null); T.S.templates.find((t) => t.rotation).exercises.pop(); expect([T.formeProg(), T.progTouched()], [true, true], 'retouché : on prévient que ça se remplace :');
+});
+test('Mes jours et rappels (v0.10.282) : un seul endroit, aucun jour allumé sans choix, l\'agenda ne contient que les jours choisis', () => {
+  const st = T.S.settings; delete st.remind; const sheet = (rm) => { let h = ''; box278((b) => { T.UI.daysRm = rm; T.openDays(); h = b['#sheet-body'].innerHTML; }); return h; }, on = (h) => (h.match(/class="chip on" data-action="day-pick"/g) || []).length;
+  let h = sheet(true); expect([on(h), /Choisis tes jours pour les mettre/.test(h), /data-action="days-ics"/.test(h), T.myDays()], [0, true, false, null]); expect(st.remind, undefined, 'regarder ne crée rien :'); st.remind = { days: [], time: '18:00', weigh: 'weekly' }; expect(/data-action="days-ics"/.test(sheet(true)), true, 'la pesée seule :');
+  st.remind = { days: [1, 3, 5], time: '18:00', weigh: '' }; expect([on(sheet(true)), /En faire tes jours/.test(sheet(false)), T.myDays()], [0, false, null], 'jours proposés d\'office avant, jamais confirmés :');
+  st.remind.sent = true; h = sheet(false); expect([on(h), /lun, mer, ven/.test(h), /En faire tes jours/.test(h)], [0, true, true], 'déjà dans l\'agenda :'); T.ACTIONS['days-keep'](); expect([T.myDays(), on(sheet(false))], [[1, 3, 5], 3]);
+  T.ACTIONS['remind-ics'](); expect([st.remind.sent, st.remind.sentKey], [true, '1,3,5|18:00|']); expect(/dans ton agenda/.test(sheet(false)), true); st.remind.time = '19:00'; expect([/dans ton agenda/.test(sheet(false)), /Mettre à jour mon agenda/.test(sheet(true))], [false, true], 'heure changée : à renvoyer :');
+  expect([/data-action="days-open" data-rm="1"/.test(T.VIEWS.settings()), /data-k="remind"/.test(T.VIEWS.settings()), T.daysSum()], [true, false, 'lun, mer, ven'], 'plus la bonne heure dans l\'agenda :'); st.remind.time = '18:00'; expect(T.daysSum(), 'lun, mer, ven · dans ton agenda'); T.UI.daysRm = false; delete st.remind;
+});
+test('« Pas au top, ou pas le temps ? » (v0.10.282) : les choix d\'abord, les questions si on hésite', () => {
+  prog278(); T.UI.feel = null; const t = T.S.templates.find((x) => x.rotation); T.openFeel(t.id); const a = T.feelHTML(), n = (h) => (h.match(/<button/g) || []).length; expect([n(a), /feel-set/.test(a), /data-v="short"/.test(a), /feel-help/.test(a), /feel-sick/.test(a)], [6, false, true, true, true]);
+  T.ACTIONS['feel-help'](); expect(/feel-set/.test(T.feelHTML()), true); T.ACTIONS['feel-set']({ dataset: { k: 'e', v: '2' } }); T.openFeel(t.id); expect([T.UI.feel.view, /conseillée/.test(T.feelHTML())], ['help', true], 'déjà répondu aujourd\'hui : les réponses restent :'); T.UI.feel = null;
+});
+test('Profil (v0.10.282) : le cycle ne s\'affiche pas à un homme, sauf s\'il s\'en sert ou le cherche ; une copie manquante se voit', () => {
+  const p = T.S.settings.profile; T.S.cycle = { on: false }; T.S.settings.profile = { ...(p || {}), sex: 'm' }; T.UI.setOpen = null; const h = () => /data-k="cycle"/.test(T.VIEWS.settings()); const a = h(); T.UI.setOpen = 'cycle'; const b = h(); T.UI.setOpen = null; T.S.settings.profile.sex = null; const c = h(); T.S.settings.profile = p; expect([a, b, c], [false, true, true]);
+  T.S.sessions = [1, 2, 3].map((i) => ({ id: `s${i}`, date: day(i), name: 'A', results: [] })); T.S.lastBackup = null; T.S.owner = undefined; cloudReset(); expect(/aucune copie/.test(T.accountSummary()), true); T.S.lastBackup = day(1); expect(/aucune copie/.test(T.accountSummary()), false); T.S.lastBackup = null;
+});
+
+// relecture 0.10.282
+const rh284 = (p = {}) => { prog278(); T.S.weights = [{ date: day(3), kg: 75 }]; T.applyPlan({ ...T.profileOf(), days: 3, minutes: 45, ...p }, null, null, null); return () => T.S.templates.filter((t) => t.rotation); };
+const say284 = (k = '', v = 0) => { let h = ''; box278((b) => { T.ACTIONS['rh-set']({ dataset: { k: k || '_', v: String(v) } }); h = b['#sheet-body'].innerHTML; }); return h; };
+test('Mon rythme (relecture v0.10.282) : l\'objectif monté sans adapter redescend, sans refaire le programme', () => {
+  const R = rh284(), was = JSON.stringify(T.S.templates); T.setPerWeek(4); T.openRhythm(); expect([T.UI.rh.days, /Adapter mon programme/.test(say284())], [4, true]);
+  const h = say284('days', 3); expect([/garde ses 3 séances/.test(h), /Viser 3 séances par semaine/.test(h), /big" data-action="rh-go"[^>]*disabled/.test(h)], [true, true, false]); T.ACTIONS['rh-go'](); expect([T.S.settings.perWeek, JSON.stringify(T.S.templates) === was, R().length], [3, true, 3]);
+});
+test('Mon rythme (relecture v0.10.282) : cardio en complément compté une fois, 7 ou 1 par semaine mènent quelque part, jamais de cardio ajouté d\'office, séance retirée remise', () => {
+  let R = rh284({ cardio: 'add' }); expect([T.S.settings.perWeek, R().length], [4, 4]); T.setPerWeek(5); T.openRhythm(5); T.ACTIONS['rh-go'](); expect([T.S.settings.perWeek, R().length, T.S.settings.profile.days], [5, 5, 4], '3 de muscu et 1 de cardio, objectif 5 :');
+  for (const [n, d] of [[7, 6], [1, 2]]) { R = rh284(); T.setPerWeek(n); T.openRhythm(n); expect([T.UI.rh.days, /class="chip on" data-action="rh-set" data-k="days"/.test(say284()), /rh-go"[^>]*disabled/.test(say284())], [d, true, false], `objectif ${n} :`); }
+  R = rh284({ goal: 'fat' }); T.S.settings.goal = 'fat'; delete T.S.settings.profile.cardio; T.openRhythm(); say284('minutes', 30); T.ACTIONS['rh-go'](); expect([R().some((t) => t.cardio), T.S.settings.perWeek, T.S.settings.profile.minutes], [false, 3, 30]);
+  R = rh284(); T.S.templates = T.S.templates.filter((t) => t.name !== 'Full body C'); T.openRhythm(); expect(/deviendra/.test(say284()), true, 'elle n\'est plus là :'); T.ACTIONS['rh-go'](); expect(R().length, 3);
+});
+test('Mon rythme (relecture v0.10.282) : ce qui change est dit (séries et repos réglés, calories d\'une femme enceinte)', () => {
+  const R = rh284({ sex: 'f' }); T.openRhythm(); let h = say284('minutes', 60); expect([/reviennent à ceux/.test(h), /tes calories ne changent pas/.test(h)], [false, true]); R()[0].exercises[0].rest = 200; expect(/Séries, repos et notes reviennent à ceux/.test(say284()), true);
+  T.S.cycle = { on: true, mode: 'preg', asked: true, preg: { due: T.addDays(today, 60) }, periods: [], log: {} }; expect(T.mamaKcal() != null, true); h = say284(); expect([/ne changent pas/.test(h), /tes calories s'ajustent/.test(h)], [false, true]); T.S.cycle = { on: false };
+});
+test('programme refait (relecture v0.10.282) : charge qui ne pouvait pas descendre, les reps restent (8 kg ratés à 10 reps, une seule paire)', () => {
+  const R = rh284({ equip: 'home', place: 'home' }); T.S.settings.gear = { kg: { db: { step: 8, max: 8 } } }; const x = R().flatMap((t) => t.exercises).find((e) => !e.bw && T.catalogOf(e.name)?.equip === 'd'), name = x.name; for (const t of R()) for (const e of t.exercises) if (e.name === name) Object.assign(e, { w: 8, reps: e.min - 3 }); const lo = x.min - 3;
+  T.applyPlan({ ...T.profileOf(), minutes: 30 }, null, null, null); const y = R().flatMap((t) => t.exercises).find((e) => e.name === name); expect([y.w, y.reps], [8, lo]);
+});
+test('Mes jours et rappels (relecture v0.10.282) : regarder n\'enregistre rien, l\'heure se tape chiffre par chiffre, l\'heure habituelle ne se grave qu\'à l\'envoi', () => {
+  const st = T.S.settings; delete st.remind; T.UI.daysRm = true; T.VIEWS.settings(); box278(() => T.openDays()); expect(st.remind, undefined);
+  T.S.sessions = [3, 6, 9].map((n) => ({ id: `s${n}`, date: day(n), name: 'A', duration: 2700, end: +new Date(`${day(n)}T08:15:00`), results: [] })); st.remind = { days: [2], picked: true, time: '18:00', weigh: '' }; box278((b) => { T.openDays(); expect(/data-remind="time" value="07:30"/.test(b['#sheet-body'].innerHTML), true); }); expect(st.remind.time, '18:00');
+  box278((b) => { b['#sheet-body'] = { innerHTML: 'champ en cours' }; T.remindSet('time', '07:00'); T.remindSet('time', '07:45'); expect(b['#sheet-body'].innerHTML, 'champ en cours', 'pas redessiné sous les doigts :'); }); expect([st.remind.time, st.remind.timeSet], ['07:45', true]); expect(/remindSet\(t\.dataset\.remind, t\.value\)/.test(fs.readFileSync(path.join(root, 'js/main.ts'), 'utf8')), true);
+  T.UI.daysRm = false; delete st.remind;
+});
+test('Mes jours et rappels (relecture v0.10.282) : anciens réglages : jours choisis dans « Rappels » proposés, jours d\'office oubliés, refus retenu, agenda jamais rempli jamais annoncé', () => {
+  const st = T.S.settings, h = () => { let x = ''; box278((b) => { T.openDays(); x = b['#sheet-body'].innerHTML; }); return x; };
+  st.remind = { days: [2, 6], time: '19:30', weigh: '' }; expect(/étaient réglés sur mar, sam/.test(h()), true, 'choisis avant, sans marque :'); st.remind = { days: [1, 2, 4, 5], time: '18:00', weigh: '' }; expect(/étaient réglés/.test(h()), false, 'proposés d\'office :');
+  st.remind = { days: [1, 3, 5], time: '18:00', weigh: '', sent: true, sentDays: '1,3,5' }; expect(/étaient réglés/.test(h()), true); T.ACTIONS['days-auto'](); expect(/étaient réglés/.test(h()), false, 'l\'app décide, on ne redemande pas :');
+  st.remind = { days: [2, 6], picked: true, time: '19:00', weigh: '', sent: true }; expect([/dans ton agenda/.test(h()), T.daysSum()], [false, 'mar, sam'], 'seule l\'heure avait été changée :'); st.remind.sentDays = '2'; expect(T.daysSum(), 'mar, sam', 'un autre jour dans l\'agenda :'); delete st.remind;
+});
+test('deux téléphones (relecture v0.10.282) : les jours choisis ici ne deviennent jamais les jours d\'office, ou aucun, de l\'autre', () => {
+  const D = (remind) => ({ settings: { perWeek: 3, ...(remind ? { remind } : {}) } }), A = { days: [2, 6], picked: true, time: '18:00', weigh: '' }, m = (b, l, r, p = 'local') => T.merge3(b, l, r, p).settings.remind;
+  for (const o of [{ days: [], time: '18:00', weigh: '' }, { days: [1, 3, 5], time: '18:00', weigh: '' }]) for (const p of ['local', 'remote']) { const a = m(D(), D(A), D(o), p), b = m(D(), D(o), D(A), p); expect([a.days, a.picked, b.days, b.picked], [[2, 6], true, [2, 6], true], `${JSON.stringify(o.days)} ${p} :`); }
+  const x = m(D(A), D({ ...A, picked: false }), D({ ...A, weigh: 'daily' })); expect([x.days, x.picked, x.weigh], [[2, 6], false, 'daily'], '« L\'app décide » reste :');
+  const t = m(D(A), D({ ...A, time: '07:45', timeSet: true }), D({ ...A, days: [4] })); expect([t.days, t.time, t.timeSet, t.picked], [[4], '07:45', true, true]);
+  const s = m(D(A), D({ ...A, days: [2] }), D({ ...A, sent: true, sentDays: '2,6', sentKey: '2,6|18:00|' })); expect([s.days, s.sentKey], [[2], '2,6|18:00|'], 'l\'agenda garde ce qu\'on lui a donné :');
+});
+test('loupe (relecture v0.10.282) : le mot entier d\'abord ; « mon plan », « mon objectif », « mise à jour » ; les mots de l\'écran', () => {
+  const top = (q) => T.findAll(q).flatMap((g) => g.hits.map((h) => h.t))[0] || ''; expect(['mon plan', 'plan', 'objectif', 'mon objectif', 'mise à jour', 'mettre à jour', 'rappels', 'mes jours', 'rythme'].map(top), [...Array(4).fill('Mon objectif et mes calories'), 'Quoi de neuf', 'Quoi de neuf', 'Rappels dans mon agenda', 'Mes jours et rappels', 'Mon rythme']);
+  expect(T.SPOTS.filter((p) => p[3] === 'days-open').some((p) => /Mes jours de séance/.test(p[1] + p[2])), false, 'l\'écran s\'appelle « Mes jours et rappels » :'); const c = T.editCardioView({ id: 'c', name: 'Course', rotation: true, exercises: [], cardio: { track: 'run0', stage: 0 } }); expect([/À tour de rôle/.test(c), /Dans la rotation/.test(c)], [true, false]);
+});
+test('Maladie ou blessure (relecture v0.10.282) : ouverte depuis la loupe, « Retour » ferme ; sinon il rend les choix', () => {
+  prog278(); const t = T.S.templates.find((x) => x.rotation); T.UI.feel = null; T.ACTIONS['sick-open']({ dataset: {} }); T.ACTIONS['feel-back'](); expect(T.UI.feel.view, 'sick', 'pas de choix sans séance derrière :'); T.ACTIONS['sick-open']({ dataset: { tpl: t.id } }); T.ACTIONS['feel-back'](); expect(T.UI.feel.view, 'ask'); T.UI.feel = null;
+});
+
+test('Mon rythme (relecture v0.10.282) : cardio 60 → 30 → 60 min : le palier revient ; pas s\'il a baissé entre-temps, ni après six semaines', () => {
+  const C = () => T.S.templates.find((t) => t.cardio).cardio, go = (m) => T.applyPlan({ ...T.profileOf(), minutes: m }, null, null, null), set = () => { rh284({ cardio: 'add', cardioAct: 'walk', minutes: 60 }); C().stage = 8; };
+  set(); go(30); const low = C().stage; expect([low < 8, low === C().top], [true, true]); go(45); expect(C().stage > low && C().stage < 8, true); go(60); expect([C().stage, !!C().hi], [8, false]);
+  set(); go(30); C().stage = low - 1; go(60); expect(C().stage, low - 1, 'trop dur entre-temps :'); set(); go(30); C().hi.at = day(50); go(60); expect(C().stage, low, 'trop vieux :');
+});
+
+test('programme refait (relecture v0.10.282) : un exercice qui part et revient garde sa charge du moment, pas celle d\'avant', () => {
+  const R = rh284({ minutes: 60 }), gone = () => new Set(R().flatMap((t) => t.exercises.map((x) => x.name))), a = R().flatMap((t) => t.exercises).filter((x) => !x.bw); T.S.library = {}; for (const x of a) { x.w = 20; T.S.library[T.norm(x.name)] = { w: 40, reps: x.reps, min: x.min, max: x.max, inc: x.inc, fails: 0, bw: false }; }
+  const go = (m) => T.applyPlan({ ...T.profileOf(), minutes: m }, null, null, null); go(30); const left = a.filter((x) => !gone().has(x.name)); expect(left.length > 0, true); go(60); expect(R().flatMap((t) => t.exercises).filter((x) => !x.bw && x.w > 20).map((x) => `${x.name} ${x.w}`), []);
 });
 
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même

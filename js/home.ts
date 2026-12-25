@@ -141,7 +141,7 @@ VIEWS.home = () => {
         <button class="hero-other" data-action="other-session">${ic('swap')}<span>${tr('Autre<br>séance')}</span></button></div>
       ${!sessionToday && !off ? `<button class="plain hero-feel" data-action="feel-open" data-tpl="${nx.id}">${ic('heart')}${tr('Pas au top, ou pas le temps ?')}</button>` : !sickOn() ? `<button class="plain hero-feel" data-action="sick-open" data-tpl="${nx.id}">${ic('heart')}${tr('Maladie ou blessure ?')}</button>` : ''}
     </div>` : S.templates.some((t) => tplReady(t) && !t.emergency) ? `<div class="card hero" id="hero"><div class="sub">${tr('À toi de choisir')}</div><div class="hero-title">${tr('Quelle séance ?')}</div>
-      <p class="small muted" style="margin:8px 0 14px">${tr('Aucune de tes séances n\'est à tour de rôle : choisis celle que tu veux, ou remets-les dans la rotation.')}</p>
+      <p class="small muted" style="margin:8px 0 14px">${tr('Aucune de tes séances n\'est à tour de rôle : choisis celle que tu veux, ou règle ça dans « Mon programme ».')}</p>
       <button class="primary block big with-ic" data-action="other-session">${ic('play')}${tr('Choisir ma séance')}</button><button class="plain block" data-action="prog-go">${tr('Mon programme')}</button></div>`
     : `<div class="card empty-card">${glassSlot('empty', 'empty-obj')}<p class="empty" style="margin-top:6px">${tr('Aucune séance dans ton programme.')}</p><button class="tinted block" style="margin-top:10px" data-action="ob-replay">${tr('Créer mon programme')}</button><button class="plain block" data-action="other-session">${tr('Faire autre chose')}</button></div>`);
 
