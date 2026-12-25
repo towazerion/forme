@@ -205,7 +205,7 @@ export function comeback(today = dk()) {
   return { days, f: days < 21 ? 0.9 : days < 42 ? 0.8 : 0.7, minus: days >= 21 };
 }
 /** v0.9.97 · Rattrapage en cours (après une coupure ou un accouchement) : où en sont les charges par rapport à celles d'avant. */
-export function catchUp(tpls = S.templates) {
+export function catchUp(tpls: any[] = S.templates) {
   const xs = tpls.flatMap((t) => t.exercises || []).filter((x) => x.pre && x.w > 0 && !x.bw);
   if (!xs.length) return null;
   return { pct: Math.round(xs.reduce((n, x) => n + x.w, 0) / xs.reduce((n, x) => n + x.pre, 0) * 100), n: xs.length };
@@ -225,12 +225,20 @@ export function longGap(name, today = dk()) {
   const usual = Math.max(gaps.length >= 2 ? gaps[gaps.length >> 1] : 0, (7 * n) / Math.max(0.25, pace));
   return days >= Math.max(28, 2.2 * usual) ? { days, f: days < 56 ? 0.9 : 0.8 } : null;
 }
-/** v0.10.251 · Pas encore refait depuis la séance de reprise (ou la naissance) : easeOthers a baissé les charges qui le peuvent ; les autres (une seule paire, barre vide) baissent en reps ce jour-là. */
-export function lateBack(name, today = dk()) {
+/** v0.10.285 · Cette séance passée a-t-elle fait x comme dans t ? La même séance, ou une autre qui partage ses réglages (ce que l'app avait prévu ce jour-là est bien ce qu'il y a au programme). */
+const sameUse = (s, t, x) => s.tplId === t.id || (s.results || []).some((r) => norm(r.name) === norm(x.name) && Array.isArray(r.nx) && r.nx[0] === x.w && r.nx[1] === x.reps);
+/** v0.10.251 · Pas encore refait depuis la séance de reprise (ou la naissance) : easeOthers a baissé les charges qui le peuvent ; les autres (une seule paire, barre vide) baissent en reps ce jour-là.
+    v0.10.285 · t et x : dans CETTE séance (le même mouvement en lourd et en léger : refait lundi, il reste à reprendre jeudi) ; un trou de cet exercice (results[].gap) compte comme une reprise. */
+export function lateBack(name, today = dk(), t: any = null, x: any = null) {
   const last = lastResult(name)?.date; if (!last) return null;
-  const b: any = [...S.sessions].reverse().find((s: any) => s.back && s.results?.length), days = daysBetween(last, today), I: any = postInfo(today);
-  if (I?.birth && last < I.birth && days <= 365) return { days, f: 0.7 };
-  return b && b.date > last && daysBetween(b.date, today) <= 28 ? { days, f: b.back < 21 ? 0.9 : b.back < 42 ? 0.8 : 0.7 } : null;
+  const n = norm(name), hit = (s) => (s.results || []).filter((r) => norm(r.name) === n && r.outcome !== 'skip'), I: any = postInfo(today), from = addDays(today, -28);
+  const b: any = S.sessions.filter((s: any) => s.date >= from && ((s.back && s.results?.length) || (t && hit(s).some((r) => r.gap)))).pop(); if (!b && !I?.birth) return null;
+  // la dernière fois ici ; jamais fait ici (programme refait, séance neuve) : la dernière fois tout court
+  const at = (t && [...S.sessions].reverse().find((s) => s.tplId === t.id && hit(s).length)?.date) || last, days = daysBetween(at, today);
+  const again = (d) => at >= d || !!t && S.sessions.some((s) => s.date >= d && hit(s).length && sameUse(s, t, x));
+  if (I?.birth && days <= 365 && !again(I.birth)) return { days, f: 0.7 };
+  if (!b || again(b.date)) return null;
+  return { days, f: b.back ? (b.back < 21 ? 0.9 : b.back < 42 ? 0.8 : 0.7) : hit(b).find((r) => r.gap).gap < 56 ? 0.9 : 0.8 };
 }
 /** v0.10.228 · La séance de reprise ne fait qu'une partie du programme : les autres exercices repartent allégés eux aussi, puis remontent
     par le rattrapage (x.pre). Avant, la 2e et la 3e séance revenaient à pleine charge, soulevé de terre compris. */
@@ -272,9 +280,9 @@ export function czKeep(x) {
   return { w: r.w ?? x.w, reps: r.reps };
 }
 /** Séries et charge réellement prévues aujourd'hui pour un exercice du programme. */
-export function todayLoad(x, E = dayEase()) {
-  const own1 = E.f === 1 && x.w > 0 && !x.bw && !x.pre && !periodAt(), g = own1 ? longGap(x.name) : null, f = g ? g.f : E.f;
-  const lb = own1 && !g ? lateBack(x.name) : null, late = lb && stuckAt(x, easedW(x, lb.f)) ? backReps(x, lb.f) : null;
+export function todayLoad(x, E = dayEase(), t: any = null) {
+  const own1 = E.f === 1 && x.w > 0 && !x.bw && !periodAt(), g = own1 ? longGap(x.name) : null, f = g ? g.f : E.f;
+  const lb = own1 && !g && !x.pre ? lateBack(x.name, dk(), t, x) : null, late = lb && stuckAt(x, easedW(x, lb.f)) ? backReps(x, lb.f) : null;
   const e: any = E, load = x.w > 0 && !x.bw, w = e.recov && x.pre > x.w ? x.w : f < 1 && load ? easedW(x, f) : x.w;
   // mêmes règles que startSession : une charge qui ne peut pas baisser retire 2 reps
   const reps = late != null ? late : load && f < 1 && !e.now && stuckAt(x, w) ? backReps(x, f) : e.back && !(x.w && !x.bw) ? backReps(x, E.f) : e.now && load && w >= x.w && x.reps > 5 ? x.reps - 2 : null;
@@ -288,8 +296,8 @@ export function todayGain(t) {
   // la dernière fois en vrai : pas la semaine légère ni la reprise d'avant (l'app avait baissé les charges elle-même)
   const full = S.sessions.filter((s) => !s.deload && !s.back);
   for (const x of mamaAdjust(t.exercises).items as any[]) {
-    const r: any = x.orig ? null : lastResult(x.name, full); if (!r || !r.outcome || timed(x.name) || r.w < 0) continue;   // des secondes ne sont pas des reps ; moins d'assistance n'est pas « plus lourd »
-    const d: any = todayLoad(x, E), up = (d.w || 0) - (topW(r) || 0), reps = d.reps ?? x.reps;   // une dernière série montée à 65 kg : 62,5 aujourd'hui n'est pas « plus lourd »
+    const r: any = x.orig ? null : lastFor(t, x, full); if (!r || !r.outcome || timed(x.name) || r.w < 0) continue;   // des secondes ne sont pas des reps ; moins d'assistance n'est pas « plus lourd »
+    const d: any = todayLoad(x, E, t), up = (d.w || 0) - (topW(r) || 0), reps = d.reps ?? x.reps;   // une dernière série montée à 65 kg : 62,5 aujourd'hui n'est pas « plus lourd »
     if (up > 0.01) w++; else if (Math.abs(up) <= 0.01 && reps > repsAt(r) && reps > r.reps) n++;
   }
   if (!w && !n) return '';
@@ -308,7 +316,7 @@ function dayItemsN(t, soft, short, at) {
   const lift = (x) => !!(x.w && !x.bw);
   const lowW = (x) => Math.min(x.w, Math.max(x.inc || 1, barW(barOf(x.name))));   // jamais sous la barre vide (ni au-dessus de la charge d'avant)   // reprise : même en version douce ou courte, jamais plus lourd que la séance normale
   const out: any = { mama, reset, back, deload, recov, mamaSw: null, care: null, careZ: null };
-  let items: any[] = (short ? t.exercises.slice(0, SHORT_N) : t.exercises || []).map((x) => (x.bw && x.w == null ? { ...x, w: assist0(x) } : x)).map((x) => ({ name: x.name, sets: fewer || deload || recov ? Math.max(1, x.sets - 1) : x.sets, prog: x.prog,
+  let items: any[] = (short ? t.exercises.slice(0, SHORT_N) : t.exercises || []).map((x) => (x.bw && x.w == null ? { ...x, w: assist0(x) } : x)).map((x) => ({ name: x.name, ...(x.id != null ? { slot: x.id } : {}), sets: fewer || deload || recov ? Math.max(1, x.sets - 1) : x.sets, prog: x.prog,
     ...(deload || recov || soft ? { base: x.w } : {}), reps: x.reps, min: x.min ?? x.reps, max: x.max ?? x.reps, fails: x.fails || 0, limit: x.limit, tech: x.tech, ss: x.ss, uni: uniOf(x),
     w: recov && x.pre > x.w ? x.w : (deload || recov) && lift(x) ? easedW(x, 0.9) : reset && lift(x) ? easedW(x, 0.7) : back && lift(x) ? easedW(x, back.f) : x.w,
     ...((back || reset) && lift(x) ? { back: x.pre > x.w ? x.pre : x.w } : x.pre && lift(x) ? { pre: x.pre } : {}), inc: x.inc, rest: x.rest, note: x.note, bw: !!x.bw, setsDone: 0, outcome: null, actual: null }));
@@ -319,8 +327,9 @@ function dayItemsN(t, soft, short, at) {
   // v0.10.246 : séries au max, drop sets et repos-pause attendent un jour léger de passer (le programme garde le réglage)
   if (soft || deload || recov || back || mama || reset || mamaHold()) for (const it of items) if (['amrap', 'drop', 'rp'].includes(it.tech)) delete it.tech;
   // v0.9.45 · cycle de 8 ou 12 semaines : reps et charge des exercices de base selon le bloc (js/period.ts)
-  const gone = (it) => { const g = longGap(it.name), w = g ? easedW(it, g.f) : it.w; if (w < it.w) { it.back = it.w; it.gap = g.days; it.gapF = w / it.w; it.w = w; } else { const l = g || lateBack(it.name); if (l && stuckAt(it, easedW(it, l.f))) { fewerReps(it, l.f); if (it.bk) it.gap = l.days; } } };   // palier trop gros pour alléger : rien n'est annoncé
-  if (!deload && !recov && !reset && !back && !periodAt()) for (const it of items) if (lift(it) && !it.pre) gone(it);
+  // v0.10.285 : en pleine remontée aussi (it.pre) : un exercice revenu à 95 % puis laissé 7 semaines repartait à 95 %
+  const gone = (it, t0 = null) => { const g = longGap(it.name), w = g ? easedW(it, g.f) : it.w; if (w < it.w) { it.back = it.pre > it.w ? it.pre : it.w; it.gap = g.days; it.gapF = w / it.back; it.w = w; delete it.pre; } else if (!it.pre) { const l = g || lateBack(it.name, dk(), t0, it); if (l && stuckAt(it, easedW(it, l.f))) { fewerReps(it, l.f); if (it.bk) it.gap = l.days; } } };   // palier trop gros pour alléger : rien n'est annoncé
+  if (!deload && !recov && !reset && !back && !periodAt()) for (const it of items) if (lift(it)) gone(it, t);
   if (!soft && !deload && !recov && !mama && !reset && !back) { const pz = periodAt(); if (pz) items = items.map((it) => { const z = periodItem(it, pz); return z ? { ...it, ...z, ...(['amrap', 'drop', 'rp'].includes(it.tech) ? { tech: undefined } : {}) } : it; }); }
   // v0.9.44 · zones ménagées : exercices remplacés ou retirés pour aujourd'hui (js/care.ts)
   // v0.9.96 · grossesse et post-partum : exercices sur le dos, abdos en flexion, sauts remplacés pour la séance (js/mama.ts)
@@ -338,7 +347,7 @@ function dayItemsN(t, soft, short, at) {
     if ((back || reset) && it.w >= full - 0.01) { fewerReps(it, f); delete it.back; }
   } else if (it.orig && back && it.bw && it.reps > 0) { if (it.hs != null) it.reps = Math.min(it.reps, backReps({ ...it, reps: it.hs }, back.f)); else fewerReps(it, back.f); }   // v0.10.280 : un remplaçant au poids du corps repart aussi avec moins de reps
   const preOf = (n) => S.templates.flatMap((x) => x.exercises || []).find((y) => norm(y.name) === norm(n))?.pre;
-  if (f === 1 && !periodAt()) for (const it of items) if (it.orig && lift(it) && !preOf(it.name)) gone(it);   // v0.10.280 : un remplaçant laissé de côté depuis des semaines revient allégé, comme quand on le choisit à la main (itemFor)
+  if (f === 1 && !periodAt()) for (const it of items) if (it.orig && lift(it)) { const p0 = preOf(it.name); if (p0 && longGap(it.name)) it.pre = p0; if (!p0 || it.pre) gone(it); }   // v0.10.280 : un remplaçant laissé de côté depuis des semaines revient allégé, comme quand on le choisit à la main (itemFor)
   if (f === 1) for (const it of items) if (it.cz?.length && !it.back && !it.pre && !it.pz) { const k = it.bk ? null : czKeep(it); if (k) Object.assign(it, k, it.base != null ? { base: k.w } : {}); }
   for (const it of items) it.w0 = it.w ?? null;   // v0.10.232 : la charge prévue, pour juger une séance où elle a changé (logOutcome)
   return { ...out, items };
@@ -510,14 +519,15 @@ export function openSetEdit(i, k) {
 }
 
 /* v0.9.35 · mode avancé : séance libre (vide au départ, on ajoute les exercices au fil de l'eau) */
-export function sessionItem(name) { const x: any = itemFor(name); x.w0 = x.w ?? null; if (pregInfo() && timed(name)) { x.hs ??= x.bk ?? x.reps; x.reps = Math.min(25, x.reps); } return x; }
-function itemFor(name) {
-  const x = newExercise(name), a = S.active, f = a?.back ? a.back.f : a?.reset ? 0.7 : 1;
+/** slot (v0.10.285) : l'exercice du programme à reprendre tel quel, si le même mouvement y est plusieurs fois (lourd et léger). */
+export function sessionItem(name, slot: any = null) { const x: any = itemFor(name, slot); x.w0 = x.w ?? null; if (pregInfo() && timed(name)) { x.hs ??= x.bk ?? x.reps; x.reps = Math.min(25, x.reps); } return x; }
+function itemFor(name, slot: any = null) {
+  const x = slot ? { ...newExercise(name), ...slot } : newExercise(name), a = S.active, f = a?.back ? a.back.f : a?.reset ? 0.7 : 1;
   // v0.10.228 : ajouté pendant une séance de reprise (ou une séance libre après une coupure) : allégé comme les autres
-  const pre = S.templates.flatMap((t) => t.exercises || []).find((y) => norm(y.name) === norm(name))?.pre, ref = { ...x, name, pre }, light = f < 1 && x.w > 0 && !x.bw;
+  const pre = (slot || S.templates.flatMap((t) => t.exercises || []).find((y) => norm(y.name) === norm(name)))?.pre, ref = { ...x, name, pre }, light = f < 1 && x.w > 0 && !x.bw;
   // v0.10.232 : semaine de décharge ou retour de maladie : 90 %, une série de moins, et la charge du programme gardée pour la suite (base)
   if ((a?.deload || a?.recov) && x.w > 0 && !x.bw) { const w = easedW({ ...ref, pre: 0 }, 0.9), y: any = { ...plainItem(x, name), w, base: x.w, sets: Math.max(1, x.sets - 1) }; if (w >= x.w - 0.01 && y.reps > 5) { y.br = y.reps; y.reps -= 2; } return y; }   // v0.10.280 : rien de plus léger : 2 reps de moins, comme au départ
-  if (f === 1 && x.w > 0 && !x.bw && !pre && !periodAt() && !a?.soft && (!a?.mama || pregInfo())) { const g = longGap(name), w = g ? easedW(ref, g.f) : x.w; if (w < x.w) return { ...plainItem(x, name), w, back: x.w, gap: g.days, gapF: w / x.w }; const l = g || lateBack(name); if (l && stuckAt(ref, easedW(ref, l.f))) { const y: any = plainItem(x, name); fewerReps(y, l.f); if (y.bk) y.gap = l.days; return y; } }   // laissé de côté depuis longtemps
+  if (f === 1 && x.w > 0 && !x.bw && !periodAt() && !a?.soft && (!a?.mama || pregInfo())) { const g = longGap(name), w = g ? easedW(ref, g.f) : x.w, top = pre > x.w ? pre : x.w; if (w < x.w) return { ...plainItem(x, name), w, back: top, gap: g.days, gapF: w / top }; const l = pre ? null : g || lateBack(name, dk(), slot && tplById(a?.tplId), slot && x); if (l && stuckAt(ref, easedW(ref, l.f))) { const y: any = plainItem(x, name); fewerReps(y, l.f); if (y.bk) y.gap = l.days; return y; } }   // laissé de côté depuis longtemps
   if (light && stuckAt(ref, easedW(ref, f))) { const y: any = { ...plainItem(x, name), sets: a.back?.minus || a.reset ? Math.max(1, x.sets - 1) : x.sets }; fewerReps(y, f); return y; }
   if (light) return { ...plainItem(x, name), w: easedW(ref, f), back: pre > x.w ? pre : x.w, sets: a.back?.minus || a.reset ? Math.max(1, x.sets - 1) : x.sets };
   if (a?.back && x.bw && x.reps > 0) { const y: any = { ...plainItem(x, name), sets: a.back.minus ? Math.max(1, x.sets - 1) : x.sets }; fewerReps(y, f); return y; }   // v0.10.280 : au poids du corps, ajouté ou choisi pendant une reprise : moins de reps aussi, comme au départ
@@ -545,6 +555,18 @@ export function lastResult(name, sessions = S.sessions) {
   for (let i = sessions.length - 1; i >= 0; i--) {
     const r = sessions[i].results.find((x) => norm(x.name) === norm(name) && x.outcome !== 'skip');
     if (r) return { ...r, date: sessions[i].date };
+  }
+  return null;
+}
+/** v0.10.285 · Lourd un jour, léger l'autre : la dernière fois du même genre (100 kg × 5 après 70 kg × 10 n'est ni « plus lourd que la dernière fois », ni une charge « réglée depuis »). Un seul réglage au programme : la dernière fois. */
+export function lastFor(t, x, sessions = S.sessions) {
+  const n = norm(x.name), twin = (o) => (o.exercises || []).filter((y) => norm(y.name) === n);
+  if (!t || (twin(t).length < 2 && !S.templates.some((o) => (o.rotation !== false || o.id === t.id) && twin(o).some((y) => !sameRange(x, y))))) return lastResult(x.name, sessions);
+  for (let i = sessions.length - 1; i >= 0; i--) {
+    const s = sessions[i], L = sameUse(s, t, x) ? (s.results || []).filter((r) => norm(r.name) === n) : [], did = (r) => r.outcome !== 'skip', T2 = twin(t);
+    // deux fois dans la séance : la sienne, même si l'autre a été passée ce jour-là
+    const r = L.find((o) => did(o) && o.nx?.[0] === x.w && o.nx[1] === x.reps) || (L.length === T2.length ? L[T2.findIndex((y) => y.id === x.id)] : null) || L.find(did);
+    if (r && did(r)) return { ...r, date: s.date };
   }
   return null;
 }
@@ -760,7 +782,7 @@ export function nextPrescription(it) {
       // v0.10.167 : au poids du corps, le dernier palier de lest peut être retiré (avant : il restait, et la variante plus facile était proposée)
       const floor = it.bw ? 0 : Math.max(it.inc || 1, barW(barOf(it.name)));
       p.w = it.w > 0 ? Math.max(floor, it.bw ? Math.min(round2(it.w - (it.inc || 1)), roundTo(it.w * 0.9, it.inc || 1)) : snapLoad(it, Math.min(round2(it.w - (it.inc || 1)), roundTo(it.w * 0.9, it.inc || 1)))) : round2(it.w - Math.max(it.inc || 2.5, roundTo(-it.w * 0.1, it.inc || 2.5)));
-      if (p.w >= it.w || (it.w > 0 && !it.bw && noLighter(it, p.w))) { p.w = it.w; p.reps = Math.max(1, lo - 2); p.easier = variantOf(it.name, -1) || null; }   // déjà au plus léger : moins de reps cette fois (v0.9.70 : la fourchette, elle, ne baisse plus pour de bon)
+      if (p.w >= it.w || (it.w > 0 && !it.bw && noLighter(it, p.w))) { p.w = it.w; p.reps = Math.max(1, Math.min(it.reps, lo - 2)); p.easier = variantOf(it.name, -1) || null; }   // déjà au plus léger : moins de reps cette fois (v0.9.70 : la fourchette, elle, ne baisse plus pour de bon)
       else {
         p.reps = lo;
         // gros palier vers le bas : d'abord le bas de la fourchette à la même charge ; sinon on repart du haut de la fourchette à la charge du dessous
@@ -797,10 +819,18 @@ export function sessionEnough(a) {
 export function takeSuggested(it) {
   if (it && it.w == null && !it.bw) { const s = sugFor(it); if (s != null) { it.w = s; it.firstW = true; } }
 }
+const sameRange = (x, y) => (x.min ?? x.reps) === (y.min ?? y.reps) && (x.max ?? x.reps) === (y.max ?? y.reps);
 /** v0.10.232 · cet exercice du programme suit-il le résultat de la séance ? Celui de la séance faite, et ceux d'une même fourchette de reps.
     Le même mouvement réglé autrement (lourd 3-5, léger 12-15) garde ses propres charges : avant, « léger » passait à 102,5 kg.
     v0.10.278 : hors rotation aussi (mon 5 × 5 à 100 kg, gardé à côté du programme, devenait « 60 kg × 10 ») ; voir asleep. */
-export const sameSlot = (a, it, t, x) => norm(x.name) === norm(it.name) && (t.id === a.tplId || ((x.min ?? x.reps) === (it.min ?? it.reps) && (x.max ?? x.reps) === (it.max ?? it.reps)));
+export const sameSlot = (a, it, t, x) => norm(x.name) === norm(it.name) && (t.id === a.tplId ? inPlace(it, t, x) : sameRange(x, it));
+/** v0.10.285 · Deux fois le même mouvement dans la séance (5 × 5, puis 3 × 10) : chacun suit sa place au programme (it.slot, l'identifiant de l'exercice) ;
+    une séance ouverte avant cette version n'en a pas : la fourchette décide. Avant, le second écrasait le premier (70 kg × 10 à la place de 100 × 5). */
+function inPlace(it, t, x) {
+  const L = t.exercises.filter((y) => norm(y.name) === norm(it.name)); if (L.length < 2) return true;
+  const id = it.slot ?? it.id; if (id != null && L.some((y) => y.id === id)) return x.id === id;
+  return !L.some((y) => sameRange(y, it)) || sameRange(x, it);
+}
 /** Exercice d'une séance hors rotation que l'on n'y fait plus depuis 4 semaines (ancien programme, ou exercice passé à chaque fois) : il suit la force du moment, dans SA fourchette, pour être prêt si on le reprend.
     Mis à la main il y a moins de 4 semaines et jamais fait là : sa charge vient d'être choisie, on n'y touche pas. */
 export function asleep(t, x, k) {
@@ -815,8 +845,17 @@ export function asStrong(x, w, reps) {
   const r = Math.min(x.max ?? x.reps, Math.max(x.min ?? x.reps, reps)), inc = x.inc || 2.5, e = (n) => 1 + Math.min(12, n) / 30;
   return { reps: r, w: r === reps ? w : snapLoad(x, Math.max(inc, Math.min(w, barW(barOf(x.name))), roundTo((w * e(reps)) / e(r), inc))) };
 }
+/** v0.10.285 · Charge trouvée la première fois, dans la fourchette d'une AUTRE séance : même force estimée, arrondie vers le bas (100 kg × 3 donnait « 100 × 12 »).
+    Au-delà de 12 reps la formule flatte : elles comptent toutes dans ce qui est demandé, 12 au plus dans ce qui a été fait. null : rien d'assez léger (une seule paire, barre vide), la charge reste à trouver. */
+export function firstAs(x, w, reps) {
+  const r = Math.min(x.max ?? x.reps, Math.max(x.min ?? x.reps, reps)), inc = x.inc || 2.5, e = (n) => 1 + Math.min(12, n) / 30;
+  if (r === reps) return { reps: r, w };
+  const v = (w * e(reps)) / (r > reps ? 1 + r / 30 : e(r));
+  const n = snapLoad(x, Math.max(inc, Math.min(w, barW(barOf(x.name))), downTo(v, inc)));
+  return n > v + 0.01 ? null : { reps: r, w: n };
+}
 /** Ramène x (exercice endormi) à la force du moment : p = ce que l'app prévoit après cet exercice, sans dépasser ce qui vient d'être FAIT (raté, ou rattrapage qui
-    remonte d'un coup). Sur un échec, enceinte ou en zone ménagée (stay), il ne monte jamais. */
+    remonte d'un coup). Sur un échec, enceinte ou en zone ménagée (stay), il ne monte jamais. Rend vrai si sa charge suit maintenant ce qui a été fait (rien de plus à alléger). */
 export function asNow(x, it, p, preNext = undefined, stay = false) {
   // lest, assistance, secondes : la formule ne vaut rien ; seulement jamais plus dur pour autant de reps
   if (it.bw || x.bw || timed(x.name)) { if (x.w != null && (p.w != null || x.bw) && x.reps >= p.reps && x.w > (p.w ?? 0)) Object.assign(x, { w: p.w ?? 0, fails: 0, pre: undefined }); return; }
@@ -824,9 +863,10 @@ export function asNow(x, it, p, preNext = undefined, stay = false) {
   const e = (o) => o.w * (1 + Math.min(12, o.reps) / 30), bad = it.outcome === 'fail', did = bad ? it.actual ?? (it.min ?? it.reps) - 1 : it.outcome === 'easy' ? Math.max(it.reps, it.actual ?? 0) : it.reps; let o = asStrong(x, p.w, p.reps);
   // jour allégé ou cycle : la charge du jour est plus légère exprès, c'est celle du programme qui dit la force
   if (it.w > 0 && !['rest', 'soft', 'gentle', bad ? '' : 'period'].includes(p.kind)) { const g = asStrong(x, it.w, Math.max(1, did)); if (e(g) < e(o)) o = g; }
-  if (bad || stay) { if (x.w > 0 ? e(o) > e(x) : o.w > p.w) { if (x.w > 0) return; o.w = p.w; } }
+  if (bad || stay) { if (x.w > 0 ? e(o) > e(x) : o.w > p.w) { if (x.w > 0) return true; o.w = p.w; } }
   const top = preNext || ((it.back || it.pre) && p.w > it.w ? p.w : 0), pre = top ? asStrong(x, top, p.reps).w : 0;   // rattrapage en cours : x remontera de son côté
   Object.assign(x, o, { fails: 0, limit: undefined, pre: pre > o.w ? pre : undefined });
+  return true;
 }
 export function finishSession(light = false) {
   const a = S.active, nms = new Set(a.items.map((it) => norm(it.name))), still = new Set(S.templates.flatMap((t) => (t.exercises || []).filter((x) => nms.has(norm(x.name)) && asleep(t, x, a.date))));
@@ -841,13 +881,24 @@ export function finishSession(light = false) {
   if (a.back?.days >= 7 && !light) periodShift(a.back.days, a.date);
   if ((a.recov || a.back) && S.care?.after > 0 && !light) S.care.after = S.care.after - 1;   // retour de maladie : une séance allégée de moins ; v0.9.89 : une reprise après coupure la remplace (pas d'allègement en double)
   settleItems(a); partItems(a);
+  // v0.10.285 · ce que chaque exercice fait avancer au programme, relevé avant tout changement (mode avancé : pas ce que tu règles toi-même dans une autre séance) ;
+  // les exercices endormis déjà ramenés à la force du jour ; les mouvements laissés de côté depuis des semaines et refaits aujourd'hui (longGap)
+  const slots = new Map<any, Set<any>>(a.items.map((it) => [it, new Set(S.templates.flatMap((t) => (t.exercises || []).filter((x) => sameSlot(a, it, t, x) && !(S.settings.advanced && x.prog === 'manual' && t.id !== a.tplId))))])), slept = new Set<any>(), holes = new Map<string, any>();
+  // deux fois le même exercice dans la même fourchette (5 × 5 à 100, puis 5 × 5 à 80) : dans une autre séance, x suit celui dont la charge est la plus proche, pas le dernier fait
+  // (celui qu'on a retiré de la séance du jour compte aussi : la série lourde d'ailleurs ne suit pas l'allégée à sa place)
+  const far = (w, x) => Math.abs((w ?? 0) - (x.pre ?? x.w ?? 0)), load = (it) => it.back ?? it.pre ?? it.base ?? it.w0 ?? it.w, gone = (tplById(a.tplId)?.exercises || []).filter((y) => !a.items.some((o) => o.slot === y.id));
+  for (const [it, X] of slots) for (const x of [...X]) if (x.id !== it.slot || x.id == null) {
+    const others = [...a.items.filter((o) => o !== it && slots.get(o).has(x)).map(load), ...(it.slot != null ? gone.filter((y) => norm(y.name) === norm(it.name) && sameRange(y, it)).map((y) => y.pre ?? y.w) : [])];
+    if (others.some((w) => far(w, x) < far(load(it), x))) X.delete(x);
+  }
+  if (!a.deload && !a.recov && !a.reset && !a.back && !periodAt(a.date)) for (const it of a.items) { const g = it.outcome && it.outcome !== 'skip' && it.w > 0 && !it.bw ? longGap(it.name, a.date) : null; if (g) holes.set(norm(it.name), g); }
   const results = a.items.filter((it) => it.outcome).map((it) => {
     // v0.9.47 : hors mode avancé, la progression choisie (linéaire, manuelle) est ignorée mais gardée
     const first = !it.pz && !a.deload && !a.recov && !a.back && !a.reset && !S.sessions.some((x) => x.results?.some((r) => norm(r.name) === norm(it.name) && r.outcome && r.outcome !== 'skip'));   // v0.9.90 : 1re fois de cet exercice
     const cz = it.cz?.length ? it.cz : careLoad(it.name).hit;   // un exercice ajouté ou remplacé en séance aussi
     const frozen = hold || cz.length > 0;   // v0.10.228 : zone ménagée : la charge ne monte pas tant que la douleur est là
     // v0.10.232 : revenu d'un remplacement ou ajouté en séance, l'exercice suit quand même la progression choisie dans le programme
-    const nm = (x) => norm(x.name) === norm(it.name), here = tplById(a.tplId)?.exercises?.find(nm), prog = here ? here.prog : it.prog ?? S.templates.flatMap((t) => t.exercises || []).find(nm)?.prog;   // dans la séance : son réglage fait foi, même vide
+    const nm = (x) => norm(x.name) === norm(it.name), here = tplById(a.tplId)?.exercises?.find((x) => slots.get(it).has(x)), prog = here ? here.prog : it.prog ?? S.templates.flatMap((t) => t.exercises || []).find(nm)?.prog;   // dans la séance : son réglage fait foi, même vide
     // 1re fois faite en une seule série (séance raccourcie) : « trop facile » recale quand même la charge, ce ne sera plus la 1re fois ensuite
     if (it.part && it.cut && it.outcome === 'easy' && (first || it.firstW)) it.part = false;
     const p = it.part ? { w: it.w, reps: it.reps, fails: it.fails || 0, kind: 'part' } as any : nextPrescription({ ...it, cz, first, prog: S.settings.advanced ? prog : undefined, soft: !!a.soft, dlw: !!a.deload || !!a.recov, gentle, hold: frozen, ...(it.pz ? { pw: periodNext(it) } : {}) });
@@ -881,9 +932,11 @@ export function finishSession(light = false) {
     if (!it.bw && was && now && now > was + 0.05) strength.push({ name: it.name, from: was, to: now });
     if (it.outcome !== 'skip') {
       // v0.10.232 : le même exercice réglé autrement dans une autre séance (lourd 3-5, léger 12-15) garde ses propres charges
-      if (it.part) { for (const t of S.templates) for (const x of t.exercises) if (norm(x.name) === norm(it.name) && x.w == null && !x.bw && it.w != null) x.w = t.rotation === false && it.w > 0 && !timed(x.name) ? asStrong(x, it.w, it.reps).w : it.w; }   // 1re fois : la charge trouvée reste (hors rotation : dans SA fourchette)
-      else for (const t of S.templates) for (const x of t.exercises) if (sameSlot(a, it, t, x) && !(S.settings.advanced && x.prog === 'manual' && t.id !== a.tplId)) { x.w = p.w; x.reps = p.reps; x.fails = p.fails; x.limit = p.limit || undefined; if (pre != null || !x.pre) x.pre = preNext; if (p.max) { x.min = p.min; x.max = p.max; } }
-        else if (norm(x.name) === norm(it.name) && (still.has(x) || (t.rotation === false && x.w == null)) && !(S.settings.advanced && x.prog === 'manual') && !S.templates.some((o) => o.rotation && o.exercises.some((y) => sameSlot({}, x, o, y)))) asNow(x, it, p, preNext, frozen);
+      if (it.part) { for (const t of S.templates) for (const x of t.exercises) if (norm(x.name) === norm(it.name) && x.w == null && !x.bw && it.w != null) { const got = it.outcome === 'easy' ? Math.max(it.reps, it.actual ?? 0) : it.reps; if (slots.get(it).has(x)) { x.w = it.w; if (t.id !== a.tplId && !timed(x.name) && x.reps > got) x.reps = Math.max(x.min ?? x.reps, got); } else if (!timed(x.name) && it.w > 0) Object.assign(x, firstAs(x, it.w, got)); else if (x.reps <= got) x.w = it.w; } }   // 1re fois : la charge trouvée reste ; dans une autre séance, ramenée à SA fourchette
+      else for (const t of S.templates) for (const x of t.exercises) if (slots.get(it).has(x)) { x.w = p.w; x.reps = p.reps; x.fails = p.fails; x.limit = p.limit || undefined; if (pre != null || !x.pre) x.pre = preNext; if (p.max) { x.min = p.min; x.max = p.max; } }
+        else if (norm(x.name) === norm(it.name) && !slept.has(x) && (still.has(x) || (t.rotation === false && x.w == null)) && !(S.settings.advanced && x.prog === 'manual') && !S.templates.some((o) => o.rotation && o.exercises.some((y) => sameSlot({}, x, o, y))) && asNow(x, it, p, preNext, frozen)) slept.add(x);
+        // jamais fait dans cette autre séance et raté ici (70 kg × 6 sur 10) : sa charge de départ ne dépasse pas ce qui vient d'être fait (70 kg × 10 y était encore proposé)
+        else if (norm(x.name) === norm(it.name) && x.w == null && !x.bw && it.outcome === 'fail' && it.actual > 0 && it.w > 0 && !timed(x.name)) { const n = firstAs(x, it.w, it.actual), s = n && suggestWeight(x.name, undefined, undefined, x.reps); if (s > n?.w) Object.assign(x, n); }
       // exercices hors programme (remplacements) : on garde leur progression pour la prochaine fois
       S.library = S.library || {};
       if (!it.part) S.library[norm(it.name)] = { w: p.w, reps: p.reps, min: p.min ?? it.min, max: p.max ?? it.max, inc: it.inc, fails: p.fails, bw: !!it.bw, ...(preNext ? { pre: preNext } : {}) };
@@ -907,18 +960,20 @@ export function finishSession(light = false) {
         hold: hold ? tr(pregInfo() ? 'charge gardée (grossesse)' : 'charge gardée jusqu\'au feu vert') : tr(it.w > 0 ? 'charge gardée (zone ménagée)' : 'même objectif (zone ménagée)'),
         period: p.w > it.base ? tr('cycle : charge habituelle {a} → {b}', { a: kg(it.base), b: `${kg(p.w)} ${U()}` }) : tr('cycle : charge habituelle gardée'),
         same: tr('inchangé'),
-        part: tr(a.back || a.reset ? (pl(it.sets) ? '{a} séries sur {b}' : '{a} série sur {b}') : pl(it.sets) ? '{a} séries sur {b} · programme inchangé' : '{a} série sur {b} · programme inchangé', { a: it.sets, b: it.planned }),
+        part: tr(a.back || a.reset || holes.has(norm(it.name)) ? (pl(it.sets) ? '{a} séries sur {b}' : '{a} série sur {b}') : pl(it.sets) ? '{a} séries sur {b} · programme inchangé' : '{a} série sur {b} · programme inchangé', { a: it.sets, b: it.planned }),
       }[p.kind];
       if (p.harder && it.w > 0 && !it.bw && (p.kind === 'range' || p.kind === 'max')) txt2 = ` · ${tr('essaie {x}', { x: tr(p.harder) })}`;
       changes.push({ name: it.name, txt: p.why === 'rir' ? `${txt} · ${tr('il te restait de la marge')}` : `${txt}${txt2}`, up: p.kind === 'weight' || p.kind === 'reps' || p.kind === 'range' || (p.kind === 'period' && p.w > it.base), nx: ['weight', 'reps', 'range', 'deload', 'retry'].includes(p.kind) });   // nx : se lit « La prochaine fois, … »
       const prev = bestWeight(it.name);
       if ((it.outcome === 'done' || it.outcome === 'easy') && it.w && prev != null && topW(it) > prev) { record = true; records.push({ name: it.name, w: topW(it), prev }); }
     }
-    return { name: it.name, sets: it.sets, reps: it.reps, w: it.w, outcome: it.outcome, actual: it.actual, next: p.kind, record, ...(it.log?.length && it.outcome !== 'skip' ? { log: it.log } : {}), ...(it.pz ? { pz: it.pz, prir: it.prir } : {}), ...(it.planned > it.sets ? { of: it.planned } : {}), ...(it.outcome !== 'skip' && !it.part ? { nx: [p.w ?? null, p.reps] } : {}), ...(a.back && it.outcome === 'fail' && it.back > it.w ? { was: it.back } : {}) };   // nx (v0.10.235) : ce que l'app a prévu pour la suite, pour en dire la raison (js/live.ts)
+    return { name: it.name, sets: it.sets, reps: it.reps, w: it.w, outcome: it.outcome, actual: it.actual, next: p.kind, record, ...(it.log?.length && it.outcome !== 'skip' ? { log: it.log } : {}), ...(it.pz ? { pz: it.pz, prir: it.prir } : {}), ...(it.planned > it.sets ? { of: it.planned } : {}), ...(it.outcome !== 'skip' && !it.part ? { nx: [p.w ?? null, p.reps] } : {}), ...(a.back && it.outcome === 'fail' && it.back > it.w ? { was: it.back } : {}), ...(it.outcome !== 'skip' && holes.has(norm(it.name)) ? { gap: holes.get(norm(it.name)).days } : {}) };   // nx (v0.10.235) : ce que l'app a prévu pour la suite, pour en dire la raison (js/live.ts)
   });
-  if (!light && (a.back || (a.reset && !a.soft && !a.short))) {
-    const done = a.items.filter((x) => x.outcome && x.outcome !== 'skip' && !x.part);
-    easeOthers(a.back ? a.back.f : 0.7, (name, t, x) => done.some((it) => (t ? sameSlot(a, it, t, x) : norm(it.name) === norm(name))));
+  if (!light) {
+    const done = a.items.filter((x) => x.outcome && x.outcome !== 'skip' && !x.part), ok = (name, t, x) => slept.has(x) || done.some((it) => (t ? slots.get(it).has(x) : norm(it.name) === norm(name)));
+    if (a.back || (a.reset && !a.soft && !a.short)) easeOthers(a.back ? a.back.f : 0.7, ok);
+    // v0.10.285 · repris aujourd'hui après des semaines de côté : dans les autres séances (lourd 3-5, léger 8-12) il repart allégé lui aussi, puis remonte ; avant, 92,5 kg × 5 plein pot trois jours après
+    for (const [n, g] of holes) easeOthers(g.f, (name, t, x) => norm(name) !== n || ok(name, t, x));
   }
   // v0.10.279 : un exercice ajouté en route et fait : le garder dans le programme ? Pas ailleurs, ni un jour adapté (zone ménagée, grossesse)
   const T0 = a.free || a.at || mamaHold() || careZones().length ? null : tplById(a.tplId), added = !T0 || T0.cardio ? [] : a.items.filter((x) => x.add && x.outcome && x.outcome !== 'skip' && !T0.exercises.some((e) => norm(e.name) === norm(x.name))).map((x) => ({ name: x.name, more: Math.max(0, x.sets - (x.want ?? x.cut ?? x.planned ?? x.sets)) }));   // more : « + Série » faites ; une semaine légère ou une reprise (une série de moins) n'entre pas dans le programme

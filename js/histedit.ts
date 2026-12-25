@@ -10,7 +10,7 @@ import { checkGoals, goalHit, goalsOn } from './lifts.ts';
 import { levelKeep } from './level.ts';
 import { openSession } from './progress.ts';
 import { render } from './render.ts';
-import { bestWeight, logOutcome, startSession, nextPrescription, roundTo, sameSlot, asleep, asNow, asStrong, snapUp, backoffW } from './session.ts';
+import { bestWeight, logOutcome, startSession, nextPrescription, roundTo, sameSlot, asleep, asNow, asStrong, snapUp, backoffW, firstAs } from './session.ts';
 import { buzz, closeSheet, ic, openChoices, showSheet, toast } from './ui.ts';
 /* Forme · histedit.ts (v0.10.208) : l'historique se corrige.
    - ajouter une séance passée (oubliée, ou faite sans le téléphone), depuis une séance du programme ou de zéro ;
@@ -119,7 +119,17 @@ export function edSave() {
   // à sa place dans l'historique : par date, après les séances du même jour (tri stable)
   S.sessions = (old ? S.sessions.map((x) => (x === old ? s : x)) : [...S.sessions, s]).map((x, i) => ({ x, i })).sort((a, b) => a.x.date.localeCompare(b.x.date) || a.i - b.i).map(({ x }) => x);
   // un exercice du programme encore sans charge prend celle-ci comme point de départ
-  if (!old) for (const r of results) if (r.w > 0) for (const t of S.templates) for (const x of t.exercises || []) if (norm(x.name) === norm(r.name) && x.w == null) x.w = t.rotation === false && t.id !== s.tplId && !x.bw && !timed(x.name) ? asStrong(x, r.w, Math.max(1, r.outcome === 'fail' ? r.actual ?? 1 : r.reps)).w : r.w;
+  // v0.10.285 : dans une autre séance, ramenée à SA fourchette (100 kg × 3 donnait « 100 × 12 ») ; le même exercice deux fois dans la séance : chacun à sa place
+  if (!old) for (const r of results) if (r.w > 0) for (const t of S.templates) {
+    const L = (t.exercises || []).filter((y) => norm(y.name) === norm(r.name)), R = results.filter((y) => norm(y.name) === norm(r.name)), got = Math.max(1, r.outcome === 'fail' ? r.actual ?? 1 : r.reps);
+    L.forEach((x, k) => {
+      if (x.w != null) return; const home = t.id === s.tplId;
+      const own = home && (L.length < 2 || k === R.indexOf(r));
+      if (home && !own && R[k]) return;   // il a son propre résultat
+      if ((own || x.bw || timed(x.name)) && (x.reps <= got || (own && timed(x.name)))) x.w = r.w;
+      else if (!x.bw && !timed(x.name)) Object.assign(x, firstAs(x, r.w, got));   // moins de reps que prévu, dans sa propre séance aussi ; lesté : on ne devine pas
+    });
+  }
   redoRecords(new Set([...results, ...(old?.results || [])].map((r) => norm(r.name))), old && old.date < s.date ? old.date : s.date);
   UI.hE = null; save(); levelKeep(); save();
   checkGoals(false);
@@ -134,7 +144,8 @@ export function reNext(old, s) {
   const gentle = cycleGentle(s.date), hold0 = mamaHold() || mamaHold(s.date);
   for (const o of old.results || []) {
     if (!o.outcome || o.outcome === 'skip') continue;
-    const r = s.results.find((x) => norm(x.name) === norm(o.name)); if (r === o) continue;
+    // v0.10.285 : le même exercice deux fois dans la séance : chaque résultat se compare au sien, pas toujours au premier ; l'un des deux retiré, on ne devine pas
+    const nm = (x) => norm(x.name) === norm(o.name), was0 = old.results.filter(nm), now0 = s.results.filter(nm), r = was0.length < 2 ? now0[0] : now0.length === was0.length ? now0[was0.indexOf(o)] : undefined; if (r === o) continue;
     const moved = !r || r.outcome === 'skip' || r.w !== o.w || r.outcome !== o.outcome;   // la correction compte-t-elle pour la suite ?
     const later = S.sessions.some((x) => x !== s && x.date >= s.date && (x.date > s.date || x.end > s.end) && x.results?.some((y) => norm(y.name) === norm(o.name) && y.outcome !== 'skip'));
     if (later) continue;
@@ -151,7 +162,7 @@ export function reNext(old, s) {
     if (!r || r.outcome === 'skip' || !Array.isArray(o.nx) || o.pz || s.soft || s.deload || s.recov || s.back || o.next === 'range' || (pregInfo(s.date) && timed(o.name))) { kept ||= moved; continue; }
     const next = (x) => { const p = nextPrescription({ ...x, name: r.name, first: o.next === 'calib', hold: hold0 || careLoad(r.name).l > 0, gentle, w: r.w, reps: r.reps, fails: o.next === 'deload' ? 1 : Math.max(0, (x.fails || 0) - (o.outcome === 'fail' ? 1 : 0)), outcome: r.outcome, actual: r.actual, log: r.log, cz: careLoad(r.name).hit, prog: S.settings.advanced ? x.prog : undefined });
       return p.w === x.w && p.reps === x.reps ? null : o.next === 'weight' && r.outcome !== 'fail' && r.w >= o.w && p.w < x.w ? null : p; };
-    const same = (x) => (x.w ?? null) === (o.nx[0] ?? null) && x.reps === o.nx[1], ref = S.templates.find((t) => t.id === s.tplId)?.exercises?.find((y) => norm(y.name) === norm(r.name));
+    const same = (x) => (x.w ?? null) === (o.nx[0] ?? null) && x.reps === o.nx[1], mine = (S.templates.find((t) => t.id === s.tplId)?.exercises || []).filter((y) => norm(y.name) === norm(r.name)), ref = mine.find(same) || mine[0];
     let done = false, last: any = null;
     const put = (x) => {
       const p: any = next(x); if (!p) return; const was = { w: x.w, reps: x.reps, fails: x.fails, min: x.min, max: x.max };
@@ -214,7 +225,7 @@ export function lastNote(a) {
 export function repeatSession(id: string) {
   const s = S.sessions.find((x) => x.id === id), res = (s?.results || []).filter((r) => r.outcome !== 'skip');
   if (busySess() || !res.length || S.active) return;
-  startSession(null, { tpl: { id: s.tplId || uid(), name: s.name, exercises: res.map((r) => { const x = tplById(s.tplId)?.exercises?.find((y) => norm(y.name) === norm(r.name)); return { ...(x ? { ...x, ss: undefined } : newExercise(r.name)), sets: r.of || r.sets || 3 }; }) } });   // v0.10.278 : les réglages de CETTE séance (mon 5 × 5 refait partait en 60 kg × 12, et le devenait)
+  startSession(null, { tpl: { id: s.tplId || uid(), name: s.name, exercises: res.map((r) => { const L = (tplById(s.tplId)?.exercises || []).filter((y) => norm(y.name) === norm(r.name)), x = L[s.results.filter((y) => norm(y.name) === norm(r.name)).indexOf(r)] || L[0]; return { ...(x ? { ...x, ss: undefined } : newExercise(r.name)), sets: r.of || r.sets || 3 }; }) } });   // v0.10.278 : les réglages de CETTE séance (mon 5 × 5 refait partait en 60 kg × 12, et le devenait)
 }
 /** v0.10.274 · « décembre 2025 », « 2 mars », « 2025 » : des mots qui sont tous un jour, un mois ou une année (au moins un mois ou une année). */
 export function dateMatch(d: string, f: string) {

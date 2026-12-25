@@ -6869,7 +6869,7 @@ test('crans des machines (v0.10.238) : charges qui existent, montée et descente
 });
 
 test('temps de séance (v0.10.239) : temps restant, finir plus vite, retour, programme inchangé', () => {
-  const old = JSON.stringify(T.S), ui = T.UI.open;
+  const old = JSON.stringify(T.S), ui = T.UI.open, dn = Date.now, fix = dn(); Date.now = () => fix;   // v0.10.285 : l'horloge arrêtée (une milliseconde entre deux lignes faisait échouer ce test une fois sur cent)
   try {
     const kinds = (n) => { const p = T.catalogOf(n)?.pattern || ''; return /push/.test(p) ? 'push' : /pull/.test(p) ? 'pull' : ['squat', 'hinge', 'lunge'].includes(p) ? 'legs' : ''; };
     let n = 0;
@@ -6908,7 +6908,7 @@ test('temps de séance (v0.10.239) : temps restant, finir plus vite, retour, pro
     const mk = (d) => ({ start: Date.now() - d * 60000, items: [{ name: 'Chest press', sets: 4, setsDone: 4, rest: 90, outcome: 'done' }, { name: 'Curl poulie', sets: 4, setsDone: 0, rest: 90, outcome: null }] });
     expect([T.paceOf(mk(10)), T.paceOf(mk(60)), T.paceOf(mk(1))], [1, 1.4, 0.75].map((v, i) => (i === 0 ? T.paceOf(mk(10)) : v)));
     expect(T.leftMin(mk(11.5)) >= 9 && T.leftMin(mk(11.5)) <= 10, true);
-  } finally { T.setS(JSON.parse(old)); T.UI.open = ui; }
+  } finally { Date.now = dn; T.setS(JSON.parse(old)); T.UI.open = ui; }
 });
 test('séance réduite et voix (v0.10.239) : une séance n\'est jamais écrasée, la voix dit la bonne série', () => {
   const old = JSON.stringify(T.S), ui = [T.UI.mini, T.UI.open, T.UI.tab];
@@ -9163,6 +9163,106 @@ test('repas en une phrase (v0.10.283, relecture) : le pain à côté d\'un plat 
 test('mensurations (v0.10.283, relecture) : une taille retapée à l\'identique après un mois sans la mesurer ne bouge pas', () => {
   T.S.settings.distUnit = 'mi'; T.S.measures = [{ date: day(60), arm: 35.6, waist: 89.2 }, { date: day(30), arm: 36 }]; T.UI.mDay = today;
   box278(() => { const d = globalThis.document; globalThis.document = new Proxy(stub, { get: (t, k) => (k === 'querySelectorAll' ? (s) => (/data-m/.test(s) ? [{ dataset: { m: 'waist' }, value: String(T.lenV(89.2)) }] : []) : d[k]), set: () => true }); try { T.saveMeasures(); } finally { T.S.settings.distUnit = 'km'; } }); expect(T.S.measures.at(-1), { date: today, waist: 89.2 });
+});
+
+// v0.10.285 · le même mouvement en lourd dans une séance, en léger dans une autre
+const DC286 = 'Développé couché barre', LC286 = 'Leg curl', e286 = (w, n) => w * (1 + Math.min(12, n) / 30), x286 = (t, i = 0) => T.tplById(t).exercises[i];
+/** A lourd (3-5), B léger (8-12), tous deux dans la rotation ; n : jours depuis la dernière fois du mouvement, les séances ayant continué sans lui. */
+const prog286 = (n = 50, a = {}, b = {}, more = []) => {
+  prog278(); T.S.settings.advanced = false; T.S.settings.gear = undefined; T.S.cycle = { on: false }; T.S.library = {}; const nm = a.name || DC286;
+  T.S.templates = [{ id: 'A', name: 'Lourd', rotation: true, exercises: [ex({ id: 'xa', name: nm, min: 3, reps: 5, max: 5, w: 100, ...a }), ex({ id: 'la', name: LC286, w: 30 })] }, { id: 'B', name: 'Léger', rotation: true, exercises: [ex({ id: 'xb', name: nm, min: 8, reps: 10, max: 12, w: 80, ...b }), ex({ id: 'lb', name: LC286, w: 30 })] }, ...more];
+  const r = (name, w, reps, outcome = 'done') => ({ name, w, reps, sets: 3, outcome }), s = (tplId, d, ...results) => ({ id: tplId + d, tplId, name: tplId, date: day(d), end: Date.parse(day(d) + 'T18:00:00'), duration: 3000, results }), [xa, xb] = [x286('A'), x286('B')];
+  T.S.sessions = [s('A', n + 3, r(nm, xa.w, xa.reps), r(LC286, 30, 10)), s('B', n, r(nm, xb.w, xb.reps), r(LC286, 30, 10))]; for (let d = n - 4, k = 0; d > 1; d -= 4, k++) T.S.sessions.push(s(k % 2 ? 'B' : 'A', d, r(nm, xa.w, 5, 'skip'), r(LC286, 30, 10)));
+};
+/** Joue une séance en entier : ce qui s'ouvre doit être ce que l'accueil annonce ; rend l'exercice tel qu'il s'est ouvert. d : jours gagnés d'un coup (l'historique recule). */
+const play286 = (id, res = { outcome: 'done' }, d = 0) => {
+  T.S.active = null; if (d) T.S.sessions = T.S.sessions.map((s) => ({ ...s, date: T.addDays(s.date, -d) }));
+  const seen = T.todayItems(T.tplById(id)).map((x) => [x.name, x.sets, x.reps, x.w]); T.startSession(id); const it = { ...T.S.active.items[0] }; expect(T.S.active.items.map((x) => [x.name, x.sets, x.reps, x.w]), seen, 'l\'accueil annonce ce qui s\'ouvre :');
+  for (const x of T.S.active.items) Object.assign(x, { outcome: 'done', setsDone: x.sets }); Object.assign(T.S.active.items[0], res); T.finishSession(); T.UI.summary = null; return it;
+};
+test('lourd et léger (v0.10.285) : après sept semaines de côté, CHAQUE séance repart allégée, une seule fois, puis remonte', () => {
+  prog286(); const a = play286('A'); expect([a.w, a.gap, a.back, x286('A').w], [90, 50, 100, 100]); expect([x286('B').w, x286('B').pre], [72.5, 80], 'le jour léger, juste après :');
+  const b = play286('B', { outcome: 'done' }, 2); expect([b.w, b.reps, b.pre], [72.5, 10, 80], 'il s\'ouvre allégé, pas deux fois :'); expect([x286('B').w, x286('B').pre], [80, undefined], 'réussi : il remonte :');
+  prog286(60); const c = play286('B'); expect([c.w, x286('A').w, x286('A').pre], [65, 80, 100], 'dans l\'autre sens, plus longtemps :'); play286('A', { outcome: 'fail', actual: 3 }, 2); expect([x286('A').w, x286('A').pre, x286('B').pre > x286('B').w || x286('B').w <= 80], [80, undefined, true], 'raté : on s\'arrête là :');
+  prog286(60); play286('A', { outcome: 'fail', actual: 3 }); expect([x286('A').w, x286('B').w, x286('B').pre], [80, 65, 80], 'raté au retour : l\'autre séance repart allégée quand même :');
+  prog286(8); play286('A'); expect([x286('B').w, x286('B').reps, x286('B').pre], [80, 10, undefined], 'pas de trou : le jour léger ne bouge pas :'); expect(T.S.sessions.at(-1).results[0].gap, undefined);
+});
+test('lourd et léger (v0.10.285) : retour pas fini, remontée laissée en plan, séance à part et réglage à la main', () => {
+  prog286(60); T.S.active = null; T.startSession('A'); { const [x, y] = T.S.active.items; Object.assign(x, { setsDone: 1, log: [{ reps: 5, w: x.w }] }); Object.assign(y, { outcome: 'done', setsDone: y.sets }); } T.finishSession(); expect([T.S.sessions.at(-1).results[0].next, /programme inchangé/.test(T.UI.summary.changes[0].txt)], ['part', false]); T.UI.summary = null;
+  expect([x286('A').w, x286('A').pre, x286('B').w], [80, 100, 65], 'une série sur trois : aucune des deux séances ne revient à pleine charge :');
+  prog286(60, { w: 95, pre: 100 }); const p = play286('A'); expect([p.w, p.back, p.gap], [80, 100, 60], 'revenu à 95 kg, puis laissé sept semaines :'); expect(x286('B').w, 65);
+  prog286(60, {}, {}, [{ id: 'F', name: 'À part', rotation: false, own: true, exercises: [ex({ id: 'xf', name: DC286, min: 6, reps: 6, max: 6, w: 95 })] }]); T.S.sessions.unshift({ id: 'f', tplId: 'F', name: 'F', date: day(70), results: [{ name: DC286, w: 95, reps: 6, sets: 3, outcome: 'done' }] }); play286('A', { outcome: 'fail', actual: 4 });
+  expect(e286(x286('F').w, 6) >= e286(80, 4) - 3 && e286(x286('F').w, 6) <= e286(80, 4) + 0.01, true, `endormie : ramenée à ce qui a été fait, pas allégée en plus (${x286('F').w}) :`);
+  prog286(60, {}, { min: 3, reps: 5, max: 5, w: 100, prog: 'manual' }); T.S.settings.advanced = true; play286('A'); expect([x286('B').w, x286('B').pre], [80, 100], 'réglée à la main : le retour vaut pour elle aussi :'); T.S.settings.advanced = false;
+});
+test('coupure (v0.10.285) : raté au retour, la séance endormie n\'est pas allégée deux fois', () => {
+  prog286(60, {}, {}, [{ id: 'F', name: 'À part', rotation: false, own: true, exercises: [ex({ id: 'xf', name: DC286, min: 6, reps: 6, max: 6, w: 95 })] }]); T.S.sessions = T.S.sessions.slice(0, 2).concat(); T.S.sessions.unshift({ id: 'f', tplId: 'F', name: 'F', date: day(90), results: [{ name: DC286, w: 95, reps: 6, sets: 3, outcome: 'done' }] });
+  const a = play286('A', { outcome: 'fail', actual: 4 }); expect([a.w, a.back, x286('B').w], [70, 100, 55]); expect(e286(x286('F').w, 6) >= e286(70, 4) - 3, true, `${x286('F').w} × 6 :`);
+});
+test('une seule paire (v0.10.285) : la charge ne peut pas baisser, les reps baissent dans chaque séance, une fois chacune', () => {
+  const D = 'Développé couché haltères'; prog286(60, { name: D, min: 8, reps: 8, max: 10, w: 10 }, { min: 12, reps: 15, max: 15, w: 10 }); T.S.settings.gear = { kg: { db: { step: 10, max: 10 } } };
+  const a = play286('A'); expect([a.w, a.reps, a.bk], [10, 6, 8]); const b = play286('B', undefined, 2); expect([b.w, b.reps, b.bk], [10, 12, 15], 'l\'autre séance :'); const c = play286('A', undefined, 2), d = play286('B', undefined, 2); expect([c.reps, d.reps, c.bk, d.bk], [8, 15, undefined, undefined], 'réussi : les reps d\'avant, dans les deux :');
+  prog286(60, { name: D, min: 8, reps: 8, max: 10, w: 10 }, { min: 12, reps: 15, max: 15, w: 10 }, [{ id: 'C', name: 'Lourd aussi', rotation: true, exercises: [ex({ id: 'xd', name: D, min: 8, reps: 8, max: 10, w: 10 })] }]); T.S.settings.gear = { kg: { db: { step: 10, max: 10 } } };
+  T.S.sessions.push({ id: 'c', tplId: 'C', name: 'C', date: day(58), results: [{ name: D, w: 10, reps: 8, sets: 3, outcome: 'done' }] }); T.S.sessions.sort((p, q) => p.date.localeCompare(q.date)); play286('A'); expect(T.todayItems(T.tplById('C'))[0].reps, 8, 'mêmes réglages que la séance de retour : déjà repris :');
+  prog286(60, { name: D, min: 8, reps: 8, max: 10, w: 10 }, { min: 12, reps: 15, max: 15, w: 10 }); T.S.settings.gear = { kg: { db: { step: 10, max: 10 } } }; play286('A'); T.S.templates = T.S.templates.map((t) => ({ ...t, id: t.id + '2' })); expect(T.todayItems(T.tplById('B2'))[0].reps, 15, 'programme refait depuis : rien de plus à alléger :'); T.S.settings.gear = undefined;
+});
+test('première fois pas finie (v0.10.285) : la charge trouvée passe dans la fourchette de l\'autre séance, à force égale, jamais plus haut', () => {
+  const go = (a, b, w, reps, res = {}) => { prog286(8, { ...a, w: null }, { ...b, w: null }); T.S.sessions = []; T.S.active = null; T.startSession('A'); const [x, y] = T.S.active.items; Object.assign(x, { w, setsDone: 1, log: [{ reps, w }], ...res }); Object.assign(y, { outcome: 'done', setsDone: y.sets }); T.finishSession(); T.UI.summary = null; const o = x286('B'); return [x286('A').w, o.w, o.reps]; };
+  expect(go({ reps: 3 }, { min: 12, reps: 12, max: 15 }, 100, 3), [100, 77.5, 12], '100 × 3, pas 100 × 12 :'); expect(go({ reps: 3 }, { min: 15, reps: 15, max: 20 }, 100, 3), [100, 72.5, 15]); expect(go({ min: 8, reps: 10, max: 12 }, { min: 5, reps: 5, max: 5 }, 60, 10), [60, 67.5, 5], 'dans l\'autre sens :'); expect(go({ min: 8, reps: 10, max: 12 }, { min: 8, reps: 8, max: 12 }, 60, 10), [60, 60, 8], 'même fourchette : la même charge :');
+  expect(T.firstAs({ name: 'Chest press', min: 8, reps: 8, max: 12, inc: 2.5 }, 100, 3), { reps: 8, w: 85 }, '86,8 kg : 85, pas 87,5 :');
+  for (const inc of [1, 2.5, 5]) for (const n of [1, 3, 5, 8, 12, 15]) for (const lo of [1, 3, 5, 8, 12, 15, 20]) for (const w of [22.5, 40, 100]) { const o = T.firstAs({ name: 'Chest press', min: lo, reps: lo, max: lo, inc }, w, n); if (o && o.reps !== n && e286(o.w, o.reps) > e286(w, n) + 0.01) throw new Error(`${w} × ${n} → ${o.w} × ${o.reps}`); }
+  T.S.settings.gear = { kg: { db: { step: 10, max: 10 } } }; expect(T.firstAs({ name: 'Développé couché haltères', min: 12, reps: 12, max: 15, inc: 2 }, 10, 8), null, 'une seule paire : la charge reste à trouver, pas 10 × 12 :'); T.S.settings.gear = undefined;
+});
+test('première fois ajoutée dans l\'historique (v0.10.285) : même règle pour les autres séances', () => {
+  prog286(8, { reps: 3, w: null }, { min: 12, reps: 12, max: 15, w: null }); T.S.sessions = []; const run = (items) => { T.UI.hE = { id: null, tplId: 'A', name: 'A', date: day(1), min: 40, items }; T.edSave(); T.UI.hE = null; };
+  run([{ name: DC286, bw: false, sets: [{ reps: 3, w: 100 }] }]); expect([x286('A').w, x286('B').w, x286('B').reps], [100, 77.5, 12]);
+  prog286(8, { w: null }, { w: null }); T.S.sessions = []; T.tplById('A').exercises.push(ex({ id: 'xa2', name: DC286, min: 8, reps: 10, max: 12, w: null })); run([{ name: DC286, bw: false, sets: [{ reps: 5, w: 100 }] }, { name: DC286, bw: false, sets: [{ reps: 10, w: 75 }] }]); expect([x286('A').w, x286('A', 2).w], [100, 75], 'deux fois dans la séance :');
+});
+test('deux fois le même exercice dans la séance (v0.10.285) : chacun garde sa charge et ses reps', () => {
+  const two = (o = {}) => { prog286(8); T.tplById('A').exercises = [ex({ id: 'xa', name: DC286, min: 5, reps: 5, max: 5, w: 100 }), ex({ id: 'xc', name: DC286, min: 10, reps: 10, max: 12, w: 70, ...o })]; };
+  two(); play286('A'); expect([[x286('A').w, x286('A').reps], [x286('A', 1).w, x286('A', 1).reps]], [[102.5, 5], [70, 11]]);
+  two({ min: 5, reps: 5, max: 5, w: 80 }); play286('A'); expect([x286('A').w, x286('A', 1).w], [102.5, 82.5], 'même fourchette, deux charges :');
+  two(); T.S.active = null; T.startSession('A'); for (const x of T.S.active.items) { delete x.slot; Object.assign(x, { outcome: 'done', setsDone: x.sets }); } T.finishSession(); T.UI.summary = null; expect([x286('A').w, x286('A', 1).w], [102.5, 70], 'séance ouverte avec la version d\'avant :');
+  two(); T.S.active = null; T.startSession('A'); T.S.active.items.reverse(); for (const x of T.S.active.items) Object.assign(x, { outcome: 'done', setsDone: x.sets }); T.finishSession(); const h = T.sumExHTML(T.UI.summary, T.S.sessions.at(-1)).replace(/<[^>]+>/g, ' '); T.UI.summary = null; expect([x286('A').w, x286('A', 1).w], [102.5, 70], 'dans un autre ordre :'); expect([/3 × 5 à 100/.test(h), /3 × 10 à 70/.test(h)], [true, true], 'bilan :');
+  // refaite depuis l'historique, puis une faute de frappe corrigée sur le second
+  two(); play286('A'); T.repeatSession(T.S.sessions.at(-1).id); expect(T.S.active.items.map((x) => [x.w, x.reps]), [[102.5, 5], [70, 11]]); T.S.active = null;
+  const old = T.S.sessions.at(-1), s = j278(old); s.results[1].w = 60; T.S.sessions[T.S.sessions.length - 1] = s; T.reNext(old, s); expect([[x286('A').w, x286('A').reps], [x286('A', 1).w, x286('A', 1).reps]], [[102.5, 5], [60, 11]], 'corrigé : le second seulement :');
+});
+test('lourd et léger (v0.10.285) : remplacé puis remis, le jour léger garde ses réglages ; la dernière fois est celle du même jour', () => {
+  prog286(8); T.S.active = null; T.startSession('B'); act('swap-pick', { i: 0, name: 'Chest press' }); T.UI.swapApply(false); act('swap-pick', { i: 0, name: DC286 }); { const x = T.S.active.items[0]; expect([x.name, x.w, x.reps, x.min, x.max, x.orig], [DC286, 80, 10, 8, 12, null]); } for (const x of T.S.active.items) Object.assign(x, { outcome: 'done', setsDone: x.sets }); T.finishSession(); T.UI.summary = null; expect([x286('B').w, x286('B').reps, x286('A').w], [80, 11, 100]);
+  // accueil et séance : 100 × 5 après 80 × 10 n'est pas « plus lourd que la dernière fois »
+  prog286(8, { reps: 3 }); play286('A'); play286('B', undefined, 2); expect([x286('A').w, x286('A').reps], [100, 4]); expect(T.todayGain(T.tplById('A')), T.todayGain(T.tplById('A')).replace(/plus lourd/g, ''), 'accueil :'); T.S.active = null; T.startSession('A'); const l = T.lastHTML(T.S.active.items[0]).replace(/<[^>]+>/g, ' '); expect([/3 × 3 à 100/.test(l), /une rep de plus/.test(l), /réglée depuis/.test(l)], [true, true, false], l); T.S.active = null;
+});
+
+// v0.10.285 · relecture : les chemins oubliés
+test('première fois (v0.10.285, relu) : même fourchette mais plus de reps visées, et sa propre séance saisie à la main', () => {
+  const part = (o, reps) => { prog286(8, { min: 8, reps: 8, max: 12, w: null }, { min: 8, reps: 12, max: 12, w: null, ...o }); T.S.sessions = []; T.S.active = null; T.startSession('A'); const [x, y] = T.S.active.items; Object.assign(x, { w: 60, setsDone: 1, log: [{ reps, w: 60 }] }); Object.assign(y, { outcome: 'done', setsDone: y.sets }); T.finishSession(); T.UI.summary = null; return [x286('B').w, x286('B').reps]; };
+  expect(part({}, 8), [60, 8], '60 × 8 fait : pas 60 × 12 ailleurs :'); expect(part({ reps: 8 }, 8), [60, 8]);
+  const hand = (o, n, w = 100) => { prog286(8, { ...o, w: null }, { min: 12, reps: 12, max: 15, w: null }); T.S.sessions = []; T.UI.hE = { id: null, tplId: 'A', name: 'A', date: day(1), min: 40, items: [{ name: o.name || DC286, bw: !!o.bw, sets: [{ reps: n, w }] }] }; T.edSave(); T.UI.hE = null; return [x286('A').w, x286('A').reps]; };
+  expect(hand({ min: 12, reps: 12, max: 15 }, 3), [77.5, 12], 'sa propre séance aussi :'); expect(hand({ min: 8, reps: 10, max: 12 }, 8, 60), [60, 8]); expect(hand({ min: 8, reps: 8, max: 12 }, 10, 60), [60, 8], 'plus de reps que prévu : la charge, et l\'objectif du programme :');
+  expect(hand({ name: 'Tractions', bw: true, min: 8, reps: 8, max: 12 }, 3, 20), [null, 8], '+20 kg × 3 ne donne pas +20 kg × 8 :'); expect(hand({ name: 'Tractions', bw: true, min: 3, reps: 3, max: 5 }, 3, 20), [20, 3]);
+});
+test('première fois ratée (v0.10.285, relu) : l\'autre séance ne propose pas plus que ce qui vient d\'être fait', () => {
+  const go = (w, actual) => { prog286(8, { min: 6, reps: 6, max: 8, w: null }, { min: 12, reps: 12, max: 15, w: null }); T.S.sessions = []; T.S.active = null; T.startSession('A'); const [x, y] = T.S.active.items; Object.assign(x, { w, firstW: true, setsDone: 3, outcome: actual ? 'fail' : 'done', actual }); Object.assign(y, { outcome: 'done', setsDone: y.sets }); T.finishSession(); T.UI.summary = null; return [x286('B').w, x286('B').reps]; };
+  const W0 = T.S.weights; T.S.weights = [{ date: day(0), kg: 80 }]; prog286(8); T.S.sessions = []; const s = T.suggestWeight(DC286, undefined, undefined, 12); const [w, reps] = go(s, 3); expect([w > 0 && w < s * 0.8, reps], [true, 12], `${s} × 3 raté : ${w} :`); expect(go(s * 2, 3)[0], null, 'plus fort que la suggestion : elle reste :'); expect(go(s, null)[0], null, 'réussi : comme avant :'); T.S.weights = W0;
+});
+test('série lourde puis allégée, même fourchette (v0.10.285, relu) : l\'autre séance garde les siennes', () => {
+  const five = (id, w) => ex({ id, name: DC286, min: 5, reps: 5, max: 5, w }), W = (t) => T.tplById(t).exercises.map((x) => x.w), set = (a, b) => { prog286(8); T.tplById('A').exercises = a.map((w, i) => five('a' + i, w)); T.tplById('B').exercises = b.map((w, i) => five('b' + i, w)); };
+  set([100, 80], [100, 80]); play286('A'); expect([W('A'), W('B')], [[102.5, 82.5], [102.5, 82.5]], 'les deux séances :'); set([80, 100], [100]); play286('A'); expect(W('B'), [102.5]); set([100, 80], [80]); play286('A'); expect(W('B'), [82.5], '80 kg ne devient pas 102,5 :');
+  set([100, 80], [100, 80]); play286('A'); T.S.sessions = T.S.sessions.map((s) => ({ ...s, date: T.addDays(s.date, -2) })); T.S.active = null; expect(T.lastFor(T.tplById('B'), x286('B', 1))?.w, 80, 'la dernière fois de la légère :'); T.startSession('B'); { const z = T.lastHTML(T.S.active.items[1]).replace(/<[^>]+>/g, ' '); expect([/ à 80/.test(z), / à 100/.test(z)], [true, false], z); }
+  set([100, 80], [100, 80]); T.S.active = null; T.startSession('A'); { const [x, y] = T.S.active.items; x.outcome = 'skip'; Object.assign(y, { outcome: 'done', setsDone: y.sets }); } T.finishSession(); T.UI.summary = null; expect([W('A'), W('B')], [[100, 82.5], [100, 82.5]], 'la lourde passée : elle ne tombe pas à 82,5 :'); expect([T.lastFor(T.tplById('A'), x286('A')).w, T.lastFor(T.tplById('A'), x286('A', 1)).w], [100, 80], 'la lourde n\'a pas été faite : on ne montre pas la légère à sa place :');
+  set([100, 80], [100, 80]); T.S.active = null; T.startSession('A'); T.S.active.items.shift(); for (const x of T.S.active.items) Object.assign(x, { outcome: 'done', setsDone: x.sets }); T.finishSession(); T.UI.summary = null; expect([W('A'), W('B')], [[100, 82.5], [100, 82.5]], 'la lourde retirée du jour :');
+  set([100, 80], [100]); T.S.active = null; T.startSession('A'); T.S.active.items.pop(); T.tplById('A').exercises[0].w = 82.5; for (const x of T.S.active.items) Object.assign(x, { outcome: 'done', setsDone: x.sets }); T.finishSession(); T.UI.summary = null; expect(W('A'), [102.5, 80], 'programme changé pendant la séance : chacun à sa place quand même :');
+  set([100, 80], [100, 80]); T.S.sessions = T.S.sessions.map((s) => ({ ...s, date: T.addDays(s.date, -20) })); play286('A'); expect([W('A'), W('B')], [[95, 77.5], [95, 77.5]], 'au retour d\'une coupure, pareil dans les deux :');
+});
+test('deux échecs à reps réduites (v0.10.285, relu) : la prochaine fois n\'en demande pas plus', () => {
+  const p = T.nextPrescription({ name: 'Développé couché barre', w: 20, min: 15, max: 20, reps: 10, inc: 2.5, fails: 1, outcome: 'fail', actual: 8 }); expect([p.w, p.reps, p.kind], [20, 10, 'deload'], 'barre vide, 10 raté : pas 13 :');
+  const q = T.nextPrescription({ name: 'Développé couché barre', w: 20, min: 15, max: 20, reps: 15, inc: 2.5, fails: 1, outcome: 'fail', actual: 8 }); expect([q.w, q.reps], [20, 13], 'comme avant :');
+});
+test('remplacé puis remis (v0.10.285, relu) : zone ménagée et reprise, l\'exercice est celui qui s\'était ouvert', () => {
+  const back = () => { T.S.active = null; T.startSession('B'); const o = { ...T.S.active.items[0] }; act('swap-pick', { i: 0, name: 'Pec deck' }); T.UI.swapApply(false); expect(T.S.active.items[0].name, 'Pec deck'); act('swap-pick', { i: 0, name: o.name }); const x = T.S.active.items[0]; T.S.active = null; const f = (z) => [z.name, z.w, z.reps, z.bk ?? null, z.back ?? null, z.w0]; expect(f(x), f(o)); return f(x); };
+  prog286(8, {}, { min: 8, reps: 12, max: 12 }); play286('B'); expect([x286('B').w, x286('B').reps], [82.5, 8]); T.S.care = { zones: [{ z: 'elbow', s: day(1), e: day(-9) }], sick: null, after: 0 }; const L = T.careLoad(DC286).l; T.S.active = null; T.startSession('B'); const kept = T.S.active.items[0].name === DC286; T.S.active = null; expect([L > 0, kept], [true, true], 'zone ménagée, exercice gardé :'); expect(back().slice(1, 3), [80, 12], 'la hausse attend :'); T.startSession('B'); expect([T.S.active.items[0].w, T.ctxLine(T.S.active.items[0])], [80, null], 'même charge que la dernière fois : rien n\'a été « réglé » :'); T.S.active = null; T.S.care = null;
+  const D = 'Développé couché haltères'; prog286(60, { name: D, min: 8, reps: 8, max: 10, w: 10 }, { min: 12, reps: 15, max: 15, w: 10 }); T.S.settings.gear = { kg: { db: { step: 10, max: 10 } } }; play286('A'); expect(back().slice(1, 4), [10, 12, 15], 'une seule paire, juste après un trou :'); T.S.settings.gear = undefined;
 });
 
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même

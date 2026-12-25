@@ -55,7 +55,7 @@ import { PDB, historyListHTML, PHOTOS, compressPhoto, isPhoto, loadPhotos, openE
 import { ACTIONS_PUBLIC } from './public.ts';
 import { pauseOn, pauseSet } from './rank.ts';
 import { canRerender, countUp, render, repaintColors, PAGES } from './render.ts';
-import { CELEB, chainOf, closeCeleb, finishSession, levelAfter, logOutcome, openMemo, openSetEdit, roundTo, sessionEnough, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, takeSuggested, uniOf, upLoad, downLoad, freeVariant, partOf, startNow, settleItems, liveW, sugFor, deloadOn, dropNow, dropLine, addedNew } from './session.ts';
+import { CELEB, chainOf, closeCeleb, finishSession, levelAfter, logOutcome, openMemo, openSetEdit, roundTo, sessionEnough, sessionItem, setEditHTML, setWeight, startFree, startSession, streak, streakAfter, takeSuggested, uniOf, upLoad, downLoad, freeVariant, partOf, startNow, settleItems, liveW, sugFor, deloadOn, dropNow, dropLine, addedNew, czKeep } from './session.ts';
 import { bugInfo, downloadReminders, xSummary, undoable } from './settings.ts';
 import { shareSend, shareSession } from './share.ts';
 import { ACTIONS_SOCIAL, handleIncoming, incomingFromUrl, social } from './social.ts';
@@ -747,17 +747,21 @@ export const ACTIONS = {
     const apply = (forever) => {
       const it = S.active?.id === aid ? S.active.items[i] : null; if (!it) { closeSheet(); return; }   // v0.10.232 : une synchro a pu recréer la séance pendant le choix
       // v0.10.197 : le lien de superset appartient à l'emplacement (gardé) ; le repos suit le nouvel exercice
-      const st = exerciseSetup(name), ss = it.ss, rest = (tplById(S.active.tplId)?.exercises.find((e) => norm(e.name) === norm(name)) || newExercise(name)).rest;
+      // v0.10.285 : retour à l'exercice prévu : ses réglages dans CETTE séance, pas ceux d'une autre (le jour léger repartait avec la charge du jour lourd, et la gardait)
+      const L = (tplById(S.active.tplId)?.exercises || []).filter((e) => norm(e.name) === norm(name)), home = norm(name) === norm(orig) ? L.find((e) => e.id === it.slot) || L[0] : null;
+      const st: any = home ? { ...exerciseSetup(name), w: home.w, reps: home.reps, min: home.min ?? home.reps, max: home.max ?? home.reps, inc: home.inc, fails: home.fails || 0 } : exerciseSetup(name), ss = it.ss, rest = (home || L[0] || newExercise(name)).rest;
       Object.assign(it, { name, w: st.w, reps: st.reps, min: st.min, max: st.max, inc: st.inc, fails: st.fails, bw: !!st.bw, note: cueOf(name), orig: norm(name) === norm(orig) ? null : orig, ...SWAP_RESET, cz: careLoad(name).hit.length ? careLoad(name).hit : undefined, log: undefined, setsDone: 0, uni: uniOf({ name }), warmDone: 0 });   // v0.10.141 : côté par côté et échauffement suivent le nouvel exercice   // v0.9.69 : rien ne reste de l'ancien exercice (décharge, reprise, cycle)
       if (ss !== undefined) it.ss = ss;
       if (rest) it.rest = rest;
       // v0.10.232 : reprise, décharge, après l'accouchement : le remplaçant suit l'allègement annoncé (avant : 100 % de la charge), et la charge normale revient ensuite
       it.w0 = undefined;
-      { const li: any = sessionItem(name); if (li.w != null && li.w < (st.w ?? Infinity)) Object.assign(it, { w: li.w, back: li.back, base: li.base, gap: li.gap, gapF: li.gapF }); else if (li.br) Object.assign(it, { reps: li.reps, br: li.br, base: li.base }); else if (li.bk) Object.assign(it, { reps: li.reps, bk: li.bk, gap: li.gap, ...(li.hs != null ? { hs: li.hs } : {}) }); else if (li.hs != null) Object.assign(it, { reps: li.reps, hs: li.hs }); else if (S.active.soft || S.active.deload || S.active.recov) it.base = st.w; }
-      if (norm(name) === norm(orig)) { const x = tplById(S.active.tplId)?.exercises.find((e) => norm(e.name) === norm(name)); if (x) { it.prog = x.prog; it.tech = x.tech; if (x.pre && !it.back) it.pre = x.pre; } }
+      { const li: any = sessionItem(name, home); if (li.w != null && li.w < (st.w ?? Infinity)) Object.assign(it, { w: li.w, back: li.back, base: li.base, gap: li.gap, gapF: li.gapF }); else if (li.br) Object.assign(it, { reps: li.reps, br: li.br, base: li.base }); else if (li.bk) Object.assign(it, { reps: li.reps, bk: li.bk, gap: li.gap, ...(li.hs != null ? { hs: li.hs } : {}) }); else if (li.hs != null) Object.assign(it, { reps: li.reps, hs: li.hs }); else if (S.active.soft || S.active.deload || S.active.recov) it.base = st.w; }
+      if (home) { it.prog = home.prog; it.tech = home.tech; if (home.pre && !it.back) it.pre = home.pre; }
+      // zone ménagée : la hausse prévue attend, comme à l'ouverture de la séance (dayItems)
+      if (it.cz?.length && !it.back && !it.pre && !it.bk && !S.active.deload && !S.active.recov && !S.active.back && !S.active.reset) { const k = czKeep(it); if (k) Object.assign(it, k, it.base != null ? { base: k.w } : {}); }
       it.w0 = it.w ?? null;
       if (forever && it.orig) {
-        const t = tplById(S.active.tplId), x = t?.exercises.find((e) => norm(e.name) === norm(orig));
+        const t = tplById(S.active.tplId), X = (t?.exercises || []).filter((e) => norm(e.name) === norm(orig)), x = X.find((e) => e.id === it.slot) || X[0];
         if (x) { Object.assign(x, { name, w: st.w, reps: st.reps, min: st.min, max: st.max, inc: st.inc, fails: st.fails, note: cueOf(name), ...(rest ? { rest } : {}) }); if (st.bw) x.bw = true; else delete x.bw; delete x.pre; delete x.uni; delete x.limit; }   // v0.10.108 : pas de rattrapage hérité de l'ancien exercice
         it.orig = null;
         if (!x) forever = false;   // v0.10.141 : séance libre ou exercice ajouté en séance : rien à mettre à jour dans le programme

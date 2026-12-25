@@ -2,7 +2,7 @@ import { neighborLift, suggestWeight } from './plan.ts';
 import { nf, pl, tr } from './i18n.ts';
 import { S, U, UI, catalogOf, esc, fmtDate, fmtDur, kg, norm, round1, timed, topW, tplById } from './core.ts';
 import { exHistory, setsOfResult } from './progress.ts';
-import { lastResult, loadTxt, max1, sugFor } from './session.ts';
+import { lastResult, loadTxt, max1, sugFor, lastFor } from './session.ts';
 import { fmtTons, sessionVolume } from './stats.ts';
 import { ic } from './ui.ts';
 
@@ -29,14 +29,17 @@ export function setsShort(r) {
 /** La même chose avec la charge : « 10 · 8 · 6 à 40 kg », « 3 × 12 reps ». */
 export function setsLine(r) { const w = loadTxt(r.w, !!catalogOf(r.name)?.bw); return `${setsShort(r)}${mixed(r) ? '' : w ? ` ${tr('à')} ${w}` : ` ${unit(r.name)}`}`; }
 /** « Dernière fois : 10 · 8 · 6 à 40 kg · 14 déc. » */
-export function lastLine(name) {
-  const r = lastResult(name); if (!r) return '';
+export function lastLine(name, r: any = lastResult(name)) {
+  if (!r) return '';
   return `${tr('Dernière fois')}${tr(' :')} ${setsLine({ ...r, name })} · ${fmtDate(r.date, { day: 'numeric', month: 'short' })}`;
 }
+/** v0.10.285 · L'exercice du programme derrière celui de la séance (it.slot : s'il y est deux fois), et sa dernière fois à lui (lourd et léger : pas celle de l'autre jour). */
+const homeOf = (it) => { const L = (it.orig ? [] : tplById(S.active?.tplId)?.exercises || []).filter((e) => norm(e.name) === norm(it.name)); return L.find((e) => e.id === it.slot) || L[0] || null; };
+export const lastHere = (it) => { const x = homeOf(it); return (x && lastFor(tplById(S.active.tplId), x)) || lastResult(it.name); };
 /** Pourquoi cette charge aujourd'hui ? Seulement si elle vient bien de la dernière séance : ni changée à la main, ni allégée, ni d'un cycle. */
 export function whyLine(it) {
-  const a = S.active, r: any = lastResult(it.name); if (!a || !r?.next || it.outcome || it.cz?.length || it.orig || it.back || it.gap || it.pz || it.pre || a.soft || a.deload || a.recov || a.back || a.reset) return null;
-  const x = tplById(a.tplId)?.exercises?.find((e) => norm(e.name) === norm(it.name)); if (!x || x.w !== it.w || x.reps !== it.reps) return null;
+  const a = S.active, r: any = lastHere(it); if (!a || !r?.next || it.outcome || it.cz?.length || it.orig || it.back || it.gap || it.pz || it.pre || a.soft || a.deload || a.recov || a.back || a.reset) return null;
+  const x = homeOf(it); if (!x || x.w !== it.w || x.reps !== it.reps) return null;
   // le programme vaut exactement ce que l'app avait calculé à la dernière séance ; sinon il a été réglé à la main, refait, ou vient d'une autre séance (lourd et léger)
   if (!Array.isArray(r.nx) || (r.nx[0] ?? null) !== (x.w ?? null) || r.nx[1] !== x.reps || (r.outcome === 'fail') !== ['deload', 'retry', 'gentle'].includes(r.next) && r.next !== 'calib') return null;
   const s = timed(it.name), dw = (it.w || 0) - (r.w || 0), dr = it.reps - (r.outcome === 'easy' ? r.actual ?? r.reps : r.reps), bw = !!it.bw;
@@ -53,11 +56,11 @@ export function ctxLine(it): { up?: boolean; t: string } | null {
   const a = S.active; if (!a || it.outcome || it.orig || it.back || it.gap || a.soft || a.deload || a.recov || a.back || a.reset) return null;
   if (it.pz) return { t: tr('Ton cycle : {n} reps, {r} gardées en réserve', { n: it.reps, r: it.prir ?? 2 }) };
   if (it.pre > it.w) return { up: true, t: tr('On remonte vers {w}, ta charge d\'avant', { w: `${kg(it.pre)} ${U()}` }) };
-  const r: any = lastResult(it.name); if (r && Array.isArray(r.nx) && it.w > 0 && (r.nx[0] ?? null) !== it.w) return { t: tr('Charge réglée depuis la dernière fois') };
+  const r: any = lastHere(it); if (r && Array.isArray(r.nx) && it.w > 0 && it.w !== r.w && (r.nx[0] ?? null) !== it.w) return { t: tr('Charge réglée depuis la dernière fois') };
   return null;
 }
 export function lastHTML(it) {
-  const l = lastLine(it.name), w = whyLine(it) || ctxLine(it);
+  const l = lastLine(it.name, lastHere(it)), w = whyLine(it) || ctxLine(it);
   // v0.10.247 : jamais fait, mais un exercice voisin est connu : dire d'où vient la charge proposée
   if (!l && it.w == null && !it.bw && !it.outcome) { const n = neighborLift(it.name), own = suggestWeight(it.name, undefined, undefined, it.reps, false); if (n && own !== sugFor(it)) return `<div class="ex-last">${ic('bulb')}<span>${tr('Charge proposée d\'après ton {x}', { x: `<b>${esc(tr(n.from))}</b>` })}</span></div>`; }
   return l ? `<div class="ex-last">${ic('history')}<span>${esc(l)}${w ? `<b class="${w.up ? 'up' : ''}">${esc(w.t)}</b>` : ''}</span></div>` : '';
