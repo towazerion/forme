@@ -1,3 +1,4 @@
+import { madePub } from './made.ts';
 import { reportError } from './errors.ts';
 import { tr } from './i18n.ts';
 import { feedPhotoTidy, feedPhotoWipe, fairWeeks } from './amis.ts';
@@ -368,7 +369,7 @@ export function cloudSessionEvent(s, hide: string[] = []) {
   const ex = [...new Set<any>(done.filter((r) => !hide.includes(r.name)).map((r) => cleanStr(r.name, 32)).filter(Boolean))].slice(0, 8);
   // v0.9.83 · es : séries par exercice (même ordre que ex), pour le détail d'une séance ; toujours sans charges
   const es = ex.map((n) => done.filter((r) => cleanStr(r.name, 32) === n).reduce((t, r) => t + (r.sets || 0), 0));
-  const data: any = { n: cleanStr(s.name, 40), min, sets: sessionSets(seen), rec: sessionRecords(seen), g, rn: rn.length ? rn : undefined, ex: ex.length ? ex : undefined, es: ex.length ? es : undefined, u, v };
+  const data: any = { n: cleanStr(madePub(s, hide), 40), min, sets: sessionSets(seen), rec: sessionRecords(seen), g, rn: rn.length ? rn : undefined, ex: ex.length ? ex : undefined, es: ex.length ? es : undefined, u, v };
   if (JSON.stringify(data).length > 640) delete data.es;   // le serveur refuse une ligne de 1000 octets : es est le premier sacrifié
   return { kind: 'session', data };
 }

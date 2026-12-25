@@ -129,6 +129,8 @@ export function fitProg(P: Prog, p = profileOf()) {
 /** Programmes à éviter à cet âge : gros volume 6 jours sur 7, ou très lourd. */
 const HARD = new Set(['ppl6', 'pb4']);
 export const progOk = (P: Prog, p = profileOf()) => { const { kid, senior } = capacityOf(p); return !(HARD.has(P.id) && (kid || senior)); };
+/** Combien de programmes cette personne voit, tous lieux confondus (l'offre Forme+ dit ce nombre). */
+export const progN = () => PROGS.filter((P) => progOk(P)).length;
 const place = () => UI.plPlace || placeOf(profileOf());
 /** v0.10.311 · Programmes gratuits : au moins un par lieu (salle, maison, sans matériel) et par niveau de départ. Les autres se lisent en entier et se prennent avec Forme+. */
 export const PROG_FREE = ['mach3', 'soft2', 'ul4', 'ppl3', 'db3', 'bw3'];

@@ -4,9 +4,10 @@
    légère, maladie, zone ménagée, grossesse, cycle de 8 ou 12 semaines, comme partout.
    La séance part hors programme (tplId « x-… », comme « Faire cette séance » d'un ami) : elle nourrit l'historique, les records et les charges, jamais la rotation.
    On regarde et on règle sans abonnement ; « Démarrer » et « La garder » passent par plusAsk. Une séance gardée est une séance à soi, hors rotation : elle reste. */
+import { openOther } from './other.ts';
 import { withGear } from './away.ts';
-import { careLoad, careSwap, careZones, sickOn, zonesTxt } from './care.ts';
-import { $, CATALOG, JOINT, S, UI, addDays, addToRotation, autoPick, capacityOf, catalogOf, dk, equipPickHTML, equipSet, esc, exerciseSetup, fits, groupOf, haveOf, haveToggle, lvOf, newExercise, nextTemplate, norm, placeDefaults, placeOf, save, timed, tplById, uid } from './core.ts';
+import { care as careOf, careLoad, careSwap, careZones, sickOn, zonesTxt } from './care.ts';
+import { $, CATALOG, JOINT, S, UI, addDays, addToRotation, autoPick, capacityOf, catalogOf, dk, equipPickHTML, equipSet, esc, exerciseSetup, fits, groupOf, haveOf, haveToggle, lvOf, newExercise, nextTemplate, norm, placeDefaults, placeOf, save, timed, tplById, uid, tooLight } from './core.ts';
 import { demoSlot, fillDemos } from './demo.ts';
 import { own, pl, tr } from './i18n.ts';
 import { lost, mamaAlert, mamaFlag, mamaMode, mamaStop, postRest, pregInfo } from './mama.ts';
@@ -132,7 +133,7 @@ function freeName(n: string) { let v = n; for (let i = 2; S.templates.some((t) =
 export const smRest = () => (mamaAlert() || postRest() ? 'mama' : sickOn()?.k === 'heavy' ? 'sick' : '');
 
 /* ---------- La feuille ---------- */
-type Sm = { min: number; mode: string; zones: string[]; at: any; sw: Record<string, string>; open: string; kept: string; last?: string };
+type Sm = { min: number; mode: string; zones: string[]; at: any; sw: Record<string, string>; open: string; kept: string; keptId?: string; last?: string };
 const sm = (): Sm => UI.sm;
 export const smNear = (m: number) => SM_MIN.reduce((a, b) => (Math.abs(b - m) < Math.abs(a - m) ? b : a));
 export const smZones = (o: { mode: string; min: number; zones: string[]; at: any }) => (o.mode === 'auto' ? smAuto(o.min, o.at) : o.mode === 'full' ? [...ZK] : o.mode === 'own' ? ZK.filter((z) => o.zones.includes(z)) : ZK.filter((z) => SM_Z[z].part === o.mode));
@@ -162,8 +163,9 @@ function whyTxt(M: Made) {
 }
 /** L'exercice de la ligne i : séries, reps et charge tels qu'ils s'ouvriront. */
 function lineTxt(x: any) {
-  const w = x.w ?? (x.bw ? null : sugFor(x)), load = loadTxt(w, !!x.bw), u = timed(x.name) ? '\u00a0s' : '';
-  return `<b>${x.sets}\u00a0×\u00a0${x.reps}${u}</b>${load ? ` · ${load.replace(' ', '\u00a0')}` : ''}${x.w == null && !x.bw ? ` · ${tr(load ? '1re fois' : 'charge à choisir')}` : ''}`;
+  const w = x.w ?? (x.bw ? null : sugFor(x)), low = x.w == null && tooLight(x.name, w);
+  const load = low ? tr('très léger') : loadTxt(w, !!x.bw), u = timed(x.name) ? '\u00a0s' : '';
+  return `<b>${x.sets}\u00a0×\u00a0${x.reps}${u}</b>${load ? ` · ${low ? load : load.replace(' ', '\u00a0')}` : ''}${x.w == null && !x.bw ? ` · ${tr(load ? '1re fois' : 'charge à choisir')}` : ''}`;
 }
 /** Le calcul des charges d'une première fois suit la reprise ou la semaine légère de la séance ouverte : on le fait comme si elle l'était. */
 function asOpen<V>(M: Made, fn: () => V): V { const was = S.active; if (was) return fn(); const { back, deload, recov, reset } = M.day; S.active = { back, deload, recov, reset, items: [], at: M.at } as any; try { return fn(); } finally { S.active = was; } }
@@ -190,7 +192,7 @@ export function smHTML(M: Made) {
     : `<div class="sm-none">${o.mode === 'auto' ? `<b>${tr('Tes muscles récupèrent encore')}</b><p class="small muted">${tr('Repos aujourd\'hui, ou un peu de mobilité. Tu peux aussi choisir toi-même un muscle.')}</p><button class="tinted with-ic" data-action="mob-list">${ic('waves')}${tr('Mobilité, étirements')}</button>`
       : `<p class="small muted">${M.none.length ? tr('{x} : rien d\'adapté aujourd\'hui avec ce matériel.', { x: esc(zList(M.none)) }) : tr('Choisis au moins un muscle.')}</p>`}</div>`}
     ${n ? `<button class="primary block big with-ic" data-action="sm-start">${ic('play')}${tr('Démarrer cette séance')}${plusTag('on-btn')}</button>
-    <button class="plain block with-ic" data-action="sm-keep" ${o.kept === sigOf(M) ? 'disabled' : ''}>${o.kept === sigOf(M) ? `${ic('check')}${tr('Gardée dans tes séances')}` : `${ic('plus')}${tr('La garder dans mes séances')}${plusTag()}`}</button>` : ''}`;
+    ${o.kept === sigOf(M) ? `<button class="plain block with-ic" data-action="sm-see">${ic('check')}${tr('Gardée : la voir')}</button>` : `<button class="plain block with-ic" data-action="sm-keep">${ic('plus')}${tr('La garder dans mes séances')}${plusTag()}</button>`}` : ''}`;
 }
 /** Le tour des remplaçants d'une ligne : celui de l'app d'abord, puis les plus proches ; un appui passe au suivant. */
 function swapOf(M: Made, i: number): string[] {
@@ -214,8 +216,33 @@ export function smName(zones: string[], mode: string, min: number) {
 /** Gardée : une séance à soi, hors rotation. Elle se lance depuis « Autre séance », avec ou sans Forme+. */
 export function smKeep(M: Made, mode: string, min: number) {
   const got = M.zones.filter((z) => M.tpl.exercises.some((x) => shortGroup(groupOf(x.name) || '') === z || SM_Z[z].s.some(([, g]) => g === groupOf(x.name))));
-  return addToRotation({ id: uid(), name: smName(got.length ? got : M.zones, mode, min), rotation: false, own: true, exercises: M.tpl.exercises.map((x) => ({ ...x, id: uid() })) });
+  const t = addToRotation({ id: uid(), name: smName(got.length ? got : M.zones, mode, min), rotation: false, own: true, made: true, exercises: M.tpl.exercises.map((x) => ({ ...x, id: uid() })) });
+  hidPut(t.id, M.hid); return t;
 }
+/** Les noms à taire chez les amis, sur ce téléphone seulement (S.care.hid) : par séance gardée, et par séance faite (« Refaire cette séance »), les 150 dernières. */
+export function hidPut(id: string, L: string[]) {
+  const c = careOf(), E = Object.entries(c.hid || {}).filter(([k]) => k !== id), done = new Set(S.sessions.slice(-400).map((s) => s.id));
+  c.hid = Object.fromEntries([...E.filter(([k]) => tplById(k)), ...E.filter(([k]) => done.has(k)).slice(-149), [id, [...L]]]);
+}
+/** v0.10.313 · Relancée plus tard, une séance gardée ne dit pas non plus aux amis les exercices choisis pour une zone ménagée ou une grossesse.
+    Leurs noms sont dans S.care.hid, qui ne quitte jamais ce téléphone ; la séance, qui suit le compte, porte seulement « made », comme toutes les séances gardées.
+    Sur un autre appareil, ou gardée avant la 0.10.313 : on ne sait pas, donc seuls partent les exercices que le programme montre déjà. */
+const AUTO = / · \d+ min(?: \(\d+\))?$/;
+const isMade = (t: any) => !!t && (t.made === true || (!!t.own && !t.rotation && !t.cardio && AUTO.test(t.name || '')));
+export function madeHid(t: any): string[] {
+  if (Array.isArray(t?.hid)) return [...t.hid];   // une séance refaite : againHid
+  if (!isMade(t)) return [];
+  const L = S.care?.hid?.[t.id]; if (L) return [...L];
+  const R = new Set(S.templates.filter((x) => x.rotation && !x.cardio && x.id !== t.id).flatMap((x) => (x.exercises || []).map((e) => norm(e.name))));
+  return (t.exercises || []).map((x) => x.name).filter((n) => !R.has(norm(n)));
+}
+/** « Refaire cette séance » : ce qui était tu ce jour-là le reste, même guéri. Une séance sur mesure dont on ne sait rien (autre appareil) : comme au-dessus. */
+export function againHid(s: any): string[] {
+  const L = S.care?.hid?.[s.id], t = tplById(s.tplId); if (L) return [...L];
+  return isMade(t) || (String(s.tplId || '').startsWith('x-') && /^Séance sur mesure/.test(s.name || '')) ? madeHid({ ...t, id: t?.id, hid: undefined, made: true, exercises: s.results }) : [];
+}
+/** Le nom qui part chez les amis : « Quadriceps, dos · 30 min » dirait le muscle dont l'exercice est caché. */
+export const madePub = (s: any, hide: string[], t: any = tplById(s.tplId)) => (hide.length && AUTO.test(s.name || '') && (!t || isMade(t)) ? 'Séance sur mesure' : s.name);
 export function smStart(M: Made) {
   closeSheet(); UI.sm = null; startSession(null, { tpl: M.tpl, at: M.at, soft: M.soft });
   if (M.hid.length && S.active?.tplId === M.tpl.id) { (S.active as any).hid = M.hid; save(); }   // choisis à cause d'une zone ménagée ou d'une grossesse : ils ne partent pas chez les amis, comme un exercice remplacé dans une séance du programme
@@ -241,11 +268,12 @@ export const ACTIONS_MADE: Record<string, (el: any) => any> = {
     if (mamaStop()) return;   // avant l'offre : on ne la montre pas pour une séance qui ne peut pas partir
     plusAsk('session', () => smStart(M));
   },
+  'sm-see': () => { buzz(6); openOther(sm()?.keptId || ''); },
   'sm-keep': () => {
     const M = made, o = sm(); if (!M?.items.length || !o) return; const { mode, min } = o;
     plusAsk('session', () => {
-      const t = smKeep(M, mode, min); save(); buzz(12); if (sm()) { sm().kept = sigOf(M); if (!$('#sheet').hidden && $('#sheet-body').querySelector('.sm-list')) paint(); }
-      toast(tr('Gardée : tu la retrouves dans « Autre séance »'), () => { if (tplById(t.id)) { S.templates = S.templates.filter((x) => x.id !== t.id); save(); } if (sm()) { sm().kept = ''; if (!$('#sheet').hidden && $('#sheet-body').querySelector('.sm-list')) paint(); } });
+      const t = smKeep(M, mode, min); save(); buzz(12); if (sm()) { sm().kept = sigOf(M); sm().keptId = t.id; if (!$('#sheet').hidden && $('#sheet-body').querySelector('.sm-list')) paint(); }
+      toast(tr('« {x} » est gardée', { x: t.name }), () => { const seen = !$('#sheet').hidden && !!$('#sheet-body').querySelector(`[data-tpl="${t.id}"]`); if (tplById(t.id)) { S.templates = S.templates.filter((x) => x.id !== t.id); save(); } if (seen) openOther(); if (sm()) { sm().kept = ''; if (!$('#sheet').hidden && $('#sheet-body').querySelector('.sm-list')) paint(); } });
     });
   },
 };

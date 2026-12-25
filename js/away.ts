@@ -2,7 +2,7 @@
    Chaque exercice infaisable avec le matériel du jour est remplacé (même muscle, même mouvement de préférence, à la portée du profil).
    Rien d'autre ne change : le programme garde ses exercices et ses charges, la séance compte dans la rotation. S.active.at = matériel du jour. */
 import { isCardio } from './cardio.ts';
-import { $, CATALOG, JOINT, S, SWAP_RESET, UI, autoPick, capacityOf, catalogOf, equipPickHTML, equipSet, esc, exerciseSetup, fits, groupOf, haveToggle, kg, lvOf, nextTemplate, norm, placeDefaults, placeOf, save, timed, tplById, U, turnFirst } from './core.ts';
+import { $, CATALOG, JOINT, S, SWAP_RESET, UI, autoPick, capacityOf, catalogOf, equipPickHTML, equipSet, esc, exerciseSetup, fits, groupOf, haveToggle, kg, lvOf, nextTemplate, norm, placeDefaults, placeOf, save, timed, tooLight, tplById, U, turnFirst } from './core.ts';
 import { pl, tr } from './i18n.ts';
 import { cueOf, profileOf } from './plan.ts';
 import { dayItems, startSession, sugFor } from './session.ts';
@@ -51,7 +51,7 @@ export function openAway() {
 }
 function paint() {
   const { tpl, at } = UI.away!, t = tplById(tpl), L = lifts(), A = awayAdjust(t.exercises, at), items = dayItems(t, { at }).items, gone = A.changes.filter((c) => !c.to);   // v0.10.280 : la séance telle qu'elle s'ouvrira (le remplaçant d'une zone ménagée était choisi avec le matériel de la salle)
-  const line = (x) => { const w = x.bw ? null : x.w ?? sugFor(x); return `<div><span>${esc(tr(x.name))}${x.orig ? `<small>${tr('à la place de {x}', { x: esc(tr(x.orig)) })}</small>` : ''}</span><b>${x.sets} × ${x.reps}${timed(x.name) ? ' s' : ''}${w ? ` · ${kg(w)} ${U()}` : ''}</b></div>`; };
+  const line = (x) => { const w = x.bw ? null : x.w ?? sugFor(x); return `<div><span>${esc(tr(x.name))}${x.orig ? `<small>${tr('à la place de {x}', { x: esc(tr(x.orig)) })}</small>` : ''}</span><b>${x.sets} × ${x.reps}${timed(x.name) ? ' s' : ''}${w ? ` · ${x.w == null && tooLight(x.name, w) ? tr('très léger') : `${kg(w)} ${U()}`}` : ''}</b></div>`; };
   const y = $('#sheet-body').scrollTop;
   $('#sheet-title').textContent = tr('Chez moi, en voyage');
   $('#sheet-body').innerHTML = `${L.length > 1 ? `<div class="chips away-t">${L.map((x) => `<button class="chip ${x.id === tpl ? 'on' : ''}" aria-pressed="${x.id === tpl}" data-action="away-tpl" data-id="${esc(x.id)}">${esc(tr(x.name))}</button>`).join('')}</div>` : ''}

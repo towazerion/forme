@@ -1,5 +1,5 @@
 import { sickOn } from './care.ts';
-import { $, S, UI, addDays, dk, esc, fday, fmtDate, fold, foodStatus, fromKey, kcalBaseAt, kcalGoalOf, kcalOf, mealsOf, norm, protOf, round1, save, weightStatus } from './core.ts';
+import { $, S, UI, actKcalOf, addDays, dk, esc, fday, fmtDate, fold, foodStatus, fromKey, kcalBaseAt, kcalGoalOf, kcalOf, mealsOf, norm, protOf, round1, save, weightStatus } from './core.ts';
 import { RECIPES, contentOk, withContent } from './content.ts';
 import { cycleRedFlag } from './cycle.ts';
 import { foodLow, mealSets, trayAdd } from './foodlog.ts';
@@ -152,10 +152,18 @@ const foodNote = (names: string[]) => (pregInfo() ? recPreg({ id: '', name: '', 
 
 /* ---------- L'objectif ---------- */
 /** Calories et protéines visées un jour : l'objectif de la personne (grossesse et allaitement compris), jamais sous son plancher.
-    Poids déjà bas, ou plus de règles depuis 3 mois : au moins ce qu'elle dépense, comme le conseil de Nutrition (nutritionAdvice), même si un ancien objectif de perte est resté. */
-export function wmGoal(d = dk()) {
-  const A: any = advisedNutrition(), k = Math.max(mamaKcal(d) ?? kcalBaseAt(d), kcalFloor() || 1200, A?.under || A?.red ? A.kcal : 0);
-  return { k, p: +S.settings.protein > 0 ? +S.settings.protein : Math.round(k * 0.045) };
+    Poids déjà bas, ou plus de règles depuis 3 mois : au moins ce qu'elle dépense, comme le conseil de Nutrition (nutritionAdvice), même si un ancien objectif de perte est resté.
+    v0.10.313 : aujourd'hui, les sports déjà notés comptent (sport), comme l'objectif de Nutrition (kcalGoalOf), jamais au-dessus de lui ; les autres jours, on ne sait pas encore. */
+export function wmGoal(d = dk(), sport = true) {
+  const A: any = advisedNutrition(), k0 = mamaKcal(d) ?? kcalBaseAt(d), low = Math.max(kcalFloor() || 1200, A?.under || A?.red ? A.kcal : 0), s = sport && d === dk() ? actKcalOf(d) : 0;
+  return { k: Math.max(k0 + s, low), p: +S.settings.protein > 0 ? +S.settings.protein : Math.round(Math.max(k0, low) * 0.045), s };
+}
+/** v0.10.313 · Protéines du jour nettement sous l'objectif (régime strict, allergies) : une idée simple qui convient, sans alarmer. Enceinte, jeune maman ou avant 18 ans : une envie, jamais un manque. */
+const RICH: [string, string][] = [['Skyr', 'un skyr'], ['Lentilles cuites', 'des lentilles'], ['Tofu', 'du tofu']];
+export function wmProt(p: number, goal: number): string {
+  if (!(p < goal * 0.8) || sickOn()) return ''; const L = RICH.filter(([n]) => foodFits(n)).slice(0, 2).map(([, t]) => tr(t)); if (!L.length) return '';
+  const x = L.length > 1 ? tr('{a} ou {b}', { a: L[0], b: L[1] }) : L[0];
+  return tr(mamaMode() || isMinor(profileOf()) ? 'Encore faim ? Pense à {x} : c\'est riche en protéines.' : 'Un peu juste en protéines : ajoute {x}.', { x });
 }
 /** Personnes à qui on ne propose jamais un repas réduit : enceinte, jeune maman, moins de 18 ans, poids bas pour sa taille, plus de règles depuis 3 mois, ou qui mange trop peu ces jours-ci. */
 const fragile = () => !!mamaMode() || isMinor(profileOf()) || noDeficit(profileOf(), weightStatus().now) || cycleRedFlag() || !!foodLow();
@@ -303,13 +311,13 @@ const wantsSnack = (G: { k: number }) => G.k >= 1800 || fragile() || (GOALS[S.se
 const shareOf = (c: Code, snack: boolean) => (snack ? SHARE[c] : c === 'C' ? 0 : SHARE[c] / (1 - SHARE.C));
 const maxQ = (G: { k: number }) => (G.k > 3000 ? 3 : 2);
 /** Les portions d'une journée, réglées ensemble : au plus près de l'objectif, jamais sous le plancher, assez de protéines, des repas équilibrés entre eux. */
-export function wmTune(day: Partial<Record<Code, Cand>>, G: { k: number; p: number }) {
+export function wmTune(day: Partial<Record<Code, Cand>>, G: { k: number; p: number }, keep: Partial<Record<Code, number>> = {}) {
   const over = pregInfo() ? (r: number) => Math.max(0, r - 1.1) * 4 + Math.max(0, 0.95 - r) * 6 : (r: number) => Math.max(0, r - 1.25);   // enceinte : ses protéines, ni bien plus ni bien moins
   const cs = CODES.filter((c) => day[c]), snack = !!day.C, floor = kcalFloor() || 1200, qs = [0.5, 1, 1.5, 2, 2.5, 3].filter((q) => q <= maxQ(G)); let best: { s: number; q: number[] } = { s: Infinity, q: [] };
   const go = (i: number, q: number[], k: number, p: number, s: number) => {
     if (s >= best.s) return;
     if (i === cs.length) { const t = s + (Math.abs(k - G.k) / G.k) * (k < G.k ? 13 : 10) + (k < floor ? 5 : 0) + Math.max(0, (G.p - p) / G.p) * 2 + over(p / G.p); if (t < best.s) best = { s: t, q }; return; }
-    const c = cs[i], v = day[c].v; for (const x of qs) go(i + 1, [...q, x], k + v.k * x, p + v.p * x, s + ODD[x] + (Math.abs(v.k * x - shareOf(c, snack) * G.k) / G.k) * 1.5);
+    const c = cs[i], v = day[c].v; for (const x of keep[c] ? [keep[c]] : qs) go(i + 1, [...q, x], k + v.k * x, p + v.p * x, s + ODD[x] + (Math.abs(v.k * x - shareOf(c, snack) * G.k) / G.k) * 1.5);
   };
   go(0, [], 0, 0, 0);
   return { s: best.s, q: Object.fromEntries(cs.map((c, i) => [c, best.q[i]])) as Partial<Record<Code, number>> };
@@ -317,7 +325,7 @@ export function wmTune(day: Partial<Record<Code, Cand>>, G: { k: number; p: numb
 /** Compose 7 jours à partir de `from`. Même graine, même menu : l'aperçu ne change pas d'une ouverture à l'autre. */
 export function wmMake(from = dk(), seed = ''): WeekMenu | null {
   const pool = Object.fromEntries(CODES.map((c) => [c, wmPool(c)])) as Record<Code, Cand[]>; if (!pool.P.length || !pool.D.length || !pool.S.length) return null;
-  const G = wmGoal(from), snack = wantsSnack(G) && pool.C.length > 0, T = (c: Code) => shareOf(c, snack) * G.k, preg = !!pregInfo();
+  const G = wmGoal(from, false), snack = wantsSnack(G) && pool.C.length > 0, T = (c: Code) => shareOf(c, snack) * G.k, preg = !!pregInfo();
   let best: { s: number; d: Record<string, Partial<Record<Code, [string, number]>>> } | null = null;
   for (let a = 0; a < 5; a++) {
     let i = 0, total = 0; const rnd = () => hash(`${from}${seed}|${a}|${i++}`), used = new Map<string, number>(), ing = new Map<string, number>(), fams: string[][] = [[], [], [], [], [], [], [], []]; let cold = 0, eggs = 0;
@@ -338,10 +346,10 @@ export function wmMake(from = dk(), seed = ''): WeekMenu | null {
       d[x].P = B[x % 3]; if (snack) d[x].C = Cs[(x + 1) % 3];
     }
     const o: Record<string, Partial<Record<Code, [string, number]>>> = {};
-    for (let x = 0; x < 7; x++) { const day = addDays(from, x), t = wmTune(d[x], wmGoal(day)); total += t.s * 1.5; o[day] = Object.fromEntries(CODES.filter((c) => d[x][c]).map((c) => [c, [d[x][c].id, t.q[c]]])); }
+    for (let x = 0; x < 7; x++) { const day = addDays(from, x), t = wmTune(d[x], wmGoal(day, false)); total += t.s * 1.5; o[day] = Object.fromEntries(CODES.filter((c) => d[x][c]).map((c) => [c, [d[x][c].id, t.q[c]]])); }
     if (!best || total < best.s) best = { s: total, d: o };
   }
-  return { s: from, g: Date.now(), at: Date.now(), d: best.d };
+  const M: WeekMenu = { s: from, g: Date.now(), at: Date.now(), d: best.d }; return wmGoal(from).s ? wmHeal(M) : M;   // les plats se choisissent sans le sport du jour (l'aperçu ne change pas quand on en note un), les portions d'aujourd'hui le suivent
 }
 const daysOf = (M: WeekMenu) => Object.keys(M.d).sort();
 /** Le menu enregistré, s'il couvre encore aujourd'hui. */
@@ -367,7 +375,7 @@ export function wmHeal(M: WeekMenu): WeekMenu {
   for (const day of daysOf(M).filter((d) => d >= dk())) {
     for (const c of CODES) { const e = N.d[day][c]; if (!e) continue; const r = recOf(e[0]); if (r && wmFits(r)) continue; const X = wmSwapIn(N, day, c, [e[0]], 'heal'); if (X) N = X; else { N = { ...N, at: Date.now(), d: { ...N.d, [day]: { ...N.d[day] } } }; delete N.d[day][c]; } }
     const G = wmGoal(day), L = Object.fromEntries(CODES.map((c) => [c, entry(N.d[day][c])]).filter(([, x]) => x)) as Partial<Record<Code, Cand & { q: number }>>, k = sumOf(Object.values(L)).k;
-    if (k && (Math.abs(k - G.k) / G.k > 0.15 || k < (kcalFloor() || 1200) * 0.97)) { const t = wmTune(L, G), o = Object.fromEntries(Object.keys(L).map((c) => [c, [L[c].id, t.q[c]]])); if (JSON.stringify(o) !== JSON.stringify(Object.fromEntries(Object.keys(L).map((c) => [c, N.d[day][c]])))) N = { ...N, at: Date.now(), d: { ...N.d, [day]: o } }; }
+    if (k && (Math.abs(k - G.k) / G.k > (G.s ? 0.08 : 0.15) || k < (kcalFloor() || 1200) * 0.97)) { const t = wmTune(L, G, day === dk() ? Object.fromEntries(Object.entries(L).filter(([, x]) => eatenToday(x.r)).map(([c, x]) => [c, x.q])) : {}), o = Object.fromEntries(Object.keys(L).map((c) => [c, [L[c].id, t.q[c]]])); if (JSON.stringify(o) !== JSON.stringify(Object.fromEntries(Object.keys(L).map((c) => [c, N.d[day][c]])))) N = { ...N, at: Date.now(), d: { ...N.d, [day]: o } }; }
   }
   return N;
 }
@@ -398,14 +406,15 @@ function mealRow(M: WeekMenu, day: string, c: Code) {
     <span class="wm-acts">${day < dk() ? '' : `<button class="icon" data-action="wm-swap" data-d="${day}" data-s="${c}" aria-label="${esc(tr('Remplacer {x}', { x: name }))}">${ic('swap')}</button>`}${day === dk() ? `<button class="icon food-plus ${done ? 'done' : ''}" data-action="wm-add" data-s="${c}" data-d="${day}" data-id="${esc(x.id)}" data-q="${x.q}" ${done ? 'disabled' : ''} aria-label="${esc(done ? tr('{x} : déjà dans ta journée', { x: name }) : tr('Ajouter {x}', { x: name }))}">${ic(done ? 'check' : 'plus')}</button>` : ''}</span></div>`;
 }
 function wmHTML(M: WeekMenu, day: string) {
-  const G = wmGoal(day), T = sumOf(CODES.map((c) => entry(M.d[day][c])).filter(Boolean)), on = plusOn(), prev = free(), todo = prev ? 0 : wmNeed(M).size, sent = Object.keys(M.sh || {}).length > 0;
+  const G = wmGoal(day), T = sumOf(CODES.map((c) => entry(M.d[day][c])).filter(Boolean)), on = plusOn(), prev = free(), todo = prev ? 0 : wmNeed(M).size, sent = Object.keys(M.sh || {}).length > 0, low = day < dk() ? '' : wmProt(T.p, G.p);
   const d = S.settings.diet && S.settings.diet !== 'all' ? tr(DIETS[S.settings.diet]?.name || '') : '', av = (S.settings.avoid || []).map((a) => tr(AVOID[a] || '')).filter(Boolean), notes = pregInfo() ? [...new Set(CODES.flatMap((c) => { const x = entry(M.d[day][c]); return x ? recPreg(x.r) : []; }))] : [];
   const label = day === dk() ? tr('Aujourd\'hui') : day === addDays(dk(), 1) ? tr('Demain') : fmtDate(day, { weekday: 'long', day: 'numeric', month: 'long' });
-  return `<p class="small muted wm-for">${nb(tr('Pour {k} kcal et {p} g de protéines par jour', { k: nf(G.k), p: nf(G.p) }))}${d || av.length ? `<br>${[d, ...av].filter(Boolean).join(' · ')}` : ''}</p>
+  return `<p class="small muted wm-for">${nb(tr(G.s ? 'Aujourd\'hui, sport compris : {k} kcal et {p} g de protéines' : 'Pour {k} kcal et {p} g de protéines par jour', { k: nf(G.k), p: nf(G.p) }))}${d || av.length ? `<br>${[d, ...av].filter(Boolean).join(' · ')}` : ''}</p>
     <div class="chips days wm-days" role="group" aria-label="${tr('Les jours du menu')}">${daysOf(M).map((x) => { const lock = prev && !on && x !== dk(); return `<button class="chip ${x === day ? 'on' : ''} ${lock ? 'lock' : ''}" data-action="wm-day" data-d="${x}" aria-pressed="${x === day}" aria-label="${fmtDate(x, { weekday: 'long', day: 'numeric', month: 'long' })}${lock ? ', Forme+' : ''}"><small>${fmtDate(x, { weekday: 'short' }).replace('.', '')}</small><b>${fromKey(x).getDate()}</b></button>`; }).join('')}</div>
     <div class="wm-head"><b>${esc(label)}</b><span class="small muted">${nf(Math.round(T.k))} kcal · ${tr('{n} g de protéines', { n: Math.round(T.p) })}</span></div>
     ${sickOn() ? `<p class="note info">${tr('Malade, ne te force pas : mange ce qui passe, en petites quantités, et bois souvent.')}</p>` : ''}
     <div class="wm-list">${CODES.map((c) => (M.d[day][c] ? mealRow(M, day, c) : '')).join('')}</div>
+    ${low ? `<p class="small muted wm-lbl wm-low">${esc(low)}</p>` : ''}
     ${notes.length ? `<div class="hint with-ic wm-preg">${ic('heart')}<span><b>${tr('Pendant ta grossesse')}</b><br>${notes.map((x) => esc(tr(x))).join('<br>')}</span></div>` : ''}
     ${(S.settings.avoid || []).length ? `<p class="small muted wm-lbl">${tr('Vérifie toujours l\'étiquette : un plat peut contenir des traces.')}</p>` : ''}
     ${prev && !on ? `<button class="primary block" data-action="wm-week">${tr('Voir toute la semaine')}${plusTag('on-btn')}</button><p class="small muted center wm-lbl">${tr('Les 7 jours, chaque repas remplaçable, et les courses prêtes.')}</p>`

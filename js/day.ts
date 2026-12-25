@@ -101,7 +101,7 @@ export function weekLeft1(today = dk()): { n?: number; t?: string } {
   const st = streak(today), left = Math.max(0, st.goal - st.week), log = weekLog(today), doneToday = !!log.at(-1)?.days.includes(today), room = 6 - daysBetween(weekStart(today), today) + (doneToday ? 0 : 1);
   const nx = left ? dayPlan(today)?.next : null;   // jours choisis : plus aucun d'ici dimanche
   // première semaine : on annonce ce que l'app prévoit vraiment d'ici dimanche
-  if (left && log.length <= 1 && S.sessions.length && !['sick', 'pause'].includes(dayPlan(today)?.why || '')) { const n = Math.min(left, upcoming(7, today).filter((x) => x.d <= addDays(weekStart(today), 6)).length); return n ? { n } : { t: tr('Ta 1re semaine complète commence lundi') }; }
+  if (left && log.length <= 1 && S.sessions.length && !['sick', 'pause'].includes(dayPlan(today)?.why || '')) { const n = Math.min(left, upcoming(7, today).filter((x) => x.d <= addDays(weekStart(today), 6)).length); return n === left ? { n } : { t: n ? today === addDays(weekStart(today), 6) ? tr('1 séance prévue aujourd\'hui') : tr(pl(n) ? '{n} séances prévues d\'ici dimanche' : '{n} séance prévue d\'ici dimanche', { n }) : tr('Ta 1re semaine complète commence lundi') }; }   // « 1/4 · Encore 2 séances cette semaine » : le compte ne tombait pas juste
   if (left > room || (nx && nx > addDays(weekStart(today), 6))) return { t: tr(log.length <= 1 ? 'Ta 1re semaine complète commence lundi' : 'Nouvelle semaine lundi') };
   return { n: left };
 }

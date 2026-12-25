@@ -1,3 +1,4 @@
+import { madeHid } from './made.ts';
 import { LOC, getLang, tr } from './i18n.ts';
 import { cloudCache, cloudMsg, cloudPut, cloudRpc, cloudState, cloudUser } from './cloud.ts';
 import { $, S, UI, addDays, dk, esc, fmtDate, fromKey, nextTemplate, tplById, save, dayN, turnFirst } from './core.ts';
@@ -146,10 +147,10 @@ export const ACTIONS_MEET: Record<string, (el: any) => any> = {
   'meet-send': async (el) => {
     const M = UI.meet, t = tplById(M?.tpl); if (!t) return;
     if (M.day && past(M.day, M.min)) { toast(tr('Cette heure est déjà passée')); return; }
-    const d = duoData(t), n = M.day ? meetName(t.name, M.day, M.min) : d.n, x = nameOf(M.id), at = M.day ? { at: +new Date(`${M.day}T${String(Math.floor(M.min / 60)).padStart(2, '0')}:${String(M.min % 60).padStart(2, '0')}:00`), day: M.day } : null;
+    const d = duoData(t), n = M.day ? meetName(d.n, M.day, M.min) : d.n, x = nameOf(M.id), at = M.day ? { at: +new Date(`${M.day}T${String(Math.floor(M.min / 60)).padStart(2, '0')}:${String(M.min % 60).padStart(2, '0')}:00`), day: M.day } : null;
     if (!(await send(el, M.id, { n, ex: d.ex }))) return;
     closeSheet(); render();
-    toast(tr('Proposé à {x}. Ça l\'attend dans Forme.', { x }), () => shareText(at ? tr('{s} {w}, tu viens ?', { s: tr(t.name), w: whenTxt(at) }) : tr('On fait « {s} » ensemble ?', { s: tr(t.name) }), appUrl()), tr('Prévenir'));
+    toast(tr('Proposé à {x}. Ça l\'attend dans Forme.', { x }), () => shareText(at ? tr('{s} {w}, tu viens ?', { s: tr(d.n), w: whenTxt(at) }) : tr('On fait « {s} » ensemble ?', { s: tr(d.n) }), appUrl()), tr('Prévenir'));
   },
   'meet-yes': async (el) => {
     const m = byId(el.dataset.id); if (!m) return;
@@ -170,7 +171,7 @@ export const ACTIONS_MEET: Record<string, (el: any) => any> = {
   },
   'meet-ics': (el) => { const m = byId(el.dataset.id); if (m) ics(m); },
   'meet-tell': (el) => { const m = byId(el.dataset.id); if (m) shareText(tr('{s} {w}, tu viens ?', { s: tr(m.name), w: whenTxt(m) })); },
-  'meet-go': (el) => { const m = byId(el.dataset.id); if (!m) return; if (S.active) { toast(tr('Termine d\'abord ta séance en cours')); return; } const mine = turnFirst(S.templates).find((t) => !isCardio(t) && t.exercises.length && cleanStr(t.name, 38) === m.name);   // la séance est dans mon programme : elle, avec mes séries, pas une copie
+  'meet-go': (el) => { const m = byId(el.dataset.id); if (!m) return; if (S.active) { toast(tr('Termine d\'abord ta séance en cours')); return; } const mine = turnFirst(S.templates).find((t) => !isCardio(t) && t.exercises.length && (cleanStr(t.name, 38) === m.name || (madeHid(t).length > 0 && cleanStr(duoData(t).n, 38) === m.name && String(duoData(t).ex) === String(m.ex))));   // la séance est dans mon programme : elle, avec mes séries, pas une copie
     if (mine) { startSession(mine.id); go('home'); } else if (startNamed(m.name, m.ex)) go('home'); },
 };
 function ics(m) {

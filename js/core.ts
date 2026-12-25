@@ -25,7 +25,7 @@ import type { State, UiState } from './types.ts';
 
 export const KEY = 'forme.v3';
 /** Version de l'app, affichée en bas du Profil : majeure.mineure.correctif (à monter à chaque mise en ligne ; la construction en tire la VERSION du service worker). */
-export const APP_VERSION = '0.10.312';
+export const APP_VERSION = '0.10.313';
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 /** Premier élément qui correspond (typé comme un champ : value, checked, dataset… sont disponibles). */
@@ -995,7 +995,7 @@ export function sanitize(d) {
   // v0.10.274 · zones ménagées et maladie (viennent aussi d'un fichier) : des dates lisibles, sinon oubliées
   if (out.care != null) {
     const c = out.care, ok = obj(c), sick = ok && obj(c.sick) && day(c.sick.s) ? c.sick : null;
-    out.care = ok ? { ...c, zones: (Array.isArray(c.zones) ? c.zones : []).filter((z) => obj(z) && typeof z.z === 'string' && day(z.s) && (z.e == null || day(z.e))), sick, after: Math.max(0, num(c.after)), at: day(c.at) ? c.at : undefined } : { zones: [], sick: null, after: 0 };
+    out.care = ok ? { ...c, zones: (Array.isArray(c.zones) ? c.zones : []).filter((z) => obj(z) && typeof z.z === 'string' && day(z.s) && (z.e == null || day(z.e))), sick, after: Math.max(0, num(c.after)), at: day(c.at) ? c.at : undefined, ...(c.hid === undefined ? {} : { hid: obj(c.hid) ? Object.fromEntries(Object.entries<any>(c.hid).filter(([, l]) => Array.isArray(l)).map(([k, l]) => [k, l.filter((n) => typeof n === 'string')])) : undefined }) } : { zones: [], sick: null, after: 0 };
   }
   // v0.10.128 · cycle : symptômes d'un jour toujours une liste
   if (obj(d.cycle) && obj(d.cycle.log) && Object.values(d.cycle.log).some((L: any) => !obj(L) || (L.sym !== undefined && !Array.isArray(L.sym)))) {
@@ -1397,6 +1397,8 @@ export function activeFor(d: any) {
 export const nearLoad = (name, w) => (catalogOf(name)?.equip === 'd' ? nearDumbbells(w) : nearStep(name, w));
 /** v0.10.251 · La paire du dessus remplace-t-elle une charge qui n'existe pas ? Moitié plus lourd au plus (ou +1 kg, +2,5 lb). Haltères seulement : sur une machine, le premier cran est le plus léger possible. */
 export const upOk = (name, w, hi) => hi > 0 && (catalogOf(name)?.equip !== 'd' || hi <= Math.max(w * 1.5, w + (U() === 'lb' ? 2.5 : 1)) + 1e-6);
+/** v0.10.313 · Conseillé trop léger pour ses haltères (2 kg, une seule paire de 5) : une liste dit « très léger », pas une charge qu'on n'a pas. La séance dit quoi prendre. */
+export const tooLight = (name, w) => { const n = w > 0 && catalogOf(name)?.equip === 'd' ? nearLoad(name, w) : null; return !!n && !n.over && !n.lo && !upOk(name, w, n.hi); };
 /** Une seule paire : l'écart vaut la paire. */
 export const onePair = () => { const d = dbGear(); return !!d && d.step === d.max; };
 /** Les paires les plus proches d'une charge d'haltère (lo, hi), ou null si elle existe ou s'il n'y a pas d'inventaire. */

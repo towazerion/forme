@@ -130,12 +130,12 @@ export const ACTIONS_OUT: Record<string, (el: any) => any> = {
     el.className = 'flow e1'; keepAwake(true); draw(); clearInterval(tick); tick = setInterval(outTick, 500); gps(); buzz(10); render(); globalThis.dispatchEvent?.(new Event('forme:sheet')); },
   'out-quit': () => {
     const o = O(); if (!o) return hideOuting();
-    openChoices(tr('Arrêter la sortie ?'), [{ action: 'out-end', html: `<b>${tr('Terminer et enregistrer')}</b>` }, { action: 'out-drop', html: `<b style="color:var(--red-ink)">${tr('Abandonner')}</b><span class="small muted">${tr('Rien n\'est enregistré')}</span>` }]);
+    openChoices(tr('Arrêter la sortie ?'), [{ action: 'out-end', html: `<b>${tr('Terminer et enregistrer')}</b>` }, { action: 'out-drop', html: `<b style="color:var(--red-ink)">${tr('Quitter sans enregistrer')}</b>` }]);
   },
-  // v0.10.309 : « Abandonner » est juste sous « Terminer et enregistrer » : comme une séance, une sortie se rattrape quelques secondes
+  // v0.10.309 : « Quitter sans enregistrer » est juste sous « Terminer et enregistrer » : comme une séance, une sortie se rattrape quelques secondes
   'out-drop': () => {
     const o = O(); closeSheet(); hideOuting(); S.outing = null; save(); render();
-    if (o && cdRaw(o) >= 60) toast(tr('Sortie abandonnée'), () => { if (S.outing || S.active || $('#flow')) return; S.outing = o; o.seen = Date.now(); save(); showOuting(); });
+    if (o && cdRaw(o) >= 60) toast(tr('Sortie non enregistrée'), () => { if (S.outing || S.active || $('#flow')) return; S.outing = o; o.seen = Date.now(); save(); showOuting(); });
   },
   'out-end': () => {
     closeSheet(); if (!O()) return;   // v0.10.309 : deuxième appui pendant que la question se ferme : l'écran de fin disparaissait

@@ -138,11 +138,12 @@ export function myExCard(prog = progressList()) {
     .filter((r) => r.w > 0 || r.reps > 0).sort((a, b) => (b.w || 0) - (a.w || 0) || b.reps - a.reps);
   if (!recs.length) return '';
   const best = !prog.length || (UI.myEx ? UI.myEx === 'best' : !prog.some((p) => p.to > p.from || p.r1 > p.r0)), list = best ? recs : prog, shown = UI.allEx ? list : list.slice(0, 5);
+  const once = (n) => S.sessions.filter((s) => s.results.some((r) => norm(r.name) === norm(n) && r.w > 0 && r.outcome && r.outcome !== 'skip')).length === 1;   // « 35 → 35 kg » après une seule séance
   const row = (n, end) => `<button class="list-item as-row" data-action="ex-sheet" data-name="${esc(n)}">${muscleBadge(groupOf(n), 28)}<span class="grow my-ex-n">${esc(tr(n))}</span>${end}${ic('chevR', 'chev')}</button>`;
   return `<div class="card">
     <div class="row between" style="margin-bottom:6px"><h2>${tr('Mes exercices')}</h2>${prog.length ? `<div class="seg mini portion-mode my-ex" role="group" aria-label="${tr('Mes exercices')}">${[['prog', 'Progrès'], ['best', 'Records']].map(([k, l]) => `<button class="${(k === 'best') === best ? 'on' : ''}" data-action="my-ex" data-k="${k}" aria-pressed="${(k === 'best') === best}">${tr(l)}</button>`).join('')}</div>` : ''}</div>
     ${best ? shown.map((r) => row(r.name, `<b class="my-ex-v">${r.w > 0 ? loadTxt(r.w, !!catalogOf(r.name)?.bw) : timed(r.name) ? `${r.reps} s` : tr(pl(r.reps) ? '{n} répétitions' : '{n} répétition', { n: r.reps })}</b>`)).join('')
-      : shown.map((p) => row(p.name, p.r1 ? `<span class="my-ex-v"><b>${p.r0} → ${p.r1} ${timed(p.name) ? 's' : tr('reps')}</b><small>${catalogOf(p.name)?.bw ? '+' : ''}${ld(p.to)} ${U()}</small></span>` : `<span class="my-ex-v"><b>${catalogOf(p.name)?.bw ? '+' : ''}${ld(p.from)} → ${catalogOf(p.name)?.bw ? '+' : ''}${ld(p.to)} ${U()}</b>${p.to > p.from && !catalogOf(p.name)?.bw ? `<small>+${Math.round(((p.to - p.from) / p.from) * 100)}${tr(' %')}</small>` : ''}</span>`)).join('')}
+      : shown.map((p) => row(p.name, p.r1 ? `<span class="my-ex-v"><b>${p.r0} → ${p.r1} ${timed(p.name) ? 's' : tr('reps')}</b><small>${catalogOf(p.name)?.bw ? '+' : ''}${ld(p.to)} ${U()}</small></span>` : `<span class="my-ex-v"><b>${p.to === p.from ? '' : `${catalogOf(p.name)?.bw ? '+' : ''}${ld(p.from)} → `}${catalogOf(p.name)?.bw ? '+' : ''}${ld(p.to)} ${U()}</b>${p.to > p.from && !catalogOf(p.name)?.bw ? `<small>+${Math.round(((p.to - p.from) / p.from) * 100)}${tr(' %')}</small>` : once(p.name) ? `<small>${tr('1re fois')}</small>` : ''}</span>`)).join('')}
     ${list.length > 5 ? `<button class="plain block" data-action="more" data-k="allEx" aria-expanded="${!!UI.allEx}">${UI.allEx ? tr('Voir moins') : tr('Voir les {n} exercices', { n: list.length })}</button>` : ''}</div>`;
 }
 /** v0.10.261 · Muscles : ce qui est reposé, puis le nombre de séries par muscle. */
@@ -303,9 +304,10 @@ export function strengthTiles(name) {
   const old = bestE1rm(name, S.sessions.filter((s) => s.date <= addDays(dk(), -30)));
   const first = bestE1rm(name, S.sessions.slice(0, S.sessions.findIndex((s) => s.results.some((r) => norm(r.name) === norm(name) && e1rm(r))) + 1));   // v0.10.234 : la première fois vraiment faite
   const d = old != null ? round1(now - old) : first != null ? round1(now - first) : null;
+  const done = S.sessions.flatMap((s) => s.results.filter((r) => norm(r.name) === norm(name) && e1rm(r))), once = done.length === 1 && !catalogOf(name)?.bw;   // une seule fois : rien à comparer (« +0 kg depuis le début »)
   return `<div class="stats two" style="margin-top:12px">
     <div class="stat good"><b>${kg(now)}<small>${U()}</small></b><span>${tr('force max estimée')}</span></div>
-    <div class="stat ${d > 0 ? 'good' : ''}"><b>${d == null ? '–' : `${d >= 0 ? '+' : ''}${kg(d)}`}<small>${U()}</small></b><span>${tr(old != null ? 'en 30 jours' : 'depuis le début')}</span></div>
+    ${once ? `<div class="stat"><b>${kg(topW(done[0]))}<small>${U()}</small></b><span>${tr('charge utilisée')}</span></div>` : `<div class="stat ${d > 0 ? 'good' : ''}"><b>${d == null ? '–' : `${d >= 0 ? '+' : ''}${kg(d)}`}<small>${U()}</small></b><span>${tr(old != null ? 'en 30 jours' : 'depuis le début')}</span></div>`}
   </div>`;
 }
 /** v0.9.58 · bilan : la semaine et le mois dans une seule carte, au choix. */

@@ -7,7 +7,7 @@ export const FICHES: Fiche[] = [
       'Série : un groupe de reps, suivi d\'une pause. « 3 × 10 » : dix reps, une pause, et ça trois fois.',
       'Fourchette : « 8-12 » veut dire entre 8 et 12 reps. Arrivé en haut, tu montes un peu la charge et tu repars du bas.',
       'Charge : le poids que tu soulèves. « Par haltère » : dans chaque main. « Par côté » : les disques à mettre à chaque bout de la barre.',
-      'Raté : tu n\'as pas pu finir les reps prévues. Ça arrive à tout le monde, et ça aide l\'app à trouver la bonne charge.',
+      'Moins de reps : tu n\'as pas pu finir les reps prévues. Ça arrive à tout le monde, et ça aide l\'app à trouver la bonne charge.',
       'Reps en réserve : celles que tu aurais encore pu faire. En garder deux ou trois, c\'est déjà un bon effort.',
       'Full body : tout le corps dans la même séance. Push, pull, legs : pousser, tirer, jambes, chacun son jour.',
       'Smith machine : une barre guidée sur des rails. Poulie : un câble relié à une pile de poids. Cran : le trou où tu places la goupille pour choisir le poids.',

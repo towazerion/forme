@@ -134,6 +134,8 @@ export function manualHint(n) {
   return tr(n.obese ? 'Un médecin t\'accompagne et te conseille moins ? Tu peux régler tes calories à la main dans Profil.'
     : 'Un médecin te suit et te conseille moins ? Tu peux régler tes calories à la main dans Profil.');
 }
+/** « Ton cycle » dès 60 ans : seulement Ménopause et Pas maintenant (les autres choix restent dans Profil › Cycle, et ce qui est déjà choisi reste affiché). */
+const cyHide = (v, d) => +d.age >= 60 && d.cycle !== v && v !== 'meno' && v !== 'off';
 export function obStepHTML(step, d) {
   if (step === 'hello') return `<div class="ob-hello"><div class="ob-lumi" data-lumi>${lumi('happy', 150, 'bob')}</div></div>
     <div class="seg mini portion-mode ob-lang" role="group" aria-label="${tr('Langue')}">${LANGS.map(([v, l]) => `<button class="${getLang() === v ? 'on' : ''}" data-action="lang-set" data-l="${v}" lang="${v}">${l}</button>`).join('')}</div>`;
@@ -151,7 +153,7 @@ export function obStepHTML(step, d) {
       <button class="plain ob-unit" data-action="ob-units" data-v="${BU() === 'lb' ? 'm' : 'i'}">${tr(BU() === 'lb' ? 'Unités : livres et pieds.' : 'Unités : kilos et centimètres.')} <u>${tr('Changer')}</u></button>
       <p class="ob-note">${tr('Le sexe, l\'âge et la taille affinent le calcul des calories ; tu peux les laisser vides.')}</p>
       ${d.sex === 'f' ? `<div class="ob-lab">${tr('Ton cycle')}</div>
-      <div class="chips ob-chips">${[['natural', 'Règles naturelles'], ['hormonal', 'Contraception hormonale'], ['preg', 'Enceinte'], ['post', 'Jeune maman'], ['meno', 'Ménopause'], ['off', 'Pas maintenant']].map(([v, l]) => `<button class="chip ${d.cycle === v ? 'on' : ''}" data-action="ob-set" data-k="cycle" data-v="${v}">${tr(l)}</button>`).join('')}</div>
+      <div class="chips ob-chips">${[['natural', 'Règles naturelles'], ['hormonal', 'Contraception hormonale'], ['preg', 'Enceinte'], ['post', 'Jeune maman'], ['meno', 'Ménopause'], ['off', 'Pas maintenant']].map(([v, l]) => `<button class="chip ${d.cycle === v ? 'on' : ''}" data-action="ob-set" data-k="cycle" data-v="${v}"${cyHide(v, d) ? ' hidden' : ''}>${tr(l)}</button>`).join('')}</div>
       ${d.cycle === 'natural' || d.cycle === 'hormonal' ? `<label class="field ob-period"><span>${tr('Début de tes dernières règles (si tu t\'en souviens)')}</span><input id="ob-period" type="date" max="${dk()}" min="${addDays(dk(), -90)}" value="${esc(d.lastPeriod || '')}"></label>` : ''}
       ${d.cycle === 'preg' ? `<label class="field ob-period"><span>${tr('Date prévue de l\'accouchement')}</span><input id="ob-due" type="date" min="${dk()}" max="${addDays(dk(), 287)}" value="${esc(d.due || '')}"></label>` : ''}
       ${d.cycle === 'post' ? `<label class="field ob-period"><span>${tr('Date de l\'accouchement')}</span><input id="ob-birth" type="date" max="${dk()}" min="${addDays(dk(), -730)}" value="${esc(d.birth || '')}"></label>
@@ -313,7 +315,7 @@ function slotReturn() { const b = UI.slotBack; UI.slotBack = null; if (b != null
 function obDumbbells(d) {
   if (placeOf(d) !== 'home' || d.equip !== 'home') return '';
   const G = dbGear(), cur = d.dbAsked ? d.db : G?.max ?? null, one = d.dbOne ?? onePair();
-  return `<div class="eq-pick"><div class="eq-lab">${tr('Tes haltères vont jusqu\'à')}</div><div class="eq-have">${[...new Set([...(U() === 'lb' ? [10, 15, 25, 50, 75, 100] : [5, 6, 8, 10, 12, 20, 30, 40]), ...(cur ? [cur] : [])])].sort((x, y) => x - y).map((v) => `<button class="chip ${cur === v ? 'on' : ''}" aria-pressed="${cur === v}" data-action="ob-db" data-v="${v}">${v} ${U()}</button>`).join('')}<button class="chip ${d.dbAsked && !d.db ? 'on' : ''}" data-action="ob-db" data-v="0">${tr('Je ne sais pas')}</button>${cur ? `<button class="chip db-one ${one ? 'on' : ''}" aria-pressed="${one}" data-action="ob-db-one">${one ? ic('check') : ''}${tr('C\'est ma seule paire')}</button>` : ''}</div></div>`;
+  return `<div class="eq-pick"><div class="eq-lab">${tr('Tes haltères vont jusqu\'à')}</div><div class="eq-have">${[...new Set([...(U() === 'lb' ? [5, 10, 15, 25, 50, 75, 100] : [3, 5, 6, 8, 10, 12, 20, 30, 40]), ...(cur ? [cur] : [])])].sort((x, y) => x - y).map((v) => `<button class="chip ${cur === v ? 'on' : ''}" aria-pressed="${cur === v}" data-action="ob-db" data-v="${v}">${v} ${U()}</button>`).join('')}<button class="chip ${d.dbAsked && !d.db ? 'on' : ''}" data-action="ob-db" data-v="0">${tr('Je ne sais pas')}</button>${cur ? `<button class="chip db-one ${one ? 'on' : ''}" aria-pressed="${one}" data-action="ob-db-one">${one ? ic('check') : ''}${tr('C\'est ma seule paire')}</button>` : ''}</div></div>`;
 }
 /** v0.10.231 · nouvel objectif depuis le Profil : le poids visé d'abord, puis les calories au rythme de ce poids
     (calculées sans rythme, elles différaient aussitôt du « calcul conseillé »). */
@@ -445,8 +447,8 @@ function lighterAsk(i, it) {
     { action: 'sheet-close', html: `<b>${tr('Garder {w}', { w: `${kg(it.w)} ${U()}` })}</b><span class="small muted">${tr('Avec un peu plus de repos si besoin')}</span>` },
     { action: 'part-stop', data: { i }, html: `<b>${tr('M\'arrêter là pour cet exercice')}</b><span class="small muted">${tr('Les séries faites sont gardées')}</span>` }]);
 }
-/** Choix « Abandonner » des feuilles Quitter la séance. */
-const abandonHTML = () => `<b style="color:var(--red-ink)">${tr('Abandonner')}</b><span class="small muted">${tr('Rien n\'est enregistré')}</span>`;
+/** Dernier choix des feuilles Quitter la séance (« Abandonner » jusqu'à la 0.10.312) : dit ce qui se passe, et qu'une séance du programme reste à faire. */
+const abandonHTML = () => `<b style="color:var(--red-ink)">${tr('Quitter sans enregistrer')}</b>${tplById(S.active?.tplId)?.rotation ? `<span class="small muted">${tr('Elle reste à faire, quand tu veux')}</span>` : ''}`;
 
 /** v0.10.4 · Changer de matériel dans Profil : si des exercices du programme doivent changer, on demande d'abord. */
 function equipAsk(next) {
@@ -1039,7 +1041,7 @@ export const ACTIONS = {
       const nm = tr(it.name).replace(/ \([^)]*\)$/, '');   // v0.10.251 : sans la parenthèse, le message cachait la croix en grand texte
       if (o === 'done' && !fromLog) toast(tr('{x} : validé', { x: nm }), undo, auto ? tr('Corriger') : '');
       else if (o === 'skip') toast(tr(partOf(it) ? (pl(it.setsDone) ? '{x} : tes {n} séries sont gardées' : '{x} : ta série est gardée') : '{x} : passé', { x: nm, n: it.setsDone }), undo);
-      else if (!fromLog) toast(tr(o === 'easy' ? '{x} : noté, trop facile' : '{x} : noté, raté', { x: nm }), undo);
+      else if (!fromLog) toast(tr(o === 'easy' ? '{x} : noté, trop facile' : timed(it.name) ? '{x} : noté, moins longtemps' : '{x} : noté, moins de reps', { x: nm }), undo);
     };
     if (o !== 'skip') takeSuggested(it);
     if (it.w == null && !it.bw && o !== 'skip') { toast(tr('Choisis d\'abord la charge')); return; }   // v0.9.69 : le poids du corps n'a pas de charge
@@ -1056,7 +1058,7 @@ export const ACTIONS = {
     const secs = timed(it.name), unit = secs ? 's' : 'reps', top = secs ? 600 : Math.max(100, it.reps + 20), partial = it.setsDone > 0 && it.setsDone < it.sets && it.log?.length > 0;
     // v0.10.232 : en cours d'exercice, « Raté » parle de la série du moment : elle est notée, les autres restent ; s'il en reste, on propose plus léger
     // v0.10.251 · rien de coché encore : la première série seulement, ou tout l'exercice (fait sans cocher) ? Avant, les séries restantes étaient comptées comme faites
-    if (o === 'fail' && !it.setsDone && it.sets > 1 && !el.dataset.one && !el.dataset.all) return openChoices(tr('Qu\'est-ce qui a raté ?'), [
+    if (o === 'fail' && !it.setsDone && it.sets > 1 && !el.dataset.one && !el.dataset.all) return openChoices(tr(secs ? 'Moins longtemps : sur quoi ?' : 'Moins de reps : sur quoi ?'), [
       { action: 'outcome', data: { o: 'fail', i, one: 1 }, html: `<b>${tr('La 1re série')}</b><span class="small muted">${tr('On la note, et on adapte la suite')}</span>` },
       { action: 'outcome', data: { o: 'fail', i, all: 1 }, html: `<b>${tr('Tout l\'exercice')}</b><span class="small muted">${tr('Les {n} séries sont faites', { n: it.sets })}</span>` },
       { action: 'care-open', html: `<b>${tr('Ça fait mal')}</b><span class="small muted">${tr('Choisis l\'endroit : la suite de la séance s\'adapte')}</span>` }]);
@@ -1089,7 +1091,7 @@ export const ACTIONS = {
     // v0.10.294 : la seule perte définitive de la séance, à un doigt de « Valider ce qui est fait » : elle se rattrape quelques secondes (v0.10.309 : un cardio aussi, le chrono et le GPS repartent avec cardioTick)
     const a = S.active, keep = a && (a.kind === 'cardio' ? a.run : begun(a)) ? a : null, rest = keep && restNow();   // v0.10.302 : « Annuler » rend aussi le repos en cours
     closeSheet(); gpsStop(); S.active = null; stopTimer(); keepAwake(false); hideToast(); save(); render(true, 'zoom');
-    if (keep) toast(tr('Séance abandonnée'), () => { if (S.active || S.outing) return; S.active = keep; UI.mini = null; UI.open = null; UI.lastOpen = null; keepAwake(true); save(); if (rest) backToRest(rest); render(true, 'up'); backToEx(); });
+    if (keep) toast(tr('Séance non enregistrée'), () => { if (S.active || S.outing) return; S.active = keep; UI.mini = null; UI.open = null; UI.lastOpen = null; keepAwake(true); save(); if (rest) backToRest(rest); render(true, 'up'); backToEx(); });
   },
   finish: (el) => {
     const asked = !!el?.closest?.('#sheet');   // « Valider ce qui est fait » : la question est déjà posée
@@ -1102,7 +1104,7 @@ export const ACTIONS = {
       finishCardio(); return;
     }
     settleItems(S.active);
-    if (!S.active.items.some((it) => (it.outcome && it.outcome !== 'skip') || partOf(it))) { toast(tr('Fais au moins une série, ou abandonne la séance')); return; }
+    if (!S.active.items.some((it) => (it.outcome && it.outcome !== 'skip') || partOf(it))) { toast(tr('Fais au moins une série. Pour arrêter : la croix, en haut')); return; }
     // v0.9.69 : une séance presque entièrement passée ne compte pas pour la série, les défis et les badges
     if (!sessionEnough(S.active)) {
       return openChoices(tr('Séance très courte'), [
@@ -1626,6 +1628,7 @@ export function boot() {
     const t = ev.target;
     // v0.10.201 : poids visé tapé dans le plan : calories et rythme recalculés (un peu après, pour ne pas avaler l'appui qui a fermé le clavier)
     if (t.id === 'ob-target' && UI.obP && obSteps(UI.obP)[UI.ob || 0] === 'plan') { setTimeout(() => { if (UI.obP && document.activeElement?.id !== 'ob-target' && $('#ob-target')) { obRead(UI.obP); renderOnboard(true); } }, 250); return; }
+    if (t.id === 'ob-age' && UI.obP) { document.querySelectorAll<HTMLElement>('#onboard [data-k="cycle"]').forEach((b) => { b.hidden = cyHide(b.dataset.v, { age: t.value, cycle: UI.obP.cycle }); }); return; }
     if (t.id === 'act-day' && UI.act) { const v = t.value; if (/^\d{4}-\d\d-\d\d$/.test(v) && v >= '2000-01-01' && v <= dk()) { UI.act.day = v; refreshActDay(); } return; }
     if (t.id === 'act-own-on' && UI.act) { UI.act.own = t.checked ? actKcal(UI.act) : null; refreshActivity(); if (t.checked) $('#act-own')?.select(); return; }
     if (t.dataset.xid) {

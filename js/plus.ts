@@ -1,3 +1,4 @@
+import { progN } from './proglib.ts';
 import { $, S, UI, dk, fmtDate, save } from './core.ts';
 import { lumi } from './home.ts';
 import { getLang, tr } from './i18n.ts';
@@ -20,7 +21,7 @@ export const PLUS_PRICE = { month: 7.99, year: 39.99 };
 export const PLUS: { k: PlusKey; g: 'train' | 'food' | 'look'; ic: string; t: string; s: string; d: string; a: [string, Record<string, string>?] }[] = [
   { k: 'session', g: 'train', ic: 'zap', t: 'Séance sur mesure', s: 'Selon ton temps et tes muscles du jour', d: 'Ton temps, tes muscles du jour, ton matériel : la séance est prête, avec tes charges.', a: ['sm-open'] },
   { k: 'cycle', g: 'train', ic: 'activity', t: 'Cycles de 8 et 12 semaines', s: 'Volume, force, puis une semaine légère', d: 'Volume, force, puis une semaine légère : ta force est comparée au début et à la fin.', a: ['period-open'] },
-  { k: 'programs', g: 'train', ic: 'dumbbell', t: 'Tous les programmes', s: '15 au lieu de 6, pour tous les niveaux', d: 'Les 15 programmes tout prêts. 6 restent gratuits, pour la salle, la maison et sans matériel.', a: ['pl-list'] },
+  { k: 'programs', g: 'train', ic: 'dumbbell', t: 'Tous les programmes', s: '{n} au lieu de 6, pour tous les niveaux', d: 'Les {n} programmes tout prêts. 6 restent gratuits, pour la salle, la maison et sans matériel.', a: ['pl-list'] },
   { k: 'left', g: 'food', ic: 'food', t: 'Que manger maintenant ?', s: 'Des idées avec ce qu\'il te reste', d: 'Des idées qui tombent juste dans les calories et les protéines qu\'il te reste.', a: ['lf-open'] },
   { k: 'menu', g: 'food', ic: 'calendar', t: 'Menu de la semaine', s: 'Selon ton objectif, avec les courses', d: 'Tes repas de la semaine selon ton objectif et ton régime, et la liste de courses.', a: ['wm-open'] },
   { k: 'spend', g: 'food', ic: 'flame', t: 'Ta vraie dépense', s: 'Calculée avec tes repas et ta balance', d: 'Ce que tu dépenses par jour, calculé avec tes repas et ta balance, pas avec une formule.', a: ['sp-open'] },
@@ -61,11 +62,13 @@ export function plusAsk(k: PlusKey, go: () => any) {
   if (plusOn()) { go(); return true; }
   openPlus(k, go); return false;
 }
-const row = (f) => `<li class="plus-row"><span class="learn-ic">${ic(f.ic)}</span><span class="grow"><b>${tr(f.t)}</b><small>${tr(f.s)}</small></span></li>`;
+/** v0.10.313 : {n} = les programmes que cette personne voit vraiment (avant 16 ans et dès 65 ans, les plus durs n'y sont pas). */
+export const plusTxt = (t: string) => tr(t, { n: progN() });
+const row = (f) => `<li class="plus-row"><span class="learn-ic">${ic(f.ic)}</span><span class="grow"><b>${tr(f.t)}</b><small>${plusTxt(f.s)}</small></span></li>`;
 const plans = (v: string) => { const y = plusYearly(); return `<div class="plus-plans" role="group" aria-label="${tr('Choisir une formule')}">
     ${([['year', 'À l\'année', eur(PLUS_PRICE.year), tr('soit {x} par mois', { x: eur(y.perMonth) }), `−${y.off}${tr(' %')}`], ['month', 'Au mois', eur(PLUS_PRICE.month), tr('sans engagement'), '']] as string[][]).map(([k, t, p, s, b]) =>
     `<button class="plus-plan ${v === k ? 'on' : ''}" data-action="plus-plan" data-v="${k}" aria-pressed="${v === k}"><span class="plus-plan-t">${tr(t)}${b ? `<i>${b}</i>` : ''}</span><b>${p}</b><small>${s}</small></button>`).join('')}</div>`; };
-const testNote = () => `<p class="note info plus-test">${ic('info')}<span><b>${tr('Version d\'essai.')}</b> ${tr('Aucun paiement, aucune carte. Un appui l\'active, et tu l\'arrêtes quand tu veux.')}</span></p>`;
+const testNote = (on = false) => `<p class="note info plus-test">${ic('info')}<span><b>${tr('Version d\'essai.')}</b> ${tr(on ? 'Aucun paiement, aucune carte. Tu l\'arrêtes quand tu veux.' : 'Aucun paiement, aucune carte. Un appui l\'active, et tu l\'arrêtes quand tu veux.')}</span></p>`;
 
 /** L'écran de l'offre. k : la fonction qui y mène, montrée en premier. */
 export function openPlus(k: PlusKey | '' = '', go: null | (() => any) = null) {
@@ -74,7 +77,7 @@ export function openPlus(k: PlusKey | '' = '', go: null | (() => any) = null) {
   UI.plusPlan = UI.plusPlan || 'year'; UI.plusFrom = k;
   const f = PLUS.find((x) => x.k === k), kid = isMinor(profileOf());
   $('#sheet-title').textContent = 'Forme+';
-  $('#sheet-body').innerHTML = `<div class="plus-top">${lumi('wink', 74)}<div><b>${tr(f ? f.t : 'Va plus loin')}</b><p>${tr(f ? f.d : 'Des outils en plus pour t\'entraîner, manger et suivre tes progrès. Le coach reste gratuit.')}</p></div></div>
+  $('#sheet-body').innerHTML = `<div class="plus-top">${lumi('wink', 74)}<div><b>${tr(f ? f.t : 'Va plus loin')}</b><p>${plusTxt(f ? f.d : 'Des outils en plus pour t\'entraîner, manger et suivre tes progrès. Le coach reste gratuit.')}</p></div></div>
     ${f ? `<p class="plus-also">${tr('Et avec Forme+, tu as aussi :')}</p>` : ''}
     ${GROUPS.map(([g, t]) => { const L = plusList().filter((x) => x.g === g && x.k !== k); return L.length ? `<div class="section-label">${tr(t)}</div><ul class="plus-list">${L.map((x) => row(x)).join('')}</ul>` : ''; }).join('')}
     <details class="feel-more plus-free"><summary>${tr('Ce qui reste gratuit')}</summary><ul>${PLUS_FREE.map((x) => `<li>${ic('check')}<span>${tr(x)}</span></li>`).join('')}</ul></details>
@@ -90,9 +93,9 @@ export function openPlus(k: PlusKey | '' = '', go: null | (() => any) = null) {
 export function openPlusMine() {
   const p: any = S.settings.plus || {};
   $('#sheet-title').textContent = 'Forme+';
-  $('#sheet-body').innerHTML = `<div class="plus-top">${lumi('cheer', 74)}<div><b>${tr('Forme+ est actif')}</b><p>${p.since ? `${tr('Depuis le {d}', { d: fmtDate(p.since, { day: 'numeric', month: 'long', year: 'numeric' }) })}<br>` : ''}${tr(p.plan === 'month' ? 'formule au mois' : 'formule à l\'année')}</p></div></div>
-    ${testNote()}
-    ${GROUPS.map(([g, t]) => `<div class="section-label">${tr(t)}</div><div class="plus-mine">${plusList().filter((x) => x.g === g).map((f) => `<button class="food-row" data-action="${f.a[0]}"${Object.entries(f.a[1] || {}).map(([a, v]) => ` data-${a}="${v}"`).join('')}><span class="learn-ic">${ic(f.ic)}</span><span class="grow"><b>${tr(f.t)}</b><small>${tr(f.s)}</small></span>${ic('chevR', 'chev')}</button>`).join('')}</div>`).join('')}
+  $('#sheet-body').innerHTML = `<div class="plus-top">${lumi('cheer', 74)}<div><b>${tr('Forme+ est actif')}</b><p>${p.since ? `${tr('Depuis le {d}', { d: fmtDate(p.since, { day: 'numeric', month: 'long', year: 'numeric' }) })}<br>` : ''}${tr(p.plan === 'month' ? 'Formule au mois' : 'Formule à l\'année')}</p></div></div>
+    ${testNote(true)}
+    ${GROUPS.map(([g, t]) => `<div class="section-label">${tr(t)}</div><div class="plus-mine">${plusList().filter((x) => x.g === g).map((f) => `<button class="food-row" data-action="${f.a[0]}"${Object.entries(f.a[1] || {}).map(([a, v]) => ` data-${a}="${v}"`).join('')}><span class="learn-ic">${ic(f.ic)}</span><span class="grow"><b>${tr(f.t)}</b><small>${plusTxt(f.s)}</small></span>${ic('chevR', 'chev')}</button>`).join('')}</div>`).join('')}
     <div class="section-label">${tr('Ma formule')}</div>
     <div id="plus-plans">${plans(p.plan === 'month' ? 'month' : 'year')}</div>
     <button class="plain block" data-action="plus-stop">${tr('Arrêter Forme+')}</button>`;

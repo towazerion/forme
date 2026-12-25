@@ -1,3 +1,4 @@
+import { againHid } from './made.ts';
 import { goTo } from './main.ts';
 import { cycleGentle } from './cycle.ts';
 import { careLoad } from './care.ts';
@@ -251,7 +252,7 @@ export function lastNote(a) {
 export function repeatSession(id: string) {
   const s = S.sessions.find((x) => x.id === id), res = (s?.results || []).filter((r) => r.outcome !== 'skip');
   if (busySess() || !res.length || S.active) return;
-  startSession(null, { tpl: { id: s.tplId || uid(), name: s.name, exercises: res.map((r) => { const L = (tplById(s.tplId)?.exercises || []).filter((y) => norm(y.name) === norm(r.name)), x = L[s.results.filter((y) => norm(y.name) === norm(r.name)).indexOf(r)] || L[0]; return { ...(x ? { ...x, ss: undefined } : newExercise(r.name)), sets: r.of || r.sets || 3 }; }) } });   // v0.10.278 : les réglages de CETTE séance (mon 5 × 5 refait partait en 60 kg × 12, et le devenait)
+  startSession(null, { tpl: { id: s.tplId || uid(), name: s.name, hid: againHid(s), exercises: res.map((r) => { const L = (tplById(s.tplId)?.exercises || []).filter((y) => norm(y.name) === norm(r.name)), x = L[s.results.filter((y) => norm(y.name) === norm(r.name)).indexOf(r)] || L[0]; return { ...(x ? { ...x, ss: undefined } : newExercise(r.name)), sets: r.of || r.sets || 3 }; }) } });   // v0.10.278 : les réglages de CETTE séance (mon 5 × 5 refait partait en 60 kg × 12, et le devenait)
 }
 /** v0.10.274 · « décembre 2025 », « 2 mars », « 2025 » : des mots qui sont tous un jour, un mois ou une année (au moins un mois ou une année). */
 export function dateMatch(d: string, f: string) {

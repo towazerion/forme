@@ -2,6 +2,7 @@
 
 La plus récente en haut. Le fonctionnement de l'app est décrit dans le [README](README.md).
 
+- **Des débuts plus clairs, des repas mieux compris (v0.10.313)** : « Une pizza pour deux », « steak 5% 150g », « un menu big mac et un menu nuggets » : chacun sa part et le bon poids. Haltères dès 3 kg à l'inscription, « Quitter sans enregistrer » à la place d'« Abandonner », et une séance choisie à cause d'une blessure ne se voit pas chez tes amis, même quand tu la refais.
 - **Quinze défauts connus corrigés (v0.10.312)** : Avec de la fièvre, l'app demande avant de lancer une séance. Une séance supprimée peut aussi être retirée du fil, un duel avec quelqu'un qui n'est plus ton ami se termine, la distance d'un cardio passé se corrige, un compte neuf n'efface plus ta bio, et « 500 g de pâtes pour deux » compte ta part.
 - **Forme+, à l'essai (v0.10.311)** : Dix outils en plus, sans rien payer pour l'instant : séance sur mesure, que manger maintenant, menu de la semaine avec les courses, vraie dépense, bilans du mois et de l'année, photos avant / après. Un appui active Forme+, on l'arrête quand on veut, et le coach reste gratuit.
 - **Le repos lu une seule fois (v0.10.310)** : Au lecteur d'écran, la barre de repos n'est plus lue deux fois.

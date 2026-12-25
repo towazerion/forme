@@ -27,9 +27,9 @@ export function paceOf(a, now = Date.now()) {
   const plan = planOf(a) - (a.t1 ? a.t1n || 0 : 0);
   return plan < 480 ? 1 : Math.max(0.75, Math.min(1.4, a.t1 ? (now - a.t1) / 1000 / plan : (now - a.start) / 1000 / (plan + 120)));
 }
-/** Secondes de travail qui restent, sans arrondi. */
+/** Secondes de travail qui restent, sans arrondi. Avant la première série, leftMin ajoute les deux minutes que tplMinutes compte : même durée que sur l'accueil (sauf séance raccourcie : « 10 min » choisies s'ouvraient sur « encore 15 min »). */
 export const leftSec = (items, k = 1) => items.reduce((t, x) => t + (x.outcome ? 0 : cost(x.sets - (x.setsDone || 0), x.rest)), 0) * k;
-export const leftMin = (a, now = Date.now()) => { const m = leftSec(a.items, paceOf(a, now)) / 60; return m <= 0 ? 0 : m < 10 ? Math.max(1, Math.round(m)) : Math.round(m / 5) * 5; };
+export const leftMin = (a, now = Date.now()) => { const m = (leftSec(a.items, paceOf(a, now)) + (a.fast || !a.items.length || a.items.some((x) => x.setsDone || x.outcome) ? 0 : 120)) / 60; return m <= 0 ? 0 : m < 10 ? Math.max(1, Math.round(m)) : Math.round(m / 5) * 5; };
 
 /* ---------- Finir plus vite ---------- */
 const kind = (name) => { const p = catalogOf(name)?.pattern || ''; return /push/.test(p) ? 'push' : /pull/.test(p) ? 'pull' : ['squat', 'hinge', 'lunge'].includes(p) ? 'legs' : ''; };

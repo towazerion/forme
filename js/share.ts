@@ -1,3 +1,4 @@
+import { mamaIn } from './review.ts';
 import { LOC, pl, tr } from './i18n.ts';
 import { loadImg, openCard } from './cardsLazy.ts';
 import { $, S, U, UI, addDays, dec, dk, esc, fold, fromKey, fromKg, round1, weekStart, summarySession, catalogOf } from './core.ts';
@@ -132,7 +133,7 @@ export function monthFacts(day = dk()) {
   const prevEnd = addDays(ms, -1), prev = periodStats(monthStart(prevEnd), prevEnd);
   // l'exercice qui a le plus progressé dans le mois (force max estimée)
   let gain = null;
-  for (const n of new Set<any>(ss.flatMap((s) => s.results.map((r) => r.name)))) {
+  if (!mamaIn(ms, to)) for (const n of new Set<any>(ss.flatMap((s) => s.results.map((r) => r.name)))) {
     if (catalogOf(n)?.bw) continue;   // v0.10.234 : lesté, la formule ne voit que le lest (« +297 % de force » pour 2,5 puis 10 kg)
     const before = bestE1rm(n, S.sessions.filter((s) => s.date < ms)), now = bestE1rm(n, ss);
     if (before && now && now > before) { const p = Math.round(((now - before) / before) * 100); if (p > 0 && (!gain || p > gain.p)) gain = { n, p }; }
@@ -151,8 +152,9 @@ export function yearFacts(y = +dk().slice(0, 4)) {
   for (const s of ss) for (const r of s.results || []) if (r.outcome !== 'skip') cnt[r.name] = (cnt[r.name] || 0) + 1;
   const favE = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0], fav = favE ? { n: favE[0], k: favE[1] } : null;
   // plus gros progrès de force : meilleure force estimée de l'année, comparée à l'année d'avant (ou, à défaut, à sa première séance de l'année)
+  // v0.10.313 : jamais une année avec grossesse ou naissance (review.ts › mamaIn), comme le bilan de l'année ; ni un mois, au-dessus
   let gain = null;
-  for (const n of Object.keys(cnt)) {
+  if (!mamaIn(ys, to)) for (const n of Object.keys(cnt)) {
     if (catalogOf(n)?.bw) continue;
     const mine = ss.filter((s) => s.results.some((r) => r.name === n && r.outcome !== 'skip'));   // v0.10.309 : passé la toute première fois, l'exercice perdait tout son progrès de l'année
     const before = bestE1rm(n, S.sessions.filter((s) => s.date < ys)) || (mine.length > 2 ? bestE1rm(n, mine.slice(0, 1)) : null), now = bestE1rm(n, ss);

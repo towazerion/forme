@@ -45,8 +45,8 @@ export function whyLine(it) {
   const s = timed(it.name), dw = (it.w || 0) - (r.w || 0), dr = it.reps - (r.outcome === 'easy' ? r.actual ?? r.reps : r.reps), bw = !!it.bw;
   if (r.next === 'weight' && dw > 0) return { up: true, t: tr(it.w <= 0 ? 'Tout est passé : moins d\'aide aujourd\'hui' : s ? 'Tout est passé : +{d}' : 'Tout est passé : +{d}, on repart à {n} reps', { d: `${kg(round1(dw * 100) / 100)} ${U()}`, n: it.reps }) };
   if ((r.next === 'reps' || r.next === 'range') && !dw && dr > 0) return { up: true, t: s ? tr('Réussi : {n} s de plus aujourd\'hui', { n: dr }) : tr(pl(dr) ? 'Réussi : {n} reps de plus par série aujourd\'hui' : 'Réussi : une rep de plus par série aujourd\'hui', { n: dr }) };
-  if (r.next === 'deload' && (dw < 0 || (!dw && dr < 0))) return { t: tr(dw < 0 && !bw ? 'Raté deux fois : on allège pour mieux repartir' : 'Raté deux fois : un peu moins aujourd\'hui pour mieux repartir') };
-  if (r.next === 'retry' && !dw && !dr) return { t: tr('Raté la dernière fois : on retente la même chose') };
+  if (r.next === 'deload' && (dw < 0 || (!dw && dr < 0))) return { t: tr(dw < 0 && !bw ? 'Moins que prévu deux fois : on allège pour mieux repartir' : 'Moins que prévu deux fois : un peu plus facile aujourd\'hui, pour mieux repartir') };
+  if (r.next === 'retry' && !dw && !dr) return { t: tr('Moins que prévu la dernière fois : on retente la même chose') };
   if (r.next === 'limit' && !dw) return { t: tr('C\'était tout juste : on refait pareil avant de monter') };
   if (r.next === 'calib' && dw) return { t: tr('Charge recalée sur ta première séance') };
   return null;
@@ -118,10 +118,18 @@ export function restsHTML(s) {
 const keyed = (R): [string, any][] => { const n = new Map<string, number>(); return (R || []).map((r) => { const k = norm(r.name), i = n.get(k) || 0; n.set(k, i + 1); return [i ? `${k}#${i}` : k, r]; }); };
 const doneOf = (R) => new Map<string, any>(keyed(R).filter(([, r]) => r.outcome && r.outcome !== 'skip'));
 const plain = (s) => s && !s.cardio && s.results?.length && !s.soft && !s.short && !s.fast && !s.away && !s.deload && !s.back;   // v0.10.239 : raccourcie ou faite ailleurs : pas comparable
+/** v0.10.313 · Séances hors programme (« Séance sur mesure », celle d'un ami) : elles portent le même nom sans être la même séance. Comparables si elles partagent
+    au moins deux exercices sur trois, avec à peu près autant de séries ; sinon on ne dit rien (15 min face à 60 : « 45 min de plus »). */
+const loose = (x) => String(x?.tplId || '').startsWith('x-');
+function alike(a, b) {
+  if (!loose(a) && !loose(b)) return true;
+  const A = doneOf(a.results), B = doneOf(b.results), n = [...B.keys()].filter((k) => A.has(k)).length, sets = (M) => [...M.values()].reduce((t, r) => t + (r.sets || 0), 0), x = sets(A), y = sets(B);
+  return n * 3 >= Math.max(A.size, B.size) * 2 && Math.abs(x - y) <= Math.max(x, y) / 4;
+}
 /** Compare aux mêmes exercices de la dernière séance du même nom ; null si l'une des deux était allégée. */
 export function versus(s) {
   if (!plain(s)) return null;
-  const i = S.sessions.indexOf(s), prev = S.sessions.slice(0, i < 0 ? S.sessions.length : i).reverse().find((x) => plain(x) && x.id !== s.id && ((s.tplId && x.tplId === s.tplId) || norm(x.name) === norm(s.name)));
+  const i = S.sessions.indexOf(s), prev = S.sessions.slice(0, i < 0 ? S.sessions.length : i).reverse().find((x) => plain(x) && x.id !== s.id && ((s.tplId && x.tplId === s.tplId) || norm(x.name) === norm(s.name)) && alike(x, s));
   if (!prev) return null;
   const A = doneOf(prev.results), B = doneOf(s.results), both = [...B.keys()].filter((k) => A.has(k));
   if (!both.length) return null;

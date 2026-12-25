@@ -1,3 +1,4 @@
+import { madeHid, madePub } from './made.ts';
 import { meetRead, meets, whenTxt, openMeet, looseInvites, okd, meetFull, meetCut } from './meet.ts';
 import { thanks, known } from './moves.ts';
 import { dayPlan } from './day.ts';
@@ -305,9 +306,9 @@ export function startNamed(name, names) {
   startSession(null, { tpl: { id: `x-${uid()}`, name: cleanStr(name, 40) || 'Séance', exercises: ex } });
   return true;
 }
-/** Ce que j'envoie pour « On s'entraîne ensemble ? » : le nom de la séance et ses exercices, jamais les charges. */
+/** Ce que j'envoie pour « On s'entraîne ensemble ? » : le nom de la séance et ses exercices, jamais les charges, ni (v0.10.313) les exercices choisis pour la santé dans une séance sur mesure gardée. */
 export function duoData(t) {
-  return { n: cleanStr(t.name, 40), ex: t.exercises.map((x) => cleanStr(x.name, 32)).slice(0, 8) };
+  const hid = madeHid(t); return { n: cleanStr(madePub(t, hid, t), 40), ex: t.exercises.filter((x) => !hid.includes(x.name)).map((x) => cleanStr(x.name, 32)).slice(0, 8) };
 }
 export function duoInvites(c = cloudCache(), me = cloudUser()?.id) {
   return (c?.nudges || []).filter((n) => n.kind === 'duo' && n.to_user === me && Date.now() - Date.parse(n.created_at) < 36 * 3600e3);
