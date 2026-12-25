@@ -10223,6 +10223,23 @@ test('0.10.307 : écran d\'accueil sans compte, la phrase de Lumi reste au milie
   const css = css285(); expect([/\.gate-card \.ob-text \{ margin: 0 auto 4px; \}/.test(css), /\.ob-text \{ margin: 8px auto 0; max-width: 330px;/.test(css)], [true, true]);
 });
 
+test('Courbes : graduations rondes, 2 à 5, dans les bornes (v0.10.308)', () => {
+  expect(T.axisTicks(56, 149), [60, 80, 100, 120, 140]);
+  expect(T.axisTicks(71.1, 77.3), [72, 74, 76]);
+  expect(T.axisTicks(79.4, 80.1), [79.4, 79.6, 79.8, 80]);
+  expect(T.axisTicks(-12, 9), [-10, -5, 0, 5]);
+  expect(T.axisTicks(5, 5), []);
+  for (let i = 0; i < 400; i++) { const a = (i * 37.31) % 300, b = a + 0.3 + (i * i * 0.173) % 400, L = T.axisTicks(a, b); if (L.length < 2 || L.length > 5 || L[0] < a - 1e-6 || L.at(-1) > b + 1e-6) throw new Error(`${a} ${b} ${L}`); }
+});
+
+test('Courbes : le point touché est le plus proche qui a une valeur (v0.10.308)', () => {
+  expect([T.nearPoint([5, null, null, 8], 1.2), T.nearPoint([5, null, null, 8], 2.4), T.nearPoint([5, 6, 7], 9), T.nearPoint([5, 6, 7], -3), T.nearPoint([null, null], 1), T.nearPoint([], 0)], [0, 3, 2, 0, -1, -1]);
+});
+
+test('Mon programme : « Full body A, B, C », les autres noms à la suite (v0.10.308)', () => {
+  expect([T.namesShort(['Full body A', 'Full body B', 'Full body C']), T.namesShort(['Haut A', 'Bas A']), T.namesShort(['Jambes']), T.namesShort([])], ['Full body A,\u00a0B,\u00a0C', 'Haut\u00a0A · Bas\u00a0A', 'Jambes', '']);
+});
+
 // v0.10.186 : un test asynchrone qui ne finit jamais (minuteur bloqué) faisait sortir Node en silence avec le code 0, sans résumé : la publication passait quand même
 let ended = false, running = '';
 process.on('exit', (code) => { if (!ended && code === 0) { console.log(`\n  ✗ tests interrompus : « ${running} » n'a jamais fini\n`); process.exitCode = 1; } });

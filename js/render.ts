@@ -31,7 +31,25 @@ export function chartLabel(o) {
   return a === b ? tr('{t} : {v} le {d}', { t: o.title || '', v: f(main[a]), d: o.labels?.[a] ?? '' })
     : tr('{t} : {a} le {d1}, {b} le {d2}', { t: o.title || '', a: f(main[a]), d1: o.labels?.[a] ?? '', b: f(main[b]), d2: o.labels?.[b] ?? '' });
 }
-export function chart(id, o) {
+/** v0.10.308 · graduations rondes (60, 80, 100… et non 56, 87, 118) : les multiples d'un pas de 1, 2 ou 5 qui tombent entre les deux bornes, 5 au plus. */
+export function axisTicks(min: number, max: number): number[] {
+  const span = max - min; if (!(span > 0) || !Number.isFinite(span)) return [];
+  const p = 10 ** Math.floor(Math.log10(span / 5)), step = [1, 2, 5, 10, 20].map((k) => k * p).find((s) => Math.floor(max / s + 1e-9) - Math.ceil(min / s - 1e-9) < 5);
+  const out = []; for (let k = Math.ceil(min / step - 1e-9); k <= Math.floor(max / step + 1e-9); k++) out.push(Math.round(k * step * 1000) / 1000 || 0);
+  return out;
+}
+/** v0.10.308 · toucher une courbe montre la valeur et la date du point le plus proche ; toucher au même endroit la referme. */
+const CHARTS = new WeakMap<Element, any>();
+export function nearPoint(data, i: number) {
+  let best = -1; (data || []).forEach((v, k) => { if (v != null && (best < 0 || Math.abs(k - i) < Math.abs(best - i))) best = k; });
+  return best;
+}
+if (typeof document !== 'undefined') document.addEventListener?.('click', (e) => {
+  const c = (e.target as Element)?.closest?.('canvas.chart') as HTMLCanvasElement, m = c && CHARTS.get(c); if (!m) return;
+  const x = (e as MouseEvent).clientX - c.getBoundingClientRect().left, i = nearPoint(m.o.series[m.o.series.length - 1].data, (x - m.l) / m.band - 0.5);
+  if (i >= 0) chart(c.id, m.o, i === m.pick ? -1 : i);
+});
+export function chart(id, o, pick = -1) {
   const c = document.getElementById(id) as HTMLCanvasElement;
   if (!c) return;
   if (o.title) { c.setAttribute('role', 'img'); c.setAttribute('aria-label', chartLabel(o)); }
@@ -59,10 +77,10 @@ export function chart(id, o) {
 
   g.font = font(11); g.lineWidth = 1; g.strokeStyle = col('--grid'); g.fillStyle = col('--muted');
   g.textAlign = 'right'; g.textBaseline = 'middle';
-  for (let i = 0; i <= 3; i++) {
-    const v = min + ((max - min) * i) / 3, y = Yp(v);
+  for (const v of axisTicks(min, max)) {
+    const y = Yp(v);
     g.beginPath(); g.moveTo(pad.l, y); g.lineTo(W - pad.r, y); g.stroke();
-    g.fillText(kg(max - min >= 8 ? Math.round(v) : Math.round(v * 10) / 10), pad.l - 8, y);   // v0.9.99 : graduations arrondies (179, pas 179,29)
+    g.fillText(kg(v), pad.l - 8, y);
   }
   g.textAlign = 'center'; g.textBaseline = 'top';
   const every = Math.ceil(o.labels.length / Math.max(1, Math.floor(iw / 46)));
@@ -89,6 +107,16 @@ export function chart(id, o) {
       if (i >= 0) { g.beginPath(); g.arc(Xp(i), Yp(s.data[i]), 4.5, 0, Math.PI * 2); g.fill(); }
     }
   }
+  CHARTS.set(c, { o, pick, l: pad.l, band });
+  const main = o.series[o.series.length - 1], v = main.data[pick];
+  if (v == null) return;
+  const x = Xp(pick), y = Yp(v), txt = `${kg(Math.round(v * 10) / 10)}${o.unit ? `\u00a0${o.unit}` : ''} · ${o.labels[pick]}`;
+  g.strokeStyle = col('--faint'); g.lineWidth = 1; g.beginPath(); g.moveTo(x, pad.t); g.lineTo(x, H - pad.b); g.stroke();
+  g.fillStyle = col(main.color); g.beginPath(); g.arc(x, y, 5.5, 0, Math.PI * 2); g.fill();
+  g.font = `600 13px -apple-system, system-ui, Roboto, sans-serif`;
+  const w = g.measureText(txt).width + 20, h = 28, bx = Math.min(Math.max(x - w / 2, pad.l), W - w - 1), by = y - h - 12 >= 0 ? y - h - 12 : Math.min(y + 12, H - pad.b - h);
+  g.fillStyle = col('--ink'); g.beginPath(); g.roundRect ? g.roundRect(bx, by, w, h, 10) : g.rect(bx, by, w, h); g.fill();
+  g.fillStyle = col('--ink-on'); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, bx + w / 2, by + h / 2 + 0.5);
 }
 
 /* =========================================================

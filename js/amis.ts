@@ -344,7 +344,7 @@ export function weekRings(c, me) {
   // la série à deux qui demande quelque chose aujourd'hui (les autres sont dans Défis)
   const top = duoAll(c).map((x) => ({ x, s: duoSay(x.d, x.f) })).find(({ x, s }) => s[2] && x.d.a > 0);   // seulement s'il me reste quelque chose à faire ; quand il ne manque qu'à l'autre, « Faire signe » le dit déjà dans « À toi de jouer »
   UI.duoTop = top?.x.f.id || '';   // « À toi de jouer » ne répète pas cette personne
-  const line = top ? `<button class="am-wk-duo warn" data-action="fr-open" data-id="${top.x.f.id}">${ic('flame')}<span><b>${top.s[0]}</b> ${top.s[1]}</span></button>` : '';
+  const line = top ? `<button class="am-wk-duo warn" data-action="fr-open" data-id="${top.x.f.id}">${ic('flame')}<span><b>${top.s[0]}</b><br>${top.s[1]}</span></button>` : '';
   return `<div class="card am-wkc"><div class="am-wkc-h"><span><b>${tr('Cette semaine')}</b><small>${left > 1 ? tr('{n} jours restants', { n: left }) : tr('dernier jour')}</small></span><button class="plain mini" data-action="am-board">${tr('Classement')}${ic('chevR')}</button></div>
     <div class="am-fs">${item(me, 'Toi', true, mine, null)}
     ${fr.length < 3 ? add : ''}${list.map(({ f, idle, w }) => item(f.id, f.name, false, w, idle)).join('')}${fr.length < 3 ? '' : add}</div>
